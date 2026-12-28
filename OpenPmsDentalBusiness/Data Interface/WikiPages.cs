@@ -71,6 +71,7 @@ namespace OpenPmsDentalBusiness{
 		private static bool FillFromApi(bool isAnew) {
 			Api.ListsInMemory listsInMemory=RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT ? null : Api.ApiLists.GetIfOn();
 			if(listsInMemory==null) {
+				Api.ApiLists.NoteWithoutUser(nameof(WikiPages));
 				return false;
 			}
 			listsInMemory.Use(nameof(WikiPages),isAnew);

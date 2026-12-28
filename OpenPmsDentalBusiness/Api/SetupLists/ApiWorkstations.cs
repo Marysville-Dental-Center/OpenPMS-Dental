@@ -5,6 +5,7 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text.Json.Nodes;
 using CodeBase;
 using OpenPmsDentalBusiness.Api.Rows;
@@ -24,6 +25,11 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 		///<summary>Adds the workstation when it is new and says that it runs; isStopping: that it no longer does. A new remote-desktop client takes the printers of
 		///the computer it runs on (hostName).</summary>
 		public static void RecordHeartbeat(string computerName,string hostName,bool isStopping=false) {
+			SendHeartbeat(computerName,hostName,isStopping);
+		}
+
+		///<summary>READS-L5: RecordHeartbeat with its answer: whether the programs of this workstation were told to close.</summary>
+		public static ApiResponse<ComputerHeartbeat> SendHeartbeat(string computerName,string hostName,bool isStopping=false) {
 			RecordComputerHeartbeatRequest recordComputerHeartbeatRequest=new RecordComputerHeartbeatRequest { CompName=computerName };
 			if(isStopping) {
 				recordComputerHeartbeatRequest.Stopping=true;
@@ -31,18 +37,42 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 			else if(!string.Equals(computerName,hostName,StringComparison.OrdinalIgnoreCase)) {
 				recordComputerHeartbeatRequest.CopyPrintersFrom=hostName;
 			}
-			if(!isStopping && ClaimsLegacySetting.IsSendingOnlyRow()) {
+			if(!isStopping && (ApiRouting.IsReadOn() || ClaimsLegacySetting.IsSendingOnlyRow())) {//READS-L5: a program that starts has no lists yet to look into
 				//LEGACY-SEND (docs/specs/legacy-claims-sending.md, section 12, 6): without it the API takes this for an older program, which writes claims itself, and closes the claims area.
 				recordComputerHeartbeatRequest.ProgramVersion=ApiTransport.CleanText(ForkVersions.GetReleaseVersion(),50);//the most the specification takes
 			}
 			ApiTransport apiTransport=ApiRows.FuncGetSessionOverride!=null ? ApiRows.FuncGetSessionOverride().Transport : ApiConnection.GetTransport();
-			apiTransport.Send<ComputerHeartbeat>(new ApiCall(_apiOperationHeartbeat) { Body=recordComputerHeartbeatRequest,IsBackground=true,
+			return apiTransport.Send<ComputerHeartbeat>(new ApiCall(_apiOperationHeartbeat) { Body=recordComputerHeartbeatRequest,IsBackground=true,
 				Timeout=isStopping ? TimeoutClosing : (TimeSpan?)null });
 		}
 
 		///<summary>Tells the other workstations to close and clears their heartbeats; logged.</summary>
 		public static void ShutDownOthers(string computerName) {
 			SetupListCalls.Send<ApiEmpty>(new ApiCall(ApiOperations.ClearComputerHeartbeats) { Body=new ClearComputerHeartbeatsRequest { ExceptCompName=computerName } });
+		}
+
+		///<summary>READS-L5: the open sessions of all staff, whoever is signed in on which computer: for Shutdown Workstations. The last used first.</summary>
+		public static List<AuthSession> GetStaffSessions() {
+			const int limit=200;
+			Dictionary<long,AuthSession> dictSessions=new Dictionary<long,AuthSession>();
+			for(int offset=0;offset<limit*50;offset+=limit) {
+				AuthSessionList authSessionList=SetupListCalls.Send<AuthSessionList>(new ApiCall(ApiOperations.ListAuthSessions) { Query=new List<KeyValuePair<string,string>> {
+					new KeyValuePair<string,string>("Kind","Staff"),new KeyValuePair<string,string>("State","Active"),
+					new KeyValuePair<string,string>("Limit",limit.ToString(System.Globalization.CultureInfo.InvariantCulture)),
+					new KeyValuePair<string,string>("Offset",offset.ToString(System.Globalization.CultureInfo.InvariantCulture)) } }).Value!;
+				foreach(AuthSession authSession in authSessionList.Items) {
+					dictSessions[authSession.SessionNum]=authSession;
+				}
+				if(authSessionList.Next==null || authSessionList.Items.Count==0) {
+					break;
+				}
+			}
+			return dictSessions.Values.OrderByDescending(x => x.DateTimeLastUsed??x.DateTimeStart).ToList();
+		}
+
+		///<summary>READS-L5: tells the programs of these sessions to close, each with some seconds to save; the API logs it.</summary>
+		public static void CloseSessions(List<long> listSessionNums) {
+			SetupListCalls.Send<ApiEmpty>(new ApiCall(ApiOperations.CloseWorkstationSessions) { Body=new CloseWorkstationSessionsRequest { SessionNums=listSessionNums } });
 		}
 
 		///<summary>With its printers.</summary>

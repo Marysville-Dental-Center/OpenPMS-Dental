@@ -27,7 +27,7 @@ namespace OpenPmsDentalBusiness.Api {
 		private bool _isDisposed;
 
 		///<summary>Whether this build reads any area's screens or lists through the API (READS-G6). False: the main window makes no watch, and nothing of this file runs.</summary>
-		public static bool IsUsedInThisBuild => ApiRouting.AreasReadInThisBuild.Count>0;
+		public static bool IsUsedInThisBuild => ApiRouting.IsReadOn();
 
 		///<summary>actionLineChanged: Line is another one now; called on any thread, never under a lock.</summary>
 		public ApiStreamWatch(ApiEventStream apiEventStream,TimeProvider timeProvider,Action actionLineChanged) {

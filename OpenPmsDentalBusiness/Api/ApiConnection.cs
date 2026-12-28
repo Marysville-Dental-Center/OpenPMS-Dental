@@ -198,7 +198,7 @@ namespace OpenPmsDentalBusiness.Api {
 				apiTransport=TransportOverride??GetTransport(apiAddress!);
 			}
 			return ApiSession.Open(apiTransport,TimeProvider.System,userod.UserNum,apiAuthMethod??GetAuthMethod(userod),ODEnvironment.MachineName,GetClinicNum(),
-				Security.GetComplexComputerName());
+				Security.GetComplexComputerName(),withCapabilities:ApiRouting.IsReadOn());
 		}
 
 		///<summary>The capabilities read when this sign-in's session opened, while it is open; null when the API is off, no session was opened (API-0b
@@ -214,20 +214,55 @@ namespace OpenPmsDentalBusiness.Api {
 
 		///<summary>API-EVENTS (docs/specs/clearinghouse-followups.md, section 7): the sign-in's event stream, made (not started) once this sign-in's
 		///session is open and its capabilities list streamEvents; null otherwise. The sign-in's, ended with it (EndSession); API-RECONNECT (3.13): it
-		///opens through the sign-in's current session, so after a reopen it connects again by itself. Never sends anything.</summary>
+		///opens through the sign-in's current session, so after a reopen it connects again by itself. Never sends anything.
+		///READS-L5: while this build reads through the API it is there as soon as somebody is signed in, whatever the API answers: no area is read from a server without it (ApiRouting.GetReadOperationIds).
+		///</summary>
 		public static ApiEventStream? GetEvents() {
-			return _apiSignInSession.GetEvents(generation => {
-				ApiEventStream apiEventStream=new ApiEventStream(
-					(apiEventStreamRequest,cancellationToken) => GetSession(generation).OpenEventsAsync(apiEventStreamRequest,cancellationToken),
-					TimeProvider.System,ApiEventStream.IsPositionServed(GetCapabilities()));
-				ApiLists.FollowIfOn(apiEventStream,GetUserNumSignedIn,TimeProvider.System);
-				return apiEventStream;
-			});
+			if(ApiRouting.IsReadOn()) {
+				return TransportOverride==null && GetAddress()==null ? null : _apiSignInSession.GetEventsBeforeSession(generation => MakeEvents(isPosition:true,
+					async (apiEventStreamRequest,cancellationToken) => {
+						if(_programGate is ProgramGate programGate) {
+							await programGate.PassAsync(isUserAway:!apiEventStreamRequest.IsBackground,isFirst:apiEventStreamRequest.LastEventId=="",cancellationToken).ConfigureAwait(false);
+						}
+						ApiSession apiSession=await _apiSignInSession.GetSessionAsync(generation,cancellationToken).ConfigureAwait(false);
+						return await apiSession.OpenEventsAsync(apiEventStreamRequest,cancellationToken).ConfigureAwait(false);
+					}));
+			}
+			return _apiSignInSession.GetEvents(generation => MakeEvents(ApiEventStream.IsPositionServed(GetCapabilities()),
+				(apiEventStreamRequest,cancellationToken) => GetSession(generation).OpenEventsAsync(apiEventStreamRequest,cancellationToken)));
+		}
+
+		private static ApiEventStream MakeEvents(bool isPosition,Func<ApiEventStreamRequest,System.Threading.CancellationToken,System.Threading.Tasks.Task<ApiEventConnection>> funcOpen) {
+			ApiEventStream apiEventStream=new ApiEventStream(funcOpen,TimeProvider.System,isPosition);
+			ApiLists.FollowIfOn(apiEventStream,GetUserNumSignedIn,TimeProvider.System);
+			return apiEventStream;
 		}
 
 		///<summary>At a sign-in, before anything is asked of the API: how the user showed who they are.</summary>
 		public static void NoteSignIn(Userod userod,ApiAuthMethod apiAuthMethod) {
 			_tupleSignedInWith=Tuple.Create(userod.UserNum,apiAuthMethod);
+		}
+
+		///<summary>READS-L5: the main window's (ProgramGate.ForThisProgram), while this build reads through the API: asked before the event stream is opened. Null: no question, as in a test.</summary>
+		public static ProgramGate? ProgramGateCur {
+			get => _programGate;
+			set => _programGate=value;
+		}
+		private static volatile ProgramGate? _programGate;
+
+		///<summary>READS-L5: whether this program opened the session.</summary>
+		public static bool IsSessionOfThisProgram(long sessionNum) {
+			return _apiSignInSession.HasOpened(sessionNum);
+		}
+
+		///<summary>READS-L5: as soon as Security.CurUser is the user who signs in and NoteSignIn said how: opens the session in the background, for the stream, the lists and the first screen, which all
+		///await the same one. Nothing while this build reads nothing through the API. Never waits and never throws; whoever needs the session gets the reason why there is none.</summary>
+		public static void OpenSessionSoon() {
+			if(!ApiRouting.IsReadOn() || (TransportOverride==null && GetAddress()==null)) {
+				return;
+			}
+			_apiSignInSession.GetSessionAsync(null,System.Threading.CancellationToken.None);//its exception is looked at there
+			ApiLists.LoadForUserSoon();
 		}
 
 		///<summary>How the program signed the user in, as NoteSignIn has it. Where nobody noted it: the Windows sign-in when domain log-in is on and the user has a domain account, else its own.
@@ -236,6 +271,9 @@ namespace OpenPmsDentalBusiness.Api {
 			Tuple<long,ApiAuthMethod>? tupleSignedInWith=_tupleSignedInWith;
 			if(tupleSignedInWith!=null && tupleSignedInWith.Item1==userod.UserNum) {
 				return tupleSignedInWith.Item2;
+			}
+			if(ApiRouting.IsReadOn()) {
+				return ApiAuthMethod.Password;//the preference is a list of the API's, and this is asked to open its session; every sign-in with a Windows account is noted
 			}
 			bool isDomain=false;
 			try {
@@ -251,6 +289,10 @@ namespace OpenPmsDentalBusiness.Api {
 		///named their default one would be refused.</summary>
 		public static long? GetClinicNum() {
 			long clinicNum=0;
+			if(ApiRouting.IsReadOn()) {//the lists come through the session that this is asked for
+				clinicNum=Clinics.GetClinicNumChosen(Security.CurUser);
+				return clinicNum>0 ? (long?)clinicNum : null;
+			}
 			ODException.SwallowAnyException(() => clinicNum=PrefC.HasClinicsEnabled && !IsRestrictedWithoutClinic(Security.CurUser) ? Clinics.GetClinicNumOf(Security.CurUser) : 0);
 			return clinicNum>0 ? (long?)clinicNum : null;
 		}

@@ -228,7 +228,9 @@ namespace ReleaseFlowTests {
 			int indexPull=main.IndexOf("this.Invoke(() => PrefL.PullPublishedRelease(isSilent:false));",StringComparison.Ordinal);
 			int indexKill=main.IndexOf("ProcessKillCommand();",indexPull<0 ? 0 : indexPull,StringComparison.Ordinal);
 			Assert.IsTrue(indexPull>0 && indexKill>indexPull,"The re-activation pulls first, and ends only if the copier did not take over.");
-			StringAssert.Contains(main,"isNewBuildPublished=true;");
+			//READS-L5: the rule is in one place for the database's facts and for the OpenPMS API's.
+			StringAssert.Contains(main,"isNewBuildPublished=runningProgramCheck.IsNewBuildPublished;");
+			StringAssert.Contains(TestPaths.ReadSource("OpenPmsDentalBusiness","Misc","ForkRelease","RunningProgramCheck.cs"),"new RunningProgramCheck { IsNewBuildPublished=true,");
 			StringAssert.Contains(main,"AlertList.GetProgramUnread(_listAlertItems.Count,_listAlertReads.Count)+GetUpdateNoticeCount()");
 			StringAssert.Contains(main,"_formAlerts.UpdateNotice=_updateNotice;");
 			StringAssert.Contains(main,"if(_formAlerts.IsUpdateNoticeOpened) {");

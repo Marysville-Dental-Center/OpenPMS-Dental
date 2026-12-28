@@ -44,7 +44,7 @@ The parts below say what was needed when both were compared. This is what the sp
 | E5 | `countUnfinalizedInsPayments`, `GET /claimpayments/UnfinalizedCount`, asked when the menu is opened; 403 for a user who may not open that report |
 | Rows | each task of `getTaskView` has the whole path of its list and its attachments by number; `SortByAppointment` is the practice's choice, sent by the program; the tabs `Patient` and `Appointment` also have reminders that are due later |
 | Saves | those of tasks, notes, attachments, lists and subscriptions name `getTaskView`, those of one task `getTaskEdit` too; `refreshDatedTasks` also |
-| E1 | `workstation.shutdown`, from `clearComputerHeartbeats` and `closeWorkstationSessions`. How the program acts on it: [READS-G, what is left of L5](READS-G.md#what-is-left-of-l5) |
+| E1 | `workstation.shutdown`, from `clearComputerHeartbeats` and `closeWorkstationSessions`. How the program acts on it: [READS-G, what is left of L5](READS-G.md#l5-the-start-second-half) |
 | E2 | `listAuthSessions` for a user with `Setup`: the open sessions of staff, with the program's name for it and when it was last used |
 | E3 | the kiosks, `/frontdesk/kiosks`: list, open, get, close, load a patient's forms, clear, and the password that leaves the kiosk, with the event `frontdesk.kiosk.updated`. `getFrontdeskKiosk` answers 404 when it was removed: the kiosk closes. Loading refuses a patient without forms (`no_forms`) and a kiosk that is in use (`occupied`); clearing with `PatNum` clears that patient only |
 | E4 | `listSigMessages` with `OpenOrSince` and `SigMessageNums` |

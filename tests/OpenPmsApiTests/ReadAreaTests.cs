@@ -114,6 +114,32 @@ namespace OpenPmsApi.Tests {
 			Assert.IsTrue(IsOn(ApiArea.Maintenance,true,Served,x => _arrayOperationsMade));
 		}
 
+		///<summary>READS-L5: IsReadRouted opens the session and waits for the API when the area is on, so a reading method asks it, inside the function that its screen gives ScreenLoader. A window
+		///asks IsReadInThisBuild, which waits for nothing.</summary>
+		[TestMethod]
+		public void NoWindow_AsksWhatWaitsForTheApi() {
+			string root=ApiAreaTests.FindRepoRoot();
+			string[] arrayFiles=new[] { "OpenPmsDental","WpfControlsOD" }
+				.SelectMany(x => Directory.EnumerateFiles(Path.Combine(root,x),"*.cs",SearchOption.AllDirectories))
+				.Where(x => !x.Contains(Path.DirectorySeparatorChar+"obj"+Path.DirectorySeparatorChar) && File.ReadAllText(x).Contains("IsReadRouted("))
+				.Select(x => Path.GetFileName(x)).ToArray();
+			Assert.AreEqual(0,arrayFiles.Length,string.Join(", ",arrayFiles));
+		}
+
+		///<summary>READS-L5: what is read follows the event stream, so a server without it serves no area for reading.</summary>
+		[TestMethod]
+		public void ReadOperations_HaveTheEventStream() {
+			foreach(ApiArea apiArea in Enum.GetValues<ApiArea>()) {
+				IReadOnlyList<string> listOperationIds=ApiRouting.GetReadOperationIds(apiArea);
+				Assert.IsTrue(listOperationIds.Count==0 || listOperationIds.Contains("streamEvents"),apiArea.ToString());
+			}
+			CollectionAssert.AreEqual(new[] { "getReferenceData","streamEvents","getProgramStatus" },ApiRouting.GetReadOperationIds(ApiArea.ReferenceData).ToArray());
+			ApiFailFast apiFailFast=new ApiFailFast(new ManualTimeProvider());
+			bool IsOn(params string[] arrayServed) => ApiRouting.IsReadRouted(ApiArea.ReferenceData,new[] { ApiArea.ReferenceData },true,() => CapabilitiesWith(arrayServed),apiFailFast,ADDRESS);
+			Assert.IsTrue(IsOn("getReferenceData","streamEvents","getProgramStatus"));
+			Assert.AreEqual(ApiAreaUnavailableException.CODE_NOT_SERVED,Assert.ThrowsExactly<ApiAreaUnavailableException>(() => IsOn("getReferenceData")).Code);
+		}
+
 		[TestMethod]
 		public void AreasRead_NoTableTheirScreensShowIsWrittenDirectly() {
 			Assert.AreEqual("",string.Join("\r\n",FindDirectWriters(ApiRouting.AreasReadInThisBuild,ApiRouting.AreasInThisBuild)),

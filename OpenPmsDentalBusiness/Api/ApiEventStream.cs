@@ -241,6 +241,9 @@ namespace OpenPmsDentalBusiness.Api {
 		///activity. Every other open (after a drop, the API closing the stream, a subscriber's new pattern) is made without input and is sent as
 		///background (Openpms-Background: true), so a reconnect never keeps an idle session open. Only the loop's task uses it.</summary>
 		private bool _isNextOpenOnInput=true;
+		///<summary>The API refused to open a session for the user (not a refusal of the stream): asking again each second would only be a loop of refused sign-ins. Only the loop's task uses it.
+		///</summary>
+		private bool _isSessionRefused;
 		private readonly List<IApiEventFollower> _listFollowers=new List<IApiEventFollower>();
 		///<summary>"Up to N" of the last such line: what the stream goes on from. Not the highest event: a lower one may still have been on its way.</summary>
 		private long _eventNumPosition;
@@ -527,6 +530,7 @@ namespace OpenPmsDentalBusiness.Api {
 					_cancellationTokenSourceAttempt=cancellationTokenSourceAttempt;
 				}
 				_isConnectedThisAttempt=false;
+				_isSessionRefused=false;
 				bool isBackground=!_isNextOpenOnInput;
 				_isNextOpenOnInput=false;
 				try {
@@ -547,7 +551,12 @@ namespace OpenPmsDentalBusiness.Api {
 					_actionLog("Events: the stream stopped: "+ex.ToLogLine());
 					return;
 				}
+				catch(ApiException ex) when(ex.Status==0 && ex.Code=="signed_out") {
+					SetState(ApiEventStreamState.Off,"");//READS-L5: opened before the session (ApiSignInSession.GetEventsBeforeSession), and its user left meanwhile
+					return;
+				}
 				catch(ApiException ex) {
+					_isSessionRefused=ex.OperationId==ApiOperations.CreateAuthSession.OperationId && ((ex.Status>=400 && ex.Status<500) || ex is ApiConfigurationException);
 					SetState(ApiEventStreamState.NotConnected,ex.Message);
 				}
 				catch(ApiEventStreamException ex) {
@@ -571,6 +580,9 @@ namespace OpenPmsDentalBusiness.Api {
 				}
 				else {
 					timeSpanWait=GetBackoff(indexBackoff);
+				}
+				if(_isSessionRefused && timeSpanWait<ApiSignInSession.ReopenRetryInterval) {
+					timeSpanWait=ApiSignInSession.ReopenRetryInterval;
 				}
 				indexBackoff++;
 				if(!await DelayAsync(timeSpanWait,cancellationToken).ConfigureAwait(false)) {

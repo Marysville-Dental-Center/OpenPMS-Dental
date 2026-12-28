@@ -153,7 +153,11 @@ namespace OpenPmsDentalBusiness {
 		///Throws when the API cannot be used, and leaves the cache as it was: never the database instead.</summary>
 		private bool FillFromApi(bool doRefreshCache) {
 			Api.ListsInMemory listsInMemory=Api.ApiLists.GetIfOn();
-			if(listsInMemory==null || !listsInMemory.Has(ListName)) {
+			if(listsInMemory==null) {
+				Api.ApiLists.NoteWithoutUser(ListName);
+				return false;
+			}
+			if(!listsInMemory.Has(ListName)) {
 				return false;
 			}
 			if(doRefreshCache || IsCacheNull()) {

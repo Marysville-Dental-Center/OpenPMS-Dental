@@ -75,7 +75,7 @@ namespace OpenPmsApi.Tests {
 
 		private static X509Certificate2 RoundTrip(X509Certificate2 x509Certificate2) {
 			byte[] arrayPfx=x509Certificate2.Export(X509ContentType.Pfx,PfxPassword);
-			return X509CertificateLoader.LoadPkcs12(arrayPfx,PfxPassword,X509KeyStorageFlags.UserKeySet);
+			return X509CertificateLoader.LoadPkcs12(arrayPfx,PfxPassword,X509KeyStorageFlags.UserKeySet|X509KeyStorageFlags.Exportable);//exportable for a test that starts the program as a process of its own (PerfTests)
 		}
 
 		public void Dispose() {

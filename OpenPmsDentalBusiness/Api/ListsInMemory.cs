@@ -95,6 +95,11 @@ namespace OpenPmsDentalBusiness.Api {
 			}
 		}
 
+		///<summary>READS-L5: every class whose cache comes from the API.</summary>
+		public List<string> GetCacheNames() {
+			return _referenceData.Kinds.Keys.Select(GetCacheName).Distinct(StringComparer.Ordinal).ToList();
+		}
+
 		///<summary>The names of the lists held here.</summary>
 		public List<string> GetNamesHeld() {
 			lock(_lock) {
@@ -150,6 +155,21 @@ namespace OpenPmsDentalBusiness.Api {
 				Tell(listChanged);//also when a cache could not be filled: its next use tries again
 			}
 			return listChanged;
+		}
+
+		///<summary>READS-L5: fills these caches, whatever they hold, from the lists that are here, and asks nothing. False when one of those is not here or was cleared since: nothing is certain then.</summary>
+		public bool FillFromHeld(IReadOnlyCollection<string> cacheNames) {
+			lock(_lock) {
+				if(cacheNames.SelectMany(GetListNames).Any(IsToAsk)) {
+					return false;
+				}
+			}
+			for(int i=0;i<COUNT_TRIES_MAX;i++) {
+				if(Fill(cacheNames)) {
+					return true;
+				}
+			}
+			return false;
 		}
 
 		private void Tell(IReadOnlyList<ListChanged> listChanged) {
@@ -315,6 +335,9 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>For a cache that is about to be filled: where its list comes from. Null while the lists are read from the database, as in this build (ApiRouting.IsReadRouted). Throws
 		///ApiAreaUnavailableException when they are the API's and it can't be used.</summary>
 		public static ListsInMemory? GetIfOn() {
+			if(IsWithoutUser()) {
+				return null;
+			}
 			if(!ApiRouting.IsReadRouted(ApiArea.ReferenceData)) {
 				return null;
 			}
@@ -326,6 +349,92 @@ namespace OpenPmsDentalBusiness.Api {
 			return ApiRouting.FuncIsReadRoutedOverride!=null ? ApiRouting.FuncIsReadRoutedOverride(ApiArea.ReferenceData) : ApiRouting.AreasReadInThisBuild.Contains(ApiArea.ReferenceData);
 		}
 
+		#region READS-L5: the sign-in
+		private static readonly object _lock=new object();
+		///<summary>The caches that were filled from the database while nobody was signed in.</summary>
+		private static readonly HashSet<string> _hashSetWithoutUser=new HashSet<string>(StringComparer.Ordinal);
+		private static System.Threading.Tasks.Task<string?>? _taskLoad;
+
+		///<summary>READS-L5: nobody is signed in, so the API gives no lists. The little that the log-on window and what comes before it need is read from the database, as ever; it is replaced by the API's with
+		///the sign-in (LoadForUserSoon). Until every client may ask the API for that before a session (docs/port-notes/READS-G.md).</summary>
+		private static bool IsWithoutUser() {
+			return ListsOverride==null && IsOn() && Security.CurUser==null && DataConnectionBase.DataConnection.HasDatabaseConnection;
+		}
+
+		///<summary>For a cache that is about to be filled from the database: remembered while nobody is signed in and the lists are the API's.</summary>
+		internal static void NoteWithoutUser(string cacheName) {
+			if(!IsWithoutUser()) {
+				return;
+			}
+			lock(_lock) {
+				_hashSetWithoutUser.Add(cacheName);
+			}
+		}
+
+		///<summary>With the session of a user who signs in (ApiConnection.OpenSessionSoon): asks for all lists in the background, in one call with the versions that this computer has. The caches that
+		///were filled before the sign-in go on until the lists are here. Nothing while the lists are read from the database. Never throws.</summary>
+		public static void LoadForUserSoon() {
+			if(!IsOn()) {
+				return;
+			}
+			lock(_lock) {
+				if(_taskLoad!=null && (!_taskLoad.IsCompleted || _taskLoad.GetAwaiter().GetResult()==null)) {
+					return;//on their way, or here
+				}
+				_taskLoad=System.Threading.Tasks.Task.Run(LoadForUser);
+			}
+		}
+
+		private static string? LoadForUser() {
+			string? error=null;
+			ListsInMemory? listsInMemory=null;
+			try {
+				listsInMemory=GetIfOn()??throw new InvalidOperationException("Nobody is signed in.");
+				listsInMemory.Load(listsInMemory.GetCacheNames(),isAgain:false,isBackground:false);
+			}
+			catch(Exception ex) when(!(ex is OutOfMemoryException)) {
+				ApiLog.Write("The lists were not loaded at the sign-in: "+((ex as ApiException)?.ToLogLine()??ex.GetType().Name));
+				error=ex.Message;
+			}
+			string[] arrayCacheNames;
+			lock(_lock) {
+				arrayCacheNames=_hashSetWithoutUser.ToArray();
+				_hashSetWithoutUser.Clear();
+			}
+			string[] arrayOfApi=arrayCacheNames.Where(x => listsInMemory?.Has(x)==true).ToArray();
+			bool isFilled=false;
+			try {
+				isFilled=error==null && arrayOfApi.Length>0 && listsInMemory!.FillFromHeld(arrayOfApi);
+			}
+			catch(Exception ex) when(!(ex is OutOfMemoryException)) {
+				ApiLog.Write("The lists read before the sign-in were not replaced: "+((ex as ApiException)?.ToLogLine()??ex.GetType().Name));
+				error=ex.Message;
+			}
+			if(!isFilled) {
+				foreach(string cacheName in arrayOfApi) {
+					Cache.ClearCacheOf(cacheName);//its next use asks the API
+				}
+			}
+			return error;
+		}
+
+		///<summary>Whether the last LoadForUserSoon has ended, well or not. True when there was none.</summary>
+		public static bool IsLoadedForUser() {
+			lock(_lock) {
+				return _taskLoad==null || _taskLoad.IsCompleted;
+			}
+		}
+
+		///<summary>Why the lists could not be loaded at the sign-in; null when they were, or none were asked for. isWait: waits for it, so not on the UI thread; else null also while they are on their way.</summary>
+		public static string? GetErrorOfUser(bool isWait) {
+			System.Threading.Tasks.Task<string?>? taskLoad;
+			lock(_lock) {
+				taskLoad=_taskLoad;
+			}
+			return taskLoad==null || (!isWait && !taskLoad.IsCompleted) ? null : taskLoad.GetAwaiter().GetResult();
+		}
+		#endregion READS-L5: the sign-in
+
 		///<summary>A class's cache was cleared. Asks nothing and never throws.</summary>
 		internal static void NoteCleared(string cacheName) {
 			if(IsOn()) {
@@ -336,6 +445,9 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>Another user signs in, or nobody. ClearCachesOfUser belongs to it. Asks nothing and never throws.</summary>
 		public static void ForgetUser() {
 			if(IsOn()) {
+				lock(_lock) {
+					_taskLoad=null;
+				}
 				GetMade()?.ForgetUser();
 			}
 		}

@@ -283,7 +283,14 @@ namespace OpenPmsApi.Tests {
 		[TestMethod]
 		public void TheProgramsOwnLists_HaveThisReader() {
 			ApiLists.ListsOverride=null;
-			Assert.AreEqual(ApiReferenceLists.All.Count,ApiLists.GetIfOn()!.Kinds.Count);
+			B.Userod userodBefore=B.Security.CurUser;
+			try {
+				B.Security.CurUser=new B.Userod { UserNum=5,UserName="Example" };//READS-L5: the API has lists for a signed-in user only
+				Assert.AreEqual(ApiReferenceLists.All.Count,ApiLists.GetIfOn()!.Kinds.Count);
+			}
+			finally {
+				B.Security.CurUser=userodBefore;
+			}
 		}
 
 		///<summary>A cache that holds something of another list has it anew when only that other one came.</summary>

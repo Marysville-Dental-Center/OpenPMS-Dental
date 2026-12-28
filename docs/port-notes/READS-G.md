@@ -145,7 +145,7 @@ Counted against the stand-in, for a save with a value and a deletion, with the s
 
 ## L5: the start, first half
 
-What of [L5](../specs/api-reads.md#152-lists-in-memory-and-the-start-rd-1) does not need the lists (L2). **Nothing of it runs yet:** no area is read through the API (`ApiRouting.AreasReadInThisBuild`, G6), so the main window makes no watch, and nobody calls `GetSessionAsync`.
+What of [L5](../specs/api-reads.md#152-lists-in-memory-and-the-start-rd-1) does not need the lists (L2). **Nothing of it runs yet:** no area is read through the API (`ApiRouting.AreasReadInThisBuild`, G6), so the main window makes no watch, and nobody calls `GetSessionAsync`. The [second half](#l5-the-start-second-half) does.
 
 | Part | Where |
 |---|---|
@@ -163,32 +163,57 @@ What of [L5](../specs/api-reads.md#152-lists-in-memory-and-the-start-rd-1) does 
   It has no room until it is needed: then the modules move down by its 28 pixels, and back when it goes. It neither comes nor goes while a mouse button is down, so nobody's drag or click lands elsewhere. In a narrow window its text ends in dots and the button stays. A module in its own window does not show it.
 - **Also where the program says today that the API could not be read:** Alerts (n?) and the line in its window. When the alerts themselves cannot be read, their reason stands there, as today.
 
-### What is left of L5
+## L5: the start, second half
 
-The lists from the API are built ([L1](READS-L1.md), [L2, L4](READS-L2-L4.md)), switched off; some columns the specification still has to serve ([who reads them](READS-L1.md#who-reads-a-left-out-column-today)). The pictures of the line across the window are with the owner; it is off until an area is read through the API.
+The start of a program that reads through the API. **Off with everything else:** `ApiRouting.IsReadOn()` is false while `AreasReadInThisBuild` is empty; then the start, the session, the stream and the heartbeat are what they were, step by step, and nothing new is asked. A test holds that.
 
-1. **The order of the start.** Today the preferences and four or five groups of lists are read, and the tool bars, the module bar and Imaging are made with them, before anybody signs in (`FormOpenDental.FormOpenDentalShown`: `RefreshLocalData`, then `LogOnOpenDentalUser`). The API gives lists only to a
-   signed-in user, and the kept copy counts only after the API has said which of it holds. So the sign-in comes first, then `getReferenceData`, then what is made from the lists. What the sign-in itself reads from the preferences is to be listed, and comes with what every client may ask before a session, or from the computer's settings.
-2. **The session is asked for as soon as the user is known** (`GetSessionAsync` beside `ApiConnection.NoteSignIn`); lists, first module and stream await the same one. Today it is opened only when the threads start (`BeginApiEventsThread`).
-3. **Three calls, or four:** opening the session is two calls today, `createAuthSession` and `getCapabilities`. With the lists and the first module that is one above the budget. The session's answer can bring them: `createAuthSession` with `WithCapabilities: true` answers `Capabilities`. They are left out when the service could not read them; then `getCapabilities` is asked as today. The second cannot
-   be left out otherwise, as it says whether the server has `getReferenceData`. The stream is one more connection, and it comes before the lists: the specification asks a client to open it first, so that no change falls between the two.
-4. **The first module** is asked for beside the lists where it needs none of them to ask, and drawn after them.
-5. **The switch** (G6): an area that is read needs `streamEvents` too, so it belongs in `GetReadOperationIds`.
-   `ApiRouting.IsReadRouted` opens the session and waits when an area is on: a screen asks it inside `ScreenLoader`'s function, never before.
-6. **An API that is down at the start:** `BeginApiEventsThread` tries once and then leaves the sign-in without a stream. It has to try again until there is one.
-7. **Before the sign-in, after waking, and when a computer is to close** (in the specification; built once the generated client has it). Which signals have no row today, and what becomes of each, is in part 2 of the port note READS-TASKS.
-   - **`getProgramStatus`,** with the certificate alone, takes the place of what the start and `FormOpenDental.IsDbConnectionSafe` read from the database: the published release and its manifest, the schema steps, the computer that is updating, an update that failed. It gives facts. Whether this program may go on stays
-     our own rule (`ForkVersionGuard.Evaluate`, `ForkReleases.Decide`), fed from the answer instead of the database, with the same messages. It is one call more, before anybody signs in, and not one of the three.
-   - **Waking, or the stream open again after a cut:** first the status, and only when this program may go on the stream (`ComputerWoke`, `NoteInput`) and the screens.
-   - **`workstation.shutdown`** closes the program, with the notice of today's `ShutDownNow`. It is sent only to the sessions it concerns, and never when it is older than a minute.
-   - **A computer that nobody uses hears no event,** because its stream is closed; today it asks for `ShutDownNow` and `ActiveInstance` every few seconds also then. So the program acts on `DateTimeShutdown` in the heartbeat's answer whenever its stream is not open, and not only when nobody is signed in. The heartbeat has to
-     begin with the program; today it begins with the first sign-in (`BeginComputerHeartbeatThread`). It comes every three minutes, and every 60 seconds during an update. The answer's `SecondsBetween` (60) is the least time between two.
-   - **One session chosen with `closeWorkstationSessions`,** where somebody is signed in and away: its stream is closed, and when they are back the event is older than a minute. `DateTimeShutdown` tells of `clearComputerHeartbeats` only. The heartbeat's answer has `SessionsToldToClose` for it (`SessionNum`, `DateTimeTold`; the last 10 minutes, this computer's sessions).
-     The program looks for its own `SessionNum`: on a remote desktop several programs have the same computer name.
-   - **"Shutdown Workstations"** lists the sessions with `listAuthSessions` (allowed with Setup) and closes the chosen ones with `closeWorkstationSessions`.
-8. **An Alerts window that is open** keeps the line it had until it reads again.
-9. **The measure:** `PerfTests` starts the program (`CountRoundTrips` and `MeasureTimes`, step "start") against its synthetic database. For L5 it gets the stand-in API too (`ApiConnection.TransportOverride` in `PerfDriverHost`), with the lists of the same database, and counts calls beside database trips:
-   the budget's calls and no trip. The row "Start" of `ReadBudgets.tsv` is then a screen of `ReadScreen.All`: 300 / 400 ms for the calls together, and the whole start no longer than today's, measured in the same run on a quiet computer.
+| Part | Where |
+|---|---|
+| May this program go on? One rule for both sources | `RunningProgramCheck` (its text and its order are those of `FormOpenDental.IsDbConnectionSafe`, which calls it), `Api/ProgramGate.cs` (from `getProgramStatus`) |
+| The heartbeat, and being told to close | `Api/WorkstationHeartbeat.cs`, `ApiWorkstations.SendHeartbeat` |
+| The session with its capabilities, the stream before the session | `ApiSession.Open`, `ApiSignInSession.GetEventsBeforeSession`, `ApiConnection.OpenSessionSoon`, `GetEvents` |
+| The lists with the sign-in | `ApiLists.LoadForUserSoon` (`ListsInMemory.cs`) |
+| The main window | `FormOpenDental.FormOpenDentalShown`, `MakeFromLists`, `PrefsStartup`; `FormOpenDentalEvents.cs` |
+| Shutdown Workstations | `FormShutdown`, `ApiWorkstations.GetStaffSessions`, `CloseSessions` |
+| Tests | `OpenPmsApiTests`: `ApiStartTests`, `ApiWorkstationStartTests`, `ReadAreaTests`; the measure: `PerfTests.MeasureStart_WithTheListsOfTheApi` |
+
+**The order while something is read through the API:**
+
+1. At once, beside everything else: `getProgramStatus` and the first heartbeat, with the computer's certificate.
+2. The database is connected, as other areas still read it. When the status said that this build is the published one and the database has its steps, the start asks the database neither for its version nor for a release, and converts nothing. For any other answer, and for none, it goes the way it always went, with the same windows: an update that is running, one that failed,
+   another release to pull, steps that are missing.
+3. The log-on. As soon as the user is known, and before a new password is asked for, the session is opened with `WithCapabilities`, and `getReferenceData` waits for it with all lists and the versions kept on the computer. Then the event stream is opened, and the lists follow it from their first answer on (`ReferenceDataFollower`).
+4. What is made from the lists: tool bars, module bar, menu, Imaging. Then the first module. When the lists do not come, the window of a lost connection says why, tries again and closes when they are here.
+
+**Three calls of a signed-in user** at most, as the budget has it: the session, the lists, the first module; the stream is a connection of its own. `getCapabilities` is asked only when the session's answer left them out.
+
+**Decided differently from the plan:**
+
+- **The first module comes after the lists and not beside them.** Which module it is, whether the user may see it, and which view and day it shows all come from the lists. The start is one call longer in a row than planned; on the second start of a day that call is a few KB.
+- **The stream belongs to the sign-in and not to its session.** It is there before the session and waits for it, so an API that is down at the start leaves nobody without it: it tries again each second, later every 5 and every 30. A session that is refused (a user who may not have one) is asked for again after 30 seconds.
+- **What is read before the log-on comes from the database, as today:** the preferences that the log-on window uses (typing the user's name, the rules for passwords, signing in with Windows, badges), the languages, and the programs for plug-ins, as these take part in the log-on window. The API gives lists to a signed-in user only, and the specification has no answer yet for a client without one.
+  `ApiLists` remembers which caches were filled that way and replaces them with the API's once those are here. **Open:** an answer for that before a session; without it no start is without a database.
+- **A newer build that is only published** closes the program when nobody is at work: at the first stream of a sign-in, or when the user comes back. After a cut in the middle of the work it is let pass, as today. A database that the program does not fit, an update that is running and one that failed close it always; who is at work has the 15 seconds to save.
+- **`IsReadRouted` is asked by reading methods only,** inside `ScreenLoader`'s function; a window asks `IsReadInThisBuild`, which waits for nothing (a test looks for it). The one exception are the lists' caches: they are read everywhere, also on the window's thread. At the start nothing waits there, as the lists are loaded before anything is made from them.
+
+**When it is told to close:** `workstation.shutdown` for this workstation (no `Key`) or for its session (`Key`), or the heartbeat's answer: `DateTimeShutdown`, or `SessionsToldToClose` with a session that this very program opened. Only what was told since this program started counts, by the API's clock: one that was started again stays open. The heartbeat comes every three minutes, each minute
+during an update and after one that failed, and never sooner than `SecondsBetween`. It always says the program's version: a program that starts has no lists yet in which to look whether it has to.
+
+**Before the stream is opened again** (Windows woke, the API was away, the user is back) `getProgramStatus` is asked first. Signal processing then no longer asks the database the same (`IsDbConnectionSafe`). The timer of the signals runs until every area is read through the API.
+
+**An Alerts window that is open** shows the line of the stream when it is lost and takes it away when it is back; any other line stays.
+
+**Measured** with `PerfTests.MeasureStart_WithTheListsOfTheApi`: the program, a synthetic practice of 5,000 patients, and the stand-in with the same lists. Only the lists come through the API here; the first module and the other areas still read the database.
+
+| The start | Today | With the lists of the API |
+|---|---|---|
+| Calls to the API | none | 5: the status and the first heartbeat (certificate alone), the session, the stream, the lists |
+| Round trips to the database | 99 to 118 | 53 to 56 |
+| Waiting for them at 10 ms a trip | 1.0 to 1.2 s | 0.5 to 0.6 s, and the calls |
+| Received | 776 to 788 KB | 186 KB, and 1.6 MB of lists the first time (6 KB when nothing changed) |
+
+On this computer, where a trip costs nothing, two series disagree as other builds ran beside them: 5.4 to 7.5 s today against 6.1 to 9.1 s (and once 20 s), then 8.4 and 9.4 s against 5.5 and 6.6 s. From the first connection to the first module both take 3.4 to 3.5 s. So the figures show fewer trips but not a shorter start; that is to be measured with a Release build on a quiet computer before the areas are put in.
+What is left on the database: the sign-in and what it stores, what the log-on needs before it, and the areas that are not read through the API yet.
 
 ## L3: the lists kept on the computer (ReferenceDataStore)
 

@@ -253,6 +253,7 @@ namespace OpenPmsDental {
 			else {//Not a temporary login.
 				OpenPmsDentalBusiness.Api.ApiConnection.NoteSignIn(userod,OpenPmsDentalBusiness.Api.ApiAuthMethod.Badge);
 				Security.CurUser=userod;
+				OpenPmsDentalBusiness.Api.ApiConnection.OpenSessionSoon();//READS-L5
 				Security.IsUserLoggedIn=true;
 				SecurityLogs.MakeLogEntry(EnumPermType.UserLogOnOff,0,Lan.g(this,"User:")+" "+Security.CurUser.UserName+" "+Lan.g(this,"has logged on."));
 			}
@@ -346,6 +347,7 @@ namespace OpenPmsDental {
 			else {//Not a temporary login.
 				OpenPmsDentalBusiness.Api.ApiConnection.NoteSignIn(userod,OpenPmsDentalBusiness.Api.ApiAuthMethod.Password);
 				Security.CurUser=userod;//Need to set for SecurityL.ChangePassword and calls.
+				OpenPmsDentalBusiness.Api.ApiConnection.OpenSessionSoon();//READS-L5
 				if(PrefC.GetBool(PrefName.PasswordsMustBeStrong) && PrefC.GetBool(PrefName.PasswordsWeakChangeToStrong)){
 					if(Userods.IsPasswordStrong(passwordTyped)!="") {//Password is not strong
 						MsgBox.Show(this,"You must change your password to a strong password due to the current Security settings.");

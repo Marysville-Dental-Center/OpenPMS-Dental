@@ -42,6 +42,9 @@ namespace OpenPmsApi.Tests {
 		///<summary>READS-G, G2: the status and the bytes of the answer's body, as they went out (compressed).</summary>
 		public int StatusAnswer;
 		public int CountBytesAnswered;
+		///<summary>READS-L5: when it came, and how long the stand-in itself took for the answer.</summary>
+		public DateTime DateTimeReceived;
+		public double MsAnswer;
 		///<summary>The connection it came on.</summary>
 		public string ConnectionId="";
 
@@ -105,6 +108,8 @@ namespace OpenPmsApi.Tests {
 		public string? SessionIdleTimeout { get; set; }
 		///<summary>API-RECONNECT: how long each createAuthSession takes, to let threads meet.</summary>
 		public int CreateDelayMs { get; set; }
+		///<summary>READS-L5: false for a server that leaves out the capabilities a new session asks for (WithCapabilities), as one that couldn't read them.</summary>
+		public bool IsCapabilitiesIssued { get; set; }=true;
 		///<summary>API-RECONNECT: each session's ExpiresAt, fixed at its open (12 hours) and never moved by a refresh, as the API does.</summary>
 		private readonly Dictionary<long,DateTimeOffset> _dictSessionExpires=new Dictionary<long,DateTimeOffset>();
 		///<summary>How long each refresh takes, to let threads meet.</summary>
@@ -235,6 +240,10 @@ namespace OpenPmsApi.Tests {
 		public FakeClaimsApi? Claims { get; set; }
 		///<summary>API-READS, L1: what getReferenceData answers (FakeReferenceDataApi), or null (it is not served).</summary>
 		public FakeReferenceDataApi? ReferenceLists { get; set; }
+		///<summary>READS-L5: getProgramStatus, with the certificate alone, when a test gave the server one.</summary>
+		public SystemProgramStatus? ProgramStatus { get; set; }
+		///<summary>READS-L5: what each heartbeat of a computer answers, when a test gave the server one (else FakeSetupListsApi).</summary>
+		public ComputerHeartbeat? Heartbeat { get; set; }
 		///<summary>API-ROWS: the plain resources this server serves, any described tables (FakeRowsApi), or null (none).</summary>
 		public FakeRowsApi? Rows { get; set; }
 		///<summary>MA-ROUTE-1: the setup lists that are more than plain rows (FakeSetupListsApi), or null (none).</summary>
@@ -320,7 +329,7 @@ namespace OpenPmsApi.Tests {
 		}
 
 		private async Task HandleAsync(HttpContext httpContext) {
-			RecordedRequest recordedRequest=new RecordedRequest();
+			RecordedRequest recordedRequest=new RecordedRequest { DateTimeReceived=DateTime.Now };
 			recordedRequest.Method=httpContext.Request.Method;
 			recordedRequest.PathAndQuery=httpContext.Request.Path+httpContext.Request.QueryString;
 			recordedRequest.Host=httpContext.Request.Host.Value??"";
@@ -402,6 +411,7 @@ namespace OpenPmsApi.Tests {
 						arrayBody=Compress(arrayBody);
 					}
 					recordedRequest.CountBytesAnswered=arrayBody.Length;
+					recordedRequest.MsAnswer=(DateTime.Now-recordedRequest.DateTimeReceived).TotalMilliseconds;
 					await httpContext.Response.Body.WriteAsync(arrayBody);
 				}
 			}
@@ -432,6 +442,13 @@ namespace OpenPmsApi.Tests {
 			if(method=="GET" && path=="/capabilities" && CapabilitiesWithoutToken!=null && recordedRequest.GetHeader("Authorization")=="") {
 				return Json(200,CapabilitiesWithoutToken);
 			}
+			if(method=="GET" && path=="/programstatus" && ProgramStatus!=null) {
+				//As the service: what is not stored is null and not left out.
+				return (200,JsonSerializer.Serialize(ProgramStatus,new JsonSerializerOptions(ApiJson.Options) { DefaultIgnoreCondition=System.Text.Json.Serialization.JsonIgnoreCondition.Never }),"","application/json; charset=utf-8",false,false);
+			}
+			if(method=="POST" && path=="/computers/Heartbeat" && Heartbeat!=null) {
+				return Json(200,Heartbeat);
+			}
 			//Everything else needs a valid access token, but a computer's heartbeat, for which its certificate is enough.
 			long sessionNum=GetSessionOfToken(recordedRequest);
 			if(sessionNum==0 && !(method=="POST" && path=="/computers/Heartbeat" && recordedRequest.GetHeader("Authorization")=="")) {
@@ -453,41 +470,7 @@ namespace OpenPmsApi.Tests {
 				return (204,"","","",false,false);
 			}
 			if(method=="GET" && path=="/capabilities") {
-				SystemCapabilities systemCapabilities=MakeCapabilities();
-				systemCapabilities.TimeZone=TimeZone??"";
-				Comm?.AddToCapabilities(systemCapabilities);
-				if(Clearinghouse!=null) {
-					systemCapabilities.Parts.Add(Clearinghouse.MakeServedPart());
-				}
-				if(Email!=null) {
-					systemCapabilities.Parts.Add(FakeEmailApi.MakePart());
-				}
-				if(Scheduling!=null) {
-					systemCapabilities.Parts.Add(Scheduling.MakeServedPart());
-				}
-				if(FrontDesk.IsServed) {
-					systemCapabilities.Parts.Add(FakeFrontDesk.MakePart());
-				}
-				lock(_lock) {
-					systemCapabilities.Parts.AddRange(ListPartsExtra);
-				}
-				Settings.AddToCapabilities(systemCapabilities);
-				FormsRules.AddToCapabilities(systemCapabilities);
-				SchedulingRules?.AddToCapabilities(systemCapabilities);
-				Predeterminations?.AddToCapabilities(systemCapabilities);
-				PayerHistory?.AddToCapabilities(systemCapabilities);
-				ProcedureAttachments?.AddToCapabilities(systemCapabilities);
-				Billing?.AddToCapabilities(systemCapabilities);
-				ProgramLinks?.AddToCapabilities(systemCapabilities);
-				if(Statements!=null) {
-					systemCapabilities.Parts.Add(FakeStatementsApi.MakePart());
-					systemCapabilities.Parts.Add(FakeStatementsApi.MakeMergePart());
-				}
-				if(Claims!=null) {
-					systemCapabilities.Parts.Add(FakeClaimsApi.MakePart());
-				}
-				Speech?.AddToCapabilities(systemCapabilities);
-				return Json(200,systemCapabilities);
+				return Json(200,MakeCapabilitiesServed());
 			}
 			//MA-ROUTE-1: what a test gave the server of the other setup lists (FakeSetupListsApi), before the plain resources beside them.
 			if(SetupLists!=null && SetupLists.IsPath(path)) {
@@ -599,6 +582,44 @@ namespace OpenPmsApi.Tests {
 			return Problem(404,"not_found","No such path.");
 		}
 
+		private SystemCapabilities MakeCapabilitiesServed() {
+			SystemCapabilities systemCapabilities=MakeCapabilities();
+			systemCapabilities.TimeZone=TimeZone??"";
+			Comm?.AddToCapabilities(systemCapabilities);
+			if(Clearinghouse!=null) {
+				systemCapabilities.Parts.Add(Clearinghouse.MakeServedPart());
+			}
+			if(Email!=null) {
+				systemCapabilities.Parts.Add(FakeEmailApi.MakePart());
+			}
+			if(Scheduling!=null) {
+				systemCapabilities.Parts.Add(Scheduling.MakeServedPart());
+			}
+			if(FrontDesk.IsServed) {
+				systemCapabilities.Parts.Add(FakeFrontDesk.MakePart());
+			}
+			lock(_lock) {
+				systemCapabilities.Parts.AddRange(ListPartsExtra);
+			}
+			Settings.AddToCapabilities(systemCapabilities);
+			FormsRules.AddToCapabilities(systemCapabilities);
+			SchedulingRules?.AddToCapabilities(systemCapabilities);
+			Predeterminations?.AddToCapabilities(systemCapabilities);
+			PayerHistory?.AddToCapabilities(systemCapabilities);
+			ProcedureAttachments?.AddToCapabilities(systemCapabilities);
+			Billing?.AddToCapabilities(systemCapabilities);
+			ProgramLinks?.AddToCapabilities(systemCapabilities);
+			if(Statements!=null) {
+				systemCapabilities.Parts.Add(FakeStatementsApi.MakePart());
+				systemCapabilities.Parts.Add(FakeStatementsApi.MakeMergePart());
+			}
+			if(Claims!=null) {
+				systemCapabilities.Parts.Add(FakeClaimsApi.MakePart());
+			}
+			Speech?.AddToCapabilities(systemCapabilities);
+			return systemCapabilities;
+		}
+
 		public static SystemCapabilities MakeCapabilities() {
 			SystemCapabilities systemCapabilities=new SystemCapabilities {
 				Implementation="Example API",
@@ -646,6 +667,9 @@ namespace OpenPmsApi.Tests {
 				_sessionNumLast++;
 				_dictSessionUsers[_sessionNumLast]=createAuthSessionRequest.UserNum.Value;
 				AuthSessionIssued authSessionIssued=Issue(_sessionNumLast,createAuthSessionRequest.UserNum.Value);
+				if(createAuthSessionRequest.WithCapabilities==true && IsCapabilitiesIssued) {
+					authSessionIssued.Capabilities=MakeCapabilitiesServed();
+				}
 				string body=JsonSerializer.Serialize(authSessionIssued,ApiJson.Options);
 				if(idempotencyKey!="") {
 					_dictIdempotent["sessions:"+idempotencyKey]=(201,body,"\"s1\"");

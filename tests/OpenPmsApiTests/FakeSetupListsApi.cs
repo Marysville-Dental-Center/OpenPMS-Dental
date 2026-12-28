@@ -88,6 +88,10 @@ namespace OpenPmsApi.Tests {
 						RefusalNextRead=null;
 						return Refuse(refusalRead);
 					}
+					Handler? handlerRead=_listHandlers.FirstOrDefault(x => x.ApiOperation.Method=="GET" && x.Regex.IsMatch(path));
+					if(handlerRead!=null) {//a list by pages, which one document cannot be
+						return (200,handlerRead.FuncCarry(new Call())!.ToJsonString(),"","application/json",false,false);
+					}
 					if(!Documents.TryGetValue(path,out JsonObject? document)) {
 						return Refuse(new Refusal(404,"not_found","No such item."));
 					}

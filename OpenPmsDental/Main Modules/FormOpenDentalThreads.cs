@@ -284,6 +284,10 @@ namespace OpenPmsDental {
 		#region ComputerHeartbeatThread
 
 		private void BeginComputerHeartbeatThread() {
+			if(_workstationHeartbeat!=null) {
+				System.Threading.Tasks.Task.Run(() => ODException.SwallowAnyException(OpenPmsDentalBusiness.Eclaims.LegacySendRecovery.RunInBackground));//as with the first heartbeat below
+				return;//READS-L5: sent since the program's start
+			}
 			if(IsThreadAlreadyRunning(FormODThreadNames.ComputerHeartbeat)) {
 				return;
 			}

@@ -175,12 +175,21 @@ namespace OpenPmsDentalBusiness{
 
 		///<summary>The user whose clinic ClinicNum is, once their sign-in has chosen it (LoadClinicNumForUser) or they have; 0 for nobody.</summary>
 		private static long _userNumOfClinic;
+		///<summary>That user when they are restricted to clinics and have none (LoadClinicNumForUser), else 0.</summary>
+		private static long _userNumWithoutClinic;
 
 		///<summary>ClinicNum for a session of this user with the OpenPMS API: 0 while it is not yet, or no longer, theirs, and for a clinic they may not work in.</summary>
 		public static long GetClinicNumOf(Userod userod) {
 			Meth.NoCheckMiddleTierRole();
 			long clinicNum=_clinicNum;//not the thread's, which can be from the user before
 			return userod!=null && _userNumOfClinic==userod.UserNum && GetForUserod(userod).Exists(x => x.ClinicNum==clinicNum) ? clinicNum : 0;
+		}
+
+		///<summary>READS-L5: GetClinicNumOf without the lists, for the session through which they come: the clinic chosen for this user (LoadClinicNumForUser, SetClinicNum); 0 for none, before that, and
+		///for a user who is restricted to clinics and has none.</summary>
+		public static long GetClinicNumChosen(Userod userod) {
+			Meth.NoCheckMiddleTierRole();
+			return userod!=null && _userNumOfClinic==userod.UserNum && _userNumWithoutClinic!=userod.UserNum ? _clinicNum : 0;
 		}
 
 		public static void SetClinicNum(long clinicNum){
@@ -240,6 +249,7 @@ namespace OpenPmsDentalBusiness{
 				clinicNum=-1;
 			}
 			_userNumOfClinic=Security.CurUser.UserNum;
+			_userNumWithoutClinic=Security.CurUser.ClinicIsRestricted && listClinics.Count==0 ? Security.CurUser.UserNum : 0;
 			if(clinicNum>=0 && listClinics.Any(x => x.ClinicNum==clinicNum)){
 				_clinicNum=clinicNum;
 				return;

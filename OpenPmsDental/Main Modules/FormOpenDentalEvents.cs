@@ -29,9 +29,143 @@ namespace OpenPmsDental {
 		///<summary>READS-L5: the line under the menu bar while changes of other computers do not show by themselves; without height otherwise.</summary>
 		private NoticeLine _noticeLine=null!;
 		private Timer _timerNoticeLine=null!;
+		///<summary>READS-L5: this workstation's heartbeat from the program's start on. Null while this build reads nothing through the API: the heartbeat's thread (BeginComputerHeartbeatThread) then sends it from the first sign-in on.</summary>
+		private WorkstationHeartbeat? _workstationHeartbeat;
+		///<summary>READS-L5: getProgramStatus, asked at the program's start beside everything else. Null when it is not asked.</summary>
+		private System.Threading.Tasks.Task<RunningProgramCheck?>? _taskProgramCheck;
+		private DateTime _dateTimeSignInApiEvents=DateTime.Now;
+		private TimeSpan _timeSpanInactiveApiEvents=TimeSpan.FromMinutes(10);//until the preferences are read
 		private readonly List<ApiEventSubscription> _listApiEventSubscriptions=new List<ApiEventSubscription>();
 		///<summary>Counts the sign-ins' ends, so a stream found after its user logged off is not started.</summary>
 		private long _generationApiEvents;
+
+		///<summary>READS-L5: as soon as somebody is signed in: the event stream, before the lists are asked for, so that no change falls between the two. What the main window subscribes, the limit of
+		///inactivity among it, comes with the lists (BeginApiEventsThread). Nothing while this build reads nothing through the API.</summary>
+		private void StartApiStreamSoon() {
+			if(!ApiRouting.IsReadOn() || Security.CurUser==null) {
+				return;
+			}
+			_dateTimeSignInApiEvents=DateTime.Now;
+			if(_workstationHeartbeat!=null) {
+				_workstationHeartbeat.IsUpdating=false;//whoever waited for an update is through
+			}
+			ApiConnection.GetEvents()?.Start(IsUserActiveForApiEvents);
+		}
+
+		///<summary>READS-L5: the API mode's idle rule, as BeginApiEventsThread has it. Any thread.</summary>
+		private bool IsUserActiveForApiEvents() {
+			DateTime dateTimeLast=Security.DateTimeLastActivity>_dateTimeSignInApiEvents ? Security.DateTimeLastActivity : _dateTimeSignInApiEvents;
+			return DateTime.Now-dateTimeLast<=_timeSpanInactiveApiEvents;
+		}
+
+		///<summary>READS-L5: the user is signed in: waits for their lists, which were asked for with the session (ApiLists.LoadForUserSoon). False when the program is closing. At once while this build reads
+		///nothing through the API.</summary>
+		private bool WaitForListsOfUser() {
+			if(!ApiLists.IsOn() || Security.CurUser==null) {
+				return true;
+			}
+			ApiLists.LoadForUserSoon();//asked for already, but for a sign-in without a session of its own (an administrator without a password)
+			string error="";
+			if(ApiLists.IsLoadedForUser()) {
+				error=ApiLists.GetErrorOfUser(isWait:false)??"";
+			}
+			else {
+				ProgressWin progressWin=new ProgressWin { StartingMessage=Lan.g(this,"Loading the lists..."),ShowCancelButton=false,ActionMain=() => error=ApiLists.GetErrorOfUser(isWait:true)??"" };
+				progressWin.ShowDialog();
+			}
+			if(error=="") {
+				return true;
+			}
+			using FormConnectionLost formConnectionLost=new FormConnectionLost(() => {
+				ApiLists.LoadForUserSoon();
+				return ApiLists.GetErrorOfUser(isWait:true)==null;
+			},CodeBase.ODEventType.DataConnection,error);
+			if(formConnectionLost.ShowDialog()==DialogResult.Cancel) {
+				ExitCode=106;//as without a database
+				Environment.Exit(ExitCode);
+				return false;
+			}
+			return true;
+		}
+
+		///<summary>READS-L5: at the program's start, before anybody signs in: what tells this program that it is to close, and asks whether it may go on before the event stream is opened. Nothing while
+		///this build reads nothing through the API, or without the API's address.</summary>
+		private void StartWorkstation() {
+			if(_workstationHeartbeat!=null || !ApiRouting.IsReadOn() || (ApiConnection.TransportOverride==null && ApiConnection.GetAddress()==null)) {
+				return;
+			}
+			ProgramGate programGate=ProgramGate.ForThisProgram(() => Prefs.DictIsNull() ? AboutBoxInfo.ProductName : AboutBoxInfo.GetSoftwareName(),
+				(runningProgramCheck,isUserAway) => InvokeIfOpen(() => ProgramGate_MustClose(runningProgramCheck,isUserAway)));
+			ApiConnection.ProgramGateCur=programGate;
+			_taskProgramCheck=Task.Run<RunningProgramCheck?>(async () => {
+				try {
+					return await programGate.CheckAsync(System.Threading.CancellationToken.None).ConfigureAwait(false);
+				}
+				catch(Exception ex) when(!(ex is OutOfMemoryException)) {
+					ApiLog.Write("The program's status could not be asked: "+((ex as ApiException)?.ToLogLine()??ex.GetType().Name));
+					return null;
+				}
+			});
+			string computerName=CodeBase.ODEnvironment.MachineName;
+			_workstationHeartbeat=new WorkstationHeartbeat(() => OpenPmsDentalBusiness.Api.SetupLists.ApiWorkstations.SendHeartbeat(computerName,Environment.MachineName),
+				ApiConnection.IsSessionOfThisProgram,isAll => InvokeIfOpen(() => InitiateShutdown(isAll)),
+				//LEGACY-SEND: what became of a claim's send that this computer could not tell the OpenPMS API: it stopped, or the API was away
+				() => {
+					if(Security.IsUserLoggedIn) {
+						CodeBase.ODException.SwallowAnyException(LegacySendRecovery.RunInBackground);
+					}
+				},TimeProvider.System,ApiLog.Write);
+			_workstationHeartbeat.Start();
+		}
+
+		///<summary>READS-L5: whether the API said that this program is the practice's release and the database as it needs it, so that the start need not ask the database. False for everything else: another
+		///release, an update that is running or failed, steps that are missing, no answer. Then the start does what it always did, with its messages. The answer is on its way since before the
+		///database was connected, so nobody waits longer than for a call.</summary>
+		private bool IsProgramGatePassed() {
+			if(_taskProgramCheck==null) {
+				return false;
+			}
+			RunningProgramCheck? runningProgramCheck=null;
+			if(_taskProgramCheck.IsCompleted) {
+				runningProgramCheck=_taskProgramCheck.GetAwaiter().GetResult();
+			}
+			else {
+				ProgressWin progressWin=new ProgressWin { ShowCancelButton=false,ActionMain=() => runningProgramCheck=_taskProgramCheck.GetAwaiter().GetResult() };
+				progressWin.ShowDialog();
+			}
+			if(_workstationHeartbeat!=null) {
+				_workstationHeartbeat.IsUpdating=runningProgramCheck?.IsUpdateRunning==true;
+			}
+			return runningProgramCheck!=null && runningProgramCheck.CanGoOn && runningProgramCheck.IsPublishedBuild;
+		}
+
+		private void EndWorkstation() {
+			_workstationHeartbeat?.Dispose();
+			ApiConnection.ProgramGateCur=null;
+		}
+
+		private void InvokeIfOpen(Action action) {
+			try {
+				BeginInvoke(action);
+			}
+			catch(Exception ex) when(ex is InvalidOperationException || ex is ObjectDisposedException) {
+				ApiLog.Write("The main window closed meanwhile.");
+			}
+		}
+
+		///<summary>On the UI thread. Nobody was at work: as signal processing does when the user comes back (IsDbConnectionSafe). Somebody is: with the seconds to save of a shutdown.</summary>
+		private void ProgramGate_MustClose(RunningProgramCheck runningProgramCheck,bool isUserAway) {
+			if(!isUserAway) {
+				InitiateShutdown(doShutdownAll:false,runningProgramCheck.Message);
+				return;
+			}
+			timerSignals.Stop();
+			if(runningProgramCheck.IsNewBuildPublished) {
+				PrefL.PullPublishedRelease(isSilent:false);//UPDATE-CHECK: the copier ends this program and starts the new one
+			}
+			MessageBox.Show(this,runningProgramCheck.Message);
+			ProcessKillCommand();
+		}
 
 		///<summary>At sign-in (SetThreads): opens the API session off the UI thread when this computer has an API address, then starts the stream
 		///when the API serves it. Nothing otherwise; the timers and every Refresh work as before.</summary>
@@ -51,6 +185,16 @@ namespace OpenPmsDental {
 			//The API mode's idle rule (openpms-api-mode.md 3.5), with the alert poll's limit: the user counts as active from the sign-in on.
 			Func<bool> funcIsActive=() => DateTime.Now-(Security.DateTimeLastActivity>dateTimeSignIn ? Security.DateTimeLastActivity : dateTimeSignIn)
 				<=timeSpanInactive;
+			if(ApiRouting.IsReadOn()) {
+				_timeSpanInactiveApiEvents=timeSpanInactive;
+				funcIsActive=IsUserActiveForApiEvents;
+				//READS-L5: there as soon as somebody is signed in. It waits for the session and tries again until there is one, so an API that is down now leaves nobody without it.
+				ApiEventStream? apiEventStreamOfSignIn=ApiConnection.GetEvents();
+				if(apiEventStreamOfSignIn!=null) {
+					StartApiEvents(apiEventStreamOfSignIn,generation,userNum,clinicNum,isReportComputer,funcIsActive);
+				}
+				return;
+			}
 			Task.Run(() => {
 				ApiEventStream? apiEventStream;
 				try {
@@ -90,6 +234,10 @@ namespace OpenPmsDental {
 					() => OpenPmsApiClearinghouseEvents.RetrieveReports(clinicNum,userNum));
 				_apiEventRefreshReports=apiEventRefreshReports;
 				_listApiEventSubscriptions.Add(OpenPmsApiClearinghouseEvents.SubscribeRetrieval(apiEventStream,apiEventRefreshReports));
+			}
+			if(ApiRouting.IsReadOn()) {
+				//READS-L5: this workstation, or this session (Key), is to close. With no stream open the heartbeat's answer tells it.
+				_listApiEventSubscriptions.Add(apiEventStream.Subscribe("workstation.shutdown",x => InvokeIfOpen(() => InitiateShutdown(doShutdownAll:x[0].Key==null))));
 			}
 			if(ApiStreamWatch.IsUsedInThisBuild) {
 				_apiStreamWatch=new ApiStreamWatch(apiEventStream,TimeProvider.System,ShowApiStreamLine);
@@ -144,6 +292,7 @@ namespace OpenPmsDental {
 
 		private void ShowApiStreamState() {
 			SetAlertsMenuText();
+			_formAlerts?.RefreshLineStream();
 			ShowNoticeLine();
 		}
 

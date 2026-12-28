@@ -449,6 +449,9 @@ namespace OpenPmsDental{
 				Environment.Exit(ExitCode);
 				return;
 			}
+			if(!isSilentUpdate) {
+				StartWorkstation();//READS-L5: before anybody signs in
+			}
 			ChooseDatabaseInfo chooseDatabaseInfo=new ChooseDatabaseInfo();
 			try {
 				chooseDatabaseInfo=ChooseDatabaseInfo.GetChooseDatabaseInfoFromConfig(webServiceUri,webServiceIsEcw,odUser,serverName,databaseName
@@ -599,58 +602,11 @@ namespace OpenPmsDental{
 			DataReaderNullEvent.Fired+=DataReaderNull_Detected;
 			ODEvent.Fired+=DataConnection_CredentialsFailedAfterLogin;
 			ODEvent.IsCredentialsFailedAfterLogin_EventSubscribed=true;
-			Logger.LogToPath("RefreshLocalData Prefs",LogPath.Startup,LogPhase.Unspecified);
-			RefreshLocalData(InvalidType.Prefs);
-			//SIGNAL-PURGE (owner, 2026-12-16): the weekly purge of old signals and messages (Signalods.ClearOldSignals) ran here; the OpenPMS
-			//API's workflow job SignalPurge does it now, so no start-up waits for it.
-			//We no longer do this shotgun approach because it can slow the loading time.
-			//RefreshLocalData(InvalidType.AllLocal);
-			List<InvalidType> listInvalidTypes=new List<InvalidType>();
-			//invalidTypes.Add(InvalidType.Prefs);//Preferences were refreshed above.
-			listInvalidTypes.Add(InvalidType.Defs);
-			listInvalidTypes.Add(InvalidType.Providers);//obviously heavily used
-			listInvalidTypes.Add(InvalidType.Programs);//already done above, but needs to be done explicitly to trigger the PostCleanup 
-			listInvalidTypes.Add(InvalidType.ToolButsAndMounts);//so program buttons will show in all the toolbars
-			if(Programs.UsingEcwTightMode()) {
-				lightSignalGrid1.Visible=false;
+			//READS-L5: the OpenPMS API gives its lists to somebody who is signed in, so what is made from them comes after the sign-in then.
+			bool isListsAfterSignIn=OpenPmsDentalBusiness.Api.ApiLists.IsOn();
+			if(!isListsAfterSignIn) {
+				MakeFromLists(isListsRead:false);
 			}
-			else {
-				listInvalidTypes.Add(InvalidType.SigMessages);//so when mouse moves over light buttons, it won't crash
-			}
-			Logger.LogToPath("RefreshLocalData invalidTypes",LogPath.Startup,LogPhase.Unspecified);
-			RefreshLocalData(listInvalidTypes.ToArray());
-			Logger.LogToPath("FillSignalButtons",LogPath.Startup,LogPhase.Unspecified);
-			FillSignalButtons();
-			controlManage.InitializeOnStartup();//so that when a signal is received, it can handle it.
-			//Images module.  It is created here, after the preferences have loaded, rather than in the constructor with the other modules.
-			Logger.LogToPath("ControlImagesJ Init",LogPath.Startup,LogPhase.Start);
-			controlImages=new ControlImages() { Visible=false };
-			controlImages.Dock=DockStyle.Fill;
-			controlImages.EventKeyDown+=(sender,e)=>FormOpenDental_KeyDown(sender,e);
-			//controlImagesJ.Font=LayoutManager.ScaleFontODZoom(Font);//no
-			//controlImagesJ and all children are still at 96 dpi, so we need to add them unscaled.
-			//Finally, toward the end of this method, LayoutFormBoundsAndFonts gets run to actually make the fonts bigger.
-			LayoutManager.AddUnscaled(controlImages,splitContainer.Panel1);
-			Logger.LogToPath("ControlImagesJ Init",LogPath.Startup,LogPhase.End);
-			//Lan.Refresh();//automatically skips if current culture is en-US
-			//LanguageForeigns.Refresh(CultureInfo.CurrentCulture);//automatically skips if current culture is en-US			
-			moduleBar.RefreshButtons();
-			Lan.C("MainMenu",menuMain);
-			if(CultureInfo.CurrentCulture.Name=="en-US") {
-				_menuItemTranslation.Available=false;
-			}
-			if(Environment.OSVersion.Platform==PlatformID.Unix) {//Create A to Z unsupported on Unix for now.
-				_menuItemCreateAtoZ.Available=false;
-			}
-			if(!PrefC.GetBool(PrefName.ProcLockingIsAllowed)) {
-				_menuItemProcLockTool.Available=false;
-			}
-			//If in testing mode, show the testing mode overrides editor
-			_menuItemEditTestModeOverrides.Available=Introspection.IsTestingMode;
-			//If on a Middle Tier client, show the Payload Monitor
-			_menuItemPayloadMonitor.Available=(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT);
-			//Query Monitor does not capture queries from a Middle Tier client, only show Query Monitor menu item when directly connected to the database.
-			_menuItemQueryMonitor.Available=(RemotingClient.MiddleTierRole==MiddleTierRole.ClientDirect);
 			//Spawn a thread so that attempting to start services on this computer does not hinder the loading time of Open Dental.
 			//This is placed before login on pupose so it will run even when the user does not login properly.
 			BeginODServiceStarterThread();
@@ -658,16 +614,25 @@ namespace OpenPmsDental{
 			//We are about to start signal processing high priority signals for the first time so set the initial refresh timestamp.
 			//Low priority signal processing doesn't start until a user logs in.
 			Signalods.DateTHighPrioritySignalLastRefreshed=MiscData.GetNowDateTime();
-			if(PrefC.GetInt(PrefName.ProcessSigsIntervalInSecs)>0){
-				///If interval is set to 0 it will throw an exception.
-				timerSignals.Interval=PrefC.GetInt(PrefName.ProcessSigsIntervalInSecs)*1000;
-				timerSignals.Start();
+			if(!isListsAfterSignIn) {
+				StartTimerSignals();
 			}
 			Logger.LogToPath("LogOnOpenDentalUser",LogPath.Startup,LogPhase.Start);
 			LogOnOpenDentalUser(odUser,odPassword,domainUser);
 			Logger.LogToPath("LogOnOpenDentalUser",LogPath.Startup,LogPhase.End);
 			//At this point a user has successfully logged in.  Flag the userod cache as safe to cache data.
 			Userods.SetIsCacheAllowed(true);
+			if(isListsAfterSignIn) {
+				if(!Security.IsUserLoggedIn) {
+					return;//Cancelled: the program is closing.
+				}
+				StartApiStreamSoon();
+				if(!WaitForListsOfUser()) {
+					return;
+				}
+				MakeFromLists(isListsRead:true);
+				StartTimerSignals();
+			}
 			//If clinics are enabled, we will set the public ClinicNum variable
 			//If the user is restricted to a clinic(s), and the computerpref clinic is not one of the user's restricted clinics, the user's clinic will be selected
 			//If the user is not restricted, or if the user is restricted but has access to the computerpref clinic, the computerpref clinic will be selected
@@ -789,7 +754,9 @@ namespace OpenPmsDental{
 			ProcessCommandLine();
 			ODException.SwallowAnyException(() => {
 				Logger.LogToPath("UpdateHeartBeat",LogPath.Startup,LogPhase.Unspecified);
-				Computers.UpdateHeartBeat(ODEnvironment.MachineName,true);
+				if(_workstationHeartbeat==null) {//READS-L5: else sent since the program's start
+					Computers.UpdateHeartBeat(ODEnvironment.MachineName,true);
+				}
 			});
 			Text=PatientL.GetMainTitle(Patients.GetPat(PatNumCur),Clinics.ClinicNum);
 			Security.DateTimeLastActivity=DateTime.Now;
@@ -1242,6 +1209,80 @@ namespace OpenPmsDental{
 			}
 		}
 
+		///<summary>The part of the start that is made from the lists: the tool bars, the module bar, the menu and Imaging. isListsRead (READS-L5): they came with the sign-in; else they are read here, before it.</summary>
+		private void MakeFromLists(bool isListsRead) {
+			Logger.LogToPath("RefreshLocalData Prefs",LogPath.Startup,LogPhase.Unspecified);
+			if(isListsRead) {
+				RefreshLocalDataPostCleanup(InvalidType.Prefs);
+			}
+			else {
+				RefreshLocalData(InvalidType.Prefs);
+			}
+			//SIGNAL-PURGE (owner, 2026-12-16): the weekly purge of old signals and messages (Signalods.ClearOldSignals) ran here; the OpenPMS
+			//API's workflow job SignalPurge does it now, so no start-up waits for it.
+			//We no longer do this shotgun approach because it can slow the loading time.
+			//RefreshLocalData(InvalidType.AllLocal);
+			List<InvalidType> listInvalidTypes=new List<InvalidType>();
+			//invalidTypes.Add(InvalidType.Prefs);//Preferences were refreshed above.
+			listInvalidTypes.Add(InvalidType.Defs);
+			listInvalidTypes.Add(InvalidType.Providers);//obviously heavily used
+			listInvalidTypes.Add(InvalidType.Programs);//already done above, but needs to be done explicitly to trigger the PostCleanup 
+			listInvalidTypes.Add(InvalidType.ToolButsAndMounts);//so program buttons will show in all the toolbars
+			if(Programs.UsingEcwTightMode()) {
+				lightSignalGrid1.Visible=false;
+			}
+			else {
+				listInvalidTypes.Add(InvalidType.SigMessages);//so when mouse moves over light buttons, it won't crash
+			}
+			Logger.LogToPath("RefreshLocalData invalidTypes",LogPath.Startup,LogPhase.Unspecified);
+			if(isListsRead) {
+				RefreshLocalDataPostCleanup(listInvalidTypes.ToArray());
+			}
+			else {
+				RefreshLocalData(listInvalidTypes.ToArray());
+			}
+			Logger.LogToPath("FillSignalButtons",LogPath.Startup,LogPhase.Unspecified);
+			FillSignalButtons();
+			controlManage.InitializeOnStartup();//so that when a signal is received, it can handle it.
+			//Images module.  It is created here, after the preferences have loaded, rather than in the constructor with the other modules.
+			Logger.LogToPath("ControlImagesJ Init",LogPath.Startup,LogPhase.Start);
+			controlImages=new ControlImages() { Visible=false };
+			controlImages.Dock=DockStyle.Fill;
+			controlImages.EventKeyDown+=(sender,e)=>FormOpenDental_KeyDown(sender,e);
+			//controlImagesJ.Font=LayoutManager.ScaleFontODZoom(Font);//no
+			//controlImagesJ and all children are still at 96 dpi, so we need to add them unscaled.
+			//Finally, toward the end of this method, LayoutFormBoundsAndFonts gets run to actually make the fonts bigger.
+			LayoutManager.AddUnscaled(controlImages,splitContainer.Panel1);
+			Logger.LogToPath("ControlImagesJ Init",LogPath.Startup,LogPhase.End);
+			//Lan.Refresh();//automatically skips if current culture is en-US
+			//LanguageForeigns.Refresh(CultureInfo.CurrentCulture);//automatically skips if current culture is en-US			
+			moduleBar.RefreshButtons();
+			Lan.C("MainMenu",menuMain);
+			if(CultureInfo.CurrentCulture.Name=="en-US") {
+				_menuItemTranslation.Available=false;
+			}
+			if(Environment.OSVersion.Platform==PlatformID.Unix) {//Create A to Z unsupported on Unix for now.
+				_menuItemCreateAtoZ.Available=false;
+			}
+			if(!PrefC.GetBool(PrefName.ProcLockingIsAllowed)) {
+				_menuItemProcLockTool.Available=false;
+			}
+			//If in testing mode, show the testing mode overrides editor
+			_menuItemEditTestModeOverrides.Available=Introspection.IsTestingMode;
+			//If on a Middle Tier client, show the Payload Monitor
+			_menuItemPayloadMonitor.Available=(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT);
+			//Query Monitor does not capture queries from a Middle Tier client, only show Query Monitor menu item when directly connected to the database.
+			_menuItemQueryMonitor.Available=(RemotingClient.MiddleTierRole==MiddleTierRole.ClientDirect);
+		}
+
+		private void StartTimerSignals() {
+			if(PrefC.GetInt(PrefName.ProcessSigsIntervalInSecs)>0){
+				///If interval is set to 0 it will throw an exception.
+				timerSignals.Interval=PrefC.GetInt(PrefName.ProcessSigsIntervalInSecs)*1000;
+				timerSignals.Start();
+			}
+		}
+
 		private bool PrefsStartup() {
 			//Default usePreviousVersions to false as this is only called after Open Dental is already fully functional. No versions will have changed
 			//by the time this is called.
@@ -1269,8 +1310,10 @@ namespace OpenPmsDental{
 			}
 			//Fork version guard (backlog Risk R1). Runs before anything writes to the database (index re-enabling, the MySQL version backup and
 			//repair, any conversion), in Debug builds too. It only reads the version preferences and fork markers.
-			ForkDbState forkDbState=ForkVersions.ReadState();
-			if(!PrefL.CheckForkVersionGuard(this,isSilentUpdate,forkDbState)) {
+			//READS-L5: the OpenPMS API may have said it all already: then the database is not asked, and there is nothing to convert, to pull or to publish.
+			bool isGatePassed=!isSilentUpdate && IsProgramGatePassed();
+			ForkDbState forkDbState=isGatePassed ? null : ForkVersions.ReadState();
+			if(!isGatePassed && !PrefL.CheckForkVersionGuard(this,isSilentUpdate,forkDbState)) {
 				if(isSilentUpdate) {
 					Environment.Exit(ExitCode);
 				}
@@ -1278,7 +1321,7 @@ namespace OpenPmsDental{
 			}
 			//Check to see if this is a backup that needs it's indexes re-enabled. The question opens every table: half a second after the server started. So the start
 			//asks it in the background (SPEED step 2, row 8), except before an update of the database, whose steps should find the indexes working.
-			_isIndexCheckDue=isIndexCheckLater && !isSilentUpdate && forkDbState.IsForkMarked && !ForkVersionGuard.Evaluate(forkDbState).HasPendingMigrations;
+			_isIndexCheckDue=isIndexCheckLater && !isSilentUpdate && (isGatePassed || (forkDbState.IsForkMarked && !ForkVersionGuard.Evaluate(forkDbState).HasPendingMigrations));
 			if(!_isIndexCheckDue) {
 				Shared.EnableIndexesIfNeeded(isSilentUpdate);
 			}
@@ -1350,14 +1393,14 @@ namespace OpenPmsDental{
 					return false;
 				}
 			}
-			else {
+			else if(!isGatePassed) {
 				if(!PrefL.ConvertDB(false,this,chooseDatabaseInfo?.UseDynamicMode??false,out forkDbState)) {//refreshes Prefs if converted successfully.
 					return false;
 				}
 			}
 			//Again after conversion: the legacy chain may have brought an older database to 24.3.63, where the guard can now ask for adoption.
 			//forkDbState: as ConvertDB has just read it, or null when it converted something; then the guard reads it.
-			if(!PrefL.CheckForkVersionGuard(this,isSilentUpdate,forkDbState)) {
+			if(!isGatePassed && !PrefL.CheckForkVersionGuard(this,isSilentUpdate,forkDbState)) {
 				if(isSilentUpdate) {
 					Environment.Exit(ExitCode);
 				}
@@ -1371,7 +1414,7 @@ namespace OpenPmsDental{
 			if(!isSilentUpdate) {
 				PrefL.MySqlVersion55Remind(mySqlVersion);
 			}
-			if(!PrefL.CheckProgramVersion(this,isSilentUpdate,chooseDatabaseInfo,CommandLineArgs_,forkDbState)) {
+			if(!isGatePassed && !PrefL.CheckProgramVersion(this,isSilentUpdate,chooseDatabaseInfo,CommandLineArgs_,forkDbState)) {
 				return false;
 			}
 			if(dbVersionOld!=PrefC.GetString(PrefName.DataBaseVersion) && !isSilentUpdate) {
@@ -3286,7 +3329,10 @@ namespace OpenPmsDental{
 					//1. there is a mismatch between the current software version and the program version stored in the db (ProgramVersion pref)
 					//2. the UpdateInProgressOnComputerName pref is set (regardless of whether or not the computer name matches this machine name)
 					//3. the CorruptedDatabase flag is set
-					if(!IsDbConnectionSafe(out errorMsg,out bool isNewBuildPublished)) {//The version guard runs in Debug builds too; the release comparison inside is Release only.
+					if(OpenPmsDentalBusiness.Api.ApiRouting.IsReadOn()) {
+						//READS-L5: ProgramGate asks the API the same, before the event stream is opened for the user who is back.
+					}
+					else if(!IsDbConnectionSafe(out errorMsg,out bool isNewBuildPublished)) {//The version guard runs in Debug builds too; the release comparison inside is Release only.
 						timerSignals.Stop();
 						if(isNewBuildPublished) {
 							//UPDATE-CHECK (owner, 2026-12-12): the computer was idle, so nobody's work is open: it updates without asking, as at startup
@@ -3563,42 +3609,17 @@ namespace OpenPmsDental{
 			errorMsg="";
 			isNewBuildPublished=false;//UPDATE-CHECK: another build is published that this computer may not keep running (re-activation pulls it)
 			Prefs.RefreshCache();//this is a db call, but will only happen once when an inactive workstation is re-activated
-			//The fork version guard, as at startup (Debug builds too). DataBaseVersion and ProgramVersion are not compared with this program's version:
-			//on an adopted database they hold the sentinel, and the release version is our own scheme.
-			ForkDbState forkDbState=ForkVersions.ReadState();
-			ForkGuardResult forkGuardResult=ForkVersionGuard.Evaluate(forkDbState);
-			if(!forkGuardResult.CanProceed || forkGuardResult.HasPendingMigrations) {
-				errorMsg=(forkGuardResult.Message=="" ? Lan.g(this,"The database was updated by another workstation.") : forkGuardResult.Message)+"\r\n\r\n"
-					+Lan.g(this,"You will have to restart")+" "+AboutBoxInfo.GetSoftwareName()+" "+Lan.g(this,"to correct the version mismatch.");
-				return false;
-			}
-			if(!ODBuild.IsDebug()) {
-				//A different build was published since this one started (ForkProgramVersion holds "release+buildId"). Only a workstation that may
-				//publish its own build keeps running it: the named update server, or (blank WebServiceServerName) a build known to be newer than the
-				//published one. The same rule as at startup (ForkReleases.Decide), so a stale build never keeps running.
-				ReleaseIdentity releaseIdentityPublished=ForkReleases.ParseProgramVersion(forkDbState.ForkProgramVersion);
-				ReleaseIdentity releaseIdentityRunning=ForkReleases.GetRunningIdentity();
-				bool isOtherBuildPublished=releaseIdentityPublished!=null && releaseIdentityPublished.BuildId!=releaseIdentityRunning.BuildId;
-				if(isOtherBuildPublished && !ForkReleases.MayRunUnpublishedBuild(ForkReleases.GetPublishedManifestOrMarker(releaseIdentityPublished),
-					releaseIdentityRunning,PrefL.GetUpdateServerRole()))
-				{
-					isNewBuildPublished=true;
-					errorMsg=Lan.g(this,"You are running release")+" "+releaseIdentityRunning+", "
-						+Lan.g(this,"but the update server published release")+" "+releaseIdentityPublished+".\r\n\r\n"
-						+Lan.g(this,"You will have to restart")+" "+AboutBoxInfo.GetSoftwareName()+" "+Lan.g(this,"to correct the version mismatch.");
-					return false;
-				}
-			}
-			string updateComputerName=PrefC.GetString(PrefName.UpdateInProgressOnComputerName);
-			if(!string.IsNullOrEmpty(updateComputerName)) {
-				errorMsg=Lan.g(this,"An update is in progress on workstation")+": '"+updateComputerName+"'.\r\n\r\n"
-					+Lan.g(this,"You will have to restart")+" "+AboutBoxInfo.GetSoftwareName()+" "+Lan.g(this,"once the update has finished.");
-				return false;
-			}
-			if(PrefC.GetBool(PrefName.CorruptedDatabase) || CheckCorruptedReportandRead()) {
-				//only happens if the UpdateInProgressOnComputerName is blank and the CorruptedDatabase flag is set, i.e. an update has failed
-				errorMsg=Lan.g(this,"Your database is corrupted because an update failed.  Please contact us.  This database is unusable and you will "
-					+"need to restore from a backup.");
+			RunningProgramFacts runningProgramFacts=new RunningProgramFacts {
+				State=ForkVersions.ReadState(),
+				FuncGetManifest=x => ForkReleases.GetPublishedManifestOrMarker(x),
+				FuncGetUpdateServerRole=PrefL.GetUpdateServerRole,
+				UpdateComputerName=PrefC.GetString(PrefName.UpdateInProgressOnComputerName),
+				FuncIsUpdateFailed=() => PrefC.GetBool(PrefName.CorruptedDatabase) || CheckCorruptedReportandRead(),
+			};
+			RunningProgramCheck runningProgramCheck=RunningProgramCheck.Judge(runningProgramFacts,ODBuild.IsDebug() ? null : ForkReleases.GetRunningIdentity(),AboutBoxInfo.GetSoftwareName());
+			if(!runningProgramCheck.CanGoOn) {
+				errorMsg=runningProgramCheck.Message;
+				isNewBuildPublished=runningProgramCheck.IsNewBuildPublished;
 				return false;
 			}
 			return true;
@@ -6964,6 +6985,7 @@ namespace OpenPmsDental{
 					bool isEcwTightOrFullMode=Programs.UsingEcwTightOrFullMode();
 					Security.CurUser=Userods.CheckUserAndPassword(odUser,odPassword,isEcwTightOrFullMode);
 					OpenPmsDentalBusiness.Api.ApiConnection.NoteSignIn(Security.CurUser,OpenPmsDentalBusiness.Api.ApiAuthMethod.Password);
+					OpenPmsDentalBusiness.Api.ApiConnection.OpenSessionSoon();//READS-L5
 					if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 						string pw=odPassword;
 						if(isEcwTightOrFullMode) {//ecw requires hash, but non-ecw requires actual password
@@ -7016,6 +7038,7 @@ namespace OpenPmsDental{
 							if(inputBox.IsDialogOK) {
 								Security.CurUser=Userods.GetUserNoCache(dictDomainUserNumsAndNames.Keys.ElementAt(inputBox.SelectedIndex));
 								OpenPmsDentalBusiness.Api.ApiConnection.NoteSignIn(Security.CurUser,OpenPmsDentalBusiness.Api.ApiAuthMethod.OperatingSystem);
+								OpenPmsDentalBusiness.Api.ApiConnection.OpenSessionSoon();//READS-L5
 								if(!CheckForPasswordReset()) {
 									return;
 								}
@@ -7028,6 +7051,7 @@ namespace OpenPmsDental{
 						else { //log on automatically if only one user is linked to current domain user
 							Security.CurUser=Userods.GetUserNoCache(dictDomainUserNumsAndNames.Keys.First());
 							OpenPmsDentalBusiness.Api.ApiConnection.NoteSignIn(Security.CurUser,OpenPmsDentalBusiness.Api.ApiAuthMethod.OperatingSystem);
+							OpenPmsDentalBusiness.Api.ApiConnection.OpenSessionSoon();//READS-L5
 							if(!CheckForPasswordReset()) {
 								return;
 							}
@@ -7451,8 +7475,8 @@ namespace OpenPmsDental{
 		#endregion Logoff
 
 		#region Closing
-		///<summary>Called when a shutdown signal is found.</summary>
-		private void InitiateShutdown(bool doShutdownAll=true) {
+		///<summary>Called when a shutdown signal is found. why: what the user reads first, when this program may not go on (READS-L5).</summary>
+		private void InitiateShutdown(bool doShutdownAll=true,string why="") {
 			//If no user is logged in, simply process the kill command immediately.
 			if(Security.CurUser==null) {
 				Logger.WriteLine("Shutdown signal found while logged out. Closing Open PMS - Dental.","Signals");
@@ -7476,6 +7500,9 @@ namespace OpenPmsDental{
 				msg+=Process.GetCurrentProcess().ProcessName+" ";
 			}
 			msg+=Lan.g(this,"will shut down in 15 seconds.  Quickly click OK on any open windows with unsaved data.");
+			if(why!="") {
+				msg=why+"\r\n\r\n"+msg;
+			}
 			MsgBoxCopyPaste msgBoxCopyPaste = new MsgBoxCopyPaste(msg);
 			msgBoxCopyPaste.Size=new Size(300,300);
 			msgBoxCopyPaste.TopMost=true;
@@ -7593,6 +7620,7 @@ namespace OpenPmsDental{
 				//Can happen if cancel is clicked in Choose Database window.
 			}
 			try {
+				EndWorkstation();//READS-L5
 				Computers.ClearHeartBeat(ODEnvironment.MachineName);
 			}
 			catch { }

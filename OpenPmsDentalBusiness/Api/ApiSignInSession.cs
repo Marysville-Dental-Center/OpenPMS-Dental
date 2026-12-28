@@ -23,6 +23,8 @@ namespace OpenPmsDentalBusiness.Api {
 		public const string MessageSignedOut="The user signed out while the OpenPMS API session was being opened.";
 		public const string MessageOpening="The OpenPMS API session is still being opened. Try again in a moment.";
 		private readonly object _lock=new object();
+		///<summary>READS-L5: every session that was opened here, those that ended included: the API tells a workstation which of its sessions are to close, and several programs can run on it.</summary>
+		private readonly System.Collections.Generic.HashSet<long> _hashSetSessionNumsOpened=new System.Collections.Generic.HashSet<long>();
 		private readonly Func<ApiSession> _funcOpen;
 		private readonly TimeProvider _timeProvider;
 		private readonly Func<DateTimeOffset> _funcLastActivity;
@@ -42,6 +44,8 @@ namespace OpenPmsDentalBusiness.Api {
 		private long _generationSignIn;
 		///<summary>A thread is opening the session now (the first open or a reopen); the others wait for it.</summary>
 		private bool _isOpening;
+		///<summary>The thread that opens the session. What it reads for that may not ask the API: it would wait for itself.</summary>
+		private int _threadIdOpening;
 		///<summary>The API refused a reopen in this sign-in: final, as an early end.</summary>
 		private bool _isEndFinal;
 		///<summary>When the last reopen got no answer, or null.</summary>
@@ -52,6 +56,13 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>GetSessionAsync's open under way or the last one, of the sign-in _generationAsync.</summary>
 		private System.Threading.Tasks.Task<ApiSession>? _taskSessionAsync;
 		private long _generationAsync;
+
+		///<summary>Whether this program opened the session, in this sign-in or an earlier one.</summary>
+		public bool HasOpened(long sessionNum) {
+			lock(_lock) {
+				return _hashSetSessionNumsOpened.Contains(sessionNum);
+			}
+		}
 
 		///<summary>funcLastActivity: the user's last input in the program (Security.DateTimeLastActivity), on timeProvider's clock. funcGetUserNum: who is signed in now, 0 for nobody: a session is
 		///never handed out to anybody but its own user, however the user changed. actionUserChanged: gets the session and the stream of the former user, to end them without waiting; called under
@@ -85,6 +96,9 @@ namespace OpenPmsDentalBusiness.Api {
 			if(apiSession!=null) {
 				_actionLog("The OpenPMS API session "+apiSession.SessionNum+" is of user "+apiSession.UserNum+", who is not signed in any more; it is ended.");
 				_actionUserChanged?.Invoke(apiSession,apiEventStream);
+			}
+			else if(apiEventStream!=null) {//made before a session was open
+				System.Threading.Tasks.Task.Run(() => apiEventStream.Dispose());
 			}
 		}
 
@@ -137,6 +151,9 @@ namespace OpenPmsDentalBusiness.Api {
 					if(!_isOpening) {
 						break;
 					}
+					if(_threadIdOpening==Environment.CurrentManagedThreadId) {
+						throw new ApiUnavailableException(ApiOperations.CreateAuthSession.OperationId,MessageOpening);
+					}
 					TimeSpan timeSpanWait=OpenWaitLimit-stopwatch.Elapsed;
 					if(timeSpanWait<=TimeSpan.Zero) {
 						throw new ApiUnavailableException(ApiOperations.CreateAuthSession.OperationId,MessageOpening);
@@ -151,6 +168,7 @@ namespace OpenPmsDentalBusiness.Api {
 					throw MakeLocked(_dateTimeLockedUntil.Value,null);
 				}
 				_isOpening=true;
+				_threadIdOpening=Environment.CurrentManagedThreadId;
 				generation=_generationSignIn;
 			}
 			return OpenOutsideLock(generation,apiSessionEnded);
@@ -235,6 +253,7 @@ namespace OpenPmsDentalBusiness.Api {
 					throw new ApiException(ApiOperations.CreateAuthSession.OperationId,401,"session_ended","",ApiSession.MessageEnded);//ended early: final for the sign-in, here too
 				}
 				_isOpening=true;
+				_threadIdOpening=Environment.CurrentManagedThreadId;
 				generation=_generationSignIn;
 			}
 			ApiSession? apiSessionOpened=null;
@@ -251,6 +270,7 @@ namespace OpenPmsDentalBusiness.Api {
 			finally {
 				lock(_lock) {
 					_isOpening=false;
+					_threadIdOpening=0;
 					Monitor.PulseAll(_lock);
 				}
 			}
@@ -261,6 +281,7 @@ namespace OpenPmsDentalBusiness.Api {
 						apiSessionOpened.TakeKeptSaves(apiSessionFormer);
 					}
 					_apiSession=apiSessionOpened;
+					_hashSetSessionNumsOpened.Add(apiSessionOpened.SessionNum);
 					_systemCapabilities=systemCapabilities;
 					_apiPracticeTime=apiPracticeTime??_apiPracticeTime;
 					_dateTimeReopenFailed=null;
@@ -319,6 +340,7 @@ namespace OpenPmsDentalBusiness.Api {
 				if(!isDone) {
 					lock(_lock) {
 						_isOpening=false;
+						_threadIdOpening=0;
 						Monitor.PulseAll(_lock);
 					}
 				}
@@ -326,10 +348,12 @@ namespace OpenPmsDentalBusiness.Api {
 			ApiSession? apiSessionKept=null;
 			lock(_lock) {
 				_isOpening=false;
+				_threadIdOpening=0;
 				Monitor.PulseAll(_lock);
 				if(generation==_generationSignIn && IsOfUserSignedIn(apiSessionOpened)) {
 					if(_apiSession==null || !_apiSession.IsOpen) {
 						_apiSession=apiSessionOpened;
+						_hashSetSessionNumsOpened.Add(apiSessionOpened.SessionNum);
 						_systemCapabilities=systemCapabilities;
 						_apiPracticeTime=apiPracticeTime??_apiPracticeTime;
 						_dateTimeReopenFailed=null;
@@ -355,8 +379,12 @@ namespace OpenPmsDentalBusiness.Api {
 			return apiSessionKept;
 		}
 
-		///<summary>3.9: what the server serves, read once when the session opens; null (logged) when it cannot be read: the session still works.</summary>
+		///<summary>3.9: what the server serves, read once when the session opens; null (logged) when it cannot be read: the session still works. READS-L5: as it came with the session, if it did.
+		///</summary>
 		private SystemCapabilities? ReadCapabilities(ApiSession apiSession) {
+			if(apiSession.CapabilitiesIssued!=null) {
+				return apiSession.CapabilitiesIssued;
+			}
 			try {
 				return apiSession.Send<SystemCapabilities>(new ApiCall(ApiOperations.GetCapabilities)).Value;
 			}
@@ -405,6 +433,19 @@ namespace OpenPmsDentalBusiness.Api {
 					_apiEventStream=funcCreate(_generationSignIn);
 				}
 				return _apiEventStream;
+			}
+		}
+
+		///<summary>READS-L5: the sign-in's event stream, made (not started) by funcCreate(generation) as soon as somebody is signed in, before the session is open: it opens through the sign-in's
+		///session and tries again until that is there, so an API that is down at the start leaves no sign-in without a stream. For a program that reads through the API, which needs the stream anyway;
+		///null when nobody is signed in. Kept and ended as GetEvents'. Never sends anything.</summary>
+		public ApiEventStream? GetEventsBeforeSession(Func<long,ApiEventStream> funcCreate) {
+			lock(_lock) {
+				EndIfOfAnotherUser();
+				if(_funcGetUserNum!=null && _userNumSignIn==0) {
+					return null;
+				}
+				return _apiEventStream??=funcCreate(_generationSignIn);
 			}
 		}
 

@@ -226,6 +226,25 @@ namespace OpenPmsApi.Tests {
 			}
 		}
 
+		///<summary>READS-L5, Shutdown Workstations: the open sessions of staff, page by page, the last used first; those chosen are told to close with one request.</summary>
+		[TestMethod]
+		public void StaffSessions_AllPages_AndTheChosenAreToldToClose() {
+			JsonObject Session(long sessionNum,string dateTimeLastUsed) => new JsonObject { ["SessionNum"]=sessionNum,["ClientNum"]=1,["Kind"]="Staff",["State"]="Active",["UserNum"]=7,
+				["SessionName"]="WORKSTATION-"+sessionNum,["DateTimeStart"]="2026-12-10T08:00:00Z",["ExpiresAt"]="2026-12-10T20:00:00Z",["DateTimeLastUsed"]=dateTimeLastUsed };
+			int page=0;
+			Lists.Serve(ApiOperations.ListAuthSessions,x => ++page==1
+				? new JsonObject { ["Items"]=new JsonArray { Session(1,"2026-12-10T09:00:00Z"),Session(2,"2026-12-10T09:05:00Z") },["Next"]="more",["ServerDateTime"]="2026-12-10T10:00:00Z" }
+				//one of the first page moved to the second meanwhile
+				: new JsonObject { ["Items"]=new JsonArray { Session(2,"2026-12-10T09:05:00Z"),Session(3,"2026-12-10T09:30:00Z") },["Next"]=null,["ServerDateTime"]="2026-12-10T10:00:00Z" });
+			CollectionAssert.AreEqual(new long[] { 3,2,1 },ApiWorkstations.GetStaffSessions().Select(x => x.SessionNum).ToArray());
+			List<string> listRequests=_kit.TakeRequests().Where(x => x.StartsWith("GET",StringComparison.Ordinal)).ToList();
+			Assert.AreEqual(2,listRequests.Count);
+			Assert.IsTrue(listRequests.All(x => x.Contains("Kind=Staff") && x.Contains("State=Active")),string.Join(", ",listRequests));
+			Lists.Serve(ApiOperations.CloseWorkstationSessions,x => null);
+			ApiWorkstations.CloseSessions(new List<long> { 1,3 });
+			Assert.AreEqual("{\"SessionNums\":[1,3]}",_kit.GetBody().ToJsonString());
+		}
+
 		[TestMethod]
 		public void ComputerAndPrinters_OneRequestEach() {
 			Documents["/computers/3"]=new JsonObject { ["ComputerNum"]=3,["CompName"]=COMPUTER };

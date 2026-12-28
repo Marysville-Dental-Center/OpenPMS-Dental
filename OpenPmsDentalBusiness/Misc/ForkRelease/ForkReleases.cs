@@ -426,6 +426,11 @@ namespace OpenPmsDentalBusiness {
 		///keep running.</summary>
 		public static ReleaseManifest GetPublishedManifestOrMarker(ReleaseIdentity releaseIdentityMarker) {
 			ReleaseManifest releaseManifest=GetPublishedManifest(out string error);
+			return GetManifestOrMarker(releaseManifest,error,releaseIdentityMarker);
+		}
+
+		///<summary>READS-L5: GetPublishedManifestOrMarker for a manifest that was read already, from the database or from the OpenPMS API's answer: null when it is there and not readable.</summary>
+		public static ReleaseManifest GetManifestOrMarker(ReleaseManifest releaseManifest,string error,ReleaseIdentity releaseIdentityMarker) {
 			if(releaseManifest==null && error!="") {
 				return null;
 			}

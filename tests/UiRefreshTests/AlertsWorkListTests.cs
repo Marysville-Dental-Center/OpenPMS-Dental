@@ -156,6 +156,28 @@ namespace UiRefreshTests {
 			});
 		}
 
+		///<summary>READS-L5: an open window's line about the event stream comes and goes with the stream; what else the line says stays.</summary>
+		[TestMethod]
+		public void LineOfTheStream_ComesAndGoes_AnyOtherStays() {
+			Check(true,form => {
+				Label labelWorkflow=(Label)Get(form,"labelWorkflow");
+				string line="Changes made on other computers may not show by themselves.";
+				string lineNow=line;
+				form.AlertListWorkflow.FuncLineStream=() => lineNow;
+				form.GetType().GetField("_isLoaded",FLAGS)!.SetValue(form,true);
+				labelWorkflow.Text="";
+				form.RefreshLineStream();
+				Assert.AreEqual(line,labelWorkflow.Text);
+				lineNow="";
+				form.RefreshLineStream();
+				Assert.AreEqual("",labelWorkflow.Text);
+				labelWorkflow.Text="The alerts could not be read.";
+				lineNow=line;
+				form.RefreshLineStream();
+				Assert.AreEqual("The alerts could not be read.",labelWorkflow.Text);
+			});
+		}
+
 		///<summary>ALERT-OPEN: every window an alert's Open names fits the line under Open at 100% and 150%: each part after a comma on its own line
 		///(never broken inside a name), "Window to open:" above, all within the label's size; the program's own windows within the label too (a
 		///long name may wrap between its words, as before).</summary>

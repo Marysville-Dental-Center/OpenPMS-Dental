@@ -146,6 +146,11 @@ namespace OpenPmsDentalBusiness.Api {
 		///and only when no table its screens show is still written directly (ReadAreaTests).</summary>
 		public static IReadOnlyList<ApiArea> AreasReadInThisBuild { get; }=Array.Empty<ApiArea>();
 
+		///<summary>READS-L5: whether this build reads anything through the API. False: the start, the session, the stream and the heartbeat are as they were before it. Asks nothing.</summary>
+		public static bool IsReadOn() {
+			return AreasReadInThisBuild.Count>0 || FuncIsReadRoutedOverride?.Invoke(ApiArea.ReferenceData)==true;
+		}
+
 		///<summary>READS-G6: whether the area's screens and lists are read through the API: the first line of a reading method, as IsRouted is of a writing one. False, without
 		///asking anything, for an area that AreasReadInThisBuild has not. For one it has: true, or as IsRouted an ApiAreaUnavailableException when the API cannot be used, never the
 		///database instead.</summary>
@@ -183,18 +188,24 @@ namespace OpenPmsDentalBusiness.Api {
 		}
 
 		///<summary>READS-G6: the operations that the area's reads use; the server must list them all. Each screen adds its own with the piece that builds it. Empty is "not served", so an
-		///area without its operations cannot be switched on.</summary>
+		///area without its operations cannot be switched on. READS-L5: streamEvents belongs to each: what is read follows the stream (api-reads.md, 4.4), and a screen of a server without it would
+		///grow old without a word. And getProgramStatus, which is asked before the stream is opened (ProgramGate).</summary>
 		public static IReadOnlyList<string> GetReadOperationIds(ApiArea apiArea) {
+			string[] arrayOperationIds;
 			switch(apiArea) {
 				case ApiArea.ReferenceData:
-					return new[] { "getReferenceData" };
+					arrayOperationIds=new[] { "getReferenceData" };
+					break;
 				case ApiArea.Security:
-					return new[] { "getAuditTrail","getRecordAuditTrail" };
+					arrayOperationIds=new[] { "getAuditTrail","getRecordAuditTrail" };
+					break;
 				case ApiArea.Patients:
-					return new[] { "searchPatients","showPatientField","getFamilyModule","streamEvents" };//READS-S1 and S3
+					arrayOperationIds=new[] { "searchPatients","showPatientField","getFamilyModule" };//READS-S1 and S3
+					break;
 				default:
 					return Array.Empty<string>();
 			}
+			return arrayOperationIds.Append(ApiEventStream.OperationId).Append(ApiOperations.GetProgramStatus.OperationId).ToArray();
 		}
 
 		///<summary>Throws ApiAreaUnavailableException when the area cannot be used now: no address, no answer, or not served (funcIsServed).</summary>

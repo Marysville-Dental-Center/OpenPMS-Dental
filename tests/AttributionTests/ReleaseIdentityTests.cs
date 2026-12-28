@@ -326,7 +326,10 @@ namespace AttributionTests {
 			Assert.AreEqual(2,Regex.Matches(patientL,@"string retVal=AboutBoxInfo\.GetMainWindowTitle\(\);").Count,"GetMainTitle and GetMainTitleSamePat.");
 			string formOpenDental=StripComments(ReadRepoFile("OpenPmsDental","Main Modules","FormOpenDental.cs"));
 			Assert.IsFalse(formOpenDental.Contains("PrefName.SoftwareName"));
-			Assert.AreEqual(3,Regex.Matches(formOpenDental,@"Lan\.g\(this,""You will have to restart""\)\+"" ""\+AboutBoxInfo\.GetSoftwareName\(\)").Count);
+			//READS-L5: the three prompts are RunningProgramCheck's, which is given the name.
+			Assert.AreEqual(3,Regex.Matches(StripComments(ReadRepoFile("OpenPmsDentalBusiness","Misc","ForkRelease","RunningProgramCheck.cs")),
+				@"Lang\(""You will have to restart""\)\+"" ""\+softwareName").Count);
+			Assert.IsTrue(Regex.IsMatch(formOpenDental,@"RunningProgramCheck\.Judge\([^;]*AboutBoxInfo\.GetSoftwareName\(\)\);"));
 			string formUpdateInProgress=StripComments(ReadRepoFile("OpenPmsDental","Forms","FormUpdateInProgress.cs"));
 			Assert.IsFalse(formUpdateInProgress.Contains("PrefName.SoftwareName"));
 			StringAssert.Contains(formUpdateInProgress,"AboutBoxInfo.GetSoftwareName()");

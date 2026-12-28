@@ -53,6 +53,8 @@ namespace OpenPmsDental {
 		private bool _isLoaded;
 		///<summary>The workflow alerts as last read; null before the first read or when it failed.</summary>
 		private List<WorkflowAlert> _listWorkflowAlerts;
+		///<summary>READS-L5: the event stream's line, when it is the one that is shown; else "".</summary>
+		private string _lineStream="";
 		private bool _isReadingWorkflow;
 		///<summary>CH-AUTO-2: Mine asked for a read while one was running: read again when it is back.</summary>
 		private bool _isReadAgain;
@@ -436,8 +438,17 @@ namespace OpenPmsDental {
 		///<summary>The line about the API's alerts under the detail ("" hides nothing: the line is empty); a failure in the danger colour.</summary>
 		private void SetWorkflowLine(string text) {
 			labelWorkflow.Text=text;
+			_lineStream=text!="" && text==AlertListWorkflow?.FuncLineStream() ? text : "";
 			bool isProblem=text!="" && text!=AlertList.LineReading && text!=AlertList.LineMore;
 			labelWorkflow.ForeColor=UiTheme.GetColor(isProblem ? EnumUiColor.Danger : EnumUiColor.TextSecondary);
+		}
+
+		///<summary>READS-L5: the event stream was lost or is open again while this window is open: the line that says so comes and goes. Any other line stays.</summary>
+		public void RefreshLineStream() {
+			if(!_isLoaded || AlertListWorkflow==null || _isReadingWorkflow || labelWorkflow.Text!=_lineStream) {
+				return;//a read that goes on ends with the line of that moment
+			}
+			SetWorkflowLine(AlertListWorkflow.FuncLineStream());
 		}
 
 		///<summary>Reads the workflow alerts on a background thread and shows them with the program's; the line says why when they cannot be read.</summary>
