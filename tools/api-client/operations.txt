@@ -1493,3 +1493,13 @@ getReportRun
 listReportDefinitions
 listReportRunRows
 runReport
+# API-READS (docs/specs/api-reads.md, section 3.5): the lines of the Audit Trail and of the audit buttons.
+getAuditTrail
+getRecordAuditTrail
+# eRx (docs/specs/api-chart-clinical.md): the prescribing service asked by the API, or its keys for one clinic while the workstation still asks it itself.
+refreshErx
+openErxPage
+shareErxMedicationHistory
+testErxClinic
+registerErxClinic
+showErxCredentials
