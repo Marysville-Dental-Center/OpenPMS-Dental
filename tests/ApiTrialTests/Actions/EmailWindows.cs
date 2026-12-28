@@ -101,9 +101,10 @@ namespace ApiTrialTests.Actions {
 			InMessage(trialContext,emailMessage,action,EmailMessages.IsReceived(emailMessage.SentOrReceived) ? GetMailbox() : GetSender(),isDeleteAllowed);
 		}
 
-		///<summary>Send is in the window's toolbar, which a message that was sent or received does not have.</summary>
+		///<summary>Send, or Reply, is in the window's toolbar with a menu beside it; for a message that was sent the toolbar has only Cancel.</summary>
 		public static void Send(Form form) {
-			if(!Get<Control>(form,"toolBarSend").Visible) {
+			OpenPmsDental.UI.ToolBarOD toolBarOD=Get<OpenPmsDental.UI.ToolBarOD>(form,"toolBarSend");
+			if(!toolBarOD.Visible || toolBarOD.Buttons[0].Style!=OpenPmsDental.UI.ODToolBarButtonStyle.DropDownButton) {
 				throw new ControlIsOffException("Send is not in "+form.GetType().Name);
 			}
 			Press(form,"butSend_Click");
