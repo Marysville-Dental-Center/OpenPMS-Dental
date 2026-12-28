@@ -41,6 +41,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butRun_Click(object sender,EventArgs e) {
+			if(!FormReportsMore.IsAuthorizedForBirthdateFile()) {
+				return;
+			}
 			this.textLog.Text="";
 			string outFile=ODFileUtils.CombinePaths(textEligibilityFolder.Text,textEligibilityFile.Text);
 			if(File.Exists(outFile)) {
@@ -68,8 +71,8 @@ namespace OpenPmsDental {
 			command="SELECT DISTINCT p.PatNum FROM patplan pp,inssub,insplan i,patient p,carrier c "+
 				"WHERE p.PatNum=pp.PatNum AND inssub.InsSubNum=pp.InsSubNum AND inssub.PlanNum=i.PlanNum AND i.CarrierNum=c.CarrierNum "+
 				"AND LOWER(TRIM(c.CarrierName))='noah' AND "+
-				"(SELECT MAX(a.AptDateTime) FROM appointment a WHERE a.PatNum=p.PatNum AND a.AptStatus="+((int)ApptStatus.Complete)+") BETWEEN "+
-					POut.Date(dateTimeFrom.Value)+" AND "+POut.Date(dateTimeTo.Value)
+				DbHelper.BetweenDates("(SELECT MAX(a.AptDateTime) FROM appointment a WHERE a.PatNum=p.PatNum AND a.AptStatus="+((int)ApptStatus.Complete)+")",
+					dateTimeFrom.Value.Date,dateTimeTo.Value.Date)
 				+Clinics.GetAndInClinics("p.ClinicNum",Clinics.GetClinicNumsOfAll(Security.CurUser));
 			DataTable primaryCarePatients=Reports.GetTable(command);
 			for(int i=0;i<primaryCarePatients.Rows.Count;i++) {
@@ -93,9 +96,13 @@ namespace OpenPmsDental {
 						"LOWER(f.FieldName)=LOWER('"+householdGrossIncomeStr+"') "+DbHelper.LimitAnd(1)+")) HGI, "+//Household gross income
 					"TRIM((SELECT f.FieldValue FROM patfield f WHERE f.PatNum=p.PatNum AND "+
 						"LOWER(f.FieldName)=LOWER('"+householdPercentOfPovertyStr+"') "+DbHelper.LimitAnd(1)+")) HPP, "+//Household % of poverty
-					"("+DbHelper.LimitOrderBy("SELECT a.AdjAmt FROM adjustment a WHERE a.PatNum="+patNum+" AND a.AdjType="+
-						copayDefNum+" ORDER BY AdjDate DESC",1)+") HSFS,"+//Household sliding fee scale
-					"(SELECT inssub.DateEffective FROM inssub,patplan pp WHERE pp.PatNum="+patNum+" AND inssub.InsSubNum=pp.InsSubNum "+DbHelper.LimitAnd(1)+") DES,"+//Date of eligibility status
+					//Household sliding fee scale: the patient's part of their latest NOAH payment.
+					"(SELECT SUM(ps.SplitAmt) FROM paysplit ps WHERE ps.PatNum="+patNum+" AND ps.PayNum=("
+						+"SELECT pay.PayNum FROM payment pay INNER JOIN paysplit ps2 ON ps2.PayNum=pay.PayNum AND ps2.PatNum="+patNum
+						+" WHERE pay.PayType="+POut.Long(copayDefNum)+" ORDER BY pay.PayDate DESC,pay.PayNum DESC LIMIT 1)) HSFS,"+
+					//Date of eligibility status: from when the subscriber of the NOAH plan is covered.
+					"(SELECT inssub.DateEffective FROM patplan pp,inssub,insplan i,carrier c WHERE pp.PatNum="+patNum+" AND inssub.InsSubNum=pp.InsSubNum "
+						+"AND inssub.PlanNum=i.PlanNum AND i.CarrierNum=c.CarrierNum AND LOWER(TRIM(c.CarrierName))='noah' ORDER BY pp.Ordinal LIMIT 1) DES,"+
 					"TRIM((SELECT f.FieldValue FROM patfield f WHERE f.PatNum=p.PatNum AND "+
 						"LOWER(f.FieldName)=LOWER('"+statusStr+"') "+DbHelper.LimitAnd(1)+")) CareStatus "+//Status
 					"FROM patient p WHERE "+
@@ -156,7 +163,7 @@ namespace OpenPmsDental {
 						break;
 				}
 				//Household residence address
-				string householdAddress=POut.String(PIn.String(primaryCareReportRow.Rows[0]["HouseholdAddress"].ToString()));
+				string householdAddress=PIn.String(primaryCareReportRow.Rows[0]["HouseholdAddress"].ToString());
 				if(householdAddress.Length>29) {
 					string newHouseholdAddress=householdAddress.Substring(0,29);
 					rowWarnings+="WARNING: Address for patient with patnum of "+patNum+" was longer than 29 characters and "+
@@ -166,7 +173,7 @@ namespace OpenPmsDental {
 				}
 				outputRow+=householdAddress.PadRight(29,' ');
 				//Household residence city
-				string householdCity=POut.String(PIn.String(primaryCareReportRow.Rows[0]["HouseholdCity"].ToString()));
+				string householdCity=PIn.String(primaryCareReportRow.Rows[0]["HouseholdCity"].ToString());
 				if(householdCity.Length>15) {
 					string newHouseholdCity=householdCity.Substring(0,15);
 					rowWarnings+="WARNING: City name for patient with patnum of "+patNum+" was longer than 15 characters and "+
@@ -176,7 +183,7 @@ namespace OpenPmsDental {
 				}
 				outputRow+=householdCity.PadRight(15,' ');
 				//Household residence state
-				string householdState=POut.String(PIn.String(primaryCareReportRow.Rows[0]["HouseholdState"].ToString()));
+				string householdState=PIn.String(primaryCareReportRow.Rows[0]["HouseholdState"].ToString());
 				if(householdState.Length>2) {
 					string newHouseholdState=householdState.Substring(0,2);
 					rowWarnings+="WARNING: State abbreviation for patient with patnum of "+patNum+" was longer than 2 characters and "+
@@ -186,7 +193,7 @@ namespace OpenPmsDental {
 				}
 				outputRow+=householdState.PadRight(2,' ');
 				//Household residence zip code
-				string householdZip=POut.String(PIn.String(primaryCareReportRow.Rows[0]["HouseholdZip"].ToString()));
+				string householdZip=PIn.String(primaryCareReportRow.Rows[0]["HouseholdZip"].ToString());
 				if(householdZip.Length>5) {
 					string newHouseholdZip=householdZip.Substring(0,5);
 					rowWarnings+="WARNING: The zipcode for patient with patnum of "+patNum+" was longer than 5 characters and "+
@@ -196,7 +203,7 @@ namespace OpenPmsDental {
 				}
 				outputRow+=householdZip.PadRight(5,' ');
 				//Household gross income
-				string householdGrossIncome=POut.String(PIn.String(primaryCareReportRow.Rows[0]["HGI"].ToString()));
+				string householdGrossIncome=PIn.String(primaryCareReportRow.Rows[0]["HGI"].ToString());
 				if(householdGrossIncome==""||householdGrossIncome=="null") {
 					householdGrossIncome="0";
 				}
@@ -213,7 +220,7 @@ namespace OpenPmsDental {
 				}
 				outputRow+=householdGrossIncome;
 				//Household percent of poverty
-				string householdPercentPoverty=POut.String(PIn.String(primaryCareReportRow.Rows[0]["HPP"].ToString()));
+				string householdPercentPoverty=PIn.String(primaryCareReportRow.Rows[0]["HPP"].ToString());
 				if(householdPercentPoverty==""||householdPercentPoverty=="null") {
 					householdPercentPoverty="0";
 				}
@@ -229,10 +236,8 @@ namespace OpenPmsDental {
 						householdPercentPoverty+"' for the patient with the patnum of "+patNum+Environment.NewLine;
 				}
 				outputRow+=householdPercentPoverty;
-				string householdSlidingFeeScale=POut.String(PIn.String(primaryCareReportRow.Rows[0]["HSFS"].ToString()));
-				if(householdSlidingFeeScale.Length==0){
-					householdSlidingFeeScale="0";
-				}
+				string householdSlidingFeeScale=PIn.String(primaryCareReportRow.Rows[0]["HSFS"].ToString());
+				householdSlidingFeeScale=Math.Round(PIn.Double(householdSlidingFeeScale)).ToStringNetFx();//Whole dollars, as the other amounts.
 				string newHouseholdSlidingFeeScale=Regex.Replace(householdSlidingFeeScale,"[^0-9]","");
 				if(newHouseholdSlidingFeeScale!=householdSlidingFeeScale){
 					rowWarnings+="WARNING: The household sliding fee scale (latest NOAH copay amount) for the patient with a patnum of "+patNum+
@@ -252,7 +257,7 @@ namespace OpenPmsDental {
 				}
 				outputRow+=dateOfEligibilityStatus.ToString("MMddyyyy");
 				//Primary care status
-				string primaryCareStatus=POut.String(PIn.String(primaryCareReportRow.Rows[0]["CareStatus"].ToString())).ToUpper();
+				string primaryCareStatus=PIn.String(primaryCareReportRow.Rows[0]["CareStatus"].ToString()).ToUpper();
 				if(primaryCareStatus!="A"&&primaryCareStatus!="B"&&primaryCareStatus!="C"&&primaryCareStatus!="D") {
 					rowErrors+="ERROR: The primary care status of the patient with a patnum of "+patNum+" is set to '"+primaryCareStatus+
 						"', but must be set to A, B, C or D. "+Environment.NewLine;

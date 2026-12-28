@@ -7737,6 +7737,41 @@ namespace OpenPmsDentalBusiness {
 			return log;
 		}
 
+		///<summary>What a dynamic payment plan leaves behind when its row is gone: a procedure or an adjustment with such a link can't be deleted or put on another plan, and is left out where only work
+		///without a plan is asked for. The links go; no balance changes, since they take nothing off any account (PayPlanProductionEntry.GetAmountsQuery).</summary>
+		[DbmMethodAttr(IsReplicationUnsafe=true)]
+		public static string PayPlanLinkWithInvalidPayPlanNum(bool verbose,DbmMode dbmMode) {
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
+			}
+			if(Api.Ledger.LedgerMaintenance.IsRouted(dbmMode)) {//MA-ROUTE-LEDGER
+				return Api.Ledger.LedgerMaintenance.Run(nameof(PayPlanLinkWithInvalidPayPlanNum),verbose);
+			}
+			string command="SELECT payplanlink.* FROM payplanlink LEFT JOIN payplan ON payplan.PayPlanNum=payplanlink.PayPlanNum WHERE payplan.PayPlanNum IS NULL";
+			List<PayPlanLink> listPayPlanLinks=Crud.PayPlanLinkCrud.SelectMany(command);
+			string log="";
+			switch(dbmMode) {
+				case DbmMode.Check:
+					if(listPayPlanLinks.Count>0 || verbose) {
+						log+=Lans.g("FormDatabaseMaintenance","Procedures and adjustments on a payment plan that no longer exists found")+": "+listPayPlanLinks.Count+"\r\n";
+					}
+					break;
+				case DbmMode.Fix:
+					if(listPayPlanLinks.Count>0) {
+						command="DELETE FROM payplanlink WHERE PayPlanLinkNum IN ("+string.Join(",",listPayPlanLinks.Select(x => POut.Long(x.PayPlanLinkNum)))+")";
+						Db.NonQ(command);
+						string methodName=MethodBase.GetCurrentMethod().Name;
+						Crud.DbmLogCrud.InsertMany(listPayPlanLinks.Select(x => new DbmLog(Security.CurUser.UserNum,x.PayPlanNum,DbmLogFKeyType.PayPlan,DbmLogActionType.Delete,methodName,
+							"Deleted payplanlink "+x.PayPlanLinkNum+" of "+x.LinkType+" "+x.FKey+": payment plan "+x.PayPlanNum+" no longer exists.")).ToList());
+					}
+					if(listPayPlanLinks.Count>0 || verbose) {
+						log+=Lans.g("FormDatabaseMaintenance","Procedures and adjustments on a payment plan that no longer exists taken off it")+": "+listPayPlanLinks.Count+"\r\n";
+					}
+					break;
+			}
+			return log;
+		}
+
 		[DbmMethodAttr]
 		public static string PaySplitAttachedToDeletedProc(bool verbose,DbmMode dbmMode) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {

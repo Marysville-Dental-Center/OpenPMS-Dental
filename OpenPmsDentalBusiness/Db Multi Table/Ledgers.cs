@@ -459,7 +459,7 @@ namespace OpenPmsDentalBusiness{
 					+(doIncludeProcNum?",cp.ProcNum,0 PayNum":"")
 					+(isAgedByProc?",0 AgedProcNum,'0001-01-01' AgedProcDate":"")+" "
 					+"FROM claimproc cp "
-					+"LEFT JOIN claimsnapshot css ON cp.ClaimProcNum=css.ClaimProcNum "
+					+"LEFT JOIN claimsnapshot css ON cp.ClaimProcNum=css.ClaimProcNum AND "+ClaimSnapshots.GetSqlIsFirst("css")+" "
 					+"LEFT JOIN procedurelog p ON cp.ProcNum=p.ProcNum "
 					+"WHERE cp.Status IN (0,1,4,5,7) "//NotReceived,Received,Supplemental,CapClaim,CapComplete
 					+"AND (cp.ProcNum=0 OR p.ProcStatus=2) "//Either a total payment or associated to a completed procedure
@@ -474,7 +474,7 @@ namespace OpenPmsDentalBusiness{
 					+(doIncludeProcNum?",cp.ProcNum,0 PayNum":"")
 					+(isAgedByProc?",0 AgedProcNum,'0001-01-01' AgedProcDate":"")+" "
 					+"FROM claimproc cp "
-					+"INNER JOIN claimsnapshot css ON cp.ClaimProcNum=css.ClaimProcNum "
+					+"INNER JOIN claimsnapshot css ON cp.ClaimProcNum=css.ClaimProcNum AND "+ClaimSnapshots.GetSqlIsFirst("css")+" "
 					+"LEFT JOIN procedurelog p ON cp.ProcNum=p.ProcNum "
 					+"WHERE cp.Status IN (1,4,5,7) "//Received,Supplemental,CapClaim,CapComplete
 					+"AND (cp.ProcNum=0 OR p.ProcStatus=2) "//Either a total payment or associated to a completed procedure

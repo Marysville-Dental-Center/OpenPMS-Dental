@@ -207,6 +207,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butExport_Click(object sender,EventArgs e) {
+			if(!FormReportsMore.IsAuthorizedForBirthdateFile()) {
+				return;
+			}
 			UdsPlusResult udsPlusResult=RunReport(out DateTime dateFrom,out DateTime dateTo);
 			if(udsPlusResult==null) {
 				return;

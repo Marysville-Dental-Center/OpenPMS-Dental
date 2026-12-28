@@ -11,7 +11,8 @@ namespace OpenPmsDentalBusiness {
 			}
 			string command=@"SET @ReportingDateStart = CONCAT("+year+@",'-','01','-','01'), @ReportingDateEnd = CONCAT("+year+@",'-','12','-','31');
 				SET @PatientDOBStart = @ReportingDateStart - INTERVAL 9 YEAR, @PatientDOBEnd = @ReportingDateEnd - INTERVAL 6 YEAR;
-				SELECT provider.LName AS 'Provider', 
+				SELECT (CASE WHEN (SELECT COUNT(*) FROM provider provider2 WHERE provider2.LName=provider.LName)>1 #two of the same name: with the first name
+					THEN CONCAT(provider.LName,', ',provider.FName) ELSE provider.LName END) AS 'Provider', 
 				COUNT(ColC.NumeratorPat) AS 'Numerator',
 				COUNT(ColA.DenominatorPat) AS 'Denominator',
 				FORMAT(ROUND((COALESCE(COUNT(ColC.NumeratorPat)/COUNT(ColA.DenominatorPat),0))*100,2),2) AS 'Percentage Met'
@@ -62,7 +63,7 @@ namespace OpenPmsDentalBusiness {
 									OR procedurelog.SnomedBodySite IN ('109467004','109468009','109542004',
 								'109543009','109544003','234949000','234972003','266413002','278658009')) THEN @ReportingDateStart ELSE '0001-01-01' END)
 								AND (CASE WHEN (procedurelog.SnomedBodySite = '234713009' 
-									OR procedurecode.ProcCode = 'D1351') THEN @ReportingDateStart ELSE @ReportingDateEnd END)
+									OR procedurecode.ProcCode = 'D1351') THEN @ReportingDateStart - INTERVAL 1 DAY ELSE @ReportingDateEnd END) #a sealant only from before the year
 								AND procedurelog.ToothNum IN (14,3,19,30)
 								AND (procedurelog.DiagnosticCode IN ('520.6', '520.8', '520.9', 'K00.6',
 								'520.3','521.00','521.09','521.0','521.02','521.03','522.0','522.5',
@@ -132,7 +133,8 @@ namespace OpenPmsDentalBusiness {
 					)Numer
 				)ColC ON ColC.NumeratorPat = ColA.DenominatorPat
 				INNER JOIN provider ON provider.ProvNum = ColA.ProvNum
-				GROUP BY LName";
+				GROUP BY provider.ProvNum
+				ORDER BY provider.LName,provider.FName,provider.ProvNum";
 			return ReportsComplex.RunFuncOnReportServer(() => Db.GetTable(command));
 
 		}	

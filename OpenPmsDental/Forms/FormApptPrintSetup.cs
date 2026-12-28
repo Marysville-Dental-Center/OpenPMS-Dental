@@ -206,6 +206,9 @@ namespace OpenPmsDental {
 
 		///<summary>Run the RpRouting report for the selected day, current clinic, and all providers</summary>
 		private void butAllForDay_Click(object sender,EventArgs e) {
+			if(!FormReportsMore.IsAuthorizedForReport("ODRoutingSlips")) {
+				return;
+			}
 			using FormRpRouting formRpRouting=new FormRpRouting();
 			formRpRouting.DateSelected=_dateSelected;
 			formRpRouting.IsAutoRunForDateSelected=true;

@@ -43,7 +43,7 @@ Everything about the windows beyond the four lines above is this program's own d
 - Every setting of 26.1 is kept, with its rules: a favorite is never hidden and a hidden report never a favorite; a group with every report
   has one Reports permission with FKey 0; denying one report of such a group lists every other report (the Arizona Primary Care reports
   only when the office uses them); allowing the last report a group lacks turns its permissions back into FKey 0. Arizona Primary Care is
-  not listed, as in 26.1. The tab, window and control sizes are unchanged, so Report Setup and the CEMT window need no change of layout.
+  listed last when the office uses its reports, since they ask for their permission too ([BUGS-REPORTS-2](BUGS-REPORTS-2.md)); in 26.1 it was not. The tab, window and control sizes are unchanged, so Report Setup and the CEMT window need no change of layout.
 - The rules moved out of the window into the business layer, where they are tested: `ReportSetupLayout` (rows, category titles, Up and
   Down, Favorite and Hidden) and `ReportPermissionEdit` (Allowed, Set All, Set None, the count).
 - Two corrections on the way:
@@ -93,7 +93,7 @@ Each point is this program's own choice; the public sources state none of them.
 - Items 31 and 32: the whole layout (one list with category rows instead of a grid per category; the category titles; the Internal Name
   column instead of the label; the instruction line; the count of allowed reports; the column widths), and that "every setting kept" means
   the 26.1 settings and rules above, unchanged except for the two corrections. That the two items are one control serving both tabs, as in
-  26.1. That Arizona Primary Care stays unlisted.
+  26.1.
 - Item 33: what "prior uncollected balances" are: the uncollected procedures completed before the From date of the patients who have a
   procedure completed in the date range. The other reading, every uncollected procedure before the From date of every patient, is what
   running the report from an earlier From date already gives, so it was not taken. Also: the check box's text (the release note's words),
@@ -138,7 +138,7 @@ New test assembly `tests/P262ReportsTests` (in `OpenDental.sln` and `OpenDental.
   column for patient payment plan credits (insurance payment plans and charges due left out, plan payments in Patient Paid, Uncollected
   unchanged), dynamic payment plan links with and without an override, and on prior rows.
 - `ReportSetupLayoutTests` (no database): the categories and their titles, the rows and their order (hidden reports included, Arizona
-  Primary Care not, an empty category keeps its row), Up and Down within a category with a gap in the orders, Favorite and Hidden, and the
+  Primary Care only when it is used, an empty category keeps its row), Up and Down within a category with a gap in the orders, Favorite and Hidden, and the
   Allowed cell, Set All and Set None (FKey 0, Arizona Primary Care in use or not, the leftover permission case).
 - `WindowSourceTests`: the one list and the controls kept, every setting and the public members the CEMT window uses, Save taking the name
   being typed, the option, the column and the print sections of the report window, and no fork migration step at 2026110761 to 2026110769.

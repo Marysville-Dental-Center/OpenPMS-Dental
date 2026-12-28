@@ -69,7 +69,7 @@ namespace BPROCTests {
 				DataCore.NonQ("UPDATE procedurelog SET DateComplete="+POut.Date(DateTime.Today)+" WHERE ProcNum="+POut.Long(_dictProcedures[name].ProcNum));
 			}
 			long userGroupNum=UserGroupT.CreateUserGroup(Unique("Reports "));
-			foreach(EnumPermType permType in new[] { EnumPermType.ReportProdIncAllProviders,EnumPermType.ReportDailyAllProviders }) {
+			foreach(EnumPermType permType in new[] { EnumPermType.ReportProdIncAllProviders,EnumPermType.ReportDailyAllProviders,EnumPermType.PatientDOBView }) {
 				GroupPermissions.Insert(new GroupPermission { UserGroupNum=userGroupNum,PermType=permType });
 			}
 			GroupPermissions.RefreshCache();

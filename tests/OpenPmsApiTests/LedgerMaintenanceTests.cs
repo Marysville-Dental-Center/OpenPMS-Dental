@@ -33,6 +33,7 @@ namespace OpenPmsApi.Tests {
 				["Log"]="Fixed "+call.Body["Check"]+"\r\n" });
 			Func<bool,B.DbmMode,string>[] arrayChecks=new Func<bool,B.DbmMode,string>[] { B.DatabaseMaintenances.InsPayPlanWithNonZeroGuarantor,B.DatabaseMaintenances.InsPayPlanWithPatientPayments,
 				B.DatabaseMaintenances.PaymentDetachMissingDeposit,B.DatabaseMaintenances.PaymentMissingPaySplit,B.DatabaseMaintenances.PayPlanChargeWithInvalidPayPlanNum,
+				B.DatabaseMaintenances.PayPlanLinkWithInvalidPayPlanNum,
 				B.DatabaseMaintenances.PaySplitAttachedToDeletedProc,B.DatabaseMaintenances.PaySplitAttachedToItself,B.DatabaseMaintenances.PaySplitTransfersWithNoUnearnedType,
 				B.DatabaseMaintenances.PaySplitWithInvalidPayPlanChargeNum,B.DatabaseMaintenances.PaySplitWithInvalidPayPlanNum,B.DatabaseMaintenances.PaymentIncomeTransferIssues };
 			foreach(Func<bool,B.DbmMode,string> funcCheck in arrayChecks) {

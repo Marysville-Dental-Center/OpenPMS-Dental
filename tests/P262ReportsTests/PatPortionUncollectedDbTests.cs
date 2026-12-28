@@ -317,6 +317,21 @@ namespace P262ReportsTests {
 			Assert.AreEqual(0,Value(listRows[2],RpPatPortionUncollected.ColumnPayPlan),0.001);
 		}
 
+		///<summary>A plan whose row is gone from the database: nothing is on it. Its link counted all the same.</summary>
+		[TestMethod]
+		public void PayPlan_APlanThatIsGoneDoesNotCount() {
+			ReportsDb.Seed(
+				Patient(918001,"GonePlan"),
+				Proc(918101,918001,"2031-08-12",200),
+				PayPlanLink(918701,918501,918101,120),
+				Proc(918102,918001,"2031-08-13",150),
+				PayPlanLink(918702,918501,918102,0)
+			);
+			List<DataRow> listRows=Run("2031-08-10","2031-08-20",false,918001);
+			Assert.AreEqual("0 0",string.Join(" ",listRows.Select(x => Value(x,RpPatPortionUncollected.ColumnPayPlan))));
+			Assert.AreEqual("200 150",string.Join(" ",listRows.Select(x => Value(x,"Uncollected"))));
+		}
+
 		[TestMethod]
 		public void PayPlan_IsShownOnPriorRowsToo() {
 			ReportsDb.Seed(

@@ -6,6 +6,7 @@ using System.ComponentModel;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
 using System.Collections.Generic;
+using System.Linq;
 using OpenPmsDental.UI;
 
 namespace OpenPmsDental{
@@ -41,45 +42,8 @@ namespace OpenPmsDental{
 				return;
 			}
 			ReportSimpleGrid report=new ReportSimpleGrid();
-			string types="";
-			for(int i=0;i<listAdjType.SelectedIndices.Count;i++){
-				if(i==0){
-					types+="(";
-				}
-				else{
-					types+="OR ";
-				}
-				types+="AdjType='"
-					+_listAdjTypeDefs[listAdjType.SelectedIndices[i]].DefNum.ToString()
-					+"' ";
-			}
-			types+=")";
-			report.Query=@"SELECT patient.PatNum,MIN(procedurelog.ProcDate) AS ProcDate,
-				CONCAT(CONCAT(provider.LName,', '),provider.FName) as ProvName,
-				patient.County,county.CountyCode,
-				site.Description AS gradeschool,site.Note AS schoolCode,patient.GradeLevel,patient.Birthdate,"
-				+DbHelper.GroupConcat("patientrace.Race",true)//distinct races from the patient race table in a comma delimited list of ints
-				+@" Race,patient.Gender,patient.Urgency,patient.BillingType,
-				patient.PlannedIsDone,broken.NumberBroken
-				FROM patient
-				LEFT JOIN patientrace ON patient.PatNum=patientrace.PatNum
-				LEFT JOIN procedurelog ON procedurelog.PatNum=patient.PatNum
-				LEFT JOIN provider ON procedurelog.ProvNum=provider.ProvNum
-				LEFT JOIN site ON patient.SiteNum=site.SiteNum
-				LEFT JOIN county ON patient.County=county.CountyName
-				LEFT JOIN (
-						SELECT PatNum,COUNT(*) NumberBroken
-						FROM adjustment WHERE "+types
-						+"AND adjustment.AdjDate >= "+POut.Date(date1.SelectionStart)+" "
-						+"AND adjustment.AdjDate <= " +POut.Date(date2.SelectionStart)+" "
-						+@"GROUP BY adjustment.PatNum
-				) broken ON broken.PatNum=patient.PatNum
-				WHERE	((procedurelog.ProcStatus='2'
-				AND procedurelog.ProcDate >= "+POut.Date(date1.SelectionStart)+" "
-				+"AND procedurelog.ProcDate <= " +POut.Date(date2.SelectionStart)+" )"
-				+"OR broken.NumberBroken>0) "+Clinics.GetAndInClinics("patient.ClinicNum",Clinics.GetClinicNumsOfAll(Security.CurUser))
-				+@"GROUP BY patient.PatNum
-				ORDER By procedurelog.ProcDate;";
+			List<long> listAdjTypes=listAdjType.SelectedIndices.Select(x => _listAdjTypeDefs[x].DefNum).ToList();
+			report.Query=RpPublicHealthRaw.GetPopulationQuery(listAdjTypes,date1.SelectionStart.Date,date2.SelectionStart.Date);
 			FormQuery2=new FormQuery(report);
 			FormQuery2.textTitle.Text="RawPopulationData"+DateTime.Today.ToString("MMddyyyy");
 			//FormQuery2.IsReport=true;

@@ -3,12 +3,13 @@
 # Added on purpose since: securitylog, one SQL read (SIGNIN-1, SecurityLogs.GetLastWindowsSignIns): when each user was last signed in by their Windows account; the API has no operation for it yet.
 # Added on purpose since: adjustment, claimproc, claimsnapshot, payplanlink, procedurecode and procedurelog, eight SQL reads (BUGS-REPORTS-3): subqueries in reports that read the database already, for the first snapshot of a claim line, the codes of a claim that is not sent, and the first procedure or adjustment of a payment plan. They go with their reports.
 # Added on purpose since: appointment, benefit, inssub, patient, patplan, procedurelog and task, ten reads (BUGS-REPORTS and READS-TASKS): corrections in lists and reports that read the database already, as the family and the benefits in Treatment Finder and what a user may see in a search for tasks. They go with their windows.
+# Added on purpose since: carrier, cdcrec, county, insplan, payment, payplan, payplanlink, paysplit, provider, providerclinic and site (BUGS-REPORTS-2): subqueries in reports that read the database already, for the NOAH payments and the effective date of the Eligibility File, the licence for the clinic of the visit, the race in words and one site and county for each name; and Database Maintenance's check of links to a payment plan that is gone. They go with their reports and with the maintenance operation.
 (name at run time)	0	68
 account	1	15
 accountingautopay	1	1
 activeinstance	5	4
 address	1	0
-adjustment	15	74
+adjustment	15	72
 alertcategory	2	1
 alertcategorylink	3	2
 alertitem	4	4
@@ -35,8 +36,8 @@ autonoteproccode	0	1
 benefit	14	24
 canadiannetwork	1	8
 carecreditwebresponse	10	14
-carrier	7	82
-cdcrec	4	10
+carrier	7	83
+cdcrec	4	11
 cdspermission	4	4
 centralconnection	4	3
 cert	3	2
@@ -73,7 +74,7 @@ computerpref	0	2
 connectiongroup	1	1
 conngroupattach	2	4
 contact	1	2
-county	2	7
+county	2	9
 covcat	1	2
 covspan	3	4
 cpt	5	7
@@ -200,7 +201,7 @@ inseditpatlog	1	1
 insfilingcode	2	3
 insfilingcodesubtype	2	1
 inspending	4	3
-insplan	17	138
+insplan	17	139
 insplanpreference	4	5
 inssub	11	109
 installmentplan	3	4
@@ -267,15 +268,15 @@ patientrace	2	9
 patplan	10	78
 patrestriction	5	6
 payconnectresponseweb	4	6
-payment	15	63
+payment	15	65
 payortype	3	2
 payperiod	2	3
-payplan	12	59
+payplan	12	61
 payplancharge	14	54
-payplanlink	6	19
+payplanlink	7	20
 payplanperiodskipped	0	1
 payplantemplate	2	2
-paysplit	16	110
+paysplit	16	113
 paysuitepayment	0	3
 payterminal	4	4
 pearlrequest	4	3
@@ -303,8 +304,8 @@ procnote	6	33
 proctp	4	7
 program	1	4
 programproperty	3	17
-provider	7	135
-providerclinic	8	13
+provider	7	136
+providerclinic	8	14
 providercliniclink	3	2
 providererx	4	3
 providerident	1	1
@@ -354,7 +355,7 @@ sigbutdef	1	3
 sigelementdef	1	2
 sigmessage	7	7
 signalod	3	5
-site	2	5
+site	2	6
 smsfrommobile	0	3
 smsphone	0	1
 snomed	6	8

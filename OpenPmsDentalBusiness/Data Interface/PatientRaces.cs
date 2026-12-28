@@ -68,15 +68,13 @@ namespace OpenPmsDentalBusiness{
 				}
 				return PatientRaceOld.AfricanAmerican;
 			}
-			if(races.Any(x => x.HeirarchicalCode=="R4")) {
-				return PatientRaceOld.Aboriginal;
-			}
 			if(races.Any(x => x.HeirarchicalCode=="R1" || x.HeirarchicalCode.StartsWith("R1."))) {
 				return PatientRaceOld.AmericanIndian;
 			}
 			if(races.Any(x => x.HeirarchicalCode=="R2" || x.HeirarchicalCode.StartsWith("R2."))) {
 				return PatientRaceOld.Asian;
 			}
+			//2076-8 of Edit Patient (R4) and its finer codes, which include the one that is stored for Aboriginal (2500-7).
 			if(races.Any(x => x.HeirarchicalCode=="R4" || x.HeirarchicalCode.StartsWith("R4."))) {
 				return PatientRaceOld.HawaiiOrPacIsland;
 			}

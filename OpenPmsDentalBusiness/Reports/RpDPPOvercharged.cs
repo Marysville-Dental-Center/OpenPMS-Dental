@@ -49,7 +49,7 @@ namespace OpenPmsDentalBusiness {
 					+"INNER JOIN paysplit ON paysplit.ProcNum=itemlink.FKey AND paysplit.PayPlanNum=0 AND paysplit.PayPlanChargeNum=0 "
 					+"WHERE itemlink.LinkType="+POut.Int((int)PayPlanLinkType.Procedure)+" GROUP BY itemlink.PayPlanLinkNum "
 					+"UNION ALL SELECT itemlink.PayPlanLinkNum,SUM(paysplit.SplitAmt) FROM payplanlink itemlink "
-					+"INNER JOIN paysplit FORCE INDEX(AdjNum) ON paysplit.AdjNum=itemlink.FKey AND paysplit.PayPlanNum=0 AND paysplit.PayPlanChargeNum=0 AND paysplit.DatePay<=itemlink.SecDateTEntry "
+					+"INNER JOIN paysplit ON paysplit.AdjNum=itemlink.FKey AND paysplit.AdjNum>0 AND paysplit.PayPlanNum=0 AND paysplit.PayPlanChargeNum=0 AND paysplit.DatePay<=itemlink.SecDateTEntry "
 					+"WHERE itemlink.LinkType="+POut.Int((int)PayPlanLinkType.Adjustment)+" GROUP BY itemlink.PayPlanLinkNum) AS sumsplitoutside "
 					+"ON sumsplitoutside.PayPlanLinkNum=payplanlink.PayPlanLinkNum "
 				+"LEFT JOIN (SELECT "+POut.Int((int)PayPlanLinkType.Procedure)+" AS 'LinkType',paysplit.ProcNum AS 'FKey',paysplit.PayPlanNum,SUM(paysplit.SplitAmt) AS 'SumSplitOnPlan' "

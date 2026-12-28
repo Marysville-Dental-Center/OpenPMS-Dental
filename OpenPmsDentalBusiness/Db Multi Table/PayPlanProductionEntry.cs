@@ -207,7 +207,7 @@ namespace OpenPmsDentalBusiness {
 		///has beyond this is the sales tax of planned work (PrefName.SalesTaxDoAutomate).</summary>
 		public static string GetAmountsQuery(string patNumsOfItems="",string patNumsOfPlans="") {
 			Meth.NoCheckMiddleTierRole();
-			//FORCE INDEX(AdjNum): nearly every split has AdjNum 0, so the server expects many rows for each number and would read all splits for each adjustment.
+			//paysplit.AdjNum>0: nearly every split has AdjNum 0, so the server expects many rows for each number and would read all splits for each adjustment.
 			string insPaidStatuses=string.Join(",",ClaimProcs.GetInsPaidStatuses().Select(x => POut.Int((int)x)));
 			string insEstStatuses=string.Join(",",ClaimProcs.GetEstimatedStatuses().Select(x => POut.Int((int)x)));
 			string joinPlan="INNER JOIN payplan ON payplan.PayPlanNum=payplanlink.PayPlanNum";//A link whose plan is gone takes nothing off: nothing is charged for it.
@@ -238,7 +238,7 @@ namespace OpenPmsDentalBusiness {
 				SELECT payplanlink.PayPlanLinkNum,payplanlink.PayPlanNum,payplanlink.LinkType,payplanlink.AmountOverride,payplanlink.SecDateTEntry,
 					adjustment.PatNum,adjustment.AdjNum Num,0 ProcNum,adjustment.AdjDate ProdDate,adjustment.ClinicNum,adjustment.ProvNum,0 ProcStatus,0 DiscountPlanAmt,0 Discount,
 					ROUND(adjustment.AdjAmt
-						-COALESCE((SELECT SUM(paysplit.SplitAmt) FROM paysplit FORCE INDEX(AdjNum) WHERE paysplit.AdjNum=adjustment.AdjNum AND paysplit.PayPlanNum=0 AND paysplit.PayPlanChargeNum=0
+						-COALESCE((SELECT SUM(paysplit.SplitAmt) FROM paysplit WHERE paysplit.AdjNum=adjustment.AdjNum AND paysplit.AdjNum>0 AND paysplit.PayPlanNum=0 AND paysplit.PayPlanChargeNum=0
 							AND paysplit.DatePay<=payplanlink.SecDateTEntry),0)
 					,2) Fee
 				FROM payplanlink

@@ -195,9 +195,7 @@ namespace OpenPmsDentalBusiness {
 			else if(ageOptions.AgeAccount == AgeOfAccount.Over90) {
 				command+=@" AND (guarAging.BalOver90 != 0) ";
 			}
-			else {
-				command+=@" AND (guarAging.BalOver90 != 0 OR guarAging.Bal_61_90 != 0 OR guarAging.Bal_31_60 != 0 OR guarAging.Bal_0_30 != 0) ";
-			}
+			//Any balance: only the total counts, below. An account in credit has nothing in the four ages unless credits are aged.
 			if(ageOptions.NegativeBalOptions == AgingOptions.NegativeBalAgingOptions.Exclude) {
 				command +=" AND guarAging.BalTotal > 0 ";
 			}
@@ -262,7 +260,8 @@ namespace OpenPmsDentalBusiness {
 			chargeTypeInclude = "("+chargeTypeInclude +") ";
 			string command;
 			command=@"
-					SELECT 'PPComplete' TranType,(CASE WHEN pp.PlanNum > 0 THEN ppc.PatNum ELSE ppc.Guarantor END) PatNum,ppc.ChargeDate TranDate,
+					SELECT 'PPComplete' TranType,(CASE WHEN pp.PlanNum > 0 THEN ppc.PatNum /*as in the aging: a credit is the patient's, a charge the guarantor's*/
+						WHEN ppc.ChargeType = "+POut.Int((int)PayPlanChargeType.Credit)+@" THEN COALESCE(pp.PatNum,ppc.PatNum) ELSE ppc.Guarantor END) PatNum,ppc.ChargeDate TranDate,
 					(CASE WHEN ppc.ChargeType != "+POut.Int((int)PayPlanChargeType.Debit)+@" THEN -ppc.Principal 
 					WHEN pp.PlanNum=0 THEN ppc.Principal+ppc.Interest ELSE 0 END) TranAmount"
 					+(_isAgedByProc?",0 AgedProcNum,'0001-01-01' AgedProcDate":"")+" "+@"
@@ -378,7 +377,7 @@ namespace OpenPmsDentalBusiness {
 						+"-cp.WriteOff) TranAmount"//if no snapshot exists, age claimproc w/o
 					+(_isAgedByProc?@",0 AgedProcNum,'0001-01-01' AgedProcDate":"")+" "
 					+"FROM claimproc cp "
-					+"LEFT JOIN claimsnapshot ON cp.ClaimProcNum=claimsnapshot.ClaimProcNum "
+					+"LEFT JOIN claimsnapshot ON cp.ClaimProcNum=claimsnapshot.ClaimProcNum AND "+ClaimSnapshots.GetSqlIsFirst()+" "
 					+"WHERE cp.Status IN ("+statusIn+") "
 					+"AND cp.ProcDate <= "+POut.Date(ageOptions.DateAsOf)+" "
 					+"GROUP BY cp.ClaimProcNum "
@@ -391,7 +390,7 @@ namespace OpenPmsDentalBusiness {
 					+"IF(claimsnapshot.Writeoff = -1,0,claimsnapshot.Writeoff) - cp.Writeoff TranAmount"
 					+(_isAgedByProc?@",0 AgedProcNum,'0001-01-01' AgedProcDate":"")+" "
 					+"FROM claimproc cp "
-					+"INNER JOIN claimsnapshot ON cp.ClaimProcNum=claimsnapshot.ClaimProcNum "
+					+"INNER JOIN claimsnapshot ON cp.ClaimProcNum=claimsnapshot.ClaimProcNum AND "+ClaimSnapshots.GetSqlIsFirst()+" "
 					+"WHERE cp.Status IN ("+statusIn+") "
 					+"AND cp.DateCP <= "+POut.Date(ageOptions.DateAsOf)+" "
 					+"GROUP BY cp.ClaimProcNum "
@@ -405,13 +404,17 @@ namespace OpenPmsDentalBusiness {
 			//This logic matches a lot of our custom queries and can be removed if it becomes an issue, as it doesn't exist in our internal reports currently.
 			string command="";
 			if(ageOptions.WriteoffOptions==PPOWriteoffDateCalc.ClaimPayDate || ageOptions.WriteoffOptions==PPOWriteoffDateCalc.ProcDate) {
+				//With Writeoffs in the report too, these claims are in GetWriteoffAgingQuery already, by the date of the procedure.
+				string orReceivedLater="OR (cp.Status="+(int)ClaimProcStatus.Received+" AND cp.DateCP>"+POut.Date(ageOptions.DateAsOf)+")";
+				if(ageOptions.AgingInc.HasFlag(AgingOptions.AgingInclude.Writeoffs)) {
+					orReceivedLater="";
+				}
 				command = @"
 					SELECT 'WriteoffEst' TranType,cp.PatNum,cp.ProcDate TranDate,
 					-cp.WriteOff TranAmount"
 					+(_isAgedByProc?@",0 AgedProcNum,'0001-01-01' AgedProcDate":"")+" "+@"
 					FROM claimproc cp
-					WHERE (cp.Status="+(int)ClaimProcStatus.NotReceived+@"
-						OR (cp.Status="+(int)ClaimProcStatus.Received+@" AND cp.DateCP>" +POut.Date(ageOptions.DateAsOf)+@"))
+					WHERE (cp.Status="+(int)ClaimProcStatus.NotReceived+" "+orReceivedLater+@")
 					AND cp.ProcDate <= " +POut.Date(ageOptions.DateAsOf);
 			}
 			else if(ageOptions.WriteoffOptions==PPOWriteoffDateCalc.InsPayDate){
@@ -420,7 +423,7 @@ namespace OpenPmsDentalBusiness {
 					COALESCE(IF(claimsnapshot.Writeoff = -1,0,-claimsnapshot.Writeoff),0) TranAmount"
 					+(_isAgedByProc?@",0 AgedProcNum,'0001-01-01' AgedProcDate":"")+" "+@$"
 					FROM claimproc cp 
-					LEFT JOIN claimsnapshot ON cp.ClaimProcNum=claimsnapshot.ClaimProcNum
+					LEFT JOIN claimsnapshot ON cp.ClaimProcNum=claimsnapshot.ClaimProcNum AND {ClaimSnapshots.GetSqlIsFirst()}
 					WHERE cp.Status={(int)ClaimProcStatus.NotReceived}
 					AND cp.DateCP <= {POut.Date(ageOptions.DateAsOf)}
 					GROUP BY cp.ClaimProcNum

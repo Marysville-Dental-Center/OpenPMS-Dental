@@ -9,7 +9,7 @@ namespace OpenPmsDentalBusiness {
 	///order within the category on the one tab, allowed per user group on the other. The layout is this program's own design (docs/port-notes/
 	///P262-REPORTS.md); the rules are the 26.1 rules, moved here so that they can be tested without a window.</summary>
 	public class ReportSetupLayout {
-		///<summary>The categories the two tabs list, in the order of the Reports window. Arizona Primary Care is not listed, as before 26.2.</summary>
+		///<summary>The categories the two tabs list, in the order of the Reports window. Arizona Primary Care follows when used.</summary>
 		public static readonly DisplayReportCategory[] ArrayCategories=new DisplayReportCategory[] {
 			DisplayReportCategory.ProdInc,
 			DisplayReportCategory.Daily,
@@ -60,10 +60,15 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>The rows of the list: for each category of ArrayCategories, its row and then its reports, hidden ones included. A category without
-		///reports still has its row.</summary>
-		public static List<Entry> GetEntries(List<DisplayReport> listDisplayReports) {
+		///reports still has its row. Arizona Primary Care comes last, for a practice that uses its reports: they ask for their own permission too, so it
+		///must be possible to give it.</summary>
+		public static List<Entry> GetEntries(List<DisplayReport> listDisplayReports,bool isArizonaPrimaryCareUsed) {
 			List<Entry> listEntries=new List<Entry>();
-			foreach(DisplayReportCategory category in ArrayCategories) {
+			List<DisplayReportCategory> listCategories=ArrayCategories.ToList();
+			if(isArizonaPrimaryCareUsed) {
+				listCategories.Add(DisplayReportCategory.ArizonaPrimaryCare);
+			}
+			foreach(DisplayReportCategory category in listCategories) {
 				listEntries.Add(new Entry { Category=category });
 				foreach(DisplayReport displayReport in GetReportsInCategory(listDisplayReports,category)) {
 					listEntries.Add(new Entry { Category=category,DisplayReport=displayReport });

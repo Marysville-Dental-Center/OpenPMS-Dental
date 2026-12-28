@@ -265,6 +265,18 @@ the program sends, and when, in the [privacy statement](../privacy.md).
 - Insurance payments: opening a finished payment to look at it no longer saves the numbers of its claims' rows, unless the user has Insurance Payment Edit for its date.
 - Imaging: a double click on a text of a mount asks for Image Edit for the mount's date, and for Signed Image Edit when one of its images is signed, as Mount Info, Layout does. Before, it asked for nothing.
 
+### Reports
+
+([port note](../port-notes/BUGS-REPORTS-2.md))
+
+**An administrator checks before the update** that whoever does these has the permission.
+
+- **Eligibility File and Encounter File** (Arizona Primary Care) ask for the permission of the report. A practice that uses them finds the two in Report Setup now, in Security Permissions and in Display
+  Settings, under a row of their own.
+- **All for day**, under Print Routing Slips in the schedule's print window, asks for the permission of the report Routing Slips.
+- **A file with patients' birth dates** (Eligibility File, Encounter File, and Export of UDS+ Dental Services) is only written by somebody with the permission Patient Birthdate View. The window says so
+  before it writes anything.
+
 ## Fixes
 
 Found while the program's saves were listed for their move to the OpenPMS API, most of them in Open Dental's own code.
@@ -1052,6 +1064,8 @@ An old database can hold an empty date in another form than Open PMS writes toda
   scale that an evaluation uses can no longer be changed when that evaluation has no rows.
 - **Database Maintenance, `SummaryOfCaresWithoutReferralsAttached`:** one referral without a date no longer stops the check with an error. That referral is left out and the others are repaired.
 - **Database Maintenance, `TransactionsNotBalanced`** (new): lists the accounting transactions whose debits and credits differ, or that have fewer than two entries, as a save that stopped half-way leaves them. It changes nothing; correct them by hand.
+- **Database Maintenance, `PayPlanLinkWithInvalidPayPlanNum`** (new): finds procedures and adjustments that are still on a payment plan that no longer exists. They couldn't be deleted or put on another plan.
+  Fix takes them off it; no balance changes.
 - Database Maintenance: the check of clinic numbers below zero looks at clock events, time adjustments, adjustments, payments, payment splits and payment plan charges too.
 - Database Maintenance: a date of zeros in an e-mail message is now repaired by the OpenPMS API, which keeps the messages. When its version cannot do that yet, the log says so. What the API refuses or leaves as it is is no longer
   counted as fixed.
@@ -1349,6 +1363,28 @@ too long at Save (an auto note, for example), the window names the box and stays
   hand is no longer added again each time Imaging opens.
 - **A patient with a very long name** always has an image folder of their own.
 - **Texts of several lines in equipment maintenance** are stored with the program's line ends, as everywhere else.
+
+### Reports: Lists and Public Health
+
+([port note](../port-notes/BUGS-REPORTS-2.md))
+
+- **Appointments** by the date of the visit ends with the last day; a visit at 12:00 AM of the day after was listed too.
+- **Raw Population Data: the exported file differs from earlier ones.** The race is what Edit Patient shows, in words (it was -1 for everybody). The date and the provider belong together: those of the
+  patient's first completed procedure in the dates; for a patient who is listed only for a broken appointment, those of its adjustment. They were those of any procedure of the patient, also an old or a
+  planned one.
+- **Raw Screening Data** has one row for each screening, also when two sites or two counties have the same name.
+- **Dental Sealant Measure**: two providers with the same last name have a row each, with their first names. A sealant of January 1 counts for that year, not as one from before.
+- **Eligibility File and Encounter File**: the last day counts whole. The copay and the amount paid come from the patient's payments of the type NOAH; they were always 0. The date of eligibility is the
+  effective date of the subscriber of the NOAH plan, and an apostrophe in an address has no backslash before it. The Encounter File has the provider's licence for the clinic of the visit.
+- **Custom Aging**
+  - A payment plan's production is taken off the patient's account, as in the aging, not off the account of the plan's guarantor. That shows when the two are in different families, or with every patient by
+    themselves.
+  - With Writeoffs and Writeoff Estimates both ticked, a write-off received after the day of the report counts once, not twice. Of two snapshots of a claim line the first counts.
+  - Accounts in credit are found when they are included, or asked for alone, without aging the credits too.
+- **Patient Portion Uncollected**: a procedure whose payment plan no longer exists isn't shown as on a payment plan.
+- **Aging of A/R** with aged write-offs, and **Insurance Aging**: a claim line with two snapshots counts its write-off once. The balances of the accounts were right.
+- **Native Hawaiian or Other Pacific Islander** as Edit Patient stores it was sent or written as "Other": in the Eligibility File, in HL7 messages (also to eCW and the EHR lab reports), and on exam sheets,
+  where the check box "Aboriginal" was ticked. All of them name it now.
 
 ### Images, sheets and eForms
 

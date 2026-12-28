@@ -147,7 +147,7 @@ namespace OpenPmsDental.User_Controls {
 			}
 			gridReports.ListGridRows.Clear();
 			int rowSelected=-1;
-			foreach(ReportSetupLayout.Entry entry in ReportSetupLayout.GetEntries(ListDisplayReportAll)) {
+			foreach(ReportSetupLayout.Entry entry in ReportSetupLayout.GetEntries(ListDisplayReportAll,_isArizonaPrimaryCareUsed)) {
 				GridRow row=new GridRow();
 				if(entry.IsCategory) {
 					row.Cells.Add(Lan.g(this,ReportSetupLayout.GetCategoryTitle(entry.Category)));
@@ -188,7 +188,7 @@ namespace OpenPmsDental.User_Controls {
 				}
 			}
 			if(_isPermissionMode) {
-				List<DisplayReport> listShown=ReportSetupLayout.GetEntries(ListDisplayReportAll).Where(x => !x.IsCategory).Select(x => x.DisplayReport).ToList();
+				List<DisplayReport> listShown=ReportSetupLayout.GetEntries(ListDisplayReportAll,_isArizonaPrimaryCareUsed).Where(x => !x.IsCategory).Select(x => x.DisplayReport).ToList();
 				labelAllowedCount.Text=Lan.g(this,"Reports allowed:")+" "
 					+ReportPermissionEdit.CountAllowed(ListGroupPermissionsForReports,userGroupNum,listShown)+" / "+listShown.Count;
 			}

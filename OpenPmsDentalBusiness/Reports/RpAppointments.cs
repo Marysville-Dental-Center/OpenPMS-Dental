@@ -73,7 +73,7 @@ namespace OpenPmsDentalBusiness {
 					+" ORDER BY appointment.ClinicNum,appointment.SecDateTEntry,PatName";
 			}
 			else if(sortBy==SortAndFilterBy.AptDateTime) {
-				command+=" appointment.AptDateTime BETWEEN "+POut.Date(dateStart)+" AND "+POut.Date(dateEnd.AddDays(1))
+				command+=" "+DbHelper.BetweenDates("appointment.AptDateTime",dateStart,dateEnd)
 					+" ORDER BY appointment.ClinicNum,appointment.AptDateTime,PatName";
 			}
 			DataTable table=ReportsComplex.RunFuncOnReportServer(() => ReportsComplex.GetTable(command));

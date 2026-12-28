@@ -43,7 +43,7 @@ namespace P262ReportsTests {
 			foreach(string text in new[] { "\"Display Name\"),200,true)","\"Internal Name\"","\"Favorite\"","\"Hidden\"","\"Allowed\"","\"Report\"" }) {
 				StringAssert.Contains(source,text);
 			}
-			StringAssert.Contains(source,"ReportSetupLayout.GetEntries(ListDisplayReportAll)");
+			StringAssert.Contains(source,"ReportSetupLayout.GetEntries(ListDisplayReportAll,_isArizonaPrimaryCareUsed)");
 			StringAssert.Contains(source,"ReportSetupLayout.ToggleFavorite(_displayReportSelected)");
 			StringAssert.Contains(source,"ReportSetupLayout.ToggleHidden(_displayReportSelected)");
 			StringAssert.Contains(source,"ReportSetupLayout.Move(ListDisplayReportAll,_displayReportSelected,isUp)");

@@ -256,9 +256,9 @@ the service does it at start (`setup_program_rows.rs`): the program's goes.
 ### 3.17 Database maintenance (`DI/DatabaseMaintenances*.cs`)
 
 `InsPayPlanWithNonZeroGuarantor`, `InsPayPlanWithPatientPayments`, `InsSubNumMismatchPlanNum` (payplan), `PaymentDetachMissingDeposit`, `PaymentMissingPaySplit`,
-`PayPlanChargeWithInvalidPayPlanNum` (charges, cards), `PaySplitAttachedToDeletedProc`, `PaySplitAttachedToItself`, `PaySplitTransfersWithNoUnearnedType`,
+`PayPlanChargeWithInvalidPayPlanNum` (charges, cards), `PayPlanLinkWithInvalidPayPlanNum` ([its rule](../port-notes/BUGS-REPORTS-2.md#a-payment-plan-that-is-gone)), `PaySplitAttachedToDeletedProc`, `PaySplitAttachedToItself`, `PaySplitTransfersWithNoUnearnedType`,
 `PaySplitUnearnedAttachedToCompletedProcedures`, `PaySplitWithInvalidPayNum` (makes a payment), `PaySplitWithInvalidPayPlanChargeNum`, `PaySplitWithInvalidPayPlanNum`,
-`DetachInvalidPaymentPlanPayments`, `DatabaseMaintenances.ConversionPayments.cs:136`, `DatabaseMaintenances.IncomeTransfers.cs:119`. Sixteen checks; each moves as a maintenance
+`DetachInvalidPaymentPlanPayments`, `DatabaseMaintenances.ConversionPayments.cs:136`, `DatabaseMaintenances.IncomeTransfers.cs:119`. Seventeen checks; each moves as a maintenance
 operation of the API with the check's name, as the other areas' do. `DetachInvalidPaymentPlanPayments` writes one `PayPlanEdit` line for each payment it detaches.
 
 ### 3.18 Deleting the patient, the procedure, the claim
@@ -1129,6 +1129,7 @@ them, and these had drifted apart. All of them use one query now, `PayPlanProduc
     - **f. The service date view of a family** looked only at the payments, insurance and adjustments of the family's head, and had a credit for work that is not completed yet. Example: 100.00 of a child, of which the child's own account paid
       40.00: a credit of 100.00 instead of 60.00.
     - **g. A plan that is gone** from the database (damaged data) charges nothing, but an adjustment that was on it was still credited in the aging, not in the Account. Example: 100.00: the aging said 0.00, the Account 100.00. Both say 100.00.
+      Patient Portion Uncollected counted its procedures as on a plan; it doesn't any more. Database Maintenance finds and deletes what is left of such a plan (`PayPlanLinkWithInvalidPayPlanNum`).
 97. The same queries, and `RpCustomAging`, `RpPayPlan`, `RpDPPOvercharged`: for an **adjustment** the plan's charges take off only what was paid on it up to the day it was put on the plan (`paysplit.DatePay<=payplanlink.SecDateTEntry`, a
     payment of the same day counts), the credit took off later payments too. Example: 100.00 goes on the plan, then 10.00 is paid on it outside the plan: charges 100.00, credit 90.00. Once the plan is paid, the patient has paid 110.00
     and the balance said 0.00. **Fixed:** the credit has the same limit, and the balance is 10.00 in the patient's favor. For a procedure every payment counts on both sides, as before. And a payment counts as one on the plan when it has the
@@ -1156,6 +1157,16 @@ them, and these had drifted apart. All of them use one query now, `PayPlanProduc
 
 `RpReceivablesBreakdown` uses the Account's query, so 96 to 98 and 100 hold there too. Two faults of its own are corrected with them: `TablePayPlanCreditDynamic` had one row for each day without a sum, so the
 other credits of the day were lost, and it and `TableCharge` counted planned work on a dynamic plan. Example: two procedures of 100.00 of one day on two plans: the credit was 100.00, and is 200.00.
+
+105. `RpCustomAging`, `GetPayPlanAgingQuery`, put the **credits of plans that are not dynamic** on the plan's guarantor. Example: a plan of 100.00 for a child, whose plan's guarantor is in another family, 30.00
+    due: the report took 100.00 off the guarantor's family, the aging takes it off the child's. **Fixed:** the credit is on the plan's patient, the charge on the guarantor; insurance plans as before.
+106. `RpCustomAging`, `GetWriteoffEstAgingQuery`, took **claims received after the day** as estimates, though `GetWriteoffAgingQuery` has them too by the date of the procedure ("by procedure date", "by claim
+    date"). Example: a write-off of 15.00, both boxes ticked: 30.00. **Fixed:** with Writeoffs ticked the estimates are only of claims that are not received; alone as before. Both took any one of a claim line's
+    snapshots; the first counts, as in Production and Income.
+107. `RpCustomAging`: an account in **credit** was not found with Credits "include" or "only", unless credits were aged, since one of the four ages had to be other than 0. **Fixed:** with any balance only the
+    total counts; over 30, 60 or 90 days the age still has to be there.
+108. `Ledgers.GetTransQueryString`, with **aged write-offs** (Aging of A/R with that box ticked, and Insurance Aging), added up every snapshot of a claim line. Example: work of 100.00, a write-off of 15.00, snapshots
+    of 20.00 and 12.00: 70.00 instead of 85.00. **Fixed:** the first counts (`ClaimSnapshots.GetSqlIsFirst`). The stored balances are never made with aged write-offs, so they don't change.
 
 The owner decided on 2026-12-25:
 88. `DI/RepeatCharges.cs`, `GetBillingDatesHelper`: a repeating charge set to Quarterly was billed every four months, counted from its start date. **Fixed** (owner, 2026-12-25: "Yes, every three"): every three months, counted from the

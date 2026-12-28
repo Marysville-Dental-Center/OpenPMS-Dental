@@ -366,8 +366,8 @@ Compared with the code before, on the API trial's made-up practice (288 families
 to the cent in every version of payment plans, but for the one with a procedure of 0 units (number 100), which now has what its Account shows. The service date view differs where numbers 100, 102 and 103 say so.
 
 Speed, on 60,000 patients with 900,000 payment splits and 4,000 dynamic plans (before, after): the aging of all 53 s, 29 s; the aging of 100 families with a plan 1.2 s, 0.16 s; the credits for their Accounts 0.85 s, 0.16 s. The amounts are
-looked up for each item of the plans. Nearly every split has no adjustment, so the server took the index for useless and would have read every split for each adjustment on a plan: the query says which index to use
-(`FORCE INDEX(AdjNum)`), and `SplitsOfAnAdjustment_AreLookedUp` checks it with EXPLAIN.
+looked up for each item of the plans. Nearly every split has no adjustment, so the server took the index for useless and would have read every split for each adjustment on a plan: the query says `paysplit.AdjNum>0` too,
+with which the server takes the index (as fast as with the index named in the query, without depending on its name), and `SplitsOfAnAdjustment_AreLookedUp` checks it with EXPLAIN.
 
 Tests: `tests/BPAYTests/PlanCreditTests`: a family aged alone, with the payer's family and with all, the Account, a statement and the service date view, for a procedure and an adjustment, in versions 2 and 3; eleven cases in which the
 charges, the aging, the Account, the service date view and the Payment Plans report have to say the same; the Overcharged report with its Fix and the warning in the plan's window; work with a later date; a quantity of 0; a plan's guarantor of another family and a plan of two members; a capitation claim; what is left for Unearned Income; a payment that is on the plan itself.

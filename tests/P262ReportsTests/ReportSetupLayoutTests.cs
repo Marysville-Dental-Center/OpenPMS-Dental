@@ -39,11 +39,19 @@ namespace P262ReportsTests {
 
 		[TestMethod]
 		public void Entries_ARowPerCategoryThenItsReportsInOrder() {
-			List<ReportSetupLayout.Entry> listEntries=ReportSetupLayout.GetEntries(GetReports());
+			List<ReportSetupLayout.Entry> listEntries=ReportSetupLayout.GetEntries(GetReports(),isArizonaPrimaryCareUsed:false);
 			string shape=string.Join(" ",listEntries.Select(x => x.IsCategory ? "["+x.Category+"]" : x.DisplayReport.DisplayReportNum.ToString()));
-			//Monthly has no report and keeps its row; Arizona Primary Care is not listed (26.1 neither); the hidden report is listed.
+			//Monthly has no report and keeps its row; Arizona Primary Care is not listed when it is not used; the hidden report is listed.
 			Assert.AreEqual("[ProdInc] 2 7 [Daily] 3 1 6 [Monthly] [Lists] 4 [PublicHealth] 8",shape);
 			Assert.IsTrue(listEntries.Where(x => !x.IsCategory).All(x => x.Category==x.DisplayReport.Category));
+		}
+
+		[TestMethod]
+		public void Entries_ArizonaPrimaryCareIsListedLastWhenItIsUsed() {
+			//Its reports ask for their permission, so an administrator must be able to give it.
+			List<ReportSetupLayout.Entry> listEntries=ReportSetupLayout.GetEntries(GetReports(),isArizonaPrimaryCareUsed:true);
+			CollectionAssert.AreEqual(new long?[] { 8,null,5 },listEntries.TakeLast(3).Select(x => x.DisplayReport?.DisplayReportNum).ToArray());
+			Assert.AreEqual(DisplayReportCategory.ArizonaPrimaryCare,listEntries[listEntries.Count-2].Category);
 		}
 
 		[TestMethod]

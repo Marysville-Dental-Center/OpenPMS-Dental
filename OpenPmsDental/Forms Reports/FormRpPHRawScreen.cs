@@ -33,18 +33,7 @@ namespace OpenPmsDental{
 				return;
 			}
 			ReportSimpleGrid report=new ReportSimpleGrid();
-			report.Query=@"SELECT SGDate,ProvName,County,county.CountyCode,
-				site.Description AS schoolName,site.Note AS schoolCode,site.PlaceService,screen.GradeLevel,Age,Birthdate,RaceOld,Gender,Urgency,";
-			if(!Clinics.IsMedicalPracticeOrClinic(Clinics.ClinicNum)) {
-				report.Query+="HasCaries,EarlyChildCaries,CariesExperience,ExistingSealants,NeedsSealants,MissingAllTeeth,";
-			}
-			report.Query+=@"Comments 
-				FROM screen
-				LEFT JOIN screengroup ON screengroup.ScreenGroupNum=screen.ScreenGroupNum
-				LEFT JOIN site ON screengroup.GradeSchool=site.Description
-				LEFT JOIN county ON screengroup.County=county.CountyName
-				WHERE SGDate >= "+POut.Date(date1.SelectionStart)+" "
-				+"AND SGDate <= " +POut.Date(date2.SelectionStart);
+			report.Query=RpPublicHealthRaw.GetScreeningQuery(date1.SelectionStart.Date,date2.SelectionStart.Date,Clinics.IsMedicalPracticeOrClinic(Clinics.ClinicNum));
 			FormQuery2=new FormQuery(report);
 			FormQuery2.textTitle.Text="RawScreeningData"+DateTime.Today.ToString("MMddyyyy");
 			FormQuery2.SubmitQuery();

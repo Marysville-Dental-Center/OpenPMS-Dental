@@ -383,7 +383,7 @@ namespace OpenPmsDental {
 			if(selected==-1) {
 				return;
 			}
-			OpenReportLocalHelper(_listDisplayReportsArizonaPrimary[selected],_listGroupPermissions,false);
+			OpenReportLocalHelper(_listDisplayReportsArizonaPrimary[selected],_listGroupPermissions);
 		}
 		
 		///<summary>Called from this form to do OpenReportHelper(...) logic and then close when needed.</summary>
@@ -424,6 +424,15 @@ namespace OpenPmsDental {
 				return true;
 			}
 			MsgBox.Show("FormReportsMore","You do not have permission to run this report.");
+			return false;
+		}
+
+		///<summary>For a file that holds the patients' birth dates: whether the user may see them, told if not, before anything is written.</summary>
+		public static bool IsAuthorizedForBirthdateFile() {
+			if(Security.IsAuthorized(EnumPermType.PatientDOBView,true)) {
+				return true;
+			}
+			MsgBox.Show("FormReportsMore","This file holds the patients' birth dates. It can only be written by a user with the permission Patient Birthdate View.");
 			return false;
 		}
 

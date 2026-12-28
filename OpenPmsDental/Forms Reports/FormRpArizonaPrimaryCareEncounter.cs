@@ -46,6 +46,9 @@ namespace OpenPmsDental {
 			//procedures that were performed during a particular appointment, then the dental office can simply look that information up
 			//in Open Dental (but no such calls will likely happen). Thus we always use the same Diagnosis code corresponding to the single
 			//ADA code that we emit in this flat file, just to keep things simple and workable.
+			if(!FormReportsMore.IsAuthorizedForBirthdateFile()) {
+				return;
+			}
 			this.textLog.Text="";
 			string outFile=ODFileUtils.CombinePaths(this.textEncounterFolder.Text,this.textEncounterFile.Text);
 			if(File.Exists(outFile)) {
@@ -84,7 +87,7 @@ namespace OpenPmsDental {
 				//that the patient has attented (completed) in the date range specified where there is at least one ADA coded procedure
 				//associated with that appointment. If there are, then those appointments will be placed into the flat file.
 				command="SELECT a.AptNum FROM appointment a WHERE a.PatNum="+patNum+" AND a.AptStatus="+((int)ApptStatus.Complete)+" "+Clinics.GetAndInClinics("a.ClinicNum",Clinics.GetClinicNumsOfAll(Security.CurUser))+" AND "+
-					"a.AptDateTime BETWEEN "+POut.Date(dateTimeFrom.Value)+" AND "+POut.Date(dateTimeTo.Value)+" AND "+
+					DbHelper.BetweenDates("a.AptDateTime",dateTimeFrom.Value.Date,dateTimeTo.Value.Date)+" AND "+
 					"(SELECT COUNT(*) FROM procedurelog pl,procedurecode pc WHERE pl.AptNum=a.AptNum AND pc.CodeNum=pl.CodeNum AND "+
 					"pc.ProcCode IN ("+billableProcedures+") "+DbHelper.LimitAnd(1)+")>0";
 				DataTable appointmentList=Reports.GetTable(command);
@@ -149,12 +152,15 @@ namespace OpenPmsDental {
 						"'' Procedure6DiagnosisCode,"+//Diagnosis code
 						"0 Procedure6Charges,"+//Charges
 						"(SELECT SUM(pl.ProcFee) FROM procedurelog pl WHERE pl.AptNum="+aptNum+") TotalCharges,"+//Total charges
-						"(SELECT SUM(a.AdjAmt) FROM adjustment a WHERE a.PatNum="+patNum+" AND a.AdjType="+
-							payDefNum+") AmountPaid,"+//Amount paid
+						"(SELECT SUM(ps.SplitAmt) FROM paysplit ps,payment pay WHERE ps.PayNum=pay.PayNum AND ps.PatNum="+patNum+" AND pay.PayType="+
+							POut.Long(payDefNum)+") AmountPaid,"+//Amount paid
 						"0 BalanceDue,"+//Balance due
 						"TRIM((SELECT cl.Description FROM appointment ap,clinic cl WHERE ap.AptNum="+aptNum+" AND "+
 							"ap.ClinicNum=cl.ClinicNum "+DbHelper.LimitAnd(1)+")) ClinicDescription,"+
-						"(SELECT pr.StateLicense FROM provider pr,appointment ap WHERE ap.AptNum="+aptNum+" AND pr.ProvNum=ap.ProvNum "+DbHelper.LimitAnd(1)+") PhysicianID,"+
+						//The provider's licence for the clinic of the visit, else their default one: the rule of the claims (ProviderClinics.GetOneOrDefault). A provider without any such row has the one of Edit Provider.
+						"(SELECT COALESCE((SELECT pc.StateLicense FROM providerclinic pc WHERE pc.ProvNum=ap.ProvNum AND (pc.ClinicNum=0 OR pc.ClinicNum=ap.ClinicNum) "
+							+"ORDER BY pc.ClinicNum=ap.ClinicNum DESC LIMIT 1),pr.StateLicense) "
+							+"FROM appointment ap,provider pr WHERE ap.AptNum="+aptNum+" AND pr.ProvNum=ap.ProvNum LIMIT 1) PhysicianID,"+
 						"(SELECT CONCAT(CONCAT(pr.FName,' '),pr.MI) FROM provider pr,appointment ap "+
 							"WHERE ap.AptNum="+aptNum+" AND pr.ProvNum=ap.ProvNum "+DbHelper.LimitAnd(1)+") PhysicianFAndMNames,"+//Physician's first name and middle initial
 						"(SELECT pr.LName FROM provider pr,appointment ap "+
@@ -177,7 +183,7 @@ namespace OpenPmsDental {
 					//Patient's gender
 					outputRow+=PIn.String(primaryCareReportRow.Rows[0]["Gender"].ToString());
 					//Patient's address
-					string householdAddress=POut.String(PIn.String(primaryCareReportRow.Rows[0]["Address"].ToString()));
+					string householdAddress=PIn.String(primaryCareReportRow.Rows[0]["Address"].ToString());
 					if(householdAddress.Length>29) {
 						string newHouseholdAddress=householdAddress.Substring(0,29);
 						rowWarnings+="WARNING: Address for patient with patnum of "+patNum+" was longer than 29 characters and "+
@@ -187,7 +193,7 @@ namespace OpenPmsDental {
 					}
 					outputRow+=householdAddress.PadRight(29,' ');
 					//Patient's city
-					string householdCity=POut.String(PIn.String(primaryCareReportRow.Rows[0]["City"].ToString()));
+					string householdCity=PIn.String(primaryCareReportRow.Rows[0]["City"].ToString());
 					if(householdCity.Length>15) {
 						string newHouseholdCity=householdCity.Substring(0,15);
 						rowWarnings+="WARNING: City name for patient with patnum of "+patNum+" was longer than 15 characters and "+
@@ -197,14 +203,14 @@ namespace OpenPmsDental {
 					}
 					outputRow+=householdCity.PadRight(15,' ');
 					//Patient's State
-					string householdState=POut.String(PIn.String(primaryCareReportRow.Rows[0]["State"].ToString()));
+					string householdState=PIn.String(primaryCareReportRow.Rows[0]["State"].ToString());
 					if(householdState.ToUpper()!="AZ") {
 						rowErrors+="ERROR: State abbreviation for patient with patnum of "+patNum+" must be set to AZ."+Environment.NewLine;
 						householdState="AZ";
 					}
 					outputRow+=householdState;
 					//Patient's zip code
-					string householdZip=POut.String(PIn.String(primaryCareReportRow.Rows[0]["Zip"].ToString()));
+					string householdZip=PIn.String(primaryCareReportRow.Rows[0]["Zip"].ToString());
 					if(householdZip.Length>5) {
 						string newHouseholdZip=householdZip.Substring(0,5);
 						rowWarnings+="WARNING: The zipcode for patient with patnum of "+patNum+" was longer than 5 characters in length and "+
@@ -219,91 +225,91 @@ namespace OpenPmsDental {
 					}
 					outputRow+=householdZip.PadRight(5,' ');
 					//Patient's relationship to insured.
-					string insuranceRelationship=POut.String(PIn.String(primaryCareReportRow.Rows[0]["InsRelat"].ToString()));
+					string insuranceRelationship=PIn.String(primaryCareReportRow.Rows[0]["InsRelat"].ToString());
 					if(insuranceRelationship!="1"){//Not self?
 						rowWarnings+="WARNING: The patient insurance relationship is not 'self' for the patient with a patnum of "+patNum+Environment.NewLine;
 					}
 					outputRow+=insuranceRelationship;
 					//Patient's marital status
-					outputRow+=POut.String(PIn.String(primaryCareReportRow.Rows[0]["MaritalStatus"].ToString()));
+					outputRow+=PIn.String(primaryCareReportRow.Rows[0]["MaritalStatus"].ToString());
 					//Patient's employment status
-					outputRow+=POut.String(PIn.String(primaryCareReportRow.Rows[0]["EmploymentStatus"].ToString()));
+					outputRow+=PIn.String(primaryCareReportRow.Rows[0]["EmploymentStatus"].ToString());
 					//Patient's student status
-					outputRow+=POut.String(PIn.String(primaryCareReportRow.Rows[0]["StudentStatus"].ToString()));
+					outputRow+=PIn.String(primaryCareReportRow.Rows[0]["StudentStatus"].ToString());
 					//Insurance plan name
-					outputRow+=POut.String(PIn.String(primaryCareReportRow.Rows[0]["InsurancePlanName"].ToString())).PadRight(25,' ');
+					outputRow+=PIn.String(primaryCareReportRow.Rows[0]["InsurancePlanName"].ToString()).PadRight(25,' ');
 					//Name of referring physician.
-					outputRow+=POut.String(PIn.String(primaryCareReportRow.Rows[0]["ReferringPhysicianName"].ToString())).PadRight(26,' ');
+					outputRow+=PIn.String(primaryCareReportRow.Rows[0]["ReferringPhysicianName"].ToString()).PadRight(26,' ');
 					//ID# of referring physician
-					outputRow+=POut.String(PIn.String(primaryCareReportRow.Rows[0]["ReferringPhysicianID"].ToString())).PadLeft(6,' ');
+					outputRow+=PIn.String(primaryCareReportRow.Rows[0]["ReferringPhysicianID"].ToString()).PadLeft(6,' ');
 					//Diagnosis code 1
-					outputRow+=POut.String(PIn.String(primaryCareReportRow.Rows[0]["DiagnosisCode1"].ToString())).PadRight(6,'0');
+					outputRow+=PIn.String(primaryCareReportRow.Rows[0]["DiagnosisCode1"].ToString()).PadRight(6,'0');
 					//Diagnosis code 2
-					outputRow+=POut.String(PIn.String(primaryCareReportRow.Rows[0]["DiagnosisCode2"].ToString())).PadRight(6,'0');
+					outputRow+=PIn.String(primaryCareReportRow.Rows[0]["DiagnosisCode2"].ToString()).PadRight(6,'0');
 					//Diagnosis code 3
-					outputRow+=POut.String(PIn.String(primaryCareReportRow.Rows[0]["DiagnosisCode3"].ToString())).PadRight(6,'0');
+					outputRow+=PIn.String(primaryCareReportRow.Rows[0]["DiagnosisCode3"].ToString()).PadRight(6,'0');
 					//Diagnosis code 4
-					outputRow+=POut.String(PIn.String(primaryCareReportRow.Rows[0]["DiagnosisCode4"].ToString())).PadRight(6,'0');
+					outputRow+=PIn.String(primaryCareReportRow.Rows[0]["DiagnosisCode4"].ToString()).PadRight(6,'0');
 					//Date of encounter
 					outputRow+=PIn.Date(primaryCareReportRow.Rows[0]["DateOfEncounter"].ToString()).ToString("MMddyyyy");
 					//Procedure 1
-					outputRow+=POut.String(PIn.String(primaryCareReportRow.Rows[0]["Procedure1"].ToString())).PadRight(5,'0');
+					outputRow+=PIn.String(primaryCareReportRow.Rows[0]["Procedure1"].ToString()).PadRight(5,'0');
 					//Procedure 1 modifier 1
-					outputRow+=POut.String(PIn.String(primaryCareReportRow.Rows[0]["Procedure1Modifier1"].ToString())).PadRight(2,'0');
+					outputRow+=PIn.String(primaryCareReportRow.Rows[0]["Procedure1Modifier1"].ToString()).PadRight(2,'0');
 					//Procedure 1 modifier 2
-					outputRow+=POut.String(PIn.String(primaryCareReportRow.Rows[0]["Procedure1Modifier2"].ToString())).PadRight(2,'0');
+					outputRow+=PIn.String(primaryCareReportRow.Rows[0]["Procedure1Modifier2"].ToString()).PadRight(2,'0');
 					//Procedure 1 diagnosis code
-					outputRow+=POut.String(PIn.String(primaryCareReportRow.Rows[0]["Procedure1DiagnosisCode"].ToString())).PadRight(4,'0');
+					outputRow+=PIn.String(primaryCareReportRow.Rows[0]["Procedure1DiagnosisCode"].ToString()).PadRight(4,'0');
 					//Procedure 1 charges
 					outputRow+=Math.Round(PIn.Double(primaryCareReportRow.Rows[0]["Procedure1Charges"].ToString())).ToStringNetFx().PadLeft(6,'0');
 					//Procedure 2
-					outputRow+=POut.String(PIn.String(primaryCareReportRow.Rows[0]["Procedure2"].ToString())).PadRight(5,'0');
+					outputRow+=PIn.String(primaryCareReportRow.Rows[0]["Procedure2"].ToString()).PadRight(5,'0');
 					//Procedure 2 modifier 1
-					outputRow+=POut.String(PIn.String(primaryCareReportRow.Rows[0]["Procedure2Modifier1"].ToString())).PadRight(2,'0');
+					outputRow+=PIn.String(primaryCareReportRow.Rows[0]["Procedure2Modifier1"].ToString()).PadRight(2,'0');
 					//Procedure 2 modifier 2
-					outputRow+=POut.String(PIn.String(primaryCareReportRow.Rows[0]["Procedure2Modifier2"].ToString())).PadRight(2,'0');
+					outputRow+=PIn.String(primaryCareReportRow.Rows[0]["Procedure2Modifier2"].ToString()).PadRight(2,'0');
 					//Procedure 2 diagnosis code
-					outputRow+=POut.String(PIn.String(primaryCareReportRow.Rows[0]["Procedure2DiagnosisCode"].ToString())).PadRight(4,'0');
+					outputRow+=PIn.String(primaryCareReportRow.Rows[0]["Procedure2DiagnosisCode"].ToString()).PadRight(4,'0');
 					//Procedure 2 charges
 					outputRow+=Math.Round(PIn.Double(primaryCareReportRow.Rows[0]["Procedure2Charges"].ToString())).ToStringNetFx().PadLeft(6,'0');
 					//Procedure 3
-					outputRow+=POut.String(PIn.String(primaryCareReportRow.Rows[0]["Procedure3"].ToString())).PadRight(5,'0');
+					outputRow+=PIn.String(primaryCareReportRow.Rows[0]["Procedure3"].ToString()).PadRight(5,'0');
 					//Procedure 3 modifier 1
-					outputRow+=POut.String(PIn.String(primaryCareReportRow.Rows[0]["Procedure3Modifier1"].ToString())).PadRight(2,'0');
+					outputRow+=PIn.String(primaryCareReportRow.Rows[0]["Procedure3Modifier1"].ToString()).PadRight(2,'0');
 					//Procedure 3 modifier 2
-					outputRow+=POut.String(PIn.String(primaryCareReportRow.Rows[0]["Procedure3Modifier2"].ToString())).PadRight(2,'0');
+					outputRow+=PIn.String(primaryCareReportRow.Rows[0]["Procedure3Modifier2"].ToString()).PadRight(2,'0');
 					//Procedure 3 diagnosis code
-					outputRow+=POut.String(PIn.String(primaryCareReportRow.Rows[0]["Procedure3DiagnosisCode"].ToString())).PadRight(4,'0');
+					outputRow+=PIn.String(primaryCareReportRow.Rows[0]["Procedure3DiagnosisCode"].ToString()).PadRight(4,'0');
 					//Procedure 3 charges
 					outputRow+=Math.Round(PIn.Double(primaryCareReportRow.Rows[0]["Procedure3Charges"].ToString())).ToStringNetFx().PadLeft(6,'0');
 					//Procedure 4
-					outputRow+=POut.String(PIn.String(primaryCareReportRow.Rows[0]["Procedure4"].ToString())).PadRight(5,'0');
+					outputRow+=PIn.String(primaryCareReportRow.Rows[0]["Procedure4"].ToString()).PadRight(5,'0');
 					//Procedure 4 modifier 1
-					outputRow+=POut.String(PIn.String(primaryCareReportRow.Rows[0]["Procedure4Modifier1"].ToString())).PadRight(2,'0');
+					outputRow+=PIn.String(primaryCareReportRow.Rows[0]["Procedure4Modifier1"].ToString()).PadRight(2,'0');
 					//Procedure 4 modifier 2
-					outputRow+=POut.String(PIn.String(primaryCareReportRow.Rows[0]["Procedure4Modifier2"].ToString())).PadRight(2,'0');
+					outputRow+=PIn.String(primaryCareReportRow.Rows[0]["Procedure4Modifier2"].ToString()).PadRight(2,'0');
 					//Procedure 4 diagnosis code
-					outputRow+=POut.String(PIn.String(primaryCareReportRow.Rows[0]["Procedure4DiagnosisCode"].ToString())).PadRight(4,'0');
+					outputRow+=PIn.String(primaryCareReportRow.Rows[0]["Procedure4DiagnosisCode"].ToString()).PadRight(4,'0');
 					//Procedure 4 charges
 					outputRow+=Math.Round(PIn.Double(primaryCareReportRow.Rows[0]["Procedure4Charges"].ToString())).ToStringNetFx().PadLeft(6,'0');
 					//Procedure 5
-					outputRow+=POut.String(PIn.String(primaryCareReportRow.Rows[0]["Procedure5"].ToString())).PadRight(5,'0');
+					outputRow+=PIn.String(primaryCareReportRow.Rows[0]["Procedure5"].ToString()).PadRight(5,'0');
 					//Procedure 5 modifier 1
-					outputRow+=POut.String(PIn.String(primaryCareReportRow.Rows[0]["Procedure5Modifier1"].ToString())).PadRight(2,'0');
+					outputRow+=PIn.String(primaryCareReportRow.Rows[0]["Procedure5Modifier1"].ToString()).PadRight(2,'0');
 					//Procedure 5 modifier 2
-					outputRow+=POut.String(PIn.String(primaryCareReportRow.Rows[0]["Procedure5Modifier2"].ToString())).PadRight(2,'0');
+					outputRow+=PIn.String(primaryCareReportRow.Rows[0]["Procedure5Modifier2"].ToString()).PadRight(2,'0');
 					//Procedure 5 diagnosis code
-					outputRow+=POut.String(PIn.String(primaryCareReportRow.Rows[0]["Procedure5DiagnosisCode"].ToString())).PadRight(4,'0');
+					outputRow+=PIn.String(primaryCareReportRow.Rows[0]["Procedure5DiagnosisCode"].ToString()).PadRight(4,'0');
 					//Procedure 5 charges
 					outputRow+=Math.Round(PIn.Double(primaryCareReportRow.Rows[0]["Procedure5Charges"].ToString())).ToStringNetFx().PadLeft(6,'0');
 					//Procedure 6
-					outputRow+=POut.String(PIn.String(primaryCareReportRow.Rows[0]["Procedure6"].ToString())).PadRight(5,'0');
+					outputRow+=PIn.String(primaryCareReportRow.Rows[0]["Procedure6"].ToString()).PadRight(5,'0');
 					//Procedure 6 modifier 1
-					outputRow+=POut.String(PIn.String(primaryCareReportRow.Rows[0]["Procedure6Modifier1"].ToString())).PadRight(2,'0');
+					outputRow+=PIn.String(primaryCareReportRow.Rows[0]["Procedure6Modifier1"].ToString()).PadRight(2,'0');
 					//Procedure 6 modifier 2
-					outputRow+=POut.String(PIn.String(primaryCareReportRow.Rows[0]["Procedure6Modifier2"].ToString())).PadRight(2,'0');
+					outputRow+=PIn.String(primaryCareReportRow.Rows[0]["Procedure6Modifier2"].ToString()).PadRight(2,'0');
 					//Procedure 6 diagnosis code
-					outputRow+=POut.String(PIn.String(primaryCareReportRow.Rows[0]["Procedure6DiagnosisCode"].ToString())).PadRight(4,'0');
+					outputRow+=PIn.String(primaryCareReportRow.Rows[0]["Procedure6DiagnosisCode"].ToString()).PadRight(4,'0');
 					//Procedure 6 charges
 					outputRow+=Math.Round(PIn.Double(primaryCareReportRow.Rows[0]["Procedure6Charges"].ToString())).ToStringNetFx().PadLeft(6,'0');
 					//Total charges

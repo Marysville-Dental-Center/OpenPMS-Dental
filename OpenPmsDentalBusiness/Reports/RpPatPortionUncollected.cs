@@ -123,7 +123,7 @@ namespace OpenPmsDentalBusiness {
 					LEFT JOIN (
 						SELECT paysplit.AdjNum,SUM(paysplit.SplitAmt) splitAmt
 						FROM paysplit
-						WHERE paysplit.AdjNum != 0 ";
+						WHERE paysplit.AdjNum > 0 ";
 			if(listHiddenUnearnedDefNums.Count>0) {
 				query+=$"AND paysplit.UnearnedType NOT IN ({string.Join(",",listHiddenUnearnedDefNums)}) ";
 			}
@@ -171,6 +171,7 @@ namespace OpenPmsDentalBusiness {
 					SUM(IF(ABS(payplanlink.AmountOverride)>=0.005,payplanlink.AmountOverride,0)) overrideAmt,
 					MAX(ABS(payplanlink.AmountOverride)<0.005) hasNoOverride
 					FROM payplanlink
+					INNER JOIN payplan ON payplan.PayPlanNum=payplanlink.PayPlanNum
 					WHERE payplanlink.LinkType={SOut.Int((int)PayPlanLinkType.Procedure)}
 					GROUP BY payplanlink.FKey
 					ORDER BY NULL

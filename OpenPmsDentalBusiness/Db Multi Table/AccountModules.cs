@@ -2230,7 +2230,7 @@ namespace OpenPmsDentalBusiness {
 				//according to what the user wants to see based on their payment plans version.
 				command=GetDynamicPayPlanCreditsString(familyPatNums);
 				DataTable tablePayPlanLinks=new DataTable();
-				if(!isInvoice && statement.StatementType!=StmtType.LimitedStatement) {
+				if(rawPayPlan.Rows.Count>0) {//Nearly every family has no plan at all, and rawPayPlan knows: it has the plans of the same patients and guarantors.
 					tablePayPlanLinks=dataConnection.GetTable(command);
 				}
 				for(int i = 0;i < tablePayPlanLinks.Rows.Count;i++) {

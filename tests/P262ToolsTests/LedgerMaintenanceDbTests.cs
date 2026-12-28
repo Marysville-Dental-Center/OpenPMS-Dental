@@ -146,6 +146,32 @@ namespace P262ToolsTests {
 			Assert.AreEqual(0,ToolsDb.GetDbmLogs("PayPlanChargeWithInvalidPayPlanNum",creditCardNumRight).Count);
 		}
 
+		///<summary>A procedure and an adjustment on a plan whose row is gone could not be deleted. The links go, with a line each; those of a plan that is there stay.</summary>
+		[TestMethod]
+		public void LinksOfAPlanThatIsGone_AreDeleted_AndTheirProcedureCanBe() {
+			const long GONE=987654321;
+			Patient patient=ToolsDb.NewPatient();
+			Procedure procedure=ToolsDb.InsertProcedure(patient.PatNum,DateTime.Today.AddDays(-10));
+			Procedure procedureOnPlan=ToolsDb.InsertProcedure(patient.PatNum,DateTime.Today.AddDays(-10));
+			Adjustment adjustment=ToolsDb.InsertAdjustment(patient.PatNum,DateTime.Today.AddDays(-10),20);
+			PayPlan payPlan=InsertPayPlan(patient.PatNum,0,patient.PatNum);
+			long Insert(long payPlanNum,PayPlanLinkType payPlanLinkType,long fKey) => Crud.PayPlanLinkCrud.Insert(new PayPlanLink { PayPlanNum=payPlanNum,LinkType=payPlanLinkType,FKey=fKey });
+			Insert(GONE,PayPlanLinkType.Procedure,procedure.ProcNum);
+			Insert(GONE,PayPlanLinkType.Adjustment,adjustment.AdjNum);
+			long payPlanLinkNumKept=Insert(payPlan.PayPlanNum,PayPlanLinkType.Procedure,procedureOnPlan.ProcNum);
+			Assert.ThrowsExactly<Exception>(() => Procedures.ValidateDelete(procedure.ProcNum));
+			StringAssert.EndsWith(DatabaseMaintenances.PayPlanLinkWithInvalidPayPlanNum(false,DbmMode.Check),": 2\r\n");
+			Assert.AreEqual(2,PayPlanLinks.GetListForPayplan(GONE).Count,"Check changes nothing.");
+			StringAssert.EndsWith(DatabaseMaintenances.PayPlanLinkWithInvalidPayPlanNum(false,DbmMode.Fix),": 2\r\n");
+			Assert.AreEqual(0,PayPlanLinks.GetListForPayplan(GONE).Count);
+			Assert.AreEqual(payPlanLinkNumKept,PayPlanLinks.GetListForPayplan(payPlan.PayPlanNum).Single().PayPlanLinkNum);
+			List<DbmLog> listDbmLogs=ToolsDb.GetDbmLogs(nameof(DatabaseMaintenances.PayPlanLinkWithInvalidPayPlanNum),GONE);
+			Assert.AreEqual(2,listDbmLogs.Count);
+			Assert.IsTrue(listDbmLogs.Any(x => x.LogText.Contains("Procedure "+procedure.ProcNum+":")),listDbmLogs[0].LogText);
+			Procedures.ValidateDelete(procedure.ProcNum);
+			Assert.AreEqual("",DatabaseMaintenances.PayPlanLinkWithInvalidPayPlanNum(false,DbmMode.Check));
+		}
+
 		///<summary>83: with every payment type hidden, the fix stopped with an error.</summary>
 		[TestMethod]
 		public void SplitsWithoutAPayment_NoPaymentTypeVisible_AMessage_AndNothingChanged() {
