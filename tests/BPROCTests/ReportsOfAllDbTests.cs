@@ -224,6 +224,7 @@ namespace BPROCTests {
 				Set("payplancharge","PayPlanNum",payPlan.PayPlanNum,name);
 			}
 			Check(1,() => new FormRpPayPlans(),"FormRpPayPlans_Load",form => WindowRig.Get<OpenPmsDental.UI.CheckBox>(form,"checkHasDateRange").Checked=false);
+			Check(2,() => new FormRpNetProdDetail(true),"FormProduction_Load");
 			Check(1,() => new FormRpActivePatients(),"FormRpActivePatients_Load",form => WindowRig.Get<OpenPmsDental.UI.CheckBox>(form,"checkAllBilling").Checked=true);
 			foreach((Userod userod,string expected) in new[] { (_userodWas,ALL),(_userodLimited,LIMITED),(_userodLimitedNone,LIMITED_NONE) }) {
 				Assert.AreEqual(expected,GetNames(GetRows(userod,() => new FormRpProdInc { DailyMonthlyAnnual="Daily" },"FormProduction_Load",form => {

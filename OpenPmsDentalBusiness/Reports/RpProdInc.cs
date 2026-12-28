@@ -1339,7 +1339,8 @@ namespace OpenPmsDentalBusiness {
 			return dateFrom.Date<=dateToday.Date && dateTo.Date>=dateToday.Date && dateFrom.Date!=dateTo.Date;
 		}
 
-		///<summary>Returns a dataset that contains 3 tables used to generate the provider payroll transaction detail report.  
+		///<summary>The table of Net Production Detail: a row for each completed procedure, adjustment and received claim line. A procedure on several claims is one row, its fee counted once with
+		///the write-off estimates of all of them (owner, 2026-12-27).
 		///This is also used to provide a "Daily" Provider Payroll Transaction Detail report, 
 		///which will have slightly different logic to calculate due to claimsnapshot eConnector trigger timing issues.
 		///If not using clinics then simply supply an empty list of clinicNums.</summary>
@@ -1396,13 +1397,13 @@ namespace OpenPmsDentalBusiness {
 				command+=@"
 					SELECT 'Procedure Completed' AS TranType,procedurelog.ProvNum,procedurelog.ClinicNum,procedurelog.PatNum,procedurelog.ProcNum,procedurelog.DateComplete AS CalendarDate, 
 					procedurelog.ProcFee*(procedurelog.UnitQty+procedurelog.BaseUnits) AS UCR, 
-					"+DbHelper.IfNull("NULLIF(writeoffs.WriteOffEst, -1)","0",false)+@" AS OrigEstWO, 
+					"+DbHelper.IfNull("writeoffs.WriteOffEst","0",false)+@" AS OrigEstWO, 
 					0 AS EstVsActualWO, 
 					0 AS Adjustment, 
-					procedurelog.ProcFee*(procedurelog.UnitQty+procedurelog.BaseUnits)-"+DbHelper.IfNull("NULLIF(writeoffs.WriteOffEst, -1)","0",false)+@" AS NPR 
+					procedurelog.ProcFee*(procedurelog.UnitQty+procedurelog.BaseUnits)-"+DbHelper.IfNull("writeoffs.WriteOffEst","0",false)+@" AS NPR 
 					FROM procedurelog  
 					LEFT JOIN	( 
-						SELECT DISTINCT claimproc.ProcNum,"+DbHelper.IfNull("NULLIF(claimproc.WriteOffEst, -1)","0",false)+@" AS WriteOffEst 
+						SELECT claimproc.ProcNum,SUM("+DbHelper.IfNull("NULLIF(claimproc.WriteOffEst, -1)","0",false)+@") AS WriteOffEst 
 						FROM claimproc 
 						INNER JOIN procedurelog ON claimproc.ProcNum=procedurelog.ProcNum 
 						INNER JOIN patplan ON claimproc.PatNum=patplan.PatNum 
@@ -1410,6 +1411,7 @@ namespace OpenPmsDentalBusiness {
 							AND patplan.Ordinal=1 
 						WHERE procedurelog.DateComplete="+POut.Date(DateTime.Today)+@" 
 						AND claimproc.Status!="+POut.Int((int)ClaimProcStatus.Preauth)+@" 
+						GROUP BY claimproc.ProcNum 
 					) writeoffs ON procedurelog.ProcNum=writeoffs.ProcNum 
 					WHERE procedurelog.ProcStatus="+POut.Int((int)ProcStat.C)+@" 
 					AND procedurelog.DateComplete BETWEEN "+POut.Date(dateFrom)+" AND "+POut.Date(dateTo)+" "//Since isToday is only true if dateFrom and dateTo are today's date, it doesn't matter which is used here.
@@ -1420,18 +1422,19 @@ namespace OpenPmsDentalBusiness {
 				command+=@" 
 					SELECT 'Procedure Completed' AS TranType,procedurelog.ProvNum,procedurelog.ClinicNum,procedurelog.PatNum,procedurelog.ProcNum,procedurelog.DateComplete AS CalendarDate, 
 					procedurelog.ProcFee*(procedurelog.UnitQty+procedurelog.BaseUnits) AS UCR, 
-					"+DbHelper.IfNull("NULLIF(snapshot.OrigEstWO, -1)","0",false)+@" AS OrigEstWO, 
+					"+DbHelper.IfNull("snapshot.OrigEstWO","0",false)+@" AS OrigEstWO, 
 					0 AS EstVsActualWO, 
 					0 AS Adjustment, 
-					procedurelog.ProcFee*(procedurelog.UnitQty+procedurelog.BaseUnits)-"+DbHelper.IfNull("NULLIF(snapshot.OrigEstWO, -1)","0",false)+@" AS NPR 
+					procedurelog.ProcFee*(procedurelog.UnitQty+procedurelog.BaseUnits)-"+DbHelper.IfNull("snapshot.OrigEstWO","0",false)+@" AS NPR 
 					FROM procedurelog 
 					LEFT JOIN ( 
-						SELECT procedurelog.ProcNum,claimsnapshot.Writeoff AS OrigEstWO 
+						SELECT procedurelog.ProcNum,SUM("+DbHelper.IfNull("NULLIF(claimsnapshot.Writeoff, -1)","0",false)+@") AS OrigEstWO 
 						FROM procedurelog 
 						INNER JOIN claimproc ON procedurelog.ProcNum=claimproc.ProcNum 
 						INNER JOIN claimsnapshot ON claimproc.ClaimProcNum=claimsnapshot.ClaimProcNum AND "+ClaimSnapshots.GetSqlIsFirst()+@"
 						WHERE ProcStatus="+POut.Int((int)ProcStat.C)+@"  
 						AND procedurelog.DateComplete BETWEEN "+POut.Date(dateFrom)+" AND "+POut.Date(dateTo)+@"  
+						GROUP BY procedurelog.ProcNum 
 					) snapshot 
 					ON procedurelog.ProcNum=snapshot.ProcNum 
 					WHERE procedurelog.ProcStatus="+POut.Int((int)ProcStat.C)+@" 
@@ -1510,6 +1513,10 @@ namespace OpenPmsDentalBusiness {
 				WHERE NOT (UCR=0 AND OrigEstWO=0 AND EstVsActualWO=0 AND Adjustment=0 AND NPR=0)
 				ORDER BY TranType,CalendarDate,PatNum";
 			DataTable retVal=ReportsComplex.RunFuncOnReportServer(() => Db.GetTable(command));
+			ReportsComplex.SetUnassigned(retVal,"ProvName");
+			if(ReportsComplex.RunFuncOnReportServer(() => Prefs.HasClinicsEnabledNoCache)) {
+				ReportsComplex.SetUnassigned(retVal,"ClinicName");
+			}
 			return retVal;
 		}
 

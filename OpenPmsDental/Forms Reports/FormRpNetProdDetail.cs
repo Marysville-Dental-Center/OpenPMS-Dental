@@ -42,6 +42,16 @@ namespace OpenPmsDental{
 		private void FormProduction_Load(object sender, System.EventArgs e) {
 			checkAllProv.Checked=false;
 			_listProviders=Providers.GetListReports();
+			if(!Security.IsAuthorized(EnumPermType.ReportProdIncAllProviders,true)) {//their own, as in Provider Payroll
+				Provider prov=Providers.GetFirstOrDefault(x => x.ProvNum==Security.CurUser.ProvNum && x.ProvNum!=0);
+				if(prov!=null) {
+					_listProviders=_listProviders.FindAll(x => x.FName==prov.FName && x.LName==prov.LName);
+				}
+				else {
+					_listProviders.Clear();//no provider of their own: nobody to choose
+				}
+				checkAllProv.Enabled=false;
+			}
 			textToday.Text=DateTime.Today.ToShortDateString();
 			listProv.Items.AddList(_listProviders,x => x.GetLongDesc());
 			if(PrefC.HasClinicsEnabled){

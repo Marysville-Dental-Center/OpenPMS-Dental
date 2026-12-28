@@ -25,3 +25,11 @@ The bugs found with it are in [BUGS-REPORTS](BUGS-REPORTS.md); what the OpenPMS 
 
 Tests: `BPROCTests.ReportsOfAllDbTests` opens each window as a user who is not limited, one with two clinics and one without any, with four patients (own clinic, hidden clinic and hidden provider, neither, other clinic and deleted provider), and reads the rows of the report.
 `ProjectFileTests.ClinicBoxAllTests` holds the windows to it.
+
+## Net Production Detail
+
+- **One row for a procedure.** On the claims of two insurances it was two rows, each with the whole fee, so the production was too high. Now its fee counts once, with the write-off estimates of all its claims added up (`RpProdInc.GetNetProductionDetailDataSet`), from claim
+  snapshots and, for today without them, from the estimates of the first insurance. A row for each claim line that was received stays, as each is a change of its own.
+- **Providers:** without "Production and Income - View All Providers" the window offers the user's own provider and those of the same name, as Provider Payroll does. A user without a provider is told so in the Reports menu.
+
+Tests: `ReportBugsDbTests.NetProductionDetail_...`, `ReportsWithProviders_...`.

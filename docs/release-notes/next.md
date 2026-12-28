@@ -258,6 +258,7 @@ the program sends, and when, in the [privacy statement](../privacy.md).
 - Insurance payments: changing or deleting an unfinished (partial) payment that was opened from Edit Claim asks for the permission Insurance Payment Create or Insurance Payment Edit. Looking at it asks for Claim View only.
 - Reports, Unfinalized Insurance Payments: Delete EOB of an unfinished (partial) payment asks for the same, Insurance Payment Create or Insurance Payment Edit. A finished payment asks for Insurance Payment Edit, as before.
 - Reports: the Production and Income entries in Reports > Standard Favorites ask the same as those in Reports > Standard.
+- Reports, Net Production Detail: without the permission for all providers in Production and Income a user sees only their own provider, as in Provider Payroll.
 - Insurance payments: opening a finished payment to look at it no longer saves the numbers of its claims' rows, unless the user has Insurance Payment Edit for its date.
 - Imaging: a double click on a text of a mount asks for Image Edit for the mount's date, and for Signed Image Edit when one of its images is signed, as Mount Info, Layout does. Before, it asked for nothing.
 
@@ -979,6 +980,7 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - **Referral Analysis, "All" providers,** says "All Providers" in the heading. It listed every name.
 - **Discount Plans:** a plan whose fee schedule or adjustment type is no longer in the database is shown, with that field empty. It was left out.
 - **Provider Payroll, in detail,** has the amounts of a patient who is no longer in the database, as "Patient not found". They counted in the summary only.
+- **Net Production Detail has one row for a procedure** (owner, 2026-12-27). One on the claims of two insurances was there twice, each time with the whole fee; now the fee counts once, with the write-off estimates of both claims.
 - **Net Production Detail** refuses today among other days whenever its write-offs for today do not come from claim snapshots (Report Setup). It noticed only a period that ended today, not one that goes on after it.
 - **Monthly Production Goal:** a provider in one clinic until 12:00 and in another from 12:00 is no conflict. Overlapping schedules of a day count each hour once, whatever their order. A schedule without an operatory counts in each clinic of the provider, but once in the total of the practice. Where one line of a claim has two snapshots, only the first counts.
 - **Treatment Finder** shows the annual maximum, the amount used and the amount pending as the Treatment Plan does. With the maximum entered on the category General, "used" was always 0 and too much looked left. A limit for one procedure code or for life was taken for the annual maximum; now such a procedure has a limit of its own.

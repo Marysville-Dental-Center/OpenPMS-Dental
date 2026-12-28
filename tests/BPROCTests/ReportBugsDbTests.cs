@@ -298,6 +298,40 @@ namespace BPROCTests {
 			AssertPayroll(date,date,provider,"100 -10 0 -22 68");
 		}
 
+		///<summary>A procedure on the claims of two insurances is one row: its fee once, the write-off estimates of both (owner, 2026-12-27). From snapshots, and today without them.</summary>
+		[TestMethod]
+		public void NetProductionDetail_AProcedureOnTwoClaims_IsOneRow() {
+			DateTime date=new DateTime(2003,11,12);//no other test has rows on it
+			Provider provider=ProviderWithName();
+			Patient patient=PatientT.CreatePatient(lName:Unique("Test"));
+			Procedure procedure=ProcedureT.CreateProcedure(patient,"Z7411",ProcStat.C,"",100,date,provNum:provider.ProvNum);
+			DataCore.NonQ("UPDATE procedurelog SET DateComplete="+POut.Date(date)+" WHERE ProcNum="+POut.Long(procedure.ProcNum));
+			AddSnapshot(AddLine(patient,provider,procedure.ProcNum,ClaimProcStatus.NotReceived,10,date),10,date);
+			AddSnapshot(AddLine(patient,provider,procedure.ProcNum,ClaimProcStatus.NotReceived,5,date),5,date);
+			AddSnapshot(AddLine(patient,provider,procedure.ProcNum,ClaimProcStatus.NotReceived,0,date),-1,date);//no estimate
+			Assert.AreEqual("Procedure Completed 100 15 85",GetNetProductionRows(date,provider,true));
+			Procedure procedureToday=ProcedureT.CreateProcedure(patient,"Z7411",ProcStat.C,"",100,DateTime.Today,provNum:provider.ProvNum);
+			DataCore.NonQ("UPDATE procedurelog SET DateComplete="+POut.Date(DateTime.Today)+" WHERE ProcNum="+POut.Long(procedureToday.ProcNum));
+			InsSub insSub=InsSubT.CreateInsSub(patient.PatNum,InsPlanT.CreateInsPlan(CarrierT.CreateCarrier(Unique("Test")).CarrierNum).PlanNum);
+			PatPlanT.CreatePatPlan(1,patient.PatNum,insSub.InsSubNum);
+			foreach(double writeOffEst in new double[] { 10,10,-1 }) {//the same amount on two claims of the first insurance counts twice
+				ClaimProc claimProc=AddLine(patient,provider,procedureToday.ProcNum,ClaimProcStatus.NotReceived,0,DateTime.Today);
+				DataCore.NonQ("UPDATE claimproc SET InsSubNum="+POut.Long(insSub.InsSubNum)+",WriteOffEst="+POut.Double(writeOffEst)+" WHERE ClaimProcNum="+POut.Long(claimProc.ClaimProcNum));
+			}
+			Assert.AreEqual("Procedure Completed 100 20 80",GetNetProductionRows(DateTime.Today,provider,false));
+		}
+
+		private static Provider ProviderWithName() {
+			long provNum=ProviderT.CreateProvider(Unique("p"));
+			Providers.RefreshCache();
+			return Providers.GetProv(provNum);
+		}
+
+		private static string GetNetProductionRows(DateTime date,Provider provider,bool useSnapshotForToday) {
+			return string.Join("; ",RpProdInc.GetNetProductionDetailDataSet(date,date,new List<Provider> { provider },new List<Clinic>(),false,useSnapshotForToday).Select()
+				.Select(x => x["TranType"]+" "+string.Join(" ",new[] { "UCR","OrigEstWO","NPR" }.Select(y => PIn.Double(x[y].ToString()).ToString("0.##")))));
+		}
+
 		///<summary>The program writes one snapshot for a claim line. A second one, of a later day, changes nothing: the month of the first stays as it was reported, and estimate
 		///and change together are the real write-off.</summary>
 		[TestMethod]
@@ -799,7 +833,7 @@ namespace BPROCTests {
 					List<string> listCounts=new List<string>();
 					List<string> listTexts=WindowRig.Run(() => {
 						foreach((Form form,string load) in new (Form,string)[] { (new FormRpProviderPayroll(),"FormProduction_Load"),(new FormRpProdInc(),"FormProduction_Load"),
-							(new FormRpPaySheet(),"FormPaymentSheet_Load") })
+							(new FormRpPaySheet(),"FormPaymentSheet_Load"),(new FormRpNetProdDetail(),"FormProduction_Load") })
 						{
 							using(form) {
 								WindowRig.Call(form,load);
@@ -808,9 +842,39 @@ namespace BPROCTests {
 							}
 						}
 					});
-					CollectionAssert.AreEqual(new[] { "FormRpProviderPayroll 0","FormRpProdInc 0","FormRpPaySheet 0" },listCounts);
-					Assert.AreEqual(3,listTexts.Count(x => x.Contains("At least one provider must be selected.")),string.Join(" | ",listTexts));
+					CollectionAssert.AreEqual(new[] { "FormRpProviderPayroll 0","FormRpProdInc 0","FormRpPaySheet 0","FormRpNetProdDetail 0" },listCounts);
+					Assert.AreEqual(4,listTexts.Count(x => x.Contains("At least one provider must be selected.")),string.Join(" | ",listTexts));
 				}
+			}
+			finally {
+				Security.CurUser=userodWas;
+			}
+		}
+
+		///<summary>Without the permission for all providers Net Production Detail offers the user's own provider and those of the same name, as Provider Payroll does.</summary>
+		[TestMethod]
+		public void NetProductionDetail_WithoutThePermissionForAllProviders_OnesOwn() {
+			Userod userodWas=Security.CurUser;
+			try {
+				string lName=Unique("Name");
+				long provNum=ProviderT.CreateProvider(Unique("p"),fName:"Pat",lName:lName);
+				ProviderT.CreateProvider(Unique("p"),fName:"Pat",lName:lName);
+				ProviderT.CreateProvider(Unique("p"),fName:"Sam",lName:lName);
+				Providers.RefreshCache();
+				Userod userod=UserodT.CreateUser(userGroupNumbers:new List<long> { UserGroupT.CreateUserGroup(Unique("Reports ")) });
+				userod.ProvNum=provNum;
+				Security.CurUser=userod;
+				List<string> listOffered=new List<string>();
+				List<string> listTexts=WindowRig.Run(() => {
+					foreach(Form form in new Form[] { new FormRpProviderPayroll(),new FormRpNetProdDetail(true) }) {
+						using(form) {
+							WindowRig.Call(form,"FormProduction_Load");
+							listOffered.Add(WindowRig.Get<OpenPmsDental.UI.ListBox>(form,"listProv").Items.Count+" "+WindowRig.Get<OpenPmsDental.UI.CheckBox>(form,"checkAllProv").Enabled);
+						}
+					}
+				});
+				Assert.AreEqual(0,listTexts.Count,string.Join(" | ",listTexts));
+				CollectionAssert.AreEqual(new[] { "2 False","2 False" },listOffered);
 			}
 			finally {
 				Security.CurUser=userodWas;

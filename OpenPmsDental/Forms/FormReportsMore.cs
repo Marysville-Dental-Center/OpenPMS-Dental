@@ -569,6 +569,10 @@ namespace OpenPmsDental {
 					SecurityLogs.MakeLogEntry(EnumPermType.Reports,0,"Routing Slips report run.");
 					break;
 				case "ODNetProdDetailDaily":
+					if(!HasProviders(EnumPermType.ReportProdIncAllProviders)) {
+						MsgBox.Show("FormReportsMore","The current user needs to be a provider or have the 'All Providers' permission for this report");
+						break;
+					}
 					using(FormRpNetProdDetail formRpNetProdDetail=new FormRpNetProdDetail(true)) {
 						formRpNetProdDetail.ShowDialog();
 					}

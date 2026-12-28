@@ -315,7 +315,7 @@ The verdicts: **BUG** the program is wrong; **OWNER** a choice for the owner, wi
 **Provider Payroll and Net Production Detail** go by other dates: the day a procedure was completed, an adjustment or payment was entered, a claim line was received. Bad-debt adjustments are not in them. The write-off estimate of a line is taken back on the day the line is received, so estimate and change together are the real write-off; a write-off "by total" counts whole on that day.
 
 - Capitation is not in these two reports, as Open Dental's manual describes them: the production is without capitation write-offs taken off, and the insurance income of Provider Payroll has only lines that are received or supplemental, no payments of capitation claims.
-- Net Production Detail has a row for each claim of a procedure (primary and secondary), each with the whole fee; the manual describes that too. It stays so until it is decided otherwise.
+- Net Production Detail has one row for a procedure, also when it is on several claims: the fee once, the write-off estimates of all of them added up (owner, 2026-12-27). Open Dental's manual describes a row for each claim.
 
 **One snapshot for a line of a claim.** Every report that reads write-off estimates counts only the first snapshot of a claim line: the earliest `DateTEntry` and, of the same time, the lowest `ClaimSnapshotNum` (`ClaimSnapshots.GetSqlIsFirst`). The later change is reckoned from the same one. A month that was reported does not change when a later snapshot is written.
 
