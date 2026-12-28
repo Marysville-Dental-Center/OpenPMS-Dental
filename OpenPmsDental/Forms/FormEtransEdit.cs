@@ -19,6 +19,7 @@ namespace OpenPmsDental{
 		//private bool headingPrinted;
 		private int _linesPrinted;
 		private string _msgText;
+		private string _msgTextAck="";
 
 		///<summary></summary>
 		public FormEtransEdit()
@@ -36,7 +37,7 @@ namespace OpenPmsDental{
 
 		private void FormEtransEdit_Load(object sender,EventArgs e) {
 			_msgText=EtransMessageTexts.GetMessageText(EtransCur.EtransMessageTextNum);
-			textMessageText.Text=_msgText;
+			textMessageText.Text=MessageTextShown.GetShown(_msgText,EtransCur);
 			textDateTimeTrans.Text=EtransCur.DateTimeTrans.ToString();
 			//NAMES-2 (record-names-2.md, section 6.1): the claim by its date of service and carrier, its number kept.
 			textClaimNum.Text=EtransCur.ClaimNum==0 ? "" : RecordNameReader.ReadClaimWhat(EtransCur.ClaimNum)??EtransCur.ClaimNum.ToString();
@@ -60,7 +61,8 @@ namespace OpenPmsDental{
 			if(EtransCur.AckEtransNum>0){
 				_etransAck=Etranss.GetEtrans(EtransCur.AckEtransNum);
 				if(_etransAck!=null){
-					textAckMessage.Text=EtransMessageTexts.GetMessageText(_etransAck.EtransMessageTextNum);
+					_msgTextAck=EtransMessageTexts.GetMessageText(_etransAck.EtransMessageTextNum);
+					textAckMessage.Text=MessageTextShown.GetShown(_msgTextAck,EtransCur);
 					textAckDateTime.Text=_etransAck.DateTimeTrans.ToString();
 					textAckNote.Text=_etransAck.Note;
 				}
@@ -72,6 +74,11 @@ namespace OpenPmsDental{
 			if(!CultureInfo.CurrentCulture.Name.EndsWith("CA")) {//Not Canadian.
 				butPrintAck.Visible=false;
 			}
+		}
+
+		///<summary>The message itself, for paper.</summary>
+		private string[] GetLinesPrint() {
+			return string.IsNullOrEmpty(_msgText) ? new string[0] : _msgText.Replace("\r\n","\n").Replace('\r','\n').Split('\n');
 		}
 
 		private void butPrint_Click(object sender,EventArgs e) {
@@ -103,18 +110,19 @@ namespace OpenPmsDental{
 			using Font font=new Font(FontFamily.GenericMonospace,9);
 			float heightTxt;
 			RectangleF rectangleF;
-			while(yPos<rectangleBounds.Bottom && _linesPrinted<textMessageText.Lines.Length){
-				text=textMessageText.Lines[_linesPrinted];
+			string[] arrayLines=GetLinesPrint();
+			while(yPos<rectangleBounds.Bottom && _linesPrinted<arrayLines.Length){
+				text=arrayLines[_linesPrinted];
 				heightTxt=g.MeasureString(text,font,rectangleBounds.Width).Height;
 				rectangleF=new RectangleF(rectangleBounds.X,yPos,rectangleBounds.Width,heightTxt);
 				g.DrawString(text,font,solidBrush,rectangleF);
 				yPos+=rectangleF.Height;
 				_linesPrinted++;
-				if(textMessageText.Lines[_linesPrinted-1].EndsWith("\f")) {//Page break.
+				if(arrayLines[_linesPrinted-1].EndsWith("\f")) {//Page break.
 					break;
 				}
 			}
-			if(_linesPrinted<textMessageText.Lines.Length) {
+			if(_linesPrinted<arrayLines.Length) {
 				e.HasMorePages=true;
 			}
 			else {
@@ -126,7 +134,7 @@ namespace OpenPmsDental{
 		///<summary>only visible if Canadian</summary>
 		private void butPrintAck_Click(object sender,EventArgs e) {
 			try {
-				new FormCCDPrint(_etransAck,textAckMessage.Text,isPAutoPrint:false);//Show the form on screen and make the user print manually if they desire to print.
+				new FormCCDPrint(_etransAck,_msgTextAck,isPAutoPrint:false);//Show the form on screen and make the user print manually if they desire to print.
 			}
 			catch(Exception ex) {
 				using MsgBoxCopyPaste msgBoxCopyPaste=new MsgBoxCopyPaste(Lan.g(this,"Failed to preview acknowledgment.")+"\r\n"+ex.Message);

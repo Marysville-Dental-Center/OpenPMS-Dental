@@ -108,6 +108,7 @@ namespace OpenPmsDental{
 			_textLimits.Set<Appointment>(textNote,nameof(Appointment.Note));
 			//CRM-3c (docs/specs/click-to-call.md): the patient grid's phone rows get the call button and their Call menu items.
 			ClickToCall.AddToDetailsGrid(gridPatient,x => _dictCallTargetsPatient.TryGetValue(x,out CallTarget callTarget) ? callTarget : null,columnValue:1);
+			PatientFieldView.AddToGrid(gridPatient);
 			Lan.F(this);
 			_isClickLocked=true;
 			if(aptNum==0) {//Creating a new appointment
@@ -1776,7 +1777,13 @@ namespace OpenPmsDental{
 			for(int i = 1;i<table.Rows.Count;i++) {//starts with 1 to skip name
 				row=new GridRow();
 				row.Cells.Add(table.Rows[i]["field"].ToString());
-				row.Cells.Add(table.Rows[i]["value"].ToString());
+				if(table.Rows[i]["field"].ToString()==Lans.g("FormApptEdit","Birthdate")) {
+					row.Cells.Add(new GridCellPatientField(PatientFieldShown.Birthdate(_appointment?.PatNum??0,PIn.Date(table.Rows[i]["value"].ToString()),
+						OpenPmsDentalBusiness.Api.PatientsArea.PatientImports.FieldViewPlace.AppointmentEdit)));
+				}
+				else {
+					row.Cells.Add(table.Rows[i]["value"].ToString());
+				}
 				if(table.Rows[i]["field"].ToString().EndsWith("Phone")) {
 					string field=table.Rows[i]["field"].ToString();
 					CallKind callKind=field.Contains("Home") ? CallKind.Home : field.Contains("Work") ? CallKind.Work : field.Contains("Wireless") ? CallKind.Wireless : CallKind.Other;

@@ -1,6 +1,7 @@
-// MA-ROUTE-ROWS (docs/specs/api-patients.md, 7.1): the Audit Trail's line when staff show a masked Social Security number or birth date, for the four places that do.
+// MA-ROUTE-ROWS (docs/specs/api-patients.md, 7.1): the Audit Trail's line when staff show a masked Social Security number or birth date, for each place that does.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
+using System;
 using System.Globalization;
 using OpenPmsDentalBusiness.Api.PatientsArea;
 
@@ -33,7 +34,21 @@ namespace OpenPmsDentalBusiness {
 				PatientImports.FieldViewPlace.PatientEdit => "Patient Edit",
 				PatientImports.FieldViewPlace.FamilyModule => "Family Module",
 				PatientImports.FieldViewPlace.ChartModule => "Chart Module",
-				_ => "Patient Select",
+				PatientImports.FieldViewPlace.PatientSelect => "Patient Select",
+				PatientImports.FieldViewPlace.AppointmentEdit => "Edit Appointment",
+				PatientImports.FieldViewPlace.InsVerificationList => "Insurance Verification List",
+				PatientImports.FieldViewPlace.FormImport => "Import Form",
+				PatientImports.FieldViewPlace.OutstandingInsClaims => "Outstanding Insurance Claims",
+				PatientImports.FieldViewPlace.AdvertisingPatientList => "Advertising Patient List",
+				PatientImports.FieldViewPlace.MedLabEdit => "MedLab Edit",
+				PatientImports.FieldViewPlace.Infobutton => "Infobutton",
+				PatientImports.FieldViewPlace.ScreeningEdit => "Edit Screening",
+				PatientImports.FieldViewPlace.CloneAdd => "Add Clone",
+				PatientImports.FieldViewPlace.ReferralEdit => "Edit Referral",
+				PatientImports.FieldViewPlace.PatientEmailShared => "Patients Sharing an E-mail Address",
+				PatientImports.FieldViewPlace.PatientStatusTool => "Patient Status Setter",
+				PatientImports.FieldViewPlace.EhrPatientList => "EHR Patient List",
+				_ => throw new ArgumentOutOfRangeException(nameof(fieldViewPlace)),
 			};
 		}
 	}

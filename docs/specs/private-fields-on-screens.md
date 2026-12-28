@@ -1,0 +1,89 @@
+# Birth dates and Social Security numbers on screens (PII-MASK)
+
+Owner, 2026-12-27: "Yes, every screen (Recommended)" and, for paper, "No, print in full (Recommended)" ([decisions](../decisions/owner-questions.md)). Built: [port note PII-MASK](../port-notes/PII-MASK.md).
+
+## 1. The rule
+
+One rule, that of Edit Patient, for every screen that shows a patient's birth date or Social Security number:
+
+| User | Preference "Mask patient ..." | Shown | View |
+|---|---|---|---|
+| without the right (View Patient Birthdate, View Patient SSN) | either | masked | no |
+| with it | on | masked | yes |
+| with it | off | whole | - |
+
+- Masked: `xx/xx/xxxx` in the computer's date format, and `xxx-xx-1234`. An age stays shown.
+- **View** shows that one value of that patient, in that window, until it closes or shows somebody else. Each look is a line in the patient's Audit Trail with the window's name; when the line cannot be written, the value stays masked.
+- **A mask is never saved.** A box that can be typed in is read-only while its value is masked, and the window saves the value it was opened with.
+- **Paper and files are whole:** printing, PDF, letters, labels, claims, and Export of a list.
+
+## 2. How it is built
+
+- `Patients.IsBirthdateHidden()` and `IsSsnHidden()` (`Patients.FieldMask.cs`) are the rule. They read the rights and the preferences in memory, so a list can ask for each row.
+- `PatientFieldShown` is one value of one patient on one screen: `Text` for the screen, `TextFull` for paper, files and saving, `View()`.
+- In a grid, `GridCellPatientField` shows it, and `PatientFieldView.AddToGrid` puts **View DOB** or **View SS#** into the row's right-click menu, as in the Family module: greyed without the right. `GridOD.Export` writes `TextFull`;
+  `PatientFieldView.PrintPage` draws a page with the whole values.
+- In a text box, `PatientFieldBox` puts **View** inside the box at its right end. It is there only for a user who may see the value, and gone once it shows.
+- `AuditTrailText` masks the stored lines that name a date or a number, by their fixed wording. What is stored stays.
+- `MessageTextShown` masks the text of a message or a report (section 2a); `MsgBoxCopyPaste.TextPrint` is what that window prints.
+
+## 2a. The text of a message or a report
+
+Raw Message, Send Claims' history, eligibility, the HL7 windows and a collection agency's history show a text as it was sent or received. By the right alone, as in the Audit Trail: there is no View. No text is withheld.
+
+- **By its fields**, with the separators the message names. X12: what follows the qualifier 34 or SY, the same number elsewhere in the message, and the birth date (DMG). HL7: the birth date and the number of the patient (PID-7, PID-19, an identifier of the
+  type SS), the insured (IN1-18, IN1-49, IN2-2), the guarantor (GT1-8, GT1-12) and the next of kin (NK1-16, NK1-37), and the same number elsewhere. An account placed with a collection agency: by the names of its fields.
+- **By pattern: every other text**, such as a clearinghouse's plain report, an acknowledgment, or an X12 message that was cut off. Whoever sends claims must be able to read why one was refused, also without these rights, and nobody can say by fields what such a
+  text holds; so it is shown, and what looks private in it is masked: `###-##-####`; nine digits after a word such as SSN, Social, Subscriber ID or Member ID, on the line or in the column below it; a date after DOB, Birth or Date of birth, likewise; and
+  the same number elsewhere. This can miss a number that no word names, and mask another one that looks the same.
+- **The patient's own values:** where the transaction names a claim or a patient (Send Claims' history, eligibility), the numbers and birth dates of that patient and of the subscribers are masked wherever they stand, also in a CDAnet message.
+
+## 3. The places
+
+| Screen | Masked | View |
+|---|---|---|
+| Edit Patient, Family, Chart, Select Patient (before) | both, or the birth date | right-click or button |
+| Family and Select Patient, the number in the lists | masked by the preference and without the right | as before |
+| Edit Appointment, the patient's grid | birth date | right-click |
+| Appointments, the boxes of the schedule | birth date | no: Edit Appointment has it |
+| Insurance Verification List | the subscriber's birth date and number, the patient's birth date | in the box |
+| Import Form | the patient's own value; what the patient wrote is shown | right-click |
+| Outstanding Insurance Claims | both birth dates, in the list and below it | right-click, in the box |
+| Advertising patient list, Patients Sharing an E-mail Address, Patient Status Setter, the EHR's patient lists | birth date | right-click |
+| MedLab Edit, Infobutton, Edit Screening, Add Clone | birth date | in the box |
+| Edit Referral of a patient | number | button beside the box |
+| The title bar, when it shows the birth date | left out | no |
+| The message that an e-mail address is another patient's | birth date left out | no |
+| The message of what a clone's synchronization changed | both | no |
+| Patient dashboards | both | no |
+| Audit Trail, the audit trail of one item, the orthodontic chart's, and their prints | the lines "birthdate changed from ... to ..." and "SSN changed from ... to ...", by the right alone | no |
+| The windows, lists and messages of electronic EOBs (ERAs): the person's identification with the qualifier 34, a Social Security number | number, for everybody, also with the right | no: the message may have no patient whose Audit Trail could take the look |
+| A message or a report as its text: Raw Message of an ERA and of a claim status answer, Send Claims' history, Show Request and Show Response of eligibility, HL7 Message Edit, MedLab's Show HL7, TSI Message History | both, by the right alone (section 2a) | no |
+| Central Manager's lists of patients | both | no: the look would be in the Audit Trail of the wrong database |
+
+**As they were** (owner, 2026-12-27, and their like): the banner of an X-ray capture or a camera, merging patients, matching a contact or an insurance company's member, what a patient wrote in a form, a new family's own entries, report pages, a patient's clinical documents (CCD) and the laboratory message made for a public health agency, also as text to copy, an e-mail as it was received, a User
+Query, the texts on a mount of images; and people who are not patients: providers, referral sources that are not patients, contacts, children of a daycare, an anonymous screening.
+
+## 3a. Fields that staff choose
+
+Where staff choose a report's fields, the fields a user may not see aren't offered, neither as a column nor for a condition: birth date and Social Security number in Patients - Raw (there also the birthday, for a condition; an age stays, as every screen shows it), Referrals - Raw, and the reports of the Recall
+and Confirmation lists. `RawReportFields` has the list. The window also refuses to run a report, naming the permission, when its SQL uses such a field however it came about. With the OpenPMS API the service refuses the same (403).
+
+A list that sorts a masked column sorts what it shows. The other lists that take an age or a birthday to choose patients by (Birthday, Laser Labels, the advertising and the EHR's patient lists) stay as they were: an age is shown to everybody, and choosing by birthday
+is what the first two are for. Select Patient finds a patient by a birth date or a number that the caller gives.
+
+## 4. A new screen
+
+It shows the values through `PatientFieldShown`, or `Patients.GetBirthdateShown` and `GetSsnShown` where no View fits. `PrivateFieldsDbTests.NoScreen_WritesABirthDateByItself` finds a window that writes the date itself; an exception goes on its list with the reason.
+
+## 5. With the OpenPMS API
+
+Showing a value writes its line through `logPatientFieldView` once patients are saved through the API. Its `Place` names the window, so the API takes each place of `PatientImports.FieldViewPlace` before the program sends it: `AppointmentEdit`, `InsVerificationList`,
+`FormImport`, `OutstandingInsClaims`, `AdvertisingPatientList`, `MedLabEdit`, `Infobutton`, `ScreeningEdit`, `CloneAdd`, `ReferralEdit`, `PatientEmailShared`, `PatientStatusTool`, `EhrPatientList`, beside the four it has. A place it does not know is refused, and the
+value stays masked. When a screen is read through the API, its answer carries the masked value and View asks `showPatientField` (the same `Place`). A referral and a screening keep a value of their own, which can differ from the patient's: there View sends `ReferralNum` or
+`ScreenNum`, and the answer is that row's value.
+
+## 6. Tests
+
+`tests/BPROCTests/PrivateFieldsDbTests.cs`: the rule; a grid on the screen, on paper and in a file; the box; each window that saves, opened with a mask and saved without a change; the texts; each wording of the Audit Trail; the sweep of the sources.
+`PrivateFieldsGallery.cs` draws the windows that got View.

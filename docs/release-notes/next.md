@@ -195,6 +195,9 @@ the program sends, and when, in the [privacy statement](../privacy.md).
 
 ([design](../specs/inventory-answers.md); [port note](../port-notes/RULES-A.md))
 
+- **Birth dates and Social Security numbers are masked on every screen** for a user without the right to see them (Setup > Security: View Patient Birthdate, View Patient SSN), not only in Edit Patient, the Family module, the Chart and
+  Select Patient. With the right, **View** (in the box, or in a list's right-click menu) shows one where your practice masks them for everybody, and each look is in the Audit Trail. In the windows of electronic EOBs a payer's Social Security number is masked for everybody, and in the text of a message or a report (Raw Message, Send Claims' history, eligibility, HL7, collections) numbers and birth dates are masked without the right; the rest of the text stays readable. Ages stay shown. Printing, letters, claims and exported lists have
+  them in full, as before ([where, and what stays as it was](../specs/private-fields-on-screens.md#3-the-places)).
 - Family: moving family members, Set as Guarantor, super families and clones need the Patient Edit permission, and each leaves a line in the Audit Trail.
 - Chart: deleting planned appointments needs the Appointment Delete permission and is in the Audit Trail.
 - Changing a patient's referral, or its place in the list, needs the Referral, Add to Patient permission. Without it staff can still look.
@@ -267,6 +270,9 @@ If all your computers have the practice's time zone in Windows, nothing changes.
 - **Social Security numbers out of the Audit Trail.** Importing a patient form wrote the old and the new number there. It no longer does: the line now says only "SSN changed". The update also changes the lines already
   stored, once; the date, the user, the patient and the rest of each entry stay. That cannot be undone except from a backup. Copies kept elsewhere are not changed: backups, and an archive database made when old data
   was removed or archived (step 2026122220, [AUDIT-SSN](../port-notes/AUDIT-SSN.md)).
+- **The Social Security number in the family's list and in Select Patient** follows the user's right as well as the practice's setting, as in Edit Patient.
+- **Reports whose fields you choose** (Patients - Raw, Referrals - Raw, and the reports of the Recall and Confirmation lists): the fields a user may not see aren't offered, neither as a column nor for a condition (View Patient Birthdate, View Patient SSN).
+- **A birth date shown as a mask is never read back:** the Infobutton window read its own box into the patient it was opened for; Edit Screening and the referral of a patient keep the stored value the same way.
 - **Merge Providers no longer changes the referral on claims.** A claim whose referral had, by chance, the same number as the provider merged away got another referral. If providers were merged before (Audit Trail, Provider
   Merge), look at the claims that name a referring provider.
 - **A masked Social Security number (xxx-xx-1234) never replaces the patient's own.** A form, HL7 message or import file that shows the number or the birth date as a mask leaves the stored one, and Edit Patient refuses

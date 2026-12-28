@@ -167,7 +167,7 @@ namespace OpenPmsDental {
 				double writeOffSum=listHx835_ShortClaimProcsRow.Sum(x => x.WriteOff);
 				double writeOffEstSum=CalcWriteOffEstSumForRow(listHx835_ShortClaimProcsRow);
 				GridRow row=new GridRow();
-				row.Cells.Add(etrans835.PatientName);
+				row.Cells.Add(Hx835_Name.GetTextShown(etrans835.PatientName));
 				row.Cells.Add(etrans835.PayerName);
 				if(showStatusAndClinics) {
 					row.Cells.Add(etrans835.Status.GetDescription());
@@ -438,7 +438,7 @@ namespace OpenPmsDental {
 				}
 				GridRow row=new GridRow();
 				row.Cells.Add(claimStatus);
-				row.Cells.Add(hx835_Claim.PatientName.ToString());
+				row.Cells.Add(hx835_Claim.PatientName.GetShown());
 				row.Cells.Add(stringClaimType);
 				row.Cells.Add(stringDateService);
 				if(PrefC.HasClinicsEnabled) {

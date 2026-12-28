@@ -31,12 +31,16 @@ namespace OpenPmsDental{
 			listSelect.Items.Add("HmPhone");
 			listSelect.Items.Add("WkPhone"); 
 			listSelect.Items.Add("WirelessPhone"); 
-			listSelect.Items.Add("Birthdate");
+			if(RawReportFields.IsOffered("Birthdate")) {//PII-MASK
+				listSelect.Items.Add("Birthdate");
+			}
 			listSelect.Items.Add("AptDateTime");
 			listSelect.SetAll(true);
       listSelect2.Items.Add("BillingType");      
       listSelect2.Items.Add("CreditType");
-			listSelect2.Items.Add("SSN");  
+			if(RawReportFields.IsOffered("SSN")) {//PII-MASK
+				listSelect2.Items.Add("SSN");
+			}
 			listSelect2.Items.Add("ChartNumber");   
 			listSelect2.Items.Add("FeeSched");
 			listSelect2.Items.Add("Position"); 
@@ -111,6 +115,9 @@ namespace OpenPmsDental{
 				command+=" appointment.AptNum='"+AptNums[i]+"'";
 			}
 			command+=")";
+			if(!RawReportFields.IsAllowed(command)) {//PII-MASK
+				return;
+			}
 			ReportSimpleGrid report=new ReportSimpleGrid();
 			report.Query=command;
 			using FormQuery FormQ=new FormQuery(report);

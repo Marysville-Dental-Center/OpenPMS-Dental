@@ -51,9 +51,9 @@ namespace OpenPmsDental {
 			if(_hx835_Claim.Npi!="") {
 				Text+=" - NPI: "+_hx835_Claim.Npi;
 			}
-			Text+=" - Patient: "+_hx835_Claim.PatientName;
-			textSubscriberName.Text=_hx835_Claim.SubscriberName.ToString();
-			textPatientName.Text=_hx835_Claim.PatientName.ToString();
+			Text+=" - Patient: "+_hx835_Claim.PatientName.GetShown();
+			textSubscriberName.Text=_hx835_Claim.SubscriberName.GetShown();
+			textPatientName.Text=_hx835_Claim.PatientName.GetShown();
 			textDateService.Text=_hx835_Claim.DateServiceStart.ToShortDateString();
 			if(_hx835_Claim.DateServiceEnd>_hx835_Claim.DateServiceStart) {
 				textDateService.Text+=" to "+_hx835_Claim.DateServiceEnd.ToShortDateString();

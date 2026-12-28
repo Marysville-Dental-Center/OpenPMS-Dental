@@ -65,7 +65,7 @@ namespace OpenPmsDentalBusiness {
 				eraAutomationResult.AddClaimError(patient,leftItem.Reason);
 				return;
 			}
-			string name=x835?.ListClaimsPaid.FirstOrDefault(x => x.ClpSegmentIndex==leftItem.ClpSegmentIndex)?.PatientName?.ToString()??"";
+			string name=x835?.ListClaimsPaid.FirstOrDefault(x => x.ClpSegmentIndex==leftItem.ClpSegmentIndex)?.PatientName?.GetShown()??"";
 			if(claimNum==0 && name!="") {
 				eraAutomationResult.ListPatNamesWithoutClaimMatch.Add(name);
 				return;

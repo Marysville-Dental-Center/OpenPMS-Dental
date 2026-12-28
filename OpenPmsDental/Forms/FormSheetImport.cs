@@ -22,6 +22,8 @@ namespace OpenPmsDental {
 		public EForm EFormCur;
 
 		private List<ImportRow> _listImportRows;
+		private PatientFieldShown _patientFieldShownBirthdate;
+		private PatientFieldShown _patientFieldShownSsn;
 		private Patient _patient;
 		///<summary>A copy of the patient when the form loads.  Used to know the what will change upon import.</summary>
 		private Patient _patientOld;
@@ -63,6 +65,7 @@ namespace OpenPmsDental {
 		public FormSheetImport() {
 			InitializeComponent();
 			InitializeLayoutManager();
+			PatientFieldView.AddToGrid(gridMain);
 			Lan.F(this);
 			//Hide borders so that images that are not set are totally invisible. Do so programatically so we can see them in the designer.
 			pictureBoxPrimaryInsuranceFront.HasBorder=false;
@@ -432,6 +435,7 @@ namespace OpenPmsDental {
 						importRow.NewValDisplay=fieldVal;
 						importRow.NewValObj=importRow.OldValObj;
 						importRow.ImpValDisplay=importRow.OldValDisplay;
+						importRow.IsImpValStored=true;
 					}
 					else if(((DateTime)importRow.NewValObj).Year<1880) {//Patient entered date in incorrect format, consider this invalid (imports as MinValue)
 						importRow.NewValDisplay=fieldVal;
@@ -460,6 +464,7 @@ namespace OpenPmsDental {
 					bool isSsnMasked=Patients.IsSSNMasked(fieldVal,_patient.SSN);
 					if(isSsnMasked) {//not answered: the row shows what the form has, and the patient's own number stays, ticked or not
 						importRow.NewValDisplay=fieldVal;
+						importRow.IsImpValStored=true;
 					}
 					importRow.NewValObj=importRow.NewValDisplay;
 					importRow.ImpValDisplay=isSsnMasked ? importRow.OldValDisplay : importRow.NewValDisplay;
@@ -2086,7 +2091,8 @@ namespace OpenPmsDental {
 					else {
 						gridRow.Cells.Add(_listImportRows[i].FieldName);
 					}
-					gridRow.Cells.Add(_listImportRows[i].OldValDisplay);
+					PatientFieldShown patientFieldShown=GetPatientFieldShown(_listImportRows[i]);
+					gridRow.Cells.Add(patientFieldShown==null ? new GridCell(_listImportRows[i].OldValDisplay) : new GridCellPatientField(patientFieldShown));
 					gridCell=new GridCell(_listImportRows[i].NewValDisplay);
 					if(_listImportRows[i].IsNewValRed) {
 						gridCell.ColorText=Color.Firebrick;
@@ -2095,6 +2101,9 @@ namespace OpenPmsDental {
 					gridRow.Cells.Add(gridCell);
 					string nameHint=GetNameHint(_listImportRows[i]);
 					gridCell=new GridCell(_listImportRows[i].ImpValDisplay+(nameHint=="" ? "" : "\r\n"+nameHint));
+					if(patientFieldShown!=null && _listImportRows[i].IsImpValStored) {
+						gridCell=new GridCellPatientField(patientFieldShown);
+					}
 					if(_listImportRows[i].IsImportRed) {
 						gridCell.ColorText=Color.Firebrick;
 						gridCell.Bold=YN.Yes;
@@ -2112,6 +2121,26 @@ namespace OpenPmsDental {
 			}
 			gridMain.EndUpdate();
 			gridMain.ScrollValue=scrollVal;
+		}
+
+		///<summary>PII-MASK: the patient's own birth date or Social Security number in a row, masked as on every screen; null for another row. What the form has is the patient's answer
+		///and is shown. The same object as long as the window is open, so that a value that was viewed stays in sight.</summary>
+		private PatientFieldShown GetPatientFieldShown(ImportRow importRow) {
+			if(importRow.FieldDisplay!=null) {
+				return null;
+			}
+			if(importRow.FieldName=="Birthdate" && importRow.OldValObj is DateTime dateTimeBirth) {
+				return _patientFieldShownBirthdate??=PatientFieldShown.Birthdate(_patient.PatNum,dateTimeBirth,OpenPmsDentalBusiness.Api.PatientsArea.PatientImports.FieldViewPlace.FormImport);
+			}
+			if(importRow.FieldName=="SSN") {
+				return _patientFieldShownSsn??=PatientFieldShown.Ssn(_patient.PatNum,(string)importRow.OldValObj,OpenPmsDentalBusiness.Api.PatientsArea.PatientImports.FieldViewPlace.FormImport);
+			}
+			return null;
+		}
+
+		///<summary>Whether the row's Import Value is the patient's own and masked: then it is not put into the box where another one is typed, and an empty box changes nothing.</summary>
+		private bool IsImpValHidden(ImportRow importRow) {
+			return importRow.IsImpValStored && (GetPatientFieldShown(importRow)?.IsHidden??false);
 		}
 
 		/// <summary>For a Sheet, this tries to get the FieldValue from the InputField. For an eForm, this tries to get the ValueString for the DbLink. For ins field, it can also pull from OCR data. Null means that field will not be added to the list for import.</summary>
@@ -2426,11 +2455,11 @@ namespace OpenPmsDental {
 					InputBoxParam inputBoxParam=new InputBoxParam();
 					inputBoxParam.InputBoxType_=InputBoxType.TextBox;
 					inputBoxParam.LabelText=_listImportRows[e.Row].FieldName;
-					inputBoxParam.Text=_listImportRows[e.Row].ImpValDisplay;
+					inputBoxParam.Text=IsImpValHidden(_listImportRows[e.Row]) ? "" : _listImportRows[e.Row].ImpValDisplay;
 					inputBox=new InputBox(inputBoxParam);
 				}
 				inputBox.ShowDialog();
-				if(inputBox.IsDialogCancel) {
+				if(inputBox.IsDialogCancel || (inputBox.StringResult=="" && IsImpValHidden(_listImportRows[e.Row]))) {
 					return;
 				}
 				if(_listImportRows[e.Row].FieldName=="SSN" && Patients.IsSSNMasked(inputBox.StringResult,_patient.SSN)) {
@@ -2457,6 +2486,7 @@ namespace OpenPmsDental {
 				}
 				_listImportRows[e.Row].ImpValDisplay=inputBox.StringResult;
 				_listImportRows[e.Row].ImpValObj=inputBox.StringResult;
+				_listImportRows[e.Row].IsImpValStored=false;
 			}
 			#endregion
 			#region Enum
@@ -2506,7 +2536,7 @@ namespace OpenPmsDental {
 				if(_listImportRows[e.Row].ImpValDisplay==INVALID_DATE){
 					inputBoxParam.Text=_listImportRows[e.Row].NewValDisplay;
 				}
-				else {
+				else if(!IsImpValHidden(_listImportRows[e.Row])) {
 					inputBoxParam.Text=_listImportRows[e.Row].ImpValDisplay;
 				}
 				InputBox inputBox=new InputBox(inputBoxParam);//Display the date format that the current computer will use when parsing the date.
@@ -2515,6 +2545,9 @@ namespace OpenPmsDental {
 					return;
 				}
 				DateTime dateTimeEntered=inputBox.DateResult;
+				if(dateTimeEntered==DateTime.MinValue && IsImpValHidden(_listImportRows[e.Row])) {
+					return;
+				}
 				if(dateTimeEntered==DateTime.MinValue) {
 					_listImportRows[e.Row].ImpValDisplay="";
 				}
@@ -2526,6 +2559,7 @@ namespace OpenPmsDental {
 					_listImportRows[e.Row].ImpValDisplay=dateTimeEntered.ToShortDateString();
 				}
 				_listImportRows[e.Row].ImpValObj=dateTimeEntered;
+				_listImportRows[e.Row].IsImpValStored=false;
 				if(_listImportRows[e.Row].ImpValDisplay==_listImportRows[e.Row].OldValDisplay) {//value is now same as original
 					_listImportRows[e.Row].DoImport=false;
 				}
@@ -3549,7 +3583,7 @@ namespace OpenPmsDental {
 				listGridRowsEdited.RemoveAll(x => listFieldsLogged.Contains(x.Cells[indexFieldName].Text));
 			}
 			//Returns all of the imported GridRows where the Import Value != Current Value.
-			return listGridRowsEdited.FindAll(x=>x.Cells[indexImportValue].Text!=x.Cells[indexCurrentValue].Text);
+			return listGridRowsEdited.FindAll(x=>x.Cells[indexImportValue].TextFull!=x.Cells[indexCurrentValue].TextFull);//whole, also where a value is masked
 		}
 
 		private OcrInsScanResponse CreateBlankOcrInsScanResponse() {
@@ -3698,6 +3732,8 @@ namespace OpenPmsDental {
 			public string ImpValDisplay;
 			///<summary>This is what will be imported. Frequently the same as ImpValDisplay, but since it's an object, it can be an actual enum or some other object entirely, like an allergy.</summary>
 			public object ImpValObj;
+			///<summary>PII-MASK: the Import Value is the patient's own birth date or number, as the form has a masked one. False once another is typed.</summary>
+			public bool IsImpValStored;
 			///<summary>True if we will import. Shows as X in last column.</summary>
 			public bool DoImport;
 			///<summary>A section header is darker and does not represent any import fields, but is instead the title for a group of them.</summary>

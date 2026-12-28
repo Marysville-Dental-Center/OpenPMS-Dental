@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Windows.Forms;
 using CodeBase;
+using OpenPmsDentalBusiness;
 
 namespace OpenPmsDental {
 	public partial class FormMedLabHL7MsgText:FormODBase {
@@ -39,7 +40,7 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"The selected file could not be read.");
 				return;
 			}
-			textMain.Text=msgText;
+			textMain.Text=MessageTextShown.GetShown(msgText);//PII-MASK
 			Cursor=Cursors.Default;
 			return;
 		}

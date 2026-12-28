@@ -3778,7 +3778,7 @@ namespace OpenPmsDental.UI{
 							text="";
 						}
 						else {
-							text=dataRoww["Birthdate"].ToString();
+							text=Patients.DOBFormatHelper(PIn.Date(dataRoww["Birthdate"].ToString()),!_isPrinting && Patients.IsBirthdateHidden());//in memory; paper is not masked
 						}
 						break;
 					case EnumApptViewElement.ChartNumAndName:

@@ -86,7 +86,7 @@ namespace OpenPmsDentalBusiness {
 					case Recd:
 						return recdText??"";
 					case Patient:
-						return claimPaid.PatientName?.ToString()??"";
+						return claimPaid.PatientName?.GetShown()??"";
 					case DateService:
 						string strDateService=claimPaid.DateServiceStart.ToShortDateString();
 						if(claimPaid.DateServiceEnd>claimPaid.DateServiceStart) {
@@ -110,9 +110,9 @@ namespace OpenPmsDentalBusiness {
 					case Writeoff:
 						return claimPaid.WriteoffAmt.ToString("f2");
 					case SubscriberId:
-						string subscriberId=claimPaid.SubscriberName?.SubscriberId??"";
+						string subscriberId=claimPaid.SubscriberName?.GetIdShown()??"";
 						if(string.IsNullOrWhiteSpace(subscriberId)) {
-							subscriberId=claimPaid.PatientName?.SubscriberId??"";
+							subscriberId=claimPaid.PatientName?.GetIdShown()??"";
 						}
 						return subscriberId;
 					case Allowed:

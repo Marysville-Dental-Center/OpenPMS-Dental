@@ -4137,6 +4137,24 @@ namespace OpenPmsDentalBusiness {
 			return ToString(true);
 		}
 
+		///<summary>PII-MASK (docs/specs/private-fields-on-screens.md): NM108 is 34, so NM109 is a Social Security number.</summary>
+		public bool IsIdSsn => SubscriberIdTypeDesc=="34";
+
+		///<summary>The identification for a screen: a Social Security number is masked for everybody. It belongs to the payer's message, which may have no patient whose Audit Trail could take a look.</summary>
+		public string GetIdShown() {
+			return IsIdSsn ? Patients.SSNFormatHelper(SubscriberId,true) : SubscriberId;
+		}
+
+		///<summary>ToString for a screen. Paper has ToString.</summary>
+		public string GetShown() {
+			return GetTextShown(ToString());
+		}
+
+		///<summary>The same for a text of ToString that is stored (Etrans835.PatientName).</summary>
+		public static string GetTextShown(string text) {
+			return System.Text.RegularExpressions.Regex.Replace(text??"",@"(?<=(^| - )34: ).+$",x => Patients.SSNFormatHelper(x.Value,true));
+		}
+
 		public string ToString(bool isIdIncluded) {
 			string name=Fname;
 			if(Mname!="") {

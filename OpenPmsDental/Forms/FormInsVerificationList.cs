@@ -33,6 +33,9 @@ namespace OpenPmsDental {
 		private List<Def> _listDefsRegion;
 		///<summary>The carriers picked for the Carrier filter (Open Dental 25.4: one or more carriers instead of a name box). Empty is "All".</summary>
 		private List<long> _listCarrierNumsFilter=new List<long>();
+		private readonly PatientFieldBox _patientFieldBoxSubscriberBirthdate;
+		private readonly PatientFieldBox _patientFieldBoxSubscriberSSN;
+		private readonly PatientFieldBox _patientFieldBoxPatBirthdate;
 		///<summary>Indicates if a region is selected in the region listbox.</summary>
 
 		public FormInsVerificationList() {
@@ -40,6 +43,9 @@ namespace OpenPmsDental {
 			InitializeLayoutManager();
 			//CRM-3c (docs/specs/click-to-call.md): the call button in the selected carrier's phone field (read-only).
 			ClickToCall.AddToField(textCarrierPhoneNumber,CallKind.Carrier);
+			_patientFieldBoxSubscriberBirthdate=new PatientFieldBox(textSubscriberBirthdate);
+			_patientFieldBoxSubscriberSSN=new PatientFieldBox(textSubscriberSSN);
+			_patientFieldBoxPatBirthdate=new PatientFieldBox(textPatBirthdate);
 			_contextMenuRightClick.Opening+=gridContextMenuStrip_Popup;
 			gridMain.ContextMenuStrip=_contextMenuRightClick;
 			gridMain.DoAddGridItemsToContextMenuStrip=true;
@@ -109,8 +115,8 @@ namespace OpenPmsDental {
 		private void FillDisplayInfo(InsVerifyGridObject insVerifyGridObject) {
 			//Always blank out the old selected information before filling with the new information.
 			textSubscriberName.Text="";
-			textSubscriberBirthdate.Text="";
-			textSubscriberSSN.Text="";
+			_patientFieldBoxSubscriberBirthdate.Set(null);
+			_patientFieldBoxSubscriberSSN.Set(null);
 			textSubscriberID.Text="";
 			textInsPlanGroupName.Text="";
 			textInsPlanGroupNumber.Text="";
@@ -119,7 +125,7 @@ namespace OpenPmsDental {
 			textCarrierPhoneNumber.Text="";
 			textInsPlanEmployer.Text="";
 			textInsVerifyReadOnlyNote.Text="";
-			textPatBirthdate.Text="";
+			_patientFieldBoxPatBirthdate.Set(null);
 			if(insVerifyGridObject==null) {
 				//Remove selections from the vericiation grids because the selections are intended to match the UI inside of the Insurance Plan an Subscriber group boxes.
 				gridMain.SetAll(false);
@@ -135,11 +141,15 @@ namespace OpenPmsDental {
 			Patient patientSubscriberVerify=Patients.GetPat(insSubVerify.Subscriber);
 			if(patientSubscriberVerify!=null) {
 				textSubscriberName.Text=patientSubscriberVerify.GetNameFL();
-				textSubscriberBirthdate.Text=patientSubscriberVerify.Birthdate.ToShortDateString();
-				textSubscriberSSN.Text=patientSubscriberVerify.SSN;
+				_patientFieldBoxSubscriberBirthdate.Set(PatientFieldShown.Birthdate(patientSubscriberVerify.PatNum,patientSubscriberVerify.Birthdate,
+					OpenPmsDentalBusiness.Api.PatientsArea.PatientImports.FieldViewPlace.InsVerificationList));
+				_patientFieldBoxSubscriberSSN.Set(PatientFieldShown.Ssn(patientSubscriberVerify.PatNum,patientSubscriberVerify.SSN,
+					OpenPmsDentalBusiness.Api.PatientsArea.PatientImports.FieldViewPlace.InsVerificationList));
 			}
 			FillInsuranceDisplay(InsPlans.GetPlan(insSubVerify.PlanNum,null));
-			textPatBirthdate.Text=Patients.GetPat(insVerifyGridObject.GetPatNum()).Birthdate.ToShortDateString();
+			Patient patientVerify=Patients.GetPat(insVerifyGridObject.GetPatNum());
+			_patientFieldBoxPatBirthdate.Set(PatientFieldShown.Birthdate(patientVerify.PatNum,patientVerify.Birthdate,
+				OpenPmsDentalBusiness.Api.PatientsArea.PatientImports.FieldViewPlace.InsVerificationList));
 			if(insVerifyGridObject.IsOnlyInsRow()) {
 				textInsVerifyReadOnlyNote.Text=_insVerifyGridObjectRowSelected.InsVerifyPlan.Note;
 				return;

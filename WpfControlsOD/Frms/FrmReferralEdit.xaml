@@ -61,10 +61,11 @@
         <ui:Label x:Name="label5" Width="89" Height="18" Margin="60,115,0,0" Text="Title (DDS)" HAlign="Right" />
         <ui:Label x:Name="label14" Width="95" Height="18" Margin="44,247,0,0" Text="Phone" HAlign="Right" />
         <ui:Label x:Name="label10" Width="99" Height="18" Margin="51,508,0,0" Text="Specialty" HAlign="Right" />
-        <ui:GroupBox x:Name="groupSSN" Width="141" Height="86" Margin="141,354,0,0" Text="SSN or TIN (no dashes)" >
+        <ui:GroupBox x:Name="groupSSN" Width="180" Height="86" Margin="141,354,0,0" Text="SSN or TIN (no dashes)" >
             <ui:RadioButton x:Name="radioTIN" Width="104" Height="20" Margin="9,39,0,0" Text="TIN" CheckAlign="MiddleLeft" Click="radioTIN_Click" />
             <ui:RadioButton x:Name="radioSSN" Width="104" Height="20" Margin="9,17,0,0" Text="SSN" CheckAlign="MiddleLeft" Checked="True" Click="radioSSN_Click" />
             <ui:TextBox x:Name="textSSN" Width="100" Height="20" Margin="8,61,0,0" TabIndexOD="2" />
+            <ui:Button x:Name="butViewSSN" Width="56" Height="24" Margin="114,57,0,0" Text="View" Visible="False" Click="butViewSSN_Click" />
         </ui:GroupBox>
         <ui:Label x:Name="labelST" Width="104" Height="18" Margin="44,203,0,0" Text="ST" HAlign="Right" />
         <ui:Label x:Name="label3" Width="104" Height="18" Margin="44,93,0,0" Text="Middle Name" HAlign="Right" />

@@ -701,7 +701,7 @@ The owner removes them deliberately (2026-12-27: "No saved queries", "Remove the
 |---|---|
 | **All built-in reports** | each gets its operation (3.4) |
 | **`FormQuery`, as the viewer of built-in reports** | with its grid, printing and export; without the box for the query, Add and Favorites (`FormQuery.cs:83,249,958`). It shows the rows of a report's operation. Used by the raw reports, the Report buttons of the Recall list and the Confirmation list, evaluations, the search in patients' notes, the credit card reconciliation, the public health reports |
-| **Patients - Raw and Referrals - Raw** | staff choose fields and conditions; today the window makes SQL of them (`FormRpPatients.cs:1166`). Then it sends their names, from fixed lists that the operation declares. The result shows in `FormQuery` |
+| **Patients - Raw and Referrals - Raw** | staff choose fields and conditions; today the window makes SQL of them (`FormRpPatients.cs:1166`). Then it sends their names, from fixed lists that the operation declares; the fields a user may not see aren't offered, and the operation refuses them with 403 ([section 3a](private-fields-on-screens.md#3a-fields-that-staff-choose)). The result shows in `FormQuery` |
 | **Letter merge** | whole. Staff type no SQL there; its fields come from fixed lists (`FormLetterMergeEdit.cs`, `LetterMergesQueries.cs`), and an operation takes their names |
 | **The permission User Query** | it is what the raw reports and the two Report buttons ask for (`FormReportsMore.cs:698-761`, `FormRecallList.cs:576`, `FormConfirmList.cs:372`), so it stays, for these. What it is called then is settled with RD-8 |
 

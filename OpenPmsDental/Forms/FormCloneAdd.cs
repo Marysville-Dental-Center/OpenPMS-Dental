@@ -50,7 +50,7 @@ namespace OpenPmsDental {
 			textFName.Text=_patientMaster.FName;
 			textPreferred.Text=_patientMaster.Preferred;
 			textMiddleI.Text=_patientMaster.MiddleI;
-			textBirthDate.Text=(_patientMaster.Birthdate.Year < 1880) ? "" : _patientMaster.Birthdate.ToShortDateString();
+			new UI.PatientFieldBox(textBirthDate).Set(PatientFieldShown.Birthdate(_patientMaster.PatNum,_patientMaster.Birthdate,OpenPmsDentalBusiness.Api.PatientsArea.PatientImports.FieldViewPlace.CloneAdd));
 			textAge.Text=PatientLogic.DateToAgeString(_patientMaster.Birthdate,_patientMaster.DateTimeDeceased);
 			//We intentionally don't synch the patient's provider since the clone feature is so the clone can be assigned to a different provider for tracking production.
 			_provNumSelected=PrefC.GetLong(PrefName.PracticeDefaultProv);

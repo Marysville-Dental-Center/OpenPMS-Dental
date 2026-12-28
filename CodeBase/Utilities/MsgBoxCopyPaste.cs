@@ -18,6 +18,8 @@ namespace CodeBase{
 		private System.ComponentModel.Container components = null;
 		private Button butCopyAll;
 		protected int pagesPrinted;
+		///<summary>What Print prints, when it is not the text shown: paper is not masked (PII-MASK). Null for the text shown.</summary>
+		public string TextPrint;
 
 		///<summary></summary>
 		public MsgBoxCopyPaste(string displayText)
@@ -177,7 +179,7 @@ namespace CodeBase{
 			g.DrawString(text,font,Brushes.Black,(margins.Width-textSize.Width)/2,baseY);
 			baseY+=textSize.Height;
 			font.Dispose();
-			string[] messageLines=textMain.Text.Split(new string[] {Environment.NewLine},StringSplitOptions.None);
+			string[] messageLines=(TextPrint??textMain.Text).Split(new string[] {Environment.NewLine},StringSplitOptions.None);
 			font=fontPinned;
 			bool isLastPage=false;
 			float y=0;

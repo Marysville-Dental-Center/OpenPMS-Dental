@@ -1179,7 +1179,7 @@ namespace OpenPmsDental{
 					#endregion Sec. Provider
 					#region SS#
 					case "SS#":
-						if(PrefC.GetBool(PrefName.PatientSSNMasked)) {
+						if(Patients.IsSsnHidden()) {
 							row.Cells.Add(Patients.SSNFormatHelper(_patient.SSN,true));
 							row.Tag="SS#";//Used later to tell if we're right clicking on the SSN row
 							break;

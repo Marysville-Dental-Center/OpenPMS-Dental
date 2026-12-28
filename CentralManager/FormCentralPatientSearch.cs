@@ -157,7 +157,7 @@ namespace CentralManager {
 								row.Cells.Add(_dataSetPats.Tables[i].Rows[j]["FName"].ToString());
 								break;
 							case "SSN":
-								row.Cells.Add(_dataSetPats.Tables[i].Rows[j]["SSN"].ToString());
+								row.Cells.Add(Patients.GetSsnShown(_dataSetPats.Tables[i].Rows[j]["SSN"].ToString()));
 								break;
 							case "PatStatus":
 								row.Cells.Add(_dataSetPats.Tables[i].Rows[j]["PatStatus"].ToString());
@@ -199,7 +199,7 @@ namespace CentralManager {
 								row.Cells.Add(_dataSetPats.Tables[i].Rows[j]["PriProv"].ToString());
 								break;
 							case "Birthdate":
-								row.Cells.Add(_dataSetPats.Tables[i].Rows[j]["Birthdate"].ToString());
+								row.Cells.Add(Patients.GetBirthdateShown(PIn.Date(_dataSetPats.Tables[i].Rows[j]["Birthdate"].ToString())));
 								break;
 							case "Site":
 								row.Cells.Add(_dataSetPats.Tables[i].Rows[j]["site"].ToString());

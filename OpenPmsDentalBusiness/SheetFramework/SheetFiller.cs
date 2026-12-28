@@ -173,6 +173,9 @@ namespace OpenPmsDentalBusiness {
 				aptNum=PIn.Long(sheetParameterAptNum.ParamValue.ToString(),hasExceptions:false);
 			}
 			List<StaticTextReplacement> listStaticTextReplacements=GetStaticTextReplacements(listEnumStaticTextFields,patient,family,staticTextData,staticTextFieldDependency,aptNum,sheet.SheetType);
+			if(sheet.SheetType==SheetTypeEnum.PatientDashboardWidget) {
+				HideForScreen(listStaticTextReplacements);
+			}
 			ReplaceStaticTextFieldsInSheet(listStaticTextReplacements,sheet,patient,family);
 			FillPatientImages(sheet,patient,staticTextData);
 			Plugins.HookAddCode(null,"SheetFiller.FillFields_end",sheet,stmt,patient);
@@ -1230,6 +1233,25 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>Takes a list of replacements and actually performs the replacement within all the Sheet fields.</summary>
+		///<summary>PII-MASK: a dashboard is a screen, so it shows birth dates and the Social Security number as every screen does. Any other sheet is paper.</summary>
+		private static void HideForScreen(List<StaticTextReplacement> listStaticTextReplacements) {
+			bool isBirthdateHidden=Patients.IsBirthdateHidden();
+			for(int i=0;i<listStaticTextReplacements.Count;i++) {
+				switch(listStaticTextReplacements[i].StaticTextField) {
+					case EnumStaticTextField.Birthdate:
+					case EnumStaticTextField.insSubBirthDate:
+					case EnumStaticTextField.ins2SubBirthDate:
+						if(isBirthdateHidden) {
+							listStaticTextReplacements[i].NewValue=AuditTrailText.MaskDigits(listStaticTextReplacements[i].NewValue??"");
+						}
+						break;
+					case EnumStaticTextField.SSN:
+						listStaticTextReplacements[i].NewValue=Patients.GetSsnShown(listStaticTextReplacements[i].NewValue);
+						break;
+				}
+			}
+		}
+
 		private static void ReplaceStaticTextFieldsInSheet(List<StaticTextReplacement> listStaticTextReplacements,Sheet sheet,Patient patient,Family family){
 			for(int f=0;f<sheet.SheetFields.Count;f++){
 				if(sheet.SheetFields[f].FieldType!=SheetFieldType.StaticText) {

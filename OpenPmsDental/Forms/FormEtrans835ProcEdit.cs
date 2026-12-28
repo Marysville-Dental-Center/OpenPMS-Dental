@@ -46,7 +46,7 @@ namespace OpenPmsDental {
 		}
 
 		private void FillHeader() {
-			Text="Procedure Paid - Patient: "+_hx835_Proc.ClaimPaid.PatientName;
+			Text="Procedure Paid - Patient: "+_hx835_Proc.ClaimPaid.PatientName.GetShown();
 			textProcAdjudicated.Text=_hx835_Proc.ProcCodeAdjudicated;
 			if(ProcedureCodes.IsValidCode(_hx835_Proc.ProcCodeAdjudicated)) {
 				textProcAdjudicated.Text=_hx835_Proc.ProcCodeAdjudicated+" - "+ProcedureCodes.GetProcCode(_hx835_Proc.ProcCodeAdjudicated).AbbrDesc;

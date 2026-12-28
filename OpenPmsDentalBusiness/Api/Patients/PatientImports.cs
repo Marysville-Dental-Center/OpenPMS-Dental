@@ -155,6 +155,19 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 			FamilyModule,
 			ChartModule,
 			PatientSelect,
+			AppointmentEdit,
+			InsVerificationList,
+			FormImport,
+			OutstandingInsClaims,
+			AdvertisingPatientList,
+			MedLabEdit,
+			Infobutton,
+			ScreeningEdit,
+			CloneAdd,
+			ReferralEdit,
+			PatientEmailShared,
+			PatientStatusTool,
+			EhrPatientList,
 		}
 
 		///<summary>The Audit Trail's line when staff ask to see a masked Social Security number (else birth date). It is written before the number is shown: throws

@@ -16,6 +16,7 @@ using System.Net;
 
 namespace OpenPmsDental {
 	public partial class FormInfobutton:FormODBase {
+		private readonly PatientFieldBox _patientFieldBoxBirth;
 		public Patient PatientCur;
 		///<summary>Usually filled from within the form by using Patcur.PriProv</summary>
 		public Provider ProviderCur;
@@ -44,6 +45,7 @@ namespace OpenPmsDental {
 			}
 			InitializeComponent();
 			InitializeLayoutManager();
+			_patientFieldBoxBirth=new PatientFieldBox(textPatBirth);
 			Lan.F(this);
 		}
 
@@ -86,9 +88,7 @@ namespace OpenPmsDental {
 			//Fill Patient-------------------------------------------------------------------------------------------------------------------
 			if(PatientCur!=null) {
 				textPatName.Text=PatientCur.GetNameFL();
-				if(PatientCur.Birthdate!=DateTime.MinValue) {
-					textPatBirth.Text=PatientCur.Birthdate.ToShortDateString();
-				}
+				_patientFieldBoxBirth.Set(PatientFieldShown.Birthdate(PatientCur.PatNum,PatientCur.Birthdate,OpenPmsDentalBusiness.Api.PatientsArea.PatientImports.FieldViewPlace.Infobutton));
 				comboPatLang.SelectedIndex=comboPatLang.Items.IndexOf(System.Globalization.CultureInfo.CurrentCulture.DisplayName);
 				switch(PatientCur.Gender) {
 					case PatientGender.Female:
@@ -179,7 +179,9 @@ namespace OpenPmsDental {
 			}
 			else {
 				try {
-					PatientCur.Birthdate=PIn.Date(textPatBirth.Text);
+					if(!_patientFieldBoxBirth.IsHidden) {//else the patient's own date stays
+						PatientCur.Birthdate=PIn.Date(textPatBirth.Text);
+					}
 				}
 				catch {
 

@@ -143,7 +143,7 @@ namespace OpenPmsDental {
 					ODEvent.Fire(ODEventType.ProgressBar,Lan.g(this,"Filling grid rows ")+(i+1)+"/"+eraDataFiltered.ListEtrans.Count);
 					Etrans835 etrans835=eraDataFiltered.ListEtrans835s[i];
 					GridRow row=new GridRow();
-					row.Cells.Add(etrans835.PatientName);
+					row.Cells.Add(Hx835_Name.GetTextShown(etrans835.PatientName));
 					row.Cells.Add(etrans835.PayerName);
 					if(showStatusAndClinics) {
 						string status=Lan.g(this,etrans835.Status.GetDescription());

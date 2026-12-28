@@ -159,9 +159,13 @@ namespace OpenPmsDental {
 			listPatientSelect.Items.Add("HmPhone");
 			listPatientSelect.Items.Add("WkPhone");
 			listPatientSelect.Items.Add("WirelessPhone");
-			listPatientSelect.Items.Add("Birthdate");
+			if(RawReportFields.IsOffered("Birthdate")) {//PII-MASK
+				listPatientSelect.Items.Add("Birthdate");
+			}
 			listPatientSelect.Items.Add("Email");
-			listPatientSelect.Items.Add("SSN");
+			if(RawReportFields.IsOffered("SSN")) {//PII-MASK
+				listPatientSelect.Items.Add("SSN");
+			}
 			listPatientSelect.Items.Add("Gender");
 			listPatientSelect.Items.Add("PatStatus");
 			listPatientSelect.Items.Add("Position");
@@ -250,7 +254,9 @@ namespace OpenPmsDental {
 			listReferredToSelect.Items.Add("PatNum");
 			listReferredToSelect.Items.Add("ReferralNum");
 			listReferredToSelect.Items.Add("Specialty");
-			listReferredToSelect.Items.Add("SSN");
+			if(RawReportFields.IsOffered("SSN")) {//PII-MASK
+				listReferredToSelect.Items.Add("SSN");
+			}
 			listReferredToSelect.Items.Add("UsingTIN");
 			listReferredToSelect.Items.Add("Note");
 			SQLselect="";
@@ -258,7 +264,9 @@ namespace OpenPmsDental {
 
 		private void FillFilterDropList() {
 			for(int i = 0;i<_listPatFilter.Count;i++) {
-				DropListFilter.Items.Add(_listPatFilter[i]);
+				if(RawReportFields.IsOffered(_listPatFilter[i])) {//PII-MASK
+					DropListFilter.Items.Add(_listPatFilter[i]);
+				}
 			}
 		}
 
@@ -809,11 +817,11 @@ namespace OpenPmsDental {
 			#region Age
 			else if(DropListFilter.SelectedItem.ToString()=="Age") {
 				if(listConditions.SelectedIndex==0) {
-					listPrerequisites.Items.Add($"IF(patient.Birthdate > DATE('0001-01-01'),TIMESTAMPDIFF(YEAR, patient.Birthdate,CURDATE()) LIKE '%{Convert.ToInt32(TextValidAge.Text)}%' ,false)");
+					listPrerequisites.Items.Add($"{RawReportFields.SQL_AGE}LIKE '%{Convert.ToInt32(TextValidAge.Text)}%' ,false)");
 				}
 				else {
 
-					listPrerequisites.Items.Add($"IF(patient.Birthdate > DATE('0001-01-01'),TIMESTAMPDIFF(YEAR, patient.Birthdate,CURDATE()) {listConditions.SelectedItem} {Convert.ToInt32(TextValidAge.Text)} ,false)");
+					listPrerequisites.Items.Add($"{RawReportFields.SQL_AGE}{listConditions.SelectedItem} {Convert.ToInt32(TextValidAge.Text)} ,false)");
 				}
 			}
 			#endregion Age
@@ -1163,6 +1171,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butOK_Click(object sender,System.EventArgs e) {
+			if(!RawReportFields.IsAllowed(TextSQL.Text)) {//PII-MASK
+				return;
+			}
 			FormUserQuery2=new FormUserQuery(TextSQL.Text, submitQueryOnLoad: true);
 			FormUserQuery2.textTitle.Text="Patients Raw Report";
 			FormUserQuery2.ShowDialog();

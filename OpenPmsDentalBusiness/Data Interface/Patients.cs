@@ -779,20 +779,29 @@ namespace OpenPmsDentalBusiness {
 			return strDataUpdated;
 		}
 
-		///<summary>A line for each field that changed: "Address changed from 'x' to 'y'", without the quotes.</summary>
+		///<summary>A line for each field that changed: "Address changed from 'x' to 'y'", without the quotes. Only shown, never stored: birth dates and numbers are masked as on every screen.</summary>
 		private static string GetDemographicChangesText(PatientCloneDemographicChanges patientCloneDemoChanges) {
 			string strDataUpdated="";
 			string strChngFrom=" "+Lans.g("ContrFamily","changed from")+" ";
 			string strChngTo=" "+Lans.g("ContrFamily","to")+" ";
 			string strBlank=Lans.g("ContrFamily","blank");
 			foreach(PatientCloneField patientCloneField in patientCloneDemoChanges.ListFieldsUpdated) {
+				string valueOld=GetCloneValueShown(patientCloneField.FieldName,patientCloneField.OldValue);
+				string valueNew=GetCloneValueShown(patientCloneField.FieldName,patientCloneField.NewValue);
 				strDataUpdated+=Lans.g("ContrFamily",patientCloneField.FieldName)+strChngFrom;
-				strDataUpdated+=(string.IsNullOrEmpty(patientCloneField.OldValue)) ? strBlank : patientCloneField.OldValue;
+				strDataUpdated+=(string.IsNullOrEmpty(valueOld)) ? strBlank : valueOld;
 				strDataUpdated+=strChngTo;
-				strDataUpdated+=(string.IsNullOrEmpty(patientCloneField.NewValue)) ? strBlank : patientCloneField.NewValue;
+				strDataUpdated+=(string.IsNullOrEmpty(valueNew)) ? strBlank : valueNew;
 				strDataUpdated+="\r\n";
 			}
 			return strDataUpdated;
+		}
+
+		private static string GetCloneValueShown(string fieldName,string value) {
+			if(fieldName=="Birthdate") {
+				return GetBirthdateShown(PIn.Date(value));
+			}
+			return fieldName=="SSN" ? GetSsnShown(value) : value;
 		}
 
 		///<summary>The clone gets the patient's coverage, with its estimates; returns what changed.</summary>

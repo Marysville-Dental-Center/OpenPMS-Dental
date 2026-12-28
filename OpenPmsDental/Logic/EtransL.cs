@@ -374,7 +374,7 @@ namespace OpenPmsDental {
 				if(listClaims.Exists(x => x.ClaimNum==0)) {//There is a claim that could not be found in the DB. Must consider Hx835_Claims.PatientName lengths.
 					maxX835NameLength=listClaims
 					.Where(x => x.ClaimNum==0)
-					.Max(x => ((Hx835_Claim)x.TagOD).PatientName.ToString().Length);
+					.Max(x => ((Hx835_Claim)x.TagOD).PatientName.GetShown().Length);
 				}
 				int maxColumnLength=Math.Max(maxNamesLength,maxX835NameLength);
 				#endregion
@@ -388,7 +388,7 @@ namespace OpenPmsDental {
 					if(listClaims[i].ClaimNum==0) {//Current claim was not found in DB and was not detached, so we will use the Hx835_Claim object to get name.
 						Hx835_Claim hx835_Claim=(Hx835_Claim)listClaims[i].TagOD;
 						msg+="".PadRight(patNumColumnLength)+"\t"//Blank PatNum because unknown.
-							+hx835_Claim.PatientName.ToString().PadRight(maxColumnLength)+"\t"
+							+hx835_Claim.PatientName.GetShown().PadRight(maxColumnLength)+"\t"
 							+hx835_Claim.DateServiceStart.ToShortDateString()+"\t"
 							+POut.Decimal(hx835_Claim.ClaimFee)+"\r\n";
 						continue;

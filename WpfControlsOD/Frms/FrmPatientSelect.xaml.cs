@@ -640,7 +640,7 @@ namespace OpenPmsDental {
 							row.Cells.Add(_tablePats.Rows[i]["age"].ToString());
 							break;
 						case "SSN":
-							row.Cells.Add(Patients.SSNFormatHelper(_tablePats.Rows[i]["SSN"].ToString(),PrefC.GetBool(PrefName.PatientSSNMasked)));
+							row.Cells.Add(Patients.SSNFormatHelper(_tablePats.Rows[i]["SSN"].ToString(),Patients.IsSsnHidden()));
 							break;
 						case "Hm Phone":
 							row.Cells.Add(_tablePats.Rows[i]["HmPhone"].ToString());

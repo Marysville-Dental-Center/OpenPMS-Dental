@@ -34,6 +34,8 @@ namespace OpenPmsDental {
 		///<summary>Used to keep an in memory list of referral type commlogs. Only used when the referral IsNew.</summary>
 		private List<Commlog> _listCommlogIsNews=new List<Commlog>();
 		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
+		///<summary>PII-MASK: a patient's number as the window shows it; null for a referral that is not a patient. What is saved is ReferralCur's, never the mask.</summary>
+		private PatientFieldShown _patientFieldShownSsn;
 
 		///<summary></summary>
 		public FrmReferralEdit(Referral referral){
@@ -157,6 +159,11 @@ namespace OpenPmsDental {
 			//25.4: 10-digit values are shown in the office phone format, anything else as stored.
 			textPhone.Text=ReferralPhones.GetDisplay(ReferralCur.Telephone);
 			textSSN.Text=ReferralCur.SSN;
+			if(_isPatient) {
+				_patientFieldShownSsn=PatientFieldShown.Ssn(ReferralCur.PatNum,ReferralCur.SSN,OpenPmsDentalBusiness.Api.PatientsArea.PatientImports.FieldViewPlace.ReferralEdit);
+				textSSN.Text=_patientFieldShownSsn.Text;
+				butViewSSN.Visible=_patientFieldShownSsn.CanView;
+			}
 			if(ReferralCur.UsingTIN){ 
 				radioTIN.Checked=true;
 				radioSSN.Checked=false;
@@ -229,6 +236,14 @@ namespace OpenPmsDental {
 				gridComm.Title+=" - "+Lang.g(this,"Not authorized");//else an empty list would say that there are none
 			}
 			FillCommlogGrid();
+		}
+
+		private void butViewSSN_Click(object sender,EventArgs e) {
+			if(!SetupListsL.TrySave(_patientFieldShownSsn.View)) {
+				return;//its line in the Audit Trail was not written: it stays masked
+			}
+			textSSN.Text=_patientFieldShownSsn.Text;
+			butViewSSN.Visible=false;
 		}
 
 		private void radioSSN_Click(object sender, System.EventArgs e) {
@@ -394,7 +409,7 @@ namespace OpenPmsDental {
 			if(!IsNew && !Security.IsAuthorized(EnumPermType.ReferralEdit)) {//User may have add permissions but may not have access to edit.
 				return;
 			}
-			string ssn=Referrals.GetSsnToStore(textSSN.Text);
+			string ssn=_isPatient ? ReferralCur.SSN : Referrals.GetSsnToStore(textSSN.Text);//a patient's is read-only here, and may be shown masked
 			if(_textLimits.IsTooLong() || TextLimits.IsTooLong<Referral>(ssn,nameof(Referral.SSN),groupSSN.Text)) {
 				return;
 			}

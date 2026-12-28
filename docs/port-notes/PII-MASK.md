@@ -1,0 +1,26 @@
+# Port note: PII-MASK, birth dates and Social Security numbers masked on every screen
+
+Design: [private-fields-on-screens.md](../specs/private-fields-on-screens.md) (the rule, the places, how it is built). Open Dental masks them in Edit Patient, the Family module, the Chart and Select Patient only; the owner decided on every screen
+(2026-12-27, [decisions](../decisions/owner-questions.md)).
+
+## Condition of the release
+
+**The OpenPMS API the release is pinned to must accept the 13 new places** in the `Place` of `logPatientFieldView` and `showPatientField`: `AppointmentEdit`, `InsVerificationList`, `FormImport`, `OutstandingInsClaims`, `AdvertisingPatientList`, `MedLabEdit`,
+`Infobutton`, `ScreeningEdit`, `CloneAdd`, `ReferralEdit`, `PatientEmailShared`, `PatientStatusTool`, `EhrPatientList`. With an API that does not, View on those screens is refused wherever patients are saved through the API, and the value stays masked. It is
+deployed before the program, as always.
+
+## Differences from Open Dental
+
+- The Social Security number in the family's list and in Select Patient follows the right as well as the preference.
+- The Infobutton window read its birth date box back into the patient it was opened for; a masked box is not read.
+- An Audit Trail entry is masked by the right alone. The preference masks a value that has a View beside it, and the Audit Trail has none.
+- The subscriber's number and the box in Edit Screening of an anonymous child: the first is a patient's and masked, the second is nobody's and shown.
+- An electronic EOB names a person with an identification; with the qualifier 34 it is a Social Security number, masked for everybody. The stored list (`etrans835.PatientName`) keeps it, and it is masked where it is shown.
+- A message or a report as its text is masked by the right alone and never withheld: X12, HL7 and a collection agency's message by their fields, everything else by pattern, because whoever sends claims must be able to read why one was refused
+  ([section 2a](../specs/private-fields-on-screens.md#2a-the-text-of-a-message-or-a-report)).
+- The reports whose fields staff choose (Patients - Raw, Referrals - Raw, those of the Recall and Confirmation lists) offer no column and no condition on a field the user may not see, and refuse to run one that comes about otherwise.
+- Central Manager has no View: a look would be written to the Audit Trail of the wrong database.
+
+## Tests
+
+`tests/BPROCTests/PrivateFieldsDbTests.cs`; the pictures `PrivateFieldsGallery.cs` (`OPMS_PRIVATE_FIELDS_GALLERY`).

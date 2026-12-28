@@ -33,6 +33,7 @@ namespace OpenPmsDentalBusiness {
 				inssub.SubscriberID SubID,"
 				+DbHelper.Concat("sub.LName","', '","sub.FName")+@" SubName, 
 				sub.Birthdate SubDOB,				
+				sub.PatNum SubPatNum,
 				patient.FName PatFName, 
 				patient.LName PatLName, 
 				patient.MiddleI PatMiddleI, 
@@ -190,6 +191,8 @@ namespace OpenPmsDentalBusiness {
 			public string GroupName;
 			public string SubName;
 			public DateTime SubDOB;
+			///<summary>The subscriber, whose birth date SubDOB is.</summary>
+			public long SubPatNum;
 			public string SubID;
 			public DateTime PatDOB; 
 			public long CustomTrackingDefNum;
@@ -220,6 +223,7 @@ namespace OpenPmsDentalBusiness {
 				GroupName=PIn.String(rowCur["GroupName"].ToString());
 				SubName=PIn.String(rowCur["SubName"].ToString());
 				SubDOB=PIn.DateT(rowCur["SubDOB"].ToString());
+				SubPatNum=PIn.Long(rowCur["SubPatNum"].ToString());
 				SubID=PIn.String(rowCur["SubID"].ToString());
 				CustomTrackingDefNum=PIn.Long(rowCur["CustomTrackingDefNum"].ToString());
 				UserNum=PIn.Long(rowCur["UserNum"].ToString());

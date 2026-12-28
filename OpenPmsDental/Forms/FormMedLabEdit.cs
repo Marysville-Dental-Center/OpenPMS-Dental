@@ -13,6 +13,7 @@ using OpenPmsDentalBusiness.HL7;
 
 namespace OpenPmsDental {
 	public partial class FormMedLabEdit:FormODBase {
+		private readonly PatientFieldBox _patientFieldBoxBirthdate;
 		///<summary>Passed in, or set here if selecting a new patient for medlab. Can be null.</summary>
 		public Patient PatCur;
 		///<summary>List of all MedLabs linked to this patient and specimen. Passed in from calling class, or set here if newly attached to patient.</summary>
@@ -28,6 +29,7 @@ namespace OpenPmsDental {
 		public FormMedLabEdit() {
 			InitializeComponent();
 			InitializeLayoutManager();
+			_patientFieldBoxBirthdate=new PatientFieldBox(textBirthdate);
 			Lan.F(this);
 		}
 
@@ -310,7 +312,7 @@ namespace OpenPmsDental {
 				textPatFName.Text="";
 				textPatMiddleI.Text="";
 				textPatSSN.Text="";
-				textBirthdate.Text="";
+				_patientFieldBoxBirthdate.Set(null);
 				textGender.Text="";
 				return;
 			}
@@ -319,10 +321,7 @@ namespace OpenPmsDental {
 			textPatFName.Text=PatCur.FName;
 			textPatMiddleI.Text=PatCur.MiddleI;
 			textPatSSN.Text="****-**-"+PatCur.SSN.PadLeft(4,' ').Substring(PatCur.SSN.PadLeft(4,' ').Length-4,4);//mask all but the last 4 digits. Ex: ****-**-1234
-			textBirthdate.Text=PatCur.Birthdate.ToShortDateString();
-			if(PatCur.Birthdate.Year < 1880) {
-				textBirthdate.Text="";
-			}
+			_patientFieldBoxBirthdate.Set(PatientFieldShown.Birthdate(PatCur.PatNum,PatCur.Birthdate,OpenPmsDentalBusiness.Api.PatientsArea.PatientImports.FieldViewPlace.MedLabEdit));
 			textGender.Text=Lan.g("enumPatientGender",PatCur.Gender.ToString());
 		}
 

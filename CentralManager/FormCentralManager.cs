@@ -766,7 +766,7 @@ namespace CentralManager {
 							gridRow.Cells.Add(table.Rows[i]["FName"].ToString());
 							break;
 						case "SSN":
-							gridRow.Cells.Add(table.Rows[i]["SSN"].ToString());
+							gridRow.Cells.Add(Patients.GetSsnShown(table.Rows[i]["SSN"].ToString()));
 							break;
 						case "PatStatus":
 							gridRow.Cells.Add(table.Rows[i]["PatStatus"].ToString());
@@ -808,7 +808,7 @@ namespace CentralManager {
 							gridRow.Cells.Add(table.Rows[i]["PriProv"].ToString());
 							break;
 						case "Birthdate":
-							gridRow.Cells.Add(table.Rows[i]["Birthdate"].ToString());
+							gridRow.Cells.Add(Patients.GetBirthdateShown(PIn.Date(table.Rows[i]["Birthdate"].ToString())));
 							break;
 						case "Site":
 							gridRow.Cells.Add(table.Rows[i]["site"].ToString());

@@ -242,7 +242,7 @@ namespace OpenPmsDental {
 			textSelectedFieldDetails.Clear();
 			textRawMsg.SelectionChanged-=textRawMsg_SelectionChanged;
 			textRawMsg.Clear();
-			textRawMsg.Text=_tsiTransLog.RawMsgText;
+			textRawMsg.Text=MessageTextShown.GetPlacementShown(_tsiTransLog.RawMsgText);//PII-MASK
 			if(_tsiTransLog.TransType!=TsiTransType.None) {
 				textRawMsg.SelectionChanged+=textRawMsg_SelectionChanged;
 			}

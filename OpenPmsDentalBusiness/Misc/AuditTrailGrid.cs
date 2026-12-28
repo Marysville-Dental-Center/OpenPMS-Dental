@@ -58,7 +58,7 @@ namespace OpenPmsDentalBusiness {
 			row.Cells.Add(userName);
 			row.Cells.Add(GetPermissionText(securityLog.PermType));
 			row.Cells.Add(securityLog.CompName);
-			string logText=securityLog.LogText;
+			string logText=AuditTrailText.GetShown(securityLog);
 			if(securityLog.PermType==EnumPermType.UserQuery) {
 				row.Cells.Add(StringTools.Truncate(logText,USER_QUERY_CHARS,hasElipsis:true));
 			}

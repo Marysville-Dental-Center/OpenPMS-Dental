@@ -18,6 +18,7 @@ namespace OpenPmsDental {
 			InitializeComponent();
 			FormAdvertisingType=advertisingType;
 			InitializeLayoutManager();
+			PatientFieldView.AddToGrid(gridMain);
 			Lan.F(this);
 		}
 
@@ -123,7 +124,8 @@ namespace OpenPmsDental {
 				gridRow=new GridRow();
 				gridRow.Cells.Add(""); //Check for selected patients
 				gridRow.Cells.Add(patientInfo.Name);//Patient Name
-				gridRow.Cells.Add(patientInfo.Birthdate.ToShortDateString());//Patient birthdate
+				gridRow.Cells.Add(new GridCellPatientField(PatientFieldShown.Birthdate(patientInfo.PatNum,patientInfo.Birthdate,
+					OpenPmsDentalBusiness.Api.PatientsArea.PatientImports.FieldViewPlace.AdvertisingPatientList)));//Patient birthdate
 				gridRow.Cells.Add(patientInfo.Email);//Patient Email
 				gridRow.Cells.Add(patientInfo.Address);//Patient Address
 				gridRow.Cells.Add(patientInfo.Address2);//Patient Address2

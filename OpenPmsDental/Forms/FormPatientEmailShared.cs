@@ -23,6 +23,7 @@ namespace OpenPmsDental {
 		public FormPatientEmailShared(List<PatientEmailShared> listShared,bool isUpgrade) {
 			InitializeComponent();
 			InitializeLayoutManager();
+			PatientFieldView.AddToGrid(gridMain);
 			Lan.F(this);
 			_listShared=listShared;
 			_isUpgrade=isUpgrade;
@@ -50,7 +51,8 @@ namespace OpenPmsDental {
 				gridRow.Cells.Add(patientEmailShared.LName);
 				gridRow.Cells.Add(patientEmailShared.FName);
 				gridRow.Cells.Add(Lan.g("enumPatientStatus",patientEmailShared.PatStatus.ToString()));
-				gridRow.Cells.Add(patientEmailShared.Birthdate.Year<1880 ? "" : patientEmailShared.Birthdate.ToShortDateString());
+				gridRow.Cells.Add(new GridCellPatientField(PatientFieldShown.Birthdate(patientEmailShared.PatNum,patientEmailShared.Birthdate,
+					OpenPmsDentalBusiness.Api.PatientsArea.PatientImports.FieldViewPlace.PatientEmailShared)));
 				gridRow.Tag=patientEmailShared;
 				gridMain.ListGridRows.Add(gridRow);
 			}
@@ -80,7 +82,7 @@ namespace OpenPmsDental {
 				_isHeadingPrinted=true;
 				_heightHeading=yPos;
 			}
-			yPos=gridMain.PrintPage(g,_pagesPrinted,rectangle,_heightHeading);
+			yPos=PatientFieldView.PrintPage(gridMain,() => gridMain.PrintPage(g,_pagesPrinted,rectangle,_heightHeading));
 			_pagesPrinted++;
 			e.HasMorePages=(yPos==-1);
 		}

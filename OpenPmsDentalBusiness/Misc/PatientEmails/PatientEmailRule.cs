@@ -68,9 +68,13 @@ namespace OpenPmsDentalBusiness {
 			return ArrayStatusesExempt.Contains(patientStatus);
 		}
 
-		///<summary>The rule's one message: who already has the address, by name and birth date (NAMES: never the internal number).</summary>
+		///<summary>The rule's one message: who already has the address, by name and birth date (NAMES: never the internal number), the birth date only where this user may see it.</summary>
 		public static string GetMessage(string lName,string fName,DateTime birthdate) {
-			string born=birthdate.Year>1880 ? ", "+Lans.g("Patients","born")+" "+birthdate.ToShortDateString() : "";
+			return GetMessage(lName,fName,birthdate,Patients.IsBirthdateHidden());
+		}
+
+		public static string GetMessage(string lName,string fName,DateTime birthdate,bool isBirthdateHidden) {
+			string born=birthdate.Year>1880 && !isBirthdateHidden ? ", "+Lans.g("Patients","born")+" "+birthdate.ToShortDateString() : "";
 			return Lans.g("Patients","This e-mail address is already on another patient's chart:")+" "+lName+", "+fName+born+". "
 				+Lans.g("Patients","Each patient must have a different e-mail address, or none (Non-patient, Archived and Deleted charts are exempt).");
 		}

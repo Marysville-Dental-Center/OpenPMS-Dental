@@ -252,7 +252,7 @@ namespace OpenPmsDental {
 			this.textBirthdate.Location = new System.Drawing.Point(111, 116);
 			this.textBirthdate.Multiline = true;
 			this.textBirthdate.Name = "textBirthdate";
-			this.textBirthdate.Size = new System.Drawing.Size(80, 23);
+			this.textBirthdate.Size = new System.Drawing.Size(113, 23);
 			this.textBirthdate.TabIndex = 8;
 			this.textBirthdate.Validating += new System.ComponentModel.CancelEventHandler(this.textBirthdate_Validating);
 			// 

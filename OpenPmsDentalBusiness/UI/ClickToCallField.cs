@@ -123,16 +123,21 @@ namespace OpenPmsDental.UI {
 		}
 
 		private void SetRightMargin(int widthPixels) {
-			if(!_textBox.IsHandleCreated) {
+			SetRightMargin(_textBox,widthPixels);
+		}
+
+		///<summary>Keeps this much of the box's right end free of text, for a button inside the box.</summary>
+		public static void SetRightMargin(TextBox textBox,int widthPixels) {
+			if(!textBox.IsHandleCreated) {
 				return;
 			}
-			int margins=(int)SendMessage(_textBox.Handle,EM_GETMARGINS,IntPtr.Zero,IntPtr.Zero);
+			int margins=(int)SendMessage(textBox.Handle,EM_GETMARGINS,IntPtr.Zero,IntPtr.Zero);
 			int right=(margins>>16)&0xFFFF;
 			if(right==widthPixels) {
 				return;
 			}
-			SendMessage(_textBox.Handle,EM_SETMARGINS,new IntPtr(EC_RIGHTMARGIN),new IntPtr(widthPixels<<16));
-			_textBox.Invalidate();
+			SendMessage(textBox.Handle,EM_SETMARGINS,new IntPtr(EC_RIGHTMARGIN),new IntPtr(widthPixels<<16));
+			textBox.Invalidate();
 		}
 
 		#region Event handlers

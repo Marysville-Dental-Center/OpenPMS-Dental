@@ -341,12 +341,12 @@ namespace OpenPmsDental {
 		}
 
 		private void butShowRequest_Click(object sender,EventArgs e) {
-			using MsgBoxCopyPaste msgBoxCopyPaste=new MsgBoxCopyPaste(_msgText);
+			using MsgBoxCopyPaste msgBoxCopyPaste=new MsgBoxCopyPaste(MessageTextShown.GetShown(_msgText,EtransCur)) { TextPrint=_msgText };
 			msgBoxCopyPaste.ShowDialog();
 		}
 
 		private void butShowResponse_Click(object sender,EventArgs e) {
-			using MsgBoxCopyPaste msgBoxCopyPaste=new MsgBoxCopyPaste(_msgTextAck);
+			using MsgBoxCopyPaste msgBoxCopyPaste=new MsgBoxCopyPaste(MessageTextShown.GetShown(_msgTextAck,EtransCur)) { TextPrint=_msgTextAck };
 			msgBoxCopyPaste.ShowDialog();
 		}
 

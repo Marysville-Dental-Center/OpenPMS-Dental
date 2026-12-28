@@ -291,7 +291,7 @@ namespace OpenPmsDental {
 		}
 
 		private void butRawMessage_Click(object sender,EventArgs e) {
-			MsgBoxCopyPaste msgBoxCopyPaste=new MsgBoxCopyPaste(MessageText835);
+			MsgBoxCopyPaste msgBoxCopyPaste=new MsgBoxCopyPaste(MessageTextShown.GetShown(MessageText835)) { TextPrint=MessageText835 };
 			msgBoxCopyPaste.Show(this);//This window is just used to display information.
 		}
 

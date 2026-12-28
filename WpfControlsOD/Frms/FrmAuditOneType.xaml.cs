@@ -95,7 +95,7 @@ namespace OpenPmsDental {
 					row.Cells.Add(userod.UserName);
 				}
 				row.Cells.Add(securityLogArray[i].PermType.ToString());
-				row.Cells.Add(securityLogArray[i].LogText);
+				row.Cells.Add(AuditTrailText.GetShown(securityLogArray[i]));
 				grid.ListGridRows.Add(row);
 			}
 			grid.EndUpdate();

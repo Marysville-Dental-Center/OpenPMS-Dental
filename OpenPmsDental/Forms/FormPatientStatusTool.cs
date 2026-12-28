@@ -20,6 +20,7 @@ namespace OpenPmsDental {
 		public FormPatientStatusTool() {
 			InitializeComponent();
 			InitializeLayoutManager();
+			UI.PatientFieldView.AddToGrid(gridMain);
 			Lan.F(this);
 		}
 
@@ -96,7 +97,8 @@ namespace OpenPmsDental {
 				row.Cells.Add(listPatients[i].LName);
 				row.Cells.Add(listPatients[i].FName);
 				row.Cells.Add(listPatients[i].MiddleI);
-				row.Cells.Add(listPatients[i].Birthdate.Year<1880 ?"": listPatients[i].Birthdate.ToShortDateString());
+				row.Cells.Add(new UI.GridCellPatientField(PatientFieldShown.Birthdate(listPatients[i].PatNum,listPatients[i].Birthdate,
+					OpenPmsDentalBusiness.Api.PatientsArea.PatientImports.FieldViewPlace.PatientStatusTool)));
 				if(PrefC.HasClinicsEnabled) {
 					row.Cells.Add(Clinics.GetAbbr(listPatients[i].ClinicNum));
 				}

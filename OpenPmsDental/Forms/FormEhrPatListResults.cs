@@ -21,6 +21,7 @@ namespace OpenPmsDental {
 		public FormEhrPatListResults(List<EhrPatListElement> ElementList) {
 			InitializeComponent();
 			InitializeLayoutManager();
+			PatientFieldView.AddToGrid(gridMain);
 			elementList=ElementList;
 		}
 
@@ -99,7 +100,8 @@ namespace OpenPmsDental {
 							row.Cells.Add(table.Rows[i][j+3].ToString());
 							break;
 						case EhrRestrictionType.Birthdate:
-							row.Cells.Add(table.Rows[i][j+3].ToString().Replace(" 12:00:00 AM",""));
+							row.Cells.Add(new GridCellPatientField(PatientFieldShown.Birthdate(PIn.Long(table.Rows[i]["PatNum"].ToString()),PIn.Date(table.Rows[i][j+3].ToString()),
+								OpenPmsDentalBusiness.Api.PatientsArea.PatientImports.FieldViewPlace.EhrPatientList)));
 							break;
 						case EhrRestrictionType.LabResult:
 							row.Cells.Add(table.Rows[i][j+3].ToString());//obsVal
@@ -255,7 +257,8 @@ namespace OpenPmsDental {
 				//headingPrintH=yPos;
 			}
 			#endregion
-			yPos=gridMain.PrintPage(g,pagesPrinted,bounds,yPos);
+			int yPosTop=yPos;
+			yPos=PatientFieldView.PrintPage(gridMain,() => gridMain.PrintPage(g,pagesPrinted,bounds,yPosTop));
 			pagesPrinted++;
 			if(yPos==-1) {
 				e.HasMorePages=true;

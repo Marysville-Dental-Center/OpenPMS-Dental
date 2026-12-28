@@ -403,12 +403,14 @@ namespace BPROCTests {
 			Sheet sheet=NewSheet(Input("SSN","xxx-xx-6789"),Input("Birthdate","xx/xx/xxxx"),Input("City","Newtown"));
 			sheet.SheetType=SheetTypeEnum.PatientForm;
 			EForm eForm=NewEForm(Typed("SSN","xxx-xx-6789"),Typed("Birthdate","xx/xx/xxxx"),Typed("City","Newtown"));
+			string ssnShown=Patients.GetSsnShown("123456789");//PII-MASK: the patient's own, as this user sees it on every screen
+			string birthdateShown=Patients.GetBirthdateShown(new DateTime(1980,2,10));
 			Import(isEForm ? eForm : null,isEForm ? null : sheet,(form,grid) => {
-				Assert.AreEqual("123456789 | xxx-xx-6789 | 123456789 | ",GetRow(grid,"123456789"));
-				Assert.AreEqual(birthdate+" | xx/xx/xxxx | "+birthdate+" | ",GetRow(grid,birthdate));
+				Assert.AreEqual(ssnShown+" | xxx-xx-6789 | "+ssnShown+" | ",GetRow(grid,ssnShown));
+				Assert.AreEqual(birthdateShown+" | xx/xx/xxxx | "+birthdateShown+" | ",GetRow(grid,birthdateShown));
 				if(isTicked) {
-					Click(form,grid,x => x.Cells[1].Text=="123456789");
-					Click(form,grid,x => x.Cells[1].Text==birthdate);
+					Click(form,grid,x => x.Cells[1].Text==ssnShown);
+					Click(form,grid,x => x.Cells[1].Text==birthdateShown);
 				}
 			});
 			Patient patient=Patients.GetPat(_patNum);

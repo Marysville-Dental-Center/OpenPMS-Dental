@@ -54,7 +54,9 @@ namespace OpenPmsDental{
       listSelect.Items.Add("Phone2");
 			listSelect.Items.Add("ReferralNum");
       listSelect.Items.Add("Specialty");
-      listSelect.Items.Add("SSN");
+			if(RawReportFields.IsOffered("SSN")) {//PII-MASK
+				listSelect.Items.Add("SSN");
+			}
       listSelect.Items.Add("ST");
       listSelect.Items.Add("Telephone");
       listSelect.Items.Add("Title");
@@ -86,7 +88,9 @@ namespace OpenPmsDental{
 
 		private void FillDropListFilter(){
 			for(int i=0;i<ALrefFilter.Count;i++){
-				DropListFilter.Items.Add((string)ALrefFilter[i]);
+				if(RawReportFields.IsOffered((string)ALrefFilter[i])) {//PII-MASK
+					DropListFilter.Items.Add((string)ALrefFilter[i]);
+				}
 			}
 		}
 
@@ -286,6 +290,9 @@ namespace OpenPmsDental{
 		}
 
 		private void butOK_Click(object sender, System.EventArgs e) {
+			if(!RawReportFields.IsAllowed(textSQL.Text)) {//PII-MASK
+				return;
+			}
 			ReportSimpleGrid report=new ReportSimpleGrid();
 			report.Query=textSQL.Text;
 			FormQuery2=new FormQuery(report);

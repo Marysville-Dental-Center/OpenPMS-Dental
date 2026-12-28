@@ -50,6 +50,11 @@ namespace OpenPmsDental.UI{
 		///<summary></summary>
 		public string Text { get; set; } = "";
 
+		///<summary>PII-MASK: the text for a file or paper, where nothing is masked. Text, but in a cell that is masked on the screen.</summary>
+		public virtual string TextFull {
+			get { return Text; }
+		}
+
 		///<summary>If YN.Unknown, then the row state is used for underline.  Otherwise, this overrides the row.</summary>
 		public YN Underline { get; set; } = YN.Unknown;
 

@@ -49,13 +49,17 @@ namespace OpenPmsDental {
 			listPatientSelect.Items.Add(Lan.g(this,"HmPhone"));
 			listPatientSelect.Items.Add(Lan.g(this,"WkPhone")); 
 			listPatientSelect.Items.Add(Lan.g(this,"WirelessPhone"));
-			listPatientSelect.Items.Add(Lan.g(this,"Birthdate"));
+			if(RawReportFields.IsOffered("Birthdate")) {//PII-MASK
+				listPatientSelect.Items.Add(Lan.g(this,"Birthdate"));
+			}
 			listPatientSelect.Items.Add(Lan.g(this,"RecallStatus"));
 			listPatientSelect.Items.Add(Lan.g(this,"DateDue"));
 			listPatientSelect.SetAll(true);
 			listPatientSelect2.Items.Add(Lan.g(this,"BillingType"));
 			listPatientSelect2.Items.Add(Lan.g(this,"CreditType"));
-			listPatientSelect2.Items.Add(Lan.g(this,"SSN"));
+			if(RawReportFields.IsOffered("SSN")) {//PII-MASK
+				listPatientSelect2.Items.Add(Lan.g(this,"SSN"));
+			}
 			listPatientSelect2.Items.Add(Lan.g(this,"ChartNumber"));
 			listPatientSelect2.Items.Add(Lan.g(this,"FeeSched"));
 			listPatientSelect2.Items.Add(Lan.g(this,"Position")); 
@@ -146,6 +150,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butOK_Click(object sender, System.EventArgs e) {
+			if(!RawReportFields.IsAllowed(SQLstatement)) {//PII-MASK
+				return;
+			}
 			ReportSimpleGrid report=new ReportSimpleGrid();
 			report.Query=SQLstatement;
 			using FormQuery FormQuery2=new FormQuery(report);

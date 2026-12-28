@@ -935,7 +935,7 @@ namespace OpenPmsDentalBusiness{
 				//Each iteration in this loop mimics attach creation from FormEtrans835Edit.gridClaimDetails_CellDoubleClick().
 				Claim claim=listMatchedClaims.FirstOrDefault(x => x.ClaimNum==x835.ListClaimsPaid[i].ClaimNum);
 				if(claim==null) {
-					automationResult.ListPatNamesWithoutClaimMatch.Add(x835.ListClaimsPaid[i].PatientName.ToString());
+					automationResult.ListPatNamesWithoutClaimMatch.Add(x835.ListClaimsPaid[i].PatientName.GetShown());//only for the message
 					continue;//Couldn't find a matching claim, so skip to the next 835 claim.
 				}
 				bool isAttachNeeded=(!x835.ListClaimsPaid[i].IsAttachedToClaim);

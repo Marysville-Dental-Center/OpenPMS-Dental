@@ -33,7 +33,7 @@ namespace OpenPmsDental {
 				textAptNum.Text=HL7MsgCur.AptNum.ToString();
 			}
 			textHL7Status.Text=HL7MsgCur.HL7Status.ToString();
-			textMsgTxt.Text=HL7MsgCur.MsgText;
+			textMsgTxt.Text=MessageTextShown.GetShown(HL7MsgCur.MsgText);//PII-MASK
 			textNote.Text=HL7MsgCur.Note;
 		}
 

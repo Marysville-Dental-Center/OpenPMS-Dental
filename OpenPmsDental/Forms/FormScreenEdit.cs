@@ -17,6 +17,7 @@ namespace OpenPmsDental{
 		public ScreenPat ScreenPatCur;
 		public bool IsDeleted;
 		private bool _isValid;
+		private readonly UI.PatientFieldBox _patientFieldBoxBirthdate;
 
 		///<summary></summary>
 		private OpenPmsDentalBusiness.Screen _screenOpened;
@@ -28,6 +29,7 @@ namespace OpenPmsDental{
 			//
 			InitializeComponent();
 			InitializeLayoutManager();
+			_patientFieldBoxBirthdate=new UI.PatientFieldBox(textBirthdate);
 			_textLimits.Set<Screen>(textComments,nameof(Screen.Comments));
 			Lan.F(this);
 		}
@@ -68,10 +70,13 @@ namespace OpenPmsDental{
 			SetCheckState(checkEarlyChildCaries,ScreenCur.EarlyChildCaries);
 			SetCheckState(checkExistingSealants,ScreenCur.ExistingSealants);
 			SetCheckState(checkMissingAllTeeth,ScreenCur.MissingAllTeeth);
-			if(ScreenCur.Birthdate.Year<1880) {
+			if(ScreenPatCur!=null) {
+				_patientFieldBoxBirthdate.Set(PatientFieldShown.Birthdate(ScreenPatCur.PatNum,ScreenCur.Birthdate,OpenPmsDentalBusiness.Api.PatientsArea.PatientImports.FieldViewPlace.ScreeningEdit));
+			}
+			else if(ScreenCur.Birthdate.Year<1880) {
 				textBirthdate.Text="";
 			}
-			else {
+			else {//nobody's: the screening is anonymous
 				textBirthdate.Text=ScreenCur.Birthdate.ToShortDateString();
 			}
 			textComments.Text=ScreenCur.Comments;
@@ -167,7 +172,7 @@ namespace OpenPmsDental{
 		}
 
 		private void textBirthdate_Validating(object sender, System.ComponentModel.CancelEventArgs e) {
-			if(textBirthdate.Text=="") {
+			if(textBirthdate.Text=="" || _patientFieldBoxBirthdate.IsHidden) {
 				return;
 			}
 			try{
@@ -251,8 +256,9 @@ namespace OpenPmsDental{
 			}
 			ScreenCur.RaceOld=listRace.GetSelected<PatientRaceOld>();
 			ScreenCur.GradeLevel=(PatientGrade)comboGradeLevel.SelectedIndex;
-			if(textBirthdate.Text!="" && textAge.Text=="") {//Birthdate is present but age isn't entered, calculate it.
-				ScreenCur.Age=PIn.Byte(Patients.DateToAge(PIn.DateT(textBirthdate.Text)).ToString());
+			string textBirth=_patientFieldBoxBirthdate.IsHidden ? _patientFieldBoxBirthdate.PatientFieldShown.TextFull : textBirthdate.Text;//never the mask
+			if(textBirth!="" && textAge.Text=="") {//Birthdate is present but age isn't entered, calculate it.
+				ScreenCur.Age=PIn.Byte(Patients.DateToAge(PIn.DateT(textBirth)).ToString());
 			}
 			else if(textAge.Text!="") {//Age was manually entered, use it.
 				ScreenCur.Age=PIn.Byte(textAge.Text);
@@ -267,7 +273,7 @@ namespace OpenPmsDental{
 			ScreenCur.EarlyChildCaries=GetCheckState(checkEarlyChildCaries);
 			ScreenCur.ExistingSealants=GetCheckState(checkExistingSealants);
 			ScreenCur.MissingAllTeeth=GetCheckState(checkMissingAllTeeth);
-			ScreenCur.Birthdate=PIn.Date(textBirthdate.Text);//"" is OK
+			ScreenCur.Birthdate=PIn.Date(textBirth);//"" is OK
 			ScreenCur.Comments=textComments.Text;
 			if(!SetupListsL.TrySave(() => {
 				if(IsNew) {
