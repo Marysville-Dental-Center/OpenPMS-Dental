@@ -360,7 +360,7 @@ namespace OpenPmsDentalBusiness {
 			string command="SELECT * FROM document "
 				+"WHERE document.PatNum="+POut.Long(patNum)
 				+" AND document.DocCategory="+POut.Long(defNumPicts)
-				+" ORDER BY DateCreated DESC";
+				+" ORDER BY DateCreated DESC,DocNum DESC";
 			command=DbHelper.LimitOrderBy(command,1);
 			DataTable table=Db.GetTable(command);
 			List<Document> listDocuments=Fill(table).ToList();
@@ -578,7 +578,7 @@ namespace OpenPmsDentalBusiness {
 				return new Document[0];
 			}
 			string strMountItemNums=string.Join(",",listMountItems.Select(x=>POut.Long(x.MountItemNum)));
-			string command="SELECT * FROM document WHERE MountItemNum IN("+strMountItemNums+")";
+			string command="SELECT * FROM document WHERE MountItemNum IN("+strMountItemNums+") ORDER BY DocNum";
 			DataTable table=Db.GetTable(command);
 			List<Document> listDocuments=Crud.DocumentCrud.TableToList(table);
 			Document[] documentArray=new Document[listMountItems.Count];
@@ -726,7 +726,7 @@ namespace OpenPmsDentalBusiness {
 			table.Columns.Add("MountNum");
 			table.Columns.Add("DocCategory");
 			table.Columns.Add("DateCreated");
-			table.Columns.Add("idxCategory");//Was previously called docFolder. The index of the category within Defs.
+			table.Columns.Add("idxCategory");//Was previously called docFolder. The index of the category within Defs, the hidden ones too.
 			table.Columns.Add("description");
 			table.Columns.Add("ImgType");
 			//Move all documents which are invisible to the first document category.
@@ -768,8 +768,9 @@ namespace OpenPmsDentalBusiness {
 				if(listDocNumsShownFirst.Contains(tableRaw.Rows[i]["DocNum"].ToString())){
 					tableRaw.Rows[i]["DocCategory"]=Defs.GetFirstForCategory(DefCat.ImageCats,true).DefNum;
 				}
-				//Make sure hidden documents are never added (there is a small possibility that one is added after all are made visible).
-				if(Defs.GetOrder(DefCat.ImageCats,PIn.Long(tableRaw.Rows[i]["DocCategory"].ToString()))<0){ 
+				//One in a category that was hidden since is in the list too, under its category. Only a category that is none at all is left out (one can come after the repair above).
+				int idxCategory=listDefs.FindIndex(x => x.DefNum==PIn.Long(tableRaw.Rows[i]["DocCategory"].ToString()));
+				if(idxCategory<0){
 					continue;
 				}
 				//Do not add individual documents which are part of a mount object.
@@ -781,7 +782,7 @@ namespace OpenPmsDentalBusiness {
 				dataRow["MountNum"]=0;
 				dataRow["DocCategory"]=PIn.Long(tableRaw.Rows[i]["DocCategory"].ToString());
 				dataRow["DateCreated"]=PIn.Date(tableRaw.Rows[i]["DateCreated"].ToString());
-				dataRow["idxCategory"]=Defs.GetOrder(DefCat.ImageCats,PIn.Long(tableRaw.Rows[i]["DocCategory"].ToString()));
+				dataRow["idxCategory"]=idxCategory;
 				dataRow["description"]=//PIn.Date(raw.Rows[i]["DateCreated"].ToString()).ToString("d")+": "+
 					PIn.String(tableRaw.Rows[i]["Description"].ToString());
 				dataRow["ImgType"]=PIn.Long(tableRaw.Rows[i]["ImgType"].ToString());
@@ -811,8 +812,8 @@ namespace OpenPmsDentalBusiness {
 				if(Api.ImagesArea.ImagesCalls.IsOn() && PIn.Long(tableRaw.Rows[i]["DocCategory"].ToString())<0) {//MA-ROUTE-IMAGES: as the documents above
 					tableRaw.Rows[i]["DocCategory"]=Defs.GetFirstForCategory(DefCat.ImageCats,true).DefNum;
 				}
-				//Make sure hidden mounts are never added (there is a small possibility that one is added after all are made visible).
-				if(Defs.GetOrder(DefCat.ImageCats,PIn.Long(tableRaw.Rows[i]["DocCategory"].ToString()))<0) {
+				int idxCategory=listDefs.FindIndex(x => x.DefNum==PIn.Long(tableRaw.Rows[i]["DocCategory"].ToString()));//as the documents above
+				if(idxCategory<0) {
 					continue;
 				}
 				dataRow=table.NewRow();
@@ -820,7 +821,7 @@ namespace OpenPmsDentalBusiness {
 				dataRow["MountNum"]=PIn.Long(tableRaw.Rows[i]["MountNum"].ToString());
 				dataRow["DocCategory"]=PIn.Long(tableRaw.Rows[i]["DocCategory"].ToString());
 				dataRow["DateCreated"]=PIn.Date(tableRaw.Rows[i]["DateCreated"].ToString());
-				dataRow["idxCategory"]=Defs.GetOrder(DefCat.ImageCats,PIn.Long(tableRaw.Rows[i]["DocCategory"].ToString()));
+				dataRow["idxCategory"]=idxCategory;
 				dataRow["description"]=//PIn.Date(raw.Rows[i]["DateCreated"].ToString()).ToString("d")+": "+
 					PIn.String(tableRaw.Rows[i]["Description"].ToString());
 				dataRow["ImgType"]=0;//Not an image type at all.  It's a mount.
@@ -839,10 +840,17 @@ namespace OpenPmsDentalBusiness {
 				else if(idxCategory1>idxCategory2){
 					return 1;
 				}
-				if(isImagingOrderDescending){
-					return PIn.Date(dataRow2["DateCreated"].ToString()).CompareTo(PIn.Date(dataRow1["DateCreated"].ToString()));
+				int compareDates=PIn.Date(dataRow1["DateCreated"].ToString()).CompareTo(PIn.Date(dataRow2["DateCreated"].ToString()));
+				if(compareDates!=0){
+					return isImagingOrderDescending ? -compareDates : compareDates;
 				}
-				return PIn.Date(dataRow1["DateCreated"].ToString()).CompareTo(PIn.Date(dataRow2["DateCreated"].ToString()));
+				//Of the same time: documents before mounts (whose DocNum is 0), then by number. The sort itself keeps no order between equals.
+				long mountNum1=PIn.Long(dataRow1["MountNum"].ToString());
+				long mountNum2=PIn.Long(dataRow2["MountNum"].ToString());
+				if(mountNum1!=mountNum2){
+					return mountNum1.CompareTo(mountNum2);//0 for a document
+				}
+				return PIn.Long(dataRow1["DocNum"].ToString()).CompareTo(PIn.Long(dataRow2["DocNum"].ToString()));
 			});
 			//Finally, move the results from the list into a data table.
 			for(int i=0;i<listObjectsDataRows.Count;i++){

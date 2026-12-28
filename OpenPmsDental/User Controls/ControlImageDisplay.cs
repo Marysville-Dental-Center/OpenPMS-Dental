@@ -1329,6 +1329,12 @@ Here is the desired behavior:
 			}
 			if(nodeTypeAndKey.NodeType==EnumImageNodeType.Mount){
 				_mountShowing=Mounts.GetByNum(nodeTypeAndKey.PriKey);
+				if(_mountShowing.MountNum==0){//gone: nothing shows, and it is no longer what is selected. ControlImages.SetDocumentOrMount says so.
+					_mountShowing=null;
+					_nodeTypeKeyCatSelected=null;
+					panelMain.Invalidate();
+					return;
+				}
 				_listImageDraws=ImageDraws.RefreshForMount(_mountShowing.MountNum);
 				_nodeTypeKeyCatSelected.DefNumCategory=_mountShowing.DocCategory;
 				_listMountItems=MountItems.GetItemsForMount(_mountShowing.MountNum);
@@ -3228,7 +3234,7 @@ Here is the desired behavior:
 				}
 				Mount mount;
 				try {
-					mount=ImageTransfer.CopyMount(mountOriginal,PatientCur,GetCurrentCategory(),doCopyDrawings,x => MsgBox.Show(x));
+					mount=ImageTransfer.CopyMount(mountOriginal,PatientCur,Defs.GetImageCategoryForNew(GetCurrentCategory()),doCopyDrawings,x => MsgBox.Show(x));
 				}
 				catch(Exception ex) {
 					FriendlyException.Show(Lan.g(this,"Cannot paste content.")+" "+ex.Message,ex);
@@ -5712,16 +5718,16 @@ Here is the desired behavior:
 			}
 		}
 
-		///<summary>Gets the DefNum category of the current selection.</summary>
+		///<summary>Gets the DefNum of the category that something new goes to: that of the current selection, unless it is hidden. An image that goes into the mount that shows is in the mount's
+		///category, hidden or not.</summary>
 		private long GetCurrentCategory() {
 			if(_nodeTypeKeyCatSelected==null || _nodeTypeKeyCatSelected.ImageNodeType==EnumImageNodeType.None || _nodeTypeKeyCatSelected.DefNumCategory==0) {//No Image Category selected.
-				long imageCategoryDefault=PrefC.GetLong(PrefName.ImageCategoryDefault);
-				if(imageCategoryDefault > 0) {
-					return imageCategoryDefault;
-				}
-				return Defs.GetDefsForCategory(DefCat.ImageCats,true)[0].DefNum;//No default Image Category set, return first category.
+				return Defs.GetImageCategoryForNew(0);
 			}
-			return _nodeTypeKeyCatSelected.DefNumCategory;
+			if(IsMountShowing()) {
+				return _nodeTypeKeyCatSelected.DefNumCategory;
+			}
+			return Defs.GetImageCategoryForNew(_nodeTypeKeyCatSelected.DefNumCategory);
 		}
 
 		///<summary>Only for Pearl. Pass in bitmap or mount coords. Looks for polygon or square (Line) that meets criteria for hover. Returns index within _listImageDraws, or -1 if no hit.</summary>

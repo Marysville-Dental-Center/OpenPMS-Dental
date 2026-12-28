@@ -254,19 +254,17 @@ Only used once in Imaging module.
 				return;
 			}
 			_listDefNumsExpanded.Clear();
-			for(int i=0;i<_listDefsImageCats.Count;i++){
-				_listDefNumsExpanded.Add(_listDefsImageCats[i].DefNum);
+			List<Def> listDefs=GetCategoriesAndHidden();
+			for(int i=0;i<listDefs.Count;i++){
+				_listDefNumsExpanded.Add(listDefs[i].DefNum);
 			}
 			ComputeRows();
 			SetColors();
 		}
 
-		///<summary>Gets the DefNum category of the current selection. The current selection can be a folder itself, or a document within a folder. If nothing selected, then it returns the DefNum of DefaultImageCategoryImportFolder pref if one exists, DefNum of the first category in the list otherwise.</summary>
+		///<summary>Gets the DefNum category of the current selection. The current selection can be a folder itself, or a document within a folder. If nothing selected, then it returns the DefNum of DefaultImageCategoryImportFolder pref if one exists, DefNum of the first category in the list otherwise. The selected one can be hidden: something new goes to Defs.GetImageCategoryForNew of it.</summary>
 		public long GetSelectedCategory(){
-			long imageCategoryDefault=PrefC.GetLong(PrefName.ImageCategoryDefault);
-			if(imageCategoryDefault==0) {//No default Image Category set.
-				imageCategoryDefault=Defs.GetDefsForCategory(DefCat.ImageCats,true)[0].DefNum;
-			}
+			long imageCategoryDefault=Defs.GetImageCategoryForNew(0);
 			if(_nodeObjTagSelected==null){
 				return imageCategoryDefault;
 			}
@@ -317,12 +315,13 @@ Only used once in Imaging module.
 			}
 			CollapseAll();//Start with collapsed nodes
 			List<UserOdPref> listUserOdPrefs=UserOdPrefs.GetByUserAndFkeyType(Security.CurUser.UserNum,UserOdFkeyType.ImageCategoryExpanded);//Update override list.
-			for(int i=0;i<_listDefsImageCats.Count;i++) {
+			List<Def> listDefs=GetCategoriesAndHidden();
+			for(int i=0;i<listDefs.Count;i++) {
 				//Should only be one value with associated Fkey.
-				UserOdPref userOdPrefTemp=listUserOdPrefs.FirstOrDefault(x => x.Fkey==_listDefsImageCats[i].DefNum);
+				UserOdPref userOdPrefTemp=listUserOdPrefs.FirstOrDefault(x => x.Fkey==listDefs[i].DefNum);
 				if(userOdPrefTemp!=null) {//User has a expanded preference for this image category.
-					if(!_listDefNumsExpanded.Contains(_listDefsImageCats[i].DefNum)) {
-						_listDefNumsExpanded.Add(_listDefsImageCats[i].DefNum);
+					if(!_listDefNumsExpanded.Contains(listDefs[i].DefNum)) {
+						_listDefNumsExpanded.Add(listDefs[i].DefNum);
 					}				
 				}
 			}
@@ -330,6 +329,7 @@ Only used once in Imaging module.
 			ComputeRows();
 		}
 
+		///<summary>Pass in the categories that are not hidden. SetData adds the hidden ones that the patient has something in.</summary>
 		public void SetCategories(List<Def> listDefsImageCats){
 			_listDefsImageCats=listDefsImageCats;
 			if(_listDefNumsExpanded!=null){
@@ -348,13 +348,14 @@ Only used once in Imaging module.
 			_patFolder=patFolder;
 			_listNodeObjTags=new List<NodeObjTag>();
 			//Categories--------------------------------------------------------------------
-			for(int i=0;i<_listDefsImageCats.Count;i++) {
-				NodeObjTag nodeObjTag=new NodeObjTag(_listDefsImageCats[i]);
+			List<Def> listDefsShown=GetCategoriesShown(table);
+			for(int i=0;i<listDefsShown.Count;i++) {
+				NodeObjTag nodeObjTag=new NodeObjTag(listDefsShown[i]);
 				nodeObjTag.IconShow=EnumIconShow.Folder;
-				if(_listDefsImageCats[i].ItemValue.Contains("L")) { 
+				if(listDefsShown[i].ItemValue.Contains("L")) {
 					nodeObjTag.IconShow=EnumIconShow.FolderWeb;
 				}
-				if(_listDefsImageCats[i].ItemValue.Contains("M")) {
+				if(listDefsShown[i].ItemValue.Contains("M")) {
 					nodeObjTag.IsThumbnail=true;
 				}
 				_listNodeObjTags.Add(nodeObjTag);
@@ -501,6 +502,38 @@ Only used once in Imaging module.
 		#endregion Methods - Public
 
 		#region Methods private
+		///<summary>The categories that were passed in, and at their places in the setup the hidden ones that this patient has something in.</summary>
+		private List<Def> GetCategoriesShown(DataTable table) {
+			List<Def> listDefs=_listDefsImageCats.ToList();
+			List<long> listDefNumsMissing=table.Rows.OfType<DataRow>().Select(x => PIn.Long(x["DocCategory"].ToString())).Distinct().Where(x => !listDefs.Exists(y => y.DefNum==x)).ToList();
+			if(listDefNumsMissing.Count==0) {
+				return listDefs;
+			}
+			List<Def> listDefsAll=Defs.GetDefsForCategory(DefCat.ImageCats);
+			for(int i=0;i<listDefsAll.Count;i++) {
+				if(!listDefsAll[i].IsHidden || !listDefNumsMissing.Contains(listDefsAll[i].DefNum)) {
+					continue;
+				}
+				List<long> listDefNumsBefore=listDefsAll.Take(i).Select(x => x.DefNum).ToList();
+				listDefs.Insert(listDefs.FindLastIndex(x => listDefNumsBefore.Contains(x.DefNum))+1,listDefsAll[i]);
+			}
+			return listDefs;
+		}
+
+		///<summary>For what is remembered from patient to patient: the categories that were passed in, and all that are hidden.</summary>
+		private List<Def> GetCategoriesAndHidden() {
+			return _listDefsImageCats.Concat(Defs.GetDefsForCategory(DefCat.ImageCats).Where(x => x.IsHidden)).ToList();
+		}
+
+		///<summary>False, and the user is told, for a hidden category: images stay in it, and nothing is moved or imported into it.</summary>
+		private bool CanFileInto(long defNum) {
+			if(!Defs.GetHidden(DefCat.ImageCats,defNum)) {
+				return true;
+			}
+			OpenPmsDental.MsgBox.Show(this,"This category is hidden, so nothing new can be filed in it.");
+			return false;
+		}
+
 		/// <summary>Pass in an index within _listNodeObjTags.</summary>
 		private Border BorderFromIdx(int idx){
 			for(int i=0;i<stackPanel.Children.Count;i++){
@@ -886,7 +919,7 @@ Only used once in Imaging module.
 			//Always delete to remove previous values (prevents duplicates).
 			UserOdPrefs.DeleteManyForUserAndFkeyType(Security.CurUser.UserNum,UserOdFkeyType.ImageCategoryExpanded);
 			if(isExpandingAll) {
-				List<Def> listDefs=Defs.GetDefsForCategory(DefCat.ImageCats,true);
+				List<Def> listDefs=Defs.GetDefsForCategory(DefCat.ImageCats);//a hidden one shows for the patients who have images in it
 				List<UserOdPref> listUserOdPrefs=new List<UserOdPref>();
 				for(int i=0;i<listDefs.Count;i++) {
 					UserOdPref userPrefCur=new UserOdPref();
@@ -1077,7 +1110,7 @@ Only used once in Imaging module.
 			{
 				defNumNew=_listNodeObjTags[idxItem].DocCategory;
 			}
-			if(defNumNew==-1) {
+			if(defNumNew==-1 || !CanFileInto(defNumNew)) {
 				return;
 			}
 			_nodeObjTagSelected=_listNodeObjTags.FirstOrDefault(x=>x.NodeType==EnumImageNodeType.Category && x.Def.DefNum==defNumNew);
@@ -1281,7 +1314,7 @@ Only used once in Imaging module.
 				return;
 			}
 			_isDragPendingMsgBox=true;
-			if(!OpenPmsDental.MsgBox.Show(this,OpenPmsDental.MsgBoxButtons.YesNo,"Move to different category?")){
+			if(!CanFileInto(defNumNew) || !OpenPmsDental.MsgBox.Show(this,OpenPmsDental.MsgBoxButtons.YesNo,"Move to different category?")){
 				_isDragPendingMsgBox=false;
 				return;
 			}
@@ -1588,6 +1621,9 @@ Only used once in Imaging module.
 				NodeType=EnumImageNodeType.Category;
 				Def=def;
 				Description=Def.ItemName;
+				if(Def.IsHidden){
+					Description+=" "+Lans.g("Defs","(hidden)");
+				}
 			}
 
 			public NodeObjTag(DataRow dataRow){

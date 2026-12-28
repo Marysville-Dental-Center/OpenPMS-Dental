@@ -61,7 +61,7 @@ OpenPmsDental/Main Modules/ControlManage.cs	5	Messages to send, not stored choic
 OpenPmsDental/User Controls/ContrFamilyEcw.cs	1	Written only when the person chooses.
 OpenPmsDental/User Controls/SetupWizControls/UserControlSetupWizPractice.cs	1	Written only when a provider is chosen; a hidden one stays.
 WpfControlsOD/Frms/FrmCommItem.xaml.cs	1	Written only when a type is chosen; a hidden one stays.
-WpfControlsOD/Frms/FrmDocInfo.xaml.cs	1	Written only when a category is chosen; a hidden one stays.
+WpfControlsOD/Frms/FrmDocInfo.xaml.cs	1	The image's own category is in the list, hidden or not.
 WpfControlsOD/Frms/FrmFormsDueRuleEdit.xaml.cs	1	The list has the rule's own entries, hidden or not.
 WpfControlsOD/Frms/FrmMountEdit.xaml.cs	1	The mount's own category is in the list, hidden or not.
 WpfControlsOD/Frms/FrmPatientAddAll.xaml.cs	17	New patients only.

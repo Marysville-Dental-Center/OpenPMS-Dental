@@ -93,6 +93,10 @@ namespace OpenPmsDental {
 			if(nodeType==EnumImageNodeType.Document){
 				long docNum=priKey;
 				Document documentSelected=Documents.GetByNum(docNum);
+				if(documentSelected.DocNum==0) {
+					ShowGone("Document was previously deleted.");
+					return;
+				}
 				Bitmap bitmap;
 				if(DxcPdfAttachment.IsPdfFileName(documentSelected.FileName)) {//Open Dental 26.1.64: PDFs can be sent; they show as a PDF icon.
 					bitmap=DxcPdfAttachment.CreatePreviewBitmap(400,520,documentSelected.Description);
@@ -115,6 +119,10 @@ namespace OpenPmsDental {
 				long mountNum=priKey;
 				//CLAIM-DCM: a DICOM image in the mount that cannot be read leaves its slot empty in the preview instead of throwing; Send refuses it.
 				Bitmap bitmap=MountHelper.GetBitmapOfMountFromDb(mountNum,new List<Document>());
+				if(bitmap==null) {
+					ShowGone("Mount was previously deleted.");
+					return;
+				}
 				pictureBox.Image?.Dispose();
 				pictureBox.Image=bitmap;
 				Mount mount=Mounts.GetByNum(mountNum);
@@ -123,6 +131,15 @@ namespace OpenPmsDental {
 					textFileName.Text="Mount";
 				}
 			}
+		}
+
+		///<summary>Another computer deleted what was chosen: says so, and fills the list again.</summary>
+		private void ShowGone(string message) {
+			pictureBox.Image?.Dispose();
+			pictureBox.Image=null;
+			textFileName.Text="";
+			MsgBox.Show(this,message);
+			FillTree();
 		}
 
 		private bool ValidateClaimDXC() {
@@ -293,6 +310,10 @@ namespace OpenPmsDental {
 				if(listDocumentsDicomUnreadable.Count>0) {
 					bitmap?.Dispose();
 					MessageBox.Show(this,ClaimAttachDicomL.GetMountUnreadableMessage(listDocumentsDicomUnreadable));
+					return false;
+				}
+				if(bitmap==null) {
+					MsgBox.Show(this,"Mount was previously deleted.");
 					return false;
 				}
 			}

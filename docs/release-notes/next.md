@@ -300,6 +300,8 @@ If all your computers have the practice's time zone in Windows, nothing changes.
 - Popups: a family that leaves a super family sees each popup once, and a disbanded super family keeps them.
 - Combining two families puts the joined urgent note on the guarantor only.
 - Reactivation letters and e-mails set the status of patients who had none.
+- **Letter merge mixed two people.** For a patient with two referrals the letter could have the last name of one with the first name or the address of the other. All fields come from one referral now, the first one the
+  patient came from. The same for two treatment plans of one day with different responsible parties.
 - **Recall, Confirmation and Reactivation lists: postcards, labels and e-mails (and the Confirmation list's texts) come in the order of the rows on screen,** in the Recall and Reactivation lists
   also after a click on a column header. The Recall list followed only its Sort box, the Confirmation list with families grouped the numbers of the guarantors, the Reactivation list the numbers of
   the patients. Grouped by family, a family stands where its first selected patient stands, its patients in the list's order; the Confirmation list shows a family's appointments by their time.
@@ -1246,7 +1248,12 @@ too long at Save (an auto note, for example), the window names the box and stays
 - Deleting an unmounted image that a form shows, or whose file is in use, says why it cannot be deleted; before, an error window came.
 - Mount layouts: a slot that is larger than the mount stays at the mount's edge when it is dragged; before, it jumped outside.
 - A file in a patient's folder whose name differs from the stored one only in capitals no longer shows as a second image; deleting that one took the file of the first.
-- Item Info of an image in a hidden category leaves it there unless another category is picked; before, Save moved it to the first category of the list.
+- **A mount that was deleted on another computer:** opened from the list, the Chart or a picker, it is said to be gone, and the list is filled again. Before, an empty mount opened, for which the drawings of every
+  patient's single images were read, or an error window came. A sheet leaves the place of such a mount blank, and an e-mail says that it is gone.
+- **The images of a category that was hidden in Setup** stay in each patient's list, under its name with "(hidden)", at its place. Before, they were missing without a word. Nothing new can be filed there: a drop on it is refused with
+  the reason, and what is imported, scanned, pasted or captured goes to the default category for images, or else to the first of the list. A form, a letter or a lab result whose setting names a hidden category goes there too.
+- Item Info of an image in a hidden category shows that category, and leaves the image there unless another one is picked; before, Save moved it to the first category of the list.
+- Images of the same time, the drawings that cover each other, the unmounted images of a mount and the answers of a questionnaire stand in the same order each time. Of two patient pictures of the same time the one added last shows.
 - **With the images in the database, a file that is too large is refused** when it is scanned, imported or pasted: an EOB of more than 48 KB, another image or document of more than 12 MB. The message says the size, the
   limit and what to do; the other files of an import go on. Before, it was stored without its end and could not be opened. An EOB that was stored that way says so when it is opened: scan it again. Images kept in a
   folder have no such limit.

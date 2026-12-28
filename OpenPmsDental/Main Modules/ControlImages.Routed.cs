@@ -114,14 +114,14 @@ namespace OpenPmsDental {
 			int idx=controlImageDisplay.GetIdxSelectedInMount();
 			MountItem? mountItem=idx==-1 ? null : IsMountItemSelected() ? GetAvailSlots(1)?.FirstOrDefault() : controlImageDisplay.GetListMountItems()[idx];
 			if(mountItem!=null) {
-				return ImageStore.Import(path,GetCurrentCategory(),_patient,actionFields:x => {
+				return ImageStore.Import(path,GetCategoryForPlace(),_patient,actionFields:x => {
 					x.MountItemNum=mountItem.MountItemNum;
 					x.IsFlipped=mount.FlipOnAcquire;
 					x.DegreesRotated=mountItem.RotateOnAcquire;
 					x.ToothNumbers=mountItem.ToothNumbers;
 				});
 			}
-			Document document=ImageStore.Import(path,GetCurrentCategory(),_patient);
+			Document document=ImageStore.Import(path,GetCategoryForPlace(),_patient);
 			try {
 				document.MountItemNum=MountSaves.Drop(mount.MountNum,document,0,null,x => ImageStore.GetImageSize(x));
 			}

@@ -147,6 +147,10 @@ namespace OpenPmsDental {
 			}
 			else if(formImagePickerPatient.MountNumSelected>0) {
 				bitmap=MountHelper.GetBitmapOfMountFromDb(formImagePickerPatient.MountNumSelected);
+				if(bitmap==null) {
+					MsgBox.Show(Lan.g("EmailAttachL","Mount was previously deleted."));
+					return null;
+				}
 				string uniqueIdentifier="Mount"+formImagePickerPatient.MountNumSelected;
 				displayedFileName=Documents.GenerateUniqueFileName(".jpg",patient,uniqueIdentifier);
 			}

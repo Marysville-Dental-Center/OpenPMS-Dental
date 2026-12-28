@@ -170,7 +170,7 @@ namespace OpenPmsDental {
 						break;
 					case DefCat.ImageCats:
 						defCatOptions.ValueText=Lans.g("FormDefinitions","Usage");
-						defCatOptions.HelpText=Lans.g("FormDefinitions","These are the categories that will be available in the image and chart modules.  If you hide a category, images in that category will be hidden, so only hide a category if you are certain it has never been used.  Multiple categories can be set to show in the Chart module, but only one category should be set for patient pictures, statements, and tooth charts. Selecting multiple categories for treatment plans will save the treatment plan in each category. Affects all patient records.");
+						defCatOptions.HelpText=Lans.g("FormDefinitions","These are the categories that will be available in the image and chart modules.  If you hide a category, nothing new can be filed in it. Images already in it stay in each patient's list, under its name marked as hidden.  Multiple categories can be set to show in the Chart module, but only one category should be set for patient pictures, statements, and tooth charts. Selecting multiple categories for treatment plans will save the treatment plan in each category. Affects all patient records.");
 						break;
 					case DefCat.InsurancePaymentType:
 						defCatOptions.CanDelete=true;

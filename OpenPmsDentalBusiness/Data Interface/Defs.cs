@@ -185,6 +185,20 @@ namespace OpenPmsDentalBusiness {
 			return def.DefNum;
 		}
 
+		///<summary>The image category that something new is filed in when defNum was chosen or set (0 for none): that one; for none, or one that is hidden, the category for imports of the
+		///preferences, or else the first. Nothing new goes into a hidden category; the images that are in it stay.</summary>
+		public static long GetImageCategoryForNew(long defNum) {
+			Meth.NoCheckMiddleTierRole();
+			if(defNum!=0 && !GetHidden(DefCat.ImageCats,defNum)) {
+				return defNum;
+			}
+			long defNumDefault=PrefC.GetLong(PrefName.ImageCategoryDefault);
+			if(defNumDefault>0 && !GetHidden(DefCat.ImageCats,defNumDefault)) {
+				return defNumDefault;
+			}
+			return GetFirstForCategory(DefCat.ImageCats,true).DefNum;
+		}
+
 		///<summary>Gets the order of the def within Short or -1 if not found.</summary>
 		public static int GetOrder(DefCat defCat,long defNum) {
 			Meth.NoCheckMiddleTierRole();

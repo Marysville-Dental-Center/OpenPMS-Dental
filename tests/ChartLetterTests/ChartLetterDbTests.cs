@@ -372,6 +372,54 @@ namespace ChartLetterTests {
 			Assert.AreEqual("FName: Synthetic\nLName: ClMerge",DocxMailMerge.GetDocumentText(merged));
 		}
 
+		///<summary>READS-IMAGES B2: each field was the highest value of its own over all rows, so two people were mixed in one letter.</summary>
+		[TestMethod]
+		public void LetterMergeValues_AreOfOneReferral_AndOfOneTreatmentPlan() {
+			Patient patient=MakePatient("ClMergeTwo");
+			long referralNumFirst=OpenPmsDentalBusiness.Crud.ReferralCrud.Insert(new Referral { LName="Sample",FName="Zoe",Address="1 Sample Street",BusinessName="",DisplayNote="" });
+			long referralNumSecond=OpenPmsDentalBusiness.Crud.ReferralCrud.Insert(new Referral { LName="Tester",FName="Ann",Address="9 Sample Avenue",BusinessName="",DisplayNote="" });
+			//The first in the patient's list, as the program shows it elsewhere, though it was added last; one "to" and one whose referral is gone come before it.
+			AddRefAttach(patient,referralNumSecond,itemOrder:3,ReferralType.RefFrom);
+			AddRefAttach(patient,referralNumSecond,itemOrder:0,ReferralType.RefTo);
+			AddRefAttach(patient,999999,itemOrder:1,ReferralType.RefFrom);
+			AddRefAttach(patient,referralNumFirst,itemOrder:2,ReferralType.RefFrom);
+			Assert.AreEqual(referralNumFirst,RefAttaches.Refresh(patient.PatNum).First(x => x.RefType==ReferralType.RefFrom).ReferralNum);
+			Patient patientParty1=MakePatient("Zimmer");
+			Patient patientParty2=MakePatient("Adams");
+			DataCore.NonQ("UPDATE patient SET FName='Ann',Address='1 Party Road' WHERE PatNum="+patientParty1.PatNum);
+			DataCore.NonQ("UPDATE patient SET FName='Zoe',Address='9 Party Road' WHERE PatNum="+patientParty2.PatNum);
+			AddTreatPlan(patient,new DateTime(2026,4,1),patientParty1.PatNum);
+			AddTreatPlan(patient,new DateTime(2026,5,1),patientParty1.PatNum);
+			AddTreatPlan(patient,new DateTime(2026,5,1),patientParty2.PatNum);
+			AddTreatPlan(patient,new DateTime(2026,5,1),0);//nobody named: no reason to leave the letter without the party of the other plan of the day
+			Assert.AreEqual("Sample|Zoe|1 Sample Street|Zoe Adams|9 Party Road|2026-05-01",Merged(patient));
+			//Without any, the letter's other fields are there all the same.
+			Assert.AreEqual("|||||",Merged(MakePatient("ClMergeNone")).Trim());
+		}
+
+		private static void AddRefAttach(Patient patient,long referralNum,int itemOrder,ReferralType referralType) {
+			OpenPmsDentalBusiness.Crud.RefAttachCrud.Insert(new RefAttach { PatNum=patient.PatNum,ReferralNum=referralNum,ItemOrder=itemOrder,RefType=referralType,Note="" });
+		}
+
+		private static void AddTreatPlan(Patient patient,DateTime date,long patNumParty) {
+			OpenPmsDentalBusiness.Crud.TreatPlanCrud.Insert(new TreatPlan { PatNum=patient.PatNum,DateTP=date,ResponsParty=patNumParty,Heading="",Note="",Signature="",SignaturePractice="",
+				SignatureText="",SignaturePracticeText="" });
+		}
+
+		private static string Merged(Patient patient) {
+			LetterMerge letterMerge=new LetterMerge { Description="Two people",TemplateName="x.docx",DataFileName="x.txt",Category=0 };
+			LetterMerges.Insert(letterMerge);
+			foreach(string field in new[] { "referral.LName","referral.FName","referral.Address","TPResponsPartyNameFL","TPResponsPartyAddress","DateOfLastSavedTP" }) {
+				LetterMergeFields.Insert(new LetterMergeField { LetterMergeNum=letterMerge.LetterMergeNum,FieldName=field });
+			}
+			LetterMergeFields.RefreshCache();
+			DataTable table=LetterMergesQueries.GetLetterMergeInfo(patient,letterMerge);
+			Assert.AreEqual(1,table.Rows.Count);
+			//By name: the letter's fields come from the cache, in no order of their own.
+			return string.Join("|",new[] { "LName","FName","Address","TPResponsPartyNameFL","TPResponsPartyAddress","DateOfLastSavedTP" }.Select(x => table.Rows[0][x])
+				.Select(x => x is DateTime dateTime ? dateTime.ToString("yyyy-MM-dd") : x.ToString()));
+		}
+
 		[TestMethod]
 		public void InsertedFileName_IsReadBackFromTheRow() {
 			//Under Middle Tier, Documents.Insert(document,patient) sends back only the DocNum: the workstation's object keeps the bare extension

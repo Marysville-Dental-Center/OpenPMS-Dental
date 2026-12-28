@@ -82,14 +82,22 @@ namespace OpenPmsDental {
 			}
 			listCategory.Items.Clear();
 			_listDefsImageCats=Defs.GetDefsForCategory(DefCat.ImageCats,true);
-			//Bug 72 (docs/specs/api-images-forms.md): a hidden category is not in the list, so nothing is selected, and Save leaves the image in it
-			bool isCategoryHidden=Defs.GetDefsForCategory(DefCat.ImageCats).Any(x => x.DefNum==_document.DocCategory && x.IsHidden);
 			for(int i=0;i<_listDefsImageCats.Count;i++){
 				string folderName=_listDefsImageCats[i].ItemName;
 				listCategory.Items.Add(folderName);
-				if((i==0 && !isCategoryHidden) || _listDefsImageCats[i].DefNum==_document.DocCategory){
+				if(_listDefsImageCats[i].DefNum==_document.DocCategory){
 					listCategory.SelectedIndex=i;
 				}
+			}
+			//Bug 72 (docs/specs/api-images-forms.md): the category of the image was hidden since. It is in the list of this image only, and the image stays in it until another is chosen.
+			Def defHidden=Defs.GetDef(DefCat.ImageCats,_document.DocCategory);
+			if(listCategory.SelectedIndex==-1 && defHidden!=null) {
+				_listDefsImageCats.Add(defHidden);
+				listCategory.Items.Add(defHidden.ItemName+" "+Lang.g("Defs","(hidden)"));
+				listCategory.SelectedIndex=_listDefsImageCats.Count-1;
+			}
+			if(listCategory.SelectedIndex==-1 && _listDefsImageCats.Count>0) {//in no category at all
+				listCategory.SelectedIndex=0;
 			}
 			textDate.Text=_document.DateCreated.ToShortDateString();
 			textTime.Text=_document.DateCreated.ToLongTimeString();

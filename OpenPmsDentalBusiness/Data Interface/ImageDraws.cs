@@ -9,23 +9,29 @@ namespace OpenPmsDentalBusiness{
 	///<summary></summary>
 	public class ImageDraws{
 		#region Methods - Get
-		///<summary>All drawings for a single document.</summary>
+		///<summary>All drawings for a single document, the older first: the later one covers the earlier. None for number 0, which every drawing of a whole mount has.</summary>
 		public static List<ImageDraw> RefreshForDoc(long docNum){
 			SettleDrawings();
+			if(docNum<=0) {
+				return new List<ImageDraw>();
+			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<ImageDraw>>(MethodBase.GetCurrentMethod(),docNum);
 			}
-			string command="SELECT * FROM imagedraw WHERE DocNum = "+POut.Long(docNum);
+			string command="SELECT * FROM imagedraw WHERE DocNum = "+POut.Long(docNum)+" ORDER BY ImageDrawNum";
 			return Crud.ImageDrawCrud.SelectMany(command);
 		}
 
-		///<summary>All drawings for a single mount.</summary>
+		///<summary>All drawings for a single mount, the older first. None for number 0, which every drawing of a single image has, of all patients.</summary>
 		public static List<ImageDraw> RefreshForMount(long mountNum){
 			SettleDrawings();
+			if(mountNum<=0) {
+				return new List<ImageDraw>();
+			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<ImageDraw>>(MethodBase.GetCurrentMethod(),mountNum);
 			}
-			string command="SELECT * FROM imagedraw WHERE MountNum = "+POut.Long(mountNum);
+			string command="SELECT * FROM imagedraw WHERE MountNum = "+POut.Long(mountNum)+" ORDER BY ImageDrawNum";
 			return Crud.ImageDrawCrud.SelectMany(command);
 		}
 
@@ -84,9 +90,12 @@ namespace OpenPmsDentalBusiness{
 			Crud.ImageDrawCrud.Delete(imageDrawNum);
 		}
 
-		///<summary></summary>
+		///<summary>Nothing for number 0: those are the drawings of the mounts, of all patients.</summary>
 		public static void DeleteByDocNum(long docNum) {
 			Api.ImagesArea.ImagesCalls.CheckDirect("ImageDraws.DeleteByDocNum");
+			if(docNum<=0) {
+				return;
+			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),docNum);
 				return;
@@ -95,9 +104,12 @@ namespace OpenPmsDentalBusiness{
 			Db.NonQ(command);
 		}
 
-		///<summary></summary>
+		///<summary>Nothing for number 0, as DeleteByDocNum.</summary>
 		public static void DeleteByDocNumAndVendor(long docNum,EnumImageAnnotVendor enumImageAnnotVendor) {
 			Api.ImagesArea.ImagesCalls.CheckDirect("ImageDraws.DeleteByDocNumAndVendor");
+			if(docNum<=0) {
+				return;
+			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),docNum,enumImageAnnotVendor);
 				return;

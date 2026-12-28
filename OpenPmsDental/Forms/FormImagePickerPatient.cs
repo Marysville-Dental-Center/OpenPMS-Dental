@@ -71,12 +71,23 @@ namespace OpenPmsDental {
 				Bitmap bitmap=ImageHelper.GetBitmapOfDocumentFromDb(docNum);
 				pictureBox.Image?.Dispose();
 				pictureBox.Image=bitmap;
+				if(bitmap==null){//its file cannot be shown, or another computer deleted it: then the list no longer has it
+					FillTree();
+					imageSelector.SetSelected(nodeType,docNum);
+					if(imageSelector.GetSelectedType()!=nodeType){
+						MsgBox.Show(this,"Document was previously deleted.");
+					}
+				}
 			}
 			if(nodeType==EnumImageNodeType.Mount){
 				long mountNum=priKey;
 				Bitmap bitmap=MountHelper.GetBitmapOfMountFromDb(mountNum);
 				pictureBox.Image?.Dispose();
 				pictureBox.Image=bitmap;
+				if(bitmap==null){
+					MsgBox.Show(this,"Mount was previously deleted.");
+					FillTree();
+				}
 			}
 		}
 

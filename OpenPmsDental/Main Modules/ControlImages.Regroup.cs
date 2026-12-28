@@ -29,7 +29,13 @@ namespace OpenPmsDental{
 		private bool HandleRegroupMenu(string name){
 			if(name=="SplitMount"){
 				if(imageSelector.GetSelectedType()==EnumImageNodeType.Mount){
-					SplitMount(Mounts.GetByNum(imageSelector.GetSelectedKey()));
+					Mount mount=Mounts.GetByNum(imageSelector.GetSelectedKey());
+					if(mount.MountNum==0){
+						MsgBox.Show(this,"Mount was previously deleted.");
+						FillImageSelector(keepSelection:false);
+						return true;
+					}
+					SplitMount(mount);
 				}
 				return true;
 			}

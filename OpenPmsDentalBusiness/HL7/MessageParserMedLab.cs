@@ -1108,7 +1108,7 @@ namespace OpenPmsDentalBusiness.HL7 {
 			doc.ImgType=ImageType.Document;
 			doc.DateCreated=DateTime.Now;
 			doc.DocCategory=Defs.GetFirstForCategory(DefCat.ImageCats,true).DefNum;//put it in the first category
-			if(_defCur.LabResultImageCat>0) {//if category is set for the def, use that image category
+			if(_defCur.LabResultImageCat>0 && !Defs.GetHidden(DefCat.ImageCats,_defCur.LabResultImageCat)) {//if category is set for the def and not hidden since, use that image category
 				doc.DocCategory=_defCur.LabResultImageCat;
 			}
 			if(PrefC.AtoZfolderUsed==DataStorageType.InDatabase) {//saving to db

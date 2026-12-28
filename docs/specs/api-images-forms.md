@@ -416,6 +416,25 @@ The same folder takes camera photos and videos (instead of `Photos\unsaved`), ph
 go to the quarantine today. Rights on the folder are those of the quarantine (Users modify, no Everyone). Files are patient images on a workstation: they are there only while
 waiting; the journal's rotation stays as it is.
 
+#### The settings of a device, and what a capture checks them with
+
+A capture starts only with settings that somebody with Setup has checked, and takes more than 8 bits only after a test capture. Today the program finds that in the audit trail (`IC/Settings`: `CaptureSettingsLogEntry`,
+`DeviceSettingsLogEntry`, `CaptureVerificationRecord`). Through the API it comes with the device's settings, as facts: `getImagingDeviceSettings` with `Checks` and this computer's name. The program compares, as today.
+
+**One save in Capture settings is three steps, in this order:**
+
+1. The settings that all computers share for the device: `saveImagingDeviceSettings`, only when they changed, are not in the database yet, or are not the ones last saved. When it fails, nothing is saved.
+2. This computer's file, `capture.ini`, and read back. When it fails, the window says that the shared settings were saved and the file was not.
+3. `saveCaptureChecks`, one call: the file's settings for this device, and for every other device of this computer whose settings were checked before the save and whose hash it changes (the keys of `[Session]` and `[Twain]`
+   belong to all of them). When it fails, the settings count as not checked, and the window says to save them again.
+
+The shared settings go first because a stop after step 1 leaves values in the file that are ignored; the other way round values could be lost. The checks go last, so that they never name a file that was not written: a stop
+at any place can keep a capture from starting, and never lets one start with settings nobody checked.
+
+- **A device that never moved to the database** has no `Stored` = `1` among its settings. It works with the computer's file alone, and needs no `DeviceSettingsSaved`. Any other device is opened only when the hash matches.
+- **A test capture** is one `saveCaptureChecks` with `Test`, also when it did not come out well: the latest counts, on every computer with the same source, driver version, image settings and shared settings.
+- **A kept image that is filed later** at more than 8 bits is checked in the same way at that time (`IC/Recovery/CaptureRecoveryFiler.cs`).
+
 ### 4.3 The other saves
 
 | Save today | Its writes, in order | One operation |
@@ -639,7 +658,7 @@ By hand: everything else. No list of this area is a plain "replace the list": ea
 | Save | Other area | Until it has moved |
 |---|---|---|
 | Signed treatment plan's PDF; payment plan's PDF and signature (`FormSheetFillEdit.cs:2540`) | M-E, M-J | the file goes through `createDocument` from day one; the plan's own row is written by the program after it |
-| eForm and sheet import into the chart (`F/FormSheetImport.cs`, `B/EForms/EFormImport.cs`) | M-C, M-F, M-G | reads this area only; its two log lines name the form. `importPatientForm` is M-C's |
+| eForm and sheet import into the chart (`F/FormSheetImport.cs`, `B/EForms/EFormImport.cs`) | M-C, M-F, M-G | reads this area only; its two log lines name the form. `importPatientForm` is M-C's. The mark "Imported" is its member `IsImported`, sent alone as the window's last call ([api-patients.md, 7.1](api-patients.md#71-imports-maintenance-and-masked-numbers-ma-route-rows-2026-12-23)) |
 | Image category merge, delete of an auto note, `languagepat` | M-A | M-A's operations call this area's functions inside the API; while M-A is not on, the program calls `reassignImageCategory` after its own writes |
 | Patient field renamed | M-C | the API's rename updates `eformfielddef`, `eformfield` |
 | Statement documents | moved | none |
@@ -876,7 +895,8 @@ Found while routing the forms' half ([MA-ROUTE-FORMS](../port-notes/MA-ROUTE-FOR
     instead of the reason. **Fixed in the program**: the reason is shown and the image stays (`MountFindingsMoveDbTests.ADeleteInTheUnmountedBarThatIsRefused_SaysWhy`, which fails without the fix).
 72. `WpfControlsOD/Frms/FrmDocInfo.xaml.cs` (Item Info): the list of categories has the visible ones only, with the first selected when the image's own is hidden, and Save stored that one: an image in a mount, whose
     list does not even show, left the mount's category unseen, and a single image moved unless the user noticed. **Fixed in the program**: an image in a mount keeps its category always, a single one unless another is
-    picked (`MountFindingsMoveDbTests.ItemInfoOfAnImageInAMountOfAHiddenCategory_LeavesItsCategory` and `ItemInfoOfASingleImageInAHiddenCategory_MovesItOnlyWhenAnotherIsPicked`, which fail without the fix).
+    picked (`MountFindingsMoveDbTests.ItemInfoOfAnImageInAMountOfAHiddenCategory_LeavesItsCategory` and `ItemInfoOfASingleImageInAHiddenCategory_MovesItOnlyWhenAnotherIsPicked`, which fail without the fix). Since bug 106 the
+    image's own category is in the list, hidden or not.
 73. `WpfControlsOD/Bridges/TigerView.cs` (the folder it watches): every error was swallowed, and a file whose name or patient is not known was passed over, so nobody could find out why an image never came.
     **Fixed in the program**: one line in the log for each, with its place in the folder and the reason, without its name; the file stays (`TigerViewFolderDbTests`, which fails without the fix).
 74. `OpenPmsDentalBusiness/Bridges/Pearl/Pearl.cs` `ProcessResultsForOneImage`: a tooth part whose list of points was missing stopped the whole answer of the image analysis; one with an empty list was stored as a
@@ -959,6 +979,13 @@ Through the API, a change of an AI finding (its points, colour or place) is sent
      on 14 for the one on 3), and the dates of the last exam, cleaning and X-rays were looked for among the chosen codes only. **Fixed in the program**: by the procedures themselves
      (`StaticTextData.GetForChosenProcs`; `SecondaryInsStaticTextDbTests.ChosenProcedures_OnlyThemselves_AndTheRestAsWithoutAChoice`).
 110. `FormExamSheets`, Add: several exam sheets could be chosen, but only the last one opened and the others were dropped without a word. **Fixed in the program**: one is chosen at a time.
+111. A mount that another computer deleted opened as an empty one, and its drawings were asked for with the number 0: those of every patient's single images. **Fixed in the program** ([READS-IMAGES](../port-notes/READS-IMAGES.md)
+     B1; `BPROCTests/MountGoneDbTests`).
+112. Letter merge took each field's highest value over all referrals and treatment plans, so one letter could mix two people. **Fixed in the program** (READS-IMAGES B2;
+     `ChartLetterDbTests.LetterMergeValues_AreOfOneReferral_AndOfOneTreatmentPlan`). `getLetterMergeData` answers by the same rule.
+113. Images in a category that was hidden later were missing from the patient's list. **Fixed in the program** (READS-IMAGES B3; owner, 2026-12-27: "Yes, show them"; `BPROCTests/HiddenImageCategoryDbTests`): they show under
+     its name, marked as hidden, and nothing new is filed there.
+114. Images of the same time, drawings, the unmounted images of a mount and a questionnaire's answers had no fixed order. **Fixed in the program** (READS-IMAGES B4; `BPROCTests/MountGoneDbTests`).
 
 What the program does otherwise than the API, found by the API's trial (2026-12-26). **Fixed with the move**, not in the program:
 

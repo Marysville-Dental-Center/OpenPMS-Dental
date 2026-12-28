@@ -694,7 +694,13 @@ namespace OpenPmsDental{
 				nodeTypeAndKey=new NodeTypeAndKey(EnumImageNodeType.Mount,mountNum);
 			}
 			controlImageDisplay.ClearObjects();
-			SetDocumentOrMount(nodeTypeAndKey,controlImageDisplay);//Set _mountShowing prior to SelectTreeNode2() to avoid UE when _mountShowing is null.
+			//Set _mountShowing prior to SelectTreeNode2() to avoid UE when _mountShowing is null.
+			if(!SetDocumentOrMount(nodeTypeAndKey,controlImageDisplay)){
+				_listFormImageFloats.Remove(formImageFloat);//it was said; no empty window
+				controlImageDisplay.Dispose();
+				formImageFloat.Dispose();
+				return;
+			}
 			//SelectTreeNode must come before Show. Must come after bounds are set for the zoom to be correct.
 			controlImageDisplay.SelectTreeNode2(nodeTypeAndKey);//must come before Show, but after bounds set.
 			formImageFloat.SetControlImageDisplay(controlImageDisplay);
@@ -807,8 +813,8 @@ namespace OpenPmsDental{
 			FillSignature();
 		}
 
-		///<summary>This loads from db</summary>
-		public void SetDocumentOrMount(NodeTypeAndKey nodeTypeAndKey,ControlImageDisplay controlImageDisplay,FormImageFloat formImageFloat=null){
+		///<summary>This loads from db. False when another computer deleted it: the user is told, and the list is filled again.</summary>
+		public bool SetDocumentOrMount(NodeTypeAndKey nodeTypeAndKey,ControlImageDisplay controlImageDisplay,FormImageFloat formImageFloat=null){
 			if(nodeTypeAndKey!=null && nodeTypeAndKey.NodeType==EnumImageNodeType.Document){
 				Document document=Documents.GetByNum(nodeTypeAndKey.PriKey,doReturnNullIfNotFound:true);
 				if(document==null) {
@@ -816,15 +822,21 @@ namespace OpenPmsDental{
 					controlImageDisplay.SetDocumentShowing(0,null);
 					MsgBox.Show(this,"Document was previously deleted.");
 					FillImageSelector(keepSelection:false);
+					return false;
 				}
-				else{
-					controlImageDisplay.SetDocumentShowing(0,document);
-				}
+				controlImageDisplay.SetDocumentShowing(0,document);
 			}
 			if(nodeTypeAndKey!=null && nodeTypeAndKey.NodeType==EnumImageNodeType.Mount){
 				Mount mount=Mounts.GetByNum(nodeTypeAndKey.PriKey);
+				if(mount.MountNum==0) {
+					controlImageDisplay.SetMountShowing(null);
+					MsgBox.Show(this,"Mount was previously deleted.");
+					FillImageSelector(keepSelection:false);
+					return false;
+				}
 				controlImageDisplay.SetMountShowing(mount);
 			}
+			return true;
 		}
 
 		///<summary>This sets the title text of the docked or floater titlebar. This gets done after SetDocumentOrMount. It also must be done after SelectTreeNode or the NodeTypeAndKey won't be set yet.</summary>
@@ -1285,6 +1297,7 @@ namespace OpenPmsDental{
 					document=Documents.GetByNum(e.DocNum,doReturnNullIfNotFound:true);
 					if(document==null) {//The document being moved was deleted by another instance of the program
 						MsgBox.Show(this,"Document was previously deleted.");
+						FillImageSelector(true);
 						return;
 					}
 				}
@@ -1326,6 +1339,7 @@ namespace OpenPmsDental{
 					mountShowing=Mounts.GetByNum(e.MountNum);
 					if(mountShowing.MountNum==0) {
 						MsgBox.Show(this,"Mount was previously deleted.");
+						FillImageSelector(true);
 						return;
 					}
 				}
@@ -1621,7 +1635,7 @@ namespace OpenPmsDental{
 			SetDocumentOrMount(nodeTypeAndKey,controlImageDisplay,formImageFloat);
 			controlImageDisplay.SelectTreeNode2(nodeTypeAndKey);
 			SetTitle(controlImageDisplay,formImageFloat);
-			if(imageSelector.GetSelectedType()==EnumImageNodeType.Mount) {
+			if(IsMountShowing()) {
 				unmountedBar.SetObjects(controlImageDisplay.GetUmountedObjs());
 				unmountedBar.SetColorBack(ColorOD.ToWpf(GetMountShowing().ColorBack));
 			}
@@ -1686,7 +1700,7 @@ namespace OpenPmsDental{
 			Thread.Sleep(1000);
 			try{
 				document=OpenPmsDentalBusiness.Api.ImagesArea.ImagesCalls.IsOn() ? ImportIntoMountRouted(e.FullPath)
-					: ImageStore.Import(e.FullPath,GetCurrentCategory(),_patient);
+					: ImageStore.Import(e.FullPath,GetCategoryForPlace(),_patient);
 			}
 			catch(Exception ex) {
 				panelImportAuto.Visible=false;
@@ -2626,7 +2640,7 @@ namespace OpenPmsDental{
 				MsgBox.Show("This feature is only supported when images and documents are stored on a local or network folder.");
 				return;
 			}
-			long defNumCategory=GetCurrentCategory();
+			long defNumCategory=imageSelector.GetSelectedCategory();//hidden or not
 			//Grab list of documents in the selected category that aren't mountitems or PDFs
 			List<Document> listDocuments=Documents.GetPatientData(_patient.PatNum);
 			List<Document> listDocumentsCategory=listDocuments.FindAll(x => x.DocCategory==defNumCategory
@@ -3695,9 +3709,26 @@ namespace OpenPmsDental{
 			return controlImageDisplay.GetBitmapShowing(idx);
 		}
 
-		///<summary>Gets the DefNum category of the current selection. The current selection can be a folder itself, or a document within a folder. If nothing selected, then it returns the DefNum of first in the list.</summary>
+		///<summary>Gets the DefNum of the category that something new goes to: that of the current selection, which can be a folder itself, or a document within a folder. With nothing selected, or a hidden category, the one for imports of the preferences, or the first in the list.</summary>
 		private long GetCurrentCategory() {
-			return imageSelector.GetSelectedCategory();
+			return Defs.GetImageCategoryForNew(imageSelector.GetSelectedCategory());
+		}
+
+		///<summary>As GetCurrentCategory, for an image that goes into the mount that shows, if one does: it is in the mount's category, also when that was hidden since.</summary>
+		private long GetCategoryForPlace() {
+			Mount mount=IsMountShowing() ? GetMountShowing() : null;
+			if(mount!=null && Defs.GetHidden(DefCat.ImageCats,mount.DocCategory)) {
+				return mount.DocCategory;
+			}
+			return GetCurrentCategory();
+		}
+
+		///<summary>The category of a new mount: the definition's own, unless it has none or it is hidden, else as GetCurrentCategory.</summary>
+		private long GetCategoryForNewMount(MountDef mountDef) {
+			if(mountDef.DefaultCat==0 || Defs.GetHidden(DefCat.ImageCats,mountDef.DefaultCat)) {
+				return GetCurrentCategory();
+			}
+			return mountDef.DefaultCat;//no matter what they have selected
 		}
 
 		///<summary>Specify 0 when a single document is selected, or specify the idx within a mount.  Pulls from _arrayDocumentsShowing of the selected floater. Can return null.</summary>
@@ -4193,15 +4224,7 @@ namespace OpenPmsDental{
 			}
 			MountDef mountDef=frmMountAndAcquire.MountDefSelected;
 			if(mountDef!=null){
-				long defNumCategory;
-				if(mountDef.DefaultCat==0){
-					//Normal behavior of adding any image: selected or first category
-					defNumCategory=GetCurrentCategory();
-				}
-				else{
-					//always use this category no matter what they have selected
-					defNumCategory=mountDef.DefaultCat;
-				}
+				long defNumCategory=GetCategoryForNewMount(mountDef);
 				Mount mount=null;
 				if(!SetupListsL.TrySave(() => mount=Mounts.CreateMountFromDef(mountDef,_patient.PatNum,defNumCategory))) {
 					FillImageSelector(false);//when only the answer was lost, the mount is there
@@ -4388,7 +4411,7 @@ namespace OpenPmsDental{
 			}
 			else{
 				document=ImagingCapture.Save.UnsavedImageKeeper.SaveXray(bitmap,
-					() => ImageStore.Import(bitmap,GetCurrentCategory(),ImageType.Radiograph,_patient,mimeType:"image/tiff",doPrintHeading:true),
+					() => ImageStore.Import(bitmap,GetCategoryForPlace(),ImageType.Radiograph,_patient,mimeType:"image/tiff",doPrintHeading:true),
 					() => GetCaptureUnsaved(imagingDevice),out messageUnsaved);
 			}
 			if(document==null) {
@@ -4469,7 +4492,7 @@ namespace OpenPmsDental{
 		///<summary>What is kept with an X-ray of the plain Mount/Acquire loop that could not be saved: the patient, and the slot it would have gone into, chosen as PlaceAcquiredBitmapInUI chooses it.</summary>
 		private ImagingDeviceManager.Capture.CaptureUnsaved GetCaptureUnsaved(ImagingDevice imagingDevice){
 			ImagingDeviceManager.Capture.CaptureUnsaved captureUnsaved=new ImagingDeviceManager.Capture.CaptureUnsaved {
-				PatNum=_patient.PatNum,PatientName=_patient.GetNameLF(),DocCategory=GetCurrentCategory(),ImagingDeviceNum=imagingDevice.ImagingDeviceNum,
+				PatNum=_patient.PatNum,PatientName=_patient.GetNameLF(),DocCategory=GetCategoryForPlace(),ImagingDeviceNum=imagingDevice.ImagingDeviceNum,
 				Source=imagingDevice.TwainName,Slot="Single image",
 			};
 			ODException.SwallowAnyException(() => {//whatever is wrong with the slot, the X-ray is kept for its patient

@@ -754,6 +754,9 @@ namespace OpenPmsDentalBusiness {
 						if(field.FieldValue.StartsWith("MountNum:")){
 							long mountNum=PIn.Long(field.FieldValue.Substring(9));
 							bmpOriginal=MountHelper.GetBitmapOfMountFromDb(mountNum);
+							if(bmpOriginal==null) {
+								return;//the mount is gone: blank, as a missing image
+							}
 							bmpOriginalFormat=ImageFormat.Jpeg;
 							break;
 						}

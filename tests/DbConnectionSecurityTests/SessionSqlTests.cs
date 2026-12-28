@@ -74,7 +74,6 @@ namespace DbConnectionSecurityTests {
 			("OpenPmsDentalBusiness/Db/LargeTableHelper.cs","@MAXPRIKEY:=",1,SAME_TEXT),
 			("OpenPmsDentalBusiness/Db/LargeTableHelper.cs","@ROW:=",1,SAME_TEXT),
 			("OpenPmsDentalBusiness/Misc/ForkMigrations/SqlForkMigrationStep.cs","SET STATEMENT",1,"for the one statement only"),
-			("OpenPmsDentalBusiness/Misc/LetterMergesQueries.cs","SET @",1,SAME_TEXT),
 			("OpenPmsDentalBusiness/Reports/RpDentalSealantMeasure.cs","SET @",2,SAME_TEXT),
 			("OpenPmsDentalBusiness/Reports/RpNewPatients.cs","SET @",1,SAME_TEXT),
 			("OpenPmsDentalBusiness/Reports/RpNewPatients.cs","@POS:=",1,SAME_TEXT),

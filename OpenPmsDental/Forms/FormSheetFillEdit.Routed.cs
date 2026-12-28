@@ -164,7 +164,7 @@ namespace OpenPmsDental {
 			}
 			_tempPdfFile=PrefC.GetRandomTempFile(".pdf");
 			SheetPrinting.CreatePdf(SheetCur,_tempPdfFile,StatementCur,MedLabCur);
-			long defNum=Defs.GetByExactName(DefCat.ImageCats,"Letters");
+			long defNum=Defs.GetByExactName(DefCat.ImageCats,"Letters",isShort:true);
 			if(defNum==0) {
 				Def? def=Defs.GetCatList((int)DefCat.ImageCats).FirstOrDefault(x => !x.IsHidden);
 				defNum=def!.DefNum;//as the program assumes everywhere: one category is not hidden

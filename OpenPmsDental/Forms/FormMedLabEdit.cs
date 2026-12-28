@@ -374,7 +374,7 @@ namespace OpenPmsDental {
 			SheetPrinting.CreatePdf(sheet,tempPath,null,_medLab);
 			HL7Def hl7Def=HL7Defs.GetOneDeepEnabled(true);
 			long category=hl7Def.LabResultImageCat;
-			if(category==0) {
+			if(category==0 || Defs.GetHidden(DefCat.ImageCats,category)) {
 				category=Defs.GetFirstForCategory(DefCat.ImageCats,true).DefNum;//put it in the first category.
 			}
 			//create doc--------------------------------------------------------------------------------------

@@ -122,4 +122,5 @@ listed for each, for example the repeating charges that take from every unearned
 
 - **Combining two providers** (`Providers.Merge`) moves everything of one to the other and hides it, but not the preferences that name it (default provider, insurance billing provider, and others). It was how the default provider
   came to be hidden. It belongs to the API's `mergeProviders`; see [users, providers and clinics](../specs/api-security-practice.md).
-- A provider or a definition that is kept without being shown, as before: Edit Claim Procedure (provider), Edit Medication, medical orders, HL7 definition, the image and commlog windows (category, type).
+- A provider or a definition that is kept without being shown, as before: Edit Claim Procedure (provider), Edit Medication, medical orders, HL7 definition, the commlog window (type). An image's category shows in its window and in
+  the list of images, marked as hidden there ([READS-IMAGES](READS-IMAGES.md), B3).

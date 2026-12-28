@@ -134,15 +134,19 @@ namespace OpenPmsDentalBusiness {
 			g.Restore(graphicsStateMount);
 		}
 
+		///<summary>Null when the mount is gone.</summary>
 		public static Bitmap GetBitmapOfMountFromDb(long mountNum){
 			return GetBitmapOfMountFromDb(mountNum,null);
 		}
 
 		///<summary>GetBitmapOfMountFromDb. When listDocumentsDicomUnreadable is not null (CLAIM-DCM: a mount sent as a claim attachment), every
 		///DICOM document of the mount whose file cannot be read is added to it instead of throwing or silently leaving its slot empty, so the
-		///caller can say so and not attach the mount.</summary>
+		///caller can say so and not attach the mount. Null when the mount is gone.</summary>
 		public static Bitmap GetBitmapOfMountFromDb(long mountNum,List<Document> listDocumentsDicomUnreadable){
 			Mount mount=Mounts.GetByNum(mountNum);
+			if(mount.MountNum==0) {
+				return null;
+			}
 			Patient patient=Patients.GetPat(mount.PatNum);
 			string patFolder=ImageStore.GetPatientFolder(patient,ImageStore.GetPreferredAtoZpath());
 			List<ImageDraw> listImageDraws=ImageDraws.RefreshForMount(mount.MountNum);

@@ -70,7 +70,7 @@ namespace OpenPmsDentalBusiness {
 			return Crud.MountItemCrud.SelectOne(mountItemNum);
 		}
 
-		///<summary>Returns the list of mount items associated with the given mount key. In order by ItemOrder, which is 1-indexed.</summary>
+		///<summary>Returns the list of mount items associated with the given mount key. In order by ItemOrder, which is 1-indexed; those of one order (unmounted images, texts) by number.</summary>
 		public static List<MountItem> GetItemsForMount(long mountNum) {
 			if(Api.ImagesArea.MountLayoutDraft.Current?.MountNum==mountNum) {//MA-ROUTE-IMAGES: while its layout is edited
 				return Api.ImagesArea.MountLayoutDraft.Current.GetItems();
@@ -78,7 +78,7 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List <MountItem>>(MethodBase.GetCurrentMethod(),mountNum);
 			}
-			string command="SELECT * FROM mountitem WHERE MountNum='"+POut.Long(mountNum)+"' ORDER BY ItemOrder";
+			string command="SELECT * FROM mountitem WHERE MountNum='"+POut.Long(mountNum)+"' ORDER BY ItemOrder,MountItemNum";
 			return Crud.MountItemCrud.SelectMany(command);
 		}
 

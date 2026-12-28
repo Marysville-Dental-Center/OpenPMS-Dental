@@ -41,12 +41,12 @@ namespace OpenPmsDental {
 			if(SheetFieldCur.FieldValue.StartsWith("MountNum:")){
 				long mountNum=PIn.Long(SheetFieldCur.FieldValue.Substring(9));
 				Mount mount=Mounts.GetByNum(mountNum);
-				textFieldValueMount.Text=mount.DateCreated.ToShortDateString()+" "+mount.Description;
+				textFieldValueMount.Text=mount.MountNum==0 ? Lan.g(this,"Mount was previously deleted.") : mount.DateCreated.ToShortDateString()+" "+mount.Description;
 			}
 			else if(SheetFieldCur.FieldValue!=""){
 				long docNum=PIn.Long(SheetFieldCur.FieldValue);
 				Document document=Documents.GetByNum(docNum);
-				textFieldValueDoc.Text=document.DateCreated.ToShortDateString()+" "+document.Description;
+				textFieldValueDoc.Text=document.DocNum==0 ? Lan.g(this,"Document was previously deleted.") : document.DateCreated.ToShortDateString()+" "+document.Description;
 			}
 		}
 

@@ -2374,7 +2374,7 @@ namespace OpenPmsDental {
 				_tempPdfFile=PrefC.GetRandomTempFile(".pdf");
 				SheetPrinting.CreatePdf(SheetCur,_tempPdfFile,StatementCur,MedLabCur);
 				//Import pdf, this will move the pdf into the correct location for the patient.
-				long defNum=Defs.GetByExactName(DefCat.ImageCats,"Letters");
+				long defNum=Defs.GetByExactName(DefCat.ImageCats,"Letters",isShort:true);
 				if(defNum==0) {
 					//This will throw an exception if all ImageCats defs are hidden.  However, many other places in this program make the same assumption that
 					//at least one of these definitions is not hidden.
@@ -2744,7 +2744,7 @@ namespace OpenPmsDental {
 			SheetPrinting.CreatePdf(SheetCur,tempFile,StatementCur);
 			//Check for an explicit image category to potentially override the autosave category.
 			SheetDef sheetDef=SheetDefs.GetSheetDef(SheetCur.SheetDefNum, hasExceptions:false);//this is wrong
-			if(charUsage=='U' && sheetDef!=null && sheetDef.AutoCheckSaveImageDocCategory!=0) {
+			if(charUsage=='U' && sheetDef!=null && sheetDef.AutoCheckSaveImageDocCategory!=0 && !Defs.GetHidden(DefCat.ImageCats,sheetDef.AutoCheckSaveImageDocCategory)) {
 				listDefsImageCat.Clear();
 				listDefsImageCat.Add(Defs.GetDef(DefCat.ImageCats,sheetDef.AutoCheckSaveImageDocCategory));
 			}

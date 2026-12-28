@@ -454,6 +454,9 @@ namespace OpenPmsDentalBusiness {
 		///<summary>Applies cropping, flip, and rotation to the bitmap and returns the resulting bitmap.</summary>
 		public static Bitmap GetBitmapOfDocumentFromDb(long docNum){
 			Document document=Documents.GetByNum(docNum);
+			if(document.DocNum==0) {
+				return null;//gone
+			}
 			Patient patient=Patients.GetPat(document.PatNum);
 			string patFolder=ImageStore.GetPatientFolder(patient,ImageStore.GetPreferredAtoZpath());
 			List<ImageDraw> listImageDraws=ImageDraws.RefreshForDoc(document.DocNum);

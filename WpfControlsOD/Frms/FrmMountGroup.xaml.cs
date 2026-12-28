@@ -100,8 +100,15 @@ namespace OpenPmsDental {
 			MountDef? mountDef=GetMountDef();
 			textColumns.IsEnabled=mountDef==null;
 			textDescription.Text=mountDef==null ? Lans.g(this,MountRegroup.GridDescription) : mountDef.Description;
-			comboCategory.SetSelectedDefNum(MountRegroup.GetGroupCategory(_listDocuments,mountDef?.DefaultCat??0,
-				Defs.GetDefsForCategory(DefCat.ImageCats,true).FirstOrDefault()?.DefNum??0));
+			long defNumLayout=mountDef?.DefaultCat??0;
+			if(Defs.GetHidden(DefCat.ImageCats,defNumLayout)) {
+				defNumLayout=0;
+			}
+			long defNumGroup=MountRegroup.GetGroupCategory(_listDocuments,defNumLayout,Defs.GetDefsForCategory(DefCat.ImageCats,true).FirstOrDefault()?.DefNum??0);
+			if(Defs.GetHidden(DefCat.ImageCats,defNumGroup)) {//the images' own was hidden since: the new mount goes where a new image would
+				defNumGroup=defNumLayout!=0 ? defNumLayout : Defs.GetImageCategoryForNew(0);
+			}
+			comboCategory.SetSelectedDefNum(defNumGroup);
 			_listBySlot=new List<Document?>();
 			List<MountItem> listSlots=GetSlots(out _);
 			_listBySlot=MountRegroup.GetOrderBySlot(_listDocuments,listSlots,MountRegroup.IsByTeethDefault(_listDocuments,listSlots));

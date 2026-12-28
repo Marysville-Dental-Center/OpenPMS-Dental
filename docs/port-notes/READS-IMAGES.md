@@ -11,6 +11,43 @@ By reading only: nothing was run, the service's code was not read, and the sizes
 **In short.** Every row of this area can be read already, but no operation answers a screen, and no save names one of these screens.
 Three answers are needed: **`getImagesModule`** (the list, and with it the chosen picture or mount), **`getDocumentView`** and **`getMountView`** (one click in the list). `getPatientForms` and an operation that fills a sheet or an eForm without saving it follow; letter merge needs its data. Pictures never travel inside an answer: they are files, with a version of their own.
 
+## Published since
+
+The parts below say what was needed when both were compared. This is what the specification says since (2026-12-27, main at `c7860650a` where nothing else is named), compared with them; where the two differ, this section holds.
+
+| Asked for in 12 | In the specification | What the program takes from it, or does |
+|---|---|---|
+| A1, A7 | `getImagesModule`, with `Parts` `List`, `Mounted`, `Capture`. Left out, it is `List`; asked for another part alone, the answer has no list | a capture window asks without the list |
+| A2 | `getDocumentView`, `getMountView`: the same objects as `Chosen`. The findings of an analysis come with service, layer and details | no reading of a vendor's own numbers in the program |
+| A3 | the saves of 1.6 name these screens. `createMountFromDef` and `groupImagesIntoMount` offer the module, not `getMountView`: with `MountNum=$Saved` the new mount is `Chosen`. `updateDocument` offers the module too | asks for the module there only when category, date or description change |
+| A4 | the patient is in the events of slots, drawings and filters; a move is an event for both patients | |
+| A5 | small pictures, files and both views with `ChartModule` alone, for the categories that the Chart shows (letter `X`, not hidden); the patient's own picture with any module | the strip of the Chart leaves out rows that lie in a mount |
+| A6 | `HasSmallPicture`, `SmallPictureVersion`, for the documents in mounts too | |
+| A8 | `getImagingDeviceSettings` with `Checks`: what the settings and the test capture are compared with, as facts. `MountItemDefs` and `MountItemDefGuides` in `getReferenceData`. `findCaptures`: which kept images are filed already | a device without `Stored=1` has no shared settings and opens with the computer's own file. How the checks are compared is in [api-images-forms.md](../specs/api-images-forms.md) |
+| A10 | `fillSheet`, `fillEForm`, and `fillSheets` for up to 200 appointments, carriers or patients in one call. Nothing is masked | the side-by-side comparison of 9 stays the condition |
+| 8, the grids | `getSheetWhole` has the rows of its grids of chosen procedures (`Grids`) | |
+| 7.1, the import | `importPatientForm` with `IsImported` makes a form count as imported, and sends `sheet.updated` or `eform.updated` | sends it last, when all else is saved |
+
+**The appointment's bubble** shows the patient's picture from its own part: [READS-S2](READS-S2.md).
+
+**A row in a hidden category** needs nothing of the service: the category comes as it is stored, and the program shows it marked as hidden (Q1). `adoptPatientFiles` moves only what is in no image category any more.
+
+**Forms and letters** (main at `73d83cad9`):
+
+| | In the specification | What the program takes from it, or does |
+|---|---|---|
+| A9 | `getPatientForms`, with `IsImported`, for the permission of any module | the words of "Status" and which rows can be imported |
+| A11 | `getLetterMergeData`: facts, each of one record. Nothing is masked | how a value is written in the letter |
+| A12 | `getFormPat` and `listFormPats` with `Questions` | |
+| A13 | `getSheetWhole` has the number of each picture (`Pictures`), of a document with its version | loads them at the same time |
+| Rights | `getSheetWhole` says which permission opens which kind of sheet; any module's opens an eForm. Whoever may open a sheet may open its pictures and the PDF it is kept as, with `SheetNum`; those of a new sheet with `SheetDefNum` and `PatNum` | a sheet made by Copy or Pre-fill can have pictures that are not the newest: they are asked for with the earlier sheet's number |
+
+**To choose an image** for a sheet, an e-mail or a task without the permission of Images: `getImagesToChoose`, and the image itself with the same words (`For`, `PatNum`). It leaves out hidden categories so far; the pickers show them, marked as hidden, as the list does (Q1), so the service is to name them. The attachments of a claim and Reconcile Medications are not in it yet.
+
+**An image that an older version filed** and whose date was changed since: `findCaptures` does not read the text of the audit trail, as the program does. It answers `Unknown` with `CandidateDocNums`: the images entered in the audit trail from 1 minute before to 5 minutes after it was taken, the nearest first. A person decides. The program shows these candidates in place of its own finding, and never files such an image by itself.
+
+A14 is answered by `getMountView`: each image has its `Analysis`.
+
 # Part 1. The Images module
 
 ## 1. The module and its list
@@ -63,7 +100,7 @@ The name of the patient's image folder (`ImageFolder`) is in the patient's row. 
 
 ### 1.4 What the program works out
 
-Categories, their order, which are open (`ImageCategoryExpanded` of the user, in memory), icons, the width of the list, dates in the user's form, and where a row stands whose category is hidden or gone (Q1).
+Categories, their order, which are open (`ImageCategoryExpanded` of the user, in memory), icons, the width of the list, dates in the user's form, and where a row stands whose category is hidden (under its category, marked as hidden, Q1) or gone (in the first one).
 
 ### 1.5 The small pictures
 
@@ -146,7 +183,7 @@ Budget: 1 call, 30 ms by cable and 60 ms by Wi-Fi for the list, then the small p
 | Member | |
 |---|---|
 | `Document` | the row, with its `ETag` for `If-Match`. **Without `OcrResponseData`** (what was read off an insurance card; no screen shows it). **`Note` left out, and `IsNoteFile` said, when the note is a file or an address waiting to be fetched** (it can have 16 MB): then the program calls `convertDocumentNote`, as today |
-| `Drawings` | by number. The analysis' findings among them, with vendor and layer. The program names no order today (B4) |
+| `Drawings` | by number. The analysis' findings among them, with vendor and layer. The program asks for them by number too since B4 |
 | `Adjustments` | the filters, or `null` |
 | `Pair` | the other image of a 16-bit pair: its number, which of the two it is, and whether it is gone |
 | `Analysis` | the last request's state and time; `null` when there was none. No findings a second time |
@@ -259,7 +296,6 @@ Some dozens of rows, 10 KB. Budget: that of a small screen, 60 / 90 ms.
 | Open an eForm | the form with its fields; layouts and import rules from memory | `getEFormWhole` fits. The same permission |
 | Its signatures | checked here | `Signatures` has them |
 | Exam sheets | `GetExamSheetsTable`: whole rows between two dates | `listSheets` with `SheetType`, `DateFrom`, `DateTo` fits |
-| Web forms that belong to nobody yet | one question **for each sheet's** fields | `listSheets` with `IsWebForm`, and name, birth date, e-mail and phones in each row. **CLOSE (API)** |
 | Kiosk | the sheets with a place in the row, in that order | the `frontdesk/kiosks` operations and `listSheets` with `ShowInTerminal` |
 | After a save | the sheet again | the save's answer is the sheet |
 
@@ -277,7 +313,7 @@ A window with typed text is never filled anew by an event; it says that somebody
 | Takes | the layout's number or the name of a built-in one; `PatNum`; the parameters a layout needs (appointment, procedures, referral, lab case, carrier, prescription, the dates); for Pre-Fill the sheet that the answers come from |
 | Answers | what `getSheetWhole` or `getEFormWhole` answers, without keys, in the patient's language. Pictures by number |
 | Then | the user fills and signs, and `saveSheet` or `saveEForm` stores it |
-| Rights | those of the window it is opened from. `SheetEdit` is asked by the save. **Masks: Q2** |
+| Rights | those of the window it is opened from. `SheetEdit` is asked by the save. **Nothing is masked** (Q2) |
 
 - **Labels** (`LabelSingle`: patient, address, chart number, patient number, X-ray, text, carrier, referral, appointment) are the same call with a label's layout, and are never stored. Several carriers are several calls.
 - **Statements, claims, treatment plans and deposit slips** stay with their areas, which have the figures.
@@ -296,7 +332,7 @@ Old by `formpat.*` and `question.*`. The window is modal and small: no budget of
 - **Letters** (`FormLetters`): the texts are in `getReferenceData`. The letter is put together from the patient and the referral: `getFamilyModule` with `Parts=Referrals`. Nothing is missing.
 - **Letter merge:** the layouts and their fields are in `getReferenceData`, and are read again at each fill of the window today; that ends. The data is one query over the chosen fields (`LetterMergesQueries.GetLetterMergeInfo`).
 
-**`getLetterMergeData`**, `GET /lettermerges/{LetterMergeNum}/Data` with `PatNum`, answers names and values of that layout's fields, as facts: dates as dates, amounts as numbers. The program makes the file for Word. Fields come from the fixed list of the setup window; a name that is not in it is refused (422) with that name. The referral is the first of those the patient came from (B2). Permission: today none beyond the module's. Rights to `SSN`: Q2.
+**`getLetterMergeData`**, `GET /lettermerges/{LetterMergeNum}/Data` with `PatNum`, answers names and values of that layout's fields, as facts: dates as dates, amounts as numbers. The program makes the file for Word. Fields come from the fixed list of the setup window; a name that is not in it is refused (422) with that name. All fields come from one referral, the first of those the patient came from (`ItemOrder`, then number), and from one treatment plan: the latest date, of those one that names a responsible party, then the highest number (B2). Permission: today none beyond the module's. Nothing is masked (Q2).
 
 - **Chart letters** have `listChartLetters`, `getChartLetter` and the Chart's own answer.
 
@@ -320,7 +356,7 @@ Most important first.
 | A10 | **`fillSheet`**, **`fillEForm`**: large, and the last piece that keeps these windows at the database | 9 |
 | A11 | `getLetterMergeData` | 11 |
 | A12 | `getFormPat` with its questions | 10 |
-| A13 | `listSheets`: names and addresses of web forms; `getSheetWhole`: the pictures' numbers and versions | 8 |
+| A13 | `getSheetWhole`: the pictures' numbers and versions | 8 |
 | A14 | The analysis' states of a mount in one read: `pearlrequest` has no index on `DocNum`, and none may be added to a table of Open Dental's | 3 |
 
 A1 to A6 are one piece and enough for the module. A7 and A8 are for capture, A9 and A12 are small, A10 is a project of its own.
@@ -333,8 +369,8 @@ A1 to A6 are one piece and enough for the module. A7 and A8 are for capture, A9 
 
 | | Question | Recommendation |
 |---|---|---|
-| Q1 *OWNER* | **Images in a category that was hidden since are not shown at all, and nothing says so** (B3). Where should they stand? | Under their category, marked as hidden, when the patient has something in it. That is the rule for other hidden values ([HIDDEN-VALUES](HIDDEN-VALUES.md)). Nothing new can be put there |
-| Q2 *OWNER* | A letter, a label or a sheet can print the Social Security number, and the birth date, for a user who may not see them in the program | The service answers them masked to such a user, as in `getFamilyModule`. Then the letter shows the mask. As it is today, the letter is a way around the permission |
+| Q1 | Images in a category that was hidden since were not shown at all, and nothing said so (B3). Where should they stand? | **Under their category, marked as hidden,** when the patient has something in it (owner, 2026-12-27: "Yes, show them"). That is the rule for other hidden values ([HIDDEN-VALUES](HIDDEN-VALUES.md)). Nothing new can be put there. Built with B3 |
+| Q2 | A letter, a label or a sheet can print the Social Security number, and the birth date, for a user who may not see them in the program. Should they be masked for such a user? | **No: on paper they are printed in full, as today** (owner, 2026-12-27). `fillSheet` and `getLetterMergeData` answer them in full |
 | Q3 *CLOSE (API)* | One operation for many small pictures? | Not yet: keep them one by one and measure (1.5) |
 
 ### 13.2 The program's own bugs
@@ -343,16 +379,16 @@ None of them is in the list of [api-images-forms.md, section 9](../specs/api-ima
 
 | | *BUG*, read | Place |
 |---|---|---|
-| B1 | **A mount that another computer deleted opens as an empty one, without a word, and with the drawings of others.** `Mounts.GetByNum` answers a new mount with the number 0, and the window then asks for all drawings whose `MountNum` is 0: those of every single image of every patient. Whether they can be seen on a mount without a size was not tried; they are read, and texts are among them. A deleted document says "Document was previously deleted." | `Mounts.cs:93`, `ControlImageDisplay.SelectTreeNode2` (1331), `ControlImages.SetDocumentOrMount` |
-| B2 | **Letter merge mixes two people.** Each field is the highest value of its own over all rows. A patient who came from two referrals can get the last name of one with the first name or the address of the other. The same with two treatment plans of the same day and different responsible parties | `LetterMergesQueries.GetLetterMergeInfo` |
-| B3 | Documents and mounts in a hidden image category are left out of the list, and of the pickers that use it, without a word (Q1) | `Documents.GetTreeListTableForPatient`, the two `GetOrder` below 0 |
-| B4 | No fixed order, so things change places from one refresh to the next, or show the wrong one: rows of the list with the same time; drawings, where the later one covers the earlier; unmounted images and texts of a mount; the patient's picture, when two have the same time; the answers of a questionnaire | the same; `ImageDraws.RefreshForDoc`, `RefreshForMount`; `MountItems.GetItemsForMount`; `Documents.GetPatPictFromDb`; `FormPats.GetOne` |
+| B1 | **A mount that another computer deleted opens as an empty one, without a word, and with the drawings of others.** `Mounts.GetByNum` answers a new mount with the number 0, and the window then asks for all drawings whose `MountNum` is 0: those of every single image of every patient. The tests showed the empty mount and the drawings read for it; whether any of them can be seen on it was not tried. An e-mail, a picker and the PDF of a sheet stopped with an error window instead. A deleted document says "Document was previously deleted." **Fixed in the program:** "Mount was previously deleted.", and the list is filled again, wherever a mount is opened, dragged, split or picked; a sheet leaves its field blank, and an e-mail says that it is gone. No drawing is read or deleted for the number 0 (`BPROCTests/MountGoneDbTests`) | `Mounts.cs:93`, `ControlImageDisplay.SelectTreeNode2` (1331), `ControlImages.SetDocumentOrMount` |
+| B2 | **Letter merge mixes two people.** Each field is the highest value of its own over all rows. A patient who came from two referrals can get the last name of one with the first name or the address of the other. The same with two treatment plans of the same day and different responsible parties. **Fixed in the program:** one referral, one plan (`ChartLetterTests/ChartLetterDbTests.LetterMergeValues_AreOfOneReferral_AndOfOneTreatmentPlan`) | `LetterMergesQueries.GetLetterMergeInfo` |
+| B3 | Documents and mounts in a hidden image category are left out of the list, and of the pickers that use it, without a word. **Fixed in the program** as Q1 says (`BPROCTests/HiddenImageCategoryDbTests`): shown under the category with "(hidden)"; a drop there is refused; what is filed while it is selected, or by a setting that names it, goes to the default category for images, else to the first visible one; an image taken into a mount stays with the mount | `Documents.GetTreeListTableForPatient`, the two `GetOrder` below 0 |
+| B4 | No fixed order, so things change places from one refresh to the next, or show the wrong one: rows of the list with the same time; drawings, where the later one covers the earlier; unmounted images and texts of a mount; the patient's picture, when two have the same time; the answers of a questionnaire. **Fixed in the program:** by number after what sorted them before, documents before mounts; of two pictures the later added (`BPROCTests/MountGoneDbTests`) | the same; `ImageDraws.RefreshForDoc`, `RefreshForMount`; `MountItems.GetItemsForMount`; `Documents.GetPatPictFromDb`; `FormPats.GetOne` |
 | B5 | A mount whose category is gone, and not below 0, is neither shown nor repaired, while a document is. `adoptPatientFiles` puts it right once the saves go through the API | `GetTreeListTableForPatient`, the mounts' question |
 | B6 | While the image analysis is on, a mount of 18 asks up to 36 questions at each new layout of the window, each over a whole table | `ControlImages.ShouldPearlPanelShow` (4525) |
 | B7 | A mount's small picture shows an old state for good when the last change was made elsewhere, or when the mount was left before its last picture was there: nothing compares the ages | `Mounts.GetThumbnail` (159) |
 | B8 | Small pictures and pickers read whole rows, with the picture itself when images are kept in the database, and notes that can hold a file | `Documents.GetByNums`, `GetAllWithPat` |
 
-B1 is the one to fix first, and is worth fixing now, as are B2 and B4: B1 in the window (say that the mount is gone and fill the list, as for a document), and by no question at all for the number 0. B3 waits for Q1. B5 to B8 end with the move and are fixed there, each with its test.
+B1 to B4 are fixed in the program, each with its test. B5 to B8 end with the move and are fixed there, each with its test.
 
 ### 13.3 The rest
 

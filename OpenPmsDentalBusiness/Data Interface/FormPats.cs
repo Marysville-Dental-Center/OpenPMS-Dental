@@ -27,7 +27,7 @@ namespace OpenPmsDentalBusiness{
 			if(formpat==null){
 				return null;//should never happen.
 			}
-			command="SELECT * FROM question WHERE FormPatNum="+POut.Long(formPatNum);
+			command="SELECT * FROM question WHERE FormPatNum="+POut.Long(formPatNum)+" ORDER BY ItemOrder,QuestionNum";
 			formpat.QuestionList=Crud.QuestionCrud.SelectMany(command);
 			return formpat;
 		}
