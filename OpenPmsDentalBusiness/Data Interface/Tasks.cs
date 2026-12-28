@@ -509,7 +509,12 @@ namespace OpenPmsDentalBusiness{
 				}
 			}
 			#endregion
-			command+=") tasksearch GROUP BY tasksearch.TaskNum ORDER BY MIN(tasksearch.DateTimeSearch) DESC ";
+			command+=") tasksearch ";
+			string andClinics=GetAndClinicsOfUser(Security.CurUser?.UserNum??0);//userNum is the author looked for
+			if(andClinics!="") {
+				command+="WHERE EXISTS(SELECT * FROM task WHERE task.TaskNum=tasksearch.TaskNum"+andClinics+") ";
+			}
+			command+="GROUP BY tasksearch.TaskNum ORDER BY MIN(tasksearch.DateTimeSearch) DESC ";
 			if(reachedLimit) {
 				command+=" LIMIT 50";
 			}
@@ -573,12 +578,12 @@ namespace OpenPmsDentalBusiness{
 			return Crud.TaskCrud.SelectMany(command);
 		}
 
-		///<summary>Gets all tasks for a supplied AptNum.</summary>
+		///<summary>Gets the tasks of an appointment, of the clinics that the user may see.</summary>
 		public static List<Task> GetMany(long AptNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Task>>(MethodBase.GetCurrentMethod(),AptNum);
 			}
-			string command=$@"SELECT * FROM task WHERE ObjectType={POut.Int((int)TaskObjectType.Appointment)} AND task.KeyNum={POut.Long(AptNum)}";
+			string command=$@"SELECT * FROM task WHERE ObjectType={POut.Int((int)TaskObjectType.Appointment)} AND task.KeyNum={POut.Long(AptNum)}"+GetAndClinicsOfUser(Security.CurUser?.UserNum??0);
 			return Crud.TaskCrud.SelectMany(command);
 		}
 
@@ -1103,6 +1108,19 @@ namespace OpenPmsDentalBusiness{
 			return command;
 		}
 
+		///<summary>A condition for tasks of the clinics that the user may see, with AND before it: the clinic of a task is that of its patient or its appointment. A task without either,
+		///and one whose patient or appointment has no clinic, is shown to everybody (owner, 2026-12-27). A list without a clinic filter leaves the same tasks out for a user who is limited to
+		///clinics (BuildFilterWhereClause). Empty for a user who is not limited, with clinics off and with the task filters disabled. Needs only the table task in the query.</summary>
+		public static string GetAndClinicsOfUser(long userNum) {
+			Meth.NoCheckMiddleTierRole();
+			if((EnumTaskFilterType)PrefC.GetInt(PrefName.TasksGlobalFilterType)==EnumTaskFilterType.Disabled) {
+				return "";
+			}
+			return Clinics.GetAndInClinics("COALESCE((SELECT patclinic.ClinicNum FROM patient patclinic WHERE task.ObjectType="+POut.Int((int)TaskObjectType.Patient)
+				+" AND patclinic.PatNum=task.KeyNum),(SELECT aptclinic.ClinicNum FROM appointment aptclinic WHERE task.ObjectType="+POut.Int((int)TaskObjectType.Appointment)
+				+" AND aptclinic.AptNum=task.KeyNum),0)",Clinics.GetClinicNumsOfAll(Userods.GetUser(userNum)));
+		}
+
 		///<summary>Builds WHERE clauses appropriate to the task filters that are applied.  Returns empty string if not filtering.</summary>
 		private static string BuildFilterWhereClause(long currentUserNum,List<long> listClinicNumsFilter=null,
 			List<long> listDefNumsRegionFilter=null,DateTime dateStartFilter=new DateTime(),DateTime dateEndFilter=new DateTime(),Patient patientFilter=null) {
@@ -1153,6 +1171,9 @@ namespace OpenPmsDentalBusiness{
 				string strFkeys=string.Join(",",listClinicNumsForQuery.Select(x => POut.Long(x)));
 				clinicAnd=" AND (patient.ClinicNum IN ("+strFkeys+") OR appointment.ClinicNum IN ("+strFkeys+") "
 				+"OR ((patient.ClinicNum IS NULL) AND (appointment.ClinicNum IS NULL))) ";
+			}
+			if(clinicAnd=="") {
+				clinicAnd=GetAndClinicsOfUser(currentUserNum);//All clinics: those the user may see
 			}
 			if(dateStartFilter!=DateTime.MinValue || dateEndFilter!=DateTime.MinValue) {
 				if(dateEndFilter==DateTime.MinValue) {
@@ -1664,7 +1685,8 @@ namespace OpenPmsDentalBusiness{
 				+"AND task.IsRepeating=0 "
 				+"AND NOT(COALESCE(task.ReminderGroupId,'') != '' AND task.DateTimeEntry > "+DbHelper.Now()+") "//no future reminders
 				+"AND task.UserNum="+POut.Long(userNum)+" "
-				+"AND TaskStatus != "+POut.Int((int)TaskStatusEnum.Done);
+				+"AND TaskStatus != "+POut.Int((int)TaskStatusEnum.Done)
+				+GetAndClinicsOfUser(userNum);
 			return PIn.Int(Db.GetCount(command));
 		}
 
@@ -1677,7 +1699,8 @@ namespace OpenPmsDentalBusiness{
 				+"WHERE task.ObjectType="+POut.Int((int)TaskObjectType.Patient)+" "
 				+"AND task.IsRepeating=0 "
 				+"AND task.KeyNum="+POut.Long(patNum)+" "
-				+"AND TaskStatus != "+POut.Int((int)TaskStatusEnum.Done);
+				+"AND TaskStatus != "+POut.Int((int)TaskStatusEnum.Done)
+				+GetAndClinicsOfUser(Security.CurUser?.UserNum??0);
 			return PIn.Int(Db.GetCount(command));
 		}
 		

@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDentalBusiness;
+using UnitTestsCore;
 
 namespace BTASKTests {
 	[TestClass]
@@ -44,6 +45,91 @@ namespace BTASKTests {
 				TaskFilterDb.TaskAptPat0ClinicB,TaskFilterDb.TaskNone);
 			AssertShown(listAll,GetShown(L(),L()),"All clinics and all regions.");
 			AssertShown(listAll,GetShown(L(0),L(0)),"The Headquarters default ({0} and {0}) for a user who may see every clinic.");
+		}
+
+		///<summary>All clinics are those that the user may see; the tasks of no clinic, and those with nothing attached, are shown to everybody (owner, 2026-12-27).</summary>
+		[TestMethod]
+		public void AllAndDefault_ForAUserLimitedToClinics_AreTheirsAndThoseOfNoClinic() {
+			List<long> listOwn=GetNoClinicTasks().Concat(L(TaskFilterDb.TaskPatA)).ToList();
+			AssertShown(listOwn,GetShown(L(),L(),userod:TaskFilterDb.UserClinicA),"All clinics.");
+			AssertShown(listOwn,GetShown(L(TaskFilterDb.ClinicB.ClinicNum),L(),userod:TaskFilterDb.UserClinicA),"A clinic that is not theirs.");
+			Userod userodNoClinic=UserodT.CreateUser(isClinicIsRestricted:true);
+			AssertShown(GetNoClinicTasks(),GetShown(L(0),L(0),userod:userodNoClinic),"A limited user without any clinic.");
+		}
+
+		///<summary>Whatever filter the list or the practice has, a user who is limited to clinics gets the tasks of these and of no clinic: in the list, in Search, in the figures and in Tasks of
+		///an appointment. With the filters disabled there is no limit.</summary>
+		[TestMethod]
+		public void ForAUserLimitedToClinics_SearchAndFiguresAreAsTheList_WhateverItsFilter() {
+			long taskListNum=TaskFilterDb.TaskListMain.TaskListNum;
+			Appointment appointmentB=Appointments.GetOneApt(Tasks.GetOne(TaskFilterDb.TaskAptPat0ClinicB).KeyNum);
+			string Read(params long[] arrayFilter) {//what UserControlTasks.SetFiltersToDefault sets: 0 without a filter, nothing with the filters disabled
+				return "list "+GetShown(L(arrayFilter),L(arrayFilter),userod:TaskFilterDb.UserClinicA).Count+", search "+SearchSynthetic().Count+", appointment "+Tasks.GetMany(appointmentB.AptNum).Count
+					+", patient "+Tasks.GetCountPatientTickets(TaskFilterDb.PatB.PatNum);
+			}
+			void SetFilters(EnumTaskFilterType filterOfList,EnumTaskFilterType filterDefault) {
+				DataCore.NonQ("UPDATE tasklist SET GlobalTaskFilterType="+(int)filterOfList+" WHERE TaskListNum="+taskListNum);
+				Prefs.UpdateInt(PrefName.TasksGlobalFilterType,(int)filterDefault);
+				Cache.Refresh(InvalidType.Prefs);
+			}
+			Userod userodWas=Security.CurUser;
+			Security.CurUser=TaskFilterDb.UserClinicA;
+			try {
+				Assert.AreEqual("list 4, search 4, appointment 0, patient 0",Read(0),"By the practice's default, clinic.");
+				SetFilters(EnumTaskFilterType.None,EnumTaskFilterType.Clinic);
+				Assert.AreEqual("list 4, search 4, appointment 0, patient 0",Read(0),"The list has no filter.");
+				SetFilters(EnumTaskFilterType.Default,EnumTaskFilterType.None);
+				Assert.AreEqual("list 4, search 4, appointment 0, patient 0",Read(0),"The practice's default is no filter.");
+				SetFilters(EnumTaskFilterType.Clinic,EnumTaskFilterType.None);
+				Assert.AreEqual("list 4, search 4, appointment 0, patient 0",Read(0),"The list has a filter of its own.");
+				SetFilters(EnumTaskFilterType.Default,EnumTaskFilterType.Disabled);
+				Assert.AreEqual("list 7, search 7, appointment 1, patient 1",Read(),"The filters are disabled.");
+			}
+			finally {
+				Security.CurUser=userodWas;
+				SetFilters(EnumTaskFilterType.Default,EnumTaskFilterType.Clinic);
+			}
+		}
+
+		///<summary>The tasks of the synthetic set that Search finds for the user who is logged on.</summary>
+		private static List<long> SearchSynthetic() {
+			List<long> listAll=L(TaskFilterDb.TaskPatA,TaskFilterDb.TaskPatB,TaskFilterDb.TaskPatC,TaskFilterDb.TaskPat0,TaskFilterDb.TaskAptPatANoClinic,TaskFilterDb.TaskAptPat0ClinicB,
+				TaskFilterDb.TaskNone);
+			return Tasks.GetTasksNumsForSearch(0,new List<long>(),new List<long>(),DateTime.MinValue,DateTime.MinValue,DateTime.MinValue,DateTime.MinValue,"Synthetic","",0,0,false,true,false,false)
+				.Intersect(listAll).ToList();
+		}
+
+		///<summary>Search, the figures beside the tabs and Tasks of an appointment follow the lists.</summary>
+		[TestMethod]
+		public void SearchFiguresAndTasksOfAnAppointment_FollowTheUsersClinics() {
+			List<long> listAll=L(TaskFilterDb.TaskPatA,TaskFilterDb.TaskPatB,TaskFilterDb.TaskPatC,TaskFilterDb.TaskPat0,TaskFilterDb.TaskAptPatANoClinic,TaskFilterDb.TaskAptPat0ClinicB,
+				TaskFilterDb.TaskNone);
+			Task taskAptB=Tasks.GetOne(TaskFilterDb.TaskAptPat0ClinicB);
+			Task taskAptNone=Tasks.GetOne(TaskFilterDb.TaskAptPatANoClinic);
+			Userod userodWas=Security.CurUser;
+			try {
+				Security.CurUser=TaskFilterDb.UserAll;
+				AssertShown(listAll,SearchSynthetic(),"Search, not limited.");
+				Assert.AreEqual("1 1 1 1",Tasks.GetMany(taskAptB.KeyNum).Count+" "+Tasks.GetMany(taskAptNone.KeyNum).Count+" "+Tasks.GetCountPatientTickets(TaskFilterDb.PatB.PatNum)+" "
+					+Tasks.GetCountPatientTickets(TaskFilterDb.PatA.PatNum));
+				Security.CurUser=TaskFilterDb.UserClinicA;
+				AssertShown(GetNoClinicTasks().Concat(L(TaskFilterDb.TaskPatA)).ToList(),SearchSynthetic(),"Search, limited to clinic A.");
+				Assert.AreEqual("0 1 0 1",Tasks.GetMany(taskAptB.KeyNum).Count+" "+Tasks.GetMany(taskAptNone.KeyNum).Count+" "+Tasks.GetCountPatientTickets(TaskFilterDb.PatB.PatNum)+" "
+					+Tasks.GetCountPatientTickets(TaskFilterDb.PatA.PatNum));
+			}
+			finally {
+				Security.CurUser=userodWas;
+			}
+			//"Open Tasks (n)": the open tasks that the user wrote.
+			long userNum=TaskFilterDb.UserClinicA.UserNum;
+			int countWas=Tasks.GetCountOpenTickets(userNum);
+			TaskList taskList=TaskListT.CreateTaskList("Synthetic open tasks");
+			foreach(Patient patient in new[] { TaskFilterDb.PatA,TaskFilterDb.PatB,TaskFilterDb.Pat0 }) {
+				TaskT.CreateTask(taskListNum:taskList.TaskListNum,keyNum:patient.PatNum,descript:"Written by the user",objectType:TaskObjectType.Patient,userNum:userNum);
+			}
+			int countNew=Tasks.GetCountOpenTickets(userNum)-countWas;
+			DataCore.NonQ("DELETE FROM task WHERE TaskListNum="+taskList.TaskListNum);//the other tests count the tasks of these patients
+			Assert.AreEqual(2,countNew);
 		}
 
 		[TestMethod]
