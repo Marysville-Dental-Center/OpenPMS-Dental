@@ -1027,7 +1027,7 @@ OpenPmsDental/Forms/FormScheduleCopy.Designer.cs	labelDay	8,52	40,23
 OpenPmsDental/Forms/FormScheduleCopy.Designer.cs	comboDay	54,52	264,23	
 OpenPmsDental/Forms/FormScheduleCopy.Designer.cs	labelSort	334,52	64,23	
 OpenPmsDental/Forms/FormScheduleCopy.Designer.cs	comboSort	404,52	128,23	
-OpenPmsDental/Forms/FormScheduleCopy.Designer.cs	gridMain	8,83	1204,545	
+OpenPmsDental/Forms/FormScheduleCopy.Designer.cs	gridMain	8,83	1204,537	
 OpenPmsDental/Forms/FormScheduleCopy.Designer.cs	labelAlerts	8,632	1204,20	
 OpenPmsDental/Forms/FormScheduleCopy.Designer.cs	butPrint	8,660	80,24	
 OpenPmsDental/Forms/FormScheduleCopy.Designer.cs	butClose	1132,660	80,24	

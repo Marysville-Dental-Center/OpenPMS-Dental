@@ -548,7 +548,7 @@ namespace OpenPmsApi.Tests {
 				moduleRig.ShowDay(_date.AddDays(1));
 				moduleRig.ShowDay(_date);
 				Assert.IsTrue(moduleRig.Panel.IsOpShown(_opNumB));
-				CollectionAssert.AreEqual(new[] { "Sampleton, Anna","Sampleton, Ben" },moduleRig.GetNames());
+				CollectionAssert.AreEqual(new[] { "Sampleton, Anna","Sampleton, Ben","Sampleton, Dora" },moduleRig.GetNames(),"Dora is of another day, and still on the pinboard.");
 			},form => {
 				if(!form.Controls.Cast<Control>().Any(x => x.Text.StartsWith("Move Appointment?",StringComparison.Ordinal))) {
 					return false;

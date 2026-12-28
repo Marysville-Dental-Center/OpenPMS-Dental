@@ -100,7 +100,7 @@ namespace OpenPmsDental {
 			this.gridMain.Anchor = (System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right);
 			this.gridMain.Location = new System.Drawing.Point(8, 83);
 			this.gridMain.Name = "gridMain";
-			this.gridMain.Size = new System.Drawing.Size(1204, 545);
+			this.gridMain.Size = new System.Drawing.Size(1204, 537);
 			this.gridMain.TabIndex = 5;
 			this.gridMain.SelectionMode = OpenPmsDental.UI.GridSelectionMode.OneRow;
 			this.gridMain.Title = "Appointments";
