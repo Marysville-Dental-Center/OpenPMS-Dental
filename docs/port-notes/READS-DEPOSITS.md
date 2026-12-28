@@ -107,6 +107,8 @@ Today the text of an ERA goes to the computer, which parses it (X), looks for th
 - the raw text comes only for the window that shows it (`getEtransMessageText`, as today);
 - before that, the service's reading and X are held side by side on synthetic messages and on every stored one of the trial: each field, match, status and "not entered yet" hint (R1).
 
+`EraReading` in [tests/BERATests](../../tests/BERATests/EraReading.cs) writes down everything that X reads of a message, and what it steps over. `EraReadingTests` does so for each `*.835` file of the folder in `OPMS_ERA_READING_FOLDER` and compares it with the `.json` file beside it; with `OPMS_WRITE_ERA_READING=1` it writes these files anew. Without the folder the tests are skipped. Only synthetic messages belong in it.
+
 ## 5. The list: `getEraList`
 
 `GET /etrans835s/List`. The button in Manage needs `InsPayCreate`, so that is its permission.
