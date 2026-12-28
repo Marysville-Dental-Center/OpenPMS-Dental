@@ -947,7 +947,10 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - **Production and Income, daily and by provider,** count an adjustment without a provider, and procedures, adjustments and insurance payments whose provider is no longer in the database, as the monthly and the annual report do.
   They were left out, so a day could differ from the same day in the month. Payments of capitation claims count too, and with write-offs by "both" the estimates of amounts entered "by total". The clinic and the provider are those
   of the amount itself, and a patient's payment has the date of its split, as in the month.
-- **Production and Income, monthly and annual,** count only what an insurance check pays: a preauthorization that was attached to a check by mistake is left out.
+- **Production and Income, monthly and annual,** count only what an insurance check pays: a preauthorization that was attached to a check by mistake is left out. The income graph of the dashboard does the same.
+- **Provider Payroll** counts a procedure once when it has two capitation lines. It was counted twice.
+- **Provider Payroll and Net Production Detail** count the whole write-off that was entered "by total". Where the claim had a snapshot, only the difference from the snapshot was counted, and the net production was too high.
+- **Write-off estimates from claim snapshots:** where one line of a claim has two snapshots, only the first counts, in Production and Income, Provider Payroll and Net Production Detail. The write-off was taken off twice.
 - **Laser labels for a range of insurance companies** include the last company. It was compared with the wrong text and could be left out.
 - **Treatment Finder:** the family's amounts used and pending count everybody of the family. Only the patients in the list were counted, so too much looked left, and "Amount remaining over" could list families that had no such amount.
 - **Treatment Finder and Procedures Not Billed:** an end date before the start date is said in the window. Treatment Finder left the end date out, and Procedures Not Billed showed an empty list.

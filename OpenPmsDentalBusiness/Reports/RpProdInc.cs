@@ -775,8 +775,8 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>The lines of claims that are the money of an insurance check, as the window of the check adds them up: received, supplemental and capitation claim.
-		///A preauthorization or an estimate that is on a check by mistake is no money.</summary>
-		private static string GetWhereOnCheck() {
+		///A preauthorization or an estimate that is on a check by mistake is no money. For queries that read claimproc.</summary>
+		public static string GetWhereOnCheck() {
 			return "claimproc.Status IN ("+POut.Enum(ClaimProcStatus.Received)+","+POut.Enum(ClaimProcStatus.Supplemental)+","+POut.Enum(ClaimProcStatus.CapClaim)+") ";
 		}
 
@@ -939,7 +939,7 @@ namespace OpenPmsDentalBusiness {
 					+"claimproc.ClaimProcNum, "
 					+"provider.ProvNum "
 					+"FROM claimproc "
-					+"INNER JOIN claimsnapshot ON claimsnapshot.ClaimProcNum=claimproc.ClaimProcNum "
+					+"INNER JOIN claimsnapshot ON claimsnapshot.ClaimProcNum=claimproc.ClaimProcNum AND "+ClaimSnapshots.GetSqlIsFirst()
 					+"LEFT JOIN procedurelog ON procedurelog.ProcNum=claimproc.ProcNum "
 					+"LEFT JOIN procedurecode ON procedurelog.CodeNum=procedurecode.CodeNum "
 					+"LEFT JOIN provider ON claimproc.ProvNum=provider.ProvNum "
@@ -1068,7 +1068,7 @@ namespace OpenPmsDentalBusiness {
 					+"claimproc.ClaimProcNum, "
 					+"provider.ProvNum "
 					+"FROM claimproc "
-					+"LEFT JOIN claimsnapshot ON claimsnapshot.ClaimProcNum=claimproc.ClaimProcNum "
+					+"LEFT JOIN claimsnapshot ON claimsnapshot.ClaimProcNum=claimproc.ClaimProcNum AND "+ClaimSnapshots.GetSqlIsFirst()
 					+"LEFT JOIN patient ON claimproc.PatNum = patient.PatNum "
 					+"LEFT JOIN provider ON provider.ProvNum = claimproc.ProvNum "
 					+"LEFT JOIN insplan ON insplan.PlanNum = claimproc.PlanNum "
@@ -1162,8 +1162,6 @@ namespace OpenPmsDentalBusiness {
 			command="SELECT procedurelog.PatNum, procedurelog.ProvNum, procedurelog.ClinicNum, procedurelog.DateComplete TranDate, "
 				+"procedurelog.ProcFee*(procedurelog.UnitQty+procedurelog.BaseUnits) Amount,0 as WriteOff,0 as WriteOffEst "
 				+"FROM procedurelog "
-				+"LEFT JOIN claimproc ON claimproc.ProcNum=procedurelog.ProcNum "
-					+"AND claimproc.Status="+POut.Int((int)ClaimProcStatus.CapComplete)+" "
 				+"WHERE procedurelog.ProcStatus="+POut.Int((int)ProcStat.C)+" "
 				+whereProv
 				+whereClin
@@ -1182,7 +1180,7 @@ namespace OpenPmsDentalBusiness {
 					"0",false)+") Amount,0 as WriteOff,0 as WriteOffEst "
 				+"FROM procedurelog "
 				+"INNER JOIN claimproc ON claimproc.ProcNum=procedurelog.ProcNum "
-				+"INNER JOIN claimsnapshot ON claimsnapshot.ClaimProcNum=claimproc.ClaimProcNum "
+				+"INNER JOIN claimsnapshot ON claimsnapshot.ClaimProcNum=claimproc.ClaimProcNum AND "+ClaimSnapshots.GetSqlIsFirst()
 				+"WHERE procedurelog.DateComplete BETWEEN "+POut.Date(dateFrom)+" AND "+POut.Date(dateTo)+" "
 				+whereProv
 				+whereClin;
@@ -1218,9 +1216,10 @@ namespace OpenPmsDentalBusiness {
 				whereClin="AND claimproc.ClinicNum IN ("+String.Join(",",listClinicNums)+") ";
 			}
 			command="SELECT claimproc.PatNum, claimproc.ProvNum, claimproc.ClinicNum, claimproc.DateSuppReceived TranDate,0 as Amount, claimproc.WriteOff WriteOff, "
-				+DbHelper.IfNull("NULLIF(claimsnapshot.WriteOff, -1)","0",false)+" WriteoffEst "
+				//An amount "by total" belongs to no procedure, so its estimate is not in the query above: the whole write-off counts here.
+				+"IF(claimproc.ProcNum=0,0,"+DbHelper.IfNull("NULLIF(claimsnapshot.WriteOff, -1)","0",false)+") WriteoffEst "
 				+"FROM claimproc "
-				+"LEFT JOIN claimsnapshot ON claimsnapshot.ClaimProcNum=claimproc.ClaimProcNum "
+				+"LEFT JOIN claimsnapshot ON claimsnapshot.ClaimProcNum=claimproc.ClaimProcNum AND "+ClaimSnapshots.GetSqlIsFirst()
 				+"WHERE claimproc.DateSuppReceived BETWEEN "+POut.Date(dateFrom)+" AND "+POut.Date(dateTo)+" "
 				+whereProv
 				+whereClin;
@@ -1398,7 +1397,7 @@ namespace OpenPmsDentalBusiness {
 						SELECT procedurelog.ProcNum,claimsnapshot.Writeoff AS OrigEstWO 
 						FROM procedurelog 
 						INNER JOIN claimproc ON procedurelog.ProcNum=claimproc.ProcNum 
-						INNER JOIN claimsnapshot ON claimproc.ClaimProcNum=claimsnapshot.ClaimProcNum
+						INNER JOIN claimsnapshot ON claimproc.ClaimProcNum=claimsnapshot.ClaimProcNum AND "+ClaimSnapshots.GetSqlIsFirst()+@"
 						WHERE ProcStatus="+POut.Int((int)ProcStat.C)+@"  
 						AND procedurelog.DateComplete BETWEEN "+POut.Date(dateFrom)+" AND "+POut.Date(dateTo)+@"  
 					) snapshot 
@@ -1456,14 +1455,15 @@ namespace OpenPmsDentalBusiness {
 			if(hasClinics) {
 				whereClin="AND claimproc.ClinicNum IN ("+String.Join(",",listClinicNums)+") ";
 			}
+			//An amount "by total" belongs to no procedure, so its estimate is not in OrigEstWO: the whole write-off counts here.
 			command+=@"SELECT 'Claim Received' AS TranType,claimproc.ProvNum,claimproc.ClinicNum,claimproc.PatNum,claimproc.ProcNum,claimproc.DateSuppReceived AS CalendarDate, 
 				0 AS UCR, 
 				0 AS OrigEstWO, 
-				IFNULL(NULLIF(claimsnapshot.Writeoff, -1), 0)-claimproc.writeoff AS EstVsActualWO, 
+				IF(claimproc.ProcNum=0,0,IFNULL(NULLIF(claimsnapshot.Writeoff, -1), 0))-claimproc.writeoff AS EstVsActualWO, 
 				0 AS Adjustment, 
-				IFNULL(NULLIF(claimsnapshot.Writeoff, -1), 0)-claimproc.writeoff AS NPR 
+				IF(claimproc.ProcNum=0,0,IFNULL(NULLIF(claimsnapshot.Writeoff, -1), 0))-claimproc.writeoff AS NPR 
 				FROM claimproc 
-				LEFT JOIN claimsnapshot ON claimsnapshot.ClaimProcNum=claimproc.ClaimProcNum 
+				LEFT JOIN claimsnapshot ON claimsnapshot.ClaimProcNum=claimproc.ClaimProcNum AND "+ClaimSnapshots.GetSqlIsFirst()+@"
 				WHERE claimproc.DateSuppReceived BETWEEN "+POut.Date(dateFrom)+" AND "+POut.Date(dateTo)+" "
 				+whereProv
 				+whereClin; 
@@ -1943,7 +1943,7 @@ namespace OpenPmsDentalBusiness {
 					+"claimproc.ClinicNum, "
 					+"claimproc.ClaimProcNum "
 					+"FROM claimproc "
-					+"INNER JOIN claimsnapshot ON claimsnapshot.ClaimProcNum=claimproc.ClaimProcNum "
+					+"INNER JOIN claimsnapshot ON claimsnapshot.ClaimProcNum=claimproc.ClaimProcNum AND "+ClaimSnapshots.GetSqlIsFirst()
 					+"WHERE "+DbHelper.BetweenDates("claimsnapshot.DateTEntry",dateFrom,dateTo)+" "
 					+"AND claimproc.Status IN ("+(int)ClaimProcStatus.Received+","+(int)ClaimProcStatus.Supplemental+","+(int)ClaimProcStatus.NotReceived+") "
 					+whereProv
@@ -2094,7 +2094,7 @@ namespace OpenPmsDentalBusiness {
 				+"SUM(claimproc.WriteOff) WriteOff, "
 				+"claimproc.ClaimNum "
 				+"FROM claimproc "
-				+"LEFT JOIN claimsnapshot ON claimsnapshot.ClaimProcNum=claimproc.ClaimProcNum "
+				+"LEFT JOIN claimsnapshot ON claimsnapshot.ClaimProcNum=claimproc.ClaimProcNum AND "+ClaimSnapshots.GetSqlIsFirst()
 				+"WHERE claimproc.DateCP BETWEEN "+POut.Date(dateFrom)+" AND "+POut.Date(dateTo)+" "
 				+"AND claimproc.Status IN ("+(int)ClaimProcStatus.Received+","+(int)ClaimProcStatus.Supplemental+") "
 				+whereProv
@@ -2519,7 +2519,7 @@ namespace OpenPmsDentalBusiness {
 					+"claimproc.ClinicNum, "
 					+"claimproc.ClaimProcNum "
 					+"FROM claimproc "
-					+"INNER JOIN claimsnapshot ON claimsnapshot.ClaimProcNum=claimproc.ClaimProcNum "
+					+"INNER JOIN claimsnapshot ON claimsnapshot.ClaimProcNum=claimproc.ClaimProcNum AND "+ClaimSnapshots.GetSqlIsFirst()
 					+"WHERE "+DbHelper.BetweenDates("claimsnapshot.DateTEntry",dateFrom,dateTo)+" "
 					+"AND claimproc.Status IN ("+(int)ClaimProcStatus.Received+","+(int)ClaimProcStatus.Supplemental+","+(int)ClaimProcStatus.NotReceived+") "
 					+whereProv
@@ -2623,7 +2623,7 @@ namespace OpenPmsDentalBusiness {
 				+"SUM(claimproc.WriteOff) WriteOff, "
 				+"claimproc.ClaimNum "
 				+"FROM claimproc "
-				+"LEFT JOIN claimsnapshot ON claimsnapshot.ClaimProcNum=claimproc.ClaimProcNum "
+				+"LEFT JOIN claimsnapshot ON claimsnapshot.ClaimProcNum=claimproc.ClaimProcNum AND "+ClaimSnapshots.GetSqlIsFirst()
 				+"WHERE claimproc.DateCP BETWEEN "+POut.Date(dateFrom)+" AND "+POut.Date(dateTo)+" "
 				+"AND claimproc.Status IN ("+(int)ClaimProcStatus.Received+","+(int)ClaimProcStatus.Supplemental+") "
 				+whereProv

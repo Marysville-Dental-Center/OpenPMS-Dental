@@ -160,17 +160,37 @@ namespace OpenPmsDentalBusiness{
 			}
 		}
 
-		///<summary></summary>
+		///<summary>A claim line keeps its first snapshot: returns 0 when it has one. The look and the insert are one statement, so two computers cannot both insert.</summary>
 		public static long Insert(ClaimSnapshot claimSnapshot) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				claimSnapshot.ClaimSnapshotNum=Meth.GetLong(MethodBase.GetCurrentMethod(),claimSnapshot);
 				return claimSnapshot.ClaimSnapshotNum;
 			}
-			string command="SELECT COUNT(*) FROM claimsnapshot WHERE ProcNum="+POut.Long(claimSnapshot.ProcNum)+" AND ClaimProcNum='"+claimSnapshot.ClaimProcNum+"'";
-			if(Db.GetCount(command)!="0") {
-				return 0;//Do nothing.
+			bool isRandomKeys=PrefC.RandomKeys;
+			string command="INSERT INTO claimsnapshot (";
+			if(isRandomKeys) {
+				claimSnapshot.ClaimSnapshotNum=ReplicationServers.GetKey("claimsnapshot","ClaimSnapshotNum");
+				command+="ClaimSnapshotNum,";
 			}
-			return Crud.ClaimSnapshotCrud.Insert(claimSnapshot);
+			command+="ProcNum,ClaimType,Writeoff,InsPayEst,Fee,DateTEntry,ClaimProcNum,SnapshotTrigger) SELECT ";
+			if(isRandomKeys) {
+				command+=POut.Long(claimSnapshot.ClaimSnapshotNum)+",";
+			}
+			command+=POut.Long(claimSnapshot.ProcNum)+","
+				+"'"+POut.String(claimSnapshot.ClaimType)+"',"
+				+POut.Double(claimSnapshot.Writeoff)+","
+				+POut.Double(claimSnapshot.InsPayEst)+","
+				+POut.Double(claimSnapshot.Fee)+","
+				+DbHelper.Now()+","
+				+POut.Long(claimSnapshot.ClaimProcNum)+","
+				+POut.Int((int)claimSnapshot.SnapshotTrigger)+" "
+				+"FROM DUAL WHERE NOT EXISTS(SELECT 1 FROM claimsnapshot WHERE ClaimProcNum="+POut.Long(claimSnapshot.ClaimProcNum)
+				+" AND ProcNum="+POut.Long(claimSnapshot.ProcNum)+")";
+			if(isRandomKeys) {
+				return Db.NonQ(command)==0 ? 0 : claimSnapshot.ClaimSnapshotNum;
+			}
+			claimSnapshot.ClaimSnapshotNum=Db.NonQ(command,true,"ClaimSnapshotNum","claimSnapshot");
+			return claimSnapshot.ClaimSnapshotNum;
 		}
 		#endregion
 

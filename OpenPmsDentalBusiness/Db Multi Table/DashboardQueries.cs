@@ -453,6 +453,7 @@ namespace OpenPmsDentalBusiness {
 			command="SELECT claimpayment.CheckDate,SUM(claimproc.InsPayamt) "
 				+"FROM claimpayment,claimproc WHERE "
 				+"claimproc.ClaimPaymentNum = claimpayment.ClaimPaymentNum "
+				+"AND "+RpProdInc.GetWhereOnCheck()
 				+"AND claimpayment.CheckDate >= " + POut.Date(dateFrom)+" "
 				+"AND claimpayment.CheckDate <= " + POut.Date(dateTo)+" "
 				+" GROUP BY claimpayment.CheckDate ORDER BY checkdate";

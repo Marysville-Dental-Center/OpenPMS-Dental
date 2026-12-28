@@ -26,4 +26,7 @@ A week starts on the day Windows' regional settings give (Sunday in the United S
 one date (Aging, Balance Sheet, Receivables Breakdown, Birthdays, Routing Slips) keep their date box. In Provider Payroll and Net
 Production Detail, the arrows at the top still step by pay period; the period row is under From and To.
 
+Capitation is not in those two reports: neither takes capitation write-offs off the production, and the insurance income of Provider
+Payroll has no payments of capitation claims. Production and Income has both.
+
 Reference: [the design](../specs/report-periods.md).

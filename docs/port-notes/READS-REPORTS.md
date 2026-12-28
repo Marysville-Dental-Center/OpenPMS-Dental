@@ -301,6 +301,13 @@ The verdicts: **BUG** the program is wrong; **OWNER** a choice for the owner, wi
 
 **One day, one month, one year of Production and Income are the same money.** Each amount is read from its own table by its own date, clinic and provider: procedures by the date of the procedure, adjustments by theirs, patients' payments by the date of the split, insurance payments by the date of the check. Of a check's lines those count that are received, supplemental or a capitation claim (1, 4, 5), as in the window of the check. With write-offs by "both", every line of a claim that has a snapshot counts, also one "by total". Only the month has scheduled production and the discounts of scheduled procedures.
 
+**Provider Payroll and Net Production Detail** go by other dates: the day a procedure was completed, an adjustment or payment was entered, a claim line was received. Bad-debt adjustments are not in them. The write-off estimate of a line is taken back on the day the line is received, so estimate and change together are the real write-off; a write-off "by total" counts whole on that day.
+
+- Capitation is not in these two reports, as Open Dental's manual describes them: the production is without capitation write-offs taken off, and the insurance income of Provider Payroll has only lines that are received or supplemental, no payments of capitation claims.
+- Net Production Detail has a row for each claim of a procedure (primary and secondary), each with the whole fee; the manual describes that too. It stays so until it is decided otherwise.
+
+**One snapshot for a line of a claim.** Every report that reads write-off estimates counts only the first snapshot of a claim line: the earliest `DateTEntry` and, of the same time, the lowest `ClaimSnapshotNum` (`ClaimSnapshots.GetSqlIsFirst`). The later change is reckoned from the same one. A month that was reported does not change when a later snapshot is written.
+
 **In what order.** First the form with three reports that have everything: Payments (three tables, groups, sums over tables), Aging of A/R (many rows, cut by family) and Outstanding Insurance Claims (a work list). When these hold, the others are entries in the catalogue. Then production and income, whose rules are the longest (RP `RpProdInc`, 2,700 lines) and by which practices close their months. The raw ones and the graphs last.
 
 **The proof** is that of the plan (10 in api-reads.md): both ways over the same data, every value and every sum, to the cent, with clinics on and off, for a user who is limited and one who is not. For each report the exported file is the same, but for the order among equal rows.

@@ -5,11 +5,13 @@ using System;
 using System.Collections.Generic;
 using System.Data;
 using System.Linq;
+using System.Reflection;
 using System.Windows.Forms;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDental;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalGraph.Cache;
 using UnitTestsCore;
 
 namespace BPROCTests {
@@ -256,6 +258,114 @@ namespace BPROCTests {
 				Assert.AreEqual(expectedNow,Get(RpProdInc.GetDailyData(date,date,listProviders,listClinics,hasAllProvs,clinic==null,false,false,false,writeoffType),
 					"DailyProd","Adjust"),"day, "+writeoffType);
 			}
+		}
+
+		///<summary>One procedure with two completed capitation lines, and a claim with a line for it and an amount by total, received on the same day.</summary>
+		[TestMethod]
+		public void ProviderPayrollAndNetProduction_TheFeeOnce_AndTheWholeWriteOffByTotal() {
+			DateTime date=new DateTime(2003,7,8);//no other test has rows on it
+			Patient patient=PatientT.CreatePatient(lName:Unique("Test"));
+			Provider provider=Providers.GetProv(PrefC.GetLong(PrefName.PracticeDefaultProv));
+			Procedure procedure=ProcedureT.CreateProcedure(patient,"Z7411",ProcStat.C,"",100,date,provNum:provider.ProvNum);
+			DataCore.NonQ("UPDATE procedurelog SET DateComplete="+POut.Date(date)+" WHERE ProcNum="+POut.Long(procedure.ProcNum));
+			AddLine(patient,provider,procedure.ProcNum,ClaimProcStatus.CapComplete,0,date);
+			AddLine(patient,provider,procedure.ProcNum,ClaimProcStatus.CapComplete,0,date);
+			AddSnapshot(AddLine(patient,provider,procedure.ProcNum,ClaimProcStatus.Received,12,date),10,date);
+			AddSnapshot(AddLine(patient,provider,0,ClaimProcStatus.Received,20,date),15,date);//by total
+			AssertPayroll(date,date,provider,"100 -10 0 -22 68");
+		}
+
+		///<summary>The program writes one snapshot for a claim line. A second one, of a later day, changes nothing: the month of the first stays as it was reported, and estimate
+		///and change together are the real write-off.</summary>
+		[TestMethod]
+		public void WriteOffEstimates_OnlyTheFirstSnapshotOfALineCounts() {
+			DateTime dateFirst=new DateTime(2003,9,10);//no other test has rows in these months
+			DateTime dateReceived=new DateTime(2003,10,11);
+			Patient patient=PatientT.CreatePatient(lName:Unique("Test"));
+			Provider provider=Providers.GetProv(PrefC.GetLong(PrefName.PracticeDefaultProv));
+			Procedure procedure=ProcedureT.CreateProcedure(patient,"Z7411",ProcStat.C,"",100,dateFirst,provNum:provider.ProvNum);
+			DataCore.NonQ("UPDATE procedurelog SET DateComplete="+POut.Date(dateFirst)+" WHERE ProcNum="+POut.Long(procedure.ProcNum));
+			ClaimProc claimProc=AddLine(patient,provider,procedure.ProcNum,ClaimProcStatus.Received,40,dateReceived);
+			AddSnapshot(claimProc,30,dateFirst);
+			void AssertAll(string message) {
+				Assert.AreEqual("-30 0",GetWriteOffs(dateFirst,provider),message+", the month of the estimate");
+				Assert.AreEqual("0 -10",GetWriteOffs(dateReceived,provider),message+", the month of the payment");
+				AssertPayroll(dateFirst,dateReceived,provider,"100 -30 0 -10 60");
+			}
+			AssertAll("one snapshot");
+			ClaimSnapshot claimSnapshot=new ClaimSnapshot { ProcNum=procedure.ProcNum,ClaimProcNum=claimProc.ClaimProcNum,ClaimType="P",Writeoff=35 };
+			Assert.AreEqual(0,ClaimSnapshots.Insert(claimSnapshot));//the program keeps the first
+			Assert.AreEqual("1",DataCore.GetScalar("SELECT COUNT(*) FROM claimsnapshot WHERE ClaimProcNum="+POut.Long(claimProc.ClaimProcNum)));
+			foreach(DateTime date in new[] { dateReceived,dateFirst }) {//on a later day, and at the same time with a higher number
+				DataCore.NonQ("INSERT INTO claimsnapshot (ProcNum,ClaimType,Writeoff,InsPayEst,Fee,DateTEntry,ClaimProcNum,SnapshotTrigger) VALUES("+POut.Long(procedure.ProcNum)
+					+",'P',35,0,100,"+POut.Date(date)+","+POut.Long(claimProc.ClaimProcNum)+",0)");
+				AssertAll("another one of "+date.ToString("yyyy-MM-dd"));
+			}
+		}
+
+		private static ClaimProc AddLine(Patient patient,Provider provider,long procNum,ClaimProcStatus claimProcStatus,double writeOff,DateTime dateReceived) {
+			ClaimProc claimProc=ClaimProcT.CreateClaimProc(patient.PatNum,procNum,0,0,dateReceived,cps:claimProcStatus);
+			claimProc.ProvNum=provider.ProvNum;
+			claimProc.WriteOff=writeOff;
+			claimProc.DateCP=dateReceived;
+			ClaimProcs.Update(claimProc);
+			if(claimProcStatus==ClaimProcStatus.Received) {
+				DataCore.NonQ("UPDATE claimproc SET DateSuppReceived="+POut.Date(dateReceived)+" WHERE ClaimProcNum="+POut.Long(claimProc.ClaimProcNum));
+			}
+			return claimProc;
+		}
+
+		private static void AddSnapshot(ClaimProc claimProc,double writeOff,DateTime date) {
+			Assert.AreNotEqual(0,ClaimSnapshots.Insert(new ClaimSnapshot { ProcNum=claimProc.ProcNum,ClaimProcNum=claimProc.ClaimProcNum,ClaimType="P",Writeoff=writeOff }));
+			DataCore.NonQ("UPDATE claimsnapshot SET DateTEntry="+POut.Date(date)+" WHERE ClaimProcNum="+POut.Long(claimProc.ClaimProcNum));
+		}
+
+		///<summary>Production and Income with write-offs by "both", the month of the date: the estimates and their change. The day, the providers and the year agree.</summary>
+		private static string GetWriteOffs(DateTime date,Provider provider) {
+			DateTime dateFrom=new DateTime(date.Year,date.Month,1);
+			DateTime dateTo=dateFrom.AddMonths(1).AddDays(-1);
+			List<Provider> listProviders=new List<Provider> { provider };
+			List<Clinic> listClinics=new List<Clinic>();
+			string Get(DataTable table) {
+				return string.Join(" ",new[] { "Writeoff Est","Writeoff Adj" }.Select(x => table.Select().Sum(y => PIn.Double(y[x].ToString())).ToString("0.##")));
+			}
+			string month=Get(RpProdInc.GetMonthlyData(dateFrom,dateTo,listProviders,listClinics,false,true,true,true,false).Tables["Total"]);
+			Assert.AreEqual(month,Get(RpProdInc.GetAnnualData(dateFrom,dateTo,listProviders,listClinics,false,true,true,true,false).Tables["Total"]),"year");
+			Assert.AreEqual(month,Get(RpProdInc.GetDailyData(dateFrom,dateTo,listProviders,listClinics,true,true,false,false,false,PPOWriteoffDateCalc.ClaimPayDate).Tables["DailyProd"]),"day");
+			Assert.AreEqual(month,Get(RpProdInc.GetProviderDataForClinics(dateFrom,dateTo,listProviders,listClinics,true,true,false,PPOWriteoffDateCalc.ClaimPayDate).Tables["Total"]),"provider");
+			return month;
+		}
+
+		///<summary>Provider Payroll, both ways, and Net Production Detail. Expected: production, estimated write-offs, adjustments, change in write-offs, net production.</summary>
+		private static void AssertPayroll(DateTime dateFrom,DateTime dateTo,Provider provider,string expected) {
+			List<Provider> listProviders=new List<Provider> { provider };
+			foreach(bool isDetailed in new[] { false,true }) {
+				DataRow[] arrayRows=RpProdInc.GetProviderPayrollDataForClinics(dateFrom,dateTo,listProviders,new List<Clinic>(),true,true,isDetailed).Tables[0].Select();
+				Assert.AreEqual(expected,string.Join(" ",Enumerable.Range(2,5).Select(x => arrayRows.Sum(y => PIn.Double(y[x].ToString())).ToString("0.##"))),"detailed "+isDetailed);
+			}
+			DataTable table=RpProdInc.GetNetProductionDetailDataSet(dateFrom,dateTo,listProviders,new List<Clinic>(),true,false);
+			double GetSum(string column) {
+				return table.Select().Sum(x => PIn.Double(x[column].ToString()));
+			}
+			Assert.AreEqual(expected,string.Join(" ",new[] { GetSum("UCR"),0-GetSum("OrigEstWO"),GetSum("Adjustment"),GetSum("EstVsActualWO"),GetSum("NPR") }.Select(x => x.ToString("0.##"))));
+		}
+
+		[TestMethod]
+		public void DashboardIncome_CountsTheLinesOfACheck_AsProductionAndIncome() {
+			DateTime date=new DateTime(2003,8,9);//no other test has rows on it
+			Patient patient=PatientT.CreatePatient(lName:Unique("Test"));
+			long claimPaymentNum=ClaimPaymentT.CreateClaimPayment(date,60,"1","","","Carrier",date,0,0,0).ClaimPaymentNum;
+			ClaimProcStatus[] arrayStatuses=new[] { ClaimProcStatus.Received,ClaimProcStatus.Supplemental,ClaimProcStatus.CapClaim,ClaimProcStatus.Preauth };
+			for(int i=0;i<arrayStatuses.Length;i++) {
+				ClaimProc claimProc=ClaimProcT.CreateClaimProc(patient.PatNum,0,0,0,date,cps:arrayStatuses[i],insPayAmt:new double[] { 10,20,30,900 }[i]);
+				claimProc.DateCP=date;
+				claimProc.ClaimPaymentNum=claimPaymentNum;
+				ClaimProcs.Update(claimProc);
+			}
+			DashboardFilter dashboardFilter=new DashboardFilter { DateFrom=date,DateTo=date,UseDateFilter=true };
+			string command=(string)typeof(DashboardCacheClaimPayment).GetMethod("GetCommand",BindingFlags.Instance|BindingFlags.NonPublic)!
+				.Invoke(new DashboardCacheClaimPayment(),new object[] { dashboardFilter })!;
+			Assert.AreEqual(60d,Reports.GetTable(command).Select().Sum(x => PIn.Double(x["GrossIncome"].ToString())));
 		}
 		#endregion
 
