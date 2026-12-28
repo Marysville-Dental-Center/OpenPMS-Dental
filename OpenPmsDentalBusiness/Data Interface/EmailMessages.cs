@@ -2883,6 +2883,14 @@ namespace OpenPmsDentalBusiness {
 			return emailAddress.Substring(startIndex,endIndex-startIndex+1).Trim();
 		}
 
+		///<summary>True when a received message belongs to the mailbox: its RecipientAddress is the mailbox's user name, compared as whole plain
+		///addresses, in any case. Never as a part: ann@example.com is in joann@example.com. A mailbox without a user name has no messages.</summary>
+		public static bool IsRecipientMailbox(string recipientAddress,string emailUsername) {
+			Meth.NoCheckMiddleTierRole();
+			string addressMailbox=GetAddressSimple(emailUsername);
+			return addressMailbox!="" && string.Equals(GetAddressSimple(recipientAddress),addressMailbox,StringComparison.OrdinalIgnoreCase);
+		}
+
 		///<summary>The specified emailAddress must be a properly formatted email address or properly formatted domain name.</summary>
 		private static string GetDomainForAddress(string emailAddress) {
 			emailAddress=GetAddressSimple(emailAddress);

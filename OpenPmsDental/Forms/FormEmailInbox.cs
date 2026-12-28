@@ -349,13 +349,10 @@ namespace OpenPmsDental {
 			gridInbox.Columns[gridInbox.Columns.Count-1].SortingStrategy=UI.GridSortingStrategy.StringCompare;
 			gridInbox.Columns.Add(new UI.GridColumn(Lan.g(this,"Patient"),widthColPatient,HorizontalAlignment.Left));//5
 			gridInbox.Columns[gridInbox.Columns.Count-1].SortingStrategy=UI.GridSortingStrategy.StringCompare;
-			List<EmailMessage> listEmailMessagesFiltered;
-			if(_isSearching) { //if searching, use the search list. Should already be filled.
-				listEmailMessagesFiltered=_listEmailMessagesInboxSearched.Where(x => EmailMessages.GetAddressSimple(x.RecipientAddress).ToLower().Contains(GetSelectedAddress().EmailUsername.ToLower())).ToList();
-			}
-			else {
-				listEmailMessagesFiltered=_listEmailMessagesInbox.Where(x => EmailMessages.GetAddressSimple(x.RecipientAddress).ToLower().Contains(GetSelectedAddress().EmailUsername.ToLower())).ToList();
-			}
+			string emailUsernameSelected=GetSelectedAddress().EmailUsername;
+			//if searching, use the search list. Should already be filled.
+			List<EmailMessage> listEmailMessagesFiltered=(_isSearching ? _listEmailMessagesInboxSearched : _listEmailMessagesInbox)
+				.FindAll(x => EmailMessages.IsRecipientMailbox(x.RecipientAddress,emailUsernameSelected));
 			//Refresh the local list of patient names with all of the patients in the filtered email list.
 			if(!listEmailMessagesFiltered.IsNullOrEmpty()) {
 				List<long> listPatNums=listEmailMessagesFiltered.Select(x => x.PatNum).ToList();
