@@ -431,6 +431,8 @@ A capture starts only with settings that somebody with Setup has checked, and ta
 The shared settings go first because a stop after step 1 leaves values in the file that are ignored; the other way round values could be lost. The checks go last, so that they never name a file that was not written: a stop
 at any place can keep a capture from starting, and never lets one start with settings nobody checked.
 
+- `ImagingCaptureTests/CaptureLogTextsTests` keeps the texts of a device's settings, of a computer's and of a test capture side by side with what the program reads from them; `BEFTests/PatientFormsListTests` does so
+  for imported forms. A change of a text changes these examples.
 - **A device that never moved to the database** has no `Stored` = `1` among its settings. It works with the computer's file alone, and needs no `DeviceSettingsSaved`. Any other device is opened only when the hash matches.
 - **A test capture** is one `saveCaptureChecks` with `Test`, also when it did not come out well: the latest counts, on every computer with the same source, driver version, image settings and shared settings.
 - **A kept image that is filed later** at more than 8 bits is checked in the same way at that time (`IC/Recovery/CaptureRecoveryFiler.cs`).

@@ -5,6 +5,8 @@ using System.Collections.Generic;
 using System.Data;
 using System.IO;
 using System.Linq;
+using System.Text;
+using System.Text.Json;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDentalBusiness;
 
@@ -131,6 +133,52 @@ namespace BEFTests {
 			Assert.IsFalse(PatientFormsList.IsImportLog(EnumPermType.EFormImport,0,"eForm #7 (Reg) imported"),"No FKey.");
 			Assert.IsFalse(PatientFormsList.IsImportLog(EnumPermType.PatientEdit,7,"eForm #7 (Reg) imported"));
 			Assert.IsFalse(PatientFormsList.IsImportLog(EnumPermType.EFormImport,7,""));
+		}
+
+		public const string VARIABLE_FILE="OPMS_FORM_IMPORT_TEXTS";
+
+		///<summary>An entry of the Audit Trail, and whether it says that the form was imported.</summary>
+		private sealed class ImportExample {
+			public string Name { get; set; }
+			public string Permission { get; set; }
+			public long FormNum { get; set; }
+			public string LogText { get; set; }
+			public bool IsImported { get; set; }
+		}
+
+		///<summary>The entries of imported forms, side by side with what the program reads from them. With OPMS_FORM_IMPORT_TEXTS naming a file they are written there as JSON.</summary>
+		[TestMethod]
+		public void ImportLog_EveryText_IsReadAsTheExampleSays() {
+			List<ImportExample> listExamples=new List<ImportExample>();
+			void Add(string name,EnumPermType permType,long formNum,string logText,bool isImported) {
+				listExamples.Add(new ImportExample { Name=name,Permission=permType.ToString(),FormNum=formNum,LogText=logText,IsImported=isImported });
+			}
+			string textSheet=PatientFormsList.GetImportLogTextSheet(42,"Medical History");
+			Add("a sheet",EnumPermType.SheetEdit,42,textSheet,true);
+			Add("a sheet whose name has brackets",EnumPermType.SheetEdit,42,PatientFormsList.GetImportLogTextSheet(42,"Registration (adult)"),true);
+			Add("a sheet without a name",EnumPermType.SheetEdit,42,PatientFormsList.GetImportLogTextSheet(42,""),true);
+			Add("a sheet whose name has signs of a search",EnumPermType.SheetEdit,42,PatientFormsList.GetImportLogTextSheet(42,"100%_\\ 'new'"),true);
+			Add("the entry of another sheet",EnumPermType.SheetEdit,43,textSheet,false);
+			Add("a sheet whose number begins the same",EnumPermType.SheetEdit,4,textSheet,false);
+			Add("a signature",EnumPermType.SheetEdit,42,"Signed by Admin, Registration from 10/1/2026",false);
+			Add("a sheet that is called imported",EnumPermType.SheetEdit,42,"Forms (imported) from 10/1/2026",false);
+			Add("something after the end",EnumPermType.SheetEdit,42,textSheet+".",false);
+			Add("something before the beginning",EnumPermType.SheetEdit,42," "+textSheet,false);
+			Add("a sheet without its number",EnumPermType.SheetEdit,0,textSheet,false);
+			Add("an empty text of a sheet",EnumPermType.SheetEdit,42,"",false);
+			string textEForm=PatientFormsList.GetImportLogTextEForm(7,"Medical History");
+			Add("an eForm",EnumPermType.EFormImport,7,textEForm,true);
+			Add("an eForm without its number",EnumPermType.EFormImport,0,textEForm,false);
+			Add("the pending insurance of an eForm's import",EnumPermType.EFormImport,7,"Pending insurance created from eForm #7 (Reg): Synthetic Carrier, imported",false);
+			Add("the same words under another permission",EnumPermType.PatientEdit,7,textEForm,false);
+			foreach(ImportExample example in listExamples) {
+				EnumPermType permType=(EnumPermType)Enum.Parse(typeof(EnumPermType),example.Permission);
+				Assert.AreEqual(example.IsImported,PatientFormsList.IsImportLog(permType,example.FormNum,example.LogText),example.Name);
+			}
+			string file=Environment.GetEnvironmentVariable(VARIABLE_FILE);
+			if(!string.IsNullOrWhiteSpace(file)) {
+				File.WriteAllText(file,JsonSerializer.Serialize(listExamples,new JsonSerializerOptions { WriteIndented=true }).Replace("\r\n","\n")+"\n",new UTF8Encoding(false));
+			}
 		}
 
 		[TestMethod]
