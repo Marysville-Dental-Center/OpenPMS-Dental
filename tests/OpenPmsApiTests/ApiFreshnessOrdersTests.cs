@@ -31,6 +31,10 @@ namespace OpenPmsApi.Tests {
 			public bool IsTimeFree;
 			///<summary>So many reads may begin while something else could happen; the rest come at the end.</summary>
 			public int ReadsBetween=2;
+			///<summary>The screen that a save brings waits for the thread that draws, while anything else goes on.</summary>
+			public bool IsDrawnLater;
+			///<summary>The own saves are of one OK: they follow each other, and only the last names the screen.</summary>
+			public bool IsOneOk;
 		}
 
 		///<summary>The API's side: a number is drawn first and written later, so a higher one can be written before a lower one.</summary>
@@ -97,8 +101,13 @@ namespace OpenPmsApi.Tests {
 				for(int i=0;i<scenario.SavesOfOthers;i++) {
 					_listActors.Add(SaveOfOther());
 				}
-				foreach(bool isScreenNamed in scenario.OwnSaves) {
-					_listActors.Add(OwnSave(isScreenNamed));
+				if(scenario.IsOneOk) {
+					_listActors.Add(SeveralOwnSaves(scenario.OwnSaves));
+				}
+				else {
+					foreach(bool isScreenNamed in scenario.OwnSaves) {
+						_listActors.Add(OwnSave(isScreenNamed));
+					}
 				}
 				if(scenario.IsRestored) {
 					_listActors.Add(Restore());
@@ -111,6 +120,30 @@ namespace OpenPmsApi.Tests {
 				Note("another save draws "+num);
 				yield return true;
 				Write(series,num);
+			}
+
+			private IEnumerator<bool> SeveralOwnSaves(bool[] arrayScreenNamed) {
+				List<ApiFreshnessCall> listCallsWaiting=new List<ApiFreshnessCall>();
+				foreach(bool isScreenNamed in arrayScreenNamed.SkipLast(1)) {
+					ApiFreshnessCall call=_apiFreshness.BeginSave(true);
+					int num=++_model.NumLast;
+					Note("own save draws "+num+", another follows");
+					yield return true;
+					Write(_model.Series,num);
+					yield return true;
+					Note("own save "+num+" answers, another follows");
+					_setOwnAnswered.Add(_model.Series+":"+num);
+					_apiFreshness.SaveDone(call,new ApiAsOf(_model.Series,num),isScreenHere:false);
+					listCallsWaiting.Add(call);
+					yield return true;
+				}
+				IEnumerator<bool> last=OwnSave(arrayScreenNamed.Last());
+				while(last.MoveNext()) {
+					yield return true;
+				}
+				yield return true;
+				Note("the OK ends");
+				listCallsWaiting.ForEach(x => _apiFreshness.SaveAnswered(x,null));
 			}
 
 			private IEnumerator<bool> OwnSave(bool isScreenNamed) {
@@ -144,6 +177,10 @@ namespace OpenPmsApi.Tests {
 					_setOwnAnswered.Add(series+":"+num);
 				}
 				if(isScreenThere) {
+					if(_scenario.IsDrawnLater) {
+						_apiFreshness.SaveDone(call,asOf,isScreenHere:true);
+						yield return true;
+					}
 					Draw(call,asOfScreen,arrayRows,asOf);
 				}
 				else {
@@ -322,6 +359,17 @@ namespace OpenPmsApi.Tests {
 		}
 
 		[TestMethod]
+		public void OwnSaveWithTheScreen_DrawnLater_AndOneOfAnother() {
+			RunAllOrders(new Scenario { SavesOfOthers=1,OwnSaves=new[] { true },ReadsBetween=1,IsDrawnLater=true },1000);
+		}
+
+		[TestMethod]
+		public void TwoOwnSavesOfOneOk() {
+			RunAllOrders(new Scenario { OwnSaves=new[] { true,true },ReadsBetween=1,IsOneOk=true,IsDrawnLater=true,IsTimeFree=true },500);
+			RunAllOrders(new Scenario { OwnSaves=new[] { true,false },ReadsBetween=1,IsOneOk=true },20);
+		}
+
+		[TestMethod]
 		public void OwnSaveWithoutANumber_AndOneOfAnother() {
 			RunAllOrders(new Scenario { SavesOfOthers=1,OwnSaves=new[] { false },IsOwnWithoutNumber=true,ReadsBetween=1 },1000);
 			RunAllOrders(new Scenario { SavesOfOthers=1,OwnSaves=new[] { true },IsOwnWithoutNumber=true,ReadsBetween=1 },300);
@@ -348,7 +396,10 @@ namespace OpenPmsApi.Tests {
 		[TestMethod]
 		public void CallsAfterAnOwnSave() {
 			RunAllOrders(new Scenario { OwnSaves=new[] { true },CopiesOfEvents=2 },5,run => Assert.AreEqual(0,run.CountReads));
+			RunAllOrders(new Scenario { OwnSaves=new[] { true },CopiesOfEvents=2,IsDrawnLater=true },5,run => Assert.AreEqual(0,run.CountReads));
 			RunAllOrders(new Scenario { OwnSaves=new[] { false },CopiesOfEvents=2 },5,run => Assert.AreEqual(1,run.CountReads));
+			RunAllOrders(new Scenario { OwnSaves=new[] { true,true },IsOneOk=true,IsDrawnLater=true },5,run => Assert.AreEqual(0,run.CountReads));
+			RunAllOrders(new Scenario { OwnSaves=new[] { true,false },IsOneOk=true },5,run => Assert.AreEqual(1,run.CountReads));
 		}
 
 		///<summary>Answers, events and saves on threads of their own, many times: the same checks while they really run at once.</summary>

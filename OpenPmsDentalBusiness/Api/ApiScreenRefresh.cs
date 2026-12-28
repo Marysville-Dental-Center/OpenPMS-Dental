@@ -25,10 +25,13 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>Send the version of what is shown (If-None-Match), so that the API can answer "unchanged".</summary>
 		public bool IsVersionAllowed { get; }
 		public ApiScreenWhy Why { get; }
+		///<summary>With IsVersionAllowed: the version of what is shown, for ApiCall.IfNoneMatch; "" when it has none. The one of the answer that was drawn last, also when a save brought it.</summary>
+		public string ETag { get; }
 
-		public ApiScreenQuestion(bool isVersionAllowed,ApiScreenWhy why) {
+		public ApiScreenQuestion(bool isVersionAllowed,ApiScreenWhy why,string eTag="") {
 			IsVersionAllowed=isVersionAllowed;
 			Why=why;
+			ETag=isVersionAllowed ? eTag : "";
 		}
 	}
 
@@ -43,13 +46,29 @@ namespace OpenPmsDentalBusiness.Api {
 		public IReadOnlyCollection<long>? TaskListNums { get; }
 		///<summary>The users whose marks the answer shows (UserNums); null where the operation or the answer names none: any user.</summary>
 		public IReadOnlyCollection<long>? UserNums { get; }
+		///<summary>The answer's version, "" when it has none.</summary>
+		public string ETag { get; }
 
-		public ApiScreenAnswer(ApiAsOf asOf,TBody? body,IReadOnlyCollection<long>? patNums=null,IReadOnlyCollection<long>? taskListNums=null,IReadOnlyCollection<long>? userNums=null) {
+		public ApiScreenAnswer(ApiAsOf asOf,TBody? body,IReadOnlyCollection<long>? patNums=null,IReadOnlyCollection<long>? taskListNums=null,IReadOnlyCollection<long>? userNums=null,string eTag="") {
 			AsOf=asOf;
 			Body=body;
 			PatNums=patNums;
 			TaskListNums=taskListNums;
 			UserNums=userNums;
+			ETag=eTag;
+		}
+	}
+
+	///<summary>How a save's answer brings a screen (Openpms-Screen).</summary>
+	public sealed class ApiScreenInSaves<TBody> where TBody:class {
+		///<summary>The question that the screen asks by itself; null when no header can say it (ApiNamedScreen.Of).</summary>
+		public ApiNamedScreen? Named { get; }
+		///<summary>Reads what the save brought as the screen's own answer. Null or an exception: not to be used, and the screen is asked for.</summary>
+		public Func<ApiNamedScreenAnswer,ApiScreenAnswer<TBody>?> FuncRead { get; }
+
+		public ApiScreenInSaves(ApiNamedScreen? apiNamedScreen,Func<ApiNamedScreenAnswer,ApiScreenAnswer<TBody>?> funcRead) {
+			Named=apiNamedScreen;
+			FuncRead=funcRead;
 		}
 	}
 
@@ -74,7 +93,7 @@ namespace OpenPmsDentalBusiness.Api {
 	}
 
 	///<summary>One open screen that follows the stream. Another patient or day is another object; the old one is disposed. Every method may be called from any thread.</summary>
-	public sealed class ApiScreenRefresh<TBody>:IApiEventFollower,IDisposable where TBody:class {
+	public sealed class ApiScreenRefresh<TBody>:IApiEventFollower,IApiSavedScreen,IDisposable where TBody:class {
 		///<summary>While nobody uses the computer no question is sent; this often it is looked whether somebody does, should the stream not say so.</summary>
 		private static readonly TimeSpan _timeSpanInactiveCheck=TimeSpan.FromSeconds(5);
 		private readonly object _lock=new object();
@@ -85,6 +104,7 @@ namespace OpenPmsDentalBusiness.Api {
 		private readonly ApiEventStream _apiEventStream;
 		private readonly TimeProvider _timeProvider;
 		private readonly Action<string> _actionLog;
+		private readonly ApiScreenInSaves<TBody>? _apiScreenInSaves;
 		private readonly CancellationTokenSource _cancellationTokenSource=new CancellationTokenSource();
 		private readonly CancellationToken _cancellationToken;
 		private readonly ITimer _timer;
@@ -95,11 +115,15 @@ namespace OpenPmsDentalBusiness.Api {
 		private long _timestampAsked;
 		///<summary>The stream's series that this screen was told of, so that two series that disagree for a moment cost one question and not one after the other.</summary>
 		private string _seriesTold="";
+		///<summary>Of the answer that is shown.</summary>
+		private string _eTagShown="";
 		private bool _isDisposed;
 
-		///<summary>funcRead asks the API, off the window's thread; null or an exception: no answer to use. actionDraw draws, through actionInvoke (Control.BeginInvoke).</summary>
+		///<summary>funcRead asks the API, off the window's thread; null or an exception: no answer to use. actionDraw draws, through actionInvoke (Control.BeginInvoke). apiScreenInSaves: null when no
+		///save's answer brings the screen.</summary>
 		public ApiScreenRefresh(ApiScreenDescription apiScreenDescription,Func<ApiScreenQuestion,CancellationToken,System.Threading.Tasks.Task<ApiScreenAnswer<TBody>?>> funcRead,
-			Action<TBody> actionDraw,Action<Action> actionInvoke,ApiEventStream apiEventStream,TimeProvider timeProvider,Action<string>? actionLog=null)
+			Action<TBody> actionDraw,Action<Action> actionInvoke,ApiEventStream apiEventStream,TimeProvider timeProvider,Action<string>? actionLog=null,
+			ApiScreenInSaves<TBody>? apiScreenInSaves=null)
 		{
 			_apiScreenDescription=apiScreenDescription;
 			_apiScreenScope=apiScreenDescription.Scope;
@@ -109,6 +133,7 @@ namespace OpenPmsDentalBusiness.Api {
 			_apiEventStream=apiEventStream;
 			_timeProvider=timeProvider;
 			_actionLog=actionLog??ApiLog.Write;
+			_apiScreenInSaves=apiScreenInSaves;
 			_cancellationToken=_cancellationTokenSource.Token;
 			Freshness=new ApiFreshness(timeProvider);
 			_dateAsked=GetToday();
@@ -116,7 +141,7 @@ namespace OpenPmsDentalBusiness.Api {
 			_timer=timeProvider.CreateTimer(x => Check(),null,Timeout.InfiniteTimeSpan,Timeout.InfiniteTimeSpan);
 		}
 
-		///<summary>For the saves of this screen. After each thing told there, call Check.</summary>
+		///<summary>The saves of this screen tell it by themselves (ApiSaveScope). Whoever tells it something else calls Check after it.</summary>
 		public ApiFreshness Freshness { get; }
 
 		public ApiAsOf? Shows => Freshness.Shows;
@@ -225,7 +250,7 @@ namespace OpenPmsDentalBusiness.Api {
 					return;
 				}
 				NoteAsked(dateToday);
-				apiScreenQuestion=new ApiScreenQuestion(call.IsVersionAllowed,_apiScreenWhy);
+				apiScreenQuestion=new ApiScreenQuestion(call.IsVersionAllowed,_apiScreenWhy,_eTagShown);
 				_apiScreenWhy=ApiScreenWhy.ByItself;
 			}
 			Task.Run(() => ReadAsync(call,apiScreenQuestion));
@@ -271,12 +296,7 @@ namespace OpenPmsDentalBusiness.Api {
 					Freshness.TakeUnchanged(call,apiScreenAnswer.AsOf);
 				}
 				else {
-					Freshness.Take(call,apiScreenAnswer.AsOf,() => {
-						_actionDraw(apiScreenAnswer.Body);
-						lock(_lock) {
-							_apiScreenScope=_apiScreenDescription.Scope.WithAnswer(apiScreenAnswer.PatNums,apiScreenAnswer.TaskListNums,apiScreenAnswer.UserNums);
-						}
-					});
+					Freshness.Take(call,apiScreenAnswer.AsOf,() => Draw(apiScreenAnswer));
 				}
 			}
 			catch(Exception ex) when(!(ex is OutOfMemoryException)) {
@@ -286,6 +306,84 @@ namespace OpenPmsDentalBusiness.Api {
 			Judge();
 			Check();
 		}
+
+		private void Draw(ApiScreenAnswer<TBody> apiScreenAnswer) {
+			lock(_lock) {
+				_eTagShown="";//should the drawing fail, nobody knows what is shown
+			}
+			_actionDraw(apiScreenAnswer.Body!);
+			lock(_lock) {
+				_eTagShown=apiScreenAnswer.ETag;
+				_apiScreenScope=_apiScreenDescription.Scope.WithAnswer(apiScreenAnswer.PatNums,apiScreenAnswer.TaskListNums,apiScreenAnswer.UserNums);
+			}
+		}
+
+		#region Its saves (ApiSaveScope)
+		ApiNamedScreen? IApiSavedScreen.Named => _apiScreenInSaves?.Named;
+
+		ApiFreshnessCall IApiSavedScreen.BeginSave(bool isScreenNamed) {
+			return Freshness.BeginSave(isScreenNamed);
+		}
+
+		void IApiSavedScreen.SaveDone(ApiFreshnessCall call,ApiAsOf? asOf) {
+			Freshness.SaveDone(call,asOf,isScreenHere:false);
+			Check();
+		}
+
+		void IApiSavedScreen.SaveFailed(ApiFreshnessCall call,bool isOutcomeUnknown) {
+			Freshness.SaveFailed(call,isOutcomeUnknown);
+			Check();
+		}
+
+		void IApiSavedScreen.SaveAnswered(ApiFreshnessCall call,ApiAsOf? asOf,ApiNamedScreenAnswer? apiNamedScreenAnswer) {
+			ApiScreenAnswer<TBody>? apiScreenAnswer=ReadNamed(apiNamedScreenAnswer);
+			if(apiScreenAnswer==null) {
+				if(apiNamedScreenAnswer?.Outcome==ApiNamedScreenOutcome.NotAllowed) {
+					Freshness.SaveFailed(call,isOutcomeUnknown:false);//The user may not see it with the save in it, so it is not asked for because of the save.
+				}
+				else {
+					Freshness.SaveAnswered(call,asOf);
+				}
+				Check();
+				return;
+			}
+			//From here on nothing older is drawn, though the screen itself is drawn only when its thread comes to it.
+			Freshness.SaveDone(call,asOf,isScreenHere:true);
+			try {
+				_actionInvoke(() => TakeFromSave(call,asOf,apiScreenAnswer));
+			}
+			catch(Exception ex) when(ex is InvalidOperationException || ex is ObjectDisposedException) {
+				_actionLog("Events: "+_apiScreenDescription.Name+" was closed before it showed what a save brought.");
+				Dispose();
+			}
+		}
+
+		private ApiScreenAnswer<TBody>? ReadNamed(ApiNamedScreenAnswer? apiNamedScreenAnswer) {
+			if(apiNamedScreenAnswer?.Outcome!=ApiNamedScreenOutcome.There) {
+				return null;
+			}
+			try {
+				ApiScreenAnswer<TBody>? apiScreenAnswer=_apiScreenInSaves!.FuncRead(apiNamedScreenAnswer);
+				return apiScreenAnswer?.Body==null ? null : apiScreenAnswer;
+			}
+			catch(Exception ex) when(!(ex is OutOfMemoryException)) {
+				_actionLog("Events: "+_apiScreenDescription.Name+" could not read what a save brought: "+ex.GetType().Name);
+				return null;
+			}
+		}
+
+		///<summary>On the thread that draws.</summary>
+		private void TakeFromSave(ApiFreshnessCall call,ApiAsOf? asOf,ApiScreenAnswer<TBody> apiScreenAnswer) {
+			try {
+				Freshness.SaveBrought(call,asOf,apiScreenAnswer.AsOf,() => Draw(apiScreenAnswer));
+			}
+			catch(Exception ex) when(!(ex is OutOfMemoryException)) {
+				_actionLog("Events: "+_apiScreenDescription.Name+" could not show what a save brought: "+ex.GetType().Name);
+			}
+			Judge();//as after any other answer
+			Check();
+		}
+		#endregion
 
 		private void Judge() {
 			ApiAsOf? asOf=Freshness.Shows;

@@ -487,19 +487,19 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>Sends a call with this session's token. A 401 refreshes the tokens once and sends the call again (with the same Idempotency-Key: the
 		///refused call did nothing). Throws ApiException.</summary>
 		public ApiResponse<T> Send<T>(ApiCall apiCall) where T:class {
-			return ApiTransport.TakeCompleted(SendInSession(false,apiCall,() => _apiTransport.Send<T>(false,apiCall)));
+			return ApiTransport.TakeCompleted(SendAndTell(apiCall,() => SendInSession(false,apiCall,() => _apiTransport.Send<T>(false,apiCall))));
 		}
 
 		///<summary>Send for a window that must go on answering the mouse (ApiTransport.SendAsync): the token, its refresh, the 401 and the session's use as for Send. A refresh that
 		///another call is in is awaited too, unless apiCall.CancellationToken says otherwise.</summary>
 		public async Task<ApiResponse<T>> SendAsync<T>(ApiCall apiCall) where T:class {
 			await ApiTransport.LeaveCallersThread();
-			return await SendInSession(true,apiCall,() => _apiTransport.Send<T>(true,apiCall)).ConfigureAwait(false);
+			return await SendAndTell(apiCall,() => SendInSession(true,apiCall,() => _apiTransport.Send<T>(true,apiCall))).ConfigureAwait(false);
 		}
 
 		///<summary>CRM-2: as Send, with a file part (ApiTransport.SendMultipart); the same Idempotency-Key on the call sent again after a 401.</summary>
 		public ApiResponse<T> SendMultipart<T>(ApiCall apiCall,IReadOnlyCollection<string> mediaTypesAllowed) where T:class {
-			return SendWaiting(apiCall,() => _apiTransport.SendMultipart<T>(apiCall,mediaTypesAllowed));
+			return ApiTransport.TakeCompleted(SendAndTell(apiCall,() => new ValueTask<ApiResponse<T>>(SendWaiting(apiCall,() => _apiTransport.SendMultipart<T>(apiCall,mediaTypesAllowed)))));
 		}
 
 		///<summary>CH-API: as Send, for a call that speaks X12 (ApiTransport.SendX12); the same Idempotency-Key on the call sent again after a 401.
@@ -511,6 +511,24 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>CRM-1: as Send, for an operation that answers with media (ApiTransport.SendForMedia).</summary>
 		public ApiMedia SendForMedia(ApiCall apiCall,IReadOnlyCollection<string> mediaTypesAllowed) {
 			return SendWaiting(apiCall,() => _apiTransport.SendForMedia(apiCall,mediaTypesAllowed));
+		}
+
+		///<summary>API-READS G12: a save names the open screen it is made for, and tells it what came of it (ApiSaveScope). Here, as not every area's saves go through ApiKeptSaves.Send.</summary>
+		private static async ValueTask<ApiResponse<T>> SendAndTell<T>(ApiCall apiCall,Func<ValueTask<ApiResponse<T>>> funcSend) where T:class {
+			ApiSaveScope.Notice? notice=ApiSaveScope.Begin(apiCall);
+			if(notice==null) {
+				return await funcSend().ConfigureAwait(false);
+			}
+			ApiResponse<T> apiResponse;
+			try {
+				apiResponse=await funcSend().ConfigureAwait(false);
+			}
+			catch(Exception ex) when(!(ex is OutOfMemoryException)) {
+				notice.Failed(ex);
+				throw;
+			}
+			notice.Answered(apiResponse.AsOf,apiResponse.Screen);
+			return apiResponse;
 		}
 
 		private T SendWaiting<T>(ApiCall apiCall,Func<T> funcSend) {

@@ -48,7 +48,7 @@ In one run, 0.22 to 0.25 with `Send` and 0.26 with `SendAsync`. While an answer 
 - **A save names its screen** with the operation and its parameters, `$Saved` for the record that it makes. Asking a save for a screen that it does not offer is a mistake of the program and throws before anything is sent. A name over 4,000 characters
   is not sent: the program asks for the screen afterwards.
 - **What became of the screen:** there, left out, not allowed, failed, and one the specification does not have, `NotAnswered`: the API does not know the header, or that part of the answer is broken. **Nothing that is wrong with the screen fails the save,** which is
-  done. The log says what it was, without a value of the answer. No window names one yet: that is G12.
+  done. The log says what it was, without a value of the answer. Who names one: [G12](#g12-a-save-names-its-screen).
 - **A POST that only reads** (`x-reads-only`) has no key against repeating and is sent again like a GET when the connection fails before an answer. It does not count as a write of the program.
 - **Connections** stay for an hour without use (before: two minutes) and at most 12 hours (before: ten minutes). While one is unused, Windows asks every 30 seconds whether the server is still there, so one that died with the network is gone
   after some 40 seconds and no later click waits for it. How long the server keeps an unused connection is the server's setting: when that is shorter, the connection is made anew, as before.
@@ -107,6 +107,39 @@ Measured as G1, before and since in turns on the same busy computer, one read on
 - **A closed window** is called no more. An event that still comes for it does nothing.
 
 It is used by no window yet. Tested by `ImagingTests/ScreenLoaderTests`, beside `PictureLoaderTests`: without a window, with answers that come when the test lets them, and once with a real one.
+
+## G12: a save names its screen
+
+| Part | Where |
+|---|---|
+| Whose save it is: `For`, `Several`, `Last` | `OpenPmsDentalBusiness/Api/ApiSaveScope.cs` |
+| Named and told, for every save | `ApiSession.cs`: `SendAndTell`, around `Send`, `SendAsync` and `SendMultipart` |
+| The open screen's side | `ApiScreenRefresh.cs`: `ApiScreenInSaves`, `IApiSavedScreen`; `ApiFreshness.SaveDone` |
+| A read by POST as a screen | `ApiAnswerSays.cs`: `ApiNamedScreen.Of`; `ApiOperation.Personal` |
+| Tests | `OpenPmsApiTests`: `ApiSaveScopeTests`; the saves drawn later and those of one OK in `ApiFreshnessOrdersTests`; `ApiAnswerSaysTests` |
+
+**Nobody uses it yet:** no area is read through the API, so no window has an open screen, and without one no save sends the header.
+
+**For whoever builds a screen:** give `ApiScreenRefresh` an `ApiScreenInSaves`: the question as a header says it (`ApiNamedScreen.Of` of the same call) and the function that reads the answer. Then say whose the saves are:
+
+- **A dialog over the screen:** `using(ApiSaveScope.For(screen)) { dialog.ShowDialog(); }`. Every save of the dialog, of a dialog over it, and of a task that they start names the screen below. No save's code knows of it.
+- **A window that is not modal** is given the screen of whoever opened it and does this around its own save.
+- **One OK that is several saves:** `using(ApiSaveScope scope=ApiSaveScope.Several())` around them, and `scope.Last()` before the last. Only that one brings the screen, and nothing is asked in between. When the last is not needed or is refused, the screen is asked for once at the end.
+- **Two screens in each other:** the innermost one that the save can answer with is named; the other is told that it must have the save, and asks once.
+
+What it does:
+
+- **In the session, not in `ApiKeptSaves.Send`.** That is the common place of most areas, but the claims, the statements and the recalls send past it. All of them go through the session. Only a file of X12 (`SendX12`) tells no screen; its events do.
+- **What the program sends by itself** (`IsBackground`) names nothing. Work that a dialog began and that is sent after it has closed no longer belongs to its screen.
+- **The save's own code notices nothing:** its answer has no `Screen` in it, a deletion that answers 200 for the screen's sake is still an answer without a value, and nothing that goes wrong with the screen reaches it.
+- **After the answer** the screen is drawn by the window's thread when it comes to it. From the answer on nothing older is drawn, also when the window is busy, and no event asks in between (`SaveDone`). Then every event above the number of what was drawn is judged once more.
+- **Not there** (left out for time, failed, not known to the API, or not usable, as without its `Openpms-As-Of`): the screen is asked for once, in the background. **Not allowed:** it is not asked for because of the save. A save that was refused asks nothing; one that may have been done asks once.
+- **A save repeated with the same `Idempotency-Key`** may name another screen than the first time, or one where the first named none; it stays the same save. What it brings is the screen as it is now.
+- **The version for "has it changed?"** is kept with what is drawn (`ApiScreenAnswer.ETag`, `ApiScreenQuestion.ETag`), whichever answer it came with. One kept by the function that reads would be that of an answer that was never drawn, or that a save's screen has replaced, and an "unchanged" for it would be believed.
+- **A read by POST,** as the mailbox, is named by the members of its body. When something personal is asked for, as the text that is searched for, no header says it, and the screen is asked for after the save. Which members are personal is written by the generator (`ApiOperation.Personal`); until it is, no POST is named.
+- **Not built:** `$Saved`, the record that the save makes, in the screen's question. The first screen that needs it (the pinboard of the schedule) adds it.
+
+Counted against the stand-in, for a save with a value and a deletion, with the save's event before the answer, after it and never: 0 calls after a save that brought its screen, 1 after one that left it out, failed at it or did not know the header, 0 after three saves of one OK.
 
 ## L5: the start, first half
 

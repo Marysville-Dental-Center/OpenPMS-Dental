@@ -266,11 +266,36 @@ namespace OpenPmsApi.Tests {
 		public void TheScreen_IsNamedInAHeader_WithItsParameters() {
 			ApiCall apiCall=new ApiCall(_apiOperationScreen) { PathValues=new Dictionary<string,long> { { "ItemNum",912 } },
 				Query=new[] { KeyValuePair.Create("Date","2026-12-27"),KeyValuePair.Create("Text","a&b=c d\u00e9\r\n") } };
-			Assert.AreEqual("getTestScreen?ItemNum=912&Date=2026-12-27&Text=a%26b%3Dc%20d%C3%A9%0D%0A",ApiNamedScreen.Of(apiCall).Text);
+			Assert.AreEqual("getTestScreen?ItemNum=912&Date=2026-12-27&Text=a%26b%3Dc%20d%C3%A9%0D%0A",ApiNamedScreen.Of(apiCall)!.Text);
 			Assert.AreEqual("getTestScreen?ItemNum=12,$Saved",new ApiNamedScreen(_apiOperationScreen,new[] { KeyValuePair.Create("ItemNum","12,"+ApiNamedScreen.KEY_SAVED) }).Text);
 			Assert.ThrowsExactly<ArgumentException>(() => new ApiNamedScreen(_apiOperationScreen,new KeyValuePair<string,string>[0]),"The path's value is missing.");
 			Assert.ThrowsExactly<ArgumentException>(() => new ApiNamedScreen(_apiOperationSave,new[] { KeyValuePair.Create("ItemNum","5") }),"A save is no screen.");
 			Assert.ThrowsExactly<ArgumentException>(() => new ApiNamedScreen(_apiOperationScreen,new[] { KeyValuePair.Create("ItemNum","5") },typeof(SystemHealth)));
+		}
+
+		///<summary>A read by POST, as the mailbox: the members of its body are written like parameters, but never what is searched for.</summary>
+		[TestMethod]
+		public void AReadByPost_IsNamedByTheMembersOfItsBody_WithoutWhatIsPersonal() {
+			ApiOperation MakePost(params string[]? personal) {
+				return new ApiOperation("searchTestItems","POST","/test/items/Search","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:typeof(JsonObject),
+					typeResponse:typeof(TestItem),isReadsOnly:true,personal:personal);
+			}
+			string? Name(ApiOperation apiOperation,string body) {
+				return ApiNamedScreen.Of(new ApiCall(apiOperation) { Body=JsonNode.Parse(body)!.AsObject() })?.Text;
+			}
+			ApiOperation apiOperationPost=MakePost("Text","Address");
+			Assert.AreEqual("searchTestItems?EmailAddressNum=3&Box=Inbox&DateStart=2026-12-01&WithoutHidden=true&MsgTypes=Regular,Reminder&Limit=100",
+				Name(apiOperationPost,"{\"EmailAddressNum\":3,\"Box\":\"Inbox\",\"Text\":null,\"DateStart\":\"2026-12-01\",\"WithoutHidden\":true,\"MsgTypes\":[\"Regular\",\"Reminder\"],\"Limit\":100}"));
+			Assert.AreEqual("searchTestItems",Name(apiOperationPost,"{}"));
+			//The program then asks for the screen itself.
+			Assert.IsNull(Name(apiOperationPost,"{\"EmailAddressNum\":3,\"Text\":\"Example\"}"),"What is searched for stands in no header.");
+			Assert.IsNull(Name(MakePost(null),"{\"EmailAddressNum\":3}"),"It is not known what is personal.");
+			Assert.IsNull(Name(apiOperationPost,"{\"More\":{\"A\":1}}"));
+			Assert.IsNull(Name(apiOperationPost,"{\"MsgTypes\":[\"a,b\"]}"),"It would be read as two.");
+			Assert.ThrowsExactly<ArgumentException>(() => new ApiNamedScreen(apiOperationPost,new[] { KeyValuePair.Create("Text","Example") }));
+			Assert.ThrowsExactly<ArgumentException>(() => new ApiNamedScreen(MakePost(null),new KeyValuePair<string,string>[0]));
+			Assert.IsFalse(apiOperationPost.IsSave);
+			Assert.IsTrue(_apiOperationSave.IsSave && _apiOperationDelete.IsSave && ApiOperations.SetRecallStatus.IsSave);
 		}
 
 		[TestMethod]

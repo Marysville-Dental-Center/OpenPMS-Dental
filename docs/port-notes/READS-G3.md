@@ -11,7 +11,8 @@ It sends nothing, starts no thread and no timer, and takes the time from a `Time
 |---|---|
 | `GetWait`, then `TryBeginRead` | after each thing it told: how long until a read is due, and the call when it is. One read at a time, whichever thread asks |
 | `Take`, `TakeUnchanged`, `ReadFailed` | a read has ended. `Take` judges and draws in one step |
-| `BeginSave`, then `SaveBrought` (the answer has the screen), `SaveAnswered` (it has not) or `SaveFailed` | around each save that changes the screen |
+| `BeginSave`, then `SaveBrought` (the answer has the screen), `SaveAnswered` (it has not) or `SaveFailed` | around each save that changes the screen; [`ApiSaveScope`](READS-G.md#g12-a-save-names-its-screen) does it |
+| `SaveDone`, before one of the first two | the save is answered, and the screen is still to be drawn, or comes with a later save of the same OK |
 | `NoteEvent`, `NoteSeries`, `RequireAnew` | an event, a sign of life, and what has no number: lost events, midnight, Refresh |
 | `IsEditing`, `IsChangedElsewhere` | somebody types |
 | `Close` | the window closes or goes to another patient |

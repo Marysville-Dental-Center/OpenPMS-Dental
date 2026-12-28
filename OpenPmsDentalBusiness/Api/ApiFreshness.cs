@@ -54,6 +54,10 @@ namespace OpenPmsDentalBusiness.Api {
 		public bool IsScreenNamed { get; }
 		///<summary>A read may ask "has it changed?" with the version of what is shown (If-None-Match). False: ask for the whole.</summary>
 		public bool IsVersionAllowed { get; }
+		///<summary>A save that was answered and has not ended yet (SaveDone).</summary>
+		internal bool IsDone { get; set; }
+		///<summary>With IsDone: its answer has the screen, which waits to be drawn.</summary>
+		internal bool IsScreenHere { get; set; }
 
 		internal ApiFreshnessCall(long order,long countDraws,long timestampBegun,IReadOnlyList<ApiAsOf> listAsked,bool isSave,bool isScreenNamed,bool isVersionAllowed) {
 			Order=order;
@@ -306,13 +310,28 @@ namespace OpenPmsDentalBusiness.Api {
 			}
 		}
 
+		///<summary>The answer to a save has come, and the screen is still on its way: it waits for the thread that draws (isScreenHere), or comes with a later save of the same OK. For asOf see SaveAnswered.
+		///Once this has returned, no answer without the save is drawn, and nothing is asked: with the screen here until it is drawn, else for HoldForSave. The save ends with SaveAnswered or
+		///SaveBrought.</summary>
+		public void SaveDone(ApiFreshnessCall call,ApiAsOf? asOf,bool isScreenHere) {
+			lock(_lockDraw) {
+				lock(_lock) {
+					if(!_listSaves.Contains(call)) {
+						throw new InvalidOperationException("This is no save, or it has ended already.");
+					}
+					NoteOwn(call,asOf);
+					call.IsScreenHere=isScreenHere;
+				}
+			}
+		}
+
 		///<summary>The answer to a save, without the screen. asOf: the answer's number, null when it had none: then only a call that begins now can have the save. Once this has returned, no answer without the
 		///save is drawn.</summary>
 		public void SaveAnswered(ApiFreshnessCall call,ApiAsOf? asOf) {
 			lock(_lockDraw) {
 				lock(_lock) {
 					End(call,isSave:true);
-					NoteOwn(asOf);
+					NoteOwn(call,asOf);
 				}
 			}
 		}
@@ -322,7 +341,7 @@ namespace OpenPmsDentalBusiness.Api {
 			lock(_lockDraw) {
 				lock(_lock) {
 					End(call,isSave:true);
-					NoteOwn(asOf);
+					NoteOwn(call,asOf);
 				}
 				return JudgeAndDraw(call,asOfScreen,actionDraw);
 			}
@@ -388,7 +407,7 @@ namespace OpenPmsDentalBusiness.Api {
 		}
 
 		private TimeSpan? GetWaitLocked() {
-			if(!IsDue() || _callRead!=null || _isDrawing || _isEditing) {
+			if(!IsDue() || _callRead!=null || _isDrawing || _isEditing || _listSaves.Any(x => x.IsScreenHere)) {
 				return null;
 			}
 			TimeSpan timeSpanWait=TimeSpan.Zero;
@@ -445,7 +464,12 @@ namespace OpenPmsDentalBusiness.Api {
 			_timestampReadEnded=_timeProvider.GetTimestamp();
 		}
 
-		private void NoteOwn(ApiAsOf? asOf) {
+		///<summary>Once for each save: said again when it ends, a save without a number would count as a later one.</summary>
+		private void NoteOwn(ApiFreshnessCall call,ApiAsOf? asOf) {
+			if(call.IsDone) {
+				return;
+			}
+			call.IsDone=true;
 			if(asOf==null) {
 				AddNeed(new Need { IsOwn=true,IsUrgent=true });
 			}

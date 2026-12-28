@@ -32,14 +32,19 @@ namespace OpenPmsDentalBusiness.Api {
 		public bool IsAsOfAlways { get; }
 		///<summary>Its answer holds a token or another secret (x-secret, and all of /auth): never asked for compressed, and refused when it is.</summary>
 		public bool IsAnswerSecret { get; }
-		///<summary>x-screens: the operationIds of the GETs that this save can answer with (ApiCall.Screen).</summary>
+		///<summary>Whether it writes. A POST without an Idempotency-Key only reads or calculates.</summary>
+		public bool IsSave => Method!="GET" && !IsReadsOnly && (Method!="POST" || TakesIdempotencyKey || RequiresIfMatch || Screens.Count>0);
+		///<summary>x-screens: the operationIds of the reads that this save can answer with (ApiCall.Screen): GETs, and POSTs that only read.</summary>
 		public IReadOnlyList<string> Screens { get; }
 		///<summary>What makes the operation's answer out of date (x-changed-by), or null when the specification does not say: a row, a list of rows, a save.</summary>
 		public ApiChangedBy? ChangedBy { get; }
+		///<summary>x-personal: the parameters, or the members of the body, that hold something personal, such as what is searched for. None of them is ever sent in a header. Null when it is not
+		///known.</summary>
+		public IReadOnlyList<string>? Personal { get; }
 
 		public ApiOperation(string operationId,string method,string pathTemplate,string since,bool needsToken,bool takesIdempotencyKey,
 			bool requiresIfMatch,string permission,Type? typeRequest,Type? typeResponse,int signers=0,bool isReadsOnly=false,bool isAsOfAlways=false,bool isAnswerSecret=false,
-			IReadOnlyList<string>? screens=null,ApiChangedBy? changedBy=null)
+			IReadOnlyList<string>? screens=null,ApiChangedBy? changedBy=null,IReadOnlyList<string>? personal=null)
 		{
 			OperationId=operationId;
 			Method=method;
@@ -57,6 +62,7 @@ namespace OpenPmsDentalBusiness.Api {
 			IsAnswerSecret=isAnswerSecret || pathTemplate.StartsWith("/auth/",StringComparison.Ordinal);
 			Screens=screens??Array.Empty<string>();
 			ChangedBy=changedBy;
+			Personal=personal;
 		}
 
 		///<summary>The path relative to the base path (no leading '/'), with each {Name} of the template replaced by its value: a number (invariant digits),

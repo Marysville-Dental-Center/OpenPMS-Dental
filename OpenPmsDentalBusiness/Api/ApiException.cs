@@ -110,10 +110,10 @@ namespace OpenPmsDentalBusiness.Api {
 			return Lans.g("ApiException","It may have been saved. Look before you save again.");
 		}
 
-		///<summary>The operations that write, by their IDs. A POST without an Idempotency-Key only reads or calculates.</summary>
+		///<summary>The operations that write, by their IDs.</summary>
 		private static readonly HashSet<string> _hashSetSaves=new HashSet<string>(ApiOperations.All.Concat(Rows.ApiRowTables.All
 			.SelectMany(x => new[] { x.Get,x.Create,x.Update,x.Delete,x.GetAll,x.ReplaceAll }).Where(x => x!=null).Select(x => x!))
-			.Where(x => x.Method!="GET" && (x.Method!="POST" || x.TakesIdempotencyKey || x.RequiresIfMatch)).Select(x => x.OperationId),StringComparer.Ordinal);
+			.Where(x => x.IsSave).Select(x => x.OperationId),StringComparer.Ordinal);
 
 		///<summary>For an answer that cannot be read or used (invalid_answer): what (a sentence), and for a save that it was done.</summary>
 		public static ApiException MakeUnread(string operationId,int status,string what,Exception? inner=null) {

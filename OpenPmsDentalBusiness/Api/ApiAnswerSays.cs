@@ -11,8 +11,8 @@ using System.Text;
 using System.Text.Json;
 
 namespace OpenPmsDentalBusiness.Api {
-	///<summary>The screen that a save is asked to answer with: a GET and its parameters, those of its path among them. The save's operation says which screens it takes (ApiOperation.Screens).
-	///Immutable.</summary>
+	///<summary>The screen that a save is asked to answer with: a GET and its parameters, those of its path among them, or a POST that only reads and the members of its body, but never what is personal.
+	///The save's operation says which screens it takes (ApiOperation.Screens). Immutable.</summary>
 	public sealed class ApiNamedScreen {
 		///<summary>In a parameter's value: the key of the record that the save makes, also among others ("12,$Saved"). For a save that makes one only.</summary>
 		public const string KEY_SAVED="$Saved";
@@ -27,8 +27,8 @@ namespace OpenPmsDentalBusiness.Api {
 
 		///<summary>listParameters: by the names of the specification. typeValue: JsonObject, or null for the operation's own type.</summary>
 		public ApiNamedScreen(ApiOperation apiOperation,IEnumerable<KeyValuePair<string,string>> listParameters,Type? typeValue=null) {
-			if(apiOperation.Method!="GET" || apiOperation.TypeResponse==null) {
-				throw new ArgumentException(apiOperation.OperationId+" is not a screen: a GET that answers with JSON.",nameof(apiOperation));
+			if((apiOperation.Method!="GET" && !apiOperation.IsReadsOnly) || apiOperation.TypeResponse==null) {
+				throw new ArgumentException(apiOperation.OperationId+" is not a screen: a read that answers with JSON.",nameof(apiOperation));
 			}
 			if(typeValue!=null && typeValue!=apiOperation.TypeResponse && typeValue!=typeof(System.Text.Json.Nodes.JsonObject)) {
 				throw new ArgumentException(apiOperation.OperationId+" answers with a "+apiOperation.TypeResponse.Name+", not a "+typeValue.Name+".",nameof(typeValue));
@@ -38,15 +38,65 @@ namespace OpenPmsDentalBusiness.Api {
 			if(arrayMissing.Length>0) {
 				throw new ArgumentException(apiOperation.OperationId+" needs "+string.Join(", ",arrayMissing)+".",nameof(listParameters));
 			}
+			if(!IsWithoutPersonal(apiOperation,arrayParameters.Select(x => x.Key))) {
+				throw new ArgumentException(apiOperation.OperationId+" is asked for something personal, which no header holds.",nameof(listParameters));
+			}
 			Operation=apiOperation;
 			TypeValue=typeValue??apiOperation.TypeResponse;
 			Text=apiOperation.OperationId+(arrayParameters.Length==0 ? "" : "?")+string.Join("&",arrayParameters.Select(x => Uri.EscapeDataString(x.Key)+"="+Escape(x.Value)));
 		}
 
-		///<summary>The screen that this call asks for: the same path values and query.</summary>
-		public static ApiNamedScreen Of(ApiCall apiCall,Type? typeValue=null) {
-			return new ApiNamedScreen(apiCall.Operation,(apiCall.PathValues??new Dictionary<string,long>()).Select(x => KeyValuePair.Create(x.Key,x.Value.ToString(CultureInfo.InvariantCulture)))
-				.Concat(apiCall.PathTexts??new Dictionary<string,string>()).Concat(apiCall.Query??Array.Empty<KeyValuePair<string,string>>()),typeValue);
+		///<summary>The screen that this call asks for: the same path values and query, and the members of its body. Null when no header can say it, so that the program asks for the screen itself: something
+		///personal is asked for, or the body has more than plain values and lists of them.</summary>
+		public static ApiNamedScreen? Of(ApiCall apiCall,Type? typeValue=null) {
+			List<KeyValuePair<string,string>> listParameters=(apiCall.PathValues??new Dictionary<string,long>()).Select(x => KeyValuePair.Create(x.Key,x.Value.ToString(CultureInfo.InvariantCulture)))
+				.Concat(apiCall.PathTexts??new Dictionary<string,string>()).Concat(apiCall.Query??Array.Empty<KeyValuePair<string,string>>()).ToList();
+			if(apiCall.Body!=null) {
+				using JsonDocument jsonDocument=JsonDocument.Parse(ApiTransport.SerializeBody(apiCall));
+				foreach(JsonProperty jsonProperty in jsonDocument.RootElement.EnumerateObject()) {
+					if(!TryGetText(jsonProperty.Value,out string? text)) {
+						return null;
+					}
+					if(text!=null) {
+						listParameters.Add(KeyValuePair.Create(jsonProperty.Name,text));
+					}
+				}
+			}
+			return IsWithoutPersonal(apiCall.Operation,listParameters.Select(x => x.Key)) ? new ApiNamedScreen(apiCall.Operation,listParameters,typeValue) : null;
+		}
+
+		///<summary>Of a POST it must be known which members are personal: it is no GET because of them.</summary>
+		private static bool IsWithoutPersonal(ApiOperation apiOperation,IEnumerable<string> names) {
+			return apiOperation.Personal==null ? apiOperation.Method=="GET" : !names.Any(x => apiOperation.Personal.Contains(x));
+		}
+
+		///<summary>A member of a body as a parameter has it: a list with commas. text: null for a member that asks for nothing.</summary>
+		private static bool TryGetText(JsonElement jsonElement,out string? text) {
+			text=null;
+			switch(jsonElement.ValueKind) {
+				case JsonValueKind.Null:
+					return true;
+				case JsonValueKind.String:
+					text=jsonElement.GetString();
+					return true;
+				case JsonValueKind.Number:
+				case JsonValueKind.True:
+				case JsonValueKind.False:
+					text=jsonElement.GetRawText();
+					return true;
+				case JsonValueKind.Array:
+					List<string> listTexts=new List<string>();
+					foreach(JsonElement jsonElementOne in jsonElement.EnumerateArray()) {
+						if(jsonElementOne.ValueKind==JsonValueKind.Array || !TryGetText(jsonElementOne,out string? textOne) || textOne==null || textOne.Contains(',')) {
+							return false;
+						}
+						listTexts.Add(textOne);
+					}
+					text=string.Join(",",listTexts);
+					return true;
+				default:
+					return false;
+			}
 		}
 
 		///<summary>As in a query; what the API reads literally stays legible.</summary>
