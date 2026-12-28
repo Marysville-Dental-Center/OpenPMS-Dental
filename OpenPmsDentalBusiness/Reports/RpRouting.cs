@@ -23,7 +23,7 @@ namespace OpenPmsDentalBusiness {
 				command+="AND (ProvNum IN ("+string.Join(",",listProvNums)+") OR ProvHyg IN ("+string.Join(",",listProvNums)+")) ";
 			}
 			if(listClinicNums!=null && listClinicNums.Count>0) {
-				command+="AND ClinicNum IN ("+string.Join(",",listClinicNums)+") ";
+				command+=Clinics.GetAndInClinics("ClinicNum",listClinicNums);
 			}
 			command+="ORDER BY AptDateTime";
 			return ReportsComplex.RunFuncOnReportServer(() => Db.GetListLong(command));

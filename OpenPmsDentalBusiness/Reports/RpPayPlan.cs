@@ -30,14 +30,8 @@ namespace OpenPmsDentalBusiness {
 			string whereClin="";
 			bool hasClinicsEnabled=ReportsComplex.RunFuncOnReportServer(() => Prefs.HasClinicsEnabledNoCache);
 			if(hasClinicsEnabled && listClinicNums.Count>0) {//Using clinics; an empty list is no limit
-				whereClin+=" AND COALESCE(payplancharge.ClinicNum,dppproduction.ClinicNum,0) IN(";//Use payplancharge for patient plan, dppproduction for a DPP without charges.
-				for(int i=0;i<listClinicNums.Count;i++) {
-					if(i>0) {
-						whereClin+=",";
-					}
-					whereClin+=POut.Long(listClinicNums[i]);
-				}
-				whereClin+=") ";
+				//Use payplancharge for patient plan, dppproduction for a DPP without charges.
+				whereClin+=Clinics.GetAndInClinics("COALESCE(payplancharge.ClinicNum,dppproduction.ClinicNum,0)",listClinicNums);
 			}
 			DataSet ds=new DataSet();
 			DataTable table=new DataTable("Clinic");

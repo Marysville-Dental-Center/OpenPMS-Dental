@@ -32,15 +32,14 @@ namespace OpenPmsDentalBusiness {
 			}
 			if(hasClinicsEnabled && listClinicNums.Count > 0) {
 				if(isByProc) {//Report looking at ADA procedure code D9986
-					whereClin+=" AND procedurelog.ClinicNum IN(";
+					whereClin+=Clinics.GetAndInClinics("procedurelog.ClinicNum",listClinicNums);
 				}
 				else if(isByAdj) {//Report looking at broken appointment adjustments
-					whereClin+=" AND adjustment.ClinicNum IN(";
+					whereClin+=Clinics.GetAndInClinics("adjustment.ClinicNum",listClinicNums);
 				}
 				else {//Report looking at appointments with a status of 'Broken'
-					whereClin+=" AND appointment.ClinicNum IN(";
+					whereClin+=Clinics.GetAndInClinics("appointment.ClinicNum",listClinicNums);
 				}
-				whereClin+=string.Join(",",listClinicNums)+") ";
 			}
 			string queryBrokenApts="";
 			if(isByProc) {

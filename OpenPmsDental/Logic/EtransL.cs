@@ -110,7 +110,7 @@ namespace OpenPmsDental {
 			if(PrefC.HasClinicsEnabled && (!isAll || listClinicNumsSelected.Count>0)) {//Filter by selected clinics if applicable.
 				ODEvent.Fire(ODEventType.ProgressBar,Lan.g("FormEtrans835s","Filtering by clinic."));
 				List<long> listEtransNumsMatched=eraData.ListAttached.Select(x => x.EtransNum).Distinct().ToList();
-				eraData.ListAttached=eraData.ListAttached.FindAll(x => listClinicNumsSelected.Contains(x.ClinicNum));
+				eraData.ListAttached=eraData.ListAttached.FindAll(x => Clinics.IsInClinics(x.ClinicNum,listClinicNumsSelected));
 				List<long> listEtransNums=eraData.ListAttached.Select(x => x.EtransNum).Distinct().ToList();
 				//With "All", one without a matched claim is of no clinic: everybody sees it.
 				eraData.ListEtrans=eraData.ListEtrans.FindAll(x => listEtransNums.Contains(x.EtransNum) || (isAll && !listEtransNumsMatched.Contains(x.EtransNum)));

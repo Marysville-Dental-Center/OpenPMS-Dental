@@ -16,7 +16,7 @@ namespace OpenPmsDentalGraph.Cache {
 		public string GetClinicName(long clinicNum) {
 			string clinicName;
 			if(!_dictClinicNames.TryGetValue(clinicNum,out clinicName)) {
-				if(clinicNum == 0) {
+				if(clinicNum <= 0) {//-1 in rows of earlier versions
 					return "Unassigned";
 				}
 				return clinicNum.ToString();

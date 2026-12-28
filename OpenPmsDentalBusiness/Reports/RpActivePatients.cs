@@ -49,7 +49,7 @@ namespace OpenPmsDentalBusiness {
 				command+=@" AND (patient.PriProv IN("+String.Join(",",listProvNums)+") OR patient.SecProv IN("+String.Join(",",listProvNums)+")) ";
 			}
 			if(listClinicNums.Count>0) {
-				command+="AND patient.ClinicNum IN("+String.Join(",",listClinicNums)+") ";
+				command+=Clinics.GetAndInClinics("patient.ClinicNum",listClinicNums);
 			}
 			if(!hasAllBilling) {//all: the hidden billing types too, which the window doesn't list
 				command+="AND patient.BillingType IN("+String.Join(",",listBillingTypes)+") ";

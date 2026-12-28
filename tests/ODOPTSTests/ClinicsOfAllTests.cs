@@ -106,7 +106,12 @@ namespace ODOPTSTests {
 			CollectionAssert.AreEqual(new List<long> { _clinicOther.ClinicNum },Clinics.GetClinicNumsLimit(_userodWas,_clinicOther.ClinicNum),"One clinic is that clinic.");
 			CollectionAssert.AreEqual(new List<long> { 0 },Clinics.GetClinicNumsLimit(_userodWas,0),"Unassigned.");
 			Assert.AreEqual("",Clinics.GetAndInClinics("a.ClinicNum",new List<long>()));
-			Assert.AreEqual(" AND a.ClinicNum IN(3,0) ",Clinics.GetAndInClinics("a.ClinicNum",new List<long> { 3,0 }));
+			Assert.AreEqual(" AND a.ClinicNum IN(3,4) ",Clinics.GetAndInClinics("a.ClinicNum",new List<long> { 3,4 }));
+			Assert.AreEqual(" AND (a.ClinicNum IN(3,0) OR a.ClinicNum<0) ",Clinics.GetAndInClinics("a.ClinicNum",new List<long> { 3,0 }),"-1 in rows of earlier versions is no clinic.");
+			Assert.IsTrue(Clinics.IsInClinics(-1,new List<long> { 3,0 }));
+			Assert.IsTrue(Clinics.IsInClinics(3,new List<long> { 3,0 }));
+			Assert.IsFalse(Clinics.IsInClinics(-1,new List<long> { 3 }));
+			Assert.IsFalse(Clinics.IsInClinics(4,new List<long> { 3,0 }));
 			ScratchDb.SetPrefRaw("EasyNoClinics","1");
 			Assert.AreEqual(0,Clinics.GetClinicNumsOfAll(_userodLimited).Count,"Clinics off.");
 			Assert.AreEqual(0,Clinics.GetClinicNumsLimit(_userodLimited,0).Count,"Clinics off.");

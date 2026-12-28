@@ -3,7 +3,7 @@
 # Added on purpose since: securitylog, one SQL read (SIGNIN-1, SecurityLogs.GetLastWindowsSignIns): when each user was last signed in by their Windows account; the API has no operation for it yet.
 # Added on purpose since: adjustment, claimproc, claimsnapshot, payplanlink, procedurecode and procedurelog, eight SQL reads (BUGS-REPORTS-3): subqueries in reports that read the database already, for the first snapshot of a claim line, the codes of a claim that is not sent, and the first procedure or adjustment of a payment plan. They go with their reports.
 # Added on purpose since: appointment, benefit, inssub, patient, patplan, procedurelog and task, ten reads (BUGS-REPORTS and READS-TASKS): corrections in lists and reports that read the database already, as the family and the benefits in Treatment Finder and what a user may see in a search for tasks. They go with their windows.
-(name at run time)	0	66
+(name at run time)	0	68
 account	1	15
 accountingautopay	1	1
 activeinstance	5	4
@@ -200,7 +200,7 @@ inseditpatlog	1	1
 insfilingcode	2	3
 insfilingcodesubtype	2	1
 inspending	4	3
-insplan	17	139
+insplan	17	138
 insplanpreference	4	5
 inssub	11	109
 installmentplan	3	4
@@ -260,7 +260,7 @@ orthoschedule	3	2
 patfield	9	18
 patfielddef	3	3
 patfieldpickitem	2	1
-patient	32	540
+patient	32	542
 patientlink	3	11
 patientnote	1	7
 patientrace	2	9

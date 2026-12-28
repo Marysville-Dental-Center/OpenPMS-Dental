@@ -34,7 +34,8 @@ namespace OpenPmsDentalBusiness {
 				+"AND procedurelog.ProcDate >= "+POut.Date(dateStart)+" "
 				+"AND procedurelog.ProcDate <= "+POut.Date(dateEnd)+" "
 				+"AND insplan.PlanType = 'c' "
-				+"AND procedurelog.ProcStatus = "+POut.Int((int)ProcStat.C)+Clinics.GetAndInClinics("procedurelog.ClinicNum",listClinicNums);
+				+"AND procedurelog.ProcStatus = "+POut.Int((int)ProcStat.C)+Clinics.GetAndInClinics("procedurelog.ClinicNum",listClinicNums)
+				+" ORDER BY procedurelog.ProcDate,procedurelog.ProcNum,claimproc.ClaimProcNum";
 			return ReportsComplex.RunFuncOnReportServer(() => ReportsComplex.GetTable(queryString));
 		}	
 	}

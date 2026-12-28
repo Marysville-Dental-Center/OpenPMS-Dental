@@ -109,7 +109,7 @@ namespace OpenPmsDentalBusiness {
 				+"AND patient.PatStatus!="+POut.Int((int)PatientStatus.Deleted)+" "
 				+"AND procedurelog.CodeNum IN ("+string.Join(",",listCodeNums.Select(x => POut.Long(x)))+") ";
 			if(listClinicNums!=null && listClinicNums.Count>0) {
-				fromWhere+="AND procedurelog.ClinicNum IN ("+string.Join(",",listClinicNums.Select(x => POut.Long(x)))+") ";
+				fromWhere+=Clinics.GetAndInClinics("procedurelog.ClinicNum",listClinicNums);
 			}
 			if(listProvNums!=null && listProvNums.Count>0) {
 				fromWhere+="AND procedurelog.ProvNum IN ("+string.Join(",",listProvNums.Select(x => POut.Long(x)))+") ";

@@ -70,7 +70,7 @@ namespace OpenPmsDentalBusiness {
 				query+="AND procedurelog.ProvNum IN ("+GetInList(listProvNums)+") ";
 			}
 			if(hasClinicsEnabled && listClinicNums.Count>0) {
-				query+="AND procedurelog.ClinicNum IN ("+GetInList(listClinicNums)+") ";
+				query+=Clinics.GetAndInClinics("procedurelog.ClinicNum",listClinicNums);
 			}
 			if(!string.IsNullOrEmpty(procCode)) {//don't include ProcCode condition if blank, it changes the execution plan and is much slower
 				query+="AND UPPER(procedurecode.ProcCode) LIKE '%"+POut.String(procCode.ToUpper())+"%' ";
@@ -109,7 +109,7 @@ namespace OpenPmsDentalBusiness {
 				query+="AND procedurelog.ProvNum IN ("+GetInList(listProvNums)+") ";
 			}
 			if(hasClinicsEnabled && listClinicNums.Count>0) {
-				query+="AND procedurelog.ClinicNum IN ("+GetInList(listClinicNums)+") ";
+				query+=Clinics.GetAndInClinics("procedurelog.ClinicNum",listClinicNums);
 			}
 			if(!string.IsNullOrEmpty(procCode)) {//don't include ProcCode condition if blank, it changes the execution plan and is much slower
 				query+="AND UPPER(procedurecode.ProcCode) LIKE '%"+POut.String(procCode.ToUpper())+"%' ";

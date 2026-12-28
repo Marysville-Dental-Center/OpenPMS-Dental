@@ -164,7 +164,7 @@ namespace OpenPmsDental {
 			List<long> listSelectedClinicNums=listClinics.SelectedIndices.OfType<int>().Where(x => x<_listClinics.Count)
 				.Select(x => _listClinics[x].ClinicNum).ToList();
 			DateTime dateExcludeBefore=PIn.Date(textDate.Text);//If entry is invalid, all charges will be included because this will be MinDate.
-			List<RecurringChargeRow> listShown=_listRows.Where(x => !_hasClinics || listSelectedClinicNums.Contains(x.Due.ClinicNum))
+			List<RecurringChargeRow> listShown=_listRows.Where(x => !_hasClinics || Clinics.IsInClinics(x.Due.ClinicNum,listSelectedClinicNums))
 				.Where(x => RecurringChargeList.IsShown(x.Due,checkShowInactive.Checked,dateExcludeBefore)).ToList();
 			bool hasNotes=listShown.Any(x => x.Note!="");
 			gridMain.BeginUpdate();

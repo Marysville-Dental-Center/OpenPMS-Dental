@@ -26,7 +26,7 @@ namespace OpenPmsDentalBusiness {
 			//This query is kind-of a mess, but we're trying to account for bugs in previous versions.
 			//Logic is meant to match the account module "Unearned" value logic as closely as possible.
 			if(listClinics.Count>0) {
-				whereClin="AND paysplit.ClinicNum IN ("+string.Join(",",listClinics)+") ";
+				whereClin=Clinics.GetAndInClinics("paysplit.ClinicNum",listClinics);
 			}
 			//Outer Select
 			command="SELECT results.DatePay,"+DbHelper.Concat("patient.LName","', '","patient.FName","' '","patient.MiddleI")+" Patient,"
@@ -83,7 +83,7 @@ namespace OpenPmsDentalBusiness {
 			if(listClinicNums.Count>0 || listProvNums.Count>0) {
 				command += "INNER JOIN patient guar ON guar.PatNum = patient.Guarantor ";
 				if(listClinicNums.Count>0) {
-					command += "AND guar.ClinicNum IN ("+string.Join(",",listClinicNums.Select(x => POut.Long(x)))+") ";
+					command += Clinics.GetAndInClinics("guar.ClinicNum",listClinicNums);
 				}
 				if(listProvNums.Count>0) {
 					command += "AND guar.PriProv IN ("+string.Join(",",listProvNums.Select(x => POut.Long(x)))+") ";
@@ -197,8 +197,7 @@ namespace OpenPmsDentalBusiness {
 			FROM paysplit
 			INNER JOIN patient ON patient.PatNum = paysplit.PatNum ";
 			if(listClinicNums.Count>0) {
-				command += @"
-					AND patient.ClinicNum IN ("+string.Join(",",listClinicNums.Select(x => POut.Long(x)))+") ";
+				command += Clinics.GetAndInClinics("patient.ClinicNum",listClinicNums);
 			}
 			if(listProvNums.Count>0) {
 				command += @"
@@ -265,7 +264,7 @@ namespace OpenPmsDentalBusiness {
 			//The patient table joins are quite slow for large customers, which is why they were moved outside the FROM.
 			//If a customer complains we might do some logic to get the patnums of any family member in that clinic first, so we can filter down the unions.
 			if(listClinics.Count>0) {
-				whereClin="WHERE guar.ClinicNum IN ("+string.Join(",",listClinics)+") ";
+				whereClin="WHERE "+Clinics.GetInClinics("guar.ClinicNum",listClinics)+" ";
 			}
 			command="SELECT "+DbHelper.Concat("guar.LName","', '","guar.FName","' '","guar.MiddleI")+",";
 			command+=DbHelper.GroupConcat("definition.ItemName",true,true,",");

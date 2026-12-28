@@ -108,7 +108,7 @@ namespace OpenPmsDental {
 				if(!datePicker.IsInDateRange(listRecurringCharges[i].DateTimeCharge)) {
 					continue;
 				}
-				if(PrefC.HasClinicsEnabled && !comboClinics.ListClinicNumsToShow.Contains(listRecurringCharges[i].ClinicNum)){
+				if(PrefC.HasClinicsEnabled && !Clinics.IsInClinics(listRecurringCharges[i].ClinicNum,comboClinics.ListClinicNumsToShow)){
 					continue;
 				}
 				if(!comboStatuses.GetListSelected<RecurringChargeStatus>().Contains(listRecurringCharges[i].ChargeStatus)) {

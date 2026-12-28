@@ -646,6 +646,29 @@ namespace BPROCTests {
 		}
 
 		[TestMethod]
+		public void Capitation_AProcedureWhosePlanIsGone_IsInNoCarriersReport() {
+			DateTime date=new DateTime(2003,7,9);
+			string carrierName=Unique("Capitation ");
+			InsPlan insPlan=InsPlanT.CreateInsPlan(CarrierT.CreateCarrier(carrierName).CarrierNum);
+			insPlan.PlanType="c";
+			InsPlans.Update(insPlan);
+			Patient patient=PatientT.CreatePatient();
+			InsSub insSub=InsSubT.CreateInsSub(patient.PatNum,insPlan.PlanNum);
+			Procedure procedure=ProcedureT.CreateProcedure(patient,"Z7421",ProcStat.C,"",100,date);
+			Procedure procedureGone=ProcedureT.CreateProcedure(patient,"Z7421",ProcStat.C,"",70,date);
+			long planNumGone=PIn.Long(DataCore.GetScalar("SELECT MAX(PlanNum)+1000 FROM insplan"));
+			long insSubNumGone=PIn.Long(DataCore.GetScalar("SELECT MAX(InsSubNum)+1000 FROM inssub"));
+			ClaimProcT.CreateClaimProc(patient.PatNum,procedure.ProcNum,insPlan.PlanNum,insSub.InsSubNum,date,cps:ClaimProcStatus.CapComplete);
+			ClaimProcT.CreateClaimProc(patient.PatNum,procedureGone.ProcNum,planNumGone,insSubNumGone,date,cps:ClaimProcStatus.CapComplete);
+			string Read(string carrier) {
+				return string.Join(" ",RpCapitation.GetCapitationTable(date,date,carrier,true).Rows.Cast<DataRow>()
+					.Select(x => x[0]+":"+PIn.Double(x[x.Table.Columns.Count-2].ToString())/(procedure.UnitQty+procedure.BaseUnits)));
+			}
+			Assert.AreEqual(carrierName+":100",Read(carrierName));
+			Assert.AreEqual("",Read(Unique("Another ")));
+		}
+
+		[TestMethod]
 		public void UnearnedAllocation_WithProviders_ListsTheFamilysProceduresOnce_SinceItsFirstPrepayment() {
 			long provNumFirst=ProviderT.CreateProvider(Unique("z"));
 			long provNumLast=ProviderT.CreateProvider(Unique("a"));

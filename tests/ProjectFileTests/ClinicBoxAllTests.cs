@@ -99,9 +99,25 @@ namespace ProjectFileTests {
 			Assert.AreEqual("",string.Join(", ",listBoxes.Where(x => x.EndsWith(" True False",StringComparison.Ordinal))));
 		}
 
+		///<summary>Rows of earlier versions and imports have -1 for no clinic. Clinics.GetInClinics and GetAndInClinics know it, so no report and no graph writes its own condition for a list of
+		///clinics (docs/port-notes/REPORTS-ALL.md).</summary>
+		[TestMethod]
+		public void AReportsQuery_AsksForClinicsWithTheSharedCondition() {
+			List<string> listFiles=new[] { "OpenPmsDentalBusiness/Reports","OpenPmsDentalGraph","OpenPmsDental/Forms Reports" }
+				.SelectMany(x => Directory.EnumerateFiles(Path.Combine(FixtureFolder.RepoRoot(),x),"*.cs",SearchOption.AllDirectories)).Where(x => !Regex.IsMatch(x,@"[\\/](obj|bin)[\\/]")).ToList();
+			Assert.IsTrue(listFiles.Count(x => File.ReadAllText(x).Contains("InClinics("))>20,"The reports were not found.");
+			Assert.AreEqual("",string.Join(", ",listFiles.Where(x => HasOwnCondition(File.ReadAllText(x))).Select(x => Path.GetFileName(x))));
+			Assert.IsTrue(HasOwnCondition("command+=\"AND patient.ClinicNum IN (\"+string.Join(\",\",listClinicNums)+\")\";"));
+			Assert.IsFalse(HasOwnCondition("command+=Clinics.GetAndInClinics(\"patient.ClinicNum\",listClinicNums);"));
+		}
+
+		private static bool HasOwnCondition(string text) {
+			return Regex.IsMatch(text,@"ClinicNum\)*(?:,0\))?\s*(?:NOT\s+)?IN\s*\(",RegexOptions.IgnoreCase);
+		}
+
 		///<summary>A report with its own list of clinics and "All" beside it, that does not take the clinics of All from the shared function.</summary>
 		private static bool HasOwnListOfClinics(string file,string text) {
-			return Regex.IsMatch(file,@"[\\/]FormRp\w+\.cs$") && Regex.IsMatch(text,@"\bcheck\w*(?:All\w*Clin|Clin\w*All)\w*\.Checked") && !Regex.IsMatch(text,@"\bClinics\.GetClinic(Num)?sOfAll\(");
+			return Regex.IsMatch(file,@"[\\/]FormRp\w+\.cs$") && Regex.IsMatch(text,@"\bcheck\w*(?:All\w*Clin|Clin\w*All)\w*\.Checked") && !Regex.IsMatch(text,@"\b(Clinics|RpAging)\.GetClinic(Num)?sOfAll\(");
 		}
 
 		private static List<string> GetBoxesWithAll(string file,string text) {

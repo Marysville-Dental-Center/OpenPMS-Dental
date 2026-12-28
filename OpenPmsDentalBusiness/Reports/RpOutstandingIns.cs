@@ -86,7 +86,7 @@ namespace OpenPmsDentalBusiness {
 				command+="AND claim.ProvTreat IN ("+String.Join(",",listProvNums)+") ";
 			}
 			if(listClinicNums.Count>0) {
-				command+="AND claim.ClinicNum IN ("+String.Join(",",listClinicNums)+") ";
+				command+=Clinics.GetAndInClinics("claim.ClinicNum",listClinicNums);
 			}
 			//Excluding Preauths Option
 			if(preauthOption == PreauthOptions.ExcludingPreauths) {

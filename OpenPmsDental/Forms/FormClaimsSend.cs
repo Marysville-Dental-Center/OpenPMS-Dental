@@ -488,7 +488,7 @@ namespace OpenPmsDental{
 			//Remove any non-matches
 			//Creating a subset of listClaimSend with all entries c such that c.ClinicNum==clinicNum
 			if(PrefC.HasClinicsEnabled) {//Filter by clinic only when clinics are enabled.
-				listClaimSendQueueItems=listClaimSendQueueItems.FindAll(c => listClinicNums.Contains(c.ClinicNum));
+				listClaimSendQueueItems=listClaimSendQueueItems.FindAll(c => Clinics.IsInClinics(c.ClinicNum,listClinicNums));
 			}
 			if(customTrackingNum>0) {
 				//Creating a subset of listClaimSend with all entries c such that c.CustomTracking==customTracking

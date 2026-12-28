@@ -66,7 +66,7 @@ namespace OpenPmsDental {
 			}
 			else {
 				List<long> listClinicNums=comboBoxClinic.ListClinicNumsLimit;
-				listTemplates=PayPlanTemplates.GetAll().FindAll(x => listClinicNums.Count==0 || listClinicNums.Contains(x.ClinicNum));
+				listTemplates=PayPlanTemplates.GetAll().FindAll(x => listClinicNums.Count==0 || Clinics.IsInClinics(x.ClinicNum,listClinicNums));
 			}
 			for(int i=0;i<listTemplates.Count;i++) {
 				if(listTemplates[i].IsHidden && !checkShowHidden.Checked) {

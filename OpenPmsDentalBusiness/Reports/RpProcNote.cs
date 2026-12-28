@@ -169,7 +169,7 @@ namespace OpenPmsDentalBusiness {
 				command+=@"AND procedurelog.ProvNum IN ("+String.Join(",",listProvNums)+") ";
 			}
 			if(listClinicNums.Count>0) {
-				command+=@"AND procedurelog.ClinicNum IN ("+String.Join(",",listClinicNums)+") ";
+				command+=Clinics.GetAndInClinics("procedurelog.ClinicNum",listClinicNums);
 			}
 			if(groupBy==ProcNoteGroupBy.Patient) {
 				command+=@"GROUP BY procedurelog.PatNum ";

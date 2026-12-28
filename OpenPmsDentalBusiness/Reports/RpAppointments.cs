@@ -29,7 +29,7 @@ namespace OpenPmsDentalBusiness {
 			//Clinic Conditions
 			string whereClinics="";
 			if(hasClinicsEnabled && listClinicNums.Count > 0) {
-				whereClinics+=" appointment.ClinicNum IN("+string.Join(",",listClinicNums)+") AND ";
+				whereClinics+=" "+Clinics.GetInClinics("appointment.ClinicNum",listClinicNums)+" AND ";
 			}
 			//Appointment confirmation conditions
 			string whereConfStatus="";

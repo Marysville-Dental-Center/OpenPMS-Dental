@@ -52,7 +52,7 @@ namespace OpenPmsDentalBusiness {
 			}
 			if(hasClinicsEnabled && (!hasAllClinics || listClinicNums.Count>0)) {
 				listProcsForTreatPlans=
-					listProcsForTreatPlans.FindAll(x => listClinicNums.Contains(x.ClinicNum));
+					listProcsForTreatPlans.FindAll(x => Clinics.IsInClinics(x.ClinicNum,listClinicNums));
 			}
 			List<ClaimProc> listClaimProcs=ReportsComplex.RunFuncOnReportServer(() => ClaimProcs.GetForProcs(listProcsForTreatPlans.Select(x => x.ProcNum).ToList(),
 				new List<ClaimProcStatus> { ClaimProcStatus.CapComplete, ClaimProcStatus.NotReceived, ClaimProcStatus.Received, ClaimProcStatus.Supplemental, ClaimProcStatus.Estimate }));

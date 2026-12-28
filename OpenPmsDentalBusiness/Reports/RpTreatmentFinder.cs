@@ -203,8 +203,7 @@ namespace OpenPmsDentalBusiness {
 				{((dateTo.Year<=1880 || dateFrom>dateTo)?"":$@"AND procedurelog.DateTP<={POut.DateT(dateTo)}")}
 				{(listProvNums.IsNullOrEmpty() || listProvNums.Contains(0)?"":$@"
 				AND {(useTreatingProvider?"procedurelog.ProvNum":"patient.PriProv")} IN ({string.Join(",",listProvNums)})")}{(listBillTypes.IsNullOrEmpty() || listBillTypes.Contains(0)?"":$@"
-				AND patient.BillingType IN ({string.Join(",",listBillTypes)})")}{(!PrefC.HasClinicsEnabled || listClinicNums.IsNullOrEmpty()?"":$@"
-				AND patient.ClinicNum IN ({string.Join(",",listClinicNums)})")}{(patsWithAppts?"":$@"
+				AND patient.BillingType IN ({string.Join(",",listBillTypes)})")}{(PrefC.HasClinicsEnabled?Clinics.GetAndInClinics("patient.ClinicNum",listClinicNums):"")}{(patsWithAppts?"":$@"
 				AND procedurelog.PatNum NOT IN (
 					SELECT PatNum FROM appointment
 					WHERE appointment.AptStatus={POut.Int((int)ApptStatus.Scheduled)}

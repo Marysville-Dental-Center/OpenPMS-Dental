@@ -70,7 +70,7 @@ namespace OpenPmsDentalBusiness {
 					break;
 			}
 			if(listClinicNums!=null && listClinicNums.Count>0) {
-				query+="AND claimproc.ClinicNum IN ("+string.Join(",",listClinicNums.Select(x => POut.Long(x)))+") ";
+				query+=Clinics.GetAndInClinics("claimproc.ClinicNum",listClinicNums);
 			}
 			if(dateFrom.Year>1880) {
 				query+="AND claimproc.ProcDate>="+POut.Date(dateFrom)+" ";

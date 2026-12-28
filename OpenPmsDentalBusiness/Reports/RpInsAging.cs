@@ -67,7 +67,7 @@ namespace OpenPmsDentalBusiness {
 				command+="AND "+patOrGuar+".PriProv IN ("+string.Join(",",rpo.ListProvNums.Select(x => POut.Long(x)))+") ";
 			}
 			if(rpo.ListClinicNums.Count>0) {//listClin may contain "Unassigned" clinic with ClinicNum 0, in which case it will also be in the query string
-				command+="AND "+patOrGuar+".ClinicNum IN ("+string.Join(",",rpo.ListClinicNums.Select(x => POut.Long(x)))+") ";
+				command+=Clinics.GetAndInClinics(patOrGuar+".ClinicNum",rpo.ListClinicNums);
 			}
 			command+="GROUP BY "+patOrGuar+".PatNum"
 				+(rpo.GroupByCarrier ? ",carrier.CarrierName" : "")

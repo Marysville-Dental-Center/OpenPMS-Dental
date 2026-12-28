@@ -19,7 +19,7 @@ namespace OpenPmsDentalBusiness {
 			string whereClin="";
 			string claimFilter="";
 			if(hasClinicsEnabled && listClinicNums.Count>0) {//construct the IN statement for all of the selected clinics
-				whereClin+=" AND claim.ClinicNum IN(" + string.Join(",",listClinicNums)+")";
+				whereClin+=Clinics.GetAndInClinics("claim.ClinicNum",listClinicNums);
 			}
 			if(hasClinicsEnabled) {
 				command="SELECT clinic.Abbr AS 'Clinic',";

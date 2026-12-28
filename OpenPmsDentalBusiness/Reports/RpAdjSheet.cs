@@ -18,7 +18,7 @@ namespace OpenPmsDentalBusiness {
 			}
 			string whereClin="";
 			if(hasClinicsEnabled && listClinicNums.Count > 0) {//Using clinics
-				whereClin+=" AND adjustment.ClinicNum IN("+string.Join(",",listClinicNums)+") ";
+				whereClin+=Clinics.GetAndInClinics("adjustment.ClinicNum",listClinicNums);
 			}
 			string whereType="";
 			if(listAdjType.Count > 0) {

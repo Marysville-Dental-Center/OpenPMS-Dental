@@ -975,14 +975,14 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - **Provider Payroll** counts a procedure once when it has two capitation lines. It was counted twice.
 - **Provider Payroll and Net Production Detail** count the whole write-off that was entered "by total". Where the claim had a snapshot, only the difference from the snapshot was counted, and the net production was too high.
 - **Write-off estimates from claim snapshots:** where one line of a claim has two snapshots, only the first counts, in Production and Income, Provider Payroll and Net Production Detail. The write-off was taken off twice.
-- **Capitation Utilization** shows the fee of all units of a procedure, and the co-pay from it. It took the fee of one unit, so the co-pay was too low, or below zero, with more units.
+- **Capitation Utilization** shows the fee of all units of a procedure, and the co-pay from it. It took the fee of one unit, so the co-pay was too low, or below zero, with more units. The rows are in the order of the days.
 - **Unearned Allocation with providers** lists the procedures of a family once below its providers, all since the family's first prepayment. The last provider in the list decided, so procedures could be missing, or all of them.
 - **"All" providers and "All" clinics count everything, in every report** (owner, 2026-12-27; [port note](../port-notes/REPORTS-ALL.md)). What has no provider or no clinic says "Unassigned"; hidden and deleted providers and hidden clinics have their names. Until now "All" was what the
   window's list shows, so the totals of these can be higher: Adjustments, Write-offs, Appointments, Broken Appointments, Hidden Payment Splits, Outstanding Insurance Claims, Payment Plans Overcharged, Procedures Overpaid, Incomplete Procedure Notes, Treatment Finder, Insurance
   Payment Plans Past Due, Referral Analysis, and Procedures where a provider is no longer in the database.
+- **"Unassigned" clinic** has old rows too that say -1 for no clinic, in every report and list with a choice of clinics. They were left out there, and a user who is limited to clinics did not see them at all.
 - **Reports without a clinic box and Graphic Reports** follow the clinics of a user who is limited to some of them (owner, 2026-12-27): Birthdays, New Patients, Prescriptions, Discount Plans, Insurance Plans, Referred Procedure Tracking, Patient Notes, Patients - Raw, Raw Population
   Data, Patients sharing an e-mail address, Laser Labels, Capitation Utilization, Finance Charges, PPO Write-offs, Receivables Breakdown, Referral Analysis, the Eligibility and Encounter Files, the EHR patient list and export, and every graph. For everybody else nothing changes.
-- **Receivables Breakdown** counts every credit of dynamic payment plans. With several on one day it counted one of them.
 - **Laser Labels, "All Providers",** has every patient, and the **EHR Patient Export** has patients without a primary provider. **Referred Procedure Tracking** opens the referral of the row, also with several on one day.
 - **Referral Analysis, "All" providers,** says "All Providers" in the heading. It listed every name.
 - **Discount Plans:** a plan whose fee schedule or adjustment type is no longer in the database is shown, with that field empty. It was left out.

@@ -110,7 +110,7 @@ namespace OpenPmsDental {
 				}
 				if(PrefC.HasClinicsEnabled 
 					&& (!comboClinics.IsAllSelected || listClinicNumsOfAll.Count>0)
-					&& !(comboClinics.IsAllSelected ? listClinicNumsOfAll : comboClinics.ListClinicNumsSelected).Contains(payPlanCur.ListPayPlanCharges[0].ClinicNum))
+					&& !Clinics.IsInClinics(payPlanCur.ListPayPlanCharges[0].ClinicNum,comboClinics.IsAllSelected ? listClinicNumsOfAll : comboClinics.ListClinicNumsSelected))
 				{
 					continue;
 				}

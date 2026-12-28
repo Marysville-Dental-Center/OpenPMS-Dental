@@ -48,7 +48,7 @@ namespace OpenPmsDentalBusiness{
 				+"AND xwebresponse.XWebResponseCode='"+POut.String(XWebResponseCodes.Declined.ToString())+"')) "
 				+"AND xwebresponse.DateTUpdate BETWEEN "+POut.DateT(dateFrom)+" AND "+POut.DateT(dateTo.AddDays(1))+" ";
 			if(listClinicNums.Count>0) {
-				command+="AND xwebresponse.ClinicNum IN ("+string.Join(",",listClinicNums.Select(x => POut.Long(x)))+") ";
+				command+=Clinics.GetAndInClinics("xwebresponse.ClinicNum",listClinicNums);
 			}
 			#endregion
 			command+="UNION ALL ";
@@ -67,7 +67,7 @@ namespace OpenPmsDentalBusiness{
 				+ "AND payconnectresponseweb.ProcessingStatus='"+PayConnectWebStatus.Completed.ToString()+"' "
 				+ "AND payconnectresponseweb.TransType!='' ";
 			if(listClinicNums.Count>0) {
-				command+="AND payment.ClinicNum IN ("+string.Join(",",listClinicNums.Select(x => POut.Long(x)))+") ";
+				command+=Clinics.GetAndInClinics("payment.ClinicNum",listClinicNums);
 			}
 			command+="ORDER BY DateTUpdate,Patient;";
 			#endregion

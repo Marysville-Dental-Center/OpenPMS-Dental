@@ -31,7 +31,7 @@ namespace OpenPmsDentalBusiness{
 					+"FROM payment "
 					+"WHERE DepositNum!=0 ";
 			if(listClinicNums.Count!=0) {
-				command+="AND ClinicNum IN ("+String.Join(",",listClinicNums)+") ";
+				command+=Clinics.GetAndInClinics("ClinicNum",listClinicNums);
 			}
 			command+="UNION "//This will remove duplicates if any exist between the two tables being unioned.
 				+"SELECT DISTINCT DepositNum,ClinicNum "
@@ -39,7 +39,7 @@ namespace OpenPmsDentalBusiness{
 				+"INNER JOIN definition ON claimpayment.PayType=definition.DefNum AND definition.ItemValue='' "
 				+"WHERE DepositNum!=0 ";
 			if(listClinicNums.Count!=0) {
-				command+="AND ClinicNum IN ("+String.Join(",",listClinicNums)+") ";
+				command+=Clinics.GetAndInClinics("ClinicNum",listClinicNums);
 			}
 			command+=") PayInfo ON PayInfo.DepositNum=deposit.DepositNum "
 				+"LEFT JOIN clinic ON clinic.ClinicNum=PayInfo.ClinicNum ";//LEFT JOIN since there may be some ClinicNum=0.

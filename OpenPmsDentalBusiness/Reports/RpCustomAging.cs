@@ -172,7 +172,7 @@ namespace OpenPmsDentalBusiness {
 				command+=@" AND patient.PriProv IN ("+String.Join(",",ageOptions.ListProvs.Select(x => x.ProvNum))+") ";
 			}
 			if(ageOptions.ListClins != null && ageOptions.ListClins.Count>0) {
-				command+=@" AND patient.ClinicNum IN ("+String.Join(",",ageOptions.ListClins.Select(x => x.ClinicNum))+") ";
+				command+=Clinics.GetAndInClinics("patient.ClinicNum",ageOptions.ListClins.Select(x => x.ClinicNum).ToList());
 			}
 			else {
 				command+=Clinics.GetAndInClinics("patient.ClinicNum",Clinics.GetClinicNumsOfAll(Security.CurUser));//"All": for a user limited to clinics theirs, and what has no clinic

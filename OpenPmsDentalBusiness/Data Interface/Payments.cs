@@ -196,7 +196,7 @@ namespace OpenPmsDentalBusiness{
 				command+=$" AND PaymentSource IN ({string.Join(",",listCreditCardSources.Select(x => POut.Int((int)x)))})";
 			}
 			if(clinicNums.Count>0) {
-				command+=$" AND payment.ClinicNum IN ({string.Join(",",clinicNums)})";
+				command+=Clinics.GetAndInClinics("payment.ClinicNum",clinicNums);
 			}
 			return Crud.PaymentCrud.SelectMany(command);
 		}

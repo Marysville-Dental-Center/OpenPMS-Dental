@@ -76,7 +76,7 @@ namespace OpenPmsDentalBusiness {
 			//Keep only the rows that are for overcharged pay plans and for production entries that pass the clinic and provider filters.
 			List<DataRow> listRows=result.AsEnumerable().Where(x => listPayPlanNumsInTable.Contains(x.Field<long>("PayPlanNum"))
 				&& CompareDecimal.IsGreaterThanZero(x.Field<double?>("amtOvercharged")??0)
-				&& (listClinicNums.IsNullOrEmpty() || listClinicNums.Contains(x.Field<long>("ClinicNum"))) 
+				&& (listClinicNums.IsNullOrEmpty() || Clinics.IsInClinics(x.Field<long>("ClinicNum"),listClinicNums)) 
 				&& (listProvNums.IsNullOrEmpty() || listProvNums.Contains(x.Field<long?>("ProvNum")??0)))
 				.OrderBy(x => x.Field<DateTime>("DatePayPlanStart")).ThenBy(x => x.Field<long>("PayPlanNum")).ToList();
 			if(listRows.Any()) {//Need to make sure we have rows before copying to data table, otherwise error occurs.

@@ -19,12 +19,14 @@ The bugs found with it are in [BUGS-REPORTS](BUGS-REPORTS.md); what the OpenPMS 
   and Referral Analysis. Procedures left out only a provider who is not in the database. The others counted everything already.
 - **Clinics:** the windows with a list of their own take the user's clinics (`Clinics.GetClinicsOfAll` where the report needs each clinic by name, as Production and Income, Net Production Detail and Monthly Production Goal do). Windows with the clinic box had it: "All" of the box
   has hidden clinics and what has no clinic. For a user who may choose nothing it is what has no clinic.
+- **No clinic** is 0, and in rows of earlier versions and imports also -1. A query asks with `Clinics.GetInClinics` or `GetAndInClinics`, a list in memory with `Clinics.IsInClinics`, and a report that adds up by clinic takes -1 as 0 (`ReportsComplex.SetNoClinic`). No
+  report writes its own condition. Until now "Unassigned", and "All" for a limited user, left these rows out. The same helper serves the lists with a clinic box, the deposits, the online payments and the recurring charges.
 - **A choice of some** is as before: only those. The rows without a provider can be had with "All" alone.
 - **A user without the permission for all providers** still has only their own provider, and is asked for one when they have none.
 - Treatment Finder, "All" billing types: a patient whose billing type is hidden or gone is in it too, as in Active Patients.
 
-Tests: `BPROCTests.ReportsOfAllDbTests` opens each window as a user who is not limited, one with two clinics and one without any, with four patients (own clinic, hidden clinic and hidden provider, neither, other clinic and deleted provider), and reads the rows of the report.
-`ProjectFileTests.ClinicBoxAllTests` holds the windows to it.
+Tests: `BPROCTests.ReportsOfAllDbTests` opens each window as a user who is not limited, one with two clinics and one without any, with four patients (own clinic, hidden clinic and hidden provider, neither, other clinic and deleted provider), and reads the rows of the report,
+once with 0 for no clinic and once with -1. `ProjectFileTests.ClinicBoxAllTests` holds the windows and the queries to it.
 
 ## Reports without a clinic box, and the graphs
 
@@ -36,6 +38,8 @@ A user who is limited to clinics gets what belongs to their clinics, hidden ones
 | The row itself | Capitation Utilization and Referral Analysis (the procedure), Finance Charges (the adjustment), PPO Write-offs (the claim line), Receivables Breakdown (each amount by its own row), Encounter File (the appointment), ERAs Automatically Processed (the claims; an ERA without a claim has none) |
 | The row itself, in Graphic Reports | Production, Income, Broken Appointments; New Patients by the patient's first completed procedure in the practice |
 
+- **Reports over rows that are chosen in a list** have every chosen row. The Confirmation List goes by the clinic of the appointment, the Recall List by that of the patient, and what is printed from them asks for no clinic again.
+- **An insurance plan that is not in the database any more:** Capitation Utilization, which is made for one carrier, and PPO Write-offs leave its procedures and claims out, as before. "All" speaks of providers and clinics.
 - **Not for a limited user:** Dental Sealant Measure and the accounts receivable graph, as both are one sum for the whole practice. The menu says so for the first; the graph is empty and has the reason above it. That graph also needs "Production and Income - View All Providers".
 - **For everybody, as before:** Procedure Codes, Referrals - Raw, Supply Usage, Raw Screening Data and Laser Labels of insurance companies have nothing that belongs to a clinic. User Query runs what is written.
 - **The queries** take the clinics as their last argument; without it they have no limit, as for the check before an upgrade (`PatientEmailRule.GetShared`). The graphs' figures in memory are read again for other clinics, as for another provider (`DashboardFilter.ListClinicNums`).

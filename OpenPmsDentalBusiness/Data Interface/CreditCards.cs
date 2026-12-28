@@ -379,7 +379,7 @@ namespace OpenPmsDentalBusiness{
 				+"WHERE cc.PayPlanNum=0 "//Keeps card from showing up in case they have a balance AND is setup for payment plan. 
 				+"AND CCSource NOT IN ("+POut.Int((int)CreditCardSource.XWeb)+","+POut.Int((int)CreditCardSource.XWebPortalLogin)+") ";//Not created from the Patient Portal
 			if(listClinicNums!=null && listClinicNums.Count>0) {
-				command+="AND cc.ClinicNum IN ("+string.Join(",",listClinicNums.Select(x => POut.Long(x)))+") ";
+				command+=Clinics.GetAndInClinics("cc.ClinicNum",listClinicNums);
 			}
 			if(DataConnection.DBtype==DatabaseType.MySql) {
 				command+="GROUP BY cc.CreditCardNum) ";
@@ -413,7 +413,7 @@ namespace OpenPmsDentalBusiness{
 				+"WHERE cc.PayPlanNum>0 "
 				+"AND CCSource NOT IN ("+POut.Int((int)CreditCardSource.XWeb)+","+POut.Int((int)CreditCardSource.XWebPortalLogin)+") ";//Not created from the Patient Portal
 			if(listClinicNums!=null && listClinicNums.Count>0) {
-				command+="AND cc.ClinicNum IN ("+string.Join(",",listClinicNums.Select(x => POut.Long(x)))+") ";
+				command+=Clinics.GetAndInClinics("cc.ClinicNum",listClinicNums);
 			}
 			if(DataConnection.DBtype==DatabaseType.MySql) {
 				command+="GROUP BY cc.CreditCardNum ";

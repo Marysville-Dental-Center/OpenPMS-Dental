@@ -20,7 +20,7 @@ namespace OpenPmsDentalBusiness {
 			}
 			string whereClin="";
 			if(hasClinicsEnabled && listClinicNums.Count > 0) {//Using clinics
-				whereClin+=" AND claimproc.ClinicNum IN("+string.Join(",",listClinicNums)+") ";
+				whereClin+=Clinics.GetAndInClinics("claimproc.ClinicNum",listClinicNums);
 			}
 			string query="SET @FromDate="+POut.Date(dateStart)+", @ToDate="+POut.Date(dateEnd)+";";
 			if(writeoffPayType==PPOWriteoffDateCalc.InsPayDate) {

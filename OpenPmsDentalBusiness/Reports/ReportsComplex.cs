@@ -33,6 +33,21 @@ namespace OpenPmsDentalBusiness {
 			return table;
 		}
 
+		///<summary>For a report that adds up by clinic: a clinic number below 0 in the columns becomes 0, no clinic, as earlier versions and imports stored -1 for it
+		///(Clinics.GetInClinics). Gives the same data back.</summary>
+		public static DataSet SetNoClinic(DataSet dataSet,string column) {
+			Meth.NoCheckMiddleTierRole();
+			for(int i=0;i<dataSet.Tables.Count;i++) {
+				DataTable table=dataSet.Tables[i];
+				for(int j=0;table.Columns.Contains(column) && j<table.Rows.Count;j++) {
+					if(PIn.Long(table.Rows[j][column].ToString())<0) {
+						table.Rows[j][column]=0;
+					}
+				}
+			}
+			return dataSet;
+		}
+
 		///<summary>Wrapper method to call the passed-in func in a seperate thread connected to the reporting server.
 		///This method should only be used for SELECT, with the exception DashboardAR. Using this for create/update/delete may cause duplicates.
 		///The return type of this function is whatever the return type of the method you passed in is.

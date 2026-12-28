@@ -31,14 +31,7 @@ namespace OpenPmsDentalBusiness {
 			//reports should no longer use the cache
 			bool hasClinicsEnabled=ReportsComplex.RunFuncOnReportServer(() => Prefs.HasClinicsEnabledNoCache);
 			if(hasClinicsEnabled && listClinicNums.Count>0) {//an empty list is no limit
-				whereClin+=" AND claimproc.ClinicNum IN(";
-				for(int i=0;i<listClinicNums.Count;i++) {
-					if(i>0) {
-						whereClin+=",";
-					}
-					whereClin+=POut.Long(listClinicNums[i]);
-				}
-				whereClin+=") ";
+				whereClin+=Clinics.GetAndInClinics("claimproc.ClinicNum",listClinicNums);
 			}
 			string whereClaimPayGroup="";
 			if(!hasAllClaimPayGroups && listClaimPayGroups.Count>0){
@@ -139,7 +132,7 @@ namespace OpenPmsDentalBusiness {
 			}
 			queryPat+="WHERE payment.PayDate BETWEEN "+POut.Date(dateFrom)+" AND "+POut.Date(dateTo)+" ";
 			if(hasClinicsEnabled && listClinicNums.Count>0) {
-				queryPat+="AND paysplit.ClinicNum IN("+string.Join(",",listClinicNums.Select(x => POut.Long(x)))+") ";
+				queryPat+=Clinics.GetAndInClinics("paysplit.ClinicNum",listClinicNums);
 			}
 			if(!hasAllProvs && listProvNums.Count>0) {
 				queryPat+="AND paysplit.ProvNum IN("+string.Join(",",listProvNums.Select(x => POut.Long(x)))+") ";

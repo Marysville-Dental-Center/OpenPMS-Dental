@@ -67,8 +67,7 @@ namespace OpenPmsDentalBusiness {
 		{
 			string whereClinics="";
 			if(hasClinicsEnabled && listClinicNums.Count>0) {
-				whereClinics=$@"
-						AND procedurelog.ClinicNum IN({string.Join(",",listClinicNums.Select(x => SOut.Long(x)))})";
+				whereClinics=Clinics.GetAndInClinics("procedurelog.ClinicNum",listClinicNums);
 			}
 			string query=$@"SELECT proc.PatNum, proc.ProcDate,CONCAT(patient.LName,', ',patient.FName) Patient,procedurecode.AbbrDesc,proc.Fee,
 				proc.Fee-proc.InsEst PatPortion,

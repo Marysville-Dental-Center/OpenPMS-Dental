@@ -86,7 +86,7 @@ namespace OpenPmsDentalBusiness{
 			string clinicFilter="";
 			string patNumFilter="";
 			if(!listClinicNums.IsNullOrEmpty()) {
-				clinicFilter=$"AND ClinicNum IN({string.Join(",",listClinicNums.Select(x => POut.Long(x)))})";
+				clinicFilter=Clinics.GetAndInClinics("ClinicNum",listClinicNums);
 			}
 			if(patNum>0) {
 				patNumFilter=$"AND PatNum={POut.Long(patNum)}";
@@ -111,7 +111,7 @@ namespace OpenPmsDentalBusiness{
 			string clinicFilter="";
 			string patNumFilter="";
 			if(!listClinicNums.IsNullOrEmpty()) {
-				clinicFilter=$"AND ClinicNum IN({string.Join(",",listClinicNums.Select(x => POut.Long(x)))})";
+				clinicFilter=Clinics.GetAndInClinics("ClinicNum",listClinicNums);
 			}
 			if(patNum>0) {
 				patNumFilter=$"AND PatNum={POut.Long(patNum)}";
@@ -146,7 +146,7 @@ namespace OpenPmsDentalBusiness{
 			string patNumFilter="";
 			string includeAckError="";
 			if(!listClinicNums.IsNullOrEmpty()) {
-				clinicFilter=$"AND ClinicNum IN({string.Join(",",listClinicNums.Select(x => POut.Long(x)))}) ";
+				clinicFilter=Clinics.GetAndInClinics("ClinicNum",listClinicNums);
 			}
 			if(patNum>0) {
 				patNumFilter=$"AND PatNum={POut.Long(patNum)} ";

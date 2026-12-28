@@ -65,7 +65,7 @@ namespace OpenPmsDentalBusiness {
 				query+=" AND procmultivisit.ProcMultiVisitNum IS NULL";
 			}
 			if(listClinicNums.Count>0) {
-				query+=" AND procedurelog.ClinicNum IN ("+string.Join(",",listClinicNums)+")";
+				query+=Clinics.GetAndInClinics("procedurelog.ClinicNum",listClinicNums);
 			}
 			query+=@" GROUP BY procedurelog.ProcNum";
 			query+=" ORDER BY patient.LName,patient.FName,patient.PatNum,procedurelog.ProcDate";

@@ -112,7 +112,7 @@ namespace OpenPmsDentalBusiness {
 			command+="AND statement.DateSent<"+POut.Date(dateTo.AddDays(1))+" ";//less than midnight tonight
 			//}
 			if(listClinicNums.Count>0) {
-				command+="AND patient.ClinicNum IN ("+string.Join(",",listClinicNums)+") ";
+				command+=Clinics.GetAndInClinics("patient.ClinicNum",listClinicNums);
 			}
 			command+="GROUP BY guar.BalTotal,patient.BillingType,patient.FName,guar.InsEst,statement.IsSent,"
 				+"patient.LName,patient.MiddleI,statement.Mode_,guar.PayPlanDue,patient.Preferred,"

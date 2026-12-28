@@ -285,7 +285,7 @@ namespace OpenPmsDentalBusiness {
 			}
 			string whereClin="";
 			if(!hasAllClinics && listClinicNums.Count>0) {
-				whereClin="AND procedurelog.ClinicNum IN ("+string.Join(",",listClinicNums)+") ";
+				whereClin=Clinics.GetAndInClinics("procedurelog.ClinicNum",listClinicNums);
 			}
 			string command="SELECT "
 				+"procedurelog.ProcDate,procedurelog.ClinicNum,"
@@ -317,8 +317,8 @@ namespace OpenPmsDentalBusiness {
 				whereProcProv="AND procedurelog.ProvNum IN ("+String.Join(",",listProvNums)+") ";
 			}
 			if(!hasAllClinics && listClinicNums.Count>0) {
-				whereClin="AND adjustment.ClinicNum IN ("+String.Join(",",listClinicNums)+") ";
-				whereProcClin="AND procedurelog.ClinicNum IN ("+String.Join(",",listClinicNums)+") ";
+				whereClin=Clinics.GetAndInClinics("adjustment.ClinicNum",listClinicNums);
+				whereProcClin=Clinics.GetAndInClinics("procedurelog.ClinicNum",listClinicNums);
 			}
 			command="SELECT "
 				+"U.AdjDate,"
@@ -362,7 +362,7 @@ namespace OpenPmsDentalBusiness {
 				whereProv="AND claimproc.ProvNum IN ("+string.Join(",",listProvNums)+") ";
 			}
 			if(!hasAllClinics && listClinicNums.Count>0) {
-				whereClin="AND claimproc.ClinicNum IN ("+string.Join(",",listClinicNums)+") ";
+				whereClin=Clinics.GetAndInClinics("claimproc.ClinicNum",listClinicNums);
 			}			
 			if(writeoffPayType==PPOWriteoffDateCalc.InsPayDate) {
 				command="SELECT "
@@ -422,7 +422,7 @@ namespace OpenPmsDentalBusiness {
 				whereProv="AND procedurelog.ProvNum IN ("+string.Join(",",listProvNums)+") ";
 			}
 			if(!hasAllClinics && listClinicNums.Count>0) {
-				whereClin="AND procedurelog.ClinicNum IN ("+string.Join(",",listClinicNums)+") ";
+				whereClin=Clinics.GetAndInClinics("procedurelog.ClinicNum",listClinicNums);
 			}
 			command= "SELECT "+DbHelper.DtimeToDate("t.AptDateTime")+" SchedDate,SUM(t.Fee-t.WriteoffEstimate) Amount,ClinicNum "
 				+"FROM (SELECT appointment.AptDateTime,IFNULL(procedurelog.ProcFee*(procedurelog.UnitQty+procedurelog.BaseUnits),0) Fee,appointment.ClinicNum,";
@@ -468,7 +468,7 @@ namespace OpenPmsDentalBusiness {
 				whereProv="AND S.ProvNum IN ("+string.Join(",",listProvNums)+") ";
 			}
 			if(!hasAllClinics && listClinicNums.Count>0) {
-				whereClin="AND COALESCE(COALESCE(S.ClinicNum,operatory.ClinicNum),0) IN ("+string.Join(",",listClinicNums)+") ";
+				whereClin=Clinics.GetAndInClinics("COALESCE(COALESCE(S.ClinicNum,operatory.ClinicNum),0)",listClinicNums);
 			}
 			//Fetch all schedules for the month and associated information (clinic from operatory, HourlyProdGoalAmt from provider)
 			command="SELECT S.SchedDate, S.StartTime, S.StopTime, COALESCE(COALESCE(S.ClinicNum,operatory.ClinicNum),0) AS ClinicNum, S.ProvProdGoal, S.ProvNum FROM "
@@ -498,7 +498,7 @@ namespace OpenPmsDentalBusiness {
 				whereProv="AND claimproc.ProvNum IN ("+string.Join(",",listProvNums)+") ";
 			}
 			if(!hasAllClinics && listClinicNums.Count>0) {
-				whereClin="AND claimproc.ClinicNum IN ("+string.Join(",",listClinicNums)+") ";
+				whereClin=Clinics.GetAndInClinics("claimproc.ClinicNum",listClinicNums);
 			}			
 			if(writeoffPayType==PPOWriteoffDateCalc.ClaimPayDate) {
 				//Insurance WriteOff Adjustments----------------------------------------------------------------------------
@@ -529,7 +529,7 @@ namespace OpenPmsDentalBusiness {
 			dataSet.Tables.Add(tableWriteOffAdjustments);
 			dataSet.Tables.Add(tableSched);
 			dataSet.Tables.Add(tableProdGoal);
-			return dataSet;
+			return ReportsComplex.SetNoClinic(dataSet,"ClinicNum");
 		}
 	}
 

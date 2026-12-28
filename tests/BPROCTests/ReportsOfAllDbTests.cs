@@ -31,6 +31,7 @@ namespace BPROCTests {
 		private readonly Dictionary<string,long> _dictProvNums=new Dictionary<string,long>();
 		private readonly Dictionary<string,long> _dictClinicNums=new Dictionary<string,long>();
 		private readonly Dictionary<string,Procedure> _dictProcedures=new Dictionary<string,Procedure>();
+		private readonly List<string> _listUpdatesNone=new List<string>();
 
 		private static string Unique(string text) {
 			return text+Guid.NewGuid().ToString("N").Substring(0,8);
@@ -88,9 +89,19 @@ namespace BPROCTests {
 			Prefs.UpdateBool(PrefName.EasyNoClinics,!_isClinicsOnWas);
 		}
 
+		///<summary>The rows without a clinic get this number: 0, or -1 as rows of earlier versions and imports have it.</summary>
+		private void SetNoClinic(int clinicNum) {
+			foreach(string update in _listUpdatesNone) {
+				DataCore.NonQ(string.Format(update,clinicNum));
+			}
+		}
+
 		///<summary>Sets the provider and the clinic of a row to those of the patient: the helpers put the practice's own provider where they get none.</summary>
 		private void Set(string table,string columnKey,long key,string name,string columnProv="ProvNum") {
 			DataCore.NonQ("UPDATE "+table+" SET "+columnProv+"="+POut.Long(_dictProvNums[name])+",ClinicNum="+POut.Long(_dictClinicNums[name])+" WHERE "+columnKey+"="+POut.Long(key));
+			if(name=="Non") {
+				_listUpdatesNone.Add("UPDATE "+table+" SET ClinicNum={0} WHERE "+columnKey+"="+POut.Long(key));
+			}
 		}
 
 		///<summary>Opens the report's window as each user, chooses "All" for both and presses OK. Returns the rows with these patients.</summary>
@@ -138,8 +149,19 @@ namespace BPROCTests {
 		}
 
 		///<summary>The report shows everybody to a user who is not limited, and to a limited one their clinics and what has none; the row without a provider or a clinic says "Unassigned"
-		///that often.</summary>
+		///that often. The same with -1 for no clinic, as rows of earlier versions have it.</summary>
 		private void Check(int countUnassigned,Func<Form> funcNew,string load,Action<Form>? actionChoose=null,string ok="butOK_Click") {
+			CheckRows(countUnassigned,funcNew,load,actionChoose,ok);
+			SetNoClinic(-1);
+			try {
+				CheckRows(countUnassigned,funcNew,load,actionChoose,ok);
+			}
+			finally {
+				SetNoClinic(0);
+			}
+		}
+
+		private void CheckRows(int countUnassigned,Func<Form> funcNew,string load,Action<Form>? actionChoose,string ok) {
 			List<string> listRows=GetRows(_userodWas,funcNew,load,actionChoose,ok);
 			Assert.AreEqual(ALL,GetNames(listRows),string.Join("; ",listRows.Take(20)));
 			foreach(string row in listRows.Where(x => x.Contains(_lName) && x.Contains("Non"))) {
@@ -283,6 +305,17 @@ namespace BPROCTests {
 		}
 
 		private void CheckGrid(int countUnassigned,Func<Form> funcNew,string load,Func<object,long> funcPatNum,Action<Form>? actionChoose=null) {
+			CheckGridRows(countUnassigned,funcNew,load,funcPatNum,actionChoose);
+			SetNoClinic(-1);
+			try {
+				CheckGridRows(countUnassigned,funcNew,load,funcPatNum,actionChoose);
+			}
+			finally {
+				SetNoClinic(0);
+			}
+		}
+
+		private void CheckGridRows(int countUnassigned,Func<Form> funcNew,string load,Func<object,long> funcPatNum,Action<Form>? actionChoose) {
 			Assert.AreEqual((ALL,countUnassigned),GetGrid(_userodWas,funcNew,load,funcPatNum,actionChoose));
 			Assert.AreEqual((LIMITED,countUnassigned),GetGrid(_userodLimited,funcNew,load,funcPatNum,actionChoose),"limited");
 			Assert.AreEqual((LIMITED_NONE,countUnassigned),GetGrid(_userodLimitedNone,funcNew,load,funcPatNum,actionChoose),"limited, without a clinic");

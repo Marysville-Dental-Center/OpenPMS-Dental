@@ -777,13 +777,27 @@ namespace OpenPmsDentalBusiness{
 			return GetClinicNumsOfAll(userod);
 		}
 
-		///<summary>A condition of a query for the clinics of GetClinicNumsLimit or GetClinicNumsOfAll, with AND before it. Empty when there is no limit.</summary>
+		///<summary>A condition of a query for the clinics of GetClinicNumsLimit or GetClinicNumsOfAll, with AND before it (GetInClinics). Empty when there is no limit.</summary>
 		public static string GetAndInClinics(string column,List<long> listClinicNums) {
 			Meth.NoCheckMiddleTierRole();
 			if(listClinicNums==null || listClinicNums.Count==0) {
 				return "";
 			}
-			return " AND "+column+" IN("+string.Join(",",listClinicNums.Select(x => POut.Long(x)))+") ";
+			return " AND "+GetInClinics(column,listClinicNums)+" ";
+		}
+
+		///<summary>A condition of a query for these clinics. With 0 in the list (rows without a clinic) also those whose number is below 0: earlier versions and imports stored -1
+		///for no clinic. The list must not be empty.</summary>
+		public static string GetInClinics(string column,List<long> listClinicNums) {
+			Meth.NoCheckMiddleTierRole();
+			string inClinics=column+" IN("+string.Join(",",listClinicNums.Select(x => POut.Long(x)))+")";
+			return listClinicNums.Contains(0) ? "("+inClinics+" OR "+column+"<0)" : inClinics;
+		}
+
+		///<summary>Whether a row's clinic is in the list, as GetInClinics says it for a query: a number below 0 is no clinic, as 0 is.</summary>
+		public static bool IsInClinics(long clinicNum,List<long> listClinicNums) {
+			Meth.NoCheckMiddleTierRole();
+			return listClinicNums.Contains(Math.Max(clinicNum,0));
 		}
 
 		///<summary>Returns a list of clinics the curUser has permission to access, including hidden. If the user is not restricted, the list will contain all of the clinics.</summary>

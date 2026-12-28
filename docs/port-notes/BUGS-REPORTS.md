@@ -46,6 +46,10 @@
 | 40 Referred Procedure Tracking: with two referrals of one day a double click could open the other one | One order for both readings | `Procedures.GetReferred`, `RefAttaches.RefreshForReferralProcTrack` | `ReportsOfAllDbTests.ClinicLimit_ReferredProcedures_...` |
 | 41 EHR Patient Export left out patients without a primary provider | They are listed | `Patients.GetExportList` | the same |
 | 42 Laser Labels, "All Providers": only patients of the providers in the list | Everybody | `FormRpLaserLabels` | `ReportsOfAllDbTests.ClinicLimit_LaserLabels_...` |
+| 43 Rows with -1 for no clinic, as earlier versions and imports have them, were left out of "Unassigned" and of "All" for a user who is limited to clinics | They have no clinic, as those with 0 | `Clinics.GetInClinics`, `IsInClinics`, `ReportsComplex.SetNoClinic`; every report and list with a choice of clinics | `ReportsOfAllDbTests` (each report with 0 and with -1), `ClinicsOfAllTests` |
+| 44 Capitation Utilization had no order | By day, then as entered | `RpCapitation` | |
+| 45 The Eligibility File (Arizona Primary Care) ended with an error for every patient: it read the effective date from the plan, which has none | It reads it from the subscriber's insurance | `FormRpArizonaPrimaryCareEligibility` | `ReportsOfAllDbTests.ClinicLimit_EligibilityFile_...` |
+| 46 Production by Procedure left out codes whose category is not in the database any more, and the Procedures report had them | They are listed, category "Unassigned" | `RpProcSheet.GetGroupedQuery` | `ReportsOfAllDbTests.ProductionByProcedure_...` |
 
 The tests are in `tests/BPROCTests/ReportBugsDbTests`, where no other file is named.
 
