@@ -1273,6 +1273,8 @@ An old database can hold an empty date in another form than Open PMS writes toda
 
 ([port note](../port-notes/BUGS-TASKS.md))
 
+- A finished task about an appointment says "Done:" with its date in the task list and in the reminders of the Appointments module, and one whose appointment was deleted says "(appointment deleted)". The tab for the patient's tasks shows the
+  patient's name in each row; it began with a dash.
 - Changing a task's description marks it unread and pops up for the people who follow it, as a new note does. The short description does not.
 - A read-only task can be marked done only by its author, by the person whose inbox it is in, or with Edit Read Only Tasks: also in the Chart and in the reminders of the Appointments module.
 - When saving a task is refused because someone else changed it, nobody's unread marks are lost any more, and a change someone else made to its priority, category, short description or reminder is no longer

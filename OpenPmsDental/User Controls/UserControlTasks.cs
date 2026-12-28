@@ -1117,23 +1117,8 @@ namespace OpenPmsDental {
 						dateStr+=" - ";
 					}
 				}
-				objDesc="";
-				if(_listTasks[i].TaskStatus==TaskStatusEnum.Done){
-					objDesc=Lan.g(this,"Done:")+_listTasks[i].DateTimeFinished.ToShortDateString()+" - ";
-				}
-				if(_listTasks[i].ObjectType==TaskObjectType.Patient){// && _listTasks[i].DescriptOverride=="") {
-					if(_listTasks[i].KeyNum!=0) {
-						objDesc+=_listTasks[i].PatientName+" - ";
-					}
-				}
-				else if(_listTasks[i].ObjectType==TaskObjectType.Appointment) {
-					if(_listTasks[i].KeyNum!=0) {
-						dictApptObjDescripts.TryGetValue(_listTasks[i].KeyNum,out objDesc);
-					}
-				}
-				if(!_listTasks[i].Descript.StartsWith("==") && _listTasks[i].UserNum!=0) {
-					objDesc+=Userods.GetName(_listTasks[i].UserNum)+" - ";
-				}
+				dictApptObjDescripts.TryGetValue(_listTasks[i].KeyNum,out string textAppointment);
+				objDesc=TaskAboutText.GetBefore(_listTasks[i],_listTasks[i].PatientName,textAppointment,Userods.GetName(_listTasks[i].UserNum));
 				notes="";
 				List<TaskNote> listTaskNotes=_listTaskNotes.FindAll(x => x.TaskNum==_listTasks[i].TaskNum);
 				if(!_listTaskNumsExpanded.Contains(_listTasks[i].TaskNum) && listTaskNotes.Count>1) {

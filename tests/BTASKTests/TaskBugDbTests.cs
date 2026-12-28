@@ -253,6 +253,24 @@ namespace BTASKTests {
 			AssertObjectLog(TaskObjectType.Appointment,aptNum,TaskObjectType.Patient,patNum,"appointment for (appointment deleted)","patient #"+patNum,patNum);
 		}
 
+		///<summary>READS-TASKS, TB2: what a task about an appointment says of it. An appointment without its patient was left out, as one that is gone.</summary>
+		[TestMethod]
+		public void AnAppointmentsText_AlsoWithoutItsPatient_AndUnscheduled() {
+			long patNum=PatientT.CreatePatient(suffix:"LogD",lName:"Samplelog",fName:"Jane").PatNum;
+			DateTime dateTimeAppt=new DateTime(2026,5,6,9,30,0);
+			long aptNum=AppointmentT.CreateAppointment(patNum,dateTimeAppt,0,0,procDescript:"Exam").AptNum;
+			long aptNumUnscheduled=AppointmentT.CreateAppointment(patNum,dateTimeAppt,0,0,aptStatus:ApptStatus.UnschedList,procDescript:"Crown").AptNum;
+			long aptNumOrphan=AppointmentT.CreateAppointment(patNum,dateTimeAppt,0,0,procDescript:"Exam").AptNum;
+			DataCore.NonQ("UPDATE appointment SET Note='' WHERE PatNum="+patNum);
+			DataCore.NonQ("UPDATE appointment SET PatNum=0 WHERE AptNum="+aptNumOrphan);
+			SerializableDictionary<long,string> dictTexts=Tasks.GetApptObjDescripts(new List<long> { aptNum,aptNumUnscheduled,aptNumOrphan,aptNumOrphan+1000 });
+			Assert.AreEqual(3,dictTexts.Count);
+			string name=Patients.GetNameLF(patNum);
+			Assert.AreEqual(name+" "+dateTimeAppt+" Exam ",dictTexts[aptNum]);
+			Assert.AreEqual(name+" Unscheduled Crown ",dictTexts[aptNumUnscheduled]);
+			Assert.AreEqual("(patient deleted) "+dateTimeAppt+" Exam ",dictTexts[aptNumOrphan]);
+		}
+
 		///<summary>Saves a task whose patient or appointment changed, as Edit Task does, and checks the row and the one line of the Audit Trail.</summary>
 		private void AssertObjectLog(TaskObjectType objectTypeOld,long keyNumOld,TaskObjectType objectType,long keyNum,string from,string to,long patNumLog) {
 			Task taskOld=NewTask(_taskListNum,x => { x.ObjectType=objectTypeOld; x.KeyNum=keyNumOld; });

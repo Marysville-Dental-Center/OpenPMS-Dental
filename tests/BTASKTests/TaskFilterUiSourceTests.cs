@@ -39,6 +39,15 @@ namespace BTASKTests {
 			return code.Substring(start,end-start);
 		}
 
+		///<summary>READS-TASKS, TB2: the task list and the reminders of the Appointments module say what a task is about with the same words (TaskAboutText, whose words TaskViewReadsTests holds).</summary>
+		[TestMethod]
+		public void TaskListAndReminders_TakeTheWordsFromOnePlace() {
+			foreach(string code in new[] { ReadRepoFile("OpenPmsDental","User Controls","UserControlTasks.cs"),ReadRepoFile("OpenPmsDental","Main Modules","ControlAppt.cs") }) {
+				StringAssert.Contains(code,"objDesc=TaskAboutText.GetBefore(");
+				Assert.IsFalse(code.Contains("\"Done:\""),"No second place for the words.");
+			}
+		}
+
 		[TestMethod]
 		public void SpecificPatient_IsShown() {
 			string code=GetFrmCode();

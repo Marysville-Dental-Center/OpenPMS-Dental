@@ -661,7 +661,7 @@ namespace OpenPmsDentalBusiness{
 			return listTasks;
 		}
 
-		///<summary>Gets a string using the aptNum as the key. String consits of patient name and some appointment information.</summary>
+		///<summary>What a task about each appointment says of it (TaskAboutText.GetAppointment), by AptNum. An appointment that is gone is not there.</summary>
 		public static SerializableDictionary<long,string> GetApptObjDescripts(List<long> listPatApts){
 			if(listPatApts.Count==0) {
 				return new SerializableDictionary<long,string>();
@@ -672,7 +672,7 @@ namespace OpenPmsDentalBusiness{
 			string command=@"SELECT patient.LName,patient.FName,patient.Preferred,patient.MiddleI,appointment.AptNum,appointment.AptDateTime,
 				appointment.ProcDescript,appointment.Note,appointment.AptStatus 
 				FROM appointment 
-				INNER JOIN patient ON patient.PatNum=appointment.PatNum 
+				LEFT JOIN patient ON patient.PatNum=appointment.PatNum 
 				WHERE appointment.AptNum IN ("+string.Join(",",listPatApts)+")";
 			DataTable table= Db.GetTable(command);
 			SerializableDictionary<long,string> dictTaskString=new SerializableDictionary<long, string>();
@@ -682,13 +682,10 @@ namespace OpenPmsDentalBusiness{
 				Appointment appointment=new Appointment();
 				appointment.AptNum=PIn.Long(table.Rows[i]["AptNum"].ToString());
 				appointment.AptDateTime=PIn.DateT(table.Rows[i]["AptDateTime"].ToString());
-				string dateTimeStr=appointment.AptDateTime.ToString();
-				if(PIn.Enum<ApptStatus>(table.Rows[i]["AptStatus"].ToString())==ApptStatus.UnschedList) {
-					dateTimeStr=Lans.g("Tasks","Unscheduled");
-				}
 				appointment.ProcDescript=PIn.String(table.Rows[i]["ProcDescript"].ToString());
 				appointment.Note=PIn.String(table.Rows[i]["Note"].ToString());
-				dictTaskString.Add(appointment.AptNum,patName+" "+dateTimeStr+" "+appointment.ProcDescript+" "+appointment.Note+" - ");
+				dictTaskString.Add(appointment.AptNum,TaskAboutText.GetAppointment(patName,appointment.AptDateTime,PIn.Enum<ApptStatus>(table.Rows[i]["AptStatus"].ToString()),appointment.ProcDescript,
+					appointment.Note));
 			}
 			return dictTaskString;
 		}
@@ -862,10 +859,13 @@ namespace OpenPmsDentalBusiness{
 			string command="SELECT task.*, "
 				+"(SELECT COUNT(*) FROM taskunread WHERE task.TaskNum=taskunread.TaskNum "
 				+"AND taskunread.UserNum="+POut.Long(Security.CurUser.UserNum)+") AS IsUnread, "
-				+"tasklist.Descript AS ParentDesc "
+				+"tasklist.Descript AS ParentDesc, "
+				+"patient.LName,patient.FName,patient.Preferred "
 				+"FROM task "
-				+"LEFT JOIN tasklist ON task.TaskListNum=tasklist.TaskListNum ";
-			command+=BuildFilterJoins(hasPatientJoinAlready:false,listClinicNumsFilter,listDefNumsRegionFilter);
+				+"LEFT JOIN tasklist ON task.TaskListNum=tasklist.TaskListNum "
+				+"LEFT JOIN patient ON task.KeyNum=patient.PatNum "
+				+"AND task.ObjectType="+POut.Int((int)TaskObjectType.Patient)+" ";
+			command+=BuildFilterJoins(hasPatientJoinAlready:true,listClinicNumsFilter,listDefNumsRegionFilter);
 			command+="WHERE task.ObjectType="+POut.Int((int)TaskObjectType.Patient)+" "
 				+"AND task.KeyNum="+POut.Long(patNum)+" "
 				+"AND TaskStatus!="+POut.Int((int)TaskStatusEnum.Done)+" ";

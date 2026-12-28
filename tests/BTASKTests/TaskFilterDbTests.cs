@@ -192,6 +192,16 @@ namespace BTASKTests {
 				Tasks.RefreshPatientTickets(TaskFilterDb.PatC.PatNum,userNum,L(),L(U)).Select(x => x.TaskNum).ToList(),"Clinic C has no region.");
 		}
 
+		///<summary>READS-TASKS, TB3: the tab for the patient's tasks showed a dash in place of the name.</summary>
+		[TestMethod]
+		public void PatientTickets_HaveThePatientsName() {
+			foreach(List<long> listClinicNums in new[] { null,L(U) }) {
+				Task task=Tasks.RefreshPatientTickets(TaskFilterDb.Pat0.PatNum,TaskFilterDb.UserAll.UserNum,listClinicNums,listClinicNums==null ? null : L()).Single(x => x.TaskNum==TaskFilterDb.TaskPat0);
+				StringAssert.StartsWith(task.PatientName,TaskFilterDb.Pat0.LName+", ");
+				StringAssert.StartsWith(TaskAboutText.GetBefore(task,task.PatientName,null,""),task.PatientName+" - ");
+			}
+		}
+
 		[TestMethod]
 		public void SpecificPatient_ShowsTasksOfThePatientAndOfItsAppointments() {
 			AssertShown(L(TaskFilterDb.TaskPatA,TaskFilterDb.TaskAptPatANoClinic),GetShown(L(),L(),TaskFilterDb.PatA),"Patient A, all clinics.");

@@ -88,8 +88,21 @@ namespace OpenPmsDentalBusiness.Api.TasksArea {
 				new ApiRowColumn("Description",ApiRowKind.Text,BOTH),
 			},get:ApiOperations.GetTaskAttachment,create:ApiOperations.CreateTaskAttachment,update:ApiOperations.UpdateTaskAttachment,delete:ApiOperations.DeleteTaskAttachment);
 
+		///<summary>A list as getTaskListTree has it.</summary>
+		public static ApiRowTable TaskListOfTree { get; }=new ApiRowTable(typeof(TaskList),"tasklist","/tasklists","TaskListNum",TaskList.Columns.Where(x => x.Name!="FromNum").ToArray(),
+			notServed:new Dictionary<string,string> { ["FromNum"]="whence a dated list was copied: no window that chooses a list shows it" });
+
+		///<summary>An older version of a task, in getTaskEdit. Never saved.</summary>
+		public static ApiRowTable TaskHist { get; }=new ApiRowTable(typeof(TaskHist),"taskhist","/taskhists","TaskHistNum",new[] {
+				new ApiRowColumn("TaskHistNum",ApiRowKind.Key,ApiRowUse.None),
+				new ApiRowColumn("UserNumHist",ApiRowKind.Key,ApiRowUse.None,isNullable:true),
+				new ApiRowColumn("DateTStamp",ApiRowKind.DateTime,ApiRowUse.None,isNullable:true),
+				new ApiRowColumn("IsNoteChange",ApiRowKind.YesNo,ApiRowUse.None),
+			}.Concat(Task.Columns.Select(x => new ApiRowColumn(x.Name,x.Kind,ApiRowUse.None,x.IsNullable,x.ApiRowEnum))).ToArray(),
+			notServed:Task.NotServed);
+
 		public static ApiRowTable Get<T>() where T:TableBase {
-			return new[] { Commlog,Task,TaskList,TaskNote,TaskAttachment }.First(x => x.TypeRow==typeof(T));
+			return new[] { Commlog,Task,TaskList,TaskNote,TaskAttachment,TaskHist }.First(x => x.TypeRow==typeof(T));
 		}
 
 		///<summary>The specification names the members of these enums as the program does.</summary>

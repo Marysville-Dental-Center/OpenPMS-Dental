@@ -251,7 +251,7 @@ The verdicts: **BUG** the program is wrong; **OWNER** a choice for the owner, wi
 
 # Part 4. The program's own bugs
 
-All are in code that the move replaces. They are fixed with it, each with its test; TB9 is fixed already.
+All are in code that the move replaces. They are fixed with it, each with its test. TB9 is fixed already, and so are TB2 and TB3, for the code of today too: the words came to one place with piece B1.
 
 | | Bug | Place |
 |---|---|---|

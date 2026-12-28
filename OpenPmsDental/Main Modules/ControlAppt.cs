@@ -3345,30 +3345,18 @@ namespace OpenPmsDental {
 			else if(taskReminder.DateTimeEntry.Year>1880) {
 				dateStr+=taskReminder.DateTimeEntry.ToShortDateString()+" "+taskReminder.DateTimeEntry.ToShortTimeString()+" - ";
 			}
-			string objDesc="";
-			if(taskReminder.TaskStatus==TaskStatusEnum.Done){
-				objDesc=Lan.g(this,"Done:")+taskReminder.DateTimeFinished.ToShortDateString()+" - ";
+			string patientName="";
+			string textAppointment="";
+			if(taskReminder.ObjectType==TaskObjectType.Patient && taskReminder.KeyNum!=0) {
+				patientName=Patients.GetPat(taskReminder.KeyNum)?.GetNameLF()??"";
 			}
-			if(taskReminder.ObjectType==TaskObjectType.Patient) {
-				if(taskReminder.KeyNum!=0) {
-					objDesc+=(Patients.GetPat(taskReminder.KeyNum)?.GetNameLF()??Lan.g(this,"(patient deleted)"))+" - ";
+			else if(taskReminder.ObjectType==TaskObjectType.Appointment && taskReminder.KeyNum!=0) {
+				Appointment appointment=Appointments.GetOneApt(taskReminder.KeyNum);
+				if(appointment!=null) {
+					textAppointment=TaskAboutText.GetAppointment(Patients.GetPat(appointment.PatNum)?.GetNameLF()??"",appointment.AptDateTime,appointment.AptStatus,appointment.ProcDescript,appointment.Note);
 				}
 			}
-			else if(taskReminder.ObjectType==TaskObjectType.Appointment) {
-				if(taskReminder.KeyNum!=0) {
-					Appointment appointment=Appointments.GetOneApt(taskReminder.KeyNum);
-					if(appointment!=null) {
-						objDesc=(Patients.GetPat(appointment.PatNum)?.GetNameLF()??Lan.g(this,"(patient deleted)"))//this is going to stay. Still not optimized, but here at HQ, we don't use it.
-							+"  "+appointment.AptDateTime.ToString()
-							+"  "+appointment.ProcDescript
-							+"  "+appointment.Note
-							+" - ";
-					}
-				}
-			}
-			if(!taskReminder.Descript.StartsWith("==") && taskReminder.UserNum!=0) {
-				objDesc+=Userods.GetName(taskReminder.UserNum)+" - ";
-			}
+			string objDesc=TaskAboutText.GetBefore(taskReminder,patientName,textAppointment,Userods.GetName(taskReminder.UserNum));
 			if(PrefC.GetBool(PrefName.TasksNewTrackedByUser)) {//The new way
 				if(taskReminder.TaskStatus==TaskStatusEnum.Done) {
 					row.Cells.Add("1");
