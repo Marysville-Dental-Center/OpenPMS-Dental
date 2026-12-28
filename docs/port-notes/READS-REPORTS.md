@@ -10,6 +10,43 @@ FRM is `Forms/FormReportsMore.cs`, FR `Forms Reports/`, RP `OpenPmsDentalBusines
 **In short.** The specification has one report (`getAgingReport`, with fewer choices than the window) and the report of the ERAs. The program has 62 in its menu, 3 in accounting and 10 sources of graphs. They look different, and yet each is the same thing: **a few choices, one to four tables with typed columns, a table cut into groups by one column, and sums.** The program's own printing already knows only this form (RC).
 So one operation, **`runReport`**, is enough, with a catalogue that says for each report its choices, its tables and their columns. A new report is then an entry in the catalogue, not an operation. The program keeps layout, printing and export.
 
+## Published since
+
+The parts below say what was needed when both were compared. This is what the specification says since (main at `72da178`, 2026-12-27), compared with them; where the two differ, this section holds.
+
+**The form is there:** `listReportDefinitions`, `runReport`, `getReportRun`, `listReportRunRows` and `cancelReportRun`, with three definitions: Payments, Aging of A/R and Outstanding Insurance Claims. Their choices, columns, orders and sums were held against the three windows and agree. The other reports of sections 8 to 12 come as entries, and each is compared when it is written.
+
+| | In the specification | What the program takes from it, or does |
+|---|---|---|
+| Section 4, a run | `/reportruns/{RunId}`: a text by chance, not a number. A run that nobody asks about for two minutes is ended | asks again while its window is open |
+| Section 4, what is kept | 30 minutes after it was last asked for, at most two hours; those not asked for the longest go first when there is too much | `run_gone`: runs the report again |
+| Section 4, many at once | `Queued`; `429` `too_many_runs`, never below 12 for one user | a page of graphs may start ten |
+| Section 3, sums over several tables | `Totals`, with their kind | adds up nothing itself |
+| Section 3, a hidden birth date | `IsMasked` at the column | shows the column as masked |
+| Section 5, who may run it | all of the definition's `Permissions`. `Reports` only where the definition names it, and then for one of its `Entries` in the menu | the same rule in the menu |
+| Section 5, one window with several entries | an entry's `Only` says what may be chosen with it alone | below |
+| Section 5, the Audit Trail | `IsLogged`: one line for each run, none with `PatNums` | writes no line itself for a report by the form |
+| Kinds, choices and cuts that are new | a client must accept what it does not know | leaves such an option out |
+
+**The entries of Production and Income,** as the window has them (FRM `OpenReportHelper`, FR `FormRpProdInc`). Five of them run at once and close; only More Options lets the user choose:
+
+| Entry | `View` | Days |
+|---|---|---|
+| `ODToday` | daily | today |
+| `ODYesterday` | daily | the day before; **on a Monday the Friday before** |
+| `ODThisMonth` | monthly | the whole month, to its last day |
+| `ODLastMonth` | monthly | the whole month before |
+| `ODThisYear` | annual | January 1 to December 31 |
+
+The defaults of the window that go with them:
+
+- **Providers:** all; for a user without `ReportProdIncAllProviders` their own and those of the same name, without those that are hidden in reports.
+- **Clinics are no fixed choice:** the clinic that the program is on, or "All" when it is on none. So with such an entry alone one clinic of the user's is allowed as well as all of them.
+- **From preferences:** write-offs by (`ReportsPPOwriteoffDefaultToProcDate`), the clinic of each row (`ReportPandIhasClinicInfo`, daily only) and the breakdown by clinic (`ReportPandIhasClinicBreakdown`; daily only together with the clinic of each row).
+- **Unearned money** is included.
+
+**The lines of the Audit Trail.** Today each report that is opened from the menu writes one, when its window closes; a report that is opened from another window writes none (Outstanding Insurance Claims and Procedures Not Billed from Insurance Claims, Unfinalized Payments in the menu bar). The raw ones write a line of `UserQuery` with each run, also from the recall and confirmation lists, but without a word of what was asked. For the graphs none is written. A work list is read again with each filter and each Refresh, so one line for each run would be many in place of one.
+
 # Part 1. What all of them have in common
 
 ## 1. What a report is today
@@ -99,7 +136,7 @@ Where the practice has a copy of the database, all reports read there; the servi
 
 Three rules, those of today's windows. The service checks them for each run:
 
-- **The report:** `Reports` for this very entry of the menu (`GroupPermissions` with the entry's number). For production and income also `ReportProdInc`. The raw ones ask for `UserQuery` in the menu; the name stays for them.
+- **The report:** `Reports` for this very entry of the menu (`GroupPermissions` with the entry's number). `ReportProdInc` is out of use and asked nowhere. The raw ones ask for `UserQuery` in the menu; the name stays for them.
 - **Providers:** without `ReportDailyAllProviders` (Adjustments, Payments, Procedures, Production by Procedure, Write-offs) or `ReportProdIncAllProviders` (production and income, payroll, goal) only the user's own provider; for production and income also those of the same name. `ProvNums` left out means these, another one is 403, and a user without a provider has no such report.
   For everybody else it means every provider, also those that are hidden or hidden in reports, though the window's list does not show them; and production and income has "Unearned" as a provider of its own.
 - **Clinics:** `ClinicNums` left out is "All". For a user who is limited to clinics that is their clinics, hidden ones too, and what has no clinic (owner, 2026-12-27), in every report by one function. `Used.ClinicNums` says what was taken, for the title. In about half of the reports "All" is still the clinics without the rows of none; that waits for the owner's word (R1).
@@ -151,7 +188,7 @@ One piece reads all: `ReportRun` asks, shows progress with Cancel, fetches the p
 | Presented Treatment Production; Treatment Presentation Statistics | users, first or last presenter, gross or net, detailed | one | Day |
 | Insurance Payment Plans Past Due | days past due, provider | one | None |
 | Active Patients; New Patients; Referral Analysis | billing types, states; without production, address | one; group clinic | Day |
-| Appointments; Web Sched Appointments; Broken Appointments | kinds, states, confirmation, by date of visit or of entry; by procedure, adjustment or state | one; group clinic | Day |
+| Appointments; Broken Appointments | kinds, states, confirmation, by date of visit or of entry; by procedure, adjustment or state | one; group clinic | Day |
 | Birthdays; Insurance Plans; Discount Plans; Prescriptions; Procedure Codes; Hidden Payment Splits; Patient Notes | text; fee schedule, by category, blanks | one each | None |
 | Dental Sealant Measure; UDS+ | year; codes | measure and totals; visits | Day |
 | Balance Sheet, General Ledger, Profit and Loss | | by kind of account; group account | None |

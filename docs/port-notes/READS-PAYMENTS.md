@@ -14,7 +14,7 @@ FP is `Forms/FormPayment.cs`, FSE `Forms/FormPaySplitEdit.cs`, FPS `Forms/FormPr
 
 ## Published since
 
-The parts below say what was needed when both were compared. This is what the specification says since (main at `0cbf5da`, 2026-12-27), compared with them; where the two differ, this section holds.
+The parts below say what was needed when both were compared. This is what the specification says since (main at `915ce6c`, 2026-12-27), compared with them; where the two differ, this section holds.
 
 **The windows' answers are there:** `getAccountCharges`, `getPaymentEdit`, `getNewPaymentEdit`, `getPayPlanEdit`, `getNewPayPlanEdit`, `getAdjustmentEdit`, `getNewAdjustmentEdit`, and `listAdjustments` with `Unattached`. They are operations of their own; `WholeETag` or `RowETag` in them is what the save takes.
 
@@ -30,40 +30,34 @@ The parts below say what was needed when both were compared. This is what the sp
 | Section 7, the buttons of the Income Transfer Manager | `CanTransfer`, `CanTransferFifo`, `Problems` | nothing to work out |
 | Section 7, transfers of the family | `listPayments` with `PatNums`, `PayType`, `PayDateFrom`, `PayDateTo` | payments of type 0; `Parts=Transfers` is not needed |
 | Section 8, a plan | `getPayPlanEdit` with `Figures`, `Splits`, `Payments`, `InsurancePayments`, `Production`, `Projected`, `ChargesDue`, `OrthoCaseNum`, `Signature` | all of section 8. The running balance is the program's |
-| Section 9, Select Payment Plan of a claim | `getClaimEdit` with `PaymentEntry` has the insurance plans as they are stored | the window shows five figures beside them, which are still missing there |
+| Section 9, Select Payment Plan of a claim | `listPayPlanFigures` for the plans a payment may go to: patient, date, category, total cost, balance, due | asked when there is more than one plan. For a patient's payment the plans are in `getPaymentEdit` |
 | Section 12, a repeating charge | `getAccountModule` has the charges with `IsEnabled`, and `BillingCycleDay` with the patient | `HasActiveRepeatCharge` is not needed (Y10, second half) |
-| Section 13, saved cards | `listCreditCards` in their order, without tokens, notes with card numbers masked | nothing more for the list |
-| Section 15, Online Payments | `listPayments` by `PaymentSource`, `ProcessStatuses`, `ClinicNums` | names and an order are still missing |
+| Section 13, saved cards | `listCreditCards` in their order, without tokens, notes with card numbers masked | all of the list |
 | New: approved cards on no payment | `listOpenCardApprovals` | asked before a card is charged, voided or refunded; a call of its own |
 | Y3, a charge paid meanwhile | `overpaid_procedure` counts the account at the moment of the save and names what is overpaid; for an adjustment and a plan's charge from the version that serves `getPaymentEdit` | answered: a question, never a refusal. `Basis` is not needed |
 | Y12, decided (owner, 2026-12-27) | "All" is the clinics that the user may use and rows without a clinic | |
 
-**Still missing in these answers,** for Auto Split to give what it gives today:
+**What Auto Split needed besides is in it,** so it can give what it gives today: a plan's charge with its `Guarantor` and `IsPlanned`; `PayPlanDebitType` of a credit and of a split; insurance payments by total added up for one claim, patient, provider and clinic, those that come to 0 or less left out; the order of `Credits`; what the payment's own splits are on, always; `AsOf` left out as no limit; a procedure that insurance overpaid, below 0 by what the patient paid on it. Also there: `WriteOffEst`, `AmountAvailable` as the program has it, `ExceptPayNum` in the preview of a transfer, the date and provider of the splits on an adjustment, and which adjustments `Unattached` leaves out.
 
-1. **A plan's charge: `Guarantor`.** With charges for plans on, the split is the guarantor's and stored splits are matched by the guarantor, not by the charge's patient.
-2. **A plan's charge: whether its procedure is planned.** Such a charge is never paid by itself, neither by a credit nor by Auto Split; the procedure is in `Charges` only with `Planned`.
-3. **A credit, and a split with `Transfer`: `PayPlanDebitType`.** Splits of a plan that take each other back are paired by principal and interest.
-4. **Insurance payments by total: `ClaimNum`, or one entry for each claim, patient, provider and clinic.** The program adds them up so, and a claim whose payments by total come to 0 or less pays nothing.
-5. **The order of `Credits`,** that of the rule, ending with the number. It is said for `Charges` only, and it decides which charge is paid.
-6. **What the payment's own splits are on always comes:** a planned procedure without `Planned`, a charge of a patient outside the group, and in `PayPlans` the plan of a split when it is closed or somebody else's.
-7. **`AsOf` left out is no limit, not today.** Only the Income Transfer Manager has a last day. Edit Payment of type None and the production for a dynamic plan count what is dated later too.
-8. **`InsuranceOverpaid` left out:** the procedure is not at 0. It is below 0 by what the patient paid on it, at most by what is paid too much.
+**The order of `Credits`** decides which charge is paid: insurance payments by total by their first row; splits by patient and number; last those of a plan that are of nobody in the group, by date, plan and number.
 
-**Smaller:**
+**The lists of part 5 are there too:**
 
-9. **`WriteOffEst`** in `Procedure`: Select Procedure shows the write-off and the estimated one apart.
-10. **`AmountAvailable`** is with the program what was charged, with its adjustments, less the splits of other payments. The description says something else.
-11. **`createIncomeTransfer` with `PreviewOnly`: `ExceptPayNum`,** for a stored payment that is made a transfer again.
-12. **`Splits` of `getAdjustmentEdit`: the payment's date and `ProvNum`.** A changed provider is written to them, and the right to do so goes by that date.
-13. **`Unattached`** leaves out an adjustment below 0 only when it is on no procedure.
+| | In the specification | What the program takes from it, or does |
+|---|---|---|
+| Section 12, the change of many | `updateRepeatChargeAmounts` with `PreviewOnly`: the charges with the patients' names | asks with it, then sends the change. The change takes what fits by then, and its answer says what was changed |
+| Section 13, one card's payment plans | `listCreditCards` with `WithPayPlans`: the plans a charge may pay and any that a card pays now, with figures and names | YB1 ends with it: the present plan is always in the list |
+| Section 14, the list due | `PatientName` in the row | no read of the patients |
+| Section 14, the history | `listRecurringChargeHistory`: `DateFrom`, `DateTo`, `ClinicNums`, `Statuses`, `IsAutomated`, by time and number, a page at a time | every column of the window. An `ErrorMsg` comes with each row |
+| Section 15, Card Transactions | `Patients`, `Payments` and `Adjustments` beside the page; a payment that is not among them was deleted. `listLedgerSaves` has names too | no read of its own |
+| Section 15, the portal's payments | `listPortalPayments`: approved ones, and declined ones of X-Web; both days whole; `PaymentExists`, `CanVoid` | YB4 ends with it. Leaves out those whose `PayNum` is in Card Transactions too |
+| Section 15, Online Payments | `listOnlinePayments` by days, states and sources, by clinic, date, name and number | takes it in place of `listPayments` |
+| Section 15, X-Charge's own report | `importXChargeTransactions`, then `listXChargeDifferences` for the comparison with the payments | five reports of one window, each asked for in `Parts` |
+| New: CareCredit Transactions, and an invoice for a super family | `listCareCreditResponses`; `listInvoiceChoices` | they were not in this note |
+| When an open list is out of date | the events `recurringcharge.*` and `creditcard.*`; an open list compares its rows alone | whoever opens or refreshes a list asks the server, and so does Send |
+| Y4 and Y13, screens of the saves | transfers name `getAccountCharges`, the saves of a plan `getPayPlanEdit`, cards `listCreditCards`, one adjustment `getAccountModule`, settling a charge in doubt the three lists | `runRecurringCharges` names none: the lists follow its events |
 
-**Not in it yet:**
-
-14. **Recurring charges' history** with `recurringcharge.*`; **the portal's payments** (sections 14 and 15, Y9).
-15. **Names** in the rows of `listDueRecurringCharges`, `listCardTransactions` and, for Online Payments, `listPayments`, there with an order by clinic, date and name (Y5, Y9).
-16. **`updateRepeatChargeAmounts` with `PreviewOnly`** (Y10); **the plans one card may pay,** with their figures (Y11).
-17. **Screens of the saves:** `transferClaimsPayAsTotal` and `createIncomeTransfer` name `getAccountCharges`; `issueDynamicPayPlanCharges` and the saves of a plan that leave its window open name `getPayPlanEdit` (Y4); the saves of one adjustment name `getAccountModule` too, as they are opened from the Account as well; the saves of cards name `listCreditCards`.
-18. **`x-changed-by`** for `listCreditCards`, `listCardTransactions` and `listDueRecurringCharges`.
+**Still open:** only the shorter answer without settled charges (Y1). It keeps no window from being built.
 
 # Part 1. What is owed: `getAccountCharges`
 
