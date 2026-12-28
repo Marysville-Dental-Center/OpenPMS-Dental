@@ -192,7 +192,7 @@ namespace DevDbTool {
 
 		///<summary>Public instance fields that map to columns, i.e. without [CrudColumn(IsNotDbColumn=true)].</summary>
 		private static IEnumerable<FieldInfo> GetDbFields(Type type) {
-			foreach(FieldInfo field in type.GetFields(BindingFlags.Public | BindingFlags.Instance)) {
+			foreach(FieldInfo field in TableColumns.GetFields(type)) {
 				CrudColumnAttribute crudColumn=field.GetCustomAttributes(typeof(CrudColumnAttribute),true).OfType<CrudColumnAttribute>()
 					.FirstOrDefault();
 				if(crudColumn!=null && crudColumn.IsNotDbColumn) {

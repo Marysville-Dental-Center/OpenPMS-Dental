@@ -41,6 +41,12 @@ namespace OpenPmsApi.Tests {
 			return string.Join(",",Sites.GetDeepCopy().Select(x => x.Description));
 		}
 
+		///<summary>How many rows the class's cache has after its table was asked for, as whoever reads a cache does first.</summary>
+		private static int GetCount(string name,bool doRefresh) {
+			GetTable(name,doRefresh);
+			return ((IRowsCache)ListsStandIn.GetCache(name)).GetRowsKept().Count;
+		}
+
 		private static DataTable GetTable(string name,bool doRefresh) {
 			try {
 				return (DataTable)ListsStandIn.GetClass(name).GetMethod("GetTableFromCache",new[] { typeof(bool) })!.Invoke(null,new object[] { doRefresh })!;
@@ -57,18 +63,18 @@ namespace OpenPmsApi.Tests {
 			Assert.IsTrue(arrayNames.Length>110,arrayNames.Length.ToString());
 			foreach(string name in arrayNames) {
 				TableBase row=(TableBase)Activator.CreateInstance(ListsStandIn.GetTypeRow(ListsStandIn.GetCache(name)))!;
-				foreach(FieldInfo fieldInfo in row.GetType().GetFields().Where(x => x.FieldType==typeof(string) && !x.IsLiteral && !x.IsInitOnly)) {
+				foreach(FieldInfo fieldInfo in TableColumns.GetFields(row.GetType()).Where(x => x.FieldType==typeof(string) && !x.IsLiteral && !x.IsInitOnly)) {
 					fieldInfo.SetValue(row,"1");
 				}
 				_standIn.Set(name,row);
 				int countCalls=_standIn.CountCalls;
-				Assert.AreEqual(1,GetTable(name,doRefresh:false).Rows.Count,name);
+				Assert.AreEqual(1,GetCount(name,doRefresh:false),name);
 				CollectionAssert.AreEquivalent(ListsInMemory.GetListNames(name).ToArray(),_standIn.ListCalls.Last().Keys.ToArray(),name);
 				Assert.AreEqual(countCalls+1,_standIn.CountCalls,name);
-				Assert.AreEqual(1,GetTable(name,doRefresh:false).Rows.Count,name);
+				Assert.AreEqual(1,GetCount(name,doRefresh:false),name);
 				Assert.AreEqual(countCalls+1,_standIn.CountCalls,name+" is in memory now.");
 				_standIn.Set(name);
-				Assert.AreEqual(0,GetTable(name,doRefresh:true).Rows.Count,name);
+				Assert.AreEqual(0,GetCount(name,doRefresh:true),name);
 				Assert.AreEqual(countCalls+2,_standIn.CountCalls,name);
 			}
 			_standIn.Set(nameof(WikiPages),new WikiPage { PageTitle="_Master",PageContent="frame" });
@@ -232,7 +238,7 @@ namespace OpenPmsApi.Tests {
 
 		[TestMethod]
 		public void AnAnswerToTheUserBefore_IsNotTaken() {
-			Assert.AreEqual(0,GetTable("GroupPermissions",doRefresh:false).Rows.Count);
+			Assert.AreEqual(0,GetCount("GroupPermissions",doRefresh:false));
 			_standIn.Set("GroupPermissions",new GroupPermission { GroupPermNum=1,UserGroupNum=1,PermType=EnumPermType.Setup });
 			_standIn.FuncAnswer=x => {
 				ApiLists.ForgetUser();
@@ -312,7 +318,7 @@ namespace OpenPmsApi.Tests {
 									_lists.NoteCleared("Sites");
 									break;
 								default:
-									Assert.IsTrue(GetTable("Sites",doRefresh:true).Rows.Count<=1);
+									Assert.IsTrue(GetCount("Sites",doRefresh:true)<=1);
 									break;
 							}
 						}
@@ -330,7 +336,7 @@ namespace OpenPmsApi.Tests {
 			_standIn.Set("Sites",MakeSite(1,"North"));
 			_standIn.Set("GroupPermissions",new GroupPermission { GroupPermNum=1,UserGroupNum=1,PermType=EnumPermType.Setup });
 			GetSites();
-			Assert.AreEqual(1,GetTable("GroupPermissions",doRefresh:false).Rows.Count);
+			Assert.AreEqual(1,GetCount("GroupPermissions",doRefresh:false));
 			//An answer to the user before that comes after the change.
 			_standIn.FuncAnswer=x => {
 				ApiLists.ForgetUser();
@@ -341,7 +347,7 @@ namespace OpenPmsApi.Tests {
 			};
 			_standIn.ListCalls.Clear();
 			Cache.Refresh(InvalidType.Security,InvalidType.Sites);
-			Assert.AreEqual(0,GetTable("GroupPermissions",doRefresh:false).Rows.Count);
+			Assert.AreEqual(0,GetCount("GroupPermissions",doRefresh:false));
 			Assert.AreEqual("",_standIn.ListCalls.Last()["GroupPermissions"],"The former user's version is not named.");
 			Assert.AreEqual("North",GetSites());
 			Assert.AreEqual(2,_standIn.CountCalls,"What everybody has was not asked for again.");

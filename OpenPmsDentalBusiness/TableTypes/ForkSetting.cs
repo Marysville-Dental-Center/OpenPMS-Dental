@@ -12,15 +12,30 @@ namespace OpenPmsDentalBusiness {
 	public class ForkSetting:TableBase {
 		///<summary>Primary key.</summary>
 		[CrudColumn(IsPriKey=true)]
-		public long ForkSettingNum;
+		public long ForkSettingNum {
+			get { return GetIfKnown(_forkSettingNum,nameof(ForkSettingNum)); }
+			set { _forkSettingNum=value; }
+		}
+		[ColumnField(nameof(ForkSettingNum))]
+		private long _forkSettingNum;
 		///<summary>The setting's name, for example "CrmRefreshSeconds": letters and digits, starting with a capital letter. Unique, without case.</summary>
 		public string SettingKey;
 		///<summary>The value as machine-readable text, written and parsed invariantly.</summary>
 		[CrudColumn(SpecialType=CrudSpecialColType.IsText)]
-		public string SettingValue;
+		public string SettingValue {
+			get { return GetIfKnown(_settingValue,nameof(SettingValue),SettingKey); }
+			set { _settingValue=value; }
+		}
+		[ColumnField(nameof(SettingValue))]
+		private string _settingValue;
 		///<summary>When the value last changed (the database server's time); 0001-01-01 for a row a migration step moved here.</summary>
 		[CrudColumn(SpecialType=CrudSpecialColType.DateT)]
-		public DateTime DateTEdit;
+		public DateTime DateTEdit {
+			get { return GetIfKnown(_dateTEdit,nameof(DateTEdit)); }
+			set { _dateTEdit=value; }
+		}
+		[ColumnField(nameof(DateTEdit))]
+		private DateTime _dateTEdit;
 
 		///<summary></summary>
 		public ForkSetting Copy() {

@@ -36,9 +36,19 @@ namespace OpenPmsDentalBusiness{
 		/// <summary>For custom program links only.  Stores the path of a file to be generated when launching the program link.</summary>
 		public string FilePath;
 		///<summary>No longer used. Open Dental HQ set this to disable a program link for all customers (WebServiceHq.EnableAdditionalFeatures()). That kill switch was removed; the column is kept for schema compatibility and ignored.</summary>
-		public bool IsDisabledByHq;
+		public bool IsDisabledByHq {
+			get { return GetIfKnown(_isDisabledByHq,nameof(IsDisabledByHq)); }
+			set { _isDisabledByHq=value; }
+		}
+		[ColumnField(nameof(IsDisabledByHq))]
+		private bool _isDisabledByHq;
 		///<summary>No longer used. Held Open Dental HQ's message for a program link it disabled (HqProgram.Download()). Kept for schema compatibility and ignored.</summary>
-		public string CustErr;
+		public string CustErr {
+			get { return GetIfKnown(_custErr,nameof(CustErr)); }
+			set { _custErr=value; }
+		}
+		[ColumnField(nameof(CustErr))]
+		private string _custErr;
 
 		public Program Copy(){
 			return (Program)this.MemberwiseClone();

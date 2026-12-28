@@ -113,8 +113,11 @@ namespace OpenPmsDentalBusiness.Api.PreferencesArea {
 		///<summary>Saves one preference, or adds it to the save that is collected. valueNew: as it is stored. funcIsSame: whether a stored value is the new one, as the
 		///preference's Update compares them. Returns true when it is changed (collected: when it differs from what the window showed).</summary>
 		public static bool Set(string prefName,string valueNew,Func<string,bool> funcIsSame) {
-			string? valueStored=PrefC.GetRawFilled(prefName,null);
 			Collected? collected=_collected;
+			if(!Prefs.IsValueKnown(prefName)) {
+				return SetNotKnown(collected,prefName,valueNew,funcIsSame);
+			}
+			string? valueStored=PrefC.GetRawFilled(prefName,null);
 			if(collected==null) {
 				if(valueStored!=null && funcIsSame(valueStored)) {
 					return false;
@@ -133,6 +136,21 @@ namespace OpenPmsDentalBusiness.Api.PreferencesArea {
 				return false;//another computer chose the same
 			}
 			collected.ListItems.Add(new Item(prefName,ToApiValue(prefName,valueNew),valueShown,funcIsSame));
+			return true;
+		}
+
+		///<summary>Set for a preference that came without its value (it holds a credential, or this user has no right to it): the window showed none. An empty one is not what somebody typed, and what the practice
+		///has stays. Anything else was typed; it is sent without saying what was there.</summary>
+		private static bool SetNotKnown(Collected? collected,string prefName,string valueNew,Func<string,bool> funcIsSame) {
+			collected?.ListItems.RemoveAll(x => x.PrefName==prefName);
+			if(valueNew=="") {
+				return false;
+			}
+			Collected collectedTo=collected??new Collected(null);
+			collectedTo.ListItems.Add(new Item(prefName,ToApiValue(prefName,valueNew),null,funcIsSame) { IsValueOldKnown=false });
+			if(collected==null) {
+				Send(collectedTo,new object(),null);
+			}
 			return true;
 		}
 
@@ -290,7 +308,7 @@ namespace OpenPmsDentalBusiness.Api.PreferencesArea {
 		private static bool TakeConflicts(Collected collected,Func<List<string>,bool> funcIsMine) {
 			ReadAgain();
 			List<(List<Item> list,Item item,string? valueNow)> listConflicts=new List<(List<Item>,Item,string?)>();
-			foreach(Item item in collected.ListItems) {
+			foreach(Item item in collected.ListItems.Where(x => x.IsValueOldKnown)) {
 				listConflicts.Add((collected.ListItems,item,PrefC.GetRawFilled(item.PrefName,null)));
 			}
 			foreach(Item item in collected.ListSettings) {
@@ -321,7 +339,7 @@ namespace OpenPmsDentalBusiness.Api.PreferencesArea {
 				foreach(Item item in collected.ListItems) {
 					JsonObject jsonObjectItem=new JsonObject { [nameof(SavePreferencesRequestItemsItem.PrefName)]=item.PrefName,
 						[nameof(SavePreferencesRequestItemsItem.ValueString)]=item.ValueNew };
-					if(!item.IsSecret) {//the value a credential had is never sent
+					if(!item.IsSecret && item.IsValueOldKnown) {//the value a credential had is never sent
 						jsonObjectItem[nameof(SavePreferencesRequestItemsItem.ValueOld)]=item.ValueOld;//null says that there was no row
 					}
 					jsonArray.Add(jsonObjectItem);
@@ -390,6 +408,8 @@ namespace OpenPmsDentalBusiness.Api.PreferencesArea {
 			public string PrefName { get; }
 			public string ValueNew { get; }
 			public string? ValueOld { get; set; }
+			///<summary>False: the value that was there came with no answer (Prefs.IsValueKnown).</summary>
+			public bool IsValueOldKnown { get; set; }=true;
 			public Func<string,bool> FuncIsSame { get; }
 			///<summary>What a question calls it; null: a preference's words of the list (PreferenceKeys).</summary>
 			public string? Words { get; }

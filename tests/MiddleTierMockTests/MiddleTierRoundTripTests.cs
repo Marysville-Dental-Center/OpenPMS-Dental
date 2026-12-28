@@ -1230,7 +1230,7 @@ namespace MiddleTierMockTests {
 					object insertedObject=arrayObjs.First(x => x.GetType()==tableType);
 					//Find the field within this object that is the primary key. Use the CrudColumn attribute with IsPriKey set to true and cast
 					//to a long.
-					long primaryKey=(long)insertedObject.GetType().GetRuntimeFields().First(x => x.GetCustomAttribute<CrudColumnAttribute>().IsPriKey)
+					long primaryKey=(long)TableColumns.GetFields(insertedObject.GetType()).First(x => x.GetCustomAttribute<CrudColumnAttribute>()?.IsPriKey==true)
 						.GetValue(insertedObject);
 					//If the primary key was not set in the object.
 					if(primaryKey==0) {

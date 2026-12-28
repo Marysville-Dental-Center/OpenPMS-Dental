@@ -50,6 +50,29 @@ namespace OpenPmsDentalBusiness {
 			return _arrayColumnsNotKnown!=null && Array.IndexOf(_arrayColumnsNotKnown,column)>=0;
 		}
 
+		///<summary>For the property of a column that a row can be without: the value, or the error that says what is missing. Without it a window would show, compare or save an empty value that nobody
+		///ever stored. nameOfRow: what the row is called, where that is a name the program gives (a preference). One comparison for every row of the database, which has all of its columns.</summary>
+		protected T GetIfKnown<T>(T value,string column,string nameOfRow="") {
+			if(_arrayColumnsNotKnown==null) {
+				return value;
+			}
+			return GetIfKnownOfAnswer(value,column,nameOfRow);
+		}
+
+		///<summary>What was typed or set since is known (Api.Rows.ApiLeftOut.IsNotKnown).</summary>
+		private T GetIfKnownOfAnswer<T>(T value,string column,string nameOfRow) {
+			if(IsColumnNotKnown(column) && (EqualityComparer<T>.Default.Equals(value,default(T)) || (value is string text && text==""))) {
+				ColumnNotKnownException.NoteReader(GetType().Name+"."+column);
+				throw new ColumnNotKnownException(GetType().Name,column,nameOfRow);
+			}
+			return value;
+		}
+
+		///<summary>For a copy made column by column: what the other row came without is not known here either.</summary>
+		public void TakeColumnsNotKnown(TableBase row) {
+			_arrayColumnsNotKnown=row._arrayColumnsNotKnown;
+		}
+
 		internal void SetColumnsNotKnown(string[] arrayColumns) {
 			_arrayColumnsNotKnown=arrayColumns.Length==0 ? null : arrayColumns;
 		}

@@ -84,6 +84,10 @@ namespace OpenPmsDentalBusiness{
 			protected override List<Clinic> TableToList(DataTable table) {
 				return Crud.ClinicCrud.TableToList(table);
 			}
+			protected override List<Clinic> PrepareRows(List<Clinic> listRows) {
+				return PrefC.GetBool(PrefName.ClinicListIsAlphabetical) ? listRows.OrderBy(x => x.Abbr,StringComparer.OrdinalIgnoreCase).ThenBy(x => x.ClinicNum).ToList()
+					: listRows.OrderBy(x => x.ItemOrder).ThenBy(x => x.ClinicNum).ToList();
+			}
 			protected override Clinic Copy(Clinic clinic) {
 				return clinic.Copy();
 			}

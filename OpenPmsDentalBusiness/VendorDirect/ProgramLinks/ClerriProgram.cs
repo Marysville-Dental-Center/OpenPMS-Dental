@@ -221,7 +221,7 @@ namespace OpenPmsDentalBusiness.VendorDirect.ProgramLinks {
 					&& x.ClinicNum==clinicNum).OrderBy(x => x.ProgramPropertyNum).FirstOrDefault();
 				stored=programProperty?.PropertyValue??"";
 			}
-			catch(Exception ex) {
+			catch(Exception ex) when(!(ex is ColumnNotKnownException)) {
 				ex.DoNothing();
 			}
 			return SecretValue.Read(stored,LegacyPolicy.AcceptPlaintext);

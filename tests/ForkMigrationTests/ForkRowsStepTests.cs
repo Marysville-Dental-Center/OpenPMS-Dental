@@ -233,7 +233,7 @@ namespace ForkMigrationTests {
 			SchemaTable schemaTable=ForkTables.GetSnapshot().GetTable(table);
 			Assert.AreEqual("MyISAM",schemaTable.Engine);
 			Assert.AreEqual("utf8mb3",schemaTable.Charset);
-			List<string> listFields=typeRow.GetFields(BindingFlags.Public|BindingFlags.Instance).Select(x => x.Name).ToList();
+			List<string> listFields=TableColumns.GetFields(typeRow).Select(x => x.Name).ToList();
 			CollectionAssert.AreEqual(listFields,schemaTable.Columns.Select(x => x.Name).ToList(),typeRow.Name+" reads every column.");
 		}
 

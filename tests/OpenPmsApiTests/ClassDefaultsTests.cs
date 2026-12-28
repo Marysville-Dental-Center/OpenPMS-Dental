@@ -95,7 +95,7 @@ namespace OpenPmsApi.Tests {
 					continue;
 				}
 				TableClass tableClass=new TableClass { Type=type,Table=string.IsNullOrEmpty(crudTableAttribute?.TableName) ? type.Name.ToLowerInvariant() : crudTableAttribute!.TableName };
-				foreach(FieldInfo fieldInfo in type.GetFields(BindingFlags.Public|BindingFlags.Instance|BindingFlags.DeclaredOnly)) {
+				foreach(FieldInfo fieldInfo in TableColumns.GetFields(type).Where(x => x.DeclaringType==type)) {
 					CrudColumnAttribute? crudColumnAttribute=fieldInfo.GetCustomAttribute<CrudColumnAttribute>();
 					if(crudColumnAttribute==null || !crudColumnAttribute.IsNotDbColumn && !crudColumnAttribute.IsPriKey) {
 						tableClass.DictFields[fieldInfo.Name]=fieldInfo;

@@ -28,11 +28,26 @@ namespace OpenPmsDentalBusiness{
 		///<summary>FK to definition.DefNum.</summary>
 		public long Specialty;
 		///<summary>or TIN.  No punctuation</summary>
-		public string SSN;
+		public string SSN {
+			get { return GetIfKnown(_sSN,nameof(SSN)); }
+			set { _sSN=value; }
+		}
+		[ColumnField(nameof(SSN))]
+		private string _sSN;
 		///<summary>DEPRECATED. Can include punctuation</summary>
-		public string StateLicense;
+		public string StateLicense {
+			get { return GetIfKnown(_stateLicense,nameof(StateLicense)); }
+			set { _stateLicense=value; }
+		}
+		[ColumnField(nameof(StateLicense))]
+		private string _stateLicense;
 		///<summary>DEPRECATED.  DEANum can be found in the providerclinic table.</summary>
-		public string DEANum;
+		public string DEANum {
+			get { return GetIfKnown(_dEANum,nameof(DEANum)); }
+			set { _dEANum=value; }
+		}
+		[ColumnField(nameof(DEANum))]
+		private string _dEANum;
 		///<summary>True if hygienist.</summary>
 		public bool IsSecondary;//
 		///<summary>Color that shows in appointments</summary>
@@ -43,11 +58,21 @@ namespace OpenPmsDentalBusiness{
 		///<summary>True if the SSN field is actually a Tax ID Num</summary>
 		public bool UsingTIN;
 		///<summary>No longer used since each state assigns a different ID.  Use the providerident instead which allows you to assign a different BCBS ID for each Payor ID.</summary>
-		public string BlueCrossID;
+		public string BlueCrossID {
+			get { return GetIfKnown(_blueCrossID,nameof(BlueCrossID)); }
+			set { _blueCrossID=value; }
+		}
+		[ColumnField(nameof(BlueCrossID))]
+		private string _blueCrossID;
 		///<summary>Signature on file.</summary>
 		public bool SigOnFile;
 		///<summary>.</summary>
-		public string MedicaidID;
+		public string MedicaidID {
+			get { return GetIfKnown(_medicaidID,nameof(MedicaidID)); }
+			set { _medicaidID=value; }
+		}
+		[ColumnField(nameof(MedicaidID))]
+		private string _medicaidID;
 		///<summary>Color that shows in appointments as outline when highlighted.</summary>
 		[XmlIgnore]
 		public Color OutlineColor;
@@ -67,13 +92,28 @@ namespace OpenPmsDentalBusiness{
 		///<summary>For Canada. Set to true if CDA Net provider.</summary>
 		public bool IsCDAnet;
 		///<summary>The name of this field is bad and will soon be changed to MedicalSoftID.  This allows an ID field that can be used for HL7 synch with other software.  Before this field was added, we were using prov abbreviation, which did not work well.</summary>
-		public string EcwID;
+		public string EcwID {
+			get { return GetIfKnown(_ecwID,nameof(EcwID)); }
+			set { _ecwID=value; }
+		}
+		[ColumnField(nameof(EcwID))]
+		private string _ecwID;
 		///<summary>DEPRECATED. Provider medical State ID.</summary>
-		public string StateRxID;
+		public string StateRxID {
+			get { return GetIfKnown(_stateRxID,nameof(StateRxID)); }
+			set { _stateRxID=value; }
+		}
+		[ColumnField(nameof(StateRxID))]
+		private string _stateRxID;
 		///<summary>Default is false because most providers are persons.  But some dummy providers used for practices or billing entities are not persons.  This is needed on 837s.</summary>
 		public bool IsNotPerson;
 		///<summary>DEPRECATED. The state abbreviation where the state license number in the StateLicense field is legally registered.</summary>
-		public string StateWhereLicensed;
+		public string StateWhereLicensed {
+			get { return GetIfKnown(_stateWhereLicensed,nameof(StateWhereLicensed)); }
+			set { _stateWhereLicensed=value; }
+		}
+		[ColumnField(nameof(StateWhereLicensed))]
+		private string _stateWhereLicensed;
 		///<summary>Not currently used.  FK to emailaddress.EmailAddressNum.  Optional, can be 0.</summary>
 		public long EmailAddressNum;
 		///<summary>Default is false because most providers will not be instructors.  Used in Dental Schools</summary>
@@ -93,14 +133,24 @@ namespace OpenPmsDentalBusiness{
 		///<summary>Indicates if the provider should only be scheduled in a certain way (e.g. Root canals only)</summary>
 		public string SchedNote;
 		/// <summary>The birthdate of the provider.</summary>
-		public DateTime Birthdate;
+		public DateTime Birthdate {
+			get { return GetIfKnown(_birthdate,nameof(Birthdate)); }
+			set { _birthdate=value; }
+		}
+		[ColumnField(nameof(Birthdate))]
+		private DateTime _birthdate;
 		///<summary>The description of the provider that is displayed to patients in Web Sched.</summary>
 		public string WebSchedDescript;
 		///<summary>The image of the provider that is displayed to patients in Web Sched. File name only (path not included).
 		///This should be a file name in the A to Z folder.</summary>
 		public string WebSchedImageLocation;
 		/// <summary>The hourly production goal amount of the provider.</summary>
-		public double HourlyProdGoalAmt;
+		public double HourlyProdGoalAmt {
+			get { return GetIfKnown(_hourlyProdGoalAmt,nameof(HourlyProdGoalAmt)); }
+			set { _hourlyProdGoalAmt=value; }
+		}
+		[ColumnField(nameof(HourlyProdGoalAmt))]
+		private double _hourlyProdGoalAmt;
 		///<summary>The date that the provider's term ends. This can be used to prevent appointments from being scheduled, appointments from being 
 		///marked complete, prescriptions from being prescribed, and claims from being sent.</summary>
 		public DateTime DateTerm;
@@ -111,7 +161,12 @@ namespace OpenPmsDentalBusiness{
 		public long ClaimFormNum;
 		///<summary>FK to glidewellacct.GlidewellAcctNum. The Glidewell account this provider's lab cases go to by default; several providers can share
 		///one. 0 when not set. Added by Open Dental 26.2.</summary>
-		public long GlidewellAcctNum;
+		public long GlidewellAcctNum {
+			get { return GetIfKnown(_glidewellAcctNum,nameof(GlidewellAcctNum)); }
+			set { _glidewellAcctNum=value; }
+		}
+		[ColumnField(nameof(GlidewellAcctNum))]
+		private long _glidewellAcctNum;
 
 		///<summary>Used only for serialization purposes</summary>
 		[XmlElement("ProvColor",typeof(int))]

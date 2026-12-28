@@ -371,6 +371,39 @@ class RowTablesTests(unittest.TestCase):
         self.assert_stops("is served", lambda: describe(make_bundle(), "ColorList\nColorList.Name not served"))
         self.assert_stops("no table schema", lambda: describe(make_bundle(), "Shade"))
 
+    def with_lists(self, item, columns=None, names=("ColorLists",)):
+        bundle = make_bundle(columns, lists=False)
+        bundle["components"]["schemas"]["ReferenceListName"] = {"type": "string", "enum": list(names)}
+        bundle["paths"]["/referencedata"] = {"get": dict(operation("getReferenceData"), **{"x-lists": [dict({"Name": "ColorLists", "Row": "ColorList", "Events": ["colorlist.*"]}, **item)]})}
+        return bundle
+
+    def describe_lists(self, bundle, lines="", rows="ColorList"):
+        return gen.ReferenceLists(describe(bundle, rows), gen.parse_rows(lines, "lists.txt"))
+
+    def test_a_list_in_memory(self):
+        columns = {"Shade": ref("Shade"), "Secret": {"type": "string"}, "Every": {"allOf": [ref("Interval")]}}
+        bundle = self.with_lists({"Order": ["ItemOrder DESC"], "Without": ["Secret"], "WithoutRows": ["Rare"], "PerUser": True}, columns)
+        bundle["components"]["schemas"]["Interval"] = {"type": "object", "properties": {"Years": {"type": "integer"}}}
+        text = gen.render_lists(PIN, self.describe_lists(bundle, rows="ColorList\nColorList.Old no longer used"))
+        for words in ('new ApiReferenceList("ColorLists",new ApiRowTable(typeof(global::OpenPmsDentalBusiness.ColorList),"colorlist","/referencedata","ColorListNum",new[] {',
+                      'new ApiRowColumn("Shade",ApiRowKind.Enum,ApiRowUse.None,apiRowEnum:ApiRowTables._enumShade),', 'new ApiRowColumn("Every",ApiRowKind.Interval,ApiRowUse.None),',
+                      '["Secret"]="the list comes without it",', '["Old"]="no longer used",',
+                      '}),new[] { "colorlist.*" },arrayOrder:new[] { "ItemOrder DESC" },arrayRowsLeftOut:new[] { "Rare" },isPerUser:true),'):
+            self.assertIn(words, text)
+        self.assertNotIn('ApiRowColumn("Secret"', text)
+        item = self.describe_lists(self.with_lists({"Fields": ["ColorListNum", "Name"]}, columns={"Secret": {"type": "string"}})).lists[0]
+        self.assertEqual(([x[0] for x in item["columns"]], item["left_out"]), (["ColorListNum", "Name"], ["ItemOrder", "Secret"]))
+
+    def test_what_the_generator_does_not_know_of_a_list_stops(self):
+        for item, words in (({"Hidden": 1}, "has Hidden"), ({"Row": "Gone"}, "has no row"), ({"Events": []}, "no events"), ({"Without": ["Gone"]}, "names Gone"),
+                            ({"Order": ["Gone"]}, "names Gone"), ({"Fields": ["Gone"]}, "names Gone"), ({"Fields": ["Name"], "Without": ["Name"]}, "two ways")):
+            self.assert_stops(words, lambda: self.describe_lists(self.with_lists(item)))
+        self.assert_stops("the names of ReferenceListName", lambda: self.describe_lists(self.with_lists({}, names=("ColorLists", "Shades"))))
+        self.assert_stops("0 operations with x-lists", lambda: self.describe_lists(make_bundle()))
+        self.assert_stops("the row of no list", lambda: self.describe_lists(self.with_lists({}), "Def\nDef.Old no longer used"))
+        self.assert_stops("is served", lambda:
+                          gen.ReferenceLists(gen.RowTables(gen.Generator(self.with_lists({})), {}), gen.parse_rows("ColorList\nColorList.Name old", "lists.txt")))
+
 
 if __name__ == "__main__":
     unittest.main()

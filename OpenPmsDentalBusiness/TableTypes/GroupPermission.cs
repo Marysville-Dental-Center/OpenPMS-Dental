@@ -12,7 +12,12 @@ namespace OpenPmsDentalBusiness{
 	public class GroupPermission:TableBase {
 		///<summary>Primary key.</summary>
 		[CrudColumn(IsPriKey=true)]
-		public long GroupPermNum;
+		public long GroupPermNum {
+			get { return GetIfKnown(_groupPermNum,nameof(GroupPermNum)); }
+			set { _groupPermNum=value; }
+		}
+		[ColumnField(nameof(GroupPermNum))]
+		private long _groupPermNum;
 		///<summary>Only granted permission if newer than this date.  Can be Minimum (01-01-0001) to always grant permission.</summary>
 		public DateTime NewerDate;
 		///<summary>Can be 0 to always grant permission.  Otherwise, only granted permission if item is newer than the given number of days.  1 would mean only if entered today.</summary>

@@ -12,7 +12,12 @@ namespace OpenPmsDentalBusiness{
 		///<summary>FK to procbutton.ProcButtonNum.</summary>
 		public long ProcButtonNum;
 		///<summary>Do not use.</summary>
-		public string OldCode;
+		public string OldCode {
+			get { return GetIfKnown(_oldCode,nameof(OldCode)); }
+			set { _oldCode=value; }
+		}
+		[ColumnField(nameof(OldCode))]
+		private string _oldCode;
 		///<summary>FK to autocode.AutoCodeNum.  0 if this is a procedure code.</summary>
 		public long AutoCodeNum;
 		///<summary>FK to procedurecode.CodeNum.  0 if this is an autocode.</summary>
@@ -23,13 +28,7 @@ namespace OpenPmsDentalBusiness{
 
 		///<summary></summary>
 		public ProcButtonItem Copy() {
-			ProcButtonItem p=new ProcButtonItem();
-			p.ProcButtonItemNum=ProcButtonItemNum;
-			p.ProcButtonNum=ProcButtonNum;
-			//p.OldCode=OldCode;
-			p.AutoCodeNum=AutoCodeNum;
-			p.CodeNum=CodeNum;
-			return p;
+			return (ProcButtonItem)this.MemberwiseClone();//also what the row came without (TableBase.GetIfKnown)
 		}
 
 

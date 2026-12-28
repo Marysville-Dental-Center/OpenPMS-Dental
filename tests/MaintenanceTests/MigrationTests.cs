@@ -142,7 +142,7 @@ namespace MaintenanceTests {
 		}
 
 		private static List<FieldInfo> GetDbFields(Type type) {
-			return type.GetFields(BindingFlags.Public|BindingFlags.Instance).Where(x => GetCrudColumn(x)?.IsNotDbColumn!=true).ToList();
+			return TableColumns.GetFields(type).Where(x => GetCrudColumn(x)?.IsNotDbColumn!=true).ToList();
 		}
 
 		private static CrudColumnAttribute GetCrudColumn(FieldInfo field) {

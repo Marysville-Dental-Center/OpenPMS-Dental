@@ -118,7 +118,7 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>GetCachedOrDefault for a setting whose default is not safe when the table could not be read: false then (logged by the exception's type). True with null: the key has no row, or
-		///there is no database yet. The value is the last one read: a refresh that fails leaves the cache as it was. Never throws.</summary>
+		///there is no database yet. The value is the last one read: a refresh that fails leaves the cache as it was. Never throws, but for a setting that came without its value (ColumnNotKnownException).</summary>
 		public static bool TryGetCached(string key,out string? value) {
 			value=null;
 			try {
@@ -133,7 +133,7 @@ namespace OpenPmsDentalBusiness {
 				}
 				return true;
 			}
-			catch(Exception ex) {
+			catch(Exception ex) when(!(ex is ColumnNotKnownException)) {
 				ODException.SwallowAnyException(() => Logger.WriteLine("Reading the program's setting "+key+" from the cache failed: "+ex.GetType().Name,
 					"ForkSettings"));
 				return false;

@@ -35,6 +35,8 @@ OPERATIONS = os.path.join(HERE, "operations.txt")
 OUT = os.path.join(ROOT, "OpenPmsDentalBusiness", "Api", "Generated", "ApiModels.g.cs")
 ROWS = os.path.join(HERE, "rows.txt")
 OUT_ROWS = os.path.join(ROOT, "OpenPmsDentalBusiness", "Api", "Generated", "ApiRowTables.g.cs")
+LISTS = os.path.join(HERE, "lists.txt")
+OUT_LISTS = os.path.join(ROOT, "OpenPmsDentalBusiness", "Api", "Generated", "ApiReferenceLists.g.cs")
 OUT_FILTERS = os.path.join(ROOT, "OpenPmsDentalBusiness", "Api", "Generated", "ApiRowFilters.g.cs")
 TABLE_TYPES = os.path.join(ROOT, "OpenPmsDentalBusiness", "TableTypes")
 MAX_BYTES = 64 * 1024 * 1024
@@ -53,6 +55,11 @@ CHANGED_ALSO = ("Date", "Clock", "Rights", "NewRows", "Preferences")
 CHANGED_BY = ("All", "PatNum", "Day", "ClinicNum", "TaskListNum", "UserNum", "Key", "EmailAddressNum")
 # The type of an event, or a family of them (patient.*): ApiEventParser.IsPattern.
 RX_EVENT = re.compile(r"^[a-z0-9_]+(\.[a-z0-9_]+)*(\.\*)?$")
+
+# A row of getReferenceData whose schema has not the name of the program's class, with its table and key (none: no key is answered).
+LIST_CLASSES = {"ReferenceProgramSetting": ("ForkSetting", "forksetting"), "GroupPermission": ("GroupPermission", "grouppermission")}
+# The numbers of an enum that is Windows' own (System.Windows.Forms.HorizontalAlignment), which the specification names only.
+ENUM_NUMBERS = {"SheetFieldDef.TextAlign": {"Left": 0, "Center": 2, "Right": 1}}
 
 # The C# name of a schema whose own name is a table class of the program that most files use beside OpenPmsDentalBusiness.Api: the same
 # name there would make every such use ambiguous (SP-STMT: mergePatients answers with the Patient schema; PAYPLAN-PROJ:
@@ -169,7 +176,7 @@ def read_operations():
     return ops
 
 
-def parse_rows(text):
+def parse_rows(text, source="rows.txt"):
     """rows.txt: a table class name a line, and below it "Class.Column reason" for a column of the class the API does not serve, and "Class+Field what
     it is" for a field that its create or update takes beside the columns; "Class?Filter reason" for a filter that is made although no index serves it or
     the specification describes it in words only. Returns the classes in order, each with its {column: reason}, {"+field": what} and {"?filter": reason}."""
@@ -180,18 +187,18 @@ def parse_rows(text):
             continue
         m = re.match(r"^([A-Za-z]\w*)(?:([.+?])([A-Za-z]\w*)\s+(\S.*))?$", line)
         if not m:
-            sys.exit("rows.txt, line " + str(number) + ": neither a table class nor \"Class.Column reason\" nor \"Class+Field what\" nor \"Class?Filter reason\": " + line)
+            sys.exit(source + ", line " + str(number) + ": neither a table class nor \"Class.Column reason\" nor \"Class+Field what\" nor \"Class?Filter reason\": " + line)
         name, sign, column, reason = m.groups()
         column = sign + column if sign in ("+", "?") else column
         if column is None:
             if name in rows:
-                sys.exit("rows.txt names a table twice: " + name)
+                sys.exit(source + " names a table twice: " + name)
             rows[name] = {}
             continue
         if name not in rows:
-            sys.exit("rows.txt, line " + str(number) + ": " + name + " is not named above its column " + column + ".")
+            sys.exit(source + ", line " + str(number) + ": " + name + " is not named above its column " + column + ".")
         if column in rows[name]:
-            sys.exit("rows.txt names a column twice: " + name + "." + column)
+            sys.exit(source + " names a column twice: " + name + "." + column)
         rows[name][column] = reason
     return rows
 
@@ -199,6 +206,11 @@ def parse_rows(text):
 def read_rows():
     with open(ROWS, encoding="utf-8") as f:
         return parse_rows(f.read())
+
+
+def read_lists():
+    with open(LISTS, encoding="utf-8") as f:
+        return parse_rows(f.read(), "lists.txt")
 
 
 def load_bundle(pin, spec_path):
@@ -560,7 +572,12 @@ class RowTables:
         types = [t for t in types if t != "null"]
         kind = types[0] if len(types) == 1 else None
         fmt = node.get("format")
+        if kind == "object" and enum_name == "Interval":
+            return "Interval", "", nullable
         if kind == "string" and "enum" in node:
+            if where in ENUM_NUMBERS and "x-enum-values" not in node:
+                node = dict(node, **{"x-enum-values": {x: ENUM_NUMBERS[where].get(x) for x in node["enum"]}})
+                enum_name = where.replace(".", "")
             return "Enum", self.enum(enum_name or where.replace(".", ""), node, where), nullable
         if kind == "string" and fmt is None:
             return "Text", "", nullable
@@ -807,6 +824,61 @@ class RowTables:
         sys.exit(where + " is of a kind the generator cannot tell (" + str(node)[:200] + ").")
 
 
+class ReferenceLists:
+    """API-READS, L1: the lists of getReferenceData (x-lists), each with the description of its rows."""
+    KNOWN = ("Name", "Row", "Rows", "Order", "Without", "Fields", "WithoutRows", "OnlyRows", "PerUser", "Events")
+
+    def __init__(self, row_tables, lines):
+        self.row_tables = row_tables
+        self.lists = []
+        found = [op for item in row_tables.paths.values() for op in item.values() if isinstance(op, dict) and "x-lists" in op]
+        if len(found) != 1:
+            sys.exit("lists.txt: the specification has " + str(len(found)) + " operations with x-lists, not one.")
+        names = row_tables.schemas.get("ReferenceListName", {}).get("enum")
+        if [x.get("Name") for x in found[0]["x-lists"]] != names:
+            sys.exit("lists.txt: the table of lists (x-lists) does not have the names of ReferenceListName.")
+        lines = dict(lines)
+        for item in found[0]["x-lists"]:
+            self.lists.append(self.describe(item, lines))
+        if lines:
+            sys.exit("lists.txt: " + list(lines)[0] + " is the row of no list, or of one that rows.txt describes; take its lines out.")
+
+    def describe(self, item, lines):
+        name, row = item["Name"], item.get("Row")
+        where = "lists.txt: the list " + name
+        unknown = [x for x in item if x not in self.KNOWN]
+        if unknown:
+            sys.exit(where + " has " + ", ".join(unknown) + ", which the generator does not know.")
+        schema = self.row_tables.schemas.get(row)
+        if schema is None or not item.get("Events") or ("Without" in item and "Fields" in item):
+            sys.exit(where + " has no row or no events, or two ways to leave fields out.")
+        class_name, table = LIST_CLASSES.get(row, (row, schema.get("x-table")))
+        key = schema.get("x-key", "")
+        if not table or not (key or row in LIST_CLASSES):
+            sys.exit(where + ": " + row + " has no table or no key.")
+        props = self.row_tables.generator.flatten(schema)[0]
+        described = [x for x in self.row_tables.tables if x["name"] == class_name]
+        not_served = dict(described[0]["not_served"] if described else lines.pop(class_name, {}))
+        left_out = item.get("Without") or [x for x in props if "Fields" in item and x not in item["Fields"]]
+        for column in left_out + item.get("Fields", []) + [x.split(" ")[0] for x in item.get("Order", [])]:
+            if column not in props:
+                sys.exit(where + " names " + column + ", which its row does not have.")
+        for column in not_served:
+            if column in props or column[0] in "+?":
+                sys.exit(where + ": " + class_name + "." + column + " is served; take its line out.")
+        columns = []
+        # What the API computes or keeps beside the table is no column of the program's class: neither served nor left out.
+        no_columns = [x for x in props if any(self.row_tables.generator.resolve(props[x]).get(y) for y in ("x-beside", "x-computed"))]
+        left_out = [x for x in left_out if x not in no_columns]
+        for column, column_schema in props.items():
+            if column in left_out or column in no_columns or (row == "GroupPermission" and column == "GroupPermKey"):
+                continue
+            kind, enum_name, nullable = self.row_tables.kind(column, column_schema, key, row + "." + column)
+            columns.append((column, kind, enum_name, nullable))
+        return {"name": name, "class": class_name, "table": table, "key": key, "columns": columns, "not_served": not_served, "left_out": left_out,
+                "order": item.get("Order", []), "events": item["Events"], "rows_left_out": item.get("WithoutRows", []), "only_rows": item.get("OnlyRows", []), "per_user": bool(item.get("PerUser"))}
+
+
 def cs_string(s):
     return '"' + s.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
@@ -893,6 +965,43 @@ def render_rows(pin, row_tables):
                 "\t\t\t\t\t\t[" + cs_string(column) + "]=" + cs_string(reason) + ",\r\n" for column, reason in table["not_served"].items())
                 + "\t\t\t\t\t}")
         w("\t\t\t\t}" + "".join(",\r\n\t\t\t\t\t" + x for x in args) + "),")
+    w("\t\t\t};")
+    w("\t\t}")
+    w("\t}")
+    w("}")
+    return "\r\n".join(lines) + "\r\n"
+
+
+def render_lists(pin, reference_lists):
+    """Generated/ApiReferenceLists.g.cs (API-READS, L1)."""
+    lines = []
+    w = lines.append
+    write_head(w, pin, "lists.txt")
+    w("using System.Collections.Generic;")
+    w("")
+    w("namespace OpenPmsDentalBusiness.Api.Rows {")
+    w("\t///<summary>The lists that getReferenceData answers, in its order.</summary>")
+    w("\tpublic static partial class ApiReferenceLists {")
+    w("\t\tprivate static ApiReferenceList[] MakeAll() {")
+    w("\t\t\treturn new[] {")
+    for item in reference_lists.lists:
+        w("\t\t\t\tnew ApiReferenceList(" + cs_string(item["name"]) + ",new ApiRowTable(typeof(global::OpenPmsDentalBusiness." + item["class"] + "),"
+          + cs_string(item["table"]) + ",\"/referencedata\"," + cs_string(item["key"]) + ",new[] {")
+        for column, kind, enum_name, nullable in item["columns"]:
+            w("\t\t\t\t\tnew ApiRowColumn(" + cs_string(column) + ",ApiRowKind." + kind + ",ApiRowUse.None"
+              + (",isNullable:true" if nullable else "") + (",apiRowEnum:ApiRowTables._enum" + enum_name if enum_name else "") + "),")
+        gone = dict(item["not_served"], **{x: "the list comes without it" for x in item["left_out"]})
+        if gone:
+            w("\t\t\t\t},notServed:new Dictionary<string,string> {")
+            for column, reason in gone.items():
+                w("\t\t\t\t\t[" + cs_string(column) + "]=" + cs_string(reason) + ",")
+        args = ["new[] { " + ",".join(cs_string(x) for x in item["events"]) + " }"]
+        for name, values in (("arrayOrder", item["order"]), ("arrayRowsLeftOut", item["rows_left_out"]), ("arrayOnlyRows", item["only_rows"])):
+            if values:
+                args.append(name + ":new[] { " + ",".join(cs_string(x) for x in values) + " }")
+        if item["per_user"]:
+            args.append("isPerUser:true")
+        w("\t\t\t\t})," + ",".join(args) + "),")
     w("\t\t\t};")
     w("\t\t}")
     w("\t}")
@@ -1010,8 +1119,10 @@ def main():
     generator.add_class("AuthRefreshRefused", {"$ref": "#/components/schemas/AuthRefreshRefused"})
     check_names(generator.order, read_table_classes())
     row_tables = RowTables(generator, read_rows())
+    reference_lists = ReferenceLists(row_tables, read_lists())  # before the tables are written: it adds enums
     is_different = False
-    for path, text in ((OUT, render(pin, generator, ops)), (OUT_ROWS, render_rows(pin, row_tables)), (OUT_FILTERS, render_filters(pin, row_tables))):
+    for path, text in ((OUT, render(pin, generator, ops)), (OUT_ROWS, render_rows(pin, row_tables)), (OUT_FILTERS, render_filters(pin, row_tables)),
+                       (OUT_LISTS, render_lists(pin, reference_lists))):
         data = text.encode("utf-8")
         name = os.path.relpath(path, ROOT)
         if args.check:
@@ -1029,7 +1140,8 @@ def main():
         print("Wrote " + name + ".")
     if not args.check:
         print(str(len(ops)) + " operations, " + str(len(generator.order)) + " types, " + str(len(row_tables.tables)) + " tables' rows, "
-              + str(sum(len(x["filters"]) for x in row_tables.tables)) + " filters of their lists.")
+              + str(sum(len(x["filters"]) for x in row_tables.tables)) + " filters of their lists, "
+              + str(len(reference_lists.lists)) + " lists in memory.")
         for table in row_tables.tables:
             if table["private"]:
                 print("Not made, since an address holds nothing personal: " + table["name"] + "." + ", ".join(table["private"]))

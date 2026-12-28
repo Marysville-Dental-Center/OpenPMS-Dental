@@ -17,7 +17,12 @@ namespace OpenPmsDentalBusiness {
 		public string PrefName;
 		///<summary>The stored value.</summary>
 		[CrudColumn(SpecialType=CrudSpecialColType.IsText)]
-		public string ValueString;
+		public string ValueString {
+			get { return GetIfKnown(_valueString,nameof(ValueString),PrefName); }
+			set { _valueString=value; }
+		}
+		[ColumnField(nameof(ValueString))]
+		private string _valueString;
 		///<summary>Documentation on usage and values of each pref.  Mostly deprecated now in favor of using XML comments in the code.</summary>
 		[CrudColumn(SpecialType=CrudSpecialColType.IsText)]
 		public string Comments;

@@ -531,7 +531,7 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>New table objects leave their string fields null; the generated CRUD and other code expect empty strings.</summary>
 		private static void SetNullStringsEmpty(object obj) {
-			FieldInfo[] arrayFieldInfos=obj.GetType().GetFields(BindingFlags.Public|BindingFlags.Instance);
+			FieldInfo[] arrayFieldInfos=TableColumns.GetFields(obj.GetType());
 			for(int i=0;i<arrayFieldInfos.Length;i++) {
 				if(arrayFieldInfos[i].FieldType==typeof(string) && arrayFieldInfos[i].GetValue(obj)==null) {
 					arrayFieldInfos[i].SetValue(obj,"");

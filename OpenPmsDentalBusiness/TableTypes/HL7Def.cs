@@ -63,7 +63,12 @@ namespace OpenPmsDentalBusiness{
 		///<summary>The username for logging into the Sftp server.</summary>
 		public string SftpUsername;
 		///<summary>The password used with the SftpUsername to log into the Sftp server.  This won't be displayed to the user but will be stored as encrypted text in the db.</summary>
-		public string SftpPassword;
+		public string SftpPassword {
+			get { return GetIfKnown(_sftpPassword,nameof(SftpPassword)); }
+			set { _sftpPassword=value; }
+		}
+		[ColumnField(nameof(SftpPassword))]
+		private string _sftpPassword;
 		///<summary>The socket used to connect to the Sftp server for retrieving inbound HL7 messages.  Currently only used by MedLabv2_3 interfaces.
 		///This will be the address:port of the Sftp server to connect to for retrieving lab results.  Example: server.address.com:20020.</summary>
 		public string SftpInSocket;

@@ -112,7 +112,7 @@ namespace AdoptionValidation {
 
 		public static List<FieldInfo> GetDbFields(Type type) {
 			List<FieldInfo> list=new List<FieldInfo>();
-			foreach(FieldInfo field in type.GetFields(BindingFlags.Public|BindingFlags.Instance)) {
+			foreach(FieldInfo field in TableColumns.GetFields(type)) {
 				CrudColumnAttribute crudColumn=GetCrudColumn(field);
 				if(crudColumn!=null && crudColumn.IsNotDbColumn) {
 					continue;

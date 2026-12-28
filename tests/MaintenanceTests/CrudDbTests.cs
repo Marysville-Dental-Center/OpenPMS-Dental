@@ -266,7 +266,7 @@ namespace MaintenanceTests {
 			MethodInfo methodSelectOne=typeCrud.GetMethod("SelectOne",new[] { typeof(long) });
 			MethodInfo methodUpdate=typeCrud.GetMethod("Update",new[] { type });
 			MethodInfo methodDelete=typeCrud.GetMethod("Delete",new[] { typeof(long) });
-			List<FieldInfo> listFields=type.GetFields(BindingFlags.Public|BindingFlags.Instance).ToList();
+			List<FieldInfo> listFields=TableColumns.GetFields(type).ToList();
 			FieldInfo fieldPriKey=listFields.First(x => GetCrudColumn(x)?.IsPriKey==true);
 			for(int pass=1;pass<=2;pass++) {
 				object obj=Activator.CreateInstance(type);

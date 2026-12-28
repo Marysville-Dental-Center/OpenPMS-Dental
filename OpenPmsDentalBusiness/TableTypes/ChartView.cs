@@ -24,7 +24,12 @@ namespace OpenPmsDentalBusiness{
 		///<summary>Set true to only show information regarding the selected teeth.</summary>
 		public bool SelectedTeethOnly;
 		///<summary>Enum:OrionStatus Which orion statuses to show. Will be zero if not orion.</summary>
-		public OrionStatus OrionStatusFlags;
+		public OrionStatus OrionStatusFlags {
+			get { return GetIfKnown(_orionStatusFlags,nameof(OrionStatusFlags)); }
+			set { _orionStatusFlags=value; }
+		}
+		[ColumnField(nameof(OrionStatusFlags))]
+		private OrionStatus _orionStatusFlags;
 		///<summary>Enum:ChartViewDates All,Today,Yesterday,ThisYear,LastYear</summary>
 		public ChartViewDates DatesShowing;
 		///<summary>set true to show treatment plan controls in chart module.</summary>

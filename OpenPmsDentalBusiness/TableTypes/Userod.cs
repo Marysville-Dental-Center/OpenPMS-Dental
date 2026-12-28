@@ -15,10 +15,20 @@ namespace OpenPmsDentalBusiness{
 		///<summary>The password details in a "HashType$Salt$Hash" format, separating the different fields by '$'.
 		///This is NOT the actual password but the encoded password hash.
 		///If the contents of this variable are not in the aforementioned format, it is assumed to be a legacy password hash (MD5).</summary>
-		public string Password;
+		public string Password {
+			get { return GetIfKnown(_password,nameof(Password)); }
+			set { _password=value; }
+		}
+		[ColumnField(nameof(Password))]
+		private string _password;
 		///<summary>Deprecated. Use UserGroupAttaches to link Userods to UserGroups.</summary>
 		[CrudColumn(IsNotCemtColumn=true)]
-		public long UserGroupNum;
+		public long UserGroupNum {
+			get { return GetIfKnown(_userGroupNum,nameof(UserGroupNum)); }
+			set { _userGroupNum=value; }
+		}
+		[ColumnField(nameof(UserGroupNum))]
+		private long _userGroupNum;
 		///<summary>FK to employee.EmployeeNum. Used for timecards to block access by other users.</summary>
 		[CrudColumn(IsNotCemtColumn=true)]
 		public long EmployeeNum;
@@ -41,7 +51,12 @@ namespace OpenPmsDentalBusiness{
 		[CrudColumn(IsNotCemtColumn=true)]
 		public bool DefaultHidePopups;
 		///<summary>Gets set to true if strong passwords are turned on, and this user changes their password to a strong password.  We don't store actual passwords, so this flag is the only way to tell.</summary>
-		public bool PasswordIsStrong;
+		public bool PasswordIsStrong {
+			get { return GetIfKnown(_passwordIsStrong,nameof(PasswordIsStrong)); }
+			set { _passwordIsStrong=value; }
+		}
+		[ColumnField(nameof(PasswordIsStrong))]
+		private bool _passwordIsStrong;
 		///<summary>When true, prevents user from having access to clinics that are not in the corresponding userclinic table.
 		///Many places throughout the program will optionally remove the 'All' option from this user when true.</summary>
 		[CrudColumn(IsNotCemtColumn=true)]
@@ -51,34 +66,84 @@ namespace OpenPmsDentalBusiness{
 		public bool InboxHidePopups;
 		///<summary>FK to userod.UserNum.  The user num within the Central Manager database.  Only editable via CEMT.  Can change when CEMT syncs.</summary>
 		[CrudColumn(IsNotCemtColumn=true,IsCemtSyncKey=true)]
-		public long UserNumCEMT;
+		public long UserNumCEMT {
+			get { return GetIfKnown(_userNumCEMT,nameof(UserNumCEMT)); }
+			set { _userNumCEMT=value; }
+		}
+		[ColumnField(nameof(UserNumCEMT))]
+		private long _userNumCEMT;
 		///<summary>The date and time of the most recent log in failure for this user.  Set to MinValue after user logs in successfully.</summary>
 		[CrudColumn(SpecialType=CrudSpecialColType.DateT,IsNotCemtColumn=true)]
-		public DateTime DateTFail;
+		public DateTime DateTFail {
+			get { return GetIfKnown(_dateTFail,nameof(DateTFail)); }
+			set { _dateTFail=value; }
+		}
+		[ColumnField(nameof(DateTFail))]
+		private DateTime _dateTFail;
 		///<summary>The number of times this user has failed to log into their account.  Set to 0 after user logs in successfully.</summary>
 		[CrudColumn(IsNotCemtColumn=true)]
-		public byte FailedAttempts;
+		public byte FailedAttempts {
+			get { return GetIfKnown(_failedAttempts,nameof(FailedAttempts)); }
+			set { _failedAttempts=value; }
+		}
+		[ColumnField(nameof(FailedAttempts))]
+		private byte _failedAttempts;
 		/// <summary>The username for the ActiveDirectory user to link the account to.</summary>
 		[CrudColumn(IsNotCemtColumn=true)]
-		public string DomainUser;
+		public string DomainUser {
+			get { return GetIfKnown(_domainUser,nameof(DomainUser)); }
+			set { _domainUser=value; }
+		}
+		[ColumnField(nameof(DomainUser))]
+		private string _domainUser;
 		///<summary>Boolean.  If true, the user's password needs to be reset on next login.</summary>
-		public bool IsPasswordResetRequired;
+		public bool IsPasswordResetRequired {
+			get { return GetIfKnown(_isPasswordResetRequired,nameof(IsPasswordResetRequired)); }
+			set { _isPasswordResetRequired=value; }
+		}
+		[ColumnField(nameof(IsPasswordResetRequired))]
+		private bool _isPasswordResetRequired;
 		///<summary>A hashed pin that is used for mobile web validation on eClipboard. Not used in OD proper.</summary>
 		[CrudColumn(IsNotCemtColumn=true)]
-		public string MobileWebPin;
+		public string MobileWebPin {
+			get { return GetIfKnown(_mobileWebPin,nameof(MobileWebPin)); }
+			set { _mobileWebPin=value; }
+		}
+		[ColumnField(nameof(MobileWebPin))]
+		private string _mobileWebPin;
 		///<summary>The number of attempts the mobile web pin has failed. Reset on successful attempt.</summary>
 		[CrudColumn(IsNotCemtColumn=true)]
-		public byte MobileWebPinFailedAttempts;
+		public byte MobileWebPinFailedAttempts {
+			get { return GetIfKnown(_mobileWebPinFailedAttempts,nameof(MobileWebPinFailedAttempts)); }
+			set { _mobileWebPinFailedAttempts=value; }
+		}
+		[ColumnField(nameof(MobileWebPinFailedAttempts))]
+		private byte _mobileWebPinFailedAttempts;
 		///<summary>Minimum date if last login date and time is unknown.
 		///Otherwise contians the last date and time this user successfully logged in.</summary>
 		[CrudColumn(SpecialType=CrudSpecialColType.DateT,IsNotCemtColumn=true)]
-		public DateTime DateTLastLogin;
+		public DateTime DateTLastLogin {
+			get { return GetIfKnown(_dateTLastLogin,nameof(DateTLastLogin)); }
+			set { _dateTLastLogin=value; }
+		}
+		[ColumnField(nameof(DateTLastLogin))]
+		private DateTime _dateTLastLogin;
 		///<summary>Pin for ODT. This is the hashed value of the pin. Not used in OD proper.</summary>
 		[CrudColumn(IsNotCemtColumn=true)]
-		public string EClipboardClinicalPin;
+		public string EClipboardClinicalPin {
+			get { return GetIfKnown(_eClipboardClinicalPin,nameof(EClipboardClinicalPin)); }
+			set { _eClipboardClinicalPin=value; }
+		}
+		[ColumnField(nameof(EClipboardClinicalPin))]
+		private string _eClipboardClinicalPin;
 		///<summary>A unique number that corresponds to the number on an employee badge. The last numbers on an employee badge. Will be 1 to 4 digits. These numbers are assigned to the badges by the factory. We order a specific range of badges, such as 1801-2000, which are assigned in order and not reused to avoid duplicates. The first four digits on the badges are not used by the Lenel OnGuard software, so we do not use them here either.</summary>
 		[CrudColumn(IsNotCemtColumn=true)]
-		public string BadgeId;
+		public string BadgeId {
+			get { return GetIfKnown(_badgeId,nameof(BadgeId)); }
+			set { _badgeId=value; }
+		}
+		[ColumnField(nameof(BadgeId))]
+		private string _badgeId;
 
 		///<summary>Rreturns a struct created from the database-ready password which is stored in the Password field.</summary>
 		public PasswordContainer GetPasswordContainer() {

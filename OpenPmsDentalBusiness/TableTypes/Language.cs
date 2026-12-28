@@ -11,7 +11,12 @@ namespace OpenPmsDentalBusiness{
 		public long LanguageNum;
 		///<summary>No longer used.</summary>
 		[CrudColumn(SpecialType=CrudSpecialColType.IsText)]
-		public string EnglishComments;
+		public string EnglishComments {
+			get { return GetIfKnown(_englishComments,nameof(EnglishComments)); }
+			set { _englishComments=value; }
+		}
+		[ColumnField(nameof(EnglishComments))]
+		private string _englishComments;
 		///<summary>A string representing the class where the translation is used.</summary>
 		[CrudColumn(SpecialType=CrudSpecialColType.IsText)]
 		public string ClassType;

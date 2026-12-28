@@ -19,7 +19,7 @@ namespace xCrudGenerator {
 		public static string GetSnippet(Type typeClass,SnippetType snipType,bool isMobile){
 			//bool isMobile=CrudGenHelper.IsMobile(typeClass);
 			string Sname=GetSname(typeClass.Name);
-			FieldInfo[] fields=typeClass.GetFields();//We can't assume they are in the correct order.
+			FieldInfo[] fields=TableColumns.GetFields(typeClass);//We can't assume they are in the correct order.
 			FieldInfo priKey=null;
 			FieldInfo priKey1=null;
 			FieldInfo priKey2=null;

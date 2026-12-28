@@ -22,7 +22,12 @@ namespace OpenPmsDentalBusiness{
 		///<summary>If true, then this server cannot initiate an update.  Typical for satellite servers.</summary>
 		public bool UpdateBlocked;
 		///<summary>Deprecated. Monitoring the status of replication is now monitored by a separate service. See online manual for information on installing the new service. The description or name of the comptuer that will monitor replication for this server.</summary>
-		public string SlaveMonitor;
+		public string SlaveMonitor {
+			get { return GetIfKnown(_slaveMonitor,nameof(SlaveMonitor)); }
+			set { _slaveMonitor=value; }
+		}
+		[ColumnField(nameof(SlaveMonitor))]
+		private string _slaveMonitor;
 
 		public ReplicationServer Copy() {
 			return (ReplicationServer)this.MemberwiseClone();

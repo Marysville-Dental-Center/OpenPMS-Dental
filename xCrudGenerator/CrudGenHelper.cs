@@ -206,7 +206,7 @@ namespace xCrudGenerator {
 
 		///<summary>True if the table contains any IsNotCemtColumn attributes set to true.</summary>
 		public static bool IsTableSkipCemt(Type typeClass) {
-			FieldInfo[] tableFields = typeClass.GetFields();
+			FieldInfo[] tableFields = TableColumns.GetFields(typeClass);
 			return ContainsFieldsNotCemtColumn(tableFields);
 		}
 
@@ -388,7 +388,7 @@ namespace xCrudGenerator {
 			DataTable table=DataCore.GetTable(command);
 			//We also are going to check to make sure there are not any extra columns in the database that are not in the code.
 			HashSet<string> setDbColumns=new HashSet<string>(table.Select().Select(x => x["COLUMN_NAME"].ToString()));
-			FieldInfo[] fields=typeClass.GetFields();
+			FieldInfo[] fields=TableColumns.GetFields(typeClass);
 			for(int i=0;i<fields.Length;i++){
 				if(IsNotDbColumn(fields[i])){
 					continue;

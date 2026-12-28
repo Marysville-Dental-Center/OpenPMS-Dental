@@ -304,7 +304,7 @@ namespace OpenPmsApi.Tests {
 			HashSet<string> hashSetForbidden=ReferenceDataLists.GetColumnsForbidden();
 			string[] arrayParts={ "Pass","Secret","Token","SSN","Birth","Pin","PatNum" };
 			foreach(string name in ReferenceDataLists.Kept) {
-				List<string> listColumns=dictTypes[name].GetFields(BindingFlags.Public|BindingFlags.Instance).Select(x => x.Name).ToList();
+				List<string> listColumns=TableColumns.GetFields(dictTypes[name]).Where(x => !x.IsStatic).Select(x => x.Name).ToList();
 				//What the API leaves out of its answer (api-rows.md, section 3) may be a column of a list that is kept, as it never comes; if it does, the list is not kept.
 				CollectionAssert.AreEqual(new List<string>(),listColumns.Where(x => hashSetForbidden.Contains(x) && !ApiLeftOut.GetColumns(dictTypes[name]).Contains(x)
 					&& !_arrayColumnsNotAnswered.Contains(name+"."+x)).ToList(),name);
@@ -369,6 +369,9 @@ namespace OpenPmsApi.Tests {
 				Assert.IsFalse(ReferenceDataLists.IsSecretSetting(name,"x"),name);
 			}
 			Assert.IsFalse(ReferenceDataLists.IsSecretSetting(nameof(PrefName.CloudPasswordNeedsReset),"1"),"a yes or no");
+			//The API sends this one as 1 or 0, never what is stored: an older database may hold an old text there.
+			Assert.IsFalse(ReferenceDataLists.IsSecretSetting(nameof(PrefName.DistributorKey),"1"),"a yes or no");
+			Assert.IsFalse(ReferenceDataLists.IsSecretSetting(nameof(PrefName.DistributorKey),"0"),"a yes or no");
 			Assert.IsTrue(ReferenceDataLists.IsSecretSetting(nameof(PrefName.PracticeBankNumber),"x"),"no credential, but given only with a right");
 			Assert.IsFalse(ReferenceDataLists.GetColumnsForbidden().Contains(nameof(Pref.ValueString)),"The other preferences are kept with their values.");
 		}

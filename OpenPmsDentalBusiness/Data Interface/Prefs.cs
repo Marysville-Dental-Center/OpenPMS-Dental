@@ -108,6 +108,11 @@ namespace OpenPmsDentalBusiness{
 			}
 		}
 
+		///<summary>API-READS, L1: the cache of this connection, for Api.ReferenceData.</summary>
+		internal static IRowsCache GetRowsCache() {
+			return _prefCache;
+		}
+
 		public static void AddOnCacheRefreshEvent(OnCacheRefreshDelegate d) {
 			_prefCache.OnCacheRefresh+=d;
 		}
@@ -145,7 +150,7 @@ namespace OpenPmsDentalBusiness{
 		///Throws an exception indicating that the prefName passed in is invalid if it cannot be found in the cache (old behavior).</summary>
 		public static Pref GetOne(string prefName) {
 			if(!_prefCache.GetContainsKey(prefName)) {
-				throw new Exception(prefName+" is an invalid pref name.");
+				throw new Exception(prefName+" is an invalid pref name: the preferences that were read have no such row.");
 			}
 			return _prefCache.GetOne(prefName);
 		}
@@ -162,12 +167,18 @@ namespace OpenPmsDentalBusiness{
 			return GetTableFromCache(true);
 		}
 
-		///<summary>MA-ROUTE-PREFS: every preference this computer has read, by name. Empty when none has been read yet.</summary>
+		///<summary>False when the preference came without its value (it holds a credential, or a right is needed for it): it is there, and reading its value says why it is not known. True for one that has no row.
+		///</summary>
+		public static bool IsValueKnown(string prefName) {
+			return _prefCache.DictIsNull() || !_prefCache.GetContainsKey(prefName) || !Api.Rows.ApiLeftOut.IsNotKnown(_prefCache.GetOne(prefName),nameof(Pref.ValueString));
+		}
+
+		///<summary>MA-ROUTE-PREFS: every preference this computer has read, by name, without those that came without their value. Empty when none has been read yet.</summary>
 		internal static Dictionary<string,string> GetValuesCached() {
 			if(_prefCache.DictIsNull()) {
 				return new Dictionary<string,string>();
 			}
-			return _prefCache.GetWhere(x => true).ToDictionary(x => x.PrefName,x => x.ValueString??"");
+			return _prefCache.GetWhere(x => !Api.Rows.ApiLeftOut.IsNotKnown(x,nameof(Pref.ValueString))).ToDictionary(x => x.PrefName,x => x.ValueString??"");
 		}
 
 		public static void RemoveFlagNoCache<T>(PrefName prefName,T enumFlag) where T : Enum {

@@ -260,6 +260,7 @@ deleteRecall
 setRecallStatus
 switchRecallType
 getRecallType
+getReferenceData
 createRecallType
 updateRecallType
 setRecallTypeTriggers

@@ -20,7 +20,7 @@ namespace xCrudGenerator {
 			StringBuilder results) 
 		{
 			StringBuilder strb;
-			FieldInfo[] fields=typeClass.GetFields();//We can't assume they are in the correct order.
+			FieldInfo[] fields=TableColumns.GetFields(typeClass);//We can't assume they are in the correct order.
 			FieldInfo priKey=null;
 			FieldInfo priKey1=null;
 			FieldInfo priKey2=null;

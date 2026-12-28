@@ -39,7 +39,7 @@ namespace OpenPmsDentalBusiness{
 			Type tp=typeof(T);
 			//List<object> list=new List<object>();
 			List<T> list=new List<T>();
-			FieldInfo[] fieldInfo=tp.GetFields();
+			FieldInfo[] fieldInfo=TableColumns.GetFields(tp);
 			Object obj=default(T);
 			for(int i=0;i<Rows.Count;i++){
 				ConstructorInfo constructor=tp.GetConstructor(System.Type.EmptyTypes);

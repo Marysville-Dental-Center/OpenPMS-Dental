@@ -21,13 +21,28 @@ namespace OpenPmsDentalBusiness {
 		public bool IsInProcess;
 		///<summary>Timestamp automatically generated and user not allowed to change.  The actual date of entry.</summary>
 		[CrudColumn(SpecialType=CrudSpecialColType.DateTEntry)]
-		public DateTime SecDateTEntry;
+		public DateTime SecDateTEntry {
+			get { return GetIfKnown(_secDateTEntry,nameof(SecDateTEntry)); }
+			set { _secDateTEntry=value; }
+		}
+		[ColumnField(nameof(SecDateTEntry))]
+		private DateTime _secDateTEntry;
 		///<summary>Automatically updated by MySQL every time a row is added or changed. Could be changed due to user editing, custom queries or program
 		///updates.  Not user editable with the UI.</summary>
 		[CrudColumn(SpecialType=CrudSpecialColType.TimeStamp)]
-		public DateTime SecDateTEdit;
+		public DateTime SecDateTEdit {
+			get { return GetIfKnown(_secDateTEdit,nameof(SecDateTEdit)); }
+			set { _secDateTEdit=value; }
+		}
+		[ColumnField(nameof(SecDateTEdit))]
+		private DateTime _secDateTEdit;
 		///<summary>FK to patient.PatNum.</summary>
-		public long PatNum;
+		public long PatNum {
+			get { return GetIfKnown(_patNum,nameof(PatNum)); }
+			set { _patNum=value; }
+		}
+		[ColumnField(nameof(PatNum))]
+		private long _patNum;
 
 		///<summary></summary>
 		public ProcMultiVisit Copy() {

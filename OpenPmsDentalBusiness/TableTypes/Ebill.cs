@@ -13,9 +13,19 @@ namespace OpenPmsDentalBusiness {
 		///<summary>The account number for the e-statement client.</summary>
 		public string ClientAcctNumber;
 		///<summary>The user name for this particular account.</summary>
-		public string ElectUserName;
+		public string ElectUserName {
+			get { return GetIfKnown(_electUserName,nameof(ElectUserName)); }
+			set { _electUserName=value; }
+		}
+		[ColumnField(nameof(ElectUserName))]
+		private string _electUserName;
 		///<summary>The password for this particular account.</summary>
-		public string ElectPassword;
+		public string ElectPassword {
+			get { return GetIfKnown(_electPassword,nameof(ElectPassword)); }
+			set { _electPassword=value; }
+		}
+		[ColumnField(nameof(ElectPassword))]
+		private string _electPassword;
 		///<summary>Enum:EbillAddress </summary>
 		public EbillAddress PracticeAddress;
 		///<summary>Enum:EbillAddress </summary>

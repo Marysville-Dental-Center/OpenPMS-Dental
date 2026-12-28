@@ -92,7 +92,8 @@ namespace OpenPmsDental {
 		}
 
 		private static void Restore(TableBase row,TableBase rowOld) {
-			foreach(FieldInfo fieldInfo in row.GetType().GetFields(BindingFlags.Public|BindingFlags.Instance)) {
+			row.TakeColumnsNotKnown(rowOld);
+			foreach(FieldInfo fieldInfo in TableColumns.GetFields(row.GetType())) {
 				fieldInfo.SetValue(row,fieldInfo.GetValue(rowOld));
 			}
 		}

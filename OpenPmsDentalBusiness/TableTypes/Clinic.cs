@@ -48,7 +48,12 @@ namespace OpenPmsDentalBusiness{
 		///<summary>Does not include any punctuation.  Exactly 10 digits or blank in USA and Canada.</summary>
 		public string Phone;
 		///<summary>The account number for deposits.</summary>
-		public string BankNumber;
+		public string BankNumber {
+			get { return GetIfKnown(_bankNumber,nameof(BankNumber)); }
+			set { _bankNumber=value; }
+		}
+		[ColumnField(nameof(BankNumber))]
+		private string _bankNumber;
 		///<summary>Enum:PlaceOfService Usually 0 unless a mobile clinic for instance.</summary>
 		public PlaceOfService DefaultPlaceService;
 		///<summary>FK to provider.ProvNum.  0=Default practice provider, -1=Treating provider.</summary>
@@ -61,9 +66,19 @@ namespace OpenPmsDentalBusiness{
 		public long DefaultProv;
 		///<summary>DateSMSContract was signed.</summary>
 		[CrudColumn(SpecialType=CrudSpecialColType.DateT)]
-		public DateTime SmsContractDate;
+		public DateTime SmsContractDate {
+			get { return GetIfKnown(_smsContractDate,nameof(SmsContractDate)); }
+			set { _smsContractDate=value; }
+		}
+		[ColumnField(nameof(SmsContractDate))]
+		private DateTime _smsContractDate;
 		///<summary>Always stored in USD, this is the desired limit for SMS out for a given month.</summary>
-		public double SmsMonthlyLimit;
+		public double SmsMonthlyLimit {
+			get { return GetIfKnown(_smsMonthlyLimit,nameof(SmsMonthlyLimit)); }
+			set { _smsMonthlyLimit=value; }
+		}
+		[ColumnField(nameof(SmsMonthlyLimit))]
+		private double _smsMonthlyLimit;
 		///<summary>True if this clinic is a medical clinic.  Used to hide/change certain areas of Open Dental, like hiding the tooth chart and changing
 		///'dentist' to 'provider'.</summary>
 		public bool IsMedicalOnly;
@@ -79,14 +94,29 @@ namespace OpenPmsDentalBusiness{
 		///Abbr is required and should not be blank.</summary>
 		public string Abbr;
 		///<summary>FK to medlab.PatAccountNum.  Used to filter MedLab results by the MedLab Account Number assigned to each clinic.</summary>
-		public string MedLabAccountNum;
+		public string MedLabAccountNum {
+			get { return GetIfKnown(_medLabAccountNum,nameof(MedLabAccountNum)); }
+			set { _medLabAccountNum=value; }
+		}
+		[ColumnField(nameof(MedLabAccountNum))]
+		private string _medLabAccountNum;
 		///<summary>Clinic level preference. (Better Name is "IsAutomationEnabled" but that conflicts with other definitions of what Automation means. 
 		///Determines if autocomm should be sent for/from this clinic.</summary>
 		public bool IsConfirmEnabled;
 		///<summary>Deprecated. Clinic level preference. If true then this clinic is using the default automated reminder/confirmation settings as defined by the user.</summary>
-		public bool IsConfirmDefault;
+		public bool IsConfirmDefault {
+			get { return GetIfKnown(_isConfirmDefault,nameof(IsConfirmDefault)); }
+			set { _isConfirmDefault=value; }
+		}
+		[ColumnField(nameof(IsConfirmDefault))]
+		private bool _isConfirmDefault;
 		///<summary>Deprecated as of 17.1, use signup portal. Indicates whether or not the New Patient Appointment version of Web Sched is excluded for this specifc clinic.</summary>
-		public bool IsNewPatApptExcluded;
+		public bool IsNewPatApptExcluded {
+			get { return GetIfKnown(_isNewPatApptExcluded,nameof(IsNewPatApptExcluded)); }
+			set { _isNewPatApptExcluded=value; }
+		}
+		[ColumnField(nameof(IsNewPatApptExcluded))]
+		private bool _isNewPatApptExcluded;
 		///<summary>Indicates whether or not the clinic is hidden.</summary>
 		public bool IsHidden;
 		///<summary>Not currently used by Open Dental but is used by other software's.</summary>

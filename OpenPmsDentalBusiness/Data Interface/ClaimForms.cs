@@ -33,6 +33,11 @@ namespace OpenPmsDentalBusiness{
 				}
 				return listClaimForms;
 			}
+			protected override List<ClaimForm> PrepareRows(List<ClaimForm> listRows) {
+				ILookup<long,ClaimFormItem> lookupItems=ClaimFormItems.GetWhere(x => true).ToLookup(x => x.ClaimFormNum);
+				listRows.ForEach(x => x.Items=lookupItems[x.ClaimFormNum].ToList());
+				return listRows;
+			}
 			protected override ClaimForm Copy(ClaimForm claimForm) {
 				return claimForm.Copy();
 			}

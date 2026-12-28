@@ -17,7 +17,7 @@ namespace OpenPmsDentalBusiness {
 		public Object ToObject(Type objectType) {
 			ConstructorInfo constructor=objectType.GetConstructor(System.Type.EmptyTypes);
 			Object obj=constructor.Invoke(null);
-			FieldInfo[] fieldInfo=objectType.GetFields();
+			FieldInfo[] fieldInfo=TableColumns.GetFields(objectType);
 			for(int f=0;f<fieldInfo.Length;f++){
 				if(fieldInfo[f].FieldType==typeof(int)){
 					fieldInfo[f].SetValue(obj,PIn.Long(this[f]));

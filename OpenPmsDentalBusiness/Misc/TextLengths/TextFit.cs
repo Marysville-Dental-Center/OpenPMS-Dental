@@ -123,7 +123,7 @@ namespace OpenPmsDentalBusiness {
 		///column is cut at the end of a word.</summary>
 		public static void FitRow(TableBase row) {
 			string table=CrudTableAttribute.GetTableName(row.GetType());
-			foreach(FieldInfo fieldInfo in row.GetType().GetFields(BindingFlags.Public|BindingFlags.Instance).Where(x => x.FieldType==typeof(string))) {
+			foreach(FieldInfo fieldInfo in TableColumns.GetFields(row.GetType()).Where(x => x.FieldType==typeof(string))) {
 				ColumnWidth? columnWidth=ColumnWidths.Find(table,fieldInfo.Name);
 				string? text=(string?)fieldInfo.GetValue(row);
 				if(columnWidth!=null && !columnWidth.Fits(text)) {

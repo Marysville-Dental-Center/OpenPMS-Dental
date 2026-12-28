@@ -93,7 +93,7 @@ namespace OpenPmsApi.Tests {
 
 		///<summary>As the service writes a row: its columns by name.</summary>
 		private static Dictionary<string,object?> ToJson(TableBase row) {
-			return row.GetType().GetFields().Where(x => !x.IsLiteral && (x.FieldType==typeof(string) || x.FieldType==typeof(long) || x.FieldType==typeof(bool) || x.FieldType.IsEnum))
+			return TableColumns.GetFields(row.GetType()).Where(x => !x.IsLiteral && (x.FieldType==typeof(string) || x.FieldType==typeof(long) || x.FieldType==typeof(bool) || x.FieldType.IsEnum))
 				.ToDictionary(x => x.Name,x => x.FieldType.IsEnum ? x.GetValue(row)!.ToString() : x.GetValue(row));
 		}
 
@@ -158,12 +158,11 @@ namespace OpenPmsApi.Tests {
 
 		///<summary>Switches the lists on, read from this stand-in, with every cache empty.</summary>
 		public ListsInMemory SwitchOn(ReferenceDataStore? referenceDataStore=null) {
-			_listBefore??=GetFieldsOfCaches().Select(x => (x.cache,x.fieldInfo,x.fieldInfo.GetValue(x.cache))).ToList();
+			KeepCaches();
 			ApiRouting.FuncIsReadRoutedOverride=x => x==ApiArea.ReferenceData;
 			ListsInMemory listsInMemory=new ListsInMemory(this,() => referenceDataStore);
 			ApiLists.ListsOverride=listsInMemory;
-			Cache.ClearCaches();
-			WikiPages.ClearCache();
+			ClearCaches();
 			return listsInMemory;
 		}
 
@@ -171,8 +170,21 @@ namespace OpenPmsApi.Tests {
 		public static void SwitchOff() {
 			ApiRouting.FuncIsReadRoutedOverride=null;
 			ApiLists.ListsOverride=null;
+			RestoreCaches();
+		}
+
+		///<summary>Before a test that fills caches: what other tests of this process filled for all that come after them.</summary>
+		public static void KeepCaches() {
+			_listBefore??=GetFieldsOfCaches().Select(x => (x.cache,x.fieldInfo,x.fieldInfo.GetValue(x.cache))).ToList();
+		}
+
+		public static void ClearCaches() {
 			Cache.ClearCaches();
 			WikiPages.ClearCache();
+		}
+
+		public static void RestoreCaches() {
+			ClearCaches();
 			foreach((object? cache,FieldInfo fieldInfo,object? value) in _listBefore??new List<(object?,FieldInfo,object?)>()) {
 				fieldInfo.SetValue(cache,value);
 			}

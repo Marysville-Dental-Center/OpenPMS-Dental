@@ -71,7 +71,7 @@ namespace ForkMigrationTests {
 			Assert.AreEqual("utf8mb3",schemaTable.Charset);
 			Assert.AreEqual("UNIQUE KEY",schemaTable.GetIndex("SettingKey").Kind,"One row per key.");
 			Assert.AreEqual(TABLE,CrudTableAttribute.GetTableName(typeof(ForkSetting)).ToLowerInvariant());
-			List<string> listFields=typeof(ForkSetting).GetFields(BindingFlags.Public|BindingFlags.Instance).Select(x => x.Name).ToList();
+			List<string> listFields=TableColumns.GetFields(typeof(ForkSetting)).Select(x => x.Name).ToList();
 			CollectionAssert.AreEqual(listFields,schemaTable.Columns.Select(x => x.Name).ToList());
 		}
 

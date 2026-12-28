@@ -166,6 +166,14 @@ namespace OpenPmsDentalBusiness{
 				}
 				return listOps;
 			}
+			///<summary>API-READS, L1. The definitions of online scheduling stay null, which each save takes as "leave the links as they are" (Sync, DefLinks.SyncWebSchedOpLinks): the links are no list in memory,
+			///and nothing else reads them.</summary>
+			protected override List<Operatory> PrepareRows(List<Operatory> listRows) {
+				HashSet<long> hashSetViews=new HashSet<long>(ApptViews.GetWhere(x => x.ClinicNum==0).Select(x => x.ApptViewNum));
+				HashSet<long> hashSetOps=new HashSet<long>(ApptViewItems.GetWhere(x => hashSetViews.Contains(x.ApptViewNum)).Select(x => x.OpNum));
+				listRows.ForEach(x => x.IsInHQView=hashSetOps.Contains(x.OperatoryNum));
+				return listRows;
+			}
 			protected override Operatory Copy(Operatory operatory) {
 				return operatory.Copy();
 			}

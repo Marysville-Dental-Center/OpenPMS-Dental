@@ -446,7 +446,8 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>Preference rows that are not in the PrefName enum: Open Dental rows this program reads by name (docs/port-notes/SWMAP.md, for
 		///example ReplicationWriteReadDelayMS) and the migration bookkeeping rows. The program's own settings are in forksetting (ForkSettings). Returns the cached value, or defaultValue when the preference cache is not filled yet or has no row with that
-		///name. Never fills the cache and never throws, so it is safe on any thread and in any code path.</summary>
+		///name. Never fills the cache and never throws, so it is safe on any thread and in any code path; but for a preference that is there and came without its value (ColumnNotKnownException), which is never
+		///taken for one that has its default.</summary>
 		public static string GetRawOrDefault(string prefName,string defaultValue) {
 			try {
 				if(Prefs.DictIsNull() || !Prefs.GetContainsKey(prefName)) {
@@ -454,7 +455,7 @@ namespace OpenPmsDentalBusiness {
 				}
 				return Prefs.GetOne(prefName).ValueString??defaultValue;
 			}
-			catch(Exception ex) {
+			catch(Exception ex) when(!(ex is ColumnNotKnownException)) {
 				ex.DoNothing();
 				return defaultValue;
 			}

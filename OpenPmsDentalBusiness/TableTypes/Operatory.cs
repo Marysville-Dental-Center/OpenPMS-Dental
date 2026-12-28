@@ -36,7 +36,12 @@ namespace OpenPmsDentalBusiness{
 		///<summary>Deprecated as of 18.1.  Entries within the deflink table indicate if this operatory is in fact available for WebSched New Pat Appt.
 		///Old summary: Operatories with IsNewPatAppt set to true will be the ONLY operatories considered when searching for available time slots.
 		///This is in regards to the New Patient Appointment portion of the Web Sched web application.</summary>
-		public bool IsNewPatAppt;
+		public bool IsNewPatAppt {
+			get { return GetIfKnown(_isNewPatAppt,nameof(IsNewPatAppt)); }
+			set { _isNewPatAppt=value; }
+		}
+		[ColumnField(nameof(IsNewPatAppt))]
+		private bool _isNewPatAppt;
 		///<summary>FK to definition.DefNum. The type of the Operatory. This value is not normally used, but rather to just mark which type the Operatory is.</summary>
 		public long OperatoryType;
 

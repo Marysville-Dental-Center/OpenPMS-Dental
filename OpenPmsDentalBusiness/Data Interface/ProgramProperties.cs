@@ -272,7 +272,7 @@ namespace OpenPmsDentalBusiness {
 
 		#region Vendor-direct helpers
 		///<summary>Returns the value for the clinic's row, else the ClinicNum 0 row, else "". Reads the cache and never throws, so a workstation never
-		///fails just because nobody has opened the integration's setup window yet. Every new vendor-direct reader uses this.</summary>
+		///fails just because nobody has opened the integration's setup window yet; but for a value that the API left out, which must not look like an empty one. Every new vendor-direct reader uses this.</summary>
 		public static string GetValOrDefault(long programNum,string desc,long clinicNum) {
 			Meth.NoCheckMiddleTierRole();
 			try {
@@ -282,7 +282,7 @@ namespace OpenPmsDentalBusiness {
 					??listProgramProperties.Where(x => x.ClinicNum==0).OrderBy(x => x.ProgramPropertyNum).FirstOrDefault();
 				return programProperty?.PropertyValue??"";
 			}
-			catch(Exception ex) {
+			catch(Exception ex) when(!(ex is ColumnNotKnownException)) {
 				ex.DoNothing();
 				return "";
 			}

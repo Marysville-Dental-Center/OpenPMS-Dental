@@ -14,7 +14,12 @@ namespace OpenPmsDentalBusiness {
 		///<summary>.</summary>
 		public string EmailUsername;
 		///<summary>Password associated with this email address.  Encrypted when stored in the database and decrypted before using.</summary>
-		public string EmailPassword;
+		public string EmailPassword {
+			get { return GetIfKnown(_emailPassword,nameof(EmailPassword)); }
+			set { _emailPassword=value; }
+		}
+		[ColumnField(nameof(EmailPassword))]
+		private string _emailPassword;
 		///<summary>Usually 587, sometimes 25 or 465.</summary>
 		public int ServerPort;
 		///<summary>.</summary>
@@ -32,10 +37,20 @@ namespace OpenPmsDentalBusiness {
     [CrudColumn(IsNotDbColumn=true)]
     public long WebmailProvNum;
 		///<summary>Needed for OAuth.</summary>
-		public string AccessToken;
+		public string AccessToken {
+			get { return GetIfKnown(_accessToken,nameof(AccessToken)); }
+			set { _accessToken=value; }
+		}
+		[ColumnField(nameof(AccessToken))]
+		private string _accessToken;
 		///<summary>Needed for OAuth.</summary>
 		[CrudColumn(SpecialType=CrudSpecialColType.IsText)]
-		public string RefreshToken;
+		public string RefreshToken {
+			get { return GetIfKnown(_refreshToken,nameof(RefreshToken)); }
+			set { _refreshToken=value; }
+		}
+		[ColumnField(nameof(RefreshToken))]
+		private string _refreshToken;
 		///<summary>When true, this will allow the user to download emails to their inbox.</summary>
 		public bool DownloadInbox;
 		///<summary>Allows gmail users to specify search parameters</summary>

@@ -27,6 +27,12 @@ namespace OpenPmsDentalBusiness{
 			protected override List<LanguageForeign> TableToList(DataTable table) {
 				return Crud.LanguageForeignCrud.TableToList(table);
 			}
+			protected override List<LanguageForeign> PrepareRows(List<LanguageForeign> listRows) {
+				if(CultureInfo.CurrentCulture.Name=="en-US") {
+					return new List<LanguageForeign>();
+				}
+				return listRows.Where(x => x.Culture.StartsWith(CultureInfo.CurrentCulture.TwoLetterISOLanguageName,StringComparison.OrdinalIgnoreCase)).ToList();
+			}
 			protected override LanguageForeign Copy(LanguageForeign languageForeign) {
 				return languageForeign.Copy();
 			}

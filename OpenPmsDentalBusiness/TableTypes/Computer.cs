@@ -15,7 +15,12 @@ namespace OpenPmsDentalBusiness{
 		///<summary>Allows us to tell which computers are running.  All workstations record a heartbeat here at an interval of 3 minutes.  
 		///So if the heartbeat is fairly fresh, then that's an accurate indicator of whether Open Dental is running on that computer.</summary>
 		[CrudColumn(SpecialType=CrudSpecialColType.DateT)]
-		public DateTime LastHeartBeat;
+		public DateTime LastHeartBeat {
+			get { return GetIfKnown(_lastHeartBeat,nameof(LastHeartBeat)); }
+			set { _lastHeartBeat=value; }
+		}
+		[ColumnField(nameof(LastHeartBeat))]
+		private DateTime _lastHeartBeat;
 
 		public Computer Copy() {
 			return (Computer)this.MemberwiseClone();

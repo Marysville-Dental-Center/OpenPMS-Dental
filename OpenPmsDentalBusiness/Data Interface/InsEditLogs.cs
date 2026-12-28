@@ -154,7 +154,7 @@ namespace OpenPmsDentalBusiness {
 			if(itemCur==null) {
 				priKeyItem = itemOld;
 			}
-			FieldInfo fieldInfoPriKey = priKeyItem.GetType().GetFields().Where(x => x.IsDefined(typeof(CrudColumnAttribute))
+			FieldInfo fieldInfoPriKey = TableColumns.GetFields(priKeyItem.GetType()).Where(x => x.IsDefined(typeof(CrudColumnAttribute))
 			 && ((CrudColumnAttribute)x.GetCustomAttribute(typeof(CrudColumnAttribute))).IsPriKey).First();
 			long priKey = (long) fieldInfoPriKey.GetValue(priKeyItem);
 			string priKeyColName = fieldInfoPriKey.Name;
@@ -203,7 +203,7 @@ namespace OpenPmsDentalBusiness {
 				return;
 			}
 			List<InsEditLog> listInsEditLogsForInsert=new List<InsEditLog>();
-			List<FieldInfo> listFieldInfos=priKeyItem.GetType().GetFields().Cast<FieldInfo>().ToList();
+			List<FieldInfo> listFieldInfos=TableColumns.GetFields(priKeyItem.GetType()).Cast<FieldInfo>().ToList();
 			for(int i=0;i<listFieldInfos.Count;i++) {
 				if(listFieldInfos[i].IsDefined(typeof(CrudColumnAttribute))){
 					CrudColumnAttribute crudColumnAttribute=(CrudColumnAttribute)listFieldInfos[i].GetCustomAttribute(typeof(CrudColumnAttribute));

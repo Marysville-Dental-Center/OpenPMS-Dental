@@ -33,6 +33,8 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 		Flags,
 		///<summary>The colour's ARGB number.</summary>
 		Colour,
+		///<summary>Years, months, weeks and days (the program's Interval).</summary>
+		Interval,
 	}
 
 	///<summary>Which saves take a column. A column none of them takes is the API's own to write (the key, a time stamp, a count it keeps).</summary>
@@ -179,8 +181,8 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 		///IsNotDbColumn. A property is never a column: it is the XML form of a field XML cannot write (a colour, a TimeSpan), which is marked
 		///XmlIgnore and is the column.</summary>
 		public static IReadOnlyList<FieldInfo> GetDbFields(Type typeRow) {
-			return typeRow.GetFields(BindingFlags.Public|BindingFlags.Instance)
-				.Where(x => !(x.GetCustomAttribute<CrudColumnAttribute>()?.IsNotDbColumn??false)).ToList();
+			return TableColumns.GetFields(typeRow)
+				.Where(x => !x.IsStatic && !(x.GetCustomAttribute<CrudColumnAttribute>()?.IsNotDbColumn??false)).ToList();
 		}
 	}
 
@@ -194,7 +196,7 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 
 		public ApiRowField(Type typeRow,ApiRowColumn apiRowColumn) {
 			Column=apiRowColumn;
-			FieldInfo=typeRow.GetField(apiRowColumn.Name,BindingFlags.Public|BindingFlags.Instance)
+			FieldInfo=TableColumns.GetField(typeRow,apiRowColumn.Name)
 				??throw new InvalidOperationException(typeRow.Name+" has no field "+apiRowColumn.Name+".");
 			CrudColumnAttribute? crudColumnAttribute=FieldInfo.GetCustomAttribute<CrudColumnAttribute>();
 			_crudSpecialColType=crudColumnAttribute?.SpecialType??CrudSpecialColType.None;

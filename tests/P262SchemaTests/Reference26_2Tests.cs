@@ -438,7 +438,7 @@ namespace P262SchemaTests {
 
 		///<summary>The public instance fields that are database columns (not IsNotDbColumn), in declaration order.</summary>
 		public static IEnumerable<FieldInfo> GetDbFields(Type type) {
-			foreach(FieldInfo field in type.GetFields(BindingFlags.Public | BindingFlags.Instance).OrderBy(x => x.MetadataToken)) {
+			foreach(FieldInfo field in TableColumns.GetFields(type).OrderBy(x => x.MetadataToken)) {
 				CrudColumnAttribute crudColumn=field.GetCustomAttributes(typeof(CrudColumnAttribute),true).OfType<CrudColumnAttribute>().FirstOrDefault();
 				if(crudColumn!=null && crudColumn.IsNotDbColumn) {
 					continue;

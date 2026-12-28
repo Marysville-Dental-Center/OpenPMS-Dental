@@ -222,7 +222,7 @@ namespace InventoryTests {
 			{
 				SchemaTable schemaTable=_dictTables[CrudTableAttribute.GetTableName(type).ToLowerInvariant()];
 				Assert.IsNotNull(schemaTable,type.Name);
-				List<string> listFields=type.GetFields(BindingFlags.Public|BindingFlags.Instance).Select(x => x.Name).ToList();
+				List<string> listFields=TableColumns.GetFields(type).Select(x => x.Name).ToList();
 				CollectionAssert.AreEqual(listFields,schemaTable.Columns.Select(x => x.Name).ToList(),type.Name);
 				Assert.AreEqual("MyISAM",schemaTable.Engine);
 				Assert.AreEqual("utf8mb3",schemaTable.Charset);

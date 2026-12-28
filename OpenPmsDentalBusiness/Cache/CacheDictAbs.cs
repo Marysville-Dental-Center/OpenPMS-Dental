@@ -298,6 +298,16 @@ namespace OpenPmsDentalBusiness {
 		#region Sealed methods
 		///<summary>Fill the dictionary with the data from the base List. 
 		///This has been sealed at this level on purpose so that no concreted implementers can override its behavior.</summary>
+		protected override List<T> GetRowsKept() {
+			if(typeof(VALUE_TYPE)==typeof(List<T>)) {
+				return GetDeepCopy().Values.Cast<List<T>>().SelectMany(x => x).ToList();
+			}
+			if(typeof(T)!=typeof(VALUE_TYPE)) {
+				throw new NotSupportedException("The cache of "+typeof(T).Name+" does not hold its rows.");
+			}
+			return GetDeepCopy().Values.Cast<T>().ToList();
+		}
+
 		protected sealed override void OnNewCacheReceived(List<T> listAllItems) {
 			//As of right now, we require T to be a long or a string.  A long conversation needs to take place if another type needs to be introduced.
 			//The bottom line is that T cannot be a type where a shallow copy is not equivalent to a deep copy.

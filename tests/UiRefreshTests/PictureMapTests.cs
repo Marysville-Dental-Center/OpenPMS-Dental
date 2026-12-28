@@ -443,7 +443,7 @@ namespace UiRefreshTests {
 						builtWindow=WindowBuilder.Build(scanType);
 					}
 					catch(Exception exception) {
-						if(NoDatabaseGuard.IsDatabaseException(exception) || exception.Message.EndsWith("is an invalid pref name.")) {
+						if(NoDatabaseGuard.IsDatabaseException(exception) || exception.Message.Contains(" is an invalid pref name")) {
 							continue;//needs a database (or the preference cache it fills: FormRecallList, FormSchedule read EasyNoClinics): the designer lines are checked by Record_EveryConversionIsInItsDesignerLine
 						}
 						if(exception is NullReferenceException && _arrayWindowsNeedingArguments.Contains(grouping.Key)) {

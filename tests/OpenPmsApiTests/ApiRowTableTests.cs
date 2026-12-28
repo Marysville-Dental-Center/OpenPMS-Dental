@@ -42,7 +42,7 @@ namespace OpenPmsApi.Tests {
 
 		[TestMethod]
 		public void EveryColumnKind_IsAmongTheTables() {
-			CollectionAssert.AreEquivalent(Enum.GetValues(typeof(ApiRowKind)),ApiRowTables.All.SelectMany(x => x.Columns).Select(x => x.Kind).Distinct().ToList());
+			CollectionAssert.AreEquivalent(Enum.GetValues(typeof(ApiRowKind)),ApiRowTables.All.Concat(ApiReferenceLists.All.Select(x => x.Table)).SelectMany(x => x.Columns).Select(x => x.Kind).Distinct().ToList());
 		}
 
 		///<summary>What differs between the table's class and its description, a line for each; public for a look at tables before they are listed.</summary>
@@ -179,7 +179,7 @@ namespace OpenPmsApi.Tests {
 		}
 
 		///<summary>The value as the program's connection gives it from the database.</summary>
-		private static string ToDatabaseText(ApiRowField apiRowField,B.TableBase row) {
+		internal static string ToDatabaseText(ApiRowField apiRowField,B.TableBase row) {
 			switch(apiRowField.GetValue(row)) {
 				case null:
 					return "";
@@ -191,6 +191,8 @@ namespace OpenPmsApi.Tests {
 					return dateTime.ToString(CultureInfo.CurrentCulture);
 				case TimeSpan timeSpan:
 					return apiRowField.HasSpecialType(B.CrudSpecialColType.TimeSpanLong) ? timeSpan.Ticks.ToString(CultureInfo.CurrentCulture) : timeSpan.ToString();
+				case B.Interval interval:
+					return interval.ToInt().ToString(CultureInfo.CurrentCulture);
 				case Enum valueEnum:
 					return IsStoredByName(apiRowField) ? valueEnum.ToString() : Convert.ToInt64(valueEnum,CultureInfo.InvariantCulture).ToString(CultureInfo.CurrentCulture);
 				case object value:
@@ -336,6 +338,8 @@ namespace OpenPmsApi.Tests {
 					return Enum.ToObject(type,apiRowField.Column.ApiRowEnum!.Members.Aggregate(0L,(bits,x) => bits|x.value));
 				case ApiRowKind.Colour:
 					return Color.FromArgb(255,i%255,20,30);
+				case ApiRowKind.Interval:
+					return new B.Interval(i%28+1,i%4+1,i%12+1,i%10+1);
 				default:
 					throw new InvalidOperationException("A kind without a value: "+apiRowField.Column.Kind);
 			}

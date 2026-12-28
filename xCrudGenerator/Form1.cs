@@ -110,7 +110,7 @@ namespace xCrudGenerator {
 		///<summary>Example of className is 'AccountCrud' or 'PatientmCrud'.</summary>
 		private void WriteAll(StringBuilder stringBuilder,string className,Type typeClass,bool isMobile) {
 			#region initialize variables
-			FieldInfo[] fieldInfoArray=typeClass.GetFields();//We can't assume they are in the correct order.
+			FieldInfo[] fieldInfoArray=TableColumns.GetFields(typeClass);//We can't assume they are in the correct order.
 			FieldInfo fieldInfoPriKey=null;
 			FieldInfo priKey1=null;
 			FieldInfo priKey2=null;
@@ -1683,7 +1683,7 @@ using System.Linq;"+rn);
 				else{
 					string tablenameReg=CrudGenHelper.GetTableName(typeClassReg);//in lowercase now.
 					string objReg=typeClassReg.Name.Substring(0,1).ToLower()+typeClassReg.Name.Substring(1);//lowercase initial letter.  Example feeSched
-					FieldInfo[] fieldsReg=typeClassReg.GetFields();//We can't assume they are in the correct order.
+					FieldInfo[] fieldsReg=TableColumns.GetFields(typeClassReg);//We can't assume they are in the correct order.
 					List<FieldInfo> fieldsInDbReg=CrudGenHelper.GetFieldsExceptNotDb(fieldsReg);
 					stringBuilder.Append(rn+rn+t2+"///<summary>Converts one "+typeClassReg.Name+" object to its mobile equivalent.  Warning! CustomerNum will always be 0.</summary>");
 					stringBuilder.Append(rn+t2+"public static "+typeClass.Name+" ConvertToM("+typeClassReg.Name+" "+objReg+") {");

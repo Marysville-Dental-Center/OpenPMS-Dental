@@ -90,7 +90,7 @@ namespace xCrudGenerator {
 			//If there is a large table property set to true, we will use the the large table helper in the convert script.
 			if(tableType.GetCustomAttributes<CrudTableAttribute>().Any(x => x.IsLargeTable)) {
 				//With the AlterLargeTable method, we can add columns and new indexes at the same time.
-				string primaryKeyColName=tableType.GetFields().First(x => x.GetCustomAttribute<CrudColumnAttribute>().IsPriKey).Name;
+				string primaryKeyColName=TableColumns.GetFields(tableType).First(x => x.GetCustomAttribute<CrudColumnAttribute>().IsPriKey).Name;
 				strb.Append(rn+tb+"LargeTableHelper.AlterTable(\""+tableName+"\",\""+primaryKeyColName+"\",new ColNameAndDef(\""+col.ColumnName+"\",\""+columnDef+"\")");
 				//Add the parameter to LargeTableHelper to specify a new index. Index name will be the same as the column name.
 				if(col.DataType==OdDbType.Long) {

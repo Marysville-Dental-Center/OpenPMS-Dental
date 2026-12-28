@@ -16,7 +16,12 @@ namespace OpenPmsDentalBusiness{
 		public string PropertyDesc;
 		///<summary>The value. Could contain FK to other tables.</summary>
 		[CrudColumn(SpecialType=CrudSpecialColType.IsText)]
-		public string PropertyValue;
+		public string PropertyValue {
+			get { return GetIfKnown(_propertyValue,nameof(PropertyValue),PropertyDesc); }
+			set { _propertyValue=value; }
+		}
+		[ColumnField(nameof(PropertyValue))]
+		private string _propertyValue;
 		///<summary>The human-readable name of the computer on the network (not the IP address).  Only used when overriding program path.  Blank for typical Program Properties.</summary>
 		public string ComputerName;
 		///<summary>FK to clinic.ClinicNum.  This is only used by a few bridges.  Set to 0 for most bridges.</summary>

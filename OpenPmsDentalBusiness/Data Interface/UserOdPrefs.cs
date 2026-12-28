@@ -39,6 +39,10 @@ namespace OpenPmsDentalBusiness{
 			protected override List<UserOdPref> TableToList(DataTable table) {
 				return Crud.UserOdPrefCrud.TableToList(table);
 			}
+			protected override List<UserOdPref> PrepareRows(List<UserOdPref> listRows) {
+				UserSettings.ApplyWaiting(listRows);//MA-ROUTE-SECURITY: what is on its way to the OpenPMS API
+				return listRows;
+			}
 			protected override UserOdPref Copy(UserOdPref userOdPref) {
 				return userOdPref.Clone();
 			}

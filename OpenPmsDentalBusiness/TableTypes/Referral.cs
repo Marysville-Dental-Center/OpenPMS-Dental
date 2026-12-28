@@ -16,7 +16,12 @@ namespace OpenPmsDentalBusiness{
 		///<summary>Middle name or initial.</summary>
 		public string MName;
 		///<summary>SSN or TIN, no punctuation.  For Canada, this holds the referring provider CDA num for claims.</summary>
-		public string SSN;
+		public string SSN {
+			get { return GetIfKnown(_sSN,nameof(SSN)); }
+			set { _sSN=value; }
+		}
+		[ColumnField(nameof(SSN))]
+		private string _sSN;
 		///<summary>Specificies if SSN is real SSN.</summary>
 		public bool UsingTIN;
 		///<summary>FK to definition.DefNum.</summary>

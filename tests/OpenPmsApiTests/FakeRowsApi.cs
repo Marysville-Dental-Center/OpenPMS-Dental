@@ -391,6 +391,8 @@ namespace OpenPmsApi.Tests {
 					return new JsonArray();
 				case ApiRowKind.Time:
 					return "00:00:00";
+				case ApiRowKind.Interval:
+					return new JsonObject { ["Years"]=0,["Months"]=0,["Weeks"]=0,["Days"]=0 };
 				default:
 					return 0;
 			}

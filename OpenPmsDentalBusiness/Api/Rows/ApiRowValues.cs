@@ -13,10 +13,11 @@ using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using CodeBase;
 using DataConnectionBase;
+using DbInterval=OpenPmsDentalBusiness.Interval;
 
 namespace OpenPmsDentalBusiness.Api.Rows {
 	///<summary>The mapping between a row's field and its JSON. In between a value has one normal form per kind, which is what two values are compared
-	///by: long? (Key), long (Whole, Colour, and Flags as the bits the specification names), double (Number, Money), bool, string (Text; Enum by
+	///by: long? (Key), long (Whole, Colour, Interval as the one number that the program stores, and Flags as the bits the specification names), double (Number, Money), bool, string (Text; Enum by
 	///name, null for a number the specification does not have), DateTime? (Date, DateTime) and TimeSpan. Stateless.</summary>
 	public static class ApiRowValues {
 		private static readonly Regex _regexTime=new Regex(@"^(-?)([0-9]{1,3}):([0-5][0-9]):([0-5][0-9])$",RegexOptions.Compiled|RegexOptions.CultureInvariant);
@@ -35,6 +36,8 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					return ToLong(value);
 				case ApiRowKind.Colour:
 					return (long)((Color)value!).ToArgb();
+				case ApiRowKind.Interval:
+					return (long)((DbInterval)value!).ToInt();
 				case ApiRowKind.Flags:
 					return ToLong(value) & GetBitsKnown(apiRowField);
 				case ApiRowKind.Enum:
@@ -177,6 +180,9 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 				case ApiRowKind.Money:
 					//Not finite: no JSON number says it (ToSend refuses it).
 					return double.IsFinite((double)value!) ? JsonValue.Create((double)value) : null;
+				case ApiRowKind.Interval:
+					DbInterval interval=new DbInterval(checked((int)(long)value!));
+					return new JsonObject { [nameof(DbInterval.Years)]=interval.Years,[nameof(DbInterval.Months)]=interval.Months,[nameof(DbInterval.Weeks)]=interval.Weeks,[nameof(DbInterval.Days)]=interval.Days };
 				case ApiRowKind.YesNo:
 					return JsonValue.Create((bool)value!);
 				case ApiRowKind.Text:
@@ -240,6 +246,12 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 				case ApiRowKind.Money:
 					double number=jsonNode.GetValue<double>();
 					return ToStoredNumber(apiRowField,apiRowField.FieldInfo.FieldType==typeof(float) ? (object)(float)number : number);
+				case ApiRowKind.Interval:
+					int[] arrayParts=new[] { nameof(DbInterval.Days),nameof(DbInterval.Weeks),nameof(DbInterval.Months),nameof(DbInterval.Years) }.Select(x => jsonNode.AsObject()[x]?.GetValue<int>()??0).ToArray();
+					if(arrayParts.Any(x => x<0 || x>255) || arrayParts[3]>127) {
+						throw new OverflowException("interval");//more than the program's number holds
+					}
+					return (long)new DbInterval(arrayParts[0],arrayParts[1],arrayParts[2],arrayParts[3]).ToInt();
 				case ApiRowKind.YesNo:
 					return jsonNode.GetValue<bool>();
 				case ApiRowKind.Text:
@@ -317,6 +329,8 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 			switch(apiRowField.Column.Kind) {
 				case ApiRowKind.Colour:
 					return Color.FromArgb(checked((int)(long)value!));
+				case ApiRowKind.Interval:
+					return new DbInterval(checked((int)(long)value!));
 				case ApiRowKind.Enum:
 					return Enum.ToObject(type,value==null ? 0L : apiRowField.Column.ApiRowEnum!.GetValue((string)value)!.Value);
 				case ApiRowKind.Flags:

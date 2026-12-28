@@ -15,7 +15,12 @@ namespace OpenPmsDentalBusiness{
 		///<summary>Enum:AccountType Asset, Liability, Equity,Revenue, Expense</summary>
 		public AccountType AcctType;
 		///<summary>For asset accounts, this would be the bank account number for deposit slips.</summary>
-		public string BankNumber;
+		public string BankNumber {
+			get { return GetIfKnown(_bankNumber,nameof(BankNumber)); }
+			set { _bankNumber=value; }
+		}
+		[ColumnField(nameof(BankNumber))]
+		private string _bankNumber;
 		///<summary>Set to true to not normally view this account in the list.</summary>
 		public bool Inactive;
 		///<summary>.</summary>

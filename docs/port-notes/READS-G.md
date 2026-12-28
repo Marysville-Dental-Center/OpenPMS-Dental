@@ -130,7 +130,7 @@ What of [L5](../specs/api-reads.md#152-lists-in-memory-and-the-start-rd-1) does 
 
 ### What is left of L5
 
-The lists from the API are built ([L2, L4](READS-L2-L4.md)), switched off. The pictures of the line across the window are with the owner; it is off until an area is read through the API.
+The lists from the API are built ([L1](READS-L1.md), [L2, L4](READS-L2-L4.md)), switched off; some columns the specification still has to serve ([who reads them](READS-L1.md#who-reads-a-left-out-column-today)). The pictures of the line across the window are with the owner; it is off until an area is read through the API.
 
 1. **The order of the start.** Today the preferences and four or five groups of lists are read, and the tool bars, the module bar and Imaging are made with them, before anybody signs in (`FormOpenDental.FormOpenDentalShown`: `RefreshLocalData`, then `LogOnOpenDentalUser`). The API gives lists only to a
    signed-in user, and the kept copy counts only after the API has said which of it holds. So the sign-in comes first, then `getReferenceData`, then what is made from the lists. What the sign-in itself reads from the preferences is to be listed, and comes with what every client may ask before a session, or from the computer's settings.

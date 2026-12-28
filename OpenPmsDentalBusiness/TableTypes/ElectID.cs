@@ -21,9 +21,19 @@ namespace OpenPmsDentalBusiness{
 		[CrudColumn(SpecialType=CrudSpecialColType.IsText)]
 		public string Comments;
 		///<summary>Enum:EclaimsCommBridge Where this Electronic ID came from. Will be 0 if created by the user. Currently, only ClaimConnect and EDS are supported.</summary>
-		public EclaimsCommBridge CommBridge;
+		public EclaimsCommBridge CommBridge {
+			get { return GetIfKnown(_commBridge,nameof(CommBridge)); }
+			set { _commBridge=value; }
+		}
+		[ColumnField(nameof(CommBridge))]
+		private EclaimsCommBridge _commBridge;
 		///<summary>Comma delimited list of which PayerAttributes of a CommBridge are supported by this Electronic ID. Example: "0,2,8". Enum values for either EnumClaimConnectPayerAttributes or EnumEDSPayerAttributes.</summary>
-		public string Attributes;
+		public string Attributes {
+			get { return GetIfKnown(_attributes,nameof(Attributes)); }
+			set { _attributes=value; }
+		}
+		[ColumnField(nameof(Attributes))]
+		private string _attributes;
 
 		public ElectID Copy() {
 			return (ElectID)this.MemberwiseClone();

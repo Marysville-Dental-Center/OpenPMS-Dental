@@ -11,15 +11,16 @@ namespace OpenPmsDentalBusiness{
 		///<summary>.</summary>
 		public string Description;
 		///<summary>FK to usergroup.UserGroupNum.  The user group num within the Central Manager database.  Only editable via CEMT.  Can change when CEMT syncs.</summary>
-		public long UserGroupNumCEMT;
+		public long UserGroupNumCEMT {
+			get { return GetIfKnown(_userGroupNumCEMT,nameof(UserGroupNumCEMT)); }
+			set { _userGroupNumCEMT=value; }
+		}
+		[ColumnField(nameof(UserGroupNumCEMT))]
+		private long _userGroupNumCEMT;
 
 		///<summary></summary>
 		public UserGroup Copy(){
-			UserGroup u=new UserGroup();
-			u.UserGroupNum=UserGroupNum;
-			u.Description=Description;
-			u.UserGroupNumCEMT=UserGroupNumCEMT;
-			return u;
+			return (UserGroup)this.MemberwiseClone();//also what the row came without (TableBase.GetIfKnown)
 		}
 
 		

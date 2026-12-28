@@ -118,6 +118,10 @@ namespace OpenPmsDentalBusiness {
 			return listAllItems.GroupBy(x => GetDictKey(x)).ToDictionary(x => x.Key,x => GetDictValue(x.First()));
 		}
 
+		protected sealed override List<T> GetRowsKept() {
+			return GetDeepCopyList();
+		}
+
 		protected override void GotNewCache(List<T> listAllItems) {
 			//Keep a duplicate copy of the entire cache of items for when methods 
 			_lock.EnterWriteLock();

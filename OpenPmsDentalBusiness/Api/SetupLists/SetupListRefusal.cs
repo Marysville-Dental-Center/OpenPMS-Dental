@@ -46,7 +46,8 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 
 		///<summary>Every field of the class itself, which are its columns and what the program keeps beside them.</summary>
 		public static void CopyColumns<T>(T rowFrom,T rowTo) where T:TableBase {
-			foreach(FieldInfo fieldInfo in typeof(T).GetFields(BindingFlags.Public|BindingFlags.Instance|BindingFlags.DeclaredOnly)) {
+			rowTo.TakeColumnsNotKnown(rowFrom);
+			foreach(FieldInfo fieldInfo in TableColumns.GetFields(typeof(T)).Where(x => x.DeclaringType==typeof(T))) {
 				if(!fieldInfo.IsInitOnly) {
 					fieldInfo.SetValue(rowTo,fieldInfo.GetValue(rowFrom));
 				}

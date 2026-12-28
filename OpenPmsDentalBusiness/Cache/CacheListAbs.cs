@@ -234,6 +234,10 @@ namespace OpenPmsDentalBusiness {
 			}
 		}
 
+		protected sealed override List<T> GetRowsKept() {
+			return GetDeepCopy();
+		}
+
 		#region Sealed methods
 		///<summary>Fill the list with the data from the base List.
 		///This has been sealed at this level on purpose so that no concreted implementers can override its behavior.</summary>

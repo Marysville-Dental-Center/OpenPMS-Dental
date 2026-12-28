@@ -233,6 +233,8 @@ namespace OpenPmsApi.Tests {
 		public FakeProcedureAttachmentsApi? ProcedureAttachments { get; set; }
 		///<summary>CLAIMS-MOVE: the claims area this server serves (listed with ClaimsArea), or null (none).</summary>
 		public FakeClaimsApi? Claims { get; set; }
+		///<summary>API-READS, L1: what getReferenceData answers (FakeReferenceDataApi), or null (it is not served).</summary>
+		public FakeReferenceDataApi? ReferenceLists { get; set; }
 		///<summary>API-ROWS: the plain resources this server serves, any described tables (FakeRowsApi), or null (none).</summary>
 		public FakeRowsApi? Rows { get; set; }
 		///<summary>MA-ROUTE-1: the setup lists that are more than plain rows (FakeSetupListsApi), or null (none).</summary>
@@ -494,6 +496,10 @@ namespace OpenPmsApi.Tests {
 			//MA-ROUTE-2: the setup lists saved whole, before the plain resources, whose Reorder it answers too.
 			if(SetupWholes!=null && SetupWholes.IsPath(path)) {
 				return SetupWholes.Answer(recordedRequest,method,path);
+			}
+			//API-READS, L1: the lists that the program keeps in memory, when a test gave the server them (FakeReferenceDataApi).
+			if(ReferenceLists!=null && path=="/referencedata" && method=="GET") {
+				return ReferenceLists.Answer(recordedRequest);
 			}
 			//API-ROWS: the plain resources, when a test gave the server some (FakeRowsApi).
 			if(Rows!=null && Rows.IsPath(path)) {

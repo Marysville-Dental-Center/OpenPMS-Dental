@@ -362,8 +362,9 @@ namespace OpenPmsDentalBusiness.Api {
 		}
 
 		private static ListsInMemory Make() {
-			//L1 (docs/specs/api-reads.md, 15.2) puts its reader here. Without it the area cannot be switched on.
-			throw new InvalidOperationException("The lists in memory have no reader of the OpenPMS API yet.");
+			//One store for the whole run, since it lets one thread at a time at its file.
+			Lazy<ReferenceDataStore?> lazyStore=new Lazy<ReferenceDataStore?>(() => ApiConnection.GetAddress()==null ? null : ReferenceDataStore.ForThisComputer(ApiConnection.GetAddressText()));
+			return new ListsInMemory(new ReferenceData(ApiConnection.GetSession),() => lazyStore.Value);
 		}
 	}
 }

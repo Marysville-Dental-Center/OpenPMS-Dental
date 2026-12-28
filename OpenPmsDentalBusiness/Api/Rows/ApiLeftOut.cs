@@ -20,6 +20,7 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 			[typeof(Employee)]=new[] { nameof(Employee.PayrollID),nameof(Employee.WirelessPhone),nameof(Employee.EmailPersonal) },
 			[typeof(Patient)]=new[] { nameof(Patient.Birthdate) },
 			[typeof(Pref)]=new[] { nameof(Pref.ValueString) },
+			[typeof(ProgramProperty)]=new[] { nameof(ProgramProperty.PropertyValue) },
 			[typeof(Provider)]=new[] { nameof(Provider.SSN),nameof(Provider.Birthdate),nameof(Provider.HourlyProdGoalAmt),nameof(Provider.MedicaidID) },
 			[typeof(Referral)]=new[] { nameof(Referral.SSN) },
 			[typeof(Screen)]=new[] { nameof(Screen.Birthdate) },
@@ -41,12 +42,18 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 
 		///<summary>Whether the answer is without this column, and may be.</summary>
 		public static bool IsLeftOut(ApiRowField apiRowField,JsonObject jsonObjectAnswer) {
-			return !jsonObjectAnswer.ContainsKey(apiRowField.Column.Name) && GetColumns(apiRowField.FieldInfo.DeclaringType!).Contains(apiRowField.Column.Name,StringComparer.Ordinal);
+			//A text that is null: only a value that is not given is; an empty one is "".
+			return (!jsonObjectAnswer.TryGetPropertyValue(apiRowField.Column.Name,out JsonNode? jsonNode) || (jsonNode==null && apiRowField.Column.Kind==ApiRowKind.Text)) && GetColumns(apiRowField.FieldInfo.DeclaringType!).Contains(apiRowField.Column.Name,StringComparer.Ordinal);
 		}
 
 		///<summary>Whether the row came without this column, and nobody typed one since.</summary>
 		public static bool IsNotKnown(ApiRowField apiRowField,TableBase row) {
 			return row.IsColumnNotKnown(apiRowField.Column.Name) && IsEmpty(apiRowField.GetValue(row));
+		}
+
+		///<summary>The same by the column's name, for a row of any class.</summary>
+		public static bool IsNotKnown(TableBase row,string column) {
+			return row.IsColumnNotKnown(column) && IsEmpty(TableColumns.GetField(row.GetType(),column)?.GetValue(row));
 		}
 
 		private static bool IsEmpty(object? value) {

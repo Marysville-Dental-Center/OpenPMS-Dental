@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Text;
 
 namespace OpenPmsDentalBusiness {
-	[AttributeUsage(AttributeTargets.Field,AllowMultiple=false)]
+	[AttributeUsage(AttributeTargets.Field|AttributeTargets.Property,AllowMultiple=false)]
 	public class CrudColumnAttribute : Attribute {
 		public CrudColumnAttribute() {
 			this.isPriKey=false;

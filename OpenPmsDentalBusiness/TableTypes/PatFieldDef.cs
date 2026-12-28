@@ -17,7 +17,12 @@ namespace OpenPmsDentalBusiness{
 		public PatFieldType FieldType;
 		///<summary>Deprecated. Use patfieldpickitem.</summary>
 		[CrudColumn(SpecialType=CrudSpecialColType.IsText)]
-		public string PickList;
+		public string PickList {
+			get { return GetIfKnown(_pickList,nameof(PickList)); }
+			set { _pickList=value; }
+		}
+		[ColumnField(nameof(PickList))]
+		private string _pickList;
 		//<summary>Enum:PatFieldMapping Certain reports such as Medicaid make use of patient fields that are explicitly mapped.</summary>
 		//public PatFieldMapping FieldMapping;
 		///<summary></summary>

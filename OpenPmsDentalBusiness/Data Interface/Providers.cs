@@ -23,6 +23,9 @@ namespace OpenPmsDentalBusiness{
 			protected override List<Provider> TableToList(DataTable table) {
 				return Crud.ProviderCrud.TableToList(table);
 			}
+			protected override List<Provider> PrepareRows(List<Provider> listRows) {
+				return PrefC.GetBool(PrefName.EasyHideDentalSchools) ? listRows.OrderBy(x => x.ItemOrder).ThenBy(x => x.ProvNum).ToList() : listRows.OrderBy(x => x.ProvNum).ToList();
+			}
 			protected override Provider Copy(Provider provider) {
 				return provider.Copy();
 			}

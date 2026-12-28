@@ -90,7 +90,7 @@ namespace OpenPmsDentalBusiness{
 			Meth.NoCheckMiddleTierRole();
 			List<InsEditPatLog> listInsEditPatLogsToInsert=new List<InsEditPatLog>();
 			T priKeyItem=itemCur==null ? itemOld : itemCur;
-			FieldInfo[] fieldInfoArray=priKeyItem.GetType().GetFields();
+			FieldInfo[] fieldInfoArray=TableColumns.GetFields(priKeyItem.GetType());
 			FieldInfo fieldInfoPriKey=fieldInfoArray
 				.Where(x => x.IsDefined(typeof(CrudColumnAttribute)))
 				.Where(x => ((CrudColumnAttribute)x.GetCustomAttribute(typeof(CrudColumnAttribute))).IsPriKey).First();

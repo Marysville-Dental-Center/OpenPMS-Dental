@@ -13,7 +13,12 @@ namespace OpenPmsDentalBusiness{
 		///<summary>FK to autocode.AutoCodeNum</summary>
 		public long AutoCodeNum;
 		///<summary>Do not use</summary>
-		public string OldCode;
+		public string OldCode {
+			get { return GetIfKnown(_oldCode,nameof(OldCode)); }
+			set { _oldCode=value; }
+		}
+		[ColumnField(nameof(OldCode))]
+		private string _oldCode;
 		///<summary>FK to procedurecode.CodeNum</summary>
 		public long CodeNum;
 

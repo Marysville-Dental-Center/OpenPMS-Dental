@@ -896,8 +896,11 @@ bug**. Port note of the fixes: [BUGS-SETUP.md](../port-notes/BUGS-SETUP.md).
 27. **A sheet, or a sheet field, that names an auto note deleted since cannot be opened** (a null reference). **Fixed**: the sheet's field is blank, and the field's window asks for
     another auto note.
 28. **"A patient status must be selected." checked the wrong list** in Automation Edit. **Fixed.**
+29. **Saving a new tab of the graphic reports deletes cells that belong to no tab.** `DashboardLayouts.SetDashboardLayout` deletes the old cells of each tab it saves by the tab's
+    number, and a new tab has the number 0 until it is written, so every `dashboardcell` with `DashboardLayoutNum` 0 goes, whichever group is saved. **Fixed in the API** (a deviation
+    from the program): `setDashboardGroup` replaces the tabs and cells of the group sent, nothing else. Such cells stay, are shown nowhere, and nobody's own tab changes.
 
-All but the parts marked **Fixed in the API** (2's log line, 5, 6, 7, 10, 11) are in the program; the API reproduces the program as it is now and adds those.
+All but the parts marked **Fixed in the API** (2's log line, 5, 6, 7, 10, 11, 29) are in the program; the API reproduces the program as it is now and adds those.
 
 ## 10. Questions for the practice's owner
 

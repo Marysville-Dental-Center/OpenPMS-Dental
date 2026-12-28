@@ -25,7 +25,12 @@ namespace OpenPmsDentalBusiness{
 		public string ISA05;
 		///<summary>Used in ISA06, GS02, 1000A NM1, and 1000A PER.  If blank, the practice is the sender: the TIN of the
 		///practice's billing provider (X12-SENDER, docs/port-notes/X12-SENDER.md). Can be overridden by clinic-level clearinghouses.</summary>
-		public string SenderTIN;
+		public string SenderTIN {
+			get { return GetIfKnown(_senderTIN,nameof(SenderTIN)); }
+			set { _senderTIN=value; }
+		}
+		[ColumnField(nameof(SenderTIN))]
+		private string _senderTIN;
 		///<summary>Receiver ID Qualifier.  Usually ZZ, sometimes 30. Seven other values are allowed as specified in X12 document, but probably never used.</summary>
 		public string ISA07;
 		///<summary>Receiver ID. Also used in GS03. Provided by clearinghouse. Examples: BCBSGA or 0135WCH00(webMD)</summary>
@@ -33,23 +38,53 @@ namespace OpenPmsDentalBusiness{
 		///<summary>"P" for Production or "T" for Test.</summary>
 		public string ISA15;
 		///<summary>Password is usually combined with the login ID for user validation.  Can be overridden by clinic-level clearinghouses.</summary>
-		public string Password;
+		public string Password {
+			get { return GetIfKnown(_password,nameof(Password)); }
+			set { _password=value; }
+		}
+		[ColumnField(nameof(Password))]
+		private string _password;
 		///<summary>The path that all incoming response files will be saved to. \ is now optional.
 		///Can be overridden by clinic-level clearinghouses.</summary>
 		public string ResponsePath;
 		///<summary>Enum:EclaimsCommBridge  One of the included hard-coded communications bridges.  Or none to just create the claim files without uploading.</summary>
-		public EclaimsCommBridge CommBridge;
+		public EclaimsCommBridge CommBridge {
+			get { return GetIfKnown(_commBridge,nameof(CommBridge)); }
+			set { _commBridge=value; }
+		}
+		[ColumnField(nameof(CommBridge))]
+		private EclaimsCommBridge _commBridge;
 		///<summary>If applicable, this is the name of the client program to launch.  It is even used by the hard-coded comm bridges,
 		///because the user may have changed the installation directory or exe name.  Can be overridden by clinic-level clearinghouses.</summary>
-		public string ClientProgram;
+		public string ClientProgram {
+			get { return GetIfKnown(_clientProgram,nameof(ClientProgram)); }
+			set { _clientProgram=value; }
+		}
+		[ColumnField(nameof(ClientProgram))]
+		private string _clientProgram;
 		///<summary>Each clearinghouse increments their batch numbers by one each time a claim file is sent.  User never sees this number.  Maxes out at 999, then loops back to 1.  This field must NOT be cached and must be ignored in the code except where it explicitly retrieves it from the db.  Defaults to 0 for brand new clearinghouses, which causes the first batch to go out as #1.</summary>
 		[CrudColumn(SpecialType=CrudSpecialColType.ExcludeFromUpdate)]
-		public int LastBatchNumber;
+		public int LastBatchNumber {
+			get { return GetIfKnown(_lastBatchNumber,nameof(LastBatchNumber)); }
+			set { _lastBatchNumber=value; }
+		}
+		[ColumnField(nameof(LastBatchNumber))]
+		private int _lastBatchNumber;
 		///<summary>Was not used.  1,2,3,or 4. The port that the modem is connected to if applicable. Always uses 9600 baud and standard settings. Will crash if port or modem not valid.</summary>
-		public byte ModemPort;
+		public byte ModemPort {
+			get { return GetIfKnown(_modemPort,nameof(ModemPort)); }
+			set { _modemPort=value; }
+		}
+		[ColumnField(nameof(ModemPort))]
+		private byte _modemPort;
 		///<summary>A clearinghouse usually has a login ID that is used with the password in order to access the remote server.
 		///This value is not usualy used within the actual claim.  Can be overridden by clinic-level clearinghouses.</summary>
-		public string LoginID;
+		public string LoginID {
+			get { return GetIfKnown(_loginID,nameof(LoginID)); }
+			set { _loginID=value; }
+		}
+		[ColumnField(nameof(LoginID))]
+		private string _loginID;
 		///<summary>Used in 1000A NM1 and 1000A PER.  But if SenderTIN is blank, then the practice title is used instead
 		///(X12-SENDER). Can be overridden by clinic-level clearinghouses.</summary>
 		public string SenderName;
@@ -59,9 +94,19 @@ namespace OpenPmsDentalBusiness{
 		///<summary>Usually the same as ISA08, but at least one clearinghouse uses a different number here.</summary>
 		public string GS03;
 		///<summary>Authorization information. Almost always blank. Used for Denti-Cal.</summary>
-		public string ISA02;
+		public string ISA02 {
+			get { return GetIfKnown(_iSA02,nameof(ISA02)); }
+			set { _iSA02=value; }
+		}
+		[ColumnField(nameof(ISA02))]
+		private string _iSA02;
 		///<summary>Security information. Almost always blank. Used for Denti-Cal.</summary>
-		public string ISA04;
+		public string ISA04 {
+			get { return GetIfKnown(_iSA04,nameof(ISA04)); }
+			set { _iSA04=value; }
+		}
+		[ColumnField(nameof(ISA04))]
+		private string _iSA04;
 		///<summary>X12 component element separator. Two digit hexadecimal string representing an ASCII character or blank. Usually blank, implying 3A which represents ':'. For Denti-Cal, hexadecimal value 22 must be used, corresponding to '"'.</summary>
 		public string ISA16;
 		///<summary>X12 data element separator. Two digit hexadecimal string representing an ASCII character or blank. Usually blank, implying 2A which represents '*'. For Denti-Cal, hexadecimal value 1D must be used, corresponding to the "group separator" character which has no visual representation.</summary>
@@ -83,7 +128,12 @@ namespace OpenPmsDentalBusiness{
 		public string LocationID;
 		///<summary>Added in Open Dental 25.2: turns on DentalXChange XConnect claim validation for this clearinghouse. Column only until the
 		///XConnect validation item is ported.</summary>
-		public bool EnableXConnect;
+		public bool EnableXConnect {
+			get { return GetIfKnown(_enableXConnect,nameof(EnableXConnect)); }
+			set { _enableXConnect=value; }
+		}
+		[ColumnField(nameof(EnableXConnect))]
+		private bool _enableXConnect;
 
 		public Clearinghouse() {
 

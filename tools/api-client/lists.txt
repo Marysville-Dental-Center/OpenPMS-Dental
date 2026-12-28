@@ -1,0 +1,54 @@
+# The lists that the program keeps in memory (getReferenceData; docs/specs/api-reads.md, sections 3.3 and 15, L1). Which there are, their rows, their order and
+# what each leaves out stand in the specification (x-lists), and generate_api_client.py writes all of them into Generated/ApiReferenceLists.g.cs. Here stand
+# only the columns of a class that the specification does not serve, "Class.Column reason" below the class, as in rows.txt, for the classes that rows.txt does
+# not name. Such a column, and one that the list leaves out, is not known in a row from memory: reading it stops with its name (ColumnNotKnownException).
+AutoCodeItem
+AutoCodeItem.OldCode no longer used, CodeNum has the code
+ChartView
+ChartView.OrionStatusFlags of a customer's own version of Open Dental
+Clearinghouse
+Clearinghouse.Password a credential: the windows that need it ask an operation of its own
+Clearinghouse.CommBridge which of the program's own connections sends: Legacy Open Dental claims alone uses it
+Clearinghouse.ClientProgram the program that Legacy Open Dental claims starts after it wrote a file
+Clearinghouse.ModemPort for a connection by modem
+Clearinghouse.LoginID a sign-in: the windows that need it ask an operation of its own
+Clearinghouse.EnableXConnect a choice of Legacy Open Dental claims
+Ebill
+Ebill.ElectUserName a sign-in: the windows that need it ask an operation of its own
+Ebill.ElectPassword a credential
+EmailAddress
+EmailAddress.EmailPassword a credential
+EmailAddress.AccessToken a credential
+EmailAddress.RefreshToken a credential
+ForkSetting
+ForkSetting.ForkSettingNum the setting is named by its key
+ForkSetting.DateTEdit when it was changed is in the security log
+GroupPermission
+GroupPermission.GroupPermNum two tables number their rows independently (GroupPermKey)
+HL7Def
+HL7Def.SftpPassword a credential
+Language
+Language.EnglishComments no longer used
+PatFieldDef
+PatFieldDef.PickList no longer used, the items are patfieldpickitem
+ProcButtonItem
+ProcButtonItem.OldCode no longer used, CodeNum has the code
+Program
+Program.IsDisabledByHq from Open Dental's servers, which the program does not ask
+Program.CustErr from Open Dental's servers, which the program does not ask
+ProviderErx
+ProviderErx.PatNum of Open Dental's own office
+ProviderErx.IsSentToHq of Open Dental's own office
+ProviderErx.UserId of the prescribing service: its windows ask an operation of their own
+ProviderErx.AccountId of the prescribing service: its windows ask an operation of their own
+ProviderErx.RegistrationKeyNum of Open Dental's own office
+UserGroup
+UserGroup.UserGroupNumCEMT of the central manager
+Userod
+Userod.Password a credential
+Userod.UserGroupNum no longer used, the groups are usergroupattach
+Userod.UserNumCEMT of the central manager
+Userod.MobileWebPin a credential
+Userod.MobileWebPinFailedAttempts of the sign-in
+Userod.EClipboardClinicalPin a credential
+Userod.BadgeId a credential

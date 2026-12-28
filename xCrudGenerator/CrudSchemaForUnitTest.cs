@@ -23,7 +23,7 @@ namespace OpenPmsDentalBusiness {
 		public static void AddTableTempcore() {
 			string command="""";");
 			Type typeClass=typeof(SchemaTable);
-			FieldInfo[] fields=typeClass.GetFields();
+			FieldInfo[] fields=TableColumns.GetFields(typeClass);
 			FieldInfo priKey=CrudGenHelper.GetPriKey(fields,typeClass.Name);
 			List<FieldInfo> fieldsExceptPri=CrudGenHelper.GetFieldsExceptPriKey(fields,priKey);
 			List<DbSchemaCol> cols=CrudQueries.GetListColumns(priKey.Name,null,fieldsExceptPri,false);

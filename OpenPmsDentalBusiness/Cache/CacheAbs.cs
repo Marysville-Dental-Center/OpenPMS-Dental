@@ -18,8 +18,17 @@ namespace OpenPmsDentalBusiness {
 		void ClearCache();
 	}
 
+	///<summary>API-READS, L1: a cache as the lists of getReferenceData fill it (Api.ReferenceData), without its row's type.</summary>
+	public interface IRowsCache {
+		Type TypeRow { get; }
+		///<summary>Replaces the whole cache with these rows, in their order.</summary>
+		void FillFromRows(List<TableBase> listRows);
+		///<summary>Copies of the rows that the cache holds, null while it holds none.</summary>
+		List<TableBase> GetRowsKept();
+	}
+
 	///<summary>The purpose of this class is to provide a shared read lock and an exclusive write lock on a cache.</summary>
-	public abstract class CacheAbs<T> : ICacheOfList where T : TableBase {
+	public abstract class CacheAbs<T> : ICacheOfList,IRowsCache where T : TableBase {
 		///<summary>Called at the end of FillCache which tells all implementors to refresh their caches with the new items within listItemsAll.</summary>
 		protected abstract void OnNewCacheReceived(List<T> listItemsAll);
 		///<summary>This method queries the database for the list of objects and return it. Remoting role does not need to be checked.</summary>
@@ -74,6 +83,26 @@ namespace OpenPmsDentalBusiness {
 			Logger.LogToPath(""+typeof(T).Name,LogPath.Signals,LogPhase.End,"Got "+listItemsAll.Count.ToString()+" items");
 		}
 		
+		#region API-READS, L1
+		Type IRowsCache.TypeRow => typeof(T);
+
+		void IRowsCache.FillFromRows(List<TableBase> listRows) {
+			OnNewCacheReceived(PrepareRows(listRows.Cast<T>().ToList()));
+		}
+
+		List<TableBase> IRowsCache.GetRowsKept() {
+			return IsCacheNull() ? null : GetRowsKept()?.Cast<TableBase>().ToList();
+		}
+
+		///<summary>What this cache's own reading does beside selecting the table, for rows that come from the OpenPMS API: another order, something of another cache in each row.</summary>
+		protected virtual List<T> PrepareRows(List<T> listRows) {
+			return listRows;
+		}
+
+		///<summary>Copies of the rows of a cache that is filled.</summary>
+		protected abstract List<T> GetRowsKept();
+		#endregion API-READS, L1
+
 		///<summary>Fills the cache using the provided DataTable. Thread safe. This can be called from ClientWeb.</summary>
 		public void FillCacheFromTable(DataTable table) {
 			FillCache(FillCacheSource.DataTable,table);
@@ -81,8 +110,8 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>Gets the table from the cache. This should not be called from ClientWeb.</summary>
 		public DataTable GetTableFromCache(bool doRefreshCache) {
-			if((doRefreshCache || IsCacheNull()) && FillFromApi(doRefreshCache)) {
-				return CacheToTable();
+			if(FillFromApi(doRefreshCache)) {
+				return new DataTable();//only a Middle Tier client reads it, and a row can be without some of the table's columns
 			}
 			//Always go to the database in order to initialize this cache if it is null.
 			if(IsCacheNull()) {
@@ -127,7 +156,9 @@ namespace OpenPmsDentalBusiness {
 			if(listsInMemory==null || !listsInMemory.Has(ListName)) {
 				return false;
 			}
-			listsInMemory.Use(ListName,doRefreshCache);
+			if(doRefreshCache || IsCacheNull()) {
+				listsInMemory.Use(ListName,doRefreshCache);
+			}
 			return true;
 		}
 
