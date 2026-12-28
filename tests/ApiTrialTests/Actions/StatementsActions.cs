@@ -103,7 +103,13 @@ namespace ApiTrialTests.Actions {
 				ArrangeAccount(x);
 				AddStatement(x,"statement");
 				AddStatement(x,"second");
-			},x => Statements.DeleteAll(new List<long> { x.Keys["statement"],x.Keys["second"] })) { Permission=EnumPermType.Billing },
+			},x => {
+				x.Say("Deleted",Statements.DeleteAllUnsent(new List<long> { x.Keys["statement"],x.Keys["second"] }));
+				string logText=Statements.GetLogTextDeleteAllUnsent();
+				if(logText!="") {//as the window does when it closes
+					SecurityLogs.MakeLogEntry(EnumPermType.Accounting,0,logText);
+				}
+			}) { Permission=EnumPermType.Billing },
 			new TrialAction("The document of a statement is deleted in Imaging",ArrangeFiled,x => {
 				Patient patient=Patients.GetPat(x.Keys["patient"]);
 				ImageStore.DeleteDocuments(new List<Document> { Documents.GetByNum(x.Keys["document"]) },ImageStore.GetPatientFolder(patient,ImageStore.GetPreferredAtoZpath()));

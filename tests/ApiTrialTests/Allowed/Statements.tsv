@@ -1,7 +1,6 @@
 # Allowed differences (docs/specs/api-trial.md, 4.5). Tab-separated: action (or *), kind, table, column, direct value, routed value (* for any text, # for any digits), parity row ("SERVED 1").
 *	Value	document	ExternalSource	None		SERVED 8
 An old statement is opened and saved	Value	statement	StatementType	NotSet		SERVED 8
-Unsent statements are deleted in the Billing List	Added	securitylog			PermType=33,*LogText=Billing: Unsent statements were deleted.*	SERVED 7
 The aging of a family	Value	patient	EstBalance	0	140	SERVED 6
 The aging of two families	Value	patient	EstBalance	0	#	SERVED 6
 *	Added	securitylog		PermType=183,*LogText=Family aging table truncated*		SERVED 12
