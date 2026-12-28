@@ -12,7 +12,7 @@ So one operation, **`runReport`**, is enough, with a catalogue that says for eac
 
 ## Published since
 
-The parts below say what was needed when both were compared. This is what the specification says since (main at `fb55c417`, 2026-12-27), compared with them; where the two differ, this section holds.
+The parts below say what was needed when both were compared. This is what the specification says since (main at `5b59e63f4`, 2026-12-27), compared with them; where the two differ, this section holds.
 
 **The form is there:** `listReportDefinitions`, `runReport`, `getReportRun`, `listReportRunRows` and `cancelReportRun`, first with three definitions: Payments, Aging of A/R and Outstanding Insurance Claims. Their choices, columns, orders and sums were held against the three windows and agree. The other reports of sections 8 to 12 come as entries in batches, and each is compared when it is written.
 
@@ -41,8 +41,12 @@ Held against the code of the windows; not run against the service. What was sett
 | Procedures Not Billed to Insurance | the program leaves out the Canadian lab codes when Windows is set to a Canadian region. Open: perhaps a choice that the program sends then |
 | Treatment Finder, "Amount remaining over" | the maximum less what is used; what is pending is not taken off. So Open Dental's manual describes it |
 
+**Nine more, on appointments and public health:** Appointments, Broken Appointments, Dental Sealant Measure, Eligibility File, Encounter File, Raw Population Data, Raw Screening Data, Routing Slips and UDS+. Held against the code of the windows in the same way.
+
 For the build of the windows:
 
+- **Raw Screening Data** leaves out the six columns about teeth (`HasCaries` to `MissingAllTeeth`) in a medical clinic. The service always sends them, so the window leaves them out.
+- **Appointments and Broken Appointments, "All" providers:** today those that the window's list shows. The window leaves `ProvNums` out, which is every provider (section 5).
 - **Incomplete Procedure Notes and Patient Portion Uncollected** show the patient's name without the middle initial today; the service's name has it.
 - **Patient Notes, Patients - Raw and Referrals - Raw** open in the query window, with their SQL in it. Patient Notes needs a list of its own then, for the raw ones see section 10.
 
