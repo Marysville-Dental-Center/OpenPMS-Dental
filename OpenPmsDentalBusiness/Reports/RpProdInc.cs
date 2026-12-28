@@ -774,6 +774,12 @@ namespace OpenPmsDentalBusiness {
 					.Select(x => x.DefNum).ToList());
 		}
 
+		///<summary>The lines of claims that are the money of an insurance check, as the window of the check adds them up: received, supplemental and capitation claim.
+		///A preauthorization or an estimate that is on a check by mistake is no money.</summary>
+		private static string GetWhereOnCheck() {
+			return "claimproc.Status IN ("+POut.Enum(ClaimProcStatus.Received)+","+POut.Enum(ClaimProcStatus.Supplemental)+","+POut.Enum(ClaimProcStatus.CapClaim)+") ";
+		}
+
 		///<summary>Returns a dataset that contains 6 tables used to generate the daily report.  If not using clinics then simply supply an empty list of clinicNums.  Also used for the CEMT Provider P and I report</summary>
 		public static DataSet GetDailyProdIncDataSet(DateTime dateFrom,DateTime dateTo,List<Provider> listProvs,List<Clinic> listClinics
 			,bool hasAllProvs,bool hasAllClinics,bool isUnearnedIncluded,PPOWriteoffDateCalc writeoffType,bool isCEMT=false) 
@@ -785,7 +791,8 @@ namespace OpenPmsDentalBusiness {
 			List<long> listClinicNums=listClinics.Select(x => x.ClinicNum).ToList();
 			List<long> listHiddenUnearnedDefNums=GetHiddenUnearnedDefNums(isCEMT);
 			#region Procedures
-			//The provider is joined with LEFT JOIN everywhere: a row without a provider, or whose provider is not in the database, counts here as in the monthly report.
+			//The day counts what the monthly report counts: each amount is read from its own table, by its own date, clinic and provider. The rest (names, descriptions)
+			//is joined with LEFT JOIN, so that an amount without a provider, or whose provider is not in the database, is not lost.
 			string whereProv="";
 			if(!hasAllProvs && listProvNums.Count>0) {
 				whereProv="AND procedurelog.ProvNum IN ("+String.Join(",",listProvNums)+") ";
@@ -803,17 +810,17 @@ namespace OpenPmsDentalBusiness {
 				+"procedurelog.ProcFee*(procedurelog.UnitQty+procedurelog.BaseUnits)-IFNULL(SUM(claimproc.WriteOff),0) Production, "
 				+"procedurelog.ProcNum, "
 				+"provider.ProvNum "
-				+"FROM patient "
-				+"INNER JOIN procedurelog ON patient.PatNum=procedurelog.PatNum "
-					+"AND procedurelog.ProcStatus='2' "
+				+"FROM procedurelog "
+				+"LEFT JOIN patient ON patient.PatNum=procedurelog.PatNum "
+				+"LEFT JOIN provider ON procedurelog.ProvNum=provider.ProvNum "
+				+"LEFT JOIN procedurecode ON procedurelog.CodeNum=procedurecode.CodeNum "
+				+"LEFT JOIN claimproc ON procedurelog.ProcNum=claimproc.ProcNum "
+					+"AND claimproc.Status='7' "
+				+"WHERE procedurelog.ProcStatus='2' "
 					+"AND procedurelog.ProcDate >= "+POut.Date(dateFrom)+" "
 					+"AND procedurelog.ProcDate <= "+POut.Date(dateTo)+" "
 					+whereProv
 					+whereClin+" "
-				+"LEFT JOIN provider ON procedurelog.ProvNum=provider.ProvNum "
-				+"INNER JOIN procedurecode ON procedurelog.CodeNum=procedurecode.CodeNum "
-				+"LEFT JOIN claimproc ON procedurelog.ProcNum=claimproc.ProcNum "
-					+"AND claimproc.Status='7' "
 				+"GROUP BY procedurelog.ProcNum "
 				+"ORDER BY Date,namelf";
 			DataTable tableProduction=new DataTable();
@@ -842,8 +849,8 @@ namespace OpenPmsDentalBusiness {
 				+"adjustment.AdjNum, "
 				+"provider.ProvNum "
 				+"FROM adjustment "
-				+"INNER JOIN patient ON adjustment.PatNum=patient.PatNum "
-				+"INNER JOIN definition ON adjustment.AdjType=definition.DefNum "
+				+"LEFT JOIN patient ON adjustment.PatNum=patient.PatNum "
+				+"LEFT JOIN definition ON adjustment.AdjType=definition.DefNum "
 				+"LEFT JOIN provider ON adjustment.ProvNum=provider.ProvNum "
 				+"WHERE adjustment.AdjDate >= "+POut.Date(dateFrom)+" "
 					+"AND adjustment.AdjDate <= "+POut.Date(dateTo)+" "
@@ -923,32 +930,27 @@ namespace OpenPmsDentalBusiness {
 			}
 			else {//writeoffType==PPOWriteoffDateCalc.ClaimPayDate, both
 				// -- Writeoff estimates come from the ClaimSnapshot table when hasChangeInWriteOff is true.
-				if(!hasAllProvs && listProvNums.Count>0) {
-					whereProv="AND procedurelog.ProvNum IN ("+String.Join(",",listProvNums)+") ";
-				}
-				if(!hasAllClinics && listClinicNums.Count>0) {
-					whereClin="AND procedurelog.ClinicNum IN ("+String.Join(",",listClinicNums)+") ";
-				}
+				//Every line of a claim counts, also an amount "by total" that belongs to no procedure, by its own clinic and provider.
 				command="SELECT provider.Abbr, claimsnapshot.DateTEntry Date, "
 					+"-("+DbHelper.IfNull("NULLIF(claimsnapshot.WriteOff, -1)","0",false)+") WriteOffEst, "
 					+"CONCAT(CONCAT(CONCAT(CONCAT(patient.LName,', '),patient.FName),' '),patient.MiddleI) namelf, "
-					+"CONCAT(CONCAT(procedurecode.AbbrDesc,' '),COALESCE(carrier.CarrierName,'')) Description, "//CarrierName might be null, which is ok.
-					+"procedurelog.ClinicNum Clinic, "
+					+"CONCAT(COALESCE(CONCAT(procedurecode.AbbrDesc,' '),''),COALESCE(carrier.CarrierName,'')) Description, "//both might be null, which is ok.
+					+"claimproc.ClinicNum Clinic, "
 					+"claimproc.ClaimProcNum, "
 					+"provider.ProvNum "
-					+"FROM procedurelog "
-					+"INNER JOIN procedurecode ON procedurelog.CodeNum=procedurecode.CodeNum "
-					+"INNER JOIN claimproc ON claimproc.ProcNum=procedurelog.ProcNum "
+					+"FROM claimproc "
 					+"INNER JOIN claimsnapshot ON claimsnapshot.ClaimProcNum=claimproc.ClaimProcNum "
+					+"LEFT JOIN procedurelog ON procedurelog.ProcNum=claimproc.ProcNum "
+					+"LEFT JOIN procedurecode ON procedurelog.CodeNum=procedurecode.CodeNum "
 					+"LEFT JOIN provider ON claimproc.ProvNum=provider.ProvNum "
-					+"INNER JOIN patient ON patient.PatNum=procedurelog.PatNum "
+					+"LEFT JOIN patient ON patient.PatNum=claimproc.PatNum "
 					+"LEFT JOIN insplan ON insplan.PlanNum = claimproc.PlanNum "
 					+"LEFT JOIN carrier ON carrier.CarrierNum = insplan.CarrierNum "
 					+"WHERE "+DbHelper.BetweenDates("claimsnapshot.DateTEntry",dateFrom,dateTo)+" "
 					+"AND claimproc.Status IN ("+(int)ClaimProcStatus.Received+","+(int)ClaimProcStatus.Supplemental+","+(int)ClaimProcStatus.NotReceived+") "
-					+whereProv
+					+whereInsWriteoffProvs
 					+whereClin
-					+"GROUP BY claimproc.ClaimProcNum "
+					+"GROUP BY claimsnapshot.ClaimSnapshotNum "
 					+"ORDER BY Date,namelf";
 			}
 			DataTable tableInsWriteoff=new DataTable();
@@ -987,8 +989,9 @@ namespace OpenPmsDentalBusiness {
 				+"LEFT JOIN patient ON patient.PatNum=paysplit.PatNum "
 				+"LEFT JOIN provider ON provider.ProvNum=paysplit.ProvNum "
 				+"LEFT JOIN definition ON payment.PayType=definition.DefNum "
-				+"WHERE payment.PayDate >= "+POut.Date(dateFrom)+" "
-				+"AND payment.PayDate <= "+POut.Date(dateTo)+" ";
+				+"WHERE paysplit.IsDiscount=0 "
+				+"AND paysplit.DatePay >= "+POut.Date(dateFrom)+" "
+				+"AND paysplit.DatePay <= "+POut.Date(dateTo)+" ";
 			if(listHiddenUnearnedDefNums.Count>0) {
 				command+=$"AND paysplit.UnearnedType NOT IN ({string.Join(",",listHiddenUnearnedDefNums)}) ";
 			}
@@ -1022,12 +1025,12 @@ namespace OpenPmsDentalBusiness {
 				+"claimproc.ClaimNum, "
 				+"provider.ProvNum "
 				+"FROM claimproc "
-				+"INNER JOIN patient ON claimproc.PatNum=patient.PatNum "
-				+"INNER JOIN insplan ON claimproc.PlanNum=insplan.PlanNum "
-				+"INNER JOIN carrier ON insplan.CarrierNum=carrier.CarrierNum "
+				+"LEFT JOIN patient ON claimproc.PatNum=patient.PatNum "
+				+"LEFT JOIN insplan ON claimproc.PlanNum=insplan.PlanNum "
+				+"LEFT JOIN carrier ON insplan.CarrierNum=carrier.CarrierNum "
 				+"LEFT JOIN provider ON claimproc.ProvNum=provider.ProvNum "
 				+"INNER JOIN claimpayment ON claimproc.ClaimPaymentNum=claimpayment.ClaimPaymentNum "
-				+"WHERE (claimproc.Status=1 OR claimproc.Status=4) "//received or supplemental
+				+"WHERE "+GetWhereOnCheck()
 					+"AND claimpayment.CheckDate >= "+POut.Date(dateFrom)+" "
 					+"AND claimpayment.CheckDate <= "+POut.Date(dateTo)+" "
 					+whereProv
@@ -2066,6 +2069,7 @@ namespace OpenPmsDentalBusiness {
 			command="SELECT claimpayment.CheckDate,claimproc.ClinicNum,SUM(claimproc.InsPayamt) Ins "
 				+"FROM claimpayment,claimproc WHERE "
 				+"claimproc.ClaimPaymentNum = claimpayment.ClaimPaymentNum "
+				+"AND "+GetWhereOnCheck()
 				+"AND claimpayment.CheckDate >= " + POut.Date(dateFrom)+" "
 				+"AND claimpayment.CheckDate <= " + POut.Date(dateTo)+" "
 				+whereProv
@@ -2594,6 +2598,7 @@ namespace OpenPmsDentalBusiness {
 			command="SELECT claimpayment.CheckDate,claimproc.ClinicNum,SUM(claimproc.InsPayamt) Ins "
 				+"FROM claimpayment,claimproc WHERE "
 				+"claimproc.ClaimPaymentNum = claimpayment.ClaimPaymentNum "
+				+"AND "+GetWhereOnCheck()
 				+"AND claimpayment.CheckDate >= " + POut.Date(dateFrom)+" "
 				+"AND claimpayment.CheckDate <= " + POut.Date(dateTo)+" "
 				+whereProv
