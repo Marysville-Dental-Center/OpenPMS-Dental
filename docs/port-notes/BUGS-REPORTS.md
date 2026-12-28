@@ -40,6 +40,8 @@
 | 34 Graphic Reports, income: prepayments of a type that is hidden from the account counted | Left out, as in Production and Income | `DashboardCachePaySplit` | `Graph_Income_...` |
 | 35 Graphic Reports: "This" and "Previous" week, month and year had one day more, so by month there was a second month; by week, the week of a period that ends on a Sunday was missing | The period's own days; every week of it | `ODGraphSettingsBase.GetDatesFromQuickRange`, `GraphQuantityOverTime.GetDateAfterLastWeek` | `Graph_APeriodEndsOnItsLastDay_...` |
 | 36 Graphic Reports: what is kept in memory was not read again for another provider, or after a reading that failed | Read again | `DashboardCacheBase.Run`, `IsInvalid` | `Graph_ForAnotherProvider_...` |
+| 37 Insurance Aging as of today: a payment with a later date was still expected although the balance had it already, so it was taken off twice; what a procedure that is not completed expected was taken off a balance without it | Expected is what the balance of the report expects | `RpInsAging` | `InsuranceAging_...` |
+| 38 Custom Aging: without a selected billing type, provider or clinic it was run for all of them, and without a date for the year 1 | The window asks; without a date it is today, as in the other aging reports | `FormRpCustomAging` | `CustomAging_...` |
 
 The tests are in `tests/BPROCTests/ReportBugsDbTests`, where no other file is named.
 

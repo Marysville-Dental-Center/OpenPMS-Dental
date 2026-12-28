@@ -37,16 +37,19 @@ namespace OpenPmsDentalBusiness {
 					SUM(CASE WHEN cp.ProcDate < "+ninetyDaysAgo+@" THEN cp.InsPayEst ELSE 0 END) InsPayEst_90,
 					SUM(cp.InsPayEst) InsPayEst_Total
 					FROM claimproc cp
-					INNER JOIN patient ON patient.PatNum=cp.PatNum"
+					INNER JOIN patient ON patient.PatNum=cp.PatNum
+					LEFT JOIN procedurelog ON procedurelog.ProcNum=cp.ProcNum"
 					+(rpo.IsGroupByFam ? @"
 					INNER JOIN patient guar ON patient.Guarantor=guar.PatNum" : "")
 					+(rpo.IsDetailedBreakdown ? @"
 					LEFT JOIN insplan ON insplan.PlanNum=cp.PlanNum
 					LEFT JOIN carrier ON carrier.CarrierNum=insplan.CarrierNum" : "");
+			//The same lines as in Ledgers.GetTransQueryString, whose balances these estimates are taken off. As of today the balance has a payment with a later date already.
 			command+=@"
-				WHERE cp.Status IN ("+(int)ClaimProcStatus.NotReceived+","+(int)ClaimProcStatus.Received+@")
+				WHERE (cp.ProcNum=0 OR procedurelog.ProcStatus="+(int)ProcStat.C+@")
 				AND cp.ProcDate <= "+asOfDateStr+@"
-				AND (cp.Status = "+(int)ClaimProcStatus.NotReceived+" OR (cp.Status = "+(int)ClaimProcStatus.Received+" AND cp.DateCP > "+asOfDateStr+")) ";
+				AND (cp.Status = "+(int)ClaimProcStatus.NotReceived
+					+(rpo.IsHistoric ? " OR (cp.Status = "+(int)ClaimProcStatus.Received+" AND cp.DateCP > "+asOfDateStr+")" : "")+") ";
 			if(rpo.IsDetailedBreakdown) {
 				if(!string.IsNullOrWhiteSpace(rpo.CarrierNameFilter)) {
 					command+=@"

@@ -221,8 +221,28 @@ namespace OpenPmsDental {
 		private void butRefresh_Click(object sender,EventArgs e) {
 			//refresh aging list
 			//refill the grid
+			if(!textDate.IsValid()) {
+				MsgBox.Show(this,"Invalid date.");
+				return;
+			}
+			if(!checkAllBillType.Checked && listBoxBillTypes.SelectedIndices.Count==0) {
+				MsgBox.Show(this,"At least one billing type must be selected.");
+				return;
+			}
+			if(!checkAllProv.Checked && listBoxProvs.SelectedIndices.Count==0) {
+				MsgBox.Show(this,"At least one provider must be selected.");
+				return;
+			}
+			if(PrefC.HasClinicsEnabled && !checkAllClin.Checked && listBoxClins.SelectedIndices.Count==0) {
+				MsgBox.Show(this,"At least one clinic must be selected.");
+				return;
+			}
+			DateTime dateAsOf=PIn.Date(textDate.Text);
+			if(dateAsOf.Year<1880) {
+				dateAsOf=DateTime.Today;
+			}
 			_agingOptions = new AgingOptions {
-				DateAsOf = PIn.Date(textDate.Text),
+				DateAsOf = dateAsOf,
 				AgingInc = GetAgingIncludes(),
 				WriteoffOptions = GetWriteoffOptions(),
 				FamGroup = GetFamilyGrouping(),

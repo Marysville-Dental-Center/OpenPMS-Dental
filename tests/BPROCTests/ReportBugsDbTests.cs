@@ -865,6 +865,59 @@ namespace BPROCTests {
 		}
 		#endregion
 
+		#region Aging
+		private static string GetInsAging(string lName,DateTime dateAsOf) {
+			RpAgingParamObject rpAgingParamObject=new RpAgingParamObject {//as FormRpInsAging
+				AsOfDate=dateAsOf,IsHistoric=dateAsOf!=DateTime.Today,IsInsPayWoCombined=false,ListClinicNums=new List<long> { 0 },IsWoAged=true,IsIncludeNeg=true,
+				IsForInsAging=true,IsIncludeInsNoBal=true,
+			};
+			return string.Join("; ",RpInsAging.GetInsAgingTable(rpAgingParamObject).Select().Where(x => x["PatName"].ToString().Contains(lName))
+				.Select(x => PIn.Double(x["InsPayEst_Total"].ToString())+" "+PIn.Double(x["PatBal_Total"].ToString())+" "+PIn.Double(x["PatBalEst"].ToString())));
+		}
+
+		private static void AddExpected(Patient patient,ProcStat procStat,ClaimProcStatus claimProcStatus) {
+			DateTime date=DateTime.Today.AddDays(-10);
+			Procedure procedure=ProcedureT.CreateProcedure(patient,"D0120",procStat,"",100,date);
+			ClaimProc claimProc=ClaimProcT.CreateClaimProc(patient.PatNum,procedure.ProcNum,0,0,date,cps:claimProcStatus);
+			claimProc.ProcDate=date;
+			claimProc.InsPayEst=60;
+			if(claimProcStatus==ClaimProcStatus.Received) {
+				claimProc.InsPayAmt=60;
+				claimProc.DateCP=DateTime.Today.AddDays(1);
+			}
+			ClaimProcs.Update(claimProc);
+		}
+
+		[TestMethod]
+		public void InsuranceAging_ExpectsWhatTheBalanceExpects() {
+			string lNameExpected=Unique("Expected");
+			string lNamePaid=Unique("Paid");
+			string lNamePlanned=Unique("Planned");
+			AddExpected(PatientT.CreatePatient(lName:lNameExpected),ProcStat.C,ClaimProcStatus.NotReceived);
+			AddExpected(PatientT.CreatePatient(lName:lNamePaid),ProcStat.C,ClaimProcStatus.Received);//tomorrow
+			AddExpected(PatientT.CreatePatient(lName:lNamePlanned),ProcStat.TP,ClaimProcStatus.NotReceived);
+			Assert.AreEqual("60 40 40",GetInsAging(lNameExpected,DateTime.Today));
+			Assert.AreEqual("0 40 40",GetInsAging(lNamePaid,DateTime.Today),"the balance of today has the payment");
+			Assert.AreEqual("60 40 40",GetInsAging(lNamePaid,DateTime.Today.AddDays(-1)),"the balance of yesterday doesn't");
+			Assert.AreEqual("",GetInsAging(lNamePlanned,DateTime.Today),"not done");
+		}
+
+		[TestMethod]
+		public void CustomAging_AsksForWhatIsNotSelected() {
+			List<string> listTexts=WindowRig.Run(() => {
+				using FormRpCustomAging form=new FormRpCustomAging();
+				WindowRig.Call(form,"FormRpCustomAging_Load");
+				foreach((string list,string check) in new[] { ("listBoxBillTypes","checkAllBillType"),("listBoxProvs","checkAllProv") }) {
+					WindowRig.Get<OpenPmsDental.UI.ListBox>(form,list).ClearSelected();
+					WindowRig.Get<OpenPmsDental.UI.CheckBox>(form,check).Checked=false;
+					WindowRig.Call(form,"butRefresh_Click");
+					WindowRig.Get<OpenPmsDental.UI.CheckBox>(form,check).Checked=true;
+				}
+			});
+			Assert.AreEqual("At least one billing type must be selected | At least one provider must be selected",string.Join(" | ",listTexts.Select(x => x.Trim().Split('.')[0])));
+		}
+		#endregion
+
 		#region Graphic reports
 		private static DataRow[] GetGraphRows(object cache,DashboardFilter dashboardFilter) {
 			string command=(string)cache.GetType().GetMethod("GetCommand",BindingFlags.Instance|BindingFlags.NonPublic)!.Invoke(cache,new object[] { dashboardFilter })!;
