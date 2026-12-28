@@ -669,7 +669,13 @@ namespace ApiTrialTests {
 			List<Difference> listDifferences=comparer.Compare(sideResultCopyA,sideResultCopyB);
 			_listNotesOfRace=_listNotesOfRace.Union(comparer.Notes).ToList();
 			//Two at once may write their lines in turns. A process makes the workstation's own row the first time it needs it, and each run has the rows of the start again, but not a new process.
-			return _allowedList.GetNotAllowed(trialRace.Name,listDifferences.Where(x => x.Kind!=DifferenceKind.Order && x.Table!="computer" && x.Table!="computerpref"));
+			return _allowedList.GetNotAllowed(trialRace.Name,listDifferences.Where(x => x.Kind!=DifferenceKind.Order && !IsMadeAtFirstUse(x)));
+		}
+
+		///<summary>The computer, its settings, and the fork's own setting of how claims go out: whichever process asks first makes the row.</summary>
+		private static bool IsMadeAtFirstUse(Difference difference) {
+			return difference.Table=="computer" || difference.Table=="computerpref"
+				|| (difference.Table=="forksetting" && difference.Kind==DifferenceKind.Added && (difference.ValueA+difference.ValueB).Contains("SettingKey=ClaimsLegacySendingOnly",StringComparison.Ordinal));
 		}
 
 		private static SideResult WithTablesOf(SideResult sideResult,SideResult sideResultOther,DatabaseWatcher databaseWatcher) {

@@ -487,6 +487,10 @@ namespace ApiTrialTests.Actions {
 				try {
 					x.Say("The window's text",methodInfo.Invoke(null,methodInfo.GetParameters().Length==2 ? new object[] { true,DbmMode.Fix } : new object[] { true,DbmMode.Fix,0L }));
 					DatabaseMaintenances.UpdateDateLastRun(check);//as the window does
+					if(check==nameof(DatabaseMaintenances.EduResourceInvalidDiseaseDefNum)) {
+						x.Say("The problem of the resource",DataCore.GetScalar("SELECT CONCAT(DiseaseName,IF(IsHidden,', hidden','')) FROM diseasedef WHERE DiseaseDefNum="
+							+"(SELECT DiseaseDefNum FROM eduresource WHERE ResourceUrl='https://www.example.com/gone' ORDER BY EduResourceNum DESC LIMIT 1)"));
+					}
 				}
 				catch(TargetInvocationException ex) when(ex.InnerException!=null) {
 					ExceptionDispatchInfo.Capture(ex.InnerException).Throw();
