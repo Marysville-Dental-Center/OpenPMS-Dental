@@ -28,6 +28,8 @@ namespace ApiTrialTests {
 		public bool HasSaved { get; set; }
 		///<summary>False when the user may not do it, so the window would not have let the action begin.</summary>
 		public bool IsDone { get; set; }=true;
+		///<summary>The drawing handles (GDI) that the process has now. It may have 10000.</summary>
+		public int DrawingHandles { get; set; }
 	}
 
 	public static class SideHost {
@@ -393,6 +395,7 @@ namespace ApiTrialTests {
 			actAnswer.HasSaved=_requestRecorder?.HasSaved()??false;
 			actAnswer.OperationIds=_requestRecorder?.GetOperationIds()??new List<string>();
 			WriteHandles(gdi,user);
+			actAnswer.DrawingHandles=CountHandles().Gdi;
 			return actAnswer;
 		}
 

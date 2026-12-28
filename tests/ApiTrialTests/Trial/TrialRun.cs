@@ -216,10 +216,11 @@ namespace ApiTrialTests {
 			int roundsOfStart=0;
 			foreach(TrialRace trialRace in actionList.Races.Where(x => IsAskedFor(x.Name) && !namesExcept.Contains(x.Name) && !IsOverLimit(x.Name))) {
 				for(_round=1;_round<=Rounds && !(_round>1 && DateTime.Now>Limit);_round++) {
-					if(roundsOfStart==ROUNDS_OF_A_START) {
+					if(roundsOfStart==ROUNDS_OF_A_START || _drawingHandlesMost>DRAWING_HANDLES_OF_A_START) {
 						LookForLateRows();
 						Reset();
 						roundsOfStart=0;
+						_drawingHandlesMost=0;
 					}
 					roundsOfStart++;
 					Run(trialRace);
@@ -615,6 +616,9 @@ namespace ApiTrialTests {
 		public int Rounds { get; set; }=1;
 		///<summary>After so many rounds, of one pair or of several, both databases and all processes begin again: a window of the program that is opened a hundred times may use up what one process can have.</summary>
 		private const int ROUNDS_OF_A_START=40;
+		///<summary>Sooner, when a process has more than this: a round may take several hundred, and with 10000 the windows break.</summary>
+		private const int DRAWING_HANDLES_OF_A_START=6000;
+		private int _drawingHandlesMost;
 		private int _round=1;
 
 		private string GetNameOfRound(TrialRace trialRace) {
@@ -703,7 +707,7 @@ namespace ApiTrialTests {
 
 		private SideResult RunInOrder(TrialRace trialRace,string commandFirst,string commandSecond) {
 			return RunRace(trialRace,_sideProcessA!,_databaseWatcherA!,keys => new[] { commandFirst,commandSecond }
-				.SelectMany(x => _sideProcessA!.Race(x,Result.Area,trialRace.Name,keys).Said).ToList(),_sideProcessA!);
+				.SelectMany(x => NoteRequests(_sideProcessA!.Race(x,Result.Area,trialRace.Name,keys)).Said).ToList(),_sideProcessA!);
 		}
 
 		private SideResult RunAtOnce(TrialRace trialRace) {
@@ -739,6 +743,7 @@ namespace ApiTrialTests {
 		///<summary>The two answer at once. The direct side asks nothing of a service.</summary>
 		private ActAnswer NoteRequests(ActAnswer actAnswer) {
 			lock(_listRequestsOfRace) {
+				_drawingHandlesMost=Math.Max(_drawingHandlesMost,actAnswer.DrawingHandles);
 				_listRequestsOfRace.AddRange(actAnswer.Requests);
 				Result.OperationIds.UnionWith(actAnswer.OperationIds);
 			}

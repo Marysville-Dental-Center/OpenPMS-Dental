@@ -142,7 +142,7 @@ before or after the other. The second person must be refused and told, or both s
 one is still at it.
 
 Beside the result, `handles-*.tsv` has a line for each action that kept drawing handles (GDI) or window handles (USER) of its process: before, after, and after a full collection. A process may have 10,000, so the two sides start again
-after 40 rounds, of one pair or of several.
+after 40 rounds, of one pair or of several, or as soon as one has more than 6,000.
 
 ### 4.9 What was compared, and what was not
 
