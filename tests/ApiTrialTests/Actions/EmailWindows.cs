@@ -150,6 +150,9 @@ namespace ApiTrialTests.Actions {
 
 		public static int GetRow(TrialContext trialContext,Form form,string name) {
 			int index=Get<GridOD>(form,"gridInbox").ListGridRows.ToList().FindIndex(x => ((EmailMessage)x.Tag).EmailMessageNum==trialContext.Keys[name]);
+			if(index<0 && trialContext.IsOneOfTwo) {
+				throw new ControlIsOffException("The inbox does not show the message "+name+" any more");//the other one hid or deleted it
+			}
 			return index>=0 ? index : throw new InvalidOperationException("The inbox does not show the message "+name+".");
 		}
 
