@@ -4,11 +4,8 @@ using System.Data;
 using System.Drawing;
 using System.Text;
 using System.Linq;
-using System.Threading;
 using System.Windows.Forms;
-using CodeBase;
 using OpenPmsDentalBusiness;
-using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.TasksArea;
 using OpenPmsDental.UI;
 
@@ -19,7 +16,6 @@ namespace OpenPmsDental {
 		private List<TaskHist> _listTaskHistsAudit;
 		///<summary>As it is now, null when it was deleted.</summary>
 		private Task _task;
-		private ScreenLoader<TaskEditAnswer> _screenLoader;
 		///<summary>Both null: read from the database.</summary>
 		private StoredTextNamer _storedTextNamer;
 		private Func<long,string> _funcGetListName;
@@ -32,10 +28,8 @@ namespace OpenPmsDental {
 
 		private void FormTaskHist_Load(object sender,EventArgs e) {
 			if(TaskReads.IsOn()) {//READS-TASKS B4
-				_screenLoader=new ScreenLoader<TaskEditAnswer>(SynchronizationContext.Current);
-				FormClosed+=(x,y) => _screenLoader.Dispose();
-				_screenLoader.Start(x => TaskEditScreen.ReadPartAsync(TaskNum,TaskEditParts.History,x),Reads_Draw,
-					x => MsgBox.Show(this,x is ApiException apiException && apiException.Status==404 ? "Task has been deleted, no history can be retrieved." : "This could not be read. Please try again."));
+				TaskSideWindows.CreateLoader<TaskEditAnswer>(this).Start(x => TaskEditScreen.ReadPartAsync(TaskNum,TaskEditParts.History,x),Reads_Draw,
+					x => TaskSideWindows.TellNoAnswer(this,x,"Task has been deleted, no history can be retrieved."));
 				return;
 			}
 			_listTaskHistsAudit=TaskHists.GetArchivesForTask(TaskNum);

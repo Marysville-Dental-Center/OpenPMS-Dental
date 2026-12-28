@@ -1,4 +1,6 @@
+using CodeBase;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.TasksArea;
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -13,6 +15,8 @@ namespace OpenPmsDental {
 		///<summary>list to hold changed task list subscriptions.</summary>
 		private List<BlockedTaskPref> _listBlockedTaskPrefs=new List<BlockedTaskPref>();
 		private List<TaskList> _listTaskListsAll=new List<TaskList>();
+		///<summary>READS-TASKS B5: every list as the OpenPMS API gave them; null when the database is read.</summary>
+		private TaskListTreeAnswer _taskListTreeAnswer;
 		///<summary>Set to true when settings the checkmarks of parents so we don't roll back down through children for each parent recursivly.</summary>
 		private bool _isCheckingParents=false;
 		
@@ -31,19 +35,28 @@ namespace OpenPmsDental {
 		}
 
 		private void FormTaskListBlock_Load(object sender,EventArgs e) {
-			_listTaskListsAll=TaskLists.GetAll();//Used so we don't need to acces the database multiple times
 			_listUserOdPrefsBlocks=UserOdPrefs.GetByUserAndFkeyType(Security.CurUser.UserNum,UserOdFkeyType.TaskListBlock);
 			//We pull the list then save it so the sync moethod is able to run correctly.  
 			//This correctly fixes users having duplicate task list preferences in the databse.
 			_listUserOdPrefsDB=_listUserOdPrefsBlocks.Select(x => x.Clone()).ToList();
 			_listUserOdPrefsBlocks=_listUserOdPrefsBlocks.GroupBy(x => x.Fkey).Select(x => x.First()).ToList();
+			if(TaskReads.IsOn()) {//READS-TASKS B5. Without the lists Save would take the user's blocks away.
+				TaskSideWindows.CreateLoader<TaskListTreeAnswer>(this,x => butSave.Enabled=(x==ScreenLoadState.Shown)).Start(TaskSideReads.ReadTreeAsync,x => {
+					_taskListTreeAnswer=x;
+					_listTaskListsAll=x.Rows.Select(y => y.TaskList).ToList();
+					InitializeTree();
+				},x => TaskSideWindows.TellNoAnswer(this,x));
+				return;
+			}
+			_listTaskListsAll=TaskLists.GetAll();//Used so we don't need to acces the database multiple times
 			InitializeTree();
 		}
 
 		///<summary>Fetches the subscriptions that the user is currently subscribed too ad adds them to the treeview.</summary>
 		private void InitializeTree() {
 			treeSubscriptions.Nodes.Clear();
-			List<TaskList> listTaskListsSubs=TaskLists.RefreshUserTrunk(Security.CurUser.UserNum);
+			List<TaskList> listTaskListsSubs=_taskListTreeAnswer==null ? TaskLists.RefreshUserTrunk(Security.CurUser.UserNum)
+				: _taskListTreeAnswer.Rows.Where(x => x.IsSubscribed).Select(x => x.TaskList).ToList();
 			//Only want active task lists that have no archived ancestors or no ancestors at all.
 			listTaskListsSubs.RemoveAll(x => x.TaskListStatus==TaskListStatusEnum.Archived);
 			listTaskListsSubs.RemoveAll((x => TaskLists.IsAnchorTaskListArchived2(_listTaskListsAll,x)));
@@ -79,9 +92,16 @@ namespace OpenPmsDental {
 			treeSubscriptions.Sort();//default sort is alphabetical by node text.
 		}
 
+		private List<TaskList> GetChildren(long taskListNum) {
+			if(_taskListTreeAnswer==null) {
+				return TaskLists.RefreshChildren(taskListNum,Security.CurUser.UserNum,Security.CurUser.TaskListInBox,TaskType.All);
+			}
+			return _listTaskListsAll.FindAll(x => x.Parent==taskListNum);
+		}
+
 		///<summary>Recursively returns a list of all leaf nodes down stream from the given parent taskListNode.</summary>
 		private List<TaskList> GetLeafSubsFromTask(TaskList taskListNode,List<TaskList> listTaskListsSubs) {
-			List<TaskList> listTaskListsChildren=TaskLists.RefreshChildren(taskListNode.TaskListNum,Security.CurUser.UserNum,Security.CurUser.TaskListInBox,TaskType.All);
+			List<TaskList> listTaskListsChildren=GetChildren(taskListNode.TaskListNum);
 			if(listTaskListsChildren.Count==0) {//base case: is a leaf
 				return new List<TaskList>() { taskListNode };
 			}

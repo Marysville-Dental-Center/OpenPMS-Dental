@@ -5,6 +5,7 @@ using System.Text;
 using System.Windows.Forms;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.TasksArea;
 
 namespace OpenPmsDental {
 	/// <summary>
@@ -16,7 +17,10 @@ namespace OpenPmsDental {
 		///<summary>SCRIBE-6: the list selected when the window opens, 0 for the first one.</summary>
 		public long TaskListNumOffered;
 		private List<TaskList> _listTaskListsUnfiltered;
+		///<summary>Null until they are read.</summary>
 		private List<TaskList> _listTaskListsAll;
+		///<summary>READS-TASKS B5: every list as the OpenPMS API gave them; null when the database is read.</summary>
+		private TaskListTreeAnswer _taskListTreeAnswer;
 		///<summary>Can be null. The inbox of the current users. Used in order to add a shortcut to send to at top of list.</summary>
 		private TaskList _taskListUserInbox;
 
@@ -40,7 +44,18 @@ namespace OpenPmsDental {
 				checkMulti.Enabled=false;
 				checkMulti.Checked=false;
 			}
-			_taskListUserInbox=TaskLists.GetOne(Security.CurUser.TaskListInBox);
+			if(TaskReads.IsOn()) {//READS-TASKS B5
+				TaskSideWindows.CreateLoader<TaskListTreeAnswer>(this).Start(TaskSideReads.ReadTreeAsync,x => {
+					_taskListTreeAnswer=x;
+					LoadLists();
+				},x => TaskSideWindows.TellNoAnswer(this,x));
+				return;
+			}
+			LoadLists();
+		}
+
+		private void LoadLists() {
+			_taskListUserInbox=_taskListTreeAnswer==null ? TaskLists.GetOne(Security.CurUser.TaskListInBox) : _taskListTreeAnswer.Get(Security.CurUser.TaskListInBox)?.TaskList.Copy();
 			if(_taskListUserInbox!=null) {
 				_taskListUserInbox.Descript=Lan.g(this,"My Inbox")+": "+_taskListUserInbox.Descript;
 			}
@@ -48,17 +63,17 @@ namespace OpenPmsDental {
 				//Is null when the current user does not have an inbox set up
 				//or if OType is TaskObjectType.Patient and the current users inbox is not of ObjectType Patient.
 			}
-			_listTaskListsAll=TaskLists.GetForDateType(TaskDateType.None,false);
+			_listTaskListsAll=_taskListTreeAnswer==null ? TaskLists.GetForDateType(TaskDateType.None,false) : _taskListTreeAnswer.GetActive(x => x.DateType==TaskDateType.None);
 			FillGrid();
 		}
 
 		private void LoadUnfilteredTaskLists() {
 			switch(_taskObjectType) {
 				case TaskObjectType.Patient:
-					_listTaskListsUnfiltered=TaskLists.GetForObjectType(_taskObjectType,false);
+					_listTaskListsUnfiltered=GetForObjectType();
 					break;
 				case TaskObjectType.Appointment:
-					_listTaskListsUnfiltered=TaskLists.GetForObjectType(_taskObjectType,false);
+					_listTaskListsUnfiltered=GetForObjectType();
 					_listTaskListsUnfiltered.AddRange(
 						GetUserInboxTaskLists().FindAll(x => x.ObjectType!=TaskObjectType.Appointment)
 					);
@@ -72,6 +87,13 @@ namespace OpenPmsDental {
 					_listTaskListsUnfiltered=new List<TaskList>();
 					break;
 			}
+		}
+
+		private List<TaskList> GetForObjectType() {
+			if(_taskListTreeAnswer==null) {
+				return TaskLists.GetForObjectType(_taskObjectType,false);
+			}
+			return _taskListTreeAnswer.GetActive(x => x.ObjectType==_taskObjectType).OrderBy(x => x.Descript).ToList();
 		}
 
 		///<summary>Returns a translated string representing the OType to be shown in the UI.</summary>
@@ -99,11 +121,16 @@ namespace OpenPmsDental {
 
 		///<summary>Returns a list of TaskList inboxes for non hidden users with an inbox setup.</summary>
 		private List<TaskList> GetUserInboxTaskLists() {
-			List<TaskList> listTaskListsUserInbox=TaskLists.GetMany(Userods.GetDeepCopy(true).Select(x => x.TaskListInBox).ToList());
+			List<long> listTaskListNums=Userods.GetDeepCopy(true).Select(x => x.TaskListInBox).ToList();
+			List<TaskList> listTaskListsUserInbox=_taskListTreeAnswer==null ? TaskLists.GetMany(listTaskListNums)
+				: _taskListTreeAnswer.Rows.Select(x => x.TaskList).Where(x => listTaskListNums.Contains(x.TaskListNum)).ToList();
 			return listTaskListsUserInbox.OrderBy(x => x.Descript).ThenBy(x => x.DateTimeEntry).ToList();
 		}
 
 		private void FillGrid() {
+			if(_listTaskListsAll==null) {
+				return;//typed before the lists were there
+			}
 			List<TaskList> listTaskLists=null;
 			//If we are showing all tasks lists, use a different method to fill and filter the list
 			if(checkIncludeAll.Checked) {

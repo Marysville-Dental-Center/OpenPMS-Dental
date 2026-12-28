@@ -4,7 +4,10 @@ using System.Data;
 using System.Drawing;
 using System.Text;
 using System.Windows.Forms;
+using CodeBase;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.TasksArea;
 using OpenPmsDental.UI;
 using System.ComponentModel;
 using System.Globalization;
@@ -14,6 +17,10 @@ namespace OpenPmsDental {
 	public partial class FormTaskSearch:FormODBase {
 
 		private DataTable _tableTasks;
+		///<summary>READS-TASKS B5: null when the database is read.</summary>
+		private ScreenLoader<List<TaskSearchHit>> _screenLoader;
+		///<summary>What _tableTasks shows, when it came from the OpenPMS API.</summary>
+		private List<TaskSearchHit> _listTaskSearchHits=new List<TaskSearchHit>();
 		private List<long> _listPreLoadedTaskNums;
 		private List<Def> _listDefsTaskPriorities;
 		///<summary>List of all users.</summary>
@@ -48,7 +55,10 @@ namespace OpenPmsDental {
 			}
 			comboPriority.SelectedIndex=0;
 			checkLimit.Checked=true;
-			if(PrefC.HasReportServer) {
+			if(TaskReads.IsOn()) {//READS-TASKS B5
+				_screenLoader=TaskSideWindows.CreateLoader<List<TaskSearchHit>>(this,x => butRefresh.Enabled=(x!=ScreenLoadState.Loading));
+			}
+			if(PrefC.HasReportServer && _screenLoader==null) {//the OpenPMS API chooses its connection itself
 				checkReportServer.Checked=true;
 			}
 			else {
@@ -64,8 +74,13 @@ namespace OpenPmsDental {
 					listTaskNums.Add(PIn.Long(TaskNum));
 					textTaskNum.Text=string.Join(",",listTaskNums);
 				}
-				_tableTasks=Tasks.GetDataSet(userNum,new List<long>(),listTaskNums," "," "," "," ",textIncluding.Text,textExcluding.Text,0,0,checkBoxIncludesTaskNotes.Checked,
-					checkBoxIncludeCompleted.Checked,checkIncludeAttachments.Checked,true,checkReportServer.Checked);
+				if(_screenLoader!=null) {
+					Search(new TaskSearch { TaskNums=listTaskNums },isLimited:true);
+				}
+				else {
+					_tableTasks=Tasks.GetDataSet(userNum,new List<long>(),listTaskNums," "," "," "," ",textIncluding.Text,textExcluding.Text,0,0,checkBoxIncludesTaskNotes.Checked,
+						checkBoxIncludeCompleted.Checked,checkIncludeAttachments.Checked,true,checkReportServer.Checked);
+				}
 				FillGrid();
 			}
 			textTaskNum.Select();
@@ -82,6 +97,33 @@ namespace OpenPmsDental {
 				return;
 			}
 			comboUsers.Items.AddList(_listUserodsNotHidden,x => x.UserName);
+		}
+
+		///<summary>READS-TASKS B5: in the background; the rows stay until the answer is there. The words and the three boxes are taken from the window.</summary>
+		private void Search(TaskSearch taskSearch,bool isLimited) {
+			taskSearch.Including=textIncluding.Text;
+			taskSearch.Excluding=textExcluding.Text;
+			taskSearch.IncludeNotes=checkBoxIncludesTaskNotes.Checked;
+			taskSearch.IncludeDone=checkBoxIncludeCompleted.Checked;
+			taskSearch.IncludeAttachments=checkIncludeAttachments.Checked;
+			_screenLoader.Start(x => TaskSideReads.SearchAsync(taskSearch,isLimited,x),x => {
+				_listTaskSearchHits=x;
+				TaskSearchTable taskSearchTable=new TaskSearchTable();
+				x.ForEach(y => taskSearchTable.Add(y.ToTask(),y.TaskListPath,y.Notes));
+				_tableTasks=taskSearchTable.Table;
+				FillGrid();
+			},x => {
+				if(x is ApiException apiException && apiException.Code=="task_list_not_found") {
+					TaskSideWindows.Tell(this,"Task List not found.");
+					return;
+				}
+				TaskSideWindows.TellNoAnswer(this,x);
+			});
+		}
+
+		///<summary>Null when it is gone.</summary>
+		private Task GetTask(long taskNum) {
+			return _screenLoader==null ? Tasks.GetOne(taskNum) : _listTaskSearchHits.Find(x => x.TaskNum==taskNum)?.ToTask();
 		}
 
 		private void FillGrid() {
@@ -136,7 +178,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			long taskNum=PIn.Long(gridTasks.ListGridRows[mouseLocationGridRow].Tag.ToString());
-			Task task=Tasks.GetOne(taskNum);
+			Task task=GetTask(taskNum);
 			if(task==null) {//Verify a task exists.
 				menuItemSetEnabled(menuItemGoTo,false);
 				return;
@@ -167,7 +209,7 @@ namespace OpenPmsDental {
 			string strTaskNum=(string)gridTasks.ListGridRows[index].Tag;
 			long taskNum=PIn.Long(strTaskNum);
 			//not even allowed to get to this point unless a valid task
-			Task task=Tasks.GetOne(taskNum);
+			Task task=GetTask(taskNum);
 			taskObjectTypeGoto=task.ObjectType;
 			KeyNumGoTo=task.KeyNum;
 			FormOpenDental.S_TaskGoTo(taskObjectTypeGoto,KeyNumGoTo);
@@ -206,7 +248,7 @@ namespace OpenPmsDental {
 				userNum=comboUsers.GetSelected<Userod>().UserNum;
 			}
 			List<long> listTaskListNums=new List<long>();
-			if(textTaskList.Text!="") {
+			if(textTaskList.Text!="" && _screenLoader==null) {
 				listTaskListNums=TaskLists.GetNumsByDescription(textTaskList.Text,checkReportServer.Checked);
 				if(listTaskListNums.Count==0) {
 					MsgBox.Show(this,"Task List not found.");
@@ -232,6 +274,16 @@ namespace OpenPmsDental {
 					MsgBox.Show(this,"Invalid PatNum format.");
 					return;
 				}
+			}
+			if(_screenLoader!=null) {
+				DateOnly? GetDate(string text) {//" " is none
+					DateTime date=PIn.Date(text);
+					return date.Year<1880 ? (DateOnly?)null : DateOnly.FromDateTime(date);
+				}
+				Search(new TaskSearch { UserNum=userNum==0 ? (long?)null : userNum,TaskListName=textTaskList.Text,TaskNums=listTaskNums,PriorityDefNum=priority==0 ? (long?)null : priority,PatNum=patNum==0 ? (long?)null : patNum,
+					DateCreatedStart=GetDate(dateCreatedFrom.Text),DateCreatedEnd=GetDate(dateCreatedTo.Text),DateCompletedStart=GetDate(dateCompletedFrom.Text),DateCompletedEnd=GetDate(dateCompletedTo.Text) },
+					checkLimit.Checked);
+				return;
 			}
 			_tableTasks=Tasks.GetDataSet(userNum,listTaskListNums,listTaskNums,dateCreatedFrom.Text,dateCreatedTo.Text,dateCompletedFrom.Text,
 				dateCompletedTo.Text,textIncluding.Text,textExcluding.Text,priority,patNum,checkBoxIncludesTaskNotes.Checked,checkBoxIncludeCompleted.Checked,

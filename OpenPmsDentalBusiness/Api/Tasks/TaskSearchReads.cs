@@ -44,6 +44,10 @@ namespace OpenPmsDentalBusiness.Api.TasksArea {
 			PriorityDefNum=priorityDefNum;
 			Notes=notes;
 		}
+
+		///<summary>With what the windows show of it. Never saved.</summary>
+		public Task ToTask() => new Task { TaskNum=TaskNum,TaskListNum=TaskListNum,Descript=Descript,TaskStatus=IsDone ? TaskStatusEnum.Done : TaskStatusEnum.New,DateTask=DateTask,DateTimeOriginal=DateTimeOriginal,
+			DateTimeEntry=DateTimeEntry,DateTimeFinished=DateTimeFinished,UserNum=UserNum,ObjectType=ObjectType,KeyNum=KeyNum,PriorityDefNum=PriorityDefNum };
 	}
 
 	public static class TaskSearchReads {
@@ -107,6 +111,9 @@ namespace OpenPmsDentalBusiness.Api.TasksArea {
 		}
 
 		public TaskListTreeRow? Get(long taskListNum) => _dictRows.GetValueOrDefault(taskListNum);
+
+		///<summary>Those that are not archived, nor in a list that is.</summary>
+		public List<TaskList> GetActive(Func<TaskList,bool> func) => Rows.Where(x => !x.IsArchived && func(x.TaskList)).Select(x => x.TaskList).ToList();
 
 		///<summary>The list with those above it, the uppermost first. Empty for one that is not there. Of lists that are each other's parent each comes once.</summary>
 		public List<TaskList> GetPath(long taskListNum) {

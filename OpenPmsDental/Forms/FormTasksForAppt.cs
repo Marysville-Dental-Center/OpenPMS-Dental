@@ -8,10 +8,13 @@ using OpenPmsDentalBusiness;
 using OpenPmsDental.UI;
 using System.Linq;
 using CodeBase;
+using OpenPmsDentalBusiness.Api.TasksArea;
 
 namespace OpenPmsDental {
 	public partial class FormTasksForAppt:FormODBase {
 		private long _aptNum;
+		///<summary>READS-TASKS B5: null when the database is read.</summary>
+		private ScreenLoader<IReadOnlyList<TaskViewRow>> _screenLoader;
 
 		public FormTasksForAppt(long aptNum) {
 			InitializeComponent();
@@ -21,10 +24,40 @@ namespace OpenPmsDental {
 		}
 
 		private void FormTasksForAppt_Load(object sender,EventArgs e) {
+			if(TaskReads.IsOn()) {
+				_screenLoader=TaskSideWindows.CreateLoader<IReadOnlyList<TaskViewRow>>(this);
+			}
 			FillGrid();
 		}
 
 		private void FillGrid() {
+			if(_screenLoader==null) {
+				FillGrid(GetTable());
+				return;
+			}
+			if(!_screenLoader.IsShown) {
+				FillGrid(null);//the headings
+			}
+			_screenLoader.Reload(x => TaskSideReads.ReadAppointmentAsync(_aptNum,x),x => {
+				TaskSearchTable taskSearchTable=new TaskSearchTable();
+				foreach(TaskViewRow taskViewRow in x) {
+					taskSearchTable.Add(taskViewRow.Task,string.Join("/",taskViewRow.TaskListPath),new List<TaskNote>());
+				}
+				FillGrid(taskSearchTable.Table);
+			},x => TaskSideWindows.TellNoAnswer(this,x));
+		}
+
+		///<summary>Newest first.</summary>
+		private DataTable GetTable() {
+			List<long> listTaskNums=Tasks.GetMany(_aptNum).Select(x => x.TaskNum).ToList();
+			if(listTaskNums.Count==0) {
+				return null;
+			}
+			return Tasks.GetDataSet(0,new List<long>(),listTaskNums,"","","","","","",0,0,
+				doIncludeTaskNote:false,doIncludeCompleted:true,doIncludeAttachments:false,reachedLimit:false,doRunOnReportServer:false);//GetDataSet orders in descending order by DateTimeOriginal if it exists, DateTimeEntry if not
+		}
+
+		private void FillGrid(DataTable table) {
 			gridMain.BeginUpdate();
 			gridMain.Columns.Clear();
 			gridMain.ListGridRows.Clear();
@@ -35,13 +68,6 @@ namespace OpenPmsDental {
 			gridColumn=new GridColumn("Description",70);
 			gridColumn.IsWidthDynamic=true;
 			gridMain.Columns.Add(gridColumn);
-			List<long> listTaskNums=Tasks.GetMany(_aptNum).Select(x => x.TaskNum).ToList();
-			if(listTaskNums.Count==0) {
-				gridMain.EndUpdate();
-				return;
-			}
-			DataTable table=Tasks.GetDataSet(0,new List<long>(),listTaskNums,"","","","","","",0,0,
-				doIncludeTaskNote:false,doIncludeCompleted:true,doIncludeAttachments:false,reachedLimit:false,doRunOnReportServer:false);//GetDataSet orders in descending order by DateTimeOriginal if it exists, DateTimeEntry if not
 			if(table==null) {
 				gridMain.EndUpdate();
 				return;

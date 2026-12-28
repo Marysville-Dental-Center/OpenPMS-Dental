@@ -506,5 +506,17 @@ namespace BTASKTests {
 			Assert.AreEqual("Written meanwhile",documentDb.Note);
 		}
 		#endregion History, sorting and attachments (bugs 12, 16, 37)
+
+		///<summary>Found with READS-TASKS B5: with a list searched for, only that list was read, so the path ended there.</summary>
+		[TestMethod]
+		public void Search_InOneList_ShowsItsWholePath() {
+			TaskList taskList=new TaskList { Descript="BTASK below",Parent=_taskListNum };
+			TaskLists.Insert(taskList);
+			long taskNum=NewTask(taskList.TaskListNum).TaskNum;
+			foreach(List<long> listTaskListNums in new[] { new List<long>(),new List<long> { taskList.TaskListNum } }) {
+				System.Data.DataTable table=Tasks.GetDataSet(0,listTaskListNums,new List<long> { taskNum },"","","","","","",0,0,false,true,false,false,false);
+				Assert.AreEqual("In List: BTASK bugs/BTASK below",table.Rows[0]["description"].ToString());
+			}
+		}
 	}
 }

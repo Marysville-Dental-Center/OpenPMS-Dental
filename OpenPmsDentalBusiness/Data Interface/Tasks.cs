@@ -230,17 +230,9 @@ namespace OpenPmsDentalBusiness{
 			DateTime dateCompletedFrom=PIn.Date(taskDateCompletedFrom);//will be DateTime.MinValue if not set, i.e. if " "
 			DateTime dateCompletedTo=PIn.Date(taskDateCompletedTo);//will be DateTime.MinValue if not set, i.e. if " "
 			List<long> listTaskNumsSearch=ReportsComplex.RunFuncOnReportServer(() => GetTasksNumsForSearch(userNum,listTaskListNums,listTaskNums,dateCreatedFrom,dateCreatedTo,dateCompletedFrom,dateCompletedTo,taskIncluding,taskExcluding,taskPriorityNum,patNum,doIncludeTaskNote,doIncludeCompleted,doIncludeAttachments,reachedLimit),doRunOnReportServer);
-			DataTable table=new DataTable();
-			table.Columns.Add(new DataColumn("description"));
-			table.Columns.Add(new DataColumn("note"));
-			table.Columns.Add(new DataColumn("PatNum"));
-			table.Columns.Add(new DataColumn("procTime"));
-			table.Columns.Add(new DataColumn("dateCreate"));
-			table.Columns.Add(new DataColumn("dateComplete"));
-			table.Columns.Add(new DataColumn("TaskNum"));
-			table.Columns.Add(new DataColumn("color"));
+			TaskSearchTable taskSearchTable=new TaskSearchTable();
 			if(listTaskNumsSearch.Count==0) {
-				return table;//empty table with correct structure.
+				return taskSearchTable.Table;//empty table with correct structure.
 			}
 			//listTaskNums contains too many items. Tasks found from matching task notes must be filtered too. (This prevents a costly join in the query.)
 			List<Task> listTasks=ReportsComplex.RunFuncOnReportServer(() => Tasks.GetMany(listTaskNumsSearch),doRunOnReportServer)//All tasks for the notes and tasks
@@ -255,65 +247,11 @@ namespace OpenPmsDentalBusiness{
 				//All notes for the tasks.	(Ordered by dateTime)		
 				listTaskNotes=ReportsComplex.RunFuncOnReportServer(() => TaskNotes.RefreshForTasks(listTaskNumsSearch),doRunOnReportServer);
 			}
-			List<Def> listDefs=Defs.GetDefsForCategory(DefCat.ProgNoteColors,true);
-			int textColor=Defs.GetColor(DefCat.ProgNoteColors,listDefs[18].DefNum).ToArgb();//18="Patient Note Text"
-			int textCompletedColor=Defs.GetColor(DefCat.ProgNoteColors,listDefs[20].DefNum).ToArgb();//20="Completed Pt Note Text"
-			List<TaskList> listTaskLists=ReportsComplex.RunFuncOnReportServer(() => TaskLists.GetMany(listTaskListNums),doRunOnReportServer);
-			string txt;
-			DataRow row;
+			List<TaskList> listTaskLists=ReportsComplex.RunFuncOnReportServer(() => TaskLists.GetAll(),doRunOnReportServer);//all, as a path needs those above a list
 			for(int i=0;i<listTasks.Count;i++) {
-				txt="";
-				row=table.NewRow();
-				//Build data row
-				if(listTasks[i].TaskStatus==TaskStatusEnum.Done) {
-					row["color"]=textCompletedColor;
-					txt+=Lans.g("TaskSearch","Completed")+" ";
-				}
-				else {
-					row["color"]=textColor;
-				}
-				if(listTasks[i].TaskListNum!=0) {
-					row["description"]=txt+Lans.g("TaskSearch","In List")+": "+TaskLists.GetFullPath(listTasks[i].TaskListNum,listTaskLists);
-				}
-				else {
-					row["description"]=txt+Lans.g("TaskSearch","Not in list");
-				}
-				txt="";
-				if(!listTasks[i].Descript.StartsWith("==") && listTasks[i].UserNum!=0) {
-					txt+=Userods.GetName(PIn.Long(listTasks[i].UserNum.ToString()))+" - ";
-				}
-				txt+=listTasks[i].Descript;
-				if(doIncludeTaskNote) {
-					listTaskNotes.FindAll(x => x.TaskNum==listTasks[i].TaskNum)
-					.ForEach(x => txt+="\r\n"//even on the first loop
-						+"=="+Userods.GetName(x.UserNum)+" - "
-						+x.DateTimeNote.ToShortDateString()+" "
-						+x.DateTimeNote.ToShortTimeString()
-						+" - "+x.Note);
-				}
-				row["note"]=txt;
-				if(listTasks[i].ObjectType==TaskObjectType.Patient) {
-					row["PatNum"]=listTasks[i].KeyNum;
-				}
-				if(listTasks[i].DateTask.Year>1880) {//check if due date set for task or note
-					row["dateCreate"]=listTasks[i].DateTask.ToString(Lans.GetShortDateTimeFormat());
-				}
-				else if(listTasks[i].DateTimeOriginal.Year>1880) {
-					row["dateCreate"]=listTasks[i].DateTimeOriginal.ToShortDateString();
-				}
-				if(listTasks[i].DateTask.TimeOfDay!=TimeSpan.Zero) {
-					row["procTime"]=listTasks[i].DateTask.ToString("h:mm")+listTasks[i].DateTask.ToString("%t").ToLower();
-				}
-				else if(listTasks[i].DateTimeEntry.TimeOfDay!=TimeSpan.Zero) {
-					row["procTime"]=listTasks[i].DateTimeEntry.ToString("h:mm")+listTasks[i].DateTimeEntry.ToString("%t").ToLower();
-				}
-				if(listTasks[i].DateTimeFinished.Year>1880) {
-					row["dateComplete"]=listTasks[i].DateTimeFinished.ToString(Lans.GetShortDateTimeFormat());
-				}
-				row["TaskNum"]=listTasks[i].TaskNum;
-				table.Rows.Add(row);
+				taskSearchTable.Add(listTasks[i],listTasks[i].TaskListNum==0 ? "" : TaskLists.GetFullPath(listTasks[i].TaskListNum,listTaskLists),listTaskNotes.Where(x => x.TaskNum==listTasks[i].TaskNum));
 			}
-			return table;
+			return taskSearchTable.Table;
 		}
 
 		///<summary>Gets the task nums for the tasks based on the search parameters passed in.</summary>

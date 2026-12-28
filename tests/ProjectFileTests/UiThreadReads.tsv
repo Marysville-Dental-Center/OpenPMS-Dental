@@ -30,7 +30,7 @@ ComboClinic	1
 CommlogL	2
 ContrPerio	6
 ControlAccount	65
-ControlAppt	47
+ControlAppt	46
 ControlApptPanel	10
 ControlCameraSession	5
 ControlChart	79
@@ -602,7 +602,7 @@ FormTaskPreferences	1
 FormTaskSearch	3
 FormTaskSubscribers	1
 FormTasks	2
-FormTasksForAppt	3
+FormTasksForAppt	2
 FormTerminal	4
 FormTerminalManager	4
 FormTestLatency	2

@@ -1,19 +1,15 @@
 using OpenPmsDental.UI;
-using CodeBase;
 using OpenPmsDentalBusiness;
-using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.TasksArea;
 using System;
 using System.Collections.Generic;
 using System.Data;
 using System.Linq;
-using System.Threading;
 using System.Windows.Forms;
 
 namespace OpenPmsDental {
 	public partial class FormTaskSubscribers:FormODBase {
 		public Task TaskForSubscribers;
-		private ScreenLoader<TaskEditAnswer> _screenLoader;
 
 		public FormTaskSubscribers() {
 			InitializeComponent();
@@ -23,11 +19,9 @@ namespace OpenPmsDental {
 
 		private void FormTaskSubscribers_Shown(object sender,EventArgs e) {
 			if(TaskReads.IsOn()) {//READS-TASKS B4
-				_screenLoader=new ScreenLoader<TaskEditAnswer>(SynchronizationContext.Current);
-				FormClosed+=(x,y) => _screenLoader.Dispose();
-				_screenLoader.Start(x => TaskEditScreen.ReadPartAsync(TaskForSubscribers.TaskNum,TaskEditParts.Readers,x),
+				TaskSideWindows.CreateLoader<TaskEditAnswer>(this).Start(x => TaskEditScreen.ReadPartAsync(TaskForSubscribers.TaskNum,TaskEditParts.Readers,x),
 					x => FillGrid(x.Readers.Select(y => (userName:Userods.GetName(y.UserNum),unread:y.IsUnread ? "Unread" : "Read")).OrderBy(y => y.unread,StringComparer.Ordinal).ToList()),
-					x => MsgBox.Show(this,x is ApiException apiException && apiException.Status==404 ? "The task no longer exists." : "This could not be read. Please try again."));
+					x => TaskSideWindows.TellNoAnswer(this,x,"The task no longer exists."));
 				return;
 			}
 			FillGrid(GetFromDb(TaskForSubscribers.TaskNum));

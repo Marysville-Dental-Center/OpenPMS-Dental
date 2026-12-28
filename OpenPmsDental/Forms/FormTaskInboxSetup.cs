@@ -7,13 +7,15 @@ using System.Text;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api.SecurityArea;
+using OpenPmsDentalBusiness.Api.TasksArea;
+using CodeBase;
 using OpenPmsDental.UI;
 
 namespace OpenPmsDental {
 	public partial class FormTaskInboxSetup:FormODBase {
 		private List<Userod> listUserods;
 		private List<Userod> listUserodsOld;
-		private List<TaskList> listTaskListsTrunk;
+		private List<TaskList> listTaskListsTrunk=new List<TaskList>();
 
 		public FormTaskInboxSetup() {
 			InitializeComponent();
@@ -24,8 +26,16 @@ namespace OpenPmsDental {
 		private void FormTaskInboxSetup_Load(object sender,EventArgs e) {
 			listUserods=Userods.GetDeepCopy(true);
 			listUserodsOld=Userods.GetDeepCopy(true);
-			listTaskListsTrunk=TaskLists.RefreshMainTrunk(Security.CurUser.UserNum,TaskType.All)
-				.FindAll(x => x.TaskListStatus==TaskListStatusEnum.Active);
+			if(TaskReads.IsOn()) {//READS-TASKS B5
+				TaskSideWindows.CreateLoader<TaskListTreeAnswer>(this,x => butSet.Enabled=butSave.Enabled=(x==ScreenLoadState.Shown)).Start(TaskSideReads.ReadTreeAsync,
+					x => FillLists(x.GetActive(y => y.Parent==0 && y.DateTL.Year<1880 && !y.IsRepeating)),x => TaskSideWindows.TellNoAnswer(this,x));
+				return;
+			}
+			FillLists(TaskLists.RefreshMainTrunk(Security.CurUser.UserNum,TaskType.All).FindAll(x => x.TaskListStatus==TaskListStatusEnum.Active));
+		}
+
+		private void FillLists(List<TaskList> listTaskLists) {
+			listTaskListsTrunk=listTaskLists;
 			listMain.Items.Add(Lan.g(this,"none"));
 			listMain.Items.AddList(listTaskListsTrunk,x => x.Descript);
 			FillGrid();
