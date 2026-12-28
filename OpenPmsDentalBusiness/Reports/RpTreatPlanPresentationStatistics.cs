@@ -68,6 +68,7 @@ namespace OpenPmsDentalBusiness {
 						.Where(x => x.Status == ClaimProcStatus.CapComplete)
 						.Sum(x => x.WriteOff);
 				grossProd-=writeOffs;
+				writeOffs=0;//the write-off of a capitation procedure is out of the gross already
 				if(procCur.ProcStatus == ProcStat.C) {
 					writeOffs += listClaimProcs.Where(x => x.ProcNum == procCur.ProcNum)
 						.Where(x => x.Status.In(ClaimProcStatus.NotReceived,ClaimProcStatus.Received,ClaimProcStatus.Supplemental))

@@ -6,20 +6,20 @@ using System.Linq;
 
 namespace OpenPmsDentalBusiness {
 	public class RpPresentedTreatmentProduction {
-		///<summary>If not using clinics then supply an empty list of clinicNums.</summary>
+		///<summary>If not using clinics then supply an empty list of clinicNums. hasAllUsers: also what a hidden user presented and what has no user; listUserNums is not used then.</summary>
 		public static DataTable GetPresentedTreatmentProductionTable(DateTime dateStart,DateTime dateEnd,List<long> listClinicNums,
-			bool hasAllClinics,bool hasClinicsEnabled,bool isPresenter,bool isFirstPresenter,List<long> listUserNums,bool isDetailed) 
+			bool hasAllClinics,bool hasClinicsEnabled,bool isPresenter,bool isFirstPresenter,bool hasAllUsers,List<long> listUserNums,bool isDetailed) 
 		{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetTable(MethodBase.GetCurrentMethod(),dateStart,dateEnd,listClinicNums,hasAllClinics
-					,hasClinicsEnabled,isPresenter,isFirstPresenter,listUserNums,isDetailed);
+					,hasClinicsEnabled,isPresenter,isFirstPresenter,hasAllUsers,listUserNums,isDetailed);
 			}
 			List<TreatPlanPresenterEntry> listTreatPlanPresenterEntries=new List<TreatPlanPresenterEntry>();
 			listTreatPlanPresenterEntries=GetListTreatPlanPresenterEntries(listClinicNums,isFirstPresenter,isPresenter,dateStart,dateEnd);
 			//-------------------------------------------------------Run Detailed
 			if(isDetailed) {
 				listTreatPlanPresenterEntries=listTreatPlanPresenterEntries
-				.Where(x => listUserNums.Contains(x.UserNumPresenter))
+				.Where(x => hasAllUsers || listUserNums.Contains(x.UserNumPresenter))
 				.OrderBy(x => x.Presenter).ThenBy(x => x.DatePresented).ToList();
 				DataTable tableReport=new DataTable();
 				tableReport.Columns.Add("Presenter");
@@ -50,7 +50,7 @@ namespace OpenPmsDentalBusiness {
 			//-----------------------------------------------------------Run Totals
 			else {
 				listTreatPlanPresenterEntries=listTreatPlanPresenterEntries
-								.Where(x => listUserNums.Select(y => y).Contains(x.UserNumPresenter))
+								.Where(x => hasAllUsers || listUserNums.Contains(x.UserNumPresenter))
 								.OrderBy(x => x.Presenter).ThenBy(x => x.DatePresented).ToList();
 				DataTable table = new DataTable();
 				table.Columns.Add("Presenter");

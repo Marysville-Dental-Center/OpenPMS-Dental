@@ -938,6 +938,19 @@ An old database can hold an empty date in another form than Open PMS writes toda
   counts for the card you choose, and that card isn't charged again. If you clear the box, the card is due again. **What to look at:** payments on which the box was checked later. An administrator finds them with the second query in the
   [port note](../port-notes/BUGS-LEDGER-2.md#afterwards-numbers-87-and-90), which also says how to put them right before the next run.
 
+### Reports
+
+([port note](../port-notes/BUGS-REPORTS.md))
+
+- **A search text with an apostrophe works** (can't, O'Test) in Patient Notes, Patients - Raw, Referrals - Raw, Insurance Aging, the laser labels for insurance companies and the EHR patient list. % and _ stand for any text and any
+  character, as before.
+- **Laser labels for a range of insurance companies** include the last company. It was compared with the wrong text and could be left out.
+- **Treatment Finder:** the family's amounts used and pending count everybody of the family. Only the patients in the list were counted, so too much looked left, and "Amount remaining over" could list families that had no such amount.
+- **Treatment Finder and Procedures Not Billed:** an end date before the start date is said in the window. Treatment Finder left the end date out, and Procedures Not Billed showed an empty list.
+- **Treatment Presentation Statistics, net:** the write-off of a completed capitation procedure is taken off once, not twice.
+- **Presented Treatment Production, "All" users,** has hidden users and treatment plans without a user too, as Treatment Presentation Statistics does. The total was too low.
+- **Incomplete Procedure Notes:** with "Include procedures with no notes", a broken or cancelled appointment whose note has a prompt with a space in its name is listed.
+
 ### Time cards and accounting
 
 ([port note](../port-notes/BUGS-TIME.md))

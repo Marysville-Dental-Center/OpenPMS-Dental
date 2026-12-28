@@ -138,13 +138,12 @@ namespace OpenPmsDental {
 				// Insurance Company Builder
 				//
 				case 1:
-					command = "SELECT carrier.CarrierName,carrier.Address,carrier.Address2,carrier.City,carrier.State,carrier.Zip FROM carrier";
 					if(radioButSingle.Checked == true) {
 						if(labInsCoStartAddr.Text=="") {
 							MsgBox.Show(this,"Please use the selection button first.");
 							return;
 						}
-						command += " WHERE " + DbHelper.Concat("carrier.CarrierName","carrier.Address") + " = '" + textInsCoStart.Text + labInsCoStartAddr.Text + "'";
+						command=GetQueryCarriers(textInsCoStart.Text+labInsCoStartAddr.Text);
 						RptAddrTable = Reports.GetTable(command);
 						if(RptAddrTable.Rows.Count==0) {
 							MsgBox.Show(this,"No matching carriers found.");
@@ -158,8 +157,7 @@ namespace OpenPmsDental {
 						buildLabels();
 					}
 					else {
-						command += " WHERE CONCAT(CONCAT(carrier.CarrierName,carrier.Address),carrier.City) >= '" + textInsCoStart.Text + labInsCoStartAddr.Text + "' AND CONCAT(CONCAT(carrier.CarrierName,carrier.Address),carrier.City) <= '" + textInsCoEnd.Text + labInsCoEndAddr + "'";
-						command += " ORDER BY CONCAT(CONCAT(carrier.CarrierName,carrier.Address),carrier.City)";
+						command=GetQueryCarriers(textInsCoStart.Text+labInsCoStartAddr.Text,textInsCoEnd.Text+labInsCoEndAddr.Text);
 						buildLabelTable(command);
 					}
 					break;
@@ -220,6 +218,16 @@ namespace OpenPmsDental {
 				default:
 					break;
 			}
+		}
+
+		///<summary>The carriers from one name with its address to another, both included, or those with one name and address when there is no end.</summary>
+		public static string GetQueryCarriers(string nameAddrStart,string nameAddrEnd=null) {
+			string nameAddr=DbHelper.Concat("carrier.CarrierName","carrier.Address");
+			string command="SELECT carrier.CarrierName,carrier.Address,carrier.Address2,carrier.City,carrier.State,carrier.Zip FROM carrier WHERE "+nameAddr;
+			if(nameAddrEnd==null) {
+				return command+"='"+POut.String(nameAddrStart)+"'";
+			}
+			return command+">='"+POut.String(nameAddrStart)+"' AND "+nameAddr+"<='"+POut.String(nameAddrEnd)+"' ORDER BY "+nameAddr+",carrier.City";
 		}
 
 		private static string SetPatientBaseSelect() {

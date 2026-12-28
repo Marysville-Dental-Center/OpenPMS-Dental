@@ -1,0 +1,245 @@
+﻿// The reports: a search text with an apostrophe, and the amounts and lists of the treatment reports. Synthetic data only.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Data;
+using System.Linq;
+using System.Windows.Forms;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using OpenPmsDental;
+using OpenPmsDental.UI;
+using OpenPmsDentalBusiness;
+using UnitTestsCore;
+
+namespace BPROCTests {
+	[TestClass]
+	public class ReportBugsDbTests {
+		private static readonly DateTime DATE=new DateTime(2003,5,6);
+
+		[TestInitialize]
+		public void TestInitialize() {
+			ProcDb.Begin();
+			TreatPlanT.ClearTreatPlanTable();//the reports of presented treatment show every plan of the dates
+		}
+
+		private static string Unique(string text) {
+			return text+Guid.NewGuid().ToString("N").Substring(0,8);
+		}
+
+		#region A search text with an apostrophe
+		[TestMethod]
+		public void PatientNotes_FindsATextWithAnApostrophe_AndPercentAndUnderscoreAsBefore() {
+			string word=Unique("can't walk ");
+			Patient patient=PatientT.CreatePatient(famFinUrgNote:"Note: "+word+" far");
+			Assert.AreEqual(1,Reports.GetTable(FormSearchPatNotes.GetQuery(word)).Rows.Count);
+			Assert.AreEqual(1,Reports.GetTable(FormSearchPatNotes.GetQuery(word.Replace("walk","%"))).Rows.Count);
+			Assert.AreEqual(1,Reports.GetTable(FormSearchPatNotes.GetQuery(word.Replace("walk","w_lk"))).Rows.Count);
+			Assert.AreEqual(0,Reports.GetTable(FormSearchPatNotes.GetQuery(word+"x")).Rows.Count);
+		}
+
+		[TestMethod]
+		public void RawReports_FindANameWithAnApostrophe() {
+			string lName=Unique("O'Test");
+			PatientT.CreatePatient(lName:lName,fName:"Pat");
+			ReferralT.CreateReferralWithoutRefAttach(0,lName:lName,fName:"Ref");
+			foreach(int condition in new[] { 0,1 }) {//LIKE, =
+				string queryPatients="";
+				string queryReferrals="";
+				WindowRig.Run(() => {
+					using FormRpPatients formRpPatients=new FormRpPatients();
+					queryPatients=AddFilter(formRpPatients,"TextBox","TextSQL","FROM patient ",lName,condition);
+					using FormRpReferrals formRpReferrals=new FormRpReferrals();
+					queryReferrals=AddFilter(formRpReferrals,"textBox","textSQL","FROM referral ",lName,condition);
+				});
+				Assert.AreEqual(1,Reports.GetTable(queryPatients).Rows.Count,queryPatients);
+				Assert.AreEqual(1,Reports.GetTable(queryReferrals).Rows.Count,queryReferrals);
+			}
+		}
+
+		///<summary>Adds the filter "LName" with the text as the user does, and gives the query the window made, for the column LName.</summary>
+		private static string AddFilter(Form form,string fieldText,string fieldSql,string from,string text,int condition) {
+			object dropListFilter=WindowRig.Get<object>(form,"DropListFilter");
+			dropListFilter.GetType().GetProperty("SelectedItem")!.SetValue(dropListFilter,"LName");
+			WindowRig.Call(form,"DropListFilter_SelectedIndexChanged");
+			OpenPmsDental.UI.ListBox listConditions=WindowRig.Get<OpenPmsDental.UI.ListBox>(form,"listConditions");
+			listConditions.SelectedIndex=condition==0 ? 0 : Enumerable.Range(0,listConditions.Items.Count).First(x => listConditions.Items.GetTextShowingAt(x)=="=");
+			WindowRig.Get<Control>(form,fieldText).Text=text;
+			WindowRig.Call(form,"butAddFilter_Click");
+			string sql=WindowRig.Get<Control>(form,fieldSql).Text;
+			return "SELECT LName "+sql.Substring(sql.IndexOf(from,StringComparison.Ordinal));
+		}
+
+		[TestMethod]
+		public void InsuranceAging_FiltersByCarrierAndGroupWithAnApostrophe() {
+			string name=Unique("Tester's ");
+			InsPlan insPlan=InsPlanT.CreateInsPlan(CarrierT.CreateCarrier(name).CarrierNum,groupName:name);
+			Patient patient=PatientT.CreatePatient();
+			InsSub insSub=InsSubT.CreateInsSub(patient.PatNum,insPlan.PlanNum);
+			Procedure procedure=ProcedureT.CreateProcedure(patient,"Z7411",ProcStat.C,"",100);
+			ClaimProcT.CreateClaimProc(patient.PatNum,procedure.ProcNum,insPlan.PlanNum,insSub.InsSubNum,insPayEst:60);
+			RpAgingParamObject rpAgingParamObject=new RpAgingParamObject { IsDetailedBreakdown=true,IsForInsAging=true,IsIncludeNeg=true,IsIncludeInsNoBal=true,IsWoAged=true,
+				CarrierNameFilter=name,GroupNameFilter=name };
+			Assert.AreEqual(1,RpInsAging.GetInsAgingTable(rpAgingParamObject).Rows.Count);
+		}
+
+		[TestMethod]
+		public void PatientLists_FindAnAllergyAndAMedicationWithAnApostrophe() {
+			string name=Unique("Baker's ");
+			Patient patient=PatientT.CreatePatient(birthDate:DateTime.Today.AddYears(-40).AddDays(-10));
+			AllergyT.CreateAllergy(patient.PatNum,AllergyDefT.CreateAllergyDef(name).AllergyDefNum);
+			Medication medication=new Medication { MedName=name };
+			medication.MedicationNum=Medications.Insert(medication);
+			MedicationPats.Insert(new MedicationPat { PatNum=patient.PatNum,MedicationNum=medication.MedicationNum });
+			DataTable table=EhrPatListElements.GetListOrderBy2014(new List<EhrPatListElement2014> {
+				new EhrPatListElement2014 { Restriction=EhrRestrictionType.Allergy,CompareString=name },
+				new EhrPatListElement2014 { Restriction=EhrRestrictionType.Medication,CompareString=name },
+				new EhrPatListElement2014 { Restriction=EhrRestrictionType.Birthdate,CompareString="40",Operand=EhrOperand.Equals },
+			});
+			Assert.AreEqual(1,table.Rows.Count);
+			Assert.AreEqual(patient.PatNum,PIn.Long(table.Rows[0]["PatNum"].ToString()));
+		}
+
+		[TestMethod]
+		public void LaserLabels_CarriersWithAnApostrophe_FromTheFirstToTheLastOne() {
+			string name=Unique("Tester's ");
+			CarrierT.CreateCarrier(name+"A","1 First St","Anytown");
+			CarrierT.CreateCarrier(name+"B","2 Second St","Anytown");
+			CarrierT.CreateCarrier(name+"C","Third Road","Anytown");
+			CarrierT.CreateCarrier(name+"D","4 Fourth St","Anytown");
+			Assert.AreEqual(1,Reports.GetTable(FormRpLaserLabels.GetQueryCarriers(name+"B2 Second St")).Rows.Count);
+			CollectionAssert.AreEqual(new[] { name+"A",name+"B",name+"C" },
+				Reports.GetTable(FormRpLaserLabels.GetQueryCarriers(name+"A1 First St",name+"CThird Road")).Select().Select(x => x["CarrierName"].ToString()).ToArray());
+		}
+		#endregion
+
+		[TestMethod]
+		public void IncompleteNotes_APromptWithASpaceInItsName_OfABrokenAppointment() {
+			Patient patient=PatientT.CreatePatient();
+			Procedure procedure=ProcedureT.CreateProcedure(patient,"D9986",ProcStat.C,"",0,DATE);
+			ProcNoteT.CreateProcNote(patient.PatNum,procedure.ProcNum,note:"Called: [Prompt:\"Reason for Call\"]");
+			Procedure procedureDone=ProcedureT.CreateProcedure(patient,"D9986",ProcStat.C,"",0,DATE);
+			ProcNoteT.CreateProcNote(patient.PatNum,procedureDone.ProcNum,note:"Called: no answer");
+			foreach(bool includeNoNotes in new[] { false,true }) {
+				string query=RpProcNote.GetQuery(new List<long>(),new List<long>(),DATE,DATE,includeNoNotes,false,RpProcNote.ProcNoteGroupBy.Procedure,true,new string[0]);
+				Assert.AreEqual(1,Reports.GetTable(query).Select("PatNum="+patient.PatNum).Length,"includeNoNotes "+includeNoNotes);
+			}
+		}
+
+		#region Presented treatment
+		///<summary>A completed procedure on a saved plan that the user presented, both on DATE.</summary>
+		private static Procedure CreatePresented(Patient patient,long userNum,double fee) {
+			Procedure procedure=ProcedureT.CreateProcedure(patient,"Z7411",ProcStat.C,"",fee,DATE);
+			TreatPlan treatPlan=TreatPlanT.CreateTreatPlan(patient.PatNum,"Saved",new List<Procedure> { procedure },TreatPlanStatus.Saved);
+			treatPlan.DateTP=DATE;
+			treatPlan.UserNumPresenter=userNum;
+			TreatPlans.Update(treatPlan);
+			return procedure;
+		}
+
+		[TestMethod]
+		public void PresentationStatistics_Net_TakesTheWriteOffOfACapitationProcedureOffOnce() {
+			Patient patient=PatientT.CreatePatient();
+			Userod userod=UserodT.CreateUser();
+			Procedure procedure=CreatePresented(patient,userod.UserNum,100);
+			ClaimProc claimProc=ClaimProcT.CreateClaimProc(patient.PatNum,procedure.ProcNum,0,0,DATE,cps:ClaimProcStatus.CapComplete);
+			claimProc.WriteOff=30;
+			ClaimProcs.Update(claimProc);
+			Procedure procedureOther=CreatePresented(patient,userod.UserNum,50);
+			claimProc=ClaimProcT.CreateClaimProc(patient.PatNum,procedureOther.ProcNum,0,0,DATE,cps:ClaimProcStatus.Received);
+			claimProc.WriteOff=20;
+			ClaimProcs.Update(claimProc);
+			DataRow Get(bool isGross) {
+				return RpTreatPlanPresentationStatistics.GetTreatPlanPresentationStatistics(DATE,DATE,true,true,false,true,isGross,false,new List<long> { userod.UserNum },new List<long>()).Rows[0];
+			}
+			Assert.AreEqual(120d,Get(true)["GrossCompAmt"]);//100-30+50
+			Assert.AreEqual(100d,Get(false)["NetCompAmt"]);//and the 20
+			Assert.AreEqual(100d,Get(false)["NetTpAmt"]);
+		}
+
+		[TestMethod]
+		public void PresentedTreatmentProduction_AllUsers_HasHiddenUsersAndPlansWithoutAUser() {
+			Patient patient=PatientT.CreatePatient();
+			Userod userodShown=UserodT.CreateUser();
+			Userod userodHidden=UserodT.CreateUser(isHidden:true);
+			CreatePresented(patient,userodShown.UserNum,100);
+			CreatePresented(patient,userodHidden.UserNum,40);
+			CreatePresented(patient,0,7);
+			double GetTotal(bool hasAllUsers,bool isDetailed) {
+				return RpPresentedTreatmentProduction.GetPresentedTreatmentProductionTable(DATE,DATE,new List<long>(),true,false,true,true,hasAllUsers,
+					new List<long> { userodShown.UserNum },isDetailed).Select().Sum(x => (double)x["NetProduction"]);
+			}
+			foreach(bool isDetailed in new[] { false,true }) {
+				Assert.AreEqual(147d,GetTotal(true,isDetailed),"detailed "+isDetailed);
+				Assert.AreEqual(100d,GetTotal(false,isDetailed),"detailed "+isDetailed);
+			}
+		}
+		#endregion
+
+		#region Treatment Finder
+		[TestMethod]
+		public void TreatmentFinder_TheFamilysAmounts_CountEverybodyOfIt() {
+			InsPlan insPlan=InsPlanT.CreateInsPlan(CarrierT.CreateCarrier(Unique("Carrier ")).CarrierNum);
+			BenefitT.CreateAnnualMaxFamily(insPlan.PlanNum,2000);
+			BenefitT.CreateAnnualMax(insPlan.PlanNum,1000);
+			Patient patient=PatientT.CreatePatient();
+			Patient patientChild=PatientT.CreatePatient(guarantor:patient.PatNum);
+			InsSub insSub=InsSubT.CreateInsSub(patient.PatNum,insPlan.PlanNum);
+			PatPlanT.CreatePatPlan(1,patient.PatNum,insSub.InsSubNum);
+			PatPlanT.CreatePatPlan(1,patientChild.PatNum,insSub.InsSubNum);
+			Procedure procedure=ProcedureT.CreateProcedure(patient,"Z7411",ProcStat.TP,"",100,baseUnits:1);//only the first patient has treatment planned
+			ClaimProcT.CreateClaimProc(patient.PatNum,0,insPlan.PlanNum,insSub.InsSubNum,cps:ClaimProcStatus.Received,insPayAmt:200);
+			ClaimProcT.CreateClaimProc(patientChild.PatNum,0,insPlan.PlanNum,insSub.InsSubNum,cps:ClaimProcStatus.Received,insPayAmt:500);
+			ClaimProcT.CreateClaimProc(patientChild.PatNum,0,insPlan.PlanNum,insSub.InsSubNum,cps:ClaimProcStatus.NotReceived,insPayEst:300);
+			foreach(bool isProcsGeneral in new[] { true,false }) {
+				DataTable table=RpTreatmentFinder.GetTreatmentFinderList(true,true,0,DateTime.MinValue,DateTime.MinValue,0,new List<long> { 0 },new List<long> { 0 },"","",new List<long>(),
+					isProcsGeneral,false);
+				DataRow row=table.Select("PatNum='"+patient.PatNum+"'").Single();
+				Assert.AreEqual(0,table.Select("PatNum='"+patientChild.PatNum+"'").Length);
+				Assert.AreEqual(700d,PIn.Double(row["amountUsedFam"].ToString()));
+				Assert.AreEqual(300d,PIn.Double(row["amountPendingFam"].ToString()));
+				Assert.AreEqual(1000d,PIn.Double(row["amountRemainingFam"].ToString()));
+				Assert.AreEqual(200d,PIn.Double(row["amountUsedInd"].ToString()));
+				Assert.AreEqual(0d,PIn.Double(row["amountPendingInd"].ToString()));
+			}
+		}
+
+		[TestMethod]
+		public void TreatmentFinder_AnEndBeforeTheStart_IsSaid() {
+			List<string> listTexts=WindowRig.Run(() => {
+				using FormRpTreatmentFinder form=new FormRpTreatmentFinder();
+				WindowRig.Call(form,"FormRpTreatmentFinder_Load");
+				WindowRig.Get<ODDatePicker>(form,"datePickerEnd").SetDateTime(DateTime.Today.AddYears(-2));
+				WindowRig.Call(form,"butRefresh_Click");
+				WindowRig.Get<ODDatePicker>(form,"datePickerEnd").SetDateTime(DateTime.MinValue);//no end: no limit
+				WindowRig.Call(form,"butRefresh_Click");
+			});
+			Assert.AreEqual(1,listTexts.Count,string.Join(" | ",listTexts));
+			StringAssert.Contains(listTexts[0],"End date cannot be before start date.");
+		}
+		#endregion
+
+		[TestMethod]
+		public void ProceduresNotBilled_AnEndBeforeTheStart_IsSaid_AndTheListStays() {
+			DateTime dateFrom=DateTime.MinValue;
+			DateTime dateTo=DateTime.MinValue;
+			List<string> listTexts=WindowRig.Run(() => {
+				using Form formOwner=new Form();
+				using FormRpProcNotBilledIns form=new FormRpProcNotBilledIns(formOwner);
+				WindowRig.Call(form,"FormProcNotAttach_Load");
+				ODDatePicker datePickerTo=WindowRig.Get<ODDatePicker>(WindowRig.Get<object>(form,"dateRangePicker"),"datePickerTo");
+				datePickerTo.SetDateTime(DateTime.Today.AddDays(-3));
+				WindowRig.Call(form,"butRefresh_Click");
+				datePickerTo.SetDateTime(DateTime.MinValue);
+				WindowRig.Call(form,"butRefresh_Click");
+				dateFrom=WindowRig.Get<DateTime>(form,"_myReportDateFrom");
+				dateTo=WindowRig.Get<DateTime>(form,"_myReportDateTo");
+			});
+			Assert.AreEqual(2,listTexts.Count,string.Join(" | ",listTexts));
+			StringAssert.Contains(listTexts[0],"End date cannot be before start date.");
+			StringAssert.Contains(listTexts[1],"Please enter a start date and an end date.");
+			Assert.AreEqual(DateTime.Today,dateFrom);
+			Assert.AreEqual(DateTime.Today,dateTo.Date);
+		}
+	}
+}

@@ -110,7 +110,7 @@ namespace OpenPmsDentalBusiness {
 					) hasNotes ON hasNotes.PatNum=procedurelog.PatNum AND hasNotes.ProcDate=procedurelog.ProcDate ";
 			}
 			if(includeNoNotes) {
-				whereNotesClause=@"AND IF(procedurecode.ProcCode IN ('D9986','D9987'),(n1.Note LIKE '%""""%' OR n1.Note REGEXP '\\[Prompt:""[a-zA-Z_0-9]+""\\]'),TRUE) "; // if using no notes option, only show broken appointment codes that have empty quotes or prompts
+				whereNotesClause=@"AND IF(procedurecode.ProcCode IN ('D9986','D9987'),(n1.Note LIKE '%""""%' OR n1.Note REGEXP '\\[Prompt:""[a-zA-Z_0-9 ]+""\\]'),TRUE) "; // if using no notes option, only show broken appointment codes that have empty quotes or prompts
 				if(!includeUnsignedNotes) {
 					whereNotesClause+="AND (n1.ProcNum IS NOT NULL OR "+hasNoNoteCondition+")";
 				}

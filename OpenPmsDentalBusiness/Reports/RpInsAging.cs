@@ -50,11 +50,11 @@ namespace OpenPmsDentalBusiness {
 			if(rpo.IsDetailedBreakdown) {
 				if(!string.IsNullOrWhiteSpace(rpo.CarrierNameFilter)) {
 					command+=@"
-						AND (carrier.CarrierNum IS NULL OR carrier.CarrierName LIKE '%"+rpo.CarrierNameFilter+"%') ";
+						AND (carrier.CarrierNum IS NULL OR carrier.CarrierName LIKE '%"+POut.String(rpo.CarrierNameFilter)+"%') ";
 				}
 				if(!string.IsNullOrWhiteSpace(rpo.GroupNameFilter)) {
 					command+=@"
-						AND (insplan.GroupName IS NULL OR insplan.GroupName LIKE '%"+rpo.GroupNameFilter+"%') ";
+						AND (insplan.GroupName IS NULL OR insplan.GroupName LIKE '%"+POut.String(rpo.GroupNameFilter)+"%') ";
 				}
 			}
 			if(rpo.ListBillTypes.Count>0){//if all bill types is selected, list will be empty

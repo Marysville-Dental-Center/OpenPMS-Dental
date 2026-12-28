@@ -22,7 +22,7 @@ namespace OpenPmsDentalBusiness {
 					case EhrRestrictionType.Birthdate://---------------------------------------------------------------------------------------------------------------------------
 						select+=",patient.BirthDate, ((YEAR(CURDATE())-YEAR(DATE(patient.Birthdate))) - (RIGHT(CURDATE(),5)<RIGHT(DATE(patient.Birthdate),5))) AS Age";
 						from+="";//only selecting from patient table
-						where+="AND ((YEAR(CURDATE())-YEAR(DATE(patient.Birthdate))) - (RIGHT(CURDATE(),5)<RIGHT(DATE(patient.Birthdate),5)))"+GetOperandText(elementList[i].Operand)+""+PIn.String(elementList[i].CompareString)+" ";
+						where+="AND ((YEAR(CURDATE())-YEAR(DATE(patient.Birthdate))) - (RIGHT(CURDATE(),5)<RIGHT(DATE(patient.Birthdate),5)))"+GetOperandText(elementList[i].Operand)+POut.Int(PIn.Int(elementList[i].CompareString))+" ";
 						break;
 					case EhrRestrictionType.Gender://------------------------------------------------------------------------------------------------------------------------------
 						select+=",patient.Gender";//will look odd if user adds multiple gender columns, enum needs to be "decoded" when filling grid.
@@ -31,8 +31,8 @@ namespace OpenPmsDentalBusiness {
 						//TODO Units
 						from+=",ehrlab AS ehrlab"+i+",ehrlabresult AS ehrlabresult"+i+" ";
 						where+="AND ehrlab"+i+".PatNum=patient.PatNum AND ehrlab"+i+".EhrLabNum=ehrlabresult"+i+".EhrLabNum ";//join
-						where+="AND ('"+elementList[i].CompareString+"'=ehrlabresult"+i+".ObservationIdentifierID OR '" 
-							+elementList[i].CompareString+"'=ehrlabresult"+i+".ObservationIdentifierIDAlt) ";//filter, LOINC of lab observation
+						where+="AND ('"+POut.String(elementList[i].CompareString)+"'=ehrlabresult"+i+".ObservationIdentifierID OR '" 
+							+POut.String(elementList[i].CompareString)+"'=ehrlabresult"+i+".ObservationIdentifierIDAlt) ";//filter, LOINC of lab observation
 						if(elementList[i].StartDate!=null && elementList[i].StartDate.Year>1880) {
 							where+="AND ehrlabresult"+i+".ObservationDateTime >="+POut.Date(elementList[i].StartDate)+" ";//on or after this date
 						}
@@ -44,8 +44,8 @@ namespace OpenPmsDentalBusiness {
 							case HL70125.CE:
 							case HL70125.CWE:
 								select+=",(CASE WHEN ehrlabresult"+i+".ObservationValueCodedElementID='' THEN ehrlabresult"+i+".ObservationValueCodedElementIDAlt ELSE ehrlabresult"+i+".ObservationValueCodedElementID END) AS LabValue";
-								where+="AND (ehrlabresult"+i+".ObservationValueCodedElementID='"+elementList[i].LabValue+"' OR "
-									+"ehrlabresult"+i+".ObservationValueCodedElementIDAlt='"+elementList[i].LabValue+"') "
+								where+="AND (ehrlabresult"+i+".ObservationValueCodedElementID='"+POut.String(elementList[i].LabValue)+"' OR "
+									+"ehrlabresult"+i+".ObservationValueCodedElementIDAlt='"+POut.String(elementList[i].LabValue)+"') "
 									+"AND (ehrlabresult"+i+".ValueType='CWE' OR ehrlabresult"+i+".ValueType='CE') ";
 								break;
 							//DT is stored as a string in ehrlabresult.ObservationValueDateTime as YYYY[MM[DD]]
@@ -104,8 +104,8 @@ namespace OpenPmsDentalBusiness {
 						from+=",medication AS medication"+i+", medicationpat AS medicationpat"+i;
 						where+="AND medicationpat"+i+".PatNum=patient.PatNum ";//join
 						//This is unusual.  Part of the join logic is in the code below because medicationPat.MedicationNum might be 0 if it came from newcrop.
-						where+="AND ((medication"+i+".MedicationNum=MedicationPat"+i+".MedicationNum AND medication"+i+".MedName LIKE '%"+PIn.String(elementList[i].CompareString)+"%') "
-						      +"  OR (medication"+i+".MedicationNum=0 AND medicationpat"+i+".MedDescript LIKE '%"+PIn.String(elementList[i].CompareString)+"%')) ";
+						where+="AND ((medication"+i+".MedicationNum=MedicationPat"+i+".MedicationNum AND medication"+i+".MedName LIKE '%"+POut.String(elementList[i].CompareString)+"%') "
+						      +"  OR (medication"+i+".MedicationNum=0 AND medicationpat"+i+".MedDescript LIKE '%"+POut.String(elementList[i].CompareString)+"%')) ";
 						if(elementList[i].StartDate!=null && elementList[i].StartDate.Year>1880) {
 							where+="AND medicationpat"+i+".DateStart>"+POut.Date(elementList[i].StartDate)+" ";//after this date
 						}
@@ -117,7 +117,7 @@ namespace OpenPmsDentalBusiness {
 						select+=",disease"+i+".DateStart";//Name of problem will be in column title.
 						from+=",disease AS disease"+i+", diseasedef AS diseasedef"+i;
 						where+="AND diseasedef"+i+".DiseaseDefNum=disease"+i+".DiseaseDefNum AND disease"+i+".PatNum=patient.PatNum ";//join
-						where+="AND (diseasedef"+i+".ICD9Code='"+PIn.String(elementList[i].CompareString)+"' OR diseasedef"+i+".SnomedCode='"+PIn.String(elementList[i].CompareString)+"') ";//filter
+						where+="AND (diseasedef"+i+".ICD9Code='"+POut.String(elementList[i].CompareString)+"' OR diseasedef"+i+".SnomedCode='"+POut.String(elementList[i].CompareString)+"') ";//filter
 						if(elementList[i].StartDate!=null && elementList[i].StartDate.Year>1880) {
 							where+="AND disease"+i+".DateStart>"+POut.Date(elementList[i].StartDate)+" ";//after this date
 						}
@@ -129,7 +129,7 @@ namespace OpenPmsDentalBusiness {
 						select+=",allergy"+i+".DateAdverseReaction";//Name of allergy will be in column title.
 						from+=",allergy AS allergy"+i+", allergydef AS allergydef"+i;
 						where+="AND allergydef"+i+".AllergyDefNum=allergy"+i+".AllergyDefNum AND allergy"+i+".PatNum=patient.PatNum ";//join
-						where+="AND allergydef"+i+".Description='"+PIn.String(elementList[i].CompareString)+"' ";//filter
+						where+="AND allergydef"+i+".Description='"+POut.String(elementList[i].CompareString)+"' ";//filter
 						if(elementList[i].StartDate!=null && elementList[i].StartDate.Year>1880) {
 							where+="AND allergy"+i+".DateAdverseReaction>"+POut.Date(elementList[i].StartDate)+" ";//after this date
 						}
@@ -165,7 +165,7 @@ namespace OpenPmsDentalBusiness {
 					case EhrRestrictionType.Birthdate://---------------------------------------------------------------------------------------------------------------------------
 						select+=",patient.BirthDate ";
 						from+="";//only selecting from patient table
-						where+="AND ((YEAR(CURDATE())-YEAR(DATE(patient.Birthdate))) - (RIGHT(CURDATE(),5)<RIGHT(DATE(patient.Birthdate),5)))"+GetOperandText(elementList[i].Operand)+""+PIn.String(elementList[i].CompareString)+" ";
+						where+="AND ((YEAR(CURDATE())-YEAR(DATE(patient.Birthdate))) - (RIGHT(CURDATE(),5)<RIGHT(DATE(patient.Birthdate),5)))"+GetOperandText(elementList[i].Operand)+POut.Int(PIn.Int(elementList[i].CompareString))+" ";
 						break;
 					case EhrRestrictionType.Gender://------------------------------------------------------------------------------------------------------------------------------
 						select+=",patient.Gender";//will look odd if user adds multiple gender columns, enum needs to be "decoded" when filling grid.
@@ -174,22 +174,22 @@ namespace OpenPmsDentalBusiness {
 						select+=",labresult"+i+".ObsValue";//format column name when filling grid.
 						from+=",labresult AS labresult"+i+", labpanel AS labpanel"+i;
 						where+="AND labpanel"+i+".LabpanelNum=labresult"+i+".LabpanelNum AND patient.PatNum=labpanel"+i+".PatNum ";//join
-						where+="AND labresult"+i+".TestId='"+elementList[i].CompareString+"' "
-									+"AND labresult"+i+".ObsValue"+GetOperandText(elementList[i].Operand)+"'"+PIn.String(elementList[i].LabValue)+"' ";//filter
+						where+="AND labresult"+i+".TestId='"+POut.String(elementList[i].CompareString)+"' "
+									+"AND labresult"+i+".ObsValue"+GetOperandText(elementList[i].Operand)+"'"+POut.String(elementList[i].LabValue)+"' ";//filter
 						break;
 					case EhrRestrictionType.Medication://--------------------------------------------------------------------------------------------------------------------------
 						select+=",'X'";//select+=",medicationpat"+i+".DateStart";
 						from+=",medication AS medication"+i+", medicationpat AS medicationpat"+i;
 						where+="AND medicationpat"+i+".PatNum=patient.PatNum ";//join
 						//This is unusual.  Part of the join logic is in the code below because medicationPat.MedicationNum might be 0 if it came from newcrop.
-						where+="AND ((medication"+i+".MedicationNum=MedicationPat"+i+".MedicationNum AND medication"+i+".MedName LIKE '%"+PIn.String(elementList[i].CompareString)+"%') "
-						      +"  OR (medication"+i+".MedicationNum=0 AND medicationpat"+i+".MedDescript LIKE '%"+PIn.String(elementList[i].CompareString)+"%')) ";
+						where+="AND ((medication"+i+".MedicationNum=MedicationPat"+i+".MedicationNum AND medication"+i+".MedName LIKE '%"+POut.String(elementList[i].CompareString)+"%') "
+						      +"  OR (medication"+i+".MedicationNum=0 AND medicationpat"+i+".MedDescript LIKE '%"+POut.String(elementList[i].CompareString)+"%')) ";
 						break;
 					case EhrRestrictionType.Problem://-----------------------------------------------------------------------------------------------------------------------------
 						select+=",Concat('(',diseasedef"+i+".ICD9Code,') - ',diseasedef"+i+".DiseaseName) as Disease"+i+" ";//Name of problem will be in column title.
 						from+=",disease AS disease"+i+", diseasedef AS diseasedef"+i;
 						where+="AND diseasedef"+i+".DiseaseDefNum=disease"+i+".DiseaseDefNum AND disease"+i+".PatNum=patient.PatNum ";//join
-						where+="AND diseasedef"+i+".ICD9Code='"+PIn.String(elementList[i].CompareString)+"' ";//filter
+						where+="AND diseasedef"+i+".ICD9Code='"+POut.String(elementList[i].CompareString)+"' ";//filter
 						break;
 					default:
 						//Can happen because EhrRestrictionType was expanded for 2014.

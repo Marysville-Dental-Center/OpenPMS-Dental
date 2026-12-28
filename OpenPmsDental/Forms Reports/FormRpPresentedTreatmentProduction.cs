@@ -89,7 +89,7 @@ namespace OpenPmsDental {
 				}
 			}
 			DataTable table=RpPresentedTreatmentProduction.GetPresentedTreatmentProductionTable(date1.SelectionStart,date2.SelectionStart,listClinicsNums,checkAllClinics.Checked
-				,PrefC.HasClinicsEnabled,radioPresenter.Checked,radioFirstPresented.Checked,listUserNums,false);
+				,PrefC.HasClinicsEnabled,radioPresenter.Checked,radioFirstPresented.Checked,checkAllUsers.Checked,listUserNums,false);
 			QueryObject query=report.AddQuery(table,"","",SplitByKind.None,1,true);
 			query.AddColumn(Lan.g(this,"Presenter"),100,FieldValueType.String);
 			query.AddColumn(Lan.g(this,"# of Procs"),70,FieldValueType.Integer);
@@ -153,7 +153,7 @@ namespace OpenPmsDental {
 				}
 			}
 			DataTable tableReport=RpPresentedTreatmentProduction.GetPresentedTreatmentProductionTable(date1.SelectionStart,date2.SelectionStart,listClinicsNums,checkAllClinics.Checked
-				,PrefC.HasClinicsEnabled,radioPresenter.Checked,radioFirstPresented.Checked,listUserNums,true);
+				,PrefC.HasClinicsEnabled,radioPresenter.Checked,radioFirstPresented.Checked,checkAllUsers.Checked,listUserNums,true);
 			QueryObject query=report.AddQuery(tableReport,"","",SplitByKind.None,1,true);
 			query.AddColumn("\r\n"+Lan.g(this,"Presenter"),90,FieldValueType.String);
 			query.AddColumn(Lan.g(this,"Date")+"\r\n"+Lan.g(this,"Presented"),75,FieldValueType.Date);

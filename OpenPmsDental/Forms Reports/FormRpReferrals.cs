@@ -194,10 +194,10 @@ namespace OpenPmsDental{
 		private void butAddFilter_Click(object sender, System.EventArgs e) {
 			if(isText){
 				if(listConditions.SelectedIndex==0){
-					listPrerequisites.Items.Add(DropListFilter.SelectedItem.ToString()+" LIKE '%"+textBox.Text+"%'");
+					listPrerequisites.Items.Add(DropListFilter.SelectedItem.ToString()+" LIKE '%"+POut.String(textBox.Text)+"%'");
 				}
 				else{
-					listPrerequisites.Items.Add(DropListFilter.SelectedItem.ToString()+" "+listConditions.SelectedItem.ToString()+" '"+textBox.Text+"'");
+					listPrerequisites.Items.Add(DropListFilter.SelectedItem.ToString()+" "+listConditions.SelectedItem.ToString()+" '"+POut.String(textBox.Text)+"'");
 				}
   		}//end if(isText)
 			else if(isDropDown){

@@ -224,19 +224,21 @@ namespace OpenPmsDentalBusiness {
 				{GetSelectCoverageStr()}
 				INNER JOIN patplan ON patplan.PatNum=claimproc.PatNum
 					AND patplan.InsSubNum=claimproc.InsSubNum
-				{GetWhereCoverageStr(isProcsGeneral,renewDate,patNumStr)}
+				{GetWhereCoverageStr(isProcsGeneral,renewDate,$"claimproc.PatNum IN ({patNumStr})")}
 				GROUP BY patplan.PatPlanNum
 				ORDER BY NULL";//Removes filesort reference from query explain
 			return Db.GetTable(commandIndInfo);
 		}
 
+		///<summary>What each subscriber's insurance paid, and what is pending, for the whole family: also for those of it who are not in patNumStr. It is known that patNumStr is
+		///not empty.</summary>
 		public static DataTable GetFamInfo(bool isProcsGeneral,DateTime renewDate,string patNumStr) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetTable(MethodBase.GetCurrentMethod(),isProcsGeneral,renewDate,patNumStr);
 			}
 			string commandFamInfo=$@"SELECT claimproc.InsSubNum,
 				{GetSelectCoverageStr()}
-				{GetWhereCoverageStr(isProcsGeneral,renewDate,patNumStr)}
+				{GetWhereCoverageStr(isProcsGeneral,renewDate,$"claimproc.InsSubNum IN (SELECT patplan.InsSubNum FROM patplan WHERE patplan.PatNum IN ({patNumStr}))")}
 				GROUP BY claimproc.InsSubNum
 				ORDER BY NULL";//Removes filesort reference from query explain
 			return Db.GetTable(commandFamInfo);
@@ -251,8 +253,8 @@ namespace OpenPmsDentalBusiness {
 				FROM claimproc";
 		}
 
-		///<summary>Returns the query string of the coverage section for the patients.  It is known that patNumStr is not empty</summary>
-		private static string GetWhereCoverageStr(bool isProcsGeneral,DateTime renewDate,string patNumStr) {
+		///<summary>Returns the query string of the coverage section. condition: whose claimprocs.</summary>
+		private static string GetWhereCoverageStr(bool isProcsGeneral,DateTime renewDate,string condition) {
 			Meth.NoCheckMiddleTierRole();
 			return (isProcsGeneral?"":$@"LEFT JOIN procedurelog pl ON pl.ProcNum=claimproc.ProcNum
 				LEFT JOIN procedurecode pc ON pc.CodeNum=pl.CodeNum
@@ -272,7 +274,7 @@ namespace OpenPmsDentalBusiness {
 				+$@"WHERE claimproc.Status IN ({POut.Int((int)ClaimProcStatus.NotReceived)},{POut.Int((int)ClaimProcStatus.Received)},"
 					+$@"{POut.Int((int)ClaimProcStatus.Adjustment)},{POut.Int((int)ClaimProcStatus.Supplemental)})
 				AND claimproc.ProcDate BETWEEN {POut.Date(renewDate)} AND {POut.Date(renewDate.AddYears(1).AddDays(-1))}
-				AND claimproc.PatNum IN ({patNumStr}){(isProcsGeneral?"":$@"
+				AND {condition}{(isProcsGeneral?"":$@"
 				AND procCheck.InsSubNum IS NULL")}";
 		}
 		

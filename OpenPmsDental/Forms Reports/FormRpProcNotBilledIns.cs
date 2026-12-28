@@ -65,6 +65,7 @@ namespace OpenPmsDental{
 					listBoxShowProcsBeforeIns.SelectedIndex=listBoxShowProcsBeforeIns.Items.Count-1;
 				}
 			}
+			ReadDates();
 			FillGrid();
 		}
 		
@@ -121,14 +122,12 @@ namespace OpenPmsDental{
 
 		//Only called in FillGrid().
 		private void RefreshReport() {
-			bool hasValidationPassed=ValidateFields();
-			//Above line also sets "All" clinics option if no items are selected.
-			DataTable tableNotBilled=new DataTable();
-			if(hasValidationPassed) {
-				//not truly all clinics; just the ones user has permission for
-				tableNotBilled=RpProcNotBilledIns.GetProcsNotBilled(comboClinics.ListClinicNumsSelected,checkMedical.Checked,_myReportDateFrom,_myReportDateTo,
-					listBoxShowProcsBeforeIns.GetSelected<EnumShowProcsBeforeIns>(),checkShowProcsInProcess.Checked);
+			if(PrefC.HasClinicsEnabled && comboClinics.ListClinicNumsSelected.Count==0) {
+				comboClinics.IsAllSelected=true;
 			}
+			//not truly all clinics; just the ones user has permission for
+			DataTable tableNotBilled=RpProcNotBilledIns.GetProcsNotBilled(comboClinics.ListClinicNumsSelected,checkMedical.Checked,_myReportDateFrom,_myReportDateTo,
+				listBoxShowProcsBeforeIns.GetSelected<EnumShowProcsBeforeIns>(),checkShowProcsInProcess.Checked);
 			string subtitleClinics="";
 			if(PrefC.HasClinicsEnabled) {
 				subtitleClinics=Lan.g(this,"Clinics: ")+comboClinics.GetStringSelectedClinics();
@@ -170,22 +169,20 @@ namespace OpenPmsDental{
 			_myReport.SubmitQueries();
 		}
 		
-		//Only called in RefreshReport().
-		private bool ValidateFields() {
-			_myReportDateFrom=dateRangePicker.GetDateTimeFrom();
-			_myReportDateTo=dateRangePicker.GetDateTimeTo();
-			if(_myReportDateFrom>_myReportDateTo) {
-				_myReportDateFrom=DateTime.MinValue;
-				_myReportDateTo=DateTime.MaxValue;
-			}
-			if(PrefC.HasClinicsEnabled) {
-				if(comboClinics.ListClinicNumsSelected.Count==0){
-					comboClinics.IsAllSelected=true;
-				}
-			}
-			if(_myReportDateFrom==DateTime.MinValue || _myReportDateTo==DateTime.MinValue) {
+		///<summary>Takes the dates for the list. When they can't be used, says why and returns false; the list and its dates stay as they are.</summary>
+		private bool ReadDates() {
+			DateTime dateFrom=dateRangePicker.GetDateTimeFrom();
+			DateTime dateTo=dateRangePicker.GetDateTimeTo();
+			if(dateFrom.Year<=1880 || dateTo.Year<=1880) {
+				MsgBox.Show(this,"Please enter a start date and an end date.");
 				return false;
 			}
+			if(dateTo<dateFrom) {
+				MsgBox.Show(this,"End date cannot be before start date.");
+				return false;
+			}
+			_myReportDateFrom=dateFrom;
+			_myReportDateTo=dateTo;
 			return true;
 		}
 
@@ -196,6 +193,9 @@ namespace OpenPmsDental{
 			}//If procCodes are entered, check that one of the Only/Exclude textboxs are checked too.
 			if((!checkExcludeProcCodes.Checked && !checkOnlyProcCodes.Checked) && !textProcedureCodes.Text.IsNullOrEmpty()) {
 				MsgBox.Show(this,"At least one checkbox (Only or Exclude) must be checked.");
+				return;
+			}
+			if(!ReadDates()) {
 				return;
 			}
 			FillGrid();

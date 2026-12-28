@@ -70,6 +70,10 @@ namespace OpenPmsDental{
 			}
 			DateTime dateFrom=datePickerStart.GetDateTime();
 			DateTime dateTo=datePickerEnd.GetDateTime();
+			if(dateTo.Year>1880 && dateTo<dateFrom) {
+				MsgBox.Show(this,"End date cannot be before start date.");
+				return;
+			}
 			int monthStart=comboMonthStart.SelectedIndex;
 			double aboveAmount=PIn.Double(textOverAmount.Text);
 			Stopwatch sw=new Stopwatch();

@@ -734,50 +734,50 @@ namespace OpenPmsDental {
 				if(DropListFilter.SelectedItem.ToString()=="Primary Carrier") {
 					if(listConditions.SelectedIndex==0) {
 						//spaces around = are necessary
-						listPrerequisites.Items.Add("insplan.Carrier LIKE '%"+TextBox.Text+"%'");
+						listPrerequisites.Items.Add("insplan.Carrier LIKE '%"+POut.String(TextBox.Text)+"%'");
 					}
 					else {
-						listPrerequisites.Items.Add("insplan.Carrier "+listConditions.SelectedItem.ToString()+" '"+TextBox.Text+"'");
+						listPrerequisites.Items.Add("insplan.Carrier "+listConditions.SelectedItem.ToString()+" '"+POut.String(TextBox.Text)+"'");
 					}
 					UsingInsPlans[UsingInsPlans.Count-1]=true;
 				}//end if(DropListFilter.SelectedItem.ToString()=="Primary Carrier")
 				else if(DropListFilter.SelectedItem.ToString()=="Secondary Carrier") {
 					if(listConditions.SelectedIndex==0) {
-						listPrerequisites.Items.Add("insplan.Carrier LIKE '%"+TextBox.Text+"%'");
+						listPrerequisites.Items.Add("insplan.Carrier LIKE '%"+POut.String(TextBox.Text)+"%'");
 					}
 					else {
 						listPrerequisites.Items.Add("insplan.Carrier "
-							+listConditions.SelectedItem.ToString()+" '"+TextBox.Text+"'");
+							+listConditions.SelectedItem.ToString()+" '"+POut.String(TextBox.Text)+"'");
 					}
 					UsingInsPlans[UsingInsPlans.Count-1]=true;
 				}//	end	else if(DropListFilter.SelectedItem.ToString()=="Secondary Carrier"){
 				else if(DropListFilter.SelectedItem.ToString()=="Referred From Provider") {
 					if(listConditions.SelectedIndex==0) {
-						listPrerequisites.Items.Add("referral.patnum=0 AND referral.LName LIKE '%" +TextBox.Text+"%'");
+						listPrerequisites.Items.Add("referral.patnum=0 AND referral.LName LIKE '%" +POut.String(TextBox.Text)+"%'");
 					}
 					else {
 						listPrerequisites.Items.Add("referral.patnum=0 AND referral.LName "+listConditions.SelectedItem.ToString()
-						 +" '"+TextBox.Text+"'");
+						 +" '"+POut.String(TextBox.Text)+"'");
 					}
 					UsingRefDent[UsingInsPlans.Count-1]=true;
 				}
 				else if(DropListFilter.SelectedItem.ToString()=="Referred From Patient") {
 					if(listConditions.SelectedIndex==0) {
-						listPrerequisites.Items.Add("referral.patnum > '0' AND referral.LName LIKE '%" +TextBox.Text+"%'");
+						listPrerequisites.Items.Add("referral.patnum > '0' AND referral.LName LIKE '%" +POut.String(TextBox.Text)+"%'");
 					}
 					else {
 						listPrerequisites.Items.Add("referral.patnum > '0' AND referral.LName "+listConditions.SelectedItem.ToString()
-						 +" '"+TextBox.Text+"'");
+						 +" '"+POut.String(TextBox.Text)+"'");
 					}
 					UsingRefPat[UsingInsPlans.Count-1]=true;
 				}
 				else {
 					if(listConditions.SelectedIndex==0) {
-						listPrerequisites.Items.Add("patient."+DropListFilter.SelectedItem.ToString()+" LIKE '%"+TextBox.Text+"%'");
+						listPrerequisites.Items.Add("patient."+DropListFilter.SelectedItem.ToString()+" LIKE '%"+POut.String(TextBox.Text)+"%'");
 					}
 					else {
 						listPrerequisites.Items.Add("patient."+DropListFilter.SelectedItem.ToString()+" "
-							+listConditions.SelectedItem.ToString()+" '"+TextBox.Text+"'");
+							+listConditions.SelectedItem.ToString()+" '"+POut.String(TextBox.Text)+"'");
 					}
 				}
 			}
