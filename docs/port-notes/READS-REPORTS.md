@@ -280,6 +280,12 @@ Ten sources, each a statement with sums by day, provider and clinic (completed p
 | New Patients | the first completed procedure, but for `D9986` and `D9987` | 1, for that procedure's provider and clinic. For one provider it is the first procedure with that provider | `ProcDate` |
 | A/R | aging | the balance of all families at the end of a month, the insurance estimate not taken off; no provider and no clinic | the month's last day |
 
+Three things stay as they are:
+
+- By appointment, a broken appointment counts for its dentist, also when the Broken Appointments report finds it by its hygienist.
+- "Last 7 days", "Last 30 days" and "Last 365 days" have today and that many days before it.
+- The fee of a broken procedure is that of one unit.
+
 **A/R by month** is worked out month by month and kept in `dashboardar`; opening the graph writes the missing months. The service makes them at night, as it does the snapshots, and the graph only reads.
 
 **Who sees them:** `GraphicalReports`; the clinics and providers of section 5.

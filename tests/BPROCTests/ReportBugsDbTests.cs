@@ -866,6 +866,21 @@ namespace BPROCTests {
 		#endregion
 
 		#region Aging
+		[TestMethod]
+		public void OnlyTheFirstSnapshot_IsFound_UnderAnotherNameOfTheTableToo() {
+			Patient patient=PatientT.CreatePatient();
+			ClaimProc claimProc=ClaimProcT.CreateClaimProc(patient.PatNum,0,0,0,DATE,cps:ClaimProcStatus.Received);
+			foreach(int days in new[] { 5,0,9 }) {
+				DataCore.NonQ("INSERT INTO claimsnapshot (ClaimProcNum,ProcNum,SnapshotTrigger,ClaimType,Writeoff,InsPayEst,Fee,DateTEntry) VALUES("+POut.Long(claimProc.ClaimProcNum)+",0,0,'P',"
+					+POut.Int(days)+",0,0,"+POut.Date(DATE.AddDays(days))+")");
+			}
+			foreach(string alias in new[] { "claimsnapshot","css" }) {
+				DataRow[] rowArray=Reports.GetTable("SELECT "+alias+".Writeoff FROM claimsnapshot "+(alias=="claimsnapshot" ? "" : alias)
+					+" WHERE "+alias+".ClaimProcNum="+POut.Long(claimProc.ClaimProcNum)+" AND "+ClaimSnapshots.GetSqlIsFirst(alias)).Select();
+				Assert.AreEqual(0d,PIn.Double(rowArray.Single()["Writeoff"].ToString()),alias);
+			}
+		}
+
 		private static string GetInsAging(string lName,DateTime dateAsOf) {
 			RpAgingParamObject rpAgingParamObject=new RpAgingParamObject {//as FormRpInsAging
 				AsOfDate=dateAsOf,IsHistoric=dateAsOf!=DateTime.Today,IsInsPayWoCombined=false,ListClinicNums=new List<long> { 0 },IsWoAged=true,IsIncludeNeg=true,
