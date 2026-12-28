@@ -110,7 +110,7 @@ namespace OpenPmsApi.Tests {
 			B.Defs.Update(def,MakeDef(),x => { listAsked.Add(x); return true; });
 			CollectionAssert.AreEqual(new[] { "definition_in_use","billing_type_in_use" },listAsked);
 			AssertRequests("GET /definitions/5","PUT /definitions/5","PUT /definitions/5?Confirm=definition_in_use",
-				"PUT /definitions/5?Confirm="+Uri.EscapeDataString("definition_in_use,billing_type_in_use"));
+				"PUT /definitions/5?Confirm=definition_in_use,billing_type_in_use");
 			//No: nothing is saved and nothing more is said.
 			Assert.IsFalse(SetupListRefusal.TrySave(() => B.Defs.Update(def,MakeDef(),x => false),def,MakeDef(),out string refusal));
 			Assert.AreEqual("",refusal);

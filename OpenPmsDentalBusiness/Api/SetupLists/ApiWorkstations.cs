@@ -36,7 +36,7 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 				recordComputerHeartbeatRequest.ProgramVersion=ApiTransport.CleanText(ForkVersions.GetReleaseVersion(),50);//the most the specification takes
 			}
 			ApiTransport apiTransport=ApiRows.FuncGetSessionOverride!=null ? ApiRows.FuncGetSessionOverride().Transport : ApiConnection.GetTransport();
-			apiTransport.Send<ApiComputer>(new ApiCall(_apiOperationHeartbeat) { Body=recordComputerHeartbeatRequest,IsBackground=true,
+			apiTransport.Send<ComputerHeartbeat>(new ApiCall(_apiOperationHeartbeat) { Body=recordComputerHeartbeatRequest,IsBackground=true,
 				Timeout=isStopping ? TimeoutClosing : (TimeSpan?)null });
 		}
 

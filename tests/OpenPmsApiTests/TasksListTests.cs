@@ -195,7 +195,7 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(0,B.Tasks.GetNewTasksThisUser(TasksKit.UserNumMe,0,new List<long>()).Count);
 			_kit.AssertRequests();
 			TaskReads.GetMyTasks(0,Enumerable.Range(1,1001).Select(x => (long)x).ToList());
-			Assert.AreEqual(2,_kit.TakeRequests().Count,"at most 1000 numbers in a call");
+			Assert.AreEqual(3,_kit.TakeRequests().Count,"at most 500 numbers in a call");
 		}
 
 		private static ApiEvent MakeEvent(string type,long key) {
