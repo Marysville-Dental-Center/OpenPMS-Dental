@@ -89,7 +89,13 @@ namespace OpenPmsDentalBusiness {
 			foreach(KeyValuePair<Tuple<DateTime,long,long>,List<DataRow>> kvp in dictDates) {//For each day (there are no multi-clinic overlaps, can't run report if there are)
 				double hours=GetHours(kvp.Value.Select(x => (PIn.Time(x["StartTime"].ToString()),PIn.Time(x["StopTime"].ToString()))));
 				listProdGoal.Add(new ProvProdGoal() {ClinicNum=kvp.Key.Item3,ProvNum=kvp.Key.Item2,Date=kvp.Key.Item1,Hours=hours,ProdGoal=PIn.Double(kvp.Value[0]["ProvProdGoal"].ToString())});
-			}			
+			}
+			//The goal of the practice: each hour of a provider once a day, over all clinics. A schedule without an operatory counts in every clinic where the provider is the
+			//default of an operatory, so the total can be lower than the sum of the clinics.
+			List<ProvProdGoal> listProdGoalTotal=dictDates.GroupBy(x => (Date:x.Key.Item1,ProvNum:x.Key.Item2),x => x.Value).Select(x => new ProvProdGoal() {
+				ProvNum=x.Key.ProvNum,Date=x.Key.Date,ProdGoal=PIn.Double(x.First()[0]["ProvProdGoal"].ToString()),
+				Hours=GetHours(x.SelectMany(y => y).Select(y => (PIn.Time(y["StartTime"].ToString()),PIn.Time(y["StopTime"].ToString())))),
+			}).ToList();			
 			//Get a list of clinics so that we have access to their descriptions for the report.
 			for(int it=0;it<listClinics.Count;it++) {//For each clinic
 				for(int i=0;i<dates.Length;i++) {//usually 12 months in loop for annual.  Loop through the DateTime array, each position represents one date in the report.
@@ -221,9 +227,9 @@ namespace OpenPmsDentalBusiness {
 						scheduledForDay+=PIn.Decimal(tableSched.Rows[j]["Amount"].ToString());
 					}
 				}
-				for(int j = 0;j<listProdGoal.Count;j++) {
-					if(dates[i].Date==listProdGoal[j].Date) {
-						prodGoalForDay+=(decimal)(listProdGoal[j].Hours*listProdGoal[j].ProdGoal);//Multiply the hours for this schedule by the amount of production goal for this prov.
+				for(int j = 0;j<listProdGoalTotal.Count;j++) {
+					if(dates[i].Date==listProdGoalTotal[j].Date) {
+						prodGoalForDay+=(decimal)(listProdGoalTotal[j].Hours*listProdGoalTotal[j].ProdGoal);//Multiply the hours for this schedule by the amount of production goal for this prov.
 					}
 				}
 				totalproductionForDay=productionForDay+adjustsForDay+inswriteoffsForDay+insWriteoffAdjsForDay+scheduledForDay;

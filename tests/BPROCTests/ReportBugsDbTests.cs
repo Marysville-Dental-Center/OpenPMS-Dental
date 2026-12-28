@@ -764,6 +764,31 @@ namespace BPROCTests {
 		}
 
 		[TestMethod]
+		public void ProductionGoal_AScheduleWithoutAnOperatory_CountsInEachClinic_AndOnceInTheTotal() {
+			DateTime date=new DateTime(2003,12,9);
+			long provNum=ProviderT.CreateProvider(Unique("g"));
+			DataCore.NonQ("UPDATE provider SET HourlyProdGoalAmt=100 WHERE ProvNum="+POut.Long(provNum));
+			Clinic clinicA=ClinicT.CreateClinic(Unique("Goal A "));
+			Clinic clinicB=ClinicT.CreateClinic(Unique("Goal B "));
+			OperatoryT.CreateOperatory("A","A",provDentist:provNum,clinicNum:clinicA.ClinicNum);
+			long opNumB=OperatoryT.CreateOperatory("B","B",provDentist:provNum,clinicNum:clinicB.ClinicNum).OperatoryNum;
+			List<long> listScheduleNums=new List<long>();
+			void AddSchedule(double from,double to,List<long> listOpNums) {
+				listScheduleNums.Add(ScheduleT.CreateSchedule(date,TimeSpan.FromHours(from),TimeSpan.FromHours(to),ScheduleType.Provider,provNum:provNum,listOpNums:listOpNums).ScheduleNum);
+			}
+			try {
+				AddSchedule(8,12,new List<long>());
+				AddSchedule(11,14,new List<long> { opNumB });
+				DataSet dataSet=RpProdGoal.GetData(date,date,new List<Provider> { Providers.GetProv(provNum) },new List<Clinic> { clinicA,clinicB },false,false,PPOWriteoffDateCalc.ProcDate);
+				CollectionAssert.AreEqual(new[] { 400d,600d },dataSet.Tables["Clinic"].Select().Select(x => PIn.Double(x["Prod Goal"].ToString())).ToArray());
+				Assert.AreEqual(600d,PIn.Double(dataSet.Tables["Total"].Select().Single()["Prod Goal"].ToString()));
+			}
+			finally {
+				listScheduleNums.ForEach(x => ScheduleT.DeleteSchedule(x));
+			}
+		}
+
+		[TestMethod]
 		public void ProductionGoal_OnlyTheFirstSnapshotOfALineCounts() {
 			DateTime dateFirst=new DateTime(2003,12,5);
 			DateTime dateReceived=new DateTime(2003,12,8);

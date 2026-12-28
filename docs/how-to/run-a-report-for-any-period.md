@@ -29,4 +29,7 @@ Production Detail, the arrows at the top still step by pay period; the period ro
 Capitation is not in those two reports: neither takes capitation write-offs off the production, and the insurance income of Provider
 Payroll has no payments of capitation claims. Production and Income has both.
 
+In Monthly Production Goal, a provider's schedule without an operatory counts in every clinic where the provider is the default of an
+operatory. The total of the practice counts each hour once, so it can be lower than the sum of the clinics.
+
 Reference: [the design](../specs/report-periods.md).

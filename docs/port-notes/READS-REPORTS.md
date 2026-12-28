@@ -316,7 +316,7 @@ The verdicts: **BUG** the program is wrong; **OWNER** a choice for the owner, wi
 - Unfinalized Insurance Payments: a claim is one row with one clinic, and the choice of clinics goes by that clinic.
 - Hidden Payment Splits: "All" clinics are those of the list and every hidden one that the user has.
 - Treatment Finder: annual maximum, used and pending are those of the Treatment Plan. The maximum is the limitation for a year on no category or on one that is General or has none of the standard kinds, for the individual or the family; of several the lowest without a category, else the lowest. A limitation for a code, a code group or another category, for a year or for life, takes its procedures out of "used" and "pending". A patient's own benefits count as the plan's do.
-- Monthly Production Goal: each hour that one of a provider's schedules covers counts once in a clinic. Two clinics conflict when they have a time in common, not when one ends as the other starts.
+- Monthly Production Goal: each hour that one of a provider's schedules covers counts once in a clinic. A schedule without an operatory counts in every clinic where the provider is the default of an operatory; the total of the practice counts each hour of a provider once a day, over all clinics, so it can be lower than the sum of the clinics. Two clinics conflict when they have a time in common, not when one ends as the other starts.
 - Net Production Detail: without snapshots for today, today is a report of its own; every longer period that has today in it is refused.
 - Provider Payroll in detail: the rows of a patient who is not in the database stay, so that both forms have the same total.
 - Discount Plans: a plan stays in the report when its fee schedule or adjustment type is gone.
