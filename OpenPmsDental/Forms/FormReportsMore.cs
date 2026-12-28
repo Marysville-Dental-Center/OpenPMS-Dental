@@ -330,10 +330,6 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"You do not have permission to run this report.");
 				return;
 			}
-			if(Security.CurUser.ProvNum==0 && !Security.IsAuthorized(EnumPermType.ReportProdIncAllProviders,true)) {
-				MsgBox.Show(this,"The current user needs to be a provider or have the 'All Providers' permission for this report");
-				return;
-			}
 			OpenReportLocalHelper(_listDisplayReportsProdInc[selected],_listGroupPermissions,false);
 		}
 
@@ -429,6 +425,11 @@ namespace OpenPmsDental {
 					MsgBox.Show("FormReportsMore","You do not have permission to run this report.");
 					return ReportNonModalSelection.None;
 				}
+			}
+			//Here and not in the list's click: the reports in Reports > Standard Favorites come through here too.
+			if(displayReport.Category==DisplayReportCategory.ProdInc && Security.CurUser.ProvNum==0 && !Security.IsAuthorized(EnumPermType.ReportProdIncAllProviders,true)) {
+				MsgBox.Show("FormReportsMore","The current user needs to be a provider or have the 'All Providers' permission for this report");
+				return ReportNonModalSelection.None;
 			}
 			switch(displayReport.InternalName) {
 				case "ODToday"://Today
