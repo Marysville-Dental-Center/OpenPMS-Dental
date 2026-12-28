@@ -23,7 +23,7 @@ namespace PerfTests {
 				"dbMs","wait0.3ms","wait3ms","wait10ms","handlerMs","settledMs","cpuMs","jitMethods","jitMs","assemblies","allocatedMB","fileReads","fileReadMB","fileWriteMB",
 				"imageFileOps","imageFileMB","areaQuestions","notes");
 			if(_isDetailed) {
-				Write("queries",false,"run","step","no","kind","thread","turns","received","ms","callers","sql");
+				Write("queries",false,"run","step","no","atMs","kind","thread","turns","received","ms","callers","sql");
 				Write("files",false,"run","step","action","thread","bytes","ms","path","result","callers");
 				Write("areas",false,"run","step","area","thread","callers");
 			}
@@ -56,6 +56,11 @@ namespace PerfTests {
 			return listLines.FirstOrDefault(x => x.StartsWith(name+"=",StringComparison.Ordinal))?.Substring(name.Length+1)??"";
 		}
 
+		///<summary>Milliseconds since the first command of the step.</summary>
+		internal static string GetAtMs(List<WireCommand> listWire,long ticks) {
+			return listWire.Count==0 ? "" : ((ticks-listWire[0].TicksStart)*1000.0/System.Diagnostics.Stopwatch.Frequency).ToString("0",CultureInfo.InvariantCulture);
+		}
+
 		///<summary>listWire is what the relay saw during the step, listLines what the program's side returned.</summary>
 		internal void Add(string run,string step,List<WireCommand> listWire,List<string> listLines) {
 			List<WireCommand> listQueries=listWire.Where(x => x.Kind=="Query" && x.Sql!="SET NAMES utf8mb4" && x.Sql!="SET NAMES utf8mb4;").ToList();
@@ -83,7 +88,7 @@ namespace PerfTests {
 					turnsUi+=wireCommand.Turns;
 				}
 				if(_isDetailed) {
-					Write("queries",true,run,step,++no,wireCommand.Kind,arrayFields?[2]??"",wireCommand.Turns,wireCommand.BytesReceived,
+					Write("queries",true,run,step,++no,GetAtMs(listWire,wireCommand.TicksStart),wireCommand.Kind,arrayFields?[2]??"",wireCommand.Turns,wireCommand.BytesReceived,
 						wireCommand.Ms.ToString("0.00",CultureInfo.InvariantCulture),arrayFields?[4]??"",key.Length>1500 ? key.Substring(0,1500)+"..." : key);
 				}
 			}

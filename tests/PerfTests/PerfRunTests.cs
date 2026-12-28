@@ -99,6 +99,37 @@ namespace PerfTests {
 			}
 		}
 
+		///<summary>READS-L5 (docs/specs/api-reads.md, section 15.2): the start as it is and with the lists from the OpenPMS API, OPMS_PERF_RUNS times in turn: the calls and the trips that are left, with who
+		///asks for them. The other areas are still read from the database, so this start is not without a trip; of the lists that the API has none may be read there after the sign-in.</summary>
+		[TestMethod]
+		public void MeasureStart_WithTheListsOfTheApi() {
+			PerfEnv.RequireOn();
+			using PerfDb perfDb=new PerfDb();
+			PerfReport perfReport=new PerfReport("startapi",true);
+			StringBuilder stringBuilder=new StringBuilder("run\tcall\tkbReceived\tatMs\tmsOfStandIn\tquery\r\n");
+			List<string> listCallsFirst=new List<string>();
+			for(int i=1;i<=PerfEnv.Runs;i++) {
+				foreach(bool isApi in new[] { false,true }) {
+					using PerfApi perfApi=isApi ? new PerfApi(perfDb.Name) : null;
+					using PerfSession perfSession=new PerfSession(perfDb,i==1,perfApi);
+					string run=i+(isApi ? "-api" : "-database");
+					perfReport.Add(run,"start",perfSession.ListWire,perfSession.ListLines);
+					if(perfApi==null) {
+						continue;
+					}
+					List<(string call,string query,long bytes,double ms,DateTime received)> listCalls=perfApi.GetCalls();
+					listCalls.ForEach(x => stringBuilder.Append(run+"\t"+x.call+"\t"+(x.bytes/1024.0).ToString("0.0",CultureInfo.InvariantCulture)+"\t"+PerfReport.GetAtMs(perfSession.ListWire,Stopwatch.GetTimestamp()-(long)((DateTime.Now-x.received).TotalSeconds*Stopwatch.Frequency))+"\t"+x.ms.ToString("0",CultureInfo.InvariantCulture)+"\t"+x.query+"\r\n"));
+					if(listCallsFirst.Count==0) {
+						listCallsFirst=listCalls.Select(x => x.call).ToList();
+					}
+				}
+			}
+			File.WriteAllText(PerfEnv.GetOutFile("startapi-calls.tsv"),stringBuilder.ToString());
+			//Without a user: the program's status and the heartbeat. With one: the session, the stream and the lists.
+			CollectionAssert.AreEquivalent(new[] { "GET /api/v1/programstatus","POST /api/v1/computers/Heartbeat","POST /api/v1/auth/sessions","GET /api/v1/events","GET /api/v1/referencedata" },
+				listCallsFirst,string.Join(", ",listCallsFirst));
+		}
+
 		///<summary>What one query costs in round trips with the driver as the program sets it up, with the session's reset off, and with a new
 		///connection: the relay's count and, with 10 ms added to each, the time.</summary>
 		[TestMethod]
@@ -201,13 +232,14 @@ namespace PerfTests {
 		internal List<string> ListLines;
 		internal int CountErrors;
 
-		internal PerfSession(PerfDb perfDb,bool isRecording) {
+		///<summary>perfApi (READS-L5): a stand-in OpenPMS API that the lists come from.</summary>
+		internal PerfSession(PerfDb perfDb,bool isRecording,PerfApi perfApi=null) {
 			try {
 				string pathExe=Path.Combine(PerfEnv.ProgramFolder,"OpenPmsDental.exe");
 				_probeProcess=ProbeProcess.StartInProgram(pathExe,typeof(PerfDriverHost),TimeSpan.FromMinutes(5));
 				string[] arrayArgs=new[] { "ServerName=127.0.0.1:"+_wireProxy.Port,"DatabaseName="+perfDb.Name,"MySqlUser=root","MySqlPassword=","UserName=Admin",
 					"OdPassword="+PerfDb.PASSWORD,"PatNum=1","Module=Appointments" };
-				ListLines=ProbeText.SplitList(_probeProcess.Call("Start",pathExe,isRecording ? "1" : "0",ProbeText.JoinList(arrayArgs))).ToList();
+				ListLines=ProbeText.SplitList(_probeProcess.Call("Start",pathExe,isRecording ? "1" : "0",ProbeText.JoinList(arrayArgs),perfApi?.Arg??"")).ToList();
 				ListWire=_wireProxy.GetFrom(0);
 			}
 			catch(Exception ex) {

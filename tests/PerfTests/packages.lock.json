@@ -323,6 +323,19 @@
           "OpenPmsDentalBusiness": "[1.0.0, )"
         }
       },
+      "openpmsapitests": {
+        "type": "Project",
+        "dependencies": {
+          "CodeBase": "[1.0.0, )",
+          "DataConnectionBase": "[1.0.0, )",
+          "MSTest.TestAdapter": "[4.5.3, )",
+          "MSTest.TestFramework": "[4.5.3, )",
+          "Microsoft.NET.Test.Sdk": "[18.12.0, )",
+          "OpenPmsDental": "[1.0.0, )",
+          "OpenPmsDentalBusiness": "[1.0.0, )",
+          "WpfControlsOD": "[1.0.0, )"
+        }
+      },
       "openpmsdental": {
         "type": "Project",
         "dependencies": {

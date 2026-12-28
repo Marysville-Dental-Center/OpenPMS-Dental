@@ -46,7 +46,7 @@ namespace PerfTests {
 		public static string Handle(string command,string[] arrayArgs) {
 			switch(command) {
 				case "Start":
-					return Start(arrayArgs[0],arrayArgs[1]=="1",ProbeText.SplitList(arrayArgs[2]));
+					return Start(arrayArgs[0],arrayArgs[1]=="1",ProbeText.SplitList(arrayArgs[2]),arrayArgs[3]);
 				case "Step":
 					return Step(arrayArgs[0]);
 				case "Stop":
@@ -252,10 +252,13 @@ namespace PerfTests {
 		}
 		#endregion Recording
 
-		private static string Start(string exePath,bool isRecording,string[] arrayProgramArgs) {
+		private static string Start(string exePath,bool isRecording,string[] arrayProgramArgs,string argOfApi) {
 			using Process process=Process.GetCurrentProcess();
 			_programDriver.PatchProcessIdentity(exePath);
 			StartRecording(isRecording);
+			if(argOfApi!="") {//READS-L5: the lists come from a stand-in OpenPMS API
+				PerfApiClient.Connect(argOfApi);
+			}
 			Snapshot snapshot=new Snapshot();
 			long ticksStart=Stopwatch.GetTimestamp();
 			string error=_programDriver.Start(arrayProgramArgs,180,new string[0]);
