@@ -117,9 +117,6 @@ namespace OpenPmsDental{
 			if(textCarrier.Text!="") {
 				report.AddSubTitle("Carrier",Lan.g(this,"Carrier like: ")+textCarrier.Text,fontSubTitle);
 			}
-			if(textCarrier.Text!="") {
-				report.AddSubTitle("Carrier",Lan.g(this,"Carrier like: ")+textCarrier.Text,fontSubTitle);
-			}
 			PPOWriteoffDateCalc writeoffType=GetWriteoffType();
 			DataTable table=RpPPOwriteoff.GetWriteoffTable(date1.SelectionStart,date2.SelectionStart,radioIndividual.Checked,textCarrier.Text,writeoffType);
 			QueryObject query=report.AddQuery(table,Lan.g(this,"Date")+": "+DateTime.Today.ToString("d"),"",SplitByKind.None,1,true);

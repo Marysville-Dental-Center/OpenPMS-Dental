@@ -957,6 +957,24 @@ An old database can hold an empty date in another form than Open PMS writes toda
   - **Edit All Time Cards**, to change the note of another employee's pay period. One's own note can be changed when one's own time card can be.
 - **Reconciles: the Audit Trail shows who locked one or took its lock off, and when**, with the reconcile's date and account. The line is made when Save stores the change.
 
+### Reports: write-offs, payment plans, the ledger and lists
+
+([port note](../port-notes/BUGS-REPORTS-3.md))
+
+- **Write-offs, by claim date:** a patient has one row for each day, provider and clinic, and an estimate made exactly at midnight counts in one period only. A change of the write-off stands on the day of its payment.
+- **Write-offs and PPO Write-offs, by claim date:** where one line of a claim has two snapshots, only the first counts. The write-off was counted twice.
+- **Reports name everything a row stands for:** the carriers in Write-offs, the providers in PPO Write-offs and Payment Plans, and in Claims Not Sent the code of each procedure, once. They showed any one of them, or a code twice. Unfinalized
+  Insurance Payments says "(one of 3 patients)" where a payment is for several.
+- **PPO Write-offs** has claims without a provider in the list of claims too, as by carrier. Its date is the claim's first one in the period.
+- **Payment Plans:** a clinic's total of the family balance is the sum of its rows. The insurance estimates were taken off the rows only. The clinic shown is that of the plan's first charge.
+- **Insurance Payment Plans Past Due** counts payments of capitation claims. A plan that was paid could be listed.
+- **Balance Sheet:** the result of earlier years is there also when the retained earnings account has no entry of its own. It was left out, and the sheet did not balance.
+- **General Ledger:** the opening balance has the date of the day before the first day, not December 31 of the year before. Two accounts of the same name are listed apart, the second as "Checking (2)".
+- **Active Patients, "All" billing types,** has patients of hidden billing types too.
+- **New Patients** lists a patient once who has two "referred from" entries of the same order.
+- **Birthdays and birthday labels:** a patient born on February 29 is listed on February 28 in a year without that day. They were in no list.
+- **Adjustments** has no comma before the middle initial.
+
 ### Supplies
 
 ([port note](../port-notes/MA-ROUTE-ACCT.md#a-suppliers-website-password))

@@ -38,7 +38,7 @@ Each column was read in every place that uses it, not in the one query alone.
 | `apisubscription.DateTimeStop` | `ApiSubscriptions.GetOne`, `IsExistingSubscription` | no caller. `GetOne` also compared the table's name, a text, with the number of the enum, so it never found the right one | |
 | the date of change or entry of claimproc, fee, insplan, labcase, patplan, paysplit, procnote, referral, rxpat | the full lists `Get...ForApi` | no caller | |
 
-Left as they are: `claimproc.DateInsFinalized` (its own package), comparisons that are later than `0001-01-01`, which leave out both forms, and FormRpLaserLabels, where a zero birthdate has no month and day and so is in no range of birthdays.
+Left as they are: `claimproc.DateInsFinalized` (its own package), and comparisons that are later than `0001-01-01`, which leave out both forms.
 
 ### Discount plans
 

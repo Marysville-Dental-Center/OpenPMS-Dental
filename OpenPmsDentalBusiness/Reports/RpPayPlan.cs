@@ -18,7 +18,7 @@ namespace OpenPmsDentalBusiness {
 			}
 			string whereProv="";
 			if(!hasAllProvs) {
-				whereProv+=" AND COALESCE(payplancharge.ProvNum,dppprincipal.ProvNum) IN(";//Use payplancharge for patient plan, dppprincipal for DPP.
+				whereProv+=" AND COALESCE(payplancharge.ProvNum,dppproduction.ProvNum) IN(";//Use payplancharge for patient plan, dppproduction for a DPP without charges.
 				for(int i=0;i<listProvNums.Count;i++) {
 					if(i>0) {
 						whereProv+=",";
@@ -30,7 +30,7 @@ namespace OpenPmsDentalBusiness {
 			string whereClin="";
 			bool hasClinicsEnabled=ReportsComplex.RunFuncOnReportServer(() => Prefs.HasClinicsEnabledNoCache);
 			if(hasClinicsEnabled) {//Using clinics
-				whereClin+=" AND COALESCE(payplancharge.ClinicNum,dppprincipal.ClinicNum,0) IN(";//Use payplancharge for patient plan, dppprincipal for DPP.
+				whereClin+=" AND COALESCE(payplancharge.ClinicNum,dppproduction.ClinicNum,0) IN(";//Use payplancharge for patient plan, dppproduction for a DPP without charges.
 				for(int i=0;i<listClinicNums.Count;i++) {
 					if(i>0) {
 						whereClin+=",";
@@ -105,9 +105,11 @@ namespace OpenPmsDentalBusiness {
 				+"COALESCE((SELECT SUM(Principal) FROM payplancharge WHERE payplancharge.PayPlanNum=payplan.PayPlanNum "
 				+"AND payplancharge.ChargeType="+POut.Int((int)PayPlanChargeType.Credit)+" AND ChargeDate > "+datesql+"),0) '_notDue', "
 				+"COALESCE(guar.PatNum,pat.PatNum) PatNum, "
-				+"COALESCE(payplancharge.ProvNum,dppprincipal.ProvNum) ProvNum ";//Use payplancharge for patient plan, dppprincipal for DPP.
+				+"GROUP_CONCAT(DISTINCT COALESCE(payplancharge.ProvNum,dppproduction.ProvNum)) ProvNums ";//Every provider of the plan that the filters allow.
 			if(hasClinicsEnabled) {
-				command+=", COALESCE(payplancharge.ClinicNum,dppprincipal.ClinicNum,0) ClinicNum ";
+				//The clinic of the first charge that the filters allow, or of the first procedure or adjustment of a dynamic plan without charges.
+				command+=", CAST(SUBSTRING_INDEX(GROUP_CONCAT(COALESCE(payplancharge.ClinicNum,dppproduction.ClinicNum,0) "
+					+"ORDER BY payplancharge.ChargeDate,payplancharge.PayPlanChargeNum,dppproduction.PayPlanLinkNum),',',1) AS SIGNED) ClinicNum ";
 			}
 			//In order to determine if the patient has completely paid off their payment plan we need to get the total amount of interest as of today.
 			//Then, after the query has run, we'll add the interest up until today with the total principal for the entire payment plan.
@@ -134,8 +136,6 @@ namespace OpenPmsDentalBusiness {
 							//Factor in non-payplan pay splits, adjustments to procedures, and insurance estimates, payments, writeoffs, and estimated writeoffs
 							+"-COALESCE(sumsplit.SumSplit,0)+COALESCE(sumprocadj.SumProcAdj,0)-COALESCE(sumins.SumIns,0) "
 							+"END),2) AS 'TotalPrincipal' "
-							+", COALESCE(procedurelog.ClinicNum,adjustment.ClinicNum,0) 'ClinicNum'"
-							+", COALESCE(procedurelog.ProvNum,adjustment.ProvNum) 'ProvNum'"
 					+"FROM payplanlink "
 						+"LEFT JOIN adjustment ON adjustment.AdjNum=payplanlink.FKey AND payplanlink.LinkType="+POut.Int((int)PayPlanLinkType.Adjustment)+" "
 						+"LEFT JOIN procedurelog ON procedurelog.ProcNum=payplanlink.FKey AND payplanlink.LinkType="+POut.Int((int)PayPlanLinkType.Procedure)+" "
@@ -161,6 +161,13 @@ namespace OpenPmsDentalBusiness {
 							+"ON procedurelog.ProcNum=sumins.ProcNum AND payplanlink.LinkType="+POut.Int((int)PayPlanLinkType.Procedure)+" "
 					//Grouped by PayPlanNum so that we can sum total principal for each dynamic pay plan.
 					+"GROUP BY payplanlink.PayPlanNum) AS dppprincipal ON dppprincipal.PayPlanNum=payplan.PayPlanNum AND payplan.IsDynamic=1 "
+				//A dynamic plan without charges yet: its provider and clinic are those of its procedures and adjustments.
+				+"LEFT JOIN (SELECT payplanlink.PayPlanLinkNum,payplanlink.PayPlanNum,"
+						+"COALESCE(procedurelog.ClinicNum,adjustment.ClinicNum,0) ClinicNum,COALESCE(procedurelog.ProvNum,adjustment.ProvNum) ProvNum "
+					+"FROM payplanlink "
+						+"LEFT JOIN adjustment ON adjustment.AdjNum=payplanlink.FKey AND payplanlink.LinkType="+POut.Int((int)PayPlanLinkType.Adjustment)+" "
+						+"LEFT JOIN procedurelog ON procedurelog.ProcNum=payplanlink.FKey AND payplanlink.LinkType="+POut.Int((int)PayPlanLinkType.Procedure)+" "
+					+") AS dppproduction ON dppproduction.PayPlanNum=payplan.PayPlanNum AND payplan.IsDynamic=1 AND payplancharge.PayPlanChargeNum IS NULL "
 				+"WHERE TRUE ";//Always include true, so that the WHERE clause may always be present.
 			if(hasDateRange) {
 				command+="AND payplan.PayPlanDate >= "+POut.Date(dateStart)+" "
@@ -228,7 +235,8 @@ namespace OpenPmsDentalBusiness {
 				pat.FName=raw.Rows[i]["FName"].ToString();
 				pat.MiddleI=raw.Rows[i]["MiddleI"].ToString();
 				pat.Preferred=raw.Rows[i]["Preferred"].ToString();
-				row["provider"]=Providers.GetLName(PIn.Long(raw.Rows[i]["ProvNum"].ToString()),listProvs);
+				row["provider"]=string.Join(", ",raw.Rows[i]["ProvNums"].ToString().Split(new[] { ',' },StringSplitOptions.RemoveEmptyEntries)
+					.Select(x => Providers.GetLName(PIn.Long(x),listProvs)).Where(x => x!="").Distinct().OrderBy(x => x));
 				row["guarantor"]=pat.GetNameLF();
 				row["ins"]="";
 				if(raw.Rows[i]["PlanNum"].ToString()!="0") {//Is Insurance PayPlan
@@ -249,8 +257,8 @@ namespace OpenPmsDentalBusiness {
 					//Prevents UE when attempting to assign from an empty list. This is only possible if the user selects Insurance PayPlans only while
 					//also checking the "Show Family Balance" checkbox - meaning a PayPlan exists but has not patient.
          if(famCur.ListPats.Length>0) {
-						famBal=(decimal)famCur.ListPats[0].BalTotal;
-						row["famBal"]=(famBal - (decimal)famCur.ListPats[0].InsEst).ToString("F");
+						famBal=(decimal)famCur.ListPats[0].BalTotal-(decimal)famCur.ListPats[0].InsEst;//as the row shows it, so that the clinic's total is the sum of its rows
+						row["famBal"]=famBal.ToString("F");
 					}
 					else {//If Insurance PayPlan we will set the values to empty/0 to not impact totaling logic.
 						famBal=0;

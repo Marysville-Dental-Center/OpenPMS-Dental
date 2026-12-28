@@ -16,10 +16,10 @@ namespace OpenPmsDentalBusiness {
 				queryText="SET @DateFrom="+POut.Date(dateStart)+", @DateTo="+POut.Date(dateEnd)
 				+", @CarrierName='%"+POut.String(carrierText)+"%';";
 				if(writeoffType==PPOWriteoffDateCalc.InsPayDate) {
-					queryText+=@"SELECT claimproc.DateCP,
+					queryText+=@"SELECT MIN(claimproc.DateCP),
 					CONCAT(CONCAT(CONCAT(CONCAT(patient.LName,', '),patient.FName),' '),patient.MiddleI),
 					carrier.CarrierName,
-					provider.Abbr,
+					COALESCE(GROUP_CONCAT(DISTINCT provider.Abbr ORDER BY provider.Abbr SEPARATOR ', '),''),
 					SUM(claimproc.FeeBilled),
 					-SUM(claimproc.WriteOff),
 					SUM(claimproc.FeeBilled-claimproc.WriteOff) 'PPO Fee',
@@ -30,18 +30,18 @@ namespace OpenPmsDentalBusiness {
 					INNER JOIN patient ON claimproc.PatNum = patient.PatNum
 					INNER JOIN carrier ON carrier.CarrierNum = insplan.CarrierNum 
 						AND carrier.CarrierName LIKE @CarrierName
-					INNER JOIN provider ON provider.ProvNum = claimproc.ProvNum
+					LEFT JOIN provider ON provider.ProvNum = claimproc.ProvNum
 					WHERE claimproc.Status IN ("+(int)ClaimProcStatus.Received+","+(int)ClaimProcStatus.Supplemental+@") 
 					AND "+DbHelper.DtimeToDate("claimproc.DateCP")+@" >= @DateFrom
 					AND "+DbHelper.DtimeToDate("claimproc.DateCP")+@" <= @DateTo
 					GROUP BY claimproc.ClaimNum 
-					ORDER BY claimproc.DateCP";
+					ORDER BY MIN(claimproc.DateCP),claimproc.ClaimNum";
 				}
 				else if(writeoffType==PPOWriteoffDateCalc.ProcDate){//use procedure date
-					queryText+=@"SELECT claimproc.ProcDate,
+					queryText+=@"SELECT MIN(claimproc.ProcDate),
 					CONCAT(CONCAT(CONCAT(CONCAT(patient.LName,', '),patient.FName),' '),patient.MiddleI),
 					carrier.CarrierName,
-					provider.Abbr,
+					COALESCE(GROUP_CONCAT(DISTINCT provider.Abbr ORDER BY provider.Abbr SEPARATOR ', '),''),
 					SUM(claimproc.FeeBilled),
 					-SUM(claimproc.WriteOff),
 					SUM(claimproc.FeeBilled-claimproc.WriteOff) 'PPO Fee',
@@ -52,18 +52,18 @@ namespace OpenPmsDentalBusiness {
 					INNER JOIN patient ON claimproc.PatNum = patient.PatNum
 					INNER JOIN carrier ON carrier.CarrierNum = insplan.CarrierNum 
 						AND carrier.CarrierName LIKE @CarrierName
-					INNER JOIN provider ON provider.ProvNum = claimproc.ProvNum
+					LEFT JOIN provider ON provider.ProvNum = claimproc.ProvNum
 					WHERE claimproc.Status IN ("+(int)ClaimProcStatus.Received+","+(int)ClaimProcStatus.Supplemental+","+(int)ClaimProcStatus.NotReceived+@") 
 					AND "+DbHelper.DtimeToDate("claimproc.ProcDate")+@" >= @DateFrom
 					AND "+DbHelper.DtimeToDate("claimproc.ProcDate")+@" <= @DateTo
 					GROUP BY claimproc.ClaimNum 
-					ORDER BY claimproc.ProcDate";
+					ORDER BY MIN(claimproc.ProcDate),claimproc.ClaimNum";
 				}
 				else  {//writeoffType==PPOWriteoffDateCalc.ClaimPayDate
-					queryText+=@"SELECT claimsnapshot.DateTEntry,
+					queryText+=@"SELECT MIN(claimsnapshot.DateTEntry),
 					CONCAT(CONCAT(CONCAT(CONCAT(patient.LName,', '),patient.FName),' '),patient.MiddleI),
 					carrier.CarrierName,
-					provider.Abbr,
+					COALESCE(GROUP_CONCAT(DISTINCT provider.Abbr ORDER BY provider.Abbr SEPARATOR ', '),''),
 					SUM(claimproc.FeeBilled),
 					-SUM("+DbHelper.IfNull("NULLIF(claimsnapshot.WriteOff, -1)","0",false)+@"),
 					SUM(IF(claimproc.Status="+(int)ClaimProcStatus.NotReceived+@",0,"+DbHelper.IfNull("NULLIF(claimsnapshot.WriteOff, -1)","0",false)+@"-claimproc.WriteOff)),
@@ -76,12 +76,12 @@ namespace OpenPmsDentalBusiness {
 					INNER JOIN patient ON patient.PatNum=claimproc.PatNum
 					INNER JOIN carrier ON carrier.CarrierNum=insplan.CarrierNum 
 						AND carrier.CarrierName LIKE @CarrierName
-					INNER JOIN provider ON provider.ProvNum=claimproc.ProvNum
-					INNER JOIN claimsnapshot ON claimsnapshot.ClaimProcNum=claimproc.ClaimProcNum 
+					LEFT JOIN provider ON provider.ProvNum=claimproc.ProvNum
+					INNER JOIN claimsnapshot ON claimsnapshot.ClaimProcNum=claimproc.ClaimProcNum AND "+ClaimSnapshots.GetSqlIsFirst()+@"
 						AND "+DbHelper.DtimeToDate("claimsnapshot.DateTEntry")+@" BETWEEN @DateFrom AND @DateTo
 					WHERE claimproc.Status IN ("+(int)ClaimProcStatus.Received+","+(int)ClaimProcStatus.Supplemental+","+(int)ClaimProcStatus.NotReceived+@") 
 					GROUP BY claimproc.ClaimNum 
-					ORDER BY claimsnapshot.DateTEntry";
+					ORDER BY MIN(claimsnapshot.DateTEntry),claimproc.ClaimNum";
 				}
 			}
 			else {
@@ -139,7 +139,7 @@ namespace OpenPmsDentalBusiness {
 							AND insplan.PlanType='p'
 						INNER JOIN carrier on carrier.CarrierNum = insplan.CarrierNum
 							AND carrier.CarrierName LIKE @CarrierName						
-						INNER JOIN claimsnapshot on claimsnapshot.ClaimProcNum=claimproc.ClaimProcNum
+						INNER JOIN claimsnapshot on claimsnapshot.ClaimProcNum=claimproc.ClaimProcNum AND "+ClaimSnapshots.GetSqlIsFirst()+@"
 							AND "+DbHelper.DtimeToDate("claimsnapshot.DateTEntry")+@" >= @DateFrom
 							AND "+DbHelper.DtimeToDate("claimsnapshot.DateTEntry")+@" <= @DateTo
 						WHERE claimproc.Status IN ("+(int)ClaimProcStatus.Received+","+(int)ClaimProcStatus.Supplemental+","+(int)ClaimProcStatus.NotReceived+@") 

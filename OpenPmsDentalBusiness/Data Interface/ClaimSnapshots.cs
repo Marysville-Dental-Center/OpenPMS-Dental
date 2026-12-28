@@ -29,6 +29,18 @@ namespace OpenPmsDentalBusiness{
 			string command="SELECT * FROM claimsnapshot WHERE ClaimProcNum IN("+string.Join(",",listClaimProcNums.Select(x => POut.Long(x)))+")";
 			return Crud.ClaimSnapshotCrud.SelectMany(command);
 		}
+
+		///<summary>For a report that reads the write-off estimates: a condition for the row claimsnapshot, to be added where it is joined to the claim line ("JOIN claimsnapshot ON
+		///claimsnapshot.ClaimProcNum=claimproc.ClaimProcNum AND "+GetSqlIsFirst()). Only the first snapshot of a claim line counts, so a month that was reported does not change
+		///when a later one is written, and the estimate is counted and taken back once. First is the earliest DateTEntry and, of the same time, the lowest number.
+		///Few lines have two, so those are looked up once, by the key ClaimProcNum, and only they are compared. In the join of a year's rows that is much faster than comparing every row.
+		///The alias is the name of the joined table in the query.</summary>
+		public static string GetSqlIsFirst(string alias="claimsnapshot") {
+			return "("+alias+".ClaimProcNum NOT IN (SELECT ClaimProcNum FROM claimsnapshot GROUP BY ClaimProcNum HAVING COUNT(*)>1) "
+				+"OR NOT EXISTS(SELECT 1 FROM claimsnapshot snapshotbefore WHERE snapshotbefore.ClaimProcNum="+alias+".ClaimProcNum "
+				+"AND (snapshotbefore.DateTEntry<"+alias+".DateTEntry "
+				+"OR (snapshotbefore.DateTEntry="+alias+".DateTEntry AND snapshotbefore.ClaimSnapshotNum<"+alias+".ClaimSnapshotNum)))) ";
+		}
 		#endregion
 
 		#region Insert

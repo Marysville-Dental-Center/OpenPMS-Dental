@@ -51,7 +51,9 @@ namespace OpenPmsDentalBusiness {
 			if(listClinicNums.Count>0) {
 				command+="AND patient.ClinicNum IN("+String.Join(",",listClinicNums)+") ";
 			}
-			command+="AND patient.BillingType IN("+String.Join(",",listBillingTypes)+") ";
+			if(!hasAllBilling) {//all: the hidden billing types too, which the window doesn't list
+				command+="AND patient.BillingType IN("+String.Join(",",listBillingTypes)+") ";
+			}
 			if(DataConnection.DBtype==DatabaseType.MySql) {
 				command+="GROUP BY patient.PatNum";
 			}

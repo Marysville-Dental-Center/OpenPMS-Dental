@@ -17,7 +17,6 @@ namespace ProjectFileTests {
 			RegexOptions.Compiled|RegexOptions.IgnoreCase);
 		///<summary>Right as it is: a file, what the line holds, why.</summary>
 		private static readonly string[][] _arrayRight=new[] {
-			new[] { "OpenPmsDental/Forms Reports/FormRpLaserLabels.cs","SUBSTRING(Birthdate,1,4) <> '0001'","with a zero date the month and day before it are 00-00, which no range of birthdays has" },
 			new[] { "OpenPmsDentalBusiness/Data Interface/ClaimPayments.cs","DateInsFinalized='0001-01-01' ","writes the empty date" },
 			new[] { "OpenPmsDentalBusiness/Data Interface/ClaimProcs.cs","DateInsFinalized='0001-01-01' ","writes the empty date" },
 			new[] { "OpenPmsDentalBusiness/Data Interface/CreditCards.cs","DateStart={POut.Date(DateTime.MinValue)},DateStop={POut.Date(DateTime.MinValue)}","writes the empty date" },

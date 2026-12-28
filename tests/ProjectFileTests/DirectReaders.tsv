@@ -1,12 +1,13 @@
 # Every question the program still asks the database itself, by table (READS-G8, docs/specs/api-reads.md): table, generated reader calls, SQL reads.
 # Held by DirectReaderTests: it only gets shorter. A table whose reads all go through the OpenPMS API leaves it.
 # Added on purpose since: securitylog, one SQL read (SIGNIN-1, SecurityLogs.GetLastWindowsSignIns): when each user was last signed in by their Windows account; the API has no operation for it yet.
+# Added on purpose since: adjustment, claimproc, claimsnapshot, payplanlink, procedurecode and procedurelog, eight SQL reads (BUGS-REPORTS-3): subqueries in reports that read the database already, for the first snapshot of a claim line, the codes of a claim that is not sent, and the first procedure or adjustment of a payment plan. They go with their reports.
 (name at run time)	0	66
 account	1	15
 accountingautopay	1	1
 activeinstance	5	4
 address	1	0
-adjustment	15	82
+adjustment	15	83
 alertcategory	2	1
 alertcategorylink	3	2
 alertitem	4	4
@@ -52,8 +53,8 @@ claimcondcodelog	1	1
 claimform	1	2
 claimformitem	1	1
 claimpayment	8	51
-claimproc	31	256
-claimsnapshot	2	25
+claimproc	31	257
+claimsnapshot	2	27
 claimtracking	8	13
 claimvalcodelog	1	2
 clearinghouse	3	7
@@ -270,7 +271,7 @@ payortype	3	2
 payperiod	2	3
 payplan	12	61
 payplancharge	14	54
-payplanlink	6	26
+payplanlink	6	27
 payplanperiodskipped	0	1
 payplantemplate	2	2
 paysplit	16	117
@@ -292,8 +293,8 @@ procbuttonitem	1	5
 procbuttonitemvisit	0	2
 procbuttonquick	4	2
 proccodenote	2	2
-procedurecode	9	164
-procedurelog	44	336
+procedurecode	9	165
+procedurelog	44	338
 procgroupitem	5	6
 proclingualclassv	0	2
 procmultivisit	3	5

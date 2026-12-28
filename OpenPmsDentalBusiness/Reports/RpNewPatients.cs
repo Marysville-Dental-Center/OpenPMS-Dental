@@ -52,8 +52,8 @@ namespace OpenPmsDentalBusiness {
 				        ON table1.PatNum=patient.PatNum
 				    LEFT JOIN refattach
 				        ON patient.PatNum=refattach.PatNum
-				        AND refattach.RefType={POut.Int((int)ReferralType.RefFrom)}
-				        AND refattach.ItemOrder=(SELECT MIN(ra.ItemOrder) FROM refattach ra WHERE ra.PatNum=refattach.PatNum AND ra.RefType={POut.Int((int)ReferralType.RefFrom)})
+				        AND refattach.RefAttachNum=(SELECT ra.RefAttachNum FROM refattach ra WHERE ra.PatNum=patient.PatNum AND ra.RefType={POut.Int((int)ReferralType.RefFrom)}
+				            ORDER BY ra.ItemOrder,ra.RefAttachNum LIMIT 1)
 				    LEFT JOIN referral
 				        ON referral.ReferralNum=refattach.ReferralNum
 				    WHERE DATE(table1.dateFirstProc) BETWEEN DATE({POut.Date(dateFrom)}) AND DATE({POut.Date(dateTo)})

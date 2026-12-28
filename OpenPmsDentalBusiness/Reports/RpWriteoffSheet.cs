@@ -26,7 +26,7 @@ namespace OpenPmsDentalBusiness {
 			if(writeoffPayType==PPOWriteoffDateCalc.InsPayDate) {
 				query+="SELECT "+DbHelper.DtimeToDate("claimproc.DateCP")+" date,"
 					+DbHelper.Concat("patient.LName","', '","patient.FName","' '","patient.MiddleI")+","
-					+"carrier.CarrierName,"
+					+DbHelper.GroupConcat("carrier.CarrierName",distinct:true,orderby:true,separator:", ")+" CarrierName,"
 					+"provider.Abbr,";
 				if(hasClinicsEnabled) {
 					query+="IF(clinic.IsHidden,CONCAT(clinic.Abbr,'("+POut.String(Lans.g("FormRpWriteoffSheet","hidden"))+")'),clinic.Abbr) Clinic,";
@@ -51,7 +51,7 @@ namespace OpenPmsDentalBusiness {
 			else if(writeoffPayType==PPOWriteoffDateCalc.ProcDate) {	//Means PPOWiteoffDateCalc==ProcDate, so we use the procedure date.
 				query+="SELECT "+DbHelper.DtimeToDate("claimproc.ProcDate")+" date, "
 					+DbHelper.Concat("patient.LName","', '","patient.FName","' '","patient.MiddleI")+", "
-					+"carrier.CarrierName, "
+					+DbHelper.GroupConcat("carrier.CarrierName",distinct:true,orderby:true,separator:", ")+" CarrierName, "
 					+"provider.Abbr,";
 				if(hasClinicsEnabled) {
 					query+="IF(clinic.IsHidden,CONCAT(clinic.Abbr,'("+POut.String(Lans.g("FormRpWriteoffSheet","hidden"))+")'),clinic.Abbr) Clinic,";
@@ -86,7 +86,7 @@ namespace OpenPmsDentalBusiness {
 										SELECT -- estimates
 											DATE(claimsnapshot.DateTEntry) 'date',
 											CONCAT(patient.LName,', ',patient.FName,' ',patient.MiddleI) patient,
-											carrier.CarrierName,
+											GROUP_CONCAT(DISTINCT carrier.CarrierName ORDER BY carrier.CarrierName SEPARATOR ', ') CarrierName,
 											provider.Abbr,
 											IF(clinic.IsHidden,CONCAT(clinic.Abbr,'({POut.String(Lans.g("FormRpWriteoffSheet","hidden"))})'),clinic.Abbr) Clinic,		
 											SUM(COALESCE(NULLIF(claimsnapshot.WriteOff,-1),0)) 'Estimate',
@@ -95,7 +95,7 @@ namespace OpenPmsDentalBusiness {
 											claimproc.ClinicNum,
 											claimproc.PatNum
 										FROM claimproc
-										INNER JOIN claimsnapshot ON claimsnapshot.ClaimProcNum=claimproc.ClaimProcNum
+										INNER JOIN claimsnapshot ON claimsnapshot.ClaimProcNum=claimproc.ClaimProcNum AND {ClaimSnapshots.GetSqlIsFirst()}
 										LEFT JOIN insplan ON claimproc.PlanNum = insplan.PlanNum
 										LEFT JOIN patient ON claimproc.PatNum = patient.PatNum
 										LEFT JOIN carrier ON carrier.CarrierNum = insplan.CarrierNum
@@ -104,16 +104,16 @@ namespace OpenPmsDentalBusiness {
 										WHERE claimproc.Status IN({(int)ClaimProcStatus.Received},{(int)ClaimProcStatus.Supplemental},{(int)ClaimProcStatus.NotReceived}) -- not recieved, receieved, supplemental
 										{whereProv}
 										{whereClin}
-										AND claimsnapshot.DateTEntry BETWEEN @FromDate AND @ToDate + INTERVAL 1 DAY
+										AND claimsnapshot.DateTEntry >= @FromDate AND claimsnapshot.DateTEntry < @ToDate + INTERVAL 1 DAY
 										AND claimsnapshot.WriteOff > 0
-										GROUP BY claimproc.ProvNum,claimsnapshot.DateTEntry,claimproc.ClinicNum,claimproc.PatNum
+										GROUP BY claimproc.ProvNum,DATE(claimsnapshot.DateTEntry),claimproc.ClinicNum,claimproc.PatNum
 									
 										UNION ALL
 									
 										SELECT -- adjustments
 											claimproc.DateCP as 'date',
 											CONCAT(patient.LName,', ',patient.FName,' ',patient.MiddleI) patient,
-											carrier.CarrierName,
+											GROUP_CONCAT(DISTINCT carrier.CarrierName ORDER BY carrier.CarrierName SEPARATOR ', ') CarrierName,
 											provider.Abbr,
 											IF(clinic.IsHidden,CONCAT(clinic.Abbr,'({POut.String(Lans.g("FormRpWriteoffSheet","hidden"))})'),clinic.Abbr) Clinic,
 											0 'Estimate',
@@ -122,7 +122,7 @@ namespace OpenPmsDentalBusiness {
 											claimproc.ClinicNum,
 											claimproc.PatNum
 										FROM claimproc
-										LEFT JOIN claimsnapshot ON claimsnapshot.ClaimProcNum=claimproc.ClaimProcNum
+										LEFT JOIN claimsnapshot ON claimsnapshot.ClaimProcNum=claimproc.ClaimProcNum AND {ClaimSnapshots.GetSqlIsFirst()}
 										LEFT JOIN insplan ON claimproc.PlanNum = insplan.PlanNum
 										LEFT JOIN patient ON claimproc.PatNum = patient.PatNum
 										LEFT JOIN carrier ON carrier.CarrierNum = insplan.CarrierNum
@@ -133,7 +133,7 @@ namespace OpenPmsDentalBusiness {
 										{whereClin}
 										AND claimproc.DateCP BETWEEN @FromDate AND @ToDate
 										AND ABS(COALESCE(NULLIF(claimproc.WriteOff,-1),0)-COALESCE(NULLIF(claimsnapshot.WriteOff,-1),0)) > 0.005
-										GROUP BY claimproc.ProvNum,claimproc.ProcDate,claimproc.ClinicNum,claimproc.PatNum
+										GROUP BY claimproc.ProvNum,claimproc.DateCP,claimproc.ClinicNum,claimproc.PatNum
 										ORDER BY date,PatNum
 									) writeoff";
 			}

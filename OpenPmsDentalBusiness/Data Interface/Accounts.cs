@@ -501,7 +501,8 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetTable(MethodBase.GetCurrentMethod(),dateStart,dateEnd);
 			}
-			string queryString=@"SELECT DATE("+POut.Date(new DateTime(dateStart.Year-1,12,31))+@") DateDisplayed,
+			//The opening balance counts everything before dateStart, so it is that of the day before.
+			string queryString=@"SELECT DATE("+POut.Date(dateStart.AddDays(-1))+@") DateDisplayed,
 				'' Memo,
 				'' Splits,
 				'' CheckNumber,
@@ -540,8 +541,24 @@ namespace OpenPmsDentalBusiness{
 					AND journalentry.DateDisplayed >= "+POut.Date(dateStart)+@" 
 					AND journalentry.DateDisplayed <= "+POut.Date(dateEnd)+@" 
 				
-				ORDER BY AcctType, Description, DateDisplayed;";
-			return Db.GetTable(queryString);
+				ORDER BY AcctType, Description, AccountNum, DateDisplayed;";
+			DataTable table=Db.GetTable(queryString);
+			//The report has one group for each description, so accounts of the same name get a number: "Checking", "Checking (2)".
+			Dictionary<string,List<long>> dictionaryAccountNums=new Dictionary<string,List<long>>();
+			for(int i=0;i<table.Rows.Count;i++) {
+				string description=table.Rows[i]["Description"].ToString();
+				long accountNum=PIn.Long(table.Rows[i]["AccountNum"].ToString());
+				if(!dictionaryAccountNums.TryGetValue(description,out List<long> listAccountNums)) {
+					dictionaryAccountNums[description]=listAccountNums=new List<long>();
+				}
+				if(!listAccountNums.Contains(accountNum)) {
+					listAccountNums.Add(accountNum);
+				}
+				if(listAccountNums.IndexOf(accountNum)>0) {
+					table.Rows[i]["Description"]=description+" ("+(listAccountNums.IndexOf(accountNum)+1)+")";
+				}
+			}
+			return table;
 		}
 
 		///<summary>Used in balance sheet report. Only works for asset, liability, and equity, not income or expense.</summary>
@@ -549,20 +566,21 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetTable(MethodBase.GetCurrentMethod(),dateAsOf,accountType);
 			}
+			//The retained earnings account is there without an entry of its own too: it holds the result of all earlier years (below).
 			string command="SELECT Description, ";
 			if(accountType==AccountType.Asset) {
-				command+="SUM(ROUND(DebitAmt,3)-ROUND(CreditAmt,3))";
+				command+="IFNULL(SUM(ROUND(DebitAmt,3)-ROUND(CreditAmt,3)),0)";
 			}
 			else {//Liability or equity
-				command+="SUM(ROUND(CreditAmt,3)-ROUND(DebitAmt,3))";
+				command+="IFNULL(SUM(ROUND(CreditAmt,3)-ROUND(DebitAmt,3)),0)";
 			}
 			command+=" AS SumTotal, AcctType, IsRetainedEarnings,Inactive "//Inactive won't show
-				+"FROM account, journalentry "
-				+"WHERE account.AccountNum=journalentry.AccountNum "
-				+"AND DateDisplayed <= "+POut.Date(dateAsOf)+" "
-				+"AND AcctType="+POut.Int((int)accountType)+" "
+				+"FROM account "
+				+"LEFT JOIN journalentry ON journalentry.AccountNum=account.AccountNum AND DateDisplayed <= "+POut.Date(dateAsOf)+" "
+				+"WHERE AcctType="+POut.Int((int)accountType)+" "
+				+"AND (journalentry.JournalEntryNum IS NOT NULL OR IsRetainedEarnings=1) "
 				+"GROUP BY account.AccountNum "
-				+"HAVING (SumTotal<>0 OR Inactive=0) "//either a bal or active
+				+"HAVING (SumTotal<>0 OR Inactive=0 OR IsRetainedEarnings=1) "//either a bal or active
 				+"ORDER BY Description, DateDisplayed ";
 			DataTable table=Db.GetTable(command);
 			if(accountType!=AccountType.Equity){

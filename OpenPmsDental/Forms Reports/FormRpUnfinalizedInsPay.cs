@@ -89,7 +89,7 @@ namespace OpenPmsDental {
 				row=new GridRow();
 				string patName=unfinalCur.PatientCur.GetNameLFnoPref();
 				if(unfinalCur.CountPats > 1) {
-					patName+=" "+Lan.g(this,"(multiple)");
+					patName+=" "+Lan.g(this,"(one of {0} patients)").Replace("{0}",unfinalCur.CountPats.ToString());
 				}
 				string carrierName=unfinalCur.CarrierCur.CarrierName;
 				row.Cells.Add(Lan.g(this,unfinalCur.Type.GetDescription()));

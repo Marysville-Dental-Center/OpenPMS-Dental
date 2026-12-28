@@ -60,7 +60,7 @@ namespace OpenPmsDental {
       }
 			listPayPlanCharges=PayPlanCharges.GetForPayPlans(listPayPlans.Select(x => x.PayPlanNum).ToList()).Where(x => x.ChargeType == PayPlanChargeType.Debit).ToList();
 			listPayPlanClaimProcs=ClaimProcs.GetForPayPlans(listPayPlans.Select(x => x.PayPlanNum).ToList()
-				,new List<ClaimProcStatus>() {ClaimProcStatus.Received,ClaimProcStatus.Supplemental });
+				,new List<ClaimProcStatus>() {ClaimProcStatus.Received,ClaimProcStatus.Supplemental,ClaimProcStatus.CapClaim });
 			listPatients=Patients.GetLimForPats(listPayPlans.Select(x => x.PatNum).ToList());
 			listInsPlans=InsPlans.GetPlans(listPayPlans.Select(x => x.PlanNum).ToList());
 			_listPayPlanExtended=new List<PayPlanExtended>();

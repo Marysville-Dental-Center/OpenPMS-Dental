@@ -214,9 +214,7 @@ namespace OpenPmsDental {
 					}
 					patStat = BuildPatStatList(checkBirthdayActive.Checked);
 					command = SetPatientBaseSelect();
-					command += "WHERE SUBSTRING(Birthdate,6,5) >= '" + dateBirthdayFrom.ToString("MM-dd") + "' "
-                    + "AND SUBSTRING(Birthdate,6,5) <= '" + dateBirthdayTo.ToString("MM-dd") + "' "
-                    + "AND SUBSTRING(Birthdate,1,4) <> '0001' AND " + patStat + " ORDER BY LName,FName";
+					command += "WHERE " + RpBirthday.GetSqlHasBirthday(dateBirthdayFrom,dateBirthdayTo) + " AND " + patStat + " ORDER BY LName,FName";
 					buildLabelTable(command);
 					break;
 				default:
