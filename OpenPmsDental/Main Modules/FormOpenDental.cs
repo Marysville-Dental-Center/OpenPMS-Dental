@@ -3408,6 +3408,10 @@ namespace OpenPmsDental{
 		}
 
 		private void PreprocessForTasks(){
+			if(TaskReads.IsOn()) {//READS-TASKS B2
+				CheckMyTasks();
+				return;
+			}
 			List<Task> listTasksDueReminders;
 			if(_userNumTasks!=Security.CurUser.UserNum //The user has changed since the last signal tick was run (when logoff then logon),
 				|| _listTasksReminders==null || _listTaskNumsNormal==null)//or first time processing signals since the program started.

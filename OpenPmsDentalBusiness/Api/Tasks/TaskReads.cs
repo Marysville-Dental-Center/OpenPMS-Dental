@@ -8,6 +8,7 @@ using System.Globalization;
 using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Text.Json.Nodes;
+using System.Threading;
 using OpenPmsDentalBusiness.Api.Rows;
 
 namespace OpenPmsDentalBusiness.Api.TasksArea {
@@ -22,11 +23,31 @@ namespace OpenPmsDentalBusiness.Api.TasksArea {
 		///<summary>Its list, or one above it, is archived.</summary>
 		public bool IsListArchived { get; }
 
-		public MyTaskInfo(long lastNoteUserNum,bool isListBlocked,bool isBlockedMakingSound,bool isListArchived) {
+		///<summary>Shown as new.</summary>
+		public bool IsNew { get; }
+		///<summary>What it is about, as old as the answer; null for nothing.</summary>
+		public TaskAboutInfo? About { get; }
+
+		public MyTaskInfo(long lastNoteUserNum,bool isListBlocked,bool isBlockedMakingSound,bool isListArchived,bool isNew,TaskAboutInfo? taskAboutInfo) {
 			LastNoteUserNum=lastNoteUserNum;
 			IsListBlocked=isListBlocked;
 			IsBlockedMakingSound=isBlockedMakingSound;
 			IsListArchived=isListArchived;
+			IsNew=isNew;
+			About=taskAboutInfo;
+		}
+	}
+
+	///<summary>An answer of getMyTasks. TaskListNums: the lists that the user follows, with those below them.</summary>
+	public sealed class MyTasksAnswer {
+		public ApiAsOf AsOf { get; }
+		public IReadOnlyList<Task> Tasks { get; }
+		public IReadOnlyCollection<long>? TaskListNums { get; }
+
+		public MyTasksAnswer(ApiAsOf asOf,IReadOnlyList<Task> tasks,IReadOnlyCollection<long>? taskListNums) {
+			AsOf=asOf;
+			Tasks=tasks;
+			TaskListNums=taskListNums;
 		}
 	}
 
@@ -52,16 +73,44 @@ namespace OpenPmsDentalBusiness.Api.TasksArea {
 			return listTasks;
 		}
 
-		private static List<Task> Read(long clinicNum,string taskNums) {
+		///<summary>Whether this build reads the area through the API, answered without the API: for what fills itself, without a person who could be told that the API is away.</summary>
+		public static bool IsOn() {
+			return ApiRouting.FuncIsReadRoutedOverride!=null ? ApiRouting.FuncIsReadRoutedOverride(ApiArea.TasksCommlog) : ApiRouting.AreasReadInThisBuild.Contains(ApiArea.TasksCommlog);
+		}
+
+		///<summary>For MyTasksFollower. Throws ApiException.</summary>
+		public static async System.Threading.Tasks.Task<MyTasksAnswer> ReadMyTasksAsync(MyTasksQuestion myTasksQuestion,CancellationToken cancellationToken) {
 			ApiOperation apiOperation=ApiOperations.GetMyTasks;
-			List<(string,string)> listQuery=new List<(string,string)>();
+			ApiCall apiCall=new ApiCall(apiOperation) {
+				Query=ToQuery(myTasksQuestion.ClinicNum,string.Join(",",(myTasksQuestion.TaskNums??Array.Empty<long>()).Select(ToText))),Timeout=_timeout,
+				IsBackground=myTasksQuestion.IsBackground,CancellationToken=cancellationToken,
+			};
+			ApiResponse<JsonObject> apiResponse=await TaskCalls.GetSession().SendAsync<JsonObject>(apiCall).ConfigureAwait(false);
+			return ReadAnswer(apiResponse.AsOf!.Value,apiResponse.Value!);
+		}
+
+		///<summary>Throws ApiException (invalid_answer) for an answer that cannot be used.</summary>
+		public static MyTasksAnswer ReadAnswer(ApiAsOf asOf,JsonObject jsonObject) {
+			return new MyTasksAnswer(asOf,ReadItems(jsonObject),ApiCovers.ReadList(ApiOperations.GetMyTasks,jsonObject,"TaskListNums"));
+		}
+
+		private static List<KeyValuePair<string,string>> ToQuery(long clinicNum,string taskNums) {
+			List<KeyValuePair<string,string>> listQuery=new List<KeyValuePair<string,string>>();
 			if(taskNums!="") {
-				listQuery.Add(("TaskNums",taskNums));
+				listQuery.Add(KeyValuePair.Create("TaskNums",taskNums));
 			}
 			if(clinicNum!=0 && PrefC.HasClinicsEnabled) {
-				listQuery.Add(("ClinicNum",ToText(clinicNum)));
+				listQuery.Add(KeyValuePair.Create("ClinicNum",ToText(clinicNum)));
 			}
-			JsonObject jsonObject=TaskCalls.Read<JsonObject>(apiOperation,null,_timeout,listQuery.ToArray()).Value!;
+			return listQuery;
+		}
+
+		private static List<Task> Read(long clinicNum,string taskNums) {
+			return ReadItems(TaskCalls.Read<JsonObject>(ApiOperations.GetMyTasks,null,_timeout,ToQuery(clinicNum,taskNums).Select(x => (x.Key,x.Value)).ToArray()).Value!);
+		}
+
+		private static List<Task> ReadItems(JsonObject jsonObject) {
+			ApiOperation apiOperation=ApiOperations.GetMyTasks;
 			if(!(jsonObject["Items"] is JsonArray jsonArray)) {
 				throw ApiRowValues.MakeInvalidAnswer(apiOperation.OperationId,"Items");
 			}
@@ -74,7 +123,8 @@ namespace OpenPmsDentalBusiness.Api.TasksArea {
 				Task task=TaskCalls.ToRow<Task>(jsonObjectTask,apiOperation);
 				task.IsUnread=IsTrue(jsonObjectItem,"IsUnread");
 				long lastNoteUserNum=jsonObjectItem["LastNoteUserNum"] is JsonValue jsonValue && jsonValue.TryGetValue(out long userNum) ? userNum : 0;
-				_conditionalWeakTable.Add(task,new MyTaskInfo(lastNoteUserNum,IsTrue(jsonObjectItem,"IsListBlocked"),isBlockedMakingSound,IsTrue(jsonObjectItem,"IsListArchived")));
+				_conditionalWeakTable.Add(task,new MyTaskInfo(lastNoteUserNum,IsTrue(jsonObjectItem,"IsListBlocked"),isBlockedMakingSound,IsTrue(jsonObjectItem,"IsListArchived"),
+					IsTrue(jsonObjectItem,"IsNew"),TaskAboutInfo.From(new TaskAnswerObject(apiOperation,jsonObjectItem).GetPart<TaskAbout>("About",isRequired:false))));
 				listTasks.Add(task);
 			}
 			return listTasks;

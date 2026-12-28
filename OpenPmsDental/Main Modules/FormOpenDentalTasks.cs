@@ -15,6 +15,10 @@ namespace OpenPmsDental {
 
 		///<summary>On the UI thread, before the sign-in's stream starts.</summary>
 		private void SubscribeTaskEvents(ApiEventStream apiEventStream,long userNum) {
+			if(TaskReads.IsOn()) {//READS-TASKS B2: they follow the stream themselves
+				StartMyTasks(apiEventStream,userNum);
+				return;
+			}
 			if(!TaskCalls.IsOn()) {
 				return;
 			}

@@ -685,6 +685,10 @@ namespace OpenPmsDental {
 
 		///<summary>Begins a thread that handles all tasks from signals. Only call within signal processing.</summary>
 		private void BeginTasksThread(List<Signalod> listSignalTasks,List<long> listEditedTaskNums) {
+			if(TaskReads.IsOn()) {//READS-TASKS B2: the user's tasks come by the events; here only the open windows and lists
+				RefreshOpenTasksOrPopupNewTasks(listSignalTasks,null,null,null);
+				return;
+			}
 			//Do not call IsThreadAlreadyRunning(FormODThreadNames.Tasks) here.
 			//Allow this thread to re-enter in the rare case that a subsequent run is required while the first run is still busy.
 			//We don't want to miss the specific input that belongs to the second run.

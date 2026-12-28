@@ -272,7 +272,7 @@ The service's code; the Chart's progress notes (READS-CHART); the commlog, which
 
 # Part 6. The plan for the build
 
-Tasks, and with them the mailbox of [READS-RECALLS, sections 6 and 7](READS-RECALLS.md#6-a-mailbox): which files, in which order, with which tests. Written by reading this note against the groundwork as built ([G1, G2, G5](READS-G.md), [G3](READS-G3.md), [G4](READS-G4.md)) and the specification of 2026-12-27. Nothing of it is built, run or measured.
+Tasks, and with them the mailbox of [READS-RECALLS, sections 6 and 7](READS-RECALLS.md#6-a-mailbox): which files, in which order, with which tests. Written by reading this note against the groundwork as built ([G1, G2, G5](READS-G.md), [G3](READS-G3.md), [G4](READS-G4.md)) and the specification of 2026-12-27. What is built stands under [6.4](#64-what-is-built); nothing is switched on, and nothing was measured against a service.
 
 ## 6.1 What the groundwork gives, and what this needs of it
 
@@ -329,5 +329,11 @@ The stand-in answers with what a test gives it: new `tests/OpenPmsApiTests/FakeT
 | **Budgets** | rows for "Tasks, a tab or a list", "Edit Task opens", "Search tasks", "A mailbox", "A message": 1 call each; opening a task that is new for the user sends one save more. The times are 140 / 160 ms as in 1.6, a goal; Search has none before a measure | `ReadBudgets.tsv`, `ReadBudgetTests` |
 | **No question to the database** | the guard is on with every table of the area named, and each window is opened, used and closed | `ReadAreaTests` and the tests above |
 | **Both ways alike** | every tab, list and window over the trial's data, for a user with all clinics and one limited to some; each difference is one of TB1 to TB9 or MB1 to MB4, one written under [Published since](#published-since), or a fault. This alone shows that the service's answer is right | the trial (`tests/ApiTrialTests`), when G10 is there and the service answers |
+
+## 6.4 What is built
+
+All of it is switched off (`TaskReads.IsOn`): a practice reads as before.
+
+- **B1** and **B2** as planned. When the API is away while somebody signs in, that session follows no tasks by events: the figure and the pop-ups come as before then.
 
 **While building,** each piece runs `OpenPmsApiTests` for its own classes and `BTASKTests`, which hold the code of today; `ProjectFileTests` for the two lists. The window's look does not change, but for "and 35 more" and the notice that nothing came: these two get pictures.

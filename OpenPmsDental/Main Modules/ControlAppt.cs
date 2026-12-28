@@ -3348,7 +3348,12 @@ namespace OpenPmsDental {
 			}
 			string patientName="";
 			string textAppointment="";
-			if(taskReminder.ObjectType==TaskObjectType.Patient && taskReminder.KeyNum!=0) {
+			MyTaskInfo myTaskInfo=TaskReads.GetInfo(taskReminder);
+			if(myTaskInfo!=null) {//READS-TASKS B2: it came with the task
+				patientName=myTaskInfo.About?.PatientName;
+				textAppointment=myTaskInfo.About?.AppointmentText;
+			}
+			else if(taskReminder.ObjectType==TaskObjectType.Patient && taskReminder.KeyNum!=0) {
 				patientName=Patients.GetPat(taskReminder.KeyNum)?.GetNameLF()??"";
 			}
 			else if(taskReminder.ObjectType==TaskObjectType.Appointment && taskReminder.KeyNum!=0) {

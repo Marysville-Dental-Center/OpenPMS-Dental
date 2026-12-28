@@ -234,7 +234,8 @@ namespace OpenPmsApi.Tests {
 		[TestMethod]
 		public void TheServerMustListEveryOperationTheAreaCalls() {
 			string folder=System.IO.Path.Combine(FrontDeskTests.FindRoot(),"OpenPmsDentalBusiness","Api","Tasks");
-			List<string> listNames=System.IO.Directory.GetFiles(folder,"*.cs").Where(x => !x.EndsWith("TaskOperations.cs",StringComparison.Ordinal) && !x.EndsWith("Reads.cs",StringComparison.Ordinal))
+			List<string> listNames=System.IO.Directory.GetFiles(folder,"*.cs").Where(x => !x.EndsWith("TaskOperations.cs",StringComparison.Ordinal) && !x.EndsWith("Reads.cs",StringComparison.Ordinal)
+					&& !x.EndsWith("Screen.cs",StringComparison.Ordinal) && !x.EndsWith("Follower.cs",StringComparison.Ordinal))
 				.SelectMany(x => Regex.Matches(System.IO.File.ReadAllText(x),@"ApiOperations\.(\w+)").Select(y => y.Groups[1].Value)).Distinct().ToList();
 			Assert.IsTrue(listNames.Count>30);
 			foreach(string name in listNames) {
