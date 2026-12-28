@@ -46,11 +46,11 @@ namespace OpenPmsDental {
 
 		///<summary>Null when the appointment may be saved: it is where the window last knew it, or it no longer exists (the window's own checks
 		///handle that), or the window kept no place (a new appointment). Else the reason the save is refused.</summary>
-		public static string? GetRefusal(long aptNum,ApptPlace? apptPlaceKept,Func<string,string> funcTranslate) {
+		public static string? GetRefusal(long aptNum,ApptPlace? apptPlaceKept,Func<string,string> funcTranslate,Func<long,Appointment?>? funcGetAppointment=null) {
 			if(aptNum==0 || apptPlaceKept==null) {
 				return null;
 			}
-			Appointment? appointment=Appointments.GetOneApt(aptNum);
+			Appointment? appointment=funcGetAppointment==null ? Appointments.GetOneApt(aptNum) : funcGetAppointment(aptNum);
 			if(appointment==null || ApptPlace.Of(appointment).Equals(apptPlaceKept.Value)) {
 				return null;
 			}

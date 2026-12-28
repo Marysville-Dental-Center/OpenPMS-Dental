@@ -121,7 +121,7 @@ namespace OpenPmsDental {
 					x => {
 						formApptEditBeside=x;
 						Routed_PrepareEdit(x,aptNumBeside);
-					});
+					},patNum:patnum);
 				return;
 			}
 			long countWrites=ProgramWrites.Count;

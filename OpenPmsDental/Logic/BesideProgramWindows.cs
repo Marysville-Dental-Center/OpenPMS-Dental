@@ -46,31 +46,33 @@ namespace OpenPmsDental {
 
 		///<summary>FB-2d-3: the appointment beside the program (one window per appointment). Only for an appointment already made: making one keeps
 		///the blocking window. On save, an appointment moved elsewhere since the window opened is refused (ApptEditCheck), the window offering to
-		///open it again. actionClosed runs after it closed, with whether it was saved (the Appointments module and the pinboard refresh).</summary>
+		///open it again. actionClosed runs after it closed, with whether it was saved (the Appointments module and the pinboard refresh).
+		///patNum: whose it is, when the caller shows it: read through the API, nothing is then asked before the window's own question.</summary>
 		public static void ShowApptEdit(PatientWindows patientWindows,Form? formMain,long aptNum,Action<bool> actionClosed,
-			Action<FormApptEdit>? actionPrepare=null)
+			Action<FormApptEdit>? actionPrepare=null,long patNum=0)
 		{
 			if(patientWindows.TryBringForward(KIND_APPOINTMENT,aptNum)) {
 				return;
 			}
-			Appointment? appointment=Appointments.GetOneApt(aptNum);
-			if(appointment==null) {
+			bool isAskedByWindow=patNum>0 && OpenPmsDentalBusiness.Api.ApiRouting.IsReadInThisBuild(OpenPmsDentalBusiness.Api.ApiArea.Appointments);
+			Appointment? appointment=isAskedByWindow ? null : Appointments.GetOneApt(aptNum);
+			if(appointment==null && !isAskedByWindow) {
 				MsgBox.Show(nameof(FormApptEdit),"The appointment has been deleted.");
 				DataConnectionBase.ProgramWrites.Note();//SPEED step 2: another computer's change, met before its signal
 				actionClosed(false);
 				return;
 			}
-			Patient? patient=Patients.GetLim(appointment.PatNum);
+			Patient? patient=appointment==null ? null : Patients.GetLim(appointment.PatNum);
 			FormApptEdit formApptEdit=new FormApptEdit(aptNum,appointmentStored:appointment);
 			actionPrepare?.Invoke(formApptEdit);
-			formApptEdit.ActionReopen=aptNumAgain => ShowApptEdit(patientWindows,formMain,aptNumAgain,actionClosed,actionPrepare);
+			formApptEdit.ActionReopen=aptNumAgain => ShowApptEdit(patientWindows,formMain,aptNumAgain,actionClosed,actionPrepare,patNum);
 			formApptEdit.Shown+=(sender,e) => formApptEdit.WatchUnsavedEdits();
 			formApptEdit.FormClosed+=(sender,e) => actionClosed(formApptEdit.DialogResult==DialogResult.OK);
-			PatientWindowOfForm.Show(patientWindows,formMain,new PatientWindowOfForm(formApptEdit,appointment.PatNum,KIND_APPOINTMENT,aptNum,
+			PatientWindowOfForm.Show(patientWindows,formMain,new PatientWindowOfForm(formApptEdit,appointment?.PatNum??patNum,KIND_APPOINTMENT,aptNum,
 				Lan.g(nameof(FormApptEdit),"the appointment"),patient?.GetNameLF()??"",
 				formApptEdit.HasUnsavedChanges,
 				formApptEdit.SaveAndCloseBeside,
-				formApptEdit.Close),
+				formApptEdit.Close) { FuncGetPatientName=isAskedByWindow ? formApptEdit.GetPatientName : (Func<string>?)null },
 				isClosedOnDialogResult:true,isPatientInTitle:true);//its title names the patient, the date and the operatory
 		}
 

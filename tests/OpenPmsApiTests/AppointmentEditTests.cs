@@ -1,0 +1,593 @@
+// READS-APPT (docs/port-notes/READS-APPT.md, part 5): Edit Appointment, read once from a scratch database and once from the stand-in of the API: the same window; what it asks; what it shows before the answer and
+// without one; a save's answer beside what is typed; and the faults that were fixed with it. Synthetic data only.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Data;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Text.Json.Nodes;
+using System.Threading;
+using System.Windows.Forms;
+using BPROCTests;
+using DataConnectionBase;
+using CodeBase;
+using GroupNoteTests;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using OpenPmsDental;
+using OpenPmsDental.UI;
+using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.AppointmentsArea;
+using OpenPmsDentalBusiness.Api.Rows;
+using ClaimProc=OpenPmsDentalBusiness.ClaimProc;
+using Crud=OpenPmsDentalBusiness.Crud;
+using EmailMessage=OpenPmsDentalBusiness.EmailMessage;
+
+namespace OpenPmsApi.Tests {
+	///<summary>The window's answer, made of the rows that the test holds.</summary>
+	internal sealed class EditPractice:ScreenPractice {
+		private const string PATH="/api/v1/appointments/";
+		///<summary>AptNum (0 for a new one) and the filters.</summary>
+		public Func<long,Dictionary<string,string>,JsonObject?> FuncMake=(aptNum,dictQuery) => null;
+
+		public EditPractice(FakeApiServer fakeApiServer):base(fakeApiServer) {
+		}
+
+		protected override bool IsOfScreen(string path) {
+			return path.StartsWith(PATH) && (path.EndsWith("/Edit") || path==PATH+"NewEdit");
+		}
+
+		protected override JsonObject? Make(string path,Dictionary<string,string> dictQuery,JsonObject? jsonObjectSaved) {
+			long aptNum=path=="" ? long.Parse(dictQuery.GetValueOrDefault("AptNum","0")) : path==PATH+"NewEdit" ? 0 : long.Parse(path.Substring(PATH.Length).Split('/')[0]);
+			return FuncMake(aptNum,dictQuery);
+		}
+	}
+
+	[TestClass]
+	public class AppointmentEditTests {
+		private const string CODE="T0121";
+		private const string FIELD="Sample shade";
+		private const BindingFlags FLAGS=BindingFlags.Instance|BindingFlags.NonPublic|BindingFlags.Public;
+		private static readonly string _dbName=ScratchDb.NewName();
+		private static readonly DateTime _dateTimeAppt=DateTime.Today.AddDays(20).AddHours(9);
+		private static string? _skipReason;
+		private static string _folderTemp="";
+		private static long _provNum;
+		private static Patient _patient=null!;
+		private static Appointment _appointment=null!;
+		private static Appointment _appointmentOther=null!;
+		private static InsPlan _insPlan=null!;
+		private static Laboratory _laboratory=null!;
+		private static LabCase _labCase=null!;
+		private static readonly Dictionary<string,Procedure> _dictProcs=new Dictionary<string,Procedure>();
+		private static readonly Dictionary<string,Commlog> _dictCommlogs=new Dictionary<string,Commlog>();
+		private static EmailMessage _emailMessage=null!;
+		private static List<ApptField> _listApptFields=new List<ApptField>();
+
+		#region The practice
+		private static Procedure AddProc(string name,double fee,Action<Procedure> action) {
+			Procedure procedure=new Procedure { PatNum=_patient.PatNum,ProcStatus=ProcStat.TP,CodeNum=ProcedureCodes.GetProcCode(CODE).CodeNum,ProcDate=DateTime.Today,DateTP=DateTime.Today,ProvNum=_provNum,ProcFee=fee,
+				DiscountPlanAmt=-1 };
+			action(procedure);
+			long procNum=Crud.ProcedureCrud.Insert(procedure);
+			return _dictProcs[name]=Crud.ProcedureCrud.SelectOne(procNum);
+		}
+
+		private static Appointment AddAppt(DateTime dateTime,Action<Appointment> action) {
+			Appointment appointment=new Appointment { PatNum=_patient.PatNum,AptStatus=ApptStatus.Scheduled,AptDateTime=dateTime,ProvNum=_provNum,Pattern="//XXXXXX//",PatternSecondary="",ProcDescript="Sample",ProcsColored="",
+				Note="",ProvBarText="",Confirmed=Defs.GetDefsForCategory(DefCat.ApptConfirmed,true)[0].DefNum };
+			action(appointment);
+			return Crud.AppointmentCrud.SelectOne(Crud.AppointmentCrud.Insert(appointment));
+		}
+
+		private static void AddCommlog(string note,DateTime dateTime) {
+			Commlog commlog=new Commlog { PatNum=_patient.PatNum,CommDateTime=dateTime,Note=note,CommType=Defs.GetDefsForCategory(DefCat.CommLogTypes,true)[0].DefNum };
+			commlog.CommlogNum=Crud.CommlogCrud.Insert(commlog);
+			_dictCommlogs[note]=commlog;
+		}
+
+		[ClassInitialize]
+		public static void ClassInitialize(TestContext testContext) {
+			_skipReason=ScratchDb.GetSkipReason();
+			if(_skipReason!=null) {
+				return;
+			}
+			if(!Prefs.DictIsNull()) {
+				Prefs.ClearCache();//the tests without a database may have filled it with a few values
+			}
+			_folderTemp=Directory.CreateTempSubdirectory("OpmsApptEdit").FullName;
+			LocalWindowSizes.PathOverride=Path.Combine(_folderTemp,"WindowSizes.txt");//not this computer's own
+			ScratchDb.Create(_dbName);
+			Prefs.UpdateBoolNoCache(PrefName.EasyNoClinics,true);
+			Prefs.UpdateBoolNoCache(PrefName.EasyHideDentalSchools,true);
+			Cache.Refresh(InvalidType.AllLocal);
+			_provNum=Crud.ProviderCrud.Insert(new Provider { Abbr="DocE",LName="Sample",FName="Dana" });
+			Crud.ProcedureCodeCrud.Insert(new ProcedureCode { ProcCode=CODE,Descript="Sample exam",AbbrDesc="Exam",ProcCat=Defs.GetDefsForCategory(DefCat.ProcCodeCats,true)[0].DefNum });
+			Crud.ApptFieldDefCrud.Insert(new ApptFieldDef { FieldName=FIELD,PickList="" });
+			_laboratory=new Laboratory { Description="Sample Lab",Phone="555-0150" };
+			_laboratory.LaboratoryNum=Crud.LaboratoryCrud.Insert(_laboratory);
+			Cache.Refresh(InvalidType.AllLocal);
+			_patient=new Patient { LName="Sampleton",FName="Dora",PatStatus=PatientStatus.Patient,PriProv=_provNum,Birthdate=new DateTime(1985,6,7),HmPhone="555-0111",WkPhone="555-0112",WirelessPhone="555-0113",
+				Email="dora@example.com",AddrNote="Ring twice",CreditType="A",BillingType=Defs.GetDefsForCategory(DefCat.BillingTypes,true)[0].DefNum,EstBalance=12.5,BalTotal=40.25 };
+			_patient.PatNum=Crud.PatientCrud.Insert(_patient);
+			_patient.Guarantor=_patient.PatNum;
+			Crud.PatientCrud.Update(_patient);
+			_patient=Patients.GetPat(_patient.PatNum);
+			Carrier carrier=new Carrier { CarrierName="Sample Carrier" };
+			carrier.CarrierNum=Crud.CarrierCrud.Insert(carrier);
+			_insPlan=new InsPlan { CarrierNum=carrier.CarrierNum,PlanType="" };
+			_insPlan.PlanNum=Crud.InsPlanCrud.Insert(_insPlan);
+			long insSubNum=Crud.InsSubCrud.Insert(new InsSub { PlanNum=_insPlan.PlanNum,Subscriber=_patient.PatNum,SubscriberID="S1" });
+			Crud.PatPlanCrud.Insert(new PatPlan { PatNum=_patient.PatNum,InsSubNum=insSubNum,Ordinal=1 });
+			Cache.Refresh(InvalidType.AllLocal);
+			_appointment=AddAppt(_dateTimeAppt,x => { x.Note="Call before";x.DateTimeAskedToArrive=_dateTimeAppt.AddMinutes(-10); });
+			_appointmentOther=AddAppt(_dateTimeAppt.AddDays(7),x => x.ProcDescript="Other");
+			AddProc("Attached",100,x => { x.AptNum=_appointment.AptNum;x.Discount=20; });
+			AddProc("Free",50,x => x.ToothNum="3");
+			AddProc("Elsewhere",70,x => x.AptNum=_appointmentOther.AptNum);
+			Crud.ClaimProcCrud.Insert(new ClaimProc { ProcNum=_dictProcs["Attached"].ProcNum,PatNum=_patient.PatNum,PlanNum=_insPlan.PlanNum,InsSubNum=insSubNum,ProvNum=_provNum,Status=ClaimProcStatus.Estimate,InsEstTotal=30,
+				InsEstTotalOverride=-1,WriteOffEst=-1,WriteOffEstOverride=-1,ProcDate=DateTime.Today,DateCP=DateTime.Today });
+			DateTime date=DateTime.Today.AddDays(-4);
+			AddCommlog("In the afternoon",date.AddHours(14));//entered first
+			AddCommlog("In the morning",date.AddHours(9));
+			AddCommlog("Long ago",date.AddDays(-300));
+			_emailMessage=new EmailMessage { PatNum=_patient.PatNum,AptNum=_appointment.AptNum,MsgDateTime=date.AddHours(11),Subject="At eleven",BodyText="" };
+			_emailMessage.EmailMessageNum=Crud.EmailMessageCrud.Insert(_emailMessage);
+			foreach(string value in new[] { "A2","B1" }) {//two computers wrote it
+				ApptField apptField=new ApptField { AptNum=_appointment.AptNum,FieldName=FIELD,FieldValue=value };
+				apptField.ApptFieldNum=Crud.ApptFieldCrud.Insert(apptField);
+				_listApptFields.Add(apptField);
+			}
+			_labCase=new LabCase { PatNum=_patient.PatNum,LaboratoryNum=_laboratory.LaboratoryNum,ProvNum=_provNum,AptNum=_appointment.AptNum,Instructions="Shade A2",InvoiceNum="",DateTimeSent=DateTime.Today.AddHours(8) };
+			_labCase.LabCaseNum=Crud.LabCaseCrud.Insert(_labCase);
+		}
+
+		[ClassCleanup]
+		public static void ClassCleanup() {
+			if(_skipReason==null) {
+				ScratchDb.Drop(_dbName);
+				LocalWindowSizes.PathOverride=null;
+				Directory.Delete(_folderTemp,recursive:true);
+			}
+			Prefs.ClearCache();//the other tests of this assembly have no database
+			Security.CurUser=null;
+		}
+
+		[TestInitialize]
+		public void TestInitialize() {
+			if(_skipReason!=null) {
+				Assert.Inconclusive(_skipReason);
+			}
+		}
+		#endregion The practice
+
+		#region The answer
+		private static JsonObject MakeProcedure(Procedure procedure,decimal portion) {
+			JsonObject jsonObject=ApiRowValues.ToJson(ApiRowTables.Get<Procedure>(),procedure);
+			jsonObject["IsNoteSigned"]=false;
+			jsonObject["Note"]="";
+			jsonObject["NoteUserNum"]=null;
+			jsonObject["PatientPortion"]=portion;
+			return jsonObject;
+		}
+
+		private static JsonObject MakeComm(string note) {
+			return ScreenPractice.ToNode(new AppointmentEditComm { CommlogNum=_dictCommlogs[note].CommlogNum,CommType=_dictCommlogs[note].CommType,CommSource=_dictCommlogs[note].CommSource.ToString(),
+				DateTime=new DateTimeOffset(_dictCommlogs[note].CommDateTime),Text=note });
+		}
+
+		///<summary>By number, as the API lists them: neither in the grid's order nor by time.</summary>
+		private static JsonObject MakeWindow(Appointment? appointment) {
+			JsonObject jsonObject=new JsonObject();
+			if(appointment!=null) {
+				JsonObject jsonObjectAppointment=ApiRowValues.ToJson(ApiRowTables.Get<Appointment>(),appointment);
+				jsonObjectAppointment["ETag"]="\"a"+appointment.AptNum+"\"";
+				jsonObject["Appointment"]=jsonObjectAppointment;
+				jsonObject["LabCases"]=ScreenPractice.ToArray(new[] { ScreenPractice.ToNode(new AppointmentEditWindowLabCasesItem { LabCaseNum=_labCase.LabCaseNum,LaboratoryNum=_labCase.LaboratoryNum,
+					Laboratory=_laboratory.Description,Instructions=_labCase.Instructions,ProvNum=_labCase.ProvNum,DateTimeSent=new DateTimeOffset(_labCase.DateTimeSent) }) });
+			}
+			jsonObject["Procedures"]=ScreenPractice.ToArray(new[] { MakeProcedure(_dictProcs["Attached"],50),MakeProcedure(_dictProcs["Free"],50),MakeProcedure(_dictProcs["Elsewhere"],70) });
+			jsonObject["OtherAppointments"]=ScreenPractice.ToArray(new[] { appointment==null ? _appointment : null,_appointmentOther }.Where(x => x!=null).Select(x => ScreenPractice.ToNode(
+				new AppointmentEditWindowOtherAppointmentsItem { AptNum=x!.AptNum,AptDateTime=new DateTimeOffset(x.AptDateTime),AptStatus=x.AptStatus.ToString(),ProcDescript=x.ProcDescript,ProcedureCount=1 })));
+			jsonObject["ApptFields"]=ScreenPractice.ToArray(new[] { ScreenPractice.ToNode(new AppointmentEditWindowApptFieldsItem { FieldName=FIELD,ApptFieldNum=appointment==null ? (long?)null : _listApptFields[0].ApptFieldNum,
+				FieldValue=appointment==null ? "" : _listApptFields[0].FieldValue }) });
+			List<JsonObject> listComms=new List<JsonObject> { MakeComm("Long ago"),MakeComm("In the morning"),MakeComm("In the afternoon") };
+			if(appointment!=null) {
+				listComms.Insert(2,ScreenPractice.ToNode(new AppointmentEditComm { EmailMessageNum=_emailMessage.EmailMessageNum,DateTime=new DateTimeOffset(_emailMessage.MsgDateTime),Text=_emailMessage.Subject }));
+			}
+			jsonObject["Comms"]=ScreenPractice.ToArray(listComms);
+			jsonObject["HasMoreComms"]=false;
+			jsonObject["Balances"]=new JsonObject { ["EstBalance"]=12.5m,["FamilyBalance"]=40.25m };
+			jsonObject["PatientPortion"]=appointment==null ? 0m : 50m;
+			jsonObject["IsHL7MessageSent"]=false;
+			jsonObject["PatInsPlan1"]=new JsonObject { ["PlanNum"]=_insPlan.PlanNum,["CarrierName"]="Sample Carrier" };
+			jsonObject["PatInsPlan2"]=null;
+			jsonObject["HasInvalidPatPlans"]=false;
+			jsonObject["InvalidPatPlans"]=new JsonArray();
+			jsonObject["Covers"]=new JsonObject { ["PatNums"]=AppointmentCalls.ToArray(new List<long> { _patient.PatNum }) };
+			jsonObject["Patient"]=ScreenPractice.ToNode(new AppointmentEditPatient { PatNum=_patient.PatNum,Guarantor=_patient.Guarantor,LName=_patient.LName,FName=_patient.FName,MiddleI=_patient.MiddleI,
+				Preferred=_patient.Preferred,Birthdate=DateOnly.FromDateTime(_patient.Birthdate),AgeYears=Patients.DateToAge(_patient.Birthdate),HmPhone=_patient.HmPhone,WkPhone=_patient.WkPhone,WirelessPhone=_patient.WirelessPhone,
+				TxtMsgOk=_patient.TxtMsgOk.ToString(),Email=_patient.Email,CreditType=_patient.CreditType,BillingType=_patient.BillingType,AddrNote=_patient.AddrNote,PriProv=_patient.PriProv,
+				PatStatus=_patient.PatStatus.ToString(),Position=_patient.Position.ToString(),Gender=_patient.Gender.ToString() });
+			return jsonObject;
+		}
+		#endregion The answer
+
+		#region The rig
+		///<summary>The program with one of the two ways to read.</summary>
+		private sealed class Rig:IDisposable {
+			public readonly AppointmentsApiKit? Kit;
+			public readonly EditPractice Practice=null!;
+			private readonly ApiEventStream? _apiEventStream;
+
+			public Rig(bool isApi) {
+				ScratchDb.Connect(_dbName);
+				if(isApi) {
+					Kit=new AppointmentsApiKit();
+					Practice=new EditPractice(Kit.Server) { FuncMake=(aptNum,dictQuery) => aptNum==0 ? MakeWindow(null) : aptNum==_appointment.AptNum ? MakeWindow(_appointment) : null };
+					_apiEventStream=new ApiEventStream((x,y) => throw new InvalidOperationException(),TimeProvider.System,isPosition:true,_ => { });
+					_apiEventStream.History.NotePosition(new ApiEventPosition("s1",Practice.Num,DateTimeOffset.Now),out _);
+					ApiScreenSurroundings.FuncGetStreamOverride=_ => System.Threading.Tasks.Task.FromResult(_apiEventStream);
+					PracticeClock.FuncGetPracticeTimeOverride=() => new ApiPracticeTime(TimeZoneInfo.Local,true);
+					ApiRouting.FuncIsReadRoutedOverride=x => x==ApiArea.Appointments;
+				}
+				Security.CurUser=Userods.GetFirstOrDefault(x => !x.IsHidden);
+			}
+
+			public void Happens(string type,long key) {
+				ApiEvent apiEvent=new ApiEvent { EventNum=Practice.Change(),Type=type,PatNum=_patient.PatNum,Key=key };
+				if(_apiEventStream!.History.Add(apiEvent,out _)) {
+					WindowRig.Get<List<IApiEventFollower>>(_apiEventStream,"_listFollowers").ToList().ForEach(x => x.Hear(new ApiEventNews(ApiEventNewsKind.Event,apiEvent,"s1")));
+				}
+			}
+
+			///<summary>Method, operation's path and filters of what was sent, and forgets them.</summary>
+			public string TakeAsked() {
+				string asked=string.Join("\n",Kit!.Server.GetRequests().Select(x => (x.Method=="GET" ? "" : x.Method+" ")+Uri.UnescapeDataString(x.PathAndQuery).Substring("/api/v1".Length)));
+				Kit.Server.ClearRequests();
+				return asked;
+			}
+
+			public void Dispose() {
+				ApiScreenSurroundings.FuncGetStreamOverride=null;
+				PracticeClock.FuncGetPracticeTimeOverride=null;
+				ApiRouting.FuncIsReadRoutedOverride=null;
+				_apiEventStream?.Dispose();
+				Kit?.Dispose();
+			}
+		}
+
+		private static void WaitUntil(Func<bool> func,string what) {
+			DateTime dateTimeEnd=DateTime.Now.AddSeconds(30);
+			while(!func()) {
+				Assert.IsTrue(DateTime.Now<dateTimeEnd,"Did not happen: "+what);
+				Application.DoEvents();
+				Thread.Sleep(5);
+			}
+		}
+
+		private static void Pump(int ms=300) {
+			DateTime dateTimeEnd=DateTime.Now.AddMilliseconds(ms);
+			while(DateTime.Now<dateTimeEnd) {
+				Application.DoEvents();
+				Thread.Sleep(5);
+			}
+		}
+
+		private static string PathOfWindow => "/appointments/"+_appointment.AptNum+"/Edit?Parts=Comms,LabCases,Balances,EstPatientPortion";
+
+		private static FormApptEdit MakeNew() {
+			return new FormApptEdit(0,_patient.PatNum,true,_patient,dateTNew:_dateTimeAppt.AddDays(1),opNumNew:0) { IsNew=true };
+		}
+
+		///<summary>Opens the window without showing it. isFilledAwaited: until the answer is in it. Returns the message boxes that came.</summary>
+		private static List<string> InWindow(Func<FormApptEdit> funcMake,Action<FormApptEdit> action,bool isFilledAwaited=true) {
+			return WindowRig.Run(() => {
+				using FormApptEdit form=funcMake();
+				Assert.AreNotEqual(IntPtr.Zero,form.Handle);
+				WindowRig.Call(form,"FormApptEdit_Load");
+				if(isFilledAwaited && ApiRouting.IsReadInThisBuild(ApiArea.Appointments)) {
+					WaitUntil(() => IsFilled(form),"the window");
+				}
+				action(form);
+			});
+		}
+
+		private static bool IsFilled(FormApptEdit form) {
+			return WindowRig.Get<bool>(form,"_isFilled");
+		}
+
+		private static List<string> GetRows(FormApptEdit form,string name) {
+			return WindowRig.Get<GridOD>(form,name).ListGridRows.Select(x => string.Join("|",x.Cells.Select(y => y.Text))).ToList();
+		}
+
+		private static string GetPortion(FormApptEdit form) {
+			return GetRows(form,"gridPatient").Single(x => x.StartsWith("Est. Patient Portion|")).Split('|')[1];
+		}
+
+		///<summary>Every control's text, whether it can be used and is wanted, and the rows and the selection of every grid.</summary>
+		private static List<string> Describe(FormApptEdit form) {
+			List<string> listLines=new List<string> { "title="+form.Text };
+			void Add(Control control) {
+				if(control is ScreenNoticePanel) {
+					return;
+				}
+				if(control.Name!="") {
+					listLines.Add(control.Name+"="+control.Text+(control.Enabled ? "" : " (disabled)"));
+				}
+				if(control is GridOD grid) {
+					listLines.AddRange(grid.ListGridRows.Select((x,i) => control.Name+"["+i+"]"+(grid.SelectedIndices.Contains(i) ? "*" : "")+"="+string.Join("|",x.Cells.Select(y => y.Text))));
+				}
+				if(control is OpenPmsDental.UI.ComboBox comboBox) {
+					listLines.Add(control.Name+".SelectedIndex="+comboBox.SelectedIndex);
+				}
+				foreach(Control controlChild in control.Controls) {
+					Add(controlChild);
+				}
+			}
+			foreach(Control control in form.Controls) {
+				Add(control);
+			}
+			listLines.Add("pattern="+WindowRig.Get<Appointment>(form,"_appointment").Pattern);
+			return listLines;
+		}
+
+		private static void Close(FormApptEdit form) {
+			WindowRig.CallWith(form,"FormApptEdit_FormClosing",new FormClosingEventArgs(CloseReason.UserClosing,false));
+		}
+		#endregion The rig
+
+		#region The same in both ways to read
+		private static void AssertSame(Func<FormApptEdit> funcMake,string askedExpected) {
+			List<string>[] arrayLines=new List<string>[2];
+			for(int i=0;i<2;i++) {
+				using Rig rig=new Rig(isApi:i==1);
+				InWindow(funcMake,form => {
+					Pump();
+					arrayLines[i]=Describe(form);
+					if(i==1) {
+						Assert.AreEqual(askedExpected,rig.TakeAsked());
+					}
+				});
+			}
+			List<string> listOnlyDb=arrayLines[0].Except(arrayLines[1]).ToList();
+			List<string> listOnlyApi=arrayLines[1].Except(arrayLines[0]).ToList();
+			Assert.AreEqual("",string.Join("\n",listOnlyDb.Select(x => "database: "+x).Concat(listOnlyApi.Select(x => "API: "+x))));
+			Assert.IsTrue(arrayLines[0].Any(x => x.StartsWith("gridProc[")));
+		}
+
+		[TestMethod]
+		public void AnAppointment_IsTheSameWindow_InOneCall() {
+			AssertSame(() => new FormApptEdit(_appointment.AptNum),PathOfWindow);
+		}
+
+		[TestMethod]
+		public void ANewAppointment_IsTheSameWindow_InOneCall() {
+			AssertSame(MakeNew,"/appointments/NewEdit?PatNum="+_patient.PatNum+"&AptStatus=Scheduled&AptDate="+_dateTimeAppt.AddDays(1).ToString("yyyy-MM-dd")+"&Parts=Comms,Balances,EstPatientPortion");
+		}
+		#endregion The same in both ways to read
+
+		#region Before the answer, and without one
+		[TestMethod]
+		public void UntilTheAnswerIsThere_NothingCanBeSaved_AndClosingAsksNothing() {
+			using Rig rig=new Rig(isApi:true);
+			using ManualResetEventSlim holdReads=new ManualResetEventSlim();
+			rig.Practice.HoldReads=holdReads;
+			InWindow(() => new FormApptEdit(_appointment.AptNum),form => {
+				WaitUntil(() => rig.Practice.IsReading,"the question");
+				Assert.IsFalse(IsFilled(form));
+				Assert.IsFalse(WindowRig.Get<Control>(form,"butSave").Enabled);
+				Assert.AreEqual(0,GetRows(form,"gridProc").Count);
+				Close(form);
+				holdReads.Set();
+				Pump();
+				Assert.AreEqual(PathOfWindow,rig.TakeAsked());
+			},isFilledAwaited:false);
+		}
+
+		[TestMethod]
+		public void WithoutAnAnswer_TheWindowSaysWhy_AndFillsByItself() {
+			using Rig rig=new Rig(isApi:true);
+			rig.Practice.IsDown=true;
+			InWindow(() => new FormApptEdit(_appointment.AptNum),form => {
+				Control controlParent=WindowRig.Get<Control>(form,"butSave").Parent!;
+				WaitUntil(() => controlParent.Controls.OfType<ScreenNoticePanel>().Single().Text.Contains("The appointment cannot be shown now."),"the reason");
+				Assert.IsFalse(WindowRig.Get<Control>(form,"butSave").Enabled);
+				rig.Practice.IsDown=false;
+				WaitUntil(() => IsFilled(form),"the window by itself");
+				Assert.IsTrue(WindowRig.Get<Control>(form,"butSave").Enabled);
+				Assert.AreEqual(3,GetRows(form,"gridProc").Count);
+			},isFilledAwaited:false);
+		}
+
+		[TestMethod]
+		public void AnAppointmentThatIsGone_IsSaid_AndTheWindowCloses() {
+			using Rig rig=new Rig(isApi:true);
+			List<string> listMessages=InWindow(() => new FormApptEdit(_appointmentOther.AptNum),form => {
+				WaitUntil(() => form.DialogResult==DialogResult.Cancel,"the end of the window");
+				Assert.IsFalse(IsFilled(form));
+			},isFilledAwaited:false);
+			StringAssert.Contains(listMessages.Single(),"Appointment no longer exists.");
+		}
+		#endregion Before the answer, and without one
+
+		#region An open window
+		private static void DeleteInWindow(FormApptEdit form,string name) {
+			List<Procedure> listProcedures=WindowRig.Get<List<Procedure>>(form,"_listProceduresForAppointment").FindAll(x => x.ProcNum==_dictProcs[name].ProcNum);
+			Assert.AreEqual(1,listProcedures.Count);
+			typeof(FormApptEdit).GetMethod("Routed_DeleteProcs",FLAGS)!.Invoke(form,new object[] { listProcedures,false });
+		}
+
+		///<summary>One call: the save's answer has the window. What is typed and what is ticked stay.</summary>
+		[TestMethod]
+		public void ASaveInTheWindow_BringsItAnew_BesideWhatIsTyped() {
+			using Rig rig=new Rig(isApi:true);
+			bool isDeleted=false;
+			rig.Practice.FuncMake=(aptNum,dictQuery) => {
+				JsonObject jsonObject=MakeWindow(_appointment);
+				if(isDeleted) {
+					JsonArray jsonArray=jsonObject["Procedures"]!.AsArray();
+					jsonArray.RemoveAt(1);
+					jsonArray[0]!["PatientPortion"]=45m;//only the answer can know
+				}
+				return jsonObject;
+			};
+			foreach(Procedure procedure in _dictProcs.Values) {
+				rig.Kit!.Api.Documents[ProceduresApiKit.PathOf(procedure.ProcNum)]=ApiRowValues.ToJson(ApiRowTables.Get<Procedure>(),procedure);
+			}
+			rig.Kit!.Api.Serve(ApiOperations.DeleteProcedures,call => {
+				isDeleted=true;
+				rig.Practice.Change();
+				return new JsonObject { ["Deleted"]=AppointmentsApiKit.Nums(_dictProcs["Free"].ProcNum),["Skipped"]=new JsonArray(),["AptNumsDeleted"]=new JsonArray() };
+			});
+			InWindow(() => new FormApptEdit(_appointment.AptNum),form => {
+				Pump();
+				rig.TakeAsked();
+				Control controlNote=WindowRig.Get<Control>(form,"textNote");
+				controlNote.Text="Typed meanwhile";
+				DeleteInWindow(form,"Free");
+				Assert.AreEqual(2,GetRows(form,"gridProc").Count,"at once");
+				WaitUntil(() => GetPortion(form)=="45.00","the answer's amount");
+				Assert.AreEqual("Typed meanwhile",controlNote.Text);
+				Assert.AreEqual(1,WindowRig.Get<GridOD>(form,"gridProc").SelectedIndices.Length);
+				Pump();
+				string asked=rig.TakeAsked();
+				StringAssert.StartsWith(asked,"POST ");
+				Assert.IsFalse(asked.Contains('\n'),asked);
+			});
+		}
+
+		///<summary>Somebody else's change moves nothing in an open window. Save asks where the appointment stands only when something was told.</summary>
+		[TestMethod]
+		public void AChangeElsewhere_LeavesTheWindow_AndIsLookedAtBeforeTheSave() {
+			using Rig rig=new Rig(isApi:true);
+			List<string> listMessages=InWindow(() => new FormApptEdit(_appointment.AptNum),form => {
+				bool IsPlaceUnchanged() => (bool)typeof(FormApptEdit).GetMethod("BesideProgram_IsPlaceUnchangedElsewhere",FLAGS)!.Invoke(form,null)!;
+				Pump();
+				List<string> listLines=Describe(form);
+				rig.TakeAsked();
+				Assert.IsTrue(IsPlaceUnchanged());
+				Assert.AreEqual("",rig.TakeAsked());
+				rig.Happens("appointment.updated",_appointment.AptNum);
+				WaitUntil(() => WindowRig.Get<bool>(form,"_isChangedElsewhere"),"the news");
+				Pump();
+				CollectionAssert.AreEqual(listLines,Describe(form));
+				Assert.AreEqual("",rig.TakeAsked());
+				string path=AppointmentsApiKit.PathOf(_appointment.AptNum);
+				rig.Kit!.Api.Documents[path]=ApiRowValues.ToJson(ApiRowTables.Get<Appointment>(),_appointment);
+				Assert.IsTrue(IsPlaceUnchanged(),"another change than of its place");
+				Assert.AreEqual(path,rig.TakeAsked());
+				Appointment appointmentMoved=_appointment.Copy();
+				appointmentMoved.AptDateTime=_appointment.AptDateTime.AddHours(2);
+				rig.Kit.Api.Documents[path]=ApiRowValues.ToJson(ApiRowTables.Get<Appointment>(),appointmentMoved);
+				Assert.IsFalse(IsPlaceUnchanged());
+			});
+			Assert.AreEqual(1,listMessages.Count,string.Join("\n",listMessages));
+		}
+
+		[TestMethod]
+		public void ClosedWithoutSaving_NothingIsAsked() {
+			using Rig rig=new Rig(isApi:true);
+			InWindow(() => new FormApptEdit(_appointment.AptNum),form => {
+				Pump();
+				rig.TakeAsked();
+				Close(form);
+				Pump();
+				Assert.AreEqual("",rig.TakeAsked());
+			});
+		}
+
+		///<summary>The answer has the newest; the others come a moment later, each once.</summary>
+		[TestMethod]
+		public void OlderCommunications_FollowInTheBackground() {
+			using Rig rig=new Rig(isApi:true);
+			rig.Practice.FuncMake=(aptNum,dictQuery) => {
+				JsonObject jsonObject=MakeWindow(_appointment);
+				jsonObject["Comms"]!.AsArray().RemoveAt(0);//Long ago
+				jsonObject["HasMoreComms"]=true;
+				return jsonObject;
+			};
+			rig.Kit!.Api.Documents["/commlogs"]=new JsonObject { ["Items"]=ScreenPractice.ToArray(_dictCommlogs.Values.Select(x => ApiRowValues.ToJson(ApiRowTables.Get<Commlog>(),x))),["Next"]=null };
+			InWindow(() => new FormApptEdit(_appointment.AptNum),form => {
+				WaitUntil(() => GetRows(form,"gridComm").Count==4,"the older ones");
+				Assert.IsTrue(GetRows(form,"gridComm").Any(x => x.Contains("Long ago")));
+			});
+		}
+
+		///<summary>A user who may not see it: the answer does not have it. The age is there, and nothing pretends that there is no birth date.</summary>
+		[TestMethod]
+		public void ABirthDateThatIsLeftOut_IsDrawnMasked() {
+			using Rig rig=new Rig(isApi:true);
+			rig.Practice.FuncMake=(aptNum,dictQuery) => {
+				JsonObject jsonObject=MakeWindow(_appointment);
+				jsonObject["Patient"]!.AsObject().Remove("Birthdate");
+				return jsonObject;
+			};
+			InWindow(() => new FormApptEdit(_appointment.AptNum),form => {
+				Assert.AreEqual("Birthdate|"+Patients.GetBirthdateMask(),GetRows(form,"gridPatient").Single(x => x.StartsWith("Birthdate|")));
+				Assert.IsFalse(Describe(form).Any(x => x.Contains("1985")));
+			});
+		}
+		#endregion An open window
+
+		#region Faults, in the database's way to read
+		///<summary>B1: at opening by the schedule's rule (100, less 20 of discount, less 30 of insurance), after a click by another, without the discount.</summary>
+		[TestMethod]
+		public void EstPatientPortion_HasOneRule_AtOpeningAndAfterAClick() {
+			using Rig rig=new Rig(isApi:false);
+			InWindow(() => new FormApptEdit(_appointment.AptNum),form => {
+				Assert.AreEqual("50.00",GetPortion(form));
+				WindowRig.Call(form,"CalcEstPatientPortion");
+				Assert.AreEqual("50.00",GetPortion(form));
+				WindowRig.Get<GridOD>(form,"gridProc").SetAll(true);
+				WindowRig.Call(form,"CalcEstPatientPortion");
+				Assert.AreEqual("170.00",GetPortion(form));
+			});
+		}
+
+		///<summary>B2.</summary>
+		[TestMethod]
+		public void ACustomFieldWithTwoValues_HasTheFirst() {
+			using Rig rig=new Rig(isApi:false);
+			DataTable table=Appointments.GetApptFields(_appointment.AptNum);
+			DataRow dataRow=table.Rows.Cast<DataRow>().Single(x => x["FieldName"].ToString()==FIELD);
+			Assert.AreEqual("A2",dataRow["FieldValue"].ToString());
+			Assert.AreEqual(_listApptFields[0].ApptFieldNum.ToString(),dataRow["ApptFieldNum"].ToString());
+		}
+
+		///<summary>B3: sorted by the day alone, the e-mail stood after both log entries.</summary>
+		[TestMethod]
+		public void CommunicationsOfOneDay_AreInTheOrderOfTheirTime() {
+			using Rig rig=new Rig(isApi:false);
+			DataTable table=Appointments.GetCommTable(_patient.PatNum.ToString(),_appointment.AptNum);
+			CollectionAssert.AreEqual(new[] { "Long ago","In the morning","At eleven","In the afternoon" },table.Rows.Cast<DataRow>().Select(x => x["Note"].ToString()+x["Subject"]).ToArray());
+		}
+
+		///<summary>D2 and D3: the plans are read before the history and the check that need them, so that none is read alone.</summary>
+		[TestMethod]
+		public void Opening_ReadsNoPlanAlone() {
+			using Rig rig=new Rig(isApi:false);
+			HashSet<DbQueryObj> hashSetQueries=new HashSet<DbQueryObj>();//the monitor fires at the start and the end, with the same object
+			ODEventHandler odEventHandler=e => {
+				if(e.Tag is DbQueryObj dbQueryObj && dbQueryObj.Command!=null && dbQueryObj.Command.Contains("FROM insplan WHERE plannum = '")) {
+					lock(hashSetQueries) {
+						hashSetQueries.Add(dbQueryObj);
+					}
+				}
+			};
+			InWindow(() => {
+				QueryMonitor.Monitor.IsMonitoring=true;
+				QueryMonitor.Monitor.Fired+=odEventHandler;
+				return new FormApptEdit(_appointment.AptNum);
+			},form => {
+				QueryMonitor.Monitor.Fired-=odEventHandler;
+				QueryMonitor.Monitor.IsMonitoring=false;
+			});
+			Assert.AreEqual(0,hashSetQueries.Count,string.Join("\n",hashSetQueries.Select(x => x.Command)));
+		}
+		#endregion Faults, in the database's way to read
+	}
+}

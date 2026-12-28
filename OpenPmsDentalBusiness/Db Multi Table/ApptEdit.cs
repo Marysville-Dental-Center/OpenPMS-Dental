@@ -19,22 +19,35 @@ namespace OpenPmsDentalBusiness {
 			LoadData loadData=new LoadData();
 			loadData.ListProceduresForAppointment=Procedures.GetProcsForApptEdit(appointment);
 			loadData.ListAppointments=Appointments.GetAppointmentsForProcs(loadData.ListProceduresForAppointment);
-			loadData.Family=Patients.GetFamily(appointment.PatNum);
-			loadData.ListPatPlans=PatPlans.Refresh(appointment.PatNum);
-			loadData.ListInsSubs=InsSubs.RefreshForFam(loadData.Family);
-			loadData.ListBenefits=Benefits.Refresh(loadData.ListPatPlans,loadData.ListInsSubs);
-			loadData.ListClaimProcHists=ClaimProcs.GetHistList(appointment.PatNum,loadData.ListBenefits,loadData.ListPatPlans,loadData.ListInsPlans,DateTime.Today,loadData.ListInsSubs);
-			loadData.ListInsPlans=InsPlans.RefreshForSubList(loadData.ListInsSubs);
+			FillCoverage(loadData,appointment.PatNum);
 			loadData.TableApppointmentFields=Appointments.GetApptFields(appointment.AptNum);
 			loadData.TableComms=Appointments.GetCommTable(appointment.PatNum.ToString(),appointment.AptNum);
 			loadData.ListLabCases=LabCases.GetForApt(appointment);
 			loadData.TablePatients=Appointments.GetPatTable(appointment.PatNum.ToString(),appointment);
-			loadData.ListClaimProcs=ClaimProcs.RefreshForProcs(loadData.ListProceduresForAppointment.Select(x => x.ProcNum).ToList());
-			loadData.ListAdjustments=Adjustments.GetForProcs(loadData.ListProceduresForAppointment.Select(x => x.ProcNum).ToList());
+			loadData.ListProcPortions=Appointments.GetPatientPortions(appointment.PatNum,loadData.ListProceduresForAppointment.Select(x => x.ProcNum).ToList());
 			if(!PrefC.GetBool(PrefName.EasyHideDentalSchools)) {
 				loadData.ListReqStudents=ReqStudents.GetForAppt(appointment.AptNum);
 			}
 			return loadData;
+		}
+
+		///<summary>READS-APPT: only what is needed to add a procedure to an appointment, or to open one: the family, the coverage and its history. For a window that has the rest from the OpenPMS API.</summary>
+		public static LoadData GetCoverage(long patNum) {
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				return Meth.GetObject<LoadData>(MethodBase.GetCurrentMethod(),patNum);
+			}
+			LoadData loadData=new LoadData();
+			FillCoverage(loadData,patNum);
+			return loadData;
+		}
+
+		private static void FillCoverage(LoadData loadData,long patNum) {
+			loadData.Family=Patients.GetFamily(patNum);
+			loadData.ListPatPlans=PatPlans.Refresh(patNum);
+			loadData.ListInsSubs=InsSubs.RefreshForFam(loadData.Family);
+			loadData.ListBenefits=Benefits.Refresh(loadData.ListPatPlans,loadData.ListInsSubs);
+			loadData.ListInsPlans=InsPlans.RefreshForSubList(loadData.ListInsSubs);//before the history, which else asks for each plan alone
+			loadData.ListClaimProcHists=ClaimProcs.GetHistList(patNum,loadData.ListBenefits,loadData.ListPatPlans,loadData.ListInsPlans,DateTime.Today,loadData.ListInsSubs);
 		}
 
 		///<summary>Returns a list of selected procedures from the QuickAdd list that are being added to the appointment.</summary>
@@ -125,8 +138,8 @@ namespace OpenPmsDentalBusiness {
 			[XmlIgnore]
 			public DataTable TablePatients;
 			public List<ReqStudent> ListReqStudents;
-			public List<ClaimProc> ListClaimProcs;
-			public List<Adjustment> ListAdjustments;
+			///<summary>READS-APPT: what the patient is expected to pay for each of the procedures alone.</summary>
+			public List<Appointments.ProcPortion> ListProcPortions;
 
 
 			[XmlElement(nameof(TableApppointmentFields))]

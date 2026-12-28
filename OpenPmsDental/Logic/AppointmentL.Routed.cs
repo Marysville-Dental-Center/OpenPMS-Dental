@@ -123,7 +123,7 @@ namespace OpenPmsDental {
 
 		///<summary>Edit Appointment on what TryStoreDraft left.</summary>
 		public static FormApptEdit MakeEditOfNew(Appointment appointment,Patient patient,List<long>? listProcNumsPreSelected=null) {
-			return appointment.AptNum>0 ? new FormApptEdit(appointment.AptNum,listProcNumsPreSelected:listProcNumsPreSelected)
+			return appointment.AptNum>0 ? new FormApptEdit(appointment.AptNum,listProcNumsPreSelected:listProcNumsPreSelected,appointmentStored:ApiRouting.IsReadInThisBuild(ApiArea.Appointments) ? appointment : null)//closed before its answer, the window takes the draft back
 				: new FormApptEdit(0,patient:patient,listProcNumsPreSelected:listProcNumsPreSelected,appointmentNew:appointment);
 		}
 		#endregion New appointments

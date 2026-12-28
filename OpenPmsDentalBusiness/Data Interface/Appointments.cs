@@ -29,27 +29,19 @@ namespace OpenPmsDentalBusiness{
 		#endregion Prompt constant strings
 
 		#region Get Methods
+		///<summary>The communications of a patient, and the e-mails of the appointment: by date and time, at the same time log entries before e-mails, then by number.</summary>
 		public static DataTable GetCommTable(string patNum,long aptNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetTable(MethodBase.GetCurrentMethod(),patNum,aptNum);
 			}
-			DataTable table=new DataTable("Comm");
+			DataTable table=MakeCommTable();
 			DataRow dataRow;
-			//columns that start with lowercase are altered for display rather than being raw data.
-			table.Columns.Add("commDateTime",typeof(DateTime));
-			table.Columns.Add("CommlogNum");
-			table.Columns.Add("CommSource");
-			table.Columns.Add("CommType");
-			table.Columns.Add("EmailMessageNum");
-			table.Columns.Add("Subject");
-			table.Columns.Add("Note");
-			table.Columns.Add("EmailMessageHideIn");
 			string command="SELECT * FROM commlog WHERE PatNum="+patNum//+" AND IsStatementSent=0 "//don't include StatementSent
-				+" ORDER BY CommDateTime";
+				+" ORDER BY CommDateTime,CommlogNum";
 			DataTable tableRawComm=Db.GetTable(command);
 			for(int i=0;i<tableRawComm.Rows.Count;i++) {
 				dataRow=table.NewRow();
-				dataRow["commDateTime"]=PIn.DateT(tableRawComm.Rows[i]["commDateTime"].ToString()).ToShortDateString();
+				dataRow["commDateTime"]=PIn.DateT(tableRawComm.Rows[i]["commDateTime"].ToString());//READS-APPT: with its time, by which two entries of one day are put in order
 				dataRow["CommlogNum"]=tableRawComm.Rows[i]["CommlogNum"].ToString();
 				dataRow["CommSource"]=tableRawComm.Rows[i]["CommSource"].ToString();
 				dataRow["CommType"]=tableRawComm.Rows[i]["CommType"].ToString();
@@ -59,8 +51,7 @@ namespace OpenPmsDentalBusiness{
 				table.Rows.Add(dataRow);
 			}
 			if(aptNum==0) {
-				table.DefaultView.Sort="commDateTime";
-				return table.DefaultView.ToTable();
+				return table;
 			}
 			command=@"SELECT emailmessage.MsgDateTime,emailmessage.Subject,emailmessage.EmailMessageNum,emailmessage.HideIn
 				FROM emailmessage
@@ -70,7 +61,7 @@ namespace OpenPmsDentalBusiness{
 			tableRawComm=Db.GetTable(command);
 			for(int i=0;i<tableRawComm.Rows.Count;i++) {
 				dataRow=table.NewRow();
-				dataRow["commDateTime"]=PIn.DateT(tableRawComm.Rows[i]["MsgDateTime"].ToString()).ToShortDateString();
+				dataRow["commDateTime"]=PIn.DateT(tableRawComm.Rows[i]["MsgDateTime"].ToString());
 				dataRow["EmailMessageNum"]=tableRawComm.Rows[i]["EmailMessageNum"].ToString();
 				dataRow["CommlogNum"]=0;
 				dataRow["CommSource"]="";
@@ -78,8 +69,35 @@ namespace OpenPmsDentalBusiness{
 				dataRow["EmailMessageHideIn"]=tableRawComm.Rows[i]["HideIn"].ToString();
 				table.Rows.Add(dataRow);
 			}
-			table.DefaultView.Sort="commDateTime";
-			return table.DefaultView.ToTable();
+			return SortCommTable(table);
+		}
+
+		///<summary>The columns of GetCommTable.</summary>
+		internal static DataTable MakeCommTable() {
+			Meth.NoCheckMiddleTierRole();
+			DataTable table=new DataTable("Comm");
+			//columns that start with lowercase are altered for display rather than being raw data.
+			table.Columns.Add("commDateTime",typeof(DateTime));
+			table.Columns.Add("CommlogNum");
+			table.Columns.Add("CommSource");
+			table.Columns.Add("CommType");
+			table.Columns.Add("EmailMessageNum");
+			table.Columns.Add("Subject");
+			table.Columns.Add("Note");
+			table.Columns.Add("EmailMessageHideIn");
+			return table;
+		}
+
+		///<summary>By date and time, at the same time log entries before e-mails, then by number.</summary>
+		internal static DataTable SortCommTable(DataTable table) {
+			Meth.NoCheckMiddleTierRole();
+			DataTable tableSorted=table.Clone();
+			IEnumerable<DataRow> enumerableRows=table.Rows.Cast<DataRow>().OrderBy(x => (DateTime)x["commDateTime"]).ThenBy(x => PIn.Long(x["EmailMessageNum"].ToString()))
+				.ThenBy(x => PIn.Long(x["CommlogNum"].ToString()));
+			foreach(DataRow dataRow in enumerableRows) {
+				tableSorted.ImportRow(dataRow);
+			}
+			return tableSorted;
 		}
 
 		public static DataTable GetMiscTable(string aptNum,bool isPlanned) {
@@ -1395,11 +1413,12 @@ namespace OpenPmsDentalBusiness{
 					+"AND fielddeflink.FieldDefType="+POut.Int((int)FieldDefTypes.Appointment)+" "
 					+"AND fielddeflink.FieldLocation="+POut.Int((int)FieldLocations.AppointmentEdit)+" "
 				+"LEFT JOIN ("
-					+"SELECT apptfield.ApptFieldNum,apptfield.FieldName,apptfield.FieldValue "
+					+"SELECT MIN(apptfield.ApptFieldNum) ApptFieldNum,apptfield.FieldName "//READS-APPT: of two values of one field the first
 					+"FROM apptfield "
 					+"WHERE AptNum = "+POut.Long(aptNum)+" "
 					+"GROUP BY apptfield.FieldName "
-				+") appointmentfield ON apptfielddef.FieldName=appointmentfield.FieldName "
+				+") firstfield ON apptfielddef.FieldName=firstfield.FieldName "
+				+"LEFT JOIN apptfield appointmentfield ON appointmentfield.ApptFieldNum=firstfield.ApptFieldNum "
 				+"WHERE fielddeflink.FieldDefLinkNum IS NULL "
 				+"ORDER BY apptfielddef.ItemOrder";
 			DataConnection dcon=new DataConnection();
@@ -1503,95 +1522,99 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetTable(MethodBase.GetCurrentMethod(),patNum,appt);
 			}
+			string command="SELECT * FROM patient WHERE PatNum="+patNum;
+			DataTable tablePatRaw=Db.GetTable(command);
+			command="SELECT BalTotal,InsEst FROM patient WHERE PatNum="+POut.String(tablePatRaw.Rows[0]["Guarantor"].ToString())+"";
+			DataTable familyBalance=Db.GetTable(command);
+			double balance=PIn.Double(familyBalance.Rows[0]["BalTotal"].ToString())
+				-PIn.Double(familyBalance.Rows[0]["InsEst"].ToString());
+			return MakePatTable(Crud.PatientCrud.TableToList(tablePatRaw)[0],balance,GetEstPatientPortion(appt));
+		}
+
+		///<summary>What Edit Appointment shows of a patient, one row for each value. patient: the columns named here are enough.</summary>
+		internal static DataTable MakePatTable(Patient patient,double balanceFamily,decimal patientPortion) {
+			Meth.NoCheckMiddleTierRole();
 			DataTable table=new DataTable("Patient");
 			//columns that start with lowercase are altered for display rather than being raw data.
 			table.Columns.Add("field");
 			table.Columns.Add("value");
-			string command="SELECT * FROM patient WHERE PatNum="+patNum;
-			DataTable tablePatRaw=Db.GetTable(command);
 			DataRow dataRow;
 			//Patient Name--------------------------------------------------------------------------
 			dataRow=table.NewRow();
 			dataRow["field"]=Lans.g("FormApptEdit","Name");
-			dataRow["value"]=PatientLogic.GetNameLF(tablePatRaw.Rows[0]["LName"].ToString(),tablePatRaw.Rows[0]["FName"].ToString(),
-				tablePatRaw.Rows[0]["Preferred"].ToString(),tablePatRaw.Rows[0]["MiddleI"].ToString());
+			dataRow["value"]=PatientLogic.GetNameLF(patient.LName,patient.FName,patient.Preferred,patient.MiddleI);
 			table.Rows.Add(dataRow);
 			//Patient First Name--------------------------------------------------------------------
 			dataRow=table.NewRow();
 			dataRow["field"]=Lans.g("FormApptEdit","First Name");
-			dataRow["value"]=tablePatRaw.Rows[0]["FName"];
+			dataRow["value"]=patient.FName;
 			table.Rows.Add(dataRow);
 			//Patient Last name---------------------------------------------------------------------
 			dataRow=table.NewRow();
 			dataRow["field"]=Lans.g("FormApptEdit","Last Name");
-			dataRow["value"]=tablePatRaw.Rows[0]["LName"];
+			dataRow["value"]=patient.LName;
 			table.Rows.Add(dataRow);
 			//Patient middle initial----------------------------------------------------------------
 			dataRow=table.NewRow();
 			dataRow["field"]=Lans.g("FormApptEdit","Middle Initial");
-			dataRow["value"]=tablePatRaw.Rows[0]["MiddleI"];
+			dataRow["value"]=patient.MiddleI;
 			table.Rows.Add(dataRow);
 			//Patient birthdate----------------------------------------------------------------
 			dataRow=table.NewRow();
 			dataRow["field"]=Lans.g("FormApptEdit","Birthdate");
-			dataRow["value"]=PIn.Date(tablePatRaw.Rows[0]["Birthdate"].ToString()).ToShortDateString();
+			dataRow["value"]=patient.Birthdate.ToShortDateString();
 			table.Rows.Add(dataRow);
 			//Patient home phone--------------------------------------------------------------------
 			dataRow=table.NewRow();
 			dataRow["field"]=Lans.g("FormApptEdit","Home Phone");
-			dataRow["value"]=tablePatRaw.Rows[0]["HmPhone"];
+			dataRow["value"]=patient.HmPhone;
 			table.Rows.Add(dataRow);
 			//Patient work phone--------------------------------------------------------------------
 			dataRow=table.NewRow();
 			dataRow["field"]=Lans.g("FormApptEdit","Work Phone");
-			dataRow["value"]=tablePatRaw.Rows[0]["WkPhone"];
+			dataRow["value"]=patient.WkPhone;
 			table.Rows.Add(dataRow);
 			//Patient wireless phone----------------------------------------------------------------
 			dataRow=table.NewRow();
 			dataRow["field"]=Lans.g("FormApptEdit","Wireless Phone");
-			dataRow["value"]=tablePatRaw.Rows[0]["WirelessPhone"];
+			dataRow["value"]=patient.WirelessPhone;
 			table.Rows.Add(dataRow);
 			//Patient credit type-------------------------------------------------------------------
 			dataRow=table.NewRow();
 			dataRow["field"]=Lans.g("FormApptEdit","Credit Type");
-			dataRow["value"]=tablePatRaw.Rows[0]["CreditType"];
+			dataRow["value"]=patient.CreditType;
 			table.Rows.Add(dataRow);
 			//Patient billing type------------------------------------------------------------------
 			dataRow=table.NewRow();
 			dataRow["field"]=Lans.g("FormApptEdit","Billing Type");
-			dataRow["value"]=Defs.GetName(DefCat.BillingTypes,PIn.Long(tablePatRaw.Rows[0]["BillingType"].ToString()));
+			dataRow["value"]=Defs.GetName(DefCat.BillingTypes,patient.BillingType);
 			table.Rows.Add(dataRow);
 			//Patient total balance-----------------------------------------------------------------
 			dataRow=table.NewRow();
 			dataRow["field"]=Lans.g("FormApptEdit","Total Balance");
-			double totalBalance=PIn.Double(tablePatRaw.Rows[0]["EstBalance"].ToString());
-			dataRow["value"]=totalBalance.ToStringNetFx("F");
+			dataRow["value"]=patient.EstBalance.ToStringNetFx("F");
 			table.Rows.Add(dataRow);
 			//Patient address and phone notes-------------------------------------------------------
 			dataRow=table.NewRow();
 			dataRow["field"]=Lans.g("FormApptEdit","Address and Phone Notes");
-			dataRow["value"]=tablePatRaw.Rows[0]["AddrNote"];
+			dataRow["value"]=patient.AddrNote;
 			table.Rows.Add(dataRow);
 			//Patient family balance----------------------------------------------------------------
-			command="SELECT BalTotal,InsEst FROM patient WHERE PatNum="+POut.String(tablePatRaw.Rows[0]["Guarantor"].ToString())+"";
-			DataTable familyBalance=Db.GetTable(command);
 			dataRow=table.NewRow();
 			dataRow["field"]=Lans.g("FormApptEdit","Family Balance");
-			double balance=PIn.Double(familyBalance.Rows[0]["BalTotal"].ToString())
-				-PIn.Double(familyBalance.Rows[0]["InsEst"].ToString());
-			dataRow["value"]=balance.ToStringNetFx("F");
+			dataRow["value"]=balanceFamily.ToStringNetFx("F");
 			table.Rows.Add(dataRow);
 			//Site----------------------------------------------------------------------------------
 			if(!PrefC.GetBool(PrefName.EasyHidePublicHealth)){
 				dataRow=table.NewRow();
 				dataRow["field"]=Lans.g("FormApptEdit","Site");
-				dataRow["value"]=Sites.GetDescription(PIn.Long(tablePatRaw.Rows[0]["SiteNum"].ToString()));
+				dataRow["value"]=Sites.GetDescription(patient.SiteNum);
 				table.Rows.Add(dataRow);
 			}
 			//Estimated Patient Portion-------------------------------------------------------------
 			dataRow=table.NewRow();
 			dataRow["field"]=Lans.g("FormApptEdit","Est. Patient Portion");
-			dataRow["value"]=GetEstPatientPortion(appt).ToString("F");
+			dataRow["value"]=patientPortion.ToString("F");
 			table.Rows.Add(dataRow);
 			return table;
 		}
@@ -1624,9 +1647,46 @@ namespace OpenPmsDentalBusiness{
 				.GetPatientPortion();
 		}
 
+		///<summary>READS-APPT: what the patient is expected to pay for each of these procedures of one patient alone, by the rule of GetEstPatientPortion and not cut off at 0: for some of them on one
+		///appointment it is their sum, and 0 for a sum below that. In Canada the lab fees of a procedure count with it, and a lab procedure by itself has 0.</summary>
+		public static List<ProcPortion> GetPatientPortions(long patNum,List<long> listProcNums) {
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				return Meth.GetObject<List<ProcPortion>>(MethodBase.GetCurrentMethod(),patNum,listProcNums);
+			}
+			if(listProcNums.Count==0) {
+				return new List<ProcPortion>();
+			}
+			DataConnection dcon=new DataConnection();
+			string command="SELECT COUNT(*) FROM discountplansub INNER JOIN discountplan ON discountplan.DiscountPlanNum=discountplansub.DiscountPlanNum WHERE discountplansub.PatNum="+POut.Long(patNum);
+			bool hasDiscountPlan=PIn.Long(dcon.GetCount(command))>0;
+			(DataTable tableRawProc,DataTable tableRawProcLab)=GetRawProcs(dcon,"procedurelog.ProcNum IN("+string.Join(",",listProcNums.Select(x => POut.Long(x)))+")");
+			List<Adjustment> listAdjustments=tableRawProc.Rows.Count==0 ? new List<Adjustment>()
+				: Crud.AdjustmentCrud.SelectMany("SELECT * FROM adjustment WHERE ProcNum IN("+GetProcNums(tableRawProc,tableRawProcLab)+")");
+			List<ProcPortion> listProcPortions=new List<ProcPortion>();
+			foreach(DataRow dataRow in tableRawProc.Rows) {
+				ApptAmounts apptAmounts=new ApptAmounts();
+				AddAmounts(apptAmounts,dataRow,tableRawProcLab,listAdjustments,hasDiscountPlan);
+				listProcPortions.Add(new ProcPortion { ProcNum=PIn.Long(dataRow["ProcNum"].ToString()),Amount=apptAmounts.GetPortionUncut() });
+			}
+			return listProcPortions;
+		}
+
+		///<summary>What the patient is expected to pay for one procedure alone; it can be below 0.</summary>
+		[Serializable]
+		public class ProcPortion {
+			public long ProcNum;
+			public decimal Amount;
+		}
+
 		///<summary>What the amounts of these appointments are worked out from (GetAmounts): their procedures with the insurance's share, and in Canada the lab fees of those
 		///procedures (else, or without procedures, null).</summary>
 		private static (DataTable tableRawProc,DataTable tableRawProcLab) GetRawProcs(DataConnection dcon,List<long> listAptNums,bool isPlanned) {
+			string column=isPlanned ? "PlannedAptNum" : "AptNum";
+			return GetRawProcs(dcon,column+"!=0 AND "+column+" IN("+string.Join(",",listAptNums.Select(x => POut.Long(x)))+")");//this was far too slow:SELECT a.AptNum FROM appointment a WHERE 
+		}
+
+		///<summary>whichProcs: SQL that says which procedures.</summary>
+		private static (DataTable tableRawProc,DataTable tableRawProcLab) GetRawProcs(DataConnection dcon,string whichProcs) {
 			//QUERY 2: tableRawProc: joins procedurelog, claimproc=========================================================================================================
 			string command="SELECT AptNum,PlannedAptNum,"
 				+"ProcFee*(UnitQty+BaseUnits) ProcFee,procedurelog.CodeNum,procedurelog.ClinicNum,procedurelog.ProvNum,"
@@ -1649,19 +1709,12 @@ namespace OpenPmsDentalBusiness{
 				+"FROM procedurelog "
 				+"LEFT JOIN claimproc ON claimproc.ProcNum=procedurelog.ProcNum "
 				+"AND claimproc.Status NOT IN ("+(int)ClaimProcStatus.CapClaim +","+POut.Int((int)ClaimProcStatus.Preauth)+") "
-				+"WHERE ProcNumLab=0 AND ";
-			if(isPlanned) {
-				command+="PlannedAptNum!=0 AND PlannedAptNum ";
-			} 
-			else {
-				command+="AptNum!=0 AND AptNum ";
-			}
-			command+="IN("+string.Join(",",listAptNums.Select(x => POut.Long(x)));//this was far too slow:SELECT a.AptNum FROM appointment a WHERE ";
+				+"WHERE ProcNumLab=0 AND "+whichProcs;
 			if(DataConnection.DBtype==DatabaseType.MySql) {
-				command+=") GROUP BY procedurelog.ProcNum";
+				command+=" GROUP BY procedurelog.ProcNum";
 			}
 			else {//Oracle
-				command+=") GROUP BY procedurelog.ProcNum,AptNum,PlannedAptNum,ProcFee";
+				command+=" GROUP BY procedurelog.ProcNum,AptNum,PlannedAptNum,ProcFee";
 			}
 			DataTable tableRawProc=dcon.GetTable(command);
 			DataTable tableRawProcLab=null;
@@ -1721,7 +1774,11 @@ namespace OpenPmsDentalBusiness{
 			public decimal ProcDiscount;
 
 			public decimal GetPatientPortion() {
-				return Math.Max(Production-WriteoffPPO+Adjustments-Insurance-DiscountPlan-ProcDiscount,0);
+				return Math.Max(GetPortionUncut(),0);
+			}
+
+			public decimal GetPortionUncut() {
+				return Production-WriteoffPPO+Adjustments-Insurance-DiscountPlan-ProcDiscount;
 			}
 		}
 
@@ -1730,46 +1787,51 @@ namespace OpenPmsDentalBusiness{
 			ApptAmounts apptAmounts=new ApptAmounts();
 			if(tableRawProc!=null) {
 				for(int p = 0;p<tableRawProc.Rows.Count;p++) {
-					ProcStat procStat=PIn.Enum<ProcStat>(PIn.Int(tableRawProc.Rows[p]["ProcStatus"].ToString()));
 					if(isPlanned && aptNum!=tableRawProc.Rows[p]["PlannedAptNum"].ToString()) {
 						continue;
 					}
 					else if(!isPlanned && aptNum!=tableRawProc.Rows[p]["AptNum"].ToString()) {
 						continue;
 					}
-					//We only want to include C, TP, and TPi procedures in the production calculation.
-					if(!procStat.In(ProcStat.C,ProcStat.TP,ProcStat.TPi)) {
-						continue;
-					}
-					decimal procFee=PIn.Decimal(tableRawProc.Rows[p]["ProcFee"].ToString());
-					apptAmounts.Production+=procFee;
-					apptAmounts.Production-=PIn.Decimal(tableRawProc.Rows[p]["writeoffCap"].ToString());
-					//WriteOffEst -1 and WriteOffEstOverride -1 already excluded
-					//production-=
-					apptAmounts.WriteoffPPO+=PIn.Decimal(tableRawProc.Rows[p]["writeoffPPO"].ToString());//frequently zero
-					apptAmounts.Insurance+=PIn.Decimal(tableRawProc.Rows[p]["insAmt"].ToString());
-					apptAmounts.Adjustments+=listAdjustments.Where(x => x.ProcNum==PIn.Long(tableRawProc.Rows[p]["ProcNum"].ToString())).Sum(x => (decimal)x.AdjAmt);
-					if(tableRawProcLab!=null) { //Will be null if not Canada.
-						for(int a = 0;a<tableRawProcLab.Rows.Count;a++) {
-							if(tableRawProcLab.Rows[a]["ProcNumLab"].ToString()==tableRawProc.Rows[p]["ProcNum"].ToString()) {
-								apptAmounts.Production+=PIn.Decimal(tableRawProcLab.Rows[a]["ProcFee"].ToString());
-								apptAmounts.Production-=PIn.Decimal(tableRawProcLab.Rows[a]["writeoffCap"].ToString());
-								apptAmounts.WriteoffPPO+=PIn.Decimal(tableRawProcLab.Rows[a]["writeoffPPO"].ToString());//frequently zero
-								apptAmounts.Insurance+=PIn.Decimal(tableRawProcLab.Rows[a]["insAmt"].ToString());
-								apptAmounts.Adjustments+=listAdjustments.Where(x => x.ProcNum==PIn.Long(tableRawProcLab.Rows[a]["ProcNum"].ToString())).Sum(x => (decimal)x.AdjAmt);
-							}
-						}
-					}
-					if(procStat!=ProcStat.C) {
-						apptAmounts.ProcDiscount+=PIn.Decimal(tableRawProc.Rows[p]["Discount"].ToString());//procedurelog.Discount
-						decimal procDiscountPlanAmount=PIn.Decimal(tableRawProc.Rows[p]["DiscountPlanAmt"].ToString());//procedurelog.DiscountPlanAmt
-						if(hasDiscountPlan && CompareDecimal.IsGreaterThanOrEqualToZero(procDiscountPlanAmount)) {
-							apptAmounts.DiscountPlan+=procDiscountPlanAmount;
-						}
-					}
+					AddAmounts(apptAmounts,tableRawProc.Rows[p],tableRawProcLab,listAdjustments,hasDiscountPlan);
 				}
 			}
 			return apptAmounts;
+		}
+
+		///<summary>Adds one procedure of GetRawProcs, with its lab fees, to the amounts of its appointment.</summary>
+		private static void AddAmounts(ApptAmounts apptAmounts,DataRow dataRowProc,DataTable tableRawProcLab,List<Adjustment> listAdjustments,bool hasDiscountPlan) {
+			ProcStat procStat=PIn.Enum<ProcStat>(PIn.Int(dataRowProc["ProcStatus"].ToString()));
+			//We only want to include C, TP, and TPi procedures in the production calculation.
+			if(!procStat.In(ProcStat.C,ProcStat.TP,ProcStat.TPi)) {
+				return;
+			}
+			decimal procFee=PIn.Decimal(dataRowProc["ProcFee"].ToString());
+			apptAmounts.Production+=procFee;
+			apptAmounts.Production-=PIn.Decimal(dataRowProc["writeoffCap"].ToString());
+			//WriteOffEst -1 and WriteOffEstOverride -1 already excluded
+			//production-=
+			apptAmounts.WriteoffPPO+=PIn.Decimal(dataRowProc["writeoffPPO"].ToString());//frequently zero
+			apptAmounts.Insurance+=PIn.Decimal(dataRowProc["insAmt"].ToString());
+			apptAmounts.Adjustments+=listAdjustments.Where(x => x.ProcNum==PIn.Long(dataRowProc["ProcNum"].ToString())).Sum(x => (decimal)x.AdjAmt);
+			if(tableRawProcLab!=null) { //Will be null if not Canada.
+				for(int a = 0;a<tableRawProcLab.Rows.Count;a++) {
+					if(tableRawProcLab.Rows[a]["ProcNumLab"].ToString()==dataRowProc["ProcNum"].ToString()) {
+						apptAmounts.Production+=PIn.Decimal(tableRawProcLab.Rows[a]["ProcFee"].ToString());
+						apptAmounts.Production-=PIn.Decimal(tableRawProcLab.Rows[a]["writeoffCap"].ToString());
+						apptAmounts.WriteoffPPO+=PIn.Decimal(tableRawProcLab.Rows[a]["writeoffPPO"].ToString());//frequently zero
+						apptAmounts.Insurance+=PIn.Decimal(tableRawProcLab.Rows[a]["insAmt"].ToString());
+						apptAmounts.Adjustments+=listAdjustments.Where(x => x.ProcNum==PIn.Long(tableRawProcLab.Rows[a]["ProcNum"].ToString())).Sum(x => (decimal)x.AdjAmt);
+					}
+				}
+			}
+			if(procStat!=ProcStat.C) {
+				apptAmounts.ProcDiscount+=PIn.Decimal(dataRowProc["Discount"].ToString());//procedurelog.Discount
+				decimal procDiscountPlanAmount=PIn.Decimal(dataRowProc["DiscountPlanAmt"].ToString());//procedurelog.DiscountPlanAmt
+				if(hasDiscountPlan && CompareDecimal.IsGreaterThanOrEqualToZero(procDiscountPlanAmount)) {
+					apptAmounts.DiscountPlan+=procDiscountPlanAmount;
+				}
+			}
 		}
 
 		public static DataTable GetProcTable(string strPatNum,string strAptNum,string strApptStatus,string strAptDateTime) {

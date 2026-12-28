@@ -219,7 +219,7 @@ namespace OpenPmsApi.Tests {
 		[TestMethod]
 		public void Wiring_EditAppointment() {
 			string sourceAppt=ClaimsReviewFailureTests.ReadSource("OpenPmsDental","Forms","FormApptEdit.cs");
-			StringAssert.Contains(ClaimsReviewFailureTests.MethodBody(sourceAppt,"private void FormApptEdit_Load("),"PayerHistory_Load();");
+			StringAssert.Contains(ClaimsReviewFailureTests.MethodBody(sourceAppt,"private bool Fill("),"PayerHistory_Load();");
 			string source=ClaimsReviewFailureTests.ReadSource("OpenPmsDental","Forms","FormApptEdit.PayerHistory.cs");
 			string load=ClaimsReviewFailureTests.MethodBody(source,"private void PayerHistory_Load(");
 			StringAssert.Contains(load,"PayerHistoryClient.IsServedKept()","hidden without the capability");

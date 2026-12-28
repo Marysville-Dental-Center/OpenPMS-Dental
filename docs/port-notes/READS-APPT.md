@@ -6,7 +6,7 @@ Two screens of [reading through the OpenPMS API](../specs/api-reads.md) (RD-3), 
 **In short, as compared** ([what is published since](#published-since)). **Edit Appointment had no operation.** `getAppointmentPeriod` with `PinnedAptNums` answered a part of it (the appointment, its lab cases, fields, codes, amounts and the patient's facts for the schedule), but not the procedures,
 the communications, the balances or the requirements. The service had to add **one GET for the window** (A). With it the window opens with 1 call, and its OK needs none before and none after the save.
 
-Lab Cases and the calendar of Schedule were compared later: [part 3](#part-3-lab-cases-and-the-calendar-of-schedule). How the lists are built is [part 4](#part-4-how-the-lists-are-built).
+Lab Cases and the calendar of Schedule were compared later: [part 3](#part-3-lab-cases-and-the-calendar-of-schedule). How the lists are built is [part 4](#part-4-how-the-lists-are-built), how Edit Appointment is built [part 5](#part-5-how-edit-appointment-is-built).
 
 FAE is `Forms/FormApptEdit.cs`, AE `Db Multi Table/ApptEdit.cs`, AP `Data Interface/Appointments.cs`.
 
@@ -170,6 +170,8 @@ Predetermination states, payer history, scheduling releases, the visit summary a
 - The window opens at once with its frame and Save grey, and fills when the answer is there ([5.3](../specs/api-reads.md)). The schedule already has the appointment, the patient's name, codes and lab cases: they can be drawn before the answer, never saved from.
 
 ## D. Our faults, which go with the move
+
+All are fixed now, in both ways to read ([V](#v-faults-of-edit-appointment-fixed-in-both-ways-to-read)).
 
 1. B1, B2 and B3 above.
 2. The history of claim lines is asked for before the plans are loaded, so each plan is read singly (AE 27 and 28 in the wrong order); after the move it is not read at all.
@@ -378,3 +380,50 @@ one more: after Edit Appointment from the Unscheduled or the ASAP List the row a
 ## P. Tests
 
 `AppointmentListsTests` opens each window twice over the same rows, from a scratch database and from the stand-in of the API, and compares every cell; it holds what each window asks, the notice, Refresh, a save's list, pages, and the faults of O. `ApiScreenRefreshTests` has the rules of L.
+
+# Part 5. How Edit Appointment is built
+
+Built, and off until its release like the lists. The window is the same one in both ways to read: what is drawn, and how, is one piece of code; only where the rows come from differs.
+
+## Q. The parts
+
+| Part | Where | What it does |
+|---|---|---|
+| The question and the answer | `Api/Appointments/AppointmentEditReads.cs` | `getAppointmentEdit`, or `getNewAppointmentEdit` for one that nothing has stored; the answer becomes the rows and tables that `ApptEdit.GetLoadData` makes from the database |
+| The window | `Forms/FormApptEdit.Reads.cs` | asks when it opens, fills when the answer is there, takes a save's answer, and reads what only some buttons need |
+| The coverage | `ApptEdit.GetCoverage` | the family, the plans, the benefits and the history of claim lines: not in the answer, read once before a procedure is added or opened |
+| Beside the program | `BesideProgramWindows.ShowApptEdit` | with the patient known by the caller, nothing is asked before the window's own question |
+
+## R. Opening
+
+1. The window is there at once, empty: a cover over all of it, "Loading..." after a moment. Save, the grids and the keyboard cannot reach what is under it. The draft of the schedule's own facts (C) is not drawn: it would be there for a tenth of a second.
+2. With the answer it is filled as from the database, then uncovered. An appointment type can be asked for then, as before.
+3. **No answer:** "The appointment cannot be shown now.", the reason, and that Open PMS keeps trying. It fills by itself. An appointment that is gone is said to be, and the window closes.
+4. **Closed before the answer:** nothing was changed, nothing is asked; a new appointment is taken back.
+5. Log entries older than the newest 100 follow in the background. A coverage whose plan is gone is repaired by its own call, once.
+
+## S. While it is open
+
+- **A change elsewhere** moves nothing: somebody is typing. It is remembered, and before Save the window then reads the appointment to see whether it still stands where it stood. Without such news that read is left out: Save sends the version of the appointment that the window shows, and is refused when it is no
+  longer the stored one.
+- **A save made from the window** (a procedure, a log entry, a custom field, a lab case, a requirement) brings the window with its answer. Procedures, amounts, communications, fields, lab cases and the patient's rows are taken; what is typed, chosen or ticked stays. It is taken when the button's work is done, never in
+  the middle of it. Procedures that were added or removed are in the grid at once.
+- The version for Save moves on only when nothing but the procedures' description changed. Any other change of the appointment is somebody else's, and Save is told.
+
+## T. Save
+
+Nothing is read before it and nothing after it. What only the database knows is left to `saveAppointmentEdit`, which asks or refuses: a procedure that is on another appointment, the patient's specialty and restrictions, a changed insurance plan, frequencies, a provider without fees, completed procedures. What is typed is
+checked in the window as before: the times, the providers, the status, the required procedures.
+
+## U. What reads more
+
+A new procedure (its button, or the quick list), a double click on a procedure and an appointment type that adds procedures need the coverage: one step, once for a window. Breaking an appointment, and messages to another program (HL7), need the whole row of the patient.
+
+## V. Faults of Edit Appointment, fixed in both ways to read
+
+Each has a test that fails without it: 1 to 3 of [B](#b-verdicts-for-the-differences), and 2 and 3 of [D](#d-our-faults-which-go-with-the-move).
+
+## W. Tests
+
+`AppointmentEditTests` opens the window from a scratch database and from the stand-in of the API and compares every control, row and selection, for a stored appointment and a new one; it holds that opening is one call and closing none, the window before and without an answer, a save's answer beside what is typed, a change
+elsewhere, the older communications, a birth date that is left out, and the faults of V.

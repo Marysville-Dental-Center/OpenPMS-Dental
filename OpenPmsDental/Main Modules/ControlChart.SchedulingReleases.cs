@@ -88,7 +88,7 @@ namespace OpenPmsDental {
 			if(PatientWindowsOpen!=null) {//FB-2d-3: beside the program; the module refreshes when it closes
 				long patNumShown=Pd.PatNum;
 				BesideProgramWindows.ShowApptEdit(PatientWindowsOpen,FindForm(),aptNum,isSaved => RefreshIfShowing(patNumShown),
-					formApptEdit => formApptEdit.IsOpenAtScheduling=true);
+					formApptEdit => formApptEdit.IsOpenAtScheduling=true,patNum:patNumShown);
 				return;
 			}
 			using FormApptEdit formApptEdit=new FormApptEdit(aptNum);

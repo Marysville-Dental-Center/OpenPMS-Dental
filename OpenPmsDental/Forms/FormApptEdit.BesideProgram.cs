@@ -5,6 +5,7 @@
 using System;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Rows;
 
 namespace OpenPmsDental {
 	public partial class FormApptEdit {
@@ -25,7 +26,16 @@ namespace OpenPmsDental {
 			if(_appointment==null || IsNew) {
 				return true;
 			}
-			string? refusal=ApptEditCheck.GetRefusal(_appointment.AptNum,_apptPlaceKept,x => Lan.g(this,x));
+			string? refusal=null;
+			if(!IsReadThroughApi) {
+				refusal=ApptEditCheck.GetRefusal(_appointment.AptNum,_apptPlaceKept,x => Lan.g(this,x));
+			}
+			else if(!_isChangedElsewhere) {
+				return true;//nothing was told; the save has the version of the appointment that this window shows, and is refused when it is no longer the stored one
+			}
+			else if(!AppointmentL.TrySave(this,() => refusal=ApptEditCheck.GetRefusal(_appointment.AptNum,_apptPlaceKept,x => Lan.g(this,x),ApiRows.Get<Appointment>))) {
+				return false;
+			}
 			if(refusal==null) {
 				return true;
 			}
@@ -46,6 +56,10 @@ namespace OpenPmsDental {
 
 		///<summary>Starts noting the user's edits; called when the window is first shown beside the program.</summary>
 		public void WatchUnsavedEdits() {
+			if(IsReadThroughApi && !_isFilled) {
+				_isWatchWanted=true;//the filling is no edit
+				return;
+			}
 			_unsavedEditWatch=UnsavedEditWatch.Attach(this,nameof(butSave),nameof(butAudit));
 		}
 

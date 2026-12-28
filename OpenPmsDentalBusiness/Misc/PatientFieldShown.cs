@@ -10,6 +10,8 @@ namespace OpenPmsDentalBusiness {
 		private readonly long _patNum;
 		private readonly PatientImports.FieldViewPlace _fieldViewPlace;
 		private readonly string _textMasked;
+		///<summary>The value is not on this computer: View brings it.</summary>
+		private bool _isLeftOut;
 
 		private PatientFieldShown(long patNum,bool isSsn,string textFull,string textMasked,bool isHidden,PatientImports.FieldViewPlace fieldViewPlace) {
 			_patNum=patNum;
@@ -21,7 +23,7 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		public bool IsSsn { get; }
-		public string TextFull { get; }
+		public string TextFull { get; private set; }
 		public bool IsHidden { get; private set; }
 		public string Text => IsHidden ? _textMasked : TextFull;
 		///<summary>View is there: the value is masked, and the user has the right to see it (the preference masks it for everybody). Without a patient there is none, as each look is
@@ -30,6 +32,11 @@ namespace OpenPmsDentalBusiness {
 
 		public static PatientFieldShown Birthdate(long patNum,DateTime birthdate,PatientImports.FieldViewPlace fieldViewPlace) {
 			return new PatientFieldShown(patNum,isSsn:false,Patients.DOBFormatHelper(birthdate,false),Patients.DOBFormatHelper(birthdate,true),Patients.IsBirthdateHidden(),fieldViewPlace);
+		}
+
+		///<summary>READS-APPT: a birth date that the OpenPMS API left out for this user. It is drawn as a masked one, and View asks for it.</summary>
+		public static PatientFieldShown BirthdateLeftOut(long patNum,PatientImports.FieldViewPlace fieldViewPlace) {
+			return new PatientFieldShown(patNum,isSsn:false,"",Patients.GetBirthdateMask(),isHidden:true,fieldViewPlace) { _isLeftOut=true };
 		}
 
 		public static PatientFieldShown Ssn(long patNum,string? ssn,PatientImports.FieldViewPlace fieldViewPlace) {
@@ -41,7 +48,11 @@ namespace OpenPmsDentalBusiness {
 			if(!CanView) {
 				return;
 			}
-			if(IsSsn) {
+			if(_isLeftOut) {
+				TextFull=Patients.DOBFormatHelper(Patients.ViewBirthdate(_patNum,DateTime.MinValue,_fieldViewPlace),false);
+				_isLeftOut=false;
+			}
+			else if(IsSsn) {
 				Patients.LogSsnView(_patNum,_fieldViewPlace);
 			}
 			else {

@@ -17,22 +17,20 @@ using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.Workflow;
 using Task=System.Threading.Tasks.Task;
-using ClaimProc=OpenPmsDentalBusiness.ClaimProc;
-using Adjustment=OpenPmsDentalBusiness.Adjustment;
 
 namespace OpenPmsDental {
 	public partial class FormApptEdit {
 		///<summary>What a read asks for: the appointment, and the procedures whose estimates are read again (null: the line only).</summary>
 		private sealed class PayerHistoryAsk {
 			public long AptNum { get; set; }
+			public long PatNum { get; set; }
 			public List<long>? ListProcNums { get; set; }
 		}
 
 		///<summary>What a read found: the line ("" for none), and the estimates read again when asked (null otherwise).</summary>
 		private sealed class PayerHistoryShown {
 			public string Line { get; set; }="";
-			public List<ClaimProc>? ListClaimProcs { get; set; }
-			public List<Adjustment>? ListAdjustments { get; set; }
+			public List<Appointments.ProcPortion>? ListProcPortions { get; set; }
 		}
 
 		#region Fields - payer history
@@ -136,8 +134,11 @@ namespace OpenPmsDental {
 			if(IsDisposed || _apiEventRefreshPayerHistory==null) {
 				return;
 			}
-			List<long>? listProcNums=isEstimatesRead ? _listProceduresForAppointment?.Select(x => x.ProcNum).ToList() : null;
-			_apiEventRefreshPayerHistory.Request(new PayerHistoryAsk { AptNum=_appointment.AptNum,ListProcNums=listProcNums });
+			List<long>? listProcNums=isEstimatesRead && !IsReadThroughApi ? _listProceduresForAppointment?.Select(x => x.ProcNum).ToList() : null;
+			_apiEventRefreshPayerHistory.Request(new PayerHistoryAsk { AptNum=_appointment.AptNum,PatNum=_appointment.PatNum,ListProcNums=listProcNums });
+			if(isEstimatesRead && IsReadThroughApi) {
+				Reads_AskAnew();//the estimates are in the window's answer
+			}
 		}
 
 		///<summary>Off the UI thread: the line (none when it could not be read: logged with its code only), and the estimates when asked.</summary>
@@ -146,8 +147,7 @@ namespace OpenPmsDental {
 			PayerHistoryRead? payerHistoryRead=payerHistoryClient.ReadLine(payerHistoryAsk.AptNum,CultureInfo.CurrentCulture,x => Lans.g("FormApptEdit",x));
 			payerHistoryShown.Line=payerHistoryRead?.Line??"";
 			if(payerHistoryAsk.ListProcNums!=null) {
-				payerHistoryShown.ListClaimProcs=ClaimProcs.RefreshForProcs(payerHistoryAsk.ListProcNums);
-				payerHistoryShown.ListAdjustments=Adjustments.GetForProcs(payerHistoryAsk.ListProcNums);
+				payerHistoryShown.ListProcPortions=Appointments.GetPatientPortions(payerHistoryAsk.PatNum,payerHistoryAsk.ListProcNums);
 			}
 			return payerHistoryShown;
 		}
@@ -158,11 +158,9 @@ namespace OpenPmsDental {
 				return;
 			}
 			PayerHistory_ShowLine(payerHistoryShown.Line);
-			if(payerHistoryShown.ListClaimProcs!=null && payerHistoryShown.ListAdjustments!=null) {
-				_listClaimProcs=payerHistoryShown.ListClaimProcs;
-				_listAdjustments=payerHistoryShown.ListAdjustments;
+			if(payerHistoryShown.ListProcPortions!=null) {
+				_listProcPortions=payerHistoryShown.ListProcPortions;
 				CalcEstPatientPortion();
-				gridPatient.Invalidate();
 			}
 		}
 

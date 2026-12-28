@@ -19,7 +19,10 @@ namespace OpenPmsDental {
 		public string WindowKind { get; }
 		public long RecordNum { get; }
 		public string WindowName { get; }
-		public string PatientName { get; }
+		///<summary>READS-APPT: of a window that is filled after it is shown, asked when it is needed; null for one whose name is known.</summary>
+		public Func<string>? FuncGetPatientName { get; set; }
+		private readonly string _patientName;
+		public string PatientName => FuncGetPatientName==null ? _patientName : FuncGetPatientName();
 
 		///<summary>funcHasUnsavedChanges: whether closing now loses edits. funcSaveAndClose: the window's own Save (every check), then close;
 		///false when refused. actionCloseWithoutSaving: the window's own Cancel or close.</summary>
@@ -31,7 +34,7 @@ namespace OpenPmsDental {
 			WindowKind=windowKind;
 			RecordNum=recordNum;
 			WindowName=windowName;
-			PatientName=patientName;
+			_patientName=patientName;
 			_funcHasUnsavedChanges=funcHasUnsavedChanges;
 			_funcSaveAndClose=funcSaveAndClose;
 			_actionCloseWithoutSaving=actionCloseWithoutSaving;

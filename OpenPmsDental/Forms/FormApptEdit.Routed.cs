@@ -41,7 +41,7 @@ namespace OpenPmsDental {
 		///<summary>READS-S2: as the window opens over the schedule: the version of the appointment that the schedule shows. The window read the appointment after it: is the version still the stored one at
 		///the save, nothing was changed in between, and the save needs no read before it.</summary>
 		public void SetETagShown(string eTagShown) {
-			if(_appointmentStored!=null) {
+			if(_appointmentStored!=null && !IsReadThroughApi) {//the window's own answer has the version it was made of
 				_appointmentStored.ETagShown=eTagShown;
 			}
 		}
@@ -65,12 +65,13 @@ namespace OpenPmsDental {
 			bool isProviderTold)
 		{
 			using ApiSaveScope? savesOfScreen=ApiSaveScope.For(FuncGetSavedScreen?.Invoke());
+			using IDisposable? savesOfWindow=isClosing || _isInsertRequired ? null : Reads_Saves();
 			bool isNewlyBroken=_appointment.AptStatus==ApptStatus.Broken && _appointmentOld.AptStatus!=ApptStatus.Broken;
 			bool isBrokenFirst=PrefC.GetBool(PrefName.BrokenApptRequiredOnMove) && _appointment.AptStatus==ApptStatus.UnschedList
 				&& _appointmentOld.AptStatus==ApptStatus.Scheduled;
 			//A Save that was refused left the values of the broken procedure's window here: it opens with them again.
-			_appointmentBreak=isNewlyBroken || isBrokenFirst ? AppointmentL.GatherBreak(_appointment,_patient,_procedureCodeBroken,appointmentBreakAgain:_appointmentBreak) : null;
-			if(_appointment.AptStatus==ApptStatus.Complete) {
+			_appointmentBreak=isNewlyBroken || isBrokenFirst ? AppointmentL.GatherBreak(_appointment,Reads_GetWholePatient(),_procedureCodeBroken,appointmentBreakAgain:_appointmentBreak) : null;
+			if(_appointment.AptStatus==ApptStatus.Complete && !IsReadThroughApi) {//else the API asks when it matters
 				_dictAnswers[AppointmentAnswer.CompletedProvider]=AppointmentAnswer.Of(!removeCompletedProcs);
 			}
 			AppointmentEditSave appointmentEditSave=new AppointmentEditSave(_appointment,_appointmentStored) {
@@ -111,8 +112,8 @@ namespace OpenPmsDental {
 			}
 			AppointmentL.ShowWarnings(this,_appointmentPlacedResult,isProviderTold);
 			bool isCreated=IsNew && !(_appointment.AptStatus==ApptStatus.UnschedList && _appointment.AptDateTime==DateTime.MinValue);
-			if(doInsertHL7 && (isCreated || !IsNew)) {
-				AppointmentL.SendSiu(_patient,isCreated ? EventTypeHL7.S12 : EventTypeHL7.S14,_appointment);
+			if(doInsertHL7 && (isCreated || !IsNew) && HL7Defs.IsExistingHL7Enabled()) {
+				AppointmentL.SendSiu(Reads_GetWholePatient(),isCreated ? EventTypeHL7.S12 : EventTypeHL7.S14,_appointment);
 			}
 			if(_appointmentPlacedResult.Appointment==null) {//deleted instead, as the user chose
 				_isDeleted=true;
@@ -121,7 +122,12 @@ namespace OpenPmsDental {
 				_appointmentStored=_appointment.Copy();
 			}
 			_listAppointments.RemoveAll(x => _appointmentPlacedResult.DeletedAptNums.Contains(x.AptNum));
-			_listProceduresForAppointment=Procedures.GetProcsForApptEdit(_appointment);
+			if(IsReadThroughApi) {
+				Reads_AfterSave(_appointmentPlacedResult,isClosing);
+			}
+			else {
+				_listProceduresForAppointment=Procedures.GetProcsForApptEdit(_appointment);
+			}
 			return new Appointments.ApptSaveHelperResult { AptCur=_appointment,ListAppts=_listAppointments,ListProcsForAppt=_listProceduresForAppointment,
 				DoRunAutomation=_appointmentPlacedResult.ProcNumsCompleted.Count>0 && _appointment.AptStatus==ApptStatus.Complete };
 		}
@@ -135,9 +141,10 @@ namespace OpenPmsDental {
 				&& _appointment.AptStatus.In(ApptStatus.Broken,ApptStatus.UnschedList);
 			bool wasBroken=_appointment.AptStatus==ApptStatus.Broken && _appointmentOld.AptStatus!=ApptStatus.Broken || _appointmentBreak!=null;
 			if(isNewlyBroken && wasBroken) {
-				AppointmentL.AfterBroken(_appointment,_patient);
+				Patient patient=Reads_GetWholePatient();
+				AppointmentL.AfterBroken(_appointment,patient);
 				if(_appointment.AptStatus==ApptStatus.UnschedList) {
-					AppointmentL.SendSiu(_patient,EventTypeHL7.S15,_appointment);
+					AppointmentL.SendSiu(patient,EventTypeHL7.S15,_appointment);
 				}
 				else if(isClosing && _apptBreakSelection==ApptBreakSelection.Pinboard) {
 					AppointmentL.CopyAptToPinboardHelper(_appointment);
@@ -156,7 +163,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			AppointmentBreak? appointmentBreak=null;
-			if(!isNote && !IsNew && !AppointmentL.AskBreakRequired(_appointmentOld,_patient,out appointmentBreak)) {
+			if(!isNote && !IsNew && !AppointmentL.AskBreakRequired(_appointmentOld,_isCoverageRead ? _patient : null,out appointmentBreak)) {
 				return;
 			}
 			bool isNoteKept=textNote.Text!="" && MessageBox.Show(Commlogs.GetDeleteApptCommlogMessage(textNote.Text,_appointment.AptStatus),"Question...",
@@ -164,11 +171,11 @@ namespace OpenPmsDental {
 			bool isNoteStored=!IsNew && _appointmentStored!=null && textNote.Text==_appointmentStored.Note;
 			if(!IsNew) {
 				bool wasMessageSent=!isNote && HL7Defs.IsExistingHL7Enabled() && HL7Msgs.MessageWasSent(_appointment.AptNum);
-				if(!AppointmentL.DeleteRouted(_appointmentOld,_patient,AppointmentDeletePlace.Edit,isNoteKept && isNoteStored,appointmentBreak)) {
+				if(!AppointmentL.DeleteRouted(_appointmentOld,appointmentBreak==null ? _patient : Reads_GetWholePatient(),AppointmentDeletePlace.Edit,isNoteKept && isNoteStored,appointmentBreak)) {
 					return;
 				}
 				if(wasMessageSent) {
-					AppointmentL.SendSiu(_patient,EventTypeHL7.S17,_appointmentOld);
+					AppointmentL.SendSiu(Reads_GetWholePatient(),EventTypeHL7.S17,_appointmentOld);
 				}
 			}
 			if(isNoteKept && !isNoteStored) {//typed here and not saved: the API keeps the stored note only
@@ -246,7 +253,12 @@ namespace OpenPmsDental {
 			if(formProcEdit.ShowDialog()!=DialogResult.OK) {
 				return;
 			}
-			_listProceduresForAppointment=Procedures.GetProcsForApptEdit(_appointment);
+			if(IsReadThroughApi) {
+				Reads_AddRows(new List<Procedure> { procedure });
+			}
+			else {
+				_listProceduresForAppointment=Procedures.GetProcsForApptEdit(_appointment);
+			}
 			FillProcedures();
 			for(int i=0;i<gridProc.ListGridRows.Count;i++) {
 				if(((Procedure)gridProc.ListGridRows[i].Tag).ProcNum==procedure.ProcNum) {
@@ -264,6 +276,7 @@ namespace OpenPmsDental {
 			if(wasPromptedForPlanned) {
 				dictAnswers["empty_planned_appointments"]=AppointmentAnswer.Yes;
 			}
+			using IDisposable savesOfScreen=Reads_Saves();
 			ProceduresDeleted? proceduresDeleted=null;
 			if(!AppointmentL.TrySave(this,() => {
 				AppointmentCalls.IsRouted();//throws when the API cannot be used
@@ -271,7 +284,13 @@ namespace OpenPmsDental {
 			})) {
 				return;
 			}
-			_listProceduresForAppointment=Procedures.GetProcsForApptEdit(_appointment);
+			if(IsReadThroughApi) {
+				HashSet<long> hashSetDeleted=proceduresDeleted!.Deleted.ToHashSet();
+				_listProceduresForAppointment=_listProceduresForAppointment.FindAll(x => !hashSetDeleted.Contains(x.ProcNum) && !hashSetDeleted.Contains(x.ProcNumLab));
+			}
+			else {
+				_listProceduresForAppointment=Procedures.GetProcsForApptEdit(_appointment);
+			}
 			if(proceduresDeleted!.Deleted.Count>0) {
 				Appointments.SetProcDescript(_appointment,_listProceduresForAppointment);
 				_appointmentOld.ProcDescript=_appointment.ProcDescript;

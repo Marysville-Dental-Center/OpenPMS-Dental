@@ -55,8 +55,6 @@ namespace OpenPmsDental{
 		private bool _isSchedulingUnscheduledAppt;
 		///<summary>Labs for the current appointment.</summary>
 		private List<LabCase> _listLabCases;
-		///<summary>A list of all Adjustments that are related to the patient's current procedures</summary>
-		private List<Adjustment> _listAdjustments;
 		///<summary>A list of all appointments that are associated to any procedures in the Procedures on this Appointment grid.</summary>
 		private List<Appointment> _listAppointments;
 		///<summary>Stale deep copy of _listAppointments to use with sync.</summary>
@@ -64,8 +62,8 @@ namespace OpenPmsDental{
 		///<summary>Matches list of appointments in comboAppointmentType. Does not include hidden types unless current appointment is of that type.</summary>
 		private List<AppointmentType> _listAppointmentTypes;
 		private List<Benefit> _listBenefits;
-		///<summary>A list of all ClaimProcs that are related to the patient's current procedures</summary>
-		private List<ClaimProc> _listClaimProcs;
+		///<summary>What the patient is expected to pay for each of the procedures in the grid, by the schedule's rule. One that is missing counts 0.</summary>
+		private List<Appointments.ProcPortion> _listProcPortions=new List<Appointments.ProcPortion>();
 		private List<Def> _listDefsApptProcsQuickAdd;
 		private List<InsPlan> _listInsPlans;
 		private List<InsSub> _listInsSubs;
@@ -125,6 +123,10 @@ namespace OpenPmsDental{
 				//not really needed, but makes it more obvious that these two parameters are not null
 				_appointment=appointmentNew??AppointmentL.MakeNewAppointment(patientCur,useApptDrawingSettings,dateTNew,opNumNew);
 			}
+			else if(IsReadThroughApi) {//READS-APPT: the window's one answer brings it
+				_aptNumOpened=aptNum;
+				_appointment=appointmentStored;
+			}
 			else {
 				_appointment=appointmentStored??Appointments.GetOneApt(aptNum);//We need this query to get the PatNum for the appointment.
 			}
@@ -138,13 +140,22 @@ namespace OpenPmsDental{
 		
 		#region Methods - Event Handlers - Standard
 		private void FormApptEdit_Load(object sender,System.EventArgs e) {
+			if(IsReadThroughApi) {
+				Reads_Open();//Fill follows with the answer
+				return;
+			}
+			Fill();
+		}
+
+		///<summary>Fills the window. False when it closes instead.</summary>
+		private bool Fill() {
 			if(_appointment==null) {//Can happen if appointment was deleted by another WS.
 				MsgBox.Show(this,"Appointment no longer exists.");
 				DialogResult=DialogResult.Cancel;
 				if(!this.Modal) {
 					Close();
 				}
-				return;
+				return false;
 			}
 			long appointmentTypeNum=_appointment.AppointmentTypeNum;
 			if(PrefC.GetBool(PrefName.AppointmentTypeShowPrompt) && IsNew
@@ -162,7 +173,7 @@ namespace OpenPmsDental{
 			_timerLockDelay.Tick+=timerLockDelay_Tick;
 			_timerLockDelay.Interval=Math.Max((int)(CodeBase.ODTimeSpan.FromSeconds(PrefC.GetDouble(PrefName.FormClickDelay,doUseEnUSFormat: true)).TotalMilliseconds),1);
 			_timerLockDelay.Start();
-			_loadData=ApptEdit.GetLoadData(_appointment,IsNew);
+			_loadData=_appointmentEditData?.LoadData??ApptEdit.GetLoadData(_appointment,IsNew);
 			_listProceduresForAppointment=_loadData.ListProceduresForAppointment;
 			_listAppointments=_loadData.ListAppointments;
 			if(_listAppointments.Find(x => x.AptNum==_appointment.AptNum)==null) {
@@ -183,7 +194,7 @@ namespace OpenPmsDental{
 					if(!this.Modal) {
 						Close();
 					}
-					return;
+					return false;
 				}
 			}
 			else {
@@ -214,22 +225,15 @@ namespace OpenPmsDental{
 				//Causes the confirmation status to be reset in the UI, mimics ContrAppt.pinBoard_MouseUp(...)
 				_appointment.Confirmed=Defs.GetFirstForCategory(DefCat.ApptConfirmed,isShort: true).DefNum;
 			}
-			//The objects below are needed when adding procs to this appt.
-			_family=_loadData.Family;
-			_patient=_family.GetPatient(_appointment.PatNum);
-			_listPatPlans=_loadData.ListPatPlans;
-			_listBenefits=_loadData.ListBenefits;
-			_listInsSubs=_loadData.ListInsSubs;
-			_listInsPlans=_loadData.ListInsPlans;
-			if(!PatPlans.IsPatPlanListValid(_listPatPlans,listInsSubs: _listInsSubs)) {
-				_listPatPlans=PatPlans.Refresh(_appointment.PatNum);
-				_listInsSubs=InsSubs.RefreshForFam(_family);
-				_listInsPlans=InsPlans.RefreshForSubList(_listInsSubs);
+			if(_appointmentEditData==null) {
+				TakeCoverage(_loadData);
+			}
+			else {
+				_patient=_appointmentEditData.Patient;//the family and the coverage are read when a procedure needs them
 			}
 			_tableFields=_loadData.TableApppointmentFields;
 			_tableComms=_loadData.TableComms;
-			_listAdjustments=_loadData.ListAdjustments;
-			_listClaimProcs=_loadData.ListClaimProcs;
+			_listProcPortions=_loadData.ListProcPortions;
 			_listLabCases=_loadData.ListLabCases;
 			if(PrefC.GetBool(PrefName.EasyHideDentalSchools)) {
 				butRequirement.Visible=false;
@@ -348,7 +352,10 @@ namespace OpenPmsDental{
 			if(_appointment.DateTimeDismissed.TimeOfDay>TimeSpan.FromHours(0)) {
 				textTimeDismissed.Text=_appointment.DateTimeDismissed.ToShortTimeString();
 			}
-			if(_appointment.AptStatus==ApptStatus.Complete
+			if(_appointmentEditData!=null) {
+				Reads_FillInsPlans(_appointmentEditData);
+			}
+			else if(_appointment.AptStatus==ApptStatus.Complete
 				|| _appointment.AptStatus==ApptStatus.Broken
 				|| _appointment.AptStatus==ApptStatus.PtNote
 				|| _appointment.AptStatus==ApptStatus.PtNoteCompleted) {
@@ -366,16 +373,7 @@ namespace OpenPmsDental{
 				textInsPlan2.Text=InsPlans.GetCarrierName(_appointment.InsPlan2,_listInsPlans);
 			}
 			if(!PrefC.GetBool(PrefName.EasyHideDentalSchools)) {
-				List<ReqStudent> listReqStudents=_loadData.ListReqStudents;
-				string requirements="";
-				for(int i = 0;i<listReqStudents.Count;i++) {
-					if(i > 0) {
-						requirements+="\r\n";
-					}
-					Provider providerStudent=Providers.GetDeepCopy().First(x => x.ProvNum==listReqStudents[i].ProvNum);
-					requirements+=providerStudent.LName+", "+providerStudent.FName+": "+listReqStudents[i].Descript;
-				}
-				textRequirement.Text=requirements;
+				textRequirement.Text=GetRequirementsText(_loadData.ListReqStudents);
 			}
 			//IsNewPatient is set well before opening this form.
 			checkIsNewPatient.Checked=_appointment.IsNewPatient;
@@ -393,7 +391,7 @@ namespace OpenPmsDental{
 				butPin.Visible=false;
 				butTask.Visible=false;
 				butAddComm.Visible=false;
-				if(HL7Msgs.MessageWasSent(_appointment.AptNum)) {
+				if(_appointmentEditData?.IsHL7MessageSent??HL7Msgs.MessageWasSent(_appointment.AptNum)) {
 					_isEcwHL7Sent=true;
 					butComplete.Text="Revise";
 					//if(!Security.IsAuthorized(Permissions.Setup,suppressMessage: true)) {
@@ -446,6 +444,7 @@ namespace OpenPmsDental{
 			contrApptProvSlider.Pattern=_appointment.Pattern;
 			contrApptProvSlider.PatternSecondary=_appointment.PatternSecondary;
 			FillPatient();//Must be after FillProcedures(), so that the initial amount for the appointment can be calculated.
+			CalcEstPatientPortion();//of the procedures ticked, by the same rule as after a click
 			SetTimeSliderColors();
 			UserOdPref userOdPrefShowAutoCommlog=UserOdPrefs.GetByUserAndFkeyType(Security.CurUser.UserNum,UserOdFkeyType.ShowAutomatedCommlog).FirstOrDefault();
 			if(userOdPrefShowAutoCommlog==null) {
@@ -467,6 +466,30 @@ namespace OpenPmsDental{
 			Plugins.HookAddCode(this,"FormApptEdit.Load_End",_patient,butText);
 			Plugins.HookAddCode(this,"FormApptEdit.Load_end2",_appointment);//Lower casing the code area (_end) is the newer pattern for this.
 			Plugins.HookAddCode(this,"FormApptEdit.Load_end3",_appointment,_patient);
+			return true;
+		}
+
+		///<summary>What is needed to add a procedure to this appointment, or to open one.</summary>
+		private void TakeCoverage(ApptEdit.LoadData loadData) {
+			_family=loadData.Family;
+			_patient=_family.GetPatient(_appointment.PatNum);
+			_listPatPlans=loadData.ListPatPlans;
+			_listBenefits=loadData.ListBenefits;
+			_listInsSubs=loadData.ListInsSubs;
+			_listInsPlans=loadData.ListInsPlans;
+			if(!PatPlans.IsPatPlanListValid(_listPatPlans,listInsSubs: _listInsSubs,listInsPlans: _listInsPlans)) {
+				_listPatPlans=PatPlans.Refresh(_appointment.PatNum);
+				_listInsSubs=InsSubs.RefreshForFam(_family);
+				_listInsPlans=InsPlans.RefreshForSubList(_listInsSubs);
+			}
+		}
+
+		private static string GetRequirementsText(List<ReqStudent> listReqStudents) {
+			List<Provider> listProviders=Providers.GetDeepCopy();
+			return string.Join("\r\n",listReqStudents.Select(x => {
+				Provider providerStudent=listProviders.First(y => y.ProvNum==x.ProvNum);
+				return providerStudent.LName+", "+providerStudent.FName+": "+x.Descript;
+			}));
 		}
 
 		private void checkASAP_CheckedChanged(object sender,EventArgs e) {
@@ -614,8 +637,15 @@ namespace OpenPmsDental{
 				MessageBox.Show(ex.Message);
 				return;
 			}
+			using IDisposable savesOfScreen=Reads_Saves();
+			Reads_NeedCoverage();
 			List<Procedure> listProceduresAdded=ApptEdit.QuickAddProcs(_appointment,_patient,stringArrayProcCodes.ToList(),comboProv.GetSelectedProvNum(),comboProvHyg.GetSelectedProvNum(),_listInsSubs,_listInsPlans,_listPatPlans,_listBenefits);
-			_listProceduresForAppointment=Procedures.GetProcsForApptEdit(_appointment);
+			if(IsReadThroughApi) {
+				Reads_AddRows(listProceduresAdded);
+			}
+			else {
+				_listProceduresForAppointment=Procedures.GetProcsForApptEdit(_appointment);
+			}
 			listQuickAdd.SelectedIndex=-1;
 			FillProcedures();
 			for(int i = 0;i<gridProc.ListGridRows.Count;i++) {
@@ -685,10 +715,10 @@ namespace OpenPmsDental{
 		}
 
 		private void butLab_Click(object sender,EventArgs e) {
+			using IDisposable savesOfScreen=Reads_Saves();
 			if(_isInsertRequired && AppointmentCalls.IsOn()) {//MA-ROUTE-APPT
 				if(Routed_PickLabCases()) {
-					_listLabCases=LabCases.GetForApt(_appointment);
-					textLabCase.Text=GetLabCaseDescript();
+					RefreshLabCases();
 				}
 				return;
 			}
@@ -722,6 +752,13 @@ namespace OpenPmsDental{
 				formLabCaseSelect.AptNum=_appointment.AptNum;
 				formLabCaseSelect.ShowDialog();
 			}
+			RefreshLabCases();
+		}
+
+		private void RefreshLabCases() {
+			if(IsReadThroughApi) {
+				return;//the answer of the save brings them
+			}
 			_listLabCases=LabCases.GetForApt(_appointment);
 			textLabCase.Text=GetLabCaseDescript();
 		}
@@ -740,7 +777,7 @@ namespace OpenPmsDental{
 				return;
 			}
 			_appointment.InsPlan1=formInsPlanSelect.InsPlanChoiceSelected.PlanNum;
-			textInsPlan1.Text=InsPlans.GetCarrierName(_appointment.InsPlan1,_listInsPlans);
+			textInsPlan1.Text=formInsPlanSelect.InsPlanChoiceSelected.CarrierName;
 		}
 
 		private void butInsPlan2_Click(object sender,EventArgs e) {
@@ -757,10 +794,11 @@ namespace OpenPmsDental{
 				return;
 			}
 			_appointment.InsPlan2=formInsPlanSelect.InsPlanChoiceSelected.PlanNum;
-			textInsPlan2.Text=InsPlans.GetCarrierName(_appointment.InsPlan2,_listInsPlans);
+			textInsPlan2.Text=formInsPlanSelect.InsPlanChoiceSelected.CarrierName;
 		}
 
 		private void butRequirement_Click(object sender,EventArgs e) {
+			using IDisposable savesOfScreen=Reads_Saves();
 			if(_isInsertRequired && !UpdateListAndDB(isClosing: false)) {
 				return;
 			}
@@ -771,10 +809,9 @@ namespace OpenPmsDental{
 			if(formReqAppt.DialogResult!=DialogResult.OK) {
 				return;
 			}
-			List<ReqStudent> listReqStudents=ReqStudents.GetForAppt(_appointment.AptNum);
-			textRequirement.Text=string.Join("\r\n",listReqStudents
-				.Select(x => new { Student = Providers.GetDeepCopy().First(y => y.ProvNum==x.ProvNum),Descript = x.Descript })
-				.Select(x => x.Student.LName+", "+x.Student.FName+": "+x.Descript).ToList());
+			if(!IsReadThroughApi) {
+				textRequirement.Text=GetRequirementsText(ReqStudents.GetForAppt(_appointment.AptNum));
+			}
 		}
 
 		private void butSyndromicObservations_Click(object sender,EventArgs e) {
@@ -796,6 +833,12 @@ namespace OpenPmsDental{
 				return;
 			}
 			List<Procedure> listProceduresSelected=gridProc.SelectedTags<Procedure>();
+			if(IsReadThroughApi && AppointmentCalls.IsOn()) {//which appointments would be left empty or without a procedure their type needs, the API knows: it asks, or refuses
+				if(MsgBox.Show(this,MsgBoxButtons.OKCancel,"Permanently delete all selected procedure(s)?")) {
+					Routed_DeleteProcs(listProceduresSelected,wasPromptedForPlanned:false);
+				}
+				return;
+			}
 			List<Appointment> listAppointmentsEmpty=new List<Appointment>();
 			if(PrefC.GetBool(PrefName.ApptsRequireProc)) {
 				List<long> listApptNumsSelected=listProceduresSelected.Where(x => x.AptNum!=0).Select(x => x.AptNum).Distinct().ToList();
@@ -959,6 +1002,8 @@ namespace OpenPmsDental{
 			if(formProcCodes.DialogResult!=DialogResult.OK) {
 				return;
 			}
+			using IDisposable savesOfScreen=Reads_Saves();
+			Reads_NeedCoverage();
 			ProcedureCode procedureCode=ProcedureCodes.GetProcCode(formProcCodes.CodeNumSelected);
 			List<SubstitutionLink> listSubstitutionLinks=SubstitutionLinks.GetAllForPlans(_listInsPlans);
 			long discountPlanNum=DiscountPlanSubs.GetDiscountPlanNumForPat(_patient.PatNum); //Enforcing the discount plan date is done in Procedures.Insert
@@ -1031,6 +1076,7 @@ namespace OpenPmsDental{
 			CalculatePatternFromProcs();
 			//SetTimeSliderColors();
 			CalcPatientFeeThisAppt();
+			CalcEstPatientPortion();
 		}
 		#endregion Methods - Event Handlers - Click - Upper
 
@@ -1039,6 +1085,7 @@ namespace OpenPmsDental{
 			DataRow row=((DataRow)gridComm.ListGridRows[e.Row].Tag);
 			long commNum=PIn.Long(row["CommlogNum"].ToString());
 			long msgNum=PIn.Long(row["EmailMessageNum"].ToString());
+			using IDisposable savesOfScreen=Reads_Saves();
 			if (commNum>0) {
 				Commlog commlog=Commlogs.GetOne(commNum);
 				if(commlog==null) {
@@ -1056,6 +1103,14 @@ namespace OpenPmsDental{
 				}
 				using FormEmailMessageEdit formEmailMessageEdit=new FormEmailMessageEdit(emailMessage,isDeleteAllowed:false);
 				formEmailMessageEdit.ShowDialog();
+			}
+			RefreshComms();
+		}
+
+		private void RefreshComms() {
+			if(IsReadThroughApi) {
+				Reads_ReadOlderComms();//the newest come with the answer of the save
+				return;
 			}
 			_tableComms=Appointments.GetCommTable(_appointment.PatNum.ToString(),_appointment.AptNum);
 			FillComm();
@@ -1102,6 +1157,8 @@ namespace OpenPmsDental{
 			if(!DisableDetachingOfCompletedProcFromCompletedAppt(procedureSelected,_appointment,out string msg)) {
 				InvertCurProcSelected(e.Row);
 			}
+			using IDisposable savesOfScreen=Reads_Saves();
+			Reads_NeedCoverage();
 			//This will put the selection back to what is was before the single click event.
 			//Get fresh copy from DB so we are not editing a stale procedure.
 			//If this is to be changed, make sure that this window is registering for procedure changes via signals or by some other means.
@@ -1122,6 +1179,10 @@ namespace OpenPmsDental{
 			if(formProcEdit.DialogResult!=DialogResult.OK) {
 				CalculatePatternFromProcs();
 				//SetTimeSliderColors();
+				return;
+			}
+			if(IsReadThroughApi) {//the answer of its save brings the procedures, and the description of the appointment
+				_isPatternToCalculate=true;
 				return;
 			}
 			_listProceduresForAppointment=Procedures.GetProcsForApptEdit(_appointment);//We need to refresh in case the user changed the ProcCode or set the proc complete.
@@ -1158,6 +1219,7 @@ namespace OpenPmsDental{
 			if(!IsChangeAuthorized()) {//the field's window stores the value by itself
 				return;
 			}
+			using IDisposable savesOfScreen=Reads_Saves();
 			if(_isInsertRequired && !UpdateListAndDB(isClosing: false)) {
 				return;
 			}
@@ -1165,7 +1227,9 @@ namespace OpenPmsDental{
 				MsgBox.Show(this,"There are duplicate appointment field defs, go rename or delete the duplicates.");
 				return;
 			}
-			ApptField apptField=ApptFields.GetOne(PIn.Long(_tableFields.Rows[e.Row]["ApptFieldNum"].ToString()));
+			long apptFieldNum=PIn.Long(_tableFields.Rows[e.Row]["ApptFieldNum"].ToString());
+			ApptField apptField=!IsReadThroughApi ? ApptFields.GetOne(apptFieldNum) : apptFieldNum==0 ? null
+				: new ApptField { ApptFieldNum=apptFieldNum,AptNum=_appointment.AptNum,FieldName=_tableFields.Rows[e.Row]["FieldName"].ToString(),FieldValue=_tableFields.Rows[e.Row]["FieldValue"].ToString() };
 			if(apptField==null) {
 				apptField=new ApptField();
 				apptField.IsNew=true;
@@ -1199,6 +1263,9 @@ namespace OpenPmsDental{
 			else {//This probably won't happen because a field def should not be able to be deleted while in use.
 				MsgBox.Show(this,"This Appointment Field Def no longer exists.");
 			}
+			if(IsReadThroughApi) {
+				return;//the answer of the save brings them
+			}
 			_tableFields=Appointments.GetApptFields(_appointment.AptNum);
 			FillFields();
 		}
@@ -1215,9 +1282,9 @@ namespace OpenPmsDental{
 			commlog.UserNum=Security.CurUser.UserNum;
 			FrmCommItem frmCommItem=new FrmCommItem(commlog);
 			frmCommItem.DoOmitDefaults=PrefC.GetBool(PrefName.EnterpriseCommlogOmitDefaults);
+			using IDisposable savesOfScreen=Reads_Saves();
 			frmCommItem.ShowDialog();
-			_tableComms=Appointments.GetCommTable(_appointment.PatNum.ToString(),_appointment.AptNum);
-			FillComm();
+			RefreshComms();
 		}
 
 		private void butText_Click(object sender,EventArgs e) {
@@ -1250,6 +1317,7 @@ namespace OpenPmsDental{
 				return;
 			}
 			//this will only happen for eCW HL7 interface users.
+			_patient=Reads_GetWholePatient();
 			List<Procedure> listProcedures=Procedures.GetProcsForSingle(_appointment.AptNum,_appointment.AptStatus==ApptStatus.Planned);
 			string duplicateProcs=ProcedureL.ProcsContainDuplicates(listProcedures);
 			if(duplicateProcs!="") {
@@ -1328,6 +1396,7 @@ namespace OpenPmsDental{
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Send attached procedures to eClinicalWorks and exit?")) {
 				return;
 			}
+			_patient=Reads_GetWholePatient();
 			comboStatus.SetSelectedEnum(ApptStatus.Complete);//Set the appointment status to complete. This will trigger the procedures to be completed in UpdateToDB() as well.
 			if(!UpdateListAndDB()) {
 				return;
@@ -1492,6 +1561,8 @@ namespace OpenPmsDental{
 						return false;
 					}
 				}
+				using IDisposable savesOfScreen=Reads_Saves();
+				Reads_NeedCoverage();
 				Appointments.ApptTypeMissingProcHelper(_appointment,appointmentType,_listProceduresForAppointment,_patient,
 					canUpdateApptPattern: true,_listPatPlans,_listInsSubs,_listInsPlans,_listBenefits);
 				FillProcedures();
@@ -1548,18 +1619,16 @@ namespace OpenPmsDental{
 			return true;
 		}
 
-		///<summary>Calculates the estimated patient portion to insert into the grid</summary>
+		///<summary>Calculates the estimated patient portion to insert into the grid: of the procedures ticked, by the rule by which the schedule shows it for the appointment as it is stored.</summary>
 		private void CalcEstPatientPortion() {
-			List<Procedure> listProceduresSelected=gridProc.SelectedTags<Procedure>();
-			decimal totalEstPatientPortion=0;
-			for(int i = 0;i<listProceduresSelected.Count;i++) {
-				totalEstPatientPortion+=ClaimProcs.GetPatPortion(listProceduresSelected[i],_listClaimProcs,_listAdjustments);
-			}
+			HashSet<long> hashSetProcNums=gridProc.SelectedTags<Procedure>().Select(x => x.ProcNum).ToHashSet();
+			decimal totalEstPatientPortion=Math.Max(_listProcPortions.Where(x => hashSetProcNums.Contains(x.ProcNum)).Sum(x => x.Amount),0);
 			GridRow row=gridPatient.ListGridRows.ToList().Find(x => x.Cells[0].Text==Lans.g("FormApptEdit","Est. Patient Portion"));
 			if(row==null) {
 				return;//Probably some weird translation issue
 			}
 			row.Cells[1].Text=totalEstPatientPortion.ToString("F");
+			gridPatient.Invalidate();
 		}
 
 		///<summary>Calculates the fee for this appointment using the highlighted procedures in the procedure list.</summary>
@@ -1772,8 +1841,10 @@ namespace OpenPmsDental{
 				row=new GridRow();
 				row.Cells.Add(table.Rows[i]["field"].ToString());
 				if(table.Rows[i]["field"].ToString()==Lans.g("FormApptEdit","Birthdate")) {
-					row.Cells.Add(new GridCellPatientField(PatientFieldShown.Birthdate(_appointment?.PatNum??0,PIn.Date(table.Rows[i]["value"].ToString()),
-						OpenPmsDentalBusiness.Api.PatientsArea.PatientImports.FieldViewPlace.AppointmentEdit)));
+					row.Cells.Add(new GridCellPatientField(_appointmentEditData?.IsBirthdateLeftOut==true
+						? PatientFieldShown.BirthdateLeftOut(_appointment?.PatNum??0,OpenPmsDentalBusiness.Api.PatientsArea.PatientImports.FieldViewPlace.AppointmentEdit)
+						: PatientFieldShown.Birthdate(_appointment?.PatNum??0,PIn.Date(table.Rows[i]["value"].ToString()),
+							OpenPmsDentalBusiness.Api.PatientsArea.PatientImports.FieldViewPlace.AppointmentEdit)));
 				}
 				else {
 					row.Cells.Add(table.Rows[i]["value"].ToString());
@@ -2316,8 +2387,9 @@ namespace OpenPmsDental{
 
 		///<summary>Fully refreshes the data and then calculate the estimated patient portion</summary>
 		private void RefreshEstPatientPortion() {
-			_listClaimProcs=ClaimProcs.RefreshForProcs(_listProceduresForAppointment.Select(x => x.ProcNum).ToList());
-			_listAdjustments=Adjustments.GetForProcs(_listProceduresForAppointment.Select(x => x.ProcNum).ToList());
+			if(!IsReadThroughApi) {//else the answer of the save brings it
+				_listProcPortions=Appointments.GetPatientPortions(_appointment.PatNum,_listProceduresForAppointment.Select(x => x.ProcNum).ToList());
+			}
 			CalcEstPatientPortion();
 		}
 
@@ -2363,7 +2435,12 @@ namespace OpenPmsDental{
 			}
 			DateTime datePrevious=_appointment.DateTStamp;
 			_dictAnswers.Clear();
-			_listProceduresForAppointment=Procedures.GetProcsForApptEdit(_appointment);//We need to refresh so we can check for concurrency issues.
+			//READS-APPT: through the API nothing is read again before the save. What only the database knows (a procedure on another appointment, the patient's coverage and restrictions, frequencies, fees) the save
+			//itself looks at: it asks or refuses, in the same words. The checks here are those of what is typed.
+			bool isCheckedBySave=IsReadThroughApi && AppointmentCalls.IsOn();
+			if(!isCheckedBySave) {
+				_listProceduresForAppointment=Procedures.GetProcsForApptEdit(_appointment);//We need to refresh so we can check for concurrency issues.
+			}
 			FillProcedures();//This refills the tags in the grid so we can use the tags below.  Will also show concurrent changes by other users.
 			if(comboApptType.SelectedIndex>0) {
 				//If this appointment is of a certain AppointmentType, check for required procedure codes.
@@ -2414,10 +2491,10 @@ namespace OpenPmsDental{
 			Action actionCompletedProceduresBeingMoved = () => {
 				MsgBox.Show(this,Appointments.PROMPT_CompletedProceduresBeingMoved);
 			};
-			List<Procedure> listProceduresAll=Procedures.Refresh(_appointment.PatNum);
+			List<Procedure> listProceduresAll=isCheckedBySave ? new List<Procedure>() : Procedures.Refresh(_appointment.PatNum);
 			List<Procedure> listProceduresInGrid = gridProc.ListGridRows.Select(x => x.Tag as Procedure).ToList();
 			List<long> listProcNumsSelected = gridProc.SelectedIndices.Select(x => (gridProc.ListGridRows[x].Tag as Procedure).ProcNum).ToList();
-			bool isValid=Appointments.ProcsAttachedToOtherAptsHelper(
+			bool isValid=isCheckedBySave || Appointments.ProcsAttachedToOtherAptsHelper(
 				listProceduresInGrid, _appointment, listProcNumsSelected, _listProcNumsAttachedStart,
 				funcListAptsToDelete, funcProcsConcurrentAndNotPlanned,funcProcsConcurrentAndPlanned,listProceduresAll,actionCompletedProceduresBeingMoved
 			);
@@ -2430,11 +2507,11 @@ namespace OpenPmsDental{
 			#region Validate Form Data
 			//initial clinic selection based on Op, but user may also edit, so use selection.  The clinic combobox is the logical place to look
 			//when being warned/blocked about specialty mismatch.  
-			if(!AppointmentL.IsSpecialtyMismatchAllowed(_appointment.PatNum,comboClinic.ClinicNumSelected)) {
+			if(!isCheckedBySave && !AppointmentL.IsSpecialtyMismatchAllowed(_appointment.PatNum,comboClinic.ClinicNumSelected)) {
 				return false;
 			}
-			Routed_KeepYes(AppointmentAnswer.Specialty,(ApptSchedEnforceSpecialty)PrefC.GetInt(PrefName.ApptSchedEnforceSpecialty)==ApptSchedEnforceSpecialty.Warn);
-			if(_appointmentOld.AptStatus!=ApptStatus.UnschedList && comboStatus.GetSelected<ApptStatus>()==ApptStatus.UnschedList) {//previously not on unsched list and sending to unscheduled list
+			Routed_KeepYes(AppointmentAnswer.Specialty,!isCheckedBySave && (ApptSchedEnforceSpecialty)PrefC.GetInt(PrefName.ApptSchedEnforceSpecialty)==ApptSchedEnforceSpecialty.Warn);
+			if(!isCheckedBySave && _appointmentOld.AptStatus!=ApptStatus.UnschedList && comboStatus.GetSelected<ApptStatus>()==ApptStatus.UnschedList) {//previously not on unsched list and sending to unscheduled list
 				if(PatRestrictionL.IsRestricted(_appointment.PatNum,PatRestrict.ApptSchedule,suppressMessage: true)) {
 					MessageBox.Show(Lan.g(this,"Not allowed to send this appointment to the unscheduled list due to patient restriction")+" "
 						+PatRestrictions.GetPatRestrictDesc(PatRestrict.ApptSchedule)+".");
@@ -2449,8 +2526,8 @@ namespace OpenPmsDental{
 				}
 			}
 			DateTime dateTimeAskedToArrive=DateTime.MinValue;
-			if((_appointmentOld.AptStatus==ApptStatus.Complete && comboStatus.GetSelected<ApptStatus>()!=ApptStatus.Complete)
-				|| (_appointmentOld.AptStatus==ApptStatus.Broken && comboStatus.GetSelected<ApptStatus>()!=ApptStatus.Broken)) //Un-completing or un-breaking the appt.  We must use selectedindex due to _appointment gets updated later UpdateDB()
+			if(!isCheckedBySave && ((_appointmentOld.AptStatus==ApptStatus.Complete && comboStatus.GetSelected<ApptStatus>()!=ApptStatus.Complete)
+				|| (_appointmentOld.AptStatus==ApptStatus.Broken && comboStatus.GetSelected<ApptStatus>()!=ApptStatus.Broken))) //Un-completing or un-breaking the appt.  We must use selectedindex due to _appointment gets updated later UpdateDB()
 			{
 				//If the insurance plans have changed since this appt was completed, warn the user that the historical data will be neutralized.
 				List<PatPlan> listPatPlans=PatPlans.Refresh(_patient.PatNum);
@@ -2588,7 +2665,7 @@ namespace OpenPmsDental{
 			}
 			#endregion Validate Form Data
 			//The last question, before anything is saved: No keeps the window open with nothing changed.
-			if(ApptEditRules.IsFrequencyChecked(PrefC.GetBool(PrefName.InsChecksFrequency),GetApptStatusSelected(),isClosing) && !CheckFrequencies()) {
+			if(ApptEditRules.IsFrequencyChecked(PrefC.GetBool(PrefName.InsChecksFrequency),GetApptStatusSelected(),isClosing) && !isCheckedBySave && !CheckFrequencies()) {
 				return false;
 			}
 			//-----Point of no return-----
@@ -2681,7 +2758,7 @@ namespace OpenPmsDental{
 				listProceduresGridSelected[i].PlannedAptNum=_appointment.AptNum;
 			}
 			Appointments.SetProcDescript(_appointment,listProceduresGridSelected);
-			if(_appointmentOld.AptNum > 0) {
+			if(_appointmentOld.AptNum > 0 && !isCheckedBySave) {
 				//There is an edge case to handle: Completed appt is set back to Scheduled and procedures are set back to TP.
 				//This temporarily sets AptNums on the procs to 0 which clears the appointment.ProcDescript.
 				//_appointmentOld.ProcDescript must be updated to match db or synch will fail.
@@ -2694,7 +2771,7 @@ namespace OpenPmsDental{
 			#region Provider change and fee change check
 			//Determines if we would like to update ProcFees when a provider changes, considers PrefName.ProcFeeUpdatePrompt.
 			bool updateProcFees=false;
-			if(_appointment.AptStatus!=ApptStatus.Complete && (comboProv.GetSelectedProvNum()!=_appointmentOld.ProvNum || comboProvHyg.GetSelectedProvNum()!=_appointmentOld.ProvHyg)) {//Either the primary or hygienist changed.
+			if(!isCheckedBySave && _appointment.AptStatus!=ApptStatus.Complete && (comboProv.GetSelectedProvNum()!=_appointmentOld.ProvNum || comboProvHyg.GetSelectedProvNum()!=_appointmentOld.ProvHyg)) {//Either the primary or hygienist changed.
 				List<Procedure> listProceduresNew=gridProc.SelectedIndices.Select(x => Procedures.ChangeProcInAppointment(_appointment,((Procedure)gridProc.ListGridRows[x].Tag).Copy())).ToList();
 				List<Procedure> listProceduresOld=gridProc.SelectedIndices.Select(x => ((Procedure)gridProc.ListGridRows[x].Tag).Copy()).ToList();
 				ProcFeeHelper procFeeHelper=new ProcFeeHelper(_appointment.PatNum);
@@ -2710,7 +2787,8 @@ namespace OpenPmsDental{
 					_dictAnswers[AppointmentAnswer.ProviderFee]=AppointmentAnswer.Of(updateProcFees);
 				}
 			}
-			bool removeCompletedProcs=ProcedureL.DoRemoveCompletedProcs(_appointment,listProceduresGridSelected,out bool isProviderTold,checkForAllProcCompl: true);
+			bool isProviderTold=false;
+			bool removeCompletedProcs=!isCheckedBySave && ProcedureL.DoRemoveCompletedProcs(_appointment,listProceduresGridSelected,out isProviderTold,checkForAllProcCompl: true);
 			#endregion
 			#region Save to DB
 			Appointments.ApptSaveHelperResult apptSaveHelperResult=null;
@@ -2860,6 +2938,12 @@ namespace OpenPmsDental{
 				Signalods.SetInvalid(InvalidType.BillingList);
 			}
 			if(_appointment==null) {//Could not find _appointment in the Db on load.
+				return;
+			}
+			if(IsReadThroughApi && !_isFilled) {//closed before the answer: nothing was changed
+				if(IsNew) {
+					Routed_Cancelled();
+				}
 				return;
 			}
 			if(PrefC.GetBool(PrefName.ApptsRequireProc)

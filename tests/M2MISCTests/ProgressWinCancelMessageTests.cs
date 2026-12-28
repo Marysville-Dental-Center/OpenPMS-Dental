@@ -259,7 +259,7 @@ namespace M2MISCTests {
 			AssertBefore(formUnsched,"Dictionary<long,string> dictPatNames=null;","if(progressOD.IsCancelled) {","dictPatNames.TryGetValue(",
 				"FormUnsched, the names");
 			string formTrackNext=TestDb.ReadRepoFile("OpenPmsDental","Forms","FormTrackNext.cs");
-			AssertBefore(formTrackNext,"private void FillGrid(){","if(progressOD.IsCancelled) {","listPatients.Find(","FormTrackNext");
+			AssertBefore(formTrackNext,"private void FillGrid(){","if(progressOD.IsCancelled) {","FillGridRows(listPatients.","FormTrackNext");
 			string reportComplex=TestDb.ReadRepoFile("OpenPmsDental","ReportingComplex","ReportComplex.cs");
 			AssertBefore(reportComplex,"bool wasSubmitted=false;","if(!query.IsQueryStringNullOrEmpty && progressOD.IsCancelled){",
 				"\"There was an error generating this report.\"","ReportComplex");

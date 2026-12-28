@@ -2298,7 +2298,7 @@ namespace OpenPmsDental {
 					if(PatientWindowsOpen!=null && !Programs.UsingEcwTightOrFullMode()) {//FB-2d-3: beside the program (eCW's Complete closes the program: blocking)
 						long patNumShown=Pd.PatNum;
 						BesideProgramWindows.ShowApptEdit(PatientWindowsOpen,FindForm(),rowPk,isSaved => RefreshIfShowing(patNumShown),
-							formApptEditPrepare => formApptEditPrepare.IsInChartModule=true);
+							formApptEditPrepare => formApptEditPrepare.IsInChartModule=true,patNum:patNumShown);
 						return;
 					}
 					FormApptEdit formApptEdit=new FormApptEdit(rowPk);//Disposed below because of variable.
@@ -3061,7 +3061,7 @@ namespace OpenPmsDental {
 			long aptNum=(long)gridPlanned.ListGridRows[e.Row].Tag;
 			if(PatientWindowsOpen!=null) {//FB-2d-3: beside the program; the module refreshes when it closes
 				long patNumShown=Pd.PatNum;
-				BesideProgramWindows.ShowApptEdit(PatientWindowsOpen,FindForm(),aptNum,isSaved => RefreshIfShowing(patNumShown));
+				BesideProgramWindows.ShowApptEdit(PatientWindowsOpen,FindForm(),aptNum,isSaved => RefreshIfShowing(patNumShown),patNum:patNumShown);
 				return;
 			}
 			using FormApptEdit formApptEdit=new FormApptEdit(aptNum);
