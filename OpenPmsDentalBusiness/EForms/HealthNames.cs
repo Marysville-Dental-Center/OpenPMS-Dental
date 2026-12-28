@@ -5,7 +5,7 @@
 using System.Collections.Generic;
 
 namespace OpenPmsDentalBusiness {
-	///<summary>Read once, when a window or an import begins.</summary>
+	///<summary>Made once, when a window or an import begins.</summary>
 	public class HealthNames {
 		private readonly List<string> _listNamesPat;
 		private readonly List<string> _listNamesInactive;
@@ -21,21 +21,20 @@ namespace OpenPmsDentalBusiness {
 			_isMedication=isMedication;
 		}
 
-		public static HealthNames ForAllergies(long patNum) {
-			List<AllergyDef> listAllergyDefs=AllergyDefs.GetAll(includeHidden:true);
-			List<Allergy> listAllergies=Allergies.GetAll(patNum,showInactive:true);
+		///<summary>listAllergies: all of the patient's, inactive ones too. listAllergyDefs: all, hidden ones too. The caller reads them, so that a window reads nothing twice.</summary>
+		public static HealthNames ForAllergies(List<Allergy> listAllergies,List<AllergyDef> listAllergyDefs) {
 			return new HealthNames(NameLikeness.GetNames(listAllergies.FindAll(x => x.StatusIsActive),listAllergyDefs),NameLikeness.GetNames(listAllergies.FindAll(x => !x.StatusIsActive),listAllergyDefs),
 				NameLikeness.GetListNames(listAllergyDefs),isMedication:false);
 		}
 
-		public static HealthNames ForProblems(long patNum) {
-			List<Disease> listDiseases=Diseases.Refresh(patNum,showActiveOnly:false);
+		///<summary>listDiseases: all of the patient's, inactive and resolved ones too.</summary>
+		public static HealthNames ForProblems(List<Disease> listDiseases) {
 			return new HealthNames(NameLikeness.GetNames(listDiseases.FindAll(x => x.ProbStatus==ProblemStatus.Active)),NameLikeness.GetNames(listDiseases.FindAll(x => x.ProbStatus!=ProblemStatus.Active)),
 				NameLikeness.GetListNamesProblems(),isMedication:false);
 		}
 
-		public static HealthNames ForMedications(long patNum) {
-			List<MedicationPat> listMedicationPats=MedicationPats.Refresh(patNum,includeDiscontinued:true);
+		///<summary>listMedicationPats: all of the patient's, discontinued ones too.</summary>
+		public static HealthNames ForMedications(List<MedicationPat> listMedicationPats) {
 			return new HealthNames(NameLikeness.GetNames(listMedicationPats.FindAll(x => MedicationPats.IsMedActive(x))),NameLikeness.GetNames(listMedicationPats.FindAll(x => !MedicationPats.IsMedActive(x))),
 				NameLikeness.GetListNamesMeds(),isMedication:true);
 		}

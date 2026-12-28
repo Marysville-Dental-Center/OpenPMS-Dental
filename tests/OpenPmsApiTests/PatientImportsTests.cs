@@ -182,7 +182,8 @@ namespace OpenPmsApi.Tests {
 			Set("_patientNoteOld",_patientNoteOld);
 			Set("_hasSectionAllergies",true);
 			//The practice's list has a name that looks almost like the form's: the window says so, and it is no part of what is sent.
-			((Dictionary<Type,(List<string>,List<string>)>)typeof(FormSheetImport).GetField("_dictionaryNames",MEMBER)!.GetValue(formSheetImport)!).Add(typeof(Allergy),(new List<string>(),new List<string> { "Latec" }));
+			((Dictionary<Type,HealthNames>)typeof(FormSheetImport).GetField("_dictionaryNames",MEMBER)!.GetValue(formSheetImport)!).Add(typeof(Allergy),
+				HealthNames.ForAllergies(new List<Allergy>(),new List<AllergyDef> { new AllergyDef { Description="Latec" } }));
 			Type typeRow=typeof(FormSheetImport).GetNestedType("ImportRow",MEMBER)!;
 			System.Collections.IList listImportRows=(System.Collections.IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(typeRow))!;
 			Set("_listImportRows",listImportRows);

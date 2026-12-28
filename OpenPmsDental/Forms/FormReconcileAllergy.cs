@@ -14,6 +14,8 @@ namespace OpenPmsDental {
 		private List<Allergy> _listAllergies;
 		private Patient _patient;
 		private HealthNames _healthNames;
+		///<summary>The practice's list, with the hidden ones.</summary>
+		private List<AllergyDef> _listAllergyDefsAll;
 
 		///<summary>Patient must be valid.  Do not pass null.</summary>
 		public FormReconcileAllergy(Patient patient) {
@@ -29,7 +31,6 @@ namespace OpenPmsDental {
 			}
 			FillExistingGrid();//Done first so that _listAllergyCur and _listAllergyDefCur are populated.
 			_listAllergiesReconcile=new List<Allergy>(_listAllergies);
-			_healthNames=HealthNames.ForAllergies(_patient.PatNum);
 			#region Delete after testing
 			//-------------------------------Delete after testing
 			//ListAllergyNew=new List<Allergy>();
@@ -208,7 +209,7 @@ namespace OpenPmsDental {
 			if(_listAllergyDefs.Exists(x => AllergyDefs.IsSameAllergy(x,allergyDefNew))) {
 				return description;//the patient has it: it is not added
 			}
-			string hint=_healthNames.GetHint(allergyDefNew.Description,isListToo:allergyDef==null && AllergyDefs.GetAllergyDefFromMedication(allergyDefNew.MedicationNum)==null);
+			string hint=_healthNames.GetHint(allergyDefNew.Description,isListToo:allergyDef==null && !(allergyDefNew.MedicationNum>0 && _listAllergyDefsAll.Exists(x => x.MedicationNum==allergyDefNew.MedicationNum)));
 			return description+(hint=="" ? "" : "\r\n"+hint);
 		}
 
@@ -259,14 +260,17 @@ namespace OpenPmsDental {
 			col=new GridColumn("Inactive",80,HorizontalAlignment.Center);
 			gridAllergyExisting.Columns.Add(col);
 			gridAllergyExisting.ListGridRows.Clear();
-			_listAllergies=Allergies.GetAll(_patient.PatNum,false);
+			List<Allergy> listAllergiesAll=Allergies.GetAll(_patient.PatNum,showInactive:true);
+			_listAllergyDefsAll=AllergyDefs.GetAll(includeHidden:true);
+			_healthNames=HealthNames.ForAllergies(listAllergiesAll,_listAllergyDefsAll);
+			_listAllergies=listAllergiesAll.FindAll(x => x.StatusIsActive);
 			List<long> listAllergyDefNums=new List<long>();
 			for(int h=0;h<_listAllergies.Count;h++) {
 				if(_listAllergies[h].AllergyDefNum > 0) {
 					listAllergyDefNums.Add(_listAllergies[h].AllergyDefNum);
 				}
 			}
-			_listAllergyDefs=AllergyDefs.GetMultAllergyDefs(listAllergyDefNums);
+			_listAllergyDefs=_listAllergyDefsAll.FindAll(x => listAllergyDefNums.Contains(x.AllergyDefNum));
 			GridRow row;
 			AllergyDef allergyDef;
 			for(int i=0;i<_listAllergies.Count;i++) {

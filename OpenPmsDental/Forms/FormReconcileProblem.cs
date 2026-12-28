@@ -29,7 +29,6 @@ namespace OpenPmsDental {
 			}
 			FillExistingGrid();//Done first so that _listReconcileCur and _listReconcileDefCur are populated.
 			_listDiseasesReconcile=new List<Disease>(_listDiseases);
-			_healthNames=HealthNames.ForProblems(_patient.PatNum);
 			#region Delete After Testing
 			//-------------------------------Delete after testing
 			//ListProblemNew=new List<Disease>();
@@ -263,7 +262,9 @@ namespace OpenPmsDental {
 			col=new GridColumn("Status",80,HorizontalAlignment.Center);
 			gridProbExisting.Columns.Add(col);
 			gridProbExisting.ListGridRows.Clear();
-			_listDiseases=Diseases.Refresh(_patient.PatNum,true);
+			List<Disease> listDiseasesAll=Diseases.Refresh(_patient.PatNum,showActiveOnly:false);
+			_healthNames=HealthNames.ForProblems(listDiseasesAll);
+			_listDiseases=listDiseasesAll.FindAll(x => x.ProbStatus==ProblemStatus.Active);
 			List<long> listDiseaseDefNums=new List<long>();
 			for(int i=0;i<_listDiseases.Count;i++) {
 				if(_listDiseases[i].DiseaseDefNum > 0) {

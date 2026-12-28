@@ -173,8 +173,8 @@ namespace OpenPmsDentalBusiness {
 			List<Disease> listDiseases=Diseases.Refresh(patNum,showActiveOnly:true);
 			Api.ImportHealthHistoryRequest request=Api.Clinical.HealthImports.MakeEFormAuto(eForm.EFormNum,listEFormFields,eForm.ListEFormFields,listAllergies,listAllergyDefs,listDiseases,
 				DiseaseDefs.GetDeepCopy(),IsAllergiesAsOther(),IsProblemsAsOther());
-			AddNamesToCheck(listLines,"allergy",request.Allergies.Select(x => x.Name),() => HealthNames.ForAllergies(patNum));
-			AddNamesToCheck(listLines,"problem",request.Problems.Select(x => x.Name),() => HealthNames.ForProblems(patNum));
+			AddNamesToCheck(listLines,"allergy",request.Allergies.Select(x => x.Name),() => HealthNames.ForAllergies(Allergies.GetAll(patNum,showInactive:true),AllergyDefs.GetAll(includeHidden:true)));
+			AddNamesToCheck(listLines,"problem",request.Problems.Select(x => x.Name),() => HealthNames.ForProblems(Diseases.Refresh(patNum,showActiveOnly:false)));
 			return listLines;
 		}
 

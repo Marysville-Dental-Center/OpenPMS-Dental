@@ -93,11 +93,11 @@ namespace OpenPmsDentalBusiness.Api {
 			}
 		}
 
-		///<summary>A task that completes when no job waits or runs, for the tests (never awaited by the program's UI thread).</summary>
+		///<summary>A task that completes when no job waits or runs and the windows were told of the last one, for the tests (never awaited by the program's UI thread).</summary>
 		public System.Threading.Tasks.Task WhenIdleAsync() {
 			return System.Threading.Tasks.Task.Run(() => {
 				lock(_lock) {
-					while(_listPending.Count>0 || _jobRunning!=null) {
+					while(_listPending.Count>0 || _isWorkerRunning) {//it still runs while it raises PatientSynched
 						Monitor.Wait(_lock);
 					}
 				}

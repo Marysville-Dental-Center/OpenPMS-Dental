@@ -191,7 +191,7 @@ The owner's choices of 2026-12-27; the rules: [4.18 of the design](../specs/api-
 (`GetNameHint`), never in what is sent or stored. An eForm that is imported by itself adds a line for each such name to what it could not import (`EFormImport.GetNamesToCheck`), directly and through the API alike: it is worked out in the
 program, before the import, from the same request. Tests: `NameLikenessTests` (the rule, with real medicines that are mixed up), `FormImportHintsDbTests` (the window and the import by itself).
 
-`HealthNames` reads what a name is compared with, once for a window or an import: what the patient has, what was stopped, and the practice's list. The Reconcile windows ask it for each incoming entry that the patient does not have
+`HealthNames` keeps what a name is compared with, once for a window or an import, from the lists that the window has read: what the patient has, what was stopped, and the practice's list. The Reconcile windows ask it for each incoming entry that the patient does not have
 (`GetNameNew`, `FormReconcileAllergy.GetDescription`). Test: `Reconcile_NamesAlmostLikeThePatients_HaveAHint`. Pictures: `FormImportGallery.HintsOnPartsAndStoppedEntries` (opt-in).
 
 **Stops without a tick** (`HealthImportMatch.WasShown`): `eform.Status` None says that the form was filled in the program, so that `EFormFiller` put the patient's own entries in it; the layout stored with the medication list says whether

@@ -31,7 +31,7 @@ namespace OpenPmsDental {
 			}
 			FillExistingGrid();
 			_listMedicationPatsReconcile=new List<MedicationPat>(_listMedicationPats);
-			_healthNames=HealthNames.ForMedications(_patient.PatNum);
+			_healthNames=HealthNames.ForMedications(MedicationPats.Refresh(_patient.PatNum,includeDiscontinued:true));
 			#region Delete after testing
 			//ListMedicationPatNew=new List<MedicationPat>();
 			//MedicationPat medP=new MedicationPat();
