@@ -132,7 +132,9 @@ namespace BPROCTests {
 				CollectionAssert.AreEquivalent(listDocNums2,DocNumsListed(controlImages));
 				string commands=string.Join("\r\n",listCommands);
 				Assert.AreEqual(1,listCommands.Count(x => x.StartsWith("SELECT MountNum,DocCategory,DateCreated,Description FROM mount",StringComparison.Ordinal)),commands);
-				Assert.AreEqual(1,listCommands.Count(x => x.StartsWith("SELECT * FROM document WHERE DocNum IN(",StringComparison.Ordinal)),commands);
+				//The small pictures of the patient before may still be on their way in the background: only the reads of this patient's count.
+				Assert.AreEqual(1,listCommands.Count(x => x.StartsWith("SELECT * FROM document WHERE DocNum IN(",StringComparison.Ordinal)
+					&& listDocNums2.Any(y => System.Text.RegularExpressions.Regex.IsMatch(x,@"\b"+y+@"\b"))),commands);
 				Assert.AreEqual(0,listCommands.Count(x => x.Contains("WHERE DocNum = ")),"each picture's row by itself: "+commands);
 				//A picture that came into the folder meanwhile is in the list at once.
 				File.Copy(Path.Combine(ImageStore.GetPatientFolder(patient1,_atoZ),Documents.GetAllWithPat(patient1.PatNum)[0].FileName),

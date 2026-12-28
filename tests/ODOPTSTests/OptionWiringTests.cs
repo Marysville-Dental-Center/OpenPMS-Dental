@@ -62,7 +62,8 @@ namespace ODOPTSTests {
 			}
 			StringAssert.Contains(Form("FormTaskEdit"),"new FormLogOn(isSimpleSwitch:true)","A task's From User is not a signature box.");
 			string logOn=Form("FormLogOn");
-			StringAssert.Contains(logOn,"checkUseDomainLogin.Visible=_isSimpleSwitch && DomainLogin.IsOfferedInChangeUser(_isSigBox);");
+			StringAssert.Contains(logOn,"checkUseDomainLogin.Visible=IsDomainLoginOffered();");
+			StringAssert.Contains(logOn,"return _isSimpleSwitch && DomainLogin.IsOfferedInChangeUser(_isSigBox);");
 		}
 
 		[TestMethod]

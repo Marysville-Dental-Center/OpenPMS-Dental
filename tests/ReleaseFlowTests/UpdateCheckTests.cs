@@ -231,7 +231,7 @@ namespace ReleaseFlowTests {
 			//READS-L5: the rule is in one place for the database's facts and for the OpenPMS API's.
 			StringAssert.Contains(main,"isNewBuildPublished=runningProgramCheck.IsNewBuildPublished;");
 			StringAssert.Contains(TestPaths.ReadSource("OpenPmsDentalBusiness","Misc","ForkRelease","RunningProgramCheck.cs"),"new RunningProgramCheck { IsNewBuildPublished=true,");
-			StringAssert.Contains(main,"AlertList.GetProgramUnread(_listAlertItems.Count,_listAlertReads.Count)+GetUpdateNoticeCount()");
+			StringAssert.Contains(main,"AlertList.GetProgramUnread(_alertLines.Items.Count,_alertLines.Reads.Count)+GetUpdateNoticeCount()");
 			StringAssert.Contains(main,"_formAlerts.UpdateNotice=_updateNotice;");
 			StringAssert.Contains(main,"if(_formAlerts.IsUpdateNoticeOpened) {");
 			StringAssert.Contains(TestPaths.ReadSource("OpenPmsDental","Main Modules","FormOpenDentalThreads.cs"),"() => BeginUpdateCheckThread());");

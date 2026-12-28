@@ -94,6 +94,9 @@ namespace VendorDirectTests.Email {
 			string textInbox=ReadRepoFile(@"OpenPmsDental\Forms\FormEmailInbox.cs");
 			int indexGetMessages=textInbox.IndexOf("private void GetMessages()",StringComparison.Ordinal);
 			Assert.IsTrue(indexGetMessages>0);
+			//READS-TASKS: when the OpenPMS API serves the inbox, the grid fills from its answer and the new mail is asked for after it. Below is the way without it.
+			indexGetMessages=textInbox.IndexOf("return;//READS-TASKS B7",indexGetMessages,StringComparison.Ordinal);
+			Assert.IsTrue(indexGetMessages>0);
 			int indexReceive=textInbox.IndexOf("ReceiveNewMail(GetSelectedAddress());",indexGetMessages,StringComparison.Ordinal);
 			int indexFill=textInbox.IndexOf("FillGridInbox();",indexGetMessages,StringComparison.Ordinal);
 			Assert.IsTrue(indexReceive>0 && indexReceive<indexFill,"The manual download runs before the grid fills (google.md 3.8).");

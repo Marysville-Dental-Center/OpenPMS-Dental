@@ -183,6 +183,7 @@ OpenPmsDentalBusiness/Misc/ForkMigrations/Seed26_1.cs	 Open Dental 25.3 PhoneExt
 OpenPmsDentalBusiness/Misc/ForkMigrations/Seed26_1Step.cs	Open Dental 25.4 and 26.1 seed rows	Origin note: the office needs to know that this concerns Open Dental (adoption, schema parity, data written by Open Dental)
 OpenPmsDentalBusiness/Misc/ForkRelease/ForkReleases.cs	OpenDentalReplicationService	File, folder or service name of an Open Dental program or config file that the program looks for; a name on disk, not a text
 OpenPmsDentalBusiness/Misc/ForkRelease/ReleaseInstaller.cs	OpenDentalReplicationService	File, folder or service name of an Open Dental program or config file that the program looks for; a name on disk, not a text
+OpenPmsDentalBusiness/Misc/ForkRelease/RunningProgramCheck.cs	FormOpenDental	Code identifier (class, method, hook, Lans category or settings name), never shown as text
 OpenPmsDentalBusiness/Misc/LocalDiagnostics.cs	Open Dental schema	Origin note: the office needs to know that this concerns Open Dental (adoption, schema parity, data written by Open Dental)
 OpenPmsDentalBusiness/Properties/Settings.Designer.cs	OpenDentBusiness_OpenDentalServer_ServiceMain	Generated settings name or the default Middle Tier URL path; identifiers
 OpenPmsDentalBusiness/Properties/Settings.Designer.cs	http://localhost/OpenDentalServer/ServiceMain.asmx	Generated settings name or the default Middle Tier URL path; identifiers

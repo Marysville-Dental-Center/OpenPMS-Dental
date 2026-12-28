@@ -114,8 +114,14 @@ namespace ImagingTests {
 			StringAssert.Contains(source,"ImageSignaturePermissions.IsAuthorizedForSigned(_documentOld,suppressMessage:true)");
 			StringAssert.Contains(source,"!ImageSignaturePermissions.IsAuthorizedForSigned(_documentOld)");
 			StringAssert.Contains(source,"ImageSignaturePermissions.LogSignedImageEdited(_documentOld,");
-			StringAssert.Contains(source,"listPermissions.Add(EnumPermType.ImageSignatureCreate);");
-			StringAssert.Contains(source,"listPermissions.Add(EnumPermType.SignedImageEdit);");
+			//The audit button's permissions are in one place for every record.
+			StringAssert.Contains(source,"new FrmAuditOneType(AuditRecordKind.Document,");
+			string auditTrails=Read("OpenPmsDentalBusiness","Logic","AuditTrails.cs");
+			int indexDocument=auditTrails.IndexOf("case AuditRecordKind.Document:",System.StringComparison.Ordinal);
+			Assert.IsTrue(indexDocument>0);
+			string permissions=auditTrails.Substring(indexDocument,auditTrails.IndexOf("};",indexDocument,System.StringComparison.Ordinal)-indexDocument);
+			StringAssert.Contains(permissions,"EnumPermType.ImageSignatureCreate");
+			StringAssert.Contains(permissions,"EnumPermType.SignedImageEdit");
 		}
 
 		[TestMethod]

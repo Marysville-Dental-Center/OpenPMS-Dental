@@ -286,7 +286,8 @@ namespace FB2Tests {
 		[TestMethod]
 		public void IndexCheck_AfterTheStart_ExceptBeforeAnUpdate() {
 			string source=File.ReadAllText(Fb2Db.FindRepoFile(Path.Combine("OpenPmsDental","Main Modules","FormOpenDental.cs")));
-			StringAssert.Contains(source,"_isIndexCheckDue=isIndexCheckLater && !isSilentUpdate && forkDbState.IsForkMarked && !ForkVersionGuard.Evaluate(forkDbState).HasPendingMigrations;");
+			StringAssert.Contains(source,"_isIndexCheckDue=isIndexCheckLater && !isSilentUpdate && (isGatePassed || (forkDbState.IsForkMarked && !ForkVersionGuard.Evaluate(forkDbState).HasPendingMigrations));");
+			StringAssert.Contains(source,"bool isGatePassed=!isSilentUpdate && IsProgramGatePassed();","READS-L5: the OpenPMS API said that there is nothing to update.");
 			Assert.IsTrue(source.IndexOf("if(!_isIndexCheckDue) {",StringComparison.Ordinal)<source.IndexOf("PrefL.ConvertDB(",StringComparison.Ordinal));
 			Assert.IsTrue(source.IndexOf("_=CheckIndexesInBackground();",StringComparison.Ordinal)>source.IndexOf("isIndexCheckLater:true",StringComparison.Ordinal));
 		}

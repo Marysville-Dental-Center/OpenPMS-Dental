@@ -40,7 +40,7 @@ namespace OpenPmsDentalBusiness.Api.TasksArea {
 			where TBody:class
 		{
 			apiEventStream??=new ApiEventStream((x,y) => throw new InvalidOperationException("This stream is never started."),timeProvider,isPosition:true);
-			ApiScreenDescription apiScreenDescription=new ApiScreenDescription(name,apiChangedBy,apiScreenScope,ApiConnection.GetPracticeTime()?.TimeZone??TimeZoneInfo.Local) { GapForClock=gapForClock };
+			ApiScreenDescription apiScreenDescription=new ApiScreenDescription(name,apiChangedBy,apiScreenScope,PracticeClock.GetTimeZone()) { GapForClock=gapForClock };
 			return new ApiScreenRefresh<TBody>(apiScreenDescription,async (apiScreenQuestion,cancellationToken) => {
 				try {
 					return await ReadAsync(funcCall(),funcToScreen,apiScreenQuestion,cancellationToken).ConfigureAwait(false);

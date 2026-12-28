@@ -84,7 +84,8 @@ namespace LibraryUpdateTests {
 			StringAssert.Contains(textReferral,"EmailMessages.TryAddTrustDirect(textEmail.Text)");
 			string textInbox=Read(@"OpenPmsDental\Forms\FormEmailInbox.cs");
 			StringAssert.Contains(textInbox,"EmailMessages.GetReceiverUntrustedCount(emailMessage.FromAddress)==-1","The Sig column shows Direct trust (Y or N).");
-			StringAssert.Contains(textInbox,"EmailMessages.IsSenderTrusted(listEmailsFiltered[i].FromAddress)");
+			StringAssert.Contains(textInbox,"string fromAddress=listEmailsFiltered[i].FromAddress;");
+			StringAssert.Contains(textInbox,"EmailMessages.IsSenderTrusted(fromAddress)");
 			StringAssert.Contains(textInbox,"EmailMessages.RefreshCertStoreExternal(GetSelectedAddress());");
 			StringAssert.Contains(Read(@"OpenPmsDental\User Controls\EmailPreviewControl.cs"),"EmailMessages.RefreshCertStoreExternal(EmailAddressPreview);");
 			//No window keeps a second copy of the certificate-name helper. The certificate window (O-13) leaves the name check to
