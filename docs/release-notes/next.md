@@ -224,6 +224,13 @@ the program sends, and when, in the [privacy statement](../privacy.md).
 - When a patient gets insurance and the discount plan is dropped, its subscriber note is kept as a commlog.
 - Definitions: unused Auto Deposit Accounts, Task Categories and Operatory Types can be deleted.
 
+### E-mail
+
+- **Deleting an e-mail asks for a permission of its own, Email Delete** (Setup, Users and Security, Security, under Main Toolbar, after Email Send). The update gives it to
+  every user group, so nothing changes until an administrator takes it from a group. It is asked in the Email Inbox and in the message's own window, for messages that were
+  sent or received, web mail included. Reading, answering and hiding a message need no permission, and neither does deleting one that was never sent.
+  ([design](../specs/openpms-api-permissions.md))
+
 ### Six permissions to check before the update
 
 ([port note](../port-notes/ANS-ACCESS.md#six-permissions))

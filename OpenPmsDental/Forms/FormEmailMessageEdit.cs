@@ -526,6 +526,9 @@ namespace OpenPmsDental {
 					}
 				}
 				else{
+					if(EmailMessages.IsDeletePermissionNeeded(_emailMessage) && !Security.IsAuthorized(EnumPermType.EmailMessageDelete)) {
+						return;
+					}
 					if(MsgBox.Show(this,MsgBoxButtons.OKCancel,"Delete this email?")){
 						EmailMessages.Delete(_emailMessage);
 						DidEmailChange=true;

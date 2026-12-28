@@ -69,7 +69,8 @@ same code):
    guide of each slot of a patient's mount). The OpenPMS API permission step gives the new Communication Contacts, Notes and Inbox permission
    to every user group that has Commlog Create or Commlog Edit, Workflow Setup to every user group that has eServices Setup, and Analytics
    Drill Down to every user group that has User Query; its step 2026120520 gives Listen to Call Recordings to every user group that has
-   Security Admin, and step 2026120701 gives Patient Services Setup to every user group that has Setup. Step 2026121401 adds the
+   Security Admin, step 2026120701 gives Patient Services Setup to every user group that has Setup, and step 2026122701 gives Email Delete,
+   which deleting a sent or received e-mail now asks for, to every user group. Step 2026121401 adds the
    clearinghouse **OpenPMS API** (an Open Dental database has none) and makes it the default for dental claims and eligibility (owner,
    2026-12-14); the medical default and the office's other clearinghouses stay. Step 2026122220 removes the Social Security numbers that
    Open Dental's form import wrote into the audit trail (the line then says only "SSN changed"; owner, 2026-12-22) and deletes those entries'
@@ -370,6 +371,9 @@ The last lines are the Open Dental 25.4, 26.1 and 26.2 steps of item 6 and the f
 - `Step 2026120701 (Patient Services Setup) adds N forkgrouppermission row(s) (FKey 0, no date limit; written into grouppermission, step 2026121241 moves them): PatientServicesSetup to N of the N user
   group(s) with Setup (user group ...).` The adoption log says "Granted PatientServicesSetup to N user group(s) with Setup": whoever sets up
   the practice may also set up online booking, patient forms and the patient app. `... changes nothing: ...` is just as normal.
+- `Step 2026122701 (Email Delete) adds N forkgrouppermission row(s) (FKey 0, no date limit): EmailMessageDelete to N of the N user group(s) (user
+  group ...).` The adoption log says "Granted EmailMessageDelete to N user group(s), all that did not have it": everybody could delete e-mails before,
+  so everybody still can. Take Email Delete from the groups that should not, in Setup, Users and Security, Security.
 - `Steps 2026110211 to 2026110213 (inventory tracking) create the tables of this program supplyledger, supplylot, supplyproccode,
   supplysetting, supplyprocpending, supplycount, supplycountline and change no Open Dental table; the stock ledger gets N opening balance
   row(s), one per supply with stock (SupplyNum ...), LevelOnHand rounded to 2 decimals at the supply's price; supply itself is not changed.

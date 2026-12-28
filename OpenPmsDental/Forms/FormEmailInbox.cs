@@ -1210,6 +1210,12 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Please select email to delete or hide.");
 				return;
 			}
+			//A message attached to a patient is only hidden below, which asks nothing.
+			if(GetActiveGrid().SelectedIndices.Select(x => (EmailMessage)GetActiveGrid().ListGridRows[x].Tag)
+				.Any(x => x.PatNum==0 && EmailMessages.IsDeletePermissionNeeded(x)) && !Security.IsAuthorized(EnumPermType.EmailMessageDelete))
+			{
+				return;
+			}
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Permanently delete or hide selected email(s)?")) {
 				return;
 			}

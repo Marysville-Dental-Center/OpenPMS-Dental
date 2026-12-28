@@ -149,4 +149,27 @@ namespace OpenPmsDentalBusiness.ForkMigrations.FeatureSteps {
 			return "Granted "+PERM_TYPE+" to "+count+" user group(s) with "+SOURCE_PERM_TYPE;
 		}
 	}
+
+	///<summary>Step 2026122701 (db/migrations/2026122701_email_message_delete.sql; owner, 2026-12-27): every user group gets Email Delete, FKey 0 and no
+	///date limit, once per database, since everybody could delete e-mails before. Written into forkgrouppermission, where the program's own permissions
+	///are since step 2026121241. The SQL step does the work; this is its rule, which the adoption tools (ApiPermissionGrantPlan) and the tests share.</summary>
+	public static class EmailMessageDeleteGrant {
+		///<summary>The level of the step, db/migrations/2026122701_email_message_delete.sql.</summary>
+		public const long LEVEL=2026122701;
+		///<summary>The permission the step grants.</summary>
+		public const EnumPermType PERM_TYPE=EnumPermType.EmailMessageDelete;
+
+		///<summary>The rows to insert, given every user group and every grant of the program's own permissions as (UserGroupNum, PermType): each user
+		///group, in UserGroupNum order, without an EmailMessageDelete row. FKey 0, no date limit.</summary>
+		public static List<ApiPermissionGrants.Grant> Plan(List<long> listUserGroupNums,List<(long UserGroupNum,int PermType)> listRows) {
+			HashSet<long> setHolding=new HashSet<long>(listRows.Where(x => x.PermType==(int)PERM_TYPE).Select(x => x.UserGroupNum));
+			return listUserGroupNums.Distinct().OrderBy(x => x).Where(x => !setHolding.Contains(x))
+				.Select(x => new ApiPermissionGrants.Grant { UserGroupNum=x,PermType=PERM_TYPE }).ToList();
+		}
+
+		///<summary>The step's log line, its "-- log:" line: "Granted EmailMessageDelete to 2 user group(s), all that did not have it".</summary>
+		public static string Describe(int count) {
+			return "Granted "+PERM_TYPE+" to "+count+" user group(s), all that did not have it";
+		}
+	}
 }

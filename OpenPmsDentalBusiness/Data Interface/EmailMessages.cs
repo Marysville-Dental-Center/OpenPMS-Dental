@@ -3347,6 +3347,14 @@ namespace OpenPmsDentalBusiness {
 		}
 
 
+		///<summary>True when deleting the message asks the permission Email Delete (EmailMessageDelete; owner, 2026-12-27): it was sent or received, or
+		///its sending failed. A message that was never sent asks nothing: Edit Email saves a new one when it opens, and deletes it when it is closed
+		///unsent. The OpenPMS API asks by the same rule.</summary>
+		public static bool IsDeletePermissionNeeded(EmailMessage emailMessage) {
+			Meth.NoCheckMiddleTierRole();
+			return emailMessage.SentOrReceived!=EmailSentOrReceived.Neither;
+		}
+
 		public static bool IsUnsent(EmailSentOrReceived emailSentOrReceived) {
 			Meth.NoCheckMiddleTierRole();
 			List<EmailSentOrReceived> listEmailSentOrReceivedsReceivedTypes=GetUnsentTypes(EmailPlatform.All);

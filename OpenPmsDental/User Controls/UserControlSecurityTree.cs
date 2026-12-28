@@ -274,6 +274,9 @@ namespace OpenPmsDental {
 					node2.Nodes.Add(node3);
 				node2=SetNode(EnumPermType.EmailSend);
 				node.Nodes.Add(node2);
+				//OpenPMS API (fork only): deleting an e-mail that was sent or received.
+				node2=SetNode(EnumPermType.EmailMessageDelete);
+				node.Nodes.Add(node2);
 				node2=SetNode(EnumPermType.TextMessageView);
 				node.Nodes.Add(node2);
 				node2=SetNode(EnumPermType.TextMessageSend);

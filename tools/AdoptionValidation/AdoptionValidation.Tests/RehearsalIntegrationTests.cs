@@ -699,10 +699,14 @@ namespace AdoptionValidation.Tests {
 					string.Join("\r\n",resultClean.ListLines));
 				Assert.AreEqual(resultClean.PlanMaintGrants.ListGrants.Count,resultClean.CountMaintGrantsAdded);
 				Assert.AreEqual(resultClean.PlanApiPermGrants.ListGrants.Count,resultClean.CountApiPermGrantsAdded);
-				//The synthetic office has no group with Security Admin, Setup or the API permissions' stand-ins, so no grant is planned and the table
-				//comes empty; the row check says so.
+				//The synthetic office has no group with Security Admin, Setup or the API permissions' stand-ins, so only Email Delete is planned, which
+				//every user group gets (step 2026122701); the row check says so.
 				Assert.AreEqual(resultClean.PlanImageAdjustGrants.ListGrants.Count,resultClean.CountImageAdjustGrantsAdded);
-				Assert.IsTrue(resultClean.ListLines.Any(x => x=="Program permissions: forkgrouppermission added (step 2026121241), no grant planned; no other row, "
+				int countGroups=resultClean.PlanApiPermGrants.ListUserGroups.Count;
+				Assert.IsTrue(countGroups>0);
+				Assert.AreEqual(countGroups,resultClean.CountEmailDeleteGrantsAdded);
+				Assert.IsTrue(resultClean.ListLines.Any(x => x=="Program permissions: forkgrouppermission added (step 2026121241), EmailMessageDelete for every user group: "
+					+countGroups+" of the "+countGroups+" planned row(s) (FKey 0, no date limit), as migration-preview lists; no other row, "
 					+"and no grant of the program's own permissions left in grouppermission."),string.Join("\r\n",resultClean.ListLines));
 				db.Use(tampered);
 				long groupAdmin=db.ScalarLong("SELECT UserGroupNum FROM usergroup WHERE Description='"+OfficeFixture.ArrayGroupsFixture[0]+"'");

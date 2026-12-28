@@ -45,7 +45,8 @@ namespace AdoptionValidation {
 	///  Maintenance Setup and Maintenance Record Completion (FKey 0, no date limit) for each planned user group with Security Admin; the OpenPMS API
 	///  permission grant step's rows (ApiPermissionGrantPlan: CommContacts, WorkflowSetup and AnalyticsDrillDown, FKey 0, no date limit, for the
 	///  planned user groups), step 2026120520's CallRecordingListen rows (FKey 0, no date limit) for the planned user groups with Security Admin,
-	///  and step 2026120701's PatientServicesSetup rows (FKey 0, no date limit) for the planned user groups with Setup; no other row;
+	///  step 2026120701's PatientServicesSetup rows (FKey 0, no date limit) for the planned user groups with Setup, and step 2026122701's
+	///  EmailMessageDelete rows (FKey 0, no date limit) for every user group, which that step writes there itself; no other row;
 	///- codegroup: what the Insurance History step plans (InsHistCodeGroupPlan): each planned new group (since 2026-11-07 the step only adds groups used
 	///  for Insurance History) is one added row with the planned values; a planned update (none since then) may change only ProcCodes and the three
 	///  26.1 history columns; no other row or column may change, no other row may be added, and no row may go;
@@ -173,7 +174,9 @@ namespace AdoptionValidation {
 			public int CountListenGrantsAdded;
 			///<summary>Patient Services Setup grants step 2026120701 added, all of them planned (PlanApiPermGrants.ListPatientServicesGrants).</summary>
 			public int CountPatientServicesGrantsAdded;
-			///<summary>True when adoption added the program's permission table (forkgrouppermission, FORK-ROWS), which holds the five grant steps'
+			///<summary>Email Delete grants step 2026122701 added, all of them planned (PlanApiPermGrants.ListEmailDeleteGrants).</summary>
+			public int CountEmailDeleteGrantsAdded;
+			///<summary>True when adoption added the program's permission table (forkgrouppermission, FORK-ROWS), which holds the six grant steps'
 			///rows (the Count*GrantsAdded above count them there).</summary>
 			public bool IsProgramPermissionsAdded;
 			///<summary>claimpayment notes that were NULL and are now empty.</summary>
@@ -797,7 +800,8 @@ namespace AdoptionValidation {
 		///Presets grant step's rows (ImageAdjustGrantPlan: the planned Setup groups), the OpenPMS API permission grant step's rows
 		///(ApiPermissionGrantPlan: the planned user groups), step 2026120520's CallRecordingListen rows (ApiPermissionGrantPlan.ListListenGrants)
 		///and step 2026120701's PatientServicesSetup rows (ApiPermissionGrantPlan.ListPatientServicesGrants), each FKey 0 without a date limit. Those
-		///steps write them into grouppermission and step 2026121241 moves them into forkgrouppermission, the second table of this program that
+		///steps write them into grouppermission and step 2026121241 moves them into forkgrouppermission; step 2026122701 writes its EmailMessageDelete
+		///rows (ApiPermissionGrantPlan.ListEmailDeleteGrants) there itself. It is the second table of this program that
 		///adoption fills (after the stock ledger): it must hold exactly those rows and no other. The shared check (ForkRowsCheck) finds a grant
 		///of the program's numbers left in grouppermission.</summary>
 		private static void CheckProgramPermissions(Db db,string original,string adopted,Result result) {
@@ -846,6 +850,10 @@ namespace AdoptionValidation {
 			List<ApiPermissionGrants.Grant> listPatientServicesGrants=result.PlanApiPermGrants?.ListPatientServicesGrants??new List<ApiPermissionGrants.Grant>();
 			listExpected.AddRange(listPatientServicesGrants.Select(x => (new Migration26_1Plan.GroupPermRow { UserGroupNum=x.UserGroupNum,FKey=0,
 				NewerDate=DateTime.MinValue,NewerDays=0 }.Describe((int)x.PermType),PermNamePatientServicesGrants)));
+			//The Email Delete grant step's rows: EmailMessageDelete (FKey 0, no date limit) for every user group.
+			List<ApiPermissionGrants.Grant> listEmailDeleteGrants=result.PlanApiPermGrants?.ListEmailDeleteGrants??new List<ApiPermissionGrants.Grant>();
+			listExpected.AddRange(listEmailDeleteGrants.Select(x => (new Migration26_1Plan.GroupPermRow { UserGroupNum=x.UserGroupNum,FKey=0,
+				NewerDate=DateTime.MinValue,NewerDays=0 }.Describe((int)x.PermType),PermNameEmailDeleteGrants)));
 			int countExpected=listExpected.Count;
 			List<object[]> listRows=db.Rows("SELECT ForkGroupPermNum,UserGroupNum,PermType,FKey,NewerDate,NewerDays FROM `"+adopted+"`.`"+table+"` ORDER BY ForkGroupPermNum");
 			foreach(Migration26_1Plan.GroupPermRow row in listRows.Select(Migration26_1Plan.ToGroupPermRow)) {
@@ -853,8 +861,8 @@ namespace AdoptionValidation {
 				int index=listExpected.FindIndex(x => x.describe==describe);
 				if(index<0) {
 					result.ListFailures.Add(table+" row "+row.GroupPermNum+" ("+describe+") is not one of the grants migration-preview lists for "+original
-						+"; the fork migration moves only the routine maintenance, Image Adjust Presets, OpenPMS API permission, Listen to Call Recordings and "
-						+"Patient Services Setup grants there.");
+						+"; the fork migration writes only the routine maintenance, Image Adjust Presets, OpenPMS API permission, Listen to Call Recordings, "
+						+"Patient Services Setup and Email Delete grants there.");
 					continue;
 				}
 				string permName=listExpected[index].permName;
@@ -872,6 +880,9 @@ namespace AdoptionValidation {
 				}
 				else if(permName==PermNamePatientServicesGrants) {
 					result.CountPatientServicesGrantsAdded++;
+				}
+				else if(permName==PermNameEmailDeleteGrants) {
+					result.CountEmailDeleteGrantsAdded++;
 				}
 				listExpected.RemoveAt(index);
 			}
@@ -901,6 +912,10 @@ namespace AdoptionValidation {
 				listParts.Add(PatientServicesSetupGrant.PERM_TYPE+" for the user groups with Setup: "+result.CountPatientServicesGrantsAdded+" of the "
 					+listPatientServicesGrants.Count+" planned row(s)");
 			}
+			if(listEmailDeleteGrants.Count>0) {
+				listParts.Add(EmailMessageDeleteGrant.PERM_TYPE+" for every user group: "+result.CountEmailDeleteGrantsAdded+" of the "
+					+listEmailDeleteGrants.Count+" planned row(s)");
+			}
 			result.ListLines.Add("Program permissions: "+table+" added (step "+ForkPermissionTables.LEVEL+"), "
 				+(countExpected==0 ? "no grant planned" : string.Join("; ",listParts)+" (FKey 0, no date limit), as migration-preview lists")
 				+(isClean ? "; no other row, and no grant of the program's own permissions left in grouppermission." : " (see the failures)."));
@@ -918,6 +933,8 @@ namespace AdoptionValidation {
 		private const string PermNameListenGrants="ListenGrants";
 		///<summary>The name under which the expected grants list the Patient Services Setup grant step's rows (ApiPermissionGrantPlan).</summary>
 		private const string PermNamePatientServicesGrants="PatientServicesGrants";
+		///<summary>The name under which the expected grants list the Email Delete grant step's rows (ApiPermissionGrantPlan).</summary>
+		private const string PermNameEmailDeleteGrants="EmailDeleteGrants";
 
 		///<summary>The columns whose stored values the 25.4 and 26.1 steps change with their definition (Migration26_1Plan.ArrayValueChangingColumns):
 		///claimpayment.Note only from NULL to an empty string, as many as migration-preview counts; insverify and insverifyhist.DateLastAssigned only from a

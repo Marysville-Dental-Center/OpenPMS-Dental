@@ -955,6 +955,11 @@ namespace OpenPmsDentalBusiness{
 		///Setup (8).</summary>
 		[Description("Patient Services Setup")]
 		PatientServicesSetup=10206,
+		///<summary>10207 - OpenPMS API (fork only): delete an e-mail that was sent or received, in the Email Inbox or in the message's own window
+		///(EmailMessages.IsDeletePermissionNeeded). Opening, reading, answering and hiding one ask nothing, nor does a message that was never sent. The
+		///API checks it too. No date limit. Granted by fork migration 2026122701 to every user group.</summary>
+		[Description("Email Delete")]
+		EmailMessageDelete=10207,
 	}
 }
 

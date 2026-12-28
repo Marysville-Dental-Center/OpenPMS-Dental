@@ -46,10 +46,21 @@ for the permissions of the API's features (50 values; later API permissions take
 | 10204 | `SpeechDictate` | Dictate | Dictate into a patient's chart, and review the dictations the practice allows, through the API's speech part (`/speech`; [scribe-1-dictation.md](scribe-1-dictation.md), section 8; proposed 2026-11-30, in the program since SCRIBE-1, 2026-12-21). No upgrade grant: the administrator grants it to the user groups that dictate |
 | 10206 | `PatientServicesSetup` | Patient Services Setup | Save the settings and rules of the patient services, what patients do on their own: online booking, the forms they owe, the patient app ([api-practice-settings.md](api-practice-settings.md), section 6; owner, 2026-12-07: Open PMS has no eServices). The API checks it in place of `EServicesSetup`. Granted by its own step 2026120701 to every group holding `Setup` |
 | 10205 | `PredeterminationDecide` | Predetermination Decision | Decide in the Treatment Plan module whether a procedure gets a predetermination ([predetermination-decision.md](predetermination-decision.md), package PREDET; reserved 2026-12-06 as 10204, moved to 10205 the same day because `SpeechDictate` had 10204 since 2026-11-30; built with PREDET-2). No upgrade grant: the administrator grants it to the providers' user group |
+| 10207 | `EmailMessageDelete` | Email Delete | Delete an e-mail that was sent or received, web mail included, in the Email Inbox or in the message's own window (section 2.1; owner, 2026-12-27: "Only for deleting (Recommended)") |
 
 Names are the ones the API's specification already uses (its `docs/decisions.md`, 2026-11-29). `CallRecordingListen` is separate from
 `CommContacts` on purpose: a recording holds more than a note does, so an office may let staff work the inbox without hearing recordings.
 `AnalyticsDrillDown` is separate from the analytics figures themselves: a figure is a count, the drill-down is a list of patients.
+
+### 2.1 What Email Delete asks for
+
+The program checks it itself (`EmailMessages.IsDeletePermissionNeeded`), and the API by the same rule, from step 2026122701 on:
+
+- Asked: **Delete** in the Email Inbox, of a message that is not attached to a patient, web mail included, and Delete in the message's own window,
+  of a message that was sent or received or whose sending failed. When one of several selected messages needs it, nothing is done without it.
+- Not asked: opening, reading, answering, forwarding and hiding a message (Delete in the inbox only hides one that is attached to a patient);
+  deleting a message that was never sent (`SentOrReceived` Neither), since Edit Email saves a new message when it opens and deletes it when it is
+  closed unsent; deleting old e-mails in the Backup window, which asks for Backup.
 
 ## 3. Where they sit in the security tree
 
@@ -59,6 +70,7 @@ Names are the ones the API's specification already uses (its `docs/decisions.md`
 - **Main Toolbar**, right after Commlog Edit: Communication Contacts, Notes and Inbox, with **Listen to Call Recordings** as its
   child (as Sheet Delete is Sheet Edit's child): the communication permissions stay together, and the recording permission reads as a part
   of the contacts. A child in the tree is only where it is shown; each permission is granted on its own.
+- **Main Toolbar**, right after Email Send: **Email Delete**, beside it, since neither needs the other.
 - **Main Menu > eServices**, right after eServices Setup: **Workflow Setup**, the API's scheduled work that takes over from eServices' automated
   messaging.
 - **Main Menu > Reports**, right after User Query Admin: **Analytics Drill Down**, beside the query permissions, which also show lists of
@@ -89,6 +101,7 @@ for analytics drill-down. So that nobody loses access when the API switches to t
 | `WorkflowSetup` (10202) | `EServicesSetup` (91) | The stand-in of workflow setup |
 | `AnalyticsDrillDown` (10203) | `UserQuery` (19) | The stand-in of the drill-down |
 | `PatientServicesSetup` (10206) | `Setup` (8), by its own step 2026120701 | The owner, 2026-12-07: "Groups that hold Setup", so whoever sets up the practice can set up the patient services |
+| `EmailMessageDelete` (10207) | Every user group, by its own step 2026122701 | Before it everybody could delete an e-mail, so nobody loses it with the update; an administrator takes it from those who should not |
 
 Rules, the same as the existing grant steps (`MaintPermissionGrants`, `ImageAdjustPresetGrants`):
 
@@ -120,9 +133,13 @@ Rules, the same as the existing grant steps (`MaintPermissionGrants`, `ImageAdju
 - Step **2026120701** (the SQL step `db/migrations/2026120701_patient_services_setup.sql`, one statement; owner, 2026-12-07) inserts
   `PatientServicesSetup` for every user group with `Setup` that has no row of it, by the same rules. The rule is
   `PatientServicesSetupGrant.Plan` in `ApiPermissionSteps.cs`; log line "Granted PatientServicesSetup to <n> user group(s) with Setup".
+- Step **2026122701** (the SQL step `db/migrations/2026122701_email_message_delete.sql`, one statement; owner, 2026-12-27) inserts
+  `EmailMessageDelete` for every row of `usergroup` that has none, by the same rules, but into `forkgrouppermission`, where the program's own grants
+  are since step 2026121241 ([fork-rows.md](fork-rows.md)). The rule is `EmailMessageDeleteGrant.Plan` in `ApiPermissionSteps.cs`; log line
+  "Granted EmailMessageDelete to <n> user group(s), all that did not have it".
 - On adoption of an Open Dental 25.3.48 database it runs like the other grant steps: `migration-preview` lists the grants
-  (`tools/AdoptionValidation/ApiPermissionGrantPlan.cs`, all three steps), and adopt's row check (`AdoptionRowCheck`) allows exactly those
-  `grouppermission` rows. No earlier step adds or removes a row of the source permissions (step 2026110206 adds Maintenance rows for the Security
+  (`tools/AdoptionValidation/ApiPermissionGrantPlan.cs`, all four steps), and adopt's row check (`AdoptionRowCheck`) allows exactly those
+  rows. No earlier step adds or removes a row of the source permissions (step 2026110206 adds Maintenance rows for the Security
   Admin groups, not Security Admin rows; the Image Adjust Presets step reads Setup and adds no Setup row), and no step grants what another
   reads, so the plans made from the original database are the steps'.
 - `db/init/new-database.sql` is regenerated with `tools/New-InitSql.ps1` (Windows, a migrated scratch database): its levels and the grant
@@ -141,7 +158,8 @@ Rules, the same as the existing grant steps (`MaintPermissionGrants`, `ImageAdju
   in the audit trail filter, no date limits; each appears once in the tree, in its place; the grant rules on synthetic rows (who gets what,
   no second row, no recordings grant from a stand-in); recordings to each Security Admin group once (`ListenGrant_GoesToEachSecurityAdminGroup_Once`);
   Patient Services Setup to each Setup group once, none from eServices Setup (`PatientServicesGrant_GoesToEachSetupGroup_Once`);
-  both steps' levels and their rows in the fork migrations README. `ForkEnumRangeTests` and FORK-ENUMS.md list
+  Email Delete to every group once (`EmailDeleteGrant_GoesToEveryGroup_Once`);
+  the steps' levels and their rows in the fork migrations README. `ForkEnumRangeTests` and FORK-ENUMS.md list
   the four values and the range.
 - `tests/ForkMigrationTests` (`ApiPermissionGrantStepTests`, a scratch database): the SQL step on synthetic user groups inserts exactly the
   planned rows in the plan's order (FKey 0, no date limit), logs the three lines, leaves existing rows alone, inserts and logs nothing on a
@@ -149,4 +167,7 @@ Rules, the same as the existing grant steps (`MaintPermissionGrants`, `ImageAdju
   its grant, and the step adds no `CallRecordingListen`. Step 2026120520 the same way on synthetic groups (two Security Admin groups granted,
   one that has it kept as it is, ChanSpy and Setup groups left alone), and in `db/init/new-database.sql` the Admin group holds it. Step
   2026120701 likewise (two Setup groups granted, one that has it kept, eServices Setup and Security Admin groups left alone), and in
-  `db/init/new-database.sql` every Setup group holds it.
+  `db/init/new-database.sql` every Setup group holds it. Step 2026122701 likewise (a group without any permission granted, one that has it kept,
+  `grouppermission` untouched), and in `db/init/new-database.sql` every user group holds it.
+- `tests/BPROCTests` (`EmailDeletePermissionDbTests`): the Email Inbox and Edit Email with and without Email Delete: what is refused, what is only
+  hidden, and what asks nothing.

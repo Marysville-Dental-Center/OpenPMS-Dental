@@ -34,8 +34,8 @@ namespace AdoptionValidation {
 	///  Record Completion, the rows it lacks (MaintenanceGrantPlan). The routine maintenance tables are created empty.
 	///- the OpenPMS API permission grant step (the SQL step 2026112801, API-PERMS) gives CommContacts to every user group with Commlog Create or
 	///  Commlog Edit, WorkflowSetup to every user group with eServices Setup and AnalyticsDrillDown to every user group with User Query, the rows
-	///  they lack (ApiPermissionGrantPlan); step 2026120520 gives CallRecordingListen to every user group with Security Admin and step 2026120701
-	///  PatientServicesSetup to every user group with Setup, the rows they lack (the same plan).
+	///  they lack (ApiPermissionGrantPlan); step 2026120520 gives CallRecordingListen to every user group with Security Admin, step 2026120701
+	///  PatientServicesSetup to every user group with Setup and step 2026122701 EmailMessageDelete to every user group, the rows they lack (the same plan).
 	///- the OpenPMS API clearinghouse step (the SQL step 2026121401, CH-API follow-up) adds the clearinghouse "OpenPMS API" where there is none
 	///  and makes it the dental and eligibility default (OpenPmsApiClearinghousePlan).
 	///- the audit trail step (the SQL step 2026122220, AUDIT-SSN) removes the Social Security numbers that importing a form wrote into audit trail

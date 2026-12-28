@@ -15,9 +15,11 @@ namespace AdoptionValidation {
 	///already has a row of that permission. And what step 2026120520 (db/migrations/2026120520_call_recording_listen_admin.sql) changes: every
 	///user group with Security Admin gets CallRecordingListen, one row (FKey 0, no date limit), unless it already has one. And what step
 	///2026120701 (db/migrations/2026120701_patient_services_setup.sql, API-SET) changes: every user group with Setup gets PatientServicesSetup,
-	///one row (FKey 0, no date limit), unless it already has one. The rows are planned by the steps' own rules (ApiPermissionGrants.Plan,
-	///CallRecordingListenGrant.Plan, PatientServicesSetupGrant.Plan) on the database's grouppermission rows; no step before them adds or
-	///removes a row of their source permissions, and none grants what another reads. A database whose ForkMigrationsApplied already
+	///one row (FKey 0, no date limit), unless it already has one. And what step 2026122701 (db/migrations/2026122701_email_message_delete.sql) changes:
+	///every user group gets EmailMessageDelete, one row (FKey 0, no date limit), unless it already has one. The rows are planned by the steps' own rules
+	///(ApiPermissionGrants.Plan, CallRecordingListenGrant.Plan, PatientServicesSetupGrant.Plan, EmailMessageDeleteGrant.Plan) on the database's
+	///grouppermission rows and user groups; no step before them adds or removes a row of their source permissions or a user group, and none grants what
+	///another reads. A database whose ForkMigrationsApplied already
 	///holds a step's level gets nothing from that step (each runs once). migration-preview prints the plan
 	///(runbook step 0.2), and adopt's row check (AdoptionRowCheck) holds the adopted copy to the plan made from the original. Reads grouppermission
 	///and the ForkMigrationsApplied preference.</summary>
@@ -49,18 +51,40 @@ namespace AdoptionValidation {
 			public List<long> ListSetupGroups=new List<long>();
 			///<summary>The PatientServicesSetup rows step 2026120701 inserts, in its order.</summary>
 			public List<ApiPermissionGrants.Grant> ListPatientServicesGrants=new List<ApiPermissionGrants.Grant>();
+			///<summary>True when step 2026122701 already ran on the database; then it changes nothing.</summary>
+			public bool IsEmailDeleteAlreadyApplied;
+			///<summary>Every user group.</summary>
+			public List<long> ListUserGroups=new List<long>();
+			///<summary>The EmailMessageDelete rows step 2026122701 inserts, in its order.</summary>
+			public List<ApiPermissionGrants.Grant> ListEmailDeleteGrants=new List<ApiPermissionGrants.Grant>();
 
 			///<summary>The number of planned rows of one permission.</summary>
 			public int CountFor(EnumPermType permType) {
 				return ListGrants.Count(x => x.PermType==permType);
 			}
 
-			///<summary>What migration-preview prints for the three steps.</summary>
+			///<summary>What migration-preview prints for the four steps.</summary>
 			public List<string> Lines() {
 				List<string> listLines=LinesStandIns();
 				listLines.Add(LineListen());
 				listLines.Add(LinePatientServices());
+				listLines.Add(LineEmailDelete());
 				return listLines;
+			}
+
+			///<summary>What migration-preview prints for step 2026122701.</summary>
+			private string LineEmailDelete() {
+				string step="Step "+EmailMessageDeleteGrant.LEVEL+" (Email Delete)";
+				if(IsEmailDeleteAlreadyApplied) {
+					return step+" changes nothing: it already ran on this database.";
+				}
+				if(ListEmailDeleteGrants.Count==0) {
+					return step+" changes nothing: "+(ListUserGroups.Count==0 ? "there is no user group." : "each user group has Email Delete already.");
+				}
+				return step+" adds "+ListEmailDeleteGrants.Count+" forkgrouppermission row(s) (FKey 0, no date limit): "+EmailMessageDeleteGrant.PERM_TYPE+" to "
+					+ListEmailDeleteGrants.Count+" of the "+ListUserGroups.Count+" user group(s) (user group "
+					+string.Join(", ",ListEmailDeleteGrants.Select(x => x.UserGroupNum))+"). The adoption log says \""
+					+EmailMessageDeleteGrant.Describe(ListEmailDeleteGrants.Count)+"\"; adopt's row check (step 4) requires exactly these rows.";
 			}
 
 			///<summary>What migration-preview prints for step 2026120701.</summary>
@@ -160,6 +184,12 @@ namespace AdoptionValidation {
 			plan.ListSetupGroups=PatientServicesSetupGrant.GetSourceGroups(listRows);
 			if(!plan.IsPatientServicesAlreadyApplied) {
 				plan.ListPatientServicesGrants=PatientServicesSetupGrant.Plan(listRows);
+			}
+			plan.IsEmailDeleteAlreadyApplied=appliedLevels.Contains(EmailMessageDeleteGrant.LEVEL.ToString(CultureInfo.InvariantCulture));
+			plan.ListUserGroups=db.Rows("SELECT UserGroupNum FROM `"+database+"`.usergroup ORDER BY UserGroupNum")
+				.Select(x => Convert.ToInt64(x[0],CultureInfo.InvariantCulture)).ToList();
+			if(!plan.IsEmailDeleteAlreadyApplied) {
+				plan.ListEmailDeleteGrants=EmailMessageDeleteGrant.Plan(plan.ListUserGroups,listRows);
 			}
 			return plan;
 		}

@@ -17,7 +17,8 @@ namespace RegistryTests {
 	[TestClass]
 	public class ApiPermissionTests {
 		private static readonly EnumPermType[] _arrayApiPerms={ EnumPermType.CommContacts,EnumPermType.CallRecordingListen,EnumPermType.WorkflowSetup,
-			EnumPermType.AnalyticsDrillDown,EnumPermType.SpeechDictate,EnumPermType.PredeterminationDecide,EnumPermType.PatientServicesSetup };
+			EnumPermType.AnalyticsDrillDown,EnumPermType.SpeechDictate,EnumPermType.PredeterminationDecide,EnumPermType.PatientServicesSetup,
+			EnumPermType.EmailMessageDelete };
 
 		[TestMethod]
 		public void Values_AreStable_InTheOpenPmsApiRange() {
@@ -29,6 +30,7 @@ namespace RegistryTests {
 			Assert.AreEqual(10204,(int)EnumPermType.SpeechDictate);//SCRIBE-1
 			Assert.AreEqual(10205,(int)EnumPermType.PredeterminationDecide);//PREDET-2
 			Assert.AreEqual(10206,(int)EnumPermType.PatientServicesSetup);
+			Assert.AreEqual(10207,(int)EnumPermType.EmailMessageDelete);
 			ForkEnumRange range=ForkEnums.ListRanges.Single(x => x.Feature==ForkEnums.FEATURE_OPENPMS_API && !x.IsTinyInt);//CH-API added its tinyint range
 			Assert.IsFalse(range.IsTinyInt);
 			Assert.AreEqual(10200,range.First);
@@ -54,6 +56,7 @@ namespace RegistryTests {
 			Assert.AreEqual("Dictate",EnumPermType.SpeechDictate.GetDescription());
 			Assert.AreEqual("Patient Services Setup",EnumPermType.PatientServicesSetup.GetDescription());
 			Assert.AreEqual("Predetermination Decision",EnumPermType.PredeterminationDecide.GetDescription());
+			Assert.AreEqual("Email Delete",EnumPermType.EmailMessageDelete.GetDescription());
 			foreach(EnumPermType permType in _arrayApiPerms) {
 				Assert.IsFalse(GroupPermissions.IsReserved(permType),permType+" is not HQ-only: Set All grants it and the tree shows it.");
 				Assert.IsTrue(GroupPermissions.HasAuditTrail(permType),permType+" is not audit-trail-only and belongs in the audit trail filter.");
@@ -92,6 +95,9 @@ namespace RegistryTests {
 			StringAssert.Contains(toolbar,"node2=SetNode(EnumPermType.CommContacts);\r\n\t\t\t\tnode.Nodes.Add(node2);".Replace("\r\n",NewLineOf(source)));
 			StringAssert.Contains(toolbar,"node3=SetNode(EnumPermType.CallRecordingListen);\r\n\t\t\t\t\tnode2.Nodes.Add(node3);".Replace("\r\n",NewLineOf(source)),
 				"Recordings sit under the contacts node.");
+			//Main Toolbar: deleting an e-mail right after Email Send, beside it: neither needs the other.
+			AssertFollows(listOrder,EnumPermType.EmailSend,EnumPermType.EmailMessageDelete);
+			StringAssert.Contains(toolbar,"node2=SetNode(EnumPermType.EmailMessageDelete);\r\n\t\t\t\tnode.Nodes.Add(node2);".Replace("\r\n",NewLineOf(source)));
 			//Main Menu > eServices: workflow setup right after eServices Setup.
 			AssertFollows(listOrder,EnumPermType.EServicesSetup,EnumPermType.WorkflowSetup);
 			StringAssert.Contains(GetRegion(source,"eServices"),"EnumPermType.WorkflowSetup");
@@ -271,6 +277,42 @@ namespace RegistryTests {
 			StringAssert.Contains(readme,"| 2026120701 | `db/migrations/2026120701_patient_services_setup.sql`");
 			string spec=File.ReadAllText(TestPaths.GetRepoFile("docs","specs","openpms-api-permissions.md"));
 			StringAssert.Contains(spec,"Step **2026120701**");
+		}
+
+		///<summary>Owner, 2026-12-27: deleting an e-mail asks a permission of its own, and nobody loses it with the update: step 2026122701 gives it to
+		///every user group that has no row of it, once, FKey 0 and no date limit.</summary>
+		[TestMethod]
+		public void EmailDeleteGrant_GoesToEveryGroup_Once() {
+			Assert.AreEqual(EnumPermType.EmailMessageDelete,EmailMessageDeleteGrant.PERM_TYPE);
+			List<(long UserGroupNum,int PermType)> listRows=new List<(long,int)> {
+				(10,(int)EnumPermType.CommContacts),
+				(40,(int)EnumPermType.EmailMessageDelete),//has it already
+				(90,(int)EnumPermType.EmailMessageDelete),//a group that is gone
+			};
+			List<long> listUserGroupNums=new List<long> { 70,10,40,50 };
+			List<ApiPermissionGrants.Grant> listGrants=EmailMessageDeleteGrant.Plan(listUserGroupNums,listRows);
+			CollectionAssert.AreEqual(new[] { "10:EmailMessageDelete","50:EmailMessageDelete","70:EmailMessageDelete" },
+				listGrants.Select(x => x.UserGroupNum+":"+x.PermType).ToArray(),"UserGroupNum order, also a group without any permission; nothing for 40.");
+			listRows.AddRange(listGrants.Select(x => (x.UserGroupNum,(int)x.PermType)));
+			Assert.AreEqual(0,EmailMessageDeleteGrant.Plan(listUserGroupNums,listRows).Count,"A second plan on the granted rows is empty.");
+			Assert.AreEqual("Granted EmailMessageDelete to 2 user group(s), all that did not have it",EmailMessageDeleteGrant.Describe(2));
+		}
+
+		[TestMethod]
+		public void EmailDeleteGrantStep_HasItsDatedLevel_AndIsDocumented() {
+			List<ForkMigrationStep> listSteps=ForkMigrationRunner.GetSteps();
+			SqlForkMigrationStep step=listSteps.OfType<SqlForkMigrationStep>().Single(x => x.Level==EmailMessageDeleteGrant.LEVEL);
+			Assert.AreEqual(2026122701,step.Level);
+			Assert.AreEqual("2026122701_email_message_delete.sql",step.FileName);
+			Assert.AreEqual("Email Delete for every user group",step.Name);
+			ForkMigrationRunner.ValidateStep(step);
+			Assert.AreEqual(1,listSteps.Count(x => x.Level==2026122701));
+			CollectionAssert.AreEqual(new[] { EmailMessageDeleteGrant.Describe(3) },
+				step.ListLogFormats.Select(x => x.Replace(SqlForkMigrationStep.LOG_ROWS_PLACEHOLDER,"3")).ToList());
+			string readme=File.ReadAllText(TestPaths.GetRepoFile("OpenPmsDentalBusiness","Misc","ForkMigrations","README.md"));
+			StringAssert.Contains(readme,"| 2026122701 | `db/migrations/2026122701_email_message_delete.sql`");
+			string spec=File.ReadAllText(TestPaths.GetRepoFile("docs","specs","openpms-api-permissions.md"));
+			StringAssert.Contains(spec,"Step **2026122701**");
 		}
 		#endregion Upgrade grants
 	}

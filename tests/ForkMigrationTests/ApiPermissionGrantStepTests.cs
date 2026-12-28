@@ -254,6 +254,69 @@ namespace ForkMigrationTests {
 			}
 		}
 
+		///<summary>Synthetic groups: one without any permission, one with several, one that has Email Delete already. Step 2026122701 inserts exactly the
+		///planned rows into the program's own table, leaves Open Dental's alone, logs one line, a second run inserts nothing, and a database whose
+		///ForkMigrationsApplied holds the level is skipped, so a grant that an administrator removed is not given back.</summary>
+		[TestMethod]
+		public void EmailDeleteStep_GrantsEveryGroup_Once_AndLeavesEverythingElse() {
+			RequireServer();
+			string database=CreateScratch("maildel");
+			string table=ForkPermissionTables.TABLE_FORK_GROUP_PERMISSION;
+			try {
+				CreateTables();
+				string sql=File.ReadAllText(TestDb.FindRepoFile(Path.Combine("db","init","new-database.sql")),new UTF8Encoding(false));
+				DataCore.NonQ(ExtractStatement(sql,"CREATE TABLE `"+table+"` ("));
+				DataCore.NonQ(ExtractStatement(sql,"CREATE TABLE `usergroup` ("));
+				DataCore.NonQ("INSERT INTO usergroup (UserGroupNum,Description,UserGroupNumCEMT) VALUES(403,'C',0),(401,'A',0),(402,'B',0)");
+				InsertRows((401,EnumPermType.Setup,0),(401,EnumPermType.EmailSend,0));
+				DataCore.NonQ("INSERT INTO "+table+" (NewerDate,NewerDays,UserGroupNum,PermType,FKey) VALUES('0001-01-01',0,401,10200,0),('0001-01-01',7,402,10207,0)");
+				string checksumBefore=Checksum();
+				List<ApiPermissionGrants.Grant> listPlan=EmailMessageDeleteGrant.Plan(new List<long> { 401,402,403 },new List<(long,int)> { (401,10200),(402,10207) });
+				List<string> listLog=RunStep(database,EmailMessageDeleteGrant.LEVEL);
+				CollectionAssert.AreEqual(new[] { "Granted EmailMessageDelete to 2 user group(s), all that did not have it" },listLog.ToArray(),string.Join("\r\n",listLog));
+				CollectionAssert.AreEqual(listPlan.Select(x => x.UserGroupNum+":"+(int)x.PermType).ToList(),
+					DataCore.GetTable("SELECT UserGroupNum,PermType FROM "+table+" WHERE ForkGroupPermNum>2 AND FKey=0 AND NewerDays=0 AND NewerDate='0001-01-01' "
+						+"ORDER BY ForkGroupPermNum").Select().Select(x => x[0].ToString()+":"+x[1].ToString()).ToList(),"The SQL inserts exactly Plan's rows, in Plan's order.");
+				Assert.AreEqual(4,Count(table));
+				Assert.AreEqual("7",DataCore.GetScalar("SELECT NewerDays FROM "+table+" WHERE UserGroupNum=402"),"An existing row is not touched.");
+				Assert.AreEqual(checksumBefore,Checksum(),"Open Dental's table is not touched.");
+				Assert.AreEqual(0,RunStep(database,EmailMessageDeleteGrant.LEVEL).Count,"A second run logs nothing.");
+				Assert.AreEqual(4,Count(table),"A second run inserts nothing.");
+				DataCore.NonQ("DELETE FROM "+table+" WHERE UserGroupNum=401 AND PermType=10207");
+				DataCore.NonQ("INSERT INTO preference (PrefName,ValueString,Comments) VALUES ('ForkMigrationsApplied','2026122520,2026122701',NULL)");
+				ForkMigrationResult result=ForkMigrationRunner.Run(new ForkMigrationOptions {
+					ListSteps=new List<ForkMigrationStep> { GetStep(EmailMessageDeleteGrant.LEVEL) },RunAll=true });
+				Assert.AreEqual(0,result.ListStepsRun.Count);
+				Assert.AreEqual(1,result.ListStepsSkipped.Count);
+				Assert.AreEqual(0,Count(table+" WHERE UserGroupNum=401 AND PermType=10207"));
+			}
+			finally {
+				DropScratch(database);
+			}
+		}
+
+		///<summary>In db/init/new-database.sql every user group has Email Delete already, so the step adds nothing.</summary>
+		[TestMethod]
+		public void EmailDeleteGrant_OnTheNewDatabaseGroups_EveryGroupHoldsIt() {
+			RequireServer();
+			string database=CreateScratch("maildelnew");
+			string table=ForkPermissionTables.TABLE_FORK_GROUP_PERMISSION;
+			try {
+				string sql=File.ReadAllText(TestDb.FindRepoFile(Path.Combine("db","init","new-database.sql")),new UTF8Encoding(false));
+				DataCore.NonQ(ExtractStatement(sql,"CREATE TABLE `"+table+"` ("));
+				DataCore.NonQ(ExtractStatement(sql,"INSERT INTO `"+table+"` ("));
+				DataCore.NonQ(ExtractStatement(sql,"CREATE TABLE `usergroup` ("));
+				DataCore.NonQ(ExtractStatement(sql,"INSERT INTO `usergroup` ("));
+				long countGroups=Count("usergroup");
+				Assert.IsTrue(countGroups>0);
+				Assert.AreEqual(countGroups,Count("usergroup ug WHERE EXISTS (SELECT 1 FROM "+table+" f WHERE f.UserGroupNum=ug.UserGroupNum AND f.PermType=10207)"));
+				Assert.AreEqual(0,RunStep(database,EmailMessageDeleteGrant.LEVEL).Count,"The file has the step's rows already.");
+			}
+			finally {
+				DropScratch(database);
+			}
+		}
+
 		#region Helpers
 		private static void RequireServer() {
 			string skipReason=TestDb.GetSkipReason();
