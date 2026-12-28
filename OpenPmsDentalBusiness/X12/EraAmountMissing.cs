@@ -133,7 +133,7 @@ namespace OpenPmsDentalBusiness {
 		///<summary>Why the ERA is not finished, and the ways out: the tool tip of the claim's empty Recd cell, and what a double click on the claim says.</summary>
 		public static string GetText(EraMissing eraMissing) {
 			if(eraMissing.IsNotRead) {
-				return Lans.g("X835","An amount of this payment can't be read and isn't entered yet. Enter it by hand on the claim that it is for, also when it is 0. Not entering it? Click Detach Claim.");
+				return Lans.g("X835","An amount of this payment can't be read and isn't entered yet. Enter it by hand in its procedure's row, on the claim that it is for, also when it is 0. Not entering it? Click Detach Claim.");
 			}
 			return string.Format(Lans.g("X835","{0} of this payment isn't entered yet, for a procedure on a claim that was split off. Enter it there. Entered on another claim already? "
 				+"Put this ERA's check number on that insurance payment. Not entering it? Click Detach Claim."),eraMissing.Amount.ToString("C"));

@@ -48,6 +48,7 @@ namespace BERATests {
 		[DataRow(false,40,30,-1,true)]
 		[DataRow(false,0,70,-1,false)]
 		[DataRow(false,40,-1,20,true)]
+		[DataRow(false,40,-1,0,false)]//a total row of 0.00 says nothing of the second line
 		[DataRow(false,-1,-1,30,false)]
 		[DataRow(false,-1,-1,75,true)]
 		[DataRow(false,-1,70,0,false)]//the second line's own row is not for the first, also beside a total row
@@ -65,18 +66,60 @@ namespace BERATests {
 			Assert.AreEqual(isEntered,IsEntered(twoEras,1,out _),GetRows(twoEras));
 		}
 
+		///<summary>Payments typed by hand, the second line's procedure on a claim that was split off: 40.00 for the first line, and a total row on that claim. Any amount there is for the second line, but all
+		///rows together must have at least the 40.00 that the first one pays.</summary>
+		[TestMethod]
+		[DataRow(-5,false)]
+		[DataRow(0,true)]
+		[DataRow(48,true)]
+		public void TypedTotalRow_OnTheClaimThatWasSplitOff(double total,bool isEntered) {
+			TwoEras twoEras=CreateNotRead(isClaimRead:false);
+			Claim claimSplitOff=SplitOff(twoEras,1);
+			Attach(twoEras,claimSplitOff.ClaimNum,0);
+			TypeFirstOrSecond(twoEras,0,40);
+			TypeTotal(twoEras,total,10);
+			DataCore.NonQ("UPDATE claimproc SET ClaimNum="+POut.Long(claimSplitOff.ClaimNum)+" WHERE ProcNum=0 AND ClaimNum="+POut.Long(twoEras.Claim.ClaimNum));
+			X835 x835=twoEras.Load(1,out _);
+			x835.RefreshAttachesAndClaimProcsFromDb(out List<Etrans835Attach> listAttaches,out List<Hx835_ShortClaimProc> listClaimProcs);
+			Assert.AreEqual(1,listClaimProcs.Count(x => x.ProcNum==0 && x.ClaimNum==claimSplitOff.ClaimNum));
+			Assert.AreEqual(isEntered,x835.ListClaimsPaid[0].IsProcessed(listClaimProcs,listAttaches));
+		}
+
+		///<summary>A total row of 0.00 leaves the ERA open, because the window makes one for a write-off alone. Whether the payment may be there already is asked of the same rows and is not stricter by it:
+		///such an ERA is not deleted, and the next insurance's claims go on.</summary>
+		[TestMethod]
+		[DataRow(true,0,false)]
+		[DataRow(true,48,true)]
+		[DataRow(false,0,false)]
+		[DataRow(false,48,true)]
+		public void TotalRowOf0_LeavesTheEraOpen_ButThePaymentMayBeThere(bool isLinked,double total,bool isEntered) {
+			TwoEras twoEras=CreateNotRead(isClaimRead:false);
+			TypeFirstOrSecond(twoEras,0,40);
+			TypeTotal(twoEras,total,10);
+			twoEras.Load(1,out List<Etrans835Attach> listAttaches);
+			if(isLinked) {
+				DataCore.NonQ("UPDATE claimproc SET Etrans835AttachNum="+POut.Long(listAttaches.Single(x => x.EtransNum==twoEras.ArrayEtransNums[1]).Etrans835AttachNum)
+					+" WHERE Status="+POut.Int((int)ClaimProcStatus.Received)+" AND ClaimNum="+POut.Long(twoEras.Claim.ClaimNum));
+			}
+			Assert.AreEqual(isEntered,IsEntered(twoEras,1,out X835 x835),GetRows(twoEras));
+			Assert.IsTrue(x835.ListClaimsPaid[0].MayBeProcessed(Hx835_ShortClaimProc.RefreshForClaims(new List<long> { twoEras.Claim.ClaimNum }),listAttaches),GetRows(twoEras));
+		}
+
 		///<summary>The claim's own amount cannot be read, and staff set the claim to Received by hand. lines: both lines can be read, or one, or neither, or the claim has none.
 		///Rows typed by hand that are 0.00 in all are never such a payment.</summary>
 		[TestMethod]
 		[DataRow("both","typed 0",false)]
 		[DataRow("both","typed",true)]
 		[DataRow("both","typed 0, check number",true)]
+		[DataRow("both","bare 0, check number",false)]//no write-off, no allowed amount: no line of 40.00 is in such a row
 		[DataRow("both, of 0","typed 0",false)]
 		[DataRow("both, of 0","typed 0, check number",true)]
+		[DataRow("both, of 0","bare 0, check number",true)]
 		[DataRow("both, of 0","from the ERA with 0",true)]
 		[DataRow("one","typed 0",false)]
 		[DataRow("one","typed",true)]
 		[DataRow("one","typed 0, check number",true)]
+		[DataRow("one","bare 0, check number",false)]
 		[DataRow("one","from the ERA with 0",true)]
 		[DataRow("neither","typed 0",false)]
 		[DataRow("neither","typed",true)]
@@ -110,6 +153,9 @@ namespace BERATests {
 			Assert.IsFalse(IsEntered(twoEras,1,out _),"Nothing is received.");
 			for(int i=0;i<2;i++) {
 				TypeFirstOrSecond(twoEras,i,way!="typed" ? 0 : i==0 ? 40 : 30);
+			}
+			if(way.StartsWith("bare",StringComparison.Ordinal)) {
+				DataCore.NonQ("UPDATE claimproc SET WriteOff=0,DedApplied=0,AllowedOverride=-1 WHERE ClaimNum="+POut.Long(twoEras.Claim.ClaimNum));
 			}
 			DataCore.NonQ("UPDATE claim SET ClaimStatus='R' WHERE ClaimNum="+POut.Long(twoEras.Claim.ClaimNum));
 			if(way.Contains("check number")) {
@@ -157,6 +203,8 @@ namespace BERATests {
 		[DataRow(false,"typed 0",true,true)]
 		[DataRow(false,"typed 0, check number",false,false)]
 		[DataRow(false,"from the earlier ERA with 0",false,false)]
+		[DataRow(false,"typed 0, one from a third ERA with 0",true,false)]
+		[DataRow(false,"typed 0, one from a third ERA with 40",true,false)]
 		[DataRow(false,"typed 40",true,false)]
 		[DataRow(false,"waits",true,false)]
 		[DataRow(true,"typed 0",true,false)]
@@ -171,6 +219,7 @@ namespace BERATests {
 			string number=twoEras.Load(1,out _).TransRefNum;
 			DataCore.NonQ("UPDATE etransmessagetext INNER JOIN etrans ON etrans.EtransMessageTextNum=etransmessagetext.EtransMessageTextNum SET MessageText=REPLACE(MessageText,'"
 				+POut.String(twoEras.Load(0,out _).TransRefNum)+"','"+POut.String(number)+"') WHERE etrans.EtransNum="+POut.Long(twoEras.ArrayEtransNums[0]));
+			long etransNumThird=way.Contains("third") ? EraSameTimeDbTests.AddEra(twoEras,"3",true,40,20) : 0;
 			X835[] arrayX835s=new[] { twoEras.Load(0,out _),twoEras.Load(1,out List<Etrans835Attach> listAttaches) };
 			Assert.IsTrue(arrayX835s.All(x => x.TransRefNum==number && (x.ListClaimsPaid[0].InsPaidNotRead=="")==isClaimRead));
 			Etrans835s.Insert(new Etrans835 { EtransNum=twoEras.ArrayEtransNums[0],TransRefNum=number,PayerName=arrayX835s[0].PayerName,ControlId="",PaymentMethodCode="",PatientName="" });
@@ -178,6 +227,10 @@ namespace BERATests {
 				DataCore.NonQ("UPDATE claimproc SET Status="+POut.Int((int)ClaimProcStatus.Received)+",InsPayAmt="+(way=="typed 40" ? "20" : "0")+",Etrans835AttachNum="
 					+(way.StartsWith("from",StringComparison.Ordinal) ? POut.Long(listAttaches.Single(x => x.EtransNum==twoEras.ArrayEtransNums[0]).Etrans835AttachNum) : "0")
 					+" WHERE ClaimNum="+POut.Long(twoEras.Claim.ClaimNum));
+			}
+			if(etransNumThird!=0) {
+				DataCore.NonQ("UPDATE claimproc SET InsPayAmt="+(way.EndsWith("40",StringComparison.Ordinal) ? "40" : "0")+",Etrans835AttachNum="
+					+POut.Long(listAttaches.Single(x => x.EtransNum==etransNumThird).Etrans835AttachNum)+" WHERE ProcNum="+POut.Long(twoEras.ListProcs[0].ProcNum));
 			}
 			if(way.Contains("check number")) {
 				PutInCheck(twoEras,number);

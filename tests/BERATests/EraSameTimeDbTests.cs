@@ -60,7 +60,7 @@ namespace BERATests {
 			return twoEras;
 		}
 
-		private static long AddEra(TwoEras twoEras,string check,bool hasProcNums,decimal paidFirst,decimal paidSecond) {
+		internal static long AddEra(TwoEras twoEras,string check,bool hasProcNums,decimal paidFirst,decimal paidSecond) {
 			long GetProcNum(int i) => hasProcNums ? twoEras.ListProcs[i].ProcNum : 0;
 			string text=Era835Builder.Build(twoEras.Claim.ClaimIdentifier,twoEras.Patient.LName,twoEras.Patient.FName,_dateService,new List<Era835Line> {
 				new Era835Line("Z0120",60,paidFirst,GetProcNum(0),("CO","45",60-paidFirst)),

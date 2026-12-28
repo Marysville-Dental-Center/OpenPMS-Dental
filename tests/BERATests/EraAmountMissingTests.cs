@@ -85,7 +85,14 @@ namespace BERATests {
 		[DataRow("10 entered with 0","A 40, B ?, clp ?","claim A linked 40, split B typed 0","0")]
 		[DataRow("10 entered from the ERA","A 40, B ?, clp ?","claim A linked 40, split B linked 48","0")]
 		[DataRow("10 entered there from another ERA","A 40, B ?, clp ?","claim A linked 40, split B other 48","?")]
-		[DataRow("10 a total row on the claim","A 40, B ?, clp ?","claim A linked 40, claim total linked 0, split B waits","0")]
+		//The payment window makes a total row of 0.00 for a deductible or a write-off alone, or staff empty it. That says nothing of the line.
+		[DataRow("10 a total row on the claim","A 40, B ?, clp ?","claim A linked 40, claim total linked 0, split B waits","?")]
+		[DataRow("10 a total row on the claim, typed with 0","A 40, B ?, clp ?","claim A linked 40, claim total typed 0, split B waits","?")]
+		[DataRow("10 a total row on the claim, below 0","A 40, B ?, clp ?","claim A linked 40, claim total linked -40, split B waits","?")]
+		[DataRow("10 a total row on the claim, with money","A 40, B ?, clp ?","claim A linked 40, claim total linked 48, split B waits","0")]
+		[DataRow("10 a total row on the split-off claim, with 0","A 40, B ?, clp ?","claim A linked 40, split B waits, split total typed 0","0")]
+		[DataRow("10 a total row on the split-off claim, below 0","A 40, B ?, clp ?","claim A linked 40, split B waits, split total typed -5","0")]
+		[DataRow("10 the procedure on the claim waits, a total row with 0","A 40, E ?, clp ?","claim A linked 40, claim E waits, claim total linked 0","?")]
 		[DataRow("10 a total row on the split-off claim","A 40, B ?, clp ?","claim A linked 40, split B waits, split total typed 48","0")]
 		[DataRow("10 the procedure on the claim waits","A 40, E ?, clp ?","claim A linked 40, claim E waits","?")]
 		[DataRow("10 the procedure on the claim, entered with 0","A 40, E ?, clp ?","claim A linked 40, claim E linked 0","0")]
@@ -98,7 +105,9 @@ namespace BERATests {
 		[DataRow("10 it fits no procedure","A 40, N ?, clp ?","claim A linked 40","?")]
 		[DataRow("10 it fits no procedure, entered on one that no other line is for","A 40, N ?, clp ?","claim A linked 40, claim E linked 5","0")]
 		[DataRow("10 it fits no procedure, a total row","A 40, N ?, clp ?","claim A linked 40, claim total linked 5","0")]
+		[DataRow("10 it fits no procedure, a total row with 0","A 40, N ?, clp ?","claim A linked 40, claim total linked 0","?")]
 		[DataRow("10 a claim without lines, entered","clp ?","claim A linked 0","0")]
+		[DataRow("10 a claim without lines, a total row with 0","clp ?","claim A waits, claim total linked 0","0")]
 		[DataRow("10 only the claim's cannot be read","A 40, B 48, clp ?","claim A linked 40, split B waits","48")]
 		public void AmountMissing(string name,string lines,string rows,string missing) {
 			long claimProcNum=100;

@@ -22,7 +22,8 @@ namespace OpenPmsDentalBusiness {
 			return Math.Max(0,listLoops.Sum(x => x.InsPaid)-listProcs.Sum(x => x.InsPaid));
 		}
 
-		///<summary>For IsUnknown: true when staff entered each amount that cannot be read, whatever they entered, 0 too. By a received row of the line's procedure, one for each line, or by a total row on the claim.
+		///<summary>For IsUnknown: true when staff entered each amount that cannot be read, whatever they entered, 0 too. By a received row of the line's procedure, one for each line, or by a total row on the claim with
+		///money in it: the payment window also makes one for a deductible, an allowed amount or a write-off alone, and staff empty it, so that 0.00 there says nothing of these lines.
 		///listRowsClaim, eraRowsSplitOff: with the rows that wait. funcIsEntered: received, and entered from this ERA claim or by hand. listRowsTaken: the rows of those procedures, whose money is not
 		///for the other lines. A total row is for all of them.</summary>
 		public static bool AreEntered(List<Hx835_Claim> listLoops,List<Hx835_ShortClaimProc> listRowsClaim,Func<EraRowsSplitOff> funcGetRowsSplitOff,Func<Hx835_ShortClaimProc,bool> funcIsEntered,
@@ -33,14 +34,15 @@ namespace OpenPmsDentalBusiness {
 			if(listProcs.Count==0) {
 				return listRowsClaim.Any(funcIsEntered);
 			}
-			bool hasTotalOnClaim=listRowsClaim.Any(x => x.ProcNum==0 && funcIsEntered(x));
+			bool hasTotalOnClaim=listRowsClaim.Any(x => x.ProcNum==0 && x.InsPayAmt>0 && funcIsEntered(x));
 			EraRowsSplitOff eraRowsSplitOff=funcGetRowsSplitOff();
 			List<Hx835_ShortClaimProc> listRowsNumbered=listRowsClaim.Concat(eraRowsSplitOff.ListNamed).ToList();
 			List<Hx835_ShortClaimProc> listRowsAlike=listRowsClaim.Concat(eraRowsSplitOff.ListAlike).ToList();
 			List<Hx835_ShortClaimProc> listRowsEntered=listRowsNumbered.Concat(eraRowsSplitOff.ListAlike).Where(funcIsEntered).GroupBy(x => x.ClaimProcNum).Select(x => x.First()).ToList();
 			HashSet<long> hashSetProcNumsUsed=EraLinesWithoutRow.GetProcNumsNamed(listLoops);
+			List<Hx835_ShortClaimProc> listTotalsSplitOff=listRowsEntered.FindAll(x => x.ProcNum==0 && !listRowsClaim.Any(y => y.ClaimProcNum==x.ClaimProcNum));
 			bool IsEntered(Hx835_ShortClaimProc rowOfProc) {
-				return listRowsEntered.Any(x => x.ProcNum==rowOfProc.ProcNum || (x.ProcNum==0 && x.ClaimNum==rowOfProc.ClaimNum));//A total row on the claim that was split off.
+				return listRowsEntered.Any(x => x.ProcNum==rowOfProc.ProcNum) || listTotalsSplitOff.Any(x => x.ClaimNum==rowOfProc.ClaimNum);//Staff entered the claim that was split off itself, 0 too.
 			}
 			List<long> listProcNumsTaken=new List<long>();
 			int countWithoutProc=0;
