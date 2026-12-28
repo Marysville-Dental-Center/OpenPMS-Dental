@@ -474,11 +474,14 @@ namespace ApiTrialTests {
 			ActAnswer actAnswerB=new ActAnswer();
 			_dateTimeActed=DateTime.Now;
 			List<Difference> listDifferencesOfMail=new List<Difference>();
+			List<string> listNotesOfMail=new List<string>();
 			if(_mailWatcherA!=null) {//one after the other, so that each message is known to be of the one or of the other
 				actAnswerA=_sideProcessA!.Act(Result.Area,trialAction.Name);
 				List<MailFound> listMailA=_mailWatcherA.ReadNew();
 				actAnswerB=_sideProcessB!.Act(Result.Area,trialAction.Name);
-				listDifferencesOfMail=MailComparer.Compare(listMailA,_mailWatcherB!.ReadNew());
+				List<MailFound> listMailB=_mailWatcherB!.ReadNew();
+				listDifferencesOfMail=MailComparer.Compare(listMailA,listMailB);
+				listNotesOfMail.AddRange(listMailA.Select(x => "the program sent: "+x).Concat(listMailB.Select(x => "the API sent: "+x)));
 				if(_trialPair.IsRouted) {
 					listDifferencesOfMail.AddRange(_mailWatcherA.ReadNew().Select(MailComparer.SentByTheProgram));
 				}
@@ -506,7 +509,7 @@ namespace ApiTrialTests {
 			Comparer comparer=new Comparer(_columnRules,_keyPairs);
 			List<Difference> listDifferences=_classDefaults.AddHints(comparer.Compare(sideResultA,sideResultB,isActCompared:true),sideResultB);
 			listDifferences.AddRange(listDifferencesOfMail);
-			actionResult.Notes=comparer.Notes;
+			actionResult.Notes=comparer.Notes.Concat(listNotesOfMail).ToList();
 			Result.TablesMade.UnionWith(sideResultB.After.Keys.Where(x => sideResultB.GetAdded(x).Count>0));
 			actionResult.DifferencesNotAllowed=_allowedList.GetNotAllowed(trialAction.Name,listDifferences);
 			actionResult.CountDifferencesAllowed=listDifferences.Count-actionResult.DifferencesNotAllowed.Count;
