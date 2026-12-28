@@ -16,6 +16,9 @@ using EmailTemplate=OpenPmsDentalBusiness.EmailTemplate;
 
 namespace ApiTrialTests.Actions {
 	public static class EmailSetupActions {
+		///<summary>A template asks for Setup, its files, as those of any message, for the right to send.</summary>
+		private static readonly string[] _arrayOperationsOfFiles=new[] { "allocateEmailAttach","createEmailAttach","deleteEmailAttach" };
+
 		public static readonly TrialAction[] Actions=new[] {
 			#region Addresses
 			//The window itself asks the OpenPMS API for the address's sign-in, so the program's own way has only what its Save does.
@@ -45,14 +48,14 @@ namespace ApiTrialTests.Actions {
 				Type(form,"textBodyText","Dear [NameF],\r\nthank you for coming.");
 				Get<List<EmailAttach>>(form,"_listEmailAttachesDisplayed").Add(NewAttach("Leaflet.pdf"));
 				Press(form,"butSave_Click");
-			})),
+			})) { OpenToAnybody=_arrayOperationsOfFiles },
 			new TrialAction("A template is changed, one file goes and another comes",ArrangeTemplate,x => InTemplate(x,GetTemplate(x),false,form => {
 				Type(form,"textSubject","Another subject");
 				List<EmailAttach> listEmailAttaches=Get<List<EmailAttach>>(form,"_listEmailAttachesDisplayed");
 				listEmailAttaches.RemoveAll(y => y.DisplayedFileName=="Leaflet.pdf");
 				listEmailAttaches.Add(NewAttach("New leaflet.pdf"));
 				Press(form,"butSave_Click");
-			})),
+			})) { OpenToAnybody=_arrayOperationsOfFiles },
 			new TrialAction("A template without a description is not saved",ArrangeTemplate,x => InTemplate(x,GetTemplate(x),false,form => {
 				Type(form,"textDescription","");
 				Press(form,"butSave_Click");
@@ -61,17 +64,18 @@ namespace ApiTrialTests.Actions {
 			#endregion Templates
 
 			#region Autographs
+			//Who may send writes autographs, in the message's window.
 			new TrialAction("An autograph is added",x => { },x => InAutograph(x,new EmailAutograph { Description="",EmailAddress="",AutographText="" },true,form => {
 				Type(form,"textDescription","Front desk");
 				Type(form,"textEmailAddress","office@example.com");
 				Type(form,"textAutographText","Example Dental Office\r\n(503) 555-0100");
 				Press(form,"butSave_Click");
-			})),
+			})) { Permission=EnumPermType.EmailSend },
 			new TrialAction("An autograph is changed",ArrangeAutograph,x => InAutograph(x,GetAutograph(x),false,form => {
 				Type(form,"textAutographText","Another text\r\n(503) 555-0101");
 				Press(form,"butSave_Click");
-			})),
-			new TrialAction("An autograph is deleted",ArrangeAutograph,x => EmailAutographs.Delete(x.Keys["autograph"])),
+			})) { Permission=EnumPermType.EmailSend },
+			new TrialAction("An autograph is deleted",ArrangeAutograph,x => EmailAutographs.Delete(x.Keys["autograph"])) { Permission=EnumPermType.EmailSend },
 			#endregion Autographs
 
 			#region The archive

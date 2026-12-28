@@ -79,7 +79,7 @@ namespace ApiTrialTests.Actions {
 			{ "CommOptOut",new ActionList(new[] { "commoptout" },_arrayGroupTwo,CommOptOutActions.Actions,Array.Empty<TrialRace>()) },
 			{ "Statements",new ActionList(new[] { "dunning","ebill","famaging","statement","statementprod","stmtlink" },_arrayGroupTwo,StatementsActions.Actions,StatementsActions.Races) },
 			{ "Email",new ActionList(new[] { "emailaddress","emailattach","emailautograph","emailmessage","emailmessageuid","emailtemplate" },_arrayGroupTwo.Union(new[] { ApiArea.Email }).ToArray(),
-				EmailActions.Actions.Concat(EmailInboxActions.Actions).Concat(EmailSetupActions.Actions).ToArray(),EmailActions.Races.Concat(EmailInboxActions.Races).ToArray()) { NeedsMail=true } },
+				EmailActions.Actions.Concat(EmailInboxActions.Actions).Select(EmailWindows.InAMailbox).Concat(EmailSetupActions.Actions).ToArray(),EmailActions.Races.Concat(EmailInboxActions.Races).ToArray()) { NeedsMail=true } },
 			{ "Recalls",new ActionList(new[] { "recall","recalltrigger","recalltype" },_arrayGroupTwo,RecallsActions.Actions.Concat(RecallsAreaActions.Actions).ToArray(),RecallsActions.Races) },
 		};
 

@@ -101,6 +101,12 @@ namespace ApiTrialTests.Actions {
 			InMessage(trialContext,emailMessage,action,EmailMessages.IsReceived(emailMessage.SentOrReceived) ? GetMailbox() : GetSender(),isDeleteAllowed);
 		}
 
+		///<summary>Who sees a mailbox reaches its messages without a right, in the program's inbox as at the API.</summary>
+		public static TrialAction InAMailbox(TrialAction trialAction) {
+			trialAction.OpenToAnybody=trialAction.OpenToAnybody.Concat(new[] { "updateEmailMessage","setEmailMessageAttachments","setEmailMessageRead","receiveEmailMessages","searchEmailMessages" }).ToArray();
+			return trialAction;
+		}
+
 		///<summary>Send, or Reply, is in the window's toolbar with a menu beside it; for a message that was sent the toolbar has only Cancel.</summary>
 		public static void Send(Form form) {
 			OpenPmsDental.UI.ToolBarOD toolBarOD=Get<OpenPmsDental.UI.ToolBarOD>(form,"toolBarSend");

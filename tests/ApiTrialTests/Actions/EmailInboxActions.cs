@@ -105,7 +105,7 @@ namespace ApiTrialTests.Actions {
 				ArrangePatient(x);
 				AddMessage(x,"webmail",EmailSentOrReceived.WebMailReceived,actionChange:y => y.RawEmailIn="");
 			},x => {
-				EmailMessages.Delete(EmailMessages.GetOne(x.Keys["webmail"]));
+				InInbox(x,form => Press(form,"butDelete_Click"),"webmail");
 				SayStored(x,"webmail");
 			}) { Permission=EnumPermType.WebMailDelete,User=TrialUser.Administrator },
 			new TrialAction("A message that another computer deleted meanwhile is deleted",ArrangeMixed,x => InInbox(x,form => {
