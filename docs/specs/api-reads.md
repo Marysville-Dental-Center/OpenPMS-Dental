@@ -769,7 +769,8 @@ A difference found is a bug of the program that the move fixes, a decision of th
 - no table that a screen shows has a direct writer left (4.3), and the guard throws for any question to the database;
 - every screen is within its budget (1.1), and every save with its screen (1.2);
 - the whole trial is run again with everything on, as the areas ran one by one before;
-- the service that serves it all is installed first. An area whose operations it does not list is refused, as now.
+- the service that serves it all is installed first. An area whose operations it does not list is refused, as now;
+- the user's own tasks (`getMyTasks`) are read from a service whose answer has, for a user who is limited to clinics, only the tasks of these and of no clinic ([1.5](../port-notes/READS-TASKS.md#15-whose-clinics)).
 
 One release for everything is a larger step for a practice than ten small ones would be. What makes up for it: the trial with everything on, over the practice's own way of working on made-up data, and the way back below.
 

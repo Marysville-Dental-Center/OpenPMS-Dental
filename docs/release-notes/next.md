@@ -207,6 +207,8 @@ the program sends, and when, in the [privacy statement](../privacy.md).
   Transactions, Recurring Charges History, TSI Message History, Online Payments, Lab Cases, Medical Labs, and the two aging reports. For users who are not limited, and without clinics, nothing changes.
   Where a list has no "All", they can now choose "Unassigned": CC Recurring Charges, the Insurance Verification List, and, with the preference Enterprise Appointment Lists, Unscheduled List, Track Planned Appointments, ASAP List, Confirmations and Recalls.
 - **Tasks of users who are limited to clinics:** "All" in the Task Filter shows the tasks of your clinics and those without a clinic, as a list without a filter already did. Search, Open Tasks, Patient Tasks and Tasks of an appointment follow the lists.
+  So do pop-ups, reminders, the number beside Tasks and the numbers of new tasks beside the lists: a task of another clinic no longer comes up because you follow its list (owner,
+  2026-12-28). This holds whatever the Task Filter's default is, also when it is Disabled; staff who are not limited to clinics, and practices without clinics, see everything as before.
 - **Reactivation list:** only contacts since the patient was last seen count, also for the choice of the letter; those of an earlier reactivation counted for ever. Only a scheduled appointment (or today's
   completed one) keeps a patient off the list, not a broken one.
 - **Edit Patient, DoseSpot Consent** (DoseSpot may share the patient's medication history): once the Chart's clinical records go through the OpenPMS API, ticking it needs the permission Rx Create, because this computer then has to be given the

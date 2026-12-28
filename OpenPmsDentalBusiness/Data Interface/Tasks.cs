@@ -504,15 +504,15 @@ namespace OpenPmsDentalBusiness{
 			return listTaskSearches;
 		}
 
-		///<summary>Gets all tasks for a supplied list of task nums.</summary>
-		public static List<Task> GetMany(List<long> listTaskNums) {
+		///<summary>Gets all tasks for a supplied list of task nums. userNumClinics: those of the clinics that this user may see (GetAndClinicsOfUser); 0: of all.</summary>
+		public static List<Task> GetMany(List<long> listTaskNums,long userNumClinics=0) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				return Meth.GetObject<List<Task>>(MethodBase.GetCurrentMethod(),listTaskNums);
+				return Meth.GetObject<List<Task>>(MethodBase.GetCurrentMethod(),listTaskNums,userNumClinics);
 			}
 			if(listTaskNums==null || listTaskNums.Count==0) {
 				return new List<Task>();
 			}
-			string command="SELECT * FROM task WHERE TaskNum IN("+String.Join(",",listTaskNums)+") ORDER BY DateTimeEntry";
+			string command="SELECT * FROM task WHERE TaskNum IN("+String.Join(",",listTaskNums)+")"+(userNumClinics==0 ? "" : GetAndClinicsOfUser(userNumClinics))+" ORDER BY DateTimeEntry";
 			return Crud.TaskCrud.SelectMany(command);
 		}
 
@@ -560,10 +560,12 @@ namespace OpenPmsDentalBusiness{
 
 		///<summary>After a refresh, this is used to determine whether the Current user has received any new tasks through subscription.
 		///Must supply the current usernum.  If the listTaskNums is null, then all subscribed tasks for the user will be returned.
-		///The signal list will include any task changes including status changes and deletions.</summary>
-		public static List<Task> GetNewTasksThisUser(long userNum,long clinicNum,List<long> listTaskNums=null) {
+		///The signal list will include any task changes including status changes and deletions.
+		///The pop-ups, the reminders and the figure beside Tasks come from here: for a user who is limited to clinics only the tasks that they can see in their lists (GetAndClinicsOfUser;
+		///owner, 2026-12-28). isEveryClinic: those of all clinics.</summary>
+		public static List<Task> GetNewTasksThisUser(long userNum,long clinicNum,List<long> listTaskNums=null,bool isEveryClinic=false) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				return Meth.GetObject<List<Task>>(MethodBase.GetCurrentMethod(),userNum,clinicNum,listTaskNums);
+				return Meth.GetObject<List<Task>>(MethodBase.GetCurrentMethod(),userNum,clinicNum,listTaskNums,isEveryClinic);
 			}
 			Logger.LogToPath("",LogPath.Signals,LogPhase.Start);
 			if(userNum==0) {
@@ -574,7 +576,12 @@ namespace OpenPmsDentalBusiness{
 			}
 			if(TaskCalls.IsOn() && userNum==Security.CurUser?.UserNum) {//MA-ROUTE-TASKS: with what decides whether one pops up (TaskReads.GetInfo)
 				try {
-					return TaskReads.GetMyTasks(clinicNum,listTaskNums);
+					List<Task> listTasksOfApi=TaskReads.GetMyTasks(clinicNum,listTaskNums);
+					if(isEveryClinic || listTasksOfApi.Count==0 || GetAndClinicsOfUser(userNum)=="") {
+						return listTasksOfApi;
+					}
+					HashSet<long> hashSetTaskNums=GetMany(listTasksOfApi.Select(x => x.TaskNum).ToList(),userNum).Select(x => x.TaskNum).ToHashSet();
+					return listTasksOfApi.FindAll(x => hashSetTaskNums.Contains(x.TaskNum));
 				}
 				catch(Api.ApiException ex) {//away: read here, so that reminders still pop up
 					Api.ApiLog.Write("MA-ROUTE-TASKS: the user's tasks are read from the database: "+ex.ToLogLine());
@@ -589,9 +596,10 @@ namespace OpenPmsDentalBusiness{
 			command+="INNER JOIN tasklist ON tasklist.TaskListNum=taskancestor.TaskListNum "
 				+"INNER JOIN tasksubscription ON tasksubscription.TaskListNum=tasklist.TaskListNum AND tasksubscription.UserNum="+POut.Long(userNum)+" "
 				+"LEFT JOIN taskunread ON taskunread.TaskNum=task.TaskNum AND taskunread.UserNum="+POut.Long(userNum);
-			if(Clinics.ClinicNum!=0 || !PrefC.HasClinicsEnabled) {
-				command+=TaskLists.BuildFilterJoins(clinicNum);
-				command+=" WHERE TRUE "+TaskLists.BuildFilterWhereClause(userNum,clinicNum,Clinics.GetClinic(clinicNum)?.Region??0);
+			if(!isEveryClinic) {
+				bool isFiltered=Clinics.ClinicNum!=0 || !PrefC.HasClinicsEnabled;
+				command+=TaskLists.BuildFilterJoins(isFiltered ? clinicNum : 0);
+				command+=" WHERE TRUE "+TaskLists.BuildFilterWhereClause(userNum,isFiltered ? clinicNum : 0,isFiltered ? Clinics.GetClinic(clinicNum)?.Region??0 : 0);
 			}
 			List<Task> listTasks=TableToList(Db.GetTable(command))//This is how we set the IsUnread column.
 				.DistinctBy(x => x.TaskNum).ToList();//One row per subscription: a user subscribed to a list and to a list above it gets the task once.
@@ -1047,13 +1055,11 @@ namespace OpenPmsDentalBusiness{
 		}
 
 		///<summary>A condition for tasks of the clinics that the user may see, with AND before it: the clinic of a task is that of its patient or its appointment. A task without either,
-		///and one whose patient or appointment has no clinic, is shown to everybody (owner, 2026-12-27). A list without a clinic filter leaves the same tasks out for a user who is limited to
-		///clinics (BuildFilterWhereClause). Empty for a user who is not limited, with clinics off and with the task filters disabled. Needs only the table task in the query.</summary>
+		///and one whose patient or appointment has no clinic, is shown to everybody (owner, 2026-12-27). It is the one rule for lists, search, figures, a patient's and an appointment's tasks, and
+		///pop-ups, whatever filter a list or the practice has, also with the task filters disabled. Empty for a user who is not limited, and with clinics off. Needs only the table task in the
+		///query.</summary>
 		public static string GetAndClinicsOfUser(long userNum) {
 			Meth.NoCheckMiddleTierRole();
-			if((EnumTaskFilterType)PrefC.GetInt(PrefName.TasksGlobalFilterType)==EnumTaskFilterType.Disabled) {
-				return "";
-			}
 			return Clinics.GetAndInClinics("COALESCE((SELECT patclinic.ClinicNum FROM patient patclinic WHERE task.ObjectType="+POut.Int((int)TaskObjectType.Patient)
 				+" AND patclinic.PatNum=task.KeyNum),(SELECT aptclinic.ClinicNum FROM appointment aptclinic WHERE task.ObjectType="+POut.Int((int)TaskObjectType.Appointment)
 				+" AND aptclinic.AptNum=task.KeyNum),0)",Clinics.GetClinicNumsOfAll(Userods.GetUser(userNum)));

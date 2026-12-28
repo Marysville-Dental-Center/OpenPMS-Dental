@@ -58,13 +58,14 @@ namespace BTASKTests {
 		}
 
 		///<summary>Whatever filter the list or the practice has, a user who is limited to clinics gets the tasks of these and of no clinic: in the list, in Search, in the figures and in Tasks of
-		///an appointment. With the filters disabled there is no limit.</summary>
+		///an appointment, also with the filters disabled. Everybody else, and everybody with clinics off, gets every task.</summary>
 		[TestMethod]
 		public void ForAUserLimitedToClinics_SearchAndFiguresAreAsTheList_WhateverItsFilter() {
 			long taskListNum=TaskFilterDb.TaskListMain.TaskListNum;
 			Appointment appointmentB=Appointments.GetOneApt(Tasks.GetOne(TaskFilterDb.TaskAptPat0ClinicB).KeyNum);
 			string Read(params long[] arrayFilter) {//what UserControlTasks.SetFiltersToDefault sets: 0 without a filter, nothing with the filters disabled
-				return "list "+GetShown(L(arrayFilter),L(arrayFilter),userod:TaskFilterDb.UserClinicA).Count+", search "+SearchSynthetic().Count+", appointment "+Tasks.GetMany(appointmentB.AptNum).Count
+				return "list "+GetShown(L(arrayFilter),L(arrayFilter),userod:Security.CurUser).Count+", new "
+					+TaskLists.RefreshMainTrunk(Security.CurUser.UserNum,TaskType.All).Single(x => x.TaskListNum==taskListNum).NewTaskCount+", search "+SearchSynthetic().Count+", appointment "+Tasks.GetMany(appointmentB.AptNum).Count
 					+", patient "+Tasks.GetCountPatientTickets(TaskFilterDb.PatB.PatNum);
 			}
 			void SetFilters(EnumTaskFilterType filterOfList,EnumTaskFilterType filterDefault) {
@@ -74,19 +75,26 @@ namespace BTASKTests {
 			}
 			Userod userodWas=Security.CurUser;
 			Security.CurUser=TaskFilterDb.UserClinicA;
+			Prefs.UpdateBool(PrefName.TasksNewTrackedByUser,false);//the numbers beside the lists: every new task
 			try {
-				Assert.AreEqual("list 4, search 4, appointment 0, patient 0",Read(0),"By the practice's default, clinic.");
+				Assert.AreEqual("list 4, new 4, search 4, appointment 0, patient 0",Read(0),"By the practice's default, clinic.");
 				SetFilters(EnumTaskFilterType.None,EnumTaskFilterType.Clinic);
-				Assert.AreEqual("list 4, search 4, appointment 0, patient 0",Read(0),"The list has no filter.");
+				Assert.AreEqual("list 4, new 4, search 4, appointment 0, patient 0",Read(0),"The list has no filter.");
 				SetFilters(EnumTaskFilterType.Default,EnumTaskFilterType.None);
-				Assert.AreEqual("list 4, search 4, appointment 0, patient 0",Read(0),"The practice's default is no filter.");
+				Assert.AreEqual("list 4, new 4, search 4, appointment 0, patient 0",Read(0),"The practice's default is no filter.");
 				SetFilters(EnumTaskFilterType.Clinic,EnumTaskFilterType.None);
-				Assert.AreEqual("list 4, search 4, appointment 0, patient 0",Read(0),"The list has a filter of its own.");
+				Assert.AreEqual("list 4, new 4, search 4, appointment 0, patient 0",Read(0),"The list has a filter of its own.");
 				SetFilters(EnumTaskFilterType.Default,EnumTaskFilterType.Disabled);
-				Assert.AreEqual("list 7, search 7, appointment 1, patient 1",Read(),"The filters are disabled.");
+				Assert.AreEqual("list 4, new 4, search 4, appointment 0, patient 0",Read(),"The filters are disabled.");
+				Security.CurUser=TaskFilterDb.UserAll;
+				Assert.AreEqual("list 7, new 7, search 7, appointment 1, patient 1",Read(),"The filters are disabled, for a user who isn't limited.");
+				Security.CurUser=TaskFilterDb.UserClinicA;
+				Prefs.UpdateBool(PrefName.EasyNoClinics,true);
+				Assert.AreEqual("list 7, new 7, search 7, appointment 1, patient 1",Read(),"The practice has no clinics.");
 			}
 			finally {
 				Security.CurUser=userodWas;
+				Prefs.UpdateBool(PrefName.EasyNoClinics,false);
 				SetFilters(EnumTaskFilterType.Default,EnumTaskFilterType.Clinic);
 			}
 		}

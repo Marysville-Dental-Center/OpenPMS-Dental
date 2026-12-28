@@ -21,6 +21,8 @@ namespace BTASKTests {
 		private Userod _userReader=null!;
 		///<summary>A list of this test's own: the shared set of TaskFilterDb stays as it is.</summary>
 		private long _taskListNum;
+		///<summary>A list with tasks about the patients of the shared set, which other tests count: its tasks are deleted after the test.</summary>
+		private long _taskListNumShared;
 
 		[TestInitialize]
 		public void TestInitialize() {
@@ -38,6 +40,10 @@ namespace BTASKTests {
 		public void TestCleanup() {
 			if(TaskFilterDb.SkipReason!=null) {
 				return;
+			}
+			if(_taskListNumShared!=0) {
+				DataCore.NonQ("DELETE FROM taskunread WHERE TaskNum IN (SELECT TaskNum FROM task WHERE TaskListNum="+_taskListNumShared+")");
+				DataCore.NonQ("DELETE FROM task WHERE TaskListNum="+_taskListNumShared);
 			}
 			Prefs.UpdateBool(PrefName.TasksNewTrackedByUser,false);
 			Security.CurUser=_userBefore;
@@ -360,6 +366,86 @@ namespace BTASKTests {
 			List<Task> listTasks=Tasks.GetNewTasksThisUser(_user.UserNum,0);
 			Assert.AreEqual(1,listTasks.Count(x => x.TaskNum==task.TaskNum));
 			Assert.IsTrue(listTasks.Single(x => x.TaskNum==task.TaskNum).IsUnread);
+		}
+
+		///<summary>What a user who is limited to clinics follows: only tasks that they can see in their lists pop up, remind, and count beside Tasks (owner, 2026-12-28). A task about a patient or
+		///an appointment without a clinic, and one about nothing, is everybody's.</summary>
+		[DataTestMethod]
+		[DataRow("a new task")]
+		[DataRow("a changed description")]
+		[DataRow("a note")]
+		[DataRow("a reminder that is due")]
+		public void APopup_ComesToAUserLimitedToClinics_OnlyForATaskOfTheirLists(string kind) {
+			TaskList taskList=TaskListT.CreateTaskList("BTASK pop-ups",globalTaskFilterType:EnumTaskFilterType.None);
+			_taskListNumShared=taskList.TaskListNum;
+			TaskSubscriptionT.CreateTaskSubscription(TaskFilterDb.UserAll.UserNum,taskList.TaskListNum);
+			TaskSubscriptionT.CreateTaskSubscription(TaskFilterDb.UserClinicA.UserNum,taskList.TaskListNum);
+			long aptNumB=AppointmentT.CreateAppointment(TaskFilterDb.Pat0.PatNum,DateTime.Today.AddHours(11),0,0,clinicNum:TaskFilterDb.ClinicB.ClinicNum).AptNum;
+			Dictionary<long,string> dictNames=new Dictionary<long,string>();
+			foreach((string name,TaskObjectType taskObjectType,long keyNum) in new[] { ("own",TaskObjectType.Patient,TaskFilterDb.PatA.PatNum),("other",TaskObjectType.Patient,TaskFilterDb.PatB.PatNum),
+				("other's appointment",TaskObjectType.Appointment,aptNumB),("no clinic",TaskObjectType.Patient,TaskFilterDb.Pat0.PatNum),("nothing",TaskObjectType.None,0L) })
+			{
+				Task task=NewTask(taskList.TaskListNum,x => {
+					x.ObjectType=taskObjectType;
+					x.KeyNum=keyNum;
+					if(kind=="a reminder that is due") {
+						x.ReminderGroupId=Guid.NewGuid().ToString("N").Substring(0,20);
+						x.ReminderType=TaskReminderType.Once;
+						x.DateTimeEntry=DateTime.Now.AddMinutes(-1);
+					}
+				});
+				dictNames[task.TaskNum]=name;
+				if(kind=="a changed description") {
+					Task taskOld=task.Copy();
+					task.Descript+=" today";
+					Tasks.Update(task,taskOld);
+				}
+				if(kind=="a note") {
+					TaskNotes.Insert(new TaskNote { TaskNum=task.TaskNum,UserNum=_userAuthor.UserNum,Note="Called" });
+				}
+			}
+			string GetPopups(Userod userod) {
+				Security.CurUser=userod;
+				List<Task> listTasks=Tasks.GetNewTasksThisUser(userod.UserNum,0,dictNames.Keys.ToList());
+				if(kind=="a reminder that is due") {//as the program's timer finds it, also after the computer slept
+					TaskReminderCatchUp taskReminderCatchUp=new TaskReminderCatchUp();
+					taskReminderCatchUp.Start(DateTime.Now.AddHours(-1),new List<Task>());
+					listTasks=taskReminderCatchUp.GetDue(Tasks.GetNewTasksThisUser(userod.UserNum,0),DateTime.Now,6,false,x => Tasks.GetNewTasksThisUser(userod.UserNum,0,x));
+				}
+				return string.Join(", ",listTasks.Where(x => dictNames.ContainsKey(x.TaskNum)).OrderBy(x => x.TaskNum).Select(x => dictNames[x.TaskNum]));
+			}
+			Assert.AreEqual("own, no clinic, nothing",GetPopups(TaskFilterDb.UserClinicA));
+			Assert.AreEqual("own, other, other's appointment, no clinic, nothing",GetPopups(TaskFilterDb.UserAll));
+			//The rows alone, for the tasks that the OpenPMS API gave.
+			Assert.AreEqual("no clinic, nothing, own",string.Join(", ",Tasks.GetMany(dictNames.Keys.ToList(),TaskFilterDb.UserClinicA.UserNum).Select(x => dictNames[x.TaskNum]).OrderBy(x => x)));
+			Assert.AreEqual(5,Tasks.GetMany(dictNames.Keys.ToList()).Count);
+			Prefs.UpdateInt(PrefName.TasksGlobalFilterType,(int)EnumTaskFilterType.Disabled);
+			try {
+				Assert.AreEqual("own, no clinic, nothing",GetPopups(TaskFilterDb.UserClinicA),"with the task filters disabled");
+				Assert.AreEqual("own, other, other's appointment, no clinic, nothing",GetPopups(TaskFilterDb.UserAll),"with the task filters disabled");
+			}
+			finally {
+				Prefs.UpdateInt(PrefName.TasksGlobalFilterType,(int)EnumTaskFilterType.Clinic);
+			}
+		}
+
+		///<summary>Whoever ends a subscription has no unread mark left on its future reminders, also of clinics that they may not see.</summary>
+		[TestMethod]
+		public void EndingASubscription_TakesTheMarksOfEveryClinicsReminders() {
+			TaskList taskList=TaskListT.CreateTaskList("BTASK reminders",globalTaskFilterType:EnumTaskFilterType.None);
+			_taskListNumShared=taskList.TaskListNum;
+			TaskSubscriptionT.CreateTaskSubscription(TaskFilterDb.UserClinicA.UserNum,taskList.TaskListNum);
+			Task task=NewTask(taskList.TaskListNum,x => {
+				x.ObjectType=TaskObjectType.Patient;
+				x.KeyNum=TaskFilterDb.PatB.PatNum;
+				x.ReminderGroupId=Guid.NewGuid().ToString("N").Substring(0,20);
+				x.ReminderType=TaskReminderType.Once;
+				x.DateTimeEntry=DateTime.Now.AddDays(3);
+			});
+			TaskUnreads.SetUnread(TaskFilterDb.UserClinicA.UserNum,task.Copy());
+			Assert.AreEqual(1,GetMarkedUserNums(task.TaskNum).Count);
+			TaskSubscriptions.UnsubscList(taskList.TaskListNum,TaskFilterDb.UserClinicA.UserNum);
+			Assert.AreEqual(0,GetMarkedUserNums(task.TaskNum).Count);
 		}
 
 		[TestMethod]

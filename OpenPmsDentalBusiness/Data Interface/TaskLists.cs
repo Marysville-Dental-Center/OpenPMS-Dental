@@ -296,10 +296,10 @@ namespace OpenPmsDentalBusiness{
 			return command;
 		}
 
-		///<summary>Builds WHERE clauses appropriate to the type of GlobalFilterType.  Returns empty string if not filtering.  Pass filterClinicFkey=0 
-		///and filterRegionFkey=0 to intentionally bypass filtering.</summary>
+		///<summary>Builds WHERE clauses appropriate to the type of GlobalFilterType.  Pass filterClinicFkey=0 and filterRegionFkey=0 to intentionally bypass filtering.
+		///Always with the limit of a user who is limited to clinics (Tasks.GetAndClinicsOfUser); returns an empty string for everybody else if not filtering.</summary>
 		public static string BuildFilterWhereClause(long userNum,long filterClinicFkey,long filterRegionFkey) {
-			string command=string.Empty;
+			string command=Tasks.GetAndClinicsOfUser(userNum);
 			//Only add WHERE clauses if filtering.  Filtering will never happen if clinics are turned off, because regions link via clinics.
 			if((EnumTaskFilterType)PrefC.GetInt(PrefName.TasksGlobalFilterType)==EnumTaskFilterType.Disabled 
 				|| (filterClinicFkey==0 && filterRegionFkey==0) || !PrefC.HasClinicsEnabled) 
@@ -331,7 +331,7 @@ namespace OpenPmsDentalBusiness{
 				+" AND (patient.ClinicNum IN ("+strRegionFilterNums+") OR appointment.ClinicNum IN ("+strRegionFilterNums+"))) ";
 			//Clause for Tasks that are not connected to a patient or clinic.
 			string cmdTaskClinicIsNull="((patient.ClinicNum IS NULL) AND (appointment.ClinicNum IS NULL))";
-			command=" AND ("+cmdFilterTaskListByDefault+" OR "+cmdFilterTaskListByNone+" OR "+cmdFilterTaskListByClinic+" OR "
+			command+=" AND ("+cmdFilterTaskListByDefault+" OR "+cmdFilterTaskListByNone+" OR "+cmdFilterTaskListByClinic+" OR "
 				+cmdFilterTaskListByRegion+"OR "+cmdTaskClinicIsNull+") ";
 			return command;
 		}

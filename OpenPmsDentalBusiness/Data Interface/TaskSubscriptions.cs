@@ -132,14 +132,14 @@ namespace OpenPmsDentalBusiness{
 				return;
 			}
 			//Get all future unread reminders
-			List<Task> listTasksFutureUnreadReminders=Tasks.GetNewTasksThisUser(userNum,0)//Use clinicnum=0 to get all tasks, no task clinic filtering.
+			List<Task> listTasksFutureUnreadReminders=Tasks.GetNewTasksThisUser(userNum,0,isEveryClinic:true)//Use clinicnum=0 to get all tasks, no task clinic filtering.
 				.Where(x => Tasks.IsReminderTask(x) && x.DateTimeEntry>=DateTime.Now)
 				.ToList();
 			string command="DELETE FROM tasksubscription "
 				+"WHERE UserNum="+POut.Long(userNum)
 				+" AND TaskListNum="+POut.Long(taskListNum);
 			Db.NonQ(command);
-			List<Task> listTasksStillSubscribed=Tasks.GetNewTasksThisUser(userNum,0)//Use clinicnum=0 to get all tasks, no task clinic filtering.
+			List<Task> listTasksStillSubscribed=Tasks.GetNewTasksThisUser(userNum,0,isEveryClinic:true)//Use clinicnum=0 to get all tasks, no task clinic filtering.
 				.Where(x => Tasks.IsReminderTask(x) && x.DateTimeEntry>=DateTime.Now).ToList();
 			List<Task> listTasksUnsubForUser=listTasksFutureUnreadReminders.Where(x => !listTasksStillSubscribed.Select(y => y.TaskNum).Contains(x.TaskNum)).ToList();
 			//Set unsubbed reminders in the future to be read so reminders wont show in NewForUser tasklist.
