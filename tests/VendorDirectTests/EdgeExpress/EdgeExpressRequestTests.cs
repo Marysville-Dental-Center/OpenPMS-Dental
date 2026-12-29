@@ -26,6 +26,13 @@ namespace VendorDirectTests.EdgeExpressTests {
 			return webPaymentProperties;
 		}
 
+		///<summary>The terminal program answers when the patient is done, so it gets as long as PayConnect's terminals, not .NET's 100 seconds.</summary>
+		[TestMethod]
+		public void ATerminal_HasAsLongAsTheOthers() {
+			using EdgeExpress.TerminalWebClient terminalWebClient=new EdgeExpress.TerminalWebClient();
+			Assert.AreEqual((int)PayConnect2.TimeoutTerminal.TotalMilliseconds,terminalWebClient.MakeRequest(new Uri("https://127.0.0.1/")).Timeout);
+		}
+
 		private static Patient GetPatient(string fName,string lName) {
 			Patient patient=new Patient();
 			patient.PatNum=4242;

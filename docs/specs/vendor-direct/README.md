@@ -752,7 +752,7 @@ Per-mailbox email tokens stay in the existing `emailaddress.RefreshToken` column
   - WebView2 navigation in the vendor windows
 - **HTTPS only**, except loopback.
 - **Optional per-vendor host allow-list** (for example `*.dentalxchange.com`, `*.paygateway.com`), checked by the same handler and by the WebView2 navigation guard.
-- **Timeouts per route.** 30 s is the default. Longer where a spec says so: Graph send 100 s, PayConnect terminals 190 s.
+- **Timeouts per route.** 30 s is the default. Longer where a spec says so: Graph send 100 s, PayConnect terminals and Global Payments V1's terminal program 190 s.
 - **Retries.** Idempotent GETs only: up to 2 retries with jittered backoff, honouring `Retry-After`. Interactive waits are capped at about 10 s.
 - **POSTs that move money or send messages are never retried automatically.** Use the vendor's idempotency key where one exists (QuickBooks Online `requestid`, PostcardMania `extRefNbr`). Otherwise send a correlation ID and reconcile after a timeout (PayConnect `invoiceNumber`, PaySimple `OrderId`, EdgeExpress `ORDERID`). Microsoft `sendMail` and DoseSpot "add patient" are never auto-retried.
 - **Circuit breaker.** After a network-level failure, mark the vendor unreachable for 30 s and fail at once. Used by Dropbox and Microsoft 365, and available to all.

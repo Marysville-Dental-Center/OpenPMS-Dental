@@ -172,11 +172,29 @@ namespace OpenPmsDentalBusiness {
 
 		#endregion Helper classes
 		#region RCM Methods
+		///<summary>Waits as long as a patient may need at the terminal.</summary>
+		internal class TerminalWebClient:WebClient {
+			protected override WebRequest GetWebRequest(Uri uri) {
+				WebRequest webRequest=base.GetWebRequest(uri);
+				webRequest.Timeout=(int)RCM.TimeoutTerminal.TotalMilliseconds;
+				return webRequest;
+			}
+
+			///<summary>Tests only.</summary>
+			internal WebRequest MakeRequest(Uri uri) {
+				return GetWebRequest(uri);
+			}
+		}
+
 		///<summary>This class uses the locally installed RCM client to send transactions to EdgeExpress via a physical payment terminal.</summary>
 		public class RCM {
 			///<summary>The URL to send the request to the RCM program running on the local machine. localsystem.paygateway.com resolves to 127.0.0.1.
 			///</summary>
 			private const string _edgeExpressRCMURL="https://localsystem.paygateway.com:21113/RcmService.svc/Initialize";
+
+			///<summary>How long the terminal program may take: it answers when the patient is done at the terminal. As PayConnect's terminals (PayConnect2.TimeoutTerminal); .NET's own limit, 100 seconds,
+			///gave up on a patient who took their time, and the charge was in doubt.</summary>
+			public static readonly TimeSpan TimeoutTerminal=TimeSpan.FromSeconds(190);
 
 			///<summary>Tests only: answers in place of the terminal program on this computer.</summary>
 			public static Func<string,string> FuncDownloadForTests;
@@ -210,7 +228,7 @@ namespace OpenPmsDentalBusiness {
 					response=FuncDownloadForTests(url);
 				}
 				else {
-					using WebClient client=new WebClient();
+					using TerminalWebClient client=new TerminalWebClient();
 					response=client.DownloadString(url);
 				}
 				//Response will look like: 

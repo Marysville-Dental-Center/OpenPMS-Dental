@@ -425,3 +425,10 @@ row (`XWebResponses.GetFirstOfTransaction`), else to the payment's. A payment wi
 account that saved it (`EdgeExpress.CNP.GetClinicNumOfAlias`: the row of the page's answer, else the card's own clinic); an old card without a clinic is charged on the payment's account, and changed and deleted as before.
 
 Tests: `tests/BPAYTests/ClinicOfChargeTests` (4).
+
+## Afterwards: three more of the card windows
+
+2026-12-28. No schema change, no layout change, no new text.
+
+- **The terminal of Global Payments V1** had .NET's own limit of 100 seconds, though its program answers only when the patient is done; what came later was a charge in doubt. It has 190 seconds now, as PayConnect's terminals.
+  The payment window waits for it as before, so it may wait that much longer. Test: `ATerminal_HasAsLongAsTheOthers`.
