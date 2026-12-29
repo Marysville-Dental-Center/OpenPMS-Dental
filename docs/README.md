@@ -31,6 +31,7 @@ Also here: the [roadmap](roadmap.md), [how Open PMS - Dental differs from Open D
 
 | Document | What it covers |
 |---|---|
+| [new-computer.md](develop/new-computer.md) | From an empty Windows computer to a build and a test run: the tools for every account, MariaDB for this computer only, the offline package folder |
 | [building.md](develop/building.md) | Prerequisites, the build, the solution layout, a development copy |
 | [testing.md](develop/testing.md) | What the tests cover and how to run them |
 | [golden-pictures.md](develop/golden-pictures.md) | What the program makes of an image for a claim or an e-mail, as pictures to compare with, and what GDI+ does when it turns or flips one |
