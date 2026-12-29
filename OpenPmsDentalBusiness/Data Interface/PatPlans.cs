@@ -529,7 +529,7 @@ namespace OpenPmsDentalBusiness{
 			long orthoDefaultAutoCodeNum=PrefC.GetLong(PrefName.OrthoAutoProcCodeNum);
 			List<long> listOrthoBandingCodeNums = ProcedureCodes.GetOrthoBandingCodeNums();
 			string command=@"
-				SELECT CONCAT(patient.LName,', ', patient.FName) Patient, 
+				SELECT "+DbHelper.NameLF("patient")+@" Patient, 
 					patient.PatNum,
 					carrier.CarrierName,
 					patplan.OrthoAutoNextClaimDate, 

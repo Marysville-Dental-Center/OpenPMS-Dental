@@ -388,7 +388,7 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<string>>(MethodBase.GetCurrentMethod(),planNum,insSubNumExclude);
 			}
-			string command="SELECT CONCAT(CONCAT(LName,', '),FName) "
+			string command="SELECT "+DbHelper.NameLF("patient")+" "
 				+"FROM inssub LEFT JOIN patient ON patient.PatNum=inssub.Subscriber "
 				+"WHERE inssub.PlanNum="+POut.Long(planNum)+" "
 				+"AND inssub.InsSubNum !="+POut.Long(insSubNumExclude)+" "

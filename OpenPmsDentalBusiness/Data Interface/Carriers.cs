@@ -309,7 +309,7 @@ namespace OpenPmsDentalBusiness{
 		///<summary>The two refusals of Delete.</summary>
 		private static void ThrowIfInUse(Carrier carrier) {
 			//look for dependencies in insplan table.
-			string command="SELECT insplan.PlanNum,CONCAT(CONCAT(LName,', '),FName) FROM insplan "
+			string command="SELECT insplan.PlanNum,"+DbHelper.NameLF("patient")+" FROM insplan "
 				+"LEFT JOIN inssub ON insplan.PlanNum=inssub.PlanNum "
 				+"LEFT JOIN patient ON inssub.Subscriber=patient.PatNum " 
 				+"WHERE insplan.CarrierNum = "+POut.Long(carrier.CarrierNum)+" "
@@ -350,7 +350,7 @@ namespace OpenPmsDentalBusiness{
 			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.InsuranceSetup)) {//READS-SETUP
 				return RecordUseReads.ToNamesEachTime(RecordUseReads.GetPatients("Carrier",carrier.CarrierNum,"Subscribers"));
 			}
-			string command="SELECT CONCAT(CONCAT(LName,', '),FName) FROM patient,insplan,inssub" 
+			string command="SELECT "+DbHelper.NameLF("patient")+" FROM patient,insplan,inssub" 
 				+" WHERE patient.PatNum=inssub.Subscriber"
 				+" AND insplan.PlanNum=inssub.PlanNum"
 				+" AND insplan.CarrierNum = '"+POut.Long(carrier.CarrierNum)+"'"
