@@ -362,6 +362,33 @@ namespace BPROCTests {
 		}
 		#endregion Both ways
 
+		///<summary>Without a query, the format box stands at the left edge of both query windows, at every scale and also after the window grew. The LayoutManager takes the anchors in the constructor:
+		///a box moved after that came to stand outside the window.</summary>
+		[DataTestMethod]
+		[DataRow(false,1f)]
+		[DataRow(false,1.5f)]
+		[DataRow(true,1f)]
+		[DataRow(true,1.5f)]
+		public void QueryWindowOfATable_HasTheFormatBoxAtTheLeftEdge(bool isUserQuery,float scale) {
+			WindowRig.Run(() => {
+				using DataTable table=new DataTable();
+				table.Columns.Add("PatNum");
+				Dictionary<long,string> dictNames=new Dictionary<long,string>();
+				using FormODBase form=isUserQuery ? new FormUserQuery(table,dictNames) : (FormODBase)new FormQuery(table,dictNames);
+				LayoutManagerForms layoutManager=form.GetLayoutManager();
+				layoutManager.SetScaleMS(scale);
+				foreach(int width in new[] { 1300,1900 }) {
+					form.Size=new System.Drawing.Size(layoutManager.Scale(width),layoutManager.Scale(900));
+					layoutManager.LayoutFormBoundsAndFonts(form);
+					Control groupBox=WindowRig.Get<Control>(form,"groupBox1");
+					Control panel=groupBox.Parent!;
+					Assert.AreEqual(0,groupBox.Left);
+					Assert.IsTrue(panel.Left>=0 && panel.Left<=layoutManager.Scale(1),"The left edge at "+width+": "+panel.Left);
+					Assert.IsTrue(panel.Width>=groupBox.Width && panel.Right<=panel.Parent!.Width,"The box is whole at "+width+".");
+				}
+			});
+		}
+
 		[TestMethod]
 		public void RecallsRaw_EveryField_IsTheSame() {
 			string shown=CompareQuery(isByApi => {

@@ -65,8 +65,20 @@ namespace OpenPmsDental{
 
 		#region Constructor
 		///<summary>Can pass in null if not a report.</summary>
-		public FormQuery(ReportSimpleGrid report, bool submitQueryOnLoad = false){
+		public FormQuery(ReportSimpleGrid report, bool submitQueryOnLoad = false):this(report,submitQueryOnLoad,false) {
+		}
+
+		///<summary>API-READS (docs/port-notes/READS-REPORTS.md, section 10): shows a table that is read already. There is no query then, and nothing of the window that is about one.
+		///dictPatientNames: those that came with it; null for none.</summary>
+		public FormQuery(DataTable table,Dictionary<long,string> dictPatientNames):this(new ReportSimpleGrid { TableQ=table,DictPatientNames=dictPatientNames },false,true) {
+		}
+
+		private FormQuery(ReportSimpleGrid report,bool submitQueryOnLoad,bool isTableGiven) {
+			_isTableGiven=isTableGiven;
 			InitializeComponent();// Required for Windows Form Designer support
+			if(_isTableGiven) {
+				LayoutForTable();
+			}
 			InitializeLayoutManager();
 			//CRM-3c (docs/specs/click-to-call.md, section 7.3): a column named like a phone field offers Call <number> in the cell's menu.
 			OpenPmsDental.UI.ClickToCall.AddToDataGridView(grid2);
@@ -82,18 +94,16 @@ namespace OpenPmsDental{
 			_submitOnLoad=submitQueryOnLoad;
 		}
 
-		///<summary>API-READS (docs/port-notes/READS-REPORTS.md, section 10): shows a table that is read already. There is no query then, and nothing of the window that is about one.
-		///dictPatientNames: those that came with it; null for none.</summary>
-		public FormQuery(DataTable table,Dictionary<long,string> dictPatientNames):this(new ReportSimpleGrid { TableQ=table,DictPatientNames=dictPatientNames }) {
-			_isTableGiven=true;
-			SetVisibleForTable();
-		}
-
-		private void SetVisibleForTable() {
+		///<summary>What is left of the upper part stands at the left edge. In the designer's measures, before the LayoutManager takes them over.</summary>
+		private void LayoutForTable() {
 			foreach(Control control in new Control[] { textQuery,butFavorite,butAdd,butCopy,butPaste,butSubmit }) {
 				control.Visible=false;
 			}
-			butQView.Text=Lan.g(this,"&Table View");
+			butQView.Text="&Table View";//Lan.F translates it
+			int left=groupBox1.Left;
+			groupBox1.Left-=left;
+			butExportExcel.Left-=left;
+			panel1.Bounds=new Rectangle(1,1,groupBox1.Width,panel1.Height);
 		}
 		#endregion Constructor
 
@@ -386,12 +396,6 @@ namespace OpenPmsDental{
 			LayoutManager.Move(printPreviewControl2,new Rectangle(pad,pad,ClientSize.Width-2*pad,ClientSize.Height-2*pad-LayoutManager.Scale(24+UiGrid.SECTION_GAP)));
 			grid2.Font=bodyFont;
 			splitContainer.SplitterDistance=LayoutManager.Scale(140);
-			if(_isTableGiven) {//what is left of the upper part moves to the left edge
-				LayoutManager.MoveLocation(panel1,new Point(0,0));
-				LayoutManager.MoveLocation(groupBox1,new Point(0,0));
-				LayoutManager.MoveLocation(butExportExcel,new Point(0,groupBox1.Bottom+LayoutManager.Scale(4)));
-				splitContainer.SplitterDistance=butExportExcel.Bottom+LayoutManager.Scale(UiGrid.PAD);
-			}
 			//splitContainer.FixedPanel=FixedPanel.Panel1;
 			if(IsReport){
 				printPreviewControl2.Visible=true;

@@ -65,8 +65,21 @@ namespace OpenPmsDental {
 		#endregion Fields
 
 		#region Constructor
-		public FormUserQuery(string query = "",bool submitQueryOnLoad = false,UserQuery userQuery=null) {
+		public FormUserQuery(string query = "",bool submitQueryOnLoad = false,UserQuery userQuery=null):this(query,submitQueryOnLoad,userQuery,null,null) {
+		}
+
+		///<summary>API-READS (docs/port-notes/READS-REPORTS.md, section 10): shows a table that is read already. There is no query then, and nothing of the window that is about one.
+		///dictPatientNames: those that came with it.</summary>
+		public FormUserQuery(DataTable table,Dictionary<long,string> dictPatientNames):this("",false,null,table,dictPatientNames) {
+		}
+
+		private FormUserQuery(string query,bool submitQueryOnLoad,UserQuery userQuery,DataTable tableGiven,Dictionary<long,string> dictPatientNamesGiven) {
+			_tableGiven=tableGiven;
+			_dictPatientNamesGiven=dictPatientNamesGiven;
 			InitializeComponent();// Required for Windows Form Designer support
+			if(_tableGiven!=null) {
+				LayoutForTable();
+			}
 			InitializeLayoutManager();
 			this.DoubleBuffered=true;
 			_query = query;
@@ -81,28 +94,23 @@ namespace OpenPmsDental {
 			toolTipExport.SetToolTip(butExportCsv,Lans.g(this,"Export as comma delimited .csv file"));
 		}
 
-		///<summary>API-READS (docs/port-notes/READS-REPORTS.md, section 10): shows a table that is read already. There is no query then, and nothing of the window that is about one.
-		///dictPatientNames: those that came with it.</summary>
-		public FormUserQuery(DataTable table,Dictionary<long,string> dictPatientNames):this() {
-			_tableGiven=table;
-			_dictPatientNamesGiven=dictPatientNames;
+		///<summary>What is left of the upper part stands at the left edge. In the designer's measures, before the LayoutManager takes them and the anchors over.</summary>
+		private void LayoutForTable() {
 			foreach(Control control in new Control[] { textQuery,butFavorite,butAdd,butCopy,butPaste,butSubmit }) {
 				control.Visible=false;
 			}
+			int left=groupBox1.Left;
+			foreach(Control control in new Control[] { groupBox1,labelPrintOrientation,radioPortrait,radioLandscape }) {
+				control.Left-=left;
+			}
+			panel1.Anchor=AnchorStyles.Top|AnchorStyles.Left;
+			panel1.Bounds=new Rectangle(1,panel1.Top,groupBox1.Width,panel1.Height);
 		}
 		#endregion Constructor
 
 		#region Events
 		private void FormQuery_Load(object sender,System.EventArgs e) {
 			splitContainer.SplitterDistance=LayoutManager.Scale(140);
-			if(_tableGiven!=null) {//what is left of the upper part moves to the left edge
-				int left=groupBox1.Left;
-				panel1.Anchor=AnchorStyles.Top|AnchorStyles.Left;
-				LayoutManager.MoveLocation(panel1,new Point(LayoutManager.Scale(1),panel1.Top));
-				foreach(Control control in new Control[] { groupBox1,labelPrintOrientation,radioPortrait,radioLandscape }) {
-					LayoutManager.MoveLocation(control,new Point(control.Left-left,control.Top));
-				}
-			}
 			comboAlignment.Items.AddEnums<HorizontalAlignment>();
 			comboAlignment.SetSelected(0);
 			_horizontalAlignment=comboAlignment.GetSelected<HorizontalAlignment>();
