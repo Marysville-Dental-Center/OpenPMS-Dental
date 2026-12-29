@@ -168,7 +168,8 @@ CE is `Forms/FormClaimEdit.cs` with its parts, CS `FormClaimsSend.cs` (Insurance
 | | The lock of Edit Claim | through the API: [13](#13-edit-claim-as-built) |
 | | Which procedure is seated; a medical claim's EOB for the dental claims | through the API: the parts `SeatProcedures` and `MedicalEob` |
 | | Preview and Print, of one claim and of several | read through the API: [16](#16-a-claims-form-as-built) |
-| 3 | Insurance Claims; insurance payments | open |
+| 3 | Insurance Claims | read through the API: [18](#18-insurance-claims-as-built) |
+| | Insurance payments | open |
 | 4 | Deposits, then ERAs ([READS-DEPOSITS.md](READS-DEPOSITS.md)) | open |
 
 ## 6. Edit Claim: `getClaimEdit`
@@ -266,7 +267,7 @@ Insurance Payment Fix (Database Maintenance) has its save (`fixInsurancePayments
 | | Bug | Place | Fixed |
 |---|---|---|---|
 | E1 | A claim that a colleague sent or received meanwhile disappeared from the selection without a word on Send E-Claims: the claims are read again, but were judged by the old list, and only the list that is read after the check dropped it. It was not sent a second time. After Validate a paper claim stayed in the list | CS `RefreshAndValidateSelections` | now, with a test: a message says it |
-| E2 | The list keeps a claim's old row at every refresh, to keep the missing information: another carrier, clinic, date or tracking entered meanwhile is not shown until the claim is validated or the window opened again. The missing information stays too when it was corrected | CS `FillGrid` | with the move |
+| E2 | The list keeps a claim's old row at every refresh, to keep the missing information: another carrier, clinic, date or tracking entered meanwhile is not shown until the claim is validated or the window opened again. The missing information stays too when it was corrected | CS `FillGrid` | with the move, with a test ([18](#18-insurance-claims-as-built)) |
 | E3 | Looking at an insurance payment writes: the rows' numbers are saved when there is a gap, by opening it, without Save | PB `FillGrids` | with the move (A20) |
 | E4 | The lists of qualifiers for the date of illness and the other date have each entry twice after Split, Resend, or a seat date's change, and once more each time | CE `FillForm` | now, with a test |
 | E5 | Outstanding claims: a carrier typed in small letters is found, but does not come first | `Claims.GetOutstandingClaims` | now, with a test |
@@ -362,6 +363,22 @@ Whoever makes these files elsewhere compares them byte for byte with the program
 - **Bug fixed:** the prefix of a Dutch last name ("van der") went out with a space before it. And no file for Renaissance could be made at all: its form has places without an item, which the program took for items.
 
 X12 4010 has its record in `tests/GoldenOutputTests`.
+
+## 18. Insurance Claims as built
+
+The window's own code fills both grids either way (`FormClaimsSend.Reads.cs`; `Api/Claims/ClaimsToSendReads.cs` makes the program's rows of the answers).
+
+- **Opening:** one call for each list, side by side. The window is there at once; each grid says "Loading..." or why its list cannot be shown. The reports of the program's own connections are fetched when the list is there, not before it, and so are the checks for a practice that wants them on opening.
+- **Both lists follow the events:** a claim that a colleague sends leaves the list, and the open sends of the program's own connections show with it. The rows selected and the place stay (`GridPlace`). While a message or another window is open over this one, nothing is drawn: a send that goes through the rows finds them where they were. It is drawn when that window is closed.
+- **Before Send, Print, Validate and Labels** the claims are read once more and waited for. When they cannot be read, nothing is sent or printed, and the selection stays.
+- **What the checks found** is kept for a claim as long as nobody changed it (E2). A changed claim shows "(validated when sending)" again, with its new carrier, date or tracking.
+- **The history** has the newest 1,000 transactions of the days asked; **Show Older**, beside the dates, is there only while there are more. After Undo or a change of a transaction the place stays; a claim just sent is selected as soon as the history has it.
+
+What staff will see differently once it is switched on: the lists come a moment after the window; they change by themselves; Show Older; one message for claims that left the list, whether they were sent, received, held or deleted; and the history has the transactions of the clinics that the user may use, and of no clinic, where today it has those of all.
+
+Still read from the database: what the checks need of the claims themselves (the providers' last days, attachments, XConnect), for the program's own connections; the carriers of the labels; a transaction that is opened from the history.
+
+The window does not use the lists of [READS-APPT](READS-APPT.md) that only say that something changed: today it already fills itself when an open send is settled, and what it does with claims goes by the claim and reads them again first.
 
 ## Not read
 

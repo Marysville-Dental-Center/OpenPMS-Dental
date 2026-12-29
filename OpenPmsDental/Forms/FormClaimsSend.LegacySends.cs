@@ -32,9 +32,9 @@ namespace OpenPmsDental {
 			contextMenuStatus.Items.Add(_menuItemDidNotGoOut);
 		}
 
-		///<summary>The end of Load.</summary>
+		///<summary>The end of Load. Read through the API, the list says which are open.</summary>
 		private void LegacySends_Init() {
-			if(!LegacyOpenSends.IsUsed()) {
+			if(IsReadThroughApi || !LegacyOpenSends.IsUsed()) {
 				return;
 			}
 			_apiEventRefreshLegacySends=new ApiEventRefresh<long,Dictionary<long,LegacyOpenClaim>>("Insurance Claims' open sends",x => LegacyOpenSends.ReadInBackground(),

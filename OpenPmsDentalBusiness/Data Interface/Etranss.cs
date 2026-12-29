@@ -39,7 +39,11 @@ namespace OpenPmsDentalBusiness{
 				//For transaction types related to claims where the claimnum=0, we do not want them to show in the history section of Manage | Send Claims because they have been undone.
 				+"AND (ClaimNum<>0 OR Etype NOT IN ("+POut.Long((int)EtransType.Claim_CA)+","+POut.Long((int)EtransType.ClaimCOB_CA)+","+POut.Long((int)EtransType.Predeterm_CA)+","+POut.Long((int)EtransType.ClaimReversal_CA)+")) "
 				+"ORDER BY DateTimeTrans";
-			DataTable table=Db.GetTable(command);
+			return MakeHistory(Db.GetTable(command));
+		}
+
+		///<summary>What the history grid shows, of the rows of the transactions. READS-RD6: the same for those that come from the OpenPMS API.</summary>
+		internal static DataTable MakeHistory(DataTable table) {
 			DataTable tHist=new DataTable("Table");
 			tHist.Columns.Add("patName");
 			tHist.Columns.Add("CarrierName");

@@ -66,8 +66,11 @@ namespace OpenPmsDental{
 
 		private void FormClaimsSend_Load(object sender, System.EventArgs e) {
 			Plugins.HookAddCode(this,"FormClaimsSend.FormClaimsSend_Load_start");
-			_claimSendQueueItemArrayQueueAll=Claims.GetQueueList(0,0,0);
-			_claimSendQueueItemArrayQueueAll.ForEach(x => x.MissingData="(validated when sending)");
+			_claimSendQueueItemArrayQueueAll=new ClaimSendQueueItem[0];
+			if(!Reads_Open()) {//READS-RD6: the lists come when they are there
+				_claimSendQueueItemArrayQueueAll=Claims.GetQueueList(0,0,0);
+			}
+			_claimSendQueueItemArrayQueueAll.ForEach(x => x.MissingData=ClaimsToSendData.TextNotValidated);
 			_listNumberOfClaims=new List<int>();
 			contextMenuStatus.Items.Add(Lan.g(this,"Go to Account"),null,new EventHandler(GotoAccount_Clicked));
 			LegacySends_AddMenuItems();//LEGACY-SEND: It Went Out and It Did Not Go Out
@@ -107,17 +110,12 @@ namespace OpenPmsDental{
 					comboCustomTracking.Items.Add(_listDefsClaimCustomTracking[i].ItemName);
 				}
 			}
-			if(PrefC.RandomKeys && PrefC.HasClinicsEnabled){//using random keys and clinics
-				//Does not pull in reports automatically, because they could easily get assigned to the wrong clearinghouse
-			}
-			else{
-				using FormClaimReports formClaimReports=new FormClaimReports(); //the currently selected clinic is what the combobox defaults to.
-				formClaimReports.IsAutomaticMode=true;
-				formClaimReports.ShowDialog();
+			if(!IsReadThroughApi) {//else behind the list (Reads_AfterOpening)
+				RetrieveReports();
 			}
 			FillGrid(isRefreshRequired:false);//no need to refresh, we just got the list from the db (_arrayQueueAll above)
 			//Validate all claims if the preference is enabled.
-			if(PrefC.GetBool(PrefName.ClaimsSendWindowValidatesOnLoad)) {
+			if(!IsReadThroughApi && PrefC.GetBool(PrefName.ClaimsSendWindowValidatesOnLoad)) {
 				//This can be very slow if there are lots of claims to validate.
 				ValidateClaims(_claimSendQueueItemArrayQueueAll.ToList());
 			}
@@ -156,6 +154,18 @@ namespace OpenPmsDental{
 			FillHistory();
 			SetFilterControlsAndAction(() => FillGrid(isRefreshRequired: false),500,textCarrier,textProv,textProc);
 			LegacySends_Init();//LEGACY-SEND: the claims being sent, or that may have gone
+		}
+
+		///<summary>The reports that wait with the clearinghouse, when the window is opened.</summary>
+		private void RetrieveReports() {
+			if(PrefC.RandomKeys && PrefC.HasClinicsEnabled){//using random keys and clinics
+				//Does not pull in reports automatically, because they could easily get assigned to the wrong clearinghouse
+			}
+			else{
+				using FormClaimReports formClaimReports=new FormClaimReports(); //the currently selected clinic is what the combobox defaults to.
+				formClaimReports.IsAutomaticMode=true;
+				formClaimReports.ShowDialog();
+			}
 		}
 
 		public void FillClinicsList(long claimCustomTrackingNum) {//Not using ComboBoxClinicPicker due to adding number of unsent clinics to label of each item
@@ -300,8 +310,9 @@ namespace OpenPmsDental{
 				return;
 			}
 			if(claimSendQueueItem.ProcedureCodeString=="") {
-				Claim claim=Claims.GetClaim(claimSendQueueItem.ClaimNum);
-				List<ClaimProc> listClaimProcs=ClaimProcs.RefreshForClaim(claim.ClaimNum);
+				if(!TryReadToDelete(claimSendQueueItem.ClaimNum,out Claim claim,out List<ClaimProc> listClaimProcs)) {
+					return;
+				}
 				if(listClaimProcs.Any(x => ClaimProcs.GetInsPaidStatuses().Contains(x.Status))) {
 					MsgBox.Show(this,"Cannot delete, there are claim procedures attached to this claim.");
 					return;
@@ -340,6 +351,9 @@ namespace OpenPmsDental{
 		}
 
 		private void menuItemClearinghouse_Click(object sender, System.EventArgs e){
+			if(!Reads_CanUseClaims()) {
+				return;
+			}
 			ToolStripMenuItem menuitem=(ToolStripMenuItem)sender;
 			SendEclaimsToClearinghouse(_listClearinghouses[contextMenuEclaims.Items.IndexOf(menuitem)].ClearinghouseNum);
 		}
@@ -360,7 +374,10 @@ namespace OpenPmsDental{
 					listOldSelectedClaimNums.Add(gridMain.SelectedTags<ClaimSendQueueItem>()[i].ClaimNum);
 				}
 			}
-			if(isRefreshRequired) {
+			if(isRefreshRequired && IsReadThroughApi) {
+				Reads_AskClaims();//what is there now is shown until the answer is there
+			}
+			else if(isRefreshRequired) {
 				ClaimSendQueueItem[] claimSendQueueItemArray=Claims.GetQueueList(0,0,0);//Get fresh new "all" list from db.
 				for(int i=0;i<claimSendQueueItemArray.Length;i++) {
 					//If any data in the new list needs to be refreshed because something changed, refresh it.
@@ -378,7 +395,7 @@ namespace OpenPmsDental{
 						}
 					}
 					if(claimSendQueueItemArray[i].MissingData==null) {//Can only be null if the claim was not in the old "all" list.  For example when undo.
-						claimSendQueueItemArray[i].MissingData="(validated when sending)";
+						claimSendQueueItemArray[i].MissingData=ClaimsToSendData.TextNotValidated;
 					}
 				}
 				_claimSendQueueItemArrayQueueAll=claimSendQueueItemArray;
@@ -527,6 +544,9 @@ namespace OpenPmsDental{
 
 		private void ToolBarMain_ButtonClick(object sender, OpenPmsDental.UI.ODToolBarButtonClickEventArgs e) {
 			ToolBarClick toolBarClick;
+			if(e.Button.Tag.ToString().In("Preview","Print","Labels","Eclaims","Validate") && !Reads_CanUseClaims()) {
+				return;
+			}
 			switch(e.Button.Tag.ToString()){
 				case "Preview":
 					toolBarButPreview_Click();
@@ -651,7 +671,7 @@ namespace OpenPmsDental{
 					return;
 				}
 			}
-			if(RefreshSelections().Count==0) {//a claim that a colleague printed meanwhile is not printed again
+			if((RefreshSelections()?.Count??0)==0) {//a claim that a colleague printed meanwhile is not printed again
 				return;
 			}
 			List<long> listClaimNumsSelected=gridMain.SelectedTags<ClaimSendQueueItem>().Select(x => x.ClaimNum).ToList();
@@ -750,11 +770,14 @@ namespace OpenPmsDental{
 		}
 
 		///<summary>The selected claims, read again. Those that are not waiting to be sent any more, for example because a colleague sent or printed them since the list was read, leave the
-		///list and the selection, with a message.</summary>
+		///list and the selection, with a message. Null: they could not be read, which was said, and nothing may be done with them.</summary>
 		private List<ClaimSendQueueItem> RefreshSelections() {
 			List<long> listQueueClaimNums=gridMain.SelectedTags<ClaimSendQueueItem>().Select(x => x.ClaimNum).ToList();
 			if(listQueueClaimNums.Count==0) {
 				return new List<ClaimSendQueueItem>();//without numbers GetQueueList gets all
+			}
+			if(IsReadThroughApi) {
+				return Reads_RefreshSelections(listQueueClaimNums);
 			}
 			List<ClaimSendQueueItem> listClaimSendQueueItems=Claims.GetQueueList(listQueueClaimNums,0,0).ToList();
 			bool isAnyDeleted=listClaimSendQueueItems.Count!=listQueueClaimNums.Count;
@@ -771,15 +794,19 @@ namespace OpenPmsDental{
 			return listClaimSendQueueItems;
 		}
 
-		///<summary>Fills grid with updated information, unless only paper claims are selected and all of them still wait.</summary>
-		private void RefreshAndValidateSelections() {
+		///<summary>Fills grid with updated information, unless only paper claims are selected and all of them still wait. False: they could not be read, which was said.</summary>
+		private bool RefreshAndValidateSelections() {
 			List<ClaimSendQueueItem> listClaimSendQueueItems=RefreshSelections();
+			if(listClaimSendQueueItems==null) {
+				return false;
+			}
 			for(int i=0;i<_claimSendQueueItemArrayQueueAll.Length;i++) {
 				_claimSendQueueItemArrayQueueAll[i]=listClaimSendQueueItems.Find(x => x.ClaimNum==_claimSendQueueItemArrayQueueAll[i].ClaimNum)??_claimSendQueueItemArrayQueueAll[i];
 			}
 			if(listClaimSendQueueItems.Count>0) {//At least one claim still waits
 				ValidateClaims(listClaimSendQueueItems);//Validate refeshed claims, also fills grid
 			}
+			return true;
 		}
 
 		///<Summary>Use clearinghouseNum of 0 to indicate automatic calculation of clearinghouses.</Summary>
@@ -882,7 +909,9 @@ namespace OpenPmsDental{
 					}
 				}
 			}
-			RefreshAndValidateSelections();
+			if(!RefreshAndValidateSelections()) {
+				return;
+			}
 			if(gridMain.SelectedTags<ClaimSendQueueItem>().Count==0){//No claims selected after Validation
 				MsgBox.Show(this,"No claims to send.");
 				return;
@@ -934,9 +963,11 @@ namespace OpenPmsDental{
 			if(listClaimNumsNotConfirmed.Count>0) {//nothing was sent: the others stay selected for the next click
 				SelectClaims(listClaimSendQueueItemsSelected.Select(x => x.ClaimNum).Except(listClaimNumsNotConfirmed).ToList());
 			}
+			_hashSetClaimNumsJustSent.Clear();
+			_hashSetClaimNumsJustSent.UnionWith(listClaimSendQueueItems.Select(x => x.ClaimNum));//for when they are read through the API
 			FillHistory();
 			//Now, the cool part.  Highlight all the claims that were just sent in the history grid
-			for(int i=0;i<listClaimSendQueueItems.Count;i++){
+			for(int i=0;i<listClaimSendQueueItems.Count && !IsReadThroughApi;i++){
 				for(int j=0;j<_tableHistory.Rows.Count;j++){
 					long claimNum=PIn.Long(_tableHistory.Rows[j]["ClaimNum"].ToString());
 					if(claimNum==listClaimSendQueueItems[i].ClaimNum){
@@ -1057,7 +1088,7 @@ namespace OpenPmsDental{
 					_claimSendQueueItemArrayQueueAll[i]=claimSendQueueItemValidated.Copy();
 				}
 			}
-			FillGrid(true);//Used here to display changes immediately
+			FillGrid(true,isRefreshRequired:!IsReadThroughApi);//Used here to display changes immediately
 			Cursor.Current=Cursors.Default;
 		}
 
@@ -1146,7 +1177,7 @@ namespace OpenPmsDental{
 		}
 
 		private void comboClinic_SelectionChangeCommitted(object sender,EventArgs e) {
-			FillGrid();
+			FillGrid(isRefreshRequired:!IsReadThroughApi);
 		}
 
 		private void butNextUnsent_Click(object sender,EventArgs e) {
@@ -1181,16 +1212,17 @@ namespace OpenPmsDental{
 			}
 			if(indexClinicNext>=0) {
 				comboClinic.SelectedIndices=ListTools.FromSingle<int>(indexClinicNext);
-				FillGrid();
+				FillGrid(isRefreshRequired:!IsReadThroughApi);
 				return;
 			}
 		}
 
 		private void comboCustomTracking_SelectionChangeCommitted(object sender,EventArgs e) {
-			FillGrid();
+			FillGrid(isRefreshRequired:!IsReadThroughApi);
 		}
 
-		private void FillHistory(){
+		///<summary>isOwnChange: after something in it was changed here; the place and the selection stay when it is read through the API.</summary>
+		private void FillHistory(bool isOwnChange=false){
 			if(!dateRangePicker.IsValid()) {
 				return;
 			}
@@ -1207,7 +1239,16 @@ namespace OpenPmsDental{
 			if(comboHistoryType.SelectedIndices.Count==0) {//None selected.  The user can unselect each option manually.
 				listSelectedEtransTypes.AddRange(_listEtransTypes);
 			}
+			if(IsReadThroughApi) {
+				Reads_AskHistory(dateFrom,dateTo,listSelectedEtransTypes,isOwnChange);
+				return;
+			}
 			_tableHistory=Etranss.RefreshHistory(dateFrom,dateTo,listSelectedEtransTypes);
+			ShowHistory();
+		}
+
+		///<summary>Fills the grid from _tableHistory.</summary>
+		private void ShowHistory() {
 			//listQueue=Claims.GetQueueList();
 			gridHistory.BeginUpdate();
 			gridHistory.Columns.Clear();
@@ -1393,7 +1434,7 @@ namespace OpenPmsDental{
 				}
 			}
 			FillGrid();
-			FillHistory();
+			FillHistory(isOwnChange:true);
 		}
 
 		private void PrintHistory_Click() {
@@ -1449,7 +1490,11 @@ namespace OpenPmsDental{
 				}
 			}
 			int scroll=gridHistory.ScrollValue;
-			FillHistory();
+			FillHistory(isOwnChange:true);
+			if(IsReadThroughApi) {
+				Cursor=Cursors.Default;
+				return;
+			}
 			for(int i=0;i<_tableHistory.Rows.Count;i++){
 				if(_tableHistory.Rows[i]["EtransNum"].ToString()==etrans.EtransNum.ToString()){
 					gridHistory.SetSelected(i,true);
