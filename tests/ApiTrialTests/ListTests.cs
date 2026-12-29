@@ -59,6 +59,16 @@ namespace ApiTrialTests {
 			CollectionAssert.AreEqual(new[] { "Delete" },allowedList.GetNotSeen(new[] { "Delete" },isPart:true).Select(x => x.Action).ToArray(),"a run of single actions: perhaps another action has it");
 		}
 
+		///<summary>An action is run once more on databases that were just reset when it differs in a table that an allowed difference had left different.</summary>
+		[TestMethod]
+		public void ADifferenceInATableThatWasApartBefore_IsLookedAtOnceMore() {
+			Difference differenceRow=new Difference(DifferenceKind.Deleted,"periomeasure","1","","","IntTooth=1","");
+			Difference differenceSaid=new Difference(DifferenceKind.Said,"said","","","","deleted: 4","deleted: 2");
+			Assert.IsTrue(TrialRun.IsInTablesApart(new[] { differenceSaid,differenceRow },new[] { "periomeasure" }));
+			Assert.IsFalse(TrialRun.IsInTablesApart(new[] { differenceSaid,differenceRow },new[] { "perioexam","said" }));
+			Assert.IsFalse(TrialRun.IsInTablesApart(new[] { differenceSaid,differenceRow },Array.Empty<string>()));
+		}
+
 		///<summary>The row was the same already in one practice, and in another it was not.</summary>
 		[TestMethod]
 		public void ARowsTimeThatDidNotMove_IsNotMissed_BesideAChangeOfTheRow() {

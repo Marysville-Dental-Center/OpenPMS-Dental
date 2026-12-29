@@ -293,16 +293,25 @@ namespace ApiTrialTests {
 		}
 
 		///<summary>kind and key: the old row it runs on, "" and 0 for an action that arranges its own. Through the API, beside other work on the computer: what only the moment may have made
-		///is run once more, by itself on databases that were just reset, before it counts.</summary>
+		///is run once more, by itself on databases that were just reset, before it counts. So is what an allowed difference of an earlier action may have made: a check of Database Maintenance
+		///also finds the rows that only one side had left.</summary>
 		public ActionResult Run(TrialAction trialAction,string kind,long key) {
+			HashSet<string> hashSetTablesApart=new HashSet<string>(_hashSetTablesAllowed,StringComparer.Ordinal);
 			ActionResult actionResult=RunGuarded(trialAction,kind,key);
-			if(!_trialPair.IsRouted || actionResult.DifferencesNotAllowed.Count==0 || !actionResult.DifferencesNotAllowed.All(IsOfTheMoment)) {
+			if(!_trialPair.IsRouted || actionResult.DifferencesNotAllowed.Count==0
+				|| (!actionResult.DifferencesNotAllowed.All(IsOfTheMoment) && !IsInTablesApart(actionResult.DifferencesNotAllowed,hashSetTablesApart)))
+			{
 				return actionResult;
 			}
 			Result.Actions.Remove(actionResult);
 			ActionResult actionResultAgain=RunGuarded(trialAction,kind,key);
 			actionResultAgain.FirstRun=actionResult.DifferencesNotAllowed.Select(x => x.ToString()).ToList();
 			return actionResultAgain;
+		}
+
+		///<summary>Whether a difference is in a table that was not the same on both sides before the action began. What is said has no table: it alone is no reason.</summary>
+		public static bool IsInTablesApart(IEnumerable<Difference> differences,ICollection<string> collectionTablesApart) {
+			return differences.Any(x => x.Kind!=DifferenceKind.Said && collectionTablesApart.Contains(x.Table));
 		}
 
 		///<summary>A time that is a little different, or an answer that did not come.</summary>
