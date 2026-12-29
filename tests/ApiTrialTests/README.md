@@ -138,6 +138,7 @@ The result is `Reads-routed.txt`: each read and user, what differs with the ID o
 ### Add a read
 
 Whoever lets a method or a screen read through the API adds its line in the same piece of work. `tests/ProjectFileTests` (`ReadTrialTests`) fails while a method has `ApiRouting.IsReadRouted` and no read names it. `Reads/InsuranceReads.cs` is a short example with all that belongs to one.
+A window that asks `ApiRouting.IsReadInThisBuild` has a line in `Reads/WindowSwitches.cs`: the read that compares it, or why none does; "Open:" there says what is still to be compared.
 
 1. In `Reads/<Area>Reads.cs` (a new area: a class like it, and its name in `ReadLists.All`, `Reads/ReadTrial.cs`):
 

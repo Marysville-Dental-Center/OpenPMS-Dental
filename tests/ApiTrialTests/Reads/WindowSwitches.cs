@@ -1,0 +1,98 @@
+// READS-G10 (docs/port-notes/READS-G10.md): the windows' own switches between the database and the API (ApiRouting.IsReadInThisBuild), and which read of the trial compares what stands behind each.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+using System;
+using System.Collections.Generic;
+
+namespace ApiTrialTests.Reads {
+	///<summary>A window asks with IsReadInThisBuild which way it goes, and what it then reads has no line of its own that a read could name in Covers. So each such place stands here once: with the read that
+	///compares it, or with the reason why none does. tests/ProjectFileTests (ReadTrialTests) fails for a place that is missing here and for a line whose place is gone; ReadComparerTests for a name that is
+	///wrong.</summary>
+	public static class WindowSwitches {
+		///<summary>Starts the reason of what has to be compared still.</summary>
+		public const string OPEN="Open: ";
+
+		///<summary>Class.Method or Class.Property, and the name of a read.</summary>
+		public static readonly IReadOnlyDictionary<string,string> ComparedBy=new Dictionary<string,string>(StringComparer.Ordinal) {
+			["ControlAppt.IsPeriodReadThroughApi"]="Schedule, the day as the module shows it",
+			["ScheduleCopies.IsInThisBuild"]="Schedule, the day as the module shows it",//the copy that is kept is that answer
+			["FormApptEdit.IsReadThroughApi"]="Edit Appointment",//and a new one, by its own name
+			["ApiListWindow.IsReadThroughApi"]="Unscheduled List",//and the other lists of appointments, each by its own name
+			["AccountingReads.IsOn"]="Chart of Accounts",//and the others of AccountingAreaReads, each by its own name
+			["SupplyReads.IsOn"]="Supplies, the list",//and the others of SupplyAreaReads, each by its own name
+			["OrthoAutoClaimReads.IsOn"]=OrthoReads.CLAIMS,
+			["OrthoCaseReads.IsOn"]=OrthoReads.CASE,
+			["OrthoChartReads.IsOn"]=OrthoReads.CHART,
+			["ControlChart.IsReadThroughApi"]="Chart, a patient as the module shows them",
+			["FormMedical.Reads_Open"]="Clinical, Medical, a patient as the window shows them",
+			["FormRxEdit.GetToOpen"]="Clinical, Edit Rx",
+			["FormRxEdit.Reads_Open"]="Clinical, Edit Rx",
+			["FamilyPopupList.IsOn"]="Clinical, pop-ups of a family",
+			["ControlFamily.IsReadThroughApi"]="Family, a patient as the module shows them",
+			["FrmPatientSelect.ReadsLoad"]="Select Patient, the list of a search",
+			["ImageFiles.IsOn"]=ImagesReads.DOCUMENT,//the files themselves are looked at in the module, not here
+			["InsPlanEditData.IsOn"]="Edit Insurance Plan, as it opens",
+			["InsuranceLists.IsOn"]="Lists, Insurance Plans",
+			["InsurancePaymentReads.IsOn"]=InsPaymentReads.LIST,//and the others of that class, each by its own name
+			["DepositReads.IsOn"]=InsPaymentReads.DEPOSITS,
+			["AdjustmentReads.IsOn"]=AccountPaymentReads.ADJUSTMENT,
+			["RecurringChargeReads.IsOn"]=AccountPaymentReads.HISTORY,
+			["QuickBooksOnlineCalls.IsOn"]="QuickBooks Online, the state of the connection",
+			["PostcardCalls.IsOn"]="Postcards, the state of a clinic's account",
+			["PatientEditReads.IsOn"]="Edit Patient, everything it opens with",//and the referrals, by their own names
+			["FormProvEdit.ShowOutstandingClaims"]="Setup, Claims.GetOutstandingClaimsByProvider",
+			["MailboxReads.IsOn"]="Email Inbox, a box",
+			["ReportRuns.IsByApi"]="Report, Payments",//and each other report by its own name
+			["ReportLists.IsByApi"]="Report, Referred Procedure Tracking",//Supply Usage and Laser Labels are open still
+			["ControlTreat.IsReadThroughApi"]="Treatment Plan, a patient as the module shows them",
+			["FormInsRemain.IsReadThroughApi"]="Insurance Remaining",
+			["ClaimReads.IsOn"]="Edit Claim",
+			["ClearinghouseCalls.IsReadOn"]="Setup, Edit Clearinghouse",
+			["MaintenanceChecks.IsOn"]="Setup, Database Maintenance, the checks",
+			["TreatmentPlanModules.GetDateOfVersion17_1"]="Lists, all at once",//from the list of the updates
+		};
+
+		///<summary>Class.Method or Class.Property, and why no read compares it.</summary>
+		public static readonly IReadOnlyDictionary<string,string> NotCompared=new Dictionary<string,string>(StringComparer.Ordinal) {
+			["InsuranceCalls.CheckFirst"]="reads nothing: through the API the save checks it",
+			["FormProviderSetup.butReassign_Click"]="reads nothing: through the API the save finds the patients",
+			["FormStatementOptions.SaveToDb"]="a save",
+			["FormReplicationSetup.IsOffered"]="reads nothing: whether the menu has the window",
+			["PracticeFiles.IsOn"]="files, not rows: what comes and what becomes of it is tried by PracticeFilesTests, LetterFilesTests and WikiFilesTests (OpenPmsApiTests)",
+			["PdmpCalls.IsOn"]="asks the prescription monitoring service, which the trial never calls",
+			["FormPatientMerge.MergeThroughApi"]="reads nothing: after a merge it says that the number of files is not known",
+			["FormComputers.FillList"]="the server's name; what the API says of the server is not what the program asks MariaDB (Computers.GetServiceInfo)",
+			["AppointmentL.MakeEditOfNew"]="reads nothing: hands the appointment to Edit Appointment, which stands below",
+			["BesideProgramWindows.ShowApptEdit"]="reads nothing through the API: Edit Appointment does, which stands below",
+			["FormRxEdit.SaveRx"]="reads nothing: only from the database is the saved row read again",
+			["FormVitalsignEdit2014.ShowInterventions"]="reads nothing: hands the patient's number to the rules, which are compared by their own name",
+			["FormEhrMeasureCalc.IsReadThroughApi"]="reads nothing: says that the calculation isn't available yet",
+			["ServerBackups.IsOn"]="the server's own backups, of which the database has nothing",
+			["LedgerL.IsReadThroughApi"]=OPEN+"the windows of payments, payment plans and cards (READS-PAYMENTS)",
+			["MedLabReads.IsOn"]=OPEN+"the list of Medical Labs",
+			["ControlAccount.IsReadThroughApi"]=OPEN+"getAccountModule is timed only (TimeReads)",
+			["FormTreatPlanEdit.IsReadThroughApi"]=OPEN+"getTreatPlan",
+			["FormTreatPlanCurEdit.IsReadThroughApi"]=OPEN+"getTreatPlanEdit",
+			["FormDiscountPlanSubEdit.IsReadThroughApi"]=OPEN+"the patient's discount plan",
+			["FormOrthoPat.IsReadThroughApi"]=OPEN+"the patient's name and their completed procedures (getPatient, listProcedures)",
+			["FormRecallList.IsReadThroughApi"]=OPEN+"listRecallList, listReactivationList, listRecallReminders",
+			["FormRecallListUndo.odDatePicker_DateTextChanged"]=OPEN+"getRecallUndoCount",
+			["FormBilling.IsReadThroughApi"]=OPEN+"getBillingList, getStatementEdit",
+			["ControlManage.butBilling_Click"]=OPEN+"getBillingList",
+			["FormChargeRun.ShowRun"]=OPEN+"the names of the patients of a run of charges: getBillingChargeRun, listPatients",
+			["AccountChargeRuns.GetPatients"]=OPEN+"the same names",
+			["AccountChargeRunL.ShowSkipped"]=OPEN+"the same names, of those that were skipped",
+			["FormArManager.IsReadThroughApi"]=OPEN+"listReceivableAccounts",
+			["FormAdvertisingPatientList.GetPatientDataTable"]=OPEN+"listPatientsForMailing",
+			["FormEhrPatientExport.FillGridMain"]=OPEN+"listPatientsForExport",
+			["FormPatientStatusTool.FillGrid"]=OPEN+"listPatientsForStatus",
+			["FormClinicEdit.FormClinicEdit_Load"]=OPEN+"getClinicWhole",
+			["FormProvEdit.FormProvEdit_Load"]=OPEN+"getProviderWhole",
+			["ProcedureReads.IsOn"]=OPEN+"getProcedureEditData",
+			["FormPerio.FormPerio_Load"]=OPEN+"getPerioChart",
+			["FormPerio.Reads_Open"]=OPEN+"getPerioChart",
+			["FormMaintBoard.RefreshData"]=OPEN+"getMaintBoard",
+			["FormOperatoryEdit.ButUpdateProvs_Click"]=OPEN+"appointments by their numbers (AppointmentConflicts.Get)",
+			["FormReqStudentEdit.FormReqStudentEdit_Load"]=OPEN+"appointments by their numbers (AppointmentConflicts.Get)",
+		};
+	}
+}

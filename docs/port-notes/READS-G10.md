@@ -104,7 +104,7 @@ Looked through for the same: no other list is read anew on each read of a screen
 | The small clinical windows ([READS-CLINICAL](READS-CLINICAL.md)) | of the patients with the most: allergies, problems, medications, prescriptions, interventions, encounters and family health, by each question that the program asks; the pop-ups of a family, with and without the deleted ones; the radiology orders of the user |
 | The Family module ([READS-S3](READS-S3.md)) | a patient as the module shows them, and showing a masked number or birth date. The pop-ups are not compared: the program reads them apart from the module's data. Nor is a patient whose subscription has no plan: the program repairs it while it reads, the API only names it |
 
-A method that gets a line `ApiRouting.IsReadRouted` and no read here fails `tests/ProjectFileTests` (`ReadTrialTests`), which needs no database.
+A method that gets a line `ApiRouting.IsReadRouted` and no read here fails `tests/ProjectFileTests` (`ReadTrialTests`), which needs no database. So does a window with its own switch (`ApiRouting.IsReadInThisBuild`) that has no line in `Reads/WindowSwitches.cs`: the read that compares it, or why none does. What is still to be compared is marked "Open:" there.
 
 ## Rows that are sorted alike
 

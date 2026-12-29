@@ -421,6 +421,23 @@ namespace ApiTrialTests {
 		}
 
 		[TestMethod]
+		public void SwitchesOfWindows_AreThere_AndNameAReadThatIsThere() {
+			Type[] arrayTypes=new[] { typeof(Appointments),typeof(OpenPmsDental.FormOpenDental),typeof(OpenPmsDental.FrmPatientSelect) }.SelectMany(x => x.Assembly.GetTypes()).ToArray();
+			List<string> listProblems=new List<string>();
+			foreach(string place in WindowSwitches.ComparedBy.Keys.Concat(WindowSwitches.NotCompared.Keys)) {
+				string[] arrayParts=place.Split('.');
+				if(!arrayTypes.Where(x => x.Name==arrayParts[0]).SelectMany(x => x.GetMembers(BindingFlags.Static|BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic|BindingFlags.DeclaredOnly))
+					.Any(x => x.Name==arrayParts[1])) {
+					listProblems.Add(place+", which the program has not");
+				}
+			}
+			listProblems.AddRange(WindowSwitches.ComparedBy.Where(x => ReadLists.All.All(y => y.Name!=x.Value)).Select(x => x.Key+" names the read "+x.Value+", which is not there"));
+			listProblems.AddRange(WindowSwitches.ComparedBy.Where(x => ReadLists.All.Any(y => y.Name==x.Value && y.IsOnlyTimed)).Select(x => x.Key+" names the read "+x.Value+", which compares nothing"));
+			listProblems.AddRange(WindowSwitches.ComparedBy.Keys.Intersect(WindowSwitches.NotCompared.Keys).Select(x => x+" is there twice"));
+			Assert.AreEqual("",string.Join(Environment.NewLine,listProblems));
+		}
+
+		[TestMethod]
 		public void Table_NamesOnce_MethodsThere_RightsAsTheSpecificationHasThem() {
 			List<string> listProblems=new List<string>();
 			listProblems.AddRange(ReadLists.All.GroupBy(x => x.Name).Where(x => x.Count()>1).Select(x => x.Key+" is there twice"));
