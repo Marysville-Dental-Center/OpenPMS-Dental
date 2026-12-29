@@ -97,7 +97,7 @@ namespace OpenPmsApi.Tests {
 			_rig.Screen.Ask(new AccountModuleQuestion(5));
 			_rig.Screen.WhenAllHere(() => listDone.Add("all "+string.Join(",",_rig.GetCharges())));
 			_rig.Screen.WhenShown(() => listDone.Add("shown "+string.Join(",",_rig.GetCharges())));
-			_rig.Settle();
+			_rig.SettleAll();
 			AssertAsked("5","5?EntriesBefore=2026-01-04 true","5?EntriesBefore=2026-01-02 true");
 			Assert.AreEqual(1,_rig.ListDrawn.Count);
 			Assert.AreSame(_rig.ListDrawn[0],_rig.ListOlder.Single(),"The grid is filled once more, not for each page.");
@@ -126,7 +126,7 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(0,_rig.ListOlder.Count,"The events up to the page are not here, so nobody knows whether it fits.");
 			AssertCharges("2","3");
 			_rig.Happens(num,patNum:5);
-			_rig.Settle();
+			_rig.SettleAll();
 			AssertCharges("1","2","3","4");
 			Assert.AreEqual(1,_rig.ListOlder.Count);
 		}
@@ -140,7 +140,7 @@ namespace OpenPmsApi.Tests {
 			_rig.Screen.Ask(new AccountModuleQuestion(5));
 			_rig.Settle(3);
 			_rig.Happens(num,patNum:99);
-			_rig.Settle();
+			_rig.SettleAll();
 			AssertCharges("1","2","3");
 			AssertAsked("5","5?EntriesBefore=2026-01-02 true");//neither page twice
 		}
@@ -155,7 +155,7 @@ namespace OpenPmsApi.Tests {
 			_rig.Screen.Ask(new AccountModuleQuestion(5));
 			_rig.Settle(3);
 			_rig.Happens(num,patNum:5);
-			_rig.Settle(20);
+			_rig.SettleAll(20);
 			AssertCharges("1","2","3");
 			Assert.AreEqual(1,_rig.ListDrawn.Count);
 			Assert.AreEqual(1,_rig.ListOlder.Count);
@@ -174,7 +174,7 @@ namespace OpenPmsApi.Tests {
 			AssertCharges("2");
 			Assert.AreEqual(0,countDone);
 			_rig.Practice.IsDown=false;
-			_rig.Settle(60);
+			_rig.SettleAll(60);
 			AssertCharges("1","2");
 			Assert.AreEqual(1,countDone);
 		}
