@@ -159,6 +159,9 @@ namespace OpenPmsApi.Tests {
 			public int CountReading;
 			public bool IsDrawingFailing;
 
+			///<summary>A question was begun and its answer is not taken yet. Something is missing then, and no time is known at which to ask.</summary>
+			public bool IsAsking => Volatile.Read(ref CountReading)!=0 || (Refresh.Freshness.IsOutOfDate && Refresh.Freshness.GetWait()==null);
+
 			public OpenScreen(Rig rig,ApiOperation apiOperation) {
 				_rig=rig;
 				_apiCall=MakeCall(apiOperation);
@@ -281,10 +284,19 @@ namespace OpenPmsApi.Tests {
 			public void Settle() {
 				for(int i=0;i<10;i++) {
 					Thread.Sleep(5);
-					ApiEventsFollowedTests.WaitUntil(() => _listScreens.All(x => Volatile.Read(ref x.CountReading)==0),"the reads");
-					QueueWindow.RunAll();
+					TakeAnswers();
 					Clock.Advance(TimeSpan.FromSeconds(1));
 				}
+				TakeAnswers();//what the last second asked
+			}
+
+			///<summary>Until no question is on its way: not one that no thread has begun yet, and not one whose answer waits for the window.</summary>
+			private void TakeAnswers() {
+				do {
+					ApiEventsFollowedTests.WaitUntil(() => QueueWindow.Count>0 || !_listScreens.Any(x => x.IsAsking),"the reads");
+					QueueWindow.RunAll();
+				}
+				while(_listScreens.Any(x => x.IsAsking));
 			}
 
 			///<summary>Every save sent, with the screen it named.</summary>
