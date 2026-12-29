@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Data;
+using System.Linq;
 using System.Drawing;
 using System.Reflection;
 using System.Text.RegularExpressions;
@@ -71,8 +72,7 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<ProcCodeNote>>(MethodBase.GetCurrentMethod(),codeNum);
 			}
-			string command="SELECT * FROM proccodenote WHERE CodeNum="+POut.Long(codeNum);
-			return Crud.ProcCodeNoteCrud.SelectMany(command);
+			return _procCodeNoteCache.GetRowsNow().Where(x => x.CodeNum==codeNum).OrderBy(x => x.ProcCodeNoteNum).ToList();
 		}
 
 		///<summary></summary>

@@ -66,17 +66,14 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<HL7Def>(MethodBase.GetCurrentMethod(),hL7InternalType);
 			}
-			string command="SELECT * FROM hl7def WHERE IsInternal=1 "
-				+"AND InternalType='"+POut.String(hL7InternalType.ToString())+"'";
-			return Crud.HL7DefCrud.SelectOne(command);
+			return _HL7DefCache.GetRowsNow().Where(x => x.IsInternal && x.InternalType==hL7InternalType).OrderBy(x => x.HL7DefNum).FirstOrDefault();
 		}
 
 		public static List<HL7Def> GetListInternalFromDb() {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<HL7Def>>(MethodBase.GetCurrentMethod());
 			}
-			string command="SELECT * FROM hl7def WHERE IsInternal=1";
-			return Crud.HL7DefCrud.SelectMany(command);
+			return _HL7DefCache.GetRowsNow().Where(x => x.IsInternal).OrderBy(x => x.HL7DefNum).ToList();
 		}
 
 		///<summary>Gets from cache.  Will get all enabled defs that are not InternalType HL7InternalType.MedLabv2_3.
@@ -169,17 +166,7 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),hL7DefNumExclude,isMedLabHL7);
 			}
-			string command="SELECT COUNT(*) FROM hl7def WHERE IsEnabled=1 AND HL7DefNum != "+POut.Long(hL7DefNumExclude);
-			if(isMedLabHL7) {
-				command+=" AND InternalType='"+POut.String(HL7InternalType.MedLabv2_3.ToString())+"'";
-			}
-			else {
-				command+=" AND InternalType!='"+POut.String(HL7InternalType.MedLabv2_3.ToString())+"'";
-			}
-			if(Db.GetCount(command)=="0") {
-				return false;
-			}
-			return true;
+			return _HL7DefCache.GetRowsNow().Exists(x => x.IsEnabled && x.HL7DefNum!=hL7DefNumExclude && (x.InternalType==HL7InternalType.MedLabv2_3)==isMedLabHL7);
 		}
 
 		///<summary>Tells us whether there is an existing enabled HL7Def that is not HL7InternalType.MedLabv2_3.</summary>
@@ -190,9 +177,8 @@ namespace OpenPmsDentalBusiness{
 		///<summary>Gets a full deep list of all defs that are not internal from the database.</summary>
 		public static List<HL7Def> GetDeepCustomList() {
 			List<HL7Def> listHL7Defs=GetShallowFromDb();
-			for(int d=0;d<listHL7Defs.Count;d++) {
-				listHL7Defs[d].hl7DefMessages=HL7DefMessages.GetDeepFromDb(listHL7Defs[d].HL7DefNum);
-			}
+			ILookup<long,HL7DefMessage> lookupMessages=HL7DefMessages.GetDeepFromDb(listHL7Defs.Select(x => x.HL7DefNum).ToList()).ToLookup(x => x.HL7DefNum);
+			listHL7Defs.ForEach(x => x.hl7DefMessages=lookupMessages[x.HL7DefNum].ToList());
 			return listHL7Defs;
 		}
 
@@ -201,8 +187,7 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<HL7Def>>(MethodBase.GetCurrentMethod());
 			}
-			string command="SELECT * FROM hl7def WHERE IsInternal=0";
-			return Crud.HL7DefCrud.SelectMany(command);
+			return _HL7DefCache.GetRowsNow().Where(x => !x.IsInternal).OrderBy(x => x.HL7DefNum).ToList();
 		}
 
 		///<summary>Only used from Unit Tests.  Since we clear the db of hl7Defs we have to insert this internal def not update it.</summary>

@@ -168,8 +168,7 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<PayPeriod>(MethodBase.GetCurrentMethod());
 			}
-			string command="SELECT * FROM payperiod WHERE DateStop=(SELECT MAX(DateStop) FROM payperiod)";
-			return Crud.PayPeriodCrud.SelectOne(command);
+			return _payPeriodCache.GetRowsNow().OrderByDescending(x => x.DateStop).ThenBy(x => x.PayPeriodNum).FirstOrDefault();
 		}
 
 

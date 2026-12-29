@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Data;
+using System.Linq;
 using System.Reflection;
 using System.Text;
 
@@ -62,11 +63,15 @@ namespace OpenPmsDentalBusiness{
 
 		/// <summary>Gets it straight from the database instead of from cache.</summary>
 		public static List<HL7DefField> GetFromDb(long hl7DefSegmentNum) {
+			return GetFromDb(new List<long> { hl7DefSegmentNum });
+		}
+
+		///<summary>The fields of these segments as they are now, in their order.</summary>
+		public static List<HL7DefField> GetFromDb(List<long> listHL7DefSegmentNums) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				return Meth.GetObject<List<HL7DefField>>(MethodBase.GetCurrentMethod(),hl7DefSegmentNum);
+				return Meth.GetObject<List<HL7DefField>>(MethodBase.GetCurrentMethod(),listHL7DefSegmentNums);
 			}
-			string command="SELECT * FROM hl7deffield WHERE HL7DefSegmentNum='"+POut.Long(hl7DefSegmentNum)+"' ORDER BY OrdinalPos";
-			return Crud.HL7DefFieldCrud.SelectMany(command);
+			return _HL7DefFieldCache.GetRowsNow().Where(x => listHL7DefSegmentNums.Contains(x.HL7DefSegmentNum)).OrderBy(x => x.OrdinalPos).ThenBy(x => x.HL7DefFieldNum).ToList();
 		}
 
 		/// <summary>Gets the field list from the cache.</summary>

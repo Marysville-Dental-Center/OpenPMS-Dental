@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Data;
+using System.Linq;
 using System.Reflection;
 using System.Text;
 
@@ -64,8 +65,7 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<AutomationCondition>>(MethodBase.GetCurrentMethod(),automationNum);
 			}
-			string command="SELECT * FROM automationcondition WHERE AutomationNum = "+POut.Long(automationNum);
-			return Crud.AutomationConditionCrud.SelectMany(command);
+			return _automationConditionCache.GetRowsNow().Where(x => x.AutomationNum==automationNum).OrderBy(x => x.AutomationConditionNum).ToList();
 		}
 
 		///<summary></summary>

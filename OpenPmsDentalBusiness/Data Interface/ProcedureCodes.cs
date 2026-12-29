@@ -377,7 +377,7 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<ProcedureCode>(MethodBase.GetCurrentMethod(),codeNum);
 			}
-			ProcedureCode procedureCode=Crud.ProcedureCodeCrud.SelectOne(codeNum);
+			ProcedureCode procedureCode=_procedureCodeCache.IsFromApi() ? _procedureCodeCache.GetFirstOrDefault(x => x.CodeNum==codeNum) : Crud.ProcedureCodeCrud.SelectOne(codeNum);
 			if(procedureCode==null) {
 				//We clasically return an empty procedurecode object here instead of null.
 				return new ProcedureCode();
@@ -1051,8 +1051,7 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<ProcedureCode>>(MethodBase.GetCurrentMethod());
 			}
-			string command="SELECT * from procedurecode ORDER BY ProcCode";
-			return Crud.ProcedureCodeCrud.SelectMany(command);
+			return _procedureCodeCache.GetRowsNow().OrderBy(x => x.ProcCode,DatabaseText.Comparer).ThenBy(x => x.CodeNum).ToList();
 		}
 
 		///<summary>Gets all procedurecodes from the database ordered by cat then code.  This is how the cache is ordered.</summary>

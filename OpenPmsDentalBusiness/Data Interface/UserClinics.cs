@@ -41,6 +41,11 @@ namespace OpenPmsDentalBusiness{
 			return _userClinicCache.GetFirstOrDefault(match,isShort);
 		}
 
+		///<summary>READS-SETUP: every row as it is now (CacheAbs.GetRowsNow), for a method that has done its Middle Tier check.</summary>
+		internal static List<UserClinic> GetRowsNow() {
+			return _userClinicCache.GetRowsNow();
+		}
+
 		///<summary>Refreshes the cache and returns it as a DataTable. This will refresh the ClientWeb's cache and the ServerWeb's cache.</summary>
 		public static DataTable RefreshCache() {
 			return GetTableFromCache(true);

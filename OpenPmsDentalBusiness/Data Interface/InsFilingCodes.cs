@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Data;
+using System.Linq;
 using System.Reflection;
 using OpenPmsDentalBusiness.Api.InsuranceSetup;
 
@@ -108,8 +109,7 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<InsFilingCode>>(MethodBase.GetCurrentMethod());
 			}
-			string command="SELECT * FROM insfilingcode ORDER BY ItemOrder";
-			return Crud.InsFilingCodeCrud.SelectMany(command);
+			return _insFilingCodeCache.GetRowsNow().OrderBy(x => x.ItemOrder).ThenBy(x => x.InsFilingCodeNum).ToList();
 		}
 
 		///<summary></summary>

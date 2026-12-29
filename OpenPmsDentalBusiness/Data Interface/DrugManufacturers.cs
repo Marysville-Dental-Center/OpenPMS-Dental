@@ -75,7 +75,7 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT){
 				return Meth.GetObject<DrugManufacturer>(MethodBase.GetCurrentMethod(),drugManufacturerNum);
 			}
-			return Crud.DrugManufacturerCrud.SelectOne(drugManufacturerNum);
+			return _drugManufacturerCache.GetRowsNow().Find(x => x.DrugManufacturerNum==drugManufacturerNum);
 		}
 
 		///<summary></summary>

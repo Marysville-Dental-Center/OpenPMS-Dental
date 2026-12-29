@@ -213,8 +213,7 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod());
 			}
-			string command="SELECT COUNT(*) FROM apptfielddef GROUP BY FieldName HAVING COUNT(FieldName) > 1";
-			return (Db.GetScalar(command)!="");
+			return _apptFieldDefCache.GetRowsNow().GroupBy(x => x.FieldName,DatabaseText.Comparer).Any(x => x.Count()>1);
 		}
 
 		///<summary>Returns the ApptFieldDef for the specified field name. Returns null if an ApptFieldDef does not exist for that field name.</summary>

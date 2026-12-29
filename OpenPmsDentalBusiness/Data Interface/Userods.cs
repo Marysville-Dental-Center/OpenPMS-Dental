@@ -232,6 +232,11 @@ namespace OpenPmsDentalBusiness {
 			return _userodCache.GetDeepCopy(isShort);
 		}
 
+		///<summary>READS-SETUP: every row as it is now (CacheAbs.GetRowsNow), for a method that has done its Middle Tier check. Through the OpenPMS API without what is of the sign-in.</summary>
+		internal static List<Userod> GetRowsNow() {
+			return _userodCache.GetRowsNow();
+		}
+
 		///<summary>Refreshes the cache and returns it as a DataTable. This will refresh the ClientWeb's cache and the ServerWeb's cache.</summary>
 		public static DataTable RefreshCache() {
 			return GetTableFromCache(true);
@@ -1292,16 +1297,8 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Userod>>(MethodBase.GetCurrentMethod(),clinicNum);
 			}
-			string command="SELECT userod.* "
-			+ "FROM( "
-				+ "SELECT userclinic.UserNum,COUNT(userclinic.ClinicNum) Clinics FROM userclinic "
-				+ "GROUP BY userNum "
-				+ "HAVING Clinics = 1 "
-			+ ") users "
-			+ "INNER JOIN userclinic ON userclinic.UserNum = users.UserNum "
-				+ "AND userclinic.ClinicNum = " + POut.Long(clinicNum) + " "
-			+ "INNER JOIN userod ON userod.UserNum = userclinic.UserNum ";
-			return Crud.UserodCrud.SelectMany(command);
+			HashSet<long> hashSetUserNums=new HashSet<long>(UserClinics.GetRowsNow().GroupBy(x => x.UserNum).Where(x => x.Count()==1 && x.First().ClinicNum==clinicNum).Select(x => x.Key));
+			return GetRowsNow().Where(x => hashSetUserNums.Contains(x.UserNum)).OrderBy(x => x.UserNum).ToList();
 		}
 
 		/// <summary>Will return 0 if no inbox found for user.</summary>

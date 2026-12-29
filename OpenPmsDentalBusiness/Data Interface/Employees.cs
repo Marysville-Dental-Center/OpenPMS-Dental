@@ -158,8 +158,7 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Employee>>(MethodBase.GetCurrentMethod());
 			}
-			string command="SELECT * FROM employee WHERE IsHidden=0 ORDER BY LName,Fname";
-			return Crud.EmployeeCrud.SelectMany(command);
+			return _employeeCache.GetRowsNow().Where(x => !x.IsHidden).OrderBy(x => x.LName,DatabaseText.Comparer).ThenBy(x => x.FName,DatabaseText.Comparer).ThenBy(x => x.EmployeeNum).ToList();
 		}
 
 		/*public static Employee[] GetListByExtension(){
@@ -323,8 +322,8 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<Employee>(MethodBase.GetCurrentMethod(),employeeNum);
 			} 
-			return Crud.EmployeeCrud.SelectOne(employeeNum); //might return null
-    }
+			return _employeeCache.GetRowsNow().Find(x => x.EmployeeNum==employeeNum); //might return null
+		}
 
 		///<summary>From cache</summary>
 		public static Employee GetEmp(long employeeNum) {

@@ -79,10 +79,10 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<SheetFieldDef>>(MethodBase.GetCurrentMethod(),sheetDefNum);
 			}
-			string command="SELECT * FROM sheetfielddef WHERE SheetDefNum="+POut.Long(sheetDefNum)+" "
-				+"AND ((FieldName!='misc' AND FieldName!='') OR (ReportableName!='')) "
-				+"GROUP BY FieldName,ReportableName";
-			return Crud.SheetFieldDefCrud.SelectMany(command);
+			//One row, the first, for each pair of names.
+			return _sheetFieldDefCache.GetRowsNow().Where(x => x.SheetDefNum==sheetDefNum && (!DatabaseText.IsSame(x.FieldName,"misc") && !DatabaseText.IsSame(x.FieldName,"") || !DatabaseText.IsSame(x.ReportableName,"")))
+				.OrderBy(x => x.SheetFieldDefNum).GroupBy(x => x.FieldName,DatabaseText.Comparer).SelectMany(x => x.GroupBy(y => y.ReportableName,DatabaseText.Comparer)).Select(x => x.First())
+				.OrderBy(x => x.FieldName,DatabaseText.Comparer).ThenBy(x => x.ReportableName,DatabaseText.Comparer).ToList();
 		}
 
 		///<summary>Gets all SheetFieldDefs from the database for a specific sheet, used in FormSheetFieldExam.</summary>

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Data;
+using System.Linq;
 using System.Reflection;
 using System.Text;
 
@@ -60,13 +61,12 @@ namespace OpenPmsDentalBusiness{
 		}
 		#endregion
 
-		/// <summary>Gets it straight from the database instead of from cache. No child objects included.</summary>
-		public static List<HL7DefSegment> GetShallowFromDb(long hL7DefMessageNum) {
+		///<summary>The segments of these messages as they are now, in their order. No child objects included.</summary>
+		public static List<HL7DefSegment> GetShallowFromDb(List<long> listHL7DefMessageNums) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				return Meth.GetObject<List<HL7DefSegment>>(MethodBase.GetCurrentMethod(),hL7DefMessageNum);
+				return Meth.GetObject<List<HL7DefSegment>>(MethodBase.GetCurrentMethod(),listHL7DefMessageNums);
 			}
-			string command="SELECT * FROM hl7defsegment WHERE HL7DefMessageNum='"+POut.Long(hL7DefMessageNum)+"' ORDER BY ItemOrder";
-			return Crud.HL7DefSegmentCrud.SelectMany(command);
+			return _HL7DefSegmentCache.GetRowsNow().Where(x => listHL7DefMessageNums.Contains(x.HL7DefMessageNum)).OrderBy(x => x.ItemOrder).ThenBy(x => x.HL7DefSegmentNum).ToList();
 		}
 
 		///<summary>Gets deep list from cache.</summary>
@@ -84,11 +84,14 @@ namespace OpenPmsDentalBusiness{
 
 		///<summary>Gets a full deep list of all Segments for this message from the database.</summary>
 		public static List<HL7DefSegment> GetDeepFromDb(long hL7DefMessageNum) {
-			List<HL7DefSegment> listHL7DefSegments=new List<HL7DefSegment>();
-			listHL7DefSegments=GetShallowFromDb(hL7DefMessageNum);
-			for(int i=0;i<listHL7DefSegments.Count;i++) {
-				listHL7DefSegments[i].hl7DefFields=HL7DefFields.GetFromDb(listHL7DefSegments[i].HL7DefSegmentNum);
-			}
+			return GetDeepFromDb(new List<long> { hL7DefMessageNum });
+		}
+
+		///<summary>READS-SETUP: the segments of these messages with their fields, each list read once.</summary>
+		public static List<HL7DefSegment> GetDeepFromDb(List<long> listHL7DefMessageNums) {
+			List<HL7DefSegment> listHL7DefSegments=GetShallowFromDb(listHL7DefMessageNums);
+			ILookup<long,HL7DefField> lookupFields=HL7DefFields.GetFromDb(listHL7DefSegments.Select(x => x.HL7DefSegmentNum).ToList()).ToLookup(x => x.HL7DefSegmentNum);
+			listHL7DefSegments.ForEach(x => x.hl7DefFields=lookupFields[x.HL7DefSegmentNum].ToList());
 			return listHL7DefSegments;
 		}
 

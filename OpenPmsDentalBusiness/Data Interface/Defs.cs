@@ -61,11 +61,7 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<Def[]>(MethodBase.GetCurrentMethod(),category);
 			}
-			string command=
-				"SELECT * from definition"
-				+" WHERE category = '"+category+"'"
-				+" ORDER BY ItemOrder";
-			return Crud.DefCrud.SelectMany(command).ToArray();
+			return _defCache.GetRowsNow().Where(x => (int)x.Category==category).OrderBy(x => x.ItemOrder).ToArray();
 		}
 
 		///<summary>Gets a list of defs from the list of defnums and passed-in cat.</summary>

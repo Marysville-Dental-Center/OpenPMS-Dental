@@ -75,7 +75,7 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<Pharmacy>(MethodBase.GetCurrentMethod(),pharmacyNum);
 			}
-			return Crud.PharmacyCrud.SelectOne(pharmacyNum);
+			return _pharmacyCache.GetRowsNow().Find(x => x.PharmacyNum==pharmacyNum);
 		}
 
 		///<summary>Gets all pharmacies ordered by StoreName from the database.</summary>

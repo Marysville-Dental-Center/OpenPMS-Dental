@@ -217,7 +217,7 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<LanguagePat>>(MethodBase.GetCurrentMethod(),eFormFieldDefNum);
 			}
-			return Crud.LanguagePatCrud.SelectMany("SELECT * FROM languagepat WHERE EFormFieldDefNum="+POut.Long(eFormFieldDefNum));
+			return _languagePatCache.GetRowsNow().Where(x => x.EFormFieldDefNum==eFormFieldDefNum).OrderBy(x => x.LanguagePatNum).ToList();
 		}
 
 		///<summary>Inserts copies of these translations for another eForm field.</summary>

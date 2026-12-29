@@ -118,8 +118,7 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<EmailAddress>(MethodBase.GetCurrentMethod(),userNum);
 			}
-			string command="SELECT * FROM emailaddress WHERE emailaddress.UserNum = "+POut.Long(userNum);
-			return Crud.EmailAddressCrud.SelectOne(command);
+			return _emailAddressCache.GetRowsNow().Where(x => x.UserNum==userNum).OrderBy(x => x.EmailAddressNum).FirstOrDefault();
 		}
 
 		///<summary>Gets the default email address for new outgoing emails.
@@ -146,7 +145,7 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<EmailAddress>(MethodBase.GetCurrentMethod(),emailAddressNum);
 			}
-			return Crud.EmailAddressCrud.SelectOne(emailAddressNum);
+			return _emailAddressCache.GetRowsNow().Find(x => x.EmailAddressNum==emailAddressNum);
 		}
 		
 		///<summary>Overrides the emailAddress.SenderAddress with the EmailAliasOverride of the passed in clinic, if present. Only overrides for clinics

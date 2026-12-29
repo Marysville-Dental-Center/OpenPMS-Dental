@@ -196,13 +196,7 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<string>>(MethodBase.GetCurrentMethod());
 			}
-			string command="SELECT Distinct ClassType FROM language ORDER BY ClassType ";
-			DataTable table=Db.GetTable(command);
-			List<string> listCats=new List<string>();
-			for(int i=0;i<table.Rows.Count;i++) {
-				listCats.Add(PIn.String(table.Rows[i][0].ToString()));
-			}
-			return listCats;
+			return _languageCache.GetRowsNow().OrderBy(x => x.LanguageNum).Select(x => x.ClassType).Distinct(DatabaseText.Comparer).OrderBy(x => x,DatabaseText.Comparer).ToList();
 		}
 
 		///<summary>Only used in translation tool to get list for one category</summary>
@@ -210,9 +204,7 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Language>>(MethodBase.GetCurrentMethod(),classType);
 			}
-			string command="SELECT * FROM language "
-				+"WHERE ClassType = BINARY '"+POut.String(classType)+"' ORDER BY English";
-			return Crud.LanguageCrud.SelectMany(command);
+			return _languageCache.GetRowsNow().Where(x => x.ClassType==classType).OrderBy(x => x.English,DatabaseText.Comparer).ThenBy(x => x.LanguageNum).ToList();//capitals count in the class
 		}
 
 		///<summary>This had to be added because SilverLight does not allow globally setting the current culture format.</summary>

@@ -67,6 +67,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<ICD9>>(MethodBase.GetCurrentMethod(),searchTxt);
 			}
+			if(_ICD9Cache.IsFromApi()) {
+				return _ICD9Cache.GetWhere(x => DatabaseText.Contains(x.ICD9Code,searchTxt) || DatabaseText.Contains(x.Description,searchTxt)).OrderBy(x => x.ICD9Num).ToList();
+			}
 			string command="SELECT * FROM icd9 WHERE ICD9Code LIKE '%"+POut.String(searchTxt)+"%' "
 				+"OR Description LIKE '%"+POut.String(searchTxt)+"%'";
 			return Crud.ICD9Crud.SelectMany(command);
@@ -103,12 +106,11 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),iCD9Code);
 			}
-			string command="SELECT COUNT(*) FROM icd9 WHERE ICD9Code = '"+POut.String(iCD9Code)+"'";
-			string count=Db.GetCount(command);
-			if(count=="0") {
-				return false;
+			if(_ICD9Cache.IsFromApi()) {
+				return _ICD9Cache.GetFirstOrDefault(x => DatabaseText.IsSame(x.ICD9Code,iCD9Code))!=null;
 			}
-			return true;
+			string command="SELECT COUNT(*) FROM icd9 WHERE ICD9Code = '"+POut.String(iCD9Code)+"'";
+			return Db.GetCount(command)!="0";
 		}
 
 		///<summary></summary>

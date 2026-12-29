@@ -137,6 +137,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<LanguageForeign>>(MethodBase.GetCurrentMethod());
 			}
+			if(_languageForeignCache.IsFromApi()) {//the translations of this language, all that the list in memory has
+				return _languageForeignCache.GetRowsNow().Where(x => DatabaseText.IsSame(x.Culture,CultureInfo.CurrentCulture.Name)).OrderBy(x => x.LanguageForeignNum).ToList();
+			}
 			string command=
 				"SELECT * FROM languageforeign "
 				+"WHERE Culture='"+CultureInfo.CurrentCulture.Name+"'";
@@ -147,6 +150,9 @@ namespace OpenPmsDentalBusiness{
 		public static List<LanguageForeign> GetListForType(string classType){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<LanguageForeign>>(MethodBase.GetCurrentMethod(),classType);
+			}
+			if(_languageForeignCache.IsFromApi()) {//the translations of this language, all that the list in memory has and that the window looks at
+				return _languageForeignCache.GetRowsNow().Where(x => DatabaseText.IsSame(x.ClassType,classType)).OrderBy(x => x.LanguageForeignNum).ToList();
 			}
 			string command=
 				"SELECT * FROM languageforeign "

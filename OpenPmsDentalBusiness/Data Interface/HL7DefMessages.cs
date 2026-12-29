@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Data;
+using System.Linq;
 using System.Reflection;
 using System.Text;
 
@@ -60,13 +61,12 @@ namespace OpenPmsDentalBusiness{
 		}
 		#endregion
 
-		///<summary>Gets a list of all Messages for this def from the database. No child objects included.</summary>
-		public static List<HL7DefMessage> GetShallowFromDb(long hL7DefNum) {
+		///<summary>The messages of these defs as they are now, in their order. No child objects included.</summary>
+		public static List<HL7DefMessage> GetShallowFromDb(List<long> listHL7DefNums) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				return Meth.GetObject<List<HL7DefMessage>>(MethodBase.GetCurrentMethod(),hL7DefNum);
+				return Meth.GetObject<List<HL7DefMessage>>(MethodBase.GetCurrentMethod(),listHL7DefNums);
 			}
-			string command="SELECT * FROM hl7defmessage WHERE HL7DefNum='"+POut.Long(hL7DefNum)+"' ORDER BY ItemOrder";
-			return Crud.HL7DefMessageCrud.SelectMany(command);
+			return _HL7DefMessageCache.GetRowsNow().Where(x => listHL7DefNums.Contains(x.HL7DefNum)).OrderBy(x => x.ItemOrder).ThenBy(x => x.HL7DefMessageNum).ToList();
 		}
 
 		///<summary>Gets a full deep list of all Messages for this def from cache.</summary>
@@ -84,12 +84,15 @@ namespace OpenPmsDentalBusiness{
 
 		///<summary>Gets a full deep list of all Messages for this def from the database.</summary>
 		public static List<HL7DefMessage> GetDeepFromDb(long hL7DefNum) {
-				List<HL7DefMessage> listHL7DefMessages=new List<HL7DefMessage>();
-				listHL7DefMessages=GetShallowFromDb(hL7DefNum);
-				for(int i=0;i<listHL7DefMessages.Count;i++) {
-					listHL7DefMessages[i].ListHL7DefSegments=HL7DefSegments.GetDeepFromDb(listHL7DefMessages[i].HL7DefMessageNum);
-				}
-				return listHL7DefMessages;
+			return GetDeepFromDb(new List<long> { hL7DefNum });
+		}
+
+		///<summary>READS-SETUP: the messages of these defs with their segments and fields, each list read once.</summary>
+		public static List<HL7DefMessage> GetDeepFromDb(List<long> listHL7DefNums) {
+			List<HL7DefMessage> listHL7DefMessages=GetShallowFromDb(listHL7DefNums);
+			ILookup<long,HL7DefSegment> lookupSegments=HL7DefSegments.GetDeepFromDb(listHL7DefMessages.Select(x => x.HL7DefMessageNum).ToList()).ToLookup(x => x.HL7DefMessageNum);
+			listHL7DefMessages.ForEach(x => x.ListHL7DefSegments=lookupSegments[x.HL7DefMessageNum].ToList());
+			return listHL7DefMessages;
 		}
 
 		///<summary>Whether the message can be saved: its first segment is the message header (MSH). False for one without segments.</summary>

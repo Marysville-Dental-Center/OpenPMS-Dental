@@ -83,6 +83,20 @@ namespace OpenPmsDentalBusiness {
 			Logger.LogToPath(""+typeof(T).Name,LogPath.Signals,LogPhase.End,"Got "+listItemsAll.Count.ToString()+" items");
 		}
 		
+		#region READS-SETUP
+		///<summary>Whether the rows of this cache come through the OpenPMS API. Throws when they do and it cannot be used.</summary>
+		public bool IsFromApi() {
+			return Api.ApiLists.GetIfOn()?.Has(ListName)==true;
+		}
+
+		///<summary>READS-SETUP (docs/port-notes/READS-SETUP.md): every row of the list as it is now, for a window that must not show what another computer has changed since. Through the OpenPMS API it is the
+		///list in memory, which follows the changes; else the table is read, past the cache, which stays as it is. Copies, in the order of the cache. For a small list: one of many thousand rows that is asked
+		///for a single row uses IsFromApi. The caller has done the Middle Tier check.</summary>
+		public List<T> GetRowsNow() {
+			return IsFromApi() ? GetRowsKept() : GetCacheFromDb();
+		}
+		#endregion READS-SETUP
+
 		#region API-READS, L1
 		Type IRowsCache.TypeRow => typeof(T);
 
@@ -99,7 +113,7 @@ namespace OpenPmsDentalBusiness {
 			return listRows;
 		}
 
-		///<summary>Copies of the rows of a cache that is filled.</summary>
+		///<summary>Copies of the rows of the cache, which is filled first when it is empty.</summary>
 		protected abstract List<T> GetRowsKept();
 		#endregion API-READS, L1
 

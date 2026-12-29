@@ -53,8 +53,7 @@ namespace OpenPmsDentalBusiness {
 			if(claimFormNum<=0) {
 				return new List<string>();
 			}
-			string command="SELECT Abbr FROM provider WHERE ClaimFormNum="+POut.Long(claimFormNum)+" ORDER BY ProvNum";
-			return Db.GetListString(command);
+			return Providers.GetAll().Where(x => x.ClaimFormNum==claimFormNum).Select(x => x.Abbr).ToList();
 		}
 	}
 }

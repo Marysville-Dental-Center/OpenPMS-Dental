@@ -75,7 +75,7 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT){
 				return Meth.GetObject<VaccineDef>(MethodBase.GetCurrentMethod(),vaccineDefNum);
 			}
-			return Crud.VaccineDefCrud.SelectOne(vaccineDefNum);
+			return _vaccineDefCache.GetRowsNow().Find(x => x.VaccineDefNum==vaccineDefNum);
 		}
 
 		///<summary></summary>

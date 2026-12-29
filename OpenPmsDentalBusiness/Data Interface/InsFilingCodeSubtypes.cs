@@ -67,7 +67,7 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<InsFilingCodeSubtype>(MethodBase.GetCurrentMethod(),insFilingCodeSubtypeNum);
 			}
-			return Crud.InsFilingCodeSubtypeCrud.SelectOne(insFilingCodeSubtypeNum);
+			return _InsFilingCodeSubtypeCache.GetRowsNow().Find(x => x.InsFilingCodeSubtypeNum==insFilingCodeSubtypeNum);
 		}
 
 		///<summary></summary>

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Data;
+using System.Linq;
 using System.Reflection;
 using System.Text;
 
@@ -76,8 +77,7 @@ namespace OpenPmsDentalBusiness{
 			if(alertCategoryNum==0) {
 				return new List<AlertCategoryLink>();
 			}
-			string command="SELECT * FROM alertcategorylink WHERE AlertCategoryNum = "+POut.Long(alertCategoryNum);
-			return Crud.AlertCategoryLinkCrud.SelectMany(command);
+			return _alertCategoryLinkCache.GetRowsNow().Where(x => x.AlertCategoryNum==alertCategoryNum).OrderBy(x => x.AlertCategoryLinkNum).ToList();
 		}
 		#endregion
 
