@@ -411,3 +411,6 @@ A sale, refund or void that a card company answered with an error of its own was
 - The program's own run of recurring charges (only the tests run it) marks such a card failed, never declined, and makes no $0 payment.
 
 Tests: `tests/BPAYTests/CardAnswerTests`: the table of the rule, every company with every such status, answers without their payment, the codes, the payment window and the recurring charges.
+
+PayConnect's payment form that was left without its message is the same: only "no such transaction" (HTTP 404 by the company's document) says that the card was not charged. Any other answer without a status makes a
+charge in doubt with the order ID, and the payment window goes on with it. Test: `APaymentFormThatIsLeft_IsNotChargedOnlyWhenPayConnectSaysSo`.

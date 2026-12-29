@@ -1027,6 +1027,8 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - **A card company's error is no longer taken for a no.** When PayConnect, PaySimple, X-Web or Global Payments answers with an error of its own, with an answer that has no payment in it, or says that the
   transaction is still running, nobody knows whether the card was charged. The program says so, keeps the amount on the payment and asks you to check with the card company first; it looks the
   transaction up at PayConnect and PaySimple by itself. Before, it said "declined" or "not voided", and a second try could charge the card twice. A real decline still reads as one.
+- **PayConnect's payment form, closed before it says what happened:** when PayConnect doesn't say clearly whether the card was charged, the payment window treats it as a charge nobody is sure about and asks you to
+  check. Before, any error of PayConnect's was taken for "not charged".
 - **A card company that approves only a part of the amount:** the program names the approved amount, in the payment window, in Credit Card Transactions and in the alert about a payment page that was closed. Before,
   it was taken for a decline, although that part had been charged.
 - **A void is recorded** also when the payment it belongs to can't be saved yet, for example because its splits don't add up.

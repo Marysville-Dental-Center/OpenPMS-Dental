@@ -248,6 +248,7 @@ The API has no idempotency key, so a lost response can't simply be retried.
   3. if found, continue as if the response had arrived: payment row, receipt, saved card
   4. if not found, show today's warning that the payment may or may not have gone through, and add the correlation ID to the security log entry so staff can find it in the PayConnect portal
 - **Embedded Payment:** the embed response's `orderId` is kept. If the WebView2 window closes after a `SUCCESS` but before our status call returns, `GET /payments/transactions/status?orderId=...` recovers the result.
+  It is asked too when the form is left without a message. Only 404 (no such transaction) says that the card was not charged; any other answer without a status is a charge in doubt.
 
 ### 3.5 Errors and offline behaviour
 

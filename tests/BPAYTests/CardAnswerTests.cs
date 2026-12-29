@@ -268,6 +268,44 @@ namespace BPAYTests {
 		#endregion Every processor
 
 		#region The payment window
+		///<summary>PayConnect's payment form is left without its message, and PayConnect is asked about the order. Only "no such transaction" says that the card was not charged.</summary>
+		[TestMethod]
+		public void APaymentFormThatIsLeft_IsNotChargedOnlyWhenPayConnectSaysSo() {
+			SetUpPayConnect();
+			foreach((HttpStatusCode httpStatusCode,string body,bool isInDoubt) in new[] { (HttpStatusCode.NotFound,"{\"message\":\"Not found\"}",false),(HttpStatusCode.Unauthorized,"{}",true),
+				(HttpStatusCode.TooManyRequests,"{}",true),(HttpStatusCode.InternalServerError,"",true),(HttpStatusCode.OK,"{\"referenceId\":\"R-1\"}",true) })
+			{
+				(Patient patient,Payment _)=NewPayment();
+				CreditCard creditCard=CreateCard(patient,CreditCardSource.PayConnect,payConnectToken:"tok-1");//so that no payment form is loaded here
+				_fakeHttpHandler.SetDefault((request,ct) => Task.FromResult(FakeHttpHandler.MakeResponse(httpStatusCode,body)));
+				List<string> listResults=new List<string>();
+				CardChargeDoubt? cardChargeDoubt=null;
+				DialogResult dialogResult=DialogResult.None;
+				bool isOpen=true;
+				LedgerWindowRig.Run(() => {
+					FormPayConnect2 formPayConnect2=new FormPayConnect2(0,patient,creditCard,50) { ActionEndCard=x => listResults.Add(x) };
+					LedgerWindowRig.WithOpen(formPayConnect2,() => {
+						LedgerWindowRig.Set(formPayConnect2,"_isHostedFormStarted",true);
+						LedgerWindowRig.Set(formPayConnect2,"_amountInCentsHostedForm",5000);
+						LedgerWindowRig.Set(formPayConnect2,"_embedOrderId","ORDER-1");
+						formPayConnect2.Close();
+						isOpen=!formPayConnect2.IsDisposed && formPayConnect2.Visible;
+						cardChargeDoubt=formPayConnect2.ChargeDoubtOut;
+						dialogResult=formPayConnect2.DialogResult;
+						LedgerWindowRig.Set(formPayConnect2,"_isHostedFormStarted",false);
+					});
+				});
+				Assert.IsFalse(isOpen,httpStatusCode.ToString());
+				Assert.AreEqual(isInDoubt,cardChargeDoubt!=null,httpStatusCode.ToString());
+				if(isInDoubt) {
+					Assert.AreEqual(DialogResult.OK,dialogResult,"The payment window goes on with it.");
+					StringAssert.Contains(cardChargeDoubt!.GetLogText(),"$50.00");
+					StringAssert.Contains(cardChargeDoubt.GetLogText(),"ORDER-1");
+				}
+				CollectionAssert.AreEqual(isInDoubt ? new List<string>() : new List<string> { CardOutcome.NotSent },listResults,httpStatusCode.ToString());
+			}
+		}
+
 		///<summary>PayConnect's window with a saved card and its Save button.</summary>
 		private (Patient patient,Payment payment,List<string> listMessages) RunSale(Action<FormPayment> action) {
 			(Patient patient,Payment payment)=NewPayment();

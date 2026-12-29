@@ -74,6 +74,8 @@ namespace OpenPmsDental {
 		public string NumberOriginal => textRefNumber.Text;
 		///<summary>The payment form is shown: the card may be charged on it at any time.</summary>
 		private bool _isHostedFormStarted;
+		///<summary>What the payment form that is shown charges.</summary>
+		private int _amountInCentsHostedForm;
 
 		public FormPayConnect2(long clinicNum,Patient patient,CreditCard creditCard,decimal amount,bool isAddingCard=false) {
 			_clinicNum=clinicNum;
@@ -497,10 +499,13 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"The payment form has charged the card. Click Save to put it on the payment.");
 				return;
 			}
-			if(DialogResult!=DialogResult.OK && !LeaveHostedForm()) {//charged after all
-				e.Cancel=true;
-				DialogResult=DialogResult.None;
-				return;
+			if(DialogResult!=DialogResult.OK && !LeaveHostedForm()) {
+				if(ChargeDoubtOut==null) {//charged after all
+					e.Cancel=true;
+					DialogResult=DialogResult.None;
+					return;
+				}
+				DialogResult=DialogResult.OK;//the payment window goes on with it
 			}
 			base.OnFormClosing(e);
 		}
@@ -512,14 +517,12 @@ namespace OpenPmsDental {
 		}
 
 		private bool StartCard(string kind,int amountInCents,string terminalId) {
-			if(FuncStartCard==null) {
-				return true;
-			}
-			return LeaveHostedForm() && FuncStartCard(kind,amountInCents/100m,terminalId);
+			return LeaveHostedForm() && (FuncStartCard==null || FuncStartCard(kind,amountInCents/100m,terminalId));
 		}
 
 		///<summary>Bug 74: the payment form is left without its success message. It charges the card by itself, so PayConnect is asked by the order ID what became of it. False when the card was charged: the
-		///window goes on with it, as with a message.</summary>
+		///window goes on with it, as with a message. False too when PayConnect gives no clear answer (ChargeDoubtOut is set then): nobody knows whether the card was charged, and it must not be run
+		///again before somebody has checked.</summary>
 		private bool LeaveHostedForm() {
 			if(!_isHostedFormStarted) {
 				return true;
@@ -546,10 +549,21 @@ namespace OpenPmsDental {
 				EndHostedForm(CardOutcome.Declined);
 				return true;
 			}
-			bool isAnswered=payConnect2Response!=null && payConnect2Response.Outcome!=PayConnectRequestOutcome.NotSent && payConnect2Response.Outcome!=PayConnectRequestOutcome.SentNoResponse
-				&& payConnect2Response.Outcome!=PayConnectRequestOutcome.ResponseUnreadable;
-			EndHostedForm(isAnswered ? CardOutcome.NotSent : CardOutcome.Unknown);//PayConnect knows no transaction of this order
-			return true;
+			if(payConnect2Response?.httpStatusCode==System.Net.HttpStatusCode.NotFound) {//PayConnect knows no transaction of this order
+				EndHostedForm(CardOutcome.NotSent);
+				return true;
+			}
+			_isHostedFormStarted=false;
+			ChargeDoubtOut=new CardChargeDoubt("PayConnect","sale",_amountInCentsHostedForm/100m,"",_embedOrderId=="" ? "" : "order ID "+_embedOrderId,
+				Lan.g(this,"The payment form was left, and PayConnect does not say whether it charged the card."));
+			return false;
+		}
+
+		///<summary>The payment window goes on with a charge whose result is not known.</summary>
+		private void CloseInDoubt() {
+			if(ChargeDoubtOut!=null) {
+				DialogResult=DialogResult.OK;
+			}
 		}
 
 		private void EndHostedForm(string result) {
@@ -689,6 +703,7 @@ namespace OpenPmsDental {
 				};
 				try {
 					if(!StartCard(CardKinds.Sale,amountInCents,"")) {
+						CloseInDoubt();
 						return;
 					}
 				}
@@ -701,9 +716,11 @@ namespace OpenPmsDental {
 				}
 			}
 			else if(!_isAddingCard && !LeaveHostedForm()) {
-				return;//the form shown before has charged the card
+				CloseInDoubt();
+				return;//the form shown before has charged the card, or may have
 			}
 			_isHostedFormStarted=!_isAddingCard;
+			_amountInCentsHostedForm=amountInCents;
 			Size=new Size(LayoutManager.Scale(959),LayoutManager.Scale(516));
 			try {
 				if(url=="") {
