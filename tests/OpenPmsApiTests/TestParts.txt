@@ -10,6 +10,7 @@
 1 OpenPmsApi.Tests.AppointmentsModuleTests
 1 OpenPmsApi.Tests.AppointmentsSaveTests
 1 OpenPmsApi.Tests.BillingListWindowTests
+1 OpenPmsApi.Tests.ChartModuleTests
 1 OpenPmsApi.Tests.ClaimEditReadTests
 1 OpenPmsApi.Tests.ClaimFormFillTests
 1 OpenPmsApi.Tests.ClaimProcEditReadTests
@@ -26,6 +27,8 @@
 1 OpenPmsApi.Tests.LedgerPaymentTests
 1 OpenPmsApi.Tests.PatientListWindowTests
 1 OpenPmsApi.Tests.PatientSearchTests
+1 OpenPmsApi.Tests.PerioWindowTests
+1 OpenPmsApi.Tests.ProcedureWindowTests
 1 OpenPmsApi.Tests.RecallListWindowTests
 1 OpenPmsApi.Tests.RecurringHistoryReadTests
 1 OpenPmsApi.Tests.ScheduleCopyTests
