@@ -560,12 +560,12 @@ namespace BPAYTests {
 		///<summary>The charges less the credits that the Account shows: of the family, of the patient alone, and on a statement of the family by patient.</summary>
 		private static string GetAccountEveryWay(long patNum) {
 			double Sum(bool isIntermingled,bool isSinglePatient,long statementNum) {
-				Statement statement=new Statement { StatementNum=statementNum,PatNum=patNum,DateRangeFrom=DateTime.MinValue,DateRangeTo=DateTime.MaxValue,Intermingled=isIntermingled,SinglePatient=isSinglePatient,
+				Statement statement=new Statement { StatementNum=statementNum,PatNum=patNum,DateRangeFrom=DateTime.MinValue,DateRangeTo=DateTime.Today,Intermingled=isIntermingled,SinglePatient=isSinglePatient,
 					StatementType=StmtType.NotSet };
 				return AccountModules.GetAccount(patNum,statement,isComputeAging:false).Tables.Cast<DataTable>().Where(x => x.TableName.StartsWith("account",StringComparison.Ordinal))
 					.SelectMany(x => x.Select()).Sum(x => Convert.ToDouble(x["chargesDouble"],CultureInfo.InvariantCulture)-Convert.ToDouble(x["creditsDouble"],CultureInfo.InvariantCulture));
 			}
-			long statementNumNew=Statements.Insert(new Statement { PatNum=patNum,DateSent=DateTime.Today,DateRangeFrom=DateTime.MinValue,DateRangeTo=DateTime.MaxValue,StatementType=StmtType.NotSet });
+			long statementNumNew=Statements.Insert(new Statement { PatNum=patNum,DateSent=DateTime.Today,DateRangeFrom=DateTime.MinValue,DateRangeTo=DateTime.Today,StatementType=StmtType.NotSet });
 			return string.Join(" ",new[] { Sum(true,false,0),Sum(false,true,0),Sum(false,false,statementNumNew),Sum(true,false,statementNumNew) }.Select(x => x.ToString("0.00",CultureInfo.InvariantCulture)));
 		}
 
@@ -584,6 +584,90 @@ namespace BPAYTests {
 			string aging=AgeEveryWay(families)+", other family "+GetStored(families.Payer).ToString("0.00",CultureInfo.InvariantCulture);
 			string actual="aging "+aging+"; account "+GetAccountEveryWay(families.Guarantor.PatNum)+", other family "+GetAccountEveryWay(families.Payer.PatNum);
 			Assert.AreEqual("aging 0.00 0.00 0.00, other family "+balancePayer+"; account 0.00 0.00 0.00 0.00, other family "+string.Join(" ",Enumerable.Repeat(balancePayer,4)),actual);
+		}
+
+		#region A plan with stored credits
+		///<summary>The child's work of 100.00 on a plan that is not dynamic and that somebody of the other family answers for; 30.00 is due. isCreditOfPayer: the credit names that person as the charges do; the
+		///program writes the plan's patient there, other programs and old databases may not.</summary>
+		private static TwoFamilies CreateStored(bool isCreditOfPayer) {
+			TwoFamilies families=CreateWithoutPlan();
+			families.PayPlan=PayPlanT.CreatePayPlanWithCredits(families.Patient.PatNum,30,DateTime.Today,provNum:families.Patient.PriProv,listProcs:new List<Procedure> { families.Procedure! },guarantorNum:families.Payer.PatNum);
+			string where=" WHERE PayPlanNum="+POut.Long(families.PayPlan.PayPlanNum);
+			Assert.AreEqual("1",DataCore.GetScalar("SELECT COUNT(*) FROM payplancharge"+where+" AND ChargeType=0 AND ChargeDate<=CURDATE() AND Principal=30 AND Guarantor="+POut.Long(families.Payer.PatNum)),"The charge due.");
+			Assert.AreEqual("1",DataCore.GetScalar("SELECT COUNT(*) FROM payplancharge"+where+" AND ChargeType=1 AND Principal=100 AND Guarantor=PatNum"),"The credit.");
+			if(isCreditOfPayer) {
+				DataCore.NonQ("UPDATE payplancharge SET Guarantor="+POut.Long(families.Payer.PatNum)+where);
+			}
+			return families;
+		}
+
+		private static double GetAgingReportTotal(long patNum) {
+			AgingOptions agingOptions=new AgingOptions { DateAsOf=DateTime.Today,AgingInc=Enum.GetValues<AgingOptions.AgingInclude>().Aggregate((x,y) => x|y),
+				WriteoffOptions=PPOWriteoffDateCalc.InsPayDate,FamGroup=AgingOptions.FamilyGrouping.Family,AgeAccount=AgeOfAccount.Any,
+				NegativeBalOptions=AgingOptions.NegativeBalAgingOptions.Include,ListProvs=new List<Provider>(),ListClins=new List<Clinic>(),ListBillTypes=new List<Def>() };
+			return RpCustomAging.GetAgingList(agingOptions).SingleOrDefault(x => x.Pat.PatNum==patNum)?.BalTotal??0;
+		}
+
+		///<summary>As with a dynamic plan: the credit is the child's, the charge the other's. In the aging, the aging report, the service date view, the Account and on statements.</summary>
+		[DataTestMethod]
+		[DataRow(PayPlanVersions.AgeCreditsAndDebits,false,"30.00")]
+		[DataRow(PayPlanVersions.AgeCreditsAndDebits,true,"30.00")]
+		[DataRow(PayPlanVersions.AgeCreditsOnly,false,"0.00")]
+		[DataRow(PayPlanVersions.AgeCreditsOnly,true,"0.00")]
+		public void StoredCredits_PlanGuarantorOfAnotherFamily_HasNone(PayPlanVersions version,bool isCreditOfPayer,string balancePayer) {
+			SetVersion(version);
+			TwoFamilies families=CreateStored(isCreditOfPayer);
+			string Text(double amount) => amount.ToString("0.00",CultureInfo.InvariantCulture);
+			string aging=AgeEveryWay(families)+", other "+Text(GetStored(families.Payer));
+			string actual="aging "+aging+"; view "+Text(GetServiceDateTotal(families.Guarantor.PatNum,true))+", other "+Text(GetServiceDateTotalOrZero(families.Payer.PatNum,true))
+				+(version==PayPlanVersions.AgeCreditsAndDebits ? "; report "+Text(GetAgingReportTotal(families.Guarantor.PatNum))+", other "+Text(GetAgingReportTotal(families.Payer.PatNum)) : "")
+				+"; account "+GetAccountEveryWay(families.Guarantor.PatNum)+", child "+GetAccountEveryWay(families.Patient.PatNum)+", other "+GetAccountEveryWay(families.Payer.PatNum);
+			Assert.AreEqual("aging 0.00 0.00 0.00, other "+balancePayer+"; view 0.00, other "+balancePayer+(version==PayPlanVersions.AgeCreditsAndDebits ? "; report 0.00, other "+balancePayer : "")
+				+"; account 0.00 0.00 0.00 0.00, child 0.00 0.00 0.00 0.00, other "+string.Join(" ",Enumerable.Repeat(balancePayer,4)),actual);
+		}
+		#endregion A plan with stored credits
+
+		///<summary>The other family is of the same super family. On its statement each family has a part, and each part is its aging: a charge and a credit of the plan stand once.</summary>
+		[DataTestMethod]
+		[DataRow(PayPlanVersions.AgeCreditsAndDebits,false,true,"0.00 30.00",2)]
+		[DataRow(PayPlanVersions.AgeCreditsAndDebits,true,true,"0.00 30.00",2)]
+		[DataRow(PayPlanVersions.AgeCreditsOnly,false,true,"0.00 0.00",1)]
+		[DataRow(PayPlanVersions.AgeCreditsOnly,true,true,"0.00 0.00",1)]
+		[DataRow(PayPlanVersions.AgeCreditsAndDebits,false,false,"0.00 0.00",1)]//without billing for the super family the other family has no part
+		public void SuperFamilyStatement_PlanOfTwoFamilies_StandsOnce(PayPlanVersions version,bool isDynamic,bool isPayerBilled,string balances,int countRows) {
+			SetVersion(version);
+			TwoFamilies families=isDynamic ? Create(false,amtPayer:0) : CreateStored(true);
+			if(isDynamic) {
+				DataCore.NonQ("UPDATE payplan SET Guarantor="+POut.Long(families.Payer.PatNum)+" WHERE PayPlanNum="+POut.Long(families.PayPlan.PayPlanNum));
+				DataCore.NonQ("UPDATE payplancharge SET Guarantor="+POut.Long(families.Payer.PatNum)+" WHERE PayPlanNum="+POut.Long(families.PayPlan.PayPlanNum));
+			}
+			DataCore.NonQ("UPDATE patient SET SuperFamily="+POut.Long(families.Guarantor.PatNum)+",HasSuperBilling=(PatNum="+POut.Long(families.Guarantor.PatNum)+" OR "+POut.Bool(isPayerBilled)
+				+") WHERE PatNum IN ("+string.Join(",",new[] { families.Guarantor,families.Patient,families.Payer }.Select(x => POut.Long(x.PatNum)))+")");
+			AgeEveryWay(families);
+			Statement statement=new Statement { PatNum=families.Guarantor.PatNum,SuperFamily=families.Guarantor.PatNum,DateRangeFrom=DateTime.MinValue,DateRangeTo=DateTime.Today,StatementType=StmtType.NotSet };
+			DataTable table=AccountModules.GetSuperFamAccount(statement,isComputeAging:false).Tables["account"]!;
+			double Sum(Patient patient) => table.Select("PatNum='"+POut.Long(patient.PatNum)+"'")
+				.Sum(x => Convert.ToDouble(x["chargesDouble"],CultureInfo.InvariantCulture)-Convert.ToDouble(x["creditsDouble"],CultureInfo.InvariantCulture));
+			Assert.AreEqual(balances,Sum(families.Guarantor).ToString("0.00",CultureInfo.InvariantCulture)+" "+Sum(families.Payer).ToString("0.00",CultureInfo.InvariantCulture));
+			if(isPayerBilled) {
+				Assert.AreEqual(balances,GetStored(families.Guarantor).ToString("0.00",CultureInfo.InvariantCulture)+" "+GetStored(families.Payer).ToString("0.00",CultureInfo.InvariantCulture),"The aging.");
+			}
+			Assert.AreEqual(countRows,table.Select("PayPlanNum='"+POut.Long(families.PayPlan.PayPlanNum)+"'").Length,"Rows of the plan.");
+		}
+
+		///<summary>An invoice for a super family is made of its head's account alone, and has the charges of every family on it.</summary>
+		[TestMethod]
+		public void SuperFamilyInvoice_HasTheChargesOfEveryFamily_Once() {
+			SetVersion(PayPlanVersions.AgeCreditsAndDebits);
+			TwoFamilies families=CreateStored(false);
+			DataCore.NonQ("UPDATE patient SET SuperFamily="+POut.Long(families.Guarantor.PatNum)+",HasSuperBilling=1 WHERE PatNum IN ("
+				+string.Join(",",new[] { families.Guarantor,families.Patient,families.Payer }.Select(x => POut.Long(x.PatNum)))+")");
+			Statement statement=new Statement { PatNum=families.Guarantor.PatNum,SuperFamily=families.Guarantor.PatNum,DateSent=DateTime.Today,DateRangeFrom=DateTime.MinValue,DateRangeTo=DateTime.Today,
+				StatementType=StmtType.NotSet,IsInvoice=true };
+			statement.StatementNum=Statements.Insert(statement);
+			DataCore.NonQ("UPDATE payplancharge SET StatementNum="+POut.Long(statement.StatementNum)+" WHERE ChargeType=0 AND ChargeDate<=CURDATE() AND PayPlanNum="+POut.Long(families.PayPlan.PayPlanNum));
+			DataRow[] arrayDataRows=AccountModules.GetSuperFamAccount(statement,isComputeAging:false).Tables["account"]!.Select("PayPlanChargeNum<>'0'");
+			Assert.AreEqual("30.00",string.Join(" ",arrayDataRows.Select(x => Convert.ToDouble(x["chargesDouble"],CultureInfo.InvariantCulture).ToString("0.00",CultureInfo.InvariantCulture))));
 		}
 
 		///<summary>A plan of the child with 100.00 of the child's work and 50.00 of the guarantor's: in the Account each has the credit of their own work, also when the plan itself, patient and guarantor, is another family's.</summary>

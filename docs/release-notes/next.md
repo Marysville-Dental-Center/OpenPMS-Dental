@@ -911,8 +911,10 @@ An old database can hold an empty date in another form than Open PMS writes toda
   - *Another family's payment:* a crown of $100.00 is on a plan, and a grandparent with an account of their own paid $40.00 of it. The plan charges $60.00, but the account showed a credit of $100.00. Now it is $60.00.
   - *A payment on an adjustment that is on a plan already:* $100.00 goes on the plan, then $10.00 is paid on the adjustment itself. When the plan is paid too, the account now shows $10.00 in the patient's favor; before, it showed $0.00.
   - *A plan that somebody of another family answers for:* a child's work of $100.00 is on it, and $30.00 is due. The credit of $100.00 is in the child's account only. Before, the other family's account and statement had it too and
-    could end at -$70.00 instead of $30.00. A plan with the work of two family members is divided by the work.
+    could end at -$70.00 instead of $30.00. A plan with the work of two family members is divided by the work. The same holds for payment plans that are not dynamic.
   - The Account, statements, the service date view, the aging reports and Payment Plans all use the plan's own amounts now. Balances of families with such plans can change with the first aging after the update.
+- **Super family statements:** a charge of a payment plan between two families of the super family is on the part of the family that pays it. Before, it was on both parts, so the total was too high. *Example:* $30.00 is due on such
+  a plan; the statement asked for $60.00.
 - **Payment Plans report:** the principal of planned work has the sales tax that the plan charges, when sales tax is calculated automatically. It left the tax out.
 - **Overcharged Payment Plans** lists only plans that charged more than they were to charge, by the plan's own calculation. Before, it could list a plan because of a later payment on an adjustment or another provider's adjustment, and **Fix**
   took back a charge that was right. A plan with an item that is no longer in the database is measured by what is left on it. Before, an amount typed over for that item could hide what was overcharged.

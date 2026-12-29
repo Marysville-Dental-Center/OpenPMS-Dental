@@ -1158,6 +1158,11 @@ them, and these had drifted apart. All of them use one query now, `PayPlanProduc
       says 30.00; its Account of the whole family and an intermingled statement ended at -70.00, while the child's family had the credit as well. **Fixed:** the credit is on the patient whose work it is, in that family only, as in the aging,
       whichever plan it is on. So a plan with the work of two members is divided by the work here too: with 100.00 of the child and 50.00 of the head, the child stood at -50.00 and the head at 50.00, though all is on the plan. An adjustment
       that is no longer in the database takes nothing off (101).
+    - **d. The stored credits of plans that are not dynamic**, in the Account and on statements (`AccountModules`), went to whoever the credit's row names as guarantor. The program writes the plan's patient there; rows of
+      other programs can have the plan's guarantor. Example: the plan of c with such a credit of 100.00: the aging, the aging report and the view are right, but the Account and statements of the guarantor's family ended at -70.00 (version 3: -100.00), while
+      the child's family had the credit as well, under the other's number. **Fixed:** a credit is the patient's and a charge the guarantor's, whatever the row's other person is. Insurance plans as before.
+    - **e. A statement of a super family** has a part for each family. In version 2 a charge of a plan between two of its families was in both. Example: the plan of c, both families in one super family: the parts said 30.00 and
+      30.00, the aging 0.00 and 30.00. **Fixed:** it is in the guarantor's part only; a guarantor's family that is not billed with the super family has the charge on its own statement. The invoice of a super family is one part and has the charges of all, as before.
 104. `Procedures.GetRemainingProcsForFamilies` left out **payments of another family** on the family's work. Example: work of 100.00, a grandparent with an account of their own paid 40.00 of it: 100.00 were left for Unearned Income. **Fixed:**
     every payment on the work counts, read from the family's procedures: 60.00. The adjustments and the insurance's payments in the same query are always those of the procedure's own patient, so nothing changes there.
 

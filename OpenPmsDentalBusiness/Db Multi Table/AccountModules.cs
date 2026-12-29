@@ -1817,15 +1817,10 @@ namespace OpenPmsDentalBusiness {
 			#region Payment Plans Version 2 - Credits and Debits
 			if(payPlanVersionCur==PayPlanVersions.AgeCreditsAndDebits) { //this information is only required for v2
 				string patnums=familyPatNums;
-				List<Patient> listFamilyMembers=family.ListPats.ToList();
-				//If we are make a superfamily invoice, we want to grab the payplan charges from all family members instead of just the superguarantor.
-				if(statement.SuperFamily!=0) {
-					List<Patient> listSuperFamilyMembers=Patients.GetBySuperFamily(statement.SuperFamily);
-					if(statement.IsInvoice) {
-						patnums=String.Join(",",listSuperFamilyMembers.Select(x => POut.Long(x.PatNum)));
-					}	
-					listFamilyMembers=listSuperFamilyMembers;	
-				}				
+				//A superfamily invoice has the payplan charges of all families, and is made of the super head's account alone. On a superfamily statement each family has a part, and its own charges there only.
+				if(statement.SuperFamily!=0 && statement.IsInvoice) {
+					patnums=String.Join(",",Patients.GetBySuperFamily(statement.SuperFamily).Select(x => POut.Long(x.PatNum)));
+				}
 				command="SELECT payplancharge.ChargeDate,payplancharge.PatNum,payplancharge.Guarantor,payplancharge.ProvNum,payplancharge.ClinicNum,"
 					+"payplancharge.Note,payplancharge.Principal,payplancharge.ChargeType,payplancharge.Interest,payplancharge.PayPlanNum,payplan.IsClosed,"
 					+"payplancharge.PayPlanChargeNum,payplancharge.ProcNum,payplan.PlanNum,carrier.CarrierName,payplan.PlanCategory,payplancharge.StatementNum,"
@@ -1834,7 +1829,9 @@ namespace OpenPmsDentalBusiness {
 					+"INNER JOIN payplan ON payplan.PayPlanNum = payplancharge.PayPlanNum "
 					+"LEFT JOIN insplan ON insplan.PlanNum = payplan.PlanNum "
 					+"LEFT JOIN carrier ON carrier.CarrierNum = insplan.CarrierNum "
-					+"WHERE (payplancharge.Guarantor IN ("+patnums+") OR payplancharge.PatNum IN ("+patnums+")) ";
+					//As in the aging: a charge is in the family of whoever answers for the plan, a credit in that of the plan's patient.
+					+"WHERE ((payplancharge.ChargeType="+POut.Int((int)PayPlanChargeType.Debit)+" AND payplancharge.Guarantor IN ("+patnums+")) "
+					+"OR (payplancharge.ChargeType="+POut.Int((int)PayPlanChargeType.Credit)+" AND payplancharge.PatNum IN ("+patnums+"))) ";
 				if(isInvoice) {
 					command+="AND payplancharge.ChargeDate<="+DbHelper.DateAddMonth(DbHelper.Curdate(),"3")+" "
 						+"AND payplancharge.StatementNum="+POut.Long(statementNum)+" ";
@@ -1854,14 +1851,6 @@ namespace OpenPmsDentalBusiness {
 					PayPlanChargeType chargetype=PIn.Enum<PayPlanChargeType>(rawPayPlan2.Rows[i]["ChargeType"].ToString());
 					if(rawPayPlan2.Rows[i]["PlanNum"].ToString()!="0" && chargetype==PayPlanChargeType.Debit) {
 						//debits attached to insurance payplans do not get shown in the account module.
-						continue;
-					}
-					long guarNumCur=PIn.Long(rawPayPlan2.Rows[i]["Guarantor"].ToString());
-					if(chargetype == PayPlanChargeType.Debit
-						&& !listFamilyMembers.Select(x => x.PatNum).Contains(guarNumCur)) 
-					{
-						//Any debit of which no one in the current family is the guarantor should be skipped. 
-						//Credits get to pass, as they are posted to the patient of the payplan.
 						continue;
 					}
 					dataRow=dataTableAccount.NewRow();
@@ -1905,14 +1894,8 @@ namespace OpenPmsDentalBusiness {
 					//row["extraDetail"]="";
 					long patNumCur=PIn.Long(rawPayPlan2.Rows[i]["PatNum"].ToString());
 					dataRow["patient"]=GetPatName(patNumCur,family,(isReseller || doIncludePatLName));
-					if(rawPayPlan2.Rows[i]["PlanNum"].ToString()=="0") { //not an insurance payplan
-						//The guarantor on the payplancharge is always set to the account it should appear in for patient payment plans.
-						dataRow["PatNum"]=guarNumCur;
-					}
-					else {//an insurance payplan
-						//For insurance payment plans, the charges should appear on the patient's account.
-						dataRow["PatNum"]=patNumCur;
-					}
+					//The guarantor on a charge is the account it appears in; a credit is always the patient's.
+					dataRow["PatNum"]=chargetype==PayPlanChargeType.Debit ? PIn.Long(rawPayPlan2.Rows[i]["Guarantor"].ToString()) : patNumCur;
 					dataRow["PayNum"]=0;
 					dataRow["PayPlanNum"]=PIn.Long(rawPayPlan2.Rows[i]["PayPlanNum"].ToString());
 					dataRow["PayPlanChargeNum"]=rawPayPlan2.Rows[i]["PayPlanChargeNum"].ToString();
@@ -1940,7 +1923,7 @@ namespace OpenPmsDentalBusiness {
 					+"INNER JOIN payplan ON payplan.PayPlanNum = payplancharge.PayPlanNum "
 					+"LEFT JOIN insplan ON insplan.PlanNum = payplan.PlanNum "
 					+"LEFT JOIN carrier ON carrier.CarrierNum = insplan.CarrierNum "
-					+"WHERE (payplancharge.Guarantor IN ("+familyPatNums+") OR payplancharge.PatNum IN ("+familyPatNums+")) "
+					+"WHERE payplancharge.PatNum IN ("+familyPatNums+") "//as in the aging: a credit is the patient's, whoever answers for the plan
 					+"AND payplancharge.ChargeType = "+POut.Int((int)PayPlanChargeType.Credit)+" "
 					+"AND payplancharge.ChargeDate<="+DbHelper.Curdate();
 				DataTable rawPayPlan3 = new DataTable();
@@ -1975,14 +1958,7 @@ namespace OpenPmsDentalBusiness {
 					//row["extraDetail"]="";
 					long patNumCur=PIn.Long(rawPayPlan3.Rows[i]["PatNum"].ToString());
 					dataRow["patient"]=GetPatName(patNumCur,family,(isReseller || doIncludePatLName));
-					if(rawPayPlan3.Rows[i]["PlanNum"].ToString()=="0") { //not an insurance payplan
-						//The guarantor on the payplancharge is always set to the account it should appear in for patient payment plans.
-						dataRow["PatNum"]=PIn.Long(rawPayPlan3.Rows[i]["Guarantor"].ToString());
-					}
-					else {//an insurance payplan
-						//For insurance payment plans, the charges should appear on the patient's account.
-						dataRow["PatNum"]=patNumCur;
-					}
+					dataRow["PatNum"]=patNumCur;
 					dataRow["PayNum"]=0;
 					dataRow["PayPlanNum"]=PIn.Long(rawPayPlan3.Rows[i]["PayPlanNum"].ToString());
 					dataRow["PayPlanChargeNum"]=rawPayPlan3.Rows[i]["PayPlanChargeNum"].ToString();
