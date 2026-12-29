@@ -41,6 +41,8 @@ namespace OpenPmsDental {
 		private ScreenLoader<BadgeLogOnResult> _screenLoaderBadge;
 		///<summary>What labelSwipeBadge says while no badge is being checked.</summary>
 		private string _textSwipeBadge;
+		///<summary>What the window asks before anybody is signed in (RD-9).</summary>
+		private readonly ISignInSource _signInSource=SignInSource.Get();
 
 		///<summary>Set userNumSelected to automatically select the corresponding user in the list (if available).  Set isSimpleSwitch true if temporarily switching users for some reason.  This will leave Security.CurUser alone and will instead indicate which user was chosen / successfully logged in via CurUserSimpleSwitch.
 		///Set isSigBox true for the Change User of a signature box: its domain login option also follows Open Dental's DomainLoginForSigBoxes (ODOPTS).</summary>
@@ -50,7 +52,7 @@ namespace OpenPmsDental {
 			Plugins.HookAddCode(this,"FormLogOn.InitializeComponent_end");
 			Lan.F(this);
 			if(userNumSelected > 0) {
-				_userNameAutoSelect=Userods.GetUserNameNoCache(userNumSelected);
+				_userNameAutoSelect=_signInSource.GetUserName(userNumSelected);
 			}
 			else if(Security.CurUser!=null) {
 				_userNameAutoSelect=Security.CurUser.UserName;
@@ -68,7 +70,7 @@ namespace OpenPmsDental {
 
 		private void FormLogOn_Load(object sender,EventArgs e) {
 			TextBox textSelectOnLoad=textPassword;
-			if(PrefC.GetBool(PrefName.UserNameManualEntry)) {
+			if(_signInSource.IsNameTyped) {
 				listUser.Visible=false;
 				labelFilterName.Visible=false;
 				textFilterName.Visible=false;
@@ -77,11 +79,11 @@ namespace OpenPmsDental {
 			}
 			else {//Show a list of users.
 				//Only show the show CEMT user check box if not manually typing user names and there are CEMT users present in the db.
-				checkShowCEMTUsers.Visible=Userods.HasUsersForCEMTNoCache();
+				checkShowCEMTUsers.Visible=_signInSource.HasUsersOfCentralManager();
 			}
 			_textSwipeBadge=labelSwipeBadge.Text;
 			FormClosed+=(senderClosed,eClosed) => _screenLoaderBadge?.Dispose();
-			if(PrefC.GetBool(PrefName.SecurityBadgesRequirePassword)) {
+			if(!_signInSource.IsBadgeAlone) {
 				labelSwipeBadge.Visible=false;
 			}
 			FillListBox();
@@ -108,7 +110,7 @@ namespace OpenPmsDental {
 		///<summary>Fills the User list with non-hidden, non-CEMT user names.  Only shows non-hidden CEMT users if Show CEMT users is checked.</summary>
 		private void FillListBox() {
 			listUser.Items.Clear();
-			List<string> listUserNames=Userods.GetUserNamesNoCache(checkShowCEMTUsers.Checked);
+			List<string> listUserNames=_signInSource.GetUserNames(checkShowCEMTUsers.Checked);
 			for(int i=0;i<listUserNames.Count;i++) {
 				if(textFilterName.Text!="" && !listUserNames[i].ToLower().StartsWith(textFilterName.Text.Trim().ToLower())) {
 					continue;
@@ -134,12 +136,12 @@ namespace OpenPmsDental {
 		///<summary>Domain mode asks for a domain user name instead of picking an Open Dental user.</summary>
 		private void checkUseDomainLogin_CheckedChanged(object sender,EventArgs e) {
 			bool isDomain=checkUseDomainLogin.Checked;
-			bool isManualEntry=PrefC.GetBool(PrefName.UserNameManualEntry);
+			bool isManualEntry=_signInSource.IsNameTyped;
 			listUser.Visible=!isDomain && !isManualEntry;
 			labelFilterName.Visible=!isDomain && !isManualEntry;
 			textFilterName.Visible=!isDomain && !isManualEntry;
-			checkShowCEMTUsers.Visible=!isDomain && !isManualEntry && Userods.HasUsersForCEMTNoCache();
-			labelSwipeBadge.Visible=!isDomain && !PrefC.GetBool(PrefName.SecurityBadgesRequirePassword);
+			checkShowCEMTUsers.Visible=!isDomain && !isManualEntry && _signInSource.HasUsersOfCentralManager();
+			labelSwipeBadge.Visible=!isDomain && _signInSource.IsBadgeAlone;
 			textUser.Visible=isDomain || isManualEntry;
 			label1.Text=isDomain ? Lan.g(this,"Domain user") : Lan.g(this,"User");
 			textPassword.Text="";
@@ -193,7 +195,7 @@ namespace OpenPmsDental {
 			}
 			string badgeNumber=_keyboardInput;
 			_keyboardInput="";
-			if(!PrefC.GetBool(PrefName.SecurityBadgesRequirePassword)) {
+			if(_signInSource.IsBadgeAlone) {
 				StartBadgeCheck(badgeNumber);
 				return;
 			}
@@ -206,7 +208,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			textPassword.Text="";//because the numbers from the card ended up here
-			if(PrefC.GetBool(PrefName.UserNameManualEntry)) {
+			if(_signInSource.IsNameTyped) {
 				textUser.Text=badgeLogOnResult.Userod.UserName;//Manual entry does not use a listbox
 				return;
 			}
@@ -293,7 +295,7 @@ namespace OpenPmsDental {
 			IsDomainAuthenticated=false;
 			bool isEcw=Programs.UsingEcwTightOrFullMode();
 			string userName="";
-			if(PrefC.GetBool(PrefName.UserNameManualEntry)) {
+			if(_signInSource.IsNameTyped) {
 				//Check the user name using ToLower and Trim because Open Dental is case insensitive and does not allow white-space in regards to user names.
 				userName=listUser.Items.GetAll<string>().FirstOrDefault(x => x.Trim().ToLower()==textUser.Text.Trim().ToLower());
 			}

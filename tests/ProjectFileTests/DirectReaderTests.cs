@@ -30,6 +30,9 @@ namespace ProjectFileTests {
 		private static readonly Regex _regexSqlDynamic=new Regex(@"(?<!\bDELETE\s+)\b(?:FROM|JOIN)\s+`?(?:""\s*\+|\{)",RegexOptions.Compiled);
 		private static readonly Regex _regexCommentLine=new Regex(@"^\s*//.*$",RegexOptions.Compiled|RegexOptions.Multiline);
 
+		///<summary>RD-9: a source of answers that is asked through its interface; the reads of the one that asks the database are its methods'.</summary>
+		private static readonly Regex _regexSignInSource=new Regex(@"\b(?:_?signInSource|SignInSource\.Get\(\))\.",RegexOptions.Compiled);
+
 		private class Reads {
 			public int Crud;
 			public int Sql;
@@ -47,7 +50,7 @@ namespace ProjectFileTests {
 		public void WindowsThatWait_AreExactlyThoseOfTheList_WhichOnlyGetsShorter() {
 			List<SourceMethod> listMethods=new List<SourceMethod>();
 			foreach((string path,string text) in ReadFiles(FixtureFolder.RepoRoot())) {
-				listMethods.AddRange(SourceMethods.Read(text,_arrayFoldersUi.Contains(path.Split('/')[0])));
+				listMethods.AddRange(SourceMethods.Read(_regexSignInSource.Replace(text,"SignInFromDatabase."),_arrayFoldersUi.Contains(path.Split('/')[0])));
 			}
 			Assert.IsTrue(listMethods.Count>30000,"The program's methods were not found: "+listMethods.Count);
 			SortedDictionary<string,SortedSet<string>> dictWindows=SourceMethods.FindReadsThatWait(listMethods);

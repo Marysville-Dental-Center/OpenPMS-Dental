@@ -144,7 +144,7 @@ namespace OpenPmsDentalBusiness {
 				return badgeLogOnResult;
 			}
 			string accountName=DomainLogin.GetAccountName(badgeLogOnResult.Userod!.DomainUser);
-			Task<DirectoryAccountState> taskState=System.Threading.Tasks.Task.Run(() => WindowsAccountCheck.GetState(DomainLogin.GetDirectory(),DomainLoginSettings.FromPrefs().LdapPath,accountName));//never fails
+			Task<DirectoryAccountState> taskState=System.Threading.Tasks.Task.Run(() => WindowsAccountCheck.GetState(DomainLogin.GetDirectory(),SignInSource.Get().GetDomainSettings().LdapPath,accountName));//never fails
 			bool isAnswered=await System.Threading.Tasks.Task.WhenAny(taskState,System.Threading.Tasks.Task.Delay(timeForDirectory??TimeForDirectory)).ConfigureAwait(false)==taskState;
 			switch(isAnswered ? await taskState.ConfigureAwait(false) : DirectoryAccountState.NoAnswer) {
 				case DirectoryAccountState.Active:
@@ -176,9 +176,10 @@ namespace OpenPmsDentalBusiness {
 		///reader sent.</summary>
 		public static BadgeLogOnResult CheckBadge(string badgeNumber,bool isNameOnly=false) {
 			Meth.NoCheckMiddleTierRole();
-			List<Userod> listUserods=Userods.GetUsersByBadgeId(badgeNumber);
+			ISignInSource signInSource=SignInSource.Get();
+			List<Userod> listUserods=signInSource.GetUsersOfBadge(badgeNumber);
 			if(listUserods.Count==0) {
-				if(Userods.HasUserWithEndOfBadgeId(badgeNumber)) {
+				if(signInSource.HasUserWithEndOfBadge(badgeNumber)) {
 					return new BadgeLogOnResult { Status=BadgeLogOnStatus.NumberNotWhole,
 						Message=Lans.g("FormLogOn","The whole number of this badge has not been entered yet. Log on with your password, and ask your security admin to enter it: "
 							+"in Edit User, click in the Badge ID box and swipe the card.") };
@@ -189,7 +190,7 @@ namespace OpenPmsDentalBusiness {
 				return new BadgeLogOnResult { Status=BadgeLogOnStatus.SeveralUsers,
 					Message=Lans.g("FormLogOn","More than one user has this badge number. Log on with a password, and ask your security admin to give each user their own.") };
 			}
-			if(Userods.IsLockedOut(listUserods[0],MiscData.GetNowDateTime())) {
+			if(signInSource.IsLockedOut(listUserods[0])) {
 				return new BadgeLogOnResult { Status=BadgeLogOnStatus.LockedOut,
 					Message=Lans.g("Userods","Account has been locked due to failed log in attempts."
 						+"\r\nCall your security admin to unlock your account or wait at least 5 minutes.") };

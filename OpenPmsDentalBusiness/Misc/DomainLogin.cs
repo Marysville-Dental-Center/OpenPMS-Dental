@@ -92,7 +92,7 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>True when domain login is on and has a path. The log on window shows its domain option only then.</summary>
 		public static bool IsEnabled() {
-			return DomainLoginSettings.FromPrefs().IsUsable;
+			return SignInSource.Get().GetDomainSettings().IsUsable;
 		}
 
 		///<summary>Open Dental's preference row of the switch for domain login in the change-user prompts of signature boxes (ODOPTS; Open Dental
@@ -159,7 +159,7 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>Whether a userod.DomainUser is a link to an account of the practice's own domain, by the identifier that is stored for it. While none is stored, any link is taken for one.</summary>
 		public static bool IsOfPracticeDomain(string domainUser) {
-			string domainObjectGuid=DomainLoginSettings.FromPrefs().DomainObjectGuid;
+			string domainObjectGuid=SignInSource.Get().GetDomainSettings().DomainObjectGuid;
 			return IsLinked(domainUser)
 				&& (string.IsNullOrWhiteSpace(domainObjectGuid) || string.Equals(domainUser.Trim(),BuildDomainUser(domainObjectGuid,GetAccountName(domainUser)),StringComparison.OrdinalIgnoreCase));
 		}
@@ -189,7 +189,8 @@ namespace OpenPmsDentalBusiness {
 		public static SerializableDictionary<long,string> GetStartupUsers(string domainUserFromCmd,string windowsUserName,IDomainDirectory directory=null) {
 			Meth.NoCheckMiddleTierRole();
 			IDomainDirectory domainDirectory=GetDirectory(directory);
-			string ldapPath=PrefC.GetString(PrefName.DomainLoginPath);
+			ISignInSource signInSource=SignInSource.Get();
+			string ldapPath=signInSource.GetDomainSettings().LdapPath;
 			string distinguishedName=domainDirectory.GetDistinguishedName(ldapPath);
 			string domainGuid=domainDirectory.GetDomainObjectGuid(ldapPath);
 			//Domain login may have been set up before the domain's ObjectGuid was recorded: it is then stored once a user with SecurityAdmin is signed in.
@@ -198,7 +199,7 @@ namespace OpenPmsDentalBusiness {
 			if(domainUser=="") {
 				return new SerializableDictionary<long,string>();
 			}
-			SerializableDictionary<long,string> dictUserNamesByNum=Userods.GetUsersByDomainUserNameNoCache(domainUser);
+			SerializableDictionary<long,string> dictUserNamesByNum=signInSource.GetUsersOfAccount(domainUser).ToSerializableDictionary(x => x.UserNum,x => x.UserName);
 			if(dictUserNamesByNum.Count==0) {
 				return dictUserNamesByNum;
 			}
@@ -263,7 +264,7 @@ namespace OpenPmsDentalBusiness {
 		///on every linked user's lockout counters, when the domain says that name and password are right or wrong; nothing else it says counts. The domain is asked once, and not at all about an account
 		///that is linked to nobody. settings and directory default to the preferences and the real domain.</summary>
 		public static DomainSwitchResult AuthenticateForSwitch(string typedName,string password,DomainLoginSettings settings=null,IDomainDirectory directory=null) {
-			settings=settings??DomainLoginSettings.FromPrefs();
+			settings=settings??SignInSource.Get().GetDomainSettings();
 			DomainSwitchResult result=new DomainSwitchResult();
 			if(!settings.IsUsable) {
 				result.Status=DomainSwitchStatus.NotEnabled;
@@ -291,12 +292,9 @@ namespace OpenPmsDentalBusiness {
 				result.DomainObjectGuidDiscovered=domainGuid??"";
 			}
 			result.DomainUser=BuildDomainUser(domainGuid,account);
-			List<Userod> listUserodsLinked=Userods.GetUsersByDomainUserNameNoCache(result.DomainUser).Keys
-				.Select(x => Userods.GetUserNoCache(x))
-				.Where(x => x!=null && !x.IsHidden)
-				.ToList();
-			DateTime dateTimeNow=MiscData.GetNowDateTime();
-			List<Userod> listUserodsOpen=listUserodsLinked.FindAll(x => !Userods.IsLockedOut(x,dateTimeNow));
+			ISignInSource signInSource=SignInSource.Get();
+			List<Userod> listUserodsLinked=signInSource.GetUsersOfAccount(result.DomainUser);
+			List<Userod> listUserodsOpen=listUserodsLinked.FindAll(x => !signInSource.IsLockedOut(x));
 			if(listUserodsLinked.Count==0) {//not asked: the program is no place to try the passwords of other accounts
 				result.Status=DomainSwitchStatus.NoLinkedUser;
 				result.Message=WindowsAccountCheck.GetText(new DirectoryReply(DirectoryAnswer.Wrong));
@@ -312,17 +310,14 @@ namespace OpenPmsDentalBusiness {
 			result.Answer=directoryReply.Answer;
 			result.Message=WindowsAccountCheck.GetText(directoryReply);
 			if(directoryReply.Answer==DirectoryAnswer.Right || directoryReply.Answer==DirectoryAnswer.Wrong) {
-				for(int i=0;i<listUserodsOpen.Count;i++) {
-					Userods.RecordLogOnAttempt(listUserodsOpen[i].UserNum,directoryReply.Answer==DirectoryAnswer.Right);
-				}
+				listUserodsOpen=signInSource.RecordAttempt(listUserodsOpen,directoryReply.Answer==DirectoryAnswer.Right);
 			}
 			if(directoryReply.Answer!=DirectoryAnswer.Right) {
 				result.Status=directoryReply.Answer==DirectoryAnswer.Wrong ? DomainSwitchStatus.InvalidCredentials
 					: directoryReply.Answer==DirectoryAnswer.NoAnswer ? DomainSwitchStatus.DirectoryError : DomainSwitchStatus.RefusedByWindows;
 				return result;
 			}
-			//Re-read so the returned users carry the lockout columns just written.
-			result.ListUserods=listUserodsOpen.Select(x => Userods.GetUserNoCache(x.UserNum)??x).OrderBy(x => x.UserName).ToList();
+			result.ListUserods=listUserodsOpen.OrderBy(x => x.UserName).ToList();
 			result.Status=DomainSwitchStatus.Success;
 			return result;
 		}
