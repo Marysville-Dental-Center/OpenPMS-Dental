@@ -382,6 +382,9 @@ namespace ApiTrialTests {
 					listProblems.Add(readTrial.Name+" names no operation");
 				}
 				string rights=string.Join(",",readTrial.Rights.Select(x => x.ToString()).OrderBy(x => x,StringComparer.Ordinal));
+				//An operation asks for one of its rights. A read that needs several operations is for whoever has a right that each of them takes.
+				List<string>? listRightsOfAll=null;
+				List<string> listAsked=new List<string>();
 				foreach(ApiOperation apiOperation in readTrial.Operations) {
 					if(apiOperation==ApiOperations.ShowPatientField && readTrial.Rights.All(x => x==EnumPermType.PatientSSNView || x==EnumPermType.PatientDOBView)) {
 						continue;//one or the other by the field, so the specification says it in words
@@ -396,10 +399,12 @@ namespace ApiTrialTests {
 						&& readTrial.Rights.Length>0 && readTrial.Rights.All(x => apiOperation.Permission.Split(',').Contains(x.ToString()))) {
 						continue;//some of them by what the image is opened or chosen for, in words too
 					}
-					string permission=string.Join(",",(apiOperation.Permission??"").Split(new[] { ',','|',' ' },StringSplitOptions.RemoveEmptyEntries).OrderBy(x => x,StringComparer.Ordinal));
-					if(permission!=rights) {
-						listProblems.Add(readTrial.Name+" has the rights \""+rights+"\", "+apiOperation.OperationId+" of the specification \""+apiOperation.Permission+"\"");
-					}
+					string[] arrayRights=(apiOperation.Permission??"").Split(new[] { ',','|',' ' },StringSplitOptions.RemoveEmptyEntries);
+					listRightsOfAll=(listRightsOfAll??arrayRights.ToList()).Intersect(arrayRights).ToList();
+					listAsked.Add(apiOperation.OperationId+" \""+apiOperation.Permission+"\"");
+				}
+				if(listRightsOfAll!=null && string.Join(",",listRightsOfAll.OrderBy(x => x,StringComparer.Ordinal))!=rights) {
+					listProblems.Add(readTrial.Name+" has the rights \""+rights+"\", the specification "+string.Join(", ",listAsked));
 				}
 			}
 			Assert.AreEqual("",string.Join("\r\n",listProblems));
