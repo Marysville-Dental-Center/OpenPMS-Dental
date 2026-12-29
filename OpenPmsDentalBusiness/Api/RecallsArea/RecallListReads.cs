@@ -252,8 +252,7 @@ namespace OpenPmsDentalBusiness.Api.RecallsArea {
 			return Recalls.MakeAddrTable(tableRaw,listRecallNums,isGrouped);
 		}
 
-		///<summary>As Reactivations.GetAddrTable. Of a guarantor who is not chosen, the number of contacts, which chooses no letter here, is 0, and the preferred name is not known: a letter to the family begins
-		///with the first name.</summary>
+		///<summary>As Reactivations.GetAddrTable. Of a guarantor who is not chosen, the number of contacts, which chooses no letter here, is 0.</summary>
 		public static DataTable GetReactivationAddresses(List<long> listPatNums,bool isGrouped) {
 			Dictionary<long,Patient> dictPatients=new Dictionary<long,Patient>();
 			Dictionary<long,Patient> dictGuarantors=new Dictionary<long,Patient>();
@@ -270,14 +269,11 @@ namespace OpenPmsDentalBusiness.Api.RecallsArea {
 						Language=patientAddress.Language };
 					dictNumContacts[item.PatNum]=item.NumContacts;
 					if(guarantorAddress!=null) {//else their record is gone
-						dictGuarantors[item.Guarantor]=new Patient { PatNum=item.Guarantor,LName=item.GuarantorLName??"",FName=item.GuarantorFName??"",MiddleI="",Preferred="",Guarantor=item.Guarantor,
+						dictGuarantors[item.Guarantor]=new Patient { PatNum=item.Guarantor,LName=item.GuarantorLName??"",FName=item.GuarantorFName??"",MiddleI="",Preferred=item.GuarantorPreferred,Guarantor=item.Guarantor,
 							Email=item.GuarantorEmail??"",Address=guarantorAddress.Address,Address2=guarantorAddress.Address2,City=guarantorAddress.City,State=guarantorAddress.State,Zip=guarantorAddress.Zip,
 							ClinicNum=guarantorAddress.ClinicNum??0,Language=guarantorAddress.Language };
 					}
 				}
-			}
-			foreach(Patient patientGuarantor in dictGuarantors.Values.Where(x => dictPatients.ContainsKey(x.PatNum))) {
-				patientGuarantor.Preferred=dictPatients[patientGuarantor.PatNum].Preferred;
 			}
 			return Reactivations.MakeAddrTable(listPatNums,isGrouped,dictPatients,dictGuarantors,x => dictNumContacts.GetValueOrDefault(x));
 		}

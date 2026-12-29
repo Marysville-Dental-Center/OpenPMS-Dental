@@ -1528,6 +1528,8 @@ getMaintRecordValueFile
 getMaintStepPicture
 uploadMaintFile
 getMedLabMessage
+# The report of a medical lab: every order of the specimen with its results, laboratories and patient.
+getMedLabReport
 # Edit Claim is one person's at a time; the claim forms as the API fills them; what was printed, for the audit trail (docs/specs/api-reads.md, section 5).
 getClaimEditLock
 takeClaimEditLock

@@ -25,8 +25,6 @@ Each draws its rows with the same code whether the database or the API answers. 
 | Statement, for many | `Parts=Options`; saved by one `updateStatements` with only what was chosen. "Since the balance was zero" is worked out by the service | the same |
 | A/R Manager, Patient Status Setter, receivers of postcards, export | staff press a button and wait: all pages under a progress window, the list whole or not at all | `PatientListCalls`; `PatientListWindowTests` |
 
-**Missing in the specification:** the guarantor's preferred name in `listReactivationList` with `Parts=Addresses`. The program greets the family by it; until it is there, by the first name when the guarantor is not among the patients chosen.
-
 **Still read from the database there:** a record that is opened or saved whole (a recall, a family for its appointments), the user's own query for postcards with the guarantors of its patients, and Billing Options.
 
 ## Published since

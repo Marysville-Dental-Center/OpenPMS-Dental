@@ -133,7 +133,7 @@ CLASS_NAMES = {"Patient": "ApiPatient", "PayPlanCharge": "ApiPayPlanCharge", "Re
                 "ClockEvent": "ApiClockEvent", "JournalEntry": "ApiJournalEntry", "PayPeriod": "ApiPayPeriod", "Reconcile": "ApiReconcile",
                 "Supply": "ApiSupply", "SupplyCount": "ApiSupplyCount", "SupplyCountLine": "ApiSupplyCountLine", "SupplyLedger": "ApiSupplyLedger",
                 "SupplyOrder": "ApiSupplyOrder", "SupplyProcCode": "ApiSupplyProcCode", "SupplySetting": "ApiSupplySetting",
-                "TimeAdjust": "ApiTimeAdjust", "TimeCardRule": "ApiTimeCardRule", "Transaction": "ApiTransaction", "TransactionInvoice": "ApiTransactionInvoice",
+                "TimeAdjust": "ApiTimeAdjust", "TimeCardRule": "ApiTimeCardRule", "MedLabFacility": "ApiMedLabFacility", "Transaction": "ApiTransaction", "TransactionInvoice": "ApiTransactionInvoice",
                 # MA-ROUTE-14: the ledger.
                 "Adjustment": "ApiAdjustment", "Deposit": "ApiDeposit", "PayPlanLink": "ApiPayPlanLink", "PaySplit": "ApiPaySplit",
                 "Payment": "ApiPayment", "RepeatCharge": "ApiRepeatCharge",

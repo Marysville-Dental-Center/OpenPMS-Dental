@@ -187,7 +187,7 @@ namespace OpenPmsApi.Tests {
 				return ScreenPractice.ToNode(new ReactivationListRow { PatNum=x.PatNum,LName=x.LName,FName=x.FName,MiddleI=x.MiddleI,Preferred=x.Preferred,PatStatus=x.PatStatus.ToString(),
 					AgeYears=Patients.DateToAge(x.Birthdate),PriProv=x.PriProv,BillingType=x.BillingType,PreferRecallMethod=x.PreferRecallMethod.ToString(),Email=x.Email,GuarantorEmail=guarantor.Email,
 					HmPhone=x.HmPhone,WkPhone=x.WkPhone,WirelessPhone=x.WirelessPhone,Guarantor=x.Guarantor,GuarantorLName=guarantor.LName,GuarantorFName=guarantor.FName,
-					DateLastSeen=DateOnly.FromDateTime(_dateSeen.AddDays(_dictPatients.Values.ToList().FindIndex(y => y.PatNum==x.PatNum))),NumContacts=isContacted ? 1 : 0,
+					GuarantorPreferred=guarantor.Preferred,DateLastSeen=DateOnly.FromDateTime(_dateSeen.AddDays(_dictPatients.Values.ToList().FindIndex(y => y.PatNum==x.PatNum))),NumContacts=isContacted ? 1 : 0,
 					DateTimeLastContact=isContacted ? new DateTimeOffset(_commlogReact.CommDateTime) : (DateTimeOffset?)null,ReactivationNum=isContacted ? _reactivation.ReactivationNum : (long?)null,
 					ReactivationStatus=isContacted ? _defNumStatus : (long?)null,DoNotContact=isContacted ? false : (bool?)null,ReactivationNote=isContacted ? _reactivation.ReactivationNote : null,
 					PatientAddress=!isWithAddresses ? null : new ReactivationListRowPatientAddress { Address=x.Address,Address2=x.Address2,City=x.City,State=x.State,Zip=x.Zip,Language=x.Language },
@@ -284,6 +284,28 @@ namespace OpenPmsApi.Tests {
 				Assert.AreEqual("/recalls/List?RecallNums="+string.Join(",",listRecallNums)+"&Parts=Addresses&Limit=3",rig.TakeAsked());
 				Assert.AreEqual(reactivations,WriteTable(RecallListReads.GetReactivationAddresses(listPatNums,isGrouped)));
 				Assert.AreEqual("/reactivations/List?PatNums="+string.Join(",",listPatNums)+"&Parts=Addresses&Limit=3",rig.TakeAsked());
+			}
+		}
+
+		///<summary>Two children are chosen and their guarantor is not: the letter to the family greets the guarantor by the preferred name, which only the answer's rows of the children have.</summary>
+		[TestMethod]
+		public void TheFamilysLetter_GreetsTheGuarantorWhoIsNotChosen_ByThePreferredName() {
+			AddPatient("Dora","Anna",x => x.Birthdate=new DateTime(2014,9,10));
+			long patNumDora=_dictPatients["Dora"].PatNum;
+			try {
+				List<long> listPatNums=new List<long> { _dictPatients["Ben"].PatNum,patNumDora };
+				string reactivations;
+				using(new Rig(isApi:false)) {
+					reactivations=WriteTable(Reactivations.GetAddrTable(listPatNums,true));
+				}
+				StringAssert.Contains(reactivations,"patientNameF=Annie|");
+				using Rig rig=new Rig(isApi:true);
+				rig.Practice.DictLists[ListsPractice.REACTIVATIONS]=MakeReactivations;
+				Assert.AreEqual(reactivations,WriteTable(RecallListReads.GetReactivationAddresses(listPatNums,true)));
+			}
+			finally {
+				_dictPatients.Remove("Dora");
+				Crud.PatientCrud.Delete(patNumDora);
 			}
 		}
 
