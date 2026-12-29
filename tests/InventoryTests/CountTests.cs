@@ -65,7 +65,7 @@ namespace InventoryTests {
 				listAfterFirstScan=SupplyCountLines.GetForCount(supplyCountNum);
 				textScan.Text=barcode;
 				WindowTests.InvokePrivate(form,"textScan_KeyDown",textScan,new KeyEventArgs(Keys.Enter));
-				WindowTests.InvokePrivate(form,"AddRowsForSupply",supplyTyped);
+				WindowTests.InvokePrivate(form,"AddRowsForSupplies",new List<Supply> { supplyTyped });
 				WindowTests.InvokePrivate(form,"FillGrid");
 				int indexTyped=grid.ListGridRows.Count-1;
 				Assert.AreEqual("",grid.ListGridRows[indexTyped].Cells[4].Text,"Added, not counted yet.");
@@ -611,7 +611,7 @@ namespace InventoryTests {
 				TextBox textScan=WindowTests.GetPrivate<TextBox>(form,"textScan");
 				textScan.Text=barcode;
 				WindowTests.InvokePrivate(form,"textScan_KeyDown",textScan,new KeyEventArgs(Keys.Enter));
-				WindowTests.InvokePrivate(form,"AddRowsForSupply",supply);//What Add does for a supply picked from the list.
+				WindowTests.InvokePrivate(form,"AddRowsForSupplies",new List<Supply> { supply });//What Add does for a supply picked from the list.
 				WindowTests.InvokePrivate(form,"FillGrid");
 				listRowsAfterAdd=grid.ListGridRows.Select(x => x.Cells[1].Text+"|"+x.Cells[3].Text+"|"+x.Cells[4].Text).ToList();
 			},userodB);

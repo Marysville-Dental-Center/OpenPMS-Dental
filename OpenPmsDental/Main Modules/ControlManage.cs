@@ -10,6 +10,7 @@ using CodeBase;
 using OpenPmsDental.UI;
 using OpenPmsDentalStorage;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.ProgramLinks;
 using OpenPmsDentalBusiness.Api.TasksArea;
 using OpenPmsDentalBusiness.Api.TimeClock;
@@ -1028,16 +1029,19 @@ namespace OpenPmsDental{
 			gridEmp.SetSelected(index,true);
 			_employee=(Employee)gridEmp.ListGridRows[index].Tag;
 			if(TimeClockCalls.IsOn() && Punches.ForThisComputer().GetWaiting(_employee.EmployeeNum).Count>0) {//MA-ROUTE-ACCT: what is stored is not all, so either can be right; PunchL.Make asks
-				butClockIn.Enabled=true;
-				butClockOut.Enabled=true;
-				butTimeCard.Enabled=true;
-				butBreaks.Enabled=true;
-				listBoxStatus.SelectedIndex=_listTimeClockStatusesShown.IndexOf(TimeClockStatus.Home);
-				listBoxStatus.Enabled=true;
+				EnableClockInAndOut();
 				return;
 			}
-			ClockEvent clockEvent=ClockEvents.GetLastEvent(_employee.EmployeeNum);
-			if(clockEvent==null) {//new employee.  They need to clock in.
+			ClockStanding clockStanding;
+			try {
+				clockStanding=TimeClockReads.GetStanding(_employee.EmployeeNum);
+			}
+			catch(ApiException ex) {//the time clock works without an answer: a punch waits on this computer, and one that does not fit is refused
+				ApiLog.Write("RD-7: where an employee stands with the time clock is not known: "+ex.ToLogLine());
+				EnableClockInAndOut();
+				return;
+			}
+			if(clockStanding.Status==null) {//new employee.  They need to clock in.
 				butClockIn.Enabled=true;
 				butClockOut.Enabled=false;
 				butTimeCard.Enabled=true;
@@ -1046,7 +1050,7 @@ namespace OpenPmsDental{
 				listBoxStatus.Enabled=false;
 				return;
 			}
-			if(clockEvent.ClockStatus==TimeClockStatus.Break) {//only incomplete breaks will have been returned.
+			if(clockStanding.IsOnBreak) {//only incomplete breaks will have been returned.
 				//clocked out for break, but not clocked back in
 				butClockIn.Enabled=true;
 				butClockOut.Enabled=false;
@@ -1067,7 +1071,7 @@ namespace OpenPmsDental{
 			}
 			//normal clock in/out
 			//M2-EMP: a clock-out entered ahead of time (Open Dental 26.1.63) leaves the employee clocked in until then.
-			if(clockEvent.TimeDisplayed2.Year<1880 || ClockEvents.HasFutureClockOut(clockEvent)) {//clocked in to work, but not clocked back out.
+			if(clockStanding.IsClockedIn()) {//clocked in to work, but not clocked back out.
 				butClockIn.Enabled=false;
 				butClockOut.Enabled=true;
 				butTimeCard.Enabled=true;
@@ -1080,8 +1084,18 @@ namespace OpenPmsDental{
 			butClockOut.Enabled=false;
 			butTimeCard.Enabled=true;
 			butBreaks.Enabled=true;
-			listBoxStatus.SelectedIndex=(int)clockEvent.ClockStatus;
+			listBoxStatus.SelectedIndex=(int)clockStanding.Status;
 			listBoxStatus.Enabled=false;
+		}
+
+		///<summary>While it is not known whether the employee selected is clocked in.</summary>
+		private void EnableClockInAndOut() {
+			butClockIn.Enabled=true;
+			butClockOut.Enabled=true;
+			butTimeCard.Enabled=true;
+			butBreaks.Enabled=true;
+			listBoxStatus.SelectedIndex=_listTimeClockStatusesShown.IndexOf(TimeClockStatus.Home);
+			listBoxStatus.Enabled=true;
 		}
 
 		///<summary>Shows FormBilling and displays warning message if needed.  Pass 0 to show all clinics.  Make sure to check for unsent bills before calling this method.  IsAllSelected is based upon

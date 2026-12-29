@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Data;
+using System.Linq;
 using System.Reflection;
 using OpenPmsDentalBusiness.Api.SuppliesArea;
 using OpenPmsDentalBusiness.Api.Rows;
@@ -15,7 +16,10 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<SupplyNeeded>>(MethodBase.GetCurrentMethod());
 			}
-			string command="SELECT * FROM supplyneeded ORDER BY DateAdded";
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Supplies)) {//RD-7
+				return Api.Rows.ApiRows.List<SupplyNeeded>().OrderBy(x => x.DateAdded).ThenBy(x => x.SupplyNeededNum).ToList();
+			}
+			string command="SELECT * FROM supplyneeded ORDER BY DateAdded,SupplyNeededNum";
 			return Crud.SupplyNeededCrud.SelectMany(command);
 		}
 

@@ -326,7 +326,42 @@ INSERT INTO orthochartrow (OrthoChartRowNum,PatNum,DateTimeService,UserNum,ProvN
   (8000402,8000401,CURDATE() - INTERVAL 70 DAY + INTERVAL 10 HOUR,0,2,''),(8000403,8000401,CURDATE() - INTERVAL 70 DAY + INTERVAL 10 HOUR,0,0,''),(8000404,8000402,CURDATE() - INTERVAL 20 DAY,0,1,'');
 INSERT INTO orthochart (OrthoChartNum,PatNum,DateService,FieldName,FieldValue,UserNum,ProvNum,OrthoChartRowNum) VALUES (8000401,8000401,CURDATE() - INTERVAL 40 DAY,'Wire','Sample 16',0,0,8000401),
   (8000402,8000401,CURDATE() - INTERVAL 40 DAY,'Elastics','Sample',0,0,8000401),(8000403,8000401,CURDATE() - INTERVAL 70 DAY,'Wire','Sample 14',0,0,8000402),(8000404,8000402,CURDATE() - INTERVAL 20 DAY,'Wire','Sample 18',0,0,8000404);
-INSERT INTO patfield (PatNum,FieldName,FieldValue) VALUES (8000401,'Sample field','violet'),(8000401,'Another field','2');";
+INSERT INTO patfield (PatNum,FieldName,FieldValue) VALUES (8000401,'Sample field','violet'),(8000401,'Another field','2');"+SQL_OFFICE;
+
+		///<summary>Supplies with lots, a stock count and materials, time cards, and accounting with entries on both sides of a year's end, two reconciles and a document; a transaction whose deposit and payment are gone.</summary>
+		private const string SQL_OFFICE=@"
+INSERT INTO supplyneeded (SupplyNeededNum,Description,DateAdded) VALUES (8000003,'Second',CURDATE()),(8000002,'First',CURDATE()),(8000004,'Before',CURDATE() - INTERVAL 1 DAY);
+INSERT INTO supplylot (SupplyLotNum,SupplyNum,LotNumber,DateExpiry,QtyOnHand,SupplyOrderItemNum,DateTimeEntry) VALUES (8000001,6000005,'LOT-A',@day,1,6000003,NOW()),(8000002,6000005,'LOT-B',@day,0,0,NOW());
+INSERT INTO supplysetting (SupplyNum,ReorderLevel,IsLotTracked,IsImplant) VALUES (6000005,1,1,1);
+INSERT INTO supplyproccode (CodeNum,SupplyNum,Quantity,ItemOrder) SELECT CodeNum,6000005,1,0 FROM procedurecode ORDER BY CodeNum LIMIT 2;
+INSERT INTO supplyprocpending (SupplyProcPendingNum,ProcNum,PatNum,UserNum,DateTimeEntry) SELECT 8000001,ProcNum,PatNum,6000001,NOW() FROM procedurelog ORDER BY ProcNum LIMIT 1;
+INSERT INTO supplyledger (SupplyLedgerNum,SupplyNum,SupplyLotNum,LedgerType,Quantity,UnitCost,ProcNum,PatNum,SupplyOrderItemNum,DispSupplyNum,UserNum,DateTimeEntry,Reason) VALUES
+  (8000001,6000005,8000001,1,2,42,0,0,6000003,0,6000001,NOW() - INTERVAL 2 DAY,''),(8000002,6000005,8000001,2,-1,42,0,8000001,0,0,6000001,NOW() - INTERVAL 1 DAY,''),(8000003,6000005,0,5,3,42,0,0,0,0,6000001,NOW(),'Sample');
+INSERT INTO supplycount (SupplyCountNum,CountStatus,UserNum,DateTimeEntry,UserNumClosed,Reason) VALUES (8000001,0,6000001,NOW(),0,'');
+INSERT INTO supplycountline (SupplyCountLineNum,SupplyCountNum,SupplyNum,SupplyLotNum,LotNumber,QtyProgram,QtyCounted,QtyPosted,UserNum,DateTimeEntry) VALUES (8000001,8000001,6000005,8000001,'LOT-A',1,1,0,6000001,NOW());
+INSERT INTO dispsupply (DispSupplyNum,SupplyNum,ProvNum,DateDispensed,DispQuantity,Note) VALUES (8000002,6000001,1,CURDATE(),1,''),(8000001,6000001,1,CURDATE(),2,'Sample');
+INSERT INTO clockevent (ClockEventNum,EmployeeNum,TimeEntered1,TimeDisplayed1,TimeEntered2,TimeDisplayed2,ClockStatus,Note,OTimeHours,Rate2Hours,Rate3Hours,ClinicNum) VALUES
+  (8000001,6000001,CURDATE() - INTERVAL 3 DAY + INTERVAL 10 HOUR,CURDATE() - INTERVAL 3 DAY + INTERVAL 10 HOUR,CURDATE() - INTERVAL 3 DAY + INTERVAL 610 MINUTE,CURDATE() - INTERVAL 3 DAY + INTERVAL 610 MINUTE,2,'','-01:00:00','-01:00:00','-01:00:00',6000001),
+  (8000002,6000011,CURDATE() + INTERVAL 1 SECOND,CURDATE() + INTERVAL 1 SECOND,'0001-01-01','0001-01-01',0,'','-01:00:00','-01:00:00','-01:00:00',6000002),
+  (8000003,6000012,CURDATE() - INTERVAL 1 DAY,CURDATE() - INTERVAL 1 DAY,CURDATE() + INTERVAL 2 DAY,CURDATE() + INTERVAL 2 DAY,0,'Sample','-01:00:00','-01:00:00','-01:00:00',6000001),
+  (8000004,6000013,CURDATE() - INTERVAL 1 DAY,CURDATE() - INTERVAL 1 DAY,CURDATE() - INTERVAL 1 HOUR,CURDATE() - INTERVAL 1 HOUR,1,'','-01:00:00','-01:00:00','-01:00:00',6000001),
+  (8000005,6000013,CURDATE() - INTERVAL 5 HOUR,CURDATE() - INTERVAL 5 HOUR,'0001-01-01','0001-01-01',2,'','-01:00:00','-01:00:00','-01:00:00',6000001);
+INSERT INTO timeadjust (TimeAdjustNum,EmployeeNum,TimeEntry,RegHours,OTimeHours,PtoHours,Note,IsAuto,ClinicNum) SELECT 8000001,6000001,DateStart,'00:00:00','00:00:00','00:00:00','Sample note of the period',0,0 FROM payperiod
+  WHERE DateStart<=CURDATE() AND DateStop>=CURDATE() LIMIT 1;
+UPDATE supplier SET UserName='example',Password='not-a-secret' WHERE SupplierNum=6000001;
+INSERT INTO account (AccountNum,Description,AcctType,BankNumber,Inactive,AccountColor,IsRetainedEarnings) VALUES (8000001,'Checking',0,'S-1',0,-1,0),(8000002,'Supplies',4,'',0,-1,0),
+  (8000003,'Patient income',3,'',0,-1,0),(8000004,'Retained earnings',2,'',0,-1,1),(8000005,'Old savings',0,'',1,-1,0);
+SET @january=MAKEDATE(YEAR(CURDATE()),1);
+INSERT INTO transaction (TransactionNum,DateTimeEntry,UserNum,DepositNum,PayNum,SecUserNumEdit,TransactionInvoiceNum,NeedsReview) VALUES (8000001,NOW(),6000001,0,0,6000001,0,0),(8000002,NOW(),6000001,0,0,6000001,8000001,0),
+  (8000003,NOW(),6000001,8000001,0,6000001,0,0),(8000004,NOW(),6000001,8000099,8000099,6000001,0,0);
+INSERT INTO journalentry (JournalEntryNum,TransactionNum,AccountNum,DateDisplayed,DebitAmt,CreditAmt,Memo,Splits,CheckNumber,ReconcileNum,SecUserNumEntry,SecDateTEntry,SecUserNumEdit,Payee,Notes,NeedsReview) VALUES
+  (8000001,8000001,8000001,@january - INTERVAL 40 DAY,500,0,'','Patient income','',8000001,6000001,NOW(),0,'','',0),(8000002,8000001,8000003,@january - INTERVAL 40 DAY,0,500,'','Checking','',0,6000001,NOW(),0,'','',0),
+  (8000003,8000002,8000001,@january,0,60.25,'Gloves','Supplies','0101',8000002,6000001,NOW(),6000001,'Synthetic Supply','Sample note',1),(8000004,8000002,8000002,@january,60.25,0,'Gloves','Checking','0101',0,6000001,NOW(),6000001,'Synthetic Supply','Sample note',1),
+  (8000006,8000003,8000003,@january,0,80,'','Checking','DEP',0,6000001,NOW(),0,'','',0),(8000005,8000003,8000001,@january,80,0,'','Patient income','DEP',0,6000001,NOW(),0,'','',0),
+  (8000007,8000004,8000001,CURDATE(),20,0,'','Patient income','',0,6000001,NOW(),0,'','',0),(8000008,8000004,8000003,CURDATE(),0,20,'','Checking','',0,6000001,NOW(),0,'','',0);
+INSERT INTO reconcile (ReconcileNum,AccountNum,StartingBal,EndingBal,DateReconcile,IsLocked) VALUES (8000001,8000001,0,500,@january - INTERVAL 10 DAY,1),(8000002,8000001,500,439.75,@january + INTERVAL 1 DAY,0);
+INSERT INTO transactioninvoice (TransactionInvoiceNum,FileName,InvoiceData,FilePath) VALUES (8000001,'sample.txt','U2FtcGxl','');
+INSERT INTO deposit (DepositNum,DateDeposit,BankAccountInfo,Amount,Memo,Batch,DepositAccountNum,IsSentToQuickBooksOnline) VALUES (8000001,@january,'',80,'','',0,0);";
 		private const string PAYPLAN_ADJUSTMENT="1";
 		private const string ASSET="0";
 		private const string INCOME="3";
@@ -424,13 +459,19 @@ INSERT INTO patfield (PatNum,FieldName,FieldValue) VALUES (8000401,'Sample field
 		}
 
 		private static List<ReadTrial> GetReadsOfTheStandIn() {
-			//The answers for these are tried by OpenPmsApiTests (FamilyModuleTests, PatientSearchTests, AuditTrailTests, TaskViewReadsTests, TaskSideReadTests, MyAlertReadTests, MailboxReadTests, PatientEditRouteTests, PatientEditScreenTests, InsPlanEditDataTests, DciEligibilityValuesTests, ImagesModuleTests, TreatModuleTests, ClaimEditReadTests, ClaimFormFillTests, ClaimsToSendReadTests, InsuranceListsTests, InsuranceCoverageTests, InsuranceVerificationListTests, ProceduresRoundThreeTests); here their reads run direct against direct
+			//The answers for these are tried by OpenPmsApiTests (FamilyModuleTests, PatientSearchTests, AuditTrailTests, TaskViewReadsTests, TaskSideReadTests, MyAlertReadTests, MailboxReadTests, SupplyReadsTests, AccountingReadsTests, TimeClockReadsTests, PatientEditRouteTests, PatientEditScreenTests, InsPlanEditDataTests, DciEligibilityValuesTests, ImagesModuleTests, TreatModuleTests, ClaimEditReadTests, ClaimFormFillTests, ClaimsToSendReadTests, InsuranceListsTests, InsuranceCoverageTests, InsuranceVerificationListTests, ProceduresRoundThreeTests); here their reads run direct against direct
 			ApiOperation[] arrayOperationsElsewhere=new[] { ApiOperations.GetFamilyModule,ApiOperations.SearchPatients,ApiOperations.GetAuditTrail,ApiOperations.GetRecordAuditTrail,
 				ApiOperations.GetTaskView,ApiOperations.SearchTasks,ApiOperations.GetTaskListTree,ApiOperations.GetMyTasks,ApiOperations.GetMyAlertItems,ApiOperations.CountUnfinalizedInsPayments,
 				ApiOperations.GetPatientEdit,ApiOperations.GetNextChartNumber,ApiOperations.GetPatientReferrals,ApiOperations.GetReferralWhole,ApiOperations.ListRecordUses,
 				ApiOperations.GetInsPlanEdit,ApiOperations.ListInsPlanSubscribers,ApiOperations.GetInsPlanBenefitNotes,ApiOperations.GetInsSubUse,ApiOperations.GetTreatPlanModule,ApiOperations.GetPatientInsuranceSummary,ApiOperations.ListInsPlansShown,ApiOperations.ListCarriersShown,
 				ApiOperations.ListInsPlanChanges,ApiOperations.ListPatPlanChanges,ApiOperations.ListInsVerifyWorklist,ApiOperations.GetProcedureInsuranceHistoryEdit,ApiRowTables.Get<Patient>().Get!,ApiRowTables.Get<Patient>().List!,ApiRowTables.Get<Procedure>().List!,
-				ApiOperations.SearchEmailMessages,ApiOperations.GetImagesModule,ApiOperations.GetDocumentView,ApiOperations.GetMountView,ApiOperations.GetImagesToChoose,ApiOperations.GetClaimEdit,ApiOperations.FillClaimForms,ApiOperations.GetClaimsToSend,ApiOperations.GetClaimHistory,ApiOperations.GetAccountModule };//the last is only timed
+				ApiOperations.SearchEmailMessages,ApiOperations.GetImagesModule,ApiOperations.GetDocumentView,ApiOperations.GetMountView,ApiOperations.GetImagesToChoose,ApiOperations.GetClaimEdit,ApiOperations.FillClaimForms,ApiOperations.GetClaimsToSend,ApiOperations.GetClaimHistory,
+				ApiOperations.ListSuppliesShown,ApiOperations.ListSuppliersShown,ApiRowTables.Get<Supply>().List!,ApiRowTables.Get<Supply>().Get!,ApiRowTables.Get<SupplyOrder>().List!,
+				ApiRowTables.Get<SupplyOrder>().Get!,ApiOperations.GetSupplyOrderWhole,ApiRowTables.Get<SupplyOrderItem>().Get!,ApiOperations.GetSupplyStock,ApiRowTables.Get<SupplyLot>().List!,ApiOperations.GetSupplyCountOpen,
+				ApiOperations.GetSupplyMaterials,ApiOperations.ListSupplyProcPendingsShown,ApiOperations.ListDispSuppliesShown,ApiOperations.ListAccountChoices,
+				ApiOperations.GetAccountRegister,ApiOperations.GetNextCheckNumber,ApiOperations.GetTransactionEdit,ApiOperations.GetTransactionInvoice,ApiOperations.ListReconcilesShown,ApiOperations.GetReconcileEdit,
+				ApiOperations.GetClockEventTimecard,ApiOperations.ListTimeCardsManaged,ApiOperations.ListClockStates,ApiRowTables.Get<ClockEvent>().List!,
+				ApiOperations.GetAccountModule };//the last is only timed
 			//The reports' answers: BPROCTests, ReportsByApi*DbTests; that the windows ask the service and show its answer is tried here with Adjustments and Referred Procedure Tracking
 			string[] arrayReportsElsewhere=ReportReads.Get().Select(x => x.Name).Where(x => x!=ReportReads.ADJUSTMENTS && x!=ReportReads.REFERRED).ToArray();
 			return ReadLists.All.Where(x => !x.Operations.Intersect(arrayOperationsElsewhere).Any() && !arrayReportsElsewhere.Contains(x.Name)

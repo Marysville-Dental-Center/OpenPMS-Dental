@@ -87,7 +87,8 @@ namespace M2EMPTests {
 		[TestMethod]
 		public void ManageModule_FutureClockOutKeepsClockOutEnabled() {
 			string code=RepoFiles.ReadAllText("OpenPmsDental","Main Modules","ControlManage.cs");
-			StringAssert.Contains(code,"if(clockEvent.TimeDisplayed2.Year<1880 || ClockEvents.HasFutureClockOut(clockEvent)) {");
+			StringAssert.Contains(code,"if(clockStanding.IsClockedIn()) {");
+			StringAssert.Contains(RepoFiles.ReadAllText("OpenPmsDentalBusiness","Api","TimeClock","TimeClockReads.cs"),"return IsOpen || ClockEvents.HasFutureClockOut(");
 		}
 	}
 }

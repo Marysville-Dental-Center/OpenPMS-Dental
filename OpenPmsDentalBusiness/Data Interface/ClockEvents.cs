@@ -568,22 +568,10 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetTable(MethodBase.GetCurrentMethod(),dateTimeStart,dateTimeStop,clinicNum,isAll);
 			}
-			//Construct empty table------------------------------------------------------------------------------------------------------------------------
-			DataTable table=new DataTable("TimeCardManage");
-			table.Columns.Add("PayrollID");
-			table.Columns.Add("EmployeeNum");
-			table.Columns.Add("firstName");
-			table.Columns.Add("lastName");
-			table.Columns.Add("totalHours");//should be sum of RegularHours and OvertimeHours (excluding RegularHours from Unpaid Protected Leave Adjustments)
-			table.Columns.Add("rate1Hours");
-			table.Columns.Add("rate1OTHours");
-			table.Columns.Add("rate2Hours");
-			table.Columns.Add("rate2OTHours");
-			table.Columns.Add("rate3Hours");
-			table.Columns.Add("rate3OTHours");
-			table.Columns.Add("PTOHours");
-			table.Columns.Add("protectedLeaveHours");
-			table.Columns.Add("Note");
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.TimeClock)) {//RD-7
+				return TimeClockReads.GetTableManage(dateTimeStart,dateTimeStop,clinicNum,isAll);
+			}
+			DataTable table=MakeTableManage();
 			//Loop through employees.  Each employee adds one row to table --------------------------------------------------------------------------------
 			List<Employee> listEmployees=Employees.GetForTimeCard();//Gets all non-hidden employees
 			List<Employee> listEmployeesForClinic=Employees.GetEmpsForClinic(clinicNum);
@@ -762,6 +750,26 @@ namespace OpenPmsDentalBusiness {
 				}
 				table.Rows.Add(dataRow);
 			}
+			return table;
+		}
+
+		///<summary>GetTimeCardManage's table without rows.</summary>
+		internal static DataTable MakeTableManage() {
+			DataTable table=new DataTable("TimeCardManage");
+			table.Columns.Add("PayrollID");
+			table.Columns.Add("EmployeeNum");
+			table.Columns.Add("firstName");
+			table.Columns.Add("lastName");
+			table.Columns.Add("totalHours");//should be sum of RegularHours and OvertimeHours (excluding RegularHours from Unpaid Protected Leave Adjustments)
+			table.Columns.Add("rate1Hours");
+			table.Columns.Add("rate1OTHours");
+			table.Columns.Add("rate2Hours");
+			table.Columns.Add("rate2OTHours");
+			table.Columns.Add("rate3Hours");
+			table.Columns.Add("rate3OTHours");
+			table.Columns.Add("PTOHours");
+			table.Columns.Add("protectedLeaveHours");
+			table.Columns.Add("Note");
 			return table;
 		}
 

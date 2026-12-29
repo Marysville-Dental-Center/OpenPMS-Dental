@@ -101,7 +101,10 @@ namespace OpenPmsDental {
 			bool isMarkingItems=false;
 			if(_supplyOrderOld.DateReceived.Year<1880 && !textDateReceived.Text.IsNullOrEmpty()) {
 				//check to see if any supply order items need to be marked received
-				List<SupplyOrderItem> listSupplyOrderItems=SupplyOrderItems.GetSupplyItemsForOrder(SupplyOrderCur.SupplyOrderNum);
+				List<SupplyOrderItem> listSupplyOrderItems=null;
+				if(!TaskSideWindows.TryRead(this,() => listSupplyOrderItems=SupplyOrderItems.GetSupplyItemsForOrder(SupplyOrderCur.SupplyOrderNum))) {
+					return;
+				}
 				if(listSupplyOrderItems.Exists(x => x.DateReceived.Year<1880)) {
 					if(MsgBox.Show(this,MsgBoxButtons.YesNo,"There are some items not marked as received with this order. Mark them received?")){
 						isMarkingItems=true;

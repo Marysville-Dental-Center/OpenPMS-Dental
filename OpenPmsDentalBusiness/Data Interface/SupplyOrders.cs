@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Data;
+using System.Linq;
 using System.Reflection;
 using OpenPmsDentalBusiness.Api.SuppliesArea;
 
@@ -31,15 +32,21 @@ namespace OpenPmsDentalBusiness{
 		}*/
 
 		///<summary>Use supplierNum=0 for all suppliers.</summary>
-		public static List<SupplyOrder> GetList(long supplierNum) {
+		public static List<SupplyOrder> GetList(long supplierNum,bool isReceivedIncluded=true) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				return Meth.GetObject<List<SupplyOrder>>(MethodBase.GetCurrentMethod(),supplierNum);
+				return Meth.GetObject<List<SupplyOrder>>(MethodBase.GetCurrentMethod(),supplierNum,isReceivedIncluded);
 			}
-			string command="SELECT * FROM supplyorder ";
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Supplies)) {//RD-7
+				return Api.Rows.ApiRows.List(new SupplyOrdersFilter(supplierNum,isReceivedIncluded)).ConvertAll(x => SupplyReads.ToOrder(x)).OrderBy(x => x.DatePlaced).ThenBy(x => x.SupplyOrderNum).ToList();
+			}
+			string command="SELECT * FROM supplyorder WHERE TRUE ";
 			if(supplierNum>0){
-				command+="WHERE SupplierNum="+POut.Long(supplierNum)+" ";
+				command+="AND SupplierNum="+POut.Long(supplierNum)+" ";
 			}
-			command+="ORDER BY DatePlaced";
+			if(!isReceivedIncluded) {
+				command+="AND DateReceived<"+POut.Date(new DateTime(1880,1,1))+" ";
+			}
+			command+="ORDER BY DatePlaced,SupplyOrderNum";
 			return Crud.SupplyOrderCrud.SelectMany(command);
 		}
 
@@ -47,6 +54,9 @@ namespace OpenPmsDentalBusiness{
 		public static SupplyOrder GetOne(long supplyOrderNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<SupplyOrder>(MethodBase.GetCurrentMethod(),supplyOrderNum);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Supplies)) {//RD-7
+				return SupplyReads.ToOrder(Api.Rows.ApiRows.Get<SupplyOrder>(supplyOrderNum));
 			}
 			return Crud.SupplyOrderCrud.SelectOne(supplyOrderNum);
 		}

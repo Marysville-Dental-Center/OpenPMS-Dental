@@ -388,14 +388,9 @@ namespace OpenPmsDentalBusiness{
 			return amtBalanceRE;
 		}
 
-		///<summary>Gets the full list to display in the Chart of Accounts, including balances.</summary>
-		public static DataTable GetFullList(DateTime dateAsOf,bool showInactive) {
-			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				return Meth.GetTable(MethodBase.GetCurrentMethod(),dateAsOf,showInactive);
-			}
+		///<summary>The columns of GetFullList. Those that start with lowercase are altered for display rather than being raw data.</summary>
+		internal static DataTable MakeTableFullList() {
 			DataTable table=new DataTable("Accounts");
-			DataRow row;
-			//columns that start with lowercase are altered for display rather than being raw data.
 			table.Columns.Add("type");
 			table.Columns.Add("Description");
 			table.Columns.Add("balance");
@@ -403,6 +398,16 @@ namespace OpenPmsDentalBusiness{
 			table.Columns.Add("inactive");
 			table.Columns.Add("color");
 			table.Columns.Add("AccountNum");
+			return table;
+		}
+
+		///<summary>Gets the full list to display in the Chart of Accounts, including balances. AccountingReads.GetChart reads it through the OpenPMS API.</summary>
+		public static DataTable GetFullList(DateTime dateAsOf,bool showInactive) {
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				return Meth.GetTable(MethodBase.GetCurrentMethod(),dateAsOf,showInactive);
+			}
+			DataTable table=MakeTableFullList();
+			DataRow row;
 			//but we won't actually fill this table with rows until the very end.  It's more useful to use a List<> for now.
 			List<DataRow> listRows=new List<DataRow>();
 			DateTime dateFirstofYear=new DateTime(dateAsOf.Year,1,1);

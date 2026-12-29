@@ -22,7 +22,15 @@ namespace OpenPmsDental {
 		}
 
 		private void FormSupplyOrderItemEdit_Load(object sender,EventArgs e) {
-			_supply=Supplies.GetSupply(SupplyOrderItemCur.SupplyNum);
+			if(!TaskSideWindows.TryRead(this,() => _supply=Supplies.GetSupply(SupplyOrderItemCur.SupplyNum))) {
+				DialogResult=DialogResult.Cancel;
+				return;
+			}
+			if(_supply==null) {
+				TaskSideWindows.Tell(this,"The supply was deleted by another user.");
+				DialogResult=DialogResult.Cancel;
+				return;
+			}
 			textSupplier.Text=Suppliers.GetName(ListSuppliersAll,_supply.SupplierNum);
 			textCategory.Text=Defs.GetName(DefCat.SupplyCats,_supply.Category);
 			textCatalogNumber.Text=_supply.CatalogNumber;

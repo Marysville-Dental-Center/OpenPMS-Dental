@@ -16,8 +16,7 @@ namespace OpenPmsDental {
 	public partial class FormSupplyStock:FormODBase {
 		///<summary>Set before showing.</summary>
 		public long SupplyNum;
-		private Supply _supply;
-		private List<SupplyLot> _listSupplyLots;
+		private SupplyStockToShow _supplyStockToShow;
 
 		public FormSupplyStock() {
 			InitializeComponent();
@@ -27,25 +26,36 @@ namespace OpenPmsDental {
 
 		private void FormSupplyStock_Load(object sender,EventArgs e) {
 			FillAll();
+			if(_supplyStockToShow==null) {
+				DialogResult=DialogResult.Cancel;
+			}
 		}
 
 		private void FillAll() {
-			_supply=Supplies.GetSupply(SupplyNum);
-			if(_supply==null) {
-				MsgBox.Show(this,"The supply was deleted by another user.");
+			SupplyStockToShow supplyStockToShow=null;
+			if(!TaskSideWindows.TryRead(this,() => supplyStockToShow=SupplyReads.GetStock(SupplyNum,hasMovements:true))) {
+				return;//what is shown stays
+			}
+			if(supplyStockToShow==null) {
+				TaskSideWindows.Tell(this,"The supply was deleted by another user.");
 				DialogResult=DialogResult.Cancel;
 				return;
 			}
-			labelSupply.Text=_supply.Descript+"   "+Lan.g(this,"On hand")+": "+InventoryTracking.FormatQty(_supply.LevelOnHand)
-				+"   ("+Lan.g(this,"without a lot")+": "+InventoryTracking.FormatQty(SupplyLedgers.GetSumWithoutLot(SupplyNum))+")";
-			_listSupplyLots=SupplyLots.GetForSupply(SupplyNum,isEmptyIncluded:checkShowEmptyLots.Checked);
+			_supplyStockToShow=supplyStockToShow;
+			labelSupply.Text=_supplyStockToShow.Supply.Descript+"   "+Lan.g(this,"On hand")+": "+InventoryTracking.FormatQty(_supplyStockToShow.Supply.LevelOnHand)
+				+"   ("+Lan.g(this,"without a lot")+": "+InventoryTracking.FormatQty(_supplyStockToShow.QtyWithoutLot)+")";
+			FillGridLots();
+			FillGridLedger();
+		}
+
+		private void FillGridLots() {
 			gridLots.BeginUpdate();
 			gridLots.Columns.Clear();
 			gridLots.Columns.Add(new GridColumn(Lan.g(this,"Lot"),140));
 			gridLots.Columns.Add(new GridColumn(Lan.g(this,"Expires"),80));
 			gridLots.Columns.Add(new GridColumn(Lan.g(this,"On Hand"),60,HorizontalAlignment.Center));
 			gridLots.ListGridRows.Clear();
-			foreach(SupplyLot supplyLot in _listSupplyLots) {
+			foreach(SupplyLot supplyLot in _supplyStockToShow.ListLots.FindAll(x => checkShowEmptyLots.Checked || Math.Round(x.QtyOnHand,2)>0)) {
 				GridRow row=new GridRow();
 				row.Cells.Add(supplyLot.LotNumber);
 				row.Cells.Add(supplyLot.HasExpiry() ? supplyLot.DateExpiry.ToShortDateString() : "");
@@ -54,8 +64,9 @@ namespace OpenPmsDental {
 				gridLots.ListGridRows.Add(row);
 			}
 			gridLots.EndUpdate();
-			List<SupplyLedger> listSupplyLedgers=SupplyLedgers.GetForSupply(SupplyNum);
-			List<SupplyLot> listSupplyLotsAll=SupplyLots.GetForSupply(SupplyNum,isEmptyIncluded:true);
+		}
+
+		private void FillGridLedger() {
 			gridLedger.BeginUpdate();
 			gridLedger.Columns.Clear();
 			gridLedger.Columns.Add(new GridColumn(Lan.g(this,"Date"),120));
@@ -66,19 +77,18 @@ namespace OpenPmsDental {
 			gridLedger.Columns.Add(new GridColumn(Lan.g(this,"User"),80));
 			gridLedger.Columns.Add(new GridColumn(Lan.g(this,"Reason"),170));
 			gridLedger.ListGridRows.Clear();
-			Dictionary<long,string> dictPatNames=Patients.GetPatientNames(listSupplyLedgers.Select(x => x.PatNum).Where(x => x!=0).Distinct().ToList());
-			Dictionary<long,string> dictOrderTexts=new Dictionary<long,string>();
-			foreach(SupplyLedger supplyLedger in listSupplyLedgers) {
+			foreach(SupplyMovement supplyMovement in _supplyStockToShow.ListMovements) {
+				SupplyLedger supplyLedger=supplyMovement.SupplyLedger;
 				GridRow row=new GridRow();
 				row.Cells.Add(supplyLedger.DateTimeEntry.Year<1880 ? "" : supplyLedger.DateTimeEntry.ToString("g"));//Opening rows of the migration have none.
 				row.Cells.Add(Lan.g("enumSupplyLedgerType",supplyLedger.LedgerType.GetDescription()));
 				row.Cells.Add((supplyLedger.Quantity>0 ? "+" : "")+InventoryTracking.FormatQty(supplyLedger.Quantity));
-				row.Cells.Add(listSupplyLotsAll.Find(x => x.SupplyLotNum==supplyLedger.SupplyLotNum)?.LotNumber??"");
+				row.Cells.Add(_supplyStockToShow.ListLots.Find(x => x.SupplyLotNum==supplyLedger.SupplyLotNum)?.LotNumber??"");
 				if(supplyLedger.PatNum!=0) {
-					row.Cells.Add(dictPatNames.TryGetValue(supplyLedger.PatNum,out string name) ? name : supplyLedger.PatNum.ToString());
+					row.Cells.Add(supplyMovement.PatientName);
 				}
 				else if(supplyLedger.SupplyOrderItemNum!=0) {
-					row.Cells.Add(GetOrderText(supplyLedger.SupplyOrderItemNum,dictOrderTexts));//NAMES: the order by its date, not the item's number
+					row.Cells.Add(GetOrderText(supplyMovement));//NAMES: the order by its date, not the item's number
 				}
 				else {
 					row.Cells.Add("");
@@ -92,28 +102,19 @@ namespace OpenPmsDental {
 		}
 
 		///<summary>NAMES (record-names.md, section 6): a ledger row's order as staff know it, by the order's date ("Order of 12/02/2026"), a pending
-		///order, or a deleted one; read once per order item.</summary>
-		private string GetOrderText(long supplyOrderItemNum,Dictionary<long,string> dictOrderTexts) {
-			if(dictOrderTexts.TryGetValue(supplyOrderItemNum,out string text)) {
-				return text;
+		///order, or a deleted one.</summary>
+		private string GetOrderText(SupplyMovement supplyMovement) {
+			if(supplyMovement.IsOrderGone) {
+				return Lan.g(this,"A deleted order");
 			}
-			SupplyOrderItem supplyOrderItem=SupplyOrderItems.SelectOne(supplyOrderItemNum);
-			SupplyOrder supplyOrder=supplyOrderItem==null ? null : SupplyOrders.GetOne(supplyOrderItem.SupplyOrderNum);
-			if(supplyOrder==null) {
-				text=Lan.g(this,"A deleted order");
+			if(supplyMovement.DateOrderPlaced.Year<1880) {
+				return Lan.g(this,"Pending order");
 			}
-			else if(supplyOrder.IsPending()) {
-				text=Lan.g(this,"Pending order");
-			}
-			else {
-				text=Lan.g(this,"Order of")+" "+supplyOrder.DatePlaced.ToShortDateString();
-			}
-			dictOrderTexts[supplyOrderItemNum]=text;
-			return text;
+			return Lan.g(this,"Order of")+" "+supplyMovement.DateOrderPlaced.ToShortDateString();
 		}
 
 		private void checkShowEmptyLots_Click(object sender,EventArgs e) {
-			FillAll();
+			FillGridLots();
 		}
 
 		private void gridLots_CellDoubleClick(object sender,ODGridClickEventArgs e) {
@@ -121,7 +122,7 @@ namespace OpenPmsDental {
 			if(!Security.IsAuthorized(EnumPermType.InventoryAdjust)) {
 				return;
 			}
-			SupplyLot supplyLot=(SupplyLot)gridLots.ListGridRows[e.Row].Tag;
+			SupplyLot supplyLot=((SupplyLot)gridLots.ListGridRows[e.Row].Tag).Copy();
 			InputBox inputBoxNumber=new InputBox(Lan.g(this,"Lot number"),supplyLot.LotNumber);
 			inputBoxNumber.ShowDialog();
 			if(inputBoxNumber.IsDialogCancel || inputBoxNumber.StringResult.Trim()=="") {
@@ -146,7 +147,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			SupplyLots.UpdateNumberAndExpiry(supplyLot);
-			SecurityLogs.MakeLogEntry(EnumPermType.InventoryAdjust,0,"Lot edited: "+_supply.Descript+", lot "+supplyLot.LotNumber+", expires "
+			SecurityLogs.MakeLogEntry(EnumPermType.InventoryAdjust,0,"Lot edited: "+_supplyStockToShow.Supply.Descript+", lot "+supplyLot.LotNumber+", expires "
 				+(supplyLot.HasExpiry() ? supplyLot.DateExpiry.ToShortDateString() : "(none)"));
 			FillAll();
 		}
@@ -157,6 +158,7 @@ namespace OpenPmsDental {
 			}
 			using FormSupplyAdjust formSupplyAdjust=new FormSupplyAdjust();
 			formSupplyAdjust.SupplyNum=SupplyNum;
+			formSupplyAdjust.SupplyStockLoaded=_supplyStockToShow;
 			formSupplyAdjust.SupplyLotNumSelected=gridLots.SelectedTag<SupplyLot>()?.SupplyLotNum??0;
 			if(formSupplyAdjust.ShowDialog()==DialogResult.OK) {
 				FillAll();

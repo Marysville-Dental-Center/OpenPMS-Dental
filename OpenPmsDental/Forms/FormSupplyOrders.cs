@@ -6,6 +6,7 @@ using System.Drawing;
 using System.Text;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.SetupLists;
 using OpenPmsDentalBusiness.Api.SuppliesArea;
 using OpenPmsDental.UI;
 using System.Drawing.Printing;
@@ -23,6 +24,8 @@ namespace OpenPmsDental {
 		private int _pagesPrinted;
 		private bool _wasHeadingPrinted;
 		private int _heightHeadingPrint;
+		///<summary>False when the window couldn't read what it opens with: closing it then saves nothing.</summary>
+		private bool _isLoaded;
 		///<summary>This user pref remembers whether the user has checked the "Show received" checkbox.</summary>
 		private UserOdPref _userOdPrefShowReceived;
 
@@ -36,7 +39,11 @@ namespace OpenPmsDental {
 			Height=SystemInformation.WorkingArea.Height;//max height
 			Location=new Point(Location.X,0);//move to top of screen
 			_listSupplyOrders = new List<SupplyOrder>();
-			_listSuppliers=Suppliers.GetAll();
+			if(!TaskSideWindows.TryRead(this,() => _listSuppliers=Suppliers.GetAll())) {
+				DialogResult=DialogResult.Cancel;
+				return;
+			}
+			_isLoaded=true;
 			comboSupplier.IncludeAll=true;
 			comboSupplier.Items.AddList(_listSuppliers,x=>x.Name);
 			comboSupplier.IsAllSelected=true;
@@ -115,10 +122,9 @@ namespace OpenPmsDental {
 			if(!comboSupplier.IsAllSelected){
 				supplierNum=comboSupplier.GetSelectedKey<Supplier>(x=>x.SupplierNum);
 			}
-			_listSupplyOrders=SupplyOrders.GetList(supplierNum);
-			if(!checkShowReceived.Checked) {
-				_listSupplyOrders=_listSupplyOrders.FindAll(x => x.DateReceived.Year < 1880);
-			} 
+			if(!TaskSideWindows.TryRead(this,() => _listSupplyOrders=SupplyOrders.GetList(supplierNum,isReceivedIncluded:checkShowReceived.Checked))) {
+				return;
+			}
 			//Show the not received items at the bottom, then order by date placed.
 			_listSupplyOrders=_listSupplyOrders.OrderBy(x => x.DateReceived.Year < 1880)
 				.ThenBy(x => x.DatePlaced).ToList();
@@ -179,8 +185,8 @@ namespace OpenPmsDental {
 			if(gridOrders.GetSelectedIndex()!=-1) {//an order is selected
 				orderNum=_listSupplyOrders[gridOrders.GetSelectedIndex()].SupplyOrderNum;
 			}
-			if(refresh){
-				_tableOrderItems=SupplyOrderItems.GetItemsInfoForOrder(orderNum);
+			if(refresh && !TaskSideWindows.TryRead(this,() => _tableOrderItems=SupplyOrderItems.GetItemsInfoForOrder(orderNum))) {
+				_tableOrderItems=SupplyOrderItems.GetItemsInfoForOrder(0);//none, not those of the order that was selected before
 			}
 			gridItems.BeginUpdate();
 			gridItems.Columns.Clear();
@@ -253,15 +259,32 @@ namespace OpenPmsDental {
 		}
 
 		private void gridOrderItem_CellDoubleClick(object sender,ODGridClickEventArgs e) {
+			SupplyOrderItem supplyOrderItem=GetItemNow(e.Row);
+			if(supplyOrderItem==null) {
+				return;
+			}
 			using FormSupplyOrderItemEdit formSupplyOrderItemEdit = new FormSupplyOrderItemEdit();
-			formSupplyOrderItemEdit.SupplyOrderItemCur = SupplyOrderItems.SelectOne(PIn.Long(_tableOrderItems.Rows[e.Row]["SupplyOrderItemNum"].ToString()));
-			formSupplyOrderItemEdit.ListSuppliersAll = Suppliers.GetAll();
+			formSupplyOrderItemEdit.SupplyOrderItemCur = supplyOrderItem;
+			formSupplyOrderItemEdit.ListSuppliersAll = _listSuppliers;
 			formSupplyOrderItemEdit.ShowDialog();
 			if(formSupplyOrderItemEdit.DialogResult!=DialogResult.OK) {
 				return;
 			}
 			//SupplyOrderItems.Update(formSupplyOrderItemEdit.SupplyOrderItemCur);
 			UpdatePriceAndRefresh();
+		}
+
+		///<summary>The row's item as it is stored. Null, after a message, when it is gone or could not be read.</summary>
+		private SupplyOrderItem GetItemNow(int idxRow) {
+			SupplyOrderItem supplyOrderItem=null;
+			if(!TaskSideWindows.TryRead(this,() => supplyOrderItem=SupplyOrderItems.SelectOne(PIn.Long(_tableOrderItems.Rows[idxRow]["SupplyOrderItemNum"].ToString())))) {
+				return null;
+			}
+			if(supplyOrderItem==null) {
+				TaskSideWindows.Tell(this,"This item was deleted from the order by another user.");
+				FillGridOrderItem();
+			}
+			return supplyOrderItem;
 		}
 
 		private void butNewOrder_Click(object sender,EventArgs e) {
@@ -310,9 +333,19 @@ namespace OpenPmsDental {
 			_wasHeadingPrinted=false;
 			PrinterL.TryPrintOrDebugRpPreview(
 				pd2_PrintPage,
-				PrintedItem.OfRecord(PrintedKind.SupplyOrder,_listSupplyOrders[gridOrders.GetSelectedIndex()].SupplyOrderNum,date:_listSupplyOrders[gridOrders.GetSelectedIndex()].DatePlaced),
+				GetPrintedItem(_listSupplyOrders[gridOrders.GetSelectedIndex()]),
 				margins:new Margins(50,50,40,30)
 			);
+		}
+
+		///<summary>For the Audit Trail: an order that is not placed yet (SupplyOrder.IsPending) is named without a date.</summary>
+		private PrintedItem GetPrintedItem(SupplyOrder supplyOrder) {
+			return PrintedItem.OfRecord(PrintedKind.SupplyOrder,supplyOrder.SupplyOrderNum,date:supplyOrder.IsPending() ? default : supplyOrder.DatePlaced);
+		}
+
+		///<summary>For paper: an order that is not placed yet has a date after 2200.</summary>
+		private string GetDateText(SupplyOrder supplyOrder) {
+			return supplyOrder.IsPending() ? Lan.g(this,"pending") : supplyOrder.DatePlaced.ToShortDateString();
 		}
 
 		private void pd2_PrintPage(object sender,System.Drawing.Printing.PrintPageEventArgs e) {
@@ -331,10 +364,10 @@ namespace OpenPmsDental {
 				text=Lan.g(this,"Order Number")+": "+_listSupplyOrders[gridOrders.SelectedIndices[0]].SupplyOrderNum;
 				g.DrawString(text,fontSubHeading,Brushes.Black,425-g.MeasureString(text,fontSubHeading).Width/2,yPos);
 				yPos+=(int)g.MeasureString(text,fontSubHeading).Height;
-				text=Lan.g(this,"Date")+": "+_listSupplyOrders[gridOrders.SelectedIndices[0]].DatePlaced.ToShortDateString();
+				text=Lan.g(this,"Date")+": "+GetDateText(_listSupplyOrders[gridOrders.SelectedIndices[0]]);
 				g.DrawString(text,fontSubHeading,Brushes.Black,425-g.MeasureString(text,fontSubHeading).Width/2,yPos);
 				yPos+=(int)g.MeasureString(text,fontSubHeading).Height;
-				Supplier supplier=Suppliers.GetOne(_listSupplyOrders[gridOrders.SelectedIndices[0]].SupplierNum);
+				Supplier supplier=_listSuppliers.Find(x => x.SupplierNum==_listSupplyOrders[gridOrders.SelectedIndices[0]].SupplierNum)??new Supplier();//gone: the order is printed without its name
 				text=supplier.Name;
 				g.DrawString(text,fontSubHeading,Brushes.Black,425-g.MeasureString(text,fontSubHeading).Width/2,yPos);
 				yPos+=(int)g.MeasureString(text,fontSubHeading).Height;
@@ -391,8 +424,11 @@ namespace OpenPmsDental {
 				FillGridOrderItem(false);//no refresh
 				return;
 			}
-			SupplyOrderItem supplyOrderItem=SupplyOrderItems.SelectOne(PIn.Long(_tableOrderItems.Rows[e.Row]["SupplyOrderItemNum"].ToString()));
-			SupplyOrderItem supplyOrderItemOld=SupplyCalls.IsOn() ? SupplyOrderItems.SelectOne(supplyOrderItem.SupplyOrderItemNum) : null;
+			SupplyOrderItem supplyOrderItem=GetItemNow(e.Row);
+			if(supplyOrderItem==null) {
+				return;
+			}
+			SupplyOrderItem supplyOrderItemOld=SetupListRefusal.CopyOf(supplyOrderItem);
 			supplyOrderItem.Qty=qtyNew;
 			supplyOrderItem.Price=priceNew;
 			if(SupplyCalls.IsOn()) {//MA-ROUTE-ACCT: with the order's total
@@ -404,7 +440,11 @@ namespace OpenPmsDental {
 			else {
 				SupplyOrderItems.Update(supplyOrderItem);
 			}
-			SupplyOrder supplyOrderUpdatedItem=SupplyOrders.UpdateOrderPrice(supplyOrderItem.SupplyOrderNum);//this might be an expensive query that we could avoid
+			SupplyOrder supplyOrderUpdatedItem=null;
+			TaskSideWindows.TryRead(this,() => supplyOrderUpdatedItem=SupplyOrders.UpdateOrderPrice(supplyOrderItem.SupplyOrderNum));//this might be an expensive query that we could avoid
+			if(supplyOrderUpdatedItem==null) {
+				return;//it was said, and the row shows what was typed and is saved
+			}
 			FillGridOrderItem();
 			int index=_listSupplyOrders.FindIndex(x=>x.SupplyOrderNum==supplyOrderItem.SupplyOrderNum);
 			if(index<0) {//Just in case, shouldn't happen
@@ -418,7 +458,9 @@ namespace OpenPmsDental {
 
 		private void UpdatePriceAndRefresh() {
 			SupplyOrder supplyOrderGridSelect=gridOrders.SelectedTag<SupplyOrder>();
-			SupplyOrders.UpdateOrderPrice(_listSupplyOrders[gridOrders.GetSelectedIndex()].SupplyOrderNum);
+			if(!SupplyCalls.IsOn()) {//MA-ROUTE-ACCT: else it was written with the item
+				SupplyOrders.UpdateOrderPrice(_listSupplyOrders[gridOrders.GetSelectedIndex()].SupplyOrderNum);
+			}
 			FillGridOrders();
 			for(int i=0;i<gridOrders.ListGridRows.Count;i++) {
 				if(supplyOrderGridSelect!=null && ((SupplyOrder)gridOrders.ListGridRows[i].Tag).SupplyOrderNum==supplyOrderGridSelect.SupplyOrderNum) {
@@ -429,7 +471,7 @@ namespace OpenPmsDental {
 		}
 
 		private void FormSupplyOrders_FormClosing(object sender,FormClosingEventArgs e) {
-			if(DialogResult!=DialogResult.Cancel) {
+			if(DialogResult!=DialogResult.Cancel || !_isLoaded) {
 				return;
 			}
 			if(_userOdPrefShowReceived==null) {

@@ -24,6 +24,10 @@ namespace OpenPmsDental {
 
 		private void FormSupplyProcCodes_Load(object sender,EventArgs e) {
 			RefreshData();
+			if(_listSupplyProcCodes==null) {
+				DialogResult=DialogResult.Cancel;
+				return;
+			}
 			FillGridCodes();
 			if(gridCodes.ListGridRows.Count>0) {
 				gridCodes.SetSelected(0,true);
@@ -32,9 +36,12 @@ namespace OpenPmsDental {
 		}
 
 		private void RefreshData() {
-			_listSupplyProcCodes=SupplyProcCodes.GetAll();
-			_listCodeNums=_listCodeNums.Union(_listSupplyProcCodes.Select(x => x.CodeNum)).Distinct().ToList();
-			_listSupplies=Supplies.GetMany(_listSupplyProcCodes.Select(x => x.SupplyNum).Distinct().ToList());
+			TaskSideWindows.TryRead(this,() => {
+				List<SupplyProcCode> listSupplyProcCodes=SupplyProcCodes.GetAll();
+				_listSupplies=Supplies.GetMany(listSupplyProcCodes.Select(x => x.SupplyNum).Distinct().ToList());
+				_listSupplyProcCodes=listSupplyProcCodes;
+				_listCodeNums=_listCodeNums.Union(_listSupplyProcCodes.Select(x => x.CodeNum)).Distinct().ToList();
+			});
 		}
 
 		private long GetCodeNumSelected() {

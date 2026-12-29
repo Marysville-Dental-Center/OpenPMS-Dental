@@ -23,10 +23,15 @@ namespace OpenPmsDental {
 
 		private void FormSupplyProcPendings_Load(object sender,EventArgs e) {
 			FillGrid();
+			if(_table==null) {
+				DialogResult=DialogResult.Cancel;
+			}
 		}
 
 		private void FillGrid() {
-			_table=SupplyProcPendings.GetTableAll();
+			if(!TaskSideWindows.TryRead(this,() => _table=SupplyProcPendings.GetTableAll())) {
+				return;//what is shown stays
+			}
 			gridMain.BeginUpdate();
 			gridMain.Columns.Clear();
 			gridMain.Columns.Add(new GridColumn(Lan.g(this,"Completed"),120));
@@ -63,12 +68,12 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Please select one or more procedures first.");
 				return;
 			}
-			MaterialsUsedL.ShowForAwaiting(this,listProcNums);
+			TaskSideWindows.TryRead(this,() => MaterialsUsedL.ShowForAwaiting(this,listProcNums));
 			FillGrid();
 		}
 
 		private void gridMain_CellDoubleClick(object sender,ODGridClickEventArgs e) {
-			MaterialsUsedL.ShowForAwaiting(this,new List<long> { (long)gridMain.ListGridRows[e.Row].Tag });
+			TaskSideWindows.TryRead(this,() => MaterialsUsedL.ShowForAwaiting(this,new List<long> { (long)gridMain.ListGridRows[e.Row].Tag }));
 			FillGrid();
 		}
 

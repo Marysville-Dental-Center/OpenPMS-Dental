@@ -21,6 +21,8 @@ namespace OpenPmsDental {
 		public List<long> ListProcNums=new List<long>();
 		///<summary>True to only show the materials (the user may not change confirmed materials, or tracking is off).</summary>
 		public bool IsReadOnly;
+		///<summary>What was read for ListProcNums. Null: it is read when the window opens.</summary>
+		public SupplyMaterialsToShow MaterialsLoaded;
 		private List<Procedure> _listProcedures;
 		///<summary>The same list for every OK of the window: with it a confirmation whose answer did not come is known when OK is pressed again (ApiKeptSaves).</summary>
 		private List<long> _listProcNums;
@@ -49,12 +51,16 @@ namespace OpenPmsDental {
 		}
 
 		private void FormMaterialsUsed_Load(object sender,EventArgs e) {
-			_listProcedures=Procedures.GetManyProc(ListProcNums,false);
-			_listProcedures=ListProcNums.Select(x => _listProcedures.Find(y => y.ProcNum==x)).Where(x => x!=null).ToList();
+			if(MaterialsLoaded==null && !TaskSideWindows.TryRead(this,() => MaterialsLoaded=SupplyReads.GetMaterials(ListProcNums))) {
+				DialogResult=DialogResult.Cancel;
+				return;
+			}
+			_listProcedures=ListProcNums.Select(x => MaterialsLoaded.ListProcedures.Find(y => y.ProcNum==x)).Where(x => x!=null).ToList();
 			_listProcNums=_listProcedures.Select(x => x.ProcNum).ToList();
-			List<long> listProcNumsAwaiting=SupplyProcPendings.GetForProcs(ListProcNums).Select(x => x.ProcNum).ToList();
-			_listHeld=InventoryTracking.GetProcMaterials(ListProcNums);
-			LoadSupplies(_listHeld.Select(x => x.SupplyNum));
+			_listHeld=MaterialsLoaded.ListHeld.FindAll(x => ListProcNums.Contains(x.ProcNum));
+			_listSupplies=MaterialsLoaded.ListSupplies.ToList();
+			_listSupplyLots=MaterialsLoaded.ListLots.ToList();
+			_listSupplySettings=MaterialsLoaded.ListSettings.ToList();
 			_listSupplyUsageLines=new List<SupplyUsageLine>();
 			//What a procedure holds: an implant with the lot it was taken from; anything else as one line of lot -1 per supply, which keeps the lots
 			//it holds as long as the quantity is not lowered.
@@ -68,9 +74,7 @@ namespace OpenPmsDental {
 			//Every procedure that awaits materials starts from its code's defaults, also one that holds some already: a confirmation that failed
 			//part-way wrote some of its rows and left it on the Awaiting Materials list. A supply it holds keeps the larger of what it holds and the
 			//default; a supply it does not hold yet gets the default. A procedure that does not await materials shows only what it holds.
-			List<Procedure> listProceduresAwaiting=_listProcedures.FindAll(x => listProcNumsAwaiting.Contains(x.ProcNum));
-			List<SupplyUsageLine> listDefaults=InventoryTracking.GetDefaultMaterials(listProceduresAwaiting,isLotAuto:true);
-			LoadSupplies(listDefaults.Select(x => x.SupplyNum));
+			List<SupplyUsageLine> listDefaults=MaterialsLoaded.ListDefaults.FindAll(x => ListProcNums.Contains(x.ProcNum)).ConvertAll(x => x.Copy());
 			foreach(IGrouping<(long ProcNum,long SupplyNum),SupplyUsageLine> grouping in listDefaults.GroupBy(x => (x.ProcNum,x.SupplyNum)).ToList()) {
 				AddDefaultLines(grouping.Key.ProcNum,grouping.Key.SupplyNum,grouping.ToList());
 			}
@@ -142,15 +146,23 @@ namespace OpenPmsDental {
 			return supplyUsageLine;
 		}
 
-		///<summary>Adds the supplies, their lots and settings to the local lists, read from the database now.</summary>
-		private void LoadSupplies(IEnumerable<long> supplyNums) {
-			List<long> listSupplyNums=supplyNums.Distinct().Where(x => !_listSupplies.Any(y => y.SupplyNum==x)).ToList();
-			if(listSupplyNums.Count==0) {
-				return;
+		///<summary>Adds the supply, its lots and settings to the local lists, read now, unless they are there. False, after a message, when it is gone or could not be read.</summary>
+		private bool LoadSupply(long supplyNum) {
+			if(_listSupplies.Any(x => x.SupplyNum==supplyNum)) {
+				return true;
 			}
-			_listSupplies.AddRange(Supplies.GetMany(listSupplyNums));
-			_listSupplyLots.AddRange(SupplyLots.GetForSupplies(listSupplyNums,isEmptyIncluded:true));
-			_listSupplySettings.AddRange(SupplySettings.GetForSupplies(listSupplyNums));
+			SupplyStockToShow supplyStockToShow=null;
+			if(!TaskSideWindows.TryRead(this,() => supplyStockToShow=SupplyReads.GetStock(supplyNum,hasMovements:false))) {
+				return false;
+			}
+			if(supplyStockToShow==null) {
+				TaskSideWindows.Tell(this,"The supply was deleted by another user.");
+				return false;
+			}
+			_listSupplies.Add(supplyStockToShow.Supply);
+			_listSupplyLots.AddRange(supplyStockToShow.ListLots);
+			_listSupplySettings.Add(supplyStockToShow.Setting);
+			return true;
 		}
 
 		private SupplySetting GetSetting(long supplyNum) {
@@ -400,10 +412,9 @@ namespace OpenPmsDental {
 		///first when OK is pressed). An implant: one more on a row of the procedure whose lot still has one free after what the panel plans, otherwise
 		///a row in the soonest-expiring lot that has one free (without a lot when none has).</summary>
 		private void AddSupply(Supply supply,long procNum) {
-			if(procNum==0) {
+			if(procNum==0 || !LoadSupply(supply.SupplyNum)) {
 				return;
 			}
-			LoadSupplies(new[] { supply.SupplyNum });
 			SupplyUsageLine supplyUsageLine;
 			if(GetSetting(supply.SupplyNum).IsImplant) {
 				ComputePlan();
@@ -436,7 +447,11 @@ namespace OpenPmsDental {
 			if(code=="") {
 				return;
 			}
-			List<Supply> listSupplies=Supplies.GetByScan(code);
+			List<Supply> listSupplies=null;
+			if(!TaskSideWindows.TryRead(this,() => listSupplies=Supplies.GetByScan(code))) {
+				textScan.Focus();
+				return;
+			}
 			if(listSupplies.Count==0) {
 				MessageBox.Show(this,Lan.g(this,"No supply has this barcode or catalog number")+": "+code);
 				textScan.Focus();

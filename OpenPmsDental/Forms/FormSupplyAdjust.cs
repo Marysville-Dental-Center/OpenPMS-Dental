@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.SuppliesArea;
 
 namespace OpenPmsDental {
 	///<summary>Adds to or takes from the stock of one supply (and lot), with a required reason. Writes an Adjust ledger row and an Inventory Adjust
@@ -11,6 +12,8 @@ namespace OpenPmsDental {
 	public partial class FormSupplyAdjust:FormODBase {
 		///<summary>Set before showing.</summary>
 		public long SupplyNum;
+		///<summary>What Stock shows of the supply. Null: it is read here.</summary>
+		public SupplyStockToShow SupplyStockLoaded;
 		///<summary>The lot selected when the window opens; 0 for stock without a lot.</summary>
 		public long SupplyLotNumSelected;
 
@@ -21,10 +24,13 @@ namespace OpenPmsDental {
 		}
 
 		private void FormSupplyAdjust_Load(object sender,EventArgs e) {
-			Supply supply=Supplies.GetSupply(SupplyNum);
-			textSupply.Text=supply?.Descript??"";
+			if(SupplyStockLoaded==null && !TaskSideWindows.TryRead(this,() => SupplyStockLoaded=SupplyReads.GetStock(SupplyNum,hasMovements:false))) {
+				DialogResult=DialogResult.Cancel;
+				return;
+			}
+			textSupply.Text=SupplyStockLoaded?.Supply.Descript??"";
 			comboLot.Items.Add(Lan.g(this,"(no lot)"),new SupplyLot { SupplyLotNum=0 });
-			foreach(SupplyLot supplyLot in SupplyLots.GetForSupply(SupplyNum,isEmptyIncluded:true)) {
+			foreach(SupplyLot supplyLot in SupplyStockLoaded?.ListLots??new List<SupplyLot>()) {
 				comboLot.Items.Add(supplyLot.LotNumber+(supplyLot.HasExpiry() ? ", "+Lan.g(this,"exp")+" "+supplyLot.DateExpiry.ToShortDateString() : "")
 					+" ("+InventoryTracking.FormatQty(supplyLot.QtyOnHand)+")",supplyLot);
 			}

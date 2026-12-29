@@ -92,6 +92,29 @@ INSERT INTO usergroupattach (UserGroupAttachNum,UserNum,UserGroupNum) VALUES
   (6000005,6000005,6000003);
 INSERT INTO userclinic (UserClinicNum,UserNum,ClinicNum) VALUES
   (6000001,6000005,6000001);
+/* Who belongs to a clinic (Employees.GetEmpsForClinic), an employee for each case: without a user; the user's own clinic is none, with a given clinic; there is an own one and none given; the own one is among
+   those given, and is not; two users, one of them hidden. Nobody signs in as these. */
+INSERT INTO employee (EmployeeNum,LName,FName,MiddleI,ClockStatus,PayrollID) VALUES
+  (6000011,'Trialclinic','Nouser','','Home',''),
+  (6000012,'Trialclinic','Noown','','Home',''),
+  (6000013,'Trialclinic','Nogiven','','Home',''),
+  (6000014,'Trialclinic','Ownamong','','Home',''),
+  (6000015,'Trialclinic','Ownnotamong','','Home',''),
+  (6000016,'Trialclinic','Twousers','','Home','');
+INSERT INTO userod (UserNum,UserName,Password,EmployeeNum,ClinicNum,ClinicIsRestricted,IsHidden) VALUES
+  (6000012,'trialclinic.noown','',6000012,0,0,0),
+  (6000013,'trialclinic.nogiven','',6000013,6000001,0,0),
+  (6000014,'trialclinic.ownamong','',6000014,6000001,1,0),
+  (6000015,'trialclinic.ownnotamong','',6000015,6000001,1,0),
+  (6000016,'trialclinic.twousers','',6000016,6000001,1,0),
+  (6000017,'trialclinic.twousers2','',6000016,6000003,1,1);
+INSERT INTO userclinic (UserClinicNum,UserNum,ClinicNum) VALUES
+  (6000012,6000012,6000002),
+  (6000014,6000014,6000001),
+  (6000015,6000014,6000002),
+  (6000016,6000015,6000002),
+  (6000017,6000016,6000001),
+  (6000018,6000017,6000003);
 
 /* Time clock: four pay periods of two weeks around the day, two employees on the last ten days, a rule and an adjustment. */
 INSERT INTO payperiod (PayPeriodNum,DateStart,DateStop,DatePaycheck) VALUES

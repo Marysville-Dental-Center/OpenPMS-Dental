@@ -19,6 +19,7 @@ namespace OpenPmsDental{
 		public static readonly EnumIcons[] ArrayIconsImageList=new EnumIcons[] { EnumIcons.Add,EnumIcons.Edit,EnumIcons.Export };
 		//private Account[] AccountList;
 		private DataTable _tableAccounts;
+		private ChartToShow _chartToShow;
 
 		///<summary></summary>
 		public FormAccounting()
@@ -138,7 +139,11 @@ namespace OpenPmsDental{
 		}
 
 		private void FillGrid(){
-			Accounts.RefreshCache();
+			DateTime dateAsOf=textDate.IsValid() ? PIn.Date(textDate.Text) : DateTime.Today;
+			if(!TaskSideWindows.TryRead(this,() => _chartToShow=AccountingReads.GetChart(dateAsOf,checkInactive.Checked)) && _tableAccounts!=null) {
+				return;//what is shown stays
+			}
+			_tableAccounts=_chartToShow?.Table??new DataTable();//empty when the first answer did not come: Refresh asks again
 			gridMain.BeginUpdate();
 			gridMain.Columns.Clear();
 			GridColumn col=new GridColumn(Lan.g("TableChartOfAccounts","Type"),70);
@@ -153,12 +158,6 @@ namespace OpenPmsDental{
 			gridMain.Columns.Add(col);
 			gridMain.ListGridRows.Clear();
 			GridRow row;
-			if(!textDate.IsValid()){//error
-				_tableAccounts=Accounts.GetFullList(DateTime.Today,checkInactive.Checked);
-			}
-			else{
-				_tableAccounts=Accounts.GetFullList(PIn.Date(textDate.Text),checkInactive.Checked);
-			}
 			for(int i=0;i<_tableAccounts.Rows.Count;i++){
 				row=new GridRow();
 				row.Cells.Add(_tableAccounts.Rows[i]["type"].ToString());
@@ -203,7 +202,7 @@ namespace OpenPmsDental{
 				MsgBox.Show(this,"This account is generated automatically, and cannot be edited.");
 				return;
 			}
-			Account account=Accounts.GetAccount(accountNum);
+			Account account=_chartToShow.GetAccount(accountNum);
 			FrmAccountEdit frmAccountEdit=new FrmAccountEdit(account);
 			frmAccountEdit.ShowDialog();
 			//FrmAccountEdit frmAccountEdit=new FrmAccountEdit(account);
@@ -239,7 +238,7 @@ namespace OpenPmsDental{
 			else{
 				asofDate=PIn.Date(textDate.Text);
 			}
-			Account account=Accounts.GetAccount(accountNum);
+			Account account=_chartToShow.GetAccount(accountNum);
 			using FormJournal formJournal=new FormJournal(account);
 			formJournal.DateInitialAsOf=asofDate;
 			formJournal.ShowDialog();

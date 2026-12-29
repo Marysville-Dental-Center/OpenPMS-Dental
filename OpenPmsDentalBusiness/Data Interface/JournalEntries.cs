@@ -18,7 +18,7 @@ namespace OpenPmsDentalBusiness{
 			}
 			string command=
 				"SELECT * FROM journalentry "
-				+"WHERE TransactionNum="+POut.Long(transactionNum);
+				+"WHERE TransactionNum="+POut.Long(transactionNum)+" ORDER BY JournalEntryNum";
 			return Crud.JournalEntryCrud.SelectMany(command);
 		}
 
@@ -26,6 +26,9 @@ namespace OpenPmsDentalBusiness{
 		public static List<JournalEntry> GetForAccount(Account account,DateTime dateFrom,DateTime dateTo) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<JournalEntry>>(MethodBase.GetCurrentMethod(),account,dateFrom,dateTo);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Accounting)) {//RD-7
+				return AccountingReads.GetJournal(account.AccountNum,dateFrom,dateTo);
 			}
 			string command;
 			List<JournalEntry> listJournalEntries=new List<JournalEntry>();
@@ -162,7 +165,7 @@ namespace OpenPmsDentalBusiness{
 				+"WHERE AccountNum='"+POut.Long(account.AccountNum)+"' "
 				+"AND DateDisplayed >= "+POut.Date(dateFrom)+" "
 				+"AND DateDisplayed <= "+POut.Date(dateTo)+" "
-				+"ORDER BY DateDisplayed";
+				+"ORDER BY DateDisplayed,JournalEntryNum";//else the balance beside a row could be another the next time
 			listJournalEntries.AddRange(Crud.JournalEntryCrud.SelectMany(command));
 			listJournalEntries=listJournalEntries.OrderBy(x=>x.DateDisplayed)
 				.ThenByDescending(x=>x.AccountNum).ToList();//this makes the auto entry come after other entries on that date
@@ -174,6 +177,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List <JournalEntry>>(MethodBase.GetCurrentMethod(),accountNum,includeUncleared,reconcileNum);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Accounting)) {//RD-7
+				return AccountingReads.GetEntriesToReconcile(accountNum,includeUncleared,reconcileNum);
+			}
 			string command=
 				"SELECT * FROM journalentry "
 				+"WHERE AccountNum="+POut.Long(accountNum)
@@ -184,7 +190,7 @@ namespace OpenPmsDentalBusiness{
 			else {
 				command+=")";
 			}
-			command+=" ORDER BY DateDisplayed";
+			command+=" ORDER BY DateDisplayed,JournalEntryNum";
 			return Crud.JournalEntryCrud.SelectMany(command);
 		}
 
@@ -381,6 +387,9 @@ namespace OpenPmsDentalBusiness{
 		public static string GetNextCheckNumber(long accountNum,long transactionNumExclude=0) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),accountNum,transactionNumExclude);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Accounting)) {//RD-7
+				return AccountingReads.GetNextCheckNumber(accountNum,transactionNumExclude);
 			}
 			//The REGEXP only narrows the rows; CalcNextCheckNumber does the real check, so collation or regex flavor cannot change the answer.
 			string command="SELECT DISTINCT CheckNumber FROM journalentry "

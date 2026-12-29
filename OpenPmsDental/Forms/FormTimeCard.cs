@@ -7,6 +7,7 @@ using System.Globalization;
 using System.Windows.Forms;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.TimeClock;
 using CodeBase;
 
 namespace OpenPmsDental{
@@ -16,6 +17,8 @@ namespace OpenPmsDental{
 		public bool IsBreaks;
 		///<summary>Server time minus local computer time, usually +/- 1 or 2 minutes</summary>
 		private TimeSpan _timeSpanDelta;
+		///<summary>What the window shows, as it was read last: FillMain takes it from here, each second for a break that is counting too.</summary>
+		private TimeCardToShow _timeCardToShow;
 		private List<ClockEvent> _listClockEvents;
 		///<summary>The pay period to open on, by its place in the cached list. Today's while it is -1.</summary>
 		public int IdxPayPeriodSelected=-1;
@@ -31,8 +34,6 @@ namespace OpenPmsDental{
 		public bool IsByLastName;
 		///<summary>Cached list of employees sorted based on IsByLastName</summary>
 		private List<Employee> _listEmployees=new List<Employee>();
-		///<summary>Filled when FillMain is called and fromDB=true.  If fromDB is false, we used this stored value from before instead to reduce calls to DB.  Because fillgrid does math on weekspan, this is a temporary cache of the last time we calculated it from the database.</summary>
-		private TimeSpan _timeSpanStoredWeek;
 		private TimeAdjust _timeAdjustNote;
 		private List<PayPeriod> _listPayPeriods;
 		///<summary>The totals shown in gridTotals and printed. Filled by FillMain.</summary>
@@ -128,7 +129,23 @@ namespace OpenPmsDental{
 			radioTimeCard.Checked=!IsBreaks;
 			radioBreaks.Checked=IsBreaks;
 			_listPayPeriods=PayPeriods.GetDeepCopy();
+			if(!TryReadCard(EmployeeCur,IdxPayPeriodSelected)) {
+				DialogResult=DialogResult.Cancel;
+				return;
+			}
 			FillUi();
+		}
+
+		///<summary>False when the OpenPMS API gave no answer: that was said, and what is shown stays.</summary>
+		private bool TryReadCard(Employee employee,int idxPayPeriod) {
+			return TaskSideWindows.TryRead(this,() => _timeCardToShow=TimeClockReads.GetTimeCard(employee.EmployeeNum,_listPayPeriods[idxPayPeriod].DateStart,_listPayPeriods[idxPayPeriod].DateStop,IsBreaks));
+		}
+
+		///<summary>Reads the card again and fills the grid. The note stays as it is typed.</summary>
+		private void RefreshMain() {
+			if(TryReadCard(EmployeeCur,IdxPayPeriodSelected)) {
+				FillMain();
+			}
 		}
 
 		private void butLeft_Click(object sender,EventArgs e) {
@@ -136,6 +153,9 @@ namespace OpenPmsDental{
 				return;
 			}
 			if(!SaveNoteToDb()) {
+				return;
+			}
+			if(!TryReadCard(EmployeeCur,IdxPayPeriodSelected-1)) {
 				return;
 			}
 			IdxPayPeriodSelected--;
@@ -149,15 +169,19 @@ namespace OpenPmsDental{
 			if(!SaveNoteToDb()) {
 				return;
 			}
+			if(!TryReadCard(EmployeeCur,IdxPayPeriodSelected+1)) {
+				return;
+			}
 			IdxPayPeriodSelected++;
 			FillUi();
 		}
 
+		///<summary>Shows _timeCardToShow, with its note.</summary>
 		private void FillUi() {
 			//Check to see if the employee currently logged in can edit this time-card.
 			Text=GetTitle();
 			FillPayPeriod();
-			FillMain(true);
+			FillMain();
 		}
 
 		///<summary>SelectedPayPeriod should already be set.  This simply fills the screen with that data.</summary>
@@ -171,43 +195,32 @@ namespace OpenPmsDental{
 				textDatePaycheck.Text=_listPayPeriods[IdxPayPeriodSelected].DatePaycheck.ToShortDateString();
 			}
 			//fill the note for the pay period
-			_timeAdjustNote=GetOrCreatePayPeriodNote();
+			_timeAdjustNote=_timeCardToShow.Note;
 			textNote.Text=_timeAdjustNote.Note;
 			textNote.ReadOnly=GetNoteRefusal()!="";
 		}
 
-		///<summary>Gets the pay period note from the timeadjust row on midnight of the first day in the pay period from the database,
-		///otherwise creates a new TimeAdjust object in memory to be inserted later.</summary>
-		private TimeAdjust GetOrCreatePayPeriodNote() {
-			DateTime date=_listPayPeriods[IdxPayPeriodSelected].DateStart.Date;
-			DateTime dateMidnightFirstDay=new DateTime(date.Year,date.Month,date.Day,0,0,0);
-			TimeAdjust timeAdjustNoteRow=TimeAdjusts.GetPayPeriodNote(EmployeeCur.EmployeeNum,dateMidnightFirstDay);
-			if(timeAdjustNoteRow==null) {
-				timeAdjustNoteRow=new TimeAdjust {
-					EmployeeNum=EmployeeCur.EmployeeNum,
-					TimeEntry=dateMidnightFirstDay,
-					Note="",
-					IsAuto=false
-				};
-			}
-			return timeAdjustNoteRow;
-		}
-
 		private void radioTimeCard_Click(object sender,EventArgs e) {
-			IsBreaks=false;
-			butCalcDaily.Visible=true;//butDaily.Visible=true;
-			butCalcWeekOT.Visible=true;//butCompute.Visible=true;
-			butAdj.Visible=true;
-			FillMain(true);
+			ShowBreaks(false);
 		}
 
 		private void radioBreaks_Click(object sender,EventArgs e) {
-			IsBreaks=true;
-			butCalcDaily.Visible=false;//butDaily.Visible=false;
-			butCalcWeekOT.Visible=false;//butCompute.Visible=false;
-			butAdj.Visible=false;
-			//butDaily.Visible=false;
-			FillMain(true);
+			ShowBreaks(true);
+		}
+
+		private void ShowBreaks(bool isBreaks) {
+			bool isBreaksShown=IsBreaks;
+			IsBreaks=isBreaks;
+			if(!TryReadCard(EmployeeCur,IdxPayPeriodSelected)) {
+				IsBreaks=isBreaksShown;
+				radioTimeCard.Checked=!IsBreaks;
+				radioBreaks.Checked=IsBreaks;
+				return;
+			}
+			butCalcDaily.Visible=!isBreaks;//butDaily.Visible=true;
+			butCalcWeekOT.Visible=!isBreaks;//butCompute.Visible=true;
+			butAdj.Visible=!isBreaks;
+			FillMain();
 		}
 
 		private DateTime GetDateForRow(int i){
@@ -221,18 +234,10 @@ namespace OpenPmsDental{
 			return DateTime.MinValue;
 		}
 
-		///<summary>fromDB is set to false when it is refreshing every second so that there will be no extra network traffic.</summary>
-		private void FillMain(bool fromDB){
-			if(fromDB){
-				_listClockEvents=ClockEvents.Refresh(EmployeeCur.EmployeeNum,PIn.Date(textDateStart.Text),PIn.Date(textDateStop.Text),IsBreaks);
-				if(IsBreaks){
-					_listTimeAdjusts=new List<TimeAdjust>();
-				}
-				else{
-					_listTimeAdjusts=TimeAdjusts.Refresh(EmployeeCur.EmployeeNum,PIn.Date(textDateStart.Text),PIn.Date(textDateStop.Text));
-				}
-			}
-			_listTimeAdjusts.RemoveAll(x => x.TimeAdjustNum==_timeAdjustNote.TimeAdjustNum);//Do not show the note row in the grid.
+		///<summary>Fills the grid from _timeCardToShow and asks nothing: it runs each second while a break counts.</summary>
+		private void FillMain(){
+			_listClockEvents=_timeCardToShow.ListClockEvents;
+			_listTimeAdjusts=_timeCardToShow.ListTimeAdjusts;
 			_arrayListMerged=new ArrayList();
 			for(int i=0;i<_listClockEvents.Count;i++) {
 				_arrayListMerged.Add(_listClockEvents[i]);
@@ -295,18 +300,9 @@ namespace OpenPmsDental{
 			TimeSpan timeSpanOneAdj;
 			TimeSpan timeSpanOneOT;
 			TimeSpan timeSpanDay=new TimeSpan(0);//used for daily totals.
-			TimeSpan timeSpanWeek=new TimeSpan(0);//used for weekly totals.
+			TimeSpan timeSpanWeek=_timeCardToShow.WeekBefore;//used for weekly totals.
 			TimeSpan timeSpanPTO=new TimeSpan(0);//used for PTO totals.
 			TimeSpan timeSpanUnpaidProtectedLeave=new TimeSpan(0);//used for Unpaid Protected Leave totals.
-			if(_arrayListMerged.Count>0) {  //Have to check fromDB here because we dont want to call DB every timer tick
-				if(fromDB) {
-					timeSpanWeek=ClockEvents.GetWeekTotal(EmployeeCur.EmployeeNum,GetDateForRow(0));
-					_timeSpanStoredWeek=timeSpanWeek;
-				}
-				else {
-					timeSpanWeek=_timeSpanStoredWeek;
-				}
-			}
 			TimeSpan timeSpanPeriod=new TimeSpan(0);//used to add up totals for entire page.
 			TimeSpan timeSpanOT=new TimeSpan(0);//overtime for the entire period
 			TimeSpan timeSpanRate2=new TimeSpan(0);//rate2 hours total
@@ -669,7 +665,7 @@ namespace OpenPmsDental{
 				using FormClockEventEdit formClockEventEdit=new FormClockEventEdit(ce);
 				formClockEventEdit.ShowDialog();
 			}
-			FillMain(true);
+			RefreshMain();
 			timerUpdateBreak.Enabled=true;
 		}
 
@@ -700,7 +696,7 @@ namespace OpenPmsDental{
 			if(FormT.DialogResult==DialogResult.Cancel) {
 				return;
 			}
-			FillMain(true);
+			RefreshMain();
 		}
 
 		private void butCalcWeekOT_Click(object sender,EventArgs e) {
@@ -726,7 +722,7 @@ namespace OpenPmsDental{
 			catch(Exception ex) {
 				MessageBox.Show(this,ex.Message);
 			}
-			FillMain(true);
+			RefreshMain();
 		}
 
 		private void butCalcDaily_Click(object sender,EventArgs e) {
@@ -749,7 +745,9 @@ namespace OpenPmsDental{
 				MessageBox.Show(this,"Please fix the following timecard rule errors first:\r\n"+errors);
 				return;
 			}
-			errors=TimeCardRules.ValidatePayPeriod(EmployeeCur,PIn.Date(textDateStart.Text),PIn.Date(textDateStop.Text));
+			if(!TaskSideWindows.TryRead(this,() => errors=TimeCardRules.ValidatePayPeriod(EmployeeCur,PIn.Date(textDateStart.Text),PIn.Date(textDateStop.Text)))) {
+				return;
+			}
 			if(errors != "") {
 				MessageBox.Show(this,errors);
 				return;
@@ -760,7 +758,7 @@ namespace OpenPmsDental{
 			catch(Exception ex) {
 				MessageBox.Show(this,ex.Message);
 			}
-			FillMain(true);
+			RefreshMain();
 		}
 
 		private void butPrint_Click(object sender,EventArgs e) {
@@ -952,6 +950,9 @@ namespace OpenPmsDental{
 					break;
 				}
 			}
+			if(!TryReadCard(_listEmployees[empIndex],IdxPayPeriodSelected)) {
+				return;
+			}
 			EmployeeCur=_listEmployees[empIndex];
 			FillUi();
 		}
@@ -990,7 +991,7 @@ namespace OpenPmsDental{
 		private void timerUpdateBreak_Tick(object sender, System.EventArgs e) {
 			if(IsBreaks) {
 				int idx = gridMain.GetSelectedIndex();
-				FillMain(false);//deselects current index.
+				FillMain();//deselects current index.
 				if(idx>-1 && idx<gridMain.ListGridRows.Count) {
 					gridMain.SetSelected(idx,true);
 				}

@@ -142,10 +142,19 @@ namespace OpenPmsDentalBusiness.Api.TimeClock {
 				case "already_clocked_out":
 					return Lans.g("ClockEvents","Error.  Already clocked out.");
 				case "clocked_in_until":
-					ClockEvent clockEvent=ClockEvents.GetLastEvent(employeeNum);
-					return clockEvent==null ? ex.Message : Lans.g("ClockEvents","Error.  Already clocked in until")+" "+clockEvent.TimeDisplayed2.ToString()+".";
+					return GetClockedInUntil(employeeNum)??ex.Message;
 				default:
 					return ex.Message;
+			}
+		}
+
+		private static string? GetClockedInUntil(long employeeNum) {
+			try {
+				DateTime clockedOut=TimeClockReads.GetStanding(employeeNum).ClockedOut;
+				return clockedOut.Year<1880 ? null : Lans.g("ClockEvents","Error.  Already clocked in until")+" "+clockedOut.ToString()+".";
+			}
+			catch(ApiException) {
+				return null;//the refusal says it without the time
 			}
 		}
 		#endregion At the button

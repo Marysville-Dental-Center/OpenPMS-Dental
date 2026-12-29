@@ -21,6 +21,18 @@ namespace OpenPmsDental {
 			Tell(form,exception is ApiException apiException && apiException.Status==404 ? textGone : "This could not be read. Please try again.");
 		}
 
+		///<summary>Reads what a window shows, on the window's thread. False when the OpenPMS API gave no answer: it was said, and the caller leaves what is shown, or doesn't open.</summary>
+		internal static bool TryRead(Form form,Action action) {
+			try {
+				action();
+				return true;
+			}
+			catch(ApiException ex) {
+				TellNoAnswer(form,ex);
+				return false;
+			}
+		}
+
 		internal static void Tell(Form form,string text) {
 			if(SetupListsL.ActionShowOverride!=null) {//tests
 				SetupListsL.ActionShowOverride(text);

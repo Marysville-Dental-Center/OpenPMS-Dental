@@ -24,6 +24,8 @@ namespace OpenPmsDental {
 		private int _pagesPrinted;
 		private bool _isHeadingPrinted;
 		private int _heightHeadingPrint;
+		///<summary>What _listSupplies came with.</summary>
+		private SuppliesToShow _suppliesToShow;
 		public bool IsSelectMode;
 		///<summary>If selecting supplies, this is used after this form closes.</summary>
 		public List<Supply> ListSuppliesSelected;
@@ -42,10 +44,17 @@ namespace OpenPmsDental {
 		private void FormSupplies_Load(object sender,EventArgs e) {
 			this.Height=SystemInformation.WorkingArea.Height;//Resize height
 			this.Location=new Point(Location.X,0);//Move window to compensate for changed height
-			_listSuppliers=Suppliers.GetAll();
 			comboSuppliers.Items.Clear();
 			comboSuppliers.IncludeAll=true;
 			comboSuppliers.IsAllSelected=true;
+			comboCategories.IncludeAll=true;
+			comboCategories.Items.AddDefs(Defs.GetDefsForCategory(DefCat.SupplyCats,true));//not showing hidden categories
+			comboCategories.IsAllSelected=true;
+			if(!TaskSideWindows.TryRead(this,() => ReadSupplies(hasSuppliers:true))) {
+				DialogResult=DialogResult.Cancel;
+				return;
+			}
+			_listSuppliers=_suppliesToShow.ListSuppliers;
 			comboSuppliers.Items.AddList(_listSuppliers,x=>x.Name);
 			if(IsSelectMode){
 				butAdd.Visible=false;
@@ -64,10 +73,7 @@ namespace OpenPmsDental {
 			else{
 				butOK.Visible=false;
 			}
-			comboCategories.IncludeAll=true;
-			comboCategories.Items.AddDefs(Defs.GetDefsForCategory(DefCat.SupplyCats,true));//not showing hidden categories
-			comboCategories.IsAllSelected=true;
-			FillGrid();
+			FillGrid(refresh:false);
 			SelectSupplyShown();
 		}
 
@@ -89,7 +95,8 @@ namespace OpenPmsDental {
 			gridMain.ScrollToIndex(index);
 		}
 
-		private void FillGrid(bool refresh=true){
+		///<summary>What the boxes say. Throws ApiException when the OpenPMS API gives no answer: the list is then as it was.</summary>
+		private void ReadSupplies(bool hasSuppliers) {
 			List<long> listSupplierNums=null;
 			if(IsSelectMode && SupplierNumSelected!=0){//0: every supplier (inventory tracking picks any supply).
 				listSupplierNums=new List<long>();
@@ -105,8 +112,13 @@ namespace OpenPmsDental {
 			if(!comboCategories.IsAllSelected){
 				listCategories=comboCategories.GetListSelected<Def>().Select(x=>x.DefNum).ToList();
 			}
-			if(refresh){
-				_listSupplies=Supplies.GetList(listSupplierNums,checkShowHidden.Checked,textFind.Text,listCategories);
+			_suppliesToShow=SupplyReads.GetSupplies(listSupplierNums,checkShowHidden.Checked,textFind.Text,listCategories,hasSuppliers);
+			_listSupplies=_suppliesToShow.ListSupplies;
+		}
+
+		private void FillGrid(bool refresh=true){
+			if(refresh && !TaskSideWindows.TryRead(this,() => ReadSupplies(hasSuppliers:false))) {
+				return;
 			}
 			gridMain.BeginUpdate();
 			gridMain.Columns.Clear();
@@ -227,7 +239,7 @@ namespace OpenPmsDental {
 			}
 			else{
 				//nothing is selected, so we'll just add it to the end of whatever category we picked above, typically the first category.
-				supply.ItemOrder=Supplies.GetLastItemOrder(supply.Category)+1;
+				supply.ItemOrder=SupplyCalls.IsOn() ? 0 : Supplies.GetLastItemOrder(supply.Category)+1;//MA-ROUTE-ACCT: the API places it
 				//The query below will then just do nothing because no ItemOrders below
 			}
 			supply.IsNew=true;
@@ -269,6 +281,7 @@ namespace OpenPmsDental {
 			using FormSupplyEdit formSupplyEdit=new FormSupplyEdit();
 			formSupplyEdit.ListSuppliers=_listSuppliers;
 			formSupplyEdit.SupplyCur=_listSupplies[e.Row];
+			formSupplyEdit.SupplySettingLoaded=_suppliesToShow.GetSetting(_listSupplies[e.Row].SupplyNum);
 			formSupplyEdit.ShowDialog();
 			if(formSupplyEdit.DialogResult!=DialogResult.OK) {
 				return;	

@@ -8,6 +8,7 @@ using System.Linq;
 using System.Windows.Forms;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.SuppliesArea;
 
 namespace OpenPmsDental {
 	///<summary>Supply Inventory, Inventory, Stock Count. Shows the office's open count, if there is one, for any user, and saves every counted row
@@ -18,6 +19,8 @@ namespace OpenPmsDental {
 	public partial class FormSupplyCount:FormODBase {
 		///<summary>The office's open count, or null while none is open: the first counted row starts one.</summary>
 		private SupplyCount _supplyCount;
+		///<summary>While its post runs elsewhere or did not finish: what Supply Inventory says of it.</summary>
+		private string _countDescription;
 		private List<CountRow> _listCountRows=new List<CountRow>();
 		///<summary>True when nothing can be counted here: the count's post runs elsewhere or did not finish, or the count could not be read.</summary>
 		private bool _isReadOnly;
@@ -57,19 +60,17 @@ namespace OpenPmsDental {
 		///(AddRowsForSupply), after its counted rows: a resumed count shows every row each supply had when it was first scanned, so the rest of it
 		///is counted in its own lots. Rows not counted yet stay. Returns false, after a message, when the count could not be read.</summary>
 		private bool LoadCount() {
-			List<SupplyCountLine> listSupplyCountLines;
-			List<Supply> listSupplies;
+			SupplyCountToShow supplyCountToShow;
 			try {
-				_supplyCount=InventoryTracking.GetOpenCount();
-				listSupplyCountLines=_supplyCount==null ? new List<SupplyCountLine>() : InventoryTracking.GetSavedCountLines(_supplyCount.SupplyCountNum);
-				listSupplies=Supplies.GetMany(listSupplyCountLines.Select(x => x.SupplyNum).Distinct()
-					.Where(x => !_listCountRows.Any(y => y.Supply.SupplyNum==x)).ToList());
+				supplyCountToShow=SupplyReads.GetCountOpen(hasLines:true);
 			}
 			catch(Exception ex) {
 				MessageBox.Show(this,Lan.g(this,"The stock count could not be read")+": "+ex.Message);
 				return false;
 			}
-			List<SupplyCountLine> listLinesLeft=new List<SupplyCountLine>(listSupplyCountLines);
+			_supplyCount=supplyCountToShow.Count;
+			_countDescription=supplyCountToShow.Description??"";
+			List<SupplyCountLine> listLinesLeft=new List<SupplyCountLine>(supplyCountToShow.ListLines);
 			foreach(CountRow countRow in _listCountRows) {
 				SupplyCountLine supplyCountLine=listLinesLeft.Find(x => IsRowOfLine(countRow,x));
 				if(supplyCountLine==null) {
@@ -84,7 +85,7 @@ namespace OpenPmsDental {
 			List<Supply> listSuppliesWithNewRows=new List<Supply>();
 			foreach(SupplyCountLine supplyCountLine in listLinesLeft) {
 				Supply supply=_listCountRows.Select(x => x.Supply).FirstOrDefault(x => x.SupplyNum==supplyCountLine.SupplyNum)
-					??listSupplies.Find(x => x.SupplyNum==supplyCountLine.SupplyNum);
+					??supplyCountToShow.GetSupply(supplyCountLine.SupplyNum);
 				bool isDeleted=supply==null;
 				if(isDeleted) {
 					supply=new Supply { SupplyNum=supplyCountLine.SupplyNum,Descript=Lan.g(this,"(deleted supply)") };
@@ -99,7 +100,7 @@ namespace OpenPmsDental {
 			}
 			try {
 				foreach(Supply supply in listSuppliesWithNewRows) {
-					AddRowsForSupply(supply);
+					AddRowsForSupply(supply,supplyCountToShow);
 				}
 			}
 			catch(Exception ex) {
@@ -136,8 +137,7 @@ namespace OpenPmsDental {
 		///it (InventoryTracking.ResumeCount): the lines that post adjusted show no difference any more, and the others keep the program's quantity of
 		///when they were counted. Otherwise nothing can be counted here.</summary>
 		private void ResumePosting() {
-			string description=InventoryTracking.GetOpenCountDescription()??"";
-			if(!MsgBox.Show(MsgBoxButtons.OKCancel,description+"\r\n\r\n"+Lan.g(this,"Resume the count? The lines its post adjusted show no difference "
+			if(!MsgBox.Show(MsgBoxButtons.OKCancel,_countDescription+"\r\n\r\n"+Lan.g(this,"Resume the count? The lines its post adjusted show no difference "
 				+"any more, and the others keep the program's quantity of when they were counted, so posting again writes only what that post did not.")))
 			{
 				SetReadOnly();
@@ -225,12 +225,12 @@ namespace OpenPmsDental {
 		///not, matched by lot, by lot number for a lot found in the count, and stock without a lot only by a row without a lot number) is not added
 		///again, so Add, a scan or a resumed count bring back the lots of a partly counted supply that have no row, after the supply's rows. They are
 		///saved once they are counted.</summary>
-		private void AddRowsForSupply(Supply supply) {
+		private void AddRowsForSupply(Supply supply,SupplyCountToShow supplyCountToShow) {
 			int indexInsert=_listCountRows.FindLastIndex(x => x.Supply.SupplyNum==supply.SupplyNum)+1;
 			if(indexInsert==0) {
 				indexInsert=_listCountRows.Count;
 			}
-			foreach(SupplyCountLine supplyCountLine in InventoryTracking.GetCountLines(supply.SupplyNum)) {
+			foreach(SupplyCountLine supplyCountLine in supplyCountToShow.GetRows(supply.SupplyNum)) {
 				if(_listCountRows.Any(x => IsRowOfLine(x,supplyCountLine))) {
 					continue;
 				}
@@ -238,6 +238,18 @@ namespace OpenPmsDental {
 					DateExpiry=supplyCountLine.DateExpiry,QtyProgram=supplyCountLine.QtyProgram });
 				indexInsert++;
 			}
+		}
+
+		///<summary>The same for supplies that were scanned or chosen. False, after a message, when their rows could not be read.</summary>
+		private bool AddRowsForSupplies(List<Supply> listSupplies) {
+			SupplyCountToShow supplyCountToShow=null;
+			if(!TaskSideWindows.TryRead(this,() => supplyCountToShow=SupplyReads.GetCountOpen(hasLines:true,listSupplies.Select(x => x.SupplyNum)))) {
+				return false;
+			}
+			foreach(Supply supply in listSupplies.FindAll(x => supplyCountToShow.GetSupply(x.SupplyNum)!=null)) {//one that was deleted meanwhile has no rows
+				AddRowsForSupply(supply,supplyCountToShow);
+			}
+			return true;
 		}
 
 		///<summary>Saves the row at once as a counted line of the count this window shows, or of the office's open count (or a new one) while it
@@ -276,13 +288,18 @@ namespace OpenPmsDental {
 			if(code=="") {
 				return;
 			}
-			List<Supply> listSupplies=Supplies.GetByScan(code);
+			List<Supply> listSupplies=null;
+			if(!TaskSideWindows.TryRead(this,() => listSupplies=Supplies.GetByScan(code))) {
+				return;
+			}
 			if(listSupplies.Count==0) {
 				MessageBox.Show(this,Lan.g(this,"No supply has this barcode or catalog number")+": "+code);
 				return;
 			}
 			Supply supply=listSupplies[0];
-			AddRowsForSupply(supply);
+			if(!AddRowsForSupplies(new List<Supply> { supply })) {
+				return;
+			}
 			//The selected row when it is that supply (the lot being counted), otherwise its first row that the program has stock in (a lot below zero
 			//is counted by selecting its row), otherwise its first row.
 			CountRow countRow=null;
@@ -291,7 +308,11 @@ namespace OpenPmsDental {
 				countRow=_listCountRows[indexSelected];
 			}
 			countRow=countRow??_listCountRows.FirstOrDefault(x => x.Supply.SupplyNum==supply.SupplyNum && x.QtyProgram>0)
-				??_listCountRows.First(x => x.Supply.SupplyNum==supply.SupplyNum);
+				??_listCountRows.FirstOrDefault(x => x.Supply.SupplyNum==supply.SupplyNum);
+			if(countRow==null) {
+				TaskSideWindows.Tell(this,"The supply was deleted by another user.");
+				return;
+			}
 			SaveRow(countRow,1,isAdded:true);//One more of it, added to the saved line in the same statement.
 			FillGrid();
 			SelectRowAndScanBox(_listCountRows.IndexOf(countRow));
@@ -344,9 +365,7 @@ namespace OpenPmsDental {
 			if(formSupplies.ShowDialog()!=DialogResult.OK) {
 				return;
 			}
-			foreach(Supply supply in formSupplies.ListSuppliesSelected) {
-				AddRowsForSupply(supply);
-			}
+			AddRowsForSupplies(formSupplies.ListSuppliesSelected);
 			FillGrid();
 		}
 
@@ -365,13 +384,22 @@ namespace OpenPmsDental {
 			string lotNumber=inputBoxNumber.StringResult.Trim();
 			CountRow countRow=_listCountRows.Find(x => x.Supply.SupplyNum==supply.SupplyNum && string.Equals(x.LotNumber,lotNumber,StringComparison.OrdinalIgnoreCase));
 			if(countRow==null) {
-				SupplyLot supplyLot=SupplyLots.GetForSupply(supply.SupplyNum,isEmptyIncluded:true)
-					.Find(x => string.Equals(x.LotNumber.Trim(),lotNumber,StringComparison.OrdinalIgnoreCase));
+				SupplyLot supplyLot=null;
+				double qtyProgram=0;
+				bool isRead=TaskSideWindows.TryRead(this,() => {
+					supplyLot=SupplyLots.GetForSupply(supply.SupplyNum,isEmptyIncluded:true).Find(x => string.Equals(x.LotNumber.Trim(),lotNumber,StringComparison.OrdinalIgnoreCase));
+					if(supplyLot!=null) {//from the ledger, not the counter: one whose movements come to nothing has no row
+						qtyProgram=SupplyReads.GetCountOpen(hasLines:true,new[] { supply.SupplyNum }).GetRows(supply.SupplyNum).Find(x => x.SupplyLotNum==supplyLot.SupplyLotNum)?.QtyProgram??0;
+					}
+				});
+				if(!isRead) {
+					return;
+				}
 				countRow=new CountRow { Supply=supply,LotNumber=lotNumber };
 				if(supplyLot!=null) {
 					countRow.SupplyLotNum=supplyLot.SupplyLotNum;
 					countRow.DateExpiry=supplyLot.DateExpiry;
-					countRow.QtyProgram=InventoryTracking.GetQtyProgram(supply.SupplyNum,supplyLot.SupplyLotNum);//From the ledger, not the counter.
+					countRow.QtyProgram=qtyProgram;
 				}
 				else {
 					InputBox inputBoxExpiry=new InputBox(Lan.g(this,"Expiry date (blank for none)"));

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Data;
 using System.Reflection;
 using System.Text;
+using OpenPmsDentalBusiness.Api.SuppliesArea;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -12,10 +13,13 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetTable(MethodBase.GetCurrentMethod(),provNum);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Supplies)) {//RD-7
+				return SupplyReads.GetTableDispensed(provNum);
+			}
 			string command="SELECT supply.Descript,dispsupply.DateDispensed,dispsupply.DispQuantity,dispsupply.Note "
 				+"FROM dispsupply LEFT JOIN supply ON dispsupply.SupplyNum=supply.SupplyNum "
 				+"WHERE dispsupply.ProvNum="+POut.Long(provNum)+" "
-				+"ORDER BY DateDispensed,Descript";
+				+"ORDER BY DateDispensed,Descript,DispSupplyNum";
 			return Db.GetTable(command);
 		}
 

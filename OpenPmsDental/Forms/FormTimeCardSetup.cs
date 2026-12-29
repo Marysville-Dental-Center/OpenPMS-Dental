@@ -147,7 +147,10 @@ namespace OpenPmsDental{
 				MsgBox.Show(this,"You may not delete past pay periods from here. Delete them individually by double clicking them instead.");
 				return false;
 			}
-			List<ClockEvent> listClockEventsAll = ClockEvents.GetAllForPeriod(listPayPeriodsSelected.Min(x => x.DateStart), listPayPeriodsSelected.Max(x => x.DateStop));
+			List<ClockEvent> listClockEventsAll=null;
+			if(!TaskSideWindows.TryRead(this,() => listClockEventsAll=ClockEvents.GetAllForPeriod(listPayPeriodsSelected.Min(x => x.DateStart),listPayPeriodsSelected.Max(x => x.DateStop)))) {
+				return false;
+			}
 			if(PayPeriods.IsAnyEventOnlyInSelected(_listPayPeriods,listPayPeriodsSelected,listClockEventsAll)) {
 				MsgBox.Show(this,"You may not delete all pay periods where a clock event exists.");
 				return false;

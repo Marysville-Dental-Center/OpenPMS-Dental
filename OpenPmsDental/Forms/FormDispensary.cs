@@ -73,7 +73,8 @@ namespace OpenPmsDental {
 
 		///<summary>What was dispensed to this student.</summary>
 		private void FillDispSupply(long provNum) {
-			DataTable table=DispSupplies.RefreshDispensary(provNum);
+			DataTable table=null;
+			TaskSideWindows.TryRead(this,() => table=DispSupplies.RefreshDispensary(provNum));
 			gridDispSupply.BeginUpdate();
 			gridDispSupply.Columns.Clear();
 			GridColumn col;
@@ -87,7 +88,7 @@ namespace OpenPmsDental {
 			gridDispSupply.Columns.Add(col);
 			gridDispSupply.ListGridRows.Clear();
 			GridRow row;
-			for(int i=0;i<table.Rows.Count;i++) {
+			for(int i=0;table!=null && i<table.Rows.Count;i++) {//null: not those of the student before
 				row=new GridRow();
 				row.Cells.Add(table.Rows[i]["DateDispensed"].ToString());
 				row.Cells.Add(table.Rows[i]["Descript"].ToString());

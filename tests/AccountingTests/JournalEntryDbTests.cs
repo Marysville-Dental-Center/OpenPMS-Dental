@@ -194,6 +194,23 @@ namespace AccountingTests {
 			Assert.AreEqual(0,JournalEntries.GetForTrans(transactionNum).Count);
 		}
 
+		///<summary>RD-7: the balance beside a row of the journal depends on the order of a day's entries, which was that of the table by chance.</summary>
+		[TestMethod]
+		public void EntriesAndReconcilesOfOneDay_AreInTheOrderOfTheirNumbers() {
+			Account account=InsertAccount("Order checking (synthetic)",AccountType.Asset);
+			foreach(long num in new[] { 900003,900001,900002 }) {
+				DataCore.NonQ("INSERT INTO journalentry (JournalEntryNum,TransactionNum,AccountNum,DateDisplayed,DebitAmt,CreditAmt,Memo,Splits,CheckNumber,ReconcileNum,SecUserNumEntry,SecUserNumEdit,Payee,Notes,NeedsReview) "
+					+"VALUES ("+num+",900009,"+account.AccountNum+",'2025-08-06',1,0,'','','',0,7,7,'','',0)");
+				DataCore.NonQ("INSERT INTO reconcile (ReconcileNum,AccountNum,DateReconcile) VALUES ("+num+","+account.AccountNum+",'2025-08-31')");
+			}
+			string GetNums(IEnumerable<JournalEntry> journalEntries) => string.Join(",",journalEntries.Select(x => x.JournalEntryNum));
+			DateTime date=new DateTime(2025,8,6);
+			Assert.AreEqual("0,900001,900002,900003",GetNums(JournalEntries.GetForAccount(account,date,date)));
+			Assert.AreEqual("900001,900002,900003",GetNums(JournalEntries.GetForReconcile(account.AccountNum,true,0)));
+			Assert.AreEqual("900001,900002,900003",GetNums(JournalEntries.GetForTrans(900009)));
+			Assert.AreEqual("900001,900002,900003",string.Join(",",Reconciles.GetList(account.AccountNum).Select(x => x.ReconcileNum)));
+		}
+
 		private static void AssertFieldSaved(long transactionNum,Action<JournalEntry> actionChange,Func<JournalEntry,bool> funcIsSaved) {
 			List<JournalEntry> listOld=JournalEntries.GetForTrans(transactionNum);
 			List<JournalEntry> listNew=listOld.Select(x => x.Copy()).ToList();

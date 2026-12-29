@@ -19,6 +19,9 @@ namespace OpenPmsDental {
 		private DateTime _dateStart;
 		private DateTime _dateStop;
 		private DataTable _tableMain;
+		///<summary>The clinic that _tableMain is of.</summary>
+		private long _clinicNumShown;
+		private bool _isAllShown;
 		private string _totalTime;
 		private string _overTime;
 		private string _rate2Time;
@@ -31,11 +34,15 @@ namespace OpenPmsDental {
 		private string _ptoTime2;
 		private string _unpaidProtectedLeaveTime;
 		private string _unpaidProtectedLeaveTime2;
+		///<summary>With Print All and Print Selected the employees printed.</summary>
 		private int _pagesPrinted;
+		///<summary>Of the time card that is being printed: a long one goes on to another page.</summary>
+		private int _linesPrinted;
+		///<summary>What Print All and Print Selected print, by EmployeeNum: read before, for no page can say that there was no answer.</summary>
+		private Dictionary<long,TimeCardToShow> _dictTimeCardsToShow;
 		private bool _isHeadingPrinted;
 		private List<Employee> _listEmployees;
 		private List<PayPeriod> _listPayPeriods;
-		private TimeAdjust _timeAdjustNote;
 		private GridOD gridPrint;
 
 		public FormTimeCardManage(List<Employee> listEmployees) {
@@ -81,18 +88,16 @@ namespace OpenPmsDental {
 		}
 
 		private void FormTimeCardManage_Shown(object sender,EventArgs e) {
-			FillMain();//Is exected after Load() is complete so that the window can finish disiplaying before spending time to run queries.
+			//Is exected after Load() is complete so that the window can finish disiplaying before spending time to run queries.
+			if(!TryReadTable(_idxPayPeriodSelected)) {
+				Close();
+				return;
+			}
+			FillMain();
 		}
 
-		///Queries the database
-		private GridOD FillMain(bool isForGridPrint=false) {
-			GridOD grid;
-			if(!isForGridPrint) {
-				grid=gridMain;
-			}
-			else {
-				grid=new GridOD();
-			}
+		///<summary>Reads the hours of the pay period and the clinic chosen. False when the OpenPMS API gave no answer: that was said, and what is shown stays, with its clinic.</summary>
+		private bool TryReadTable(int idxPayPeriod) {
 			long clinicNum=0;
 			bool isAll=false;
 			if(PrefC.HasClinicsEnabled) {
@@ -114,8 +119,38 @@ namespace OpenPmsDental {
 			else {
 				isAll=true;
 			}
+			PayPeriod payPeriod=_listPayPeriods[idxPayPeriod];
+			if(TaskSideWindows.TryRead(this,() => _tableMain=ClockEvents.GetTimeCardManage(payPeriod.DateStart,payPeriod.DateStop,clinicNum,isAll))) {
+				_clinicNumShown=clinicNum;
+				_isAllShown=isAll;
+				return true;
+			}
+			if(_tableMain!=null && PrefC.HasClinicsEnabled) {
+				if(_isAllShown) {
+					comboClinic.IsAllSelected=true;
+				}
+				else {
+					comboClinic.ClinicNumSelected=_clinicNumShown;
+				}
+			}
+			return false;
+		}
+
+		///<summary>Reads the table again and fills the grid.</summary>
+		private void RefreshMain() {
+			if(TryReadTable(_idxPayPeriodSelected)) {
+				FillMain();
+			}
+		}
+
+		///<summary>Fills the grid from _tableMain, or another one to print it.</summary>
+		private GridOD FillMain(bool isForGridPrint=false) {
+			GridOD grid;
 			if(!isForGridPrint) {
-				_tableMain=ClockEvents.GetTimeCardManage(_dateStart,_dateStop,clinicNum,isAll);
+				grid=gridMain;
+			}
+			else {
+				grid=new GridOD();
 			}
 			grid.BeginUpdate();
 			grid.Columns.Clear();
@@ -221,23 +256,15 @@ namespace OpenPmsDental {
 			formTimeCard.EmployeeCur=Employees.GetEmp(PIn.Long(_tableMain.Rows[e.Row]["EmployeeNum"].ToString()));
 			formTimeCard.IdxPayPeriodSelected=_idxPayPeriodSelected;
 			formTimeCard.ShowDialog();
-			FillMain();
+			RefreshMain();
 		}
 
 		///<summary>This is a modified version of FormTimeCard.FillMain().  It fills one time card per employee.</summary>
-		private GridOD GetGridForPrinting(Employee employee) {
+		private GridOD GetGridForPrinting(TimeCardToShow timeCardToShow) {
 			GridOD gridTimeCard=new GridOD();
 			gridTimeCard.TranslationName="";
-			List<ClockEvent> listClockEvents=ClockEvents.Refresh(employee.EmployeeNum,PIn.Date(textDateStart.Text),PIn.Date(textDateStop.Text),false);
-			List<TimeAdjust> listTimeAdjusts=TimeAdjusts.Refresh(employee.EmployeeNum,PIn.Date(textDateStart.Text),PIn.Date(textDateStop.Text));
-			#region Hide time card note (we will show it at the top of the printout above the grid)
-			DateTime datePayPeriodStart=_listPayPeriods[_idxPayPeriodSelected].DateStart.Date;
-			DateTime dateTimeMidnightFirstDayOfPeriod=new DateTime(datePayPeriodStart.Year,datePayPeriodStart.Month,datePayPeriodStart.Day,0,0,0);
-			_timeAdjustNote=TimeAdjusts.GetPayPeriodNote(employee.EmployeeNum,dateTimeMidnightFirstDayOfPeriod);
-			if(_timeAdjustNote!=null) { //a note row exists for this pay period.
-				listTimeAdjusts.RemoveAll(x => x.TimeAdjustNum==_timeAdjustNote.TimeAdjustNum);
-			}
-			#endregion
+			List<ClockEvent> listClockEvents=timeCardToShow.ListClockEvents;
+			List<TimeAdjust> listTimeAdjusts=timeCardToShow.ListTimeAdjusts;
 			ArrayList arrayListMerged=new ArrayList();
 			for(int i=0;i<listClockEvents.Count;i++) {
 				arrayListMerged.Add(listClockEvents[i]);
@@ -291,12 +318,9 @@ namespace OpenPmsDental {
 			TimeSpan timeSpanOneAdj;
 			TimeSpan timeSpanOneOT;
 			TimeSpan timeSpanDay=new TimeSpan(0);//used for daily totals.
-			TimeSpan timeSpanWeek=new TimeSpan(0);//used for weekly totals.
+			TimeSpan timeSpanWeek=timeCardToShow.WeekBefore;//used for weekly totals.
 			TimeSpan timeSpanPTO=new TimeSpan(0);//used for PTO totals.
 			TimeSpan timeSpanUnpaidProtectedLeave=new TimeSpan(0);//used for Unpaid Protected Leave totals.
-			if(arrayListMerged.Count>0){
-				timeSpanWeek=ClockEvents.GetWeekTotal(employee.EmployeeNum,GetDateForRow(0,arrayListMerged));
-			}
 			TimeSpan timeSpanPeriod=new TimeSpan(0);//used to add up totals for entire page.
 			TimeSpan timeSpanOT=new TimeSpan(0);//overtime for the entire period
 			TimeSpan timeSpanRate2=new TimeSpan(0);//rate2 hours total
@@ -565,13 +589,33 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"No time cards to print.");
 				return;
 			}
+			if(!TryReadTimeCards(_tableMain.Rows.Cast<DataRow>())) {
+				return;
+			}
 			_pagesPrinted=0;
+			_linesPrinted=0;
 			PrintoutOrientation printoutOrientation=PrintoutOrientation.Portrait;
 			PrinterL.TryPreview(pd2_PrintPage,
 				PrintedItem.Of(PrintedKind.TimeCards),
 				printoutOrientation:printoutOrientation,
-				totalPages:gridMain.ListGridRows.Count
+				doCalculateTotalPages:true
 			);
+		}
+
+		private bool TryReadTimeCards(IEnumerable<DataRow> enumerableDataRows) {
+			Dictionary<long,TimeCardToShow> dictTimeCardsToShow=new Dictionary<long,TimeCardToShow>();
+			Cursor=Cursors.WaitCursor;
+			bool isRead=TaskSideWindows.TryRead(this,() => {
+				foreach(DataRow dataRow in enumerableDataRows) {
+					long employeeNum=PIn.Long(dataRow["EmployeeNum"].ToString());
+					dictTimeCardsToShow[employeeNum]=TimeClockReads.GetTimeCard(employeeNum,_dateStart,_dateStop);
+				}
+			});
+			Cursor=Cursors.Default;
+			if(isRead) {
+				_dictTimeCardsToShow=dictTimeCardsToShow;
+			}
+			return isRead;
 		}
 
 		private void pd2_PrintPage(object sender,System.Drawing.Printing.PrintPageEventArgs e) {
@@ -590,12 +634,16 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"No employees selected, please select one or more employees or click 'Print All' to print all employees.");
 				return;
 			}
+			if(!TryReadTimeCards(gridMain.SelectedIndices.Select(x => _tableMain.Rows[x]))) {
+				return;
+			}
 			_pagesPrinted=0;
+			_linesPrinted=0;
 			PrintoutOrientation printoutOrientation=PrintoutOrientation.Portrait;
 			PrinterL.TryPreview(pd2_PrintPageSelective,
 				PrintedItem.Of(PrintedKind.TimeCards),
 				printoutOrientation:printoutOrientation,
-				totalPages:gridMain.SelectedIndices.Length
+				doCalculateTotalPages:true
 			);
 		}
 
@@ -610,10 +658,10 @@ namespace OpenPmsDental {
 			PrintTimeCard(sender,e,employee,gridMain.SelectedIndices.Length);
 		}
 
-		private void PrintTimeCard(object sender, System.Drawing.Printing.PrintPageEventArgs e, Employee employee,int pagesToPrint) {
+		private void PrintTimeCard(object sender, System.Drawing.Printing.PrintPageEventArgs e, Employee employee,int employeesToPrint) {
 			using Graphics g=e.Graphics;
-			GridOD gridTimeCard=GetGridForPrinting(employee);
-			int linesPrinted=0;
+			TimeCardToShow timeCardToShow=_dictTimeCardsToShow[employee.EmployeeNum];
+			using GridOD gridTimeCard=GetGridForPrinting(timeCardToShow);
 			//Create a timecardgrid for this employee?
 			float yPos=75;
 			float xPos=55;
@@ -625,7 +673,7 @@ namespace OpenPmsDental {
 			using Pen pen=new Pen(Color.Black);
 			//Title
 			str=employee.FName+" "+employee.LName;
-			str+="\r\n"+Lan.g(this,"Note")+": "+_timeAdjustNote?.Note.ToString()??"";
+			str+="\r\n"+Lan.g(this,"Note")+": "+timeCardToShow.Note.Note;
 			int threeLineHeight=(int)e.Graphics.MeasureString("1\r\n2\r\n3",fontTitle).Height;
 			int marginBothSides=(int)xPos*2;//110
 			int heightNoteString=(int)e.Graphics.MeasureString(str,fontTitle,e.PageBounds.Width-marginBothSides).Height;
@@ -694,14 +742,14 @@ namespace OpenPmsDental {
 				e.Graphics.DrawString(ColCaption[i],fontHeader,solidBrush,colPos[i]+2,yPos+1);
 			}
 			yPos+=18;
-			while(yPos < e.PageBounds.Height-75-50-32-16 && linesPrinted < gridTimeCard.ListGridRows.Count) {
+			while(yPos < e.PageBounds.Height-75-50-32-16 && _linesPrinted < gridTimeCard.ListGridRows.Count) {
 				for(int i=0;i<colPos.Length-1;i++) {
-					if(gridTimeCard.ListGridRows[linesPrinted].Cells[i].ColorText==Color.Empty || gridTimeCard.ListGridRows[linesPrinted].Cells[i].ColorText==Color.Black) {
-						e.Graphics.DrawString(gridTimeCard.ListGridRows[linesPrinted].Cells[i].Text,font,solidBrush
+					if(gridTimeCard.ListGridRows[_linesPrinted].Cells[i].ColorText==Color.Empty || gridTimeCard.ListGridRows[_linesPrinted].Cells[i].ColorText==Color.Black) {
+						e.Graphics.DrawString(gridTimeCard.ListGridRows[_linesPrinted].Cells[i].Text,font,solidBrush
 							,new RectangleF(colPos[i]+2,yPos,colPos[i+1]-colPos[i]-5,font.GetHeight(e.Graphics)));
 					}
 					else { //The only other color currently supported is red.
-						e.Graphics.DrawString(gridTimeCard.ListGridRows[linesPrinted].Cells[i].Text,font,Brushes.Red
+						e.Graphics.DrawString(gridTimeCard.ListGridRows[_linesPrinted].Cells[i].Text,font,Brushes.Red
 							,new RectangleF(colPos[i]+2,yPos,colPos[i+1]-colPos[i]-5,font.GetHeight(e.Graphics)));
 					}
 				}
@@ -709,7 +757,7 @@ namespace OpenPmsDental {
 				for(int i=0;i<colPos.Length;i++) {
 					e.Graphics.DrawLine(Pens.Gray,colPos[i],yPos+16,colPos[i],yPos);
 				}
-				linesPrinted++;
+				_linesPrinted++;
 				yPos+=16;
 				e.Graphics.DrawLine(new Pen(Color.Gray),colPos[0],yPos,colPos[colPos.Length-1],yPos);
 			}
@@ -726,8 +774,13 @@ namespace OpenPmsDental {
 			g.DrawString(Lan.g(this,"PTO Time")+": "+_ptoTime+" ("+_ptoTime2+")",fontHeader,solidBrush,xPos,yPos);
 			yPos+=16;
 			g.DrawString(Lan.g(this,"Protected Leave")+": "+_unpaidProtectedLeaveTime+" ("+_unpaidProtectedLeaveTime2+")",fontHeader,solidBrush,xPos,yPos);
+			if(_linesPrinted<gridTimeCard.ListGridRows.Count) {
+				e.HasMorePages=true;//the same card goes on
+				return;
+			}
+			_linesPrinted=0;
 			_pagesPrinted++;
-			if(pagesToPrint==_pagesPrinted) {
+			if(employeesToPrint==_pagesPrinted) {
 				_pagesPrinted=0;
 				e.HasMorePages=false;
 			}
@@ -740,6 +793,9 @@ namespace OpenPmsDental {
 			if(_idxPayPeriodSelected==0){
 				return;
 			}
+			if(!TryReadTable(_idxPayPeriodSelected-1)) {
+				return;
+			}
 			_idxPayPeriodSelected--;
 			FillPayPeriod();
 			FillMain();
@@ -747,6 +803,9 @@ namespace OpenPmsDental {
 
 		private void butRight_Click(object sender,EventArgs e) {
 			if(_idxPayPeriodSelected==_listPayPeriods.Count-1) {
+				return;
+			}
+			if(!TryReadTable(_idxPayPeriodSelected+1)) {
 				return;
 			}
 			_idxPayPeriodSelected++;
@@ -791,7 +850,7 @@ namespace OpenPmsDental {
 			for(int i=0;i<gridMain.SelectedIndices.Length;i++) {
 				listIndicesSelected.Add(gridMain.SelectedIndices[i]);
 			}
-			FillMain();
+			RefreshMain();
 			for(int i=0;i<listIndicesSelected.Count;i++) {
 				gridMain.SetSelected(listIndicesSelected[i],true);
 			}
@@ -849,7 +908,7 @@ namespace OpenPmsDental {
 			for(int i=0;i<gridMain.SelectedIndices.Length;i++){
 				listIndicesSelected.Add(gridMain.SelectedIndices[i]);
 			}
-			FillMain();
+			RefreshMain();
 			for(int i=0;i<listIndicesSelected.Count;i++) {
 				gridMain.SetSelected(listIndicesSelected[i],true);
 			}
@@ -887,7 +946,7 @@ namespace OpenPmsDental {
 			for(int i=0;i<gridMain.SelectedIndices.Length;i++) {
 				listIndicesSelected.Add(gridMain.SelectedIndices[i]);
 			}
-			FillMain();
+			RefreshMain();
 			for(int i=0;i<listIndicesSelected.Count;i++) {
 				gridMain.SetSelected(listIndicesSelected[i],true);
 			}
@@ -917,7 +976,7 @@ namespace OpenPmsDental {
 			for(int i=0;i<gridMain.SelectedIndices.Length;i++) {
 				listIndicesSelected.Add(gridMain.SelectedIndices[i]);
 			}
-			FillMain();
+			RefreshMain();
 			for(int i=0;i<listIndicesSelected.Count;i++) {
 				gridMain.SetSelected(listIndicesSelected[i],true);
 			}
@@ -983,7 +1042,7 @@ namespace OpenPmsDental {
 		}
 
 		private void comboClinic_SelectionChangeCommitted(object sender,EventArgs e) {
-			FillMain();
+			RefreshMain();
 		}
 
 		///<summary>Exports MainTable (a data table) not the actual OD Grid. This allows for EmployeeNum and ADPNum without having to perform any lookups.</summary>

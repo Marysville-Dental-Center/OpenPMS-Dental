@@ -46,7 +46,10 @@ namespace OpenPmsDental {
 			textEnd.Text=ReconcileCur.EndingBal.ToStringNetFx("n");
 			textTarget.Text=(ReconcileCur.EndingBal-ReconcileCur.StartingBal).ToStringNetFx("n");
 			bool doIncludeUncleared=!ReconcileCur.IsLocked;
-			_listJournalEntries=JournalEntries.GetForReconcile(ReconcileCur.AccountNum,doIncludeUncleared,ReconcileCur.ReconcileNum);
+			if(!TaskSideWindows.TryRead(this,() => _listJournalEntries=JournalEntries.GetForReconcile(ReconcileCur.AccountNum,doIncludeUncleared,ReconcileCur.ReconcileNum))) {
+				DialogResult=DialogResult.Cancel;
+				return;
+			}
 			_reconcileOld=IsNew ? null : ReconcileCur.Copy();
 			_listJournalEntryNumsOld=_listJournalEntries.FindAll(x => x.ReconcileNum!=0).ConvertAll(x => x.JournalEntryNum);
 			if(checkLocked.Checked) {
@@ -177,6 +180,12 @@ namespace OpenPmsDental {
 				textEnd.Enabled=false;
 			} 
 			else {
+				if(AccountingCalls.IsOn() && _listJournalEntriesHidden==null//it was opened locked
+					&& !TaskSideWindows.TryRead(this,() => _listJournalEntriesHidden=JournalEntries.GetForReconcile(ReconcileCur.AccountNum,includeUncleared:true,ReconcileCur.ReconcileNum).FindAll(x => x.ReconcileNum==0)))
+				{
+					checkLocked.Checked=true;
+					return;
+				}
 				textStart.Enabled=true;
 				textEnd.Enabled=true;
 			}
@@ -208,10 +217,7 @@ namespace OpenPmsDental {
 				FillGrid();
 				return;
 			}
-			if(_listJournalEntriesHidden==null) {//it was opened locked
-				_listJournalEntriesHidden=JournalEntries.GetForReconcile(ReconcileCur.AccountNum,includeUncleared:true,ReconcileCur.ReconcileNum).FindAll(x => x.ReconcileNum==0);
-			}
-			_listJournalEntries=_listJournalEntries.Concat(_listJournalEntriesHidden).OrderBy(x => x.DateDisplayed).ToList();
+			_listJournalEntries=_listJournalEntries.Concat(_listJournalEntriesHidden).OrderBy(x => x.DateDisplayed).ThenBy(x => x.JournalEntryNum).ToList();
 			_listJournalEntriesHidden=null;
 			FillGrid();
 		}
@@ -220,7 +226,9 @@ namespace OpenPmsDental {
 		///off, since the sum may be another.</summary>
 		private void RefreshEntries() {
 			List<long> listJournalEntryNumsTicked=_listJournalEntries.FindAll(x => x.ReconcileNum!=0).ConvertAll(x => x.JournalEntryNum);
-			_listJournalEntries=JournalEntries.GetForReconcile(ReconcileCur.AccountNum,includeUncleared:true,ReconcileCur.ReconcileNum);
+			if(!TaskSideWindows.TryRead(this,() => _listJournalEntries=JournalEntries.GetForReconcile(ReconcileCur.AccountNum,includeUncleared:true,ReconcileCur.ReconcileNum))) {
+				return;
+			}
 			for(int i=0;i<_listJournalEntries.Count;i++) {
 				_listJournalEntries[i].ReconcileNum=listJournalEntryNumsTicked.Contains(_listJournalEntries[i].JournalEntryNum) ? ReconcileCur.ReconcileNum : 0;
 			}
@@ -247,7 +255,10 @@ namespace OpenPmsDental {
 				MsgBox.Show(this, "Reconcile is locked. Unlock first to delete.");
 				return;
 			}
-			List<JournalEntry> listJournalEntries=JournalEntries.GetForReconcile(ReconcileCur.AccountNum,includeUncleared:false,ReconcileCur.ReconcileNum);
+			List<JournalEntry> listJournalEntries=null;
+			if(!TaskSideWindows.TryRead(this,() => listJournalEntries=JournalEntries.GetForReconcile(ReconcileCur.AccountNum,includeUncleared:false,ReconcileCur.ReconcileNum))) {
+				return;
+			}
 			if(listJournalEntries.Count>0) {
 				if(MessageBox.Show(this,"This entire Reconcile will be deleted.  Are you sure you want to delete?","Reconcile Delete Warning",MessageBoxButtons.OKCancel)==DialogResult.Cancel) {
 					return;

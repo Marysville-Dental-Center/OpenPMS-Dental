@@ -46,6 +46,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod());
 			}
+			if(SupplyReads.IsOn()) {//RD-7: the OpenPMS API's database has them
+				return true;
+			}
 			string key=DataConnectionBase.DataConnection.GetServerName()+"/"+DataConnectionBase.DataConnection.GetDatabaseName();
 			lock(_lockInstalled) {
 				if(_hashSetDatabasesInstalled.Contains(key)) {
@@ -846,15 +849,23 @@ namespace OpenPmsDentalBusiness {
 		///finish. Null when no count is open.</summary>
 		public static string GetOpenCountDescription() {
 			Meth.NoCheckMiddleTierRole();
-			SupplyCount supplyCount=SupplyCounts.GetOpen();
+			return SupplyReads.GetCountOpen(hasLines:false).Description;
+		}
+
+		internal static string GetCountDescription(SupplyCount supplyCount) {
 			if(supplyCount==null) {
 				return null;
 			}
-			long countLines=SupplyCountLines.GetCountForCount(supplyCount.SupplyCountNum);
+			return GetCountDescription(supplyCount,SupplyCountLines.GetCountForCount(supplyCount.SupplyCountNum),
+				supplyCount.CountStatus==SupplyCountStatus.Posting && SupplyCounts.IsPostingOlderThan(supplyCount.SupplyCountNum,MINUTES_POST_STALE));
+		}
+
+		///<summary>isPostStopped: it is Posting for so long that its post did not finish.</summary>
+		internal static string GetCountDescription(SupplyCount supplyCount,long countLines,bool isPostStopped) {
 			string text=Lans.g("InventoryTracking","Stock count open: started by")+" "+Userods.GetName(supplyCount.UserNum)+" "+Lans.g("InventoryTracking","on")+" "
 				+supplyCount.DateTimeEntry.ToShortDateString()+" "+supplyCount.DateTimeEntry.ToShortTimeString()+", "+countLines+" "+Lans.g("InventoryTracking","line(s).");
 			if(supplyCount.CountStatus==SupplyCountStatus.Posting) {
-				if(SupplyCounts.IsPostingOlderThan(supplyCount.SupplyCountNum,MINUTES_POST_STALE)) {
+				if(isPostStopped) {
 					text+=" "+Lans.g("InventoryTracking","Its post did not finish: resume it to post it again or to discard it.");
 				}
 				else {

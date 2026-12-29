@@ -253,8 +253,8 @@ namespace OpenPmsDentalBusiness.Api {
 				case ApiArea.Procedures://READS-CHART
 					arrayOperationIds=new[] { "getProcedureEditData","getProcedureGroupNote" };
 					break;
-				case ApiArea.SetupLists://READS-SETUP
-					arrayOperationIds=new[] { "listContacts","listCounties","listPharmClinics","listProcButtonQuicks","listQuestionDefs","listScheduledProcesses","getServerInfo",
+				case ApiArea.SetupLists://READS-SETUP; listEquipments RD-7
+					arrayOperationIds=new[] { "listEquipments","listContacts","listCounties","listPharmClinics","listProcButtonQuicks","listQuestionDefs","listScheduledProcesses","getServerInfo",
 						"listStudentRequirements","getRxDef","listRxDefs","getDefLink","listDefLinks","getHL7Msg","listHL7Msgs",
 						//Database Maintenance (MaintenanceChecks)
 						"listMaintenanceChecks","listMaintenanceRuns","cleanInvalidCharacters","cleanNotesWhiteSpace","clearOldTransactionTexts","listConversionIncomeTransfers",
@@ -266,15 +266,19 @@ namespace OpenPmsDentalBusiness.Api {
 				case ApiArea.Maintenance://READS-SETUP
 					arrayOperationIds=new[] { "getMaintBoard","getMaintItemWhole" };
 					break;
-				case ApiArea.TimeClock://READS-SETUP
-					arrayOperationIds=new[] { "listClockEvents" };
-					break;
-				case ApiArea.Supplies://READS-SETUP
-					arrayOperationIds=new[] { "getSupplier","listSuppliers","listSupplies","listSupplyProcCodes" };
-					break;
 				case ApiArea.Images://READS-IMAGES; the screenings READS-SCHOOL
 					arrayOperationIds=new[] { "getImagesModule","getDocumentView","getMountView","getImagesToChoose","getDocumentFile","getDocumentThumbnail","getMountThumbnail",
 						"saveDocumentThumbnail","saveMountThumbnail","listDocumentPairs","getScreenGroup","listScreenGroups","getScreen","listScreens","listScreenPats","getScreenGroupEdit" };
+					break;
+				case ApiArea.Accounting://RD-7
+					arrayOperationIds=new[] { "listAccountChoices","getAccountRegister","getNextCheckNumber","getTransactionEdit","getTransactionInvoice","listReconcilesShown","getReconcileEdit" };
+					break;
+				case ApiArea.TimeClock://RD-7
+					arrayOperationIds=new[] { "getClockEventTimecard","listTimeCardsManaged","listClockStates","listClockEvents" };
+					break;
+				case ApiArea.Supplies://RD-7
+					arrayOperationIds=new[] { "listSuppliesShown","listSupplies","getSupply","listSuppliers","getSupplier","listSuppliersShown","listSupplyOrders","getSupplyOrder","getSupplyOrderWhole","getSupplyOrderItem","listSupplyNeededs",
+						"listSupplyProcPendingsShown","listSupplyProcCodes","listSupplyLots","getSupplyStock","getSupplyCountOpen","getSupplyMaterials","listDispSuppliesShown" };
 					break;
 				default:
 					return Array.Empty<string>();

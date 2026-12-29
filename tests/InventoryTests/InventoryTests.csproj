@@ -19,6 +19,7 @@
     <ProjectReference Include="..\..\DataConnectionBase\xDataConnectionBase.csproj" />
     <ProjectReference Include="..\..\OpenPmsDentalBusiness\OpenPmsDentalBusiness.csproj" />
     <ProjectReference Include="..\..\UnitTestsCore\UnitTestsCore.csproj" />
+    <ProjectReference Include="..\..\WpfControlsOD\WpfControlsOD.csproj" />
     <!-- For the window tests: the inventory windows are built in memory and never shown. -->
     <ProjectReference Include="..\..\OpenPmsDental\OpenPmsDental.csproj" />
   </ItemGroup>

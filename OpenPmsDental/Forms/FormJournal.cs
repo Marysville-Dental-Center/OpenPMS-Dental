@@ -51,7 +51,10 @@ namespace OpenPmsDental{
 			//textDateFrom.Text="1/1/19";
 			gridMain.HScrollVisible=true;//The Payee and Notes columns make the grid wider than the window.
 			LayoutToolBar();
-			FillGrid();
+			if(!FillGrid()) {
+				DialogResult=DialogResult.Cancel;
+				return;
+			}
 			gridMain.ScrollToEnd();
 			_prevGridWidth=gridMain.Width;
 		}
@@ -101,10 +104,18 @@ namespace OpenPmsDental{
 
 		private delegate void ToolBarClick();
 
-		///<summary></summary>
-		private void FillGrid(bool isPrinting=false) {
+		///<summary>False when the OpenPMS API gave no answer: what is shown stays.</summary>
+		private bool FillGrid(bool isPrinting=false) {
 			if(!textDateFrom.IsValid() || !textDateTo.IsValid()) {
-				return;
+				return true;
+			}
+			DateTime dateFrom=PIn.Date(textDateFrom.Text);
+			DateTime dateTo=string.IsNullOrEmpty(textDateTo.Text)?DateTime.MaxValue:PIn.Date(textDateTo.Text);
+			if((!isPrinting//we don't refresh when printing
+				|| _listJournalEntries==null)
+				&& !TaskSideWindows.TryRead(this,() => _listJournalEntries=JournalEntries.GetForAccount(_account,dateFrom,dateTo)))
+			{
+				return false;
 			}
 			GridOD gridToFill=isPrinting?_gridMainPrint:gridMain;
 			gridToFill.BeginUpdate();
@@ -137,15 +148,8 @@ namespace OpenPmsDental{
 				col=new GridColumn(Lan.g("TableJournal","Notes"),150,HorizontalAlignment.Left);
 				gridToFill.Columns.Add(col);
 			}
-			DateTime dateFrom=PIn.Date(textDateFrom.Text);
-			DateTime dateTo=string.IsNullOrEmpty(textDateTo.Text)?DateTime.MaxValue:PIn.Date(textDateTo.Text);
 			double filterAmtFrom=textAmountFrom.IsValid()?PIn.Double(textAmountFrom.Text):0;
 			double filterAmtTo=textAmountTo.IsValid()?PIn.Double(textAmountTo.Text):0;
-			if(!isPrinting//we don't refresh when printing
-				|| _listJournalEntries==null) 
-			{
-				_listJournalEntries=JournalEntries.GetForAccount(_account,dateFrom,dateTo);
-			}
 			gridToFill.ListGridRows.Clear();
 			GridRow row;
 			decimal bal=0;
@@ -202,6 +206,7 @@ namespace OpenPmsDental{
 				gridToFill.ListGridRows.Add(row);
 			}
 			gridToFill.EndUpdate();
+			return true;
 		}
 
 		///<summary>The first line of an entry's notes, for the narrow Notes column. Marked with an ellipsis when there is more.</summary>
@@ -303,13 +308,16 @@ namespace OpenPmsDental{
 				MsgBox.Show(this,"Cannot edit auto entries.");
 				return;
 			}
-			Transaction transaction=Transactions.GetTrans(transactionNum);
-			if(transaction==null){
+			TransactionToEdit transactionToEdit=null;
+			if(!TaskSideWindows.TryRead(this,() => transactionToEdit=AccountingReads.GetTransaction(transactionNum))) {
+				return;
+			}
+			if(transactionToEdit==null){
 				MsgBox.Show(this,"Cannot edit this transaction since it was removed by another user.");
 				FillGrid();
 				return;
 			}
-			using FormTransactionEdit formTransactionEdit=new FormTransactionEdit(transaction,_account.AccountNum);
+			using FormTransactionEdit formTransactionEdit=new FormTransactionEdit(transactionToEdit.Transaction,_account.AccountNum,transactionToEdit);
 			formTransactionEdit.ShowDialog();
 			if(formTransactionEdit.DialogResult==DialogResult.Cancel) {
 				return;

@@ -1321,6 +1321,9 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - Accounting: a transaction needs at least two entries. A transaction with any entry on a locked reconcile cannot be deleted, and a payment linked to one cannot be moved to another account. A payment changed to 0.00 and back keeps its debit and
   its credit in their own entries.
 - Accounting: a transaction or reconcile needs a date; without one it was stored on 1/1/0001, where no journal shows it. An entry without an amount, or with a debit and a credit, is no longer saved among others.
+- Edit Transaction opens when the deposit or the payment it was made from no longer exists. The box is empty, and Detach removes it. It ended in an error.
+- Edit Entry opens when the entry's reconcile no longer exists. In Edit Transaction, Open says when the invoice was deleted. Both ended in an error.
+- The journal of an account and Edit Reconcile list the entries of one day in the order they were entered. The order, and with it the balance beside each, could change from one opening to the next.
 - The receivables graph computes the running month each time. Months that were stored too early by an earlier version are corrected once you use "refresh your AR reports" on that graph.
 
 ### Time cards and accounting: who may change what
@@ -1369,6 +1372,10 @@ An old database can hold an empty date in another form than Open PMS writes toda
   supply's next movement or by **Repair Stock from Ledger** (Supply Inventory, Inventory).
 - **Alerts of the OpenPMS API name a supply by its description**, not by a number. When a change of supplies stopped half way and nothing finished it, an alert says which supplies to count or what to enter; **Open** goes to Supply Inventory on the supply.
 - The Dispensary window of dental schools, which no menu opens at present, lists what was dispensed to the student who is clicked. It went by the number typed in the box above.
+- **Supply Orders:** an order that is not placed yet is printed as "pending". A date far in the future was printed.
+- Supply Orders: when somebody else deleted the item, its supply or the supplier meanwhile, the window says so, and the order can be printed. It ended in an error.
+- Supplies: when no supplier is chosen, the list is empty. It ended in an error.
+- **Manage Time Cards, Print All and Print Selected:** a time card with more rows than a page holds goes on to another page. The rows after the first page were left out.
 
 ### Chart and clinical
 

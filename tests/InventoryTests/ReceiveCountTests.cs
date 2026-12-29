@@ -140,8 +140,9 @@ namespace InventoryTests {
 			//adjustments into its snapshot, from the ledger rows that name it.
 			string source=System.IO.File.ReadAllText(InvDb.FindRepoFile(System.IO.Path.Combine("OpenPmsDental","Forms","FormSupplyCount.cs")));
 			Assert.IsFalse(source.Contains("QtyOnHand"),"FormSupplyCount reads no lot counter.");
-			StringAssert.Contains(source,"InventoryTracking.GetCountLines(supply.SupplyNum)");
-			Assert.AreEqual(1,source.Split(new[] { "InventoryTracking.GetQtyProgram(" },StringSplitOptions.None).Length-1,"A lot found by its number.");
+			StringAssert.Contains(source,"supplyCountToShow.GetRows(supply.SupplyNum)");//RD-7: InventoryTracking.GetCountLines, or the OpenPMS API's, which are the ledger's too
+			CollectionAssert.AreEqual(InventoryTracking.GetCountLines(supply.SupplyNum).Select(x => x.SupplyLotNum+" "+x.QtyProgram).ToList(),
+				OpenPmsDentalBusiness.Api.SuppliesArea.SupplyReads.GetCountOpen(hasLines:true,new[] { supply.SupplyNum }).GetRows(supply.SupplyNum).Select(x => x.SupplyLotNum+" "+x.QtyProgram).ToList());
 			string sourceBusiness=System.IO.File.ReadAllText(InvDb.FindRepoFile(System.IO.Path.Combine("OpenPmsDentalBusiness","Db Multi Table","InventoryTracking.cs")));
 			int indexReopen=sourceBusiness.IndexOf("private static void ReopenAfterFailedPost(");
 			int indexSave=sourceBusiness.IndexOf("public static SupplyCountLine SaveCountLine(");

@@ -13,7 +13,10 @@ using OpenPmsDentalBusiness.Softphone;
 namespace OpenPmsDental {
 	public partial class FormSupplierEdit:FormODBase {
 		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
+		///<summary>Password null: one is kept, and the OpenPMS API says it only when Show is pressed.</summary>
 		public Supplier SupplierCur;
+		///<summary>In place of a password that is not known here, so that one is seen to be kept.</summary>
+		private const string PASSWORD_KEPT="••••••••";
 
 		public FormSupplierEdit() {
 			InitializeComponent();
@@ -36,8 +39,17 @@ namespace OpenPmsDental {
 			textCustomerId.Text=SupplierCur.CustomerId;
 			textWebsite.Text=SupplierCur.Website;
 			textUserName.Text=SupplierCur.UserName;
-			textPassword.Text=SupplierCur.Password;
+			textPassword.Text=SupplierCur.Password??PASSWORD_KEPT;
+			textPassword.Enter+=(s,ea) => {
+				if(IsPasswordKept()) {
+					BeginInvoke((Action)textPassword.SelectAll);//what is typed is the whole new password, also after a click into the middle
+				}
+			};
 			textNote.Text=SupplierCur.Note;
+		}
+
+		private bool IsPasswordKept() {
+			return SupplierCur.Password==null && textPassword.Text==PASSWORD_KEPT;
 		}
 
 		///<summary>Shows the password, or hides it again. Hidden, Windows lets nobody copy it, so a copy is a look too.</summary>
@@ -52,7 +64,11 @@ namespace OpenPmsDental {
 					if(!SetupListsL.TrySave(() => password=Suppliers.ShowPassword(SupplierCur.SupplierNum,SupplierCur.Password))) {
 						return;
 					}
-					if(password!="" && textPassword.Text==SupplierCur.Password) {//else it was typed over
+					if(IsPasswordKept()) {
+						SupplierCur.Password=password;
+						textPassword.Text=password;
+					}
+					else if(password!="" && textPassword.Text==SupplierCur.Password) {//else it was typed over
 						textPassword.Text=password;
 					}
 				}
@@ -93,6 +109,10 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Please enter a name.");
 				return;
 			}
+			if(SupplierCur.Password==null && !IsPasswordKept() && textPassword.Text.Contains(PASSWORD_KEPT[0])) {//a part of the dots was changed, not the password
+				MsgBox.Show(this,"Please enter the whole password.");
+				return;
+			}
 			Supplier supplierOld=new Supplier { SupplierNum=SupplierCur.SupplierNum,Name=SupplierCur.Name,Phone=SupplierCur.Phone,CustomerId=SupplierCur.CustomerId,
 				Website=SupplierCur.Website,UserName=SupplierCur.UserName,Password=SupplierCur.Password,Note=SupplierCur.Note };
 			SupplierCur.Name=textName.Text;
@@ -100,7 +120,7 @@ namespace OpenPmsDental {
 			SupplierCur.CustomerId=textCustomerId.Text;
 			SupplierCur.Website=textWebsite.Text;
 			SupplierCur.UserName=textUserName.Text;
-			SupplierCur.Password=textPassword.Text;
+			SupplierCur.Password=IsPasswordKept() ? null : textPassword.Text;
 			SupplierCur.Note=textNote.Text;
 			if(SupplyCalls.IsOn()) {//MA-ROUTE-ACCT
 				if(SetupListsL.TrySave(() => SupplySaves.SaveSupplier(SupplierCur,SupplierCur.IsNew ? null : supplierOld),SupplierCur,supplierOld)) {

@@ -401,7 +401,7 @@ namespace ApiTrialTests.Actions {
 
 		private static void EditSupplier(TrialContext trialContext,Action<Form> action) {
 			trialContext.Windows[nameof(FormSupplierEdit)]=action;
-			using FormSupplierEdit formSupplierEdit=new FormSupplierEdit { SupplierCur=Suppliers.GetAll().Single(x => x.SupplierNum==trialContext.Keys["supplier"]) };
+			using FormSupplierEdit formSupplierEdit=new FormSupplierEdit { SupplierCur=Suppliers.GetOneWithSignIn(trialContext.Keys["supplier"]) };
 			trialContext.Say("Closed with",formSupplierEdit.ShowDialog());
 		}
 

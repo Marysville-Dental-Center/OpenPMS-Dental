@@ -124,7 +124,7 @@ namespace OpenPmsDentalBusiness.Api.SuppliesArea {
 			return ex.Message.Contains(" on an order",StringComparison.Ordinal);
 		}
 
-		///<summary>A supplier with the sign-in to its website, which is sent only when it changed and is in no answer. supplierOld: null for a new one.</summary>
+		///<summary>A supplier with the sign-in to its website, which is sent only when it changed and is in no answer. supplierOld: null for a new one. Password null in both: one is kept, and stays.</summary>
 		public static void SaveSupplier(Supplier supplier,Supplier? supplierOld) {
 			ApiRowTable apiRowTable=ApiRowTables.Get<Supplier>();
 			bool isNew=supplierOld==null;
@@ -132,7 +132,7 @@ namespace OpenPmsDentalBusiness.Api.SuppliesArea {
 			if((supplier.UserName??"")!=(supplierOld?.UserName??"")) {
 				jsonObjectBody["UserName"]=supplier.UserName??"";
 			}
-			if((supplier.Password??"")!=(supplierOld?.Password??"")) {
+			if(supplier.Password!=(isNew ? "" : supplierOld!.Password) && !(isNew && supplier.Password==null)) {
 				jsonObjectBody["Password"]=supplier.Password??"";
 			}
 			if(jsonObjectBody.Count==0) {

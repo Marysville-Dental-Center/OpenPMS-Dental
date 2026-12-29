@@ -30,11 +30,16 @@ namespace OpenPmsDental{
 		}
 
 		private void FormReconciles_Load(object sender, System.EventArgs e) {
-			FillGrid();
+			if(!FillGrid()) {
+				DialogResult=DialogResult.Cancel;
+			}
 		}
 
-		private void FillGrid(){
-			_listReconciles=Reconciles.GetList(_accountNum);
+		///<summary>False when the OpenPMS API gave no answer: what is shown stays.</summary>
+		private bool FillGrid(){
+			if(!TaskSideWindows.TryRead(this,() => _listReconciles=Reconciles.GetList(_accountNum))) {
+				return false;
+			}
 			grid.BeginUpdate();
 			grid.Columns.Clear();
 			GridColumn col=new GridColumn(Lan.g("TableReconciles","Date"),80);
@@ -51,6 +56,7 @@ namespace OpenPmsDental{
 			}
 			grid.EndUpdate();
 			grid.ScrollToEnd();
+			return true;
 		}
 
 		private void grid_CellDoubleClick(object sender, OpenPmsDental.UI.ODGridClickEventArgs e) {

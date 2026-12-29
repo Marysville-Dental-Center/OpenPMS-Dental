@@ -7,6 +7,7 @@ using System.Windows.Forms;
 using OpenPmsDental.Bridges;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.AccountingArea;
 using CodeBase;
 
 namespace OpenPmsDental{
@@ -34,12 +35,18 @@ namespace OpenPmsDental{
 				FillGridQB();
 				gridMain.SelectionMode=GridSelectionMode.MultiExtended;
 			}
-			else {
-				FillGrid();
+			else if(!FillGrid()) {
+				DialogResult=DialogResult.Cancel;
 			}
 		}
 
-		private void FillGrid(){
+		///<summary>False when the OpenPMS API gave no answer: what is shown stays.</summary>
+		private bool FillGrid(){
+			List<AccountToPick> listAccountsToPick=null;
+			if(!TaskSideWindows.TryRead(this,() => listAccountsToPick=AccountingReads.GetAccountsToPick(checkInactive.Checked))) {
+				return false;
+			}
+			List<Account> listAccounts=listAccountsToPick.ConvertAll(x => x.Account);
 			gridMain.BeginUpdate();
 			gridMain.Columns.Clear();
 			GridColumn col=new GridColumn(Lan.g("TableChartOfAccounts","Type"),70);
@@ -54,20 +61,11 @@ namespace OpenPmsDental{
 			gridMain.Columns.Add(col);
 			gridMain.ListGridRows.Clear();
 			GridRow row;
-			List<Account> listAccounts=Accounts.GetDeepCopy(false);
-			if(!checkInactive.Checked) { 
-				listAccounts=listAccounts.FindAll(x=>!x.Inactive);
-			}
 			for(int i=0;i<listAccounts.Count;i++){
 				row=new GridRow();
 				row.Cells.Add(Lan.g("enumAccountType",listAccounts[i].AcctType.ToString()));
 				row.Cells.Add(listAccounts[i].Description);
-				if(listAccounts[i].AcctType==AccountType.Asset){
-					row.Cells.Add(Accounts.GetBalance(listAccounts[i].AccountNum,listAccounts[i].AcctType).ToStringNetFx("n"));
-				}
-				else{
-					row.Cells.Add("");
-				}
+				row.Cells.Add(listAccountsToPick[i].Balance?.ToStringNetFx("n")??"");
 				row.Cells.Add(listAccounts[i].BankNumber);
 				if(listAccounts[i].Inactive){
 					row.Cells.Add("X");
@@ -84,6 +82,7 @@ namespace OpenPmsDental{
 				gridMain.ListGridRows.Add(row);
 			}
 			gridMain.EndUpdate();
+			return true;
 		}
 
 		private void FillGridQB(){

@@ -25,6 +25,9 @@ namespace OpenPmsDental {
 
 		private void FormEquipment_Load(object sender,EventArgs e) {
 			FillGrid();
+			if(_listEquipments==null) {
+				DialogResult=DialogResult.Cancel;
+			}
 		}
 
 		private void radioPurchased_Click(object sender,EventArgs e) {
@@ -78,7 +81,9 @@ namespace OpenPmsDental {
 			if(radioSold.Checked){
 				equipmentDisplayMode=EnumEquipmentDisplayMode.Sold;
 			}
-			_listEquipments=Equipments.GetList(dateFrom,dateTo,equipmentDisplayMode,textSnDesc.Text);
+			if(!TaskSideWindows.TryRead(this,() => _listEquipments=Equipments.GetList(dateFrom,dateTo,equipmentDisplayMode,textSnDesc.Text))) {
+				return;//what is shown stays
+			}
 			gridMain.BeginUpdate();
 			if(radioPurchased.Checked) {
 				gridMain.HScrollVisible=true;
@@ -137,7 +142,9 @@ namespace OpenPmsDental {
 
 		private void butAdd_Click(object sender,EventArgs e) {
 			Equipment equipment=new Equipment();
-			equipment.SerialNumber=Equipments.GenerateSerialNum();
+			if(!TaskSideWindows.TryRead(this,() => equipment.SerialNumber=Equipments.GenerateSerialNum())) {
+				return;
+			}
 			equipment.DateEntry=DateTime.Today;
 			equipment.DatePurchased=DateTime.Today;
 			using FormEquipmentEdit formEquipmentEdit=new FormEquipmentEdit();

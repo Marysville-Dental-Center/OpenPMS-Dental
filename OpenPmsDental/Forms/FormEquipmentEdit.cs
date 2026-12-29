@@ -74,7 +74,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butGenerate_Click(object sender,EventArgs e) {
-			EquipmentCur.SerialNumber=Equipments.GenerateSerialNum();
+			if(!TaskSideWindows.TryRead(this,() => EquipmentCur.SerialNumber=Equipments.GenerateSerialNum())) {
+				return;
+			}
 			textSerialNumber.Text=EquipmentCur.SerialNumber;
 		}
 
@@ -112,7 +114,11 @@ namespace OpenPmsDental {
 			EquipmentCur.MarketValue=PIn.Double(textMarketValue.Text);
 			EquipmentCur.Location=textLocation.Text;
 			EquipmentCur.Status=textStatus.Text;
-			if(!string.IsNullOrEmpty(textSerialNumber.Text) && Equipments.HasExisting(EquipmentCur)) {
+			bool isExisting=false;
+			if(!string.IsNullOrEmpty(textSerialNumber.Text) && !TaskSideWindows.TryRead(this,() => isExisting=Equipments.HasExisting(EquipmentCur))) {
+				return;
+			}
+			if(isExisting) {
 				MsgBox.Show(this,"Serial number already in use.  Please enter another.");
 				return;
 			}

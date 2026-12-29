@@ -14,6 +14,8 @@ namespace OpenPmsDental {
 		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		public Supply SupplyCur;
 		public List<Supplier> ListSuppliers;
+		///<summary>RD-7: as they came with the list that opened the window. Null: they are read here.</summary>
+		public SupplySetting SupplySettingLoaded;
 		///<summary>Inventory tracking settings of the supply (the defaults when it has no row).</summary>
 		private SupplySetting _supplySetting;
 		//private bool isHiddenInitialVal;
@@ -54,7 +56,7 @@ namespace OpenPmsDental {
 			checkIsHidden.Checked=SupplyCur.IsHidden;
 			//Inventory tracking (docs/specs/inventory-tracking.md).
 			textBarcode.Text=SupplyCur.BarCodeOrID;
-			_supplySetting=SupplyCur.IsNew ? SupplySettings.CreateDefault(0) : SupplySettings.GetForSupply(SupplyCur.SupplyNum);
+			_supplySetting=SupplyCur.IsNew ? SupplySettings.CreateDefault(0) : SupplySettingLoaded??SupplySettings.GetForSupply(SupplyCur.SupplyNum);
 			if(_supplySetting.ReorderLevel!=0) {
 				textReorderLevel.Text=InventoryTracking.FormatQty(_supplySetting.ReorderLevel);
 			}
@@ -80,7 +82,8 @@ namespace OpenPmsDental {
 			using FormSupplyStock formSupplyStock=new FormSupplyStock();
 			formSupplyStock.SupplyNum=SupplyCur.SupplyNum;
 			formSupplyStock.ShowDialog();
-			Supply supplyDb=Supplies.GetSupply(SupplyCur.SupplyNum);
+			Supply supplyDb=null;
+			TaskSideWindows.TryRead(this,() => supplyDb=Supplies.GetSupply(SupplyCur.SupplyNum));
 			if(supplyDb!=null) {
 				SupplyCur.LevelOnHand=supplyDb.LevelOnHand;
 				textOnHand.Text=supplyDb.LevelOnHand==0 ? "" : InventoryTracking.FormatQty(supplyDb.LevelOnHand);

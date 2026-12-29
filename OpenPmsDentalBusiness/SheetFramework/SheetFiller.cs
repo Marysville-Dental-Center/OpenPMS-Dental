@@ -118,7 +118,7 @@ namespace OpenPmsDentalBusiness {
 				case SheetTypeEnum.Check:
 					long transactionNum=(long)GetParamByName(sheet,CheckSheets.PARAM_TRANSACTION_NUM).ParamValue;
 					Account accountCheck=Accounts.GetAccount((long)GetParamByName(sheet,CheckSheets.PARAM_ACCOUNT_NUM).ParamValue);
-					FillFieldsForCheck(sheet,accountCheck,JournalEntries.GetForTrans(transactionNum));
+					FillFieldsForCheck(sheet,accountCheck,Api.AccountingArea.AccountingReads.GetEntries(transactionNum));
 					break;
 				case SheetTypeEnum.Statement:
 					patient=(patient==null || patient.PatNum!=sheet.PatNum ? Patients.GetPat(sheet.PatNum) : patient);

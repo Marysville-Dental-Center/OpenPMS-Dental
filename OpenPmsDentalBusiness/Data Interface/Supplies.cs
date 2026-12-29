@@ -17,6 +17,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Supply>>(MethodBase.GetCurrentMethod(),listSupplierNums,showHidden,textFind,listCategories);
 			}
+			if(listSupplierNums!=null && listSupplierNums.Count==0) {
+				return new List<Supply>();//none is chosen
+			}
 			string command="SELECT supply.* "
 				+"FROM supply,definition "
 				+"WHERE definition.DefNum=supply.Category ";
@@ -44,6 +47,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<Supply>(MethodBase.GetCurrentMethod(),supplyNum);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Supplies)) {//RD-7
+				return Api.Rows.ApiRows.Get<Supply>(supplyNum);
+			}
 			return Crud.SupplyCrud.SelectOne(supplyNum);
 		}
 
@@ -70,6 +76,9 @@ namespace OpenPmsDentalBusiness{
 			code=(code??"").Trim();
 			if(code=="") {
 				return new List<Supply>();
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Supplies)) {//RD-7
+				return code.Length>SupplyReads.TEXT_LENGTH_MAX ? new List<Supply>() : Api.Rows.ApiRows.List(new SupplyScanFilter(code));//no supply has a longer one
 			}
 			List<Supply> listSupplies=Crud.SupplyCrud.SelectMany("SELECT * FROM supply WHERE TRIM(BarCodeOrID)='"+POut.String(code)+"' "
 				+"ORDER BY IsHidden,SupplyNum");

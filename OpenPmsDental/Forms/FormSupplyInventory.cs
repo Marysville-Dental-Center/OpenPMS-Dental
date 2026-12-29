@@ -8,6 +8,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
 using OpenPmsDental.UI;
 using CodeBase;
 
@@ -96,6 +97,11 @@ namespace OpenPmsDental {
 					description=InventoryTracking.GetOpenCountDescription();
 				}
 			}
+			catch(ApiException) {//RD-7: the button opens the window, which asks again
+				labelStockCount.Text=Lan.g(this,"The stock count could not be read.");
+				butStockCount.Text=Lan.g(this,"Stock Count");
+				return;
+			}
 			catch(Exception ex) {
 				ex.DoNothing();//A database without the count tables: the window works as before.
 			}
@@ -140,7 +146,9 @@ namespace OpenPmsDental {
 		#endregion Inventory tracking
 
 		private void FillGridNeeded(){
-			_listSupplyNeededs=SupplyNeededs.CreateObjects();
+			if(!TaskSideWindows.TryRead(this,() => _listSupplyNeededs=SupplyNeededs.CreateObjects())) {
+				_listSupplyNeededs??=new List<SupplyNeeded>();//the window's other parts work
+			}
 			gridMain.BeginUpdate();
 			gridMain.Columns.Clear();
 			GridColumn col=new GridColumn(Lan.g(this,"Date Added"),80);

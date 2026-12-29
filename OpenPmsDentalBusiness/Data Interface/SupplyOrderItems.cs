@@ -15,12 +15,15 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetTable(MethodBase.GetCurrentMethod(),orderNum);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Supplies)) {//RD-7
+				return SupplyReads.GetTableOrderItems(orderNum);
+			}
 			string command="SELECT CatalogNumber,Descript,Qty,supplyorderitem.Price,SupplyOrderItemNum,supplyorderitem.SupplyNum,supplyorderitem.DateReceived "
 				+"FROM supplyorderitem,definition,supply "
 				+"WHERE definition.DefNum=supply.Category "
 				+"AND supply.SupplyNum=supplyorderitem.SupplyNum "
 				+"AND supplyorderitem.SupplyOrderNum="+POut.Long(orderNum)+" "
-				+"ORDER BY definition.ItemOrder,supply.ItemOrder";
+				+"ORDER BY definition.ItemOrder,supply.Category,supply.ItemOrder,supplyorderitem.SupplyOrderItemNum";
 			return Db.GetTable(command);
 		}
 
@@ -29,13 +32,19 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<SupplyOrderItem>>(MethodBase.GetCurrentMethod(),orderNum);
 			}
-			string command="SELECT * FROM supplyorderitem WHERE SupplyOrderNum="+POut.Long(orderNum);
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Supplies)) {//RD-7
+				return SupplyReads.GetOrderLines(orderNum).ConvertAll(x => x.Item);
+			}
+			string command="SELECT * FROM supplyorderitem WHERE SupplyOrderNum="+POut.Long(orderNum)+" ORDER BY SupplyOrderItemNum";
 			return Crud.SupplyOrderItemCrud.SelectMany(command);
 		}
 
 		public static SupplyOrderItem SelectOne(long supplyOrderItemNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<SupplyOrderItem>(MethodBase.GetCurrentMethod(),supplyOrderItemNum);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Supplies)) {//RD-7
+				return Api.Rows.ApiRows.Get<SupplyOrderItem>(supplyOrderItemNum);
 			}
 			string command="SELECT * FROM supplyorderitem WHERE SupplyOrderItemNum="+POut.Long(supplyOrderItemNum);
 			return Crud.SupplyOrderItemCrud.SelectOne(command);

@@ -20,6 +20,8 @@ namespace OpenPmsDental{
 		private Account _accountOfOrigin;
 		///<summary>When in simple mode, this is the 'other' account, not the one of origin.  It can be null.</summary>
 		private Account _accountPicked;
+		///<summary>RD-7: what is stored of the transaction, with what belongs to it. Null for a new one, and until Load when the caller has not read it.</summary>
+		private TransactionToEdit _transactionToEdit;
 		///<summary>MA-ROUTE-ACCT: the transaction as it was loaded, null for a new one; and what Save does with the document, which is held here until then.</summary>
 		private Transaction _transactionOld;
 		private InvoiceChange _invoiceChange;
@@ -28,8 +30,8 @@ namespace OpenPmsDental{
 		///<summary>Just used for security.</summary>
 		public bool IsNew;
 
-		///<summary></summary>
-		public FormTransactionEdit(Transaction transaction,long accountNum){
+		///<summary>transactionToEdit: when the caller has just read it (AccountingReads.GetTransaction); else the window reads it.</summary>
+		public FormTransactionEdit(Transaction transaction,long accountNum,TransactionToEdit transactionToEdit=null){
 			InitializeComponent();
 			InitializeLayoutManager();
 			_textLimits.Set<JournalEntry>(textMemo,nameof(JournalEntry.Memo));
@@ -38,13 +40,24 @@ namespace OpenPmsDental{
 			_textLimits.Set<JournalEntry>(textNotes,nameof(JournalEntry.Notes));
 			Lan.F(this);
 			_transaction=transaction;
+			_transactionToEdit=transactionToEdit;
 			_accountOfOrigin=Accounts.GetAccount(accountNum);
 			//AccountNumOrigin=accountNumOrigin;
 		}
 
 		private void FormTransactionEdit_Load(object sender,EventArgs e) {
-			bool isNewNotStored=IsNew && AccountingCalls.IsOn();//MA-ROUTE-ACCT: it has no number yet, and so no entries to read
-			_listJournalEntries=isNewNotStored ? new List<JournalEntry>() : JournalEntries.GetForTrans(_transaction.TransactionNum);//Count might be 0
+			if(!IsNew && _transactionToEdit==null) {
+				if(!TaskSideWindows.TryRead(this,() => _transactionToEdit=AccountingReads.GetTransaction(_transaction.TransactionNum))) {
+					DialogResult=DialogResult.Cancel;
+					return;
+				}
+				if(_transactionToEdit==null) {
+					TaskSideWindows.Tell(this,"Cannot edit this transaction since it was removed by another user.");
+					DialogResult=DialogResult.Cancel;
+					return;
+				}
+			}
+			_listJournalEntries=_transactionToEdit?.ListJournalEntries??new List<JournalEntry>();//a new one has none yet
 			_transactionOld=IsNew ? null : _transaction.Copy();
 			if(IsNew) {
 				if(!Security.IsAuthorized(EnumPermType.AccountingCreate,DateTime.Today)) {
@@ -89,7 +102,7 @@ namespace OpenPmsDental{
 			else if(JournalEntries.AttachedToReconcile(_listJournalEntries)){
 				labelReconcileDate.Visible=true;
 				textReconcileDate.Visible=true;
-				DateTime dateReconcile=JournalEntries.GetReconcileDate(_listJournalEntries);
+				DateTime dateReconcile=_transactionToEdit.DateReconcile;
 				textReconcileDate.Text=dateReconcile.Year<1880 ? "" : dateReconcile.ToShortDateString();
 				checkSimple.Checked=false;
 				checkSimple.Visible=false;//don't allow user to switch back to simple view
@@ -113,8 +126,8 @@ namespace OpenPmsDental{
 				butAttachDep.Text=Lan.g(this,"Attach");
 			}
 			else{
-				Deposit deposit=Deposits.GetOne(_transaction.DepositNum);
-				textSourceDeposit.Text=deposit.DateDeposit.ToShortDateString()
+				Deposit deposit=_transactionToEdit?.Deposit;//null: it was deleted, and can still be detached
+				textSourceDeposit.Text=deposit==null ? "" : deposit.DateDeposit.ToShortDateString()
 					+"  "+deposit.Amount.ToStringNetFx("c");
 				butAttachDep.Text=Lan.g(this,"Detach");
 			}
@@ -123,8 +136,8 @@ namespace OpenPmsDental{
 				butAttachPay.Visible=false;
 			}
 			else {
-				Payment payment=Payments.GetPayment(_transaction.PayNum);
-				textSourcePay.Text=Patients.GetPat(payment.PatNum).GetNameFL()+" "
+				Payment payment=_transactionToEdit?.Payment;//the same
+				textSourcePay.Text=payment==null ? "" : _transactionToEdit.PatientName+" "
 					+payment.PayDate.ToShortDateString()+" "+payment.PayAmt.ToStringNetFx("c");
 				butAttachPay.Text=Lan.g(this,"Detach");
 			}
@@ -133,7 +146,7 @@ namespace OpenPmsDental{
 				return;
 			}
 			butAttachInvoice.Text=Lan.g(this,"Detach");
-			textSourceInvoice.Text=TransactionInvoices.GetName(_transaction.TransactionInvoiceNum);
+			textSourceInvoice.Text=_transactionToEdit?.InvoiceFileName??"";
 			butOpenInvoice.Enabled=true;
 		}
 
@@ -353,7 +366,9 @@ namespace OpenPmsDental{
 				return;
 			}
 			//Entries of this transaction are not counted, so re-numbering the newest check does not skip a number.
-			textCheckNumber.Text=JournalEntries.GetNextCheckNumber(_accountOfOrigin.AccountNum,IsNew ? 0 : _transaction.TransactionNum);
+			if(!TaskSideWindows.TryRead(this,() => textCheckNumber.Text=JournalEntries.GetNextCheckNumber(_accountOfOrigin.AccountNum,IsNew ? 0 : _transaction.TransactionNum))) {
+				return;
+			}
 			textCheckNumber.Focus();
 			textCheckNumber.SelectAll();//so the user can type over it
 		}
@@ -529,7 +544,14 @@ namespace OpenPmsDental{
 		}
 
 		private void butOpenInvoice_Click(object sender,EventArgs e) {
-			TransactionInvoice transactionInvoice=_transactionInvoiceNew??TransactionInvoices.GetOne(_transaction.TransactionInvoiceNum);
+			TransactionInvoice transactionInvoice=_transactionInvoiceNew;
+			if(transactionInvoice==null && !TaskSideWindows.TryRead(this,() => transactionInvoice=TransactionInvoices.GetOne(_transaction.TransactionInvoiceNum))) {
+				return;
+			}
+			if(transactionInvoice==null) {
+				TaskSideWindows.Tell(this,"This invoice was deleted by another user.");
+				return;
+			}
 			if(String.IsNullOrEmpty(transactionInvoice.FilePath)) {//FilePath is empty when Invoice contains base64 data.
 				if(!PathInside.IsFileName(transactionInvoice.FileName)) {
 					MessageBox.Show(this,StoredFiles.TextNotUsed);
@@ -728,7 +750,13 @@ namespace OpenPmsDental{
 					return;
 				}
 			}
-			List<JournalEntry> listJournalEntriesSaved=JournalEntries.GetForTrans(_transaction.TransactionNum);
+			List<JournalEntry> listJournalEntriesSaved=null;
+			if(!TaskSideWindows.TryRead(this,() => listJournalEntriesSaved=AccountingReads.GetEntries(_transaction.TransactionNum))) {
+				if(isSaving) {
+					DialogResult=DialogResult.OK;//The transaction was saved.
+				}
+				return;
+			}
 			string error=CheckSheets.GetPrintError(_accountOfOrigin,listJournalEntriesSaved);
 			if(error!="") {
 				MsgBox.Show(error);
@@ -740,8 +768,7 @@ namespace OpenPmsDental{
 			SheetDef sheetDef=GetCheckSheetDef();
 			if(sheetDef!=null) {
 				JournalEntry journalEntryCheck=CheckSheets.GetCheckEntry(listJournalEntriesSaved,_accountOfOrigin.AccountNum);
-				while(true) {
-					PrintCheck(sheetDef,journalEntryCheck);
+				while(PrintCheck(sheetDef,journalEntryCheck)) {
 					if(MsgBox.Show(this,MsgBoxButtons.YesNo,"Did the check print correctly?")) {
 						break;
 					}
@@ -794,14 +821,17 @@ namespace OpenPmsDental{
 			return sheetDef;
 		}
 
-		///<summary>Fills a Check sheet from the saved transaction and prints it. The Printing audit entry names the check number, amount and payee.</summary>
-		private void PrintCheck(SheetDef sheetDef,JournalEntry journalEntryCheck) {
+		///<summary>Fills a Check sheet from the saved transaction and prints it. False when the OpenPMS API gave no answer: nothing was printed. The Printing audit entry names the check number, amount and payee.</summary>
+		private bool PrintCheck(SheetDef sheetDef,JournalEntry journalEntryCheck) {
 			Sheet sheet=SheetUtil.CreateSheet(sheetDef,0);//Not inserted. Check sheets are never saved.
 			SheetParameter.SetParameter(sheet,CheckSheets.PARAM_TRANSACTION_NUM,_transaction.TransactionNum);
 			SheetParameter.SetParameter(sheet,CheckSheets.PARAM_ACCOUNT_NUM,_accountOfOrigin.AccountNum);
-			SheetFiller.FillFields(sheet);
+			if(!TaskSideWindows.TryRead(this,() => SheetFiller.FillFields(sheet))) {
+				return false;
+			}
 			SheetUtil.CalculateHeights(sheet);
 			SheetPrinting.PrintCheck(sheet,PrintedItem.OfRecord(PrintedKind.Check,journalEntryCheck.JournalEntryNum,date:sheet.DateTimeSheet,name:CheckSheets.GetAuditName(journalEntryCheck)));
+			return true;
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e) {

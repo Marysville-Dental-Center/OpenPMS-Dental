@@ -12,6 +12,7 @@ using CodeBase;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDental;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.TimeClock;
 
 namespace FB2Tests {
 	[TestClass]
@@ -394,9 +395,45 @@ namespace FB2Tests {
 				typeof(FormTimeCardManage).GetField("_idxPayPeriodSelected",FLAGS)!.SetValue(formTimeCardManage,PayPeriods.GetForDate(new DateTime(2026,1,2)));
 				typeof(FormTimeCardManage).GetMethod("FillPayPeriod",FLAGS)!.Invoke(formTimeCardManage,null);
 				using OpenPmsDental.UI.GridOD grid=(OpenPmsDental.UI.GridOD)typeof(FormTimeCardManage).GetMethod("GetGridForPrinting",FLAGS)!
-					.Invoke(formTimeCardManage,new object[] { employee })!;
+					.Invoke(formTimeCardManage,new object[] { TimeClockReads.GetTimeCard(employee.EmployeeNum,new DateTime(2025,12,28),new DateTime(2026,1,10)) })!;
 				int idxWeek=grid.Columns.ToList().FindIndex(x => x.Heading=="Week");
 				Assert.AreEqual("|16:00||16:00",string.Join("|",grid.ListGridRows.Select(x => x.Cells[idxWeek].Text)));
+			});
+		}
+		#endregion
+
+		#region The printed time card of many rows
+		///<summary>What did not fit on the page was not printed, without a word.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void ALongTimeCard_IsPrintedToItsLastRow_AndTheNextEmployeeStartsAPage() {
+			Run(new[] { EnumPermType.TimecardsEditAll },() => {
+				DateTime dateStart=DateTime.Today.AddDays(-20);
+				NewPayPeriod(dateStart,DateTime.Today);
+				Employee employeeLong=NewEmployee("Ann");
+				for(int i=0;i<60;i++) {
+					DateTime dateTimeIn=dateStart.AddDays(i/4).AddHours(8+i%4*2);
+					NewEvent(employeeLong,dateTimeIn,dateTimeIn.AddHours(1));
+				}
+				NewEmployee("Bea");
+				FormTimeCardManage formTimeCardManage=new FormTimeCardManage(Employees.GetDeepCopy());
+				Show(formTimeCardManage);
+				System.Data.DataTable table=(System.Data.DataTable)typeof(FormTimeCardManage).GetField("_tableMain",FLAGS)!.GetValue(formTimeCardManage)!;
+				Assert.AreEqual(2,table.Rows.Count);
+				typeof(FormTimeCardManage).GetMethod("TryReadTimeCards",FLAGS)!.Invoke(formTimeCardManage,new object[] { table.Rows.Cast<System.Data.DataRow>() });
+				List<string> listPages=new List<string>();
+				for(int i=0;i<2;i++) {//as for the preview and then for the printer
+					bool hasMorePages=true;
+					while(hasMorePages && listPages.Count<20) {
+						using Bitmap bitmap=new Bitmap(850,1100);
+						System.Drawing.Printing.PrintPageEventArgs printPageEventArgs=new System.Drawing.Printing.PrintPageEventArgs(Graphics.FromImage(bitmap),new Rectangle(0,0,850,1100),new Rectangle(0,0,850,1100),
+							new System.Drawing.Printing.PageSettings());
+						typeof(FormTimeCardManage).GetMethod("pd2_PrintPage",FLAGS)!.Invoke(formTimeCardManage,new object[] { formTimeCardManage,printPageEventArgs });
+						hasMorePages=printPageEventArgs.HasMorePages;
+						listPages.Add(typeof(FormTimeCardManage).GetField("_pagesPrinted",FLAGS)!.GetValue(formTimeCardManage)+(hasMorePages ? "" : " last"));
+					}
+				}
+				Assert.AreEqual("0, 1, 0 last, 0, 1, 0 last",string.Join(", ",listPages));
 			});
 		}
 		#endregion
@@ -604,6 +641,34 @@ namespace FB2Tests {
 				Assert.AreEqual("2",Scalar("SELECT COUNT(*) FROM journalentry WHERE TransactionNum="+transaction.TransactionNum));
 			});
 			CollectionAssert.AreEqual(new[] { "Debits and Credits must be equal." },listMessages);
+		}
+
+		///<summary>RD-7: these windows ended in an error, so nobody could detach what is gone, or read the entry.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void ATransaction_WhoseDepositPaymentInvoiceOrReconcileIsGone_CanBeOpened() {
+			List<string> listMessages=Run(new[] { EnumPermType.AccountingCreate,EnumPermType.AccountingEdit },() => {
+				Account accountChecking=NewAccount("Checking (synthetic)",AccountType.Asset);
+				Account accountSupplies=NewAccount("Supplies (synthetic)",AccountType.Expense);
+				Transaction transaction=new Transaction { UserNum=Security.CurUser.UserNum,DepositNum=987654321,PayNum=987654321,TransactionInvoiceNum=987654321 };
+				Transactions.Insert(transaction);
+				JournalEntries.Insert(new JournalEntry { TransactionNum=transaction.TransactionNum,AccountNum=accountChecking.AccountNum,CreditAmt=60,DateDisplayed=DateTime.Today,Memo="",Splits="",CheckNumber="",
+					ReconcileNum=987654321 });
+				JournalEntries.Insert(new JournalEntry { TransactionNum=transaction.TransactionNum,AccountNum=accountSupplies.AccountNum,DebitAmt=60,DateDisplayed=DateTime.Today,Memo="",Splits="",CheckNumber="" });
+				FormTransactionEdit formTransactionEdit=new FormTransactionEdit(Transactions.GetTrans(transaction.TransactionNum),accountChecking.AccountNum);
+				Show(formTransactionEdit);
+				Assert.AreEqual("||||",Find(formTransactionEdit,"textSourceDeposit").Text+"|"+Find(formTransactionEdit,"textSourcePay").Text+"|"+Find(formTransactionEdit,"textSourceInvoice").Text+"|"
+					+Find(formTransactionEdit,"textReconcileDate").Text+"|");
+				Press(formTransactionEdit,"butOpenInvoice");
+				Press(formTransactionEdit,"butAttachDep");//Detach
+				Press(formTransactionEdit,"butAttachPay");
+				Press(formTransactionEdit,"butSave");
+				Assert.AreEqual("0 0",Scalar("SELECT CONCAT(DepositNum,' ',PayNum) FROM transaction WHERE TransactionNum="+transaction.TransactionNum));
+				FormJournalEntryEdit formJournalEntryEdit=new FormJournalEntryEdit { JournalEntryCur=JournalEntries.GetForTrans(transaction.TransactionNum)[0] };
+				Show(formJournalEntryEdit);
+				Assert.AreEqual("",Find(formJournalEntryEdit,"textReconcile").Text);
+			});
+			CollectionAssert.AreEqual(new[] { "This invoice was deleted by another user." },listMessages);
 		}
 		#endregion
 	}

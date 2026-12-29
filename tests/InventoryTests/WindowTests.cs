@@ -67,8 +67,8 @@ namespace InventoryTests {
 			return (T)obj.GetType().GetField(fieldName,BindingFlags.NonPublic|BindingFlags.Instance).GetValue(obj);
 		}
 
-		internal static void InvokePrivate(object obj,string methodName,params object[] arrayArgs) {
-			obj.GetType().GetMethod(methodName,BindingFlags.NonPublic|BindingFlags.Instance).Invoke(obj,arrayArgs);
+		internal static object InvokePrivate(object obj,string methodName,params object[] arrayArgs) {
+			return obj.GetType().GetMethod(methodName,BindingFlags.NonPublic|BindingFlags.Instance).Invoke(obj,arrayArgs);
 		}
 
 		///<summary>The Materials used panel built and loaded in memory, with a window handle but never shown. A keyboard-wedge scanner types into the

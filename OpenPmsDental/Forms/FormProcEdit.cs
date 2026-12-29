@@ -225,6 +225,9 @@ namespace OpenPmsDental {
 					}
 				}
 			}
+			catch(OpenPmsDentalBusiness.Api.ApiException) {//RD-7: the button asks again, and says when there is no answer
+				butMaterials.Visible=InventoryTracking.IsEnabled();
+			}
 			catch(Exception ex) {
 				ex.DoNothing();
 				butMaterials.Visible=false;
@@ -691,7 +694,7 @@ namespace OpenPmsDental {
 		///<summary>Inventory tracking: the Materials used panel for this procedure, with the lots it used (implants are traced by lot). Works on the
 		///saved procedure: a procedure set complete in this window gets its panel by itself after Save.</summary>
 		private void butMaterials_Click(object sender,EventArgs e) {
-			MaterialsUsedL.ShowForProcedure(this,_procedure.ProcNum);
+			TaskSideWindows.TryRead(this,() => MaterialsUsedL.ShowForProcedure(this,_procedure.ProcNum));
 		}
 
 		private void FormProcEdit_Shown(object sender,EventArgs e) {

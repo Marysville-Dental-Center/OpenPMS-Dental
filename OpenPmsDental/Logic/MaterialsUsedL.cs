@@ -7,6 +7,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.SuppliesArea;
 
 namespace OpenPmsDental {
 	///<summary>The business layer raises InventoryTracking.ProcSetComplete for every procedure completed in this program (Procedures.Insert and
@@ -82,12 +83,13 @@ namespace OpenPmsDental {
 			if(!InventoryTracking.IsEnabled() || listProcNums.Count==0) {
 				return false;
 			}
-			List<long> listProcNumsAwaiting=SupplyProcPendings.GetForProcs(listProcNums).Select(x => x.ProcNum).ToList();
-			if(listProcNumsAwaiting.Count==0) {
+			SupplyMaterialsToShow supplyMaterialsToShow=SupplyReads.GetMaterials(listProcNums);
+			if(supplyMaterialsToShow.ListProcNumsAwaiting.Count==0) {
 				return false;
 			}
 			using FormMaterialsUsed formMaterialsUsed=new FormMaterialsUsed();
-			formMaterialsUsed.ListProcNums=listProcNums.FindAll(x => listProcNumsAwaiting.Contains(x));
+			formMaterialsUsed.ListProcNums=listProcNums.FindAll(x => supplyMaterialsToShow.ListProcNumsAwaiting.Contains(x));
+			formMaterialsUsed.MaterialsLoaded=supplyMaterialsToShow;
 			return formMaterialsUsed.ShowDialog(owner)==DialogResult.OK;
 		}
 
@@ -95,14 +97,16 @@ namespace OpenPmsDental {
 		///materials, its code's defaults. Changing materials that were already confirmed needs Completed Procedure Edit Misc for the procedure's date.
 		///While tracking is off, the materials a procedure recorded (an implant's lot) can still be seen, read-only.</summary>
 		public static void ShowForProcedure(IWin32Window owner,long procNum) {
-			Procedure procedure=Procedures.GetOneProc(procNum,false);
+			SupplyMaterialsToShow supplyMaterialsToShow=SupplyReads.GetMaterials(new List<long> { procNum });
+			Procedure procedure=supplyMaterialsToShow.ListProcedures.FirstOrDefault();
 			bool isEnabled=InventoryTracking.IsEnabled();
 			if(procedure==null || (isEnabled && procedure.ProcStatus!=ProcStat.C)) {
 				MsgBox.Show("FormMaterialsUsed","Materials are recorded for complete procedures. Set the procedure complete and save it first.");
 				return;
 			}
-			bool isAwaiting=SupplyProcPendings.GetForProcs(new List<long> { procNum }).Count>0;
+			bool isAwaiting=supplyMaterialsToShow.ListProcNumsAwaiting.Count>0;
 			using FormMaterialsUsed formMaterialsUsed=new FormMaterialsUsed();
+			formMaterialsUsed.MaterialsLoaded=supplyMaterialsToShow;
 			formMaterialsUsed.ListProcNums=new List<long> { procNum };
 			formMaterialsUsed.IsReadOnly=!isEnabled || procedure.ProcStatus!=ProcStat.C
 				|| (!isAwaiting && !Security.IsAuthorized(EnumPermType.ProcCompleteEditMisc,procedure.ProcDate,suppressMessage:true));
@@ -110,21 +114,17 @@ namespace OpenPmsDental {
 		}
 
 		///<summary>The text for the procedure edit window: the lots of the implants the procedure holds, like "Implant lot: A123, B456". Blank when it
-		///holds no implant with a lot, or the database has no inventory tables.</summary>
+		///holds no implant with a lot.</summary>
+		public static string GetImplantLotText(SupplyMaterialsToShow supplyMaterialsToShow) {
+			List<string> listLotNumbers=supplyMaterialsToShow.ListHeld
+				.FindAll(x => x.SupplyLotNum>0 && supplyMaterialsToShow.ListSettings.Any(y => y.SupplyNum==x.SupplyNum && y.IsImplant))
+				.Select(x => supplyMaterialsToShow.ListLots.Find(y => y.SupplyLotNum==x.SupplyLotNum)?.LotNumber).Where(x => x!=null).Distinct().ToList();
+			return GetImplantLotText(listLotNumbers);
+		}
+
+		///<summary>The same, read for the procedure. Blank also when the database has no inventory tables.</summary>
 		public static string GetImplantLotText(long procNum) {
-			if(procNum==0 || !InventoryTracking.IsInstalled()) {
-				return "";
-			}
-			List<SupplyUsageLine> listHeld=InventoryTracking.GetProcMaterials(new List<long> { procNum }).FindAll(x => x.SupplyLotNum>0);
-			if(listHeld.Count==0) {
-				return "";
-			}
-			List<SupplySetting> listSupplySettings=SupplySettings.GetForSupplies(listHeld.Select(x => x.SupplyNum).Distinct().ToList());
-			List<long> listSupplyLotNums=listHeld.FindAll(x => listSupplySettings.Any(y => y.SupplyNum==x.SupplyNum && y.IsImplant)).Select(x => x.SupplyLotNum).ToList();
-			if(listSupplyLotNums.Count==0) {
-				return "";
-			}
-			return GetImplantLotText(SupplyLots.GetMany(listSupplyLotNums).Select(x => x.LotNumber).Distinct().ToList());
+			return procNum==0 || !InventoryTracking.IsInstalled() ? "" : GetImplantLotText(SupplyReads.GetMaterials(new List<long> { procNum }));
 		}
 
 		///<summary>For the numbers of the lots; blank without any.</summary>

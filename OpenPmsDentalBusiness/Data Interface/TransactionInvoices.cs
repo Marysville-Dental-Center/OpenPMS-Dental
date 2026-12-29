@@ -9,10 +9,13 @@ namespace OpenPmsDentalBusiness{
 	///<summary></summary>
 	public class TransactionInvoices{
 
-		///<summary></summary>
+		///<summary>With the document, when it is kept in the database. Null when it is gone.</summary>
 		public static TransactionInvoice GetOne(long transactionInvoiceNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<TransactionInvoice>(MethodBase.GetCurrentMethod(),transactionInvoiceNum);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Accounting)) {//RD-7
+				return AccountingReads.GetInvoice(transactionInvoiceNum);
 			}
 			string command="SELECT * FROM transactioninvoice WHERE TransactionInvoiceNum = "+POut.Long(transactionInvoiceNum);
 			return Crud.TransactionInvoiceCrud.SelectOne(command);

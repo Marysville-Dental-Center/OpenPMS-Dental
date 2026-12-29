@@ -11,7 +11,7 @@ using OpenPmsDentalBusiness.Api.Rows;
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
 	public class Suppliers {
-		///<summary>Gets all Suppliers.</summary>
+		///<summary>Gets all Suppliers, by name, without their passwords; through the OpenPMS API without UserName too, which no list of it has.</summary>
 		public static List<Supplier> GetAll() {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Supplier>>(MethodBase.GetCurrentMethod());
@@ -19,8 +19,31 @@ namespace OpenPmsDentalBusiness{
 			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Supplies)) {//READS-SETUP
 				return ApiRows.List<Supplier>().OrderBy(x => x.Name,DatabaseText.Comparer).ToList();
 			}
-			string command="SELECT * FROM supplier ORDER BY Name";
+			return GetAllWithSignIn();
+		}
+
+		///<summary>For the Suppliers window alone: with UserName, and never with Password. Through the OpenPMS API Password is null where one is kept.</summary>
+		public static List<Supplier> GetAllWithSignIn() {
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				return Meth.GetObject<List<Supplier>>(MethodBase.GetCurrentMethod());
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Supplies)) {//RD-7
+				return SupplyReads.GetSuppliersShown();
+			}
+			string command="SELECT SupplierNum,Name,Phone,CustomerId,Website,UserName,'' AS Password,Note FROM supplier ORDER BY Name,SupplierNum";
 			return Crud.SupplierCrud.SelectMany(command);
+		}
+
+		///<summary>For Edit Supplier alone, opened from the Suppliers window: with UserName and Password. Through the OpenPMS API Password is null where one is kept: only ShowPassword answers it. Null when it
+		///is gone.</summary>
+		public static Supplier GetOneWithSignIn(long supplierNum) {
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				return Meth.GetObject<Supplier>(MethodBase.GetCurrentMethod(),supplierNum);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Supplies)) {//RD-7
+				return SupplyReads.GetSuppliersShown().Find(x => x.SupplierNum==supplierNum);
+			}
+			return Crud.SupplierCrud.SelectOne(supplierNum);
 		}
 
 		///<summary>Gets one Supplier by num.</summary>
@@ -58,10 +81,10 @@ namespace OpenPmsDentalBusiness{
 		}
 
 		///<summary>The password kept for the supplier's website, for someone who asks to see it: each look is in the Audit Trail (owner, 2026-12-24), the line first. Blank, without a
-		///line, when none is kept. passwordLoaded: as the window has it.</summary>
+		///line, when none is kept. passwordLoaded: as the window has it, null for one that is kept and was not read (GetOneWithSignIn).</summary>
 		public static string ShowPassword(long supplierNum,string passwordLoaded) {
 			Meth.NoCheckMiddleTierRole();
-			if(string.IsNullOrEmpty(passwordLoaded)) {
+			if(passwordLoaded=="") {
 				return "";
 			}
 			if(SupplyCalls.IsRouted()) {//MA-ROUTE-ACCT: with its line

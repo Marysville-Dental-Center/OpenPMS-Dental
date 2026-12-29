@@ -24,7 +24,8 @@ namespace ApiTrialTests.Reads {
 		private const string MARK="reads-stand-in";
 		private static readonly ApiRowTable[] _arrayTables=new[] { ApiRowTables.Get<PatField>(),ApiRowTables.Get<VaccinePat>(),ApiRowTables.Get<VaccineObs>(),
 			ApiRowTables.Get<OpenPmsDentalBusiness.InsPlan>(),ApiRowTables.Get<OpenPmsDentalBusiness.Benefit>(),ApiRowTables.Get<OpenPmsDentalBusiness.InsSub>(),ApiRowTables.Get<OpenPmsDentalBusiness.PatPlan>(),
-			ApiRowTables.Get<OpenPmsDentalBusiness.ClaimProc>(),ApiRowTables.Get<OpenPmsDentalBusiness.InsPending>() };
+			ApiRowTables.Get<OpenPmsDentalBusiness.ClaimProc>(),ApiRowTables.Get<OpenPmsDentalBusiness.InsPending>(),
+			ApiRowTables.Get<SupplyNeeded>(),ApiRowTables.Get<SupplyProcCode>(),ApiRowTables.Get<Equipment>() };
 		private readonly FakeApiServer _fakeApiServer=ApiTestKit.StartServer();
 		private readonly FakeReferenceDataApi _fakeReferenceDataApi=new FakeReferenceDataApi();
 		private readonly TrialDatabaseAddress _trialDatabaseAddress;

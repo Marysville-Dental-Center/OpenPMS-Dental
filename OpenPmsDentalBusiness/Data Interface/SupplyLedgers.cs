@@ -93,6 +93,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetDouble(MethodBase.GetCurrentMethod(),supplyNum);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Supplies)) {//RD-7
+				return Api.SuppliesArea.SupplyReads.GetStock(supplyNum,hasMovements:false)?.QtyWithoutLot??0;
+			}
 			return PIn.Double(Db.GetScalar("SELECT COALESCE(SUM(Quantity),0) FROM supplyledger WHERE SupplyNum="+POut.Long(supplyNum)
 				+" AND SupplyLotNum=0"));
 		}

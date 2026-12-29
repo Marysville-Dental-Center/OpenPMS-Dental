@@ -6,6 +6,7 @@ using System.Data;
 using System.Linq;
 using System.Reflection;
 using CodeBase;
+using OpenPmsDentalBusiness.Api.SuppliesArea;
 
 namespace OpenPmsDentalBusiness {
 	///<summary>Procedures awaiting materials (supplyprocpending), at most one row per procedure. Not cached.</summary>
@@ -27,6 +28,9 @@ namespace OpenPmsDentalBusiness {
 		public static DataTable GetTableAll() {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetTable(MethodBase.GetCurrentMethod());
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Supplies)) {//RD-7
+				return SupplyReads.GetTableAwaiting();
 			}
 			string command="SELECT supplyprocpending.SupplyProcPendingNum,supplyprocpending.ProcNum,supplyprocpending.PatNum,"
 				+"supplyprocpending.DateTimeEntry,supplyprocpending.UserNum,procedurelog.ProcDate,procedurelog.ToothNum,procedurelog.Surf,"

@@ -15,15 +15,21 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Reconcile>>(MethodBase.GetCurrentMethod(),accountNum);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Accounting)) {//RD-7
+				return AccountingReads.GetReconciles(accountNum);
+			}
 			string command="SELECT * FROM reconcile WHERE AccountNum="+POut.Long(accountNum)
-				+" ORDER BY DateReconcile";
+				+" ORDER BY DateReconcile,ReconcileNum";
 			return Crud.ReconcileCrud.SelectMany(command);
 		}
 
-		///<summary>Gets one reconcile directly from the database.  Program will crash if reconcile not found.</summary>
+		///<summary>Gets one reconcile as it is stored now. Null when it is gone.</summary>
 		public static Reconcile GetOne(long reconcileNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<Reconcile>(MethodBase.GetCurrentMethod(),reconcileNum);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Accounting)) {//RD-7
+				return AccountingReads.GetReconcile(reconcileNum);
 			}
 			string command="SELECT * FROM reconcile WHERE ReconcileNum="+POut.Long(reconcileNum);
 			return Crud.ReconcileCrud.SelectOne(command);

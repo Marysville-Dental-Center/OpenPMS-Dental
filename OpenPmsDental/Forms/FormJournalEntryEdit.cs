@@ -63,7 +63,12 @@ namespace OpenPmsDental{
 				return;
 			}
 			//attached
-			textReconcile.Text=Reconciles.GetOne(JournalEntryCur.ReconcileNum).DateReconcile.ToShortDateString();
+			Reconcile reconcile=null;
+			if(!TaskSideWindows.TryRead(this,() => reconcile=Reconciles.GetOne(JournalEntryCur.ReconcileNum))) {
+				DialogResult=DialogResult.Cancel;
+				return;
+			}
+			textReconcile.Text=reconcile?.DateReconcile.ToShortDateString()??"";//null: it was deleted, and an old entry still names it
 			textDebit.ReadOnly=true;
 			textCredit.ReadOnly=true;
 			butDelete.Enabled=false;
@@ -111,7 +116,9 @@ namespace OpenPmsDental{
 			if(_accountPicked==null) {
 				return;
 			}
-			textCheckNumber.Text=JournalEntries.GetNextCheckNumber(_accountPicked.AccountNum,TransactionNumExcludeFromNextCheck);
+			if(!TaskSideWindows.TryRead(this,() => textCheckNumber.Text=JournalEntries.GetNextCheckNumber(_accountPicked.AccountNum,TransactionNumExcludeFromNextCheck))) {
+				return;
+			}
 			textCheckNumber.Focus();
 			textCheckNumber.SelectAll();//so the user can type over it
 		}

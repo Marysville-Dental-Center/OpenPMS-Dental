@@ -25,6 +25,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<SupplyLot>>(MethodBase.GetCurrentMethod(),listSupplyNums,isEmptyIncluded);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Supplies)) {//RD-7
+				return SortFifo(Api.Rows.ApiRows.List(new Api.Rows.SupplyLotFilter { SupplyNums=listSupplyNums }).FindAll(x => isEmptyIncluded || Math.Round(x.QtyOnHand,2)>0));
+			}
 			string command="SELECT * FROM supplylot WHERE SupplyNum IN("+string.Join(",",listSupplyNums.Select(x => POut.Long(x)))+")";
 			if(!isEmptyIncluded) {
 				command+=" AND ROUND(QtyOnHand,2)>0";
@@ -39,6 +42,9 @@ namespace OpenPmsDentalBusiness {
 			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<SupplyLot>>(MethodBase.GetCurrentMethod(),listSupplyLotNums);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Supplies)) {//RD-7
+				return Api.Rows.ApiRows.GetMany<SupplyLot>(listSupplyLotNums);
 			}
 			return Crud.SupplyLotCrud.SelectMany("SELECT * FROM supplylot WHERE SupplyLotNum IN("
 				+string.Join(",",listSupplyLotNums.Select(x => POut.Long(x)))+")");

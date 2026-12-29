@@ -7,6 +7,8 @@ using System.Linq;
 using System.Windows.Forms;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.SuppliesArea;
 
 namespace OpenPmsDental {
 	///<summary>Supply Orders, Receive. One row per order item (more for an item that arrives in several lots): ordered, received so far, and what
@@ -34,23 +36,23 @@ namespace OpenPmsDental {
 		}
 
 		private void FormSupplyReceive_Load(object sender,EventArgs e) {
-			LoadRows();
+			if(!TaskSideWindows.TryRead(this,LoadRows)) {
+				DialogResult=DialogResult.Cancel;
+				return;
+			}
 			FillGrid();
 			textScan.Select();
 		}
 
 		private void LoadRows() {
-			List<SupplyOrderItem> listSupplyOrderItems=SupplyOrderItems.GetSupplyItemsForOrder(SupplyOrderNum);
-			List<Supply> listSupplies=Supplies.GetMany(listSupplyOrderItems.Select(x => x.SupplyNum).Distinct().ToList());
-			List<SupplySetting> listSupplySettings=SupplySettings.GetForSupplies(listSupplies.Select(x => x.SupplyNum).ToList());
-			List<SupplyLedger> listReceipts=SupplyLedgers.GetReceiptsForOrderItems(listSupplyOrderItems.Select(x => x.SupplyOrderItemNum).ToList());
+			List<SupplyOrderLine> listSupplyOrderLines=SupplyReads.GetOrderLines(SupplyOrderNum);
 			_listReceiveRows.Clear();
-			foreach(SupplyOrderItem supplyOrderItem in listSupplyOrderItems) {
+			foreach(SupplyOrderLine supplyOrderLine in listSupplyOrderLines) {
 				ReceiveRow receiveRow=new ReceiveRow();
-				receiveRow.SupplyOrderItem=supplyOrderItem;
-				receiveRow.Supply=listSupplies.Find(x => x.SupplyNum==supplyOrderItem.SupplyNum)??new Supply { Descript="?" };
-				receiveRow.IsLotTracked=listSupplySettings.Find(x => x.SupplyNum==supplyOrderItem.SupplyNum)?.IsLotTracked??false;
-				receiveRow.QtyReceivedBefore=Math.Round(listReceipts.Where(x => x.SupplyOrderItemNum==supplyOrderItem.SupplyOrderItemNum).Sum(x => x.Quantity),2);
+				receiveRow.SupplyOrderItem=supplyOrderLine.Item;
+				receiveRow.Supply=supplyOrderLine.Supply??new Supply { Descript="?" };
+				receiveRow.IsLotTracked=supplyOrderLine.IsLotTracked;
+				receiveRow.QtyReceivedBefore=supplyOrderLine.QtyReceived;
 				_listReceiveRows.Add(receiveRow);
 			}
 		}
@@ -134,7 +136,10 @@ namespace OpenPmsDental {
 			if(code=="") {
 				return;
 			}
-			List<long> listSupplyNums=Supplies.GetByScan(code).Select(x => x.SupplyNum).ToList();
+			List<long> listSupplyNums=null;
+			if(!TaskSideWindows.TryRead(this,() => listSupplyNums=Supplies.GetByScan(code).Select(x => x.SupplyNum).ToList())) {
+				return;
+			}
 			//The selected row when it is that supply (a second lot), otherwise the first row of the supply.
 			ReceiveRow receiveRow=null;
 			int indexSelected=gridMain.GetSelectedIndex();
@@ -206,18 +211,17 @@ namespace OpenPmsDental {
 			catch(Exception ex) {
 				//Some or all of it may be received (a failure part-way, or the answer was lost). Read Received from the ledger again and clear Receive
 				//Now, so posting again cannot receive the same items twice.
-				ReloadAfterFailure();
+				ReloadAfterPost();
 				MessageBox.Show(this,ex.Message+"\r\n\r\n"+Lan.g(this,"Part of it may have been received. Received was read again and Receive Now cleared: check Received, then enter and post only what is missing."));
 				return;
 			}
-			LoadRows();
-			FillGrid();
+			ReloadAfterPost();
 			MsgBox.Show(this,"Received. Stock is updated.");
 		}
 
-		///<summary>After a failed post: the rows read again from the database (Received from the ledger, Receive Now cleared). When even that fails,
+		///<summary>After a post, also a failed one: the rows read again (Received from the ledger, Receive Now cleared). When even that fails,
 		///Post is turned off until the window is opened again.</summary>
-		private void ReloadAfterFailure() {
+		private void ReloadAfterPost() {
 			try {
 				LoadRows();
 			}

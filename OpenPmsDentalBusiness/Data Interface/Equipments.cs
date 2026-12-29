@@ -2,6 +2,8 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Data;
+using System.Globalization;
+using System.Linq;
 using System.Reflection;
 using System.Windows.Forms;
 
@@ -13,29 +15,50 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Equipment>>(MethodBase.GetCurrentMethod(),fromDate,toDate,display,snDesc);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.SetupLists)) {//RD-7
+				return FilterList(Api.Rows.ApiRows.List<Equipment>(),fromDate,toDate,display,snDesc);
+			}
 			string command="";
 			if(display==EnumEquipmentDisplayMode.Purchased){
 				command="SELECT * FROM equipment "
 					+"WHERE DatePurchased >= "+POut.Date(fromDate)
 					+" AND DatePurchased <= "+POut.Date(toDate)
 					+" AND (SerialNumber LIKE '%"+POut.String(snDesc)+"%' OR Description LIKE '%"+POut.String(snDesc)+"%' OR Location LIKE '%"+POut.String(snDesc)+"%')"
-					+" ORDER BY DatePurchased";
+					+" ORDER BY DatePurchased,EquipmentNum";
 			}
 			if(display==EnumEquipmentDisplayMode.Sold) {
 				command="SELECT * FROM equipment "
 					+"WHERE DateSold >= "+POut.Date(fromDate)
 					+" AND DateSold <= "+POut.Date(toDate)
 					+" AND (SerialNumber LIKE '%"+POut.String(snDesc)+"%' OR Description LIKE '%"+POut.String(snDesc)+"%' OR Location LIKE '%"+POut.String(snDesc)+"%')"
-					+" ORDER BY DatePurchased";
+					+" ORDER BY DatePurchased,EquipmentNum";
 			}
 			if(display==EnumEquipmentDisplayMode.All) {
 				command="SELECT * FROM equipment "
 					+"WHERE ((DatePurchased >= "+POut.Date(fromDate)+" AND DatePurchased <= "+POut.Date(toDate)+")"
 						+" OR (DateSold >= "+POut.Date(fromDate)+" AND DateSold <= "+POut.Date(toDate)+"))"
 					+" AND (SerialNumber LIKE '%"+POut.String(snDesc)+"%' OR Description LIKE '%"+POut.String(snDesc)+"%' OR Location LIKE '%"+POut.String(snDesc)+"%')"
-					+" ORDER BY DatePurchased";
+					+" ORDER BY DatePurchased,EquipmentNum";
 			}
 			return Crud.EquipmentCrud.SelectMany(command);
+		}
+
+		///<summary>What the queries of GetList do, for rows that were read whole. Text is found as the database finds it: capitals and accents make no difference.</summary>
+		internal static List<Equipment> FilterList(List<Equipment> listEquipments,DateTime fromDate,DateTime toDate,EnumEquipmentDisplayMode display,string snDesc) {
+			bool isPurchased=display!=EnumEquipmentDisplayMode.Sold;
+			bool isSold=display!=EnumEquipmentDisplayMode.Purchased;
+			return listEquipments.FindAll(x => (isPurchased && x.DatePurchased.Date>=fromDate.Date && x.DatePurchased.Date<=toDate.Date
+					|| isSold && x.DateSold.Date>=fromDate.Date && x.DateSold.Date<=toDate.Date)
+				&& (HasText(x.SerialNumber,snDesc) || HasText(x.Description,snDesc) || HasText(x.Location,snDesc)))
+				.OrderBy(x => x.DatePurchased).ThenBy(x => x.EquipmentNum).ToList();
+		}
+
+		private static bool HasText(string text,string part) {
+			return CultureInfo.InvariantCulture.CompareInfo.IndexOf(text??"",part??"",CompareOptions.IgnoreCase|CompareOptions.IgnoreNonSpace)>=0;
+		}
+
+		private static bool IsSameText(string text1,string text2) {
+			return string.Compare((text1??"").TrimEnd(),(text2??"").TrimEnd(),CultureInfo.InvariantCulture,CompareOptions.IgnoreCase|CompareOptions.IgnoreNonSpace)==0;
 		}
 
 		///<summary></summary>
@@ -83,6 +106,10 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod());
 			}
+			List<Equipment> listEquipments=null;
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.SetupLists)) {//RD-7
+				listEquipments=Api.Rows.ApiRows.List<Equipment>();
+			}
 			string retVal="";
 			bool isDuplicate=true;
 			Random rand=new Random();
@@ -97,6 +124,10 @@ namespace OpenPmsDentalBusiness{
 						retVal+=(char)('A'+r-9);
 					}
 				}
+				if(listEquipments!=null) {
+					isDuplicate=listEquipments.Exists(x => IsSameText(x.SerialNumber,retVal));
+					continue;
+				}
 				string command="SELECT COUNT(*) FROM equipment WHERE SerialNumber = '"+POut.String(retVal)+"'";
 				if(Db.GetScalar(command)=="0") {
 					isDuplicate=false;
@@ -109,6 +140,9 @@ namespace OpenPmsDentalBusiness{
 		public static bool HasExisting(Equipment equip) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),equip);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.SetupLists)) {//RD-7
+				return Api.Rows.ApiRows.List<Equipment>().Exists(x => x.EquipmentNum!=equip.EquipmentNum && IsSameText(x.SerialNumber,equip.SerialNumber));
 			}
 			string command="SELECT COUNT(*) FROM equipment WHERE SerialNumber = '"+POut.String(equip.SerialNumber)+"' AND EquipmentNum != "+POut.Long(equip.EquipmentNum);
 			if(Db.GetScalar(command)=="0") {

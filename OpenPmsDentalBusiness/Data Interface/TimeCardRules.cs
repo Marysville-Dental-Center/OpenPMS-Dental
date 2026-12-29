@@ -191,13 +191,12 @@ namespace OpenPmsDentalBusiness{
 			//If calculating breaks before the end date of the pay period, only calculate breaks and validate clock in and out events for days
 			//before today.  Use the server time just because we are dealing with time cards.
 			DateTime dateTimeNow=MiscData.GetNowDateTime();
-			ClockEvent clockEventLast=ClockEvents.GetLastEvent(employee.EmployeeNum);
-			bool isStillWorking=(clockEventLast!=null && (clockEventLast.ClockStatus==TimeClockStatus.Break || clockEventLast.TimeDisplayed2.Year<1880));
-			if(dateTimeNow.Date < dateStop.Date && isStillWorking) {
+			if(dateTimeNow.Date < dateStop.Date && TimeClockReads.GetStanding(employee.EmployeeNum).IsOpen) {//still working
 				dateStop=dateTimeNow.Date.AddDays(-1);
 			}
-			List<ClockEvent> listClockEventsBreak=ClockEvents.Refresh(employee.EmployeeNum,dateStart,dateStop,true);
-			List<ClockEvent> listClockEvents=ClockEvents.Refresh(employee.EmployeeNum,dateStart,dateStop,false);
+			List<ClockEvent> listClockEventsAll=TimeClockReads.GetWorkAndBreaks(employee.EmployeeNum,dateStart,dateStop);
+			List<ClockEvent> listClockEvents=listClockEventsAll.FindAll(x => x.ClockStatus!=TimeClockStatus.Break);
+			List<ClockEvent> listClockEventsBreak=listClockEventsAll.FindAll(x => x.ClockStatus==TimeClockStatus.Break);
 			bool hasError=false;
 			string retVal="Time card errors for employee : "+Employees.GetNameFL(employee)+"\r\n";
 			//Validate clock events

@@ -126,8 +126,9 @@ namespace OpenPmsDental {
 
 		#region Combos
 		private void FillComboEquipment() {
-			List<Equipment> listEquipments=Equipments.GetList(DateTime.MinValue.AddDays(1),DateTime.MaxValue,EnumEquipmentDisplayMode.All,"")
-				.OrderBy(x => x.Description).ToList();
+			List<Equipment> listEquipments=new List<Equipment>();
+			bool isRead=TaskSideWindows.TryRead(this,() => listEquipments=Equipments.GetList(DateTime.MinValue.AddDays(1),DateTime.MaxValue,EnumEquipmentDisplayMode.All,"")
+				.OrderBy(x => x.Description).ToList());
 			comboEquipment.Items.Clear();
 			comboEquipment.Items.Add(Lan.g(this,"None"),0L);
 			foreach(Equipment equipment in listEquipments) {
@@ -135,7 +136,7 @@ namespace OpenPmsDental {
 					equipment.EquipmentNum);
 			}
 			if(_maintItem.EquipmentNum!=0 && !listEquipments.Any(x => x.EquipmentNum==_maintItem.EquipmentNum)) {
-				comboEquipment.Items.Add(Lan.g(this,"(not in the Equipment list)"),_maintItem.EquipmentNum);
+				comboEquipment.Items.Add(isRead ? Lan.g(this,"(not in the Equipment list)") : Lan.g(this,"(as before)"),_maintItem.EquipmentNum);
 			}
 			comboEquipment.SelectedIndex=Math.Max(0,comboEquipment.Items.GetAll<long>().IndexOf(_maintItem.EquipmentNum));
 		}

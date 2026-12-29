@@ -20,10 +20,16 @@ namespace OpenPmsDental {
 
 		private void FormSuppliers_Load(object sender,EventArgs e) {
 			FillGrid();
+			if(_listSuppliers==null) {
+				DialogResult=DialogResult.Cancel;
+			}
 		}
 
+		///<summary>What is shown stays when the OpenPMS API gives no answer.</summary>
 		private void FillGrid(){
-			_listSuppliers=Suppliers.GetAll();
+			if(!TaskSideWindows.TryRead(this,() => _listSuppliers=Suppliers.GetAllWithSignIn())) {
+				return;
+			}
 			gridMain.BeginUpdate();
 			gridMain.Columns.Clear();
 			GridColumn col=new GridColumn(Lan.g(this,"Name"),110);
@@ -65,8 +71,17 @@ namespace OpenPmsDental {
 		}
 
 		private void gridMain_CellDoubleClick(object sender,ODGridClickEventArgs e) {
+			Supplier supplier=null;
+			if(!TaskSideWindows.TryRead(this,() => supplier=Suppliers.GetOneWithSignIn(_listSuppliers[e.Row].SupplierNum))) {
+				return;
+			}
+			if(supplier==null) {
+				MsgBox.Show(this,"The supplier was deleted by another user.");
+				FillGrid();
+				return;
+			}
 			using FormSupplierEdit formSupplierEdit=new FormSupplierEdit();
-			formSupplierEdit.SupplierCur=_listSuppliers[e.Row];
+			formSupplierEdit.SupplierCur=supplier;
 			formSupplierEdit.ShowDialog();
 			if(formSupplierEdit.DialogResult==DialogResult.OK) {
 				FillGrid();

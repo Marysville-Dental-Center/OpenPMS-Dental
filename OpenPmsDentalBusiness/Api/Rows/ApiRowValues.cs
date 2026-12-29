@@ -270,16 +270,21 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 				case ApiRowKind.DateTime:
 					return ToStoredDate(apiRowField,PracticeClock.FromApi(jsonNode.Deserialize<DateTimeOffset>()));
 				case ApiRowKind.Time:
-					Match match=_regexTime.Match(jsonNode.GetValue<string>());
-					if(!match.Success) {
-						throw new FormatException("time");
-					}
-					TimeSpan timeSpan=new TimeSpan(int.Parse(match.Groups[2].Value,CultureInfo.InvariantCulture),
-						int.Parse(match.Groups[3].Value,CultureInfo.InvariantCulture),int.Parse(match.Groups[4].Value,CultureInfo.InvariantCulture));
-					return match.Groups[1].Value=="-" ? timeSpan.Negate() : timeSpan;
+					return ToTimeSpan(jsonNode.GetValue<string>());
 				default:
 					throw new InvalidOperationException("A column kind without its mapping: "+apiRowKind);
 			}
+		}
+
+		///<summary>Hours of an answer (-1:30:00). Throws FormatException.</summary>
+		internal static TimeSpan ToTimeSpan(string text) {
+			Match match=_regexTime.Match(text);
+			if(!match.Success) {
+				throw new FormatException("time");
+			}
+			TimeSpan timeSpan=new TimeSpan(int.Parse(match.Groups[2].Value,CultureInfo.InvariantCulture),
+				int.Parse(match.Groups[3].Value,CultureInfo.InvariantCulture),int.Parse(match.Groups[4].Value,CultureInfo.InvariantCulture));
+			return match.Groups[1].Value=="-" ? timeSpan.Negate() : timeSpan;
 		}
 
 		///<summary>A row of the table's class from an answer, every described column set; the columns the API does not serve stay as the class makes
