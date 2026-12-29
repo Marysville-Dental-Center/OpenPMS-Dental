@@ -251,7 +251,7 @@ namespace OpenPmsDentalBusiness {
 				}
 				catch(Exception ex) when(attempt<TRIES_OF_A_PART && IsConnectionLost(ex)) {
 					_actionLog("download: broke off at "+offset.ToString(CultureInfo.InvariantCulture)+", try "+attempt+" ("+ex.GetType().Name+")");
-					Wait(TimeSpan.FromSeconds(Math.Pow(2,attempt-1)),"");
+					Wait(TimeSpan.FromSeconds(1L<<(attempt-1)),"");
 					attempt++;
 				}
 				catch(Exception ex) when(ex is OperationCanceledException || ex is HttpRequestException) {
