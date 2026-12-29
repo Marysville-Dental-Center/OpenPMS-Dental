@@ -27,6 +27,28 @@ namespace UiRefreshTests {
 		private static readonly VisitIndicator _indicator=new VisitIndicator(true,12,"Jane Sample",new TimeSpan(0,12,41),false,"");
 		private static readonly VisitBarButton[] _arrayButtons={ VisitBarButton.Stop,VisitBarButton.Pause };
 
+		///<summary>These tests compare the places of windows to the pixel. Windows converts them for a process that it shows as at 100% on a scaled screen, and not always back to the same.</summary>
+		[TestInitialize]
+		public void SkipWithoutTruePixels() {
+			using Graphics g=Graphics.FromHwnd(IntPtr.Zero);
+			IntPtr hdc=g.GetHdc();
+			try {
+				if(GetDeviceCaps(hdc,HORZRES)!=GetDeviceCaps(hdc,DESKTOPHORZRES)) {
+					Assert.Inconclusive("The screen is scaled, and Windows gives this process other pixels than the screen's: run-tests.ps1 -ScreenDpi runs these tests here.");
+				}
+			}
+			finally {
+				g.ReleaseHdc(hdc);
+			}
+		}
+
+		///<summary>The screen's width as the process sees it, and as it is.</summary>
+		private const int HORZRES=8;
+		private const int DESKTOPHORZRES=118;
+
+		[DllImport("gdi32.dll")]
+		private static extern int GetDeviceCaps(IntPtr hdc,int index);
+
 		///<summary>The program's own frame, as most of its windows.</summary>
 		private class SampleForm:FormODBase {
 			public SampleForm(int width=600,int height=400) {
@@ -677,6 +699,8 @@ namespace UiRefreshTests {
 					Assert.IsTrue(rectangleSeen.Bottom<=area.Bottom+8,name+": its foot is on the screen.");
 					Assert.AreEqual(rectangle.Width,rectangleGiven.Width,name);
 				}
+				Rectangle rectangleInTitle=VisitBarPlace.GetInTitle(new Rectangle(-1900,0,1900,1040),area,scale,needed);
+				Assert.IsTrue(!rectangleInTitle.IsEmpty && rectangleInTitle.Height<=(int)Math.Round(26*scale),rectangleInTitle+" at "+scale+": it is no higher than the title bar (LayoutManagerForms.GetHeightTitleBar).");
 			}
 			Rectangle rectangleOff=new Rectangle(-1500,300,900,900);
 			Assert.AreEqual(rectangleOff,VisitBarPlace.Fit(rectangleOff,area,32,8,true,out _),"One the user moved half off the screen is left as it is.");

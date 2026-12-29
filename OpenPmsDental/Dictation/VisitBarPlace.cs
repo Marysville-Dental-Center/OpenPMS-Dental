@@ -62,7 +62,7 @@ namespace OpenPmsDental {
 			int left=Math.Max(area.Left,rectangleSeen.Left);
 			int right=Math.Min(area.Right,rectangleSeen.Right)-Scale(_widthCaptionButtons,scale);
 			int top=Math.Max(area.Top,rectangleSeen.Top);
-			return right-left<widthNeeded ? Rectangle.Empty : new Rectangle(left,top,right-left,Scale(_heightTitle,scale));
+			return right-left<widthNeeded ? Rectangle.Empty : new Rectangle(left,top,right-left,(int)(_heightTitle*scale));//rounded down: at 125% the title bar is 32 px high, not 33
 		}
 	}
 }
