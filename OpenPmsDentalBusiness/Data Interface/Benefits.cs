@@ -2090,6 +2090,19 @@ namespace OpenPmsDentalBusiness {
 			return retVal;
 		}
 
+		///<summary>What a percentage or a deductible is for, as the Family module and the sheets name it: the procedure code, the code group or the category. Blank when it is for everything.</summary>
+		public static string GetScopeName(Benefit benefit) {
+			Meth.NoCheckMiddleTierRole();
+			if(benefit.CodeNum>0) {
+				ProcedureCode procedureCode=ProcedureCodes.GetProcCode(benefit.CodeNum);
+				return procedureCode.ProcCode+"-"+procedureCode.AbbrDesc;
+			}
+			if(benefit.CodeGroupNum>0) {
+				return CodeGroups.GetGroupName(benefit.CodeGroupNum);
+			}
+			return CovCats.GetDesc(benefit.CovCatNum);
+		}
+
 		public static bool IsFrequencyLimitationForCodeGroupFixed(Benefit benefit,EnumCodeGroupFixed enumCodeGroupFixed,long patPlanNum=0,bool isQuantityRequired=true) {
 			Meth.NoCheckMiddleTierRole();
 			CodeGroup codeGroup=CodeGroups.GetOneForCodeGroupFixed(enumCodeGroupFixed);

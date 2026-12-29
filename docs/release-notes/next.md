@@ -228,6 +228,8 @@ the program sends, and when, in the [privacy statement](../privacy.md).
   insurance boxes of the Treatment Plan and its printed form, Insurance Remaining, sheets, and the report Treatment Finder.
 - **Insurance estimates: a limit for a code group is used up by what was paid.** When the plan's annual maximum stands on the category General, as many do, what the insurance had paid for the group's procedures was not taken off
   the group's own limit, so the next one was estimated too high. The same was true of a family limit for a code group or a code outside the category General, such as orthodontics.
+- Family, insurance: a deductible for a code group or a single code names it; it looked like the plan's general deductible. The sheet fields insPercentages and ins2Percentages name the code group or the code too; there was only
+  a percentage.
 - Import Ins Plans 834: when the file has another group number, filing code or employer than the patient's plan, nothing is changed, and the result lists the patients and what differs.
 - X-Charge setup: changing the Auth Key needs Manage High Security Program Properties, and the key no longer shows.
 - XDR setup: a user restricted to clinics no longer sees Headquarters.

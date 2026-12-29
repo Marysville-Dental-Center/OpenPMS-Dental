@@ -671,7 +671,7 @@ namespace OpenPmsDentalBusiness {
 						if(insPercentages!="") {
 							insPercentages+=",  ";
 						}
-						insPercentages+=CovCats.GetDesc(benefitList[j].CovCatNum)+" "+benefitList[j].Percent.ToString()+"%";
+						insPercentages+=Benefits.GetScopeName(benefitList[j])+" "+benefitList[j].Percent.ToString()+"%";
 					}
 					insFreqBW=Benefits.GetFrequencyDisplay(FrequencyType.BW,benefitList,plan.PlanNum);
 					insFreqExams=Benefits.GetFrequencyDisplay(FrequencyType.Exam,benefitList,plan.PlanNum);
@@ -757,7 +757,7 @@ namespace OpenPmsDentalBusiness {
 						if(ins2Percentages!="") {
 							ins2Percentages+=",  ";
 						}
-						ins2Percentages+=CovCats.GetDesc(benefitList[j].CovCatNum)+" "+benefitList[j].Percent.ToString()+"%";
+						ins2Percentages+=Benefits.GetScopeName(benefitList[j])+" "+benefitList[j].Percent.ToString()+"%";
 					}
 					ins2FreqBW=Benefits.GetFrequencyDisplay(FrequencyType.BW,benefitList,plan.PlanNum);
 					ins2FreqExams=Benefits.GetFrequencyDisplay(FrequencyType.Exam,benefitList,plan.PlanNum);

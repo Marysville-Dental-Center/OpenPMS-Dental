@@ -2343,18 +2343,10 @@ namespace OpenPmsDental{
 					}
 					procedureCode=ProcedureCodes.GetProcCode(benefitMatrix[x,y].CodeNum);
 					if(benefitMatrix[x,y].BenefitType==InsBenefitType.CoInsurance && benefitMatrix[x,y].Percent!=-1) {
-						if(benefitMatrix[x,y].CodeNum>0) {
-							strDesc+=procedureCode.ProcCode+"-"+procedureCode.AbbrDesc+" % ";
-						}
-						else if(benefitMatrix[x,y].CodeGroupNum>0) {
-							strDesc+=CodeGroups.GetGroupName(benefitMatrix[x,y].CodeGroupNum)+" % ";
-						}
-						else {
-							strDesc+=CovCats.GetDesc(benefitMatrix[x,y].CovCatNum)+" % ";
-						}
+						strDesc+=Benefits.GetScopeName(benefitMatrix[x,y])+" % ";
 					}
 					else if(benefitMatrix[x,y].BenefitType==InsBenefitType.Deductible) {
-						strDesc+=Lan.g(this,"Deductible")+" "+CovCats.GetDesc(benefitMatrix[x,y].CovCatNum)+" ";
+						strDesc+=Lan.g(this,"Deductible")+" "+Benefits.GetScopeName(benefitMatrix[x,y])+" ";
 					}
 					else if(benefitMatrix[x,y].BenefitType==InsBenefitType.Limitations
 						&& benefitMatrix[x,y].QuantityQualifier==BenefitQuantity.None
