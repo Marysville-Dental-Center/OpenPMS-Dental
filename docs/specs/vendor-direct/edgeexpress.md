@@ -117,11 +117,12 @@ Response codes that matter (from `XWebResponseCodes`):
 | 000 | approval |
 | 001 | decline |
 | 005 | alias success |
+| 007 | partial approval: a part of the amount was charged. Never a decline: the row keeps that amount, and staff decide about the payment (`CardAnswer`) |
 | 006 | session timed out. **Not in `XWebResponseCodes`**; it maps to `Undefined`, which `ProcessTransaction` treats as still pending. Tudip names it as the expiry signal for the query call. |
 | 032 | zero-dollar auth approval |
 | 100 | OTK success |
 | 101 | expired without approval |
-| 102 | pending |
+| 102 | pending: not known yet, never a decline |
 | 103 | cancelled by the user (spec version 3.7 and later, per the iCare table). **Not in `XWebResponseCodes`**; same `Undefined` → pending handling as 006. |
 | 801 | request too large |
 | 805 | authentication error |

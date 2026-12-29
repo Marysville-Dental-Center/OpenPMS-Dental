@@ -180,12 +180,16 @@ namespace M2RECURTests {
 				? RecurringChargeStatus.ChargeDeclined : RecurringChargeStatus.ChargeFailed,chargeData.RecurringCharge.ChargeStatus);
 		}
 
-		///<summary>Each charge e-mails nobody: no flag, no e-mail, no outcome line, no count; the decline status is unchanged.</summary>
-		private void AssertNobodyEmailed(List<RecurringChargeData> listChargeData,List<RecurringChargeFailEmailResult> listResults) {
+		///<summary>Each charge e-mails nobody: no flag, no e-mail, no outcome line, no count; the decline status is unchanged. One whose result is not known is failed, never declined.</summary>
+		private void AssertNobodyEmailed(List<RecurringChargeData> listChargeData,List<RecurringChargeFailEmailResult> listResults,bool isUnknown=false) {
 			for(int i=0;i<listChargeData.Count;i++) {
 				Assert.IsFalse(listChargeData[i].IsDeclinedByProcessor,listChargeData[i].RecurringCharge.ErrorMsg);
 				Assert.AreEqual(RecurringChargeFailEmailStatus.NotNeeded,listResults[i].Status);
 				AssertNoEmailLine(listChargeData[i]);
+				if(isUnknown) {
+					Assert.AreEqual(RecurringChargeStatus.ChargeFailed,listChargeData[i].RecurringCharge.ChargeStatus);
+					continue;
+				}
 				AssertMarkedDeclined(listChargeData[i]);
 			}
 			Assert.AreEqual(0,_listEmailMessagesSent.Count);
@@ -266,13 +270,14 @@ namespace M2RECURTests {
 
 		[TestMethod]
 		public void PayConnect_ServerError_NoEmail() {
-			//Any 5xx is PayConnect's own problem ("PayConnect returned an error (HTTP 500)"), not the card's.
+			//Any 5xx is PayConnect's own problem, not the card's, and says nothing about the charge: it may have gone through (CardAnswer), so the card is not declined and gets no $0 payment.
 			SetUpPayConnect(PayConnectAnswer(HttpStatusCode.InternalServerError,""));
 			Assert.AreEqual(PayConnect2.PayConnectErrorKind.Vendor,PayConnect2.Mock.Response.ErrorResponse.Kind);
 			RecurringChargeData chargeData=MakeCharge(RecurDb.CreatePatient("Pc500",email:"pc.500@example.com"),20,CreditCardSource.PayConnect);
 			RecurringChargeFailEmailResult result=ChargePayConnect(chargeData);
 			StringAssert.Contains(chargeData.RecurringCharge.ErrorMsg,"HTTP 500");
-			AssertNobodyEmailed(new List<RecurringChargeData> { chargeData },new List<RecurringChargeFailEmailResult> { result });
+			AssertNobodyEmailed(new List<RecurringChargeData> { chargeData },new List<RecurringChargeFailEmailResult> { result },isUnknown:true);
+			Assert.AreEqual(0,GetPayments(chargeData).Count);
 		}
 
 		[TestMethod]

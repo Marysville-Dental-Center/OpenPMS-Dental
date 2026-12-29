@@ -786,7 +786,7 @@ namespace OpenPmsDentalBusiness {
 		private static PayConnect2Response Reconcile(ApiCredentials apiCredentials,string invoiceNumber,PayConnect2Response responseLost) {
 			bool didLookupFail;
 			GetStatusResponse transaction=FindTransactionByInvoiceNumber(apiCredentials,invoiceNumber,out didLookupFail);
-			if(transaction!=null && !IsApprovedStatus(transaction.Status)) {
+			if(transaction!=null && !string.IsNullOrWhiteSpace(transaction.Status) && !IsApprovedStatus(transaction.Status)) {
 				return MakeReconciledDeclineResponse(invoiceNumber,transaction.Status);
 			}
 			if(transaction!=null) {
@@ -810,6 +810,9 @@ namespace OpenPmsDentalBusiness {
 			string message;
 			if(responseLost.Outcome==PayConnectRequestOutcome.ResponseUnreadable) {
 				message="PayConnect answered, but its answer could not be read";
+			}
+			else if(responseLost.httpStatusCode!=0) {
+				message="PayConnect answered with an error (HTTP "+((int)responseLost.httpStatusCode).ToString(CultureInfo.InvariantCulture)+")";
 			}
 			else {
 				message="PayConnect did not answer";
@@ -913,7 +916,8 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>Turns an HTTP status and body into a response. 2xx: the route's model, or, if the body can't be read, an Error response with Outcome
-		///ResponseUnreadable (the request may have been processed). Anything else: an Error response from ParseErrorResponse. Public for tests.</summary>
+		///ResponseUnreadable (the request may have been processed); so is a transaction without its status. Anything else: an Error response from ParseErrorResponse. For a request that moves money,
+		///a status that isn't a no (CardAnswer.IsUnknownStatus) is Outcome SentNoResponse: nobody knows whether PayConnect carried it out. Public for tests.</summary>
 		public static PayConnect2Response ParseHttpResponse(ApiRoute route,HttpStatusCode statusCode,string responseBody) {
 			int code=(int)statusCode;
 			if(code>=200 && code<300) {
@@ -921,26 +925,63 @@ namespace OpenPmsDentalBusiness {
 					PayConnect2Response responseParsed=DeserializeRawResponse(responseBody,route);
 					responseParsed.httpStatusCode=statusCode;
 					responseParsed.Outcome=PayConnectRequestOutcome.Response;
-					return responseParsed;
+					if(!IsTransactionWithoutStatus(responseParsed)) {
+						return responseParsed;
+					}
 				}
 				catch(Exception ex) {
 					ex.DoNothing();
-					//The body is never put in the message: it can carry card or patient details. A 2xx means PayConnect accepted the request, so this
-					//is not a plain failure: creates are reconciled by their correlation ID, and the user is warned that it may have gone through.
-					PayConnect2Response responseBad=new PayConnect2Response();
-					responseBad.ResponseType=ResponseType.Error;
-					responseBad.httpStatusCode=statusCode;
-					responseBad.Outcome=PayConnectRequestOutcome.ResponseUnreadable;
-					responseBad.ErrorResponse=MakeErrorResponse(PayConnectErrorKind.NoAnswer,MSG_UNREADABLE);
-					return responseBad;
 				}
+				//The body is never put in the message: it can carry card or patient details. A 2xx means PayConnect accepted the request, so this
+				//is not a plain failure: creates are reconciled by their correlation ID, and the user is warned that it may have gone through.
+				PayConnect2Response responseBad=new PayConnect2Response();
+				responseBad.ResponseType=ResponseType.Error;
+				responseBad.httpStatusCode=statusCode;
+				responseBad.Outcome=PayConnectRequestOutcome.ResponseUnreadable;
+				responseBad.ErrorResponse=MakeErrorResponse(PayConnectErrorKind.NoAnswer,MSG_UNREADABLE);
+				return responseBad;
 			}
 			PayConnect2Response response=new PayConnect2Response();
 			response.ResponseType=ResponseType.Error;
 			response.httpStatusCode=statusCode;
 			response.Outcome=PayConnectRequestOutcome.Response;
 			response.ErrorResponse=ParseErrorResponse(statusCode,responseBody);
+			if(IsMoneyRoute(route) && CardAnswer.IsUnknownStatus(code)) {
+				response.Outcome=PayConnectRequestOutcome.SentNoResponse;
+				string message="PayConnect answered with an error (HTTP "+code.ToString(CultureInfo.InvariantCulture)+"). The transaction may or may not have gone through.";
+				if(response.ErrorResponse.VendorMessage!="") {
+					message+=" PayConnect says: "+response.ErrorResponse.VendorMessage;
+				}
+				response.ErrorResponse.Error=message;
+				response.ErrorResponse.Message=message;
+			}
 			return response;
+		}
+
+		///<summary>True for the requests that charge a card or give money back.</summary>
+		private static bool IsMoneyRoute(ApiRoute route) {
+			return route==ApiRoute.CreateTransaction || route==ApiRoute.CreateTransactionSurcharge || route==ApiRoute.CreateTerminalTransaction
+				|| route==ApiRoute.RefundTransaction || route==ApiRoute.VoidTransaction;
+		}
+
+		///<summary>True for a transaction that doesn't say what became of it: no body, or no status in it.</summary>
+		private static bool IsTransactionWithoutStatus(PayConnect2Response response) {
+			switch(response.ResponseType) {
+				case ResponseType.CreateTransaction:
+					return string.IsNullOrWhiteSpace(response.TransactionResponse?.Status);
+				case ResponseType.CreateSurchargeTransaction:
+					return string.IsNullOrWhiteSpace(response.TransactionSurchargeResponse?.Status);
+				case ResponseType.TerminalTransaction:
+					return string.IsNullOrWhiteSpace(response.TerminalTransactionResponse?.Status);
+				case ResponseType.Refund:
+					return string.IsNullOrWhiteSpace(response.RefundResponse?.Status);
+				case ResponseType.Void:
+					return string.IsNullOrWhiteSpace(response.VoidResponse?.Status);
+				case ResponseType.GetStatus:
+					return string.IsNullOrWhiteSpace(response.GetStatusResponse?.Status);
+				default:
+					return false;
+			}
 		}
 
 		///<summary>Maps an error body to an ErrorResponse whose Message (and Error) is a sentence for the user. Tells the key and Secret 401s apart by
@@ -2730,7 +2771,8 @@ namespace OpenPmsDentalBusiness {
 			Response,
 			///<summary>The request never left this computer (not set up, refused URL, DNS, connect or TLS failure). Nothing was charged.</summary>
 			NotSent,
-			///<summary>The request was sent but no answer came (timeout, dropped connection). It may have been processed. Creates are reconciled.</summary>
+			///<summary>The request was sent but no answer came (timeout, dropped connection), or PayConnect answered a request that moves money with a status that is no answer to it (a 5xx,
+			///408, 409, 429: CardAnswer). It may have been processed. Creates are reconciled.</summary>
 			SentNoResponse,
 			///<summary>The answer was lost or unreadable, but the transaction was found in the transaction list by its correlation ID. A GetStatus
 			///response if PayConnect approved it, an Error response (the vendor's status in its message) if not.</summary>

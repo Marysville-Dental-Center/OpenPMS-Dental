@@ -240,12 +240,13 @@ Latency is up to an hour, versus near real time with webhooks. That's acceptable
 - **401.** Interactive calls show the existing message. The poller logs the error and raises at most one `AlertItem` per clinic per day ("PaySimple credentials rejected; re-enter the key in PaySimple Setup").
 - **400 with `Meta.Errors`.** Existing `HandleWebException` → `PaySimpleException`, including the existing `CustomerDoesNotExist` recovery.
 - **429 or 5xx on a GET.** Back off 2, 4 and 8 seconds, then end this run.
-- **Timeout or dropped connection on `POST /v4/payment`.** The result is unknown, so never auto-retry.
+- **Timeout, dropped connection, a status that isn't a no (3xx, 408, 409, 429, 5xx: `CardAnswer`) or an answer without its payment on `POST /v4/payment`.** The result is unknown, so never auto-retry.
   - Every charge sends `OrderId = "OPMS-" + Guid` (the prefix is ours).
   - After a timeout, call `GET /v4/customer/{customerId}/payments` and look for that `OrderId`.
   - If it's found, treat the payment as a success.
   - Otherwise tell the user the result is unknown and to check PaySimple's web portal before charging again.
-  - Recurring charges mark the row declined, with that text in the note.
+  - A void or a return is the same: the payment is read again by its ID, and "result unknown" is said when it doesn't show the void or the return.
+  - A recurring charge is marked failed, not declined, with that text, and gets no $0 payment.
 - **PaySimple outage.** Core billing is unaffected. Payments can still be entered with other payment types (ground rule 5).
 
 ### 3.6 Hosts contacted and HQ removal

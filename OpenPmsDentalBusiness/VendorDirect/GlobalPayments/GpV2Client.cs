@@ -29,9 +29,10 @@ namespace OpenPmsDentalBusiness.VendorDirect.GlobalPayments {
 		NotConfigured,
 		///<summary>Global Payments refused the app credentials (the access token request answered 400, 401 or 403).</summary>
 		Credentials,
-		///<summary>Global Payments answered with an error status for the request itself (4xx other than 401). Nothing was processed.</summary>
+		///<summary>Global Payments answered with an error status for the request itself (a 4xx that is a no: CardAnswer; other than 401). Nothing was processed.</summary>
 		Rejected,
-		///<summary>No answer, a timeout, a 5xx or an answer this program can't read. For a request that moves money the outcome is unknown.</summary>
+		///<summary>No answer, a timeout, a status that is no answer to the request (a 5xx, 408, 409, 429: CardAnswer) or an answer this program can't read. For a request that moves money the outcome
+		///is unknown.</summary>
 		Offline,
 	}
 
@@ -321,8 +322,8 @@ namespace OpenPmsDentalBusiness.VendorDirect.GlobalPayments {
 			}
 		}
 
-		///<summary>Throws GpV2Exception for a status that isn't 2xx. 5xx is Offline (the outcome of a money request is then unknown); 4xx is Rejected.
-		///</summary>
+		///<summary>Throws GpV2Exception for a status that isn't 2xx. One that isn't a no (CardAnswer.IsUnknownStatus) is Offline (the outcome of a money request is then unknown); any other is
+		///Rejected.</summary>
 		private static void ThrowIfError(int status,string body,string what) {
 			if(status>=200 && status<=299) {
 				return;
@@ -333,8 +334,9 @@ namespace OpenPmsDentalBusiness.VendorDirect.GlobalPayments {
 				throw new GpV2Exception(GpV2ErrorKind.Credentials,status,code,"Global Payments refused the App ID or App Key."
 					+(message=="" ? "" : " "+message));
 			}
-			if(status>=500 || status==0) {
-				throw new GpV2Exception(GpV2ErrorKind.Offline,status,code,"Global Payments is not available right now (HTTP "+status+")."
+			if(CardAnswer.IsUnknownStatus(status)) {
+				throw new GpV2Exception(GpV2ErrorKind.Offline,status,code,(status>=500 || status==0 ? "Global Payments is not available right now" : "Global Payments gave no clear answer")
+					+" (HTTP "+status+")."
 					+(message=="" ? "" : " "+message));
 			}
 			throw new GpV2Exception(GpV2ErrorKind.Rejected,status,code,"Global Payments did not accept the "+what+" (HTTP "+status+")."

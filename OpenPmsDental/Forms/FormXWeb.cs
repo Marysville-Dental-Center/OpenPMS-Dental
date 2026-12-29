@@ -147,9 +147,9 @@ namespace OpenPmsDental {
 				catch(CardNotStoredException ex) {//the money was given back: the caller makes its payment, with or without X-Web's own row
 					XWebResponse_=ex.XWebResponseCur;
 				}
-				catch(ODException ex) {
+				catch(Exception ex) when(ex is ODException || CardAnswer.OfException(ex)!=null) {
 					Cursor=Cursors.Default;
-					MessageBox.Show(ex.Message);
+					CardRunL.ShowXWebNotDone(this,_creditCard.PatNum,"refund",amount,PayNumOriginal==0 ? "" : "payment "+PayNumOriginal,ex);
 					return false;
 				}
 			}

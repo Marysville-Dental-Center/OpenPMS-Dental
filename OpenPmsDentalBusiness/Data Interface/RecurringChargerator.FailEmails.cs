@@ -104,8 +104,7 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>For SendPayConnectV2, which marks every error answer PayConnect sent declined. True only when PayConnect turned the card down: its
-		///own error (PayConnectErrorKind.Vendor) with an HTTP 4xx status other than 408 (timeout), 409 (conflict, which may be a duplicate of a charge
-		///that went through) and 429 (too many requests); or a lost answer that PayConnect's transaction list shows as declined (Outcome Reconciled,
+		///own error (PayConnectErrorKind.Vendor) with an HTTP status that is a no (CardAnswer.OfStatus); or a lost answer that PayConnect's transaction list shows as declined (Outcome Reconciled,
 		///a status that says declined); or a 2xx create answer whose status is not an approval and says declined (PayConnect2.GetCreateStatusNotApproved,
 		///owner question M2-RECUR 6, fixed on 2026-11-07: such an answer was recorded as paid). False for a rejected API key or Secret (401, 403), a
 		///validation error (400 VALIDATION), any 5xx, a 2xx status that is neither an approval nor a decline (Error, blank), missing settings and no
@@ -128,7 +127,7 @@ namespace OpenPmsDentalBusiness {
 				return false;
 			}
 			int httpStatus=(errorResponse.HttpStatus>0) ? errorResponse.HttpStatus : (int)response.httpStatusCode;
-			return httpStatus>=400 && httpStatus<500 && httpStatus!=408 && httpStatus!=409 && httpStatus!=429;
+			return VendorDirect.CardAnswer.OfStatus(httpStatus)==VendorDirect.CardAnswerKind.Refused;
 		}
 
 		///<summary>Called by ClearStats at the start of a run.</summary>

@@ -202,7 +202,7 @@ namespace VendorDirectTests.PayConnectV2 {
 					Assert.AreEqual("0",PayConnect2.ApiResponseToPayConnectResponse(response).StatusCode,apiRoute+" "+status);
 					Assert.AreEqual("0",PayConnect2.ChargeResponseToPayConnectResponse(response).StatusCode,apiRoute+" "+status);
 				}
-				foreach(string status in new[] { "Declined","Error","Voided","" }) {
+				foreach(string status in new[] { "Declined","Error","Voided" }) {
 					PayConnect2.PayConnect2Response response=PayConnect2.ParseHttpResponse(apiRoute,HttpStatusCode.OK,
 						"{\"referenceId\":\"R9\",\"status\":\""+status+"\",\"type\":\"Sale\",\"amount\":500}");
 					Assert.IsNotNull(PayConnect2.GetCreateStatusNotApproved(response),apiRoute+" "+status);
@@ -212,6 +212,10 @@ namespace VendorDirectTests.PayConnectV2 {
 					Assert.AreEqual(status,payConnectResponse.Description);
 					Assert.AreEqual(PayConnect2.StatusCodeNotApproved,PayConnect2.ChargeResponseToPayConnectResponse(response).StatusCode);
 				}
+				//Without a status it says neither yes nor no: nobody knows whether the card was charged (CardAnswer).
+				PayConnect2.PayConnect2Response responseWithoutStatus=PayConnect2.ParseHttpResponse(apiRoute,HttpStatusCode.OK,"{\"referenceId\":\"R9\",\"status\":\"\",\"type\":\"Sale\",\"amount\":500}");
+				Assert.AreEqual(PayConnect2.ResponseType.Error,responseWithoutStatus.ResponseType,apiRoute.ToString());
+				Assert.AreEqual(PayConnect2.PayConnectRequestOutcome.ResponseUnreadable,responseWithoutStatus.Outcome,apiRoute.ToString());
 			}
 		}
 

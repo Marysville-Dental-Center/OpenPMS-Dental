@@ -462,7 +462,7 @@ namespace OpenPmsDentalBusiness {
 			return creditCardSource.In(CreditCardSource.PaySimplePaymentPortal,CreditCardSource.PaySimplePaymentPortalGuest) ? creditCardSource : CreditCardSource.PaySimple;
 		}
 
-		///<summary>Posts a charge. If the result is unknown (a timeout or a dropped connection after sending), looks for the charge by its OrderId
+		///<summary>Posts a charge. If the result is unknown (a timeout, a dropped connection after sending, or an answer that isn't clear), looks for the charge by its OrderId
 		///among the customer's payments: found, it is returned like a normal response (or throws like a decline); not found, or the lookup fails,
 		///throws PaySimpleResultUnknownException. Never posts the charge twice. customerId may be 0; it is then taken from the patient's PaySimple
 		///link (patNum), else read from the stored account.</summary>
@@ -491,7 +491,7 @@ namespace OpenPmsDentalBusiness {
 				catch(Exception exLookup) {
 					exLookup.DoNothing();//The original "result unknown" is what the user needs to see.
 				}
-				if(paySimplePaymentStatus==null) {
+				if(paySimplePaymentStatus==null || paySimplePaymentStatus.Id<=0) {
 					throw;
 				}
 				return PaySimpleApi.ToSaleResponse(paySimplePaymentStatus,ccSource);
@@ -535,7 +535,28 @@ namespace OpenPmsDentalBusiness {
 			if(string.IsNullOrWhiteSpace(paySimplePaymentId)) {
 				throw new Exception(Lans.g("PaySimple","Invalid PaySimple Payment ID to void."));
 			}
-			return PaySimpleApi.PutPaymentVoided(GetCredentialsForCall(clinicNum),paySimplePaymentId);
+			PaySimpleCredentials paySimpleCredentials=GetCredentialsForCall(clinicNum);
+			try {
+				return PaySimpleApi.PutPaymentVoided(paySimpleCredentials,paySimplePaymentId);
+			}
+			catch(PaySimpleResultUnknownException) {
+				PaySimplePaymentStatus paySimplePaymentStatus=GetStatusAfterLostAnswer(paySimpleCredentials,paySimplePaymentId);
+				if(paySimplePaymentStatus?.Status!=PaySimpleApi.STATUS_VOIDED) {
+					throw;
+				}
+				return PaySimpleApi.ToVoidResponse(paySimplePaymentStatus);
+			}
+		}
+
+		///<summary>The payment as PaySimple has it, after a void or a return whose answer says nothing. Null when it can't be read.</summary>
+		private static PaySimplePaymentStatus GetStatusAfterLostAnswer(PaySimpleCredentials paySimpleCredentials,string paySimplePaymentId) {
+			try {
+				return PaySimpleApi.GetPaymentStatus(paySimpleCredentials,paySimplePaymentId);
+			}
+			catch(Exception ex) {
+				ex.DoNothing();//"Result unknown" is what the user needs to see.
+				return null;
+			}
 		}
 
 		///<summary>Throws exceptions.  Will purposefully throw ODExceptions that are already translated and and formatted.</summary>
@@ -544,7 +565,17 @@ namespace OpenPmsDentalBusiness {
 			if(string.IsNullOrWhiteSpace(paySimplePaymentId)) {
 				throw new Exception(Lans.g("PaySimple","Invalid PaySimple Payment ID to reverse."));
 			}
-			return PaySimpleApi.PutPaymentReversed(GetCredentialsForCall(clinicNum),paySimplePaymentId);
+			PaySimpleCredentials paySimpleCredentials=GetCredentialsForCall(clinicNum);
+			try {
+				return PaySimpleApi.PutPaymentReversed(paySimpleCredentials,paySimplePaymentId);
+			}
+			catch(PaySimpleResultUnknownException) {
+				PaySimplePaymentStatus paySimplePaymentStatus=GetStatusAfterLostAnswer(paySimpleCredentials,paySimplePaymentId);
+				if(paySimplePaymentStatus?.Status!=PaySimpleApi.STATUS_REVERSED) {
+					throw;
+				}
+				return PaySimpleApi.ToReturnResponse(paySimplePaymentStatus);
+			}
 		}
 
 		///<summary>Throws exceptions.  Will purposefully throw ODExceptions that are already translated and and formatted.
@@ -988,14 +1019,15 @@ namespace OpenPmsDentalBusiness {
 			}
 
 			///<summary>Throws exceptions for http codes of 300 or more from API call. Throws PaySimpleResultUnknownException (carrying the OrderId in
-			///postData) when the request timed out or the connection dropped, so the caller can look the payment up instead of charging again.
-			///A decline or any result that isn't approved throws an Exception with PaySimple's text.</summary>
+			///postData) when the request timed out, the connection dropped, or the answer isn't clear (Request) or has no payment in it, so the caller can look the payment up
+			///instead of charging again. A decline or any result that isn't approved throws an Exception with PaySimple's text.</summary>
 			public static ApiResponse PostPayment(PaySimpleCredentials creds,string postData,CreditCardSource ccSource) {
 				var response=Request(ApiRoute.Payment,HttpMethod.Post,creds,postData,new PaymentEnvelope());
-				if(response==null || response.FullResponse==null || response.FullResponse.Response==null) {
-					throw new Exception("Unexpected response from PaySimple"+(response!=null ? ": "+response.RawResponse : ""));
+				PaySimplePaymentStatus paySimplePaymentStatus=response?.FullResponse?.Response?.ToStatus();
+				if(paySimplePaymentStatus==null || paySimplePaymentStatus.Id<=0) {
+					throw new PaySimpleResultUnknownException(GetOrderId(postData),reason:Lans.g("PaySimple","PaySimple's answer has no payment."));
 				}
-				return ToSaleResponse(response.FullResponse.Response.ToStatus(),ccSource);
+				return ToSaleResponse(paySimplePaymentStatus,ccSource);
 			}
 
 			///<summary>The ApiResponse for a charge PaySimple took, or throws like a decline if it wasn't approved.</summary>
@@ -1021,6 +1053,32 @@ namespace OpenPmsDentalBusiness {
 					TransType=TransType.SALE,
 					Amount=paySimplePaymentStatus.Amount,
 					CCSource=ccSource,
+				};
+			}
+
+			///<summary>The status of a payment that was voided.</summary>
+			public const string STATUS_VOIDED="Voided";
+			///<summary>The status of a payment that was given back.</summary>
+			public const string STATUS_REVERSED="ReversePosted";
+
+			///<summary>PutPaymentVoided's answer, from the payment read afterwards.</summary>
+			public static ApiResponse ToVoidResponse(PaySimplePaymentStatus paySimplePaymentStatus) {
+				return ToMoneyBackResponse(paySimplePaymentStatus,TransType.VOID,paySimplePaymentStatus.Id);
+			}
+
+			///<summary>PutPaymentReversed's answer, from the payment read afterwards.</summary>
+			public static ApiResponse ToReturnResponse(PaySimplePaymentStatus paySimplePaymentStatus) {
+				return ToMoneyBackResponse(paySimplePaymentStatus,TransType.RETURN,paySimplePaymentStatus.ReferenceId);
+			}
+
+			private static ApiResponse ToMoneyBackResponse(PaySimplePaymentStatus paySimplePaymentStatus,TransType transType,long refNumber) {
+				return new ApiResponse() {
+					Status=paySimplePaymentStatus.Status,
+					AuthCode=paySimplePaymentStatus.ProviderAuthCode,
+					PaySimpleToken=paySimplePaymentStatus.AccountId.ToString(),
+					RefNumber=refNumber.ToString(),
+					TransType=transType,
+					Amount=paySimplePaymentStatus.Amount,
 				};
 			}
 
@@ -1537,10 +1595,10 @@ namespace OpenPmsDentalBusiness {
 					#endregion
 					,paymentId
 				);
-				if(response==null || response.FullResponse==null || response.FullResponse.Response==null) {
-					throw new Exception("Unexpected response from PaySimple"+(response!=null ? ": "+response.RawResponse : ""));
+				if(response==null || response.FullResponse==null || response.FullResponse.Response==null || string.IsNullOrWhiteSpace(response.FullResponse.Response.Status)) {
+					throw new PaySimpleResultUnknownException("",reason:Lans.g("PaySimple","PaySimple's answer has no payment."));
 				}
-				if(response.FullResponse.Response.Status!="Voided") {
+				if(response.FullResponse.Response.Status!=STATUS_VOIDED) {
 					throw new ODException(Lans.g("PaySimple","Payment could not be voided.  Please try again."));
 				}
 				return new ApiResponse() {
@@ -1613,10 +1671,10 @@ namespace OpenPmsDentalBusiness {
 					#endregion
 					,paymentId
 				);
-				if(response==null || response.FullResponse==null || response.FullResponse.Response==null) {
-					throw new Exception("Unexpected response from PaySimple"+(response!=null ? ": "+response.RawResponse : ""));
+				if(response==null || response.FullResponse==null || response.FullResponse.Response==null || string.IsNullOrWhiteSpace(response.FullResponse.Response.Status)) {
+					throw new PaySimpleResultUnknownException("",reason:Lans.g("PaySimple","PaySimple's answer has no payment."));
 				}
-				if(response.FullResponse.Response.Status!="ReversePosted") {
+				if(response.FullResponse.Response.Status!=STATUS_REVERSED) {
 					throw new ODException(Lans.g("PaySimple","Payment could not be reversed.  Please try again."));
 				}
 				return new ApiResponse() {
@@ -1697,7 +1755,8 @@ namespace OpenPmsDentalBusiness {
 			}
 			///<summary>Sends one request to PaySimple and deserializes the body into the shape of responseType. Throws for an http code of 300 or more:
 			///PaySimpleCredentialsException for 401, PaySimpleException when PaySimple names the error, Exception otherwise. A charge (POST to the
-			///payment route) that times out or loses its connection throws PaySimpleResultUnknownException, because PaySimple may have taken it.
+			///payment route), a void or a return that times out, loses its connection, or gets an answer that is neither a yes nor a no (CardAnswer.IsUnknownStatus, or a body that
+			///can't be read) throws PaySimpleResultUnknownException, because PaySimple may have done it.
 			///query, if any, starts with "?". Every call runs on this workstation, never the middle tier server.</summary>
 			private static RequestResponse<T> Request<T>(ApiRoute route,HttpMethod method,PaySimpleCredentials creds,string body,T responseType,
 				string routeId="",string query="")
@@ -1729,6 +1788,7 @@ namespace OpenPmsDentalBusiness {
 				string baseUrl=GetApiBaseUrl(creds.Environment);
 				Uri uri=new Uri(GetApiUrl(baseUrl,route,routeId)+(query??""));
 				bool isCharge=(route==ApiRoute.Payment && method==HttpMethod.Post);
+				bool isMoney=isCharge || route==ApiRoute.PaymentVoided || route==ApiRoute.PaymentReversed;
 				HttpClient httpClient=GetHttpClient(baseUrl);
 				int statusCode;
 				string res;
@@ -1745,13 +1805,13 @@ namespace OpenPmsDentalBusiness {
 							res=VendorHttp.RunSync(() => httpResponseMessage.Content.ReadAsStringAsync())??"";
 						}
 					}
-					catch(VendorHttpException ex) when(isCharge && ex.Failure==VendorHttpFailure.Timeout) {
+					catch(VendorHttpException ex) when(isMoney && ex.Failure==VendorHttpFailure.Timeout) {
 						throw new PaySimpleResultUnknownException(GetOrderId(body),ex);
 					}
 					catch(VendorHttpException ex) {
 						throw new Exception(ex.Message,ex);
 					}
-					catch(HttpRequestException ex) when(isCharge) {
+					catch(HttpRequestException ex) when(isCharge || (isMoney && PayConnect2.ClassifyFailure(ex)!=PayConnect2.PayConnectRequestOutcome.NotSent)) {
 						//The connection failed or dropped. If it dropped after the request went out, PaySimple may have taken the charge.
 						throw new PaySimpleResultUnknownException(GetOrderId(body),ex);
 					}
@@ -1763,6 +1823,9 @@ namespace OpenPmsDentalBusiness {
 					if(statusCode==(int)HttpStatusCode.Unauthorized) {
 						throw new PaySimpleCredentialsException();
 					}
+					if(isMoney && CardAnswer.IsUnknownStatus(statusCode)) {
+						throw new PaySimpleResultUnknownException(GetOrderId(body),reason:Lans.g("PaySimple","PaySimple answered with an error")+" (HTTP "+statusCode+").");
+					}
 					if(!string.IsNullOrWhiteSpace(res)) {
 						HandleWebException(res);//Throws a PaySimpleException if the body is PaySimple's error object.
 					}
@@ -1772,7 +1835,12 @@ namespace OpenPmsDentalBusiness {
 				if(typeof(T)==typeof(string)) {//The caller wants the raw response, or has no use for one (DELETE answers 204 with no body).
 					return new RequestResponse<T>((T)(object)res,res);
 				}
-				return new RequestResponse<T>(JsonConvert.DeserializeAnonymousType(res,responseType),res);
+				try {
+					return new RequestResponse<T>(JsonConvert.DeserializeAnonymousType(res,responseType),res);
+				}
+				catch(JsonException ex) when(isMoney) {
+					throw new PaySimpleResultUnknownException(GetOrderId(body),ex,Lans.g("PaySimple","PaySimple's answer could not be read."));
+				}
 			}
 
 			///<summary>The OrderId in a payment body, or "".</summary>
@@ -2238,14 +2306,17 @@ namespace OpenPmsDentalBusiness {
 		}
 	}
 
-	///<summary>A charge timed out or lost its connection, and PaySimple may or may not have taken it. Never charge again automatically: look the
-	///payment up by OrderId, or have the user check PaySimple's web portal first. The message is translated and can be shown to the user.</summary>
+	///<summary>A charge, a void or a return has no clear answer: it timed out, lost its connection, or PaySimple answered with an error of its own or without the payment. PaySimple may or may
+	///not have done it. Never charge again automatically: look the payment up by OrderId, or have the user check PaySimple's web portal first. The message is translated and can be shown to
+	///the user.</summary>
 	public class PaySimpleResultUnknownException:ODException {
 		///<summary>The OrderId sent with the charge, or "".</summary>
 		public string OrderId { get; }
 
-		public PaySimpleResultUnknownException(string orderId,Exception innerException=null)
-			: base(Lans.g("PaySimple","The result of this PaySimple transaction is unknown: PaySimple did not answer in time.")+"\r\n"
+		///<summary>reason: what PaySimple's answer was, translated; "" when none came.</summary>
+		public PaySimpleResultUnknownException(string orderId,Exception innerException=null,string reason="")
+			: base((reason=="" ? Lans.g("PaySimple","The result of this PaySimple transaction is unknown: PaySimple did not answer in time.")
+				: Lans.g("PaySimple","The result of this PaySimple transaction is unknown.")+" "+reason)+"\r\n"
 				+Lans.g("PaySimple","Check the payment in PaySimple's web portal before charging again.")
 				+(string.IsNullOrEmpty(orderId) ? "" : "\r\n"+Lans.g("PaySimple","Order ID")+": "+orderId),innerException)
 		{

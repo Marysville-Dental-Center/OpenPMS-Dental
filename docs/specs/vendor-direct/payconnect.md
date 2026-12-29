@@ -242,7 +242,7 @@ The API has no idempotency key, so a lost response can't simply be retried.
   - 190 s for `terminals/transactions`
   - Today's `WebClient` default of 100 s is shorter than the "wait up to 2 minutes" message already shown on the terminal. A slow customer can make the call time out while the terminal still approves the charge.
 - **Correlation ID.** Every create (token, terminal) sends an opaque `invoiceNumber` = `"OPMS-"+<12 hex chars of a new Guid>`. It is kept on the form, and no patient data goes into it.
-- **On a timeout or connection drop after the request was sent:**
+- **On a timeout or connection drop after the request was sent, a status that isn't a no (3xx, 408, 409, 429, 5xx: `CardAnswer`), or an answer without the transaction's status:**
   1. call `GET /payments/transactions/list` with `dateFrom` = yesterday and `dateTo` = today (paging until found or exhausted). The docs don't say which time zone the dates use, so one extra day covers a transaction near midnight.
   2. match on `invoiceNumber`
   3. if found, continue as if the response had arrived: payment row, receipt, saved card
@@ -259,7 +259,7 @@ The API has no idempotency key, so a lost response can't simply be retried.
 | 400 VALIDATION | List each `param: message`. Today's code collapses this to "Validation error" in recurring charges. |
 | Declined / Error status | As today: shown in the window, payment not created, recurring charge marked declined |
 | No network, DNS failure, TLS failure | "Could not reach PayConnect. No charge was made." This is only safe to say when the request never left (connect or DNS failure). After the request was sent, follow 3.4. |
-| Timeout after send | Reconcile (3.4) |
+| Timeout after send; 3xx, 408, 409, 429 or 5xx on a sale, refund or void; a transaction without a status | Reconcile (3.4); a refund or a void, and a sale that isn't found, "may or may not have gone through" |
 | Hosted form `ERROR` / `SESSION_EXPIRED` | Show the message. Offer Reload, which calls a new embed session. |
 | Vendor down | The rest of the program is untouched. Staff can still record a card payment taken on a stand-alone terminal as an ordinary payment. Core offline use (ground rule 5) never depends on PayConnect. |
 

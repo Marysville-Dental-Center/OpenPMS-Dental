@@ -389,3 +389,25 @@ What is attached to nothing, or is more than its charge, pays the open charges. 
 **Fixed** (`PaymentEdit.OrderPaySplits`, `ClaimProcs.GetOutstandingClaimPayByTotal`), with the order of the OpenPMS API: insurance payments by total by the number of their first row; then splits by patient and number; last the splits of other patients that came with a payment plan, by date, plan and number. Splits that are not stored yet keep their place, before the stored ones. What is attached to a charge still counts on that charge first.
 
 Tests: `tests/BPAYTests/CreditOrderTests` (3), each with the same rows read in another order.
+
+## Afterwards: what counts as a card company's no
+
+2026-12-28. No schema change, no layout change. New texts, English only.
+
+A sale, refund or void that a card company answered with an error of its own was "declined" or "not voided" in some places, although it may have gone through. **Fixed** with one rule for every company, `CardAnswer`
+(`OpenPmsDentalBusiness/VendorDirect`):
+
+| Answer | What it is |
+|---|---|
+| An approval | Yes |
+| 4xx other than 408, 409 and 429; the company's own refusal | No |
+| The connection was never made | Not sent |
+| 3xx, 408, 409, 429, 5xx; a connection lost after sending; an answer that can't be read, or has no payment, ID or status in it; the codes 007 (a part approved) and 102 (still running) of X-Web and Global Payments V1 | Not known |
+
+- "Not known" is looked up where the company has a way: PayConnect's list by our invoice number, PaySimple's by the order number (a sale) or the payment's ID (a void, a return). Else it is a charge in doubt: the payment's
+  amount stays, the note and the Audit Trail name it, and staff check before the card is run again. The ledger saved through the API gets the outcome "unknown".
+- A part approved (007): from the terminal and in a direct call it was taken for a decline, and the row of a payment page stayed open until it expired. Now the row is settled with the approved amount, the window names the amount, and
+  a page that was closed raises the alert that an approval raises.
+- The program's own run of recurring charges (only the tests run it) marks such a card failed, never declined, and makes no $0 payment.
+
+Tests: `tests/BPAYTests/CardAnswerTests`: the table of the rule, every company with every such status, answers without their payment, the codes, the payment window and the recurring charges.

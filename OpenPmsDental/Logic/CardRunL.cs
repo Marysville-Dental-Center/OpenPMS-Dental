@@ -278,8 +278,28 @@ namespace OpenPmsDental {
 			return xWebResponse;
 		}
 
+		///<summary>A void or a return that X-Web did not answer with a yes, with the ledger saved by the program. A clear no and a call that was never sent say so; anything else may have gone through:
+		///that is said too, and written into the Audit Trail for the person who checks it.</summary>
+		public static void ShowXWebNotDone(IWin32Window? owner,long patNum,string transaction,double amount,string reference,Exception exception) {
+			if(CardAnswer.OfException(exception)!=CardAnswerKind.Unknown) {
+				Show(owner,exception.Message);
+				return;
+			}
+			CardChargeDoubt cardChargeDoubt=new CardChargeDoubt("X-Web",transaction,(decimal)Math.Abs(amount),"",reference,"");
+			SecurityLogs.MakeLogEntry(EnumPermType.CreditCardTerminal,patNum,cardChargeDoubt.GetLogText());
+			Show(owner,(exception is CardAnswerUnknownException ? exception.Message : cardChargeDoubt.GetLogText())
+				+"\r\n\r\n"+Lan.g(LAN,"Check with the card company before you run the card again."));
+		}
+
 		///<summary>What an X-Web call that failed leaves: refused by X-Web, not sent, or not known.</summary>
-		internal static string GetResult(Exception exception) {
+		public static string GetResult(Exception exception) {
+			CardAnswerKind? cardAnswerKind=CardAnswer.OfException(exception);
+			if(cardAnswerKind==CardAnswerKind.NotSent) {
+				return CardOutcome.NotSent;
+			}
+			if(cardAnswerKind==CardAnswerKind.Refused) {
+				return CardOutcome.Declined;
+			}
 			if(!(exception is ODException oDException)) {
 				return CardOutcome.Unknown;
 			}

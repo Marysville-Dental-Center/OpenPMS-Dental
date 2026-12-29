@@ -268,7 +268,7 @@ namespace OpenPmsDentalBusiness.WebTypes.Shared.XWeb {
 				//An answer with no ResponseCode would deserialize with code 0, which is Approval. No code is no answer: whether the gateway acted is
 				//not known, so nothing may be recorded as done (owner, 2026-12-13, CARD-DESK B1).
 				if(!XWebResponse.HasElementValue(xml,"ResponseCode")) {
-					throw new ODException(XWebResponse.GetNoAnswerMessage());
+					throw new VendorDirect.CardAnswerUnknownException(XWebResponse.GetNoAnswerMessage());
 				}
 				using(StringReader sr = new StringReader(xml)) {
 					//XWeb's xml references this class as GatewayResponse but OD wants to deserialize to a class called XWebResponse.
@@ -442,6 +442,7 @@ namespace OpenPmsDentalBusiness.WebTypes.Shared.XWeb {
 
 			///<summary>Verifies approval and sets response.PatNote.</summary>
 			protected override void PostProcessOutput(XWebResponse response) {
+				VendorDirect.CardAnswer.ThrowIfUnknown(response);
 				if(response.XWebResponseCode!=XWebResponseCodes.Approval && response.XWebResponseCode!=XWebResponseCodes.AliasSuccess) {
 					throw new ODException("DTG failed ("+response.ResponseCode.ToString()+"): "+response.ResponseDescription,
 						ODException.ErrorCodes.XWebDTGFailed);

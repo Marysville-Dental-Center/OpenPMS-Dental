@@ -915,6 +915,15 @@ namespace OpenPmsDentalBusiness {
 				xWebResponseNum=response.XWebResponseNum;
 				return true;
 			}
+			catch(Exception ex) when(IsAnswerUnknown(ex)) {
+				//Not a decline and no $0 payment: the card may have been charged. A person looks at X-Web before it is charged again.
+				string errorMsg=Lans.g(_lanThis,"Error from X-Web:")+" "+ex.Message+" "+Lans.g(_lanThis,"Check the card processor's records before charging this card again.");
+				MarkFailed(chargeData,errorMsg);
+				strBuilderResultFile.AppendLine("PatNum: "+chargeData.RecurringCharge.PatNum+" "+errorMsg);
+				amount=0;
+				xWebResponseNum=0;
+				return false;
+			}
 			catch(Exception ex) {
 				if(ex.Message.ToLower().Contains("decline")) {
 					MarkDeclined(chargeData,Lans.g(_lanThis,"Response from XWeb:")+" "+ex.Message,LogLevel.Information);
@@ -926,7 +935,7 @@ namespace OpenPmsDentalBusiness {
 				amount=0;
 				xWebResponseNum=0;
 				//An error code of XWebDTGFailed means that communication with XWeb was successful so the charge was technically attempted, return true.
-				if(ex is ODException && ((ODException)ex).ErrorCodeAsEnum!=ODException.ErrorCodes.XWebDTGFailed) {
+				if(CardAnswer.OfException(ex)==CardAnswerKind.NotSent || (ex is ODException && ((ODException)ex).ErrorCodeAsEnum!=ODException.ErrorCodes.XWebDTGFailed)) {
 					return false;
 				}
 				strBuilderResultText.Append(ex.Message);
@@ -1020,6 +1029,12 @@ namespace OpenPmsDentalBusiness {
 					MarkDeclined(chargeData,errorMessage);
 					chargeData.IsDeclinedByProcessor=chargeData.IsDeclinedByProcessor && IsPayConnect2Decline(response);//A rejected key or Secret, a validation error or a 5xx e-mails nobody.
 				}
+			}
+			if(isOutcomeUnknown) {
+				//No $0 payment either, which would say that the card was not charged: a person looks at PayConnect first.
+				strBuilderResultFile.AppendLine("PatNum: "+patNum+" Name: "+patCur.GetNameFLnoPref());
+				strBuilderResultFile.AppendLine(errorMessage);
+				return;
 			}
 			//A 2xx answer whose status is not an approval (for example Declined) gets StatusCode NotApproved, not "0": a decline below, never a payment
 			//of the amount (owner question M2-RECUR 6, fixed on 2026-11-07).
@@ -1164,7 +1179,7 @@ namespace OpenPmsDentalBusiness {
 			//An ACH payment is tracked by its PaySimple payment ID until it settles or fails (PaySimpleAchStatusSync).
 			string externalId="";
 			PaymentStatus paymentStatus=PaymentStatus.None;
-			bool doCreatePayment=true;//False for a validation error: no $0 payment (CARD-DESK B2).
+			bool doCreatePayment=true;//False for a validation error (CARD-DESK B2) and for a charge whose result is not known: no $0 payment.
 			try {
 				PaySimple.ApiResponse response=PaySimple.MakePaymentByToken(patCur,new CreditCard() {
 					CreditCardNum=chargeData.RecurringCharge.CreditCardNum,
@@ -1215,6 +1230,11 @@ namespace OpenPmsDentalBusiness {
 					MarkFailed(chargeData,Lans.g(_lanThis,"Error processing card:")+" "+ex.Message);
 					doCreatePayment=false;
 				}
+				else if(ex is PaySimpleResultUnknownException) {
+					//The card may have been charged, and PaySimple didn't show the payment when it was asked by its order ID: not declined, and no $0 payment. A person looks at PaySimple first.
+					MarkFailed(chargeData,Lans.g(_lanThis,"Error processing card:")+" "+ex.Message);
+					doCreatePayment=false;
+				}
 				else {
 					MarkDeclined(chargeData,Lans.g(_lanThis,"Error processing card:")+" "+ex.Message,LogLevel.Information);
 					chargeData.IsDeclinedByProcessor=chargeData.IsDeclinedByProcessor && IsPaySimpleDecline(ex);//Only PaySimple's own decline e-mails the patient.
@@ -1232,6 +1252,11 @@ namespace OpenPmsDentalBusiness {
 				}
 				strBuilderResultFile.AppendLine(strBuilderResultText.ToString());//add to the file string builder
 			}
+		}
+
+		///<summary>True when the card may have been charged although no answer says so (CardAnswer, the rule of every processor).</summary>
+		private static bool IsAnswerUnknown(Exception ex) {
+			return CardAnswer.OfException(ex)==CardAnswerKind.Unknown;
 		}
 
 		///<summary>True for the card sources of a PaySimple bank account (ACH), whose payments settle days later.</summary>

@@ -133,6 +133,20 @@ namespace OpenPmsDentalBusiness {
 			public EdgeExpressTransType TransType;
 			///<summary>Whether or not the tranaction was successful.</summary>
 			public bool IsSuccess => RESULT=="0";
+			///<summary>The answer is neither a yes nor a no: a part of the amount was approved (7), it is still running (102), an amount was approved all the same, or there is no code at all.</summary>
+			public bool IsUnknown {
+				get {
+					if(IsSuccess) {
+						return false;
+					}
+					string code=(string.IsNullOrWhiteSpace(RESULT) || RESULT=="-1") ? (RESPONSE??"").Trim() : RESULT.Trim();
+					if(code=="" || code=="-1") {
+						return true;
+					}
+					return (int.TryParse(code,System.Globalization.NumberStyles.None,System.Globalization.CultureInfo.InvariantCulture,out int number) && (number==(int)XWebResponseCodes.PartialApproval || number==(int)XWebResponseCodes.Pending))
+						|| PIn.Double(APPROVEDAMOUNT)>0;
+				}
+			}
 
 			///<summary>Returns a string that can be used as the note for a payment.</summary>
 			public string GetPayNote() {
@@ -539,6 +553,8 @@ namespace OpenPmsDentalBusiness {
 						return Lans.g("EdgeExpress","The card entry page expired. No charge was made.");
 					case XWebResponseCodes.TransactionCancelled:
 						return Lans.g("EdgeExpress","Card entry was cancelled. No charge was made.");
+					case XWebResponseCodes.PartialApproval:
+						return Lans.g("EdgeExpress","The card processor approved only a part of the amount:")+" "+xWebResponse.Amount.ToString("c");
 				}
 				if(xWebResponse.TransactionStatus==XWebTransactionStatus.EdgeExpressPending) {
 					return Lans.g("EdgeExpress","Payment status unknown. The program will keep checking with the card processor.");
@@ -762,15 +778,10 @@ namespace OpenPmsDentalBusiness {
 				}
 			}
 
-			///<summary>True when a request was sent, or may have been, and its answer did not arrive or can't be read: nobody knows then whether it was done.</summary>
+			///<summary>True when a request was sent, or may have been, and its answer did not arrive, can't be read or doesn't say what became of it: nobody knows then whether it was done.</summary>
 			public static bool IsAnswerLost(Exception exception) {
 				Meth.NoCheckMiddleTierRole();
-				for(Exception ex=exception;ex!=null;ex=ex.InnerException) {
-					if(ex is WebException || ex is IOException || ex is XmlException) {
-						return PayConnect2.ClassifyFailure(ex)!=PayConnect2.PayConnectRequestOutcome.NotSent;
-					}
-				}
-				return false;
+				return CardAnswer.OfException(exception)==CardAnswerKind.Unknown;
 			}
 
 			///<summary>Converts the XML string result from the EdgeExpress API to an XWebResponse. Throws exceptions.</summary>
@@ -842,15 +853,15 @@ namespace OpenPmsDentalBusiness {
 			private static string ReadResponseCode(string result) {
 				string responseCode=WebSerializer.DeserializeNode(result,"RESPONSECODE",doThrowIfNotFound:false);
 				if(string.IsNullOrWhiteSpace(responseCode)) {
-					throw new ODException(XWebResponse.GetNoAnswerMessage());
+					throw new CardAnswerUnknownException(XWebResponse.GetNoAnswerMessage());
 				}
 				return responseCode.Trim();
 			}
 
-			///<summary>True if xWebResponse, as ConvertEdgeExpressResponse made it, is an approval with an approved amount (APPROVEDAMOUNT above zero):
+			///<summary>True if xWebResponse, as ConvertEdgeExpressResponse made it, is an approval, whole or in part, with an approved amount (APPROVEDAMOUNT above zero):
 			///that is what the card was charged, and it is kept in place of the amount asked for (CARD-DESK B3).</summary>
 			internal static bool IsApprovedAmount(XWebResponse xWebResponse) {
-				return xWebResponse.XWebResponseCode==XWebResponseCodes.Approval && xWebResponse.Amount>0;
+				return xWebResponse.XWebResponseCode.In(XWebResponseCodes.Approval,XWebResponseCodes.PartialApproval) && xWebResponse.Amount>0;
 			}
 
 			///<summary>Converts the XML string result from the EdgeExpress API for a QueryPayment to an XWebResponse.</summary>
@@ -863,7 +874,7 @@ namespace OpenPmsDentalBusiness {
 				}
 				//Without RESPONSECODE the code reads 0, which is Approval. No code is no answer: the charge is in doubt (owner, 2026-12-13, CARD-DESK B1).
 				if(!eeResponse.RESPONSECODESpecified) {
-					throw new ODException(XWebResponse.GetNoAnswerMessage());
+					throw new CardAnswerUnknownException(XWebResponse.GetNoAnswerMessage());
 				}
 				//if we don't get a valid exp date back in response, set AccountExpirationDate to the default "0001-01-01"
 				DateTime expDate = DateTime.MinValue;
@@ -935,7 +946,8 @@ namespace OpenPmsDentalBusiness {
 				}
 			}
 
-			///<summary>Makes a payment using the Direct Pay URL. Does not display a webpage and an alias is required.</summary>
+			///<summary>Makes a payment using the Direct Pay URL. Does not display a webpage and an alias is required. Throws, with a CardAnswerUnknownException inside, for an answer that doesn't say
+			///what became of the charge; its row is stored.</summary>
 			public static XWebResponse ProcessPaymentDirect(long patNum,string payNote,double amount,CreditCardSource ccSource,
 				bool isWebPayment,string alias,bool allowDuplicates,List<CreditCardSource> listCreditCardSourcesEdgeExpress,
 				long clinicNum=-1) 
@@ -956,7 +968,11 @@ namespace OpenPmsDentalBusiness {
 					}
 					response.PayNote=payNote;
 					response.CCSource=ccSource;
+					if(response.XWebResponseCode==XWebResponseCodes.PartialApproval) {
+						response.TransactionStatus=XWebTransactionStatus.EdgeExpressCompletePaymentApprovedPartial;
+					}
 					FinishEdgeExpressUrlRequest(response);
+					CardAnswer.ThrowIfUnknown(response);
 					return response;
 				}
 				catch(Exception ex) {
@@ -1015,6 +1031,7 @@ namespace OpenPmsDentalBusiness {
 					XWebResponse response=SendEdgeExpressRequest(patNum,EdgeExpressTransType.CreditVoid,isHostPay:false,isWebPayment,amount:amount,
 						doCreateAlias:false,transactionID:transactionID,invoiceNo:invoiceNo);
 					FinishEdgeExpressTransaction(response);
+					CardAnswer.ThrowIfUnknown(response);
 					return response;
 				}
 				catch(Exception ex) {
@@ -1028,6 +1045,7 @@ namespace OpenPmsDentalBusiness {
 					XWebResponse response=SendEdgeExpressRequest(patNum,EdgeExpressTransType.CreditReturn,isHostPay:false,isWebPayment,amount:amount,
 						doCreateAlias:false,transactionID:transactionID,invoiceNo:invoiceNo);
 					FinishEdgeExpressTransaction(response);
+					CardAnswer.ThrowIfUnknown(response);
 					return response;
 				}
 				catch(Exception ex) {
@@ -1041,6 +1059,7 @@ namespace OpenPmsDentalBusiness {
 					XWebResponse response=SendEdgeExpressRequest(patNum,EdgeExpressTransType.CreditOnlineCapture,isHostPay:false,isWebPayment,amount:amount,
 						doCreateAlias:false,transactionID:transactionID,invoiceNo:invoiceNo);
 					FinishEdgeExpressTransaction(response);
+					CardAnswer.ThrowIfUnknown(response);
 					return response;
 				}
 				catch(Exception ex) {
@@ -1241,6 +1260,9 @@ namespace OpenPmsDentalBusiness {
 								xWebResponseUpdate.TransactionStatus=XWebTransactionStatus.EdgeExpressExpired;
 								break;
 							case XWebResponseCodes.PartialApproval:
+								//A part of the amount was charged. The row is settled with that part; a person decides about the payment (the window's doubt, or the alert of reconciliation).
+								xWebResponseUpdate.TransactionStatus=XWebTransactionStatus.EdgeExpressCompletePaymentApprovedPartial;
+								break;
 							case XWebResponseCodes.OtkSuccess:
 							case XWebResponseCodes.Undefined:
 							case XWebResponseCodes.Pending:
@@ -1376,6 +1398,7 @@ namespace OpenPmsDentalBusiness {
 					reconcileResult.CountChecked++;
 					switch(xWebResponseProcessed.TransactionStatus) {
 						case XWebTransactionStatus.EdgeExpressCompletePaymentApproved:
+						case XWebTransactionStatus.EdgeExpressCompletePaymentApprovedPartial:
 						case XWebTransactionStatus.EdgeExpressCompleteAliasCreated:
 							reconcileResult.CountApproved++;
 							InsertLateResultAlert(xWebResponseProcessed,payNumOld);
@@ -1407,7 +1430,7 @@ namespace OpenPmsDentalBusiness {
 				alertItem.Type=AlertType.Generic;
 				alertItem.FormToOpen=FormType.None;
 				alertItem.Actions=ActionType.MarkAsRead|ActionType.Delete|ActionType.ShowItemValue;
-				if(xWebResponse.TransactionStatus==XWebTransactionStatus.EdgeExpressCompletePaymentApproved) {
+				if(xWebResponse.TransactionStatus.In(XWebTransactionStatus.EdgeExpressCompletePaymentApproved,XWebTransactionStatus.EdgeExpressCompletePaymentApprovedPartial)) {
 					alertItem.Severity=SeverityType.High;
 					alertItem.Description=Lans.g("EdgeExpress","Card payment of")+" "+xWebResponse.Amount.ToStringNetFx("c")+" "+Lans.g("EdgeExpress","for")+" "
 						+patientText+" "+Lans.g("EdgeExpress","was approved after the payment window closed and was not entered automatically. If no payment shows it, attach it or void it.");

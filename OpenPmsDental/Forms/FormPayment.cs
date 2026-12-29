@@ -2616,6 +2616,15 @@ namespace OpenPmsDental {
 				return TakeCardChargeDoubt(new CardChargeDoubt("Global Payments V1",GetEdgeExpressTransactionName(edgeExpressTransType),(decimal)amt,Security.CurComputerName,
 					"invoice number "+(GetReferenceOfRun()=="" ? "PAT"+_patient.PatNum : GetReferenceOfRun()),Lan.g(this,"A payment was initiated but no response was received. The payment may or may not have processed.")));
 			}
+			if(rcmResponse.IsUnknown) {
+				string messageUnknown=Lan.g(this,"The terminal's answer does not say whether the transaction went through.")+(string.IsNullOrWhiteSpace(rcmResponse.RESULTMSG) ? "" : " "+rcmResponse.RESULTMSG);
+				if(PIn.Double(rcmResponse.APPROVEDAMOUNT)>0) {
+					messageUnknown+=" "+Lan.g(this,"Approved amount")+": "+PIn.Double(rcmResponse.APPROVEDAMOUNT).ToString("c")+". "+Lan.g(this,"If you save this payment, change its amount to that.");
+				}
+				return TakeCardChargeDoubt(new CardChargeDoubt("Global Payments V1",GetEdgeExpressTransactionName(edgeExpressTransType),(decimal)amt,Security.CurComputerName,
+					string.IsNullOrEmpty(rcmResponse.TRANSACTIONID) ? "invoice number "+(GetReferenceOfRun()=="" ? "PAT"+_patient.PatNum : GetReferenceOfRun()) : "transaction "+rcmResponse.TRANSACTIONID,
+					messageUnknown));
+			}
 			if(rcmResponse.IsSuccess && edgeExpressTransType!=EdgeExpressTransType.CreditAuth) {
 				double amtApproved=PIn.Double(rcmResponse.APPROVEDAMOUNT);
 				payNote=rcmResponse.GetPayNote();
@@ -2695,6 +2704,16 @@ namespace OpenPmsDental {
 			return payNote;
 		}
 
+		///<summary>What the card processor's answer said when it didn't say what became of the transaction; null when no answer came.</summary>
+		private static string GetUnknownAnswerText(Exception exception) {
+			for(Exception ex=exception;ex!=null;ex=ex.InnerException) {
+				if(ex is CardAnswerUnknownException) {
+					return ex.Message;
+				}
+			}
+			return null;
+		}
+
 		private static string GetEdgeExpressTransactionName(EdgeExpressTransType edgeExpressTransType) {
 			switch(edgeExpressTransType) {
 				case EdgeExpressTransType.CreditReturn:
@@ -2725,6 +2744,12 @@ namespace OpenPmsDental {
 			}
 		}
 
+		///<summary>The page's company approved only a part of the amount. That part was charged, so it is no decline; it isn't the payment that was asked for either: a person decides.</summary>
+		private string TakePartialApproval(XWebResponse xWebResponse,EdgeExpressTransType edgeExpressTransType) {
+			return TakeCardChargeDoubt(new CardChargeDoubt("Global Payments V1",GetEdgeExpressTransactionName(edgeExpressTransType),(decimal)xWebResponse.Amount,"","order number "+xWebResponse.OrderId,
+				EdgeExpress.CNP.GetUserMessage(xWebResponse)+" "+Lan.g(this,"If you save this payment, change its amount to that.")));
+		}
+
 		private string MakeEdgeExpressTransactionCNP(EdgeExpressTransType edgeExpressTransType,double amt,bool doCreateToken,
 			string aliasToken,string transactionId,double prepaidAmount = 0,long clinicNum = -1,CreditCard creditCard = null) {
 			XWebResponse xWebResponse;
@@ -2744,6 +2769,9 @@ namespace OpenPmsDental {
 						returnUrl => TakePayPage(EdgeExpress.CNP.GetUrlForPaymentPage(_patient.PatNum,textNote.Text,amt,doCreateToken,CreditCardSource.EdgeExpressCNP,false,
 							aliasToken,paymentNum:_payment.PayNum,clinicNum:clinicNumSession,returnUrl:returnUrl,invoiceNo:GetReferenceOfRun())),
 						_payment);
+					if(xWebResponseProcessed!=null && xWebResponseProcessed.XWebResponseCode==XWebResponseCodes.PartialApproval) {
+						return TakePartialApproval(xWebResponseProcessed,edgeExpressTransType);
+					}
 					if(!ShowEdgeExpressPayPageMessage(xWebResponseProcessed)) {
 						SetPayPageDoubt(xWebResponseProcessed,edgeExpressTransType,amt);
 						return null;//Still pending: the pay page was closed early, or the result isn't known yet. Reconciliation keeps checking.
@@ -2777,6 +2805,9 @@ namespace OpenPmsDental {
 						returnUrl => TakePayPage(EdgeExpress.CNP.GetUrlForCreditCardAlias(_patient.PatNum,CreditCardSource.EdgeExpressCNP,false,amt,doCreateToken,
 							clinicNum:clinicNumSession,returnUrl:returnUrl,invoiceNo:GetReferenceOfRun())),
 						_payment);
+					if(xWebResponseProcessed!=null && xWebResponseProcessed.XWebResponseCode==XWebResponseCodes.PartialApproval) {
+						return TakePartialApproval(xWebResponseProcessed,edgeExpressTransType);
+					}
 					if(!ShowEdgeExpressPayPageMessage(xWebResponseProcessed)) {
 						SetPayPageDoubt(xWebResponseProcessed,edgeExpressTransType,amt);
 						return null;//Still pending: the pay page was closed early, or the result isn't known yet. Reconciliation keeps checking.
@@ -3473,19 +3504,21 @@ namespace OpenPmsDental {
 			AddNumberOriginal(transactionId);
 			Cursor=Cursors.WaitCursor;
 			bool hasVoided=false;
+			bool isTerminalUnknown=false;//the terminal's program was asked, and its answer doesn't say whether it voided the transaction
 			if(EdgeExpress.RCM.IsRCMRunning) {
 				EdgeExpress.RcmResponse rcmResponse=null;
 				try {
 					rcmResponse=EdgeExpress.RCM.VoidTransaction(_patient,_payment.ClinicNum,transactionId,false,GetReferenceOfRun());
 				}
 				catch(Exception ex) {
-					ex.DoNothing();
+					isTerminalUnknown=EdgeExpress.CNP.IsAnswerLost(ex);
 				}
 				Cursor=Cursors.Default;
 				if(rcmResponse is null) {
 					//failed, so we will try the alternate method of voiding transaction below
 				}
 				else if(!rcmResponse.IsSuccess) {
+					isTerminalUnknown=rcmResponse.IsUnknown;
 					//throw new ODException(Lans.g(this,"Error from EdgeExpress:")+" "+rcmResponse.RESULTMSG);
 				}
 				else {
@@ -3515,7 +3548,8 @@ namespace OpenPmsDental {
 				}
 				catch(Exception ex) when(_openApproval==null) {//a void that was made is stored by VoidOnClosingGuarded
 					ex.DoNothing();
-					LogVoidNotDone("Global Payments V1","transaction "+transactionId);
+					bool isRefusedByWeb=!isTerminalUnknown && CardAnswer.OfException(ex)==CardAnswerKind.Refused;
+					LogVoidNotDone("Global Payments V1","transaction "+transactionId,isRefused:isRefusedByWeb);
 					MsgBox.Show(Lans.g(this,"There was a problem voiding the transaction.  Please try again or attempt a return instead."));
 					return;
 				}
@@ -3529,7 +3563,7 @@ namespace OpenPmsDental {
 				}
 			}
 			if(!hasVoided) {
-				LogVoidNotDone("Global Payments V1","transaction "+transactionId,isRefused:true);
+				LogVoidNotDone("Global Payments V1","transaction "+transactionId,isRefused:!isTerminalUnknown);
 				MsgBox.Show(Lans.g(this,"There was a problem voiding the transaction.  Please try again or attempt a return instead."));
 			}
 		}
@@ -4850,12 +4884,16 @@ namespace OpenPmsDental {
 					note=MakeEdgeExpressTransactionCNP(edgeExpressTransType,amt,doCreateToken,aliasToken,transactionId,prepaidAmt,clinicNum,cc);
 				}
 				catch(Exception ex) when(_openApproval==null) {//an approval is stored by RunCardGuarded
-					if(_isPayPageWaiting) {
+					CardAnswerKind? cardAnswerKind=CardAnswer.OfException(ex);
+					if(_isPayPageWaiting || cardAnswerKind==CardAnswerKind.NotSent) {
 						EndCard(CardOutcome.NotSent);
+					}
+					else if(cardAnswerKind==CardAnswerKind.Refused) {
+						EndCard(CardOutcome.Declined);
 					}
 					if(edgeExpressTransType.In(EdgeExpressTransType.CreditReturn,EdgeExpressTransType.CreditVoid,EdgeExpressTransType.CreditOnlineCapture) && EdgeExpress.CNP.IsAnswerLost(ex)) {
 						return TakeCardChargeDoubt(new CardChargeDoubt("Global Payments V1",GetEdgeExpressTransactionName(edgeExpressTransType),(decimal)amt,"","transaction "+transactionId,
-							Lan.g(this,"The transaction was sent but no response was received. It may or may not have processed.")));
+							GetUnknownAnswerText(ex)??Lan.g(this,"The transaction was sent but no response was received. It may or may not have processed.")));
 					}
 					FrmFriendlyException frmFriendlyException=new FrmFriendlyException("Error processing Global Payments V1 request",ex,false);
 					frmFriendlyException.ShowDialog();
