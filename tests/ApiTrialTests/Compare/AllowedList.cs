@@ -26,7 +26,13 @@ namespace ApiTrialTests {
 		}
 
 		public bool Allows(string action,Difference difference) {
-			return IsFor(action) && Kind==difference.Kind && Table==difference.Table && IsLike(difference.Column,Column) && IsLike(difference.ValueA,ValueA) && IsLike(difference.ValueB,ValueB);
+			return IsFor(action) && Kind==difference.Kind && Table==difference.Table && IsLike(difference.Column,Column) && IsLike(difference.ValueA,ValueA) && IsLike(difference.ValueB,ValueB)
+				&& !IsFailureHidden(difference.ValueA,ValueA) && !IsFailureHidden(difference.ValueB,ValueB);
+		}
+
+		///<summary>What two people said stands in one line, and a * may stand for any part of it. Not for a failure: only an entry that names one allows it.</summary>
+		private static bool IsFailureHidden(string value,string pattern) {
+			return value.Contains(SideHost.FAILED,StringComparison.Ordinal) && !pattern.Contains(SideHost.FAILED,StringComparison.Ordinal);
 		}
 
 		///<summary>pattern: * for any text, # for any digits.</summary>

@@ -29,6 +29,10 @@ namespace ApiTrialTests {
 			Assert.AreEqual(0,new AllowedList { Entries={ MakeAllowed("*","2.5") } }.GetNotAllowed("Delete",new[] { _difference }).Count,"any action");
 			Assert.AreEqual(0,new AllowedList { Entries={ MakeAllowed("*","#.#") } }.GetNotAllowed("Delete",new[] { _difference }).Count,"any digits");
 			Assert.AreEqual(1,new AllowedList { Entries={ MakeAllowed("*","#") } }.GetNotAllowed("Delete",new[] { _difference }).Count,"digits are digits");
+			Difference differenceSaid=new Difference(DifferenceKind.Said,"said","","","","Closed with: OK","Closed with: OK; "+SideHost.FAILED+"InvalidOperationException: x");
+			AllowedList MakeList(string valueB) => new AllowedList { Entries={ new AllowedDifference { Action="Delete",Kind=DifferenceKind.Said,Table="said",ValueA="*",ValueB=valueB,ParityRow="A 1" } } };
+			Assert.AreEqual(1,MakeList("Closed with: OK*").GetNotAllowed("Delete",new[] { differenceSaid }).Count,"a failure is not any text");
+			Assert.AreEqual(0,MakeList("*"+SideHost.FAILED+"InvalidOperationException: *").GetNotAllowed("Delete",new[] { differenceSaid }).Count,"an entry that names it");
 		}
 
 		///<summary>That the direct side broke is a fault the harness notes itself. Only a row of that very action with those very words explains it.</summary>
