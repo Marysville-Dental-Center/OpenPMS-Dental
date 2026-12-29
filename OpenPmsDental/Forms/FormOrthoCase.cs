@@ -93,7 +93,18 @@ namespace OpenPmsDental {
 			#endregion
 			FillGridOrthoScheduleColumns();
 			//Show secondary insurance fee fields if patient has more than one insurance plan.
-			DoShowSecondaryIns(PatPlans.GetPatPlansForPat(_patient.PatNum).Count>1);
+			bool hasSecondaryInsurance;
+			if(!IsReadThroughApi) {
+				hasSecondaryInsurance=PatPlans.GetPatPlansForPat(_patient.PatNum).Count>1;
+			}
+			else if(_isNew) {
+				hasSecondaryInsurance=HasSecondaryInsuranceNew;
+			}
+			else if(!Reads_TryFill(out hasSecondaryInsurance)) {
+				DialogResult=DialogResult.Cancel;
+				return;
+			}
+			DoShowSecondaryIns(hasSecondaryInsurance);
 			if(_isNew) {
 				_doPreventTextChangedEvent=true;
 				if(!_isShowingSecondary) {
@@ -107,6 +118,19 @@ namespace OpenPmsDental {
 			}
 			//Else, existing ortho case, get data
 			_orthoCaseOld=_orthoCase.Copy();
+			if(!IsReadThroughApi) {
+				FillFromDatabase();
+			}
+			//In the order of the days: the database gives them in none (docs/port-notes/READS-ORTHO.md, OB3).
+			_listProceduresVisit=_listProceduresVisit.OrderBy(x => x.ProcDate).ThenBy(x => x.ProcNum).ToList();
+			//Set Fields, buttons, and Grid
+			checkIsTransfer.Checked=_orthoCase.IsTransfer;//Have to set this control here so that SetExistingOrthoCaseControls() can use checked state.
+			SetExistingOrthoCaseControls();
+			RefreshGridOrthoScheduleRows();
+		}
+
+		///<summary>What a stored case has beside its own row.</summary>
+		private void FillFromDatabase() {
 			_orthoPlanLinkSchedule=OrthoPlanLinks.GetOneForOrthoCaseByType(_orthoCase.OrthoCaseNum,OrthoPlanLinkType.OrthoSchedule);
 			_orthoPlanLinkScheduleOld=_orthoPlanLinkSchedule.Copy();
 			_orthoSchedule=OrthoSchedules.GetOne(_orthoPlanLinkSchedule.FKey);
@@ -131,10 +155,6 @@ namespace OpenPmsDental {
 			_listProceduresVisit.RemoveAll(x => x.ProcNum==0);//Remove any blank procs that were added to list by GetManyProc(), mostly precautionary
 			//Should only be one patient pay plan linked per ortho case.
 			_orthoPlanLinkPatPayPlan=OrthoPlanLinks.GetOneForOrthoCaseByType(_orthoCase.OrthoCaseNum,OrthoPlanLinkType.PatPayPlan);
-			//Set Fields, buttons, and Grid
-			checkIsTransfer.Checked=_orthoCase.IsTransfer;//Have to set this control here so that SetExistingOrthoCaseControls() can use checked state.
-			SetExistingOrthoCaseControls();
-			RefreshGridOrthoScheduleRows();
 		}
 
 		private void FillGridOrthoScheduleColumns() {
@@ -778,8 +798,7 @@ namespace OpenPmsDental {
 					return;
 				}
 				try {
-					OrthoCases.Delete(_orthoCase.OrthoCaseNum,_orthoSchedule,_orthoPlanLinkSchedule
-						,OrthoProcLinks.GetManyByOrthoCase(_orthoCase.OrthoCaseNum),_orthoPlanLinkPatPayPlan);
+					DeleteCase();
 					DialogResult=DialogResult.OK;
 					return;
 				}
@@ -840,7 +859,7 @@ namespace OpenPmsDental {
 			};
 			try {
 				ProceduresArea.IsRouted();//throws when the API cannot be used
-				OrthoCasesApi.Save(orthoCase,_isNew ? null : _orthoCaseOld,orthoCaseSave);
+				OrthoCasesApi.Save(orthoCase,_isNew ? null : _orthoCaseOld,orthoCaseSave,_rowETag);
 			}
 			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
 				ProceduresQuestionL.ShowRefusal(this,ex);
@@ -924,11 +943,13 @@ namespace OpenPmsDental {
 			if(!Security.IsAuthorized(EnumPermType.PayPlanEdit)) {
 				return;
 			}
-			if(_payPlanPatient!=null) {
-				_payPlanPatient=PayPlans.GetOne(_payPlanPatient.PayPlanNum);//Refresh if we are opening the pay plan again, in case it was deleted.
-			}
-			else if(_payPlanPatient==null &&_orthoPlanLinkPatPayPlan!=null) {//Get from link if we have not opened pay plan yet.
-				_payPlanPatient=PayPlans.GetOne(_orthoPlanLinkPatPayPlan.FKey);
+			//Refresh if we are opening the pay plan again, in case it was deleted. Get from link if we have not opened pay plan yet.
+			long payPlanNum=_payPlanPatient!=null ? _payPlanPatient.PayPlanNum : _orthoPlanLinkPatPayPlan!=null ? _orthoPlanLinkPatPayPlan.FKey : 0;
+			if(payPlanNum!=0) {
+				if(!TryGetPayPlan(payPlanNum,out PayPlan payPlan)) {
+					return;
+				}
+				_payPlanPatient=payPlan;
 			}
 			if(_payPlanPatient==null) {//If pay plan is null it was never created or it was deleted since the window opened.
 				_orthoPlanLinkPatPayPlan=null;
@@ -939,7 +960,16 @@ namespace OpenPmsDental {
 			formPayPlanDynamic.ListOrthoCaseProcsForNewPayPlan=listProcedures;
 			formPayPlanDynamic.ShowDialog();
 			if(LedgerCalls.IsOn() && _payPlanPatient.IsNew) {//MA-ROUTE-LEDGER: there was no plan before it was saved; null when it was not
-				_payPlanPatient=formPayPlanDynamic.PayPlanNumSaved==0 ? null : PayPlans.GetOne(formPayPlanDynamic.PayPlanNumSaved);
+				if(formPayPlanDynamic.PayPlanNumSaved==0) {
+					_payPlanPatient=null;
+				}
+				else if(TryGetPayPlan(formPayPlanDynamic.PayPlanNumSaved,out PayPlan payPlanSaved)) {
+					_payPlanPatient=payPlanSaved;
+				}
+				else {//it was saved, and is linked by its number with the case
+					_payPlanPatient.PayPlanNum=formPayPlanDynamic.PayPlanNumSaved;
+					_payPlanPatient.IsNew=false;
+				}
 			}
 			else if(formPayPlanDynamic.DialogResult==DialogResult.Cancel && _payPlanPatient.IsNew) {
 				try {
@@ -953,7 +983,10 @@ namespace OpenPmsDental {
 				}
 			}
 			else {
-				_payPlanPatient=PayPlans.GetOne(_payPlanPatient.PayPlanNum);
+				if(!TryGetPayPlan(_payPlanPatient.PayPlanNum,out PayPlan payPlanNow)) {
+					return;
+				}
+				_payPlanPatient=payPlanNow;
 				if(_payPlanPatient==null) {//In case pay plan was deleted from form.
 					_orthoPlanLinkPatPayPlan=null;
 				}
@@ -995,8 +1028,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			try {
-				OrthoCases.Delete(_orthoCase.OrthoCaseNum,_orthoSchedule,_orthoPlanLinkSchedule
-				,OrthoProcLinks.GetManyByOrthoCase(_orthoCase.OrthoCaseNum),_orthoPlanLinkPatPayPlan);
+				DeleteCase();
 			}
 			catch(ApplicationException ex) {
 				FriendlyException.Show(ProcedureCalls.GetTextShown(ex),ex);

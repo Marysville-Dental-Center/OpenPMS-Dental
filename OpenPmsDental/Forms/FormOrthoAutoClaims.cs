@@ -21,7 +21,9 @@ namespace OpenPmsDental {
 		}
 
 		private void FormAutoOrtho_Load(object sender,EventArgs e) {
-			_table=PatPlans.GetOutstandingOrtho();
+			if(!IsReadThroughApi) {
+				_table=PatPlans.GetOutstandingOrtho();
+			}
 			if(!Security.CurUser.ClinicIsRestricted) {
 				comboClinics.IncludeAll=true;
 			}
@@ -35,6 +37,15 @@ namespace OpenPmsDental {
 		}
 
 		private void FillGrid() {
+			if(IsReadThroughApi) {
+				Reads_Ask();
+				return;
+			}
+			ShowClaims(_table);
+		}
+
+		private void ShowClaims(DataTable table) {
+			_table=table;
 			long clinicNum = 0;
 			if(!comboClinics.IsAllSelected) {
 				clinicNum=comboClinics.ClinicNumSelected;
@@ -116,6 +127,21 @@ namespace OpenPmsDental {
 			if(!MsgBox.Show(this,MsgBoxButtons.YesNo,"Are you sure you want to generate claims and procedures for all patients and insurance plans?")) {
 				return;
 			}
+			if(!TryGetEarlier(gridMain.SelectedIndices.Select(x => (DataRow)gridMain.ListGridRows[x].Tag),out Dictionary<long,OrthoAutoEarlier> dictEarlier)) {
+				return;
+			}
+			using(Reads_BeginSaves()) {
+				GenerateClaims(dictEarlier);
+			}
+			if(IsReadThroughApi) {
+				Reads_AskAgain();
+				return;
+			}
+			FillGrid();
+		}
+
+		///<summary>dictEarlier: by PatPlanNum; null to ask the database for each row.</summary>
+		private void GenerateClaims(Dictionary<long,OrthoAutoEarlier> dictEarlier) {
 			List<long> listPlanNums = new List<long>();
 			List<long> listPatPlanNums = new List<long>();
 			List<long> listInsSubNums = new List<long>();
@@ -165,6 +191,12 @@ namespace OpenPmsDental {
 					listPatientsFailed.Add(patient);
 					continue;
 				}
+				OrthoAutoEarlier orthoAutoEarlier=null;
+				if(dictEarlier!=null && !dictEarlier.TryGetValue(patPlanNum,out orthoAutoEarlier)) {//another computer made the claim, or the coverage was changed
+					listNotMade.Add((patient.GetNameLF(),OrthoAutoMade.NotTried(Lan.g(this,"This claim is not due any more."))));
+					rowsFailed++;
+					continue;
+				}
 				InsPlan insPlan = InsPlans.GetPlan(insPlanNum,listInsPlansSelected);
 				PatPlan patPlan = listPatPlansSelected.FirstOrDefault(x => x.PatPlanNum == patPlanNum);
 				InsSub insSub = listInsSubsSelected.FirstOrDefault(x => x.InsSubNum==insSubNum);
@@ -183,7 +215,7 @@ namespace OpenPmsDental {
 				}
 				DateSpan dateSpanMonthsRem=new DateSpan(PIn.Date(row["DateBanding"].ToString()).AddMonths(PIn.Int(row["MonthsTreat"].ToString())),DateTime.Today);
 				//The procedure and its claim. A row without a claim counts as failed and stays in the list; the next try goes on with the procedure that is left (OrthoAutoClaims).
-				OrthoAutoMade orthoAutoMade=OrthoAutoClaims.Make(OrthoAutoClaims.GetEarlier(patNum,codeNum,dateTimeDue,insSubNum),
+				OrthoAutoMade orthoAutoMade=OrthoAutoClaims.Make(orthoAutoEarlier??OrthoAutoClaims.GetEarlier(patNum,codeNum,dateTimeDue,insSubNum),
 					() => Procedures.CreateOrthoAutoProcsForPat(patNum,codeNum,provNum,clinicNum,dateTimeDue),
 					procedure => {
 						//create a claimproc
@@ -219,7 +251,6 @@ namespace OpenPmsDental {
 			for(int i=0;i<listRowsSucceeded.Count;i++) {
 				_table.Rows.Remove(listRowsSucceeded[i]);
 			}
-			FillGrid();
 		}
 
 		private void butSelectAll_Click(object sender,EventArgs e) {

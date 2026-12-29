@@ -159,7 +159,7 @@ namespace OpenPmsDental {
 
 		private void ButAddOrthoCase_Click(object sender,EventArgs e) {
 			using ApiSaveScope apiSaveScope=SavesOfAccount();//READS-RD6
-			using FormOrthoCase formOrthoCase=new FormOrthoCase(true,_patient);
+			using FormOrthoCase formOrthoCase=new FormOrthoCase(true,_patient) { HasSecondaryInsuranceNew=_loadData?.ListPatPlans?.Count>1 };
 			formOrthoCase.ShowDialog();
 			ModuleSelected(_patient.PatNum);
 		}

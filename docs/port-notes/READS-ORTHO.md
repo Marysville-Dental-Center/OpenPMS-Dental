@@ -1,7 +1,7 @@
 # READS-ORTHO: the Ortho Chart, Edit Ortho Case, hardware and automatic ortho claims, read through the API
 
 What the orthodontic windows read today, what one answer of the service has to bring in its place, and what is missing in the specification. For the package of [reading through the OpenPMS API](../specs/api-reads.md) that moves them.
-Nothing is switched on by this note, and no code came with it.
+Built so far, **switched off** (`ApiRouting.AreasReadInThisBuild` is empty): the list of automatic ortho claims and Edit Ortho Case ([Part 8](#part-8-built)). The Ortho Chart and the rest are still read from the database only.
 
 **Compared:** the program at `a83bae2b3` with OpenPMS-Dental-API's specification at `0549752` (2026-12-28). By reading only: nothing was run or measured, and the service's code was not read.
 
@@ -147,9 +147,34 @@ Every column of FOA has its field, and so has what a claim is made from. Differe
 |---|---|---|
 | OB1 | The list of automatic ortho claims takes the date of the first banding, but the provider and the clinic of any completed banding procedure: the question groups by patient without saying which row's provider is meant. After a second banding by another provider or in another clinic, the claim can be made for the wrong one, and the row can be missing with a clinic chosen. **Fixed:** all three of the first completed one, by date and `ProcNum` | PP `GetOutstandingOrtho`, the part `banding` |
 | OB2 | Two rows of the Ortho Chart with the same date and time change places. **Fixed:** then by `OrthoChartRowNum` | FOC, `OrderBy(x => x.DateTimeService)` |
+| OB3 | Edit Ortho Case lists the completed visits as the database gives them, so one that was entered late stands before earlier ones. **Fixed:** by the day, then by `ProcNum`, both ways to read | FOE `FormOrthoCase_Load` |
 
-Both are fixed in the reads from the database: `OrthoAutoClaimListDbTests`.
+OB1 and OB2 are fixed in the reads from the database: `OrthoAutoClaimListDbTests`. OB3: `OrthoCaseWindowTests`.
 
 # Part 7. Not read
 
 How the claims are made from the list; the medical and vaccine windows ([api-reads, section 11](../specs/api-reads.md#11-order-and-packages)); the printed Ortho Chart and its sheets; `orthochartlog`, which is a log for the program's makers. No size is written here before a measure: a chart of several years with 20 columns is the one to measure.
+
+# Part 8. Built
+
+| Window | Operations | Calls | Area |
+|---|---|---|---|
+| Automatic ortho claims (`FormOrthoAutoClaims`) | `listOrthoAutoClaims` | 1 for each choice of clinics, more only for more than one page. Generate Claims: 1 for all rows chosen, 1 for each procedure that an earlier try left, and the list once afterwards | Claims |
+| Edit Ortho Case (`FormOrthoCase`), stored | `getOrthoCaseEdit` | 1. Save, Close and Delete read nothing before: `RowETag` goes with them | Procedures |
+| Edit Ortho Case, new | none | 0: the Account says whether there is a second coverage | |
+| Its payment plan | `getPayPlan` | 1 when its button is pressed for a plan that is linked, and 1 after the plan's window | |
+
+**In the code:** `Api/Claims/OrthoAutoClaimReads.cs`, `Api/Procedures/OrthoCaseReads.cs`, and the windows' `.Reads.cs` files. The windows fill themselves by the same code both ways.
+
+**What is different from the database**
+
+| | With the API |
+|---|---|
+| The list while somebody works in it | is not drawn anew by itself; its title says that something changed. After Generate Claims it is read once, and the rows that are left stay chosen |
+| A row that is not due any more when its claim is to be made (another computer made it, or the coverage was changed) | no claim is made, and the patient is named with "This claim is not due any more." From the database such a claim counts as made when it is there |
+| A case that was deleted meanwhile | is said, and the window closes |
+| Without an answer about the payment plan | nothing is done. It is not taken for a plan that was deleted, which would make a new one |
+
+**Not read through the API yet:** what a claim is made from (plans, coverages, benefits, the patient), and the banding procedures to choose from (`FormProcBandingSelect`).
+
+**Tests:** `OrthoAutoClaimWindowTests` and `OrthoCaseWindowTests` open each window with a scratch database and a stand-in of the API over the same rows, compare all texts, rows and buttons both ways, and count the calls.

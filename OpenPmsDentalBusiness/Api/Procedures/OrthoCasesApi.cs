@@ -27,7 +27,8 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 	public static class OrthoCasesApi {
 		///<summary>Saves the case as the window has it. orthoCaseOld: as the window opened with it, null for a new case, whose number is put into orthoCase.
 		///Throws ApiPreconditionFailedException when someone else changed the case since.</summary>
-		public static void Save(OrthoCase orthoCase,OrthoCase? orthoCaseOld,OrthoCaseSave orthoCaseSave) {
+		///<param name="rowETag">Of the case as the window read it through the API (OrthoCaseEditData.RowETag); "" to read it again and compare.</param>
+		public static void Save(OrthoCase orthoCase,OrthoCase? orthoCaseOld,OrthoCaseSave orthoCaseSave,string rowETag="") {
 			SaveOrthoCaseRequest saveOrthoCaseRequest=new SaveOrthoCaseRequest {
 				PatNum=orthoCase.PatNum,
 				OrthoCaseNum=orthoCaseOld==null ? (long?)null : orthoCase.OrthoCaseNum,
@@ -48,7 +49,7 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 				IsClosed=orthoCaseSave.IsClosed ? true : (bool?)null,
 			};
 			ApiOrthoCase apiOrthoCase=ProcedureCalls.Save<ApiOrthoCase>(orthoCase,ApiOperations.SaveOrthoCase,ProcedureCalls.ToBody(saveOrthoCaseRequest),
-				funcReadETag:orthoCaseOld==null ? (Func<string>?)null : () => ReadETag(orthoCaseOld),isCreating:orthoCaseOld==null).Value!;
+				funcReadETag:orthoCaseOld==null ? (Func<string>?)null : () => rowETag!="" ? rowETag : ReadETag(orthoCaseOld),isCreating:orthoCaseOld==null).Value!;
 			TakeStored(orthoCase,apiOrthoCase);
 		}
 
@@ -60,10 +61,10 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 			return orthoCaseActivated.Warnings;
 		}
 
-		///<summary>Deletes the case with its schedule and its links.</summary>
-		public static void Delete(long orthoCaseNum) {
+		///<summary>Deletes the case with its schedule and its links. rowETag: as with Save; "" to delete it as it is now.</summary>
+		public static void Delete(long orthoCaseNum,string rowETag="") {
 			ProcedureCalls.Save<ApiEmpty>(new object(),ApiOperations.DeleteOrthoCase,null,null,ProcedureCalls.Path("OrthoCaseNum",orthoCaseNum),
-				() => Read(orthoCaseNum).ETag);
+				() => rowETag!="" ? rowETag : Read(orthoCaseNum).ETag);
 		}
 
 		private static ApiResponse<ApiOrthoCase> Read(long orthoCaseNum) {

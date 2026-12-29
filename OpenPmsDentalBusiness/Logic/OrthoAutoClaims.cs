@@ -39,6 +39,11 @@ namespace OpenPmsDentalBusiness {
 		public bool IsUnknown { get; internal set; }
 		///<summary>Why there is no claim, for the screen; "" when there is one.</summary>
 		public string Reason { get; internal set; }="";
+
+		///<summary>Nothing was tried, for this reason.</summary>
+		public static OrthoAutoMade NotTried(string reason) {
+			return new OrthoAutoMade { Reason=reason };
+		}
 	}
 
 	public static class OrthoAutoClaims {

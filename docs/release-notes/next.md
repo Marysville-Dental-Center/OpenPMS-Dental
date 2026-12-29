@@ -1106,6 +1106,7 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - With the super family's list turned off again, the patient shown stays the patient of the whole program; it had become the head of the family.
 - "Show completed payment plans" leaves "Entire Family" selected.
 - A new payment plan of an account that Transworld collects suspends that account, also when you go on to another patient from the payment plan's window.
+- **Edit Ortho Case** lists the completed visits by their days. One that was entered late could stand before earlier ones ([port note](../port-notes/READS-ORTHO.md#part-6-the-programs-own-faults)).
 
 ### Statements
 
