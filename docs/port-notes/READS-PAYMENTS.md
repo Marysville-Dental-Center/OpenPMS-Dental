@@ -30,7 +30,7 @@ Every piece is switched off (area `Ledger`), leaves the way through the database
 
 **Shared, built once:** the answer's rows and entries (P4), one class for a dialog of the ledger (question, waiting, "has changed", saves in its scope; P1). The Account's saves name its screen as READS-RD6 has it: a dialog that closes after its save asks nothing more.
 
-**Missing in the specification:** nothing that a piece waits for. Open is the shorter answer without settled charges (Y1); it is measured with P4. Since the program's client was made, the windows of one adjustment and one plan also name `patientlink.*` and `program.*` among what changes them, and the portal's payments `cardtransaction.*`; the client takes that with its next version.
+**Missing in the specification:** nothing that a piece waits for. Open is the shorter answer without settled charges (Y1); it is measured with P4.
 
 ### P1, built
 
@@ -112,7 +112,7 @@ Switched off, with [LedgerListsTests.Payment](../../tests/OpenPmsApiTests/Ledger
 
 ### P7, not built: voids and refunds that the server sends
 
-The specification has it since its commit `3f60cff3` ([card transactions](https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API/blob/main/docs/reference/card-transactions.md)). It waits for the generated client. No window gets a new box and the messages of today stay.
+The specification has it since its commit `3f60cff3` ([card transactions](https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API/blob/main/docs/reference/card-transactions.md)). The program's client has it (specification `8b5721a`): voids and returns of the three, and PaySimple's saved cards. What "Published later" below names comes with the client's next version. No window gets a new box and the messages of today stay.
 
 - **Who sends.** The program sends `CanRun` only where `/cardtransactions` lists the feature `CardCallsByServer`, and goes by `RunBy` of the answer alone: left out or `Workstation`, it sends as today; `Server`, it asks for no token, calls
   `runCardTransaction` and sends nothing itself; any other word, nobody sends, and staff read that the program has to be updated. One rule, in `CardRunL`, for all windows. For a transaction of the server's the program keeps no "not sent" of
@@ -133,6 +133,12 @@ The specification has it since its commit `3f60cff3` ([card transactions](https:
   an alert names it (`card_transaction_found`); it is shown like the other alerts about cards. The window sends no token and none is read for it.
 - **Removing a card saved at PaySimple.** With the server's way the window first removes the token of another card company, as today, then calls the delete with `AtProcessor`. `processor_refused`: the card stays, and staff read PaySimple's words.
   `processor_unclear`: the question of today, "Do you still want to delete the card", with `detail` as the reason; on Yes the delete is sent again without `AtProcessor`.
+- **Published later** (specification `4ec91df`), for the client's next version: the answers of `runCardTransaction` and `getCardTransaction` have `PaymentETag`, the version that the open window's Save takes, so that the payment
+  is not read again only for it. `card_account_missing` (409): no account of the practice is known for the card, and staff read that it has to be saved once more. The account is that of the newest approved transaction on the
+  card, else that of the card's clinic. Another transaction on the same saved card that is `Sent` or in doubt holds a new one back, at every card company. A change of a saved card is refused first where only a workstation can make it
+  (`by_workstation`, X-Charge's own cards).
+- **Not changed:** the terminal window of PayConnect gives a card its source before it looks at another token of the card, so a card with a token of X-Charge too is listed as PayConnect's. Which source it should have decides who runs
+  its recurring charges; that is a choice, not part of this.
 - **Tests:** the table of `RunBy`; each state and code in each window; a window that is closed while it runs, and one that stops after four minutes; no call to a processor and no token asked for in any test of the server's way.
 
 ## Published since
