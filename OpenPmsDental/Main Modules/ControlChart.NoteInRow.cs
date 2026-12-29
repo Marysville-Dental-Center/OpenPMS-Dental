@@ -23,6 +23,7 @@ using CodeBase;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api.Procs;
+using ApiSaveScope=OpenPmsDentalBusiness.Api.ApiSaveScope;
 
 namespace OpenPmsDental {
 	public partial class ControlChart {
@@ -193,6 +194,7 @@ namespace OpenPmsDental {
 		}
 
 		private void menuItemNoteSign_Click(object sender,EventArgs e) {
+			using ApiSaveScope apiSaveScope=SavesOfChart();//READS-CHART
 			List<long> listProcNums=NoteRow_GetSelectedProcNums();
 			if(listProcNums.Count==0) {
 				return;
@@ -989,6 +991,7 @@ namespace OpenPmsDental {
 
 		///<summary>Append... on a locked procedure: Open Dental's append window, a new procnote row.</summary>
 		private void NoteRow_Append() {
+			using ApiSaveScope apiSaveScope=SavesOfChart();//READS-CHART
 			if(_noteInRow==null) {
 				return;
 			}
@@ -1023,6 +1026,7 @@ namespace OpenPmsDental {
 		///<summary>Ctrl+Enter, or leaving the row: saves through ProcNoteEditing.Save, with Procedure Info's questions (a cleared signature of another
 		///user, Procedure Note Merge) and its alerts and audit entries. Then the row is refreshed in place (FillProgNotes, same patient).</summary>
 		private bool NoteRow_Save() {
+			using ApiSaveScope apiSaveScope=SavesOfChart();//READS-CHART
 			if(_noteInRow==null) {
 				return true;
 			}
@@ -1191,6 +1195,7 @@ namespace OpenPmsDental {
 		///and Remove), as in Open Dental: OK keeps it, Cancel removes it (the window's own Cancel). Kept, the notes copied into it leave their
 		///procedures when ProcGroupNoteDoesAggregate is on (unsigned notes only, of the procedures still attached).</summary>
 		private void NoteRow_OpenNewGroupNote(Procedure procedureGroup,List<ProcGroupItem> listProcGroupItems,List<Procedure> listProcedures) {
+			using ApiSaveScope apiSaveScope=SavesOfChart();//READS-CHART
 			using FormProcGroup formProcGroup=new FormProcGroup();
 			formProcGroup.ProcedureGroup=procedureGroup;
 			formProcGroup.ListProcGroupItems=listProcGroupItems;

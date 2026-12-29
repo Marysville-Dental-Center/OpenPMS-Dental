@@ -33,7 +33,9 @@ namespace OpenPmsDental {
 				_contextMenuPlanned.Items.Add(Lan.g(this,"Scheduling..."),null,menuPlannedScheduling_Click);
 				gridPlanned.ContextMenuStrip=_contextMenuPlanned;
 			}
-			SchedulingReleases_FillColumnAsync(Pd.PatNum);
+			if(!IsReadThroughApi) {//READS-CHART: else the lines came with the planned appointments
+				SchedulingReleases_FillColumnAsync(Pd.PatNum);
+			}
 		}
 
 		private async void SchedulingReleases_FillColumnAsync(long patNum) {
@@ -79,6 +81,7 @@ namespace OpenPmsDental {
 		}
 
 		private void menuPlannedScheduling_Click(object? sender,EventArgs e) {
+			using ApiSaveScope? apiSaveScope=SavesOfChart();//READS-CHART
 			int index=gridPlanned.GetSelectedIndex();
 			if(index<0) {
 				MsgBox.Show(this,"Select a planned appointment first.");

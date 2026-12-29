@@ -9,6 +9,7 @@ using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using ApiSaveScope=OpenPmsDentalBusiness.Api.ApiSaveScope;
 
 namespace OpenPmsDental {
 	public partial class ControlChart {
@@ -95,6 +96,7 @@ namespace OpenPmsDental {
 		///preauthorizations and opens each one in Edit Claim, as the Treatment Plan module's PreAuthorization button does; "Later" closes the reminder,
 		///and the procedures stay flagged in the Treatment Plan and Appointments modules.</summary>
 		private async System.Threading.Tasks.Task PreAuthReminder_Show(List<long> listProcNums) {
+			using ApiSaveScope apiSaveScope=SavesOfChart();//READS-CHART
 			//F4 (design section 7): with an API address the practice's list gives candidates too; PredetLogic.GetNeeds keeps them only when the
 			//states are shown.
 			List<PreAuthNeed> listCandidates=CarrierPreAuths.GetNeedsForProcNums(listProcNums,
@@ -116,7 +118,7 @@ namespace OpenPmsDental {
 			if(formPreAuthReminder.ShowDialog()!=DialogResult.OK) {
 				return;//Later
 			}
-			if(PreAuthL.CreatePreAuths(Pd.Patient,Pd.Family,listPreAuthNeeds)) {
+			if(PreAuthL.CreatePreAuths(GetPatientWhole(),GetFamilyWhole(),listPreAuthNeeds)) {
 				ModuleSelected(Pd.PatNum);
 			}
 		}

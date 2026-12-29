@@ -309,8 +309,9 @@ namespace OpenPmsDental {
 		///still had the letter open, so later saves went only into the working copy. For each copy that holds a save that was never stored, tells
 		///the user and offers to store it: as a new version when the version it is based on is still current, otherwise as a separate letter. A
 		///declined edit's folder is moved to GetNotStoredRoot(), never deleted. Copies with nothing to store are removed, or watched again while an
-		///editor still has them open. Returns, for each letter that got a new version here, its old DocNum and the new version.</summary>
-		public static Dictionary<long,Document> RecoverOrphanedEdits(Patient patient) {
+		///editor still has them open. Returns, for each letter that got a new version here, its old DocNum and the new version. funcGetPatientWhole: asked only when there is such a copy, for a
+		///caller whose patient is not whole.</summary>
+		public static Dictionary<long,Document> RecoverOrphanedEdits(Patient patient,Func<Patient> funcGetPatientWhole=null) {
 			Dictionary<long,Document> dictReplaced=new Dictionary<long,Document>();
 			if(patient==null || patient.PatNum==0 || _isRecovering || Security.CurUser==null) {
 				return dictReplaced;
@@ -326,6 +327,9 @@ namespace OpenPmsDental {
 					catch(Exception ex) {
 						ex.DoNothing();//Nothing found in this folder this time; the next scan tries again.
 					}
+				}
+				if(listOrphanedEdits.Count>0 && funcGetPatientWhole!=null) {
+					patient=funcGetPatientWhole()??patient;
 				}
 				bool isChanged=false;
 				for(int i=0;i<listOrphanedEdits.Count;i++) {

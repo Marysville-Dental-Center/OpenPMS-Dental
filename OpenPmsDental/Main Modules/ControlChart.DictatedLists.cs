@@ -13,6 +13,7 @@ using System.Windows.Forms;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api.Speech;
 using OpenPmsDentalBusiness.Speech.Charting;
+using ApiSaveScope=OpenPmsDentalBusiness.Api.ApiSaveScope;
 
 namespace OpenPmsDental {
 	public partial class ControlChart {
@@ -42,7 +43,7 @@ namespace OpenPmsDental {
 			int index=gridProg.SelectedIndices[0];
 			long procNum=index<gridProg.ListGridRows.Count && gridProg.ListGridRows[index].Tag is DataRow dataRow && dataRow.Table.Columns.Contains("ProcNum")
 				? PIn.Long(dataRow["ProcNum"].ToString()) : 0;
-			return procNum==0 ? null : Pd.ListProcedures?.Find(x => x.ProcNum==procNum && x.ProcStatus==ProcStat.TP);
+			return procNum==0 ? null : GetPdForMenu(isCheckDb:false,isSilent:true).ListProcedures?.Find(x => x.ProcNum==procNum && x.ProcStatus==ProcStat.TP);
 		}
 
 		private string Observations_GetPlannedSelectedText() {
@@ -72,7 +73,7 @@ namespace OpenPmsDental {
 				if(problem!="") {
 					return problem;
 				}
-				Procedure? procedure=dictationListResult.Target.ProcNum==0 ? null : Pd.ListProcedures.Find(x => x.ProcNum==dictationListResult.Target.ProcNum);
+				Procedure? procedure=dictationListResult.Target.ProcNum==0 ? null : GetPdForMenu(isCheckDb:false,isSilent:true).ListProcedures.Find(x => x.ProcNum==dictationListResult.Target.ProcNum);
 				isAdded=dictatedExam.AddTreatment(dictationListResult,procedure?.ToothNum??"",isOnChart);
 				if(!isAdded) {
 					(_provNumDictated,_isProvNumPicked)=(provNumBefore,isPickedBefore);
@@ -204,6 +205,7 @@ namespace OpenPmsDental {
 		}
 
 		private DialogResult ShowOrderWindow(Form form) {
+			using ApiSaveScope? apiSaveScope=SavesOfChart();//READS-CHART
 			if(_orderItemOpening!=null) {
 				_dictOrdersOpen[_orderItemOpening]=form;
 			}
@@ -214,7 +216,7 @@ namespace OpenPmsDental {
 		///its window only until that is saved.</summary>
 		private void Observations_OpenPlannedAppt(OrderItem orderItem,List<long> listProcNums,Action actionDone) {
 			long aptNum=0;
-			PlannedApptStatus plannedApptStatus=AppointmentL.CreatePlannedAppt(Pd.Patient,ChartModules.GetPlannedApt(Pd.PatNum).Rows.Count+1,listProcNums.Count==0 ? null : listProcNums,
+			PlannedApptStatus plannedApptStatus=AppointmentL.CreatePlannedAppt(GetPatientWhole(),ChartModules.GetPlannedApt(Pd.PatNum).Rows.Count+1,listProcNums.Count==0 ? null : listProcNums,
 				actionPrepare:(formApptEdit,appointment) => {
 					aptNum=appointment.AptNum;
 					formApptEdit.NoteDictated=orderItem.GetNote();
@@ -230,6 +232,7 @@ namespace OpenPmsDental {
 
 		///<summary>The lists as the main menu's New Task asks for them, the one used last first; then the task, with the patient attached.</summary>
 		private void Observations_OpenTask(OrderItem orderItem,long patNum,Action actionDone) {
+			using ApiSaveScope? apiSaveScope=SavesOfChart();//READS-CHART
 			using FormTaskListSelect formTaskListSelect=new FormTaskListSelect(TaskObjectType.Patient,IsTaskNew:true) { TaskListNumOffered=_taskListNumDictated };
 			formTaskListSelect.Text=Lan.g(formTaskListSelect,"Add Task")+" - "+formTaskListSelect.Text;
 			if(ShowOrderWindow(formTaskListSelect)!=DialogResult.OK || formTaskListSelect.ListSelectedLists.Count==0) {
@@ -259,6 +262,7 @@ namespace OpenPmsDental {
 
 		///<summary>The patient's referrals with a new "referred to": to the one source whose name was said, else the user chooses it first.</summary>
 		private void Observations_OpenReferral(OrderItem orderItem,long patNum,Action actionDone) {
+			using ApiSaveScope? apiSaveScope=SavesOfChart();//READS-CHART
 			FrmReferralsPatient frmReferralsPatient=new FrmReferralsPatient { PatNum=patNum,NoteNew=orderItem.GetNote(),
 				ReferralNumNew=SpokenReferral.Find(orderItem.Draft.Text+" "+orderItem.Draft.WordsQuoted,Referrals.GetDeepCopy(isShort:true)),ProvNumNew=orderItem.Draft.ProvNum };
 			if(ActionShowReferrals!=null) {
@@ -277,6 +281,7 @@ namespace OpenPmsDental {
 
 		///<summary>Edit Lab Case, new, as the Chart's Lab Case button opens it, for the visit's appointment.</summary>
 		private void Observations_OpenLabCase(OrderItem orderItem,long patNum,Action actionDone) {
+			using ApiSaveScope? apiSaveScope=SavesOfChart();//READS-CHART
 			LabCase labCase=new LabCase();
 			labCase.PatNum=patNum;
 			labCase.ProvNum=Patients.GetProvNum(Pd.Patient);
@@ -312,8 +317,9 @@ namespace OpenPmsDental {
 
 		///<summary>Medical on the flag's tab, with its words beside the list: nothing is entered.</summary>
 		private void Observations_OpenMedical(OrderItem orderItem,long patNum,Action actionDone) {
+			using ApiSaveScope? apiSaveScope=SavesOfChart();//READS-CHART
 			Pd.FillIfNeeded(EnumPdTable.PatientNote);
-			using FormMedical formMedical=new FormMedical(Pd.PatientNote,Pd.Patient,FormMedical.GetTabName(orderItem.Draft.Kind)) { ListOrdersDictated=new List<OrderItem> { orderItem } };
+			using FormMedical formMedical=new FormMedical(Pd.PatientNote,GetPatientWhole(),FormMedical.GetTabName(orderItem.Draft.Kind)) { ListOrdersDictated=new List<OrderItem> { orderItem } };
 			bool isSaved=ShowOrderWindow(formMedical)==DialogResult.OK;
 			if(isSaved) {
 				actionDone();

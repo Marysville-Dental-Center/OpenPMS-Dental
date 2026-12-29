@@ -709,6 +709,7 @@ namespace OpenPmsDental {
 
 		#region Add to Chart
 		private void Observations_AddClicked() {
+			using ApiSaveScope? apiSaveScope=SavesOfChart();//READS-CHART
 			long patNum=PatNumShown;
 			if(patNum==0 || _listChartLineSources.Exists(x => x.PatNum!=patNum)) {
 				return;

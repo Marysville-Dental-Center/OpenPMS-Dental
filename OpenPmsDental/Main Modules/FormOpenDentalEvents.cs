@@ -281,6 +281,9 @@ namespace OpenPmsDental {
 				if(controlTreat.Visible) {
 					controlTreat.RefreshTreatAnew();
 				}
+				if(controlChart.Visible) {
+					controlChart.RefreshChartAnew();
+				}
 			};
 			LayoutManager.Add(_noticeLine,this);
 			_timerNoticeLine=new Timer { Interval=250 };

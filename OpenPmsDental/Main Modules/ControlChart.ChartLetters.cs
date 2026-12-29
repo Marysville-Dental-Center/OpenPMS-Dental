@@ -50,7 +50,7 @@ namespace OpenPmsDental {
 				if(IsDisposed || !_isModuleSelected || IsPatientNull() || Pd.PatNum!=patNum) {
 					return;
 				}
-				ChartLetterL.RecoverOrphanedEdits(Pd.Patient);
+				ChartLetterL.RecoverOrphanedEdits(Pd.Patient,GetPatientWhole);
 			}));
 		}
 
@@ -103,14 +103,14 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"The chart letter has been deleted by another user.");
 				return;
 			}
-			ChartLetterL.OpenReadOnly(document,Pd.Patient);
+			ChartLetterL.OpenReadOnly(document,GetPatientWhole());
 		}
 
 		private void menuItemChartLetterNew_Click(object sender,EventArgs e) {
 			if(IsPatientNull()) {
 				return;
 			}
-			using FormLetterMerges formLetterMerges=new FormLetterMerges(Pd.Patient);
+			using FormLetterMerges formLetterMerges=new FormLetterMerges(GetPatientWhole());
 			formLetterMerges.IsChartLetterMode=true;
 			formLetterMerges.ShowDialog();
 		}
@@ -118,14 +118,14 @@ namespace OpenPmsDental {
 		private void menuItemChartLetterEdit_Click(object sender,EventArgs e) {
 			Document document=GetSelectedChartLetter();
 			if(document!=null) {
-				ChartLetterL.StartEdit(document,Pd.Patient);
+				ChartLetterL.StartEdit(document,GetPatientWhole());
 			}
 		}
 
 		private void menuItemChartLetterProperties_Click(object sender,EventArgs e) {
 			Document document=GetSelectedChartLetter();
 			if(document!=null) {
-				ChartLetterL.ShowProperties(document,Pd.Patient);
+				ChartLetterL.ShowProperties(document,GetPatientWhole());
 			}
 		}
 

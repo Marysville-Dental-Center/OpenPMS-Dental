@@ -1,7 +1,44 @@
 # READS-CHART: the Chart and the windows opened from it, read through the API
 
 What the Chart module, Edit Procedure, Group Note and Perio show today, and what one answer of the service must carry for each of them, for the package of the clinical screens (RD-5) of [reading through the OpenPMS API](../specs/api-reads.md#154-the-measure).
-Nothing is switched on by this note, and no code came with it.
+It is switched off, as all reading through the API is.
+
+## The build
+
+**The steps, in order**
+
+| | What | State |
+|---|---|---|
+| 1 | The Chart module: progress notes, tooth chart, planned appointments, the treatment plan part, patient information, and what is only asked for when shown (ortho chart, pictures) | built: `ControlChart.Reads.cs`, `ChartModuleReads.cs`, `ChartModuleRows.cs` |
+| 2 | Edit Procedure and Group Note (sections 2 and 3) | built: `FormProcEdit.Reads.cs`, `ProcedureEditReads.cs`; `FormProcGroup.Reads.cs`, `GroupNoteReads.cs` |
+| 3 | Perio (section 4) | built: `FormPerio.Reads.cs`, `PerioReads.cs` |
+
+**How step 1 works.** One call for a change of patient. The answer becomes the lists that the module had from the database, so the grids, the tooth chart and the menus are drawn by the code that drew them before.
+- A box or a tab that hides something asks nothing. One that shows what is not here yet, and the box "Audit" both ways, is one more call, and no second opening of the record.
+- Another patient draws the whole module. An event or the answer of a save draws what is shown again and keeps the selected rows, the scroll place, the day of the ortho slider and a note being typed. While a window or a note row is open the answer waits.
+- Older notes come by further calls when the view or the search needs them. The title of the list says so until all are here, and printing asks first.
+- Whatever the menu's commands do is as before; what they save goes the way of [MA-ROUTE-CHART](MA-ROUTE-CHART.md).
+
+**How the windows of steps 2 and 3 work.** A window opens at once, covered by "Loading...", asks one question and is then filled by the code that filled it before. Without an answer it says so and keeps trying; a record that is gone is said, and the window closes.
+- **Edit Procedure:** later answers bring payments, adjustments, referrals and coverage. What is typed, the fee and the note stay. A new procedure asks nothing. The fees, the histories and the whole patient are read only when a command needs them.
+- **Group Note:** one answer, and no other: the save finds a newer note by itself (Procedure Note Merge). The signatures are checked in the program, over the date, the date of entry, the signer, the note and the numbers of the links (`ProcGroupItemNums`). Without these numbers the answer is refused, so that a good signature never shows as invalid. A day is in the short date of the computer: one signed on a computer with another short date shows as invalid, as before, and the service, which is told the short date when a session opens (`LogFormat`), finds the same.
+- **Perio:** the window keeps its exams itself. Another exam, a copy or a save asks nothing more. What somebody else charted shows by itself, but not while readings or a note are typed that are not saved: then the next save or click brings it. The worn microphone's Perio button starts once the exams of the window that it opened are there; after 20 seconds it says that it did not, since a microphone must not open long after the press. The button pressed again, or the window closed, ends that wait.
+
+**Still to join with the Treatment Plan module's part:** a new plan's type depends on whether the patient has a discount plan. Read through the API, Edit Treatment Plan chooses it itself from `HasDiscountPlan` of `getTreatPlanEdit`, and New TP only opens the window. New TP's own question to the database is asked only while treatment plans are read from there; its line is marked `READS-JOIN` and goes once both are on one branch. The grid of the plan's procedures needs nothing more: `getChartModule` has each row's `ProcNum` and each procedure's `ProcNumLab`.
+
+**Missing in the specification:** what the electronic prescribing service counts (1.7), by design. The number of a sheet's definition in its row, that a lab case's laboratory is gone, and the numbers of a group note's links are specified and come with the next generated client.
+
+**From the common parts:** `ApiScreen` (loading, events, `ETag`), the row adapter, `ApiSaveScope`, the masks and pop-ups of Family. New there: `IApiScreenAsked.IsSameOpening`, for another part or view of the same patient, which is no second opening; `CoveredWindowReads`, a window that opens covered and is filled once.
+
+**What differs when it is switched on**
+
+| Difference | Why |
+|---|---|
+| With "Treatment Plans" checked, bringing the plans in step is one more call after the module is shown | reading writes nothing (E4) |
+| The patient's older notes follow a moment later when there are more than the first page holds | the page of 1.2 |
+| An archived patient is refused by the service, and the Chart is empty at once | B4 of Family |
+| Edit Procedure, Group Note and Perio say "Loading..." until the answer is there | they no longer hold up the program |
+| Perio: after somebody else's change the exam shown stays selected; before, the last one was selected | nobody loses their place |
 
 **Compared:** the program at `179659993` (`ChartModules`, `PatientData`, `ControlChart` with its parts, `FormProcEdit`, `FormProcGroup`, `FormPerio` and the data methods they call) with the specification of OpenPMS-Dental-API as it stood on 2026-12-27.
 By reading only: nothing was run, the service's code was not read, and the sizes are estimates.
@@ -353,7 +390,7 @@ The Chart's own answer is the same in both.
 | D13 | The printed perio chart says "DOB: 1/1/0001" for a patient without a birth date (the graphical one leaves it out), and prints the date also for a user without `PatientDOBView`. The date without a value is fixed; the mask waits for an answer of the owner | `FormPerio.DrawPrintPage` |
 | D14 | The Group Note shows a lingual Class V as `L`, the Chart as `L5`; and its "Amount" is the fee of one unit, the Chart's the fee times the units | `FormProcGroup.FillProcedures` |
 
-**Fixed ahead of the move:** D1 to D5, D7, D9, D10, D12, D14 and the date of D13 (`ChartBugsDbTests`, `ContrPerioTests`, `PerioRulesTests`, `ChartLetterRulesTests`). D6, D8 and D11 end with the move and are fixed there, each with its test.
+**Fixed ahead of the move:** D1 to D5, D7, D9, D10, D12, D14 and the date of D13 (`ChartBugsDbTests`, `ContrPerioTests`, `PerioRulesTests`, `ChartLetterRulesTests`). D6 and D8 came with step 1 (`ChartModuleTests`). D11 ends with the move: the answer of bringing the plans in step has the screen.
 
 - **D1:** `ContrPerio` has a `PatNum`, set by whoever makes the chart, and a list of its own.
 - **D2:** `GetPlannedApptColorIdx`. Broken, unscheduled and completed appointments have their colours whatever the date; for a scheduled one the date decides, as in the progress notes. The branch that gave a scheduled one of the past the colour of a coming one is gone: it could never run.

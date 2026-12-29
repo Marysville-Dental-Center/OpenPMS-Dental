@@ -111,6 +111,7 @@ namespace OpenPmsApi.Tests {
 			B.Prefs.UpdateBoolNoCache(B.PrefName.PatientDOBMasked,false);
 			B.Prefs.UpdateBoolNoCache(B.PrefName.UseProviderColorsInChart,true);
 			B.Prefs.UpdateBoolNoCache(B.PrefName.ShowFeatureEhr,true);//the patient information shows the tobacco use only then
+			B.Prefs.UpdateBoolNoCache(B.PrefName.EasyHideHospitals,false);//and the discharge date
 			_provNum=Crud.ProviderCrud.Insert(new B.Provider { Abbr="DocS",LName="Sample",FName="Dana",ProvColor=Color.SeaGreen });
 			PriorityHigh=Crud.DefCrud.Insert(new B.Def { Category=B.DefCat.TxPriorities,ItemName="First",ItemOrder=1,ItemColor=Color.White,ItemValue="" });
 			PriorityLow=Crud.DefCrud.Insert(new B.Def { Category=B.DefCat.TxPriorities,ItemName="Later",ItemOrder=2,ItemColor=Color.LightYellow,ItemValue="" });

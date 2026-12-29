@@ -41,10 +41,17 @@ namespace OpenPmsDental {
 			_listProceduresLingualClassV.Remove(procedure);
 			procedure.ProcStatus=_procStatNew;
 			ChartEntry.MakeUnsaved(procedure);
-			using FormProcEdit formProcEdit=new FormProcEdit(procedure,Pd.Patient.Copy(),Pd.Family,listToothInitials:Pd.ListToothInitials);
+			using FormProcEdit formProcEdit=new FormProcEdit(procedure,(IsProcEditRead ? Pd.Patient : GetPatientWhole()).Copy(),IsProcEditRead ? Pd.Family : GetFamilyWhole(),listToothInitials:Pd.ListToothInitials);
 			formProcEdit.IsNew=true;
-			formProcEdit.ListClaimProcHistsLoop=new List<ClaimProcHist>();
-			formProcEdit.ListClaimProcHists=Pd.ListClaimProcHists;
+			if(IsProcEditRead) {//READS-CHART
+				formProcEdit.LoadDataOfCaller=GetLoadDataForNew();
+				formProcEdit.FuncGetClaimProcHists=GetClaimProcHistsLater(0);
+			}
+			else {
+				formProcEdit.ListClaimProcHistsLoop=new List<ClaimProcHist>();
+				Pd.FillIfNeeded(EnumPdTable.ClaimProcHist);
+				formProcEdit.ListClaimProcHists=Pd.ListClaimProcHists;
+			}
 			formProcEdit.ListTreatPlanNums=ChartEntry_GetTreatPlanNums();
 			if(formProcEdit.ShowDialog()==DialogResult.OK) {
 				ChartEntry_Entered(procedure);
@@ -118,7 +125,10 @@ namespace OpenPmsDental {
 
 		///<summary>A procedure of the click is stored.</summary>
 		private void ChartEntry_Entered(Procedure procedure) {
-			Pd.ListProcedures.Add(procedure);
+			Pd.FillIfNeeded(EnumPdTable.Procedure);
+			if(!Pd.ListProcedures.Exists(x => x.ProcNum==procedure.ProcNum)) {
+				Pd.ListProcedures.Add(procedure);
+			}
 			_listProceduresCharted?.Add(procedure);
 			PreAuthReminder_Queue(procedure);//26.1 carrier preauth reminder, in ControlChart.PreAuth.cs.
 		}

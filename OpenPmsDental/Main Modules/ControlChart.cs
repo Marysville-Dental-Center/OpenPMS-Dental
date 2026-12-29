@@ -27,6 +27,7 @@ using OpenPmsDentalBusiness.HL7;
 using SparksToothChart;
 using OpenPmsDental.Bridges;
 using System.Drawing.Imaging;
+using ApiSaveScope=OpenPmsDentalBusiness.Api.ApiSaveScope;
 //using System.Threading;//no threading in UI
 #endregion using
 
@@ -373,13 +374,15 @@ namespace OpenPmsDental {
 
 
 		private void butNewTP_Click(object sender,EventArgs e) {
+			using ApiSaveScope apiSaveScope=SavesOfChart();//READS-CHART
 			using FormTreatPlanCurEdit formTreatPlanCurEdit=new FormTreatPlanCurEdit();
 			formTreatPlanCurEdit.TreatPlanCur=new TreatPlan() {
 				Heading=TreatPlans.GetHeading(TreatPlans.HEADING_INACTIVE),
 				Note=PrefC.GetString(PrefName.TreatmentPlanNote),
 				PatNum=Pd.PatNum,
 				TPStatus=TreatPlanStatus.Inactive,
-				TPType=DiscountPlanSubs.HasDiscountPlan(Pd.PatNum)?TreatPlanType.Discount:TreatPlanType.Insurance,
+				//READS-JOIN: goes when Edit Treatment Plan (READS-TP) is on this branch: read through the API that window chooses a new plan's type itself.
+				TPType=!IsTreatPlanReadThroughApi && DiscountPlanSubs.HasDiscountPlan(Pd.PatNum)?TreatPlanType.Discount:TreatPlanType.Insurance,
 			};
 			formTreatPlanCurEdit.ShowDialog();
 			if(formTreatPlanCurEdit.DialogResult!=DialogResult.OK) {
@@ -513,6 +516,10 @@ namespace OpenPmsDental {
 		private void FormExamSheets_FormClosing(object sender,FormClosingEventArgs e) {
 			long formPatNum=((FormExamSheets)sender).PatNum;
 			if(!IsPatientNull() && Pd.PatNum==formPatNum) { //Only refresh if we have a patient selected and are currently on the chart module matching this exam sheet.
+				if(IsReadThroughApi) {//READS-CHART
+					ModuleSelected(formPatNum);
+					return;
+				}
 				Pd.TableProgNotes=ChartModules.GetProgNotes(formPatNum,checkAudit.Checked,GetChartModuleComponents());
 				RefreshModuleScreen();
 			}
@@ -553,7 +560,7 @@ namespace OpenPmsDental {
 			if(ProcedureCodes.GetStringProcCode(codeNum,doThrowIfMissing:false)!=ProcedureCodes.GroupProcCode) {//if not a group note
 				return;
 			}
-			List<ProcGroupItem> listProcGroupItems=ProcGroupItems.GetForGroup(procNum);
+			List<ProcGroupItem> listProcGroupItems=IsReadThroughApi ? Pd.ListProcGroupItems.FindAll(x => x.GroupNum==procNum) : ProcGroupItems.GetForGroup(procNum);
 			//for(int i=0;i<progNotes.Rows.Count;i++){
 			for(int i=0;i<gridProg.ListGridRows.Count;i++) {
 				DataRow dataRow=(DataRow)gridProg.ListGridRows[i].Tag;
@@ -582,6 +589,7 @@ namespace OpenPmsDental {
 		}
 
 		private void gridPtInfo_CellDoubleClick(object sender,ODGridClickEventArgs e) {
+			using ApiSaveScope apiSaveScope=SavesOfChart();//READS-CHART
 			if(Plugins.HookMethod(this,"ContrChart.gridPtInfo_CellDoubleClick",Pd.Patient,Pd.Family,e,Pd.PatientNote)) {
 				return;
 			}
@@ -595,23 +603,24 @@ namespace OpenPmsDental {
 				}
 				if(PatientWindowsOpen!=null) {//FB-2d-2: beside the program
 					long patNumShown=Pd.PatNum;
-					BesideProgramWindows.ShowPatientEdit(PatientWindowsOpen,FindForm(),Pd.Patient,Pd.Family,
+					BesideProgramWindows.ShowPatientEdit(PatientWindowsOpen,FindForm(),GetPatientWhole(),GetFamilyWhole(),
 						isSaved => BesideProgramWindows.AfterPatientEdit(this,patNumShown,isSaved,() => RefreshIfShowing(patNumShown)));
 					return;
 				}
 				using FormPatientEdit formPatientEdit=new FormPatientEdit();
-				formPatientEdit.Patient=Pd.Patient;
-				formPatientEdit.Family=Pd.Family;
+				Patient patientWhole=GetPatientWhole();
+				formPatientEdit.Patient=patientWhole;
+				formPatientEdit.Family=GetFamilyWhole();
 				formPatientEdit.IsNew=false;
 				formPatientEdit.ShowDialog();
 				if(formPatientEdit.DialogResult==DialogResult.OK) {
-					GlobalFormOpenDental.PatientSelected(Pd.Patient,false);
+					GlobalFormOpenDental.PatientSelected(patientWhole,false);
 				}
 				ModuleSelected(Pd.PatNum);
 				return;
 			}
 			if(new[] { "tabMedical","tabProblems","tabMedications","tabAllergies","tabTobaccoUse" }.Contains(gridPtInfo.ListGridRows[e.Row].Tag.ToString())) {
-				using FormMedical formMedical=new FormMedical(Pd.PatientNote,Pd.Patient,gridPtInfo.ListGridRows[e.Row].Tag.ToString());
+				using FormMedical formMedical=new FormMedical(Pd.PatientNote,GetPatientWhole(),gridPtInfo.ListGridRows[e.Row].Tag.ToString());
 				formMedical.ShowDialog();
 				ModuleSelected(Pd.PatNum);
 				return;
@@ -626,7 +635,7 @@ namespace OpenPmsDental {
 			}
 			if(gridPtInfo.ListGridRows[e.Row].Tag.ToString()=="Payor Types") {
 				using FormPayorTypes formPayorTypes=new FormPayorTypes();
-				formPayorTypes.PatientCur=Pd.Patient;
+				formPayorTypes.PatientCur=GetPatientWhole();
 				formPayorTypes.ShowDialog();
 				if(formPayorTypes.DialogResult==DialogResult.OK) {
 					FillPtInfo();
@@ -653,27 +662,39 @@ namespace OpenPmsDental {
 		}
 
 		private void gridTpProcs_CellDoubleClick(object sender,ODGridClickEventArgs e) {
+			using ApiSaveScope apiSaveScope=SavesOfChart();//READS-CHART
 			if(gridTpProcs.ListGridRows[e.Row].Tag==null) {
 				return;//clicked on header row
 			}
 			ProcTP procTpSelected=(ProcTP)gridTpProcs.ListGridRows[e.Row].Tag;
-			Procedure procedure=Procedures.GetOneProc(procTpSelected.ProcNumOrig,true);
-			List<ClaimProc> listClaimProcs=ClaimProcs.RefreshForTP(Pd.PatNum);
-			//generate a new loop list containing only the procs before this one in it
-			List<ClaimProcHist> listClaimProcHistsLoop=new List<ClaimProcHist>();
-			for(int i=0;i<_listProceduresTPs.Count;i++) {
-				if(_listProceduresTPs[i].ProcNum==procedure.ProcNum) {
-					break;
-				}
-				listClaimProcHistsLoop.AddRange(ClaimProcs.GetHistForProc(listClaimProcs,_listProceduresTPs[i],_listProceduresTPs[i].CodeNum));
+			Procedure procedure=FormProcEdit.GetToOpen(procTpSelected.ProcNumOrig,Pd.PatNum);
+			using FormProcEdit formProcEdit=new FormProcEdit(procedure,IsProcEditRead ? Pd.Patient : GetPatientWhole(),IsProcEditRead ? Pd.Family : GetFamilyWhole(),listToothInitials:Pd.ListToothInitials);
+			if(IsProcEditRead) {//READS-CHART
+				formProcEdit.FuncGetClaimProcHists=GetClaimProcHistsLater(procedure.ProcNum,isByPriority:true);
 			}
-			using FormProcEdit formProcEdit=new FormProcEdit(procedure,Pd.Patient,Pd.Family,listToothInitials:Pd.ListToothInitials);
-			formProcEdit.ListClaimProcHistsLoop=listClaimProcHistsLoop;
-			formProcEdit.ListClaimProcHists=Pd.ListClaimProcHists;
+			else {
+				List<ClaimProc> listClaimProcs=ClaimProcs.RefreshForTP(Pd.PatNum);
+				//generate a new loop list containing only the procs before this one in it
+				List<ClaimProcHist> listClaimProcHistsLoop=new List<ClaimProcHist>();
+				FillTreatPlanProcedures();
+				for(int i=0;i<_listProceduresTPs.Count;i++) {
+					if(_listProceduresTPs[i].ProcNum==procedure.ProcNum) {
+						break;
+					}
+					listClaimProcHistsLoop.AddRange(ClaimProcs.GetHistForProc(listClaimProcs,_listProceduresTPs[i],_listProceduresTPs[i].CodeNum));
+				}
+				formProcEdit.ListClaimProcHistsLoop=listClaimProcHistsLoop;
+				Pd.FillIfNeeded(EnumPdTable.ClaimProcHist);
+				formProcEdit.ListClaimProcHists=Pd.ListClaimProcHists;
+			}
 			formProcEdit.ShowDialog();
 			List<long> listSelectedTpNums=gridTreatPlans.SelectedIndices.Select(x => _listTreatPlans[x].TreatPlanNum).ToList();
 			TreatPlanType treatPlanType=(DiscountPlanSubs.HasDiscountPlan(Pd.PatNum) ? TreatPlanType.Discount:TreatPlanType.Insurance);
 			AuditTreatPlans(Pd.PatNum,treatPlanType);
+			if(IsReadThroughApi) {//READS-CHART: what changed comes with the save, and the selection stays
+				ChartLook();
+				return;
+			}
 			RefreshModuleData(Pd.PatNum,true);
 			FillProgNotes();
 			gridTreatPlans.SetAll(false);
@@ -730,6 +751,7 @@ namespace OpenPmsDental {
 		}
 
 		private void gridTreatPlans_CellDoubleClick(object sender,ODGridClickEventArgs e) {
+			using ApiSaveScope apiSaveScope=SavesOfChart();//READS-CHART
 			TreatPlan treatPlan=_listTreatPlans[e.Row];
 			using FormTreatPlanCurEdit formTreatPlanCurEdit=new FormTreatPlanCurEdit();
 			formTreatPlanCurEdit.TreatPlanCur=treatPlan;
@@ -763,6 +785,7 @@ namespace OpenPmsDental {
 		#region Methods - Event Handlers - Lists
 		///<summary>Updates priority of all selected procedures to the selected priority.</summary>
 		private void listPriorities_MouseClick(object sender,MouseEventArgs e) {
+			using ApiSaveScope apiSaveScope=SavesOfChart();//READS-CHART
 			int clickedRow=listPriorities.IndexFromPoint(e.Location);
 			if(clickedRow==-1) {
 				return;//nothing clicked, do nothing.
@@ -875,7 +898,7 @@ namespace OpenPmsDental {
 				}
 				if(!ImageHelper.IsPicture(document.FileName)) {//Not a picture file, try to launch the process
 					try {
-						FileAtoZ.StartProcess(StoredFiles.GetPath(_patFolder,document));
+						FileAtoZ.StartProcess(StoredFiles.GetPath(GetPatFolder(),document));
 					}
 					catch(Exception ex) {
 						MessageBox.Show(ex.Message);
@@ -943,7 +966,7 @@ namespace OpenPmsDental {
 				bitmapChart=_toothChartRelay.GetBitmap();
 			}
 			try {
-				ImageStore.Import(bitmapChart,defNum,ImageType.Photo,Pd.Patient,doPrintHeading:true,documentOrigin:DocumentOrigin.ToothChart);
+				ImageStore.Import(bitmapChart,defNum,ImageType.Photo,GetPatientWhole(),doPrintHeading:true,documentOrigin:DocumentOrigin.ToothChart);
 			}
 			catch(Exception ex) {
 				MessageBox.Show(Lan.g(this,"Unable to save file: ")+ex.Message);
@@ -959,6 +982,7 @@ namespace OpenPmsDental {
 		}
 
 		private void menuItemDelete_Click(object sender,EventArgs e) {
+			using ApiSaveScope apiSaveScope=SavesOfChart();//READS-CHART
 			DeleteRows();
 		}
 
@@ -975,6 +999,7 @@ namespace OpenPmsDental {
 		}
 
 		private void menuItemEditSelected_Click(object sender,EventArgs e) {
+			using ApiSaveScope apiSaveScope=SavesOfChart();//READS-CHART
 			if(gridProg.SelectedIndices.Length==0) {
 				MsgBox.Show(this,"Please select procedures first.");
 				return;
@@ -1007,6 +1032,7 @@ namespace OpenPmsDental {
 		}
 
 		private void menuItemGroupMultiVisit_Click(object sender,EventArgs e) {
+			using ApiSaveScope apiSaveScope=SavesOfChart();//READS-CHART
 			FillProgNotes(retainToothSelection:true);//Refresh to ensure data is not stale before grouping.
 			if(gridProg.SelectedIndices.Length==0) {
 				return;
@@ -1036,6 +1062,7 @@ namespace OpenPmsDental {
 		}
 
 		private void menuItemGroupSelected_Click(object sender,EventArgs e) {
+			using ApiSaveScope apiSaveScope=SavesOfChart();//READS-CHART
 			List<Procedure> listProcedures=new List<Procedure>();
 			if(!CanAddGroupNote(doGetProcNote:true,isSilent:false,listProcedures,isCheckDb:true)) {
 				return;
@@ -1047,6 +1074,7 @@ namespace OpenPmsDental {
 		}
 
 		private void menuItemLabFee_Click(object sender,EventArgs e) {
+			using ApiSaveScope apiSaveScope=SavesOfChart();//READS-CHART
 			List<long> listProcNumsReg=new List<long>();
 			List<long> listProcNumsLab=new List<long>();
 			if(!CanAttachLabFee(isSilent:false,listProcNumsReg,listProcNumsLab)) {
@@ -1088,6 +1116,7 @@ namespace OpenPmsDental {
 		}
 
 		private void menuItemLabFeeDetach_Click(object sender,EventArgs e) {
+			using ApiSaveScope apiSaveScope=SavesOfChart();//READS-CHART
 			if(gridProg.SelectedIndices.Length!=1) {
 				MsgBox.Show(this,"Please select exactly one lab procedure first.");
 				return;
@@ -1274,12 +1303,14 @@ namespace OpenPmsDental {
 		}
 
 		private void menuItemRxManage_Click(object sender,EventArgs e) {
-			using FormRxManage formRxManage=new FormRxManage(Pd.Patient);
+			using ApiSaveScope apiSaveScope=SavesOfChart();//READS-CHART
+			using FormRxManage formRxManage=new FormRxManage(GetPatientWhole());
 			formRxManage.ShowDialog();
 			ModuleSelected(Pd.PatNum);
 		}
 
 		private void menuItemSetComplete_Click(object sender,EventArgs e) {
+			using ApiSaveScope apiSaveScope=SavesOfChart();//READS-CHART
 			if(!IsAuditMode(isSilent:false)) {
 				return;
 			}
@@ -1319,7 +1350,7 @@ namespace OpenPmsDental {
 				//If there is an existing HL7 def enabled, send a SIU message if there is an outbound SIU message defined
 				if(HL7Defs.IsExistingHL7Enabled()) {
 					//S14 - Appt Modification event
-					MessageHL7 messageHL7=MessageConstructor.GenerateSIU(Pd.Patient,Pd.Family.GetPatient(Pd.Patient.Guarantor),EventTypeHL7.S14,appointment);
+					MessageHL7 messageHL7=MessageConstructor.GenerateSIU(GetPatientWhole(),GetFamilyWhole().GetPatient(Pd.Patient.Guarantor),EventTypeHL7.S14,appointment);
 					//Will be null if there is no outbound SIU message defined, so do nothing
 					if(messageHL7!=null) {
 						HL7Msg hl7Msg=new HL7Msg();
@@ -1396,6 +1427,7 @@ namespace OpenPmsDental {
 			//Get the list of selected procedures' ProcNums (already verified to be part of multi-visit groups)
 			List<long> listProcNumsSelected=gridProg.SelectedIndices.Select(x => PIn.Long(((DataRow)gridProg.ListGridRows[x].Tag)["ProcNum"].ToString())).ToList();
 			//Get all PMVs from all selected procedures' MV groups
+			Pd.FillIfNeeded(EnumPdTable.ProcMultiVisit);
 			List<long> listGroupProcMultiVisitNumsDistinct=Pd.ListProcMultiVisits.FindAll(x => listProcNumsSelected.Contains(x.ProcNum))
 				.Select(x=>x.GroupProcMultiVisitNum).Distinct().ToList();//usually just one GroupProcMultiVisitNum because there's usually just one row selected.
 			//Store the location of each new FormMultiVisitGroup so the windows can all be cascaded
@@ -1443,7 +1475,7 @@ namespace OpenPmsDental {
 			}
 			gridPtInfo.BeginUpdate();
 			GridRow row=gridPtInfo.ListGridRows[rowClick];
-			row.Cells[row.Cells.Count-1].Text=Patients.DOBFormatHelper(Pd.Patient.Birthdate,false);
+			row.Cells[row.Cells.Count-1].Text=Patients.DOBFormatHelper(GetPatientWhole().Birthdate,false);
 			gridPtInfo.EndUpdate();
 		}
 		#endregion Methods - Event Handlers - Menu Items
@@ -1484,7 +1516,7 @@ namespace OpenPmsDental {
 
 		private void menuOrthoChart_Click(object sender,EventArgs e) {
 			int orthoChartTabIndex=(int)(((ToolStripMenuItem)sender).Tag);
-			FormOrthoChart.ShowNonModal(FindForm(),Pd.Patient,orthoChartTabIndex,OrthoChartSaved);//25.3: no longer blocks the program.
+			FormOrthoChart.ShowNonModal(FindForm(),GetPatientWhole(),orthoChartTabIndex,OrthoChartSaved);//25.3: no longer blocks the program.
 		}
 
 		private void menuOrthoChart_Popup(object sender,CancelEventArgs e) {
@@ -1722,7 +1754,7 @@ namespace OpenPmsDental {
 				text=Pd.Patient.GetNameFL();
 				g.DrawString(text,fontSubHeading,Brushes.Black,center-g.MeasureString(text,fontSubHeading).Width/2,yPos);
 				yPos+=(int)g.MeasureString(text,fontSubHeading).Height;
-				text="Birthdate: "+Pd.Patient.Birthdate.ToShortDateString();
+				text="Birthdate: "+GetPatientWhole().Birthdate.ToShortDateString();
 				g.DrawString(text,fontSubHeading,Brushes.Black,center-g.MeasureString(text,fontSubHeading).Width/2,yPos);
 				yPos+=(int)g.MeasureString(text,fontSubHeading).Height;
 				text="Printed: "+DateTime.Today.ToShortDateString();
@@ -1845,7 +1877,7 @@ namespace OpenPmsDental {
 						checkShowOrtho.Checked=true;
 						LayoutControls();
 						FillOrthoTabs();
-						Pd.ClearAndFill(EnumPdTable.OrthoChart);
+						FillOrthoChartRows();
 						FillGridOrtho();
 					}
 				}
@@ -1878,6 +1910,7 @@ namespace OpenPmsDental {
 
 		#region Methods - Event Handlers - Tab EnterTx
 		private void butAddProc_Click(object sender,EventArgs e) {
+			using ApiSaveScope apiSaveScope=SavesOfChart();//READS-CHART
 			if(_procStatNew==ProcStat.C) {
 				if(!PrefC.GetBool(PrefName.AllowSettingProcsComplete)) {
 					MsgBox.Show("Set the procedure complete by setting the appointment complete. "
@@ -2020,7 +2053,7 @@ namespace OpenPmsDental {
 				listProcCodes.Clear();//nothing was completed
 			}
 			//this was requiring too many irrelevant queries and going too slowly   //ModuleSelected(PatCur.PatNum);
-			Pd.ClearAndFill(EnumPdTable.ToothInitial);
+			RefreshMarks(EnumPdTable.ToothInitial);
 			FillToothChart(false);
 			ClearButtons();
 			FillProgNotes();
@@ -2128,6 +2161,10 @@ namespace OpenPmsDental {
 		}
 
 		private void checkTreatPlans_Click(object sender,EventArgs e) {
+			if(IsReadThroughApi && checkTreatPlans.Checked) {//READS-CHART: the plans are asked for, brought in step and drawn
+				ModuleSelected(Pd.PatNum);
+				return;
+			}
 			if(checkTreatPlans.Checked) {
 				TreatPlanType treatPlanType=(DiscountPlanSubs.HasDiscountPlan(Pd.PatNum)?TreatPlanType.Discount:TreatPlanType.Insurance);
 				AuditTreatPlans(Pd.PatNum,treatPlanType);
@@ -2170,6 +2207,7 @@ namespace OpenPmsDental {
 
 		///<summary>Opens the row's window: what the double-click did before FB-2a, and Edit Procedure... or Open... on the right-click menu.</summary>
 		private void OpenProgNotesRow(int rowIndex) {
+			using ApiSaveScope apiSaveScope=SavesOfChart();//READS-CHART
 			_chartScrollValue=gridProg.ScrollValue;
 			DataRow row=(DataRow)gridProg.ListGridRows[rowIndex].Tag;
 			switch(ChartModules.GetRowType(row,out long rowPk)){
@@ -2178,22 +2216,22 @@ namespace OpenPmsDental {
 						MsgBox.Show(this,"Not allowed to edit procedures when in audit mode.");
 						return;
 					}
-					Procedure procedure=Procedures.GetOneProc(rowPk,true);
-					if(ProcedureCodes.GetStringProcCode(procedure.CodeNum,doThrowIfMissing:false)==ProcedureCodes.GroupProcCode) {
-						using FormProcGroup formProcGroup=new FormProcGroup();		
-						List<ProcGroupItem> listProcGroupItems=ProcGroupItems.GetForGroup(procedure.ProcNum);
-						List<Procedure> listProcedures=new List<Procedure>();
-						for(int i=0;i<listProcGroupItems.Count;i++) {
-							listProcedures.Add(Procedures.GetOneProc(listProcGroupItems[i].ProcNum,false));
-						}
-						formProcGroup.ProcedureGroup=procedure;
-						formProcGroup.ListProcGroupItems=listProcGroupItems;
-						formProcGroup.ListProcedures=listProcedures;
+					//READS-CHART: the row says what it is, and the window reads the rest.
+					Procedure procedure=FormProcEdit.GetToOpen(rowPk,Pd.PatNum);
+					string procCode=IsProcEditRead ? row["ProcCode"].ToString() : ProcedureCodes.GetStringProcCode(procedure.CodeNum,doThrowIfMissing:false);
+					if(procCode==ProcedureCodes.GroupProcCode) {
+						using FormProcGroup formProcGroup=new FormProcGroup();
+						formProcGroup.SetStored(procedure.ProcNum,procedure.PatNum);
 						formProcGroup.ShowDialog();
 						if(formProcGroup.DialogResult==DialogResult.OK) {
 							ModuleSelected(Pd.PatNum);
 						}
 						return;
+					}
+					else if(IsProcEditRead) {
+						if(!OpenProcEditRead(procedure)) {
+							return;
+						}
 					}
 					else {
 						List<ClaimProcHist> listClaimProcHistsLoop=new List<ClaimProcHist>();
@@ -2207,9 +2245,10 @@ namespace OpenPmsDental {
 						}
 						if(PatientWindowsOpen!=null) {//FB-2d-3: beside the program; the plug-in hooks run before it opens and after it closes
 							long patNumShown=Pd.PatNum;
+							Pd.FillIfNeeded(EnumPdTable.ClaimProcHist);
 							List<ClaimProcHist> listClaimProcHists=Pd.ListClaimProcHists;
 							FormProcEdit formProcEditBeside=null;
-							BesideProgramWindows.ShowProcEdit(PatientWindowsOpen,FindForm(),procedure,Pd.Patient,Pd.Family,formProcEditPrepare => {
+							BesideProgramWindows.ShowProcEdit(PatientWindowsOpen,FindForm(),procedure,GetPatientWhole(),GetFamilyWhole(),formProcEditPrepare => {
 								formProcEditBeside=formProcEditPrepare;
 								formProcEditPrepare.ListClaimProcHistsLoop=listClaimProcHistsLoop;
 								formProcEditPrepare.ListClaimProcHists=listClaimProcHists;
@@ -2220,8 +2259,9 @@ namespace OpenPmsDental {
 							},listToothInitials:Pd.ListToothInitials);
 							return;
 						}
-						using FormProcEdit formProcEdit=new FormProcEdit(procedure,Pd.Patient,Pd.Family,listToothInitials:Pd.ListToothInitials);
+						using FormProcEdit formProcEdit=new FormProcEdit(procedure,GetPatientWhole(),GetFamilyWhole(),listToothInitials:Pd.ListToothInitials);
 						formProcEdit.ListClaimProcHistsLoop=listClaimProcHistsLoop;
+						Pd.FillIfNeeded(EnumPdTable.ClaimProcHist);
 						formProcEdit.ListClaimProcHists=Pd.ListClaimProcHists;
 						Plugins.HookAddCode(this, "ContrChart.gridProg_CellDoubleClick_proc", procedure, formProcEdit);
 						if(!formProcEdit.IsDisposed) { //Form might be disposed by the above hook.
@@ -2261,7 +2301,7 @@ namespace OpenPmsDental {
 						MsgBox.Show(this,"This prescription has been deleted by another user.");
 					}
 					else {
-						using FormRxEdit formRxEdit=new FormRxEdit(Pd.Patient,rxPat);
+						using FormRxEdit formRxEdit=new FormRxEdit(GetPatientWhole(),rxPat);
 						formRxEdit.ShowDialog();
 						if(formRxEdit.DialogResult!=DialogResult.OK) {
 							return;
@@ -2328,7 +2368,7 @@ namespace OpenPmsDental {
 					break;
 				case ProgNotesRowType.Sheet:
 					Sheet sheet=Sheets.GetSheet(rowPk);
-					SheetUtilL.ShowSheet(sheet,Pd.Patient,FormSheetFillEdit_FormClosing);
+					SheetUtilL.ShowSheet(sheet,GetPatientWhole(),FormSheetFillEdit_FormClosing);
 					break;
 				case ProgNotesRowType.EForm:
 					EForm eForm=EForms.GetEForm(rowPk);
@@ -2495,6 +2535,7 @@ namespace OpenPmsDental {
 		///<summary>What one button does to the marks of the teeth: through the OpenPMS API in one save (MA-ROUTE-CHART); refused, the user is told and the chart shows what is
 		///stored.</summary>
 		private void SaveToothMarks(Action actionWrites) {
+			using ApiSaveScope apiSaveScope=SavesOfChart();//READS-CHART
 			ClinicalL.TrySave(() => ToothSaves.Run(Pd.PatNum,actionWrites));
 		}
 
@@ -2505,7 +2546,7 @@ namespace OpenPmsDental {
 					ToothInitials.SetValueQuick(Pd.PatNum,i.ToString(),ToothInitialType.Missing,0);
 				}
 			});
-			Pd.ClearAndFill(EnumPdTable.ToothInitial);
+			RefreshMarks(EnumPdTable.ToothInitial);
 			FillToothChart(false);
 		}
 
@@ -2519,7 +2560,7 @@ namespace OpenPmsDental {
 					ToothInitials.SetValue(Pd.PatNum,_toothChartRelay.SelectedTeeth[i],ToothInitialType.Hidden);
 				}
 			});
-			Pd.ClearAndFill(EnumPdTable.ToothInitial);
+			RefreshMarks(EnumPdTable.ToothInitial);
 			FillToothChart(false);
 		}
 
@@ -2533,7 +2574,7 @@ namespace OpenPmsDental {
 					ToothInitials.SetValue(Pd.PatNum,_toothChartRelay.SelectedTeeth[i],ToothInitialType.Missing);
 				}
 			});
-			Pd.ClearAndFill(EnumPdTable.ToothInitial);
+			RefreshMarks(EnumPdTable.ToothInitial);
 			FillToothChart(false);
 		}
 
@@ -2547,7 +2588,7 @@ namespace OpenPmsDental {
 					ToothInitials.ClearValue(Pd.PatNum,_toothChartRelay.SelectedTeeth[i],ToothInitialType.Missing);
 				}
 			});
-			Pd.ClearAndFill(EnumPdTable.ToothInitial);
+			RefreshMarks(EnumPdTable.ToothInitial);
 			FillToothChart(false);
 		}
 
@@ -2559,7 +2600,7 @@ namespace OpenPmsDental {
 			SaveToothMarks(() => {
 				ToothInitials.ClearValue(Pd.PatNum,(string)_listHiddenTeeth[listHidden.SelectedIndex],ToothInitialType.Hidden);
 			});
-			Pd.ClearAndFill(EnumPdTable.ToothInitial);
+			RefreshMarks(EnumPdTable.ToothInitial);
 			FillToothChart(false);
 		}		
 		#endregion Methods - Event Handlers - Tab MissingTeeth
@@ -2598,7 +2639,7 @@ namespace OpenPmsDental {
 					}
 				}
 			});
-			Pd.ClearAndFill(EnumPdTable.ToothInitial);
+			RefreshMarks(EnumPdTable.ToothInitial);
 			FillToothChart(true);
 		}
 
@@ -2614,7 +2655,7 @@ namespace OpenPmsDental {
 				ToothInitials.ClearAllValuesForType(Pd.PatNum,ToothInitialType.TipB);
 				ToothInitials.ClearAllValuesForType(Pd.PatNum,ToothInitialType.TipM);
 			});
-			Pd.ClearAndFill(EnumPdTable.ToothInitial);
+			RefreshMarks(EnumPdTable.ToothInitial);
 			FillToothChart(true);
 		}
 
@@ -2629,7 +2670,7 @@ namespace OpenPmsDental {
 					ToothInitials.ClearValue(Pd.PatNum,_toothChartRelay.SelectedTeeth[i],ToothInitialType.TipM);
 				}
 			});
-			Pd.ClearAndFill(EnumPdTable.ToothInitial);
+			RefreshMarks(EnumPdTable.ToothInitial);
 			FillToothChart(true);
 		}
 
@@ -2643,7 +2684,7 @@ namespace OpenPmsDental {
 					ToothInitials.AddMovement(Pd.ListToothInitials,Pd.PatNum,_toothChartRelay.SelectedTeeth[i],ToothInitialType.Rotate,-20);
 				}
 			});
-			Pd.ClearAndFill(EnumPdTable.ToothInitial);
+			RefreshMarks(EnumPdTable.ToothInitial);
 			FillToothChart(true);
 		}
 
@@ -2657,7 +2698,7 @@ namespace OpenPmsDental {
 					ToothInitials.AddMovement(Pd.ListToothInitials,Pd.PatNum,_toothChartRelay.SelectedTeeth[i],ToothInitialType.Rotate,20);
 				}
 			});
-			Pd.ClearAndFill(EnumPdTable.ToothInitial);
+			RefreshMarks(EnumPdTable.ToothInitial);
 			FillToothChart(true);
 		}
 
@@ -2671,7 +2712,7 @@ namespace OpenPmsDental {
 					ToothInitials.AddMovement(Pd.ListToothInitials,Pd.PatNum,_toothChartRelay.SelectedTeeth[i],ToothInitialType.ShiftB,-2);
 				}
 			});
-			Pd.ClearAndFill(EnumPdTable.ToothInitial);
+			RefreshMarks(EnumPdTable.ToothInitial);
 			FillToothChart(true);
 		}
 
@@ -2685,7 +2726,7 @@ namespace OpenPmsDental {
 					ToothInitials.AddMovement(Pd.ListToothInitials,Pd.PatNum,_toothChartRelay.SelectedTeeth[i],ToothInitialType.ShiftB,2);
 				}
 			});
-			Pd.ClearAndFill(EnumPdTable.ToothInitial);
+			RefreshMarks(EnumPdTable.ToothInitial);
 			FillToothChart(true);
 		}
 
@@ -2699,7 +2740,7 @@ namespace OpenPmsDental {
 					ToothInitials.AddMovement(Pd.ListToothInitials,Pd.PatNum,_toothChartRelay.SelectedTeeth[i],ToothInitialType.ShiftM,-2);
 				}
 			});
-			Pd.ClearAndFill(EnumPdTable.ToothInitial);
+			RefreshMarks(EnumPdTable.ToothInitial);
 			FillToothChart(true);
 		}
 
@@ -2713,7 +2754,7 @@ namespace OpenPmsDental {
 					ToothInitials.AddMovement(Pd.ListToothInitials,Pd.PatNum,_toothChartRelay.SelectedTeeth[i],ToothInitialType.ShiftM,2);
 				}
 			});
-			Pd.ClearAndFill(EnumPdTable.ToothInitial);
+			RefreshMarks(EnumPdTable.ToothInitial);
 			FillToothChart(true);
 		}
 
@@ -2727,7 +2768,7 @@ namespace OpenPmsDental {
 					ToothInitials.AddMovement(Pd.ListToothInitials,Pd.PatNum,_toothChartRelay.SelectedTeeth[i],ToothInitialType.ShiftO,-2);
 				}
 			});
-			Pd.ClearAndFill(EnumPdTable.ToothInitial);
+			RefreshMarks(EnumPdTable.ToothInitial);
 			FillToothChart(true);
 		}
 
@@ -2741,7 +2782,7 @@ namespace OpenPmsDental {
 					ToothInitials.AddMovement(Pd.ListToothInitials,Pd.PatNum,_toothChartRelay.SelectedTeeth[i],ToothInitialType.ShiftO,2);
 				}
 			});
-			Pd.ClearAndFill(EnumPdTable.ToothInitial);
+			RefreshMarks(EnumPdTable.ToothInitial);
 			FillToothChart(true);
 		}
 
@@ -2755,7 +2796,7 @@ namespace OpenPmsDental {
 					ToothInitials.AddMovement(Pd.ListToothInitials,Pd.PatNum,_toothChartRelay.SelectedTeeth[i],ToothInitialType.TipB,-10);
 				}
 			});
-			Pd.ClearAndFill(EnumPdTable.ToothInitial);
+			RefreshMarks(EnumPdTable.ToothInitial);
 			FillToothChart(true);
 		}
 
@@ -2769,7 +2810,7 @@ namespace OpenPmsDental {
 					ToothInitials.AddMovement(Pd.ListToothInitials,Pd.PatNum,_toothChartRelay.SelectedTeeth[i],ToothInitialType.TipB,10);
 				}
 			});
-			Pd.ClearAndFill(EnumPdTable.ToothInitial);
+			RefreshMarks(EnumPdTable.ToothInitial);
 			FillToothChart(true);
 		}
 
@@ -2783,7 +2824,7 @@ namespace OpenPmsDental {
 					ToothInitials.AddMovement(Pd.ListToothInitials,Pd.PatNum,_toothChartRelay.SelectedTeeth[i],ToothInitialType.TipM,-10);
 				}
 			});
-			Pd.ClearAndFill(EnumPdTable.ToothInitial);
+			RefreshMarks(EnumPdTable.ToothInitial);
 			FillToothChart(true);
 		}
 
@@ -2797,7 +2838,7 @@ namespace OpenPmsDental {
 					ToothInitials.AddMovement(Pd.ListToothInitials,Pd.PatNum,_toothChartRelay.SelectedTeeth[i],ToothInitialType.TipM,10);
 				}
 			});
-			Pd.ClearAndFill(EnumPdTable.ToothInitial);
+			RefreshMarks(EnumPdTable.ToothInitial);
 			FillToothChart(true);
 		}
 		#endregion Methods - Event Handlers - Tab Movements
@@ -2807,7 +2848,7 @@ namespace OpenPmsDental {
 			SaveToothMarks(() => {
 				ToothInitials.ClearAllValuesForType(Pd.PatNum,ToothInitialType.Primary);
 			});
-			Pd.ClearAndFill(EnumPdTable.ToothInitial);
+			RefreshMarks(EnumPdTable.ToothInitial);
 			FillToothChart(false);
 		}
 
@@ -2818,7 +2859,7 @@ namespace OpenPmsDental {
 					ToothInitials.SetValueQuick(Pd.PatNum,i.ToString(),ToothInitialType.Primary,0);
 				}
 			});
-			Pd.ClearAndFill(EnumPdTable.ToothInitial);
+			RefreshMarks(EnumPdTable.ToothInitial);
 			FillToothChart(false);
 		}
 
@@ -2831,7 +2872,7 @@ namespace OpenPmsDental {
 					ToothInitials.SetValueQuick(Pd.PatNum,stringArrayPriTeeth[i],ToothInitialType.Primary,0);
 				}
 			});
-			Pd.ClearAndFill(EnumPdTable.ToothInitial);
+			RefreshMarks(EnumPdTable.ToothInitial);
 			FillToothChart(false);
 		}
 
@@ -2851,7 +2892,7 @@ namespace OpenPmsDental {
 						,ToothInitialType.Primary);
 				}
 			});
-			Pd.ClearAndFill(EnumPdTable.ToothInitial);
+			RefreshMarks(EnumPdTable.ToothInitial);
 			FillToothChart(false);
 		}
 
@@ -2865,7 +2906,7 @@ namespace OpenPmsDental {
 					ToothInitials.SetValue(Pd.PatNum,_toothChartRelay.SelectedTeeth[i],ToothInitialType.Primary);
 				}
 			});
-			Pd.ClearAndFill(EnumPdTable.ToothInitial);
+			RefreshMarks(EnumPdTable.ToothInitial);
 			FillToothChart(false);
 		}
 		#endregion Methods - Event Handlers - Tab Primary
@@ -2873,6 +2914,7 @@ namespace OpenPmsDental {
 		#region Methods - Event Handlers - Tab Planned Appts
 		///<summary>This is the listener for the Delete button.</summary>
 		private void butClear_Click(object sender,EventArgs e) {
+			using ApiSaveScope apiSaveScope=SavesOfChart();//READS-CHART
 			if(gridPlanned.SelectedIndices.Length==0) {
 				MsgBox.Show(this,"Please select an item first");
 				return;
@@ -2889,6 +2931,7 @@ namespace OpenPmsDental {
 		}
 
 		private void butDown_Click(object sender,EventArgs e) {
+			using ApiSaveScope apiSaveScope=SavesOfChart();//READS-CHART
 			if(gridPlanned.SelectedIndices.Length==0) {
 				MsgBox.Show(this,"Please select an item first.");
 				return;
@@ -2904,14 +2947,20 @@ namespace OpenPmsDental {
 			DataRow dataRowSelectedAppt=_listDataRowsPlannedAppts[idx];//Get selected data row
 			DataRow dataRowBelowSelectedAppt=_listDataRowsPlannedAppts[idx+1];//Get data row below the selected, since we are moving down we are going to need it to adjust its item order
 			moveItemOrderHelper(dataRowSelectedAppt,PIn.Int(dataRowBelowSelectedAppt["ItemOrder"].ToString()));//Sets the selected rows item order = the above rows and adjust everything inbetween
-			saveChangesToDBHelper();//Loops through list, gets PlannedAppt, sets the new ItemOrder and then updates if needed
-			Pd.TablePlannedAppts=ChartModules.GetPlannedApt(Pd.PatNum);
+			bool isSaved=saveChangesToDBHelper();//Loops through list, gets PlannedAppt, sets the new ItemOrder and then updates if needed
+			if(IsReadThroughApi) {
+				OrderPlannedRows(isSaved);//READS-CHART
+			}
+			else {
+				Pd.TablePlannedAppts=ChartModules.GetPlannedApt(Pd.PatNum);
+			}
 			_listAptNumsSelected.Clear();
 			FillPlanned();
 			gridPlanned.SetSelected(idx+1,true);
 		}
 
 		private void butNew_Click(object sender,EventArgs e) {
+			using ApiSaveScope apiSaveScope=SavesOfChart();//READS-CHART
 			if(IsPatientNull()) {
 				MsgBox.Show(this,"Please select a Patient.");
 				return;
@@ -2932,8 +2981,9 @@ namespace OpenPmsDental {
 				}
 			}
 			int itemOrder=Pd.TablePlannedAppts.Rows.Count+1;
-			if(AppointmentL.CreatePlannedAppt(Pd.Patient,itemOrder,listProcNums)==PlannedApptStatus.FillGridNeeded) {
+			if(AppointmentL.CreatePlannedAppt(GetPatientWhole(),itemOrder,listProcNums)==PlannedApptStatus.FillGridNeeded) {
 				FillPlanned();
+				ChartLook();
 			}
 		}
 
@@ -2988,6 +3038,7 @@ namespace OpenPmsDental {
 		}
 
 		private void butUp_Click(object sender,EventArgs e) {
+			using ApiSaveScope apiSaveScope=SavesOfChart();//READS-CHART
 			if(gridPlanned.SelectedIndices.Length==0) {
 				MsgBox.Show(this,"Please select an item first.");
 				return;
@@ -3004,14 +3055,20 @@ namespace OpenPmsDental {
 			//Get data row above the selected, since we are moving up we are going to need it to adjust its item order
 			DataRow rowAboveSelectedAppt=_listDataRowsPlannedAppts[idx-1];//idx guaranteed to be >0
 			moveItemOrderHelper(dataRowSelectedAppt,PIn.Int(rowAboveSelectedAppt["ItemOrder"].ToString()));//Sets the selected rows item order = the above rows and adjust everything inbetween
-			saveChangesToDBHelper();//Loops through list, gets PlannedAppt, sets the new ItemOrder and then updates if needed
-			Pd.TablePlannedAppts=ChartModules.GetPlannedApt(Pd.PatNum);
+			bool isSaved=saveChangesToDBHelper();//Loops through list, gets PlannedAppt, sets the new ItemOrder and then updates if needed
+			if(IsReadThroughApi) {
+				OrderPlannedRows(isSaved);//READS-CHART
+			}
+			else {
+				Pd.TablePlannedAppts=ChartModules.GetPlannedApt(Pd.PatNum);
+			}
 			_listAptNumsSelected.Clear();
 			FillPlanned();
 			gridPlanned.SetSelected(idx-1,true);
 		}
 
 		private void checkDone_Click(object sender,EventArgs e) {
+			using ApiSaveScope apiSaveScope=SavesOfChart();//READS-CHART
 			Patient patientOld=Pd.Patient.Copy();
 			if(checkDone.Checked) {
 				if(_tablePlannedAll.Rows.Count>0) {
@@ -3054,6 +3111,7 @@ namespace OpenPmsDental {
 		}
 
 		private void gridPlanned_CellDoubleClick(object sender,ODGridClickEventArgs e) {
+			using ApiSaveScope apiSaveScope=SavesOfChart();//READS-CHART
 			long aptNum=(long)gridPlanned.ListGridRows[e.Row].Tag;
 			if(PatientWindowsOpen!=null) {//FB-2d-3: beside the program; the module refreshes when it closes
 				long patNumShown=Pd.PatNum;
@@ -3348,6 +3406,7 @@ namespace OpenPmsDental {
 
 		#region Methods - Event Handlers - Tab Draw
 		private void butAddText_Click(object sender,EventArgs e) {
+			using ApiSaveScope apiSaveScope=SavesOfChart();//READS-CHART
 			InputBox inputBox=new InputBox("Text");
 			inputBox.ShowDialog();
 			if(inputBox.IsDialogCancel){
@@ -3363,7 +3422,7 @@ namespace OpenPmsDental {
 			}
 			radioMoveText.Checked=true;
 			_toothChartRelay.CursorTool=CursorTool.MoveText;
-			Pd.ClearAndFill(EnumPdTable.ToothInitial);
+			RefreshMarks(EnumPdTable.ToothInitial);
 			FillToothChart(true);
 		}
 
@@ -3378,16 +3437,18 @@ namespace OpenPmsDental {
 		}
 
 		private void butDeleteText_Click(object sender,EventArgs e) {
+			using ApiSaveScope apiSaveScope=SavesOfChart();//READS-CHART
 			if(listBoxText.SelectedIndex==-1){
 				MsgBox.Show(this,"Please select an item above, first.");
 				return;
 			}
 			ClinicalL.TrySave(() => ToothInitials.Delete(listBoxText.GetSelected<ToothInitial>()));//refused, the chart shows what is stored
-			Pd.ClearAndFill(EnumPdTable.ToothInitial);
+			RefreshMarks(EnumPdTable.ToothInitial);
 			FillToothChart(true);
 		}
 
 		private void listBoxText_DoubleClick(object sender,EventArgs e) {
+			using ApiSaveScope apiSaveScope=SavesOfChart();//READS-CHART
 			if(listBoxText.SelectedIndex==-1){
 				return;
 			}
@@ -3400,7 +3461,7 @@ namespace OpenPmsDental {
 			ToothInitial toothInitialOld=toothInitial.Copy();
 			toothInitial.SetText(toothInitial.GetTextPoint(),inputBox.StringResult);
 			ClinicalL.TrySave(() => ToothInitials.Update(toothInitial,toothInitialOld),toothInitial,toothInitialOld);
-			Pd.ClearAndFill(EnumPdTable.ToothInitial);
+			RefreshMarks(EnumPdTable.ToothInitial);
 			FillToothChart(true);
 		}
 
@@ -3490,6 +3551,7 @@ namespace OpenPmsDental {
 		}
 
 		private void textTreatmentNotes_Leave(object sender,EventArgs e) {
+			using ApiSaveScope apiSaveScope=SavesOfChart();//READS-CHART
 			UpdateTreatmentNote();
 		}
 
@@ -3500,9 +3562,10 @@ namespace OpenPmsDental {
 
 		#region Methods - Event Handlers - Toolbars
 		private void ToolBarMain_ButtonClick(object sender,ODToolBarButtonClickEventArgs e) {
+			using ApiSaveScope apiSaveScope=SavesOfChart();//READS-CHART
 			if(e.Button.Tag.GetType()!=typeof(string)) {
 				if(e.Button.Tag.GetType()==typeof(Program)) {
-					WpfControls.ProgramL.Execute(((Program)e.Button.Tag).ProgramNum,Pd.Patient,
+					WpfControls.ProgramL.Execute(((Program)e.Button.Tag).ProgramNum,GetPatientWhole(),
 						ProgramLinkSelectedProcs.FromProgNotesRows(gridProg.SelectedIndices.Select(x => gridProg.ListGridRows[x].Tag as DataRow)));
 				}
 				return;
@@ -3569,6 +3632,7 @@ namespace OpenPmsDental {
 
 		#region Methods - Event Handlers - toothChart
 		private void toothChart_SegmentDrawn(object sender,ToothChartDrawEventArgs e) {
+			using ApiSaveScope apiSaveScope=SavesOfChart();//READS-CHART
 			string stringSegment=e.DrawingSegement;
 			if(radioPen.Checked) {
 				ToothInitial toothInitial=new ToothInitial();
@@ -3577,7 +3641,7 @@ namespace OpenPmsDental {
 				toothInitial.PatNum=Pd.PatNum;
 				toothInitial.ColorDraw=panelDrawColor.BackColor;
 				ClinicalL.TrySave(() => ToothInitials.Insert(toothInitial));//refused, the chart shows what is stored
-				Pd.ClearAndFill(EnumPdTable.ToothInitial);
+				RefreshMarks(EnumPdTable.ToothInitial);
 				FillToothChart(true);
 				return;
 			}
@@ -3631,6 +3695,7 @@ namespace OpenPmsDental {
 		///<summary>A free-text label was dragged to a new place (CursorTool.MoveText; the WPF chart raises it from TC-5): the label gets the new
 		///point, clamped and rounded by the relay, and is saved; then the chart is refilled.</summary>
 		private void toothChartRelay_TextMoved(object sender,ToothChartTextMovedEventArgs e) {
+			using ApiSaveScope apiSaveScope=SavesOfChart();//READS-CHART
 			if(IsPatientNull()) {
 				return;
 			}
@@ -3647,6 +3712,7 @@ namespace OpenPmsDental {
 		///<summary>Change Color was pressed on a free-text label (CursorTool.ColorChanger; the WPF chart raises it from TC-5, as Open Dental's Change
 		///Color recolours "an existing drawing or text"): the label gets the Draw tab's colour and is saved; then the chart is refilled.</summary>
 		private void toothChartRelay_TextColorChanged(object sender,ToothChartTextColorChangedEventArgs e) {
+			using ApiSaveScope apiSaveScope=SavesOfChart();//READS-CHART
 			if(IsPatientNull()) {
 				return;
 			}
@@ -3675,13 +3741,69 @@ namespace OpenPmsDental {
 			try {
 				NoteRow_BeforeFill();//FB-2a: an open note closes with its draft kept
 				_isFillingProgNotes=true;
-				FillProgNotesInternal(retainToothSelection,isRefreshData,isSearch,isForceFirstPage,hasPageNav);
+				FillProgNotesInternal(retainToothSelection || _isRedrawLight,isRefreshData && !_isDrawingAnswer,isSearch,isForceFirstPage,hasPageNav);
 				_isFillingProgNotes=false;
 				NoteRow_AfterFill();//FB-2a: and opens again on its row
 			}
 			finally {
 				Drawing_Resume();
 			}
+			if(isRefreshData) {
+				ChartLook();//READS-CHART: another box or view can be another question; from the database it was read
+			}
+		}
+
+		///<summary>The boxes as the chart view has them, or as they are without any view, unless the user changed one since.</summary>
+		private void SetBoxesOfChartView(bool hasChartViews) {
+			if(chartCustViewChanged) {
+				return;
+			}
+			if(!hasChartViews) {
+				checkSheets.Checked=true;
+				checkTasks.Checked=true;
+				checkEmail.Checked=true;
+				checkCommFamily.Checked=true;
+				if(PrefC.GetBool(PrefName.ShowFeatureSuperfamilies)) {
+					checkCommSuperFamily.Checked=true;
+				}
+				checkAppt.Checked=true;
+				checkLabCase.Checked=true;
+				checkRx.Checked=true;
+				checkComm.Checked=true;
+				checkShowTP.Checked=true;
+				checkShowC.Checked=true;
+				checkShowE.Checked=true;
+				checkShowR.Checked=true;
+				checkShowCn.Checked=true;
+				checkNotes.Checked=true;
+				checkShowTeeth.Checked=false;
+				checkAudit.Checked=false;
+				textShowDateRange.Text=Lan.g(this,"All Dates");
+				return;
+			}
+			_chartViewDisplay??=ChartViews.GetFirst();
+			checkSheets.Checked=(_chartViewDisplay.ObjectTypes & ChartViewObjs.Sheets)==ChartViewObjs.Sheets;
+			checkTasks.Checked=(_chartViewDisplay.ObjectTypes & ChartViewObjs.Tasks)==ChartViewObjs.Tasks;
+			checkEmail.Checked=(_chartViewDisplay.ObjectTypes & ChartViewObjs.Email)==ChartViewObjs.Email;
+			checkCommFamily.Checked=(_chartViewDisplay.ObjectTypes & ChartViewObjs.CommLogFamily)==ChartViewObjs.CommLogFamily;
+			if(PrefC.GetBool(PrefName.ShowFeatureSuperfamilies)) {
+				checkCommSuperFamily.Checked=(_chartViewDisplay.ObjectTypes & ChartViewObjs.CommLogSuperFamily)==ChartViewObjs.CommLogSuperFamily;
+			}
+			checkAppt.Checked=(_chartViewDisplay.ObjectTypes & ChartViewObjs.Appointments)==ChartViewObjs.Appointments;
+			checkLabCase.Checked=(_chartViewDisplay.ObjectTypes & ChartViewObjs.LabCases)==ChartViewObjs.LabCases;
+			checkRx.Checked=(_chartViewDisplay.ObjectTypes & ChartViewObjs.Rx)==ChartViewObjs.Rx;
+			checkComm.Checked=(_chartViewDisplay.ObjectTypes & ChartViewObjs.CommLog)==ChartViewObjs.CommLog;
+			checkShowTP.Checked=(_chartViewDisplay.ProcStatuses & ChartViewProcStat.TP)==ChartViewProcStat.TP;
+			checkShowC.Checked=(_chartViewDisplay.ProcStatuses & ChartViewProcStat.C)==ChartViewProcStat.C;
+			checkShowE.Checked=(_chartViewDisplay.ProcStatuses & ChartViewProcStat.EC)==ChartViewProcStat.EC;
+			checkShowR.Checked=(_chartViewDisplay.ProcStatuses & ChartViewProcStat.R)==ChartViewProcStat.R;
+			checkShowCn.Checked=(_chartViewDisplay.ProcStatuses & ChartViewProcStat.Cn)==ChartViewProcStat.Cn;
+			checkShowTeeth.Checked=_chartViewDisplay.SelectedTeethOnly;
+			checkNotes.Checked=_chartViewDisplay.ShowProcNotes;
+			checkAudit.Checked=_chartViewDisplay.IsAudit;
+			checkTPChart.Checked=_chartViewDisplay.IsTpCharting;
+			SetDateRange();
+			FillDateRange();
 		}
 
 		///<summary>Do not call this method. Call FillProgNotes instead.</summary>
@@ -3698,70 +3820,31 @@ namespace OpenPmsDental {
 			//DisplayFields.RefreshCache();
 			if(gridChartViews.ListGridRows.Count==0) {//No chart views, Use default values.
 				listDisplayFields=DisplayFields.GetDefaultList(DisplayFieldCategory.None);
-				gridProg.Title=Lan.g("TableProg","Progress Notes");
-				if(!chartCustViewChanged) {
-					checkSheets.Checked=true;
-					checkTasks.Checked=true;
-					checkEmail.Checked=true;
-					checkCommFamily.Checked=true;
-					if(PrefC.GetBool(PrefName.ShowFeatureSuperfamilies)) {
-						checkCommSuperFamily.Checked=true;
-					}
-					checkAppt.Checked=true;
-					checkLabCase.Checked=true;
-					checkRx.Checked=true;
-					checkComm.Checked=true;
-					checkShowTP.Checked=true;
-					checkShowC.Checked=true;
-					checkShowE.Checked=true;
-					checkShowR.Checked=true;
-					checkShowCn.Checked=true;
-					checkNotes.Checked=true;
-					checkShowTeeth.Checked=false;
-					checkAudit.Checked=false;
-					textShowDateRange.Text=Lan.g(this,"All Dates");
-				}
 			}
 			else {
 				if(_chartViewDisplay==null) {
 					_chartViewDisplay=ChartViews.GetFirst();
 				}
 				listDisplayFields=DisplayFields.GetForChartView(_chartViewDisplay.ChartViewNum);
-				gridProg.Title=_chartViewDisplay.Description;
 				if(!chartCustViewChanged) {
-					checkSheets.Checked=(_chartViewDisplay.ObjectTypes & ChartViewObjs.Sheets)==ChartViewObjs.Sheets;
-					checkTasks.Checked=(_chartViewDisplay.ObjectTypes & ChartViewObjs.Tasks)==ChartViewObjs.Tasks;
-					checkEmail.Checked=(_chartViewDisplay.ObjectTypes & ChartViewObjs.Email)==ChartViewObjs.Email;
-					checkCommFamily.Checked=(_chartViewDisplay.ObjectTypes & ChartViewObjs.CommLogFamily)==ChartViewObjs.CommLogFamily;
-					if(PrefC.GetBool(PrefName.ShowFeatureSuperfamilies)) {
-						checkCommSuperFamily.Checked=(_chartViewDisplay.ObjectTypes & ChartViewObjs.CommLogSuperFamily)==ChartViewObjs.CommLogSuperFamily;
-					}
-					checkAppt.Checked=(_chartViewDisplay.ObjectTypes & ChartViewObjs.Appointments)==ChartViewObjs.Appointments;
-					checkLabCase.Checked=(_chartViewDisplay.ObjectTypes & ChartViewObjs.LabCases)==ChartViewObjs.LabCases;
-					checkRx.Checked=(_chartViewDisplay.ObjectTypes & ChartViewObjs.Rx)==ChartViewObjs.Rx;
-					checkComm.Checked=(_chartViewDisplay.ObjectTypes & ChartViewObjs.CommLog)==ChartViewObjs.CommLog;
-					checkShowTP.Checked=(_chartViewDisplay.ProcStatuses & ChartViewProcStat.TP)==ChartViewProcStat.TP;
-					checkShowC.Checked=(_chartViewDisplay.ProcStatuses & ChartViewProcStat.C)==ChartViewProcStat.C;
-					checkShowE.Checked=(_chartViewDisplay.ProcStatuses & ChartViewProcStat.EC)==ChartViewProcStat.EC;
-					checkShowR.Checked=(_chartViewDisplay.ProcStatuses & ChartViewProcStat.R)==ChartViewProcStat.R;
-					checkShowCn.Checked=(_chartViewDisplay.ProcStatuses & ChartViewProcStat.Cn)==ChartViewProcStat.Cn;
-					checkShowTeeth.Checked=_chartViewDisplay.SelectedTeethOnly;
-					checkNotes.Checked=_chartViewDisplay.ShowProcNotes;
-					checkAudit.Checked=_chartViewDisplay.IsAudit;
-					checkTPChart.Checked=_chartViewDisplay.IsTpCharting;
-					SetDateRange();
-					FillDateRange();
 					gridChartViews.SetSelected(_chartViewDisplay.ItemOrder,true);
 				}
 				else {
 					gridChartViews.SetAll(false);
 				}
 			}
+			SetBoxesOfChartView(gridChartViews.ListGridRows.Count>0);
+			gridProg.Title=GetProgNotesTitle();
 			bool showSelectedTeeth=checkShowTeeth.Checked;
 			if(Clinics.IsMedicalPracticeOrClinic(Clinics.ClinicNum)) {
 				checkShowTeeth.Checked=false;
 			}
-			if(_isModuleSelected && isRefreshData) {
+			if(IsReadThroughApi) {
+				if(isRefreshData) {
+					ChartMakeRows();//READS-CHART: of the rows that are here
+				}
+			}
+			else if(_isModuleSelected && isRefreshData) {
 				Pd.TableProgNotes=ChartModules.GetProgNotes(Pd.PatNum,checkAudit.Checked,GetChartModuleComponents());
 				Pd.TablePlannedAppts=ChartModules.GetPlannedApt(Pd.PatNum);
 			}
@@ -3846,7 +3929,7 @@ namespace OpenPmsDental {
 					textSearch.Text="";
 				}
 			}
-			if(isRefreshData || Pd.ListProcGroupItems==null) {
+			if((isRefreshData && !IsReadThroughApi) || Pd.ListProcGroupItems==null) {
 				if(_isModuleSelected) {
 					Pd.ListProcGroupItems=ProcGroupItems.GetPatientData(Pd.PatNum);
 				}
@@ -3944,7 +4027,13 @@ namespace OpenPmsDental {
 			if(Plugins.HookMethod(this,"ContrChart.FillPtInfo",Pd.Patient)) {
 				return;
 			}
-			textTreatmentNotes.Text="";
+			if(IsReadThroughApi && isRefreshData) {//READS-CHART: drawn from what is here; what changed comes by itself
+				isRefreshData=false;
+				ChartLook();
+			}
+			if(!_isRedrawLight || IsPatientNull()) {
+				textTreatmentNotes.Text="";
+			}
 			if(IsPatientNull()) {
 				gridPtInfo.BeginUpdate();
 				gridPtInfo.ListGridRows.Clear();
@@ -3953,6 +4042,9 @@ namespace OpenPmsDental {
 				gridPtInfo.EndUpdate();
 				IsTreatmentNoteChanged=false;
 				return;
+			}
+			else if(_isRedrawLight) {
+				ChartKeepTreatmentNote();
 			}
 			else {
 				textTreatmentNotes.Text=Pd.PatientNote.Treatment;
@@ -4007,7 +4099,7 @@ namespace OpenPmsDental {
 					#endregion Admit Date
 					#region Age
 					case "Age":
-						row.Cells.Add(PatientLogic.DateToAgeString(Pd.Patient.Birthdate,Pd.Patient.DateTimeDeceased));
+						row.Cells.Add(IsReadThroughApi ? _chartModuleData.GetAgeText() : PatientLogic.DateToAgeString(Pd.Patient.Birthdate,Pd.Patient.DateTimeDeceased));
 						break;
 					#endregion Age
 					#region Allergies
@@ -4040,14 +4132,7 @@ namespace OpenPmsDental {
 							//In the instance that an AllergyDef is somehow deleted/removed from the DB, create an AllergyDef - display only - based upon the selected 
 							//number. Populate it with a description that tells the user that the Allergy is missing. 
 							//The user can click on the allergy in FormMedical and remedy the issue on their own.
-							AllergyDef allergyDef=AllergyDefs.GetOne(listAllergies[i].AllergyDefNum);
-							if(allergyDef==null) {
-								allergyDef=new AllergyDef() {
-									AllergyDefNum=listAllergies[i].AllergyDefNum,
-									Description="MISSING ALLERGY"
-								};
-							}
-							cell=new GridCell(allergyDef.Description);
+							cell=new GridCell((IsReadThroughApi ? _chartModuleData.GetAllergyName(listAllergies[i]) : AllergyDefs.GetOne(listAllergies[i].AllergyDefNum)?.Description)??"MISSING ALLERGY");
 							cell.Bold=YN.Yes;
 							cell.ColorText=Color.Red;
 							row.Cells.Add(cell);
@@ -4088,14 +4173,14 @@ namespace OpenPmsDental {
 					#region Broken Appts
 					case "Broken Appts":
 						row.Tag="Broken Appts";
+						if(IsReadThroughApi) {
+							row.Cells.Add(_chartModuleData.CountBroken.ToString());
+							break;
+						}
 						int count=0;
 						if(ProcedureCodes.IsValidCode("D9986")) {
-							List<DataRow> listDataRows=Pd.TableProgNotes.Rows.OfType<DataRow>().Where(x => x["ProcNum"].ToString()!="0").ToList();
-							for(int i=0;i<listDataRows.Count();i++) {
-								if(PIn.String(listDataRows[i]["ProcCode"].ToString())=="D9986") {
-									count++;
-								}
-							}
+							Pd.FillIfNeeded(EnumPdTable.Procedure);//without deleted ones, and whatever the progress notes show
+							count=Pd.ListProcedures.Count(x => ProcedureCodes.GetStringProcCode(x.CodeNum)=="D9986");
 							row.Cells.Add(count.ToString());
 							break;
 						}
@@ -4129,16 +4214,13 @@ namespace OpenPmsDental {
 						if(PrefC.GetBool(PrefName.EasyHideHospitals)) { //true is hidden
 							continue;
 						}
-						EhrPatient ehrPatient=EhrPatients.GetOne(Pd.PatNum);
-						if(ehrPatient==null) {
-							ehrPatient=EhrPatients.Refresh(Pd.PatNum);
-						}
-						if(ehrPatient.DischargeDate.Year<1880) {
+						DateTime dateDischarge=IsReadThroughApi ? _chartModuleData.DateDischarge : (EhrPatients.GetOne(Pd.PatNum)??EhrPatients.Refresh(Pd.PatNum)).DischargeDate;
+						if(dateDischarge.Year<1880) {
 							row.Cells.Add("");
 							row.Tag=null;
 							break;
 						}
-						row.Cells.Add(ehrPatient.DischargeDate.ToShortDateString());
+						row.Cells.Add(dateDischarge.ToShortDateString());
 						row.Tag=null;
 						break;
 					#endregion Discharge Date
@@ -4322,7 +4404,7 @@ namespace OpenPmsDental {
 						ordinal=PatPlans.GetOrdinal(PriSecMed.Primary,Pd.ListPatPlans,Pd.ListInsPlans,Pd.ListInsSubs);
 						if(ordinal>0) {
 							InsSub insSub=InsSubs.GetSub(PatPlans.GetInsSubNum(Pd.ListPatPlans,ordinal),Pd.ListInsSubs);
-							name=InsPlans.GetCarrierName(insSub.PlanNum,Pd.ListInsPlans);
+							name=GetCarrierNameShown(insSub.PlanNum);
 							if(PatPlans.IsPending(Pd.ListPatPlans,ordinal)) {
 								name+=Lan.g("TableChartPtInfo"," (pending)");
 							}
@@ -4430,7 +4512,7 @@ namespace OpenPmsDental {
 						ordinal=PatPlans.GetOrdinal(PriSecMed.Secondary,Pd.ListPatPlans,Pd.ListInsPlans,Pd.ListInsSubs);
 						if(ordinal>0) {
 							InsSub insSub=InsSubs.GetSub(PatPlans.GetInsSubNum(Pd.ListPatPlans,ordinal),Pd.ListInsSubs);
-							name=InsPlans.GetCarrierName(insSub.PlanNum,Pd.ListInsPlans);
+							name=GetCarrierNameShown(insSub.PlanNum);
 							if(PatPlans.IsPending(Pd.ListPatPlans,ordinal)) {
 								name+=Lan.g("TableChartPtInfo"," (pending)");
 							}
@@ -4451,7 +4533,7 @@ namespace OpenPmsDental {
 					#endregion Service Notes
 					#region Specialty
 					case "Specialty":
-						row.Cells.Add(Patients.GetPatientSpecialtyDef(Pd.PatNum)?.ItemName??"");
+						row.Cells.Add(IsReadThroughApi ? _chartModuleData.Specialty : Patients.GetPatientSpecialtyDef(Pd.PatNum)?.ItemName??"");
 						row.Tag=null;
 						break;
 					#endregion Specialty
@@ -4461,7 +4543,7 @@ namespace OpenPmsDental {
 							continue;//don't add empty row
 						}
 						Patient patientSuperHead=Pd.PatientSuperFamHead;
-						if(patientSuperHead==null || patientSuperHead.PatNum!=Pd.Patient.SuperFamily) {//Loaded by the guarantor's super family, which can differ.
+						if(!IsReadThroughApi && (patientSuperHead==null || patientSuperHead.PatNum!=Pd.Patient.SuperFamily)) {//Loaded by the guarantor's super family, which can differ.
 							patientSuperHead=Patients.GetPat(Pd.Patient.SuperFamily);
 						}
 						row.Cells.Add((patientSuperHead==null ? Lan.g("TableChartPtInfo","Not found") : patientSuperHead.GetNameLF())+" ("+Pd.Patient.SuperFamily+")");
@@ -4484,12 +4566,10 @@ namespace OpenPmsDental {
 						if(listEhrMeaureEventsTobaccoStatuses.Count>0) {
 							gridPtInfo.ListGridRows.Add(row);
 						}
-						Snomed snomed;
 						for(int i=0;i<listEhrMeaureEventsTobaccoStatuses.Count;i++) {//show the last three tobacco use assessments at most
 							EhrMeasureEvent ehrMeasureEvent=listEhrMeaureEventsTobaccoStatuses[i];
 							row=new GridRow() { ColorBackG=listDefsMiscColors[(int)DefCatMiscColors.ChartModuleMedical].ItemColor,Tag="tabTobaccoUse" };
-							snomed=Snomeds.GetByCode(ehrMeasureEvent.CodeValueResult);
-							row.Cells.Add(snomed!=null?snomed.Description:"");
+							row.Cells.Add(IsReadThroughApi ? _chartModuleData.GetTobaccoName(ehrMeasureEvent) : Snomeds.GetByCode(ehrMeasureEvent.CodeValueResult)?.Description??"");
 							row.Cells.Add(ehrMeasureEvent.DateTEvent.ToShortDateString()+(ehrMeasureEvent.MoreInfo==""?"":(" - "+ehrMeasureEvent.MoreInfo)));
 							if(i==listEhrMeaureEventsTobaccoStatuses.Count-1) {
 								break;//don't add last row here, handled outside of switch statement
@@ -4877,6 +4957,13 @@ namespace OpenPmsDental {
 				checkShowCommAuto.Checked=PIn.Bool(userOdPrefShowAutoCommlog.ValueString);
 			}
 			checkCommSuperFamily.Visible=PrefC.GetBool(PrefName.ShowFeatureSuperfamilies);
+			if(IsReadThroughApi && isFullRefresh) {//READS-CHART: the rest follows when the answer is here
+				ChartAsk(patNum,isClinicRefresh);
+				return;
+			}
+			if(isFullRefresh && patNum!=0) {
+				SetBoxesOfChartView(ChartViews.GetDeepCopy().Count>0);//before anything is read: the first patient too has what the chart view shows
+			}
 			Logger.LogAction("RefreshModuleData",LogPath.ChartModule,() => RefreshModuleData(patNum,isFullRefresh));
 			if(!IsPatientNull() && Pd.Patient.PatStatus==PatientStatus.Deleted) {
 				MsgBox.Show("Selected patient has been deleted by another workstation.");
@@ -4907,15 +4994,16 @@ namespace OpenPmsDental {
 			finally {
 				Drawing_Resume();
 			}
-			ChartLetters_CheckOrphanedEdits();
-			Observations_ModuleSelected();//SCRIBE-2b: the lines dictated for this patient stay, looked at again
-			Plugins.HookAddCode(this,"ContrChart.ModuleSelected_end",patNum);
-			ModuleRefreshed?.Invoke(this,Pd==null ? 0 : Pd.PatNum);//FB-2c
+			ChartAfterDraw(patNum);
 		}
 
 		///<summary>This function does not follow our usual pattern. This function is just like ModuleSelected() but also syncs any eRx data which needs to be checked frequently.  Only called from FormOpenDental when the Chart module button is clicked or a new patient is selected while inside the Chart.</summary>
 		public void ModuleSelectedErx(long patNum) {
 			ModuleSelected(patNum,true);
+			if(IsReadThroughApi) {
+				_isErxDue=patNum!=0;//once the patient is here
+				return;
+			}
 			RefreshDoseSpotNotifications();
 		}
 
@@ -4929,6 +5017,14 @@ namespace OpenPmsDental {
 				PlannedApptPromptHelper();
 			}
 			_isModuleSelected=false;
+			if(IsReadThroughApi && _apiScreenChart!=null) {//READS-CHART: the next time is an opening again, and nobody who signs in later sees this patient
+				if(isLoggingOff) {
+					ChartClear();
+				}
+				else {
+					ChartLeave();
+				}
+			}
 			Pd.Clear();
 			_listSubstitutionLinks=null;
 			_patNumLast=0;//Clear out the last pat num so that a security log gets entered that the module was "visited" or "refreshed".
@@ -5315,9 +5411,7 @@ namespace OpenPmsDental {
 			if(procNumParent==0){
 				return;//Should not happen.
 			}
-			if(_listProcedures==null) {
-				_listProcedures=Procedures.Refresh(Pd.PatNum);
-			}
+			_listProcedures??=Procedures.Refresh(Pd.PatNum);
 			Procedure procedureParent=Procedures.GetProcFromList(_listProcedures,procNumParent);
 			if(procedureParent==null) {//A null parent proc could happen in rare cases for older databases.
 				return;
@@ -5403,7 +5497,7 @@ namespace OpenPmsDental {
 				}
 				return false;
 			}
-			List<long> listProcNumsLabAttached=Procedures.GetCanadianLabFees(listProcNumsReg[0]).Select(x => x.ProcNum).ToList();
+			List<long> listProcNumsLabAttached=GetLabProcNums(listProcNumsReg[0],isSilent);
 			listProcNumsLabAttached=listProcNumsLabAttached.Union(listProcNumsLab).ToList();
 			if(listProcNumsLabAttached.Count>2) {
 				if(!isSilent) {
@@ -5420,12 +5514,13 @@ namespace OpenPmsDental {
 				return false;
 			}
 			//SCRIBE-4: the checks are in ProcStatusChange, unchanged; a dictated treatment is set complete the same way.
-			return ProcStatusChange.CanChange(Pd,procStatNew,PIn.Long(dataRow["ProcNum"].ToString()),dataRow["ProcCode"].ToString(),PIn.Long(dataRow["CodeNum"].ToString()),
+			return ProcStatusChange.CanChange(GetPdForMenu(isCheckDb,isSilent),procStatNew,PIn.Long(dataRow["ProcNum"].ToString()),dataRow["ProcCode"].ToString(),PIn.Long(dataRow["CodeNum"].ToString()),
 				PIn.Date(textDate.Text),isCheckDb,isSilent,new ChartProcStatusUi(this));
 		}
 
 		///<summary>Returns true if the row is an appointment and can be set complete.</summary>
 		private bool CanCompleteAppointment(bool isCheckDb,bool isSilent) {
+			PatientData pd=GetPdForMenu(isCheckDb,isSilent);
 			List<DataRow> listDataRowsSelected=gridProg.SelectedIndices.Where(x => x>-1 && x<gridProg.ListGridRows.Count)
 				.Select(x => (DataRow)gridProg.ListGridRows[x].Tag).ToList();
 			if(!CanDisplayAppointment() || listDataRowsSelected.Count!=1) {
@@ -5442,10 +5537,10 @@ namespace OpenPmsDental {
 			}
 			long aptNum=PIn.Long(dataRowApt["AptNum"].ToString());
 			if(isCheckDb){
-				Pd.Clear(EnumPdTable.Appointment,EnumPdTable.Procedure);
+				pd.Clear(EnumPdTable.Appointment,EnumPdTable.Procedure);
 			}
-			Pd.FillIfNeeded(EnumPdTable.Appointment);
-			Appointment appointment=Pd.ListAppointments.Find(x => x.AptNum==aptNum);
+			pd.FillIfNeeded(EnumPdTable.Appointment);
+			Appointment appointment=pd.ListAppointments.Find(x => x.AptNum==aptNum);
 			if(appointment==null) {
 				if(!isSilent) {
 					MsgBox.Show(this,"Appointment does not exist.");
@@ -5468,8 +5563,8 @@ namespace OpenPmsDental {
 				}
 				return false;
 			}
-			Pd.FillIfNeeded(EnumPdTable.Procedure);
-			List<Procedure> listProcedures=Pd.ListProcedures.FindAll(x => x.AptNum==appointment.AptNum || x.PlannedAptNum==appointment.AptNum);
+			pd.FillIfNeeded(EnumPdTable.Procedure);
+			List<Procedure> listProcedures=pd.ListProcedures.FindAll(x => x.AptNum==appointment.AptNum || x.PlannedAptNum==appointment.AptNum);
 			List<string> listHiddenProcCodes=ProcedureCodes.GetProcCodesInHiddenCats(listProcedures.Select(x => x.CodeNum).ToArray());
 			if(listHiddenProcCodes.Count > 0) {
 				if(!isSilent) {
@@ -5501,8 +5596,8 @@ namespace OpenPmsDental {
 					return false;
 				}
 			}
-			Pd.FillIfNeeded(EnumPdTable.Procedure);
-			bool hasProcsAttached=Pd.ListProcedures.Any(x => x.AptNum==appointment.AptNum);
+			pd.FillIfNeeded(EnumPdTable.Procedure);
+			bool hasProcsAttached=pd.ListProcedures.Any(x => x.AptNum==appointment.AptNum);
 			if(!appointment.AptStatus.In(ApptStatus.PtNote,ApptStatus.PtNoteCompleted)  //PtNote blocked above, added here in case we ever enhance
 				&& !PrefC.GetBool(PrefName.ApptAllowEmptyComplete)
 				&& !hasProcsAttached)
@@ -5552,11 +5647,12 @@ namespace OpenPmsDental {
 
 		///<summary>Returns true if the row can be deleted.</summary>
 		private EnumSkippedRow CanDeleteRow(DataRow dataRow,bool isCheckDb=true,OrthoProcLink orthoProcLink=null,bool isSilent=false) {
+			PatientData pd=GetPdForMenu(isCheckDb,isSilent);
 			long procNum=PIn.Long(dataRow["ProcNum"].ToString(),false);
 			long sheetNum=PIn.Long(dataRow["SheetNum"].ToString(),false);
 			Sheet sheet=null;
 			if(sheetNum!=0) {
-				sheet=Sheets.GetSheet(sheetNum);
+				sheet=GetSheetForMenu(sheetNum,isCheckDb || !isSilent);
 			}
 			if(procNum!=0) {
 				ProcStat procStat=PIn.Enum<ProcStat>(PIn.Int(dataRow["ProcStatus"].ToString()));
@@ -5569,7 +5665,7 @@ namespace OpenPmsDental {
 					return EnumSkippedRow.LinkedToOrthoCase;
 				}
 				if(isCheckDb) {
-					Pd.Clear(EnumPdTable.ClaimProc,EnumPdTable.PaySplit,EnumPdTable.Procedure,EnumPdTable.ProcGroupItem);
+					pd.Clear(EnumPdTable.ClaimProc,EnumPdTable.PaySplit,EnumPdTable.Procedure,EnumPdTable.ProcGroupItem);
 				}
 				DateTime dateProc=PIn.DateT(dataRow["ProcDate"].ToString());
 				if(procStat.In(ProcStat.TP,ProcStat.TPi)) {
@@ -5581,10 +5677,10 @@ namespace OpenPmsDental {
 					//2023-12-11-Jordan/Jason We don't think it's possible to hit this code
 					//because GroupNotes have status of EC or "IsLocked", both of which kick out above.
 					//But leaving it in place during refactor, just in case.
-					Pd.FillIfNeeded(EnumPdTable.Procedure,EnumPdTable.ProcGroupItem);
+					pd.FillIfNeeded(EnumPdTable.Procedure,EnumPdTable.ProcGroupItem);
 					//Block the user from deleting this group note if it is associated with completed procedures.
-					List<long> listProcNums=Pd.ListProcGroupItems.FindAll(x => x.GroupNum==procNum).Select(x => x.ProcNum).ToList();
-					if(Pd.ListProcedures.Any(x => x.ProcStatus.In(ProcStat.C,ProcStat.EO,ProcStat.EC) && listProcNums.Contains(x.ProcNum))) {
+					List<long> listProcNums=pd.ListProcGroupItems.FindAll(x => x.GroupNum==procNum).Select(x => x.ProcNum).ToList();
+					if(pd.ListProcedures.Any(x => x.ProcStatus.In(ProcStat.C,ProcStat.EO,ProcStat.EC) && listProcNums.Contains(x.ProcNum))) {
 						return EnumSkippedRow.Complete;
 					}
 				}
@@ -5595,15 +5691,15 @@ namespace OpenPmsDental {
 				//Check if there is an allocated payment to the TP proc or if the proc is attached to a preauth.
 				if(procStat.In(ProcStat.TP,ProcStat.TPi)) {
 					//Block the user from deleting this procedure if it is associated with a preauth claim and the user is trying to delete all procedures on the claim.
-					Pd.FillIfNeeded(EnumPdTable.ClaimProc);
+					pd.FillIfNeeded(EnumPdTable.ClaimProc);
 					//Get the ProcNums for all of the selected rows in the grid.
 					List<long> listProcNumsSelected=gridProg.SelectedTags<DataRow>().Select(x => PIn.Long(x["ProcNum"].ToString())).Where(x => x!=0).Distinct().ToList();
 					//Get all ClaimNums that have a preauth claimproc for the procedure in question.
-					List<long> listClaimNums=Pd.ListClaimProcs.FindAll(x => x.ProcNum==procNum && x.ClaimNum!=0 && x.Status==ClaimProcStatus.Preauth).Select(x => x.ClaimNum).Distinct().ToList();
+					List<long> listClaimNums=pd.ListClaimProcs.FindAll(x => x.ProcNum==procNum && x.ClaimNum!=0 && x.Status==ClaimProcStatus.Preauth).Select(x => x.ClaimNum).Distinct().ToList();
 					//Loop through each preauth claim associated with the procedure in question.
 					for(int i=0;i<listClaimNums.Count;i++) {
 						//Get a list of all ProcNums that are associated with the claim in question.
-						List<long> listProcNumsForClaim=Pd.ListClaimProcs.FindAll(x => x.ClaimNum==listClaimNums[i] && x.ProcNum!=0).Select(x => x.ProcNum).Distinct().ToList();
+						List<long> listProcNumsForClaim=pd.ListClaimProcs.FindAll(x => x.ClaimNum==listClaimNums[i] && x.ProcNum!=0).Select(x => x.ProcNum).Distinct().ToList();
 						//Block the user if they are trying to delete all of the procedures associated with this claim.
 						if(listProcNumsForClaim.Except(listProcNumsSelected).Count()==0) {
 							return EnumSkippedRow.AttachedToPreauth;
@@ -5611,8 +5707,8 @@ namespace OpenPmsDental {
 					}
 				}
 				//Block the user from deleting this procedure if it is associated with a paysplit.
-				Pd.FillIfNeeded(EnumPdTable.PaySplit);
-				if(Pd.ListPaySplits.Any(x => x.ProcNum==procNum)) {
+				pd.FillIfNeeded(EnumPdTable.PaySplit);
+				if(pd.ListPaySplits.Any(x => x.ProcNum==procNum)) {
 					return EnumSkippedRow.Attached;
 				}
 				return EnumSkippedRow.None;
@@ -5689,6 +5785,7 @@ namespace OpenPmsDental {
 
 		///<summary>Returns true if the 'Edit All' menu item is applicable to this row. For the procedures that can be edited, adds them to listProcsToEdit.</summary>
 		private bool CanEditRow(DataRow dataRow,bool isCheckDb,bool isSilent,List<Procedure> listProcsToEdit) {
+			PatientData pd=GetPdForMenu(isCheckDb,isSilent);
 			if(checkAudit.Checked) {
 				if(!isSilent) {
 					MsgBox.Show(this,"Not allowed to edit procedures when in audit mode.");
@@ -5703,10 +5800,10 @@ namespace OpenPmsDental {
 				return false;
 			}
 			if(isCheckDb){
-				Pd.Clear(EnumPdTable.Procedure);
+				pd.Clear(EnumPdTable.Procedure);
 			}
-			Pd.FillIfNeeded(EnumPdTable.Procedure);
-			Procedure procedure=Pd.ListProcedures.Find(x => x.ProcNum==procNum);
+			pd.FillIfNeeded(EnumPdTable.Procedure);
+			Procedure procedure=pd.ListProcedures.Find(x => x.ProcNum==procNum);
 			if(procedure==null) {
 				if(!isSilent) {
 					MsgBox.Show(this,"Procedure does not exist.");
@@ -5725,6 +5822,7 @@ namespace OpenPmsDental {
 
 		///<summary>Returns true if the 'Group for Multi Visit' menu item is applicable.</summary>
 		private bool CanGroupMultiVisit(DataRow dataRow,bool isCheckDb,bool isSilent) {
+			PatientData pd=GetPdForMenu(isCheckDb,isSilent);
 			long procNum=PIn.Long(dataRow["ProcNum"].ToString());
 			if(procNum==0) {
 				if(!isSilent) {
@@ -5747,10 +5845,10 @@ namespace OpenPmsDental {
 				return false;
 			}
 			if(isCheckDb){
-				Pd.Clear(EnumPdTable.ProcMultiVisit);
+				pd.Clear(EnumPdTable.ProcMultiVisit);
 			}
-			Pd.FillIfNeeded(EnumPdTable.ProcMultiVisit);
-			List<ProcMultiVisit> listProcMultiVisits=Pd.ListProcMultiVisits.FindAll(x => x.ProcNum==procNum);
+			pd.FillIfNeeded(EnumPdTable.ProcMultiVisit);
+			List<ProcMultiVisit> listProcMultiVisits=pd.ListProcMultiVisits.FindAll(x => x.ProcNum==procNum);
 			if(listProcMultiVisits.Count>0) {
 				if(!isSilent) {
 					MsgBox.Show(this,"Some of the selected items belong to existing multiple visit groups.\r\n"
@@ -5764,6 +5862,7 @@ namespace OpenPmsDental {
 		
 		///<summary>Returns true if the row can be put into a group note. Adds procedure to listProcsToGroup if it can be.</summary>
 		private bool CanGroupRow(DataRow dataRow,bool isGetProcNote,bool isSilent,List<Procedure> listProceduresToGroup,bool isCheckDb) {
+			PatientData pd=GetPdForMenu(isCheckDb,isSilent);
 			long procNum=PIn.Long(dataRow["ProcNum"].ToString());
 			if(procNum==0) { //This is not a procedure.
 				if(!isSilent) {
@@ -5772,15 +5871,15 @@ namespace OpenPmsDental {
 				return false;
 			}
 			Procedure procedure=new Procedure();
-			if(isGetProcNote) {//When true, we need to get the most recent procNote for the proc row.  The main list Pd.ListProcedures does not include procNotes.
+			if(isGetProcNote) {//When true, we need to get the most recent procNote for the proc row.  The main list pd.ListProcedures does not include procNotes.
 				procedure=Procedures.GetOneProc(procNum,true);
 			}
 			else {
 				if(isCheckDb) {
-					Pd.Clear(EnumPdTable.Procedure);
+					pd.Clear(EnumPdTable.Procedure);
 				}
-				Pd.FillIfNeeded(EnumPdTable.Procedure);
-				procedure=Pd.ListProcedures.Find(x => x.ProcNum==procNum);
+				pd.FillIfNeeded(EnumPdTable.Procedure);
+				procedure=pd.ListProcedures.Find(x => x.ProcNum==procNum);
 			}
 			if(procedure==null) {
 				return false;
@@ -5864,6 +5963,7 @@ namespace OpenPmsDental {
 
 		///<summary>Returns true if the 'Ungroup for Multi Visit' menu item is applicable.</summary>
 		private bool CanUngroupMultiVisit(DataRow dataRow,bool isCheckDb,bool isSilent) {
+			PatientData pd=GetPdForMenu(isCheckDb,isSilent);
 			long procNum=PIn.Long(dataRow["ProcNum"].ToString());
 			if(procNum==0) {
 				if(!isSilent) {
@@ -5873,10 +5973,10 @@ namespace OpenPmsDental {
 				return false;
 			}
 			if(isCheckDb) {
-				Pd.Clear(EnumPdTable.ProcMultiVisit);
+				pd.Clear(EnumPdTable.ProcMultiVisit);
 			}
-			Pd.FillIfNeeded(EnumPdTable.ProcMultiVisit);
-			List<ProcMultiVisit> listProcMultiVisits=Pd.ListProcMultiVisits.FindAll(x => x.ProcNum==procNum);
+			pd.FillIfNeeded(EnumPdTable.ProcMultiVisit);
+			List<ProcMultiVisit> listProcMultiVisits=pd.ListProcMultiVisits.FindAll(x => x.ProcNum==procNum);
 			if(listProcMultiVisits.Count==0) {
 				if(!isSilent) {
 					MsgBox.Show(this,"Selected procedures are not part of multi visit group.");
@@ -6232,6 +6332,7 @@ namespace OpenPmsDental {
 			_pictureLoaderThumbnails??=new PictureLoader<Bitmap>(new WindowsFormsSynchronizationContext());
 			_pictureLoaderThumbnails.Cancel();//those of the last patient or tab
 			_listImageInfos=new List<ImageInfo>();
+			_imagesShown=_chartModuleData?.ImagesKey??"";
 			listViewImages.Items.Clear();
 			for(int i=0;i<imageListThumbnails.Images.Count;i++){
 				imageListThumbnails.Images[i].Dispose();
@@ -6244,10 +6345,15 @@ namespace OpenPmsDental {
 			if(IsPatientNull()) {
 				return;
 			}
-			if(string.IsNullOrEmpty(_patFolder)) {
+			if(IsReadThroughApi ? !IsFolderUsed() : string.IsNullOrEmpty(_patFolder)) {
 				return;
 			}
 			if(!panelImages.Visible) {
+				return;
+			}
+			if(IsReadThroughApi && Pd.ListDocuments==null) {//READS-CHART: the tab was just opened; they are drawn when they are here
+				_imagesShown="";
+				ChartLook();
 				return;
 			}
 			Pd.FillIfNeeded(EnumPdTable.Mount,EnumPdTable.Document);
@@ -6283,7 +6389,11 @@ namespace OpenPmsDental {
 				_listImageInfos.Add(imageInfo);
 			}
 			_listImageInfos=_listImageInfos.OrderBy(x=>x.DateCreated).ToList();
-			string patFolder=_patFolder;
+			Lazy<string> lazyPatFolder=new Lazy<string>(_patFolder??"");
+			if(IsReadThroughApi && _patFolder=="") {//READS-CHART: found in the background, with the first picture
+				Patient patient=Pd.Patient.Copy();//its folder is made, and named, when it has none
+				lazyPatFolder=new Lazy<string>(() => ImageStore.GetPatientFolder(patient,ImageStore.GetPreferredAtoZpath()));
+			}
 			List<Func<System.Threading.CancellationToken,Bitmap>> listLoads=new List<Func<System.Threading.CancellationToken,Bitmap>>();
 			_=imageListThumbnails.Handle;//made now, so that the list copies each picture: the originals are disposed
 			using Bitmap bitmapComing=new Bitmap(100,100);//empty until the small picture is there
@@ -6292,13 +6402,13 @@ namespace OpenPmsDental {
 				if(_listImageInfos[i].DocNum>0){
 					Document document=Pd.ListDocuments.Find(x=>x.DocNum==_listImageInfos[i].DocNum).Copy();
 					text=document.DateCreated.ToShortDateString()+": "+document.Description;
-					listLoads.Add(x => Documents.GetThumbnail(document,patFolder));
+					listLoads.Add(x => Documents.GetThumbnail(document,lazyPatFolder.Value));
 				}
 				else{//mount
 					Mount mount=Pd.ListMounts.Find(x=>x.MountNum==_listImageInfos[i].MountNum);
 					text=mount.DateCreated.ToShortDateString()+": "+mount.Description;
 					long mountNum=mount.MountNum;
-					listLoads.Add(x => Mounts.GetThumbnail(mountNum,patFolder));
+					listLoads.Add(x => Mounts.GetThumbnail(mountNum,lazyPatFolder.Value));
 				}
 				imageListThumbnails.Images.Add(bitmapComing);
 				listViewImages.Items.Add(new ListViewItem(text,i));
@@ -6329,7 +6439,13 @@ namespace OpenPmsDental {
 		private void fillPanelQuickButtons(bool refreshData=true) {
 			panelQuickButtons.BeginUpdate();
 			panelQuickButtons.ListODPanelItems.Clear();
-			if(refreshData || _listProcButtonQuicks==null) {
+			if(IsReadThroughApi) {
+				_listProcButtonQuicks??=new List<ProcButtonQuick>();
+				if(refreshData) {
+					ChartLook();//READS-CHART: when somebody changed them, they come
+				}
+			}
+			else if(refreshData || _listProcButtonQuicks==null) {
 				_listProcButtonQuicks=ProcButtonQuicks.GetAll();
 			}
 			_listProcButtonQuicks.Sort(ProcButtonQuicks.sortYX);
@@ -6495,6 +6611,7 @@ namespace OpenPmsDental {
 
 		private void FillTrackSlider() {
 			//This method can be called from many places and it would be annoying to the user if their slider always reset to today's date, so allow retaining selection.
+			DateTime dateShown=_isRedrawLight && _listDateTimesProcedures!=null && trackToothProcDates.Value<_listDateTimesProcedures.Count ? _listDateTimesProcedures[trackToothProcDates.Value] : DateTime.Today;
 			trackToothProcDates.Minimum=0;
 			//FillToothChart is called after FillTrackSlider.  We don't need to fire the ValueChanged event, otherwise it calls FillToothChart unnecessarily
 			trackToothProcDates.ValueChanged-=trackToothProcDates_ValueChanged;
@@ -6511,7 +6628,8 @@ namespace OpenPmsDental {
 				.OrderBy(x => x)
 				.ToList();
 			trackToothProcDates.Maximum=_listDateTimesProcedures.Count()-1;
-			trackToothProcDates.Value=_listDateTimesProcedures.FindIndex(x => x==DateTime.Today);//Default to today's date which is guaranteed to be in our track bar
+			int indexShown=_listDateTimesProcedures.IndexOf(dateShown);
+			trackToothProcDates.Value=indexShown>=0 ? indexShown : _listDateTimesProcedures.FindIndex(x => x==DateTime.Today);//Default to today's date which is guaranteed to be in our track bar
 			trackToothProcDates.ValueChanged+=trackToothProcDates_ValueChanged;//Add the ValueChanged event handler back after setting the track bar value
 			textToothProcDate.Text=_listDateTimesProcedures[trackToothProcDates.Value].ToShortDateString();
 		}
@@ -6531,11 +6649,17 @@ namespace OpenPmsDental {
 				gridTreatPlans.EndUpdate();
 				return;
 			}
-			_listProcedures=Procedures.Refresh(Pd.PatNum);
-			_listProceduresTPs=Procedures.GetListTPandTPi(_listProcedures);//sorted by priority, then toothnum
-			_listTreatPlans=TreatPlans.GetAllCurrentForPat(Pd.PatNum);
+			if(IsReadThroughApi) {
+				TakeTreatPlans();
+			}
+			else {
+				_listProcedures=null;
+				_listProceduresTPs=null;
+				FillTreatPlanProcedures();
+				_listTreatPlans=TreatPlans.GetAllCurrentForPat(Pd.PatNum);
+			}
 			GridRow row;
-			List<TreatPlanAttach> listTreatPlanAttaches=TreatPlanAttaches.GetAllForPatNum(Pd.PatNum);
+			List<TreatPlanAttach> listTreatPlanAttaches=GetTreatPlanAttaches();
 			for(int i=0;i<_listTreatPlans.Count;i++) {
 				row=new GridRow();
 				row.Cells.Add(_listTreatPlans[i].TPStatus.ToString());
@@ -6574,7 +6698,7 @@ namespace OpenPmsDental {
 				long treatPlanNum=_listTreatPlans[gridTreatPlans.SelectedIndices[i]].TreatPlanNum;
 				listTreatPlanNumsSelected.Add(treatPlanNum);
 				List<TreatPlanAttach> listTreatPlanAttaches=(List<TreatPlanAttach>)gridTreatPlans.ListGridRows[gridTreatPlans.SelectedIndices[i]].Tag;
-				List<Procedure> listProceduresTPAll=Procedures.GetManyProc(listTreatPlanAttaches.Select(x => x.ProcNum).ToList(),false);
+				List<Procedure> listProceduresTPAll=GetProceduresOnPlan(listTreatPlanAttaches.Select(x => x.ProcNum).ToList());
 				List<Procedure> listProceduresTp=listProceduresTPAll.FindAll(x => x.ProcNumLab==0);//get all regular procedures/non-atatched labs
 				List<ProcNumToLabs> listProcNumToLabss=listProceduresTPAll.FindAll(x => x.ProcNumLab!=0)
 					.GroupBy(x => x.ProcNumLab, (key, group) => new ProcNumToLabs{ProcNumLab = key, listLabs = group.ToList()}).ToList();
@@ -6600,7 +6724,7 @@ namespace OpenPmsDental {
 					tpRow.Priority=Defs.GetName(DefCat.TxPriorities,listTreatPlanAttaches.FirstOrDefault(x => x.ProcNum==listProceduresForTP[j].ProcNum).Priority);
 					tpRow.Tth=Tooth.Display(listProceduresForTP[j].ToothNum);
 					if(ProcedureCodes.GetProcCode(listProceduresForTP[j].CodeNum).TreatArea==TreatmentArea.Surf) {
-						tpRow.Surf=ProcLingualClassVs.SurfToDisplay(listProceduresForTP[j]);//LINGUAL-V: L5 and B5
+						tpRow.Surf=GetSurfOnPlan(listProceduresForTP[j]);
 					}
 					else if(ProcedureCodes.GetProcCode(listProceduresForTP[j].CodeNum).TreatArea==TreatmentArea.Sextant) {
 						tpRow.Surf=Tooth.GetSextant(listProceduresForTP[j].Surf,(ToothNumberingNomenclature)PrefC.GetInt(PrefName.UseInternationalToothNumbers));
@@ -6627,7 +6751,7 @@ namespace OpenPmsDental {
 					procTP.Priority=listTreatPlanAttaches.FirstOrDefault(x => x.ProcNum==procedure.ProcNum).Priority;
 					procTP.ToothNumTP=Tooth.Display(procedure.ToothNum);
 					if(ProcedureCodes.GetProcCode(procedure.CodeNum).TreatArea==TreatmentArea.Surf) {
-						procTP.Surf=ProcLingualClassVs.SurfToDisplay(procedure);//LINGUAL-V: L5 and B5
+						procTP.Surf=GetSurfOnPlan(procedure);
 					}
 					else {
 						procTP.Surf=procedure.Surf;//for UR, L, etc.
@@ -6792,7 +6916,7 @@ namespace OpenPmsDental {
 						break;
 					case "Stat":
 						long procNum2=PIn.Long(dataRow["ProcNum"].ToString());
-						if(ProcMultiVisits.IsProcInProcess(procNum2)) {
+						if(IsInProcess(procNum2)) {
 							row.Cells.Add(Lan.g("enumProcStat",ProcStatExt.InProcess));
 						}
 						else {
@@ -6937,6 +7061,7 @@ namespace OpenPmsDental {
 
 		///<summary>Sets the selected rows to the ProcStatus passed in.</summary>
 		private void MenuItemSetSelectedProcsStatus(ProcStat procStatNew) {
+			using ApiSaveScope apiSaveScope=SavesOfChart();//READS-CHART
 			List<DataRow> listDataRowsSelected=gridProg.SelectedIndices.Where(x => x>-1 && x<gridProg.ListGridRows.Count)
 				.Select(x => (DataRow)gridProg.ListGridRows[x].Tag).ToList();
 			if(!listDataRowsSelected.All(x => CanChangeProcsStatus(procStatNew,x,isCheckDb:true,isSilent:false))) {
@@ -7052,9 +7177,10 @@ namespace OpenPmsDental {
 				.OrderBy(x => x.Key).First()?.ToList();
 			int itemOrder=Pd.TablePlannedAppts.Rows.Count+1;
 			List<long> listProcNums=listProceduresHighestPriority.Select(x => x.ProcNum).ToList();
-			PlannedApptStatus plannedApptResult=AppointmentL.CreatePlannedAppt(Pd.Patient,itemOrder,listProcNums);
+			PlannedApptStatus plannedApptResult=AppointmentL.CreatePlannedAppt(GetPatientWhole(),itemOrder,listProcNums);
 			if(plannedApptResult==PlannedApptStatus.FillGridNeeded) {
 				FillPlanned();
+				ChartLook();
 			}
 		}
 
@@ -7144,7 +7270,7 @@ namespace OpenPmsDental {
 			if(!ErxServer.IsByServer() && ErxPollThrottle.Default.IsPaused(DoseSpotApiClient.VendorName)) {
 				return;//DoseSpot asked us to wait (HTTP 429).
 			}
-			Patient patient=Pd.Patient;
+			Patient patient=GetPatientWhole();
 			PatientNote patientNote=Pd.PatientNote;
 			long patNum=Pd.PatNum;
 			long clinicNum=Clinics.ClinicNum;
@@ -7544,7 +7670,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			using FormContinuityOfCareDocument formContinuityOfCareDocument=new FormContinuityOfCareDocument();
-			formContinuityOfCareDocument.PatCur=Pd.Patient;
+			formContinuityOfCareDocument.PatCur=GetPatientWhole();
 			formContinuityOfCareDocument.ShowDialog();
 		}
 
@@ -7865,12 +7991,13 @@ namespace OpenPmsDental {
 					}
 				}
 				try {
-					DoseSpot.ValidatePatientData(Pd.Patient);
+					Patient patientWhole=GetPatientWhole();
+					DoseSpot.ValidatePatientData(patientWhole);
 					Cursor=Cursors.WaitCursor;
 					//A token proves the clinic ID and key, the user ID and the subscription key work together. Then add or update the patient.
 					DoseSpotRESTV2.CheckCredentials(doseSpotCredentials,isInteractive:true);
-					DoseSpot.AddOrUpdatePatient(doseSpotCredentials,Pd.Patient,isInteractive:true);
-					ErxXml.BuildDoseSpotPostDataBytes(doseSpotClinicID,doseSpotClinicKey,doseSpotUserID,onBehalfOfUserId,Pd.Patient,out queryString);
+					DoseSpot.AddOrUpdatePatient(doseSpotCredentials,patientWhole,isInteractive:true);
+					ErxXml.BuildDoseSpotPostDataBytes(doseSpotClinicID,doseSpotClinicKey,doseSpotUserID,onBehalfOfUserId,patientWhole,out queryString);
 				}
 				catch(Exception ex) {
 					Cursor=Cursors.Default;
@@ -7881,7 +8008,7 @@ namespace OpenPmsDental {
 				Cursor=Cursors.Default;
 			}
 			FormErx formErxNew=new FormErx();
-			formErxNew.PatientCur=Pd.Patient;
+			formErxNew.PatientCur=GetPatientWhole();
 			formErxNew.StringSSOQuery=queryString;
 			formErxNew.ErxOptionCur=ErxOption.DoseSpot;
 			_listFormErxs.Add(formErxNew);//already checked that no forms for this pat.
@@ -7987,7 +8114,7 @@ namespace OpenPmsDental {
 				}
 			}
 			try {
-				Erx.ValidatePat(Pd.Patient);
+				Erx.ValidatePat(GetPatientWhole());
 			}
 			catch(ODException ex) {//Purposefully only catch exceptions we throw due to validation
 				FriendlyException.Show(ex.Message,ex);
@@ -8009,7 +8136,7 @@ namespace OpenPmsDental {
 			if(clinic!=null) {
 				clinicNumToSend=clinic.ClinicNum;
 			}
-			byte[] byteArrayPostDataBytes=ErxXml.BuildNewCropPostDataBytes(newCropConfig,provider,employee,Pd.Patient,clinicNumToSend,out clickThroughXml);
+			byte[] byteArrayPostDataBytes=ErxXml.BuildNewCropPostDataBytes(newCropConfig,provider,employee,GetPatientWhole(),clinicNumToSend,out clickThroughXml);
 			string redactedXml=Erx.RedactForLog(clickThroughXml,ErxOption.NewCrop);//The click-through carries the NewCrop password.
 			string tempString="";//This is only used for introspection
 			if(Introspection.TryGetOverride(Introspection.IntrospectionEntity.NewCropRxEntryURL, out tempString)) {
@@ -8017,7 +8144,7 @@ namespace OpenPmsDental {
 				msgBoxCopyPaste.ShowDialog();
 			}
 			FormErx formErxNew1=new FormErx();
-			formErxNew1.PatientCur=Pd.Patient;
+			formErxNew1.PatientCur=GetPatientWhole();
 			formErxNew1.ByteArray=byteArrayPostDataBytes;
 			formErxNew1.ErxOptionCur=ErxOption.NewCrop;
 			_listFormErxs.Add(formErxNew1);
@@ -8096,7 +8223,7 @@ namespace OpenPmsDental {
 				}
 			}
 //todo: compare with: Bridges.ECW.AptNum, no need to generate PDF segment, pdfs only with eCW and this button not available with eCW integration
-			MessageHL7 messageHL7=MessageConstructor.GenerateDFT(listProcedures,EventTypeHL7.P03,Pd.Patient,Pd.ListPatients[0],aptNum,"treatment","PDF Segment");
+			MessageHL7 messageHL7=MessageConstructor.GenerateDFT(listProcedures,EventTypeHL7.P03,GetPatientWhole(),GetFamilyWhole().ListPats[0],aptNum,"treatment","PDF Segment");
 			if(messageHL7==null) {
 				MsgBox.Show(this,"There is no DFT message type defined for the enabled HL7 definition.");
 				return;
@@ -8158,7 +8285,7 @@ namespace OpenPmsDental {
 
 		private void Tool_MedLab_Click() {
 			FormMedLabs formMedLabs=new FormMedLabs();
-			formMedLabs.PatientCur=Pd.Patient;
+			formMedLabs.PatientCur=GetPatientWhole();
 			formMedLabs.Show();
 		}
 
@@ -8169,10 +8296,10 @@ namespace OpenPmsDental {
 			}
 			if(PatientWindowsOpen!=null) {//FB-2d-1: beside the program; closing refreshes the perio status on the tooth chart
 				long patNum=Pd.PatNum;
-				BesideProgramWindows.ShowPerio(PatientWindowsOpen,FindForm(),Pd.Patient,() => RefreshIfShowing(patNum));
+				BesideProgramWindows.ShowPerio(PatientWindowsOpen,FindForm(),GetPatientWhole(),() => RefreshIfShowing(patNum));
 				return;
 			}
-			using FormPerio formPerio1=new FormPerio(Pd.Patient);
+			using FormPerio formPerio1=new FormPerio(GetPatientWhole());
 			formPerio1.ShowDialog();
 		}
 
@@ -8194,7 +8321,7 @@ namespace OpenPmsDental {
 			}
 			//We store the current patNum because previously we've seen PatCur become null prior to ModuleSelected(...) being called somehow.
 			long patNum=Pd.PatNum;
-			FormOrthoChart.ShowNonModal(FindForm(),Pd.Patient,0,OrthoChartSaved);//25.3: no longer blocks the program.
+			FormOrthoChart.ShowNonModal(FindForm(),GetPatientWhole(),0,OrthoChartSaved);//25.3: no longer blocks the program.
 		}
 
 		///<summary>An ortho chart window saved. Refreshes the module when it is showing that patient; otherwise the next module switch refreshes.</summary>
@@ -8205,6 +8332,9 @@ namespace OpenPmsDental {
 		}
 
 		private void Tool_Print_Click() {
+			if(!IsChartComplete()) {
+				return;
+			}
 			_countPagesPrinted=0;
 			_isHeadingPrinted=false;
 			ODprintout printoutCounting=new ODprintout(
@@ -8256,7 +8386,7 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,BridgeNotAvailable.EcwRx);
 				return;
 			}
-			using FormRxSelect formRxSelect=new FormRxSelect(Pd.Patient);
+			using FormRxSelect formRxSelect=new FormRxSelect(GetPatientWhole());
 			formRxSelect.ShowDialog();
 			if(formRxSelect.DialogResult!=DialogResult.OK) {
 				return;
@@ -8562,9 +8692,10 @@ namespace OpenPmsDental {
 				listClaimProcHistsLoop.AddRange(ClaimProcs.GetHistForProc(listClaimProcs,listProceduresTP[i],listProceduresTP[i].CodeNum));
 			}
 			procedure.ProcStatus=_procStatNew;
-			using FormProcEdit formProcEdit=new FormProcEdit(procedure,Pd.Patient.Copy(),Pd.Family,listToothInitials:Pd.ListToothInitials);
+			using FormProcEdit formProcEdit=new FormProcEdit(procedure,GetPatientWhole().Copy(),GetFamilyWhole(),listToothInitials:Pd.ListToothInitials);
 			formProcEdit.IsNew=true;
 			formProcEdit.ListClaimProcHistsLoop=listClaimProcHistsLoop;
+			Pd.FillIfNeeded(EnumPdTable.ClaimProcHist);
 			formProcEdit.ListClaimProcHists=Pd.ListClaimProcHists;
 			formProcEdit.ShowDialog();
 			if(formProcEdit.DialogResult==DialogResult.Cancel) {
@@ -8658,15 +8789,16 @@ namespace OpenPmsDental {
 			if(procedure.CodeNum==codeNumRecommended) {
 				return true;
 			}
-			FrmAutoCodeLessIntrusive frmAutoCodeLessIntrusive=new FrmAutoCodeLessIntrusive(Pd.Patient,procedure,procedureCode,codeNumRecommended,Pd.ListPatPlans,Pd.ListInsSubs,Pd.ListInsPlans,
+			FrmAutoCodeLessIntrusive frmAutoCodeLessIntrusive=new FrmAutoCodeLessIntrusive(GetPatientWhole(),procedure,procedureCode,codeNumRecommended,Pd.ListPatPlans,Pd.ListInsSubs,Pd.ListInsPlans,
 				Pd.ListBenefits,listClaimProcs);
 
 			if(frmAutoCodeLessIntrusive.ShowDialog() || !PrefC.GetBool(PrefName.ProcEditRequireAutoCodes)) {
 				return true;
 			}
 			procedure.ProcStatus=_procStatNew;
-			using FormProcEdit formProcEdit=new FormProcEdit(procedure,Pd.Patient,Pd.Family,listToothInitials:Pd.ListToothInitials);//ProcCur may be modified in this form due to passing by reference. Intentional.
+			using FormProcEdit formProcEdit=new FormProcEdit(procedure,GetPatientWhole(),GetFamilyWhole(),listToothInitials:Pd.ListToothInitials);//ProcCur may be modified in this form due to passing by reference. Intentional.
 			formProcEdit.ListClaimProcHistsLoop=listClaimProcHistsLoop;
+			Pd.FillIfNeeded(EnumPdTable.ClaimProcHist);
 			formProcEdit.ListClaimProcHists=Pd.ListClaimProcHists;
 			formProcEdit.ShowDialog();
 			if(formProcEdit.DialogResult==DialogResult.OK) {
@@ -8900,7 +9032,7 @@ namespace OpenPmsDental {
 					document=Documents.GetByNum(sheet.DocNum,true);
 					if(document!=null) {
 						try {
-							ImageStore.DeleteDocuments(new List<Document> {document},_patFolder);
+							ImageStore.DeleteDocuments(new List<Document> {document},GetPatFolder());
 						}
 						catch(Exception ex) {//Image could not be deleted, in use.
 							MsgBox.Show(this,ex.Message);
@@ -8982,6 +9114,7 @@ namespace OpenPmsDental {
 		}
 
 		private void EnterTypedCode() {
+			using ApiSaveScope apiSaveScope=SavesOfChart();//READS-CHART
 			if(_procStatNew==ProcStat.C) {
 				if(!PrefC.GetBool(PrefName.AllowSettingProcsComplete)) {
 					MsgBox.Show(this,"Set the procedure complete by setting the appointment complete. "
@@ -9148,7 +9281,7 @@ namespace OpenPmsDental {
 				listProcCodes.Clear();
 			}
 			//this was requiring too many irrelevant queries and going too slowly   //ModuleSelected(PatCur.PatNum);
-			Pd.ClearAndFill(EnumPdTable.ToothInitial);
+			RefreshMarks(EnumPdTable.ToothInitial);
 			ClearButtons();
 			FillProgNotes();
 			textProcCode.Text="";
@@ -9161,6 +9294,7 @@ namespace OpenPmsDental {
 
 		///<summary>If quickbutton, then pass in procButtonQuick and set procButton to null.</summary>
 		private void ProcButtonClicked(ProcButton procButton,ProcButtonQuick procButtonQuick=null) {
+			using ApiSaveScope apiSaveScope=SavesOfChart();//READS-CHART
 			if(_procStatNew==ProcStat.C) {
 				if(!PrefC.GetBool(PrefName.AllowSettingProcsComplete)) {
 					MsgBox.Show(this,"Set the procedure complete by setting the appointment complete. "
@@ -9560,7 +9694,7 @@ namespace OpenPmsDental {
 			if(!ChartEntry_Send(procButton,listAutoCodeNums.Count>0)) {//MA-ROUTE-PROC: with the button's multi-visit groups
 				listProcCodes.Clear();
 			}
-			Pd.ClearAndFill(EnumPdTable.ToothInitial);
+			RefreshMarks(EnumPdTable.ToothInitial);
 			if(!ProceduresArea.IsOn() && procButton!=null && procButton.IsMultiVisit) {
 				//There are many complicated paths which might cause some of the procedures to be deleted (such as user cancel).
 				//Refresh the procedures from the database to ensure the ones that we group together actually exist.
@@ -9817,7 +9951,7 @@ namespace OpenPmsDental {
 				table=_loadData.TablePlannedAppts;
 			}*/
 			_listDataRowsPlannedAppts=new List<DataRow>();
-			List<Procedure> listProcedures=Pd.ListProcedures;
+			List<Procedure> listProcedures=GetPdForMenu(isCheckDb:false,isSilent:true).ListProcedures;
 			for(int i=0;i<_tablePlannedAll.Rows.Count;i++) {
 				long aptNum=PIn.Long(_tablePlannedAll.Rows[i]["AptNum"].ToString());
 				bool hasCompletedProcedures=false;
@@ -9850,7 +9984,7 @@ namespace OpenPmsDental {
 					row.Cells.Add(_tablePlannedAll.Rows[i]["dateSched"].ToString());
 				}
 				if(isSchedulingShown) {
-					row.Cells.Add("");//SREL-1: filled when the API answers (SchedulingReleases_FillColumnAsync)
+					row.Cells.Add(GetReleaseLine(aptNum));//SREL-1: filled when the API answers (SchedulingReleases_FillColumnAsync)
 				}
 				row.ColorText=Color.FromArgb(PIn.Int(_tablePlannedAll.Rows[i]["colorText"].ToString()));
 				row.ColorBackG=Color.FromArgb(PIn.Int(_tablePlannedAll.Rows[i]["colorBackG"].ToString()));
@@ -9904,15 +10038,14 @@ namespace OpenPmsDental {
 			}
 		}
 
-		///<summary>Updates database based on the values in _tablePlannedAll.Rows.</summary>
-		private void saveChangesToDBHelper() {
+		///<summary>Updates database based on the values in _tablePlannedAll.Rows. False when the save was refused; the user was told.</summary>
+		private bool saveChangesToDBHelper() {
 			if(AppointmentCalls.IsOn()) {//MA-ROUTE-APPT: the whole order in one save
 				List<long> listAptNums=_tablePlannedAll.Select().OrderBy(x => PIn.Int(x["ItemOrder"].ToString())).Select(x => PIn.Long(x["AptNum"].ToString())).ToList();
-				AppointmentL.TrySave(this,() => {
+				return AppointmentL.TrySave(this,() => {
 					AppointmentCalls.IsRouted();//throws when the API cannot be used
 					AppointmentSaves.ReorderPlanned(Pd.PatNum,listAptNums);
 				});
-				return;
 			}
 			//Get all PlannedAppts from db to check for changes
 			List<Appointment> listPlannedApptsAllDB=Appointments.GetRefreshedPlannedAppts(Pd.PatNum);
@@ -9936,6 +10069,7 @@ namespace OpenPmsDental {
 				}
 				Appointments.Update(plannedAppt,plannedApptOld);
 			}
+			return true;
 		}
 		#endregion Methods - Private - Tab Planned
 
@@ -10105,6 +10239,7 @@ namespace OpenPmsDental {
 
 		#region Methods - Private - Tab Ortho
 		private void butOrthoAdd_Click(object sender,EventArgs e) {
+			using ApiSaveScope apiSaveScope=SavesOfChart();//READS-CHART
 			if(!checkShowOrtho.Checked){
 				MsgBox.Show(this,"First, check the box to Show Ortho grids.");
 				return;
@@ -10192,13 +10327,14 @@ namespace OpenPmsDental {
 					OrthoHardwares.Insert(orthoHardware);
 				}
 			}
-			Pd.ClearAndFill(EnumPdTable.OrthoHardware);
+			RefreshMarks(EnumPdTable.OrthoHardware);
 			FillOrthoDateIfNeeded(true);
 			FillToothChart(false);
 			FillGridOrtho();
 		}
 
 		private void butOrthoCopy_Click(object sender,EventArgs e) {
+			using ApiSaveScope apiSaveScope=SavesOfChart();//READS-CHART
 			if(!checkShowOrtho.Checked){
 				MsgBox.Show(this,"First, check the box to Show Ortho grids.");
 				return;
@@ -10270,6 +10406,7 @@ namespace OpenPmsDental {
 		}
 
 		private void HideOrUnhideOrthoHardware(bool isHidden) {
+			using ApiSaveScope apiSaveScope=SavesOfChart();//READS-CHART
 			if(tabControlOrthoCategories.SelectedTab.Tag is OrthoChartTab){
 				MsgBox.Show(this,"Please select items in the Hardware tab first.");
 				return;
@@ -10300,6 +10437,7 @@ namespace OpenPmsDental {
 		}
 
 		private void butOrthoDelete_Click(object sender,EventArgs e) {
+			using ApiSaveScope apiSaveScope=SavesOfChart();//READS-CHART
 			if(!checkShowOrtho.Checked){
 				MsgBox.Show(this,"First, check the box to Show Ortho grids.");
 				return;
@@ -10326,6 +10464,7 @@ namespace OpenPmsDental {
 		}
 
 		private void butOrthoRx_Click(object sender,EventArgs e) {
+			using ApiSaveScope apiSaveScope=SavesOfChart();//READS-CHART
 			List<OrthoHardware> listOrthoHardwaresToday=Pd.ListOrthoHardwares.FindAll(x=>x.DateExam==DateTime.Today);
 			if(Pd.ListOrthoHardwares.Count>0 && listOrthoHardwaresToday.Count==0) {
 				if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Normally, you would make a copy of a previous exam date before adding more hardware. Continue anyway?")){
@@ -10362,7 +10501,7 @@ namespace OpenPmsDental {
 					MsgBox.Show(textInvalid);
 				}
 			}
-			Pd.ClearAndFill(EnumPdTable.OrthoHardware);
+			RefreshMarks(EnumPdTable.OrthoHardware);
 			FillToothChart(false);
 			FillGridOrtho();
 		}
@@ -10379,7 +10518,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			FillOrthoTabs();
-			Pd.ClearAndFill(EnumPdTable.OrthoChart);
+			FillOrthoChartRows();
 			FillGridOrtho();
 		}
 
@@ -10401,6 +10540,7 @@ namespace OpenPmsDental {
 			if(comboOrthoDate.Items.Count>0 && !forceRefresh){
 				return;
 			}
+			DateTime dateShown=_isRedrawLight && comboOrthoDate.SelectedIndex>0 ? comboOrthoDate.GetSelected<DateTime>() : DateTime.MinValue;
 			comboOrthoDate.Items.Clear();
 			List<DateTime> listDateTimes=Pd.ListOrthoHardwares.Select(x=>x.DateExam).Distinct().OrderByDescending(x=>x).ToList();//most recent date is first
 			if(listDateTimes.Count==0){
@@ -10409,7 +10549,7 @@ namespace OpenPmsDental {
 			else{
 				comboOrthoDate.Items.AddList(listDateTimes,x=>x.ToShortDateString());
 			}
-			comboOrthoDate.SetSelected(0);
+			comboOrthoDate.SetSelected(Math.Max(0,listDateTimes.IndexOf(dateShown)));
 		}
 
 		private void comboOrthoDate_SelectionChangeCommitted(object sender,EventArgs e) {
@@ -10701,10 +10841,11 @@ namespace OpenPmsDental {
 			if(idx==0){
 				return;//clicks in the hardware grid use CellDoubleClick
 			}
-			FormOrthoChart.ShowNonModal(FindForm(),Pd.Patient,idx-1,OrthoChartSaved);//25.3: no longer blocks the program.
+			FormOrthoChart.ShowNonModal(FindForm(),GetPatientWhole(),idx-1,OrthoChartSaved);//25.3: no longer blocks the program.
 		}
 
 		private void gridOrtho_CellDoubleClick(object sender,ODGridClickEventArgs e) {
+			using ApiSaveScope apiSaveScope=SavesOfChart();//READS-CHART
 			int idx=tabControlOrthoCategories.SelectedIndex;
 			if(idx>0){
 				return;//tabs other than the hardware grid use DoubleClick
@@ -10716,6 +10857,7 @@ namespace OpenPmsDental {
 		}
 
 		private void MenuItemOrthoDelete_Click(object sender,EventArgs e) {
+			using ApiSaveScope apiSaveScope=SavesOfChart();//READS-CHART
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Delete?")){
 				return;
 			}

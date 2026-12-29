@@ -13,6 +13,9 @@ Family, change of patient	1	50	100
 Account, change of patient	1	90	130	
 Treatment Plan, change of patient	1	60	100	
 Chart, change of patient	1	115	160	
+Edit Procedure opens	1	140	160	
+Group Note opens	1	140	160	
+Perio Chart opens	1	140	160	
 Images, change of patient	1	30	60	yes
 One X-ray (up to 2.4 MB)	1			yes
 A mount of 18 X-rays (4.5 MB)	1	30	50	yes
