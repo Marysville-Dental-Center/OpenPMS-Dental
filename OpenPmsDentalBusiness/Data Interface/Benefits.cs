@@ -667,6 +667,9 @@ namespace OpenPmsDentalBusiness {
 						}
 					}
 				}
+				if(benefitInd.CodeNum > 0 && ProcedureCodes.GetStringProcCode(benefitInd.CodeNum)==listClaimProcHists[i].StrProcCode) {
+					categoryUsed+=listClaimProcHists[i].Deduct;
+				}
 				//Payment towards a claimproc's deductible count towards all deductibles with codegroups containing the claimproc's proccode.
 				if(benefitInd.CodeGroupNum > 0) {
 					if(CodeGroups.IsProcInCodeGroup(listClaimProcHists[i].StrProcCode,benefitInd.CodeGroupNum)) {
@@ -708,7 +711,8 @@ namespace OpenPmsDentalBusiness {
 				//There are unit tests that have no general deductible benefits but only category specific deductible benefits.
 				//Any deductible that was used towards any other category than the one currently being checked will fall into the 'general used'.
 				//This value should always be considered even if there is no general deductible benefit.
-				retVal=Math.Max(categoryRemain-generalUsed,0);
+				//generalUsed has what was used of this deductible itself too (categoryUsed), which must not be taken off twice.
+				retVal=Math.Max(benefitInd.MonetaryAmt-generalUsed,0);
 			}
 			else {
 				//No general or category specific deductibles are present. The patient owes nothing towards deductibles.

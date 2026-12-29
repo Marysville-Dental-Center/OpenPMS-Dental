@@ -1925,6 +1925,90 @@ namespace UnitTests.Benefits_Test {
 			Assert.AreEqual(200,GetEstimate(new List<ClaimProcHist>(),listClaimProcHists),"on the same claim or treatment plan");
 		}
 
+		///<summary>What is left of the $50 or $100 deductible of a code, a category or a code group for the second crown of a year. scope: "code", "category", "group", or "general" for the category General. codeUsed is the code the earlier
+		///deductible was paid for.</summary>
+		private static double GetDeductibleLeft(string scope,bool isFamily,double amtGeneral,double amt,double used,string codeUsed="D2740") {
+			ProcedureCodeT.AddIfNotPresent("D2740");
+			ProcedureCodeT.AddIfNotPresent(codeUsed);
+			string suffix=MethodBase.GetCurrentMethod().Name;
+			Patient patient=PatientT.CreatePatient(suffix);
+			InsPlan insPlan=InsPlanT.CreateInsPlan(CarrierT.CreateCarrier(suffix).CarrierNum);
+			InsSub insSub=InsSubT.CreateInsSub(patient.PatNum,insPlan.PlanNum);
+			PatPlan patPlan=PatPlanT.CreatePatPlan(1,patient.PatNum,insSub.InsSubNum);
+			void Insert(BenefitCoverageLevel coverageLevel,double monetaryAmt,string scopeOfBenefit) {
+				Benefit benefit=new Benefit { PlanNum=insPlan.PlanNum,BenefitType=InsBenefitType.Deductible,CoverageLevel=coverageLevel,MonetaryAmt=monetaryAmt,Percent=-1,TimePeriod=BenefitTimePeriod.CalendarYear };
+				if(scopeOfBenefit=="code") {
+					benefit.CodeNum=ProcedureCodeT.GetCodeNum("D2740");
+				}
+				else if(scopeOfBenefit=="category") {
+					benefit.CovCatNum=CovCats.GetForEbenCat(EbenefitCategory.Crowns).CovCatNum;
+				}
+				else if(scopeOfBenefit=="general") {
+					benefit.CovCatNum=CovCats.GetForEbenCat(EbenefitCategory.General).CovCatNum;
+				}
+				else if(scopeOfBenefit=="group") {
+					benefit.CodeGroupNum=CodeGroupT.Upsert("TestCodeGroup","D2740").CodeGroupNum;
+				}
+				Benefits.Insert(benefit);
+			}
+			BenefitCoverageLevel coverageLevelTested=isFamily ? BenefitCoverageLevel.Family : BenefitCoverageLevel.Individual;
+			if(amtGeneral>0) {
+				Insert(coverageLevelTested,amtGeneral,"");
+			}
+			Insert(coverageLevelTested,amt,scope);
+			if(isFamily) {
+				Insert(BenefitCoverageLevel.Individual,1000,scope);//so that the family's is the smaller one
+			}
+			List<Benefit> listBenefits=Benefits.GetForPlanOrPatPlan(insPlan.PlanNum,patPlan.PatPlanNum);
+			long patNumUsed=isFamily ? patient.PatNum+1 : patient.PatNum;//another one of the family
+			List<ClaimProcHist> listClaimProcHists=new List<ClaimProcHist> { new ClaimProcHist { ProcDate=DateTime.Today,Status=ClaimProcStatus.Received,PatNum=patNumUsed,Deduct=used,InsSubNum=insSub.InsSubNum,
+				PlanNum=insPlan.PlanNum,StrProcCode=codeUsed,Surf="",ToothNum="",ToothRange="" } };
+			return Benefits.GetDeductibleByCode(listBenefits,insPlan.PlanNum,patPlan.PatPlanNum,DateTime.Today,"D2740",listClaimProcHists,new List<ClaimProcHist>(),insPlan,patient.PatNum);
+		}
+
+		///<summary>$100 general, and $50 of its own for D2740, a category or a code group. The first crown took the $50: the second takes nothing. A code's own was asked for again.</summary>
+		[TestMethod]
+		[DataRow("code",false)]
+		[DataRow("code",true)]
+		[DataRow("category",false)]
+		[DataRow("category",true)]
+		[DataRow("group",false)]
+		[DataRow("group",true)]
+		public void BenefitsTest_Deductible_WithAGeneralOne_IsUsedUp(string scope,bool isFamily) {
+			Assert.AreEqual(0,GetDeductibleLeft(scope,isFamily,amtGeneral:100,amt:50,used:50));
+			Assert.AreEqual(30,GetDeductibleLeft(scope,isFamily,amtGeneral:100,amt:50,used:20),"30 left of its own, 80 of the general one");
+			Assert.AreEqual(10,GetDeductibleLeft(scope,isFamily,amtGeneral:30,amt:50,used:20),"30 left of its own, 10 of the general one");
+			Assert.AreEqual(50,GetDeductibleLeft(scope,isFamily,amtGeneral:100,amt:50,used:50,codeUsed:"D0120"),"paid for something else: 50 left of both");
+		}
+
+		///<summary>A plan without a general deductible: 60 of the 100 were used, so 40 are left. They were taken off twice, and nothing was left.</summary>
+		[TestMethod]
+		[DataRow("code",false)]
+		[DataRow("code",true)]
+		[DataRow("category",false)]
+		[DataRow("category",true)]
+		[DataRow("group",false)]
+		[DataRow("group",true)]
+		[DataRow("general",false)]
+		[DataRow("general",true)]
+		public void BenefitsTest_Deductible_WithoutAGeneralOne_IsTakenOffOnce(string scope,bool isFamily) {
+			Assert.AreEqual(40,GetDeductibleLeft(scope,isFamily,amtGeneral:0,amt:100,used:60));
+			Assert.AreEqual(0,GetDeductibleLeft(scope,isFamily,amtGeneral:0,amt:100,used:100));
+		}
+
+		///<summary>As it is today, pinned (a question to the owner): in a plan without a general deductible, what was paid of another deductible reduces this one too. 25 paid for something else, 50 of its own: 25.</summary>
+		[TestMethod]
+		[DataRow("code",false)]
+		[DataRow("code",true)]
+		[DataRow("category",false)]
+		[DataRow("category",true)]
+		[DataRow("group",false)]
+		[DataRow("group",true)]
+		public void BenefitsTest_Deductible_WithoutAGeneralOne_IsReducedByOthers(string scope,bool isFamily) {
+			Assert.AreEqual(25,GetDeductibleLeft(scope,isFamily,amtGeneral:0,amt:50,used:25,codeUsed:"D1110"));
+			Assert.AreEqual(0,GetDeductibleLeft(scope,isFamily,amtGeneral:0,amt:50,used:75,codeUsed:"D1110"));
+		}
+
 		/// <summary>Asserts that a CodeGroup max still counts against total max.</summary>
 		[TestMethod]
 		public void BenefitsTest_CodeGroupBenefits_Limitation_PriorityVsGeneral() {

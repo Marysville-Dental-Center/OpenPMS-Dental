@@ -232,6 +232,9 @@ the program sends, and when, in the [privacy statement](../privacy.md).
   insurance boxes of the Treatment Plan and its printed form, Insurance Remaining, sheets, and the report Treatment Finder.
 - **Insurance estimates: a limit for a code group is used up by what was paid.** When the plan's annual maximum stands on the category General, as many do, what the insurance had paid for the group's procedures was not taken off
   the group's own limit, so the next one was estimated too high. The same was true of a family limit for a code group or a code outside the category General, such as orthodontics.
+- **Insurance estimates: a deductible is taken once.** A single code's own was asked for with every procedure of the year. Example: $100 general and $50 for D2740; the first crown took the $50, and the estimate of a
+  second one took $50 again; now it takes nothing. In a plan whose deductible stands on a category, the category General included, one that was partly used was taken for used up. Example: $100 on General or on Major, $60 of
+  it used; the next estimate took $0; now it takes the $40 that are left.
 - Family, insurance: a deductible for a code group or a single code names it; it looked like the plan's general deductible. The sheet fields insPercentages and ins2Percentages name the code group or the code too; there was only
   a percentage.
 - Import Ins Plans 834: when the file has another group number, filing code or employer than the patient's plan, nothing is changed, and the result lists the patients and what differs.
