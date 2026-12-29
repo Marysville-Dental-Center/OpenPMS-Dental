@@ -1927,7 +1927,9 @@ namespace UnitTests.Benefits_Test {
 
 		///<summary>What is left of the $50 or $100 deductible of a code, a category or a code group for the second crown of a year. scope: "code", "category", "group", or "general" for the category General. codeUsed is the code the earlier
 		///deductible was paid for.</summary>
-		private static double GetDeductibleLeft(string scope,bool isFamily,double amtGeneral,double amt,double used,string codeUsed="D2740") {
+		private static double GetDeductibleLeft(string scope,bool isFamily,double amtGeneral,double amt,double used,string codeUsed="D2740",BenefitTimePeriod timePeriod=BenefitTimePeriod.CalendarYear,
+			BenefitTimePeriod timePeriodGeneral=BenefitTimePeriod.CalendarYear,int yearsAgo=0)
+		{
 			ProcedureCodeT.AddIfNotPresent("D2740");
 			ProcedureCodeT.AddIfNotPresent(codeUsed);
 			string suffix=MethodBase.GetCurrentMethod().Name;
@@ -1935,8 +1937,8 @@ namespace UnitTests.Benefits_Test {
 			InsPlan insPlan=InsPlanT.CreateInsPlan(CarrierT.CreateCarrier(suffix).CarrierNum);
 			InsSub insSub=InsSubT.CreateInsSub(patient.PatNum,insPlan.PlanNum);
 			PatPlan patPlan=PatPlanT.CreatePatPlan(1,patient.PatNum,insSub.InsSubNum);
-			void Insert(BenefitCoverageLevel coverageLevel,double monetaryAmt,string scopeOfBenefit) {
-				Benefit benefit=new Benefit { PlanNum=insPlan.PlanNum,BenefitType=InsBenefitType.Deductible,CoverageLevel=coverageLevel,MonetaryAmt=monetaryAmt,Percent=-1,TimePeriod=BenefitTimePeriod.CalendarYear };
+			void Insert(BenefitCoverageLevel coverageLevel,double monetaryAmt,string scopeOfBenefit,BenefitTimePeriod timePeriodOfBenefit) {
+				Benefit benefit=new Benefit { PlanNum=insPlan.PlanNum,BenefitType=InsBenefitType.Deductible,CoverageLevel=coverageLevel,MonetaryAmt=monetaryAmt,Percent=-1,TimePeriod=timePeriodOfBenefit };
 				if(scopeOfBenefit=="code") {
 					benefit.CodeNum=ProcedureCodeT.GetCodeNum("D2740");
 				}
@@ -1953,15 +1955,15 @@ namespace UnitTests.Benefits_Test {
 			}
 			BenefitCoverageLevel coverageLevelTested=isFamily ? BenefitCoverageLevel.Family : BenefitCoverageLevel.Individual;
 			if(amtGeneral>0) {
-				Insert(coverageLevelTested,amtGeneral,"");
+				Insert(coverageLevelTested,amtGeneral,"",timePeriodGeneral);
 			}
-			Insert(coverageLevelTested,amt,scope);
+			Insert(coverageLevelTested,amt,scope,timePeriod);
 			if(isFamily) {
-				Insert(BenefitCoverageLevel.Individual,1000,scope);//so that the family's is the smaller one
+				Insert(BenefitCoverageLevel.Individual,1000,scope,timePeriod);//so that the family's is the smaller one
 			}
 			List<Benefit> listBenefits=Benefits.GetForPlanOrPatPlan(insPlan.PlanNum,patPlan.PatPlanNum);
 			long patNumUsed=isFamily ? patient.PatNum+1 : patient.PatNum;//another one of the family
-			List<ClaimProcHist> listClaimProcHists=new List<ClaimProcHist> { new ClaimProcHist { ProcDate=DateTime.Today,Status=ClaimProcStatus.Received,PatNum=patNumUsed,Deduct=used,InsSubNum=insSub.InsSubNum,
+			List<ClaimProcHist> listClaimProcHists=new List<ClaimProcHist> { new ClaimProcHist { ProcDate=DateTime.Today.AddYears(-yearsAgo),Status=ClaimProcStatus.Received,PatNum=patNumUsed,Deduct=used,InsSubNum=insSub.InsSubNum,
 				PlanNum=insPlan.PlanNum,StrProcCode=codeUsed,Surf="",ToothNum="",ToothRange="" } };
 			return Benefits.GetDeductibleByCode(listBenefits,insPlan.PlanNum,patPlan.PatPlanNum,DateTime.Today,"D2740",listClaimProcHists,new List<ClaimProcHist>(),insPlan,patient.PatNum);
 		}
@@ -1994,6 +1996,33 @@ namespace UnitTests.Benefits_Test {
 		public void BenefitsTest_Deductible_WithoutAGeneralOne_IsTakenOffOnce(string scope,bool isFamily) {
 			Assert.AreEqual(40,GetDeductibleLeft(scope,isFamily,amtGeneral:0,amt:100,used:60));
 			Assert.AreEqual(0,GetDeductibleLeft(scope,isFamily,amtGeneral:0,amt:100,used:100));
+		}
+
+		///<summary>A lifetime deductible of 50 that was paid two years ago is paid. Only this year's payments were looked at, so it was asked for again every year. One for the year starts anew.</summary>
+		[TestMethod]
+		[DataRow("code",false)]
+		[DataRow("code",true)]
+		[DataRow("category",false)]
+		[DataRow("category",true)]
+		[DataRow("group",false)]
+		[DataRow("group",true)]
+		[DataRow("general",false)]
+		[DataRow("general",true)]
+		[DataRow("",false)]
+		[DataRow("",true)]
+		public void BenefitsTest_Deductible_ALifetimeOne_IsPaidOnce(string scope,bool isFamily) {
+			const BenefitTimePeriod LIFE=BenefitTimePeriod.Lifetime;
+			Assert.AreEqual(0,GetDeductibleLeft(scope,isFamily,amtGeneral:0,amt:50,used:50,timePeriod:LIFE,yearsAgo:2));
+			Assert.AreEqual(30,GetDeductibleLeft(scope,isFamily,amtGeneral:0,amt:50,used:20,timePeriod:LIFE,yearsAgo:2));
+			Assert.AreEqual(50,GetDeductibleLeft(scope,isFamily,amtGeneral:0,amt:50,used:50,yearsAgo:2),"one for the year");
+			if(scope=="") {
+				return;
+			}
+			Assert.AreEqual(0,GetDeductibleLeft(scope,isFamily,amtGeneral:100,amt:50,used:50,timePeriod:LIFE,yearsAgo:2),"beside a general one for the year");
+			Assert.AreEqual(20,GetDeductibleLeft(scope,isFamily,amtGeneral:100,amt:50,used:80,timePeriodGeneral:LIFE,yearsAgo:2),"20 left of the general one, for life");
+			if(scope!="general") {
+				Assert.AreEqual(50,GetDeductibleLeft(scope,isFamily,amtGeneral:0,amt:50,used:25,codeUsed:"D1110",timePeriod:LIFE,yearsAgo:2),"another year's for something else has nothing to do with it");
+			}
 		}
 
 		///<summary>As it is today, pinned (a question to the owner): in a plan without a general deductible, what was paid of another deductible reduces this one too. 25 paid for something else, 50 of its own: 25.</summary>

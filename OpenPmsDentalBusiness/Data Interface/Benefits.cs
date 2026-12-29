@@ -642,15 +642,18 @@ namespace OpenPmsDentalBusiness {
 			//establish date range for procedures to consider
 			DateTime dateStart=BenefitLogic.ComputeRenewDate(procDate,insPlan.MonthRenew);
 			DateTime dateEnd=dateStart.AddYears(1).AddDays(-1);//Consider all claim procs with a ProcDate within one year of the renew date
-			double generalUsed=0;
-			double categoryUsed=0;
+			double generalUsed=0;//of the general deductible, over its period
+			double categoryUsed=0;//of the category's or code's own, over its period
+			double otherUsed=0;//of any other one this year
 			for(int i=0;i<listClaimProcHists.Count;i++) {
 				if(listClaimProcHists[i].PlanNum != insPlan.PlanNum) {
 					continue;//different plan
 				}
-				if(listClaimProcHists[i].ProcDate<dateStart || listClaimProcHists[i].ProcDate>dateEnd) {
+				if(listClaimProcHists[i].ProcDate>dateEnd) {
 					continue;
 				}
+				bool isThisYear=listClaimProcHists[i].ProcDate>=dateStart;
+				bool isOfCategory=false;
 				if(listClaimProcHists[i].Deduct==-1) {
 					continue;
 				}
@@ -662,22 +665,31 @@ namespace OpenPmsDentalBusiness {
 						if(String.Compare(listClaimProcHists[i].StrProcCode,listCovSpansForCat[j].FromCode)>=0 
 							&& String.Compare(listClaimProcHists[i].StrProcCode,listCovSpansForCat[j].ToCode)<=0) 
 						{
-							categoryUsed+=listClaimProcHists[i].Deduct;
+							isOfCategory=true;
 							break;
 						}
 					}
 				}
 				if(benefitInd.CodeNum > 0 && ProcedureCodes.GetStringProcCode(benefitInd.CodeNum)==listClaimProcHists[i].StrProcCode) {
-					categoryUsed+=listClaimProcHists[i].Deduct;
+					isOfCategory=true;
 				}
 				//Payment towards a claimproc's deductible count towards all deductibles with codegroups containing the claimproc's proccode.
 				if(benefitInd.CodeGroupNum > 0) {
 					if(CodeGroups.IsProcInCodeGroup(listClaimProcHists[i].StrProcCode,benefitInd.CodeGroupNum)) {
-						categoryUsed+=listClaimProcHists[i].Deduct;
+						isOfCategory=true;
 					}
 				}
+				//A lifetime deductible is used up by every year's; the general one and the category's have a period each.
+				if(isOfCategory && (isThisYear || benefitInd.TimePeriod==BenefitTimePeriod.Lifetime)) {
+					categoryUsed+=listClaimProcHists[i].Deduct;
+				}
 				//Every single historical deductible will be attributed to the general deductible (regardless of type or category).
-				generalUsed+=listClaimProcHists[i].Deduct;
+				if(isThisYear || benefitIndGeneral?.TimePeriod==BenefitTimePeriod.Lifetime) {
+					generalUsed+=listClaimProcHists[i].Deduct;
+				}
+				if(isThisYear && !isOfCategory) {
+					otherUsed+=listClaimProcHists[i].Deduct;
+				}
 			}
 			double retVal;
 			//Calculate how much remains in each deductible 'bucket'.
@@ -709,10 +721,8 @@ namespace OpenPmsDentalBusiness {
 				//No general deductible is present. However, a category specific deductible is present.
 				//Use whatever value remains in the category specific dedubctible 'bucket'.
 				//There are unit tests that have no general deductible benefits but only category specific deductible benefits.
-				//Any deductible that was used towards any other category than the one currently being checked will fall into the 'general used'.
-				//This value should always be considered even if there is no general deductible benefit.
-				//generalUsed has what was used of this deductible itself too (categoryUsed), which must not be taken off twice.
-				retVal=Math.Max(benefitInd.MonetaryAmt-generalUsed,0);
+				//Any deductible that was used this year towards any other category than the one currently being checked is considered too, even if there is no general deductible benefit.
+				retVal=Math.Max(categoryRemain-otherUsed,0);
 			}
 			else {
 				//No general or category specific deductibles are present. The patient owes nothing towards deductibles.
