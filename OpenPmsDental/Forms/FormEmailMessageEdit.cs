@@ -950,15 +950,15 @@ namespace OpenPmsDental {
 				index+=imageOpeningTag.Length;
 				bodyTextRemaining=bodyTextRemaining.Substring(index,bodyTextRemaining.Length-index);
 				string imgName=bodyTextRemaining.Substring(0,bodyTextRemaining.IndexOf(imageClosingTag));
-				string fullPath;
+				bool isThere;
 				try {
-					fullPath=StoredFiles.TryGetMarkupImagePath(imgName,isEmail:true);
+					isThere=MarkupPictures.IsThere(imgName,isEmail:true,out _);
 				}
 				catch(Exception ex) {
 					MessageBox.Show(Lan.g(this,ex.Message));
 					return false;
 				}
-				if(fullPath==null || !FileAtoZ.Exists(fullPath)) {
+				if(!isThere) {
 					MessageBox.Show(Lan.g(this,$"{imgName} could not be found."));
 					return false;
 				}

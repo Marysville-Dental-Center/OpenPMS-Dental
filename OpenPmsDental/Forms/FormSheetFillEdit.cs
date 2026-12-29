@@ -1955,12 +1955,19 @@ namespace OpenPmsDental {
 				sheetField.BitmapLoaded=OpenPmsDentalBusiness.Properties.Resources.Patient_Info;
 				return;
 			}
-			string filePathAndName=StoredFiles.TryGetSheetImagePath(sheetField.FieldName);
-			if(filePathAndName==null) {
-				return;//as for an image that is not there
+			StoredPracticeFile storedPracticeFile=SheetPictures.Find(sheetField);
+			string filePathAndName=null;
+			if(storedPracticeFile==null) {
+				filePathAndName=StoredFiles.TryGetClinicSheetImagePath(sheetField.FieldName);//the clinic's own when it has one, as on paper
+				if(filePathAndName==null) {
+					return;//as for an image that is not there
+				}
 			}
-			if(PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ && File.Exists(filePathAndName)) {
-				Bitmap bitmap=PictureFile.Open(filePathAndName);
+			if(storedPracticeFile!=null || (PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ && File.Exists(filePathAndName))) {
+				Bitmap bitmap=storedPracticeFile!=null ? storedPracticeFile.OpenBitmap() : PictureFile.Open(filePathAndName);
+				if(bitmap==null) {
+					return;
+				}
 				if (sheetField.Width<=0) {
 					sheetField.Width=bitmap.Width;
 				}
@@ -2025,6 +2032,7 @@ namespace OpenPmsDental {
 		
 		///<summary>Just during load.</summary>
 		private void LoadImages() {
+			SheetPictures.Load(SheetCur);
 			for(int i=0;i<SheetCur.SheetFields.Count();i++) {
 				if(!SheetCur.SheetFields[i].FieldType.In(SheetFieldType.Image)){
 					continue;

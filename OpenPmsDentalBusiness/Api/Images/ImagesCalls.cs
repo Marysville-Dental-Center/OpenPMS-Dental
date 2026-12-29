@@ -238,14 +238,14 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 		}
 
 		///<summary>The same words, whether the size was known before the file was sent or the server said it. megabytesMax: 0 when the server did not say how much it takes.</summary>
-		private static ApiException MakeTooLarge(ApiOperation apiOperation,long megabytesMax,ApiException? inner=null) {
+		internal static ApiException MakeTooLarge(ApiOperation apiOperation,long megabytesMax,ApiException? inner=null) {
 			return MakeRefused(apiOperation,422,CodeFileTooLarge,megabytesMax==0 ? Lans.g("ImagesCalls","The file is too large to be saved.")
 				: Lans.g("ImagesCalls","The file is too large to be saved. The most, in megabytes, is")+" "+megabytesMax+".",inner);
 		}
 
 		///<summary>The largest file the server takes (getDocumentStore), read once in a session. A server that names none decides by itself when it gets the file. So it does for a user
 		///without the Imaging module, who may not ask it but may keep the letter or the sheet of another window (bug 103).</summary>
-		private static long GetMaxFileBytes(ApiSession apiSession) {
+		internal static long GetMaxFileBytes(ApiSession apiSession) {
 			if(!_conditionalWeakTableStores.TryGetValue(apiSession,out DocumentStore? documentStore)) {
 				try {
 					documentStore=apiSession.Send<DocumentStore>(new ApiCall(ApiOperations.GetDocumentStore)).Value!;

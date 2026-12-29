@@ -9,6 +9,7 @@ using System.Linq;
 using System.Net;
 using System.Text.RegularExpressions;
 using CodeBase;
+using OpenPmsDentalBusiness.Api.ImagesArea;
 using OpenPmsDentalBusiness.FileIO;
 
 namespace OpenPmsDentalBusiness {
@@ -52,7 +53,7 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>The pictures of the message, by name, that are not in the folder: they are sent as they are written, and the reader sees none.</summary>
 		public static List<string> GetNotFound(EmailMessage emailMessage) {
-			return GetSources(emailMessage).Select(x => Read(x)).Where(x => x.kind==Kind.Picture && TryGetExistingPath(x.path)==null)
+			return GetSources(emailMessage).Select(x => Read(x)).Where(x => x.kind==Kind.Picture && !IsThere(x.path))
 				.Select(x => x.name).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
 		}
 
@@ -119,7 +120,7 @@ namespace OpenPmsDentalBusiness {
 			if(name==path && name.Trim('.',' ')!="" && !PathInside.IsFileName(name)) {
 				return (Kind.AsWritten,name,path);//a name Windows keeps for a device is no picture
 			}
-			string below=TryGetBelow(TryGetEmailImagePath(),path)??path;
+			string below=GetEmailImagePaths().Select(x => TryGetBelow(x,path)).FirstOrDefault(x => x!=null)??path;
 			if(below.Split('\\').All(x => PathInside.IsFileName(x))) {
 				return (Kind.Picture,name,below);
 			}
@@ -137,7 +138,11 @@ namespace OpenPmsDentalBusiness {
 		///<summary>For cloud storage: writes a picture of the e-mail pictures' folder to a folder of its own in the temp folder, where the preview and a send of the program
 		///itself find it. The copy keeps the picture's name, which the OpenPMS API gets (ToNames). path is the picture's in cloud storage.</summary>
 		public static string MakeTempCopy(string path,byte[] arrayBytes) {
-			string name=TryGetBelow(TryGetEmailImagePath(),path.Replace('/','\\'))??Path.GetFileName(path);
+			return MakeTempCopyOf(TryGetBelow(TryGetEmailImagePath(),path.Replace('/','\\'))??Path.GetFileName(path),arrayBytes);
+		}
+
+		///<summary>As MakeTempCopy, also for a picture that came through the OpenPMS API. name may have folders of its own.</summary>
+		internal static string MakeTempCopyOf(string name,byte[] arrayBytes) {
 			string pathTemp=Path.Combine(PrefC.GetTempFolderPath(),"EmailPicture-"+Guid.NewGuid().ToString("N"),name);
 			Directory.CreateDirectory(Path.GetDirectoryName(pathTemp)!);
 			File.WriteAllBytes(pathTemp,arrayBytes);
@@ -157,6 +162,16 @@ namespace OpenPmsDentalBusiness {
 			return PrefC.AtoZfolderUsed==DataStorageType.InDatabase ? null : ImageStore.GetEmailImagePath();
 		}
 
+		///<summary>To read the text of a src. While the OpenPMS API serves the pictures the folder is not opened: an older message can still name one by its full path there.</summary>
+		private static IEnumerable<string?> GetEmailImagePaths() {
+			return PracticeFiles.IsServed(PracticeFolder.EmailImages) ? PrefC.GetString(PrefName.DocPath).Split(';').Where(x => x.Trim()!="").Select(x => ODFileUtils.CombinePaths(x.Trim(),"EmailImages"))
+				: new[] { TryGetEmailImagePath() };
+		}
+
+		private static bool IsThere(string name) {
+			return MarkupPictures.TryFindForEmail(name,out string? nameFound,out _) ? nameFound!=null : TryGetExistingPath(name)!=null;
+		}
+
 		///<summary>The path in the e-mail pictures' folder of the picture of that name, which may have folders of its own, or of the picture directly in the folder that has
 		///its last part when the named one isn't there. Null when there is neither.</summary>
 		public static string? TryGetExistingPath(string name) {
@@ -169,6 +184,9 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		private static string? GetLocalPath(string name) {
+			if(MarkupPictures.TryFindForEmail(name,out string? nameFound,out byte[]? arrayBytes)) {
+				return nameFound==null ? null : MakeTempCopyOf(nameFound,arrayBytes!);
+			}
 			string? path=TryGetExistingPath(name);
 			if(path==null || !CloudStorage.IsCloudStorage) {
 				return path;

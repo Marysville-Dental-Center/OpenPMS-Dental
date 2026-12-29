@@ -624,15 +624,7 @@ namespace OpenPmsDental {
 
 		private void Image_Click() {
 			//if storing images in database, GetWikiPath will throw an exception, cannot be storing in database to use images in the wiki
-			string wikiPath="";
-			try {
-				wikiPath=WikiPages.GetWikiPath();
-			}
-			catch(Exception ex) {
-				MessageBox.Show(this,ex.Message);
-				return;
-			}
-			using FormImagePicker formImagePicker=new FormImagePicker(wikiPath);
+			using FormImagePicker formImagePicker=new FormImagePicker(OpenPmsDentalBusiness.Api.ImagesArea.PracticeFolder.Wiki,WikiPages.GetWikiPath);
 			formImagePicker.ShowDialog();
 			if(formImagePicker.DialogResult!=DialogResult.OK) {
 				return;

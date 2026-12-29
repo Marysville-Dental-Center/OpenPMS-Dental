@@ -78,14 +78,6 @@ namespace OpenPmsDental {
 			}
 			//wiki image validation-----------------------------------------------------------------------------------------------------
 			if(!isEmail) {
-				string wikiImagePath="";
-				try {
-					wikiImagePath=WikiPages.GetWikiPath();//this also creates folder if it's missing.
-				}
-				catch(Exception ex) {
-					ex.DoNothing();
-					//do nothing, the wikiImagePath is only important if the user adds an image to the wiki page and is checked below
-				}
 				matchCollection=Regex.Matches(codeBox.Text,@"\[\[(img:).*?\]\]");// [[img:myimage.jpg]]
 				if(matchCollection.Count>0 && PrefC.AtoZfolderUsed==DataStorageType.InDatabase) {
 					if(showMsgBox) {
@@ -97,11 +89,10 @@ namespace OpenPmsDental {
 				if(isForSaving) {
 					for(int i=0;i<matchCollection.Count;i++) {
 						string imageNameWiki=matchCollection[i].Value.Substring(6).Trim(']');
-						string imgPath=wikiImagePath=="" ? null : StoredFiles.TryGetMarkupImagePath(imageNameWiki,isEmail:false);
-						if(imgPath==null || !FileAtoZ.Exists(imgPath)) {
+						string problem=GetImageProblem(imageNameWiki,isEmail:false);
+						if(problem!=null) {
 							if(showMsgBox) {
-								MessageBox.Show(Lans.g(_lanThis,"Error at line:")+" "+codeBox.GetLineFromCharIndex(matchCollection[i].Index)+" - "
-									+Lans.g(_lanThis,"Not allowed to save because image does not exist:")+" "+(imgPath??imageNameWiki));
+								MessageBox.Show(Lans.g(_lanThis,"Error at line:")+" "+codeBox.GetLineFromCharIndex(matchCollection[i].Index)+" - "+problem);
 							}
 							return false;
 						}
@@ -110,13 +101,6 @@ namespace OpenPmsDental {
 			}
 			//Email image validation----------------------------------------------------------------------------------------------
 			if(isEmail) {
-				string emailImagePath="";
-				try {
-					emailImagePath=ImageStore.GetEmailImagePath();
-				}
-				catch(Exception ex) {
-					ex.DoNothing();
-				}
 				matchCollection=Regex.Matches(codeBox.Text,@"\[\[(img:).*?\]\]");
 				if(isForSaving) {
 					for(int i = 0;i < matchCollection.Count;i++) {
@@ -125,11 +109,10 @@ namespace OpenPmsDental {
 						if(MiscUtils.IsValidHttpUri(imageName)) {
 							continue;
 						}
-						string imgPath=emailImagePath=="" ? null : StoredFiles.TryGetMarkupImagePath(imageName,isEmail:true);
-						if(imgPath==null || !FileAtoZ.Exists(imgPath)) {
+						string problem=GetImageProblem(imageName,isEmail:true);
+						if(problem!=null) {
 							if(showMsgBox) {
-								MessageBox.Show(Lans.g(_lanThis,"Error at line:")+" "+codeBox.GetLineFromCharIndex(matchCollection[i].Index)+" - "
-									+Lans.g(_lanThis,"Not allowed to save because image does not exist: ")+" "+(imgPath??imageName));
+								MessageBox.Show(Lans.g(_lanThis,"Error at line:")+" "+codeBox.GetLineFromCharIndex(matchCollection[i].Index)+" - "+problem);
 							}
 							return false;
 						}
@@ -272,6 +255,23 @@ namespace OpenPmsDental {
 				}
 			}
 			return true;  
+		}
+
+		///<summary>Null when the picture is there, else why a text that names it can't be saved.</summary>
+		private static string GetImageProblem(string name,bool isEmail) {
+			string named=name;
+			try {
+				if(MarkupPictures.IsThere(name,isEmail,out named)) {
+					return null;
+				}
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+				return Lans.g(_lanThis,"Not allowed to save because this image could not be looked up:")+" "+name+"\r\n"+ex.Message;
+			}
+			catch(Exception ex) {//the folder can't be used: no picture is there
+				ex.DoNothing();
+			}
+			return Lans.g(_lanThis,"Not allowed to save because image does not exist:")+" "+named;
 		}
 	}
 }

@@ -2560,6 +2560,14 @@ namespace OpenPmsDental {
 				sheetFieldDef.ImageField=OpenPmsDentalBusiness.Properties.Resources.Patient_Info;
 				return;
 			}
+			StoredPracticeFile storedPracticeFile=PracticeFiles.Get(PracticeFolder.SheetImages,sheetFieldDef.FieldName);
+			if(storedPracticeFile!=null) {
+				using Bitmap bitmapStored=storedPracticeFile.OpenBitmap();
+				if(bitmapStored!=null) {
+					sheetFieldDef.ImageField=new Bitmap(bitmapStored,sheetFieldDef.Width,sheetFieldDef.Height);
+				}
+				return;
+			}
 			string filePathAndName=StoredFiles.TryGetSheetImagePath(sheetFieldDef.FieldName);
 			if(filePathAndName==null) {
 				return;//as for an image that is not there
@@ -2591,6 +2599,7 @@ namespace OpenPmsDental {
 
 		///<summary>Just during load.</summary>
 		private void LoadImages() {
+			SheetPictures.Load(SheetDef_);
 			for(int i=0;i<SheetDef_.SheetFieldDefs.Count();i++) {
 				if(SheetDef_.SheetFieldDefs[i].FieldType!=SheetFieldType.Image){
 					continue;

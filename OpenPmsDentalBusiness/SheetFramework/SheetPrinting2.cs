@@ -1,4 +1,5 @@
 ﻿using CodeBase;
+using OpenPmsDentalBusiness.Api.ImagesArea;
 using OpenPmsDentalBusiness.FileIO;
 using PdfSharp.Drawing;
 using PdfSharp.Pdf;
@@ -161,8 +162,12 @@ namespace OpenPmsDentalBusiness{
 				#region Get the path for the image
 				string filePathAndName="";
 				Document document=new Document();
+				StoredPracticeFile storedPracticeFile=SheetPictures.Find(field);
 				switch(field.FieldType) {
 					case SheetFieldType.Image:
+						if(storedPracticeFile!=null) {
+							break;
+						}
 						filePathAndName=StoredFiles.TryGetClinicSheetImagePath(field.FieldName);
 						if(filePathAndName==null) {
 							continue;//as for an image that is not there
@@ -189,7 +194,13 @@ namespace OpenPmsDentalBusiness{
 				}
 				#endregion
 				#region Load the image into bmpOriginal
-				if(field.FieldName=="Patient Info.gif") {
+				if(storedPracticeFile!=null) {
+					bitmap=storedPracticeFile.OpenBitmap();
+					if(bitmap==null) {
+						continue;//not there, or no picture
+					}
+				}
+				else if(field.FieldName=="Patient Info.gif") {
 					bitmap=OpenPmsDentalBusiness.Properties.Resources.Patient_Info;
 				}
 				else if(CloudStorage.IsCloudStorage) {

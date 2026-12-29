@@ -1,5 +1,6 @@
 ﻿using CodeBase;
 using OpenPmsDental.UI;
+using OpenPmsDentalBusiness.Api.ImagesArea;
 using OpenPmsDentalBusiness.SheetFramework;
 using PdfSharp;
 using PdfSharp.Drawing;
@@ -732,9 +733,17 @@ namespace OpenPmsDentalBusiness {
 			ImageFormat bmpOriginalFormat=null;
 			Document patDoc=null;
 			string filePathAndName="";
+			StoredPracticeFile storedPracticeFile=image==null ? SheetPictures.Find(field) : null;
 			if(image!=null) {
 				bmpOriginal=image;
 				filePathAndName="image Parameter";
+			}
+			else if(storedPracticeFile!=null) {
+				bmpOriginal=storedPracticeFile.OpenBitmap();
+				if(bmpOriginal==null) {
+					return;//not there, or no picture: blank, as in the program's own folder
+				}
+				bmpOriginalFormat=bmpOriginal.RawFormat;
 			}
 			else {
 				#region Get the path for the image

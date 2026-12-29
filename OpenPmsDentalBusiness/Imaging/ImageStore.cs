@@ -950,6 +950,14 @@ namespace OpenPmsDentalBusiness {
 
 		/// <summary>Obviously no support for db storage</summary>
 		public static Document ImportForm(string form,long docCategory,Patient pat) {
+			StoredPracticeFile storedPracticeFile=ImagesCalls.IsOn() ? PracticeFiles.Get(PracticeFolder.Forms,form) : null;
+			if(storedPracticeFile!=null) {
+				if(storedPracticeFile.Bytes==null) {
+					throw new Exception(Lans.g("ContrDocs","Could not find file: ")+form);
+				}
+				return DocumentSaves.Create(new Document { FileName=Path.GetExtension(form),DateCreated=DateTime.Now,DocCategory=docCategory,PatNum=pat.PatNum,ImgType=ImageType.Document },
+					ImageFile.Of(storedPracticeFile.Bytes),documentOrigin:DocumentOrigin.ImagesForm);
+			}
 			string patFolder=GetPatientFolder(pat,GetPreferredAtoZpath());
 			string pathSourceFile=CloudStorage.PathTidy(ODFileUtils.CombinePaths(GetPreferredAtoZpath(),"Forms",form));
 			if(!FileAtoZ.Exists(pathSourceFile)) {

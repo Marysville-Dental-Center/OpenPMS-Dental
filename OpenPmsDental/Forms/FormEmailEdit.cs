@@ -270,15 +270,14 @@ namespace OpenPmsDental {
 
 		private void Image_Click() {
 			//Store the images in their own a-z folder and retrieve them from there.
-			string folder="";
-			try {
-				folder=ImageStore.GetEmailImagePath();//will create the folder if it doesn't exist already. 
-			}
-			catch(Exception ex) {
-				FriendlyException.Show(Lans.g(this,"Unable to find Email Images folder"),ex);
-				return;
-			}
-			using FormImagePicker formImagePicker=new FormImagePicker(folder); 
+			using FormImagePicker formImagePicker=new FormImagePicker(OpenPmsDentalBusiness.Api.ImagesArea.PracticeFolder.EmailImages,() => {
+				try {
+					return ImageStore.GetEmailImagePath();//will create the folder if it doesn't exist already.
+				}
+				catch(Exception ex) {
+					throw new ODException(Lans.g(this,"Unable to find Email Images folder")+"\r\n"+ex.Message,ex);
+				}
+			});
 			formImagePicker.ShowDialog();
 			if(formImagePicker.DialogResult!=DialogResult.OK) {
 				return;

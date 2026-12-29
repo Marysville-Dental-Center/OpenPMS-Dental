@@ -123,8 +123,11 @@ namespace OpenPmsDentalBusiness {
 			return TryGetImagePathBelow(SheetUtil.GetImagePath(),fieldName,"An image field of a sheet");
 		}
 
-		///<summary>TryGetSheetImagePath, or the clinic's own image of the same name when it has one.</summary>
+		///<summary>TryGetSheetImagePath, or the clinic's own image of the same name when it has one. Blank for the picture that is built into the program: it needs no folder.</summary>
 		public static string? TryGetClinicSheetImagePath(string? fieldName) {
+			if(fieldName==SheetPictures.PatientInfo) {
+				return "";
+			}
 			string? path=TryGetSheetImagePath(fieldName);
 			return path==null ? null : TryGetImagePathBelow(SheetUtil.GetClinicImagePath(fieldName),fieldName,"An image field of a sheet");
 		}

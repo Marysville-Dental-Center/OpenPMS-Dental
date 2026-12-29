@@ -10,6 +10,8 @@ using OpenPmsDentalBusiness;
 using CodeBase;
 using System.Collections.Generic;
 using System.Linq;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.ImagesArea;
 using OpenPmsDentalBusiness.Api.InsuranceSetup;
 
 namespace OpenPmsDental{
@@ -87,8 +89,19 @@ namespace OpenPmsDental{
 			}
 			Size size=new Size(LayoutManager.Scale(_claimForm.Width),LayoutManager.Scale(_claimForm.Height));
 			LayoutManager.MoveSize(pictureBoxClaimForm,size);
+			LoadBackgrounds();
 			FillListItems();
 			pictureBoxClaimForm.Invalidate();
+		}
+
+		///<summary>Before the form is drawn, which asks nobody.</summary>
+		private void LoadBackgrounds() {
+			try {
+				ClaimFormBackground.Load(_claimForm);
+			}
+			catch(ApiException ex) {
+				MessageBox.Show(this,ex.Message);
+			}
 		}
 
 		///<summary>Fills the textBoxes a the right with the X,Y,W,and H of the selected item(s).</summary>
@@ -184,44 +197,18 @@ namespace OpenPmsDental{
 				if(ClaimFormItems.IsUnshippedBackground(_claimForm.Items[i].ImageFileName)) {
 					continue;//Pre-printed form; no background is drawn.
 				}
-				string extension="";
-				Image image;
-				if(_dictImages.ContainsKey(_claimForm.Items[i].ImageFileName)) {
-					extension=Path.GetExtension(_claimForm.Items[i].ImageFileName);
-					image=_dictImages[_claimForm.Items[i].ImageFileName];
-				}
-				else {
-					image=GetImage(_claimForm.Items[i],out extension);
-					if(!_dictImages.ContainsKey(_claimForm.Items[i].ImageFileName)) {
-						_dictImages.Add(_claimForm.Items[i].ImageFileName,image);
-					}
+				if(!_dictImages.TryGetValue(_claimForm.Items[i].ImageFileName,out Image image)) {
+					image=GetImage(_claimForm.Items[i]);
+					_dictImages.Add(_claimForm.Items[i].ImageFileName,image);
 				}
 				if(image==null) {
 					g.DrawString("IMAGE FILE NOT FOUND",new Font(FontFamily.GenericSansSerif,12,FontStyle.Bold)
 						,Brushes.DarkRed,0,0);
 					continue;
-				}					
-				if(extension==".jpg"){
-					g.DrawImage(image
-						,LayoutManager.ScaleF(_claimForm.Items[i].XPos)
-						,LayoutManager.ScaleF(_claimForm.Items[i].YPos)
-						,LayoutManager.ScaleF(image.Width/image.HorizontalResolution*100)
-						,LayoutManager.ScaleF(image.Height/image.VerticalResolution*100));
 				}
-				else if(extension==".gif"){
-					g.DrawImage(image
-						,LayoutManager.ScaleF(_claimForm.Items[i].XPos)
-						,LayoutManager.ScaleF(_claimForm.Items[i].YPos)
-						,LayoutManager.ScaleF(_claimForm.Items[i].Width)
-						,LayoutManager.ScaleF(_claimForm.Items[i].Height));
-				}
-				else if(extension==".emf"){
-					g.DrawImage(image
-						,LayoutManager.ScaleF(_claimForm.Items[i].XPos)
-						,LayoutManager.ScaleF(_claimForm.Items[i].YPos)
-						,LayoutManager.ScaleF(image.Width)
-						,LayoutManager.ScaleF(image.Height));
-				}
+				SizeF sizeF=ClaimFormBackground.GetSize(image,_claimForm.Items[i]);
+				g.DrawImage(image,LayoutManager.ScaleF(_claimForm.Items[i].XPos),LayoutManager.ScaleF(_claimForm.Items[i].YPos)
+					,LayoutManager.ScaleF(sizeF.Width),LayoutManager.ScaleF(sizeF.Height));
 			}
 			//Then text
 			using Font font=new Font(_claimForm.FontName,LayoutManager.ScaleFontODZoom(_claimForm.FontSize));
@@ -249,43 +236,28 @@ namespace OpenPmsDental{
 			}
 		}
 
-		///<summary>Gets the image from the A to Z folder. Will return null if the file is not found.</summary>
-		private Image GetImage(ClaimFormItem claimFormItem,out string extension) {
-			extension="";
+		///<summary>Gets the background of a claim form. Will return null if the file is not found.</summary>
+		private Image GetImage(ClaimFormItem claimFormItem) {
 			Image image=null;
-			if(claimFormItem.ImageFileName=="1500_02_12.gif") {
+			if(claimFormItem.ImageFileName==ClaimFormBackground.BuiltIn) {
 				image=Properties.Resources._1500_02_12;
-				extension=".gif";
 			}
 			else {
-				string fileName=StoredFiles.TryGetClaimFormImagePath(claimFormItem);
-				if(fileName==null) {
+				StoredPracticeFile storedPracticeFile;
+				try {
+					storedPracticeFile=PracticeFiles.Find(PracticeFolder.ClaimForms,claimFormItem.ImageFileName);
+				}
+				catch(ApiException ex) {//said by LoadBackgrounds already, or a message at every drawing
+					ApiLog.Write("READS-FILES: a claim form is shown without its background: "+ex.ToLogLine());
 					return null;
 				}
-				if(PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ) {
-					if(!File.Exists(fileName)) {
-						return null;
-					}
-					image=PictureFile.OpenAnyImage(fileName);
-					extension=Path.GetExtension(fileName);
+				if(storedPracticeFile!=null) {
+					return storedPracticeFile.OpenImage();
 				}
-				else if(CloudStorage.IsCloudStorage) {
-					UI.ProgressWin progressWin=new UI.ProgressWin();
-					progressWin.StartingMessage="Downloading...";
-					byte[] byteArray=null;
-					progressWin.ActionMain=() => {
-						byteArray=CloudStorage.Download(ImageStore.GetPreferredAtoZpath(),claimFormItem.ImageFileName);
-					};
+				image=ClaimFormBackground.OpenOwn(claimFormItem,action => {
+					UI.ProgressWin progressWin=new UI.ProgressWin { StartingMessage="Downloading...",ActionMain=action };
 					progressWin.ShowDialog();
-					if(byteArray==null || byteArray.Length==0){
-						return null;
-					}
-					//Download was successful
-					using(MemoryStream memoryStream=new MemoryStream(byteArray)) {
-						image=Image.FromStream(memoryStream);
-						extension=Path.GetExtension(fileName);
-					}
-				}
+				});
 			}
 			return image;
 		}
@@ -586,6 +558,7 @@ namespace OpenPmsDental{
 			if(formClaimFormItemEdit.IsDeleted) {
 				_claimForm.Items.Remove(claimFormItemSelected);//the row itself: through the API a new one has no number yet
 			}
+			LoadBackgrounds();
 			FillListItems();
 			pictureBoxClaimForm.Invalidate();
 			//Reselect the claim form item that was edited if it still exists.  Do nothing if it was deleted and was the last in the list.
@@ -673,6 +646,7 @@ namespace OpenPmsDental{
 				return;
 			}
 			_claimForm.Items.Add(formClaimFormItemEdit.ClaimFormItemCur);
+			LoadBackgrounds();
 			FillListItems();//also gets ListForForm
 			listItems.ClearSelected();
 			if(listItems.Items.Count > 0) {
@@ -851,6 +825,7 @@ namespace OpenPmsDental{
 			if(!ValidateFields()) {
 				return;
 			}
+			LoadBackgrounds();
 			PrinterL.TryPrint(pd2_PrintPage,
 				PrintedItem.OfRecord(PrintedKind.ClaimForm,_claimForm.ClaimFormNum,name:_claimForm.Description),
 				margins:new Margins(0,0,0,0),
@@ -889,45 +864,13 @@ namespace OpenPmsDental{
 					if(ClaimFormItems.IsUnshippedBackground(_claimForm.Items[i].ImageFileName)) {
 						continue;//Pre-printed form; no background is printed.
 					}
-					string fileName=_claimForm.Items[i].ImageFileName;//of the image below; the program's own has no file
-					Image image=null;
-					switch(_claimForm.Items[i].ImageFileName) {
-						case "1500_02_12.gif":
-							image=Properties.Resources._1500_02_12;
-							break;
-						default:
-							fileName=StoredFiles.TryGetClaimFormImagePath(_claimForm.Items[i]);
-							if(fileName==null || !FileAtoZ.Exists(fileName)) {
-								MsgBox.Show(this,"File not found.");
-								continue;
-							}
-							image=FileAtoZ.GetImage(fileName);
-							if(image==null) {
-								continue;
-							}
-							break;
+					using Image image=_claimForm.Items[i].ImageFileName==ClaimFormBackground.BuiltIn ? Properties.Resources._1500_02_12 : ClaimFormBackground.Open(_claimForm.Items[i]);
+					if(image==null) {
+						MsgBox.Show(this,"File not found.");
+						continue;
 					}
-					if(fileName.Substring(fileName.Length-3)=="jpg"){
-						grfx.DrawImage(image
-							,_claimForm.Items[i].XPos+_claimForm.OffsetX
-							,_claimForm.Items[i].YPos+_claimForm.OffsetY
-							,(int)(image.Width/image.HorizontalResolution*100)
-							,(int)(image.Height/image.VerticalResolution*100));
-					}
-					else if(fileName.Substring(fileName.Length-3)=="gif"){
-						grfx.DrawImage(image
-							,_claimForm.Items[i].XPos+_claimForm.OffsetX
-							,_claimForm.Items[i].YPos+_claimForm.OffsetY
-							,_claimForm.Items[i].Width
-							,_claimForm.Items[i].Height);
-					}
-					else if(fileName.Substring(fileName.Length-3)=="emf"){
-						grfx.DrawImage(image
-							,_claimForm.Items[i].XPos+_claimForm.OffsetX
-							,_claimForm.Items[i].YPos+_claimForm.OffsetY
-							,image.Width
-							,image.Height);
-					}
+					SizeF sizeF=ClaimFormBackground.GetSize(image,_claimForm.Items[i]);
+					grfx.DrawImage(image,_claimForm.Items[i].XPos+_claimForm.OffsetX,_claimForm.Items[i].YPos+_claimForm.OffsetY,sizeF.Width,sizeF.Height);
 				}
 			}
 			ev.HasMorePages=false;

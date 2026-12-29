@@ -240,48 +240,13 @@ namespace OpenPmsDental{
 					if(ClaimFormItems.IsUnshippedBackground(ClaimFormCur.Items[i].ImageFileName)) {
 						continue;//Pre-printed form; no background is printed.
 					}
-					Image image;
-					string extension;
-					switch(ClaimFormCur.Items[i].ImageFileName) {
-						case "1500_02_12.gif":
-							image=Properties.Resources._1500_02_12;
-							extension=".gif";
-							break;
-						default:
-							//In the case when the A to Z folders are not being used, an invalid form image path is returned
-							//and we simply print without the background image (just as if the background image were removed
-							//from the A to Z folders where it was expected.
-							string fileName=StoredFiles.TryGetClaimFormImagePath(ClaimFormCur.Items[i]);
-							if(fileName==null || !FileAtoZ.Exists(fileName)) {
-								continue;
-							}
-							image=FileAtoZ.GetImage(fileName);
-							if(image==null) {
-								continue;
-							}
-							extension=Path.GetExtension(ClaimFormCur.Items[i].ImageFileName);
-							break;
+					//Without the picture the claim is printed without its background, as on a pre-printed form.
+					using Image image=ClaimFormCur.Items[i].ImageFileName==ClaimFormBackground.BuiltIn ? Properties.Resources._1500_02_12 : ClaimFormBackground.Open(ClaimFormCur.Items[i]);
+					if(image==null) {
+						continue;
 					}
-					if(extension==".jpg"){
-						g.DrawImage(image,
-							ClaimFormCur.Items[i].XPos+ClaimFormCur.OffsetX,
-							ClaimFormCur.Items[i].YPos+ClaimFormCur.OffsetY,
-							(int)(image.Width/image.HorizontalResolution*100),
-							(int)(image.Height/image.VerticalResolution*100));
-					}
-					else if(extension==".gif"){
-						g.DrawImage(image,
-							ClaimFormCur.Items[i].XPos+ClaimFormCur.OffsetX,
-							ClaimFormCur.Items[i].YPos+ClaimFormCur.OffsetY,
-							ClaimFormCur.Items[i].Width,
-							ClaimFormCur.Items[i].Height);
-					}
-					else if(extension==".emf"){
-						g.DrawImage(image,
-							ClaimFormCur.Items[i].XPos+ClaimFormCur.OffsetX,
-							ClaimFormCur.Items[i].YPos+ClaimFormCur.OffsetY,
-							image.Width,image.Height);
-					}
+					SizeF sizeF=ClaimFormBackground.GetSize(image,ClaimFormCur.Items[i]);
+					g.DrawImage(image,ClaimFormCur.Items[i].XPos+ClaimFormCur.OffsetX,ClaimFormCur.Items[i].YPos+ClaimFormCur.OffsetY,sizeF.Width,sizeF.Height);
 				}
 			}
 			_pagesPrinted++;

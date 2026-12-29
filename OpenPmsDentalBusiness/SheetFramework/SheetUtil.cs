@@ -9,6 +9,7 @@ using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ImagesArea;
 using OpenPmsDentalBusiness.SheetFramework;
 using OpenPmsDentalBusiness.WebTypes.WebForms;
 using PdfSharp.Drawing;
@@ -23,11 +24,19 @@ namespace OpenPmsDentalBusiness{
 			int calcH;
 			FontStyle fontstyle;
 			sheet.SheetFields=sheet.SheetFields.OrderBy(x => x.YPos).ThenBy(x => x.XPos).ToList();
+			SheetPictures.Load(sheet);
 			foreach(SheetField field in sheet.SheetFields) {
+				StoredPracticeFile storedPracticeFile=SheetPictures.Find(field);
+				if(storedPracticeFile?.Bytes!=null) {
+					continue;
+				}
+				if(storedPracticeFile!=null) {
+					field.Height=0;//as below for a picture that isn't there
+				}
 				if(field.FieldType==SheetFieldType.MobileHeader) {
 					continue; //We never want to display mobile headers in desktop so we don't ever want to set/change their height
 				}
-				if(field.FieldType==SheetFieldType.Image || field.FieldType==SheetFieldType.PatImage) {
+				if(storedPracticeFile==null && field.FieldType.In(SheetFieldType.Image,SheetFieldType.PatImage)) {
 					#region Get the path for the image
 					string filePathAndName="";
 					bool isMount=false;

@@ -110,10 +110,14 @@ namespace OpenPmsDentalBusiness {
 		///<summary>Converts an image markup tag like [[img:myimage.jpeg]] to html.</summary>
 		private static string TranslateEmailImages(string s) {
 			List<string> listImageNames=GetImageNames(s);
+			MarkupPictures.Load(s,isEmail:true);
 			foreach(string imgName in listImageNames) {
 				string fullPath;
 				if(MiscUtils.IsValidHttpUri(imgName)) {
 					fullPath=imgName;
+				}
+				else if(MarkupPictures.TryFindForEmail(imgName,out string nameFound,out byte[] arrayPicture)) {
+					fullPath=nameFound==null ? imgName : EmailPictures.MakeTempCopyOf(nameFound,arrayPicture);//as for cloud storage below
 				}
 				else {
 					//Not a url. An A-Z image.
@@ -140,7 +144,7 @@ namespace OpenPmsDentalBusiness {
 		public static List<string> GetImageFolders(bool isEmail) {
 			Meth.NoCheckMiddleTierRole();
 			List<string> listFolders=new List<string>();
-			if(PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ) {
+			if(PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ && !Api.ImagesArea.PracticeFiles.IsServed(isEmail ? Api.ImagesArea.PracticeFolder.EmailImages : Api.ImagesArea.PracticeFolder.Wiki)) {
 				try {
 					listFolders.Add(isEmail ? ImageStore.GetEmailImagePath() : WikiPages.GetWikiPath());
 				}
@@ -343,11 +347,17 @@ namespace OpenPmsDentalBusiness {
 			else {
 				//[[img:myimage.gif]]------------------------------------------------------------------------------------------------------------
 				matches=Regex.Matches(s,_odWikiImage);
+				MarkupPictures.Load(s,isEmail:false);
 				foreach(Match match in matches) {
 					string imgName = match.Value.Substring(match.Value.IndexOf(":")+1).TrimEnd("]".ToCharArray());
-					string fullPath=StoredFiles.TryGetMarkupImagePath(imgName,isEmail:false)??throw new ODException(StoredFiles.TextNotUsed);
+					Api.ImagesArea.StoredPracticeFile storedPracticeFile=Api.ImagesArea.PracticeFiles.Find(Api.ImagesArea.PracticeFolder.Wiki,imgName);
+					string fullPath=storedPracticeFile!=null ? imgName : StoredFiles.TryGetMarkupImagePath(imgName,isEmail:false)??throw new ODException(StoredFiles.TextNotUsed);
 					Image image;
-					if(CloudStorage.IsCloudStorage) {
+					if(storedPracticeFile!=null) {
+						image=storedPracticeFile.OpenImage()??throw new ODException(Lans.g("WikiPages","This picture is not in the wiki's folder, or it is damaged:")+" "+imgName);
+						fullPath=CodeBase.Controls.WebView2PageStore.AddSharedFile("Wiki/"+imgName,storedPracticeFile.Bytes,Path.GetExtension(imgName));//as for cloud storage below
+					}
+					else if(CloudStorage.IsCloudStorage) {
 						//The browser loads the page's images by their file: address (ODWebView2.NavigateToHtml). A downloaded image stays in memory: it gets
 						//an address in the in-memory pages' shared folder, which the browser gets from memory, so no copy is written to disk.
 						byte[] byteArray=CloudStorage.Download(Path.GetDirectoryName(fullPath),Path.GetFileName(fullPath));

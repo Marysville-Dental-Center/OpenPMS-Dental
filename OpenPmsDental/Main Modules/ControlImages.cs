@@ -331,8 +331,12 @@ namespace OpenPmsDental{
 			toolBarMain.Add(Lan.g(this,"Copy"),ToolBarCopy_Click,WpfControls.UI.EnumIcons.Copy,WpfControls.UI.ToolBarButtonStyle.DropDownButton,Lan.g(this,"Copy displayed image to clipboard"),contextMenuCopy,TB.Copy.ToString());
 			toolBarMain.Add(Lan.g(this,"Paste"),ToolBarPaste_Click,WpfControls.UI.EnumIcons.Paste,toolTipText:Lan.g(this,"Paste From Clipboard"));
 			WpfControls.UI.ContextMenu contextMenuForms = new WpfControls.UI.ContextMenu();
-			string formDir=FileAtoZ.CombinePaths(ImageStore.GetPreferredAtoZpath(),"Forms");
-			if(CloudStorage.IsCloudStorage) {
+			bool isFormsServed=OpenPmsDentalBusiness.Api.ImagesArea.PracticeFiles.IsServed(OpenPmsDentalBusiness.Api.ImagesArea.PracticeFolder.Forms);
+			string formDir=isFormsServed ? "" : FileAtoZ.CombinePaths(ImageStore.GetPreferredAtoZpath(),"Forms");
+			if(isFormsServed) {
+				FillMenuForms(contextMenuForms);
+			}
+			else if(CloudStorage.IsCloudStorage) {
 				//Running this asynchronously to not slowdown start up time.
 				ODThread odThreadTemplate=new ODThread((o) => {
 					List<string> listFiles=CloudStorage.ListFolderContents(formDir);
@@ -359,7 +363,7 @@ namespace OpenPmsDental{
 					}
 				}
 			}
-			if(!contextMenuForms.HasItems) {
+			if(!contextMenuForms.HasItems && !isFormsServed && !CloudStorage.IsCloudStorage) {//those two fill it a moment later
 				contextMenuForms=null;
 			}
 			toolBarMain.Add(Lan.g(this,"Forms"),ToolBarForms_Click,toolBarButtonStyle:WpfControls.UI.ToolBarButtonStyle.DropDownButton,contextMenuDropDown:contextMenuForms);
@@ -1921,6 +1925,20 @@ namespace OpenPmsDental{
 				photoUnsaved.ToothNumbers=mountItem.ToothNumbers;
 			});
 			return photoUnsaved;
+		}
+
+		///<summary>The blank forms through the OpenPMS API, or of the program's own folder when the server says that it doesn't serve them. The menu fills when the answer is there.</summary>
+		private async void FillMenuForms(WpfControls.UI.ContextMenu contextMenuForms) {
+			try {
+				List<string> listNames=await System.Threading.Tasks.Task.Run(() => OpenPmsDentalBusiness.Api.ImagesArea.PracticeFiles.GetNames(OpenPmsDentalBusiness.Api.ImagesArea.PracticeFolder.Forms)
+					??FileAtoZ.GetFilesInDirectory(FileAtoZ.CombinePaths(ImageStore.GetPreferredAtoZpath(),"Forms")).Select(x => Path.GetFileName(x)).ToList());
+				foreach(string name in listNames.Where(x => Documents.IsAcceptableFileName(x))) {
+					contextMenuForms.Add(name,menuForms_Click);
+				}
+			}
+			catch(Exception ex) {//the menu stays empty, as when the folder can't be opened
+				Logger.WriteException(ex,"READS-FILES");
+			}
 		}
 
 		private void menuForms_Click(object sender,System.EventArgs e) {

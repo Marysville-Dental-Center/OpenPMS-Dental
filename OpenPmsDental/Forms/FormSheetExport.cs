@@ -60,9 +60,11 @@ namespace OpenPmsDental {
 			List<SheetFieldDef> listFieldDefImages=sheetDef.SheetFieldDefs.FindAll(x => x.FieldType==SheetFieldType.Image && x.FieldName!="Patient Info.gif");
 			if(!listFieldDefImages.IsNullOrEmpty()) {//Alert them of any images they need to copy if there are any.
 				string sheetImagesPath="";
-				ODException.SwallowAnyException(() => {
-					sheetImagesPath=SheetUtil.GetImagePath();
-				});
+				if(!OpenPmsDentalBusiness.Api.ImagesArea.PracticeFiles.IsServed(OpenPmsDentalBusiness.Api.ImagesArea.PracticeFolder.SheetImages)) {//else the names alone
+					ODException.SwallowAnyException(() => {
+						sheetImagesPath=SheetUtil.GetImagePath();
+					});
+				}
 				StringBuilder stringBuilder=new StringBuilder();
 				stringBuilder.AppendLine(Lan.g(this,"The following images will need to be manually imported with the same file name when importing this "
 					+"sheet to a new environment."));

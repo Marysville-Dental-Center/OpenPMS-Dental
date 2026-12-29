@@ -9,6 +9,8 @@ using System.Text;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
 using CodeBase;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.ImagesArea;
 
 namespace OpenPmsDental {
 	public partial class FormSheetFieldImage:FormODBase {
@@ -19,6 +21,8 @@ namespace OpenPmsDental {
 		///<summary>Ignored. Available for mobile but all fields are relevant</summary>
 		public bool IsEditMobile;
 		public bool IsReadOnly;
+		///<summary>The OpenPMS API serves the pictures: the folder isn't opened.</summary>
+		private bool _isServed;
 
 		public FormSheetFieldImage() {
 			InitializeComponent();
@@ -42,6 +46,20 @@ namespace OpenPmsDental {
 		}
 
 		private void FillCombo(){
+			List<string> listNames;
+			try {
+				listNames=PracticeFiles.GetNames(PracticeFolder.SheetImages);
+			}
+			catch(ApiException ex) {
+				MessageBox.Show(this,ex.Message);
+				return;
+			}
+			_isServed=listNames!=null;
+			if(_isServed) {
+				comboFieldName.Items.Clear();
+				comboFieldName.Items.AddRange(listNames.ToArray());
+				return;
+			}
 			if(PrefC.AtoZfolderUsed!=DataStorageType.InDatabase) {
 				comboFieldName.Items.Clear();
 				string[] files=null;
@@ -84,7 +102,20 @@ namespace OpenPmsDental {
 			}
 			string fileNameStored=TextFit.FileName(Path.GetFileName(importFilePath));//as the field can name it (TEXT-LENGTHS)
 			string newName=importFilePath;
-			if(PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ) {
+			if(_isServed) {
+				try {
+					if(!PracticeFilesL.TryUpload(PracticeFolder.SheetImages,fileNameStored,importFilePath)) {
+						MsgBox.Show(this,"A file of that name already exists in SheetImages.  Please rename the file before importing.");
+						return;
+					}
+				}
+				catch(ApiException ex) {
+					MessageBox.Show(this,ex.Message);
+					return;
+				}
+				newName=fileNameStored;
+			}
+			else if(PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ) {
 				newName=ODFileUtils.CombinePaths(SheetUtil.GetImagePath(),fileNameStored);
 				if(File.Exists(newName)) {
 					MsgBox.Show(this,"A file of that name already exists in SheetImages.  Please rename the file before importing.");
@@ -133,8 +164,12 @@ namespace OpenPmsDental {
 			if(comboFieldName.Text=="") {
 				return;
 			}
-			textFullPath.Text=StoredFiles.TryGetSheetImagePath(comboFieldName.Text)??"";
-			if(PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ && File.Exists(textFullPath.Text)){
+			textFullPath.Text=_isServed ? comboFieldName.Text : StoredFiles.TryGetSheetImagePath(comboFieldName.Text)??"";
+			if(_isServed && comboFieldName.Text!=SheetPictures.PatientInfo) {
+				//While a name is typed only one of the list is asked for; Save asks for any other (GetServedImage).
+				pictureBox.Image=comboFieldName.Items.Contains(comboFieldName.Text) || comboFieldName.Text==SheetFieldDefCur.FieldName ? GetServedImage(out _) : null;
+			}
+			else if(PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ && File.Exists(textFullPath.Text)){
 				GC.Collect();
 				try {
 					pictureBox.Image=PictureFile.OpenAnyImage(textFullPath.Text);
@@ -182,6 +217,19 @@ namespace OpenPmsDental {
 			else {
 				textWidth2.Text=pictureBox.Image.Width.ToString();
 				textHeight2.Text=pictureBox.Image.Height.ToString();
+			}
+		}
+
+		///<summary>Null when it isn't there or is no picture. isRefused: a message said why already.</summary>
+		private Image GetServedImage(out bool isRefused) {
+			isRefused=false;
+			try {
+				return PracticeFiles.Get(PracticeFolder.SheetImages,comboFieldName.Text)?.OpenImage();
+			}
+			catch(ApiException ex) {
+				MessageBox.Show(this,ex.Message);
+				isRefused=true;
+				return null;
 			}
 		}
 
@@ -280,6 +328,15 @@ namespace OpenPmsDental {
 			if(pictureBox.Image==null) {
 				if(comboFieldName.Text=="Patient Info.gif") {
 					pictureBox.Image=OpenPmsDentalBusiness.Properties.Resources.Patient_Info;
+				}
+				else if(_isServed) {
+					pictureBox.Image=GetServedImage(out bool isRefused);
+					if(pictureBox.Image==null) {
+						if(!isRefused) {
+							MsgBox.Show(this,"Image file does not exist, or it is not a picture.");
+						}
+						return;
+					}
 				}
 				else if(PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ) {
 					GC.Collect();
