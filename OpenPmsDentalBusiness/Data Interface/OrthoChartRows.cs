@@ -32,6 +32,12 @@ namespace OpenPmsDentalBusiness {
 			return listOrthoChartRows;
 		}
 
+		///<summary>The rows as the Ortho Chart shows them: by date and time, and those of one moment by their number, so that they keep their places.</summary>
+		public static List<OrthoChartRow> GetInOrder(List<OrthoChartRow> listOrthoChartRows) {
+			Meth.NoCheckMiddleTierRole();
+			return listOrthoChartRows.OrderBy(x => x.DateTimeService).ThenBy(x => x.OrthoChartRowNum).ToList();
+		}
+
 		public static List<OrthoChartRow> GetPatientData(long patNum){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<OrthoChartRow>>(MethodBase.GetCurrentMethod(),patNum);

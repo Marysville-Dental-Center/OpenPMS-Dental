@@ -132,7 +132,7 @@ namespace OpenPmsDental {
 					}
 				}
 			}
-			_listOrthoChartRows=_listOrthoChartRows.OrderBy(x=>x.DateTimeService).ToList();
+			_listOrthoChartRows=OrthoChartRows.GetInOrder(_listOrthoChartRows);
 			_listOrthoChartRowsLoaded=OrthoSaves.CopyRows(_listOrthoChartRows);
 			FillDateRange();
 			if(_indexInitialTab!=tabControl.SelectedIndex) {
@@ -281,7 +281,7 @@ namespace OpenPmsDental {
 				//They already saved their changes, so we can refresh immediately.
 				//Refresh this form with the changed data from the other user
 				_listOrthoChartRows=OrthoChartRows.GetAllForPatient(_patient.PatNum);
-				_listOrthoChartRows=_listOrthoChartRows.OrderBy(x=>x.DateTimeService).ToList();
+				_listOrthoChartRows=OrthoChartRows.GetInOrder(_listOrthoChartRows);
 				_listOrthoChartRowsLoaded=OrthoSaves.CopyRows(_listOrthoChartRows);
 				LogRefreshOrthoChartRowsInMemory();
 				FillGrid();
@@ -311,7 +311,7 @@ namespace OpenPmsDental {
 			}
 			//Remember that the above changes can happen up to 4 seconds after the other user took control
 			_listOrthoChartRows=OrthoChartRows.GetAllForPatient(_patient.PatNum);
-			_listOrthoChartRows=_listOrthoChartRows.OrderBy(x=>x.DateTimeService).ToList();
+			_listOrthoChartRows=OrthoChartRows.GetInOrder(_listOrthoChartRows);
 			_listOrthoChartRowsLoaded=OrthoSaves.CopyRows(_listOrthoChartRows);
 			LogRefreshOrthoChartRowsInMemory();
 			FillGrid();//This will show us true db state, including deleting any empty row.
@@ -409,7 +409,7 @@ namespace OpenPmsDental {
 			System.Threading.Thread.Sleep(5500);
 			//We already sent the message, so if we allow cancel, we would still need to wait to refresh.
 			_listOrthoChartRows=OrthoChartRows.GetAllForPatient(_patient.PatNum);
-			_listOrthoChartRows=_listOrthoChartRows.OrderBy(x=>x.DateTimeService).ToList();
+			_listOrthoChartRows=OrthoChartRows.GetInOrder(_listOrthoChartRows);
 			_listOrthoChartRowsLoaded=OrthoSaves.CopyRows(_listOrthoChartRows);
 			LogRefreshOrthoChartRowsInMemory();
 			FillGrid();
@@ -1077,7 +1077,7 @@ namespace OpenPmsDental {
 				OrthoChartRows.Insert(orthoChartRow);
 			}
 			_listOrthoChartRows.Add(orthoChartRow);
-			_listOrthoChartRows=_listOrthoChartRows.OrderBy(x => x.DateTimeService).ToList();
+			_listOrthoChartRows=OrthoChartRows.GetInOrder(_listOrthoChartRows);
 			OrthoChartLogs.Log($"butAdd_click() New OrthoChartRow was added to the in memory list with OrthoChartNum: {orthoChartRow.OrthoChartRowNum}",Environment.MachineName,_patient.PatNum,_userodCurUser.UserNum);
 			_hasChanged=true;
 			//Reset date range to show new row.

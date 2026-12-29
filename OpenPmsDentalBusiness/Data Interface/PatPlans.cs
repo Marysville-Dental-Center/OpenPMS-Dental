@@ -541,7 +541,7 @@ namespace OpenPmsDentalBusiness{
 					IF(insplan.OrthoAutoProcCodeNumOverride = 0, 
 						"+orthoDefaultAutoCodeNum+@",
 						insplan.OrthoAutoProcCodeNumOverride) AS AutoCodeNum,
-					banding.DateBanding,
+					banding.ProcDate AS DateBanding,
 					banding.ProvNum,
 					banding.ClinicNum,
 					patplan.PatPlanNum,
@@ -568,19 +568,20 @@ namespace OpenPmsDentalBusiness{
 					GROUP BY claim.PatNum, claim.InsSubNum
 				)patclaims ON patclaims.PatNum = patplan.PatNum 
 					AND patclaims.InsSubNum = patplan.InsSubNum
-				LEFT JOIN (
-					SELECT procedurelog.PatNum, MIN(procedurelog.ProcDate) AS DateBanding, procedurelog.ProvNum, procedurelog.ClinicNum
-					FROM procedurelog ";
+				LEFT JOIN procedurelog banding ON banding.ProcNum=(
+					SELECT placement.ProcNum
+					FROM procedurelog placement ";
 			if(listOrthoBandingCodeNums.Count==0) {//The first rendition of ortho auto codes looked for hard coded D codes.
-				command+=@"INNER JOIN procedurecode ON procedurecode.CodeNum = procedurelog.CodeNum
+				command+=@"INNER JOIN procedurecode ON procedurecode.CodeNum = placement.CodeNum
 					AND(procedurecode.ProcCode LIKE 'D8080%' OR procedurecode.ProcCode LIKE 'D8090%') ";
 			}
-			command+=@"WHERE procedurelog.ProcStatus = "+POut.Int((int)ProcStat.C)+" ";
+			command+=@"WHERE placement.PatNum = patplan.PatNum
+					AND placement.ProcStatus = "+POut.Int((int)ProcStat.C)+" ";
 			if(listOrthoBandingCodeNums.Count>0) {
-				command+=@"AND procedurelog.CodeNum IN ( "+String.Join(",",listOrthoBandingCodeNums)+@") ";
+				command+=@"AND placement.CodeNum IN ( "+String.Join(",",listOrthoBandingCodeNums)+@") ";
 			}
-			command+=@"	GROUP BY procedurelog.PatNum
-				)banding ON banding.PatNum = patplan.PatNum
+			//The date, the provider and the clinic of one procedure (docs/port-notes/READS-ORTHO.md, OB1), found by the patient's own procedures.
+			command+=@"ORDER BY placement.ProcDate,placement.ProcNum LIMIT 1)
 				WHERE (patplan.OrthoAutoNextClaimDate > "+POut.Date(new DateTime(1880,1,1))+" AND patplan.OrthoAutoNextClaimDate <= " + DbHelper.Curdate()+@")
 				AND patplan.Ordinal IN (1,2)
 				ORDER BY patient.LName,patient.FName,patient.PatNum ";

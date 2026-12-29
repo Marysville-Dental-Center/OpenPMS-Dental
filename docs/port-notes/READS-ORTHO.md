@@ -134,10 +134,10 @@ Every column of FOA has its field, and so has what a claim is made from. Differe
 
 | | Fault | Place |
 |---|---|---|
-| OB1 | The list of automatic ortho claims takes the date of the first banding, but the provider and the clinic of any completed banding procedure: the question groups by patient without saying which row's provider is meant. After a second banding by another provider or in another clinic, the claim can be made for the wrong one, and the row can be missing with a clinic chosen | PP `GetOutstandingOrtho`, the part `banding` |
-| OB2 | Two rows of the Ortho Chart with the same date and time change places | FOC, `OrderBy(x => x.DateTimeService)` |
+| OB1 | The list of automatic ortho claims takes the date of the first banding, but the provider and the clinic of any completed banding procedure: the question groups by patient without saying which row's provider is meant. After a second banding by another provider or in another clinic, the claim can be made for the wrong one, and the row can be missing with a clinic chosen. **Fixed:** all three of the first completed one, by date and `ProcNum` | PP `GetOutstandingOrtho`, the part `banding` |
+| OB2 | Two rows of the Ortho Chart with the same date and time change places. **Fixed:** then by `OrthoChartRowNum` | FOC, `OrderBy(x => x.DateTimeService)` |
 
-Both are fixed with the move, or before it, each with a test that fails without the correction.
+Both are fixed in the reads from the database: `OrthoAutoClaimListDbTests`.
 
 # Part 7. Not read
 
