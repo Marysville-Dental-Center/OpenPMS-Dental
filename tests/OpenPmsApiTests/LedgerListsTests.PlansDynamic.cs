@@ -57,7 +57,7 @@ namespace OpenPmsApi.Tests {
 			jsonObject["Production"]=ScreenPractice.ToArray(dynamicPaymentPlanModuleData.ListPayPlanProductionEntries.Select(x => ScreenPractice.ToNode(new PayPlanProduction { PayPlanLinkNum=x.LinkedCredit.PayPlanLinkNum,
 				LinkType=x.LinkType.ToString(),FKey=x.PriKey,PatNum=x.PatNum,DateCredit=ToDay(x.CreditDate),DateProduction=ToDay(x.ProductionDate),ProvNum=x.ProvNum,ClinicNum=x.ClinicNum,
 				CodeNum=(x.ProductionTag as Procedure)?.CodeNum,ToothNum=(x.ProductionTag as Procedure)?.ToothNum??"",AdjType=(x.ProductionTag as Adjustment)?.AdjType,Amount=x.AmountOriginal,
-				AmountOverride=x.AmountOverride==0 ? null : x.AmountOverride })));
+				AmountOverride=x.AmountOverride==0 ? (decimal?)null : x.AmountOverride })));
 			jsonObject["Projected"]=ScreenPractice.ToArray(GetToCome(dynamicPaymentPlanModuleData).Select(x => ScreenPractice.ToNode(new ApiPayPlanCharge { PayPlanNum=payPlan.PayPlanNum,ChargeType="Debit",
 				ChargeDate=ToDay(x.ChargeDate),Principal=(decimal)x.Principal,Interest=(decimal)x.Interest,ProvNum=x.ProvNum,ClinicNum=x.ClinicNum,FKey=x.FKey,LinkType=x.LinkType.ToString() })));
 		}

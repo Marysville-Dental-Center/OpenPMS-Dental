@@ -61,7 +61,7 @@ namespace OpenPmsApi.Tests {
 				Procedure procedure=new Procedure { PatNum=PatientCur.PatNum,ProcStatus=procStat,CodeNum=ProcedureCodes.GetProcCode(CODE).CodeNum,ProcDate=DateTime.Today.AddDays(days),ProvNum=_provNum,ProcFee=fee,UnitQty=1,
 					ToothNum="4" };
 				procedure.ProcNum=Crud.ProcedureCrud.Insert(procedure);
-				Add(procedure.ProcNum,x => Crud.ProcedureCrud.Delete(x));
+				Add(procedure.ProcNum,x => Db.NonQ("DELETE FROM procedurelog WHERE ProcNum="+POut.Long(x)));
 				return Procedures.GetOneProc(procedure.ProcNum,false);
 			}
 
@@ -141,7 +141,7 @@ namespace OpenPmsApi.Tests {
 
 		private static AccountCharge ToCharge(AccountEntry accountEntry,decimal? left) {
 			AccountCharge accountCharge=new AccountCharge { Type=accountEntry.TagTypeName,Date=ToDay(accountEntry.Date),PatNum=accountEntry.PatNum,ProvNum=accountEntry.ProvNum,AmountOriginal=accountEntry.AmountOriginal,
-				AmountAvailable=accountEntry.AmountAvailable,LeftAttached=accountEntry.AmountEnd,Left=left,ProcNum=accountEntry.ProcNum>0 ? accountEntry.ProcNum : null,AdjNum=accountEntry.AdjNum>0 ? accountEntry.AdjNum : null,
+				AmountAvailable=accountEntry.AmountAvailable,LeftAttached=accountEntry.AmountEnd,Left=left,ProcNum=accountEntry.ProcNum>0 ? accountEntry.ProcNum : (long?)null,AdjNum=accountEntry.AdjNum>0 ? accountEntry.AdjNum : (long?)null,
 				OnPlans=accountEntry.ListPayPlanPrincipalApplieds.Select(x => new AccountChargeOnPlansItem { PayPlanNum=x.PayPlanNum,Principal=x.PrincipalApplied }).ToList(),
 				Splits=accountEntry.SplitCollection.Where(x => x.SplitNum>0).Select(x => new AccountChargeSplit { SplitNum=x.SplitNum,PayNum=x.PayNum,DatePay=ToDay(x.DatePay),ProvNum=x.ProvNum,Amount=(decimal)x.SplitAmt }).ToList() };
 			if(accountEntry.Tag is Procedure procedure) {
@@ -176,7 +176,7 @@ namespace OpenPmsApi.Tests {
 				hasInsOverpay:dictQuery.ContainsKey("InsuranceOverpaid"),hasOffsettingAdjustmets:dictQuery.GetValueOrDefault("Offsetting")!="false");
 			List<AccountEntry> listAccountEntriesAll=Work(false).ListAccountEntries;
 			AccountCharges accountCharges=new AccountCharges { PatNum=patient.PatNum,Scope=dictQuery.GetValueOrDefault("Scope","Family"),IsTransfer=isTransfer,
-				Charges=Work(true).ListAccountEntries.Select(x => ToCharge(x,isTransfer ? null
+				Charges=Work(true).ListAccountEntries.Select(x => ToCharge(x,isTransfer ? (decimal?)null
 					: listAccountEntriesAll.First(y => y.TagTypeName==x.TagTypeName && y.PriKey==x.PriKey && y.PayPlanDebitType==x.PayPlanDebitType).AmountEnd)).ToList(),
 				Patients=new List<AccountPerson> { new AccountPerson { PatNum=patient.PatNum,LName=patient.LName,FName=patient.FName,Guarantor=patient.Guarantor,PriProv=patient.PriProv,PatStatus="Patient",IsInFamily=true } },
 				Covers=new Covers { PatNums=new List<long> { patient.PatNum } } };
