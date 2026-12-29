@@ -811,6 +811,7 @@ namespace OpenPmsDentalBusiness {
 			bool updateCard=false;
 			string newAccount="";
 			DateTime newExpiration=new DateTime();
+			bool hasResult=false;
 			int status=2;//0=Success,1=TransactionNotCompleted,2=Other
 			string descript="";
 			strBuilderResultFile.AppendLine("PatNum: "+chargeData.RecurringCharge.PatNum+" Name: "+chargeData.PatName);
@@ -822,6 +823,7 @@ namespace OpenPmsDentalBusiness {
 							strBuilderResultText.AppendLine(CardNumberMask.MaskLine(line));
 						}
 						if(line.StartsWith("RESULT=")) {
+							hasResult=line.Length>"RESULT=".Length;
 							if(line=="RESULT=SUCCESS") {
 								status=0;//Success
 							}
@@ -856,6 +858,9 @@ namespace OpenPmsDentalBusiness {
 					}
 					strBuilderResultFile.AppendLine(strBuilderResultText.ToString());
 					strBuilderResultFile.AppendLine();
+					if(!hasResult) {//Neither a yes nor a no: not a decline, and no $0 payment.
+						throw new ODException(Lans.g(_lanThis,"X-Charge gave no result."));
+					}
 					if(status==0) {//Success
 						chargeData.RecurringCharge.ChargeStatus=RecurringChargeStatus.ChargeSuccessful;
 						Success++;
@@ -870,7 +875,8 @@ namespace OpenPmsDentalBusiness {
 				}
 			}
 			catch(Exception ex) {
-				MarkFailed(chargeData,Lans.g(_lanThis,"XCharge error:")+" "+ex.Message,LogLevel.Information);
+				//No file, or one that can't be read: X-Charge ran, and nobody knows whether it charged the card.
+				MarkFailed(chargeData,Lans.g(_lanThis,"XCharge error:")+" "+ex.Message+" "+Lans.g(_lanThis,"Check the card processor's records before charging this card again."),LogLevel.Information);
 				return false;
 			}
 			//If the decline minimizer updated the card, returned a value in the ACCOUNT field, and returned a valid exp date.  Update our record.

@@ -455,9 +455,9 @@ namespace BPAYTests {
 
 		#region Recurring charges
 		///<summary>What the program's own run of recurring charges makes of one card. The program refuses to run it outside the tests.</summary>
-		private static RecurringCharge RunRecurring(CreditCard creditCard) {
+		private static RecurringCharge RunRecurring(CreditCard creditCard,bool isManual=false) {
 			Assert.IsTrue(IsDue(creditCard));
-			RecurringChargerator recurringChargerator=new RecurringChargerator(new NoLog(),false) { IsForTest=true };
+			RecurringChargerator recurringChargerator=new RecurringChargerator(new NoLog(),isManual) { IsForTest=true };
 			List<RecurringChargeData> listRecurringChargeDatas=recurringChargerator.FillCharges(new List<Clinic>()).Where(x => x.RecurringCharge.CreditCardNum==creditCard.CreditCardNum).ToList();
 			Assert.AreEqual(1,listRecurringChargeDatas.Count);
 			recurringChargerator.SendCharges(listRecurringChargeDatas,false);
@@ -501,11 +501,26 @@ namespace BPAYTests {
 			}
 		}
 
-		private static RecurringCharge AssertRecurringInDoubt(string name,CreditCard creditCard) {
-			RecurringCharge recurringCharge=RunRecurring(creditCard);
+		private static RecurringCharge AssertRecurringInDoubt(string name,CreditCard creditCard,bool isManual=false) {
+			RecurringCharge recurringCharge=RunRecurring(creditCard,isManual);
 			Assert.AreEqual(RecurringChargeStatus.ChargeFailed,recurringCharge.ChargeStatus,name+": "+recurringCharge.ErrorMsg);
 			Assert.AreEqual(0,Amounts(creditCard.PatNum).Count,name+": no payment of $0.00, which would say that the card was not charged.");
 			return recurringCharge;
+		}
+
+		///<summary>X-Charge's own program on the computer: no result file, and one that doesn't say what became of the charge. The second was a decline with a payment of $0.00.</summary>
+		[TestMethod]
+		public void ARecurringCharge_WithoutAResultOfXCharge_IsNoDecline() {
+			foreach(string[] arrayLines in new[] { new string[0],new[] { "TYPE=Purchase","XCTRANSACTIONID=123" },new[] { "RESULT=" } }) {
+				SetUpXCharge(arrayLines);
+				string name="X-Charge: "+string.Join("|",arrayLines);
+				StringAssert.Contains(AssertRecurringInDoubt(name,CreateRecurringCard(CreditCardSource.XServer,xChargeToken:"XAW"+arrayLines.Length+string.Concat(arrayLines).Length),isManual:true).ErrorMsg,
+					"Check the card processor's records before charging this card again.",name);
+			}
+			SetUpXCharge("RESULT=DECLINED","DESCRIPTION=DECLINED");
+			CreditCard creditCard=CreateRecurringCard(CreditCardSource.XServer,xChargeToken:"XAWno");
+			Assert.AreEqual(RecurringChargeStatus.ChargeDeclined,RunRecurring(creditCard,isManual:true).ChargeStatus);
+			CollectionAssert.AreEqual(new List<double> { 0 },Amounts(creditCard.PatNum));
 		}
 
 		[TestMethod]

@@ -485,3 +485,17 @@ Tests: `tests/BPAYTests/GiveBackTests`: `PaySimple_SaysThatTheWholePaymentGoesBa
 While the ledger is saved through the OpenPMS API, the card is stored with the transaction's result: the API sets these.
 
 Tests: `tests/BPAYTests/GiveBackTests`: `PaySimple_ASaleOnASavedCard_ShowsItsDigits_AndKeepsIt` and `PaySimple_ANewNumberOnASavedCard_IsOfTheClinicThatChargedIt` (a card and a bank account each).
+
+## Afterwards: "not found" is not "not charged"
+
+2026-12-29. No schema change, no layout change. The program's own run of recurring charges (which only the tests can start) was read for a charge without an answer that is taken for a "no":
+
+| Processor | An answer that is lost | Result |
+|---|---|---|
+| PaySimple, PayConnect | looked up by our number; not in the list, or the list can't be read | not known, no payment of $0 (as it was) |
+| Global Payments V1, X-Web | not looked up | not known (as it was) |
+| Global Payments V2 | not looked up; the charge is marked, and the card isn't charged again until a person has confirmed it | not known (as it was) |
+| X-Charge's program | no result file | failed, no payment; the message now says to check first |
+| X-Charge's program | a file without a result | **was a decline with a payment of $0; corrected:** not known, no payment |
+
+Test: `tests/BPAYTests/CardAnswerTests`: `ARecurringCharge_WithoutAResultOfXCharge_IsNoDecline`.
