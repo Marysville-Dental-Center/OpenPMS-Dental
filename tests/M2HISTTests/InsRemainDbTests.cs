@@ -53,6 +53,27 @@ namespace M2HISTTests {
 			Assert.AreEqual("|||||||",GetBox(patient,"Sec"));
 		}
 
+		///<summary>A number of services by service year on a plan without a renewal month: its year begins in January, as in the estimates. The window broke off.</summary>
+		[TestMethod]
+		public void ServiceYearOfAPlanWithoutARenewalMonth_BeginsInJanuary() {
+			Patient patient=NewPatient();
+			InsuranceInfo insuranceInfo=InsuranceT.AddInsurance(patient,"Remaining service year");
+			ProcedureCodeT.CreateProcCode(CODE);
+			Procedure procedure=ProcedureT.CreateProcedure(patient,CODE,ProcStat.C,"",100,procDate:DateTime.Today);
+			ClaimProcT.CreateClaimProc(patient.PatNum,procedure.ProcNum,insuranceInfo.PriInsPlan.PlanNum,insuranceInfo.PriInsSub.InsSubNum);
+			CovCat covCat=CovCats.GetForEbenCat(EbenefitCategory.General);
+			Benefits.Insert(new Benefit { PlanNum=insuranceInfo.PriInsPlan.PlanNum,CovCatNum=covCat.CovCatNum,BenefitType=InsBenefitType.Limitations,Percent=-1,MonetaryAmt=-1,
+				TimePeriod=BenefitTimePeriod.ServiceYear,QuantityQualifier=BenefitQuantity.NumberOfServices,Quantity=2,CoverageLevel=BenefitCoverageLevel.Individual });
+			Assert.AreEqual(0,InsPlans.RefreshOne(insuranceInfo.PriInsPlan.PlanNum).MonthRenew);
+			string rows=OnWindow(patient,(formInsRemain,flags) => {
+				typeof(FormInsRemain).GetMethod("SetGridCols",flags)!.Invoke(formInsRemain,null);
+				typeof(FormInsRemain).GetMethod("FillGrid",flags)!.Invoke(formInsRemain,null);
+				OpenPmsDental.UI.GridOD gridOD=(OpenPmsDental.UI.GridOD)typeof(FormInsRemain).GetField("gridRemainTimeUnits",flags)!.GetValue(formInsRemain)!;
+				return string.Join(";",gridOD.ListGridRows.Select(x => x.Cells[2].Text+"|"+x.Cells[3].Text));
+			});
+			Assert.AreEqual(covCat.Description+"|2",rows);
+		}
+
 		private static void AddCoverage(Patient patient,Procedure procedure,long planNum,long insSubNum,double annualMax,double paid,double expected,double deductibleApplied) {
 			BenefitT.CreateAnnualMax(planNum,annualMax);
 			BenefitT.CreateAnnualMaxFamily(planNum,2500);
@@ -68,16 +89,21 @@ namespace M2HISTTests {
 
 		///<summary>The family's maximum and deductible, then the patient's maximum, deductible, deductible left, used, pending and remaining, as the window writes them.</summary>
 		private static string GetBox(Patient patient,string coverage) {
+			return OnWindow(patient,(formInsRemain,flags) => {
+				typeof(FormInsRemain).GetMethod("FillSummary",flags)!.Invoke(formInsRemain,null);
+				string[] arrayNames=new[] { "textFam"+coverage+"Max","textFam"+coverage+"Ded" }.Concat(new[] { "Max","Ded","DedRem","Used","Pend","Rem" }.Select(x => "text"+coverage+x)).ToArray();
+				return string.Join("|",arrayNames.Select(x => ((System.Windows.Forms.TextBox)typeof(FormInsRemain).GetField(x,flags)!.GetValue(formInsRemain)!).Text));
+			});
+		}
+
+		private static string OnWindow(Patient patient,Func<FormInsRemain,BindingFlags,string> funcRead) {
 			string text="";
 			ExceptionDispatchInfo? exceptionDispatchInfo=null;
 			Thread thread=new Thread(() => {
 				try {
 					M2HistDb.Begin();//the connection is the thread's own
 					using FormInsRemain formInsRemain=new FormInsRemain(patient.PatNum);
-					const BindingFlags FLAGS=BindingFlags.Instance|BindingFlags.NonPublic;
-					typeof(FormInsRemain).GetMethod("FillSummary",FLAGS)!.Invoke(formInsRemain,null);
-					string[] arrayNames=new[] { "textFam"+coverage+"Max","textFam"+coverage+"Ded" }.Concat(new[] { "Max","Ded","DedRem","Used","Pend","Rem" }.Select(x => "text"+coverage+x)).ToArray();
-					text=string.Join("|",arrayNames.Select(x => ((System.Windows.Forms.TextBox)typeof(FormInsRemain).GetField(x,FLAGS)!.GetValue(formInsRemain)!).Text));
+					text=funcRead(formInsRemain,BindingFlags.Instance|BindingFlags.NonPublic);
 				}
 				catch(Exception ex) {
 					exceptionDispatchInfo=ExceptionDispatchInfo.Capture(ex);

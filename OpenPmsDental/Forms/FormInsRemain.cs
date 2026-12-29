@@ -96,12 +96,8 @@ namespace OpenPmsDental {
 				}
 				else { //if not calendar year, then it must be service year
 					int monthRenew=InsPlans.RefreshOne(listBenefits[i].PlanNum).MonthRenew; //monthrenew only stores the month as an int.
-					if(DateTime.Today.Month >= monthRenew) {//if the the current date is past the renewal month, use the current year
-						listProcedures=listProceduresCompleted.FindAll(x => x.ProcDate>=new DateTime(DateTime.Today.Year,monthRenew,1));
-					}
-					else { //otherwise use the previous year
-						listProcedures=listProceduresCompleted.FindAll(x => x.ProcDate>=new DateTime(DateTime.Today.Year-1,monthRenew,1));
-					}
+					DateTime dateRenew=BenefitLogic.ComputeRenewDate(DateTime.Today,monthRenew);//a plan without a renewal month (0) begins its year in January
+					listProcedures=listProceduresCompleted.FindAll(x => x.ProcDate>=dateRenew);
 				}
 				Dictionary<long,List<ClaimProc>> dictionaryListClaimProcsPerSub;
 				if(listBenefits[i].PatPlanNum!=0) {

@@ -1535,7 +1535,13 @@ namespace OpenPmsDentalBusiness {
 						AutoCode autoCode=new AutoCode();
 						autoCode.AutoCodeNum=PIn.Long(table.Rows[i]["AutoCodeNum"].ToString());
 						autoCode.Description="UNKNOWN";
-						Crud.AutoCodeCrud.Insert(autoCode,true);
+						if(autoCode.AutoCodeNum==0) {//the new auto code gets a number of its own; its items without one get it too, or each Fix would make another
+							autoCode.AutoCodeNum=Crud.AutoCodeCrud.Insert(autoCode);
+							Db.NonQ("UPDATE autocodeitem SET AutoCodeNum="+POut.Long(autoCode.AutoCodeNum)+" WHERE AutoCodeNum=0");
+						}
+						else {
+							Crud.AutoCodeCrud.Insert(autoCode,true);
+						}
 						DbmLog dbmLog=new DbmLog();
 						dbmLog.UserNum=Security.CurUser.UserNum;
 						dbmLog.FKey=autoCode.AutoCodeNum;
@@ -4590,8 +4596,9 @@ namespace OpenPmsDentalBusiness {
 					FROM eclipboardsheetdef 
 					LEFT JOIN sheetdef 
 						ON sheetdef.SheetDefNum=eclipboardsheetdef.SheetDefNum 
-					WHERE sheetdef.SheetDefNum IS NULL
-					OR sheetdef.HasMobileLayout=0;";
+					WHERE eclipboardsheetdef.EFormDefNum=0
+					AND (sheetdef.SheetDefNum IS NULL
+					OR sheetdef.HasMobileLayout=0);";//a rule for an eForm has no sheet, and is not orphaned
 			List<long> listSheetNums=Db.GetListLong(command);
 			string log="";
 			switch(dbmMode) {
@@ -7676,8 +7683,8 @@ namespace OpenPmsDentalBusiness {
 						log+=", "+Lans.g("FormDatabaseMaintenance","including")+":\r\n";
 						for(int i = 0;i<table.Rows.Count;i++) {
 							log+="   "+Lans.g("FormDatabaseMaintenance","Pay Plan Date")+": "+PIn.DateT(table.Rows[i]["PayPlanDate"].ToString()).ToShortDateString()+"\r\n"
-							+"      "+Lans.g("FormDatabaseMaintenance","Guarantor")+": #"+table.Rows[i]["PatNum"]+" - "+table.Rows[i]["PatFName"]+" "+table.Rows[i]["PatLName"]+"\r\n"
-							+"      "+Lans.g("FormDatabaseMaintenance","For Patient")+": #"+table.Rows[i]["GuarNum"]+" - "+table.Rows[i]["GuarFName"]+" "+table.Rows[i]["GuarLName"]+"\r\n";
+							+"      "+Lans.g("FormDatabaseMaintenance","Guarantor")+": #"+table.Rows[i]["GuarNum"]+" - "+table.Rows[i]["GuarFName"]+" "+table.Rows[i]["GuarLName"]+"\r\n"
+							+"      "+Lans.g("FormDatabaseMaintenance","For Patient")+": #"+table.Rows[i]["PatNum"]+" - "+table.Rows[i]["PatFName"]+" "+table.Rows[i]["PatLName"]+"\r\n";
 						}
 						log+=Lans.g("FormDatabaseMaintenance","   They need to be fixed manually.")+"\r\n";
 					}
@@ -13199,7 +13206,7 @@ HAVING cnt>1";
 							ListProceduresGroupsPayNum=listDataTables[i].Select()
 								.Where(x => PIn.Long(x["SplitNum"].ToString()) > 0 && PIn.Long(x["PatNum"].ToString())==patNum)
 								.GroupBy(x => PIn.Long(x["SplitNum"].ToString()))
-								.Select(x => new ProceduresGroup(x.Key,"Payment","PayNum","ProcDate",x.ToList(),dataTableLabProcs,amountColumn:"Amount"))
+								.Select(x => new ProceduresGroup(x.Key,"Payment","SplitNum","ProcDate",x.ToList(),dataTableLabProcs,amountColumn:"Amount"))
 								.ToList();
 							break;
 						default:
@@ -13311,7 +13318,7 @@ HAVING cnt>1";
 					ProcedureLiteLabsGroup procedureLiteLabsGroup=new ProcedureLiteLabsGroup(procedureLite);
 					List<DataRow> listDataRowsLabProcs=dataTableLabProcs.Select().ToList().FindAll(x => PIn.Long(x["ProcNumLab"].ToString())==procedureLite.ProcNum);
 					for(int j=0;j<listDataRowsLabProcs.Count;j++) {
-						ProcedureLite procedureLiteLab=new ProcedureLite(listDataRowsLabProcs[i],isLab:true);
+						ProcedureLite procedureLiteLab=new ProcedureLite(listDataRowsLabProcs[j],isLab:true);
 						procedureLiteLabsGroup.ListProcedureLitesLabs.Add(procedureLiteLab);
 					}
 					ListProcedureLiteLabsGroups.Add(procedureLiteLabsGroup);

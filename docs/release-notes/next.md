@@ -791,6 +791,10 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - **Database Maintenance, `BenefitsWithExactDuplicatesForInsPlan`:** Fix no longer deletes a benefit that differs from another only in its teeth. Where it was run before, check the plans' limits for single teeth.
 - **Database Maintenance, `ProcedurelogFixInvalidToothranges`:** Fix changes a tooth range only where its text has one reading: "332" becomes 3 and 32, but "112" is no longer made 1 and 12, because 11 and 2 can be meant too, and "189" stays too: 18 and 9, or 1, 8 and 9. It no longer breaks a good range beside a bad one
   ("1-16" became "1-,16"). Ranges with an entry that names no tooth, which no claim is sent with, are counted and listed in the breakdown: choose their teeth in Edit Procedure.
+- **Insurance Remaining** opens again for a plan that has no renewal month and a number of services by service year: its year begins in January, as in the estimates.
+- **Database Maintenance, `EClipboardOrphanedSheetDefRow`:** a check-in rule for an eForm is no longer counted as orphaned, and Fix no longer deletes it. Where Fix was run before, check the eForms at check-in.
+- **Database Maintenance, `AutoCodeItemsWithNoAutoCode`:** Fix gives the items without a number the auto code that it makes for them. Before, each Fix made one more "UNKNOWN" auto code.
+- **Database Maintenance, breakdowns:** `PayPlanChargeProvNum` names the guarantor and the patient of the plan the right way round. The list of procedures that are not complete shows each lab fee under its procedure, once, where it repeated one or broke off, and calls a payment split's number what it is.
 - **Database Maintenance, `FeeDeleteDuplicates`:** with fee schedule groups on, Fix no longer deletes the fee that is to stay and the other clinics' fees.
 - Edit Insurance Plan: "Create new plan if needed" now also gives the patient their own plan when only benefits or substitution codes were changed; the other subscribers' plan stays as it was.
 - Edit Insurance Plan: picking a plan that one other person has no longer changes, or deletes, that person's plan.
