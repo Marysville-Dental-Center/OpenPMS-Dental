@@ -3,6 +3,9 @@
 // both signers asked about and alerted; the Signed column "Unsigned" or the signers' names. No database or window. Synthetic values only.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
+using System.Drawing;
+using System.Linq;
+using System.Reflection;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDentalBusiness;
 
@@ -79,6 +82,19 @@ namespace FB2Tests {
 			Assert.AreEqual("Unsigned",ProcNoteEditing.GetSignedColumnText("","Alex"));
 			Assert.AreEqual("Alex",ProcNoteEditing.GetSignedColumnText("Signed","Alex"));
 			Assert.AreEqual("Alex, Riley",ProcNoteEditing.GetSignedColumnText("Signed: Alex, Riley","Alex"));
+		}
+
+		///<summary>The width is of 96 dpi and the grid scales it, so what it is measured on, which has the screen's resolution, makes no difference.</summary>
+		[TestMethod]
+		public void SignedColumnWidth_IsTheSameOnEveryScreen() {
+			MethodInfo methodInfo=typeof(OpenPmsDental.ControlChart).GetMethod("NoteRow_GetSignedColumnWidth",BindingFlags.Static|BindingFlags.NonPublic,null,new[] { typeof(int),typeof(Bitmap) },null)!;
+			int[] arrayWidths=new[] { 96,120,144,192 }.Select(dpi => {
+				using Bitmap bitmap=new Bitmap(1,1);
+				bitmap.SetResolution(dpi,dpi);
+				return (int)methodInfo.Invoke(null,new object[] { 10,bitmap })!;
+			}).ToArray();
+			Assert.IsTrue(arrayWidths[0]>40,"\"Unsigned\" is measured: "+arrayWidths[0]);
+			Assert.AreEqual(1,arrayWidths.Distinct().Count(),string.Join(", ",arrayWidths));
 		}
 	}
 }

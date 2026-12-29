@@ -265,8 +265,14 @@ namespace OpenPmsDental {
 		///<summary>The Signed column's width (96 dpi, as the chart view sets it): at least what "Unsigned" needs in the grid's font, so the word
 		///the column shows for every note nobody signed is never cut (UI-12). The chart layout sizes the list to its columns (FillDownFitColumns).</summary>
 		private static int NoteRow_GetSignedColumnWidth(int widthSet) {
-			//The grid draws cells with GDI+ (Graphics.DrawString), so measured the same way, plus the cell's margins.
 			using Bitmap bitmap=new Bitmap(1,1);
+			return NoteRow_GetSignedColumnWidth(widthSet,bitmap);
+		}
+
+		///<summary>bitmap: a new one has the screen's resolution, and the grid scales the width to the screen itself.</summary>
+		private static int NoteRow_GetSignedColumnWidth(int widthSet,Bitmap bitmap) {
+			bitmap.SetResolution(96,96);
+			//The grid draws cells with GDI+ (Graphics.DrawString), so measured the same way, plus the cell's margins.
 			using Graphics g=Graphics.FromImage(bitmap);
 			int widthNeeded=(int)Math.Ceiling(g.MeasureString(Lan.g("TableProg","Unsigned"),UiTheme.FontGrid).Width)+6;
 			return Math.Max(widthSet,widthNeeded);

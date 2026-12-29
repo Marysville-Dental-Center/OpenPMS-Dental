@@ -1487,6 +1487,7 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - Chart, progress notes: eForms and questionnaires stand with the sheets, at the end of their day. They stood above everything else of it.
 - Chart, progress notes: a lab case whose laboratory is gone is shown, with "(laboratory not found)", and a Canadian lab fee whose procedure was deleted, with "(procedure not found)". Both were left out without a word.
 - Chart, progress notes: the search finds a clinic by its name.
+- Chart, progress notes: the column "Signed" is as wide as it needs to be on a screen at 125% or 150%. It was scaled twice.
 - Chart, progress notes: the box "Sheets" also hides eForms and questionnaires; and rows of the same moment keep their places at each refresh.
 - Group Note: the signature of a note with one procedure attached twice always shows as valid. The database chose the order that it was checked in, so it could be called invalid.
 - Chart, planned appointments: what a planned appointment became is always looked up for the patient shown. After another patient's notes were read, the row could say that nothing was scheduled.
