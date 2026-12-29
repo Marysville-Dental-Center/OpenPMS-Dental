@@ -141,6 +141,9 @@ INSERT INTO equipment (EquipmentNum,Description,SerialNumber,ModelYear,DatePurch
   (6000001,'Autoclave','TRIAL-SN-1','20',@day - INTERVAL 900 DAY,4200,2600,'Harbor Clinic, sterilization',@day - INTERVAL 900 DAY,'',''),
   (6000002,'Compressor','TRIAL-SN-2','18',@day - INTERVAL 1500 DAY,3100,900,'Hillside Clinic, utility room',@day - INTERVAL 1500 DAY,'','');
 
+/* A new database hides these three in the Reports menu, and a report that is hidden cannot be run, so neither way could be compared. */
+UPDATE displayreport SET IsHidden=0 WHERE InternalName IN ('ODProviderPayrollSummary','ODProviderPayrollDetailed','ODNetProdDetailDaily');
+
 /* Every outside connection off. New-TrialStart.ps1 checks it at the end, of all rows, and writes no dump otherwise. */
 UPDATE program SET Enabled=0;
 UPDATE clearinghouse SET LoginID='',Password='',IsClaimExportAllowed=0,IsEraDownloadAllowed=0,IsAttachmentSendAllowed=0,EnableXConnect=0;
