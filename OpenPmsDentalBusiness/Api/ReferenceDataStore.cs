@@ -99,7 +99,7 @@ namespace OpenPmsDentalBusiness.Api {
 		public static readonly IReadOnlyCollection<string> Kept=new HashSet<string>(StringComparer.Ordinal) {
 			"AccountingAutoPays","Accounts","AlertCategories","AlertCategoryLinks","AppointmentRules","AppointmentTypes","ApptFieldDefs","ApptViewItems","ApptViews","AutoCodeConds","AutoCodeItems",
 			"AutoCodes","AutoNoteControls","AutoNotes","AutomationConditions","Automations","CanadianNetworks","Carriers","ChartViews","ClaimFormItems","ClaimForms","Clearinghouses","ClinicPrefs",
-			"Clinics","CodeGroups","Computers","CovCats","CovSpans","Defs","DictCustoms","DiseaseDefs","DisplayFields","DisplayReports","DrugManufacturers","DrugUnits","EFormDefs","EFormFieldDefs",
+			"Clinics","CodeGroups","Computers","Counties","CovCats","CovSpans","Defs","DictCustoms","DiseaseDefs","DisplayFields","DisplayReports","DrugManufacturers","DrugUnits","EFormDefs","EFormFieldDefs",
 			"EFormImportRules","Ebills","ElectIDs","EmailTemplates","FeeScheds","FieldDefLinks","ForkSettings","HL7DefFields","HL7DefMessages","HL7DefSegments","HL7Defs","ICD9s","ImagingDevices",
 			"InsFilingCodeSubtypes","InsFilingCodes","LanguageForeigns","LanguagePats","Lans","LetterMergeFields","LetterMerges","Letters","Medications","MountDefs","Operatories",
 			"OrthoChartTabLinks","OrthoChartTabs","OrthoHardwareSpecs","OrthoRxs","PatFieldDefs","PatFieldPickItems","PayPeriods","Pharmacies","Prefs","Printers","ProcApptColors","ProcButtonItems",
