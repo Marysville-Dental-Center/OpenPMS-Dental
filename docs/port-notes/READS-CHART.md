@@ -367,10 +367,10 @@ The Chart's own answer is the same in both.
 | | Difference | Verdict |
 |---|---|---|
 | E1 | `getChartPatientInfo` answers words, thirteen fields | *CLOSE (program)*: not used |
-| E2 | The order among equal rows changes from one refresh to the next | *CLOSE (API)* and *(program)*: the key last |
-| E3 | eForms and questionnaires are not hidden by the box "Sheets" once everything is loaded | *CLOSE (program)*: `DoesGridProgRowPassFilter` gets the two kinds |
+| E2 | The order among equal rows changes from one refresh to the next | *CLOSE (API)* and *(program)*: the key last. The program does it: `CompareChartRows` ends with the kind and its key |
+| E3 | eForms and questionnaires are not hidden by the box "Sheets" once everything is loaded | *CLOSE (program)*: `DoesGridProgRowPassFilter` has the two kinds |
 | E4 | Reading writes: the places of planned appointments, a coverage's repair, the image folder's name | *CLOSE (API)*: no reading writes |
-| E5 | The static table shared by the notes and the planned appointments | *CLOSE (program)*: ends |
+| E5 | The static table shared by the notes and the planned appointments | *CLOSE (program)*: ended. The next patient's planned appointments could show the notes of the patient before |
 | E6 | `FormPerio` gets a list of procedures from the Chart and never uses it | *CLOSE (program)*: goes |
 | E7 | `FormProcGroup.butRx_Click` belongs to no button, and would name the pharmacy by a prescription's number | *CLOSE (program)*: goes |
 | E8 | All events of a patient while a window is open | *CLOSE (program)*: windows with typed text are never filled anew |

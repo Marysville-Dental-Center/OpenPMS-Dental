@@ -263,7 +263,7 @@ namespace OpenPmsDentalBusiness {
 			}
 			str+="			PatientData patientData=new PatientData();\r\n";
 			if(complexGetter==EnumPdComplexGetter.ChartProgressNotes){
-				str+="			patientData.TableProgNotes=ChartModules.GetProgNotes(patNum,isAuditMode,chartModuleFilters);//this must come before ChartModules.GetPlannedApt\r\n";
+				str+="			patientData.TableProgNotes=ChartModules.GetProgNotes(patNum,isAuditMode,chartModuleFilters);\r\n";
 			}
 			str+="			GetFromDbSimple(patNum,listPdTables,patientData);\r\n";
 			str+=@"			return patientData;

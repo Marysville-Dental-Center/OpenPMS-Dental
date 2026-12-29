@@ -233,7 +233,7 @@ namespace OpenPmsDentalBusiness {
 				return Meth.GetObject<PatientData>(MethodBase.GetCurrentMethod(),patNum,listPdTables,isAuditMode,chartModuleFilters);
 			}
 			PatientData patientData=new PatientData();
-			patientData.TableProgNotes=ChartModules.GetProgNotes(patNum,isAuditMode,chartModuleFilters);//this must come before ChartModules.GetPlannedApt
+			patientData.TableProgNotes=ChartModules.GetProgNotes(patNum,isAuditMode,chartModuleFilters);
 			GetFromDbSimple(patNum,listPdTables,patientData);
 			return patientData;
 		}	

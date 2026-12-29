@@ -3009,11 +3009,6 @@ namespace OpenPmsDental{
 				MsgBox.Show(this,"Please select at least one procedure on an Active treatment plan.");
 				return;
 			}
-			//We only care about ShowAppointments in the ChartModuleComponentsToLoad, reduces Db calls
-			ChartModuleFilters chartModuleComponentsToLoad=new ChartModuleFilters(false);
-			chartModuleComponentsToLoad.ShowAppointments=true;
-			//Makes sure ChartModules.rawApt is filled before calling ChartModules.GetPlannedApt
-			ChartModules.GetProgNotes(PatientCur.PatNum,false,chartModuleComponentsToLoad);
 			int itemOrder=ChartModules.GetPlannedApt(PatientCur.PatNum).Rows.Count+1;
 			List<long> listProcNumsSelected=gridMain.SelectedGridRows
 				.FindAll(x => x.Tag!=null && x.Tag.GetType()==typeof(ProcTP))//ProcTP's only

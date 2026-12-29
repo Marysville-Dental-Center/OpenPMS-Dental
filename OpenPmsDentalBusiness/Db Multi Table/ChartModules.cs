@@ -12,7 +12,6 @@ using Newtonsoft.Json;
 
 namespace OpenPmsDentalBusiness {
 	public class ChartModules {
-		private static DataTable rawApt;
 		///<summary>Before the description of a lab fee: it belongs to the procedure above it.</summary>
 		private const string LAB_FEE_MARK="^ ^ ";
 
@@ -22,7 +21,14 @@ namespace OpenPmsDentalBusiness {
 				return Meth.GetTable(MethodBase.GetCurrentMethod(),patNum,isAuditMode,componentsToLoad);
 			}
 			componentsToLoad=componentsToLoad??new ChartModuleFilters();
-			DataConnection dcon=new DataConnection();
+			return MakeProgNotes(ProgNotesRaw.FromDatabase(patNum,isAuditMode,componentsToLoad),componentsToLoad);
+		}
+
+		///<summary>The rows of the progress notes grid, made of what was read of the patient.</summary>
+		public static DataTable MakeProgNotes(ProgNotesRaw progNotesRaw,ChartModuleFilters componentsToLoad) {
+			Meth.NoCheckMiddleTierRole();
+			long patNum=progNotesRaw.PatNum;
+			bool isAuditMode=progNotesRaw.IsAuditMode;
 			DataTable table=new DataTable("ProgNotes");
 			DataRow row;
 			//columns that start with lowercase are altered for display rather than being raw data.
@@ -90,13 +96,11 @@ namespace OpenPmsDentalBusiness {
 			//table.Columns.Add("");
 			//but we won't actually fill this table with rows until the very end.  It's more useful to use a List<> for now.
 			List<DataRow> rows=new List<DataRow>();
-			string command;
 			DateTime dateT;
 			string txt;
 			List<DataRow> labRows=new List<DataRow>();//Canadian lab procs, which must be added in a loop at the very end.
 			List<Def> listMiscColorDefs=Defs.GetDefsForCategory(DefCat.MiscColors);
 			List<Def> listProgNoteColorDefs=Defs.GetDefsForCategory(DefCat.ProgNoteColors);
-			Family family=Patients.GetFamily(patNum);
 			Dictionary<string,string> dictUserNames=Userods.GetUsers().ToDictionary(x => x.UserNum.ToString(),x => x.UserName);
 			if(componentsToLoad.ShowTreatPlan
 				|| componentsToLoad.ShowCompleted
@@ -105,43 +109,12 @@ namespace OpenPmsDentalBusiness {
 				|| componentsToLoad.ShowConditions)
 			{
 				#region Procedures
-				command="SELECT provider.Abbr,procedurecode.AbbrDesc,appointment.AptDateTime,procedurelog.BaseUnits,procedurelog.ClinicNum,"
-				+"procedurelog.CodeNum,procedurelog.DateEntryC,procedurelog.DateTP,"
-				+"procedurecode.Descript,Dx,HideGraphics,"
-				+"(SELECT MAX(HL7ProcAttachNum)	FROM hl7procattach WHERE hl7procattach.ProcNum=procedurelog.ProcNum) HL7ProcAttachNum,"
-				+"IsLocked,"
-				+"LaymanTerm,procedurelog.Priority,procedurecode.ProcCode,ProcDate,ProcFee,procedurelog.ProcNum,ProcNumLab,procedurelog.ProcTime,"
-				+"procedurelog.ProcTimeEnd,procedurelog.Prognosis,provider.ProvNum,ProcStatus,Surf,ToothNum,ToothRange,UnitQty "
-				+"FROM procedurelog "
-				+"LEFT JOIN procedurecode ON procedurecode.CodeNum=procedurelog.CodeNum "
-				+"LEFT JOIN provider ON provider.ProvNum=procedurelog.ProvNum "
-				+"LEFT JOIN appointment ON appointment.AptNum=procedurelog.AptNum "
-				+"AND (appointment.AptStatus="+POut.Long((int)ApptStatus.Scheduled)
-				+" OR appointment.AptStatus="+POut.Long((int)ApptStatus.Broken)
-				+" OR appointment.AptStatus="+POut.Long((int)ApptStatus.Complete)
-				+") WHERE procedurelog.PatNum="+POut.Long(patNum);
-				if(!isAuditMode) {//regular mode
-					command+=" AND (ProcStatus !=6"//not deleted
-						+" OR IsLocked=1)";//Any locked proc should show.  This forces invalidated (deleted locked) procs to show.
-				}
-				command+=" ORDER BY ProcDate";//we'll just have to reorder it anyway
-				DataTable rawProcs=dcon.GetTable(command);
-				command="SELECT ProcNum,ProcNoteNum,EntryDateTime,UserNum,Note,"
-				+"CASE WHEN Signature!='' THEN 1 ELSE 0 END AS SigPresent "
-				+",UserNum2,CASE WHEN Signature2!='' THEN 1 ELSE 0 END AS Sig2Present "//26.1 group note second signature (M2-NOTES)
-				+"FROM procnote WHERE PatNum="+POut.Long(patNum)
-				+" ORDER BY EntryDateTime";// but this helps when looping for notes
-				DataTable rawNotes=dcon.GetTable(command);
 				//FB-3g: the newest first, by ProcNoteNum among notes saved in the same second (the program adds default notes to a group note quickly).
-				Dictionary<string,List<DataRow>> dictNotes=rawNotes.Select().GroupBy(x => x["ProcNum"].ToString())
+				Dictionary<string,List<DataRow>> dictNotes=progNotesRaw.TableNotes.Select().GroupBy(x => x["ProcNum"].ToString())
 					.ToDictionary(x => x.Key,x => x.OrderByDescending(y => PIn.DateT(y["EntryDateTime"].ToString()))
 						.ThenByDescending(y => PIn.Long(y["ProcNoteNum"].ToString())).ToList());
-				//PERF-FIX (docs/specs/performance-fixes.md, 4): each code from the cache, and from the database only for a code the cache does not
-				//have, once per code per refresh, instead of the whole procedurecode table read on every refresh.
-				Dictionary<long,ProcedureCode> dictProcCodesFromDb=new Dictionary<long,ProcedureCode>();
-				HashSet<long> hashSetLingualClassV=ProcLingualClassVs.GetForPat(patNum);//LINGUAL-V: shown as L5 and painted as the lingual band
-				foreach(DataRow rowProc in rawProcs.Rows) {
-					ProcedureCode procCode=ProcedureCodes.GetProcCodeCacheFirst(PIn.Long(rowProc["CodeNum"].ToString()),dictProcCodesFromDb);
+				foreach(DataRow rowProc in progNotesRaw.TableProcs.Rows) {
+					ProcedureCode procCode=progNotesRaw.GetProcCode(PIn.Long(rowProc["CodeNum"].ToString()));
 					row=table.NewRow();
 					row["AbbrDesc"]=rowProc["AbbrDesc"].ToString();
 					row["aptDateTime"]=PIn.DateT(rowProc["AptDateTime"].ToString());
@@ -334,7 +307,7 @@ namespace OpenPmsDentalBusiness {
 					row["RxNum"]=0;
 					row["SheetNum"]=0;
 					row["Surf"]=rowProc["Surf"].ToString();
-					bool isLingualClassV=procCode.TreatArea==TreatmentArea.Surf && hashSetLingualClassV.Contains(PIn.Long(rowProc["ProcNum"].ToString()));
+					bool isLingualClassV=procCode.TreatArea==TreatmentArea.Surf && progNotesRaw.HashSetLingualClassV.Contains(PIn.Long(rowProc["ProcNum"].ToString()));
 					row["LingualClassV"]=isLingualClassV ? "1" : "";
 					if(procCode.TreatArea==TreatmentArea.Surf) {
 						row["surf"]=Tooth.SurfTidyFromDbToDisplay(Tooth.SurfMarkLingualClassV(rowProc["Surf"].ToString(),isLingualClassV),rowProc["ToothNum"].ToString());
@@ -367,29 +340,7 @@ namespace OpenPmsDentalBusiness {
 			if(componentsToLoad.ShowCommLog) {
 				#region Commlog
 				List<Def> listCommLogTypeDefs=Defs.GetDefsForCategory(DefCat.CommLogTypes);
-				long podiumProgramNum=Programs.GetCur(ProgramName.Podium).ProgramNum;
-				bool showPodiumCommlogs=PIn.Bool(ProgramProperties.GetPropVal(podiumProgramNum,Podium.PropertyDescs.ShowCommlogsInChartAndAccount));
-				string wherePodiumCommlog="";
-				if(!showPodiumCommlogs) {
-					wherePodiumCommlog="AND (commlog.CommSource!="+POut.Int((int)CommItemSource.ProgramLink)
-						+" OR (commlog.CommSource="+POut.Int((int)CommItemSource.ProgramLink)+" AND commlog.ProgramNum!="+POut.Long(podiumProgramNum)+")) ";
-				}
-				string whereFamilyCommLog="AND p1.PatNum=p2.PatNum ";
-				if(componentsToLoad.ShowSuperFamilyCommLog) {
-					whereFamilyCommLog="AND (p1.Guarantor=p2.Guarantor OR (p1.SuperFamily>0 AND p1.SuperFamily=p2.SuperFamily)) ";
-				}
-				else if(componentsToLoad.ShowFamilyCommLog) {
-					whereFamilyCommLog="AND p1.Guarantor=p2.Guarantor ";
-				}
-				command="SELECT CommlogNum,CommDateTime,commlog.DateTimeEnd,CommType,Note,commlog.PatNum,UserNum,p1.FName,p1.LName,CommSource,"
-				+"CASE WHEN Signature!='' THEN 1 ELSE 0 END SigPresent "
-				+"FROM patient p1,patient p2,commlog "
-				+"WHERE commlog.PatNum=p1.PatNum "
-				+whereFamilyCommLog
-				+"AND p2.PatNum="+POut.Long(patNum)+" "
-				+wherePodiumCommlog
-				+"ORDER BY CommDateTime";
-				DataTable rawComm=dcon.GetTable(command);
+				DataTable rawComm=progNotesRaw.TableComm;
 				for(int i=0;i<rawComm.Rows.Count;i++) {
 					row=table.NewRow();
 					row["AbbrDesc"]="";
@@ -488,9 +439,7 @@ namespace OpenPmsDentalBusiness {
 			}
 			if(componentsToLoad.ShowFormPat) {
 				#region formpat
-				command = "SELECT FormDateTime,FormPatNum "
-					+ "FROM formpat WHERE PatNum =" + POut.Long(patNum) + " ORDER BY FormDateTime";
-				DataTable rawForm = dcon.GetTable(command);
+				DataTable rawForm=progNotesRaw.TableForm;
 				for(int i = 0;i < rawForm.Rows.Count;i++) {
 					row = table.NewRow();
 					row["AbbrDesc"]="";
@@ -563,9 +512,7 @@ namespace OpenPmsDentalBusiness {
 			}
 			if(componentsToLoad.ShowRX) {
 				#region Rx
-				command="SELECT RxNum,RxDate,Drug,Disp,ProvNum,Notes,PharmacyNum,UserNum,RxType,DateTStamp FROM rxpat WHERE PatNum="+POut.Long(patNum)
-				+" ORDER BY RxDate";
-				DataTable rawRx=dcon.GetTable(command);
+				DataTable rawRx=progNotesRaw.TableRx;
 				for(int i=0;i<rawRx.Rows.Count;i++) {
 					row=table.NewRow();
 					row["AbbrDesc"]="";
@@ -645,11 +592,7 @@ namespace OpenPmsDentalBusiness {
 			}
 			if(componentsToLoad.ShowLabCases) {
 				#region LabCase
-				command="SELECT labcase.*,laboratory.LaboratoryNum LaboratoryNumFound,Description,Phone FROM labcase "
-				+"LEFT JOIN laboratory ON labcase.LaboratoryNum=laboratory.LaboratoryNum "
-				+"WHERE PatNum="+POut.Long(patNum)
-				+" ORDER BY DateTimeCreated";
-				DataTable rawLab=dcon.GetTable(command);
+				DataTable rawLab=progNotesRaw.TableLab;
 				DateTime duedate;
 				for(int i=0;i<rawLab.Rows.Count;i++) {
 					row=table.NewRow();
@@ -741,28 +684,7 @@ namespace OpenPmsDentalBusiness {
 			}
 			if(componentsToLoad.ShowTasks) {
 				#region Task
-				command="SELECT task.*,COALESCE(tasklist.Descript,'') ListDisc,fampat.FName,fampat.PatNum, COUNT(taskattachment.TaskNum) attachmentCount "
-				+"FROM patient pat "
-				+"INNER JOIN patient fampat ON fampat.Guarantor=pat.Guarantor "
-				+"INNER JOIN task ON task.KeyNum=fampat.PatNum AND task.ObjectType="+POut.Int((int)TaskObjectType.Patient)+" "
-				+"LEFT JOIN tasklist ON task.TaskListNum=tasklist.TaskListNum "
-				+"LEFT JOIN taskattachment ON task.TaskNum=taskattachment.TaskNum "
-				+"WHERE pat.PatNum="+POut.Long(patNum)+" "
-				+"GROUP BY task.TaskNum "
-				+"UNION ALL "
-				+"SELECT task.*,COALESCE(tasklist.Descript,'') ListDisc,patient.FName,patient.PatNum, COUNT(taskattachment.TaskNum) attachmentCount "
-				+"FROM task "
-				+"INNER JOIN appointment ON appointment.AptNum=task.KeyNum AND task.ObjectType="+POut.Int((int)TaskObjectType.Appointment)+" "
-				+"LEFT JOIN tasklist ON task.TaskListNum=tasklist.TaskListNum "
-				+"LEFT JOIN patient ON patient.PatNum=appointment.PatNum "
-				+"LEFT JOIN taskattachment ON task.TaskNum=taskattachment.TaskNum "
-				+"WHERE appointment.PatNum IN ("+string.Join(",",family.ListPats.Select(x => x.PatNum))+") "
-				+"GROUP BY task.TaskNum "
-				+"ORDER BY DateTimeEntry";
-				DataTable rawTask=dcon.GetTable(command);
-				List<long> taskNums=rawTask.Select().Select(x => PIn.Long(x["TaskNum"].ToString())).ToList();
-				List<TaskList> listTaskLists=TaskLists.GetAll();
-				Dictionary<long,List<TaskNote>> dictTaskNotes=TaskNotes.RefreshForTasks(taskNums).GroupBy(x => x.TaskNum).ToDictionary(x => x.Key,x => x.ToList());
+				DataTable rawTask=progNotesRaw.TableTask;
 				for(int i=0;i<rawTask.Rows.Count;i++) {
 					DataRow rawTaskRow=rawTask.Rows[i];
 					row=table.NewRow();
@@ -804,7 +726,7 @@ namespace OpenPmsDentalBusiness {
 						row["colorBackG"] = listProgNoteColorDefs[21].ItemColor.ToArgb().ToString();
 					}
 					long taskListNum=PIn.Long(rawTaskRow["TaskListNum"].ToString());
-					row["description"]=txt+Lans.g("ChartModule","Task - In List: ")+TaskLists.GetFullPath(taskListNum,listTaskLists);
+					row["description"]=txt+Lans.g("ChartModule","Task - In List: ")+progNotesRaw.GetTaskListPath(taskListNum);
 					row["DocNum"]=0;
 					row["dx"]="";
 					row["Dx"]="";
@@ -825,19 +747,16 @@ namespace OpenPmsDentalBusiness {
 					}
 					txt+=rawTaskRow["Descript"].ToString();
 					long taskNum=PIn.Long(rawTaskRow["TaskNum"].ToString());
-					List<TaskNote> listNotesCur;
-					if(dictTaskNotes.TryGetValue(taskNum,out listNotesCur)) {
-						foreach(TaskNote noteCur in listNotesCur) {
-							string noteUserName;
-							if(!dictUserNames.TryGetValue(noteCur.UserNum.ToString(),out noteUserName)) {
-								noteUserName=Userods.GetName(noteCur.UserNum);
-							}
-							txt+="\r\n"//even on the first loop
-								+"=="+noteUserName+" - "
-								+noteCur.DateTimeNote.ToShortDateString()+" "
-								+noteCur.DateTimeNote.ToShortTimeString()
-								+" - "+noteCur.Note;
+					foreach(TaskNote noteCur in progNotesRaw.GetTaskNotes(taskNum)) {
+						string noteUserName;
+						if(!dictUserNames.TryGetValue(noteCur.UserNum.ToString(),out noteUserName)) {
+							noteUserName=Userods.GetName(noteCur.UserNum);
 						}
+						txt+="\r\n"//even on the first loop
+							+"=="+noteUserName+" - "
+							+noteCur.DateTimeNote.ToShortDateString()+" "
+							+noteCur.DateTimeNote.ToShortTimeString()
+							+" - "+noteCur.Note;
 					}
 					row["note"]=txt;
 					row["PatNum"]=rawTaskRow["PatNum"].ToString();
@@ -893,16 +812,7 @@ namespace OpenPmsDentalBusiness {
 				#endregion Task
 			}
 			#region Appointments
-			command="SELECT * FROM appointment WHERE PatNum="+POut.Long(patNum);
-			if(componentsToLoad.ShowAppointments) {//we will need this table later for planned appts, so always need to get.
-				//get all appts
-			}
-			else{
-				//only include planned appts.  We will need those later, but not in this grid.
-				command+=" AND AptStatus = "+POut.Int((int)ApptStatus.Planned);
-			}
-			command+=" ORDER BY AptDateTime";
-			rawApt=dcon.GetTable(command);
+			DataTable rawApt=progNotesRaw.TableApt;
 			long apptStatus;
 			for(int i=0;i<rawApt.Rows.Count;i++) {
 				row=table.NewRow();
@@ -1018,15 +928,7 @@ namespace OpenPmsDentalBusiness {
 			#endregion Appointments
 			if(componentsToLoad.ShowEmail) {
 				#region email
-				List<EmailSentOrReceived> listAckTypes=EmailMessages.GetUnsentTypes(EmailPlatform.Ack).Concat(EmailMessages.GetSentTypes(EmailPlatform.Ack)).ToList();
-				string ackTypesStr=string.Join(",",listAckTypes.Select(x => POut.Int((int)x)));
-				//Get emails for patient
-				//If a user creates an email that is attached to a patient, it will show up here for everyone.
-				command="SELECT EmailMessageNum,MsgDateTime,Subject,BodyText,PatNum,SentOrReceived,UserNum,emailmessage.HideIn,emailmessage.HtmlType "
-				+"FROM emailmessage "
-				+"WHERE PatNum="+POut.Long(patNum)+" AND SentOrReceived NOT IN ("+ackTypesStr+") "//Do not show Direct message acknowledgements in Chart progress notes
-				+"ORDER BY MsgDateTime";
-				DataTable rawEmail=dcon.GetTable(command);
+				DataTable rawEmail=progNotesRaw.TableEmail;
 				for(int i=0;i<rawEmail.Rows.Count;i++) {
 					row=table.NewRow();
 					row["AbbrDesc"]="";
@@ -1102,29 +1004,7 @@ namespace OpenPmsDentalBusiness {
 			}
 			if(componentsToLoad.ShowSheetsEForms) {
 				#region sheets
-				command="SELECT PatNum,Description,sheet.SheetNum,sheet.DocNum,sheet.IsDeleted,DateTimeSheet,SheetType,"
-					+"AVG(CASE WHEN FieldValue!='' THEN 1 ELSE 0 END) AS SigPresent "
-					+"FROM sheet "
-					+"LEFT JOIN sheetfield ON sheet.SheetNum=sheetfield.SheetNum "
-					+"AND sheetfield.FieldType="+POut.Long((int)SheetFieldType.SigBox)+" "
-					+"WHERE (sheet.PatNum="+POut.Long(patNum);
-				List<Patient> listPatientClonesAll=new List<Patient>();
-				if(PrefC.GetBool(PrefName.ShowFeaturePatientClone)) {
-					List<long> listPatientClonePatNums=Patients.GetClonePatNumsAll(patNum);
-					//Always include every single sheet for ANY clone or master of said clones.
-					command+=" OR PatNum IN("+string.Join(",",listPatientClonePatNums)+")";
-					//Now go get the patient object for each clone which might be used below.
-					listPatientClonesAll=Patients.GetLimForPats(listPatientClonePatNums);
-				}
-				command+=") AND SheetType!="+POut.Long((int)SheetTypeEnum.Rx)+" "//rx are only accesssible from within Rx edit window.
-					+"AND SheetType!="+POut.Long((int)SheetTypeEnum.LabSlip)+" ";//labslips are only accesssible from within the labslip edit window.
-				if(!isAuditMode) {
-					command+="AND IsDeleted=0 ";//Don't show deleted sheets unless it's audit mode.
-				}
-				command+="GROUP BY sheet.SheetNum,PatNum,Description,DateTimeSheet,SheetType "//Oracle compatible
-				+"ORDER BY DateTimeSheet";
-				DataTable rawSheet=dcon.GetTable(command);
-				//SheetTypeEnum sheetType;
+				DataTable rawSheet=progNotesRaw.TableSheet;
 				for(int i=0;i<rawSheet.Rows.Count;i++) {
 					row=table.NewRow();
 					row["AbbrDesc"]="";
@@ -1148,10 +1028,10 @@ namespace OpenPmsDentalBusiness {
 						row["dateTP"]=dateT.ToString(Lans.GetShortDateTimeFormat());
 					}
 					//Add patient name if using clone feature and the sheet belongs to the clone.
-					if(PrefC.GetBool(PrefName.ShowFeaturePatientClone) && rawSheet.Rows[i]["PatNum"].ToString()!=patNum.ToString()) {
-						Patient patientClone=listPatientClonesAll.FirstOrDefault(x => x.PatNum==PIn.Long(rawSheet.Rows[i]["PatNum"].ToString()));
-						if(patientClone!=null && !string.IsNullOrWhiteSpace(patientClone.FName)) {
-							row["description"]="("+patientClone.FName+") ";
+					if(rawSheet.Rows[i]["PatNum"].ToString()!=patNum.ToString()) {
+						string cloneFName=progNotesRaw.GetCloneFName(PIn.Long(rawSheet.Rows[i]["PatNum"].ToString()));
+						if(!string.IsNullOrWhiteSpace(cloneFName)) {
+							row["description"]="("+cloneFName+") ";
 						}
 					}
 					row["description"]+=rawSheet.Rows[i]["Description"].ToString();
@@ -1218,24 +1098,7 @@ namespace OpenPmsDentalBusiness {
 				}
 				#endregion sheets
 				#region eForms
-				command="SELECT eform.PatNum,Description,eform.EFormNum,DateTimeShown,"
-					+"AVG(CASE WHEN ValueString!='' THEN 1 ELSE 0 END) AS SigPresent "
-					+"FROM eform "
-					+"LEFT JOIN eformfield ON eform.EFormNum=eformfield.EFormNum "
-					+"AND eformfield.FieldType="+POut.Long((int)EnumEFormFieldType.SigBox)+" "
-					+"WHERE (eform.PatNum="+POut.Long(patNum);
-				//List<Patient> listPatientClonesAll=new List<Patient>();
-				if(PrefC.GetBool(PrefName.ShowFeaturePatientClone)) {
-					List<long> listPatientClonePatNums=Patients.GetClonePatNumsAll(patNum);
-					//Always include every single sheet for ANY clone or master of said clones.
-					command+=" OR eform.PatNum IN("+string.Join(",",listPatientClonePatNums)+")";
-					//Now go get the patient object for each clone which might be used below.
-					listPatientClonesAll=Patients.GetLimForPats(listPatientClonePatNums);
-				}
-				command+=") ";
-				command+="GROUP BY eform.EFormNum,eform.PatNum,Description,DateTimeShown "//why would we group?
-					+"ORDER BY DateTimeShown";
-				DataTable rawEForm=dcon.GetTable(command);
+				DataTable rawEForm=progNotesRaw.TableEForm;
 				for(int i=0;i<rawEForm.Rows.Count;i++) {
 					row=table.NewRow();
 					row["AbbrDesc"]="";
@@ -1259,10 +1122,10 @@ namespace OpenPmsDentalBusiness {
 						row["dateTP"]=dateT.ToString(Lans.GetShortDateTimeFormat());
 					}
 					//Add patient name if using clone feature and the eForm belongs to the clone.
-					if(PrefC.GetBool(PrefName.ShowFeaturePatientClone) && rawEForm.Rows[i]["PatNum"].ToString()!=patNum.ToString()) {
-						Patient patientClone=listPatientClonesAll.FirstOrDefault(x => x.PatNum==PIn.Long(rawEForm.Rows[i]["PatNum"].ToString()));
-						if(patientClone!=null && !string.IsNullOrWhiteSpace(patientClone.FName)) {
-							row["description"]="("+patientClone.FName+") ";
+					if(rawEForm.Rows[i]["PatNum"].ToString()!=patNum.ToString()) {
+						string cloneFName=progNotesRaw.GetCloneFName(PIn.Long(rawEForm.Rows[i]["PatNum"].ToString()));
+						if(!string.IsNullOrWhiteSpace(cloneFName)) {
+							row["description"]="("+cloneFName+") ";
 						}
 					}
 					row["description"]+=rawEForm.Rows[i]["Description"].ToString();
@@ -1326,7 +1189,7 @@ namespace OpenPmsDentalBusiness {
 				}
 				#endregion eForms
 				#region chart letters
-				rows.AddRange(GetChartLetterRows(table,patNum,isAuditMode));
+				rows.AddRange(MakeChartLetterRows(table,progNotesRaw.TableChartLetters));
 				#endregion chart letters
 			}
 			#region Sorting
@@ -1355,7 +1218,7 @@ namespace OpenPmsDentalBusiness {
 			//25.1: a group note's procedures can have other dates. It shows after the last procedure attached to it, and one with nothing attached
 			//sorts by its own date.
 			if(!componentsToLoad.UseMobileOrder && rows.Any(x => x["ProcNum"].ToString()!="0" && x["ProcCode"].ToString()==ProcedureCodes.GroupProcCode)) {
-				GroupNotes.PlaceAfterAttachedProcs(rows,ProcGroupItems.GetPatientData(patNum));
+				GroupNotes.PlaceAfterAttachedProcs(rows,progNotesRaw.GetProcGroupItems());
 			}
 			#endregion Sorting
 			for(int i=0;i<rows.Count;i++) {
@@ -1368,8 +1231,11 @@ namespace OpenPmsDentalBusiness {
 		///are included and marked in the description. The table supplies the columns.</summary>
 		public static List<DataRow> GetChartLetterRows(DataTable table,long patNum,bool isAuditMode) {
 			Meth.NoCheckMiddleTierRole();
+			return MakeChartLetterRows(table,ChartLetters.GetTableForProgNotes(patNum,isAuditMode));
+		}
+
+		private static List<DataRow> MakeChartLetterRows(DataTable table,DataTable tableRaw) {
 			List<DataRow> listRows=new List<DataRow>();
-			DataTable tableRaw=ChartLetters.GetTableForProgNotes(patNum,isAuditMode);
 			for(int i=0;i<tableRaw.Rows.Count;i++) {
 				DataRow row=table.NewRow();
 				foreach(DataColumn dataColumn in table.Columns) {//Every column defaults to blank or 0, like the other kinds of rows.
@@ -1441,7 +1307,12 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetTable(MethodBase.GetCurrentMethod(),patNum);
 			}
-			DataConnection dcon=new DataConnection();
+			return MakePlannedApt(PlannedAptRaw.FromDatabase(patNum));
+		}
+
+		///<summary>The rows of the grid of planned appointments, in the order given.</summary>
+		public static DataTable MakePlannedApt(List<PlannedAptRaw> listPlannedAptRaws) {
+			Meth.NoCheckMiddleTierRole();
 			DataTable table=new DataTable("Planned");
 			DataRow row;
 			//columns that start with lowercase are altered for display rather than being raw data.
@@ -1457,58 +1328,23 @@ namespace OpenPmsDentalBusiness {
 			table.Columns.Add("SchedAptNum");  //The AptNum of the appointment (scheduled or not) that is attached to the planned appointment.  Could be Scheduled, Complete, Broken, ASAP, or Unscheduled statuses.
 			//but we won't actually fill this table with rows until the very end.  It's more useful to use a List<> for now.
 			List<DataRow> rows=new List<DataRow>();
-			//The query below was causing a max join error for big offices.  It's fixed now, 
-			//but a better option for next time would be to put SET SQL_BIG_SELECTS=1; before the query.
-			string command="SELECT appointment.AptNum,ItemOrderPlanned,"
-				+"COUNT(DISTINCT procedurelog.ProcNum) someAreComplete "
-				+"FROM appointment "
-				+"LEFT JOIN procedurelog ON procedurelog.PlannedAptNum=appointment.AptNum AND procedurelog.ProcStatus="+POut.Int((int)ProcStat.C)+" AND procedurelog.PatNum = appointment.PatNum "
-				+"WHERE appointment.AptStatus="+POut.Int((int)ApptStatus.Planned)+" AND appointment.PatNum="+POut.Long(patNum)+" "
-				+"GROUP BY appointment.AptNum "
-				+"ORDER BY ItemOrderPlanned";
-			//plannedappt.AptNum does refer to the planned appt, but the other fields in the result are for the linked scheduled appt.
-			DataTable rawPlannedAppts=dcon.GetTable(command);
-			command="SELECT * FROM appointment WHERE PatNum="+POut.Long(patNum)+" AND NextAptNum!=0 ORDER BY AptStatus";
-			List<Appointment> listAppointmentsLinkedToPlanned=Crud.AppointmentCrud.SelectMany(command);
-			DataRow aptRow;
 			int itemOrder=1;
 			DateTime dateSched;
 			List<Def> listDefs=Defs.GetDefsForCategory(DefCat.ProgNoteColors);
-			command="SELECT AptNum FROM appointment WHERE PatNum="+POut.Long(patNum)+" AND AptStatus="+POut.Int((int)ApptStatus.Planned);
-			List<long> listAptNumsPlanned=Db.GetListLong(command);
-			List<Procedure> listProcedures=Procedures.GetProcsMultApts(listAptNumsPlanned);
 			Appointment appointmentLinkToPlanned;
-			for(int i=0;i<rawPlannedAppts.Rows.Count;i++) {
-				aptRow=null;
-				for(int a=0;a<rawApt.Rows.Count;a++) {
-					if(rawApt.Rows[a]["AptNum"].ToString()==rawPlannedAppts.Rows[i]["AptNum"].ToString()) {
-						aptRow=rawApt.Rows[a];
-						break;
-					}
-				}
-				if(aptRow==null) {
-					continue;//this will have to be fixed in dbmaint.
-				}
-				//repair any item orders here rather than in dbmaint. It's really fast.
-				if(itemOrder.ToString()!=rawPlannedAppts.Rows[i]["ItemOrderPlanned"].ToString() && !Api.AppointmentsArea.AppointmentCalls.IsOn()) {//MA-ROUTE-APPT: a read writes nothing
-					command="UPDATE appointment SET ItemOrderPlanned="+POut.Long(itemOrder)
-						+" WHERE AptNum="+rawPlannedAppts.Rows[i]["AptNum"].ToString();
-					dcon.NonQ(command);
-				}
-				//end of repair
+			for(int i=0;i<listPlannedAptRaws.Count;i++) {
+				PlannedAptRaw plannedAptRaw=listPlannedAptRaws[i];
 				row=table.NewRow();
 				//PlannedAppt----------------------------------------------------------------------------
-				long aptNum=PIn.Long(aptRow["AptNum"].ToString());
-				appointmentLinkToPlanned=listAppointmentsLinkedToPlanned.Find(x => x.NextAptNum==aptNum);
+				appointmentLinkToPlanned=plannedAptRaw.AppointmentLinked;
 				dateSched=DateTime.MinValue;
 				if(appointmentLinkToPlanned!=null) {
 					dateSched=appointmentLinkToPlanned.AptDateTime;
 				}
-				List<Procedure> listProceduresPlannedAppt=Procedures.GetProcsOneApt(aptNum,listProcedures,true);
-				row["AptNum"]=aptNum;
-				row["minutes"]=(aptRow["Pattern"].ToString().Length*5).ToString();
-				row["Note"]=aptRow["Note"].ToString();
-				row["ProcDescript"]=GetProcDescriptPlanned(appointmentLinkToPlanned,listProceduresPlannedAppt,dateSched,aptRow["ProcDescript"].ToString());
+				row["AptNum"]=plannedAptRaw.AptNum;
+				row["minutes"]=(plannedAptRaw.Pattern.Length*5).ToString();
+				row["Note"]=plannedAptRaw.Note;
+				row["ProcDescript"]=GetProcDescriptPlanned(appointmentLinkToPlanned,plannedAptRaw.ListProcedures,dateSched,plannedAptRaw.ProcDescript);
 				row["ItemOrder"]=itemOrder.ToString();
 				//Appointment Linked to PlannedAppt----------------------------------------------------------------------------
 				row["AptStatus"]="";
@@ -1873,6 +1709,8 @@ namespace OpenPmsDentalBusiness {
 			DataTable rawPlannedAppts=dcon.GetTable(command);
 			command="SELECT * FROM appointment WHERE PatNum="+POut.Long(patNum)+" AND NextAptNum!=0 ORDER BY AptStatus";
 			List<Appointment> listAppointmentsLinkedToPlanned=Crud.AppointmentCrud.SelectMany(command);
+			command="SELECT * FROM appointment WHERE PatNum="+POut.Long(patNum)+" AND AptStatus="+POut.Int((int)ApptStatus.Planned);
+			DataTable rawApt=dcon.GetTable(command);
 			DataRow aptRow;
 			int itemOrder=1;
 			ApptStatus aptStatus;
@@ -1994,7 +1832,8 @@ namespace OpenPmsDentalBusiness {
 			}//End sort by type------------------------------------------------------------------------------------------------------------------------------------
 			//Sort procedures by status, priority, tooth region/num, proc code
 			if(x["ProcNum"].ToString()!="0" && y["ProcNum"].ToString()!="0") {//if both are procedures
-				return ProcedureLogic.CompareProcedures(x,y);
+				int result=ProcedureLogic.CompareProcedures(x,y);
+				return result!=0 ? result : CompareKeys(x,y);
 			}
 			//nothing below this point can be a procedure.
 			//dates are guaranteed to match at this point.
@@ -2002,6 +1841,20 @@ namespace OpenPmsDentalBusiness {
 			//Sort other types by time-----------------------------------------------------------------------------------------------------------------------------
 			if(((DateTime)x["ProcDate"])!=((DateTime)y["ProcDate"])){
 			  return ((DateTime)x["ProcDate"]).CompareTo(((DateTime)y["ProcDate"]));
+			}
+			return CompareKeys(x,y);
+		}
+
+		///<summary>What decides last between two rows, so that equal ones keep their places from one refresh to the next.</summary>
+		private static int CompareKeys(DataRow x,DataRow y) {
+			long getKey(DataRow row,string columnName) {
+				return row.Table.Columns.Contains(columnName) ? PIn.Long(row[columnName].ToString(),false) : 0;
+			}
+			foreach(string columnName in new[] { "AptNum","ProcNum","CommlogNum","WebChatSessionNum","TaskNum","EmailMessageNum","LabCaseNum","RxNum","SheetNum","EFormNum","FormPatNum","DocNum" }) {
+				int result=getKey(x,columnName).CompareTo(getKey(y,columnName));
+				if(result!=0) {
+					return result;
+				}
 			}
 			return 0;
 		}

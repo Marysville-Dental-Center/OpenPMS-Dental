@@ -1429,7 +1429,6 @@ namespace OpenPmsDental {
 			//Refresh if we've changed something
 			FormMultiVisitGroup formMultiVisitGroup=(FormMultiVisitGroup)sender;
 			if(formMultiVisitGroup.Changed) {
-				Pd.TableProgNotes=ChartModules.GetProgNotes(Pd.PatNum,checkAudit.Checked);
 				FillProgNotes(retainToothSelection:true,isRefreshData:true);
 				Pd.ClearAndFill(EnumPdTable.ProcMultiVisit);
 			}
@@ -2906,7 +2905,6 @@ namespace OpenPmsDental {
 			DataRow dataRowBelowSelectedAppt=_listDataRowsPlannedAppts[idx+1];//Get data row below the selected, since we are moving down we are going to need it to adjust its item order
 			moveItemOrderHelper(dataRowSelectedAppt,PIn.Int(dataRowBelowSelectedAppt["ItemOrder"].ToString()));//Sets the selected rows item order = the above rows and adjust everything inbetween
 			saveChangesToDBHelper();//Loops through list, gets PlannedAppt, sets the new ItemOrder and then updates if needed
-			Pd.TableProgNotes=ChartModules.GetProgNotes(Pd.PatNum,checkAudit.Checked);
 			Pd.TablePlannedAppts=ChartModules.GetPlannedApt(Pd.PatNum);
 			_listAptNumsSelected.Clear();
 			FillPlanned();
@@ -3007,7 +3005,6 @@ namespace OpenPmsDental {
 			DataRow rowAboveSelectedAppt=_listDataRowsPlannedAppts[idx-1];//idx guaranteed to be >0
 			moveItemOrderHelper(dataRowSelectedAppt,PIn.Int(rowAboveSelectedAppt["ItemOrder"].ToString()));//Sets the selected rows item order = the above rows and adjust everything inbetween
 			saveChangesToDBHelper();//Loops through list, gets PlannedAppt, sets the new ItemOrder and then updates if needed
-			Pd.TableProgNotes=ChartModules.GetProgNotes(Pd.PatNum,checkAudit.Checked);
 			Pd.TablePlannedAppts=ChartModules.GetPlannedApt(Pd.PatNum);
 			_listAptNumsSelected.Clear();
 			FillPlanned();
@@ -6019,9 +6016,7 @@ namespace OpenPmsDental {
 					return false;
 				}
 			}
-			else if(dataRow["SheetNum"].ToString()!="0"//if this is a sheet
-				|| (dataRow["DocNum"].ToString()!="0" && dataRow["DocNum"].ToString()!=""))//or a chart letter, which shows with sheets and eForms
-			{
+			else if(new[] { "SheetNum","EFormNum","FormPatNum","DocNum" }.Any(x => !dataRow[x].ToString().In("","0"))) {//a sheet, an eForm, a questionnaire or a chart letter: one box for all
 				if(!checkSheets.Checked) {
 					return false;
 				}

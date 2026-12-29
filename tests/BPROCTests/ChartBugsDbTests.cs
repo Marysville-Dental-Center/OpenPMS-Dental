@@ -71,7 +71,63 @@ namespace BPROCTests {
 			Assert.AreEqual(listDefs[15].ItemColor.ToArgb().ToString(),row["colorBackG"].ToString());
 			Assert.AreEqual(listDefs[14].ItemColor.ToArgb().ToString(),row["colorText"].ToString());
 		}
+
+		///<summary>E5: what a planned appointment became was looked up among the appointments of the patient whose progress notes were read last.</summary>
+		[TestMethod]
+		public void PlannedAppt_NotThePatientWhoseNotesWereReadLast() {
+			long provNum=Providers.GetDeepCopy(true)[0].ProvNum;
+			Patient patient=PatientT.CreatePatient(suffix:"PlannedOwn",lName:"Sample",fName:"Jane");
+			Patient patientOther=PatientT.CreatePatient(suffix:"PlannedOther",lName:"Sample",fName:"Sam");
+			Appointment appointmentPlanned=AppointmentT.CreateAppointment(patient.PatNum,DateTime.Today,0,provNum,aptStatus:ApptStatus.Planned);
+			Appointment appointmentScheduled=AppointmentT.CreateAppointment(patient.PatNum,DateTime.Today.AddDays(3).AddHours(9),0,provNum,aptStatus:ApptStatus.Scheduled);
+			DataCore.NonQ("UPDATE appointment SET NextAptNum="+POut.Long(appointmentPlanned.AptNum)+" WHERE AptNum="+POut.Long(appointmentScheduled.AptNum));
+			ChartModules.GetProgNotes(patientOther.PatNum,false);
+			DataRow row=ChartModules.GetPlannedApt(patient.PatNum).Rows.Cast<DataRow>().Single();
+			Assert.AreEqual(appointmentPlanned.AptNum.ToString(),row["AptNum"].ToString());
+			Assert.AreEqual(appointmentScheduled.AptNum.ToString(),row["SchedAptNum"].ToString());
+		}
 		#endregion Planned appointments (D2)
+
+		#region Equal rows and the box Sheets (E2, E3)
+		///<summary>Rows of one moment had no order of their own: from 17 rows on they could change places at each refresh.</summary>
+		[TestMethod]
+		public void ProgNotes_RowsOfOneMoment_AreInTheOrderTheyWereMade() {
+			Patient patient=PatientT.CreatePatient(suffix:"SameMoment",lName:"Sample",fName:"Jane");
+			List<string> listExpected=new List<string>();
+			for(int i=0;i<40;i++) {
+				Commlog commlog=new Commlog { PatNum=patient.PatNum,CommDateTime=new DateTime(2026,3,2,9,0,0),Note="Sample "+i,UserNum=Security.CurUser.UserNum };
+				listExpected.Add(Commlogs.Insert(commlog).ToString());
+			}
+			List<string> listShown=ChartModules.GetProgNotes(patient.PatNum,false).Rows.Cast<DataRow>().Select(x => x["CommlogNum"].ToString()!).Where(x => x!="0").ToList();
+			CollectionAssert.AreEqual(listExpected,listShown);
+		}
+
+		[DataTestMethod]
+		[DataRow("SheetNum")]
+		[DataRow("EFormNum")]
+		[DataRow("FormPatNum")]
+		[DataRow("DocNum")]
+		public void ProgNotes_TheBoxSheetsHidesEveryKindOfForm(string columnName) {
+			Patient patient=PatientT.CreatePatient(suffix:"BoxSheets",lName:"Sample",fName:"Jane");
+			DataTable table=ChartModules.GetProgNotes(patient.PatNum,false);
+			DataRow row=table.NewRow();
+			foreach(DataColumn dataColumn in table.Columns) {
+				row[dataColumn]=dataColumn.DataType==typeof(DateTime) ? (object)new DateTime(2026,3,2) : dataColumn.ColumnName.EndsWith("Num") ? "0" : "";
+			}
+			row[columnName]="7";
+			List<bool> listShown=new List<bool>();
+			WindowRig.Run(() => {
+				using ControlChart controlChart=new ControlChart();
+				controlChart.Pd=NewPatientData(patient);
+				foreach(bool isChecked in new[] { true,false }) {
+					WindowRig.Get<OpenPmsDental.UI.CheckBox>(controlChart,"checkSheets").Checked=isChecked;
+					listShown.Add((bool)typeof(ControlChart).GetMethod("DoesGridProgRowPassFilter",FLAGS)!.Invoke(controlChart,
+						new object[] { row,new List<ProcGroupItem>(),new List<long>() })!);
+				}
+			});
+			CollectionAssert.AreEqual(new[] { true,false },listShown);
+		}
+		#endregion Equal rows and the box Sheets (E2, E3)
 
 		#region Search by clinic (D4)
 		[DataTestMethod]
