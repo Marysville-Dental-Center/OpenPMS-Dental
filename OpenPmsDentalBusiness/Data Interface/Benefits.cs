@@ -1863,7 +1863,7 @@ namespace OpenPmsDentalBusiness {
 				if(procCodeStr!=ProcedureCodes.GetStringProcCode(listBenefitsShort[i].CodeNum)) {
 					continue;
 				}
-				if(listBenefits[i].PatPlanNum !=0) {
+				if(listBenefitsShort[i].PatPlanNum !=0) {
 					benefitPat=listBenefitsShort[i];
 				}
 				else {

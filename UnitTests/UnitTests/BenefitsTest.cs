@@ -1925,6 +1925,26 @@ namespace UnitTests.Benefits_Test {
 			Assert.AreEqual(200,GetEstimate(new List<ClaimProcHist>(),listClaimProcHists),"on the same claim or treatment plan");
 		}
 
+		///<summary>The patient's own percentage wins over the plan's, for a single code as for a category and for no category, for both insurances of a patient. Their benefits are in one list.</summary>
+		[TestMethod]
+		[DataRow("code")]
+		[DataRow("category")]
+		[DataRow("group")]
+		[DataRow("")]
+		public void BenefitsTest_GetPercent_ThePatientsOwnWins(string scope) {
+			ProcedureCodeT.AddIfNotPresent("D2740");
+			long codeGroupNum=scope=="group" ? CodeGroupT.Upsert("TestCodeGroup","D2740").CodeGroupNum : 0;
+			Benefit create(long planNum,long patPlanNum,int percent) => new Benefit { PlanNum=planNum,PatPlanNum=patPlanNum,BenefitType=InsBenefitType.CoInsurance,Percent=percent,
+				TimePeriod=BenefitTimePeriod.CalendarYear,CodeNum=scope=="code" ? ProcedureCodeT.GetCodeNum("D2740") : 0,CodeGroupNum=codeGroupNum,
+				CovCatNum=scope=="category" ? CovCats.GetForEbenCat(EbenefitCategory.Crowns).CovCatNum : 0 };
+			List<Benefit> listBenefits=new List<Benefit> { new Benefit { PlanNum=11,BenefitType=InsBenefitType.Limitations,MonetaryAmt=1500,CoverageLevel=BenefitCoverageLevel.Individual,
+				TimePeriod=BenefitTimePeriod.CalendarYear },create(11,0,50),create(0,22,80),create(12,0,60),create(0,33,70) };
+			listBenefits.Sort();//as Benefits.Refresh gives them
+			Assert.AreEqual(80,Benefits.GetPercent("D2740","",11,22,listBenefits));
+			Assert.AreEqual(70,Benefits.GetPercent("D2740","",12,33,listBenefits),"the second insurance");
+			Assert.AreEqual(50,Benefits.GetPercent("D2740","",11,23,listBenefits),"another patient of the plan");
+		}
+
 		///<summary>What is left of the $50 or $100 deductible of a code, a category or a code group for the second crown of a year. scope: "code", "category", "group", or "general" for the category General. codeUsed is the code the earlier
 		///deductible was paid for.</summary>
 		private static double GetDeductibleLeft(string scope,bool isFamily,double amtGeneral,double amt,double used,string codeUsed="D2740",BenefitTimePeriod timePeriod=BenefitTimePeriod.CalendarYear,
