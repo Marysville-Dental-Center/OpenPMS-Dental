@@ -267,6 +267,10 @@ class Generator:
         self.screens = None  # the reads that a save can answer with, once they were asked for
         self.nullable_fields = {}  # API-1: request type -> the JSON names whose schema allows null (ApiNullableFields)
 
+    def is_marked(self, schema, mark):
+        """Whether a member has this x- word, itself (beside its $ref too) or in the schema that it names."""
+        return bool(schema.get(mark) or self.resolve(schema).get(mark))
+
     def resolve(self, node):
         seen = 0
         while isinstance(node, dict) and "$ref" in node:
@@ -719,7 +723,7 @@ class RowTables:
             place = "ItemOrder" if "ItemOrder" in props and "ItemOrder" not in fields["Replace"] else ""
         columns = []
         # x-beside: a field the API keeps in a table of its own beside the row's, and answers with it. It is no column of the class: a save of its own sends it.
-        kept_beside = [x for x, x_schema in props.items() if g.resolve(x_schema).get("x-beside")]
+        kept_beside = [x for x, x_schema in props.items() if g.is_marked(x_schema, "x-beside")]
         for column, column_schema in props.items():
             if column in kept_beside:
                 continue
@@ -912,7 +916,7 @@ class ReferenceLists:
                 sys.exit(where + ": " + class_name + "." + column + " is served; take its line out.")
         columns = []
         # What the API computes or keeps beside the table is no column of the program's class: neither served nor left out. Those that lists.txt names are members of the class.
-        no_columns = [x for x in props if any(self.row_tables.generator.resolve(props[x]).get(y) for y in ("x-beside", "x-computed"))]
+        no_columns = [x for x in props if any(self.row_tables.generator.is_marked(props[x], y) for y in ("x-beside", "x-computed"))]
         for member in computed:
             if member not in no_columns or member in left_out:
                 sys.exit(where + ": " + class_name + "+" + member + " is not computed for a row of the list; take its line out.")

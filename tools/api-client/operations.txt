@@ -1587,3 +1587,33 @@ resolveDepositQuickBooksOnlineSend
 # The windows of an ortho case and of the ortho chart.
 getOrthoCaseEdit
 getOrthoChartWindow
+# RD-9 (docs/port-notes/READS-RD9.md): what the log-on window shows before anybody is signed in, whose Windows account or badge it is, the published release for
+# a computer that updates itself and for the one that publishes, and the state of the backups.
+getSignInScreen
+getAuthDirectory
+findAuthDirectoryUsers
+recordAuthDirectoryAttempt
+getPublishedRelease
+downloadReleaseFiles
+logReleaseRefusal
+publishReleasePart
+finishReleasePublish
+replaceReleaseKey
+getBackupStatus
+startBackup
+logStepWithoutBackup
+# What saves name as the screens they bring (x-screens) and was missing, and the windows that waited for an operation.
+listInsVerifyWorklist
+listCreditCards
+signCardTransaction
+listMaintenanceRuns
+getPatientsToMerge
+# Card terminals and the processors' own pages, which the server waits for; the rest of Database Maintenance's tools, and its window's list.
+listCardTerminals
+checkCardTerminal
+leaveCardTransaction
+listMaintenanceChecks
+updateMaintenanceChecks
+clearOldTransactionTexts
+recalculateDroppedPlanEstimates
+replaceNullTexts

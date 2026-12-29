@@ -157,7 +157,7 @@ namespace OpenPmsApi.Tests {
 					if(MergeRefusal!=null) {
 						return Problem(MergeRefusal.Value.status,MergeRefusal.Value.code,"The merge was refused.");
 					}
-					return Json(200,new ApiPatient { PatNum=mergePatientsRequest.PatNumInto,LName="Synthetic",FName="Kept" },ETag(1));
+					return Json(200,new PatientMerged { PatNum=mergePatientsRequest.PatNumInto,LName="Synthetic",FName="Kept",FilesNotMoved=2 },ETag(1));
 				}
 				case "createStatement": {
 					StatementNew statementNew=JsonSerializer.Deserialize<StatementNew>(body,ApiJson.Options)!;

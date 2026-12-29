@@ -143,7 +143,10 @@ namespace OpenPmsDental {
 			Guid guidAttempt=Guid.NewGuid();
 			UI.ProgressWin progressWin=new UI.ProgressWin();
 			progressWin.StartingMessage=Lan.g(this,"Merging patients...");
-			progressWin.ActionMain=() => OpenPmsDentalBusiness.Api.ApiPatientMerge.Merge(patNumFrom,patNumInto,listPatFieldsFromMerged,guidAttempt);
+			int? countFilesNotMoved=null;
+			progressWin.ActionMain=() => {
+				countFilesNotMoved=OpenPmsDentalBusiness.Api.ApiPatientMerge.Merge(patNumFrom,patNumInto,listPatFieldsFromMerged,guidAttempt).FilesNotMoved;
+			};
 			try {
 				progressWin.ShowDialog();
 			}
@@ -171,12 +174,12 @@ namespace OpenPmsDental {
 				,new List<UserOdPref>());
 			#endregion
 			//The API moves the files of an image folder; a file it could not copy keeps its document on the merged chart.
-			if(PrefC.AtoZfolderUsed!=DataStorageType.InDatabase) {
-				int countNotCopied=Documents.GetAllWithPat(patNumFrom).Length;
-				if(countNotCopied>0) {
-					MessageBox.Show(Lan.g(this,"Some files belonging to the from patient were not copied.")+"\r\n"
-						+Lan.g(this,"Number of files not copied")+": "+countNotCopied);
-				}
+			if(countFilesNotMoved==null && PrefC.AtoZfolderUsed!=DataStorageType.InDatabase) {//from a server that does not say it
+				countFilesNotMoved=Documents.GetAllWithPat(patNumFrom).Length;
+			}
+			if(countFilesNotMoved>0) {
+				MessageBox.Show(Lan.g(this,"Some files belonging to the from patient were not copied.")+"\r\n"
+					+Lan.g(this,"Number of files not copied")+": "+countFilesNotMoved);
 			}
 			textPatNumFrom.Text="";
 			textPatientNameFrom.Text="";

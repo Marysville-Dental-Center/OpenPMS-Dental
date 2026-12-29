@@ -163,6 +163,11 @@ class RowTablesTests(unittest.TestCase):
         row_tables = describe(bundle)
         self.assertEqual([c[0] for c in row_tables.tables[0]["columns"]], ["ColorListNum", "Name", "ItemOrder", "Note"])
         self.assertNotIn("Codes", gen.render_rows(PIN, row_tables))
+        # The mark can stand beside a reference (Benefit.YearlyMaximum), which has no numbers for its names.
+        bundle = make_bundle({"Codes": dict(ref("Words"), **{"x-beside": True}), "Note": {"type": "string"}}, lists=False)
+        bundle["components"]["schemas"]["Words"] = {"type": "string", "enum": ["One", "Two"]}
+        row_tables = describe(bundle)
+        self.assertEqual([c[0] for c in row_tables.tables[0]["columns"]], ["ColorListNum", "Name", "ItemOrder", "Note"])
 
     COLUMNS = {"Shade": ref("Shade"), "Seen": {"type": ["string", "null"], "format": "date-time"}, "IsOld": {"type": "boolean"}}
     KEYS = {"type": "array", "maxItems": 200, "items": {"type": "integer", "format": "int64", "minimum": 1}}

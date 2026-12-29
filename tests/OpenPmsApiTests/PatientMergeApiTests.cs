@@ -64,8 +64,9 @@ namespace OpenPmsApi.Tests {
 		[TestMethod]
 		public void Merge_SendsBothPatientsAndTheFieldsKeptFromTheMergedPatient_WithAnIdempotencyKey() {
 			Guid guidAttempt=Guid.NewGuid();
-			ApiPatient patient=ApiPatientMerge.Merge(6002,6001,new List<string> { "Locker","Locker","Language note" },guidAttempt);
+			PatientMerged patient=ApiPatientMerge.Merge(6002,6001,new List<string> { "Locker","Locker","Language note" },guidAttempt);
 			Assert.AreEqual(6001L,patient.PatNum,"The API answers with the kept patient.");
+			Assert.AreEqual(2,patient.FilesNotMoved,"And with the files that stayed behind, which the window tells staff.");
 			MergePatientsRequest mergePatientsRequest=Fake.ListMerges.Single();
 			Assert.AreEqual(6002L,mergePatientsRequest.PatNumFrom);
 			Assert.AreEqual(6001L,mergePatientsRequest.PatNumInto);

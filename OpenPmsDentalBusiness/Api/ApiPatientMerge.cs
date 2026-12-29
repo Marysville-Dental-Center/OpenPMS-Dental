@@ -65,9 +65,9 @@ namespace OpenPmsDentalBusiness.Api {
 		}
 
 		///<summary>mergePatients: the merged chart's records move to the kept one, its image files with them, and the families' aging is computed
-		///again; one transaction, then the files. Returns the kept patient. Throws ApiException (422 same_patient or insurance_and_discount_plan, 409
+		///again; one transaction, then the files. Returns the kept patient, with the number of files that stayed behind (null from a server that does not count them). Throws ApiException (422 same_patient or insurance_and_discount_plan, 409
 		///image_storage_unsupported, and the like); listPatFieldsFromMerged names the fields whose merged value is kept (the window's Yes).</summary>
-		public static ApiPatient Merge(long patNumFrom,long patNumInto,IReadOnlyList<string> listPatFieldsFromMerged,Guid guidAttempt) {
+		public static PatientMerged Merge(long patNumFrom,long patNumInto,IReadOnlyList<string> listPatFieldsFromMerged,Guid guidAttempt) {
 			if(listPatFieldsFromMerged.Count>MaxPatFieldsFromMerged) {
 				throw new ArgumentException("At most "+MaxPatFieldsFromMerged+" patient fields are named.",nameof(listPatFieldsFromMerged));
 			}
@@ -76,7 +76,7 @@ namespace OpenPmsDentalBusiness.Api {
 				PatNumInto=patNumInto,
 				PatFieldsFromMerged=listPatFieldsFromMerged.Distinct(StringComparer.Ordinal).ToList(),
 			};
-			return GetSession().Send<ApiPatient>(new ApiCall(ApiOperations.MergePatients) { Body=mergePatientsRequest,
+			return GetSession().Send<PatientMerged>(new ApiCall(ApiOperations.MergePatients) { Body=mergePatientsRequest,
 				IdempotencyKey=MakeKey(patNumFrom,patNumInto,guidAttempt),Timeout=TimeSpan.FromMinutes(10) }).Value!;
 		}
 	}
