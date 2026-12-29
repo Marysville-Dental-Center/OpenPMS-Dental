@@ -142,3 +142,5 @@ The cases are in `tests/InsuranceTests/EstimateCases.json` (made-up data), run b
   (`GetAnnualMaxDisplay`). The same scope: the same plan or both the patient's own, the same level (person or family), the same category, code group or code.
 - **0.00 is read in two ways where it has no such neighbour**, as before. Alone, it is "not entered": there is no limit. Beside a limit of the other level, it means that nothing is paid.
 - **An empty or 0.00 limit on a narrower scope lifts the wider one**, as before. Example: 0.00 on crowns beside $1,500 on the category General leaves crowns without a limit.
+- **A maximum without a category and another one on the category General**: the estimate uses the one on General, and the maximum that is shown is the same one. Then comes the one without a category, then one on a
+  category that is none of the standard ones.

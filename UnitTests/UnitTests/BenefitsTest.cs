@@ -916,18 +916,28 @@ namespace UnitTests.Benefits_Test {
 			long subNum=sub.InsSubNum;
 			//Patient Annual Max.
 			BenefitT.CreateAnnualMax(plan.PlanNum,15000);
-			//Procedure sub set benefit.
+			//Procedure sub set benefit. It stands on a category that is none of the standard ones, for these procedures only; it stood on the category General, whose limit is the one that the estimate uses for all.
+			CovCat covCat=CovCatT.CreateCovCat(suffix);
+			CovSpan covSpan=CovSpanT.CreateCovSpan(covCat.CovCatNum,"D9110","D9120");
 			Benefit ben=new Benefit();
 			ben.PlanNum=plan.PlanNum;
 			ben.BenefitType=InsBenefitType.Limitations;
-			ben.CovCatNum=1;
+			ben.CovCatNum=covCat.CovCatNum;
 			ben.CoverageLevel=BenefitCoverageLevel.Individual;
 			ben.MonetaryAmt=1399;
 			ben.TimePeriod=BenefitTimePeriod.CalendarYear;
 			Benefits.Insert(ben);
 			PatPlan patPlan=PatPlanT.CreatePatPlan(1,pat.PatNum,subNum);
-			List<Benefit> listPatBenefits=Benefits.GetForPlanOrPatPlan(plan.PlanNum,patPlan.PatPlanNum);
-			Assert.AreEqual(15000,Benefits.GetAnnualMaxDisplay(listPatBenefits,plan.PlanNum,patPlan.PatPlanNum,false));
+			try {
+				List<Benefit> listPatBenefits=Benefits.GetForPlanOrPatPlan(plan.PlanNum,patPlan.PatPlanNum);
+				Assert.AreEqual(15000,Benefits.GetAnnualMaxDisplay(listPatBenefits,plan.PlanNum,patPlan.PatPlanNum,false));
+			}
+			finally {
+				CovSpans.Delete(covSpan);
+				CovCats.Delete(covCat);//only this one: other tests left some
+				CovCats.RefreshCache();
+				CovSpans.RefreshCache();
+			}
 		}
 
 		///<summary>A yearly limit for a code group, such as implants, is not the plan's annual maximum, and does not hide it by being smaller.</summary>

@@ -162,8 +162,9 @@ namespace OpenPmsDentalBusiness {
 				listBenefitsMatching.Add(listBenefits[i]);
 			}
 			RemoveLimitsWithoutAmount(listBenefitsMatching);
-			//Get minimum benefit amount, preferring benefits with no catagory.
-			return listBenefitsMatching.OrderBy(x => x.CovCatNum!=0).ThenBy(x => x.MonetaryAmt).FirstOrDefault();
+			//The one that the estimate uses for most procedures: on the category General before one without a category, then a category that is none of the standard ones. Of two on the same, the lower.
+			int getOrder(Benefit benefit) => benefit.CovCatNum==0 ? 1 : CovCats.GetEbenCat(benefit.CovCatNum)==EbenefitCategory.General ? 0 : 2;
+			return listBenefitsMatching.OrderBy(getOrder).ThenBy(x => x.MonetaryAmt).FirstOrDefault();
 		}
 
 		///<summary>Only for display purposes rather than any calculations.  Gets a general deductible from the supplied list of benefits.  Ignores benefits that do not match either the planNum or the patPlanNum.</summary>
