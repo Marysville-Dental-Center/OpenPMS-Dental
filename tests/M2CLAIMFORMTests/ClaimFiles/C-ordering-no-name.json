@@ -1,0 +1,46 @@
+{
+  "Rows": "Rows.json",
+  "Claims": [
+    "C"
+  ],
+  "BatchNum": 7,
+  "MedType": "Medical",
+  "Receiver": {
+    "ISA02": "",
+    "ISA05": "ZZ",
+    "ISA07": "ZZ",
+    "ISA08": "RECEIVER1",
+    "ISA15": "T",
+    "GS03": "RECEIVER1",
+    "ISA16": "",
+    "SeparatorData": "",
+    "SeparatorSegment": "",
+    "SenderTIN": "991234567",
+    "SenderName": "Sample Billing",
+    "SenderTelephone": "5035550199",
+    "Description": "Sample Receiver"
+  },
+  "Settings": {
+    "EclaimsSeparateTreatProv": "1"
+  },
+  "Changed": [
+    {
+      "Table": "provider",
+      "Key": 50004,
+      "Column": "LName",
+      "Value": ""
+    },
+    {
+      "Table": "provider",
+      "Key": 50004,
+      "Column": "IsNotPerson",
+      "Value": "0"
+    },
+    {
+      "Table": "claim",
+      "Key": 50005,
+      "Column": "ProvOrderOverride",
+      "Value": "50004"
+    }
+  ]
+}

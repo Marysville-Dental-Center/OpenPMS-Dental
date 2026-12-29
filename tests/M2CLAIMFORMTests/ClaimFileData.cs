@@ -260,6 +260,8 @@ namespace M2CLAIMFORMTests {
 			{ PrefName.PracticeZip,"97000-1234" },{ PrefName.PracticePhone,"5035550100" },{ PrefName.PracticePayToAddress,"" },{ PrefName.UseBillingAddressOnClaims,"0" },{ PrefName.EclaimsSeparateTreatProv,"0" },
 			{ PrefName.EclaimsSubscIDUsesPatID,"0" },{ PrefName.ClaimMedProvTreatmentAsOrdering,"0" },{ PrefName.ClaimCobInsPaidBehavior,((int)EclaimCobInsPaidBehavior.Both).ToString(CultureInfo.InvariantCulture) },
 			{ PrefName.EasyNoClinics,"1" },{ PrefName.UseInternationalToothNumbers,"0" },
+			{ PrefName.PracticePayToAddress2,"" },{ PrefName.PracticePayToCity,"" },{ PrefName.PracticePayToST,"" },{ PrefName.PracticePayToZip,"" },{ PrefName.PracticeBillingAddress,"" },{ PrefName.PracticeBillingAddress2,"" },
+			{ PrefName.PracticeBillingCity,"" },{ PrefName.PracticeBillingST,"" },{ PrefName.PracticeBillingZip,"" },{ PrefName.PracticeBillingPhone,"" },
 		};
 
 		private static void SetPrefs() {

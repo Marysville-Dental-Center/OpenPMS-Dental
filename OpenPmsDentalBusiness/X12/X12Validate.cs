@@ -74,7 +74,7 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>StringBuilder does not get altered if no invalid data.</summary>
 		public static void BillProv(Provider billProv,StringBuilder strb) {
-			if(billProv.LName=="") {
+			if(!HasText(billProv.LName)) {
 				Comma(strb);
 				strb.Append("Billing Prov LName");
 			}
@@ -252,6 +252,15 @@ namespace OpenPmsDentalBusiness {
 				Comma(strb);
 				strb.Append("Secondary Subscriber Zip");
 			}
+		}
+
+		///<summary>What an X12 file has of a text, but for upper case and the separators of its receiver: without the characters that are not allowed, and trimmed.</summary>
+		public static string GetText(string str) {
+			return Regex.Replace(str??"","[^\\w!\"&'\\(\\)\\+,\\-\\./;\\?= #]|_","").Trim();
+		}
+
+		public static bool HasText(string str) {
+			return GetText(str)!="";
 		}
 
 		private static void Comma(StringBuilder strb){

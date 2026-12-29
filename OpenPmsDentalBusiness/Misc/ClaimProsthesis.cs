@@ -118,6 +118,27 @@ namespace OpenPmsDentalBusiness {
 				+"procedure's Original date";
 		}
 
+		///<summary>A replacement without a date whose code isn't a prosthesis, as when the code was changed elsewhere. Its window doesn't show the choice, so nobody can enter the date; saving it takes the mark away.</summary>
+		public static bool IsLeftover(Procedure procedure,ProcedureCode procedureCode) {
+			return !procedureCode.IsProsth && procedure.Prosthesis==CODE_REPLACEMENT && procedure.DateOriginalProsth.Year<1880;
+		}
+
+		///<summary>The procedure as it is sent: without a mark that is left over, on a copy; otherwise the procedure itself.</summary>
+		public static Procedure WithoutLeftover(Procedure procedure,ProcedureCode procedureCode) {
+			if(!IsLeftover(procedure,procedureCode)) {
+				return procedure;
+			}
+			Procedure procedureCopy=procedure.Copy();
+			procedureCopy.Prosthesis="";
+			return procedureCopy;
+		}
+
+		///<summary>The electronic claim's warning for a mark that is left over.</summary>
+		public static string GetMessageLeftover(Procedure procedure,ProcedureCode procedureCode) {
+			return procedureCode.ProcCode+(string.IsNullOrEmpty(procedure.ToothNum) ? "" : " #"+Tooth.Display(procedure.ToothNum))
+				+" is marked as a replacement but isn't a prosthesis: it is sent without the mark. Open the procedure and save it to take the mark away";
+		}
+
 		private static bool IsProsth(Procedure procedure,Func<long,ProcedureCode> funcGetCode) {
 			return funcGetCode(procedure.CodeNum)?.IsProsth??false;
 		}

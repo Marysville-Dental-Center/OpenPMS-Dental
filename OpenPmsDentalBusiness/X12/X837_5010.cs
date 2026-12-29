@@ -169,7 +169,8 @@ namespace OpenPmsDentalBusiness
 				sw.Write("ETACTICSINC"+s);//NM103 1/60 Name Last or Organization Name: Receiver Name.
 			}
 			else {
-				sw.Write(Sout(clearinghouseClin.Description,60)+s);//NM103 1/60 Name Last or Organization Name: Receiver Name.
+				string nameReceiver=Sout(clearinghouseClin.Description??"",60);
+				sw.Write((nameReceiver=="" ? Sout(clearinghouseClin.ISA08,60,hasUnderscores:true) : nameReceiver)+s);//NM103 1/60 Name Last or Organization Name: Receiver Name. Without one, its ID.
 			}
 			sw.Write(s//NM104 1/35 Name First: Not Used.
 				+s//NM105 1/25 Name Middle: Not Used.
@@ -302,6 +303,10 @@ namespace OpenPmsDentalBusiness
 					billingState=clinic.State;
 					billingZip=clinic.Zip;
 				}
+				if(!X12Validate.HasText(billingAddress1)) {//N301 is required.
+					billingAddress1=billingAddress2;
+					billingAddress2="";
+				}
 				sw.Write("N3"+s+Sout(billingAddress1,55));//N301 1/55 Address Information:
 				if(billingAddress2!="") {
 					sw.Write(s+Sout(billingAddress2,55));//N302 1/55 Address Information:
@@ -333,10 +338,7 @@ namespace OpenPmsDentalBusiness
 					//if(IsEmdeonDental(clearhouse) || clearhouse.CommBridge==EclaimsCommBridge.RECS) {
 					if(!IsDentiCal(clearinghouseClin)) { //Denti-Cal never wants this.
 						if(provClinicBill!=null && provClinicBill.StateLicense!="") {
-							sw.Write("REF"+s
-								+"0B"+s//REF01 2/3 Reference Identification Qualifier: 0B=State License Number.
-								+Sout(provClinicBill.StateLicense,50));//REF02 1/50 Reference Identification: 
-							EndSegment(sw);//REF03 and REF04 are not used.
+							WriteREF(sw,"0B",provClinicBill.StateLicense,50);//0B=State License Number.
 						}
 					}
 					//2010AA REF G5 (dental) Site Identification Number: NOT IN X12 5010 STANDARD DOCUMENTATION. Only required by Emdeon.
@@ -345,21 +347,13 @@ namespace OpenPmsDentalBusiness
 					}
 				}
 				//2010AA PER: IC (medical,institutional,dental) Billing Provider Contact Information: Probably required by a number of carriers and by Emdeon.
-				sw.Write("PER"+s
-					+"IC"+s//PER01 2/2 Contact Function Code: IC=Information Contact.
-					+Sout(PrefC.GetString(PrefName.PracticeTitle),60)+s//PER02 1/60 Name: Practice Title.
-					+"TE"+s);//PER03 2/2 Communication Number Qualifier: TE=Telephone.
 				if(PrefC.GetBool(PrefName.UseBillingAddressOnClaims)) {
-					sw.Write(Sout(PrefC.GetString(PrefName.PracticeBillingPhone),256));//PER04  1/256 Communication Number: Telephone number.
+					WritePER_IC(sw,PrefC.GetString(PrefName.PracticeBillingPhone));
 				}
-				else if(clinic==null){
-					sw.Write(Sout(PrefC.GetString(PrefName.PracticePhone),256));//PER04  1/256 Communication Number: Telephone number.
+				else {
+					WritePER_IC(sw,clinic==null ? PrefC.GetString(PrefName.PracticePhone) : clinic.Phone);
 				}
-				else{
-					sw.Write(Sout(clinic.Phone,256));//PER04  1/256 Communication Number: Telephone number.
-				}
-				EndSegment(sw);//PER05 through PER08 are situational and PER09 is not used. We do not use.
-				if(clinic!=null && clinic.PayToAddress!="") {//A clinic Pay To address override is present.
+				if(clinic!=null && X12Validate.HasText(clinic.PayToAddress)) {//A clinic Pay To address override is present.
 					//2010AB NM1: 87 (medical,institutional,dental) Pay-To Address Name.
 					sw.Write("NM1"+
 					s+"87"+s);//NM101 2/3 Entity Identifier Code: 87=Pay-to Provider.
@@ -378,12 +372,12 @@ namespace OpenPmsDentalBusiness
 					EndSegment(sw);
 					//2010AB N4: (medical,institutional,dental) Pay-To Address City, State, Zip Code.
 					sw.Write("N4"+s+Sout(clinic.PayToCity,30)+s//N401 2/30 City Name: 
-					+Sout(clinic.PayToState,2,2)+s//N402 2/2 State or Province Code: 
-					+Sout(clinic.PayToZip.Replace("-",""),15));//N403 3/15 Postal Code: 
+					+Sout(clinic.PayToState,2,2)//N402 2/2 State or Province Code: 
+					+GetPayToZip(clinic.PayToZip));//N403 3/15 Postal Code: 
 					EndSegment(sw);//NM404 through NM407 are either situational with United States as default, or not used, so we don't specify any of them.
 				}
 				else { //Use the practice PayToAddress if clinic is null or the clinic's PayToAddress is blank.
-					if(PrefC.GetString(PrefName.PracticePayToAddress)!="") {
+					if(X12Validate.HasText(PrefC.GetString(PrefName.PracticePayToAddress))) {
 						//2010AB NM1: 87 (medical,institutional,dental) Pay-To Address Name.
 						sw.Write("NM1"+
 						s+"87"+s);//NM101 2/3 Entity Identifier Code: 87=Pay-to Provider.
@@ -402,8 +396,8 @@ namespace OpenPmsDentalBusiness
 						EndSegment(sw);
 						//2010AB N4: (medical,institutional,dental) Pay-To Address City, State, Zip Code.
 						sw.Write("N4"+s+Sout(PrefC.GetString(PrefName.PracticePayToCity),30)+s//N401 2/30 City Name: 
-						+Sout(PrefC.GetString(PrefName.PracticePayToST),2,2)+s//N402 2/2 State or Province Code: 
-						+Sout(PrefC.GetString(PrefName.PracticePayToZip).Replace("-",""),15));//N403 3/15 Postal Code: 
+						+Sout(PrefC.GetString(PrefName.PracticePayToST),2,2)//N402 2/2 State or Province Code: 
+						+GetPayToZip(PrefC.GetString(PrefName.PracticePayToZip)));//N403 3/15 Postal Code: 
 						EndSegment(sw);//NM404 through NM407 are either situational with United States as default, or not used, so we don't specify any of them.
 					}
 				}
@@ -550,13 +544,13 @@ namespace OpenPmsDentalBusiness
 				//NM103 1/60 Name Last or Organization Name:
 				if(IsEMS(clearinghouseClin)) {
 					//This is a special situation requested by EMS.  This tacks the employer onto the end of the carrier.
-					sw.Write(Sout(carrier.CarrierName,30)+"|"+Sout(Employers.GetName(insPlan.EmployerNum),30)+s);
+					sw.Write(GetCarrierName(carrier,clearinghouseClin,30)+"|"+Sout(Employers.GetName(insPlan.EmployerNum),30)+s);
 				}
 				else if(IsDentiCal(clearinghouseClin)) {
 					sw.Write("DENTICAL"+s);
 				}
 				else {
-					sw.Write(Sout(carrier.CarrierName,60)+s);
+					sw.Write(GetCarrierName(carrier,clearinghouseClin,60)+s);
 				}
 				sw.Write(s//NM104 1/35 Name First: Not used.
 					+s//NM105 1/25 Name Middle: Not used.
@@ -931,17 +925,16 @@ namespace OpenPmsDentalBusiness
 				if(isOpenPmsApi) {
 					pwk06=OpenPmsApiClaimAttachments.GetAttachmentId(claim.ClaimNum);//CH-ATTACH: OPMS and the claim number.
 				}
-				if(pwk02=="BM" && pwk06=="") {//If By Mail is checked, they will typically leave attachment ID blank, but X12 requires a value, so we make one up.
+				if(pwk02=="BM" && !X12Validate.HasText(pwk06)) {//If By Mail is checked, they will typically leave attachment ID blank, but X12 requires a value, so we make one up.
 					pwk06="00";
 				}
-				pwk06=Sout(pwk06,80,2);
-				if(pwk01.Trim()!="" && pwk06!="") {
+				if(pwk01.Trim()!="" && X12Validate.HasText(pwk06)) {
 					sw.Write("PWK"+s
 						+pwk01+s//PWK01 2/2 Report Type Code:
 						+pwk02+s//PWK02 1/2 Report Transmission Code: EL=Electronically Only, BM=By Mail.
 						+s+s//PWK03 and PWK04: Not Used.
 						+"AC"+s//PWK05 1/2 Identification Code Qualifier: AC=Attachment Control Number.
-						+pwk06);//PWK06 2/80 Identification Code:
+						+Sout(pwk06,80,2));//PWK06 2/80 Identification Code:
 					EndSegment(sw);//PWK07 through PWK09 are not used.
 				}
 				#endregion Claim PWK
@@ -962,10 +955,7 @@ namespace OpenPmsDentalBusiness
 				if(medType==EnumClaimMedType.Dental) {
 					//2300 REF: G3 (dental) Predetermination Identification. Situational.  Required when sending claim for previously predetermined services. Do not send prior authorization number here.
 					if(claim.PreAuthString!="") {//validated to be empty for medical and inst
-						sw.Write("REF"+s
-							+"G3"+s//REF01 2/3 G3=Predetermination of Benefits Identification Number.
-							+Sout(claim.PreAuthString,50));//REF02 1/50 Predeterm of Benfits Identifier.
-						EndSegment(sw);//REF03 and REF04 are not used.
+						WriteREF(sw,"G3",claim.PreAuthString,50);//G3=Predetermination of Benefits Identification Number.
 					}
 				}
 				//2300 REF: 4N (medical,institutional,dental) Service Authorization Exception Code. Situational. Required if services were performed without authorization.
@@ -979,34 +969,22 @@ namespace OpenPmsDentalBusiness
 					//Seems to be required by Medicaid when voiding a claim or resubmitting a claim by setting the CLM05-3.
 				if(claim.CorrectionType!=ClaimCorrectionType.Original 
 					|| claim.UniformBillType.Length>2 && (claim.UniformBillType.Substring(2,1)=="6" || claim.UniformBillType.Substring(2,1)=="7" || claim.UniformBillType.Substring(2,1)=="8")) { //correction, replacement or void.
-					sw.Write("REF"+s
-						+"F8"+s//REF01 2/3 Reference Identification Qualifier: F8=Original Reference Number.
-						+Sout(claim.OrigRefNum,50));//REF02 1/50 Reference Identification: Payer Claim Control Number.
-					EndSegment(sw);//REF03 and REF04 are not used.
+					WriteREF(sw,"F8",claim.OrigRefNum,50);//F8=Original Reference Number.
 				}
 				//2300 REF: 9F (medical,institutional,dental) Referral Number. Situational. Required when a referral number is assigned by the payer or Utilization Management Organization (UMO) AND a referral is involved.
 				if(claim.RefNumString!="") {
-					sw.Write("REF"+s
-						+"9F"+s//REF01 2/3 Reference Identification Qualifier: 9F=Referral Number.
-						+Sout(claim.RefNumString,30));//REF02 1/50 Reference Identification:
-					EndSegment(sw);//REF03 and REF04 are not used.
+					WriteREF(sw,"9F",claim.RefNumString,30);//9F=Referral Number.
 				}
 				//2300 REF: X4 (medical) Clinical Laboratory Improvement Amendment (CLIA) Number. Situational. We do not use.
 				//2300 REF: G1 (medical,institutional,dental) Prior Authorization. Situational. Do not report predetermination of benefits id number here. G1 and G3 were muddled in 4010.  
 				if(claim.PriorAuthorizationNumber!="") {
-					sw.Write("REF"+s
-						+"G1"+s//REF01 2/3 Reference Identification Qualifier: G1=Prior Authorization Number.
-						+Sout(claim.PriorAuthorizationNumber,50));//REF02 1/50 Reference Identification: Prior Authorization Number.
-					EndSegment(sw);//REF03 and REF04 are not used.
+					WriteREF(sw,"G1",claim.PriorAuthorizationNumber,50);//G1=Prior Authorization Number.
 				}					
 				//2300 REF: 9A (medical,institutional,dental) Repriced Claim Number. Situational. We do not use. 
 				//2300 REF: 9C (medical,institutional,dental) Adjusted Repriced Claim Number. Situational. We do not use.
 				//2300 REF: D9 (medical,institutional,dental) Claim Identifier For Transmission Intermediaries. Situational.
 				if(IsClaimConnect(clearinghouseClin)) { //Since this information has only been requested by ClaimConnect and is optional in the specification, we should only add specific clearinghouses here when requested.
-					sw.Write("REF"+s
-						+"D9"+s//REF01 2/3 Reference Identification Qualifier: D9=Claim Number.
-						+Sout(claim.ClaimIdentifier,20));//REF02 1/50 Reference Identification: Value Added Network Trace Number. From specification, maximum of 20 characters even though there is space for 50.
-					EndSegment(sw);//REF03 and REF04 are not used.
+					WriteREF(sw,"D9",claim.ClaimIdentifier,20);//D9=Claim Number.
 				}
 				//2300 REF: LX (medical,institutional) Investigational Device Exemption Number. Situational. Required for FDA IDE.
 				//2300 REF: LU (institutional) Auto Accident State. Situational. Seems to me to be a duplicate of the info in CLM11.
@@ -1029,6 +1007,8 @@ namespace OpenPmsDentalBusiness
 					}
 				}
 				note+=claim.ClaimNote;
+				//A line break is a space, as in the other formats, and what isn't allowed goes before the note is cut into pieces: else a piece could be empty, or begin with characters of the one before it.
+				note=Sout(Regex.Replace(note,"\r\n|[\r\n\t]"," "),trimWhiteSpace:false);
 				int maxNoteLength=0;
 				if(medType==EnumClaimMedType.Medical) {
 					maxNoteLength=80;//Segment repeat only 1 time for a total of 1*80=80 chars.
@@ -1040,9 +1020,13 @@ namespace OpenPmsDentalBusiness
 					maxNoteLength=400;//Segment repeats up to 5 times for a total of 5*80=400 chars.
 				}
 				for(int j=0;j<Math.Min(maxNoteLength,note.Length);j+=80) {
+					string nte02=note.Substring(j,Math.Min(80,note.Length-j));
+					if(nte02.Trim()=="") {
+						continue;
+					}
 					sw.Write("NTE"+s
 						+"ADD"+s//NTE01 3/3 Note Reference Code: ADD=Additional information.
-						+Sout(note.Substring(j),80,trimWhiteSpace:false));//NTE02 1/80 Description:
+						+nte02);//NTE02 1/80 Description:
 					EndSegment(sw);
 				}
 				//2300 NTE: (institutional) Billing Note. Situational. We do not use.
@@ -1291,10 +1275,7 @@ namespace OpenPmsDentalBusiness
 							//The state licence number can be anywhere between 4 and 14 characters depending on state, and most states have more than one state license format. 
 							//Therefore, we only validate that the state license is present or not.
 							if(provClinicTreat!=null && !provClinicTreat.StateLicense.IsNullOrEmpty()) { 
-								sw.Write("REF"+s
-									+"0B"+s//REF01 2/3 Reference Identification Qualifier: 0B=State License Number.
-									+Sout(provClinicTreat.StateLicense,50));//REF02 1/50 Reference Identification:
-								EndSegment(sw);//REF03 and REF04 are not used.
+								WriteREF(sw,"0B",provClinicTreat.StateLicense,50);//0B=State License Number.
 							}
 						}
 						if(IsEmdeonDental(clearinghouseClin)) { //Always required by Emdeon Dental.
@@ -1509,13 +1490,13 @@ namespace OpenPmsDentalBusiness
 							employerNum=otherPlan.EmployerNum;
 						}
 						//This is a special situation requested by EMS.  This tacks the employer onto the end of the carrier.
-						sw.Write(Sout(otherCarrier.CarrierName,30)+"|"+Sout(Employers.GetName(employerNum),30)+s);
+						sw.Write(GetCarrierName(otherCarrier,clearinghouseClin,30)+"|"+Sout(Employers.GetName(employerNum),30)+s);
 					}
 					else if(IsDentiCal(clearinghouseClin)) {
 						sw.Write("DENTICAL"+s);
 					}
 					else {
-						sw.Write(Sout(otherCarrier.CarrierName,60)+s);
+						sw.Write(GetCarrierName(otherCarrier,clearinghouseClin,60)+s);
 					}
 					sw.Write(s//NM104 1/35 Name First: Not used.
 						+s//NM105 1/25 Name Middle: Not used.
@@ -1605,6 +1586,7 @@ namespace OpenPmsDentalBusiness
 					proc=Procedures.GetProcFromList(procList,claimProcs[j].ProcNum);
 					procCode=ProcedureCodes.GetProcCode(proc.CodeNum);
 					proc=ClaimProsthesis.ForClaim(proc,procCode,claim);//Open PMS (CLAIM-PROSTH): a prosthesis with no choice of its own takes the claim's (a claim made before the choice moved to the procedures)
+					proc=ClaimProsthesis.WithoutLeftover(proc,procCode);
 					//2400 LX: Service Line Number.
 					sw.Write("LX"+s+(j+1).ToString());//LX01 1/6 Assigned Number:
 					EndSegment(sw);
@@ -1669,6 +1651,9 @@ namespace OpenPmsDentalBusiness
 									diagMatchCount++;
 								}
 							}
+							if(diagMatchCount==0 && listDiagnoses.Count>0 && listDiagnoses[0]!="") {//Its own are ICD-9, which are not sent.
+								sw.Write("1");//use primary.
+							}
 						}
 						if(proc.Urgency==ProcUrgency.Emergency) {
 							//SV108 Monetary Amount 1/18: Not used.
@@ -1681,25 +1666,27 @@ namespace OpenPmsDentalBusiness
 					else if(medType==EnumClaimMedType.Institutional) {
 						//2400 SV2: Institutional Service Line.
 						sw.Write("SV2"+s
-							+Sout(proc.RevCode,48)+s//SV201 1/48 Product/Service ID: Revenue Code, validated.
-							//SV202 Composite Medical Procedure Identifier
-							+"HC"+isa16//SV202-1 2/2 Product/Service ID Qualifier: HC=Health Care. Includes CPT codes.
-							+Sout(claimProcs[j].CodeSent));//SV202-2 1/48 Product/Service ID: Procedure code. 
-						//mods validated to be exactly 2 char long or else blank.
-						if(proc.CodeMod1!="" || proc.CodeMod2!="" || proc.CodeMod3!="" || proc.CodeMod4!="" || proc.ClaimNote!="") {
-							sw.Write(isa16+Sout(proc.CodeMod1));//SV202-3 2/2 Procedure Modifier: Situational.
-						}
-						if(proc.CodeMod2!="" || proc.CodeMod3!="" || proc.CodeMod4!="" || proc.ClaimNote!="") {
-							sw.Write(isa16+Sout(proc.CodeMod2));//SV202-4 2/2 Procedure Modifier: Situational.
-						}
-						if(proc.CodeMod3!="" || proc.CodeMod4!="" || proc.ClaimNote!="") {
-							sw.Write(isa16+Sout(proc.CodeMod3));//SV202-5 2/2 Procedure Modifier: Situational.
-						}
-						if(proc.CodeMod4!="" || proc.ClaimNote!="") {
-							sw.Write(isa16+Sout(proc.CodeMod4));//SV202-6 2/2 Procedure Modifier: Situational.
-						}
-						if(proc.ClaimNote!="") {
-							sw.Write(isa16+Sout(proc.ClaimNote,80));//SV202-7 1/80 Description: Situational.
+							+Sout(proc.RevCode,48)+s);//SV201 1/48 Product/Service ID: Revenue Code, validated.
+						//SV202 Composite Medical Procedure Identifier. Situational: without a code, the revenue code stands alone.
+						if(X12Validate.HasText(claimProcs[j].CodeSent)) {
+							sw.Write("HC"+isa16//SV202-1 2/2 Product/Service ID Qualifier: HC=Health Care. Includes CPT codes.
+								+Sout(claimProcs[j].CodeSent));//SV202-2 1/48 Product/Service ID: Procedure code. 
+							//mods validated to be exactly 2 char long or else blank.
+							if(proc.CodeMod1!="" || proc.CodeMod2!="" || proc.CodeMod3!="" || proc.CodeMod4!="" || proc.ClaimNote!="") {
+								sw.Write(isa16+Sout(proc.CodeMod1));//SV202-3 2/2 Procedure Modifier: Situational.
+							}
+							if(proc.CodeMod2!="" || proc.CodeMod3!="" || proc.CodeMod4!="" || proc.ClaimNote!="") {
+								sw.Write(isa16+Sout(proc.CodeMod2));//SV202-4 2/2 Procedure Modifier: Situational.
+							}
+							if(proc.CodeMod3!="" || proc.CodeMod4!="" || proc.ClaimNote!="") {
+								sw.Write(isa16+Sout(proc.CodeMod3));//SV202-5 2/2 Procedure Modifier: Situational.
+							}
+							if(proc.CodeMod4!="" || proc.ClaimNote!="") {
+								sw.Write(isa16+Sout(proc.CodeMod4));//SV202-6 2/2 Procedure Modifier: Situational.
+							}
+							if(proc.ClaimNote!="") {
+								sw.Write(isa16+Sout(proc.ClaimNote,80));//SV202-7 1/80 Description: Situational.
+							}
 						}
 						sw.Write(s//SV202-8 is not used.
 							+ODNumberText.ToStringG15(claimProcs[j].FeeBilled,CultureInfo.InvariantCulture)+s);//SV203 1/18 Monetary Amount: Charge Amt.
@@ -1859,7 +1846,7 @@ namespace OpenPmsDentalBusiness
 						}
 					}
 					//2400 DTP: 139/441 (dental) Date Prior Placement. Situational. Required when replacement.
-					if(proc.Prosthesis=="R") {//already validated date
+					if(medType==EnumClaimMedType.Dental && proc.Prosthesis=="R" && proc.DateOriginalProsth.Year>1880) {//The date is validated. The other formats have no such segment.
 						sw.Write("DTP"+s
 							+(proc.IsDateProsthEst?"139":"441")+s//DTP01 3/3 Date/Time Qualifier: 139=Estimated, 441=Prior Placement.
 							+"D8"+s//DTP02 2/3 Date Time Period Format Qualifier: D8=Date Expressed in Format CCYYMMDD.
@@ -1941,12 +1928,14 @@ namespace OpenPmsDentalBusiness
 					#region Service PS1
 					//2400 PS1: (medical) Purchased Service Information. Situational.
 					if(medType==EnumClaimMedType.Medical && claim.IsOutsideLab) {
-						string provID=provClinicProc?.StateLicense;
-						if(string.IsNullOrEmpty(provID)) {
-							provID=(provOrderProc??provTreatProc)?.NationalProvID??"";
+						string provID=Sout(provClinicProc?.StateLicense??"",50);
+						if(provID=="") {
+							provID=Sout((provOrderProc??provTreatProc)?.NationalProvID??"",50);
 						}
-						sw.Write("PS1"+s+provID+s+claimFeeBilled.ToString("f2",CultureInfo.InvariantCulture));
-						EndSegment(sw);
+						if(provID!="") {//PS101 is required.
+							sw.Write("PS1"+s+provID+s+claimFeeBilled.ToString("f2",CultureInfo.InvariantCulture));
+							EndSegment(sw);
+						}
 					}
 					#endregion Service PS1
 					//2400 HCP: (medical,institutional,dental) Line Pricing/Repricing Information. Situational. Not used by providers. Not supported.
@@ -1983,10 +1972,7 @@ namespace OpenPmsDentalBusiness
 							EndSegment(sw);//PRV04 through PRV06 not used.
 							//2420A REF: (medical) Rendering Provider Secondary Identification.
 							if(!string.IsNullOrEmpty(provClinicProc?.StateLicense)) {//REF02 is required: without a license at this clinic there is no segment
-								sw.Write("REF"+s
-									+"0B"+s//REF01 2/3 Reference Identification Qualifier: 0B=State License Number.
-									+Sout(provClinicProc.StateLicense,50));//REF02 1/50 Reference Identification
-								EndSegment(sw);//REF03 1/80 Description: Not used. REF04 Reference Identifier: Situational. Not used when REF01 is 0B or 1G.
+								WriteREF(sw,"0B",provClinicProc.StateLicense,50);//0B=State License Number.
 							}
 						}
 						if(claim.IsOutsideLab) {
@@ -1995,17 +1981,18 @@ namespace OpenPmsDentalBusiness
 							Provider provPurchased=provOrderProc??provTreatProc;
 							sw.Write("NM1"+s
 								+"QB"+s//NM101 2/3 Entity Identifier Code: QB=Purchase Service Provider.
-								+(provPurchased.IsNotPerson?"2":"1")+s//NM102 1/1 Entity Type Qualifier: 1=Person, 2=Non-Person.
-								+s+s+s+s+s//NM103 through NM107: Not used.
-								+"XX"+s//NM108 1/2 Identification Code Qualifier: XX=NPI.
-								+Sout(provPurchased.NationalProvID,80));//NM109 2/80 Identification Code: NPI validated.
+								+(provPurchased.IsNotPerson?"2":"1"));//NM102 1/1 Entity Type Qualifier: 1=Person, 2=Non-Person.
+							string npiPurchased=Sout(provPurchased.NationalProvID??"",80);//An ordering provider that isn't a person isn't validated.
+							if(npiPurchased.Length>1) {
+								sw.Write(s
+									+s+s+s+s+s//NM103 through NM107: Not used.
+									+"XX"+s//NM108 1/2 Identification Code Qualifier: XX=NPI.
+									+npiPurchased);//NM109 2/80 Identification Code.
+							}
 							EndSegment(sw);//NM110 through NM112 are not used.
 							//2420B REF: Purchased Service Provider Secondary Identificaiton. Situational.
 							if(!string.IsNullOrEmpty(provClinicProc?.StateLicense)) {
-								sw.Write("REF"+s
-									+"0B"+s//REF01 2/3 Reference Identification Qualifier: 0B=State License Number
-									+Sout(provClinicProc.StateLicense,50));//REF02 1/50 Reference Indentification
-								EndSegment(sw);//REF03 1/80 Description: Not used. REF04 Reference Identifier: Situational. Not used when REF01 is 0B or 1G.
+								WriteREF(sw,"0B",provClinicProc.StateLicense,50);//0B=State License Number
 							}
 						}
 						//2420C NM1: 77 (medical) Service Facility Location Name. Situational.  If site is different on selected procs, then likely unintentional.
@@ -2015,7 +2002,7 @@ namespace OpenPmsDentalBusiness
 						//2420D NM1: DQ (medical) Supervising Provider Name. Situational. We do not support.
 						//2420D REF: (medical) Supervising Provider Secondary Identification. Situational. We do not support.
 						//This loop can only be used for a provider that is a person, not an organization, so we don't send this loop if not a person.
-						if(provOrderProc!=null && !provOrderProc.IsNotPerson) { //Ordering provider is a person.
+						if(provOrderProc!=null && !provOrderProc.IsNotPerson && X12Validate.HasText(provOrderProc.LName)) { //Ordering provider is a person. Without a name there is no NM1, and N3, N4 and PER can't stand alone.
 							//2420E NM1: DK (medical) Ordering Provider Name. Situational. Required to be a person.
 							WriteNM1Provider("DK",sw,provOrderProc);
 							//2420E N3: (medical) Ordering Provider Address. Situational.
@@ -2032,17 +2019,7 @@ namespace OpenPmsDentalBusiness
 							EndSegment(sw);//N404 through N407 are either not used or only required when outside of the United States.						
 							//2420E REF: (medical) Ordering Provider Secondary Identification. Situational. Required before NPIs were in effect. We do not use this segment because we require NPI.
 							//2420E PER: (medical) Ordering Provider Contact Information. Situational.
-							sw.Write("PER"+s
-								+"IC"+s//PER01 2/2 Contact Function Code: IC=Information Contact.
-								+Sout(PrefC.GetString(PrefName.PracticeTitle),60)+s//PER02 1/60 Name: Practice Title.
-								+"TE"+s);//PER03 2/2 Communication Number Qualifier: TE=Telephone.
-							if(clinic==null) {
-								sw.Write(Sout(PrefC.GetString(PrefName.PracticePhone),256));//PER04 1/256 Communication Number: Telephone number.
-							}
-							else {
-								sw.Write(Sout(clinic.Phone,256));//PER04 1/256 Communication Number: Telephone number.
-							}
-							EndSegment(sw);//PER05 through PER08 are situational and PER09 is not used. We do not use.
+							WritePER_IC(sw,clinic==null ? PrefC.GetString(PrefName.PracticePhone) : clinic.Phone);
 						}
 						//2420F NM1: (medical) Referring Provider Name. Situational. We do not use.
 						//2420F REF: (medical) Referring Provider Secondary Identification. Situational. We do not use.
@@ -2077,10 +2054,7 @@ namespace OpenPmsDentalBusiness
 							WriteNM1Provider("82",sw,provTreatProc.FName,provTreatProc.MI,provTreatProc.LName,provTreatProc.NationalProvID,false);
 							//2420C REF: Rendering Provider Secondary Identification. Situational.
 							if(!string.IsNullOrEmpty(provClinicProc?.StateLicense)) {//REF02 is required: without a license at this clinic there is no segment
-								sw.Write("REF"+s
-									+"0B"+s//REF01 2/3 Reference Identification Qualifier: 0B=State License Number.
-									+Sout(provClinicProc.StateLicense,50));//REF02 1/50 Reference Identification
-								EndSegment(sw);//REF03 through REF04 are not used or situational.
+								WriteREF(sw,"0B",provClinicProc.StateLicense,50);//0B=State License Number.
 							}
 						}
 						//2420D NM1: DN (institutional) Referring Provider Name. Situational. We do not use.
@@ -2105,10 +2079,7 @@ namespace OpenPmsDentalBusiness
 							//2420A REF: (dental) Rendering Provider Secondary Identification. Never required because we always send NPI (validated).
 							if(!IsDentiCal(clearinghouseClin)) { //Denti-Cal never wants this.
 								if(provClinicProc!=null && provClinicProc.StateLicense!="") {
-									sw.Write("REF"+s
-										+"0B"+s//REF01 2/3 Reference Identification Qualifier: 0B=State License Number.
-										+Sout(provClinicProc.StateLicense,50));//REF02 1/50 Reference Identification: 
-									EndSegment(sw);//REF03 1/80 Description: Not used. REF04 Reference Identifier: Situational. Not used when REF01 is 0B or 1G.
+									WriteREF(sw,"0B",provClinicProc.StateLicense,50);//0B=State License Number.
 								}
 							}
 						}
@@ -2132,8 +2103,9 @@ namespace OpenPmsDentalBusiness
 								+Sout(GetCarrierElectID(otherCarrier,clearinghouseClin),80,2)+s//SVD01 2/80 Identification Code.  Other payer primary identifier.
 								+AmountToStrNoLeading(claimProcOther.InsPayAmt)+s//SVD02 1/18 Monetary Amount: Service line paid amount.
 								//SVD03-1 and SVD03-2 say what the other insurance paid for: this line, so they are as in its SV1, SV2 or SV3 (docs/port-notes/CLAIM-GOLDEN.md).
-								+(medType==EnumClaimMedType.Dental ? "AD" : "HC")+isa16//SVD03-1 2/2 Product/Service ID Qualifier.  Required.
-								+(medType==EnumClaimMedType.Dental ? Sout(claimProcs[j].CodeSent,5) : Sout(claimProcs[j].CodeSent))+s//SVD03-2 1/48 Product/Service ID.  Procedure Code.  Required.
+								+(!X12Validate.HasText(claimProcs[j].CodeSent) ? ""//Only for an institutional claim, whose line has none either.
+									: (medType==EnumClaimMedType.Dental ? "AD" : "HC")+isa16//SVD03-1 2/2 Product/Service ID Qualifier.  Required.
+									+(medType==EnumClaimMedType.Dental ? Sout(claimProcs[j].CodeSent,5) : Sout(claimProcs[j].CodeSent)))+s//SVD03-2 1/48 Product/Service ID.  Procedure Code.  Required.
 								//SVD03-3 2/2 Procedure Modifier.  Situational.  We do not use.
 								//SVD03-4 2/2 Procedure Modifier.  Situational.  We do not use.
 								//SVD03-5 2/2 Procedure Modifier.  Situational.  We do not use.
@@ -2346,10 +2318,7 @@ namespace OpenPmsDentalBusiness
 			ProviderIdent[] provIdents=ProviderIdents.GetForPayor(prov.ProvNum,payorID);
 			for(int i=0;i<provIdents.Length;i++) {
 				if(provIdents[i].SuppIDType==ProviderSupplementalID.SiteNumber) {
-					sw.Write("REF"+s
-						+"G5"+s//REF01 2/3 Reference Identification Qualifier: 
-						+Sout(provIdents[i].IDNumber,50));//REF02 1/50 Reference Identification:
-					EndSegment(sw);//REF03 and REF04 are not used.
+					WriteREF(sw,"G5",provIdents[i].IDNumber,50);//G5=Site number.
 				}
 			}
 		}
@@ -2373,10 +2342,7 @@ namespace OpenPmsDentalBusiness
 				}
 			}
 			if(provID!="") {
-				sw.Write("REF"+s
-		      +segmentType+s//REF01 2/3 Reference Identification Qualifier: G2=all payers including Medicare, Medicaid, Blue Cross, etc. LU=Location Number.
-		      +Sout(provID,50));//REF02 1/50 Reference Identification:
-		    EndSegment(sw);//REF03 and REF04 are not used.
+				WriteREF(sw,segmentType,provID,50);//G2=all payers including Medicare, Medicaid, Blue Cross, etc. LU=Location Number.
 			}
 		}
 
@@ -2397,27 +2363,31 @@ namespace OpenPmsDentalBusiness
 
 		///<summary>A generic function that is reused because there are many identical provider NM1 segments within the X12 specification.</summary>
 		private static void WriteNM1Provider(string entityIdentifierCode,StreamWriter sw,string FName,string middleName,string LName,string NPI,bool isNotPerson) {
+			LName=Sout(LName??"",60);
+			FName=Sout(FName??"",35);
+			middleName=Sout(middleName??"",25);
+			NPI=Sout(NPI??"",80);
 			if(LName=="") {
 				return;
 			}
 			sw.Write("NM1"+s
 				+entityIdentifierCode+s//NM101 2/3 Entity Identifier Code: Used to identify the type of provider being specified.
 				+(isNotPerson?"2":"1")+s//NM102 1/1 Entity Type Qualifier: 1=Person, 2=Non-Person.
-				+Sout(LName,60));//NM103 1/60 Name Last or Organization Name:
+				+LName);//NM103 1/60 Name Last or Organization Name:
 			if((FName!="" && !isNotPerson) || (middleName!="" && !isNotPerson) || NPI.Length>1) {
 				sw.Write(s//end of NM103.
-					+(isNotPerson?"":Sout(FName,35)));//NM104 1/35 Name First:
+					+(isNotPerson?"":FName));//NM104 1/35 Name First:
 			}
 			if((middleName!="" && !isNotPerson) || NPI.Length>1) {
 				sw.Write(s//end of NM104.
-					+(isNotPerson?"":Sout(middleName,25)));//NM105 1/25 Name Middle:
+					+(isNotPerson?"":middleName));//NM105 1/25 Name Middle:
 			}
 			if(NPI.Length>1) {
 				sw.Write(s//end of NM105.
 					+s//NM106 1/10 Name Prefix: Not Used.
 					+s//NM107 1/10 Name Suffix: We don't support.
 					+"XX"+s//NM108 1/2 Identification Code Qualifier: Situational. Required since after the HIPAA date. XX=NPI.
-					+Sout(NPI,80));//NM109 2/80 Identification Code:  NPI validated.
+					+NPI);//NM109 2/80 Identification Code:  NPI validated.
 			}
 			EndSegment(sw);//NM110 through NM112 are not used.
 		}
@@ -2453,6 +2423,44 @@ namespace OpenPmsDentalBusiness
 		}
 
 		///<summary>Writes the segment terminator and a newline char to the stream and then increments the segment count.</summary>
+		///<summary>A REF with this qualifier (REF01). No segment when nothing is left of the value: REF02 is required. REF03 and REF04 are not used.</summary>
+		private static void WriteREF(StreamWriter sw,string ref01,string value,int maxL) {
+			string ref02=Sout(value??"",maxL);
+			if(ref02=="") {
+				return;
+			}
+			sw.Write("REF"+s
+				+ref01+s//REF01 2/3 Reference Identification Qualifier.
+				+ref02);//REF02 1/50 Reference Identification.
+			EndSegment(sw);
+		}
+
+		///<summary>The practice as the contact. No segment without a telephone number: PER04 is required. PER05 through PER08 are situational and PER09 is not used. We do not use.</summary>
+		private static void WritePER_IC(StreamWriter sw,string phone) {
+			string per04=Sout(phone??"",256);
+			if(per04=="") {
+				return;
+			}
+			sw.Write("PER"+s
+				+"IC"+s//PER01 2/2 Contact Function Code: IC=Information Contact.
+				+Sout(PrefC.GetString(PrefName.PracticeTitle),60)+s//PER02 1/60 Name: Practice Title.
+				+"TE"+s//PER03 2/2 Communication Number Qualifier: TE=Telephone.
+				+per04);//PER04 1/256 Communication Number: Telephone number.
+			EndSegment(sw);
+		}
+
+		///<summary>With its separator. Nothing for none: the segment ends with the state then.</summary>
+		private static string GetPayToZip(string zip) {
+			string n403=Sout(zip.Replace("-",""),15);
+			return n403=="" ? "" : s+n403;
+		}
+
+		///<summary>The payer ID stands in the place of a name that is missing: NM103 is required.</summary>
+		private static string GetCarrierName(Carrier carrier,Clearinghouse clearinghouse,int maxL) {
+			string nm103=Sout(carrier.CarrierName??"",maxL);
+			return nm103=="" ? Sout(GetCarrierElectID(carrier,clearinghouse),maxL) : nm103;
+		}
+
 		private static void EndSegment(StreamWriter sw) {
 			sw.Write(endSegment);
 			seg++;
@@ -2786,6 +2794,9 @@ namespace OpenPmsDentalBusiness
 		public static void Validate(Clearinghouse clearinghouseClin,ClaimSendQueueItem queueItem,bool skipUB04=false){//,out string warning) {
 			StringBuilder strb=new StringBuilder();
 			string warning="";
+			void Warn(string text) {
+				warning+=(warning=="" ? "" : ",")+text;
+			}
 			if(clearinghouseClin==null) {
 				Comma(strb);
 				strb.Append("Clearinghouse not found.");
@@ -2865,7 +2876,16 @@ namespace OpenPmsDentalBusiness
 					Comma(strb);
 					strb.Append("Clinic billing zip must contain nine digits.");
 				}
-				if(HasPOBox(clinic.BillingAddress)) {
+				if(!X12Validate.HasText(clinic.BillingAddress)) {
+					if(X12Validate.HasText(clinic.BillingAddress2)) {
+						Warn("Clinic billing address has no first line: the second is sent as the first");
+					}
+					else {
+						Comma(strb);
+						strb.Append("Clinic Billing Address");
+					}
+				}
+				if(HasPOBox(X12Validate.HasText(clinic.BillingAddress) ? clinic.BillingAddress : clinic.BillingAddress2)) {
 					Comma(strb);
 					strb.Append("Clinic billing address cannot be a P.O. BOX when used for e-claims.");
 				}
@@ -2906,10 +2926,10 @@ namespace OpenPmsDentalBusiness
 					strb.Append("Clinic address cannot be a P.O. BOX when used for e-claims.");
 				}
 			}
-			if(clinic==null || (clinic!=null && clinic.PayToAddress=="")) {//No clinic Pay To address.
+			if(clinic==null || !X12Validate.HasText(clinic.PayToAddress)) {//No clinic Pay To address.
 				//If PayTo options exist, we're using them always for PayTo information, so always check them for validity.
 				//We don't check the PayToAddress for validation because simply not being blank is good enough.
-				if(PrefC.GetString(PrefName.PracticePayToAddress).Trim()!="") {
+				if(X12Validate.HasText(PrefC.GetString(PrefName.PracticePayToAddress))) {
 					if(PrefC.GetString(PrefName.PracticePayToCity).Trim().Length<2) {
 						Comma(strb);
 						strb.Append("Practice Pay To City");
@@ -2917,6 +2937,9 @@ namespace OpenPmsDentalBusiness
 					if(PrefC.GetString(PrefName.PracticePayToST).Trim().Length!=2) {
 						Comma(strb);
 						strb.Append("Practice Pay To State");
+					}
+					if(!X12Validate.HasText(PrefC.GetString(PrefName.PracticePayToZip))) {
+						Warn("Practice Pay To zip is missing and is left out");
 					}
 					if(Regex.IsMatch(PrefC.GetString(PrefName.PracticePayToZip),"^[0-9]{5}\\-?$")) {
 						//If the zip is 5 digits in format ##### or #####-, then it passed the first test, but 9 digits zips are required.
@@ -2935,6 +2958,9 @@ namespace OpenPmsDentalBusiness
 					Comma(strb);
 					strb.Append("Clinic Pay To State");
 				}
+				if(!X12Validate.HasText(clinic.PayToZip)) {
+					Warn("Clinic Pay To zip is missing and is left out");
+				}
 				if(Regex.IsMatch(clinic.PayToZip.Trim(),"^[0-9]{5}\\-?$")) {
 					//If the zip is 5 digits in format ##### or #####-, then it passed the first test, but 9 digits zips are required.
 					Comma(strb);
@@ -2942,7 +2968,7 @@ namespace OpenPmsDentalBusiness
 				}
 			}
 			//treatProv
-			if(treatProv.LName=="") {
+			if(!X12Validate.HasText(treatProv.LName)) {
 				Comma(strb);
 				strb.Append("Treating Prov LName");
 			}
@@ -3015,6 +3041,9 @@ namespace OpenPmsDentalBusiness
 				//}
 			}
 			X12Validate.Carrier(carrier,strb);
+			if(!IsDentiCal(clearinghouseClin) && !X12Validate.HasText(carrier.CarrierName)) {//The name for Denti-Cal is fixed (2010BB NM103).
+				Warn("Carrier Name is missing: its payer ID is sent as the name");
+			}
 			ElectID electID=ElectIDs.GetID(carrier.ElectID);
 			if(electID!=null && electID.IsMedicaid && billProv.MedicaidID=="") {
 				Comma(strb);
@@ -3034,12 +3063,19 @@ namespace OpenPmsDentalBusiness
 				if(subscriber2.PatNum!=patient.PatNum) {//Patient address is validated below, so we only need to check if subscriber is not the patient.
 					X12Validate.Subscriber2(subscriber2,strb);
 				}
+				if(!X12Validate.HasText(subscriber2.LName)) {
+					Comma(strb);
+					strb.Append("Other Insurance Subscriber Last Name");
+				}
 				if(subscriber2.Birthdate.Year<1880) {
 					Comma(strb);
 					strb.Append("Other Insurance Subscriber Birthdate");
 				}
 				Carrier otherCarrier=Carriers.GetCarrier(insPlan2.CarrierNum);
 				X12Validate.Carrier(otherCarrier,strb,"Other Insurance ");//Carrier 2 validation
+				if(!IsDentiCal(clearinghouseClin) && !X12Validate.HasText(otherCarrier.CarrierName)) {
+					Warn("Other Insurance Carrier Name is missing: its payer ID is sent as the name");
+				}
 				if(claim.PatNum != sub2.Subscriber//if patient is not subscriber
 					&& claim.PatRelat2==Relat.Self//and relat is self
 					&& !Patients.ArePatientsClonesOfEachOther(claim.PatNum,sub2.Subscriber))//and the patient is not a clone of the subscriber
@@ -3078,6 +3114,10 @@ namespace OpenPmsDentalBusiness
 			if(subscriber.PatNum!=patient.PatNum) {//Patient address is validated below, so we only need to check if subscriber is not the patient.
 				X12Validate.Subscriber(subscriber,strb);
 			}
+			if(!X12Validate.HasText(subscriber.LName)) {
+				Comma(strb);
+				strb.Append("Subscriber Last Name");
+			}
 			if(subscriber.Birthdate.Year<1880) {
 				Comma(strb);
 				strb.Append("Subscriber Birthdate");
@@ -3088,6 +3128,10 @@ namespace OpenPmsDentalBusiness
 			{ 
 				Comma(strb);
 				strb.Append("Claim Relationship");
+			}
+			if(subscriber.PatNum!=patient.PatNum && !X12Validate.HasText(patient.LName)) {
+				Comma(strb);
+				strb.Append("Patient Last Name");
 			}
 			if(patient.Address.Trim()=="") {
 				Comma(strb);
@@ -3217,7 +3261,7 @@ namespace OpenPmsDentalBusiness
 				Comma(strb);
 				strb.Append("Original reference num needed when type of bill ends in 6, 7 or 8");
 			}
-			if(claim.ClaimIdentifier.Trim()=="") {
+			if(!X12Validate.HasText(claim.ClaimIdentifier)) {
 				Comma(strb);
 				strb.Append("Claim identifier missing open Edit Claim window and save to fix");
 			}
@@ -3268,6 +3312,15 @@ namespace OpenPmsDentalBusiness
 					//This is our last line of defense to block the user from sending an incomplete claim.
 					strb.Append(procCode.AbbrDesc+" is In Process");
 				}
+				if(!X12Validate.HasText(claimProcs[i].CodeSent)) {
+					if(claim.MedType==EnumClaimMedType.Institutional) {
+						Warn(procCode.AbbrDesc+" has no code sent to insurance: the revenue code is sent alone");
+					}
+					else {
+						Comma(strb);
+						strb.Append(procCode.AbbrDesc+" code sent to insurance");
+					}
+				}
 				//If the claimproc doesn't have a fee billed and isn't a supplemental procedure, and isn't a Ins Overpaid or Ins Underpaid procedure.
 				if(claimProcs[i].FeeBilled==0 && claimProcs[i].Status != ClaimProcStatus.Supplemental && !claimProcs[i].IsOverpay){
 					hasZeroFeeBilled=true;
@@ -3298,7 +3351,7 @@ namespace OpenPmsDentalBusiness
 					}
 				}
 				else if(claim.MedType==EnumClaimMedType.Institutional) {
-					if(proc.RevCode==""){
+					if(!X12Validate.HasText(proc.RevCode)) {
 						Comma(strb);
 						strb.Append(p+"RevenueCode");
 					}
@@ -3358,6 +3411,9 @@ namespace OpenPmsDentalBusiness
 							strb.Append(ClaimProsthesis.GetMessageMissingDate(procCode));
 						}
 					}
+					else if(ClaimProsthesis.IsLeftover(proc,procCode)) {
+						Warn(ClaimProsthesis.GetMessageLeftover(proc,procCode));
+					}
 				}
 				//if(proc.PlaceService!=claim.PlaceService) {
 				//  Comma(strb);
@@ -3367,7 +3423,7 @@ namespace OpenPmsDentalBusiness
 				Provider provTreatProc=treatProv;
 				if(claim.ProvTreat!=proc.ProvNum && PrefC.GetBool(PrefName.EclaimsSeparateTreatProv)) {
 					provTreatProc=Providers.GetFirstOrDefault(x => x.ProvNum==proc.ProvNum)??providerFirst;
-					if(provTreatProc.LName=="") {
+					if(!X12Validate.HasText(provTreatProc.LName)) {
 						Comma(strb);
 						strb.Append("Treat Prov LName for proc "+procCode.ProcCode);
 					}
@@ -3398,7 +3454,7 @@ namespace OpenPmsDentalBusiness
 					if(provOrderProc!=null && !provOrderProc.IsNotPerson && provOrderProc.ProvNum!=proc.ProvNum && 
 						provOrderProc.ProvNum!=claim.ProvTreat && provOrderProc.ProvNum!=claim.ProvBill)
 					{
-						if(provOrderProc.LName=="") {
+						if(!X12Validate.HasText(provOrderProc.LName)) {
 							Comma(strb);
 							strb.Append("Ordering prov "+provOrderProc.Abbr+" LName for proc "+procCode.ProcCode);
 						}
@@ -3418,7 +3474,7 @@ namespace OpenPmsDentalBusiness
 					//Provider
 					if(site.ProvNum > 0) {
 						Provider provFacility=Providers.GetFirst(x => x.ProvNum==site.ProvNum);
-						if(provFacility.LName=="") {
+						if(!X12Validate.HasText(provFacility.LName)) {
 							Comma(strb);
 							strb.Append("Site prov "+provFacility.Abbr+" LName for proc "+procCode.ProcCode);
 						}

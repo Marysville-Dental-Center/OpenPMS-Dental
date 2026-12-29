@@ -19,6 +19,10 @@ replaced: `@ISA09@`, `@ISA10@`, `@GS04@`, `@GS05@`, `@BHT04@`, `@BHT05@`. The fi
 | `A-no-payer-id-*` | the payer has no electronic ID |
 | `B-paid-by-claim-*`, `B-paid-by-procedure-*` | the setting for other insurance's payments (`ClaimCobInsPaidBehavior`); elsewhere it is Both |
 | `C-no-license`, `D-no-license` | medical and institutional: the line's own provider has no state license at that clinic, so REF `0B` is left out |
+| `A-billing-no-phone`, `C-ordering-no-phone`, `C-ordering-no-name`, `A-pay-to-blank`, `B-no-attachment-number`, `B-signs-only`, `C-replacement`, `D-replacement`, `C-replacement-no-date`, `D-replacement-no-date` | what a segment can't be without isn't there, so the segment isn't either (CF12 to CF18) |
+| `A-no-carrier-name`, `B-no-carrier-name`, `A-no-description`, `A-billing-no-first-line`, `A-pay-to-no-zip`, `A-replacement-left-over`, `D-no-code` | something else stands in the place of what is missing, or the segment ends before it (CF20) |
+| `B-note-80`, `B-note-lines` | the claim's note with line breaks (CF14) |
+| `C-line-icd9` | a medical line whose own diagnosis is ICD-9 (CF19) |
 | `Batch` | three claims, two billing providers; two were treated at places with a provider of their own, the third was not |
 | `Ortho`, `Prosthesis-replaced`, `Predetermination`, `Outside-lab` | one claim each |
 | `Renaissance-*` | A; eleven procedures, which make two files; a preauthorization with orthodontics, a replaced prosthesis and an accident; a batch |
@@ -46,6 +50,16 @@ None of them is in the files; each has its test in `ClaimFileTests`.
 | CF9 | A claim without procedures made no file for Renaissance and only a heading in the Dutch format, one whose procedure is gone an empty line, and was marked sent | refused with its name, before anything of the batch is written; the claims stay as they were |
 | CF10 | A tab or line break inside a value moved the columns of the Dutch file; in Renaissance's, the words before and after a line break of the claim's note became one | a space |
 | CF11 | A line's own provider without a state license at that clinic got REF `0B` without a number in medical (2420A) and institutional claims (2420C), where the number is required | no segment, as in the other loops |
+| CF12 | PER, the practice's telephone (2010AA, 2420E), was written without a number, as for the practice's billing address without a billing phone | no segment |
+| CF13 | PWK was written with two spaces for the attachment's number when there was none | no segment; Send Claims warns of it, as before |
+| CF14 | The claim's note was cut into pieces of 80 characters before the line breaks were taken out. A piece could be empty; the next piece repeated the first characters after a break; the words before and after a break became one | a break is a space, the note is cut afterwards, and a piece without a word is left out |
+| CF15 | A pay-to address of spaces alone, the practice's or a clinic's, made the loop 2010AB without an address | counts as none; the practice's stands in for a clinic's |
+| CF16 | A number of which nothing is left once the signs that aren't allowed are gone, made a REF or an NPI without a number | no REF, and the name without an NPI. PS1 of a purchased service has the number without such signs |
+| CF17 | A medical or institutional line marked as a replacement had the date of the first placement (DTP 139 or 441), which only the dental format knows, and 00010101 when none was entered | no segment in these two formats, with a date or without |
+| CF18 | The ordering provider's address and telephone were written after a name that was left out because it is empty | none of them |
+| CF19 | A medical line whose own diagnoses are ICD-9, which aren't sent, had no diagnosis pointer (SV107) | the claim's first diagnosis, as for a line without one |
+| CF20 | An element that can't be empty was sent empty | The payer's ID stands for a missing name of the insurance company, the clearinghouse's ID for its description; the second line of a billing address moves up when there is no first; without a pay-to zip the segment ends with the state; an institutional line without a code has its revenue code alone; a procedure that is no prosthesis but is marked as a replacement without a date is sent without the mark. Send Claims warns of each, except the clearinghouse's |
+| CF21 | The same, where nothing can stand for it | Held, with the reason: no last name of a subscriber or the patient, a dental or medical procedure without a code, a claim identifier or revenue code without a character that can be sent, a clinic's billing address without any line |
 
 **Sources for CF2, CF4 and CF8** (public guides of payers; the standard itself is not free): Health Net, [837 Institutional](https://www.healthnetoregon.com/content/dam/centene/healthnet/pdfs/provider/or/837_intitutional_encounters_guide.pdf),
 page 45 (2430 SVD04: revenue code, required), and [837 Professional](https://www.healthnetoregon.com/content/dam/centene/healthnet/pdfs/provider/or/837_professional_encounters_guide.pdf), page 46 (2420B NM101 `QB`; REF01 `0B`, `G2`,

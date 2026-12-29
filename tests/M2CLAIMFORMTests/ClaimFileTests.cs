@@ -50,7 +50,7 @@ namespace M2CLAIMFORMTests {
 			{ "DentiCal",MakeReceiver("DENTICAL",x => { x.SeparatorData="1D";x.ISA16="22";x.SeparatorSegment="1C"; }) },{ "EmdeonDental",MakeReceiver("0135WCH00") },{ "EMS",MakeReceiver("EMS") },
 			{ "eTactics",MakeReceiver("ETACTICSINC") },{ "Inmediata",MakeReceiver("660610220") },{ "Lindsay",MakeReceiver("LTC") },{ "OfficeAlly",MakeReceiver("330897513") },{ "EDS",MakeReceiver("EDS") },
 			{ "Passport",MakeReceiver("61129") },{ "Tesia",MakeReceiver("113504607") },{ "WashingtonMedicaid",MakeReceiver("77045",x => x.ISA02="00") },{ "Vyne",MakeReceiver("RSSLL") },
-			{ "EmdeonMedical",MakeReceiver("133052274") },
+			{ "EmdeonMedical",MakeReceiver("133052274") },{ "NoDescription",MakeReceiver("RECEIVER1",x => x.Description="") },
 		};
 
 		private static Clearinghouse MakeReceiver(string isa08,Action<Clearinghouse>? action=null) {
@@ -81,7 +81,7 @@ namespace M2CLAIMFORMTests {
 
 		private static List<ClaimFileCase> GetX12Cases() {
 			List<ClaimFileCase> listCases=new List<ClaimFileCase>();
-			foreach(string receiver in _dictReceivers.Keys.Where(x => x!="EmdeonMedical")) {
+			foreach(string receiver in _dictReceivers.Keys.Where(x => x!="EmdeonMedical" && x!="NoDescription")) {
 				listCases.Add(new ClaimFileCase("A-"+receiver,"A") { Receiver=receiver });
 				listCases.Add(new ClaimFileCase("B-"+receiver,"B") { Receiver=receiver });
 			}
@@ -110,6 +110,37 @@ namespace M2CLAIMFORMTests {
 			foreach((string claim,EnumClaimMedType medType) in new[] { ("C",EnumClaimMedType.Medical),("D",EnumClaimMedType.Institutional) }) {
 				listCases.Add(new ClaimFileCase(claim+"-no-license",claim) { MedType=medType,Settings=dictSeparate,
 					FuncChanged=() => new (string,long,string,object)[] { ("providerclinic",ProviderClinics.GetOne(ClaimFileData.ProvNumLee,0).ProviderClinicNum,"StateLicense","") } });
+			}
+			//What a segment can't be without isn't there: the segment is left out.
+			listCases.Add(new ClaimFileCase("A-billing-no-phone","A") { Settings=new Dictionary<PrefName,string> { { PrefName.UseBillingAddressOnClaims,"1" },{ PrefName.PracticeBillingAddress,"7 Billing Way" },
+				{ PrefName.PracticeBillingCity,"Billton" },{ PrefName.PracticeBillingST,"OR" },{ PrefName.PracticeBillingZip,"97014-0014" },{ PrefName.PracticeBillingPhone,"" } } });
+			listCases.Add(new ClaimFileCase("A-pay-to-blank","A") { Settings=new Dictionary<PrefName,string> { { PrefName.PracticePayToAddress,"  " } } });
+			listCases.Add(new ClaimFileCase("A-no-description","A") { Receiver="NoDescription" });
+			listCases.Add(new ClaimFileCase("A-billing-no-first-line","A") { Settings=new Dictionary<PrefName,string> { { PrefName.UseBillingAddressOnClaims,"1" },{ PrefName.PracticeBillingAddress2,"7 Billing Way" },
+				{ PrefName.PracticeBillingCity,"Billton" },{ PrefName.PracticeBillingST,"OR" },{ PrefName.PracticeBillingZip,"97014-0014" },{ PrefName.PracticeBillingPhone,"5035550140" } } });
+			listCases.Add(new ClaimFileCase("A-pay-to-no-zip","A") { Settings=new Dictionary<PrefName,string> { { PrefName.PracticePayToAddress,"1 Pay Way" },{ PrefName.PracticePayToCity,"Payton" },{ PrefName.PracticePayToST,"OR" } } });
+			foreach(string claim in new[] { "A","B" }) {//the claim's own insurance, and the other one
+				listCases.Add(new ClaimFileCase(claim+"-no-carrier-name",claim) { FuncChanged=() => new (string,long,string,object)[] { ("carrier",ClaimFileData.CarrierNumFirst,"CarrierName","") } });
+			}
+			listCases.Add(new ClaimFileCase("A-replacement-left-over","A") { FuncChanged=() => new (string,long,string,object)[] { ("procedurelog",ProcNum("A",1),"Prosthesis","R") } });
+			listCases.Add(new ClaimFileCase("D-no-code","D") { MedType=EnumClaimMedType.Institutional,Settings=dictSeparate,FuncChanged=() => new (string,long,string,object)[] {
+				("claimproc",ClaimProcs.RefreshForClaim(Num("D")).Single(x => x.ProcNum==ProcNum("D",1)).ClaimProcNum,"CodeSent","") } });
+			listCases.Add(new ClaimFileCase("B-no-attachment-number","B") { FuncChanged=() => new (string,long,string,object)[] { ("claim",Num("B"),"AttachmentID","") } });
+			listCases.Add(new ClaimFileCase("B-note-80","B") { FuncChanged=() => new (string,long,string,object)[] { ("claim",Num("B"),"ClaimNote",new string('N',69)+"\r\n") } });
+			listCases.Add(new ClaimFileCase("B-note-lines","B") { FuncChanged=() => new (string,long,string,object)[] { ("claim",Num("B"),"ClaimNote",
+				"The first line of a synthetic note.\r\nThe second line has more words than the first piece of eighty characters can take.\r\nThe third.") } });
+			listCases.Add(new ClaimFileCase("B-signs-only","B") { Settings=dictSeparate,FuncChanged=() => new (string,long,string,object)[] { ("claim",Num("B"),"PreAuthString","**"),("claim",Num("B"),"RefNumString","~"),
+				("claim",Num("B"),"PriorAuthorizationNumber",":*"),("providerclinic",ProviderClinics.GetOne(ClaimFileData.ProvNumLee,0).ProviderClinicNum,"StateLicense","**") } });
+			Dictionary<PrefName,string> dictOrderingNoPhone=new Dictionary<PrefName,string> { { PrefName.EclaimsSeparateTreatProv,"1" },{ PrefName.ClaimMedProvTreatmentAsOrdering,"1" },{ PrefName.PracticePhone,"" } };
+			listCases.Add(new ClaimFileCase("C-ordering-no-phone","C") { MedType=EnumClaimMedType.Medical,Settings=dictOrderingNoPhone });
+			listCases.Add(new ClaimFileCase("C-ordering-no-name","C") { MedType=EnumClaimMedType.Medical,Settings=dictSeparate,FuncChanged=() => new (string,long,string,object)[] {
+				("provider",ClaimFileData.ProvNumOther,"LName",""),("provider",ClaimFileData.ProvNumOther,"IsNotPerson",0),("claim",Num("C"),"ProvOrderOverride",ClaimFileData.ProvNumOther) } });
+			listCases.Add(new ClaimFileCase("C-line-icd9","C") { MedType=EnumClaimMedType.Medical,Settings=dictSeparate,FuncChanged=() => new (string,long,string,object)[] {
+				("procedurelog",ProcNum("C",1),"IcdVersion",9),("procedurelog",ProcNum("C",1),"DiagnosticCode","521.00") } });
+			foreach((string claim,EnumClaimMedType medType) in new[] { ("C",EnumClaimMedType.Medical),("D",EnumClaimMedType.Institutional) }) {
+				listCases.Add(new ClaimFileCase(claim+"-replacement-no-date",claim) { MedType=medType,Settings=dictSeparate,FuncChanged=() => new (string,long,string,object)[] { ("procedurelog",ProcNum(claim),"Prosthesis","R") } });
+				listCases.Add(new ClaimFileCase(claim+"-replacement",claim) { MedType=medType,Settings=dictSeparate,FuncChanged=() => new (string,long,string,object)[] {
+					("procedurelog",ProcNum(claim),"Prosthesis","R"),("procedurelog",ProcNum(claim),"DateOriginalProsth","2015-01-20") } });
 			}
 			return listCases;
 		}
@@ -402,20 +433,143 @@ namespace M2CLAIMFORMTests {
 			}
 		}
 
+		///<summary>No segment has an empty element that it can't be without, and none stands without the segment that it belongs to.</summary>
 		[TestMethod]
-		public void PayToAddressOfAClinic_IsCutAt55() {
+		public void WhatASegmentCantBeWithout_IsNotThere_NorTheSegment() {
+			foreach(ClaimFileCase claimFileCase in GetX12Cases()) {
+				List<string> listSegments=File.ReadAllLines(Path.Combine(Folder,claimFileCase.Name+".txt")).Select(x => x.TrimEnd('~','\x1C')).ToList();
+				foreach((string segment,int element) in new[] { ("PER",4),("PWK",6),("NTE",2),("N3",1),("REF",2),("DTP",3) }) {
+					foreach(string text in listSegments.Where(x => x.StartsWith(segment,StringComparison.Ordinal) && !char.IsLetterOrDigit(x[segment.Length]))) {
+						string[] arrayElements=text.Split(text[segment.Length]);
+						Assert.IsTrue(arrayElements.Length>element && arrayElements[element].Trim()!="",claimFileCase.Name+": "+text);
+					}
+				}
+				Assert.AreEqual("",string.Join("|",listSegments.Where(x => x.EndsWith("00010101",StringComparison.Ordinal))),claimFileCase.Name);
+			}
+		}
+
+		///<summary>A referring provider isn't validated: without a number that is left, the name goes alone.</summary>
+		[TestMethod]
+		public void ANumberOfSignsOnly_IsNoNumber() {
+			long referralNum=OpenPmsDentalBusiness.Crud.ReferralCrud.Insert(new Referral { LName="Reference",FName="Rae",MName="",NationalProvID="**",IsDoctor=true });
+			ClaimFileCase claimFileCase=new ClaimFileCase("","A") { FuncChanged=() => new (string,long,string,object)[] { ("claim",Num("A"),"ReferringProv",referralNum) } };
+			try {
+				InCase(claimFileCase,() => StringAssert.Contains(MakeBatch(claimFileCase),"\r\nNM1*DN*1*REFERENCE*RAE~\r\n"));
+			}
+			finally {
+				DataCore.NonQ("DELETE FROM referral WHERE ReferralNum="+POut.Long(referralNum));
+				Cache.Refresh(InvalidType.AllLocal);
+			}
+		}
+
+		///<summary>Held before it is sent, with the reason: what is empty here goes out in a segment that can't be without it.</summary>
+		[TestMethod]
+		[DataRow("B","subscriber","LName","","Subscriber Last Name")]
+		[DataRow("B","otherSubscriber","LName","*","Other Insurance Subscriber Last Name")]
+		[DataRow("B","patient","LName","","Patient Last Name")]
+		[DataRow("A","claimproc","CodeSent","","Z0001 code sent to insurance")]
+		[DataRow("C","claimproc","CodeSent","  ","10001 code sent to insurance")]
+		[DataRow("D","procedurelog","RevCode","  ","proc1-RevenueCode")]
+		[DataRow("A","claim","ClaimIdentifier","**","Claim identifier missing open Edit Claim window and save to fix")]
+		[DataRow("Prosthesis","procedurelog","DateOriginalProsth","0001-01-01",
+			"Z0003 is a replacement and needs its original date: enter the claim's Prior Date of Placement or the procedure's Original date")]
+		public void AClaimWithoutWhatItNeeds_IsHeld(string name,string where,string column,string value,string missing) {
+			Claim claim=ClaimFileData.DictClaims[name];
+			(string table,long key)=where switch {
+				"carrier" => ("carrier",ClaimFileData.CarrierNumFirst),
+				"subscriber" => ("patient",InsSubs.GetOne(claim.InsSubNum).Subscriber),
+				"otherSubscriber" => ("patient",InsSubs.GetOne(claim.InsSubNum2).Subscriber),
+				"patient" => ("patient",claim.PatNum),
+				"claimproc" => ("claimproc",ClaimProcs.RefreshForClaim(claim.ClaimNum).Single(x => x.ProcNum==ProcNum(name)).ClaimProcNum),
+				"procedurelog" => ("procedurelog",ProcNum(name)),
+				_ => ("claim",claim.ClaimNum)
+			};
+			ClaimFileCase claimFileCase=new ClaimFileCase("",name);
+			Assert.AreEqual("",GetMissing(claimFileCase));
+			claimFileCase.FuncChanged=() => new (string,long,string,object)[] { (table,key,column,value) };
+			Assert.AreEqual(missing,GetMissing(claimFileCase));
+		}
+
+		private static string GetMissing(ClaimFileCase claimFileCase) => Validate(claimFileCase).missing;
+
+		private static (string missing,string warnings) Validate(ClaimFileCase claimFileCase) {
+			(string,string) result=("","");
+			InCase(claimFileCase,() => {
+				ClaimSendQueueItem claimSendQueueItem=GetQueue(claimFileCase.Claims).Single();
+				X837_5010.Validate(_dictReceivers[claimFileCase.Receiver],claimSendQueueItem);
+				//claim A has no flag at all, which counts as paperwork without a number
+				result=(claimSendQueueItem.MissingData,string.Join(",",claimSendQueueItem.Warnings.Split(',').Where(x => x!="Attachment ID missing")));
+			});
+			return result;
+		}
+
+		///<summary>These are sent all the same, as they always were: the file has something in the place of what is missing, or nothing.</summary>
+		[TestMethod]
+		public void AClaimThatCanDoWithoutIt_IsWarnedOf_AndNotHeld() {
+			foreach((string nameCase,string warning) in new[] {
+				("A-no-carrier-name","Carrier Name is missing: its payer ID is sent as the name"),
+				("B-no-carrier-name","Other Insurance Carrier Name is missing: its payer ID is sent as the name"),
+				("A-pay-to-no-zip","Practice Pay To zip is missing and is left out"),
+				("A-replacement-left-over","Z0002 #30 is marked as a replacement but isn't a prosthesis: it is sent without the mark. Open the procedure and save it to take the mark away"),
+				("D-no-code","ZZ901 has no code sent to insurance: the revenue code is sent alone"),
+				("A-no-description","") })
+			{
+				ClaimFileCase claimFileCase=GetX12Cases().Single(x => x.Name==nameCase);
+				Assert.AreEqual(("",warning),Validate(claimFileCase),nameCase);
+			}
+		}
+
+		[TestMethod]
+		public void ThePracticesPayToAddress_NeedsNineDigits_AndSpacesAreNone() {
+			Dictionary<PrefName,string> MakeSettings(string address,string zip) => new Dictionary<PrefName,string> { { PrefName.PracticePayToAddress,address },{ PrefName.PracticePayToCity,"Payton" },
+				{ PrefName.PracticePayToST,"OR" },{ PrefName.PracticePayToZip,zip } };
+			foreach(string zip in new[] { "97013","97013-" }) {
+				Assert.AreEqual("Practice Pay To zip must contain nine digits",GetMissing(new ClaimFileCase("","A") { Settings=MakeSettings("1 Pay Way",zip) }),zip);
+			}
+			foreach(string zip in new[] { "97013-0013","970130013","" }) {
+				Assert.AreEqual("",GetMissing(new ClaimFileCase("","A") { Settings=MakeSettings("1 Pay Way",zip) }),zip);
+			}
+			Assert.AreEqual("",GetMissing(new ClaimFileCase("","A") { Settings=MakeSettings("  ","") }));
+		}
+
+		[TestMethod]
+		public void AClinicsAddresses_HoldTheClaim() {
+			InClinic(clinic => { clinic.PayToZip="";clinic.PayToAddress="1 Pay Way"; },claimFileCase => {
+				Assert.AreEqual(("","Clinic Pay To zip is missing and is left out"),Validate(claimFileCase));
+				InCase(claimFileCase,() => StringAssert.Contains(MakeBatch(claimFileCase),"\r\nN4*PAYTON*OR~\r\n"));
+			});
+			InClinic(clinic => { clinic.UseBillAddrOnClaims=true;clinic.BillingAddress2="7 Billing Way";clinic.BillingCity="Billton";clinic.BillingState="OR";clinic.BillingZip="97014-0014"; },claimFileCase => {
+				Assert.AreEqual(("","Clinic billing address has no first line: the second is sent as the first"),Validate(claimFileCase));
+				InCase(claimFileCase,() => StringAssert.Contains(MakeBatch(claimFileCase),"\r\nN3*7 BILLING WAY~\r\n"));
+			});
+			InClinic(clinic => { clinic.UseBillAddrOnClaims=true;clinic.BillingCity="Billton";clinic.BillingState="OR";clinic.BillingZip="97014-0014"; },
+				claimFileCase => Assert.AreEqual("Clinic Billing Address",GetMissing(claimFileCase)));
+			InClinic(clinic => { clinic.PayToAddress="  ";clinic.PayToCity="";clinic.PayToState="";clinic.PayToZip=""; },claimFileCase => {
+				Assert.AreEqual("",GetMissing(claimFileCase));
+				InCase(claimFileCase,() => Assert.IsFalse(MakeBatch(claimFileCase).Contains("NM1*87*")));
+			});
+		}
+
+		///<summary>Claim A in a clinic, which is gone afterwards.</summary>
+		private static void InClinic(Action<Clinic> actionChange,Action<ClaimFileCase> action) {
 			Clinic clinic=new Clinic { Abbr="North",Description="North",Address="1 North Way",Address2="",City="Northton",State="OR",Zip="97011-0011",Phone="5035550130",PayToAddress=new string('A',50)+"BCDEFGHIJ",PayToAddress2="",PayToCity="Payton",
 				PayToState="OR",PayToZip="97013-0013",BillingAddress="",BillingAddress2="",BillingCity="",BillingState="",BillingZip="",BankNumber="",Fax="",MedLabAccountNum="",SchedNote="",TimeZone="" };
+			actionChange(clinic);
 			clinic.ClinicNum=OpenPmsDentalBusiness.Crud.ClinicCrud.Insert(clinic);
 			ClaimFileCase claimFileCase=new ClaimFileCase("","A") { Settings=new Dictionary<PrefName,string> { { PrefName.EasyNoClinics,"0" } },
 				FuncChanged=() => new (string,long,string,object)[] { ("claim",Num("A"),"ClinicNum",clinic.ClinicNum) } };
 			try {
-				InCase(claimFileCase,() => StringAssert.Contains(MakeBatch(claimFileCase),"\r\nN3*"+new string('A',50)+"BCDEF~\r\n"));
+				action(claimFileCase);
 			}
 			finally {
 				DataCore.NonQ("DELETE FROM clinic WHERE ClinicNum="+POut.Long(clinic.ClinicNum));
 				Cache.Refresh(InvalidType.AllLocal);
 			}
+		}
+
+		[TestMethod]
+		public void PayToAddressOfAClinic_IsCutAt55() {
+			InClinic(_ => { },claimFileCase => InCase(claimFileCase,() => StringAssert.Contains(MakeBatch(claimFileCase),"\r\nN3*"+new string('A',50)+"BCDEF~\r\n")));
 		}
 
 		[TestMethod]

@@ -434,6 +434,10 @@ An old database can hold an empty date in another form than Open PMS writes toda
   - What the other insurance paid is stated for the code that was sent. In medical and institutional claims it is marked as a medical code, and institutional ones have the revenue code there too.
   - Medical claims with an outside laboratory name it as the purchased service's provider, not as a second treating provider.
   - Medical and institutional claims whose procedure has a treating provider without a state license are sent without a license number for them. They had an entry for it with nothing in it, which a payer can refuse.
+  - The same for a missing telephone, attachment number or pay-to address, and for a number made of signs only: nothing is sent in its place. A line break in a claim's note is sent as a space; words ran together there, and some characters could go twice.
+  - A medical procedure with ICD-9 diagnoses, which aren't sent, points to the claim's first diagnosis. The original date of a replaced prosthesis goes with dental claims only.
+  - Send Claims warns when the name of the insurance company, the pay-to zip, the first line of a clinic's billing address or a hospital procedure's code is missing, and says what is sent in its place. It warns of a procedure that is marked as a replacement but is no prosthesis, too.
+  - A claim is held, with the reason, when the last name of the subscriber or the patient, the code of a dental or medical procedure, or all of a clinic's billing address is missing.
   - A clinic's pay-to address longer than 55 characters is cut, as the format asks. In the Dutch file, the prefix of a last name has no space before it.
 - **Sheets, treatment plans and letters with the 2D tooth chart:** the numbers of the teeth are of the same size from every computer. They were larger where Windows enlarges the screen (125%, 150%).
 - **When the program stays open all day:** closed windows leave fonts and pictures behind, which could be cleared away too late. At 10,000 of them Windows ends a program, with "Parameter is not valid". They are now cleared in time.
