@@ -293,12 +293,11 @@ namespace OpenPmsDental {
 		}
 
 		private void gridBen_CellDoubleClick(object sender,ODGridClickEventArgs e) {
-			int idxSelectedBenefit=ListBenefits.IndexOf(ListBenefits[e.Row]);
 			using FormBenefitEdit formBenefitEdit=new FormBenefitEdit(0,_planNum) { ListBenefitsAll=ListBenefits };
 			formBenefitEdit.BenefitCur=ListBenefits[e.Row];
 			formBenefitEdit.ShowDialog();
 			if(formBenefitEdit.BenefitCur==null) {//user deleted
-				ListBenefits.RemoveAt(idxSelectedBenefit);
+				ListBenefits.RemoveAt(e.Row);
 			}
 			FillGridBen();
 		}

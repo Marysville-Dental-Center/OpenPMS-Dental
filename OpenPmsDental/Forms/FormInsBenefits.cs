@@ -986,8 +986,7 @@ namespace OpenPmsDental {
 			if(otherBenefitRow.Benefit.CodeGroupNum!=0 && input.IsBlank()) {
 				//A code group row cleared completely: not a benefit (any more).
 				if(otherBenefitRow.IsInList) {
-					_listBenefitsGrid.Remove(otherBenefitRow.Benefit);
-					_listBenefitsAll.Remove(otherBenefitRow.Benefit);
+					RemoveFromLists(otherBenefitRow.Benefit);
 					otherBenefitRow.IsInList=false;
 				}
 				SetOtherBenefitRowErrors(gridRow,otherBenefitRow,new List<BenefitValidationError>());
@@ -1134,8 +1133,7 @@ namespace OpenPmsDental {
 			formBenefitEdit.BenefitCur=benefit;
 			formBenefitEdit.ShowDialog();
 			if(formBenefitEdit.BenefitCur==null) {//user deleted
-				_listBenefitsGrid.Remove(benefit);
-				_listBenefitsAll.Remove(benefit);
+				RemoveFromLists(benefit);
 			}
 			else if(!otherBenefitRow.IsInList && formBenefitEdit.DialogResult==DialogResult.OK) {
 				_listBenefitsGrid.Add(formBenefitEdit.BenefitCur);
@@ -1254,6 +1252,12 @@ namespace OpenPmsDental {
 			FillGridBenefits();
 		}
 
+		///<summary>Takes this one benefit out, and no other. List.Remove would take the first that is equal, and Benefit.Equals compares the kind only: a maximum without a category is equal to a limit on any category.</summary>
+		private void RemoveFromLists(Benefit benefit) {
+			_listBenefitsGrid.RemoveAll(x => ReferenceEquals(x,benefit));
+			_listBenefitsAll.RemoveAll(x => ReferenceEquals(x,benefit));
+		}
+
 		private void butClear_Click(object sender,EventArgs e) {
 			//The grid selects one cell at a time (in-place editing), so Delete removes the benefit of the selected cell's row.
 			List<Benefit> listBenefits=new List<Benefit>();
@@ -1268,8 +1272,7 @@ namespace OpenPmsDental {
 				listBenefits.Add(otherBenefitRow.Benefit);
 			}
 			for(int i=0;i<listBenefits.Count;i++) {
-				_listBenefitsGrid.Remove(listBenefits[i]);
-				_listBenefitsAll.Remove(listBenefits[i]);
+				RemoveFromLists(listBenefits[i]);
 			}
 			FillGridBenefits();
 		}

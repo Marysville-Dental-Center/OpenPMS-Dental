@@ -81,6 +81,25 @@ namespace BPROCTests {
 			Assert.AreEqual("12 Months",string.Join(" | ",listBenefits.Select(x => x.Quantity+" "+x.QuantityQualifier)));
 		}
 
+		///<summary>Two benefits that differ by their category only, one of them without any: Delete took the first of the two, whichever was selected.</summary>
+		[TestMethod]
+		[DataRow(1)]
+		[DataRow(2)]
+		public void Delete_TakesTheSelectedBenefit(int benefitNum) {
+			List<Benefit> listBenefits=new List<Benefit> { Create(1,InsBenefitType.Limitations,null,1500,benefitCoverageLevel:BenefitCoverageLevel.Individual),
+				Create(2,InsBenefitType.Limitations,EbenefitCategory.Crowns,800,benefitCoverageLevel:BenefitCoverageLevel.Individual) };
+			List<string> listTexts=OpenAndSave(listBenefits,formInsBenefits => {
+				OpenPmsDental.UI.CheckBox checkSimplified=WindowRig.Get<OpenPmsDental.UI.CheckBox>(formInsBenefits,"checkSimplified");
+				checkSimplified.Checked=false;
+				WindowRig.Call(formInsBenefits,"checkSimplified_Click");
+				OpenPmsDental.UI.GridOD gridBenefits=WindowRig.Get<OpenPmsDental.UI.GridOD>(formInsBenefits,"gridBenefits");
+				gridBenefits.SetSelected(new Point(5,gridBenefits.ListGridRows.ToList().FindIndex(x => x.Cells[5].Text.StartsWith(benefitNum==1 ? "1" : "8"))));
+				WindowRig.Call(formInsBenefits,"butClear_Click");
+			});
+			Assert.AreEqual("",string.Join(" | ",listTexts));
+			Assert.AreEqual(3-benefitNum,listBenefits.Single().BenefitNum);
+		}
+
 		#region Separate from the yearly maximum
 		private static List<Benefit> CreateWithCrowns(EnumYearlyMaximum yearlyMaximum=EnumYearlyMaximum.Undecided,EbenefitCategory ebenefitCategory=EbenefitCategory.Crowns) {
 			ProcedureCodeT.CreateProcCode("D2740");

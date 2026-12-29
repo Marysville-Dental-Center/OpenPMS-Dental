@@ -244,6 +244,8 @@ the program sends, and when, in the [privacy statement](../privacy.md).
   boxes of the Treatment Plan, Insurance Remaining and the report Treatment Finder left it out too when the family limit is for some procedures only.
 - **Insurance estimates and boxes: with two maximums, one of them without a category, a limit on a category keeps what was paid under it.** Example: $1,500 a year and $5,000 for life without a category, $800 for crowns, $700 paid for a
   crown; the next filling was estimated at up to $800, and now at up to $1,500. The insurance boxes took the crown off too when there was a maximum without a category beside one on General.
+- **Edit Benefits: Delete takes the benefit that is selected.** With a maximum without a category and a limit on a category in the full list, such as $1,500 and $800 for crowns, it could take the other one. The same when a benefit was deleted in its
+  own window, and in the window of an eligibility answer.
 - **Insurance estimates: a family limit is counted over its own period.** It took the period of the person's limit. Example: orthodontics, $5,000 a year for the person and $2,000 for life for the family, $1,500 of which
   were paid two years ago; the estimate went up to $2,000, and now up to the $500 that are left. The other way round, a yearly family limit beside a lifetime one for the person was reduced by the payments of all years.
   The estimate's note now says "Over family lifetime max" or "Over family annual max" by the family limit's period.
