@@ -1,6 +1,7 @@
 using CodeBase;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.InsuranceSetup;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -41,11 +42,12 @@ namespace OpenPmsDental {
 		private const int COL_CATEGORY=3;
 		private const int COL_PERCENT=4;
 		private const int COL_AMOUNT=5;
-		private const int COL_TIME_PERIOD=6;
-		private const int COL_QUANTITY=7;
-		private const int COL_QUALIFIER=8;
-		private const int COL_TREAT_AREA=9;
-		private const int COL_TEETH=10;
+		private const int COL_YEARLY_MAX=6;
+		private const int COL_TIME_PERIOD=7;
+		private const int COL_QUANTITY=8;
+		private const int COL_QUALIFIER=9;
+		private const int COL_TREAT_AREA=10;
+		private const int COL_TEETH=11;
 		///<summary>Columns of the Age Limits grid that are read back: Age, and Teeth (Open Dental 26.1).</summary>
 		private const int COL_AGE_LIMIT_AGE=2;
 		private const int COL_AGE_LIMIT_TEETH=3;
@@ -96,8 +98,8 @@ namespace OpenPmsDental {
 				ShowFullListOnLoad();
 			}
 			FillCalendarYear();
-			if(!_dontAllowSimplified && Benefits.GetTwoForOneBox(_listBenefitsAll).Count>0) {
-				ShowFullListOnLoad();//The simplified view has one box for the two, and saving would delete one of them.
+			if(!_dontAllowSimplified && (Benefits.GetTwoForOneBox(_listBenefitsAll).Count>0 || Benefits.GetOrthoMaxThatCounts(_listBenefitsAll)!=null)) {
+				ShowFullListOnLoad();//The simplified view has one box for the two, and saving would delete one of them. And it has none for whether orthodontics counts toward the yearly maximum.
 			}
 			FillSimple();
 			FillGridAgeLimits();
@@ -143,6 +145,13 @@ namespace OpenPmsDental {
 					checkSimplified.Checked=false;
 					MessageBox.Show(this,Lan.g(this,"The simplified view has room for one benefit of each kind, and this plan has two:")+"\r\n"+string.Join("\r\n",listBenefitsTwo)
 						+"\r\n"+Lan.g(this,"To use the simplified view, delete or change one of them."));
+					return;
+				}
+				Benefit benefitOrtho=Benefits.GetOrthoMaxThatCounts(_listBenefitsAll);
+				if(benefitOrtho!=null) {
+					checkSimplified.Checked=false;
+					MessageBox.Show(this,Lan.g(this,"The simplified view does not show whether the limit for orthodontics counts toward the yearly maximum, and this plan has one that does:")+"\r\n"+benefitOrtho
+						+"\r\n"+Lan.g(this,"To use the simplified view, pick another choice under Yearly Max."));
 					return;
 				}
 				gridBenefits.Title=Lan.g(this,"Other Benefits");
@@ -743,7 +752,7 @@ namespace OpenPmsDental {
 			_dictOtherBenefitErrors.Clear();
 			gridBenefits.BeginUpdate();
 			gridBenefits.Columns.Clear();
-			GridColumn col=new GridColumn(Lan.g(this,"Pat"),35,HorizontalAlignment.Center);
+			GridColumn col=new GridColumn(Lan.g(this,"Pat"),30,HorizontalAlignment.Center);
 			gridBenefits.Columns.Add(col);
 			col=new GridColumn(Lan.g(this,"Level"),60);
 			col.ListDisplayStrings=GetEnumStrings<BenefitCoverageLevel>("enumBenefitCoverageLevel");
@@ -753,7 +762,7 @@ namespace OpenPmsDental {
 			listStringsType.AddRange(GetEnumStrings<InsBenefitType>("enumInsBenefitType"));
 			col.ListDisplayStrings=listStringsType;
 			gridBenefits.Columns.Add(col);
-			col=new GridColumn(Lan.g(this,"Category"),93);
+			col=new GridColumn(Lan.g(this,"Category"),86);
 			List<string> listStringsCategory=new List<string>() { "" };
 			listStringsCategory.AddRange(_listCovCats.Select(x => x.Description));
 			col.ListDisplayStrings=listStringsCategory;
@@ -762,10 +771,13 @@ namespace OpenPmsDental {
 			gridBenefits.Columns.Add(col);
 			col=new GridColumn(Lan.g(this,"Amt"),51,HorizontalAlignment.Right,isEditable:true);
 			gridBenefits.Columns.Add(col);
-			col=new GridColumn(Lan.g(this,"Time Period"),85);
+			col=new GridColumn(Lan.g(this,"Yearly Max"),69);
+			col.ListDisplayStrings=GetYearlyMaximumStrings();
+			gridBenefits.Columns.Add(col);
+			col=new GridColumn(Lan.g(this,"Time Period"),77);
 			col.ListDisplayStrings=GetEnumStrings<BenefitTimePeriod>("enumBenefitTimePeriod");
 			gridBenefits.Columns.Add(col);
-			col=new GridColumn(Lan.g(this,"Qty"),35,HorizontalAlignment.Center,isEditable:true);
+			col=new GridColumn(Lan.g(this,"Qty"),30,HorizontalAlignment.Center,isEditable:true);
 			gridBenefits.Columns.Add(col);
 			col=new GridColumn(Lan.g(this,"Qualifier"),80);
 			col.ListDisplayStrings=GetEnumStrings<BenefitQuantity>("enumBenefitQuantity");
@@ -773,7 +785,7 @@ namespace OpenPmsDental {
 			col=new GridColumn(Lan.g(this,"Treat Area"),66);
 			col.ListDisplayStrings=GetEnumStrings<TreatmentArea>("enumTreatmentArea");
 			gridBenefits.Columns.Add(col);
-			col=new GridColumn(Lan.g(this,"Teeth"),55,isEditable:true);
+			col=new GridColumn(Lan.g(this,"Teeth"),48,isEditable:true);
 			gridBenefits.Columns.Add(col);
 			gridBenefits.ListGridRows.Clear();
 			for(int i=0;i<_listBenefitsGrid.Count;i++) {
@@ -806,6 +818,39 @@ namespace OpenPmsDental {
 			return listStrings;
 		}
 
+		///<summary>The choices of the column Yearly Max, in the order of EnumYearlyMaximum. Blank: not decided.</summary>
+		private List<string> GetYearlyMaximumStrings() {
+			return Enum.GetValues(typeof(EnumYearlyMaximum)).Cast<EnumYearlyMaximum>().Select(BenefitYearlyMaxRules.GetName).ToList();
+		}
+
+		///<summary>The cell of the column Yearly Max. What the estimate does with a limit that nobody decided is in brackets.</summary>
+		private GridCell MakeYearlyMaximumCell(Benefit benefit) {
+			GridCell gridCell=MakeComboCell(gridBenefits.Columns[COL_YEARLY_MAX],0);
+			if(!Benefits.IsLimitOfItsOwn(benefit)) {
+				return gridCell;
+			}
+			gridCell.ComboSelectedIndex=(int)benefit.YearlyMaximum;
+			gridCell.Text=BenefitYearlyMaxRules.GetColumnText(benefit.YearlyMaximum,BenefitYearlyMaxRules.GetToday(benefit,benefit,GetBenefitsShown(),_planNum,_patPlanNum));
+			return gridCell;
+		}
+
+		///<summary>All benefits as they are now. In the simplified view the maximums are in their boxes, which _listBenefitsAll has as they were when the view was filled.</summary>
+		private List<Benefit> GetBenefitsShown() {
+			return _listBenefitsAll.Union<Benefit>(_listBenefitsGrid,ReferenceEqualityComparer.Instance).ToList();//Benefit.Equals compares the kind only
+		}
+
+		///<summary>Fills the column Yearly Max of every row again: another maximum or another limit can change what the estimate does with a limit that nobody decided.</summary>
+		private void FillYearlyMaximumCells() {
+			foreach(GridRow gridRow in gridBenefits.ListGridRows) {
+				if(gridRow.Tag is OtherBenefitRow otherBenefitRow && otherBenefitRow.IsInList && !_dictOtherBenefitErrors.ContainsKey(otherBenefitRow)) {
+					GridCell gridCell=MakeYearlyMaximumCell(otherBenefitRow.Benefit);
+					gridRow.Cells[COL_YEARLY_MAX].Text=gridCell.Text;
+					gridRow.Cells[COL_YEARLY_MAX].ComboSelectedIndex=gridCell.ComboSelectedIndex;
+					otherBenefitRow.SignatureApplied=GetRowSignature(gridRow);
+				}
+			}
+		}
+
 		///<summary>One row of the Other Benefits grid. A pre-filled code group row has no type picked (combo index 0 in the Type column).</summary>
 		private GridRow MakeOtherBenefitRow(OtherBenefitRow otherBenefitRow) {
 			Benefit benefit=otherBenefitRow.Benefit;
@@ -834,6 +879,7 @@ namespace OpenPmsDental {
 			row.Cells.Add(gridCellCategory);
 			row.Cells.Add(benefit.Percent==-1?"":benefit.Percent.ToString());
 			row.Cells.Add(benefit.GetDisplayMonetaryAmt());
+			row.Cells.Add(MakeYearlyMaximumCell(benefit));
 			row.Cells.Add(MakeComboCell(gridBenefits.Columns[COL_TIME_PERIOD],(int)benefit.TimePeriod));
 			row.Cells.Add(benefit.Quantity>0?benefit.Quantity.ToString():"");
 			row.Cells.Add(MakeComboCell(gridBenefits.Columns[COL_QUALIFIER],(int)benefit.QuantityQualifier));
@@ -860,8 +906,8 @@ namespace OpenPmsDental {
 		}
 
 		///<summary>Which cells of the Other Benefits grid can be edited in place. The category is read-only on rows with a code group or procedure
-		///code and on rows whose category is hidden (Edit Benefit still opens on double click), Treat Area only applies to limitations, and Teeth
-		///only to exclusions and age limitations.</summary>
+		///code and on rows whose category is hidden (Edit Benefit still opens on double click), Treat Area only applies to limitations, Teeth
+		///only to exclusions and age limitations, and Yearly Max only to a limit on one kind of service, when what is decided is kept.</summary>
 		private bool IsOtherBenefitCellEditable(int col,int row) {
 			if(!butSave.Enabled) {
 				return false;//no InsPlanEdit permission
@@ -874,6 +920,8 @@ namespace OpenPmsDental {
 			switch(col) {
 				case COL_CATEGORY:
 					return Benefits.GetOtherBenefitsCategoryIndex(otherBenefitRow.Benefit,_listCovCats)>=0;
+				case COL_YEARLY_MAX:
+					return otherBenefitRow.IsInList && Benefits.IsLimitOfItsOwn(otherBenefitRow.Benefit) && InsuranceCalls.IsYearlyMaximumKept();
 				case COL_TREAT_AREA:
 					return typeIndex==(int)InsBenefitType.Limitations || gridRow.Cells[COL_TREAT_AREA].ComboSelectedIndex>0;
 				case COL_TEETH://Exclusions (25.3) and age limitations (26.1).
@@ -932,6 +980,9 @@ namespace OpenPmsDental {
 			input.QuantityQualifier=(BenefitQuantity)Math.Max(0,gridRow.Cells[COL_QUALIFIER].ComboSelectedIndex);
 			input.TreatArea=(TreatmentArea)Math.Max(0,gridRow.Cells[COL_TREAT_AREA].ComboSelectedIndex);
 			input.Teeth=gridRow.Cells[COL_TEETH].Text;
+			if(gridRow.Cells[COL_YEARLY_MAX].ComboSelectedIndex!=(int)otherBenefitRow.Benefit.YearlyMaximum) {
+				input.YearlyMaximumChosen=(EnumYearlyMaximum)Math.Max(0,gridRow.Cells[COL_YEARLY_MAX].ComboSelectedIndex);
+			}
 			if(otherBenefitRow.Benefit.CodeGroupNum!=0 && input.IsBlank()) {
 				//A code group row cleared completely: not a benefit (any more).
 				if(otherBenefitRow.IsInList) {
@@ -951,6 +1002,7 @@ namespace OpenPmsDental {
 			}
 			//Update in place: the same object is in _listBenefitsGrid and _listBenefitsAll.
 			Benefit benefitCur=otherBenefitRow.Benefit;
+			Benefit benefitBefore=otherBenefitRow.IsInList ? benefitCur.Copy() : new Benefit();//a pre-filled row was no benefit yet
 			benefitCur.PlanNum=benefit.PlanNum;
 			benefitCur.PatPlanNum=benefit.PatPlanNum;
 			benefitCur.CovCatNum=benefit.CovCatNum;
@@ -963,6 +1015,7 @@ namespace OpenPmsDental {
 			benefitCur.CoverageLevel=benefit.CoverageLevel;
 			benefitCur.TreatArea=benefit.TreatArea;
 			benefitCur.ToothRange=benefit.ToothRange;
+			benefitCur.YearlyMaximum=BenefitYearlyMaxRules.GetToSave(benefitCur,benefitBefore,input.YearlyMaximumChosen,GetBenefitsShown().FindAll(x => x!=benefitCur),_planNum,_patPlanNum);
 			if(!otherBenefitRow.IsInList) {
 				_listBenefitsGrid.Add(benefitCur);
 				_listBenefitsAll.Add(benefitCur);
@@ -970,6 +1023,7 @@ namespace OpenPmsDental {
 			}
 			gridRow.Cells[COL_TEETH].Text=Benefits.GetToothRangeDisplay(benefitCur);//tidied, or cleared when not an exclusion
 			otherBenefitRow.SignatureApplied=GetRowSignature(gridRow);
+			FillYearlyMaximumCells();
 			gridBenefits.Invalidate();
 		}
 
@@ -1076,7 +1130,7 @@ namespace OpenPmsDental {
 					benefit.TimePeriod=BenefitTimePeriod.ServiceYear;
 				}
 			}
-			using FormBenefitEdit formBenefitEdit=new FormBenefitEdit(_patPlanNum,_planNum);
+			using FormBenefitEdit formBenefitEdit=new FormBenefitEdit(_patPlanNum,_planNum) { ListBenefitsAll=GetBenefitsShown() };
 			formBenefitEdit.BenefitCur=benefit;
 			formBenefitEdit.ShowDialog();
 			if(formBenefitEdit.BenefitCur==null) {//user deleted
@@ -1183,7 +1237,7 @@ namespace OpenPmsDental {
 				benefit.CovCatNum=CovCats.GetFirst(true).CovCatNum;
 			}
 			benefit.BenefitType=InsBenefitType.CoInsurance;
-			using FormBenefitEdit formBenefitEdit=new FormBenefitEdit(_patPlanNum,_planNum);
+			using FormBenefitEdit formBenefitEdit=new FormBenefitEdit(_patPlanNum,_planNum) { ListBenefitsAll=GetBenefitsShown() };
 			formBenefitEdit.BenefitCur=benefit;
 			formBenefitEdit.ShowDialog();
 			if(formBenefitEdit.DialogResult!=DialogResult.OK) {

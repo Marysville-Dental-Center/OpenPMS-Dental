@@ -52,6 +52,8 @@ namespace OpenPmsDental {
 			this.textTeeth = new System.Windows.Forms.TextBox();
 			this.labelTeethHint = new System.Windows.Forms.Label();
 			this.labelPreview = new System.Windows.Forms.Label();
+			this.checkYearlyMax = new OpenPmsDental.UI.CheckBox();
+			this.labelYearlyMax = new System.Windows.Forms.Label();
 			this.groupQuantity.SuspendLayout();
 			this.groupBox1.SuspendLayout();
 			this.SuspendLayout();
@@ -115,14 +117,14 @@ namespace OpenPmsDental {
 			//
 			// listTimePeriod
 			//
-			this.listTimePeriod.Location = new System.Drawing.Point(133, 233);
+			this.listTimePeriod.Location = new System.Drawing.Point(133, 308);
 			this.listTimePeriod.Name = "listTimePeriod";
 			this.listTimePeriod.Size = new System.Drawing.Size(160, 23);
-			this.listTimePeriod.TabIndex = 9;
+			this.listTimePeriod.TabIndex = 11;
 			//
 			// label4
 			//
-			this.label4.Location = new System.Drawing.Point(51, 233);
+			this.label4.Location = new System.Drawing.Point(51, 308);
 			this.label4.Name = "label4";
 			this.label4.Size = new System.Drawing.Size(76, 23);
 			this.label4.TabIndex = 30;
@@ -151,10 +153,10 @@ namespace OpenPmsDental {
 			this.groupQuantity.Controls.Add(this.textQuantity);
 			this.groupQuantity.Controls.Add(this.listQuantityQualifier);
 			this.groupQuantity.Controls.Add(this.label8);
-			this.groupQuantity.Location = new System.Drawing.Point(8, 264);
+			this.groupQuantity.Location = new System.Drawing.Point(8, 339);
 			this.groupQuantity.Name = "groupQuantity";
 			this.groupQuantity.Size = new System.Drawing.Size(544, 54);
-			this.groupQuantity.TabIndex = 10;
+			this.groupQuantity.TabIndex = 12;
 			this.groupQuantity.Text = "Quantity";
 			//
 			// textQuantity
@@ -167,14 +169,14 @@ namespace OpenPmsDental {
 			//
 			// listCoverageLevel
 			//
-			this.listCoverageLevel.Location = new System.Drawing.Point(133, 326);
+			this.listCoverageLevel.Location = new System.Drawing.Point(133, 401);
 			this.listCoverageLevel.Name = "listCoverageLevel";
 			this.listCoverageLevel.Size = new System.Drawing.Size(160, 23);
-			this.listCoverageLevel.TabIndex = 11;
+			this.listCoverageLevel.TabIndex = 13;
 			//
 			// label1
 			//
-			this.label1.Location = new System.Drawing.Point(35, 326);
+			this.label1.Location = new System.Drawing.Point(35, 401);
 			this.label1.Name = "label1";
 			this.label1.Size = new System.Drawing.Size(92, 23);
 			this.label1.TabIndex = 32;
@@ -195,20 +197,20 @@ namespace OpenPmsDental {
 			this.butDelete.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left)));
 			this.butDelete.Icon = OpenPmsDental.UI.EnumIcons.DeleteX;
 			this.butDelete.ImageAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.butDelete.Location = new System.Drawing.Point(8, 468);
+			this.butDelete.Location = new System.Drawing.Point(8, 543);
 			this.butDelete.Name = "butDelete";
 			this.butDelete.Size = new System.Drawing.Size(75, 26);
-			this.butDelete.TabIndex = 17;
+			this.butDelete.TabIndex = 19;
 			this.butDelete.Text = "&Delete";
 			this.butDelete.Click += new System.EventHandler(this.butDelete_Click);
 			//
 			// butSave
 			//
 			this.butSave.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Right)));
-			this.butSave.Location = new System.Drawing.Point(477, 468);
+			this.butSave.Location = new System.Drawing.Point(477, 543);
 			this.butSave.Name = "butSave";
 			this.butSave.Size = new System.Drawing.Size(75, 26);
-			this.butSave.TabIndex = 16;
+			this.butSave.TabIndex = 18;
 			this.butSave.Text = "&Save";
 			this.butSave.Click += new System.EventHandler(this.butSave_Click);
 			//
@@ -265,14 +267,14 @@ namespace OpenPmsDental {
 			//
 			// listTreatArea
 			//
-			this.listTreatArea.Location = new System.Drawing.Point(133, 353);
+			this.listTreatArea.Location = new System.Drawing.Point(133, 428);
 			this.listTreatArea.Name = "listTreatArea";
 			this.listTreatArea.Size = new System.Drawing.Size(160, 23);
-			this.listTreatArea.TabIndex = 12;
+			this.listTreatArea.TabIndex = 14;
 			//
 			// labelTreatmentArea
 			//
-			this.labelTreatmentArea.Location = new System.Drawing.Point(35, 353);
+			this.labelTreatmentArea.Location = new System.Drawing.Point(35, 428);
 			this.labelTreatmentArea.Name = "labelTreatmentArea";
 			this.labelTreatmentArea.Size = new System.Drawing.Size(92, 23);
 			this.labelTreatmentArea.TabIndex = 38;
@@ -289,7 +291,7 @@ namespace OpenPmsDental {
 			//
 			// labelTeeth
 			//
-			this.labelTeeth.Location = new System.Drawing.Point(87, 380);
+			this.labelTeeth.Location = new System.Drawing.Point(87, 455);
 			this.labelTeeth.Name = "labelTeeth";
 			this.labelTeeth.Size = new System.Drawing.Size(40, 23);
 			this.labelTeeth.TabIndex = 39;
@@ -298,14 +300,14 @@ namespace OpenPmsDental {
 			//
 			// textTeeth
 			//
-			this.textTeeth.Location = new System.Drawing.Point(133, 380);
+			this.textTeeth.Location = new System.Drawing.Point(133, 455);
 			this.textTeeth.Name = "textTeeth";
 			this.textTeeth.Size = new System.Drawing.Size(143, 23);
-			this.textTeeth.TabIndex = 13;
+			this.textTeeth.TabIndex = 15;
 			//
 			// labelTeethHint
 			//
-			this.labelTeethHint.Location = new System.Drawing.Point(282, 380);
+			this.labelTeethHint.Location = new System.Drawing.Point(282, 455);
 			this.labelTeethHint.Name = "labelTeethHint";
 			this.labelTeethHint.Size = new System.Drawing.Size(270, 32);
 			this.labelTeethHint.TabIndex = 40;
@@ -314,16 +316,34 @@ namespace OpenPmsDental {
 			// labelPreview
 			//
 			this.labelPreview.BorderStyle = System.Windows.Forms.BorderStyle.FixedSingle;
-			this.labelPreview.Location = new System.Drawing.Point(8, 416);
+			this.labelPreview.Location = new System.Drawing.Point(8, 491);
 			this.labelPreview.Name = "labelPreview";
 			this.labelPreview.Size = new System.Drawing.Size(536, 40);
 			this.labelPreview.TabIndex = 41;
 			this.labelPreview.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
 			//
+			// checkYearlyMax
+			//
+			this.checkYearlyMax.Location = new System.Drawing.Point(133, 233);
+			this.checkYearlyMax.Name = "checkYearlyMax";
+			this.checkYearlyMax.Size = new System.Drawing.Size(419, 20);
+			this.checkYearlyMax.TabIndex = 9;
+			this.checkYearlyMax.Text = "Separate from the yearly maximum";
+			this.checkYearlyMax.Click += new System.EventHandler(this.checkYearlyMax_Click);
+			//
+			// labelYearlyMax
+			//
+			this.labelYearlyMax.Location = new System.Drawing.Point(133, 255);
+			this.labelYearlyMax.Name = "labelYearlyMax";
+			this.labelYearlyMax.Size = new System.Drawing.Size(419, 48);
+			this.labelYearlyMax.TabIndex = 42;
+			//
 			// FormBenefitEdit
 			//
-			this.ClientSize = new System.Drawing.Size(560, 502);
+			this.ClientSize = new System.Drawing.Size(560, 577);
 			this.Controls.Add(this.labelPreview);
+			this.Controls.Add(this.labelYearlyMax);
+			this.Controls.Add(this.checkYearlyMax);
 			this.Controls.Add(this.labelTeethHint);
 			this.Controls.Add(this.textTeeth);
 			this.Controls.Add(this.labelTeeth);
@@ -390,5 +410,7 @@ namespace OpenPmsDental {
 		private Label labelTreatmentArea;
 		private UI.ComboBox comboCodeGroup;
 		private Label labelPreview;
+		private OpenPmsDental.UI.CheckBox checkYearlyMax;
+		private Label labelYearlyMax;
 	}
 }

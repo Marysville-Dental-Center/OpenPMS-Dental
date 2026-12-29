@@ -2470,6 +2470,10 @@ namespace OpenPmsDental{
 							strVal+=Lan.g(this,"years old");
 						}
 					}
+					string yearlyMaximum=BenefitYearlyMaxRules.GetDecidedText(benefitMatrix[x,y]);
+					if(yearlyMaximum!="") {
+						strVal+=yearlyMaximum+" ";
+					}
 					if(benefitMatrix[x,y].BenefitType==InsBenefitType.WaitingPeriod 
 						&& benefitMatrix[x,y].QuantityQualifier.In(BenefitQuantity.Months,BenefitQuantity.Years))
 					{

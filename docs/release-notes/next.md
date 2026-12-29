@@ -271,6 +271,11 @@ the program sends, and when, in the [privacy statement](../privacy.md).
   what was paid for the group off the yearly maximum, and the boxes and Treatment Finder did not. A limit on a category that the office made itself: the other way round. Now both show what the estimate uses. Example: $1,000 a year,
   $800 for a code group of implants, $600 paid for one; the estimate had $400 left for a filling, and the boxes showed $1,000. Treatment Finder also takes what was paid under a family limit for one kind of service off the
   family's maximum, as the estimate does. No estimate changes.
+- **A limit can be marked as separate from the yearly maximum.** Some plans pay for one kind of service, such as implants, up to an amount of its own. In most of them that also uses up the yearly maximum; in others it doesn't. The program
+  had no place to say which, and went by the way the limit was entered: by code, code group or category. Now Edit Benefit has the box **Separate from the yearly maximum**, and Edit Benefits the column **Yearly Max**. The
+  estimate, the insurance boxes, Treatment Finder and the family's yearly maximum all go by it. Ticked: what the insurance pays under this limit doesn't use up the yearly maximum. Not ticked: it does, and a used-up yearly maximum
+  also leaves nothing for this limit. **Plans that are entered already keep their estimates** until somebody decides; the window says what the estimate does with the limit today. A limit that you add starts not ticked
+  ([how-to](../how-to/say-whether-a-limit-uses-up-the-yearly-maximum.md)).
 - **Insurance estimates: a patient's own percentage for a single code counts.** The plan's percentage for the same code could be taken instead, for example with a second insurance.
 - Family, insurance: a deductible for a code group or a single code names it; it looked like the plan's general deductible. The sheet fields insPercentages and ins2Percentages name the code group or the code too; there was only
   a percentage.

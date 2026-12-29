@@ -9,6 +9,8 @@ namespace OpenPmsDental {
 	public partial class FormBenefitEdit : FormODBase {
 		///<summary>Set this to the benefit that is going to be edited before loading the window. This object will be manipulated if the user makes changes and clicks OK. Gets set to null if the user clicks Delete.</summary>
 		public Benefit BenefitCur;
+		///<summary>All benefits of the plan and the patient, with this one, for what the box of the yearly maximum shows. Null: the window that opened this one does not know them.</summary>
+		public List<Benefit> ListBenefitsAll;
 		private long _planNum;
 		private long _patPlanNum;
 
@@ -212,6 +214,7 @@ namespace OpenPmsDental {
 			BenefitCur.CoverageLevel=coverageLevel;
 			BenefitCur.TreatArea=treatArea;
 			BenefitCur.ToothRange=toothRange;
+			BenefitCur.YearlyMaximum=GetYearlyMaximumToSave(benefit);
 			DialogResult=DialogResult.OK;
 		}
 

@@ -9,6 +9,7 @@ using System.Windows.Forms;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDental;
 using OpenPmsDentalBusiness;
+using UnitTestsCore;
 
 namespace BPROCTests {
 	[TestClass]
@@ -79,6 +80,193 @@ namespace BPROCTests {
 			Assert.AreEqual("",string.Join(" | ",listTexts));
 			Assert.AreEqual("12 Months",string.Join(" | ",listBenefits.Select(x => x.Quantity+" "+x.QuantityQualifier)));
 		}
+
+		#region Separate from the yearly maximum
+		private static List<Benefit> CreateWithCrowns(EnumYearlyMaximum yearlyMaximum=EnumYearlyMaximum.Undecided,EbenefitCategory ebenefitCategory=EbenefitCategory.Crowns) {
+			ProcedureCodeT.CreateProcCode("D2740");
+			ProcedureCodeT.CreateProcCode("D8080");
+			Benefit benefit=Create(2,InsBenefitType.Limitations,ebenefitCategory,900,benefitCoverageLevel:BenefitCoverageLevel.Individual);
+			benefit.YearlyMaximum=yearlyMaximum;
+			return new List<Benefit> { Create(1,InsBenefitType.Limitations,null,1500,benefitCoverageLevel:BenefitCoverageLevel.Individual),benefit };
+		}
+
+		///<summary>Opens Edit Benefit on the benefit, does the action and saves.</summary>
+		private static Benefit EditBenefit(Benefit benefit,List<Benefit> listBenefits,Action<FormBenefitEdit,OpenPmsDental.UI.CheckBox> action,long patPlanNum=0) {
+			List<string> listTexts=WindowRig.Run(() => {
+				using FormBenefitEdit formBenefitEdit=new FormBenefitEdit(patPlanNum,PLAN_NUM) { StartPosition=FormStartPosition.Manual,Location=new Point(-6000,0),ShowInTaskbar=false,BenefitCur=benefit,ListBenefitsAll=listBenefits };
+				formBenefitEdit.Show();
+				action(formBenefitEdit,WindowRig.Get<OpenPmsDental.UI.CheckBox>(formBenefitEdit,"checkYearlyMax"));
+				WindowRig.Call(formBenefitEdit,"butSave_Click");
+				Assert.AreEqual(DialogResult.OK,formBenefitEdit.DialogResult);
+			});
+			Assert.AreEqual("",string.Join(" | ",listTexts));
+			return benefit;
+		}
+
+		private static void Click(FormBenefitEdit formBenefitEdit,OpenPmsDental.UI.CheckBox checkBox) {
+			checkBox.Checked=!checkBox.Checked;//as the box does before its Click
+			WindowRig.Call(formBenefitEdit,"checkYearlyMax_Click");
+		}
+
+		///<summary>The box shows what the estimate does. Only a click decides: the plans that are entered already keep their estimates.</summary>
+		[TestMethod]
+		public void EditBenefit_ALimitThatNobodyDecided_StaysSo_UntilAClick() {
+			List<Benefit> listBenefits=CreateWithCrowns();
+			Benefit benefit=EditBenefit(listBenefits[1],listBenefits,(formBenefitEdit,checkBox) => {
+				Assert.AreEqual((true,CheckState.Checked),(checkBox.Enabled,checkBox.CheckState));
+				Assert.AreEqual("Not decided. Today it is separate from the yearly maximum.",WindowRig.Get<Control>(formBenefitEdit,"labelYearlyMax").Text);
+				Assert.IsFalse(WindowRig.Get<Control>(formBenefitEdit,"labelPreview").Text.Contains("yearly"));
+				WindowRig.Get<Control>(formBenefitEdit,"textAmount").Text="1000";
+			});
+			Assert.AreEqual((1000d,EnumYearlyMaximum.Undecided),(benefit.MonetaryAmt,benefit.YearlyMaximum));
+			EditBenefit(benefit,listBenefits,(formBenefitEdit,checkBox) => {
+				Click(formBenefitEdit,checkBox);
+				Assert.AreEqual((CheckState.Unchecked,""),(checkBox.CheckState,WindowRig.Get<Control>(formBenefitEdit,"labelYearlyMax").Text));
+				StringAssert.EndsWith(WindowRig.Get<Control>(formBenefitEdit,"labelPreview").Text,", counts toward the yearly maximum");
+			});
+			Assert.AreEqual(EnumYearlyMaximum.Counts,benefit.YearlyMaximum);
+			benefit.YearlyMaximum=EnumYearlyMaximum.Undecided;
+			EditBenefit(benefit,listBenefits,(formBenefitEdit,checkBox) => {
+				Click(formBenefitEdit,checkBox);
+				Click(formBenefitEdit,checkBox);
+			});
+			Assert.AreEqual(EnumYearlyMaximum.Separate,benefit.YearlyMaximum,"Clicked twice, it looks as before, but now it is decided.");
+			listBenefits.Add(Create(3,InsBenefitType.Limitations,null,3000,benefitCoverageLevel:BenefitCoverageLevel.Family));
+			benefit.YearlyMaximum=EnumYearlyMaximum.Undecided;
+			EditBenefit(benefit,listBenefits,(formBenefitEdit,checkBox) => Assert.AreEqual(CheckState.Indeterminate,checkBox.CheckState));
+			Assert.AreEqual(EnumYearlyMaximum.Undecided,benefit.YearlyMaximum);
+		}
+
+		[TestMethod]
+		public void EditBenefit_TheBoxIsForALimitOnOneKindOfService() {
+			List<Benefit> listBenefits=CreateWithCrowns(EnumYearlyMaximum.Separate);
+			EditBenefit(listBenefits[0],listBenefits,(formBenefitEdit,checkBox) => Assert.AreEqual((false,CheckState.Unchecked),(checkBox.Enabled,checkBox.CheckState),"The yearly maximum itself."));
+			Benefit benefit=EditBenefit(listBenefits[1],listBenefits,(formBenefitEdit,checkBox) => {
+				Assert.AreEqual((true,CheckState.Checked,""),(checkBox.Enabled,checkBox.CheckState,WindowRig.Get<Control>(formBenefitEdit,"labelYearlyMax").Text));
+				WindowRig.Get<OpenPmsDental.UI.ComboBox>(formBenefitEdit,"listBenefitType").SetSelectedEnum(InsBenefitType.Deductible);
+				WindowRig.Call(formBenefitEdit,"listBenefitType_SelectedIndexChanged");
+				Assert.AreEqual((false,CheckState.Unchecked),(checkBox.Enabled,checkBox.CheckState));
+			});
+			Assert.AreEqual((InsBenefitType.Deductible,EnumYearlyMaximum.Undecided),(benefit.BenefitType,benefit.YearlyMaximum));
+		}
+
+		///<summary>A limit that staff add starts not ticked; without a click it is kept so.</summary>
+		[TestMethod]
+		public void EditBenefit_ANewLimit_Counts() {
+			List<Benefit> listBenefits=CreateWithCrowns().Take(1).ToList();
+			Benefit benefit=new Benefit { IsNew=true,PlanNum=PLAN_NUM,BenefitType=InsBenefitType.CoInsurance,CovCatNum=CovCats.GetForEbenCat(EbenefitCategory.Crowns).CovCatNum,TimePeriod=BenefitTimePeriod.CalendarYear };
+			EditBenefit(benefit,listBenefits,(formBenefitEdit,checkBox) => {
+				Assert.IsFalse(checkBox.Enabled);
+				WindowRig.Get<OpenPmsDental.UI.ComboBox>(formBenefitEdit,"listBenefitType").SetSelectedEnum(InsBenefitType.Limitations);
+				WindowRig.Call(formBenefitEdit,"listBenefitType_SelectedIndexChanged");
+				WindowRig.Get<Control>(formBenefitEdit,"textAmount").Text="900";
+				Assert.AreEqual((true,CheckState.Unchecked),(checkBox.Enabled,checkBox.CheckState));
+			});
+			Assert.AreEqual((900d,EnumYearlyMaximum.Counts),(benefit.MonetaryAmt,benefit.YearlyMaximum));
+		}
+
+		///<summary>An OpenPMS API that cannot keep a decision yet: the box is grey, but what was decided is shown.</summary>
+		[TestMethod]
+		public void WhenTheApiDoesNotKeepIt_TheBoxIsGrey_AndADecisionIsStillShown() {
+			OpenPmsDentalBusiness.Api.InsuranceSetup.InsuranceCalls.FuncIsYearlyMaximumKeptOverride=() => false;
+			try {
+				List<Benefit> listBenefits=CreateWithCrowns(EnumYearlyMaximum.Counts);
+				Benefit benefit=EditBenefit(listBenefits[1],listBenefits,(formBenefitEdit,checkBox) => {
+					Assert.AreEqual((false,CheckState.Unchecked),(checkBox.Enabled,checkBox.CheckState));
+					Assert.AreEqual("The OpenPMS API of this practice does not keep this yet.",WindowRig.Get<Control>(formBenefitEdit,"labelYearlyMax").Text);
+				});
+				Assert.AreEqual(EnumYearlyMaximum.Counts,benefit.YearlyMaximum);
+				Assert.AreEqual("",string.Join(" | ",OpenAndSave(listBenefits,formInsBenefits => {
+					OpenPmsDental.UI.GridOD gridBenefits=WindowRig.Get<OpenPmsDental.UI.GridOD>(formInsBenefits,"gridBenefits");
+					Assert.AreEqual("Counts",gridBenefits.ListGridRows.Single().Cells[COL_YEARLY_MAX].Text);
+					Assert.IsFalse(gridBenefits.FuncCellIsEditable(COL_YEARLY_MAX,0));
+				})));
+				Assert.AreEqual(EnumYearlyMaximum.Counts,listBenefits.Single(x => x.BenefitNum==2).YearlyMaximum);
+			}
+			finally {
+				OpenPmsDentalBusiness.Api.InsuranceSetup.InsuranceCalls.FuncIsYearlyMaximumKeptOverride=null;
+			}
+		}
+
+		private const int COL_YEARLY_MAX=6;
+
+		///<summary>The list says it for each limit and lets it be chosen there. Opened and saved, or with another amount, nothing is decided.</summary>
+		[TestMethod]
+		public void EditBenefits_TheColumnShowsAndTakesIt() {
+			List<Benefit> listBenefits=CreateWithCrowns();
+			void edit(string expectedBefore,string expectedAfter,Action<FormInsBenefits,OpenPmsDental.UI.GridRow> action) {
+				Assert.AreEqual("",string.Join(" | ",OpenAndSave(listBenefits,formInsBenefits => {
+					OpenPmsDental.UI.GridOD gridBenefits=WindowRig.Get<OpenPmsDental.UI.GridOD>(formInsBenefits,"gridBenefits");
+					Assert.AreEqual("Yearly Max",gridBenefits.Columns[COL_YEARLY_MAX].Heading);
+					Assert.IsTrue(gridBenefits.FuncCellIsEditable(COL_YEARLY_MAX,0));
+					Assert.AreEqual(expectedBefore,gridBenefits.ListGridRows.Single().Cells[COL_YEARLY_MAX].Text);
+					action(formInsBenefits,gridBenefits.ListGridRows.Single());
+					WindowRig.CallWith(formInsBenefits,"gridBenefits_CellSelectionCommitted",new OpenPmsDental.UI.ODGridClickEventArgs(COL_YEARLY_MAX,0,MouseButtons.Left));
+					Assert.AreEqual(expectedAfter,gridBenefits.ListGridRows.Single().Cells[COL_YEARLY_MAX].Text);
+				})));
+			}
+			EnumYearlyMaximum getDecision() => listBenefits.Single(x => x.BenefitNum==2).YearlyMaximum;
+			edit("(Separate)","(Separate)",(formInsBenefits,gridRow) => { });
+			Assert.AreEqual(EnumYearlyMaximum.Undecided,getDecision());
+			edit("(Separate)","(Separate)",(formInsBenefits,gridRow) => gridRow.Cells[5].Text="1000");
+			Assert.AreEqual((1000d,EnumYearlyMaximum.Undecided),(listBenefits.Single(x => x.BenefitNum==2).MonetaryAmt,getDecision()));
+			edit("(Separate)","Counts",(formInsBenefits,gridRow) => {
+				gridRow.Cells[COL_YEARLY_MAX].ComboSelectedIndex=(int)EnumYearlyMaximum.Counts;
+				gridRow.Cells[COL_YEARLY_MAX].Text="Counts";
+			});
+			Assert.AreEqual(EnumYearlyMaximum.Counts,getDecision());
+			edit("Counts","Counts",(formInsBenefits,gridRow) => gridRow.Cells[5].Text="900");
+			Assert.AreEqual((900d,EnumYearlyMaximum.Counts),(listBenefits.Single(x => x.BenefitNum==2).MonetaryAmt,getDecision()));
+		}
+
+		///<summary>The simplified view has a box for the limit of orthodontics, but no place for this decision: the plan opens with the full list, as one with two benefits for one box.</summary>
+		[TestMethod]
+		public void OrthodonticsThatCounts_OpensWithTheFullList() {
+			List<Benefit> listBenefits=CreateWithCrowns(EnumYearlyMaximum.Counts,EbenefitCategory.Orthodontics);
+			Benefit benefitOrtho=listBenefits[1];
+			benefitOrtho.TimePeriod=BenefitTimePeriod.Lifetime;
+			benefitOrtho.CoverageLevel=BenefitCoverageLevel.None;
+			Assert.IsTrue(Benefits.IsOrthoMaxBenefit(benefitOrtho));
+			List<string> listTexts=OpenAndSave(listBenefits,formInsBenefits => {
+				OpenPmsDental.UI.CheckBox checkSimplified=WindowRig.Get<OpenPmsDental.UI.CheckBox>(formInsBenefits,"checkSimplified");
+				Assert.IsFalse(checkSimplified.Checked);
+				checkSimplified.Checked=true;
+				WindowRig.Call(formInsBenefits,"checkSimplified_Click");
+				Assert.IsFalse(checkSimplified.Checked);
+			});
+			StringAssert.Contains(listTexts.Single(),"pick another choice under Yearly Max");
+			Assert.AreEqual(EnumYearlyMaximum.Counts,listBenefits.Single(x => x.BenefitNum==2).YearlyMaximum);
+			benefitOrtho.YearlyMaximum=EnumYearlyMaximum.Separate;
+			OpenAndSave(listBenefits,formInsBenefits => Assert.IsTrue(WindowRig.Get<OpenPmsDental.UI.CheckBox>(formInsBenefits,"checkSimplified").Checked));
+			Assert.AreEqual(EnumYearlyMaximum.Separate,listBenefits.Single(x => x.BenefitNum==2).YearlyMaximum);
+		}
+
+		///<summary>View Insurance Edit Log shows who changed the decision, with the words as they are.</summary>
+		[TestMethod]
+		public void TheEditLog_ShowsAChangeOfIt() {
+			Benefit benefit=CreateWithCrowns()[1];
+			benefit.BenefitNum=0;
+			Benefits.Insert(benefit);
+			try {
+				Benefit benefitNew=benefit.Copy();
+				benefitNew.YearlyMaximum=EnumYearlyMaximum.Separate;
+				Benefits.Update(benefitNew,benefit);
+				List<string> listTexts=WindowRig.Run(() => {
+					using FormInsEditLogs formInsEditLogs=new FormInsEditLogs(new InsPlan { PlanNum=PLAN_NUM },new List<Benefit>()) { StartPosition=FormStartPosition.Manual,Location=new Point(-6000,0),ShowInTaskbar=false };
+					formInsEditLogs.Show();
+					List<OpenPmsDental.UI.GridRow> listGridRows=WindowRig.Get<OpenPmsDental.UI.GridOD>(formInsEditLogs,"gridMain").ListGridRows.ToList();
+					Assert.AreEqual(1,listGridRows.Count(x => string.Join("|",x.Cells.Skip(6).Select(y => y.Text))=="YearlyMaximum|Undecided|Separate"),
+						string.Join("; ",listGridRows.Select(x => string.Join("|",x.Cells.Select(y => y.Text)))));
+				});
+				Assert.AreEqual("",string.Join(" | ",listTexts));
+			}
+			finally {
+				DataCore.NonQ("DELETE FROM benefityearlymax WHERE BenefitNum="+POut.Long(benefit.BenefitNum));
+				DataCore.NonQ("DELETE FROM benefit WHERE BenefitNum="+POut.Long(benefit.BenefitNum));
+				DataCore.NonQ("DELETE FROM inseditlog WHERE ParentKey="+POut.Long(PLAN_NUM));
+			}
+		}
+		#endregion Separate from the yearly maximum
 
 		[TestMethod]
 		public void OneOfEachKind_OpensSimplified() {

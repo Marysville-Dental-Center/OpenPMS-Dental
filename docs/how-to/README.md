@@ -63,6 +63,7 @@ reference when you need more. The screenshots show fictional data only.
 | [Know what the payer allows before a visit](know-what-the-payer-allows-before-a-visit.md) | Visits where the patient owes for a procedure over the payer's frequency limit marked in the Appointments module, the reason on the Treatment Plan row, and the payer's history read again from Edit Appointment |
 | [A crown claim waiting for the seat](send-a-crown-claim-dated-on-the-seat.md) | A crown, bridge or denture claim kept until the seat code is completed, then dated on the seat and sent; Keep Waiting, Send on Prep Date and Date on Seat |
 | [Choose Initial or Replacement on a claim](choose-initial-or-replacement-on-a-claim.md) | A crown, bridge or denture marked Initial or Replacement in Edit Claim, kept on its procedures for the paper and electronic claim |
+| [Say whether a limit uses up the yearly maximum](say-whether-a-limit-uses-up-the-yearly-maximum.md) | A limit for one kind of service marked as separate from the plan's yearly maximum, so that the estimate, the insurance boxes and Treatment Finder agree |
 | [Enter an insurance payment in Edit Claim](enter-a-claim-payment.md) | What the insurance paid typed into the claim's procedure list, then saved |
 | [Work in a window beside the program](work-in-a-window-beside-the-program.md) | Perio Chart, Edit Patient, Commlog and other records kept open while you use the rest of the program |
 | [See two modules at once](see-two-modules-at-once.md) | A module in its own window beside the main window, both on the current patient |

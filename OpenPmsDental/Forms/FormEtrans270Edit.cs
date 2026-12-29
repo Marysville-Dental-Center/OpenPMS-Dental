@@ -258,7 +258,7 @@ namespace OpenPmsDental {
 				if(_listEB271s[e.Row].Benefitt==null) {//create new benefit
 					_listEB271s[e.Row].Benefitt=new Benefit();
 					_listEB271s[e.Row].Benefitt.IsNew=true;
-					using FormBenefitEdit formBenefitEdit=new FormBenefitEdit(0,_planNum);
+					using FormBenefitEdit formBenefitEdit=new FormBenefitEdit(0,_planNum) { ListBenefitsAll=ListBenefits };
 					formBenefitEdit.BenefitCur=_listEB271s[e.Row].Benefitt;
 					formBenefitEdit.ShowDialog();
 					if(formBenefitEdit.BenefitCur==null) {//user deleted or cancelled
@@ -266,7 +266,7 @@ namespace OpenPmsDental {
 					}
 				}
 				else {//edit existing benefit
-					using FormBenefitEdit formBenefitEdit=new FormBenefitEdit(0,_planNum);
+					using FormBenefitEdit formBenefitEdit=new FormBenefitEdit(0,_planNum) { ListBenefitsAll=ListBenefits };
 					formBenefitEdit.BenefitCur=_listEB271s[e.Row].Benefitt;
 					formBenefitEdit.ShowDialog();
 					if(formBenefitEdit.BenefitCur==null) {//user deleted
@@ -294,7 +294,7 @@ namespace OpenPmsDental {
 
 		private void gridBen_CellDoubleClick(object sender,ODGridClickEventArgs e) {
 			int idxSelectedBenefit=ListBenefits.IndexOf(ListBenefits[e.Row]);
-			using FormBenefitEdit formBenefitEdit=new FormBenefitEdit(0,_planNum);
+			using FormBenefitEdit formBenefitEdit=new FormBenefitEdit(0,_planNum) { ListBenefitsAll=ListBenefits };
 			formBenefitEdit.BenefitCur=ListBenefits[e.Row];
 			formBenefitEdit.ShowDialog();
 			if(formBenefitEdit.BenefitCur==null) {//user deleted

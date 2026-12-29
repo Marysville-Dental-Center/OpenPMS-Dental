@@ -9,6 +9,7 @@ OpenPmsDental/Forms/FormConfirmList.cs	Date Time	70	other	12/31/2026	The appoint
 OpenPmsDental/Forms/FormEhrLabOrderImport.cs	Date Time	80	date		Shows the observation date only (ToShortDateString).
 OpenPmsDental/Forms/FormEhrLabOrders.cs	Date Time	80	date		Shows the observation date only (ToShortDateString).
 OpenPmsDental/Forms/FormEtrans835s.cs	Code	37	other	CHK	The payment method code of the ERA (CHK, ACH, BOP, FWT, NON), not a procedure code.
+OpenPmsDental/Forms/FormInsBenefits.cs	Pat	30	other	X	An X when the benefit is the patient's (patient override), not money.
 OpenPmsDental/Forms/FormInsBenefits.cs	Pat	35	other	X	An X when the benefit is the patient's (patient override), not money.
 OpenPmsDental/Forms/FormInsPlan.cs	Pat	28	other	X	An X when the benefit is the patient's (patient override), not money.
 OpenPmsDental/Forms/FormInsPlan.cs	%	30	other	100	The benefit's percentage as a number without the sign (Percent.ToString()).

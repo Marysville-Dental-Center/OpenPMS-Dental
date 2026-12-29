@@ -1,6 +1,7 @@
 # A limit that is separate from the yearly maximum (YEARLY-MAX)
 
-Status (2026-12-29): **design**, not built. The owner's decision of 2026-12-29: a limit gets the mark "Separate from the yearly maximum" ("Add it").
+Status (2026-12-29): built in the program ([port note YEARLY-MAX](../port-notes/YEARLY-MAX.md), [how-to](../how-to/say-whether-a-limit-uses-up-the-yearly-maximum.md)). The owner's decision of 2026-12-29: a limit gets the mark
+"Separate from the yearly maximum" ("Add it").
 
 ## Why
 
@@ -21,8 +22,8 @@ of its own.
 | **Undecided** (no row) | as before, by the way the limit was entered (section 2) | as before |
 
 - The right column goes with the middle one. If implants use up the yearly maximum, a yearly maximum that crowns have used up leaves nothing for an
-  implant either. **To be confirmed (question 1).**
-- The estimate, the insurance boxes, the printed boxes on sheets and Treatment Finder ask one function (`Benefits.IsOfYearlyMaximum`), so they
+  implant either.
+- The estimate, the insurance boxes, the printed boxes on sheets and Treatment Finder ask one function (`Benefits.IsOfAnnualMax`), so they
   cannot differ.
 - **Which limit decides**, when several are for one code: the most specific, as the estimate chooses it: the code, then the code group, then the
   category that is lowest in the list. Of several that are equally specific (the person's and the family's, two code groups with the same code),
@@ -56,7 +57,7 @@ orthodontics, never counts toward it, with a limit of its own or without one. Th
 **The estimates stay** as in the table until a person decides. **The boxes follow the estimate** also without a mark: the four cases in bold, where
 the box contradicts the estimate, change. A code group beside a maximum without a category shows $400 left, no longer $1,000; an own category, and
 a hidden one beside a maximum without a category, show $1,000, no longer $400. Treatment Finder reads the same function and changes with
-them. **To be confirmed (question 2).**
+them.
 
 ## 3. What staff see
 
@@ -64,20 +65,21 @@ them. **To be confirmed (question 2).**
   1); for the yearly maximum, a deductible, a percentage, an age limit or a frequency it is off and grey.
   - *Undecided:* the box shows what the estimate does today, and a line below says so: "Not decided. Today it counts toward the yearly maximum." or
     "Not decided. Today it is separate from the yearly maximum." When the person's and the family's maximum differ, the box shows its third
-    state (filled) and the line names both.
+    state (filled) and the line names both. A plan without a yearly maximum: "Not decided. The plan has no yearly maximum."
   - A click decides, also a second click that puts the box back as it was. OK without a click leaves it undecided.
-  - The preview sentence of the window ends with "separate from the yearly maximum" or "counts toward the yearly maximum".
+  - Once it is decided, the preview sentence of the window ends with "separate from the yearly maximum" or "counts toward the yearly maximum".
 - **Edit Benefits, the full list and Other Benefits:** a column **Yearly Max** after Amt: "Separate", "Counts", or the same word in brackets,
-  "(Counts)", for a limit that nobody decided; empty for every other benefit. In the list it is a choice cell like Level and Type.
+  "(Counts)", for a limit that nobody decided, "(Mixed)" when the person's and the family's maximum differ; empty for every other benefit. In the list it is a choice cell like Level and Type; the blank choice takes a
+  decision back.
 - **The simplified view:** a limit of its own is a row of Other Benefits there, so the column shows its mark. The boxes above have only the yearly
   maximum, the deductibles and Ortho's Lifetime Max. A plan whose Ortho limit was marked Counts opens with the full list, as a plan with two benefits
   of one kind does, because the Ortho box has no place for it.
 - **A new limit starts not ticked: Counts** (the owner's choice for the normal case). Two exceptions: a limit on codes outside General
-  (orthodontics) starts undecided, so it stays separate as today, and so does Ortho's Lifetime Max in the simplified view (**question 3**); and a
+  (orthodontics) starts undecided, so it stays separate as today, and so does Ortho's Lifetime Max in the simplified view; and a
   patient's own limit starts with the mark of the plan's limit for the same codes.
 - A benefit that was something else and is changed into a limit of its own is a new limit. A limit whose codes are changed keeps its mark; an
   undecided one stays undecided, and the box follows the new way of entering.
-- The Family module's list of benefits, the plan's log and the warning before plans are combined name the mark.
+- The Family module's list of benefits, the list in Edit Insurance Plan and the plan's log name a decided mark, and the question before plans are combined names the benefits as different.
 - Who may edit benefits may decide the mark (Insurance Plan Edit). No new permission.
 
 ## 4. The table
@@ -100,7 +102,7 @@ CREATE TABLE `benefityearlymax` (
   same entry time.** The entry time of a benefit never changes. A server does not normally give a number twice, but it can after a restore, a change
   of the table's engine, a restart of an old server, or with random primary keys. A row left behind then belongs to nobody, and never attaches
   itself to a new benefit. A save writes over such a row (`INSERT ... ON DUPLICATE KEY UPDATE`).
-- The step `db/migrations/<level>_benefit_yearly_max.sql` creates it empty (`CREATE TABLE IF NOT EXISTS`); `BenefitYearlyMaxTables` (a
+- The step `db/migrations/2026122901_benefit_yearly_max.sql` creates it empty (`CREATE TABLE IF NOT EXISTS`); `BenefitYearlyMaxTables` (a
   `ForkTableSet`) declares it; `db/init/new-database.sql` is made again. No step writes rows: plans already entered stay undecided.
 
 In the program:
@@ -149,8 +151,9 @@ staff can decide the mark on the benefit before the import. The same for a file.
   is a change of a marked limit into something else, unless the mark is taken off in the same save (`Undecided`).
 - Saves that copy or replace benefits carry the mark over, by section 5.
 - The estimates and the boxes by section 1 and 2, held against the table of cases.
-- A feature on the operation that saves the plan says that the server keeps the mark. **Without it** the box is grey with the line "The OpenPMS API of
-  this practice does not keep this yet", and the program sends no mark. An older server that saves a benefit in place leaves its row alone. One
+- The feature `BenefitYearlyMaximum`, beside the area's own (`InsuranceSetupArea`, `/insplans`), says that the server keeps the mark. **Without it** the box is grey with the line "The OpenPMS API of
+  this practice does not keep this yet", and the program sends no mark. A mark that is decided already is still shown and used in the estimate while
+  the program reads the benefits from the database; in an answer without `YearlyMaximum` a limit is undecided, and no table is asked. An older server that saves a benefit in place leaves its row alone. One
   that makes a copy loses the mark for the copy; so the server is updated before the program is.
 
 ## 8. Tests
@@ -180,9 +183,8 @@ number given again; the golden figures of the estimates do not move.
 
 With it: a how-to with a screenshot, a line in the release notes, pictures before and after at 100% and 150%.
 
-## Questions
+## Decided on 2026-12-29
 
-1. *Counts* works both ways: a used-up yearly maximum also leaves nothing for a procedure under the limit. **Recommended: yes.** Otherwise the
-   estimate promises $800 for an implant where the insurance has $400 left.
-2. Without a mark, the boxes follow the estimate, and the four cases in bold change. **Recommended: yes**; no estimate changes.
-3. A new limit on orthodontics starts undecided (separate, as today), not as Counts. **Recommended: yes**; most plans keep it apart.
+1. *Counts* works both ways: a used-up yearly maximum also leaves nothing for a procedure under the limit. Otherwise the estimate promises $800 for an implant where the insurance has $400 left. Undecided limits keep their amounts.
+2. Without a mark, the boxes follow the estimate, and the four cases in bold in section 2 change. No estimate changes.
+3. A new limit on orthodontics starts undecided (separate, as today), not as Counts: most booklets keep it apart.
