@@ -85,7 +85,7 @@ namespace OpenPmsApi.Tests {
 			}
 		}
 
-		private static IEnumerable<string> ListNotices(Control control) {
+		public static IEnumerable<string> ListNotices(Control control) {
 			if(control is ScreenNoticePanel screenNoticePanel && screenNoticePanel.Visible) {
 				yield return screenNoticePanel.Text;
 			}

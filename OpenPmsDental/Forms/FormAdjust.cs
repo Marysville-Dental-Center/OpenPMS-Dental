@@ -51,12 +51,18 @@ namespace OpenPmsDental {
 			_adjustment=adjustment;
 			_adjustmentOld=adjustment.Clone();
 			_program=Programs.GetCur(ProgramName.Transworld);
-			_patientGuar=Patients.GetGuarForPat(_adjustment.PatNum);
+			_patientGuar=AdjustmentReads.IsOn() ? null : Patients.GetGuarForPat(_adjustment.PatNum);
 			_isTsiAdj=isTsiAdj;
 			Lan.F(this);
 		}
 
 		private void FormAdjust_Load(object sender, System.EventArgs e) {
+			if(!Reads_Open()) {
+				LoadAdjustment();
+			}
+		}
+
+		private void LoadAdjustment() {
 			if(AvaTax.IsEnabled()) {
 				//We do not want to allow the user to make edits or delete SalesTax and SalesTaxReturn Adjustments.  Popup if no permission so user knows why disabled.
 				if(AvaTax.IsEnabled() && 
@@ -85,18 +91,12 @@ namespace OpenPmsDental {
 					//User can't edit but has edit zero amount perm.  Allow delete only if date is today.
 					if(GroupPermissions.HasPermissionForAdjType(EnumPermType.AdjustmentEditZero,def) 
 						&& _adjustment.AdjAmt==0
-						&& _adjustment.DateEntry.Date==MiscData.GetNowDateTime().Date) 
+						&& _adjustment.DateEntry.Date==GetNow().Date) 
 					{
 						butDelete.Enabled=true;
 					}
 				}
-				bool isAttachedToPayPlan=PayPlanLinks.GetForFKeyAndLinkType(_adjustment.AdjNum,PayPlanLinkType.Adjustment).Count>0;
-				_listPaySplitsForAdjustment=PaySplits.GetForAdjustments(new List<long>() {_adjustment.AdjNum});
-				if(_listPaySplitsForAdjustment.Count>0 || isAttachedToPayPlan) {
-					butAttachProc.Enabled=false;
-					butDetachProc.Enabled=false;
-					labelProcDisabled.Visible=true;
-				}
+				FillAttached();
 				//Do not let the user change the adjustment type if the current adjustment is a "discount plan" adjustment type.
 				if(Defs.GetValue(DefCat.AdjTypes,_adjustment.AdjType)=="dp") {
 					labelAdditions.Text=Lan.g(this,"Discount Plan")+": "+Defs.GetName(DefCat.AdjTypes,_adjustment.AdjType);
@@ -142,12 +142,13 @@ namespace OpenPmsDental {
 					&& (x.PropertyDesc==ProgramProperties.PropertyDescs.TransWorld.SyncExcludePosAdjType
 						|| x.PropertyDesc==ProgramProperties.PropertyDescs.TransWorld.SyncExcludeNegAdjType));
 			//use guar's clinic if clinics are enabled and props for that clinic exist, otherwise use ClinicNum 0
-			List<ProgramProperty> listProgramPropertiesForClinicExcludedAdjTypes=listProgramPropertiesExcludedAdjTypes.FindAll(x => x.ClinicNum==_patientGuar.ClinicNum);
+			long clinicNumGuar=_adjustmentData==null ? _patientGuar.ClinicNum : _adjustmentData.ClinicNumGuarantor;
+			List<ProgramProperty> listProgramPropertiesForClinicExcludedAdjTypes=listProgramPropertiesExcludedAdjTypes.FindAll(x => x.ClinicNum==clinicNumGuar);
 			if(!PrefC.HasClinicsEnabled || listProgramPropertiesForClinicExcludedAdjTypes.Count==0) {
 				listProgramPropertiesForClinicExcludedAdjTypes=listProgramPropertiesExcludedAdjTypes.FindAll(x => x.ClinicNum==0);
 			}
 			_listTsiExcludedAdjDefNums=listProgramPropertiesForClinicExcludedAdjTypes.Select(x=>PIn.Long(x.PropertyValue,false)).ToList();
-			if(_program.Enabled && Patients.IsGuarCollections(_patientGuar.PatNum) && _listTsiExcludedAdjDefNums.Any(x => x>0)) { //Transworld program link is enabled and the patient is part of a family where the guarantor has been sent to TSI
+			if(IsGuarantorInCollections() && _listTsiExcludedAdjDefNums.Any(x => x>0)) { //Transworld program link is enabled and the patient is part of a family where the guarantor has been sent to TSI
 				checkOnlyTsiExcludedAdjTypes.Checked=true;
 			}
 			else {
@@ -159,6 +160,17 @@ namespace OpenPmsDental {
 			ApplyAdjTypeDefaultPercent(onlyIfAmountIsZero:true);
 			FillProcedure();
 			textNote.Text=_adjustment.AdjNote;
+		}
+
+		///<summary>With a payment split on it, or on a payment plan, the adjustment stays with its procedure.</summary>
+		private void FillAttached() {
+			bool isAttachedToPayPlan=IsOnPayPlan();
+			_listPaySplitsForAdjustment=_adjustmentData==null ? PaySplits.GetForAdjustments(new List<long>() {_adjustment.AdjNum}) : _adjustmentData.ListPaySplits.ToList();
+			if(_listPaySplitsForAdjustment.Count>0 || isAttachedToPayPlan) {
+				butAttachProc.Enabled=false;
+				butDetachProc.Enabled=false;
+				labelProcDisabled.Visible=true;
+			}
 		}
 
 		private void listTypePos_SelectedIndexChanged(object sender,System.EventArgs e) {
@@ -225,21 +237,22 @@ namespace OpenPmsDental {
 				FillPercentOfFee(null);
 				return;
 			}
-			Procedure procedure=Procedures.GetOneProc(_adjustment.ProcNum,false);
+			if(!Reads_HasFigures()) {
+				return;
+			}
+			AdjustedProcedureFigures adjustedProcedureFigures=_adjustmentData==null ? AdjustedProcedureFigures.GetFromDatabase(_adjustment.ProcNum,_adjustment.AdjNum) : _adjustmentData.Figures;
+			Procedure procedure=adjustedProcedureFigures.Procedure;
 			FillPercentOfFee(procedure);
-			List<ClaimProc> listClaimProcs=ClaimProcs.Refresh(procedure.PatNum);
-			List<Adjustment> listAdjustments=Adjustments.Refresh(procedure.PatNum)
-				.Where(x => x.ProcNum==procedure.ProcNum && x.AdjNum!=_adjustment.AdjNum).ToList();
 			textProcDate.Text=procedure.ProcDate.ToShortDateString();	
 			textProcDate2.Text=procedure.ProcDate.ToShortDateString();
 			textProcProv.Text=Providers.GetAbbr(procedure.ProvNum);
 			textProcTooth.Text=Tooth.Display(procedure.ToothNum);
 			textProcDescription.Text=ProcedureCodes.GetProcCode(procedure.CodeNum).Descript;
-			double procWO=-ClaimProcs.ProcWriteoff(listClaimProcs,procedure.ProcNum);
-			double procInsPaid=-ClaimProcs.ProcInsPay(listClaimProcs,procedure.ProcNum);
-			double procInsEst=-ClaimProcs.ProcEstNotReceived(listClaimProcs,procedure.ProcNum);
-			double procAdj=listAdjustments.Sum(x => x.AdjAmt);
-			double procPatPaid=-PaySplits.GetTotForProc(procedure);
+			double procWO=-adjustedProcedureFigures.WriteOff;
+			double procInsPaid=-adjustedProcedureFigures.InsPaid;
+			double procInsEst=-adjustedProcedureFigures.InsEst;
+			double procAdj=adjustedProcedureFigures.Adjusted;
+			double procPatPaid=-adjustedProcedureFigures.PatientPaid;
 			textProcFee.Text=procedure.ProcFeeTotal.ToStringNetFx("F");
 			textProcWriteoff.Text=procWO==0?"":procWO.ToStringNetFx("F");
 			textProcInsPaid.Text=procInsPaid==0?"":procInsPaid.ToStringNetFx("F");
@@ -248,7 +261,7 @@ namespace OpenPmsDental {
 			textProcPatPaid.Text=procPatPaid==0?"":procPatPaid.ToStringNetFx("F");
 			//Intelligently sum the values above based on statuses instead of blindly adding all of the values together.
 			//The remaining amount is typically called the "patient portion" so utilze the centralized method that gets the patient portion.
-			decimal patPort=ClaimProcs.GetPatPortion(procedure,listClaimProcs,listAdjustments);
+			decimal patPort=adjustedProcedureFigures.PatientPortion;
 			double procAdjCur=0;
 			if(textAmount.IsValid()){
 				if(listTypePos.SelectedIndex>-1){//pos
@@ -362,7 +375,8 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"You must attach a procedure to the adjustment.");
 				return;
 			}
-			PayPlanLink payPlanLink=PayPlanLinks.GetForFKeyAndLinkType(_adjustment.AdjNum,PayPlanLinkType.Adjustment).FirstOrDefault();
+			bool isCheckedByApi=_adjustmentData!=null && LedgerCalls.IsOn();//updateAdjustment refuses a negative one that is on a dynamic payment plan
+			PayPlanLink payPlanLink=isCheckedByApi ? null : PayPlanLinks.GetForFKeyAndLinkType(_adjustment.AdjNum,PayPlanLinkType.Adjustment).FirstOrDefault();
 			bool isDPP=false;
 			if(payPlanLink!=null) {
 				PayPlan payPlan=PayPlans.GetOne(payPlanLink.PayPlanNum);
@@ -415,9 +429,10 @@ namespace OpenPmsDental {
 					return;
 				}
 				if(_adjustment.ProvNum!=comboProv.GetSelectedProvNum()) {
-					listPaySplitsForAdjust=PaySplits.GetForAdjustments(new List<long>() {_adjustment.AdjNum});
+					listPaySplitsForAdjust=_adjustmentData==null ? PaySplits.GetForAdjustments(new List<long>() {_adjustment.AdjNum}) : _adjustmentData.ListPaySplits.ToList();
 					for(int i=0;i<listPaySplitsForAdjust.Count;i++) {
-						if(!Security.IsAuthorized(EnumPermType.PaymentEdit,Payments.GetPayment(listPaySplitsForAdjust[i].PayNum).PayDate)) {
+						DateTime datePay=_adjustmentData==null ? Payments.GetPayment(listPaySplitsForAdjust[i].PayNum).PayDate : listPaySplitsForAdjust[i].DatePay;
+						if(!Security.IsAuthorized(EnumPermType.PaymentEdit,datePay)) {
 							return;
 						}
 						if(comboProv.GetSelectedProvNum()!=listPaySplitsForAdjust[i].ProvNum && PrefC.GetInt(PrefName.RigorousAccounting)==(int)RigorousAdjustments.EnforceFully) {
@@ -454,7 +469,7 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Amount has to be 0.00 due to security permission.");
 				return;
 			}
-			if(_program.Enabled && Patients.IsGuarCollections(_patientGuar.PatNum) && _listTsiExcludedAdjDefNums.Any(x => x>0)) {
+			if(IsGuarantorInCollections() && _listTsiExcludedAdjDefNums.Any(x => x>0)) {
 				if(checkOnlyTsiExcludedAdjTypes.Checked && !MsgBox.Show(this,MsgBoxButtons.OKCancel,"The guarantor of this family has been sent to TSI for a past due balance and you have selected an adjustment type that is excluded from being synched with TSI. This will not reduce the balance sent for collection by TSI. Continue?")){
 					return;
 				}
@@ -518,7 +533,7 @@ namespace OpenPmsDental {
 
 		///<summary>The adjustment that was entered since is the same one: this window closes, and that adjustment is shown.</summary>
 		private void ShowSame(EnteredSince enteredSince) {
-			Adjustment adjustmentStored=Adjustments.GetOne(enteredSince.Num);
+			Adjustment adjustmentStored=GetStored(enteredSince.Num);
 			if(adjustmentStored!=null) {
 				LedgerCalls.TakeStored(_adjustment,adjustmentStored);//for whoever opened this window
 			}
@@ -535,8 +550,7 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Cannot delete adjustment while a payment split is attached.");
 				return;
 			}
-			bool isAttachedToPayPlan=PayPlanLinks.GetForFKeyAndLinkType(_adjustment.AdjNum,PayPlanLinkType.Adjustment).Count>0;
-			if(isAttachedToPayPlan) {
+			if(IsOnPayPlan()) {
 				MsgBox.Show(this,"Cannot delete adjustment that is attached to a payment plan.");
 				return;
 			}

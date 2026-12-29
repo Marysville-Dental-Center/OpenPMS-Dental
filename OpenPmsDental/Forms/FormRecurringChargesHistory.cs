@@ -41,6 +41,11 @@ namespace OpenPmsDental {
 
 		///<summary>Gets recurring charges from the database.</summary>
 		private void RefreshRecurringCharges() {
+			_dateRangePrevious=new DateRange(datePicker.GetDateTimeFrom(),datePicker.GetDateTimeTo());
+			_listClinicNumsPrevious=comboClinics.ListClinicNumsToShow;
+			if(Reads_Ask()) {
+				return;
+			}
 			Cursor=Cursors.WaitCursor;
 			List<SQLWhere> listSQLWheres=new List<SQLWhere> {
 				SQLWhere.CreateBetween(nameof(RecurringCharge.DateTimeCharge),datePicker.GetDateTimeFrom(),datePicker.GetDateTimeTo(),true)
@@ -50,8 +55,6 @@ namespace OpenPmsDental {
 			}
 			_listRecurringCharges=RecurringCharges.GetMany(listSQLWheres);
 			_listPatients=Patients.GetLimForPats(_listRecurringCharges.Select(x => x.PatNum).ToList());
-			_dateRangePrevious=new DateRange(datePicker.GetDateTimeFrom(),datePicker.GetDateTimeTo());
-			_listClinicNumsPrevious=comboClinics.ListClinicNumsToShow;
 			Cursor=Cursors.Default;
 		}
 
@@ -66,6 +69,16 @@ namespace OpenPmsDental {
 			else if(comboClinics.ListClinicNumsToShow.Any(x => !_listClinicNumsPrevious.Contains(x))) {
 				RefreshRecurringCharges();
 			}
+			if(_apiListWindow==null) {
+				DrawGrid();
+			}
+			else {
+				_apiListWindow.Redraw();//nothing while the answer is on the way: it draws itself
+			}
+		}
+
+		///<summary>_listRecurringCharges, by the filters.</summary>
+		private void DrawGrid() {
 			gridMain.BeginUpdate();
 			gridMain.Columns.Clear();
 			gridMain.Columns.Add(new GridColumn(Lan.g(this,"PatNum"),55,GridSortingStrategy.AmountParse));
@@ -122,13 +135,7 @@ namespace OpenPmsDental {
 				}
 				GridRow row=new GridRow();
 				row.Cells.Add(listRecurringCharges[i].PatNum.ToString());
-				Patient patient = _listPatients.Find(x => x.PatNum == listRecurringCharges[i].PatNum);
-				if(patient is null){
-					row.Cells.Add(Lans.g(this,"UNKNOWN"));
-				}
-				else{
-					row.Cells.Add(patient.GetNameLF());
-				}
+				row.Cells.Add(GetPatientName(listRecurringCharges[i].PatNum)??Lans.g(this,"UNKNOWN"));
 				if(PrefC.HasClinicsEnabled) {
 					row.Cells.Add(Clinics.GetFirstOrDefault(x => x.ClinicNum==listRecurringCharges[i].ClinicNum)?.Description??"");
 				}
@@ -185,6 +192,10 @@ namespace OpenPmsDental {
 				return;
 			}
 			if(recurringCharge.PayNum==0) {
+				return;
+			}
+			if(_apiListWindow?.Shown?.IsPaymentGone(recurringCharge.PayNum)==true) {
+				MsgBox.Show(this,"This payment no longer exists.");
 				return;
 			}
 			Payment payment=Payments.GetPayment(recurringCharge.PayNum);

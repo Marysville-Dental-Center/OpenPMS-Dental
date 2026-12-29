@@ -1632,6 +1632,7 @@ too long at Save (an auto note, for example), the window names the box and stays
 - Sheets: To Kiosk or UnDelete by a user without Sheet Edit saves nothing, as before, and no longer leaves a line in the Audit Trail as if the sheet was changed.
 - PDFs and letters the program saves to Images no longer leave an empty document behind when the save fails, and are in the Audit Trail.
 - A mount shown on a sheet can no longer be deleted.
+- **Edit Adjustment:** when the procedure of an adjustment does not exist any more, the payments that belong to no procedure are no longer shown as payments of it.
 - **Deleting the EOB of an insurance payment needs Insurance Payment Edit**, with its date limit against the payment's date, and is in the Audit Trail. Nobody was asked before. Give it (Setup, Users and Security, Security) to staff who take
   wrong scans off a payment. Cancelling a new payment still needs no more than entering it, and now deletes the scanned files of its EOBs too, not only their entries.
 - Sheets: saving a sheet that was deleted on another computer asks first, instead of bringing it back.

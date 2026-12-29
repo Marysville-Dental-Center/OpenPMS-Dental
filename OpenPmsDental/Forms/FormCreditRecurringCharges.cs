@@ -16,6 +16,7 @@ using OpenPmsDental.Bridges;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.Ledger;
 using OpenPmsDentalBusiness.Api.Workflow;
 
 namespace OpenPmsDental {
@@ -152,8 +153,13 @@ namespace OpenPmsDental {
 			{
 				return false;
 			}
-			List<long> listPatNums=listDue.Select(x => x.PatNum).Distinct().ToList();
-			Dictionary<long,string> dictNames=Patients.GetLimForPats(listPatNums).ToDictionary(x => x.PatNum,x => x.GetNameLF());
+			Dictionary<long,string> dictNames=new Dictionary<long,string>();
+			if(RecurringChargeReads.IsOn()) {//the rows have them
+				listDue.ForEach(x => dictNames[x.PatNum]=RecurringChargeReads.GetName(x.PatientName)??"");
+			}
+			else {
+				dictNames=Patients.GetLimForPats(listDue.Select(x => x.PatNum).Distinct().ToList()).ToDictionary(x => x.PatNum,x => x.GetNameLF());
+			}
 			ShowRows(RecurringChargeList.GetRows(listDue,x => dictNames.TryGetValue(x,out string name) ? name : "",
 				x => _listClinics.FirstOrDefault(y => y.ClinicNum==x)?.Description??""));
 			return true;

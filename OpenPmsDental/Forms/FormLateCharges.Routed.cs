@@ -53,7 +53,7 @@ namespace OpenPmsDental {
 			}
 			string problem=AccountChargeRunL.GetProblemText(workflowBillingChargeRun);
 			MessageBox.Show(Lan.g(this,"Late charge adjustments deleted:")+" "+(workflowBillingChargeRun.AdjustmentsDeleted??0)+(problem=="" ? "" : "\r\n\r\n"+problem));
-			AccountChargeRunL.ShowSkipped(workflowBillingChargeRun,Lan.g(this,"Some late charges could not be deleted because they have pay splits or a payment plans attached. "
+			AccountChargeRunL.ShowSkipped(this,workflowBillingChargeRun,Lan.g(this,"Some late charges could not be deleted because they have pay splits or a payment plans attached. "
 				+"Would you like to see a list of the patients for whom we could not delete late charges?"));
 			DialogResult=DialogResult.OK;//it got to its end
 		}

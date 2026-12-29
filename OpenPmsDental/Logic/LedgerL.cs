@@ -78,6 +78,11 @@ namespace OpenPmsDental {
 					PortalPaymentL.OpenPayment(owner,enteredSince.Num);
 					return;
 				case EnteredKind.Adjustment:
+					if(AdjustmentReads.IsOn()) {//the window reads it itself, and says so when it is gone
+						using FormAdjust formAdjustRead=new FormAdjust(null,new Adjustment { AdjNum=enteredSince.Num });
+						formAdjustRead.ShowDialog();
+						return;
+					}
 					Adjustment? adjustment=Adjustments.GetOne(enteredSince.Num);
 					if(adjustment==null) {
 						MsgBox.Show(owner,"This adjustment no longer exists.");

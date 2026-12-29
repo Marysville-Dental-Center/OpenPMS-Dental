@@ -3,10 +3,12 @@
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json.Nodes;
 using System.Threading;
 using OpenPmsDentalBusiness.Api.Procs;
+using OpenPmsDentalBusiness.Api.Rows;
 using OpenPmsDentalBusiness.Api.Workflow;
 
 namespace OpenPmsDentalBusiness.Api.Ledger {
@@ -22,6 +24,20 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 
 		///<summary>Tests only: the wait between two reads of the progress.</summary>
 		public static TimeSpan? IntervalForTests { get; set; }
+
+		///<summary>READS-ACCOUNTPAY: for the names of those that a run left out. In a build that reads the ledger through the API it throws ApiException.</summary>
+		public static List<Patient> GetPatients(List<long> listPatNums) {
+			if(!ApiRouting.IsReadInThisBuild(ApiArea.Ledger)) {
+				return Patients.GetLimForPats(listPatNums);
+			}
+			const int COUNT_ASKED=500;
+			List<long> listPatNumsLeft=listPatNums.Distinct().OrderBy(x => x).ToList();
+			List<Patient> listPatients=new List<Patient>();
+			for(int i=0;i<listPatNumsLeft.Count;i+=COUNT_ASKED) {
+				listPatients.AddRange(ApiRows.List(new PatientFilter { PatNums=listPatNumsLeft.Skip(i).Take(COUNT_ASKED).ToList() }).OrderBy(x => x.PatNum));
+			}
+			return listPatients;
+		}
 
 		///<summary>saved: the window. The questions of listAnswered are the ones the window has asked.</summary>
 		public static WorkflowBillingChargeRun RunFinance(object saved,WorkflowFinanceChargeRequest workflowFinanceChargeRequest,string[] listAnswered,Func<ApiQuestion,string?>? funcAsk) {
