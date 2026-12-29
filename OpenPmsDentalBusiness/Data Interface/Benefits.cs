@@ -234,7 +234,7 @@ namespace OpenPmsDentalBusiness {
 			}
 			RemoveReplacedByPatient(listBenefitsMatching);
 			RemoveWithoutAmount(listBenefitsMatching);
-			List<Benefit> listBenefitsGeneral=listBenefitsMatching.FindAll(x => IsNoCategoryOrGeneral(x) && x.MonetaryAmt!=-1);
+			List<Benefit> listBenefitsGeneral=listBenefitsMatching.FindAll(IsNoCategoryOrGeneral);
 			if(listBenefitsGeneral.Count > 0) {
 				return listBenefitsGeneral.Min(x => x.MonetaryAmt);//The estimate never takes more than any of them.
 			}
@@ -243,6 +243,19 @@ namespace OpenPmsDentalBusiness {
 				return listBenefitsMatching.Max(x => x.MonetaryAmt);
 			}
 			return -1;
+		}
+
+		///<summary>The annual maximum (insBenefitType Limitations) or the deductible that the insurance boxes show, from the benefits of one plan and one patient's own (GetForPlanOrPatPlan): only one without a category or on
+		///the category General. -1 if there is none.</summary>
+		public static double GetGeneralAmount(List<Benefit> listBenefits,InsBenefitType insBenefitType,BenefitCoverageLevel benefitCoverageLevel) {
+			Meth.NoCheckMiddleTierRole();
+			List<Benefit> listBenefitsGeneral=listBenefits.FindAll(IsNoCategoryOrGeneral);
+			long planNum=listBenefitsGeneral.Find(x => x.PatPlanNum==0)?.PlanNum??0;
+			long patPlanNum=listBenefitsGeneral.Find(x => x.PatPlanNum!=0)?.PatPlanNum??0;
+			if(insBenefitType==InsBenefitType.Deductible) {
+				return GetDeductGeneralDisplay(listBenefitsGeneral,planNum,patPlanNum,benefitCoverageLevel);
+			}
+			return GetAnnualMaxDisplay(listBenefitsGeneral,planNum,patPlanNum,isFam:benefitCoverageLevel==BenefitCoverageLevel.Family);
 		}
 
 		///<summary>Used only in ClaimProcs.ComputeBaseEst.  Gets a deductible amount from the supplied list of benefits.  Ignores benefits that do not 
@@ -496,13 +509,6 @@ namespace OpenPmsDentalBusiness {
 			}
 			#endregion
 			#endregion
-			//A general deductible that is empty says nothing beside one for a category, a code group or a code.
-			if(benefitIndGeneral?.MonetaryAmt==-1) {
-				benefitIndGeneral=null;
-			}
-			if(benefitFamGeneral?.MonetaryAmt==-1 && benefitFam.MonetaryAmt!=-1) {
-				benefitFamGeneral=null;
-			}
 			//example. $50 individual deduct, $150 family deduct.
 			//Only individual deductibles make sense as the starting point.
 			//Family deductible just limits the sum of individual deductibles.
@@ -1589,11 +1595,19 @@ namespace OpenPmsDentalBusiness {
 			return benefitOther.MonetaryAmt>0 && benefit.MonetaryAmt>0 && IsSameScope(benefitOther,benefit);
 		}
 
-		///<summary>Takes out each limit or deductible without an amount (empty, or a limit of 0.00) beside one of the same scope that has an amount: it says nothing there. One that stands alone stays, and is read as before.</summary>
+		///<summary>Takes out each limit or deductible whose amount was not entered (-1): it says nothing, wherever it stands. A limit of 0.00 goes only beside one of the same scope that has an amount; without such a neighbour it
+		///stays, and is read as before.</summary>
 		private static void RemoveWithoutAmount(List<Benefit> listBenefits) {
 			Meth.NoCheckMiddleTierRole();
+			listBenefits.RemoveAll(IsAmountMissing);
 			List<Benefit> listBenefitsAmount=listBenefits.FindAll(HasAmount);
 			listBenefits.RemoveAll(x => !HasAmount(x) && listBenefitsAmount.Exists(y => IsSameScope(x,y)));
+		}
+
+		///<summary>A limit in money or a deductible that nobody entered an amount for. Frequencies and age limits have no amount either; they are something else.</summary>
+		private static bool IsAmountMissing(Benefit benefit) {
+			Meth.NoCheckMiddleTierRole();
+			return benefit.MonetaryAmt==-1 && (benefit.QuantityQualifier==BenefitQuantity.None || benefit.BenefitType==InsBenefitType.Deductible);
 		}
 
 		///<summary>A deductible of 0.00 has one: it is waived.</summary>
@@ -1750,7 +1764,7 @@ namespace OpenPmsDentalBusiness {
 				if(listBenefits[i].BenefitType!=InsBenefitType.Limitations) {
 					continue;
 				}
-				if(listBenefits[i].QuantityQualifier!=BenefitQuantity.None) {
+				if(listBenefits[i].QuantityQualifier!=BenefitQuantity.None || IsAmountMissing(listBenefits[i])) {
 					continue;
 				}
 				if(listBenefits[i].TimePeriod!=BenefitTimePeriod.CalendarYear 

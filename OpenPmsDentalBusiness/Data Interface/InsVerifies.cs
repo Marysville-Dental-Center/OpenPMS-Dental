@@ -870,26 +870,11 @@ namespace OpenPmsDentalBusiness{
 		///max on the patient's insurance plan has a different amount than that received in the 271. Checks individual and family coverage level. Returns all errors as a string.</summary>
 		public static string ValidateAnnualMaxAndGeneralDeductible(List<Benefit> listBenefitsForPatPlan,List<Benefit> listBenefitsRecIn271) {
 			Meth.NoCheckMiddleTierRole();
-			Benefit benefitAnnualMaxInd=null;
-			Benefit benefitAnnualMaxFam=null;
-			Benefit benefitGeneralDeductInd=null;
-			Benefit benefitGeneralDeductFam=null;
-			//Find our current general deductible and annual max benefits.
-			//If duplicate benefits the last one will be considered.  This mimics the behavior in FormInsBenefits.cs.
-			for(int i=0;i<listBenefitsForPatPlan.Count;i++) {
-				if(Benefits.IsAnnualMax(listBenefitsForPatPlan[i],BenefitCoverageLevel.Individual)) {
-					benefitAnnualMaxInd=listBenefitsForPatPlan[i];
-				}
-				else if(Benefits.IsAnnualMax(listBenefitsForPatPlan[i],BenefitCoverageLevel.Family)) {
-					benefitAnnualMaxFam=listBenefitsForPatPlan[i];
-				}
-				else if(Benefits.IsGeneralDeductible(listBenefitsForPatPlan[i],BenefitCoverageLevel.Individual)) {
-					benefitGeneralDeductInd=listBenefitsForPatPlan[i];
-				}
-				else if(Benefits.IsGeneralDeductible(listBenefitsForPatPlan[i],BenefitCoverageLevel.Family)) {
-					benefitGeneralDeductFam=listBenefitsForPatPlan[i];
-				}
-			}
+			//Our current annual max and general deductible, with several the ones that the insurance boxes show; -1 for none.
+			double annualMaxInd=Benefits.GetGeneralAmount(listBenefitsForPatPlan,InsBenefitType.Limitations,BenefitCoverageLevel.Individual);
+			double annualMaxFam=Benefits.GetGeneralAmount(listBenefitsForPatPlan,InsBenefitType.Limitations,BenefitCoverageLevel.Family);
+			double generalDeductInd=Benefits.GetGeneralAmount(listBenefitsForPatPlan,InsBenefitType.Deductible,BenefitCoverageLevel.Individual);
+			double generalDeductFam=Benefits.GetGeneralAmount(listBenefitsForPatPlan,InsBenefitType.Deductible,BenefitCoverageLevel.Family);
 			//Construct a list of annual max and general deductible benefits specified in the 271. 
 			List<Benefit> listBenefitsAnnualMaxInd271=new List<Benefit>();
 			List<Benefit> listBenefitsAnnualMaxFam271=new List<Benefit>();
@@ -919,23 +904,23 @@ namespace OpenPmsDentalBusiness{
 			StringBuilder stringBuilderErrorStatus=new StringBuilder();
 			bool doCheckAnnualMax=PrefC.GetBool(PrefName.InsBatchVerifyCheckAnnualMax);
 			if(listBenefitsAnnualMaxInd271.Count>0 && doCheckAnnualMax) {
-				if(benefitAnnualMaxInd==null || benefitAnnualMaxInd.MonetaryAmt.In(0,-1) || !listBenefitsAnnualMaxInd271.Any(x=>x.MonetaryAmt==benefitAnnualMaxInd.MonetaryAmt)) {
+				if(annualMaxInd.In(0,-1) || !listBenefitsAnnualMaxInd271.Any(x=>x.MonetaryAmt==annualMaxInd)) {
 					stringBuilderErrorStatus.AppendLine(Lans.g("InsVerifyService","Individual annual max mismatch. "));
 				}
 			}
 			if(listBenefitsAnnualMaxFam271.Count>0 && doCheckAnnualMax) {
-				if(benefitAnnualMaxFam==null || benefitAnnualMaxFam.MonetaryAmt.In(0,-1) || !listBenefitsAnnualMaxFam271.Any(x=>x.MonetaryAmt==benefitAnnualMaxFam.MonetaryAmt)) {
+				if(annualMaxFam.In(0,-1) || !listBenefitsAnnualMaxFam271.Any(x=>x.MonetaryAmt==annualMaxFam)) {
 					stringBuilderErrorStatus.AppendLine(Lans.g("InsVerifyService","Family annual max mismatch. "));
 				}
 			}
 			bool doCheckDeductible=PrefC.GetBool(PrefName.InsBatchVerifyCheckDeductible);
 			if(listBenefitsGeneralDeductInd271.Count>0 && doCheckDeductible) {
-				if(benefitGeneralDeductInd==null || benefitGeneralDeductInd.MonetaryAmt.In(0,-1) || !listBenefitsGeneralDeductInd271.Any(x=>x.MonetaryAmt==benefitGeneralDeductInd.MonetaryAmt)) {
+				if(generalDeductInd.In(0,-1) || !listBenefitsGeneralDeductInd271.Any(x=>x.MonetaryAmt==generalDeductInd)) {
 					stringBuilderErrorStatus.AppendLine(Lans.g("InsVerifyService","Individual general deductible mismatch. "));
 				}
 			}
 			if(listBenefitsGeneralDeductFam271.Count>0 && doCheckDeductible) {
-				if(benefitGeneralDeductFam==null || benefitGeneralDeductFam.MonetaryAmt.In(0,-1) || !listBenefitsGeneralDeductFam271.Any(x=>x.MonetaryAmt==benefitGeneralDeductFam.MonetaryAmt)) {
+				if(generalDeductFam.In(0,-1) || !listBenefitsGeneralDeductFam271.Any(x=>x.MonetaryAmt==generalDeductFam)) {
 					stringBuilderErrorStatus.AppendLine(Lans.g("InsVerifyService","Family general deductible mismatch. "));
 				}
 			}
@@ -950,16 +935,9 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),patNum,planNum,insSubNum,listBenefitsDb,listEB271s);
 				return;
 			}
-			Benefit benefitGeneralDeductInd=null;
-			Benefit benefitAnnualMaxInd=null;
-			for(int i=0;i<listBenefitsDb.Count;i++) {
-				if(Benefits.IsGeneralDeductible(listBenefitsDb[i],BenefitCoverageLevel.Individual)) {
-					benefitGeneralDeductInd=listBenefitsDb[i];
-				}
-				else if(Benefits.IsAnnualMax(listBenefitsDb[i],BenefitCoverageLevel.Individual)) {
-					benefitAnnualMaxInd=listBenefitsDb[i];
-				}
-			}
+			//With several, the ones that the insurance boxes show; -1 for none.
+			double generalDeductInd=Benefits.GetGeneralAmount(listBenefitsDb,InsBenefitType.Deductible,BenefitCoverageLevel.Individual);
+			double annualMaxInd=Benefits.GetGeneralAmount(listBenefitsDb,InsBenefitType.Limitations,BenefitCoverageLevel.Individual);
 			ClaimProc claimProcInsAdj=ClaimProcs.CreateInsPlanAdjustment(patNum,planNum,insSubNum);
 			for(int i=0;i<listEB271s.Count;i++) {
 				//Kick out early if the segment doesn't have the elements needed
@@ -967,19 +945,19 @@ namespace OpenPmsDentalBusiness{
 					continue;
 				}
 				//Per Mark, we will not import general deductible from 271 if we do not already have one entered in the database.  See job.
-				if(benefitGeneralDeductInd!=null && IsIndGeneralDeductRemaining(listEB271s[i])) {
+				if(generalDeductInd!=-1 && IsIndGeneralDeductRemaining(listEB271s[i])) {
 					double rem271DeductAmt=PIn.Double(listEB271s[i].Segment.Get(7));
 					//Make sure the general deductible amount remaining is less than the 271 amount.  We don't want to make a negative insurance adjustment.
-					if(rem271DeductAmt <= benefitGeneralDeductInd.MonetaryAmt) {
-						claimProcInsAdj.DedApplied=benefitGeneralDeductInd.MonetaryAmt-rem271DeductAmt;
+					if(rem271DeductAmt <= generalDeductInd) {
+						claimProcInsAdj.DedApplied=generalDeductInd-rem271DeductAmt;
 					}
 				}
 				//Per Mark, we will not import annual max from 271 if we do not already have one entered in the database.  See job.
-				else if(benefitAnnualMaxInd!=null && IsIndAnnualMaxRemaining(listEB271s[i])) {
+				else if(annualMaxInd!=-1 && IsIndAnnualMaxRemaining(listEB271s[i])) {
 					double rem271GenMaxAmt=PIn.Double(listEB271s[i].Segment.Get(7));
 					//Make sure the annual max amount remaining is less than the 271 amount.  We don't want to make a negative insurance adjustment.
-					if(rem271GenMaxAmt <= benefitAnnualMaxInd.MonetaryAmt) {
-						claimProcInsAdj.InsPayAmt=benefitAnnualMaxInd.MonetaryAmt-rem271GenMaxAmt;
+					if(rem271GenMaxAmt <= annualMaxInd) {
+						claimProcInsAdj.InsPayAmt=annualMaxInd-rem271GenMaxAmt;
 					}
 				}
 			}

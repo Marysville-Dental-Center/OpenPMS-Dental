@@ -250,6 +250,8 @@ the program sends, and when, in the [privacy statement](../privacy.md).
   With as much left of both, the note says "Over lifetime max", since the next year has nothing left either.
 - **Insurance estimates and boxes: a limit without an amount no longer hides the real one.** With an empty or 0.00 limit beside one of the same kind that has an amount, the order of the benefits decided which one counted;
   for a code group it was always the empty one, and the estimate had no limit. The insurance boxes showed no maximum, or 0.00. Now the one with an amount counts and is shown.
+- **Insurance estimates: a deductible or a limit that was left empty no longer switches off the real one.** An empty deductible on crowns beside $50 on General made the estimate take no deductible for crowns, and an empty limit
+  on crowns left them without the general maximum. A limit of 0.00 is read as before.
 - **Insurance estimates and boxes: a maximum without a category and another one on the category General both count,** and the one with less left decides. The estimates used the one on General only, the boxes and Treatment
   Finder the one without a category. Example: $1,000 without a category and $1,500 on General; the estimates went up to $1,500, and now up to $1,000. An empty or 0.00 one on General no longer hides the other. For a deductible
   the boxes show the lower of the two, which is what the estimates take, and an empty one no longer hides a real one.

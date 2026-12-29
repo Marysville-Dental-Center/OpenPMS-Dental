@@ -950,6 +950,65 @@ namespace UnitTests.InsVerify_Tests {
 			Assert.IsTrue(listInsAdjs[0].DedApplied==150);
 		}
 
+		///<summary>The plan has a maximum and a deductible, and the patient their own. The patient's own count, as in the insurance boxes, wherever they stand in the list; one left empty doesn't.</summary>
+		[TestMethod]
+		public void InsVerifies_CreateInsuranceAdjustmentIfNeeded_OfSeveral_TheOnesShown() {
+			string suffix=MethodInfo.GetCurrentMethod().Name;
+			Patient pat=PatientT.CreatePatient(suffix);
+			Carrier carrier=CarrierT.CreateCarrier(suffix);
+			InsPlan insPlan=InsPlanT.CreateInsPlan(carrier.CarrierNum);
+			InsSub insSub=InsSubT.CreateInsSub(pat.PatNum,insPlan.PlanNum);
+			List<Benefit> listBenefitsPat=new List<Benefit> { BenefitT.CreateAnnualMax(insPlan.PlanNum,BenefitCoverageLevel.Individual,2000),
+				BenefitT.CreateDeductibleGeneral(insPlan.PlanNum,BenefitCoverageLevel.Individual,75) };
+			for(int i=0;i<listBenefitsPat.Count;i++) {
+				listBenefitsPat[i].PlanNum=0;
+				listBenefitsPat[i].PatPlanNum=1;
+			}
+			List<Benefit> listBenefits=new List<Benefit> { BenefitT.CreateAnnualMax(insPlan.PlanNum,BenefitCoverageLevel.Individual,1500),
+				BenefitT.CreateDeductibleGeneral(insPlan.PlanNum,BenefitCoverageLevel.Individual,100),listBenefitsPat[0],listBenefitsPat[1],
+				BenefitT.CreateAnnualMax(insPlan.PlanNum,BenefitCoverageLevel.Individual,-1),BenefitT.CreateDeductibleGeneral(insPlan.PlanNum,BenefitCoverageLevel.Individual,-1) };
+			X12Separators separators=new X12Separators();
+			List<EB271> listEB271s=new List<EB271> { new EB271(new X12Segment("EB*F*IND*35**PLAN*29*1200.00*****U~",separators),false,false),
+				new EB271(new X12Segment("EB*C*IND*35**PLAN*29*50.00*****U~",separators),false,false) };
+			for(int i=0;i<2;i++) {
+				ClaimProcT.ClearClaimProcTable();
+				InsVerifies.CreateInsuranceAdjustmentIfNeeded(pat.PatNum,insPlan.PlanNum,insSub.InsSubNum,listBenefits,listEB271s);
+				List<ClaimProc> listClaimProcs=ClaimProcs.Refresh(pat.PatNum);
+				Assert.AreEqual(1,listClaimProcs.Count);
+				Assert.AreEqual(800,listClaimProcs[0].InsPayAmt);//2000-1200
+				Assert.AreEqual(25,listClaimProcs[0].DedApplied);//75-50
+				listBenefits.Reverse();
+			}
+		}
+
+		///<summary>The payer's figures are compared with the ones that count: the patient's own, not the plan's, wherever they stand in the list.</summary>
+		[TestMethod]
+		public void InsVerifies_ValidateAnnualMaxAndGeneralDeductible_OfSeveral_TheOnesShown() {
+			Prefs.UpdateBool(PrefName.InsBatchVerifyCheckAnnualMax,true);
+			Prefs.UpdateBool(PrefName.InsBatchVerifyCheckDeductible,true);
+			List<Benefit> listBenefits=new List<Benefit>();
+			List<Benefit> listBenefitsPayer=new List<Benefit>();
+			long planNum=InsPlanT.CreateInsPlan(CarrierT.CreateCarrier(MethodInfo.GetCurrentMethod().Name).CarrierNum).PlanNum;
+			foreach(BenefitCoverageLevel benefitCoverageLevel in new[] { BenefitCoverageLevel.Individual,BenefitCoverageLevel.Family }) {
+				listBenefits.Add(BenefitT.CreateAnnualMax(planNum,benefitCoverageLevel,1500));
+				listBenefits.Add(BenefitT.CreateDeductibleGeneral(planNum,benefitCoverageLevel,100));
+				Benefit benefitMax=BenefitT.CreateAnnualMax(planNum,benefitCoverageLevel,2000);
+				Benefit benefitDeductible=BenefitT.CreateDeductibleGeneral(planNum,benefitCoverageLevel,75);
+				listBenefitsPayer.Add(benefitMax.Copy());
+				listBenefitsPayer.Add(benefitDeductible.Copy());
+				benefitMax.PlanNum=0;
+				benefitMax.PatPlanNum=1;
+				benefitDeductible.PlanNum=0;
+				benefitDeductible.PatPlanNum=1;
+				listBenefits.Add(benefitMax);
+				listBenefits.Add(benefitDeductible);
+			}
+			for(int i=0;i<2;i++) {
+				Assert.AreEqual("",InsVerifies.ValidateAnnualMaxAndGeneralDeductible(listBenefits,listBenefitsPayer));
+				listBenefits.Reverse();
+			}
+		}
+
 		///<summary>Inserts all DB insurance rows needed for a patient with an appointment to show up on for insurance verificaiton.</summary>
 		private static void CreateNewCarrierAndPatPlan(long patNum,bool isTrusted){
 			TrustedEtransTypes[] arrayTrustedVals=null;

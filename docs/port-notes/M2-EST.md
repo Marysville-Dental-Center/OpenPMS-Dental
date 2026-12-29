@@ -136,16 +136,19 @@ Results (2026-10-25): build of `OpenDental.Local.slnf` (Debug, x86, full rebuild
 
 ## Which limit and which deductible count (2026-12-29)
 
-The cases are in `tests/InsuranceTests/EstimateCases.json` (made-up data), run by `InsuranceEstimateCasesTests`; the OpenPMS API can run the same file.
+The cases are in `tests/InsuranceTests/EstimateCases.json` (made-up data), run by `InsuranceEstimateCasesTests`; the OpenPMS API can run the same file. Three questions of the table are settled (2026-12-29) and stay as they were: without a general deductible, what was paid for one category's deductible also lowers another's; a general deductible beside a larger one for a category; a family maximum beside a family limit for a category.
 
-- **A limit without an amount** (empty, stored as -1, or 0.00) beside one of the same scope with an amount says nothing and is left out, in the estimate (`Benefits.GetLimitationByCode`) and in the maximum that is shown
-  (`GetAnnualMaxDisplay`). The same goes for an empty deductible (`GetDeductibleByCode`, `GetDeductGeneralDisplay`). The same scope: the same level (person or family) and the same category, code group or code; no category
-  and the category General are the same.
+- **A limit or a deductible whose amount was not entered** (stored as -1) says nothing, wherever it stands, and is left out: in the estimate (`Benefits.GetLimitationByCode`, `GetDeductibleByCode`) and in what is shown
+  (`GetAnnualMaxDisplay`, `GetDeductGeneralDisplay`). Example: an empty deductible on crowns beside $50 on the category General; a crown takes the $50.
+- **A limit of 0.00** beside one of the same scope with an amount is left out too. The same scope: the same level (person or family) and the same category, code group or code; no category and the category General are the same.
 - **0.00 is read in two ways where it has no such neighbour**, as before. Alone, it is "not entered": there is no limit. Beside a limit of the other level, it means that nothing is paid.
-- **An empty or 0.00 limit on a narrower scope lifts the wider one**, as before. Example: 0.00 on crowns beside $1,500 on the category General leaves crowns without a limit.
+- **A limit of 0.00 on a narrower scope lifts the wider one**, as before. Example: 0.00 on crowns beside $1,500 on the category General leaves crowns without a limit.
 - **A maximum without a category and another one on the category General** are one scope for the codes of General. Both count, each what it counts alone (without a category everything that was paid for the person, on General
   only its codes), and the one with less left is the limit. The insurance boxes and Treatment Finder show that one (`Benefits.GetBenefitsWithLeastLeft`). For a code outside General, such as orthodontics, neither is a limit,
   as before; what was paid for it still comes off the one without a category, unless it has a limit of its own, on a category, a code or a code group, the person's or the family's. Of two deductibles of this kind the estimate never took more than either, and the box shows the lower.
+  Left as it is: a deductible that was taken for orthodontics lowers what the box shows as remaining, also when the $50 on General are still open for the estimate ($100 without a category beside them).
+- **The payer's answer** (`InsVerifies.ValidateAnnualMaxAndGeneralDeductible`, `CreateInsuranceAdjustmentIfNeeded`; only tests call them, the OpenPMS API's insurance check does this work) is compared with the maximum and
+  the deductible that the boxes show (`Benefits.GetGeneralAmount`), not with the last ones of the list.
 - **A patient's own limit or deductible** replaces the plan's for the same level, the same codes and the same kind of period (a year or life). The plan's for
   other codes stay, tighter ones too. A patient's own deductible of 0.00 counts: it is waived. A patient's own limit that is empty or 0.00, and an empty deductible, replace nothing. With the patient's own for a year and
   the plan's for life, both limits count. Percentages and frequencies already worked this way; a patient's own percentage wins over the plan's for narrower codes too.
