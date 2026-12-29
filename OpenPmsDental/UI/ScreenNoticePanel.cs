@@ -12,9 +12,12 @@ namespace OpenPmsDental.UI {
 	public sealed class ScreenNoticePanel:Control {
 		private const TextFormatFlags FLAGS=TextFormatFlags.HorizontalCenter|TextFormatFlags.Top|TextFormatFlags.WordBreak|TextFormatFlags.NoPrefix;
 		private readonly LayoutManagerForms _layoutManager;
+		private readonly Func<ScreenLoadNoticeKind,Rectangle> _funcGetBounds;
 
-		public ScreenNoticePanel(LayoutManagerForms layoutManager) {
+		///<summary>funcGetBounds: what it covers.</summary>
+		public ScreenNoticePanel(LayoutManagerForms layoutManager,Func<ScreenLoadNoticeKind,Rectangle> funcGetBounds) {
 			_layoutManager=layoutManager;
+			_funcGetBounds=funcGetBounds;
 			Name="screenNoticePanel";
 			Visible=false;
 			TabStop=false;
@@ -25,15 +28,15 @@ namespace OpenPmsDental.UI {
 
 		public ScreenLoadNoticeKind Kind { get; private set; }
 
-		///<summary>None hides it. text: for Loading and Failed. bounds: what it covers.</summary>
-		public void SetNotice(ScreenLoadNoticeKind screenLoadNoticeKind,string text,Rectangle bounds) {
+		///<summary>None hides it. text: for Loading and Failed.</summary>
+		public void SetNotice(ScreenLoadNoticeKind screenLoadNoticeKind,string text) {
 			Kind=screenLoadNoticeKind;
 			Text=text;
 			if(screenLoadNoticeKind==ScreenLoadNoticeKind.None) {
 				Visible=false;
 				return;
 			}
-			Place(bounds);
+			Place();
 			if(!Visible) {
 				BringToFront();
 				Visible=true;
@@ -41,10 +44,25 @@ namespace OpenPmsDental.UI {
 			Invalidate();
 		}
 
-		///<summary>Through the layout manager, which would put it back where it was at the next change of size or monitor.</summary>
-		public void Place(Rectangle bounds) {
+		///<summary>When what it covers has moved. Through the layout manager, which knows the place of each control.</summary>
+		public void Place() {
+			if(Kind==ScreenLoadNoticeKind.None) {
+				return;
+			}
+			Rectangle bounds=_funcGetBounds(Kind);
 			_layoutManager.Move(this,bounds);
 			Bounds=bounds;//of a module that has no layout manager yet
+		}
+
+		///<summary>The layout manager rounds each control's place by itself: an edge of what is covered would show beside it.</summary>
+		protected override void OnLocationChanged(EventArgs e) {
+			base.OnLocationChanged(e);
+			Place();
+		}
+
+		protected override void OnSizeChanged(EventArgs e) {
+			base.OnSizeChanged(e);
+			Place();
 		}
 
 		protected override void OnPaint(PaintEventArgs e) {

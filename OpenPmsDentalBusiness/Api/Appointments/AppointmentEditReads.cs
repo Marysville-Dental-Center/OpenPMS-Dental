@@ -92,11 +92,6 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 
 	///<summary>One answer, made into what the window works with off its thread.</summary>
 	public sealed class AppointmentEditData {
-		private const int ROWS_PER_PAGE=1000;
-		private const int PAGES_MAX=100;
-		///<summary>Until the generated client has it.</summary>
-		private static readonly ApiOperation _apiOperationListCommlogs=new ApiOperation("listCommlogs","GET","/commlogs","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,
-			permission:"FamilyModule,ChartModule,AccountModule,AppointmentsModule,TPModule",typeRequest:null,typeResponse:typeof(JsonObject));
 		private readonly string _operationId;
 		public AppointmentEditQuestion Question { get; }
 		///<summary>As it is stored, with its version (ETagShown); null for one that is not.</summary>
@@ -230,39 +225,6 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 		public static bool IsSameButProcedures(Appointment appointment1,Appointment appointment2) {
 			return ApiRowTables.Get<Appointment>().Fields.Where(x => x.Column.Name!="ProcDescript" && x.Column.Name!="ProcsColored" && x.Column.Name!="DateTStamp")
 				.All(x => ApiRowValues.AreEqual(x,ApiRowValues.FromField(x,appointment1),ApiRowValues.FromField(x,appointment2)));
-		}
-
-		///<summary>All log entries of a patient, for those that are older than the answer's. It waits for the answers. Throws ApiException.</summary>
-		public static List<Commlog> ReadCommlogs(long patNum) {
-			Meth.NoCheckMiddleTierRole();
-			List<Commlog> listCommlogs=new List<Commlog>();
-			for(int page=0;page<PAGES_MAX;page++) {
-				JsonObject jsonObject=AppointmentCalls.Send<JsonObject>(new ApiCall(_apiOperationListCommlogs) { IsBackground=true,
-					Query=new[] { KeyValuePair.Create("PatNum",AppointmentCalls.ToText(patNum)),KeyValuePair.Create("Offset",AppointmentCalls.ToText(listCommlogs.Count)),
-						KeyValuePair.Create("Limit",AppointmentCalls.ToText(ROWS_PER_PAGE)) } }).Value!;
-				List<Commlog> listOfPage=ReadCommlogs(jsonObject["Items"]);
-				listCommlogs.AddRange(listOfPage);
-				if(jsonObject["Next"]==null || listOfPage.Count==0) {
-					break;
-				}
-			}
-			return listCommlogs;
-		}
-
-		///<summary>With the columns that the window shows.</summary>
-		private static List<Commlog> ReadCommlogs(JsonNode? jsonNode) {
-			List<ApiCommlog>? listItems;
-			try {
-				listItems=jsonNode?.Deserialize<List<ApiCommlog>>(ApiJson.Options);
-			}
-			catch(JsonException) {
-				listItems=null;//the reason could quote a value
-			}
-			if(listItems==null) {
-				throw ApiRowValues.MakeInvalidAnswer(_apiOperationListCommlogs.OperationId,"Items");
-			}
-			return listItems.Select(x => new Commlog { CommlogNum=x.CommlogNum??0,CommDateTime=PracticeClock.FromApi(x.CommDateTime),CommType=x.CommType??0,Note=x.Note??"",
-				CommSource=Enum.TryParse(x.CommSource,out CommItemSource commItemSource) ? commItemSource : CommItemSource.User }).ToList();
 		}
 
 		///<summary>The table of the answer with the entries older than its own.</summary>

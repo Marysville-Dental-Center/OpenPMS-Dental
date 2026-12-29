@@ -528,6 +528,12 @@ namespace OpenPmsApi.Tests {
 				ScreenNoticePanel screenNoticePanel=grid.Parent!.Controls.OfType<ScreenNoticePanel>().Single();
 				WaitUntil(() => screenNoticePanel.Visible || GetList(form).State==ScreenLoadState.Failed,"the reason");
 				WaitUntil(() => grid.ListGridRows.Count==0,"no rows of the other question");
+				WaitUntil(() => screenNoticePanel.Kind==ScreenLoadNoticeKind.Failed,"the text");
+				Assert.AreEqual(grid.Bounds,screenNoticePanel.Bounds);
+				screenNoticePanel.Width-=2;//as the layout manager may round it at 150%
+				Assert.AreEqual(grid.Bounds,screenNoticePanel.Bounds,"No edge of the list shows beside it.");
+				form.Size=new System.Drawing.Size(form.Width+60,form.Height+40);
+				Assert.AreEqual(grid.Bounds,screenNoticePanel.Bounds,"The window changed its size.");
 				rig.Practice.IsDown=false;
 				WaitUntil(() => grid.ListGridRows.Count==2,"the list by itself");
 				Assert.AreEqual(0,grid.SelectedIndices.Length);

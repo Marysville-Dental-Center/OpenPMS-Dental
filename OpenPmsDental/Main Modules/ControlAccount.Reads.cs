@@ -120,8 +120,8 @@ namespace OpenPmsDental {
 		private AccountModuleScreen GetAccountScreen() {
 			if(_apiScreenAccount==null) {
 				_=Handle;//BeginInvoke needs it
-				_screenNoticePanel=new ScreenNoticePanel(LayoutManager);
-				Controls.Add(_screenNoticePanel);
+				_screenNoticePanel=new ScreenNoticePanel(LayoutManager,GetNoticeBounds);
+				LayoutManager.Add(_screenNoticePanel,this);
 				_screenLoadNotice=new ScreenLoadNotice(TimeProvider.System,x => BeginInvoke(x),AccountNoticeShow,Lan.g(this,"Loading..."));
 				_apiScreenAccount=new AccountModuleScreen(new ApiScreenSurroundings { ActionInvoke=AccountInvoke },AccountDraw,AccountDrawOlder,AccountStateChanged);
 				_timerAfterDialog=new Timer { Interval=100 };
@@ -370,7 +370,7 @@ namespace OpenPmsDental {
 				AccountLeavePatient();
 				RefreshModuleScreen(false);
 			}
-			_screenNoticePanel!.SetNotice(screenLoadNoticeKind,text,GetNoticeBounds(screenLoadNoticeKind));
+			_screenNoticePanel!.SetNotice(screenLoadNoticeKind,text);
 		}
 
 		///<summary>While the answer is on its way in the usual time everything is covered, and stays as it was; afterwards the toolbar shows, with its buttons off.</summary>
@@ -381,9 +381,7 @@ namespace OpenPmsDental {
 
 		///<summary>The module's size changed.</summary>
 		private void AccountNoticeLayout() {
-			if(_screenNoticePanel!=null && _screenNoticePanel.Visible) {
-				_screenNoticePanel.Bounds=GetNoticeBounds(_screenNoticePanel.Kind);
-			}
+			_screenNoticePanel?.Place();
 		}
 
 		///<summary>The two notes. A typed one that is not saved yet stays, with the text it began from: saving it then finds a colleague's change, as it would have without the drawing.</summary>

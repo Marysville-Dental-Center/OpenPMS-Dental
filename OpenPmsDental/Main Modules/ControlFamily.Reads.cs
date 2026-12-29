@@ -80,7 +80,7 @@ namespace OpenPmsDental {
 		private ApiScreen<FamilyModuleQuestion,FamilyModuleData> GetFamilyScreen() {
 			if(_apiScreenFamily==null) {
 				_=Handle;//BeginInvoke needs it
-				_screenNoticePanel=new ScreenNoticePanel(LayoutManager);
+				_screenNoticePanel=new ScreenNoticePanel(LayoutManager,GetNoticeBounds);
 				LayoutManager.Add(_screenNoticePanel,this);
 				_screenLoadNotice=new ScreenLoadNotice(TimeProvider.System,FamilyInvoke,FamilyNoticeShow,Lan.g(this,"Loading..."));
 				_apiScreenFamily=new ApiScreen<FamilyModuleQuestion,FamilyModuleData>(new ApiScreenSurroundings { ActionInvoke=FamilyInvoke },"The Family module",(x,y) => new FamilyModuleData(x,y),
@@ -227,7 +227,7 @@ namespace OpenPmsDental {
 			if(screenLoadNoticeKind==ScreenLoadNoticeKind.Loading || screenLoadNoticeKind==ScreenLoadNoticeKind.Failed) {
 				RefreshModuleScreen();//nothing of the patient before stays, and no button works
 			}
-			_screenNoticePanel!.SetNotice(screenLoadNoticeKind,text,GetNoticeBounds(screenLoadNoticeKind));
+			_screenNoticePanel!.SetNotice(screenLoadNoticeKind,text);
 		}
 
 		///<summary>While the answer is on its way in the usual time everything is covered, and stays as it was; afterwards the toolbar shows, with its buttons off.</summary>
@@ -238,9 +238,7 @@ namespace OpenPmsDental {
 
 		///<summary>The module's size changed.</summary>
 		private void FamilyNoticeLayout() {
-			if(_screenNoticePanel!=null && _screenNoticePanel.Visible) {
-				_screenNoticePanel.Place(GetNoticeBounds(_screenNoticePanel.Kind));
-			}
+			_screenNoticePanel?.Place();
 		}
 
 		///<summary>The patient's picture, from its folder in the background. The same picture is not read again.</summary>

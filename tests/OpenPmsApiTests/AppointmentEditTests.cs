@@ -512,8 +512,7 @@ namespace OpenPmsApi.Tests {
 				jsonObject["HasMoreComms"]=true;
 				return jsonObject;
 			};
-			rig.Kit!.Api.Documents["/commlogs"]=new JsonObject { ["Items"]=ScreenPractice.ToArray(_dictCommlogs.Values.Select(x => ScreenPractice.ToNode(new ApiCommlog { CommlogNum=x.CommlogNum,
-				PatNum=x.PatNum,CommDateTime=new DateTimeOffset(x.CommDateTime),CommType=x.CommType,CommSource=x.CommSource.ToString(),Note=x.Note }))),["Next"]=null };
+			rig.Kit!.Api.Documents["/commlogs"]=new JsonObject { ["Items"]=ScreenPractice.ToArray(_dictCommlogs.Values.Select(x => ApiRowValues.ToJson(ApiRowTables.Get<Commlog>(),x))),["Next"]=null };
 			InWindow(() => new FormApptEdit(_appointment.AptNum),form => {
 				WaitUntil(() => GetRows(form,"gridComm").Count==4,"the older ones");
 				Assert.IsTrue(GetRows(form,"gridComm").Any(x => x.Contains("Long ago")));

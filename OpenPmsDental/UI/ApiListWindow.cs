@@ -61,12 +61,12 @@ namespace OpenPmsDental.UI {
 			_actionDrawn=actionDrawn;
 			_timeProvider=timeProvider??TimeProvider.System;
 			_=grid.Handle;//BeginInvoke needs it
-			_screenNoticePanel=new ScreenNoticePanel(layoutManager);
+			_screenNoticePanel=new ScreenNoticePanel(layoutManager,_ => grid.Bounds);
 			layoutManager.Add(_screenNoticePanel,grid.Parent!);
 			_screenLoadNotice=new ScreenLoadNotice(TimeProvider.System,Invoke,ShowNotice,Lans.g("ApiListWindow","Loading..."));
 			_apiScreen=new ApiScreen<ApiListQuestion,TData>(new ApiScreenSurroundings { ActionInvoke=Invoke },name,funcRead,Draw,StateChanged,Changed);
-			grid.LocationChanged+=(sender,e) => PlaceNotice();
-			grid.SizeChanged+=(sender,e) => PlaceNotice();
+			grid.LocationChanged+=(sender,e) => _screenNoticePanel.Place();
+			grid.SizeChanged+=(sender,e) => _screenNoticePanel.Place();
 			grid.Disposed+=(sender,e) => {
 				_apiScreen.Dispose();
 				_screenLoadNotice.Dispose();
@@ -194,13 +194,7 @@ namespace OpenPmsDental.UI {
 			if(screenLoadNoticeKind==ScreenLoadNoticeKind.Loading || screenLoadNoticeKind==ScreenLoadNoticeKind.Failed) {
 				_actionClear();//no button works with rows that are not those asked for
 			}
-			_screenNoticePanel.SetNotice(screenLoadNoticeKind,text,_grid.Bounds);
-		}
-
-		private void PlaceNotice() {
-			if(_screenNoticePanel.Visible) {
-				_screenNoticePanel.Place(_grid.Bounds);
-			}
+			_screenNoticePanel.SetNotice(screenLoadNoticeKind,text);
 		}
 
 		///<summary>Rows do not move under the pointer of somebody who works through them: the title says it, and Refresh brings it.</summary>

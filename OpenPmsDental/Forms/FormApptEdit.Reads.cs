@@ -13,6 +13,7 @@ using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.AppointmentsArea;
 using OpenPmsDentalBusiness.Api.InsuranceSetup;
+using OpenPmsDentalBusiness.Api.Rows;
 using Task=System.Threading.Tasks.Task;
 
 namespace OpenPmsDental {
@@ -46,12 +47,12 @@ namespace OpenPmsDental {
 			Control controlParent=butSave.Parent!;
 			_listControlsCovered=controlParent.Controls.Cast<Control>().Where(x => x.Enabled).ToList();
 			_listControlsCovered.ForEach(x => x.Enabled=false);//or Tab and Enter would reach them under the cover
-			_screenNoticePanel=new ScreenNoticePanel(LayoutManager) { Bounds=controlParent.ClientRectangle,Anchor=AnchorStyles.Top|AnchorStyles.Bottom|AnchorStyles.Left|AnchorStyles.Right };
+			_screenNoticePanel=new ScreenNoticePanel(LayoutManager,_ => controlParent.ClientRectangle) { Bounds=controlParent.ClientRectangle,Anchor=AnchorStyles.Top|AnchorStyles.Bottom|AnchorStyles.Left|AnchorStyles.Right };
 			LayoutManager.Add(_screenNoticePanel,controlParent);
-			_screenNoticePanel.SetNotice(ScreenLoadNoticeKind.Loading,"",controlParent.ClientRectangle);//an empty window, not one with empty boxes
+			_screenNoticePanel.SetNotice(ScreenLoadNoticeKind.Loading,"");//an empty window, not one with empty boxes
 			_screenLoadNotice=new ScreenLoadNotice(TimeProvider.System,Reads_Invoke,(screenLoadNoticeKind,text) => {
 				if(!_isFilled && screenLoadNoticeKind.In(ScreenLoadNoticeKind.Loading,ScreenLoadNoticeKind.Failed)) {
-					_screenNoticePanel.SetNotice(screenLoadNoticeKind,text,controlParent.ClientRectangle);
+					_screenNoticePanel.SetNotice(screenLoadNoticeKind,text);
 				}
 			},Lan.g(this,"Loading..."));
 			_apiScreen=new ApiScreen<AppointmentEditQuestion,AppointmentEditData>(new ApiScreenSurroundings { ActionInvoke=Reads_Invoke },"Edit Appointment",
@@ -140,7 +141,7 @@ namespace OpenPmsDental {
 				}
 			}
 			_screenLoadNotice!.Tell(ScreenLoadState.Shown);
-			_screenNoticePanel!.SetNotice(ScreenLoadNoticeKind.None,"",System.Drawing.Rectangle.Empty);
+			_screenNoticePanel!.SetNotice(ScreenLoadNoticeKind.None,"");
 			textNote.Focus();
 			if(_isWatchWanted) {
 				WatchUnsavedEdits();
@@ -315,7 +316,7 @@ namespace OpenPmsDental {
 			}
 			long patNum=_appointment.PatNum;
 			try {
-				List<Commlog> listCommlogs=await Task.Run(() => AppointmentEditData.ReadCommlogs(patNum));
+				List<Commlog> listCommlogs=await Task.Run(() => ApiRows.List(new CommlogFilter { PatNum=patNum }));
 				if(!IsDisposed) {
 					_listCommlogsOlder=listCommlogs;
 					Reads_FillComms();
