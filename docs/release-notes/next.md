@@ -795,6 +795,8 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - **Database Maintenance, `EClipboardOrphanedSheetDefRow`:** a check-in rule for an eForm is no longer counted as orphaned, and Fix no longer deletes it. Where Fix was run before, check the eForms at check-in.
 - **Database Maintenance, `AutoCodeItemsWithNoAutoCode`:** Fix gives the items without a number the auto code that it makes for them. Before, each Fix made one more "UNKNOWN" auto code.
 - **Database Maintenance, breakdowns:** `PayPlanChargeProvNum` names the guarantor and the patient of the plan the right way round. The list of procedures that are not complete shows each lab fee under its procedure, once, where it repeated one or broke off, and calls a payment split's number what it is.
+- **Database Maintenance, tools:** *Etrans* no longer deletes a transaction's text that another computer is just receiving. *Remove Nulls* passes over the column that the database computes itself, so its count is right.
+- **Database Maintenance, `TransactionsWithFutureDates`:** a procedure or an adjustment on a dynamic payment plan is listed once, not twice.
 - **Database Maintenance, `FeeDeleteDuplicates`:** with fee schedule groups on, Fix no longer deletes the fee that is to stay and the other clinics' fees.
 - Edit Insurance Plan: "Create new plan if needed" now also gives the patient their own plan when only benefits or substitution codes were changed; the other subscribers' plan stays as it was.
 - Edit Insurance Plan: picking a plan that one other person has no longer changes, or deletes, that person's plan.

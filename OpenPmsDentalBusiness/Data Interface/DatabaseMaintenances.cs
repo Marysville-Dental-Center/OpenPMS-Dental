@@ -1056,6 +1056,9 @@ namespace OpenPmsDentalBusiness {
 				if(PIn.String(table.Rows[i]["TranType"].ToString())=="PPCComplete"){
 					continue;
 				}
+				if(PIn.String(table.Rows[i]["TranType"].ToString())=="PayPlanLink"){//the plan's credit for a procedure or an adjustment that has its own row here
+					continue;
+				}
 				if(PIn.Date(table.Rows[i]["TranDate"].ToString()) <= DateTime.Today.Date){//transaction is date for the future
 					continue;
 				}
@@ -12217,7 +12220,8 @@ HAVING cnt>1";
 					AND information_schema.TABLES.TABLE_TYPE='BASE TABLE'
 				WHERE information_schema.COLUMNS.TABLE_SCHEMA='{tableSchema}'
 				AND DATA_TYPE IN ('char','longtext','mediumtext','text','varchar') 
-				AND IS_NULLABLE='YES'";
+				AND IS_NULLABLE='YES'
+				AND EXTRA NOT LIKE '%GENERATED%'";//a column that the database computes can't be written
 			DataTable table=Db.GetTable(command);
 			int countChanged=0;
 			for(int i = 0;i<table.Rows.Count;i++) {
@@ -12239,6 +12243,8 @@ HAVING cnt>1";
 			if(DataConnection.DBtype==DatabaseType.Oracle) {
 				return; //Several issues need to be addressed before supporting Oracle.  E.g. backing up, creating temporary tables with globally unique identifiers, etc.
 			}
+			//A text is stored before its etrans, so one without an etrans may just be coming in from another computer. Only those up to the last text of an earlier day are deleted.
+			long etransMessageTextNumMax=PIn.Long(Db.GetScalar("SELECT COALESCE(MAX(EtransMessageTextNum),0) FROM etrans WHERE DateTimeTrans<CURDATE()"));
 			//Unlink etrans records from their etransmessagetext records if older than 1 year.
 			//We want to keep the 835's around, because they are financial documents which the user may want to reference from the claim edit window later.
 			string command="UPDATE etrans "
@@ -12254,7 +12260,7 @@ HAVING cnt>1";
 			Db.NonQ(command);
 			//Delete unlinked etransmessagetext entries.  Remember, multiple etrans records might point to a single etransmessagetext record.  Therefore, we must keep a particular etransmessagetext record if at least one etrans record needs it.
 			command="DELETE FROM etransmessagetext "
-				+"WHERE EtransMessageTextNum NOT IN (SELECT EtransMessageTextNum FROM "+tableName+");";
+				+"WHERE EtransMessageTextNum<="+POut.Long(etransMessageTextNumMax)+" AND EtransMessageTextNum NOT IN (SELECT EtransMessageTextNum FROM "+tableName+");";
 			Db.NonQ(command);
 			//Remove the temporary table which is no longer needed.
 			command="DROP TABLE "+tableName+";";

@@ -90,5 +90,50 @@ namespace BDBMTests {
 				claim.Split(new[] { "\r\n" },StringSplitOptions.None).Where(x => x.Contains("Lab Fee")).Select(x => long.Parse(x.Split(new[] { "ProcNum:" },StringSplitOptions.None)[1].Split(')')[0])).ToList(),log);
 			StringAssert.Contains(log,"  Payment (SplitNum: "+paySplit.SplitNum+") ");
 		}
+
+		[TestMethod]
+		public void FutureDates_AProcedureOnADynamicPlanIsListedOnce() {
+			bool isAllowed=PrefC.GetBool(PrefName.FutureTransDatesAllowed);
+			int payPlansVersion=PrefC.GetInt(PrefName.PayPlansVersion);
+			PrefT.UpdateBool(PrefName.FutureTransDatesAllowed,false);
+			PrefT.UpdateInt(PrefName.PayPlansVersion,(int)PayPlanVersions.AgeCreditsAndDebits);
+			try {
+				Patient patient=BDbmDb.CreatePatient("FutureDates");
+				Procedure procedure=ProcedureT.CreateProcedure(patient,"T7201",ProcStat.C,"",123,DateTime.Today.AddDays(40));
+				PayPlan payPlan=PayPlanT.CreatePayPlanNoCharges(patient.PatNum,123,DateTime.Today,patient.PatNum);
+				PayPlanLinkCrud.Insert(new PayPlanLink { PayPlanNum=payPlan.PayPlanNum,LinkType=PayPlanLinkType.Procedure,FKey=procedure.ProcNum });
+				string log=DatabaseMaintenances.TransactionsWithFutureDates(false,DbmMode.Breakdown);
+				Assert.AreEqual(1,log.Split(new[] { "found for patient #"+patient.PatNum+" " },StringSplitOptions.None).Length-1,log);
+			}
+			finally {
+				PrefT.UpdateBool(PrefName.FutureTransDatesAllowed,isAllowed);
+				PrefT.UpdateInt(PrefName.PayPlansVersion,payPlansVersion);
+			}
+		}
+
+		[TestMethod]
+		public void RemoveNulls_LeavesTheColumnsThatTheDatabaseComputes() {
+			BDbmDb.CreatePatient("RemoveNulls");//without an e-mail address, so the computed one is null
+			DatabaseMaintenances.MySqlRemoveNullStrings();
+			Assert.AreEqual(0,DatabaseMaintenances.MySqlRemoveNullStrings(),"The second time there is nothing left to replace.");
+		}
+
+		[TestMethod]
+		public void EtransTexts_OneWhoseTransactionIsStillToComeStays() {
+			long numOld=EtransMessageTextCrud.Insert(new EtransMessageText { MessageText="Old, unused" });
+			long numUsed=EtransMessageTextCrud.Insert(new EtransMessageText { MessageText="Used" });
+			long etransNum=EtransCrud.Insert(new Etrans { EtransMessageTextNum=numUsed,Note="" });
+			DataCore.NonQ("UPDATE etrans SET DateTimeTrans=NOW()-INTERVAL 3 DAY WHERE EtransNum="+etransNum);
+			long numNew=EtransMessageTextCrud.Insert(new EtransMessageText { MessageText="Its transaction is still to come" });
+			try {
+				DatabaseMaintenances.ClearOldEtransMessageText();
+				CollectionAssert.AreEqual(new List<long> { numUsed,numNew },DataCore.GetTable("SELECT EtransMessageTextNum FROM etransmessagetext WHERE EtransMessageTextNum>="+numOld+" ORDER BY EtransMessageTextNum")
+					.Select().Select(x => PIn.Long(x[0].ToString())).ToList());
+			}
+			finally {
+				DataCore.NonQ("DELETE FROM etrans WHERE EtransNum="+etransNum);
+				DataCore.NonQ("DELETE FROM etransmessagetext WHERE EtransMessageTextNum>="+numOld);
+			}
+		}
 	}
 }
