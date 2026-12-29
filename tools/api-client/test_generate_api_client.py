@@ -341,6 +341,9 @@ class RowTablesTests(unittest.TestCase):
         self.assertIn(",isReadsOnly:true,isAsOfAlways:true,changedBy:", text(dict(operation("searchShades"), **{"x-reads-only": True, "x-changed-by": {"Also": ["Date"]}}), "post"))
         self.assertIn(",isAnswerSecret:true)", text(operation("getColorList", {"type": "array", "items": ref("ColorList")})))
         self.assertNotIn("isAnswerSecret", text(operation("createColorList", ref("Shade"), ref("ColorList")), "post"))
+        self.assertNotIn("isNeverRepeated", plain)
+        for name in gen.NEVER_REPEATED:
+            self.assertIn(",isNeverRepeated:true)", text(operation(name), "post"))
         self.assertIn(',screens:new[] { "getShade","getOther" })', text(dict(operation("saveShade"), **{"x-screens": ["getShade", "getOther"]}), "post"))
 
     def test_what_is_personal_of_a_read(self):

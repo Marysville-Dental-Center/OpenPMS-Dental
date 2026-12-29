@@ -169,6 +169,7 @@ namespace OpenPmsApi.Tests {
 		#region The answer
 		private static JsonObject MakeProcedure(Procedure procedure,decimal portion) {
 			JsonObject jsonObject=ApiRowValues.ToJson(ApiRowTables.Get<Procedure>(),procedure);
+			jsonObject["ETag"]="\"p"+procedure.ProcNum+"\"";
 			jsonObject["IsNoteSigned"]=false;
 			jsonObject["Note"]="";
 			jsonObject["NoteUserNum"]=null;

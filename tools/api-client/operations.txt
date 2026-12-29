@@ -1214,6 +1214,8 @@ saveReconcile
 deleteReconcile
 setAccountingLockDate
 runAccountingMaintenanceCheck
+getNextCheckNumber
+getTransactionInvoice
 # The settings of a window that saves preferences
 savePreferences
 # MA-ROUTE-14: the ledger (docs/specs/api-ledger.md, section 5): adjustments, payments, deposits, payment plans, repeating and late charges, cards
@@ -1553,3 +1555,33 @@ getClockEventTimecard
 listTimeCardsManaged
 # The suppliers with what their window shows of each.
 listSuppliersShown
+# A patient's report of a state's prescription monitoring service, asked for by the server. Each request is a query that the state keeps on record: neither is ever sent twice (NEVER_REPEATED).
+requestPdmpReport
+openPdmpReport
+testPdmpSetup
+importPdmpCertificate
+# Postcards: the account, the designs, the check of the receivers, the orders.
+getPostcards
+testPostcardAccount
+listPostcardDesigns
+openPostcardDesign
+checkPostcardRecipients
+getPostcardCheck
+estimatePostcards
+orderPostcards
+listPostcardOrders
+cancelPostcardOrder
+resolvePostcardOrder
+# QuickBooks Online: the sign-in, the lists, and a deposit that is sent there.
+getQuickBooksOnline
+startQuickBooksOnlineSignIn
+completeQuickBooksOnlineSignIn
+cancelQuickBooksOnlineSignIn
+disconnectQuickBooksOnline
+getQuickBooksOnlineLists
+getDepositQuickBooksOnlineSend
+sendDepositToQuickBooksOnline
+resolveDepositQuickBooksOnlineSend
+# The windows of an ortho case and of the ortho chart.
+getOrthoCaseEdit
+getOrthoChartWindow

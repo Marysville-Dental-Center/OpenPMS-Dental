@@ -113,7 +113,7 @@ namespace OpenPmsApi.Tests {
 		public void Receivers_AreTheRowsOfToday() {
 			JsonObject MakePatient(long patNum,string? birthdate,string? dateLastVisit,string? dateNext) => new JsonObject { ["PatNum"]=patNum,["LName"]="Sample",["FName"]="Ann",["Preferred"]="",["Birthdate"]=birthdate,
 				["AgeYears"]=41,["Email"]="ann@example.com",["Address"]="1 Sample St",["Address2"]="",["City"]="Sampleton",["State"]="WA",["Zip"]="98000",["Country"]="",["PatStatus"]="Inactive",["PreferContactMethod"]="Mail",
-				["ClinicNum"]=null,["DateLastVisit"]=dateLastVisit,["DateNextAppointment"]=dateNext,["NextAptNum"]=dateNext==null ? (int?)null : 80 };
+				["Guarantor"]=5,["GuarantorLName"]="Sample",["GuarantorFName"]="Ann",["GuarantorPreferred"]="",["ClinicNum"]=null,["DateLastVisit"]=dateLastVisit,["DateNextAppointment"]=dateNext,["NextAptNum"]=dateNext==null ? (int?)null : 80 };
 			DataTable table=MailingListReads.ReadReceivers(MakeAnswer(MakePatient(5,"1985-02-03","2025-01-02","2026-05-06"),MakePatient(6,null,null,null)));
 			Assert.AreEqual("5|"+(int)B.PatientStatus.Inactive+"|"+(int)B.ContactMethod.Mail+"|0|80",string.Join("|",new[] { "PatNum","PatStatus","PreferContactMethod","ClinicNum","NextAptNum" }.Select(x => table.Rows[0][x])));
 			Assert.AreEqual(new DateTime(2025,1,2),table.Rows[0]["DateTimeLastApt"]);

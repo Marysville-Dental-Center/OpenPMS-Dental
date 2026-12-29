@@ -32,6 +32,9 @@ namespace OpenPmsDentalBusiness.Api {
 		public bool IsAsOfAlways { get; }
 		///<summary>Its answer holds a token or another secret (x-secret, and all of /auth): never asked for compressed, and refused when it is.</summary>
 		public bool IsAnswerSecret { get; }
+		///<summary>Never sent a second time by the transport, whatever the call says and although it takes an Idempotency-Key: every try asks somebody outside the practice anew (a state's
+		///prescription monitoring service, which keeps each query on record, a vendor's editor or sign-in). Only a person asks again. The generator's NEVER_REPEATED.</summary>
+		public bool IsNeverRepeated { get; }
 		///<summary>Whether it writes. A POST without an Idempotency-Key only reads or calculates.</summary>
 		public bool IsSave => Method!="GET" && !IsReadsOnly && (Method!="POST" || TakesIdempotencyKey || RequiresIfMatch || Screens.Count>0);
 		///<summary>x-screens: the operationIds of the reads that this save can answer with (ApiCall.Screen): GETs, and POSTs that only read.</summary>
@@ -44,7 +47,7 @@ namespace OpenPmsDentalBusiness.Api {
 
 		public ApiOperation(string operationId,string method,string pathTemplate,string since,bool needsToken,bool takesIdempotencyKey,
 			bool requiresIfMatch,string permission,Type? typeRequest,Type? typeResponse,int signers=0,bool isReadsOnly=false,bool isAsOfAlways=false,bool isAnswerSecret=false,
-			IReadOnlyList<string>? screens=null,ApiChangedBy? changedBy=null,IReadOnlyList<string>? personal=null)
+			IReadOnlyList<string>? screens=null,ApiChangedBy? changedBy=null,IReadOnlyList<string>? personal=null,bool isNeverRepeated=false)
 		{
 			OperationId=operationId;
 			Method=method;
@@ -63,6 +66,7 @@ namespace OpenPmsDentalBusiness.Api {
 			Screens=screens??Array.Empty<string>();
 			ChangedBy=changedBy;
 			Personal=personal;
+			IsNeverRepeated=isNeverRepeated;
 		}
 
 		///<summary>The path relative to the base path (no leading '/'), with each {Name} of the template replaced by its value: a number (invariant digits),

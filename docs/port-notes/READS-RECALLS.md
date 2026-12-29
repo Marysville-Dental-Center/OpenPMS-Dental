@@ -294,7 +294,7 @@ FAR is `Forms/FormArManager.cs`, FPS `Forms/FormPatientStatusTool.cs`, FPL `Form
 |---|---|---|
 | Birth date | shown to everybody; "1/1/0001" for a patient without one | left out as in 9; empty for a patient without one |
 | Own query | chooses the receivers | goes with the user queries (owner) |
-| **One card for each household** | the card is addressed to the guarantor: `AdvertisingPostcards.GetGuarantorsByPatNum` reads the patients chosen, then their guarantors | **the row does not have the guarantor.** Needed: their number, first name, last name and preferred name. Without them it is two more calls of `listPatients` for each page of patients chosen, with whole patients, and another right than `Advertising`. **Asked for:** `Guarantor`, `GuarantorLName`, `GuarantorFName` and `GuarantorPreferred` in the row; the card for each household waits for them |
+| **One card for each household** | the card is addressed to the guarantor: `AdvertisingPostcards.GetGuarantorsByPatNum` reads the patients chosen, then their guarantors | the row names them: `Guarantor`, `GuarantorLName`, `GuarantorFName` and `GuarantorPreferred` (the patient themselves when they are their own; `Guarantor` null when that record is gone), so nothing more is asked for |
 | Addresses that the vendor calls wrong | the names are read | they are in the rows |
 
 ## 11. Exporting patients: `listPatientsForExport`

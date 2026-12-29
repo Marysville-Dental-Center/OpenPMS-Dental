@@ -439,7 +439,7 @@ namespace OpenPmsDentalBusiness.Api {
 			if(apiOperation.TakesIdempotencyKey) {
 				idempotencyKey=string.IsNullOrEmpty(apiCall.IdempotencyKey) ? Guid.NewGuid().ToString("N") : apiCall.IdempotencyKey!;
 			}
-			bool isRetrySafe=apiCall.IsRetryAllowed && (apiOperation.Method=="GET" || apiOperation.IsReadsOnly || idempotencyKey!="");
+			bool isRetrySafe=apiCall.IsRetryAllowed && !apiOperation.IsNeverRepeated && (apiOperation.Method=="GET" || apiOperation.IsReadsOnly || idempotencyKey!="");
 			int countAttempts=isRetrySafe ? 2 : 1;
 			TimeSpan timeout=apiCall.Timeout??DefaultTimeout;
 			bool mayHaveReachedApi=false;//by any try: the first one's answer may be lost and the second one refused
@@ -634,13 +634,14 @@ namespace OpenPmsDentalBusiness.Api {
 				throw new ApiConnectionFailedException(ApiException.GetNotAvailableText(),"did not answer within "+(int)timeout.TotalSeconds+" seconds.",false,ex) { IsTimeUp=true };
 			}
 			_apiFailFast?.NoteSuccess();//an answer, whatever its status
+			bool isAnswerSecret=apiCall.IsAnswerSecret || apiOperation.IsAnswerSecret;
 			using(httpResponseMessage) {
 				bool isGzip=IsGzip(apiOperation,httpResponseMessage,isGzipAsked);
 				byte[] arrayAnswer;
 				try {
 					//A stalled answer ends with the call's time limit: disposing the answer unblocks the read.
 					using CancellationTokenRegistration cancellationTokenRegistration=cancellationTokenSource.Token.Register(() => httpResponseMessage.Dispose());
-					arrayAnswer=await ReadBounded(isAsync,httpResponseMessage,cancellationTokenSource.Token,apiCall.IsAnswerSecret,isGzip).ConfigureAwait(false);
+					arrayAnswer=await ReadBounded(isAsync,httpResponseMessage,cancellationTokenSource.Token,isAnswerSecret,isGzip).ConfigureAwait(false);
 				}
 				catch(Exception ex) when(apiCall.CancellationToken.IsCancellationRequested && (ex is IOException || ex is ObjectDisposedException
 					|| ex is OperationCanceledException || ex is HttpRequestException || ex is InvalidDataException))
@@ -658,7 +659,7 @@ namespace OpenPmsDentalBusiness.Api {
 					return funcRead(httpResponseMessage,arrayAnswer);
 				}
 				finally {
-					if(apiCall.IsAnswerSecret) {
+					if(isAnswerSecret) {
 						Array.Clear(arrayAnswer,0,arrayAnswer.Length);
 					}
 				}

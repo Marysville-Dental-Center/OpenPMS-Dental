@@ -60,6 +60,9 @@ RX_EVENT = re.compile(r"^[a-z0-9_]+(\.[a-z0-9_]+)*(\.\*)?$")
 LIST_CLASSES = {"ReferenceProgramSetting": ("ForkSetting", "forksetting"), "ReferenceUpdateHistory": ("UpdateHistory", "updatehistory"), "GroupPermission": ("GroupPermission", "grouppermission")}
 # Columns whose text is the name of an enum's member in the class, with the enum. The API answers what is stored, also a name that this version does not know: the first member then, as from the database.
 ENUM_TEXTS = {"ClinicPref.PrefName": "PrefName"}
+# What the transport never sends a second time by itself, although it takes an Idempotency-Key: each asks somebody outside the practice, and its specification says that the same request sent
+# again is not answered from what is kept (a query that a state keeps on record, a new design at the vendor, another sign-in), or that it is sent once.
+NEVER_REPEATED = ("requestPdmpReport", "openPdmpReport", "openPostcardDesign", "testPostcardAccount", "openErxPage", "registerErxClinic", "testErxClinic", "checkPostalAddress", "testPostalAddressCheck")
 # The numbers of an enum that is Windows' own (System.Windows.Forms.HorizontalAlignment), which the specification names only.
 ENUM_NUMBERS = {"SheetFieldDef.TextAlign": {"Left": 0, "Center": 2, "Right": 1}}
 
@@ -130,7 +133,7 @@ CLASS_NAMES = {"Patient": "ApiPatient", "PayPlanCharge": "ApiPayPlanCharge", "Re
                 "ClockEvent": "ApiClockEvent", "JournalEntry": "ApiJournalEntry", "PayPeriod": "ApiPayPeriod", "Reconcile": "ApiReconcile",
                 "Supply": "ApiSupply", "SupplyCount": "ApiSupplyCount", "SupplyCountLine": "ApiSupplyCountLine", "SupplyLedger": "ApiSupplyLedger",
                 "SupplyOrder": "ApiSupplyOrder", "SupplyProcCode": "ApiSupplyProcCode", "SupplySetting": "ApiSupplySetting",
-                "TimeAdjust": "ApiTimeAdjust", "TimeCardRule": "ApiTimeCardRule", "Transaction": "ApiTransaction",
+                "TimeAdjust": "ApiTimeAdjust", "TimeCardRule": "ApiTimeCardRule", "Transaction": "ApiTransaction", "TransactionInvoice": "ApiTransactionInvoice",
                 # MA-ROUTE-14: the ledger.
                 "Adjustment": "ApiAdjustment", "Deposit": "ApiDeposit", "PayPlanLink": "ApiPayPlanLink", "PaySplit": "ApiPaySplit",
                 "Payment": "ApiPayment", "RepeatCharge": "ApiRepeatCharge",
@@ -419,6 +422,7 @@ class Generator:
             "permission": ",".join(str(x) for x in (op.get("x-permission") or [])), "request": None, "response": None,
             "reads": self.reads_only(method, op, headers), "asof": (method == "get" or op.get("x-reads-only") is True) and ("x-changed-by" in op or "x-lists" in op),
             "secret": any(self.holds_secret(x) for status, x in (op.get("responses") or {}).items() if str(status).startswith("2")),
+            "once": op["operationId"] in NEVER_REPEATED,
             "screens": [str(x) for x in op.get("x-screens") or []], "changed": self.changed_by(op), "personal": self.personal(op, params),
         }
 
@@ -943,7 +947,7 @@ def cs_operation(op):
         "typeResponse:" + ("typeof(" + op["response"] + ")" if op["response"] else "null"),
     ] + (["signers:" + str(op["signers"])] if op["signers"] else [])
       + (["isReadsOnly:true"] if op["reads"] else []) + (["isAsOfAlways:true"] if op["asof"] else [])
-      + (["isAnswerSecret:true"] if op["secret"] else [])
+      + (["isAnswerSecret:true"] if op["secret"] else []) + (["isNeverRepeated:true"] if op["once"] else [])
       + (["screens:new[] { " + ",".join(cs_string(x) for x in op["screens"]) + " }"] if op["screens"] else [])
       + (["changedBy:" + cs_changed_by(*op["changed"])] if op["changed"] else [])
       + (["personal:" + cs_strings(op["personal"])] if op["personal"] is not None else [])) + ")"

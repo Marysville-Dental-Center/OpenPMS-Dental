@@ -172,7 +172,8 @@ if(ApiRouting.IsRouted(ApiArea.Appointments)) {
 - **Retries** only where they are safe: `GET`, and a call with an `Idempotency-Key` (every create the program sends carries one, so a retry
   after a lost answer cannot create twice; so does a `PUT` whose operation takes one, as a list saved whole does). Never for any other `PUT` or for `DELETE`. API-0 retries once, at once, only when the
   connection failed or broke before an answer, never after a time-out (that would double the wait) and never the sign-out at log off; an
-  answer (`503` and `429` included) is never retried by the transport, which never sleeps.
+  answer (`503` and `429` included) is never retried by the transport, which never sleeps. Never repeated either, whatever the call says, is an operation with a key that asks somebody outside the practice anew each time
+  (`ApiOperation.IsNeverRepeated`, the generator's `NEVER_REPEATED`): a query to a state's prescription monitoring service, a vendor's page or design, the test of an account outside.
 - **A record that someone else is saving** (`409` `record_busy`: the API waited for the other save, and wrote nothing) is treated like a `503`, in one place (`ApiException.IsRecordBusy`, `ApiKeptSaves`), also when
   staff's window or a job knows nothing of the code. The window stays as it is and shows `Someone else is saving this right now. Nothing was saved. Please try again.` Save pressed again sends the same request with the same
   `Idempotency-Key`; one that was changed meanwhile gets a new key, since nothing was written with the old one. What the program sends again by itself after a `503` (a punch, an image, a commlog kept on the computer) it

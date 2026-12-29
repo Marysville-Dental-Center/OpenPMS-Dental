@@ -92,6 +92,15 @@ namespace OpenPmsApi.Tests {
 			StringAssert.Contains(outcome,"is not answering.");//in the log
 			StringAssert.StartsWith(outcome,"ApiUnavailableException "+TEXT_NOT_AVAILABLE+" ");
 			StringAssert.Contains(outcome,"failing=True");
+			outcome=AssertSameBothWays("never repeated, with a key",TestOperations.CreateItemOnce,() => new[] { ScriptedAnswer.Fail(),answerItem });
+			StringAssert.Contains(outcome,"requests=1;","Every try counts outside the practice: only a person asks again.");
+			outcome=AssertSameBothWays("never repeated, although the call allows it",TestOperations.CreateItemOnce,() => new[] { ScriptedAnswer.Fail(),answerItem },x => x.IsRetryAllowed=true);
+			StringAssert.Contains(outcome,"requests=1;");
+			foreach(ApiOperation apiOperation in new[] { ApiOperations.RequestPdmpReport,ApiOperations.OpenPdmpReport,ApiOperations.OpenPostcardDesign,ApiOperations.TestPostcardAccount,ApiOperations.OpenErxPage,
+				ApiOperations.RegisterErxClinic,ApiOperations.TestErxClinic,ApiOperations.CheckPostalAddress,ApiOperations.TestPostalAddressCheck })
+			{
+				Assert.IsTrue(apiOperation.IsNeverRepeated && apiOperation.TakesIdempotencyKey,apiOperation.OperationId);
+			}
 			outcome=AssertSameBothWays("a change without a key",TestOperations.UpdateItem,() => new[] { ScriptedAnswer.Fail(),answerItem });
 			StringAssert.Contains(outcome,"requests=1;","It may have been done: never sent again by itself.");
 			outcome=AssertSameBothWays("the host is not found",TestOperations.GetItem,() => new[] { ScriptedAnswer.Fail(SocketError.HostNotFound),answerItem });

@@ -227,6 +227,40 @@ namespace OpenPmsApi.Tests {
 			}
 		}
 
+		///<summary>What was typed or stored as a secret goes in the body of its call and stands nowhere else: in no address, header, line of the log or text of an error.</summary>
+		[TestMethod]
+		public void ASecretThatIsSent_StandsOnlyInTheBody() {
+			const string KEY="example-postcard-key";
+			using Kit kit=new Kit();
+			FakeRawAnswer[] arrayAnswers={ new FakeRawAnswer { Status=422,ContentType="application/problem+json",Body=Encoding.UTF8.GetBytes("{\"type\":\"x\",\"title\":\"The vendor refused the keys.\",\"status\":422,\"code\":\"validation_failed\"}") },
+				new FakeRawAnswer { Status=500 },new FakeRawAnswer { Body=Encoding.UTF8.GetBytes("no JSON") } };
+			foreach(FakeRawAnswer fakeRawAnswer in arrayAnswers) {
+				kit.Server.FuncRaw=x => fakeRawAnswer;
+				kit.BothWays(send => {
+					ApiException apiException=Assert.ThrowsExactly<ApiException>(() => kit.SendAs<PostcardAccountTested>(kit.Call(ApiOperations.TestPostcardAccount,
+						new TestPostcardAccountRequest { ClinicNum=0,ApiKey=KEY,ApiSecret=KEY })));
+					Assert.IsFalse(apiException.ToString().Contains(KEY),"In the error.");
+					RecordedRequest recordedRequest=kit.Server.GetRequests().Last();
+					StringAssert.Contains(recordedRequest.Body,KEY);
+					Assert.IsFalse(recordedRequest.PathAndQuery.Contains(KEY) || recordedRequest.DictHeaders.Values.Any(x => x.Contains(KEY)),"Beside the body.");
+				});
+			}
+			Assert.IsFalse(kit.ListLog.Any(x => x.Contains(KEY)),"In the log.");
+		}
+
+		///<summary>The bytes of an answer with a secret are cleared once it is read, by the operation's own mark too; what was read of it stays, also as plain JSON.</summary>
+		[TestMethod]
+		public void AnAnswerWithASecret_IsReadBeforeItsBytesAreCleared() {
+			foreach(ApiOperation apiOperation in new[] { ApiOperations.RequestPdmpReport,ApiOperations.OpenPdmpReport,ApiOperations.OpenPostcardDesign,ApiOperations.ShowProgramLinkCredentials }) {
+				Assert.IsTrue(apiOperation.IsAnswerSecret,apiOperation.OperationId);
+			}
+			using Kit kit=new Kit();
+			kit.BothWays(send => {
+				Assert.AreEqual(5L,send(kit.Call(_apiOperationSecret)).Value!.ItemNum);
+				Assert.AreEqual(5L,(long)kit.SendAs<JsonObject>(kit.Call(_apiOperationSecret)).Value!["ItemNum"]!);
+			});
+		}
+
 		///<summary>An error's text comes compressed too, and is read.</summary>
 		[TestMethod]
 		public void ACompressedProblem_IsRead() {

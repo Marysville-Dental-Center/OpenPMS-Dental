@@ -883,6 +883,9 @@ namespace OpenPmsApi.Tests {
 			takesIdempotencyKey:false,requiresIfMatch:true,permission:"",typeRequest:typeof(TestItem),typeResponse:typeof(TestItem));
 		public static readonly ApiOperation CreateItem=new ApiOperation("createTestItem","POST","/test/items","1.0",needsToken:true,
 			takesIdempotencyKey:true,requiresIfMatch:false,permission:"",typeRequest:typeof(TestItem),typeResponse:typeof(TestItem));
+		///<summary>CreateItem, as one that is never sent a second time by itself.</summary>
+		public static readonly ApiOperation CreateItemOnce=new ApiOperation("createTestItemOnce","POST","/test/items","1.0",needsToken:true,
+			takesIdempotencyKey:true,requiresIfMatch:false,permission:"",typeRequest:typeof(TestItem),typeResponse:typeof(TestItem),isNeverRepeated:true);
 		public static readonly ApiOperation GetForbidden=new ApiOperation("getTestForbidden","GET","/test/forbidden","1.0",needsToken:true,
 			takesIdempotencyKey:false,requiresIfMatch:false,permission:"Setup",typeRequest:null,typeResponse:typeof(TestItem));
 		public static readonly ApiOperation GetProblem=new ApiOperation("getTestProblem","GET","/test/problem","1.0",needsToken:true,
