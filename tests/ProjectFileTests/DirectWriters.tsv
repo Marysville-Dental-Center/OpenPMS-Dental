@@ -1,10 +1,11 @@
 # Every direct database write the program still makes, by table (F0-1, docs/specs/api-migration.md): track, table, generated writer calls, SQL writes.
 # Held by DirectWriterTests: it only gets shorter. "routed": the area is the API's already; "none": a removed feature's table or the tools' own.
 # Added on purpose since: payplanlink, one SQL write, and dbmlog, one call (BUGS-REPORTS-2): Database Maintenance's Fix of links to a payment plan that is gone. It is the API's maintenance operation when the area is routed.
+# Added on purpose since: autocode, one call, and autocodeitem, one SQL write (Database Maintenance: one auto code without items gets a number). They are the API's maintenance operations when the area is routed.
 M-A	apptfielddef	2	2
-M-A	autocode	4	32
+M-A	autocode	5	32
 M-A	autocodecond	2	336
-M-A	autocodeitem	2	168
+M-A	autocodeitem	2	169
 M-A	automation	4	2
 M-A	automationcondition	4	3
 M-A	autonote	3	3
