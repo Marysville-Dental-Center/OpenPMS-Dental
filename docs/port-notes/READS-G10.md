@@ -4,7 +4,7 @@ Piece G10 of the groundwork for [reading through the OpenPMS API](../specs/api-r
 
 It is part of the API trial ([design](../specs/api-trial.md)) and uses the trial's comparison, users, kit settings, scratch databases and allowed lists. How to run it and how to add a read is in [the harness's README](../../tests/ApiTrialTests/README.md#reads).
 
-**Run so far only against a stand-in,** which answers from the same scratch database. That shows that the trial finds what it must. Whether the API's answers are right shows only in a run against the service.
+**Run twice over:** against a stand-in, which answers from the same scratch database and shows that the trial finds what it must, and against the service (build 5b0aa0ed): **1,670 cases of 153 reads by the four users, no difference that nothing explains.** Four lines are left of one fault of that build ([`KnownFaults/Reads`](../../tests/ApiTrialTests/KnownFaults/Reads/5b0aa0ed.tsv)), so the report stays red until the build that corrects it. The first run had 447: most by the harness itself, corrected since; three by the program, corrected (the list of provider and clinic, read anew each time; the order of [rows that are sorted alike](#rows-that-are-sorted-alike) in Task Search and the Audit Trail); and those that stay are [below](#d-differences-that-stay). 39 of the reads had no row for any user in the trial's data, so only their columns were compared.
 
 ## How a read runs
 
@@ -31,8 +31,7 @@ Tables, columns, types, rows, their order, and each value: every column of a `Da
 7. **The order of rows that are sorted alike.** A list that neither side sorts (the preferences) has no order to compare. Where the program's question sorts by columns that several rows have in common, the database gives those rows in any order. Only the order of the sorted values is compared, and the report names the table ([below](#rows-that-are-sorted-alike)).
 8. **Anything else** only by a row in `Allowed/Reads`, with the port note and its section that decide it. A row whose difference no longer happens is a problem.
 
-**A known fault of one build of the service** is a row in `KnownFaults/Reads/(build).tsv`. The report names it as known, and the read still counts as different: it allows nothing. For the next build the file is copied to that build's name before the first run: a fault that is corrected turns the run red until its row is gone. `KnownFaults/Reads/stand-in.tsv` has what the specification itself lacks, which the stand-in shows too. Today that is one: it has no name for the permission `EmailMessageDelete` (10207, Email Delete),
-so through `getReferenceData` nobody would have it. The lists in memory can't be routed before it is there.
+**A known fault of one build of the service** is a row in `KnownFaults/Reads/(build).tsv`. The report names it as known, and the read still counts as different: it allows nothing. For the next build the file is copied to that build's name before the first run: a fault that is corrected turns the run red until its row is gone. `KnownFaults/Reads/stand-in.tsv` has what the specification itself lacks, which the stand-in shows too. Today that is nothing.
 
 **A read may write** only the lines of the Audit Trail that it names (`Writes`): opening a patient or a report leaves one line within 30 minutes. Such a read is asked twice through the API. The line is compared with the program's own; a second one within the 30 minutes, a missing one, another one, or any other row that changed is a fault. Showing a masked number or birth date leaves one line each time (`IsLineEachTime`); a second line for the same showing is a fault. Opening a patient in Family leaves one line for each opening, as the program's own way does, and none when the client marks the reading as a reread (`Openpms-Background: reread`). So its second reading is marked, and must have no line (`IsReread`); one case opens the same patient twice without the mark, and must have two.
 
@@ -45,6 +44,32 @@ The report also has the times with 0.3, 3 and 10 ms for each round trip. These a
 The lists in memory are measured empty (`IsMeasuredCold`). The program fetches them all in one call at its start, and after an event only those that the event concerns, also in one call (`ListsInMemoryTests.TheStart_IsOneCall…`, `ReferenceDataFollowerTests.AnEvent_AsksForItsListsOnly…`, `SeveralLists_AreOneCall`). Four lines are for these: the start with nothing held, the start with every version held, an event of the definitions, and one of the preferences.
 
 **Where the time goes** is a run of its own, `-Areas Reads -Action parts`: three reads (the smallest question, a patient in Family, a day of the schedule) and the service's health, 30 times each on up to six ways: the program's read with and without the harness's recorder, the same with the answer from memory (the program's side alone), the request alone over the program's connection and over one as .NET makes it, and with curl inside the service's machine. Each way keeps one connection, and the report counts the TLS handshakes where they can be seen. Each read has a process of its own, so its first line of time is that of a program that has just started; beside it stand the service's part and the time in which .NET compiled code, on all threads together.
+
+### Measured on 2026-12-28
+
+Made-up data; the service's build 5b0aa0ed as a release build, the program as a debug build, both and the databases on one computer, with nothing else running. In ms, as the administrator; each read is one call.
+
+| Read | Whole, median | The slowest of ten | The service (finding the caller, database) | Network and program | Directly from the database |
+|---|---|---|---|---|---|
+| Schedule, the day | 18 | 20 | 14 (4, 22) | 5 | 12 |
+| Appointments of a week | 18 | 22 | 13 (5, 16) | 5 | 10 |
+| Waiting room | 7 | 8 | 6 (4, 4) | 2 | 1 |
+| Family | 21 | 24 | 15 (5, 21) | 6 | 15 |
+| Select Patient, Get All | 77 *, about 37 | 98 * | 21 (4, 10) | 57 * | 15 |
+| Audit Trail, the newest 500 | 64 *, about 24 | 93 * | 11 (5, 6) | 53 * | 7 |
+| The audit button of a record, seven kinds | 6 to 8 | 14 | 5 to 7 (4, 4) | 2 | 1 to 2 |
+| Tasks, a tab or a list | 15 | 17 | 13 (4, 14) | 2 | 4 |
+| Task Search | 11 | 26 | 8 (5, 6) | 3 | 2 |
+| Alerts | 6 | 7 | 5 (4, 4) | 1 | 1 |
+| Email Inbox, a box | 10 | 11 | 8 (4, 7) | 2 | 2 |
+| Account, the call and its JSON only | 15 | 20 | 13 (4, 32) | 2 | 11 |
+| All 116 lists at the start, nothing held | 156 *, about 115 | 189 * | 109 (4, 58) | 47 * | 83 |
+| The same, all held and unchanged | 98 | 107 | 95 (5, 58) | 3 | 79 |
+| The lists of one event | 15 to 16 | 20 | 12 to 14 (5 to 7, 8 to 10) | 2 | 3 |
+
+\* **These figures have a wait of about 40 ms that no practice has.** The trial's service is reached through a forwarding program that held back the last piece of an answer over some 10 KB until the piece before it was acknowledged. Measured without the service, the forwarding alone took 41 ms for 28 KB, and 0.1 ms once it was told not to wait. The second figure is the first without that wait, worked out. Measured without it (later, as debug builds and beside other work, so not in the table), the column "network and program" was 21 to 25 for Get All and 11 to 14 for the Audit Trail. The database's time can be more than the service's, as its questions run side by side.
+
+**The first Family of a program that has just started** took 490 ms, and 437 with the program's own libraries as release builds. Of that, 141 and 108 ms were .NET compiling code, on all threads together, and 23 the service. About 235 ms come again after a new sign-in with nothing left to compile: a new connection, and lists that are not in memory yet. Decided on these figures: **no first reading in the background after the sign-in, and no libraries compiled beforehand (ReadyToRun) for now.** The largest part comes from the empty lists, which the program already asks for in one call after the sign-in; compiling beforehand would save a tenth of a second at most.
 
 **Found with it:** with clinics on, a day of the schedule took 2 calls and not the 1 of its budget. `Providers.GetProvsForClinicList` read the list `ProviderClinicLinks` anew each time it was asked, as Open Dental has it. When the lists in memory come from the API it no longer does:
 a change comes by its event. From the database it still does. `ThroughTheStandIn_EveryReadAndUser_NoDifference_AndTimes` holds the 1.
@@ -75,6 +100,8 @@ The program sorts some reads by columns that several rows can have in common. Th
 |---|---|---|---|
 | **A patient's vaccines** (`FormEhrVaccines`) (also the vaccines of a CCD) | `DateTimeStart` | vaccines without a date (not administered), and two at the same time | `VaccinePatNum` as the second key, when the read is routed ([api-reads.md](../specs/api-reads.md), 3.2) |
 | **Vaccine Edit,** the observations | `VaccineObsNumGroup` | those of one group | `VaccineObsNum` as the second key |
+| **Task Search** and an appointment's tasks | the time a task was made | tasks made in the same second | `TaskNum`, the highest first: **done** in `Tasks.GetDataSet`, as the API answers them. Before, nothing said how they stand among themselves |
+| **The Audit Trail** and the audit button of a record | `LogDateTime` | lines written in the same second: common, as one save writes several | `SecurityLogNum`: **done** in `SecurityLogs.Refresh`, so they stand as they were written, as the API answers them. Before, the last one mostly stood first |
 | **Setup Insurance Categories,** the spans of a category | `FromCode` | two spans of one category that begin with the same code | `CovSpanNum` as the second key. A code's categories do not depend on the order |
 
 In these lists rows are alike too, but no screen shows them together:
@@ -106,7 +133,8 @@ Run it alone with `-Areas Reads -Action stream`.
 
 ## Open
 
-- **The run against the service,** which needs a kit that serves the reads. Its result decides the measure of [15.4](../specs/api-reads.md#154-the-measure).
+- **The complete run against the service's next build,** with rows for the 39 reads that had none, and for showing a Social Security number, which the data had nothing for.
+- **The lists while the event stream runs,** against a build that names the feature `Position` in its capabilities. 5b0aa0ed does not, so the program does not ask for it, and that run stopped there.
 - The stand-in's appointments have no procedures, insurance or laboratory cases, so its run does not show their columns filled; `FB2Tests/AppointmentPeriodCompareTests` does, and the kit's data have them.
 
 ## D. Differences that stay

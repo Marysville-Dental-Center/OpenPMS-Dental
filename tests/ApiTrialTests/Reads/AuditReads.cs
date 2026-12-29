@@ -14,7 +14,7 @@ namespace ApiTrialTests.Reads {
 
 		public static IEnumerable<ReadTrial> Get() {
 			yield return new ReadTrial("Audit Trail") { Covers=new[] { "AuditTrails.GetTrail" },Operations=new[] { ApiOperations.GetAuditTrail },Rights=new[] { EnumPermType.AuditTrail },Writes=new[] { EnumPermType.AuditTrail },
-				Cases=x => GetFilters(x).Select(y => new ReadCase(y.name,() => Open(y.filter)) { Rules=GetRules() }) };
+				Cases=x => GetFilters(x).Select(y => new ReadCase(y.name,() => Open(y.filter))) };
 			yield return MakeRecord(AuditRecordKind.Appointment,"appointment","AptNum",EnumPermType.ViewAppointmentAuditTrail);
 			yield return MakeRecord(AuditRecordKind.Prescription,"rxpat","RxNum",EnumPermType.ChartModule);
 			yield return MakeRecord(AuditRecordKind.ChartLetter,"document","DocNum",EnumPermType.ChartModule);
@@ -22,11 +22,6 @@ namespace ApiTrialTests.Reads {
 			yield return MakeRecord(AuditRecordKind.Document,"document","DocNum",EnumPermType.ImagingModule,EnumPermType.ChartModule);
 			yield return MakeRecord(AuditRecordKind.ProcedureCode,"procedurecode","CodeNum",EnumPermType.ProcCodeEdit);
 			yield return MakeRecord(AuditRecordKind.EhrMeasureEvent,"","",EnumPermType.EhrMeasureEventEdit);
-		}
-
-		///<summary>A line has no number of its own. Those of one second come in any order.</summary>
-		private static ReadRules GetRules() {
-			return new ReadRules { OrderColumns={ [ReadResult.NAME]=nameof(AuditLine.LogDateTime) } };
 		}
 
 		///<summary>As the menu opens the window: the line "Audit Trail" is the program's own, or the API's.</summary>
@@ -80,7 +75,7 @@ namespace ApiTrialTests.Reads {
 			return new ReadTrial("Audit of one record, "+auditRecordKind) { Covers=new[] { "AuditTrails.GetRecord" },Operations=new[] { ApiOperations.GetRecordAuditTrail },Rights=arrayRights,
 				Cases=x => {
 					if(table=="") {
-						return new[] { new ReadCase("all",() => AuditTrails.GetRecord(auditRecordKind,0,0)) { Rules=GetRules() } };
+						return new[] { new ReadCase("all",() => AuditTrails.GetRecord(auditRecordKind,0,0)) };
 					}
 					string columnLog=auditRecordKind==AuditRecordKind.OrthoChart ? "PatNum" : "FKey";
 					return x.GetNums("SELECT "+columnLog+" FROM securitylog WHERE "+columnLog+">0 AND PermType IN ("+string.Join(",",AuditTrails.GetPermissions(auditRecordKind).Select(y => (int)y))+")"
@@ -95,7 +90,7 @@ namespace ApiTrialTests.Reads {
 							}
 							return (key,patNum);
 						}).Where(y => y.patNum>0 || auditRecordKind==AuditRecordKind.Document || auditRecordKind==AuditRecordKind.ProcedureCode)
-						.Select(y => new ReadCase(columnKey+" "+y.key,() => AuditTrails.GetRecord(auditRecordKind,y.patNum,auditRecordKind==AuditRecordKind.OrthoChart ? 0 : y.key)) { Rules=GetRules() });
+						.Select(y => new ReadCase(columnKey+" "+y.key,() => AuditTrails.GetRecord(auditRecordKind,y.patNum,auditRecordKind==AuditRecordKind.OrthoChart ? 0 : y.key)));
 				} };
 		}
 	}

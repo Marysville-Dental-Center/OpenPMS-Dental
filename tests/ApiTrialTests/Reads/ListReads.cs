@@ -73,6 +73,15 @@ namespace ApiTrialTests.Reads {
 			return readRules;
 		}
 
+		///<summary>The credentials that Open Dental's table does not mark, by name: another one that comes masked, or one of these that does not, is a difference.</summary>
+		private static readonly string[] _arrayCredentialsNotMarked=new[] { "Key From CallFire","API Key","API Secret","AuthKey","EdgeExpressXWebAuthKey","PaySimple API Key","Client Secret","Bamboo Client Key",
+			"Dropbox API Token","Patient Portal Payments Token","Enter your API Token","Enter your API Token (required)","Enter your DemandForce license key (required)" };
+
+		///<summary>Whether the API leaves out the value of this setting of a program link, but for one that is masked in the table.</summary>
+		public static bool IsCredential(string? propertyDesc,bool isHighSecurity) {
+			return isHighSecurity || _arrayCredentialsNotMarked.Contains(propertyDesc);
+		}
+
 		///<summary>What the specification's "Rows" says of a list: the program's own way reads for every user what only some may have, or need.</summary>
 		private static void Show(string name,ReadShown readShown) {
 			ReadTable readTable=readShown.Result.Get(ReadResult.NAME);
@@ -83,8 +92,8 @@ namespace ApiTrialTests.Reads {
 						readTable.RemoveWhere(x => !hashSetGroups.Contains(readTable.Get(x,nameof(GroupPermission.UserGroupNum))!));
 					}
 					break;
-				case nameof(ProgramProperties)://a credential's value is left out, and IsMasked says so
-					foreach(string?[] row in readTable.Rows.Where(x => readTable.Get(x,nameof(ProgramProperty.IsHighSecurity))==ReadResult.ToText(true))) {
+				case nameof(ProgramProperties)://a credential's value is left out, and IsMasked says so, also where the row is not marked as one
+					foreach(string?[] row in readTable.Rows.Where(x => IsCredential(readTable.Get(x,nameof(ProgramProperty.PropertyDesc)),readTable.Get(x,nameof(ProgramProperty.IsHighSecurity))==ReadResult.ToText(true)))) {
 						row[readTable.GetPosition(nameof(ProgramProperty.IsMasked))]=ReadResult.ToText(true);
 					}
 					break;

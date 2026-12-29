@@ -1,4 +1,2 @@
 # Known faults of the service's build 5b0aa0ed that a read meets, corrected in one of the next (README.md, "Reads"). They allow nothing: the read stays different, and its line says KNOWN. Tab-separated, as Allowed/Reads: read, kind, table, column, direct, routed, and when it is corrected.
 List Prefs	Missing	result		*PrefName=CloudPasswordNeedsReset*	*	trial-12, corrected in the next kit
-List GroupPermissions	Missing	result		*PermType=EmailMessageDelete*	*	the specification has no name for the permission EmailMessageDelete (10207)
-List GroupPermissions	Added	result		*	*PermType=None*	the specification has no name for the permission EmailMessageDelete (10207)

@@ -29,10 +29,10 @@ namespace ApiTrialTests.Reads {
 				Rules=new ReadRules { Keys={ [PREFIX+"Lists"]="TaskListNum",[PREFIX+"Tasks"]="TaskNum",[PREFIX+"Notes"]="TaskNoteNum",[PREFIX+"Attachments"]="TaskAttachmentNum" },
 					TablesWithoutOrder=new[] { PREFIX+"Attachments" } } }) };
 			yield return new ReadTrial("Tasks, Search") { Operations=new[] { ApiOperations.SearchTasks },Cases=x => GetSearches(x).Select(y => new ReadCase(y.name,() => ReadSearch(y.make()),() => AskSearch(y.make())) {
-				Rules=new ReadRules { Keys={ [ReadResult.NAME]="TaskNum" },OrderColumns={ [ReadResult.NAME]="dateCreate" } } }) };
+				Rules=new ReadRules { Keys={ [ReadResult.NAME]="TaskNum" } } }) };
 			yield return new ReadTrial("Tasks of an appointment") { Operations=new[] { ApiOperations.GetTaskView },Cases=x => x.GetNums("SELECT KeyNum FROM task WHERE ObjectType=2 AND KeyNum>0 GROUP BY KeyNum "
 					+"ORDER BY COUNT(*) DESC,KeyNum LIMIT 3").Select(aptNum => new ReadCase("AptNum "+aptNum,() => ReadAppointment(aptNum),() => AskAppointment(aptNum)) {
-				Rules=new ReadRules { Keys={ [ReadResult.NAME]="TaskNum" },OrderColumns={ [ReadResult.NAME]="dateCreate" } } }) };
+				Rules=new ReadRules { Keys={ [ReadResult.NAME]="TaskNum" } } }) };
 			yield return new ReadTrial("Tasks, every list") { Operations=new[] { ApiOperations.GetTaskListTree },Cases=x => new[] { new ReadCase("all",() => ShowLists(TaskLists.GetForDateType(TaskDateType.None,false)),
 				() => ShowLists(Wait(TaskSideReads.ReadTreeAsync(CancellationToken.None)).GetActive(y => y.DateType==TaskDateType.None))) {
 				Rules=new ReadRules { Keys={ [ReadResult.NAME]="TaskListNum" },TablesWithoutOrder=new[] { ReadResult.NAME } } } } };//the window puts them in the order of its tree

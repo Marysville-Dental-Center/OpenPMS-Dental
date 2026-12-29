@@ -1,3 +1,1 @@
 # What the specification itself lacks: met through the stand-in (ReadsTests), which answers with the program's own client. In the form of the lists of the service's builds; the last column says when a row goes.
-List GroupPermissions	Missing	result		*PermType=EmailMessageDelete*	*	the specification has no name for the permission EmailMessageDelete (10207)
-List GroupPermissions	Added	result		*	*PermType=None*	the specification has no name for the permission EmailMessageDelete (10207)

@@ -300,7 +300,16 @@ namespace ApiTrialTests.Reads {
 				pref.ValueString=ListReads.ToYesNo(pref.ValueString);
 				pref.Comments="";
 			}
-			return new JsonArray(listRows.Select(x => (JsonNode?)ApiRowValues.ToJson(apiReferenceList.Table,x)).ToArray());
+			JsonArray jsonArray=new JsonArray();
+			foreach(TableBase row in listRows) {
+				JsonObject jsonObject=ApiRowValues.ToJson(apiReferenceList.Table,row);
+				if(row is ProgramProperty programProperty && (programProperty.IsMasked || ListReads.IsCredential(programProperty.PropertyDesc,programProperty.IsHighSecurity))) {
+					jsonObject[nameof(ProgramProperty.IsMasked)]=true;
+					jsonObject.Remove(nameof(ProgramProperty.PropertyValue));
+				}
+				jsonArray.Add((JsonNode?)jsonObject);
+			}
+			return jsonArray;
 		}
 		#endregion Rows
 
