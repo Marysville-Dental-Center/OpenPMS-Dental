@@ -126,6 +126,8 @@ The specification has it since its commit `3f60cff3` ([card transactions](https:
 - **The end** goes by `ResultCode`, with `ResultText` for staff; a code that the program doesn't know shows the text. `NoAnswer` is the charge in doubt of today. The payment is written by the server: the window reads it again and takes
   `NoteText` only for the note of an insurance payment. `ReceiptText` is printed from the answer of the run or of `getCardTransaction`; the list doesn't have it. PaySimple's has no name and no expiration that staff typed.
 - **PaySimple's window** checks neither the card's number nor its expiration for a void or a return, and keeps its question that the whole payment goes back, with the amount where the payment is known.
+- **Edit Payment around it.** PaySimple's button checks that the payment's clinic has its settings (`HasPaySimple`) before a card is chosen: for a transaction that the server sends, only the payment type is checked, and nobody is
+  sent to the setup for the account of another clinic. The void that the window sends by itself when a payment with a charged card is cancelled goes the same way as any other void: started with `CanRun`, and sent by whoever `RunBy` names.
 - **Tests:** the table of `RunBy`; each state and code in each window; a window that is closed while it runs, and one that stops after four minutes; no call to a processor and no token asked for in any test of the server's way.
 
 ## Published since
