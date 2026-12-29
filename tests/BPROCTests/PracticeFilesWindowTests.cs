@@ -25,6 +25,8 @@ namespace BPROCTests {
 		private string _folder="";
 		private string _letters="";
 		private long _clinicNumWas;
+		///<summary>The clinic that a test made, 0 for none.</summary>
+		private long _clinicNumOwn;
 
 		[TestInitialize]
 		public void TestInitialize() {
@@ -47,6 +49,11 @@ namespace BPROCTests {
 			}
 			FileAtoZ.LocalAtoZpath=null;
 			SetClinicNum(_clinicNumWas);
+			if(_clinicNumOwn!=0) {
+				DataCore.NonQ("DELETE FROM clinic WHERE ClinicNum="+POut.Long(_clinicNumOwn));
+				Clinics.RefreshCache();
+				_clinicNumOwn=0;
+			}
 			PrefT.RevertPrefChanges();
 			Directory.Delete(_folder,true);
 		}
@@ -81,7 +88,7 @@ namespace BPROCTests {
 				string root=Path.Combine(_folder,"Work");
 				List<string> listMessages=WindowRig.Run(() => {
 					FormLetterMerges MakeWindow(string fName) {
-						FormLetterMerges formLetterMerges=new FormLetterMerges(PatientT.CreatePatient(suffix:"Letters",lName:"Sample",fName:fName));
+						FormLetterMerges formLetterMerges=new FormLetterMerges(PatientT.CreatePatient(lName:"Sample",fName:fName));
 						WindowRig.Set(formLetterMerges,"_rootFiles",root);
 						WindowRig.Set(formLetterMerges,"_listLetterMergesForCat",new List<LetterMerge> { letterMerge });
 						OpenPmsDental.UI.ListBox listBox=WindowRig.Get<OpenPmsDental.UI.ListBox>(formLetterMerges,"listLetters");
@@ -140,9 +147,11 @@ namespace BPROCTests {
 		[TestMethod]
 		public void SheetOnTheScreen_HasTheClinicsOwnPicture() {
 			PrefT.UpdateBool(PrefName.EasyNoClinics,false);
-			SetClinicNum(5);
+			Clinic clinic=ClinicT.CreateClinic("PracticeFiles");
+			_clinicNumOwn=clinic.ClinicNum;
+			SetClinicNum(clinic.ClinicNum);
 			WritePicture(Path.Combine(_folder,"SheetImages","logo.png"),Color.Red,ImageFormat.Png);
-			WritePicture(Path.Combine(_folder,"SheetImages","5","logo.png"),Color.Blue,ImageFormat.Png);
+			WritePicture(Path.Combine(_folder,"SheetImages",clinic.ClinicNum.ToString(),"logo.png"),Color.Blue,ImageFormat.Png);
 			WritePicture(Path.Combine(_folder,"SheetImages","shared.png"),Color.Red,ImageFormat.Png);
 			SheetField MakeField(string name) => new SheetField { FieldType=SheetFieldType.Image,FieldName=name,FieldValue="",Width=60,Height=40 };
 			Sheet sheet=new Sheet { SheetFields=new List<SheetField> { MakeField("logo.png"),MakeField("shared.png"),MakeField("gone.png") } };
@@ -154,6 +163,34 @@ namespace BPROCTests {
 				Assert.IsNull(sheet.SheetFields[2].BitmapLoaded);
 				sheet.SheetFields.ForEach(x => x.BitmapLoaded?.Dispose());
 			});
+		}
+
+		///<summary>A printer that prints into a file: into the export folder; without one, where the user says.</summary>
+		[TestMethod]
+		public void PrintFile_GoesIntoTheExportFolder_OrWhereTheUserSays() {
+			string exports=Path.Combine(_folder,"Exports");
+			Directory.CreateDirectory(exports);
+			Printer printer=new Printer { IsVirtualPrinter=true,FileExtension="pdf" };
+			DateTime dateTime=new DateTime(2026,3,4,9,5,6,7);
+			List<string> listAsked=new List<string>();
+			string Ask(string name) {
+				listAsked.Add(name);
+				return Path.Combine(_letters,"chosen.pdf");
+			}
+			PrefT.UpdateString(PrefName.ExportPath,exports);
+			Assert.AreEqual(Path.Combine(exports,"03_04_26_9_05_06_007.pdf"),PrintFilePath.Get(printer,dateTime,Ask));
+			Assert.AreEqual(0,listAsked.Count);
+			foreach(string path in new[] { "",Path.Combine(_folder,"NotThere") }) {
+				PrefT.UpdateString(PrefName.ExportPath,path);
+				Assert.AreEqual(Path.Combine(_letters,"chosen.pdf"),PrintFilePath.Get(printer,dateTime,Ask),path);
+				Assert.AreEqual("",PrintFilePath.Get(printer,dateTime,null),"nobody to ask");
+				Assert.AreEqual(Path.Combine(_letters,"03_04_26_9_05_06_007.pdf"),PrintFilePath.Get(printer,dateTime,Ask,Path.Combine(_letters,"chosen.pdf")),"the next claim of the same print");
+			}
+			CollectionAssert.AreEqual(new[] { "03_04_26_9_05_06_007.pdf","03_04_26_9_05_06_007.pdf" },listAsked);
+			printer.FileExtension="..\\x";
+			Assert.AreEqual("",PrintFilePath.Get(printer,dateTime,Ask));
+			printer.IsVirtualPrinter=false;
+			Assert.AreEqual("",PrintFilePath.Get(printer,dateTime,Ask));
 		}
 	}
 }

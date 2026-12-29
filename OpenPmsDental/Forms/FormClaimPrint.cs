@@ -152,7 +152,10 @@ namespace OpenPmsDental{
 				}
 				if(printer!=null && printer.IsVirtualPrinter) {
 					//The user wants to print another document, come up with a new file name so that we don't overwrite the previous file.
-					string printFileName=PrinterL.GetFilePrinterPath(printer);
+					string printFileName=PrinterL.GetFilePrinterPath(printer,pathBefore:printerSettings.PrintFileName);
+					if(printFileName=="") {
+						return false;
+					}
 					ODprintout.CurPrintout.PrintDoc.PrinterSettings.PrintFileName=printFileName;
 				}
 				PrintLog.Write(printedItem);//the printer is chosen already

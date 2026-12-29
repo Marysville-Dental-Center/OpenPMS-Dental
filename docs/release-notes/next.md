@@ -1755,3 +1755,4 @@ too long at Save (an auto note, for example), the window names the box and stays
 - With the images kept in the database, a sheet with the built-in picture of the patient information opens and prints.
 - **Letter Merge**: the data of a letter is written into a file of its own on this computer and deleted afterwards. Before, two computers that merged the same letter at the same time could mix their data, and
   the file stayed in the letters' folder. Files that lie there from before are not used any more and can be deleted. **Create Data File** says where it put the file.
+- **A printer that prints into a file** writes into the export folder set in Data Paths, not into the folder of the patients' images. Without an export folder, or when it cannot be used, the program asks where to save the file.

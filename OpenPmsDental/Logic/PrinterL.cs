@@ -236,7 +236,7 @@ namespace OpenPmsDental {
 			//If an override is passed in we should try to absolutely honor that override, or fail.
 			if(printerNumOverride!=0){
 				Printer printerOverride=Printers.GetFirstOrDefault(x=>x.PrinterNum==printerNumOverride);
-				string printFileName=GetFilePrinterPath(printerOverride);
+				string printFileName=GetFilePrinterPath(printerOverride,canAsk:!isRemotePrint);
 				if(Printers.PrinterIsInstalled(printerOverride.PrinterName)){
 					//Set the printer name so the print request uses the appropriate printer.
 					printerSettings.PrinterName=printerOverride.PrinterName;
@@ -270,7 +270,7 @@ namespace OpenPmsDental {
 			#endregion 1 and 2
 			//If this is a virtual printer, set the path, and flag the settings as document printing.
 			if(printerForSit!=null && printerForSit.IsVirtualPrinter){
-				string printerFilePath=GetFilePrinterPath(printerForSit);
+				string printerFilePath=GetFilePrinterPath(printerForSit,canAsk:!isRemotePrint);
 				if(string.IsNullOrWhiteSpace(printerFilePath) && !isRemotePrint){
 					return false;
 				}
@@ -296,13 +296,15 @@ namespace OpenPmsDental {
 			return true;
 		}
 
-		public static string GetFilePrinterPath(Printer printer){
-			if(!printer.IsVirtualPrinter){
-				return "";
-			}
-			string aToZFullPath=ODFileUtils.RemoveTrailingSeparators(ImageStore.GetPreferredAtoZpath());
-			return StoredFiles.TryGetPath(aToZFullPath,DateTime.Now.ToString("MM_dd_yy_H_mm_ss_fff")+"."+printer.FileExtension,
-				"PrinterNum "+printer.PrinterNum.ToString())??"";//blank: the callers say that the printer is not set up
+		///<summary>The file that a printer which prints into a file writes: PrintFilePath. Blank when there is none. pathBefore: that of the document before this one.</summary>
+		public static string GetFilePrinterPath(Printer printer,bool canAsk=true,string pathBefore=""){
+			return PrintFilePath.Get(printer,DateTime.Now,canAsk ? (Func<string,string>)AskForPrintFile : null,pathBefore);
+		}
+
+		private static string AskForPrintFile(string fileName) {
+			string extension=Path.GetExtension(fileName);
+			using SaveFileDialog saveFileDialog=new SaveFileDialog { Title=Lan.g(nameof(PrinterL),"Print into a file"),FileName=fileName,DefaultExt=extension,Filter="*"+extension+"|*"+extension };
+			return saveFileDialog.ShowDialog()==DialogResult.OK ? saveFileDialog.FileName : "";
 		}
 
 		///<summary>Returns a translated error code description.</summary>
