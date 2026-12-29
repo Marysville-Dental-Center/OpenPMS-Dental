@@ -6270,6 +6270,9 @@ namespace OpenPmsDental{
 		}
 
 		private void menuItemCCRecurring_Click(object sender,EventArgs e) {
+			if(!IsAuthorizedForPaymentLists()) {
+				return;
+			}
 			if(_formCreditRecurringCharges==null || _formCreditRecurringCharges.IsDisposed) {
 				_formCreditRecurringCharges=new FormCreditRecurringCharges();
 			}
@@ -6359,7 +6362,15 @@ namespace OpenPmsDental{
 			SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,"Late Charges window");
 		}
 
+		///<summary>Online Payments and CC Recurring Charges, with the history that opens from it, show patients and amounts: they are for those who may enter payments. Tells the user when not.</summary>
+		private static bool IsAuthorizedForPaymentLists() {
+			return Security.IsAuthorized(EnumPermType.PaymentCreate,DateTime.Today);
+		}
+
 		private void menuItemOnlinePayments_Click(object sender,EventArgs e) {
+			if(!IsAuthorizedForPaymentLists()) {
+				return;
+			}
 			FormOnlinePayments formOnlinePayments=new FormOnlinePayments();
 			formOnlinePayments.Show();//Non-modal so the user can view the patient's account
 		}
@@ -6784,6 +6795,9 @@ namespace OpenPmsDental{
 			}
 			//Open form:
 			AlertItem alertItem=_formAlerts.AlertItemCur;
+			if(alertItem.FormToOpen==FormType.FormOnlinePayments && !IsAuthorizedForPaymentLists()) {//the alert stays for whoever may
+				return;
+			}
 			MarkAlertRead(alertItem);
 			CheckAlerts();
 			switch(alertItem.FormToOpen) {

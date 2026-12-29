@@ -22,7 +22,7 @@ progress; when it ends, a message says how many procedures and claims were added
 
 ![Recurring Charges with a card in doubt and one whose processor is not set up in the OpenPMS API](../screenshots/howto-recurring-charges-openpms-api.png)
 
-1. Open **Tools** > **CC Recurring Charges**. The list comes from the API.
+1. Open **Tools** > **CC Recurring Charges** (it needs the permission Payment Create). The list comes from the API.
 2. A **highlighted** card is **in doubt** (its **Note**, the last column, says so): an earlier charge may have reached the processor, and
    the API never charges it again by itself. A card whose Note says "Not set up in the OpenPMS API" is not sent; set up its processor
    first. The line beside **Send** counts both.
