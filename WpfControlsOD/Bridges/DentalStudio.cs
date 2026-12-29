@@ -31,7 +31,10 @@ namespace OpenPmsDental.Bridges{
 			}
 			str+=Tidy(userName)+" ";
 			//Param2: UserPassword
-			string userPassword=Secrets.TryDecrypt(ProgramProperties.GetPropVal(ProgramCur.ProgramNum,"UserPassword"));
+			string userPassword=ProgramLinkCredentialsL.GetPassword(ProgramCur,"UserPassword");
+			if(userPassword==null) {
+				return;//the user was told why
+			}
 			if(userName=="") {//Give the customer the option to use Open PMS usernames.
 				//TODO: Dental Studio might need to be contacted or our bridge might need to be enhanced for sending / updating password hashes.
 				userPassword=Security.CurUser.PasswordHash;

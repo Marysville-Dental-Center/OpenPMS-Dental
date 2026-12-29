@@ -21,7 +21,17 @@ namespace OpenPmsDental.Bridges{
 			long clinicNum=Clinics.ClinicNum;
 			long patNum=(pat==null) ? 0 : pat.PatNum;
 			string error;
-			string url=ClerriProgram.GetDashboardUrl(ProgramCur.ProgramNum,clinicNum,patNum,out error);
+			string url;
+			if(ClerriProgram.IsClientKeyToAskFor(ProgramCur.ProgramNum,clinicNum)) {
+				OpenPmsDentalBusiness.Api.ProgramLinkCredentials programLinkCredentials=ProgramLinkCredentialsL.Show(ProgramCur,clinicNum);
+				if(programLinkCredentials==null) {
+					return;//the user was told why
+				}
+				url=ClerriProgram.GetDashboardUrl(ProgramCur.ProgramNum,programLinkCredentials.ClientKey,patNum,out error);
+			}
+			else {
+				url=ClerriProgram.GetDashboardUrl(ProgramCur.ProgramNum,clinicNum,patNum,out error);
+			}
 			if(url==null) {
 				MsgBox.Show(Lans.g("Clerri",error)+"\r\n"+Lans.g("Clerri","Check Setup, Program Links, Clerri."));
 				return;

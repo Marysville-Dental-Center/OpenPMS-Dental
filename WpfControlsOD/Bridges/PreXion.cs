@@ -20,8 +20,11 @@ namespace OpenPmsDental.Bridges{
 		///<summary>Launches the program using command line and chartnumber.</summary>
 		public static void SendDataViewer(Program programCur, Patient pat){
 			string path=Programs.GetProgramPath(programCur);
+			string password=ProgramLinkCredentialsL.GetPassword(programCur,"Password");
+			if(password==null) {
+				return;//the user was told why
+			}
 			string cmdline="-l "+ProgramProperties.GetPropVal(programCur.ProgramNum,"Username");
-			string password=Secrets.TryDecrypt(ProgramProperties.GetPropVal(programCur.ProgramNum,"Password"));
 			cmdline+=" -p "+password;
 			if(pat!=null) {
 				cmdline+=" -pid ";

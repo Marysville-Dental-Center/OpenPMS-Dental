@@ -1,0 +1,62 @@
+﻿// READS-L1 (docs/port-notes/READS-L1.md, "Credentials of program links"): what a bridge does to get the password of the program that it starts, when the OpenPMS API did not tell it with the settings.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using OpenPmsDental.UI;
+using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.SetupLists;
+
+namespace OpenPmsDental {
+	public static class ProgramLinkCredentialsL {
+		///<summary>Tests only: in place of the call behind its progress window, and of the message.</summary>
+		public static Func<Program,long,ProgramLinkCredentials>? FuncShowOverride;
+		public static Action<string>? ActionMessageOverride;
+
+		///<summary>Asks for the link's credentials behind a progress window. Null when there are none: the user was told why, and the other program is not started. The caller uses them at once and keeps
+		///them nowhere.</summary>
+		public static ProgramLinkCredentials? Show(Program program,long clinicNum) {
+			ProgramLinkCredentials? programLinkCredentials=null;
+			ApiException? apiException=null;
+			void Ask() {
+				try {
+					programLinkCredentials=FuncShowOverride!=null ? FuncShowOverride(program,clinicNum) : ProgramLinkCredentialCalls.Show(program.ProgramNum,clinicNum);
+				}
+				catch(ApiException ex) {//caught here: ProgressWin throws the inner exception in its place
+					apiException=ex;
+				}
+			}
+			if(FuncShowOverride!=null) {
+				Ask();
+			}
+			else {
+				ProgressWin progressWin=new ProgressWin();
+				progressWin.ShowCancelButton=false;//seconds at most
+				progressWin.StartingMessage=Lans.g("ProgramLinks","Asking for the password of")+" "+program.ProgDesc+"...";
+				progressWin.ActionMain=Ask;
+				progressWin.ShowDialog();
+			}
+			if(apiException==null) {
+				return programLinkCredentials;
+			}
+			ApiLog.Write("READS-L1: the credentials of program link "+program.ProgramNum+" were not answered: "+apiException.ToLogLine());
+			string message=program.ProgDesc+" "+Lans.g("ProgramLinks","was not started:")+" "+SetupListRefusal.GetText(apiException);
+			if(ActionMessageOverride!=null) {
+				ActionMessageOverride(message);
+			}
+			else {
+				MsgBox.Show(message);
+			}
+			return null;
+		}
+
+		///<summary>The password of a link that has one for the practice, as it is stored here or, when it was not told, as the API answers it. Null: the user was told why there is none.</summary>
+		public static string? GetPassword(Program program,string propertyDesc) {
+			if(!ProgramLinkCredentialCalls.IsNotTold(program.ProgramNum,propertyDesc,0)) {
+				return CodeBase.Secrets.TryDecrypt(ProgramProperties.GetPropVal(program.ProgramNum,propertyDesc))??"";
+			}
+			ProgramLinkCredentials? programLinkCredentials=Show(program,Clinics.ClinicNum);
+			return programLinkCredentials==null ? null : programLinkCredentials.Password??"";
+		}
+	}
+}

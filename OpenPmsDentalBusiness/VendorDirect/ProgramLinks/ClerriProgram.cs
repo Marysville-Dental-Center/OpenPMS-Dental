@@ -204,6 +204,18 @@ namespace OpenPmsDentalBusiness.VendorDirect.ProgramLinks {
 			return BuildDashboardUrl(dashboardAddress,secretReadResult.PlainText,patNum,out error);
 		}
 
+		///<summary>READS-L1: whether the address needs the Client Key and the OpenPMS API did not tell the clinic's: then the button asks for it (ProgramLinkCredentialCalls) and calls GetDashboardUrl with it.</summary>
+		public static bool IsClientKeyToAskFor(long programNum,long clinicNum) {
+			Meth.NoCheckMiddleTierRole();
+			return ContainsTag(ProgramProperties.GetValOrDefault(programNum,PropDashboardAddress,0),TagClientKey) && ReadClientKey(programNum,clinicNum).Status==SecretReadStatus.NotTold;
+		}
+
+		///<summary>The address to open, with a Client Key that was asked for.</summary>
+		public static string GetDashboardUrl(long programNum,string clientKey,long patNum,out string error) {
+			Meth.NoCheckMiddleTierRole();
+			return BuildDashboardUrl(ProgramProperties.GetValOrDefault(programNum,PropDashboardAddress,0),clientKey,patNum,out error);
+		}
+
 		///<summary>The Client Key the clinic uses: its own row, or the default (ClinicNum 0) row when the clinic has none or a blank one. Reads the
 		///cache; never throws.</summary>
 		public static SecretReadResult ReadClientKey(long programNum,long clinicNum) {
