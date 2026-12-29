@@ -3,6 +3,7 @@
 # not each process makes its own (KeptDatabase).
 1 OpenPmsApi.Tests.KeptDatabaseTests
 1 OpenPmsApi.Tests.AccountModuleWindowTests
+1 OpenPmsApi.Tests.AdjustmentEditTests
 1 OpenPmsApi.Tests.AdjustmentReadTests
 1 OpenPmsApi.Tests.ApiAnswerSaysTests
 1 OpenPmsApi.Tests.AppointmentEditTests
@@ -27,6 +28,7 @@
 1 OpenPmsApi.Tests.InsuranceCoverageTests
 1 OpenPmsApi.Tests.InsuranceListsTests
 1 OpenPmsApi.Tests.InsuranceVerificationListTests
+1 OpenPmsApi.Tests.LedgerListsTests
 1 OpenPmsApi.Tests.LedgerPaymentTests
 1 OpenPmsApi.Tests.OrthoAutoClaimWindowTests
 1 OpenPmsApi.Tests.OrthoCaseWindowTests

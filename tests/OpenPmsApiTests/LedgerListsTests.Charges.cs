@@ -61,7 +61,7 @@ namespace OpenPmsApi.Tests {
 				Procedure procedure=new Procedure { PatNum=PatientCur.PatNum,ProcStatus=procStat,CodeNum=ProcedureCodes.GetProcCode(CODE).CodeNum,ProcDate=DateTime.Today.AddDays(days),ProvNum=_provNum,ProcFee=fee,UnitQty=1,
 					ToothNum="4" };
 				procedure.ProcNum=Crud.ProcedureCrud.Insert(procedure);
-				Add(procedure.ProcNum,x => Db.NonQ("DELETE FROM procedurelog WHERE ProcNum="+POut.Long(x)));
+				Add(procedure.ProcNum,x => DataCore.NonQ("DELETE FROM procedurelog WHERE ProcNum="+POut.Long(x)));
 				return Procedures.GetOneProc(procedure.ProcNum,false);
 			}
 

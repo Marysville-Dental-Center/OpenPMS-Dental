@@ -232,8 +232,8 @@ namespace OpenPmsApi.Tests {
 		///<summary>X-Web's void and return: the program's own call to X-Web is never made, and its row is the server's.</summary>
 		[TestMethod]
 		public void XWeb_RunByTheServer_IsNotAskedHere() {
-			XWebResponse funcRun() => throw new AssertFailedException("X-Web must not be asked.");
-			XWebResponse? xWebResponse=CardRunL.RunXWeb(null,MakeVoid(),funcRun);
+			B.XWebResponse funcRun() => throw new AssertFailedException("X-Web must not be asked.");
+			B.XWebResponse? xWebResponse=CardRunL.RunXWeb(null,MakeVoid(),funcRun);
 			Assert.AreEqual(LedgerApiKit.NumberOfServer+" 50",xWebResponse!.TransactionID+" "+xWebResponse.Amount);
 			Assert.AreEqual(1,_kit.GetPayments().Count);
 			_kit.EndOfRun="Declined";
