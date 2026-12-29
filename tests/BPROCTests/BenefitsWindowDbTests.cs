@@ -68,6 +68,18 @@ namespace BPROCTests {
 			Assert.AreEqual(expected,string.Join("\n",listBenefits.OrderBy(x => x.BenefitNum)));
 		}
 
+		///<summary>The simplified view's box is in months. One year was saved as 12 years.</summary>
+		[TestMethod]
+		public void AWaitingPeriodInYears_StaysAsLong() {
+			Benefit benefit=Create(1,InsBenefitType.WaitingPeriod,EbenefitCategory.Crowns);
+			benefit.QuantityQualifier=BenefitQuantity.Years;
+			benefit.Quantity=1;
+			List<Benefit> listBenefits=new List<Benefit> { benefit };
+			List<string> listTexts=OpenAndSave(listBenefits,formInsBenefits => Assert.AreEqual("12",WindowRig.Get<Control>(formInsBenefits,"textWaitCrowns").Text));
+			Assert.AreEqual("",string.Join(" | ",listTexts));
+			Assert.AreEqual("12 Months",string.Join(" | ",listBenefits.Select(x => x.Quantity+" "+x.QuantityQualifier)));
+		}
+
 		[TestMethod]
 		public void OneOfEachKind_OpensSimplified() {
 			List<Benefit> listBenefits=new List<Benefit> { Create(1,InsBenefitType.Limitations,EbenefitCategory.General,1500,benefitCoverageLevel:BenefitCoverageLevel.Individual),

@@ -1899,6 +1899,7 @@ namespace OpenPmsDental {
 					benefit.TimePeriod=BenefitTimePeriod.ServiceYear;
 				}
 			}
+			benefit.QuantityQualifier=BenefitQuantity.Months;//The box is in months, also for one that was entered in years.
 			benefit.Quantity=PIn.Byte(validNum.Text);
 			listBenefits.Add(benefit);
 		}

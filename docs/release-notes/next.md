@@ -258,6 +258,8 @@ the program sends, and when, in the [privacy statement](../privacy.md).
   up to $2,000.
 - **Edit Benefits: a second benefit of the same kind is no longer deleted.** The simplified view has one box for each kind, such as the annual maximum. With two of them (one without a category and one on the category General)
   it showed the last, and Save deleted the other without a word. Now such a plan opens with the full list, and turning on Simplified View names the two.
+- **Edit Benefits: a waiting period that was entered in years stays as long as it is.** The simplified view shows it in months, and Save took the months for years: one year became twelve years. Plans that were saved
+  this way keep the wrong number until it is corrected in Edit Benefits.
 - **Insurance estimates: a patient's own percentage for a single code counts.** The plan's percentage for the same code could be taken instead, for example with a second insurance.
 - Family, insurance: a deductible for a code group or a single code names it; it looked like the plan's general deductible. The sheet fields insPercentages and ins2Percentages name the code group or the code too; there was only
   a percentage.
