@@ -32,6 +32,14 @@ namespace OpenPmsDental {
 		}
 
 		private void FillGrid() {
+			if(Reads_Ask()) {
+				return;
+			}
+			_listCreditCards=CreditCards.Refresh(_patient.PatNum);
+			FillRows();
+		}
+
+		private void FillRows() {
 			gridMain.BeginUpdate();
 			gridMain.Columns.Clear();
 			gridMain.Columns.Add(new GridColumn("Card Number",125));
@@ -76,7 +84,6 @@ namespace OpenPmsDental {
 			}
 			gridMain.ListGridRows.Clear();
 			GridRow row;
-			_listCreditCards=CreditCards.Refresh(_patient.PatNum);
 			for(int i=0;i<_listCreditCards.Count;i++) {
 				CreditCard creditCard=_listCreditCards[i];
 				//_listCreditCards is filled / displayed in descending order. 
@@ -114,7 +121,7 @@ namespace OpenPmsDental {
 					row.Cells.Add(creditCard.PayPlanNum!=0 ? "X" : "");//7: PayPlan
 				}
 				if(Programs.IsEnabled(ProgramName.EdgeExpress)) {
-					if(!string.IsNullOrEmpty(creditCard.XChargeToken) 
+					if(HasXChargeToken(creditCard) 
 						&& (creditCard.CCSource==CreditCardSource.EdgeExpressCNP || creditCard.CCSource==CreditCardSource.EdgeExpressRCM || creditCard.CCSource==CreditCardSource.EdgeExpressPaymentPortal)) 
 					{
 						row.Cells.Add("X");
@@ -124,10 +131,10 @@ namespace OpenPmsDental {
 					}
 				}
 				if(Programs.IsEnabled(ProgramName.MeetInTheCloud)) {
-					row.Cells.Add(!string.IsNullOrEmpty(creditCard.XChargeToken) && creditCard.CCSource==CreditCardSource.MeetInTheCloudTerminal ? "X" : "");
+					row.Cells.Add(HasXChargeToken(creditCard) && creditCard.CCSource==CreditCardSource.MeetInTheCloudTerminal ? "X" : "");
 				}
 				if(Programs.IsEnabled(ProgramName.Xcharge)) {
-					if(!string.IsNullOrEmpty(creditCard.XChargeToken) && !creditCard.IsXWeb() && creditCard.CCSource==CreditCardSource.XServer) {
+					if(HasXChargeToken(creditCard) && !creditCard.IsXWeb() && creditCard.CCSource==CreditCardSource.XServer) {
 						row.Cells.Add("X");
 					}
 					else {
@@ -135,18 +142,18 @@ namespace OpenPmsDental {
 					}
 				}
 				if(Programs.IsEnabled(ProgramName.PayConnect)) {
-					row.Cells.Add(!string.IsNullOrEmpty(creditCard.PayConnectToken) && !creditCard.IsPayConnectPortal() ? "X" : "");
+					row.Cells.Add(HasPayConnectToken(creditCard) && !creditCard.IsPayConnectPortal() ? "X" : "");
 				}
 				if(Programs.IsEnabled(ProgramName.PaySimple)) {
-					row.Cells.Add(!string.IsNullOrEmpty(creditCard.PaySimpleToken) ? "X" : "");
+					row.Cells.Add(HasPaySimpleToken(creditCard) ? "X" : "");
 					row.Cells.Add(creditCard.IsPaySimpleACH() ? "X" : "");
 				}
 				if(PrefC.HasOnlinePaymentEnabled(out programNameForPayments)) {
 					if(programNameForPayments.In(ProgramName.Xcharge,ProgramName.EdgeExpress)) {
-						row.Cells.Add(!string.IsNullOrEmpty(creditCard.XChargeToken) && creditCard.IsXWeb() ? "X" : "");
+						row.Cells.Add(HasXChargeToken(creditCard) && creditCard.IsXWeb() ? "X" : "");
 					}
 					else {//PayConnectPortal
-						row.Cells.Add(!string.IsNullOrEmpty(creditCard.PayConnectToken) && creditCard.IsPayConnectPortal() ? "X" : "");
+						row.Cells.Add(HasPayConnectToken(creditCard) && creditCard.IsPayConnectPortal() ? "X" : "");
 					}
 				}
 				row.Cells.Add(creditCard.IsRecurringActive?"X":"");
@@ -159,6 +166,9 @@ namespace OpenPmsDental {
 		private void gridMain_CellDoubleClick(object sender,ODGridClickEventArgs e) {
 			using FormCreditCardEdit formCreditCardEdit=new FormCreditCardEdit(_patient);
 			formCreditCardEdit.CreditCardCur=(CreditCard)gridMain.ListGridRows[e.Row].Tag;
+			if(Reads_Edit(formCreditCardEdit)) {
+				return;
+			}
 			formCreditCardEdit.ShowDialog();
 			FillGrid();
 			if(gridMain.ListGridRows.Count>0) {//could have deleted the only CC, make sure there's at least one row
@@ -192,6 +202,10 @@ namespace OpenPmsDental {
 				//If the card is not a recurring charge, the card will be updated to have a recurring charge. FormCreditCardEdit will be called with isDuplicate set to false.
 				formCreditCardEdit=new FormCreditCardEdit(_patient);
 				formCreditCardEdit.CreditCardCur=creditCard;
+			}
+			if(Reads_Edit(formCreditCardEdit)) {
+				formCreditCardEdit.Dispose();
+				return;
 			}
 			formCreditCardEdit.ShowDialog();
 			FillGrid();
@@ -261,6 +275,7 @@ namespace OpenPmsDental {
 			}
 			CreditCard creditCard=null;
 			HashSet<long> hashSetNumsBefore=_listCreditCards.Select(x => x.CreditCardNum).ToHashSet();
+			using IDisposable saves=_apiList?.Saves();
 			if(hasEdgeExpress) {
 				//The X-Web ID, Terminal ID, Auth Key (stored encrypted) and payment type, set and well formed for the current clinic.
 				if(!PaymentWindowRules.ShowEdgeExpress(Clinics.ClinicNum)) {
@@ -510,6 +525,10 @@ namespace OpenPmsDental {
 					formPaySimple.CreditCardToSave);
 			}
 			FillGrid();
+			if(_apiList!=null) {
+				_hashSetNumsBefore=hashSetNumsBefore;
+				return;
+			}
 			SelectAdded(hashSetNumsBefore);
 			return;
 		}
@@ -547,8 +566,9 @@ namespace OpenPmsDental {
 			List<CreditCard> listCreditCards=new List<CreditCard>(_listCreditCards);
 			(listCreditCards[index],listCreditCards[indexOther])=(listCreditCards[indexOther],listCreditCards[index]);
 			//The cards of the web pages of a practice's portal are not in this window; they keep their places after these.
-			listCreditCards.AddRange(CreditCards.RefreshAll(_patient.PatNum).FindAll(x => !_listCreditCards.Exists(y => y.CreditCardNum==x.CreditCardNum)));
-			if(!LedgerL.TrySave(this,() => CreditCardSaves.SetOrder(this,_patient.PatNum,listCreditCards))) {
+			listCreditCards.AddRange((_apiList?.Shown?.ListAll??CreditCards.RefreshAll(_patient.PatNum)).FindAll(x => !_listCreditCards.Exists(y => y.CreditCardNum==x.CreditCardNum)));
+			using IDisposable saves=_apiList?.Saves();//its answer brings the list, with the same card chosen
+			if(!LedgerL.TrySave(this,() => CreditCardSaves.SetOrder(this,_patient.PatNum,listCreditCards)) || _apiList!=null) {
 				return;
 			}
 			FillGrid();
@@ -578,6 +598,7 @@ namespace OpenPmsDental {
 			CreditCard creditCard=_listCreditCards[selectedIndex];
 			long patNum=creditCard.PatNum;
 			if(LedgerCalls.IsOn()) {//MA-ROUTE-LEDGER: with both log lines
+				using IDisposable saves=_apiList?.Saves();
 				if(LedgerL.TrySave(this,() => CreditCardSaves.Move(creditCard,frmPatientSelect.PatNumSelected))) {
 					FillGrid();
 					MsgBox.Show(this,"Credit card moved successfully");

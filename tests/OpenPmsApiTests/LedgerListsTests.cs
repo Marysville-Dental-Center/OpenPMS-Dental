@@ -23,7 +23,7 @@ using Crud=OpenPmsDentalBusiness.Crud;
 
 namespace OpenPmsApi.Tests {
 	[TestClass]
-	public class LedgerListsTests {
+	public partial class LedgerListsTests {
 		private const string CODE="T0142";
 		private const string HISTORY="/api/v1/workflow/billingcharges/RecurringChargeHistory";
 		private const string ONLINE="/api/v1/payments/Online";
@@ -192,6 +192,9 @@ namespace OpenPmsApi.Tests {
 					Practice.DictLists[ONLINE]=MakeOnline;
 					Practice.DictLists[CARECREDIT]=MakeCareCredit;
 					Practice.DictLists[INVOICE]=MakeInvoice;
+					Practice.DictLists[CARDS]=x => MakeCards(Kit,x);
+					Practice.PathInSaves=CARDS;
+					Kit.ServeCards();
 					_apiEventStream=new ApiEventStream((x,y) => throw new InvalidOperationException(),TimeProvider.System,isPosition:true,_ => { });
 					_apiEventStream.History.NotePosition(new ApiEventPosition("s1",Practice.Num,DateTimeOffset.Now),out _);
 					ApiScreenSurroundings.FuncGetStreamOverride=_ => System.Threading.Tasks.Task.FromResult(_apiEventStream);

@@ -57,6 +57,19 @@ Switched off, with [LedgerListsTests](../../tests/OpenPmsApiTests/LedgerListsTes
 - **Patient Portal Transactions** is not changed: with the ledger saved through the API it is not in the menu, and Card Transactions has its rows.
 - **Missing in the specification:** the payment's day and amount in `listPortalPayments`, and the payments of the saves in `listLedgerSaves`.
 
+### P3, built
+
+Switched off, with [LedgerListsTests.Cards](../../tests/OpenPmsApiTests/LedgerListsTests.Cards.cs). `SavedCards` is the one answer (`listCreditCards` with `WithPayPlans`) of both windows.
+
+- **Credit Card Manage** is read in the background with `ApiListWindow`. Which card company has a token for a card is what the API says of it. The cards of the portal's web page stay out of the window; they are in the answer, so Up and Down ask nothing.
+- **Edit Credit Card** opened from the list has the list's answer and asks nothing. Opened by itself it asks once, and is covered until the answer is there.
+- **After a save** the list comes in the save's answer. The new card is selected, else the same one, and the first when the card was deleted.
+- **The present payment plan** of a card is always in the box, closed or not (YB1).
+- **A token** never comes from the API. Before a card company is told of a change or a deletion, the card's own row is read for it.
+- **Approved cards that are on no payment** were read from `listOpenCardApprovals` already, before a card is run.
+- **Still read from the database:** that row, whether another card has the same token, and the card after X-Charge refused a change.
+- **Missing in the specification:** nothing.
+
 ## Published since
 
 The parts below say what was needed when both were compared. This is what the specification says since (main at `915ce6c`, 2026-12-27), compared with them; where the two differ, this section holds.

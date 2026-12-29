@@ -16,7 +16,8 @@ namespace OpenPmsDental {
 	public partial class FormCreditCardEdit:FormODBase {
 		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		private Patient _patient;
-		private List<PayPlan> _listPayPlans;
+		///<summary>The plans that the recurring charge may pay, as the combo box has them after None.</summary>
+		private List<(long payPlanNum,string text)> _listPayPlans;
 		private CreditCard _creditCard;
 		public CreditCard CreditCardCur;
 		///<summary>True if EdgeExpress is enabled.  Recurring charge section will show if using EdgeExpress.</summary>
@@ -52,6 +53,12 @@ namespace OpenPmsDental {
 		}
 
 		private void FormCreditCardEdit_Load(object sender,EventArgs e) {
+			if(!Reads_Open()) {
+				Fill();
+			}
+		}
+
+		private void Fill() {
 			_creditCard=CreditCardCur.Copy();
 			if(PrefC.HasClinicsEnabled) {
 				string abbrCardClinic=Lan.g(this,"None");
@@ -69,14 +76,12 @@ namespace OpenPmsDental {
 			if((_isEdgeExpressEnabled || _isXChargeEnabled || _isPayConnectEnabled || _isPaySimpleEnabled || _isGlobalPaymentsV2Enabled) 
 				&& (!CreditCardCur.IsXWeb() && !CreditCardCur.IsPayConnectPortal())) 
 			{//Get recurring payment plan information if using a card processor with recurring charges and the card is not from XWeb or PayConnectPortal.
-				_listPayPlans=PayPlans.GetValidPlansNoIns(_patient.PatNum);
-				List<PayPlanCharge> listPayPlanCharges=PayPlanCharges.GetForPayPlans(_listPayPlans.Select(x => x.PayPlanNum).ToList());
+				_listPayPlans=SavedCardsRead?.ListPayPlans??ReadPayPlans();
 				comboPaymentPlans.Items.Add("None");
 				comboPaymentPlans.SelectedIndex=0;
 				for(int i=0;i<_listPayPlans.Count;i++) {
-					comboPaymentPlans.Items.Add(PayPlans.GetTotalCost(_listPayPlans[i].PayPlanNum,listPayPlanCharges).ToStringNetFx("F")
-					+"  "+Patients.GetPat(_listPayPlans[i].PatNum).GetNameFL());
-					if(_listPayPlans[i].PayPlanNum==CreditCardCur.PayPlanNum) {
+					comboPaymentPlans.Items.Add(_listPayPlans[i].text);
+					if(_listPayPlans[i].payPlanNum==CreditCardCur.PayPlanNum) {
 						comboPaymentPlans.SelectedIndex=i+1;
 					}
 				}
@@ -107,6 +112,12 @@ namespace OpenPmsDental {
 			checkChrgWithNoBal.Visible=PrefC.GetBool(PrefName.RecurringChargesAllowedWhenNoPatBal);
 			checkIsRecurringActive.Checked=CreditCardCur.IsRecurringActive;
 			Plugins.HookAddCode(this,"FormCreditCardEdit.Load_end",_patient);
+		}
+
+		private List<(long payPlanNum,string text)> ReadPayPlans() {
+			List<PayPlan> listPayPlans=PayPlans.GetValidPlansNoIns(_patient.PatNum);
+			List<PayPlanCharge> listPayPlanCharges=PayPlanCharges.GetForPayPlans(listPayPlans.Select(x => x.PayPlanNum).ToList());
+			return listPayPlans.Select(x => (x.PayPlanNum,PayPlans.GetTotalCost(x.PayPlanNum,listPayPlanCharges).ToStringNetFx("F")+"  "+Patients.GetPat(x.PatNum).GetNameFL())).ToList();
 		}
 
 		private void FillFrequencyCombos() {
@@ -501,7 +512,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			//Warn if attached to a different active card for this patient
-			if(CreditCards.ProcLinkedToCard(CreditCardCur.PatNum,procCode,CreditCardCur.CreditCardNum)) {
+			if(SavedCardsRead?.IsProcLinkedToOtherCard(procCode,CreditCardCur.CreditCardNum)??CreditCards.ProcLinkedToCard(CreditCardCur.PatNum,procCode,CreditCardCur.CreditCardNum)) {
 				if(!MsgBox.Show(this,MsgBoxButtons.YesNo,"This procedure is already linked with another credit card on this patient's "
 					+"account. Adding the procedure to this card will result in the patient being charged twice for this procedure. Add this procedure?")) {
 					return;
@@ -532,6 +543,9 @@ namespace OpenPmsDental {
 				return;
 			}
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Are you sure you want to delete this credit card?")) {
+				return;
+			}
+			if(!Reads_LoadTokens()) {
 				return;
 			}
 			long xWebResponseNum=0;
@@ -715,6 +729,9 @@ namespace OpenPmsDental {
 			if(!VerifyData()) {
 				return;
 			}
+			if(!CreditCardCur.IsNew && !Reads_LoadTokens()) {
+				return;
+			}
 			CreditCardCur.ExcludeProcSync=checkExcludeProcSync.Checked;
 			CreditCardCur.Address=textAddress.Text;
 			if(CardNumberMask.IsWholeNumber(textCardNumber.Text)) {//A whole card number is never stored (owner, 2026-12-12).
@@ -733,7 +750,7 @@ namespace OpenPmsDental {
 				CreditCardCur.DateStop=PIn.Date(textDateStop.Text);
 				CreditCardCur.Note=textNote.Text;
 				if(comboPaymentPlans.SelectedIndex>0) {
-					CreditCardCur.PayPlanNum=_listPayPlans[comboPaymentPlans.SelectedIndex-1].PayPlanNum;
+					CreditCardCur.PayPlanNum=_listPayPlans[comboPaymentPlans.SelectedIndex-1].payPlanNum;
 				}
 				else {
 					CreditCardCur.PayPlanNum=0;//Allows users to change from a recurring payplan charge to a normal one.
@@ -741,8 +758,7 @@ namespace OpenPmsDental {
 				CreditCardCur.ChargeFrequency=GetFormattedChargeFrequency();
 			}
 			if(CreditCardCur.IsNew) {
-				List<CreditCard> listCreditCards=CreditCards.RefreshAll(_patient.PatNum);
-				CreditCardCur.ItemOrder=listCreditCards.Count;
+				CreditCardCur.ItemOrder=(SavedCardsRead?.ListAll??CreditCards.RefreshAll(_patient.PatNum)).Count;
 				CreditCardCur.CCSource=CreditCardSource.None;
 				CreditCardCur.ClinicNum=Clinics.ClinicNum;
 				if(LedgerCalls.IsOn()) {//MA-ROUTE-LEDGER

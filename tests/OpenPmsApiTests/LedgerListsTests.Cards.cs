@@ -1,0 +1,314 @@
+// READS-PAYMENTS, piece P3 (docs/port-notes/READS-PAYMENTS.md): Credit Card Manage and Edit Credit Card, read once from the scratch database and once from the stand-in of the API: the same rows and boxes; what
+// each asks; which card is selected after a save; and that a card's token is read only for the card company. Synthetic data only.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.Json.Nodes;
+using System.Windows.Forms;
+using GroupNoteTests;
+using BPROCTests;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using OpenPmsDental;
+using OpenPmsDental.UI;
+using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.Ledger;
+using Crud=OpenPmsDentalBusiness.Crud;
+using PayPlan=OpenPmsDentalBusiness.PayPlan;
+
+namespace OpenPmsApi.Tests {
+	public partial class LedgerListsTests {
+		private const string CARDS="/api/v1/creditcards";
+		private const string TOKEN="sample-token-1";
+		///<summary>While there are Cards.</summary>
+		private static List<PayPlan> _listPayPlans=new List<PayPlan>();
+
+		#region The cards
+		///<summary>Dora's cards, a plan of Eli's that Dora pays and one that is closed, and the card companies: until it is disposed.</summary>
+		private sealed class Cards:IDisposable {
+			private static readonly ProgramName[] _arrayProgramNames=new[] { ProgramName.Xcharge,ProgramName.PayConnect };
+			///<summary>The first in the window first; the last is of the portal's web page and not in the window.</summary>
+			public readonly List<CreditCard> ListCreditCards=new List<CreditCard>();
+			public readonly long PayPlanNumOpen;
+			public readonly long PayPlanNumClosed;
+
+			public Cards() {
+				ScratchDb.Connect(_dbName);
+				SetEnabled(true);
+				PayPlanNumOpen=AddPayPlan(isClosed:false);
+				PayPlanNumClosed=AddPayPlan(isClosed:true);
+				_listPayPlans=new[] { PayPlanNumOpen,PayPlanNumClosed }.Select(x => PayPlans.GetOne(x)).ToList();
+				Add(new CreditCard { CCSource=CreditCardSource.XServer,XChargeToken=TOKEN,CCNumberMasked="XXXXXXXXXXXX1111",ChargeAmt=25.5,DateStart=DateTime.Today.AddMonths(-2),ChargeFrequency="0|1, 15",
+					Procedures=CODE,PayPlanNum=PayPlanNumOpen,Note="Sample note",Zip="00000",Address="1 Example St",IsRecurringActive=true });
+				Add(new CreditCard { CCSource=CreditCardSource.PayConnect,PayConnectToken="sample-token-2",CCNumberMasked="XXXXXXXXXXXX2222" });
+				Add(new CreditCard { CCSource=CreditCardSource.None,CCNumberMasked="XXXXXXXXXXXX3333" });
+				Add(new CreditCard { CCSource=CreditCardSource.XWebPortalLogin,XChargeToken="sample-token-3",CCNumberMasked="XXXXXXXXXXXX4444" });
+			}
+
+			private static void SetEnabled(bool isEnabled) {
+				foreach(ProgramName programName in _arrayProgramNames) {
+					OpenPmsDentalBusiness.Program program=Programs.GetCur(programName);
+					program.Enabled=isEnabled;
+					Crud.ProgramCrud.Update(program);
+				}
+				Cache.Refresh(InvalidType.Programs);
+			}
+
+			private static long AddPayPlan(bool isClosed) {
+				long payPlanNum=Crud.PayPlanCrud.Insert(new PayPlan { PatNum=_patientEli.PatNum,Guarantor=_patientDora.PatNum,PayPlanDate=DateTime.Today.AddMonths(-3),IsClosed=isClosed });
+				for(int i=0;i<2;i++) {
+					Crud.PayPlanChargeCrud.Insert(new PayPlanCharge { PayPlanNum=payPlanNum,PatNum=_patientEli.PatNum,Guarantor=_patientDora.PatNum,ChargeDate=DateTime.Today.AddMonths(i),Principal=60,ProvNum=_provNum,
+						ChargeType=PayPlanChargeType.Debit });
+				}
+				return payPlanNum;
+			}
+
+			private void Add(CreditCard creditCard) {
+				creditCard.PatNum=_patientDora.PatNum;
+				creditCard.CCExpiration=new DateTime(DateTime.Today.Year+3,5,1);
+				creditCard.ItemOrder=3-ListCreditCards.Count;
+				creditCard.CreditCardNum=Crud.CreditCardCrud.Insert(creditCard);
+				ListCreditCards.Add(Crud.CreditCardCrud.SelectOne(creditCard.CreditCardNum));
+			}
+
+			///<summary>As getCreditCard and listCreditCards have them: no tokens.</summary>
+			public void Store(LedgerApiKit ledgerApiKit) {
+				foreach(CreditCard creditCard in ListCreditCards) {
+					ledgerApiKit.StoreCard(creditCard);
+					JsonObject jsonObject=ledgerApiKit.Api.Documents["/creditcards/"+creditCard.CreditCardNum];
+					jsonObject["HasToken"]=creditCard.CCSource!=CreditCardSource.None;
+					jsonObject["TokensFor"]=creditCard.CCSource==CreditCardSource.None ? new JsonArray() : new JsonArray(creditCard.PayConnectToken!="" ? "PayConnect" : creditCard.CCSource==CreditCardSource.XServer ? "XCharge"
+						: "XWeb");
+				}
+			}
+
+			public void Dispose() {
+				ScratchDb.Connect(_dbName);
+				ListCreditCards.ForEach(x => Crud.CreditCardCrud.Delete(x.CreditCardNum));
+				foreach(long payPlanNum in new[] { PayPlanNumOpen,PayPlanNumClosed }) {
+					PayPlanCharges.GetForPayPlan(payPlanNum).ForEach(x => Crud.PayPlanChargeCrud.Delete(x.PayPlanChargeNum));
+					Crud.PayPlanCrud.Delete(payPlanNum);
+				}
+				_listPayPlans=new List<PayPlan>();
+				SetEnabled(false);
+			}
+		}
+
+		///<summary>The plans: the open one always, the closed one while a card pays it.</summary>
+		private static JsonObject MakeCards(LedgerApiKit ledgerApiKit,Dictionary<string,string> dictQuery) {
+			List<JsonObject> listCards=ledgerApiKit.Api.Documents.Where(x => x.Key.StartsWith("/creditcards/")).Select(x => x.Value.DeepClone().AsObject()).Where(x => x["PatNum"]!.ToJsonString()==dictQuery["PatNum"])
+				.OrderByDescending(x => (int)x["ItemOrder"]!).ToList();
+			HashSet<long> hashSetPayPlanNums=listCards.Select(x => (long?)x["PayPlanNum"]??0).ToHashSet();
+			List<PayPlan> listPayPlans=_listPayPlans.FindAll(x => !x.IsClosed || hashSetPayPlanNums.Contains(x.PayPlanNum));
+			return new JsonObject { ["Items"]=ScreenPractice.ToArray(listCards),["Patients"]=ScreenPractice.ToArray(new[] { ScreenPractice.ToNode(GetNames(_patientEli.PatNum)) }),
+				["PayPlans"]=ScreenPractice.ToArray(listPayPlans.Select(x => ScreenPractice.ToNode(new AccountPayPlan { PayPlanNum=x.PayPlanNum,PatNum=x.PatNum,Guarantor=x.Guarantor,IsClosed=x.IsClosed,TotalCost=120,Type="Patient" }))),
+				["Covers"]=new JsonObject { ["PatNums"]=new JsonArray(_patientDora.PatNum,_patientEli.PatNum) } };
+		}
+
+		private static string AskedForCards() {
+			return "/creditcards?PatNum="+_patientDora.PatNum+"&WithPayPlans=true";
+		}
+
+		private static FormCreditCardEdit MakeEdit(CreditCard creditCard,bool isApi) {
+			CreditCard creditCardShown=creditCard.Copy();
+			if(isApi) {//as a list of the API gives it
+				creditCardShown.XChargeToken="";
+				creditCardShown.PayConnectToken="";
+			}
+			return new FormCreditCardEdit(_patientDora) { CreditCardCur=creditCardShown };
+		}
+
+		private static void WaitForCard(Form form) {
+			WaitUntil(() => WindowRig.Get<ApiDialog<ApiListQuestion,SavedCards>>(form,"_apiDialog").IsFilled,"the window");
+		}
+
+		private static string ReadBoxes(Form form) {
+			OpenPmsDental.UI.ComboBox comboPaymentPlans=WindowRig.Get<OpenPmsDental.UI.ComboBox>(form,"comboPaymentPlans");
+			return string.Join("|",new[] { "textCardNumber","textAddress","textZip","textExpDate","textChargeAmt","textDateStart","textDateStop","textNote","textDayOfMonth" }.Select(x => WindowRig.Get<Control>(form,x).Text))
+				+"|"+string.Join(",",Enumerable.Range(0,comboPaymentPlans.Items.Count).Select(x => comboPaymentPlans.Items.GetTextShowingAt(x)))+"|"+comboPaymentPlans.SelectedIndex;
+		}
+		#endregion The cards
+
+		#region Credit Card Manage
+		[TestMethod]
+		public void CreditCardManage_IsTheSame_InOneCall() {
+			using Cards cards=new Cards();
+			List<string>[] arrayRows=new List<string>[2];
+			for(int i=0;i<2;i++) {
+				using Rig rig=new Rig(isApi:i==1);
+				if(i==1) {
+					cards.Store(rig.Kit!);
+				}
+				InWindow(() => new FormCreditCardManage(_patientDora),"FormCreditCardManage_Load",form => {
+					GridOD grid=WindowRig.Get<GridOD>(form,"gridMain");
+					if(i==1) {
+						WaitUntil(() => grid.ListGridRows.Count>0,"the cards");
+						Assert.AreEqual(AskedForCards(),rig.TakeAsked());
+					}
+					arrayRows[i]=GetRows(grid);
+				});
+			}
+			CollectionAssert.AreEqual(arrayRows[0],arrayRows[1],"Database:\n"+string.Join("\n",arrayRows[0])+"\nAPI:\n"+string.Join("\n",arrayRows[1]));
+			Assert.AreEqual(3,arrayRows[1].Count,"Without the portal's.");
+			Assert.AreEqual(1,arrayRows[1].Count(x => x.StartsWith("XXXXXXXXXXXX2222") && x.Contains('X',StringComparison.Ordinal) && x.Split('|').Skip(1).Contains("X")),"The token's column.");
+			Assert.IsFalse(arrayRows[1][2].Split('|').Skip(1).Contains("X"),arrayRows[1][2]);
+		}
+
+		///<summary>One call with every card, the portal's after the others; the list comes in its answer, with the same card selected.</summary>
+		[TestMethod]
+		public void CreditCardManage_Down_IsOneCall_AndKeepsTheCard() {
+			using Cards cards=new Cards();
+			using Rig rig=new Rig(isApi:true);
+			cards.Store(rig.Kit!);
+			rig.Kit!.Api.Serve(ApiOperations.SetCreditCardOrder,call => {
+				List<long> listNums=call.Body["CreditCardNums"]!.AsArray().Select(x => (long)x!).ToList();
+				listNums.ForEach(x => rig.Kit.Api.Documents["/creditcards/"+x]["ItemOrder"]=listNums.Count-1-listNums.IndexOf(x));
+				return new JsonObject { ["Items"]=new JsonArray() };
+			});
+			InWindow(() => new FormCreditCardManage(_patientDora),"FormCreditCardManage_Load",form => {
+				GridOD grid=WindowRig.Get<GridOD>(form,"gridMain");
+				WaitUntil(() => grid.ListGridRows.Count==3,"the cards");
+				rig.TakeAsked();
+				grid.SetSelected(0,true);
+				WindowRig.Call(form,"butDown_Click");
+				WaitUntil(() => grid.GetSelectedIndex()==1,"the new order");
+				CollectionAssert.AreEqual(new[] { 1,0,2,3 }.Select(x => cards.ListCreditCards[x].CreditCardNum).ToArray(),
+					rig.Kit.GetBody()["CreditCardNums"]!.AsArray().Select(x => (long)x!).ToArray());
+				StringAssert.StartsWith(GetRows(grid)[1],"XXXXXXXXXXXX1111");
+				Assert.IsFalse(rig.TakeAsked().Contains('\n'),"One call.");
+			});
+		}
+
+		///<summary>After a card was opened or added: the new one, the same one, or the first when it was deleted.</summary>
+		[TestMethod]
+		public void CreditCardManage_SelectsTheNewCard_OrTheFirst() {
+			using Cards cards=new Cards();
+			using Rig rig=new Rig(isApi:true);
+			cards.Store(rig.Kit!);
+			InWindow(() => new FormCreditCardManage(_patientDora),"FormCreditCardManage_Load",form => {
+				GridOD grid=WindowRig.Get<GridOD>(form,"gridMain");
+				WaitUntil(() => grid.ListGridRows.Count==3,"the cards");
+				ApiListWindow<SavedCards> apiListWindow=WindowRig.Get<ApiListWindow<SavedCards>>(form,"_apiList");
+				string SelectedAfter(int index,Action action) {
+					grid.SetAll(false);
+					grid.SetSelected(index,true);
+					WindowRig.Set(form,"_hashSetNumsBefore",grid.ListGridRows.Select(x => ((CreditCard)x.Tag).CreditCardNum).ToHashSet());
+					List<GridRow> listRowsBefore=grid.ListGridRows.ToList();
+					using(apiListWindow.Saves()) {
+						action();
+					}
+					WaitUntil(() => grid.ListGridRows.Count>0 && !ReferenceEquals(grid.ListGridRows[0],listRowsBefore[0]),"the list after the save");
+					return string.Join(",",grid.SelectedTags<CreditCard>().Select(x => x.CCNumberMasked.Substring(12)));
+				}
+				CreditCard creditCardNew=new CreditCard { PatNum=_patientDora.PatNum,CCNumberMasked="XXXXXXXXXXXX5555",ChargeFrequency="",Procedures="" };
+				Assert.AreEqual("5555",SelectedAfter(1,() => CreditCardSaves.Create(creditCardNew,null,Array.Empty<string>(),null)));
+				CreditCard creditCardChanged=cards.ListCreditCards[1].Copy();
+				creditCardChanged.Zip="00001";
+				Assert.AreEqual("2222",SelectedAfter(1,() => CreditCardSaves.Update(creditCardChanged,cards.ListCreditCards[1],Array.Empty<string>(),null)));
+				Assert.AreEqual("1111",SelectedAfter(1,() => CreditCardSaves.Delete(cards.ListCreditCards[1].Copy())));
+			});
+		}
+		#endregion Credit Card Manage
+
+		#region Edit Credit Card
+		[TestMethod]
+		public void EditCreditCard_IsTheSame_InOneCall() {
+			using Cards cards=new Cards();
+			string[] arrayBoxes=new string[2];
+			for(int i=0;i<2;i++) {
+				using Rig rig=new Rig(isApi:i==1);
+				if(i==1) {
+					cards.Store(rig.Kit!);
+				}
+				InWindow(() => MakeEdit(cards.ListCreditCards[0],isApi:i==1),"FormCreditCardEdit_Load",form => {
+					if(i==1) {
+						WaitForCard(form);
+						Assert.AreEqual(AskedForCards(),rig.TakeAsked());
+					}
+					arrayBoxes[i]=ReadBoxes(form);
+				});
+			}
+			Assert.AreEqual(arrayBoxes[0],arrayBoxes[1]);
+			StringAssert.EndsWith(arrayBoxes[1],"|1, 15|None,120.00  Eli Sampleton|1");
+		}
+
+		///<summary>From the list the window asks nothing: it has the list's answer. A plan that the card pays stays in the box after it was closed; it was missing, and Save took it off the card.</summary>
+		[TestMethod]
+		public void EditCreditCard_FromTheList_AsksNothing_AndHasAClosedPlan() {
+			using Cards cards=new Cards();
+			using Rig rig=new Rig(isApi:true);
+			cards.ListCreditCards[0].PayPlanNum=cards.PayPlanNumClosed;
+			cards.Store(rig.Kit!);
+			ApiListQuestion apiListQuestion=SavedCards.Ask(_patientDora.PatNum);
+			SavedCards savedCards=SavedCards.Read(apiListQuestion,MakeCards(rig.Kit!,ScreenPractice.ReadQuery(AskedForCards().Split('?')[1])));
+			rig.TakeAsked();
+			InWindow(() => new FormCreditCardEdit(_patientDora) { CreditCardCur=savedCards.ListCreditCards[0].Copy(),SavedCardsRead=savedCards },"FormCreditCardEdit_Load",form => {
+				OpenPmsDental.UI.ComboBox comboPaymentPlans=WindowRig.Get<OpenPmsDental.UI.ComboBox>(form,"comboPaymentPlans");
+				Assert.AreEqual(3,comboPaymentPlans.Items.Count);
+				Assert.AreEqual(savedCards.ListPayPlans.FindIndex(x => x.payPlanNum==cards.PayPlanNumClosed)+1,comboPaymentPlans.SelectedIndex);
+				Assert.AreEqual("",rig.TakeAsked());
+			});
+		}
+
+		///<summary>What the window has changed, and nothing else; the token stays out of it.</summary>
+		[TestMethod]
+		public void EditCreditCard_Save_SendsWhatWasChanged() {
+			using Cards cards=new Cards();
+			using Rig rig=new Rig(isApi:true);
+			cards.Store(rig.Kit!);
+			List<string> listMessages=InWindow(() => MakeEdit(cards.ListCreditCards[0],isApi:true),"FormCreditCardEdit_Load",form => {
+				WaitForCard(form);
+				rig.TakeAsked();
+				WindowRig.Get<Control>(form,"textZip").Text="00002";
+				WindowRig.Call(form,"butSave_Click");
+				Assert.AreEqual(DialogResult.OK,form.DialogResult);
+				string path="/creditcards/"+cards.ListCreditCards[0].CreditCardNum;
+				Assert.AreEqual("{\"Zip\":\"00002\"}",rig.Kit!.GetBody().ToJsonString());
+				Assert.IsFalse(rig.Kit.Server.GetRequests().Any(x => x.Body.Contains(TOKEN)));
+				Assert.AreEqual(path+"\nPUT "+path,rig.TakeAsked());
+			});
+			Assert.AreEqual("",string.Join("\n",listMessages));
+		}
+
+		///<summary>The card company needs it, and the API never gives it: the card's own row is read then. A card without one needs none, and one that is gone is said.</summary>
+		[TestMethod]
+		public void EditCreditCard_TheTokenIsReadForTheCardCompanyOnly() {
+			using Cards cards=new Cards();
+			using Rig rig=new Rig(isApi:true);
+			cards.Store(rig.Kit!);
+			SavedCards savedCards=SavedCards.Read(SavedCards.Ask(_patientDora.PatNum),MakeCards(rig.Kit!,ScreenPractice.ReadQuery(AskedForCards().Split('?')[1])));
+			Assert.IsTrue(savedCards.ListAll.TrueForAll(x => string.IsNullOrEmpty(x.XChargeToken) && string.IsNullOrEmpty(x.PayConnectToken) && string.IsNullOrEmpty(x.PaySimpleToken)));
+			bool LoadTokens(FormCreditCardEdit formCreditCardEdit) => (bool)typeof(FormCreditCardEdit).GetMethod("Reads_LoadTokens",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!
+				.Invoke(formCreditCardEdit,null)!;
+			List<string> listMessages=WindowRig.Run(() => {
+				using FormCreditCardEdit formCreditCardEdit=new FormCreditCardEdit(_patientDora) { CreditCardCur=savedCards.ListAll[0].Copy(),SavedCardsRead=savedCards };
+				Assert.IsTrue(LoadTokens(formCreditCardEdit));
+				Assert.AreEqual(TOKEN,formCreditCardEdit.CreditCardCur.XChargeToken);
+				formCreditCardEdit.CreditCardCur=savedCards.ListAll[2].Copy();
+				Crud.CreditCardCrud.Delete(cards.ListCreditCards[2].CreditCardNum);
+				Assert.IsTrue(LoadTokens(formCreditCardEdit),"No token, nothing to read.");
+				formCreditCardEdit.CreditCardCur=savedCards.ListAll[1].Copy();
+				Crud.CreditCardCrud.Delete(cards.ListCreditCards[1].CreditCardNum);
+				Assert.IsFalse(LoadTokens(formCreditCardEdit));
+			});
+			StringAssert.Contains(listMessages.Single(),"no longer exists");
+		}
+
+		///<summary>The question before a procedure is put on two cards, answered from the list as from the database.</summary>
+		[TestMethod]
+		public void AProcedureOnAnotherCard_IsFound() {
+			using Cards cards=new Cards();
+			using Rig rig=new Rig(isApi:true);
+			cards.Store(rig.Kit!);
+			SavedCards savedCards=SavedCards.Read(SavedCards.Ask(_patientDora.PatNum),MakeCards(rig.Kit!,ScreenPractice.ReadQuery(AskedForCards().Split('?')[1])));
+			foreach((string procCode,int index,bool isExpected) in new[] { (CODE,1,true),(CODE,0,false),("T9999",1,false) }) {
+				long creditCardNum=cards.ListCreditCards[index].CreditCardNum;
+				Assert.AreEqual(isExpected,CreditCards.ProcLinkedToCard(_patientDora.PatNum,procCode,creditCardNum),procCode+" "+index);
+				Assert.AreEqual(isExpected,savedCards.IsProcLinkedToOtherCard(procCode,creditCardNum),procCode+" "+index);
+			}
+		}
+		#endregion Edit Credit Card
+	}
+}

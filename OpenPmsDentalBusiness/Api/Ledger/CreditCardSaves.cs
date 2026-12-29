@@ -126,11 +126,11 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			{
 				return "1|"+((int)dayOfWeekFrequency).ToString(CultureInfo.InvariantCulture)+"|"+((int)dayOfWeek).ToString(CultureInfo.InvariantCulture);
 			}
-			return savedCardChargeFrequency?.DaysOfMonth==null ? "" : "0|"+string.Join(",",savedCardChargeFrequency.DaysOfMonth.Select(x => x.ToString(CultureInfo.InvariantCulture)));
+			return savedCardChargeFrequency?.DaysOfMonth==null ? "" : "0|"+string.Join(", ",savedCardChargeFrequency.DaysOfMonth.Select(x => x.ToString(CultureInfo.InvariantCulture)));
 		}
 
 		///<summary>The columns of ToBody as the API has them stored.</summary>
-		private static CreditCard ToCreditCard(SavedCard savedCard) {
+		internal static CreditCard ToCreditCard(SavedCard savedCard) {
 			return new CreditCard {
 				CreditCardNum=savedCard.CreditCardNum,PatNum=savedCard.PatNum,CCNumberMasked=savedCard.CCNumberMasked??"",CCExpiration=ToDateTime(savedCard.CCExpiration),
 				CardHolderName=savedCard.CardHolderName??"",Address=savedCard.Address??"",Zip=savedCard.Zip??"",Note=savedCard.Note??"",PaymentType=savedCard.PaymentType??0,
