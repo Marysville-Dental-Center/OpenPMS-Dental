@@ -309,7 +309,7 @@ namespace ToothChartHostTests {
 		}
 
 		///<summary>FormPerioGraphical, made but not shown: its LayoutTeeth (ApplyGraphicalPerioMode, then the exam) as its Load runs it; the chart's own
-		///picture (649x696, what the window shows and prints); and the 750x1000 save (butSave_Click's bitmap, RenderPerioPrintout with the title, the
+		///picture (649x696, what the window shows and prints); and the 750x1000 save (butSave_Click's bitmap, MakeBitmapToSave with the title, the
 		///clinic or practice, the patient, the birth date, the exam date and the chart), which the printout draws the same way.</summary>
 		private void CheckGraphicalPerio(string name) {
 			Patient patient=HostFixtures.GetPatientWork();
@@ -326,13 +326,7 @@ namespace ToothChartHostTests {
 					engine=wrapper.Engine.ToString();
 					isPerioMode=wrapper.PerioMode;
 					bitmapChart=wrapper.GetBitmap();
-					Bitmap bitmap=new Bitmap(750,1000);
-					using(Graphics g=Graphics.FromImage(bitmap)) {
-						g.Clear(Color.White);
-						g.CompositingQuality=System.Drawing.Drawing2D.CompositingQuality.HighQuality;
-						g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.HighQuality;
-						formPerioGraphical.RenderPerioPrintout(g,patient,new Rectangle(0,0,bitmap.Width,bitmap.Height));
-					}
+					Bitmap bitmap=formPerioGraphical.MakeBitmapToSave(patient);
 					bitmapSave=new Bitmap(750,1000,System.Drawing.Imaging.PixelFormat.Format24bppRgb);
 					using(Graphics g=Graphics.FromImage(bitmapSave)) {
 						g.DrawImageUnscaled(bitmap,0,0);

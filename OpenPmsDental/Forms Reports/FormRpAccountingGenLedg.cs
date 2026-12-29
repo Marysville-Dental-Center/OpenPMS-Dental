@@ -105,7 +105,7 @@ namespace OpenPmsDental{
 
 		///<summary>RD-8: an amount as the query's table has it: 1234.5, and nothing for an account without an entry.</summary>
 		private static string GetAmountText(ReportAnswerRow row,string keyColumn) {
-			return row.IsNull(keyColumn) ? "" : ((double)row.GetMoney(keyColumn)).ToString();
+			return row.IsNull(keyColumn) ? "" : ((double)row.GetMoney(keyColumn)).ToStringNetFx();
 		}
 
 		///<summary></summary>

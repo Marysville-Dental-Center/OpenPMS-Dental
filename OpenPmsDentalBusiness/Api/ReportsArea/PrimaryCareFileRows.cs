@@ -4,6 +4,7 @@
 #nullable enable
 using System;
 using System.Data;
+using CodeBase;
 using OpenPmsDentalBusiness.Api.SetupLists;
 
 namespace OpenPmsDentalBusiness.Api.ReportsArea {
@@ -20,7 +21,7 @@ namespace OpenPmsDentalBusiness.Api.ReportsArea {
 			foreach(ReportAnswerRow row in reportAnswer.GetTable("Patients").Rows) {
 				table.Rows.Add(row.GetNum("PatNum"),row.GetText("ProgramId").Trim(),GetClinicDescription(row.GetNum("ClinicNum")),row.GetDate("PatientBirthdate"),GetMaritalStatus(row.GetText("Position")),
 					row.GetText("Address").Trim()+" "+row.GetText("Address2").Trim(),row.GetText("City"),row.GetText("State"),row.GetText("Zip"),row.GetText("HouseholdIncome").Trim(),
-					row.GetText("PercentOfPoverty").Trim(),row.IsNull("Copay") ? "" : ((double)row.GetMoney("Copay")).ToString(),row.IsNull("DateEffective") ? "" : row.GetDate("DateEffective").ToString(),
+					row.GetText("PercentOfPoverty").Trim(),row.IsNull("Copay") ? "" : ((double)row.GetMoney("Copay")).ToStringNetFx(),row.IsNull("DateEffective") ? "" : row.GetDate("DateEffective").ToString(),
 					row.GetText("EligibilityStatus").Trim(),(int)SetupListCalls.ToEnum<PatientRaceOld>(row.GetText("Race"),ApiOperations.RunReport.OperationId,"Race"));
 			}
 			return table;

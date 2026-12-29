@@ -320,12 +320,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			Document document=new Document();
-			using Bitmap bitmap=new Bitmap(750,1000);
-			using Graphics g=Graphics.FromImage(bitmap);
-			g.Clear(Color.White);
-			g.CompositingQuality=System.Drawing.Drawing2D.CompositingQuality.HighQuality;
-			g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.HighQuality;
-			RenderPerioPrintout(g,_patient,new Rectangle(0,0,bitmap.Width,bitmap.Height));
+			using Bitmap bitmap=MakeBitmapToSave(_patient);
 			try {
 				ImageStore.Import(bitmap,defNumCategory,ImageType.Photo,_patient,documentOrigin:DocumentOrigin.PerioChart);
 			}
@@ -334,6 +329,18 @@ namespace OpenPmsDental {
 				return;
 			}
 			MsgBox.Show(this,"Saved.");
+		}
+
+		///<summary>The picture that Save puts into the Images module: the same pixels from every computer.</summary>
+		public Bitmap MakeBitmapToSave(Patient patient) {
+			Bitmap bitmap=new Bitmap(750,1000);
+			using Graphics g=Graphics.FromImage(bitmap);
+			g.Clear(Color.White);
+			g.CompositingQuality=System.Drawing.Drawing2D.CompositingQuality.HighQuality;
+			g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.HighQuality;
+			g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;//as FormPerio.GetPictureToSave; else as this Windows session smooths its fonts, which a remote desktop often doesn't
+			RenderPerioPrintout(g,patient,new Rectangle(0,0,bitmap.Width,bitmap.Height));
+			return bitmap;
 		}
 
 		private void FormPerioGraphical_FormClosing(object sender,FormClosingEventArgs e) {
