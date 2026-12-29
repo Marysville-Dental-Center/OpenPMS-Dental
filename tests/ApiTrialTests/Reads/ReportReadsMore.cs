@@ -133,6 +133,8 @@ namespace ApiTrialTests.Reads {
 				yield return MakeNetProduction(period);
 			}
 			yield return MakeNetProduction(ToMonth(_dateBefore));
+			//With today in it: refused, or by the claim snapshots, as the preference NetProdDetailUseSnapshotToday says
+			yield return MakeNetProduction((readData.Now.Date.AddDays(-30),readData.Now.Date));
 			(DateTime from,DateTime to) today=(readData.Now.Date,readData.Now.Date);
 			yield return MakeCase("today","ODNetProdDetailDaily","NetProductionDetail",ToRequest(today),nameof(FormRpNetProdDetail),(form,dataSet) => {//as it opens
 				ChooseAll(form);
@@ -253,11 +255,21 @@ namespace ApiTrialTests.Reads {
 		}
 
 		private static IEnumerable<ReadCase> GetOverpaidCases(ReadData readData) {
-			ReadCase MakeOverpaid((DateTime from,DateTime to) period,bool isWithoutInsuranceLeftOut) {
-				return MakeCase(ToText(period)+(isWithoutInsuranceLeftOut ? ", what has no insurance left out" : ""),DisplayReports.ReportNames.ODProcOverpaid,"ProcOverpaid",ToRequest(period),nameof(FormRpProcOverpaid),(form,dataSet) => {
+			ReadCase MakeOverpaid((DateTime from,DateTime to) period,bool isWithoutInsuranceLeftOut,long patNum=0) {
+				return MakeCase(ToText(period)+(isWithoutInsuranceLeftOut ? ", what has no insurance left out" : "")+(patNum>0 ? ", PatNum "+patNum.ToString(CultureInfo.InvariantCulture) : ""),DisplayReports.ReportNames.ODProcOverpaid,"ProcOverpaid",ToRequest(period),nameof(FormRpProcOverpaid),(form,dataSet) => {
 					ChooseRange(form,"dateRangePicker",period);
 					ChooseAllClinics(form,"comboBoxMultiClinics");
 					Check(form,"checkExcludeOverpaidWithIns",isWithoutInsuranceLeftOut);
+					if(patNum>0) {
+						long patNumBefore=FormOpenDental.PatNumCur;
+						FormOpenDental.PatNumCur=patNum;//the patient who is open in the program
+						try {
+							WindowParts.Press(form,"butCurrent_Click");
+						}
+						finally {
+							FormOpenDental.PatNumCur=patNumBefore;
+						}
+					}
 					WindowParts.Press(form,"butRefresh_Click");
 					dataSet.Tables.Add(MakeGridTable(form));
 				});
@@ -265,6 +277,11 @@ namespace ApiTrialTests.Reads {
 			(DateTime from,DateTime to) all=(new DateTime(2000,1,1),readData.Now.Date);
 			yield return MakeOverpaid(all,false);
 			yield return MakeOverpaid(all,true);
+			foreach(long patNum in readData.GetNums("SELECT DISTINCT procedurelog.PatNum FROM procedurelog INNER JOIN patient ON patient.PatNum=procedurelog.PatNum INNER JOIN claimproc ON claimproc.ProcNum=procedurelog.ProcNum "
+				+"WHERE ProcStatus="+(int)ProcStat.C+" AND claimproc.Status="+(int)ClaimProcStatus.Received+" AND InsPayAmt+WriteOff>ProcFee ORDER BY procedurelog.PatNum LIMIT 2"))
+			{
+				yield return MakeOverpaid(all,false,patNum);
+			}
 			yield return MakeOverpaid(ToMonth(_dateBefore),false);
 		}
 
