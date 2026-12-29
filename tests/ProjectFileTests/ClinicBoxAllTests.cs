@@ -90,6 +90,15 @@ namespace ProjectFileTests {
 			Assert.AreEqual("",string.Join(Environment.NewLine,listProblems));
 		}
 
+		///<summary>A list that takes All away for the preference Enterprise Appointment Lists still offers what has no clinic to everybody (SetWithoutAll).</summary>
+		[TestMethod]
+		public void AListWithoutAll_StillOffersNoClinic() {
+			List<string> listTexts=Directory.EnumerateFiles(Path.Combine(FixtureFolder.RepoRoot(),"OpenPmsDental"),"*.cs",SearchOption.AllDirectories)
+				.Where(x => !Regex.IsMatch(x,@"[\\/](obj|bin)[\\/]")).Select(x => File.ReadAllText(x)).Where(x => x.Contains("PrefName.EnterpriseApptList")).ToList();
+			Assert.AreEqual(5,listTexts.Count(x => Regex.IsMatch(x,@"PrefName\.EnterpriseApptList\)\)\s*\{\s*comboClinic\w*\.SetWithoutAll\(\);")));
+			Assert.AreEqual(0,listTexts.Count(x => Regex.IsMatch(x,@"PrefName\.EnterpriseApptList\)\)\s*\{\s*comboClinic\w*\.IncludeAll")));
+		}
+
 		///<summary>"All" in the clinic box of a report counts hidden clinics and what has no clinic (owner, 2026-12-27).</summary>
 		[TestMethod]
 		public void AReportsClinicBoxForSeveral_CountsHiddenClinicsInAll() {

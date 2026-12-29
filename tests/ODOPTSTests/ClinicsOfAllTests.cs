@@ -171,6 +171,76 @@ namespace ODOPTSTests {
 			Assert.AreEqual("own",Read(_userodLimited));
 			Assert.AreEqual("own other",Read(_userodWas));
 		}
+
+		///<summary>The preference Enterprise Appointment Lists takes All away; what has no clinic is then a choice of its own.</summary>
+		[TestMethod]
+		public void AListWithoutAll_OffersTheUsersClinics_AndNoClinic() {
+			string Read(Userod userod) {
+				string result="";
+				Security.CurUser=userod;
+				try {
+					SetupBugKit.RunSta(() => {
+						using ComboBoxClinicPicker comboBoxClinicPicker=new ComboBoxClinicPicker { IncludeAll=true,IncludeUnassigned=true };
+						comboBoxClinicPicker.SetWithoutAll();
+						string Choice(long clinicNum) {
+							comboBoxClinicPicker.IsNothingSelected=true;
+							comboBoxClinicPicker.ClinicNumSelected=clinicNum;
+							return string.Join(",",comboBoxClinicPicker.ListClinicNumsLimit);
+						}
+						List<Clinic> listClinics=(List<Clinic>)typeof(ComboBoxClinicPicker).GetField("_listClinics",BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(comboBoxClinicPicker)!;
+						Dictionary<long,string> dictNames=new Dictionary<long,string> { [CLINIC_NUM_ALL]="all",[0]="none",[_clinicOwn.ClinicNum]="own",[_clinicHidden.ClinicNum]="hidden",
+							[_clinicOther.ClinicNum]="other" };
+						result=string.Join(" ",listClinics.Where(x => dictNames.ContainsKey(x.ClinicNum)).Select(x => dictNames[x.ClinicNum]+(Choice(x.ClinicNum)==x.ClinicNum.ToString() ? "" : "?"))
+							.OrderBy(x => x,StringComparer.Ordinal));
+					});
+				}
+				finally {
+					Security.CurUser=_userodWas;
+				}
+				return result;
+			}
+			Assert.AreEqual("none own",Read(_userodLimited));
+			Assert.AreEqual("none other own",Read(_userodWas));
+		}
+
+		[TestMethod]
+		public void InsuranceVerificationList_OffersTheUsersClinics_AndNoClinic() {
+			string Read(Userod userod) {
+				List<string> listTexts=new List<string>();
+				Security.CurUser=userod;
+				try {
+					SetupBugKit.RunSta(() => {
+						using FormInsVerificationList formInsVerificationList=new FormInsVerificationList();
+						BindingFlags bindingFlags=BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
+						((List<long>)typeof(FormInsVerificationList).GetField("_listDefNumsVerifyRegionsFilter",bindingFlags)!.GetValue(formInsVerificationList)!).Add(-1);//every region
+						typeof(FormInsVerificationList).GetMethod("FillClinicListBox",bindingFlags)!.Invoke(formInsVerificationList,new object?[] { Clinics.GetForUserod(userod) });
+						OpenPmsDental.UI.ListBox listBox=(OpenPmsDental.UI.ListBox)typeof(FormInsVerificationList).GetField("listBoxVerifyClinics",bindingFlags)!.GetValue(formInsVerificationList)!;
+						listTexts.AddRange(Enumerable.Range(0,listBox.Items.Count).Select(x => listBox.Items.GetTextShowingAt(x)));
+					});
+				}
+				finally {
+					Security.CurUser=_userodWas;
+				}
+				Dictionary<string,string> dictNames=new Dictionary<string,string> { ["All"]="all",[_clinicOwn.Abbr]="own",[_clinicOther.Abbr]="other",["Unassigned"]="none" };
+				return string.Join(" ",listTexts.Where(x => dictNames.ContainsKey(x)).Select(x => dictNames[x]).OrderBy(x => x,StringComparer.Ordinal));
+			}
+			Assert.AreEqual("none own",Read(_userodLimited));
+			Assert.AreEqual("all none other own",Read(_userodWas));
+		}
+
+		[TestMethod]
+		public void RecurringCharges_OffersTheUsersClinics_AndNoClinic() {
+			string Offered(Userod userod) {
+				Dictionary<long,string> dictNames=new Dictionary<long,string> { [0]="none",[_clinicOwn.ClinicNum]="own",[_clinicHidden.ClinicNum]="hidden",[_clinicOther.ClinicNum]="other" };
+				return string.Join(" ",FormCreditRecurringCharges.GetClinicsOffered(userod).Where(x => dictNames.ContainsKey(x.ClinicNum)).Select(x => dictNames[x.ClinicNum])
+					.OrderBy(x => x,StringComparer.Ordinal));
+			}
+			Assert.AreEqual("none own",Offered(_userodLimited));
+			Assert.AreEqual("none other own",Offered(_userodWas));
+			List<Clinic> listClinics=FormCreditRecurringCharges.GetClinicsOffered(_userodLimited);
+			Assert.IsNull(FormCreditRecurringCharges.GetClinicNumsToAsk(_userodLimited,listClinics),"All that the user may see, as the API has it.");
+			CollectionAssert.AreEqual(new List<long> { 0,_clinicOwn.ClinicNum },FormCreditRecurringCharges.GetClinicNumsToAsk(_userodWas,listClinics));
+		}
 		#endregion What All stands for
 
 		#region Appointments

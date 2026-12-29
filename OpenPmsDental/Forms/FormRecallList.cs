@@ -160,7 +160,7 @@ namespace OpenPmsDental {
 			comboProviderReact.IsAllSelected=true;
 			#endregion Providers
 			if(PrefC.GetBool(PrefName.EnterpriseApptList)){
-				comboClinicRecalls.IncludeAll=false;
+				comboClinicRecalls.SetWithoutAll();
 			}
 			#region Sites
 			if(PrefC.GetBool(PrefName.EasyHidePublicHealth)) {

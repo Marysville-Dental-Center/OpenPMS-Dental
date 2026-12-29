@@ -56,7 +56,7 @@ namespace OpenPmsDental{
 				}
 			}
 			if(PrefC.GetBool(PrefName.EnterpriseApptList)){
-				comboClinic.IncludeAll=false;
+				comboClinic.SetWithoutAll();
 			}
 			LayoutMenu();
 			SchedulingReleases_MakeFilter();//SREL-1: Released, with an API address

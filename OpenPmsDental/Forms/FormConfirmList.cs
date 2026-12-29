@@ -64,7 +64,7 @@ namespace OpenPmsDental{
 				comboProv.Items.Add(_listProviders[i].GetLongDesc());
 			}
 			if(PrefC.GetBool(PrefName.EnterpriseApptList)){
-				comboClinic.IncludeAll=false;
+				comboClinic.SetWithoutAll();
 			}
 			//textPostcardMessage.Text=PrefC.GetString(PrefName.ConfirmPostcardMessage");
 			comboStatus.Items.Clear();

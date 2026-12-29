@@ -60,7 +60,7 @@ namespace OpenPmsDental{
 				}
 			}
 			if(PrefC.GetBool(PrefName.EnterpriseApptList)){
-				comboClinic.IncludeAll=false;
+				comboClinic.SetWithoutAll();
 			}
 			_listAptNumsSelected=new List<long>();
 			LayoutMenu();

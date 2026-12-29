@@ -126,6 +126,13 @@ namespace OpenPmsDental.UI {
 		#endregion Events 
 
 		#region Properties - Public browsable
+		///<summary>For a list without "All" (the preference Enterprise Appointment Lists): one clinic after the other. What has no clinic is shown to everybody
+		///(docs/decisions/owner-questions.md, 2026-12-27), so "Unassigned" is offered to users who are restricted to clinics too; "All" has it for them otherwise.</summary>
+		public void SetWithoutAll() {
+			IncludeAll=false;
+			ForceShowUnassigned=true;
+		}
+
 		[Category("OD")]
 		[Description("This will be set to true if we always need to show Unassigned/0, regardless of user permissions.")]
 		[DefaultValue(false)]

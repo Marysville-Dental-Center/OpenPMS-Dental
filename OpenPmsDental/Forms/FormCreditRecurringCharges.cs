@@ -28,8 +28,7 @@ namespace OpenPmsDental {
 		private int _pagesPrinted;
 		private int _heightPrintHeader;
 		private bool _isHeadingPrinted;
-		///<summary>List of clinics for which the current user is authorized.  If user is not restricted, list will also contain a dummy clinic with
-		///ClinicNum=0 for HQ.  List will be empty if the current user is not allowed to access any clinics or clinics are not enabled.</summary>
+		///<summary>"Unassigned" (ClinicNum 0) and the clinics of the user (GetClinicsOffered); empty when clinics are not enabled.</summary>
 		private List<Clinic> _listClinics=new List<Clinic>();
 		///<summary>True if we are programmatically selecting indexes in listClinics.  This allows us to use the SelectedIndexChanged event handler and
 		///disable the event when we are setting the selected indexes programmatically.</summary>
@@ -100,13 +99,7 @@ namespace OpenPmsDental {
 			_isSelecting=true;
 			_listClinics=new List<Clinic>();
 			if(_hasClinics) {
-				if(!Security.CurUser.ClinicIsRestricted) {
-					_listClinics.Add(new Clinic() { Description=Lan.g(this,"Unassigned") });
-				}
-				List<Clinic> listClinicsForUserod=Clinics.GetForUserod(Security.CurUser);
-				for(int i = 0;i<listClinicsForUserod.Count;i++) {
-					_listClinics.Add(listClinicsForUserod[i]);
-				}
+				_listClinics=GetClinicsOffered(Security.CurUser);
 				for(int i=0;i<_listClinics.Count;i++) {
 					listClinics.Items.Add(_listClinics[i].Description);
 					listClinics.SetSelected(i,true);
@@ -137,10 +130,23 @@ namespace OpenPmsDental {
 			_listProcessorColumns.Add((title,width,Programs.GetCur(programName).ProgramNum));
 		}
 
+		///<summary>The clinics that the window offers to this user. What has no clinic is shown to everybody (docs/decisions/owner-questions.md, 2026-12-27), so "Unassigned" is one of them.</summary>
+		public static List<Clinic> GetClinicsOffered(Userod userod) {
+			List<Clinic> listClinics=new List<Clinic> { new Clinic { Description=Lan.g(nameof(FormCreditRecurringCharges),"Unassigned") } };
+			listClinics.AddRange(Clinics.GetForUserod(userod));
+			return listClinics;
+		}
+
+		///<summary>The clinics to ask the OpenPMS API about: null for a user who is restricted to clinics, which is all that they may see, those without a clinic included; the API decides
+		///what that is, and the window filters.</summary>
+		public static List<long> GetClinicNumsToAsk(Userod userod,List<Clinic> listClinicsOffered) {
+			return userod.ClinicIsRestricted ? null : listClinicsOffered.Select(x => x.ClinicNum).ToList();
+		}
+
 		///<summary>Reads the cards due from the OpenPMS API, for every clinic the user may see (the window filters by the clinics chosen). False, with
 		///the reason told, when the API did not answer or does not list recurring charges.</summary>
 		private bool LoadFromApi() {
-			List<long> listClinicNums=_hasClinics ? _listClinics.Select(x => x.ClinicNum).ToList() : null;
+			List<long> listClinicNums=_hasClinics ? GetClinicNumsToAsk(Security.CurUser,_listClinics) : null;
 			if(!BillingChargesL.TryRun(BillingChargeTool.RecurringCharges,Lan.g(this,"Reading the recurring charges due from the OpenPMS API..."),
 				x => x.ListDueRecurringCharges(listClinicNums,true),out List<WorkflowRecurringChargeDue> listDue))
 			{

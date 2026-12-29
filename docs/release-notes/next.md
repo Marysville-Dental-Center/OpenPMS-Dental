@@ -205,6 +205,7 @@ the program sends, and when, in the [privacy statement](../privacy.md).
   Insurance Payment Fix, and the reports Insurance Payment Plans Past Due, Broken Appointments, Provider Payroll, Treatment Plan Presentation Statistics and Custom Aging.
 - **What has no clinic is shown to everybody,** and hidden clinics count as yours, in every report too (owner, 2026-12-27). For users who are limited to clinics these showed no such rows: Send Claims with Claims to Send, Deposits, Recall Reminders, Billing List, CareCredit and Card
   Transactions, Recurring Charges History, TSI Message History, Online Payments, Lab Cases, Medical Labs, and the two aging reports. For users who are not limited, and without clinics, nothing changes.
+  Where a list has no "All", they can now choose "Unassigned": CC Recurring Charges, the Insurance Verification List, and, with the preference Enterprise Appointment Lists, Unscheduled List, Track Planned Appointments, ASAP List, Confirmations and Recalls.
 - **Tasks of users who are limited to clinics:** "All" in the Task Filter shows the tasks of your clinics and those without a clinic, as a list without a filter already did. Search, Open Tasks, Patient Tasks and Tasks of an appointment follow the lists.
 - **Reactivation list:** only contacts since the patient was last seen count, also for the choice of the letter; those of an earlier reactivation counted for ever. Only a scheduled appointment (or today's
   completed one) keeps a patient off the list, not a broken one.

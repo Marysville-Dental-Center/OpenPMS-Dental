@@ -49,7 +49,7 @@ namespace OpenPmsDental {
 			comboProv.Items.AddProvsFull(_listProviders);
 			comboProv.IsAllSelected=true;
 			if(PrefC.GetBool(PrefName.EnterpriseApptList)){
-				comboClinic.IncludeAll=false;
+				comboClinic.SetWithoutAll();
 			}
 			if(PrefC.GetBool(PrefName.EasyHidePublicHealth)){
 				comboSite.Visible=false;

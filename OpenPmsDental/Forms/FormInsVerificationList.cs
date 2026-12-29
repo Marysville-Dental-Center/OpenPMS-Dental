@@ -248,7 +248,7 @@ namespace OpenPmsDental {
 				}
 				index++;
 			}
-			if(!Security.CurUser.ClinicIsRestricted && !isRegionSelected) {//Show "Unassigned" if user is not restricted and no region is selected.
+			if(!isRegionSelected) {//Show "Unassigned" if no region is selected, to every user: what has no clinic is shown to everybody.
 				//Add Unassigned at the bottom. ClinicNum of 0.
 				listBoxVerifyClinics.Items.Add(Lan.g(this,"Unassigned"),new Clinic { ClinicNum=0 });
 				if(_listClinicNumsVerifyClinicsFilter.Contains(0)) {
