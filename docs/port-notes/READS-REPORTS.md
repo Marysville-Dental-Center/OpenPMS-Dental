@@ -44,7 +44,7 @@ The parts below say what was needed when both were compared. This is what the sp
 | Section 3, a hidden birth date | `IsMasked` at the column | shows the column as masked |
 | Section 5, who may run it | all of the definition's `Permissions`. `Reports` only where the definition names it, and then for one of its `Entries` in the menu | the same rule in the menu |
 | Section 5, one window with several entries | an entry's `Only` says what may be chosen with it alone | below |
-| Section 5, the Audit Trail | `IsLogged`: one line for each run, none with `PatNums` | writes no line itself for a report by the form |
+| Section 5, the Audit Trail | `IsLogged`: one line for the opening. Within an hour of it the same user's next runs of the report write none, whatever is chosen; a report with conditions of the user's own choice has a line for each run | writes no line itself for a report by the form |
 | Kinds, choices and cuts that are new | a client must accept what it does not know | leaves such an option out |
 
 **The first twelve reports as entries:** Incomplete Procedure Notes, Patient Portion Uncollected, Patient Notes, Prescriptions, Presented Treatment Production, Treatment Presentation Statistics, Procedures Overpaid, Procedure Codes, Procedures, Procedures Not Billed to Insurance, Production by Procedure and Treatment Finder.
@@ -168,7 +168,8 @@ What the user would see differently:
 | Incomplete Procedure Notes, Patient Portion Uncollected | the name without the middle initial | with it, as in the other reports |
 | All with a name | a name without a middle initial has a blank after it in the file | no blank |
 | All with a name, among equal rows | in the order in which the database gives them | by last name, then first name |
-| Routing Slips, Unfinalized Insurance Payments, opened from another window | no line in the Audit Trail | a line for each run, as from the menu |
+| Routing Slips, Unfinalized Insurance Payments, opened from another window | no line in the Audit Trail | a line, as from the menu |
+| All | a line in the Audit Trail each time the window is opened from the menu | one within an hour for the same user and report |
 
 The tests print each report, and make its file, both ways over the same rows, for an administrator, for a user who sees their own provider only and for one who is limited to clinics (`ReportsByApiDailyDbTests`; for group 1 `ReportsByApiProdIncDbTests`).
 The API's answers are made there from the program's own queries: this proves what the windows ask and what they make of the answer, not what the service adds up. That is for the trial.

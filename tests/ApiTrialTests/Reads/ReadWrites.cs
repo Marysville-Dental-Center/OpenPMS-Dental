@@ -41,8 +41,6 @@ namespace ApiTrialTests.Reads {
 	///<summary>What one call wrote.</summary>
 	public sealed class ReadWritten {
 		public List<LineWritten> Lines { get; }=new List<LineWritten>();
-		///<summary>Of ReadTrial.IsLineEachRun: how many reports the service ran.</summary>
-		public int CountRuns { get; set; }
 		///<summary>Of every other table: "table: 1 added".</summary>
 		public List<string> Others { get; }=new List<string>();
 
@@ -74,27 +72,29 @@ namespace ApiTrialTests.Reads {
 
 	///<summary>Holds the lines of one user's calls through the API against the program's own, over all cases of a read: the same patient may be opened by several.</summary>
 	public sealed class ReadWrites {
-		private static readonly TimeSpan _timeSpanOnce=TimeSpan.FromMinutes(30);
+		private readonly TimeSpan _timeSpanOnce;
 		private const string TABLE="securitylog";
 		private readonly HashSet<string> _hashSetPermTypes;
 		private readonly bool _isLineEachTime;
 		private readonly bool _isReread;
-		private readonly bool _isLineEachRun;
+		private readonly bool _isLineEachHour;
 		private readonly List<(LineWritten line,DateTime dateTime)> _listLinesRouted=new List<(LineWritten line,DateTime dateTime)>();
 
 		///<param name="permTypes">As the database has them, by number.</param>
 		///<param name="isLineEachTime">ReadTrial.IsLineEachTime.</param>
 		///<param name="isReread">ReadTrial.IsReread.</param>
-		///<param name="isLineEachRun">ReadTrial.IsLineEachRun.</param>
-		public ReadWrites(IEnumerable<string> permTypes,bool isLineEachTime=false,bool isReread=false,bool isLineEachRun=false) {
-			_isLineEachRun=isLineEachRun;
+		///<param name="isLineEachHour">ReadTrial.IsLineEachHour.</param>
+		public ReadWrites(IEnumerable<string> permTypes,bool isLineEachTime=false,bool isReread=false,bool isLineEachHour=false) {
+			_isLineEachHour=isLineEachHour;
+			_timeSpanOnce=isLineEachHour ? TimeSpan.FromHours(1) : TimeSpan.FromMinutes(30);
 			_isLineEachTime=isLineEachTime;
 			_isReread=isReread;
 			_hashSetPermTypes=new HashSet<string>(permTypes,StringComparer.Ordinal);
 		}
 
-		///<summary>A read whose line comes once within 30 minutes, or that can be reread without a line, is asked once more through the API, right after the first time; any other once each way.</summary>
-		public bool IsAskedAgain => _hashSetPermTypes.Count>0 && (!_isLineEachTime || _isReread);
+		///<summary>A read whose line comes once within 30 minutes, or that can be reread without a line, is asked once more through the API, right after the first time; any other once each way. A report is not: its
+		///next case runs it again within the hour.</summary>
+		public bool IsAskedAgain => _hashSetPermTypes.Count>0 && (!_isLineEachTime || _isReread) && !_isLineEachHour;
 
 		///<summary>Each reading through the API is an opening (ReadCase.IsOpenedTwice), so each has the program's line.</summary>
 		public List<Difference> JudgeOpenings(ReadWritten direct,IReadOnlyList<(ReadWritten written,DateTime dateTime)> listRouted) {
@@ -114,21 +114,13 @@ namespace ApiTrialTests.Reads {
 			}
 			foreach((ReadWritten written,DateTime dateTime) in listRouted) {
 				listDifferences.AddRange(written.Others.Select(x => new Difference(DifferenceKind.Wrote,x.Split(':')[0],"","","","",x)));
-				List<LineWritten> listLines=written.Lines;
-				if(_isLineEachRun) {
-					int countLines=listLines.Count(x => _hashSetPermTypes.Contains(x.PermType));
-					if(countLines!=written.CountRuns) {
-						listDifferences.Add(new Difference(DifferenceKind.Wrote,TABLE,"","","","",countLines+" lines","(for "+written.CountRuns+" runs)"));
-					}
-					listLines=listLines.Distinct().ToList();
-				}
-				foreach(LineWritten lineWritten in listLines) {
+				foreach(LineWritten lineWritten in written.Lines) {
 					if(!_hashSetPermTypes.Contains(lineWritten.PermType)) {
 						listDifferences.Add(new Difference(DifferenceKind.Wrote,TABLE,"","","","",lineWritten.ToString(),"(not a line this read may write)"));
 						continue;
 					}
 					if(WasWritten(lineWritten,dateTime)) {
-						listDifferences.Add(new Difference(DifferenceKind.Wrote,TABLE,"","","","",lineWritten.ToString(),_isReread ? "(a reread writes no second one)" : _isLineEachTime ? "(a second one for the same showing)" : "(a second one within 30 minutes)"));
+						listDifferences.Add(new Difference(DifferenceKind.Wrote,TABLE,"","","","",lineWritten.ToString(),_isReread ? "(a reread writes no second one)" : _isLineEachTime ? "(a second one for the same showing)" : "(a second one within "+_timeSpanOnce.TotalMinutes+" minutes)"));
 					}
 					else if(!listLinesToFind.Contains(lineWritten)) {
 						listDifferences.Add(new Difference(DifferenceKind.Wrote,TABLE,"","","","",lineWritten.ToString(),"(the program's own way writes no such line)"));

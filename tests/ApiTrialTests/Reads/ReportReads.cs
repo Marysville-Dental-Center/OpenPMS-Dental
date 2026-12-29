@@ -38,9 +38,9 @@ namespace ApiTrialTests.Reads {
 				Operations=new[] { ApiOperations.ListProceduresReferred } };
 		}
 
-		///<summary>The menu writes a line for each report that it opens, and so does the service for each run (READS-REPORTS, "Built: the common part").</summary>
+		///<summary>The menu writes a line for each report that it opens, the service one within an hour.</summary>
 		private static ReadTrial Make(string name,Func<ReadData,IEnumerable<ReadCase>> cases) {
-			return new ReadTrial(name) { Covers=new[] { "ReportRuns.Run" },Rights=new[] { EnumPermType.Reports },Writes=new[] { EnumPermType.Reports },IsLineEachTime=true,IsLineEachRun=true,Cases=cases,
+			return new ReadTrial(name) { Covers=new[] { "ReportRuns.Run" },Rights=new[] { EnumPermType.Reports },Writes=new[] { EnumPermType.Reports },IsLineEachHour=true,Cases=cases,
 				Operations=new[] { ApiOperations.RunReport,ApiOperations.GetReportRun,ApiOperations.ListReportRunRows } };
 		}
 

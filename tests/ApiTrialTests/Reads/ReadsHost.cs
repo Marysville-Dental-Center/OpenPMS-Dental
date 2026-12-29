@@ -73,6 +73,8 @@ namespace ApiTrialTests.Reads {
 
 	public sealed class ReadsHost:IDisposable {
 		public const int COUNT_TOLD=25;
+		///<summary>A pair more may take as long as the first ones: together they stay under the limit of a call to this process (SideProcess).</summary>
+		private static readonly TimeSpan _timeSpanPairs=TimeSpan.FromSeconds(60);
 		private readonly RequestRecorder? _requestRecorder;
 		private readonly Uri? _uriBase;
 		private readonly DatabaseWatcher _databaseWatcher;
@@ -188,7 +190,7 @@ namespace ApiTrialTests.Reads {
 			}
 			if(!_dictWrites.TryGetValue(readTrial.Name,out ReadWrites? readWrites)) {
 				_dictWrites[readTrial.Name]=readWrites=new ReadWrites(readTrial.Writes.Select(x => ((int)x).ToString(CultureInfo.InvariantCulture)),readTrial.IsLineEachTime || _requestRecorder==null,
-					readTrial.IsReread && _requestRecorder!=null,readTrial.IsLineEachRun && _requestRecorder!=null);//the program's own way has a line each time, on both sides
+					readTrial.IsReread && _requestRecorder!=null,readTrial.IsLineEachHour && _requestRecorder!=null);//the program's own way has a line each time, on both sides
 			}
 			TakeChanges();//what finding the arguments wrote is none of the reading
 			//The API first: the line of an opening is then its own.
@@ -244,7 +246,6 @@ namespace ApiTrialTests.Reads {
 		private Outcome Read(Func<object?> read,bool isRouted,int times,bool isReread=false) {
 			Outcome outcome=new Outcome();
 			for(int i=0;i<times;i++) {
-				int countRequests=outcome.Requests.Count;
 				_requestRecorder?.Clear();
 				if(_requestRecorder!=null) {
 					_requestRecorder.IsRecording=true;
@@ -273,7 +274,6 @@ namespace ApiTrialTests.Reads {
 					_databaseWatcher.AddChanges(sideResult,_databaseWatcher.FindChanged());
 				}
 				ReadWritten readWritten=ReadWritten.From(sideResult);
-				readWritten.CountRuns=isRouted ? outcome.Requests.Skip(countRequests).Count(x => x.StartsWith("runReport 2",StringComparison.Ordinal)) : 0;
 				outcome.Written.Add((readWritten,DateTime.Now));
 			}
 			return outcome;
@@ -363,14 +363,20 @@ namespace ApiTrialTests.Reads {
 
 		#region Times
 		///<summary>pairs: with the first, which is left out. The order changes each time, and each measured call comes after one of the same way that is not measured: the lists that it needs are then in memory,
-		///and the database has the rows at hand, for both ways alike. ReadTrial.IsMeasuredCold: without that one, and with empty lists.</summary>
+		///and the database has the rows at hand, for both ways alike. ReadTrial.IsMeasuredCold: without that one, and with empty lists. A read that takes long, a report in its window, has fewer pairs.</summary>
 		public ReadTime Measure(ReadTrial readTrial,int index,int pairs) {
 			ReadCase readCase=GetCases(readTrial)[index];
 			ReadTime readTime=new ReadTime { Case=readCase.Name,Pairs=pairs-1 };
 			List<double> listDirect=new List<double>();
 			List<double> listRouted=new List<double>();
 			List<(string operationId,string requestId,string timing)[]> listServer=new List<(string,string,string)[]>();
+			long ticksStart=Stopwatch.GetTimestamp();
 			for(int i=0;i<pairs;i++) {
+				if(i>1 && Stopwatch.GetElapsedTime(ticksStart)>_timeSpanPairs) {
+					readTime.Pairs=i-1;
+					readTime.Case+=" ("+readTime.Pairs+(readTime.Pairs==1 ? " pair)" : " pairs)");
+					break;
+				}
 				foreach(bool isRouted in new[] { i%2==0,i%2!=0 }) {
 					Func<object?> read=isRouted ? GetRouted(readCase) : readCase.Direct;
 					Use(isRouted);

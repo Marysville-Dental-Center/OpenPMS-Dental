@@ -306,22 +306,20 @@ namespace ApiTrialTests {
 			Assert.AreEqual("patient",listDifferences[0].Table);
 		}
 
-		///<summary>A list that is filled as its window opens and once more with Refresh is two runs of the report: two lines of the same words, where the program writes one.</summary>
+		///<summary>The program writes one each time the window is opened, the service one within an hour, whatever was chosen and however often the list was filled.</summary>
 		[TestMethod]
-		public void AReport_HasOneLineForEachRun() {
-			LineWritten lineWritten=new LineWritten("66","1","0","Sample report run.");
-			string Judge(int countLines,int countRuns) {
-				ReadWritten direct=new ReadWritten();
-				direct.Lines.Add(lineWritten);
-				ReadWritten routed=new ReadWritten { CountRuns=countRuns };
-				routed.Lines.AddRange(Enumerable.Repeat(lineWritten,countLines));
-				return string.Join("\r\n",new ReadWrites(new[] { "66" },isLineEachTime:true,isLineEachRun:true).Judge(direct,new[] { (routed,_dateTime) }));
-			}
+		public void AReport_HasOneLineWithinAnHour() {
+			ReadWrites readWrites=new ReadWrites(new[] { "66" },isLineEachHour:true);
+			Assert.IsFalse(readWrites.IsAskedAgain);
+			string Judge(double minutes,int countLines) => string.Join("\r\n",readWrites.Judge(MakeWritten(_lineWritten),
+				new[] { (MakeWritten(Enumerable.Repeat(_lineWritten,countLines).ToArray()),_dateTime.AddMinutes(minutes)) }));
+			StringAssert.Contains(Judge(0,0),"(the API writes no such line)");
 			Assert.AreEqual("",Judge(1,1));
-			Assert.AreEqual("",Judge(2,2));
-			StringAssert.Contains(Judge(1,2),"(for 2 runs)");
-			StringAssert.Contains(Judge(2,1),"(for 1 runs)");
-			StringAssert.Contains(Judge(0,1),"(the API writes no such line)");
+			Assert.AreEqual("",Judge(59,0));
+			StringAssert.Contains(Judge(60,1),"(a second one within 60 minutes)");
+			StringAssert.Contains(Judge(121,0),"(the API writes no such line)");
+			Assert.AreEqual("",Judge(122,1));
+			StringAssert.Contains(Judge(200,2),"(a second one within 60 minutes)");
 		}
 
 		[TestMethod]

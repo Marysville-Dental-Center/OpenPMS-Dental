@@ -94,9 +94,9 @@ namespace ApiTrialTests.Reads {
 		public EnumPermType[] Writes { get; set; }=Array.Empty<EnumPermType>();
 		///<summary>Each asking writes its line, also the same one again within the 30 minutes: a masked number that somebody asks to see.</summary>
 		public bool IsLineEachTime { get; set; }
-		///<summary>The service writes a line for each run of a report, the program one when the window opens (READS-REPORTS, "Built: the common part"). So with a list that is filled as it opens and once more with
-		///Refresh there are two of the same words. With IsLineEachTime.</summary>
-		public bool IsLineEachRun { get; set; }
+		///<summary>A report: the program writes a line each time its window is opened from the menu, the service one for all runs of the same user within an hour, whatever is chosen (the specification's runReport,
+		///"The audit trail").</summary>
+		public bool IsLineEachHour { get; set; }
 
 		///<summary>The program does not read it through the API yet (TimeReads): both ways are measured and have to answer, and nothing is compared.</summary>
 		public bool IsOnlyTimed { get; set; }

@@ -33,6 +33,8 @@ namespace ApiTrialTests.Reads {
 		private readonly object _lock=new object();
 		private long _userNum;
 		private bool _areListsFilled;
+		///<summary>Who has the line of the report that is answered here. Not asked of the database: another test may have used it a minute ago, and its lines are none of this one's.</summary>
+		private readonly HashSet<long> _hashSetUserNumsWithLine=new HashSet<long>();
 		public EventsStandIn Events { get; }=new EventsStandIn(MARK);
 		///<summary>Changes the finished answer of getReferenceData.</summary>
 		public Action<JsonArray>? ActionOnLists { get; set; }
@@ -198,13 +200,15 @@ namespace ApiTrialTests.Reads {
 					["IsPlanGone"]=x["PlanThere"]==DBNull.Value,["IsPlanHidden"]=ToLong(x["PlanHidden"])!=0 })) };
 		}
 
-		///<summary>The one report that is answered here: the others' answers are those of tests/BPROCTests (ReportsByApi*DbTests). The line of the Audit Trail first, as the service writes one for each run.</summary>
+		///<summary>The one report that is answered here: the others' answers are those of tests/BPROCTests (ReportsByApi*DbTests). The line of the Audit Trail first, one within an hour.</summary>
 		private JsonObject RunAdjustments(MySqlConnection mySqlConnection,RecordedRequest recordedRequest,string path) {
 			if(path!="/reports/Adjustments/Run") {
 				throw new NotSupportedException(path);
 			}
-			using MySqlCommand mySqlCommand=new MySqlCommand("INSERT INTO securitylog (PermType,UserNum,LogDateTime,LogText) VALUES ("+(int)EnumPermType.Reports+","+_userNum+",NOW(),'Adjustments report run.')",mySqlConnection);
-			mySqlCommand.ExecuteNonQuery();
+			if(_hashSetUserNumsWithLine.Add(_userNum)) {
+				using MySqlCommand mySqlCommand=new MySqlCommand("INSERT INTO securitylog (PermType,UserNum,LogDateTime,LogText) VALUES ("+(int)EnumPermType.Reports+","+_userNum+",NOW(),'Adjustments report run.')",mySqlConnection);
+				mySqlCommand.ExecuteNonQuery();
+			}
 			ReportRunRequest reportRunRequest=JsonSerializer.Deserialize<ReportRunRequest>(recordedRequest.Body,ApiJson.Options)!;
 			List<long>? listAdjTypes=reportRunRequest.Options is JsonElement jsonElement && jsonElement.TryGetProperty("AdjTypes",out JsonElement jsonElementTypes) ? jsonElementTypes.Deserialize<List<long>>() : null;
 			string where="";
