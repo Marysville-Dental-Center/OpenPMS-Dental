@@ -3,11 +3,13 @@
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Globalization;
 using System.Runtime.Serialization;
 using System.Threading;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Clinical;
 
 namespace BPERIOTests {
 	[TestClass]
@@ -123,6 +125,15 @@ namespace BPERIOTests {
 			procedure.ProcStatus=procStat;
 			procedure.HideGraphics=hideGraphics;
 			return procedure;
+		}
+
+		///<summary>What the graphical chart draws.</summary>
+		[TestMethod]
+		public void PerioTeeth_AreTheImplantsAndCrownsThatAreThere() {
+			PerioTeeth perioTeeth=PerioTeeth.FromProcedures(new List<Procedure> { MakeProc("5",CODE_NUM_IMPLANT,ProcStat.C),MakeProc("6",CODE_NUM_IMPLANT,ProcStat.EO,hideGraphics:true),
+				MakeProc("7",CODE_NUM_IMPLANT,ProcStat.TP),MakeProc("5",CODE_NUM_CROWN,ProcStat.EC) },GetProcCode);
+			CollectionAssert.AreEqual(new[] { 5 },perioTeeth.TeethWithImplant.ToArray(),"Not one that was removed, nor one that is only planned.");
+			CollectionAssert.AreEqual(new[] { 5 },perioTeeth.TeethWithCrown.ToArray());
 		}
 
 		[TestMethod]

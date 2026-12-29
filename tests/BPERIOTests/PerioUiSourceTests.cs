@@ -149,7 +149,7 @@ namespace BPERIOTests {
 		[TestMethod]
 		public void GraphicalPerio_RemovedImplantIsNotDrawn() {
 			string code=TestDb.ReadRepoFile("OpenPmsDental","Forms","FormPerioGraphical.cs");
-			StringAssert.Contains(code,"procedureCode.PaintType==ToothPaintingType.Implant && !listProceduresForTooth[p].HideGraphics");
+			StringAssert.Contains(code,"PerioTeeth perioTeeth=TeethDrawn??PerioTeeth.FromProcedures(","PerioRulesTests tests the rule.");
 		}
 
 		[TestMethod]

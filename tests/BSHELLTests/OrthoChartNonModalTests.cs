@@ -85,7 +85,7 @@ namespace BSHELLTests {
 		public void Modules_OpenItNonModal() {
 			string chart=TestPaths.ReadRepoFile("OpenPmsDental","Main Modules","ControlChart.cs");
 			Assert.IsFalse(chart.Contains("new FormOrthoChart("),"Every Chart module opening goes through ShowNonModal.");
-			Assert.AreEqual(3,TestPaths.Count(chart,"FormOrthoChart.ShowNonModal(FindForm(),Pd.Patient,"),"Toolbar, tab menu and ortho grid.");
+			Assert.AreEqual(3,TestPaths.Count(chart,"FormOrthoChart.ShowNonModal(FindForm(),GetPatientWhole(),"),"Toolbar, tab menu and ortho grid.");
 			string saved=TestPaths.GetMethodBody(chart,"private void OrthoChartSaved(long patNum)");
 			StringAssert.Contains(saved,"Visible && !IsPatientNull() && Pd.PatNum==patNum","Refreshes only when the Chart shows that patient.");
 			string appt=TestPaths.ReadRepoFile("OpenPmsDental","Main Modules","ControlAppt.cs");

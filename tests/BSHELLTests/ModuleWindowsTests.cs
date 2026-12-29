@@ -208,6 +208,9 @@ namespace BSHELLTests {
 			foreach(string file in new[] { "ControlFamily.cs","ControlAccount.cs","ControlTreat.cs","ControlChart.cs","ControlAppt.cs" }) {
 				string source=TestPaths.ReadRepoFile("OpenPmsDental","Main Modules",file);
 				StringAssert.Contains(source,"public event EventHandler<long> ModuleRefreshed;",file);
+				if(file=="ControlChart.cs") {//both ways to read end in ChartAfterDraw
+					source=TestPaths.ReadRepoFile("OpenPmsDental","Main Modules","ControlChart.Reads.cs");
+				}
 				StringAssert.Contains(source,"ModuleRefreshed?.Invoke(this,",file);
 			}
 		}

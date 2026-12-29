@@ -60,14 +60,14 @@ namespace ToothChartImageTests {
 		[TestMethod]
 		public void TheWindow_StillPassesOnlyImplantsThatAreNotRemoved_AndOpensThroughTheRelay() {
 			//Open Dental 24.4: an implant whose procedure's graphics are hidden was removed, so the window passes no implant for it, and the WPF chart draws
-			//exactly the implants it is given (B-PERIO; PerioUiSourceTests pins the same line).
+			//exactly the implants it is given (B-PERIO; PerioUiSourceTests tests the rule, PerioTeeth.FromProcedures).
 			string code=SourceText.ReadCode(FORM_PERIO_GRAPHICAL);
 			string method=SourceText.GetMethod(code,"private void LayoutTeeth(");
 			SourceText.AssertInOrder(method,"LayoutTeeth",
 				"ToothChartRelay.ApplyGraphicalPerioMode(toothChartWrapper);",
 				"_toothChartRelay.SetPerioColors(",
 				"_toothChartRelay.IsPerioMode=true;",
-				"procedureCode.PaintType==ToothPaintingType.Implant && !listProceduresForTooth[p].HideGraphics",
+				"PerioTeeth perioTeeth=TeethDrawn??PerioTeeth.FromProcedures(Procedures.Refresh(_patient.PatNum),",
 				"_toothChartRelay.SetImplant(t.ToString(),Color.Gainsboro);");
 		}
 	}
