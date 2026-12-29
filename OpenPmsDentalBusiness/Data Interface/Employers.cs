@@ -156,7 +156,7 @@ namespace OpenPmsDentalBusiness{
 			if(RecordUseReads.IsAskedByDelete(Api.ApiArea.Patients)) {//READS-SETUP: deleteEmployer refuses, with the names
 				return "";
 			}
-			string command="SELECT CONCAT(CONCAT(LName,', '),FName) FROM patient" 
+			string command="SELECT "+DbHelper.NameLF("patient")+" FROM patient" 
 				+" WHERE EmployerNum = '"+POut.Long(employer.EmployerNum)+"'";
 			DataTable table=Db.GetTable(command);
 			string retStr="";
@@ -177,7 +177,7 @@ namespace OpenPmsDentalBusiness{
 			if(RecordUseReads.IsAskedByDelete(Api.ApiArea.Patients)) {//READS-SETUP: deleteEmployer refuses, with the names
 				return "";
 			}
-			string command="SELECT carrier.CarrierName,CONCAT(CONCAT(patient.LName,', '),patient.FName) "
+			string command="SELECT carrier.CarrierName,"+DbHelper.NameLF("patient")+" "
 				+"FROM insplan "
 				+"LEFT JOIN inssub ON insplan.PlanNum=inssub.PlanNum "
 				+"LEFT JOIN patient ON inssub.Subscriber=patient.PatNum "

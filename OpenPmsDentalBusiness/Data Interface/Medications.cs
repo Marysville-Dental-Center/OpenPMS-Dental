@@ -382,7 +382,7 @@ namespace OpenPmsDentalBusiness{
 				return Meth.GetObject<List<string>>(MethodBase.GetCurrentMethod(),medicationNum);
 			}
 			string command =
-				"SELECT CONCAT(CONCAT(CONCAT(CONCAT(LName,', '),FName),' '),Preferred) FROM medicationpat,patient "
+				"SELECT CONCAT("+DbHelper.NameLF("patient")+",' ',"+DbHelper.NamePart("patient","Preferred")+") FROM medicationpat,patient "
 				+"WHERE medicationpat.PatNum=patient.PatNum "
 				+"AND medicationpat.MedicationNum="+POut.Long(medicationNum)+" "
 				+"GROUP BY patient.PatNum "

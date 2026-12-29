@@ -1121,7 +1121,7 @@ namespace OpenPmsDentalBusiness {
 			if(DataConnection.DBtype==DatabaseType.Oracle) {
 				return Lans.g("FormDatabaseMaintenance","Currently not Oracle compatible.  Please call support.");
 			}
-			string command="SELECT DISTINCT appointment.PatNum, "+DbHelper.Concat("LName","\", \"","FName")+" AS PatName, AptDateTime "
+			string command="SELECT DISTINCT appointment.PatNum, "+DbHelper.NameLF("patient")+" AS PatName, AptDateTime "
 				+"FROM appointment "
 				+"INNER JOIN patient ON patient.PatNum=appointment.PatNum "
 				+"INNER JOIN procedurelog ON procedurelog.AptNum=appointment.AptNum "
@@ -1440,7 +1440,7 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
 			}
-			string command="SELECT DISTINCT appointment.PatNum, "+DbHelper.Concat("LName","\', \'","FName")+" AS PatName, appointment.AptDateTime "
+			string command="SELECT DISTINCT appointment.PatNum, "+DbHelper.NameLF("patient")+" AS PatName, appointment.AptDateTime "
 				+"FROM appointment "
 				+"INNER JOIN patient ON patient.PatNum=appointment.PatNum "
 				+"INNER JOIN procedurelog ON procedurelog.AptNum=appointment.AptNum "
@@ -3899,7 +3899,7 @@ namespace OpenPmsDentalBusiness {
 				return Lans.g("FormDatabaseMaintenance","Skipped. Local computer region must be set to Canada to run.");
 			}
 			StringBuilder stringBuilderLog=new StringBuilder();
-			string command=@"SELECT CONCAT(patient.LName,', ',patient.FName) as PatName,claimproc.CodeSent,claim.DateSent,claim.ClaimType 
+			string command=@"SELECT "+DbHelper.NameLF("patient")+@" as PatName,claimproc.CodeSent,claim.DateSent,claim.ClaimType 
 				FROM claimproc 
 				INNER JOIN patient ON patient.PatNum=claimproc.PatNum
 				INNER JOIN claim ON claim.ClaimNum=claimproc.ClaimNum

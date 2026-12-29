@@ -37,13 +37,13 @@ namespace OpenPmsDentalBusiness {
 				}
 					//other:
 				else if(letter.Fields[i]=="TPResponsPartyNameFL") {
-					command+=DbHelper.Concat("MAX(patResp.FName)","' '","MAX(patResp.LName)")+" TPResponsPartyNameFL";
+					command+=GetNameFL("patResp")+" TPResponsPartyNameFL";
 				} 
 				else if(letter.Fields[i]=="TPResponsPartyAddress") {
 					command+="MAX(patResp.Address) TPResponsPartyAddress";
 				} 
 				else if(letter.Fields[i]=="TPResponsPartyCityStZip") {
-					command+=DbHelper.Concat("MAX(patResp.City)","', '","MAX(patResp.State)","' '","MAX(patResp.Zip)")+" TPResponsPartyCityStZip";
+					command+=GetCityStZip("patResp","PatNum")+" TPResponsPartyCityStZip";
 				} 
 				else if(letter.Fields[i]=="SiteDescription") {
 					command+="MAX(site.Description) SiteDescription";
@@ -64,10 +64,10 @@ namespace OpenPmsDentalBusiness {
 					command+="MAX(carrier.Address2) CarrierAddress2";
 				}
 				else if(letter.Fields[i]=="CarrierCityStZip") {
-					command+=DbHelper.Concat("MAX(carrier.City)","', '","MAX(carrier.State)","' '","MAX(carrier.Zip)")+" CarrierCityStZip";
+					command+=GetCityStZip("carrier","CarrierNum")+" CarrierCityStZip";
 				} 
 				else if(letter.Fields[i]=="SubscriberNameFL") {
-					command+=DbHelper.Concat("MAX(patSubsc.FName)","' '","MAX(patSubsc.LName)")+" SubscriberNameFL";
+					command+=GetNameFL("patSubsc")+" SubscriberNameFL";
 				} 
 				else if(letter.Fields[i]=="SubscriberID") {
 					command+="MAX(inssub.SubscriberID) SubscriberID";
@@ -79,7 +79,7 @@ namespace OpenPmsDentalBusiness {
 					command+="MAX(patient.Birthdate) BirthdateForAge";
 				}
 				else if(letter.Fields[i]=="Guarantor") {
-					command+=DbHelper.Concat("MAX(patGuar.FName)","' '","MAX(patGuar.LName)")+" Guarantor";
+					command+=GetNameFL("patGuar")+" Guarantor";
 				}
 				else if(letter.Fields[i]=="GradeSchool"){
 					command+="MAX(site.Description) GradeSchool";
@@ -120,6 +120,26 @@ namespace OpenPmsDentalBusiness {
 				+"WHERE patient.PatNum="+POut.Long(PatCur.PatNum)
 				+" GROUP BY patient.PatNum";
 			return Db.GetTable(command);
+		}
+
+		///<summary>"FName LName" of the patient that the query calls so.</summary>
+		private static string GetNameFL(string table) {
+			return GetTogether(table,"PatNum",GetPart(table,"FName"),"' '",GetPart(table,"LName"));
+		}
+
+		///<summary>"City, State Zip" of the patient or carrier that the query calls so.</summary>
+		private static string GetCityStZip(string table,string columnKey) {
+			return GetTogether(table,columnKey,GetPart(table,"City"),"', '",GetPart(table,"State"),"' '",GetPart(table,"Zip"));
+		}
+
+		///<summary>A column that was never filled in counts as empty (DbHelper.NameLFM): with NULL in one of them CONCAT gives nothing at all. MAX, because the query is grouped.</summary>
+		private static string GetPart(string table,string column) {
+			return "COALESCE(MAX("+table+"."+column+"),'')";
+		}
+
+		///<summary>NULL when the join found no row.</summary>
+		private static string GetTogether(string table,string columnKey,params string[] arrayParts) {
+			return "(CASE WHEN MAX("+table+"."+columnKey+") IS NULL THEN NULL ELSE "+DbHelper.Concat(arrayParts)+" END)";
 		}
 
 		///<summary>The name a letter merge field has in the data file header and so in the template's merge fields: referral fields such as

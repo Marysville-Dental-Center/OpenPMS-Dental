@@ -1135,7 +1135,7 @@ namespace OpenPmsDentalBusiness {
 			}
 			const string lanThis="FormRecallList";
 			string command=@"
-				SELECT "+DbHelper.Concat("patient.LName","', '","patient.FName")+@" PatientName,patient.PatNum,recallreminder.DateSent,
+				SELECT "+DbHelper.NameLF("patient")+@" PatientName,patient.PatNum,recallreminder.DateSent,
 				recallreminder.CommMode,patient.BirthDate,COALESCE(recalltype.Description,'') RecallType,COALESCE(definition.ItemName,'') RecallStatus,
 				recall.DateDue,(CASE WHEN recallreminder.ClinicNum=-1 THEN patient.ClinicNum ELSE recallreminder.ClinicNum END) ClinicNum,recall.RecallNum,
 				COALESCE(recallreminder.CommSource,'') CommSource

@@ -24,7 +24,7 @@ namespace OpenPmsDentalBusiness{
 				return Meth.GetTable(MethodBase.GetCurrentMethod(),listClinicNums,dateFrom,dateTo);
 			}
 			#region XWeb query
-			string command ="SELECT "+DbHelper.Concat("patient.LName","', '","patient.FName")+" Patient,xwebresponse.DateTUpdate,xwebresponse.TransactionID,"
+			string command ="SELECT "+DbHelper.NameLF("patient")+" Patient,xwebresponse.DateTUpdate,xwebresponse.TransactionID,"
 				+"xwebresponse.MaskedAcctNum,DATE_FORMAT(xwebresponse.AccountExpirationDate,'%m/%y') ExpDate,xwebresponse.Amount,xwebresponse.PaymentNum,xwebresponse.TransactionStatus,"
 				+"(CASE WHEN payment.PayNum IS NULL THEN 0 ELSE 1 END) doesPaymentExist,COALESCE(clinic.Abbr,'Unassigned') Clinic,xwebresponse.PatNum, "
 				+"xwebresponse.XWebResponseNum AS 'ResponseNum',xwebresponse.Alias,1 AS 'isXWeb' "
@@ -53,7 +53,7 @@ namespace OpenPmsDentalBusiness{
 			#endregion
 			command+="UNION ALL ";
 			#region PayConnect
-			command+="SELECT "+DbHelper.Concat("patient.LName","', '","patient.FName")+" Patient,payconnectresponseweb.DateTimeCompleted,payconnectresponseweb.RefNumber,"
+			command+="SELECT "+DbHelper.NameLF("patient")+" Patient,payconnectresponseweb.DateTimeCompleted,payconnectresponseweb.RefNumber,"
 				+ "(CASE WHEN creditcard.CCNumberMasked IS NULL THEN 'CC Not Saved' ELSE creditcard.CCNumberMasked END),"
 				+ "(CASE WHEN creditcard.CCExpiration IS NULL THEN '' ELSE DATE_FORMAT(creditcard.CCExpiration,'%m/%y') END),"
 				+ "payconnectresponseweb.Amount,payconnectresponseweb.PayNum,payconnectresponseweb.TransType,(CASE WHEN payment.PayNum IS NULL THEN 0 ELSE 1 END) doesPaymentExist,"

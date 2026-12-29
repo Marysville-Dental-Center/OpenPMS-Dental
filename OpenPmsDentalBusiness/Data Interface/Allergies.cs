@@ -140,7 +140,7 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<string[]>(MethodBase.GetCurrentMethod(),allergyDefNum);
 			}
-			string command="SELECT CONCAT(CONCAT(CONCAT(CONCAT(LName,', '),FName),' '),Preferred) FROM allergy,patient "
+			string command="SELECT CONCAT("+DbHelper.NameLF("patient")+",' ',"+DbHelper.NamePart("patient","Preferred")+") FROM allergy,patient "
 				+"WHERE allergy.PatNum=patient.PatNum "
 				+"AND allergy.AllergyDefNum="+POut.Long(allergyDefNum)+" "
 				+"GROUP BY patient.PatNum "

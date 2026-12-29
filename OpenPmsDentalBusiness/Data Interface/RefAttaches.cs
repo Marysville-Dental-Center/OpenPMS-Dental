@@ -93,7 +93,7 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<string>>(MethodBase.GetCurrentMethod(),refNum,refType);
 			}
-			string command="SELECT CONCAT(CONCAT(patient.LName,', '),patient.FName) "
+			string command="SELECT "+DbHelper.NameLF("patient")+" "
 				+"FROM patient,refattach,referral " 
 				+"WHERE patient.PatNum=refattach.PatNum "
 				+"AND refattach.ReferralNum=referral.ReferralNum "

@@ -1047,6 +1047,8 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - **Names in reports:** a patient whose middle initial or first name was never filled in, as in some old records, has their name in every report. It was blank in Adjustments, Aging of A/R, Insurance Aging,
   Appointments, Claims Not Sent, Payments, Production and Income of a day, Procedures, Write-offs and others; the same holds for a provider or a referral source without a first name.
   Insurance Aging stopped with an error when one of its patients had no middle initial filled in.
+- **Names in lists:** the same holds for the lists that are not reports (claims and their history, card transactions, recurring charges, recent recalls, a super family's invoice, who has a medication, an
+  allergy, an employer, a carrier, a plan or a referral), for the breakdowns of Database Maintenance and for the names and city lines in letters.
 - **Laser Labels:** the patients whose middle initial was never filled in have their labels. They were left out.
 - **Payment Plans** report: a guarantor without a middle initial or a preferred name had those of the patient in their name.
 - **Eligibility File and Encounter File** (Arizona Primary Care): the address of a patient whose second line was never filled in, as in some old records, is written. It was empty.

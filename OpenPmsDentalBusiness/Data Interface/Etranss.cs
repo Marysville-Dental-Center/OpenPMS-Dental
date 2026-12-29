@@ -20,7 +20,7 @@ namespace OpenPmsDentalBusiness{
 				return Meth.GetTable(MethodBase.GetCurrentMethod(),dateFrom,dateTo,listEtransType);
 			}
 			string command="SELECT (CASE WHEN etrans.PatNum=0 THEN etrans.PatientNameRaw "
-				+"ELSE CONCAT(CONCAT(patient.LName,', '),patient.FName) END) AS PatName,"
+				+"ELSE "+DbHelper.NameLF("patient")+" END) AS PatName,"
 				+"(CASE WHEN etrans.carrierNum=0 THEN etrans.CarrierNameRaw ELSE carrier.CarrierName END) AS CarrierName,"
 				+"clearinghouse.Description AS Clearinghouse,DateTimeTrans,etrans.OfficeSequenceNumber,"
 				+"etrans.CarrierTransCounter,Etype,etrans.ClaimNum,etrans.EtransNum,etrans.AckCode,etrans.Note,etrans.EtransMessageTextNum,etrans.TranSetId835,"
