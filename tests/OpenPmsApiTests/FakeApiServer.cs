@@ -340,7 +340,7 @@ namespace OpenPmsApi.Tests {
 				string fault=ex.ToString();
 				httpContext.Response.Clear();
 				httpContext.Response.StatusCode=ex is BadHttpRequestException badHttpRequestException ? badHttpRequestException.StatusCode : 500;
-				httpContext.Response.Headers[HEADER_FAULT]=new string(fault.Substring(0,Math.Min(fault.Length,1500)).Select(x => x<' ' || x>'~' ? ' ' : x).ToArray());
+				httpContext.Response.Headers[HEADER_FAULT]=new string(fault.Substring(0,Math.Min(fault.Length,6000)).Select(x => x<' ' || x>'~' ? ' ' : x).ToArray());
 			}
 		}
 
