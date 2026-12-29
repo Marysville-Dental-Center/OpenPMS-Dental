@@ -113,7 +113,7 @@ namespace OpenPmsDentalBusiness {
 					Tuple<double,double> tupleFamInfo=dictFamInfo.TryGetValue(insSubNum,out tupleFamInfo)?tupleFamInfo:Tuple.Create(0d,0d);
 					double famAmtPending=tupleFamInfo.Item1;
 					double famAmtUsed=tupleFamInfo.Item2;
-					Tuple<double,double> tupleAnnualMax=dictAnnualMax.TryGetValue(patPlanNum,out tupleAnnualMax)?tupleAnnualMax:Tuple.Create(0d,0d);
+					Tuple<double,double> tupleAnnualMax=dictAnnualMax.TryGetValue(patPlanNum,out tupleAnnualMax)?tupleAnnualMax:Tuple.Create(-1d,-1d);
 					double patAnnualMax=tupleAnnualMax.Item1;
 					double famAnnualMax=tupleAnnualMax.Item2;
 					if(aboveAmount>0) {
@@ -158,14 +158,14 @@ namespace OpenPmsDentalBusiness {
 					row["City"]=rawRow["City"].ToString();
 					row["State"]=rawRow["State"].ToString();
 					row["Zip"]=rawRow["Zip"].ToString();
-					row["annualMaxInd"]=patAnnualMax.ToStringNetFx("N");
-					row["annualMaxFam"]=famAnnualMax.ToStringNetFx("N");
+					row["annualMaxInd"]=patAnnualMax==-1 ? "" : patAnnualMax.ToStringNetFx("N");//-1: no such maximum is entered, so nothing can remain of it either
+					row["annualMaxFam"]=famAnnualMax==-1 ? "" : famAnnualMax.ToStringNetFx("N");
 					row["amountUsedInd"]=patAmtUsed.ToStringNetFx("N");
 					row["amountUsedFam"]=famAmtUsed.ToStringNetFx("N");
 					row["amountPendingInd"]=patAmtPending.ToStringNetFx("N");
 					row["amountPendingFam"]=famAmtPending.ToStringNetFx("N");
-					row["amountRemainingInd"]=(patAnnualMax-patAmtUsed-patAmtPending).ToStringNetFx("N");
-					row["amountRemainingFam"]=(famAnnualMax-famAmtUsed-famAmtPending).ToStringNetFx("N");
+					row["amountRemainingInd"]=patAnnualMax==-1 ? "" : (patAnnualMax-patAmtUsed-patAmtPending).ToStringNetFx("N");
+					row["amountRemainingFam"]=famAnnualMax==-1 ? "" : (famAnnualMax-famAmtUsed-famAmtPending).ToStringNetFx("N");
 					row["treatmentPlan"]=amtPlanned.ToStringNetFx("N");
 					row["carrierName"]=rawRow["carrierName"].ToString();
 					if(PrefC.HasClinicsEnabled) {

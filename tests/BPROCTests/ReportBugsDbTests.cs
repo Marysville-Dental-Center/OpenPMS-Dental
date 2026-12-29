@@ -552,6 +552,29 @@ namespace BPROCTests {
 			}
 		}
 
+		[TestMethod]
+		[DataRow(true,false,"1000.00/800.00 /")]
+		[DataRow(false,true,"/ 2000.00/1800.00")]
+		[DataRow(true,true,"1000.00/800.00 2000.00/1800.00")]
+		[DataRow(false,false,"/ /")]
+		public void TreatmentFinder_AMaximumThatIsNotEntered_IsEmpty(bool hasIndividual,bool hasFamily,string expected) {
+			InsPlan insPlan=InsPlanT.CreateInsPlan(CarrierT.CreateCarrier(Unique("Carrier ")).CarrierNum);
+			if(hasIndividual) {
+				BenefitT.CreateAnnualMax(insPlan.PlanNum,1000);
+			}
+			if(hasFamily) {
+				BenefitT.CreateAnnualMaxFamily(insPlan.PlanNum,2000);
+			}
+			Patient patient=PatientT.CreatePatient();
+			InsSub insSub=InsSubT.CreateInsSub(patient.PatNum,insPlan.PlanNum);
+			PatPlanT.CreatePatPlan(1,patient.PatNum,insSub.InsSubNum);
+			ProcedureT.CreateProcedure(patient,"Z7411",ProcStat.TP,"",100,baseUnits:1);
+			ClaimProcT.CreateClaimProc(patient.PatNum,0,insPlan.PlanNum,insSub.InsSubNum,cps:ClaimProcStatus.Received,insPayAmt:200);
+			DataRow row=RpTreatmentFinder.GetTreatmentFinderList(true,true,0,DateTime.MinValue,DateTime.MinValue,0,new List<long> { 0 },new List<long> { 0 },"","",new List<long>(),true,false)
+				.Select("PatNum='"+patient.PatNum+"'").Single();
+			Assert.AreEqual(expected,(row["annualMaxInd"]+"/"+row["amountRemainingInd"]+" "+row["annualMaxFam"]+"/"+row["amountRemainingFam"]).Replace(",",""));
+		}
+
 		///<summary>The maximum of the plan may stand without a category or on the one that is General. A limit for a code, for a category or for life is one of its own.</summary>
 		[TestMethod]
 		public void TreatmentFinder_MaximumUsedAndPending_AreThoseOfTheTreatmentPlan() {
