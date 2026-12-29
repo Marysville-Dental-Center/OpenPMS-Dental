@@ -9,6 +9,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace ApiTrialTests {
 	[TestClass]
+	[DoNotParallelize]
 	public class ReadsRoutedTests {
 		///<summary>"all", or words in the names of the reads, separated by ";;": such a run never counts as a pass.</summary>
 		public const string VARIABLE_READS="OPMS_API_TRIAL_READS";

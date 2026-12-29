@@ -3,6 +3,7 @@
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -19,7 +20,10 @@ namespace ApiTrialTests {
 	[TestClass]
 	public class ReadsTests {
 		private const string DAY="Schedule, the day as the module shows it";
+		///<summary>So many databases with the same rows, for so many tests at the same time (AssemblySetup), or for a long comparison that uses all of them (ReadRun.Beside).</summary>
+		private const int COUNT_DATABASES=AssemblySetup.WORKERS;
 		private static ScratchPair? _scratchPair;
+		private static readonly BlockingCollection<TrialDatabaseAddress> _blockingCollectionFree=new BlockingCollection<TrialDatabaseAddress>();
 		public TestContext TestContext { get; set; }=null!;
 
 		[ClassInitialize]
@@ -28,10 +32,13 @@ namespace ApiTrialTests {
 				return;
 			}
 			ApiTestKit.MakeCertificates();
-			_scratchPair=new ScratchPair();
-			using MySqlConnection mySqlConnection=_scratchPair.AddressB.Open();
-			using MySqlCommand mySqlCommand=new MySqlCommand(SQL_START,mySqlConnection);
-			mySqlCommand.ExecuteNonQuery();
+			_scratchPair=new ScratchPair(COUNT_DATABASES-2);
+			foreach(TrialDatabaseAddress trialDatabaseAddress in _scratchPair.Addresses) {
+				using MySqlConnection mySqlConnection=trialDatabaseAddress.Open();
+				using MySqlCommand mySqlCommand=new MySqlCommand(SQL_START,mySqlConnection);
+				mySqlCommand.ExecuteNonQuery();
+				_blockingCollectionFree.Add(trialDatabaseAddress);
+			}
 		}
 
 		[ClassCleanup]
@@ -41,12 +48,21 @@ namespace ApiTrialTests {
 			ApiTestKit.AssemblyCleanup();
 		}
 
-		private static TrialDatabaseAddress Address {
-			get {
+		///<summary>A test's own databases, until it is done with them: what one test writes would be found by another in the same one.</summary>
+		private sealed class Databases:IDisposable {
+			public List<TrialDatabaseAddress> Addresses { get; }=new List<TrialDatabaseAddress>();
+
+			public Databases(int count=1) {
 				if(_scratchPair==null) {
 					Assert.Inconclusive(ScratchPair.GetSkipReason()??"The scratch databases were not made.");
 				}
-				return _scratchPair!.AddressB;
+				for(int i=0;i<count;i++) {//more than one only for a test that runs alone: two such would wait for each other's
+					Addresses.Add(_blockingCollectionFree.Take());
+				}
+			}
+
+			public void Dispose() {
+				Addresses.ForEach(_blockingCollectionFree.Add);
 			}
 		}
 
@@ -109,8 +125,13 @@ INSERT INTO userodapptview (UserNum,ClinicNum,ApptViewNum) VALUES (6000001,0,2),
 		///<summary>What only the service answers differently, or only the rows of its kit: with the stand-in and its data it does not happen.</summary>
 		internal static string FolderAllowedService => Path.Combine(FolderAllowed,"Service");
 
-		private ReadRun Run(bool isRouted,string words="",string user="",bool isMeasured=false,string pathKnown="") {
-			ReadRun readRun=new ReadRun(Address,isRouted,isRouted ? FolderAllowed : "",pathKnown) { Words=words,UserAsked=user,IsMeasured=isMeasured,Pairs=3 };
+		private ReadRun Run(ReadsStandIn readsStandIn,string words="",string user="",string pathKnown="") {
+			return Run(new[] { (readsStandIn.Address,readsStandIn.PathSettings) },isRouted:true,words,user,pathKnown:pathKnown);
+		}
+
+		private ReadRun Run(IReadOnlyList<(TrialDatabaseAddress address,string pathSettings)> listDatabases,bool isRouted,string words="",string user="",bool isMeasured=false,string pathKnown="") {
+			ReadRun readRun=new ReadRun(listDatabases[0].address,isRouted,isRouted ? FolderAllowed : "",pathKnown,listDatabases[0].pathSettings) { Words=words,UserAsked=user,IsMeasured=isMeasured,Pairs=3,
+				Beside=listDatabases.Skip(1).ToList() };
 			try {
 				readRun.Run();
 			}
@@ -122,15 +143,28 @@ INSERT INTO userodapptview (UserNum,ClinicNum,ApptViewNum) VALUES (6000001,0,2),
 		}
 
 		[TestMethod]
+		[DoNotParallelize]//it uses all databases
 		public void DirectAgainstDirect_EveryReadAndUser_NoDifference() {
-			ReadRun readRun=Run(isRouted:false);
+			using Databases databases=new Databases(COUNT_DATABASES);
+			ReadRun readRun=Run(databases.Addresses.Select(x => (x,"")).ToList(),isRouted:false);
 			Assert.IsTrue(readRun.IsGood,readRun.ToString());
 		}
 
 		///<summary>One answer for the whole day, one call for the lists, and each user as the specification has it. The report is that of a run against the service.</summary>
 		[TestMethod]
+		[DoNotParallelize]//it uses all databases
 		public void ThroughTheStandIn_EveryReadAndUser_NoDifference_AndTimes() {
-			using ReadsStandIn readsStandIn=new ReadsStandIn(Address);
+			using Databases databases=new Databases(COUNT_DATABASES);
+			List<ReadsStandIn> listReadsStandIns=databases.Addresses.Select(x => new ReadsStandIn(x)).ToList();
+			try {
+				CompareThrough(listReadsStandIns);
+			}
+			finally {
+				listReadsStandIns.ForEach(x => x.Dispose());
+			}
+		}
+
+		private void CompareThrough(List<ReadsStandIn> listReadsStandIns) {
 			//The answers for these are tried by OpenPmsApiTests (FamilyModuleTests, PatientSearchTests, AuditTrailTests, TaskViewReadsTests, TaskSideReadTests, MyAlertReadTests, MailboxReadTests); here their reads run direct against direct
 			ApiOperation[] arrayOperationsElsewhere=new[] { ApiOperations.GetFamilyModule,ApiOperations.SearchPatients,ApiOperations.GetAuditTrail,ApiOperations.GetRecordAuditTrail,
 				ApiOperations.GetTaskView,ApiOperations.SearchTasks,ApiOperations.GetTaskListTree,ApiOperations.GetMyTasks,ApiOperations.GetMyAlertItems,ApiOperations.CountUnfinalizedInsPayments,
@@ -138,8 +172,9 @@ INSERT INTO userodapptview (UserNum,ClinicNum,ApptViewNum) VALUES (6000001,0,2),
 			//These reports' answers: BPROCTests, ReportsByApiProdIncDbTests and ReportsByApiDailyDbTests; that the windows ask the service and show its answer is tried here with Adjustments
 			string[] arrayReportsElsewhere=new[] { ReportReads.PRODUCTION,ReportReads.UNFINALIZED };
 			List<ReadTrial> listReadTrials=ReadLists.All.Where(x => !x.Operations.Intersect(arrayOperationsElsewhere).Any() && !arrayReportsElsewhere.Contains(x.Name)).ToList();
-			ReadRun readRun=Run(isRouted:true,string.Join(";;",listReadTrials.Select(x => x.Name)),isMeasured:true,pathKnown:RepoFile.Find("tests","ApiTrialTests","KnownFaults","Reads","stand-in.tsv"));
-			Assert.AreEqual("",string.Join("\r\n",readsStandIn.Problems));
+			ReadRun readRun=Run(listReadsStandIns.Select(x => (x.Address,x.PathSettings)).ToList(),isRouted:true,string.Join(";;",listReadTrials.Select(x => x.Name)),isMeasured:true,
+				pathKnown:RepoFile.Find("tests","ApiTrialTests","KnownFaults","Reads","stand-in.tsv"));
+			Assert.AreEqual("",string.Join("\r\n",listReadsStandIns.SelectMany(x => x.Problems)));
 			Assert.IsTrue(readRun.IsAsKnown,readRun.ToString());
 			Assert.AreEqual(listReadTrials.Count,readRun.Times.Count);
 			ReadTime readTime=readRun.Times[DAY];
@@ -147,7 +182,7 @@ INSERT INTO userodapptview (UserNum,ClinicNum,ApptViewNum) VALUES (6000001,0,2),
 			Assert.AreEqual(0,readTime.RoutedCommands,"the routed way still asks the database");
 			Assert.IsTrue(readTime.DirectCommands>5,readTime.DirectCommands.ToString());
 			AssertWritten(readRun,readRun.IsGood);
-			AssertWritten(Run(isRouted:true,"Appointments.GetPeriodWaitingRoomTable"),true);
+			AssertWritten(Run(listReadsStandIns[0],"Appointments.GetPeriodWaitingRoomTable"),true);
 		}
 
 		///<summary>What Run-ApiTrial.ps1 looks for.</summary>
@@ -163,9 +198,10 @@ INSERT INTO userodapptview (UserNum,ClinicNum,ApptViewNum) VALUES (6000001,0,2),
 
 		#region One fault of each kind
 		private void AssertFound(string words,string user,Action<ReadsStandIn> action,params string[] arrayExpected) {
-			using ReadsStandIn readsStandIn=new ReadsStandIn(Address);
+			using Databases databases=new Databases();
+			using ReadsStandIn readsStandIn=new ReadsStandIn(databases.Addresses[0]);
 			action(readsStandIn);
-			ReadRun readRun=Run(isRouted:true,words,user);
+			ReadRun readRun=Run(readsStandIn,words,user);
 			Assert.AreEqual("",string.Join("\r\n",readsStandIn.Problems));
 			Assert.IsFalse(readRun.IsGood,readRun.ToString());
 			foreach(string expected in arrayExpected) {
@@ -193,15 +229,16 @@ INSERT INTO userodapptview (UserNum,ClinicNum,ApptViewNum) VALUES (6000001,0,2),
 			string path=Path.GetTempFileName();
 			try {
 				File.WriteAllText(path,"Appointments.GetPeriodWaitingRoomTable\tMissing\tresult\t\t*\t*\tcorrected in the next kit\r\n");
-				using ReadsStandIn readsStandIn=new ReadsStandIn(Address);
+				using Databases databases=new Databases();
+				using ReadsStandIn readsStandIn=new ReadsStandIn(databases.Addresses[0]);
 				readsStandIn.ActionOnAnswer=(operationId,jsonObject) => jsonObject["Items"]!.AsArray().RemoveAt(1);
-				ReadRun readRun=Run(isRouted:true,"Appointments.GetPeriodWaitingRoomTable",TrialUser.Administrator,pathKnown:path);
+				ReadRun readRun=Run(readsStandIn,"Appointments.GetPeriodWaitingRoomTable",TrialUser.Administrator,path);
 				Assert.IsFalse(readRun.IsGood);
 				Assert.AreEqual(1,readRun.CountKnown,readRun.ToString());
 				StringAssert.Contains(readRun.ToString(),"KNOWN (corrected in the next kit) ");
 				//Corrected: the row has to go, so that nothing stays known for good
 				readsStandIn.ActionOnAnswer=null;
-				readRun=Run(isRouted:true,"Appointments.GetPeriodWaitingRoomTable",pathKnown:path);
+				readRun=Run(readsStandIn,"Appointments.GetPeriodWaitingRoomTable",pathKnown:path);
 				Assert.IsFalse(readRun.IsGood);
 				StringAssert.Contains(readRun.ToString(),"A known fault that is gone, take it off KnownFaults/Reads: ");
 			}
@@ -299,8 +336,9 @@ INSERT INTO userodapptview (UserNum,ClinicNum,ApptViewNum) VALUES (6000001,0,2),
 		///<summary>Every way asks and is answered, over one connection each; the last way needs a machine that the stand-in does not have.</summary>
 		[TestMethod]
 		public void WhereTheTimeGoes_EveryWayIsMeasured_OnOneConnection() {
-			using ReadsStandIn readsStandIn=new ReadsStandIn(Address);
-			string text=ReadRun.RunParts(Address,ReadRun.NamesOfParts.Where(x => !x.StartsWith("Family",StringComparison.Ordinal)).ToArray());//the stand-in does not answer that one
+			using Databases databases=new Databases();
+			using ReadsStandIn readsStandIn=new ReadsStandIn(databases.Addresses[0]);
+			string text=ReadRun.RunParts(readsStandIn.Address,ReadRun.NamesOfParts.Where(x => !x.StartsWith("Family",StringComparison.Ordinal)).ToArray(),readsStandIn.PathSettings);//the stand-in does not answer that one
 			TestContext.WriteLine(text);
 			Assert.AreEqual("",string.Join("\r\n",readsStandIn.Problems));
 			string[] arrayLines=text.Split("\r\n");
@@ -315,9 +353,10 @@ INSERT INTO userodapptview (UserNum,ClinicNum,ApptViewNum) VALUES (6000001,0,2),
 
 		#region The lists while the event stream runs
 		private FollowAnswer Follow(Action<ReadsStandIn>? action=null) {
-			using ReadsStandIn readsStandIn=new ReadsStandIn(Address);
+			using Databases databases=new Databases();
+			using ReadsStandIn readsStandIn=new ReadsStandIn(databases.Addresses[0]);
 			action?.Invoke(readsStandIn);
-			FollowAnswer followAnswer=ReadRun.Follow(Address);
+			FollowAnswer followAnswer=ReadRun.Follow(readsStandIn.Address,readsStandIn.PathSettings);
 			TestContext.WriteLine(followAnswer.ToString());
 			Assert.AreEqual("",string.Join("\r\n",readsStandIn.Problems));
 			return followAnswer;

@@ -11,6 +11,7 @@ using MySqlConnector;
 
 namespace ApiTrialTests {
 	[TestClass]
+	[DoNotParallelize]
 	public class MadeUpDifferencesTests {
 		private static readonly string[] _arrayTables=new[] { "patient","procedurelog","procnote","securitylog","signalod","stateabbr" };
 		private static readonly TrialDatabaseAddress _addressA=new TrialDatabaseAddress { Name=ScratchPair.MakePrefix()+"a" };

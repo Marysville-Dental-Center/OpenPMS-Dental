@@ -28,7 +28,6 @@ namespace ApiTrialTests.Reads {
 		private readonly TrialDatabaseAddress _trialDatabaseAddress;
 		private readonly string _folder=Directory.CreateTempSubdirectory("opms-api-trial-stand-in-").FullName;
 		private readonly object _lock=new object();
-		private readonly string? _variableWas=Environment.GetEnvironmentVariable(TrialSettings.VARIABLE_FILE);
 		private long _userNum;
 		private bool _areListsFilled;
 		public EventsStandIn Events { get; }=new EventsStandIn(MARK);
@@ -47,7 +46,15 @@ namespace ApiTrialTests.Reads {
 		///<summary>What went wrong here, not in the trial.</summary>
 		public List<string> Problems { get; }=new List<string>();
 
-		///<summary>Sets TrialSettings.VARIABLE_FILE until it is disposed of: a side's process that is started meanwhile asks this service.</summary>
+		public TrialDatabaseAddress Address => _trialDatabaseAddress;
+		///<summary>What a side's process is given (SideProcess) so that it asks this service: several may stand in at the same time, each for a database of its own.</summary>
+		public string PathSettings => Path.Combine(_folder,"trial-info.txt");
+
+		///<summary>For all of them, and as long as the tests run.</summary>
+		static ReadsStandIn() {
+			PracticeClock.FuncGetPracticeTimeOverride=() => new ApiPracticeTime(TimeZoneInfo.Local,true);
+		}
+
 		public ReadsStandIn(TrialDatabaseAddress trialDatabaseAddress) {
 			_trialDatabaseAddress=trialDatabaseAddress;
 			_fakeApiServer.TimeZone=TimeZoneInfo.TryConvertWindowsIdToIanaId(TimeZoneInfo.Local.Id,out string? ianaId) ? ianaId : TimeZoneInfo.Local.Id;
@@ -62,7 +69,6 @@ namespace ApiTrialTests.Reads {
 			_fakeApiServer.Events=Events.Api;
 			_fakeApiServer.AsOf=Events.GetAsOf();
 			_fakeReferenceDataApi.ActionOnItems=x => ActionOnLists?.Invoke(x);
-			PracticeClock.FuncGetPracticeTimeOverride=() => new ApiPracticeTime(TimeZoneInfo.Local,true);
 			WriteSettings();
 		}
 
@@ -72,8 +78,6 @@ namespace ApiTrialTests.Reads {
 		}
 
 		public void Dispose() {
-			Environment.SetEnvironmentVariable(TrialSettings.VARIABLE_FILE,_variableWas);
-			PracticeClock.FuncGetPracticeTimeOverride=null;
 			Events.Dispose();
 			_fakeApiServer.Dispose();
 			Directory.Delete(_folder,recursive:true);
@@ -85,12 +89,10 @@ namespace ApiTrialTests.Reads {
 			File.WriteAllText(pathCa,ApiTestKit.Pki.Ca.ExportCertificatePem());
 			string pathClient=Path.Combine(_folder,"client.pfx");
 			File.WriteAllBytes(pathClient,ApiTestKit.Pki.ClientPfx);
-			string path=Path.Combine(_folder,"trial-info.txt");
-			File.WriteAllLines(path,new[] { "ApiAddress="+_fakeApiServer.Address,"DatabaseServer="+_trialDatabaseAddress.Host+":"+_trialDatabaseAddress.Port.ToString(CultureInfo.InvariantCulture),
+			File.WriteAllLines(PathSettings,new[] { "ApiAddress="+_fakeApiServer.Address,"DatabaseServer="+_trialDatabaseAddress.Host+":"+_trialDatabaseAddress.Port.ToString(CultureInfo.InvariantCulture),
 				"DatabaseUser="+_trialDatabaseAddress.User,"DatabasePassword="+_trialDatabaseAddress.Password,"DatabaseDirect="+_trialDatabaseAddress.Name,"DatabaseDirectMark="+MARK+"-direct",
 				"DatabaseRouted="+_trialDatabaseAddress.Name,"DatabaseRoutedMark="+MARK,"CertificateAuthority="+pathCa,"ClientCertificate="+pathClient,"ClientCertificatePassword="+TestPki.PfxPassword,
 				"ImagesDirect="+_folder,"Images="+_folder });
-			Environment.SetEnvironmentVariable(TrialSettings.VARIABLE_FILE,path);
 		}
 
 		#region Which operation, and for whom

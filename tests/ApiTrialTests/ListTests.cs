@@ -11,6 +11,7 @@ using OpenPmsDentalBusiness.Api;
 
 namespace ApiTrialTests {
 	[TestClass]
+	[DoNotParallelize]
 	public class ListTests {
 		private static readonly Difference _difference=new Difference(DifferenceKind.Value,"procedurelog","Discount","4","5","0","2.5");
 

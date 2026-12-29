@@ -12,6 +12,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace ApiTrialTests {
 	[TestClass]
+	[DoNotParallelize]
 	public class FileComparerTests {
 		private const string BYTES="5 bytes, SHA-256 A";
 		private const string BYTES_OTHER="5 bytes, SHA-256 B";

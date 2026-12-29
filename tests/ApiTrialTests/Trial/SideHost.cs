@@ -85,7 +85,7 @@ namespace ApiTrialTests {
 			switch(command) {
 				case CONNECT:
 					_folder=args[2];
-					Connect(JsonSerializer.Deserialize<TrialDatabaseAddress>(args[0])!,args[1]);
+					Connect(JsonSerializer.Deserialize<TrialDatabaseAddress>(args[0])!,args[1],args[3]);
 					return "";
 				case NOT_SERVED:
 					SignIn(TrialUser.Administrator);
@@ -170,7 +170,7 @@ namespace ApiTrialTests {
 
 		///<summary>As the program's start: the database first, then the culture, the computer's name and nobody signed in. areasRouted: comma-separated, "" for the direct side; the
 		///routed one reads the settings file itself, so that nothing of it is passed on.</summary>
-		private static void Connect(TrialDatabaseAddress trialDatabaseAddress,string areasRouted) {
+		private static void Connect(TrialDatabaseAddress trialDatabaseAddress,string areasRouted,string pathSettings) {
 			TrialGuard.CheckDatabase(trialDatabaseAddress);
 			_trialDatabaseAddress=trialDatabaseAddress;
 			TrialCulture.Set();
@@ -185,7 +185,7 @@ namespace ApiTrialTests {
 			DataValid.EventInvalid+=(sender,validEventArgs) => TellOthers(validEventArgs);
 			if(areasRouted!="") {
 				_arrayAreasRouted=areasRouted.Split(',').Select(x => (ApiArea)Enum.Parse(typeof(ApiArea),x)).ToArray();
-				_trialSettings=TrialSettings.ReadFromVariable()??throw new TrialRefusedException(TrialSettings.VARIABLE_FILE+" is not set.");
+				_trialSettings=(pathSettings=="" ? TrialSettings.ReadFromVariable() : TrialSettings.ReadFile(pathSettings))??throw new TrialRefusedException(TrialSettings.VARIABLE_FILE+" is not set.");
 				_requestRecorder=RoutedConnection.Connect(_trialSettings,_arrayAreasRouted);
 			}
 		}

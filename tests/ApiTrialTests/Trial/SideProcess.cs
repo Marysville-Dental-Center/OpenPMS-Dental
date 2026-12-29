@@ -13,11 +13,11 @@ namespace ApiTrialTests {
 		///<summary>For the files of its actions (TrialContext.Folder).</summary>
 		private readonly string _folder=Directory.CreateTempSubdirectory("opms-api-trial-side-").FullName;
 
-		///<summary>areasRouted: comma-separated, "" for the program's own way.</summary>
-		public SideProcess(TrialDatabaseAddress trialDatabaseAddress,string areasRouted="") {
+		///<summary>areasRouted: comma-separated, "" for the program's own way. pathSettings: the settings file of the service that it asks; "" for the one that TrialSettings.VARIABLE_FILE names.</summary>
+		public SideProcess(TrialDatabaseAddress trialDatabaseAddress,string areasRouted="",string pathSettings="") {
 			_probeProcess=ProbeProcess.Start(Path.GetDirectoryName(typeof(SideHost).Assembly.Location)!,null,typeof(SideHost),TimeSpan.FromMinutes(3));
 			try {
-				_probeProcess.Call(SideHost.CONNECT,JsonSerializer.Serialize(trialDatabaseAddress),areasRouted,_folder);
+				_probeProcess.Call(SideHost.CONNECT,JsonSerializer.Serialize(trialDatabaseAddress),areasRouted,_folder,pathSettings);
 			}
 			catch(Exception) {
 				Dispose();

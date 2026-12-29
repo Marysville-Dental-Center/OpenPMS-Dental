@@ -10,7 +10,7 @@ It is part of the API trial ([design](../specs/api-trial.md)) and uses the trial
 
 | | |
 |---|---|
-| Where | in one process and on one database, B, the one that the service is on. Nothing but the way differs. Nothing has to be reset, because a read changes nothing |
+| Where | in one process and on one database, B, the one that the service is on. Nothing but the way differs. Nothing has to be reset, because a read changes nothing. Without the service, five scratch databases with the same rows share the reads and users out among them, each with a process of its own: each case is still asked both ways in one process and on one database |
 | With what | arguments taken from the data: the fullest days, a day without anything, today, a week, the user's clinics and views, the patients with the most vaccines and one without any. A read whose data have nothing to ask for is a problem, not a pass |
 | As whom | the administrator, the front desk, somebody without any permission, somebody with one clinic |
 | The lists in memory | emptied before each way and for each user, so neither way answers from what the other, or the user before, had read |

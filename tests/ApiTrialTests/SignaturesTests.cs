@@ -15,6 +15,7 @@ using OpenPmsDentalBusiness;
 
 namespace ApiTrialTests {
 	[TestClass]
+	[DoNotParallelize]
 	public class SignaturesTests {
 		private const string NOTE="Shade A2.\nSensitive to cold.";
 		private static readonly DateTime _dateTime=new DateTime(2026,3,2,10,0,0);

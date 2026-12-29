@@ -36,7 +36,11 @@ namespace ApiTrialTests {
 		///<summary>Null when the variable is not set.</summary>
 		public static TrialSettings? ReadFromVariable() {
 			string? path=Environment.GetEnvironmentVariable(VARIABLE_FILE);
-			return string.IsNullOrEmpty(path) ? null : new TrialSettings(Path.GetFileName(path),File.ReadAllLines(path!));
+			return string.IsNullOrEmpty(path) ? null : ReadFile(path!);
+		}
+
+		public static TrialSettings ReadFile(string path) {
+			return new TrialSettings(Path.GetFileName(path),File.ReadAllLines(path));
 		}
 
 		public TrialSettings(string fileName,IEnumerable<string> lines) {

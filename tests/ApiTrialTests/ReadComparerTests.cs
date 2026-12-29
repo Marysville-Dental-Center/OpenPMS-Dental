@@ -13,6 +13,7 @@ using OpenPmsDentalBusiness.Api;
 
 namespace ApiTrialTests {
 	[TestClass]
+	[DoNotParallelize]
 	public class ReadComparerTests {
 		private static DataTable MakeTable(params object?[][] rows) {
 			DataTable table=new DataTable();

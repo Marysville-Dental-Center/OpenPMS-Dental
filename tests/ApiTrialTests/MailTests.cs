@@ -14,6 +14,7 @@ using MimeKit;
 
 namespace ApiTrialTests {
 	[TestClass]
+	[DoNotParallelize]
 	public class MailTests {
 		private const string DELIVERY="{\"from\":\"office@example.com\",\"to\":[\"taken@example.com\"],\"outcome\":\"taken\"}";
 

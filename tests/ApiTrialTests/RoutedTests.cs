@@ -12,6 +12,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace ApiTrialTests {
 	[TestClass]
+	[DoNotParallelize]
 	public class RoutedTests {
 		///<summary>The areas to run, comma-separated; not set, all of them.</summary>
 		public const string VARIABLE_AREAS="OPMS_API_TRIAL_AREAS";

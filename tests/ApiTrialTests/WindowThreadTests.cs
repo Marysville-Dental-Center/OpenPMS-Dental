@@ -15,6 +15,7 @@ using OpenPmsDentalBusiness.Api;
 
 namespace ApiTrialTests {
 	[TestClass]
+	[DoNotParallelize]
 	public class WindowThreadTests {
 		private static TrialContext _trialContext=new TrialContext();
 		///<summary>One for all, as a side has: it answers every window of the process, so a second one would answer the first one's.</summary>

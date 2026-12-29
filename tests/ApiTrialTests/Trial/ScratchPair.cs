@@ -11,6 +11,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Threading.Tasks;
 using MySqlConnector;
 
 namespace ApiTrialTests {
@@ -18,12 +19,16 @@ namespace ApiTrialTests {
 		///<summary>A dump of the trial's whole start, for a run with its made-up patients too.</summary>
 		public const string VARIABLE_START="OPMS_API_TRIAL_START";
 		private static readonly TimeSpan _timeSpanStale=TimeSpan.FromHours(12);
+		///<summary>Of one database: nearly all of the time goes into making 474 tables, and several can be made at once.</summary>
+		private const int CONNECTIONS=4;
 		private readonly TrialDatabaseAddress _addressStart;
 		private readonly List<string> _listTables=new List<string>();
 		///<summary>Those whose keys the database makes.</summary>
 		private readonly HashSet<string> _hashSetTablesNumbered=new HashSet<string>();
 		public TrialDatabaseAddress AddressA { get; }
 		public TrialDatabaseAddress AddressB { get; }
+		///<summary>The two of the pair, then the copies that were asked for.</summary>
+		public IReadOnlyList<TrialDatabaseAddress> Addresses { get; }
 		public string FolderA => GetFolder(AddressA);
 		public string FolderB => GetFolder(AddressB);
 		///<summary>The image folders are here, by the name of their database.</summary>
@@ -41,7 +46,7 @@ namespace ApiTrialTests {
 			}
 		}
 
-		///<summary>Of databases that a later run drops when this one is killed: the time, this process and a random number; "a", "b" or "start" follows.</summary>
+		///<summary>Of databases that a later run drops when this one is killed: the time, this process and a random number; "a", "b", "start" or the number of a copy follows.</summary>
 		public static string MakePrefix() {
 			using Process process=Process.GetCurrentProcess();
 			return TrialGuard.PREFIX_SCRATCH+DateTime.UtcNow.ToString("yyMMddHHmmss",CultureInfo.InvariantCulture)+"_"+process.Id.ToString(CultureInfo.InvariantCulture)+"_"
@@ -53,7 +58,8 @@ namespace ApiTrialTests {
 		///<summary>Both sides are the program itself.</summary>
 		public bool IsRouted => false;
 
-		public ScratchPair() {
+		///<param name="countCopies">More databases with the same rows, for reads that run at the same time, each with what it writes for itself.</param>
+		public ScratchPair(int countCopies=0) {
 			using(MySqlConnection mySqlConnection=new TrialDatabaseAddress().Open(isDatabaseNamed:false)) {
 				DropStale(mySqlConnection);
 				DeleteStaleFolders();
@@ -62,6 +68,7 @@ namespace ApiTrialTests {
 			_addressStart=new TrialDatabaseAddress { Name=prefix+"start",MailHost=TrialMail.HOST };
 			AddressA=_addressStart.WithName(prefix+"a");
 			AddressB=_addressStart.WithName(prefix+"b");
+			Addresses=new[] { AddressA,AddressB }.Concat(Enumerable.Range(1,countCopies).Select(x => _addressStart.WithName(prefix+x.ToString(CultureInfo.InvariantCulture)))).ToArray();
 			try {
 				Create(_addressStart);
 				using(MySqlConnection mySqlConnection=_addressStart.Open()) {
@@ -71,8 +78,7 @@ namespace ApiTrialTests {
 					_hashSetTablesNumbered=new HashSet<string>(GetColumn(mySqlConnection,"SELECT TABLE_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA='"+_addressStart.Name+"' "
 						+"AND EXTRA LIKE '%auto_increment%'"),StringComparer.Ordinal);
 				}
-				Create(AddressA);
-				Create(AddressB);
+				Addresses.ToList().ForEach(Create);
 				CopyStart(_listTables);
 			}
 			catch(Exception) {
@@ -104,8 +110,9 @@ namespace ApiTrialTests {
 		}
 
 		private void CopyStart(List<string> listTables) {
-			System.Threading.Tasks.Parallel.Invoke(() => CopyStart(listTables,AddressA,false),() => CopyStart(listTables,AddressB,true));
-			foreach(TrialDatabaseAddress address in new[] { AddressA,AddressB }) {
+			Task.WaitAll(Addresses.SelectMany(address => Enumerable.Range(0,CONNECTIONS).Select(part => Task.Factory.StartNew(
+				() => CopyStart(listTables.Where((x,index) => index%CONNECTIONS==part).ToList(),address,isRouted:address!=AddressA),TaskCreationOptions.LongRunning))).ToArray());
+			foreach(TrialDatabaseAddress address in Addresses) {
 				DeleteFolder(address);
 				ImageFolders.Prepare(GetFolder(address));
 				ExportSetting.Prepare(address);
@@ -157,7 +164,7 @@ namespace ApiTrialTests {
 			_mailStandIn.Dispose();
 			try {
 				using MySqlConnection mySqlConnection=new TrialDatabaseAddress().Open(isDatabaseNamed:false);
-				foreach(TrialDatabaseAddress address in new[] { _addressStart,AddressA,AddressB }) {
+				foreach(TrialDatabaseAddress address in Addresses.Prepend(_addressStart)) {
 					Drop(mySqlConnection,address.Name);
 				}
 			}
@@ -165,8 +172,7 @@ namespace ApiTrialTests {
 				Console.WriteLine("The scratch databases were not dropped (a later run does it): "+ex.Message);
 			}
 			try {
-				DeleteFolder(AddressA);
-				DeleteFolder(AddressB);
+				Addresses.ToList().ForEach(DeleteFolder);
 			}
 			catch(IOException ex) {
 				Console.WriteLine("The image folders were not deleted (a later run does it): "+ex.Message);
@@ -189,7 +195,7 @@ namespace ApiTrialTests {
 		///<summary>Those of a run that was killed; never those of one that may still be going.</summary>
 		private static void DropStale(MySqlConnection mySqlConnection) {
 			foreach(string name in GetColumn(mySqlConnection,"SHOW DATABASES LIKE '"+TrialGuard.PREFIX_SCRATCH.Replace("_","\\_")+"%'")) {
-				Match match=Regex.Match(name,"^"+TrialGuard.PREFIX_SCRATCH+@"(\d{12})_\d+_[0-9a-f]{4}_(start|a|b)$");
+				Match match=Regex.Match(name,"^"+TrialGuard.PREFIX_SCRATCH+@"(\d{12})_\d+_[0-9a-f]{4}_(start|a|b|[0-9]+)$");
 				if(match.Success && DateTime.TryParseExact(match.Groups[1].Value,"yyMMddHHmmss",CultureInfo.InvariantCulture,DateTimeStyles.AssumeUniversal|DateTimeStyles.AdjustToUniversal,
 					out DateTime dateTimeStarted) && DateTime.UtcNow-dateTimeStarted>_timeSpanStale)
 				{

@@ -18,6 +18,7 @@ using Task=System.Threading.Tasks.Task;
 
 namespace ApiTrialTests {
 	[TestClass]
+	[DoNotParallelize]
 	public class GuardTests {
 		#region Addresses and databases
 		[TestMethod]

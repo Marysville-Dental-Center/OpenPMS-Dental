@@ -11,6 +11,7 @@ using MySqlConnector;
 
 namespace ApiTrialTests {
 	[TestClass]
+	[DoNotParallelize]
 	public class HarnessTests {
 		public const string VARIABLE_DIRECT="OPMS_API_TRIAL_DIRECT";
 		private static ScratchPair? _scratchPair;

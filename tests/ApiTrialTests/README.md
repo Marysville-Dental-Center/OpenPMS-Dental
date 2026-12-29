@@ -107,7 +107,7 @@ The names of patients are made up, phones are 555-01xx, and nothing in an action
 
 ## Reads
 
-A read that the API can answer is compared with the program's own, on database B, one after the other in one process, for four users ([READS-G10](../../docs/port-notes/READS-G10.md)). An ordinary run of `ReadsTests` does it on a scratch database: direct against direct, and through a stand-in for the service. Against the kit:
+A read that the API can answer is compared with the program's own, on database B, one after the other in one process, for four users ([READS-G10](../../docs/port-notes/READS-G10.md)). An ordinary run of `ReadsTests` does it on scratch databases: direct against direct, and through a stand-in for the service. There five databases with the same rows, each with a process and a stand-in of its own, share the reads out among them (`ReadRun.Beside`), and the short tests run five at a time; every other class says `[DoNotParallelize]`. Against the kit there is one database, and the reads run one after the other:
 
 ```powershell
 .\tools\ApiTrial\Run-ApiTrial.ps1 -Settings C:\trial\trial-info.txt -Reset C:\trial\reset.cmd -Service 0123abcd -Areas Reads
@@ -184,6 +184,6 @@ Which of the two is refused depends on the moment, so a race needs its allowed r
 | Folder | What |
 |---|---|
 | `Compare/` | the comparison: `Comparer` pairs new rows and compares, `KeyPairs` keeps which new key is which, `FileComparer` does the same for the files that the rows name (`PdfText` reads a PDF), `Signatures` opens signatures, `ColumnRules` says what a column holds, `AllowedList` and `ParityTable` what may differ. No database; `ComparerTests` shows each rule |
-| `Trial/` | `TrialRun` runs an area; `SideHost` is the process of one side, `WindowThread` its windows; `DatabaseWatcher` and `FileWatcher` read what changed; `ScratchPair` makes the two scratch databases, `KitPair` has the two of the service's kit (`TrialSettings`), `RoutedConnection` the way to the service, `KeyNumbers` gives B's new rows numbers far from A's; `RequestRecorder` checks each answer's mark and sends saves again; `TrialGuard` refuses every database and address that is not a trial's |
+| `Trial/` | `TrialRun` runs an area; `SideHost` is the process of one side, `WindowThread` its windows; `DatabaseWatcher` and `FileWatcher` read what changed; `ScratchPair` makes the two scratch databases, and more of them for `ReadsTests`, `KitPair` has the two of the service's kit (`TrialSettings`), `RoutedConnection` the way to the service, `KeyNumbers` gives B's new rows numbers far from A's; `RequestRecorder` checks each answer's mark and sends saves again; `TrialGuard` refuses every database and address that is not a trial's |
 | `Actions/` | the actions |
 | `Reads/` | the reads: `ReadTrial` is one, `<Area>Reads` have them, `ReadsHost` runs both ways in the side's process, `ReadRun` asks it for each user and writes the result, `ReadWrites` judges what was written, `ReadsStandIn` answers in the service's place. `Compare/ReadResult` makes tables of any result, `Compare/ReadComparer` compares them |

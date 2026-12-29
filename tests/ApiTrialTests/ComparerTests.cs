@@ -8,6 +8,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace ApiTrialTests {
 	[TestClass]
+	[DoNotParallelize]
 	public class ComparerTests {
 		private static readonly DateTime _dateTime=new DateTime(2026,3,2,10,0,0);
 		private static readonly Dictionary<string,TableShape> _dictShapes=new[] {
