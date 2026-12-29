@@ -80,13 +80,14 @@ namespace OpenPmsDental {
 			if(table==null) {//no row was given
 				return false;
 			}
-			Show(table,"",dictNames);
+			Show(table,"",report,dictNames);
 			return true;
 		}
 
-		private static void Show(DataTable table,string title,Dictionary<long,string> dictNames) {
+		private static void Show(DataTable table,string title,string report,Dictionary<long,string> dictNames) {
 			using FormQuery formQuery=new FormQuery(table,dictNames);
 			formQuery.textTitle.Text=title;
+			formQuery.PrintedTitle=report;//for the Audit Trail's line: the report's own name, without the date
 			formQuery.IsReport=false;
 			formQuery.SubmitQuery();
 			formQuery.ShowDialog();
@@ -109,7 +110,7 @@ namespace OpenPmsDental {
 				ReportRunL.Tell(report,ex);
 				return false;
 			}
-			Show(table,title,dictNames);
+			Show(table,title,report,dictNames);
 			return true;
 		}
 
