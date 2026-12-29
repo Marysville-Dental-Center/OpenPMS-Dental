@@ -94,7 +94,7 @@ No computer gets the password of the SFTP server for images: files go through th
 
 **The other links.** The last column names the server's operation, or says that there is no operation yet. "Program" is work here, with operations that exist.
 
-**The rule for switching on:** the program links are read through the API only once each of these calls is served, or the owner has decided otherwise: a workstation gets no credentials for them, so their windows would stop with the setting's name. The calls without an operation
+**The rule for switching on:** the program links are read through the API only once each of these calls is served, or the owner has decided otherwise: a workstation gets no credentials for them, so their windows would stop with the setting's name. The server's own switches for these calls have to be on by then, too: while one is off (409 `not_by_server`), the program makes the call itself, which it can only with the stored credentials. The calls without an operation
 are listed once in the code, `ProgramLinkCredentialCalls.NotServed`; while that list isn't empty, a test fails as soon as `ApiRouting.AreasReadInThisBuild` has the lists (`ReferenceData`). A row goes from the list and from this table together, when its call is served and the window
 uses it.
 
@@ -114,7 +114,7 @@ uses it.
 | eRx: the prescribing page, its notices, the medication history | the same | signs the user in at the service | `openErxPage` and `refreshErx` for DoseSpot, `showErxCredentials` for NewCrop |
 | Transworld setup, and its placements | `SftpPassword` | compares it to write the log line; a clinic's first own settings copy it; the transfer | `saveProgramLink` logs the change, `testSystemProgramLink`, `sendTransworldPlacements`. Program: the setup |
 | Data Paths; images on an SFTP server, and the check of it at start | `FTP Password` | fills its box; the connection | the files' own operations. Program: "saved" in place of the value |
-| QuickBooks Online | `Client Secret`, `Refresh Token`, `Realm ID` | every request; the next refresh token is stored with `rotateProgramLinkSecret` | `saveQuickBooksSetup` for its settings. **No operation yet:** connecting and disconnecting, the lists of accounts and classes, sending a deposit, the test |
+| QuickBooks Online | `Client Secret`, `Refresh Token`, `Realm ID` | every request; the next refresh token is stored with `rotateProgramLinkSecret` | connecting, disconnecting, the lists, sending a deposit and what became of it: [the design](../specs/api-quickbooks-online.md) |
 | Postcards (PostcardMania) | `API Key`, `API Secret` | every request | **No operation yet:** the test, designs and their editor, checking addresses, the price, placing, listing and cancelling orders, a proof's picture |
 | USPS: the check of an address, the test | `Consumer Secret` | every request | `checkPostalAddress`, `testPostalAddressCheck` |
 | PDMP: the report of a patient, the check of the setup | passwords, client key, the client certificate and its password | every request | `recordPdmpAccess` only records it. **No operation yet:** getting a patient's report, the test, until when the certificate is valid. A client certificate that is kept in a computer's own store can't be used by the server: it has to be imported into the link, and the setup window says so once that part is built |

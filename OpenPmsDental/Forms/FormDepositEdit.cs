@@ -204,6 +204,9 @@ namespace OpenPmsDental{
 				if(Accounts.DepositsLinked() && !IsNew) {
 					//Show SendQB button so that users can send old deposits into QB.
 					butSendQB.Visible=true;
+					if(IsQuickBooksOnline()) {
+						ShowQuickBooksOnlineState();
+					}
 				}
 			}
 			FillClassRefs();
@@ -503,6 +506,10 @@ namespace OpenPmsDental{
 		}
 
 		private bool CreateDepositQBO(bool allowContinue) {
+			bool? isCreatedByServer=CreateDepositQboByServer(allowContinue);
+			if(isCreatedByServer!=null) {
+				return isCreatedByServer.Value;
+			}
 			_qboSettings=QboSettings.Load();
 			if(!_qboSettings.IsConnected) {
 				MessageBox.Show(this,Lan.g(this,_qboSettings.GetNotConnectedMessage()));
@@ -582,7 +589,7 @@ namespace OpenPmsDental{
 		///<summary>Once per session: warns when the saved QuickBooks Online connection stops working within 14 days (Intuit's 100 days unused, or its
 		///five-year cap), so the office can reconnect before Send QBO fails.</summary>
 		private void WarnIfQboConnectionExpiresSoon() {
-			if(_hasWarnedQboExpiry || !_qboSettings.IsConnected || !_qboSettings.RefreshTokenExpiresUtc.HasValue) {
+			if(_hasWarnedQboExpiry || !(_qboSettings.IsConnected || QuickBooksOnlineCalls.IsOn()) || !_qboSettings.RefreshTokenExpiresUtc.HasValue) {
 				return;
 			}
 			if(_qboSettings.RefreshTokenExpiresUtc.Value-DateTime.UtcNow>TimeSpan.FromDays(14)) {
@@ -782,6 +789,10 @@ namespace OpenPmsDental{
 			if(!Security.IsAuthorized(EnumPermType.DepositSlips,dateTime)) {
 				return;
 			}
+			if(_isQuickBooksOnlineInDoubt) {
+				SettleQuickBooksOnline();
+				return;
+			}
 			_depositCur.DateDeposit=dateTime;
 			if(IsQuickBooksOnline() && _depositCur.IsSentToQuickBooksOnline) {
 				if(!MsgBox.Show(this,MsgBoxButtons.YesNo,"This deposit has already been sent to QuickBooks Online and should only be sent again if it is missing from your account. Continue?")) {
@@ -963,7 +974,7 @@ namespace OpenPmsDental{
 				}
 			}
 			if(LedgerCalls.IsOn()) {//MA-ROUTE-LEDGER: with its accounting transaction, its number on the payments, and the log line
-				if(LedgerL.TrySave(this,() => DepositSaves.Delete(_depositCur,_depositOld))) {
+				if(LedgerL.TrySave(this,() => DepositSaves.Delete(_depositCur,_depositOld,AskDeleteInDoubt))) {
 					DialogResult=DialogResult.OK;
 				}
 				return;

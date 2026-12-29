@@ -16,8 +16,15 @@ namespace OpenPmsDental {
 		private readonly LoopbackListener _loopbackListener;
 		private readonly CancellationTokenSource _cancellationTokenSource=new CancellationTokenSource();
 
-		public FormQuickBooksOnlineAuthorization(LoopbackListener loopbackListener) {
+		///<summary>isAddressOnly: without the two boxes for code and realm ID. The OpenPMS API needs the state, which is in the address.</summary>
+		public FormQuickBooksOnlineAuthorization(LoopbackListener loopbackListener,bool isAddressOnly=false) {
 			InitializeComponent();
+			if(isAddressOnly) {//before the layout is taken: the window without the group and its room
+				int topOK=groupSeparate.Top;
+				Controls.Remove(groupSeparate);
+				ClientSize=new System.Drawing.Size(ClientSize.Width,ClientSize.Height-(butOK.Top-topOK));
+				butOK.Top=topOK;//after the size, which moves it too: it is anchored to the bottom
+			}
 			InitializeLayoutManager();
 			Lan.F(this);
 			_loopbackListener=loopbackListener;

@@ -92,10 +92,15 @@ namespace OpenPmsApi.Tests {
 					}
 					Handler? handlerRead=_listHandlers.FirstOrDefault(x => x.ApiOperation.Method=="GET" && x.Regex.IsMatch(path));
 					if(handlerRead!=null) {//a list by pages, which one document cannot be
-						return (200,handlerRead.FuncCarry(new Call {
-							Values=handlerRead.Regex.Match(path).Groups.Cast<Group>().Skip(1).Select(x => Uri.UnescapeDataString(x.Value)).ToArray(),
-							Query=recordedRequest.PathAndQuery.Split('?').Skip(1).SelectMany(x => x.Split('&')).Select(x => x.Split('=',2)).ToDictionary(x => Uri.UnescapeDataString(x[0]),x => Uri.UnescapeDataString(x[1])),
-						})!.ToJsonString(),"","application/json",false,false);
+						try {
+							return (200,handlerRead.FuncCarry(new Call {
+								Values=handlerRead.Regex.Match(path).Groups.Cast<Group>().Skip(1).Select(x => Uri.UnescapeDataString(x.Value)).ToArray(),
+								Query=recordedRequest.PathAndQuery.Split('?').Skip(1).SelectMany(x => x.Split('&')).Select(x => x.Split('=',2)).ToDictionary(x => Uri.UnescapeDataString(x[0]),x => Uri.UnescapeDataString(x[1])),
+							})!.ToJsonString(),"","application/json",false,false);
+						}
+						catch(Refusal ex) {
+							return Refuse(ex);
+						}
 					}
 					if(!Documents.TryGetValue(path,out JsonObject? document)) {
 						return Refuse(new Refusal(404,"not_found","No such item."));

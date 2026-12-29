@@ -40,6 +40,11 @@ namespace OpenPmsDentalBusiness.Qbo {
 			return new QboAuthRequest(url,stateUsed,redirectUri,environment,clientId,relayPort);
 		}
 
+		///<summary>The attempt that the OpenPMS API began: its state, and the settings it used. The caller checked both addresses.</summary>
+		internal static QboAuthRequest FromServer(string url,string state,string redirectUri,int relayPort,QboEnvironment environment,string clientId) {
+			return new QboAuthRequest(url,state,redirectUri,environment,clientId,relayPort);
+		}
+
 		private QboAuthRequest(string url,string state,string redirectUri,QboEnvironment environment,string clientId,int relayPort) {
 			Url=url;
 			State=state;

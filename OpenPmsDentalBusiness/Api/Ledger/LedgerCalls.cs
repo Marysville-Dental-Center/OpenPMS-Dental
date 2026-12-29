@@ -303,6 +303,8 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		///<summary>A refusal in words for the user: the program's own words, which the API gives, else the problem's title. "" for a save the user stopped.</summary>
 		public static string GetUserText(ApiException apiException) {
 			switch(apiException.Code) {
+				case QuickBooksOnlineCalls.CodeSendInProgress when apiException.OperationId==ApiOperations.SaveDeposit.OperationId || apiException.OperationId==ApiOperations.DeleteDeposit.OperationId:
+					return QuickBooksOnlineCalls.GetText(apiException);
 				case CodeSaveStopped:
 					return Lans.g(LAN,"This was saved only in part. Press the same button again to finish it: nothing is saved twice. If you close the window instead, it can be finished "
 						+"in Card Transactions, under To settle. It can take a minute until it is listed there.");

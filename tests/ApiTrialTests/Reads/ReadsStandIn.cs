@@ -139,6 +139,7 @@ namespace ApiTrialTests.Reads {
 						: apiOperation==ApiOperations.GetInsPlansToChoose ? MakePlansToChoose(mySqlConnection,long.Parse(path.Split('/')[2],CultureInfo.InvariantCulture))
 						: apiOperation==ApiOperations.RunReport ? RunAdjustments(mySqlConnection,recordedRequest,path)
 						: apiOperation==ApiOperations.ShowProgramLinkCredentials ? ShowCredentials(mySqlConnection,recordedRequest,long.Parse(path.Split('/')[2],CultureInfo.InvariantCulture))
+						: apiOperation==ApiOperations.GetQuickBooksOnline ? new JsonObject { ["State"]="NotConnected",["CompanyName"]=null,["Environment"]="Production",["ExpiresAt"]=null }
 						: apiOperation==ApiOperations.ListCreditCardsStoredAtXCharge ? ListXChargeCards(mySqlConnection)
 						: apiOperation==ApiOperations.ShowCreditCardXChargeToken ? ShowXChargeToken(mySqlConnection,long.Parse(path.Split('/')[2],CultureInfo.InvariantCulture))
 						: apiOperation==ApiOperations.ListProceduresReferred ? MakeReferred(mySqlConnection,dictQuery)

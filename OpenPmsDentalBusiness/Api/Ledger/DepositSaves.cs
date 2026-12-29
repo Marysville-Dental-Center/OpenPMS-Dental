@@ -117,10 +117,26 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			return apiResponse.ETag;
 		}
 
-		///<summary>Deletes the deposit; its payments can be deposited again. A draft too, when the window closes without saving.</summary>
-		public static void Delete(Deposit deposit,Deposit depositOld) {
-			LedgerCalls.Delete(deposit,ApiOperations.DeleteDeposit,LedgerCalls.Path("DepositNum",depositOld.DepositNum),
-				() => CheckUnchanged(ApiOperations.DeleteDeposit,depositOld,depositOld),What);
+		///<summary>The ETag of the deposit as the window read it, for a request about it. Throws when someone else changed it since.</summary>
+		internal static string GetETag(ApiOperation apiOperation,Deposit depositOld) {
+			return CheckUnchanged(apiOperation,depositOld,depositOld);
+		}
+
+		///<summary>Deletes the deposit; its payments can be deposited again. A draft too, when the window closes without saving. funcAskInDoubt: whether to delete one of which it isn't known whether
+		///QuickBooks Online has it; a No throws ApiConfirmDeclinedException, with nothing deleted. Null: the refusal stands.</summary>
+		public static void Delete(Deposit deposit,Deposit depositOld,Func<bool>? funcAskInDoubt=null) {
+			void Send((string name,string value)? query) {
+				LedgerCalls.Delete(deposit,ApiOperations.DeleteDeposit,LedgerCalls.Path("DepositNum",depositOld.DepositNum),() => GetETag(ApiOperations.DeleteDeposit,depositOld),What,query);
+			}
+			try {
+				Send(null);
+			}
+			catch(ApiException ex) when(ex.Code==SetupListCalls.CodeConfirmRequired && ex.ConfirmReason==QuickBooksOnlineCalls.ReasonSendInDoubt && funcAskInDoubt!=null) {
+				if(!funcAskInDoubt()) {
+					throw new ApiConfirmDeclinedException(ex);
+				}
+				Send(("Confirm",QuickBooksOnlineCalls.ReasonSendInDoubt));
+			}
 		}
 
 		///<summary>The automatic deposit of an insurance payment, made and changed with that payment in one call.</summary>

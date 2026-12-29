@@ -16,7 +16,6 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 			"PayConnect at the desk, its payment form and its terminals",
 			"PaySimple at the desk",//a sale on a saved card or bank account, removing one
 			"Global Payments V2 at the desk, and the test in its setup",//a sale, a refund at the terminal, saving and removing a card
-			"QuickBooks Online",
 			"Postcards (PostcardMania)",
 			"PDMP: the report of a patient, the check of the setup",
 		};

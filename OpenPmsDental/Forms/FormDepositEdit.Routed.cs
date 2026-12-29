@@ -13,7 +13,13 @@ using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.Ledger;
+using OpenPmsDentalBusiness.Qbo;
+using ApiException=OpenPmsDentalBusiness.Api.ApiException;
+using ApiLog=OpenPmsDentalBusiness.Api.ApiLog;
 using ClaimPayment=OpenPmsDentalBusiness.ClaimPayment;
+using DepositQuickBooksOnlineSend=OpenPmsDentalBusiness.Api.DepositQuickBooksOnlineSend;
+using QuickBooksOnlineConnection=OpenPmsDentalBusiness.Api.QuickBooksOnlineConnection;
+using Task=System.Threading.Tasks.Task;
 
 namespace OpenPmsDental {
 	public partial class FormDepositEdit {
@@ -52,6 +58,9 @@ namespace OpenPmsDental {
 			}
 			if(!Accounts.DepositsLinked() || !(IsQuickBooks() || IsQuickBooksOnline()) || CreateDepositQbOrQbo(true)) {
 				return _quickBooksUnmarked=="";
+			}
+			if(_quickBooksOnlineDeposit!=null) {
+				return false;//no answer yet: the deposit stays, and the next Save finds out
 			}
 			//QuickBooks doesn't have it, and the user does not want it here either.
 			if(LedgerL.TrySave(this,() => DepositSaves.Delete(_depositCur,_depositOld))) {
@@ -111,6 +120,136 @@ namespace OpenPmsDental {
 			_depositCur.IsSentToQuickBooksOnline=deposit.IsSentToQuickBooksOnline;
 			return true;
 		}
+
+		#region QuickBooks Online by the server (READS-L1, docs/specs/api-quickbooks-online.md)
+		///<summary>Sent, and no answer came: the next Send is the same request, whatever is on the screen by then. Null otherwise.</summary>
+		private QuickBooksOnlineDeposit? _quickBooksOnlineDeposit;
+		///<summary>It isn't known whether QuickBooks Online has the deposit: Send QBO is Check QBO.</summary>
+		private bool _isQuickBooksOnlineInDoubt;
+
+		///<summary>Sends the deposit by the server. True: QuickBooks Online has it, or may have it, or the user keeps the deposit here without it. Null: the server doesn't make these calls.</summary>
+		private bool? CreateDepositQboByServer(bool allowContinue) {
+			if(!QuickBooksOnlineCalls.IsOn()) {
+				return null;
+			}
+			if(_quickBooksOnlineDeposit==null) {
+				QuickBooksOnlineConnection? quickBooksOnlineConnection=null;
+				ApiException? apiException=QuickBooksOnlineL.Run(Lan.g(this,"Asking for the connection to QuickBooks Online..."),() => quickBooksOnlineConnection=QuickBooksOnlineCalls.GetConnection());
+				if(apiException!=null) {
+					QuickBooksOnlineL.ShowRefusal(this,apiException);
+					return false;
+				}
+				if(quickBooksOnlineConnection==null) {
+					return null;
+				}
+				if(quickBooksOnlineConnection.State!=QuickBooksOnlineCalls.StateConnected) {
+					MessageBox.Show(this,Lan.g(this,quickBooksOnlineConnection.State==QuickBooksOnlineCalls.StateNeedsReconnect ? QboAuthException.MessageReconnect : QboAuthException.MessageNotConnected));
+					return false;
+				}
+				using FormQBAccountSelect formQBAccountSelect=new FormQBAccountSelect(true);
+				if(formQBAccountSelect.ShowDialog()!=DialogResult.OK) {
+					return false;
+				}
+				_quickBooksOnlineDeposit=new QuickBooksOnlineDeposit { DepositAccountID=formQBAccountSelect.DepositAccountIdSelected,IncomeAccountID=formQBAccountSelect.IncomeAccountIdSelected,
+					ClassID=comboClassRefs.SelectedIndex>-1 ? comboClassRefs.GetSelected<QuickBooksOnlineClassRef>()?.Id??"" : "",DateDeposit=_depositCur.DateDeposit,Memo=textMemo.Text,
+					IsAgain=_depositCur.IsSentToQuickBooksOnline };//Send QBO has asked
+			}
+			QuickBooksOnlineDeposit quickBooksOnlineDeposit=_quickBooksOnlineDeposit;
+			SendToQuickBooksOnline(quickBooksOnlineDeposit);
+			if(quickBooksOnlineDeposit.Outcome==QuickBooksOnlineOutcome.AskAgain) {//sent on another computer since this window opened
+				if(!MsgBox.Show(this,MsgBoxButtons.YesNo,"This deposit has already been sent to QuickBooks Online and should only be sent again if it is missing from your account. Continue?")) {
+					_quickBooksOnlineDeposit=null;
+					return true;
+				}
+				quickBooksOnlineDeposit.IsAgain=true;
+				SendToQuickBooksOnline(quickBooksOnlineDeposit);
+			}
+			if(quickBooksOnlineDeposit.Outcome==QuickBooksOnlineOutcome.NoAnswer) {
+				MessageBox.Show(this,quickBooksOnlineDeposit.Message,Lan.g(this,"QuickBooks Online"));
+				return false;
+			}
+			_quickBooksOnlineDeposit=null;
+			switch(quickBooksOnlineDeposit.Outcome) {
+				case QuickBooksOnlineOutcome.Sent:
+					SetSentToQuickBooksOnline();
+					MsgBox.Show(this,quickBooksOnlineDeposit.IsClassMissing
+						? "Deposit sent successfully, but QuickBooks Online did not use the Class Ref selected. Make sure that Class Tracking is turned on in QuickBooks Online."
+						: "Deposit successfully sent to QuickBooks Online.");
+					return true;
+				case QuickBooksOnlineOutcome.Sending:
+					butSendQB.Enabled=false;
+					MessageBox.Show(this,quickBooksOnlineDeposit.Message,Lan.g(this,"QuickBooks Online"));
+					return true;
+				case QuickBooksOnlineOutcome.InDoubt:
+					SetInDoubt(true);
+					SettleQuickBooksOnline();
+					return true;
+			}
+			string message=quickBooksOnlineDeposit.Message;
+			if(!allowContinue) {
+				MessageBox.Show(this,message,Lan.g(this,"QuickBooks Online Deposit Create Failed"));
+				return false;
+			}
+			return MessageBox.Show(this,message+"\r\n\r\n"+Lan.g(this,"The deposit has not been created in QuickBooks Online. Would you like to create the deposit locally anyway?"),
+				Lan.g(this,"QuickBooks Online Deposit Create Failed"),MessageBoxButtons.YesNo)==DialogResult.Yes;
+		}
+
+		private void SendToQuickBooksOnline(QuickBooksOnlineDeposit quickBooksOnlineDeposit) {
+			QuickBooksOnlineL.Run(Lan.g(this,"Sending to QuickBooks Online..."),() => quickBooksOnlineDeposit.Send(_depositOld));
+		}
+
+		///<summary>The server has marked the deposit, and written the line.</summary>
+		private void SetSentToQuickBooksOnline() {
+			SetInDoubt(false);
+			_depositCur.IsSentToQuickBooksOnline=true;
+			_depositOld.IsSentToQuickBooksOnline=true;
+			butSendQB.Enabled=false;//Don't let user send same deposit more than once.
+		}
+
+		private void SetInDoubt(bool isInDoubt) {
+			_isQuickBooksOnlineInDoubt=isInDoubt;
+			butSendQB.Text=isInDoubt ? Lan.g(this,"&Check QBO") : Lan.g(this,"&Send QBO");
+		}
+
+		///<summary>A person says whether QuickBooks Online has it.</summary>
+		private void SettleQuickBooksOnline() {
+			bool? isThere=QuickBooksOnlineL.Settle(this,_depositOld);
+			if(isThere==true) {
+				SetSentToQuickBooksOnline();
+			}
+			else if(isThere==false) {
+				SetInDoubt(false);
+			}
+		}
+
+		///<summary>A stored deposit whose last send is not settled: the button says so. Asked beside the window; without an answer the button stays, and the server refuses what must not be.</summary>
+		private async void ShowQuickBooksOnlineState() {
+			if(!QuickBooksOnlineCalls.IsOn()) {
+				return;
+			}
+			try {
+				long depositNum=_depositCur.DepositNum;
+				DepositQuickBooksOnlineSend? depositQuickBooksOnlineSend=await Task.Run(() => QuickBooksOnlineSends.Get(depositNum));
+				if(IsDisposed || depositQuickBooksOnlineSend==null) {
+					return;
+				}
+				QuickBooksOnlineOutcome quickBooksOnlineOutcome=QuickBooksOnlineSends.GetOutcome(depositQuickBooksOnlineSend.State);
+				if(quickBooksOnlineOutcome==QuickBooksOnlineOutcome.InDoubt) {
+					SetInDoubt(true);
+				}
+				else if(quickBooksOnlineOutcome==QuickBooksOnlineOutcome.Sending) {
+					butSendQB.Enabled=false;
+				}
+			}
+			catch(ApiException ex) {
+				ApiLog.Write("READS-L1: the last send of deposit "+_depositCur.DepositNum+" to QuickBooks Online is not known: "+ex.ToLogLine());
+			}
+		}
+
+		private bool AskDeleteInDoubt() {
+			return MsgBox.Show(this,MsgBoxButtons.YesNo,"It isn't known whether QuickBooks Online has this deposit. If it is there, somebody has to delete it there, too. Delete it here all the same?");
+		}
+		#endregion QuickBooks Online by the server
 
 		///<summary>The window closes: a draft goes, a deposit saved for good stays.</summary>
 		private void CloseRouted(CancelEventArgs e) {

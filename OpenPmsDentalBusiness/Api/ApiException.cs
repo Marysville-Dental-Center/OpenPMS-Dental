@@ -31,6 +31,8 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>MA-ROUTE-SECURITY: with ConfirmReason acts_for_client, the names of the programs that work as the user who would be hidden; empty otherwise. For the question alone, never
 		///logged.</summary>
 		public IReadOnlyList<string> Clients { get; internal set; }=Array.Empty<string>();
+		///<summary>With ConfirmReason different_company, the name of the QuickBooks Online company that was chosen; "" otherwise. For the question alone, never logged.</summary>
+		public string CompanyName { get; internal set; }="";
 		///<summary>With ConfirmReason sent_before, the accounts that were sent to Transworld before; empty otherwise. For the question alone, never logged.</summary>
 		public IReadOnlyList<ProblemAccountsItem> AccountsSentBefore { get; internal set; }=Array.Empty<ProblemAccountsItem>();
 		///<summary>CLAIMS-MOVE-4: the problem's detail, kept only for the codes whose detail the specification says is the program's words for staff

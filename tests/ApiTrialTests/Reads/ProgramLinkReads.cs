@@ -31,6 +31,14 @@ namespace ApiTrialTests.Reads {
 					Rules=new ReadRules { Keys={ [ReadResult.NAME]=nameof(XChargeCheckCard.CreditCardNum) } } } } };
 			yield return new ReadTrial("X-Charge's saved cards, the token of one") { Covers=new[] { "XChargeTokenCheck.GetToken" },Operations=new[] { ApiOperations.ShowCreditCardXChargeToken },
 				Rights=new[] { EnumPermType.Setup },Writes=new[] { EnumPermType.Setup },IsLineEachTime=true,Cases=GetTokens };
+			//What the setup window shows: the server's answer, or this computer's own while the server doesn't make these calls.
+			yield return new ReadTrial("QuickBooks Online, the state of the connection") { Covers=new[] { "QuickBooksOnlineCalls.GetConnection" },Operations=new[] { ApiOperations.GetQuickBooksOnline },
+				Cases=x => new[] { new ReadCase("practice",() => new[] { MakeState(null) },() => new[] { MakeState(QuickBooksOnlineCalls.GetConnection()) }) } };
+		}
+
+		private static SecretRead MakeState(QuickBooksOnlineConnection? quickBooksOnlineConnection) {
+			bool isConnected=quickBooksOnlineConnection==null ? OpenPmsDentalBusiness.Qbo.QboSettings.Load().IsConnected : quickBooksOnlineConnection.State==QuickBooksOnlineCalls.StateConnected;
+			return new SecretRead { Name="QuickBooks Online",IsThere=isConnected,IsAsStored=true };
 		}
 
 		private static SecretRead Make(string name,string? value,string stored) {

@@ -53,6 +53,10 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 
 	///<summary>What a window that settles something asks: a question, the facts, one or two answers of which none is chosen beforehand, and what each does.</summary>
 	public abstract class LedgerQuestion {
+		///<summary>The window's title; "" for the one it has.</summary>
+		public virtual string GetTitle() {
+			return "";
+		}
 		public abstract string GetQuestion();
 		///<summary>The lines between the question and the answers: a label and its text.</summary>
 		public abstract List<(string label,string text)> GetFacts();

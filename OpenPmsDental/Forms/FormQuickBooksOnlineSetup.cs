@@ -61,10 +61,11 @@ namespace OpenPmsDental {
 			comboEnvironment.Items.Add(Lan.g(this,"Sandbox"),QboEnvironment.Sandbox);
 			checkEnabled.Visible=_isFromFormProgramLinks;
 			checkEnabled.Checked=_progCur.Enabled;
+			ReadConnection();
 			FillConnectionFields();
 			EnableOrDisableControls();
 			FillAllListBoxes();
-			if(checkEnabled.Checked && _qboSettings.IsConnected) {
+			if(checkEnabled.Checked && IsConnected()) {
 				GetAccountsAndClassRefsFromQuickBooksOnline();
 			}
 		}
@@ -82,6 +83,10 @@ namespace OpenPmsDental {
 		}
 
 		private void FillStatus() {
+			if(_isByServer) {
+				labelStatusValue.Text=GetStatusByServer();
+				return;
+			}
 			if(_qboSettings.IsConnected) {
 				if(QuickBooksOnline.IsReconnectNeeded()) {
 					labelStatusValue.Text=Lan.g(this,"Needs reconnecting");
@@ -109,8 +114,8 @@ namespace OpenPmsDental {
 			textRedirectUri.Enabled=isEnabled;
 			textRelayPort.Enabled=isEnabled;
 			butConnect.Enabled=isEnabled;
-			butDisconnect.Enabled=isEnabled && _qboSettings.HasRefreshToken;
-			butConnect.Text=_qboSettings.IsConnected ? Lan.g(this,"Reconnect...") : Lan.g(this,"Connect...");
+			butDisconnect.Enabled=isEnabled && HasConnection();
+			butConnect.Text=IsConnected() ? Lan.g(this,"Reconnect...") : Lan.g(this,"Connect...");
 			butAddDepositAccount.Enabled=isEnabled;
 			butRemoveDepositAccount.Enabled=isEnabled;
 			butAddIncomeAccount.Enabled=isEnabled;
@@ -128,8 +133,12 @@ namespace OpenPmsDental {
 		///<summary>Loads the accounts and classes from QuickBooks Online on a background thread, behind a progress window the user can cancel.</summary>
 		private void GetAccountsAndClassRefsFromQuickBooksOnline() {
 			_hasQboError=true;
-			if(!_qboSettings.IsConnected) {
+			if(!IsConnected()) {
 				FillAllListBoxes();
+				return;
+			}
+			if(_isByServer) {
+				GetListsByServer();
 				return;
 			}
 			string realmId=_qboSettings.RealmId;
@@ -277,7 +286,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			EnableOrDisableControls();
-			if(checkEnabled.Checked && _qboSettings.IsConnected) {
+			if(checkEnabled.Checked && IsConnected()) {
 				GetAccountsAndClassRefsFromQuickBooksOnline();
 			}
 		}
@@ -327,11 +336,14 @@ namespace OpenPmsDental {
 			QboEnvironment environment=comboEnvironment.GetSelected<QboEnvironment>();
 			string clientId=textClientId.Text.Trim();
 			bool isKeySetChanged=(environment!=_qboSettings.Environment || clientId!=_qboSettings.ClientId);
-			if(isKeySetChanged && _qboSettings.HasRefreshToken) {
+			if(isKeySetChanged && HasConnection()) {
 				if(!MsgBox.Show(this,MsgBoxButtons.YesNo,"Changing the environment or client ID disconnects the current QuickBooks Online connection. Continue?")) {
 					return false;
 				}
 				RunDisconnect();
+				if(_isByServer && HasConnection()) {
+					return false;//refused, which was shown
+				}
 			}
 			string clientSecretNew=_isClientSecretChanged ? textClientSecret.Text.Trim() : null;
 			if(!QboSettings.SaveClientSettings(environment,clientId,textRedirectUri.Text,QboSettings.ParsePort(textRelayPort.Text),clientSecretNew)) {
@@ -351,6 +363,10 @@ namespace OpenPmsDental {
 			if(!ValidateConnectionFields(isForConnect:true) || !SaveConnectionFields()) {
 				return;
 			}
+			if(_isByServer) {
+				ConnectByServer();
+				return;
+			}
 			QboAuthRequest qboAuthRequest;
 			try {
 				qboAuthRequest=QuickBooksOnline.BeginAuthorization();
@@ -359,31 +375,9 @@ namespace OpenPmsDental {
 				MessageBox.Show(this,ex.Message);
 				return;
 			}
-			LoopbackListener loopbackListener=qboAuthRequest.CreateLoopbackListener();
-			try {
-				loopbackListener?.Start();
-			}
-			catch(SocketException) {
-				loopbackListener.Dispose();
-				MessageBox.Show(this,Lan.g(this,"Port")+" "+qboAuthRequest.LoopbackPort+" "
-					+Lan.g(this,"is in use on this computer. Close the program using it, or register a different port with Intuit and enter it here."));
+			QboAuthorizationResult qboAuthorizationResult=AskIntuit(qboAuthRequest,isByServer:false);
+			if(qboAuthorizationResult==null) {
 				return;
-			}
-			try {
-				SystemBrowser.Open(qboAuthRequest.Url);
-			}
-			catch(Exception ex) {
-				loopbackListener?.Dispose();
-				MessageBox.Show(this,Lan.g(this,"The browser could not be opened.")+" "+ex.Message);
-				return;
-			}
-			QboAuthorizationResult qboAuthorizationResult;
-			using(FormQuickBooksOnlineAuthorization formQuickBooksOnlineAuthorization=new FormQuickBooksOnlineAuthorization(loopbackListener)) {
-				formQuickBooksOnlineAuthorization.ShowDialog();
-				if(formQuickBooksOnlineAuthorization.DialogResult!=DialogResult.OK) {
-					return;
-				}
-				qboAuthorizationResult=formQuickBooksOnlineAuthorization.AuthorizationResult;
 			}
 			QboPendingConnection qboPendingConnection=null;
 			Exception exConnect=null;
@@ -435,6 +429,31 @@ namespace OpenPmsDental {
 			GetAccountsAndClassRefsFromQuickBooksOnline();
 		}
 
+		///<summary>Opens Intuit's page and waits for what comes back. Null when the user closed the window, or it could not be opened, which was shown.</summary>
+		private QboAuthorizationResult AskIntuit(QboAuthRequest qboAuthRequest,bool isByServer) {
+			LoopbackListener loopbackListener=qboAuthRequest.CreateLoopbackListener();
+			try {
+				loopbackListener?.Start();
+			}
+			catch(SocketException) {
+				loopbackListener.Dispose();
+				MessageBox.Show(this,Lan.g(this,"Port")+" "+qboAuthRequest.LoopbackPort+" "
+					+Lan.g(this,"is in use on this computer. Close the program using it, or register a different port with Intuit and enter it here."));
+				return null;
+			}
+			try {
+				SystemBrowser.Open(qboAuthRequest.Url);
+			}
+			catch(Exception ex) {
+				loopbackListener?.Dispose();
+				MessageBox.Show(this,Lan.g(this,"The browser could not be opened.")+" "+ex.Message);
+				return null;
+			}
+			using FormQuickBooksOnlineAuthorization formQuickBooksOnlineAuthorization=new FormQuickBooksOnlineAuthorization(loopbackListener,isAddressOnly:isByServer);
+			formQuickBooksOnlineAuthorization.ShowDialog();
+			return formQuickBooksOnlineAuthorization.DialogResult==DialogResult.OK ? formQuickBooksOnlineAuthorization.AuthorizationResult : null;
+		}
+
 		private void butDisconnect_Click(object sender,EventArgs e) {
 			if(!AccountingAccess.IsEditAllowed()) {
 				return;
@@ -456,6 +475,10 @@ namespace OpenPmsDental {
 
 		///<summary>Revokes and clears the saved connection, behind a progress window.</summary>
 		private void RunDisconnect() {
+			if(_isByServer) {
+				DisconnectByServer();
+				return;
+			}
 			Exception exDisconnect=null;
 			UI.ProgressWin progressWin=new UI.ProgressWin();
 			progressWin.StartingMessage=Lan.g(this,"Disconnecting...");

@@ -41,7 +41,7 @@ namespace OpenPmsDental {
 		///<summary>listPayments: what the account has that may be this transaction.</summary>
 		private void Fill(List<Payment> listPayments,Func<Payment,string> funcGetType,Func<Payment,string> funcGetEnteredBy) {
 			if(_cardSettle==null) {
-				Text=_ledgerQuestion is UnfinishedSaveSettle ? Lan.g(this,"Settle Unfinished Save") : Lan.g(this,"Entered Since");
+				Text=_ledgerQuestion.GetTitle()!="" ? _ledgerQuestion.GetTitle() : _ledgerQuestion is UnfinishedSaveSettle ? Lan.g(this,"Settle Unfinished Save") : Lan.g(this,"Entered Since");
 			}
 			labelQuestion.Text=_ledgerQuestion.GetQuestion();
 			textFacts.Text=string.Join("\n",_ledgerQuestion.GetFacts().Select(x => x.label+"\t"+x.text.Replace("\r\n","\n\t")));
