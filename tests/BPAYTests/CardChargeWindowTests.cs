@@ -430,6 +430,41 @@ namespace BPAYTests {
 			},text => text.Contains("Are you sure you want to delete") ? DialogResult.OK : (DialogResult?)null);
 			Assert.IsNull(CreditCards.GetOne(creditCard.CreditCardNum));
 		}
+		///<summary>Global Payments V2 keeps its token where X-Charge and Global Payments V1 keep theirs: neither is asked about its card, whose token it doesn't know.</summary>
+		[TestMethod]
+		public void AGlobalPaymentsV2Card_IsDeletedAndChanged_WithoutAnotherProcessor() {
+			SetUpXCharge("RESULT=FAILURE","DESCRIPTION=Alias is in use");
+			Patient patient=BPayDb.CreatePatient("Alias");
+			foreach(ProgramName programName in new[] { ProgramName.Xcharge,ProgramName.EdgeExpress }) {
+				if(programName==ProgramName.EdgeExpress) {
+					SetUpGlobalPaymentsV1();
+				}
+				CreditCard creditCard=CreateCard(patient,CreditCardSource.MeetInTheCloudTerminal,xChargeToken:"PMT_1");
+				int countAsked=0;
+				EdgeExpress.RCM.FuncDownloadForTests=x => {
+					countAsked++;
+					return RcmJson("'RESULT':'1','RESULTMSG':'Alias not found'");
+				};
+				try {
+					List<string> listMessages=LedgerWindowRig.Run(() => {
+						FormCreditCardEdit formCreditCardEdit=new FormCreditCardEdit(patient) { CreditCardCur=CreditCards.GetOne(creditCard.CreditCardNum) };
+						LedgerWindowRig.WithOpen(formCreditCardEdit,() => {
+							LedgerWindowRig.Get<Control>(formCreditCardEdit,"textExpDate").Text="1131";
+							LedgerWindowRig.Call(formCreditCardEdit,"butSave_Click");
+						});
+						Assert.AreEqual(2031,CreditCards.GetOne(creditCard.CreditCardNum).CCExpiration.Year,programName.ToString());
+						formCreditCardEdit=new FormCreditCardEdit(patient) { CreditCardCur=CreditCards.GetOne(creditCard.CreditCardNum) };
+						LedgerWindowRig.WithOpen(formCreditCardEdit,() => LedgerWindowRig.Call(formCreditCardEdit,"butDelete_Click"));
+					},text => text.Contains("Are you sure you want to delete") ? DialogResult.OK : (DialogResult?)null);
+					Assert.IsNull(CreditCards.GetOne(creditCard.CreditCardNum),programName+"\n"+string.Join("\n",listMessages));
+					Assert.AreEqual(0,countAsked);
+				}
+				finally {
+					EdgeExpress.RCM.FuncDownloadForTests=null;
+				}
+			}
+		}
+
 		[TestMethod]
 		public void XCharge_AddingACard_IsLoggedOnce() {
 			SetUpXCharge("RESULT=SUCCESS","XCACCOUNTID=XAW3","ACCOUNT=************1111","EXPIRATION=1230");

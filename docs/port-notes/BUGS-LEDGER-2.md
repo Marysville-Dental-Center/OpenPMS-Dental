@@ -435,3 +435,5 @@ Tests: `tests/BPAYTests/ClinicOfChargeTests` (4).
 - **An insurer's card in PayConnect's window** came with an empty patient, which the window didn't notice: it offered Auth, Save Card and the signature. None is offered now; Void and Refund stay, because a card may be
   charged by mistake, and they work without a patient. Save Card came back too when the transaction type was changed, also where the practice prevents saving cards. Tests:
   `AnInsurersCard_PayConnectOffersOnlyWhatWorksWithoutAPatient`, `AnInsurersCard_IsVoidedAndRefundedThroughPayConnect`.
+- **A card saved with Global Payments V2** has its token in `XChargeToken`, so deleting it, or changing its expiration date, asked Global Payments V1 or X-Charge when one of them was on; they don't know it, and the card
+  stayed. It is deleted and changed here only now (`CreditCard.IsGlobalPaymentsV2`): the program has no call of V2's for it. Test: `AGlobalPaymentsV2Card_IsDeletedAndChanged_WithoutAnotherProcessor`.

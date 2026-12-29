@@ -80,6 +80,11 @@ namespace OpenPmsDentalBusiness {
 			return CCSource.In(CreditCardSource.XWeb, CreditCardSource.XWebPortalLogin, CreditCardSource.XWebPaymentPortal, CreditCardSource.XWebPaymentPortalGuest);
 		}
 
+		///<summary>Global Payments V2 keeps its token in XChargeToken too, and X-Charge and Global Payments V1 don't know it.</summary>
+		public bool IsGlobalPaymentsV2() {
+			return CCSource.In(CreditCardSource.MeetInTheCloudTerminal,CreditCardSource.MeetInTheCloudPaymentPortal,CreditCardSource.MeetInTheCloudPaymentPortalGuest);
+		}
+
 		//TODO: hook this up to FormPayment for returns and voiding.
 		public bool IsPayConnectPortal() {
 			return CCSource==CreditCardSource.PayConnectPortal || CCSource==CreditCardSource.PayConnectPortalLogin;

@@ -1031,6 +1031,7 @@ An old database can hold an empty date in another form than Open PMS writes toda
   check. Before, any error of PayConnect's was taken for "not charged".
 - **A card company that approves only a part of the amount:** the program names the approved amount, in the payment window, in Credit Card Transactions and in the alert about a payment page that was closed. Before,
   it was taken for a decline, although that part had been charged.
+- **A card saved with Global Payments V2 can be deleted and changed** also where X-Charge or Global Payments V1 is turned on. Before, one of them was asked about a card it doesn't know, and the card stayed.
 - **An insurance company's card, charged with PayConnect from the insurance payment:** the window no longer offers to save the card, to authorize only or to sign. A saved one belonged to no patient. Void and Refund
   stay, for a card that was charged by mistake.
 - PayConnect's window no longer offers Save Card after a change of the transaction type when the practice turned the saving of cards off.

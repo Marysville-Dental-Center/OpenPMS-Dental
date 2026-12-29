@@ -541,7 +541,8 @@ namespace OpenPmsDental {
 			bool hasDuplicatePayConnect=CreditCards.HasDuplicatePayConnectToken(CreditCardCur);
 			#region X-Charge
 			//Delete the archived X-Charge token 
-			if(!hasDuplicateXCharge && ((_isEdgeExpressEnabled || _isXChargeEnabled) && CreditCardCur.XChargeToken!="")) {
+			//Global Payments V2's card is deleted here only: its token means nothing to the others, and V2's own program (GpV2Client) has no call that deletes one.
+			if(!hasDuplicateXCharge && !CreditCardCur.IsGlobalPaymentsV2() && ((_isEdgeExpressEnabled || _isXChargeEnabled) && CreditCardCur.XChargeToken!="")) {
 				if(CreditCardCur.IsXWeb()) {
 					try {
 						xWebResponseNum=OpenPmsDentalBusiness.WebTypes.Shared.XWeb.XWebs.DeleteCreditCard(_patient.PatNum,CreditCardCur.CreditCardNum).XWebResponseNum;//Also deletes cc from db
@@ -755,7 +756,7 @@ namespace OpenPmsDental {
 			}
 			else {
 				#region EdgeExpress
-				if(_isEdgeExpressEnabled && CreditCardCur.XChargeToken!="" 
+				if(_isEdgeExpressEnabled && CreditCardCur.XChargeToken!="" && !CreditCardCur.IsGlobalPaymentsV2()
 					&& (!CardNumberMask.IsSameNumber(_creditCard.CCNumberMasked,CreditCardCur.CCNumberMasked) || _creditCard.CCExpiration!=CreditCardCur.CCExpiration)) 
 				{
 					Cursor=Cursors.WaitCursor;
@@ -788,7 +789,7 @@ namespace OpenPmsDental {
 				#endregion EdgeExpress
 				#region X-Charge
 				//Special logic for had a token and changed number or expiration date X-Charge
-				else if(_isXChargeEnabled && CreditCardCur.XChargeToken!=""
+				else if(_isXChargeEnabled && CreditCardCur.XChargeToken!="" && !CreditCardCur.IsGlobalPaymentsV2()
 					&& (!CardNumberMask.IsSameNumber(_creditCard.CCNumberMasked,CreditCardCur.CCNumberMasked) || _creditCard.CCExpiration!=CreditCardCur.CCExpiration)) 
 				{ 
 					Program program=Programs.GetCur(ProgramName.Xcharge);
