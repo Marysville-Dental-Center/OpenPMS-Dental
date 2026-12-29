@@ -1752,7 +1752,7 @@ End of Checklist================================================================
 			}
 			_countyOriginal=textCounty.Text;//the original text is preserved when using up and down arrows
 			listBoxCounties.Items.Clear();
-			_countyArray=Counties.Refresh(textCounty.Text).ToArray();
+			_countyArray=GetCountiesLike(textCounty.Text);
 			//similarSchools=
 				//Carriers.GetSimilarNames(textCounty.Text);
 			for(int i=0;i<_countyArray.Length;i++){

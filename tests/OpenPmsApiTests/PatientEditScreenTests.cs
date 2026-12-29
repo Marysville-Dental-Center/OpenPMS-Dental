@@ -265,6 +265,33 @@ namespace OpenPmsApi.Tests {
 			});
 		}
 
+		///<summary>The list under the field: the same both ways, and from memory when the window was read through the API.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void ACounty_IsFoundWhileTyping_BothWays_WithoutAskingTheDatabase() {
+			WindowRig.Run(() => {
+				ScratchDb.Connect(_dbName);
+				foreach(string countyName in new[] { "Samplewood","Exampleton","Sampleshire" }) {
+					OpenPmsDentalBusiness.Crud.CountyCrud.Insert(new County { CountyName=countyName });
+				}
+				Counties.RefreshCache();
+				foreach(bool isApi in new[] { false,true }) {
+					using EditRig editRig=new EditRig(isApi,_familyDb.Anna).WaitForAnswer();
+					List<string> Type(string typed,out List<string> listCommands) {
+						editRig.Get<Control>("textCounty").Text=typed;
+						listCommands=GetCommands(() => WindowRig.CallThis(editRig.Form,"textCounty_KeyUp",editRig.Form,new KeyEventArgs(Keys.E)));
+						OpenPmsDental.UI.ListBox listBox=editRig.Get<OpenPmsDental.UI.ListBox>("listBoxCounties");
+						return Enumerable.Range(0,listBox.Items.Count).Select(x => listBox.Items.GetTextShowingAt(x)).ToList();
+					}
+					Assert.AreEqual("Sampleshire,Samplewood",string.Join(",",Type("sample",out List<string> listCommandsFirst)),"API "+isApi);
+					Assert.AreEqual("Samplewood",string.Join(",",Type("SampleW",out List<string> listCommandsSecond)),"API "+isApi);
+					Assert.AreEqual("",string.Join(",",Type("wood",out _)),"API "+isApi);
+					string commands=string.Join("\n",listCommandsFirst.Concat(listCommandsSecond));
+					Assert.AreEqual(isApi,commands=="",commands);
+				}
+			});
+		}
+
 		private static QueryMonitor MakeMonitor(List<string> listCommands) {
 			QueryMonitor queryMonitor=new QueryMonitor { IsMonitoring=true };
 			queryMonitor.Fired+=e => {

@@ -26,7 +26,7 @@ Edit Patient's 14 are one question when it is read through the API, however larg
 | 3 | Edit Referral (`getReferralWhole` with `listRecordUses`) and Select Referral (the list in memory, the clinic links read once) | built |
 | 4 | The patient's referrals and Edit Referral Attachment (`getPatientReferrals`) | built |
 | 5 | The next chart number (`getNextChartNumber`), who has a taken one, the times of future appointments | built |
-| 6 | The counties | waits for their list in memory |
+| 6 | The counties, from their list in memory | built |
 
 ## How Edit Patient does it
 
@@ -72,4 +72,3 @@ Edit Patient's 14 are one question when it is read through the API, however larg
 - **A referral slip** when it is opened (`Sheets.GetSheet`): with the sheets.
 - **The summary of care** that a referral can send: with the EHR windows.
 - **The whole patient for HL7 and DoseSpot** (above): with the HL7 step.
-- **The counties,** until their list is in memory.

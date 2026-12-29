@@ -32,11 +32,12 @@ namespace OpenPmsDental {
 			if(!PatientEditReads.IsOn()) {
 				return false;
 			}
-			ScreenNoticePanel screenNoticePanel=new ScreenNoticePanel(LayoutManager);
-			PanelClient.Controls.Add(screenNoticePanel);
+			ScreenNoticePanel screenNoticePanel=new ScreenNoticePanel(LayoutManager,_ => PanelClient.ClientRectangle);
+			LayoutManager.Add(screenNoticePanel,PanelClient);
+			PanelClient.Resize+=(sender,e) => screenNoticePanel.Place();
 			//The window is new and has nothing that could stay: it is empty until the answer is there, and says so only when that takes longer.
 			ScreenLoadNotice screenLoadNotice=new ScreenLoadNotice(TimeProvider.System,x => BeginInvoke(x),(screenLoadNoticeKind,text) => screenNoticePanel.SetNotice(
-				screenLoadNoticeKind==ScreenLoadNoticeKind.Waiting ? ScreenLoadNoticeKind.Loading : screenLoadNoticeKind,text,PanelClient.ClientRectangle),Lan.g(this,"Loading..."));
+				screenLoadNoticeKind==ScreenLoadNoticeKind.Waiting ? ScreenLoadNoticeKind.Loading : screenLoadNoticeKind,text),Lan.g(this,"Loading..."));
 			FormClosed+=(sender,e) => screenLoadNotice.Dispose();
 			PanelClient.Enabled=false;//no key goes to a field that is not filled yet
 			_screenLoader=TaskSideWindows.CreateLoader<PatientEditParts>(this,x => screenLoadNotice.Tell(x));
@@ -81,6 +82,13 @@ namespace OpenPmsDental {
 			},x => TaskSideWindows.TellNoAnswer(this,x));
 		}
 		#endregion Referrals
+
+		#region The county
+		///<summary>Those whose name begins as typed, by name. Read through the API they are in memory, so typing asks nothing.</summary>
+		private County[] GetCountiesLike(string name) {
+			return IsReadThroughApi ? Counties.GetWhere(x => x.CountyName.StartsWith(name,StringComparison.CurrentCultureIgnoreCase)).ToArray() : Counties.Refresh(name).ToArray();
+		}
+		#endregion The county
 
 		#region The chart number
 		///<summary>Auto. One that was typed while the answer was on its way stays.</summary>
