@@ -75,11 +75,12 @@ namespace OpenPmsApi.Tests {
 			Assert.IsFalse(TpFrequencyReason.IsZeroForFrequency(Estimate(insEstTotalOverride:0,remarks:"Courtesy, approved by the office")),
 				"staff's own $0: as Open Dental shows it");
 			Assert.IsFalse(TpFrequencyReason.IsZeroForFrequency(null));
-			string source=ClaimsReviewFailureTests.ReadSource("OpenPmsDentalBusiness","Db Multi Table","TreatmentPlanModules.cs");
-			StringAssert.Contains(source,"priIns=TpFrequencyReason.IsZeroForFrequency(claimProc) ? 0 : (decimal)claimProc.BaseEst;",
-				"Ins Max and Deduct off: the primary's $0");
-			StringAssert.Contains(source,"secIns=TpFrequencyReason.IsZeroForFrequency(claimProc) ? 0 : (decimal)claimProc.BaseEst;",
-				"Ins Max and Deduct off: the secondary's $0");
+			ClaimProc claimProc=Estimate(insEstTotalOverride:0,remarks:NoteYears);
+			claimProc.BaseEst=80;
+			Assert.AreEqual(0m,TpCoverageFacts.Of(claimProc,isPrimary:true).WithoutMax,"Ins Max and Deduct off: the primary's $0");
+			Assert.AreEqual(0m,TpCoverageFacts.Of(claimProc,isPrimary:false).WithoutMax,"Ins Max and Deduct off: the secondary's $0");
+			claimProc.InsEstTotalOverride=-1;
+			Assert.AreEqual(80m,TpCoverageFacts.Of(claimProc,isPrimary:true).WithoutMax,"no $0 of the API's: the estimate as computed");
 		}
 
 		[TestMethod]
@@ -113,15 +114,15 @@ namespace OpenPmsApi.Tests {
 		[TestMethod]
 		public void Row_Wiring_WhateverShowMaxDed_DiscountPlanAsBefore() {
 			string source=ClaimsReviewFailureTests.ReadSource("OpenPmsDentalBusiness","Db Multi Table","TreatmentPlanModules.cs");
-			int indexDiscount=source.IndexOf("if(discountPlanProc!=null) {\r\n\t\t\t\t\tif(discountPlanProc.doesExceedFreqLimit) {",StringComparison.Ordinal);
+			int indexDiscount=source.IndexOf("if(tpRowFacts.DiscountPlanAmt!=null) {\r\n\t\t\t\t\tif(tpRowFacts.IsOverFrequency) {",StringComparison.Ordinal);
 			Assert.IsTrue(indexDiscount>0,"the discount plan's reason as before");
-			int indexReason=source.IndexOf("TpFrequencyReason.Get(",StringComparison.Ordinal);
+			int indexReason=source.IndexOf("row.Description+=tpRowFacts.FrequencyReason.Suffix;",StringComparison.Ordinal);
 			Assert.IsTrue(indexReason>indexDiscount,"in the discount plan's else");
 			string between=source.Substring(indexDiscount,indexReason-indexDiscount);
 			StringAssert.Contains(between,"else {//PAYER-FREQ");
 			Assert.IsFalse(between.Contains("showMaxDeductions"),"shown whatever Show Max/Ded is set to");
-			StringAssert.Contains(source.Substring(indexReason,600),"row.Description+=tpFrequencyReason.Suffix;");
-			StringAssert.Contains(source.Substring(indexReason,600),"row.DescriptionToolTip=tpFrequencyReason.ToolTip;");
+			StringAssert.Contains(source.Substring(indexReason,600),"row.Description+=tpRowFacts.FrequencyReason.Suffix;");
+			StringAssert.Contains(source.Substring(indexReason,600),"row.DescriptionToolTip=tpRowFacts.FrequencyReason.ToolTip;");
 			Assert.AreEqual(1,CountOf(source,"TpFrequencyReason.Get("),"computes nothing else: only the description and its tooltip");
 			string sourceTreat=ClaimsReviewFailureTests.ReadSource("OpenPmsDental","Main Modules","ControlTreat.cs");
 			StringAssert.Contains(sourceTreat,"PayerFreqAddToolTip(row,_listTpRowsMain[i].DescriptionToolTip);");

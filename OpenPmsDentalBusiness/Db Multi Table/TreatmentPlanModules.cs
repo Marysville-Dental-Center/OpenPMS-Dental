@@ -80,7 +80,9 @@ namespace OpenPmsDentalBusiness {
 			return data;
 		}
 
-		public static List<TpRow> GetArchivedTpRows(bool showSubTotals,bool showTotals,TreatPlan treatPlanTemp,List<ProcTP> _listProcTPsSelect,List<Procedure> _listProcedures,bool doPrioritizeTotals=false) {
+		public static List<TpRow> GetArchivedTpRows(bool showSubTotals,bool showTotals,TreatPlan treatPlanTemp,List<ProcTP> _listProcTPsSelect,List<Procedure> _listProcedures,bool doPrioritizeTotals=false,
+			List<Appointment> listAppointments=null)
+		{
 			decimal subfee=0;
 			decimal suballowed=0;
 			decimal subpriIns=0;
@@ -99,7 +101,7 @@ namespace OpenPmsDentalBusiness {
 			decimal totCatPercUCR=0;
 			List<TpRow> listTpRows=new List<TpRow>();
 			//Archived TPs below this point==============================================================================
-			List<Appointment> listAppointments=Appointments.GetAppointmentsForProcs(_listProcedures);
+			listAppointments??=Appointments.GetAppointmentsForProcs(_listProcedures);
 			bool isDone;
 			decimal priIns,secIns,allowed,taxAmt,subTaxAmt,totTaxAmt;
 			subfee=suballowed=totFee=priIns=secIns=subpriIns=allowed=totPriIns=subsecIns=totSecIns=subdiscount=totDiscount=subpat=totPat=totAllowed=
@@ -240,7 +242,18 @@ namespace OpenPmsDentalBusiness {
 			DiscountPlan discountPlan, List<Procedure> _listProcedures, ref List<ClaimProc> _listClaimProcs,List<ClaimProcHist> _listClaimProcHists,bool doProritizeTotals=false) 
 		{
 			Meth.NoCheckMiddleTierRole();
-			List<TpRow> listTpRows=new List<TpRow>();
+			List<TpRowFacts> listTpRowFacts=GetCurrentRowFacts(treatPlan,PatientCur,dateTimeTP,_loadActiveTPData,_listInsPlans,_listBenefits,_listPatPlans,_listSubstitutionLinks,_listInsSubs,discountPlanSub,discountPlan,_listProcedures,
+				ref _listClaimProcs,_listClaimProcHists);
+			bool isCategoryPercentage=_listPatPlans.Count>0 && InsPlans.GetPlan(InsSubs.GetSub(_listPatPlans[0].InsSubNum,_listInsSubs).PlanNum,_listInsPlans)?.PlanType=="";
+			return MakeCurrentRows(listTpRowFacts,showMaxDeductions,showSubTotals,showTotals,isCategoryPercentage,doProritizeTotals);
+		}
+
+		///<summary>What the rows of an active or inactive plan are made of, in the order of _loadActiveTPData.listProcForTP. Computes the estimates, and stores those of the active plan as of today.</summary>
+		public static List<TpRowFacts> GetCurrentRowFacts(TreatPlan treatPlan,Patient PatientCur,DateTime dateTimeTP,LoadActiveTPData _loadActiveTPData, List<InsPlan> _listInsPlans,
+			List<Benefit> _listBenefits,List<PatPlan> _listPatPlans,List<SubstitutionLink> _listSubstitutionLinks,List<InsSub> _listInsSubs, DiscountPlanSub discountPlanSub, 
+			DiscountPlan discountPlan, List<Procedure> _listProcedures, ref List<ClaimProc> _listClaimProcs,List<ClaimProcHist> _listClaimProcHists) 
+		{
+			Meth.NoCheckMiddleTierRole();
 			List<TreatPlanAttach> listTreatPlanAttaches=_loadActiveTPData.ListTreatPlanAttaches;
 			List<Procedure> listProceduresForTPs=_loadActiveTPData.listProcForTP;//in the order of the rows
 			//The order in which the procedures use up the maximums: the practice's preference, whatever the rows' order (the Sort tab, a printed plan).
@@ -380,115 +393,114 @@ namespace OpenPmsDentalBusiness {
 				}
 			}
 			//claimProcList=ClaimProcs.RefreshForTP(PatCur.PatNum);
-			string estimateNote;
-			decimal subfee,suballowed,totFee,priIns,secIns,subpriIns,allowed,totPriIns,subsecIns,totSecIns,subdiscount,totDiscount,subpat,totPat,totAllowed
-				,taxAmt,subTaxAmt,totTaxAmt,subCatPercUCR,totCatPercUCR;
-			subfee=suballowed=totFee=priIns=secIns=subpriIns=allowed=totPriIns=subsecIns=totSecIns=subdiscount=totDiscount=subpat=totPat=totAllowed=
-				taxAmt=subTaxAmt=totTaxAmt=subCatPercUCR=totCatPercUCR=0;
-			List<DisplayField> listDisplayFields=DisplayFields.GetForCategory(DisplayFieldCategory.TreatmentPlanModule);
-			bool doShowDiscountForCatPercent=listDisplayFields.Any(x => x.InternalName==DisplayFields.InternalNames.TreatmentPlanModule.CatPercUCR)
-				&& listDisplayFields.Any(x => x.InternalName==DisplayFields.InternalNames.TreatmentPlanModule.Fee);
 			InsPlan insPlanPrimary=null;
 			if(_listPatPlans.Count>0) {
 				InsSub insSubPrimary=InsSubs.GetSub(_listPatPlans[0].InsSubNum,_listInsSubs);
 				insPlanPrimary=InsPlans.GetPlan(insSubPrimary.PlanNum,_listInsPlans);
 			}
-			List<ProcTP> listProcTPsRetVals=new List<ProcTP>();
 			List<DiscountPlanProc> listDiscountPlanProcs=new List<DiscountPlanProc>();
 			if(discountPlanSub!=null && !listProceduresForTPs.IsNullOrEmpty()) {
 				listDiscountPlanProcs=DiscountPlans.GetDiscountPlanProc(listProceduresEstimated,discountPlanSub:discountPlanSub,discountPlan:discountPlan);
 			}
 			List<long> listCodeNums=listProceduresForTPs.Select(x => x.CodeNum).Distinct().ToList(); //List of all CodeNums in the treatmentplan
 			List<InsPlanPreference> listInsPlanPreferences=InsPlanPreferences.GetManyForFKeys(listCodeNums,InsPlanPrefFKeyType.ProcCodeNoBillIns,insPlanPrimary);
+			List<TpRowFacts> listTpRowFacts=new List<TpRowFacts>();
 			for(int i=0;i<listProceduresForTPs.Count;i++) {
-				ProcedureCode procedureCode=ProcedureCodes.GetProcCode(listProceduresForTPs[i].CodeNum);
+				Procedure procedure=listProceduresForTPs[i];
+				ProcedureCode procedureCode=ProcedureCodes.GetProcCode(procedure.CodeNum);
+				TpRowFacts tpRowFacts=new TpRowFacts(procedure,listTreatPlanAttaches.FirstOrDefault(x => x.ProcNum==procedure.ProcNum).Priority);
+				listTpRowFacts.Add(tpRowFacts);
+				tpRowFacts.AptStatus=listAppointments.FirstOrDefault(x => x.AptNum==procedure.AptNum)?.AptStatus??ApptStatus.None;
+				if(procedureCode.TreatArea==TreatmentArea.Surf) {
+					tpRowFacts.SurfShown=ProcLingualClassVs.SurfToDisplay(procedure);//LINGUAL-V: L5 and B5
+				}
+				//Passing in empty lists to simulate what the fee would be if the patient did not have any insurance.
+				tpRowFacts.CatPercUCR=(decimal)Procedures.GetProcFee(PatientCur,new List<PatPlan>(),new List<InsSub>(),new List<InsPlan>(),procedure,listFees:_loadActiveTPData.ListFees);
+				tpRowFacts.Fee=(decimal)procedure.ProcFeeTotal;
+				tpRowFacts.Tax=(decimal)procedure.TaxAmt;
+				tpRowFacts.ProcDiscount=(decimal)procedure.Discount;
+				tpRowFacts.WriteOff=(decimal)ClaimProcs.GetTotalWriteOffEstimateDisplay(_listClaimProcs,procedure.ProcNum);
+				tpRowFacts.EstimateNotes=ClaimProcs.GetEstimateNotes(procedure.ProcNum,_listClaimProcs);
+				tpRowFacts.EstimateDateNote=tpEstimateDates.GetEstimateDateNote(procedure);//Open Dental 25.4
+				DiscountPlanProc discountPlanProc=discountPlanSub==null ? null : listDiscountPlanProcs.FirstOrDefault(x => x.ProcNum==procedure.ProcNum);
+				if(discountPlanProc!=null) {//none when the subscription's discount plan is missing
+					tpRowFacts.DiscountPlanAmt=(decimal)discountPlanProc.DiscountPlanAmt;
+					tpRowFacts.IsOverFrequency=discountPlanProc.doesExceedFreqLimit;
+					tpRowFacts.IsOverAnnualMax=discountPlanProc.doesExceedAnnualMax;
+				}
+				ClaimProc claimProcPri=null; //hold the estimates.
+				ClaimProc claimProcSec=null;
+				if(_listPatPlans.Count>0) { //Primary
+					claimProcPri=ClaimProcs.GetEstimate(_listClaimProcs,procedure.ProcNum,insPlanPri.PlanNum,_listPatPlans[0].InsSubNum);
+					tpRowFacts.CoveragePri=TpCoverageFacts.Of(claimProcPri,isPrimary:true);
+					bool noBillIns=InsPlanPreferences.NoBillIns(procedureCode,listInsPlanPreferences)
+						|| procedure.NoBillIns;//The procedure's own decision (Open Dental 25.4).
+					if((claimProcPri!=null && claimProcPri.NoBillIns) || (claimProcPri==null && noBillIns)) {
+						tpRowFacts.Allowed=-1;
+					}
+					else {
+						Appointment appointmentForProc=listAppointments.Find(x=>x.AptNum==procedure.AptNum);
+						if(appointmentForProc==null) {
+							appointmentForProc=listAppointments.Find(x=>x.AptNum==procedure.PlannedAptNum); //If a scheduled appt doesn't exist, check for a planned one.
+						}
+						tpRowFacts.Allowed=ComputeAllowedAmount(procedure,claimProcPri,_listSubstitutionLinks,lookupFees,_listInsPlans,_loadActiveTPData.BlueBookEstimateData,appointmentForProc);
+					}
+				}
+				if(_listPatPlans.Count>1) { //Secondary
+					claimProcSec=ClaimProcs.GetEstimate(_listClaimProcs,procedure.ProcNum,insPlanSec.PlanNum,_listPatPlans[1].InsSubNum);
+					tpRowFacts.CoverageSec=TpCoverageFacts.Of(claimProcSec,isPrimary:false);
+				}
+				//PAYER-FREQ (payer-history-frequencies.md 1.5): why insurance is $0 for a frequency limit, as the discount plan's row says it
+				tpRowFacts.FrequencyReason=TpFrequencyReason.Get(claimProcPri,claimProcSec,x => Lans.g(_translationString,x));
+			}
+			return listTpRowFacts;
+		}
+
+		///<summary>The rows of an active or inactive plan in the order of listTpRowFacts, with what it adds up to by priority and in all. The one place for the rules of the columns, read from the database or from the OpenPMS
+		///API. isCategoryPercentage: the first coverage is of that kind.</summary>
+		public static List<TpRow> MakeCurrentRows(List<TpRowFacts> listTpRowFacts,bool showMaxDeductions,bool showSubTotals,bool showTotals,bool isCategoryPercentage,bool doProritizeTotals=false) {
+			Meth.NoCheckMiddleTierRole();
+			List<TpRow> listTpRows=new List<TpRow>();
+			decimal subfee,suballowed,totFee,priIns,secIns,subpriIns,allowed,totPriIns,subsecIns,totSecIns,subdiscount,totDiscount,subpat,totPat,totAllowed
+				,taxAmt,subTaxAmt,totTaxAmt,subCatPercUCR,totCatPercUCR;
+			subfee=suballowed=totFee=subpriIns=totPriIns=subsecIns=totSecIns=subdiscount=totDiscount=subpat=totPat=totAllowed=
+				subTaxAmt=totTaxAmt=subCatPercUCR=totCatPercUCR=0;
+			List<DisplayField> listDisplayFields=DisplayFields.GetForCategory(DisplayFieldCategory.TreatmentPlanModule);
+			bool doShowDiscountForCatPercent=listDisplayFields.Any(x => x.InternalName==DisplayFields.InternalNames.TreatmentPlanModule.CatPercUCR)
+				&& listDisplayFields.Any(x => x.InternalName==DisplayFields.InternalNames.TreatmentPlanModule.Fee);
+			for(int i=0;i<listTpRowFacts.Count;i++) {
+				TpRowFacts tpRowFacts=listTpRowFacts[i];
+				Procedure procedure=tpRowFacts.Proc;
+				ProcedureCode procedureCode=ProcedureCodes.GetProcCode(procedure.CodeNum);
 				TpRow row=new TpRow();
 				row.ProcAbbr=procedureCode.AbbrDesc;
-				row.ProvNum=listProceduresForTPs[i].ProvNum;
-				row.DateTP=listProceduresForTPs[i].DateTP;
-				row.ClinicNum=listProceduresForTPs[i].ClinicNum;
-				ApptStatus apptStatus=ApptStatus.None;
-				Appointment appointment=listAppointments.FirstOrDefault(x => x.AptNum==listProceduresForTPs[i].AptNum);
-				if(appointment!=null) {
-					apptStatus=appointment.AptStatus;
-				}
-				row.Appt=GetApptStatusAbbr(listProceduresForTPs[i].PlannedAptNum,listProceduresForTPs[i].AptNum, apptStatus);
-				//Passing in empty lists to simulate what the fee would be if the patient did not have any insurance.
-				row.CatPercUCR=(decimal)Procedures.GetProcFee(PatientCur,new List<PatPlan>(),new List<InsSub>(),new List<InsPlan>(),listProceduresForTPs[i],listFees:_loadActiveTPData.ListFees);
-				decimal fee=(decimal)listProceduresForTPs[i].ProcFeeTotal;
+				row.ProvNum=procedure.ProvNum;
+				row.DateTP=procedure.DateTP;
+				row.ClinicNum=procedure.ClinicNum;
+				row.Appt=GetApptStatusAbbr(procedure.PlannedAptNum,procedure.AptNum,tpRowFacts.AptStatus);
+				row.CatPercUCR=tpRowFacts.CatPercUCR;
+				decimal fee=tpRowFacts.Fee;
 				subfee+=fee;
 				totFee+=fee;
 				#region ShowMaxDed
 				string showPriDeduct="";
 				string showSecDeduct="";
-				ClaimProc claimProc; //holds the estimate.
-				DiscountPlanProc discountPlanProc=null;
-				priIns=0; //We need to clear out priIns in this loop, it's not reset anywhere.
-				if(discountPlanSub!=null) {
-					discountPlanProc=listDiscountPlanProcs.FirstOrDefault(x=>x.ProcNum==listProceduresForTPs[i].ProcNum);
-					priIns=(decimal)(discountPlanProc?.DiscountPlanAmt??0);//none when the subscription's discount plan is missing
-				}
-				if(_listPatPlans.Count>0) { //Primary
-					claimProc=ClaimProcs.GetEstimate(_listClaimProcs,listProceduresForTPs[i].ProcNum,insPlanPri.PlanNum,_listPatPlans[0].InsSubNum);
-					if(claimProc==null || claimProc.EstimateNote.Contains("Frequency Limitation")) {
-						if(claimProc!=null && claimProc.InsEstTotalOverride!=-1) {
-							priIns=(decimal)claimProc.InsEstTotalOverride;
-						}
-						else { 
-							priIns=0;
-						}
-					}
-					else {
-						if(showMaxDeductions) { //whether visible or not
-							priIns=(decimal)ClaimProcs.GetInsEstTotal(claimProc);
-							double ded=ClaimProcs.GetDeductibleDisplay(claimProc);
-							if(ded>0) {
-								showPriDeduct="\r\n"+Lans.g(_translationString,"Pri Deduct Applied: ")+ded.ToStringNetFx("c");
-							}
-						}
-						else {
-							//The payer's frequency limit set the estimate to $0: $0 whether or not Ins Max and Deduct are used (owner, 2026-12-20).
-							priIns=TpFrequencyReason.IsZeroForFrequency(claimProc) ? 0 : (decimal)claimProc.BaseEst;
-						}
-					}
-					bool noBillIns=InsPlanPreferences.NoBillIns(procedureCode,listInsPlanPreferences)
-						|| listProceduresForTPs[i].NoBillIns;//The procedure's own decision (Open Dental 25.4).
-					if((claimProc!=null && claimProc.NoBillIns) || (claimProc==null && noBillIns)) {
-						allowed=-1;
-					}
-					else {
-						Appointment appointmentForProc=listAppointments.Find(x=>x.AptNum==listProceduresForTPs[i].AptNum);
-						if(appointmentForProc==null) {
-							appointmentForProc=listAppointments.Find(x=>x.AptNum==listProceduresForTPs[i].PlannedAptNum); //If a scheduled appt doesn't exist, check for a planned one.
-						}
-						allowed=ComputeAllowedAmount(listProceduresForTPs[i],claimProc,_listSubstitutionLinks,lookupFees,_listInsPlans,_loadActiveTPData.BlueBookEstimateData,appointmentForProc);
+				priIns=tpRowFacts.DiscountPlanAmt??0;
+				if(tpRowFacts.CoveragePri!=null) { //Primary
+					priIns=showMaxDeductions ? tpRowFacts.CoveragePri.WithMax : tpRowFacts.CoveragePri.WithoutMax;
+					if(showMaxDeductions && tpRowFacts.CoveragePri.Deductible>0) {
+						showPriDeduct="\r\n"+Lans.g(_translationString,"Pri Deduct Applied: ")+tpRowFacts.CoveragePri.Deductible.ToStringNetFx("c");
 					}
 				}
-				if(_listPatPlans.Count>1) { //Secondary
-					claimProc=ClaimProcs.GetEstimate(_listClaimProcs,listProceduresForTPs[i].ProcNum,insPlanSec.PlanNum,_listPatPlans[1].InsSubNum);
-					if(claimProc==null) {
-						secIns=0;
+				secIns=0;
+				if(tpRowFacts.CoverageSec!=null) { //Secondary
+					secIns=showMaxDeductions ? tpRowFacts.CoverageSec.WithMax : tpRowFacts.CoverageSec.WithoutMax;
+					if(showMaxDeductions && tpRowFacts.CoverageSec.Deductible>0) {
+						showSecDeduct="\r\n"+Lans.g(_translationString,"Sec Deduct Applied: ")+((decimal)tpRowFacts.CoverageSec.Deductible).ToString("c");
 					}
-					else {
-						if(showMaxDeductions) {
-							secIns=(decimal)ClaimProcs.GetInsEstTotal(claimProc);
-							decimal ded=(decimal)ClaimProcs.GetDeductibleDisplay(claimProc);
-							if(ded>0) {
-								showSecDeduct="\r\n"+Lans.g(_translationString,"Sec Deduct Applied: ")+ded.ToString("c");
-							}
-						}
-						else if(TpFrequencyReason.IsTypedOverLimit(claimProc)) {
-							secIns=(decimal)claimProc.InsEstTotalOverride;//as for the primary: the limit made BaseEst 0
-						}
-						else {
-							secIns=TpFrequencyReason.IsZeroForFrequency(claimProc) ? 0 : (decimal)claimProc.BaseEst;
-						}
-					}
-				} //secondary
-				else { //no secondary ins
-					secIns=0;
 				}
 				#endregion ShowMaxDed
+				allowed=tpRowFacts.Allowed;
 				subpriIns+=priIns;
 				totPriIns+=priIns;
 				subsecIns+=secIns;
@@ -497,17 +509,17 @@ namespace OpenPmsDentalBusiness {
 					suballowed+=allowed;
 					totAllowed+=allowed;
 				}
-				taxAmt=(decimal)listProceduresForTPs[i].TaxAmt;
+				taxAmt=tpRowFacts.Tax;
 				subTaxAmt+=taxAmt;
 				totTaxAmt+=taxAmt;
 				subCatPercUCR+=row.CatPercUCR;
 				totCatPercUCR+=row.CatPercUCR;
-				decimal discount=(decimal)ClaimProcs.GetTotalWriteOffEstimateDisplay(_listClaimProcs,listProceduresForTPs[i].ProcNum);
+				decimal discount=tpRowFacts.WriteOff;
 				decimal writeOffDiscount=discount;
-				if(doShowDiscountForCatPercent && insPlanPrimary!=null && insPlanPrimary.PlanType=="") {//plan is category percentage
+				if(doShowDiscountForCatPercent && isCategoryPercentage) {//plan is category percentage
 					discount+=Math.Max(row.CatPercUCR-fee,0);
 				}
-				decimal procDiscount=(decimal)listProceduresForTPs[i].Discount;
+				decimal procDiscount=tpRowFacts.ProcDiscount;
 				discount+=procDiscount;
 				subdiscount+=discount;
 				totDiscount+=discount;
@@ -515,37 +527,36 @@ namespace OpenPmsDentalBusiness {
 				if(pat<0) {
 					pat=0;
 				}
+				pat=(showMaxDeductions ? tpRowFacts.PatAmt : tpRowFacts.PatAmtWithoutMax)??pat;
 				subpat+=pat;
 				totPat+=pat;
 				//Fill TpRow object with information.
-				row.Priority=Defs.GetName(DefCat.TxPriorities,listTreatPlanAttaches.FirstOrDefault(x => x.ProcNum==listProceduresForTPs[i].ProcNum).Priority);//(Defs.GetName(DefCat.TxPriorities,listProcForTP[i].Priority));
-				row.Tth=(Tooth.Display(listProceduresForTPs[i].ToothNum));
-				if(ProcedureCodes.GetProcCode(listProceduresForTPs[i].CodeNum).TreatArea==TreatmentArea.Surf) {
-					row.Surf=ProcLingualClassVs.SurfToDisplay(listProceduresForTPs[i]);//LINGUAL-V: L5 and B5
+				row.Priority=Defs.GetName(DefCat.TxPriorities,tpRowFacts.Priority);
+				row.Tth=(Tooth.Display(procedure.ToothNum));
+				if(procedureCode.TreatArea==TreatmentArea.Surf) {
+					row.Surf=tpRowFacts.SurfShown;
 				}
-				else if(ProcedureCodes.GetProcCode(listProceduresForTPs[i].CodeNum).TreatArea==TreatmentArea.Sextant) {
-					row.Surf=Tooth.GetSextant(listProceduresForTPs[i].Surf,(ToothNumberingNomenclature)PrefC.GetInt(PrefName.UseInternationalToothNumbers));
+				else if(procedureCode.TreatArea==TreatmentArea.Sextant) {
+					row.Surf=Tooth.GetSextant(procedure.Surf,(ToothNumberingNomenclature)PrefC.GetInt(PrefName.UseInternationalToothNumbers));
 				}
 				else {
-					row.Surf=(listProceduresForTPs[i].Surf); //I think this will properly allow UR, L, etc.
+					row.Surf=(procedure.Surf); //I think this will properly allow UR, L, etc.
 				}
 				row.Code=procedureCode.ProcCode;
-				string descript=ProcedureCodes.GetLaymanTerm(listProceduresForTPs[i].CodeNum);
-				if(listProceduresForTPs[i].ToothRange!="") {
-					descript+=" #"+Tooth.DisplayRange(listProceduresForTPs[i].ToothRange);
+				string descript=ProcedureCodes.GetLaymanTerm(procedure.CodeNum);
+				if(procedure.ToothRange!="") {
+					descript+=" #"+Tooth.DisplayRange(procedure.ToothRange);
 				}
 				if(showMaxDeductions) {
-					estimateNote=ClaimProcs.GetEstimateNotes(listProceduresForTPs[i].ProcNum,_listClaimProcs);
-					if(estimateNote!="") {
-						descript+="\r\n"+estimateNote;
+					if(tpRowFacts.EstimateNotes!="") {
+						descript+="\r\n"+tpRowFacts.EstimateNotes;
 					}
-					string estimateDateNote=tpEstimateDates.GetEstimateDateNote(listProceduresForTPs[i]);//Open Dental 25.4
-					if(estimateDateNote!="") {
-						descript+="\r\n"+estimateDateNote;
+					if(tpRowFacts.EstimateDateNote!="") {
+						descript+="\r\n"+tpRowFacts.EstimateDateNote;
 					}
 				}
 				row.Description=(descript);
-				if(listProceduresForTPs[i].ProcNumLab!=0) {
+				if(procedure.ProcNumLab!=0) {
 					row.Description=$"^ ^ {descript}";
 				}
 				if(showPriDeduct!="") {
@@ -554,25 +565,20 @@ namespace OpenPmsDentalBusiness {
 				if(showSecDeduct!="") {
 					row.Description+=showSecDeduct;
 				}
-				if(discountPlanProc!=null) {
-					if(discountPlanProc.doesExceedFreqLimit) {
+				if(tpRowFacts.DiscountPlanAmt!=null) {
+					if(tpRowFacts.IsOverFrequency) {
 						row.Description+=" - "+Lans.g(_translationString,"Frequency Limitation");
 					}
-					else if(discountPlanProc.doesExceedAnnualMax) {
+					else if(tpRowFacts.IsOverAnnualMax) {
 						row.Description+=" - "+Lans.g(_translationString,"Over Annual Max");
 					}
 				}
-				else {//PAYER-FREQ (payer-history-frequencies.md 1.5): why insurance is $0 for a frequency limit, as the discount plan's row says it
-					ClaimProc claimProcPriReason=_listPatPlans.Count>0
-						? ClaimProcs.GetEstimate(_listClaimProcs,listProceduresForTPs[i].ProcNum,insPlanPri.PlanNum,_listPatPlans[0].InsSubNum) : null;
-					ClaimProc claimProcSecReason=_listPatPlans.Count>1
-						? ClaimProcs.GetEstimate(_listClaimProcs,listProceduresForTPs[i].ProcNum,insPlanSec.PlanNum,_listPatPlans[1].InsSubNum) : null;
-					TpFrequencyReason tpFrequencyReason=TpFrequencyReason.Get(claimProcPriReason,claimProcSecReason,x => Lans.g(_translationString,x));
-					row.Description+=tpFrequencyReason.Suffix;
-					row.DescriptionToolTip=tpFrequencyReason.ToolTip;
+				else {//PAYER-FREQ
+					row.Description+=tpRowFacts.FrequencyReason.Suffix;
+					row.DescriptionToolTip=tpRowFacts.FrequencyReason.ToolTip;
 				}
-				row.Prognosis=Defs.GetName(DefCat.Prognosis,PIn.Long(listProceduresForTPs[i].Prognosis.ToString()));
-				row.Dx=Defs.GetValue(DefCat.Diagnosis,PIn.Long(listProceduresForTPs[i].Dx.ToString()));
+				row.Prognosis=Defs.GetName(DefCat.Prognosis,PIn.Long(procedure.Prognosis.ToString()));
+				row.Dx=Defs.GetValue(DefCat.Diagnosis,PIn.Long(procedure.Dx.ToString()));
 				row.Fee=fee;
 				row.PriIns=priIns;
 				row.SecIns=secIns;
@@ -580,14 +586,13 @@ namespace OpenPmsDentalBusiness {
 				row.Pat=pat;
 				row.FeeAllowed=allowed;
 				row.TaxEst=taxAmt;
-				row.ColorText=Defs.GetColorForText(DefCat.TxPriorities,listTreatPlanAttaches.FirstOrDefault(y => y.ProcNum==listProceduresForTPs[i].ProcNum).Priority);
-				Procedure procedure=listProceduresForTPs[i].Copy();
-				long priority=listTreatPlanAttaches.FirstOrDefault(x => x.ProcNum==procedure.ProcNum).Priority;
+				row.ColorText=Defs.GetColorForText(DefCat.TxPriorities,tpRowFacts.Priority);
+				row.HasSubstCode=tpRowFacts.HasSubstCode;
 				row.RowType=TpRowType.TpRow;
 				listTpRows.Add(row);
 				#region subtotal
 				if(showSubTotals &&
-					 (i==listProceduresForTPs.Count-1 || listTreatPlanAttaches.FirstOrDefault(x => x.ProcNum==listProceduresForTPs[i+1].ProcNum).Priority!=priority)) {
+					 (i==listTpRowFacts.Count-1 || listTpRowFacts[i+1].Priority!=tpRowFacts.Priority)) {
 					row=new TpRow();
 					row.Description=Lans.g(_translationString,"Subtotal");
 					row.Fee=subfee;
@@ -598,12 +603,12 @@ namespace OpenPmsDentalBusiness {
 					row.FeeAllowed=suballowed;
 					row.TaxEst=subTaxAmt;
 					row.CatPercUCR=subCatPercUCR;
-					row.ColorText=Defs.GetColorForText(DefCat.TxPriorities,listTreatPlanAttaches.FirstOrDefault(y => y.ProcNum==listProceduresForTPs[i].ProcNum).Priority);
+					row.ColorText=Defs.GetColorForText(DefCat.TxPriorities,tpRowFacts.Priority);
 					row.Bold=true;
 					row.ColorLborder=System.Drawing.Color.Black;
 					row.RowType=TpRowType.SubTotal;
 					if(doProritizeTotals) {
-						row.Priority=Defs.GetName(DefCat.TxPriorities,listTreatPlanAttaches.FirstOrDefault(x => x.ProcNum==listProceduresForTPs[i].ProcNum).Priority);
+						row.Priority=Defs.GetName(DefCat.TxPriorities,tpRowFacts.Priority);
 					}
 					listTpRows.Add(row);
 					subfee=0;
@@ -760,6 +765,8 @@ namespace OpenPmsDentalBusiness {
 		public decimal TaxEst;
 		public long ProvNum;
 		public DateTime DateTP;
+		///<summary>The column Sub, when the OpenPMS API told it with the row; else null.</summary>
+		public bool? HasSubstCode;
 		public long ClinicNum;
 		public string Appt;
 		public decimal CatPercUCR;

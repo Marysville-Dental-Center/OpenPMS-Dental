@@ -159,7 +159,7 @@ namespace OpenPmsDentalBusiness{
 				procTP.Priority=listTreatPlanAttaches.FirstOrDefault(x => x.ProcNum==procedure.ProcNum).Priority;//proc.Priority;
 				procTP.ToothNumTP=Tooth.Display(procedure.ToothNum);
 				if(ProcedureCodes.GetProcCode(procedure.CodeNum).TreatArea==TreatmentArea.Surf) {
-					procTP.Surf=ProcLingualClassVs.SurfToDisplay(procedure);//LINGUAL-V: L5 and B5
+					procTP.Surf=listTpRows[i].Surf;//LINGUAL-V: L5 and B5, as the row shows it
 				}
 				else {
 					procTP.Surf=procedure.Surf;//for UR, L, etc.
