@@ -99,7 +99,9 @@ namespace InsuranceTests {
 			foreach(JsonElement element in jsonElement.GetProperty("Used").EnumerateArray()) {
 				bool isPlan=Is(element,"From","Plan","Claim");
 				string code=element.GetProperty("Code").GetString()!;
-				GetCodeNum(code);
+				if(code!="") {//an adjustment to insurance benefits is of no procedure
+					GetCodeNum(code);
+				}
 				(isPlan ? listClaimProcHistsLoop : listClaimProcHists).Add(new ClaimProcHist { ProcDate=GetDate(element),StrProcCode=code,Amount=element.GetProperty("Paid").GetDouble(),
 					Deduct=element.GetProperty("Deductible").GetDouble(),PlanNum=PLAN_NUM,InsSubNum=INS_SUB_NUM,PatNum=Is(element,"Who","Other","Patient") ? PAT_NUM+1 : PAT_NUM,
 					Status=isPlan ? ClaimProcStatus.Estimate : ClaimProcStatus.Received,IsDateAsOf=isPlan,Surf="",ToothNum="",ToothRange="" });

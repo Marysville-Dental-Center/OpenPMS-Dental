@@ -26,7 +26,7 @@
 
 ## Tests
 
-- `InsuranceTests`: `EstimateCases.json`, 1,128 cases, 609 of them with a mark or beside one; the OpenPMS API's estimate is held to the same file. `YearlyMaximumDbTests`: kept, copied, carried over, deleted, a row of an earlier benefit with the same number, the words.
+- `InsuranceTests`: `EstimateCases.json`, 1,174 cases, 609 of them with a mark or beside one; the OpenPMS API's estimate is held to the same file. `YearlyMaximumDbTests`: kept, copied, carried over, deleted, a row of an earlier benefit with the same number, the words.
 - `BPROCTests`, `BenefitsWindowDbTests`: opened and saved without a click nothing is decided; a click; a new limit; the grey box; the column; orthodontics that counts.
 - `ForkMigrationTests`, `BenefitYearlyMaxStepTests`. `OpenPmsApiTests`, `PlanSave_SendsYearlyMaximum_WhenTheApiKeepsIt`.
 - Pictures: `YearlyMaxGallery` (`OPMS_YEARLYMAX_GALLERY`).

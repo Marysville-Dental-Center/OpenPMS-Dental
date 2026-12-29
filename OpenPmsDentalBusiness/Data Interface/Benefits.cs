@@ -798,7 +798,11 @@ namespace OpenPmsDentalBusiness {
 				}
 				//Keep track of historic deductibles that have already been used and match benInd's category.
 				//All historical deductibles (including category specific ones) count towards the general deductible category so that they are accounted for.
-				if(benefitInd.CovCatNum > 0) {
+				if(benefitInd.CovCatNum > 0 && listClaimProcHists[i].StrProcCode=="") {
+					//An adjustment to insurance benefits, or a total payment: of no procedure, so of the general deductible, as with the limits.
+					isOfCategory=CovCats.GetEbenCat(benefitInd.CovCatNum)==EbenefitCategory.General;
+				}
+				else if(benefitInd.CovCatNum > 0) {
 					List<CovSpan> listCovSpansForCat=CovSpans.GetForCat(benefitInd.CovCatNum);
 					for(int j=0;j<listCovSpansForCat.Count;j++) {
 						if(String.Compare(listClaimProcHists[i].StrProcCode,listCovSpansForCat[j].FromCode)>=0 
