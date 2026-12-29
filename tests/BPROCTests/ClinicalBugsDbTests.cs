@@ -2110,15 +2110,33 @@ namespace BPROCTests {
 		#endregion Tobacco cessation (READS-CLINICAL, C1)
 
 		#region The smoking status and the rules (READS-CLINICAL, C3 and C4)
-		///<summary>With nothing selected in the box of the smoking statuses Save wrote "2" over the patient's status: the box is empty without the EHR features, and it selects nothing for a SNOMED CT code that is not one of
-		///its eight. A "2" from then is shown as None, and goes with the next save of a filled box.</summary>
+		///<summary>With nothing selected in the box of the smoking statuses Save wrote "2" over the patient's status: the box is empty without the EHR features, and it selected nothing for a SNOMED CT code that is not one of
+		///its eight. A code whose list was not imported was shown as None, and Save cleared it. A "2" from then goes with the next Save.</summary>
 		[TestMethod]
 		public void SmokingStatus_ThatTheBoxDoesNotSelect_IsKept() {
 			const string OTHER_CODE="999000222";
+			const string UNKNOWN_CODE="999000333";//not in the list
 			bool isEhrShown=PrefC.GetBool(PrefName.ShowFeatureEhr);
 			DataCore.NonQ("INSERT INTO snomed (SnomedCode,Description) VALUES ('"+OTHER_CODE+"','Synthetic smoking status')");
+			void AssertShown(Form form,string smokingSnoMed) {
+				string text=WindowRig.Get<System.Windows.Forms.ComboBox>(form,"comboSmokeStatus").Text;
+				if(smokingSnoMed=="" || smokingSnoMed=="2") {
+					Assert.AreEqual("None",text);
+				}
+				else if(smokingSnoMed==OTHER_CODE) {
+					Assert.AreEqual("Synthetic smoking status",text);
+				}
+				else if(smokingSnoMed==UNKNOWN_CODE) {
+					Assert.AreEqual(UNKNOWN_CODE+" (unknown code)",text);
+				}
+				else {
+					Assert.AreNotEqual("None",text);
+				}
+			}
 			try {
-				foreach((bool isEhr,string smokingSnoMed,string expected) in new[] { (false,"266919005","266919005"),(false,OTHER_CODE,OTHER_CODE),(false,"",""),(true,"266919005","266919005"),(true,OTHER_CODE,OTHER_CODE),(true,"",""),(true,"2","") }) {
+				foreach((bool isEhr,string smokingSnoMed,string expected) in new[] { (false,"266919005","266919005"),(false,OTHER_CODE,OTHER_CODE),(false,"",""),(true,"266919005","266919005"),(true,OTHER_CODE,OTHER_CODE),(true,"",""),(true,"2",""),(false,"2",""),(false,UNKNOWN_CODE,UNKNOWN_CODE),
+					(true,UNKNOWN_CODE,UNKNOWN_CODE) })
+				{
 					Prefs.UpdateBool(PrefName.ShowFeatureEhr,isEhr);
 					Patient patient=Patients.GetPat(NewPatient());
 					DataCore.NonQ("UPDATE patient SET SmokingSnoMed='"+smokingSnoMed+"' WHERE PatNum="+patient.PatNum);
@@ -2127,6 +2145,9 @@ namespace BPROCTests {
 						patient=Patients.GetPat(patient.PatNum);
 						using FormMedical formMedical=new FormMedical(PatientNotes.Refresh(patient.PatNum,patient.Guarantor),patient);
 						Load(formMedical,"FormMedical_Load");
+						if(isEhr) {
+							AssertShown(formMedical,smokingSnoMed);
+						}
 						WindowRig.Call(formMedical,"butSave_Click");
 						Assert.AreEqual(expected,GetStored(),"Medical, EHR "+isEhr+", "+smokingSnoMed);
 						if(!isEhr) {
@@ -2135,6 +2156,7 @@ namespace BPROCTests {
 						DataCore.NonQ("UPDATE patient SET SmokingSnoMed='"+smokingSnoMed+"' WHERE PatNum="+patient.PatNum);
 						using FormEhrPatientSmoking formEhrPatientSmoking=new FormEhrPatientSmoking { PatCur=Patients.GetPat(patient.PatNum) };
 						Load(formEhrPatientSmoking,"FormPatientSmoking_Load");
+						AssertShown(formEhrPatientSmoking,smokingSnoMed);
 						WindowRig.Call(formEhrPatientSmoking,"butSave_Click");
 						Assert.AreEqual(expected,GetStored(),"Smoking status, "+smokingSnoMed);
 					});

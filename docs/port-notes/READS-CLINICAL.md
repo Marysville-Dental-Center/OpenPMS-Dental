@@ -84,7 +84,7 @@ Saving a medication, a problem, an allergy or vital signs compares them with the
 | | Bug | Place |
 |---|---|---|
 | C1 | *BUG, fixed* The note of a medication to stop smoking stood in the column Declined, as if the patient had declined it, and the row stood below the others | `FormMedical` and `FormEhrPatientSmoking`, `FillGridInterventions`; `ClinicalBugsDbTests` |
-| C3 | *BUG, fixed* With nothing selected in the box of the smoking statuses, Save wrote "2" as the patient's status: without the EHR features, when the box is never filled, and for a SNOMED CT code outside the box's eight. Now the stored status stays. A "2" from then is shown as None and goes with the next Save of a filled box | `FormMedical` and `FormEhrPatientSmoking`, `butSave_Click`; `ClinicalBugsDbTests` |
+| C3 | *BUG, fixed* With nothing selected in the box of the smoking statuses, Save wrote "2" as the patient's status: without the EHR features, when the box is never filled, and for a SNOMED CT code outside the box's eight, which the box did not show either. One whose list of codes was not imported was shown as None, and Save cleared it. Now such a status is shown, by its name or its code, and stays until somebody chooses another. A stored "2" is no status: the next Save empties it, with and without the EHR features | `SmokingStatusBox`, for `FormMedical` and `FormEhrPatientSmoking`; `ClinicalBugsDbTests` |
 | C4 | *BUG, fixed* The rules for clinical decisions, below | `EhrTriggers.TriggerMatch`, now `EhrTriggerMatcher`; `DecisionRuleCasesTests` |
 | C2 | *CLOSE (program)* The list of all medications is read again at each filling of Medical. The same for each match of a prescription alert: gone | `FillMeds`; `RxAlertL` |
 
@@ -107,6 +107,8 @@ Which rules hold, and the text that says why, is worked out in `EhrTriggerMatche
 | 11 | A weight of 150.3 did not meet "150.3 or more", since its stored form is a little less | compared as typed |
 
 A lab result, an allergy and a reconciled list are stored before their rules are asked for, so nothing changes there. A vital sign counts only while it is entered, as before. All conditions on the age together are one condition, and so are those on one vital sign.
+
+"One of each category" takes the age and the gender as one category, as it always has; the comment in the code, which listed them as two, is corrected.
 
 ## 6. For the service
 

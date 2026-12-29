@@ -902,18 +902,7 @@ namespace OpenPmsDental {
 					}
 				}
 			}
-			comboSmokeStatus.SelectedIndex=0;//None
-			try {
-				comboSmokeStatus.SelectedIndex=(int)Enum.Parse(typeof(SmokingSnoMed),"_"+_patient.SmokingSnoMed,true)+1;
-			}
-			catch {
-				//if not one of the statuses in the enum, get the Snomed object from the patient's current smoking snomed code
-				Snomed snomedSmoke=Snomeds.GetByCode(_patient.SmokingSnoMed);
-				if(snomedSmoke!=null) {//valid snomed code, set the combo box text to this snomed description
-					comboSmokeStatus.SelectedIndex=-1;
-					comboSmokeStatus.Text=snomedSmoke.Description;
-				}
-			}
+			SmokingStatusBox.SelectStored(comboSmokeStatus,_patient.SmokingSnoMed);
 			#endregion
 			//This takes a while the first time the window loads due to Code Systems.
 			Cursor=Cursors.WaitCursor;
@@ -1144,7 +1133,7 @@ namespace OpenPmsDental {
 		}
 
 		private void comboSmokeStatus_SelectionChangeCommitted(object sender,EventArgs e) {
-			if(comboSmokeStatus.SelectedIndex<1) {//If None or text set to other selected Snomed code so -1, do not create an event
+			if(!SmokingStatusBox.IsOneOfTheEight(comboSmokeStatus.SelectedIndex)) {//None, or the patient's own other code: do not create an event
 				return;
 			}
 			//Insert measure event if one does not already exist for this date
@@ -1435,20 +1424,11 @@ namespace OpenPmsDental {
 			return formEhrNotPerformedEdit.DialogResult==DialogResult.OK ? formEhrNotPerformedEdit.EhrNotPerfCur.EhrNotPerformedNum : 0;
 		}
 
-		///<summary>What the box of the smoking statuses stands for: the first is None, the others are those of the enumeration in their order. With nothing selected the stored status stays: the box was never filled, or
-		///the status is another SNOMED CT code, which the box only shows.</summary>
-		internal static string GetSmokingSnoMed(int selectedIndex,string smokingSnoMedStored) {
-			if(selectedIndex<0) {
-				return smokingSnoMedStored;
-			}
-			return selectedIndex==0 ? "" : ((SmokingSnoMed)(selectedIndex-1)).ToString().Substring(1);
-		}
-
 		private void butSave_Click(object sender, System.EventArgs e) {
 			if(!CanLeaveDictation() || !CanSaveDictated() || _textLimits.IsTooLong()) {
 				return;
 			}
-			_patient.SmokingSnoMed=GetSmokingSnoMed(comboSmokeStatus.SelectedIndex,_patient.SmokingSnoMed);
+			_patient.SmokingSnoMed=SmokingStatusBox.GetSmokingSnoMed(comboSmokeStatus.SelectedIndex,_patient.SmokingSnoMed);
 			_patient.Premed=checkPremed.Checked;
 			_patient.MedUrgNote=textMedUrgNote.Text;
 			if(ClinicalCalls.IsOn()) {

@@ -87,18 +87,7 @@ namespace OpenPmsDental {
 					}
 				}
 			}
-			comboSmokeStatus.SelectedIndex=0;//None
-			try {
-				comboSmokeStatus.SelectedIndex=(int)Enum.Parse(typeof(SmokingSnoMed),"_"+PatCur.SmokingSnoMed,true)+1;
-			}
-			catch {
-				//if not one of the statuses in the enum, get the Snomed object from the patient's current smoking snomed code
-				Snomed smokeCur=Snomeds.GetByCode(PatCur.SmokingSnoMed);
-				if(smokeCur!=null) {//valid snomed code, set the combo box text to this snomed description
-					comboSmokeStatus.SelectedIndex=-1;
-					comboSmokeStatus.Text=smokeCur.Description;
-				}
-			}
+			SmokingStatusBox.SelectStored(comboSmokeStatus,PatCur.SmokingSnoMed);
 			#endregion
 			//This takes a while the first time the window loads due to Code Systems.
 			Cursor=Cursors.WaitCursor;
@@ -297,7 +286,7 @@ namespace OpenPmsDental {
 		}
 
 		private void comboSmokeStatus_SelectionChangeCommitted(object sender,EventArgs e) {
-			if(comboSmokeStatus.SelectedIndex<1) {//If None or text set to other selected Snomed code so -1, do not create an event
+			if(!SmokingStatusBox.IsOneOfTheEight(comboSmokeStatus.SelectedIndex)) {//None, or the patient's own other code: do not create an event
 				return;
 			}
 			//Insert measure event if one does not already exist for this date
@@ -533,7 +522,7 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
-			PatCur.SmokingSnoMed=FormMedical.GetSmokingSnoMed(comboSmokeStatus.SelectedIndex,PatCur.SmokingSnoMed);
+			PatCur.SmokingSnoMed=SmokingStatusBox.GetSmokingSnoMed(comboSmokeStatus.SelectedIndex,PatCur.SmokingSnoMed);
 			Patients.Update(PatCur,_patOld);
 			DialogResult=DialogResult.OK;
 		}

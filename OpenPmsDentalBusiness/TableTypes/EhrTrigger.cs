@@ -172,7 +172,7 @@ namespace OpenPmsDentalBusiness {
 	public enum MatchCardinality {
 		///<summary>0 - If any one of the conditions are met from any of the categories.</summary>
 		One,
-		///<summary>1 - Must have one match from each of the categories with set values. Categories are :Medication, Allergy, Problem, Vitals, Age, Gender, and Lab Results.</summary>
+		///<summary>1 - Must have one match from each of the categories with set values. Categories are: Medication, Allergy, Problem, Vitals, Demographics (age and gender together are one), and Lab Results.</summary>
 		OneOfEachCategory,
 		///<summary>2 - Must match any two conditions, may be from same category.</summary>
 		TwoOrMore,

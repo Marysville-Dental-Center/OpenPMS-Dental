@@ -1415,8 +1415,8 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - Lab import: a message with the number of an order in another patient's chart moves that order to the patient you chose, as before. Now a message says from whose chart it was taken and how many of its images stayed there (look at
   them, and move them in Images or detach them), and the Audit Trail of both patients has a line.
 - Medical and EHR, Tobacco Use: the note of a medication to stop smoking stands under Documentation. It stood under Declined, as if the patient had declined the medication.
-- Medical and EHR, Tobacco Use: Save keeps a smoking status that its box cannot show. Without the EHR features, or with another SNOMED CT code than the box's eight, Save wrote "2" over it. Such a "2" is shown as None, and goes with
-  the next Save while the EHR features are on.
+- Medical and EHR, Tobacco Use: Save keeps a smoking status that is not one of the box's eight, and the box shows it, by its code when the list of codes was not imported. Save wrote "2" over it or cleared it, and wrote "2" for
+  every patient without the EHR features. The next Save of Medical takes such a "2" away.
 - Rules for clinical decisions (EHR triggers): "at least" and "at most" for the age, height, weight and BMI are met by more than the exact number; a rule that needs all its conditions can have two on the age or on a vital sign, and
   asks for its problems too; a lab result is found by its second code, and only by a code that the rule names; a lab code that was not imported no longer ends in an error. What is being added counts for a rule that needs several
   things. An age that is not known, and a vital sign that was not taken, meet nothing. The message says what met the rule, also for an allergy, a lab result, a vital sign and a medication without an RxNorm name.
