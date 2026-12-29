@@ -311,6 +311,8 @@ namespace OpenPmsDentalBusiness.Api.ProgramLinks {
 			return G("This places a paid order with the vendor.")+"\r\n\r\n"+G("Estimated total")+": "+_postcardOrder.EstimatedTotal.ToString("c",CultureInfo.CurrentCulture)+"\r\n\r\n"+G("Place the order?");
 		}
 
+		public override bool IsWindowFitted => true;
+
 		public override string GetNotSure() {
 			return G("It is there, or you aren't sure? Close this window: Open PMS goes on looking, which buys nothing.");
 		}

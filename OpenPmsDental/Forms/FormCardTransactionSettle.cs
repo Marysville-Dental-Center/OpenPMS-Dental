@@ -98,6 +98,10 @@ namespace OpenPmsDental {
 				}
 				y+=arrayControls.Max(x => x.Height)+gap;
 			}
+			int heightEmpty=butSave.Top-LayoutManager.Scale(8)-y;
+			if(_ledgerQuestion.IsWindowFitted && heightEmpty>0) {
+				Height-=heightEmpty;//Save is anchored to the bottom
+			}
 		}
 
 		private void FillPayments(List<Payment> listPayments,Func<Payment,string> funcGetType,Func<Payment,string> funcGetEnteredBy) {

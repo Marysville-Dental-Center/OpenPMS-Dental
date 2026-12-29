@@ -368,6 +368,8 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			return new CardSettleAnswer(G("It isn't there."),G("It can be sent again."));
 		}
 
+		public override bool IsWindowFitted => true;
+
 		public override string GetNotSure() {
 			return G("Not sure yet? Close this window: nothing changes. Somebody may have entered a similar one by hand.");
 		}

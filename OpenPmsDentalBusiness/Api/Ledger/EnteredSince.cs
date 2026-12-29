@@ -76,6 +76,8 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		public virtual bool HasNumber => false;
 		public virtual bool HasAmount => false;
 		public virtual bool HasPayments => false;
+		///<summary>The window is only as high as the question needs.</summary>
+		public virtual bool IsWindowFitted => false;
 		///<summary>What closing the window without an answer means; "" to say nothing.</summary>
 		public virtual string GetNotSure() {
 			return "";
