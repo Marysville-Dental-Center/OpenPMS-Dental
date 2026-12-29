@@ -25,6 +25,8 @@ namespace ApiTrialTests {
 		private readonly List<string> _listTables=new List<string>();
 		///<summary>Those whose keys the database makes.</summary>
 		private readonly HashSet<string> _hashSetTablesNumbered=new HashSet<string>();
+		///<summary>By table: how it is made, without its next number.</summary>
+		private readonly Dictionary<string,string> _dictCreates=new Dictionary<string,string>(StringComparer.Ordinal);
 		public TrialDatabaseAddress AddressA { get; }
 		public TrialDatabaseAddress AddressB { get; }
 		///<summary>The two of the pair, then the copies that were asked for.</summary>
@@ -77,6 +79,7 @@ namespace ApiTrialTests {
 					_listTables=GetColumn(mySqlConnection,"SHOW TABLES");
 					_hashSetTablesNumbered=new HashSet<string>(GetColumn(mySqlConnection,"SELECT TABLE_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA='"+_addressStart.Name+"' "
 						+"AND EXTRA LIKE '%auto_increment%'"),StringComparer.Ordinal);
+					_listTables.ForEach(x => _dictCreates[x]=ReadCreate(mySqlConnection,x));
 				}
 				Addresses.ToList().ForEach(Create);
 				CopyStart(_listTables);
@@ -146,17 +149,22 @@ namespace ApiTrialTests {
 			}
 		}
 
-		///<summary>isRouted: the second side, whose new rows all get numbers far from the first's (KeyNumbers).</summary>
+		private static string ReadCreate(MySqlConnection mySqlConnection,string table) {
+			using MySqlCommand mySqlCommand=new MySqlCommand("SHOW CREATE TABLE `"+table+"`",mySqlConnection);
+			using MySqlDataReader mySqlDataReader=mySqlCommand.ExecuteReader();
+			mySqlDataReader.Read();
+			return Regex.Replace(mySqlDataReader.GetString(1),@"(?<=^\).*) AUTO_INCREMENT=\d+\b","",RegexOptions.Multiline);//of the options, in the last line
+		}
+
+		///<summary>isRouted: the second side, whose new rows all get numbers far from the first's (KeyNumbers). Each table is made with its number: an ALTER after it took twice as long as making it.</summary>
 		private void CopyStart(List<string> listTables,TrialDatabaseAddress address,bool isRouted) {
 			using MySqlConnection mySqlConnection=address.Open();
 			Execute(mySqlConnection,"SET sql_mode='NO_AUTO_VALUE_ON_ZERO'");
 			foreach(string table in listTables) {
 				string name="`"+table+"`";
 				string nameStart="`"+_addressStart.Name+"`."+name;
-				string alter=!_hashSetTablesNumbered.Contains(table) ? "" : isRouted ? KeyNumbers.GetAlter(table,_listTables.IndexOf(table)) : KeyNumbers.GetAlterA(table);
-				Execute(mySqlConnection,"DROP TABLE IF EXISTS "+name+";CREATE TABLE "+name+" LIKE "+nameStart+";"
-					+(alter=="" ? "" : alter+";")
-					+"INSERT INTO "+name+" SELECT * FROM "+nameStart);
+				string option=!_hashSetTablesNumbered.Contains(table) ? "" : isRouted ? KeyNumbers.GetOption(_listTables.IndexOf(table)) : KeyNumbers.GetOptionA(table);
+				Execute(mySqlConnection,"DROP TABLE IF EXISTS "+name+";"+_dictCreates[table]+" "+option+";INSERT INTO "+name+" SELECT * FROM "+nameStart);
 			}
 		}
 

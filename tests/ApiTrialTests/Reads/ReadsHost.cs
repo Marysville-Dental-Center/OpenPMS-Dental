@@ -78,6 +78,7 @@ namespace ApiTrialTests.Reads {
 		private readonly DatabaseWatcher _databaseWatcher;
 		private readonly ActivityListener _activityListener;
 		private readonly Dictionary<string,ReadWrites> _dictWrites=new Dictionary<string,ReadWrites>(StringComparer.Ordinal);
+		private readonly StatementWatch _statementWatch=new StatementWatch();
 		private int _countCommands;
 		private DateTime _now;
 
@@ -90,6 +91,12 @@ namespace ApiTrialTests.Reads {
 				ActivityStarted=x => {
 					if(x.OperationName=="Execute") {
 						Interlocked.Increment(ref _countCommands);
+						_statementWatch.Start();
+					}
+				},
+				ActivityStopped=x => {
+					if(x.OperationName=="Execute") {
+						_statementWatch.Stop(StatementWatch.GetText(x));
 					}
 				} };
 			ActivitySource.AddActivityListener(_activityListener);
@@ -183,7 +190,12 @@ namespace ApiTrialTests.Reads {
 				_dictWrites[readTrial.Name]=readWrites=new ReadWrites(readTrial.Writes.Select(x => ((int)x).ToString(CultureInfo.InvariantCulture)),readTrial.IsLineEachTime || _requestRecorder==null,
 					readTrial.IsReread && _requestRecorder!=null);//the program's own way has a line each time, on both sides
 			}
-			_databaseWatcher.AddChanges(new SideResult(),_databaseWatcher.FindChanged());//what finding the arguments wrote is none of the reading
+			bool mayHaveWritten=_statementWatch.TakeMayHaveWritten();
+			List<string> listChanged=_databaseWatcher.FindChanged();
+			if(_requestRecorder==null && !mayHaveWritten && listChanged.Count>0) {//Read relies on it
+				throw new InvalidOperationException("Something wrote to "+string.Join(", ",listChanged)+" that is no statement of this process.");
+			}
+			_databaseWatcher.AddChanges(new SideResult(),listChanged);//what finding the arguments wrote is none of the reading
 			//The API first: the line of an opening is then its own.
 			UseRouted();
 			List<Outcome> listRouted=listReadCases.Select(x => Read(GetRouted(x),isRouted:true,_requestRecorder!=null && readWrites.IsAskedAgain ? 2 : 1,
@@ -247,7 +259,10 @@ namespace ApiTrialTests.Reads {
 					}
 				}
 				SideResult sideResult=new SideResult();
-				_databaseWatcher.AddChanges(sideResult,_databaseWatcher.FindChanged());
+				//With a service somebody else writes too, so the database is asked. Without one only this process does, and it knows its statements.
+				if(_requestRecorder!=null || _statementWatch.TakeMayHaveWritten()) {
+					_databaseWatcher.AddChanges(sideResult,_databaseWatcher.FindChanged());
+				}
 				outcome.Written.Add((ReadWritten.From(sideResult),DateTime.Now));
 			}
 			return outcome;

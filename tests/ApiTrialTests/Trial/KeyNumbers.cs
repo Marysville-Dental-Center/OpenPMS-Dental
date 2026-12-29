@@ -27,13 +27,24 @@ namespace ApiTrialTests {
 
 		///<summary>index: the table's place among all tables, by name.</summary>
 		public static string GetAlter(string table,int index) {
-			return "ALTER TABLE `"+table+"` AUTO_INCREMENT="+(FIRST+index*STEP).ToString(CultureInfo.InvariantCulture);
+			return "ALTER TABLE `"+table+"` "+GetOption(index);
+		}
+
+		///<summary>As the table's option, for a table that is made with its number.</summary>
+		public static string GetOption(int index) {
+			return "AUTO_INCREMENT="+(FIRST+index*STEP).ToString(CultureInfo.InvariantCulture);
 		}
 
 		///<summary>On the direct side; "" for a table that shares no column of keys: it goes on with its own next number.</summary>
 		public static string GetAlterA(string table) {
+			string option=GetOptionA(table);
+			return option=="" ? "" : "ALTER TABLE `"+table+"` "+option;
+		}
+
+		///<summary>As GetAlterA, for a table that is made with its number.</summary>
+		public static string GetOptionA(string table) {
 			int index=_listTablesShared.Value.IndexOf(table);
-			return index<0 ? "" : "ALTER TABLE `"+table+"` AUTO_INCREMENT="+(FIRST_A+index*STEP_A).ToString(CultureInfo.InvariantCulture);
+			return index<0 ? "" : "AUTO_INCREMENT="+(FIRST_A+index*STEP_A).ToString(CultureInfo.InvariantCulture);
 		}
 
 		///<summary>By name. And emailtemplate: the start has none, and old attachments that name the number 1, which A's first new template would have.</summary>

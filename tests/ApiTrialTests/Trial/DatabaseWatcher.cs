@@ -4,10 +4,14 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using MySqlConnector;
 
 namespace ApiTrialTests {
 	public sealed class DatabaseWatcher:IDisposable {
+		///<summary>So many ask for the checksums, each of a part of the tables: 475 tables take one alone twice as long, and after every read or action somebody waits for them.</summary>
+		private const int CONNECTIONS=4;
+		private readonly List<MySqlConnection> _listMySqlConnections;
 		private readonly MySqlConnection _mySqlConnection;
 		private readonly Dictionary<string,string> _dictSelects=new Dictionary<string,string>(StringComparer.Ordinal);
 		private Dictionary<string,string> _dictChecksums=new Dictionary<string,string>(StringComparer.Ordinal);
@@ -18,7 +22,8 @@ namespace ApiTrialTests {
 
 		///<summary>Reads the whole database once.</summary>
 		public DatabaseWatcher(TrialDatabaseAddress trialDatabaseAddress) {
-			_mySqlConnection=trialDatabaseAddress.Open();
+			_listMySqlConnections=Enumerable.Range(0,CONNECTIONS).Select(x => trialDatabaseAddress.Open()).ToList();
+			_mySqlConnection=_listMySqlConnections[0];
 			ReadShapes(trialDatabaseAddress.Name);
 			_dictChecksums=ReadChecksums();
 			foreach(string table in Shapes.Keys) {
@@ -27,7 +32,7 @@ namespace ApiTrialTests {
 		}
 
 		public void Dispose() {
-			_mySqlConnection.Dispose();
+			_listMySqlConnections.ForEach(x => x.Dispose());
 		}
 
 		///<summary>The tables changed since this was last asked.</summary>
@@ -49,8 +54,10 @@ namespace ApiTrialTests {
 
 		///<summary>After a reset: these tables are other ones now.</summary>
 		public void ReadAgain(IEnumerable<string> tables) {
-			_mySqlConnection.Close();//the kit's reset may have started the server again
-			_mySqlConnection.Open();
+			foreach(MySqlConnection mySqlConnection in _listMySqlConnections) {
+				mySqlConnection.Close();//the kit's reset may have started the server again
+				mySqlConnection.Open();
+			}
 			foreach(string table in tables) {
 				_dictRows[table]=ReadRows(table);
 			}
@@ -105,7 +112,17 @@ namespace ApiTrialTests {
 
 		private Dictionary<string,string> ReadChecksums() {
 			Dictionary<string,string> dictChecksums=new Dictionary<string,string>(StringComparer.Ordinal);
-			using MySqlCommand mySqlCommand=new MySqlCommand("CHECKSUM TABLE "+string.Join(",",Shapes.Keys.Select(x => "`"+x+"`")),_mySqlConnection);
+			Task<Dictionary<string,string>>[] arrayTasks=_listMySqlConnections.Select((x,part) => Task.Run(() => ReadChecksums(x,Shapes.Keys.Where((y,index) => index%CONNECTIONS==part)))).ToArray();
+			Task.WaitAll(arrayTasks);
+			foreach(KeyValuePair<string,string> pair in arrayTasks.SelectMany(x => x.Result)) {
+				dictChecksums.Add(pair.Key,pair.Value);
+			}
+			return dictChecksums;
+		}
+
+		private static Dictionary<string,string> ReadChecksums(MySqlConnection mySqlConnection,IEnumerable<string> tables) {
+			Dictionary<string,string> dictChecksums=new Dictionary<string,string>(StringComparer.Ordinal);
+			using MySqlCommand mySqlCommand=new MySqlCommand("CHECKSUM TABLE "+string.Join(",",tables.Select(x => "`"+x+"`")),mySqlConnection);
 			using MySqlDataReader mySqlDataReader=mySqlCommand.ExecuteReader();
 			while(mySqlDataReader.Read()) {
 				string table=mySqlDataReader.GetString(0);//"database.table"

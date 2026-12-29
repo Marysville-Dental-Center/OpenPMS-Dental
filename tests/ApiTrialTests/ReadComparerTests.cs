@@ -15,6 +15,28 @@ namespace ApiTrialTests {
 	[TestClass]
 	[DoNotParallelize]
 	public class ReadComparerTests {
+		///<summary>What decides whether a read of the program's own is looked at for writing: in doubt it is.</summary>
+		[TestMethod]
+		public void AStatementThatMayWrite_IsLookedAt() {
+			foreach(string statement in new[] { "SELECT * FROM patient WHERE DateTStamp>'2026-01-01'"," \r\nselect UpdateHistoryNum FROM updatehistory","SHOW TABLES","CHECKSUM TABLE `patient`" }) {
+				Assert.IsTrue(StatementWatch.IsReading(statement),statement);
+			}
+			foreach(string? statement in new[] { null,"","INSERT INTO securitylog (PermType) VALUES (1)","update patient SET LName=''","SELECT 1;DELETE FROM task","SELECT 1 INTO @a","TRUNCATE famaging","(SELECT 1)",
+				"/* a note */ SELECT 1","CALL a()","SELECT REPLACE(LName,'a','b') FROM patient" })
+			{
+				Assert.IsFalse(StatementWatch.IsReading(statement),statement);
+			}
+			StatementWatch statementWatch=new StatementWatch();
+			statementWatch.Start();
+			Assert.IsTrue(statementWatch.TakeMayHaveWritten(),"not through yet");
+			statementWatch.Stop("UPDATE patient SET LName=''");
+			Assert.IsTrue(statementWatch.TakeMayHaveWritten());
+			Assert.IsFalse(statementWatch.TakeMayHaveWritten(),"asked for already");
+			statementWatch.Start();
+			statementWatch.Stop("SELECT 1");
+			Assert.IsFalse(statementWatch.TakeMayHaveWritten());
+		}
+
 		private static DataTable MakeTable(params object?[][] rows) {
 			DataTable table=new DataTable();
 			table.Columns.Add("AptNum",typeof(long));
