@@ -597,6 +597,48 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("",string.Join("\r\n",listWrong));
 		}
 
+		///<summary>The program's own way stores the rows that are missing when it looks for the first time. Through the API a look stores nothing: a user without a row is shown without permissions, a kind of OID
+		///without one empty, and the first save makes the row by the user or the kind, never by a number of ours.</summary>
+		[TestMethod]
+		public void RowsThatWereNeverStored_AreShownEmpty_AndNotStoredByALook() {
+			try {
+				DataCore.NonQ("DELETE FROM cdspermission WHERE UserNum=902");
+				DataCore.NonQ("DELETE FROM oidinternal WHERE IDType='Patient'");
+				string countStored=DataCore.GetScalar("SELECT COUNT(*) FROM cdspermission")+","+DataCore.GetScalar("SELECT COUNT(*) FROM oidinternal");
+				AreaKit areaKit=MakeKit();
+				SwitchListsOn();
+				ApiRouting.FuncIsReadRoutedOverride=x => true;
+				areaKit.TakeRequests();
+				CDSPermission cDSPermission=CDSPermissions.GetAll().Single(x => x.UserNum==902);
+				Assert.AreEqual((-902L,"000000000"),(cDSPermission.CDSPermissionNum,string.Concat(new[] { cDSPermission.SetupCDS,cDSPermission.ShowCDS,cDSPermission.ShowInfobutton,cDSPermission.EditBibliography,
+					cDSPermission.ProblemCDS,cDSPermission.MedicationCDS,cDSPermission.AllergyCDS,cDSPermission.DemographicCDS,cDSPermission.VitalCDS }.Select(x => x ? "1" : "0"))));
+				Assert.IsFalse(CDSPermissions.GetForUser(902).ShowCDS,"The windows ask for one user, who must be there.");
+				Assert.IsTrue(CDSPermissions.GetForUser(901).ShowCDS);
+				OIDInternal oIDInternal=OIDInternals.GetAll().Single(x => x.IDType==IdentifierType.Patient);
+				Assert.AreEqual((0L,""),(oIDInternal.OIDInternalNum,oIDInternal.IDRoot));
+				Assert.AreEqual("",OIDInternals.GetForType(IdentifierType.Patient).IDRoot);
+				Assert.IsTrue(areaKit.TakeRequests().All(x => x.StartsWith("GET ",StringComparison.Ordinal)),"A look sends no save.");
+				Assert.AreEqual(countStored,DataCore.GetScalar("SELECT COUNT(*) FROM cdspermission")+","+DataCore.GetScalar("SELECT COUNT(*) FROM oidinternal"));
+				List<CDSPermission> listCDSPermissionsOld=CDSPermissions.GetAll();
+				List<CDSPermission> listCDSPermissions=CDSPermissions.GetAll();
+				listCDSPermissions.Single(x => x.UserNum==902).ShowCDS=true;
+				JsonObject? jsonObjectSaved=null;
+				ApiRouting.FuncIsRoutedOverride=x => true;
+				areaKit.Api.Serve(ApiOperations.SaveCdsPermissions,call => {
+					jsonObjectSaved=call.Body;
+					return new JsonObject { ["Items"]=new JsonArray() };
+				});
+				OpenPmsDentalBusiness.Api.Clinical.EhrSetupSaves.SaveCdsPermissions(listCDSPermissions,listCDSPermissionsOld);
+				JsonObject jsonObjectRow=jsonObjectSaved!["Items"]!.AsArray().Single()!.AsObject();
+				Assert.AreEqual("902 true 2",jsonObjectRow["UserNum"]!.ToJsonString()+" "+jsonObjectRow["ShowCDS"]!.ToJsonString()+" "+jsonObjectRow.Count,"The one right that was given, and nothing else.");
+			}
+			finally {
+				ApiRouting.FuncIsReadRoutedOverride=null;
+				DataCore.NonQ("DELETE FROM cdspermission WHERE UserNum=902");
+				DataCore.NonQ("INSERT INTO cdspermission (UserNum,SetupCDS,ShowCDS) VALUES (902,0,1)");//as before; the OID comes with the next test's start
+			}
+		}
+
 		///<summary>A patient without a use of their own is in no answer above by luck: the questions have something to find.</summary>
 		[TestMethod]
 		public void TheQuestions_HaveAnswers() {
