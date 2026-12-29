@@ -144,6 +144,9 @@ namespace OpenPmsDentalBusiness {
 				if(listBenefits[i].CodeNum != 0) {
 					continue;
 				}
+				if(listBenefits[i].CodeGroupNum != 0) {//a limit for these codes only, such as implants
+					continue;
+				}
 				if(listBenefits[i].CovCatNum != 0) {
 					EbenefitCategory eBenefitCategory=CovCats.GetEbenCat(listBenefits[i].CovCatNum);
 					if(eBenefitCategory != EbenefitCategory.General && eBenefitCategory != EbenefitCategory.None) {

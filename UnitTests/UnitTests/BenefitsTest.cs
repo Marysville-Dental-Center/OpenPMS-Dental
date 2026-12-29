@@ -930,6 +930,30 @@ namespace UnitTests.Benefits_Test {
 			Assert.AreEqual(15000,Benefits.GetAnnualMaxDisplay(listPatBenefits,plan.PlanNum,patPlan.PatPlanNum,false));
 		}
 
+		///<summary>A yearly limit for a code group, such as implants, is not the plan's annual maximum, and does not hide it by being smaller.</summary>
+		[TestMethod]
+		[DataRow(false,true)]
+		[DataRow(false,false)]
+		[DataRow(true,true)]
+		[DataRow(true,false)]
+		public void Benefits_GetAnnualMaxDisplay_LimitOfACodeGroupIsNotTheAnnualMax(bool isFamily,bool hasGeneralMax) {
+			string suffix=MethodBase.GetCurrentMethod().Name;
+			Patient patient=PatientT.CreatePatient(suffix);
+			InsPlan insPlan=InsPlanT.CreateInsPlan(CarrierT.CreateCarrier(suffix).CarrierNum);
+			PatPlan patPlan=PatPlanT.CreatePatPlan(1,patient.PatNum,InsSubT.CreateInsSub(patient.PatNum,insPlan.PlanNum).InsSubNum);
+			CodeGroup codeGroup=CodeGroupT.Upsert("Implant Codes","D6010");
+			BenefitCoverageLevel benefitCoverageLevel=isFamily ? BenefitCoverageLevel.Family : BenefitCoverageLevel.Individual;
+			foreach(BenefitTimePeriod benefitTimePeriod in new[] { BenefitTimePeriod.CalendarYear,BenefitTimePeriod.ServiceYear }) {
+				Benefits.Insert(new Benefit { PlanNum=insPlan.PlanNum,BenefitType=InsBenefitType.Limitations,CodeGroupNum=codeGroup.CodeGroupNum,CoverageLevel=benefitCoverageLevel,MonetaryAmt=700,Percent=-1,
+					TimePeriod=benefitTimePeriod });
+			}
+			if(hasGeneralMax) {
+				BenefitT.CreateAnnualMax(insPlan.PlanNum,benefitCoverageLevel,1500);
+			}
+			List<Benefit> listBenefits=Benefits.GetForPlanOrPatPlan(insPlan.PlanNum,patPlan.PatPlanNum);
+			Assert.AreEqual(hasGeneralMax ? 1500 : -1,Benefits.GetAnnualMaxDisplay(listBenefits,insPlan.PlanNum,patPlan.PatPlanNum,isFamily));
+		}
+
 		/// <summary>validates that procedure specific waiting periods are not overwritten by category specific wait periods</summary>
 		[TestMethod]
 		[Documentation.Numbering(Documentation.EnumTestNum.Benefits_ProcedureCodeWaitingPerdiodOverride)]

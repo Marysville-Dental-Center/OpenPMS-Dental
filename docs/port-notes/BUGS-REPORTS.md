@@ -52,6 +52,7 @@
 | 46 Production by Procedure left out codes whose category is not in the database any more, and the Procedures report had them | They are listed, category "Unassigned" | `RpProcSheet.GetGroupedQuery` | `ReportsOfAllDbTests.ProductionByProcedure_...` |
 | 47 The queries of the former dashboard (production of a day by provider, of a year by month), with write-offs by claim date: they named a table wrongly and ended with an error; a line with two snapshots would have counted twice, and the last day only up to midnight | They run, only the first snapshot of a line counts, and a day counts whole. No window uses these two queries now | `DashboardQueries.GetProvList`, `GetProdInc` | `Dashboard..._ByClaimDate_...` |
 | 48 Treatment Finder: a maximum that is not entered was -1 in the list, and the exported file had 0.00 for it and for what remains | Both are empty | `RpTreatmentFinder` | `TreatmentFinder_AMaximumThatIsNotEntered_...` |
+| 49 A yearly limit in money for a code group without a category, such as implants, was taken for the plan's annual maximum; being the smaller one, it even took the place of the real one. In Treatment Finder and everywhere else that shows what is left of the insurance | It is a limit of its own, as one for a single code; row 30 had left this one out | `Benefits.GetAnnualMaxDisplay` | `Benefits_GetAnnualMaxDisplay_LimitOfACodeGroupIsNotTheAnnualMax` in UnitTests, `TreatmentFinder_MaximumUsedAndPending_...` |
 
 The tests are in `tests/BPROCTests/ReportBugsDbTests`, where no other file is named.
 

@@ -224,6 +224,8 @@ the program sends, and when, in the [privacy statement](../privacy.md).
 
 - Scheduled Processes: adding, changing and deleting a time needs the Setup permission; everyone can still look.
 - Insurance Plans, Hide Unused, and Import Ins Plans 834 need the Insurance Plan Edit permission.
+- **A yearly limit for a code group, such as implants, is no longer shown as the plan's annual maximum.** It took the place of the real one wherever the insurance maximum and what remains of it are shown: Account, the
+  insurance boxes of the Treatment Plan and its printed form, Insurance Remaining, sheets, and the report Treatment Finder.
 - Import Ins Plans 834: when the file has another group number, filing code or employer than the patient's plan, nothing is changed, and the result lists the patients and what differs.
 - X-Charge setup: changing the Auth Key needs Manage High Security Program Properties, and the key no longer shows.
 - XDR setup: a user restricted to clinics no longer sees Headquarters.

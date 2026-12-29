@@ -575,23 +575,26 @@ namespace BPROCTests {
 			Assert.AreEqual(expected,(row["annualMaxInd"]+"/"+row["amountRemainingInd"]+" "+row["annualMaxFam"]+"/"+row["amountRemainingFam"]).Replace(",",""));
 		}
 
-		///<summary>The maximum of the plan may stand without a category or on the one that is General. A limit for a code, for a category or for life is one of its own.</summary>
+		///<summary>The maximum of the plan may stand without a category or on the one that is General. A limit for a code, for a code group, for a category or for life is one of its own.</summary>
 		[TestMethod]
 		public void TreatmentFinder_MaximumUsedAndPending_AreThoseOfTheTreatmentPlan() {
 			CovCat covCatGeneral=CovCats.GetForEbenCat(EbenefitCategory.General);
 			Assert.IsNotNull(covCatGeneral);
 			long codeNumOwn=ProcedureCodeT.CreateProcCode("Z7431").CodeNum;
 			long codeNumLife=ProcedureCodeT.CreateProcCode("Z7432").CodeNum;
+			ProcedureCodeT.CreateProcCode("Z7433");
+			long codeGroupNum=CodeGroupT.Upsert("Test Group Z7433","Z7433").CodeGroupNum;
 			foreach(bool isOnGeneral in new[] { true,false }) {
 				InsPlan insPlan=InsPlanT.CreateInsPlan(CarrierT.CreateCarrier(Unique("Carrier ")).CarrierNum);
-				void AddLimit(double amount,BenefitTimePeriod benefitTimePeriod,long codeNum=0,long covCatNum=0,long patPlanNum=0) {
+				void AddLimit(double amount,BenefitTimePeriod benefitTimePeriod,long codeNum=0,long covCatNum=0,long patPlanNum=0,long codeGroupNum=0) {
 					Benefits.Insert(new Benefit { PlanNum=patPlanNum==0 ? insPlan.PlanNum : 0,PatPlanNum=patPlanNum,BenefitType=InsBenefitType.Limitations,CoverageLevel=BenefitCoverageLevel.Individual,
-						MonetaryAmt=amount,TimePeriod=benefitTimePeriod,CodeNum=codeNum,CovCatNum=covCatNum });
+						MonetaryAmt=amount,TimePeriod=benefitTimePeriod,CodeNum=codeNum,CovCatNum=covCatNum,CodeGroupNum=codeGroupNum });
 				}
 				AddLimit(1500,BenefitTimePeriod.CalendarYear,covCatNum:isOnGeneral ? covCatGeneral.CovCatNum : 0);
 				AddLimit(5000,BenefitTimePeriod.Lifetime,covCatNum:covCatGeneral.CovCatNum);//no annual maximum
 				AddLimit(2000,BenefitTimePeriod.CalendarYear,codeNum:codeNumOwn);
 				AddLimit(3000,BenefitTimePeriod.Lifetime,codeNum:codeNumLife);
+				AddLimit(700,BenefitTimePeriod.CalendarYear,codeGroupNum:codeGroupNum);//smaller than the plan's
 				Patient patient=PatientT.CreatePatient();
 				InsSub insSub=InsSubT.CreateInsSub(patient.PatNum,insPlan.PlanNum);
 				PatPlan patPlan=PatPlanT.CreatePatPlan(1,patient.PatNum,insSub.InsSubNum);
@@ -605,6 +608,7 @@ namespace BPROCTests {
 				AddClaimProc("D0120",0,50);
 				AddClaimProc("Z7431",70,0);
 				AddClaimProc("Z7432",90,0);
+				AddClaimProc("Z7433",30,0);
 				void AssertAsInTreatmentPlan(string expected) {
 					List<InsPlan> listInsPlans=new List<InsPlan> { insPlan };
 					List<InsSub> listInsSubs=new List<InsSub> { insSub };
@@ -624,7 +628,7 @@ namespace BPROCTests {
 				AssertAsInTreatmentPlan("1500 200 50");
 				DataRow rowAll=RpTreatmentFinder.GetTreatmentFinderList(true,true,0,DateTime.MinValue,DateTime.MinValue,0,new List<long> { 0 },new List<long> { 0 },"","",new List<long>(),true,false)
 					.Select("PatNum='"+patient.PatNum+"'").Single();
-				Assert.AreEqual(360d,PIn.Double(rowAll["amountUsedInd"].ToString()),"all procedures general");
+				Assert.AreEqual(390d,PIn.Double(rowAll["amountUsedInd"].ToString()),"all procedures general");
 				if(!isOnGeneral) {
 					AddLimit(900,BenefitTimePeriod.CalendarYear,patPlanNum:patPlan.PatPlanNum);//the patient's own
 					AssertAsInTreatmentPlan("900 200 50");
