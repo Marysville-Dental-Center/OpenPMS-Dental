@@ -307,6 +307,28 @@ namespace ODOPTSTests {
 			});
 		}
 
+		///<summary>Podium Setup stopped with an error for a user restricted to clinics, at a clinic without a location ID of its own. It shows the practice's, as for everybody else.</summary>
+		[TestMethod]
+		public void PodiumSetup_RestrictedUser_AClinicWithoutALocationId_ShowsThePractices() {
+			string propertyDesc=Podium.PropertyDescs.LocationID;
+			Podium.EnsureIntegrationNameRow(Programs.GetProgramNum(ProgramName.Podium));//else the window adds it, and does not find it before the lists are read again
+			AsUserOfClinics(ProgramName.Podium,propertyDesc,"HQ",(programNum,clinicNumWithout,clinicNumWith) => {
+				using FormPodiumSetup formPodiumSetup=new FormPodiumSetup();
+				Assert.AreNotEqual(IntPtr.Zero,formPodiumSetup.Handle);
+				BoxlessWindow.Call(formPodiumSetup,"FormPodiumSetup_Load");
+				Assert.AreEqual(clinicNumWithout,BoxlessWindow.Get<long>(formPodiumSetup,"_clinicNum"));
+				Assert.AreEqual("HQ",BoxlessWindow.Get<Control>(formPodiumSetup,"textLocationID").Text);
+			});
+			AsUserOfClinics(ProgramName.Podium,propertyDesc,"",(programNum,clinicNumWithout,clinicNumWith) => {
+				using FormPodiumSetup formPodiumSetup=new FormPodiumSetup();
+				Assert.AreNotEqual(IntPtr.Zero,formPodiumSetup.Handle);
+				BoxlessWindow.Call(formPodiumSetup,"FormPodiumSetup_Load");
+				BoxlessWindow.Call(formPodiumSetup,"SaveProgram");
+				Assert.AreEqual("0:",GetRows(programNum,propertyDesc,clinicNumWithout),"The practice has none, and nobody typed one.");
+				Assert.AreEqual("1:WITH",GetRows(programNum,propertyDesc,clinicNumWith));
+			});
+		}
+
 		[TestMethod]
 		public void XdrSetup_RestrictedUser_ChangesOnlyTheirClinic() {
 			long programNum=Programs.GetProgramNum(ProgramName.XDR);

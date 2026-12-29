@@ -142,12 +142,20 @@ namespace OpenPmsDental {
 			//This will either display the HQ value, or the clinic specific value.
 			ProgramProperty programProperty=_listProgramPropertiesChanged.Find(x => x.ClinicNum==_clinicNum);
 			if(programProperty==null){
-				textLocationID.Text=_listProgramPropertiesChanged.Find(x => x.ClinicNum==0).PropertyValue;//Default to showing the HQ value when filling info for a clinic with no program property.
+				textLocationID.Text=GetLocationIdHq();//Default to showing the HQ value when filling info for a clinic with no program property.
 				return;
 			}
 			textLocationID.Text=programProperty.PropertyValue;
 		}
 		
+		///<summary>The practice's location ID. The list in memory has it only for a user who may change it; another user still sees it as the start of a
+		///clinic that has none of its own.</summary>
+		private string GetLocationIdHq() {
+			ProgramProperty programProperty=_listProgramPropertiesChanged.Find(x => x.ClinicNum==0)
+				??ProgramProperties.GetForProgram(_program.ProgramNum).Find(x => x.ClinicNum==0 && x.PropertyDesc==Podium.PropertyDescs.LocationID);
+			return programProperty?.PropertyValue??"";
+		}
+
 		///<summary>Updates the in memory _listProgramPropertiesChanged with any changes made to the current locationID for each clinic before showing the next one.</summary>
 		private void SaveClinicCurProgramPropertiesToList() {
 			ProgramProperty programProperty;//Reused throughout method for different purposes
@@ -170,9 +178,14 @@ namespace OpenPmsDental {
 			//Update or Insert clinic specific properties into memory
 			ProgramProperty programPropertyLocationID=new ProgramProperty();
 			programProperty=_listProgramPropertiesChanged.Find(x => x.ClinicNum==_clinicNum);
+			if(textLocationID.Text=="" && GetLocationIdHq()=="" && (programProperty==null || programProperty.ProgramPropertyNum==0)) {
+				_listProgramPropertiesChanged.Remove(programProperty);//Nothing was known for this clinic, and nothing is: no empty ID of its own.
+				return;
+			}
 			if(programProperty==null) {//Get default programproperty from db.
 				programPropertyLocationID=ProgramProperties.GetListForProgramAndClinicWithDefault(_program.ProgramNum,_clinicNum)
-					.FirstOrDefault(x => x.PropertyDesc==Podium.PropertyDescs.LocationID);
+					.FirstOrDefault(x => x.PropertyDesc==Podium.PropertyDescs.LocationID)
+					??new ProgramProperty { ProgramNum=_program.ProgramNum,PropertyDesc=Podium.PropertyDescs.LocationID,PropertyValue="",ComputerName="" };//the practice has no row either
 			}
 			else {
 				programPropertyLocationID=programProperty;//Override the database's property with what is in memory.
@@ -214,7 +227,7 @@ namespace OpenPmsDental {
 			textAPIToken.Text="";//Write-only: the token is the API's; a typed one is sent on Save.
 			ProgramProperty programProperty=_listProgramPropertiesChanged.Find(x => x.ClinicNum==_clinicNum);
 			if(programProperty==null) {
-				textLocationID.Text=_listProgramPropertiesChanged.Find(x => x.ClinicNum==0).PropertyValue;//Default to showing the HQ value when filling info for a clinic with no program property.
+				textLocationID.Text=GetLocationIdHq();//Default to showing the HQ value when filling info for a clinic with no program property.
 			}
 			else {
 				textLocationID.Text=programProperty.PropertyValue;

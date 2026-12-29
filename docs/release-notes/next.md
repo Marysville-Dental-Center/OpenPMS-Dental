@@ -535,6 +535,7 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - XDR setup opens on your own clinic.
 - Requirements Needed: Delete in the window of a requirement that was just added gives it up. Before, the list stopped with an error.
 - XDR Setup: a clinic without a Location ID of its own no longer gets an empty one when the window is saved with the box empty. If you clear the ID that the box shows, the clinic has none, as before.
+- Podium Setup opens for a user who is limited to clinics when their clinic has no Location ID yet; it stopped with an error. The box shows the practice's, as for everybody else.
 - The default procedure buttons and auto codes had three wrong codes and, in Canada, no Amalgam button; a reset now gives the right ones.
 
 ### Setup, Preferences
