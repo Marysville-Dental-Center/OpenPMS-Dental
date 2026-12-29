@@ -120,7 +120,7 @@ namespace OpenPmsDentalBusiness {
 					double famAnnualMax=tupleAnnualMax.Item2;
 					if(aboveAmount>0) {
 						if(dictAnnualMax.ContainsKey(patPlanNum)
-							&& ((patAnnualMax!=-1 && patAnnualMax-patAmtUsed<=aboveAmount) || (famAnnualMax!=-1 && famAnnualMax-famAmtUsed<=aboveAmount)))
+							&& ((patAnnualMax!=-1 && patAnnualMax-patAmtUsed-patAmtPending<=aboveAmount) || (famAnnualMax!=-1 && famAnnualMax-famAmtUsed-famAmtPending<=aboveAmount)))
 						{
 							continue;
 						}

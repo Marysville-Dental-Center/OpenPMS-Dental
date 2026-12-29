@@ -266,6 +266,7 @@ the program sends, and when, in the [privacy statement](../privacy.md).
 - **Insurance estimates: orthodontics with a limit for a code group stays out of the general maximum,** as it does with a limit for the category or a single code. Example: $1,000 without a category, a limit for a group of
   orthodontic codes, $960 paid for orthodontics; the next filling was estimated at up to $40, and now at up to $1,000. The insurance boxes already left it out.
 - **Insurance boxes: a maximum or a deductible whose coverage level is "None" is shown.** The estimates took it for the person's, and the boxes, the sheets and Treatment Finder left it out.
+- **Treatment Finder, "Remaining above":** what is pending on sent claims is taken off, as in the column with what remains. A patient whose maximum is used up by a claim that waits for its payment was still listed.
 - **Insurance estimates: a patient's own percentage for a single code counts.** The plan's percentage for the same code could be taken instead, for example with a second insurance.
 - Family, insurance: a deductible for a code group or a single code names it; it looked like the plan's general deductible. The sheet fields insPercentages and ins2Percentages name the code group or the code too; there was only
   a percentage.

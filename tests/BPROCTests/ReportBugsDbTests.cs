@@ -708,6 +708,27 @@ namespace BPROCTests {
 			Assert.AreEqual(expected,string.Join(" ",new[] { "annualMaxInd","amountUsedInd","amountRemainingInd" }.Select(x => PIn.Double(row[x].ToString()).ToString("0.##"))));
 		}
 
+		///<summary>$1,000 a year, 300 paid and 500 pending: 200 remain. "Remaining above" 400 left out nobody for what was pending. The person's maximum, and the family's.</summary>
+		[TestMethod]
+		[DataRow(BenefitCoverageLevel.Individual)]
+		[DataRow(BenefitCoverageLevel.Family)]
+		public void TreatmentFinder_RemainingAbove_TakesOffWhatIsPending(BenefitCoverageLevel benefitCoverageLevel) {
+			InsPlan insPlan=InsPlanT.CreateInsPlan(CarrierT.CreateCarrier(Unique("Carrier ")).CarrierNum);
+			BenefitT.CreateAnnualMax(insPlan.PlanNum,benefitCoverageLevel,1000);
+			Patient patient=PatientT.CreatePatient();
+			InsSub insSub=InsSubT.CreateInsSub(patient.PatNum,insPlan.PlanNum);
+			PatPlanT.CreatePatPlan(1,patient.PatNum,insSub.InsSubNum);
+			ProcedureT.CreateProcedure(patient,"D2140",ProcStat.TP,"5",100);
+			foreach(bool isPending in new[] { false,true }) {
+				Procedure procedure=ProcedureT.CreateProcedure(patient,"D2740",ProcStat.C,"3",900,DateTime.Today);
+				ClaimProcT.CreateClaimProc(patient.PatNum,procedure.ProcNum,insPlan.PlanNum,insSub.InsSubNum,DateTime.Today,cps:isPending ? ClaimProcStatus.NotReceived : ClaimProcStatus.Received,
+					insPayAmt:isPending ? 0 : 300,insPayEst:isPending ? 500 : 0);
+			}
+			int getCount(double aboveAmount) => RpTreatmentFinder.GetTreatmentFinderList(true,true,0,DateTime.MinValue,DateTime.MinValue,aboveAmount,new List<long> { 0 },new List<long> { 0 },"","",new List<long>(),false,false)
+				.Select("PatNum='"+patient.PatNum+"'").Length;
+			Assert.AreEqual("1 1 0 0",string.Join(" ",getCount(0),getCount(199),getCount(200),getCount(400)));
+		}
+
 		[TestMethod]
 		public void TreatmentFinder_AnEndBeforeTheStart_IsSaid() {
 			List<string> listTexts=WindowRig.Run(() => {
