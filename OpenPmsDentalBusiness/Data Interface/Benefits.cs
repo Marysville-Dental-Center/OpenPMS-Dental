@@ -1664,6 +1664,9 @@ namespace OpenPmsDentalBusiness {
 						//Code group is more restrictive than category
 						return true;
 					}
+					if(benefit.CodeGroupNum==0 && !IsCodeInGeneralSpan(claimProcHist.StrProcCode)) {
+						return true;//Orthodontics with a limit of its own stays out of a maximum without a category, whether its limit is for a category, a code or a code group.
+					}
 					//benefits have codegroups with overlapping procedures
 					if(benefit.CodeGroupNum!=0) {
 						//This should never happen, but for the sake of answering "what if," we defer to the lowest limit.

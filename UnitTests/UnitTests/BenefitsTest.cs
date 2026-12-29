@@ -2088,6 +2088,9 @@ namespace UnitTests.Benefits_Test {
 				else if(scope=="group") {
 					benefit.CodeGroupNum=CodeGroupT.Upsert("TestCodeGroup","D2740").CodeGroupNum;
 				}
+				else if(scope=="ortho group") {
+					benefit.CodeGroupNum=CodeGroupT.Upsert("TestCodeGroupOrtho","D8080").CodeGroupNum;
+				}
 				else if(scope!="") {
 					benefit.CovCatNum=CovCats.GetForEbenCat(scope=="general" ? EbenefitCategory.General : scope=="crowns" ? EbenefitCategory.Crowns : EbenefitCategory.Orthodontics).CovCatNum;
 				}
@@ -2182,6 +2185,24 @@ namespace UnitTests.Benefits_Test {
 				(BenefitCoverageLevel.Family,"ortho",BenefitTimePeriod.Lifetime,4000d));
 			Assert.AreEqual(900,GetLimitLeft(listLimits,ListOf((false,"D8080",0,1500d)),out string _,out double used));
 			Assert.AreEqual(0,used);
+		}
+
+		///<summary>However orthodontics has its limit, for the category, one code or a code group, and the person's or the family's: what was paid stays out of the person's maximum without a category. With a code group it came
+		///off, and left 40 for the next crown.</summary>
+		[TestMethod]
+		public void BenefitsTest_Limitation_OrthoWithALimitOfAnyKind_StaysOutOfThePersonsMaximum() {
+			foreach(BenefitCoverageLevel level in new[] { BenefitCoverageLevel.Individual,BenefitCoverageLevel.Family }) {
+				foreach(string scope in new[] { "ortho","D8080","ortho group" }) {
+					double left=GetLimitLeft(ListOf((BenefitCoverageLevel.Individual,"",BenefitTimePeriod.CalendarYear,1000d),(level,scope,BenefitTimePeriod.Lifetime,2000d)),ListOf((false,"D8080",0,960d)),
+						out string note,out double usedInTheBoxes);
+					Assert.AreEqual(900,left,level+" "+scope);
+					Assert.AreEqual("",note,level+" "+scope);
+					Assert.AreEqual(0,usedInTheBoxes,level+" "+scope);
+				}
+			}
+			double leftGroup=GetLimitLeft(ListOf((BenefitCoverageLevel.Individual,"",BenefitTimePeriod.CalendarYear,1000d),(BenefitCoverageLevel.Individual,"group",BenefitTimePeriod.CalendarYear,2000d)),
+				ListOf((false,"D2740",0,960d)),out string _,out double _,procCode:"D2391");
+			Assert.AreEqual(40,leftGroup,"a code group of the category General, as before");
 		}
 
 		///<summary>Orthodontics without a limit of its own never came off the maximum on the category General in the estimate, and in the insurance boxes it did. Both leave it out. A maximum without a category is
