@@ -164,7 +164,7 @@ OpenPmsDental/Forms/FormTxtMsgEdit.cs	.WirelessPhone	value	covered
 OpenPmsDental/Forms/FormTxtMsgEdit.cs	textWirelessPhone	field	covered	
 OpenPmsDental/Forms/FormTxtMsgEdit.designer.cs	ValidPhone	field	covered	
 OpenPmsDental/Forms/FormTxtMsgEdit.designer.cs	textWirelessPhone	field	covered	
-OpenPmsDental/Logic/EtransL.cs	.Phone	value	exempt	the 834 benefit enrollment import: an employer's phone matched and saved, never shown (A.3)
+OpenPmsDental/Logic/EtransL.Import834.cs	.Phone	value	exempt	the 834 benefit enrollment import: an employer's phone matched and saved, never shown (A.3)
 OpenPmsDental/Main Modules/ControlAppt.cs	.HmPhone	value	covered	
 OpenPmsDental/Main Modules/ControlAppt.cs	.Phone	value	covered	
 OpenPmsDental/Main Modules/ControlAppt.cs	.WirelessPhone	value	covered	
