@@ -15,6 +15,7 @@ using System.Windows.Forms;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDental;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.InsuranceSetup;
 
 namespace M2INSPLANTests {
 	[TestClass]
@@ -205,6 +206,101 @@ namespace M2INSPLANTests {
 				Assert.IsTrue(IsSetVisible(GetControl(formInsPlan,"panelOrthInfo")));
 				Assert.IsTrue(IsSetVisible(GetControl(formInsPlan,"gridBenefits")));
 				Assert.AreEqual("Window Dental G",GetControl(formInsPlan,"textCarrier").Text);
+			});
+		}
+
+		///<summary>The older eligibility request, word for word: the patient is a child on somebody else's subscription, and is their own guarantor. The payer is asked about the subscriber, whose ID the request
+		///has, not about the guarantor, and the receiver has its own first and last name. Only the text is made here.</summary>
+		[TestMethod]
+		public void OlderEligibilityRequest_SaysWhoIsWho() {
+			Fixture fixture=InsertFixture("Window Dental Q");
+			Patient patientSubscriber=InsertFixture("Window Dental Sub").Patient;
+			Patient patientOld=patientSubscriber.Copy();
+			patientSubscriber.LName="Subscriber";
+			patientSubscriber.Gender=PatientGender.Female;
+			patientSubscriber.Birthdate=new DateTime(1979,1,2);
+			Patients.Update(patientSubscriber,patientOld);
+			fixture.InsSub.Subscriber=patientSubscriber.PatNum;
+			InsSubs.Update(fixture.InsSub);
+			fixture.PatPlan.Relationship=Relat.Child;
+			PatPlans.Update(fixture.PatPlan);
+			long provNumDefault=PrefC.GetLong(PrefName.PracticeDefaultProv);
+			Provider provider=new Provider() { Abbr="Older",FName="Dora",LName="Default",NationalProvID="1234567893",Specialty=8 };
+			Providers.Insert(provider);
+			Providers.RefreshCache();
+			try {
+				Prefs.UpdateLong(PrefName.PracticeDefaultProv,provider.ProvNum);
+				Prefs.RefreshCache();
+				RunSta("en-US",() => {
+					using FormInsPlan formInsPlan=OpenWindow(fixture);
+					GetControl(formInsPlan,"textElectID").Text="06126";
+					string practicePhone=PrefC.GetString(PrefName.PracticePhone);
+					if(practicePhone.Length==10 && TelephoneNumbers.IsFormattingAllowed()) {
+						practicePhone=practicePhone.Substring(0,3)+"-"+practicePhone.Substring(3,3)+"-"+practicePhone.Substring(6);
+					}
+					string address="<Address><Name><FirstName>Dora</FirstName><LastName>Default</LastName></Name>"
+						+MakeElement("AddressLine1",PrefC.GetString(PrefName.PracticeAddress))+MakeElement("AddressLine2",PrefC.GetString(PrefName.PracticeAddress2))
+						+MakeElement("Phone",practicePhone)+MakeElement("City",PrefC.GetString(PrefName.PracticeCity))+MakeElement("State",PrefC.GetString(PrefName.PracticeST))
+						+MakeElement("Zip",PrefC.GetString(PrefName.PracticeZip))+"</Address><NPI>1234567893</NPI><Credential><Type>TJ</Type><Value>123456789</Value></Credential>"
+						+"<TaxonomyCode>1223P0221X</TaxonomyCode>";
+					string end="<SubscriberID>"+fixture.InsSub.SubscriberID+"</SubscriberID><RelationshipCode>19</RelationshipCode>";
+					Assert.AreEqual("<EligRequest xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xsi:noNamespaceSchemaLocation=\"D:\\eligreq.xsd\">"
+						+"<AuthInfo><UserName>login</UserName><Password>word</Password></AuthInfo><InformationReceiver>"+address+"</InformationReceiver><Payer><PayerNEIC>06126</PayerNEIC></Payer>"
+						+"<Patient><Name><FirstName>"+fixture.Patient.FName+"</FirstName><LastName>Synthetic</LastName></Name><DOB>01/01/1980</DOB>"+end+"<Gender>M</Gender></Patient>"
+						+"<Subscriber><Name><FirstName>"+patientSubscriber.FName+"</FirstName><LastName>Subscriber</LastName></Name><DOB>01/02/1979</DOB>"+end+"<Gender>F</Gender></Subscriber>"
+						+"<RenderingProvider>"+address+"</RenderingProvider></EligRequest>",MakeOlderRequest(formInsPlan));
+				});
+			}
+			finally {
+				Prefs.UpdateLong(PrefName.PracticeDefaultProv,provNumDefault);
+				Prefs.RefreshCache();
+			}
+		}
+
+		///<summary>By the relationship chosen in the window, whatever language it is shown in. It was 34, "other", for everybody.</summary>
+		[TestMethod]
+		public void OlderEligibilityRequest_HasTheRelationshipChosen() {
+			Fixture fixture=InsertFixture("Window Dental R");
+			RunSta("en-US",() => {
+				using FormInsPlan formInsPlan=OpenWindow(fixture);
+				OpenPmsDental.UI.ComboBox comboRelationship=GetField<OpenPmsDental.UI.ComboBox>(formInsPlan,"comboRelationship");
+				foreach((int index,string code) in new[] { ((int)Relat.Self,"18"),((int)Relat.Spouse,"01"),((int)Relat.Child,"19"),((int)Relat.SignifOther,"34"),(-1,"34") }) {
+					comboRelationship.SelectedIndex=index;
+					StringAssert.Contains(MakeOlderRequest(formInsPlan),"<RelationshipCode>"+code+"</RelationshipCode>");
+				}
+			});
+		}
+
+		///<summary>With what the window itself reads for it.</summary>
+		private static string MakeOlderRequest(FormInsPlan formInsPlan) {
+			object Call(string name,params object[] arrayParameters) => typeof(FormInsPlan).GetMethod(name,BindingFlags.Instance|BindingFlags.NonPublic).Invoke(formInsPlan,arrayParameters);
+			return (string)Call("PrepareEligibilityRequestDentalXchange","login","word",Call("ReadEligibilityValues"));
+		}
+
+		///<summary>An element whose text is empty, as InnerText="" leaves it: with an end tag.</summary>
+		private static string MakeElement(string name,string text) {
+			return "<"+name+">"+System.Security.SecurityElement.Escape(text)+"</"+name+">";
+		}
+
+		///<summary>A plan picked from the list that was never verified showed the "last verified" date of the plan before it (READS-INS).</summary>
+		[TestMethod]
+		public void PlanPicked_ThatWasNeverVerified_ShowsNoDate() {
+			Fixture fixture=InsertFixture("Window Dental Verified");
+			Fixture fixturePicked=InsertFixture("Window Dental Never");
+			InsVerifies.Upsert(fixture.InsPlan.PlanNum,VerifyTypes.InsuranceBenefit);
+			InsVerifies.SetDateLastVerified(fixture.InsPlan.PlanNum,VerifyTypes.InsuranceBenefit,new DateTime(2026,5,6));
+			RunSta("en-US",() => {
+				using FormInsPlan formInsPlan=OpenWindow(fixture);
+				Control control=GetControl(formInsPlan,"textDateLastVerifiedBenefits");
+				Assert.AreEqual("5/6/2026",control.Text);
+				//What butPick_Click does with the plan picked.
+				void SetField(string name,object value) => typeof(FormInsPlan).GetField(name,BindingFlags.Instance|BindingFlags.NonPublic).SetValue(formInsPlan,value);
+				SetField("_insPlan",fixturePicked.InsPlan);
+				SetField("_insPlanEditData",InsPlanEditData.Read(new InsPlanEditKeys(fixturePicked.InsPlan.PlanNum,fixture.InsSub.InsSubNum,fixture.PatPlan.PatPlanNum)));
+				typeof(FormInsPlan).GetMethod("FillFormWithPlanCur",BindingFlags.Instance|BindingFlags.NonPublic).Invoke(formInsPlan,new object[] { true });
+				Assert.AreEqual("Window Dental Never",GetControl(formInsPlan,"textCarrier").Text);
+				Assert.AreEqual("",control.Text);
+				Assert.AreEqual(DateTime.MinValue,GetField<DateTime>(formInsPlan,"_dateTimeInsPlanLastVerified"));
 			});
 		}
 

@@ -100,7 +100,7 @@ namespace OpenPmsDental {
 			catch(ApplicationException ex) {
 				//The API kept it and wrote so. Why, in the words of the program's own checks, unless they find nothing.
 				try {
-					if(IsNewPlan) {
+					if(IsNewPlan && !InsPlanEditData.IsOn()) {
 						InsSubs.ThrowIfInUse(_insSub.InsSubNum);
 						InsPlans.ThrowIfCannotDelete(_insPlanOld.PlanNum,canDeleteInsSub:false);
 					}

@@ -9,6 +9,7 @@ using System.Linq;
 using System.Reflection;
 using System.Text;
 using System.Text.RegularExpressions;
+using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.InsuranceSetup;
 
 namespace OpenPmsDentalBusiness{
@@ -369,6 +370,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<Carrier>(MethodBase.GetCurrentMethod(),carrierNum);
 			}
+			if(ApiRouting.IsReadInThisBuild(ApiArea.InsuranceSetup)) {//the list in memory, which the API's events keep current (READS-INS)
+				return _carrierCache.GetFirstOrDefault(x => x.CarrierNum==carrierNum);
+			}
 			string command="SELECT * FROM carrier WHERE CarrierNum="+POut.Long(carrierNum);
 			return Crud.CarrierCrud.SelectOne(command);
 		}
@@ -502,6 +506,13 @@ namespace OpenPmsDentalBusiness{
 			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetLong(MethodBase.GetCurrentMethod(),carrier,carrierOld);
+			}
+			if(ApiRouting.IsReadInThisBuild(ApiArea.InsuranceSetup)) {//the list in memory, compared as the database compares (READS-INS)
+				string phoneDigits=StringTools.StripNonDigits(carrier.Phone);
+				List<Carrier> listCarriers=_carrierCache.GetWhere(x => DbText.IsSame(x.CarrierName,carrier.CarrierName) && DbText.IsSame(x.Address,carrier.Address)
+					&& DbText.IsSame(x.Address2,carrier.Address2) && DbText.IsSame(x.City,carrier.City) && DbText.IsLike(x.State,carrier.State) && DbText.IsSame(x.Zip,carrier.Zip)
+					&& DbText.IsSame(x.ElectID,carrier.ElectID) && x.NoSendElect==carrier.NoSendElect && StringTools.StripNonDigits(x.Phone)==phoneDigits);
+				return listCarriers.OrderBy(x => x.CarrierNum!=carrierOld?.CarrierNum).ThenBy(x => x.CarrierNum).Select(x => x.CarrierNum).FirstOrDefault();
 			}
 			string command="SELECT CarrierNum,Phone FROM carrier WHERE " 
 				+"CarrierName = '"    +POut.String(carrier.CarrierName)+"' "

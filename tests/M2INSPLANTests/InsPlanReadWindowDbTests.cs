@@ -1,0 +1,147 @@
+// READS-INS, piece 2 (docs/port-notes/READS-INS.md): the real Edit Insurance Plan window (loaded, never shown) with insurance setup read and saved through the stand-in API. The plan, the subscription and
+// the coverage are not in the scratch database, so whatever the window still asked there would be missing from it. Synthetic data only.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Reflection;
+using System.Text.Json.Nodes;
+using System.Threading;
+using System.Windows.Forms;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using OpenPmsApi.Tests;
+using OpenPmsDental;
+using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.InsuranceSetup;
+using ClaimProc=OpenPmsDentalBusiness.ClaimProc;
+
+namespace M2INSPLANTests {
+	[TestClass]
+	public class InsPlanReadWindowDbTests {
+		private const BindingFlags INSTANCE=BindingFlags.Instance|BindingFlags.NonPublic;
+		private const long PLAN=9000005;
+		private const string EDIT="/insplans/9000005/Edit";
+		private const string ASKED="GET "+EDIT+"?PatPlanNum=9000009";
+		private long _carrierNum;
+
+		[TestInitialize]
+		public void TestInitialize() {
+			InsPlanDb.Begin();
+			Carrier carrier=new Carrier { CarrierName="Window Dental Read",Address="",Address2="",City="",State="",Zip="",Phone="",ElectID="",CDAnetVersion="",TIN="" };
+			_carrierNum=Carriers.Insert(carrier);
+			Carriers.RefreshCache();
+		}
+
+		#region The stand-in
+		private static JsonObject MakeName(long patNum,string lName) => new JsonObject { ["PatNum"]=patNum,["LName"]=lName,["FName"]="Sam",["Preferred"]="",["MiddleI"]="" };
+
+		private static InsPlan MakePlan(long carrierNum) => new InsPlan { PlanNum=PLAN,CarrierNum=carrierNum,GroupName="Example Works",GroupNum="100",PlanType="",FilingCode=0,ShowBaseUnits=false,
+			ClaimFormNum=PrefC.GetLong(PrefName.DefaultClaimForm) };//without one the window chooses the default claim form, which is a change
+
+		private static JsonObject MakeEdit(long carrierNum) {
+			Benefit benefit=InsuranceKit.Filled(new Benefit { BenefitNum=9000020,PlanNum=PLAN,BenefitType=InsBenefitType.Limitations,CoverageLevel=BenefitCoverageLevel.Individual,Percent=-1,
+				MonetaryAmt=1000,TimePeriod=BenefitTimePeriod.CalendarYear });
+			return new JsonObject { ["Plan"]=InsuranceKit.ToJson(MakePlan(carrierNum)),
+				["InsSub"]=InsuranceKit.ToJson(new InsSub { InsSubNum=9000007,PlanNum=PLAN,Subscriber=9000010,SubscriberID="STORED" }),
+				["PatPlan"]=InsuranceKit.ToJson(new PatPlan { PatPlanNum=9000009,PatNum=9000011,Ordinal=1,InsSubNum=9000007 }),
+				["Benefits"]=InsPlanEditCalls.ToJson(new[] { benefit }),["SubstitutionLinks"]=new JsonArray(),["Carrier"]=null,["EmployerName"]="",
+				["Subscriber"]=MakeName(9000010,"Sampleton"),["Patient"]=MakeName(9000011,"Example"),["SubscriberFamily"]=new JsonArray(),
+				["Adjustments"]=new JsonArray(new JsonObject { ["ClaimProcNum"]=9000070,["PlanNum"]=PLAN,["ProcDate"]="2026-03-02",["InsPayAmt"]=12.5,["DedApplied"]=3,["ETag"]="\"c1\"" }),
+				["OtherSubscriptionCount"]=501,
+				["OtherSubscribers"]=new JsonObject { ["Items"]=new JsonArray(new JsonObject { ["InsSubNum"]=9000030,["PatNum"]=9000040,["LName"]="Other",["FName"]="Sam" }),["Count"]=501,["HasMore"]=true },
+				["DateLastBenefitRequest"]="2026-04-05",["DateBenefitsVerified"]="2026-05-06",["DateEligibilityVerified"]="2026-05-07",
+				["Covers"]=new JsonObject { ["PatNums"]=new JsonArray(9000010,9000011) },["ServerDateTime"]="2026-09-01T09:00:00-07:00" };
+		}
+
+		///<summary>With insurance setup read and saved through the stand-in, and the window loaded over it on a thread of its own, as the program shows it.</summary>
+		private void RunWindow(Action<InsuranceKit> actionBefore,Action<InsuranceKit,FormInsPlan,List<string>> action) {
+			ApiTestKit.MakeCertificates();
+			List<string> listShown=new List<string>();
+			Exception? exception=null;
+			try {
+				using InsuranceKit kit=new InsuranceKit();
+				ApiRouting.FuncIsReadRoutedOverride=x => x==ApiArea.InsuranceSetup;
+				InsuranceKit.ShowTo(listShown.Add);
+				kit.Lists.Documents[EDIT]=MakeEdit(_carrierNum);
+				actionBefore(kit);
+				Thread thread=new Thread(() => {
+					try {
+						Thread.CurrentThread.CurrentCulture=new CultureInfo("en-US");
+						//The rows of the caller are older than what is stored.
+						using FormInsPlan formInsPlan=new FormInsPlan(InsuranceKit.Filled(new InsPlan { PlanNum=PLAN,GroupName="Older" }),
+							InsuranceKit.Filled(new PatPlan { PatPlanNum=9000009,PatNum=9000011,InsSubNum=9000007 }),InsuranceKit.Filled(new InsSub { InsSubNum=9000007,PlanNum=PLAN,SubscriberID="OLDER" }));
+						typeof(Form).GetMethod("OnLoad",INSTANCE)!.Invoke(formInsPlan,new object[] { EventArgs.Empty });
+						action(kit,formInsPlan,listShown);
+					}
+					catch(Exception ex) {
+						exception=ex;
+					}
+				});
+				thread.SetApartmentState(ApartmentState.STA);
+				thread.Start();
+				thread.Join();
+			}
+			finally {
+				InsuranceKit.ShowTo(null);
+				ApiRouting.FuncIsReadRoutedOverride=null;
+				ApiTestKit.AssemblyCleanup();
+				UserGroupAttaches.RefreshCache();//the kit has filled them
+				GroupPermissions.RefreshCache();
+			}
+			if(exception!=null) {
+				throw new Exception("The window failed: "+exception.GetBaseException().Message,exception);
+			}
+		}
+
+		private static T Get<T>(FormInsPlan formInsPlan,string name) => (T)typeof(FormInsPlan).GetField(name,INSTANCE)!.GetValue(formInsPlan)!;
+
+		private static string GetText(FormInsPlan formInsPlan,string name) => Get<Control>(formInsPlan,name).Text;
+		#endregion The stand-in
+
+		[TestMethod]
+		public void Opening_AsksOnce_AndShowsWhatIsStored() {
+			RunWindow(kit => { },(kit,formInsPlan,listShown) => {
+				kit.AssertRequests(ASKED);
+				Assert.AreEqual("",string.Join("/",listShown));
+				Assert.AreEqual("Example Works|100|Window Dental Read|STORED|Sampleton, Sam|501|4/5/2026|5/6/2026|5/7/2026",string.Join("|",new[] { "textGroupName","textGroupNum","textCarrier","textSubscriberID",
+					"textSubscriber","textLinkedNum","textElectBenLastDate","textDateLastVerifiedBenefits","textDateLastVerifiedPatPlan" }.Select(x => GetText(formInsPlan,x))));
+				Assert.AreEqual(1000,Get<List<Benefit>>(formInsPlan,"_listBenefits").Single().MonetaryAmt);
+				Assert.AreEqual(9000070L,Get<System.Collections.ArrayList>(formInsPlan,"_arrayListAdj").Cast<ClaimProc>().Single().ClaimProcNum);
+			});
+		}
+
+		[TestMethod]
+		public void Save_LooksOnceHowItIsNow_AndSendsWhatWasChanged() {
+			RunWindow(kit => kit.Lists.Serve(ApiOperations.SaveInsPlanEdit,call => {
+				JsonObject jsonObject=MakeEdit(_carrierNum);
+				jsonObject["InsSub"]!["SubscriberID"]="TYPED";
+				return new JsonObject { ["Edit"]=jsonObject,["Warnings"]=new JsonArray() };
+			},call => EDIT),(kit,formInsPlan,listShown) => {
+				kit.TakeRequests();
+				Get<Control>(formInsPlan,"textSubscriberID").Text="TYPED";
+				typeof(FormInsPlan).GetMethod("butSave_Click",INSTANCE)!.Invoke(formInsPlan,new object[] { formInsPlan,EventArgs.Empty });
+				Assert.AreEqual("",string.Join("/",listShown));
+				Assert.AreEqual(DialogResult.OK,formInsPlan.DialogResult);
+				JsonObject body=JsonNode.Parse(kit.GetBody())!.AsObject();
+				Assert.AreEqual("{\"SubscriberID\":\"TYPED\"}",body["InsSub"]!.ToJsonString());
+				Assert.AreEqual("",body["Plan"]?.ToJsonString()??"","Nothing of the plan was changed.");
+				kit.AssertRequests(ASKED,ASKED,"POST /insplans/Save");
+			});
+		}
+
+		[TestMethod]
+		public void PlanThatIsGone_IsSaid_AndTheWindowCloses() {
+			RunWindow(kit => kit.Lists.Documents.Remove(EDIT),(kit,formInsPlan,listShown) => {
+				Assert.AreEqual(DialogResult.Cancel,formInsPlan.DialogResult);
+				StringAssert.Contains(listShown.Single(),"no longer exists");
+			});
+			RunWindow(kit => kit.Lists.RefusalNextRead=InsuranceKit.Refused(503,"unavailable","The service is stopping."),(kit,formInsPlan,listShown) => {
+				Assert.AreEqual(DialogResult.Cancel,formInsPlan.DialogResult);
+				Assert.AreEqual(1,listShown.Count);
+			});
+		}
+	}
+}

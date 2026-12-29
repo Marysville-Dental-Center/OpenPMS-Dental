@@ -24,11 +24,12 @@ namespace OpenPmsDental {
 		///<summary>Null when the plan may be saved: it is as the window opened it, or it no longer exists (the window's own checks refuse that),
 		///or the window did not keep a stamp. Else the reason the save is refused, translated by funcTranslate.</summary>
 		public static string? GetRefusal(long planNum,DateTime? dateTStampAtOpen,Func<string,string> funcTranslate) {
-			if(dateTStampAtOpen==null) {
-				return null;
-			}
-			DateTime? dateTStampNow=GetStampNow(planNum);
-			if(dateTStampNow==null || dateTStampNow.Value==dateTStampAtOpen.Value) {
+			return dateTStampAtOpen==null ? null : GetRefusal(dateTStampAtOpen,GetStampNow(planNum),funcTranslate);
+		}
+
+		///<summary>The same with the stamp now, read already; null when the plan no longer exists.</summary>
+		public static string? GetRefusal(DateTime? dateTStampAtOpen,DateTime? dateTStampNow,Func<string,string> funcTranslate) {
+			if(dateTStampAtOpen==null || dateTStampNow==null || dateTStampNow.Value==dateTStampAtOpen.Value) {
 				return null;
 			}
 			return funcTranslate(TEXT_CHANGED);

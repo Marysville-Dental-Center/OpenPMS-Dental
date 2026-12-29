@@ -326,9 +326,9 @@ FormInsEditLogs	1
 FormInsEditPatLog	1
 FormInsHistSetup	3
 FormInsPayFix	4
-FormInsPlan	35
+FormInsPlan	29
 FormInsPlanSelectFam	1
-FormInsPlanSubstitution	2
+FormInsPlanSubstitution	1
 FormInsPlans	5
 FormInsPlansMerge	2
 FormInsPlansMergeWarning	1

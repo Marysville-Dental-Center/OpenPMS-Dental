@@ -3817,15 +3817,6 @@ namespace OpenPmsDentalBusiness {
 			return Db.GetTable(command);
 		}
 
-		public static DataTable GetPartialPatientData2(long PatNum) {
-			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				return Meth.GetTable(MethodBase.GetCurrentMethod(),PatNum);
-			}
-			string command=@"SELECT FName,LName,"+DbHelper.DateFormatColumn("birthdate","%m/%d/%Y")+" BirthDate,Gender "
-				+"FROM patient WHERE PatNum In (SELECT Guarantor FROM patient WHERE patnum = "+PatNum+")";
-			return Db.GetTable(command);
-		}
-
 		public static string GetEligibilityDisplayName(long patId) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),patId);

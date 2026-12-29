@@ -224,6 +224,9 @@ namespace OpenPmsDentalBusiness.Api {
 				case ApiArea.TreatmentPlans:
 					arrayOperationIds=new[] { "getTreatPlanModule" };//READS-TP
 					break;
+				case ApiArea.InsuranceSetup:
+					arrayOperationIds=new[] { "getInsPlansToChoose","getInsPlanEdit","listInsPlanSubscribers","getInsPlanBenefitNotes","getInsSubUse" };//READS-INS
+					break;
 				default:
 					return Array.Empty<string>();
 			}

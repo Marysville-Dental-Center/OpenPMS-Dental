@@ -15,17 +15,17 @@ namespace OpenPmsDental {
 		private UnsavedEditWatch? _unsavedEditWatch;
 
 		///<summary>Keeps the plan's edit stamp: at Load and when another plan is picked from the list.</summary>
-		private void BesideProgram_KeepPlanStamp() {
+		private void BesideProgram_KeepPlanStamp(DateTime? dateTPlanStamp) {
 			_planNumStamped=_insPlan?.PlanNum??0;
-			_dateTPlanStampAtOpen=IsNewPlan ? null : InsPlanEditCheck.GetStampNow(_planNumStamped);
+			_dateTPlanStampAtOpen=IsNewPlan ? null : dateTPlanStamp;
 		}
 
-		///<summary>The check at the start of Save: false, with the reason shown, when the plan was changed elsewhere since the window opened.</summary>
+		///<summary>The check at the start of Save, after TryReadNow: false, with the reason shown, when the plan was changed elsewhere since the window opened.</summary>
 		private bool BesideProgram_IsPlanUnchangedElsewhere() {
 			if(_insPlan==null || _insPlan.PlanNum!=_planNumStamped) {
 				return true;
 			}
-			string? refusal=InsPlanEditCheck.GetRefusal(_planNumStamped,_dateTPlanStampAtOpen,x => Lan.g(this,x));
+			string? refusal=InsPlanEditCheck.GetRefusal(_dateTPlanStampAtOpen,_insPlanEditDataNow?.Plan?.SecDateTEdit,x => Lan.g(this,x));
 			if(refusal==null) {
 				return true;
 			}

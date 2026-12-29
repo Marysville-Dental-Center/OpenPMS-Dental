@@ -116,6 +116,7 @@ namespace M2INSPLANTests {
 				List<string> listMessages=BPROCTests.WindowRig.Run(() => {
 					using FormInsPlan formInsPlan=new FormInsPlan(InsPlans.GetPlan(plan.PlanNum,new List<InsPlan>()),PatPlans.GetByPatPlanNum(covered.PatPlan.PatPlanNum),GetSub(covered.InsSub.InsSubNum));
 					typeof(Form).GetMethod("OnLoad",INSTANCE)!.Invoke(formInsPlan,new object[] { EventArgs.Empty });
+					typeof(FormInsPlan).GetMethod("TryReadNow",INSTANCE)!.Invoke(formInsPlan,null);//the check at the start of the save
 					DataCore.NonQ(string.Format(CultureInfo.InvariantCulture,command,covered.PatPlan.PatPlanNum,covered.InsSub.InsSubNum));
 					isFilled=(bool)typeof(FormInsPlan).GetMethod("FillPlanCurFromForm",INSTANCE)!.Invoke(formInsPlan,new object[] { true })!;
 				});
@@ -132,6 +133,7 @@ namespace M2INSPLANTests {
 			List<string> listMessages=BPROCTests.WindowRig.Run(() => {
 				using FormInsPlan formInsPlan=new FormInsPlan(InsPlans.GetPlan(plan.PlanNum,new List<InsPlan>()),null!,null!);
 				typeof(Form).GetMethod("OnLoad",INSTANCE)!.Invoke(formInsPlan,new object[] { EventArgs.Empty });
+				typeof(FormInsPlan).GetMethod("TryReadNow",INSTANCE)!.Invoke(formInsPlan,null);
 				DataCore.NonQ("DELETE FROM insplan WHERE PlanNum="+POut.Long(plan.PlanNum));
 				isFilled=(bool)typeof(FormInsPlan).GetMethod("FillPlanCurFromForm",INSTANCE)!.Invoke(formInsPlan,new object[] { true })!;
 			});

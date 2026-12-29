@@ -774,6 +774,8 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - Edit Insurance Plan: Cancel at a question no longer leaves a new carrier, employer or fee schedule behind.
 - Edit Insurance Plan: changing a carrier's address, phone, name or ID keeps its tax ID, preauthorization codes, ERA settings and group on the new carrier.
 - Edit Insurance Plan: the "last verified" date can be saved for a plan that has none yet.
+- Edit Insurance Plan: a plan picked from the list that was never verified no longer shows the "last verified" date of the plan before it ([port note](../port-notes/READS-INS.md)).
+- Edit Insurance Plan, the older DentalXChange eligibility request (used only with the preference CustomizedForPracticeWeb): it names the plan's subscriber instead of the family's guarantor, sends the relationship chosen (self, spouse or child) instead of "other" for everybody, and no longer has the receiving provider's first and last name in each other's place.
 - Appointments show the right insurance plan after a plan is changed, picked or deleted, for every family member on it.
 - Combine insurance plans: "bill to insurance" overrides are kept, and a merge that fails no longer blocks the other computers.
 - Changing plan types in bulk also removes the plans' Blue Book data, which other plans' estimates were using.

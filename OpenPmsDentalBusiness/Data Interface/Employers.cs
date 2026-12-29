@@ -6,6 +6,7 @@ using System.Reflection;
 using System.Text.RegularExpressions;
 using System.Linq;
 using CodeBase;
+using OpenPmsDentalBusiness.Api;
 
 namespace OpenPmsDentalBusiness{
 	///<summary>Employers are refreshed as needed. A full refresh is frequently triggered if an employerNum cannot be found in the HList.  Important retrieval is done directly from the db.</summary>
@@ -258,6 +259,9 @@ namespace OpenPmsDentalBusiness{
 		public static Employer GetByName(string empName) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<Employer>(MethodBase.GetCurrentMethod(),empName);
+			}
+			if(ApiRouting.IsReadInThisBuild(ApiArea.InsuranceSetup)) {//the list in memory, which the API's events keep current (READS-INS)
+				return _employerCache.GetWhere(x => DbText.IsSame(x.EmpName,empName)).OrderBy(x => x.EmployerNum).FirstOrDefault();
 			}
 			string command="SELECT * FROM employer WHERE EmpName = '"+POut.String(empName)+"'";
 			return Crud.EmployerCrud.SelectOne(command);

@@ -39,7 +39,7 @@ namespace OpenPmsDental {
 		private Carrier _carrier;
 		private PatPlan _patPlan;
 		private PatPlan _patPlanOld;
-		private ArrayList _arrayListAdj;
+		private ArrayList _arrayListAdj=new ArrayList();
 		///<summary>This is the current benefit list that displays on the form.  It does not get saved to the database until this form closes.</summary>
 		private List<Benefit> _listBenefits;
 		///<summary>The benefits of the plan shown and the patient's own ones as they are in the database, to compare _listBenefits with.</summary>
@@ -88,7 +88,7 @@ namespace OpenPmsDental {
 		///<summary>The plan type that is selected in comboPlanType</summary>
 		private InsPlanTypeComboItem _insPlanTypeComboItemSelected;
 
-		///<summary>The original plan that was passed into this form. Assigned in the constructor and should never be modified.  
+		///<summary>The original plan that was passed into this form. Assigned in the constructor, and again when the window reads it as it opens (ReadAtOpen), and should never be modified after that.  
 		///This allows intelligent decisions about how to save changes.</summary>
 		private InsPlan _insPlanOld;
 
@@ -182,13 +182,16 @@ namespace OpenPmsDental {
 
 		private void FormInsPlan_Load(object sender,System.EventArgs e) {
 			Cursor=Cursors.WaitCursor;
+			if(!ReadAtOpen()) {
+				DialogResult=DialogResult.Cancel;
+				return;
+			}
 			_insPlanOriginal=_insPlan.Copy();
-			BesideProgram_KeepPlanStamp();//FB-2d-2: the save-time check of a plan changed elsewhere
+			BesideProgram_KeepPlanStamp(_insPlanEditData.Plan?.SecDateTEdit);//FB-2d-2: the save-time check of a plan changed elsewhere
 			_listInsFilingCodes=InsFilingCodes.GetDeepCopy();
 			if(_insSub!=null) {
 				_insSubOld=_insSub.Copy();
 			}
-			long patPlanNum=0;
 			checkUseBlueBook.Visible=false; // hidden by default, shown only if bluebook feature is turned on and plan is category%
 			comboOutOfNetwork.Enabled=true;
 			comboManualBlueBook.Enabled=false;
@@ -283,9 +286,6 @@ namespace OpenPmsDental {
 				textDateLastVerifiedPatPlan.ReadOnly=true;
 				textDateLastVerifiedBenefits.ReadOnly=true;
 			}
-			if(_patPlan!=null) {
-				patPlanNum=_patPlan.PatPlanNum;
-			}
 			if(_insSub==null) {//editing from big list
 				butPick.Visible=false;//This prevents an infinite loop
 				//groupRequestBen.Visible=false;//might try to make this functional later, but not now.
@@ -314,10 +314,6 @@ namespace OpenPmsDental {
 				}
 			}
 			checkDontVerify.Checked=_insPlan.HideFromVerifyList;
-			InsVerify insVerifyBenefits=InsVerifies.GetOneByFKey(_insPlan.PlanNum,VerifyTypes.InsuranceBenefit);
-			if(insVerifyBenefits!=null && insVerifyBenefits.DateLastVerified.Year>1880) {//Only show a date if this insurance has ever been verified
-				textDateLastVerifiedBenefits.Text=insVerifyBenefits.DateLastVerified.ToShortDateString();
-			}
 			if(IsNewPlan) {//Regardless of whether from big list or from individual patient.  Overrides above settings.
 				//radioCreateNew.Checked=true;//this logic needs to be repeated in OK.
 				//groupChanges.Visible=false;//because it wouldn't make sense to apply anything to "all"
@@ -326,9 +322,8 @@ namespace OpenPmsDental {
 					checkUseBlueBook.Visible=false;
 				}
 				_insPlan.CobRule=(EnumCobRule)PrefC.GetInt(PrefName.InsDefaultCobRule);
-				textDateLastVerifiedBenefits.Text="";
 			}
-			_listBenefits=Benefits.GetForPlanOrPatPlan(_insPlan.PlanNum,patPlanNum);
+			_listBenefits=_insPlanEditData.Benefits.Select(x => x.Copy()).ToList();
 			_listBenefitsOld=_listBenefits.Select(x => x.Copy()).ToList();
 			if(_insPlan.PlanNum!=0) {
 				textInsPlanNum.Text=_insPlan.PlanNum.ToString();
@@ -384,9 +379,8 @@ namespace OpenPmsDental {
 						}
 					}
 					else {
-						InsVerify insVerifyPatPlan=InsVerifies.GetOneByFKey(_patPlan.PatPlanNum,VerifyTypes.PatientEnrollment);
-						if(insVerifyPatPlan!=null && insVerifyPatPlan.DateLastVerified.Year>1880) {
-							textDateLastVerifiedPatPlan.Text=insVerifyPatPlan.DateLastVerified.ToShortDateString();
+						if(_insPlanEditData.DateEligibilityVerified.Year>1880) {
+							textDateLastVerifiedPatPlan.Text=_insPlanEditData.DateEligibilityVerified.ToShortDateString();
 						}
 					}
 				}
@@ -394,10 +388,10 @@ namespace OpenPmsDental {
 				//The label for this checkbox is intentionally separate to prevent inadvertant clicking. Job 53588.
 				checkIsPending.Checked=_patPlan.IsPending;
 				textPatID.Text=_patPlan.PatID;
-				FillPatientAdjustments();
+				ShowAdjustments(_insPlanEditData.Adjustments);
 			}
 			if(_insSub!=null) {
-				textSubscriber.Text=Patients.GetLim(_insSub.Subscriber).GetNameLF();
+				textSubscriber.Text=_insPlanEditData.SubscriberName;
 				textSubscriberID.Text=_insSub.SubscriberID;
 				if(_insSub.DateEffective.Year < 1880) {
 					textDateEffect.Text="";
@@ -434,13 +428,7 @@ namespace OpenPmsDental {
 			comboSendElectronically.Items.AddEnums<NoSendElectType>();//selected index set in FillFormWithPlanCur -> FillCarrier
 			FillFormWithPlanCur(false);
 			FillBenefits();
-			DateTime dateTimeLast270=Etranss.GetLastDate270(_insPlan.PlanNum);
-			if(dateTimeLast270.Year<1880) {
-				textElectBenLastDate.Text="";
-			}
-			else {
-				textElectBenLastDate.Text=dateTimeLast270.ToShortDateString();
-			}
+			ShowDateLastBenefitRequest(_insPlanEditData.DateLastBenefitRequest);
 			if(Clinics.IsMedicalPracticeOrClinic(Clinics.ClinicNum)) {
 				checkCodeSubst.Visible=false;
 			}
@@ -661,18 +649,16 @@ namespace OpenPmsDental {
 				butSearch.Enabled=false;
 				comboSendElectronically.Enabled=false;
 			}
-			FillOtherSubscribers();
+			ShowOtherSubscribers();
 			textPlanNote.Text=_insPlan.PlanNote;
 			textPlanFlag.Text=_insPlan.CanadianPlanFlag;
 			textCanadianDiagCode.Text=_insPlan.CanadianDiagnosticCode;
 			textCanadianInstCode.Text=_insPlan.CanadianInstitutionCode;
 			checkDontVerify.Checked=_insPlan.HideFromVerifyList;
 			checkUseBlueBook.Checked=_insPlan.IsBlueBookEnabled;
-			InsVerify insVerifyBenefits=InsVerifies.GetOneByFKey(_insPlan.PlanNum,VerifyTypes.InsuranceBenefit);
-			if(insVerifyBenefits!=null && insVerifyBenefits.DateLastVerified.Year>1880) {//Only show a date if this insurance has ever been verified
-				textDateLastVerifiedBenefits.Text=insVerifyBenefits.DateLastVerified.ToShortDateString();
-				_dateTimeInsPlanLastVerified=PIn.Date(textDateLastVerifiedBenefits.Text);
-			}
+			//Only show a date if this insurance has ever been verified. Else empty: a plan picked must not show the date of the plan before it.
+			textDateLastVerifiedBenefits.Text=_insPlanEditData.DateBenefitsVerified.Year>1880 ? _insPlanEditData.DateBenefitsVerified.ToShortDateString() : "";
+			_dateTimeInsPlanLastVerified=PIn.Date(textDateLastVerifiedBenefits.Text);
 			//if(PlanCur.BenefitNotes=="") {
 			//	butBenefitNotes.Enabled=false;
 			//}
@@ -695,30 +681,6 @@ namespace OpenPmsDental {
 			return listFeeSchedFiltered;
 		}
 
-		private void FillOtherSubscribers() {
-			long excludeSub=-1;
-			if(_insSub!=null) {
-				excludeSub=_insSub.InsSubNum;
-			}
-			//Even though this sub hasn't been updated to the database, this still works because SubCur.InsSubNum is valid and won't change.
-			int countSubs=InsSubs.GetSubscriberCountForPlan(_insPlan.PlanNum,excludeSub);
-			textLinkedNum.Text=countSubs.ToString();
-			if(countSubs>10000) {//10,000 per Nathan.
-				comboLinked.Visible=false;
-				butOtherSubscribers.Visible=true;
-				LayoutManager.MoveLocation(butOtherSubscribers,comboLinked.Location);
-				return;
-			}
-			comboLinked.Visible=true;
-			butOtherSubscribers.Visible=false;
-			List<string> listStringSubs=InsSubs.GetSubscribersForPlan(_insPlan.PlanNum,excludeSub);
-			comboLinked.Items.Clear();
-			comboLinked.Items.AddList(listStringSubs.ToArray());
-			if(listStringSubs.Count>0) {
-				comboLinked.SelectedIndex=0;
-			}
-		}
-
 		private void butOtherSubscribers_Click(object sender,EventArgs e) {
 			using FormSubscribersList formSubscribersList=new FormSubscribersList();
 			formSubscribersList.InsPlanCur = _insPlan;
@@ -726,25 +688,6 @@ namespace OpenPmsDental {
 			formSubscribersList.ShowDialog();
 		}
 		
-		private void FillPatientAdjustments() {
-			List<ClaimProc> listClaimProcs=ClaimProcs.Refresh(_patPlan.PatNum);
-			_arrayListAdj=new ArrayList();//move selected claimprocs into ALAdj
-			for(int i=0;i<listClaimProcs.Count;i++) {
-				if(listClaimProcs[i].InsSubNum==_insSub.InsSubNum
-					&& listClaimProcs[i].Status==ClaimProcStatus.Adjustment) {
-					_arrayListAdj.Add(listClaimProcs[i]);
-				}
-			}
-			listAdj.Items.Clear();
-			string s;
-			for(int i=0;i<_arrayListAdj.Count;i++) {
-				s=((ClaimProc)_arrayListAdj[i]).ProcDate.ToShortDateString()+"       Ins Used:  "
-					+((ClaimProc)_arrayListAdj[i]).InsPayAmt.ToStringNetFx("F")+"       Ded Used:  "
-					+((ClaimProc)_arrayListAdj[i]).DedApplied.ToStringNetFx("F");
-				listAdj.Items.Add(s);
-			}
-		}
-
 		///<summary>Fills the carrier fields on the form based on the specified carrierNum.</summary>
 		private void FillCarrier(long carrierNum) {
 			_carrier=Carriers.GetCarrier(carrierNum);
@@ -968,7 +911,7 @@ namespace OpenPmsDental {
 			using FormInsAdj formInsAdj=new FormInsAdj(claimProc);
 			formInsAdj.IsNew=true;
 			formInsAdj.ShowDialog();
-			FillPatientAdjustments();
+			RefreshAdjustments();
 		}
 
 		private void butHistory_Click(object sender,EventArgs e) {
@@ -983,9 +926,13 @@ namespace OpenPmsDental {
 			if(listAdj.SelectedIndex==-1) {
 				return;
 			}
-			using FormInsAdj formInsAdj=new FormInsAdj((ClaimProc)_arrayListAdj[listAdj.SelectedIndex]);
+			ClaimProc claimProc=null;
+			if(!TryRead(() => claimProc=InsPlanEditData.GetToEdit((ClaimProc)_arrayListAdj[listAdj.SelectedIndex]))) {
+				return;
+			}
+			using FormInsAdj formInsAdj=new FormInsAdj(claimProc);
 			formInsAdj.ShowDialog();
-			FillPatientAdjustments();
+			RefreshAdjustments();
 		}
 
 		///<summary>Button not visible if SubCur=null, editing from big list.</summary>
@@ -1005,37 +952,43 @@ namespace OpenPmsDental {
 			if(!IsNewPlan && !MsgBox.Show(this,MsgBoxButtons.OKCancel,"Are you sure you want to use the selected plan?  You should NOT use this if the patient is changing insurance.  Use the Drop button instead.")) {
 				return;
 			}
-			_isBlankPlan=frmInsPlanSelect.InsPlanSelected.PlanNum==0;
+			bool isBlankPlan=frmInsPlanSelect.InsPlanSelected.PlanNum==0;
+			//The plan picked with all that the window shows of it. After Blank that is the plan the window opened on: it is the one that is saved over.
+			long planNumRead=isBlankPlan ? _insPlanOld.PlanNum : frmInsPlanSelect.InsPlanSelected.PlanNum;
+			InsPlanEditData insPlanEditData=null;
+			if(!TryRead(() => insPlanEditData=InsPlanEditData.Read(new InsPlanEditKeys(planNumRead,_insSub?.InsSubNum??0,_patPlan?.PatPlanNum??0)))) {
+				return;
+			}
+			if(insPlanEditData.Plan==null) {
+				MsgBox.Show(this,TEXT_GONE);
+				return;
+			}
+			_insPlanEditData=insPlanEditData;
+			_isBlankPlan=isBlankPlan;
 			if(_isBlankPlan) {//user clicked Blank
 				_insPlan=new InsPlan();
 				_insPlan.PlanNum=_insPlanOld.PlanNum;
 				textInsPlanNum.Text=_insPlan.PlanNum.ToString();
 			}
 			else {//user selected an existing plan
-				_insPlan=frmInsPlanSelect.InsPlanSelected;
-				textInsPlanNum.Text=frmInsPlanSelect.InsPlanSelected.PlanNum.ToString();
+				_insPlan=insPlanEditData.Plan;
+				textInsPlanNum.Text=_insPlan.PlanNum.ToString();
 			}
 			FillFormWithPlanCur(true);
-			//We need to pass patPlanNum in to RefreshForPlan to get patient level benefits:
-			long patPlanNum=0;
-			if(_patPlan!=null) {
-				patPlanNum=_patPlan.PatPlanNum;
-			}
-			if(frmInsPlanSelect.InsPlanSelected.PlanNum==0) {//user clicked blank
+			if(_isBlankPlan) {//user clicked blank
 				_listBenefits=new List<Benefit>();
 			}
 			else {//user selected an existing plan
-				_listBenefits=Benefits.GetForPlanOrPatPlan(_insPlan.PlanNum,patPlanNum);
+				_listBenefits=insPlanEditData.Benefits.Select(x => x.Copy()).ToList();
 			}
 			FillBenefits();
 			//_listBenefitsOld is always what the database has for the plan now shown, so that only changes made after this point are saved. After Blank that
 			//is the plan the window opened on, whose benefits are then deleted; it must not be a plan picked before Blank.
-			_listBenefitsOld=Benefits.GetForPlanOrPatPlan(_insPlan.PlanNum,patPlanNum);
+			_listBenefitsOld=insPlanEditData.Benefits.Select(x => x.Copy()).ToList();
 			_listSubstitutionLinks=null;//those of the plan shown before
 			_listSubstitutionLinksOld=null;
 			_insPlanOriginal=_insPlan.Copy();
-			BesideProgram_KeepPlanStamp();//FB-2d-2: the picked plan's stamp
-			FillOtherSubscribers();
+			BesideProgram_KeepPlanStamp(insPlanEditData.Plan.SecDateTEdit);//FB-2d-2: the picked plan's stamp
 			FillOrtho();
 			//PlanNumOriginal is NOT reset here.
 			//It's now similar to if we'd just opened a new form, except for SubCur still needs to be changed.
@@ -1331,33 +1284,40 @@ namespace OpenPmsDental {
 			if(!Security.IsAuthorized(EnumPermType.InsPlanChangeSubsc)) {
 				return;
 			}
-			try {
-				InsSubs.ValidateNoKeys(_insSub.InsSubNum,false);
+			string reasonNot="";
+			if(!TryRead(() => reasonNot=InsPlanEditData.GetReasonNotToChangeSubscriber(_insSub.InsSubNum))) {
+				return;
 			}
-			catch(Exception ex) {
+			if(reasonNot!="") {
 				if(PrefC.GetBool(PrefName.SubscriberAllowChangeAlways)) {
-					DialogResult dialogResult=MessageBox.Show(Lan.g(this,"Warning!  Do not change unless fixing database corruption.  ")+"\r\n"+ex.Message);
+					DialogResult dialogResult=MessageBox.Show(Lan.g(this,"Warning!  Do not change unless fixing database corruption.  ")+"\r\n"+reasonNot);
 					if(dialogResult!=DialogResult.OK) {
 						return;
 					}
 				}
 				else {
-					MessageBox.Show(Lan.g(this,"Not allowed to change.")+"\r\n"+ex.Message);
+					MessageBox.Show(Lan.g(this,"Not allowed to change.")+"\r\n"+reasonNot);
 					return;
 				}
 			}
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Change subscriber?  This should not normally be needed.")) {
 				return;
 			}
-			Family family=Patients.GetFamily(_insSub.Subscriber);
+			Family family=null;
+			if(!TryRead(() => family=InsPlanEditData.GetFamilyOfSubscriber(GetKeys(),_insSub.Subscriber))) {
+				return;
+			}
 			FrmFamilyMemberSelect frmFamilyMemberSelect=new FrmFamilyMemberSelect(family,true);
 			frmFamilyMemberSelect.ShowDialog();
 			if(frmFamilyMemberSelect.IsDialogCancel) {
 				return;
 			}
+			string subscriberName=family.GetPatient(frmFamilyMemberSelect.SelectedPatNum)?.GetNameLF();
+			if(subscriberName==null && !TryRead(() => subscriberName=InsPlanEditData.GetSubscriberName(frmFamilyMemberSelect.SelectedPatNum))) {
+				return;
+			}
 			_insSub.Subscriber=frmFamilyMemberSelect.SelectedPatNum;
-			Patient patientSubscriber=Patients.GetLim(frmFamilyMemberSelect.SelectedPatNum);
-			textSubscriber.Text=patientSubscriber.GetNameLF();
+			textSubscriber.Text=subscriberName;
 			textSubscriberID.Text="";
 		}
 
@@ -1587,13 +1547,7 @@ namespace OpenPmsDental {
 			//PlanCur.BenefitNotes+=result;
 			//butBenefitNotes.Enabled=true;
 			Cursor=Cursors.Default;
-			DateTime dateTimeLast270=Etranss.GetLastDate270(_insPlan.PlanNum);
-			if(dateTimeLast270.Year<1880) {
-				textElectBenLastDate.Text="";
-			}
-			else {
-				textElectBenLastDate.Text=dateTimeLast270.ToShortDateString();
-			}
+			RefreshDateLastBenefitRequest();
 		}
 
 		///<summary>This button is only visible if Trojan or IAP is enabled.  Always active.  Button not visible if SubCur==null.</summary>
@@ -1603,7 +1557,9 @@ namespace OpenPmsDental {
 				//try to find some other similar notes. Never includes the current subscriber.
 				//List<long> samePlans=InsPlans.GetPlanNumsOfSamePlans(textEmployer.Text,textGroupName.Text,textGroupNum.Text,
 				//	textDivisionNo.Text,textCarrier.Text,checkIsMedical.Checked,PlanCur.PlanNum,false);
-				otherBenefitNote=InsSubs.GetBenefitNotes(_insPlan.PlanNum,_insSub.InsSubNum);
+				if(!TryRead(() => otherBenefitNote=InsPlanEditData.GetBenefitNotesOfOther(GetKeys()))) {
+					return;
+				}
 				if(otherBenefitNote=="") {
 					MsgBox.Show(this,"No benefit note found.  Benefit notes are created when importing Trojan or IAP benefit information and are frequently read-only.  Store your own notes in the subscriber note instead.");
 					return;
@@ -1640,7 +1596,11 @@ namespace OpenPmsDental {
 			//1. Delete Subscriber---------------------------------------------------------------------------------------------------
 			//Can only do this if there are other subscribers present.  If this is the last subscriber, then it attempts to delete the plan itself, down below.
 			//Counted now, not when the window opened: Delete Plan, below, would take another person's subscription with it.
-			if(InsSubs.GetSubscriberCountForPlan(_insPlan.PlanNum,_insSub?.InsSubNum??-1)>0) {//Other subscribers are present.  
+			int countOthers=0;
+			if(!TryRead(() => countOthers=InsPlanEditData.CountOtherSubscriptions(GetKeys()))) {
+				return;
+			}
+			if(countOthers>0) {//Other subscribers are present.  
 				if(_insSub==null) {//viewing from big list
 					MsgBox.Show(this,"Subscribers must be removed individually before deleting plan.");//by dropping, then using this same delete button.
 					return;
@@ -1726,7 +1686,8 @@ namespace OpenPmsDental {
 			//We already have code in place to delete claimprocs when we drop ins, but the claimprocs attached to claims are protected.
 			//The claim clearly needs to be deleted if they are dropping.  We need the user to delete the claim before they drop the plan.
 			//We also have code in place to add new claimprocs when they add the correct insurance.
-			List<Claim> listClaims=Claims.Refresh(_patPlan.PatNum);
+			//deletePatPlan refuses it for the same reason, so there is nothing to read for it here when the window reads through the API.
+			List<Claim> listClaims=InsPlanEditData.IsOn() ? new List<Claim>() : Claims.Refresh(_patPlan.PatNum);
 			for(int j=0;j<listClaims.Count;j++) {
 				if(listClaims[j].PlanNum!=_insPlan.PlanNum) {//different insplan
 					continue;
@@ -1961,6 +1922,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butGetElectronic_Click(object sender,EventArgs e) {
+			if(!TryReadNow()) {
+				return;
+			}
 			if(IsPatPlanRemoved()) {
 				DialogResult=DialogResult.Cancel;
 				return;
@@ -2109,13 +2073,7 @@ namespace OpenPmsDental {
 				}
 			}
 			Cursor=Cursors.Default;
-			DateTime dateTimeLast270=Etranss.GetLastDate270(_insPlan.PlanNum);
-			if(dateTimeLast270.Year<1880) {
-				textElectBenLastDate.Text="";
-			}
-			else {
-				textElectBenLastDate.Text=dateTimeLast270.ToShortDateString();
-			}
+			RefreshDateLastBenefitRequest();
 			FillBenefits();
 		}
 
@@ -2125,13 +2083,7 @@ namespace OpenPmsDental {
 				_patPlan.PatNum);
 			formBenefitElectHistory.ListBenefits=_listBenefits;
 			formBenefitElectHistory.ShowDialog();
-			DateTime dateLast270=Etranss.GetLastDate270(_insPlan.PlanNum);
-			if(dateLast270.Year<1880) {
-				textElectBenLastDate.Text="";
-			}
-			else {
-				textElectBenLastDate.Text=dateLast270.ToShortDateString();
-			}
+			RefreshDateLastBenefitRequest();
 			FillBenefits();
 		}
 
@@ -2177,7 +2129,21 @@ namespace OpenPmsDental {
 			DCICredential.version = "1";
 			// Set Request Document
 			//textAddress.Text = PrepareEligibilityRequest();
-			DCIRequest.content = PrepareEligibilityRequestDentalXchange(loginID,passWord);
+			DciEligibilityValues dciEligibilityValues;
+			try {
+				dciEligibilityValues=ReadEligibilityValues();
+			}
+			catch(ODException ex) {//a value that is not shown to the user
+				Cursor=Cursors.Default;
+				TaskSideWindows.Tell(this,ex.Message);
+				return;
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+				Cursor=Cursors.Default;
+				TaskSideWindows.TellNoAnswer(this,ex);
+				return;
+			}
+			DCIRequest.content = PrepareEligibilityRequestDentalXchange(loginID,passWord,dciEligibilityValues);
 			try {
 				DCIResponse = DCIService.lookupEligibility(DCICredential,DCIRequest);
 				//DisplayEligibilityStatus();
@@ -2190,8 +2156,12 @@ namespace OpenPmsDental {
 			Cursor = Cursors.Default;
 		}
 
-		private string PrepareEligibilityRequestDentalXchange(string loginID,string passWord) {
-			DataTable table;
+		///<summary>Of the patient and of the subscriber that the window shows, whose ID the request has.</summary>
+		private DciEligibilityValues ReadEligibilityValues() {
+			return DciEligibilityValues.Read(_patPlan.PatNum,_insSub.Subscriber);
+		}
+
+		private string PrepareEligibilityRequestDentalXchange(string loginID,string passWord,DciEligibilityValues dciEligibilityValues) {
 			string infoReceiverLastName;
 			string infoReceiverFirstName;
 			string practiceAddress1;
@@ -2239,17 +2209,16 @@ namespace OpenPmsDental {
 			XmlNode xmlNodeInfoAddressFirstName = xmlDocument.CreateNode(XmlNodeType.Element,"FirstName","");
 			XmlNode xmlNodeInfoAddressLastName = xmlDocument.CreateNode(XmlNodeType.Element,"LastName","");
 			// Get Provider Information
-			table = Providers.GetDefaultPracticeProvider2();
-			if(table.Rows.Count == 0) {
+			if(dciEligibilityValues.ProviderDefault==null) {
 				infoReceiverFirstName = "Unknown";
 				infoReceiverLastName = "Unknown";
 				TaxoCode = "Unknown";
 			}
 			else {
-				infoReceiverFirstName = PIn.String(table.Rows[0][0].ToString());
-				infoReceiverLastName = PIn.String(table.Rows[0][1].ToString());
+				infoReceiverFirstName = dciEligibilityValues.ProviderDefault.Value.fName;
+				infoReceiverLastName = dciEligibilityValues.ProviderDefault.Value.lName;
 				// Case statement for TaxoCode
-				switch(PIn.Long(table.Rows[0][2].ToString())) {
+				switch(dciEligibilityValues.ProviderDefault.Value.specialty) {
 					case 1:
 						TaxoCode = "124Q00000X";
 						break;
@@ -2285,8 +2254,8 @@ namespace OpenPmsDental {
 						break;
 				}
 			};
-			xmlNodeInfoAddressFirstName.InnerText = infoReceiverLastName;
-			xmlNodeInfoAddressLastName.InnerText = infoReceiverFirstName;
+			xmlNodeInfoAddressFirstName.InnerText = infoReceiverFirstName;
+			xmlNodeInfoAddressLastName.InnerText = infoReceiverLastName;
 			xmlNodeInfoAddressName.AppendChild(xmlNodeInfoAddressFirstName);
 			xmlNodeInfoAddressName.AppendChild(xmlNodeInfoAddressLastName);
 			XmlNode xmlNodeInfoAddressLine1 = xmlDocument.CreateNode(XmlNodeType.Element,"AddressLine1","");
@@ -2327,9 +2296,8 @@ namespace OpenPmsDental {
 			//SPK / AAD 8/13/08 Add NPI -- Begin
 			XmlNode xmlNodeInfoReceiverProviderNPI = xmlDocument.CreateNode(XmlNodeType.Element,"NPI","");
 			//Get Provider NPI #
-			table = Providers.GetDefaultPracticeProvider3();
-			if(table.Rows.Count != 0) {
-				xmlNodeInfoReceiverProviderNPI.InnerText = PIn.String(table.Rows[0][0].ToString());
+			if(dciEligibilityValues.ProviderDefault!=null) {
+				xmlNodeInfoReceiverProviderNPI.InnerText = dciEligibilityValues.ProviderDefault.Value.nationalProvID;
 			};
 			xmlNodeInfoReceiver.AppendChild(xmlNodeInfoReceiverProviderNPI);
 			//SPK / AAD 8/13/08 Add NPI -- End
@@ -2361,9 +2329,7 @@ namespace OpenPmsDental {
 			XmlNode xmlNodePatientSubscriber = xmlDocument.CreateNode(XmlNodeType.Element,"SubscriberID","");
 			XmlNode xmlNodePatientRelationship = xmlDocument.CreateNode(XmlNodeType.Element,"RelationshipCode","");
 			XmlNode xmlNodePatientGender = xmlDocument.CreateNode(XmlNodeType.Element,"Gender","");
-			// Read Patient FName,LName,DOB, and Gender from Patient Table
-			table = Patients.GetPartialPatientData(_patPlan.PatNum);
-			if(table.Rows.Count == 0) {
+			if(dciEligibilityValues.Patient==null) {
 				xmlNodePatientFirstName.InnerText = "Unknown";
 				xmlNodePatientLastName.InnerText = "Unknown";
 				xmlNodePatientDOB.InnerText = "99/99/9999";
@@ -2371,31 +2337,11 @@ namespace OpenPmsDental {
 				GenderCode = "?";
 			}
 			else {
-				xmlNodePatientFirstName.InnerText = PIn.String(table.Rows[0][0].ToString());
-				xmlNodePatientLastName.InnerText = PIn.String(table.Rows[0][1].ToString());
-				xmlNodePatientDOB.InnerText = PIn.String(table.Rows[0][2].ToString());
-				switch(comboRelationship.Text) {
-					case "Self":
-						RelationShip = "18";
-						break;
-					case "Spouse":
-						RelationShip = "01";
-						break;
-					case "Child":
-						RelationShip = "19";
-						break;
-					default:
-						RelationShip = "34";
-						break;
-				}
-				switch(PIn.String(table.Rows[0][3].ToString())) {
-					case "1":
-						GenderCode = "F";
-						break;
-					default:
-						GenderCode = "M";
-						break;
-				}
+				xmlNodePatientFirstName.InnerText = dciEligibilityValues.Patient.FName;
+				xmlNodePatientLastName.InnerText = dciEligibilityValues.Patient.LName;
+				xmlNodePatientDOB.InnerText = dciEligibilityValues.Patient.Birthdate;
+				RelationShip = DciEligibilityValues.GetRelationshipCode((Relat)comboRelationship.SelectedIndex);
+				GenderCode = dciEligibilityValues.Patient.IsFemale ? "F" : "M";
 			}
 			xmlNodePatientName.AppendChild(xmlNodePatientFirstName);
 			xmlNodePatientName.AppendChild(xmlNodePatientLastName);
@@ -2417,26 +2363,17 @@ namespace OpenPmsDental {
 			XmlNode xmlNodeSubscriberSubscriber = xmlDocument.CreateNode(XmlNodeType.Element,"SubscriberID","");
 			XmlNode xmlNodeSubscriberRelationship = xmlDocument.CreateNode(XmlNodeType.Element,"RelationshipCode","");
 			XmlNode xmlNodeSubscriberGender = xmlDocument.CreateNode(XmlNodeType.Element,"Gender","");
-			// Read Subscriber FName,LName,DOB, and Gender from Patient Table
-			table=Patients.GetPartialPatientData2(_patPlan.PatNum);
-			if(table.Rows.Count == 0) {
+			if(dciEligibilityValues.Subscriber==null) {
 				xmlNodeSubscriberFirstName.InnerText = "Unknown";
 				xmlNodeSubscriberLastName.InnerText = "Unknown";
 				xmlNodeSubscriberDOB.InnerText = "99/99/9999";
 				GenderCode = "?";
 			}
 			else {
-				xmlNodeSubscriberFirstName.InnerText = PIn.String(table.Rows[0][0].ToString());
-				xmlNodeSubscriberLastName.InnerText = PIn.String(table.Rows[0][1].ToString());
-				xmlNodeSubscriberDOB.InnerText = PIn.String(table.Rows[0][2].ToString());
-				switch(PIn.String(table.Rows[0][3].ToString())) {
-					case "1":
-						GenderCode = "F";
-						break;
-					default:
-						GenderCode = "M";
-						break;
-				}
+				xmlNodeSubscriberFirstName.InnerText = dciEligibilityValues.Subscriber.FName;
+				xmlNodeSubscriberLastName.InnerText = dciEligibilityValues.Subscriber.LName;
+				xmlNodeSubscriberDOB.InnerText = dciEligibilityValues.Subscriber.Birthdate;
+				GenderCode = dciEligibilityValues.Subscriber.IsFemale ? "F" : "M";
 			}
 			xmlNodeSubscriberName.AppendChild(xmlNodeSubscriberFirstName);
 			xmlNodeSubscriberName.AppendChild(xmlNodeSubscriberLastName);
@@ -2459,11 +2396,9 @@ namespace OpenPmsDental {
 			XmlNode xmlNodeRenderingAddressFirstName = xmlDocument.CreateNode(XmlNodeType.Element,"FirstName","");
 			XmlNode xmlNodeRenderingAddressLastName = xmlDocument.CreateNode(XmlNodeType.Element,"LastName","");
 			// Get Rendering Provider first and lastname
-			// Read Patient FName,LName,DOB, and Gender from Patient Table
-			table=Providers.GetPrimaryProviders(_patPlan.PatNum);
-			if(table.Rows.Count != 0) {
-				renderingProviderFirstName = PIn.String(table.Rows[0][0].ToString());
-				renderingProviderLastName = PIn.String(table.Rows[0][1].ToString());
+			if(dciEligibilityValues.ProviderPrimary!=null) {
+				renderingProviderFirstName = dciEligibilityValues.ProviderPrimary.Value.fName;
+				renderingProviderLastName = dciEligibilityValues.ProviderPrimary.Value.lName;
 			}
 			else {
 				renderingProviderFirstName = infoReceiverFirstName;
@@ -2934,7 +2869,7 @@ namespace OpenPmsDental {
 					}
 					else {
 						//Someone could have changed the insplan while the user was editing this window, do not overwrite the other users changes.
-						InsPlan insPlanDB=InsPlans.GetPlan(_insPlan.PlanNum,null);
+						InsPlan insPlanDB=_insPlanEditDataNow.GetPlanNow(_insPlan.PlanNum);
 						if(insPlanDB==null) {
 							MsgBox.Show(this,"Insurance plan has been combined or deleted since the window was opened.  Please press Cancel to continue and refresh the list of insurance plans.");
 							return false;
@@ -2973,7 +2908,7 @@ namespace OpenPmsDental {
 						}
 						planNumDb=insPlanOfPatPlan.PlanNum;
 					}
-					InsPlan insPlanDB=InsPlans.GetPlan(planNumDb,null);
+					InsPlan insPlanDB=_insPlanEditDataNow.GetPlanNow(planNumDb);
 					if(insPlanDB==null) {
 						MsgBox.Show(this,"Insurance plan has been combined or deleted since the window was opened.  Please press Cancel to continue and refresh the list of insurance plans.");
 						return false;
@@ -3026,6 +2961,9 @@ namespace OpenPmsDental {
 
 		///<summary>Warns user if there are received claims for this plan.  Returns true if user wants to proceed, or if there are no received claims for this plan.  Returns false if the user aborts.</summary>
 		private bool CheckForReceivedClaims() {
+			if(InsPlanEditData.IsOn()) {
+				return true;//the API counts them and asks (carrier_received_claims)
+			}
 			//_patPlan will be null if editing insurance plans from Lists > Insurance Plans.
 			long patNum=_patPlan?.PatNum??0;
 			int claimCount=0;
@@ -3093,6 +3031,9 @@ namespace OpenPmsDental {
 			insPlanCurCopy.CodeSubstNone=checkCodeSubst.Checked;
 			using FormInsPlanSubstitution formInsPlanSubstitution=new FormInsPlanSubstitution(insPlanCurCopy);
 			formInsPlanSubstitution.ListSubstitutionLinks=_listSubstitutionLinks;
+			if(_listSubstitutionLinks==null) {
+				formInsPlanSubstitution.ListSubstitutionLinksOriginal=_insPlanEditData.GetSubstitutionLinks(_insPlan.PlanNum);
+			}
 			if(formInsPlanSubstitution.ShowDialog()==DialogResult.OK) {
 				checkCodeSubst.Checked=insPlanCurCopy.CodeSubstNone;//Since the user can change this flag in the other window.
 				if(_listSubstitutionLinks==null) {
@@ -3119,6 +3060,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butAudit_Click(object sender,EventArgs e) {
+			if(!TryReadNow()) {
+				return;
+			}
 			if(IsPatPlanRemoved()) {
 				DialogResult=DialogResult.Cancel;
 				return;
@@ -3171,16 +3115,19 @@ namespace OpenPmsDental {
 
 		private void butSave_Click(object sender,System.EventArgs e) {
 			#region Validation
+			if(!TryReadNow()) {
+				return;
+			}
 			if(IsPatPlanRemoved()) {
 				DialogResult=DialogResult.Cancel;
 				return;
 			}
-			if(_insPlan==null || InsPlans.GetPlan(_insPlan.PlanNum,new List<InsPlan>())==null) {
+			if(_insPlan==null || _insPlanEditDataNow.Plan==null) {
 				MsgBox.Show(this,"The selected insurance plan was removed by another user and no longer exists.  Open insurance plan again to edit.");
 				DialogResult=DialogResult.Cancel;
 				return;
 			}
-			if(_insSub!=null && InsPlans.GetPlan(_insSub.PlanNum,new List<InsPlan>())==null) {
+			if(_insSub!=null && _insPlanEditDataNow.IsPlanOfSubscriptionGone(_insSub.PlanNum)) {
 				MsgBox.Show(this,"The subscriber's insurance plan was merged by another user and no longer exists.  Open insurance plan again to edit.");
 				DialogResult=DialogResult.Cancel;
 				return;
@@ -3327,7 +3274,7 @@ namespace OpenPmsDental {
 			_listBenefitsOld=_listBenefits.Select(x => x.Copy()).ToList();
 			_listSubstitutionLinks=null;
 			_listSubstitutionLinksOld=null;
-			BesideProgram_KeepPlanStamp();//the stamp of the plan as just saved
+			BesideProgram_KeepPlanStamp(InsPlanEditCheck.GetStampNow(_insPlan.PlanNum));//the stamp of the plan as just saved
 			#endregion InsPlan Edit
 			#region InsSub Sync
 			//The patients whose estimates were computed below, so the appointment estimates of the plan (end of this method) skip them.
@@ -3531,26 +3478,21 @@ namespace OpenPmsDental {
 			Patients.InsertBillTypeChangeSecurityLogEntry(patient,patNew);
 		}
 
-		///<summary>Check if PatPlan was dropped since window was opened.</summary>
+		///<summary>Check if PatPlan was dropped since window was opened. After TryReadNow.</summary>
 		private bool IsPatPlanRemoved() {
-			if(_patPlan!=null) {
-				PatPlan patPlanExists=PatPlans.GetByPatPlanNum(_patPlan.PatPlanNum);
-				if(patPlanExists==null) {
-					MsgBox.Show(this,"This plan was removed by another user and no longer exists.");
-					return true;
-				}
+			if(_patPlan!=null && _insPlanEditDataNow.PatPlan==null) {
+				MsgBox.Show(this,TEXT_GONE);
+				return true;
 			}
 			return false;
 		}
 
-		///<summary>The plan the patient's coverage has in the database now.  Null if another user removed the coverage, its subscription or the plan since the check at the start of the save; the user is told.
-		///Only when _patPlan is not null.</summary>
+		///<summary>The plan the patient's coverage has now.  Null if another user removed the coverage, its subscription or the plan since the check at the start of the save; the user is told.
+		///Only when _patPlan is not null, and after TryReadNow.</summary>
 		private InsPlan GetPlanOfPatPlan() {
-			PatPlan patPlanDB=PatPlans.GetByPatPlanNum(_patPlan.PatPlanNum);
-			InsSub insSubDB=(patPlanDB==null) ? null : InsSubs.GetOne(patPlanDB.InsSubNum);
-			InsPlan insPlanDB=(insSubDB==null) ? null : InsPlans.GetPlan(insSubDB.PlanNum,null);
+			InsPlan insPlanDB=_insPlanEditDataNow.GetPlanOfCoverage();
 			if(insPlanDB==null) {
-				MsgBox.Show(this,"This plan was removed by another user and no longer exists.");
+				MsgBox.Show(this,TEXT_GONE);
 			}
 			return insPlanDB;
 		}

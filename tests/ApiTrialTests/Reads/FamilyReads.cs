@@ -81,7 +81,7 @@ namespace ApiTrialTests.Reads {
 
 		#region What the module shows
 		///<summary>The columns of the rows that the specification serves, or those named. A value that is not known is told as such.</summary>
-		private static DataTable MakeRows<T>(string name,IEnumerable<T?>? rows,params string[] arrayColumns) where T:TableBase {
+		internal static DataTable MakeRows<T>(string name,IEnumerable<T?>? rows,params string[] arrayColumns) where T:TableBase {
 			DataTable table=new DataTable(name);
 			HashSet<string> hashSetNotServed=new HashSet<string>(arrayColumns.Length>0 || typeof(T)==typeof(OpenPmsDentalBusiness.Recall) ? Enumerable.Empty<string>() : ApiRowTables.Get(typeof(T)).NotServed.Keys,StringComparer.Ordinal);
 			List<FieldInfo> listFields=ApiRowTable.GetDbFields(typeof(T)).Where(x => arrayColumns.Length==0 ? !hashSetNotServed.Contains(x.Name) : arrayColumns.Contains(x.Name)).ToList();

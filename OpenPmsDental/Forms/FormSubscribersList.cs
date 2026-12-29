@@ -6,6 +6,8 @@ using System.Text;
 using System.Windows.Forms;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.InsuranceSetup;
 
 namespace OpenPmsDental {
 	public partial class FormSubscribersList:FormODBase {
@@ -29,11 +31,13 @@ namespace OpenPmsDental {
 			gridSubscribers.Columns.Clear();
 			gridSubscribers.Columns.Add(new GridColumn(Lan.g(this,"Name"),200));
 			gridSubscribers.ListGridRows.Clear();
-			long excludeSub=-1;
-			if(InsSubCur!=null){
-				excludeSub=InsSubCur.InsSubNum;
+			List<string> listSubs=new List<string>();
+			try {
+				listSubs=InsPlanEditData.GetOtherSubscribers(new InsPlanEditKeys(InsPlanCur.PlanNum,InsSubCur?.InsSubNum??0,0));
 			}
-			List<string> listSubs=InsSubs.GetSubscribersForPlan(InsPlanCur.PlanNum,excludeSub);
+			catch(ApiException ex) {
+				TaskSideWindows.TellNoAnswer(this,ex);
+			}
 			for(int i=0;i<listSubs.Count;i++) {
 				gridSubscribers.ListGridRows.Add(new GridRow(listSubs[i]));
 			}

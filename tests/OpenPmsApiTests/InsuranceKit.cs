@@ -92,6 +92,11 @@ namespace OpenPmsApi.Tests {
 			return Rows.Get(ApiRowTables.Get<T>(),key);
 		}
 
+		///<summary>What a window says goes there instead of into a box, for a suite that does not have SetupListsL itself; null puts the box back.</summary>
+		public static void ShowTo(Action<string>? action) {
+			OpenPmsDental.SetupListsL.ActionShowOverride=action;
+		}
+
 		///<summary>A row as the database gives one: no text is null.</summary>
 		public static T Filled<T>(T row) where T:TableBase {
 			foreach(System.Reflection.FieldInfo fieldInfo in typeof(T).GetFields().Where(x => x.FieldType==typeof(string) && x.GetValue(row)==null)) {

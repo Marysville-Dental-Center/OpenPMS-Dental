@@ -181,8 +181,7 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>Whether two addresses are the same for the key: equal ignoring case, accents and trailing spaces.</summary>
 		public static bool AreSame(string emailA,string emailB) {
-			return string.Compare(emailA.TrimEnd(' '),emailB.TrimEnd(' '),CultureInfo.InvariantCulture,
-				CompareOptions.IgnoreCase|CompareOptions.IgnoreNonSpace)==0;
+			return DbText.IsSame(emailA,emailB);
 		}
 
 		///<summary>An ODException with the rule's message for a save that hit the key, naming the other patient when found.</summary>

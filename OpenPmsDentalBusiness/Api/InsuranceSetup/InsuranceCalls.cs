@@ -177,9 +177,9 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 		public static bool IsCheckFirstSkipped { get; set; }
 
 		///<summary>What the program checks before such a save, in its own words, before anything is sent: staff read what they always read. The API checks the same again,
-		///and its words are only read when something changed in between. actionCheck reads, and throws ApplicationException.</summary>
+		///and its words are only read when something changed in between, or when the area is read through the API: then nothing is checked here. actionCheck reads, and throws ApplicationException.</summary>
 		public static void CheckFirst(Action actionCheck) {
-			if(!IsCheckFirstSkipped) {
+			if(!IsCheckFirstSkipped && !ApiRouting.IsReadInThisBuild(ApiArea.InsuranceSetup)) {
 				actionCheck();
 			}
 		}

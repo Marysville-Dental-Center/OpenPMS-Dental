@@ -296,7 +296,7 @@ namespace OpenPmsDentalBusiness{
 			}
 			string command="SELECT 1 FROM claim WHERE InsSubNum="+POut.Long(insSubNum)+" OR InsSubNum2="+POut.Long(insSubNum)+" "+DbHelper.LimitAnd(1);
 			if(!string.IsNullOrEmpty(Db.GetScalar(command))) {
-				throw new ApplicationException(Lans.g("FormInsPlan","Subscriber has existing claims and so the subscriber cannot be deleted."));
+				throw new ApplicationException(GetTextExistingClaims());
 			}
 			if(isStrict) {
 				command="SELECT 1 FROM claimproc WHERE InsSubNum="+POut.Long(insSubNum)+" AND Status!="+POut.Int((int)ClaimProcStatus.Estimate)+" "+DbHelper.LimitAnd(1);//ignore estimates
@@ -306,12 +306,24 @@ namespace OpenPmsDentalBusiness{
 			}
 			command="SELECT 1 FROM etrans WHERE InsSubNum="+POut.Long(insSubNum)+" "+DbHelper.LimitAnd(1);
 			if(!string.IsNullOrEmpty(Db.GetScalar(command))) {
-				throw new ApplicationException(Lans.g("FormInsPlan","Subscriber has existing etrans entry and so the subscriber cannot be deleted."));
+				throw new ApplicationException(GetTextExistingEtrans());
 			}
 			command="SELECT 1 FROM payplan WHERE InsSubNum="+POut.Long(insSubNum)+" "+DbHelper.LimitAnd(1);
 			if(!string.IsNullOrEmpty(Db.GetScalar(command))) {
-				throw new ApplicationException(Lans.g("FormInsPlan","Subscriber has existing insurance linked payment plans and so the subscriber cannot be deleted."));
+				throw new ApplicationException(GetTextExistingPayPlans());
 			}
+		}
+
+		internal static string GetTextExistingClaims() {
+			return Lans.g("FormInsPlan","Subscriber has existing claims and so the subscriber cannot be deleted.");
+		}
+
+		internal static string GetTextExistingEtrans() {
+			return Lans.g("FormInsPlan","Subscriber has existing etrans entry and so the subscriber cannot be deleted.");
+		}
+
+		internal static string GetTextExistingPayPlans() {
+			return Lans.g("FormInsPlan","Subscriber has existing insurance linked payment plans and so the subscriber cannot be deleted.");
 		}
 
 		/* jsalmon (11/15/2013) Depricated because inssubs should not be blindly deleted.

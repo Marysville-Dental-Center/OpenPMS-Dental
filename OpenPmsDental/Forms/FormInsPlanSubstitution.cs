@@ -12,11 +12,11 @@ namespace OpenPmsDental {
 
 		private InsPlan _insPlan=null;
 		private List <ProcedureCode> _listProcedureCodes=null;
-		///<summary>The plan's substitution codes. In: the ones the Edit Insurance Plan window holds from an earlier edit, or null to read the plan's from the
-		///database. Out, after OK: the ones as edited. That window saves them with the plan, so that Cancel there leaves them, and codes changed
+		///<summary>The plan's substitution codes. In: the ones the Edit Insurance Plan window holds from an earlier edit, or null to start with
+		///ListSubstitutionLinksOriginal. Out, after OK: the ones as edited. That window saves them with the plan, so that Cancel there leaves them, and codes changed
 		///with "Create new plan if needed" go to the new plan and not to the one others share.</summary>
 		public List<SubstitutionLink> ListSubstitutionLinks=null;
-		///<summary>Out, when ListSubstitutionLinks was null: the plan's substitution codes as they were read.</summary>
+		///<summary>In, when ListSubstitutionLinks is null: the plan's substitution codes as they are stored. They stay as they are.</summary>
 		public List<SubstitutionLink> ListSubstitutionLinksOriginal=null;
 		///<summary>Used to fill the SubstitutionCondition DropDown.</summary>
 		private List<string> _listSubConditions;
@@ -36,14 +36,7 @@ namespace OpenPmsDental {
 
 		private void FormInsPlanSubstitution_Load(object sender,EventArgs e) {
 			_listProcedureCodes=ProcedureCodes.GetAllCodes();
-			List<SubstitutionLink> listSubstitutionLinks;
-			if(ListSubstitutionLinks==null) {
-				listSubstitutionLinks=SubstitutionLinks.GetAllForPlans(_insPlan.PlanNum);
-				ListSubstitutionLinksOriginal=ListTools.DeepCopy<SubstitutionLink,SubstitutionLink>(listSubstitutionLinks);
-			}
-			else {
-				listSubstitutionLinks=ListTools.DeepCopy<SubstitutionLink,SubstitutionLink>(ListSubstitutionLinks);
-			}
+			List<SubstitutionLink> listSubstitutionLinks=ListTools.DeepCopy<SubstitutionLink,SubstitutionLink>(ListSubstitutionLinks??ListSubstitutionLinksOriginal);
 			_listInsPlanSubstitution=FillInsPlanSubList(_listProcedureCodes,listSubstitutionLinks);
 			_listSubConditions=new List<string>();
 			for(int i=0;i<Enum.GetNames(typeof(SubstitutionCondition)).Length;i++) {

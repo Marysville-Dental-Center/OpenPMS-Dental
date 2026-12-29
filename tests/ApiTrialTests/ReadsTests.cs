@@ -15,6 +15,7 @@ using MySqlConnector;
 using OpenPmsApi.Tests;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.Rows;
 
 namespace ApiTrialTests {
 	[TestClass]
@@ -171,9 +172,10 @@ INSERT INTO creditcard (CreditCardNum,PatNum,Address,Zip,XChargeToken,CCNumberMa
 		}
 
 		private void CompareThrough(List<ReadsStandIn> listReadsStandIns) {
-			//The answers for these are tried by OpenPmsApiTests (FamilyModuleTests, PatientSearchTests, AuditTrailTests, TaskViewReadsTests, TaskSideReadTests, MyAlertReadTests, MailboxReadTests); here their reads run direct against direct
+			//The answers for these are tried by OpenPmsApiTests (FamilyModuleTests, PatientSearchTests, AuditTrailTests, TaskViewReadsTests, TaskSideReadTests, MyAlertReadTests, MailboxReadTests, InsPlanEditDataTests, DciEligibilityValuesTests); here their reads run direct against direct
 			ApiOperation[] arrayOperationsElsewhere=new[] { ApiOperations.GetFamilyModule,ApiOperations.SearchPatients,ApiOperations.GetAuditTrail,ApiOperations.GetRecordAuditTrail,
 				ApiOperations.GetTaskView,ApiOperations.SearchTasks,ApiOperations.GetTaskListTree,ApiOperations.GetMyTasks,ApiOperations.GetMyAlertItems,ApiOperations.CountUnfinalizedInsPayments,
+				ApiOperations.GetInsPlanEdit,ApiOperations.ListInsPlanSubscribers,ApiOperations.GetInsPlanBenefitNotes,ApiOperations.GetInsSubUse,ApiRowTables.Get<Patient>().Get!,ApiRowTables.Get<Patient>().List!,
 				ApiOperations.SearchEmailMessages,ApiOperations.GetAccountModule };//the last is only timed
 			//These reports' answers: BPROCTests, ReportsByApiProdIncDbTests and ReportsByApiDailyDbTests; that the windows ask the service and show its answer is tried here with Adjustments
 			string[] arrayReportsElsewhere=new[] { ReportReads.PRODUCTION,ReportReads.UNFINALIZED };
