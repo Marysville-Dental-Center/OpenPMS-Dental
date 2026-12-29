@@ -417,7 +417,7 @@ namespace OpenPmsDental{
 			else {
 				AddColumn("Paying Patient",lengthName,"Patient");
 			}
-			AddColumnOfWords("Provider",90,x => string.Join(",",x.GetNums("ProvNums").Select(y => Providers.GetAbbr(y)).Distinct()));
+			AddColumnOfWords("Provider",90,x => ReportAnswerL.JoinProviderAbbrs(x,"ProvNums",","));
 			if(PrefC.HasClinicsEnabled) {
 				AddColumnOfWords("Clinic",120,x => hasFees && x.GetYesNo("IsFee") ? "" : GetClinicText(x.GetNum("ClinicNum"),!isInsurance));
 			}

@@ -406,6 +406,20 @@ namespace OpenPmsApi.Tests {
 		[TestMethod]
 		public void APreferenceThatIsLeftOut_SaysWhy_AndIsNeitherMissingNorEmpty() {
 			SetAllRows();
+			foreach(string prefName in new[] { "PracticeAddress","PracticeAddress2","PracticeCity","PracticeST","PracticeZip","PracticeBillingAddress","PracticeBillingAddress2","PracticeBillingCity",
+				"PracticeBillingST","PracticeBillingZip","PracticePayToAddress","PracticePayToAddress2","PracticePayToCity","PracticePayToST","PracticePayToZip","PracticePhone","PracticeFax",
+				"DefaultProcedurePlaceService","InsBillingProv","EmailDefaultAddressNum","PracticeDefaultProv","SmsContractDate","SmsMonthlyLimit","PracticeIsMedicalOnly" })
+			{
+				JsonArray jsonArrayPrefs=(JsonArray)Fake.DictRows["Prefs"];
+				if(jsonArrayPrefs.Any(x => (string?)x!["PrefName"]==prefName)) {
+					continue;
+				}
+				ApiRowTable apiRowTable=ApiReferenceLists.Get("Prefs").Table;
+				B.Pref pref=(B.Pref)ApiRowTableTests.MakeFull(apiRowTable,100+jsonArrayPrefs.Count);
+				pref.PrefName=prefName;
+				pref.ValueString=prefName=="SmsContractDate" ? "" : "0";
+				jsonArrayPrefs.Add(ApiRowValues.ToJson(apiRowTable,pref));
+			}
 			Fill(Read());
 			ApiReferenceList apiReferenceList=ApiReferenceLists.Get("Prefs");
 			Assert.IsTrue(apiReferenceList.RowsLeftOut.Contains(nameof(B.PrefName.PracticeBankNumber)));
@@ -426,6 +440,11 @@ namespace OpenPmsApi.Tests {
 			Assert.ThrowsExactly<B.ColumnNotKnownException>(() => B.PrefC.GetString(B.PrefName.PracticeBankNumber));
 			Assert.ThrowsExactly<B.ColumnNotKnownException>(() => B.PrefC.GetStringSilent(B.PrefName.PracticeBankNumber));
 			Assert.AreEqual("0",B.PrefC.GetString(B.PrefName.PracticeTitle));
+			//The practice as the clinic "Unassigned", which many windows list, is there without the number
+			B.Clinic clinic=B.Clinics.GetPracticeAsClinicZero("Unassigned");
+			Assert.AreEqual("Unassigned",clinic.Abbr);
+			Assert.IsTrue(ApiLeftOut.IsNotKnown(clinic,nameof(B.Clinic.BankNumber)));
+			Assert.ThrowsExactly<B.ColumnNotKnownException>(() => clinic.BankNumber);
 			Assert.IsTrue(B.Prefs.IsValueKnown("NoSuchPreference"));
 			Assert.AreEqual("x",B.PrefC.GetRawOrDefault("NoSuchPreference","x"));
 			string settingKey=ApiReferenceLists.Get("ForkSettings").RowsLeftOut[0];

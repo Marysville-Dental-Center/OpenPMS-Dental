@@ -251,7 +251,7 @@ namespace OpenPmsDental {
 				DateFrom=dateFrom.Year<1880 ? (DateOnly?)null : DateOnly.FromDateTime(dateFrom),
 				DateTo=DateOnly.FromDateTime(GetDateTo()),
 				ProvNums=comboBoxMultiProv.IsAllSelected ? null : comboBoxMultiProv.GetSelectedProvNums(),
-				ClinicNums=!PrefC.HasClinicsEnabled || comboClinics.IsAllSelected ? null : comboClinics.ListClinicNumsToShow,
+				ClinicNums=ReportAnswerL.GetClinicNums(comboClinics),//with none selected every clinic
 				Text=textCarrier.Text.Trim()=="" ? null : textCarrier.Text.Trim(),
 				Options=ReportRunL.ToOptions(
 					("DateBy",comboDateFilterBy.GetSelected<RpOutstandingIns.DateFilterBy>().ToString()),

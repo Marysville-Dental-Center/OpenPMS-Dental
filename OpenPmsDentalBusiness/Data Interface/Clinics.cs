@@ -932,7 +932,12 @@ namespace OpenPmsDentalBusiness{
 			clinic.PayToState=PrefC.GetString(PrefName.PracticePayToST);
 			clinic.PayToZip=PrefC.GetString(PrefName.PracticePayToZip);
 			clinic.Phone=PrefC.GetString(PrefName.PracticePhone);
-			clinic.BankNumber=PrefC.GetString(PrefName.PracticeBankNumber);
+			if(Prefs.IsValueKnown(nameof(PrefName.PracticeBankNumber))) {
+				clinic.BankNumber=PrefC.GetString(PrefName.PracticeBankNumber);
+			}
+			else {//as any other clinic whose row came from the OpenPMS API: who needs the number is told that it is not known here
+				clinic.SetColumnsNotKnown(new[] { nameof(Clinic.BankNumber) });
+			}
 			clinic.DefaultPlaceService=(PlaceOfService)PrefC.GetInt(PrefName.DefaultProcedurePlaceService);
 			clinic.InsBillingProv=PrefC.GetLong(PrefName.InsBillingProv);
 			clinic.Fax=PrefC.GetString(PrefName.PracticeFax);

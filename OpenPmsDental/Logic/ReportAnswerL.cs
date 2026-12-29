@@ -49,8 +49,8 @@ namespace OpenPmsDental {
 		}
 
 		///<summary>A column with a list of providers in each row: their abbreviations, each once, in the order of the alphabet.</summary>
-		public static string JoinProviderAbbrs(ReportAnswerRow row,string keyColumn) {
-			return string.Join(", ",row.GetNums(keyColumn).Select(x => Providers.GetAbbr(x)).Where(x => x!="").Distinct().OrderBy(x => x,StringComparer.CurrentCultureIgnoreCase));
+		public static string JoinProviderAbbrs(ReportAnswerRow row,string keyColumn,string separator=", ") {
+			return string.Join(separator,row.GetNums(keyColumn).Select(x => Providers.GetAbbr(x)).Where(x => x!="").Distinct().OrderBy(x => x,StringComparer.CurrentCultureIgnoreCase));
 		}
 
 		///<summary>"5-" before a patient's name when the setting Show PatNum in reports is on. separator: as the report has it.</summary>

@@ -187,6 +187,30 @@ namespace BPROCTests {
 			Assert.AreEqual("{\"ByPatient\":false,\"ByProvider\":true,\"IncludeUnearned\":true,\"IncludeHiddenUnearned\":false,\"OnlineSeparately\":true,\"MerchantFees\":true}",reportRunRequest.Options!.Value.GetRawText());
 		}
 
+		///<summary>The answer has them by number, the database's own list by abbreviation.</summary>
+		[TestMethod]
+		public void Payments_SeveralProvidersOfOnePayment_AreInTheOrderOfTheAlphabet() {
+			long provNumLast=ProviderT.CreateProvider(Unique("z"));
+			long provNumFirst=ProviderT.CreateProvider(Unique("a"));
+			Providers.RefreshCache();
+			ReportStandInTable tableIns=new ReportStandInTable("InsurancePayments","PayType","Date:Date","Carrier:Text","PatNum:Patient","Patient:Text","PatientCount:Count","ProvNums:Provider:List","ClinicNum:Clinic",
+				"CheckNum:Text","Amount:Money:Sum","PayType:Definition","ClaimPaymentNum:ClaimPayment");
+			tableIns.Add(DATE,"Example Mutual",null,"Sampleton, Alex",1,new[] { provNumLast,provNumFirst },null,"EFT-8",20m,null,1);
+			ReportStandInTable tablePat=new ReportStandInTable("PatientPayments","PayType","Date:Date","PatNum:Patient","Patient:Text","ProvNums:Provider:List","ClinicNum:Clinic","CheckNum:Text","MerchantFee:Money:Sum",
+				"Amount:Money:Sum","AmountAfterFee:Money:Sum","IsFee:YesNo","PayType:Definition","PayNum:Payment");
+			AnswersWith(reportRunRequest => {
+				JsonObject jsonObject=ReportStandIn.MakeRun("Payments",new[] { tableIns,tablePat });
+				ReportStandIn.AddTotal(jsonObject,"AllPayments",20m);
+				return jsonObject;
+			});
+			(string file,string pages,string title) printed=RunReport(() => new FormRpPaySheet(),"FormPaymentSheet_Load",form => {
+				foreach(string box in new[] { "checkShowProvSeparate","checkShowMerchantFees","checkShowOnlinePatientPaymentsSeparately" }) {
+					Check(form,box,false);
+				}
+			});
+			StringAssert.Contains(printed.file,Providers.GetAbbr(provNumFirst)+","+Providers.GetAbbr(provNumLast));
+		}
+
 		[TestMethod]
 		public void Payments_TheChoicesAreAsked_AndARefusalIsSaid_WithoutAPage() {
 			long payType=DefT.CreateDefinition(DefCat.PaymentTypes,Unique("Check ")).DefNum;
@@ -450,6 +474,24 @@ namespace BPROCTests {
 				Assert.IsNull(_listAsked.Last().reportRunRequest.PatNums,"A filter was changed since: the rest of the list would not fit it.");
 			});
 			StringAssert.EndsWith(read.shown,"$1,331.50 3 claims");
+		}
+
+		///<summary>With no clinic selected the window shows every clinic. A list with none in it is refused.</summary>
+		[TestMethod]
+		public void OutstandingInsuranceClaims_NoClinicSelected_AskForEveryClinic() {
+			Prefs.UpdateBool(PrefName.EasyNoClinics,false);
+			ClinicT.CreateClinic(Unique("Main "));
+			Clinics.RefreshCache();
+			AnswersWith(reportRunRequest => MakeClaims(new List<Claim>()));
+			WindowRig.Run(() => {
+				using Form form=new FormRpOutstandingIns();
+				WindowRig.Call(form,"FormRpOutIns_Load");
+				OpenPmsDental.UI.ComboBoxClinicPicker comboClinics=WindowRig.Get<OpenPmsDental.UI.ComboBoxClinicPicker>(form,"comboClinics");
+				comboClinics.IsNothingSelected=true;
+				Assert.AreEqual(0,comboClinics.ListClinicNumsSelected.Count,"else this test says nothing");
+				FillGrid(form);
+			});
+			Assert.IsNull(_listAsked.Last().reportRunRequest.ClinicNums);
 		}
 
 		[TestMethod]

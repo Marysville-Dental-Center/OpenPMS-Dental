@@ -44,7 +44,6 @@ namespace ProjectFileTests {
 			//Reports that ask for a clinic when none is chosen, or say in the heading what is chosen. Their All has the hidden clinics and what has no clinic.
 			["FormRpClaimNotSent.cs"]=1,
 			["FormRpInsPendingSupplementals.cs"]=1,
-			["FormRpOutstandingIns.cs"]=1,//no clinics are sent for All: the OpenPMS API takes all that the user may see
 			["FormRpPatPortionUncollected.cs"]=1,
 			["FormRpProcNotBilledIns.cs"]=1,
 			["FormRpProcNote.cs"]=5,
