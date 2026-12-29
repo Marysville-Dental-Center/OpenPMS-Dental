@@ -4,6 +4,7 @@
 using System;
 using System.Globalization;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Windows.Forms;
 using CodeBase;
@@ -84,6 +85,28 @@ namespace ApiTrialTests {
 				Assert.IsTrue(accountMadeUp.IsAged(),"What the click started.");
 				return DialogResult.OK;
 			});
+		}
+
+		///<summary>A form that is still referred to keeps the font handles of its controls, also after Dispose: a long run would reach the 10,000 handles a process may have.</summary>
+		[TestMethod]
+		public void AWindowThatHadItsAnswer_IsNotKept() {
+			WeakReference weakReference=ShowAndDispose();
+			ShowAndDispose();//Windows Forms itself may refer to the last one
+			for(int i=0;i<20 && weakReference.IsAlive;i++) {
+				Thread.Sleep(20);
+				GC.Collect();
+				GC.WaitForPendingFinalizers();
+			}
+			Assert.IsFalse(weakReference.IsAlive);
+		}
+
+		[MethodImpl(MethodImplOptions.NoInlining)]
+		private static WeakReference ShowAndDispose() {
+			TrialContext trialContext=new TrialContext();
+			trialContext.Windows[nameof(FormMadeUp)]=form => ((FormMadeUp)form).Save();
+			using FormMadeUp formMadeUp=new FormMadeUp();
+			Show(trialContext,formMadeUp);
+			return new WeakReference(formMadeUp);
 		}
 
 		private static DialogResult Show(TrialContext trialContext,Form form) {

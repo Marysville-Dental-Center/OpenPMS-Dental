@@ -7,6 +7,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Runtime.ExceptionServices;
 using System.Threading;
 using System.Windows.Forms;
@@ -21,9 +22,11 @@ namespace ApiTrialTests {
 		private static readonly DialogResult[] _arrayAnswersNoSave=new[] { DialogResult.No,DialogResult.Cancel,DialogResult.OK };
 		///<summary>So often a window may refuse to be closed: a second or two.</summary>
 		private const int MAX_CLOSES=50;
-		private readonly HashSet<Form> _hashSetSeen=new HashSet<Form>();
+		///<summary>The windows that had their answer. Weak, as the one below: a form that is still referred to keeps the font handles of its controls, also after Dispose, and a long run would
+		///reach the 10,000 handles a process may have.</summary>
+		private readonly ConditionalWeakTable<Form,object> _tableSeen=new ConditionalWeakTable<Form,object>();
 		///<summary>Windows whose Load broke off. What they hold is half of a row, and a save would write it.</summary>
-		private readonly HashSet<Form> _hashSetNotLoaded=new HashSet<Form>();
+		private readonly ConditionalWeakTable<Form,object> _tableNotLoaded=new ConditionalWeakTable<Form,object>();
 		private bool _isPuttingAway;
 		private Form? _formClosing;
 		private int _countCloses;
@@ -77,8 +80,8 @@ namespace ApiTrialTests {
 		///<summary>An exception that comes after a window was opened and before it had its first answer is its Load's: the newest window has it, those behind it had theirs or wait for it.</summary>
 		private void NoteWindowNotLoaded() {
 			Form? form=Application.OpenForms.Cast<Form>().LastOrDefault(x => x.Modal && !x.IsDisposed && !IsProgress(x));
-			if(form!=null && !_hashSetSeen.Contains(form)) {
-				_hashSetNotLoaded.Add(form);
+			if(form!=null && !_tableSeen.TryGetValue(form,out _)) {
+				_tableNotLoaded.TryAdd(form,new object());
 			}
 		}
 
@@ -87,7 +90,7 @@ namespace ApiTrialTests {
 			List<Form> listForms=Application.OpenForms.Cast<Form>().Where(x => x.Modal && x.Visible && !x.IsDisposed && !IsProgress(x)).ToList();
 			FormUiMessageBox? formUiMessageBox=listForms.OfType<FormUiMessageBox>().LastOrDefault();
 			if(formUiMessageBox!=null) {
-				if(_hashSetSeen.Add(formUiMessageBox)) {
+				if(_tableSeen.TryAdd(formUiMessageBox,new object())) {
 					AnswerMessageBox(formUiMessageBox);
 				}
 				return;
@@ -108,7 +111,7 @@ namespace ApiTrialTests {
 			if(form is OpenPmsDental.FormEmailInbox && form.Cursor==Cursors.WaitCursor) {
 				return;//it shows itself before it has read its messages
 			}
-			if(!_hashSetSeen.Add(form)) {
+			if(!_tableSeen.TryAdd(form,new object())) {
 				_countCloses=form==_formClosing ? _countCloses+1 : 1;
 				_formClosing=form;
 				if(_countCloses<=MAX_CLOSES) {
@@ -123,7 +126,7 @@ namespace ApiTrialTests {
 			string name=WindowParts.GetWindow(form).GetType().Name;
 			trialContext.Say("Window",name);
 			_isPuttingAway=false;
-			if(_hashSetNotLoaded.Contains(form)) {
+			if(_tableNotLoaded.TryGetValue(form,out _)) {
 				trialContext.Said.Add(SideHost.FAILED+"a window that did not load: "+name+" (the line above says why)");
 				_isPuttingAway=true;
 				form.FormClosed+=(sender,e) => _isPuttingAway=false;
