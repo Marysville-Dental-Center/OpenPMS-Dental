@@ -12,6 +12,17 @@ FOC is `Forms/FormOrthoChart.cs`, FOE `Forms/FormOrthoCase.cs`, FOA `Forms/FormO
 **In short.** The saves of these windows are the API's already. For reading, **two answers are missing: one for the Ortho Chart and one for Edit Ortho Case.** The list of automatic ortho claims has its answer (`listOrthoAutoClaims`), the hardware comes with the Chart, the ortho cases with the Account, and the setup lists are in memory.
 One fault was found (OB1): the list of automatic claims can name the provider and the clinic of another procedure than the banding.
 
+## Published since
+
+The parts below say what was needed when both were compared. This is what the specification says since (`51be027`, 2026-12-29); where the two differ, this section holds.
+
+| | In the specification | What the program takes from it, or does |
+|---|---|---|
+| O1 | `getOrthoChartWindow`, `GET /patients/{PatNum}/OrthoChart`, permission `ChartModule`: `Patient`, `Lock`, `Rows`, `PatFields`; with `Parts=Ortho` `DateFirstProc`, `MonthsTotal`, `MonthsInTreatment` | sends `Parts` as `OrthoCaseInfoInOrthoChart` is. It takes no lock and makes no row for today |
+| O2 | `setOrthoChartLock`, `startOrthoChartDay` and `saveOrthoChart` name it; `saveOrthoChart` still names `getChartModule` too | taking the lock brings the chart |
+| O3 | `patientnote.updated` with the patient, whenever the holder changes, also when a save frees the chart. Taking what one has already sends nothing. A patient merged, archived or deleted comes with `patient.*` and `patientlink.*` | asks every 4 seconds only while the stream is down |
+| O4 | `getOrthoCaseEdit`, `GET /orthocases/{OrthoCaseNum}/Edit`, permission `AccountModule`: the case, `RowETag`, `Schedule`, `Procedures` (banding, visits and debond in one list, with `ProcLinkType`), `PayPlanNum`, `PayPlan`, `HasSecondaryInsurance` | `RowETag` goes with `saveOrthoCase` and `deleteOrthoCase`. A new case reads nothing: the window is opened from the Account only, whose `Insurance` says whether there is a second coverage |
+
 # Part 1. The Ortho Chart
 
 ## 1. What it reads today
