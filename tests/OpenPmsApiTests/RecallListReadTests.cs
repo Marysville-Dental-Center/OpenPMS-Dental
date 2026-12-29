@@ -122,7 +122,7 @@ namespace OpenPmsApi.Tests {
 		private static JsonObject MakeReactivation(long patNum,bool isContacted) {
 			return new JsonObject { ["PatNum"]=patNum,["LName"]="Sample",["FName"]="Ann",["MiddleI"]="",["Preferred"]="",["PatStatus"]="Patient",["AgeYears"]=isContacted ? 41 : (int?)null,["PriProv"]=3,["BillingType"]=21,
 				["ClinicNum"]=null,["SiteNum"]=null,["PreferRecallMethod"]="Email",["Email"]="ann@example.com",["GuarantorEmail"]="guarantor@example.com",["HmPhone"]="(555)555-0101",["WkPhone"]="",
-				["WirelessPhone"]="(555)555-0102",["Guarantor"]=9,["GuarantorLName"]="Sample",["GuarantorFName"]="Bo",["DateLastSeen"]="2023-02-01",["NumContacts"]=isContacted ? 2 : 0,
+				["WirelessPhone"]="(555)555-0102",["Guarantor"]=9,["GuarantorLName"]="Sample",["GuarantorFName"]="Bo",["GuarantorPreferred"]="",["DateLastSeen"]="2023-02-01",["NumContacts"]=isContacted ? 2 : 0,
 				["DateTimeLastContact"]=isContacted ? "2026-01-05T18:00:00Z" : null,["ReactivationNum"]=isContacted ? 30 : (int?)null,["ReactivationStatus"]=isContacted ? 11 : (int?)null,["DoNotContact"]=isContacted,
 				["ReactivationNote"]=isContacted ? "Moved" : null,["ETag"]=isContacted ? "\"r1\"" : null };
 		}
