@@ -117,6 +117,28 @@ namespace BPROCTests {
 		}
 		#endregion
 
+		///<summary>The numbers were compared as text: clinic 100000 came before clinic 99000.</summary>
+		[TestMethod]
+		public void DailyProductionAndIncome_TheClinicsAreInTheOrderOfTheirNumbers() {
+			int offset=Random.Shared.Next(900);
+			List<Clinic> listClinics=new List<Clinic> { new Clinic { ClinicNum=0 } };
+			Patient patient=PatientT.CreatePatient();
+			foreach(long clinicNum in new[] { 100000L+offset,99000L+offset,0L }) {
+				Clinic clinic=new Clinic { Description="Clinic "+clinicNum };
+				if(clinicNum!=0) {
+					clinic=ClinicT.CreateClinic("Clinic "+clinicNum);
+					DataCore.NonQ("UPDATE clinic SET ClinicNum="+clinicNum+" WHERE ClinicNum="+POut.Long(clinic.ClinicNum));
+					clinic.ClinicNum=clinicNum;
+					listClinics.Insert(1,clinic);
+				}
+				Procedure procedure=ProcedureT.CreateProcedure(patient,"D2391",ProcStat.C,"",100,DATE.AddYears(-1));
+				DataCore.NonQ("UPDATE procedurelog SET ClinicNum="+clinicNum+" WHERE ProcNum="+POut.Long(procedure.ProcNum));
+			}
+			Clinics.RefreshCache();
+			DataTable table=RpProdInc.GetDailyData(DATE.AddYears(-1),DATE.AddYears(-1),new List<Provider>(),listClinics,true,false,true,true,true,PPOWriteoffDateCalc.ProcDate).Tables["DailyProd"]!;
+			CollectionAssert.AreEqual(new[] { "Unassigned","Clinic "+(99000+offset),"Clinic "+(100000+offset) },table.Select().Select(x => x["Clinic"].ToString()).ToArray());
+		}
+
 		[TestMethod]
 		public void IncompleteNotes_APromptWithASpaceInItsName_OfABrokenAppointment() {
 			Patient patient=PatientT.CreatePatient();

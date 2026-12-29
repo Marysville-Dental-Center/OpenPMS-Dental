@@ -1006,6 +1006,7 @@ An old database can hold an empty date in another form than Open PMS writes toda
 
 - **A search text with an apostrophe works** (can't, O'Test) in Patient Notes, Patients - Raw, Referrals - Raw, Insurance Aging, the laser labels for insurance companies and the EHR patient list. % and _ stand for any text and any
   character, as before.
+- **Production and Income, daily,** has the clinics in the order of their numbers, what has no clinic first. Clinic 10 came before clinic 2.
 - **Production and Income, daily and by provider,** count an adjustment without a provider, and procedures, adjustments and insurance payments whose provider is no longer in the database, as the monthly and the annual report do.
   They were left out, so a day could differ from the same day in the month. Payments of capitation claims count too, and with write-offs by "both" the estimates of amounts entered "by total". The clinic and the provider are those
   of the amount itself, and a patient's payment has the date of its split, as in the month.

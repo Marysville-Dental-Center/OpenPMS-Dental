@@ -2692,10 +2692,10 @@ namespace OpenPmsDentalBusiness {
 
 		private static int RowComparer(DataRow x,DataRow y) {
 			if(_hasClinics) {
-				string xClinic=x["Clinic"].ToString();
-				string yClinic=y["Clinic"].ToString();
-				if(xClinic!=yClinic) {//Sort by clinic first, if no clinic then they'll be the same empty string.
-					return String.Compare(xClinic,yClinic);
+				long xClinic=PIn.Long(x["Clinic"].ToString());
+				long yClinic=PIn.Long(y["Clinic"].ToString());
+				if(xClinic!=yClinic) {//Sort by clinic first, by its number: 2 is before 10. No clinic is 0.
+					return xClinic.CompareTo(yClinic);
 				}
 			}
 			DateTime xDate=PIn.Date(x["Date"].ToString());
