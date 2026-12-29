@@ -5360,7 +5360,7 @@ namespace OpenPmsDental{
 		}
 
 		private void menuItemReplication_Click(object sender,EventArgs e) {
-			if(!Security.IsAuthorized(EnumPermType.ReplicationSetup)) {
+			if(!FormReplicationSetup.IsOffered() || !Security.IsAuthorized(EnumPermType.ReplicationSetup)) {
 				return;
 			}
 			using FormReplicationSetup formReplicationSetup=new FormReplicationSetup();

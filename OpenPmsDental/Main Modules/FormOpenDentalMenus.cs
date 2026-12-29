@@ -323,6 +323,7 @@ namespace OpenPmsDental{
 			_menuItemHL7=new MenuItemOD("HL7",menuItemHL7_Click);
 			menuItemAdvSetup.Add(_menuItemHL7);
 			_menuItemReplication=new MenuItemOD("Replication",menuItemReplication_Click);
+			_menuItemReplication.Available=FormReplicationSetup.IsOffered();
 			menuItemAdvSetup.Add(_menuItemReplication);
 			_menuItemRequirementsNeeded=new MenuItemOD("Requirements Needed",menuItemRequirementsNeeded_Click);
 			menuItemAdvSetup.Add(_menuItemRequirementsNeeded);

@@ -63,6 +63,7 @@ Switched off (`ApiRouting.AreasReadInThisBuild` stays empty). The menus reach 27
 | Clinical decision support permissions, OID registry | nothing to see. Looking stores no rows: a user or a kind of OID without a row is shown empty, as today, and the first save makes the row | today the first look stores them |
 | Edit Clearinghouse | a password that is stored is not shown, not even as dots: the box is empty, beside it stands "Saved. Blank keeps it.", for a clinic without its own "The practice's is used.", and a Clear button takes it away | the service never tells a password |
 | Merge Patients | also needs the right to the Family module, which answers the insurance, the family and the patient fields when Merge is clicked. Who was chosen comes from `getPatientsToMerge`, with the whole birth date, as today; for a user without the right to see birth dates the service writes a line in the security log. A deleted patient, and one of a clinic that the user may not use, can't be chosen. The number of files that stayed behind is `FilesNotMoved` of `mergePatients`; when it is not told, the window says that it is not known whether all files were copied, and the database is not asked | the service checks both, and counts the files itself |
+| Setup, Advanced Setup, Replication | is not offered | the servers of the database are set up at the host |
 
 **The wiki ends** (owner), so nothing is built for its windows, its lists among them; what sections 1 to 10 say of them no longer counts.
 
@@ -211,6 +212,7 @@ The program asks first and then deletes; between the two another computer can ad
 
 - **Computers** shows the database server's name, version and comment; Database Maintenance its size and the running computers. About shows name, version, comment and database to every user. One `getServerInfo` serves them; the service's own version is in `getCapabilities`. Its four texts are for everybody, as today; the size is for whoever may open Database Maintenance. The name of the service of the database ("socket") can go: nobody can act on it from here.
 - **Who has the program open** (Shutdown) and the **update history** (three windows): `listActiveInstances` and `listUpdateHistories`, as planned. The history also decides whether a signature or a report is of an older version, so it belongs to `getReferenceData`: few rows, seldom changed.
+- **Replication** is not in the Setup menu, and its window does not open, when the program reads through the API: reporting, read-only, archive and replication servers are set up at the host. Without the API nothing changes.
 - **Replication, report server, making a backup before Fee Schedules' clean-up, the maintenance checks and the update itself** follow section 9 of the design. No setup read is needed for them.
 
 ## 10. What the service's list changes
