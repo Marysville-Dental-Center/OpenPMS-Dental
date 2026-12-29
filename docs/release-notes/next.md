@@ -729,6 +729,8 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - A deleted clearinghouse is no longer kept as the one for eligibility checks.
 - When a patient gets insurance, the discount plan's discounts are taken off the treatment plan.
 - The Audit Trail's line for a fee imported in the Setup Wizard no longer has a stray comma.
+- The Audit Trail names what was printed: for the credits of a payment plan (now with the patient) and for the report Insurance Payment Plans Past Due it said "Outstanding insurance report", and for a treatment plan "Treatment
+  plan for printed".
 - **Plans that a patient who no longer exists is still on**, which old databases can have: such a plan can be saved, verified and dropped, and its subscribers moved. It stopped with an error, with only part of it stored
   ([port note](../port-notes/BUGS-INSURANCE-5.md)).
 - **Dropping insurance** numbers the plans that stay 1, 2, 3 again, also where old data had two primary plans or a gap. It could stop with an error after the plan was dropped, or leave a patient without a primary plan.
