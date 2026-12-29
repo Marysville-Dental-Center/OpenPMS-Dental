@@ -7,6 +7,7 @@ using System.Globalization;
 using System.Linq;
 using System.Reflection;
 using System.Text;
+using OpenPmsDentalBusiness.Api.ReportsArea;
 
 namespace OpenPmsDentalBusiness {
 	///<summary>UDS+ report (Standard Reports > Public Health). For a Federally Qualified Health Center it counts, per UDS dental service line (HRSA's
@@ -160,6 +161,65 @@ namespace OpenPmsDentalBusiness {
 			return Compute(udsPlusLineMap,GetDataSet(dateFrom,dateTo,listClinicNums,listProvNums,listCodeNums));
 		}
 		#endregion Data
+
+		#region Read through the API
+		private static readonly Dictionary<string,string> _dictInsuranceTypes=new Dictionary<string,string>(StringComparer.Ordinal) {
+			["None"]=INS_NONE,
+			["Medicaid"]=INS_MEDICAID,
+			["Medicare"]=INS_MEDICARE,
+			["MedicareAndMedicaid"]=INS_DUAL,
+			["OtherPublic"]=INS_OTHER_PUBLIC,
+			["Private"]=INS_PRIVATE,
+		};
+
+		///<summary>API-READS: the same result from the report of the service. The rows of the file are in it only when the visits were asked for.</summary>
+		public static UdsPlusResult FromAnswer(ReportAnswer reportAnswer) {
+			Meth.NoCheckMiddleTierRole();
+			UdsPlusResult udsPlusResult=new UdsPlusResult();
+			foreach(ReportAnswerRow reportAnswerRow in reportAnswer.GetTable("Lines").Rows) {
+				udsPlusResult.ListLineCounts.Add(new UdsPlusLineCount { Line=reportAnswerRow.GetText("Line"),Description=reportAnswerRow.GetText("Service"),Visits=(int)reportAnswerRow.GetNum("Visits"),
+					Patients=(int)reportAnswerRow.GetNum("Patients") });
+			}
+			foreach(ReportAnswerRow reportAnswerRow in reportAnswer.GetTable("Total").Rows) {
+				udsPlusResult.TotalVisits=(int)reportAnswerRow.GetNum("Visits");
+				udsPlusResult.TotalPatients=(int)reportAnswerRow.GetNum("Patients");
+			}
+			ReportAnswerTable reportAnswerTableVisits=reportAnswer.FindTable("Visits");
+			if(reportAnswerTableVisits==null) {
+				return udsPlusResult;
+			}
+			foreach(ReportAnswerRow reportAnswerRow in reportAnswerTableVisits.Rows) {
+				if(!_dictInsuranceTypes.TryGetValue(reportAnswerRow.GetText("InsuranceType"),out string insuranceType)) {
+					throw ReportAnswer.MakeInvalid("Visits.InsuranceType");
+				}
+				udsPlusResult.ListVisitRows.Add(new UdsPlusVisitRow {
+					PatNum=reportAnswerRow.GetNum("PatNum"),
+					DateOfBirth=reportAnswerRow.GetDate("PatientBirthdate"),
+					Sex=reportAnswerRow.GetText("Gender"),
+					Zip=reportAnswerRow.GetText("Zip").Trim(),
+					Race=GetNamesOfCodes(reportAnswerRow,"Races","RaceCodes"),
+					RaceCodes=string.Join("; ",reportAnswerRow.GetTexts("RaceCodes")),
+					Ethnicity=GetNamesOfCodes(reportAnswerRow,"Ethnicities","EthnicityCodes"),
+					EthnicityCodes=string.Join("; ",reportAnswerRow.GetTexts("EthnicityCodes")),
+					PreferredLanguage=reportAnswerRow.GetText("Language").Trim(),
+					InsuranceType=insuranceType,
+					InsuranceFilingCode=reportAnswerRow.GetText("InsuranceFilingCode"),
+					VisitDate=reportAnswerRow.GetDate("Date"),
+					ProcCodes=string.Join(";",reportAnswerRow.GetTexts("ProcCodes")),
+					UdsLine=reportAnswerRow.GetText("Line"),
+					UdsService=reportAnswerRow.GetText("Service"),
+				});
+			}
+			return udsPlusResult;
+		}
+
+		///<summary>The words of the file for the codes that are no race, and those of the answer for the others.</summary>
+		private static string GetNamesOfCodes(ReportAnswerRow reportAnswerRow,string keyNames,string keyCodes) {
+			List<string> listNames=reportAnswerRow.GetTexts(keyNames);
+			List<string> listCodes=reportAnswerRow.GetTexts(keyCodes);
+			return string.Join("; ",listCodes.Select((x,i) => GetRaceRow(x,i<listNames.Count ? listNames[i] : "","").Description));
+		}
+		#endregion Read through the API
 
 		#region Counting
 		///<summary>Counts the rows of GetDataSet. A null data set counts nothing (every line shows zero).</summary>

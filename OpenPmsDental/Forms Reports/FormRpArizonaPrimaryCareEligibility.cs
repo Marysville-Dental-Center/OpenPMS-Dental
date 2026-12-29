@@ -6,10 +6,13 @@ using System.Drawing;
 using System.Text;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ReportsArea;
 using System.IO;
 using System.Text.RegularExpressions;
 using CodeBase;
 using OpenPmsDental.UI;
+using ApiException=OpenPmsDentalBusiness.Api.ApiException;
+using ReportRunRequest=OpenPmsDentalBusiness.Api.ReportRunRequest;
 
 namespace OpenPmsDental {
 	public partial class FormRpArizonaPrimaryCareEligibility:FormODBase {
@@ -58,15 +61,31 @@ namespace OpenPmsDental {
 			string householdPercentOfPovertyStr="Household % of Poverty";
 			string statusStr="Eligibility Status";
 			string command="";
+			bool isSetupMissing=false;
+			DataTable tableByApi=null;//null: read from the database
+			if(ReportRuns.IsByApi("EligibilityFile")) {
+				ReportAnswer reportAnswer=ReportRunL.Run("EligibilityFile",new ReportRunRequest { DateFrom=DateOnly.FromDateTime(dateTimeFrom.Value),DateTo=DateOnly.FromDateTime(dateTimeTo.Value) });
+				if(reportAnswer==null) {
+					return;
+				}
+				isSetupMissing=PrimaryCareFileRows.IsSetupMissing(reportAnswer);
+				try {
+					tableByApi=isSetupMissing ? new DataTable() : PrimaryCareFileRows.MakeEligibility(reportAnswer);
+				}
+				catch(ApiException ex) {
+					ReportRunL.Tell("EligibilityFile",ex);
+					return;
+				}
+			}
 			//Locate the payment definition number for copayments of patients using the Arizona Primary Care program.
 			command="SELECT DefNum FROM definition WHERE Category="+POut.Long((int)DefCat.PaymentTypes)+" AND IsHidden=0 AND LOWER(TRIM(ItemName))='noah'";
-			DataTable copayDefNumTab=Reports.GetTable(command);
-			if(copayDefNumTab.Rows.Count!=1){
+			DataTable copayDefNumTab=tableByApi==null ? Reports.GetTable(command) : null;
+			if(isSetupMissing || (copayDefNumTab!=null && copayDefNumTab.Rows.Count!=1)) {
 				MessageBox.Show("You must define exactly one payment type with the name 'NOAH' before running this report. "+
 					"This payment type must be used on payments made by Arizona Primary Care patients.");
 				return;
 			}
-			long copayDefNum=PIn.Long(copayDefNumTab.Rows[0][0].ToString());
+			long copayDefNum=copayDefNumTab==null ? 0 : PIn.Long(copayDefNumTab.Rows[0][0].ToString());
 			//Get the list of all Arizona Primary Care patients, based on the patients which have an insurance carrier named 'noah'
 			command="SELECT DISTINCT p.PatNum FROM patplan pp,inssub,insplan i,patient p,carrier c "+
 				"WHERE p.PatNum=pp.PatNum AND inssub.InsSubNum=pp.InsSubNum AND inssub.PlanNum=i.PlanNum AND i.CarrierNum=c.CarrierNum "+
@@ -74,7 +93,7 @@ namespace OpenPmsDental {
 				DbHelper.BetweenDates("(SELECT MAX(a.AptDateTime) FROM appointment a WHERE a.PatNum=p.PatNum AND a.AptStatus="+((int)ApptStatus.Complete)+")",
 					dateTimeFrom.Value.Date,dateTimeTo.Value.Date)
 				+Clinics.GetAndInClinics("p.ClinicNum",Clinics.GetClinicNumsOfAll(Security.CurUser));
-			DataTable primaryCarePatients=Reports.GetTable(command);
+			DataTable primaryCarePatients=tableByApi??Reports.GetTable(command);
 			for(int i=0;i<primaryCarePatients.Rows.Count;i++) {
 				string patNum=POut.Long(PIn.Long(primaryCarePatients.Rows[i][0].ToString()));
 				command="SELECT "+
@@ -107,7 +126,7 @@ namespace OpenPmsDental {
 						"LOWER(f.FieldName)=LOWER('"+statusStr+"') "+DbHelper.LimitAnd(1)+")) CareStatus "+//Status
 					"FROM patient p WHERE "+
 					"p.PatNum="+patNum;
-				DataTable primaryCareReportRow=Reports.GetTable(command);
+				DataTable primaryCareReportRow=tableByApi==null ? Reports.GetTable(command) : PrimaryCareFileRows.GetOne(tableByApi,i);
 				if(primaryCareReportRow.Rows.Count!=1) {
 					//Either the results are ambiguous or for some reason, the patient number listed in the patfield table
 					//does not actually exist. In either of these cases, it makes the most sense to just skip this patient
@@ -139,7 +158,7 @@ namespace OpenPmsDental {
 				outputRow+=POut.Long(PIn.Long(primaryCareReportRow.Rows[0]["MaritalStatus"].ToString()));
 				//outputRow+=primaryCareReportRow.Rows[0]["PatRace"].ToString();
 				//Gets the old patient race enum based on the PatientRace entries in the db and displays the corresponding letters.
-				switch (PatientRaces.GetPatientRaceOldFromPatientRaces(PIn.Long(patNum))) {
+				switch(tableByApi==null ? PatientRaces.GetPatientRaceOldFromPatientRaces(PIn.Long(patNum)) : (PatientRaceOld)PIn.Int(primaryCareReportRow.Rows[0]["PatRace"].ToString())) {
 					case PatientRaceOld.Asian:
 						outputRow+='A';
 						break;

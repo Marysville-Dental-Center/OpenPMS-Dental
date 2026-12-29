@@ -11,7 +11,10 @@ using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDental.ReportingComplex;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ReportsArea;
 using OpenPmsDental.UI;
+using ApiException=OpenPmsDentalBusiness.Api.ApiException;
+using ReportRunRequest=OpenPmsDentalBusiness.Api.ReportRunRequest;
 
 namespace OpenPmsDental {
 	///<summary>UDS+ report (Standard Reports > Public Health). Counts visits and patients per UDS dental service line for a date range, and saves the
@@ -86,8 +89,9 @@ namespace OpenPmsDental {
 			FillLineSummary();
 		}
 
-		///<summary>Checks the inputs and runs the report. Returns null when an input is wrong or the setup is missing; the user was told why.</summary>
-		private UdsPlusResult RunReport(out DateTime dateFrom,out DateTime dateTo) {
+		///<summary>Checks the inputs and runs the report. Returns null when an input is wrong or the setup is missing; the user was told why.
+		///hasVisits: with the rows of the file.</summary>
+		private UdsPlusResult RunReport(bool hasVisits,out DateTime dateFrom,out DateTime dateTo) {
 			dateFrom=DateTime.MinValue;
 			dateTo=DateTime.MinValue;
 			if(!dateRangePicker.IsValid()) {
@@ -128,6 +132,21 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"No UDS lines are set up yet. Open Setup and enter each dental service line with its procedure codes.");
 				return null;
 			}
+			if(ReportRuns.IsByApi("UdsPlus")) {
+				ReportAnswer reportAnswer=ReportRunL.Run("UdsPlus",new ReportRunRequest { DateFrom=DateOnly.FromDateTime(dateFrom),DateTo=DateOnly.FromDateTime(dateTo),
+					ClinicNums=!PrefC.HasClinicsEnabled || comboClinics.IsAllSelected ? null : listClinicNums,ProvNums=checkAllProv.Checked ? null : listProvNums,
+					Options=ReportRunL.ToOptions(("IncludeVisits",hasVisits)) });
+				if(reportAnswer==null) {
+					return null;
+				}
+				try {
+					return RpUdsPlus.FromAnswer(reportAnswer);
+				}
+				catch(ApiException ex) {
+					ReportRunL.Tell("UdsPlus",ex);
+					return null;
+				}
+			}
 			UdsPlusResult udsPlusResult;
 			Cursor=Cursors.WaitCursor;
 			try {
@@ -156,12 +175,14 @@ namespace OpenPmsDental {
 		}
 
 		private void butReport_Click(object sender,EventArgs e) {
-			UdsPlusResult udsPlusResult=RunReport(out DateTime dateFrom,out DateTime dateTo);
+			UdsPlusResult udsPlusResult=RunReport(false,out DateTime dateFrom,out DateTime dateTo);
 			if(udsPlusResult==null) {
 				return;
 			}
-			SecurityLogs.MakeLogEntry(EnumPermType.Reports,0,"UDS+ Dental Services report run for "+dateFrom.ToString("yyyy-MM-dd")+" to "
-				+dateTo.ToString("yyyy-MM-dd")+".");
+			if(!ReportRuns.IsByApi("UdsPlus")) {//else the service writes the line with the run
+				SecurityLogs.MakeLogEntry(EnumPermType.Reports,0,"UDS+ Dental Services report run for "+dateFrom.ToString("yyyy-MM-dd")+" to "
+					+dateTo.ToString("yyyy-MM-dd")+".");
+			}
 			DataTable table=new DataTable();
 			table.Columns.Add("Line");
 			table.Columns.Add("Service");
@@ -210,7 +231,7 @@ namespace OpenPmsDental {
 			if(!FormReportsMore.IsAuthorizedForBirthdateFile()) {
 				return;
 			}
-			UdsPlusResult udsPlusResult=RunReport(out DateTime dateFrom,out DateTime dateTo);
+			UdsPlusResult udsPlusResult=RunReport(true,out DateTime dateFrom,out DateTime dateTo);
 			if(udsPlusResult==null) {
 				return;
 			}

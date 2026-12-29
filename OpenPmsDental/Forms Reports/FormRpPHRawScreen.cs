@@ -5,6 +5,7 @@ using System.Collections;
 using System.ComponentModel;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ReportsArea;
 using OpenPmsDental.UI;
 
 namespace OpenPmsDental{
@@ -30,6 +31,12 @@ namespace OpenPmsDental{
 		private void butOK_Click(object sender,System.EventArgs e) {
 			if(date2.SelectionStart<date1.SelectionStart) {
 				MsgBox.Show(this,"End date cannot be before start date.");
+				return;
+			}
+			if(ReportRuns.IsByApi("RawScreeningData")) {
+				if(RawReportL.ShowScreening(date1.SelectionStart.Date,date2.SelectionStart.Date,Clinics.IsMedicalPracticeOrClinic(Clinics.ClinicNum))) {
+					DialogResult=DialogResult.OK;
+				}
 				return;
 			}
 			ReportSimpleGrid report=new ReportSimpleGrid();

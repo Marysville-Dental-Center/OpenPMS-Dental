@@ -1365,7 +1365,7 @@ namespace BPROCTests {
 			table.Rows.Add(((int)Relat.Child).ToString(),"");
 			using DataTable tableReadable=FormQuery.MakeReadable(table,null);
 			Assert.AreEqual("Child|",string.Join("|",tableReadable.Rows[0].ItemArray));
-			const BindingFlags FLAGS=BindingFlags.Static|BindingFlags.NonPublic;
+			const BindingFlags FLAGS=BindingFlags.Static|BindingFlags.Instance|BindingFlags.NonPublic;
 			FieldInfo fieldInfo=typeof(FormUserQuery).GetField("_listQueryColumns",FLAGS)!;
 			object? columnsWas=fieldInfo.GetValue(null);
 			try {
@@ -1375,8 +1375,9 @@ namespace BPROCTests {
 				listColumns.Add(column);
 				fieldInfo.SetValue(null,listColumns);
 				MethodInfo methodInfo=typeof(FormUserQuery).GetMethod("ReplaceColumnString",FLAGS)!;
-				Assert.AreEqual("",methodInfo.Invoke(null,new object[] { 0,"" }));
-				Assert.AreEqual("Self",methodInfo.Invoke(null,new object[] { 0,"0" }));
+				object formUserQuery=System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(FormUserQuery));
+				Assert.AreEqual("",methodInfo.Invoke(formUserQuery,new object[] { 0,"" }));
+				Assert.AreEqual("Self",methodInfo.Invoke(formUserQuery,new object[] { 0,"0" }));
 			}
 			finally {
 				fieldInfo.SetValue(null,columnsWas);

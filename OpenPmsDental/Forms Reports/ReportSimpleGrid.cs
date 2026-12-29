@@ -35,6 +35,8 @@ namespace OpenPmsDental{
 		public bool IsLandscape;
 		///<summary>Set to true if the Query on this object has already been validated.</summary>
 		public bool IsSqlValidated;
+		///<summary>API-READS: the names of patients that came with a table that was read already. Null: the query window reads them.</summary>
+		public Dictionary<long,string> DictPatientNames;
 
 		public ReportSimpleGrid() {
 			SubTitle=new List<string>();

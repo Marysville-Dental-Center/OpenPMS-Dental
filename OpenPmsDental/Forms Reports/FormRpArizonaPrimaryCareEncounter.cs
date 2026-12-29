@@ -7,10 +7,13 @@ using System.Text;
 using System.Windows.Forms;
 using System.IO;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ReportsArea;
 using CodeBase;
 using DataConnectionBase;
 using System.Text.RegularExpressions;
 using OpenPmsDental.UI;
+using ApiException=OpenPmsDentalBusiness.Api.ApiException;
+using ReportRunRequest=OpenPmsDentalBusiness.Api.ReportRunRequest;
 
 namespace OpenPmsDental {
 	public partial class FormRpArizonaPrimaryCareEncounter:FormODBase {
@@ -58,15 +61,31 @@ namespace OpenPmsDental {
 				}
 			}
 			string command="";
+			bool isSetupMissing=false;
+			DataTable tableByApi=null;//null: read from the database
+			if(ReportRuns.IsByApi("EncounterFile")) {
+				ReportAnswer reportAnswer=ReportRunL.Run("EncounterFile",new ReportRunRequest { DateFrom=DateOnly.FromDateTime(dateTimeFrom.Value),DateTo=DateOnly.FromDateTime(dateTimeTo.Value) });
+				if(reportAnswer==null) {
+					return;
+				}
+				isSetupMissing=PrimaryCareFileRows.IsSetupMissing(reportAnswer);
+				try {
+					tableByApi=isSetupMissing ? new DataTable() : PrimaryCareFileRows.MakeEncounters(reportAnswer);
+				}
+				catch(ApiException ex) {
+					ReportRunL.Tell("EncounterFile",ex);
+					return;
+				}
+			}
 			//Locate the payment definition number for payments of patients using the Arizona Primary Care program.
 			command="SELECT DefNum FROM definition WHERE Category="+POut.Long((int)DefCat.PaymentTypes)+" AND IsHidden=0 AND LOWER(TRIM(ItemName))='noah'";
-			DataTable payDefNumTab=Reports.GetTable(command);
-			if(payDefNumTab.Rows.Count!=1) {
+			DataTable payDefNumTab=tableByApi==null ? Reports.GetTable(command) : null;
+			if(isSetupMissing || (payDefNumTab!=null && payDefNumTab.Rows.Count!=1)) {
 				MessageBox.Show("You must define exactly one payment type with the name 'NOAH' before running this report. "+
 					"This payment type must be used on payments made by Arizona Primary Care patients.");
 				return;
 			}
-			long payDefNum=PIn.Long(payDefNumTab.Rows[0][0].ToString());
+			long payDefNum=payDefNumTab==null ? 0 : PIn.Long(payDefNumTab.Rows[0][0].ToString());
 			string outputText="";
 			string patientsIdNumberStr="SPID#";
 			//Only certain procedures can be billed to the Arizona Primary Care program.
@@ -80,7 +99,7 @@ namespace OpenPmsDental {
 			command="SELECT DISTINCT p.PatNum FROM patplan pp,inssub,insplan i,patient p,carrier c "+
 				"WHERE p.PatNum=pp.PatNum AND inssub.InsSubNum=pp.InsSubNum AND inssub.PlanNum=i.PlanNum AND i.CarrierNum=c.CarrierNum "+
 				"AND LOWER(TRIM(c.CarrierName))='noah'";
-			DataTable primaryCarePatients=Reports.GetTable(command);
+			DataTable primaryCarePatients=tableByApi??Reports.GetTable(command);//through the API a row for each visit
 			for(int i=0;i<primaryCarePatients.Rows.Count;i++) {
 				string patNum=POut.Long(PIn.Long(primaryCarePatients.Rows[i][0].ToString()));
 				//Now that we have an Arizona Primary Care patient's patNum, we need to see if there are any appointments
@@ -90,7 +109,7 @@ namespace OpenPmsDental {
 					DbHelper.BetweenDates("a.AptDateTime",dateTimeFrom.Value.Date,dateTimeTo.Value.Date)+" AND "+
 					"(SELECT COUNT(*) FROM procedurelog pl,procedurecode pc WHERE pl.AptNum=a.AptNum AND pl.ProcStatus="+POut.Int((int)ProcStat.C)+" AND pc.CodeNum=pl.CodeNum AND "+
 					"pc.ProcCode IN ("+billableProcedures+") "+DbHelper.LimitAnd(1)+")>0";
-				DataTable appointmentList=Reports.GetTable(command);
+				DataTable appointmentList=tableByApi==null ? Reports.GetTable(command) : PrimaryCareFileRows.GetOne(tableByApi,i).DefaultView.ToTable(false,"AptNum");
 				for(int j=0;j<appointmentList.Rows.Count;j++){
 					string aptNum=POut.Long(PIn.Long(appointmentList.Rows[j][0].ToString()));
 					string datesql="CURDATE()";
@@ -167,7 +186,7 @@ namespace OpenPmsDental {
 							"WHERE ap.AptNum="+aptNum+" AND pr.ProvNum=ap.ProvNum "+DbHelper.LimitAnd(1)+") PhysicianLName "+//Physician's last name
 						"FROM patient p WHERE "+
 						"p.PatNum="+patNum;
-					DataTable primaryCareReportRow=Reports.GetTable(command);
+					DataTable primaryCareReportRow=tableByApi==null ? Reports.GetTable(command) : PrimaryCareFileRows.GetOne(tableByApi,i);
 					string outputRow="";
 					string rowErrors="";
 					string rowWarnings="";

@@ -1,10 +1,13 @@
 using OpenPmsDental.ReportingComplex;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ReportsArea;
 using System;
 using System.Data;
 using System.Drawing;
 using System.Windows.Forms;
 using CodeBase;
+using ApiException=OpenPmsDentalBusiness.Api.ApiException;
+using ReportRunRequest=OpenPmsDentalBusiness.Api.ReportRunRequest;
 
 namespace OpenPmsDental {
 	public partial class FormRpDentalSealantMeasure:FormODBase {
@@ -27,7 +30,24 @@ namespace OpenPmsDental {
 			}
 			//The query shows, per provider, two numbers with a percentage.  Then there is a totals row at the bottom.
 			ReportComplex report=new ReportComplex(true,false);
-			DataTable tableMeasures=RpDentalSealantMeasure.GetDentalSealantMeasureTable(textYear.Text);
+			DataTable tableMeasures;
+			if(ReportRuns.IsByApi("DentalSealantMeasure")) {
+				ReportAnswer reportAnswer=ReportRunL.Run("DentalSealantMeasure",new ReportRunRequest { Options=ReportRunL.ToOptions(("Year",PIn.Int(textYear.Text))) });
+				if(reportAnswer==null) {
+					return;
+				}
+				report.AsOfText=reportAnswer.GetAsOfText();
+				try {
+					tableMeasures=RpDentalSealantMeasure.FromAnswer(reportAnswer);
+				}
+				catch(ApiException ex) {
+					ReportRunL.Tell("DentalSealantMeasure",ex);
+					return;
+				}
+			}
+			else {
+				tableMeasures=RpDentalSealantMeasure.GetDentalSealantMeasureTable(textYear.Text);
+			}
 			DataTable tableTotals=tableMeasures.Clone();
 			DataRow totalsRow=tableTotals.NewRow();
 			int numerator=0;

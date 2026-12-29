@@ -36,6 +36,9 @@ namespace OpenPmsDental {
 		///<summary>The server thread id that the current query is running on.</summary>
 		private int _serverThreadID;
 		private bool _doSubmitOnLoad;
+		///<summary>API-READS: read already, and there is no query. Null otherwise.</summary>
+		private readonly DataTable _tableGiven;
+		private readonly Dictionary<long,string> _dictPatientNamesGiven;
 		private List<List<string>> _listListsRawData;
 		///<summary>User queries run on a separate thread so they can be cancelled.</summary>
 		private ODThread _odThreadQuery;
@@ -77,11 +80,29 @@ namespace OpenPmsDental {
 			toolTipExport.SetToolTip(butExportTxt,Lans.g(this,"Export as tab delimited .txt file"));
 			toolTipExport.SetToolTip(butExportCsv,Lans.g(this,"Export as comma delimited .csv file"));
 		}
+
+		///<summary>API-READS (docs/port-notes/READS-REPORTS.md, section 10): shows a table that is read already. There is no query then, and nothing of the window that is about one.
+		///dictPatientNames: those that came with it.</summary>
+		public FormUserQuery(DataTable table,Dictionary<long,string> dictPatientNames):this() {
+			_tableGiven=table;
+			_dictPatientNamesGiven=dictPatientNames;
+			foreach(Control control in new Control[] { textQuery,butFavorite,butAdd,butCopy,butPaste,butSubmit }) {
+				control.Visible=false;
+			}
+		}
 		#endregion Constructor
 
 		#region Events
 		private void FormQuery_Load(object sender,System.EventArgs e) {
 			splitContainer.SplitterDistance=LayoutManager.Scale(140);
+			if(_tableGiven!=null) {//what is left of the upper part moves to the left edge
+				int left=groupBox1.Left;
+				panel1.Anchor=AnchorStyles.Top|AnchorStyles.Left;
+				LayoutManager.MoveLocation(panel1,new Point(LayoutManager.Scale(1),panel1.Top));
+				foreach(Control control in new Control[] { groupBox1,labelPrintOrientation,radioPortrait,radioLandscape }) {
+					LayoutManager.MoveLocation(control,new Point(control.Left-left,control.Top));
+				}
+			}
 			comboAlignment.Items.AddEnums<HorizontalAlignment>();
 			comboAlignment.SetSelected(0);
 			_horizontalAlignment=comboAlignment.GetSelected<HorizontalAlignment>();
@@ -96,7 +117,7 @@ namespace OpenPmsDental {
 				|| !string.IsNullOrWhiteSpace(PrefC.GetString(PrefName.ReportingServerURI)))
 			{
 				//default to report server when one is set up.
-				checkReportServer.Visible=true;
+				checkReportServer.Visible=_tableGiven==null;
 				checkReportServer.Checked=true;
 			}
 			_menuItemGoToPatient=new ToolStripMenuItem();
@@ -126,9 +147,14 @@ namespace OpenPmsDental {
 			_listDefsDiagnosis = Defs.GetDefsForCategory(DefCat.Diagnosis);
 			_listDefsAdjTypes = Defs.GetDefsForCategory(DefCat.AdjTypes);
 			_listDefsBillingTypes = Defs.GetDefsForCategory(DefCat.BillingTypes);
-			_dictionaryPlanCarrier=InsPlans.GetDictPlanCarrier();
+			_dictionaryPlanCarrier=_tableGiven==null ? InsPlans.GetDictPlanCarrier() : new Dictionary<long,string>();//no report has a plan's number
 			_timeCardShowSeconds = PrefC.GetBool(PrefName.TimeCardShowSeconds);
 			_timeCardsUseDecimalInsteadOfColon = PrefC.GetBool(PrefName.TimeCardsUseDecimalInsteadOfColon);
+			if(_tableGiven!=null) {
+				FillDataFromQuery(_tableGiven);
+				FillForm();
+				return;
+			}
 			if(_doSubmitOnLoad) {
 				//Coming from FormOpenDental menu item click for query favorites.
 				//Existence in this list is taken to mean sql in these queries is considered safe to run.
@@ -559,7 +585,7 @@ namespace OpenPmsDental {
 		}
 
 		//Takes in a column name and a string to be replace. Returns a transformed string based on the column it appears in.
-		private static string ReplaceColumnString(int index,string dataString) {
+		private string ReplaceColumnString(int index,string dataString) {
 			string columnName = _listQueryColumns[index].Name;
 			string retVal = "";
 			columnName = columnName.ToLower();
@@ -752,6 +778,10 @@ namespace OpenPmsDental {
 				case "subscriber":
 				case "withpat":
 					_listQueryColumns[index].SortingStrategy = GridSortingStrategy.StringCompare;
+					if(_dictPatientNamesGiven!=null && _dictPatientNamesGiven.TryGetValue(PIn.Long(dataString),out string patientName)) {
+						retVal=patientName;
+						break;
+					}
 					if(_dictionaryPatientNames==null) {
 						try {
 							_dictionaryPatientNames=Patients.GetDictAllPatientNames();
@@ -995,8 +1025,13 @@ namespace OpenPmsDental {
 			LayoutHelperForState(QueryExecuteState.Formatting);
 			ClearGrid();
 			FillGrid(radioRaw.Checked);
-			SecurityLogs.MakeLogEntry(EnumPermType.UserQuery,0,textQuery.Text);
+			if(_tableGiven==null) {//API-READS: the service writes the line of a report
+				SecurityLogs.MakeLogEntry(EnumPermType.UserQuery,0,textQuery.Text);
+			}
 			LayoutHelperForState(QueryExecuteState.Idle);
+			if(_tableGiven!=null) {
+				Text=Lan.g(this,"Report");
+			}
 			Cursor=Cursors.Default;
 		}
 

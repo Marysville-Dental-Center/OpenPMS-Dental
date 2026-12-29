@@ -13,7 +13,7 @@ So one operation, **`runReport`**, is enough, with a catalogue that says for eac
 ## The reports after the first three: definitions, and the order
 
 Every report of the menu has its definition in the specification now, or an operation of its own. None is missing.
-A definition's columns are held against its window when the window is built; groups 1 to 3 are done so far. "Built" is switched off, as everything here.
+A definition's columns are held against its window when the window is built; groups 1 to 4 are done so far. "Built" is switched off, as everything here.
 
 | Group | Reports | Definition | What differs from the window | State |
 |---|---|---|---|---|
@@ -24,7 +24,7 @@ A definition's columns are held against its window when the window is built; gro
 | 3. Lists | Active Patients, Appointments, Birthdays, Broken Appointments, Insurance Plans, New Patients, Prescriptions, Procedure Codes, Referral Analysis, Treatment Finder, Discount Plans | there | names, and small things ([group 3](#built-group-3-monthly-lists-and-accounting)) | built |
 | | Referred Procedure Tracking, Laser Labels, Supply Usage | own operations | names, and small things ([group 3](#built-group-3-monthly-lists-and-accounting)) | built |
 | | Patients who share an e-mail address | there | the menu entry asks what the report asks | built |
-| 4. Public health, raw | Raw Screening Data, Raw Population Data, Dental Sealant Measure, UDS+, Eligibility File, Encounter File; Patient Notes; Patients, Referrals, Recalls and Confirmations - Raw | there | when built | |
+| 4. Public health, raw | Raw Screening Data, Raw Population Data, Dental Sealant Measure, UDS+, Eligibility File, Encounter File; Patient Notes; Patients, Referrals, Recalls and Confirmations - Raw | there | the order, conditions of the raw ones ([group 4](#built-group-4-public-health-and-the-raw-reports)) | built |
 | 5. Graphs | the ten sources of the graphic reports | there | when built | |
 
 **The order** is that of the groups: first what a practice looks at every day, and what the first group has in common helps the next ones.
@@ -180,6 +180,28 @@ What the user would see differently:
 Procedures Not Billed: the list is read once, but New Claims still reads each procedure as it makes the claim. That moves with the claims.
 
 **Tests:** `ReportsByApiMonthlyDbTests` and `ReportsByApiListsDbTests`, in the same way and with the same limit as in group 2.
+
+## Built: group 4, public health and the raw reports
+
+Raw Screening Data, Raw Population Data, Dental Sealant Measure, UDS+, the Eligibility and the Encounter File, Patient Notes, and Patients, Referrals, Recalls and Confirmations - Raw, all switched off.
+
+- **The raw ones** open in the query windows as before, readable or raw, with print, export and copy. There is no query, so its box and its buttons are not there, and no line of `UserQuery` is written: the service writes the report's.
+- **Patients - Raw and Referrals - Raw** send the fields and the conditions that were chosen (`RawReportWhere`). The box that showed the query shows the columns and the conditions.
+- **Recalls and Confirmations - Raw** ask for 1,000 rows of the list at a time.
+- **The two files** ask once for the whole file; the program asked several times for each patient.
+
+What the user would see differently:
+
+| Report | Today | Through the API |
+|---|---|---|
+| All that open in a query window | in the order in which the database gives them | by last name, then first name |
+| Patients - Raw, Referrals - Raw | any comparison with any field | a number or a date has no LIKE but for a date as a whole, and what is chosen from a list has only = and <>: the user is told to choose another comparison |
+| Referrals - Raw | a social security number for everyone | masked for a user who may not edit referrals |
+| Eligibility and Encounter File | the codes that the program pays for are in the code | a setting of the server |
+
+**Fixed on the way, in the old way of reading too:** in the query windows a patient without insurance had the relationship "Self" in the readable form; it is empty.
+
+**Tests:** `ReportsByApiRawDbTests`: what the query windows show, readable and raw, both ways, for every field and every kind of condition; the pages of Dental Sealant Measure and UDS+; and the two files, letter by letter.
 
 # Part 1. What all of them have in common
 

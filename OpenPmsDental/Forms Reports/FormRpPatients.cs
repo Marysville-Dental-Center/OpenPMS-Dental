@@ -5,6 +5,8 @@ using System.ComponentModel;
 using System.Windows.Forms;
 using System.IO;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ReportsArea;
+using System.Globalization;
 using System.Collections.Generic;
 using System.Linq;
 using CodeBase;
@@ -46,6 +48,8 @@ namespace OpenPmsDental {
 		private List<Provider> _listProviders;
 		private List<Def> _listBillingTypeDefs;
 		private List<Def> _listRecallUnschedStatusDefs;
+		///<summary>API-READS: the conditions of listPrerequisites, row by row, as the service asks for them.</summary>
+		private readonly RawReportWhere _rawReportWhere=new RawReportWhere();
 
 		///<summary></summary>
 		public FormRpPatients() {
@@ -267,6 +271,11 @@ namespace OpenPmsDental {
 		}
 
 		private void FillSQLbox() {
+			if(ReportRuns.IsByApi("PatientsRaw")) {//no query is made then: the columns and the conditions that were chosen
+				TextSQL.Text=Lan.g(this,"Columns:")+" "+string.Join(", ",GetFieldsSelected(listPatientSelect).Concat(GetFieldsSelected(listReferredToSelect).Select(x => x+"_1")))
+					+"\r\n"+Lan.g(this,"Conditions:")+" "+string.Join(" ",listPrerequisites.Items.GetAll<string>());
+				return;
+			}
 			TextSQL.Text=SQLselect+SQLfrom+SQLwhereRelation+SQLwhereComparison+SQLgroup;
 		}
 
@@ -714,6 +723,102 @@ namespace OpenPmsDental {
 
 		#region Button Clicks
 
+		private static List<string> GetFieldsSelected(OpenPmsDental.UI.ListBox listBox) {
+			return listBox.SelectedIndices.Select(x => (string)listBox.Items.GetObjectAt(x)).ToList();
+		}
+
+		///<summary>API-READS: the condition as the service asks for it. False when it has none like it: the user was told.</summary>
+		private bool TryAddCondition() {
+			string field=DropListFilter.SelectedItem.ToString();
+			string comparison=listConditions.SelectedItem.ToString();
+			RawFieldKind rawFieldKind=RawFieldKind.Text;
+			List<object> listValues=new List<object>();
+			if(IsText) {
+				if(field=="EstBalance" || field=="PatNum") {
+					rawFieldKind=RawFieldKind.Number;
+					if(!decimal.TryParse(TextBox.Text,out decimal number)) {
+						MsgBox.Show(this,"Please enter a number.");
+						return false;
+					}
+					listValues.Add(number);
+				}
+				else {
+					listValues.Add(TextBox.Text);
+				}
+			}
+			else if(field=="Age") {
+				rawFieldKind=RawFieldKind.Number;
+				listValues.Add(Convert.ToInt32(TextValidAge.Text));
+			}
+			else if(IsDate) {
+				DateTime date=DateTime.Parse(TextDate.Text);
+				if(field!="Birthday") {
+					rawFieldKind=RawFieldKind.Date;
+					listValues.Add(date.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture));
+				}
+				else if(comparison=="LIKE") {//the month of the date
+					field="BirthMonth";
+					comparison="=";
+					rawFieldKind=RawFieldKind.Number;
+					listValues.Add(date.Month);
+				}
+				else {
+					listValues.Add(date.ToString("MM-dd",CultureInfo.InvariantCulture));
+				}
+			}
+			else {
+				rawFieldKind=RawFieldKind.Choice;
+				listValues=listBoxColumns.SelectedIndices.Select(x => GetChoice(field,x)).ToList();
+			}
+			switch(field) {
+				case "Birthdate":
+					field="PatientBirthdate";
+					break;
+				case "First Visit Date":
+					field="FirstVisit";
+					break;
+				case "Last Visit Date":
+					field="LastVisit";
+					break;
+				case "First Complete Proc":
+				case "Last Complete Proc":
+					field=field.Replace(" ","");
+					break;
+				case "Referred From Provider":
+					field="ReferredByProvider";
+					break;
+				case "Referred From Patient":
+					field="ReferredByPatient";
+					break;
+			}
+			if(!_rawReportWhere.TryAdd(field,rawFieldKind,comparison,listValues)) {
+				RawReportL.TellComparison(this);
+				return false;
+			}
+			return true;
+		}
+
+		///<summary>The value of a row of the list, as the list of the field was filled.</summary>
+		private object GetChoice(string field,int index) {
+			switch(field) {
+				case "FeeSched":
+					return _listFeeScheds[index].FeeSchedNum;
+				case "BillingType":
+					return _listBillingTypeDefs[index].DefNum;
+				case "RecallStatus":
+					return _listRecallUnschedStatusDefs[index].DefNum;
+				case "PriProv":
+				case "SecProv":
+					return _listProviders[index].ProvNum;
+				case "PatStatus":
+					return ((PatientStatus)index).ToString();
+				case "Gender":
+					return ((PatientGender)index).ToString();
+				default:
+					return ((PatientPosition)index).ToString();
+			}
+		}
+
 		private void butAddFilter_Click(object sender,System.EventArgs e) {
 			if(!TextDate.IsValid() || !TextValidAge.IsValid() || (TextDate.Text=="" &&  IsDate)) {
 				MessageBox.Show("Please fix data entry errors first.");
@@ -728,6 +833,9 @@ namespace OpenPmsDental {
 			}
 			if(listConditions.SelectedIndex==-1) {
 				MessageBox.Show("Please select a condition.");
+				return;
+			}
+			if(ReportRuns.IsByApi("PatientsRaw") && !TryAddCondition()) {
 				return;
 			}
 			UsingRefDent.Add(false);
@@ -872,6 +980,9 @@ namespace OpenPmsDental {
 		private void butDeleteFilter_Click(object sender,System.EventArgs e) {
 			List<int> listPlaces=listPrerequisites.SelectedIndices.OrderByDescending(x => x).ToList();
 			List<string> listRows=RawReportConditions.Remove(listPrerequisites.Items.GetAll<string>(),listPlaces);
+			if(ReportRuns.IsByApi("PatientsRaw")) {
+				_rawReportWhere.Remove(listPlaces);
+			}
 			for(int i=0;i<listPlaces.Count;i++) {
 				UsingInsPlans.RemoveAt(listPlaces[i]);
 				UsingRefDent.RemoveAt(listPlaces[i]);
@@ -888,6 +999,12 @@ namespace OpenPmsDental {
 		}
 
 		private void butOK_Click(object sender,System.EventArgs e) {
+			if(ReportRuns.IsByApi("PatientsRaw")) {
+				if(RawReportFields.IsAllowed(SQLselect+SQLwhereComparison)) {//PII-MASK
+					RawReportL.ShowPatients(GetFieldsSelected(listPatientSelect),GetFieldsSelected(listReferredToSelect),listBoxRefType.GetListSelected<ReferralType>().Select(x => x.ToString()).ToList(),_rawReportWhere);
+				}
+				return;
+			}
 			if(!RawReportFields.IsAllowed(TextSQL.Text)) {//PII-MASK
 				return;
 			}

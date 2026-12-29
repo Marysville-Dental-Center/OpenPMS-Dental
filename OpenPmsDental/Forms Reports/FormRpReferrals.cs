@@ -6,6 +6,7 @@ using System.ComponentModel;
 using System.Linq;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ReportsArea;
 
 namespace OpenPmsDental{
 ///<summary></summary>
@@ -18,6 +19,8 @@ namespace OpenPmsDental{
 		private bool isDropDown;
 		private ArrayList ALrefSelect;
 		private ArrayList ALrefFilter;
+		///<summary>API-READS: the conditions of listPrerequisites, row by row, as the service asks for them.</summary>
+		private readonly RawReportWhere _rawReportWhere=new RawReportWhere();
 
 		///<summary></summary>
 		public FormRpReferrals(){
@@ -95,6 +98,10 @@ namespace OpenPmsDental{
 		}
 
 		private void fillSQLbox(){
+			if(ReportRuns.IsByApi("ReferralsRaw")) {//no query is made then: the columns and the conditions that were chosen
+				textSQL.Text=Lan.g(this,"Columns:")+" "+string.Join(", ",GetFieldsSelected())+"\r\n"+Lan.g(this,"Conditions:")+" "+string.Join(" ",listPrerequisites.Items.GetAll<string>());
+				return;
+			}
 			textSQL.Text=SQLselect+SQLfrom+SQLwhere;
 		}
 
@@ -191,7 +198,42 @@ namespace OpenPmsDental{
 			butAddFilter.Enabled=false;
 		}
 
+		private List<string> GetFieldsSelected() {
+			return listSelect.SelectedIndices.Select(x => listSelect.Items.GetTextShowingAt(x)).ToList();
+		}
+
+		///<summary>API-READS: the condition as the service asks for it. False when it has none like it: the user was told.</summary>
+		private bool TryAddCondition() {
+			string field=DropListFilter.SelectedItem.ToString();
+			RawFieldKind rawFieldKind=RawFieldKind.Text;
+			List<object> listValues=new List<object>();
+			if(isDropDown) {
+				rawFieldKind=RawFieldKind.Choice;
+				List<Def> listDefs=Defs.GetDefsForCategory(DefCat.ProviderSpecialties,true);
+				listValues=listOptions.SelectedIndices.Select(x => field=="Specialty" ? (object)listDefs[x].DefNum : x==1).ToList();
+			}
+			else if(field=="ReferralNum") {
+				rawFieldKind=RawFieldKind.Number;
+				if(!long.TryParse(textBox.Text,out long referralNum)) {
+					MsgBox.Show(this,"Please enter a number.");
+					return false;
+				}
+				listValues.Add(referralNum);
+			}
+			else {
+				listValues.Add(textBox.Text);
+			}
+			if(!_rawReportWhere.TryAdd(field,rawFieldKind,listConditions.SelectedItem.ToString(),listValues)) {
+				RawReportL.TellComparison(this);
+				return false;
+			}
+			return true;
+		}
+
 		private void butAddFilter_Click(object sender, System.EventArgs e) {
+			if(ReportRuns.IsByApi("ReferralsRaw") && !TryAddCondition()) {
+				return;
+			}
 			if(isText){
 				if(listConditions.SelectedIndex==0){
 					listPrerequisites.Items.Add(DropListFilter.SelectedItem.ToString()+" LIKE '%"+POut.String(textBox.Text)+"%'");
@@ -217,6 +259,9 @@ namespace OpenPmsDental{
 
 		private void butDeleteFilter_Click(object sender, System.EventArgs e) {
 			List<string> listRows=RawReportConditions.Remove(listPrerequisites.Items.GetAll<string>(),listPrerequisites.SelectedIndices);
+			if(ReportRuns.IsByApi("ReferralsRaw")) {
+				_rawReportWhere.Remove(listPrerequisites.SelectedIndices);
+			}
 			listPrerequisites.Items.Clear();
 			listPrerequisites.Items.AddStrings(listRows);
 			if(listPrerequisites.Items.Count>0){
@@ -255,6 +300,12 @@ namespace OpenPmsDental{
 		}
 
 		private void butOK_Click(object sender, System.EventArgs e) {
+			if(ReportRuns.IsByApi("ReferralsRaw")) {
+				if(RawReportFields.IsAllowed(SQLselect+SQLwhere)) {//PII-MASK
+					RawReportL.ShowReferrals(GetFieldsSelected(),_rawReportWhere);
+				}
+				return;
+			}
 			if(!RawReportFields.IsAllowed(textSQL.Text)) {//PII-MASK
 				return;
 			}

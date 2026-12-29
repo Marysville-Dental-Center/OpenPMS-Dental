@@ -5,6 +5,7 @@ using System.Collections;
 using System.ComponentModel;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ReportsArea;
 using System.Collections.Generic;
 using System.Linq;
 using OpenPmsDental.UI;
@@ -41,8 +42,14 @@ namespace OpenPmsDental{
 				MessageBox.Show("At least one adjustment type must be selected.");
 				return;
 			}
-			ReportSimpleGrid report=new ReportSimpleGrid();
 			List<long> listAdjTypes=listAdjType.SelectedIndices.Select(x => _listAdjTypeDefs[x].DefNum).ToList();
+			if(ReportRuns.IsByApi("RawPopulationData")) {
+				if(RawReportL.ShowPopulation(date1.SelectionStart.Date,date2.SelectionStart.Date,listAdjTypes)) {
+					DialogResult=DialogResult.OK;
+				}
+				return;
+			}
+			ReportSimpleGrid report=new ReportSimpleGrid();
 			report.Query=RpPublicHealthRaw.GetPopulationQuery(listAdjTypes,date1.SelectionStart.Date,date2.SelectionStart.Date);
 			FormQuery2=new FormQuery(report);
 			FormQuery2.textTitle.Text="RawPopulationData"+DateTime.Today.ToString("MMddyyyy");

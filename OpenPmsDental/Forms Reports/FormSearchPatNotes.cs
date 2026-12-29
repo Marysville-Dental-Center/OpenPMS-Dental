@@ -5,6 +5,7 @@ using System.ComponentModel;
 using System.Windows.Forms;
 using System.Text;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ReportsArea;
 namespace OpenPmsDental
 {
 	/// <summary>
@@ -23,6 +24,10 @@ namespace OpenPmsDental
 
 		private void butOK_Click(object sender, System.EventArgs e)
 		{
+			if(ReportRuns.IsByApi("PatientNotes")) {
+				RawReportL.ShowPatientNotes(textPharse.Text);
+				return;
+			}
 			ReportSimpleGrid report=new ReportSimpleGrid();
 			report.Query=GetQuery(textPharse.Text);
 			using FormQuery FormQuery2=new FormQuery(report);

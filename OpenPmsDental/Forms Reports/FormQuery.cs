@@ -46,6 +46,8 @@ namespace OpenPmsDental{
 		///<summary>The server thread id that the current query is running on.</summary>
 		private int _serverThreadID;
 		private bool _submitOnLoad;
+		///<summary>API-READS: the table is read already, and there is no query.</summary>
+		private bool _isTableGiven;
 		private bool _summaryPrinted;
 		///<summary>_reportSumpleGrid.TableQ should ALWAYS store the raw table, and _tableHuman will ALWAYS store the human-readable table.
 		///This table only gets filled if radioHuman is clicked or checked when run. This way, when switching between the raw and human-readable formats, 
@@ -78,6 +80,20 @@ namespace OpenPmsDental{
 				this._reportSimpleGrid=report;
 			}
 			_submitOnLoad=submitQueryOnLoad;
+		}
+
+		///<summary>API-READS (docs/port-notes/READS-REPORTS.md, section 10): shows a table that is read already. There is no query then, and nothing of the window that is about one.
+		///dictPatientNames: those that came with it; null for none.</summary>
+		public FormQuery(DataTable table,Dictionary<long,string> dictPatientNames):this(new ReportSimpleGrid { TableQ=table,DictPatientNames=dictPatientNames }) {
+			_isTableGiven=true;
+			SetVisibleForTable();
+		}
+
+		private void SetVisibleForTable() {
+			foreach(Control control in new Control[] { textQuery,butFavorite,butAdd,butCopy,butPaste,butSubmit }) {
+				control.Visible=false;
+			}
+			butQView.Text=Lan.g(this,"&Table View");
 		}
 		#endregion Constructor
 
@@ -370,6 +386,12 @@ namespace OpenPmsDental{
 			LayoutManager.Move(printPreviewControl2,new Rectangle(pad,pad,ClientSize.Width-2*pad,ClientSize.Height-2*pad-LayoutManager.Scale(24+UiGrid.SECTION_GAP)));
 			grid2.Font=bodyFont;
 			splitContainer.SplitterDistance=LayoutManager.Scale(140);
+			if(_isTableGiven) {//what is left of the upper part moves to the left edge
+				LayoutManager.MoveLocation(panel1,new Point(0,0));
+				LayoutManager.MoveLocation(groupBox1,new Point(0,0));
+				LayoutManager.MoveLocation(butExportExcel,new Point(0,groupBox1.Bottom+LayoutManager.Scale(4)));
+				splitContainer.SplitterDistance=butExportExcel.Bottom+LayoutManager.Scale(UiGrid.PAD);
+			}
 			//splitContainer.FixedPanel=FixedPanel.Panel1;
 			if(IsReport){
 				printPreviewControl2.Visible=true;
@@ -397,7 +419,7 @@ namespace OpenPmsDental{
 				checkReportServer.Visible=false;
 			}
 			else {//default to report server when one is set up.
-				checkReportServer.Visible=true;
+				checkReportServer.Visible=!_isTableGiven;
 				checkReportServer.Checked=true;
 			}
 			if(_submitOnLoad) {
@@ -450,9 +472,6 @@ namespace OpenPmsDental{
 		///Pass false to isConvertPatNum if the patnum should be printed as is, true if the patnum should be converted to the patient's full name.</summary>
 		public static DataTable MakeReadable(DataTable tableIn,ReportSimpleGrid reportIn,bool doConvertPatNum=true){
 			//this can probably be improved upon later for speed
-			if(_hashListPlans==null){
-				_hashListPlans=InsPlans.GetHListAll();
-			}
 			DataTable tableOut=tableIn.Clone();//copies just the structure
 			for(int j=0;j<tableOut.Columns.Count;j++){
 				tableOut.Columns[j].DataType=typeof(string);
@@ -668,6 +687,10 @@ namespace OpenPmsDental{
 							if(!doConvertPatNum) {
 								break;
 							}
+							if(reportIn?.DictPatientNames!=null && reportIn.DictPatientNames.TryGetValue(PIn.Long(tableOut.Rows[i][j].ToString()),out string patientName)) {
+								tableOut.Rows[i][j]=patientName;
+								break;
+							}
 							if(_dictPatientNames==null) {
 								_dictPatientNames=Patients.GetDictAllPatientNames();
 							}
@@ -688,6 +711,9 @@ namespace OpenPmsDental{
 						case "plannum":
 						case "priplannum":
 						case "secplannum":
+							if(_hashListPlans==null) {
+								_hashListPlans=InsPlans.GetHListAll();
+							}
 							if(_hashListPlans.ContainsKey(PIn.Long(tableOut.Rows[i][j].ToString())))
 								tableOut.Rows[i][j]=_hashListPlans[PIn.Long(tableOut.Rows[i][j].ToString())];
 							else
@@ -940,7 +966,12 @@ namespace OpenPmsDental{
 			Cursor=Cursors.WaitCursor;
 			_tableHuman=null;
 			try {
-				_reportSimpleGrid.SubmitQuery();
+				if(_isTableGiven) {
+					_reportSimpleGrid.InitializeColumns();
+				}
+				else {
+					_reportSimpleGrid.SubmitQuery();
+				}
 			}
 			catch(Exception ex) {
 				Cursor=Cursors.Default;
@@ -1083,8 +1114,13 @@ namespace OpenPmsDental{
 					grid2.Columns[iCol].DefaultCellStyle.Alignment=GetCellAlignment(_reportSimpleGrid.ColAlign[iCol]);
 				}
 			}
-			SecurityLogs.MakeLogEntry(EnumPermType.UserQuery,0,textQuery.Text);
+			if(!_isTableGiven) {//API-READS: the service writes the line of a report
+				SecurityLogs.MakeLogEntry(EnumPermType.UserQuery,0,textQuery.Text);
+			}
 			LayoutHelperForState(QueryExecuteState.Idle);
+			if(_isTableGiven) {
+				Text=Lan.g(this,"Report");
+			}
 			Cursor=Cursors.Default;
 		}
 

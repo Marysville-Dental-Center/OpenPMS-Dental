@@ -1,10 +1,33 @@
-﻿using System;
+﻿using OpenPmsDentalBusiness.Api.ReportsArea;
+using System.Linq;
+using System.Globalization;
+using System;
 using System.Collections.Generic;
 using System.Data;
 using System.Reflection;
 
 namespace OpenPmsDentalBusiness {
 	public class RpDentalSealantMeasure {
+		///<summary>API-READS: the same table from the report of the service.</summary>
+		public static DataTable FromAnswer(ReportAnswer reportAnswer) {
+			Meth.NoCheckMiddleTierRole();
+			DataTable table=new DataTable();
+			table.Columns.Add("Provider");
+			table.Columns.Add("Numerator");
+			table.Columns.Add("Denominator");
+			table.Columns.Add("Percentage Met");
+			List<Provider> listProviders=Providers.GetDeepCopy();
+			foreach((Provider provider,ReportAnswerRow reportAnswerRow) in reportAnswer.GetTable("Providers").Rows
+				.Select(x => (listProviders.Find(y => y.ProvNum==x.GetNum("ProvNum"))??new Provider { ProvNum=x.GetNum("ProvNum"),LName="",FName="" },x))
+				.OrderBy(x => x.Item1.LName,StringComparer.CurrentCultureIgnoreCase).ThenBy(x => x.Item1.FName,StringComparer.CurrentCultureIgnoreCase).ThenBy(x => x.Item1.ProvNum))
+			{
+				bool isNameTwice=listProviders.Count(x => string.Equals(x.LName,provider.LName,StringComparison.CurrentCultureIgnoreCase))>1;//with the first name then, as in the query
+				table.Rows.Add(isNameTwice ? provider.LName+", "+provider.FName : provider.LName,reportAnswerRow.GetNum("Numerator"),reportAnswerRow.GetNum("Denominator"),
+					reportAnswerRow.GetMoney("PercentMet").ToString("#,##0.00",CultureInfo.InvariantCulture));
+			}
+			return table;
+		}
+
 		public static DataTable GetDentalSealantMeasureTable(string year) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetTable(MethodBase.GetCurrentMethod(),year);

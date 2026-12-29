@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ReportsArea;
 
 namespace OpenPmsDental{
 ///<summary></summary>
@@ -79,6 +80,12 @@ namespace OpenPmsDental{
 			}
 			for(int i = 0;i<listSelect2.SelectedIndices.Count;i++) {
 				fieldsSelected.Add(listSelect2.Items.GetTextShowingAt(listSelect2.SelectedIndices[i]));
+			}
+			if(ReportRuns.IsByApi("ConfirmationsRaw")) {
+				if(RawReportL.ShowRows("ConfirmationsRaw","AptNums",AptNums,"Appointments",fieldsSelected)) {
+					DialogResult=DialogResult.OK;
+				}
+				return;
 			}
 			string command="SELECT ";
 			for(int i=0;i<fieldsSelected.Count;i++){

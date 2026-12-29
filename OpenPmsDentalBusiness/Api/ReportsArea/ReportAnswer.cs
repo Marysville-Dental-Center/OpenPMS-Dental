@@ -194,6 +194,11 @@ namespace OpenPmsDentalBusiness.Api.ReportsArea {
 			return GetValue(keyColumn) is object value ? Get<List<object>>(keyColumn,value).Select(x => Get<long>(keyColumn,x)).ToList() : new List<long>();
 		}
 
+		///<summary>Of a column that has a list in each row: its texts.</summary>
+		public List<string> GetTexts(string keyColumn) {
+			return GetValue(keyColumn) is object value ? Get<List<object>>(keyColumn,value).Select(x => Get<string>(keyColumn,x)).ToList() : new List<string>();
+		}
+
 		private T Get<T>(string keyColumn,object value) {
 			return value is T valueT ? valueT : throw ReportAnswer.MakeInvalid(_reportAnswerTable.Key+"."+keyColumn);
 		}

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ReportsArea;
 
 namespace OpenPmsDental {
 	///<summary></summary>
@@ -151,6 +152,14 @@ namespace OpenPmsDental {
 
 		private void butOK_Click(object sender, System.EventArgs e) {
 			if(!RawReportFields.IsAllowed(SQLstatement)) {//PII-MASK
+				return;
+			}
+			if(ReportRuns.IsByApi("RecallsRaw")) {
+				List<string> listFields=listPatientSelect.SelectedIndices.Select(x => (string)listPatientSelect.Items.GetObjectAt(x))
+					.Concat(listPatientSelect2.SelectedIndices.Select(x => (string)listPatientSelect2.Items.GetObjectAt(x))).ToList();
+				if(RawReportL.ShowRows("RecallsRaw","RecallNums",RecallNumList,"Recalls",listFields)) {
+					DialogResult=DialogResult.OK;
+				}
 				return;
 			}
 			ReportSimpleGrid report=new ReportSimpleGrid();
