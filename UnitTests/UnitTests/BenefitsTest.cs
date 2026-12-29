@@ -2074,6 +2074,32 @@ namespace UnitTests.Benefits_Test {
 			Assert.AreEqual(0,used);
 		}
 
+		///<summary>Orthodontics, 1500 paid two years ago for somebody else of the family. A family's 2000 for life has 500 left, although the person's limit is a yearly one; a family's 2000 a year has all of it,
+		///although the person's is for life. The note names the limit that is met.</summary>
+		[TestMethod]
+		public void BenefitsTest_Limitation_TheFamilysHasItsOwnPeriod() {
+			const BenefitTimePeriod YEAR=BenefitTimePeriod.CalendarYear;
+			const BenefitTimePeriod LIFE=BenefitTimePeriod.Lifetime;
+			double getLeft(BenefitTimePeriod period,BenefitTimePeriod periodFam,double paid,int yearsAgo,out string note,bool isLoop=false) => GetLimitLeft(ListOf((BenefitCoverageLevel.Individual,"ortho",period,5000d),
+				(BenefitCoverageLevel.Family,"ortho",periodFam,2000d)),ListOf((true,"D8080",yearsAgo,paid)),out note,out double _,"D8080",isLoop);
+			foreach(bool isLoop in new[] { false,true }) {
+				Assert.AreEqual(500,getLeft(YEAR,LIFE,1500,2,out string noteLife,isLoop));
+				Assert.AreEqual("Over family lifetime max",noteLife);
+				Assert.AreEqual(0,getLeft(YEAR,LIFE,2000,2,out noteLife,isLoop));
+				Assert.AreEqual("Over family lifetime max",noteLife);
+				Assert.AreEqual(900,getLeft(LIFE,YEAR,1500,2,out string noteYear,isLoop));
+				Assert.AreEqual("",noteYear);
+				Assert.AreEqual(500,getLeft(LIFE,YEAR,1500,0,out noteYear,isLoop));
+				Assert.AreEqual("Over family annual max",noteYear);
+				Assert.AreEqual(500,getLeft(LIFE,LIFE,1500,2,out noteLife,isLoop));
+				Assert.AreEqual(900,getLeft(YEAR,YEAR,1500,2,out noteYear,isLoop));
+				Assert.AreEqual(500,getLeft(YEAR,BenefitTimePeriod.None,1500,0,out string noteNone,isLoop));
+				Assert.AreEqual("",noteNone,"no note for another period");
+				Assert.AreEqual(500,GetLimitLeft(ListOf((BenefitCoverageLevel.Family,"ortho",LIFE,2000d)),ListOf((true,"D8080",2,1500d)),out string noteFamOnly,out double _,"D8080",isLoop));
+				Assert.AreEqual("Over family max",noteFamOnly,"no limit of the person's");
+			}
+		}
+
 		/// <summary>Asserts that a CodeGroup max still counts against total max.</summary>
 		[TestMethod]
 		public void BenefitsTest_CodeGroupBenefits_Limitation_PriorityVsGeneral() {

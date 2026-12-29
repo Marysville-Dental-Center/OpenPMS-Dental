@@ -1254,9 +1254,11 @@ namespace OpenPmsDentalBusiness {
 				return retVal;//no family max anyway, so no need to go further.
 			}
 			double maxFam=benefitFam.MonetaryAmt;
+			//The family's limit has a period of its own, whatever the individual one's is.
+			DateTime dateStartFam=benefitFam.TimePeriod==BenefitTimePeriod.Lifetime ? DateTime.MinValue : dateStartPeriod;
 			//reduce the family max by amounts already used----------------------------------------------------------
 			for(int i=0;i<listClaimProcHists.Count;i++) {
-				if(listClaimProcHists[i].ProcDate<dateStart || listClaimProcHists[i].ProcDate>dateEnd) {
+				if(listClaimProcHists[i].ProcDate<dateStartFam || listClaimProcHists[i].ProcDate>dateEnd) {
 					continue;
 				}
 				if(listClaimProcHists[i].PlanNum != planNum) {
@@ -1360,18 +1362,7 @@ namespace OpenPmsDentalBusiness {
 			}
 			//if the family max has all been used up on other procs 
 			if(maxFam<=0) {
-				if(benefitInd==null || benefitInd.MonetaryAmt == -1) {
-					note+=Lans.g("Benefits","Over family max");
-				}
-				else{//and there is an individual max.
-					if(benefitInd.TimePeriod==BenefitTimePeriod.Lifetime) {
-						note+=Lans.g("Benefits","Over family lifetime max");
-					}
-					else if(benefitInd.TimePeriod==BenefitTimePeriod.CalendarYear
-					|| benefitInd.TimePeriod==BenefitTimePeriod.ServiceYear) {
-						note+=Lans.g("Benefits","Over family annual max");
-					}
-				}
+				note+=GetNoteFamilyMax(benefitInd,benefitFam);
 				limitationTypeMet=LimitationTypeMet.FamilyPeriodMax;
 				return 0;//then no coverage, regardless of what we computed for individual
 			}
@@ -1391,18 +1382,7 @@ namespace OpenPmsDentalBusiness {
 				if(insEstTotalOverride==-1) {//No insEstTotalOverride used, use normal insEstTotal
 					if(maxFam < retVal) {//if there's not enough left in the annual max to cover this proc.
 						//example. retVal=$70.  But 2970 of 3000 family max has been used.  maxFam=30.  We need to return 30.
-						if(benefitInd==null || benefitInd.MonetaryAmt==-1) {
-							note+=Lans.g("Benefits","Over family max");
-						}
-						else {//both ind and fam
-							if(benefitInd.TimePeriod==BenefitTimePeriod.Lifetime) {
-								note+=Lans.g("Benefits","Over family lifetime max");
-							}
-							else if(benefitInd.TimePeriod==BenefitTimePeriod.CalendarYear
-								|| benefitInd.TimePeriod==BenefitTimePeriod.ServiceYear) {
-								note+=Lans.g("Benefits","Over family annual max");
-							}
-						}
+						note+=GetNoteFamilyMax(benefitInd,benefitFam);
 						limitationTypeMet=LimitationTypeMet.FamilyPeriodMax;
 						return maxFam;//insurance will only cover up to the remaining annual max
 					}
@@ -1411,18 +1391,7 @@ namespace OpenPmsDentalBusiness {
 					//First calculate the note using override
 					if(maxFam < insRemainingOverride) {//if there's not enough left in the annual max to cover this proc.
 						//example. insRemainingOverride=$70.  But 2970 of 3000 family max has been used.  maxFam=30.
-						if(benefitInd==null || benefitInd.MonetaryAmt==-1) {
-							note+=Lans.g("Benefits","Over family max");
-						}
-						else {//both ind and fam
-							if(benefitInd.TimePeriod==BenefitTimePeriod.Lifetime) {
-								note+=Lans.g("Benefits","Over family lifetime max");
-							}
-							else if(benefitInd.TimePeriod==BenefitTimePeriod.CalendarYear
-								|| benefitInd.TimePeriod==BenefitTimePeriod.ServiceYear) {
-								note+=Lans.g("Benefits","Over family annual max");
-							}
-						}
+						note+=GetNoteFamilyMax(benefitInd,benefitFam);
 						limitationTypeMet=LimitationTypeMet.FamilyPeriodMax;
 					}
 					//Now return the same amount you would have if there wasn't an override
@@ -1467,6 +1436,21 @@ namespace OpenPmsDentalBusiness {
 			return retVal;
 		}
 		
+		///<summary>The note of a family limit that is met. With a limit for the person too it says which of the family's it is, by the family limit's own period; one with another period has no note.</summary>
+		private static string GetNoteFamilyMax(Benefit benefitInd,Benefit benefitFam) {
+			Meth.NoCheckMiddleTierRole();
+			if(benefitInd==null || benefitInd.MonetaryAmt==-1) {
+				return Lans.g("Benefits","Over family max");
+			}
+			if(benefitFam.TimePeriod==BenefitTimePeriod.Lifetime) {
+				return Lans.g("Benefits","Over family lifetime max");
+			}
+			if(benefitFam.TimePeriod==BenefitTimePeriod.CalendarYear || benefitFam.TimePeriod==BenefitTimePeriod.ServiceYear) {
+				return Lans.g("Benefits","Over family annual max");
+			}
+			return "";
+		}
+
 		///<summary>Returns true if the passed in code is within the "General" insurance coverage category.</summary>
 		private static bool IsCodeInGeneralSpan(string procCodeStr) {
 			Meth.NoCheckMiddleTierRole();

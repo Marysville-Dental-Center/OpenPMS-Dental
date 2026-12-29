@@ -238,6 +238,9 @@ the program sends, and when, in the [privacy statement](../privacy.md).
 - **Insurance estimates: a family limit doesn't hide what a person used.** With a yearly maximum for the person and another one for the family on the category General or on the same procedures, what the insurance had paid
   never came off the person's. Example: $1,000 for the person, $3,000 for the family; $700 were paid this year; the next crown was still estimated at up to $1,000, and now at up to the $300 that are left. The insurance
   boxes of the Treatment Plan, Insurance Remaining and the report Treatment Finder left it out too when the family limit is for some procedures only.
+- **Insurance estimates: a family limit is counted over its own period.** It took the period of the person's limit. Example: orthodontics, $5,000 a year for the person and $2,000 for life for the family, $1,500 of which
+  were paid two years ago; the estimate went up to $2,000, and now up to the $500 that are left. The other way round, a yearly family limit beside a lifetime one for the person was reduced by the payments of all years.
+  The estimate's note now says "Over family lifetime max" or "Over family annual max" by the family limit's period.
 - Family, insurance: a deductible for a code group or a single code names it; it looked like the plan's general deductible. The sheet fields insPercentages and ins2Percentages name the code group or the code too; there was only
   a percentage.
 - Import Ins Plans 834: when the file has another group number, filing code or employer than the patient's plan, nothing is changed, and the result lists the patients and what differs.
