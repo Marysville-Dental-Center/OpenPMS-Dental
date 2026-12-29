@@ -143,6 +143,8 @@ INSERT INTO equipment (EquipmentNum,Description,SerialNumber,ModelYear,DatePurch
 
 /* A new database hides these three in the Reports menu, and a report that is hidden cannot be run, so neither way could be compared. */
 UPDATE displayreport SET IsHidden=0 WHERE InternalName IN ('ODProviderPayrollSummary','ODProviderPayrollDetailed','ODNetProdDetailDaily');
+/* Routing Slips is hidden, so that the trial meets it: a report that the menu hides still opens by its button in the print setup of the appointments, so only the permission for it counts. */
+UPDATE displayreport SET IsHidden=1 WHERE InternalName='ODRoutingSlips';
 
 /* Every outside connection off. New-TrialStart.ps1 checks it at the end, of all rows, and writes no dump otherwise. */
 UPDATE program SET Enabled=0;
