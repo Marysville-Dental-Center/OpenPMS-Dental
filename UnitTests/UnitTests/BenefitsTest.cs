@@ -964,6 +964,21 @@ namespace UnitTests.Benefits_Test {
 			Assert.AreEqual(hasGeneralMax ? 1500 : -1,Benefits.GetAnnualMaxDisplay(listBenefits,insPlan.PlanNum,patPlan.PatPlanNum,isFamily));
 		}
 
+		///<summary>A maximum and a deductible with the level None are the person's in the estimate. The boxes left them out.</summary>
+		[TestMethod]
+		public void BenefitsTest_LevelNone_IsThePersons_InTheBoxesToo() {
+			double left=GetLimitLeft(ListOf((BenefitCoverageLevel.None,"general",BenefitTimePeriod.CalendarYear,1000d)),ListOf((false,"D2740",0,700d)),out string note,out double usedInTheBoxes);
+			Assert.AreEqual(300,left);
+			Assert.AreEqual(700,usedInTheBoxes);
+			foreach(BenefitCoverageLevel benefitCoverageLevel in new[] { BenefitCoverageLevel.None,BenefitCoverageLevel.Individual }) {
+				Benefit getBenefit(InsBenefitType insBenefitType,double amount) => new Benefit { PlanNum=1,BenefitType=insBenefitType,CoverageLevel=benefitCoverageLevel,TimePeriod=BenefitTimePeriod.CalendarYear,
+					MonetaryAmt=amount,Percent=-1 };
+				List<Benefit> listBenefits=ListOf(getBenefit(InsBenefitType.Limitations,1000),getBenefit(InsBenefitType.Deductible,50));
+				Assert.AreEqual("1000 -1 50 -1",string.Join(" ",Benefits.GetAnnualMaxDisplay(listBenefits,1,2,isFam:false),Benefits.GetAnnualMaxDisplay(listBenefits,1,2,isFam:true),
+					Benefits.GetDeductGeneralDisplay(listBenefits,1,2,BenefitCoverageLevel.Individual),Benefits.GetDeductGeneralDisplay(listBenefits,1,2,BenefitCoverageLevel.Family)),benefitCoverageLevel.ToString());
+			}
+		}
+
 		/// <summary>validates that procedure specific waiting periods are not overwritten by category specific wait periods</summary>
 		[TestMethod]
 		[Documentation.Numbering(Documentation.EnumTestNum.Benefits_ProcedureCodeWaitingPerdiodOverride)]

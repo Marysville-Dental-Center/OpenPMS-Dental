@@ -171,7 +171,7 @@ namespace OpenPmsDentalBusiness {
 					}
 				}
 				else{
-					if(listBenefits[i].CoverageLevel!=BenefitCoverageLevel.Individual) {//Family or None
+					if(listBenefits[i].CoverageLevel==BenefitCoverageLevel.Family) {//None is the person's too, as in the estimate
 						continue;
 					}
 				}
@@ -215,7 +215,7 @@ namespace OpenPmsDentalBusiness {
 				if(listBenefits[i].TimePeriod!=BenefitTimePeriod.CalendarYear && listBenefits[i].TimePeriod!=BenefitTimePeriod.ServiceYear) {
 					continue;
 				}
-				if(listBenefits[i].CoverageLevel != benefitCoverageLevel) {
+				if((listBenefits[i].CoverageLevel==BenefitCoverageLevel.Family) != (benefitCoverageLevel==BenefitCoverageLevel.Family)) {//None is the person's too, as in the estimate
 					continue;
 				}
 				if(listBenefits[i].CodeNum != 0) {
