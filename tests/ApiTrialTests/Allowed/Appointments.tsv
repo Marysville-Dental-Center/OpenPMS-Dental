@@ -3,6 +3,7 @@ A laboratory is deleted	Deleted	labturnaround			LaboratoryNum=#, Description=Cro
 A new appointment is given up	Signal	signalod		FKeyType=Undefined, IType=111		APPT 36
 The schedule of a provider's day is cleared	Added	securitylog			PermType=12, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Schedule cleared for *	APPT 7
 The schedule of a day is pasted on the day after	Added	securitylog		PermType=12, UserNum=#, LogDateTime=#-#-# #:#:#, CompName=*		APPT 40
+The schedule of a day is pasted on a holiday of the practice	Added	securitylog		PermType=12, UserNum=#, LogDateTime=#-#-# #:#:#, CompName=*		APPT 40
 A planned appointment is made	Value	histappointment	DateTimeArrived	0001-01-01 00:00:00	#-#-# 00:00:00	APPT 41
 A planned appointment is made	Value	histappointment	DateTimeSeated	0001-01-01 00:00:00	#-#-# 00:00:00	APPT 41
 A planned appointment is made	Value	histappointment	DateTimeDismissed	0001-01-01 00:00:00	#-#-# 00:00:00	APPT 41
