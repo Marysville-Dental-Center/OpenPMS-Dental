@@ -389,6 +389,7 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - **A/R Manager:** when several of the accounts sent to collection have outstanding claims, and you choose to restrict them from scheduling, all of them are restricted. Before, it was only the first.
 - **Billing List by billing type:** statements of patients with the same name stand in the order in which they were made, not by what is due on payment plans.
 - **Automatic ortho claims:** the list takes the provider and the clinic of the first completed banding, as it does the date. With a second banding by another provider or in another clinic, the claim could be made for the wrong one. Rows of the Ortho Chart with the same date and time keep their order.
+- **Reports are as long on every computer:** on a screen scaled to 125% or 150% the rows were too high, and a report had more pages, on the screen and on paper. The last line of a cell with several lines is no longer cut.
 - **Popups:** a popup that is on pops up. Its window showed it as on, but it never did.
 - **Audit Trail:** lines written in the same second stand in the order in which they were written, also behind the audit buttons. Before, the last one mostly stood first.
 - **Task Search:** tasks made in the same second always stand in one order, the newest number first.

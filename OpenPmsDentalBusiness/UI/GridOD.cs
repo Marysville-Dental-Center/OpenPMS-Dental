@@ -4370,7 +4370,9 @@ using OpenPmsDental.UI;
 
 		///<summary>The pdfSharp version of drawstring.  g is used for measurement.  scaleToPix scales xObjects to pixels.</summary>
 		private static void DrawStringX(XGraphics xg,string str,XFont xfont,XBrush xbrush,XRect xbounds,XStringAlignment sa) {
-			Graphics g=Graphics.FromImage(new Bitmap(100,100));//only used for measurements.
+			using Bitmap bitmap=new Bitmap(100,100);//only used for measurements.
+			bitmap.SetResolution(96,96);//whatever the scaling of this computer's screen, as GraphicsHelper.DrawStringX
+			Graphics g=Graphics.FromImage(bitmap);
 			int topPad=0;// 2;
 			int rightPad=5;//helps get measurements better.
 			double scaleToPix=1d/ToPoints(1);
@@ -4388,6 +4390,7 @@ using OpenPmsDental.UI;
 			}
 			//pixels: (except Size is em-size)
 			Font font=new Font(xfont.FontFamily.Name,(float)xfont.Size,fontstyle);
+			int heightFont=(int)Math.Ceiling(font.GetHeight(96));//Font.Height is that of the screen
 			bool hasNonAscii=str.Any(x => x > 127);
 			if(hasNonAscii) {
 				XPdfFontOptions options=new XPdfFontOptions(PdfFontEncoding.Unicode,PdfFontEmbedding.TryComputeSubset);
@@ -4397,10 +4400,10 @@ using OpenPmsDental.UI;
 				xfont=new XFont(xfont.FontFamily.Name,xfont.Size,xfont.Style);
 			}
 			//pixels:
-			SizeF fit=new SizeF((float)(bounds.Width-rightPad),(float)(font.Height));
+			SizeF fit=new SizeF((float)(bounds.Width-rightPad),(float)heightFont);
 			StringFormat format=StringFormat.GenericTypographic;
 			//pixels:
-			float pixelsPerLine=(float)font.Height-0.5f;//LineSpacingForFont(font.Name) * (float)font.Height;
+			float pixelsPerLine=heightFont-0.5f;//LineSpacingForFont(font.Name) * heightFont;
 			float lineIdx=0;
 			int chars;
 			int lines;

@@ -233,7 +233,6 @@ namespace OpenPmsDental.ReportingComplex {
 		///<summary>Adds a datafield column with the specified type, width and font.  If the column is type Double, then the alignment is set right and a total field is added. Also, default formatstrings are set for dates and doubles.  Does not add lines or shading.</summary>
 		public void AddColumn(string dataField,int width,FieldValueType fieldValueType=FieldValueType.String,Font font=null,string formatString="") {
 			ODEvent.Fire(ODEventType.ReportComplex,Lan.g("ReportComplex","Adding Column To Table..."));
-			Graphics grfx=Graphics.FromImage(new Bitmap(1,1));
 			_arrDataFields.Add(dataField);
 			if(font==null){ 
 				font=new Font("Tahoma",9);
@@ -257,9 +256,12 @@ namespace OpenPmsDental.ReportingComplex {
 			}
 			_queryWidth+=width;
 			//add textobject for column header
-			Size sizeHeader=new Size((int)grfx.MeasureString(dataField,fontHeader,(int)(width/grfx.DpiX*100+2)).Width,(int)grfx.MeasureString(dataField,fontHeader,(int)(width/grfx.DpiY*100+2)).Height);
-			Size sizeDetail=new Size((int)grfx.MeasureString(dataField,font,(int)(width/grfx.DpiX*100+2)).Width,(int)grfx.MeasureString(dataField,font,(int)(width/grfx.DpiY*100+2)).Height);
-			Size sizeFooter=new Size((int)grfx.MeasureString(dataField,fontFooter,(int)(width/grfx.DpiX*100+2)).Width,(int)grfx.MeasureString(dataField,fontFooter,(int)(width/grfx.DpiY*100+2)).Height);
+			int heightHeader,heightDetail,heightFooter;//as wide as the column
+			using(ReportMeasure reportMeasure=new ReportMeasure()) {
+				heightHeader=(int)Math.Ceiling(reportMeasure.GetHeight(dataField,fontHeader,width));
+				heightDetail=(int)Math.Ceiling(reportMeasure.GetHeight(dataField,font,width));
+				heightFooter=(int)Math.Ceiling(reportMeasure.GetHeight(dataField,fontFooter,width));
+			}
 			int xPos=0;
 			//find next available xPos
 			foreach(ReportObject reportObject in _reportObjects) {
@@ -271,22 +273,21 @@ namespace OpenPmsDental.ReportingComplex {
 				}
 			}
 			_reportObjects.Add(new ReportObject(dataField+"Header",AreaSectionType.GroupHeader
-				,new Point(xPos,0),new Size(width,sizeHeader.Height),dataField,fontHeader,textAlign));
+				,new Point(xPos,0),new Size(width,heightHeader),dataField,fontHeader,textAlign));
 			//add fieldObject for rows in details section
 			_reportObjects.Add(new ReportObject(dataField+"Detail",AreaSectionType.Detail
-				,new Point(xPos,0),new Size(width,sizeDetail.Height)
+				,new Point(xPos,0),new Size(width,heightDetail)
 				,dataField,fieldValueType
 				,font,textAlign,formatString));
 			//add fieldObject for total in GroupFooter
 			if(fieldValueType==FieldValueType.Number) {
 				//use same size as already set for otherFieldObjects above
 				_reportObjects.Add(new ReportObject(dataField+"Footer",AreaSectionType.GroupFooter
-					,new Point(xPos,0),new Size(width,sizeFooter.Height)
+					,new Point(xPos,0),new Size(width,heightFooter)
 					,SummaryOperation.Sum,dataField
 					,fontFooter,textAlign,formatString));
 			}
 			_exportTable.Columns.Add(dataField);
-			grfx.Dispose();
 			return;
 		}
 
@@ -393,7 +394,8 @@ namespace OpenPmsDental.ReportingComplex {
 			ReportObject summaryField=GetObjectByName(dataFieldName+"Footer");
 			Size size;
 			if(hasWordWrap) {
-				size=new Size(summaryField.Size.Width,(int)(grfx.MeasureString(summaryText,font,summaryField.Size.Width).Height/grfx.DpiY*100+2));
+				using ReportMeasure reportMeasure=new ReportMeasure();
+				size=new Size(summaryField.Size.Width,(int)(reportMeasure.GetHeight(summaryText,font,summaryField.Size.Width)+2));
 			}
 			else {
 				size=new Size((int)(grfx.MeasureString(summaryText,font).Width/grfx.DpiX*100+2),(int)(grfx.MeasureString(summaryText,font).Height/grfx.DpiY*100+2));
@@ -447,7 +449,7 @@ namespace OpenPmsDental.ReportingComplex {
 
     public void CalculateRowHeights(bool isWrapping) {
 			ODEvent.Fire(ODEventType.ReportComplex,Lan.g("ReportComplex","Creating Query In Report..."));
-      Graphics g=Graphics.FromImage(new Bitmap(1,1));
+      using ReportMeasure reportMeasure=new ReportMeasure();
       _rowHeightValues=new List<int>();
       for(int i=0;i<_reportTable.Rows.Count;i++) {
 				string rawText;
@@ -466,15 +468,8 @@ namespace OpenPmsDental.ReportingComplex {
 						List<string> listString=GetDisplayString(rawText,prevDisplayText,reportObject,i);
 						displayText=listString[0];
 						prevDisplayText=listString[1];
-            int curCellHeight=0;
-            if(isWrapping) {
-              curCellHeight=(int)((g.MeasureString(displayText,reportObject.Font,(int)(reportObject.Size.Width),
-							  ReportObject.GetStringFormatAlignment(reportObject.ContentAlignment))).Height*(100f/96f));//due to pixel factor
-            }
-            else {
-              curCellHeight=(int)((g.MeasureString(displayText,reportObject.Font,0,
-							  ReportObject.GetStringFormatAlignment(reportObject.ContentAlignment))).Height*(100f/96f));//due to pixel factor
-            }
+						using StringFormat stringFormat=ReportObject.GetStringFormatAlignment(reportObject.ContentAlignment);
+						int curCellHeight=(int)reportMeasure.GetHeight(displayText,reportObject.Font,isWrapping ? reportObject.Size.Width : 0,stringFormat);
 						if(curCellHeight>rowHeight) {
 							rowHeight=curCellHeight;
 						}
@@ -482,7 +477,6 @@ namespace OpenPmsDental.ReportingComplex {
 				}
 				_rowHeightValues.Add(rowHeight);
 			}
-      g.Dispose();
     }
 
 		public QueryObject DeepCopyQueryObject() {

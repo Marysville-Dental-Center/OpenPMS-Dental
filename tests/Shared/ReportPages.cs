@@ -60,6 +60,7 @@ namespace OpenPmsTestsShared {
 					throw new InvalidOperationException("The report has no last page.");
 				}
 				using Bitmap bitmap=new Bitmap(size.Width,size.Height,PixelFormat.Format24bppRgb);
+				bitmap.SetResolution(100,100);//a page as a printer has it, whatever the scaling of this computer's screen
 				using(Graphics graphics=Graphics.FromImage(bitmap)) {
 					graphics.Clear(Color.White);
 					PrintPageEventArgs printPageEventArgs=new PrintPageEventArgs(graphics,new Rectangle(Point.Empty,size),new Rectangle(Point.Empty,size),new PageSettings(new PrinterSettings()));
