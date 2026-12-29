@@ -41,7 +41,7 @@ namespace ODOPTSTests {
 
 		[TestCleanup]
 		public void TestCleanup() {
-			ApiRouting.FuncIsRoutedOverride=null;
+			ApiRouting.FuncIsRoutedOverride=x => false;//as ScratchDb sets it for every class of this project
 			PreferenceSave.FuncAnswerOverride=null;
 			PreferenceSave.ActionReadAgainOverride=null;
 			PrefsL.ActionShowOverride=null;
