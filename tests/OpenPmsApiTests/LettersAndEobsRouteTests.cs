@@ -120,7 +120,9 @@ namespace OpenPmsApi.Tests {
 		private void EditLetter(Action<B.ChartLetterEditSession> action) {
 			string workingRoot=Path.Combine(Path.GetTempPath(),"opms-letters-"+Guid.NewGuid().ToString("N"));
 			B.Document document=DocumentOf(71);
-			document.RawBase64=Convert.ToBase64String(_arrayFile);//the images are in the database here
+			document.RawBase64=Convert.ToBase64String(_arrayFile);
+			B.Pref prefUsedBefore=B.Prefs.GetOne(B.PrefName.AtoZfolderUsed);//the preferences of an earlier test stay, and it may have had its images in folders
+			B.Prefs.UpdateValueForKey(new B.Pref { PrefName=nameof(B.PrefName.AtoZfolderUsed),ValueString=B.POut.Int((int)B.DataStorageType.InDatabase) });
 			long docNum=71;
 			_kit.Api.Serve(ApiOperations.SaveChartLetterVersion,call => Letter(++docNum));
 			try {
@@ -128,6 +130,7 @@ namespace OpenPmsApi.Tests {
 				action(chartLetterEditSession);
 			}
 			finally {
+				B.Prefs.UpdateValueForKey(prefUsedBefore);
 				if(Directory.Exists(workingRoot)) {//not when the letter could not be opened: that is the error to see
 					Directory.Delete(workingRoot,recursive:true);
 				}
