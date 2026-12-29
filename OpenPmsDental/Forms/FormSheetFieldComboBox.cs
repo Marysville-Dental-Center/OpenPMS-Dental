@@ -75,7 +75,7 @@ namespace OpenPmsDental {
 					listComboType.ClearSelected();
 					return;
 				}
-				else if(Snomeds.GetCodeCount()==0) {
+				else if(!Snomeds.HasCodes()) {
 					MsgBox.Show(Lan.g(this,$"SNOMEDCT codes must be downloaded to use {listComboType.SelectedItem.ToString()}. SNOMEDCT codes can be imported from the Code Systems Importer window"));
 					listComboType.ClearSelected();
 					return;

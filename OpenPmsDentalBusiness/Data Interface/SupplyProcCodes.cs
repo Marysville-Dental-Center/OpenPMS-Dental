@@ -6,6 +6,7 @@ using System.Linq;
 using System.Reflection;
 using CodeBase;
 using OpenPmsDentalBusiness.Api.SuppliesArea;
+using OpenPmsDentalBusiness.Api.Rows;
 
 namespace OpenPmsDentalBusiness {
 	///<summary>Default materials of procedure codes (supplyproccode). Not cached: the table is small and read when a procedure is completed.</summary>
@@ -14,6 +15,9 @@ namespace OpenPmsDentalBusiness {
 		public static List<SupplyProcCode> GetAll() {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<SupplyProcCode>>(MethodBase.GetCurrentMethod());
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Supplies)) {//READS-SETUP
+				return InOrder(ApiRows.List<SupplyProcCode>());
 			}
 			return Crud.SupplyProcCodeCrud.SelectMany("SELECT * FROM supplyproccode ORDER BY CodeNum,ItemOrder,SupplyProcCodeNum");
 		}
@@ -26,14 +30,24 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<SupplyProcCode>>(MethodBase.GetCurrentMethod(),listCodeNums);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Supplies)) {//READS-SETUP
+				return InOrder(ApiRows.List(new SupplyProcCodeFilter { CodeNums=listCodeNums.Where(x => x>0).ToList() }));
+			}
 			return Crud.SupplyProcCodeCrud.SelectMany("SELECT * FROM supplyproccode WHERE CodeNum IN("
 				+string.Join(",",listCodeNums.Select(x => POut.Long(x)))+") ORDER BY CodeNum,ItemOrder,SupplyProcCodeNum");
+		}
+
+		private static List<SupplyProcCode> InOrder(List<SupplyProcCode> listSupplyProcCodes) {
+			return listSupplyProcCodes.OrderBy(x => x.CodeNum).ThenBy(x => x.ItemOrder).ThenBy(x => x.SupplyProcCodeNum).ToList();
 		}
 
 		///<summary>True when the code has at least one default material.</summary>
 		public static bool HasMaterials(long codeNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),codeNum);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Supplies)) {//READS-SETUP
+				return ApiRows.Any(new SupplyProcCodeFilter { CodeNum=codeNum });
 			}
 			return PIn.Long(Db.GetCount("SELECT COUNT(*) FROM supplyproccode WHERE CodeNum="+POut.Long(codeNum)))>0;
 		}

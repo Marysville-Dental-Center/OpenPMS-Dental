@@ -4,6 +4,8 @@ using System.Data;
 using System.Reflection;
 using System.Text;
 using System.Linq;
+using OpenPmsDentalBusiness.Api.Rows;
+using OpenPmsDentalBusiness.Api.SetupLists;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -142,6 +144,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<Icd10>(MethodBase.GetCurrentMethod(),Icd10Code);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-SETUP
+				return CodeSystemReads.GetByCode<Icd10>(Icd10Code,x => new Icd10Filter { Icd10Code=x });
+			}
 			string command="SELECT * FROM icd10 WHERE Icd10Code='"+POut.String(Icd10Code)+"'";
 			return Crud.Icd10Crud.SelectOne(command);
 		}
@@ -154,6 +159,9 @@ namespace OpenPmsDentalBusiness{
 			if(listIcd10Codes==null || listIcd10Codes.Count==0) {
 				return new List<Icd10>();
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-SETUP
+				return CodeSystemReads.GetByCodes<Icd10>(listIcd10Codes,x => new Icd10Filter { Icd10Codes=x }).OrderBy(x => x.Icd10Code,DatabaseText.Comparer).ToList();
+			}
 			string command="SELECT * FROM icd10 WHERE Icd10Code IN('"+string.Join("','",listIcd10Codes)+"')";
 			return Crud.Icd10Crud.SelectMany(command);
 		}
@@ -162,6 +170,9 @@ namespace OpenPmsDentalBusiness{
 		public static bool CodeExists(string Icd10Code) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),Icd10Code);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-SETUP
+				return GetByCode(Icd10Code)!=null;
 			}
 			string command="SELECT COUNT(*) FROM icd10 WHERE Icd10Code='"+POut.String(Icd10Code)+"'";
 			string count=Db.GetCount(command);
@@ -174,6 +185,9 @@ namespace OpenPmsDentalBusiness{
 		public static List<Icd10> GetBySearchText(string searchText) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Icd10>>(MethodBase.GetCurrentMethod(),searchText);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-SETUP
+				return CodeSystemReads.SearchWords<Icd10>(searchText,x => x.Icd10Code,x => x.Description,x => x.Icd10Num);
 			}
 			List<string> listSearchTokens=searchText.Split(' ').ToList();
 			string command=@"SELECT * FROM icd10 ";

@@ -42,7 +42,7 @@ namespace OpenPmsDentalBusiness{
 				return Meth.GetObject<List<Laboratory>>(MethodBase.GetCurrentMethod(),listLaboratoryNums);
 			}
 			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Appointments)) {//READS-SETUP
-				return ApiRows.GetMany<Laboratory>(listLaboratoryNums).OrderBy(x => x.Description,DatabaseText.Comparer).ToList();
+				return ApiRows.List<Laboratory>().Where(x => listLaboratoryNums.Contains(x.LaboratoryNum)).OrderBy(x => x.Description,DatabaseText.Comparer).ToList();
 			}
 			string command="SELECT * FROM laboratory "
 				+"WHERE LaboratoryNum IN("+string.Join(",",listLaboratoryNums.Select(x => POut.Long(x)).ToArray())+") "

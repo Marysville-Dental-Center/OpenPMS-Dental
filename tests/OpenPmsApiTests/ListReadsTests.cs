@@ -32,7 +32,7 @@ namespace OpenPmsApi.Tests {
 			}
 			ScratchDb.Create(_dbName);
 			foreach(string command in new[] {
-				"DELETE FROM procedurecode WHERE CodeNum IN (901,902)",
+				"DELETE FROM procedurecode WHERE CodeNum IN (901,902)","DELETE FROM icd9 WHERE ICD9Num BETWEEN 901 AND 903",
 				"INSERT INTO alertcategorylink (AlertCategoryNum,AlertType) VALUES (901,5),(902,1),(901,2)",
 				"INSERT INTO automationcondition (AutomationNum,CompareString) VALUES (901,'b'),(902,'c'),(901,'a')",
 				"INSERT INTO codegroup (GroupName,ItemOrder) VALUES ('Sample last',90),('Sample first',80)",
@@ -113,7 +113,8 @@ namespace OpenPmsApi.Tests {
 			("alert types of a category","SELECT AlertType+0 FROM alertcategorylink WHERE AlertCategoryNum=901",() => Join(AlertCategoryLinks.GetForCategory(901).Select(x => (int)x.AlertType))),
 			("conditions of an automation","SELECT CompareString FROM automationcondition WHERE AutomationNum=901",() => Join(AutomationConditions.GetListByAutomationNum(901).Select(x => x.CompareString))),
 			("code groups","SELECT CodeGroupNum FROM codegroup",() => Join(CodeGroups.GetManyFromDb().Select(x => x.CodeGroupNum))),
-			("a category of definitions","SELECT DefNum FROM definition WHERE Category='18' ORDER BY ItemOrder",() => Join(Defs.GetCatList(18).Select(x => x.DefNum))),
+			("a category of definitions","SELECT DefNum FROM definition WHERE Category='18' ORDER BY DefNum",() => Join(Defs.GetCatList(18).Select(x => x.DefNum).OrderBy(x => x))),
+			("its order: several have the same place","SELECT ItemOrder FROM definition WHERE Category='18' ORDER BY ItemOrder",() => Join(Defs.GetCatList(18).Select(x => x.ItemOrder))),
 			("problems","SELECT DiseaseDefNum FROM diseasedef WHERE DiseaseDefNum='903' OR DiseaseDefNum='901'",() => Join(DiseaseDefs.GetMultDiseaseDefs(new List<long> { 903,901,777 }).Select(x => x.DiseaseDefNum))),
 			("a drug manufacturer","SELECT ManufacturerCode FROM drugmanufacturer WHERE DrugManufacturerNum=901",() => DrugManufacturers.GetOne(901).ManufacturerCode),
 			("no drug manufacturer","SELECT ManufacturerCode FROM drugmanufacturer WHERE DrugManufacturerNum=999",() => DrugManufacturers.GetOne(999)?.ManufacturerCode??""),
@@ -148,8 +149,8 @@ namespace OpenPmsApi.Tests {
 			("users of a provider who is gone","SELECT userod.UserNum FROM userod,provider WHERE userod.ProvNum=provider.ProvNum AND provider.provNum=990",() => Join(Providers.GetAttachedUsers(990).Select(x => x.UserNum))),
 			("providers with a claim form","SELECT Abbr FROM provider WHERE ClaimFormNum=901 ORDER BY ProvNum",() => Join(ClaimFormDefaults.GetProviderAbbrsUsing(901))),
 			("clinics","SELECT ClinicNum FROM clinic",() => Join(Clinics.GetAllNow().Select(x => x.ClinicNum))),
-			("ICD-9 by a text","SELECT ICD9Num FROM icd9 WHERE ICD9Code LIKE '%elan%' OR Description LIKE '%elan%'",() => Join(ICD9s.GetByCodeOrDescription("elan").Select(x => x.ICD9Num))),
-			("ICD-9 by a part of the code","SELECT ICD9Num FROM icd9 WHERE ICD9Code LIKE '%99.0%' OR Description LIKE '%99.0%'",() => Join(ICD9s.GetByCodeOrDescription("99.0").Select(x => x.ICD9Num))),
+			("ICD-9 by a text","SELECT ICD9Num FROM icd9 WHERE ICD9Code LIKE '%elan%' OR Description LIKE '%elan%' ORDER BY ICD9Num",() => Join(ICD9s.GetByCodeOrDescription("elan").Select(x => x.ICD9Num).OrderBy(x => x))),
+			("ICD-9 by a part of the code","SELECT ICD9Num FROM icd9 WHERE ICD9Code LIKE '%99.0%' OR Description LIKE '%99.0%' ORDER BY ICD9Num",() => Join(ICD9s.GetByCodeOrDescription("99.0").Select(x => x.ICD9Num).OrderBy(x => x))),
 			("procedure codes","SELECT CodeNum FROM procedurecode ORDER BY ProcCode,CodeNum",() => Join(ProcedureCodes.GetAllCodes().Select(x => x.CodeNum))),
 			("a procedure code","SELECT ProcCode FROM procedurecode WHERE CodeNum=901",() => ProcedureCodes.GetProcCodeFromDb(901).ProcCode),
 			("custom HL7 definitions","SELECT HL7DefNum FROM hl7def WHERE IsInternal=0",() => Join(HL7Defs.GetShallowFromDb().Select(x => x.HL7DefNum))),
@@ -159,7 +160,7 @@ namespace OpenPmsApi.Tests {
 		///<summary>What was a condition or a count.</summary>
 		private static string AskAllYesNo() {
 			return Join(new[] { ApptFieldDefs.HasDuplicateFieldNames(),Providers.IsAttachedToUser(901),!Providers.IsAttachedToUser(902),Providers.IsSpecialtyInUse(888001),!Providers.IsSpecialtyInUse(888002),
-				Referrals.IsSpecialtyInUse(888002),!Referrals.IsSpecialtyInUse(888001),ICD9s.CodeExists("999.01"),!ICD9s.CodeExists("999"),HL7Defs.IsExistingHL7Enabled(901,isMedLabHL7:true),
+				Referrals.IsSpecialtyInUse(888002),!Referrals.IsSpecialtyInUse(888001),ICD9s.CodeExists("999.01"),!ICD9s.CodeExists("99.01"),HL7Defs.IsExistingHL7Enabled(901,isMedLabHL7:true),
 				!HL7Defs.IsExistingHL7Enabled(902,isMedLabHL7:true),!HL7Defs.IsExistingHL7Enabled(901,isMedLabHL7:false),HL7Defs.GetInternalFromDb(HL7InternalType.MedLabv2_3).HL7DefNum==903,
 				Providers.GetDuplicateAbbrs()=="SAM",//capitals count here, and a deleted provider does not
 				Join(Userods.GetUsersOnlyThisClinic(801).Select(x => x.UserNum))=="901,902" });

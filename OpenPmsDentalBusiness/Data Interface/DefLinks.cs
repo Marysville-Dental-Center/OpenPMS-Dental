@@ -5,6 +5,7 @@ using System.Data;
 using System.Linq;
 using System.Reflection;
 using System.Text;
+using OpenPmsDentalBusiness.Api.Rows;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -15,14 +16,38 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<DefLink>>(MethodBase.GetCurrentMethod(),defLinkType);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.SetupLists)) {//READS-SETUP
+				return GetListByFKeys(GetFKeys(defLinkType),defLinkType);
+			}
 			string command="SELECT * FROM deflink WHERE LinkType="+POut.Int((int)defLinkType);
 			return Crud.DefLinkCrud.SelectMany(command);
+		}
+
+		///<summary>READS-SETUP: whatever a link of the type can lead to, from the lists in memory: a list of links is asked for by its keys, since the table has the specialty of every patient's clone as well.</summary>
+		private static List<long> GetFKeys(DefLinkType defLinkType) {
+			switch(defLinkType) {
+				case DefLinkType.ClinicSpecialty:
+					return Clinics.GetDeepCopy().ConvertAll(x => x.ClinicNum);
+				case DefLinkType.AppointmentType:
+					return AppointmentTypes.GetDeepCopy().ConvertAll(x => x.AppointmentTypeNum);
+				case DefLinkType.Operatory:
+					return Operatories.GetDeepCopy().ConvertAll(x => x.OperatoryNum);
+				case DefLinkType.BlockoutType:
+					return Defs.GetDefsForCategory(DefCat.BlockoutTypes).ConvertAll(x => x.DefNum);
+				case DefLinkType.RecallType:
+					return RecallTypes.GetDeepCopy().ConvertAll(x => x.RecallTypeNum);
+				default:
+					throw new ArgumentException("The links of this type are asked for by their keys.");
+			}
 		}
 
 		///<summary>Gets list of all DefLinks for the definition and defLinkType passed in.</summary>
 		public static List<DefLink> GetDefLinksByType(DefLinkType defLinkType,long defNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<DefLink>>(MethodBase.GetCurrentMethod(),defLinkType,defNum);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.SetupLists)) {//READS-SETUP
+				return ApiRows.List(new DefLinkFilter { DefNum=defNum }).Where(x => x.LinkType==defLinkType).ToList();
 			}
 			string command="SELECT * FROM deflink "
 				+"WHERE LinkType="+POut.Int((int)defLinkType)+" "
@@ -38,6 +63,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<DefLink>>(MethodBase.GetCurrentMethod(),defLinkType,listDefNums);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.SetupLists)) {//READS-SETUP
+				return GetDefLinksByType(defLinkType).Where(x => listDefNums.Contains(x.DefNum)).ToList();
+			}
 			string command="SELECT * FROM deflink "
 				+"WHERE LinkType="+POut.Int((int)defLinkType)+" "
 				+"AND DefNum IN("+string.Join(",",listDefNums.Select(x => POut.Long(x)))+")";
@@ -47,9 +75,7 @@ namespace OpenPmsDentalBusiness{
 		///<summary>Gets List of DefLinks from db of a clinics specialties using clinicNum</summary>
 		public static List<DefLink> GetDefLinksForClinicSpecialties(long clinicNum) {
 			Meth.NoCheckMiddleTierRole();
-			List<DefLink> listDefLinksAll=DefLinks.GetDefLinksByType(DefLinkType.ClinicSpecialty);//db call
-			List<DefLink> listDefLinks=listDefLinksAll.FindAll(x=>x.FKey==clinicNum);
-			return listDefLinks;
+			return GetListByFKey(clinicNum,DefLinkType.ClinicSpecialty);
 		}
 
 		///<summary>Gets list of all operatory specific DefLinks associated to any definitions for the category provided.
@@ -76,6 +102,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<DefLink>>(MethodBase.GetCurrentMethod(),listPatNums);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.SetupLists)) {//READS-SETUP
+				return GetListByFKeys(listPatNums,DefLinkType.Patient);
+			}
 			string command="SELECT * FROM deflink WHERE LinkType="+POut.Int((int)DefLinkType.Patient)+" AND FKey IN ("+String.Join<long>(",",listPatNums)+") ";
 			List<DefLink> listDefLinks=Crud.DefLinkCrud.SelectMany(command);
 			return listDefLinks;
@@ -101,6 +130,9 @@ namespace OpenPmsDentalBusiness{
 			if(listFKeys.Count==0) {
 				return new List<DefLink>();
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.SetupLists)) {//READS-SETUP
+				return ApiRows.List(new DefLinkFilter { FKeys=listFKeys }).Where(x => x.LinkType==defLinkType).ToList();
+			}
 			string command="SELECT * FROM deflink WHERE FKey IN("+string.Join(",",listFKeys.Select(x => POut.Long(x)))+")"
 				+" AND LinkType ="+POut.Int((int)defLinkType);
 			return Crud.DefLinkCrud.SelectMany(command);
@@ -110,6 +142,9 @@ namespace OpenPmsDentalBusiness{
 		public static DefLink GetOne(long defLinkNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<DefLink>(MethodBase.GetCurrentMethod(),defLinkNum);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.SetupLists)) {//READS-SETUP
+				return ApiRows.Get<DefLink>(defLinkNum);
 			}
 			return Crud.DefLinkCrud.SelectOne(defLinkNum);
 		}

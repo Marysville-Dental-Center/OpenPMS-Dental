@@ -5,6 +5,8 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Text;
+using OpenPmsDentalBusiness.Api.Rows;
+using OpenPmsDentalBusiness.Api.SetupLists;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -91,6 +93,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<RxNorm>(MethodBase.GetCurrentMethod(),rxCui);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-SETUP
+				return GetOfCode(rxCui,isMultum:false);
+			}
 			string command="SELECT * FROM rxnorm WHERE RxCui='"+POut.String(rxCui)+"' AND MmslCode=''";
 			return Crud.RxNormCrud.SelectOne(command);
 		}
@@ -99,6 +104,10 @@ namespace OpenPmsDentalBusiness{
 		public static List<RxNorm> GetListByCodeOrDesc(string codeOrDesc,bool isExact,bool ignoreNumbers) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT){
 				return Meth.GetObject<List<RxNorm>>(MethodBase.GetCurrentMethod(),codeOrDesc,isExact,ignoreNumbers);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-SETUP
+				return GetListThroughApi(codeOrDesc,isExact).Where(x => x.MmslCode=="" && !(ignoreNumbers && x.Description.Any(y => y>='0' && y<='9')))
+					.OrderBy(x => x.Description,DatabaseText.Comparer).ThenBy(x => x.RxNormNum).ToList();
 			}
 			string command="SELECT * FROM rxnorm WHERE MmslCode='' ";
 			if(isExact) {
@@ -122,10 +131,27 @@ namespace OpenPmsDentalBusiness{
 			return Crud.RxNormCrud.SelectMany(command);
 		}
 
+		private static List<RxNorm> GetListThroughApi(string codeOrDesc,bool isExact) {
+			if(isExact) {
+				return codeOrDesc.Trim()=="" ? new List<RxNorm>()
+					: CodeSystemReads.Search<RxNorm>(codeOrDesc,x => DatabaseText.IsSame(x.RxCui,codeOrDesc) || DatabaseText.IsSame(x.Description,codeOrDesc));
+			}
+			string[] arrayWords=codeOrDesc.Split(new char[] { ' ','\t','\r','\n' },StringSplitOptions.RemoveEmptyEntries);
+			return CodeSystemReads.Search<RxNorm>(CodeSystemReads.GetLongest(arrayWords),x => DatabaseText.Contains(x.RxCui,codeOrDesc) || arrayWords.All(y => DatabaseText.Contains(x.Description,y)));
+		}
+
+		///<summary>A code has a row for the concept, and one for each code of Multum's.</summary>
+		private static RxNorm GetOfCode(string rxCui,bool isMultum) {
+			return CodeSystemReads.GetAllOfCode<RxNorm>(rxCui,x => new RxNormFilter { RxCui=x }).Find(x => (x.MmslCode!="")==isMultum);
+		}
+
 		///<summary>Used to return the multum code based on RxCui.  If blank, use the Description instead.</summary>
 		public static string GetMmslCodeByRxCui(string rxCui) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT){
 				return Meth.GetString(MethodBase.GetCurrentMethod(),rxCui);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-SETUP
+				return GetOfCode(rxCui,isMultum:true)?.MmslCode??"";
 			}
 			string command="SELECT MmslCode FROM rxnorm WHERE MmslCode!='' AND RxCui='"+rxCui+"'";
 			return Db.GetScalar(command);
@@ -135,6 +161,9 @@ namespace OpenPmsDentalBusiness{
 		public static string GetDescByRxCui(string rxCui) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT){
 				return Meth.GetString(MethodBase.GetCurrentMethod(),rxCui);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-SETUP
+				return GetOfCode(rxCui,isMultum:false)?.Description??"";
 			}
 			string command="SELECT Description FROM rxnorm WHERE MmslCode='' AND RxCui='"+rxCui+"'";
 			return Db.GetScalar(command);

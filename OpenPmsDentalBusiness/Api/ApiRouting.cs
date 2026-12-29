@@ -213,11 +213,11 @@ namespace OpenPmsDentalBusiness.Api {
 					break;
 				case ApiArea.Security://READS-SETUP, from countPatientsBy on
 					arrayOperationIds=new[] { "getAuditTrail","getRecordAuditTrail","countPatientsBy","countProviderUses","reassignPrimaryProviders","getProviderWhole","getClinicWhole",
-						"listProviderOpenClaims" };
+						"listProviderOpenClaims","getSshHostKey","listSshHostKeys","getProviderClinic","listProviderClinics" };
 					break;
 				case ApiArea.Patients://READS-S1 and S3; READS-RECALLS, part 7; READS-S1 and S3; from listRecordUses on READS-SETUP
 					arrayOperationIds=new[] { "searchPatients","showPatientField","getFamilyModule","listReceivableAccounts","listPatientsForStatus","listPatientsForMailing",
-						"listPatientsForExport","listRecordUses","listPatFields","getReferralWhole","listCommlogs" };
+						"listPatientsForExport","listRecordUses","listPatFields","getReferralWhole","listCommlogs","listReferralClinicLinks" };
 					break;
 				case ApiArea.Reports://RD-8
 					arrayOperationIds=new[] { "runReport","getReportRun","listReportRunRows","cancelReportRun" };
@@ -228,7 +228,7 @@ namespace OpenPmsDentalBusiness.Api {
 				case ApiArea.InsuranceSetup://READS-INS; READS-SETUP
 					arrayOperationIds=new[] { "getInsPlansToChoose","getInsPlanEdit","listInsPlanSubscribers","getInsPlanBenefitNotes","getInsSubUse","getDiscountPlan","listDiscountPlans",
 						"listFeeSchedGroups","getFeeSchedNote","listFeeSchedNotes","listDiscountPlanPatients","listRecordUses","listCarriersShown","listInsPlansShown",
-						"countUnusedInsPlans","getProcedureCodeWhole","listFees" };
+						"countUnusedInsPlans","getProcedureCodeWhole","listFees","listInsBlueBookRules" };
 					break;
 				case ApiArea.Claims://READS-INSPAY
 					arrayOperationIds=new[] { "getClaimPaymentEdit","listInsurancePayments","listOutstandingClaims" };
@@ -240,14 +240,15 @@ namespace OpenPmsDentalBusiness.Api {
 					arrayOperationIds=new[] { "getAllergyDef","listAllergyDefs","listCDSPermissions","listDiseases","listEduResources","listEhrProvKeys","listEhrTriggers",
 						"getEvaluationCriterionDef","listEvaluationCriterionDefs","getEvaluationDef","listEvaluationDefs","getGradingScale","listGradingScales",
 						"getGradingScaleItem","listGradingScaleItems","getHieClinic","listHieClinics","listOIDInternals","listReminderRules","getReqNeeded","listReqNeededs",
-						"getReqStudent","listReqStudents","listRecordUses","listMedicationsInUse","countCodeSystemCodes" };
+						"getReqStudent","listReqStudents","listRecordUses","listMedicationsInUse","countCodeSystemCodes","listCodeSystems","listSnomeds","listLoincs",
+						"listRxNorms","listIcd10s","listCpts","listHcpcses","listMedicationPats" };
 					break;
 				case ApiArea.Appointments://READS-SETUP
 					arrayOperationIds=new[] { "listAppointments","getLaboratory","listLaboratories","listLabTurnarounds" };
 					break;
 				case ApiArea.SetupLists://READS-SETUP
 					arrayOperationIds=new[] { "listContacts","listCounties","listPharmClinics","listProcButtonQuicks","listQuestionDefs","listScheduledProcesses","getServerInfo",
-						"listStudentRequirements" };
+						"listStudentRequirements","getRxDef","listRxDefs","getDefLink","listDefLinks","getHL7Msg","listHL7Msgs" };
 					break;
 				case ApiArea.Maintenance://READS-SETUP
 					arrayOperationIds=new[] { "getMaintBoard" };
@@ -256,7 +257,7 @@ namespace OpenPmsDentalBusiness.Api {
 					arrayOperationIds=new[] { "listClockEvents" };
 					break;
 				case ApiArea.Supplies://READS-SETUP
-					arrayOperationIds=new[] { "getSupplier","listSuppliers" };
+					arrayOperationIds=new[] { "getSupplier","listSuppliers","listSupplies","listSupplyProcCodes" };
 					break;
 				default:
 					return Array.Empty<string>();

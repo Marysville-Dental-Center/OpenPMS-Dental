@@ -3,6 +3,8 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Data;
 using System.Reflection;
+using System.Linq;
+using OpenPmsDentalBusiness.Api.Rows;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -12,6 +14,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<RxDef[]>(MethodBase.GetCurrentMethod());
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.SetupLists)) {//READS-SETUP
+				return ApiRows.List<RxDef>().OrderBy(x => x.Drug,DatabaseText.Comparer).ThenBy(x => x.RxDefNum).ToArray();
+			}
 			string command="SELECT * FROM rxdef ORDER BY Drug";
 			return Crud.RxDefCrud.SelectMany(command).ToArray();
 		}
@@ -19,6 +24,9 @@ namespace OpenPmsDentalBusiness{
 		public static RxDef GetOne(long rxDefNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<RxDef>(MethodBase.GetCurrentMethod(),rxDefNum);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.SetupLists)) {//READS-SETUP
+				return ApiRows.Get<RxDef>(rxDefNum);
 			}
 			return Crud.RxDefCrud.SelectOne(rxDefNum);
 		}

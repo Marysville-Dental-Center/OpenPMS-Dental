@@ -4,6 +4,8 @@ using System.Data;
 using System.Linq;
 using System.Reflection;
 using System.Text;
+using OpenPmsDentalBusiness.Api.Rows;
+using OpenPmsDentalBusiness.Api.SetupLists;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -95,6 +97,10 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Snomed>>(MethodBase.GetCurrentMethod(),searchTxt);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-SETUP
+				return CodeSystemReads.Search<Snomed>(searchTxt,x => DatabaseText.Contains(x.SnomedCode,searchTxt) || DatabaseText.Contains(x.Description,searchTxt),rowsMax:10000)
+					.OrderBy(x => x.SnomedCode,DatabaseText.Comparer).Take(10000).ToList();
+			}
 			string command="SELECT * FROM snomed WHERE SnomedCode LIKE '%"+POut.String(searchTxt)+"%' "
 				+"OR Description LIKE '%"+POut.String(searchTxt)+"%' ORDER BY SnomedCode";
 			command=DbHelper.LimitOrderBy(command,10000);//Adds " LIMIT 10000" or similarly handles the MySQL or Oracle command.
@@ -105,6 +111,9 @@ namespace OpenPmsDentalBusiness{
 		public static List<Snomed> GetByCodes(string searchTxt) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Snomed>>(MethodBase.GetCurrentMethod(),searchTxt);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-SETUP
+				return CodeSystemReads.GetByCodes<Snomed>(searchTxt.Split(','),x => new SnomedFilter { SnomedCodes=x }).Take(10000).ToList();
 			}
 			List<string> listCodes=searchTxt.Split(',').ToList();
 			string command="SELECT * FROM snomed WHERE SnomedCode IN (";
@@ -131,6 +140,9 @@ namespace OpenPmsDentalBusiness{
 		public static bool CodeExists(string snomedCode) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),snomedCode);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-SETUP
+				return GetByCode(snomedCode)!=null;
 			}
 			string command="SELECT COUNT(*) FROM snomed WHERE SnomedCode = '"+POut.String(snomedCode)+"'";
 			string count=Db.GetCount(command);
@@ -196,6 +208,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),snomedCode);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-SETUP
+				return GetByCode(snomedCode) is Snomed snomed ? snomed.SnomedCode+"-"+snomed.Description : "";
+			}
 			string command="SELECT CONCAT(CONCAT(SnomedCode,'-'),Description) AS CodeAndDescription FROM snomed WHERE SnomedCode='"+POut.String(snomedCode)+"'";
 			return Db.GetScalar(command);
 		}
@@ -219,6 +234,9 @@ namespace OpenPmsDentalBusiness{
 			}
  			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<Snomed>(MethodBase.GetCurrentMethod(),snomedCode);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-SETUP
+				return CodeSystemReads.GetByCode<Snomed>(snomedCode,x => new SnomedFilter { SnomedCode=x });
 			}
 			string command="SELECT * FROM snomed WHERE SnomedCode='"+POut.String(snomedCode)+"'";
 			return Crud.SnomedCrud.SelectOne(command);
@@ -3582,6 +3600,12 @@ namespace OpenPmsDentalBusiness{
 				listCodes.Add(table.Rows[i].ItemArray[0].ToString());
 			}
 			return listCodes;
+		}
+
+		///<summary>READS-SETUP: whether SNOMED CT was imported. Through the API one row is asked for; it counts the whole table only for the window of the code systems.</summary>
+		public static bool HasCodes() {
+			Meth.NoCheckMiddleTierRole();
+			return Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical) ? ApiRows.Any(new SnomedFilter()) : GetCodeCount()>0;
 		}
 
 		public static long GetCodeCount() {

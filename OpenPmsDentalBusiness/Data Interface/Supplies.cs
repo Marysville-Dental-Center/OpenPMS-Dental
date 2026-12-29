@@ -7,6 +7,7 @@ using System.Linq;
 using System.Reflection;
 using CodeBase;
 using OpenPmsDentalBusiness.Api.SuppliesArea;
+using OpenPmsDentalBusiness.Api.Rows;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -53,6 +54,9 @@ namespace OpenPmsDentalBusiness{
 			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Supply>>(MethodBase.GetCurrentMethod(),listSupplyNums);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Supplies)) {//READS-SETUP
+				return ApiRows.GetMany<Supply>(listSupplyNums);
 			}
 			return Crud.SupplyCrud.SelectMany("SELECT * FROM supply WHERE SupplyNum IN("+string.Join(",",listSupplyNums.Select(x => POut.Long(x)))+")");
 		}

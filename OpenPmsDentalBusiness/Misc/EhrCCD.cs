@@ -2680,7 +2680,7 @@ Vital Signs
 				}
 				strErrors+="Missing provider "+provDefault.Abbr+" NPI.";
 			}
-			if(Snomeds.GetCodeCount()==0) {
+			if(!Snomeds.HasCodes()) {
 				//TODO: We need to replace this check with a more extensive check which validates the SNOMED codes that will actually go out on the CCD to ensure they are in our database.
 				//One way a SNOMED code could get into the patinet record without being in the snomed table, would be via an imported CCD. We might get around this issue by simply
 				//exporting the code without the description, because the descriptions are usually optional.

@@ -60,6 +60,9 @@ namespace OpenPmsApi.Tests {
 		public bool IsNewestFirst { get; set; }
 		///<summary>What every read answers in place of the rows, to see what the program makes of it.</summary>
 		public JsonObject? ReadAnswerOverride { get; set; }
+		///<summary>The tables whose lists have the filter Search.</summary>
+		private static readonly HashSet<Type> HashSetSearched=new HashSet<Type> { typeof(OpenPmsDentalBusiness.Snomed),typeof(OpenPmsDentalBusiness.Loinc),typeof(OpenPmsDentalBusiness.RxNorm),
+			typeof(OpenPmsDentalBusiness.Icd10),typeof(OpenPmsDentalBusiness.Cpt),typeof(OpenPmsDentalBusiness.Hcpcs) };
 		///<summary>Writes carried out, not counting replays and refusals.</summary>
 		public int CountWrites { get; private set; }
 
@@ -299,6 +302,10 @@ namespace OpenPmsApi.Tests {
 			Type typeFilter=typeof(ApiRows).Assembly.GetType("OpenPmsDentalBusiness.Api.Rows."+apiRowTable.TypeRow.Name+"Filter",throwOnError:true)!;
 			IEnumerable<JsonObject> enumerableRows=IsNewestFirst ? _dictRows[apiRowTable.Collection].Values.Reverse() : _dictRows[apiRowTable.Collection].Values;
 			foreach((string name,string value) in dictQuery.Select(x => (x.Key,x.Value))) {
+				if(name=="Search" && HashSetSearched.Contains(apiRowTable.TypeRow)) {//one of the texts has it
+					enumerableRows=enumerableRows.Where(x => apiRowTable.Columns.Any(y => x[y.Name]?.GetValueKind()==JsonValueKind.String && OpenPmsDentalBusiness.DatabaseText.Contains(x[y.Name]!.GetValue<string>(),value)));
+					continue;
+				}
 				if(typeFilter.GetProperty(name)==null && name!=apiRowTable.KeysFilter) {
 					throw new Refusal(400,"validation_failed","Unknown parameter.",name,"unknown_field");
 				}
@@ -320,6 +327,15 @@ namespace OpenPmsApi.Tests {
 						throw new Refusal(501,"not_implemented","The stand-in does not know this filter.",name);
 					}
 					enumerableRows=enumerableRows.Where(x => arrayColumns.Any(y => hashSetValues.Contains(x[y]?.ToJsonString()??"0")));
+					continue;
+				}
+				if(typeFilter.GetProperty(name)!.PropertyType==typeof(IReadOnlyCollection<string>)) {//SnomedCodes: SnomedCode is one of them
+					HashSet<string> hashSetTexts=value.Split(',').ToHashSet(StringComparer.OrdinalIgnoreCase);
+					enumerableRows=enumerableRows.Where(x => hashSetTexts.Contains(x[name.Substring(0,name.Length-1)]?.GetValue<string>()??""));
+					continue;
+				}
+				if(apiRowTable.TypeRow==typeof(OpenPmsDentalBusiness.HL7Msg) && (name=="DateStart" || name=="DateEnd")) {//by the day of DateTStamp
+					enumerableRows=enumerableRows.Where(x => string.CompareOrdinal(x["DateTStamp"]?.GetValue<string>().Substring(0,10)??"",value)*(name=="DateStart" ? 1 : -1)>=0);
 					continue;
 				}
 				ApiRowColumn apiRowColumn=apiRowTable.Columns.FirstOrDefault(x => x.Name==name)??throw new Refusal(501,"not_implemented","The stand-in does not know this filter.",name);

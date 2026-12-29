@@ -5,6 +5,8 @@ using System.Linq;
 using System.Reflection;
 using System.Text;
 using DataConnectionBase;
+using OpenPmsDentalBusiness.Api.Rows;
+using OpenPmsDentalBusiness.Api.SetupLists;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -119,6 +121,10 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Loinc>>(MethodBase.GetCurrentMethod(),searchText);
 			} 
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-SETUP
+				return CodeSystemReads.Search<Loinc>(searchText,x => DatabaseText.Contains(x.LoincCode,searchText) || DatabaseText.Contains(x.NameLongCommon,searchText))
+					.OrderBy(x => x.RankCommonTests==0).ThenBy(x => x.RankCommonTests).ThenBy(x => x.LoincNum).ToList();
+			}
 			string command;
 			if(DataConnection.DBtype==DatabaseType.MySql) {
 				command="SELECT * FROM loinc WHERE LoincCode LIKE '%"+POut.String(searchText)+"%' OR NameLongCommon LIKE '%"+POut.String(searchText)
@@ -144,6 +150,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<Loinc>(MethodBase.GetCurrentMethod(),loincCode);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-SETUP
+				return CodeSystemReads.GetByCode<Loinc>(loincCode,x => new LoincFilter { LoincCode=x });
+			}
 			string command="SELECT * FROM loinc WHERE LoincCode='"+POut.String(loincCode)+"'";
 			List<Loinc> listLoincs=Crud.LoincCrud.SelectMany(command);
 			if(listLoincs.Count>0) {
@@ -156,6 +165,9 @@ namespace OpenPmsDentalBusiness{
 		public static List<Loinc> GetForCodeList(string codeList) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Loinc>>(MethodBase.GetCurrentMethod(),codeList);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-SETUP
+				return CodeSystemReads.GetByCodes<Loinc>(codeList.Split(','),x => new LoincFilter { LoincCodes=x });
 			}
 			List<string> listCodes=codeList.Split(',').ToList();
 			string command="SELECT * FROM loinc WHERE LoincCode IN(";
@@ -202,6 +214,9 @@ namespace OpenPmsDentalBusiness{
 		public static bool CodeExists(string loincCode) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),loincCode);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-SETUP
+				return GetByCode(loincCode)!=null;
 			}
 			string command="SELECT COUNT(*) FROM loinc WHERE LoincCode='"+POut.String(loincCode)+"'";
 			string count=Db.GetCount(command);

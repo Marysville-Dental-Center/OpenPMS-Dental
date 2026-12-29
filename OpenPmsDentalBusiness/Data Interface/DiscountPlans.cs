@@ -49,7 +49,7 @@ namespace OpenPmsDentalBusiness{
 				return Meth.GetObject<List<DiscountPlan>>(MethodBase.GetCurrentMethod(),listDiscountPlanNums);
 			}
 			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.InsuranceSetup)) {//READS-SETUP
-				return ApiRows.GetMany<DiscountPlan>(listDiscountPlanNums);
+				return ApiRows.List<DiscountPlan>().Where(x => listDiscountPlanNums.Contains(x.DiscountPlanNum)).ToList();
 			}
 			string command="SELECT * "
 				+"FROM discountplan "

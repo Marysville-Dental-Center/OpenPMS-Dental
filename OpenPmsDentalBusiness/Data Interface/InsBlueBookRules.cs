@@ -5,6 +5,7 @@ using System.Data;
 using System.Reflection;
 using System.Text;
 using OpenPmsDentalBusiness.Api.InsuranceSetup;
+using OpenPmsDentalBusiness.Api.Rows;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -14,6 +15,9 @@ namespace OpenPmsDentalBusiness{
 		public static List<InsBlueBookRule> GetAll() {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<InsBlueBookRule>>(MethodBase.GetCurrentMethod());
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.InsuranceSetup)) {//READS-SETUP
+				return ApiRows.List<InsBlueBookRule>();
 			}
 			string command="SELECT insbluebookrule.* FROM insbluebookrule";
 			return Crud.InsBlueBookRuleCrud.SelectMany(command);

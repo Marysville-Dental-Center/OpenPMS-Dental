@@ -30,6 +30,7 @@ namespace OpenPmsDental {
 			col=new GridColumn("Link",700);
 			gridEdu.Columns.Add(col);
 			_listEduResources=EduResources.SelectAll();
+			List<Snomed> listSnomeds=Snomeds.GetByCodes(string.Join(",",_listEduResources.Select(x => x.SmokingSnoMed).Where(x => !string.IsNullOrEmpty(x)).Distinct()));
 			gridEdu.ListGridRows.Clear();
 			GridRow row;
 			for(int i=0;i<_listEduResources.Count;i++) {
@@ -42,7 +43,7 @@ namespace OpenPmsDental {
 					row.Cells.Add("Medication: "+Medications.GetDescription(_listEduResources[i].MedicationNum));
 				}
 				else if(_listEduResources[i].SmokingSnoMed!="") {
-					Snomed snomed=Snomeds.GetByCode(_listEduResources[i].SmokingSnoMed);
+					Snomed snomed=listSnomeds.Find(x => x.SnomedCode==_listEduResources[i].SmokingSnoMed);
 					string criteria="Tobacco Use Assessment: ";
 					if(snomed!=null) {
 						criteria+=snomed.Description;

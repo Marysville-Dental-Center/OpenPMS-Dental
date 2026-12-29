@@ -5,6 +5,8 @@ using System.Collections.ObjectModel;
 using System.Data;
 using System.Reflection;
 using OpenPmsDentalBusiness.HL7;
+using System.Linq;
+using OpenPmsDentalBusiness.Api.Rows;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -22,6 +24,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<HL7Msg>(MethodBase.GetCurrentMethod(),hl7MsgNum);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.SetupLists)) {//READS-SETUP
+				return ApiRows.Get<HL7Msg>(hl7MsgNum);
+			}
 			string command="SELECT * FROM hl7msg WHERE HL7MsgNum="+POut.Long(hl7MsgNum);
 			return Crud.HL7MsgCrud.SelectOne(command);
 		}
@@ -32,6 +37,15 @@ namespace OpenPmsDentalBusiness{
 				return Meth.GetObject<List<HL7Msg>>(MethodBase.GetCurrentMethod(),dateStart,dateEnd,patNum,status);
 			}
 			//join with the patient table so we can display patient name instead of PatNum
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.SetupLists)) {//READS-SETUP
+				if(dateEnd.Year<1880) {
+					return new List<HL7Msg>();
+				}
+				List<HL7Msg> listHL7Msgs=ApiRows.List(new HL7MsgFilter { DateStart=dateStart.Year<1880 ? (DateTime?)null : dateStart,DateEnd=dateEnd,PatNum=patNum>0 ? patNum : (long?)null,
+					HL7Status=status>0 ? (HL7MessageStatus)(status-1) : (HL7MessageStatus?)null });
+				listHL7Msgs.ForEach(x => x.MsgText="");
+				return listHL7Msgs.OrderBy(x => x.DateTStamp).ThenBy(x => x.HL7MsgNum).ToList();
+			}
 			string command=@"SELECT HL7MsgNum,HL7Status,'' AS MsgText,AptNum,DateTStamp,PatNum,Note	"
 				+"FROM hl7msg	WHERE "+DbHelper.DtimeToDate("hl7msg.DateTStamp")+" BETWEEN "+POut.Date(dateStart)+" AND "+POut.Date(dateEnd)+" ";
 			if(patNum>0) {

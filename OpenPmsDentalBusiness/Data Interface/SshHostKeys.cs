@@ -5,6 +5,8 @@ using System.Collections.Generic;
 using System.Reflection;
 using OpenPmsDentalStorage;
 using OpenPmsDentalBusiness.Api.SecurityArea;
+using System.Linq;
+using OpenPmsDentalBusiness.Api.Rows;
 
 namespace OpenPmsDentalBusiness {
 	///<summary>The host key the program remembers for each SSH server (sshhostkey). Every SSH connection of the program checks the server's key
@@ -24,6 +26,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<SshHostKey>>(MethodBase.GetCurrentMethod());
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Security)) {//READS-SETUP
+				return ApiRows.List<SshHostKey>().OrderBy(x => x.Host,DatabaseText.Comparer).ThenBy(x => x.Port).ToList();
+			}
 			return Crud.SshHostKeyCrud.SelectMany("SELECT * FROM sshhostkey ORDER BY Host,Port");
 		}
 
@@ -31,6 +36,9 @@ namespace OpenPmsDentalBusiness {
 		public static SshHostKey GetForServer(string host,int port) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<SshHostKey>(MethodBase.GetCurrentMethod(),host,port);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Security)) {//READS-SETUP
+				return ApiRows.List(new SshHostKeyFilter { Host=SshHostKeyCheck.NormalizeHost(host) }).Find(x => x.Port==port);
 			}
 			string command="SELECT * FROM sshhostkey WHERE Host='"+POut.String(SshHostKeyCheck.NormalizeHost(host))+"' AND Port="+POut.Int(port);
 			return Crud.SshHostKeyCrud.SelectOne(command);
@@ -40,6 +48,9 @@ namespace OpenPmsDentalBusiness {
 		public static SshHostKey GetOne(long sshHostKeyNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<SshHostKey>(MethodBase.GetCurrentMethod(),sshHostKeyNum);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Security)) {//READS-SETUP
+				return ApiRows.Get<SshHostKey>(sshHostKeyNum);
 			}
 			return Crud.SshHostKeyCrud.SelectOne(sshHostKeyNum);
 		}

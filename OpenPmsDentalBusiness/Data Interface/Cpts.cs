@@ -4,6 +4,8 @@ using System.Data;
 using System.Reflection;
 using System.Text;
 using System.Linq;
+using OpenPmsDentalBusiness.Api.Rows;
+using OpenPmsDentalBusiness.Api.SetupLists;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -11,6 +13,9 @@ namespace OpenPmsDentalBusiness{
 		public static List<Cpt> GetBySearchText(string searchText) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Cpt>>(MethodBase.GetCurrentMethod(),searchText);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-SETUP
+				return CodeSystemReads.SearchWords<Cpt>(searchText,x => x.CptCode,x => x.Description,x => x.CptNum);
 			}
 			List<string> listSearchTokens=searchText.Split(' ').ToList();
 			string command=@"SELECT * FROM cpt WHERE ";
@@ -59,6 +64,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<Cpt>(MethodBase.GetCurrentMethod(),cptCode);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-SETUP
+				return CodeSystemReads.GetByCode<Cpt>(cptCode,x => new CptFilter { CptCode=x });
+			}
 			string command="SELECT * FROM cpt WHERE CptCode='"+POut.String(cptCode)+"'";
 			return Crud.CptCrud.SelectOne(command);
 		}
@@ -67,6 +75,9 @@ namespace OpenPmsDentalBusiness{
 		public static bool CodeExists(string cptCode) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),cptCode);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-SETUP
+				return GetByCode(cptCode)!=null;
 			}
 			string command="SELECT COUNT(*) FROM cpt WHERE CptCode = '"+POut.String(cptCode)+"'";
 			string count=Db.GetCount(command);

@@ -286,7 +286,7 @@ namespace OpenPmsDentalBusiness {
 		///<summary>Returns definitions that are associated to the defCat, fKey, and defLinkType passed in.</summary>
 		public static List<Def> GetDefsByDefLinkFKey(DefCat defCat,long fKey,DefLinkType defLinkType) {
 			Meth.NoCheckMiddleTierRole();
-			List<DefLink> listDefLinks=DefLinks.GetDefLinksByType(defLinkType).FindAll(x => x.FKey==fKey);
+			List<DefLink> listDefLinks=DefLinks.GetListByFKey(fKey,defLinkType);
 			return Defs.GetDefs(defCat,listDefLinks.Select(x => x.DefNum).Distinct().ToList());
 		}
 

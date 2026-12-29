@@ -31,19 +31,20 @@ Switched off (`ApiRouting.AreasReadInThisBuild` stays empty). The menus reach 27
 | 4 | A student's requirements with the patient's name and the appointment (Student Requirements) | `listStudentRequirements` | one call |
 | 5 | How many patients a referral source has in all, each once (Combine Referrals) | `listRecordUses`, `Kind=Referral`, the way of use `Patients` | the number alone |
 | 6 | RxNorm by every word of a text or by the exact text, and only rows without a `MmslCode` | `listRxNorms` with `SearchBy` (`Text`, `Words`, `Exact`), `HasMmslCode` and `HasDigits` | the search as today |
-| 7 | In the specification but not in the client: the lists of `RxDef`, `InsBlueBookRule`, `SshHostKey`, `SupplyProcCode`, `ReferralClinicLink`, `ProviderClinic`, `DefLink`, `HL7Msg`, `CodeSystem`, `Snomed`, `Loinc`, `RxNorm`, `Icd10`, `Cpt`, `Hcpcs` | | these windows wait for the client |
+| 7 | In the specification but not in the client: the lists of `RxDef`, `InsBlueBookRule`, `SshHostKey`, `SupplyProcCode`, `ReferralClinicLink`, `ProviderClinic`, `DefLink`, `HL7Msg`, `CodeSystem`, `Snomed`, `Loinc`, `RxNorm`, `Icd10`, `Cpt`, `Hcpcs` | they are in the client, read only, since 2026-12-28 | `ApiRows` with the area's switch; the six code lists have one way (`CodeSystemReads`) |
 
-**Where it stands.** Built, switched off: step 1; the small lists of step 2; the opening reads of Edit Provider, Edit Clinic, Edit Referral, Edit Procedure Code, Student Requirements, Carriers, Insurance Plans, Insurance Plan Overrides, Code System Importer; the counts, the uses and the deletes of step 3; of step 4 the change of the primary provider (Providers), the fees of the Fee Tools and of Procedure Codes, and the clock events of the pay periods; the maintenance board. Each question is asked of the database and through the stand-in for the service, and the answers compared (`ListReadsTests`, `SetupReadsTests`).
+**Where it stands.** Built, switched off: step 1; the small lists of step 2; the opening reads of Edit Provider, Edit Clinic, Edit Referral, Edit Procedure Code, Student Requirements, Carriers, Insurance Plans, Insurance Plan Overrides, Code System Importer; the counts, the uses and the deletes of step 3; of step 4 the change of the primary provider (Providers), the fees of the Fee Tools and of Procedure Codes, and the clock events of the pay periods; the maintenance board; and the windows of row 7: Prescriptions, Blue Book rules, SSH host keys, the materials of a procedure, the clinics of a referral source, a provider's numbers by clinic, the definitions linked to clinics, HL7 messages, the Code System Importer's versions, and the searches of SNOMED CT, LOINC, RxNorm, ICD-10, CPT and HCPCS. Each question is asked of the database and through the stand-in for the service, and the answers compared (`ListReadsTests`, `SetupReadsTests`).
 
 **Left out for now:**
 
 | Window | Waits for |
 |---|---|
-| Prescriptions, Blue Book rules, SSH host keys, supplies of a procedure, the clinics of a referral source and of a provider's numbers in lists, HL7 messages, the code lists (SNOMED CT, LOINC, RxNorm, ICD-10, CPT, HCPCS) | the tables of row 7 in the client |
+| CareCredit: a purchase or an application by provider, its window, the choice of another provider | `listCareCreditMerchants` (each provider's number as Usable, Closed or Invalid, never the number) in the client. Nobody needs the number: the service finds it itself when it opens the page, and the program only asks whether there is one, and whether it is closed |
+| RxNorm's search by several words | works by its longest word, picked out in the program; `SearchBy=Words` and `HasMmslCode` need the next client |
 | Student requirements of a course (many students) | the filter `SchoolCourseNum` of `listReqStudents` in the client; the specification has it |
 | Edit many repeating charges | the filter `ProcCode` of `listRepeatCharges` in the client; the specification has it |
 | Clearinghouses | the same answer as the program links' credentials: their rows hold passwords, and claims read them on their own path |
-| Combine Operatories, the list of the appointments that overlap | the refusal `appointment_conflicts` to name them (`AptNums`); the window shows the refusal, and cannot open the list |
+| Combine Operatories, the list of the appointments that overlap | the refusal `appointment_conflicts` names them (`AptNums`, at most 200, and their number `count`), as soon as the client has the field; until then the window shows the service's message. A service that does not send `count` yet: the number of `AptNums`, never 0. More than 200: the window says how many there are, and that it shows the first 200 |
 | Edit Operatory, the appointments that Update Provs left out | the appointments' own reads: the service gives their numbers |
 | Edit Maintenance Item and the history | nothing: they go through the API already, in two to four calls each |
 
@@ -51,7 +52,8 @@ Switched off (`ApiRouting.AreasReadInThisBuild` stays empty). The menus reach 27
 
 | Window | Difference | Why |
 |---|---|---|
-| ICD-9 codes; Counties; the names in Providers | `%` and `_` in a search are the characters themselves | the list in memory is searched, not the table |
+| ICD-9 codes; Counties; the names in Providers; the six code lists | `%` and `_` in a search are the characters themselves | the list in memory, or the service, is searched, not the table |
+| SNOMED CT, a search with more than 10,000 results | another 10,000 of them | the first ones in the order of the service's list, then sorted by code; today the first ones by code |
 | Payment plan templates, payment terminals | need the right to the Account module | the service checks it |
 | Edit Referral | the names in "to" and "from" are in the order of the name | the service's order |
 | Discount Plans, the patients of one | each patient once, and at most 10,000 | one answer |
@@ -60,11 +62,14 @@ Switched off (`ApiRouting.AreasReadInThisBuild` stays empty). The menus reach 27
 | Edit Grading Scale | a scale in use opens for changes, and its Save is refused | the same |
 | Combine Operatories | the service asks and refuses; the window's other changes are saved before the question | the same |
 | Providers of a school | the numbers of patients are counted only when their box is ticked | no count that nobody sees |
-| Insurance Plans | the first 200 are the first in the order shown | today they are any 200, then sorted |
+| Insurance Plans | the first 200 are the first in the order shown, and the plans of one carrier are in the order of employer and group number | today they are any 200, then sorted by carrier alone |
 | Edit Procedure Code, More | no fees of clinics that the user may not use | the service's rule |
 | Edit Provider | the numbers of clinics that the user may not use are not shown, and of a provider's open claims only those of the user's clinics and those without one | the same |
 
 **The wiki ends** (owner), so nothing is built for its windows, its lists among them; what sections 1 to 10 say of them no longer counts.
+
+**Setup windows that need the practice's own rows (`ClinicNum` 0) in the list of program properties:** PaySimple, CareCredit, PayConnect, Transworld, EdgeExpress and Podium Setup, and the PDMP rows of Edit Program Link copy the practice's value into a clinic's new row. The service leaves out one such row alone,
+XDR's "Location ID", for a user who is limited to clinics, and XDR Setup copes without it. If it ever leaves out another, that window has to be changed first: it would save empty values.
 
 **Not in this piece:** the credentials of program links, users and sign-in, update and backup, the insurance plan's own window, Select Insurance Plan (`FormInsPlanSelectFam`: one read of its own is coming), eRx Setup, alerts and tasks.
 

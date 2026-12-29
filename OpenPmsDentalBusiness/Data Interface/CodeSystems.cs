@@ -7,6 +7,7 @@ using System.Reflection;
 using System.Text;
 using System.Text.RegularExpressions;
 using CodeBase;
+using OpenPmsDentalBusiness.Api.Rows;
 
 namespace OpenPmsDentalBusiness{
 
@@ -21,6 +22,9 @@ namespace OpenPmsDentalBusiness{
 		public static List<CodeSystem> GetForCurrentVersion(bool isMemberNation) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<CodeSystem>>(MethodBase.GetCurrentMethod(),isMemberNation);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-SETUP
+				return ApiRows.List<CodeSystem>().Where(x => ODBuild.IsDebug() || (x.CodeSystemName!="AdministrativeSex" && x.CodeSystemName!="CDT")).ToList();
 			}
 			string command="";
 			if(ODBuild.IsDebug()) {

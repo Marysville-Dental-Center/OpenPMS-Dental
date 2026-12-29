@@ -337,6 +337,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<MedicationPat>>(MethodBase.GetCurrentMethod(),listRxCuis);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-SETUP
+				return ApiRows.List(new MedicationPatFilter { RxCuis=listRxCuis.Select(x => PIn.Long(x)).Where(x => x>0).ToList() });
+			}
 			string command="SELECT * FROM medicationpat WHERE RxCui IN("+string.Join(",",listRxCuis)+")";
 			return Crud.MedicationPatCrud.SelectMany(command);
 		}

@@ -5,6 +5,7 @@ using System.Data;
 using System.Linq;
 using System.Reflection;
 using System.Text;
+using OpenPmsDentalBusiness.Api.Rows;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -14,6 +15,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<ReferralClinicLink>>(MethodBase.GetCurrentMethod(),clinicNum);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Patients)) {//READS-SETUP
+				return ApiRows.List(new ReferralClinicLinkFilter { ClinicNum=clinicNum });
+			}
 			string command="SELECT * FROM referralcliniclink WHERE ClinicNum="+POut.Long(clinicNum);
 			return Crud.ReferralClinicLinkCrud.SelectMany(command);
 		}
@@ -21,6 +25,9 @@ namespace OpenPmsDentalBusiness{
 		public static List<ReferralClinicLink> GetAllForReferral(long referralNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<ReferralClinicLink>>(MethodBase.GetCurrentMethod(),referralNum);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Patients)) {//READS-SETUP
+				return ApiRows.List(new ReferralClinicLinkFilter { ReferralNum=referralNum });
 			}
 			string command="SELECT * FROM referralcliniclink WHERE ReferralNum="+POut.Long(referralNum);
 			return Crud.ReferralClinicLinkCrud.SelectMany(command);
@@ -30,6 +37,9 @@ namespace OpenPmsDentalBusiness{
 		public static List<long> GetReferralNumsOfOtherClinics(List<long> listClinicNums) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<long>>(MethodBase.GetCurrentMethod(),listClinicNums);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Patients)) {//READS-SETUP
+				return ApiRows.List<ReferralClinicLink>().GroupBy(x => x.ReferralNum).Where(x => !x.Any(y => listClinicNums.Contains(y.ClinicNum))).Select(x => x.Key).ToList();
 			}
 			string having=listClinicNums.Count==0 ? "" : " HAVING SUM(ClinicNum IN("+string.Join(",",listClinicNums.Select(x => POut.Long(x)))+"))=0";
 			string command="SELECT ReferralNum FROM referralcliniclink GROUP BY ReferralNum"+having;

@@ -74,7 +74,7 @@ namespace OpenPmsDentalBusiness.Bridges {
 		///that exists for another reason (DEA number, state licence) but has no merchant number doesn't hide the default. "" if neither is set.</summary>
 		public static string GetMerchantNumberByProv(long provNum,long clinicNum) {
 			Meth.NoCheckMiddleTierRole();
-			List<ProviderClinic> listProviderClinics=ProviderClinics.GetListForProvider(provNum);
+			List<ProviderClinic> listProviderClinics=ProviderClinics.GetCareCreditRows();
 			ProviderClinic providerClinic=ProviderClinics.GetFromList(provNum,clinicNum,listProviderClinics);
 			string merchantNum=(providerClinic?.CareCreditMerchantId??"").Trim();
 			if(merchantNum=="" && clinicNum!=0) {

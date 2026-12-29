@@ -6,6 +6,7 @@ using System.Linq;
 using System.Reflection;
 using System.Text;
 using OpenPmsDentalBusiness.Api.SecurityArea;
+using OpenPmsDentalBusiness.Api.Rows;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -103,6 +104,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<ProviderClinic>(MethodBase.GetCurrentMethod(),providerClinicNum);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Security)) {//READS-SETUP
+				return ApiRows.Get<ProviderClinic>(providerClinicNum);
+			}
 			return Crud.ProviderClinicCrud.SelectOne(providerClinicNum);
 		}
 
@@ -112,6 +116,9 @@ namespace OpenPmsDentalBusiness{
 			}
 			if(listProvNums==null || listProvNums.Count==0) {
 				return new List<ProviderClinic>();
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Security)) {//READS-SETUP
+				return ApiRows.List(new ProviderClinicFilter { ProvNums=listProvNums.Where(x => x>0).ToList() });
 			}
 			string command="SELECT * FROM providerclinic WHERE ProvNum IN("+String.Join(", ",listProvNums.Select(x=> POut.Long(x)))+")";
 			return Crud.ProviderClinicCrud.SelectMany(command);
@@ -124,6 +131,9 @@ namespace OpenPmsDentalBusiness{
 			if(listProvNums==null || listProvNums.Count==0) {
 				return new List<ProviderClinic>();
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Security)) {//READS-SETUP
+				return GetByProvNums(listProvNums).Where(x => x.ClinicNum==clinicNum || (includeUnsassigned && x.ClinicNum==0)).ToList();
+			}
 			string command=$"SELECT * FROM providerclinic WHERE ProvNum IN({String.Join(", ",listProvNums.Select(x=> POut.Long(x)))})";
 			command += includeUnsassigned ? $"AND providerclinic.ClinicNum IN (0,{POut.Long(clinicNum)})" : $"AND providerclinic.ClinicNum = {POut.Long(clinicNum)}"; 
 			return Crud.ProviderClinicCrud.SelectMany(command);
@@ -135,6 +145,9 @@ namespace OpenPmsDentalBusiness{
 			}
 			if(listProvNums.IsNullOrEmpty() || listClinicNums.IsNullOrEmpty()) {
 				return new List<ProviderClinic>();
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Security)) {//READS-SETUP
+				return GetByProvNums(listProvNums).Where(x => listClinicNums.Contains(x.ClinicNum)).ToList();
 			}
 			string command=$"SELECT * FROM providerclinic WHERE ProvNum IN({String.Join(",",listProvNums.Select(x=> POut.Long(x)))}) "
 				+ $"AND ClinicNum IN ({String.Join(",",listClinicNums.Select(x=> POut.Long(x)))}) ";
@@ -153,6 +166,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<ProviderClinic>(MethodBase.GetCurrentMethod(),provNum,clinicNum);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Security)) {//READS-SETUP
+				return ApiRows.List(new ProviderClinicFilter { ProvNum=provNum,ClinicNum=clinicNum }).FirstOrDefault();
+			}
 			string command="SELECT * FROM providerclinic WHERE ProvNum = "+POut.Long(provNum)+" AND ClinicNum = "+POut.Long(clinicNum);
 			return Crud.ProviderClinicCrud.SelectOne(command);
 		}
@@ -162,8 +178,7 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<string>(MethodBase.GetCurrentMethod(),provNum,clinicNum);
 			}
-			string command="SELECT DEANum FROM providerclinic WHERE ProvNum = "+POut.Long(provNum)+" AND ClinicNum = "+POut.Long(clinicNum);
-			string retVal=Db.GetScalar(command);
+			string retVal=GetOne(provNum,clinicNum)?.DEANum??"";
 			if(clinicNum!=0 && string.IsNullOrWhiteSpace(retVal)) {
 				retVal=GetDEANum(provNum);
 			}
@@ -176,8 +191,7 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<string>(MethodBase.GetCurrentMethod(),provNum,clinicNum);
 			}
-			string command="SELECT StateWhereLicensed FROM providerclinic WHERE ProvNum = "+POut.Long(provNum)+" AND ClinicNum = "+POut.Long(clinicNum);
-			string retVal=Db.GetScalar(command);
+			string retVal=GetOne(provNum,clinicNum)?.StateWhereLicensed??"";
 			if(clinicNum!=0 && string.IsNullOrWhiteSpace(retVal)) {
 				retVal=GetStateWhereLicensed(provNum);
 			}
@@ -188,6 +202,9 @@ namespace OpenPmsDentalBusiness{
 		public static List<ProviderClinic> GetListForProvider(long provNum,List<long> listClinicNums=null) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<ProviderClinic>>(MethodBase.GetCurrentMethod(),provNum,listClinicNums);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Security)) {//READS-SETUP
+				return ApiRows.List(new ProviderClinicFilter { ProvNum=provNum }).Where(x => listClinicNums.IsNullOrEmpty() || listClinicNums.Contains(x.ClinicNum)).ToList();
 			}
 			string command="SELECT * FROM providerclinic WHERE ProvNum = "+POut.Long(provNum);
 			if(listClinicNums!=null && listClinicNums.Count>0) {
@@ -248,10 +265,8 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<string>(MethodBase.GetCurrentMethod(),provNum,stateLicensed,clinicNum,useRxId);
 			}
-			string licenseType=useRxId ? "StateRxID" : "StateLicense";;
-			string command=$"SELECT {POut.String(licenseType)} FROM providerclinic WHERE ProvNum={POut.Long(provNum)} AND StateWhereLicensed='{POut.String(stateLicensed)}' " +
-				$"AND ClinicNum={POut.Long(clinicNum)}";
-			string retVal=PIn.String(Db.GetScalar(command));
+			ProviderClinic providerClinic=GetListForProvider(provNum,new List<long> { clinicNum }).Find(x => DatabaseText.IsSame(x.StateWhereLicensed,stateLicensed));
+			string retVal=(useRxId ? providerClinic?.StateRxID : providerClinic?.StateLicense)??"";
 			if(clinicNum!=0 && string.IsNullOrWhiteSpace(retVal)) {
 				retVal=GetStateLicenseForProv(provNum,stateLicensed,0,useRxId);
 			}

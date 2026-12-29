@@ -4,6 +4,8 @@ using System.Data;
 using System.Linq;
 using System.Reflection;
 using System.Text;
+using OpenPmsDentalBusiness.Api.Rows;
+using OpenPmsDentalBusiness.Api.SetupLists;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -142,6 +144,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<Hcpcs>(MethodBase.GetCurrentMethod(),hcpcsCode);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-SETUP
+				return CodeSystemReads.GetByCode<Hcpcs>(hcpcsCode,x => new HcpcsFilter { HcpcsCode=x });
+			}
 			string command="SELECT * FROM hcpcs WHERE HcpcsCode='"+POut.String(hcpcsCode)+"'";
 			return Crud.HcpcsCrud.SelectOne(command);
 		}
@@ -150,6 +155,9 @@ namespace OpenPmsDentalBusiness{
 		public static bool CodeExists(string hcpcsCode) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),hcpcsCode);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-SETUP
+				return GetByCode(hcpcsCode)!=null;
 			}
 			string command="SELECT COUNT(*) FROM hcpcs WHERE HcpcsCode='"+POut.String(hcpcsCode)+"'";
 			string count=Db.GetCount(command);
@@ -162,6 +170,9 @@ namespace OpenPmsDentalBusiness{
 		public static List<Hcpcs> GetBySearchText(string searchText) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Hcpcs>>(MethodBase.GetCurrentMethod(),searchText);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-SETUP
+				return CodeSystemReads.SearchWords<Hcpcs>(searchText,x => x.HcpcsCode,x => x.DescriptionShort,x => x.HcpcsNum);
 			}
 			List<string> listSearchTokens=searchText.Split(' ').ToList();
 			string command=@"SELECT * FROM hcpcs ";
