@@ -295,7 +295,7 @@ namespace OpenPmsApi.Tests {
 					DateTSigned=PracticeClock.ToApi(treatPlan.DateTSigned),SignaturePractice=treatPlan.SignaturePractice,SignaturePracticeText=treatPlan.SignaturePracticeText,DateTPracticeSigned=PracticeClock.ToApi(treatPlan.DateTPracticeSigned) });
 				arrayPlans.Add(jsonObjectPlan);
 				if(treatPlan.TPStatus==TreatPlanStatus.Saved) {
-					jsonObjectPlan["SavedRows"]=ScreenPractice.ToArray(tpModuleData.ListProcTPs.FindAll(x => x.TreatPlanNum==treatPlan.TreatPlanNum).Select(x => {
+					JsonObject ToSavedRow(ProcTP x) {
 						JsonObject jsonObject=ToJson(x);
 						Procedure? procedure=tpModuleData.ListProcedures.Find(y => y.ProcNum==x.ProcNumOrig);
 						jsonObject["AptNum"]=ToKey(procedure?.AptNum??0);
@@ -306,7 +306,9 @@ namespace OpenPmsApi.Tests {
 						jsonObject["IsLingualClassV"]=false;
 						jsonObject["HasSubstCode"]=HasSubst(ProcedureCodes.GetProcCode(x.ProcCode),x.ToothNumTP);
 						return jsonObject;
-					}));
+					}
+					jsonObjectPlan["SavedRows"]=ScreenPractice.ToArray(tpModuleData.ListProcTPs.FindAll(x => x.TreatPlanNum==treatPlan.TreatPlanNum).Select(ToSavedRow));
+					jsonObjectPlan[TreatPractice.ALL_ROWS]=ScreenPractice.ToArray(ProcTPs.RefreshForTP(treatPlan.TreatPlanNum).Select(ToSavedRow));
 					continue;
 				}
 				jsonObjectPlan["Rows"]=GetRowsAnswer(tpModuleData,treatPlan,dateAsOf,HasSubst);
@@ -390,6 +392,8 @@ namespace OpenPmsApi.Tests {
 	internal sealed class TreatPractice:ScreenPractice {
 		public const string PATH="/api/v1/treatplanmodules/";
 		public const string PATH_EDIT="/TreatPlanEdit";
+		///<summary>No member of the answer: every row of a saved plan, also those of another patient. They come as its SavedRows when it is asked for by itself with Signatures or ToothChart.</summary>
+		public const string ALL_ROWS="AllRows";
 		public Func<long,DateTime,JsonObject?> FuncGetAnswer;
 		///<summary>getTreatPlanEdit: the patient, and the plan or 0. Null: the plan does not exist.</summary>
 		public Func<long,long,JsonObject?>? FuncGetEdit;
@@ -430,6 +434,9 @@ namespace OpenPmsApi.Tests {
 				}
 				if(!arrayParts.Contains("Signatures") || treatPlanNum!=treatPlanNumAsked) {
 					jsonNodePlan.AsObject().Remove("Signatures");
+				}
+				if(jsonNodePlan.AsObject().Remove(ALL_ROWS,out JsonNode? jsonNodeAllRows) && treatPlanNum==treatPlanNumAsked && (arrayParts.Contains("Signatures") || arrayParts.Contains("ToothChart"))) {
+					jsonNodePlan["SavedRows"]=jsonNodeAllRows;
 				}
 				if(!arrayParts.Contains("SavedRows")) {
 					jsonNodePlan.AsObject().Remove("SavedRows");

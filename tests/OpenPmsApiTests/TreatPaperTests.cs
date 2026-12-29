@@ -221,6 +221,51 @@ namespace OpenPmsApi.Tests {
 			});
 		}
 
+		///<summary>A saved plan with a row of a patient who is gone: the module does not show it, as before; the paper and the signature have every row of the plan.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void ARowOfAPatientWhoIsGone_IsNotInTheModule_ButOnThePaper_AndInTheSignature() {
+			WindowRig.Run(() => {
+				ScratchDb.Connect(_dbName);
+				long treatPlanNum=_treatDb.TreatPlanNumSigned;
+				long procTPNum=Crud.ProcTPCrud.Insert(new ProcTP { TreatPlanNum=treatPlanNum,PatNum=987654,ItemOrder=1,ProcCode=TreatDb.CROWN,Descript="Of somebody else",FeeAmt=70,PatAmt=70,ToothNumTP="",Surf="",Prognosis="",Dx="",ProcAbbr="" });
+				try {
+					List<string> listTexts=new List<string>();
+					foreach(bool isApi in new[] { false,true }) {
+						using ModuleRig moduleRig=new ModuleRig(isApi:isApi);
+						if(isApi) {
+							moduleRig.SwitchSavesOn();
+						}
+						moduleRig.Show(_treatDb.Tina);
+						moduleRig.ClickPlan(treatPlanNum);
+						listTexts.Add(moduleRig.GetText());
+						if(!isApi) {
+							continue;
+						}
+						moduleRig.TakeCalls();
+						Assert.AreEqual(true,moduleRig.Call("TryReadPaper"));
+						RecordedRequest recordedRequest=moduleRig.Kit!.Server.GetRequests().Single();
+						StringAssert.Contains(recordedRequest.PathAndQuery,"SavedRows");
+						StringAssert.Contains(recordedRequest.PathAndQuery,"Signatures");
+						TreatPlan treatPlan=moduleRig.Plans[moduleRig.Grid("gridPlans").SelectedIndices.Single()];
+						List<ProcTP> listProcTPs=(List<ProcTP>)moduleRig.Call("GetRowsForPaper",treatPlan)!;
+						List<ProcTP> listProcTPsDb=ProcTPs.RefreshForTP(treatPlanNum);
+						Assert.IsTrue(listProcTPs.Exists(x => x.ProcTPNum==procTPNum));
+						CollectionAssert.AreEqual(listProcTPsDb.Select(x => x.ProcTPNum).ToList(),listProcTPs.Select(x => x.ProcTPNum).ToList());
+						string keyData=OpenPmsDentalBusiness.TreatPlans.GetKeyDataForSignatureHash(TreatPlans.GetOne(treatPlanNum),listProcTPsDb);
+						Assert.AreEqual(keyData,OpenPmsDentalBusiness.TreatPlans.GetKeyDataForSignatureHash(treatPlan,listProcTPs));
+						StringAssert.Contains(keyData,"Of somebody else","The signature is of all rows.");
+					}
+					Assert.AreEqual(listTexts[0],listTexts[1]);
+					Assert.IsFalse(listTexts[1].Contains("Of somebody else",StringComparison.Ordinal));
+				}
+				finally {
+					ScratchDb.Connect(_dbName);
+					Crud.ProcTPCrud.Delete(procTPNum);
+				}
+			});
+		}
+
 		///<summary>Deleted by somebody else since the module was read: it is said, nothing is printed, and the module is brought again.</summary>
 		[TestMethod]
 		[Timeout(180000)]

@@ -545,7 +545,7 @@ namespace OpenPmsDental{
 			string logTextSigners=GetSwitchedSignerLogText(signatureBoxWrapper,isSigChanged,TreatPlanCur.Signature)
 				+GetSwitchedSignerLogText(signatureBoxWrapperPractice,isSigPracticeChanged,TreatPlanCur.SignaturePractice);
 			TreatPlans.Update(TreatPlanCur,_treatPlanOld);//save signature to DB.
-			TreatPlanCur.ListProcTPs=ProcTPs.RefreshForTP(TreatPlanCur.TreatPlanNum);
+			TreatPlanCur.ListProcTPs=ListProcTPsRead??ProcTPs.RefreshForTP(TreatPlanCur.TreatPlanNum);
 			if(DoPrintUsingSheets) {
 				SheetParameter.SetParameter(SheetTP,"TreatPlan",TreatPlanCur); //update TP on sheet to have new signature for generating pdfs
 			}

@@ -495,10 +495,7 @@ namespace OpenPmsDental{
 			if(doRefreshData || _listTreatPlans==null) {
 				_listTreatPlans=TreatPlans.GetAllForPat(PatientCur.PatNum);
 			}
-			_listTreatPlans=_listTreatPlans
-					.OrderBy(x => x.TPStatus!=TreatPlanStatus.Active)
-					.ThenBy(x => x.TPStatus!=TreatPlanStatus.Inactive)
-					.ThenBy(x => x.DateTP).ToList();
+			_listTreatPlans=TreatPlans.GetInOrderShown(_listTreatPlans);
 			if(doRefreshData || _listProcTPs==null) {
 				_listProcTPs=ProcTPs.Refresh(PatientCur.PatNum);
 			}
@@ -1070,21 +1067,7 @@ namespace OpenPmsDental{
 		}
 
 		private bool HasSubstCodeForTpRow(TpRow row) {
-			if(row.HasSubstCode!=null) {
-				return row.HasSubstCode.Value;
-			}
-			//If any patient insplan allows subst codes (if !plan.CodeSubstNone) and the code has a valid substitution code, then indicate the substitution.
-			ProcedureCode procedureCode=ProcedureCodes.GetProcCode(row.Code);
-			if(!ProcedureCodes.IsValidCode(procedureCode.ProcCode)) {
-				//TpRow is not a valid procedure. Return false.
-				return false;
-			}
-			//The lists gotten at the beginning of ContrTreat are not patient specific with the exception of the PatPlanList.
-			//Get all patient-specific InsSubs
-			List<InsSub> listInsSubs=_listInsSubs.FindAll(x => _listPatPlans.Any(y => y.InsSubNum==x.InsSubNum));
-			//Get all patient-specific InsPlans
-			List<InsPlan> listInsPlans=_listInsPlans.FindAll(x => listInsSubs.Any(y => y.PlanNum==x.PlanNum));
-			return SubstitutionLinks.HasSubstCodeForProcCode(procedureCode,row.Tth.ToString(),_listSubstitutionLinks,listInsPlans);
+			return TreatmentPlanModules.HasSubstCodeForTpRow(row,_listPatPlans,_listInsSubs,_listInsPlans,_listSubstitutionLinks);
 		}
 
 		///<summary>Helper method used to determine if sales tax is displayed.</summary>
@@ -2082,7 +2065,7 @@ namespace OpenPmsDental{
 				&& _listTreatPlans[gridPlans.SelectedIndices[0]].Signature!="")
 			{
 				TreatPlan treatPlan=_listTreatPlans[gridPlans.SelectedIndices[0]];
-				List<ProcTP> listProcTPs=ProcTPs.RefreshForTP(_listTreatPlans[gridPlans.SelectedIndices[0]].TreatPlanNum);
+				List<ProcTP> listProcTPs=GetRowsForPaper(treatPlan);
 				System.Drawing.Bitmap sigBitmap=null;
 				SignatureBoxWrapper signatureBoxWrapper=new SignatureBoxWrapper();
 				signatureBoxWrapper.SignatureMode=SignatureBoxWrapper.SigMode.TreatPlan;

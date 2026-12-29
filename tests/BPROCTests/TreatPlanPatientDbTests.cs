@@ -71,6 +71,18 @@ namespace BPROCTests {
 			Assert.AreEqual("",noteNobody);
 		}
 
+		///<summary>Two saved plans of one day always come in the order they were made, however the database answers.</summary>
+		[TestMethod]
+		public void PlansOfOneDay_HaveAFixedOrder() {
+			DateTime date=new DateTime(2026,3,2);
+			TreatPlan Make(long treatPlanNum,TreatPlanStatus treatPlanStatus,DateTime dateTP) => new TreatPlan { TreatPlanNum=treatPlanNum,TPStatus=treatPlanStatus,DateTP=dateTP };
+			List<TreatPlan> listTreatPlans=new List<TreatPlan> { Make(9,TreatPlanStatus.Saved,date),Make(4,TreatPlanStatus.Saved,date),Make(7,TreatPlanStatus.Saved,DateTime.MinValue),Make(8,TreatPlanStatus.Inactive,DateTime.MinValue),
+				Make(6,TreatPlanStatus.Active,DateTime.MinValue),Make(5,TreatPlanStatus.Inactive,DateTime.MinValue) };
+			CollectionAssert.AreEqual(new long[] { 6,5,8,7,4,9 },TreatPlans.GetInOrderShown(listTreatPlans).Select(x => x.TreatPlanNum).ToArray());
+			listTreatPlans.Reverse();
+			CollectionAssert.AreEqual(new long[] { 6,5,8,7,4,9 },TreatPlans.GetInOrderShown(listTreatPlans).Select(x => x.TreatPlanNum).ToArray());
+		}
+
 		///<summary>Old data can have a priority whose definition is gone. The procedure stands after those with a priority, as in Procedure.PriorityOrder, which decides the stored estimates.</summary>
 		[TestMethod]
 		public void APriorityThatIsNoDefinitionAnyMore_StandsWithThoseWithoutOne() {

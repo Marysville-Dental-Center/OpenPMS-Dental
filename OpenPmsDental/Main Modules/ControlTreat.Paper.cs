@@ -28,6 +28,7 @@ namespace OpenPmsDental {
 			ApiException? apiException=null;
 			Cursor=Cursors.WaitCursor;
 			try {
+				//Only with Signatures or ToothChart has the answer every row of the plan, also one of a patient who is gone: the signature is of all of them.
 				_treatPlanPaper=TreatPlanModuleData.Read(new TreatPlanModuleQuestion(patNum,dateTimeTP.Value,treatPlan.TreatPlanNum,
 					isSaved ? TreatPlanModuleParts.SavedRows|TreatPlanModuleParts.Signatures|TreatPlanModuleParts.ToothChart : TreatPlanModuleParts.ToothChart));
 			}

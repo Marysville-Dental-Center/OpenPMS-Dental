@@ -109,6 +109,17 @@ namespace OpenPmsDentalBusiness{
 			return Crud.TreatPlanCrud.SelectMany(command);
 		}
 
+		///<summary>As the plan list of the Treatment Plan module has them: the active plan, the inactive ones, the saved ones, each by date. Of the same date the older plan comes first: the order of the database's
+		///answer says nothing.</summary>
+		public static List<TreatPlan> GetInOrderShown(IEnumerable<TreatPlan> listTreatPlans) {
+			Meth.NoCheckMiddleTierRole();
+			return listTreatPlans
+				.OrderBy(x => x.TPStatus!=TreatPlanStatus.Active)
+				.ThenBy(x => x.TPStatus!=TreatPlanStatus.Inactive)
+				.ThenBy(x => x.DateTP)
+				.ThenBy(x => x.TreatPlanNum).ToList();
+		}
+
 		public static List<TreatPlan> GetAllCurrentForPat(long patNum) {
 			List<TreatPlan> listTreatPlans=GetAllForPat(patNum).Where(x => x.TPStatus!=TreatPlanStatus.Saved)
 				.OrderBy(x => x.TPStatus!=TreatPlanStatus.Active)

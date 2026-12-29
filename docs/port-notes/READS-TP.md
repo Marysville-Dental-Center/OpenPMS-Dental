@@ -51,6 +51,8 @@ Where the program shows something else than before, whichever way it reads.
 | "Individual Insurance" of the dashboard, when a module tells it of a patient without the claim history | the history of the patient shown before | the patient's own | a fault. `DashboardInsuranceDbTests` |
 | The columns Declined and Chose of the plan list, and the refusal to sign a declined plan | only for the first patient shown since the program was started: what they had declined was kept for all others | for every patient | a fault. `TreatPlanPatientDbTests` |
 | The note, when no patient is selected any more | the text of the last plan stayed in the box | empty | a fault. The same test |
+| Two saved plans of the same date | in the order in which the database answered | the older plan first, always | `TreatPlanPatientDbTests` |
+| A saved amount with half a cent (old data), read through the API | the row shows 0.01 for 0.005, and the totals add the stored halves: two such rows make 0.01 | the service tells cents: the row shows the same 0.01, and two of them make 0.02 | the total is that of the rows shown |
 | Insurance Remaining, a limit by a number of services that nothing was used of | missing from the list when the coverage had no completed procedure in the last year | listed: of 8 units 0.00 used, 8.00 remain | a fault. `InsRemainDbTests` |
 | Insurance Remaining, a patient's own limit by service year | the window broke off | it opens; the year is that of the coverage's plan | a fault. The same test |
 | A procedure of a plan whose priority is no longer among the definitions (old data) | the module failed when the patient was chosen | the plan shows; the procedure stands with those without a priority, as in the stored estimates | a fault. `TreatPlanPatientDbTests` |
@@ -125,7 +127,7 @@ Needed is one operation like `getFamilyModule`: **`getTreatPlanModule`, `GET /tr
 |---|---|
 | `AsOf` | the date in the box beside Refresh; left out: today. Only shown with the preference `InsChecksFrequency`; without it the program sends none |
 | `TreatPlanNum` | the rows of this plan alone (1.4, 2.4) |
-| `Parts` | `Summary`, `PreAuths`, `SavedRows`, `ToothChart`, `Signatures`; left out: the first three |
+| `Parts` | `Summary`, `PreAuths`, `SavedRows`, `ToothChart`, `Signatures`; left out: the first three. `SavedRows` has the patient's own rows, as the module shows them; every row of the plan, as it is printed and signed, comes with `TreatPlanNum` and `Signatures` or `ToothChart` |
 
 The choice of the Sort tab is no parameter (1.6, 3).
 

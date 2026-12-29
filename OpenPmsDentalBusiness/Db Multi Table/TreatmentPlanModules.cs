@@ -94,6 +94,26 @@ namespace OpenPmsDentalBusiness {
 			return data;
 		}
 
+		///<summary>Whether the row's code is paid as another one by a plan of the patient. A row of the OpenPMS API says it itself.</summary>
+		public static bool HasSubstCodeForTpRow(TpRow row,List<PatPlan> listPatPlans,List<InsSub> listInsSubsAll,List<InsPlan> listInsPlansAll,List<SubstitutionLink> listSubstitutionLinks) {
+			Meth.NoCheckMiddleTierRole();
+			if(row.HasSubstCode!=null) {
+				return row.HasSubstCode.Value;
+			}
+			//If any patient insplan allows subst codes (if !plan.CodeSubstNone) and the code has a valid substitution code, then indicate the substitution.
+			ProcedureCode procedureCode=ProcedureCodes.GetProcCode(row.Code);
+			if(!ProcedureCodes.IsValidCode(procedureCode.ProcCode)) {
+				//TpRow is not a valid procedure. Return false.
+				return false;
+			}
+			//The lists gotten at the beginning of ContrTreat are not patient specific with the exception of the PatPlanList.
+			//Get all patient-specific InsSubs
+			List<InsSub> listInsSubs=listInsSubsAll.FindAll(x => listPatPlans.Any(y => y.InsSubNum==x.InsSubNum));
+			//Get all patient-specific InsPlans
+			List<InsPlan> listInsPlans=listInsPlansAll.FindAll(x => listInsSubs.Any(y => y.PlanNum==x.PlanNum));
+			return SubstitutionLinks.HasSubstCodeForProcCode(procedureCode,row.Tth.ToString(),listSubstitutionLinks,listInsPlans);
+		}
+
 		public static List<TpRow> GetArchivedTpRows(bool showSubTotals,bool showTotals,TreatPlan treatPlanTemp,List<ProcTP> _listProcTPsSelect,List<Procedure> _listProcedures,bool doPrioritizeTotals=false,
 			List<Appointment> listAppointments=null)
 		{

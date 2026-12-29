@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using System.Data;
+using System.Globalization;
 using System.Linq;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
@@ -92,17 +93,17 @@ namespace ApiTrialTests.Reads {
 			DataTable tablePlans=Make("Plans","TreatPlanNum","TPStatus","TPType","DateTP","Heading","Note","IsSigned","IsDeclined");
 			DataTable tableRows=Make("Rows","TreatPlanNum","RowType","Done","Priority","Tth","Surf","Code","Description","DescriptionToolTip","Prognosis","Dx","ProcAbbr","Fee","PriIns","SecIns","Discount","Pat","FeeAllowed","TaxEst",
 				"CatPercUCR","ProvNum","DateTP","ClinicNum","Appt","HasSubstCode","ColorText","Bold");
-			foreach(DbTreatPlan treatPlan in tpModuleData.ListTreatPlans) {
+			foreach(DbTreatPlan treatPlan in TreatPlans.GetInOrderShown(tpModuleData.ListTreatPlans)) {//as the module lists them, whichever way they came
 				tablePlans.Rows.Add(treatPlan.TreatPlanNum,treatPlan.TPStatus,treatPlan.TPType,treatPlan.DateTP,treatPlan.Heading,treatPlan.Note,TreatPlanSigning.IsSignedByPatient(treatPlan),hashSetDeclined.Contains(treatPlan.TreatPlanNum));
 				foreach(TpRow tpRow in funcGetRows(treatPlan)) {
-					tableRows.Rows.Add(treatPlan.TreatPlanNum,tpRow.RowType,tpRow.Done,tpRow.Priority,tpRow.Tth,tpRow.Surf,tpRow.Code,tpRow.Description,tpRow.DescriptionToolTip,tpRow.Prognosis,tpRow.Dx,tpRow.ProcAbbr,tpRow.Fee,tpRow.PriIns,
-						tpRow.SecIns,tpRow.Discount,tpRow.Pat,tpRow.FeeAllowed,tpRow.TaxEst,tpRow.CatPercUCR,tpRow.ProvNum,tpRow.DateTP,tpRow.ClinicNum,tpRow.Appt,HasSubstCode(treatPlan,tpRow),tpRow.ColorText.ToArgb(),tpRow.Bold);
+					tableRows.Rows.Add(treatPlan.TreatPlanNum,tpRow.RowType,tpRow.Done,tpRow.Priority,tpRow.Tth,tpRow.Surf,tpRow.Code,tpRow.Description,tpRow.DescriptionToolTip,tpRow.Prognosis,tpRow.Dx,tpRow.ProcAbbr,
+						ToShown(tpRow.Fee),ToShown(tpRow.PriIns),ToShown(tpRow.SecIns),ToShown(tpRow.Discount),ToShown(tpRow.Pat),ToShown(tpRow.FeeAllowed),ToShown(tpRow.TaxEst),tpRow.CatPercUCR,tpRow.ProvNum,tpRow.DateTP,tpRow.ClinicNum,tpRow.Appt,tpRow.RowType==TpRowType.TpRow && TreatmentPlanModules.HasSubstCodeForTpRow(tpRow,tpModuleData.PatPlanList,tpModuleData.SubList,tpModuleData.InsPlanList,tpModuleData.ListSubstLinks),tpRow.ColorText.ToArgb(),tpRow.Bold);
 				}
 			}
 			DataTable tableCoverages=Make("Coverages","PatPlanNum","FamilyAnnualMax","FamilyDeductible","AnnualMax","Deductible","DeductibleRemaining","Remaining","Pending","Used");
 			foreach(CoverageLeft coverageLeft in listCoverages) {
-				tableCoverages.Rows.Add(coverageLeft.PatPlanNum,ReadResult.ToText(coverageLeft.FamilyAnnualMax),ReadResult.ToText(coverageLeft.FamilyDeductible),ReadResult.ToText(coverageLeft.AnnualMax),
-					ReadResult.ToText(coverageLeft.Deductible),ReadResult.ToText(coverageLeft.DeductibleRemaining),ReadResult.ToText(coverageLeft.Remaining),coverageLeft.Pending,coverageLeft.Used);
+				tableCoverages.Rows.Add(coverageLeft.PatPlanNum,ToShown(coverageLeft.FamilyAnnualMax),ToShown(coverageLeft.FamilyDeductible),ToShown(coverageLeft.AnnualMax),
+					ToShown(coverageLeft.Deductible),ToShown(coverageLeft.DeductibleRemaining),ToShown(coverageLeft.Remaining),ToShown(coverageLeft.Pending),ToShown(coverageLeft.Used));
 			}
 			DataTable tablePreAuths=Make("PreAuths","ClaimNum","ClaimStatus","DateSent","Carrier");
 			foreach(DbClaim claim in tpModuleData.ClaimList.FindAll(x => x.ClaimType=="PreAuth")) {
@@ -111,9 +112,13 @@ namespace ApiTrialTests.Reads {
 			return dataSet;
 		}
 
-		///<summary>A saved plan's rows say it by a question of their own while the database is read: ProcTPs, one for each row.</summary>
-		private static string? HasSubstCode(DbTreatPlan treatPlan,TpRow tpRow) {
-			return treatPlan.TPStatus==TreatPlanStatus.Saved ? "" : ReadResult.ToText(tpRow.HasSubstCode);
+		///<summary>An amount as the module writes it, in cents: the database can have a half one, and the program's own calculation 180.39999999999998.</summary>
+		private static string ToShown(decimal amount) {
+			return amount.ToString("F2",CultureInfo.InvariantCulture);
+		}
+
+		private static string ToShown(double? amount) {
+			return amount==null ? "" : ToShown((decimal)amount.Value);
 		}
 		#endregion What the module shows
 	}
