@@ -1,7 +1,7 @@
 # READS-ORTHO: the Ortho Chart, Edit Ortho Case, hardware and automatic ortho claims, read through the API
 
 What the orthodontic windows read today, what one answer of the service has to bring in its place, and what is missing in the specification. For the package of [reading through the OpenPMS API](../specs/api-reads.md) that moves them.
-Built so far, **switched off** (`ApiRouting.AreasReadInThisBuild` is empty): the list of automatic ortho claims and Edit Ortho Case ([Part 8](#part-8-built)). The Ortho Chart and the rest are still read from the database only.
+Built so far, **switched off** (`ApiRouting.AreasReadInThisBuild` is empty): the list of automatic ortho claims, Edit Ortho Case ([Part 8](#part-8-built)) and the Ortho Chart ([Part 9](#part-9-the-ortho-chart-the-design)). The rest is still read from the database only.
 
 **Compared:** the program at `a83bae2b3` with OpenPMS-Dental-API's specification at `0549752` (2026-12-28). By reading only: nothing was run or measured, and the service's code was not read.
 
@@ -162,9 +162,10 @@ How the claims are made from the list; the medical and vaccine windows ([api-rea
 | Automatic ortho claims (`FormOrthoAutoClaims`) | `listOrthoAutoClaims` | 1 for each choice of clinics, more only for more than one page. Generate Claims: 1 for all rows chosen, 1 for each procedure that an earlier try left, and the list once afterwards | Claims |
 | Edit Ortho Case (`FormOrthoCase`), stored | `getOrthoCaseEdit` | 1. Save, Close and Delete read nothing before: `RowETag` goes with them | Procedures |
 | Edit Ortho Case, new | none | 0: the Account says whether there is a second coverage | |
-| Its payment plan | `getPayPlan` | 1 when its button is pressed for a plan that is linked, and 1 after the plan's window | |
+| Ortho Chart (`FormOrthoChart`) | `getOrthoChartWindow` | 1 to 3 at the opening ([Part 9](#part-9-the-ortho-chart-the-design)); 1 for each change made elsewhere; Take Control 1 for the lock before, and 1 after the wait | Clinical |
+| Payment plan of Edit Ortho Case | `getPayPlan` | 1 when its button is pressed for a plan that is linked, and 1 after the plan's window | |
 
-**In the code:** `Api/Claims/OrthoAutoClaimReads.cs`, `Api/Procedures/OrthoCaseReads.cs`, and the windows' `.Reads.cs` files. The windows fill themselves by the same code both ways.
+**In the code:** `Api/Claims/OrthoAutoClaimReads.cs`, `Api/Procedures/OrthoCaseReads.cs`, `Api/Clinical/OrthoChartReads.cs`, and the windows' `.Reads.cs` files. The windows fill themselves by the same code both ways.
 
 **What is different from the database**
 
@@ -177,4 +178,40 @@ How the claims are made from the list; the medical and vaccine windows ([api-rea
 
 **Not read through the API yet:** what a claim is made from (plans, coverages, benefits, the patient), and the banding procedures to choose from (`FormProcBandingSelect`).
 
-**Tests:** `OrthoAutoClaimWindowTests` and `OrthoCaseWindowTests` open each window with a scratch database and a stand-in of the API over the same rows, compare all texts, rows and buttons both ways, and count the calls.
+**Tests:** `OrthoAutoClaimWindowTests`, `OrthoCaseWindowTests` and `OrthoChartWindowTests` open each window with a scratch database and a stand-in of the API over the same rows, compare all texts, rows and buttons both ways, and count the calls.
+
+# Part 9. The Ortho Chart: the design
+
+Built (`FormOrthoChart.Reads.cs`), switched off. The window (`FormOrthoChart`) follows its answer as the other screens of one patient do (`ApiScreen`, [api-reads, 4.1](../specs/api-reads.md)). From the database it stays as it is.
+
+**Opening**
+
+| Who | Calls |
+|---|---|
+| May only read, or somebody else holds the chart | 1: `getOrthoChartWindow`, with `Parts=Ortho` when the preference `OrthoCaseInfoInOrthoChart` is on |
+| May write, and nobody holds it | 2: the same, then `setOrthoChartLock`, whose answer brings the chart |
+| The same, without a row for today in the columns shown | 3: then `startOrthoChartDay`, whose answer brings the chart with it |
+
+The lock can't come first: the last one who asks for it wins, so the chart would be taken from whoever holds it.
+
+**Who is drawn anew**
+
+| | The rows | The patient's fields and the treatment's months |
+|---|---|---|
+| Who only looks on | with every answer, at the same place and tab | with every answer |
+| Who holds the chart | only as long as nothing was typed, signed, added or deleted since it was read; that is also how the answers of the lock and of the day arrive | with every answer |
+
+What the holder has typed is saved against the rows that it was typed over (`_listOrthoChartRowsLoaded`), which change only together with the rows shown. The service writes the changed cells alone, so an answer that isn't drawn loses nothing.
+
+**The lock** is in every answer, and `patientnote.updated` brings one within a second. It goes through `ApplyLock` as the timer's question does today: somebody took it (what was typed is saved with `TakenOver`, then the window looks on), or it was freed ("Locked by: Nobody"). The answer to a change made in this window is no change of somebody else.
+The timer stays, and asks `getOrthoChartLock` only while the events don't come.
+
+**A patient who is gone** (merged, archived or deleted): `Patient.PatStatus` and `IsMerged` of the answer, or 404, in place of the question every 4 seconds.
+
+**Take Control** reads the lock, takes it, waits 5.5 seconds and reads the chart, as today. Ending the wait as soon as the other computer has saved is left for later: it needs a word from the service that a save with `TakenOver` was the last one.
+
+**Without an answer** at the opening the window says so and asks on; nothing in it can be used until the first answer. Later what is shown stays.
+
+**A correction for every screen of one patient:** the answer has no `Covers`, because it is about the patient in its path alone. `ApiScreenSession` asked for one wherever events are compared by patient, and refused the answer; the perio chart's (`getPerioChart`) would have been refused too. The question's patient stays then (`ApiCovers.IsOfPatientInPath`).
+
+**Tested** (`OrthoChartWindowTests`): texts, rows and buttons of both tabs, both ways to read; the calls of an opening with and without taking the chart; a change while somebody looks on, and while somebody types; the chart taken by somebody else with something typed; a patient who is merged. **Not yet:** the chart freed by somebody else, Take Control, a signature that stays valid, and the question about the lock while no events come.

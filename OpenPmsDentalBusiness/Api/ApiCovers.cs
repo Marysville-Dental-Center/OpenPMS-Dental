@@ -1,6 +1,7 @@
 // API-READS (docs/specs/api-reads.md, section 4.3): what an answer says of itself, by which a screen knows whether an event concerns it: the patients it covers, the task lists and the users it shows.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
+using System;
 using System.Collections.Generic;
 using System.Text.Json.Nodes;
 using OpenPmsDentalBusiness.Api.Rows;
@@ -22,6 +23,11 @@ namespace OpenPmsDentalBusiness.Api {
 				throw ApiRowValues.MakeInvalidAnswer(apiOperation.OperationId,NAME);
 			}
 			return ReadNumbers(apiOperation,NAME,jsonArray);
+		}
+
+		///<summary>The specification gives the answer no Covers because it is about nobody but the patient whom the path names (getOrthoChartWindow, getPerioChart).</summary>
+		public static bool IsOfPatientInPath(ApiOperation apiOperation) {
+			return apiOperation.PathTemplate.Contains("{PatNum}",StringComparison.Ordinal) && apiOperation.TypeResponse!=null && apiOperation.TypeResponse.GetProperty(NAME)==null;
 		}
 
 		///<summary>For ApiScreenAnswer.TaskListNums and UserNums: the member of that name. Null when the answer has it as null, which stands for any. Throws ApiException (invalid_answer) when it is

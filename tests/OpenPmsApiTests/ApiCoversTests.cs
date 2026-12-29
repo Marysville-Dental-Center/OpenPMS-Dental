@@ -45,6 +45,15 @@ namespace OpenPmsApi.Tests {
 		}
 
 		///<summary>Never read as nobody. The error names the member, not what stood in it.</summary>
+		///<summary>Of a screen whose answer says nothing of patients, the path has to say who it is, or it would not hear of them.</summary>
+		[TestMethod]
+		public void AScreenWithoutCovers_HasItsPatientInThePath() {
+			List<ApiOperation> listWithout=ApiOperations.All.Where(x => x.ChangedBy!=null && x.ChangedBy.ListEvents.Any(y => y.By==ApiChangedByMember.PatNum) && x.TypeResponse?.GetProperty("Covers")==null).ToList();
+			Assert.AreEqual("",string.Join(",",listWithout.Where(x => !ApiCovers.IsOfPatientInPath(x)).Select(x => x.OperationId)));
+			CollectionAssert.Contains(listWithout,ApiOperations.GetOrthoChartWindow);
+			Assert.IsFalse(ApiCovers.IsOfPatientInPath(ApiOperations.GetAccountModule),"Its answer names all patients of the account.");
+		}
+
 		[TestMethod]
 		public void AnotherShape_IsRefused() {
 			foreach(string json in new[] {

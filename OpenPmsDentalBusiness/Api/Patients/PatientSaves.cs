@@ -126,7 +126,7 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 			return ToUserNum(PatientCalls.Post<OrthoChartLock>(ApiOperations.GetOrthoChartLock,null,"PatNum",patNum,isBackground:true),ApiOperations.GetOrthoChartLock);
 		}
 
-		private static long ToUserNum(OrthoChartLock orthoChartLock,ApiOperation apiOperation) {
+		internal static long ToUserNum(OrthoChartLock orthoChartLock,ApiOperation apiOperation) {
 			return orthoChartLock.Holder switch {
 				"Free" => PatientNotes.ORTHO_LOCK_NONE,
 				"SameUserTakeover" => PatientNotes.ORTHO_LOCK_SAME_USER_TAKEOVER,

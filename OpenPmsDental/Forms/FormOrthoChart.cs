@@ -67,7 +67,9 @@ namespace OpenPmsDental {
 		public FormOrthoChart(Patient patient,int tabIndex) {
 			_patient=patient;
 			_patStatusAtOpen=_patient.PatStatus;
-			_patientNote=PatientNotes.Refresh(_patient.PatNum,_patient.Guarantor);
+			if(!IsReadThroughApi) {
+				_patientNote=PatientNotes.Refresh(_patient.PatNum,_patient.Guarantor);
+			}
 			_prevRow=-1;
 			InitializeComponent();
 			InitializeLayoutManager();
@@ -99,13 +101,23 @@ namespace OpenPmsDental {
 				gridMain.AllowSelection=false;
 				_isReadOnly=true;
 			}
-			FillLockedInitial();
+			if(!IsReadThroughApi) {
+				FillLockedInitial();
+			}
 			signatureBoxWrapper.SetAllowDigitalSig(true);
 			_listOrthoChartTabs=OrthoChartTabs.GetDeepCopy(true);
 			LayoutMenu();
 			FillTabs();
 			FillDisplayFields();
+			if(Reads_Open()) {
+				return;//Reads_Fill goes on
+			}
 			_listOrthoChartRows=OrthoChartRows.GetAllForPatient(_patient.PatNum);
+			ShowRows();
+		}
+
+		///<summary>The rest of the opening, once the rows are there: today's row for who holds the chart, and all grids.</summary>
+		private void ShowRows() {
 			LogRefreshOrthoChartRowsInMemory();
 			if(_isLockedByMe){//we will usually have control
 				OrthoChartRow orthoChartRowToday=_listOrthoChartRows.FirstOrDefault(x=>x.DateTimeService.Date==DateTime.Today.Date);
@@ -113,9 +125,15 @@ namespace OpenPmsDental {
 					|| !orthoChartRowToday.ListOrthoCharts.Any(x => _listDisplayFieldNames.Contains(x.FieldName)))//Orthocharts fieldnames are not showing
 				{
 					if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART
+						using ApiSaveScope apiSaveScope=Reads_BeginSaves();
 						if(ClinicalL.TrySave(() => OrthoSaves.OpenDay(_patient.PatNum,_listDisplayFieldNames))) {
-							_listOrthoChartRows=OrthoChartRows.GetAllForPatient(_patient.PatNum);
-							OrthoSaves.MarkNewDay(_listOrthoChartRows,DateTime.Today);
+							if(IsReadThroughApi) {
+								_isDayBegun=true;//the answer brings the row
+							}
+							else {
+								_listOrthoChartRows=OrthoChartRows.GetAllForPatient(_patient.PatNum);
+								OrthoSaves.MarkNewDay(_listOrthoChartRows,DateTime.Today);
+							}
 						}
 					}
 					else {
@@ -166,7 +184,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			try {
-				_userNumLocked=PatientNotes.GetUserNumOrthoLocked(_patient.PatNum);
+				_userNumLocked=IsReadThroughApi ? _orthoChartData.UserNumLocked : PatientNotes.GetUserNumOrthoLocked(_patient.PatNum);
 				if(_userNumLocked==0) {
 					SetLock(_userodCurUser.UserNum);
 				}
@@ -201,6 +219,7 @@ namespace OpenPmsDental {
 		///<summary>Writes the lock and returns the user who has it then. Surround with try/catch (ApiException) or SetupListsL.TrySave.</summary>
 		private long SetLock(long userNum) {
 			_countLockChanges++;
+			using ApiSaveScope apiSaveScope=Reads_BeginSaves();//READS-ORTHO: the answer brings the chart
 			ApiSigner apiSigner=_apiSigners.Get();
 			if(apiSigner!=null && userNum==apiSigner.UserNum && !PatientCalls.IsDirect()) {//MA-ROUTE-CHART: the person changed to takes the chart
 				return PatientSaves.SetOrthoLock(_patient.PatNum,userNum,apiSigner);
@@ -230,6 +249,9 @@ namespace OpenPmsDental {
 			if(CloseIfPatientGone()) {
 				return;
 			}
+			if(IsReadThroughApi && (!_isFilled || !Reads_IsAskingForLock())) {
+				return;
+			}
 			if(_isReadOnly){//Don't bother using timer logic, locking ability has been disabled.
 				return;
 			}
@@ -247,7 +269,12 @@ namespace OpenPmsDental {
 				int countLockChanges=_countLockChanges;
 				long userNum=await System.Threading.Tasks.Task.Run(() => PatientNotes.GetUserNumOrthoLocked(patNum));
 				if(!IsDisposed && !_isReadOnly && countLockChanges==_countLockChanges && patNum==_patient?.PatNum) {
-					ApplyLock(userNum);
+					if(IsReadThroughApi && userNum!=_userNumLocked) {
+						_apiScreen.Ask(Reads_MakeQuestion(),isAnew:true);//with the rows that go with it; Reads_AfterDraw takes the lock from there
+					}
+					else {
+						ApplyLock(userNum);
+					}
 				}
 			}
 			catch(OpenPmsDentalBusiness.Api.ApiException) {//The API is away: logged by it, and asked again in 4 seconds. Whoever has the lock keeps it.
@@ -280,10 +307,7 @@ namespace OpenPmsDental {
 				_userNumLocked=0;
 				//They already saved their changes, so we can refresh immediately.
 				//Refresh this form with the changed data from the other user
-				_listOrthoChartRows=OrthoChartRows.GetAllForPatient(_patient.PatNum);
-				_listOrthoChartRows=OrthoChartRows.GetInOrder(_listOrthoChartRows);
-				_listOrthoChartRowsLoaded=OrthoSaves.CopyRows(_listOrthoChartRows);
-				LogRefreshOrthoChartRowsInMemory();
+				LoadRows();
 				FillGrid();
 				FillGridPat();
 				//Ortho grid is just read only.
@@ -299,6 +323,7 @@ namespace OpenPmsDental {
 			_isLockedByMe=false;//Another user took control.
 			string errorTopaz=null;
 			try {
+				using ApiSaveScope apiSaveScope=Reads_BeginSaves();
 				SaveToDb(isTakenOver:true);//so that other user can see our changes.
 			}
 			catch(Helper32Exception ex) {
@@ -310,10 +335,9 @@ namespace OpenPmsDental {
 				errorTopaz=SetupListsL.GetText(ex);
 			}
 			//Remember that the above changes can happen up to 4 seconds after the other user took control
-			_listOrthoChartRows=OrthoChartRows.GetAllForPatient(_patient.PatNum);
-			_listOrthoChartRows=OrthoChartRows.GetInOrder(_listOrthoChartRows);
-			_listOrthoChartRowsLoaded=OrthoSaves.CopyRows(_listOrthoChartRows);
-			LogRefreshOrthoChartRowsInMemory();
+			if(!IsReadThroughApi || errorTopaz!=null) {//READS-ORTHO: otherwise the answer of the save brings the rows, and until then those that were saved stay
+				LoadRows();
+			}
 			FillGrid();//This will show us true db state, including deleting any empty row.
 			LockControls();
 			labelLocked.Text="Locked by: "+PatientNotes.GetOrthoLockedByText(userNum,Userods.GetName);
@@ -408,10 +432,10 @@ namespace OpenPmsDental {
 			//They won't mind waiting.  This will be fairly rare.
 			System.Threading.Thread.Sleep(5500);
 			//We already sent the message, so if we allow cancel, we would still need to wait to refresh.
-			_listOrthoChartRows=OrthoChartRows.GetAllForPatient(_patient.PatNum);
-			_listOrthoChartRows=OrthoChartRows.GetInOrder(_listOrthoChartRows);
-			_listOrthoChartRowsLoaded=OrthoSaves.CopyRows(_listOrthoChartRows);
-			LogRefreshOrthoChartRowsInMemory();
+			if(!TryLoadRowsNow()) {
+				Cursor=Cursors.Default;
+				return;
+			}
 			FillGrid();
 			FillGridPat();
 			//User can add their own new row if they want.
@@ -594,8 +618,13 @@ namespace OpenPmsDental {
 			col=new GridColumn("Value",200);
 			gridPat.Columns.Add(col);
 			gridPat.ListGridRows.Clear();
-			_patFieldArray=PatFields.Refresh(_patient.PatNum);
-			PatFieldDefs.RefreshCache();
+			if(IsReadThroughApi) {
+				_patFieldArray=_orthoChartData.PatFields.ToArray();//their definitions follow the events
+			}
+			else {
+				_patFieldArray=PatFields.Refresh(_patient.PatNum);
+				PatFieldDefs.RefreshCache();
+			}
 			PatFieldL.AddPatFieldsToGrid(gridPat,_patFieldArray.ToList(),FieldLocations.OrthoChart);
 			gridPat.EndUpdate();
 		}
@@ -608,9 +637,9 @@ namespace OpenPmsDental {
 			gridOrtho.Columns.Add(new GridColumn("",(gridOrtho.Width/2)+20,HorizontalAlignment.Left));
 			gridOrtho.ListGridRows.Clear();
 			GridRow row = new GridRow();
-			DateTime dateFirstOrthoProc = Procedures.GetFirstOrthoProcDate(_patientNote);
+			DateTime dateFirstOrthoProc = IsReadThroughApi ? _orthoChartData.DateFirstOrthoProc : Procedures.GetFirstOrthoProcDate(_patientNote);
 			DateSpan dateSpan=new DateSpan(dateFirstOrthoProc,DateTime.Today);
-			int txMonthsTotal=(_patientNote.OrthoMonthsTreatOverride==-1?PrefC.GetByte(PrefName.OrthoDefaultMonthsTreat):_patientNote.OrthoMonthsTreatOverride);
+			int txMonthsTotal=IsReadThroughApi ? _orthoChartData.MonthsTotal : (_patientNote.OrthoMonthsTreatOverride==-1?PrefC.GetByte(PrefName.OrthoDefaultMonthsTreat):_patientNote.OrthoMonthsTreatOverride);
 			int txTimeInMonths=OrthoSchedules.CalculateAutoOrthoTimeInMonths(dateFirstOrthoProc,dateSpan,txMonthsTotal);
 			if(dateFirstOrthoProc!=DateTime.MinValue) {
 				row.Cells.Add(Lan.g(this,"Total Tx Time")+": "); //Number of Years/Months/Days since the first ortho procedure on this account
@@ -1028,6 +1057,7 @@ namespace OpenPmsDental {
 		}
 
 		private void gridPat_CellDoubleClick(object sender,ODGridClickEventArgs e) {
+			using ApiSaveScope apiSaveScope=Reads_BeginSaves();//READS-ORTHO
 			if(gridPat.ListGridRows[e.Row].Tag is PatFieldDef) {//patfield for an existing PatFieldDef
 				PatFieldDef patFieldDef=(PatFieldDef)gridPat.ListGridRows[e.Row].Tag;
 				PatField patField=PatFields.GetByName(patFieldDef.FieldName,_patFieldArray);
@@ -1681,6 +1711,13 @@ namespace OpenPmsDental {
 			if(_isClosingForPatientGone) {
 				return true;
 			}
+			if(IsReadThroughApi) {//the newest answer says it, and it comes by itself
+				if(!_isFilled || !_orthoChartData.IsPatientGone(_patStatusAtOpen)) {
+					return false;
+				}
+				CloseAsPatientGone();
+				return true;
+			}
 			bool isGone;
 			try {
 				isGone=OrthoChartWindowRules.IsPatientGone(_patStatusAtOpen,
@@ -1693,13 +1730,20 @@ namespace OpenPmsDental {
 			if(!isGone) {
 				return false;
 			}
+			CloseAsPatientGone();
+			return true;
+		}
+
+		private void CloseAsPatientGone() {
+			if(_isClosingForPatientGone || IsDisposed) {
+				return;
+			}
 			_isClosingForPatientGone=true;
 			timerLocked.Stop();
 			OrthoChartLogs.Log("CloseIfPatientGone(), the patient was merged, archived or deleted.",Environment.MachineName,_patient.PatNum,_userodCurUser.UserNum);
 			_orthoChartCloseKind=OrthoChartCloseKind.PatientGone;
 			MsgBox.Show(this,"This patient was merged into another patient, archived or deleted. The ortho chart will close, and changes that were not saved are not kept.");
 			Close();
-			return true;
 		}
 		#endregion Non-modal window (25.3)
 
