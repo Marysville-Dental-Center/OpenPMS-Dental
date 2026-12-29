@@ -1052,7 +1052,7 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - **A void or return in PaySimple's window needs only the Ref Number.** Before, it asked for a card number, an expiration date and a name too, and with a saved bank account selected it could not be made at all.
 - **The receipt of a PaySimple payment with a saved card or bank account shows the last four digits of that card or account.** Before, it showed four digits of the number that PaySimple uses for it.
 - **A saved card belongs to the clinic whose PaySimple account knows it.** A card that one clinic wrote down and another clinic charged first stayed with the first clinic: deleting it asked the wrong PaySimple account.
-  A bank account that is entered on such a card is now saved as a bank account.
+  A bank account that is entered on such a card is now saved as a bank account. The same holds for a saved card that is used at one of PayConnect's terminals.
 - A saved card or bank account stays usable when PaySimple's answer to a payment leaves out its number. Before, the number 0 was saved for it, and the next charge failed.
 - **Global Payments V1's terminal waits up to 190 seconds for the patient,** as PayConnect's does. Before, Open PMS gave up after 100 seconds, while the terminal could still charge the card.
 - **With several clinics, a card transaction is sent with the right clinic's account.** Global Payments V1's web page charges the card on the account of the payment's clinic, and its refunds and voids, as X-Web's,

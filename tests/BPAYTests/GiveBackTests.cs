@@ -233,6 +233,46 @@ namespace BPAYTests {
 			}
 		}
 
+		///<summary>A sale on a counter terminal with a saved card selected writes the token of the card that was used there on it. It is the payment's clinic's account that knows the token. A card that has
+		///X-Charge's token too keeps its clinic: X-Charge's and Global Payments V1's calls go by it.</summary>
+		[TestMethod]
+		public void PayConnect_ATerminalSaleOnASavedCard_GivesItTheClinicThatChargedIt() {
+			SetUpPayConnect();
+			SetProp(ProgramName.PayConnect,"TerminalProcessingEnabled","1");
+			Cache.Refresh(InvalidType.Programs);
+			PayTerminal payTerminal=new PayTerminal { Name="Front desk",TerminalID="T-2",ClinicNum=2 };
+			PayTerminals.Insert(payTerminal);
+			bool isStoring=PrefC.GetBool(PrefName.StoreCCtokens);
+			Prefs.UpdateBool(PrefName.StoreCCtokens,true);
+			_fakeHttpHandler.SetDefault((request,ct) => System.Threading.Tasks.Task.FromResult(FakeHttpHandler.MakeResponse(HttpStatusCode.OK,PayConnectJson(REF_NUM))));
+			try {
+				foreach((string tokenBefore,string tokenXCharge,long clinicNumWanted) in new[] { ("tok-old","",2L),("","",2L),("tok-1","",1L),("tok-old","XAW9",1L) }) {
+					Patient patient=NewPayment().patient;
+					CreditCard creditCard=CreateCard(patient,CreditCardSource.PayConnect,payConnectToken:tokenBefore,xChargeToken:tokenXCharge);
+					creditCard.ClinicNum=1;
+					CreditCards.Update(creditCard);
+					List<string> listMessages=LedgerWindowRig.Run(() => {
+						using FormPayConnect2 formPayConnect2=new FormPayConnect2(2,patient,creditCard,50);
+						formPayConnect2.ShowDialog();
+					},funcDialog:form => {
+						if(!(form is FormPayConnect2)) {
+							return false;
+						}
+						LedgerWindowRig.Get<RadioButton>(form,"radioTerminal").Checked=true;
+						return PressSaveOn<FormPayConnect2>(form);
+					});
+					CreditCard creditCardStored=CreditCards.RefreshAll(patient.PatNum).Single();
+					Assert.AreEqual("tok-1|"+clinicNumWanted,creditCardStored.PayConnectToken+"|"+creditCardStored.ClinicNum,tokenBefore+" "+tokenXCharge+"\n"+string.Join("\n",listMessages));
+				}
+			}
+			finally {
+				Prefs.UpdateBool(PrefName.StoreCCtokens,isStoring);
+				PayTerminals.Delete(payTerminal.PayTerminalNum);
+				SetProp(ProgramName.PayConnect,"TerminalProcessingEnabled","0");
+				Cache.Refresh(InvalidType.Programs);
+			}
+		}
+
 		[TestMethod]
 		public void PaySimple_TheOriginal_IsFoundByItsNumber() {
 			Payment charge(double payAmt,decimal amount) => new Payment { PayAmt=payAmt,PaymentSource=CreditCardSource.PaySimple,

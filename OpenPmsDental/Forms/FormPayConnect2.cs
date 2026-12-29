@@ -637,7 +637,10 @@ namespace OpenPmsDental {
 			}
 			_creditCard.CCNumberMasked=cardPaymentMethod.CardLast4Digits.PadLeft(16,'X');
 			_creditCard.Zip=cardPaymentMethod.ZipCode;
-			_creditCard.PayConnectToken="";
+			if(_creditCard.PayConnectToken!=_response.PaymentToken && _creditCard.XChargeToken.IsNullOrEmpty()) {
+				//The clinic whose account knows the card. Another processor's token stays with the clinic that it was saved for: its calls go by this too.
+				_creditCard.ClinicNum=_clinicNum;
+			}
 			_creditCard.PayConnectTokenExp=expiryDate;//Token expiration is the same as CC expiration.
 			_creditCard.PayConnectToken=_response.PaymentToken;
 			_creditCard.CCSource=CreditCardSource.PayConnect;

@@ -507,3 +507,13 @@ alone, so staff typed the card for nothing; with a saved bank account selected t
 For a void or a return it doesn't ask either whether the X-Charge card on file is to be replaced, and "Cannot add a new credit card." no longer stops one.
 
 Tests: `tests/BPAYTests/GiveBackTests`: `PaySimple_AVoidOrReturn_NeedsOnlyTheNumber`, and `PaySimple_AVoidOrReturn_LeavesTheSelectedCardAsItIs` with a bank account.
+
+## Afterwards: a saved card used at one of PayConnect's terminals
+
+2026-12-29. No schema change, no layout change, no new text. With a saved card selected and "Save Card" ticked, a sale or an authorization on a counter terminal writes the token of the card that was used there onto the
+saved card. The token is known in the account of the payment's clinic, but the card kept its old clinic. `FormPayConnect2.SaveCreditCard` now sets the clinic with a new token, as `PaySimple.SetToken` does. A card that has
+a token of X-Charge or Global Payments V1 too keeps its clinic: their calls go by it, and a card has only one.
+
+While the ledger is saved through the OpenPMS API, the card is stored with the transaction's result: the API sets the clinic.
+
+Test: `tests/BPAYTests/GiveBackTests`: `PayConnect_ATerminalSaleOnASavedCard_GivesItTheClinicThatChargedIt`.
