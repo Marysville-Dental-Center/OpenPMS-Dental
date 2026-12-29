@@ -222,7 +222,7 @@ namespace OpenPmsDental
 				QueryObject query;
 				//setup query
 				if(reportAnswerTable!=null) {
-					query=report.AddQuery(reportAnswerTable,"",_hasClinicsEnabled ? SplitByKind.Definition : SplitByKind.None,1,true,_hasClinicsEnabled ? ReportAnswerL.GetClinicNames("") : null);
+					query=report.AddQuery(reportAnswerTable,"",_hasClinicsEnabled ? SplitByKind.Definition : SplitByKind.None,1,true,_hasClinicsEnabled ? ReportAnswerL.GetClinicNames("",reportAnswerTable) : null);
 				}
 				else if(!_hasClinicsEnabled) {
 					query=report.AddQuery(table,"","",SplitByKind.None,1,true);

@@ -270,8 +270,9 @@ namespace OpenPmsDental {
 					ReportAnswerTable reportAnswerTable=null;
 					if(PrefC.HasClinicsEnabled && checkClinicBreakdown.Checked) {
 						reportAnswerTable=reportAnswer?.GetTable("DaysByClinic");
-						query=reportAnswer==null ? report.AddQuery(dtClinic,"","Clinic",SplitByKind.Value,1,true)
-							: report.AddQuery(reportAnswerTable,"",SplitByKind.Definition,1,true,ReportAnswerL.GetClinicNames(" "+Lans.g("FormRpProdInc","(hidden)")));
+						Dictionary<long,string> dictClinicNames=ReportAnswerL.GetClinicNames(" "+Lans.g("FormRpProdInc","(hidden)"),reportAnswerTable,dtClinic);
+						query=reportAnswer==null ? report.AddQuery(dtClinic,"","ClinicNum",SplitByKind.Definition,1,true,dictClinicNames,null)
+							: report.AddQuery(reportAnswerTable,"",SplitByKind.Definition,1,true,dictClinicNames);
 					}
 					else {
 						reportAnswerTable=reportAnswer?.GetTable("Days");

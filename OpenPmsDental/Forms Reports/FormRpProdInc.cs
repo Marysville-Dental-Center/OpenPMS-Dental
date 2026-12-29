@@ -475,10 +475,7 @@ namespace OpenPmsDental {
 				string lastClinic="";
 				DataTable dtClinic=tableDailyProd.Clone();//Clones the structure, not the data.
 				for(int i=0;i<tableDailyProd.Rows.Count;i++) {
-					string currentClinic=tableDailyProd.Rows[i]["Clinic"].ToString();
-					if(currentClinic=="") {
-						currentClinic="Unassigned"; //not actually displayed to the user, so no translation.
-					}
+					string currentClinic=tableDailyProd.Rows[i]["ClinicNum"].ToString();
 					if(lastClinic=="") {
 						lastClinic=currentClinic;
 					}
@@ -588,8 +585,11 @@ namespace OpenPmsDental {
 			try {
 				string title=Lan.g(this,"Date")+": "+DateTime.Today.ToShortDateString();
 				ReportAnswerTable reportAnswerTable=reportAnswer?.GetTable("Transactions");
-				Dictionary<long,string> dictClinicNames=ReportAnswerL.GetClinicNames(GetTextHiddenDaily());
-				if(reportAnswerTable==null) {
+				Dictionary<long,string> dictClinicNames=ReportAnswerL.GetClinicNames(GetTextHiddenDaily(),reportAnswerTable,tableDailyProd);
+				if(reportAnswerTable==null && tableDailyProd.Columns.Contains("ClinicNum") && checkClinicBreakdown.Checked) {
+					query=report.AddQuery(tableDailyProd,title,"ClinicNum",SplitByKind.Definition,1,true,dictClinicNames,null);
+				}
+				else if(reportAnswerTable==null) {
 					query=report.AddQuery(tableDailyProd,title,"ClinicSplit",SplitByKind.Value,1,true);
 				}
 				else if(PrefC.HasClinicsEnabled && checkClinicInfo.Checked && checkClinicBreakdown.Checked) {
@@ -862,8 +862,9 @@ namespace OpenPmsDental {
 				ReportAnswerTable reportAnswerTable=null;
 				if(PrefC.HasClinicsEnabled && checkClinicBreakdown.Checked) {
 					reportAnswerTable=reportAnswer?.GetTable("DaysByClinic");
-					query=reportAnswer==null ? report.AddQuery(dtClinic,"","Clinic",SplitByKind.Value,1,true)
-						: report.AddQuery(reportAnswerTable,"",SplitByKind.Definition,1,true,ReportAnswerL.GetClinicNames(GetTextHidden()));
+					Dictionary<long,string> dictClinicNames=ReportAnswerL.GetClinicNames(GetTextHidden(),reportAnswerTable,dtClinic);
+					query=reportAnswer==null ? report.AddQuery(dtClinic,"","ClinicNum",SplitByKind.Definition,1,true,dictClinicNames,null)
+						: report.AddQuery(reportAnswerTable,"",SplitByKind.Definition,1,true,dictClinicNames);
 				}
 				else {
 					reportAnswerTable=reportAnswer?.GetTable("Days");
@@ -1064,8 +1065,9 @@ namespace OpenPmsDental {
 				ReportAnswerTable reportAnswerTable=null;
 				if(PrefC.HasClinicsEnabled && checkClinicBreakdown.Checked) {
 					reportAnswerTable=reportAnswer?.GetTable("MonthsByClinic");
-					query=reportAnswer==null ? report.AddQuery(dtClinic,"","Clinic",SplitByKind.Value,1,true)
-						: report.AddQuery(reportAnswerTable,"",SplitByKind.Definition,1,true,ReportAnswerL.GetClinicNames(GetTextHidden()));
+					Dictionary<long,string> dictClinicNames=ReportAnswerL.GetClinicNames(GetTextHidden(),reportAnswerTable,dtClinic);
+					query=reportAnswer==null ? report.AddQuery(dtClinic,"","ClinicNum",SplitByKind.Definition,1,true,dictClinicNames,null)
+						: report.AddQuery(reportAnswerTable,"",SplitByKind.Definition,1,true,dictClinicNames);
 				}
 				else {
 					reportAnswerTable=reportAnswer?.GetTable("Months");
@@ -1249,8 +1251,9 @@ namespace OpenPmsDental {
 				ReportAnswerTable reportAnswerTable=null;
 				if(PrefC.HasClinicsEnabled && checkClinicBreakdown.Checked) {
 					reportAnswerTable=reportAnswer?.GetTable("ProvidersByClinic");
-					query=reportAnswer==null ? report.AddQuery(dtClinic,"","Clinic",SplitByKind.Value,1,true)
-						: report.AddQuery(reportAnswerTable,"",SplitByKind.Definition,1,true,ReportAnswerL.GetClinicNames(""));
+					Dictionary<long,string> dictClinicNames=ReportAnswerL.GetClinicNames("",reportAnswerTable,dtClinic);
+					query=reportAnswer==null ? report.AddQuery(dtClinic,"","ClinicNum",SplitByKind.Definition,1,true,dictClinicNames,null)
+						: report.AddQuery(reportAnswerTable,"",SplitByKind.Definition,1,true,dictClinicNames);
 				}
 				else {
 					reportAnswerTable=reportAnswer?.GetTable("Providers");

@@ -117,6 +117,7 @@ masked all the same. The raw reports with fields to choose keep [their rule](../
 that was a bug, corrected in its own queries too, so both ways agree. The exceptions are Capitation Utilization and PPO Write-offs, which are made by plan: a claim whose plan is gone is not in them. A report for one carrier leaves
 out what has no carrier, and Finance Charges for chosen providers or billing types what has no patient. Appointments that were broken, and the lists without amounts, still leave out a row whose patient is gone.
 Aging of A/R has no line for a balance without a patient; a patient whose clinic is gone is in it, and in Insurance Aging, with all clinics.
+Production and Income and Monthly Production Goal have a table "Unassigned" for each clinic that is gone (`ReportsComplex.AddClinicsGone`); the title of such a table is the same from an answer (`ReportAnswerL.GetClinicNames`).
 Tests: `ReportGoneRowsDbTests`.
 
 **Tests:** `OpenPmsApiTests/ReportRunsTests.cs`, against the stand-in; `tests/Shared/ReportStandIn.cs` makes an answer from rows, `tests/Shared/ReportPages.cs` gives what a page prints and exports.

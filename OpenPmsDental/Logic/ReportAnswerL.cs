@@ -75,10 +75,21 @@ namespace OpenPmsDental {
 			return table;
 		}
 
-		///<summary>The titles of the tables that are cut by clinic, by the clinic's number, as the queries name them. textHidden stands after the name of a hidden one.</summary>
-		public static Dictionary<long,string> GetClinicNames(string textHidden) {
+		///<summary>The titles of the tables that are cut by clinic, by the clinic's number, as the queries name them. textHidden stands after the name of a hidden one. A clinic of reportAnswerTable or
+		///of the query's table (its column ClinicNum) that is gone has the title of what has none.</summary>
+		public static Dictionary<long,string> GetClinicNames(string textHidden,ReportAnswerTable? reportAnswerTable=null,DataTable? table=null) {
 			Dictionary<long,string> dictNames=Clinics.GetDeepCopy().ToDictionary(x => x.ClinicNum,x => GetClinicName(x.Description+(x.IsHidden ? textHidden : "")));
 			dictNames[0]=GetClinicName("");
+			if(reportAnswerTable!=null && reportAnswerTable.HasColumn("ClinicNum")) {
+				foreach(ReportAnswerRow reportAnswerRow in reportAnswerTable.Rows) {
+					dictNames.TryAdd(reportAnswerRow.GetNum("ClinicNum"),GetClinicName(""));
+				}
+			}
+			if(table!=null && table.Columns.Contains("ClinicNum")) {
+				foreach(DataRow row in table.Rows) {
+					dictNames.TryAdd(PIn.Long(row["ClinicNum"].ToString()),GetClinicName(""));
+				}
+			}
 			return dictNames;
 		}
 

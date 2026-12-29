@@ -70,6 +70,9 @@ namespace BPROCTests {
 							tableByClinic.Add(new[] { ClinicNumOf(clinic.ClinicNum),funcGetFirst(row) }.Concat(funcGetAmounts(row)).ToArray());
 						}
 					}
+					foreach(DataRow row in funcGet(listClinics).Tables["Clinic"]!.Select().Where(x => !listClinics.Exists(y => y.ClinicNum==PIn.Long(x["ClinicNum"].ToString())))) {//clinics that are gone
+						tableByClinic.Add(new[] { PIn.Long(row["ClinicNum"].ToString()),funcGetFirst(row) }.Concat(funcGetAmounts(row)).ToArray());
+					}
 					listTables.Add(tableByClinic);
 				}
 				return listTables;
@@ -158,8 +161,7 @@ namespace BPROCTests {
 					List<object?> listValues=new List<object?> { PIn.Date(row["Date"].ToString()),null,row["Name"].ToString(),Money(row,"Pt Income")!=0 ? "PatientPayment" : "Procedure",
 						description=="" ? null : description,ProvNumOf(row["Provider"].ToString()!) };
 					if(isClinicInfo) {
-						string clinicName=row["Clinic"].ToString()!;
-						listValues.Add(listClinics.Find(x => x.ClinicNum!=0 && clinicName==x.Description+(x.IsHidden ? " (hidden)" : ""))?.ClinicNum);
+						listValues.Add(ClinicNumOf(PIn.Long(row["ClinicNum"].ToString())));
 					}
 					listValues.AddRange(new object?[] { Money(row,"Production"),Money(row,"Adjust") });
 					listValues.AddRange(WriteOffs(row));
@@ -291,6 +293,59 @@ namespace BPROCTests {
 				Assert.AreEqual("",pages);
 				Assert.AreNotEqual("",title,"It is said.");
 			}
+		}
+
+		///<summary>Two procedures, each in a clinic that is gone: they were in the totals, and in no table by clinic. In the day they were left out altogether.</summary>
+		[TestMethod]
+		public void WhatWasDoneInClinicsThatAreGone_HasATableOfItsOwnForEach() {
+			Patient patient=PatientT.CreatePatient(lName:"Goneclinic");
+			foreach((long clinicNum,double fee) in new[] { (987654321L,43.21),(987654322L,21.43) }) {
+				Procedure procedure=ProcedureT.CreateProcedure(patient,"Z7613",ProcStat.C,"",fee,DATE,provNum:PrefC.GetLong(PrefName.PracticeDefaultProv));
+				DataCore.NonQ("UPDATE procedurelog SET ClinicNum="+POut.Long(clinicNum)+" WHERE ProcNum="+POut.Long(procedure.ProcNum));
+			}
+			foreach(string radioView in new[] { "radioDaily","radioMonthly","radioAnnual","radioProvider" }) {
+				List<(ReportRunRequest reportRunRequest,string file)> listAnswers=CompareAsEachUser("ProductionIncome",() => new FormRpProdInc(),
+					ChooseProdInc(radioView,"radioWriteoffBoth",true,true,true,DATE,DATE.AddDays(28)));
+				foreach(string fee in new[] { "43.21","21.43" }) {
+					StringAssert.Contains(listAnswers[0].file,fee,radioView);
+					Assert.IsFalse(listAnswers[2].file.Contains(fee),radioView+", limited to other clinics");
+				}
+				if(radioView=="radioDaily") {
+					Assert.AreEqual(2,listAnswers[0].file.Split('\n').Count(x => x.Contains("Goneclinic") && x.Contains("\tUnassigned\t")));
+				}
+			}
+			Security.CurUser=_userodWas!;
+			StringAssert.Contains(CompareGoal("radioWriteoffClaim",true).file,"43.21");
+			//Each table by clinic adds up to the totals
+			List<Clinic> listClinics=Clinics.GetClinicsOfAll(Security.CurUser,"Unassigned");
+			List<Provider> listProvs=Providers.GetListReports();
+			foreach((string view,DataSet dataSet) in new[] {
+				("Monthly",RpProdInc.GetMonthlyData(DATE,DATE.AddDays(28),listProvs,listClinics,true,true,true,false,true)),
+				("Annual",RpProdInc.GetAnnualData(DATE,DATE.AddDays(28),listProvs,listClinics,true,true,true,false,true)),
+				("Provider",RpProdInc.GetProviderDataForClinics(DATE,DATE.AddDays(28),listProvs,listClinics,true,true,true,PPOWriteoffDateCalc.InsPayDate)),
+				("Goal",RpProdGoal.GetData(DATE,DATE.AddDays(28),listProvs,listClinics,true,true,PPOWriteoffDateCalc.InsPayDate)) })
+			{
+				Assert.AreEqual(dataSet.Tables["Total"]!.Select().Sum(x => Money(x,"Production")),dataSet.Tables["Clinic"]!.Select().Sum(x => Money(x,"Production")),view);
+				CollectionAssert.AreEqual(new[] { "987654321","987654322" },
+					dataSet.Tables["Clinic"]!.Select().Where(x => x["Clinic"].ToString()=="Unassigned" && x["ClinicNum"].ToString()!="0").Select(x => x["ClinicNum"].ToString()).Distinct().ToArray(),view);
+			}
+		}
+
+		///<summary>A hidden clinic without a description made " (hidden)" of what has no clinic. And rows of the same patient and day came in the order of the query.</summary>
+		[TestMethod]
+		public void Daily_NoClinicIsUnassigned_AndTheOrderIsAlwaysTheSame() {
+			DataCore.NonQ("UPDATE clinic SET Description='' WHERE ClinicNum="+POut.Long(_clinicHidden.ClinicNum));
+			Clinics.RefreshCache();
+			Patient patient=PatientT.CreatePatient(lName:"Tie");
+			foreach(string descript in new[] { "Second","First" }) {
+				ProcedureCode procedureCode=ProcedureCodeT.CreateProcCode("Z761"+descript[0]);
+				DataCore.NonQ("UPDATE procedurecode SET Descript='"+descript+"' WHERE CodeNum="+POut.Long(procedureCode.CodeNum));
+				Procedure procedure=ProcedureT.CreateProcedure(patient,procedureCode.ProcCode,ProcStat.C,"",10,DATE,provNum:PrefC.GetLong(PrefName.PracticeDefaultProv));
+				DataCore.NonQ("UPDATE procedurelog SET ClinicNum=0 WHERE ProcNum="+POut.Long(procedure.ProcNum));
+			}
+			DataTable table=RpProdInc.GetDailyData(DATE,DATE,Providers.GetListReports(),Clinics.GetClinicsOfAll(Security.CurUser,"Unassigned"),true,true,true,true,true,PPOWriteoffDateCalc.ProcDate).Tables["DailyProd"]!;
+			CollectionAssert.AreEqual(new[] { "First Unassigned Unassigned","Second Unassigned Unassigned" },
+				table.Select().Where(x => x["Name"].ToString()!.StartsWith("Tie,",StringComparison.Ordinal)).Select(x => x["Description"]+" "+x["Clinic"]+" "+x["ClinicSplit"]).ToArray());
 		}
 		#endregion Production and Income
 

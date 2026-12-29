@@ -19,6 +19,7 @@ namespace OpenPmsDentalBusiness {
 		{
 			Meth.NoCheckMiddleTierRole();
 			DataSet dataSet=GetMonthlyGoalDataSet(dateFrom,dateTo,listProvs,listClinics,hasAllProvs,hasAllClinics,writeoffPayType,isCEMT);
+			listClinics=ReportsComplex.AddClinicsGone(listClinics,hasAllClinics,dataSet,"ClinicNum");
 			DataTable tableProduction=dataSet.Tables["tableProduction"];
 			DataTable tableAdj=dataSet.Tables["tableAdj"];
 			DataTable tableInsWriteoff=dataSet.Tables["tableInsWriteoff"];
@@ -63,6 +64,7 @@ namespace OpenPmsDentalBusiness {
 			}
 			dtClinic.Columns.Add(new DataColumn("Tot Prod"));
 			dtClinic.Columns.Add(new DataColumn("Clinic"));
+			dtClinic.Columns.Add(new DataColumn("ClinicNum"));
 			//length of array is number of months between the two dates plus one.
 			//The from date and to date will not be more than one year and must will be within the same year due to FormRpProdInc UI validation enforcement.
 			DateTime[] dates=null;
@@ -188,6 +190,7 @@ namespace OpenPmsDentalBusiness {
 					}
 					row["Tot Prod"]=totalproductionForDay.ToString("n");
 					row["Clinic"]=string.IsNullOrEmpty(clinicDesc) ? Lans.g("FormRpProdInc","Unassigned"):clinicDesc;
+					row["ClinicNum"]=listClinics[it].ClinicNum;
 					dtClinic.Rows.Add(row);
 				}
 			}

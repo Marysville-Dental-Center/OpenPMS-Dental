@@ -24,13 +24,9 @@ namespace OpenPmsDentalBusiness {
 			,bool hasAllClinics,bool hasBreakdown,bool hasClinicInfo,bool isUnearnedIncluded,PPOWriteoffDateCalc writeoffType,bool isCEMT=false) 
 		{
 			Meth.NoCheckMiddleTierRole();
-			if(listClinics.Count>0) {
-				_hasClinics=true;
-			}
-			if(!hasClinicInfo) {
-				_hasClinics=false;
-			}
+			_hasClinics=hasClinicInfo && listClinics.Count>0;
 			DataSet dataSet=GetDailyProdIncDataSet(dateFrom,dateTo,listProvs,listClinics,hasAllProvs,hasAllClinics,isUnearnedIncluded,writeoffType,isCEMT);
+			listClinics=ReportsComplex.AddClinicsGone(listClinics,hasAllClinics,dataSet,"Clinic");
 			DataTable tableProduction=dataSet.Tables["tableProduction"];
 			DataTable tableAdj=dataSet.Tables["tableAdj"];
 			DataTable tableInsWriteoff=dataSet.Tables["tableInsWriteoff"];
@@ -57,6 +53,9 @@ namespace OpenPmsDentalBusiness {
 			tableDailyProd.Columns.Add(new DataColumn("Pt Income"));
 			tableDailyProd.Columns.Add(new DataColumn("Ins Income"));
 			tableDailyProd.Columns.Add(new DataColumn("ClinicSplit"));
+			foreach(string column in new[] { "PatNum","Type","ProvNum" }) {//only for the order
+				tableDailyProd.Columns.Add(new DataColumn(column));
+			}
 			for(int i=0;i<tableProduction.Rows.Count;i++) {
 				if(_hasClinics && !listClinics.Exists(x => x.ClinicNum==PIn.Long(tableProduction.Rows[i]["Clinic"].ToString()))) {
 					continue;//Using clinics and the current row is for a clinic that is NOT in the list of clinics we care about.
@@ -81,6 +80,7 @@ namespace OpenPmsDentalBusiness {
 				row["Pt Income"]=0;
 				row["Ins Income"]=0;
 				row["ClinicSplit"]=hasBreakdown ? tableProduction.Rows[i]["Clinic"].ToString():"";
+				SetForOrder(row,tableProduction.Rows[i],"Procedure");
 				tableDailyProd.Rows.Add(row);
 			}
 			for(int i=0;i<tableAdj.Rows.Count;i++) {
@@ -107,6 +107,7 @@ namespace OpenPmsDentalBusiness {
 				row["Pt Income"]=0;
 				row["Ins Income"]=0;
 				row["ClinicSplit"]=hasBreakdown ? tableAdj.Rows[i]["Clinic"].ToString():"";
+				SetForOrder(row,tableAdj.Rows[i],"Adjustment");
 				tableDailyProd.Rows.Add(row);
 			}
 			for(int i=0;i<tableInsWriteoff.Rows.Count;i++) {
@@ -133,6 +134,7 @@ namespace OpenPmsDentalBusiness {
 				row["Pt Income"]=0;
 				row["Ins Income"]=0;
 				row["ClinicSplit"]=hasBreakdown ? tableInsWriteoff.Rows[i]["Clinic"].ToString():"";
+				SetForOrder(row,tableInsWriteoff.Rows[i],"WriteOff");
 				tableDailyProd.Rows.Add(row);
 			}
 			for(int i = 0;i<tableWriteOffAdjustments.Rows.Count;i++) {
@@ -155,6 +157,7 @@ namespace OpenPmsDentalBusiness {
 				row["Pt Income"]=0;
 				row["Ins Income"]=0;
 				row["ClinicSplit"]=hasBreakdown ? tableWriteOffAdjustments.Rows[i]["Clinic"].ToString() : "";
+				SetForOrder(row,tableWriteOffAdjustments.Rows[i],"WriteOffAdjustment");
 				if(!CompareDouble.IsEqual(adjust,0)) {
 					tableDailyProd.Rows.Add(row);
 				}
@@ -184,6 +187,7 @@ namespace OpenPmsDentalBusiness {
 					.ToString();
 				row["Ins Income"]=0;
 				row["ClinicSplit"]=hasBreakdown ? tablePay.Rows[i]["Clinic"].ToString():"";
+				SetForOrder(row,tablePay.Rows[i],"PatientPayment");
 				tableDailyProd.Rows.Add(row);
 			}
 			for(int i=0;i<tableIns.Rows.Count;i++) {
@@ -210,6 +214,7 @@ namespace OpenPmsDentalBusiness {
 				row["Pt Income"]=0;
 				row["Ins Income"]=tableIns.Rows[i]["InsPayAmt"].ToString();
 				row["ClinicSplit"]=hasBreakdown ? tableIns.Rows[i]["Clinic"].ToString():"";
+				SetForOrder(row,tableIns.Rows[i],"InsurancePayment");
 				tableDailyProd.Rows.Add(row);
 			}
 			List<DataRow> listTableDailyProdRows=new List<DataRow>();
@@ -219,12 +224,18 @@ namespace OpenPmsDentalBusiness {
 			listTableDailyProdRows.Sort(RowComparer);
 			DataTable tableDailyProdSorted=tableDailyProd.Clone();
 			tableDailyProdSorted.Rows.Clear();
+			if(_hasClinics) {
+				tableDailyProdSorted.Columns.Add(new DataColumn("ClinicNum"));//the window cuts the tables by it
+			}
 			for(int i=0;i<listTableDailyProdRows.Count;i++) {
 				tableDailyProdSorted.Rows.Add(listTableDailyProdRows[i].ItemArray);
 				//Replace the ClinicNum with the actual description of the clinic.
 				if(_hasClinics) {
-					string clinicDesc=listClinics.Find(x => x.ClinicNum==PIn.Long(tableDailyProdSorted.Rows[i]["Clinic"].ToString())).Description;
-					if(listClinics.Find(c=>c.Description==clinicDesc && c.IsHidden)!=null) {
+					long clinicNum=PIn.Long(tableDailyProdSorted.Rows[i]["Clinic"].ToString());
+					Clinic clinic=listClinics.Find(x => x.ClinicNum==clinicNum);
+					string clinicDesc=clinic.Description;
+					tableDailyProdSorted.Rows[i]["ClinicNum"]=clinicNum;
+					if(clinic.IsHidden) {
 						clinicDesc+=" ("+Lans.g("FormRpProdInc","hidden")+")";
 					}
 					tableDailyProdSorted.Rows[i]["Clinic"]=string.IsNullOrEmpty(clinicDesc) ? Lans.g("FormRpProdInc","Unassigned"):clinicDesc;
@@ -233,9 +244,19 @@ namespace OpenPmsDentalBusiness {
 					}
 				}
 			}
+			foreach(string column in new[] { "PatNum","Type","ProvNum" }) {
+				tableDailyProdSorted.Columns.Remove(column);
+			}
 			DataSet ds=new DataSet("DailyData");
 			ds.Tables.Add(tableDailyProdSorted);
 			return ds;
+		}
+
+		///<summary>What else decides the order of the day's rows (RowComparer).</summary>
+		private static void SetForOrder(DataRow row,DataRow rowOfQuery,string type) {
+			row["PatNum"]=rowOfQuery["PatNum"].ToString();
+			row["Type"]=type;
+			row["ProvNum"]=rowOfQuery["ProvNum"].ToString();
 		}
 
 		///<summary>For all providers: the list, then who has an amount but is not in it (a deleted provider), by name, and "No Provider" last if the list has not got it. So the
@@ -263,6 +284,7 @@ namespace OpenPmsDentalBusiness {
 				_hasClinics=true;
 			}
 			DataSet dataSet=GetDailyProdIncDataSet(dateFrom,dateTo,listProvs,listClinics,hasAllProvs,hasAllClinics,isUnearnedIncluded,writeoffType,isCEMT);
+			listClinics=ReportsComplex.AddClinicsGone(listClinics,hasAllClinics,dataSet,"Clinic");
 			if(hasAllProvs) {
 				listProvs=GetProvsWithRows(listProvs,dataSet);
 			}
@@ -322,6 +344,7 @@ namespace OpenPmsDentalBusiness {
 			dtClinic.Columns.Add(new DataColumn("Total Income"));
 			dtClinic.Columns.Add(new DataColumn("Clinic"));
 			dtClinic.Columns.Add(new DataColumn("Total Pt Income"));
+			dtClinic.Columns.Add(new DataColumn("ClinicNum"));
 			//length of array is number of months between the two dates plus one.
 			//The from date and to date will not be more than one year and must will be within the same year due to FormRpProdInc UI validation enforcement.
 			//Get a list of clinics so that we have access to their descriptions for the report.
@@ -447,6 +470,7 @@ namespace OpenPmsDentalBusiness {
 					row["Ins Income"]=insincome.ToString("n");
 					row["Total Income"]=totalincome.ToString("n");
 					row["Clinic"]=string.IsNullOrEmpty(clinicDesc) ? Lans.g("FormRpProdInc","Unassigned"):clinicDesc;
+					row["ClinicNum"]=listClinics[it].ClinicNum;
 					if(hasData) {
 						dtClinic.Rows.Add(row);//prevents adding row if there is no data for the provider
 					}
@@ -836,7 +860,7 @@ namespace OpenPmsDentalBusiness {
 				+"procedurelog.ClinicNum Clinic, "
 				+"procedurelog.ProcFee*(procedurelog.UnitQty+procedurelog.BaseUnits)-IFNULL(SUM(claimproc.WriteOff),0) Production, "
 				+"procedurelog.ProcNum, "
-				+"provider.ProvNum "
+				+"provider.ProvNum, procedurelog.PatNum "
 				+"FROM procedurelog "
 				+"LEFT JOIN patient ON patient.PatNum=procedurelog.PatNum "
 				+"LEFT JOIN provider ON procedurelog.ProvNum=provider.ProvNum "
@@ -874,7 +898,7 @@ namespace OpenPmsDentalBusiness {
 				+"adjustment.ClinicNum Clinic, "
 				+"adjustment.AdjAmt AdjAmt, "
 				+"adjustment.AdjNum, "
-				+"provider.ProvNum "
+				+"provider.ProvNum, adjustment.PatNum "
 				+"FROM adjustment "
 				+"LEFT JOIN patient ON adjustment.PatNum=patient.PatNum "
 				+"LEFT JOIN definition ON adjustment.AdjType=definition.DefNum "
@@ -911,7 +935,7 @@ namespace OpenPmsDentalBusiness {
 					+"-SUM(claimproc.WriteOff) WriteOff, "
 					+"claimproc.ClaimNum, "
 					+"claimproc.ClaimProcNum, "
-					+"provider.ProvNum "
+					+"provider.ProvNum, claimproc.PatNum "
 					+"FROM claimproc "
 					+"LEFT JOIN patient ON claimproc.PatNum = patient.PatNum "
 					+"LEFT JOIN provider ON provider.ProvNum = claimproc.ProvNum "
@@ -938,7 +962,7 @@ namespace OpenPmsDentalBusiness {
 					+"-SUM(claimproc.WriteOff) WriteOff,"
 					+"claimproc.ClaimNum, "
 					+"claimproc.ClaimProcNum, "
-					+"provider.ProvNum "
+					+"provider.ProvNum, claimproc.PatNum "
 					+"FROM claimproc "
 					+"LEFT JOIN patient ON claimproc.PatNum = patient.PatNum "
 					+"LEFT JOIN provider ON provider.ProvNum = claimproc.ProvNum "
@@ -964,7 +988,7 @@ namespace OpenPmsDentalBusiness {
 					+"CONCAT(COALESCE(CONCAT(procedurecode.AbbrDesc,' '),''),COALESCE(carrier.CarrierName,'')) Description, "//both might be null, which is ok.
 					+"claimproc.ClinicNum Clinic, "
 					+"claimproc.ClaimProcNum, "
-					+"provider.ProvNum "
+					+"provider.ProvNum, claimproc.PatNum "
 					+"FROM claimproc "
 					+"INNER JOIN claimsnapshot ON claimsnapshot.ClaimProcNum=claimproc.ClaimProcNum AND "+ClaimSnapshots.GetSqlIsFirst()
 					+"LEFT JOIN procedurelog ON procedurelog.ProcNum=claimproc.ProcNum "
@@ -1010,7 +1034,7 @@ namespace OpenPmsDentalBusiness {
 				+"SUM(IF(paysplit.UnearnedType = 0,paysplit.SplitAmt,0)) PayAmt, "
 				+"SUM(IF(paysplit.UnearnedType != 0,paysplit.SplitAmt,0)) UnearnedIncome, "
 				+"payment.PayNum, "
-				+"provider.ProvNum "
+				+"provider.ProvNum, paysplit.PatNum "
 				+"FROM paysplit "
 				+"LEFT JOIN payment ON payment.PayNum=paysplit.PayNum "
 				+"LEFT JOIN patient ON patient.PatNum=paysplit.PatNum "
@@ -1050,7 +1074,7 @@ namespace OpenPmsDentalBusiness {
 				+"claimproc.ClinicNum Clinic, "
 				+"SUM(claimproc.InsPayAmt) InsPayAmt, "
 				+"claimproc.ClaimNum, "
-				+"provider.ProvNum "
+				+"provider.ProvNum, claimproc.PatNum "
 				+"FROM claimproc "
 				+"LEFT JOIN patient ON claimproc.PatNum=patient.PatNum "
 				+"LEFT JOIN insplan ON claimproc.PlanNum=insplan.PlanNum "
@@ -1093,7 +1117,7 @@ namespace OpenPmsDentalBusiness {
 					+"-SUM(claimproc.WriteOff) WriteOff, "
 					+"claimproc.ClaimNum, "
 					+"claimproc.ClaimProcNum, "
-					+"provider.ProvNum "
+					+"provider.ProvNum, claimproc.PatNum "
 					+"FROM claimproc "
 					+"LEFT JOIN claimsnapshot ON claimsnapshot.ClaimProcNum=claimproc.ClaimProcNum AND "+ClaimSnapshots.GetSqlIsFirst()
 					+"LEFT JOIN patient ON claimproc.PatNum = patient.PatNum "
@@ -1529,6 +1553,7 @@ namespace OpenPmsDentalBusiness {
 				_hasClinics=true;
 			}
 			DataSet dataSet=GetMonthlyProdIncDataSet(dateFrom,dateTo,listProvs,listClinics,writeOffPay,hasAllProvs,hasAllClinics,hasChangeInWriteoff,isUnearnedIncluded,isCEMT);
+			listClinics=ReportsComplex.AddClinicsGone(listClinics,hasAllClinics,dataSet,"ClinicNum");
 			DataTable tableProduction=dataSet.Tables["tableProduction"];
 			DataTable tableAdj=dataSet.Tables["tableAdj"];
 			DataTable tableInsWriteoff=dataSet.Tables["tableInsWriteoff"];
@@ -1591,6 +1616,7 @@ namespace OpenPmsDentalBusiness {
 			dtClinic.Columns.Add(new DataColumn("Total Income"));
 			dtClinic.Columns.Add(new DataColumn("Clinic"));
 			dtClinic.Columns.Add(new DataColumn("Total Pt Income"));
+			dtClinic.Columns.Add(new DataColumn("ClinicNum"));
 			//length of array is number of months between the two dates plus one.
 			//The from date and to date will not be more than one year and must will be within the same year due to FormRpProdInc UI validation enforcement.
 			DateTime[] dates=null;
@@ -1747,6 +1773,7 @@ namespace OpenPmsDentalBusiness {
 					row["Ins Income"]=insincome.ToString("n");
 					row["Total Income"]=totalincome.ToString("n");
 					row["Clinic"]=string.IsNullOrEmpty(clinicDesc) ? Lans.g("FormRpProdInc","Unassigned"):clinicDesc;
+					row["ClinicNum"]=listClinics[it].ClinicNum;
 					dtClinic.Rows.Add(row);
 				}
 			}
@@ -2171,6 +2198,7 @@ namespace OpenPmsDentalBusiness {
 				_hasClinics=true;
 			}
 			DataSet dataSet=GetAnnualProdIncDataSet(dateFrom,dateTo,listProvs,listClinics,writeOffPay,hasAllProvs,hasAllClinics,hasChangeInWriteoff,isUnearnedIncluded,isCEMT);
+			listClinics=ReportsComplex.AddClinicsGone(listClinics,hasAllClinics,dataSet,"ClinicNum");
 			DataTable tableProduction=dataSet.Tables["tableProduction"];
 			DataTable tableAdj=dataSet.Tables["tableAdj"];
 			DataTable tableInsWriteoff=dataSet.Tables["tableInsWriteoff"];
@@ -2227,6 +2255,7 @@ namespace OpenPmsDentalBusiness {
 			dtClinic.Columns.Add(new DataColumn("Total Income"));
 			dtClinic.Columns.Add(new DataColumn("Clinic"));
 			dtClinic.Columns.Add(new DataColumn("Total Pt Income"));
+			dtClinic.Columns.Add(new DataColumn("ClinicNum"));
 			//length of array is number of months between the two dates plus one.
 			//The from date and to date will not be more than one year and must will be within the same year due to FormRpProdInc UI validation enforcement.
 			DateTime[] dates=null;
@@ -2361,6 +2390,7 @@ namespace OpenPmsDentalBusiness {
 					row["Total Income"]=totalincome.ToString("n");
 					row["Total Pt Income"]=totalPtIncome.ToString("n");
 					row["Clinic"]=string.IsNullOrEmpty(clinicDesc) ? Lans.g("FormRpProdInc","Unassigned"):clinicDesc;
+					row["ClinicNum"]=listClinics[it].ClinicNum;
 					dtClinic.Rows.Add(row);  //adds row to table
 				}
 			}
@@ -2714,7 +2744,23 @@ namespace OpenPmsDentalBusiness {
 			if(xProvider!=yProvider) {//Then by provider (just for looks).
 				return String.Compare(xProvider,yProvider);
 			}
-			return 0;
+			//The rest so that the order is the same each time.
+			int result=PIn.Long(x["PatNum"].ToString()).CompareTo(PIn.Long(y["PatNum"].ToString()));
+			if(result==0) {
+				result=string.CompareOrdinal(x["Type"].ToString(),y["Type"].ToString());
+			}
+			if(result==0) {
+				result=string.Compare(x["Description"].ToString(),y["Description"].ToString(),StringComparison.OrdinalIgnoreCase);
+			}
+			if(result==0) {
+				result=PIn.Long(x["ProvNum"].ToString()).CompareTo(PIn.Long(y["ProvNum"].ToString()));
+			}
+			foreach(string column in new[] { "Production","Adjust","Writeoff","Writeoff Est","Writeoff Adj","Pt Income","Ins Income" }) {
+				if(result==0 && x.Table.Columns.Contains(column)) {
+					result=PIn.Decimal(x[column].ToString()).CompareTo(PIn.Decimal(y[column].ToString()));
+				}
+			}
+			return result;
 		}
 		
 		///<summary>This class is only used for the Provider Payroll report.  It is to be able to use Linq to cut down on processing time.</summary>

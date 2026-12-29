@@ -312,7 +312,7 @@ namespace OpenPmsDental {
 				QueryObject queryObject;
 				if(reportAnswerTable!=null) {
 					queryObject=reportComplex.AddQuery(reportAnswerTable,Lan.g(this,"Date")+": "+DateTime.Today.ToString("d"),_hasClinicsEnabled ? SplitByKind.Definition : SplitByKind.None,0,true,
-						_hasClinicsEnabled ? ReportAnswerL.GetClinicNames("") : null);
+						_hasClinicsEnabled ? ReportAnswerL.GetClinicNames("",reportAnswerTable) : null);
 				}
 				else if(PrefC.HasClinicsEnabled) {//Split the query up by clinics.
 					queryObject=reportComplex.AddQuery(table,Lan.g(this,"Date")+": "+DateTime.Today.ToString("d"),"ClinicDesc",SplitByKind.Value,0,true);

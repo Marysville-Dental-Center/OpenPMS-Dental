@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.Data;
+using System.Linq;
 using System.Reflection;
 using System.Text;
 using System.Threading;
@@ -46,6 +47,18 @@ namespace OpenPmsDentalBusiness {
 				}
 			}
 			return dataSet;
+		}
+
+		///<summary>With all clinics: the list, then each clinic that has rows but is not in it (one that is gone), by its number, without a name. So the tables by clinic have every amount that the
+		///totals have. column: the number of the clinic in the tables of dataSet.</summary>
+		public static List<Clinic> AddClinicsGone(List<Clinic> listClinics,bool hasAllClinics,DataSet dataSet,string column) {
+			Meth.NoCheckMiddleTierRole();
+			if(!hasAllClinics || listClinics.Count==0) {
+				return listClinics;
+			}
+			IEnumerable<long> clinicNumsGone=dataSet.Tables.Cast<DataTable>().Where(x => x.Columns.Contains(column)).SelectMany(x => x.Rows.Cast<DataRow>()).Select(x => PIn.Long(x[column].ToString()))
+				.Distinct().Except(listClinics.Select(x => x.ClinicNum)).OrderBy(x => x);
+			return listClinics.Concat(clinicNumsGone.Select(x => new Clinic { ClinicNum=x,Abbr="",Description="" })).ToList();
 		}
 
 		///<summary>Wrapper method to call the passed-in func in a seperate thread connected to the reporting server.
