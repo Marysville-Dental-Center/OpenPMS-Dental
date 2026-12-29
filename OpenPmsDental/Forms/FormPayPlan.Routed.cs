@@ -28,7 +28,8 @@ namespace OpenPmsDental {
 				ClinicNum=comboClinic.GetClinicNumToStore(0),//one clinic for every charge: with nothing selected, none
 				ListAdjustments=_listAdjustments,
 				IsNewSchedule=_isNewSchedule,
-				IsClosing=isClosing
+				IsClosing=isClosing,
+				ETagShown=_eTagShown
 			};
 			payPlanToSave.ListAnswered.AddRange(_listAnswered);
 			_listAnswered.Clear();
@@ -45,6 +46,7 @@ namespace OpenPmsDental {
 			_listAdjustments.Clear();
 			_listLogs.Clear();
 			_isNewSchedule=false;
+			_eTagShown="";//the version after this save is read when the next one needs it
 			return true;
 		}
 

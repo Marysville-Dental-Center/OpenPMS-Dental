@@ -221,6 +221,12 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			return IsOn() && (ApiRows.FuncGetSessionOverride??ApiConnection.GetSession)().KeptSaves.IsMaybeDone(saved);
 		}
 
+		///<summary>Name, guarantor, provider and clinic. Not a whole row: never saved as one.</summary>
+		internal static Patient ToPatient(AccountPerson accountPerson) {
+			return new Patient { PatNum=accountPerson.PatNum,LName=accountPerson.LName,FName=accountPerson.FName,MiddleI=accountPerson.MiddleI,Preferred=accountPerson.Preferred,Guarantor=accountPerson.Guarantor,
+				ClinicNum=accountPerson.ClinicNum??0,PriProv=accountPerson.PriProv??0 };
+		}
+
 		public static Dictionary<string,long> Path(string name,long key) {
 			return SetupListCalls.Path(name,key);
 		}

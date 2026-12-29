@@ -1,0 +1,178 @@
+// READS-PAYMENTS, piece P5 (docs/port-notes/READS-PAYMENTS.md, section 8): one payment plan with what its window shows, in one answer of the OpenPMS API: getPayPlanEdit, or getNewPayPlanEdit for one that
+// nothing has stored yet. The facts are made into the rows that the program's two windows work with.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Data;
+using System.Linq;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using OpenPmsDentalBusiness.Api.Procs;
+using OpenPmsDentalBusiness.Api.Rows;
+using OpenPmsDentalBusiness.Api.Workflow;
+
+namespace OpenPmsDentalBusiness.Api.Ledger {
+	using PayPlan=OpenPmsDentalBusiness.PayPlan;//the API has classes of its own by these names
+	using PayPlanCharge=OpenPmsDentalBusiness.PayPlanCharge;
+	using PayPlanLink=OpenPmsDentalBusiness.PayPlanLink;
+
+	///<summary>Two are equal when they ask the same.</summary>
+	public sealed class PayPlanEditQuestion:IApiScreenAsked,IEquatable<PayPlanEditQuestion> {
+		///<summary>0 for one that nothing has stored yet.</summary>
+		public long PayPlanNum { get; }
+		public long PatNum { get; }
+
+		private PayPlanEditQuestion(long payPlanNum,long patNum) {
+			PayPlanNum=payPlanNum;
+			PatNum=patNum;
+		}
+
+		///<summary>For a plan of PayPlanNum 0 what the window of a new one needs.</summary>
+		public static PayPlanEditQuestion For(PayPlan payPlan) {
+			return new PayPlanEditQuestion(payPlan.PayPlanNum,payPlan.PatNum);
+		}
+
+		internal ApiOperation Operation => PayPlanNum>0 ? ApiOperations.GetPayPlanEdit : ApiOperations.GetNewPayPlanEdit;
+
+		public ApiCall MakeCall() {
+			return new ApiCall(Operation) { PathValues=PayPlanNum>0 ? LedgerCalls.Path("PayPlanNum",PayPlanNum) : null,
+				Query=PayPlanNum>0 ? new List<KeyValuePair<string,string>>() : new List<KeyValuePair<string,string>> { KeyValuePair.Create("PatNum",ProcedureCalls.ToText(PatNum)) } };
+		}
+
+		public ApiNamedScreen? ToNamed() {
+			return ApiNamedScreen.Of(MakeCall(),typeof(JsonObject));
+		}
+
+		public ApiScreenScope ToScope() {
+			return new ApiScreenScope(patNums:PatNum>0 ? new[] { PatNum } : null).WithRequest(MakeCall().Query!.Select(x => x.Key),key:PayPlanNum>0 ? PayPlanNum : (long?)null);
+		}
+
+		public bool Equals(PayPlanEditQuestion? other) {
+			return other!=null && PayPlanNum==other.PayPlanNum && PatNum==other.PatNum;
+		}
+
+		public override bool Equals(object? obj) {
+			return Equals(obj as PayPlanEditQuestion);
+		}
+
+		public override int GetHashCode() {
+			return HashCode.Combine(PayPlanNum,PatNum);
+		}
+	}
+
+	///<summary>One answer, made into what the windows work with off their thread. The lists and tables are not changed by a window, which copies what it works on.</summary>
+	public sealed class PayPlanEditData {
+		public PayPlanEditQuestion Question { get; }
+		public PayPlanEditWindow Answer { get; }
+		///<summary>The plan with its charges (by date) and links; null for a new one.</summary>
+		public PayPlanStored? Stored { get; }
+		///<summary>The version that the plan's saves take; "" for a new one.</summary>
+		public string WholeETag { get; }
+		///<summary>What was paid on it: by patients, or on an insurance plan by insurance.</summary>
+		public double AmtPaid { get; }
+		public List<PaySplit> ListPaySplits { get; }
+		///<summary>As PaySplits.GetForPayPlan: ListPaySplits row by row, each with CheckNum, PayAmt and PayType of its payment.</summary>
+		public DataTable TablePaySplits { get; }
+		///<summary>As ClaimProcs.GetBundlesForPayPlan.</summary>
+		public DataTable TableInsurancePayments { get; }
+		///<summary>A dynamic plan's charges to come.</summary>
+		public List<PayPlanCharge> ListProjected { get; }
+		///<summary>Name, guarantor, provider and clinic of everybody in the answer.</summary>
+		public List<Patient> ListPatients { get; }
+		public Patient Patient { get; }
+		///<summary>The patient's family, with the same columns. Not whole: a window that is opened from here and takes a whole family gets it read.</summary>
+		public Family Family { get; }
+
+		///<summary>For a window that needs the answer at once, after its save. Waits for it.</summary>
+		public static PayPlanEditData Read(PayPlanEditQuestion payPlanEditQuestion) {
+			ApiCall apiCall=payPlanEditQuestion.MakeCall();
+			return new PayPlanEditData(payPlanEditQuestion,LedgerCalls.Read<JsonObject>(apiCall.Operation,apiCall.PathValues,apiCall.Query!.Select(x => (x.Key,x.Value)).ToArray()).Value!);
+		}
+
+		///<summary>Throws ApiException when something is missing or cannot be read.</summary>
+		public PayPlanEditData(PayPlanEditQuestion payPlanEditQuestion,JsonObject jsonObject) {
+			Question=payPlanEditQuestion;
+			ApiOperation apiOperation=payPlanEditQuestion.Operation;
+			try {
+				Answer=jsonObject.Deserialize<PayPlanEditWindow>(ApiJson.Options)!;
+			}
+			catch(JsonException) {
+				throw ApiRowValues.MakeInvalidAnswer(apiOperation.OperationId,"a part");//the reason could quote a value
+			}
+			WholeETag=Answer.WholeETag??"";
+			ListProjected=new List<PayPlanCharge>();
+			if(payPlanEditQuestion.PayPlanNum>0) {
+				Stored=PayPlanSaves.ToStored(jsonObject,apiOperation);
+				if(Stored.PayPlanCur.PayPlanNum!=payPlanEditQuestion.PayPlanNum || WholeETag=="") {
+					throw ApiRowValues.MakeInvalidAnswer(apiOperation.OperationId,WholeETag=="" ? nameof(Answer.WholeETag) : nameof(Answer.PayPlan));
+				}
+				ListProjected=PayPlanProjections.ToPayPlanCharges(new PayPlanChargeList { Items=Answer.Projected },Stored.PayPlanCur);
+			}
+			ListPaySplits=LedgerCalls.ToRows<PaySplit>(jsonObject[nameof(Answer.Splits)],apiOperation);
+			TablePaySplits=MakeTablePaySplits(apiOperation.OperationId);
+			TableInsurancePayments=MakeTableInsurancePayments();
+			AmtPaid=Stored?.PayPlanCur.PlanNum>0 ? (double)Answer.InsurancePayments.Sum(x => x.InsPayAmt) : (double)ListPaySplits.Sum(x => (decimal)x.SplitAmt);
+			ListPatients=Answer.Patients.Select(LedgerCalls.ToPatient).ToList();
+			Patient=ListPatients.Find(x => x.PatNum==Answer.PatNum)??throw ApiRowValues.MakeInvalidAnswer(apiOperation.OperationId,nameof(Answer.Patients));
+			HashSet<long> hashSetFamily=Answer.Patients.Where(x => x.IsInFamily).Select(x => x.PatNum).ToHashSet();
+			Family=new Family(ListPatients.FindAll(x => hashSetFamily.Contains(x.PatNum) || x==Patient).OrderByDescending(x => x.PatNum==x.Guarantor).ToList());
+		}
+
+		///<summary>Null for somebody who is not in the answer.</summary>
+		public Patient? GetPatient(long patNum) {
+			return ListPatients.Find(x => x.PatNum==patNum);
+		}
+
+		///<summary>The insurance of an insurance plan, in the words of InsPlans.GetDescript. "" when it is gone.</summary>
+		public string GetInsuranceText() {
+			if(Answer.InsurancePlan==null) {
+				return "";
+			}
+			return GetInsuranceText(Answer.InsurancePlan.CarrierName,GetPatient(Answer.InsurancePlan.Subscriber)?.GetNameFL()??"");
+		}
+
+		///<summary>As InsPlans.GetDescript.</summary>
+		public static string GetInsuranceText(string carrierName,string subscriberNameFL) {
+			return (carrierName.Length>20 ? carrierName.Substring(0,20)+"..." : carrierName)+" ("+subscriberNameFL+")";
+		}
+
+		private DataTable MakeTablePaySplits(string operationId) {
+			Dictionary<long,PayPlanEditWindowPaymentsItem> dictPayments=Answer.Payments.GroupBy(x => x.PayNum).ToDictionary(x => x.Key,x => x.First());
+			DataTable table=MakeTable(("PayNum",typeof(long)),("ProvNum",typeof(long)),("CheckNum",typeof(string)),("PayAmt",typeof(double)),("PayType",typeof(long)));
+			foreach(PaySplit paySplit in ListPaySplits) {
+				if(!dictPayments.TryGetValue(paySplit.PayNum,out PayPlanEditWindowPaymentsItem? payment)) {
+					throw ApiRowValues.MakeInvalidAnswer(operationId,nameof(Answer.Payments));
+				}
+				table.Rows.Add(paySplit.PayNum,paySplit.ProvNum,payment.CheckNum,(double)payment.PayAmt,payment.PayType??0);
+			}
+			return table;
+		}
+
+		private DataTable MakeTableInsurancePayments() {
+			DataTable table=MakeTable(("ClaimNum",typeof(long)),("CheckNum",typeof(string)),("DateCP",typeof(DateTime)),("CheckAmt",typeof(double)),("ClaimPaymentNum",typeof(long)),("PayType",typeof(long)),
+				("ProvNum",typeof(long)),("InsPayAmt",typeof(double)));
+			foreach(PayPlanEditWindowInsurancePaymentsItem payment in Answer.InsurancePayments) {
+				table.Rows.Add(payment.ClaimNum,payment.CheckNum??"",payment.DateCP?.ToDateTime(TimeOnly.MinValue)??DateTime.MinValue,(double)(payment.CheckAmt??0),payment.ClaimPaymentNum??0,payment.PayType??0,payment.ProvNum??0,
+					(double)payment.InsPayAmt);
+			}
+			return table;
+		}
+
+		///<summary>With the types that the database gives them.</summary>
+		private static DataTable MakeTable(params (string name,Type type)[] arrayColumns) {
+			DataTable table=new DataTable();
+			foreach((string name,Type type) in arrayColumns) {
+				table.Columns.Add(name,type);
+			}
+			return table;
+		}
+
+		///<summary>The question of Select Payment Plan. A plan that is gone is not in the answer.</summary>
+		public static ApiListQuestion AskFigures(IEnumerable<PayPlan> enumerablePayPlans) {
+			List<PayPlan> listPayPlans=enumerablePayPlans.ToList();
+			return new ApiListQuestion(ApiOperations.ListPayPlanFigures,new (string,string?)[] { ("PayPlanNums",string.Join(",",listPayPlans.Select(x => x.PayPlanNum).Distinct().Select(ProcedureCalls.ToText))) },
+				patNums:listPayPlans.Select(x => x.PatNum).Distinct().ToArray());
+		}
+	}
+}

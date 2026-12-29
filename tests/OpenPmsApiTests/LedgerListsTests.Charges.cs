@@ -26,7 +26,7 @@ namespace OpenPmsApi.Tests {
 
 		#region An account
 		///<summary>A patient with two completed procedures, a planned one, an adjustment on nothing and money that is on nothing: until it is disposed.</summary>
-		private sealed class Owed:IDisposable {
+		private sealed partial class Owed:IDisposable {
 			public readonly Patient PatientCur;
 			public readonly Procedure ProcedureOld;
 			public readonly Procedure ProcedureNew;

@@ -75,6 +75,8 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		///<summary>Close Plan: closes it in the same save.</summary>
 		public bool IsClosing { get; set; }
 		public List<string> ListAnswered { get; }=new List<string>();
+		///<summary>The version that the window read through the API, "" when it read the database (LedgerCalls.Save).</summary>
+		public string ETagShown { get; set; }="";
 
 		public PayPlanToSave(PayPlan payPlan,PayPlan? payPlanOld) {
 			PayPlanCur=payPlan;
@@ -177,7 +179,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 						throw SetupListCalls.MakeChangedElsewhere(apiOperation,What);
 					}
 					return eTag;
-				},isCreating:payPlanOld==null,what:What).Value!;
+				},isCreating:payPlanOld==null,what:What,eTagShown:payPlanOld==null ? "" : payPlanToSave.ETagShown).Value!;
 			PayPlanStored payPlanStoredNow=ToStored(jsonObject,apiOperation);
 			LedgerCalls.TakeStored(payPlanToSave.PayPlanCur,payPlanStoredNow.PayPlanCur);
 			payPlanToSave.PayPlanCur.IsNew=false;
@@ -224,7 +226,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			return jsonObject;
 		}
 
-		private static PayPlanStored ToStored(JsonObject jsonObject,ApiOperation apiOperation) {
+		internal static PayPlanStored ToStored(JsonObject jsonObject,ApiOperation apiOperation) {
 			List<PayPlanCharge> listCharges=LedgerCalls.ToRows<PayPlanCharge>(jsonObject["Charges"],apiOperation);
 			foreach(PayPlanCharge payPlanCharge in listCharges.Where(x => x.ChargeType==PayPlanChargeType.Credit && IsUndated(x))) {
 				payPlanCharge.ChargeDate=DateTime.MaxValue.Date;
@@ -244,7 +246,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		#endregion Save
 
 		///<summary>Delete of both plan windows. isCanceled: a new plan that was stored to be printed or signed, and whose window is then closed without saving: its adjustments go with it.</summary>
-		public static void Delete(PayPlan payPlan,PayPlan payPlanOld,bool isCanceled=false) {
+		public static void Delete(PayPlan payPlan,PayPlan payPlanOld,bool isCanceled=false,string eTagShown="") {
 			ApiOperation apiOperation=ApiOperations.DeletePayPlan;
 			LedgerCalls.Delete(payPlan,apiOperation,LedgerCalls.Path("PayPlanNum",payPlanOld.PayPlanNum),() => {
 				(PayPlanStored payPlanStored,string eTag)=Read(payPlanOld.PayPlanNum);
@@ -252,7 +254,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 					throw SetupListCalls.MakeChangedElsewhere(apiOperation,What);
 				}
 				return eTag;
-			},What,isCanceled ? ("Canceled","true") : ((string,string)?)null);
+			},What,isCanceled ? ("Canceled","true") : ((string,string)?)null,eTagShown:eTagShown);
 		}
 
 		#region Production and charges of a dynamic plan

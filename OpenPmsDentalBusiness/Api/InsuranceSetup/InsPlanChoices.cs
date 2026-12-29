@@ -14,6 +14,8 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 		public long InsSubNum { get; private set; }
 		public long PlanNum { get; private set; }
 		public string SubscriberName { get; private set; }="";
+		///<summary>First name first, as a payment plan's text has it.</summary>
+		public string SubscriberNameFL { get; private set; }="";
 		///<summary>"" when the plan or its carrier is gone.</summary>
 		public string CarrierName { get; private set; }="";
 		///<summary>0001-01-01 for none, as DateTerm.</summary>
@@ -37,14 +39,15 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 			return new InsPlanChoice {
 				InsSubNum=insPlanToChoose.InsSubNum,PlanNum=insPlanToChoose.PlanNum,CarrierName=insPlanToChoose.CarrierName,
 				SubscriberName=patientNames==null ? "" : Patients.GetNameLF(patientNames.LName,patientNames.FName,patientNames.Preferred,patientNames.MiddleI),
+				SubscriberNameFL=patientNames==null ? "" : Patients.GetNameFL(patientNames.LName,patientNames.FName,patientNames.Preferred,patientNames.MiddleI),
 				DateEffective=ToDate(insPlanToChoose.DateEffective),DateTerm=ToDate(insPlanToChoose.DateTerm),IsOfPatient=insPlanToChoose.IsOfPatient,
 				PatPlanCount=insPlanToChoose.PatPlanCount,ClaimFormNum=insPlanToChoose.ClaimFormNum??0,IsMedical=insPlanToChoose.IsMedical,IsPlanGone=insPlanToChoose.IsPlanGone,
 			};
 		}
 
-		internal static InsPlanChoice From(InsSub insSub,InsPlan? insPlan,string subscriberName,bool isOfPatient,int patPlanCount) {
+		internal static InsPlanChoice From(InsSub insSub,InsPlan? insPlan,string subscriberName,string subscriberNameFL,bool isOfPatient,int patPlanCount) {
 			return new InsPlanChoice {
-				InsSubNum=insSub.InsSubNum,PlanNum=insSub.PlanNum,CarrierName=insPlan==null ? "" : Carriers.GetName(insPlan.CarrierNum),SubscriberName=subscriberName,
+				InsSubNum=insSub.InsSubNum,PlanNum=insSub.PlanNum,CarrierName=insPlan==null ? "" : Carriers.GetName(insPlan.CarrierNum),SubscriberName=subscriberName,SubscriberNameFL=subscriberNameFL,
 				DateEffective=insSub.DateEffective,DateTerm=insSub.DateTerm,IsOfPatient=isOfPatient,PatPlanCount=patPlanCount,ClaimFormNum=insPlan?.ClaimFormNum??0,
 				IsMedical=insPlan?.IsMedical??false,IsPlanGone=insPlan==null,
 			};
@@ -90,7 +93,7 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 			Dictionary<long,InsPlan> dictInsPlans=InsPlans.RefreshForSubList(listInsSubs).ToDictionary(x => x.PlanNum);
 			List<PatPlan> listPatPlans=PatPlans.Refresh(patNum);
 			Dictionary<long,int> dictCounts=PatPlans.GetCountsBySubNum(listInsSubs.Select(x => x.InsSubNum).ToList());
-			return new InsPlanChoices(listInsSubs.Select(x => InsPlanChoice.From(x,dictInsPlans.TryGetValue(x.PlanNum,out InsPlan? insPlan) ? insPlan : null,family.GetNameInFamLF(x.Subscriber),
+			return new InsPlanChoices(listInsSubs.Select(x => InsPlanChoice.From(x,dictInsPlans.TryGetValue(x.PlanNum,out InsPlan? insPlan) ? insPlan : null,family.GetNameInFamLF(x.Subscriber),family.GetNameInFamFL(x.Subscriber),
 				listPatPlans.Exists(y => y.InsSubNum==x.InsSubNum),dictCounts.TryGetValue(x.InsSubNum,out int count) ? count : 0)).ToList(),
 				listPatPlans.Select(x => (x.InsSubNum,x.Relationship)).ToList());
 		}

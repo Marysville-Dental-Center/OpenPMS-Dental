@@ -72,12 +72,14 @@ namespace OpenPmsDental{
 			InitializeLayoutManager();
 			_textLimits.Set<PayPlan>(textNote,nameof(PayPlan.Note));
 			_textLimits.Set<PayPlanCharge>(textInsPlan,nameof(PayPlanCharge.Note));
-			_patient=Patients.GetPat(payPlan.PatNum);
 			_payPlan=payPlan.Copy();
 			_payPlanOld=_payPlan.Copy();
-			_family=Patients.GetFamily(_patient.PatNum);
-			_listInsSubs=InsSubs.RefreshForFam(_family);
-			_listInsPlans=InsPlans.RefreshForSubList(_listInsSubs);
+			if(!LedgerL.IsReadThroughApi) {
+				_patient=Patients.GetPat(payPlan.PatNum);
+				_family=Patients.GetFamily(_patient.PatNum);
+				_listInsSubs=InsSubs.RefreshForFam(_family);
+				_listInsPlans=InsPlans.RefreshForSubList(_listInsSubs);
+			}
 			_formPayPlanOptions=new FormPaymentPlanOptions(_payPlan.PaySchedule);
 			_formPayPlanRecalculate=new FormPayPlanRecalculate();
 			if(_payPlan.PlanNum!=0) {
@@ -87,11 +89,17 @@ namespace OpenPmsDental{
 		}
 
 		private void FormPayPlan_Load(object sender,System.EventArgs e) {
+			if(!Reads_Open()) {
+				Fill();
+			}
+		}
+
+		private void Fill() {
 			comboCategory.Items.AddDefNone();
 			comboCategory.Items.AddDefs(Defs.GetDefsForCategory(DefCat.PayPlanCategories,true));
 			comboCategory.SetSelectedDefNum(_payPlan.PlanCategory); 
-			textPatient.Text=Patients.GetLim(_payPlan.PatNum).GetNameLF();
-			textGuarantor.Text=Patients.GetLim(_payPlan.Guarantor).GetNameLF();
+			textPatient.Text=GetPatientLim(_payPlan.PatNum).GetNameLF();
+			textGuarantor.Text=GetPatientLim(_payPlan.Guarantor).GetNameLF();
 			if(_payPlan.NumberOfPayments!=0) {
 				textPaymentCount.Text=_payPlan.NumberOfPayments.ToString();
 			}
@@ -109,7 +117,7 @@ namespace OpenPmsDental{
 				_listPayPlanCharges=new List<PayPlanCharge>();
 			}
 			else {
-				_listPayPlanCharges=PayPlanCharges.GetForPayPlan(_payPlan.PayPlanNum);
+				_listPayPlanCharges=GetChargesStored();
 				_listPayPlanChargesStored=_listPayPlanCharges.Select(x => x.Copy()).ToList();
 				_downPaymentChargesLogged=PayPlanAudits.SumDownPaymentCharges(_listPayPlanCharges);
 				if(_payPlan.DateInterestStart.Year>=1880) {
@@ -136,14 +144,14 @@ namespace OpenPmsDental{
 			}
 			textAPR.Text=_payPlan.APR.ToStringNetFx();
 			ToggleInterestDelayFieldsHelper();
-			_amtPaid=PayPlans.GetAmtPaid(_payPlan);
+			_amtPaid=GetAmtPaid();
 			textAmtPaid.Text=_amtPaid.ToStringNetFx("f");
 			textCompletedAmt.Text=_payPlan.CompletedAmt.ToStringNetFx("f");
 			textNote.Text=_payPlan.Note;
 			_payPlanNote=textNote.Text;
 			if(IsInsPayPlan) {
 				Text=Lan.g(this,"Insurance Payment Plan");
-				textInsPlan.Text=InsPlans.GetDescript(_payPlan.PlanNum,_family,_listInsPlans,_payPlan.InsSubNum,_listInsSubs);
+				textInsPlan.Text=GetInsuranceText();
 				labelGuarantor.Visible=false;
 				textGuarantor.Visible=false;
 				butGoToGuar.Visible=false;
@@ -217,7 +225,7 @@ namespace OpenPmsDental{
 		}
 
 		private void FillSignatureBox() {
-			signatureBoxWrapper.FillSignature(_payPlan.SigIsTopaz,PayPlans.GetKeyDataForSignature(_payPlan),_payPlan.Signature); //fill signature	
+			signatureBoxWrapper.FillSignature(_payPlan.SigIsTopaz,GetSignatureKey(),_payPlan.Signature); //fill signature	
 		}
 
 		private void ComboClinic_SelectionChangeCommitted(object sender, EventArgs e){
@@ -283,14 +291,14 @@ namespace OpenPmsDental{
 			}
 			if(_payPlan.PlanNum==0) {//Normal payplan
 				_listPaySplits=new List<PaySplit>();
-				DataTable tablePaymentsBundled=PaySplits.GetForPayPlan(_payPlan.PayPlanNum);
-				_listPaySplits=PaySplits.GetFromBundled(tablePaymentsBundled);
+				DataTable tablePaymentsBundled=GetTablePaySplits();
+				_listPaySplits=GetPaySplits(tablePaymentsBundled);
 				for(int i=0;i<_listPaySplits.Count;i++) {
 					listGridRowsPayPlan.Add(PayPlanL.CreateRowForPatientPayPlanSplit(tablePaymentsBundled.Rows[i],_listPaySplits[i]));
 				}
 			}
 			else {//Insurance payplan
-				_tableClaimProcsBundled=ClaimProcs.GetBundlesForPayPlan(_payPlan.PayPlanNum);
+				_tableClaimProcsBundled=GetTableInsurancePayments();
 				for(int i=0;i<_tableClaimProcsBundled.Rows.Count;i++) {
 					listGridRowsPayPlan.Add(PayPlanL.CreateRowForClaimProcs(_tableClaimProcsBundled.Rows[i]));
 				}
@@ -398,7 +406,7 @@ namespace OpenPmsDental{
 		}
 
 		private void butChangeGuar_Click(object sender,System.EventArgs e) {
-			if(PayPlans.GetAmtPaid(_payPlan)!=0) {
+			if(GetAmtPaid()!=0) {
 				MsgBox.Show(this,"Not allowed to change the guarantor because payments are attached.");
 				return;
 			}
@@ -411,8 +419,12 @@ namespace OpenPmsDental{
 			if(frmPatientSelect.IsDialogCancel) {
 				return;
 			}
+			Patient patientGuarantor=GetPatientLim(frmPatientSelect.PatNumSelected);
+			if(patientGuarantor==null) {
+				return;
+			}
 			_payPlan.Guarantor=frmPatientSelect.PatNumSelected;
-			textGuarantor.Text=Patients.GetLim(_payPlan.Guarantor).GetNameLF();
+			textGuarantor.Text=patientGuarantor.GetNameLF();
 		}
 		
 		private void textAmount_Validating(object sender,CancelEventArgs e) {
@@ -432,7 +444,7 @@ namespace OpenPmsDental{
 			}
 			_payPlan.PlanNum=formInsPlanSelect.InsPlanChoiceSelected.PlanNum;
 			_payPlan.InsSubNum=formInsPlanSelect.InsPlanChoiceSelected.InsSubNum;
-			textInsPlan.Text=InsPlans.GetDescript(_payPlan.PlanNum,Patients.GetFamily(_payPlan.PatNum),_listInsPlans,_payPlan.InsSubNum,_listInsSubs);
+			textInsPlan.Text=GetInsuranceText(formInsPlanSelect.InsPlanChoiceSelected);
 		}
 
 		private void textPaymentCount_KeyPress(object sender,System.Windows.Forms.KeyPressEventArgs e) {
@@ -595,6 +607,7 @@ namespace OpenPmsDental{
 			if(gridCharges.ListGridRows[e.Row].Tag==null) {//Prevent double clicking on the "Current Totals" row
 				return;
 			}
+			using IDisposable saves=_apiDialog?.Saves();//a payment or a claim that is saved from here changes what was paid
 			if(gridCharges.ListGridRows[e.Row].Tag.GetType()==typeof(PayPlanCharge)) {
 				PayPlanCharge payPlanCharge=(PayPlanCharge)gridCharges.ListGridRows[e.Row].Tag;
 				double payPlanChargeOldAmt=payPlanCharge.Principal;
@@ -637,7 +650,7 @@ namespace OpenPmsDental{
 					MessageBox.Show(Lans.g(this,"No payment exists.  Please run database maintenance method")+" "+nameof(DatabaseMaintenances.PaySplitWithInvalidPayNum));
 					return;
 				}
-				using FormPayment formPayment2=new FormPayment(_patient,_family,payment,false);//FormPayment may inserts and/or update the paysplits. 
+				using FormPayment formPayment2=new FormPayment(GetPatientWhole(),GetFamilyWhole(),payment,false);//FormPayment may inserts and/or update the paysplits. 
 				formPayment2.IsNew=false;
 				formPayment2.ShowDialog();
 				if(formPayment2.DialogResult==DialogResult.Cancel) {
@@ -654,7 +667,7 @@ namespace OpenPmsDental{
 					if(!Security.IsAuthorized(EnumPermType.ClaimView)) {
 						return;
 					}
-					using FormClaimEdit formClaimEdit=new FormClaimEdit(claim,_patient,_family);//FormClaimEdit inserts and/or updates the claim and/or claimprocs, which could potentially change the bundle.
+					using FormClaimEdit formClaimEdit=new FormClaimEdit(claim,GetPatientWhole(),GetFamilyWhole());//FormClaimEdit inserts and/or updates the claim and/or claimprocs, which could potentially change the bundle.
 					formClaimEdit.IsNew=false;
 					formClaimEdit.ShowDialog();
 					//Cancel from FormClaimEdit does not cancel payment edits, fill grid every time
@@ -699,9 +712,11 @@ namespace OpenPmsDental{
 			if(HasErrors(allowNoCharges:true)) {
 				return;
 			}
+			using IDisposable saves=_apiDialog?.Saves();//the window stays open
 			if(!SaveData()) {
 				return;
 			}
+			_apiDialog?.Ask(PayPlanEditQuestion.For(_payPlan));//a new plan has a number now
 			Sheet sheet=null;
 			sheet=PayPlanToSheet(_payPlan);
 			_payPlan.IsNew=IsNew;
@@ -736,9 +751,11 @@ namespace OpenPmsDental{
 			if(HasErrors(allowNoCharges:true)) {
 				return;
 			}
+			using IDisposable saves=_apiDialog?.Saves();//the window stays open
 			if(!SaveData(true)) {
 				return;
 			}
+			_apiDialog?.Ask(PayPlanEditQuestion.For(_payPlan));//a new plan has a number now
 			if(PrefC.GetBool(PrefName.PayPlansUseSheets)) {
 				Sheet sheet=null;
 				sheet=PayPlanToSheet(_payPlan);
@@ -884,10 +901,18 @@ namespace OpenPmsDental{
 		}
 
 		private bool AdjustPatPayPlanChargesForClose() {
-			List<long> listCreditedProcNums=_listPayPlanCharges.Where(x => x.ProcNum!=0).Select(x => x.ProcNum).ToList();
-			List<Procedure> listCreditedProcedures=Procedures.GetManyProc(listCreditedProcNums,includeNote:false);
+			List<Procedure> listCreditedProcedures=null;
+			bool isAnyPlanned;
+			if(_apiDialog!=null) {//the credit of a procedure that is not completed has no date yet
+				isAnyPlanned=_listPayPlanCharges.Any(x => x.ChargeType==PayPlanChargeType.Credit && x.ProcNum!=0 && x.ChargeDate.Date==DateTime.MaxValue.Date);
+			}
+			else {
+				List<long> listCreditedProcNums=_listPayPlanCharges.Where(x => x.ProcNum!=0).Select(x => x.ProcNum).ToList();
+				listCreditedProcedures=Procedures.GetManyProc(listCreditedProcNums,includeNote:false);
+				isAnyPlanned=listCreditedProcedures.Any(x => x.ProcStatus!=ProcStat.C);
+			}
 			string prompt=Lan.g(this,"Interest will be removed from future charges and they will be made due immediately. Would you like to continue?");
-			if(listCreditedProcedures.Any(x => x.ProcStatus!=ProcStat.C)) {
+			if(isAnyPlanned) {
 				prompt=Lan.g(this,"Credits for treatment planned procedures will be removed and total principal may be reduced.")+" "+prompt;
 			}
 			if (!MsgBox.Show(MsgBoxButtons.YesNo,prompt)) {
@@ -1339,7 +1364,7 @@ namespace OpenPmsDental{
 				return;
 			}
 			if(LedgerCalls.IsOn()) {
-				if(LedgerL.TrySave(this,() => PayPlanSaves.Delete(_payPlan,_payPlanOld))) {
+				if(LedgerL.TrySave(this,() => PayPlanSaves.Delete(_payPlan,_payPlanOld,eTagShown:_eTagShown))) {
 					DialogResult=DialogResult.OK;
 				}
 				return;

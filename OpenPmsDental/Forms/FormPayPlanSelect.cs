@@ -8,6 +8,7 @@ using OpenPmsDentalBusiness;
 using System.Linq;
 using OpenPmsDental.UI;
 using CodeBase;
+using PayPlanFigures=OpenPmsDentalBusiness.Api.PayPlanFigures;
 
 namespace OpenPmsDental{
 	/// <summary>Lets the user choose which payment plan to attach a payment to if there are more than one available.</summary>
@@ -40,12 +41,16 @@ namespace OpenPmsDental{
 				labelExpl.Visible=true;
 				butNone.Visible=true;
 			}
+			if(Reads_Open()) {
+				return;
+			}
 			_listPayPlanCharges=PayPlanCharges.GetForPayPlans(_listPayPlansValid.Select(x => x.PayPlanNum).ToList());
 			FillGrid();
 			gridMain.SetSelected(0,true); 
 		}
 
 		private void FillGrid() {
+			List<PayPlanFigures> listPayPlanFigures=GetFigures();
 			gridMain.BeginUpdate();
 			gridMain.Columns.Clear();
 			GridColumn col=new GridColumn("Date",70);
@@ -62,36 +67,31 @@ namespace OpenPmsDental{
 			gridMain.Columns.Add(col);
 			col=new GridColumn("Active",80,HorizontalAlignment.Center);
 			gridMain.Columns.Add(col);
-			List<long> listPayPlanNums=_listPayPlansValid.Select(x => x.PayPlanNum).ToList();
-			List<PaySplit> listPaySplits=PaySplits.GetForPayPlans(listPayPlanNums);
-			List<Patient> listPatients=Patients.GetLimForPats(_listPayPlansValid.Select(x=>x.PatNum).ToList());
 			gridMain.ListGridRows.Clear();
-			for(int i=0;i < _listPayPlansValid.Count;i++) {
-				//no db calls are made in this loop because we have all the necessary information already.
-				PayPlan planPlan=_listPayPlansValid[i];
-				if(checkShowActiveOnly.Checked && planPlan.IsClosed){//User doesn't want to show closed payment plans.
+			for(int i=0;i < listPayPlanFigures.Count;i++) {
+				PayPlanFigures payPlanFigures=listPayPlanFigures[i];
+				if(checkShowActiveOnly.Checked && payPlanFigures.IsClosed){//User doesn't want to show closed payment plans.
 					continue;
 				}
-				Patient patient=listPatients.Where(x => x.PatNum == planPlan.PatNum).FirstOrDefault();
 				GridRow row=new GridRow();
-				row.Cells.Add(planPlan.PayPlanDate.ToShortDateString());//date
-				row.Cells.Add(patient.LName+", "+patient.FName);//patient			
-				if(planPlan.PlanCategory==0) {
+				row.Cells.Add((payPlanFigures.PayPlanDate?.ToDateTime(TimeOnly.MinValue)??DateTime.MinValue).ToShortDateString());//date
+				row.Cells.Add(payPlanFigures.PatientName.LName+", "+payPlanFigures.PatientName.FName);//patient			
+				if((payPlanFigures.PlanCategory??0)==0) {
 					row.Cells.Add(Lan.g(this,"None"));
 				}
 				else {
-					row.Cells.Add(Defs.GetDef(DefCat.PayPlanCategories,planPlan.PlanCategory).ItemName);
+					row.Cells.Add(Defs.GetName(DefCat.PayPlanCategories,payPlanFigures.PlanCategory.Value));
 				}
-				row.Cells.Add(PayPlans.GetTotalCost(planPlan.PayPlanNum,_listPayPlanCharges).ToStringNetFx("F"));//total cost
-				row.Cells.Add(PayPlans.GetBalance(planPlan.PayPlanNum,_listPayPlanCharges,listPaySplits).ToStringNetFx("F"));//balance
-				row.Cells.Add(PayPlans.GetDueNow(planPlan.PayPlanNum,_listPayPlanCharges,listPaySplits).ToStringNetFx("F"));//due now
-				if(planPlan.IsClosed) {
+				row.Cells.Add(payPlanFigures.TotalCost.ToString("F"));//total cost
+				row.Cells.Add(payPlanFigures.Balance.ToString("F"));//balance
+				row.Cells.Add(payPlanFigures.Due.ToString("F"));//due now
+				if(payPlanFigures.IsClosed) {
 					row.Cells.Add("");
 				}
 				else {
 					row.Cells.Add("X");//active pay plan
 				}
-				row.Tag=planPlan.PayPlanNum;
+				row.Tag=payPlanFigures.PayPlanNum;
 				gridMain.ListGridRows.Add(row);
 			}
 			gridMain.EndUpdate();

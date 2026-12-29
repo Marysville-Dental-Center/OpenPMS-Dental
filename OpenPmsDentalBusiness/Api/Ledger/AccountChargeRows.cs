@@ -43,8 +43,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			foreach(FauxAccountEntry fauxAccountEntry in ListRows.Select(x => x.Entry).OfType<FauxAccountEntry>()) {
 				fauxAccountEntry.AccountEntryProc=dictProcEntries.GetValueOrDefault(fauxAccountEntry.ProcNum);
 			}
-			ListPatients=accountCharges.Patients.Select(x => new Patient { PatNum=x.PatNum,LName=x.LName,FName=x.FName,MiddleI=x.MiddleI,Preferred=x.Preferred,Guarantor=x.Guarantor,ClinicNum=x.ClinicNum??0,
-				PriProv=x.PriProv??0 }).ToList();
+			ListPatients=accountCharges.Patients.Select(LedgerCalls.ToPatient).ToList();
 		}
 
 		#region The question
@@ -57,6 +56,11 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		///are on the screen and are put on the charges there; 0 for none.</summary>
 		public static ApiListQuestion AskPatient(long patNum,bool isPlanned,bool isInsuranceOverpaid,long exceptPayNum=0) {
 			return Ask(patNum,("Scope","Patient"),("Planned",isPlanned ? "true" : "false"),("ExceptPayNum",exceptPayNum>0 ? ProcedureCalls.ToText(exceptPayNum) : ""),("InsuranceOverpaid",isInsuranceOverpaid ? "true" : ""));
+		}
+
+		///<summary>What is owed by the family, with planned procedures: the treatment credits of an older payment plan. Credits of the family reach the patient's procedures.</summary>
+		public static ApiListQuestion AskFamily(long patNum) {
+			return Ask(patNum,("Scope","Family"),("Planned","true"));
 		}
 
 		private static ApiListQuestion Ask(long patNum,params (string,string?)[] arrayParameters) {

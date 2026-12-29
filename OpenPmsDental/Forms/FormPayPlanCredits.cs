@@ -33,6 +33,12 @@ namespace OpenPmsDental {
 		}
 
 		private void FormPayPlanCredits_Load(object sender,EventArgs e) {
+			if(!Reads_Open()) {
+				Fill();
+			}
+		}
+
+		private void Fill() {
 			textCode.Text=Lan.g(this,"None");
 			FillGrid();
 			if(!Security.IsAuthorized(EnumPermType.PayPlanEdit,true)) {
@@ -123,8 +129,7 @@ namespace OpenPmsDental {
 		///<summary>Returns a list of ordered PayPlanEntries based off of the current production on the patient's account.</summary>
 		private List<PayPlanEdit.PayPlanEntry> CreatePayPlanEntries(bool showImplicitlyPaidOffProcs) {
 			//Showing implicitly paid off procedures means the user wants to see procedures that have not been explicitly paid off yet.
-			_constructResults=PaymentEdit.ConstructAndLinkChargeCredits(_patient.PatNum,isIncomeTxfr:showImplicitlyPaidOffProcs,
-				doIncludeTreatmentPlanned:true);
+			_constructResults=GetConstructResults(showImplicitlyPaidOffProcs);
 			List<PayPlanEdit.PayPlanEntry> listPayPlanEntries=new List<PayPlanEdit.PayPlanEntry>();
 			listPayPlanEntries.AddRange(PayPlanEdit.CreatePayPlanEntriesForAccountCharges(_constructResults.ListAccountEntries,_patient,_payPlan));
 			ListPayPlanChargesCredit=ListPayPlanChargesCredit.OrderBy(x => x.ChargeDate).ToList();

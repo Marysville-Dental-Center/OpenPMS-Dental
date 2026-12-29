@@ -265,7 +265,7 @@ namespace OpenPmsApi.Tests {
 		}
 
 		///<summary>Every control's text, whether it can be used, and the rows and the selection of every list and grid.</summary>
-		private static List<string> Describe(Form form) {
+		internal static List<string> Describe(Form form) {
 			List<string> listLines=new List<string> { "title="+form.Text };
 			void Add(Control control) {
 				if(control is ScreenNoticePanel) {
@@ -293,7 +293,7 @@ namespace OpenPmsApi.Tests {
 			return listLines;
 		}
 
-		private static void AssertSame(List<string>[] arrayLines) {
+		internal static void AssertSame(List<string>[] arrayLines) {
 			List<string> listOnlyDb=arrayLines[0].Except(arrayLines[1]).ToList();
 			List<string> listOnlyApi=arrayLines[1].Except(arrayLines[0]).ToList();
 			Assert.AreEqual("",string.Join("\n",listOnlyDb.Select(x => "database: "+x).Concat(listOnlyApi.Select(x => "API: "+x))));
