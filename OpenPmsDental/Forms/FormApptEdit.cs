@@ -1326,6 +1326,10 @@ namespace OpenPmsDental{
 			}
 			//Send DFT to eCW containing a dummy procedure with this appointment in a .pdf file.	
 			//no security
+			if(!HL7Msgs.CanBeWritten(_patient.PatNum,_appointment.AptNum)) {
+				MsgBox.Show(this,HL7Msgs.NOT_WRITTEN);
+				return;
+			}
 			string pdfDataStr=GenerateProceduresIntoPdf();
 			if(HL7Defs.IsExistingHL7Enabled()) {
 				//PDF messages do not contain FT1 segments, so proc list can be empty
@@ -1403,8 +1407,12 @@ namespace OpenPmsDental{
 			}
 			listProceduresForAppts=Procedures.GetProcsForSingle(_appointment.AptNum,_appointment.AptStatus==ApptStatus.Planned);
 			//Send DFT to eCW containing the attached procedures for this appointment in a .pdf file.				
-			string pdfDataStr=GenerateProceduresIntoPdf();
-			if(HL7Defs.IsExistingHL7Enabled()) {
+			bool canBeWritten=HL7Msgs.CanBeWritten(_patient.PatNum,_appointment.AptNum);
+			string pdfDataStr=canBeWritten ? GenerateProceduresIntoPdf() : "";
+			if(!canBeWritten) {//the appointment is saved: only its message is missing
+				MsgBox.Show(this,HL7Msgs.NOT_WRITTEN);
+			}
+			else if(HL7Defs.IsExistingHL7Enabled()) {
 				//MessageConstructor.GenerateDFT(procs,EventTypeHL7.P03,pat,Patients.GetPat(pat.Guarantor),AptCur.AptNum,"progressnotes",pdfDataStr);
 				MessageHL7 messageHL7=MessageConstructor.GenerateDFT(listProceduresForAppts,EventTypeHL7.P03,_patient,Patients.GetPat(_patient.Guarantor),_appointment.AptNum,
 					"progressnotes",pdfDataStr);
@@ -2344,7 +2352,7 @@ namespace OpenPmsDental{
 				}
 				//If there is an existing HL7 def enabled with an outbound SIU message defined, this appointment has been inserted, and there is an outbound
 				//message with AptCur.AptNum, send an SIU_S17 Appt Deletion message
-				if(_appointment.AptNum>0 && HL7Defs.IsExistingHL7Enabled() && HL7Msgs.MessageWasSent(_appointment.AptNum)) {
+				if(_appointment.AptNum>0 && HL7Msgs.IsToBeSent(_patient.PatNum,_appointment.AptNum) && HL7Msgs.MessageWasSent(_appointment.AptNum)) {
 					//S17 - Appt Deletion event
 					MessageHL7 messageHL7=MessageConstructor.GenerateSIU(_patient,_family.GetPatient(_patient.Guarantor),EventTypeHL7.S17,_appointment);
 					//Will be null if there is no outbound SIU message defined, so do nothing

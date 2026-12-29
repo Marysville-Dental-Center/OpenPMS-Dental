@@ -1281,7 +1281,7 @@ namespace OpenPmsDental {
 						appointment.AptNum,appointment.DateTStamp);
 				}
 				//If there is an existing HL7 def enabled, send a SIU message if there is an outbound SIU message defined
-				if(HL7Defs.IsExistingHL7Enabled()) {
+				if(HL7Msgs.IsToBeSent(_patient.PatNum,appointment.AptNum)) {
 					//S17 - Appt Deletion event
 					MessageHL7 messageHL7=MessageConstructor.GenerateSIU(_patient,Patients.GetPat(_patient.Guarantor),EventTypeHL7.S17,appointment);
 					//Will be null if there is no outbound SIU message defined, so do nothing
@@ -1909,7 +1909,7 @@ namespace OpenPmsDental {
 							+Lan.g(this," from the appointment module")+".",appointment.AptNum,appointmentOld.DateTStamp);
 				}
 				//If there is an existing HL7 def enabled, send a SIU message if there is an outbound SIU message defined
-				if(HL7Defs.IsExistingHL7Enabled()) {
+				if(HL7Msgs.IsToBeSent(_patient.PatNum,appointment.AptNum)) {
 					//S12 - New Appt Booking event, S13 - Appt Rescheduling
 					MessageHL7 messageHL7=null;
 					if(isCreate) {

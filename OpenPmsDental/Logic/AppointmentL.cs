@@ -84,7 +84,7 @@ namespace OpenPmsDental{
 			}
 			#region HL7
 			//If there is an existing HL7 def enabled, send a SIU message if there is an outbound SIU message defined
-			if(HL7Defs.IsExistingHL7Enabled()) {
+			if(HL7Msgs.IsToBeSent(patient.PatNum,appointment.AptNum)) {
 				//S15 - Appt Cancellation event
 				MessageHL7 messageHL7=MessageConstructor.GenerateSIU(patient,Patients.GetPat(patient.Guarantor),EventTypeHL7.S15,appointment);
 				//Will be null if there is no outbound SIU message defined, so do nothing
@@ -316,7 +316,7 @@ namespace OpenPmsDental{
 			#endregion
 			#region HL7
 			//If there is an existing HL7 def enabled, send a SIU message if there is an outbound SIU message defined
-			if(HL7Defs.IsExistingHL7Enabled()) {
+			if(HL7Msgs.IsToBeSent(appointment.PatNum,appointment.AptNum)) {
 				if(patient==null) {
 					patient=Patients.GetPat(appointment.PatNum);
 				}

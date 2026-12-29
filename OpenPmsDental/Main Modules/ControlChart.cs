@@ -1351,7 +1351,7 @@ namespace OpenPmsDental {
 					appointment.ProcDescript+", "+appointment.AptDateTime.ToString()+", Set Complete",
 					appointment.AptNum,datePrevious);
 				//If there is an existing HL7 def enabled, send a SIU message if there is an outbound SIU message defined
-				if(HL7Defs.IsExistingHL7Enabled()) {
+				if(HL7Msgs.IsToBeSent(Pd.PatNum,appointment.AptNum)) {
 					//S14 - Appt Modification event
 					MessageHL7 messageHL7=MessageConstructor.GenerateSIU(GetPatientWhole(),GetFamilyWhole().GetPatient(Pd.Patient.Guarantor),EventTypeHL7.S14,appointment);
 					//Will be null if there is no outbound SIU message defined, so do nothing
@@ -8224,6 +8224,10 @@ namespace OpenPmsDental {
 				if(!MsgBox.Show(this,MsgBoxButtons.YesNo,"At least one of these procedures is not attached to an appointment. Send anyway?")) {
 					return;
 				}
+			}
+			if(!HL7Msgs.CanBeWritten(Pd.PatNum,aptNum)) {
+				MsgBox.Show(this,HL7Msgs.NOT_WRITTEN);
+				return;
 			}
 //todo: compare with: Bridges.ECW.AptNum, no need to generate PDF segment, pdfs only with eCW and this button not available with eCW integration
 			MessageHL7 messageHL7=MessageConstructor.GenerateDFT(listProcedures,EventTypeHL7.P03,GetPatientWhole(),GetFamilyWhole().ListPats[0],aptNum,"treatment","PDF Segment");

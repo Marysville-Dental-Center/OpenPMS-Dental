@@ -2353,6 +2353,10 @@ namespace OpenPmsDental{
 			}
 			//Send TP DFT HL7 message to ECW with embedded PDF when using tight or full integration only.
 			if(Programs.UsingEcwTightOrFullMode() && Bridges.ECW.AptNum!=0){
+				if(!HL7Msgs.CanBeWritten(PatientCur.PatNum,Bridges.ECW.AptNum)) {
+					MsgBox.Show(this,HL7Msgs.NOT_WRITTEN);
+					return;
+				}
 				PrepImageForPrinting();
 				MigraDoc.Rendering.PdfDocumentRenderer pdfDocumentRenderer=new MigraDoc.Rendering.PdfDocumentRenderer();
 				pdfDocumentRenderer.Document=CreateDocument();

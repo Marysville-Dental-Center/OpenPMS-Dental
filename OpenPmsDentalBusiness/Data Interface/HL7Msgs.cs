@@ -104,11 +104,44 @@ namespace OpenPmsDentalBusiness{
 			return retval;
 		}
 
-		///<summary></summary>
+		///<summary>A test's log instead of ApiLog's.</summary>
+		public static Action<string> ActionLogOverride;
+
+		///<summary>What a window says when staff asked for a message that cannot be written.</summary>
+		public const string NOT_WRITTEN="The message for the other program was not sent: Open PMS on this computer works without access to the database, which HL7 messages need.";
+
+		///<summary>docs/specs/api-hl7.md, section 5.1: after a save, whether a message about it goes to the other program: an HL7 definition is enabled and the message can be
+		///written (CanBeWritten). Asked before the message is built, because building it reads the database.</summary>
+		public static bool IsToBeSent(long patNum,long aptNum) {
+			return HL7Defs.IsExistingHL7Enabled() && CanBeWritten(patNum,aptNum);
+		}
+
+		///<summary>False in a program without access to the database, with one line in the log (numbers only), so that a save that went through never ends in an error.
+		///Hl7InterfaceGuard keeps a practice whose messages need the database on the version before; this is only the safety net behind it.</summary>
+		public static bool CanBeWritten(long patNum,long aptNum) {
+			if(HasDatabaseAccess()) {
+				return true;
+			}
+			WriteLog("HL7: no message was written for PatNum "+POut.Long(patNum)+", AptNum "+POut.Long(aptNum)+": this program has no access to the database.");
+			return false;
+		}
+
+		internal static bool HasDatabaseAccess() {
+			return RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT || DataConnectionBase.DataConnection.HasDatabaseConnection;
+		}
+
+		internal static void WriteLog(string line) {
+			(ActionLogOverride??Api.ApiLog.Write)(line);
+		}
+
+		///<summary>Writes nothing and returns 0 in a program without access to the database (CanBeWritten).</summary>
 		public static long Insert(HL7Msg hL7Msg) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				hL7Msg.HL7MsgNum=Meth.GetLong(MethodBase.GetCurrentMethod(),hL7Msg);
 				return hL7Msg.HL7MsgNum;
+			}
+			if(!CanBeWritten(hL7Msg.PatNum,hL7Msg.AptNum)) {
+				return 0;
 			}
 			return Crud.HL7MsgCrud.Insert(hL7Msg);
 		}

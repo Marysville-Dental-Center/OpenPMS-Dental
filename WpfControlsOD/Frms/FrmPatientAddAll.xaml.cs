@@ -3388,7 +3388,7 @@ namespace OpenPmsDental {
 			}
 			#region Send HL7 if Applicable
 			//If there is an existing HL7 def enabled, send an ADT message for each patient inserted if there is an outbound ADT message defined
-			if(HL7Defs.IsExistingHL7Enabled()) {
+			if(HL7Msgs.IsToBeSent(patientArrayInFam[0].PatNum,0)) {
 				for(int i=0;i<5;i++) {
 					if(patientArrayInFam[i]==null) {
 						continue;

@@ -7,11 +7,15 @@ using System.Text;
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
 	public class HL7ProcAttaches{
-		///<summary></summary>
+		///<summary>Writes nothing and returns 0 in a program without access to the database, as HL7Msgs.Insert.</summary>
 		public static long Insert(HL7ProcAttach hL7ProcAttach) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				hL7ProcAttach.HL7ProcAttachNum=Meth.GetLong(MethodBase.GetCurrentMethod(),hL7ProcAttach);
 				return hL7ProcAttach.HL7ProcAttachNum;
+			}
+			if(!HL7Msgs.HasDatabaseAccess()) {
+				HL7Msgs.WriteLog("HL7: ProcNum "+POut.Long(hL7ProcAttach.ProcNum)+" was not attached to a message: this program has no access to the database.");
+				return 0;
 			}
 			return Crud.HL7ProcAttachCrud.Insert(hL7ProcAttach);
 		}

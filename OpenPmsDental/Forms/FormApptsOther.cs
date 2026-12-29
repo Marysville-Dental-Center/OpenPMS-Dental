@@ -247,7 +247,7 @@ namespace OpenPmsDental {
 				SecurityLogs.MakeLogEntry(EnumPermType.AppointmentCreate,appointment.PatNum,
 					Appointments.AppendAuditDetail(appointment.AptDateTime.ToString(),Appointments.GetCreateSummary(appointment)),appointment.AptNum,datePrevious);//25.3 audit detail
 				//If there is an existing HL7 def enabled, send a SIU message if there is an outbound SIU message defined
-				if(HL7Defs.IsExistingHL7Enabled()) {
+				if(HL7Msgs.IsToBeSent(_patient.PatNum,appointment.AptNum)) {
 					//S12 - New Appt Booking event
 					MessageHL7 messageHL7=MessageConstructor.GenerateSIU(_patient,_family.GetPatient(_patient.Guarantor),EventTypeHL7.S12,appointment);
 					//Will be null if there is no outbound SIU message defined, so do nothing

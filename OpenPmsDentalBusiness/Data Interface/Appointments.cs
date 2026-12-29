@@ -3820,7 +3820,7 @@ namespace OpenPmsDentalBusiness{
 				isAptCreatedOrEdited=true;
 			}
 			//If there is an existing HL7 def enabled, send a SIU message if there is an outbound SIU message defined
-			if(isAptCreatedOrEdited && insertHL7 && HL7Defs.IsExistingHL7Enabled()) {
+			if(isAptCreatedOrEdited && insertHL7 && HL7Msgs.IsToBeSent(patient.PatNum,appointment.AptNum)) {
 				//S14 - Appt Modification event, S12 - New Appt Booking event
 				MessageHL7 messageHL7=null;
 				if(isCreateAppt) {
@@ -4757,7 +4757,7 @@ namespace OpenPmsDentalBusiness{
 			#endregion SecurityLog
 			#region HL7
 			//If there is an existing HL7 def enabled, send a SIU message if there is an outbound SIU message defined
-			if(HL7Defs.IsExistingHL7Enabled()) {
+			if(HL7Msgs.IsToBeSent(patient.PatNum,appointment.AptNum)) {
 				//S13 - Appt Rescheduling
 				MessageHL7 messageHL7=MessageConstructor.GenerateSIU(patient,Patients.GetPat(patient.Guarantor),EventTypeHL7.S13,appointment);
 				//Will be null if there is no outbound SIU message defined, so do nothing
@@ -4805,7 +4805,7 @@ namespace OpenPmsDentalBusiness{
 			}
 			#region HL7
 			//If there is an existing HL7 def enabled, send a SIU message if there is an outbound SIU message defined
-			if(HL7Defs.IsExistingHL7Enabled()) {
+			if(HL7Msgs.IsToBeSent(patient.PatNum,appointmentNew.AptNum)) {
 				//S12 - New Appt Booking event
 				MessageHL7 messageHL7=MessageConstructor.GenerateSIU(patient,Patients.GetPat(patient.Guarantor),EventTypeHL7.S12,appointmentNew);
 				//Will be null if there is no outbound SIU message defined, so do nothing
@@ -5552,7 +5552,7 @@ namespace OpenPmsDentalBusiness{
 
 		///<summary>If there is an existing HL7 def enabled, sends a SIU message if there is an outbound SIU message defined.</summary>
 		private static void SendSiuModified(Appointment appointment,Family family) {
-			if(!HL7Defs.IsExistingHL7Enabled()) {
+			if(!HL7Msgs.IsToBeSent(appointment.PatNum,appointment.AptNum)) {
 				return;
 			}
 			Patient patient=family.GetPatient(appointment.PatNum);

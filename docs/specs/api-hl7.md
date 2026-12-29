@@ -181,6 +181,8 @@ Until step 4, 5 or 6 (whichever it uses), a practice with HL7 stays on the relea
 | `getCapabilities` | as today | also answers a registered computer that sends its certificate and no token: the update asks before anyone is signed in. Until then it refuses that with 401, which the program takes as "not listed" |
 | Withdrawn | `createHL7Msg`, `updateHL7Msg`, `createHL7ProcAttach`, `deleteHL7ProcAttach` (any signed-in user could send any text to the other system); after step 4 `importHl7Patient` and `importHl7Appointment` as operations of their own | none has a caller |
 
+Until these are served, a program without access to the database writes no HL7 message: `HL7Msgs` and `HL7ProcAttaches` leave one line of numbers in the log instead, so that a save that went through never ends in an error; it is only the safety net, because `Hl7InterfaceGuard` keeps a practice with an enabled definition on the version before.
+
 The database account needs INSERT on `hl7msg`, `hl7procattach` and the lab tables. Events: `hl7msg.created` and `.updated`, as specified.
 
 ## 6. The program's side

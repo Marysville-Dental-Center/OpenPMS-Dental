@@ -5201,7 +5201,7 @@ namespace OpenPmsDentalBusiness {
 		///<summary>If there is an existing HL7 def enabled, sends an ADT message if there is an outbound ADT message defined; returns its text, else "". The program
 		///sends it after Edit Patient's save also when the OpenPMS API saved the patient: the definitions are the practice's own.</summary>
 		public static string SendAdtHL7(Patient patient,bool isNew,bool isHiddenFilled=false) {
-			if(!HL7Defs.IsExistingHL7Enabled()) {
+			if(!HL7Msgs.IsToBeSent(patient.PatNum,0)) {
 				return "";
 			}
 			if(isHiddenFilled) {//READS-EDITPAT: the other system never gets a mask

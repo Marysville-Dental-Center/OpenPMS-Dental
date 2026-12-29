@@ -380,7 +380,7 @@ namespace OpenPmsDental {
 		///<summary>The scheduling message to another program, when an HL7 definition sends one. The API writes none (its docs/core-writes.md): it stays the program's
 		///until HL7 moves.</summary>
 		public static void SendSiu(Patient patient,EventTypeHL7 eventTypeHL7,Appointment appointment) {
-			if(!HL7Defs.IsExistingHL7Enabled()) {
+			if(!HL7Msgs.IsToBeSent(patient.PatNum,appointment.AptNum)) {
 				return;
 			}
 			MessageHL7 messageHL7=MessageConstructor.GenerateSIU(patient,Patients.GetPat(patient.Guarantor),eventTypeHL7,appointment);
