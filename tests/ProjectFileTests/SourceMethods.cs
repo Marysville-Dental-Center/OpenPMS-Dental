@@ -247,6 +247,7 @@ namespace ProjectFileTests {
 		///<summary>The name of the member that a header declares; "" for a field with a value.</summary>
 		private static string GetMember(string header) {
 			header=Regex.Replace(header,@"^\s*(?:\[[^\]]*\]\s*)+","");
+			header=Regex.Replace(header,@"^(\s*(?:(?:public|private|protected|internal|static|virtual|override|sealed|new|async|unsafe)\s+)*)\((?:[^()]|\([^()]*\))*\)\??\s+(?=\w)","$1");//a tuple as the answer is no name
 			if(Regex.IsMatch(header.Split('(')[0],@"[^=!<>]=[^=>]")) {
 				return "";
 			}

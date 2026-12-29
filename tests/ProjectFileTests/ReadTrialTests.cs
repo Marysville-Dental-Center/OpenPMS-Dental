@@ -52,6 +52,7 @@ namespace ProjectFileTests {
 	}
 }";
 			CollectionAssert.AreEqual(new[] { "Samples.GetTable" },FindRouted(text).ToArray());
+			CollectionAssert.AreEqual(new[] { "Samples.GetTable" },FindRouted(text.Replace("static DataTable GetTable","static (List<string> listOne,(long num,string text) two) GetTable")).ToArray(),"an answer of several parts");
 			CollectionAssert.AreEqual(new[] { "Samples.GetTable" },FindMissing(FindRouted(text),"Covers=new[] { \"Samples.GetTableOther\" }"));
 			Assert.AreEqual(0,FindMissing(FindRouted(text),"Covers=new[] { \"Samples.GetTable\" }").Count);
 		}
