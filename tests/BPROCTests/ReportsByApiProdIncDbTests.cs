@@ -348,6 +348,19 @@ namespace BPROCTests {
 				table.Select().Where(x => x["Name"].ToString()!.StartsWith("Tie,",StringComparison.Ordinal)).Select(x => x["Description"]+" "+x["Clinic"]+" "+x["ClinicSplit"]).ToArray());
 		}
 
+		///<summary>As every list of the database: the apostrophe was passed over, and the comma after the last name counted.</summary>
+		[TestMethod]
+		public void Daily_TheNamesStandAsTheDatabaseSortsThem() {
+			DateTime date=DATE.AddYears(-2);
+			foreach(string lName in new[] { "Smith Lee","Oates","Smith","O'Brien" }) {
+				Procedure procedure=ProcedureT.CreateProcedure(PatientT.CreatePatient(lName:lName,fName:"Ann"),"Z7615",ProcStat.C,"",10,date,provNum:PrefC.GetLong(PrefName.PracticeDefaultProv));
+				DataCore.NonQ("UPDATE procedurelog SET ClinicNum=0 WHERE ProcNum="+POut.Long(procedure.ProcNum));
+			}
+			DataTable table=RpProdInc.GetDailyData(date,date,Providers.GetListReports(),Clinics.GetClinicsOfAll(Security.CurUser,"Unassigned"),true,true,true,true,true,PPOWriteoffDateCalc.ProcDate).Tables["DailyProd"]!;
+			Assert.AreEqual("O'Brien, Oates, Smith, Smith Lee",string.Join(", ",table.Select().Select(x => x["Name"].ToString()!.Split(',')[0])));
+			CollectionAssert.IsSubsetOf(new[] { "LName","FName","PatNum","Type","ProvNum" }.Intersect(table.Columns.Cast<DataColumn>().Select(x => x.ColumnName)).ToArray(),new string[0],"Not in the export.");
+		}
+
 		///<summary>10.005 and 16.06 added in the database are 26.064999999999998: the report said 26.06.</summary>
 		[TestMethod]
 		public void AnAmountThatEndsInHalfACent_IsNotRoundedDownInASum() {

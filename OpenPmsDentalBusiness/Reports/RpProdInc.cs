@@ -54,7 +54,7 @@ namespace OpenPmsDentalBusiness {
 			tableDailyProd.Columns.Add(new DataColumn("Pt Income"));
 			tableDailyProd.Columns.Add(new DataColumn("Ins Income"));
 			tableDailyProd.Columns.Add(new DataColumn("ClinicSplit"));
-			foreach(string column in new[] { "PatNum","Type","ProvNum" }) {//only for the order
+			foreach(string column in _arrayColumnsForOrder) {//only for the order
 				tableDailyProd.Columns.Add(new DataColumn(column));
 			}
 			for(int i=0;i<tableProduction.Rows.Count;i++) {
@@ -245,7 +245,7 @@ namespace OpenPmsDentalBusiness {
 					}
 				}
 			}
-			foreach(string column in new[] { "PatNum","Type","ProvNum" }) {
+			foreach(string column in _arrayColumnsForOrder) {
 				tableDailyProdSorted.Columns.Remove(column);
 			}
 			DataSet ds=new DataSet("DailyData");
@@ -253,11 +253,15 @@ namespace OpenPmsDentalBusiness {
 			return ds;
 		}
 
+		///<summary>Of the day's rows, only for their order.</summary>
+		private static readonly string[] _arrayColumnsForOrder=new[] { "PatNum","LName","FName","Type","ProvNum" };
+
 		///<summary>What else decides the order of the day's rows (RowComparer).</summary>
 		private static void SetForOrder(DataRow row,DataRow rowOfQuery,string type) {
-			row["PatNum"]=rowOfQuery["PatNum"].ToString();
+			foreach(string column in new[] { "PatNum","LName","FName","ProvNum" }) {
+				row[column]=rowOfQuery[column].ToString();
+			}
 			row["Type"]=type;
-			row["ProvNum"]=rowOfQuery["ProvNum"].ToString();
 		}
 
 		///<summary>For all providers: the list, then who has an amount but is not in it (a deleted provider), by name, and "No Provider" last if the list has not got it. So the
@@ -862,7 +866,7 @@ namespace OpenPmsDentalBusiness {
 				+"procedurelog.ClinicNum Clinic, "
 				+"procedurelog.ProcFee*(procedurelog.UnitQty+procedurelog.BaseUnits)-IFNULL(SUM(claimproc.WriteOff),0) Production, "
 				+"procedurelog.ProcNum, "
-				+"provider.ProvNum, procedurelog.PatNum "
+				+"provider.ProvNum, procedurelog.PatNum, patient.LName, patient.FName "
 				+"FROM procedurelog "
 				+"LEFT JOIN patient ON patient.PatNum=procedurelog.PatNum "
 				+"LEFT JOIN provider ON procedurelog.ProvNum=provider.ProvNum "
@@ -900,7 +904,7 @@ namespace OpenPmsDentalBusiness {
 				+"adjustment.ClinicNum Clinic, "
 				+"adjustment.AdjAmt AdjAmt, "
 				+"adjustment.AdjNum, "
-				+"provider.ProvNum, adjustment.PatNum "
+				+"provider.ProvNum, adjustment.PatNum, patient.LName, patient.FName "
 				+"FROM adjustment "
 				+"LEFT JOIN patient ON adjustment.PatNum=patient.PatNum "
 				+"LEFT JOIN definition ON adjustment.AdjType=definition.DefNum "
@@ -937,7 +941,7 @@ namespace OpenPmsDentalBusiness {
 					+"-SUM(claimproc.WriteOff) WriteOff, "
 					+"claimproc.ClaimNum, "
 					+"claimproc.ClaimProcNum, "
-					+"provider.ProvNum, claimproc.PatNum "
+					+"provider.ProvNum, claimproc.PatNum, patient.LName, patient.FName "
 					+"FROM claimproc "
 					+"LEFT JOIN patient ON claimproc.PatNum = patient.PatNum "
 					+"LEFT JOIN provider ON provider.ProvNum = claimproc.ProvNum "
@@ -964,7 +968,7 @@ namespace OpenPmsDentalBusiness {
 					+"-SUM(claimproc.WriteOff) WriteOff,"
 					+"claimproc.ClaimNum, "
 					+"claimproc.ClaimProcNum, "
-					+"provider.ProvNum, claimproc.PatNum "
+					+"provider.ProvNum, claimproc.PatNum, patient.LName, patient.FName "
 					+"FROM claimproc "
 					+"LEFT JOIN patient ON claimproc.PatNum = patient.PatNum "
 					+"LEFT JOIN provider ON provider.ProvNum = claimproc.ProvNum "
@@ -990,7 +994,7 @@ namespace OpenPmsDentalBusiness {
 					+"CONCAT(COALESCE(CONCAT(procedurecode.AbbrDesc,' '),''),COALESCE(carrier.CarrierName,'')) Description, "//both might be null, which is ok.
 					+"claimproc.ClinicNum Clinic, "
 					+"claimproc.ClaimProcNum, "
-					+"provider.ProvNum, claimproc.PatNum "
+					+"provider.ProvNum, claimproc.PatNum, patient.LName, patient.FName "
 					+"FROM claimproc "
 					+"INNER JOIN claimsnapshot ON claimsnapshot.ClaimProcNum=claimproc.ClaimProcNum AND "+ClaimSnapshots.GetSqlIsFirst()
 					+"LEFT JOIN procedurelog ON procedurelog.ProcNum=claimproc.ProcNum "
@@ -1036,7 +1040,7 @@ namespace OpenPmsDentalBusiness {
 				+"SUM(IF(paysplit.UnearnedType = 0,paysplit.SplitAmt,0)) PayAmt, "
 				+"SUM(IF(paysplit.UnearnedType != 0,paysplit.SplitAmt,0)) UnearnedIncome, "
 				+"payment.PayNum, "
-				+"provider.ProvNum, paysplit.PatNum "
+				+"provider.ProvNum, paysplit.PatNum, patient.LName, patient.FName "
 				+"FROM paysplit "
 				+"LEFT JOIN payment ON payment.PayNum=paysplit.PayNum "
 				+"LEFT JOIN patient ON patient.PatNum=paysplit.PatNum "
@@ -1076,7 +1080,7 @@ namespace OpenPmsDentalBusiness {
 				+"claimproc.ClinicNum Clinic, "
 				+"SUM(claimproc.InsPayAmt) InsPayAmt, "
 				+"claimproc.ClaimNum, "
-				+"provider.ProvNum, claimproc.PatNum "
+				+"provider.ProvNum, claimproc.PatNum, patient.LName, patient.FName "
 				+"FROM claimproc "
 				+"LEFT JOIN patient ON claimproc.PatNum=patient.PatNum "
 				+"LEFT JOIN insplan ON claimproc.PlanNum=insplan.PlanNum "
@@ -1119,7 +1123,7 @@ namespace OpenPmsDentalBusiness {
 					+"-SUM(claimproc.WriteOff) WriteOff, "
 					+"claimproc.ClaimNum, "
 					+"claimproc.ClaimProcNum, "
-					+"provider.ProvNum, claimproc.PatNum "
+					+"provider.ProvNum, claimproc.PatNum, patient.LName, patient.FName "
 					+"FROM claimproc "
 					+"LEFT JOIN claimsnapshot ON claimsnapshot.ClaimProcNum=claimproc.ClaimProcNum AND "+ClaimSnapshots.GetSqlIsFirst()
 					+"LEFT JOIN patient ON claimproc.PatNum = patient.PatNum "
@@ -2740,24 +2744,22 @@ namespace OpenPmsDentalBusiness {
 			if(xDate!=yDate) {//Then by date
 				return DateTime.Compare(xDate,yDate);
 			}
-			string xName=x["Name"].ToString();
-			string yName=y["Name"].ToString();
-			if(xName!=yName) {//Then by name
-				return String.Compare(xName,yName);
-			}
-			//We might want to include transaction type here but procedures have all different kinds of descriptions.
-			string xProvider=x["Provider"].ToString();
-			string yProvider=y["Provider"].ToString();
-			if(xProvider!=yProvider) {//Then by provider (just for looks).
-				return String.Compare(xProvider,yProvider);
+			//Then by last name, first name and provider, as the database sorts them: an apostrophe counts (O'Brien), and a last name stands before a longer one that begins with it.
+			int result=0;
+			foreach(string column in new[] { "LName","FName","Provider" }) {
+				if(result==0) {
+					result=DatabaseText.Comparer.Compare(x[column].ToString(),y[column].ToString());
+				}
 			}
 			//The rest so that the order is the same each time.
-			int result=PIn.Long(x["PatNum"].ToString()).CompareTo(PIn.Long(y["PatNum"].ToString()));
+			if(result==0) {
+				result=PIn.Long(x["PatNum"].ToString()).CompareTo(PIn.Long(y["PatNum"].ToString()));
+			}
 			if(result==0) {
 				result=string.CompareOrdinal(x["Type"].ToString(),y["Type"].ToString());
 			}
 			if(result==0) {
-				result=string.Compare(x["Description"].ToString(),y["Description"].ToString(),StringComparison.OrdinalIgnoreCase);
+				result=DatabaseText.Comparer.Compare(x["Description"].ToString(),y["Description"].ToString());
 			}
 			if(result==0) {
 				result=PIn.Long(x["ProvNum"].ToString()).CompareTo(PIn.Long(y["ProvNum"].ToString()));
