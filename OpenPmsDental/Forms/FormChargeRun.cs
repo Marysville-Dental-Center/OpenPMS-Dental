@@ -38,7 +38,7 @@ namespace OpenPmsDental {
 			Dictionary<long,string> dictNames=new Dictionary<long,string>();
 			List<long> listPatNums=ChargeRunText.GetRows(workflowBillingChargeRun).Select(x => x.PatNum).Distinct().ToList();
 			List<Patient> listPatients=new List<Patient>();
-			if(ApiRouting.IsReadInThisBuild(ApiArea.Ledger)) {//READS-ACCOUNTPAY
+			if(ApiRouting.IsReadInThisBuild(ApiArea.Ledger)) {//READS-PAYMENTS
 				dictNames=ChargeRunText.GetNamesSkipped(workflowBillingChargeRun);
 				listPatNums.RemoveAll(x => dictNames.ContainsKey(x));
 				if(listPatNums.Count>0) {

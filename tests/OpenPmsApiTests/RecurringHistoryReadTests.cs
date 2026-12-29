@@ -1,4 +1,4 @@
-// READS-ACCOUNTPAY (docs/port-notes/READS-ACCOUNTPAY.md): the Recurring Charges History, read from a scratch database and from the stand-in of the OpenPMS API over the same rows, in pages: the same texts and
+// READS-PAYMENTS (docs/port-notes/READS-PAYMENTS.md): the Recurring Charges History, read from a scratch database and from the stand-in of the OpenPMS API over the same rows, in pages: the same texts and
 // the same picture; the filters, a refresh and what is gone. Synthetic data only.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable

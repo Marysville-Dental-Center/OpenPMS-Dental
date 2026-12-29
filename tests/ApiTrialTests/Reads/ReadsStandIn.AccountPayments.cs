@@ -1,4 +1,4 @@
-// READS-G10: the answers of the Account's payment windows (READS-ACCOUNTPAY), by the rules of the specification and with questions of its own to the database, not the program's.
+// READS-G10: the answers of the Account's payment windows (READS-PAYMENTS), by the rules of the specification and with questions of its own to the database, not the program's.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;

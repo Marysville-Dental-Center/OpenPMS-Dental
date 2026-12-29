@@ -1,4 +1,4 @@
-// READS-ACCOUNTPAY (docs/port-notes/READS-ACCOUNTPAY.md): Edit Adjustment, read from a scratch database and from the stand-in of the OpenPMS API over the same rows: the same texts and the same picture, one call,
+// READS-PAYMENTS (docs/port-notes/READS-PAYMENTS.md): Edit Adjustment, read from a scratch database and from the stand-in of the OpenPMS API over the same rows: the same texts and the same picture, one call,
 // and no question to the database. Synthetic data only.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable

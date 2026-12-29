@@ -1,4 +1,4 @@
-// READS-ACCOUNTPAY (docs/port-notes/READS-ACCOUNTPAY.md): the Recurring Charges History read through the OpenPMS API (listRecurringChargeHistory), in all its pages. Off in this build, where the database is read.
+// READS-PAYMENTS (docs/port-notes/READS-PAYMENTS.md): the Recurring Charges History read through the OpenPMS API (listRecurringChargeHistory), in all its pages. Off in this build, where the database is read.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using OpenPmsDental.UI;

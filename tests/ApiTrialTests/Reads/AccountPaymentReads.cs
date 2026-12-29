@@ -1,4 +1,4 @@
-// READS-G10: the reads of the Account's payment windows (READS-ACCOUNTPAY, docs/port-notes/READS-ACCOUNTPAY.md): Edit Adjustment, stored and new, and the Recurring Charges History.
+// READS-G10: the reads of the Account's payment windows (READS-PAYMENTS, docs/port-notes/READS-PAYMENTS.md): Edit Adjustment, stored and new, and the Recurring Charges History.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;

@@ -1,4 +1,4 @@
-// READS-ACCOUNTPAY (docs/port-notes/READS-ACCOUNTPAY.md): Edit Adjustment read through the OpenPMS API, in one answer (getAdjustmentEdit, getNewAdjustmentEdit). Off in this build, where the database is read. What
+// READS-PAYMENTS (docs/port-notes/READS-PAYMENTS.md): Edit Adjustment read through the OpenPMS API, in one answer (getAdjustmentEdit, getNewAdjustmentEdit). Off in this build, where the database is read. What
 // is typed is the user's: a change from elsewhere shows in the procedure's figures and in what can be done with the adjustment, and Save finds out what else was changed.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
@@ -131,7 +131,7 @@ namespace OpenPmsDental {
 				return AdjustmentReads.Read(adjNum);
 			}
 			catch(ApiException ex) {
-				ApiLog.Write("READS-ACCOUNTPAY: adjustment "+adjNum+" not read: "+ex.ToLogLine());
+				ApiLog.Write("READS-PAYMENTS: adjustment "+adjNum+" not read: "+ex.ToLogLine());
 				return null;
 			}
 		}

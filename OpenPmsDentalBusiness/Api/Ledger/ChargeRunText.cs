@@ -171,7 +171,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			return G("Undo all")+" "+GetName(workflowBillingChargeRun)+" "+G("for")+" "+workflowBillingChargeRun.ChargeDate!.Value.ToDateTime(TimeOnly.MinValue).ToShortDateString()+"?";
 		}
 
-		///<summary>READS-ACCOUNTPAY: the names that the API gives for the patients whose charge an undo left; "" for one whom the user may not see. The first 500 have one.</summary>
+		///<summary>READS-PAYMENTS: the names that the API gives for the patients whose charge an undo left; "" for one whom the user may not see. The first 500 have one.</summary>
 		public static Dictionary<long,string> GetNamesSkipped(WorkflowBillingChargeRun workflowBillingChargeRun) {
 			Dictionary<long,string> dictNames=new Dictionary<long,string>();
 			foreach(WorkflowSkippedPatient workflowSkippedPatient in workflowBillingChargeRun.SkippedPatients??new List<WorkflowSkippedPatient>()) {
@@ -184,7 +184,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			return dictNames;
 		}
 
-		///<summary>READS-ACCOUNTPAY: the list after an undo. One whom the user may not see is only counted. The API names the first 500; the others have their number.</summary>
+		///<summary>READS-PAYMENTS: the list after an undo. One whom the user may not see is only counted. The API names the first 500; the others have their number.</summary>
 		public static string GetSkippedText(WorkflowBillingChargeRun workflowBillingChargeRun) {
 			Dictionary<long,string> dictNames=GetNamesSkipped(workflowBillingChargeRun);
 			string text="";

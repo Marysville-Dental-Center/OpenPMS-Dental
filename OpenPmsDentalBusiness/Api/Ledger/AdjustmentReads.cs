@@ -1,4 +1,4 @@
-// READS-ACCOUNTPAY (docs/port-notes/READS-ACCOUNTPAY.md): Edit Adjustment's data from getAdjustmentEdit and getNewAdjustmentEdit: the adjustment, the figures of its procedure, and what keeps it there.
+// READS-PAYMENTS (docs/port-notes/READS-PAYMENTS.md): Edit Adjustment's data from getAdjustmentEdit and getNewAdjustmentEdit: the adjustment, the figures of its procedure, and what keeps it there.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;

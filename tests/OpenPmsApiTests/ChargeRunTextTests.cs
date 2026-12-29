@@ -129,7 +129,7 @@ namespace OpenPmsApi.Tests {
 			Assert.IsFalse(ChargeRunText.IsUnfinished(workflowBillingChargeRun),"Everything that could be deleted was.");
 		}
 
-		///<summary>READS-ACCOUNTPAY: after an undo. Nobody whom the user may not see is named, and a name that can't be one is left out.</summary>
+		///<summary>READS-PAYMENTS: after an undo. Nobody whom the user may not see is named, and a name that can't be one is left out.</summary>
 		[TestMethod]
 		public void TheOnesLeftByAnUndo_HaveTheNamesOfTheAnswer() {
 			WorkflowSkippedPatient make(long patNum,string? name,bool? isWithheld=null) => new WorkflowSkippedPatient { PatNum=patNum,

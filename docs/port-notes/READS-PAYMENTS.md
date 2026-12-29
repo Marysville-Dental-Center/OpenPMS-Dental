@@ -1,7 +1,7 @@
 # READS-PAYMENTS: payments, payment plans, adjustments, repeating charges and cards, what an answer must carry
 
 Before the windows opened from the Account (piece RD-6 of [reading through the OpenPMS API](../specs/api-reads.md#154-the-measure)) are built: what Edit Payment, the income transfer, the payment plans, the adjustments, the repeating and recurring charges and the card windows read today, what one answer has to bring in its place, and what is missing in the specification.
-Nothing is switched on by this note, and no code of a window came with it.
+The windows are built since ("The plan of the build" and the pieces below it), and all of it is **switched off**: `ApiRouting.AreasReadInThisBuild` is empty, the database is still read, and the windows look and work as before.
 
 **Compared:** the program at `132de6c95` with OpenPMS-Dental-API's specification of 2026-12-27. By reading only: the service's code was not read, and nothing was run or measured. The Account and the insurance payments are in [READS-RD6](READS-RD6.md). The saves, their checks and the rules of the amounts are in [api-ledger.md](../specs/api-ledger.md) (3.19 is the rule of what is owed) and are not repeated.
 
@@ -34,19 +34,23 @@ Every piece is switched off (area `Ledger`), leaves the way through the database
 
 ### P1, built
 
-Switched off, with [AdjustmentEditTests](../../tests/OpenPmsApiTests/AdjustmentEditTests.cs): each window is opened both ways and compared.
+Switched off, with [AdjustmentReadTests](../../tests/OpenPmsApiTests/AdjustmentReadTests.cs) and [AdjustmentEditTests](../../tests/OpenPmsApiTests/AdjustmentEditTests.cs): each window is opened both ways and compared, Edit Adjustment also by its picture.
 
 - **Edit Adjustment** is one question, `getAdjustmentEdit` or `getNewAdjustmentEdit`. The window opens at once and is covered until the answer is in it; without one it says why, keeps asking and fills by itself. One that was deleted is said, and the window closes. The fields are filled by the same code as from the database.
-- **Another procedure** asks once more, with `ProcNum`. The fee shows at once, what is left of it with the answer; nothing that is typed changes. The program's question about an overpaid procedure needs that figure: saved before it is there, the API asks it.
+- **Another procedure** asks once more, with `ProcNum`; the window is covered until its figures are there. Nothing that is typed changes.
+- **A payment or an adjustment that another computer enters** changes the figures of the procedure and what may be done with the adjustment.
 - **The save** takes `RowETag` and reads nothing before. When that version is no longer the stored one, the adjustment is read: if none of its columns differs, it is saved, else the window says that somebody changed it.
 - **Select Adjustment** (Edit Procedure) is `listAdjustments` with `Unattached`, put in the order of date and number.
 - **Edit Multiple Repeating Charges** looks for the charges with `PreviewOnly`, off the window's thread, and takes the patients' names for its file from there. A wrong number of a super family is refused by the API.
 - **Shared:** `ApiDialog` is the class for a dialog of the ledger (cover, reason, later answers, saves in its scope).
 - **Still read from the database:** after Attach, whether the procedure is of an ortho case.
+- **Different from the database:** an adjustment opened from an older list is shown as it is stored now. One on a dynamic payment plan that is made negative is refused by the API when it is saved, after the window's own questions; from the database
+  the window refuses it first.
+- **A bug corrected in both ways:** the figures of a procedure that is gone were those of all payments that belong to no procedure. They are empty now.
 
 ### P2, built
 
-Switched off, with [LedgerListsTests](../../tests/OpenPmsApiTests/LedgerListsTests.cs). `LedgerLists` has the questions and makes the answers into the rows that the windows' own code works with.
+Switched off, with [LedgerListsTests](../../tests/OpenPmsApiTests/LedgerListsTests.cs) and [RecurringHistoryReadTests](../../tests/OpenPmsApiTests/RecurringHistoryReadTests.cs). `LedgerLists` has the questions and makes the answers into the rows that the windows' own code works with.
 
 - **Recurring Charges History, Online Payments and the three lists of CareCredit Transactions** are read in the background with `ApiListWindow`, as the lists of the Appointments: covered while the answer is on its way, a word when there is none, and in the title that something changed. All pages of an answer are read, each row once. What is chosen within the days that are there is looked at here and asks nothing.
 - **A row of these lists is no whole row** and is never saved. Online Payments reads the payment when it is opened; the other windows save by number.
@@ -54,6 +58,8 @@ Switched off, with [LedgerListsTests](../../tests/OpenPmsApiTests/LedgerListsTes
 - **Card Transactions** takes the names, the payments and the adjustments from the answer, and the portal's payments from `listPortalPayments`. It still waits for the API when it reads, as before this piece.
 - **X-Charge Reconcile** asks for one part of `listXChargeDifferences` for each button.
 - **Recurring Charges** takes the names from the list of what is due.
+- **Finance Charges, Late Charges and Charges Not Finished:** the names of the patients whose charge an undo left come with `getBillingChargeRun`; those of the other rows of Charges Not Finished with `listPatients`, one call for each 500.
+  Patients that the user may not see are counted, not named, and the first 500 have a name; from the database all are named.
 - **Still read from the database:** in Card Transactions, the day and amount of a portal payment's own payment and of a payment of an unfinished save, and the patient of an answer that only this computer has; the token of a portal payment when it is given back; the payment that is opened from a list (P6).
 - **Patient Portal Transactions** is not changed: with the ledger saved through the API it is not in the menu, and Card Transactions has its rows.
 - **Missing in the specification:** the payment's day and amount in `listPortalPayments`, and the payments of the saves in `listLedgerSaves`.
@@ -84,21 +90,27 @@ Switched off, with [LedgerListsTests.Charges](../../tests/OpenPmsApiTests/Ledger
 
 ### P5, built
 
-Switched off, with [LedgerListsTests.Plans](../../tests/OpenPmsApiTests/LedgerListsTests.Plans.cs) and [LedgerListsTests.PlansDynamic](../../tests/OpenPmsApiTests/LedgerListsTests.PlansDynamic.cs). `PayPlanEditData` is the one answer (`getPayPlanEdit` or `getNewPayPlanEdit`) of the plan's windows.
+Switched off, with [LedgerListsTests.Plans](../../tests/OpenPmsApiTests/LedgerListsTests.Plans.cs) [LedgerListsTests.PlansDynamic](../../tests/OpenPmsApiTests/LedgerListsTests.PlansDynamic.cs) and [PayPlanReadTests](../../tests/OpenPmsApiTests/PayPlanReadTests.cs), which compares the pictures too. `PayPlanEditData` is the one answer (`getPayPlanEdit` or `getNewPayPlanEdit`) of the plan's windows.
 
 - **The older plan, the plan of insurance and the dynamic plan** are each one question, covered until the answer is there. A save takes the version that is shown and reads nothing before. Save and Delete close the window and ask nothing more; after any other save the plan is read again.
 - **A later answer** brings what others did, for example a payment. Terms that are typed and production that is chosen but not saved stay as they are.
 - **The schedule of a dynamic plan** is the API's for the stored terms. For terms that are not saved the program works it out itself, with its own code and only from the answer (`PayPlanFacts`): it asks nothing while someone types.
 - **Charges that are due** are issued by the API when the plan is opened. When that is not possible, staff are told why and the plan opens with the charges it has.
 - **Select Production** is `getAccountCharges` with `Unattached`, without what the window already has. **Tx Credits** works on the entries of P4. **Select Payment Plan** is `listPayPlanFigures`.
-- **Different from the database:** in the plan of insurance, a plan of another family is no longer marked "(other fam):" before the carrier.
-- **Still read from the database:** the procedures of a dynamic plan are a second question to the API, for their status; the payment and the claim that are opened from the plan's grid; the plan's sheet when it is printed or signed; Change Plan.
-- **Missing in the specification:** the status of a procedure in `PayPlanProduction`; the periods of a dynamic plan whose charge was deleted or moved (worked out now from the charges and the projection, which a closed plan does not have); whether a plan's charge in `getAccountCharges` is of a dynamic plan.
+- **Opened from the Account** a plan is not looked up first: the account knows its kind, and the window says when the plan is gone.
+- **A bug corrected in both ways:** Tx Credits refused a procedure on a dynamic plan only when that plan had a charge for it. One on a dynamic plan that has charged nothing yet is refused too: both plans took it off the account. Two older
+  plans can share a procedure, as before.
+- **Still read from the database:** the payment and the claim that are opened from the plan's grid; the plan's sheet when it is printed or signed; Change Plan.
+- **Taken from the answers when they are there:** the status of a dynamic plan's procedures (`Production.ProcStatus`) and of an older plan's credits (`CreditedProcedures`), the periods without a charge (`PeriodsSkipped`), and whether a plan is
+  dynamic (`IsDynamic`, on a plan's charge and in `OnPlans`). An API of before leaves them out. Then the procedures and the plans are a second question (`listProcedures`, `listPayPlans`), and the periods are worked out from the charges and the
+  projection, which a closed plan doesn't have.
 
 ### P6, built
 
 Switched off, with [LedgerListsTests.Payment](../../tests/OpenPmsApiTests/LedgerListsTests.Payment.cs). `PaymentEditData` is the one answer (`getPaymentEdit` or `getNewPaymentEdit`) of the window, and `PaySplitEditFacts` what the window of one split shows.
 
+- **The splits that the window suggests** are compared both ways for made-up accounts, row by row ([LedgerListsTests.AutoSplit](../../tests/OpenPmsApiTests/LedgerListsTests.AutoSplit.cs)): families and super families, payment plans, money that is on
+  nothing, adjustments below 0, insurance, planned work, and the preferences that change the rule.
 - **Edit Payment** is one question, covered until the answer is there. What is owed comes without the payment's own splits; the program's own code puts the splits of the screen on it (P4) and suggests new ones. Taking splits away and making them again asks nothing.
 - **The type None and the super family's box** ask once more, because what is owed is another list then. Until it is there the lists of charges are empty; Pay and Save wait for it.
 - **A later answer** brings newer charges. The payment, its splits, what is typed and what is selected stay. While a window or a question is open over the payment, nothing changes under it.

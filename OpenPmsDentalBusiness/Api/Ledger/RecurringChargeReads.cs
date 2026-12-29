@@ -1,4 +1,4 @@
-// READS-ACCOUNTPAY (docs/port-notes/READS-ACCOUNTPAY.md): the Recurring Charges History from listRecurringChargeHistory, as the rows that the window reads from the database, and the names in the API's
+// READS-PAYMENTS (docs/port-notes/READS-PAYMENTS.md): the Recurring Charges History from listRecurringChargeHistory, as the rows that the window reads from the database, and the names in the API's
 // lists of recurring charges.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
