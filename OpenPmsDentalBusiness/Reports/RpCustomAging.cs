@@ -20,7 +20,7 @@ namespace OpenPmsDentalBusiness {
 			WARNING! ANY CHANGE TO THE QUERY BELOW MUST ALSO BE DONE IN Ledgers.cs
 			************************************************************************************
 			*/
-			string command=@"SELECT patient.fname,patient.lname,patient.patnum,guarAging.Bal_0_30,guarAging.Bal_31_60,
+			string command=@"SELECT patient.fname,patient.lname,patient.preferred,patient.middlei,patient.patnum,guarAging.Bal_0_30,guarAging.Bal_31_60,
 			 guarAging.Bal_61_90,guarAging.BalOver90,guarAging.BalTotal 
 			 FROM (";
 			command += @"SELECT tSums.PatNum, ";
@@ -213,6 +213,8 @@ namespace OpenPmsDentalBusiness {
 					PatNum = PIn.Long(row["PatNum"].ToString()),
 					FName = PIn.String(row["FName"].ToString()),
 					LName = PIn.String(row["LName"].ToString()),
+					Preferred = PIn.String(row["Preferred"].ToString()),
+					MiddleI = PIn.String(row["MiddleI"].ToString()),
 				};
 				AgingPat agingPatCur = new AgingPat() {
 					Pat = patLim,

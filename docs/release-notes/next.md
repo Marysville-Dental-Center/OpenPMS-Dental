@@ -1007,6 +1007,7 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - **A search text with an apostrophe works** (can't, O'Test) in Patient Notes, Patients - Raw, Referrals - Raw, Insurance Aging, the laser labels for insurance companies and the EHR patient list. % and _ stand for any text and any
   character, as before.
 - **Production and Income, daily,** has the clinics in the order of their numbers, what has no clinic first. Clinic 10 came before clinic 2.
+- **Custom Aging,** printed, has the preferred name and the middle initial in the patient's name. It had an empty pair of quotes for everyone: Example, '' Ada. No other list writes empty quotes for a patient of whom it read only some fields.
 - **Payment Plans** show the cents of the family balance in the total of a clinic: 12.50, not 12.5.
 - **Unearned Income, line items,** in a practice without clinics show the date without a time.
 - **Laser Labels** with "All" off and no provider chosen say that one must be chosen. The query failed.

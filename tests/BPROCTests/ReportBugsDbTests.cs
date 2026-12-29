@@ -1284,5 +1284,39 @@ namespace BPROCTests {
 			}
 		}
 		#endregion
+
+		#region Names
+		///<summary>A patient with only some of the fields filled: null is empty, no pair of quotes and no space at the end.</summary>
+		[TestMethod]
+		public void Names_OfAPatientWithOnlyTheTwoNames_HaveNoQuotes() {
+			Patient patient=new Patient { LName="Example",FName="Ada" };
+			Assert.AreEqual("Example, Ada",patient.GetNameLF());
+			Assert.AreEqual("Example, Ada",Patients.GetNameLF(patient));
+			Assert.AreEqual("Example, Ada",patient.GetNameLFnoPref());
+			Assert.AreEqual("Ada Example",patient.GetNameFL());
+			Assert.AreEqual("Ada Example",patient.GetNameFLnoPref());
+			Assert.AreEqual("Ada Example",patient.GetNameFirstOrPrefL());
+			Assert.AreEqual("Ada Example",patient.GetNameFirstOrPrefML());
+			Assert.AreEqual("Ada",patient.GetNameFirst());
+			Assert.AreEqual("Ada",patient.GetNameFirstOrPreferredOrLast());
+			Assert.AreEqual("Ada",Patients.GetSalutation(null,null,"Ada"));
+			Assert.AreEqual("Example, Ada ",PatientLogic.GetNameLF("Example","Ada",null,null));
+			Assert.AreEqual("Example",new Patient { LName="Example" }.GetNameLF());
+			Assert.AreEqual("Example, 'Addie' Ada B",new Patient { LName="Example",FName="Ada",Preferred="Addie",MiddleI="B" }.GetNameLF());
+			Assert.AreEqual("Example, 'Addie' Ada B",Patients.GetNameLF(new Patient { LName="Example",FName="Ada",Preferred="Addie",MiddleI="B" }));
+		}
+
+		///<summary>The page had an empty pair of quotes for everyone: the preferred name and the middle initial were not read.</summary>
+		[TestMethod]
+		public void CustomAging_HasThePreferredNameAndTheMiddleInitial() {
+			string lName=Unique("Sampleton");
+			Patient patient=PatientT.CreatePatient(lName:lName,fName:"Ada");
+			DataCore.NonQ("UPDATE patient SET Preferred='Addie',MiddleI='B' WHERE PatNum="+POut.Long(patient.PatNum));
+			ProcedureT.CreateProcedure(patient,"D2740",ProcStat.C,"",100,procDate:DATE);
+			AgingPat agingPat=RpCustomAging.GetAgingList(new AgingOptions { DateAsOf=DATE.AddDays(1),AgingInc=AgingOptions.AgingInclude.ProcedureFees,FamGroup=AgingOptions.FamilyGrouping.Individual,
+				NegativeBalOptions=AgingOptions.NegativeBalAgingOptions.Include,AgeAccount=AgeOfAccount.Any }).Single(x => x.Pat.PatNum==patient.PatNum);
+			Assert.AreEqual(lName+", 'Addie' Ada B",agingPat.Pat.GetNameLF());
+		}
+		#endregion
 	}
 }

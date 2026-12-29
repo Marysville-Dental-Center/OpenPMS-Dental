@@ -72,7 +72,7 @@ namespace OpenPmsDentalBusiness
 		public string GetNameInFamFLI(int myi){
 			Meth.NoCheckMiddleTierRole();
 			string retStr="";
-			if(ListPats[myi].Preferred!=""){
+			if(!string.IsNullOrEmpty(ListPats[myi].Preferred)){
 				retStr="'"+ListPats[myi].Preferred+"' ";
 			}
 			retStr+=Patients.GetNameFLnoPref(ListPats[myi].LName,ListPats[myi].FName,ListPats[myi].MiddleI);

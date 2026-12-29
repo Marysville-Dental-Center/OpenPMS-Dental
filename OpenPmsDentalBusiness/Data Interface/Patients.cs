@@ -3929,17 +3929,17 @@ namespace OpenPmsDentalBusiness {
 			Meth.NoCheckMiddleTierRole();
 			string retVal="";
 			retVal+=LName;
-			if(FName!="" || MiddleI!="" || Preferred!="") {
+			if(!string.IsNullOrEmpty(FName) || !string.IsNullOrEmpty(MiddleI) || !string.IsNullOrEmpty(Preferred)) {
 				retVal+=",";
 			}
-			if(Preferred!="") {
+			if(!string.IsNullOrEmpty(Preferred)) {
 				retVal+=" '"+Preferred+"'";
 			}
-			if(FName!="") {
+			if(!string.IsNullOrEmpty(FName)) {
 				retVal=AddSpaceIfNeeded(retVal);
 				retVal+=FName;
 			}
-			if(MiddleI!="") {
+			if(!string.IsNullOrEmpty(MiddleI)) {
 				retVal=AddSpaceIfNeeded(retVal);
 				retVal+=MiddleI;
 			}
@@ -3957,23 +3957,7 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>Does not call DB to retrieve a patient, only uses the passed in object.</summary>
 		public static string GetNameLF(Patient pat) {
-			string retVal="";
-			retVal+=pat.LName;
-			if(pat.FName!="" || pat.MiddleI!="" || pat.Preferred!="") {
-				retVal+=",";
-			}
-			if(pat.Preferred!="") {
-				retVal+=" '"+pat.Preferred+"'";
-			}
-			if(pat.FName!="") {
-				retVal=AddSpaceIfNeeded(retVal);
-				retVal+=pat.FName;
-			}
-			if(pat.MiddleI!="") {
-				retVal=AddSpaceIfNeeded(retVal);
-				retVal+=pat.MiddleI;
-			}
-			return retVal;
+			return GetNameLF(pat.LName,pat.FName,pat.Preferred,pat.MiddleI);
 		}
 
 		///<summary>LName, FName M</summary>
@@ -3997,7 +3981,7 @@ namespace OpenPmsDentalBusiness {
 		public static string GetNameFL(string LName,string FName,string Preferred,string MiddleI) {
 			Meth.NoCheckMiddleTierRole();
 			string retVal="";
-			if(FName!="") {
+			if(!string.IsNullOrEmpty(FName)) {
 				retVal+=FName;
 			}
 			if(!string.IsNullOrWhiteSpace(Preferred)) {
@@ -4031,7 +4015,7 @@ namespace OpenPmsDentalBusiness {
 		public static string GetNameFirstOrPrefL(string LName,string FName,string Preferred) {
 			Meth.NoCheckMiddleTierRole();
 			string retVal="";
-			if(Preferred=="") {
+			if(string.IsNullOrEmpty(Preferred)) {
 				retVal+=FName;
 			}
 			else {
@@ -4046,7 +4030,7 @@ namespace OpenPmsDentalBusiness {
 		public static string GetNameFirstOrPrefML(string LName,string FName,string Preferred,string MiddleI) {
 			Meth.NoCheckMiddleTierRole();
 			string retVal="";
-			if(Preferred=="") {
+			if(string.IsNullOrEmpty(Preferred)) {
 				retVal+=FName;
 			}
 			else {
@@ -4071,7 +4055,7 @@ namespace OpenPmsDentalBusiness {
 		public static string GetNameFirst(string FName,string Preferred) {
 			Meth.NoCheckMiddleTierRole();
 			string retVal=FName;
-			if(Preferred!="") {
+			if(!string.IsNullOrEmpty(Preferred)) {
 				retVal+=" '"+Preferred+"'";
 			}
 			return retVal;
@@ -4089,10 +4073,10 @@ namespace OpenPmsDentalBusiness {
 		///<summary>Returns first name if one exists or returns preferred name,otherwise returns last name.</summary>
 		public static string GetNameFirstOrPreferredOrLast(string FName,string Preferred,string LName) {
 			Meth.NoCheckMiddleTierRole();
-			if(FName!="") {
+			if(!string.IsNullOrEmpty(FName)) {
 				return FName;
 			}
-			if(Preferred !="") {
+			if(!string.IsNullOrEmpty(Preferred)) {
 				return Preferred;
 			}
 			return LName;
@@ -4109,10 +4093,10 @@ namespace OpenPmsDentalBusiness {
 		///<summary>Dear __.  Does not include the "Dear" or the comma.</summary>
 		public static string GetSalutation(string Salutation,string Preferred,string FName) {
 			Meth.NoCheckMiddleTierRole();
-			if(Salutation!="") {
+			if(!string.IsNullOrEmpty(Salutation)) {
 				return Salutation;
 			}
-			if(Preferred!="") {
+			if(!string.IsNullOrEmpty(Preferred)) {
 				return Preferred;
 			}
 			return FName;

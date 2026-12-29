@@ -10,7 +10,7 @@ namespace OpenPmsDentalBusiness{
 			if(lName==""){
 				return "";
 			}
-			if(preferred=="") {
+			if(string.IsNullOrEmpty(preferred)) {
 				return lName+", "+fName+" "+middleI;
 			}
 			else {
