@@ -55,6 +55,7 @@ namespace OpenPmsDentalBusiness.Api {
 		private static void EndOfFormerUser(ApiSession apiSession,ApiEventStream? apiEventStream) {
 			ETags.Clear();
 			ApiLists.ForgetUser();
+			Clinical.ErxKeys.Forget();
 			System.Threading.Tasks.Task.Run(() => {
 				ApiLists.ClearCachesOfUser();//not here: this runs under the sign-in's lock, and a thread that reads one of these caches may be waiting for that
 				apiEventStream?.Dispose();
@@ -318,6 +319,7 @@ namespace OpenPmsDentalBusiness.Api {
 			apiEventStream?.Dispose();//API-EVENTS: the stream ends before its session (never waits)
 			ETags.Clear();
 			ApiLists.ForgetUser();
+			Clinical.ErxKeys.Forget();
 			ApiLists.ClearCachesOfUser();
 			if(apiSession==null) {
 				return;

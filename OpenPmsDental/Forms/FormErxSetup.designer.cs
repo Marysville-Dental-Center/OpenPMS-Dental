@@ -38,6 +38,7 @@ namespace OpenPmsDental{
 			this.textSubscriptionKey = new System.Windows.Forms.TextBox();
 			this.checkShowSubscriptionKey = new OpenPmsDental.UI.CheckBox();
 			this.checkShowHiddenClinics = new OpenPmsDental.UI.CheckBox();
+			this.checkDoseSpotByServer = new OpenPmsDental.UI.CheckBox();
 			this.gridProperties = new OpenPmsDental.UI.GridOD();
 			this.butDelete = new OpenPmsDental.UI.Button();
 			this.butDoseSpotTest = new OpenPmsDental.UI.Button();
@@ -158,6 +159,7 @@ namespace OpenPmsDental{
 			this.tabPageDoseSpot.Controls.Add(this.textSubscriptionKey);
 			this.tabPageDoseSpot.Controls.Add(this.checkShowSubscriptionKey);
 			this.tabPageDoseSpot.Controls.Add(this.checkShowHiddenClinics);
+			this.tabPageDoseSpot.Controls.Add(this.checkDoseSpotByServer);
 			this.tabPageDoseSpot.Controls.Add(this.gridProperties);
 			this.tabPageDoseSpot.Controls.Add(this.butDelete);
 			this.tabPageDoseSpot.Controls.Add(this.butDoseSpotTest);
@@ -210,6 +212,15 @@ namespace OpenPmsDental{
 			this.checkShowSubscriptionKey.TabIndex = 4;
 			this.checkShowSubscriptionKey.Text = "Show key";
 			this.checkShowSubscriptionKey.CheckedChanged += new System.EventHandler(this.checkShowSubscriptionKey_CheckedChanged);
+			//
+			// checkDoseSpotByServer
+			//
+			this.checkDoseSpotByServer.Location = new System.Drawing.Point(290, 9);
+			this.checkDoseSpotByServer.Name = "checkDoseSpotByServer";
+			this.checkDoseSpotByServer.Size = new System.Drawing.Size(400, 20);
+			this.checkDoseSpotByServer.TabIndex = 2;
+			this.checkDoseSpotByServer.Text = "The server contacts DoseSpot (keys stay on the server)";
+			this.checkDoseSpotByServer.Visible = false;
 			//
 			// checkShowHiddenClinics
 			//
@@ -501,6 +512,7 @@ namespace OpenPmsDental{
 		private System.Windows.Forms.ComboBox comboDoseSpotEnvironment;
 		private System.Windows.Forms.Label labelSubscriptionKey;
 		private System.Windows.Forms.TextBox textSubscriptionKey;
+		private OpenPmsDental.UI.CheckBox checkDoseSpotByServer;
 		private OpenPmsDental.UI.CheckBox checkShowSubscriptionKey;
 		private OpenPmsDental.UI.CheckBox checkShowHiddenClinics;
 		private UI.GridOD gridProperties;

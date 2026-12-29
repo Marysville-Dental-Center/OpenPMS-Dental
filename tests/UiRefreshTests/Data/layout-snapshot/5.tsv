@@ -633,6 +633,7 @@ OpenPmsDental/Forms/FormErxSetup.designer.cs	comboDoseSpotEnvironment	134,8	140,
 OpenPmsDental/Forms/FormErxSetup.designer.cs	labelSubscriptionKey	28,35	100,23	
 OpenPmsDental/Forms/FormErxSetup.designer.cs	textSubscriptionKey	134,35	300,20	
 OpenPmsDental/Forms/FormErxSetup.designer.cs	checkShowSubscriptionKey	440,36	74,20	
+OpenPmsDental/Forms/FormErxSetup.designer.cs	checkDoseSpotByServer	290,9	400,20	
 OpenPmsDental/Forms/FormErxSetup.designer.cs	checkShowHiddenClinics	134,62	133,20	
 OpenPmsDental/Forms/FormErxSetup.designer.cs	gridProperties	8,86	732,296	
 OpenPmsDental/Forms/FormErxSetup.designer.cs	butDelete	8,386	88,24	

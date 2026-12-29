@@ -70,6 +70,10 @@ DI/ is `OpenPmsDentalBusiness/Data Interface/`, F/ `OpenPmsDental/Forms/`. The c
 - **Users without a row of decision support permissions, and kinds of identifiers without one,** are shown as before, without a row being written while they are read; the API makes the row with its first save.
 - **A click on the tooth chart** is gathered from the program's own loops (`ToothSaves.Run`), so the direct code is the same.
 
+**The prescribing service** (added 2026-12-28, [api-chart-clinical.md 4.18](../specs/api-chart-clinical.md#418-the-prescribing-service-the-keys-and-the-servers-own-way)), off with the area: the credentials of DoseSpot and
+NewCrop come from `showErxCredentials`, in memory only; with the eRx link's setting `DoseSpot Through Service` the server asks DoseSpot (`refreshErx`, `openErxPage`, `shareErxMedicationHistory`); eRx Setup tests and registers a
+clinic through it either way (`testErxClinic`, `registerErxClinic`). In `Api/Clinical/ErxService.cs`; tests in `ClinicalErxTests`, against the stand-in.
+
 ## Not routed
 
 | Part | Tables | Why |
@@ -270,6 +274,8 @@ Closed by specification `7c43fd0` and service `db3b082`:
   8. The same lab message imported by the program and by the API, the rows of the nine tables compared; then changed in its window.
   9. A medical lab with a file moved to another patient and deleted, where the files are.
   10. A whole CPT file and a whole release of the value sets: the time they take, and the same call again after it was cut off.
+  11. DoseSpot both ways with its test account, each with an employee too: the eRx button, Refresh, the consent in Edit Patient, eRx Setup's test and registration; then the setting changed on one computer while another one has
+      the Chart open.
 
 ## Tests
 

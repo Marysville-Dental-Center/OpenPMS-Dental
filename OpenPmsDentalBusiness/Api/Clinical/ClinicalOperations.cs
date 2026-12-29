@@ -61,7 +61,7 @@ namespace OpenPmsDentalBusiness.Api.Clinical {
 		};
 
 		///<summary>The operations the area's saves use; the server must list them all.</summary>
-		public static IReadOnlyList<string> OperationIds { get; }=_arrayOperations.Concat(_arrayTypesRows.SelectMany(x => ApiRowTables.Get(x).GetOperations()))
+		public static IReadOnlyList<string> OperationIds { get; }=_arrayOperations.Concat(ErxServer.Operations).Concat(_arrayTypesRows.SelectMany(x => ApiRowTables.Get(x).GetOperations()))
 			.Select(x => x.OperationId).Distinct().ToArray();
 	}
 }

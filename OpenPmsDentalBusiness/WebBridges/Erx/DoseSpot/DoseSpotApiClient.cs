@@ -69,8 +69,15 @@ namespace OpenPmsDentalBusiness {
 		public static DoseSpotCredentials FromConfig(string clinicId,string clinicKey,string userId) {
 			Meth.NoCheckMiddleTierRole();
 			DoseSpotCredentials doseSpotCredentials=new DoseSpotCredentials();
-			doseSpotCredentials.ApiBaseUrl=DoseSpotConfig.GetApiBaseUrl(DoseSpotConfig.GetEnvironment());
-			doseSpotCredentials.SubscriptionKey=DoseSpotConfig.ReadSubscriptionKey().PlainText;
+			if(Api.Clinical.ClinicalCalls.IsOn()) {//the others of the same answer of the API
+				Api.ErxCredentials erxCredentials=Api.Clinical.ErxKeys.FindDoseSpot(clinicId,clinicKey);
+				doseSpotCredentials.ApiBaseUrl=DoseSpotConfig.GetApiBaseUrl(DoseSpotConfig.ParseEnvironment(erxCredentials?.Environment));
+				doseSpotCredentials.SubscriptionKey=(erxCredentials?.SubscriptionKey??"").Trim();
+			}
+			else {
+				doseSpotCredentials.ApiBaseUrl=DoseSpotConfig.GetApiBaseUrl(DoseSpotConfig.GetEnvironment());
+				doseSpotCredentials.SubscriptionKey=DoseSpotConfig.ReadSubscriptionKey().PlainText;
+			}
 			doseSpotCredentials.ClinicId=(clinicId??"").Trim();
 			doseSpotCredentials.ClinicKey=(clinicKey??"").Trim();
 			doseSpotCredentials.UserId=(userId??"").Trim();

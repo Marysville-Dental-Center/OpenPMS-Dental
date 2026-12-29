@@ -39,6 +39,26 @@ namespace OpenPmsDentalBusiness {
 			return new List<string> { HostProduction,HostStaging };
 		}
 
+		///<summary>Whether url is a page of DoseSpot, for an address that came from elsewhere.</summary>
+		public static bool IsAddress(string url) {
+			return Uri.TryCreate(url,UriKind.Absolute,out Uri uri) && uri.Scheme==Uri.UriSchemeHttps && uri.IsDefaultPort && uri.UserInfo==""
+				&& GetAllowedHosts().Contains(uri.Host,StringComparer.OrdinalIgnoreCase);
+		}
+
+		///<summary>Puts the clinic's ID and key as they are stored now, from the cache, in the place of its rows in the list of eRx Setup, whose Save would store the old ones again otherwise.</summary>
+		public static void TakeStored(List<ProgramProperty> listProgramProperties,long clinicNum) {
+			Meth.NoCheckMiddleTierRole();
+			long programNum=GetProgramNum();
+			foreach(string desc in new[] { Erx.PropertyDescs.ClinicID,Erx.PropertyDescs.ClinicKey }) {
+				List<ProgramProperty> listProgramPropertiesStored=ProgramProperties.GetWhere(x => x.ProgramNum==programNum && x.ClinicNum==clinicNum && x.PropertyDesc==desc);
+				if(listProgramPropertiesStored.Count==0) {
+					continue;
+				}
+				listProgramProperties.RemoveAll(x => x.ClinicNum==clinicNum && x.PropertyDesc==desc);
+				listProgramProperties.AddRange(listProgramPropertiesStored);
+			}
+		}
+
 		///<summary>The eRx program's key, or 0 if the row is missing.</summary>
 		public static long GetProgramNum() {
 			Meth.NoCheckMiddleTierRole();

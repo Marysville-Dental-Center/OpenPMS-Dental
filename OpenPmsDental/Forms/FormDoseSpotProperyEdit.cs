@@ -2,10 +2,12 @@ using System;
 using System.Windows.Forms;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Clinical;
 using OpenPmsDentalBusiness.VendorDirect;
 using CodeBase;
 using System.Linq;
 using System.Collections.Generic;
+using ApiException=OpenPmsDentalBusiness.Api.ApiException;
 
 namespace OpenPmsDental {
 	///<summary>Edits one clinic's DoseSpot clinic ID and clinic key. The key is a secret: it is shown masked, passed in and out as plain text in
@@ -106,8 +108,23 @@ namespace OpenPmsDental {
 			string clinicID="";
 			string clinicKey="";
 			try {
-				string userID=DoseSpot.GetUserID(Security.CurUser,_clinic.ClinicNum);
-				DoseSpot.RegisterClinic(_clinic.ClinicNum,clinicIdRegistered,clinicKeyRegistered,userID,out clinicID,out clinicKey);
+				if(ClinicalCalls.IsOn()) {//the server asks DoseSpot, whatever the setting says, and stores what it gave
+					ErxServer.RegisterClinic(_clinic.ClinicNum);
+					Cache.Refresh(InvalidType.Programs);
+				}
+				else {
+					string userID=DoseSpot.GetUserID(Security.CurUser,_clinic.ClinicNum);
+					DoseSpot.RegisterClinic(_clinic.ClinicNum,clinicIdRegistered,clinicKeyRegistered,userID,out clinicID,out clinicKey);
+				}
+				DoseSpotConfig.TakeStored(ListProgramProperties,_clinic.ClinicNum);//they are stored, also when this window is cancelled
+				if(ClinicalCalls.IsOn()) {
+					clinicID=GetValue(Erx.PropertyDescs.ClinicID).Trim();
+					clinicKey=DoseSpotConfig.ReadClinicKey(GetValue(Erx.PropertyDescs.ClinicKey)).PlainText.Trim();
+				}
+			}
+			catch(ApiException ex) {
+				MessageBox.Show(Lan.g(this,"Error: ")+ErxServer.GetText(ex));
+				return;
 			}
 			catch(Exception ex) {
 				MessageBox.Show(Lan.g(this,"Error: ")+ex.Message);
@@ -120,6 +137,11 @@ namespace OpenPmsDental {
 			textClinicKey.Text=clinicKey;
 			MsgBox.Show(this,"DoseSpot registered this clinic, and its ID and key were saved.\r\n"
 				+"If patients in this clinic are shared with other clinics, ask DoseSpot to link the clinics before using it.");
+		}
+
+		///<summary>The clinic's value in eRx Setup's rows, as it is stored.</summary>
+		private string GetValue(string desc) {
+			return ListProgramProperties.FirstOrDefault(x => x.ClinicNum==_clinic.ClinicNum && x.PropertyDesc==desc)?.PropertyValue??"";
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {

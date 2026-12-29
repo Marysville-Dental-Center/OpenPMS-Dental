@@ -10,6 +10,7 @@ using OpenPmsDentalBusiness.HL7;
 using System.Diagnostics;
 using System.Linq;
 using CodeBase;
+using OpenPmsDentalBusiness.Api.Clinical;
 using OpenPmsDentalBusiness.Api.PatientsArea;
 using OpenPmsDentalBusiness.Softphone;
 
@@ -118,6 +119,8 @@ End of Checklist================================================================
 		private PatientNote _patientNote;
 		///<summary>The note as the window read it: the save writes only what differs, so a note saved elsewhere meanwhile is kept.</summary>
 		private PatientNote _patientNoteOld;
+		///<summary>The box of DoseSpot's medication history was ticked, and the server tells DoseSpot after the save.</summary>
+		private bool _isConsentToShare;
 		///<summary>As _patientNoteOld, for the ehrpatient row.</summary>
 		private EhrPatient _ehrPatientOld;
 		private Patient _patientOld;
@@ -327,6 +330,10 @@ End of Checklist================================================================
 				checkDoseSpotConsent.Checked=_patientNote.Consent.HasFlag(PatConsentFlags.ShareMedicationHistoryErx);
 				if(checkDoseSpotConsent.Checked) {//once checked, should never be able to be unchecked.
 					checkDoseSpotConsent.Enabled=false;
+				}
+				else if(!ErxServer.IsByServer() && !ErxServer.MayAskByItself(Security.IsAuthorized(EnumPermType.RxCreate,true))) {//this computer would have to tell DoseSpot, with credentials that this user is not given
+					checkDoseSpotConsent.Enabled=false;
+					checkDoseSpotConsent.Text=Lan.g(this,"DoseSpot Consent (needs permission")+" "+GroupPermissions.GetDesc(EnumPermType.RxCreate)+")";
 				}
 			}
 			_listPatientStatuses=Patients.GetPatientStatuses(Patient);
@@ -2754,14 +2761,25 @@ End of Checklist================================================================
 				patientForDoseSpot.Country=textCountry.Text;
 				patientForDoseSpot.Zip=textZip.Text.Trim();
 				try {
-					//Straight to DoseSpot with the office's own credentials (API v2). Throws if DoseSpot is not configured.
-					DoseSpot.SetMedicationHistConsent(patientForDoseSpot,clinicNum);
+					_isConsentToShare=ErxServer.IsByServer();//the server tells DoseSpot of the patient as they are stored: after the save (FinishSave)
+					if(_isConsentToShare) {
+						DoseSpot.ValidatePatientData(patientForDoseSpot);
+					}
+					else {
+						//Straight to DoseSpot with the office's own credentials (API v2). Throws if DoseSpot is not configured.
+						DoseSpot.SetMedicationHistConsent(patientForDoseSpot,clinicNum);
+					}
+				}
+				catch(Exception ex) when(ErxServer.IsOtherWay(ex)) {//turned on since this computer read the setting
+					_isConsentToShare=true;
 				}
 				catch(Exception ex) {
 					MessageBox.Show(Lan.g(this,"Unable to set patient medication access consent for DoseSpot: ")+ex.Message);
 					return;
 				}
-				_patientNote.Consent=PatConsentFlags.ShareMedicationHistoryErx;
+				if(!_isConsentToShare) {
+					_patientNote.Consent=PatConsentFlags.ShareMedicationHistoryErx;
+				}
 			}
 			Patient.MedicaidID=textMedicaidID.Text;
 			_ehrPatient.MedicaidState=textMedicaidState.Text;
@@ -2958,8 +2976,40 @@ End of Checklist================================================================
 			FinishSave();
 		}
 
+		///<summary>The server tells DoseSpot that the patient, who is saved now, lets it share their medication history; the consent is stored when that was done. Else staff read that it was not, and the box
+		///is empty when the window opens again.</summary>
+		private void ShareMedicationHistory() {
+			Cursor=Cursors.WaitCursor;
+			string reason;
+			try {
+				long clinicNum=Clinics.ClinicNum;
+				if(PrefC.HasClinicsEnabled && !PrefC.GetBool(PrefName.ElectronicRxClinicUseSelected)) {
+					clinicNum=Patient.ClinicNum;
+				}
+				ErxServer.Run(() => ErxServer.ShareHistory(Patient.PatNum,Clinics.ClinicNum),() => DoseSpot.SetMedicationHistConsent(Patient,clinicNum));
+				PatientNote patientNote=PatientNotes.Refresh(Patient.PatNum,Patient.Guarantor);
+				PatientNote patientNoteOld=patientNote.Copy();
+				patientNote.Consent=PatConsentFlags.ShareMedicationHistoryErx;
+				PatientNotes.Update(patientNote,patientNoteOld,Patient.Guarantor);
+				return;
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+				reason=ErxServer.GetText(ex);
+			}
+			catch(ODException ex) {//DoseSpotException too
+				reason=ex.Message;
+			}
+			finally {
+				Cursor=Cursors.Default;
+			}
+			MessageBox.Show(Lan.g(this,"The patient was saved.")+"\r\n"+Lan.g(this,"Unable to set patient medication access consent for DoseSpot: ")+reason);
+		}
+
 		///<summary>What follows a save, and closes the window.</summary>
 		private void FinishSave() {
+			if(_isConsentToShare) {
+				ShareMedicationHistory();
+			}
 			if(Patient.BillingType!=_patientOld.BillingType) {
 				AutomationL.Trigger(EnumAutomationTrigger.BillingTypeSet,null,Patient.PatNum);
 			}

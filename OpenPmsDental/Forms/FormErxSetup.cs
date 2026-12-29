@@ -4,9 +4,12 @@ using System.Drawing;
 using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Clinical;
 using OpenPmsDentalBusiness.VendorDirect;
 using System.Linq;
 using OpenPmsDental.UI;
+using ApiException=OpenPmsDentalBusiness.Api.ApiException;
+using TestErxClinicRequest=OpenPmsDentalBusiness.Api.TestErxClinicRequest;
 
 namespace OpenPmsDental {
 	///<summary>This form is used to make changes for the eRx program link: the option (DoseSpot, NewCrop, or both), and each vendor's own settings,
@@ -42,6 +45,10 @@ namespace OpenPmsDental {
 			InitializeComponent();
 			InitializeLayoutManager();
 			Lan.F(this);
+			components=components??new System.ComponentModel.Container();
+			ToolTip toolTip=new ToolTip(components) { AutoPopDelay=20000 };
+			toolTip.SetToolTip(checkDoseSpotByServer,Lan.g(this,"On: DoseSpot's keys stay on the server, and staff without the permission Rx Create can record in Edit Patient that DoseSpot may share a patient's medication history.\r\n"
+				+"Off: this computer contacts DoseSpot. It is given the keys, only for a user with Rx Create, and for as long as they are signed in."));
 		}
 
 		private void FormErxSetup_Load(object sender,EventArgs e) {
@@ -116,6 +123,8 @@ namespace OpenPmsDental {
 					_listProgramProperties.Add(MakeProperty(Erx.PropertyDescs.ClinicKey,listClinicNums[i],true));
 				}
 			}
+			checkDoseSpotByServer.Visible=ClinicalCalls.IsOn();
+			checkDoseSpotByServer.Checked=GetListValue(ErxServer.PropThroughService)=="1";
 			FillGridDoseSpot();
 		}
 
@@ -276,7 +285,20 @@ namespace OpenPmsDental {
 			doseSpotCredentials.UserId=(userOdPref?.ValueString??"").Trim();
 			Cursor=Cursors.WaitCursor;
 			try {
-				DoseSpotRESTV2.CheckCredentials(doseSpotCredentials,isInteractive:true);
+				if(ClinicalCalls.IsOn()) {//the server asks DoseSpot, whatever the setting says
+					doseSpotCredentials.ThrowIfIncomplete();
+					if(!ErxServer.TestClinic(MakeDoseSpotTest(clinicNum,doseSpotCredentials),out string reason)) {
+						throw new ODException(reason);
+					}
+				}
+				else {
+					DoseSpotRESTV2.CheckCredentials(doseSpotCredentials,isInteractive:true);
+				}
+			}
+			catch(ApiException ex) {
+				Cursor=Cursors.Default;
+				MessageBox.Show(Lan.g(this,"DoseSpot test failed:")+"\r\n"+ErxServer.GetText(ex));
+				return;
 			}
 			catch(Exception ex) {
 				Cursor=Cursors.Default;
@@ -287,11 +309,25 @@ namespace OpenPmsDental {
 			MessageBox.Show(Lan.g(this,"DoseSpot accepted the subscription key, the clinic ID and key for")+" "+doseSpotGridRowModel.ClinicCur.Abbr+" "
 				+Lan.g(this,"and your DoseSpot user ID."));
 		}
+
+		///<summary>What is on the screen for the clinic and differs from what is stored.</summary>
+		private TestErxClinicRequest MakeDoseSpotTest(long clinicNum,DoseSpotCredentials doseSpotCredentialsShown) {
+			string GetStored(string desc) {
+				return ProgramProperties.GetWhere(x => x.ProgramNum==_program.ProgramNum && x.ClinicNum==clinicNum && x.PropertyDesc==desc)
+					.Select(x => x.PropertyValue).FirstOrDefault(x => !string.IsNullOrWhiteSpace(x))??"";
+			}
+			DoseSpotCredentials doseSpotCredentialsStored=new DoseSpotCredentials();
+			doseSpotCredentialsStored.SubscriptionKey=_subscriptionKeyLoaded.Trim();
+			doseSpotCredentialsStored.ClinicId=GetStored(Erx.PropertyDescs.ClinicID).Trim();
+			doseSpotCredentialsStored.ClinicKey=DoseSpotConfig.ReadClinicKey(GetStored(Erx.PropertyDescs.ClinicKey)).PlainText.Trim();
+			return ErxServer.MakeTest(clinicNum,doseSpotCredentialsShown,comboDoseSpotEnvironment.SelectedIndex==1 ? DoseSpotEnvironment.Staging : DoseSpotEnvironment.Production,
+				doseSpotCredentialsStored,DoseSpotConfig.GetEnvironment());
+		}
 		#endregion DoseSpot
 
 		#region NewCrop
 		private void LoadNewCrop() {
-			NewCropConfig newCropConfig=NewCropConfig.Load();
+			NewCropConfig newCropConfig=NewCropConfig.LoadStored();
 			comboNewCropEnvironment.Items.Clear();
 			comboNewCropEnvironment.Items.Add(Lan.g(this,"Production"));
 			comboNewCropEnvironment.Items.Add(Lan.g(this,"Preproduction"));
@@ -484,6 +520,9 @@ namespace OpenPmsDental {
 			ProgramProperty programPropertyApiVersion=_listProgramProperties.FirstOrDefault(x => x.ClinicNum==0 && x.PropertyDesc==DoseSpotREST.PropertyDescs.DoseSpotApiVersion);
 			if(programPropertyApiVersion!=null) {
 				programPropertyApiVersion.PropertyValue="2";
+			}
+			if(checkDoseSpotByServer.Visible) {
+				SetListValue(ErxServer.PropThroughService,checkDoseSpotByServer.Checked ? "1" : "0");
 			}
 			NewCropConfig newCropConfig=GetNewCropConfigFromScreen();
 			SetListValue(NewCropConfig.PropEnvironment,newCropConfig.Environment.ToString());

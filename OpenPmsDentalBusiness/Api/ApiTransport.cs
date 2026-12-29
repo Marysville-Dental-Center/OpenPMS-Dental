@@ -948,6 +948,9 @@ namespace OpenPmsDentalBusiness.Api {
 			if(status==409 && code==ApiException.CodeRecordBusy && !HasOwnBusyText(apiOperation)) {
 				return "";//the same words for every save (ApiException.GetBusyText)
 			}
+			if(Clinical.ErxServer.IsDetailForUser(apiOperation.OperationId,code)) {//DoseSpot's own words too, whose status is a server's
+				return CleanLines(problem?.Detail,1000);
+			}
 			if(status>=500 || code=="") {
 				return "";
 			}

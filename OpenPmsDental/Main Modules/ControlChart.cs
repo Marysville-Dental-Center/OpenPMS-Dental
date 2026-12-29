@@ -6990,6 +6990,9 @@ namespace OpenPmsDental {
 			if(erxOption!=ErxOption.NewCrop && erxOption!=ErxOption.DoseSpotWithNewCrop) {
 				return false;
 			}
+			if(!ErxServer.MayAskByItself(Security.IsAuthorized(EnumPermType.RxCreate,true))) {
+				return false;//This user is not given NewCrop's credentials: their prescriptions come in with somebody who prescribes.
+			}
 			if(!NewCropConfig.Load().IsConfigured()) {
 				return false;//Not configured: NewCrop is never contacted, and the button keeps its normal color.
 			}
@@ -7117,7 +7120,8 @@ namespace OpenPmsDental {
 		///DoseSpot option. Not configured (no subscription key, clinic ID or key, or user ID) is silent: the button shows no counts and nothing is
 		///sent. Throttled per workstation (ErxPollThrottle): counts every 2 minutes per user and clinic, prescriptions every 10 minutes per patient,
 		///consent every 24 hours per patient; isForced (the eRx window closed, eRx > Refresh) skips the first two limits. After a 429 every poll
-		///waits for DoseSpot's Retry-After. Never shows a dialog from the background thread.</summary>
+		///waits for DoseSpot's Retry-After. Never shows a dialog from the background thread. With the practice's setting that the server asks DoseSpot (ErxServer), the server does
+		///all of it and decides what is due; without it, a user who may not create prescriptions is not given the credentials, and nothing is asked.</summary>
 		private void RefreshDoseSpotNotifications(bool isForced=false) {
 			//toolBarButtonErx is cached, so also confirm it is still in the toolbar (it is left out when the eRx program link is disabled).
 			if(toolBarButtonErx==null || ToolBarMain.Buttons["eRx"]==null || IsPatientNull()) {
@@ -7143,7 +7147,7 @@ namespace OpenPmsDental {
 			menuItemDoseSpotPendingPescr.Visible=true;
 			menuItemDoseSpotRefillReqs.Visible=true;
 			menuItemDoseSpotTransactionErrors.Visible=true;
-			if(ErxPollThrottle.Default.IsPaused(DoseSpotApiClient.VendorName)) {
+			if(!ErxServer.IsByServer() && ErxPollThrottle.Default.IsPaused(DoseSpotApiClient.VendorName)) {
 				return;//DoseSpot asked us to wait (HTTP 429).
 			}
 			Patient patient=Pd.Patient;
@@ -7154,11 +7158,12 @@ namespace OpenPmsDental {
 				clinicNum=patient.ClinicNum;
 			}
 			Userod userod=Security.CurUser;
-			ODThread threadRefreshDoseSpotNotifications=new ODThread((odThread) => {
+			long clinicNumUser=Clinics.ClinicNum;
+			Action actionAskDoseSpot=() => {
 				string doseSpotClinicID="";
 				string doseSpotClinicKey="";
 				string doseSpotUserID="";
-				if(DoseSpotConfig.GetMissingClinicItems(clinicNum).Count>0) {
+				if(!ClinicalCalls.IsOn() && DoseSpotConfig.GetMissingClinicItems(clinicNum).Count>0) {//the API says what is missing
 					SetErxButtonNotification(-1,-1,-1,true,isRedSuppressed:true);//Not configured: silent, no counts.
 					return;
 				}
@@ -7166,7 +7171,7 @@ namespace OpenPmsDental {
 					doseSpotUserID=DoseSpot.GetUserID(userod,clinicNum);
 					DoseSpot.GetClinicIdAndKey(clinicNum,doseSpotUserID,null,null,out doseSpotClinicID,out doseSpotClinicKey);
 				}
-				catch(Exception ex) {
+				catch(Exception ex) when(!ErxServer.IsOtherWay(ex)) {
 					ex.DoNothing();
 					SetErxButtonNotification(-1,-1,-1,true,isRedSuppressed:true);
 					return;
@@ -7212,8 +7217,47 @@ namespace OpenPmsDental {
 					ex.DoNothing();
 					SetErxButtonError(IsDoseSpotErrorQuiet(ex));
 				}
+			};
+			ODThread threadRefreshDoseSpotNotifications=new ODThread((odThread) => {
+				if(!ClinicalCalls.IsOn()) {
+					actionAskDoseSpot();
+					return;
+				}
+				try {
+					ErxServer.Run(() => RefreshDoseSpotByServer(patNum,clinicNumUser,isForced),() => {
+						if(ErxServer.MayAskByItself(Security.IsAuthorized(EnumPermType.RxCreate,true))) {
+							actionAskDoseSpot();
+							return;
+						}
+						SetErxButtonNotification(-1,-1,-1,true,isRedSuppressed:true);
+					});
+				}
+				catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+					SetErxButtonError(isRedSuppressed:ex.Code==ErxServer.CodeOff);
+				}
 			});
 			threadRefreshDoseSpotNotifications.Start();
+		}
+
+		///<summary>The server asks DoseSpot for what is due and stores it; this shows the counts it knows, starts the automations of new prescriptions and shows the chart anew when something changed. On the
+		///background thread of RefreshDoseSpotNotifications. Throws ApiException.</summary>
+		private void RefreshDoseSpotByServer(long patNum,long clinicNumUser,bool isForced) {
+			OpenPmsDentalBusiness.Api.ErxRefreshed erxRefreshed=ErxServer.Refresh(patNum,clinicNumUser,isForced);
+			bool isRed=ErxServer.IsRed(erxRefreshed);
+			if(erxRefreshed.Counts==null) {
+				SetErxButtonNotification(-1,-1,-1,true,isRedSuppressed:!isRed);
+			}
+			else {
+				SetErxButtonNotification(erxRefreshed.Counts.RefillRequests,erxRefreshed.Counts.TransactionErrors,erxRefreshed.Counts.PendingPrescriptions,false);
+				SetErxButtonError(isRedSuppressed:!isRed);
+			}
+			List<RxPat> listRxPatsNew=ErxServer.GetNew(patNum,erxRefreshed,RxPats.GetMultRxPats);
+			if(listRxPatsNew.Count>0) {
+				AutomationL.Trigger(EnumAutomationTrigger.RxCreate,new List<string>(),patNum,0,listRxPatsNew);
+			}
+			if(erxRefreshed.IsChanged) {
+				ModuleSelectedDoseSpot();
+			}
 		}
 
 		///<summary>True for DoseSpot failures that should not turn the eRx button red: a proxy user DoseSpot says is not authorized, a 429 (the
@@ -7669,8 +7713,67 @@ namespace OpenPmsDental {
 			LaunchNewCrop(isEmp,provider,erxOption);
 		}
 
-		///<summary>The DoseSpot half of Tool_eRx_Click.</summary>
+		///<summary>The DoseSpot half of Tool_eRx_Click: the server signs in and gives the page's address, or this computer does it all.</summary>
 		private void LaunchDoseSpot(bool isShowRefillsAndErrors,bool isEmp,Provider provider) {
+			if(!ClinicalCalls.IsOn()) {
+				LaunchDoseSpotByProgram(isShowRefillsAndErrors,isEmp,provider);
+				return;
+			}
+			try {
+				ErxServer.Run(() => LaunchDoseSpotByServer(isShowRefillsAndErrors,isEmp,provider),() => LaunchDoseSpotByProgram(isShowRefillsAndErrors,isEmp,provider));
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+				Cursor=Cursors.Default;
+				MsgBox.Show(ErxServer.GetText(ex));
+			}
+		}
+
+		///<summary>The server checks the clinic, the user, the prescriber and the patient, makes the patient known at DoseSpot and records the opening. Throws ApiException.</summary>
+		private void LaunchDoseSpotByServer(bool isShowRefillsAndErrors,bool isEmp,Provider provider) {
+			long provNumActsFor=0;
+			if(isEmp && !isShowRefillsAndErrors) {
+				long clinicNum=PrefC.HasClinicsEnabled ? (PrefC.GetBool(PrefName.ElectronicRxClinicUseSelected) ? Clinics.ClinicNum : Pd.Patient.ClinicNum) : 0;
+				provider=PickPrescriber(provider,clinicNum);
+				if(provider==null) {
+					return;
+				}
+				provNumActsFor=provider.ProvNum;
+			}
+			if((!isEmp || provNumActsFor!=0) && !IsErxAuthorizedByPlugin(provider)) {
+				return;
+			}
+			Cursor=Cursors.WaitCursor;
+			string url;
+			try {
+				url=ErxServer.OpenPage(Pd.PatNum,Clinics.ClinicNum,isShowRefillsAndErrors ? ErxServer.PageRefillsErrors : ErxServer.PagePatient,provNumActsFor);
+			}
+			finally {
+				Cursor=Cursors.Default;
+			}
+			FormErx formErxNew=new FormErx();
+			formErxNew.PatientCur=Pd.Patient;
+			formErxNew.UrlSignedIn=url;
+			formErxNew.ErxOptionCur=ErxOption.DoseSpot;
+			_listFormErxs.Add(formErxNew);//already checked that no forms for this pat.
+			formErxNew.Show();//Non-modal so user can browse while writing prescription.  When form is closed, ErxBrowserClosed() is called above.
+		}
+
+		///<summary>Staff choose whom they act for, among those scheduled today at the clinic and the given one. Null when they cancelled.</summary>
+		private Provider PickPrescriber(Provider provider,long clinicNum) {
+			List<Provider> listProviders=Providers.GetProvsScheduledToday(clinicNum);
+			if(!listProviders.Any(x => x.ProvNum==provider.ProvNum)) {
+				listProviders.Add(provider);
+			}
+			FrmProviderPick frmProviderPick=new FrmProviderPick(listProviders.FindAll(x =>!x.IsHidden));
+			frmProviderPick.ProvNumSelected=provider.ProvNum;
+			frmProviderPick.IsNoneAvailable=false;
+			frmProviderPick.IsShowAllAvailable=true;
+			frmProviderPick.ShowDialog();
+			return frmProviderPick.IsDialogOK ? Providers.GetProv(frmProviderPick.ProvNumSelected) : null;
+		}
+
+		///<summary>LaunchDoseSpot where this computer reaches DoseSpot itself. Throws ApiException only when the server does it (ErxServer.Run).</summary>
+		private void LaunchDoseSpotByProgram(bool isShowRefillsAndErrors,bool isEmp,Provider provider) {
 			//clinicNum should be 0 for offices not using clinics.
 			long clinicNum=0;
 			if(PrefC.HasClinicsEnabled) {
@@ -7680,7 +7783,7 @@ namespace OpenPmsDental {
 				}
 			}
 			//Local gate: the clinic has an ID and a key that decrypts, and the subscription key is set. Nothing is sent otherwise.
-			List<string> listMissing=DoseSpotConfig.GetMissingClinicItems(clinicNum);
+			List<string> listMissing=ClinicalCalls.IsOn() ? new List<string>() : DoseSpotConfig.GetMissingClinicItems(clinicNum);//the API says what is missing
 			if(listMissing.Count>0) {
 				MessageBox.Show(Lan.g(this,"DoseSpot is not set up yet. Missing:")+"\r\n- "+string.Join("\r\n- ",listMissing));
 				return;
@@ -7694,7 +7797,7 @@ namespace OpenPmsDental {
 				DoseSpot.GetClinicIdAndKey(clinicNum,doseSpotUserID,null,null,out doseSpotClinicID,out doseSpotClinicKey);
 				doseSpotCredentials=DoseSpotCredentials.FromConfig(doseSpotClinicID,doseSpotClinicKey,doseSpotUserID);
 			}
-			catch(Exception ex) {
+			catch(Exception ex) when(!ErxServer.IsOtherWay(ex)) {
 				FrmFriendlyException frmFriendlyException=new FrmFriendlyException(Lan.g(this,"Error:")+" "+ex.Message,ex,false);
 				frmFriendlyException.Show();
 				return;
@@ -7718,19 +7821,11 @@ namespace OpenPmsDental {
 			else {
 				string onBehalfOfUserId="";
 				if(isEmp) {
-					List<Provider> listProviders=Providers.GetProvsScheduledToday(clinicNum);
-					if(!listProviders.Any(x => x.ProvNum==provider.ProvNum)) {
-						listProviders.Add(provider);
-					}
-					FrmProviderPick frmProviderPick=new FrmProviderPick(listProviders.FindAll(x =>!x.IsHidden));
-					frmProviderPick.ProvNumSelected=provider.ProvNum;
-					frmProviderPick.IsNoneAvailable=false;
-					frmProviderPick.IsShowAllAvailable=true;
-					frmProviderPick.ShowDialog();
-					if(!frmProviderPick.IsDialogOK) {
+					provider=PickPrescriber(provider,clinicNum);
+					if(provider==null) {
 						return;
 					}
-					List<Userod> listUserodsDose=Userods.GetWhere(x => x.ProvNum==frmProviderPick.ProvNumSelected,true);//Only consider non-hidden users.
+					List<Userod> listUserodsDose=Userods.GetWhere(x => x.ProvNum==provider.ProvNum,true);//Only consider non-hidden users.
 					listUserodsDose=listUserodsDose.FindAll(x => {//Finds users that have a DoseSpot ID
 						try {
 							return !string.IsNullOrWhiteSpace(DoseSpot.GetUserID(x,clinicNum));
@@ -7751,7 +7846,6 @@ namespace OpenPmsDental {
 						MsgBox.Show(this,"More than one user with a DoseSpot user ID is linked to the selected provider.");
 						return;
 					}
-					provider=Providers.GetProv(frmProviderPick.ProvNumSelected);
 					if(provider.IsHidden) {
 						MsgBox.Show(this,"The primary provider for this patient is hidden. Please select another provider.");
 						return;
@@ -7823,6 +7917,10 @@ namespace OpenPmsDental {
 				frmFriendlyException.Show();
 				return false;
 			}
+			return IsErxAuthorizedByPlugin(provider);
+		}
+
+		private bool IsErxAuthorizedByPlugin(Provider provider) {
 			//hook for additional authorization before prescription is saved
 			bool[] boolArrayAuthorized=new bool[1] { false };
 			if(Plugins.HookMethod(this,"ContrChart.Tool_eRx_Click_Authorize",boolArrayAuthorized,provider)) {

@@ -559,6 +559,17 @@ namespace OpenPmsDentalBusiness {
 			Meth.NoCheckMiddleTierRole();
 			clinicID="";
 			clinicKey="";
+			if(ClinicalCalls.IsOn()) {//the API gives them, for as long as the user is signed in
+				try {
+					ErxCredentials erxCredentials=ErxKeys.GetDoseSpot(clinicNum);
+					clinicID=(erxCredentials.ClinicId??"").Trim();
+					clinicKey=(erxCredentials.ClinicKey??"").Trim();
+					return;
+				}
+				catch(ApiException ex) when(!ErxServer.IsOtherWay(ex)) {
+					throw new ODException(ErxServer.GetText(ex),ex);
+				}
+			}
 			if(program==null) {
 				program=Programs.GetCur(ProgramName.eRx);
 			}
@@ -808,11 +819,6 @@ namespace OpenPmsDentalBusiness {
 		public static bool IsAddressPOBox(string address) {
 			string regex=@".*( |^)P\.?O\.? .*";
 			return Regex.IsMatch(address,regex,RegexOptions.IgnoreCase);
-		}
-
-		///<summary>Throws exceptions for invalid Patient data.</summary>
-		public static void ValidatePatientData(long patNum) {
-			ValidatePatientData(Patients.GetPat(patNum));
 		}
 
 		///<summary>Throws exceptions for invalid Patient data.</summary>

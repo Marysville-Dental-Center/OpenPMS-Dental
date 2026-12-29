@@ -20,6 +20,8 @@ namespace OpenPmsDental {
 		public byte[] ByteArray=new byte[1];
 		///<summary>Contains patient data used for the SSO already formatted as a query string.</summary>
 		public string StringSSOQuery="";
+		///<summary>The address of DoseSpot's page as the API gave it, signed in, instead of StringSSOQuery. Opened once, then forgotten.</summary>
+		public string UrlSignedIn="";
 		public ErxOption ErxOptionCur;
 		///<summary>Default to false. Determines if url is single use or not. When this is set to true, then the refresh button is not added. See LayoutToolBar() 
 		///Bamboo's API returns a single use URL for PHI security reasons. Hitting refresh would cause an unauthorized message to show from their server which would force offices to close and relaunch the bridge.
@@ -95,7 +97,8 @@ namespace OpenPmsDental {
 		}
 
 		public void ComposeNewRxDoseSpot() {
-			string doseSpotUrl=Erx.GetRxDoseSpotUrl(StringSSOQuery);//The environment chosen in eRx Setup.
+			string doseSpotUrl=UrlSignedIn!="" ? UrlSignedIn : Erx.GetRxDoseSpotUrl(StringSSOQuery);//The environment chosen in eRx Setup.
+			UrlSignedIn="";
 			if(!IsUrlAllowed(doseSpotUrl)) {
 				MsgBox.Show(this,"The DoseSpot address was refused.");
 				return;

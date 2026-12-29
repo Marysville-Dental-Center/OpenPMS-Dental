@@ -85,6 +85,7 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>Fills the local cache with the passed in DataTable.</summary>
 		public static void FillCacheFromTable(DataTable table) {
+			Api.Clinical.ErxKeys.Forget();//they may have been changed
 			_programPropertyCache.FillCacheFromTable(table);
 		}
 
@@ -94,6 +95,9 @@ namespace OpenPmsDentalBusiness {
 				DataTable table=Meth.GetTable(MethodBase.GetCurrentMethod(),doRefreshCache);
 				_programPropertyCache.FillCacheFromTable(table);
 				return table;
+			}
+			if(doRefreshCache) {
+				Api.Clinical.ErxKeys.Forget();//they may have been changed
 			}
 			return _programPropertyCache.GetTableFromCache(doRefreshCache);
 		}

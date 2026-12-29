@@ -209,6 +209,8 @@ the program sends, and when, in the [privacy statement](../privacy.md).
 - **Tasks of users who are limited to clinics:** "All" in the Task Filter shows the tasks of your clinics and those without a clinic, as a list without a filter already did. Search, Open Tasks, Patient Tasks and Tasks of an appointment follow the lists.
 - **Reactivation list:** only contacts since the patient was last seen count, also for the choice of the letter; those of an earlier reactivation counted for ever. Only a scheduled appointment (or today's
   completed one) keeps a patient off the list, not a broken one.
+- **Edit Patient, DoseSpot Consent** (DoseSpot may share the patient's medication history): once the Chart's clinical records go through the OpenPMS API, ticking it needs the permission Rx Create, because this computer then has to be given the
+  practice's keys. Without the permission the box is disabled and names it. Turning on "The server contacts DoseSpot (keys stay on the server)" in eRx Setup, DoseSpot, ends the limit: whoever may edit the patient can record the consent, as before.
 - Medical Labs: a clinic without a lab account number has no labs of its own. Before, choosing it showed the labs of every clinic.
 - Family: moving family members, Set as Guarantor, super families and clones need the Patient Edit permission, and each leaves a line in the Audit Trail.
 - Chart: deleting planned appointments needs the Appointment Delete permission and is in the Audit Trail.
@@ -1263,6 +1265,7 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - An allergy typed into an eForm goes on the allergy of that name also when it is hidden in your list, so that its prescription alerts appear.
 - Orthodontic chart, Hardware: when a prescription has a tooth number that is not valid, a message says which prescription and which tooth; the message was empty.
 - Prescriptions: one made from a template is in the patient's medications also when you print it, or its patient instructions, and then press Cancel.
+- eRx Setup: a clinic registered with DoseSpot keeps its new clinic ID and key when its window is closed with Cancel. Saving eRx Setup put the empty ones back.
 - DoseSpot: a prescription deleted there no longer comes back in the patient's medications.
 - DoseSpot: a prescription that was discontinued, completed or cancelled there ends in the patient's medications too. Before, it stayed active when your medications have no default number of days. A medication the patient reported no longer ends
   because a prescription there has the same number.

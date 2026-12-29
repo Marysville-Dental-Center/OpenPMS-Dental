@@ -60,6 +60,8 @@ namespace OpenPmsDentalBusiness {
 		public string AccountId="";
 		public string SiteId=DefaultSiteId;
 		public string ProductName=ProductIdentity.ProductName;
+		///<summary>Why the API gave none, in words for staff; "" when it did, or was not asked.</summary>
+		private string _reasonRefused="";
 
 		///<summary>The hosts NewCrop is reached on, for VendorUrlPolicy checks and the eRx window's navigation guard.</summary>
 		public static List<string> GetAllowedHosts() {
@@ -117,8 +119,34 @@ namespace OpenPmsDentalBusiness {
 			return true;
 		}
 
-		///<summary>Reads the settings from the cache and decrypts the password. Never throws.</summary>
+		///<summary>The settings to reach NewCrop with: from the API, for as long as the user is signed in, when it has the clinical area, else as LoadStored. Never throws: without them it is not
+		///configured, and GetNotConfiguredMessage says why.</summary>
 		public static NewCropConfig Load() {
+			Meth.NoCheckMiddleTierRole();
+			if(!Api.Clinical.ClinicalCalls.IsOn()) {
+				return LoadStored();
+			}
+			NewCropConfig newCropConfig=new NewCropConfig();
+			try {
+				Api.ErxCredentials erxCredentials=Api.Clinical.ErxKeys.GetNewCrop();
+				newCropConfig.Environment=ParseEnvironment(erxCredentials.Environment);
+				newCropConfig.PartnerName=(erxCredentials.PartnerName??"").Trim();
+				newCropConfig.AccountName=(erxCredentials.AccountName??"").Trim();
+				newCropConfig.Password=erxCredentials.Password??"";
+				newCropConfig.PasswordStatus=newCropConfig.Password=="" ? SecretReadStatus.Blank : SecretReadStatus.Ok;
+				newCropConfig.AccountId=(erxCredentials.AccountId??"").Trim();
+				newCropConfig.SiteId=string.IsNullOrWhiteSpace(erxCredentials.SiteId) ? DefaultSiteId : erxCredentials.SiteId.Trim();
+				newCropConfig.ProductName=string.IsNullOrWhiteSpace(erxCredentials.ProductName) ? ProductIdentity.ProductName : erxCredentials.ProductName.Trim();
+			}
+			catch(Api.ApiException ex) {
+				newCropConfig.Environment=ParseEnvironment(ProgramProperties.GetValOrDefault(Programs.GetProgramNum(ProgramName.eRx),PropEnvironment,0));
+				newCropConfig._reasonRefused=Api.Clinical.ErxServer.GetText(ex);
+			}
+			return newCropConfig;
+		}
+
+		///<summary>Reads the settings from the cache and decrypts the password: for eRx Setup, where they are edited. Never throws.</summary>
+		public static NewCropConfig LoadStored() {
 			Meth.NoCheckMiddleTierRole();
 			NewCropConfig newCropConfig=new NewCropConfig();
 			long programNum=Programs.GetProgramNum(ProgramName.eRx);
@@ -176,6 +204,9 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>"NewCrop is not configured. Missing: ... See Setup > Program Links > eRx."</summary>
 		public string GetNotConfiguredMessage() {
+			if(_reasonRefused!="") {
+				return _reasonRefused;
+			}
 			return Lans.g("NewCrop","NewCrop is not configured.")+" "+Lans.g("NewCrop","Missing:")+" "+string.Join(", ",GetMissingItems())+". "
 				+Lans.g("NewCrop","See Setup > Program Links > eRx.");
 		}

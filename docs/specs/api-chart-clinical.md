@@ -199,7 +199,7 @@ log EFormImport: `Vital signs added from <source>, taken <date>: <field> <value>
 - **Monitoring report** (`DI/RxPats.cs:165`, from `WpfControlsOD/Logic/VendorDirect/PdmpLaunch.cs:73`): patient, user, the user's provider, clinic, today, type; no log.
 - The automation trigger RxCreate runs afterwards, in the program.
 
-**What stays the program's:** the calls to the eRx service (NewCrop, DoseSpot), its windows, consent, notification counts and credentials, and the timing (`ErxPollThrottle`):
+**What stays the program's:** the calls to the eRx service (NewCrop, and DoseSpot unless the practice lets the server ask it: 4.18), its windows, consent, notification counts, and the timing (`ErxPollThrottle`):
 when a patient is selected in the Chart, when the eRx window closes, and the menu's Refresh; DoseSpot on a thread. **What moves** is what the program writes from the service's
 answer:
 
@@ -561,6 +561,37 @@ shown it (as above) and the box can hold it. A problem that the form is not know
 Audit Trail name them, `Allergies left in the chart (the patient removed them from the form): Penicillin`, also when the emptied box is all that the form has to import.
 
 *Text of Other, decided.* Reconcile Problems shows a problem of the patient that was entered as Other with its text, "Other - Vertigo", as the import window does. The list below it has the text in its Notes.
+
+### 4.18 The prescribing service: the keys, and the server's own way
+
+*Built, and off with the area.* The program no longer reads the credentials of DoseSpot and NewCrop from the database once the area is the API's. There are two ways to DoseSpot, and the practice chooses with a setting of the
+eRx link, `DoseSpot Through Service` (eRx Setup, the DoseSpot tab, "The server contacts DoseSpot (keys stay on the server)"; off at first). NewCrop has the first way only.
+
+**This computer asks** (the setting is off). `showErxCredentials` gives the credentials of one service and one clinic to a user with RxCreate, and records it. The program (`Api/Clinical/ErxService.cs`, `ErxKeys`):
+
+- keeps them in memory only, for that user, service and clinic. They are in no log, exception, file or cached list, and the call is not kept to be sent again;
+- forgets them, and the tokens it got with them, at log off, when another user signs in and when the program links are read again. An answer that arrives after that is used once and not kept;
+- remembers the refusals `erx_off` and `not_configured` until then too, so it does not ask again for each patient.
+
+A user without RxCreate is given none. For them the Chart asks neither service quietly: no counts on the eRx button and no new prescriptions, and no message. These come in with the next user who may prescribe, or with the
+server's way. In Edit Patient the box DoseSpot Consent is then disabled and says which permission it needs.
+
+**The server asks** (the setting is on; `ErxServer`):
+
+| Where | Operation | What the program does |
+|---|---|---|
+| The Chart, quietly (patient selected, eRx window closed, Refresh) | `refreshErx` | shows the counts, runs the automations of new prescriptions, shows the chart anew when something changed. The server decides what is due. The button is red for `Incomplete`, `Rejected`, `Unreachable` and `Failed` only |
+| The eRx button | `openErxPage` | an employee first picks whom they act for. Opens the address at once, only when it is a page of DoseSpot over HTTPS, and writes it nowhere. The server records the opening |
+| Edit Patient, DoseSpot Consent | `shareErxMedicationHistory` | after the patient is saved, because the server sends the patient as stored. The consent is stored when that succeeded; otherwise staff read that the patient was saved and the consent was not |
+
+**eRx Setup** asks the server whatever the setting says. Test Connection (`testErxClinic`) sends only what is on the screen and differs from what is stored; with another environment both keys go along, since no stored key is sent
+there. Register (`registerErxClinic`) is sent once: when DoseSpot did not answer, staff read so and look there first. The server stores the ID and the key. NewCrop's test uses what is on the screen, as before.
+
+*The setting was changed on another computer.* The API refuses with `not_by_server` or `by_server` before it did anything, and the program takes the other way once.
+
+*Words for staff* are the API's `detail`, also at 502 and 503, for these six operations and their own codes only (`ErxServer.IsDetailForUser`).
+
+*Fixed on the way:* a clinic that was registered lost its new ID and key when its window was closed with Cancel and eRx Setup was saved.
 
 ## 5. Operations
 
