@@ -1982,10 +1982,12 @@ namespace OpenPmsDentalBusiness
 								+X12Generator.GetTaxonomy(provTreatProc));//PRV03 1/50 Reference Identification: Taxonomy Code.
 							EndSegment(sw);//PRV04 through PRV06 not used.
 							//2420A REF: (medical) Rendering Provider Secondary Identification.
-							sw.Write("REF"+s
-								+"0B"+s//REF01 2/3 Reference Identification Qualifier: 0B=State License Number.
-								+Sout((provClinicProc==null ? "" : provClinicProc.StateLicense),50));//REF02 1/50 Reference Identification: 
-							EndSegment(sw);//REF03 1/80 Description: Not used. REF04 Reference Identifier: Situational. Not used when REF01 is 0B or 1G.
+							if(!string.IsNullOrEmpty(provClinicProc?.StateLicense)) {//REF02 is required: without a license at this clinic there is no segment
+								sw.Write("REF"+s
+									+"0B"+s//REF01 2/3 Reference Identification Qualifier: 0B=State License Number.
+									+Sout(provClinicProc.StateLicense,50));//REF02 1/50 Reference Identification
+								EndSegment(sw);//REF03 1/80 Description: Not used. REF04 Reference Identifier: Situational. Not used when REF01 is 0B or 1G.
+							}
 						}
 						if(claim.IsOutsideLab) {
 							//2420B NM1: QB Purchased Service Provider Name. Situational.  Required if outside lab. 82 is the line's rendering provider, 2420A.
@@ -2074,10 +2076,12 @@ namespace OpenPmsDentalBusiness
 							//2420C NM1: 82 (institutional) Rendering Provider Name. Situational. Only if different than claim attending (treating) prov. Person only, non-person not allowed.
 							WriteNM1Provider("82",sw,provTreatProc.FName,provTreatProc.MI,provTreatProc.LName,provTreatProc.NationalProvID,false);
 							//2420C REF: Rendering Provider Secondary Identification. Situational.
-							sw.Write("REF"+s
-								+"0B"+s//REF01 2/3 Reference Identification Qualifier: 0B=State License Number.
-								+Sout((provClinicProc==null ? "" : provClinicProc.StateLicense),50));//REF02 1/50 Reference Identification: Valided to be present.
-							EndSegment(sw);//REF03 through REF04 are not used or situational.
+							if(!string.IsNullOrEmpty(provClinicProc?.StateLicense)) {//REF02 is required: without a license at this clinic there is no segment
+								sw.Write("REF"+s
+									+"0B"+s//REF01 2/3 Reference Identification Qualifier: 0B=State License Number.
+									+Sout(provClinicProc.StateLicense,50));//REF02 1/50 Reference Identification
+								EndSegment(sw);//REF03 through REF04 are not used or situational.
+							}
 						}
 						//2420D NM1: DN (institutional) Referring Provider Name. Situational. We do not use.
 						//2420D REF: (institutional) Referring Provider Secondary Identification. Situational. We do not use.

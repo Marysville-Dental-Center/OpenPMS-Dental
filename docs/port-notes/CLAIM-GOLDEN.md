@@ -18,6 +18,7 @@ replaced: `@ISA09@`, `@ISA10@`, `@GS04@`, `@GS05@`, `@BHT04@`, `@BHT05@`. The fi
 | `C-*`, `D-*` | X12 5010 medical and institutional, as B, with each procedure's own provider (`EclaimsSeparateTreatProv`) |
 | `A-no-payer-id-*` | the payer has no electronic ID |
 | `B-paid-by-claim-*`, `B-paid-by-procedure-*` | the setting for other insurance's payments (`ClaimCobInsPaidBehavior`); elsewhere it is Both |
+| `C-no-license`, `D-no-license` | medical and institutional: the line's own provider has no state license at that clinic, so REF `0B` is left out |
 | `Batch` | three claims, two billing providers; two were treated at places with a provider of their own, the third was not |
 | `Ortho`, `Prosthesis-replaced`, `Predetermination`, `Outside-lab` | one claim each |
 | `Renaissance-*` | A; eleven procedures, which make two files; a preauthorization with orthodontics, a replaced prosthesis and an accident; a batch |
@@ -44,6 +45,7 @@ None of them is in the files; each has its test in `ClaimFileTests`.
 | CF8 | The purchased service's provider (2420B) had a name | the number alone: NM103 to NM107 are not used there |
 | CF9 | A claim without procedures made no file for Renaissance and only a heading in the Dutch format, one whose procedure is gone an empty line, and was marked sent | refused with its name, before anything of the batch is written; the claims stay as they were |
 | CF10 | A tab or line break inside a value moved the columns of the Dutch file; in Renaissance's, the words before and after a line break of the claim's note became one | a space |
+| CF11 | A line's own provider without a state license at that clinic got REF `0B` without a number in medical (2420A) and institutional claims (2420C), where the number is required | no segment, as in the other loops |
 
 **Sources for CF2, CF4 and CF8** (public guides of payers; the standard itself is not free): Health Net, [837 Institutional](https://www.healthnetoregon.com/content/dam/centene/healthnet/pdfs/provider/or/837_intitutional_encounters_guide.pdf),
 page 45 (2430 SVD04: revenue code, required), and [837 Professional](https://www.healthnetoregon.com/content/dam/centene/healthnet/pdfs/provider/or/837_professional_encounters_guide.pdf), page 46 (2420B NM101 `QB`; REF01 `0B`, `G2`,

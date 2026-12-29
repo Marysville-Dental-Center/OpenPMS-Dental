@@ -433,6 +433,7 @@ An old database can hold an empty date in another form than Open PMS writes toda
   - In a batch, a claim treated in the practice no longer gets the hospital or other site of the claim before it.
   - What the other insurance paid is stated for the code that was sent. In medical and institutional claims it is marked as a medical code, and institutional ones have the revenue code there too.
   - Medical claims with an outside laboratory name it as the purchased service's provider, not as a second treating provider.
+  - Medical and institutional claims whose procedure has a treating provider without a state license are sent without a license number for them. They had an entry for it with nothing in it, which a payer can refuse.
   - A clinic's pay-to address longer than 55 characters is cut, as the format asks. In the Dutch file, the prefix of a last name has no space before it.
 - **Sheets, treatment plans and letters with the 2D tooth chart:** the numbers of the teeth are of the same size from every computer. They were larger where Windows enlarges the screen (125%, 150%).
 - **When the program stays open all day:** closed windows leave fonts and pictures behind, which could be cleared away too late. At 10,000 of them Windows ends a program, with "Parameter is not valid". They are now cleared in time.

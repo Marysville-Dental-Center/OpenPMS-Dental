@@ -107,6 +107,10 @@ namespace M2CLAIMFORMTests {
 			listCases.Add(new ClaimFileCase("Prosthesis-replaced","Prosthesis"));
 			listCases.Add(new ClaimFileCase("Predetermination","Predetermination"));
 			listCases.Add(new ClaimFileCase("Outside-lab","C") { MedType=EnumClaimMedType.Medical,Settings=dictSeparate,FuncChanged=() => new (string,long,string,object)[] { ("claim",Num("C"),"IsOutsideLab",1) } });
+			foreach((string claim,EnumClaimMedType medType) in new[] { ("C",EnumClaimMedType.Medical),("D",EnumClaimMedType.Institutional) }) {
+				listCases.Add(new ClaimFileCase(claim+"-no-license",claim) { MedType=medType,Settings=dictSeparate,
+					FuncChanged=() => new (string,long,string,object)[] { ("providerclinic",ProviderClinics.GetOne(ClaimFileData.ProvNumLee,0).ProviderClinicNum,"StateLicense","") } });
+			}
 			return listCases;
 		}
 		#endregion The cases
@@ -386,6 +390,16 @@ namespace M2CLAIMFORMTests {
 			List<string> listProviders=listSegments.Skip(idxLine).Where(x => x.StartsWith("NM1*")).Select(x => x.Split('*')[1]).ToList();
 			CollectionAssert.AreEqual(new[] { "82","QB" },listProviders);
 			Assert.AreEqual("NM1*QB*1******XX*1000000012",listSegments.Skip(listSegments.IndexOf("LX*1")).First(x => x.StartsWith("NM1*")),"The number alone: a name is not used in this loop.");
+		}
+
+		[TestMethod]
+		public void AProviderOfALineWithoutALicense_HasNoSegmentForIt() {
+			foreach(string claim in new[] { "C","D" }) {
+				List<string> listSegments=GetSegments(claim+"-no-license");
+				Assert.AreEqual(1,listSegments.Count(x => x.StartsWith("NM1*82*1*EXAMPLE*LEE*",StringComparison.Ordinal)),claim+": the line's own provider");
+				Assert.AreEqual("",string.Join("|",listSegments.Where(x => x.StartsWith("REF*0B",StringComparison.Ordinal))),claim);
+				Assert.AreEqual(1,GetSegments(claim+"-Standard").Count(x => x=="REF*0B*LIC0020"),claim+": with a license");
+			}
 		}
 
 		[TestMethod]
