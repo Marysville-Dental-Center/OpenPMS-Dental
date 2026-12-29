@@ -16,6 +16,8 @@ namespace OpenPmsDentalBusiness.Api {
 		ApiNamedScreen? ToNamed();
 		///<summary>What events are compared with.</summary>
 		ApiScreenScope ToScope();
+		///<summary>Whether it asks for another part or view of the same record, whose opening is written down already: the API then writes no second one.</summary>
+		bool IsSameOpening(IApiScreenAsked apiScreenAskedBefore) => false;
 	}
 
 	///<summary>All methods are called on the window's thread, and it calls the window there. TData: an answer, made into what the window draws.</summary>
@@ -71,8 +73,8 @@ namespace OpenPmsDentalBusiness.Api {
 			if(!question.Equals(Question)) {
 				EndRefresh();
 				_listFollowers.Clear();//they waited for another
+				_isOpened=_isOpened && Question!=null && question.IsSameOpening(Question);
 				Question=question;
-				_isOpened=false;
 				SetState(ScreenLoadState.Loading,null);
 				_apiScreenSession.Open();
 				return;
