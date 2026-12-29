@@ -5,6 +5,7 @@
 using System;
 using System.Collections.Generic;
 using System.Data;
+using System.Globalization;
 using System.Linq;
 using DataConnectionBase;
 using OpenPmsDentalBusiness;
@@ -32,7 +33,7 @@ namespace ApiTrialTests.Reads {
 				.Concat(Each(x,"allergydef","AllergyDefNum",y => AllergyDefs.GetDescription(y),"description"))
 				.Concat(EachText("SELECT Description FROM allergydef ORDER BY AllergyDefNum",y => AllergyDefs.GetForName(y)))
 				.Concat(Each(x,"allergydef","MedicationNum",y => AllergyDefs.GetAllergyDefFromMedication(y),"medication")));
-			yield return MakeRows<CDSPermission>("CDSPermissions",new[] { "CDSPermissions.GetAll","CDSPermissions.GetForUser" },"",x => new[] { Ask("all",() => CDSPermissions.GetAll()) }
+			yield return MakeRows<CDSPermission>("CDSPermissions",new[] { "CDSPermissions.GetAll","CDSPermissions.GetForUser" },"",x => After(() => CDSPermissions.GetAll(),Ask("all",() => CDSPermissions.GetAll()))
 				.Concat(Each(x,"cdspermission","UserNum",y => CDSPermissions.GetForUser(y))));
 			yield return MakeRows<Contact>("Contacts",new[] { "Contacts.Refresh" },nameof(Contact.LName),x => Each(x,"contact","Category",y => Contacts.Refresh(y)));
 			yield return MakeRows<County>("Counties",new[] { "Counties.Refresh","Counties.GetAll","Counties.GetListNames","Counties.GetNameProblem" },nameof(County.CountyName),x => new[] { Ask("all",() => Counties.GetAll()),
@@ -79,7 +80,7 @@ namespace ApiTrialTests.Reads {
 				Ask("some",() => Laboratories.GetMany(GetNums(x,"laboratory","LaboratoryNum"))) }.Concat(Each(x,"laboratory","LaboratoryNum",y => Laboratories.GetOne(y))));
 			yield return MakeRows<LabTurnaround>("LabTurnarounds",new[] { "LabTurnarounds.GetForLab" },"",x => Each(x,"labturnaround","LaboratoryNum",y => LabTurnarounds.GetForLab(y)));
 			yield return MakeRows<MedicationPat>("MedicationPats",new[] { "MedicationPats.GetForRxCuis" },"",x => new[] { Ask("codes",() => MedicationPats.GetForRxCuis(GetNums(x,"medicationpat","RxCui").Where(y => y>0).Select(y => y.ToString()).ToList())) });
-			yield return MakeRows<OIDInternal>("OIDInternals",new[] { "OIDInternals.GetAll","OIDInternals.GetForType" },"",x => new[] { Ask("all",() => OIDInternals.GetAll()) }
+			yield return MakeRows<OIDInternal>("OIDInternals",new[] { "OIDInternals.GetAll","OIDInternals.GetForType" },"",x => After(() => OIDInternals.GetAll(),Ask("all",() => OIDInternals.GetAll()))
 				.Concat(Enum.GetValues<IdentifierType>().Select(y => Ask("type "+(int)y,() => OIDInternals.GetForType(y)))));
 			yield return MakeRows<PayPlanTemplate>("PayPlanTemplates",new[] { "PayPlanTemplates.GetAll","PayPlanTemplates.GetMany" },"",x => new[] { Ask("all",() => PayPlanTemplates.GetAll()) }.Concat(EachClinic(x,y => PayPlanTemplates.GetMany(y))));
 			yield return MakeRows<PayTerminal>("PayTerminals",new[] { "PayTerminals.Refresh","PayTerminals.GetForIntegration" },nameof(PayTerminal.Name),x => EachClinic(x,y => PayTerminals.Refresh(y))
@@ -173,8 +174,8 @@ namespace ApiTrialTests.Reads {
 				Ask("one kind",() => ScheduledProcesses.CheckAlreadyScheduled(ScheduledActionEnum.RecallSync,FrequencyToRunEnum.Daily,x.Now.Date.AddHours(2))) });
 			yield return MakeRows<ReqStudent>("ReqStudents.RefreshManyStudents",new[] { "ReqStudents.RefreshManyStudents" },"LName,FName",x => GetNums(x,"schoolclass","SchoolClassNum").SelectMany(y => GetNums(x,"schoolcourse","SchoolCourseNum")
 				.Select(z => Ask("SchoolClassNum "+y+", SchoolCourseNum "+z,() => ReqStudents.RefreshManyStudents(y,z)))));
-			yield return MakeRows<RepeatCharge>("RepeatCharges.GetRepeatChargesMulti",new[] { "RepeatCharges.GetRepeatChargesMulti" },"",x => EachText("SELECT DISTINCT ProcCode FROM repeatcharge ORDER BY ProcCode",
-				y => RepeatCharges.GetRepeatChargesMulti(0,y,PIn.Double(GetTexts("SELECT ChargeAmt FROM repeatcharge WHERE ProcCode='"+POut.String(y)+"' ORDER BY RepeatChargeNum")[0]),DateTime.MinValue)));
+			yield return MakeRows<RepeatCharge>("RepeatCharges.GetRepeatChargesMulti",new[] { "RepeatCharges.GetRepeatChargesMulti" },"",x => EachText("SELECT DISTINCT CONCAT(ChargeAmt,' ',ProcCode) FROM repeatcharge WHERE ProcCode IS NOT NULL ORDER BY ProcCode,ChargeAmt",
+				y => RepeatCharges.GetRepeatChargesMulti(0,y.Substring(y.IndexOf(' ')+1),double.Parse(y.Substring(0,y.IndexOf(' ')),CultureInfo.InvariantCulture),DateTime.MinValue)));
 			yield return MakeRows<Patient>("NamesOfPatients",new[] { "NamesOfPatients.Get" },"",x => new[] { Ask("some",() => NamesOfPatients.Get(GetNums(x,"patient","PatNum")).OrderBy(y => y.PatNum).Select(y => y.PatNum+" "+y.GetNameLF()).ToList()) });
 			yield return Make("CareCredit's numbers",ApiOperations.ListCareCreditMerchants,new[] { "CareCredit.GetMerchantStateByProv","ProviderClinics.GetProvNumsWithCareCreditMerchantNums" },x =>
 				Each(x,"providerclinic","ProvNum",y => CareCredit.GetMerchantStateByProv(y,0).ToString()).Concat(EachClinic(x,y => ProviderClinics.GetProvNumsWithCareCreditMerchantNums(y).OrderBy(z => z).ToList())));
@@ -210,6 +211,12 @@ namespace ApiTrialTests.Reads {
 			return new ReadCase(name,func);
 		}
 
+		///<summary>The program's own list stores the rows that are missing when it is opened for the first time; through the API nothing is stored by reading (the port note). So they are stored before the reads are compared.</summary>
+		private static IEnumerable<ReadCase> After(Action action,params ReadCase[] arrayReadCases) {
+			action();
+			return arrayReadCases;
+		}
+
 		private static List<long> GetNums(ReadData readData,string tableName,string column) {
 			return readData.GetNums("SELECT DISTINCT "+column+" FROM "+tableName+" ORDER BY "+column+" DESC LIMIT "+COUNT).Append(NONE).ToList();
 		}
@@ -239,8 +246,8 @@ namespace ApiTrialTests.Reads {
 		}
 
 		///<summary>The names are in the order of the name through the API (the port note).</summary>
-		private static List<string> Sort((List<string> listOne,List<string> listOther) names) {
-			return names.listOne.OrderBy(x => x,StringComparer.Ordinal).Append("").Concat(names.listOther.OrderBy(x => x,StringComparer.Ordinal)).ToList();
+		private static List<string> Sort((List<string>? listOne,List<string>? listOther) names) {
+			return (names.listOne??new List<string>()).OrderBy(x => x,StringComparer.Ordinal).Append("").Concat((names.listOther??new List<string>()).OrderBy(x => x,StringComparer.Ordinal)).ToList();
 		}
 		#endregion How they are made
 	}
