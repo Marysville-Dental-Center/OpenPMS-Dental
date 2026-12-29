@@ -264,6 +264,33 @@ namespace OpenPmsApi.Tests {
 			Assert.IsTrue(body.Remove("ETags"),"Someone else's change of it is seen.");
 			AssertJson("{'ProcNums':[41],'Source':'Appointment','AptNum':61,'Answers':{'appointments_deleted':'Yes'}}",body);
 		}
+
+		///<summary>READS-APPT: the window's own answer has the ETags, so Remove is one call. When one is no longer as shown it is read and compared: a change that says nothing against deleting it does not stop it.</summary>
+		[TestMethod]
+		public void DeleteProcedures_WithTheETagsOfTheWindow_ReadsOnlyWhenOneIsNoLongerAsShown() {
+			_kit.Api.Serve(ApiOperations.DeleteProcedures,call => (string?)call.Body["ETags"]!["41"]==FakeSetupListsApi.ETagOf(_kit.Api.Documents[ProceduresApiKit.PathOf(41)])
+				? new JsonObject { ["Deleted"]=Nums(41),["Skipped"]=new JsonArray(),["AptNumsDeleted"]=new JsonArray() } : throw new FakeSetupListsApi.Refusal(412,"changed","Procedures changed since you read them"));
+			B.Procedure procedure=ProceduresApiKit.MakeProcedure(41);
+			JsonObject jsonObject=ApiRowValues.ToJson(ApiRowTables.Get<B.Procedure>(),procedure);
+			_kit.Api.Documents[ProceduresApiKit.PathOf(41)]=jsonObject;
+			Dictionary<long,string> dictETags=new Dictionary<long,string> { [41]=FakeSetupListsApi.ETagOf(jsonObject) };
+			List<long> Delete() => AppointmentProcedures.Delete(new List<B.Procedure> { procedure },61,new Dictionary<string,string> { [AppointmentAnswer.AppointmentsDeleted]=AppointmentAnswer.Yes },null,dictETags).Deleted;
+			CollectionAssert.AreEqual(new List<long> { 41 },Delete());
+			_kit.AssertRequests("POST /procedurelogs/Remove");
+			jsonObject["BillingNote"]="Sample";
+			CollectionAssert.AreEqual(new List<long> { 41 },Delete());
+			Assert.AreEqual("Yes",(string?)_kit.GetBody()["Answers"]!["appointments_deleted"]);
+			_kit.AssertRequests("POST /procedurelogs/Remove","GET /procedurelogs/41","POST /procedurelogs/Remove");
+			jsonObject["ProcStatus"]="C";
+			B.ProcedureCodes.FillCacheFromTable(B.Crud.ProcedureCodeCrud.ListToTable(new List<B.ProcedureCode> { new B.ProcedureCode { CodeNum=procedure.CodeNum,ProcCode="Z0001" } },"ProcedureCode"));
+			try {
+				StringAssert.Contains(Assert.ThrowsExactly<ApiPreconditionFailedException>(() => Delete()).UserDetail,"Z0001");
+			}
+			finally {
+				B.ProcedureCodes.ClearCache();
+			}
+			_kit.AssertRequests("POST /procedurelogs/Remove","GET /procedurelogs/41");
+		}
 		#endregion Edit Appointment
 
 		#region The schedule

@@ -459,8 +459,10 @@ namespace OpenPmsApi.Tests {
 			foreach(Procedure procedure in _dictProcs.Values) {
 				rig.Kit!.Api.Documents[ProceduresApiKit.PathOf(procedure.ProcNum)]=ApiRowValues.ToJson(ApiRowTables.Get<Procedure>(),procedure);
 			}
+			string? eTagSent=null;
 			rig.Kit!.Api.Serve(ApiOperations.DeleteProcedures,call => {
 				isDeleted=true;
+				eTagSent=(string?)call.Body["ETags"]!.AsObject().Single().Value;
 				rig.Practice.Change();
 				return new JsonObject { ["Deleted"]=AppointmentsApiKit.Nums(_dictProcs["Free"].ProcNum),["Skipped"]=new JsonArray(),["AptNumsDeleted"]=new JsonArray() };
 			});
@@ -475,7 +477,8 @@ namespace OpenPmsApi.Tests {
 				Assert.AreEqual("Typed meanwhile",controlNote.Text);
 				Assert.AreEqual(1,WindowRig.Get<GridOD>(form,"gridProc").SelectedIndices.Length);
 				Pump();
-				Assert.AreEqual("/procedurelogs/"+_dictProcs["Free"].ProcNum+"\nPOST /procedurelogs/Remove",rig.TakeAsked(),"The procedure's version for the save, as in the Chart, and nothing after it.");
+				Assert.AreEqual("POST /procedurelogs/Remove",rig.TakeAsked(),"The versions are the window's: nothing before the save, and nothing after it.");
+				Assert.AreEqual("\"p"+_dictProcs["Free"].ProcNum+"\"",eTagSent);
 			});
 		}
 

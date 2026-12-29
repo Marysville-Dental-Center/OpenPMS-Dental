@@ -413,8 +413,8 @@ Built, and off until its release like the lists. The window is the same one in b
 - **A change elsewhere** moves nothing: somebody is typing. It is remembered, and before Save the window then reads the appointment to see whether it still stands where it stood. Without such news that read is left out: Save sends the version of the appointment that the window shows, and is refused when it is no
   longer the stored one.
 - **A save made from the window** (a procedure, a log entry, a custom field, a lab case, a requirement) brings the window with its answer. Procedures, amounts, communications, fields, lab cases and the patient's rows are taken; what is typed, chosen or ticked stays. It is taken when the button's work is done, never in
-  the middle of it. Procedures that were added or removed are in the grid at once. Removing asks for each procedure's version first, as the Chart does. **Open:** a procedure of the answer has no `ETag` yet; with it, removing
-  takes the versions from the answer and asks for none.
+  the middle of it. Procedures that were added or removed are in the grid at once. Removing sends the versions that the answer brought (`AppointmentEditData.DictProcedureETags`) and reads nothing before, as the Chart does;
+  when one is no longer the stored one, the procedures are read and compared, and a change that does not matter to removing them does not stop it (`ProcedureSaves.WithETagsShown`).
 - The version for Save moves on only when nothing but the procedures' description changed. Any other change of the appointment is somebody else's, and Save is told.
 
 ## T. Save

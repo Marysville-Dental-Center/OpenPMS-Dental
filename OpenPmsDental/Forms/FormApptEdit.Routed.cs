@@ -282,7 +282,7 @@ namespace OpenPmsDental {
 			ProceduresDeleted? proceduresDeleted=null;
 			if(!AppointmentL.TrySave(this,() => {
 				AppointmentCalls.IsRouted();//throws when the API cannot be used
-				proceduresDeleted=AppointmentProcedures.Delete(listProcedures,_appointmentStored?.AptNum??0,dictAnswers,AppointmentL.Ask);
+				proceduresDeleted=AppointmentProcedures.Delete(listProcedures,_appointmentStored?.AptNum??0,dictAnswers,AppointmentL.Ask,_appointmentEditData?.DictProcedureETags);//of what the window shows, not of an answer that waits
 			})) {
 				return;
 			}

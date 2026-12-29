@@ -95,6 +95,8 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 		private readonly string _operationId;
 		private readonly Dictionary<long,string> _dictLaboratoryNames;
 		public AppointmentEditQuestion Question { get; }
+		///<summary>The version of each procedure, by its number: Remove sends them, and reads nothing before.</summary>
+		public Dictionary<long,string> DictProcedureETags { get; }
 		///<summary>As it is stored, with its version (ETagShown); null for one that is not.</summary>
 		public Appointment? Appointment { get; }
 		///<summary>With the columns that the window shows, and the age where the birth date is left out. Not a whole row: never saved as one.</summary>
@@ -150,6 +152,7 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 			IsHL7MessageSent=window.IsHL7MessageSent==true;
 			ListInsSubNumsToRepair=window.InvalidPatPlans.Where(x => x.PatNum==Patient.PatNum && !x.IsSubscriptionGone).Select(x => x.InsSubNum).Distinct().ToList();
 			LoadData.ListProceduresForAppointment=MakeProcedures(window.Procedures,jsonObject);
+			DictProcedureETags=window.Procedures.GroupBy(x => x.ProcNum??0).ToDictionary(x => x.Key,x => x.First().ETag);
 			LoadData.ListProcPortions=window.Procedures.Select(x => new Appointments.ProcPortion { ProcNum=x.ProcNum??0,
 				Amount=x.PatientPortion??throw ApiRowValues.MakeInvalidAnswer(_operationId,nameof(x.PatientPortion)) }).ToList();
 			LoadData.ListAppointments=window.OtherAppointments.Where(x => x.AptNum!=appointmentEditQuestion.AptNum).Select(x => new Appointment { AptNum=x.AptNum,PatNum=Patient.PatNum,AptStatus=ReadEnum<ApptStatus>(x.AptStatus,nameof(x.AptStatus)),

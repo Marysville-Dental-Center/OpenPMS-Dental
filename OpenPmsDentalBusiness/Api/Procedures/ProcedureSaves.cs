@@ -639,21 +639,27 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 				return SaveMany<ProceduresDeleted>(listProcedures,ApiOperations.DeleteProcedures,
 					new JsonObject { ["ProcNums"]=ToNums(listProcedures),["Source"]=source },null,isGoneLeftOut:true,dictETags).Value!;
 			}
-			bool isAnyShown=dictETagsShown!=null && listProcedures.Any(x => dictETagsShown.ContainsKey(x.ProcNum));
 			ProceduresDeleted proceduresDeleted;
 			try {
-				try {
-					proceduresDeleted=Delete(dictETagsShown);
-				}
-				catch(ApiException ex) when(isAnyShown && (ex.Status==404 || ex.Status==412)) {//changed or deleted since the module was read
-					proceduresDeleted=Delete(null);
-				}
+				proceduresDeleted=WithETagsShown(listProcedures,dictETagsShown,Delete);
 			}
 			catch(AllGoneException) {
 				return new ProceduresDeleted();//somebody deleted them all meanwhile, as the program finds nothing to do then
 			}
 			RefreshMultiVisits();
 			return proceduresDeleted;
+		}
+
+		///<summary>A delete with the ETags that the screen's answer has, and without them when one of the procedures is no longer as shown: nothing was deleted then.</summary>
+		internal static ProceduresDeleted WithETagsShown(List<Procedure> listProcedures,IReadOnlyDictionary<long,string>? dictETagsShown,
+			Func<IReadOnlyDictionary<long,string>?,ProceduresDeleted> funcDelete)
+		{
+			try {
+				return funcDelete(dictETagsShown);
+			}
+			catch(ApiException ex) when(dictETagsShown!=null && listProcedures.Any(x => dictETagsShown.ContainsKey(x.ProcNum)) && (ex.Status==404 || ex.Status==412)) {//changed or deleted since it was read
+				return funcDelete(null);
+			}
 		}
 
 		private static (List<Procedure>,List<string>) SendMany(List<Procedure> listProcedures,ApiOperation apiOperation,JsonObject body,Func<ApiQuestion,string?>? funcAsk,
