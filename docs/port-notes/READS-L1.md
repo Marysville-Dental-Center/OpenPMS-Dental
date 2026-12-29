@@ -49,7 +49,7 @@ Found by the compiler (each such property marked for one build), 2026-12-27. Bef
 | `Provider.HourlyProdGoalAmt` | the production goal of the day in the appointment book | the day of the schedule |
 | `Provider.Birthdate`, `DEANum`, `StateRxID`, `StateWhereLicensed`, `GlidewellAcctNum` | Edit Provider and its clinics, electronic prescriptions, the lab bridge | own operation |
 | `Provider.EcwID` | the bridge to eClinicalWorks (HL7) | the operations of HL7 messages |
-| `Clinic.BankNumber`, `Account.BankNumber`, `PracticeBankNumber` | deposit slips, Edit Clinic, Practice, Edit Account, Pick Account, typed notes in the background | the operations of deposits; the setup windows: own operation |
+| `Clinic.BankNumber`, `Account.BankNumber`, `PracticeBankNumber` | deposit slips, the Swiss payment slip on a statement, Edit Clinic, Practice, Edit Account, Pick Account, typed notes in the background | the operations of deposits; the setup windows: own operation |
 | `Clinic.MedLabAccountNum` | Edit Clinic, Medical Labs | own operation |
 | `Employee.PayrollID`, `EmailPersonal`, `WirelessPhone` | the time card export, Select and Edit Employee, the setup wizard | own operation |
 | `Employer.Address` to `Phone` | the import of an 834 file, a referral made from an employer, the text of an employer | own operation |
@@ -64,12 +64,15 @@ Found by the compiler (each such property marked for one build), 2026-12-27. Bef
 | `ChartView.OrionStatusFlags`, `PatFieldDef.PickList` | the log line of a changed chart view; the old pick lists | not needed: no longer used |
 | `WikiPage`: all but the title and the content of the master page | the wiki | the wiki's own operations |
 | `ProgramProperty.PropertyValue` of a credential | the bridges and their setup windows | [the conditions below](#credentials-of-program-links-the-conditions-for-switching-on) |
+| `NewCropPassword` | `NewCropConfig.ImportLegacyPrefs`: once, while the preference `NewCropName` is set and the program link has no account yet, it copies the old preferences into the link | **open:** nothing answers with it yet, and the copying would stop here |
 | `ArchivePassHash`, `ArchiveKey` | Backup and the archive | the API's archive job |
 | `ReadOnlyServerMySqlPassHash`, `ReportingServerMySqlPassHash` | Server Connections, Report Setup, the connection itself | gone with the program's access to the database |
 | `TerminalClosePassword` | closing the kiosk (Patient Terminal) | an operation that compares; the value never comes |
 | `RegistrationKey`, `UpdateStreamLinePassword`, `VoiceMailSMB2Password`, `CentralManager*` | the trial version, enterprise setup, the Central Manager | own operation where a window shows them |
 | `DistributorKey` | the schedule, repeating charges | the list, as `1` or `0` only: the API never sends what is stored, as an older database may hold an old text there. Neither `listPreferences` nor `savePreferences` has it |
 | `DxcPartnerClient`, `DxcPartnerServiceID` | Edit Clearinghouse, eligibility and claims through ClaimConnect | claims sending |
+
+A preference that only the jobs of the API write (the last day of aging, for example) is in a list of its own, `PrefsOfJobs`, and has its value. For the other preferences left out, `LeftOutPreferenceTests` holds the code to this table: a new place that reads one fails it.
 
 ## Credentials of program links: the conditions for switching on
 
