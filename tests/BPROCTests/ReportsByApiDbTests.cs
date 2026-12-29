@@ -30,7 +30,8 @@ namespace BPROCTests {
 	[TestClass]
 	public class ReportsByApiDbTests {
 		private const BindingFlags FLAGS=BindingFlags.Instance|BindingFlags.NonPublic|BindingFlags.Public;
-		private static readonly DateTime DATE=new DateTime(2003,5,6);
+		///<summary>No other test of this project has payments on it: the Payments report is of everybody.</summary>
+		private static readonly DateTime DATE=new DateTime(2002,8,14);
 		private bool _isClinicsOnWas;
 		private bool _isPatNumShownWas;
 		private readonly List<(string report,ReportRunRequest reportRunRequest)> _listAsked=new List<(string,ReportRunRequest)>();
@@ -474,6 +475,7 @@ namespace BPROCTests {
 			string carrierName=Unique("Example Mutual ");
 			MakeOutstanding(carrierName);
 			(string shown,string file,string page) read=RunOutstanding(carrierName,form => {
+				WindowRig.Get<OpenPmsDental.UI.TabControl>(form,"tabControlDate").SelectedTab=WindowRig.Get<OpenPmsDental.UI.TabPage>(form,"tabDateRange");
 				WindowRig.Get<ODDateRangePicker>(form,"dateRangePicker").SetDateTimeTo(DateTime.MinValue);
 				FillGrid(form);
 			});
