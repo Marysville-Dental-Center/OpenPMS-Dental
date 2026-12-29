@@ -155,7 +155,7 @@ namespace OpenPmsDentalBusiness{
 			if(logSource>=0) { //Greater than or equal to 0, since 0 is Automation/unknown, and we want to be able to filter by that option in some cases.
 				command+=" AND LogSource="+POut.Long(logSource);
 			}
-			command+=" ORDER BY LogDateTime DESC";//Using DESC so that the most recent ones appear in the list
+			command+=" ORDER BY LogDateTime DESC,SecurityLogNum DESC";//Using DESC so that the most recent ones appear in the list
 			if(limit>0) {
 				command=DbHelper.LimitOrderBy(command,limit);
 			}
@@ -173,7 +173,7 @@ namespace OpenPmsDentalBusiness{
 						,table.Rows[i]["MiddleI"].ToString());
 				}
 			}
-			return listSecurityLogs.OrderBy(x => x.LogDateTime).ToArray();
+			return listSecurityLogs.OrderBy(x => x.LogDateTime).ThenBy(x => x.SecurityLogNum).ToArray();//those of one second as they were written
 		}
 
 		///<summary></summary>
@@ -219,9 +219,9 @@ namespace OpenPmsDentalBusiness{
 				command+=" AND PatNum IN ("+string.Join(",",
 					PatientLinks.GetPatNumsLinkedToRecursive(patNum,PatientLinkType.Merge).Select(x => POut.Long(x)))+")";
 			}
-			command+="ORDER BY LogDateTime";
+			command+="ORDER BY LogDateTime,SecurityLogNum";
 			List<SecurityLog> listSecurityLogs=Crud.SecurityLogCrud.SelectMany(command);
-			return listSecurityLogs.OrderBy(x => x.LogDateTime).ToArray();
+			return listSecurityLogs.OrderBy(x => x.LogDateTime).ThenBy(x => x.SecurityLogNum).ToArray();
 		}
 
 		///<summary>Gets all security logs for the given foreign keys and permissions.</summary>

@@ -123,6 +123,22 @@ namespace BAUDITTests {
 			Assert.AreEqual(0,CountHashRows(GetLogNums("Seclognohash ")));
 		}
 
+		///<summary>Found by ReadTrial (docs/port-notes/READS-G10.md): those of one second came in any order, mostly the last one first; the OpenPMS API gives them as they were written.</summary>
+		[TestMethod]
+		public void Refresh_EntriesOfOneSecond_StandAsTheyWereWritten() {
+			string text=NewText("one second");
+			SecurityLogs.MakeLogEntries(EnumPermType.ProviderEdit,0,new List<string> { text+" a",text+" b",text+" c",text+" d" });
+			List<long> listNums=GetLogNums(text);
+			DataCore.NonQ("UPDATE securitylog SET FKey=987654321,LogDateTime='2026-05-04 09:00:00' WHERE SecurityLogNum IN ("+string.Join(",",listNums)+")");
+			DateTime date=new DateTime(2026,5,4);
+			SecurityLog[] Refresh(int limit) {
+				return SecurityLogs.Refresh(date,date,EnumPermType.ProviderEdit,0,DateTime.MinValue,DateTime.Today,limit);
+			}
+			CollectionAssert.AreEqual(listNums,Refresh(0).Select(x => x.SecurityLogNum).ToList(),"The Audit Trail");
+			CollectionAssert.AreEqual(listNums.Skip(2).ToList(),Refresh(2).Select(x => x.SecurityLogNum).ToList(),"The Audit Trail, the newest two");
+			CollectionAssert.AreEqual(listNums,SecurityLogs.Refresh(0,new List<EnumPermType> { EnumPermType.ProviderEdit },987654321).Select(x => x.SecurityLogNum).ToList(),"The audit button of a record");
+		}
+
 		[TestMethod]
 		public void AppointmentCreate_StillGetsItsEntryLog_OnTheSingleAndTheListPath() {
 			long fKeySingle=900000+Interlocked.Increment(ref _counter);

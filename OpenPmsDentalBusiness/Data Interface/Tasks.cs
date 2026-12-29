@@ -241,7 +241,8 @@ namespace OpenPmsDentalBusiness{
 				.Where(x => patNum==0 || (x.ObjectType==TaskObjectType.Patient && x.KeyNum==patNum))//filter by patnum, if neccesary
 				.Where(x => dateCompletedFrom==DateTime.MinValue || x.DateTimeFinished.Date>=dateCompletedFrom.Date)//filter by dateFrom, if neccesary
 				.Where(x => dateCompletedTo==DateTime.MinValue || x.DateTimeFinished.Date<=dateCompletedTo.Date)
-				.OrderByDescending(x=> (x.DateTimeOriginal==DateTime.MinValue ? x.DateTimeEntry : x.DateTimeOriginal)).ToList();//Order results by DateTimeOriginal if it exists, DateTimeEntry if not
+				.OrderByDescending(x=> (x.DateTimeOriginal==DateTime.MinValue ? x.DateTimeEntry : x.DateTimeOriginal))//Order results by DateTimeOriginal if it exists, DateTimeEntry if not
+				.ThenByDescending(x => x.TaskNum).ToList();//those made in the same second always the same way, as the OpenPMS API answers them
 			List<TaskNote> listTaskNotes=new List<TaskNote>();
 			if(doIncludeTaskNote) {
 				//All notes for the tasks.	(Ordered by dateTime)		

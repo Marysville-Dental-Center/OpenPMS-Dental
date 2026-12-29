@@ -604,5 +604,15 @@ namespace BTASKTests {
 				Assert.AreEqual("In List: BTASK bugs/BTASK below",table.Rows[0]["description"].ToString());
 			}
 		}
+
+		///<summary>Found by ReadTrial (docs/port-notes/READS-G10.md): the database gave them in any order, and the API's was another.</summary>
+		[TestMethod]
+		public void Search_TasksMadeInTheSameSecond_AlwaysInOneOrder_TheHighestNumberFirst() {
+			List<long> listTaskNums=Enumerable.Range(0,3).Select(x => NewTask(_taskListNum).TaskNum).OrderBy(x => x).ToList();
+			DataCore.NonQ("UPDATE task SET DateTimeOriginal='2026-05-04 09:00:00' WHERE TaskNum IN ("+string.Join(",",listTaskNums)+")");
+			DataCore.NonQ("UPDATE task SET DateTimeOriginal='2026-05-04 09:00:01' WHERE TaskNum="+listTaskNums[0]);
+			System.Data.DataTable table=Tasks.GetDataSet(0,new List<long>(),listTaskNums,"","","","","","",0,0,false,true,false,false,false);
+			Assert.AreEqual(string.Join(",",new[] { listTaskNums[0],listTaskNums[2],listTaskNums[1] }),string.Join(",",table.Rows.Cast<System.Data.DataRow>().Select(x => x["TaskNum"].ToString())));
+		}
 	}
 }
