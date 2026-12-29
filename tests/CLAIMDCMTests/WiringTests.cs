@@ -48,7 +48,7 @@ namespace CLAIMDCMTests {
 			AssertBefore(importFile,"ClaimAttachDicomL.CanReadFile(this,selectedFilePath)","ImportDocument(selectedFilePath);",
 				"An unreadable .dcm is neither imported nor attached.");
 			string clipboard=MethodBody(source,"private Bitmap GetImageFromClipboard(");
-			AssertBefore(clipboard,"ClaimAttachDicomL.GetBitmapForFile(this,_patient,fileName)","new Bitmap(fileName)","A pasted .dcm file is its copy.");
+			AssertBefore(clipboard,"ClaimAttachDicomL.GetBitmapForFile(this,_patient,fileName)","PictureFile.Open(fileName)","A pasted .dcm file is its copy.");
 		}
 
 		///<summary>SILENT-READS: when the patient's documents can't be read, no picture is made: it would go without the crop and turn it is stored with. GetBitmapForFile says why.</summary>
@@ -81,13 +81,13 @@ namespace CLAIMDCMTests {
 		public void ClaimAttachmentWindowAndPaste_TakeDcmFilesAsTheCopy() {
 			string attachment=TestSupport.ReadSource("OpenPmsDental","Forms","FormClaimAttachment.cs").Replace("\r\n","\n");
 			string addImage=MethodBody(attachment,"private void buttonAddImage_Click(object sender,EventArgs e) {");
-			AssertBefore(addImage,"ClaimAttachDicomL.GetBitmapForFile(this,_patient,selectedFile)","Image.FromFile(selectedFile)",
+			AssertBefore(addImage,"ClaimAttachDicomL.GetBitmapForFile(this,_patient,selectedFile)","PictureFile.Open(selectedFile)",
 				"Add Image renders a .dcm before GDI+ is asked to open it.");
 			string clipboard=MethodBody(attachment,"private Bitmap GetImageFromClipboard(");
-			AssertBefore(clipboard,"ClaimAttachDicomL.GetBitmapForFile(this,_patient,fileName)","new Bitmap(fileName)","Paste renders a .dcm file.");
+			AssertBefore(clipboard,"ClaimAttachDicomL.GetBitmapForFile(this,_patient,fileName)","PictureFile.Open(fileName)","Paste renders a .dcm file.");
 			string paste=TestSupport.ReadSource("OpenPmsDental","Forms","FormClaimAttachPasteDXC.cs").Replace("\r\n","\n");
 			string pasteFiles=MethodBody(paste,"private bool GetImagesFromClipboard() {");
-			AssertBefore(pasteFiles,"ClaimAttachDicomL.GetBitmapForFile(this,PatientCur,listFilePaths[i])","new Bitmap(listFilePaths[i])",
+			AssertBefore(pasteFiles,"ClaimAttachDicomL.GetBitmapForFile(this,PatientCur,listFilePaths[i])","PictureFile.Open(listFilePaths[i])",
 				"Paste renders a .dcm file.");
 			Assert.IsFalse(paste.Contains("DxcPdfAttachment"),"Paste stays image-only (V-DXC2).");
 		}

@@ -489,21 +489,18 @@ namespace OpenPmsDental {
 				return;
 			}
 			//There is purposely no validation that the user selected an image as that will be handled on the clearinghouse's end.
-			//Only Image.FromFile's OutOfMemoryException or ExternalException means "not a valid image": the same exceptions from
+			//Only what PictureFile.Open throws for it means "not a valid image": the same exceptions from
 			//ShowImageAttachmentItemEdit keep the generic message below (S3a-2f).
 			bool isReadingImage=true;
 			try {
-				using Bitmap bitmap=(Bitmap)Image.FromFile(selectedFile);
+				using Bitmap bitmap=PictureFile.Open(selectedFile);
 				isReadingImage=false;
 				ShowImageAttachmentItemEdit(bitmap);
 			}
 			catch(System.IO.FileNotFoundException ex) {
 				FriendlyException.Show(Lan.g(this,"The selected file at")+": "+selectedFile+" "+Lan.g(this,"could not be found"),ex);
 			}
-			catch(Exception ex) when(isReadingImage && (ex is System.OutOfMemoryException || ex is System.Runtime.InteropServices.ExternalException)) {
-				//GDI+ reports this as OutOfMemoryException on .NET Framework and as ExternalException on .NET 10.
-				//Image.FromFile() will throw an OOM exception when the image format is invalid or not supported.
-				//See MSDN if you have trust issues:  https://msdn.microsoft.com/en-us/library/stf701f5(v=vs.110).aspx
+			catch(Exception ex) when(isReadingImage && PictureFile.IsNotOpened(ex)) {
 				MsgBox.Show(Lan.g(this,"The file does not have a valid image format. Please try again or call support."));
 			}
 			catch(Exception ex) {
@@ -576,9 +573,9 @@ namespace OpenPmsDental {
 			}
 			try {
 				bitmapClipboard?.Dispose();
-				bitmapClipboard=new Bitmap(fileName);//Create a bitmap of the original file to avoid the transparency bug with the image class
+				bitmapClipboard=PictureFile.Open(fileName);//Create a bitmap of the original file to avoid the transparency bug with the image class
 			}
-			catch(ArgumentException) {//Catch the "Parameter is not valid" error
+			catch(Exception ex) when(PictureFile.IsNotOpened(ex)) {
 				MsgBox.Show(this,"Invalid file type when copying image from location. Valid file types include BMP, GIF, JPEG, PNG, and TIFF.");
 				return null;
 			}

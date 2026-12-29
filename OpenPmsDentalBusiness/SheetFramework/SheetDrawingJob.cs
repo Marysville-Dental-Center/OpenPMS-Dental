@@ -819,7 +819,7 @@ namespace OpenPmsDentalBusiness {
 				}
 				else if(File.Exists(filePathAndName)) {//Local AtoZ
 					try {
-						bmpOriginal=new Bitmap(filePathAndName);
+						bmpOriginal=PictureFile.Open(filePathAndName);
 						bmpOriginalFormat=bmpOriginal.RawFormat;
 					}
 					catch {

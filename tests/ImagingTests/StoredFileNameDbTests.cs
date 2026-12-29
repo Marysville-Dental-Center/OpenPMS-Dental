@@ -153,6 +153,63 @@ namespace ImagingTests {
 			}
 		}
 
+		///<summary>GDI+ takes no path of more than 259 characters: a picture in such a folder was not shown, and a scan or a thumbnail was not stored there. Where Windows' long paths are on, the process that
+		///runs the tests may take them; the pictures that lock no file are red there too without PictureFile.</summary>
+		[TestMethod]
+		public void AFolderWithALongPath_IsUsedLikeAnyOther() {
+			_atoZ=Path.Combine(_root,new string('a',120),new string('b',120));
+			Directory.CreateDirectory(_atoZ);
+			ImagingDb.SetStorage(DataStorageType.LocalAtoZ,_atoZ);
+			string folder=Folder();
+			string pathImport=Path.Combine(_root,"import.jpg");
+			using(Bitmap bitmap=new Bitmap(40,30)) {
+				bitmap.Save(pathImport,ImageFormat.Jpeg);
+			}
+			using Bitmap bitmapScan=new Bitmap(40,30);
+			long category=ImagingDb.GetImageCategory();
+			foreach(Document document in new[] { ImageStore.Import(pathImport,category,_patient),ImageStore.Import(bitmapScan,category,ImageType.Photo,_patient),
+				ImageStore.Import(Png(),category,ImageType.Photo,_patient,"image/png",".png") }) {
+				string path=ImageStore.GetFilePath(document,folder);
+				Assert.IsTrue(path.Length>260 && File.Exists(path),path);
+				byte[] arrayBytes=File.ReadAllBytes(path);
+				using(Bitmap? bitmap=ImageStore.OpenImage(document,folder)) {
+					Assert.AreEqual(new Size(40,30),bitmap?.Size);
+					File.Delete(path);//not locked by the picture
+					Assert.IsFalse(File.Exists(path));
+				}
+				File.WriteAllBytes(path,arrayBytes);
+				using(Bitmap? bitmap=ImageHelper.GetImageCropped(document,folder)) {
+					Assert.AreEqual(new Size(40,30),bitmap?.Size);
+				}
+				string pathThumbnail=Path.Combine(folder,"Thumbnails",document.FileName);
+				Documents.GetThumbnail(document,folder).Dispose();
+				Assert.IsTrue(File.Exists(pathThumbnail));
+				using(Bitmap bitmap=PictureFile.Open(pathThumbnail)) {
+					Assert.AreEqual(new Size(100,100),bitmap.Size);
+				}
+				using(Bitmap bitmap=OpenPmsDentalBusiness.FileIO.FileAtoZ.GetImage(path)) {
+					Assert.AreEqual(new Size(40,30),bitmap.Size);
+				}
+				string pathExport=Path.Combine(Path.GetDirectoryName(folder)!,"export"+Path.GetExtension(path));
+				ImageStore.Export(pathExport,document,_patient);
+				CollectionAssert.AreEqual(arrayBytes,File.ReadAllBytes(pathExport));
+				File.Delete(pathExport);
+				ImageStore.DeleteDocuments(new List<Document> { document },folder);
+				Assert.IsFalse(File.Exists(path) || File.Exists(pathThumbnail));
+			}
+			ClaimPayment claimPayment=new ClaimPayment { CheckDate=DateTime.Today,CheckAmt=1,CarrierName="",BankBranch="",CheckNum="",Note="" };
+			ClaimPayments.Insert(claimPayment);
+			EobAttach eobAttach=new EobAttach { ClaimPaymentNum=claimPayment.ClaimPaymentNum,DateTCreated=DateTime.Today,FileName="eob.jpg",RawBase64="" };
+			string folderEobs=ImageStore.GetEobFolder();
+			using EncoderParameters encoderParameters=new EncoderParameters(1);
+			encoderParameters.Param[0]=new EncoderParameter(Encoder.Quality,90L);
+			ImageStore.SaveEobAttach(eobAttach,bitmapScan,ImageCodecInfo.GetImageEncoders().First(x => x.MimeType=="image/jpeg"),encoderParameters,folderEobs);
+			using(Bitmap bitmap=ImageStore.OpenImagesEob(eobAttach)[0]) {
+				Assert.AreEqual(new Size(40,30),bitmap.Size);
+				File.Delete(Path.Combine(folderEobs,"eob.jpg"));//not locked by the picture
+			}
+		}
+
 		///<summary>The A to Z folder is spelled in many ways: with a separator at its end, as a share, with '/'.</summary>
 		[TestMethod]
 		public void TheFolderKeepsItsSpelling() {

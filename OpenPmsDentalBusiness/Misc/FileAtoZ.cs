@@ -255,12 +255,10 @@ namespace OpenPmsDentalBusiness.FileIO {
 				if(byteArray==null || byteArray.Length<2){
 					return null;
 				}
-				using(MemoryStream stream=new MemoryStream(byteArray)) {
-					return new Bitmap(stream);
-				}
+				return PictureFile.Open(byteArray);
 			}
 			//Not cloud
-			return new Bitmap(imagePath);
+			return PictureFile.Open(imagePath);
 		}
 
 		///<summary>Returns null if the the image could not be downloaded. Sychronous.</summary>
@@ -276,7 +274,7 @@ namespace OpenPmsDentalBusiness.FileIO {
 				}
 			}
 			//Not cloud
-			return ImageHelper.GetBitmapSquare((Bitmap)Image.FromFile(imagePath),128);
+			return ImageHelper.GetBitmapSquare(PictureFile.Open(imagePath),128);
 		}
 
 	}

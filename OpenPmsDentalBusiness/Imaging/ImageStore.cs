@@ -290,8 +290,8 @@ namespace OpenPmsDentalBusiness {
 			return Encoding.ASCII.GetString(ODCrypt.MD5.Hash(buffer));
 		}
 
-		///<summary>SPEED step 3: a picture's file in the image folder, open so that others can delete or replace it meanwhile (OpenImage's bitmap locks it until it is disposed). For
-		///OpenImage(Stream); dispose it after that bitmap. Null: no such file or not an image, or the images are kept elsewhere: OpenImage says what there is.</summary>
+		///<summary>SPEED step 3: a picture's file in the image folder, open so that others can delete or replace it meanwhile (PictureFile.Open lets nobody write to it while it is read). For
+		///OpenImage(Stream,Document); dispose it after that bitmap. Null: no such file or not an image, or the images are kept elsewhere: OpenImage says what there is.</summary>
 		public static Stream OpenImageStream(Document doc,string patFolder) {
 			if(ImageFiles.IsFor(patFolder)) {//READS-IMAGES
 				byte[] arrayBytes=HasImageExtension(doc.FileName) ? ImageFiles.GetBytes(doc) : Array.Empty<byte>();
@@ -314,13 +314,19 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>The picture in stream (OpenImageStream), which has to stay open as long as the bitmap. Null: not a picture that can be read.</summary>
-		public static Bitmap OpenImage(Stream stream) {
+		public static Bitmap OpenImage(Stream stream,Document document) {
 			try {
 				return new Bitmap(stream);
 			}
-			catch(Exception ex) when(ex is ArgumentException || ex is OutOfMemoryException || ex is System.Runtime.InteropServices.ExternalException) {
+			catch(Exception ex) when(PictureFile.IsNotOpened(ex)) {
+				LogNotOpened(document,ex);
 				return null;
 			}
+		}
+
+		///<summary>No file name and no message: the name can hold the patient's, and the message can hold the path.</summary>
+		private static void LogNotOpened(Document document,Exception ex) {
+			Logger.WriteLine("The picture of DocNum "+document.DocNum+" could not be opened: "+ex.GetType().Name,"Images");
 		}
 
 		///<summary>Can be null. Analogous to OpenImage. OpenBitmapDicomResult says why there is no image.</summary>
@@ -406,19 +412,19 @@ namespace OpenPmsDentalBusiness {
 		///<summary>Can be null.</summary>
 		public static Bitmap OpenImage(Document doc,string patFolder,string localPath="") {
 			using FileMonitorScope fileMonitorScope=FileMonitor.Begin(FileMonitorAction.Read,patFolder,doc?.FileName);
-			//todo: use a stream so that the returned bitmap does not have a file lock.
 			if(ImageFiles.IsFor(patFolder)) {//READS-IMAGES. The stream has nothing to dispose, and a bitmap needs it for as long as it lives.
 				Stream stream=OpenImageStream(doc,patFolder);
-				return stream==null ? null : OpenImage(stream);
+				return stream==null ? null : OpenImage(stream,doc);
 			}
 			if(PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ) {
 				string srcFileName=StoredFiles.TryGetPath(patFolder,doc);
 				if(srcFileName!=null && HasImageExtension(srcFileName)) {
 					//if(File.Exists(srcFileName) && HasImageExtension(srcFileName)) {
 					try {
-						return ImageHelper.OpenBitmap(srcFileName);
+						return PictureFile.Open(srcFileName);
 					}
-					catch {
+					catch(Exception ex) when(PictureFile.IsNotOpened(ex)) {
+						LogNotOpened(doc,ex);
 						return null;
 					}
 				}
@@ -430,17 +436,14 @@ namespace OpenPmsDentalBusiness {
 				if(HasImageExtension(doc.FileName) && StoredFiles.TryGetPath(patFolder,doc)!=null) {
 					Bitmap bmp=null;
 					if(localPath!="") {
-						bmp=new Bitmap(localPath);
+						bmp=PictureFile.Open(localPath);
 					}
 					else {
 						try {
-							byte[] byteArray=CloudStorage.Download(patFolder.Replace("\\","/"),doc.FileName);
-							using(MemoryStream ms=new MemoryStream(byteArray)) {
-								bmp=new Bitmap(ms);
-							}
+							bmp=PictureFile.Open(CloudStorage.Download(patFolder.Replace("\\","/"),doc.FileName));
 						}
-						catch(Exception e) {
-							e.DoNothing();
+						catch(Exception ex) {
+							LogNotOpened(doc,ex);
 						}
 					}
 					return bmp;
@@ -468,7 +471,7 @@ namespace OpenPmsDentalBusiness {
 				if(HasImageExtension(srcFileName)) {
 					if(File.Exists(srcFileName)) {
 						try {
-							values[0]=ImageHelper.OpenBitmap(srcFileName);
+							values[0]=PictureFile.Open(srcFileName);
 						}
 						catch(Exception ex) {
 							throw new ApplicationException(Lans.g("ImageStore","File found but could not be opened:")+" "+srcFileName,ex);
@@ -488,13 +491,10 @@ namespace OpenPmsDentalBusiness {
 					Bitmap bmp=null;
 					try {
 						if(localPath!="") {
-							bmp=new Bitmap(localPath);
+							bmp=PictureFile.Open(localPath);
 						}
 						else {
-							byte[] byteArray=CloudStorage.Download(GetEobFolder(),eob.FileName);
-							using(MemoryStream ms = new MemoryStream(byteArray)) {
-								bmp=new Bitmap(ms);
-							}
+							bmp=PictureFile.Open(CloudStorage.Download(GetEobFolder(),eob.FileName));
 						}
 					}
 					catch(Exception ex) {
@@ -526,7 +526,7 @@ namespace OpenPmsDentalBusiness {
 				if(HasImageExtension(srcFileName)) {
 					if(File.Exists(srcFileName)) {
 						try {
-							values[0]=ImageHelper.OpenBitmap(srcFileName);
+							values[0]=PictureFile.Open(srcFileName);
 						}
 						catch(Exception ex) {
 							throw new ApplicationException(Lans.g("ImageStore","File found but could not be opened:")+" "+srcFileName,ex);
@@ -544,12 +544,7 @@ namespace OpenPmsDentalBusiness {
 				if(HasImageExtension(amd.FileName)) {
 					StoredFiles.GetPath(GetAmdFolder(),amd);//throws for a name that is not used
 					try {
-						byte[] byteArray=CloudStorage.Download(GetAmdFolder(),amd.FileName);
-						Bitmap bmp=null;
-						using(MemoryStream ms = new MemoryStream(byteArray)) {
-							bmp=new Bitmap(ms);
-						}
-						values[0]=bmp;
+						values[0]=PictureFile.Open(CloudStorage.Download(GetAmdFolder(),amd.FileName));
 					}
 					catch(Exception ex) {
 						throw new ApplicationException(Lans.g("ImageStore","File could not be opened:")+" "+amd.FileName,ex);
@@ -687,8 +682,7 @@ namespace OpenPmsDentalBusiness {
 			//Document.Insert will use this extension when naming:
 			if(Path.GetExtension(pathImportFrom)=="") {//If the file has no extension
 				try {
-					Bitmap bmp=new Bitmap(pathImportFrom);//check to see if file is an image and add .jpg extension
-					bmp.Dispose();//release file lock
+					using Bitmap bmp=PictureFile.Open(pathImportFrom);//check to see if file is an image and add .jpg extension
 					doc.FileName=".jpg";
 				}
 				catch(Exception ex) {
@@ -704,7 +698,7 @@ namespace OpenPmsDentalBusiness {
 			if(HasImageExtension(doc.FileName)) {
 				doc.ImgType=ImageType.Photo;
 				if(pathImportFrom.ToLower().EndsWith("jpg") || pathImportFrom.ToLower().EndsWith("jpeg")){
-					Image image=Image.FromFile(pathImportFrom);
+					Image image=PictureFile.Open(pathImportFrom);
 					PropertyItem propertyItem=image.PropertyItems.FirstOrDefault(x=>x.Id==0x0112);//Exif orientation
 					if(propertyItem!=null && propertyItem.Value.Length>0){
 						//if(propertyItem.Value[0]==1)//no rotation. Do nothing
@@ -718,7 +712,7 @@ namespace OpenPmsDentalBusiness {
 							doc.DegreesRotated=270;
 						}
 					}
-					image.Dispose();//releases file lock
+					image.Dispose();
 				}
 			}
 			else if(ImageHelper.IsDicomPath(doc.FileName)){
@@ -1333,7 +1327,7 @@ namespace OpenPmsDentalBusiness {
 			ImageCodecInfo ImageCodecInfo = ImageCodecInfo.GetImageEncoders().First(x => x.MimeType=="image/jpeg");
 			EncoderParameters encoderParameters = new EncoderParameters(1);
 			encoderParameters.Param[0] = encoderParameter;
-			bitmap.Save(fileName,ImageCodecInfo,encoderParameters);
+			PictureFile.Save(bitmap,fileName,ImageCodecInfo,encoderParameters);
 		}
 
 		/// <summary>Uses the fileName extension to determine MimeType. The default quality is 90 if no value is passed in. 100 quality is 0% compression.</summary>
@@ -1349,25 +1343,25 @@ namespace OpenPmsDentalBusiness {
 			encoderParameters.Param[0]=encoderParameter;
 			if(extension==".tiff"||extension==".tif") {
 				imageCodecInfo=ImageCodecInfo.GetImageEncoders().First(x=>x.MimeType=="image/tiff");
-				bitmap.Save(fileName,imageCodecInfo,encoderParameters);
+				PictureFile.Save(bitmap,fileName,imageCodecInfo,encoderParameters);
 				return;
 			}
 			if(extension==".bmp") {
 				imageCodecInfo=ImageCodecInfo.GetImageEncoders().First(x=>x.MimeType=="image/bmp");
-				bitmap.Save(fileName,imageCodecInfo,encoderParameters);
+				PictureFile.Save(bitmap,fileName,imageCodecInfo,encoderParameters);
 				return;
 			}
 			if(extension==".png") {
 				imageCodecInfo=ImageCodecInfo.GetImageEncoders().First(x=>x.MimeType=="image/png");
-				bitmap.Save(fileName,imageCodecInfo,encoderParameters);
+				PictureFile.Save(bitmap,fileName,imageCodecInfo,encoderParameters);
 				return;
 			}
 			if(extension==".gif") {
 				imageCodecInfo=ImageCodecInfo.GetImageEncoders().First(x=>x.MimeType=="image/gif");
-				bitmap.Save(fileName,imageCodecInfo,encoderParameters);
+				PictureFile.Save(bitmap,fileName,imageCodecInfo,encoderParameters);
 				return;
 			}
-			bitmap.Save(fileName,imageCodecInfo,encoderParameters);
+			PictureFile.Save(bitmap,fileName,imageCodecInfo,encoderParameters);
 		}
 
 		///<summary>If using AtoZ folder, then patFolder must be fully qualified and valid.  
@@ -1379,7 +1373,7 @@ namespace OpenPmsDentalBusiness {
 			//Had to reassign image to new bitmap due to a possible C# bug. Would sometimes cause UE: "A generic error occurred in GDI+."
 			using(Bitmap bitmap=new Bitmap(image)) {
 				if(PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ) {
-					bitmap.Save(path);
+					PictureFile.Save(bitmap,path);
 				}
 				else if(CloudStorage.IsCloudStorage) {
 					using(MemoryStream stream=new MemoryStream()) {
@@ -1405,7 +1399,7 @@ namespace OpenPmsDentalBusiness {
 			//Had to reassign image to new bitmap due to a possible C# bug. Would sometimes cause UE: "A generic error occurred in GDI+."
 			using(Bitmap bitmap=new Bitmap(image)) {
 				if(PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ) {//if saving to AtoZ folder
-					bitmap.Save(path,codec,encoderParameters);
+					PictureFile.Save(bitmap,path,codec,encoderParameters);
 				}
 				else if(CloudStorage.IsCloudStorage) {
 					using(MemoryStream stream=new MemoryStream()) {
@@ -1463,7 +1457,7 @@ namespace OpenPmsDentalBusiness {
 			//Had to reassign image to new bitmap due to a possible C# bug. Would sometimes cause UE: "A generic error occurred in GDI+."
 			using(Bitmap bitmap=new Bitmap(image)) {
 				if(PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ) {
-					bitmap.Save(path,codec,encoderParameters);
+					PictureFile.Save(bitmap,path,codec,encoderParameters);
 				}
 				else if(CloudStorage.IsCloudStorage) {
 					using(MemoryStream stream=new MemoryStream()) {
@@ -1488,7 +1482,7 @@ namespace OpenPmsDentalBusiness {
 			//Had to reassign image to new bitmap due to a possible C# bug. Would sometimes cause UE: "A generic error occurred in GDI+."
 			using(Bitmap bitmap=new Bitmap(image)) {
 				if(PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ) {
-					bitmap.Save(path,codec,encoderParameters);
+					PictureFile.Save(bitmap,path,codec,encoderParameters);
 				}
 				else if(CloudStorage.IsCloudStorage) {
 					using(MemoryStream stream=new MemoryStream()) {

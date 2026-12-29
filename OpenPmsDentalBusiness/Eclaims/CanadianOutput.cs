@@ -771,7 +771,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				}
 				else {
 					try {
-						bitmap=new Bitmap(attachmentPath);
+						bitmap=PictureFile.Open(attachmentPath);
 					}
 					catch(Exception ex) {
 						throw new ODException($"{listAttachments[i].ActualFileName} is not a supported file type.",ex);
@@ -783,7 +783,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					EncoderParameters encoderParams=new EncoderParameters(2);
 					encoderParams.Param[0]=new EncoderParameter(System.Drawing.Imaging.Encoder.Quality,(long)100);
 					encoderParams.Param[1]=new EncoderParameter(System.Drawing.Imaging.Encoder.ColorDepth,(long)24);//RGB, no alpha.
-					bitmap.Save(tempFilePath,codec,encoderParams);
+					PictureFile.Save(bitmap,tempFilePath,codec,encoderParams);
 					bitmap.Dispose();
 					attachmentPath=tempFilePath;
 				}

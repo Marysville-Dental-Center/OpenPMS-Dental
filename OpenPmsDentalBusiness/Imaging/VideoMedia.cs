@@ -139,7 +139,7 @@ namespace OpenPmsDentalBusiness {
 				}
 				Directory.CreateDirectory(Path.GetDirectoryName(path));
 				using(Bitmap bitmapThumb=MakeThumbnail(bitmapFrame,durationMs)) {
-					bitmapThumb.Save(path,ImageFormat.Jpeg);
+					PictureFile.Save(bitmapThumb,path,ImageFormat.Jpeg);
 				}
 				return true;
 			}
@@ -156,7 +156,7 @@ namespace OpenPmsDentalBusiness {
 				if(path==null || !File.Exists(path)) {
 					return null;
 				}
-				using(Bitmap bitmapFile=(Bitmap)Image.FromFile(path)) {
+				using(Bitmap bitmapFile=PictureFile.Open(path)) {
 					return new Bitmap(bitmapFile);
 				}
 			}

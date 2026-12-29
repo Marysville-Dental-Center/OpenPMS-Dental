@@ -142,13 +142,12 @@ namespace OpenPmsDental {
 				else {
 					Bitmap bitmapFromFile;
 					try {
-						bitmapFromFile=new Bitmap(listFilePaths[i]);
+						bitmapFromFile=PictureFile.Open(listFilePaths[i]);
 					}
-					catch(ArgumentException) {
+					catch(Exception ex) when(PictureFile.IsNotOpened(ex)) {
 						MsgBox.Show(this,"One or more invalid file types were pasted. Valid file types include BMP, GIF, JPEG, PNG, and TIFF.");
 						return false;
 					}
-					//We need to release the file lock.
 					bitmapCopy=new Bitmap(bitmapFromFile);
 					bitmapFromFile?.Dispose();
 				}

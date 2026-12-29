@@ -1783,7 +1783,7 @@ namespace OpenPmsDental{
 				return;//user can take another single
 			}
 			//From here down is mount-----------------------------------------------------------------------------
-			Bitmap bitmap=(Bitmap)Bitmap.FromFile(e.FullPath);
+			Bitmap bitmap=PictureFile.Open(e.FullPath);
 			ControlImageDisplay controlImageDisplay=GetControlImageDisplaySelected();//will always succeed because we verified floater idxSelected in IsMountShowing()
 			if(document.MountItemNum==0 && IsMountItemSelected()){
 				//They shouldn't have selected an item, but we will try to find an unoccupied spot.

@@ -149,7 +149,7 @@ namespace OpenPmsDental{
 				return;
 			}
 			try {
-				_bitmapTemp.Save(saveFileDialog.FileName, ImageFormat.Jpeg);
+				PictureFile.Save(_bitmapTemp,saveFileDialog.FileName,ImageFormat.Jpeg);
 			}
 			catch{
 				MessageBox.Show(Lan.g(this,"File in use by another program.  Close and try again."));  

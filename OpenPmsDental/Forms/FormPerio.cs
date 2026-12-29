@@ -1397,7 +1397,7 @@ namespace OpenPmsDental{
 			doc.Description="Perio Exam";
 			Documents.Insert(doc,PatCur);
 			docCreated=true;
-			bitmapPerioPrintImage.Save(filePath,System.Drawing.Imaging.ImageFormat.Png);
+			PictureFile.Save(bitmapPerioPrintImage,filePath,System.Drawing.Imaging.ImageFormat.Png);
 			MessageBox.Show(Lan.g(this,"Image saved."));*/
 			/*} 
 			catch(Exception ex) {

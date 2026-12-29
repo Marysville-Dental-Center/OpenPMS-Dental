@@ -1960,7 +1960,7 @@ namespace OpenPmsDental {
 				return;//as for an image that is not there
 			}
 			if(PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ && File.Exists(filePathAndName)) {
-				Bitmap bitmap=(Bitmap)Image.FromFile(filePathAndName);
+				Bitmap bitmap=PictureFile.Open(filePathAndName);
 				if (sheetField.Width<=0) {
 					sheetField.Width=bitmap.Width;
 				}

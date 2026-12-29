@@ -137,7 +137,7 @@ namespace OpenPmsDental {
 			if(PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ && File.Exists(textFullPath.Text)){
 				GC.Collect();
 				try {
-					pictureBox.Image=Image.FromFile(textFullPath.Text);
+					pictureBox.Image=PictureFile.OpenAnyImage(textFullPath.Text);
 				}
 				catch {
 					pictureBox.Image=null;
@@ -288,7 +288,7 @@ namespace OpenPmsDental {
 						return;
 					}
 					try {//catch valid files that are not valid images.
-						pictureBox.Image=Image.FromFile(textFullPath.Text);
+						pictureBox.Image=PictureFile.OpenAnyImage(textFullPath.Text);
 					}
 					catch {
 						MsgBox.Show(this,"Not a valid image type.");

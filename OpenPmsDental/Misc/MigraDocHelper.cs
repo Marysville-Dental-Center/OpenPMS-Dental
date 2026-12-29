@@ -169,7 +169,7 @@ namespace OpenPmsDental {
 		public static void DrawBitmap(TextFrame frameContainer,System.Drawing.Bitmap bitmap,float xPos,float yPos) {
 			string imageFileName=PrefC.GetRandomTempFile(".tmp");
 			bitmap.SetResolution(100,100);//prevents framework from scaling it.
-			bitmap.Save(imageFileName);
+			PictureFile.Save(bitmap,imageFileName);
 			TextFrame frame=new TextFrame();
 			frame.AddImage(imageFileName);
 			frame.RelativeVertical=RelativeVertical.Page;

@@ -184,7 +184,7 @@ namespace OpenPmsDentalBusiness.Pearl {
 		///<summary>Returns a temporary path for the given bitmap, this file will need to be deleted later. Throws exceptions.</summary>
 		public string BitmapToImageTempCopy(Bitmap bitmap,string fileName) {
 			string tempPath=ODFileUtils.CombinePaths(PrefC.GetTempFolderPath(),fileName);
-			bitmap.Save(tempPath,ImageFormat.Jpeg);
+			PictureFile.Save(bitmap,tempPath,ImageFormat.Jpeg);
 			return tempPath;
 		}
 	}

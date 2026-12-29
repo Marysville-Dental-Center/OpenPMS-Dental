@@ -2881,7 +2881,7 @@ namespace OpenPmsDental{
 			}
 			else {
 				try{
-					bitmapBig.Save(newPath);
+					PictureFile.Save(bitmapBig,newPath);
 				}
 				catch(Exception ex) {
 					MessageBox.Show(ex.Message);

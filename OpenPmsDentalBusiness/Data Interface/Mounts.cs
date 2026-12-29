@@ -175,7 +175,7 @@ namespace OpenPmsDentalBusiness {
 			Bitmap bitmap=null;
 			if(PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ && File.Exists(fileNameFull)) {
 				try {
-					bitmap=(Bitmap)Bitmap.FromFile(fileNameFull);
+					bitmap=PictureFile.Open(fileNameFull);
 				}
 				catch {
 					try {
@@ -186,7 +186,7 @@ namespace OpenPmsDentalBusiness {
 						return Documents.NoAvailablePhoto();
 					}
 				}
-				//but that bitmap has a file lock that we need to release.
+				//a copy, which needs the file's bytes no longer
 				if(bitmap!=null) {
 					Bitmap bitmap2=new Bitmap(bitmap);
 					bitmap?.Dispose();

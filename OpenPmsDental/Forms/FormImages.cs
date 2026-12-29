@@ -460,8 +460,8 @@ namespace OpenPmsDental {
 					return;
 				}
 				try {
-					using Bitmap bitmapFromFile=new Bitmap(stringArrayFileNames[0]);
-					bitmapPaste=new Bitmap(bitmapFromFile);//releases the file lock
+					using Bitmap bitmapFromFile=PictureFile.Open(stringArrayFileNames[0]);
+					bitmapPaste=new Bitmap(bitmapFromFile);
 				}
 				catch {
 					MsgBox.Show(this,"An invalid file type was pasted.");

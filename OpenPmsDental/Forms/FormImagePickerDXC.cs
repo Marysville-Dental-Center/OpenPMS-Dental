@@ -257,8 +257,8 @@ namespace OpenPmsDental {
 				}
 				else {
 					try {
-						using Bitmap bitmapFile=new Bitmap(_pathFileFromDisk);
-						bitmap=new Bitmap(bitmapFile);//A copy, so the file is not left locked.
+						using Bitmap bitmapFile=PictureFile.Open(_pathFileFromDisk);
+						bitmap=new Bitmap(bitmapFile);
 					}
 					catch(Exception ex) {
 						ex.DoNothing();

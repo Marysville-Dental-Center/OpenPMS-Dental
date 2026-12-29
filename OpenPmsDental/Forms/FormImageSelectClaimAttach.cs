@@ -422,9 +422,9 @@ namespace OpenPmsDental{
 			}
 			try {
 				bitmapClipboard?.Dispose();
-				bitmapClipboard=new Bitmap(fileName);//Create a bitmap of the original file to avoid the transparency bug with the image class
+				bitmapClipboard=PictureFile.Open(fileName);//Create a bitmap of the original file to avoid the transparency bug with the image class
 			}
-			catch(ArgumentException) {//Catch the "Parameter is not valid" error
+			catch(Exception ex) when(PictureFile.IsNotOpened(ex)) {
 				MsgBox.Show(this,"Invalid file type when copying image from location. Valid file types include BMP, GIF, JPEG, PNG, and TIFF.");
 				return null;
 			}
@@ -990,11 +990,11 @@ namespace OpenPmsDental{
 				}
 				return;
 			}
-			//Only Image.FromFile's OutOfMemoryException or ExternalException means "not an image": the same exceptions from ImportDocument keep the
+			//Only what PictureFile.Open throws for it means "not an image": the same exceptions from ImportDocument keep the
 			//generic message below (S3a-2f).
 			bool isReadingImage=true;
 			try {
-				Bitmap bitmap=(Bitmap)Image.FromFile(selectedFilePath);
+				Bitmap bitmap=PictureFile.Open(selectedFilePath);
 				bitmap.Dispose();
 				isReadingImage=false;
 				ImportDocument(selectedFilePath);
@@ -1002,10 +1002,7 @@ namespace OpenPmsDental{
 			catch(FileNotFoundException ex) {
 				FriendlyException.Show(Lan.g(this,"The selected file at")+": "+selectedFilePath+" "+Lan.g(this,"could not be found"),ex);
 			}
-			catch(Exception ex) when(isReadingImage && (ex is OutOfMemoryException || ex is System.Runtime.InteropServices.ExternalException)) {
-				//GDI+ reports this as OutOfMemoryException on .NET Framework and as ExternalException on .NET 10.
-				//Image.FromFile() will throw an OOM exception when the image format is invalid or not supported.
-				//See MSDN if you have trust issues:  https://msdn.microsoft.com/en-us/library/stf701f5(v=vs.110).aspx
+			catch(Exception ex) when(isReadingImage && PictureFile.IsNotOpened(ex)) {
 				string extension=Path.GetExtension(selectedFilePath);
 				if(CanAttachTxt && extension.ToLower()==".txt") {
 				}

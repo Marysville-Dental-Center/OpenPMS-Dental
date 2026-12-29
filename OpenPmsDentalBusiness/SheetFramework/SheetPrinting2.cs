@@ -206,7 +206,7 @@ namespace OpenPmsDentalBusiness{
 				}
 				else if(File.Exists(filePathAndName)) {//Local AtoZ
 					try {
-						bitmap=new Bitmap(filePathAndName);
+						bitmap=PictureFile.Open(filePathAndName);
 					}
 					catch {
 						continue;//If the image is not an actual image file, leave the image field blank.

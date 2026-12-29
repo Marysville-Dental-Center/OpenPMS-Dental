@@ -134,12 +134,10 @@ namespace OpenPmsDental {
 				if(byteArray==null || byteArray.Length<2){
 					return null;
 				}
-				using(MemoryStream stream=new MemoryStream(byteArray)) {
-					return new Bitmap(stream);
-				}
+				return OpenPmsDentalBusiness.PictureFile.Open(byteArray);
 			}
 			else {//Not cloud
-				return new Bitmap(imagePath);
+				return OpenPmsDentalBusiness.PictureFile.Open(imagePath);
 			}
 		}
 

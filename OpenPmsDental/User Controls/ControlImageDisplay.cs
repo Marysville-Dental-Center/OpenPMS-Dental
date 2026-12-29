@@ -1578,7 +1578,7 @@ Here is the desired behavior:
 					else if(srcFileName==null && PatFolder!="") {
 						MessageBox.Show(StoredFiles.TextNotUsed);
 					}
-					else if(IsReadThroughApi ? ImageFiles.IsRead(document) : File.Exists(srcFileName)) {
+					else if(IsFileThere(document)) {
 						MessageBox.Show(Lan.g(this,"File found but cannot be opened, probably because it's too big:")+srcFileName);
 					}
 					else {
@@ -1606,6 +1606,14 @@ Here is the desired behavior:
 			CreateDocumentThumbnail();//The thumbnail created here will remain even after an import is cancelled
 		}
 
+		///<summary>Whether the file of a picture that was not shown was found.</summary>
+		private bool IsFileThere(Document document){
+			if(document==null){
+				return false;
+			}
+			return IsReadThroughApi ? ImageFiles.IsRead(document) : File.Exists(StoredFiles.TryGetPath(PatFolder,document));
+		}
+
 		///<summary>Names the pictures of the mount that could not be loaded, by position; dictReasons says why, where that is known.</summary>
 		private void ShowMissingInMount(List<int> listIdxsMissing,Dictionary<int,string> dictReasons){
 			if(listIdxsMissing.Count==0){
@@ -1616,6 +1624,9 @@ Here is the desired behavior:
 				errorMessage+=Lan.g(this,"Mount position ")+(listIdxsMissing[m]+1)+": "+_documentArrayShowing[listIdxsMissing[m]]?.FileName;
 				if(dictReasons.TryGetValue(listIdxsMissing[m],out string reason)) {
 					errorMessage+=" ("+reason+")";
+				}
+				else if(IsFileThere(_documentArrayShowing[listIdxsMissing[m]])) {
+					errorMessage+=" ("+Lan.g(this,"the file is there, but it cannot be opened")+")";
 				}
 				if(m!=listIdxsMissing.Count-1) {
 					errorMessage+="\r\n";
@@ -2553,7 +2564,7 @@ Here is the desired behavior:
 					}
 					//file is always copy of image instead of original file, even for dicom.  NodeTypeAndKey still allows true dicom copy/paste.
 					fileName=Path.GetTempPath()+ImageCopyRules.GetFileName(_documentArrayShowing[_idxSelectedInMount].FileName,isMountItem:true);
-					bitmapCopy.Save(fileName,System.Drawing.Imaging.ImageFormat.Png);
+					PictureFile.Save(bitmapCopy,fileName,System.Drawing.Imaging.ImageFormat.Png);
 				}
 				else{
 					//other files such as pdf will lack a bitmapCopy
@@ -2574,7 +2585,7 @@ Here is the desired behavior:
 				g.TranslateTransform(bitmapCopy.Width/2,bitmapCopy.Height/2);//Center of image
 				DrawMount(g,includeDrawings);
 				fileName=Path.GetTempPath()+PatientCur.LName+PatientCur.FName+".jpg";
-				bitmapCopy.Save(fileName);
+				PictureFile.Save(bitmapCopy,fileName);
 			}
 			else if(IsDocumentShowing()){
 				nodeTypeAndKey=new NodeTypeAndKey(EnumImageNodeType.Document,GetDocumentShowing(0).DocNum);
@@ -2937,7 +2948,7 @@ Here is the desired behavior:
 				DrawMount(g);
 				g.Dispose();
 				try {
-					bitmapExport.Save(saveFileDialog.FileName);
+					PictureFile.Save(bitmapExport,saveFileDialog.FileName);
 				}
 				catch(Exception ex) {
 					MessageBox.Show(Lan.g(this,"Unable to export file, May be in use")+": " + ex.Message);
@@ -5214,7 +5225,7 @@ Here is the desired behavior:
 					}
 				}
 				try {
-					bitmap.Save(fileNameFull);
+					PictureFile.Save(bitmap,fileNameFull);
 				}
 				catch(Exception ex) {
 					ex.DoNothing();
@@ -5283,7 +5294,7 @@ Here is the desired behavior:
 					}
 				}
 				try {
-					bitmap.Save(fileNameFull);
+					PictureFile.Save(bitmap,fileNameFull);
 				}
 				catch(Exception ex) {
 					ex.DoNothing();
@@ -5573,23 +5584,20 @@ Here is the desired behavior:
 		/// <summary>Draws one drawing on an XGraphics object. Used for PDFs. This logic is similar to DrawDrawing with the necessary changes needed to draw using XGraphics.</summary>
 		private void DrawDrawingPDF(float rotateText,ImageDraw imageDraw,XGraphics xg) {
 			if(imageDraw.DrawType==ImageDrawType.Text){
-				Graphics g=Graphics.FromImage(new Bitmap(100,100));//Only used for measuring
 				XGraphicsState graphicsState=xg.Save();
 				XPoint xpoint=imageDraw.GetTextPointPDF();
 				xg.TranslateTransform(xpoint.X,xpoint.Y);
 				using Font font=new Font(FontFamily.GenericSansSerif,imageDraw.GetFontSize());
 				string str=imageDraw.GetTextString();
-				XFont xfont=ImageHelper.GetXFont(str, font);
-				SizeF sizeF=g.MeasureString(str,font);
-				g.Dispose();
-				Rectangle rectangle=new Rectangle(new Point(0,0),new Size((int)GraphicsHelper.PixelsToPoints((float)sizeF.Width),(int)GraphicsHelper.PixelsToPoints((float)sizeF.Height)));
+				SizeF sizeF=ImageHelper.MeasureTextInPoints(str,font);
+				Rectangle rectangle=new Rectangle(new Point(0,0),new Size((int)sizeF.Width,(int)sizeF.Height));
 				xg.RotateTransform(rotateText);
 				if(imageDraw.ColorBack!=Color.Empty){
 					XBrush xbrushBack=new SolidBrush(imageDraw.ColorBack);
 					xg.DrawRectangle(xbrushBack,rectangle);
 				}
 				XBrush xbrush=new SolidBrush(imageDraw.ColorDraw);
-				xfont=ImageHelper.GetXFont(str,font);
+				XFont xfont=ImageHelper.GetXFont(str,font);
 				xg.DrawString(str,xfont,xbrush,rectangle,XStringFormats.Center);
 				xg.Restore(graphicsState);
 			}
@@ -6175,7 +6183,7 @@ Here is the desired behavior:
 			}
 			//Meanwhile the file can be deleted or replaced: someone may delete the picture before it is there.
 			using Stream streamFile=isDicom ? null : ImageStore.OpenImageStream(document,patFolder);
-			using Bitmap bitmapFile=isDicom ? null : streamFile==null ? ImageStore.OpenImage(document,patFolder) : ImageStore.OpenImage(streamFile);
+			using Bitmap bitmapFile=isDicom ? null : streamFile==null ? ImageStore.OpenImage(document,patFolder) : ImageStore.OpenImage(streamFile,document);
 			if(!isDicom && bitmapFile==null){
 				return pictureRead;
 			}

@@ -367,7 +367,7 @@ namespace OpenPmsDental{
 			}
 			importFilePath=openFileDialog.FileName;
 			try {
-				Image imageImported=Image.FromFile(importFilePath);
+				Image imageImported=PictureFile.OpenAnyImage(importFilePath);
 				if(imageImported.Size!=new Size(22,22)) {
 					MessageBox.Show(Lan.g(this,"Required image dimensions are 22x22.")
 						+"\r\n"+Lan.g(this,"Selected image dimensions are")+": "+imageImported.Size.Width+"x"+imageImported.Size.Height);

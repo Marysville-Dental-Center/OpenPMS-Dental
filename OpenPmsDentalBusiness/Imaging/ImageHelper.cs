@@ -515,7 +515,7 @@ namespace OpenPmsDentalBusiness {
 			}
 			Bitmap bitmapRaw=null;
 			if(PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ) {
-				bitmapRaw=OpenBitmap(fileNameFull);
+				bitmapRaw=PictureFile.Open(fileNameFull);
 			}
 			else {//Cloud
 				Byte[] byteArray=CloudStorage.GetThumbnail(patientFolder,shortFileName);
@@ -586,30 +586,6 @@ namespace OpenPmsDentalBusiness {
 			using Bitmap bitmapWindowed=ImageAdjust.WindowDicom(bitmapDicom,document.WindowingMin,document.WindowingMax,imageAdjustSettings);
 			ConvertCropIfNeeded(document,bitmapWindowed,doSaveCropConversion);
 			return ApplyDocumentSettingsToImage(document,bitmapWindowed,ImageSettingFlags.CROP | ImageSettingFlags.FLIP | ImageSettingFlags.ROTATE);
-		}
-
-		///<summary>The longest path that Windows' image library opens by itself. .NET stores and reads longer ones.</summary>
-		private const int LENGTH_PATH_MAX=259;
-
-		///<summary>new Bitmap(path), also for a path that is too long for Windows' image library: such a file was stored, listed and exported, but not shown. The file of a short path stays open with the
-		///bitmap, as ever; that of a long one is read into memory.</summary>
-		public static Bitmap OpenBitmap(string path) {
-			if(path==null || path.Length<=LENGTH_PATH_MAX) {
-				return new Bitmap(path);
-			}
-			return new Bitmap(new MemoryStream(File.ReadAllBytes(path)));//the bitmap needs the stream for as long as it lives
-		}
-
-		///<summary>bitmap.Save(path) for a bitmap that was drawn (it becomes a PNG, whatever its name says), also for a path that is too long for Windows' image library.</summary>
-		public static void SaveBitmap(Bitmap bitmap,string path) {
-			if(path==null || path.Length<=LENGTH_PATH_MAX) {
-				bitmap.Save(path);
-				return;
-			}
-			using(MemoryStream memoryStream=new MemoryStream()) {
-				bitmap.Save(memoryStream,ImageFormat.Png);
-				File.WriteAllBytes(path,memoryStream.ToArray());
-			}
 		}
 
 		///<summary>Returns true if the given filename contains a supported file image extension.</summary>
@@ -716,7 +692,7 @@ namespace OpenPmsDentalBusiness {
 			if(fullFilePath.IsNullOrEmpty()) {
 				return null;
 			}
-			Bitmap bitmapOriginal=OpenBitmap(fullFilePath);
+			Bitmap bitmapOriginal=PictureFile.Open(fullFilePath);
 			if(fullFilePath.ToLower().EndsWith(".tif") || fullFilePath.ToLower().EndsWith(".tiff")) {
 				//Trick PdfSharp when we get a TIFF image into thinking it is a different image type.
 				//Saving to BMP format will sometimes increase the file size dramatically.  E.g. an 11MB JPG turned into a 240MB BMP.
@@ -768,6 +744,15 @@ namespace OpenPmsDentalBusiness {
 				bitmapQualityCopy=null;
 			}
 			return bitmapOriginal;
+		}
+
+		///<summary>The size, in the points of a PDF, that GDI+ gives str in font. The same on every screen: a new bitmap has the screen's resolution, and PixelsToPoints counts 100 pixels to the inch.</summary>
+		public static SizeF MeasureTextInPoints(string str,Font font) {
+			using Bitmap bitmap=new Bitmap(1,1);
+			bitmap.SetResolution(100,100);
+			using Graphics g=Graphics.FromImage(bitmap);
+			SizeF sizeF=g.MeasureString(str,font);
+			return new SizeF(GraphicsHelper.PixelsToPoints(sizeF.Width),GraphicsHelper.PixelsToPoints(sizeF.Height));
 		}
 
 		/// <summary>Returns an XFont with appropriate settings. Handles if str is unicode instead of ASCII.</summary>

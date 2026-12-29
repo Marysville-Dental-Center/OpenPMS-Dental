@@ -240,7 +240,7 @@ namespace OpenPmsDental {
 			importFilePath=openFileDialog.FileName;
 			Image imageImported;
 			try {
-				imageImported=Image.FromFile(importFilePath);
+				imageImported=PictureFile.OpenAnyImage(importFilePath);
 			}
 			catch {
 				MsgBox.Show(this,"Error loading file.");

@@ -266,7 +266,7 @@ namespace OpenPmsDental{
 					if(!File.Exists(fileName)) {
 						return null;
 					}
-					image=Image.FromFile(fileName);
+					image=PictureFile.OpenAnyImage(fileName);
 					extension=Path.GetExtension(fileName);
 				}
 				else if(CloudStorage.IsCloudStorage) {
