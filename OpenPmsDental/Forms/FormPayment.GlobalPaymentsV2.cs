@@ -97,8 +97,9 @@ namespace OpenPmsDental {
 			using FormGlobalPaymentsV2 formGlobalPaymentsV2=new FormGlobalPaymentsV2(_patient,_payment.ClinicNum,amount,creditCardV2,canUseNewCard,
 				transactionIdVoid,(decimal)_paymentOld.PayAmt) { PayNumFrom=_payment.PayNum };
 			if(LedgerCalls.IsOn()) {//MA-ROUTE-LEDGER
-				formGlobalPaymentsV2.FuncStartCard=(kind,amountRun,terminalID,creditCardRun) => StartCard(kind,CreditCardSource.MeetInTheCloudTerminal,amountRun,terminalID,creditCardRun)
-					? _cardRun.Reference : null;
+				formGlobalPaymentsV2.FuncStartCard=(kind,amountRun,terminalID,creditCardRun) => StartCard(kind,CreditCardSource.MeetInTheCloudTerminal,amountRun,terminalID,creditCardRun,
+					numberForServer:kind==CardKinds.Void ? transactionIdVoid : terminalID=="" ? "" : null) ? _cardRun.Reference : null;
+				formGlobalPaymentsV2.FuncRunByServer=() => RunCardByServer(formGlobalPaymentsV2);
 				formGlobalPaymentsV2.ActionEndCard=EndCard;
 			}
 			if(formGlobalPaymentsV2.ShowDialog()!=DialogResult.OK || formGlobalPaymentsV2.ResultOut==null || !formGlobalPaymentsV2.ResultOut.IsApproved) {
@@ -123,7 +124,7 @@ namespace OpenPmsDental {
 
 		///<summary>isLogged: its window has written the Audit Trail's line.</summary>
 		private void TakeGlobalPaymentsV2Result(GlobalPaymentsV2Result result,string receipt,bool doSaveCard,GlobalPaymentsV2Config config,bool isLogged) {
-			string note=GlobalPaymentsV2.BuildPayNote(result);
+			string note=result.IsByServer ? result.NoteOfServer : GlobalPaymentsV2.BuildPayNote(result);
 			TakeApproval(CreditCardSource.MeetInTheCloudTerminal,result.TransType==GpV2TransType.Void ? CardApproval.KindVoid : result.TransType==GpV2TransType.Refund ? CardApproval.KindRefund
 				: CardApproval.KindSale,(double)result.Amount,result.TransactionId,note,receipt??"",isWritten:isLogged);
 			if(result.TransType==GpV2TransType.Void) {
@@ -235,11 +236,17 @@ namespace OpenPmsDental {
 			if(transactionId=="") {
 				return false;
 			}
-			if(!StartCard(CardKinds.Void,CreditCardSource.MeetInTheCloudTerminal,(decimal)_payment.PayAmt)) {
+			if(!StartCard(CardKinds.Void,CreditCardSource.MeetInTheCloudTerminal,(decimal)_payment.PayAmt,numberForServer:transactionId)) {
 				return true;
 			}
 			AddNumberOriginal(transactionId);
 			GlobalPaymentsV2Config config=GlobalPaymentsV2.GetConfig(_payment.ClinicNum);
+			if(TryVoidByServer(CreditCardSource.MeetInTheCloudTerminal,out string receiptOfServer)) {
+				if(config.PrintReceipt && receiptOfServer!="") {
+					PrintReceipt(receiptOfServer,PrintedKind.GlobalPaymentsV2Receipt);
+				}
+				return true;
+			}
 			GlobalPaymentsV2Result result=null;
 			UI.ProgressWin progressWin=new UI.ProgressWin();
 			progressWin.StartingMessage=Lan.g(this,"Voiding the Global Payments V2 transaction...");

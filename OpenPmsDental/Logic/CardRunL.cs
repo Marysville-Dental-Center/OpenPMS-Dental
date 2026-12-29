@@ -14,7 +14,7 @@ using OpenPmsDentalBusiness.VendorDirect;
 using OpenPmsDentalBusiness.WebTypes.Shared.XWeb;
 
 namespace OpenPmsDental {
-	public static class CardRunL {
+	public static partial class CardRunL {
 		private const string LAN="CardRunL";
 		///<summary>Tests only: the user's answer to a message, in place of the message.</summary>
 		public static Func<string,MessageBoxButtons,DialogResult>? FuncShowOverride;
@@ -31,7 +31,8 @@ namespace OpenPmsDental {
 			try {
 				Cursor.Current=Cursors.WaitCursor;
 				SendKept(owner);
-				return CardTransactionCalls.Start(cardStart,Ask);
+				CardRun cardRun=CardTransactionCalls.Start(cardStart,Ask);
+				return IsRunAllowed(owner,cardRun) ? cardRun : null;
 			}
 			catch(ApiException ex) {
 				if(ex is ApiConfirmDeclinedException) {
@@ -153,6 +154,9 @@ namespace OpenPmsDental {
 		///<summary>Records the card company's answer. False when the API does not have it yet: for an approval the user was asked to try again and stopped; the window keeps cardRun and tries again
 		///(RecordAgain), and this computer keeps the answer in any case.</summary>
 		public static bool Record(IWin32Window? owner,CardRun cardRun,CardOutcome cardOutcome) {
+			if(cardRun.IsByServer) {//recorded there; what became of it was shown (RunByServer)
+				return cardRun.Recorded==null || TellRecorded(owner,cardRun);
+			}
 			ApiException? exception;
 			bool isRecorded;
 			using(new WaitCursor()) {
@@ -242,6 +246,9 @@ namespace OpenPmsDental {
 
 		///<summary>When a window closes, or at the end of a run, a transaction that was sent and has no result yet: nobody knows it.</summary>
 		public static void RecordUnknown(IWin32Window? owner,CardRun cardRun,bool isShown) {
+			if(cardRun.IsByServer) {
+				return;
+			}
 			Record(owner,cardRun,new CardOutcome(CardOutcome.Unknown));
 			if(isShown) {
 				Show(owner,Lan.g(LAN,"Nobody knows whether this card transaction went through. Check with the card company before you run the card again. An alert says so.")+"\r\n\r\n"
@@ -256,6 +263,13 @@ namespace OpenPmsDental {
 			CardRun? cardRun=Start(owner,cardStart);
 			if(cardRun==null) {
 				return null;
+			}
+			if(cardRun.IsByServer) {//X-Web's row, the card and the payment are the server's
+				if(RunByServer(owner,cardRun).Result!=CardServerResult.Approved) {
+					return null;
+				}
+				Record(owner,cardRun,cardRun.Outcome!);
+				return new XWebResponse { PatNum=cardStart.PatNum,PaymentNum=cardRun.Recorded!.PayNum??0,TransactionID=cardRun.Recorded.TransactionID??"",Amount=(double)(cardRun.Recorded.AmountApproved??0) };
 			}
 			XWebResponse xWebResponse;
 			try {

@@ -50,7 +50,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 
 		///<summary>Whether a refusal of the operation says why in the problem's detail, in the program's words, which are then shown to the user.</summary>
 		public static bool IsDetailForUser(string operationId) {
-			return _hashSetOperationIds.Contains(operationId);
+			return _hashSetOperationIds.Contains(operationId) || operationId==ApiOperations.RunCardTransaction.OperationId;
 		}
 	}
 }

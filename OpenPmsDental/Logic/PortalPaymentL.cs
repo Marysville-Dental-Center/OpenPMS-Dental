@@ -166,7 +166,8 @@ namespace OpenPmsDental {
 			if(xWebResponse==null) {
 				return false;
 			}
-			CardStart cardStart=new CardStart(CardKinds.Void,CreditCardSource.XWeb,xWebResponse.ClinicNum,(decimal)Math.Abs(xWebResponse.Amount)) { PatNum=patNum,OriginalPayNum=payNum };
+			CardStart cardStart=new CardStart(CardKinds.Void,CreditCardSource.XWeb,xWebResponse.ClinicNum,(decimal)Math.Abs(xWebResponse.Amount)) { PatNum=patNum,OriginalPayNum=payNum,
+				CanRun=true,NumberForServer=xWebResponse.TransactionID??"",PayNote=payNote };
 			cardStart.ListNumbersOriginal.Add(xWebResponse.TransactionID);
 			return CardVoidL.TrySetOriginal(owner,cardStart,payNum,xWebResponse.TransactionID)
 				&& CardRunL.RunXWeb(owner,cardStart,() => XWebs.VoidPayment(patNum,payNote,xWebResponseNum),
@@ -202,7 +203,7 @@ namespace OpenPmsDental {
 				formXWeb.LockCardInfo=true;
 				formXWeb.PayNumOriginal=payment?.PayNum??0;
 				formXWeb.FuncMakeCardStart=x => new CardStart(CardKinds.Refund,CreditCardSource.XWeb,payment?.ClinicNum??0,x) { PatNum=patNum,OriginalPayNum=payment?.PayNum??0,
-					CreditCardNum=listCreditCards[0].CreditCardNum };
+					CreditCardNum=listCreditCards[0].CreditCardNum,CanRun=true };
 				if(LedgerCalls.IsOn()) {//MA-ROUTE-LEDGER: recorded with X-Web's answer
 					if(CardApprovalL.AskOpenGivenBack(owner,patNum) && formXWeb.ShowDialog()==DialogResult.OK) {
 						return true;

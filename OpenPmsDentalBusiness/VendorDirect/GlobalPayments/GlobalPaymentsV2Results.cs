@@ -68,6 +68,9 @@ namespace OpenPmsDentalBusiness.VendorDirect.GlobalPayments {
 		public string TerminalId="";
 		///<summary>True when the sandbox was used: nothing was really charged.</summary>
 		public bool IsSandbox;
+		///<summary>READS-PAYMENTS P7: the OpenPMS API asked Global Payments, and has written the note and the receipt.</summary>
+		public bool IsByServer;
+		public string NoteOfServer="";
 
 		public bool IsApproved {
 			get {

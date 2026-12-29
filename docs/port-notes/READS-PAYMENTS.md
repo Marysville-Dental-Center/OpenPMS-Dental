@@ -110,9 +110,13 @@ Switched off, with [LedgerListsTests.Payment](../../tests/OpenPmsApiTests/Ledger
 - **Still read from the database:** the cards' rows with their tokens and the online payment's row when it is voided or returned; whether a payment must be allocated, and what was given back of it; the check before a card is charged.
 - **Missing in the specification:** who of `Patients` is in the super family (`AccountPerson` says only who is in the family).
 
-### P7, not built: voids and refunds that the server sends
+### P7: voids and refunds that the server sends
 
 The specification has it since its commit `3f60cff3` ([card transactions](https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API/blob/main/docs/reference/card-transactions.md)). The program's client has it (specification `8b5721a`): voids and returns of the three, and PaySimple's saved cards. What "Published later" below names comes with the client's next version. No window gets a new box and the messages of today stay.
+It is built for what the client has. Until an API lists the features, the program does what it did.
+
+- **Where it is.** `CardServerCalls` runs a transaction and waits for it, `CardRunL.Server.cs` is the one place that goes by `RunBy`, and `CardStart.CanRun` is set by a window that can handle it: `FormPaySimple.CanServerRun`, the
+  void and the return on a saved card at Global Payments V2, X-Web's void and return. A new card, a card typed for one time and a terminal are this computer's.
 
 - **Who sends.** The program sends `CanRun` only where `/cardtransactions` lists the feature `CardCallsByServer`, and goes by `RunBy` of the answer alone: left out or `Workstation`, it sends as today; `Server`, it asks for no token, calls
   `runCardTransaction` and sends nothing itself; any other word, nobody sends, and staff read that the program has to be updated. One rule, in `CardRunL`, for all windows. For a transaction of the server's the program keeps no "not sent" of
@@ -139,7 +143,7 @@ The specification has it since its commit `3f60cff3` ([card transactions](https:
   (`by_workstation`, X-Charge's own cards).
 - **Not changed:** the terminal window of PayConnect gives a card its source before it looks at another token of the card, so a card with a token of X-Charge too is listed as PayConnect's. Which source it should have decides who runs
   its recurring charges; that is a choice, not part of this.
-- **Tests:** the table of `RunBy`; each state and code in each window; a window that is closed while it runs, and one that stops after four minutes; no call to a processor and no token asked for in any test of the server's way.
+- **Tests** (`LedgerCardServerTests`, `CardServerTests`): the table of `RunBy`; each state and code in each window; a window that is closed while it runs, and one that stops after four minutes; no call to a processor and no token asked for in any test of the server's way.
 
 ## Published since
 

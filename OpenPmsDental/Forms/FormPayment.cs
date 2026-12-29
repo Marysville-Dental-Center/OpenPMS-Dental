@@ -2505,7 +2505,8 @@ namespace OpenPmsDental {
 				//If clinics are disabled, _paymentCur.ClinicNum will be 0 and the Username and Key will be the 'Headquarters' or practice credentials
 				string paymentType=ProgramProperties.GetValOrDefault(program.ProgramNum,PaySimple.PropertyDescs.PaySimplePayTypeCC,_payment.ClinicNum);
 				//The user name and a readable key (the key is stored encrypted).
-				if(!PaySimple.HasCredentials(_payment.ClinicNum)
+				//Where the server may ask PaySimple, FormPaySimple looks at them, and only when it has to ask itself.
+				if((!PaySimple.HasCredentials(_payment.ClinicNum) && !CardServerCalls.IsOffered())
 					|| !GetDefsPaymentTypeShown().Any(x => x.DefNum.ToString()==paymentType)) {
 					isSetupRequired=true;
 				}
@@ -3700,7 +3701,10 @@ namespace OpenPmsDental {
 		private void VoidPaySimpleTransaction(string refNum,string originalReceipt) {
 			PaySimple.ApiResponse apiResponse=null;
 			string receiptStr="";
-			if(!StartCard(CardKinds.Void,_payment.PaymentSource,(decimal)_payment.PayAmt)) {
+			if(!StartCard(CardKinds.Void,_payment.PaymentSource,(decimal)_payment.PayAmt,numberForServer:refNum)) {
+				return;
+			}
+			if(TryVoidByServer(CreditCardSource.PaySimple,out _)) {
 				return;
 			}
 			AddNumberOriginal(refNum);
@@ -4261,8 +4265,10 @@ namespace OpenPmsDental {
 			formPaySimple.FuncIsTransactionAllowed=(isVoid,isAch) => IsTransactionAllowed(isVoid,isAch ? CreditCardSource.PaySimpleACH : CreditCardSource.PaySimple);
 			formPaySimple.FuncAskSameAmount=AskSameAmount;
 			if(LedgerCalls.IsOn()) {//MA-ROUTE-LEDGER
-				formPaySimple.FuncStartCard=(kind,amountRun,isAch) => StartCard(kind,isAch ? CreditCardSource.PaySimpleACH : CreditCardSource.PaySimple,amountRun,"",creditCard,formPaySimple.NumberOriginal);
+				formPaySimple.FuncStartCard=(kind,amountRun,isAch) => StartCard(kind,isAch ? CreditCardSource.PaySimpleACH : CreditCardSource.PaySimple,amountRun,"",creditCard,formPaySimple.NumberOriginal,
+					numberForServer:formPaySimple.CanServerRun ? kind==CardKinds.Sale ? "" : formPaySimple.NumberOriginal : null);
 				formPaySimple.FuncGetReference=GetReferenceOfRun;
+				formPaySimple.FuncRunByServer=() => RunCardByServer(formPaySimple);
 			}
 			formPaySimple.ShowDialog();
 			_creditCardToSave=formPaySimple.CreditCardToSave;
@@ -4295,7 +4301,7 @@ namespace OpenPmsDental {
 				SetComboDepositAccounts();
 			}
 			if(formPaySimple.ChargeDoubtOut!=null) {//Sent, and nobody knows what became of it: not a decline.
-				return TakeCardChargeDoubt(formPaySimple.ChargeDoubtOut);
+				return TakeCardChargeDoubt(formPaySimple.ChargeDoubtOut,isShown:formPaySimple.IsDoubtShown);
 			}
 			if(prepaidAmt!=0) {
 				if(formPaySimple.ApiResponseOut!=null) { //The transaction succeeded.

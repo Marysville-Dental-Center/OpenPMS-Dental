@@ -54,6 +54,23 @@ namespace OpenPmsDental {
 		public CreditCard CreditCardToSave;
 		///<summary>MA-ROUTE-LEDGER: the number of the charge that a void or refund was asked for, as staff typed it.</summary>
 		public string NumberOriginal => textRefNumber.Text;
+		///<summary>With FuncStartCard, called after it: what came of it when the server asked PaySimple, null when this window asks. What staff have to know of it has been shown.</summary>
+		public Func<CardServerEnd> FuncRunByServer;
+		///<summary>What is about to be started needs nothing that was typed here but the payment's number: a void, a return, or a sale on a card or account that PaySimple holds. The server can ask then.</summary>
+		public bool CanServerRun {
+			get {
+				bool isCredit=tabControl.SelectedTab==tabCredit;
+				if(_isAddingCard || (isCredit && _transType==PaySimple.TransType.AUTH)) {
+					return false;
+				}
+				if(isCredit && IsGivingBack) {
+					return true;
+				}
+				return !(isCredit ? checkOneTimePayment : checkOneTimePaymentACH).Checked && !string.IsNullOrWhiteSpace(_creditCard?.PaySimpleToken) && _creditCard.IsPaySimpleACH()!=isCredit;
+			}
+		}
+		///<summary>The server sent it and nobody knows yet, or at all, what came of it: staff were told.</summary>
+		public bool IsDoubtShown;
 		private bool _isStarted;
 
 		///<summary>Once for each window: a second request, for a customer that PaySimple no longer has, is the same transaction.</summary>
@@ -63,6 +80,42 @@ namespace OpenPmsDental {
 			}
 			_isStarted=FuncStartCard(kind,PIn.Decimal(isAch ? textAmountACH.Text : textAmount.Text),isAch);
 			return _isStarted;
+		}
+
+		///<summary>After StartCard. True: the server asked PaySimple, and apiResponse is its approval, null for none. False: this window has to ask.</summary>
+		private bool TryRunByServer(PaySimple.TransType transType,out PaySimple.ApiResponse apiResponse) {
+			apiResponse=null;
+			CardServerEnd cardServerEnd=FuncRunByServer?.Invoke();
+			if(cardServerEnd==null) {
+				return false;
+			}
+			CardTransaction cardTransaction=cardServerEnd.CardTransactionCur;
+			_wasSent=cardServerEnd.Result!=CardServerResult.NotDone || cardTransaction?.State==CardOutcome.Declined;
+			if(cardServerEnd.Result==CardServerResult.Approved) {
+				bool isAch=cardTransaction.Source==nameof(CreditCardSource.PaySimpleACH);
+				apiResponse=new PaySimple.ApiResponse { TransType=transType,IsByServer=true,NoteOfServer=cardTransaction.NoteText??"",TransactionReceipt=cardTransaction.ReceiptText??"",
+					RefNumber=cardTransaction.TransactionID??"",Amount=cardTransaction.AmountApproved??cardTransaction.Amount??0,PaySimpleToken=_creditCard?.PaySimpleToken??"",
+					CCSource=isAch ? CreditCardSource.PaySimpleACH : CreditCardSource.PaySimple };
+			}
+			else if(cardServerEnd.Result==CardServerResult.Unknown) {
+				IsDoubtShown=true;
+				ChargeDoubtOut=MakeDoubt("order number "+(FuncGetReference?.Invoke()??""),cardServerEnd.Text);
+			}
+			return true;
+		}
+
+		private void PrintReceiptOfServer(PaySimple.ApiResponse apiResponse) {
+			CardApprovalL.TryAfterApproval(Lan.g("CardApprovalL","The card company approved the transaction. Its receipt could not be made or printed."),() => PrintReceipt(apiResponse.TransactionReceipt));
+		}
+
+		///<summary>With the server's way the settings of the payment's clinic are looked at only here, when this window has to ask PaySimple itself.</summary>
+		private bool IsSetupForOwnRun() {
+			return !CardServerCalls.IsOffered() || PaySimple.HasCredentials(_clinicNum) || TellNoCredentials();
+		}
+
+		private bool TellNoCredentials() {
+			MsgBox.Show(this,"The PaySimple username and/or key has not been set.");
+			return false;
 		}
 
 		private Patient _patient;
@@ -388,7 +441,7 @@ namespace OpenPmsDental {
 					}
 				});
 			}
-			if(checkOneTimePayment.Checked || _transType.In(PaySimple.TransType.RETURN,PaySimple.TransType.VOID)) {//not storing the card token
+			if(apiResponseRetVal.IsByServer || checkOneTimePayment.Checked || _transType.In(PaySimple.TransType.RETURN,PaySimple.TransType.VOID)) {//not storing the card token
 				return apiResponseRetVal;//a void or refund answers with the card of the payment it undoes, which is not always the card selected here
 			}
 			CardApprovalL.TryAfterApproval(Lan.g("CardApprovalL","The card company approved the transaction. The card or account could not be saved."),() =>
@@ -412,6 +465,15 @@ namespace OpenPmsDental {
 				return null;
 			}
 			if(!StartCard(_isAddingCard ? CardKinds.SaveCard : CardKinds.Sale,isAch:true)) {
+				return null;
+			}
+			if(TryRunByServer(PaySimple.TransType.SALE,out apiResponseRetVal)) {
+				if(apiResponseRetVal!=null && checkPrintReceiptACH.Checked) {
+					PrintReceiptOfServer(apiResponseRetVal);
+				}
+				return apiResponseRetVal;
+			}
+			if(!IsSetupForOwnRun()) {
 				return null;
 			}
 			_wasSent=true;
@@ -634,24 +696,25 @@ namespace OpenPmsDental {
 
 		private bool IsPaySimpleSetup() {
 			//verify the selected clinic has a username and a readable API key entered
-			if(!PaySimple.HasCredentials(_clinicNum)) {
-				MsgBox.Show(this,"The PaySimple username and/or key has not been set.");
-				return false;
+			if(CanServerRun && CardServerCalls.IsOffered()) {
+				return true;//it finds the account by the payment or the card
 			}
-			return true;
+			return PaySimple.HasCredentials(_clinicNum) || TellNoCredentials();
 		}
 
 		///<summary>A charge timed out and PaySimple didn't show it when asked by its order ID. It may still have gone through, so the user must check
 		///PaySimple's web portal before charging again. The message is copyable so the order ID can be searched for.</summary>
 		private void ShowResultUnknown(PaySimpleResultUnknownException ex) {
 			if(!_isAddingCard) {//The payment window tells the user, keeps the amount and writes the Audit Trail.
-				bool isAch=tabControl.SelectedTab!=tabCredit;
-				ChargeDoubtOut=new CardChargeDoubt("PaySimple",TransactionName,PIn.Decimal(isAch ? textAmountACH.Text : textAmount.Text),"",
-					string.IsNullOrEmpty(ex.OrderId) ? (textRefNumber.Text=="" ? "" : "reference number "+textRefNumber.Text) : "order number "+ex.OrderId,ex.Message);
+				ChargeDoubtOut=MakeDoubt(string.IsNullOrEmpty(ex.OrderId) ? (textRefNumber.Text=="" ? "" : "reference number "+textRefNumber.Text) : "order number "+ex.OrderId,ex.Message);
 				return;
 			}
 			using MsgBoxCopyPaste msgBoxCopyPaste=new MsgBoxCopyPaste(ex.Message);
 			msgBoxCopyPaste.ShowDialog();
+		}
+
+		private CardChargeDoubt MakeDoubt(string reference,string message) {
+			return new CardChargeDoubt("PaySimple",TransactionName,PIn.Decimal(tabControl.SelectedTab!=tabCredit ? textAmountACH.Text : textAmount.Text),"",reference,message);
 		}
 
 		///<summary>The question before a void or a return. PaySimple takes no amount for either: it says so, unless the payment is known here and has the amount that was entered.</summary>
@@ -673,6 +736,12 @@ namespace OpenPmsDental {
 				switch(_transType) {
 					case PaySimple.TransType.SALE:
 						if(!StartCard(CardKinds.Sale,isAch:false)) {
+							return null;
+						}
+						if(TryRunByServer(_transType,out apiResponseRetVal)) {
+							return apiResponseRetVal;
+						}
+						if(!IsSetupForOwnRun()) {
 							return null;
 						}
 						_wasSent=true;
@@ -709,6 +778,12 @@ namespace OpenPmsDental {
 						if(!StartCard(CardKinds.Refund,isAch:false)) {
 							return null;
 						}
+						if(TryRunByServer(_transType,out apiResponseRetVal)) {
+							return apiResponseRetVal;
+						}
+						if(!IsSetupForOwnRun()) {
+							return null;
+						}
 						_wasSent=true;
 						apiResponseRetVal=PaySimple.ReversePayment(textRefNumber.Text,_clinicNum);
 						break;
@@ -720,6 +795,12 @@ namespace OpenPmsDental {
 							throw new ODException(Lan.g(this,"Payment void was cancelled by user."));
 						}
 						if(!StartCard(CardKinds.Void,isAch:false)) {
+							return null;
+						}
+						if(TryRunByServer(_transType,out apiResponseRetVal)) {
+							return apiResponseRetVal;
+						}
+						if(!IsSetupForOwnRun()) {
 							return null;
 						}
 						_wasSent=true;

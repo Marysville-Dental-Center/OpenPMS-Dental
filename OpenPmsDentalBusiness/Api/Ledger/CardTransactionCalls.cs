@@ -46,6 +46,12 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		public long OriginalPayNum { get; set; }
 		///<summary>A void of a charge that is not here: the card company's number of it, as staff typed it; "" when they typed none.</summary>
 		public string OriginalTransactionID { get; set; }="";
+		///<summary>The window can leave it to the server to ask the card company (CardServerCalls). Said to the API only where it does that.</summary>
+		public bool CanRun { get; set; }
+		///<summary>With CanRun: the card company's number of what a void or refund undoes, which the server compares with its own; "" for none.</summary>
+		public string NumberForServer { get; set; }="";
+		///<summary>With CanRun: what staff typed for the note of a void or refund that has no Payment here.</summary>
+		public string PayNote { get; set; }="";
 		///<summary>A refund of work not performed: the adjustments that take it off, written with the approval. Their notes come again with the result (CardOutcome.AdjustmentNotes).</summary>
 		public List<Adjustment> ListAdjustments { get; set; }=new List<Adjustment>();
 		///<summary>The questions about those adjustments that were answered with Yes.</summary>
@@ -109,6 +115,10 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		public string Reference { get; }
 		///<summary>The card company's number of what a void or refund undoes, "" when it is not known.</summary>
 		public string OriginalTransactionID { get; }
+		///<summary>As the start answered it: whose account is asked, and whether it is a test.</summary>
+		public CardTransaction? Started { get; internal set; }
+		///<summary>The server asks the card company, and the program must not.</summary>
+		public bool IsByServer => Started?.RunBy==CardServerCalls.RunByServer;
 		///<summary>What came of it, once that is recorded, or is kept to be.</summary>
 		public CardOutcome? Outcome { get; internal set; }
 		///<summary>As the API has it since the answer was recorded; null while it was not.</summary>
@@ -138,6 +148,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		///<summary>Asks whether the card may be run, and says that it is now being sent. Throws ApiException, ApiConfirmDeclinedException for a No: the card company was not asked then, and must not be.
 		///</summary>
 		public static CardRun Start(CardStart cardStart,Func<ApiQuestion,string?>? funcAsk) {
+			bool canRun=cardStart.CanRun && CardServerCalls.IsOffered();
 			JsonObject body=new JsonObject { ["Kind"]=cardStart.Kind,["Source"]=cardStart.Source.ToString(),["ClinicNum"]=LedgerCalls.ToClinic(cardStart.ClinicNum),
 				["PatNum"]=PaymentSaves.ToKey(cardStart.PatNum),["ComputerName"]=ODEnvironment.MachineName };
 			if(cardStart.Amount!=null) {
@@ -161,6 +172,15 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			else if(cardStart.OriginalTransactionID!="") {
 				body["OriginalTransactionID"]=cardStart.OriginalTransactionID;
 			}
+			if(canRun) {
+				body["CanRun"]=true;
+				if(cardStart.NumberForServer!="") {
+					body["OriginalTransactionID"]=cardStart.NumberForServer;
+				}
+				if(cardStart.PayNote!="") {
+					body["PayNote"]=cardStart.PayNote;
+				}
+			}
 			if(cardStart.ListAdjustments.Count>0) {
 				body["Adjustments"]=new JsonArray(cardStart.ListAdjustments.Select(x => (JsonNode?)AdjustmentSaves.ToCreate(x)).ToArray());
 			}
@@ -175,7 +195,10 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			}
 			CardTransactionStarted cardTransactionStarted=LedgerCalls.Save<CardTransactionStarted>(cardStart,ApiOperations.StartCardTransaction,body,funcAsk,isCreating:true,what:What).Value!;
 			CardRun cardRun=new CardRun(cardStart,cardTransactionStarted.CardTransaction.CardTransactionNum,cardTransactionStarted.CardTransaction.Reference,
-				cardTransactionStarted.OriginalTransactionID??"");
+				cardTransactionStarted.OriginalTransactionID??"") { Started=cardTransactionStarted.CardTransaction };
+			if(!string.IsNullOrEmpty(cardRun.Started.RunBy) && cardRun.Started.RunBy!=CardServerCalls.RunByWorkstation) {
+				return cardRun;//the server's, which ends it by itself; or a word of a newer API: then nobody here sends it (CardRunL.Start)
+			}
 			bool isSent=false;
 			try {
 				//Another of the same amount may have been sent since the start (409 card_transaction_open): then the card is not run either.
@@ -216,6 +239,10 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		///start. False when the API does not have it yet; exception is then why. cardRun.Outcome is set in every case. The note and the receipt lose their card data before the first try: every later
 		///one sends the same values.</summary>
 		public static bool TryRecord(CardRun cardRun,CardOutcome cardOutcome,out ApiException? exception) {
+			if(cardRun.IsByServer) {//which has its answer from the card company
+				exception=null;
+				return true;
+			}
 			cardOutcome.TransactionID=GetOwnNumber(cardRun,cardOutcome.TransactionID);
 			string?[] arrayNumbers=cardRun.Start.ListNumbersOriginal.Append(cardRun.OriginalTransactionID).Append(cardRun.Reference).Append(cardOutcome.TransactionID).ToArray();
 			cardOutcome.PayNote=WithoutCardData(cardOutcome.PayNote,cardOutcome.ProcessorNote+"\n"+cardRun.Start.Payment?.PaymentOld?.PayNote,arrayNumbers);
@@ -224,6 +251,13 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			cardRun.Outcome=cardOutcome;
 			CardResultsKept.Keep(cardRun,cardOutcome);
 			return TryRecordAgain(cardRun,out exception);
+		}
+
+		///<summary>An approval that the server has from the card company, for the window: as after TryRecord.</summary>
+		public static void TakeRunByServer(CardRun cardRun,CardTransaction cardTransaction) {
+			cardRun.Recorded=cardTransaction;
+			cardRun.Outcome=new CardOutcome(CardOutcome.Approved) { TransactionID=GetOwnNumber(cardRun,cardTransaction.TransactionID??""),Amount=cardTransaction.AmountApproved??cardTransaction.Amount,
+				MerchantFee=cardTransaction.MerchantFee??0,PayNote=cardTransaction.NoteText??"",ProcessorNote=cardTransaction.NoteText??"",Receipt=cardTransaction.ReceiptText??"" };
 		}
 
 		///<summary>CardNote.WithoutCardData; "" for a text that can't be read to its end: the result itself is recorded in every case.</summary>

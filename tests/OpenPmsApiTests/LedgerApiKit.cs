@@ -297,6 +297,18 @@ namespace OpenPmsApi.Tests {
 		#region Card transactions, saved cards and terminals
 		private static readonly string[] _arrayCardMembers={ "Kind","Source","PatNum","ClinicNum","Amount","TerminalID","ComputerName","CreditCardNum","OriginalTransactionNum" };
 
+		///<summary>READS-PAYMENTS P7: RunBy of a start that says CanRun; null for an API that has none.</summary>
+		public string? RunBy { get; set; }
+		///<summary>With RunBy Server: changes the start's answer (IsTest, AccountClinicNum).</summary>
+		public Action<JsonObject>? ActionStarted { get; set; }
+		///<summary>What the server's call ends as: a State. Sent: it doesn't end.</summary>
+		public string EndOfRun { get; set; }="Approved";
+		public string ResultCode { get; set; }="";
+		public string ResultText { get; set; }="";
+		public const string NumberOfServer="SRV-1001";
+		public const string NoteOfServer="Synthetic note of the server";
+		public const string ReceiptOfServer="SYNTHETIC RECEIPT OF THE SERVER";
+
 		///<summary>startCardTransaction, sendCardTransaction, recordCardTransactionResult, settleCardTransaction and the list. An approval of a patient's card writes the payment of the start, a void or a
 		///refund without one a payment of its own. actionRecorded changes the answer to a result.</summary>
 		public void ServeCards(Action<JsonObject>? actionRecorded=null,Action? actionSend=null) {
@@ -309,6 +321,10 @@ namespace OpenPmsApi.Tests {
 					["AccountState"]="Nothing",["UserNum"]=7,["DateTimeStarted"]="2026-12-01T09:00:00-08:00",["PayNum"]=null };
 				foreach(string member in _arrayCardMembers) {
 					jsonObject[member]=call.Body[member]?.DeepClone();
+				}
+				if((bool?)call.Body["CanRun"]==true && RunBy!=null) {
+					jsonObject["RunBy"]=RunBy;
+					ActionStarted?.Invoke(jsonObject);
 				}
 				if(call.Body["Payment"] is JsonObject jsonObjectDraft) {
 					dictDrafts[cardTransactionNum]=jsonObjectDraft.DeepClone().AsObject();
@@ -324,27 +340,27 @@ namespace OpenPmsApi.Tests {
 				Api.Documents["/cardtransactions/"+call.Values[0]]["ProcessorReference"]=(string?)call.Body["ProcessorReference"];
 				return Api.Documents["/cardtransactions/"+call.Values[0]].DeepClone();
 			});
-			JsonNode Approve(FakeSetupListsApi.Call call,string result) {
-				JsonObject jsonObject=Api.Documents["/cardtransactions/"+call.Values[0]];
+			JsonNode Approve(string number,JsonObject body,string result) {
+				JsonObject jsonObject=Api.Documents["/cardtransactions/"+number];
 				if((string?)jsonObject["State"]=="Approved") {//the same result once more, for example after a restart, with another key: answered as it is
 					return jsonObject.DeepClone();
 				}
 				jsonObject["State"]=result=="Unknown" ? "InDoubt" : result;
 				string kind=(string)jsonObject["Kind"]!;
 				if(result=="Approved") {
-					jsonObject["TransactionID"]=(string?)call.Body["TransactionID"];
-					jsonObject["AmountApproved"]=call.Body["Amount"]?.DeepClone();
-					jsonObject["IsCardSaved"]=call.Body["SavedCard"]!=null;
+					jsonObject["TransactionID"]=(string?)body["TransactionID"];
+					jsonObject["AmountApproved"]=body["Amount"]?.DeepClone();
+					jsonObject["IsCardSaved"]=body["SavedCard"]!=null;
 				}
 				if(result=="Approved" && kind!="Authorize" && kind!="SaveCard" && jsonObject["PatNum"]!=null) {
-					decimal amount=(decimal)call.Body["Amount"]!;
+					decimal amount=(decimal)body["Amount"]!;
 					JsonObject jsonObjectPayment=dictDrafts.TryGetValue((long)jsonObject["CardTransactionNum"]!,out JsonObject? draft) ? draft.DeepClone().AsObject()
 						: new JsonObject { ["PatNum"]=jsonObject["PatNum"]!.DeepClone(),["PayDate"]=DateTime.Today.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture),
 							["Splits"]=new JsonArray(new JsonObject { ["PatNum"]=jsonObject["PatNum"]!.DeepClone(),["SplitAmt"]=-amount }) };
 					bool isVoidOfRefund=kind=="Void" && draft!=null && (decimal)draft["Splits"]![0]!["SplitAmt"]!>0;
 					jsonObjectPayment["PayAmt"]=(kind=="Refund" || kind=="Void") && !isVoidOfRefund ? -amount : amount;
-					jsonObjectPayment["PayNote"]=(string?)call.Body["PayNote"]??"";
-					jsonObjectPayment["Receipt"]=(string?)call.Body["Receipt"]??"";
+					jsonObjectPayment["PayNote"]=(string?)body["PayNote"]??"";
+					jsonObjectPayment["Receipt"]=(string?)body["Receipt"]??"";
 					jsonObjectPayment["IsCcCompleted"]=true;
 					jsonObjectPayment["PaymentSource"]=(string?)jsonObject["Source"];
 					long payNum=(long?)jsonObjectPayment["PayNum"]??Api.NextKey();
@@ -355,8 +371,31 @@ namespace OpenPmsApi.Tests {
 				actionRecorded?.Invoke(jsonObject);
 				return jsonObject.DeepClone();
 			}
-			Api.Serve(ApiOperations.RecordCardTransactionResult,call => Approve(call,(string)call.Body["Result"]!));
-			Api.Serve(ApiOperations.SettleCardTransaction,call => Approve(call,(string?)call.Body["Action"]=="NotCharged" ? "NotCharged" : "Approved"));
+			Api.Serve(ApiOperations.RecordCardTransactionResult,call => Approve(call.Values[0],call.Body,(string)call.Body["Result"]!));
+			Api.Serve(ApiOperations.SettleCardTransaction,call => Approve(call.Values[0],call.Body,(string?)call.Body["Action"]=="NotCharged" ? "NotCharged" : "Approved"));
+			Api.Serve(ApiOperations.RunCardTransaction,call => {
+				JsonObject jsonObject=Api.Documents["/cardtransactions/"+call.Values[0]];
+				if((string?)jsonObject["State"]!="Prepared") {//sent once, whatever is asked
+					return jsonObject.DeepClone();
+				}
+				jsonObject["State"]="Sent";
+				JsonNode jsonNodeAnswer=jsonObject.DeepClone();
+				if(EndOfRun=="Approved") {//the next look has the end
+					Approve(call.Values[0],new JsonObject { ["TransactionID"]=NumberOfServer,["Amount"]=jsonObject["Amount"]!.DeepClone(),["PayNote"]=NoteOfServer,["Receipt"]=ReceiptOfServer },"Approved");
+					jsonObject["NoteText"]=NoteOfServer;
+					jsonObject["ReceiptText"]=ReceiptOfServer;
+				}
+				else {
+					jsonObject["State"]=EndOfRun;
+				}
+				if(ResultCode!="") {
+					jsonObject["ResultCode"]=ResultCode;
+				}
+				if(ResultText!="") {
+					jsonObject["ResultText"]=ResultText;
+				}
+				return jsonNodeAnswer;
+			});
 			JsonObject ToCard(JsonObject body,long creditCardNum,long patNum) {
 				JsonObject jsonObject=body.DeepClone().AsObject();
 				jsonObject.Remove("Answers");

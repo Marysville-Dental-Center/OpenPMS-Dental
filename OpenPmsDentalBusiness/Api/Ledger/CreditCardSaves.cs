@@ -61,6 +61,33 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 				xWebResponseNum==0 ? ((string name,string value)?)null : ("XWebResponseNum",xWebResponseNum.ToString(CultureInfo.InvariantCulture)));
 		}
 
+		private const string FEATURE_AT_PROCESSOR="RemovedAtProcessor";
+		public const string CodeProcessorUnclear="processor_unclear";
+		///<summary>The card has to be removed by the program: its processor isn't the server's here.</summary>
+		public const string CodeByWorkstation="by_workstation";
+		///<summary>The answer waits for the processor, at most half a minute.</summary>
+		private static readonly TimeSpan _timeoutAtProcessor=TimeSpan.FromSeconds(60);
+		///<summary>Tests only: decides CanDeleteAtProcessor's half that is in the capabilities.</summary>
+		public static Func<bool>? FuncIsAtProcessorOverride { get; set; }
+
+		///<summary>A card or bank account that PaySimple holds, and an API that can have PaySimple remove it. Whether it does is in its answer (CodeByWorkstation).</summary>
+		public static bool CanDeleteAtProcessor(CreditCard creditCard) {
+			if(!creditCard.IsPaySimpleACH() && creditCard.CCSource!=CreditCardSource.PaySimple) {
+				return false;
+			}
+			if(FuncIsAtProcessorOverride!=null) {
+				return FuncIsAtProcessorOverride();
+			}
+			SystemCapabilities? systemCapabilities=LedgerCalls.IsOn() ? ApiConnection.GetCapabilities() : null;
+			return systemCapabilities!=null && ApiRouting.IsFeatureServed(systemCapabilities,"/creditcards",FEATURE_AT_PROCESSOR);
+		}
+
+		///<summary>The API has the processor remove the card, then deletes it. Throws ApiException, the card is still here then: CodeByWorkstation, CodeProcessorUnclear, or a refusal.</summary>
+		public static void DeleteAtProcessor(CreditCard creditCard) {
+			LedgerCalls.Delete(creditCard,ApiOperations.DeleteCreditCard,Path(creditCard),() => LedgerCalls.Read<SavedCard>(ApiOperations.GetCreditCard,Path(creditCard)).ETag,What,
+				("AtProcessor","true"),timeout:_timeoutAtProcessor);
+		}
+
 		private static Dictionary<string,long> Path(CreditCard creditCard) {
 			return LedgerCalls.Path("CreditCardNum",creditCard.CreditCardNum);
 		}

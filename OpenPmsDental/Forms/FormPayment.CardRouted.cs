@@ -47,8 +47,11 @@ namespace OpenPmsDental {
 
 		#region Start
 		///<summary>Just before the card company is asked. False: don't ask it; the user was told why. Always true with the area off. amount: positive, 0 where it is entered at the terminal or in the
-		///company's form. creditCard: the saved card that is charged. numberOriginal: the number that staff typed of what a void undoes. funcGetProcessorReference: as in CardStart.</summary>
-		private bool StartCard(string kind,CreditCardSource creditCardSource,decimal amount,string terminalID="",CreditCard? creditCard=null,string? numberOriginal=null,Func<string>? funcGetProcessorReference=null) {
+		///company's form. creditCard: the saved card that is charged. numberOriginal: the number that staff typed of what a void undoes. funcGetProcessorReference: as in CardStart. numberForServer: not null when the window can
+		///leave it to the server to ask the card company (RunCardByServer): the number of what a void or refund undoes, "" for none.</summary>
+		private bool StartCard(string kind,CreditCardSource creditCardSource,decimal amount,string terminalID="",CreditCard? creditCard=null,string? numberOriginal=null,Func<string>? funcGetProcessorReference=null,
+			string? numberForServer=null)
+		{
 			if(!LedgerCalls.IsOn()) {
 				return true;
 			}
@@ -60,7 +63,8 @@ namespace OpenPmsDental {
 			//An insurer's card always has its amount. PayConnect's own form asks for it; its terminal and a saved card need it.
 			bool isAmountLater=amount==0 && !IsInsurersCard() && (creditCardSource==CreditCardSource.XServer || creditCardSource==CreditCardSource.EdgeExpressRCM || funcGetProcessorReference!=null);
 			CardStart cardStart=new CardStart(kind,creditCardSource,_payment.ClinicNum,isAmountLater ? (decimal?)null : amount) { TerminalID=terminalID,
-				CreditCardNum=funcGetProcessorReference!=null ? 0 : creditCard?.CreditCardNum??0,FuncGetProcessorReference=funcGetProcessorReference };
+				CreditCardNum=funcGetProcessorReference!=null ? 0 : creditCard?.CreditCardNum??0,FuncGetProcessorReference=funcGetProcessorReference,
+				CanRun=numberForServer!=null,NumberForServer=(numberForServer??"").Trim() };
 			if(IsInsurersCard()) {
 				cardStart.ClaimPaymentCarrier=CarrierNameOfCard;
 				cardStart.PayDate=DatePayOfCard;
@@ -90,6 +94,30 @@ namespace OpenPmsDental {
 				AddNumberOriginal(_cardRunApproved?.Outcome?.TransactionID);
 			}
 			return _cardRun!=null;
+		}
+
+		///<summary>Just after StartCard: what came of the transaction when the server asks the card company; null when the program has to. An approval is ended as any other (EndCard), and what staff have
+		///to know of another end has been shown.</summary>
+		private CardServerEnd? RunCardByServer(IWin32Window owner) {
+			return _cardRun!=null && _cardRun.IsByServer ? CardRunL.RunByServer(owner,_cardRun) : null;
+		}
+
+		///<summary>Just after StartCard, for the void of a closing window. True: the server asked the card company, and the void is on the account, or staff were told why it is not. receipt: "" for none.
+		///</summary>
+		private bool TryVoidByServer(CreditCardSource creditCardSource,out string receipt) {
+			receipt="";
+			CardServerEnd? cardServerEnd=RunCardByServer(this);
+			if(cardServerEnd==null) {
+				return false;
+			}
+			if(cardServerEnd.Result!=CardServerResult.Approved) {
+				EndCard(cardServerEnd.Result==CardServerResult.Unknown ? CardOutcome.Unknown : CardOutcome.Declined);
+				MsgBox.Show(this,"The payment was kept. Void or refund it from this payment, or at the card company.");
+				return true;
+			}
+			receipt=cardServerEnd.CardTransactionCur!.ReceiptText??"";
+			InsertVoidPayment(_payment,_listPaySplits,receipt,cardServerEnd.CardTransactionCur.NoteText??"",creditCardSource);
+			return true;
 		}
 
 		///<summary>What a void undoes: the transaction of this window, or the one the stored payment has. What was typed since the charge is saved first, because the void gives back what is stored.
@@ -490,13 +518,13 @@ namespace OpenPmsDental {
 		#region X-Web
 		///<summary>The refund of this payment through X-Web: today, with the payment's splits turned round.</summary>
 		private CardStart MakeXWebReturn(decimal amount,CreditCard creditCard) {
-			return new CardStart(CardKinds.Refund,CreditCardSource.XWeb,_payment.ClinicNum,amount) { PatNum=_payment.PatNum,OriginalPayNum=_payment.PayNum,CreditCardNum=creditCard.CreditCardNum };
+			return new CardStart(CardKinds.Refund,CreditCardSource.XWeb,_payment.ClinicNum,amount) { PatNum=_payment.PatNum,OriginalPayNum=_payment.PayNum,CreditCardNum=creditCard.CreditCardNum,CanRun=true };
 		}
 
 		private bool VoidXWebRouted(string payNote) {
 			bool isRefund=_xWebResponse.XTransactionType==XWebTransactionType.CreditReturnTransaction || _xWebResponse.XTransactionType==XWebTransactionType.DebitReturnTransaction;
 			CardStart cardStart=new CardStart(CardKinds.Void,CreditCardSource.XWeb,_payment.ClinicNum,(decimal)Math.Abs(_xWebResponse.Amount)) { PatNum=_payment.PatNum,
-				OriginalPayNum=_xWebResponse.PaymentNum };
+				OriginalPayNum=_xWebResponse.PaymentNum,CanRun=true,NumberForServer=_xWebResponse.TransactionID??"",PayNote=payNote };
 			cardStart.ListNumbersOriginal.Add(_xWebResponse.TransactionID);
 			return CardVoidL.TrySetOriginal(this,cardStart,_xWebResponse.PaymentNum,_xWebResponse.TransactionID)
 				&& CardRunL.RunXWeb(this,cardStart,() => XWebs.VoidPayment(_patient.PatNum,payNote,_xWebResponse.XWebResponseNum),isPositive:isRefund)!=null;

@@ -765,12 +765,18 @@ namespace OpenPmsDentalBusiness {
 			public string FailureDescription;
 			public bool IsDeclined;
 			public string MerchantActionText;
+			///<summary>READS-PAYMENTS P7: the OpenPMS API asked PaySimple. The note and the receipt are then the ones it wrote on the payment, and the saved card is stored.</summary>
+			public bool IsByServer;
+			public string NoteOfServer="";
 
 			///<summary>Builds the receipt string for a web service transaction.
 			///This method assumes ccExpYear is a 4 digit integer.</summary>
 			public void BuildReceiptString(string ccNum,int ccExpMonth,int ccExpYear,string nameOnCard,long clinicNum,bool wasSwiped=false,
 				bool isACH=false,bool isVoidingRefund=false) 
 			{
+				if(IsByServer) {
+					return;
+				}
 				string result="";
 				int xleft=0;
 				int xright=15;
@@ -820,6 +826,9 @@ namespace OpenPmsDentalBusiness {
 
 			///<summary>Returns the translated and note-formatted string that represents the result of the API call.</summary>
 			public string ToNoteString(string clinicDesc="",string entry="",string curUserName="",string expDateStr="",string cardType="") {
+				if(IsByServer) {
+					return NoteOfServer;
+				}
 				string retVal="";
 				if(!string.IsNullOrWhiteSpace(clinicDesc)) {
 					retVal+=Lans.g("PaySimple","Clinic")+": "+clinicDesc+Environment.NewLine;

@@ -186,7 +186,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		///<summary>A delete, which the API knows by the record and its ETag instead of a key. saved: the window's row. A try that got no answer, or stopped part-way, is sent again with the same
 		///ETag, and the API finishes it. One that is gone already is no failure. query: null for none. eTagShown: as for Save.</summary>
 		public static void Delete(object saved,ApiOperation apiOperation,IReadOnlyDictionary<string,long> pathValues,Func<string> funcReadETag,string what,(string name,string value)? query=null,
-			string eTagShown="")
+			string eTagShown="",TimeSpan? timeout=null)
 		{
 			ApiSession apiSession=GetSession();
 			string signature=GetSignature(apiOperation,pathValues);
@@ -196,7 +196,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 				if(apiKeptSave==null || apiKeptSave.Signature!=signature) {
 					apiKeptSave=new ApiKeptSave(signature,eTagShown!="" ? eTagShown : funcReadETag(),new JsonObject());
 				}
-				ApiCall apiCall=new ApiCall(apiOperation) { PathValues=pathValues,IfMatch=apiKeptSave.ETag };
+				ApiCall apiCall=new ApiCall(apiOperation) { PathValues=pathValues,IfMatch=apiKeptSave.ETag,Timeout=timeout };
 				if(query!=null) {
 					apiCall.Query=new[] { new KeyValuePair<string,string>(query.Value.name,query.Value.value) };
 				}
@@ -206,7 +206,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			}
 			catch(ApiPreconditionFailedException) when(eTagShown!="" && apiKeptSave!.ETag==eTagShown) {//something of it was changed since the window read it
 				apiSession.KeptSaves.Forget(saved);
-				Delete(saved,apiOperation,pathValues,funcReadETag,what,query);
+				Delete(saved,apiOperation,pathValues,funcReadETag,what,query,timeout:timeout);
 			}
 			catch(ApiPreconditionFailedException ex) {
 				apiSession.KeptSaves.Forget(saved);

@@ -9,6 +9,7 @@ using System.Threading;
 using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.Ledger;
 using OpenPmsDentalBusiness.VendorDirect;
 
@@ -601,7 +602,14 @@ namespace OpenPmsDental {
 				}				
 			}
 			#endregion
-			if(!hasDuplicatePaySimple && !DeletePaySimpleToken()) {
+			bool? isDeletedAtProcessor=DeleteAtProcessor(out bool isPaySimpleAsked);
+			if(isDeletedAtProcessor!=null) {
+				if(isDeletedAtProcessor.Value) {
+					DialogResult=DialogResult.OK;
+				}
+				return;
+			}
+			if(!isPaySimpleAsked && !hasDuplicatePaySimple && !DeletePaySimpleToken()) {
 				return;
 			}
 			if(LedgerCalls.IsOn()) {//MA-ROUTE-LEDGER: with the order of the others and the log line
@@ -682,6 +690,42 @@ namespace OpenPmsDental {
 			return true;
 		}
 
+		///<summary>The API has PaySimple remove the card, then deletes it (READS-PAYMENTS P7). True: done. False: the card stays, and staff were told. Null: go on with the delete here. isPaySimpleAsked:
+		///PaySimple gave no clear answer, and staff want the card deleted here all the same.</summary>
+		private bool? DeleteAtProcessor(out bool isPaySimpleAsked) {
+			isPaySimpleAsked=false;
+			if(!LedgerCalls.IsOn() || !CreditCardSaves.CanDeleteAtProcessor(CreditCardCur)) {
+				return null;
+			}
+			try {
+				Cursor=Cursors.WaitCursor;
+				CreditCardSaves.DeleteAtProcessor(CreditCardCur);
+				return true;
+			}
+			catch(ApiException ex) when(ex.Code==CreditCardSaves.CodeByWorkstation) {
+				return null;
+			}
+			catch(ApiException ex) when(ex.Code==CreditCardSaves.CodeProcessorUnclear) {
+				Cursor=Cursors.Default;
+				isPaySimpleAsked=IsDeletingAnyway(LedgerCalls.GetUserText(ex));
+				return isPaySimpleAsked ? null : false;
+			}
+			catch(ApiException ex) {
+				Cursor=Cursors.Default;
+				MessageBox.Show(this,LedgerCalls.GetUserText(ex));
+				return false;
+			}
+			finally {
+				Cursor=Cursors.Default;
+			}
+		}
+
+		private bool IsDeletingAnyway(string reason) {
+			return MessageBox.Show(Lans.g(this,"Error when deleting from PaySimple:")+"\r\n"+reason+"\r\n\r\n"
+				+Lans.g(this,"Do you still want to delete the card from ")+PrefC.GetString(PrefName.SoftwareName)+"?",
+				"",MessageBoxButtons.YesNo)!=DialogResult.No;
+		}
+
 		///<summary>Deletes the PaySimple token if there is one. Returns false if deleting the token failed.</summary>
 		private bool DeletePaySimpleToken() {
 			if(CreditCardCur.PaySimpleToken=="") {
@@ -706,10 +750,7 @@ namespace OpenPmsDental {
 				return false;
 			}
 			catch(Exception ex) {
-				if(MessageBox.Show(Lans.g(this,"Error when deleting from PaySimple:")+"\r\n"+ex.Message+"\r\n\r\n"
-					+Lans.g(this,"Do you still want to delete the card from ")+PrefC.GetString(PrefName.SoftwareName)+"?",
-					"",MessageBoxButtons.YesNo)==DialogResult.No) 
-				{
+				if(!IsDeletingAnyway(ex.Message)) {
 					return false;
 				}
 			}

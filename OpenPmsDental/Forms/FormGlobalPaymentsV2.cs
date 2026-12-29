@@ -44,6 +44,8 @@ namespace OpenPmsDental {
 		public Func<string,decimal,string,CreditCard,string> FuncStartCard;
 		///<summary>With FuncStartCard: what came of a run that was not approved. An approved one goes to the payment window.</summary>
 		public Action<string> ActionEndCard;
+		///<summary>With FuncStartCard, called after it: what came of it when the server asked Global Payments, null when this window asks. What staff have to know of it has been shown.</summary>
+		public Func<CardServerEnd> FuncRunByServer;
 		///<summary>The payment this window is opened from: it doesn't count as an earlier one of the same amount.</summary>
 		public long PayNumFrom;
 		///<summary>The Audit Trail has the line of the last transaction run here.</summary>
@@ -223,6 +225,11 @@ namespace OpenPmsDental {
 				if(referenceStarted==null) {
 					return;
 				}
+				CardServerEnd cardServerEnd=FuncRunByServer?.Invoke();
+				if(cardServerEnd!=null) {
+					FinishRunByServer(cardServerEnd,transType,amount,referenceStarted);
+					return;
+				}
 			}
 			_isRunning=true;
 			_cancellationTokenSource=new CancellationTokenSource();
@@ -321,6 +328,24 @@ namespace OpenPmsDental {
 					+"charged twice.")+(result.DeviceCommandId=="" ? "" : "\r\n"+Lan.g(this,"Terminal command")+": "+result.DeviceCommandId),
 					GlobalPaymentsV2.DisplayName,MessageBoxButtons.OK,MessageBoxIcon.Warning);
 			}
+		}
+
+		private void FinishRunByServer(CardServerEnd cardServerEnd,GpV2TransType transType,decimal amount,string reference) {
+			CardTransaction cardTransaction=cardServerEnd.CardTransactionCur;
+			if(cardServerEnd.Result==CardServerResult.Approved) {
+				ResultOut=new GlobalPaymentsV2Result { TransType=transType,Outcome=GpV2Outcome.Approved,Amount=cardTransaction.AmountApproved??amount,TransactionId=cardTransaction.TransactionID??"",
+					IsByServer=true,NoteOfServer=cardTransaction.NoteText??"" };
+				ReceiptOut=cardTransaction.ReceiptText??"";
+				DialogResult=DialogResult.OK;
+				Close();
+				return;
+			}
+			bool isInDoubt=cardServerEnd.Result==CardServerResult.Unknown;
+			if(isInDoubt) {
+				ChargeDoubtOut=new CardChargeDoubt(GlobalPaymentsV2.DisplayName,transType.ToString().ToLowerInvariant(),amount,"","card transaction "+reference,cardServerEnd.Text);
+			}
+			ActionEndCard?.Invoke(isInDoubt ? CardOutcome.Unknown : CardOutcome.Declined);
+			labelStatus.Text=GlobalPaymentsV2.GetOutcomeText(isInDoubt ? GpV2Outcome.Unknown : GpV2Outcome.Declined);
 		}
 
 		///<summary>A result that is not an approval, as a card transaction's.</summary>
