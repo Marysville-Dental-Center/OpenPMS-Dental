@@ -72,8 +72,8 @@ namespace M2SDVTests {
 		[TestMethod]
 		public void OwnedFiles_FollowThePackagesMergedBefore() {
 			//M2-CLAIMRCV: the Account grid (and statements) show claim status H with the 26.1 text.
-			string sourceAccount=ReadSource(Path.Combine("OpenPmsDentalBusiness","Db Multi Table","AccountModules.cs"));
-			StringAssert.Contains(sourceAccount,"Lans.g(\"ContrAccount\",ClaimReceiveRelated.HOLD_UNTIL_PRIOR_RECEIVED)");
+			string sourceAccount=ReadSource(Path.Combine("OpenPmsDentalBusiness","Api","Account","AccountEntryWords.cs"));//the words for both ways of reading
+			StringAssert.Contains(sourceAccount,"Lans.g(LAN_CONTROL,ClaimReceiveRelated.HOLD_UNTIL_PRIOR_RECEIVED)");
 			Assert.IsFalse(sourceAccount.Contains("\"Hold until Pri received\""));
 			//M2-SHEETS: growing text fields are measured with the font they are drawn with (a fallback font for scripts the field's font lacks).
 			string sourceSheetUtil=ReadSource(Path.Combine("OpenPmsDentalBusiness","SheetFramework","SheetUtil.cs"));

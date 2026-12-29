@@ -9,7 +9,7 @@
 # Added on purpose since (READS-RECALLS, "The windows"): FormBilling and FormRecallList name the method that makes a table of an answer (BillingReads.ReadBilling, AppointmentLists.ReadRecalls), which came in the background: nothing waits for it.
 # Added on purpose since (PII-MASK): FormMedLabPatSelect and FormEhrLabOrderImport ask how a message's birth date is shown to this user (MedLabPatientCheck.GetBirthdateShown, MessageTextShown.GetBirthdateShown), which is answered from the rights in memory, as FormMedLabHL7MsgText does.
 # Added on purpose since (READS-TP): with the Treatment Plan read through the OpenPMS API, ControlTreat reads the patient, the family and the coverage whole (TreatmentPlanModules.GetPatientAndCoverage) when a button works with them, and no longer with every patient; it goes with those windows.
-# Added on purpose since (READS-SETUP): FormOperatories, FormOperatoryEdit, FormReqStudentEdit and FormRepeatChargeEditMulti call a method with a name of its own where they asked with one shared by several windows.
+# Added on purpose since (READS-SETUP): FormOperatories, FormOperatoryEdit, FormReqStudentEdit and FormRepeatChargeEditMulti call a method with a name of its own where they asked with one shared by several windows. So do ControlFamily, FormInsPlans and FormInsPlansMerge (READS-INS).
 AccountChargeRunL	2
 AiDental	1
 Allocator	2
@@ -40,7 +40,7 @@ ControlAppt	45
 ControlApptPanel	10
 ControlCameraSession	5
 ControlChart	77
-ControlFamily	42
+ControlFamily	43
 ControlFamilyEcw	1
 ControlImageDisplay	37
 ControlImageEnhance	4
@@ -320,10 +320,10 @@ FormInsHistSetup	3
 FormInsPayFix	4
 FormInsPlan	29
 FormInsPlanSelectFam	1
-FormInsPlans	5
-FormInsPlansMerge	1
+FormInsPlans	6
+FormInsPlansMerge	2
 FormInsPlansMergeWarning	1
-FormInsPlansOverrides	2
+FormInsPlansOverrides	1
 FormInsRemain	13
 FormInsVerificationList	10
 FormInterventionEdit	5
@@ -403,7 +403,7 @@ FormPerioGraphical	2
 FormPerioSetup	1
 FormPharmacies	1
 FormPharmacyEdit	1
-FormPlansForFamily	4
+FormPlansForFamily	2
 FormPopupDisplay	2
 FormPopupsForFam	4
 FormPredeterminationSetup	3
@@ -686,9 +686,8 @@ FrmFeeSchedEdit	2
 FrmFeeSchedNoteEdit	1
 FrmFeeSchedNotes	2
 FrmGuardianEdit	1
-FrmInsPendingReview	9
+FrmInsPendingReview	6
 FrmInsPlanSelect	3
-FrmInsSelectSubscr	6
 FrmMountAndAcquire	1
 FrmMountEdit	3
 FrmMountGroup	1
