@@ -136,7 +136,7 @@ The result is `Reads-routed.txt`: each read and user, what differs with the ID o
 
 ### Add a read
 
-Whoever lets a method or a screen read through the API adds a line. `tests/ProjectFileTests` fails while a method has `ApiRouting.IsReadRouted` and no read names it.
+Whoever lets a method or a screen read through the API adds its line in the same piece of work. `tests/ProjectFileTests` (`ReadTrialTests`) fails while a method has `ApiRouting.IsReadRouted` and no read names it. `Reads/InsuranceReads.cs` is a short example with all that belongs to one.
 
 1. In `Reads/<Area>Reads.cs` (a new area: a class like it, and its name in `ReadLists.All`, `Reads/ReadTrial.cs`):
 
@@ -157,11 +157,15 @@ yield return new ReadTrial("Recalls.GetList") { Covers=new[] { "Recalls.GetList"
 | `Rules.OrderColumns` | the columns that the program's question sorts by, when several rows can be the same in them |
 | `Rules.ColumnsLeftOut`, `RowsLeftOut` | what the **specification** leaves out |
 | `AsShown` | what the window makes of the program's own result for this user: what it hides, masks or sorts. Name the decision |
-| `Writes` | the lines of the Audit Trail that opening it writes |
+| `Writes` | the lines of the Audit Trail that opening it writes, once within 30 minutes; with `IsLineEachTime`, one for each opening |
 
 A report is a line in `Reads/ReportReads.cs`: its entry in the Reports menu, its window, and what is chosen there before OK is pressed. What the page shows is taken from it by itself.
 
-2. Give the scratch database rows for it in `ReadsTests.SQL_START`, and the stand-in its answer in `Reads/ReadsStandIn.cs`. Run `ReadsTests`.
+2. Give the scratch database rows for it in `ReadsTests.SQL_START`: patients of their own, as the stand-in's answers for the schedule know no insurance and no procedures.
+   Give the stand-in its answer in `Reads/ReadsStandIn.cs` (`Answer` chooses by the operation), made with its own SQL and not with the program's method: else both ways are the same by themselves.
+   Only when another suite tries the answer already, name the operation in `arrayOperationsElsewhere` (`ReadsTests`), with that suite.
+   A test that changes the answer shows that the read finds it (`AssertFound`). Then run `ReadsTests`, `ReadComparerTests` and `ReadTrialTests`; they need the tests' MariaDB and no service.
+   Add a line to the note's table, [The reads so far](../../docs/port-notes/READS-G10.md#the-reads-so-far).
 3. What still differs against the service is a fault, or a row in `Allowed/Reads/<port note>.tsv` (in `Allowed/Reads/Service/` when it does not happen with the stand-in and its data): read, kind, table, column, the two values, and the port note with the letter of its section, which names the column.
 
 ## Two at once

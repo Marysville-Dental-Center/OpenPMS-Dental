@@ -132,6 +132,7 @@ namespace ApiTrialTests.Reads {
 					JsonObject jsonObject=apiOperation==ApiOperations.GetAppointmentPeriod ? MakePeriod(mySqlConnection,dictQuery)
 						: apiOperation==ApiOperations.GetWaitingRoom ? new JsonObject { ["Covers"]=MakeCovers(),["Items"]=GetWaiting(mySqlConnection) }
 						: apiOperation==ApiOperations.ShowPatientField ? ShowField(mySqlConnection,recordedRequest,long.Parse(path.Split('/')[2],CultureInfo.InvariantCulture))
+						: apiOperation==ApiOperations.GetInsPlansToChoose ? MakePlansToChoose(mySqlConnection,long.Parse(path.Split('/')[2],CultureInfo.InvariantCulture))
 						: apiOperation==ApiOperations.RunReport ? RunAdjustments(mySqlConnection,recordedRequest,path)
 						: apiOperation==ApiOperations.ListUserodApptViews ? MakeUserViews(mySqlConnection,dictQuery)
 						: MakePage(mySqlConnection,_arrayTables.Single(x => x.List!.OperationId==apiOperation.OperationId),dictQuery);
@@ -157,6 +158,27 @@ namespace ApiTrialTests.Reads {
 			mySqlCommand.ExecuteNonQuery();
 			DataRow dataRow=GetTable(mySqlConnection,"SELECT SSN,Birthdate FROM patient WHERE PatNum="+patNum).Rows[0];
 			return isSsn ? new JsonObject { ["SSN"]=(string)dataRow["SSN"] } : new JsonObject { ["Birthdate"]=ToDate((DateTime)dataRow["Birthdate"]) };
+		}
+
+		///<summary>The subscriptions that somebody of the family has or is covered by.</summary>
+		private static JsonObject MakePlansToChoose(MySqlConnection mySqlConnection,long patNum) {
+			string family="(SELECT PatNum FROM patient WHERE Guarantor=(SELECT Guarantor FROM patient WHERE PatNum="+patNum+"))";
+			DataTable table=GetTable(mySqlConnection,"SELECT inssub.InsSubNum,inssub.PlanNum,Subscriber,patient.PatNum,LName,FName,Preferred,MiddleI,insplan.PlanNum AS PlanThere,insplan.CarrierNum,CarrierName,ClaimFormNum,IsMedical,"
+				+"DateEffective,DateTerm,(SELECT COUNT(*) FROM patplan WHERE patplan.InsSubNum=inssub.InsSubNum) AS Uses,EXISTS(SELECT 1 FROM patplan WHERE patplan.InsSubNum=inssub.InsSubNum AND PatNum="+patNum+") AS IsOfPatient "
+				+"FROM inssub LEFT JOIN patient ON patient.PatNum=Subscriber LEFT JOIN insplan ON insplan.PlanNum=inssub.PlanNum LEFT JOIN carrier ON carrier.CarrierNum=insplan.CarrierNum "
+				+"WHERE Subscriber IN "+family+" OR inssub.InsSubNum IN (SELECT InsSubNum FROM patplan WHERE PatNum IN "+family+")");
+			long ToLong(object value) => value==DBNull.Value ? 0 : Convert.ToInt64(value,CultureInfo.InvariantCulture);
+			string? ToDay(object value) => value==DBNull.Value || ((DateTime)value).Year<1880 ? null : ToDate((DateTime)value);
+			return new JsonObject { ["PatNum"]=patNum,["Covers"]=new JsonObject { ["PatNums"]=new JsonArray(patNum) },["ServerDateTime"]="2026-12-01T00:00:00Z",
+				["PatPlans"]=ToArray(GetRows<PatPlan>(mySqlConnection,"SELECT * FROM patplan WHERE PatNum="+patNum+" ORDER BY Ordinal,PatPlanNum").Select(x => new JsonObject { ["PatPlanNum"]=x.PatPlanNum,
+					["Ordinal"]=(int)x.Ordinal,["InsSubNum"]=x.InsSubNum,["Relationship"]=x.Relationship.ToString() })),
+				["InsSubs"]=ToArray(table.Rows.Cast<DataRow>().OrderBy(x => ToDay(x["DateEffective"])??"",StringComparer.Ordinal).ThenBy(x => ToLong(x["InsSubNum"])).Select(x => new JsonObject {
+					["InsSubNum"]=ToLong(x["InsSubNum"]),["PlanNum"]=ToLong(x["PlanNum"]),["Subscriber"]=ToLong(x["Subscriber"]),
+					["SubscriberName"]=x["PatNum"]==DBNull.Value ? null : new JsonObject { ["PatNum"]=ToLong(x["PatNum"]),["LName"]=x["LName"].ToString(),["FName"]=x["FName"].ToString(),["Preferred"]=x["Preferred"].ToString(),
+						["MiddleI"]=x["MiddleI"].ToString() },
+					["CarrierNum"]=ToKey(ToLong(x["CarrierNum"])),["CarrierName"]=x["CarrierName"].ToString(),["ClaimFormNum"]=ToKey(ToLong(x["ClaimFormNum"])),["IsMedical"]=ToLong(x["IsMedical"])!=0,
+					["DateEffective"]=ToDay(x["DateEffective"]),["DateTerm"]=ToDay(x["DateTerm"]),["IsOfPatient"]=ToLong(x["IsOfPatient"])!=0,["PatPlanCount"]=ToLong(x["Uses"]),
+					["IsPlanGone"]=x["PlanThere"]==DBNull.Value })) };
 		}
 
 		///<summary>The one report that is answered here: the others' answers are those of tests/BPROCTests (ReportsByApi*DbTests). The line of the Audit Trail first, as the service writes one for each run.</summary>

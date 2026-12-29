@@ -90,7 +90,10 @@ INSERT INTO vaccinepat (VaccinePatNum,VaccineDefNum,DateTimeStart,DateTimeEnd,Ad
   (8000002,0,@day,@day,1.25,0,'LOT2',8000001,'Sample note','','',0);
 INSERT INTO vaccineobs (VaccineObsNum,VaccinePatNum,ValReported,VaccineObsNumGroup,UcumCode,MethodCode,DateObs) VALUES
   (8000001,8000001,'V01',8000001,'','',@day),(8000002,8000001,'20330501',8000001,'','',@day);
-INSERT INTO patient (PatNum,LName,FName,MiddleI,Guarantor,PriProv,ClinicNum) VALUES (8000009,'Example','Di','Q',8000009,1,6000001);
+INSERT INTO patient (PatNum,LName,FName,MiddleI,Guarantor,PriProv,ClinicNum) VALUES (8000009,'Example','Di','Q',8000009,1,6000001),(8000010,'Example','Ed','',8000009,1,6000001),(8000011,'Sampleton','Flo','',8000011,1,6000002);
+SET @plan=(SELECT MIN(PlanNum) FROM insplan);
+INSERT INTO inssub (InsSubNum,PlanNum,Subscriber,SubscriberID,DateEffective) VALUES (8000001,@plan,8000009,'S1','2025-02-01'),(8000002,(SELECT MAX(PlanNum) FROM insplan),8000010,'S2','2024-02-01'),(8000003,8999999,8000010,'S3','2024-02-01');
+INSERT INTO patplan (PatPlanNum,PatNum,Ordinal,Relationship,InsSubNum) VALUES (8000001,8000009,1,0,8000001),(8000002,8000010,1,0,8000002),(8000003,8000010,2,1,8000001),(8000004,8000011,1,2,8000001);
 SET @adjtype=(SELECT MIN(DefNum) FROM definition WHERE Category=1 AND IsHidden=0);
 SET @month=DATE_FORMAT(CURDATE(),'%Y-%m-01');
 INSERT INTO adjustment (AdjNum,AdjDate,AdjAmt,PatNum,AdjType,ProvNum,AdjNote,ProcDate,DateEntry,ClinicNum) VALUES
@@ -254,6 +257,19 @@ INSERT INTO userodapptview (UserNum,ClinicNum,ApptViewNum) VALUES (6000001,0,2),
 					Write(mySqlConnection,userNum);
 				}
 			},"Wrote.*securitylog.*a second one for the same showing");
+		}
+
+		///<summary>The relationship goes with the only coverage: some windows take that without asking.</summary>
+		[TestMethod]
+		public void APlanToChoose_ThatIsMissing_AndAnotherRelationship_AreFound() {
+			AssertFound("Select Insurance Plan",TrialUser.Administrator,x => x.ActionOnAnswer=(operationId,jsonObject) => {
+				if(((long)jsonObject["PatNum"]!)==8000009) {
+					jsonObject["InsSubs"]!.AsArray().RemoveAt(0);
+				}
+				if(((long)jsonObject["PatNum"]!)==8000011) {
+					jsonObject["PatPlans"]![0]!["Relationship"]="Employee";
+				}
+			},@"PatNum 8000009: Missing result\.Items",@"PatNum 8000011: .*RelatOfOnly");
 		}
 
 		///<summary>An amount in a row, and a sum that does not fit the rows: each is told by its place.</summary>
