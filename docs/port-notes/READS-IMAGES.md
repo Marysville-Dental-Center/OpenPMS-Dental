@@ -266,6 +266,8 @@ No new screen for the service, but four additions.
 
 # Part 2. Forms, letters and labels
 
+What the windows read was compared once more, with the operations that were published since, in [READS-FORMS](READS-FORMS.md); that note is the current one.
+
 ## 7. Patient Forms
 
 ### 7.1 `getPatientForms`
@@ -455,8 +457,15 @@ purpose to ask with; the new family after Add Patient, which Edit Patient opens 
 
 **The EHR's simple list of patients** (`FormEhrPatientSelectSimple`) searches in the background since, in both modes.
 
-**What the service lacks:** a purpose (`For`) for the images of an EHR lab order; an operation that takes a changed file for a document that is there (nothing in the program needs it since the copies are read-only); the size of a file in
-`getDocumentView`, if Image Info is to show it always.
+**What the service adds next,** and the program takes up once its client is made anew from the specification:
+
+| | What | Then in the program |
+|---|---|---|
+| `getImagesToChoose` with `For=LabOrder` | for `ChartModule`: pictures, those in mounts and chart letters too; no PDF, no DICOM, no mounts | the images of the EHR's lab orders (`FormEhrLabImageEdit`) leave the database |
+| `getDocumentView`: `FileSize` | left out when it isn't known | Image Info shows the size always, and leaves it empty without one |
+| `getDocumentView`: `IsPairOfAnotherPatient` | the other image of a pair is another patient's; `Pair` is null then | Image Info says that the pair is broken, as it does now, without asking for the other image |
+
+An operation that takes a changed file for a document that is there is not needed: the copies are read-only.
 
 Tests: `OpenPmsApiTests/ImagesModuleTests` (the module itself both ways: the list with the hidden category, each kind of image, toolbars and note, to the pixel; every row column by column; no question to the database; calls; what works while
 an answer is on the way; no answer; changes and saves; Image Info, the pickers, a sheet's image, Reconcile Medications), `ImageFilesTests` (files, copies, small pictures, access), and three screens of `ReadBudgets.tsv` in `ImagesScreens`.

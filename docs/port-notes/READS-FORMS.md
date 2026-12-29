@@ -1,0 +1,95 @@
+# READS-FORMS: sheets, eForms, their lists, the kiosk and the import, read through the API
+
+The comparison before the building: what each window reads, which operation of the OpenPMS API has it, and what is missing.
+It takes up [READS-IMAGES, part 2](READS-IMAGES.md#part-2-forms-letters-and-labels), whose missing operations (`getPatientForms`, `fillSheet`,
+`fillSheets`, `fillEForm`, the pictures of `getSheetWhole`) are in the specification since. The saves are built
+([api-images-forms.md](../specs/api-images-forms.md)); the rules for reading are those of [api-reads.md](../specs/api-reads.md).
+
+Compared with the specification of 2026-12-29 and by reading the program's code. Nothing was tried against the service.
+
+**Not here:** the practice's own files (pictures of a layout, letter templates, blank forms, claim forms' backgrounds) and Letter Merge, which are
+a piece of their own; statements, treatment plans, payment plans, deposit slips, checks, ERAs and results of a medical laboratory, whose
+figures belong to their areas; the setup windows of layouts; screening groups with their sheets; the patient dashboard, whose values come from the module that shows it.
+
+## 1. The windows
+
+"Any module" is the permission of any one of the modules, which these windows need today at most.
+
+| Window | Reads today | Operation | Missing |
+|---|---|---|---|
+| Patient Forms | patient, list (sheets, eForms, documents), when each was submitted | `getPatientForms` (any module) | nothing |
+| Patient Forms: Add, Pre-Fill, Copy | layout from memory, then the filling of section 2; the last place in the kiosk's queue | `fillSheet` with `FromSheetNum`, `fillEForm`; the place is given by `saveSheet` (`ToKiosk`) | nothing |
+| A sheet (`FormSheetFillEdit`) | whether somebody changed it, fields, pictures, the rows of its grids | `getSheetWhole` with its `ETag`, `Grids` and `Pictures`; pictures through `getDocumentView`, `getMountView` and their files with `SheetNum` | the picture of a layout: section 4 |
+| A sheet: Print, E-mail | patient's name and e-mail address; of a lab slip the laboratory's address; of a referral slip or letter the referral's | `getPatient`; `getLabCase` and `listLaboratories`; referrals are in memory | M5 |
+| A sheet: tooth chart (referral letter) | tooth marks, procedures, ortho hardware | `getChartModule`, `listToothInitials`, `listOrthoHardwares`: all need `ChartModule` | M4 |
+| Procedures for a consent form (`FormSheetProcSelect`) | all procedures of the patient | `listProcedures` (four modules) | M6 |
+| Appointment for a letter or consent form (`SetApptProcParamsForSheet`) | the patient's appointments, then the window Other Appointments | `listAppointments` (`AppointmentsModule`) | M6 |
+| A sheet that was kept as a PDF (`ShowSheet`) | the document, its file in the folder | `getDocumentFile` with `SheetNum` | nothing |
+| An eForm (`FrmEFormFillEdit`) | whether somebody changed it, fields; the birth date, for what only a minor's guardian sees | `getEFormWhole`, `getPatient` | nothing |
+| An eForm: insurance, family | coverage of the family and pending insurance to choose, the words for the one chosen; members of the family, and the name of the one chosen | `getInsPlansToChoose` (any module) has the subscriptions; `listInsPendings` needs `FamilyModule` | M2 |
+| Exam Sheets | the patient's exam sheets with all their fields, for the small preview | `listSheets`, then `listSheetFields` with `SheetNums` (Family or Chart) | M7, a wish |
+| Import (`FormSheetImport`) | patient, emergency contact, family's addresses, coverage with plans and carriers, allergies, problems, medications, referral, patient fields, vital signs, pending insurance, scanned insurance cards | none | **M1** |
+| Kiosk (`FormTerminal`) | its own row, the forms in the queue | `getFrontdeskKiosk`, after each `frontdesk.kiosk.updated`; each form with `getSheetWhole` | the kiosk that opens from Patient Forms: M3 |
+| Kiosk Manager | all kiosks, the patient of each, the forms in the queue | `listFrontdeskKiosks` (`Forms`) | the queue of a patient who is on no kiosk yet: M3 |
+| Questionnaire (`FormFormPatEdit`) | the row, its answers, a list of questions that nothing uses | `getFormPat` with `Questions` (Chart or Account, the two that open it) | nothing; the unused question goes |
+
+## 2. Filling: `fillSheet`, `fillSheets`, `fillEForm`
+
+Each place that makes a sheet, and what it hands over:
+
+| From | Kind | With |
+|---|---|---|
+| Patient Forms, the main toolbar's letters and consent forms, the Chart, Exam Sheets, automations | the layout's | `PatNum`; `AptNum`, `ProcNums` where the layout names them |
+| Labels: patient, address, X-ray, text, carrier, referral, appointment | the label's | `fillSheet` one by one, `fillSheets` for a list of carriers, patients or appointments |
+| Lab case | lab slip | `LabCaseNum`, `TreatmentPlanProcNums` |
+| Referrals of a patient, the main toolbar, automations, dictated letters | referral slip or letter | `ReferralNum`, `ProvNum`; its grid is `ReferralLetterProceduresCompleted` |
+| Prescription, several prescriptions, instructions | Rx | `RxNums` |
+| Routing slips, treatment finder | slip, letter | `fillSheets` |
+
+All of them fit. **What has to be compared before any window leaves the database:** both fillers side by side on made-up patients, each kind, field
+by field, and each of the words in brackets (`EnumStaticTextField`) one by one. The values are whole, not masked (READS-IMAGES, Q2).
+
+One thing the specification doesn't say: whether `[ExamSheet:Name;Field]` in a letter, a referral slip or a referral letter is filled from the
+patient's latest exam sheet of that name, as the program does (M8).
+
+## 3. What makes a window old
+
+- **The list** (Patient Forms) has its rule in the specification, and the saves bring it along (`x-screens`).
+- **An open form is never filled anew by an event.** When `sheet.updated` or `eform.updated` comes with its number, it says that somebody else
+  changed it; the save would refuse it by the `ETag`. One without typed text is read again.
+- **The kiosk** follows `frontdesk.kiosk.updated` and no longer asks every four seconds. When the connection is gone, it says so as today, and asks
+  once when it is back.
+- **The import** reads when it opens. What changes meanwhile is refused by the saves, each with its own check.
+
+## 4. The picture of a layout
+
+A picture that belongs to the layout is a file of the practice, not of the patient. Four places ask for one: the sheet on the screen
+(`FormSheetFillEdit`), on paper and as a PDF (`SheetDrawingJob`, `SheetPrinting2`), and its size (`SheetUtil`). Each looks for a path of its own today.
+They get one method that gives the picture by its name, or nothing: with the clinic's own one first on paper and in a PDF, as today. Through the API
+it is `getPracticeFile` with `SheetImages`, `Name` and `ClinicNum`, asked in the background and kept with its `ETag`. The method belongs to the piece
+for the practice's files; the forms only call it.
+
+## 5. What the service has to add
+
+Most important first.
+
+| | What | Why |
+|---|---|---|
+| M1 | **One answer for the import**, for a sheet or an eForm of the patient: the patient with the fields that `importPatientForm` takes, the emergency contact, whether the family has the same address and phone, coverage 1 and 2 with subscriber, plan, carrier and relationship, allergies, problems and medications with their names, stopped ones too, the source of the referral, patient fields, the latest vital signs, pending insurance, and the numbers of the scanned insurance cards. For any module, masked as `getPatientEdit` masks, no opening of the record | The window opens from Patient Forms with the permission of any module. `getPatientEdit` needs `PatientEdit`, `getFamilyModule` needs `FamilyModule` and writes a view, `getChartHealthHistory` needs `ChartModule` and `MedicalInfoViewed` |
+| M2 | **Pending insurance of the family** in `getInsPlansToChoose` (number, carrier, subscriber and their name, subscriber's ID), and the names of the family's members in it when they aren't there | An eForm opens with any module's permission, on the kiosk too |
+| M3 | **The queue of a patient on the shared device**: the forms with a place in it, of every kind, in its order, also while the patient is on no kiosk. As a filter "above 0" of `listSheets` for any module, or an operation beside the kiosks | Kiosk Manager shows it before "Load"; the kiosk that opens from Patient Forms has no row at all. `getPatientForms` has the places, but not of an exam sheet or a letter |
+| M4 | **What a referral letter's tooth chart needs** (tooth marks, procedures, ortho hardware) for whoever may fill or open that letter | `fillSheet` leaves the drawing to the client |
+| M5 | **The e-mail address of a lab slip's laboratory**, with `getSheetWhole` or by a question for any module | `getLabCase` needs the appointments, the Chart or the treatment plan |
+| M6 | **Procedures and appointments to choose from** for a sheet, for any module | as `getImagesToChoose` does for images |
+| M7 | A wish: `listSheets` with the fields (`Include=Fields`), for Exam Sheets | one call instead of two |
+| M8 | A sentence on `[ExamSheet:Name;Field]`, and the words if they aren't filled | section 2 |
+
+## 6. The order of building
+
+1. Patient Forms and opening a sheet or an eForm that is there, with its pictures, printing and e-mail.
+2. The new ones: `fillSheet` and `fillEForm` for forms, letters and consent forms, then labels, slips and prescriptions; before it, both fillers side by side.
+3. The kiosk and its manager (M3).
+4. The import (M1).
+5. Exam Sheets, questionnaires.
+
+1 and most of 2 wait for nothing. Each part is switched off until the area is on, as the Images module is.
