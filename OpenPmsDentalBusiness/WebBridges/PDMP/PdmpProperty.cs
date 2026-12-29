@@ -612,7 +612,11 @@ namespace OpenPmsDentalBusiness {
 		///configured host answers a TLS handshake (a bodyless GET to the URL's origin; any HTTP status counts as reachable).</summary>
 		public static List<PdmpSetupCheckItem> CheckSetup(Program program,long clinicNum,HttpMessageHandler httpMessageHandler=null) {
 			Meth.NoCheckMiddleTierRole();
-			List<PdmpSetupCheckItem> listItems=new List<PdmpSetupCheckItem>();
+			List<PdmpSetupCheckItem> listItems=Api.Clinical.PdmpCalls.IsOn() && PDMP.IsPdmpProgram(program) ? Api.Clinical.PdmpCalls.CheckSetup(program.ProgName,clinicNum) : null;
+			if(listItems!=null) {
+				return listItems;
+			}
+			listItems=new List<PdmpSetupCheckItem>();
 			EnsureProperties(program);
 			if(program.ProgName==ProgramName.Bamboo.ToString()) {
 				PdmpProperty pdmpProperty=new PdmpProperty() { ProgName=program.ProgName,ClinicNum=clinicNum };
@@ -681,7 +685,7 @@ namespace OpenPmsDentalBusiness {
 				if(!isUrlOk) {
 					return;
 				}
-				string reachProblem=PdmpHttp.CheckReachable(pdmpProperty.Url,certificate,httpMessageHandler);
+				string reachProblem=PdmpHttp.CheckReachable(pdmpProperty.Url,certificate,httpMessageHandler,hasClientCertificate:isBamboo);
 				if(reachProblem=="") {
 					listItems.Add(new PdmpSetupCheckItem(PdmpSetupCheckLevel.Ok,prefix+Lans.g("PDMP","The service answered.")));
 				}

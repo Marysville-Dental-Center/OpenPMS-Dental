@@ -16,6 +16,10 @@ namespace OpenPmsDentalBusiness {
 		public string Warning="";
 		///<summary>The Bamboo session between step 1 (SendData) and step 2 (GetBambooReportLink). Null for LogiCoy.</summary>
 		private PDMPBamboo _pdmpBamboo;
+		///<summary>With _isByServer: what the second step takes. Null when there is none.</summary>
+		private string _queryID;
+		///<summary>The OpenPMS API asked the service. It has recorded that the report was opened, too (RxPat), before it gave the address.</summary>
+		private bool _isByServer;
 
 		/// <summary>List of programs that can access PDMP bridge</summary>
 		private static List<string> _listPDMPProgNames=new List<string>() {
@@ -31,9 +35,15 @@ namespace OpenPmsDentalBusiness {
 		///<summary>True for Bamboo when step 1 returned a report that GetBambooReportLink can open.</summary>
 		public bool HasBambooReport {
 			get {
-				return _pdmpBamboo!=null && _pdmpBamboo.HasReport;
+				return _isByServer ? !string.IsNullOrEmpty(_queryID) : _pdmpBamboo!=null && _pdmpBamboo.HasReport;
 			}
 		}
+
+		///<summary>True when the server has written the record that the report was opened (RxPat), so that this computer doesn't.</summary>
+		public bool IsRecorded => _isByServer;
+
+		///<summary>Whether a wait can be cancelled. Not one for the server: it goes on, and the state's service keeps the question on its record.</summary>
+		public static bool IsWaitCancellable => !Api.Clinical.PdmpCalls.IsOn();
 
 		///<summary>Validates the program properties and runs the first vendor call. LogiCoy: the report URL is in Url. Bamboo: only the patient query
 		///runs; the scores are in Message, and GetBambooReportLink asks for the report once the user has confirmed. Throws ApplicationException
@@ -52,6 +62,10 @@ namespace OpenPmsDentalBusiness {
 			if(pat==null) {
 				sbErrors.AppendLine(Lans.g("PDMP","Please select a patient."));
 				throw new ApplicationException(sbErrors.ToString());
+			}
+			PDMP pdmpByServer=SendByServer(programCur,pat);
+			if(pdmpByServer!=null) {
+				return pdmpByServer;
 			}
 			PdmpProperty.EnsureProperties(programCur);
 			PdmpProperty propertyVals=new PdmpProperty() {
@@ -96,9 +110,37 @@ namespace OpenPmsDentalBusiness {
 			return pdmp;
 		}
 
+		///<summary>The same by the OpenPMS API (READS-L1). Null when the area isn't read through it, or the server doesn't make these calls. Throws PdmpException.</summary>
+		private static PDMP SendByServer(Program program,Patient patient) {
+			if(!Api.Clinical.PdmpCalls.IsOn() || !IsPdmpProgram(program)) {
+				return null;
+			}
+			Api.PdmpReport pdmpReport=Api.Clinical.PdmpCalls.Request(program.ProgName,patient.PatNum,Clinics.ClinicNum);
+			if(pdmpReport==null) {
+				return null;
+			}
+			PDMP pdmp=new PDMP { _isByServer=true };
+			if(program.ProgName==ProgramName.PDMP.ToString()) {
+				pdmp.Url=pdmpReport.Url.Trim();
+				return pdmp;
+			}
+			pdmp._queryID=pdmpReport.State==Api.Clinical.PdmpCalls.StateReport ? pdmpReport.QueryID : null;
+			pdmp.Message=PDMPBamboo.MakeResponse(patient,pdmpReport.Scores.Count==0 ? null : pdmpReport.Scores.Select(x => (x.ScoreType,x.ScoreValue)).ToList(),pdmpReport.Message,pdmp.HasBambooReport);
+			if(pdmpReport.CertificateNotAfter!=null) {
+				pdmp.Warning=PdmpCertificate.GetExpiryText(pdmpReport.CertificateNotAfter.Value.LocalDateTime);
+			}
+			return pdmp;
+		}
+
 		///<summary>Bamboo step 2, called only after the user clicks OK: requests the single-use report link, stores it in Url and returns it.
 		///Throws PdmpException.</summary>
 		public string GetBambooReportLink() {
+			if(_isByServer && HasBambooReport) {
+				string queryID=_queryID;
+				_queryID=null;//it counts once
+				Url=Api.Clinical.PdmpCalls.Open(ProgramName.Bamboo.ToString(),queryID);
+				return Url;
+			}
 			if(_pdmpBamboo==null) {
 				throw new PdmpException(PdmpErrorKind.VendorError,Lans.g("PDMP","No report was returned."));
 			}

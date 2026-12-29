@@ -199,7 +199,7 @@ namespace OpenPmsDentalBusiness.Api {
 				case ApiArea.ReferenceData:
 					//the settings of the program links come without their credentials: with the lists go the calls that need them (READS-L1)
 					arrayOperationIds=new[] { "getReferenceData",ApiOperations.ShowProgramLinkCredentials.OperationId,ApiOperations.ListCreditCardsStoredAtXCharge.OperationId,
-						ApiOperations.ShowCreditCardXChargeToken.OperationId }.Concat(Ledger.QuickBooksOnlineCalls.Operations.Select(x => x.OperationId)).ToArray();
+						ApiOperations.ShowCreditCardXChargeToken.OperationId }.Concat(Ledger.QuickBooksOnlineCalls.Operations.Concat(Clinical.PdmpCalls.Operations).Select(x => x.OperationId)).ToArray();
 					break;
 				case ApiArea.TasksCommlog:
 					arrayOperationIds=new[] { "getTaskView","getTaskEdit","getTaskListTree","getMyTasks","searchTasks","refreshDatedTasks","getMyAlertItems","countUnfinalizedInsPayments" };

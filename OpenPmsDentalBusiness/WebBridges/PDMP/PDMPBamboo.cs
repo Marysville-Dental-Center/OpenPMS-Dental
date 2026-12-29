@@ -100,18 +100,23 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		private string GetErrorResponse(string message,string[] details,ReportResponseTypeErrorSource source,bool isSourceSpecified) {
+			return MakeErrorText(message,details,isSourceSpecified ? source.ToString() : "");
+		}
+
+		///<summary>What the service said in place of a report. source: "" when it named none.</summary>
+		internal static string MakeErrorText(string message,string[] details,string source,string lan="Bamboo") {
 			StringBuilder strErr=new StringBuilder();
 			if(!string.IsNullOrWhiteSpace(message)) {
 				strErr.AppendLine(message);
 			}
 			if(details!=null && details.Length>0) {
-				strErr.AppendLine(Lans.g("Bamboo","Details:")+" "+string.Join("\n",details));
+				strErr.AppendLine(Lans.g(lan,"Details:")+" "+string.Join("\n",details));
 			}
-			if(isSourceSpecified && !string.IsNullOrWhiteSpace(strErr.ToString())) {
-				strErr.AppendLine(Lans.g("Bamboo","Source:")+" "+source.ToString());
+			if(!string.IsNullOrEmpty(source) && !string.IsNullOrWhiteSpace(strErr.ToString())) {
+				strErr.AppendLine(Lans.g(lan,"Source:")+" "+source);
 			}
 			if(strErr.Length==0) {
-				strErr.AppendLine(Lans.g("Bamboo","The service returned an error without a message."));
+				strErr.AppendLine(Lans.g(lan,"The service returned an error without a message."));
 			}
 			return strErr.ToString();
 		}
@@ -123,33 +128,34 @@ namespace OpenPmsDentalBusiness {
 		///	Note: This method is public for testing purposes only
 		///</summary>
 		public string GetResponse(ReportType report,string url) {
+			return MakeResponse(_pdmpProperties.PdmpPat,report.NarxScores?.Where(x => x!=null).Select(x => ($"{x.ScoreType}",$"{x.ScoreValue}")).ToList(),report.Message,!string.IsNullOrEmpty(url));
+		}
+
+		///<summary>GetResponse, also for what the OpenPMS API answers. listScores: null when the service gave none.</summary>
+		internal static string MakeResponse(Patient patient,List<(string type,string value)> listScores,string message,bool hasReport) {
 			string strFurtherActionNeeded=Lans.g("Bamboo","Search for the selected patient on your state PMP website.");
 			StringBuilder retVal=new StringBuilder();
-			retVal.AppendLine(Lans.g("Bamboo","Risk assessment for ")+_pdmpProperties.PdmpPat.LName+", "+_pdmpProperties.PdmpPat.FName);
-			if(report.NarxScores!=null) {
-				NarxScoreType[] narxMessage=report.NarxScores;
-				for(int i=0;i<narxMessage.Length;i++) {
-					if(narxMessage[i]==null) {
-						continue;
-					}
-					retVal.AppendLine(narxMessage[i].ScoreType+": "+narxMessage[i].ScoreValue);
+			retVal.AppendLine(Lans.g("Bamboo","Risk assessment for ")+patient.LName+", "+patient.FName);
+			if(listScores!=null) {
+				foreach((string type,string value) in listScores) {
+					retVal.AppendLine(type+": "+value);
 				}
-				if(!report.Message.IsNullOrEmpty()) {
-					retVal.AppendLine(report.Message);
+				if(!message.IsNullOrEmpty()) {
+					retVal.AppendLine(message);
 				}
 				else {
 					retVal.AppendLine(Lans.g("Bamboo","Some states do not require the full PDMP report to be viewed."));
 				}
 			}
-			else if (!report.Message.IsNullOrEmpty()) {
-				retVal.AppendLine(report.Message);
+			else if(!message.IsNullOrEmpty()) {
+				retVal.AppendLine(message);
 				retVal.AppendLine(strFurtherActionNeeded);
 			}
 			else {
 				retVal.AppendLine(Lans.g("Bamboo","No matches found for the selected patient."));
 				retVal.AppendLine(strFurtherActionNeeded);
 			}
-			if(!string.IsNullOrEmpty(url)) {
+			if(hasReport) {
 				retVal.AppendLine(Lans.g("Bamboo","Click 'OK' to continue on to the full report. Clicking 'Cancel' will result in an audit log not being created."));
 			}
 			return retVal.ToString();

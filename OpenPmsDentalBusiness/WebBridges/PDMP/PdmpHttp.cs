@@ -75,6 +75,11 @@ namespace OpenPmsDentalBusiness {
 			get { return Lans.g("PDMP","The client certificate was rejected or has expired. Check Setup."); }
 		}
 
+		///<summary>For LogiCoy, which has no client certificate.</summary>
+		public static string MessageNotSecure {
+			get { return Lans.g("PDMP","No secure connection to the service could be made. Check the url in Setup."); }
+		}
+
 		public static string MessageUnauthorized {
 			get { return Lans.g("PDMP","The username or password was rejected."); }
 		}
@@ -126,7 +131,7 @@ namespace OpenPmsDentalBusiness {
 					response=await httpClient.SendAsync(request).ConfigureAwait(false);
 				}
 				catch(Exception ex) {
-					throw MapSendException(ex);
+					throw MapSendException(ex,hasClientCertificate:isDigestAuth);
 				}
 				using(response) {
 					string responseBody=(response.Content==null) ? "" : await response.Content.ReadAsStringAsync().ConfigureAwait(false);
@@ -163,7 +168,7 @@ namespace OpenPmsDentalBusiness {
 		///<summary>Sends a bodyless GET to the origin of url (scheme, host and port) with the client certificate, to prove that the host resolves and the TLS
 		///handshake succeeds. Any HTTP status counts as reachable. Sends no patient data and no credentials besides the certificate.
 		///Returns "" when reachable, else the user message.</summary>
-		public static string CheckReachable(string url,X509Certificate2 clientCertificate,HttpMessageHandler httpMessageHandler=null) {
+		public static string CheckReachable(string url,X509Certificate2 clientCertificate,HttpMessageHandler httpMessageHandler=null,bool hasClientCertificate=true) {
 			Meth.NoCheckMiddleTierRole();
 			Uri uri;
 			try {
@@ -186,7 +191,7 @@ namespace OpenPmsDentalBusiness {
 				});
 			}
 			catch(Exception ex) {
-				return MapSendException(ex).Message;
+				return MapSendException(ex,hasClientCertificate).Message;
 			}
 			return "";
 		}
@@ -214,13 +219,13 @@ namespace OpenPmsDentalBusiness {
 			return VendorHttp.CreateClient(options,httpMessageHandler==null ? null : new NonDisposingHandler(httpMessageHandler));
 		}
 
-		///<summary>Maps a send failure to a PdmpException without exposing the URL or any body.</summary>
-		public static PdmpException MapSendException(Exception ex) {
+		///<summary>Maps a send failure to a PdmpException without exposing the URL or any body. hasClientCertificate: a failure of the secure connection is about this program's own certificate (Bamboo).</summary>
+		public static PdmpException MapSendException(Exception ex,bool hasClientCertificate=true) {
 			if(ex is PdmpException pdmpException) {
 				return pdmpException;
 			}
 			if(ex is AggregateException aggregateException && aggregateException.InnerExceptions.Count==1) {
-				return MapSendException(aggregateException.InnerException);
+				return MapSendException(aggregateException.InnerException,hasClientCertificate);
 			}
 			if(ex is VendorHttpException vendorHttpException) {
 				if(vendorHttpException.Failure==VendorHttpFailure.UrlRefused) {
@@ -233,6 +238,9 @@ namespace OpenPmsDentalBusiness {
 				return new PdmpException(PdmpErrorKind.Unreachable,MessageUnreachable,0,ex.GetType().Name);
 			}
 			if(IsTlsFailure(ex)) {
+				if(!hasClientCertificate) {
+					return new PdmpException(PdmpErrorKind.Unreachable,MessageNotSecure,0,ex.GetType().Name);
+				}
 				return new PdmpException(PdmpErrorKind.CertificateRejected,MessageCertificateRejected,0,ex.GetType().Name);
 			}
 			return new PdmpException(PdmpErrorKind.Unreachable,MessageUnreachable,0,ex.GetType().Name);

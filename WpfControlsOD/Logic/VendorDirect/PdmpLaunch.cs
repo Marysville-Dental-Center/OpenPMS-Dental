@@ -17,7 +17,7 @@ namespace WpfControls {
 			PDMP pDMP=null;
 			Provider provider=Providers.GetProv(Security.CurUser.ProvNum);
 			try {
-				OpenPmsDental.UI.ProgressWin progressWin=new OpenPmsDental.UI.ProgressWin();
+				OpenPmsDental.UI.ProgressWin progressWin=new OpenPmsDental.UI.ProgressWin { ShowCancelButton=PDMP.IsWaitCancellable };
 				progressWin.ActionMain=() => pDMP=PDMP.SendData(program,patient,provider);
 				progressWin.StartingMessage=Lans.g("PDMP","Fetching data...");
 				progressWin.ShowDialog();
@@ -28,7 +28,7 @@ namespace WpfControls {
 					if(string.IsNullOrWhiteSpace(pDMP.Url)) {//Logicoy errors throw exceptions.
 						throw new ApplicationException(Lans.g("PDMP","No report was returned."));
 					}
-					OpenReport(program,patient,pDMP.Url,isUrlSingleUse:false);
+					OpenReport(program,patient,pDMP.Url,isUrlSingleUse:false,isRecorded:pDMP.IsRecorded);
 					return;
 				}
 				//Bamboo: step 1 is done. Show the scores; ask for the report only if the user wants it.
@@ -51,14 +51,14 @@ namespace WpfControls {
 					return;//No ReportRequest is sent and no rxpat row is written.
 				}
 				string reportLink=null;
-				OpenPmsDental.UI.ProgressWin progressWinReport=new OpenPmsDental.UI.ProgressWin();
+				OpenPmsDental.UI.ProgressWin progressWinReport=new OpenPmsDental.UI.ProgressWin { ShowCancelButton=PDMP.IsWaitCancellable };
 				progressWinReport.ActionMain=() => reportLink=pDMP.GetBambooReportLink();
 				progressWinReport.StartingMessage=Lans.g("PDMP","Opening report...");
 				progressWinReport.ShowDialog();
 				if(progressWinReport.IsCancelled || string.IsNullOrWhiteSpace(reportLink)) {
 					return;
 				}
-				OpenReport(program,patient,reportLink,isUrlSingleUse:true);
+				OpenReport(program,patient,reportLink,isUrlSingleUse:true,isRecorded:pDMP.IsRecorded);
 			}
 			catch(ApplicationException appEx) {
 				MsgBox.Show(Lans.g("PDMP","An error occurred while loading ")+program.ProgName+"\n"+appEx.Message);
@@ -68,9 +68,11 @@ namespace WpfControls {
 			}
 		}
 
-		///<summary>Writes the rxpat access-log row and opens the report in the WebView2 window. A single-use link hides Refresh.</summary>
-		private static void OpenReport(Program program,Patient patient,string url,bool isUrlSingleUse) {
-			RxPats.CreatePdmpAccessLog(patient,Security.CurUser,program);
+		///<summary>Writes the rxpat access-log row, unless the server did, and opens the report in the WebView2 window. A single-use link hides Refresh.</summary>
+		private static void OpenReport(Program program,Patient patient,string url,bool isUrlSingleUse,bool isRecorded) {
+			if(!isRecorded) {
+				RxPats.CreatePdmpAccessLog(patient,Security.CurUser,program);
+			}
 			FormLauncher formLauncher=new FormLauncher(EnumFormName.FormWebView);
 			formLauncher.SetField("UrlBrowseTo",url);
 			if(isUrlSingleUse) {

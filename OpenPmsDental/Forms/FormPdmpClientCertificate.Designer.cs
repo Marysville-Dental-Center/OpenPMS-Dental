@@ -38,7 +38,7 @@ namespace OpenPmsDental {
 			this.labelIntro.Name = "labelIntro";
 			this.labelIntro.Size = new System.Drawing.Size(504, 34);
 			this.labelIntro.TabIndex = 0;
-			this.labelIntro.Text = "The prescription monitoring service identifies this program by a client certificate. Import the certificate file issued for this software, or use one already in the Windows certificate store.";
+			this.labelIntro.Text = "The monitoring service knows this program by a client certificate. Import the file issued for this software, or use one from the Windows certificate store.";
 			//
 			// labelClinic
 			//

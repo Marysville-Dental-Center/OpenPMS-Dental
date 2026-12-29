@@ -8,6 +8,7 @@ using System.Security.Cryptography.X509Certificates;
 using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Clinical;
 
 namespace OpenPmsDental {
 	///<summary>Imports the client certificate issued for this software (.pfx/.p12 and its password), points at one in the Windows certificate store
@@ -42,6 +43,10 @@ namespace OpenPmsDental {
 			}
 			labelClinic.Text=Lan.g(this,"Clinic")+": "+clinicText;
 			labelClinic.Visible=PrefC.HasClinicsEnabled;
+			if(PdmpCalls.IsOn()) {
+				labelIntro.Text=Lan.g(this,"The server uses this certificate with the monitoring service. Import the file issued for this software, or one from this computer's Windows store.");
+				butStore.Text=Lan.g(this,"Import from the Windows store...");
+			}
 			FillCurrent();
 		}
 
@@ -122,6 +127,10 @@ namespace OpenPmsDental {
 				if(inputBox.IsDialogCancel || inputBox.SelectedIndex<0) {
 					return;
 				}
+				if(PdmpCalls.IsOn()) {
+					ImportFromStore(listCertificates[inputBox.SelectedIndex]);
+					return;
+				}
 				if(!SetupListsL.TrySave(() => PdmpCertificate.SaveThumbprint(_program.ProgramNum,_clinicNum,listCertificates[inputBox.SelectedIndex].Thumbprint))) {
 					return;
 				}
@@ -131,6 +140,30 @@ namespace OpenPmsDental {
 				listCertificates.ForEach(x => x.Dispose());
 			}
 			FillCurrent();
+		}
+
+		///<summary>The server can't use this computer's store: the certificate goes to it with its key, by way of memory only.</summary>
+		private void ImportFromStore(X509Certificate2 certificate) {
+			byte[] arrayBytes=PdmpCertificate.Export(certificate,out string password);
+			if(arrayBytes==null) {
+				MsgBox.Show(this,"The key of this certificate can't be exported from this computer. Ask your vendor for a new one, or have IT export it as a .pfx file, and import that here.");
+				return;
+			}
+			try {
+				string description="";
+				if(!SetupListsL.TrySave(() => description=PdmpCertificate.SaveImported(_program.ProgramNum,_clinicNum,arrayBytes,password))) {
+					return;
+				}
+				SetupListsL.SetInvalid(InvalidType.Programs);
+				MsgBox.Show(Lan.g(this,"Certificate imported.")+"\r\n"+description);
+				FillCurrent();
+			}
+			catch(PdmpException ex) {
+				MsgBox.Show(ex.Message);
+			}
+			finally {
+				Array.Clear(arrayBytes,0,arrayBytes.Length);
+			}
 		}
 
 		private void butRemove_Click(object sender,EventArgs e) {

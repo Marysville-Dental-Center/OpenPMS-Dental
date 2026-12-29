@@ -125,7 +125,11 @@ namespace OpenPmsDentalBusiness {
 			if(certificate==null || !IsExpiringSoon(certificate,dateTimeUtcNow)) {
 				return "";
 			}
-			return Lans.g("PDMP","The client certificate expires on")+" "+certificate.NotAfter.ToShortDateString()+". "
+			return GetExpiryText(certificate.NotAfter);
+		}
+
+		internal static string GetExpiryText(DateTime dateTimeNotAfter) {
+			return Lans.g("PDMP","The client certificate expires on")+" "+dateTimeNotAfter.ToShortDateString()+". "
 				+Lans.g("PDMP","Ask your vendor for a new one and import it in Setup.");
 		}
 
@@ -234,6 +238,18 @@ namespace OpenPmsDentalBusiness {
 			return listCertificates;
 		}
 
+		///<summary>The certificate with its key as a .pfx file in memory, for the server, which can't use the store of a computer. password: a random one, made for it. Null when the key can't be exported.</summary>
+		public static byte[] Export(X509Certificate2 certificate,out string password) {
+			Meth.NoCheckMiddleTierRole();
+			password=Convert.ToBase64String(RandomNumberGenerator.GetBytes(24));
+			try {
+				return certificate.ExportPkcs12(Pkcs12ExportPbeParameters.Pbes2Aes256Sha256,password);
+			}
+			catch(CryptographicException) {
+				return null;
+			}
+		}
+
 		///<summary>Upper case hex without spaces or the invisible mark that Windows' certificate dialog copies in front of a thumbprint.</summary>
 		public static string NormalizeThumbprint(string thumbprint) {
 			Meth.NoCheckMiddleTierRole();
@@ -252,6 +268,10 @@ namespace OpenPmsDentalBusiness {
 			string description;
 			using(X509Certificate2 certificate=Import(arrayPfxBytes,password,DateTime.UtcNow)) {
 				description=Describe(certificate);
+			}
+			if(Api.Clinical.PdmpCalls.IsOn()) {
+				Api.Clinical.PdmpCalls.ImportCertificate(clinicNum,arrayPfxBytes,password??"");//checked and entered in the audit trail by the server, too
+				return description;
 			}
 			bool isWrittenByApi=Api.SetupLists.ProgramLinkSave.RunTogether(programNum,() => {
 				if(!VendorCredentials.WriteSecret(programNum,PdmpProperty.BambooAuthToken,clinicNum,Convert.ToBase64String(arrayPfxBytes))

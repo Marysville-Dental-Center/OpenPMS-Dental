@@ -17,7 +17,6 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 			"PaySimple at the desk",//a sale on a saved card or bank account, removing one
 			"Global Payments V2 at the desk, and the test in its setup",//a sale, a refund at the terminal, saving and removing a card
 			"Postcards (PostcardMania)",
-			"PDMP: the report of a patient, the check of the setup",
 		};
 
 		///<summary>Why the program links can't be read through the API with these areas; "" when they can, or are not.</summary>
