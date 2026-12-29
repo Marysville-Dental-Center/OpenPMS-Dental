@@ -48,7 +48,7 @@ namespace GroupNoteTests {
 		[TestMethod]
 		public void ProgressNotes_PlaceGroupNotes() {
 			string source=Read("OpenPmsDentalBusiness","Db Multi Table","ChartModules.cs");
-			StringAssert.Contains(source,"GroupNotes.PlaceAfterAttachedProcs(rows,ProcGroupItems.GetPatientData(patNum))");
+			StringAssert.Contains(source,"GroupNotes.PlaceAfterAttachedProcs(rows,progNotesRaw.GetProcGroupItems())");
 		}
 
 		[TestMethod]

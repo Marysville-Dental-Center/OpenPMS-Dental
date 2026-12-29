@@ -1488,6 +1488,7 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - Chart, progress notes: a lab case whose laboratory is gone is shown, with "(laboratory not found)", and a Canadian lab fee whose procedure was deleted, with "(procedure not found)". Both were left out without a word.
 - Chart, progress notes: the search finds a clinic by its name.
 - Chart, progress notes: the box "Sheets" also hides eForms and questionnaires; and rows of the same moment keep their places at each refresh.
+- Group Note: the signature of a note with one procedure attached twice always shows as valid. The database chose the order that it was checked in, so it could be called invalid.
 - Chart, planned appointments: what a planned appointment became is always looked up for the patient shown. After another patient's notes were read, the row could say that nothing was scheduled.
 - Chart, planned appointments: one whose appointment was broken, is unscheduled or completed has that color, whatever its date.
 - Chart, patient information: "(pending)" stands at the insurance that is pending; with a medical plan in the first place it was said of the wrong one. A super family whose head cannot be found no longer stops the Chart.
