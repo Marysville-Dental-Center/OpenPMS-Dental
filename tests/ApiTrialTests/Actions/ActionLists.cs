@@ -72,7 +72,7 @@ namespace ApiTrialTests.Actions {
 			{ "Accounting",new ActionList("M-L",_arrayGroupTwo.Union(new[] { ApiArea.Ledger,ApiArea.Accounting }).ToArray(),AccountingActions.Actions.Select(LedgerWindows.WithChangeBackOfAccounting).ToArray(),AccountingActions.Races) },
 			{ "Security",new ActionList("M-K",_arrayGroupTwo.Union(new[] { ApiArea.Security }).ToArray(),SecurityActions.Actions,SecurityActions.Races) },
 			{ "Claims",new ActionList(new[] { "claim","claimattach","claimcondcodelog","claimpayment","claimproc","claimsnapshot","claimtracking","claimvalcodelog","etrans","etrans835","etrans835attach","etransmessagetext" },_arrayGroupTwo.Union(new[] { ApiArea.Claims }).ToArray(),ClaimsActions.Actions.Concat(ClaimsPaymentsActions.Actions).Concat(ClaimsErasActions.Actions)
-				.Concat(ClaimsOtherActions.Actions).Concat(ClaimsSendActions.Actions).Concat(ClaimsDailyActions.Actions).Concat(ClaimsMaintenanceActions.Actions).ToArray(),
+				.Concat(ClaimsOtherActions.Actions).Concat(ClaimsSendActions.Actions).Concat(ClaimsDailyActions.Actions).Concat(ClaimsLockActions.Actions).Concat(ClaimsMaintenanceActions.Actions).ToArray(),
 				ClaimsActions.Races.Concat(ClaimsPaymentsActions.Races).Concat(ClaimsErasActions.Races).Concat(ClaimsSendActions.Races).Concat(ClaimsMaintenanceActions.Races).ToArray()) },
 			{ "Maintenance",new ActionList(new[] { "maintfield","maintitem","maintrecord","maintrecordvalue","maintstep" },_arrayGroupTwo,MaintenanceAreaActions.Actions,Array.Empty<TrialRace>()) },
 			{ "PatientMerge",new ActionList(new[] { "patient","patientlink" },_arrayGroupTwo,PatientMergeActions.Actions,PatientMergeActions.Races) },
