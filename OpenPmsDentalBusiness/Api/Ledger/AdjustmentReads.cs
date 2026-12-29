@@ -21,13 +21,17 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 
 		///<summary>For a caller that waits for the answer. Null: the adjustment does not exist any more. Throws ApiException.</summary>
 		public static DbAdjustment? Read(long adjNum) {
-			AdjustmentQuestion adjustmentQuestion=AdjustmentQuestion.OfStored(adjNum);
 			try {
-				return new AdjustmentData(adjustmentQuestion,SetupLists.SetupListCalls.Send<JsonObject>(adjustmentQuestion.MakeCall()).Value!).Adjustment;
+				return Read(AdjustmentQuestion.OfStored(adjNum)).Adjustment;
 			}
 			catch(ApiException ex) when(ex.Status==404) {
 				return null;
 			}
+		}
+
+		///<summary>For a window with a question of its own. Waits for the answer. Throws ApiException.</summary>
+		public static AdjustmentData Read(AdjustmentQuestion adjustmentQuestion) {
+			return new AdjustmentData(adjustmentQuestion,SetupLists.SetupListCalls.Send<JsonObject>(adjustmentQuestion.MakeCall()).Value!);
 		}
 	}
 

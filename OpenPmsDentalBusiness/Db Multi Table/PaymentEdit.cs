@@ -1121,58 +1121,25 @@ namespace OpenPmsDentalBusiness {
 			return allocatedDebit;
 		}
 
-		///<summary>Returns a list of AccountEntries with manipulated amounts due to entities that are explicitly linked to them.
-		///An explicit link is a match between an entity itself (procedure, adjustment, etc) along with matching patient, provider, and clinic.</summary>
-		private static List<AccountEntry> ExplicitlyLinkCredits(List<AccountEntry> listAccountEntries,List<PaySplit> listSplitsCurrentAndHistoric,bool hasInsOverpay=false,bool hasOffsettingAdjustmets=true) {
-			Meth.NoCheckMiddleTierRole();//Private method
-			List<AccountEntry> listExplicitAccountCharges=listAccountEntries
-				.FindAll(x => x.GetType().In(typeof(Procedure),typeof(FauxAccountEntry),typeof(Adjustment)));
-			//Create a dictionary that can easily find a corresponding AccountEntry for a specific PaySplit.
-			//Old logic did not consider the fact that the same PaySplit could be in multiple AccountEntries so maybe that scenario isn't possible.
-			Dictionary<string,AccountEntry> dictPaySplitAccountEntries=new Dictionary<string,AccountEntry>();
-			foreach(AccountEntry splitEntry in listAccountEntries.FindAll(x => x.GetType()==typeof(PaySplit))) {
-				foreach(PaySplit paySplit in splitEntry.SplitCollection) {
-					dictPaySplitAccountEntries[(string)paySplit.TagOD]=splitEntry;
-				}
+		///<summary>READS-PAYMENTS, piece P4: what the splits of the screen do to an account that the OpenPMS API has worked out without them (AccountChargeRows). First each on what it is attached to; then what is left
+		///of them, with the credits of the account that still have something, by the implicit rule. Each list is the caller's own to give away: their amounts change.</summary>
+		///<param name="listAccountEntries">With AmountEnd as it is after what is attached to them.</param>
+		///<param name="listPaySplitsCredits">The stored splits, with what each still has.</param>
+		///<param name="isExplicitOnly">Without the implicit rule.</param>
+		internal static List<AccountEntry> LinkSplitsOfScreen(List<AccountEntry> listAccountEntries,List<PaySplit> listPaySplitsScreen,List<PaySplit> listPaySplitsCredits,List<PayAsTotal> listPayAsTotals,long patNum,
+			bool isExplicitOnly)
+		{
+			ExplicitlyLinkSplits(listAccountEntries.FindAll(x => x.GetType().In(typeof(Procedure),typeof(FauxAccountEntry),typeof(Adjustment))),new Dictionary<string,AccountEntry>(),listPaySplitsScreen);
+			if(isExplicitOnly) {
+				return listAccountEntries;
 			}
-			#region Adjustments
-			foreach(AccountEntry accountEntryProc in listExplicitAccountCharges.Where(x => x.GetType()==typeof(Procedure))) {
-				//Find every adjustment entry that is explicitly linked to the current procedure and directly manipulate the AmountEnd for both.
-				List<AccountEntry> listAdjEntries=listExplicitAccountCharges.FindAll(x => x.GetType()==typeof(Adjustment)
-					&& x.ProcNum==accountEntryProc.ProcNum
-					&& x.PatNum==accountEntryProc.PatNum
-					&& x.ProvNum==accountEntryProc.ProvNum
-					&& x.ClinicNum==accountEntryProc.ClinicNum);
-				if(listAdjEntries.IsNullOrEmpty()) {
-					continue;
-				}
-				//Remove the entire amount of the negative adjustment (even if the procedure is sent into the negative).
-				//This is so that we do not accidentally implicitly pay off anything associated to the same pat/prov/clinic later (if implicit linking).
-				decimal sumAdjs=listAdjEntries.Sum(x => x.AmountEnd);
-				accountEntryProc.AdjustedAmt=sumAdjs;
-				accountEntryProc.AmountEnd+=sumAdjs;
-				listAdjEntries.ForEach(x => x.AmountEnd=0);
-			}
-			//Allow positive and negative adjustments that are incorrectly linked to the same procedure to offset each other if they have the same pat/prov/clinic.
-			List<AccountEntry> listAdjProcNegEntries=listExplicitAccountCharges.FindAll(x => x.GetType()==typeof(Adjustment)
-				&& x.ProcNum > 0
-				&& x.PayPlanNum==0
-				&& CompareDecimal.IsLessThanZero(x.AmountEnd));
-			List<AccountEntry> listAdjProcPosEntries=listExplicitAccountCharges.FindAll(x => x.GetType()==typeof(Adjustment)
-				&& x.ProcNum > 0
-				&& x.PayPlanNum==0
-				&& CompareDecimal.IsGreaterThanZero(x.AmountEnd));
-			for(int i=0;i<listAdjProcNegEntries.Count;i++) {
-				//Create a new list of account entries that will hold all of the negative and positive adjustments that match pat/prov/clinic along with the procedure.
-				List<AccountEntry> listAdjProcPosNegEntries=new List<AccountEntry>() { listAdjProcNegEntries[i] };
-				listAdjProcPosNegEntries.AddRange(listAdjProcPosEntries.FindAll(x => x.ProcNum==listAdjProcNegEntries[i].ProcNum
-					&& x.PatNum==listAdjProcNegEntries[i].PatNum
-					&& x.ProvNum==listAdjProcNegEntries[i].ProvNum
-					&& x.ClinicNum==listAdjProcNegEntries[i].ClinicNum));
-				//Have any adjustments found balance each other out as much as possible.
-				BalanceAccountEntries(ref listAdjProcPosNegEntries);
-			}
-			#endregion
+			List<PaySplit> listPaySplits=listPaySplitsCredits.Concat(listPaySplitsScreen).Where(x => !CompareDouble.IsZero(x.SplitAmt)).ToList();
+			return ImplicitlyLinkCredits(ref listPaySplits,listPayAsTotals,listAccountEntries,listPaySplitsScreen,null,patNum,isPatPrefer:false).ListAccountCharges;
+		}
+
+		///<summary>Each split on what it is attached to. The amounts of the entries and of the splits change.</summary>
+		///<param name="dictPaySplitAccountEntries">For an income transfer: the entry of each split, by its TagOD.</param>
+		private static void ExplicitlyLinkSplits(List<AccountEntry> listExplicitAccountCharges,Dictionary<string,AccountEntry> dictPaySplitAccountEntries,List<PaySplit> listSplitsCurrentAndHistoric) {
 			//Group up all current and historical splits by Pat/Prov/Clinic for explicit linking.
 			var dictPatProvClinicSplits=listSplitsCurrentAndHistoric.Where(x => !CompareDouble.IsZero(x.SplitAmt))
 				.GroupBy(x => new { x.PatNum,x.ProvNum,x.ClinicNum })
@@ -1336,6 +1303,61 @@ namespace OpenPmsDentalBusiness {
 				}
 				#endregion
 			}
+		}
+
+		///<summary>Returns a list of AccountEntries with manipulated amounts due to entities that are explicitly linked to them.
+		///An explicit link is a match between an entity itself (procedure, adjustment, etc) along with matching patient, provider, and clinic.</summary>
+		private static List<AccountEntry> ExplicitlyLinkCredits(List<AccountEntry> listAccountEntries,List<PaySplit> listSplitsCurrentAndHistoric,bool hasInsOverpay=false,bool hasOffsettingAdjustmets=true) {
+			Meth.NoCheckMiddleTierRole();//Private method
+			List<AccountEntry> listExplicitAccountCharges=listAccountEntries
+				.FindAll(x => x.GetType().In(typeof(Procedure),typeof(FauxAccountEntry),typeof(Adjustment)));
+			//Create a dictionary that can easily find a corresponding AccountEntry for a specific PaySplit.
+			//Old logic did not consider the fact that the same PaySplit could be in multiple AccountEntries so maybe that scenario isn't possible.
+			Dictionary<string,AccountEntry> dictPaySplitAccountEntries=new Dictionary<string,AccountEntry>();
+			foreach(AccountEntry splitEntry in listAccountEntries.FindAll(x => x.GetType()==typeof(PaySplit))) {
+				foreach(PaySplit paySplit in splitEntry.SplitCollection) {
+					dictPaySplitAccountEntries[(string)paySplit.TagOD]=splitEntry;
+				}
+			}
+			#region Adjustments
+			foreach(AccountEntry accountEntryProc in listExplicitAccountCharges.Where(x => x.GetType()==typeof(Procedure))) {
+				//Find every adjustment entry that is explicitly linked to the current procedure and directly manipulate the AmountEnd for both.
+				List<AccountEntry> listAdjEntries=listExplicitAccountCharges.FindAll(x => x.GetType()==typeof(Adjustment)
+					&& x.ProcNum==accountEntryProc.ProcNum
+					&& x.PatNum==accountEntryProc.PatNum
+					&& x.ProvNum==accountEntryProc.ProvNum
+					&& x.ClinicNum==accountEntryProc.ClinicNum);
+				if(listAdjEntries.IsNullOrEmpty()) {
+					continue;
+				}
+				//Remove the entire amount of the negative adjustment (even if the procedure is sent into the negative).
+				//This is so that we do not accidentally implicitly pay off anything associated to the same pat/prov/clinic later (if implicit linking).
+				decimal sumAdjs=listAdjEntries.Sum(x => x.AmountEnd);
+				accountEntryProc.AdjustedAmt=sumAdjs;
+				accountEntryProc.AmountEnd+=sumAdjs;
+				listAdjEntries.ForEach(x => x.AmountEnd=0);
+			}
+			//Allow positive and negative adjustments that are incorrectly linked to the same procedure to offset each other if they have the same pat/prov/clinic.
+			List<AccountEntry> listAdjProcNegEntries=listExplicitAccountCharges.FindAll(x => x.GetType()==typeof(Adjustment)
+				&& x.ProcNum > 0
+				&& x.PayPlanNum==0
+				&& CompareDecimal.IsLessThanZero(x.AmountEnd));
+			List<AccountEntry> listAdjProcPosEntries=listExplicitAccountCharges.FindAll(x => x.GetType()==typeof(Adjustment)
+				&& x.ProcNum > 0
+				&& x.PayPlanNum==0
+				&& CompareDecimal.IsGreaterThanZero(x.AmountEnd));
+			for(int i=0;i<listAdjProcNegEntries.Count;i++) {
+				//Create a new list of account entries that will hold all of the negative and positive adjustments that match pat/prov/clinic along with the procedure.
+				List<AccountEntry> listAdjProcPosNegEntries=new List<AccountEntry>() { listAdjProcNegEntries[i] };
+				listAdjProcPosNegEntries.AddRange(listAdjProcPosEntries.FindAll(x => x.ProcNum==listAdjProcNegEntries[i].ProcNum
+					&& x.PatNum==listAdjProcNegEntries[i].PatNum
+					&& x.ProvNum==listAdjProcNegEntries[i].ProvNum
+					&& x.ClinicNum==listAdjProcNegEntries[i].ClinicNum));
+				//Have any adjustments found balance each other out as much as possible.
+				BalanceAccountEntries(ref listAdjProcPosNegEntries);
+			}
+			#endregion
+			ExplicitlyLinkSplits(listExplicitAccountCharges,dictPaySplitAccountEntries,listSplitsCurrentAndHistoric);
 			#region Insurance Overpayments
 			//Insurance overpayments should not be transferred around. The user needs to be warned to manually handle this scenario themselves.
 			List<AccountEntry> listInsProcEntries=listExplicitAccountCharges.FindAll(x => x.GetType()==typeof(Procedure) && x.InsPayAmt > 0);

@@ -46,8 +46,11 @@ namespace OpenPmsDental {
 			_patient=patient;
 			_listProcNums=listProcNums??new List<long>();
 			_listAdjustments=listAdjustments??new List<Adjustment>();
-			_loadData=PaymentEdit.GetLoadData(patient,new Payment(),true,false);
 			_program=Programs.GetCur(ProgramName.Transworld);
+			if(LedgerL.IsReadThroughApi) {
+				return;
+			}
+			_loadData=PaymentEdit.GetLoadData(patient,new Payment(),true,false);
 			_patientGuar=Patients.GetGuarForPat(_patient.PatNum);
 		}
 
@@ -58,6 +61,12 @@ namespace OpenPmsDental {
 				DialogResult=DialogResult.Cancel;
 				return;
 			}
+			if(!Reads_Open()) {
+				Fill();
+			}
+		}
+
+		private void Fill() {
 			dateAdjustment.Text=DateTime.Today.ToShortDateString();
 			_rigorousAdjustment=PrefC.GetEnum<RigorousAdjustments>(PrefName.RigorousAdjustments);
 			checkOnlyTsiExcludedAdjTypes.CheckedChanged-=checkOnlyTsiExcludedAdjTypes_Checked;
@@ -67,12 +76,12 @@ namespace OpenPmsDental {
 					&& (x.PropertyDesc==ProgramProperties.PropertyDescs.TransWorld.SyncExcludePosAdjType
 						|| x.PropertyDesc==ProgramProperties.PropertyDescs.TransWorld.SyncExcludeNegAdjType));
 			//use guar's clinic if clinics are enabled and props for that clinic exist, otherwise use ClinicNum 0
-			List<ProgramProperty> listProgramPropertiesForClinicExcludedAdjTypes=listProgramPropertiesExcludedAdjTypes.FindAll(x=>x.ClinicNum==_patientGuar.ClinicNum);
+			List<ProgramProperty> listProgramPropertiesForClinicExcludedAdjTypes=listProgramPropertiesExcludedAdjTypes.FindAll(x=>x.ClinicNum==GetClinicNumGuarantor());
 			if(!PrefC.HasClinicsEnabled || listProgramPropertiesForClinicExcludedAdjTypes.Count==0){
 				listProgramPropertiesForClinicExcludedAdjTypes=listProgramPropertiesExcludedAdjTypes.FindAll(x=>x.ClinicNum==0);
 			}
 			_listExcludedAdjTypeNums=listProgramPropertiesForClinicExcludedAdjTypes.Select(x=>PIn.Long(x.PropertyValue,false)).ToList();
-			if(_program.Enabled && Patients.IsGuarCollections(_patientGuar.PatNum) && _listExcludedAdjTypeNums.Any(x => x>0)) { //Transworld program link is enabled and the patient is part of a family where the guarantor has been sent to TSI
+			if(_program.Enabled && IsGuarantorInCollections() && _listExcludedAdjTypeNums.Any(x => x>0)) { //Transworld program link is enabled and the patient is part of a family where the guarantor has been sent to TSI
 				checkOnlyTsiExcludedAdjTypes.Checked=true;
 			}
 			else {
@@ -366,15 +375,16 @@ namespace OpenPmsDental {
 			//Setting isIncomeTxfr to True will only perform explicit linking; False will perform both explicit and implicit.
 			//The 'Only allocated credits' and 'Exclude all credits' radio boxes should perform explicit linking only (isIncomeTxfr = true)
 			//The 'Include all credits' radio box should perform both explicit and implicit linking (isIncomeTxfr = false)
-			PaymentEdit.ConstructResults constructResults=PaymentEdit.ConstructAndLinkChargeCredits(_patient.PatNum,
+			List<AccountEntry> listAccountEntries=_apiDialog!=null ? _apiDialog.Data.Charges.GetRows(radioIncludeAll.Checked).ConvertAll(x => x.Entry)
+				: PaymentEdit.ConstructAndLinkChargeCredits(_patient.PatNum,
 				listPatNums:ListTools.FromSingle(_patient.PatNum),
 				isIncomeTxfr:!radioIncludeAll.Checked,
 				loadData:_loadData,
-				hasInsOverpay:true);
+				hasInsOverpay:true).ListAccountEntries;
 			//Manually add the adjustments that were added within this window to the list of account entries.
-			constructResults.ListAccountEntries.AddRange(_listAdjustments.Select(x => new AccountEntry(x)));
+			listAccountEntries.AddRange(_listAdjustments.Select(x => new AccountEntry(x)));
 			//Project the list of account entries into helper objects after grouping them up by procedures. Unassigned adjustments should show last.
-			return constructResults.ListAccountEntries
+			return listAccountEntries
 				.FindAll(x => x.PatNum==_patient.PatNum
 					&& (x.GetType()==typeof(Adjustment) && _listAdjustments.Contains(x.Tag) || (x.GetType()==typeof(Procedure) && ((Procedure)x.Tag).ProcStatus==ProcStat.C)))
 				.GroupBy(x => x.ProcNum)
@@ -587,7 +597,7 @@ namespace OpenPmsDental {
 					}
 				}
 			}
-			if(_program.Enabled && Patients.IsGuarCollections(_patientGuar.PatNum) && _listExcludedAdjTypeNums.Any(x => x>0)) {
+			if(_program.Enabled && IsGuarantorInCollections() && _listExcludedAdjTypeNums.Any(x => x>0)) {
 				//The list can have both kinds: each question that applies.
 				if(_listAdjustments.Exists(x => _listExcludedAdjTypeNums.Contains(x.AdjType))
 					&& !MsgBox.Show(this,MsgBoxButtons.OKCancel,"The guarantor of this family has been sent to TSI for a past due balance and you have selected an adjustment type that is excluded from being synched with TSI."
@@ -609,14 +619,6 @@ namespace OpenPmsDental {
 				}
 			}
 			//Now we should be guaranteed to have adjustments.
-			//Make a deep copy of _loadData since we're going to be faking it like the adjustments have already been inserted into the database.
-			PaymentEdit.LoadData loadData=_loadData.Copy();
-			//Act like the new adjustments have been inserted into the database which should manipulate any corresponding procedure AmountEnd values.
-			loadData.ConstructChargesData.ListAdjustments.AddRange(_listAdjustments);
-			PaymentEdit.ConstructResults constructResults=PaymentEdit.ConstructAndLinkChargeCredits(_patient.PatNum,
-				listPatNums:ListTools.FromSingle(_patient.PatNum),
-				isIncomeTxfr:!radioIncludeAll.Checked,
-				loadData:loadData,hasInsOverpay:true);
 			//The global lock holds for amounts of zero too, as in Edit Adjustment; the user's own date limit doesn't.
 			List<DateTime> listDatesAdj=_listAdjustments.Select(x => x.AdjDate.Date).Distinct().ToList();
 			for(int i=0;i<listDatesAdj.Count;i++) {

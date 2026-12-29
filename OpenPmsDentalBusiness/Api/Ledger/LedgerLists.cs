@@ -42,7 +42,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		private const int PAGES_MAX=50;
 
 		#region Values
-		private static string ToDate(DateTime date) {
+		internal static string ToDate(DateTime date) {
 			return date.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture);
 		}
 
@@ -103,6 +103,19 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			return table;
 		}
 		#endregion Values
+
+		#region Income transfers
+		///<summary>Those of the family: payments without a type.</summary>
+		public static ApiListQuestion AskTransfers(IReadOnlyCollection<long> listPatNums) {
+			return new ApiListQuestion(ApiOperations.ListPayments,new (string,string?)[] { ("PatNums",string.Join(",",listPatNums.Distinct().Select(ProcedureCalls.ToText))),("PayType","0") },patNums:listPatNums);
+		}
+
+		public static List<Payment> ReadTransfers(ApiListQuestion apiListQuestion,JsonObject jsonObject) {
+			ApiOperation apiOperation=ApiOperations.ListPayments;
+			return ReadPages<JsonObject,Payment>(apiListQuestion,jsonObject,apiOperation,x => LedgerCalls.ToRows<Payment>(x["Items"],apiOperation),
+				x => x["Next"]==null ? 0 : int.MaxValue,x => x.PayNum);//this list only says whether there are more
+		}
+		#endregion Income transfers
 
 		#region Online Payments
 		public static ApiListQuestion AskOnlinePayments(DateTime dateFrom,DateTime dateTo,IEnumerable<ProcessStat> listProcessStats,IEnumerable<CreditCardSource> listCreditCardSources) {

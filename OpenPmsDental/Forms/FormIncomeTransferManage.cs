@@ -40,7 +40,10 @@ namespace OpenPmsDental {
 
 		///<summary>Refreshes all of the data from the database and updates the UI accordingly.</summary>
 		private void RefreshWindow() {
-			FillTransfers();
+			if(Reads_Ask()) {
+				return;
+			}
+			FillTransfers(Payments.GetTransfers(_family.GetPatNums()));
 			FillGridCharges();
 			//IsIncomeTransferNeeded must be called after FillGridCharges has been invoked so that _constructResults is not null.
 			butTransfer.Enabled=IsTransferRigorousNeeded();
@@ -55,7 +58,7 @@ namespace OpenPmsDental {
 		}
 
 		///<summary></summary>
-		private void FillTransfers() {
+		private void FillTransfers(List<Payment> listPayments) {
 			string translationName=gridTransfers.TranslationName;
 			gridTransfers.BeginUpdate();
 			gridTransfers.Columns.Clear();
@@ -65,7 +68,7 @@ namespace OpenPmsDental {
 			}
 			gridTransfers.Columns.Add(new GridColumn(Lan.g(translationName,"Paid By"),80){ IsWidthDynamic=true });
 			gridTransfers.ListGridRows.Clear();
-			List<Payment> listPaymentTransfers=Payments.GetTransfers(_family.GetPatNums()).OrderBy(x => x.PayDate).ToList();
+			List<Payment> listPaymentTransfers=listPayments.OrderBy(x => x.PayDate).ToList();
 			for(int i = 0;i<listPaymentTransfers.Count;i++) {
 				GridRow row=new GridRow();
 				row.Cells.Add(listPaymentTransfers[i].PayDate.ToShortDateString());
@@ -96,15 +99,15 @@ namespace OpenPmsDental {
 			gridImbalances.Columns.Add(new GridColumn(Lan.g(this,"Credits"),80,HorizontalAlignment.Right,GridSortingStrategy.AmountParse));
 			gridImbalances.Columns.Add(new GridColumn(Lan.g(this,"Balance"),80,HorizontalAlignment.Right,GridSortingStrategy.AmountParse));
 			gridImbalances.ListGridRows.Clear();
-			if(_constructResults==null || doRefreshData) {
+			if(_accountChargeRows==null && (_constructResults==null || doRefreshData)) {
 				_constructResults=PaymentEdit.ConstructAndLinkChargeCredits(_family.GetPatNums(),_patient.PatNum,
 					new List<PaySplit>(),new Payment(),new List<AccountEntry>(),isIncomeTxfr:true,dateAsOf:datePickerAsOf.Value);
 			}
+			List<AccountEntry> listAccountEntriesAll=_accountChargeRows?.ListRows.ConvertAll(x => x.Entry)??_constructResults.ListAccountEntries;
 			//Get information for all patients including those not currently present within the family.
-			List<long> listPatNums=_constructResults.ListAccountEntries.Select(x => x.PatNum).Distinct().ToList();
-			List<Patient>listPatients=Patients.GetLimForPats(listPatNums);
+			List<Patient>listPatients=_accountChargeRows?.ListPatients??Patients.GetLimForPats(listAccountEntriesAll.Select(x => x.PatNum).Distinct().ToList());
 			//Group up account entries by Pat/Prov/Clinic
-			List<List<AccountEntry>> listListsAccountEntries=_constructResults.ListAccountEntries
+			List<List<AccountEntry>> listListsAccountEntries=listAccountEntriesAll
 				.GroupBy(x => new { x.PatNum,x.ProvNum,x.ClinicNum })
 				.Select(x => new List<AccountEntry>(x.ToList())).ToList();
 			for(int i = 0;i<listListsAccountEntries.Count;i++) {
@@ -209,6 +212,9 @@ namespace OpenPmsDental {
 			if(!Security.IsAuthorized(EnumPermType.PaymentCreate,datePickerAsOf.Value)) {
 				return false;
 			}
+			if(_accountChargeRows!=null) {
+				return true;//the API refuses a transfer with income on a deleted procedure, and says which
+			}
 			string dbmLog=DatabaseMaintenances.ProcedurelogDeletedWithAttachedIncome(false,DbmMode.Breakdown,_patient.PatNum);
 			if(dbmLog!="") {
 				MsgBoxCopyPaste msgBoxCopyPaste=new MsgBoxCopyPaste(dbmLog);
@@ -261,9 +267,11 @@ namespace OpenPmsDental {
 		///before.</summary>
 		private void TransferRouted(bool isRigorous) {
 			List<string> listWarnings=null;
+			using IDisposable saves=_apiListCharges?.Saves();
 			if(!LedgerL.TrySave(this,() => listWarnings=PaymentSaves.Transfer(this,_patient.PatNum,datePickerAsOf.Value,isRigorous,Clinics.ClinicNum))) {
 				return;
 			}
+			Reads_ForgetTransfers();
 			RefreshWindow();
 			if(listWarnings.Count>0) {
 				MsgBoxCopyPaste msgBoxCopyPaste=new MsgBoxCopyPaste("The following warnings happened during the income transfer process."
@@ -273,6 +281,10 @@ namespace OpenPmsDental {
 		}
 
 		private void checkShowBreakdown_CheckedChanged(object sender,EventArgs e) {
+			if(_apiListCharges!=null) {
+				_apiListCharges.Redraw();
+				return;
+			}
 			FillGridCharges(doRefreshData:false);
 		}
 
@@ -281,9 +293,11 @@ namespace OpenPmsDental {
 		}
 
 		private void gridTransfers_CellDoubleClick(object sender,ODGridClickEventArgs e) {
+			using IDisposable saves=_apiListCharges?.Saves();
 			using FormPayment formPayment=new FormPayment(_patient,_family,(Payment)gridTransfers.ListGridRows[e.Row].Tag,false);
 			formPayment.IsNew=false;
 			formPayment.ShowDialog();
+			Reads_ForgetTransfers();
 			RefreshWindow();//The user could have done anything, refresh the UI just to be safe.
 		}
 

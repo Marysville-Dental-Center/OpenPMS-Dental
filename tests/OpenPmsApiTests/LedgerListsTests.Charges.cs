@@ -1,0 +1,354 @@
+// READS-PAYMENTS, piece P4 (docs/port-notes/READS-PAYMENTS.md): Select Procedure, Add Multiple Adjustments and Income Transfer Manager, read once from the scratch database and once from the stand-in of the API:
+// the same rows and figures; what each asks; and the splits of the screen, which only the window knows. The stand-in works what is left out by the program's own rule. Synthetic data only.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.Json.Nodes;
+using System.Windows.Forms;
+using BPROCTests;
+using GroupNoteTests;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using OpenPmsDental;
+using OpenPmsDental.UI;
+using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.Ledger;
+using AccountEntry=OpenPmsDentalBusiness.AccountEntry;
+using ClaimProc=OpenPmsDentalBusiness.ClaimProc;
+using Crud=OpenPmsDentalBusiness.Crud;
+using PayPlan=OpenPmsDentalBusiness.PayPlan;
+
+namespace OpenPmsApi.Tests {
+	public partial class LedgerListsTests {
+		private const string PAYMENTS="/api/v1/payments";
+
+		#region An account
+		///<summary>A patient with two completed procedures, a planned one, an adjustment on nothing and money that is on nothing: until it is disposed.</summary>
+		private sealed class Owed:IDisposable {
+			public readonly Patient PatientCur;
+			public readonly Procedure ProcedureOld;
+			public readonly Procedure ProcedureNew;
+			///<summary>40 on ProcedureNew.</summary>
+			public readonly PaySplit PaySplitStored;
+			private readonly List<Action> _listActionsDelete=new List<Action>();
+
+			public Owed() {
+				ScratchDb.Connect(_dbName);
+				PatientCur=AddPatient("Fay","",null);
+				_listActionsDelete.Add(() => Crud.PatientCrud.Delete(PatientCur.PatNum));
+				ProcedureOld=AddProcedure(-10,100,ProcStat.C);
+				ProcedureNew=AddProcedure(-5,60,ProcStat.C);
+				AddProcedure(0,200,ProcStat.TP);
+				AddAdjustment(-10,ProcedureOld.ProcNum,-9);
+				AddAdjustment(20,0,-3);
+				AddClaimProc(ProcedureOld.ProcNum);
+				long payNum=AddPayment(45,payType:1);
+				AddSplit(payNum,30,ProcedureOld.ProcNum,_provNum);
+				AddSplit(payNum,15,0,_provNum);
+				PaySplitStored=AddSplit(AddPayment(40,payType:1),40,ProcedureNew.ProcNum,_provNum);
+			}
+
+			private void Add(long key,Action<long> actionDelete) {
+				_listActionsDelete.Add(() => actionDelete(key));
+			}
+
+			private Procedure AddProcedure(int days,double fee,ProcStat procStat) {
+				Procedure procedure=new Procedure { PatNum=PatientCur.PatNum,ProcStatus=procStat,CodeNum=ProcedureCodes.GetProcCode(CODE).CodeNum,ProcDate=DateTime.Today.AddDays(days),ProvNum=_provNum,ProcFee=fee,UnitQty=1,
+					ToothNum="4" };
+				procedure.ProcNum=Crud.ProcedureCrud.Insert(procedure);
+				Add(procedure.ProcNum,x => Crud.ProcedureCrud.Delete(x));
+				return Procedures.GetOneProc(procedure.ProcNum,false);
+			}
+
+			private void AddAdjustment(double amount,long procNum,int days) {
+				Def def=(amount<0 ? Defs.GetNegativeAdjTypes() : Defs.GetPositiveAdjTypes())[0];
+				Add(Crud.AdjustmentCrud.Insert(new Adjustment { PatNum=PatientCur.PatNum,AdjType=def.DefNum,AdjAmt=amount,AdjDate=DateTime.Today.AddDays(days),ProcNum=procNum,ProvNum=_provNum,DateEntry=DateTime.Today }),
+					x => Crud.AdjustmentCrud.Delete(x));
+			}
+
+			private void AddClaimProc(long procNum) {
+				Add(Crud.ClaimProcCrud.Insert(new ClaimProc { PatNum=PatientCur.PatNum,ProcNum=procNum,ProvNum=_provNum,Status=ClaimProcStatus.Received,InsPayAmt=12,WriteOff=3,DateCP=DateTime.Today.AddDays(-4),
+					ProcDate=DateTime.Today.AddDays(-10) }),x => Crud.ClaimProcCrud.Delete(x));
+			}
+
+			public long AddPayment(double amount,long payType) {
+				long payNum=Crud.PaymentCrud.Insert(new Payment { PatNum=PatientCur.PatNum,PayAmt=amount,PayDate=DateTime.Today.AddDays(-2),DateEntry=DateTime.Today,PayType=payType });
+				Add(payNum,x => Crud.PaymentCrud.Delete(x));
+				return payNum;
+			}
+
+			public PaySplit AddSplit(long payNum,double amount,long procNum,long provNum) {
+				long splitNum=Crud.PaySplitCrud.Insert(new PaySplit { PayNum=payNum,PatNum=PatientCur.PatNum,SplitAmt=amount,ProcNum=procNum,ProvNum=provNum,DatePay=DateTime.Today.AddDays(-2),DateEntry=DateTime.Today });
+				Add(splitNum,x => Crud.PaySplitCrud.Delete(x));
+				return Crud.PaySplitCrud.SelectOne(splitNum);
+			}
+
+			public long AddProvider(string abbr) {
+				long provNum=Crud.ProviderCrud.Insert(new Provider { Abbr=abbr,LName="Sample",FName="Drew" });
+				_listActionsDelete.Add(() => {
+					Crud.ProviderCrud.Delete(provNum);
+					Cache.Refresh(InvalidType.Providers);
+				});
+				Cache.Refresh(InvalidType.Providers);
+				return provNum;
+			}
+
+			///<summary>ProcedureNew on a plan, of which one charge is due.</summary>
+			public void AddPlan() {
+				long payPlanNum=Crud.PayPlanCrud.Insert(new PayPlan { PatNum=PatientCur.PatNum,Guarantor=PatientCur.PatNum,PayPlanDate=DateTime.Today.AddDays(-4) });
+				Add(payPlanNum,x => Crud.PayPlanCrud.Delete(x));
+				foreach(PayPlanCharge payPlanCharge in new[] { new PayPlanCharge { ChargeType=PayPlanChargeType.Credit,Principal=20 },new PayPlanCharge { ChargeType=PayPlanChargeType.Debit,Principal=8,Interest=2 } }) {
+					payPlanCharge.PayPlanNum=payPlanNum;
+					payPlanCharge.PatNum=payPlanCharge.Guarantor=PatientCur.PatNum;
+					payPlanCharge.ProvNum=_provNum;
+					payPlanCharge.ProcNum=payPlanCharge.ChargeType==PayPlanChargeType.Credit ? ProcedureNew.ProcNum : 0;
+					payPlanCharge.ChargeDate=DateTime.Today.AddDays(-3);
+					Add(Crud.PayPlanChargeCrud.Insert(payPlanCharge),x => Crud.PayPlanChargeCrud.Delete(x));
+				}
+			}
+
+			public void Dispose() {
+				ScratchDb.Connect(_dbName);
+				_listActionsDelete.AsEnumerable().Reverse().ToList().ForEach(x => x());
+			}
+		}
+		#endregion An account
+
+		#region The answers for the charges
+		private static string PathCharges(Patient patient) {
+			return "/api/v1/accountmodules/"+patient.PatNum+"/Charges";
+		}
+
+		private static void ServeCharges(Rig rig,Patient patient) {
+			rig.Practice.DictLists[PathCharges(patient)]=dictQuery => MakeCharges(patient,dictQuery);
+			rig.Practice.DictLists[PAYMENTS]=dictQuery => {
+				JsonObject jsonObject=ListsPractice.MakePage(dictQuery,Payments.GetTransfers(dictQuery["PatNums"].Split(',').Select(long.Parse).ToList())
+					.Select(x => OpenPmsDentalBusiness.Api.Rows.ApiRowValues.ToJson(OpenPmsDentalBusiness.Api.Rows.ApiRowTables.Get<Payment>(),x)).ToList());
+				jsonObject.Remove("Count");//this list only says whether there are more
+				return jsonObject;
+			};
+		}
+
+		private static DateOnly? ToDay(DateTime date) {
+			return date.Year<1880 ? (DateOnly?)null : DateOnly.FromDateTime(date);
+		}
+
+		private static AccountCharge ToCharge(AccountEntry accountEntry,decimal? left) {
+			AccountCharge accountCharge=new AccountCharge { Type=accountEntry.TagTypeName,Date=ToDay(accountEntry.Date),PatNum=accountEntry.PatNum,ProvNum=accountEntry.ProvNum,AmountOriginal=accountEntry.AmountOriginal,
+				AmountAvailable=accountEntry.AmountAvailable,LeftAttached=accountEntry.AmountEnd,Left=left,ProcNum=accountEntry.ProcNum>0 ? accountEntry.ProcNum : null,AdjNum=accountEntry.AdjNum>0 ? accountEntry.AdjNum : null,
+				OnPlans=accountEntry.ListPayPlanPrincipalApplieds.Select(x => new AccountChargeOnPlansItem { PayPlanNum=x.PayPlanNum,Principal=x.PrincipalApplied }).ToList(),
+				Splits=accountEntry.SplitCollection.Where(x => x.SplitNum>0).Select(x => new AccountChargeSplit { SplitNum=x.SplitNum,PayNum=x.PayNum,DatePay=ToDay(x.DatePay),ProvNum=x.ProvNum,Amount=(decimal)x.SplitAmt }).ToList() };
+			if(accountEntry.Tag is Procedure procedure) {
+				List<ClaimProc> listClaimProcs=ClaimProcs.GetForProcs(new List<long> { procedure.ProcNum });
+				accountCharge.Procedure=new AccountChargeProcedure { ProcStatus=procedure.ProcStatus.ToString(),CodeNum=procedure.CodeNum,ToothNum=procedure.ToothNum,Surf=procedure.Surf,Descript="Sample filling",
+					Fee=(decimal)procedure.ProcFeeTotal,InsPaid=(decimal)listClaimProcs.Sum(x => x.InsPayAmt),WriteOff=(decimal)listClaimProcs.Sum(x => x.WriteOff),Adjusted=accountEntry.AdjustedAmt,
+					PatientPaid=(decimal)accountEntry.AmountPaid };
+			}
+			if(accountEntry.Tag is Adjustment adjustment) {
+				accountCharge.AdjType=adjustment.AdjType;
+			}
+			if(accountEntry.Tag is PaySplit paySplit) {
+				accountCharge.SplitNum=paySplit.SplitNum;
+				accountCharge.PayNum=paySplit.PayNum;
+			}
+			if(accountEntry is FauxAccountEntry fauxAccountEntry) {
+				accountCharge.Type="PayPlanCharge";
+				accountCharge.PayPlanNum=fauxAccountEntry.PayPlanNum;
+				accountCharge.PayPlanChargeNum=fauxAccountEntry.PayPlanChargeNum;
+				accountCharge.Guarantor=fauxAccountEntry.Guarantor;
+				accountCharge.PlanPart=fauxAccountEntry.Interest>0 ? "Interest" : "Principal";
+				accountCharge.IsOffset=fauxAccountEntry.IsOffset;
+			}
+			return accountCharge;
+		}
+
+		private static JsonObject MakeCharges(Patient patient,Dictionary<string,string> dictQuery) {
+			bool isTransfer=dictQuery.ContainsKey("Transfer");
+			PaymentEdit.ConstructResults Work(bool isExplicitOnly) => PaymentEdit.ConstructAndLinkChargeCredits(new List<long> { patient.PatNum },patient.PatNum,new List<PaySplit>(),
+				new Payment { PayNum=long.Parse(dictQuery.GetValueOrDefault("ExceptPayNum","0")) },null,isIncomeTxfr:isTransfer,doIncludeExplicitCreditsOnly:isExplicitOnly,
+				dateAsOf:dictQuery.TryGetValue("AsOf",out string? asOf) ? DateTime.Parse(asOf) : default,doIncludeTreatmentPlanned:dictQuery.GetValueOrDefault("Planned")=="true",
+				hasInsOverpay:dictQuery.ContainsKey("InsuranceOverpaid"));
+			List<AccountEntry> listAccountEntriesAll=Work(false).ListAccountEntries;
+			AccountCharges accountCharges=new AccountCharges { PatNum=patient.PatNum,Scope=dictQuery.GetValueOrDefault("Scope","Family"),IsTransfer=isTransfer,
+				Charges=Work(true).ListAccountEntries.Select(x => ToCharge(x,isTransfer ? null
+					: listAccountEntriesAll.First(y => y.TagTypeName==x.TagTypeName && y.PriKey==x.PriKey && y.PayPlanDebitType==x.PayPlanDebitType).AmountEnd)).ToList(),
+				Patients=new List<AccountPerson> { new AccountPerson { PatNum=patient.PatNum,LName=patient.LName,FName=patient.FName,Guarantor=patient.Guarantor,PriProv=patient.PriProv,PatStatus="Patient",IsInFamily=true } },
+				Covers=new Covers { PatNums=new List<long> { patient.PatNum } } };
+			if(isTransfer) {
+				accountCharges.CanTransfer=true;
+				accountCharges.CanTransferFifo=false;
+			}
+			else {
+				accountCharges.Credits=PaySplits.GetForPats(new List<long> { patient.PatNum }).Where(x => dictQuery.GetValueOrDefault("ExceptPayNum")!=x.PayNum.ToString()).OrderBy(x => x.SplitNum).Select(x => new AccountCredit {
+					Type="PaySplit",SplitNum=x.SplitNum,PayNum=x.PayNum,ProcNum=x.ProcNum,PatNum=x.PatNum,ProvNum=x.ProvNum,Date=ToDay(x.DatePay),Amount=(decimal)x.SplitAmt,
+					LeftAttached=x.ProcNum>0 ? 0 : (decimal)x.SplitAmt }).ToList();
+			}
+			return ScreenPractice.ToNode(accountCharges);
+		}
+		#endregion The answers for the charges
+
+		#region Select Procedure
+		private static readonly string[] _arrayBreakdown=new[] { "labelAmtOriginal","labelPositiveAdjs","labelNegativeAdjs","labelPayPlanProduction","labelPaySplits","labelInsEst","labelInsPay","labelWriteOff","labelWriteOffEst",
+			"labelCurrentSplits","labelAmtEnd" };
+
+		///<summary>For each of the three ways to count credits the rows, and the breakdown of each row.</summary>
+		private static List<string> ReadChoices(Form form) {
+			GridOD grid=WindowRig.Get<GridOD>(form,"gridMain");
+			List<string> listTexts=new List<string>();
+			foreach(string name in new[] { "radioIncludeAllCredits","radioOnlyAllocatedCredits","radioExcludeAllCredits" }) {
+				WindowRig.Get<RadioButton>(form,name).Checked=true;
+				WindowRig.Call(form,"radioCreditCalc_Click");
+				listTexts.Add(name);
+				List<string> listRows=GetRows(grid);
+				for(int i=0;i<listRows.Count;i++) {
+					grid.SetAll(false);
+					grid.SetSelected(i,true);
+					WindowRig.Call(form,"RefreshBreakdown");
+					listTexts.Add(listRows[i]+" : "+string.Join(" ",_arrayBreakdown.Select(x => WindowRig.Get<Control>(form,x).Text)));
+				}
+			}
+			return listTexts;
+		}
+
+		private static List<string> CompareSelectProcedure(Owed owed,Func<List<PaySplit>> funcGetSplits,string asked) {
+			List<string>[] arrayTexts=new List<string>[2];
+			for(int i=0;i<2;i++) {
+				using Rig rig=new Rig(isApi:i==1);
+				if(i==1) {
+					ServeCharges(rig,owed.PatientCur);
+				}
+				InWindow(() => new FormProcSelect(owed.PatientCur.PatNum,false,doShowAdjustments:true) { ListPaySplits=funcGetSplits(),IsPrepayAllowedForTpProcs=true },"FormProcSelect_Load",form => {
+					if(i==1) {
+						WaitUntil(() => WindowRig.Get<GridOD>(form,"gridMain").ListGridRows.Count>0,"the charges");
+					}
+					arrayTexts[i]=ReadChoices(form);
+					if(i==1) {
+						Assert.AreEqual(asked,rig.TakeAsked(),"One call, whatever is counted.");
+					}
+				});
+			}
+			CollectionAssert.AreEqual(arrayTexts[0],arrayTexts[1],"Database:\n"+string.Join("\n",arrayTexts[0])+"\nAPI:\n"+string.Join("\n",arrayTexts[1]));
+			return arrayTexts[1];
+		}
+
+		[TestMethod]
+		public void SelectProcedure_IsTheSame_InOneCall() {
+			using Owed owed=new Owed();
+			List<string> listTexts=CompareSelectProcedure(owed,() => new List<PaySplit>(),"/accountmodules/"+owed.PatientCur.PatNum+"/Charges?Scope=Patient&Planned=true");
+			Assert.AreEqual(3+4*3,listTexts.Count,string.Join("\n",listTexts));
+			StringAssert.Contains(listTexts[1],"|100.00|30.00 : ","The money that is on nothing pays the oldest.");
+			StringAssert.Contains(listTexts[6],"|100.00|45.00 : ");
+		}
+
+		///<summary>Edit Payment, with one stored split made smaller and one added: neither is stored.</summary>
+		[TestMethod]
+		public void SelectProcedure_CountsTheSplitsOfTheScreen() {
+			using Owed owed=new Owed();
+			List<string> listTexts=CompareSelectProcedure(owed,() => {
+				PaySplit paySplit=owed.PaySplitStored.Copy();
+				paySplit.SplitAmt=25;
+				return new List<PaySplit> { paySplit,new PaySplit { PayNum=paySplit.PayNum,PatNum=paySplit.PatNum,ProvNum=paySplit.ProvNum,ProcNum=owed.ProcedureOld.ProcNum,SplitAmt=10,DatePay=DateTime.Today } };
+			},"/accountmodules/"+owed.PatientCur.PatNum+"/Charges?Scope=Patient&Planned=true&ExceptPayNum="+owed.PaySplitStored.PayNum);
+			StringAssert.Contains(listTexts[1],"|100.00|20.00 : ");
+			StringAssert.Contains(listTexts[2],"|60.00|35.00 : ");
+		}
+
+		///<summary>A split that was taken away on the screen no longer counts: the database still has it.</summary>
+		[TestMethod]
+		public void SelectProcedure_ASplitTakenAwayOnTheScreen_NoLongerCounts() {
+			using Owed owed=new Owed();
+			using Rig rig=new Rig(isApi:true);
+			ServeCharges(rig,owed.PatientCur);
+			PaySplit paySplitNew=new PaySplit { PayNum=owed.PaySplitStored.PayNum,PatNum=owed.PatientCur.PatNum,ProvNum=_provNum,SplitAmt=0 };
+			InWindow(() => new FormProcSelect(owed.PatientCur.PatNum,false) { ListPaySplits=new List<PaySplit> { paySplitNew } },"FormProcSelect_Load",form => {
+				WaitUntil(() => WindowRig.Get<GridOD>(form,"gridMain").ListGridRows.Count>0,"the charges");
+				StringAssert.EndsWith(GetRows(WindowRig.Get<GridOD>(form,"gridMain"))[1],"|60.00|60.00");
+			});
+		}
+		#endregion Select Procedure
+
+		#region Add Multiple Adjustments
+		[TestMethod]
+		public void AddMultipleAdjustments_IsTheSame_InOneCall() {
+			using Owed owed=new Owed();
+			List<string>[] arrayTexts=new List<string>[2];
+			for(int i=0;i<2;i++) {
+				using Rig rig=new Rig(isApi:i==1);
+				if(i==1) {
+					ServeCharges(rig,owed.PatientCur);
+				}
+				arrayTexts[i]=new List<string>();
+				InWindow(() => new FormAdjMulti(owed.PatientCur,new List<long> { owed.ProcedureNew.ProcNum }),"FormMultiAdj_Load",form => {
+					GridOD grid=WindowRig.Get<GridOD>(form,"gridMain");
+					if(i==1) {
+						WaitUntil(() => grid.ListGridRows.Count>0,"the charges");
+					}
+					arrayTexts[i].Add("Selected: "+string.Join(",",grid.SelectedTags<Procedure>().Select(x => x.ProcNum)));
+					OpenPmsDental.UI.ListBox listTypeNeg=WindowRig.Get<OpenPmsDental.UI.ListBox>(form,"listTypeNeg");
+					listTypeNeg.SelectedIndex=0;
+					WindowRig.Get<RadioButton>(form,"radioPercentRemBal").Checked=true;
+					WindowRig.Get<Control>(form,"textAmt").Text="50";
+					WindowRig.Call(form,"butAdd_Click");
+					foreach(string name in new[] { "radioIncludeAll","radioAllocatedOnly" }) {
+						WindowRig.Get<RadioButton>(form,name).Checked=true;
+						WindowRig.Call(form,"radioCredits_Click");
+						arrayTexts[i].Add(name);
+						arrayTexts[i].AddRange(GetRows(grid));
+					}
+					if(i==1) {
+						Assert.AreEqual("/accountmodules/"+owed.PatientCur.PatNum+"/Charges?Scope=Patient&Planned=false&InsuranceOverpaid=true",rig.TakeAsked(),"One call, whatever is counted.");
+					}
+				});
+			}
+			CollectionAssert.AreEqual(arrayTexts[0],arrayTexts[1],"Database:\n"+string.Join("\n",arrayTexts[0])+"\nAPI:\n"+string.Join("\n",arrayTexts[1]));
+			Assert.AreEqual("Selected: "+owed.ProcedureNew.ProcNum,arrayTexts[1][0]);
+			Assert.IsTrue(arrayTexts[1].Exists(x => x.EndsWith("|("+10.ToString("c")+")|"+10.ToString("c")) || x.EndsWith("|"+(-10).ToString("c")+"|"+10.ToString("c"))),string.Join("\n",arrayTexts[1]));
+		}
+		#endregion Add Multiple Adjustments
+
+		#region Income Transfer Manager
+		[TestMethod]
+		public void IncomeTransferManager_IsTheSame_InOneCallForEachGrid() {
+			using Owed owed=new Owed();
+			owed.AddPlan();
+			owed.AddSplit(owed.AddPayment(50,payType:1),50,0,owed.AddProvider("DocT"));
+			owed.AddPayment(0,payType:0);
+			List<string>[] arrayTexts=new List<string>[2];
+			for(int i=0;i<2;i++) {
+				using Rig rig=new Rig(isApi:i==1);
+				if(i==1) {
+					ServeCharges(rig,owed.PatientCur);
+					rig.Kit!.Api.Serve(ApiOperations.TransferClaimsPayAsTotal,call => ScreenPractice.ToNode(new TransferClaimsPayAsTotalResponse()));
+				}
+				arrayTexts[i]=new List<string>();
+				InWindow(() => new FormIncomeTransferManage(Patients.GetFamily(owed.PatientCur.PatNum),owed.PatientCur),"FormIncomeTransferManage_Load",form => {
+					GridOD gridImbalances=WindowRig.Get<GridOD>(form,"gridImbalances");
+					GridOD gridTransfers=WindowRig.Get<GridOD>(form,"gridTransfers");
+					if(i==1) {
+						WaitUntil(() => gridImbalances.ListGridRows.Count>0 && gridTransfers.ListGridRows.Count>0,"the charges and the transfers");
+						List<string> listAsked=rig.TakeAsked().Split('\n').Where(x => !x.StartsWith("POST ")).Order().ToList();
+						CollectionAssert.AreEqual(new[] { "/accountmodules/"+owed.PatientCur.PatNum+"/Charges?Transfer=true&AsOf="+ToDate(DateTime.Today),"/payments?PatNums="+owed.PatientCur.PatNum+"&PayType=0" },listAsked,
+							string.Join("\n",listAsked));
+						Assert.IsTrue(WindowRig.Get<Control>(form,"butTransfer").Enabled);
+						Assert.IsFalse(WindowRig.Get<Control>(form,"butFIFO").Enabled,"The API says that it would move nothing.");
+					}
+					arrayTexts[i].AddRange(GetRows(gridTransfers));
+					arrayTexts[i].AddRange(GetRows(gridImbalances));
+					OpenPmsDental.UI.CheckBox checkShowBreakdown=WindowRig.Get<OpenPmsDental.UI.CheckBox>(form,"checkShowBreakdown");
+					checkShowBreakdown.Checked=true;
+					WindowRig.Call(form,"checkShowBreakdown_CheckedChanged");
+					arrayTexts[i].AddRange(GetRows(gridImbalances));
+					if(i==1) {
+						Assert.AreEqual("",rig.TakeAsked(),"The breakdown is in the answer.");
+					}
+				});
+			}
+			CollectionAssert.AreEqual(arrayTexts[0],arrayTexts[1],"Database:\n"+string.Join("\n",arrayTexts[0])+"\nAPI:\n"+string.Join("\n",arrayTexts[1]));
+			StringAssert.Contains(string.Join("\n",arrayTexts[1]),"DocT|Fay Sampleton|");
+			StringAssert.Contains(string.Join("\n",arrayTexts[1]),"Interest","A plan's charge.");
+		}
+		#endregion Income Transfer Manager
+	}
+}

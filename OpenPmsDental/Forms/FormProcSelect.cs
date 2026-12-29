@@ -65,6 +65,12 @@ namespace OpenPmsDental{
 			if(_isMultiSelect) {
 				gridMain.SelectionMode=OpenPmsDental.UI.GridSelectionMode.MultiExtended;
 			}
+			if(LedgerL.IsReadThroughApi) {
+				labelUnallocated.Visible=_doShowUnallocatedLabel;
+				SetRadioCredits();
+				Reads_Ask();
+				return;
+			}
 			_listProcedures=Procedures.GetCompleteForPats(new List<long> { _patNum });
 			if(IsPrepayAllowedForTpProcs && _doShowTreatmentPlanProcs) {
 				_listProcedures.AddRange(Procedures.GetTpForPats(new List<long> {_patNum}));
@@ -90,13 +96,17 @@ namespace OpenPmsDental{
 				_listPayPlanlinks.AddRange(PayPlanLinks.GetForFKeysAndLinkType(_listAdjustments.Select(x => x.AdjNum).ToList(),PayPlanLinkType.Adjustment));
 			}
 			labelUnallocated.Visible=_doShowUnallocatedLabel;
+			SetRadioCredits();
+			FillGrid();
+		}
+
+		private void SetRadioCredits() {
 			if(PrefC.GetInt(PrefName.RigorousAdjustments)==(int)RigorousAdjustments.DontEnforce) {
 				radioIncludeAllCredits.Checked=true;
 			}
 			else {
 				radioOnlyAllocatedCredits.Checked=true;
 			}
-			FillGrid();
 		}
 
 		private void FillGrid(){
@@ -115,7 +125,8 @@ namespace OpenPmsDental{
 			else {
 				creditCalcType= CreditCalcType.ExcludeAll;
 			}
-			_listAccountEntries=AccountModules.GetListUnpaidAccountCharges(_listProcedures,_listAdjustments,
+			_listAccountEntries=_apiListWindow!=null ? Reads_GetEntries(creditCalcType==CreditCalcType.IncludeAll)
+				: AccountModules.GetListUnpaidAccountCharges(_listProcedures,_listAdjustments,
 				_listPaySplits,_listClaimProcs,_listPayPlanCharges,_listClaimProcsInsPayAsTotals,creditCalcType,_listPayPlanlinks,ListPaySplits);
 			List<Def> listDefsPosAdj=Defs.GetPositiveAdjTypes();
 			gridMain.BeginUpdate();

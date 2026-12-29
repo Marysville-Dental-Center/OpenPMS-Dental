@@ -12,6 +12,7 @@ namespace OpenPmsDentalBusiness.Api {
 		private readonly ApiOperation _apiOperation;
 		private readonly KeyValuePair<string,string>[] _arrayParameters;
 		private readonly (string name,long key)? _path;
+		private readonly long[]? _arrayPatNums;
 		private readonly DateTime? _dateFrom;
 		private readonly DateTime? _dateTo;
 		public bool IsFirstPageOnly { get; }
@@ -20,7 +21,11 @@ namespace OpenPmsDentalBusiness.Api {
 		///<param name="dateFrom">With dateTo, for an operation whose events are compared by day: the days asked for.</param>
 		///<param name="isFirstPageOnly">With a Limit among the parameters: the rows after it are not asked for.</param>
 		///<param name="path">Of a list that belongs to one record: the name and the value in the operation's path.</param>
-		public ApiListQuestion(ApiOperation apiOperation,IEnumerable<(string name,string? value)> parameters,DateTime? dateFrom=null,DateTime? dateTo=null,bool isFirstPageOnly=false,(string name,long key)? path=null) {
+		///<param name="patNums">Whose events concern the list until an answer says whom it covers. Null: everybody's.</param>
+		public ApiListQuestion(ApiOperation apiOperation,IEnumerable<(string name,string? value)> parameters,DateTime? dateFrom=null,DateTime? dateTo=null,bool isFirstPageOnly=false,(string name,long key)? path=null,
+			IEnumerable<long>? patNums=null)
+		{
+			_arrayPatNums=patNums?.ToArray();
 			_apiOperation=apiOperation;
 			_arrayParameters=parameters.Where(x => !string.IsNullOrEmpty(x.value)).Select(x => KeyValuePair.Create(x.name,x.value!)).ToArray();
 			_dateFrom=dateFrom;
@@ -42,7 +47,7 @@ namespace OpenPmsDentalBusiness.Api {
 		}
 
 		public ApiScreenScope ToScope() {
-			return new ApiScreenScope(dateFirst:_dateFrom,dateLast:_dateTo).WithRequest(_arrayParameters.Select(x => x.Key),funcIsPreferenceOn:x => PrefC.GetBool(Enum.Parse<PrefName>(x)),key:_path?.key);
+			return new ApiScreenScope(patNums:_arrayPatNums,dateFirst:_dateFrom,dateLast:_dateTo).WithRequest(_arrayParameters.Select(x => x.Key),funcIsPreferenceOn:x => PrefC.GetBool(Enum.Parse<PrefName>(x)),key:_path?.key);
 		}
 
 		///<summary>Whether a parameter is sent: the others are what the specification says for one that is left out.</summary>

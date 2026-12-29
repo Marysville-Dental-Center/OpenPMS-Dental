@@ -41,7 +41,7 @@ Switched off, with [AdjustmentEditTests](../../tests/OpenPmsApiTests/AdjustmentE
 - **Select Adjustment** (Edit Procedure) is `listAdjustments` with `Unattached`, put in the order of date and number.
 - **Edit Multiple Repeating Charges** looks for the charges with `PreviewOnly`, off the window's thread, and takes the patients' names for its file from there. A wrong number of a super family is refused by the API.
 - **Shared:** `ApiDialog` is the class for a dialog of the ledger (cover, reason, later answers, saves in its scope).
-- **Still read from the database:** after Attach, whether the procedure is of an ortho case, and the date that its permission is checked for. Select Procedure brings both with P4.
+- **Still read from the database:** after Attach, whether the procedure is of an ortho case.
 
 ### P2, built
 
@@ -69,6 +69,17 @@ Switched off, with [LedgerListsTests.Cards](../../tests/OpenPmsApiTests/LedgerLi
 - **Approved cards that are on no payment** were read from `listOpenCardApprovals` already, before a card is run.
 - **Still read from the database:** that row, whether another card has the same token, and the card after X-Charge refused a change.
 - **Missing in the specification:** nothing.
+
+### P4, built
+
+Switched off, with [LedgerListsTests.Charges](../../tests/OpenPmsApiTests/LedgerListsTests.Charges.cs). `AccountChargeRows` makes one answer of `getAccountCharges` into the entries (`AccountEntry`) that the program's windows work with. What is left on a charge is the API's figure.
+
+- **The splits of the screen** are the window's to add, since nothing has stored them. The payment is asked for with `ExceptPayNum`; then the program's own code puts each split on what it is attached to, and what is left of them, with the credits that still have something, on the open charges (`PaymentEdit.LinkSplitsOfScreen`). Edit Payment (P6) uses the same.
+- **Select Procedure** has the one rule of the account now, not one of its own (Y2). A split that was taken away on the screen no longer counts (YB3). The three ways to count credits are looked at in the same answer and ask nothing.
+- **Add Multiple Adjustments** is covered until the answer is there. Where the practice sends accounts to the collection agency, `getNewAdjustmentEdit` says whether the family is with it. What is changed elsewhere meanwhile comes into the grid; what was added here, and what is chosen, stays.
+- **Income Transfer Manager** sends its save of the claim payments by total as before, then asks for the charges and for the transfers, each for its grid. Whether a button has anything to do is what the API says; with a reason why no transfer can be made the button stays on and says it.
+- **Still read from the database:** whether a chosen procedure is of an ortho case.
+- **Missing in the specification:** with `Transfer`, the claim payments by total that were not transferred yet, which only a user without the right to make a payment can have; whether a procedure is of an ortho case.
 
 ## Published since
 
