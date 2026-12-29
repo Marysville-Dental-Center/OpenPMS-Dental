@@ -224,7 +224,7 @@ namespace OpenPmsDentalBusiness.Api {
 					break;
 				case ApiArea.Patients://READS-S1, S3 and EDITPAT; READS-RECALLS, part 7; from listRecordUses on READS-SETUP
 					arrayOperationIds=new[] { "searchPatients","showPatientField","getFamilyModule","getPatientEdit","getNextChartNumber","getPatientReferrals","listReceivableAccounts","listPatientsForStatus","listPatientsForMailing",
-						"listPatientsForExport","listRecordUses","listPatFields","getPatientsToMerge","getReferralWhole","listCommlogs","listReferralClinicLinks","listPatients" };
+						"listPatientsForExport","listRecordUses","listPatFields","getPatientsToMerge","getReferralWhole","listCommlogs","listReferralClinicLinks","listPatients","listFamilyPopups" };
 					break;
 				case ApiArea.Reports://RD-8
 					arrayOperationIds=new[] { "runReport","getReportRun","listReportRunRows","cancelReportRun" };
@@ -244,12 +244,13 @@ namespace OpenPmsDentalBusiness.Api {
 				case ApiArea.Ledger://READS-ACCOUNT and READS-INSPAY; READS-SETUP
 					arrayOperationIds=new[] { "getAccountModule","getDepositList","getDepositWhole","getNewDepositEdit","listPayPlanTemplates","listPayTerminals","listRepeatCharges" };
 					break;
-				case ApiArea.Clinical://READS-CHART; from getAllergyDef on READS-SETUP; READS-SCHOOL
+				case ApiArea.Clinical://READS-CHART; from getAllergyDef on READS-SETUP; READS-SCHOOL; from listAllergies on READS-CLINICAL
 					arrayOperationIds=new[] { "getChartModule","getPerioChart","getAllergyDef","listAllergyDefs","listCDSPermissions","listDiseases","listEduResources","listEhrProvKeys","listEhrTriggers",
 						"getEvaluationCriterionDef","listEvaluationCriterionDefs","getEvaluationDef","listEvaluationDefs","getGradingScale","listGradingScales",
 						"getGradingScaleItem","listGradingScaleItems","getHieClinic","listHieClinics","listOIDInternals","listReminderRules","getReqNeeded","listReqNeededs",
 						"getReqStudent","listReqStudents","listRecordUses","listMedicationsInUse","countCodeSystemCodes","listCodeSystems","listSnomeds","listLoincs",
-						"listRxNorms","listIcd10s","listCpts","listHcpcses","listMedicationPats","listClassRequirements","getEvaluation","listEvaluations","getEvaluationWhole","getGradingScaleWhole" };
+						"listRxNorms","listIcd10s","listCpts","listHcpcses","listMedicationPats","listClassRequirements","getEvaluation","listEvaluations","getEvaluationWhole","getGradingScaleWhole",
+						"listAllergies","listRxPats","listInterventions","listEncounters","listFamilyHealths","listRadiologyOrders" };
 					break;
 				case ApiArea.Procedures://READS-CHART
 					arrayOperationIds=new[] { "getProcedureEditData","getProcedureGroupNote" };

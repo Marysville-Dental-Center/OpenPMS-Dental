@@ -97,6 +97,13 @@ namespace ApiTrialTests.Reads {
 			return table;
 		}
 
+		///<summary>The patients of a family as a module shows them to this user.</summary>
+		internal static DataTable MakeMembers(string name,IEnumerable<Patient> listPatients,bool isRouted) {
+			DataTable table=MakeRows(name,listPatients);
+			Mask(table,isRouted);
+			return table;
+		}
+
 		///<summary>The number and the birth date as this user is shown them. isRouted: the masks are already in the answer; one that is missing there is seen.</summary>
 		internal static void Mask(DataTable table,bool isRouted) {
 			foreach(DataRow dataRow in table.Rows) {

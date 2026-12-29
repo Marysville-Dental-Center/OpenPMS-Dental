@@ -802,6 +802,7 @@ namespace OpenPmsDental{
 		private void butAppend_Click(object sender,EventArgs e) {
 			using FormProcNoteAppend formProcNoteAppend=new FormProcNoteAppend();
 			formProcNoteAppend.ProcedureCur=ProcedureGroup;
+			formProcNoteAppend.ListProcGroupItems=_groupNoteData?.ListProcGroupItems;//READS-CLINICAL
 			formProcNoteAppend.ShowDialog();
 			if(formProcNoteAppend.DialogResult!=DialogResult.OK) {
 				return;

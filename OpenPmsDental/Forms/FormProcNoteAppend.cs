@@ -13,6 +13,8 @@ using CodeBase;
 
 namespace OpenPmsDental {
 	public partial class FormProcNoteAppend:FormODBase {
+		///<summary>READS-CLINICAL: the links of a group note, by the procedures' numbers, when the caller has them. Null: they are read for the signature.</summary>
+		public List<ProcGroupItem> ListProcGroupItems;
 		public Procedure ProcedureCur;
 		///<summary>SCRIBE-1c: the appended note with its Dictate button; null before the load.</summary>
 		public DictationNoteBox DictationNote { get; private set; }
@@ -60,7 +62,7 @@ namespace OpenPmsDental {
 				keyData+=ProcedureCur.DateEntryC.ToShortDateString();
 				keyData+=ProcedureCur.UserNum.ToString();//Security.CurUser.UserName;
 				keyData+=ProcedureCur.Note;
-				List<ProcGroupItem> listProcGroupItems=ProcGroupItems.GetForGroup(ProcedureCur.ProcNum);//Orders the list to ensure same key in all cases.
+				List<ProcGroupItem> listProcGroupItems=ListProcGroupItems??ProcGroupItems.GetForGroup(ProcedureCur.ProcNum);//Orders the list to ensure same key in all cases.
 				for(int i=0;i<listProcGroupItems.Count;i++) {
 					keyData+=listProcGroupItems[i].ProcGroupItemNum.ToString();
 				}

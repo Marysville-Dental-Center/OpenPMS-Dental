@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Data;
+using System.Linq;
 using System.Reflection;
 using System.Text;
 using OpenPmsDentalBusiness.Api.Clinical;
@@ -13,6 +14,9 @@ namespace OpenPmsDentalBusiness{
 		public static List<Encounter> Refresh(long patNum){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Encounter>>(MethodBase.GetCurrentMethod(),patNum);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-CLINICAL
+				return ApiRows.List(new EncounterFilter { PatNum=patNum }).OrderBy(x => x.DateEncounter).ToList();
 			}
 			string command="SELECT * FROM encounter WHERE PatNum = "+POut.Long(patNum)+" ORDER BY DateEncounter";
 			return Crud.EncounterCrud.SelectMany(command);

@@ -67,7 +67,6 @@ namespace OpenPmsDental {
 						continue;//Low significance alert.
 					}
 					if(listRxAlerts[i].NotificationMsg=="") {
-						Medications.RefreshCache();
 						listMedicationsMatches.Add(Medications.GetMedicationOrDeleted(listRxAlerts[i].MedicationNum).MedName);
 					}
 					else {

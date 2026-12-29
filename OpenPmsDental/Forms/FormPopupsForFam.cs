@@ -4,13 +4,14 @@ using System.Linq;
 using System.Windows.Forms;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.PatientsArea;
 
 namespace OpenPmsDental {
 	public partial class FormPopupsForFam:FormODBase {
 		public Patient PatientCur;
 		private List<PopupEvent> _listPopupEvents;
 		private List<Popup> _listPopups;
-		private List<long> _listPatNumsFamily;
+		private FamilyPopupList _familyPopupList;
 
 		public FormPopupsForFam(List<PopupEvent> listPopupEvents) {
 			InitializeComponent();
@@ -21,17 +22,12 @@ namespace OpenPmsDental {
 
 		private void FormPopupsForFam_Load(object sender,EventArgs e) {
 			gridMain.AllowSortingByColumn=true;
-			_listPatNumsFamily=Patients.GetAllFamilyPatNums(new List<long>() { PatientCur.PatNum });
 			FillGrid();
 		}
 
 		private void FillGrid() {
-			if(checkDeleted.Checked) {
-				_listPopups=Popups.GetDeletedForFamily(PatientCur);
-			}
-			else {
-				_listPopups=Popups.GetForFamily(PatientCur);
-			}
+			_familyPopupList=FamilyPopupList.Get(PatientCur,checkDeleted.Checked);
+			_listPopups=_familyPopupList.ListPopups;
 			#region Automation PopUpThenDisable10Min
 			//Joe - We are mimicing popups through a new AutomationAction PopUpThenDisable10Min.
 			//We want to show it in this list to avoid confusion and phone calls.
@@ -46,7 +42,7 @@ namespace OpenPmsDental {
 				//Second level dictionary key is a patNum for current AutomationNum key.
 				//Value is DateTime representing block until time.
 				foreach(KeyValuePair<long,DateTime> keyValuePair in dictionaryPatDate) {
-					if(!Patients.GetAllFamilyPatNums(new List<long>() { keyValuePair.Key }).Contains(PatientCur.PatNum)) {
+					if(!_familyPopupList.IsInFamily(keyValuePair.Key)) {
 						continue;//Not in the same family.
 					}
 					automation=listAutomations.FirstOrDefault(x => x.AutomationNum==listAutomationNums[i]);
@@ -98,9 +94,7 @@ namespace OpenPmsDental {
 				if(_listPopups[i].PopupLevel==EnumPopupLevel.Automation) {
 					addToList(_listPopups[i],listPopupsAutomated,listPopupsDisabledAutomated);
 				}
-				else if(_listPopups[i].PatNum==PatientCur.PatNum || _listPopups[i].PopupLevel==EnumPopupLevel.SuperFamily 
-					|| (_listPatNumsFamily.Contains(_listPopups[i].PatNum) && _listPopups[i].PopupLevel==EnumPopupLevel.Family))
-				{
+				else if(_familyPopupList.PopupNumsForPatient.Contains(_listPopups[i].PopupNum)) {
 					addToList(_listPopups[i],listPopupsPat,listPopupsDisabledPat);
 				}
 				else { //Other Family/Patient popups for patients not in PatCur's family but still in Superfamily.
@@ -136,7 +130,7 @@ namespace OpenPmsDental {
 			_listPopups.RemoveAll(x => x.PopupLevel==EnumPopupLevel.Automation && !listAutomations.Any(y => y.AutomationNum==x.PopupNum));
 			for(int i=0;i<_listPopups.Count;i++) {
 				row=new GridRow();
-				row.Cells.Add(Patients.GetPat(_listPopups[i].PatNum).GetNameLF());
+				row.Cells.Add(_familyPopupList.GetName(_listPopups[i].PatNum));
 				if(_listPopups[i].PopupLevel==EnumPopupLevel.Automation) {
 					automation=Automations.GetFirstOrDefault(x => x.AutomationNum==_listPopups[i].PopupNum);//Get by PK.
 					//this should never happen because we remove any where the AutomationNum is not in Automations.Listt

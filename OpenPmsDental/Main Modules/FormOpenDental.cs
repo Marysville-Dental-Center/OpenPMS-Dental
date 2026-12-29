@@ -2900,7 +2900,7 @@ namespace OpenPmsDental{
 
 		private void toolButPopups_Click() {
 			using FormPopupsForFam formPopupsForFam=new FormPopupsForFam(_listPopupEvents);
-			formPopupsForFam.PatientCur=Patients.GetPat(PatNumCur);
+			formPopupsForFam.PatientCur=OpenPmsDentalBusiness.Api.PatientsArea.FamilyPopupList.IsOn ? new Patient { PatNum=PatNumCur } : Patients.GetPat(PatNumCur);//READS-CLINICAL
 			formPopupsForFam.ShowDialog();
 		}
 

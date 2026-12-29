@@ -132,6 +132,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Intervention>>(MethodBase.GetCurrentMethod(),patNum);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-CLINICAL
+				return ApiRows.List(new InterventionFilter { PatNum=patNum });
+			}
 			string command="SELECT * FROM intervention WHERE PatNum = "+POut.Long(patNum);
 			return Crud.InterventionCrud.SelectMany(command);
 		}
@@ -139,6 +142,9 @@ namespace OpenPmsDentalBusiness{
 		public static List<Intervention> Refresh(long patNum,InterventionCodeSet interventionCodeSet) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Intervention>>(MethodBase.GetCurrentMethod(),patNum,interventionCodeSet);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-CLINICAL
+				return ApiRows.List(new InterventionFilter { PatNum=patNum }).FindAll(x => x.CodeSet==interventionCodeSet);
 			}
 			string command="SELECT * FROM intervention WHERE PatNum = "+POut.Long(patNum)+" AND CodeSet = "+POut.Int((int)interventionCodeSet);
 			return Crud.InterventionCrud.SelectMany(command);

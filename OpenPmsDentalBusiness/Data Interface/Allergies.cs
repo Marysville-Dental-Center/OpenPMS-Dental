@@ -15,6 +15,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Allergy>>(MethodBase.GetCurrentMethod(),patNum);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-CLINICAL
+				return ApiRows.List(new AllergyFilter { PatNum=patNum });
+			}
 			string command="SELECT * FROM allergy WHERE PatNum = "+POut.Long(patNum);
 			return Crud.AllergyCrud.SelectMany(command);
 		}
@@ -81,6 +84,9 @@ namespace OpenPmsDentalBusiness{
 		public static List<Allergy> GetAll(long patNum,bool showInactive) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Allergy>>(MethodBase.GetCurrentMethod(),patNum,showInactive);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-CLINICAL
+				return ApiRows.List(new AllergyFilter { PatNum=patNum }).FindAll(x => showInactive || x.StatusIsActive);
 			}
 			string command="SELECT * FROM allergy WHERE PatNum = "+POut.Long(patNum);
 			if(!showInactive) {

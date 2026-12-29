@@ -16,6 +16,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<MedicationPat>>(MethodBase.GetCurrentMethod(),patNum,includeDiscontinued);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-CLINICAL
+				return ApiRows.List(new MedicationPatFilter { PatNum=patNum }).FindAll(x => includeDiscontinued || x.DateStop.Year<1880 || x.DateStop.Date>=DateTime.Today);
+			}
 			string command ="SELECT * FROM medicationpat WHERE PatNum = "+POut.Long(patNum);
 			if(includeDiscontinued) {//this only happens when user checks box to show discontinued or for MU.
 				//no restriction on DateStop
@@ -41,6 +44,9 @@ namespace OpenPmsDentalBusiness{
 		public static List<MedicationPat> GetMedPatsForReconcile(long patNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<MedicationPat>>(MethodBase.GetCurrentMethod(),patNum);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-CLINICAL
+				return ApiRows.List(new MedicationPatFilter { PatNum=patNum }).FindAll(x => x.DateStop.Year<1880 || x.DateStop.Date>DateTime.Today);
 			}
 			string command ="SELECT * FROM medicationpat WHERE PatNum = "+POut.Long(patNum)
 					+" AND (DateStop < "+POut.Date(new DateTime(1880,1,1))//include all the meds that are not discontinued.

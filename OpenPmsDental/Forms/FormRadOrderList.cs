@@ -6,6 +6,7 @@ using System.Linq;
 using System.Text;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Clinical;
 using OpenPmsDental.UI;
 using System.Collections;
 
@@ -14,10 +15,7 @@ namespace OpenPmsDental {
 	///It is named generically because it can be enhanced in the future to actually show more than just radiology orders that need action.</summary>
 	public partial class FormRadOrderList:FormODBase {
 		private Userod _userod;
-		private List<Procedure> _listProceduresNonCpoe=new List<Procedure>();
-		private List<Appointment> _listAppointments=new List<Appointment>();
-		private List<Patient> _listPatients=new List<Patient>();
-		private List<ProcedureCode> _listProcedureCodes;
+		private List<RadiologyOrderRow> _listRadiologyOrderRows=new List<RadiologyOrderRow>();
 
 		public FormRadOrderList(Userod userod) {
 			InitializeComponent();
@@ -34,22 +32,13 @@ namespace OpenPmsDental {
 
 		///<summary>Refreshes the list of radiology orders showing with the rad orders associated to the user passed in.</summary>
 		public void RefreshRadOrdersForUser(Userod userod) {
-			_listProceduresNonCpoe.Clear();
-			_listAppointments.Clear();
-			_listPatients.Clear();
+			_listRadiologyOrderRows.Clear();
 			if(userod==null) {
 				FillGrid();//Nothing to show the user.
 				return;
 			}
 			_userod=userod;
-			//Add all non-CPOE radiology procedures
-			_listProceduresNonCpoe=Procedures.GetProcsNonCpoeAttachedToApptsForProv(_userod.ProvNum);
-			//Keep a deep copy of the procedure code cache around for ease of use.
-			_listProcedureCodes=ProcedureCodes.GetListDeep();
-			//This list of appointments can be enhanced to include many more appointments when needed.
-			_listAppointments=Appointments.GetMultApts(_listProceduresNonCpoe.Select(x => x.AptNum).Distinct().ToList());
-			//This list of patients can be enhanced to include many more pat nums when needed.
-			_listPatients=Patients.GetLimForPats(_listProceduresNonCpoe.Select(x => x.PatNum).Distinct().ToList());
+			_listRadiologyOrderRows=RadiologyOrderList.Get(_userod.ProvNum);
 			FillGrid();
 		}
 
@@ -69,20 +58,18 @@ namespace OpenPmsDental {
 			gridMain.Columns.Add(col);
 			gridMain.ListGridRows.Clear();
 			GridRow row;
-			for(int i=0;i<_listProceduresNonCpoe.Count;i++) {
-				Patient patient=_listPatients.FirstOrDefault(x => x.PatNum==_listProceduresNonCpoe[i].PatNum);
-				ProcedureCode procedureCode=_listProcedureCodes.FirstOrDefault(x => x.CodeNum==_listProceduresNonCpoe[i].CodeNum);
-				Appointment appointment=_listAppointments.FirstOrDefault(x => x.AptNum==_listProceduresNonCpoe[i].AptNum);
-				if(patient==null || procedureCode==null || appointment==null) {
+			for(int i=0;i<_listRadiologyOrderRows.Count;i++) {
+				ProcedureCode procedureCode=ProcedureCodes.GetFirstOrDefault(x => x.CodeNum==_listRadiologyOrderRows[i].Procedure.CodeNum);
+				if(procedureCode==null) {
 					continue;
 				}
 				row=new GridRow();
-				row.Cells.Add(appointment.AptDateTime.ToShortDateString());
-				row.Cells.Add(Patients.GetNameLF(patient.LName,patient.FName,patient.Preferred,patient.MiddleI));
+				row.Cells.Add(_listRadiologyOrderRows[i].AptDateTime.ToShortDateString());
+				row.Cells.Add(_listRadiologyOrderRows[i].PatientName);
 				row.Cells.Add(procedureCode.ProcCode);
 				row.Cells.Add(procedureCode.AbbrDesc);
 				row.Cells.Add(procedureCode.Descript);
-				row.Tag=_listProceduresNonCpoe[i];
+				row.Tag=_listRadiologyOrderRows[i].Procedure;
 				gridMain.ListGridRows.Add(row);
 			}
 			gridMain.EndUpdate();
@@ -124,7 +111,7 @@ namespace OpenPmsDental {
 			if(!Approve(listProceduresSelected)) {
 				return;
 			}
-			listProceduresSelected.ForEach(x => _listProceduresNonCpoe.Remove(x));
+			_listRadiologyOrderRows.RemoveAll(x => listProceduresSelected.Contains(x.Procedure));
 			FillGrid();
 		}
 
@@ -144,7 +131,7 @@ namespace OpenPmsDental {
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Approve all radiology orders?")) {
 				return;
 			}
-			if(!Approve(_listProceduresNonCpoe)) {
+			if(!Approve(_listRadiologyOrderRows.Select(x => x.Procedure).ToList())) {
 				return;
 			}
 			DialogResult=DialogResult.OK;

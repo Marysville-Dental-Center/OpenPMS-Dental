@@ -53,6 +53,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<FamilyHealth>>(MethodBase.GetCurrentMethod(),patNum);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-CLINICAL
+				return ApiRows.List(new FamilyHealthFilter { PatNum=patNum });
+			}
 			string command="SELECT * FROM familyhealth WHERE PatNum = "+POut.Long(patNum);
 			return Crud.FamilyHealthCrud.SelectMany(command);
 		}

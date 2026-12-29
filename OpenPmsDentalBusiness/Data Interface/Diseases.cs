@@ -88,6 +88,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Disease>>(MethodBase.GetCurrentMethod(),patNum,showActiveOnly);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-CLINICAL
+				return ApiRows.List(new DiseaseFilter { PatNum=patNum }).FindAll(x => !showActiveOnly || x.ProbStatus==ProblemStatus.Active);
+			}
 			string command="SELECT disease.* FROM disease "
 				+"WHERE PatNum="+POut.Long(patNum);
 			if(showActiveOnly) {
@@ -100,6 +103,9 @@ namespace OpenPmsDentalBusiness {
 		public static List<Disease> GetPatientDiseases(long patNum,bool includeInactive) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Disease>>(MethodBase.GetCurrentMethod(),patNum,includeInactive);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-CLINICAL
+				return ApiRows.List(new DiseaseFilter { PatNum=patNum }).FindAll(x => includeInactive || x.ProbStatus==ProblemStatus.Active || x.ProbStatus==ProblemStatus.Resolved);
 			}
 			string command="SELECT disease.* FROM disease "
 				+"WHERE PatNum="+POut.Long(patNum);

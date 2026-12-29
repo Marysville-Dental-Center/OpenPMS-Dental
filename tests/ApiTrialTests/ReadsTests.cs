@@ -178,6 +178,17 @@ INSERT INTO document (DocNum,Description,DateCreated,DocCategory,PatNum,FileName
   (8000002,'Sample letter',@month,@imagecat,8000021,'sample2.pdf',0,0,'',0,'',0,0,0,0,0,0,0,'','','','None',0,0,'',0,0,0,''),
   (8000003,'Sample X-ray',@month,@imagecat,8000021,'sample3.png',1,0,'',0,'',0,0,0,0,20,200,8000001,'','','','None',1,0,'',0,0,0,''),
   (8000004,'Without a category',@month,0,8000021,'sample4.png',2,0,'',0,'',0,0,0,0,0,0,0,'','','','None',0,0,'',0,0,0,'');
+INSERT INTO patient (PatNum,LName,FName,Guarantor,PriProv,ClinicNum) VALUES (8000031,'Example','Hal',8000031,1,6000001);
+INSERT INTO procedurelog (ProcNum,PatNum,ProcDate,DateEntryC,ProcFee,ProcStatus,ProvNum,ClinicNum,CodeNum,ToothNum,Surf) VALUES
+  (8000031,8000031,@month,@month,50,2,1,6000001,(SELECT MIN(CodeNum) FROM procedurecode WHERE LaymanTerm<>''),'3','MO'),(8000032,8000031,@month,@month,60,2,2,6000001,(SELECT MAX(CodeNum) FROM procedurecode),'',''),
+  (8000033,8000031,@month,@month,0,3,1,6000001,(SELECT CodeNum FROM procedurecode WHERE ProcCode='~GRP~'),'',''),(8000034,8000031,@month,@month,70,1,1,6000001,(SELECT MIN(CodeNum) FROM procedurecode WHERE LaymanTerm<>''),'14','B');
+INSERT INTO procgroupitem (ProcGroupItemNum,ProcNum,GroupNum) VALUES (8000001,8000032,8000033),(8000002,8000031,8000033);
+INSERT INTO procnote (ProcNoteNum,PatNum,ProcNum,EntryDateTime,UserNum,Note,SigIsTopaz,Signature,Signature2) VALUES (8000001,8000031,8000033,@month,1,'Sample note of both',0,'',''),
+  (8000002,8000031,8000031,@month,1,'Sample note',0,'',''),(8000003,8000031,8000031,@month + INTERVAL 1 HOUR,1,'Sample note, later',0,'','');
+INSERT INTO perioexam (PerioExamNum,PatNum,ExamDate,ProvNum,DateTMeasureEdit,Note) VALUES (8000001,8000031,@month - INTERVAL 1 YEAR,1,@month,''),(8000002,8000031,@month,1,@month,'Sample exam');
+INSERT INTO periomeasure (PerioExamNum,SequenceType,IntTooth,ToothValue,MBvalue,Bvalue,DBvalue,MLvalue,Lvalue,DLvalue) VALUES (8000001,4,3,-1,3,2,3,4,3,4),(8000002,4,3,-1,3,3,3,5,3,4),(8000002,0,3,1,-1,-1,-1,-1,-1,-1),
+  (8000002,5,1,1,-1,-1,-1,-1,-1,-1);
+INSERT INTO toothinitial (ToothInitialNum,PatNum,ToothNum,InitialType,Movement,DrawingSegment,DrawText) VALUES (8000001,8000031,'1',0,0,'','');
 INSERT INTO documentadjust (DocumentAdjustNum,DocNum,Gamma,Sharpen,Smooth,IsAutoContrast,IsInverted,TrimStartMs,TrimEndMs) VALUES (8000001,8000001,1.2,10,0,1,0,0,0);
 INSERT INTO imagedraw (ImageDrawNum,DocNum,MountNum,ColorDraw,ColorBack,DrawingSegment,DrawText,FontSize,DrawType,ImageAnnotVendor,Details,PearlLayer,BetterDiagLayer) VALUES
   (8000001,8000001,0,-65536,0,'','10,10;Sample text',12,0,0,'',0,0),(8000002,0,8000001,-65536,0,'10,10;50,50','',0,1,0,'',0,0);
@@ -460,7 +471,7 @@ INSERT INTO deposit (DepositNum,DateDeposit,BankAccountInfo,Amount,Memo,Batch,De
 
 		private static List<ReadTrial> GetReadsOfTheStandIn() {
 			//The answers for these are tried by OpenPmsApiTests (FamilyModuleTests, PatientSearchTests, AuditTrailTests, TaskViewReadsTests, TaskSideReadTests, MyAlertReadTests, MailboxReadTests, SupplyReadsTests, AccountingReadsTests, TimeClockReadsTests, PatientEditRouteTests, PatientEditScreenTests, InsPlanEditDataTests, DciEligibilityValuesTests, ImagesModuleTests, TreatModuleTests, ClaimEditReadTests, ClaimFormFillTests, ClaimsToSendReadTests, InsuranceListsTests, InsuranceCoverageTests, InsuranceVerificationListTests, ProceduresRoundThreeTests); here their reads run direct against direct
-			ApiOperation[] arrayOperationsElsewhere=new[] { ApiOperations.GetFamilyModule,ApiOperations.SearchPatients,ApiOperations.GetAuditTrail,ApiOperations.GetRecordAuditTrail,
+			ApiOperation[] arrayOperationsElsewhere=new[] { ApiOperations.GetFamilyModule,ApiOperations.GetChartModule,ApiOperations.GetProcedureEditData,ApiOperations.GetProcedureGroupNote,ApiOperations.GetPerioChart,ApiOperations.SearchPatients,ApiOperations.GetAuditTrail,ApiOperations.GetRecordAuditTrail,
 				ApiOperations.GetTaskView,ApiOperations.SearchTasks,ApiOperations.GetTaskListTree,ApiOperations.GetMyTasks,ApiOperations.GetMyAlertItems,ApiOperations.CountUnfinalizedInsPayments,
 				ApiOperations.GetPatientEdit,ApiOperations.GetNextChartNumber,ApiOperations.GetPatientReferrals,ApiOperations.GetReferralWhole,ApiOperations.ListRecordUses,
 				ApiOperations.GetInsPlanEdit,ApiOperations.ListInsPlanSubscribers,ApiOperations.GetInsPlanBenefitNotes,ApiOperations.GetInsSubUse,ApiOperations.GetTreatPlanModule,ApiOperations.GetPatientInsuranceSummary,ApiOperations.ListInsPlansShown,ApiOperations.ListCarriersShown,
@@ -476,6 +487,7 @@ INSERT INTO deposit (DepositNum,DateDeposit,BankAccountInfo,Amount,Memo,Batch,De
 			string[] arrayReportsElsewhere=ReportReads.Get().Select(x => x.Name).Where(x => x!=ReportReads.ADJUSTMENTS && x!=ReportReads.REFERRED).ToArray();
 			return ReadLists.All.Where(x => !x.Operations.Intersect(arrayOperationsElsewhere).Any() && !arrayReportsElsewhere.Contains(x.Name)
 				&& !x.Name.StartsWith("Setup, ",StringComparison.Ordinal)//the answers for the setup windows and lists: SetupReadsTests and ListReadsTests
+				&& !x.Name.StartsWith("Clinical, ",StringComparison.Ordinal)//ClinicalReadsTests
 				&& !AppointmentWindowReads.Get().Any(y => y.Name==x.Name)).ToList();//those for the windows of appointments: AppointmentEditTests, AppointmentListsTests and ScheduleWindowTests
 		}
 

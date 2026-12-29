@@ -14,6 +14,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<RxPat>>(MethodBase.GetCurrentMethod(),patNum,rxTypes);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-CLINICAL
+				return ApiRows.List(new RxPatFilter { PatNum=patNum }).FindAll(x => x.RxType==rxTypes);
+			}
 			string command="SELECT * FROM rxpat WHERE PatNum="+POut.Long(patNum)+" AND RxType="+POut.Enum(rxTypes);
 			return Crud.RxPatCrud.SelectMany(command);
 		}
