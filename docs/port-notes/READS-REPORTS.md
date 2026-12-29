@@ -116,7 +116,8 @@ masked all the same. The raw reports with fields to choose keep [their rule](../
 **Rows that point at something gone** (a patient, a plan, a procedure code, a clinic or an adjustment type that is no longer in the database): the row stays in the report with its money, without the name, and goes by its own clinic. The program left such rows out;
 that was a bug, corrected in its own queries too, so both ways agree. The exceptions are Capitation Utilization and PPO Write-offs, which are made by plan: a claim whose plan is gone is not in them. A report for one carrier leaves
 out what has no carrier, and Finance Charges for chosen providers or billing types what has no patient. Appointments that were broken, and the lists without amounts, still leave out a row whose patient is gone.
-Aging of A/R has no line for a balance without a patient; a patient whose clinic is gone is in it, and in Insurance Aging, with all clinics.
+Aging of A/R, Insurance Aging and Unearned Income (Net Unearned, Unearned Allocation) have no line for a balance without a patient; a patient whose clinic is gone is in both agings, with all clinics.
+New Claims of Procedures Not Billed makes none for a procedure whose patient is gone, and says so.
 Production and Income and Monthly Production Goal have a table "Unassigned" for each clinic that is gone (`ReportsComplex.AddClinicsGone`); the title of such a table is the same from an answer (`ReportAnswerL.GetClinicNames`).
 Tests: `ReportGoneRowsDbTests`.
 

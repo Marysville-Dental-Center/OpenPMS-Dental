@@ -19,7 +19,7 @@ namespace OpenPmsDentalBusiness {
 			}
 			string query="SELECT ";
 			if(PrefC.GetBool(PrefName.ReportsShowPatNum)) {
-				query+=DbHelper.Concat("CAST(patient.PatNum AS CHAR)","'-'",DbHelper.NameLFM("patient"));
+				query+=DbHelper.Concat("CAST(procedurelog.PatNum AS CHAR)","'-'","COALESCE("+DbHelper.NameLFM("patient")+",'')");
 			}
 			else {
 				query+=DbHelper.NameLFM("patient");
@@ -29,13 +29,13 @@ namespace OpenPmsDentalBusiness {
 					ELSE '"+Lans.g("enumProcStat",ProcStatExt.InProcess)+@"' END Stat,
 				procedurelog.ProcDate,'' Descript,
 				procedurelog.ProcFee*(procedurelog.UnitQty+procedurelog.BaseUnits) procFee,
-				procedurelog.ProcNum,procedurelog.ClinicNum,patient.PatNum,procedurelog.CodeNum
-				FROM patient
-				INNER JOIN patplan ON patplan.PatNum=patient.PatNum
-				INNER JOIN procedurelog ON procedurelog.PatNum=patient.PatNum
+				procedurelog.ProcNum,procedurelog.ClinicNum,procedurelog.PatNum,procedurelog.CodeNum
+				FROM patplan
+				INNER JOIN procedurelog ON procedurelog.PatNum=patplan.PatNum
 					AND procedurelog.ProcFee>0
 					AND procedurelog.procstatus="+POut.Enum(ProcStat.C)+@" 
 					AND procedurelog.ProcDate BETWEEN "+POut.Date(dateStart)+" AND "+POut.Date(dateEnd)+@" 
+				LEFT JOIN patient ON patient.PatNum=procedurelog.PatNum /*a procedure whose patient is gone stays, with its money and without a name*/
 				INNER JOIN procedurecode ON procedurecode.CodeNum=procedurelog.CodeNum
 				INNER JOIN inssub ON inssub.InsSubNum=patplan.InsSubNum ";
 			if(showProcsBeforeIns==EnumShowProcsBeforeIns.Effectve) {
@@ -68,7 +68,7 @@ namespace OpenPmsDentalBusiness {
 				query+=Clinics.GetAndInClinics("procedurelog.ClinicNum",listClinicNums);
 			}
 			query+=@" GROUP BY procedurelog.ProcNum";
-			query+=" ORDER BY patient.LName,patient.FName,patient.PatNum,procedurelog.ProcDate";
+			query+=" ORDER BY patient.LName,patient.FName,procedurelog.PatNum,procedurelog.ProcDate,procedurelog.ProcNum";
 			DataTable table=Db.GetTable(query);
 			List<DataRow> listDataRows=table.Select().ToList();
 			for(int i=0;i<listDataRows.Count;i++) {

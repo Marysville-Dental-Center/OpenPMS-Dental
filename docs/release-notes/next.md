@@ -1051,7 +1051,7 @@ An old database can hold an empty date in another form than Open PMS writes toda
   allergy, an employer, a carrier, a plan or a referral), for the breakdowns of Database Maintenance and for the names and city lines in letters.
 - **Reports with an amount count rows whose patient no longer exists**, as old databases can have. The row stays with its money, its name is blank, and it goes by its own clinic. Such rows, and their money, were
   left out of Adjustments, Outstanding Insurance Claims, Claims Not Sent, Broken Appointments (by adjustment and by procedure), Capitation Utilization, Finance Charges, Hidden PaySplits, Insurance Overpaid,
-  Pending Supplementals, Patient Portion Uncollected, Payment Plans, PPO Write-offs of each patient, Procedures, Procedures Overpaid and Unearned Income (Line Items). The same holds for an adjustment whose type
+  Pending Supplementals, Patient Portion Uncollected, Payment Plans, PPO Write-offs of each patient, Procedures, Procedures Not Billed (where New Claims leaves them out and says so), Procedures Overpaid and Unearned Income (Line Items and Unearned Accounts). The same holds for an adjustment whose type
   no longer exists, and in Outstanding Insurance Claims, Claims Not Sent and Unfinalized Insurance Payments for a claim whose insurance plan does. Opening such a claim, or Go to Account, says that the patient no
   longer exists; before, it ended in an error or showed an empty account.
 - **Reports with an amount also count procedures whose code no longer exists:** Procedures, Procedures Overpaid, Patient Portion Uncollected, Capitation Utilization and Claims Not Sent have them without a code, and

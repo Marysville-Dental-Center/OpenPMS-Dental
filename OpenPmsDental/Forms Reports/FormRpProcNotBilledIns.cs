@@ -292,6 +292,7 @@ namespace OpenPmsDental{
 			List<ProcNotBilled> listNotBilledProcs=new List<ProcNotBilled>();
 			List<long> listPatNums=new List<long>();
 			Patient patOld=new Patient();
+			bool isPatientGone=false;//no claim can be made for one
 			List<Claim> listPatClaims=new List<Claim>();
 			List<ClaimProc> listPatClaimProcs=new List<ClaimProc>();
 			List<ClaimProc> listCurClaimProcs=new List<ClaimProc>();
@@ -308,6 +309,7 @@ namespace OpenPmsDental{
 			table.Columns.Add("chargesDouble");
 			table.Columns.Add("ProcNumLab");
 			List<long> listProcNumsPastLockDate=new List<long>();
+			bool isGoneSelected=false;
 			for(int i=0;i<gridMain.ListGridRows.Count;i++) {//Loop through every row in gridMain to construct datatable and listNotBilledProcs.
 				//Table is passed to toolBarButIns_Click(...) and must contain data for every row in the grid.
 				DataRow rowCur=(DataRow)gridMain.ListGridRows[i].Tag;
@@ -321,6 +323,8 @@ namespace OpenPmsDental{
 					listPatClaims=Claims.Refresh(patNumCur);
 					listPatClaimProcs=ClaimProcs.Refresh(patNumCur);
 					patOld=Patients.GetPat(procCur.PatNum);
+					isPatientGone=patOld==null;
+					patOld??=new Patient { PatNum=patNumCur };
 					listPatPlans=PatPlans.Refresh(patNumCur);
 					listInsSubs=InsSubs.RefreshForFam(Patients.GetFamily(patNumCur));
 					listInsPlans=InsPlans.RefreshForSubList(listInsSubs);
@@ -350,6 +354,10 @@ namespace OpenPmsDental{
 					}
 				}
 				bool isSelected=gridMain.SelectedIndices.Contains(i);
+				if(isSelected && isPatientGone) {
+					isGoneSelected=true;
+					isSelected=false;
+				}
 				listNotBilledProcs.Add(new ProcNotBilled(patOld,procNumCur,i,isSelected,hasPriClaim,hasSecClaim,hasTertiaryClaim,procCur.ClinicNum,procCur.PlaceService));
 				DataRow row=table.NewRow();
 				row["ProcNum"]=procNumCur;
@@ -363,6 +371,12 @@ namespace OpenPmsDental{
 					continue;
 				}
 				listPatNums.Add(patNumCur);
+			}
+			if(isGoneSelected) {
+				MsgBox.Show(this,"No claim is made for a procedure whose patient no longer exists.");
+				if(!listNotBilledProcs.Exists(x => x.IsRowSelected)) {
+					return;
+				}
 			}
 			List<List<ProcNotBilled>> listGroupedProcs=new List<List<ProcNotBilled>>();
 			Patient patCur=null;
@@ -540,6 +554,10 @@ namespace OpenPmsDental{
 			long patNum=PIn.Long(row["PatNum"].ToString());
 			if(patNum==0) {
 				MsgBox.Show(this,"Please select an item with a patient.");
+				return;
+			}
+			if(Patients.GetPat(patNum)==null) {
+				MsgBox.Show(this,"The patient no longer exists.");
 				return;
 			}
 			System.Windows.Forms.Screen screen=System.Windows.Forms.Screen.FromHandle(this.Handle);

@@ -77,6 +77,9 @@ namespace BPROCTests {
 			foreach(DisplayPayPlanType displayPayPlanType in new[] { DisplayPayPlanType.Patient,DisplayPayPlanType.Both }) {
 				listReports.Add(("Payment Plans, "+displayPayPlanType,() => RpPayPlan.GetPayPlanTable(TODAY,TODAY,NONE,_listClinicNums,true,displayPayPlanType,false,false,true,true).Tables["Clinic"]!));
 			}
+			foreach(EnumShowProcsBeforeIns showProcsBeforeIns in Enum.GetValues<EnumShowProcsBeforeIns>()) {
+				listReports.Add(("Not Billed to Insurance, "+showProcsBeforeIns,() => RpProcNotBilledIns.GetProcsNotBilled(_listClinicNums,true,TODAY,TODAY,showProcsBeforeIns,true)));
+			}
 			foreach(bool isOther in new[] { false,true }) {
 				listReports.AddRange(new List<(string,Func<DataTable>)> {
 					("Capitation Utilization, medical "+isOther,() => RpCapitation.GetCapitationTable(TODAY,TODAY,_carrierName,isOther,_listClinicNums)),
@@ -216,6 +219,48 @@ namespace BPROCTests {
 			DataRow row=RpProcSheet.GetGroupedTable(TODAY,TODAY,NONE,_listClinicNums,"",true).Rows[0];
 			Assert.AreEqual("Unassigned||",row["ItemName"]+"|"+row["ProcCode"]+"|"+row["Descript"]);
 			Assert.IsTrue(PIn.Double(row["$TotFee"].ToString())>0);
+		}
+
+		///<summary>An account is the family's: the clinic is that of the guarantor.</summary>
+		[TestMethod]
+		public void UnearnedAccounts_WhosePatientOrGuarantorIsGone_Stay() {
+			SetClinics(false);
+			List<(string report,Func<DataTable> funcTable)> listReports=new List<(string,Func<DataTable>)> { ("Unearned Income, accounts",() => RpUnearnedIncome.GetUnearnedAccountData(NONE)) };
+			List<string> listBefore=Read(listReports);
+			DataCore.NonQ("UPDATE patient SET Guarantor=987654321 WHERE PatNum="+POut.Long(GetPatNum("A")));
+			CollectionAssert.AreEqual(listBefore,Read(listReports),"Without the guarantor of one");
+			DataCore.NonQ("DELETE FROM patient WHERE PatNum="+POut.Long(GetPatNum("B")));
+			CollectionAssert.AreEqual(listBefore,Read(listReports,(report,table) => Assert.IsTrue(table.Rows.Cast<DataRow>().All(x => x[0].ToString()==""))),"And without the other patient");
+			Assert.AreEqual(0,RpUnearnedIncome.GetUnearnedAccountData(new List<long> { 1 }).Rows.Count,"Of one clinic");
+		}
+
+		///<summary>New Claims goes through every row of the list, also those that aren't chosen.</summary>
+		[TestMethod]
+		public void ProceduresNotBilled_NewClaims_LeavesOutWhosePatientIsGone() {
+			SetClinics(false);
+			long clearinghouseWas=PrefC.GetLong(PrefName.ClearinghouseDefaultDent);
+			Prefs.UpdateLong(PrefName.ClearinghouseDefaultDent,1);
+			try {
+				DataCore.NonQ("DELETE FROM patient WHERE PatNum="+POut.Long(GetPatNum("B")));
+				string countClaims=DataCore.GetScalar("SELECT COUNT(*) FROM claim");
+				List<string> Press(bool isGone) => WindowRig.Run(() => {
+					using Control controlMain=new Control();
+					using Form form=new FormRpProcNotBilledIns(controlMain);
+					WindowRig.Call(form,"FormProcNotAttach_Load");
+					GridOD gridOD=WindowRig.Get<GridOD>(form,"gridMain");
+					List<int> listOfGone=Enumerable.Range(0,gridOD.ListGridRows.Count).Where(x => gridOD.ListGridRows[x].Cells[0].Text=="").ToList();
+					Assert.IsTrue(listOfGone.Count>0 && listOfGone.Count<gridOD.ListGridRows.Count,"Both patients are in the list");
+					Enumerable.Range(0,gridOD.ListGridRows.Count).Where(x => listOfGone.Contains(x)==isGone).ToList().ForEach(x => gridOD.SetSelected(x,true));
+					WindowRig.Call(form,"butNewClaims_Click");
+				});
+				string gone="No claim is made for a procedure whose patient no longer exists.";
+				StringAssert.Contains(Press(isGone:true).Single(),gone);//and no other message
+				Assert.AreEqual(countClaims,DataCore.GetScalar("SELECT COUNT(*) FROM claim"));
+				Assert.IsFalse(string.Join(" | ",Press(isGone:false)).Contains(gone),"The others are not held up.");
+			}
+			finally {
+				Prefs.UpdateLong(PrefName.ClearinghouseDefaultDent,clearinghouseWas);
+			}
 		}
 
 		///<summary>With no limit to clinics or providers, as the windows ask for "All".</summary>

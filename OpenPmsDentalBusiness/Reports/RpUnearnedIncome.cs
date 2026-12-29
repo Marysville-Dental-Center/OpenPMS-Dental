@@ -281,14 +281,14 @@ namespace OpenPmsDentalBusiness {
 			}
 			command+="GROUP BY paysplit.SplitNum";
 			command+=") splits "
-				+"INNER JOIN patient ON patient.PatNum=splits.PatNum "
-				+"INNER JOIN patient guar ON guar.PatNum=patient.Guarantor "
+				+"LEFT JOIN patient ON patient.PatNum=splits.PatNum "//LEFT JOIN: what is unearned stays when the patient or the guarantor is gone, without a name
+				+"LEFT JOIN patient guar ON guar.PatNum=patient.Guarantor "
 				+"LEFT JOIN definition ON definition.DefNum=splits.UnearnedType ";
 			if(hasClinicsEnabled) {
 				command+="LEFT JOIN clinic ON clinic.ClinicNum=guar.ClinicNum ";
 			}
 			command+=whereClin;
-			command+="GROUP BY guar.PatNum HAVING ABS(Amount) > 0.005 ";//still won't work for oracle
+			command+="GROUP BY COALESCE(patient.Guarantor,splits.PatNum) HAVING ABS(Amount) > 0.005 ";//still won't work for oracle
 			command+="ORDER BY guar.LName, guar.FName, "+DbHelper.NamePart("guar","MiddleI")+", Amount";
 			DataTable raw = ReportsComplex.RunFuncOnReportServer(() => ReportsComplex.GetTable(command));
 			return raw;
