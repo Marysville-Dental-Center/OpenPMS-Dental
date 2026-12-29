@@ -335,6 +335,18 @@ namespace ODOPTSTests {
 			ScratchDb.SetPrefRaw("ShowFeatureEnterprise","1");
 			ScratchDb.SetPrefRaw("ShowFeatureSuperfamilies","1");
 			ScratchDb.SetPrefRaw("EasyNoClinics","0");//the box of the restricted clinics shows with clinics only
+			DataCore.NonQ("INSERT INTO clinic (ClinicNum,Description,Abbr) VALUES (999901,'Search Sample','Search')");//another class may have left none
+			Clinics.RefreshCache();
+			try {
+				FindInPreferences(prefName,words,page);
+			}
+			finally {
+				DataCore.NonQ("DELETE FROM clinic WHERE ClinicNum=999901");
+				Clinics.RefreshCache();
+			}
+		}
+
+		private static void FindInPreferences(string prefName,string words,string page) {
 			InPreferences(x => {
 				Control control=AccessRig.Get<Control>(x,page);
 				TreeNode treeNode=GetNodes(AccessRig.Get<TreeView>(x,"treeMain").Nodes).Single(y => y.Tag==control);
