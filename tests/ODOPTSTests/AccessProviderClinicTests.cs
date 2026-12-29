@@ -95,10 +95,48 @@ namespace ODOPTSTests {
 					Assert.AreEqual(0,ClinicAtLogOn(NewClinicUser(false,0)),track+": not restricted.");
 					Assert.AreEqual(b,ClinicAtLogOn(NewClinicUser(true,0,b)),track+": no default clinic.");
 					Assert.AreEqual(b,ClinicAtLogOn(NewClinicUser(true,c,b,c)),track+": the default clinic is hidden.");
+					Assert.AreEqual(c,ClinicAtLogOn(NewClinicUser(true,c,c)),track+": the only clinic is hidden.");
+					Assert.AreEqual(0,ClinicAtLogOn(NewClinicUser(true,a)),track+": no clinic was chosen, and the default clinic is none of them.");
 				}
 			}
 			finally {
 				Clinics.LoadClinicNumForUser("0");
+			}
+		}
+
+		///<summary>Without any clinic of theirs a restricted user is not in Headquarters, which has every clinic: they see the operatories without a clinic, also in a view that has others.</summary>
+		[TestMethod]
+		public void Clinics_ARestrictedUserWithoutAnyClinic_SeesTheOperatoriesWithoutAClinic() {
+			using PrefsFor prefsFor=new PrefsFor((PrefName.EasyNoClinics,"0"),(PrefName.ClinicTrackLast,"None"));
+			long a=NewClinic();
+			long opNumOfClinic=OperatoryT.CreateOperatory(clinicNum:a).OperatoryNum;
+			long opNumOfNone=OperatoryT.CreateOperatory().OperatoryNum;
+			ApptView apptView=new ApptView { Description="For all",ClinicNum=0 };
+			ApptViews.Insert(apptView);
+			foreach(long opNum in new[] { opNumOfClinic,opNumOfNone }) {
+				ApptViewItems.Insert(new ApptViewItem { ApptViewNum=apptView.ApptViewNum,OpNum=opNum });
+			}
+			Cache.Refresh(InvalidType.Operatories,InvalidType.Views);
+			string OpsSeen(Userod userod) {
+				Security.CurUser=userod;
+				Clinics.LoadClinicNumForUser();
+				string Name(IEnumerable<long> enumerableOpNums) {
+					return (enumerableOpNums.Contains(opNumOfClinic) ? "clinic " : "")+(enumerableOpNums.Contains(opNumOfNone) ? "none" : "");
+				}
+				return Clinics.IsHeadquarters()+"; "+Name(ApptViewItems.GetOpsForView(0))+"; "+Name(ApptViewItemL.GetOpsForApptView(null,false,null).Select(x => x.OperatoryNum))
+					+"; "+Name(ApptViewItemL.GetOpsForApptView(apptView,false,null).Select(x => x.OperatoryNum));
+			}
+			try {
+				Assert.AreEqual("True; clinic none; clinic none; clinic none",OpsSeen(NewClinicUser(false,0)),"Headquarters");
+				Assert.AreEqual("False; clinic ; clinic ; clinic none",OpsSeen(NewClinicUser(true,a,a)),"One clinic, with a view that somebody made for it");
+				Assert.AreEqual("False; none; none; none",OpsSeen(NewClinicUser(true,a)),"No clinic");
+			}
+			finally {
+				Clinics.LoadClinicNumForUser("0");
+				ApptViewItems.DeleteAllForView(apptView);
+				ApptViews.Delete(apptView);
+				DataCore.NonQ("DELETE FROM operatory WHERE OperatoryNum IN("+POut.Long(opNumOfClinic)+","+POut.Long(opNumOfNone)+")");
+				Cache.Refresh(InvalidType.Operatories,InvalidType.Views);
 			}
 		}
 

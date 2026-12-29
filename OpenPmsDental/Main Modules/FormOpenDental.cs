@@ -5567,7 +5567,7 @@ namespace OpenPmsDental{
 			//this menu item is only visible if the clinics show feature is enabled (!EasyNoClinics)
 			//Check if Clinic has been deleted and clinic is not headquarters.
 			if(Clinics.GetDesc(Clinics.ClinicNum)=="" && Clinics.ClinicNum!=0) {//will be empty string if ClinicNum is not valid, in case they deleted the clinic
-				Clinics.SetClinicNum(Security.CurUser.ClinicNum);
+				Clinics.SetClinicNum(Clinics.GetDefaultClinicNum(Security.CurUser));
 				Text=PatientL.GetMainTitle(Patients.GetPat(PatNumCur),Clinics.ClinicNum);
 			}
 			RefreshMenuClinics();

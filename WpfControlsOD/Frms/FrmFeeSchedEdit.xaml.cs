@@ -49,7 +49,7 @@ namespace OpenPmsDental {
 				}
 			}
 			checkIsHidden.Checked=FeeSchedCur.IsHidden;
-			if(Clinics.ClinicNum==0) {//HQ clinic, let them change if a fee sched can be localized or not.
+			if(Clinics.IsHeadquarters()) {//HQ clinic, let them change if a fee sched can be localized or not.
 				checkIsGlobal.IsEnabled=true;
 			}
 			if(FeeSchedCur.IsNew) {

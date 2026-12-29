@@ -1897,8 +1897,8 @@ namespace OpenPmsDental.UI{
 				{
 					//When the program is restricted to a specific clinic, only count up production for the corresponding clinic.
 					if(PrefC.HasClinicsEnabled 
-						&& Clinics.ClinicNum!=0
-						&& Clinics.ClinicNum!=clinicNum)
+						&& !Clinics.IsHeadquarters()
+						&& Clinics.ClinicNum!=Math.Max(clinicNum,0))
 					{
 						continue;//This appointment is for a different clinic.  Do not include this production in the daily prod.
 					}

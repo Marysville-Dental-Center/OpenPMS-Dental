@@ -615,7 +615,7 @@ RunReport(listClinicNums,stringDisplayClinics);
 			//Will already be ordered alphabetically if that pref was set.  Unfortunately, a restart is required for that pref.
 			//Setting selected---------------------------------------------------------------------------------------------------------------
 			if(Clinics.ClinicNum==0) {
-				if(IncludeUnassigned) {
+				if(IncludeUnassigned && (!IncludeAll || _forceShowUnassigned || clinicUnassigned!=null)) {//not offered to a user without any clinic
 					ClinicNumSelected=CLINIC_NUM_UNASSIGNED;
 				}
 				else if(IncludeAll) {

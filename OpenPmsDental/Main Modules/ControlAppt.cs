@@ -1988,7 +1988,7 @@ namespace OpenPmsDental {
 			}
 			List<long> listOpNums=null;
 			List<long> listProvNums=null;
-			if(Clinics.ClinicNum!=0 || !ApptViews.IsNoneView(GetApptViewCur())) {
+			if(!Clinics.IsHeadquarters() || !ApptViews.IsNoneView(GetApptViewCur())) {
 				listOpNums=contrApptPanel.ListOpsVisible.Select(x => x.OperatoryNum).ToList();
 				listProvNums=contrApptPanel.ListProvsVisible.Select(x => x.ProvNum).ToList();
 			}
@@ -3697,7 +3697,7 @@ namespace OpenPmsDental {
 					}
 				}
 				//We only want to filter the waiting room by the clinic's operatories when clinics are enabled and they are not using 'Headquarters' mode.
-				if(PrefC.HasClinicsEnabled && Clinics.ClinicNum!=0) {
+				if(PrefC.HasClinicsEnabled && !Clinics.IsHeadquarters()) {
 					bool isInView=false;
 					for(int j=0;j<listOperatoriesForClinic.Count;j++) {
 						if(listOperatoriesForClinic[j].OperatoryNum==PIn.Long(table.Rows[i]["OpNum"].ToString())) {
@@ -3922,7 +3922,7 @@ namespace OpenPmsDental {
 			List<long> listOperatoryNums=new List<long>();
 			List<long> listClinicNums=new List<long>();
 			if(PrefC.HasClinicsEnabled) {
-				if(Clinics.ClinicNum!=0) {//not HQ
+				if(!Clinics.IsHeadquarters()) {
 					listClinicNums.Add(Clinics.ClinicNum);
 					listOperatoryNums=Operatories.GetOpsForClinic(Clinics.ClinicNum).Select(x => x.OperatoryNum).ToList();//get ops for the currently selected clinic only
 				}
@@ -4269,7 +4269,7 @@ namespace OpenPmsDental {
 
 		///<summary>Returns true if the none appointment view is selected, clinics is turned on, and the Headquarters clinic is selected.  Also disables pretty much every control available in the appointment module if it is going to return true, otherwise re-enables them.</summary>
 		private bool IsHqNoneView() {
-			if(PrefC.HasClinicsEnabled && Clinics.ClinicNum==0 && ApptViews.IsNoneView(contrApptPanel.ApptViewCur)) {
+			if(PrefC.HasClinicsEnabled && Clinics.IsHeadquarters() && ApptViews.IsNoneView(contrApptPanel.ApptViewCur)) {
 				//The "none" appt view is selected
 				contrApptPanel.Visible=false;
 				labelNoneView.Visible=true;

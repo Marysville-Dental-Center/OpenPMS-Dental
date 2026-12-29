@@ -173,6 +173,13 @@ namespace OpenPmsDentalBusiness{
 			}
 		}
 
+		///<summary>True when ClinicNum 0 stands for every clinic, as the menu Clinics says it, and with clinics off. False for a user who is restricted to clinics and has none: 0 is no clinic for
+		///them, and they see only what has no clinic, as everybody does.</summary>
+		public static bool IsHeadquarters() {
+			Meth.NoCheckMiddleTierRole();
+			return ClinicNum==0 && (!PrefC.HasClinicsEnabled || Security.CurUser==null || !Security.CurUser.ClinicIsRestricted);
+		}
+
 		///<summary>The user whose clinic ClinicNum is, once their sign-in has chosen it (LoadClinicNumForUser) or they have; 0 for nobody.</summary>
 		private static long _userNumOfClinic;
 		///<summary>That user when they are restricted to clinics and have none (LoadClinicNumForUser), else 0.</summary>
@@ -300,17 +307,22 @@ namespace OpenPmsDentalBusiness{
 		}
 
 		///<summary>The clinic a user works in when nothing else says: their default clinic; for a user restricted to clinics that are not (or no longer) with
-		///it among them, the first of theirs.</summary>
+		///it among them, the first of theirs; 0 for a restricted user who has no clinic.</summary>
 		public static long GetDefaultClinicNum(Userod userod) {
 			Meth.NoCheckMiddleTierRole();
 			return GetDefaultClinicNum(userod,GetForUserod(userod));
 		}
 
 		private static long GetDefaultClinicNum(Userod userod,List<Clinic> listClinics) {
-			if(!userod.ClinicIsRestricted || listClinics.Count==0 || listClinics.Any(x => x.ClinicNum==userod.ClinicNum)) {
+			if(!userod.ClinicIsRestricted || listClinics.Any(x => x.ClinicNum==userod.ClinicNum)) {
 				return userod.ClinicNum;
 			}
-			return listClinics[0].ClinicNum;
+			if(listClinics.Count>0) {
+				return listClinics[0].ClinicNum;
+			}
+			//Only hidden clinics are the user's, or none: a default clinic that is not among those chosen for them does not count, and 0 is then no clinic, not Headquarters (IsHeadquarters).
+			List<Clinic> listClinicsHidden=GetAllForUserod(userod);
+			return (listClinicsHidden.Find(x => x.ClinicNum==userod.ClinicNum)??listClinicsHidden.FirstOrDefault())?.ClinicNum??0;
 		}
 
 		///<summary>MA-ROUTE-1: closing the program ends the OpenPMS API's session before LogOff: this computer's clinic is saved before it. Nothing while the program

@@ -51,7 +51,7 @@ namespace OpenPmsDental {
 				context.Filter.ListOpNumsView=ApptViewItemL.GetOpsForApptView(apptView,contrApptPanel.IsWeeklyView,listSchedulesForToday)
 					.Select(x => x.OperatoryNum).ToList();
 			}
-			if(PrefC.HasClinicsEnabled && Clinics.ClinicNum!=0) {//Headquarters shows every clinic.
+			if(PrefC.HasClinicsEnabled && !Clinics.IsHeadquarters()) {//Headquarters shows every clinic.
 				context.Filter.IsFilteredByClinic=true;
 				context.Filter.ListOpNumsClinic=Operatories.GetOpsForClinic(Clinics.ClinicNum).Select(x => x.OperatoryNum).ToList();
 			}

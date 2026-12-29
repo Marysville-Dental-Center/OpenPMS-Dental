@@ -741,6 +741,8 @@ An old database can hold an empty date in another form than Open PMS writes toda
 
 ([port note](../port-notes/BUGS-ACCESS.md))
 
+- **A user who is limited to clinics, and for whom no clinic is chosen,** starts without a clinic. Until now they started in their default clinic, which is not one of theirs anywhere else. They see what has no clinic, as
+  everybody does: in Appointments the operatories without a clinic. Their clinics are chosen in Setup > Security, on the user's Clinics tab.
 - **After the update, an administrator goes through a short list:** badge numbers, users restricted to clinics, users who can no longer log on, and who has Security Admin
   ([the list](../port-notes/BUGS-ACCESS.md#after-the-update-an-administrator-checks)).
 - Security: a badge signs in only a user who is shown, not locked, and the only one with that number.

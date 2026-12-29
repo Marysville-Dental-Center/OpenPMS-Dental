@@ -37,7 +37,7 @@ namespace OpenPmsDental{
 				//make visible ops exactly the same as the short ops list (all except hidden)
 				listOperatoriesVis.AddRange(
 					Operatories.GetWhere(x => !PrefC.HasClinicsEnabled //if clinics disabled
-							|| Clinics.ClinicNum==0 //or if program level ClinicNum set to Headquarters
+							|| Clinics.IsHeadquarters() //or if program level ClinicNum set to Headquarters
 							|| x.ClinicNum==Clinics.ClinicNum //or this is the program level ClinicNum
 						,true)
 				);
@@ -79,7 +79,7 @@ namespace OpenPmsDental{
 							continue;//handled below in AddOpsForScheduledProvs 
 						}
 						Operatory operatory=Operatories.GetFirstOrDefault(x => x.OperatoryNum==listApptViewItems[i].OpNum,true);
-						if(operatory!=null) {
+						if(operatory!=null && IsForUserWithoutClinic(operatory)) {
 							listOperatoriesVis.Add(operatory);
 						}
 					}
@@ -105,6 +105,12 @@ namespace OpenPmsDental{
 			}
 		}
 
+		///<summary>False only for a user who is restricted to clinics and has none, and an operatory of a clinic: the views without a clinic, which such a user may choose, are made for
+		///Headquarters and can have the operatories of every clinic.</summary>
+		private static bool IsForUserWithoutClinic(Operatory operatory) {
+			return Clinics.ClinicNum!=0 || Clinics.IsHeadquarters() || operatory.ClinicNum<=0;
+		}
+
 		///<summary>When looking at a daily appointment module and the current appointment view is has 'OnlyScheduleProvs' turned on, this method will dynamically add additional operatories to visOps for providers that are scheduled to work.</summary>
 		public static void AddOpsForScheduledProvs(bool isWeekly,List<Schedule> listSchedulesDaily,ApptView apptView,ref List<Operatory> listOperatoriesVis) {
 			//if this appt view has the option to show only scheduled providers and this is daily view.
@@ -126,7 +132,7 @@ namespace OpenPmsDental{
 			List<long> listOperatoryNums=ApptViewItems.GetOpsForView(apptView.ApptViewNum);
 			for(int i=0;i<listOperatoriesShort.Count;i++) {//loop through all ops for all views (except the hidden ones, of course)
 				//If this operatory was not one of the selected Ops from the Appt View Edit window, skip it.
-				if(!listOperatoryNums.Contains(listOperatoriesShort[i].OperatoryNum)) {
+				if(!listOperatoryNums.Contains(listOperatoriesShort[i].OperatoryNum) || !IsForUserWithoutClinic(listOperatoriesShort[i])) {
 					continue;
 				}
 				//find any applicable sched for the op

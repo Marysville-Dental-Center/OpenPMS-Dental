@@ -151,7 +151,7 @@ namespace OpenPmsDental {
 
 		///<summary>What stands beside the schedule: the lab cases not back yet, of the clinic's operatories.</summary>
 		private int CountLabCasesOut() {
-			List<long>? listOperatoryNums=PrefC.HasClinicsEnabled && Clinics.ClinicNum>0 ? Operatories.GetOpsForClinic(Clinics.ClinicNum).Select(x => x.OperatoryNum).ToList() : null;
+			List<long>? listOperatoryNums=PrefC.HasClinicsEnabled && !Clinics.IsHeadquarters() ? Operatories.GetOpsForClinic(Clinics.ClinicNum).Select(x => x.OperatoryNum).ToList() : null;
 			if(_appointmentPeriodScreen?.Shown is AppointmentPeriodData appointmentPeriodData) {
 				return appointmentPeriodData.CountLabCasesOut(listOperatoryNums);
 			}
