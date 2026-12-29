@@ -40,6 +40,8 @@ Where the program shows something else than before, whichever way it reads.
 | "Discount Plan", here and in the Account, on the subscription's last day | empty | its figures. Example: a maximum of 500, 40 given, the subscription ends today: 500, 40 and 460 | a fault (1.6, 2): the time of day was compared with the date, while the rows' amounts count that day. `BenefitsLeftDbTests` |
 | "Discount Plan" here, with a plan shown for another date | as of today | as of that date; empty when the subscription has not begun or has ended by then | the same |
 | "Individual Insurance" of the dashboard, when a module tells it of a patient without the claim history | the history of the patient shown before | the patient's own | a fault. `DashboardInsuranceDbTests` |
+| The columns Declined and Chose of the plan list, and the refusal to sign a declined plan | only for the first patient shown since the program was started: what they had declined was kept for all others | for every patient | a fault. `TreatPlanPatientDbTests` |
+| The note, when no patient is selected any more | the text of the last plan stayed in the box | empty | a fault. The same test |
 
 The figures of the three boxes are worked out in one place, `BenefitsLeft`, for the module, the Account, the dashboard and the Insurance Remaining window, which had a copy of its own with the same amounts; the boxes only show them.
 

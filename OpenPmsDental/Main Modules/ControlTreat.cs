@@ -296,6 +296,7 @@ namespace OpenPmsDental{
 			_listProcedures=_tpModuleData.ListProcedures;
 			_listTreatPlans=_tpModuleData.ListTreatPlans;
 			_listProcTPs=_tpModuleData.ListProcTPs;
+			_dictTreatPlanDeclines=null;//FillPlans reads this patient's
 			TreatPlansL.ShowNotInStep(gridPlans,_tpModuleData.TextPlansNotInStep);//MA-ROUTE-TP
 		}
 
@@ -339,7 +340,7 @@ namespace OpenPmsDental{
 				//we have decided not to show this button in other countries for now.
 				butInsRem.Visible=true;
 			}
-			if(_listTreatPlans!=null && _listTreatPlans.Count==0) {//_listTreatPlans will be null when no patient is selected.
+			if(_listTreatPlans==null || _listTreatPlans.Count==0) {//null when no patient is selected: the note of the one before does not stay
 				textNote.Text="";
 				HasNoteChanged=false;
 			}
