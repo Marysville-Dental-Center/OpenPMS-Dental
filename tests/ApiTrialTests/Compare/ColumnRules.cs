@@ -112,7 +112,8 @@ namespace ApiTrialTests {
 
 		private static readonly Regex _regexTableName=new Regex("TableName=\"(\\w+)\"",RegexOptions.Compiled);
 		private static readonly Regex _regexClass=new Regex(@"^\s*public (?:sealed |partial )*class (\w+)\s*:\s*TableBase\b",RegexOptions.Compiled);
-		private static readonly Regex _regexField=new Regex(@"^\s*public\s+[\w<>\.\?]+\s+(\w+)\s*(?:=[^;]*)?;",RegexOptions.Compiled);
+		///<summary>A column is a field, or a property with its field behind it (a column that the lists in memory may not know, ColumnField).</summary>
+		private static readonly Regex _regexField=new Regex(@"^\s*public\s+(?!class\b|enum\b|struct\b|interface\b)[\w<>\.\?]+\s+(\w+)\s*(?:(?:=[^;]*)?;|\{)",RegexOptions.Compiled);
 		private static readonly Regex _regexForeignKey=new Regex(@"\bFK(?:ey)?\s+to\s+(?:the\s+)?(\w+)(?:\.(\w+))?",RegexOptions.Compiled|RegexOptions.IgnoreCase);
 
 		///<summary>A history's columns say "Copied from Appointment.": what the other class says of that field holds here too.</summary>

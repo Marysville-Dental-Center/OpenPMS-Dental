@@ -285,7 +285,8 @@ namespace ApiTrialTests {
 				new TableShape("patient",new[] { "PatNum" },new[] { "PatNum" },true),new TableShape("procedurelog",new[] { "ProcNum","CodeNum","SecDateEntry" },new[] { "ProcNum" },true),
 				new TableShape("procnote",new[] { "ProcNoteNum","ProcNum","EntryDateTime","Note" },new[] { "ProcNoteNum" },true),new TableShape("appointment",new[] { "AptNum","PatNum" },new[] { "AptNum" },true),
 				new TableShape("histappointment",new[] { "HistApptNum","PatNum","AptNum" },new[] { "HistApptNum" },true),
-				new TableShape("disease",new[] { "DiseaseNum","ProbStatus" },new[] { "DiseaseNum" },true),new TableShape("icd9",new[] { "ICD9Num" },new[] { "ICD9Num" },true) };
+				new TableShape("disease",new[] { "DiseaseNum","ProbStatus" },new[] { "DiseaseNum" },true),new TableShape("icd9",new[] { "ICD9Num" },new[] { "ICD9Num" },true),
+				new TableShape("providererx",new[] { "ProviderErxNum","PatNum","NationalProviderID" },new[] { "ProviderErxNum" },true) };
 			ColumnRules columnRules=new ColumnRules();
 			columnRules.AddFromClasses(RepoFile.Find("OpenPmsDentalBusiness","TableTypes"),arrayShapes.ToDictionary(x => x.Name));
 			string Tell(string table,string column) {
@@ -300,6 +301,8 @@ namespace ApiTrialTests {
 			Assert.AreEqual("Plain",Tell("procedurelog","CodeNum"),"Its table is not among these.");
 			Assert.AreEqual("Reference patient",Tell("histappointment","PatNum"),"Copied from Appointment.");
 			Assert.AreEqual("Reference appointment",Tell("histappointment","AptNum"),"The appointment's own number, copied.");
+			Assert.AreEqual("Reference patient",Tell("providererx","PatNum"),"A property with its field behind it.");
+			Assert.AreEqual("Plain",Tell("providererx","NationalProviderID"));
 			Assert.AreEqual("Plain",Tell("disease","ProbStatus"),"The column before it, taken out as a comment, named another table.");
 		}
 
