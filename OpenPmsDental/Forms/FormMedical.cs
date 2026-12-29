@@ -288,7 +288,7 @@ namespace OpenPmsDental {
 			} 
 			if(CDSPermissions.GetForUser(Security.CurUser.UserNum).ShowCDS && CDSPermissions.GetForUser(Security.CurUser.UserNum).MedicationCDS) {
 				using FormCDSIntervention formCDSIntervention=new FormCDSIntervention();
-				formCDSIntervention.ListCDSInterventions=EhrTriggers.TriggerMatch(Medications.GetMedication(formMedications.SelectedMedicationNum),_patient);
+				formCDSIntervention.ListCDSInterventions=EhrTriggers.TriggerMatch(Medications.GetMedication(formMedications.SelectedMedicationNum),_patient,isNew:true);
 				if(formCDSIntervention.ListCDSInterventions!=null && formCDSIntervention.ListCDSInterventions.Count>0) {
 					formCDSIntervention.ShowIfRequired();
 					if(formCDSIntervention.DialogResult==DialogResult.Cancel) {
@@ -551,7 +551,7 @@ namespace OpenPmsDental {
 				}
 				if(cDSPermission.ShowCDS && cDSPermission.ProblemCDS){
 					using FormCDSIntervention formCDSIntervention=new FormCDSIntervention();
-					formCDSIntervention.ListCDSInterventions=EhrTriggers.TriggerMatch(formDiseaseDefs.ListDiseaseDefsSelected[i],_patient);
+					formCDSIntervention.ListCDSInterventions=EhrTriggers.TriggerMatch(formDiseaseDefs.ListDiseaseDefsSelected[i],_patient,isNew:true);
 					if(formCDSIntervention.ListCDSInterventions!=null && formCDSIntervention.ListCDSInterventions.Count>0) {
 						formCDSIntervention.ShowIfRequired();
 						if(formCDSIntervention.DialogResult==DialogResult.Cancel) {
@@ -1435,16 +1435,20 @@ namespace OpenPmsDental {
 			return formEhrNotPerformedEdit.DialogResult==DialogResult.OK ? formEhrNotPerformedEdit.EhrNotPerfCur.EhrNotPerformedNum : 0;
 		}
 
+		///<summary>What the box of the smoking statuses stands for: the first is None, the others are those of the enumeration in their order. With nothing selected the stored status stays: the box was never filled, or
+		///the status is another SNOMED CT code, which the box only shows.</summary>
+		internal static string GetSmokingSnoMed(int selectedIndex,string smokingSnoMedStored) {
+			if(selectedIndex<0) {
+				return smokingSnoMedStored;
+			}
+			return selectedIndex==0 ? "" : ((SmokingSnoMed)(selectedIndex-1)).ToString().Substring(1);
+		}
+
 		private void butSave_Click(object sender, System.EventArgs e) {
 			if(!CanLeaveDictation() || !CanSaveDictated() || _textLimits.IsTooLong()) {
 				return;
 			}
-			if(comboSmokeStatus.SelectedIndex==0) {//None
-				_patient.SmokingSnoMed="";
-			}
-			else {
-				_patient.SmokingSnoMed=((SmokingSnoMed)comboSmokeStatus.SelectedIndex-1).ToString().Substring(1);
-			}
+			_patient.SmokingSnoMed=GetSmokingSnoMed(comboSmokeStatus.SelectedIndex,_patient.SmokingSnoMed);
 			_patient.Premed=checkPremed.Checked;
 			_patient.MedUrgNote=textMedUrgNote.Text;
 			if(ClinicalCalls.IsOn()) {

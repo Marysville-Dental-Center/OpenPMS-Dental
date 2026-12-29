@@ -29,6 +29,10 @@
          tests/InventoryTests does. It comes as a package through the projects below. -->
   </ItemGroup>
   <ItemGroup>
+    <!-- READS-CLINICAL: the cases of the rules for clinical decisions, which other programs can read too. -->
+    <EmbeddedResource Include="DecisionRuleCases.json" LogicalName="DecisionRuleCases.json" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\..\CodeBase\xCodeBase.csproj" />
     <ProjectReference Include="..\..\DataConnectionBase\xDataConnectionBase.csproj" />
     <ProjectReference Include="..\..\OpenPmsDentalBusiness\OpenPmsDentalBusiness.csproj" />

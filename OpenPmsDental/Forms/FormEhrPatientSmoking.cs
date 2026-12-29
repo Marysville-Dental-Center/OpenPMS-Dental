@@ -533,12 +533,7 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
-			if(comboSmokeStatus.SelectedIndex==0) {//None
-				PatCur.SmokingSnoMed="";
-			}
-			else {
-				PatCur.SmokingSnoMed=((SmokingSnoMed)comboSmokeStatus.SelectedIndex-1).ToString().Substring(1);
-			}
+			PatCur.SmokingSnoMed=FormMedical.GetSmokingSnoMed(comboSmokeStatus.SelectedIndex,PatCur.SmokingSnoMed);
 			Patients.Update(PatCur,_patOld);
 			DialogResult=DialogResult.OK;
 		}

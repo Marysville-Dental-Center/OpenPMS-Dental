@@ -60,8 +60,7 @@ their words, stay the program's.
 
 Saving a medication, a problem, an allergy or vital signs compares them with the practice's rules (`EhrTriggers.TriggerMatch`): the rules with that code, then the patient's allergies, problems, medications and all lab orders with their results, and one question for the name of each code that matched.
 
-- **CL4, CLOSE (API):** `matchEhrTriggers`, `POST /ehrtriggers/Match`, which writes nothing: what was entered (`Kind`, and the number or the code), and `PatNum`. The answer: the rules that hold, each whole, with the texts of what matched and the references to look up. The windows of lab orders, vaccines
-  and vital signs ask the same.
+- **CL4, CLOSE (API):** `matchEhrTriggers`, `POST /ehrtriggers/Match`, which writes nothing: what was entered (`Kind`, and the number or the code), whether it is being added (`IsNew`), and `PatNum`. The answer: the rules that hold, each whole, with the texts of what matched and the references to look up. The windows of lab orders and vital signs ask the same.
 - **The list of rules** (`FormCdsTriggers`): `listEhrTriggers`. *NOTHING.*
 - **One rule** (`FormCdsTriggerEdit`): the name of each code in it, one question for each. `listSnomeds` takes many codes; the lists of ICD-10, RxNorm, LOINC and CVX one. **CL5, CLOSE (API), small:** the same parameter there.
 
@@ -85,7 +84,29 @@ Saving a medication, a problem, an allergy or vital signs compares them with the
 | | Bug | Place |
 |---|---|---|
 | C1 | *BUG, fixed* The note of a medication to stop smoking stood in the column Declined, as if the patient had declined it, and the row stood below the others | `FormMedical` and `FormEhrPatientSmoking`, `FillGridInterventions`; `ClinicalBugsDbTests` |
+| C3 | *BUG, fixed* With nothing selected in the box of the smoking statuses, Save wrote "2" as the patient's status: without the EHR features, when the box is never filled, and for a SNOMED CT code outside the box's eight. Now the stored status stays. A "2" from then is shown as None and goes with the next Save of a filled box | `FormMedical` and `FormEhrPatientSmoking`, `butSave_Click`; `ClinicalBugsDbTests` |
+| C4 | *BUG, fixed* The rules for clinical decisions, below | `EhrTriggers.TriggerMatch`, now `EhrTriggerMatcher`; `DecisionRuleCasesTests` |
 | C2 | *CLOSE (program)* The list of all medications is read again at each filling of Medical. The same for each match of a prescription alert: gone | `FillMeds`; `RxAlertL` |
+
+### The rules for clinical decisions (C4)
+
+Which rules hold, and the text that says why, is worked out in `EhrTriggerMatcher`, without a window or a database. The cases are in one file, `tests/EhrTests/DecisionRuleCases.json`, which other programs can read as well. What was wrong:
+
+| | Before | Now |
+|---|---|---|
+| 1 | "at least 18" and "at most 18" held at exactly 18 only; the same for height, weight and BMI | as they say |
+| 2 | "All" could never hold with two conditions on the age or on one vital sign (from 3 to under 6): the conditions were counted, and what met them once | every condition is asked |
+| 3 | "All" did not ask for the problems that the rule names by the practice's own list | it does |
+| 4 | An unmet "height, less than" was passed over when another condition on the height was met | it counts as unmet |
+| 5 | A lab result without a second code met every rule with two or more lab codes | an empty code is none |
+| 6 | "All" did not count a lab result known by its second code | it does |
+| 7 | A lab code that is not in the list of LOINC ended in an error | the laboratory's own text is shown, or the code |
+| 8 | The text was missing for an allergy, a lab result, a vital sign, a problem without a code and a medication without an RxNorm entry when one condition is enough; without that entry two medications ran into one line | each has its line, and only conditions that count are named |
+| 9 | A medication is asked about before it is added, a problem likewise when it is saved through the API: a rule that needs both this and something else missed the new one | what is being added counts as the patient's. What is only changed is not new: whether the patient still has it, the stored rows say |
+| 10 | A height that was not taken met "less than 60", and gave a BMI of 0; a birth date that is missing met "under 18" | what is not known meets nothing |
+| 11 | A weight of 150.3 did not meet "150.3 or more", since its stored form is a little less | compared as typed |
+
+A lab result, an allergy and a reconciled list are stored before their rules are asked for, so nothing changes there. A vital sign counts only while it is entered, as before. All conditions on the age together are one condition, and so are those on one vital sign.
 
 ## 6. For the service
 

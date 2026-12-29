@@ -2108,5 +2108,85 @@ namespace BPROCTests {
 			}
 		}
 		#endregion Tobacco cessation (READS-CLINICAL, C1)
+
+		#region The smoking status and the rules (READS-CLINICAL, C3 and C4)
+		///<summary>With nothing selected in the box of the smoking statuses Save wrote "2" over the patient's status: the box is empty without the EHR features, and it selects nothing for a SNOMED CT code that is not one of
+		///its eight. A "2" from then is shown as None, and goes with the next save of a filled box.</summary>
+		[TestMethod]
+		public void SmokingStatus_ThatTheBoxDoesNotSelect_IsKept() {
+			const string OTHER_CODE="999000222";
+			bool isEhrShown=PrefC.GetBool(PrefName.ShowFeatureEhr);
+			DataCore.NonQ("INSERT INTO snomed (SnomedCode,Description) VALUES ('"+OTHER_CODE+"','Synthetic smoking status')");
+			try {
+				foreach((bool isEhr,string smokingSnoMed,string expected) in new[] { (false,"266919005","266919005"),(false,OTHER_CODE,OTHER_CODE),(false,"",""),(true,"266919005","266919005"),(true,OTHER_CODE,OTHER_CODE),(true,"",""),(true,"2","") }) {
+					Prefs.UpdateBool(PrefName.ShowFeatureEhr,isEhr);
+					Patient patient=Patients.GetPat(NewPatient());
+					DataCore.NonQ("UPDATE patient SET SmokingSnoMed='"+smokingSnoMed+"' WHERE PatNum="+patient.PatNum);
+					string GetStored() => Scalar("SELECT SmokingSnoMed FROM patient WHERE PatNum="+patient.PatNum);
+					WindowRig.Run(() => {
+						patient=Patients.GetPat(patient.PatNum);
+						using FormMedical formMedical=new FormMedical(PatientNotes.Refresh(patient.PatNum,patient.Guarantor),patient);
+						Load(formMedical,"FormMedical_Load");
+						WindowRig.Call(formMedical,"butSave_Click");
+						Assert.AreEqual(expected,GetStored(),"Medical, EHR "+isEhr+", "+smokingSnoMed);
+						if(!isEhr) {
+							return;
+						}
+						DataCore.NonQ("UPDATE patient SET SmokingSnoMed='"+smokingSnoMed+"' WHERE PatNum="+patient.PatNum);
+						using FormEhrPatientSmoking formEhrPatientSmoking=new FormEhrPatientSmoking { PatCur=Patients.GetPat(patient.PatNum) };
+						Load(formEhrPatientSmoking,"FormPatientSmoking_Load");
+						WindowRig.Call(formEhrPatientSmoking,"butSave_Click");
+						Assert.AreEqual(expected,GetStored(),"Smoking status, "+smokingSnoMed);
+					});
+				}
+			}
+			finally {
+				Prefs.UpdateBool(PrefName.ShowFeatureEhr,isEhrShown);
+				DataCore.NonQ("DELETE FROM snomed WHERE SnomedCode='"+OTHER_CODE+"'");
+			}
+		}
+
+		///<summary>What is stored for the patient, read for the rules; the rules themselves are in EhrTests (DecisionRuleCases.json).</summary>
+		[TestMethod]
+		public void ARuleForClinicalDecisions_CountsWhatIsBeingAdded_AndWhatIsStored() {
+			Patient patient=Patients.GetPat(NewPatient());
+			long NewProblem(string name) {
+				DiseaseDef diseaseDef=new DiseaseDef { DiseaseName=Unique(name),ICD9Code="",Icd10Code="",SnomedCode="" };
+				return diseaseDef.DiseaseDefNum=DiseaseDefs.Insert(diseaseDef);
+			}
+			long problemStored=NewProblem("Stored");
+			long problemResolved=NewProblem("Resolved");
+			AllergyDef allergyDef=new AllergyDef { Description=Unique("Example allergy") };
+			allergyDef.AllergyDefNum=AllergyDefs.Insert(allergyDef);
+			Medication medication=new Medication { MedName=Unique("Examplolol"),Notes="" };
+			medication.MedicationNum=Medications.Insert(medication);
+			DiseaseDefs.RefreshCache();
+			Medications.RefreshCache();
+			Diseases.Insert(new Disease { PatNum=patient.PatNum,DiseaseDefNum=problemStored,PatNote="" });
+			Diseases.Insert(new Disease { PatNum=patient.PatNum,DiseaseDefNum=problemResolved,PatNote="",ProbStatus=ProblemStatus.Resolved });
+			Allergies.Insert(new Allergy { PatNum=patient.PatNum,AllergyDefNum=allergyDef.AllergyDefNum,Reaction="",StatusIsActive=true });
+			List<long> listEhrTriggerNums=new List<long>();
+			void AddRule(string description,params long[] arrayProblems) {
+				listEhrTriggerNums.Add(EhrTriggers.Insert(new EhrTrigger { Description=description,ProblemDefNumList=string.Concat(arrayProblems.Select(x => " "+x+" ")),ProblemSnomedList="",ProblemIcd9List="",ProblemIcd10List="",
+					MedicationNumList=" "+medication.MedicationNum+" ",RxCuiList="",CvxList="",AllergyDefNumList=" "+allergyDef.AllergyDefNum+" ",DemographicsList="",LabLoincList="",VitalLoincList="",Instructions="",Bibliography="",
+					Cardinality=MatchCardinality.All }));
+			}
+			try {
+				AddRule("Holds",problemStored);
+				AddRule("Does not hold",problemStored,problemResolved);
+				Assert.IsNull(EhrTriggers.TriggerMatch(medication,patient),"Not the patient's.");
+				CDSIntervention cdsIntervention=EhrTriggers.TriggerMatch(medication,patient,isNew:true).Single();
+				Assert.AreEqual("Holds",cdsIntervention.EhrTrigger.Description);
+				StringAssert.Contains(cdsIntervention.InterventionMessage,"  - "+medication.MedName+"\r\n");
+				StringAssert.Contains(cdsIntervention.InterventionMessage,"  -(Allergy) "+allergyDef.Description+"\r\n");
+				MedicationPats.Insert(new MedicationPat { PatNum=patient.PatNum,MedicationNum=medication.MedicationNum,PatNote="",MedDescript="" });
+				Assert.AreEqual("Holds",EhrTriggers.TriggerMatch(medication,patient).Single().EhrTrigger.Description);
+				Assert.AreEqual("Holds",EhrTriggers.TriggerMatch(allergyDef,patient).Single().EhrTrigger.Description);
+			}
+			finally {
+				listEhrTriggerNums.ForEach(x => DataCore.NonQ("DELETE FROM ehrtrigger WHERE EhrTriggerNum="+x));
+			}
+		}
+		#endregion The smoking status and the rules (READS-CLINICAL, C3 and C4)
 	}
 }
