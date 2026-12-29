@@ -3,6 +3,7 @@
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
 using System.Windows.Forms;
@@ -68,6 +69,22 @@ namespace BPROCTests {
 			StringAssert.EndsWith(rowDeclined,"|"+new DateTime(2026,11,20).ToShortDateString()+"|Option A");
 			Assert.AreEqual("Note of Option B",noteNext);
 			Assert.AreEqual("",noteNobody);
+		}
+
+		///<summary>Old data can have a priority whose definition is gone. The procedure stands after those with a priority, as in Procedure.PriorityOrder, which decides the stored estimates.</summary>
+		[TestMethod]
+		public void APriorityThatIsNoDefinitionAnyMore_StandsWithThoseWithoutOne() {
+			long defNum=Crud.DefCrud.Insert(new Def { Category=DefCat.TxPriorities,ItemName="First",ItemValue="",ItemOrder=0 });
+			try {
+				Defs.RefreshCache();
+				List<Procedure> listProcedures=new[] { 1L,2L,3L }.Select(x => new Procedure { ProcNum=x,ProcDate=new DateTime(2026,11,20) }).ToList();
+				List<TreatPlanAttach> listTreatPlanAttaches=new List<TreatPlanAttach> { new TreatPlanAttach { ProcNum=1,Priority=long.MaxValue },new TreatPlanAttach { ProcNum=2 },new TreatPlanAttach { ProcNum=3,Priority=defNum } };
+				CollectionAssert.AreEqual(new[] { 3L,1L,2L },Procedures.SortListByTreatPlanPriority(listProcedures,false,listTreatPlanAttaches).Select(x => x.ProcNum).ToArray());
+			}
+			finally {
+				DataCore.NonQ("DELETE FROM definition WHERE DefNum="+POut.Long(defNum));
+				Defs.RefreshCache();
+			}
 		}
 
 		private static long AddSaved(Patient patient,string heading) {

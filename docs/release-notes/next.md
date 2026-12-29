@@ -1482,6 +1482,7 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - Chart and Family: View DOB and View SS# are in the right-click menu once; they were added again each time the patient was shown.
 - Treatment Plan: the columns Declined and Chose show for every patient with a declined plan, and Sign refuses such a plan. Only the first patient shown since the program was started had them.
 - Treatment Plan: the note of a plan no longer stays on the screen when no patient is selected any more.
+- Treatment Plan: a plan with a procedure whose priority is no longer in the definitions, as old data can have, opens; that procedure stands with those without a priority. The module failed for such a patient.
 - Chart, Treatment Plan and the printed plan: procedures of a priority whose color is white are written in black. They were white on white.
 - Group Note: a lingual Class V shows as L5, and the amount is the whole fee when there are several units, as in the Chart.
 - The lists of vaccines, manufacturers and units: what is added, changed or deleted reaches the other computers at once. They offered the old list until Open PMS was started again there.

@@ -3509,7 +3509,7 @@ namespace OpenPmsDentalBusiness {
 			if(listTreatPlanAttaches!=null) {
 				hasTreatPlanAttaches=true;
 				dictPriorities=Defs.GetDefsForCategory(DefCat.TxPriorities).ToDictionary(x=>x.DefNum,x=>x.ItemOrder);
-				listTreatPlanAttaches.ForEach(x => dictProcNumPriority[x.ProcNum]=(x.Priority==0 ? -1 : dictPriorities[x.Priority]));
+				listTreatPlanAttaches.ForEach(x => dictProcNumPriority[x.ProcNum]=dictPriorities.GetValueOrDefault(x.Priority,-1));//none, or one that is no definition any more: as Procedure.PriorityOrder
 			}
 			List<Procedure> listLabProcs=listProcs.Where(x => x.ProcNumLab!=0).Select(x => x.Copy()).ToList();//Canadian Lab Procs
 			List<long> listLabProcNums=listLabProcs.Select(x => x.ProcNum).ToList();

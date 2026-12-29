@@ -43,6 +43,7 @@ Where the program shows something else than before, whichever way it reads.
 | "Individual Insurance" of the dashboard, when a module tells it of a patient without the claim history | the history of the patient shown before | the patient's own | a fault. `DashboardInsuranceDbTests` |
 | The columns Declined and Chose of the plan list, and the refusal to sign a declined plan | only for the first patient shown since the program was started: what they had declined was kept for all others | for every patient | a fault. `TreatPlanPatientDbTests` |
 | The note, when no patient is selected any more | the text of the last plan stayed in the box | empty | a fault. The same test |
+| A procedure of a plan whose priority is no longer among the definitions (old data) | the module failed when the patient was chosen | the plan shows; the procedure stands with those without a priority, as in the stored estimates | a fault. `TreatPlanPatientDbTests` |
 
 The figures of the three boxes are worked out in one place, `BenefitsLeft`, for the module, the Account, the dashboard and the Insurance Remaining window, which had a copy of its own with the same amounts; the boxes only show them.
 
