@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json.Nodes;
 using OpenPmsDentalBusiness.Api.ClaimsArea;
+using OpenPmsDentalBusiness.Api.Rows;
 using DbAdjustment=OpenPmsDentalBusiness.Adjustment;
 using DbClaimProc=OpenPmsDentalBusiness.ClaimProc;
 using DbPaySplit=OpenPmsDentalBusiness.PaySplit;
@@ -27,6 +28,21 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			catch(ApiException ex) when(ex.Status==404) {
 				return null;
 			}
+		}
+	}
+
+	///<summary>For Select Adjustment: a patient's adjustments that no payment split is on and that are on no payment plan. (The generated filter leaves Unattached out, whose meaning the specification
+	///gives in words.)</summary>
+	public sealed class AdjustmentUnattachedFilter:ApiRowFilter<DbAdjustment> {
+		public long PatNum { get; }
+
+		public AdjustmentUnattachedFilter(long patNum) {
+			PatNum=patNum;
+		}
+
+		public override void Fill(ApiRowQuery apiRowQuery) {
+			apiRowQuery.Add(nameof(PatNum),PatNum,minimum:1);
+			apiRowQuery.Add("Unattached",true);
 		}
 	}
 
@@ -116,6 +132,8 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 	public sealed class AdjustmentData:ClaimAnswer {
 		///<summary>Null for a new one. A copy of it is the window's to change.</summary>
 		public DbAdjustment? Adjustment { get; }
+		///<summary>Its version, for the save; "" for a new one.</summary>
+		public string RowETag { get; }
 		///<summary>Which procedure the figures are of; 0: none.</summary>
 		public long ProcNum { get; }
 		///<summary>Those of an empty procedure when there is none, or when it is gone.</summary>
@@ -135,6 +153,10 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			Adjustment=jsonObjectAdjustment==null ? null : ReadRow<DbAdjustment>(jsonObjectAdjustment);
 			if((Adjustment?.AdjNum??0)!=adjustmentQuestion.AdjNum) {
 				throw MakeInvalid("Adjustment");
+			}
+			RowETag=adjustmentEditWindow.RowETag??"";
+			if(Adjustment!=null && RowETag=="") {
+				throw MakeInvalid("RowETag");
 			}
 			ProcNum=adjustmentQuestion.ProcNum!=0 ? adjustmentQuestion.ProcNum : Adjustment?.ProcNum??0;
 			AdjustedProcedure? procedure=adjustmentEditWindow.Procedure;

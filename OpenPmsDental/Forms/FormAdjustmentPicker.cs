@@ -13,13 +13,15 @@ namespace OpenPmsDental {
 	public partial class FormAdjustmentPicker:FormODBase {
 		private bool _isUnattachedMode;
 		private long _patNum;
+		private Patient _patient;
 		private long _clinicNum;
 		private long _provNum;
 		private List<Adjustment> _listAdjustments;
 		private List<Adjustment> _listAdjustmentsFiltered;
 		public Adjustment AdjustmentSelected;
 
-		public FormAdjustmentPicker(long patNum,bool isUnattachedMode=false,List<Adjustment> listAdjustments=null,long clinicNum=-1,long provNum=0) {
+		///<summary>patient: the one of patNum, when the caller has it, for the name in the list.</summary>
+		public FormAdjustmentPicker(long patNum,bool isUnattachedMode=false,List<Adjustment> listAdjustments=null,long clinicNum=-1,long provNum=0,Patient patient=null) {
 			InitializeComponent();
 			InitializeLayoutManager();
 			Lan.F(this);
@@ -28,12 +30,16 @@ namespace OpenPmsDental {
 			_provNum=provNum;
 			_isUnattachedMode=isUnattachedMode;
 			_listAdjustments=listAdjustments;
+			_patient=patient;
 		}
 
 		private void FormAdjustmentPicker_Load(object sender,EventArgs e) {
 			if(_isUnattachedMode) {
 				checkUnattached.Checked=true;
 				checkUnattached.Enabled=false;
+			}
+			if(Reads_Open()) {
+				return;
 			}
 			if(_listAdjustments==null) {
 				_listAdjustments=Adjustments.Refresh(_patNum).ToList();
@@ -54,7 +60,8 @@ namespace OpenPmsDental {
 			if(_dictPatientFirstNames==null) {
 				_dictPatientFirstNames=new Dictionary<long,string>();
 				List<long> listPatNums=_listAdjustments.Select(x => x.PatNum).Distinct().ToList();
-				foreach(Patient patient in Patients.GetLimForPats(listPatNums)) {
+				List<Patient> listPatients=_patient!=null && listPatNums.All(x => x==_patient.PatNum) ? new List<Patient> { _patient } : Patients.GetLimForPats(listPatNums);
+				foreach(Patient patient in listPatients) {
 					_dictPatientFirstNames[patient.PatNum]=string.IsNullOrWhiteSpace(patient.Preferred) ? patient.FName : patient.Preferred;
 				}
 			}
@@ -62,6 +69,9 @@ namespace OpenPmsDental {
 		}
 
 		private void FillGrid(){
+			if(_listAdjustments==null) {
+				return;//on their way
+			}
 			_listAdjustmentsFiltered=_listAdjustments;
 			if(checkUnattached.Checked) {
 				_listAdjustmentsFiltered=_listAdjustments.FindAll(x => x.ProcNum==0);

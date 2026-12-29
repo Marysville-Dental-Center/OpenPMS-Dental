@@ -31,6 +31,18 @@ Every piece is switched off (area `Ledger`), leaves the way through the database
 
 **Missing in the specification:** nothing that a piece waits for. Open is the shorter answer without settled charges (Y1); it is measured with P4. Since the program's client was made, the windows of one adjustment and one plan also name `patientlink.*` and `program.*` among what changes them, and the portal's payments `cardtransaction.*`; the client takes that with its next version.
 
+### P1, built
+
+Switched off, with [AdjustmentEditTests](../../tests/OpenPmsApiTests/AdjustmentEditTests.cs): each window is opened both ways and compared.
+
+- **Edit Adjustment** is one question, `getAdjustmentEdit` or `getNewAdjustmentEdit`. The window opens at once and is covered until the answer is in it; without one it says why, keeps asking and fills by itself. One that was deleted is said, and the window closes. The fields are filled by the same code as from the database.
+- **Another procedure** asks once more, with `ProcNum`. The fee shows at once, what is left of it with the answer; nothing that is typed changes. The program's question about an overpaid procedure needs that figure: saved before it is there, the API asks it.
+- **The save** takes `RowETag` and reads nothing before. When that version is no longer the stored one, the adjustment is read: if none of its columns differs, it is saved, else the window says that somebody changed it.
+- **Select Adjustment** (Edit Procedure) is `listAdjustments` with `Unattached`, put in the order of date and number.
+- **Edit Multiple Repeating Charges** looks for the charges with `PreviewOnly`, off the window's thread, and takes the patients' names for its file from there. A wrong number of a super family is refused by the API.
+- **Shared:** `ApiDialog` is the class for a dialog of the ledger (cover, reason, later answers, saves in its scope).
+- **Still read from the database:** after Attach, whether the procedure is of an ortho case, and the date that its permission is checked for. Select Procedure brings both with P4.
+
 ## Published since
 
 The parts below say what was needed when both were compared. This is what the specification says since (main at `915ce6c`, 2026-12-27), compared with them; where the two differ, this section holds.

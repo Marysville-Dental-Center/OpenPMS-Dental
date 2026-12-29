@@ -44,6 +44,17 @@ namespace OpenPmsDental {
 			}
 		}
 
+		///<summary>Reads through the API off the window's thread. Null when it could not be read, with the reason in words for the user.</summary>
+		public static async System.Threading.Tasks.Task<(T? value,string textFailed)> TryReadAsync<T>(Func<T> funcRead) where T:class {
+			try {
+				return (await System.Threading.Tasks.Task.Run(funcRead),"");
+			}
+			catch(ApiException ex) {
+				ApiLog.Write("READS-PAYMENTS: "+ex.ToLogLine());
+				return (null,LedgerCalls.GetUserText(ex));
+			}
+		}
+
 		///<summary>Shows a refusal; nothing for a save the user stopped.</summary>
 		public static void ShowRefusal(IWin32Window? owner,ApiException apiException) {
 			if(apiException is ApiConfirmDeclinedException) {
@@ -78,17 +89,11 @@ namespace OpenPmsDental {
 					PortalPaymentL.OpenPayment(owner,enteredSince.Num);
 					return;
 				case EnteredKind.Adjustment:
-					if(AdjustmentReads.IsOn()) {//the window reads it itself, and says so when it is gone
-						using FormAdjust formAdjustRead=new FormAdjust(null,new Adjustment { AdjNum=enteredSince.Num });
-						formAdjustRead.ShowDialog();
-						return;
-					}
-					Adjustment? adjustment=Adjustments.GetOne(enteredSince.Num);
-					if(adjustment==null) {
-						MsgBox.Show(owner,"This adjustment no longer exists.");
-						return;
-					}
-					using(FormAdjust formAdjust=new FormAdjust(Patients.GetPat(adjustment.PatNum),adjustment)) {
+					using(FormAdjust? formAdjust=FormAdjust.CreateFor(enteredSince.Num)) {
+						if(formAdjust==null) {
+							MsgBox.Show(owner,"This adjustment no longer exists.");
+							return;
+						}
 						formAdjust.ShowDialog();
 					}
 					return;

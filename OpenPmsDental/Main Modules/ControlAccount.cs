@@ -643,12 +643,11 @@ namespace OpenPmsDental {
 				formProcEdit.ShowDialog();
 			}
 			else if(table.Rows[e.Row]["AdjNum"].ToString()!="0") {
-				Adjustment adjustment=Adjustments.GetOne(PIn.Long(table.Rows[e.Row]["AdjNum"].ToString()));
-				if(adjustment==null) {
+				using FormAdjust formAdjust=FormAdjust.CreateFor(PIn.Long(table.Rows[e.Row]["AdjNum"].ToString()));
+				if(formAdjust==null) {
 					MsgBox.Show(this,"The adjustment has been deleted.");//Don't return. Fall through to the refresh. 
 				}
 				else {
-					using FormAdjust formAdjust=new FormAdjust(_patient,adjustment);
 					formAdjust.ShowDialog();
 				}
 			}

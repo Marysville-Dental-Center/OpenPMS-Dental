@@ -91,10 +91,23 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		///<summary>Edit Multiple Repeating Charges: every charge of the code with the old amount gets the new one, with a commlog and a log line each. isEnabled: null for both kinds. Returns the
 		///charges that were changed.</summary>
 		public static HashSet<long> ChangeAmounts(object saved,string procCode,double chargeAmt,double chargeAmtNew,long patNumSuperFamilyHead,DateTime dateStartFrom,bool? isEnabled) {
-			JsonObject body=new JsonObject { ["ProcCode"]=procCode,["ChargeAmt"]=PaymentSaves.ToMoney(chargeAmt),["NewChargeAmt"]=PaymentSaves.ToMoney(chargeAmtNew),
+			JsonObject body=ToAmounts(procCode,chargeAmt,chargeAmtNew,patNumSuperFamilyHead,dateStartFrom,isEnabled);
+			return new HashSet<long>(LedgerCalls.Save<RepeatChargeAmountsChanged>(saved,ApiOperations.UpdateRepeatChargeAmounts,body,what:What).Value!.Changed.Select(x => x.RepeatChargeNum));
+		}
+
+		///<summary>The charges that ChangeAmounts would change now, with their patients; nothing is written.</summary>
+		public static List<RepeatChargeAmountsChangedChangedItem> PreviewAmounts(string procCode,double chargeAmt,double chargeAmtNew,long patNumSuperFamilyHead,DateTime dateStartFrom,bool? isEnabled) {
+			JsonObject body=ToAmounts(procCode,chargeAmt,chargeAmtNew,patNumSuperFamilyHead,dateStartFrom,isEnabled);
+			body["PreviewOnly"]=true;
+			ApiOperation apiOperation=ApiOperations.UpdateRepeatChargeAmounts;
+			List<RepeatChargeAmountsChangedChangedItem> listItems=LedgerCalls.Save<RepeatChargeAmountsChanged>(new object(),apiOperation,body,what:What).Value!.Changed;
+			return listItems.All(x => x.PatientName!=null) ? listItems : throw Rows.ApiRowValues.MakeInvalidAnswer(apiOperation.OperationId,nameof(RepeatChargeAmountsChangedChangedItem.PatientName));
+		}
+
+		private static JsonObject ToAmounts(string procCode,double chargeAmt,double chargeAmtNew,long patNumSuperFamilyHead,DateTime dateStartFrom,bool? isEnabled) {
+			return new JsonObject { ["ProcCode"]=procCode,["ChargeAmt"]=PaymentSaves.ToMoney(chargeAmt),["NewChargeAmt"]=PaymentSaves.ToMoney(chargeAmtNew),
 				["SuperFamilyHead"]=PaymentSaves.ToKey(patNumSuperFamilyHead),["DateStartFrom"]=dateStartFrom.Year<1880 ? null : PaymentSaves.ToDate(dateStartFrom),
 				["Which"]=isEnabled==null ? "Both" : isEnabled.Value ? "Enabled" : "Disabled" };
-			return new HashSet<long>(LedgerCalls.Save<RepeatChargeAmountsChanged>(saved,ApiOperations.UpdateRepeatChargeAmounts,body,what:What).Value!.Changed.Select(x => x.RepeatChargeNum));
 		}
 
 		///<summary>Recurring Charges History's Delete Pending. False when the charge is no longer pending.</summary>

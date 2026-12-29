@@ -1489,7 +1489,7 @@ namespace OpenPmsDental {
 			if(!Security.IsAuthorized(EnumPermType.ProcCompleteAddAdj)) {
 				return;
 			}
-			using FormAdjustmentPicker formAdjustmentPicker=new FormAdjustmentPicker(_patient.PatNum,true,clinicNum:_procedure.ClinicNum, provNum: _procedure.ProvNum);
+			using FormAdjustmentPicker formAdjustmentPicker=new FormAdjustmentPicker(_patient.PatNum,true,clinicNum:_procedure.ClinicNum, provNum: _procedure.ProvNum,patient:_patient);
 			if(formAdjustmentPicker.ShowDialog()!=DialogResult.OK) {
 				return;
 			}

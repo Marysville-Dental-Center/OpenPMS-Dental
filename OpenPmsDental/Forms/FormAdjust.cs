@@ -524,7 +524,7 @@ namespace OpenPmsDental {
 				AdjustmentSaves.Create(_adjustment,percentOfFee,_isTsiAdj,listAnswered,LedgerL.Ask);
 				return;
 			}
-			if(!AdjustmentSaves.Update(_adjustment,_adjustmentOld,percentOfFee,listAnswered,LedgerL.Ask)) {//nothing changed: only the line, as without the API
+			if(!AdjustmentSaves.Update(_adjustment,_adjustmentOld,percentOfFee,listAnswered,LedgerL.Ask,_eTagShown)) {//nothing changed: only the line, as without the API
 				SecurityLogs.MakeLogEntry(EnumPermType.AdjustmentEdit,_adjustment.PatNum,RecordReferenceText.Of(RecordKind.Patient,_adjustment.PatNum)+", "+_adjustment.AdjAmt.ToStringNetFx("c")
 					+GetPercentOfFeeLogNote(),0,_adjustment.SecDateTEdit);
 			}
@@ -559,7 +559,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			if(LedgerCalls.IsOn()) {
-				if(LedgerL.TrySave(this,() => AdjustmentSaves.Delete(_adjustment,_adjustmentOld))) {
+				if(LedgerL.TrySave(this,() => AdjustmentSaves.Delete(_adjustment,_adjustmentOld,_eTagShown))) {
 					DialogResult=DialogResult.OK;
 				}
 				return;

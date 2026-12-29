@@ -7,6 +7,7 @@ using System.Text;
 using System.IO;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.Ledger;
 using OpenPmsDentalBusiness.Api.PatientsArea;
 using OpenPmsDentalBusiness.Api.TasksArea;
@@ -18,6 +19,8 @@ namespace OpenPmsDental {
 		private List<RepeatCharge> _listRepeatCharges;
 		private int _isEnabledCount;
 		private int _isDisabledCount;
+		///<summary>Of the charges found through the OpenPMS API; null while the database is read.</summary>
+		private Dictionary<long,Patient> _dictPatients;
 
 		public FormRepeatChargeEditMulti() {
 			InitializeComponent();
@@ -50,6 +53,10 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Current Charge Amount and New Charge Amount cannot be the same.");
 				return;
 			}
+			if(ApiRouting.IsReadInThisBuild(ApiArea.Ledger)) {//READS-PAYMENTS: it looks for the charges and refuses a wrong number
+				RunRouted();
+				return;
+			}
 			long patNumSuperFamily=PIn.Long(textPatNumSuperFamilyHead.Text);
 			if(patNumSuperFamily!=0 && NamesOfPatients.Get(new[] { patNumSuperFamily }).Count==0) {
 				MsgBox.Show(this,"Please enter a valid PatNum.");
@@ -75,6 +82,40 @@ namespace OpenPmsDental {
 			}
 		}
 
+		private async void RunRouted() {
+			string procCode=PIn.String(textProcCode.Text);
+			double chargeAmount=PIn.Double(textChargeAmount.Text);
+			double chargeAmountNew=PIn.Double(textChargeAmountNew.Text);
+			long patNumSuperFamily=PIn.Long(textPatNumSuperFamilyHead.Text);
+			DateTime dateStart=PIn.Date(textDateStart.Text);
+			bool? isEnabled=GetIsEnabledChosen();
+			Enabled=false;//what was asked for stays as it is
+			try {
+				(List<RepeatChargeAmountsChangedChangedItem> listItems,string textFailed)=await LedgerL.TryReadAsync(
+					() => RepeatChargeSaves.PreviewAmounts(procCode,chargeAmount,chargeAmountNew,patNumSuperFamily,dateStart,isEnabled));
+				if(IsDisposed) {
+					return;
+				}
+				Enabled=true;
+				if(listItems==null) {
+					MessageBox.Show(this,textFailed);
+					return;
+				}
+				_dictPatients=listItems.GroupBy(x => x.PatNum).Select(x => x.First().PatientName)
+					.ToDictionary(x => x.PatNum,x => new Patient { PatNum=x.PatNum,LName=x.LName,FName=x.FName,MiddleI=x.MiddleI,Preferred=x.Preferred });
+				UpdateRepeatCharge(listItems.Select(x => new RepeatCharge { RepeatChargeNum=x.RepeatChargeNum,PatNum=x.PatNum,IsEnabled=x.IsEnabled }).ToList());
+			}
+			catch(Exception ex) {
+				Enabled=true;
+				FriendlyException.Show(Lan.g(this,"The repeating charges cannot be changed now."),ex);
+			}
+		}
+
+		///<summary>Null for both.</summary>
+		private bool? GetIsEnabledChosen() {
+			return comboIsEnabled.SelectedIndex==2 ? (bool?)null : comboIsEnabled.SelectedIndex==0;
+		}
+
 		private void UpdateRepeatCharge(List<RepeatCharge> listRepeatCharges) {
 			_listRepeatCharges=listRepeatCharges;
 			if(_listRepeatCharges.Count==0) {
@@ -86,7 +127,7 @@ namespace OpenPmsDental {
 			}
 			if(LedgerCalls.IsOn()) {//MA-ROUTE-LEDGER: the amounts, the commlogs and the log lines, in one save
 				HashSet<long> hashSetChanged=new HashSet<long>();
-				bool? isEnabled=comboIsEnabled.SelectedIndex==2 ? (bool?)null : comboIsEnabled.SelectedIndex==0;
+				bool? isEnabled=GetIsEnabledChosen();
 				if(!LedgerL.TrySave(this,() => hashSetChanged=RepeatChargeSaves.ChangeAmounts(this,PIn.String(textProcCode.Text),PIn.Double(textChargeAmount.Text),PIn.Double(textChargeAmountNew.Text),
 					PIn.Long(textPatNumSuperFamilyHead.Text),PIn.Date(textDateStart.Text),isEnabled)))
 				{
@@ -162,7 +203,7 @@ namespace OpenPmsDental {
 			streamWriter.WriteLine("Is Enabled:\t\t"+comboIsEnabled.SelectedItem.ToString());
 			streamWriter.WriteLine("Number of Repeat Charges updated: "+_listRepeatCharges.Count);
 			streamWriter.Write("\n");
-			List<Patient> listPatients=NamesOfPatients.Get(_listRepeatCharges.Select(x => x.PatNum));
+			List<Patient> listPatients=_dictPatients?.Values.ToList()??NamesOfPatients.Get(_listRepeatCharges.Select(x => x.PatNum));
 			for(int i=0;i<_listRepeatCharges.Count;i++) {
 				if(_listRepeatCharges[i].IsEnabled) {
 					_isEnabledCount++;

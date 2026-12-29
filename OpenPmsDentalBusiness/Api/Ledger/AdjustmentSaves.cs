@@ -35,8 +35,8 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		}
 
 		///<summary>Edit Adjustment's Save: what differs from the adjustment as the window read it. False when nothing does: the API takes no save without a change, so nothing is sent, and the
-		///window writes the log line that the program writes for every Save.</summary>
-		public static bool Update(Adjustment adjustment,Adjustment adjustmentOld,decimal? percentOfFee,IEnumerable<string> listAnswered,Func<ApiQuestion,string?>? funcAsk) {
+		///window writes the log line that the program writes for every Save. eTagShown: the version that the window read through the API, "" when it read the database.</summary>
+		public static bool Update(Adjustment adjustment,Adjustment adjustmentOld,decimal? percentOfFee,IEnumerable<string> listAnswered,Func<ApiQuestion,string?>? funcAsk,string eTagShown="") {
 			ApiOperation apiOperation=ApiOperations.UpdateAdjustment;
 			JsonObject body=LedgerCalls.ToBody(adjustment,LedgerCalls.GetChanged(adjustment,adjustmentOld));
 			if(body.Count==0) {
@@ -46,23 +46,26 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			SetAnswered(body,listAnswered);
 			Dictionary<string,long> pathValues=LedgerCalls.Path("AdjNum",adjustmentOld.AdjNum);
 			JsonObject jsonObject=LedgerCalls.Save<JsonObject>(adjustment,apiOperation,body,funcAsk,pathValues,
-				() => LedgerCalls.CheckUnchanged(apiOperation,ApiOperations.GetAdjustment,pathValues,adjustment,adjustmentOld,What),what:What).Value!;
+				() => LedgerCalls.CheckUnchanged(apiOperation,ApiOperations.GetAdjustment,pathValues,adjustment,adjustmentOld,What),what:What,eTagShown:eTagShown).Value!;
 			LedgerCalls.TakeStored(adjustment,LedgerCalls.ToRow<Adjustment>(jsonObject,apiOperation));
 			return true;
 		}
 
 		///<summary>Adjustments.Update for a caller without the row as it was read (Procedure Info puts an existing adjustment on its procedure): what differs from what is stored now.</summary>
 		public static void Update(Adjustment adjustment) {
-			Adjustment adjustmentStored=LedgerCalls.ToRow<Adjustment>(LedgerCalls.Read<JsonObject>(ApiOperations.GetAdjustment,LedgerCalls.Path("AdjNum",adjustment.AdjNum)).Value,
-				ApiOperations.GetAdjustment);
-			Update(adjustment,adjustmentStored,null,Array.Empty<string>(),null);
+			Update(adjustment,GetStored(adjustment.AdjNum),null,Array.Empty<string>(),null);
 		}
 
-		///<summary>Edit Adjustment's Delete.</summary>
-		public static void Delete(Adjustment adjustment,Adjustment adjustmentOld) {
+		///<summary>Throws ApiException, also when it does not exist (404).</summary>
+		public static Adjustment GetStored(long adjNum) {
+			return LedgerCalls.ToRow<Adjustment>(LedgerCalls.Read<JsonObject>(ApiOperations.GetAdjustment,LedgerCalls.Path("AdjNum",adjNum)).Value,ApiOperations.GetAdjustment);
+		}
+
+		///<summary>Edit Adjustment's Delete. eTagShown: as for Update.</summary>
+		public static void Delete(Adjustment adjustment,Adjustment adjustmentOld,string eTagShown="") {
 			Dictionary<string,long> pathValues=LedgerCalls.Path("AdjNum",adjustmentOld.AdjNum);
 			LedgerCalls.Delete(adjustment,ApiOperations.DeleteAdjustment,pathValues,
-				() => LedgerCalls.CheckUnchanged(ApiOperations.DeleteAdjustment,ApiOperations.GetAdjustment,pathValues,adjustmentOld,adjustmentOld,What),What);
+				() => LedgerCalls.CheckUnchanged(ApiOperations.DeleteAdjustment,ApiOperations.GetAdjustment,pathValues,adjustmentOld,adjustmentOld,What),What,eTagShown:eTagShown);
 		}
 
 		///<summary>Add Multiple Adjustments' Save: all of them or none. isAllCredits: which credits count for what is left of a procedure, as the window's choice says. They get their numbers and

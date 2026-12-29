@@ -314,12 +314,11 @@ namespace OpenPmsDental {
 				formProcEdit.ShowDialog();
 			}
 			else if(ServiceDateViews.IsAdjustmentType(row.TranType)) {
-				Adjustment adjustment=Adjustments.GetOne(row.GetPriKey());
-				if(adjustment==null) {
+				using FormAdjust formAdjust=FormAdjust.CreateFor(row.GetPriKey());
+				if(formAdjust==null) {
 					MsgBox.Show(this,"The adjustment has been deleted.");
 					return;
 				}
-				using FormAdjust formAdjust=new FormAdjust(_patient,adjustment);
 				formAdjust.ShowDialog();
 			}
 			else if(ServiceDateViews.IsPatPayType(row.TranType)) {

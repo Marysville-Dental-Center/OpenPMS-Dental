@@ -241,6 +241,22 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(-25.5,(double)_kit.GetStored(ADJUSTMENTS,ADJ)["AdjAmt"]!);
 		}
 
+		///<summary>READS-PAYMENTS: the version that the window read goes with the save, without a read. One that is no longer the stored one is looked at: another change than of the adjustment stops nothing.</summary>
+		[TestMethod]
+		public void Update_WithTheVersionTheWindowRead_ReadsNothing() {
+			(B.Adjustment adjustment,B.Adjustment adjustmentOld)=Open();
+			adjustment.AdjAmt=-30;
+			AdjustmentSaves.Update(adjustment,adjustmentOld,null,_arrayNone,_kit.Yes,FakeSetupListsApi.ETagOf(_kit.GetStored(ADJUSTMENTS,ADJ)));
+			_kit.AssertRequests("PUT /adjustments/81");
+			(adjustment,adjustmentOld)=Open();
+			adjustment.AdjAmt=-35;
+			AdjustmentSaves.Update(adjustment,adjustmentOld,null,_arrayNone,_kit.Yes,"\"before\"");
+			_kit.AssertRequests("PUT /adjustments/81","GET /adjustments/81","PUT /adjustments/81");
+			Assert.AreEqual(-35,(double)_kit.GetStored(ADJUSTMENTS,ADJ)["AdjAmt"]!);
+			AdjustmentSaves.Delete(adjustment,adjustment.Clone(),"\"before\"");
+			_kit.AssertRequests("DELETE /adjustments/81","GET /adjustments/81","DELETE /adjustments/81");
+		}
+
 		///<summary>Procedure Info puts an adjustment that was there before on its procedure.</summary>
 		[TestMethod]
 		public void Update_WithoutTheOldRow_SendsWhatDiffersFromWhatIsStored() {

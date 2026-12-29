@@ -20,6 +20,15 @@ namespace OpenPmsDental {
 		///<summary>The window is covered until the answer is there: it was opened, or another procedure was chosen.</summary>
 		private bool _isAskedFor;
 
+		///<summary>The version that the window was filled with, for its save. A later answer does not change it: somebody else's change is told at the save.</summary>
+		private string _eTagShown="";
+
+		///<summary>For a stored adjustment by its number; null when it no longer exists. Read through the OpenPMS API, the window finds that out itself and says it.</summary>
+		public static FormAdjust? CreateFor(long adjNum) {
+			Adjustment? adjustment=AdjustmentReads.IsOn() ? new Adjustment { AdjNum=adjNum } : Adjustments.GetOne(adjNum);
+			return adjustment==null ? null : new FormAdjust(null,adjustment);
+		}
+
 		///<summary>False: not read this way.</summary>
 		private bool Reads_Open() {
 			if(!AdjustmentReads.IsOn()) {
@@ -70,6 +79,7 @@ namespace OpenPmsDental {
 			if(_adjustmentData.Adjustment!=null) {
 				LedgerCalls.TakeStored(_adjustment,_adjustmentData.Adjustment);//whoever opened the window has it from a list that can be older
 				_adjustmentOld=_adjustment.Clone();
+				_eTagShown=_adjustmentData.RowETag;
 			}
 			_readsNotice!.Release();
 			LoadAdjustment();
