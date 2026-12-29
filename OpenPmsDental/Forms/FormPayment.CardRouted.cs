@@ -423,7 +423,7 @@ namespace OpenPmsDental {
 			_datePayRecorded=_payment.PayDate;
 			textAmount.Text=paymentStored.PaymentCur.PayAmt.ToStringNetFx("F");
 			_loadData.ListSplits.Clear();//the window's splits from before, which had no payment yet: the stored ones take their place
-			Reinitialize();
+			Reinitialize();//asks for the charges without the splits it has now
 			textSplitTotal.Text=_listPaySplits.Sum(x => x.SplitAmt).ToStringNetFx("f");
 			return true;
 		}

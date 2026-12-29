@@ -9,6 +9,7 @@ using CodeBase;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.Ledger;
+using OpenPmsDentalBusiness.Api.Rows;
 using OpenPmsDentalBusiness.Api.SetupLists;
 using OpenPmsDentalBusiness.VendorDirect;
 
@@ -20,9 +21,21 @@ namespace OpenPmsDental {
 		public static Action<IWin32Window?,CardTransaction> FuncSettle=ShowSettle;
 		public static Func<CardTransaction,string> FuncGetPossible=GetPossible;
 
-		///<summary>The payment on the account that may be the approval, with both amounts when they differ.</summary>
+		///<summary>The payment on the account that may be the approval, with both amounts when they differ. When the API doesn't give the payment, the question is asked without its day and amount.</summary>
 		public static string GetPossible(CardTransaction cardTransaction) {
-			return CardListText.GetPossiblePayment(cardTransaction,FormCardTransactions.ReadNames(cardTransaction));
+			if(!LedgerL.IsReadThroughApi) {
+				return CardListText.GetPossiblePayment(cardTransaction,FormCardTransactions.ReadNames(cardTransaction));
+			}
+			CardListNames cardListNames=new CardListNames();
+			try {
+				foreach(OpenPmsDentalBusiness.Payment payment in ApiRows.GetMany<OpenPmsDentalBusiness.Payment>(new[] { cardTransaction.PossiblePayNum??0 })) {
+					cardListNames.DictPayments[payment.PayNum]=(payment.PayDate,payment.PayAmt);
+				}
+			}
+			catch(ApiException ex) {
+				ApiLog.Write("READS-PAYMENTS: the payment beside card transaction "+cardTransaction.CardTransactionNum+" was not read: "+ex.ToLogLine());
+			}
+			return CardListText.GetPossiblePayment(cardTransaction,cardListNames);
 		}
 
 		public static void ShowCardTransactions(IWin32Window? owner,long cardTransactionNum) {
@@ -31,7 +44,11 @@ namespace OpenPmsDental {
 		}
 
 		public static void ShowSettle(IWin32Window? owner,CardTransaction cardTransaction) {
-			using FormCardTransactionSettle formCardTransactionSettle=new FormCardTransactionSettle(new CardSettle(new CardRow(cardTransaction),FormCardTransactions.ReadNames(cardTransaction)));
+			CardListNames? cardListNames=null;
+			if(!LedgerL.TrySave(owner,() => cardListNames=FormCardTransactions.ReadNames(cardTransaction))) {
+				return;//told already
+			}
+			using FormCardTransactionSettle formCardTransactionSettle=new FormCardTransactionSettle(new CardSettle(new CardRow(cardTransaction),cardListNames!));
 			formCardTransactionSettle.ShowDialog(owner);
 		}
 

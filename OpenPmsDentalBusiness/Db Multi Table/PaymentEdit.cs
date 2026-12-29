@@ -65,17 +65,19 @@ namespace OpenPmsDentalBusiness {
 				listPatients.AddRange(loadData.SuperFam.ListPats);
 			}
 			List<long> listPatNums=listPatients.Select(x => x.PatNum).ToList();
-			//Add patients with paysplits on this payment
-			List<long> listUnknownPatNums=loadData.ListSplits.Select(x => x.PatNum)
-				.Where(x => !listPatNums.Contains(x))
-				.Distinct()
-				.ToList();
-			//Add patients that are guarantors of payment plan charges for this patient just in case they are outside of the family.
-			listUnknownPatNums.AddRange(loadData.ConstructChargesData.ListPayPlanCharges.Select(x => x.Guarantor)
-				.Where(x => !listPatNums.Contains(x))
-				.Distinct()
-				.ToList());
-			listPatients.AddRange(Patients.GetLimForPats(listUnknownPatNums.Distinct().ToList()));
+			if(!loadData.IsServed) {//else they are in the answer, and who was chosen in the window since is in dictPatients
+				//Add patients with paysplits on this payment
+				List<long> listUnknownPatNums=loadData.ListSplits.Select(x => x.PatNum)
+					.Where(x => !listPatNums.Contains(x))
+					.Distinct()
+					.ToList();
+				//Add patients that are guarantors of payment plan charges for this patient just in case they are outside of the family.
+				listUnknownPatNums.AddRange(loadData.ConstructChargesData.ListPayPlanCharges.Select(x => x.Guarantor)
+					.Where(x => !listPatNums.Contains(x))
+					.Distinct()
+					.ToList());
+				listPatients.AddRange(Patients.GetLimForPats(listUnknownPatNums.Distinct().ToList()));
+			}
 			if(dictPatients==null) {
 				initData.DictPats=listPatients.GroupBy(x => x.PatNum).ToDictionary(x => x.Key,x => x.First());
 			}
@@ -92,16 +94,23 @@ namespace OpenPmsDentalBusiness {
 			if(listPayFirstAcctEntries==null) {
 				listPayFirstAcctEntries=new List<AccountEntry>();
 			}
-			initData.AutoSplitData=AutoSplitForPayment(loadData.PatCur.PatNum,
-				listPatNums,
-				loadData.ListSplits,
-				loadData.PaymentCur,
-				listPayFirstAcctEntries,
-				isIncomeTxfr,
-				isPatPrefer,
-				constructChargesData: loadData.ConstructChargesData,
-				doAutoSplit: doAutoSplit,
-				doIncludeExplicitCreditsOnly: doIncludeExplicitCreditsOnly);
+			if(loadData.IsServed) {
+				ConstructResults constructResults=LinkToAccountCharges(loadData.ChargeRows,loadData.PatCur.PatNum,loadData.ListPatNumsServed,loadData.ListSplits,loadData.PaymentCur,
+					listPayFirstAcctEntries,isIncomeTxfr,isPatPrefer,doIncludeExplicitCreditsOnly);
+				initData.AutoSplitData=AutoSplitForPayment(constructResults,doAutoSplit,listAccountEntriesPayFirst:listPayFirstAcctEntries);
+			}
+			else {
+				initData.AutoSplitData=AutoSplitForPayment(loadData.PatCur.PatNum,
+					listPatNums,
+					loadData.ListSplits,
+					loadData.PaymentCur,
+					listPayFirstAcctEntries,
+					isIncomeTxfr,
+					isPatPrefer,
+					constructChargesData: loadData.ConstructChargesData,
+					doAutoSplit: doAutoSplit,
+					doIncludeExplicitCreditsOnly: doIncludeExplicitCreditsOnly);
+			}
 			loadData.ListSplits.AddRange(initData.AutoSplitData.ListPaySplitsSuggested);
 			initData.AutoSplitData.ListPaySplitsForPayment=loadData.ListSplits.Union(initData.AutoSplitData.ListPaySplitsSuggested).ToList();
 			return initData;
@@ -196,18 +205,18 @@ namespace OpenPmsDentalBusiness {
 				);
 				data.ListClaimProcsFiltered=data.ListClaimProcsFiltered.DistinctBy(x => x.ClaimProcNum).ToList(); // remove potenial duplicates
 			}
-			OrderPaySplits(data,listPatNums);
+			data.ListPaySplits=OrderPaySplits(data.ListPaySplits,listPatNums);
 			return data;
 		}
 
 		///<summary>Puts the payment splits in the order in which money that is on no charge pays the open charges, after the insurance payments by total: by patient and number, then those
 		///of other patients that came with a payment plan, by date, plan and number. The database gives rows without an order in any, and the order decides which charge is paid. The OpenPMS API has the same
 		///order. Splits that are not stored yet keep their place, before the stored ones.</summary>
-		private static void OrderPaySplits(ConstructChargesData data,List<long> listPatNums) {
+		private static List<PaySplit> OrderPaySplits(List<PaySplit> listPaySplits,List<long> listPatNums) {
 			bool IsOfOther(PaySplit paySplit) {
 				return paySplit.SplitNum>0 && !listPatNums.Contains(paySplit.PatNum);
 			}
-			data.ListPaySplits=data.ListPaySplits.OrderBy(x => IsOfOther(x))
+			return listPaySplits.OrderBy(x => IsOfOther(x))
 				.ThenBy(x => x.SplitNum>0 && !IsOfOther(x) ? x.PatNum : 0)
 				.ThenBy(x => IsOfOther(x) ? x.DatePay : DateTime.MinValue)
 				.ThenBy(x => IsOfOther(x) ? x.PayPlanNum : 0)
@@ -276,7 +285,7 @@ namespace OpenPmsDentalBusiness {
 				constructChargesData=GetConstructChargesData(listPatNums,patNum,listPaySplitsForPayment,payNum,isIncomeTxfr,doIncludeTreatmentPlanned);
 			}
 			else {
-				OrderPaySplits(constructChargesData,listPatNums);
+				constructChargesData.ListPaySplits=OrderPaySplits(constructChargesData.ListPaySplits,listPatNums);
 			}
 			ConstructResults constructResults=GetConstructResults(constructChargesData,patNum,listPatNums,payNum,isIncomeTxfr,clinicNum,payAmt,payDate,dateAsOf);
 			ExplicitAndImplicitLinkingForConstructResults(ref constructResults,isIncomeTxfr,listPaySplitsForPayment,constructChargesData,doIncludeExplicitCreditsOnly,isAllocateUnearned,
@@ -520,49 +529,7 @@ namespace OpenPmsDentalBusiness {
 			if((!isIncomeTxfr && !doIncludeExplicitCreditsOnly)
 				|| (isIncomeTxfr && isAllocateUnearned))
 			{
-				#region Pay Selected Entries First
-				if(!listAccountEntriesPayFirst.IsNullOrEmpty()) {
-					//Find all account entries that are related to the selected entries.
-					List<AccountEntry> listAccountEntriesRelated=new List<AccountEntry>();
-					//Related PayPlanCharges==========================================================================================================
-					List<long> listPayPlanNums=listAccountEntriesPayFirst.Where(x => x.PayPlanNum > 0).Select(x => x.PayPlanNum).ToList();
-					listAccountEntriesRelated.AddRange(constructResults.ListAccountEntries.Where(x => x.GetType()==typeof(FauxAccountEntry)
-							&& CompareDecimal.IsGreaterThanZero(x.AmountEnd)
-							&& listPayPlanNums.Contains(x.PayPlanNum))
-						.Cast<FauxAccountEntry>()
-						.OrderBy(x => CompareDecimal.IsGreaterThanZero(x.Interest)));//Pay interest first.
-					//Related Procedures==============================================================================================================
-					List<long> listProcNums=listAccountEntriesPayFirst.Where(x => x.GetType()==typeof(Procedure)).Select(x => x.ProcNum).ToList();
-					listAccountEntriesRelated.AddRange(constructResults.ListAccountEntries.FindAll(x => x.GetType()==typeof(Procedure)
-							&& CompareDecimal.IsGreaterThanZero(x.AmountEnd)
-							&& listProcNums.Contains(x.ProcNum)));
-					//Related Adjustments=============================================================================================================
-					List<long> listAdjNums=listAccountEntriesPayFirst.Where(x => x.GetType()==typeof(Adjustment)).Select(x => x.AdjNum).ToList();
-					listAccountEntriesRelated.AddRange(constructResults.ListAccountEntries.FindAll(x => x.GetType()==typeof(Adjustment)
-							&& CompareDecimal.IsGreaterThanZero(x.AmountEnd)
-							&& listAdjNums.Contains(x.AdjNum)));
-					listAccountEntriesRelated.Sort(AccountEntrySort);
-					//Create a variable to keep track of the money that can be allocated for this payment.
-					double amtToAllocate=constructResults.PayAmt;
-					//Create as many splits as possible for account entries with positive AmountEnd values.
-					for(int i=0;i<listAccountEntriesRelated.Count;i++) {
-						if(CompareDouble.IsLessThanOrEqualToZero(amtToAllocate)) {
-							break;//No more value to allocate.
-						}
-						if(CompareDecimal.IsLessThanOrEqualToZero(listAccountEntriesRelated[i].AmountEnd)) {
-							continue;
-						}
-						double splitAmt=Math.Min(amtToAllocate,(double)listAccountEntriesRelated[i].AmountEnd);
-						//Make a new split that will apply as much value as possible from the account entry.
-						PaySplit split=CreatePaySplitHelper(listAccountEntriesRelated[i],splitAmt,constructResults.PayDate,payNum:constructResults.PayNum,isNew:true);
-						//Remove the value from the account entry
-						listAccountEntriesRelated[i].AmountEnd-=(decimal)splitAmt;
-						amtToAllocate-=splitAmt;
-						listAccountEntriesRelated[i].SplitCollection.Add(split);
-						constructResults.ListPaySplits.Add(split);
-					}
-				}
-				#endregion
+				PaySelectedEntriesFirst(constructResults,listAccountEntriesPayFirst);
 				#region Implicit Linking
 				PayResults implicitResult=ImplicitlyLinkCredits(ref listSplitsHistoric,
 					constructChargesData.ListInsPayAsTotal,
@@ -614,7 +581,104 @@ namespace OpenPmsDentalBusiness {
 			//This is the maximum value that can be transferred away from negative production entries when we can't treat negative production as income.
 			constructResults.ListAccountEntries.ForEach(x => x.IncomeAmt=(decimal)x.AmountPaid);
 			#endregion
-			#region Combine Unallocated and Unearned
+			CombineUnallocatedAndUnearned(constructResults);
+		}
+
+		///<summary>For the window of a payment that reads through the OpenPMS API: what ConstructAndLinkChargeCredits makes, from the API's figures. What is on the charges and what else is left is the API's; only
+		///the splits on the screen, which it does not know, are put on the charges here, each with the amount it has there.</summary>
+		///<param name="accountChargeRows">Asked without the splits of the payment. Null while they are not there: then nothing is owed yet.</param>
+		///<param name="listPatNums">The family or the super family.</param>
+		public static ConstructResults LinkToAccountCharges(Api.Ledger.AccountChargeRows accountChargeRows,long patNum,List<long> listPatNums,List<PaySplit> listPaySplitsScreen,Payment payment,
+			List<AccountEntry> listAccountEntriesPayFirst,bool isIncomeTxfr,bool isPreferCurPat,bool doIncludeExplicitCreditsOnly,bool isAllocateUnearned=false)
+		{
+			ConstructResults constructResults=new ConstructResults(patNum,payment.ClinicNum,payment.PayAmt,payment.PayNum,payment.PayDate);
+			if(accountChargeRows==null) {
+				return constructResults;
+			}
+			constructResults.ListAccountEntries=accountChargeRows.GetEntriesOfPayment(listPatNums);
+			if(isIncomeTxfr) {
+				List<long> listHiddenUnearnedTypes=PaySplits.GetHiddenUnearnedDefNums();
+				HashSet<long> hashSetProcNums=constructResults.ListAccountEntries.Where(x => x.GetType()==typeof(Procedure)).Select(x => x.ProcNum).ToHashSet();
+				//A stored split that is kept for a procedure or a plan can't be transferred, as in ConstructListCharges and GetConstructChargesData.
+				constructResults.ListAccountEntries.AddRange(listPaySplitsScreen.Where(x => x.SplitNum==0
+					|| (!(listHiddenUnearnedTypes.Contains(x.UnearnedType) && (x.ProcNum>0 || x.PayPlanNum>0)) && (x.UnearnedType==0 || x.ProcNum==0 || hashSetProcNums.Contains(x.ProcNum))))
+					.Select(x => new AccountEntry(x)));
+			}
+			Dictionary<string,AccountEntry> dictPaySplitAccountEntries=new Dictionary<string,AccountEntry>();
+			foreach(AccountEntry accountEntry in constructResults.ListAccountEntries.FindAll(x => x.GetType()==typeof(PaySplit))) {
+				foreach(PaySplit paySplit in accountEntry.SplitCollection) {
+					dictPaySplitAccountEntries[(string)paySplit.TagOD]=accountEntry;
+				}
+			}
+			List<PaySplit> listPaySplits=listPaySplitsScreen.Select(x => x.Copy()).OrderBy(x => x.SplitNum>0).ThenBy(x => x.DatePay).ToList();//their amounts are used up
+			ExplicitlyLinkSplits(constructResults.ListAccountEntries.FindAll(x => x.GetType().In(typeof(Procedure),typeof(FauxAccountEntry),typeof(Adjustment))),dictPaySplitAccountEntries,listPaySplits);
+			constructResults.ListAccountEntries=ExplicitlyLinkUnearnedTogether(constructResults.ListAccountEntries);
+			if((!isIncomeTxfr && !doIncludeExplicitCreditsOnly) || (isIncomeTxfr && isAllocateUnearned)) {
+				PaySelectedEntriesFirst(constructResults,listAccountEntriesPayFirst);
+				List<PaySplit> listPaySplitsLeft=isIncomeTxfr
+					? constructResults.ListAccountEntries.Where(x => x.GetType()==typeof(PaySplit)).Select(x => {
+						PaySplit paySplit=((PaySplit)x.Tag).Copy();
+						paySplit.SplitAmt=-(double)x.AmountEnd;
+						return paySplit;
+					}).ToList()
+					: accountChargeRows.GetSplitsLeft();
+				listPaySplitsLeft.AddRange(isIncomeTxfr ? new List<PaySplit>() : listPaySplits.FindAll(x => x.SplitNum>0));//one that is not stored yet pays nothing by itself
+				listPaySplitsLeft=OrderPaySplits(listPaySplitsLeft.FindAll(x => !CompareDouble.IsZero(x.SplitAmt)),listPatNums);
+				constructResults.ListAccountEntries=ImplicitlyLinkCredits(ref listPaySplitsLeft,accountChargeRows.GetInsuranceLeft(),constructResults.ListAccountEntries,listPaySplitsScreen,
+					listAccountEntriesPayFirst,patNum,isPreferCurPat,isAllocateUnearned).ListAccountCharges;
+			}
+			constructResults.ListAccountEntries.ForEach(x => x.IncomeAmt=(decimal)x.AmountPaid);
+			CombineUnallocatedAndUnearned(constructResults);
+			return constructResults;
+		}
+
+		///<summary>Suggests splits on what was selected before the window opened, before anything else pays it.</summary>
+		private static void PaySelectedEntriesFirst(ConstructResults constructResults,List<AccountEntry> listAccountEntriesPayFirst) {
+			if(listAccountEntriesPayFirst.IsNullOrEmpty()) {
+				return;
+			}
+			//Find all account entries that are related to the selected entries.
+			List<AccountEntry> listAccountEntriesRelated=new List<AccountEntry>();
+			//Related PayPlanCharges==========================================================================================================
+			List<long> listPayPlanNums=listAccountEntriesPayFirst.Where(x => x.PayPlanNum > 0).Select(x => x.PayPlanNum).ToList();
+			listAccountEntriesRelated.AddRange(constructResults.ListAccountEntries.Where(x => x.GetType()==typeof(FauxAccountEntry)
+					&& CompareDecimal.IsGreaterThanZero(x.AmountEnd)
+					&& listPayPlanNums.Contains(x.PayPlanNum))
+				.Cast<FauxAccountEntry>()
+				.OrderBy(x => CompareDecimal.IsGreaterThanZero(x.Interest)));//Pay interest first.
+			//Related Procedures==============================================================================================================
+			List<long> listProcNums=listAccountEntriesPayFirst.Where(x => x.GetType()==typeof(Procedure)).Select(x => x.ProcNum).ToList();
+			listAccountEntriesRelated.AddRange(constructResults.ListAccountEntries.FindAll(x => x.GetType()==typeof(Procedure)
+					&& CompareDecimal.IsGreaterThanZero(x.AmountEnd)
+					&& listProcNums.Contains(x.ProcNum)));
+			//Related Adjustments=============================================================================================================
+			List<long> listAdjNums=listAccountEntriesPayFirst.Where(x => x.GetType()==typeof(Adjustment)).Select(x => x.AdjNum).ToList();
+			listAccountEntriesRelated.AddRange(constructResults.ListAccountEntries.FindAll(x => x.GetType()==typeof(Adjustment)
+					&& CompareDecimal.IsGreaterThanZero(x.AmountEnd)
+					&& listAdjNums.Contains(x.AdjNum)));
+			listAccountEntriesRelated.Sort(AccountEntrySort);
+			//Create a variable to keep track of the money that can be allocated for this payment.
+			double amtToAllocate=constructResults.PayAmt;
+			//Create as many splits as possible for account entries with positive AmountEnd values.
+			for(int i=0;i<listAccountEntriesRelated.Count;i++) {
+				if(CompareDouble.IsLessThanOrEqualToZero(amtToAllocate)) {
+					break;//No more value to allocate.
+				}
+				if(CompareDecimal.IsLessThanOrEqualToZero(listAccountEntriesRelated[i].AmountEnd)) {
+					continue;
+				}
+				double splitAmt=Math.Min(amtToAllocate,(double)listAccountEntriesRelated[i].AmountEnd);
+				//Make a new split that will apply as much value as possible from the account entry.
+				PaySplit split=CreatePaySplitHelper(listAccountEntriesRelated[i],splitAmt,constructResults.PayDate,payNum:constructResults.PayNum,isNew:true);
+				//Remove the value from the account entry
+				listAccountEntriesRelated[i].AmountEnd-=(decimal)splitAmt;
+				amtToAllocate-=splitAmt;
+				listAccountEntriesRelated[i].SplitCollection.Add(split);
+				constructResults.ListPaySplits.Add(split);
+			}
+		}
+
+		private static void CombineUnallocatedAndUnearned(ConstructResults constructResults) {
 			//The unallocated and unearned buckets are unique in the fact that they do not care about explicit linking in order to be taken from.
 			//This means that money can be taken from unallocated or unearned for providerA to pay for an outstanding procedure for providerB.
 			//However, there could be a plethora of individual account entries for individual providers which can cause many tiny splits when transferring.
@@ -657,7 +721,6 @@ namespace OpenPmsDentalBusiness {
 					.ForEach(x => listAccountEntriesCombined.Add(funcGetCombinedEntry(x.Value)));
 				constructResults.ListAccountEntries.AddRange(listAccountEntriesCombined);
 			}
-			#endregion
 		}
 
 		///<summary>Helper method that will eventually invoke ClaimProcs.GetPatPortion().
@@ -1849,8 +1912,11 @@ namespace OpenPmsDentalBusiness {
 		#endregion
 
 		#region Misc
-		///<summary>Distributes available unearned money to the account entries up to the amount passed in.</summary>
-		public static List<PaySplit> AllocateUnearned(long payNum,double amountUnearned,List<AccountEntry> listAccountEntries,Family fam=null, bool excludeHiddenUnearned=false) {
+		///<summary>Distributes available unearned money to the account entries up to the amount passed in. accountChargeRows: the family's account as a transfer sees it, where the OpenPMS API was asked;
+		///null: read from the database.</summary>
+		public static List<PaySplit> AllocateUnearned(long payNum,double amountUnearned,List<AccountEntry> listAccountEntries,Family fam=null, bool excludeHiddenUnearned=false,
+			Api.Ledger.AccountChargeRows accountChargeRows=null)
+		{
 			Meth.NoCheckMiddleTierRole();
 			if(CompareDouble.IsLessThanOrEqualToZero(amountUnearned) || listAccountEntries.IsNullOrEmpty()) {
 				return new List<PaySplit>();
@@ -1861,8 +1927,11 @@ namespace OpenPmsDentalBusiness {
 			List<PaySplit> listPaySplits=new List<PaySplit>();
 			double amountRemaining=amountUnearned;
 			//Perform explicit and implicit linking on the entire account and get the actual account entries that make up the current unearned bucket.
-			ConstructResults constructResults=ConstructAndLinkChargeCredits(fam.GetPatNums(),fam.Guarantor.PatNum,new List<PaySplit>(),new Payment(),
-				listAccountEntries,isIncomeTxfr:true,isAllocateUnearned:true);
+			ConstructResults constructResults=accountChargeRows!=null
+				? LinkToAccountCharges(accountChargeRows,fam.Guarantor.PatNum,fam.GetPatNums(),new List<PaySplit>(),new Payment(),listAccountEntries,isIncomeTxfr:true,isPreferCurPat:false,
+					doIncludeExplicitCreditsOnly:false,isAllocateUnearned:true)
+				: ConstructAndLinkChargeCredits(fam.GetPatNums(),fam.Guarantor.PatNum,new List<PaySplit>(),new Payment(),
+					listAccountEntries,isIncomeTxfr:true,isAllocateUnearned:true);
 			//The account entries passed in may not have had explicit linking executed on them so find the same entries from our results.
 			//Allow allocating to account entries that are related by proxy (e.g. payment plan debits that are linked to procedures via credits).
 			List<AccountEntry> listAllocateEntries=new List<AccountEntry>();
@@ -3928,6 +3997,15 @@ namespace OpenPmsDentalBusiness {
 			public List<Patient> ListAssociatedPatients;
 			public ConstructChargesData ConstructChargesData;
 			public List<Procedure> ListProcsForSplits;
+			///<summary>Read through the OpenPMS API: ChargeRows stand for ConstructChargesData, which is null then.</summary>
+			[XmlIgnore]
+			public bool IsServed;
+			///<summary>What is owed, without the splits of this payment. Null while it is being read.</summary>
+			[XmlIgnore]
+			public Api.Ledger.AccountChargeRows ChargeRows;
+			///<summary>The family or the super family that ChargeRows were asked for.</summary>
+			[XmlIgnore]
+			public List<long> ListPatNumsServed;
 
 			[XmlElement(nameof(TableBalances))]
 			public string TableBalancesXml {

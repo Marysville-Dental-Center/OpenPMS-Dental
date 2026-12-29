@@ -78,6 +78,12 @@ namespace OpenPmsDental.UI {
 			return new Held(this,ApiSaveScope.For(_apiScreen.Saved));
 		}
 
+		///<summary>For the whole of a handler that asks the user or works on what the window shows: a newer answer is taken when it has ended.</summary>
+		public IDisposable Holds() {
+			_countHeld++;
+			return new Held(this,null);
+		}
+
 		private void Invoke(Action action) {
 			if(_form.IsDisposed || !_form.IsHandleCreated) {
 				return;

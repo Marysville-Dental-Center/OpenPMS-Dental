@@ -98,16 +98,19 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>Gets a string of the companies the credit cards has tokens for.</summary>
 		public string GetTokenString() {
-			if(!Programs.HasMultipleCreditCardProgramsEnabled()
-				|| (string.IsNullOrEmpty(XChargeToken) && string.IsNullOrEmpty(PayConnectToken) && string.IsNullOrEmpty(PaySimpleToken))) 
-			{
+			return GetTokenString(!string.IsNullOrEmpty(XChargeToken),!string.IsNullOrEmpty(PayConnectToken),!string.IsNullOrEmpty(PaySimpleToken));
+		}
+
+		///<summary>For a card whose tokens are not read, only who has one.</summary>
+		public string GetTokenString(bool hasXChargeToken,bool hasPayConnectToken,bool hasPaySimpleToken) {
+			if(!Programs.HasMultipleCreditCardProgramsEnabled() || (!hasXChargeToken && !hasPayConnectToken && !hasPaySimpleToken)) {
 				if(IsPaySimpleACH()) {
 					return "("+Lans.g(this,"ACH")+")";
 				}
 				return "";
 			}
 			List<string> listTokens=new List<string>();
-			if(!string.IsNullOrEmpty(XChargeToken)) {
+			if(hasXChargeToken) {
 				if(CCSource.In(CreditCardSource.EdgeExpressRCM,CreditCardSource.EdgeExpressCNP,CreditCardSource.EdgeExpressPaymentPortal)) {
 					listTokens.Add("Global Payments V1");//EdgeExpress, renamed in 25.4.
 				}
@@ -118,10 +121,10 @@ namespace OpenPmsDentalBusiness {
 					listTokens.Add("XCharge");
 				}
 			}
-			if(!string.IsNullOrEmpty(PayConnectToken)) {
+			if(hasPayConnectToken) {
 				listTokens.Add("PayConnect"+(IsPayConnectPortal() ? " Portal" : ""));
 			}
-			if(!string.IsNullOrEmpty(PaySimpleToken)) {
+			if(hasPaySimpleToken) {
 				listTokens.Add("PaySimple"+(IsPaySimpleACH() ? " "+Lans.g(this,"ACH") : ""));
 			}
 			return "("+string.Join(", ",listTokens)+")";

@@ -66,7 +66,7 @@ Switched off, with [LedgerListsTests.Cards](../../tests/OpenPmsApiTests/LedgerLi
 - **After a save** the list comes in the save's answer. The new card is selected, else the same one, and the first when the card was deleted.
 - **The present payment plan** of a card is always in the box, closed or not (YB1).
 - **A token** never comes from the API. Before a card company is told of a change or a deletion, the card's own row is read for it.
-- **Approved cards that are on no payment** were read from `listOpenCardApprovals` already, before a card is run.
+- **Approved cards that are on no payment** were read from `listOpenCardApprovals` already, before a card is run. The payment that may be such an approval is named by its day and amount from `listPayments`; when it does not come, the question is asked without them. The Settle window opened from that question takes its names from the API too.
 - **Still read from the database:** that row, whether another card has the same token, and the card after X-Charge refused a change.
 - **Missing in the specification:** nothing.
 
@@ -93,6 +93,21 @@ Switched off, with [LedgerListsTests.Plans](../../tests/OpenPmsApiTests/LedgerLi
 - **Different from the database:** in the plan of insurance, a plan of another family is no longer marked "(other fam):" before the carrier.
 - **Still read from the database:** the procedures of a dynamic plan are a second question to the API, for their status; the payment and the claim that are opened from the plan's grid; the plan's sheet when it is printed or signed; Change Plan.
 - **Missing in the specification:** the status of a procedure in `PayPlanProduction`; the periods of a dynamic plan whose charge was deleted or moved (worked out now from the charges and the projection, which a closed plan does not have); whether a plan's charge in `getAccountCharges` is of a dynamic plan.
+
+### P6, built
+
+Switched off, with [LedgerListsTests.Payment](../../tests/OpenPmsApiTests/LedgerListsTests.Payment.cs). `PaymentEditData` is the one answer (`getPaymentEdit` or `getNewPaymentEdit`) of the window, and `PaySplitEditFacts` what the window of one split shows.
+
+- **Edit Payment** is one question, covered until the answer is there. What is owed comes without the payment's own splits; the program's own code puts the splits of the screen on it (P4) and suggests new ones. Taking splits away and making them again asks nothing.
+- **The type None and the super family's box** ask once more, because what is owed is another list then. Until it is there the lists of charges are empty; Pay and Save wait for it.
+- **A later answer** brings newer charges. The payment, its splits, what is typed and what is selected stay. While a window or a question is open over the payment, nothing changes under it.
+- **Transfer** is made from the family's charges. When the API says why none can be made, that is said before the splits are cleared.
+- **The save** takes the version that is shown and reads nothing before; what somebody else changed is said. What the API checks at the save (unearned money below 0, a plan that is paid too much, the accounting lock, the limit of a transfer) the window no longer looks up.
+- **Edit Payment Split** shows what the payment's window has. Only a patient who is not in it, a plan or an adjustment that is chosen, is asked for, once for each patient.
+- **Saved cards** come without tokens. Before a card is run, the cards' own rows are read for them.
+- **Different from the database:** a stored split whose amount was changed on the screen counts with the new amount at once; the adjustments that are on nothing are set against the charges before the splits of the screen; a procedure that is neither planned nor completed shows its fee only.
+- **Still read from the database:** the cards' rows with their tokens and the online payment's row when it is voided or returned; whether a payment must be allocated, and what was given back of it; the check before a card is charged.
+- **Missing in the specification:** who of `Patients` is in the super family (`AccountPerson` says only who is in the family).
 
 ## Published since
 

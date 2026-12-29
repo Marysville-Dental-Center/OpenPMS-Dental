@@ -48,8 +48,7 @@ namespace OpenPmsDental {
 		}
 
 		private void FormPaySplitEdit_Load(object sender, System.EventArgs e) {
-			List<PatientLink> listPatientLinks=PatientLinks.GetLinks(_family.ListPats.Select(x => x.PatNum).ToList(),PatientLinkType.Merge);
-			List<Patient> listPatientsNonMerged=_family.ListPats.Where(x => !PatientLinks.WasPatientMerged(x.PatNum,listPatientLinks)).ToList();
+			List<Patient> listPatientsNonMerged=GetPatientsNotMerged();
 			//New object to break reference to famCur in calling method/class; avoids removing merged patients from original object.
 			if(listPatientsNonMerged.Count>0) {
 				_family=new Family(listPatientsNonMerged);
@@ -84,8 +83,10 @@ namespace OpenPmsDental {
 				textProcTooth.Visible=false;
 				labelProcTooth.Visible=false;
 			}
-			_procedure=PaySplitCur.ProcNum==0 ? null : Procedures.GetOneProc(PaySplitCur.ProcNum,false);
-			_adjustment=PaySplitCur.AdjNum==0 ? null : Adjustments.GetOne(PaySplitCur.AdjNum);
+			if(!TryReadAttached(PaySplitCur.ProcNum,PaySplitCur.AdjNum)) {
+				DialogResult=DialogResult.Cancel;
+				return;
+			}
 			if(_procedure!=null) {
 				_procedureOld=_procedure.Copy();
 				tabAdjustment.Enabled=false;//Intellisense doesn't know this is here for some reason.  Shhh it's a secret.
@@ -163,7 +164,7 @@ namespace OpenPmsDental {
 				PaySplitCur.UnearnedType=0;
 			}
 			//25.2: a plan prepayment stays on its plan only when that is a patient (dynamic) payment plan.
-			if(PaySplitCur.PayPlanNum!=0 && PaySplitPayPlanAttach.MustDetachForUnearnedType(PayPlans.GetOne(PaySplitCur.PayPlanNum),PaySplitCur.UnearnedType)) {
+			if(PaySplitCur.PayPlanNum!=0 && PaySplitPayPlanAttach.MustDetachForUnearnedType(GetPayPlan(PaySplitCur.PayPlanNum),PaySplitCur.UnearnedType)) {
 				DetachPayPlan();
 			}
 			//B-PAY: a plan prepayment pays no charge, and a split that stops being one pays a due charge again.
@@ -239,7 +240,7 @@ namespace OpenPmsDental {
 				checkPatOtherFam.Checked=true;
 				textPatient.Visible=true;
 				listPatient.Visible=false;
-				textPatient.Text=Patients.GetLim(PaySplitCur.PatNum).GetNameLF();
+				textPatient.Text=GetPatientLim(PaySplitCur.PatNum).GetNameLF();
 			}
 			else{//show the family list that was just filled
 				checkPatOtherFam.Checked=false;
@@ -305,12 +306,12 @@ namespace OpenPmsDental {
 				}
 				return;
 			}
-			List<ClaimProc> listClaimProcs=ClaimProcs.Refresh(_procedure.PatNum);
-			Adjustment[] adjustmentArray=Adjustments.Refresh(_procedure.PatNum);
-			List<PaySplit> listPaySplitsForProc=PaySplits.Refresh(_procedure.PatNum).Where(x => x.ProcNum==_procedure.ProcNum).ToList();
+			List<ClaimProc> listClaimProcs=Facts==null ? ClaimProcs.Refresh(_procedure.PatNum) : Facts.GetClaimProcs(_procedure.ProcNum);
+			Adjustment[] adjustmentArray=Facts==null ? Adjustments.Refresh(_procedure.PatNum) : Facts.GetAdjustmentsOn(_procedure.ProcNum);
+			List<PaySplit> listPaySplitsForProc=Facts==null ? PaySplits.Refresh(_procedure.PatNum).Where(x => x.ProcNum==_procedure.ProcNum).ToList() : Facts.GetSplitsOnProcedure(_procedure.ProcNum);
 			List<PaySplit> listPaySplitsForProcPaymentWindow=ListPaySplits.Where(x => x.ProcNum==_procedure.ProcNum && x.PayNum==PaySplitCur.PayNum).ToList();
 			//Add new paysplits created for the current paysplits payment.
-			listPaySplitsForProc.AddRange(listPaySplitsForProcPaymentWindow.Where(x => x.SplitNum==0));
+			listPaySplitsForProc.AddRange(listPaySplitsForProcPaymentWindow.Where(x => Facts!=null || x.SplitNum==0));
 			//Remove paysplits that have been deleted in the payment window but have not been saved to db. We don't want to use these paysplits 
 			//when calculating procPrevPaid.
 			listPaySplitsForProc.RemoveAll(x => !listPaySplitsForProcPaymentWindow.Any(y => y.IsSame(x)) && x.PayNum==PaySplitCur.PayNum);
@@ -413,7 +414,7 @@ namespace OpenPmsDental {
 			textAdjProv.Text=Providers.GetAbbr(_adjustment.ProvNum);
 			textAdjAmt.Text=_adjustment.AdjAmt.ToStringNetFx("F");//Adjustment's original amount
 			//Don't include any splits on current payment - Since they could be modified and DB doesn't know about it yet.
-			_adjPrevPaid=Adjustments.GetAmtAllocated(_adjustment.AdjNum,PaySplitCur.PayNum);
+			_adjPrevPaid=Facts==null ? Adjustments.GetAmtAllocated(_adjustment.AdjNum,PaySplitCur.PayNum) : Facts.GetPaidOnAdjustment(_adjustment.AdjNum);
 			//ListSplitsCur contains current paysplit, we need to remove it somehow.  PaySplitCur could have SplitNum=0 though.
 			List<PaySplit> listPaySplits=ListPaySplits.FindAll(x => x.AdjNum==_adjustment.AdjNum);
 			if(listPaySplits.Count>0) {
@@ -501,11 +502,13 @@ namespace OpenPmsDental {
 		///<summary>25.3: after a procedure or adjustment was attached, keeps the split's payment plan when that plan has the procedure or adjustment as
 		///production (and picks the plan's due charge for it); otherwise detaches the plan as 24.3 always did.</summary>
 		private void KeepOrDetachPayPlanForProduction() {
-			if(!PaySplitPayPlanAttach.CanKeepPayPlanForProduction(PaySplitCur.PayPlanNum,PaySplitCur.UnearnedType,_procedure,_adjustment?.AdjNum??0)) {
+			if(!PaySplitPayPlanAttach.CanKeepPayPlanForProduction(PaySplitCur.PayPlanNum,PaySplitCur.UnearnedType,_procedure,_adjustment?.AdjNum??0,
+				Facts==null ? (Func<List<PayPlan>>)null : GetPayPlansForProduction))
+			{
 				DetachPayPlan();
 				return;
 			}
-			PayPlan payPlan=PayPlans.GetOne(PaySplitCur.PayPlanNum);
+			PayPlan payPlan=GetPayPlan(PaySplitCur.PayPlanNum);
 			if(payPlan==null) {
 				DetachPayPlan();
 				return;
@@ -522,7 +525,12 @@ namespace OpenPmsDental {
 			if(formProcSelect.DialogResult!=DialogResult.OK){
 				return;
 			}
-			_procedure=formProcSelect.ListProceduresSelected[0];
+			if(Facts==null) {
+				_procedure=formProcSelect.ListProceduresSelected[0];
+			}
+			else if(!TryReadAttached(formProcSelect.ListProceduresSelected[0].ProcNum,0)) {
+				return;//told already
+			}
 			PaySplitCur.ProvNum=formProcSelect.ListProceduresSelected[0].ProvNum;
 			PaySplitCur.ClinicNum=Math.Max(0,formProcSelect.ListProceduresSelected[0].ClinicNum);//an old row's number below 0 goes to no other row
 			if(_procedure.ProcStatus==ProcStat.TP) {
@@ -555,13 +563,25 @@ namespace OpenPmsDental {
 		}
 
 		private void butAttachAdjust_Click(object sender,EventArgs e) {
-			List<Adjustment> listAdjustmentsPat=Adjustments.GetAdjustForPats(new List<long>() { PaySplitCur.PatNum });
-			List<PaySplit> listPaySplitsAdj=PaySplits.GetForAdjustments(listAdjustmentsPat.Select(x => x.AdjNum).ToList());
+			List<Adjustment> listAdjustmentsPat=null;
+			List<PaySplit> listPaySplitsAdj=null;
+			if(Facts==null) {
+				listAdjustmentsPat=Adjustments.GetAdjustForPats(new List<long>() { PaySplitCur.PatNum });
+				listPaySplitsAdj=PaySplits.GetForAdjustments(listAdjustmentsPat.Select(x => x.AdjNum).ToList());
+			}
+			else if(!LedgerL.TrySave(this,() => (listAdjustmentsPat,listPaySplitsAdj)=Facts.GetAdjustmentsToSelect(PaySplitCur.PatNum))) {
+				return;//told already
+			}
 			using FormAdjustSelect formAdjustSelect=new FormAdjustSelect(PIn.Double(textAmount.Text),PaySplitCur,ListPaySplits,listAdjustmentsPat,listPaySplitsAdj);
 			if(formAdjustSelect.ShowDialog()!=DialogResult.OK) {
 				return;
 			}
-			_adjustment=formAdjustSelect.AdjustmentSelected;
+			if(Facts==null) {
+				_adjustment=formAdjustSelect.AdjustmentSelected;
+			}
+			else if(!TryReadAttached(0,formAdjustSelect.AdjustmentSelected.AdjNum)) {
+				return;//told already
+			}
 			PaySplitCur.ProvNum=_adjustment.ProvNum;
 			PaySplitCur.ClinicNum=Math.Max(0,_adjustment.ClinicNum);
 			PaySplitCur.UnearnedType=0;
@@ -593,7 +613,7 @@ namespace OpenPmsDental {
 			//Always associate the payment split to the payment plan passed in.
 			PaySplitCur.PayPlanNum=payPlan.PayPlanNum;
 			//Get all charges that are due for that payment plan.
-			List<PayPlanCharge> listPayPlanChargesCurrent=PayPlanCharges.GetDueForPayPlan(payPlan,payPlan.Guarantor);
+			List<PayPlanCharge> listPayPlanChargesCurrent=GetChargesDue(payPlan);
 			//25.2/25.3: a plan prepayment pays no charge; otherwise the oldest due debit, preferring one for the split's procedure or adjustment.
 			//0 when none are due.
 			PaySplitCur.PayPlanChargeNum=PaySplitPayPlanAttach.GetPayPlanChargeNum(listPayPlanChargesCurrent,PaySplitCur.UnearnedType,
@@ -606,7 +626,7 @@ namespace OpenPmsDental {
 			if(payPlan==null) {
 				return new List<PayPlanCharge>();
 			}
-			return PayPlanCharges.GetDueForPayPlan(payPlan,payPlan.Guarantor);
+			return GetChargesDue(payPlan);
 		}
 
 		private void checkPayPlan_Click(object sender, System.EventArgs e) {
@@ -622,8 +642,11 @@ namespace OpenPmsDental {
 			if(!checkPatOtherFam.Checked && listPatient.SelectedIndex>-1) {
 				patNum=_family.ListPats[listPatient.SelectedIndex].PatNum;
 			}
-			PaySplitPayPlanAttach.AttachOptions attachOptions=PaySplitPayPlanAttach.GetOptions(patNum,checkPatOtherFam.Checked,
-				_family.ListPats.Select(x => x.PatNum).ToList(),PaySplitCur.UnearnedType,_procedure,_adjustment?.AdjNum??0);
+			PaySplitPayPlanAttach.AttachOptions attachOptions=GetAttachOptions(patNum);
+			if(attachOptions==null) {//told already
+				checkPayPlan.Checked=false;
+				return;
+			}
 			if(!attachOptions.IsAllowed) {
 				MsgBox.Show(attachOptions.ErrorMsg);
 				checkPayPlan.Checked=false;

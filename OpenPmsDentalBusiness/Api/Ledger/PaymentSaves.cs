@@ -40,6 +40,8 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		public long CardTransactionNum { get; set; }
 		///<summary>The questions the window has asked and that were answered with Yes.</summary>
 		public List<string> ListAnswered { get; }=new List<string>();
+		///<summary>The version that the window shows, when the API brought it; "" when not known.</summary>
+		public string ETagShown { get; set; }="";
 
 		public PaymentToSave(Payment payment,Payment? paymentOld,List<PaySplit> listPaySplits,List<PaySplit> listPaySplitsOld) {
 			PaymentCur=payment;
@@ -77,7 +79,8 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			ApiOperation apiOperation=ApiOperations.SavePayment;
 			Payment? paymentOld=paymentToSave.PaymentOld;
 			JsonObject jsonObject=LedgerCalls.Save<JsonObject>(paymentToSave.PaymentCur,apiOperation,ToBody(paymentToSave),funcAsk,null,
-				paymentOld==null ? (Func<string>?)null : () => CheckUnchanged(apiOperation,paymentOld,paymentToSave.ListPaySplitsOld),isCreating:paymentOld==null,what:What).Value!;
+				paymentOld==null ? (Func<string>?)null : () => CheckUnchanged(apiOperation,paymentOld,paymentToSave.ListPaySplitsOld),isCreating:paymentOld==null,what:What,
+				eTagShown:paymentOld==null ? "" : paymentToSave.ETagShown).Value!;
 			PaymentStored paymentStored=ToStored(jsonObject,apiOperation);
 			LedgerCalls.TakeStored(paymentToSave.PaymentCur,paymentStored.PaymentCur);
 			return paymentStored;
@@ -178,11 +181,16 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		///<summary>The ETag of the payment with its splits. Throws when someone else changed the payment or a split since the window read them: the program would have written over it.</summary>
 		private static string CheckUnchanged(ApiOperation apiOperation,Payment paymentOld,List<PaySplit> listPaySplitsOld) {
 			(PaymentStored paymentStored,string eTag)=Read(paymentOld.PayNum);
-			HashSet<string> hashSetSplits=new HashSet<string>(listPaySplitsOld.Select(ToText),StringComparer.Ordinal);
-			if(LedgerCalls.GetChanged(paymentStored.PaymentCur,paymentOld).Count>0 || !hashSetSplits.SetEquals(paymentStored.ListPaySplits.Select(ToText))) {
+			if(!IsUnchanged(paymentStored,paymentOld,listPaySplitsOld)) {
 				throw SetupListCalls.MakeChangedElsewhere(apiOperation,What);
 			}
 			return eTag;
+		}
+
+		///<summary>Whether the payment and its splits are still stored as the window has read them.</summary>
+		public static bool IsUnchanged(PaymentStored paymentStored,Payment paymentOld,List<PaySplit> listPaySplitsOld) {
+			HashSet<string> hashSetSplits=new HashSet<string>(listPaySplitsOld.Select(ToText),StringComparer.Ordinal);
+			return paymentStored.PaymentCur.PayNum==paymentOld.PayNum && LedgerCalls.GetChanged(paymentStored.PaymentCur,paymentOld).Count==0 && hashSetSplits.SetEquals(paymentStored.ListPaySplits.Select(ToText));
 		}
 
 		///<summary>A split as a save sends it, to compare two.</summary>
@@ -207,13 +215,13 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 
 		///<summary>Edit Payment's Delete, and an income transfer saved without a split. funcAsk: a card charge that was not voided is asked about; Yes keeps the charge and deletes the payment.
 		///</summary>
-		public static void Delete(Payment payment,Payment paymentOld,List<PaySplit> listPaySplitsOld,Func<ApiQuestion,string?>? funcAsk) {
+		public static void Delete(Payment payment,Payment paymentOld,List<PaySplit> listPaySplitsOld,Func<ApiQuestion,string?>? funcAsk,string eTagShown="") {
 			ApiOperation apiOperation=ApiOperations.DeletePayment;
 			Dictionary<string,long> pathValues=LedgerCalls.Path("PayNum",paymentOld.PayNum);
 			(string name,string value)? query=null;
 			while(true) {
 				try {
-					LedgerCalls.Delete(payment,apiOperation,pathValues,() => CheckUnchanged(apiOperation,paymentOld,listPaySplitsOld),What,query);
+					LedgerCalls.Delete(payment,apiOperation,pathValues,() => CheckUnchanged(apiOperation,paymentOld,listPaySplitsOld),What,query,eTagShown:eTagShown);
 					return;
 				}
 				catch(ApiException ex) when(ex.Question?.Code==CodeCardTransaction && query==null && funcAsk!=null) {

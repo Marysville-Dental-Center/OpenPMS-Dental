@@ -133,7 +133,7 @@ namespace OpenPmsDental {
 		///<summary>Returns either the family or super family of the current patients 
 		///depending on whether or not the "Show Charges for Superfamily" checkbox is checked.</summary>
 		private Family GetFamilyOrSuperFamily() {
-			if(checkShowSuperfamily.Checked) {
+			if(checkShowSuperfamily.Checked && _loadData.SuperFam.ListPats.Length>0) {//none yet while the OpenPMS API is asked for them
 				return _loadData.SuperFam;
 			}
 			else {
@@ -157,7 +157,14 @@ namespace OpenPmsDental {
 		#endregion
 
 		private void FormPayment_Load(object sender,System.EventArgs e) {
+			if(Reads_Open()) {//READS-PAYMENTS: the window is filled when its answer has come
+				return;
+			}
 			_loadData=PaymentEdit.GetLoadData(_patient,_payment,IsNew,(IsIncomeTransfer || _payment.PayType==0),ListPaySplitsRefund);
+			Fill();
+		}
+
+		private void Fill() {
 			_isPayConnectPortal= _payment.PaymentSource.In(CreditCardSource.PayConnectPortal,CreditCardSource.PayConnectPortalLogin);
 			_isCareCredit= _payment.PaymentSource.In(CreditCardSource.CareCredit);
 			if(_isPayConnectPortal) {
@@ -257,7 +264,7 @@ namespace OpenPmsDental {
 			FillCreditCards();
 			_tableBalances=_loadData.TableBalances;
 			//this works even if patient not in family
-			textPaidBy.Text=GetFamilyOrSuperFamily().GetNameInFamFL(_payment.PatNum);
+			textPaidBy.Text=_apiDialog==null ? GetFamilyOrSuperFamily().GetNameInFamFL(_payment.PatNum) : GetPatientLim(_payment.PatNum).GetNameFL();
 			textDateEntry.Text=_payment.DateEntry.ToShortDateString();
 			textDate.Text=_payment.PayDate.ToShortDateString();
 			textAmount.Text=_payment.PayAmt.ToStringNetFx("F");
@@ -279,7 +286,7 @@ namespace OpenPmsDental {
 			textNote.Text=_payment.PayNote;
 			Deposit deposit=null;
 			if(_payment.DepositNum!=0) {
-				deposit=Deposits.GetOne(_payment.DepositNum);
+				deposit=_apiDialog==null ? Deposits.GetOne(_payment.DepositNum) : Reads_GetDeposit();
 			}
 			if(deposit==null) {//If there was none or it got deleted, disable controls.
 				labelDeposit.Visible=false;
@@ -298,7 +305,7 @@ namespace OpenPmsDental {
 			}
 			SetStoredAtLoad();//MA-ROUTE-LEDGER
 			if(IsNew && CompareDecimal.IsGreaterThanZero(UnearnedAmt)) {
-				_loadData.ListSplits=PaymentEdit.AllocateUnearned(_payment.PayNum,UnearnedAmt,ListAccountEntriesPayFirst,_family);
+				_loadData.ListSplits=PaymentEdit.AllocateUnearned(_payment.PayNum,UnearnedAmt,ListAccountEntriesPayFirst,_family,accountChargeRows:_loadData.ChargeRows);
 				_listPaySplits=_loadData.ListSplits;
 			}
 			if(IsNew) {
@@ -314,6 +321,9 @@ namespace OpenPmsDental {
 				Transaction transaction=_loadData.Transaction;
 				if(transaction==null) {
 					textDepositAccount.Visible=false;
+				}
+				else if(_apiDialog!=null) {
+					textDepositAccount.Text=Reads_GetDepositAccountText();
 				}
 				else {
 					//add only the description based on PaymentCur attached to transaction
@@ -355,7 +365,10 @@ namespace OpenPmsDental {
 			else {
 				//Check the Super Family box if there are any splits from a member in the super family who is not in the immediate family.
 				List<Patient> listPatientsSuperFamExclusive=_loadData.SuperFam.ListPats.Where(x => !_family.IsInFamily(x.PatNum)).ToList();
-				if(!IsNew && (_listPaySplits.Any(x => listPatientsSuperFamExclusive.Select(y => y.PatNum).Contains(x.PatNum)))) {
+				if(_loadData.IsServed) {
+					checkShowSuperfamily.Checked=_apiDialog.Data.IsSuperFamily;
+				}
+				else if(!IsNew && (_listPaySplits.Any(x => listPatientsSuperFamExclusive.Select(y => y.PatNum).Contains(x.PatNum)))) {
 					checkShowSuperfamily.Checked=true;
 				}
 			}
@@ -411,6 +424,7 @@ namespace OpenPmsDental {
 		#region Events - Click
 		///<summary>Creates a paysplit for the user to edit manually.</summary>
 		private void butAddManualSplit_Click(object sender,EventArgs e) {
+			using IDisposable held=_apiDialog?.Holds();
 			PaySplit paySplit=new PaySplit();
 			paySplit.SplitAmt=0;
 			paySplit.DatePay=_payment.PayDate;
@@ -419,13 +433,14 @@ namespace OpenPmsDental {
 			paySplit.ClinicNum=Math.Max(0,_payment.ClinicNum);
 			paySplit.IsNew=true;
 			using FormPaySplitEdit formPaySplitEdit=new FormPaySplitEdit(GetFamilyOrSuperFamily());
+			formPaySplitEdit.Facts=Reads_GetSplitFacts();
 			formPaySplitEdit.ListPaySplits=_listPaySplits;
 			formPaySplitEdit.PaySplitCur=paySplit;
 			formPaySplitEdit.IsNew=true;
 			if(formPaySplitEdit.ShowDialog()==DialogResult.OK) {
 				if(!_dictPatients.ContainsKey(paySplit.PatNum)) {
 					//add new patnum to _dictPatients
-					Patient patient=Patients.GetLim(paySplit.PatNum);
+					Patient patient=GetPatientLim(paySplit.PatNum);
 					if(patient!=null) {
 						_dictPatients[paySplit.PatNum]=patient;
 					}
@@ -437,6 +452,7 @@ namespace OpenPmsDental {
 		}
 
 		private void butCareCredit_Click(object sender,MouseEventArgs e) {
+			using IDisposable held=_apiDialog?.Holds();
 			if(e.Button!=MouseButtons.Left) {
 				return;
 			}
@@ -590,16 +606,25 @@ namespace OpenPmsDental {
 		}
 
 		private void butPay_Click(object sender,EventArgs e) {
+			using IDisposable held=_apiDialog?.Holds();
 			if(checkPayTypeNone.Checked) {
 				if(!gridSplits.ListGridRows.IsNullOrEmpty()) {
 					if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Performing a transfer will overwrite all Current Payment Splits.  Continue?")) {
 						return;
 					}
 				}
+				AccountChargeRows accountChargeRows=null;
+				if(_apiDialog!=null && !Reads_TryGetRowsOfTransfer(out accountChargeRows)) {
+					return;//told already
+				}
 				_listPaySplits.Clear();//Ignore any splits the user has made / manipulated.
-				PaymentEdit.ConstructResults constructResults=PaymentEdit.ConstructAndLinkChargeCredits(_family.GetPatNums(),_patient.PatNum,_listPaySplits,
-					_payment,ListAccountEntriesPayFirst,isIncomeTxfr:true);
-				if(PaymentEdit.TryCreateIncomeTransfer(constructResults.ListAccountEntries,DateTime.Now,out PaymentEdit.IncomeTransferData incomeTransferData)) {
+				PaymentEdit.ConstructResults constructResults=accountChargeRows==null
+					? PaymentEdit.ConstructAndLinkChargeCredits(_family.GetPatNums(),_patient.PatNum,_listPaySplits,_payment,ListAccountEntriesPayFirst,isIncomeTxfr:true)
+					: PaymentEdit.LinkToAccountCharges(accountChargeRows,_patient.PatNum,_family.GetPatNums(),_listPaySplits,_payment,ListAccountEntriesPayFirst,isIncomeTxfr:true,isPreferCurPat:false,
+						doIncludeExplicitCreditsOnly:false);
+				if(PaymentEdit.TryCreateIncomeTransfer(constructResults.ListAccountEntries,DateTime.Now,out PaymentEdit.IncomeTransferData incomeTransferData,
+					accountChargeRows==null ? null : new List<PayPlan>()))//the API has looked at the plans
+				{
 					_listAccountEntriesCharges=constructResults.ListAccountEntries;
 					incomeTransferData.ListSplitsCur.ForEach(x => x.PayNum=_payment.PayNum);
 					_listPaySplits=incomeTransferData.ListSplitsCur;
@@ -648,6 +673,7 @@ namespace OpenPmsDental {
 		}
 
 		private void butPayConnect_Click(object sender,EventArgs e) {
+			using IDisposable held=_apiDialog?.Holds();
 			if(!CanAddNewCreditCard(Programs.GetCur(ProgramName.PayConnect),PayConnect.ProgramProperties.PayConnectPreventSavingNewCC)) {
 				return;
 			}
@@ -668,6 +694,7 @@ namespace OpenPmsDental {
 		}
 
 		private void butPaySimple_Click(object sender,MouseEventArgs e) {
+			using IDisposable held=_apiDialog?.Holds();
 			if(e.Button!=MouseButtons.Left) {
 				return;
 			}
@@ -689,6 +716,7 @@ namespace OpenPmsDental {
 		}
 
 		private void butPrePay_Click(object sender,EventArgs e) {
+			using IDisposable held=_apiDialog?.Holds();
 			if(PIn.Double(textAmount.Text)==0) {
 				MsgBox.Show(this,"Amount cannot be zero.");
 				return;
@@ -720,9 +748,11 @@ namespace OpenPmsDental {
 		}
 
 		private void butReturn_Click(object sender,EventArgs e) {
+			using IDisposable held=_apiDialog?.Holds();
 			if(!MsgBox.Show(MsgBoxButtons.YesNo,Lan.g(this,"Are you sure you want to return this transaction?"))) {
 				return;
 			}
+			Reads_TakeOnlineTransaction();
 			if(_xWebResponse!=null) {
 				XWebReturn();
 			}
@@ -740,9 +770,11 @@ namespace OpenPmsDental {
 		}
 
 		private void butVoid_Click(object sender,EventArgs e) {
+			using IDisposable held=_apiDialog?.Holds();
 			if(!MsgBox.Show(MsgBoxButtons.YesNo,Lan.g(this,"Are you sure you want to void this transaction?"))) {
 				return;
 			}
+			Reads_TakeOnlineTransaction();
 			if(_xWebResponse!=null) {
 				XWebVoid();
 			}
@@ -818,6 +850,7 @@ namespace OpenPmsDental {
 			if(_patient.SuperFamily==0) { //if no super family, just return.
 				return;
 			}
+			_isGroupChosen=true;
 			Reinitialize(doRefreshConstructData: true);
 		}
 
@@ -833,12 +866,14 @@ namespace OpenPmsDental {
 
 		///<summary>Allows editing of an individual double clicked paysplit entry.</summary>
 		private void gridSplits_CellDoubleClick(object sender,ODGridClickEventArgs e) {
+			using IDisposable held=_apiDialog?.Holds();
 			PaySplit paySplitOld=(PaySplit)gridSplits.ListGridRows[e.Row].Tag;
 			PaySplit paySplit=paySplitOld.Copy();
 			if(paySplit.DateEntry!=DateTime.MinValue && !Security.IsAuthorized(EnumPermType.PaymentEdit,paySplit.DatePay,false)) {
 				return;
 			}
 			using FormPaySplitEdit formPaySplitEdit=new FormPaySplitEdit(GetFamilyOrSuperFamily());
+			formPaySplitEdit.Facts=Reads_GetSplitFacts();
 			formPaySplitEdit.ListPaySplits=_listPaySplits;
 			formPaySplitEdit.PaySplitCur=paySplit;
 			if(formPaySplitEdit.ShowDialog()!=DialogResult.OK) {
@@ -850,7 +885,7 @@ namespace OpenPmsDental {
 			DeleteSelected(doCreateSecLog: false);
 			if(paySplit!=null && !_dictPatients.ContainsKey(paySplit.PatNum)) {
 				//add new patnum to _dictPatients
-				Patient patient=Patients.GetLim(paySplit.PatNum);
+				Patient patient=GetPatientLim(paySplit.PatNum);
 				if(patient!=null) {
 					_dictPatients[paySplit.PatNum]=patient;
 				}
@@ -905,10 +940,11 @@ namespace OpenPmsDental {
 		///<summary>Asks PaySimple for the status of this ACH payment now, instead of waiting for the hourly check. Only PaymentStatus and one note line
 		///can change; the amount, splits and deposit never do.</summary>
 		private void menuPaySimpleCheckAch_Click(object sender,EventArgs e) {
+			using IDisposable held=_apiDialog?.Holds();
 			if(!PaymentWindowRules.CanCheckAchStatus(_payment)) {
 				return;
 			}
-			Payment paymentBefore=Payments.GetPayment(_payment.PayNum);
+			Payment paymentBefore=GetPaymentStoredNow();
 			if(paymentBefore==null) {
 				return;
 			}
@@ -919,7 +955,7 @@ namespace OpenPmsDental {
 			{
 				return;
 			}
-			Payment paymentDb=Payments.GetPayment(_payment.PayNum);
+			Payment paymentDb=GetPaymentStoredNow();
 			if(paymentDb!=null && paymentDb.PaymentStatus!=_payment.PaymentStatus) {
 				//The check wrote the new status and appended a note line to the saved payment. Carry both into this window, so saving it later
 				//neither puts the old status back nor drops the line.
@@ -944,6 +980,7 @@ namespace OpenPmsDental {
 		}
 
 		private void panelXcharge_MouseClick(object sender,MouseEventArgs e) {
+			using IDisposable held=_apiDialog?.Holds();
 			if(e.Button!=MouseButtons.Left) {
 				return;
 			}
@@ -968,6 +1005,7 @@ namespace OpenPmsDental {
 		}
 
 		private void panelEdgeExpress_MouseClick(object sender,MouseEventArgs e) {
+			using IDisposable held=_apiDialog?.Holds();
 			if(e.Button!=MouseButtons.Left) {
 				return;
 			}
@@ -1121,7 +1159,7 @@ namespace OpenPmsDental {
 				if(listCreditCards[i].IsXWeb()) {
 					cardNum+=" (XWeb)";
 				}
-				string tokensForCC=listCreditCards[i].GetTokenString();
+				string tokensForCC=GetTokenText(listCreditCards[i]);
 				cardNum+=(string.IsNullOrEmpty(tokensForCC) ? "" : " "+tokensForCC);
 				if(PrefC.HasClinicsEnabled) {
 					Clinic clinic=_listClinics.FirstOrDefault(x => x.ClinicNum==listCreditCards[i].ClinicNum);
@@ -1201,14 +1239,18 @@ namespace OpenPmsDental {
 		private List<PaySplit> GetSuggestedAutoSplits() {
 			//Construct and link charges as if this payment window was loaded (but using the current state).
 			List<long> listPatNums=GetFamilyOrSuperFamily().ListPats.Select(x => x.PatNum).ToList();
-			PaymentEdit.ConstructResults constructResults=PaymentEdit.ConstructAndLinkChargeCredits(listPatNums,_patient.PatNum,_listPaySplits,_payment
-				,ListAccountEntriesPayFirst,checkPayTypeNone.Checked,_doPreferCurrentPat,_loadData);
+			PaymentEdit.ConstructResults constructResults=_loadData.IsServed
+				? PaymentEdit.LinkToAccountCharges(_loadData.ChargeRows,_patient.PatNum,listPatNums,_listPaySplits,_payment,ListAccountEntriesPayFirst,checkPayTypeNone.Checked,_doPreferCurrentPat,
+					doIncludeExplicitCreditsOnly:false)
+				: PaymentEdit.ConstructAndLinkChargeCredits(listPatNums,_patient.PatNum,_listPaySplits,_payment
+					,ListAccountEntriesPayFirst,checkPayTypeNone.Checked,_doPreferCurrentPat,_loadData);
 			//Execute auto-split logic and return the suggested splits.
 			return PaymentEdit.AutoSplitForPayment(constructResults).ListPaySplitsSuggested;
 		}
 
 		///<summary>Returns true if the user can add a new credit card.</summary>
 		private bool CanAddNewCreditCard(Program program,string progPropertyDescription) {
+			Reads_TakeCards();
 			if(comboCreditCards.GetSelected<CreditCard>()==null) {
 				MsgBox.Show(this,"Invalid credit card selected.");
 				return false;
@@ -1546,7 +1588,7 @@ namespace OpenPmsDental {
 			row.Cells.Add(Providers.GetAbbr(accountEntryCharge.ProvNum));//Provider
 			if(checkPayTypeNone.Checked) {
 				if(!_dictPatients.TryGetValue(accountEntryCharge.PatNum,out Patient pat)) {
-					pat=Patients.GetLim(accountEntryCharge.PatNum);
+					pat=GetPatientLim(accountEntryCharge.PatNum);
 					_dictPatients[pat.PatNum]=pat;
 				}
 				row.Cells.Add(pat.GetNameLFnoPref());//patient
@@ -1569,7 +1611,7 @@ namespace OpenPmsDental {
 			_payConnectResponseWeb=_loadData.PayConnectResponseWeb;
 			_careCreditWebResponse=_loadData.CareCreditWebResponse;
 			string _payConnectTransType="";
-			if(_payConnectResponseWeb!=null && _payConnectResponseWeb.IsFromWebPortal) {
+			if(_payConnectResponseWeb!=null && (_apiDialog==null ? _payConnectResponseWeb.IsFromWebPortal : Reads_IsFromPortal())) {
 				_payConnectTransType=_payConnectResponseWeb.TransType.ToString();
 			}
 			groupXWeb.Visible=HasCardGroup();
@@ -1964,7 +2006,7 @@ namespace OpenPmsDental {
 				row.Tag=listAccountEntriesOutstandingCharges[i];
 				row.Cells.Add(listAccountEntriesOutstandingCharges[i].Date.ToShortDateString());//Date
 				if(!_dictPatients.TryGetValue(listAccountEntriesOutstandingCharges[i].PatNum,out Patient patCur)) {
-					patCur=Patients.GetLim(listAccountEntriesOutstandingCharges[i].PatNum);
+					patCur=GetPatientLim(listAccountEntriesOutstandingCharges[i].PatNum);
 					_dictPatients[patCur.PatNum]=patCur;
 				}
 				string patName=patCur.GetNameLFnoPref();
@@ -1972,7 +2014,7 @@ namespace OpenPmsDental {
 					&& ((FauxAccountEntry)listAccountEntriesOutstandingCharges[i]).Guarantor > 0
 					&& ((FauxAccountEntry)listAccountEntriesOutstandingCharges[i]).Guarantor!=patCur.PatNum) {
 					if(!_dictPatients.TryGetValue(((FauxAccountEntry)listAccountEntriesOutstandingCharges[i]).Guarantor,out Patient guarantor)) {
-						guarantor=Patients.GetLim(((FauxAccountEntry)listAccountEntriesOutstandingCharges[i]).Guarantor);
+						guarantor=GetPatientLim(((FauxAccountEntry)listAccountEntriesOutstandingCharges[i]).Guarantor);
 						_dictPatients[guarantor.PatNum]=guarantor;
 					}
 					patName+="\r\n"+Lan.g(this,"Guar")+": "+guarantor.GetNameLFnoPref();
@@ -2017,7 +2059,7 @@ namespace OpenPmsDental {
 			//Fill left grid with paysplits created
 			List<long> listProcsNumsMissing=_listPaySplits.Where(x => x.ProcNum!=0 && !_loadData.ListProcsForSplits.Any(y => y.ProcNum==x.ProcNum))
 				.Select(x => x.ProcNum).ToList();
-			_loadData.ListProcsForSplits.AddRange(Procedures.GetManyProc(listProcsNumsMissing,false));
+			_loadData.ListProcsForSplits.AddRange(GetProceduresOfSplits(listProcsNumsMissing));
 			gridSplits.BeginUpdate();
 			gridSplits.Columns.Clear();
 			_dictGridSplitsPaySplitIndices.Clear();
@@ -2083,7 +2125,7 @@ namespace OpenPmsDental {
 			}
 			Patient patient;
 			if(!_dictPatients.TryGetValue(paySplit.PatNum,out patient)) {
-				patient=Patients.GetLim(paySplit.PatNum);
+				patient=GetPatientLim(paySplit.PatNum);
 				_dictPatients[patient.PatNum]=patient;
 			}
 			string patName=patient.LName + ", " + patient.FName;
@@ -2176,13 +2218,13 @@ namespace OpenPmsDental {
 				row.Tag=_listAccountEntriesCharges[i];
 				row.Cells.Add(_listAccountEntriesCharges[i].Date.ToShortDateString());//Date
 				if(!_dictPatients.TryGetValue(_listAccountEntriesCharges[i].PatNum,out Patient patCur)) {
-					patCur=Patients.GetLim(_listAccountEntriesCharges[i].PatNum);
+					patCur=GetPatientLim(_listAccountEntriesCharges[i].PatNum);
 					_dictPatients[patCur.PatNum]=patCur;
 				}
 				string patName=patCur.GetNameLFnoPref();
 				if(_listAccountEntriesCharges[i].Tag.GetType()==typeof(FauxAccountEntry)) {
 					if(!_dictPatients.TryGetValue(((FauxAccountEntry)_listAccountEntriesCharges[i]).Guarantor,out Patient guarantor)) {
-						guarantor=Patients.GetLim(((FauxAccountEntry)_listAccountEntriesCharges[i]).Guarantor);
+						guarantor=GetPatientLim(((FauxAccountEntry)_listAccountEntriesCharges[i]).Guarantor);
 						_dictPatients[patCur.PatNum]=guarantor;
 					}
 					patName+="\r\n"+Lan.g(this,"Guar")+": "+guarantor.GetNameLFnoPref();
@@ -3025,6 +3067,7 @@ namespace OpenPmsDental {
 		}
 
 		private void Reinitialize(bool doRefreshConstructData = false,bool doSelectAllSplits = false) {
+			Reads_Ask();
 			List<long> listPatNumsFamily=_family.GetPatNums();
 			if(_patient.SuperFamily > 0 && checkShowSuperfamily.Checked) {
 				listPatNumsFamily=listPatNumsFamily.Union(_loadData.SuperFam.GetPatNums()).ToList();
@@ -3033,7 +3076,7 @@ namespace OpenPmsDental {
 			_loadData.ListSplits.RemoveAll(x => x.PayNum==_payment.PayNum);
 			//Add back all PaySplits showing to the user.  Keep in mind that they may have deleted some splits or even added new ones (SplitNum=0).
 			_loadData.ListSplits.AddRange(_listPaySplits);
-			if(doRefreshConstructData) {
+			if(doRefreshConstructData && _apiDialog==null) {//else the charges come without the splits of this payment, whichever it has
 				_loadData.ConstructChargesData=PaymentEdit.GetConstructChargesData(listPatNumsFamily,_patient.PatNum,_listPaySplits,_payment.PayNum,
 					checkPayTypeNone.Checked);
 			}
@@ -3047,6 +3090,9 @@ namespace OpenPmsDental {
 
 		///<summary>Checks if the dynamic payment plan has any charges with overpaid interest or principal. If it does, prompts the user to balance on prepay, principal, or return to payment page. Returns false if the user wants to stay in the Payment window.</summary>
 		private bool CheckDynamicPaymentPlanRebalance() {
+			if(Reads_IsCheckedByApi()) {//plan_overpaid
+				return true;
+			}
 			List<long> listPayPlanNums=_listPaySplits.Where(x => x.PayPlanNum>0).Select(x => x.PayPlanNum).ToList();
 			if(listPayPlanNums.IsNullOrEmpty()) {
 				return true;
@@ -3073,6 +3119,7 @@ namespace OpenPmsDental {
 		}
 
 		private bool SavePaymentToDb() {
+			using IDisposable held=_apiDialog?.Holds();
 			if(_textLimits.IsTooLong()) {
 				return false;
 			}
@@ -3116,9 +3163,9 @@ namespace OpenPmsDental {
 			}
 			List<long> listHiddenUnearnedTypes=PaySplits.GetHiddenUnearnedDefNums();
 			double unearnedCur=_listPaySplits.FindAll(x => x.UnearnedType>0 && !listHiddenUnearnedTypes.Contains(x.UnearnedType)).Sum(x => x.SplitAmt);
-			double unearnedTotal=(double)PaySplits.GetTotalAmountOfUnearnedForPats(_family.GetPatNums(),payNumExcluded:_payment.PayNum);
 			if(CompareDouble.IsLessThan(unearnedCur,0)
-				&& !(CompareDecimal.IsGreaterThanOrEqualToZero(unearnedCur+unearnedTotal))
+				&& !Reads_IsCheckedByApi()//negative_unearned
+				&& !(CompareDecimal.IsGreaterThanOrEqualToZero(unearnedCur+(double)PaySplits.GetTotalAmountOfUnearnedForPats(_family.GetPatNums(),payNumExcluded:_payment.PayNum)))
 				&& !IsAnsweredYes(PaymentSaves.CodeNegativeUnearned,"You are attempting to create a negative unearned amount. Continue?")) {
 				return false;
 			}
@@ -3128,7 +3175,7 @@ namespace OpenPmsDental {
 				//Income transfers will not have a payment type selected (they aren't really payments) so an empty string should be passed to plug-ins. 
 				//Older versions would actually pass along the text of the last selected item from the Payment Type list box but that is misleading.
 				paymentTypeParam="";
-				if(!IncomeTransferLimit_IsValid()) {//M2-PAYW
+				if(!Reads_IsCheckedByApi() && !IncomeTransferLimit_IsValid()) {//M2-PAYW
 					return false;
 				}
 				Dictionary<long,List<PaySplit>> dictProcNegSplits=_listPaySplits.FindAll(x => x.ProcNum > 0)
@@ -3184,10 +3231,10 @@ namespace OpenPmsDental {
 				accountingNewAcct=0;
 			}
 			try {
-				if(!checkPayTypeNone.Checked) {//an income transfer makes and changes no accounting transaction (below)
+				if(!checkPayTypeNone.Checked && !Reads_IsCheckedByApi()) {//an income transfer makes and changes no accounting transaction (below)
 					Payments.ValidateAccountingLock(accountingOldAmt,PIn.Double(textAmount.Text),_payment.PayNum,accountingNewAcct,PIn.Date(textDate.Text));
 				}
-				isAccountingSynchRequired=Payments.ValidateLinkedEntries(accountingOldAmt,PIn.Double(textAmount.Text),IsNew,
+				isAccountingSynchRequired=!Reads_IsCheckedByApi() && Payments.ValidateLinkedEntries(accountingOldAmt,PIn.Double(textAmount.Text),IsNew,
 					_payment.PayNum,accountingNewAcct);
 			}
 			catch(ApplicationException ex) {
@@ -3223,6 +3270,9 @@ namespace OpenPmsDental {
 				_payment.PayType=_listDefsPaymentType[listPayType.SelectedIndex].DefNum;
 			}
 			if(_listPaySplits.Count==0) {//Existing payment with no splits.
+				if(!Reads_HasCharges()) {
+					return false;//told already
+				}
 				if(!_isCCDeclined && _rigorousAccounting!=RigorousAccounting.DontEnforce) {
 					_listPaySplits=GetSuggestedAutoSplits();//PayAmt needs to be set first
 				}
@@ -4931,6 +4981,7 @@ namespace OpenPmsDental {
 		}
 
 		private void butDeletePayment_Click(object sender,System.EventArgs e) {
+			using IDisposable held=_apiDialog?.Holds();
 			if(textDeposit.Visible) {//this will get checked again by the middle layer
 				MsgBox.Show(this,"This payment is attached to a deposit.  Not allowed to delete.");
 				return;
@@ -4942,7 +4993,7 @@ namespace OpenPmsDental {
 			if(!MsgBox.Show(MsgBoxButtons.OKCancel,AddReturnSentence(Lan.g(this,"This will delete the entire payment and all splits."),listReturns))) {
 				return;
 			}
-			Payment paymentStored=Payments.GetPayment(_payment.PayNum);
+			Payment paymentStored=Reads_IsCheckedByApi() ? null : Payments.GetPayment(_payment.PayNum);
 			if(paymentStored!=null && paymentStored.DepositNum!=0 && !CompareDouble.IsZero(paymentStored.PayAmt)) {
 				//Put on a deposit since this window opened. Payments.Delete refuses it too, but only after its accounting transaction is gone.
 				MessageBox.Show(Lan.g("Payments","Not allowed to delete a payment attached to a deposit."));
@@ -4950,7 +5001,7 @@ namespace OpenPmsDental {
 			}
 			//If payment is attached to a transaction which is more than 48 hours old, then not allowed to delete.
 			//This is hard coded.  User would have to delete or detach from within transaction rather than here.
-			Transaction transaction=Transactions.GetAttachedToPayment(_payment.PayNum);
+			Transaction transaction=Reads_IsCheckedByApi() ? null : Transactions.GetAttachedToPayment(_payment.PayNum);
 			if(transaction != null) {
 				try {
 					Transactions.ValidateAccountingLock(transaction.TransactionNum);
@@ -5018,6 +5069,11 @@ namespace OpenPmsDental {
 			if(DialogResult==DialogResult.OK) {
 				return;
 			}
+			if(Reads_IsNotFilled()) {
+				DialogResult=DialogResult.Cancel;
+				return;
+			}
+			using IDisposable held=_apiDialog?.Holds();
 			if(_isVoidRecorded || IsKeptForCareCredit()) {
 				DialogResult=DialogResult.OK;
 				return;

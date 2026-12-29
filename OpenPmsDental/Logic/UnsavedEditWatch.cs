@@ -27,6 +27,11 @@ namespace OpenPmsDental {
 			IsChanged=true;
 		}
 
+		///<summary>For a window that filled itself again: nothing of it was the user's.</summary>
+		public void MarkUnchanged() {
+			IsChanged=false;
+		}
+
 		private void AttachTree(Control control,string[] arrayNamesIgnored) {
 			foreach(Control controlChild in control.Controls) {
 				AttachOne(controlChild,arrayNamesIgnored);

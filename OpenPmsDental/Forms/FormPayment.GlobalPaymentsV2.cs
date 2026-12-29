@@ -51,6 +51,7 @@ namespace OpenPmsDental {
 		}
 
 		private void butGlobalPaymentsV2_Click(object sender,EventArgs e) {
+			using IDisposable held=_apiDialog?.Holds();
 			RunCardTransaction(0,() => {
 				RunGlobalPaymentsV2();
 				return null;
@@ -58,6 +59,7 @@ namespace OpenPmsDental {
 		}
 
 		private void RunGlobalPaymentsV2() {
+			Reads_TakeCards();
 			if(!GlobalPaymentsV2.IsConfigured(_payment.ClinicNum)) {
 				MsgBox.Show(this,"Global Payments V2 is not set up for this clinic. Enter the App ID and App Key in Setup > Program Links > Global Payments V2.");
 				return;

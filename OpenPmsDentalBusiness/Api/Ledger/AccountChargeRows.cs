@@ -69,6 +69,11 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			return Ask(patNum,("Transfer","true"),("Planned","true"),("Offsetting","false"),("Unattached","true"));
 		}
 
+		///<summary>What Edit Payment shows when its own answer has it for the other box: another group, or as a transfer sees the account.</summary>
+		public static ApiListQuestion AskForPayment(long patNum,bool isSuperFamily,bool isTransfer,long payNum) {
+			return Ask(patNum,("Scope",isSuperFamily ? "SuperFamily" : "Family"),("Transfer",isTransfer ? "true" : ""),("ExceptPayNum",payNum>0 ? ProcedureCalls.ToText(payNum) : ""),("Invoices","true"));
+		}
+
 		private static ApiListQuestion Ask(long patNum,params (string,string?)[] arrayParameters) {
 			return new ApiListQuestion(ApiOperations.GetAccountCharges,arrayParameters,path:("PatNum",patNum),patNums:new[] { patNum });
 		}
@@ -101,13 +106,63 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 				}
 				return listAccountChargeRows;
 			}
-			List<PaySplit> listPaySplitsCredits=Answer.Credits.Where(x => x.Type=="PaySplit").Select(x => new PaySplit { SplitNum=x.SplitNum??0,PayNum=x.PayNum??0,DatePay=ToDate(x.Date),SplitAmt=(double)x.LeftAttached,
+			PaymentEdit.LinkSplitsOfScreen(listAccountChargeRows.ConvertAll(x => x.Entry),listPaySplitsScreen.Select(x => x.Copy()).ToList(),GetSplitsLeft(),GetInsuranceLeft(),Answer.PatNum,isExplicitOnly:!isAll);
+			return listAccountChargeRows;
+		}
+
+		///<summary>The stored splits in the order in which they pay, with what each still has after the charge that it is attached to. None in an answer for a transfer, where they are entries.</summary>
+		internal List<PaySplit> GetSplitsLeft() {
+			return Answer.Credits.Where(x => x.Type=="PaySplit").Select(x => new PaySplit { SplitNum=x.SplitNum??0,PayNum=x.PayNum??0,DatePay=ToDate(x.Date),SplitAmt=(double)x.LeftAttached,
 				PatNum=x.PatNum,ProvNum=x.ProvNum??0,ClinicNum=x.ClinicNum??0,ProcNum=x.ProcNum??0,AdjNum=x.AdjNum??0,PayPlanNum=x.PayPlanNum??0,PayPlanChargeNum=x.PayPlanChargeNum??0,UnearnedType=x.UnearnedType??0,
 				PayPlanDebitType=ReadDebitType(x.PayPlanDebitType) }).ToList();
-			List<PayAsTotal> listPayAsTotals=Answer.Credits.Where(x => x.Type=="ClaimPayAsTotal").Select(x => new PayAsTotal { ClaimNum=x.ClaimNum??0,PatNum=x.PatNum,ProvNum=x.ProvNum??0,
+		}
+
+		///<summary>What insurance paid by total, the same way.</summary>
+		internal List<PayAsTotal> GetInsuranceLeft() {
+			return Answer.Credits.Where(x => x.Type=="ClaimPayAsTotal").Select(x => new PayAsTotal { ClaimNum=x.ClaimNum??0,PatNum=x.PatNum,ProvNum=x.ProvNum??0,
 				ClinicNum=x.ClinicNum??0,SummedInsPayAmt=(double)x.LeftAttached,DateEntry=ToDate(x.Date) }).ToList();
-			PaymentEdit.LinkSplitsOfScreen(listAccountChargeRows.ConvertAll(x => x.Entry),listPaySplitsScreen.Select(x => x.Copy()).ToList(),listPaySplitsCredits,listPayAsTotals,Answer.PatNum,isExplicitOnly:!isAll);
-			return listAccountChargeRows;
+		}
+
+		///<summary>For the window of a payment: entries of its own, after what is attached to them. What only a stored split of that payment is on is left out: a planned procedure where planned ones can't be
+		///paid ahead, and a charge of somebody outside the group that is no plan's.</summary>
+		internal List<AccountEntry> GetEntriesOfPayment(IReadOnlyCollection<long> listPatNums) {
+			bool isPlannedShown=!Answer.IsTransfer && PrefC.GetYN(PrefName.PrePayAllowedForTpProcs);
+			return GetRows(isAll:false).Where(x => x.Charge.Type.In("PayPlanCharge","PaySplit")
+				|| (listPatNums.Contains(x.Charge.PatNum) && (isPlannedShown || !(x.Entry.Tag is Procedure procedure) || procedure.ProcStatus!=ProcStat.TP))).Select(x => x.Entry).ToList();
+		}
+
+		///<summary>The invoices of the group, as PaymentInvoiceFilter.GetInvoicesForPats. They come in the order in which the window lists them.</summary>
+		public List<InvoiceInfo> GetInvoices() {
+			return (Answer.Invoices??new List<AccountChargesInvoicesItem>()).ConvertAll(x => new InvoiceInfo { StatementNum=x.StatementNum,PatNum=x.PatNum,DateSent=ToDate(x.DateSent),InvoiceTotal=(double)x.Total,
+				ListProcNums=x.ProcNums,ListAdjNums=x.AdjNums,ListPayPlanChargeNums=x.PayPlanChargeNums });
+		}
+
+		///<summary>The procedure or adjustment of the answer; null when it is not there.</summary>
+		public AccountChargeRow? Find(PayPlanLinkType payPlanLinkType,long fKey) {
+			return ListRows.Find(x => x.Charge.Type==(payPlanLinkType==PayPlanLinkType.Procedure ? "Procedure" : "Adjustment") && x.Entry.PriKey==fKey);
+		}
+
+		///<summary>What insurance paid or is to pay on a procedure of the answer, as one row for each kind.</summary>
+		public static List<ClaimProc> MakeClaimProcs(AccountCharge accountCharge) {
+			AccountChargeProcedure accountChargeProcedure=accountCharge.Procedure!;
+			long procNum=accountCharge.ProcNum??0;
+			return new List<ClaimProc> { new ClaimProc { ProcNum=procNum,Status=ClaimProcStatus.Received,InsPayAmt=(double)accountChargeProcedure.InsPaid,WriteOff=(double)accountChargeProcedure.WriteOff },
+				new ClaimProc { ProcNum=procNum,Status=ClaimProcStatus.NotReceived,InsPayEst=(double)accountChargeProcedure.InsEst,InsEstTotal=(double)accountChargeProcedure.InsEst,InsEstTotalOverride=-1,
+					WriteOffEst=(double)accountChargeProcedure.WriteOffEst,WriteOffEstOverride=-1 } };
+		}
+
+		///<summary>What stored splits, but those of the payment that was asked with, have on an adjustment; also one that names another provider or clinic, and so is not attached to it.</summary>
+		public double GetPaidOnAdjustment(long adjNum) {
+			decimal paid=ListRows.Where(x => x.Charge.Type=="Adjustment" && x.Entry.PriKey==adjNum).SelectMany(x => x.Charge.Splits).Sum(x => x.Amount)
+				+Answer.Credits.Where(x => x.Type=="PaySplit" && x.AdjNum==adjNum).Sum(x => x.LeftAttached)
+				-Answer.Charges.Where(x => x.Type=="PaySplit" && x.AdjNum==adjNum).Sum(x => x.LeftAttached);
+			return (double)paid;
+		}
+
+		///<summary>The plans that a procedure or an adjustment of the answer is on.</summary>
+		public HashSet<long> GetPayPlanNums(long procNum,long adjNum) {
+			return Answer.Charges.Where(x => (procNum>0 && x.ProcNum==procNum) || (procNum==0 && adjNum>0 && x.AdjNum==adjNum))
+				.SelectMany(x => x.Type=="PayPlanCharge" ? new[] { x.PayPlanNum??0 } : x.OnPlans.Select(y => y.PayPlanNum)).Where(x => x>0).ToHashSet();
 		}
 
 		///<summary>For Select Procedure: the procedures of the patient, with what the window's breakdown shows, and the adjustments above 0 that are on no procedure.</summary>
@@ -126,8 +181,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 				ProcExtended procExtended=new ProcExtended { Proc=procedure,SplitsCur=listPaySplitsOnIt,
 					Adjustments=ListRows.Select(x => x.Entry.Tag).OfType<Adjustment>().Where(x => x.ProcNum==procedure.ProcNum).ToList(),
 					PaySplits=listPaySplitsOnIt.Append(new PaySplit { SplitAmt=(double)accountChargeProcedure.PatientPaid }).ToList(),
-					ClaimProcs=new List<ClaimProc> { new ClaimProc { Status=ClaimProcStatus.Received,InsPayAmt=(double)accountChargeProcedure.InsPaid,WriteOff=(double)accountChargeProcedure.WriteOff },
-						new ClaimProc { Status=ClaimProcStatus.NotReceived,InsEstTotal=(double)accountChargeProcedure.InsEst,InsEstTotalOverride=-1,WriteOffEst=(double)accountChargeProcedure.WriteOffEst,WriteOffEstOverride=-1 } },
+					ClaimProcs=MakeClaimProcs(accountChargeRow.Charge),
 					PayPlanCredits=accountChargeRow.Charge.OnPlans.Select(x => new PayPlanCharge { Principal=(double)x.Principal }).ToList() };
 				listAccountEntries.Add(new AccountEntry(procExtended) { AmountOriginal=accountChargeRow.Entry.AmountOriginal,AmountAvailable=accountChargeRow.Entry.AmountAvailable,AmountEnd=accountChargeRow.Entry.AmountEnd });
 			}

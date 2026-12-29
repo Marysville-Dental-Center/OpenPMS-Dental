@@ -7,6 +7,7 @@ using System.Collections.Generic;
 using System.Data;
 using System.Linq;
 using CodeBase;
+using OpenPmsDentalBusiness.Api.Rows;
 using OpenPmsDentalBusiness.VendorDirect;
 
 namespace OpenPmsDentalBusiness.Api.Ledger {
@@ -28,7 +29,8 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 
 		///<param name="cardListRead">With the names that the API gave with the rows (READS-PAYMENTS); null to read them all from the database. What the API did not give, of an answer that only this computer
 		///has for example, comes from the database still.</param>
-		public static CardListNames Read(IReadOnlyCollection<CardRow> listRows,CardListRead? cardListRead=null) {
+		///<param name="isReadThroughApi">What is looked up comes from the OpenPMS API and not from the database; then it throws ApiException.</param>
+		public static CardListNames Read(IReadOnlyCollection<CardRow> listRows,CardListRead? cardListRead=null,bool isReadThroughApi=false) {
 			CardListNames cardListNames=new CardListNames { FuncGetUser=x => Userods.GetName(x),FuncGetClinic=x => x==0 ? Lans.g(CardListText.LAN,"Unassigned") : Clinics.GetAbbr(x),
 				ComputerName=CodeBase.ODEnvironment.MachineName,FuncGetDef=(x,y) => Defs.GetName(x,y),FuncGetEntered=x => EnteredSinceQuestion.DescribeStored(x) };
 			foreach(PatientNames patientNames in cardListRead?.ListPatients??new List<PatientNames>()) {
@@ -44,15 +46,15 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			List<CardRow> listRowsLeft=cardListRead==null ? listRows.ToList() : listRows.Where(x => x.Kind!=CardRowKind.Transaction && x.Kind!=CardRowKind.Recurring).ToList();
 			List<long> listPatNums=listRowsLeft.SelectMany(x => (x.Transaction?.UnallocatedSplits??new List<UnallocatedSplit>()).Select(y => y.PatNum)
 				.Concat(x.Save?.PatNums??new List<long>()).Append(x.PatNum)).Where(x => x>0 && !cardListNames.DictPatients.ContainsKey(x)).Distinct().ToList();
-			foreach(Patient patient in listPatNums.Count==0 ? new List<Patient>() : Patients.GetLimForPats(listPatNums)) {
+			foreach(Patient patient in listPatNums.Count==0 ? new List<Patient>() : isReadThroughApi ? ApiRows.GetMany<Patient>(listPatNums) : Patients.GetLimForPats(listPatNums)) {
 				cardListNames.DictPatients[patient.PatNum]=patient.GetNameLF();
 			}
 			List<long> listPayNums=listRowsLeft.SelectMany(x => new[] { x.PayNum,x.Transaction?.PossiblePayNum??0 }).Where(x => x>0 && !cardListNames.DictPayments.ContainsKey(x)).Distinct().ToList();
-			foreach(Payment payment in listPayNums.Count==0 ? new List<Payment>() : Payments.GetPayments(listPayNums)) {
+			foreach(Payment payment in listPayNums.Count==0 ? new List<Payment>() : isReadThroughApi ? ApiRows.GetMany<Payment>(listPayNums) : Payments.GetPayments(listPayNums)) {
 				cardListNames.DictPayments[payment.PayNum]=(payment.PayDate,payment.PayAmt);
 			}
 			List<long> listAdjNums=listRowsLeft.SelectMany(x => x.Transaction?.KeptAdjNums??new List<long>()).Distinct().ToList();
-			foreach(Adjustment adjustment in listAdjNums.Count==0 ? new List<Adjustment>() : Adjustments.GetMany(listAdjNums)) {
+			foreach(Adjustment adjustment in listAdjNums.Count==0 ? new List<Adjustment>() : isReadThroughApi ? ApiRows.GetMany<Adjustment>(listAdjNums) : Adjustments.GetMany(listAdjNums)) {
 				cardListNames.DictAdjustments[adjustment.AdjNum]=GetAdjustment(adjustment.AdjDate,adjustment.AdjType,adjustment.AdjAmt);
 			}
 			return cardListNames;

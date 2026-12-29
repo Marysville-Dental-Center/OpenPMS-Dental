@@ -212,9 +212,9 @@ namespace OpenPmsDental {
 			ShowRead(cardListRead,CardListNames.Read(cardListRead.ListRows,LedgerL.IsReadThroughApi && problem=="" ? cardListRead : null),problem,key,CardResultsKept.GetKept().Exists(x => !x.IsRefused));
 		}
 
-		///<summary>The names for one transaction that is asked about elsewhere: CardApprovalL, before another card is run.</summary>
+		///<summary>The names for one transaction that is asked about elsewhere: CardApprovalL, before another card is run. Throws ApiException when they are read through the API.</summary>
 		internal static CardListNames ReadNames(CardTransaction cardTransaction) {
-			return CardListNames.Read(new List<CardRow> { new CardRow(cardTransaction) });
+			return CardListNames.Read(new List<CardRow> { new CardRow(cardTransaction) },isReadThroughApi:LedgerL.IsReadThroughApi);
 		}
 
 		///<summary>Shows what was read. isAnswerKept: this computer keeps an answer that the server doesn't have and hasn't refused.</summary>

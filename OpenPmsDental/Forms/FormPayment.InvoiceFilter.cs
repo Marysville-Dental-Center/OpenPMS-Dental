@@ -23,7 +23,7 @@ namespace OpenPmsDental {
 			List<long> listPatNums=GetFamilyOrSuperFamily().GetPatNums();
 			string patNumsKey=string.Join(",",listPatNums.OrderBy(x => x));
 			if(_listInvoiceInfosFilter==null || patNumsKey!=_invoiceFilterPatNumsKey) {
-				_listInvoiceInfosFilter=PaymentInvoiceFilter.GetInvoicesForPats(listPatNums);
+				_listInvoiceInfosFilter=!_loadData.IsServed ? PaymentInvoiceFilter.GetInvoicesForPats(listPatNums) : _loadData.ChargeRows?.GetInvoices()??new List<InvoiceInfo>();
 				_invoiceFilterPatNumsKey=patNumsKey;
 			}
 			List<InvoiceInfo> listInvoiceInfosShow=PaymentInvoiceFilter.GetInvoicesToShow(_listInvoiceInfosFilter,_listAccountEntriesCharges,

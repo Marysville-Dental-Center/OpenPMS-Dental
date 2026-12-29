@@ -43,6 +43,7 @@ namespace OpenPmsDental {
 
 		///<summary>What staff said in the split's own window, for the save.</summary>
 		private void RememberAnswers(PaySplit paySplit,FormPaySplitEdit formPaySplitEdit) {
+			Reads_RememberProcedure(formPaySplitEdit);
 			if(formPaySplitEdit.IsEditAnyway) {
 				_hashSetEditAnyway.Add(new PaySplitHelper(paySplit));
 			}
@@ -74,7 +75,8 @@ namespace OpenPmsDental {
 				AccountNumDeposit=accountNum,
 				IsFromCollections=IsFromCollections,
 				IsOverpaymentOnPrincipal=_isOverpaymentOnPrincipal,
-				CardTransactionNum=_cardTransactionNumToSave
+				CardTransactionNum=_cardTransactionNumToSave,
+				ETagShown=Reads_GetETagShown()
 			};
 			if(checkRecurring.Checked) {
 				paymentToSave.CreditCardNum=_creditCardRecurring?.CreditCardNum??0;
@@ -133,7 +135,7 @@ namespace OpenPmsDental {
 		}
 
 		private bool DeleteRouted() {
-			return _paymentStored!=null && LedgerL.TrySave(this,() => PaymentSaves.Delete(_payment,_paymentStored,_listPaySplitsStored,LedgerL.Ask));
+			return _paymentStored!=null && LedgerL.TrySave(this,() => PaymentSaves.Delete(_payment,_paymentStored,_listPaySplitsStored,LedgerL.Ask,Reads_GetETagShown()));
 		}
 
 		#region Refund

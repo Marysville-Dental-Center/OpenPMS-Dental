@@ -163,7 +163,7 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>True when attaching this procedure or adjustment to a split can keep the split's payment plan: the plan has it as production, and
 		///the split does not carry treatment planned unearned. 24.3 always detached the plan.</summary>
-		public static bool CanKeepPayPlanForProduction(long payPlanNum,long unearnedType,Procedure procedure,long adjNum) {
+		public static bool CanKeepPayPlanForProduction(long payPlanNum,long unearnedType,Procedure procedure,long adjNum,Func<List<PayPlan>> funcGetPayPlansForProduction=null) {
 			Meth.NoCheckMiddleTierRole();
 			if(payPlanNum==0) {
 				return false;
@@ -174,7 +174,7 @@ namespace OpenPmsDentalBusiness {
 			if(unearnedType!=0 && procedure!=null && procedure.ProcStatus==ProcStat.TP) {
 				return false;//treatment planned unearned
 			}
-			return GetPayPlansForProduction(procedure?.ProcNum??0,adjNum).Any(x => x.PayPlanNum==payPlanNum);
+			return (funcGetPayPlansForProduction==null ? GetPayPlansForProduction(procedure?.ProcNum??0,adjNum) : funcGetPayPlansForProduction()).Any(x => x.PayPlanNum==payPlanNum);
 		}
 
 		///<summary>True when the split's current plan is no longer valid for a split of this unearned type: a prepayment must be on a patient (dynamic)
