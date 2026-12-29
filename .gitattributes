@@ -27,3 +27,6 @@ third-party/fluentui-system-icons/** -text
 # The custom dental icons are compared byte for byte with the drawing that makes them (tools/New-DentalIcons.ps1 -Check) and keep the SHA-256
 # that CodeBase/UI/Icons/IconData.g.cs names (no line end in the SVGs): no line-ending conversion (docs/port-notes/UI-8.md). Diffs and merges stay text.
 icons/custom/** -text
+# The claim files and what they are made of are compared byte for byte, line ends and separators included: no line-ending conversion
+# (docs/port-notes/CLAIM-GOLDEN.md). Diffs and merges stay text.
+tests/M2CLAIMFORMTests/ClaimFiles/** -text

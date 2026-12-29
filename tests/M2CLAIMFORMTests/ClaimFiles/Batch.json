@@ -1,0 +1,51 @@
+{
+  "Rows": "Rows.json",
+  "Claims": [
+    "A",
+    "B",
+    "T"
+  ],
+  "BatchNum": 7,
+  "MedType": "Dental",
+  "Receiver": {
+    "ISA02": "",
+    "ISA05": "ZZ",
+    "ISA07": "ZZ",
+    "ISA08": "RECEIVER1",
+    "ISA15": "T",
+    "GS03": "RECEIVER1",
+    "ISA16": "",
+    "SeparatorData": "",
+    "SeparatorSegment": "",
+    "SenderTIN": "991234567",
+    "SenderName": "Sample Billing",
+    "SenderTelephone": "5035550199",
+    "Description": "Sample Receiver"
+  },
+  "Changed": [
+    {
+      "Table": "claim",
+      "Key": 50001,
+      "Column": "PlaceService",
+      "Value": "3"
+    },
+    {
+      "Table": "claim",
+      "Key": 50001,
+      "Column": "ProvBill",
+      "Value": "50004"
+    },
+    {
+      "Table": "procedurelog",
+      "Key": 50001,
+      "Column": "SiteNum",
+      "Value": "50001"
+    },
+    {
+      "Table": "procedurelog",
+      "Key": 50003,
+      "Column": "SiteNum",
+      "Value": "50002"
+    }
+  ]
+}

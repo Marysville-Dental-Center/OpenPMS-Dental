@@ -155,8 +155,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				return "";
 			}
 			string retVal=fullLName.Substring(fullLName.IndexOf(",")+1);// van der
-			retVal.TrimStart(' ');
-			return retVal;
+			return retVal.TrimStart(' ');
 		}
 
 		public static string DutchInitials(Patient pat) {

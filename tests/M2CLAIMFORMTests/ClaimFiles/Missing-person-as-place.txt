@@ -1,0 +1,2 @@
+MissingData: Billing/Facility Prov cannot be a person when claim Place of Service is not Office
+Warnings: Attachment ID missing

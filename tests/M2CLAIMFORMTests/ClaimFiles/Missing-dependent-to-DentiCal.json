@@ -1,0 +1,31 @@
+{
+  "Rows": "Rows.json",
+  "Claims": [
+    "B"
+  ],
+  "BatchNum": 7,
+  "MedType": "Dental",
+  "Receiver": {
+    "ISA02": "",
+    "ISA05": "ZZ",
+    "ISA07": "ZZ",
+    "ISA08": "DENTICAL",
+    "ISA15": "T",
+    "GS03": "DENTICAL",
+    "ISA16": "22",
+    "SeparatorData": "1D",
+    "SeparatorSegment": "1C",
+    "SenderTIN": "991234567",
+    "SenderName": "Sample Billing",
+    "SenderTelephone": "5035550199",
+    "Description": "Sample Receiver"
+  },
+  "Changed": [
+    {
+      "Table": "insplan",
+      "Key": 50002,
+      "Column": "FilingCode",
+      "Value": "50002"
+    }
+  ]
+}

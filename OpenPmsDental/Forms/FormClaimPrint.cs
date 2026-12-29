@@ -434,7 +434,7 @@ namespace OpenPmsDental{
 				ClaimFormCur=ClaimForms.GetClaimForm(_claim.ClaimForm>0 ? _claim.ClaimForm : _insPlan.ClaimFormNum);
 			}
 			if(ClaimFormCur!=null && ClaimFormCur.Items!=null
-				&& ClaimFormCur.Items.Any(x => x.FieldName.In("HospitalizationDateFrom","HospitalizationDateTo"))
+				&& ClaimFormCur.Items.Any(x => x!=null && x.FieldName.In("HospitalizationDateFrom","HospitalizationDateTo"))//Renaissance's list has none at its first place
 				&& _claim.MedType==EnumClaimMedType.Medical)
 			{
 				EhrPatients.GetHospitalizationDates(_claim,patient,EhrPatients.GetOne(patient.PatNum),out dateHospitalizationFrom,out dateHospitalizationTo);

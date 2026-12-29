@@ -390,6 +390,12 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - **A/R Manager:** when several of the accounts sent to collection have outstanding claims, and you choose to restrict them from scheduling, all of them are restricted. Before, it was only the first.
 - **Billing List by billing type:** statements of patients with the same name stand in the order in which they were made, not by what is due on payment plans.
 - **Edit Statement for several statements at once:** without an end date the box stays empty, as for one statement. It showed 1/1/2200.
+- **Claims that the program sends through its own connections** ([port note](../port-notes/CLAIM-GOLDEN.md)):
+  - **Renaissance:** claims can be sent again. The program stopped with an error for every one.
+  - In a batch, a claim treated in the practice no longer gets the hospital or other site of the claim before it.
+  - What the other insurance paid is stated for the code that was sent. In medical and institutional claims it is marked as a medical code, and institutional ones have the revenue code there too.
+  - Medical claims with an outside laboratory name it as the purchased service's provider, not as a second treating provider.
+  - A clinic's pay-to address longer than 55 characters is cut, as the format asks. In the Dutch file, the prefix of a last name has no space before it.
 - **Automatic ortho claims:** the list takes the provider and the clinic of the first completed banding, as it does the date. With a second banding by another provider or in another clinic, the claim could be made for the wrong one. Rows of the Ortho Chart with the same date and time keep their order.
 - **Reports are as long on every computer:** on a screen scaled to 125% or 150% the rows were too high, and a report had more pages, on the screen and on paper. The last line of a cell with several lines is no longer cut.
 - **Popups:** a popup that is on pops up. Its window showed it as on, but it never did.

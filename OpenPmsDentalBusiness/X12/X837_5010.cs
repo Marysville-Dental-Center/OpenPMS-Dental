@@ -223,6 +223,7 @@ namespace OpenPmsDentalBusiness
 				//Get all procedures corresponding to the claimprocs which also have a site.
 				List<Procedure> listSiteProcs=procList.FindAll(x => claimProcs.Exists(y => y.ProcNum==x.ProcNum) && x.SiteNum!=0);
 				//A null site is acceptable, because billing info will be used instead.
+				site=null;//else a claim without one would get that of the claim before it (docs/port-notes/CLAIM-GOLDEN.md)
 				if(listSiteProcs.Count > 0) {
 					site=Sites.GetFirstOrDefault(x => x.SiteNum==listSiteProcs[0].SiteNum);
 				}
@@ -370,7 +371,7 @@ namespace OpenPmsDentalBusiness
 					}
 					EndSegment(sw);//NM103 through NM112 are not used.
 					//2010AB N3: (medical,institutional,dental) Pay-To Address.
-					sw.Write("N3"+s+Sout(clinic.PayToAddress),55);//N301 1/55 Address Information:
+					sw.Write("N3"+s+Sout(clinic.PayToAddress,55));//N301 1/55 Address Information:
 					if(clinic.PayToAddress2!="") {
 						sw.Write(s+Sout(clinic.PayToAddress2,55));//N302 1/55 Address Information:
 					}
@@ -1987,8 +1988,8 @@ namespace OpenPmsDentalBusiness
 							EndSegment(sw);//REF03 1/80 Description: Not used. REF04 Reference Identifier: Situational. Not used when REF01 is 0B or 1G.
 						}
 						if(claim.IsOutsideLab) {
-							//2420B NM1: Purchased Service Provider Name. Situational.  Required if outside lab.
-							WriteNM1Provider("82",sw,provOrderProc??provTreatProc);
+							//2420B NM1: QB Purchased Service Provider Name. Situational.  Required if outside lab. 82 is the line's rendering provider, 2420A.
+							WriteNM1Provider("QB",sw,provOrderProc??provTreatProc);
 							//2420B REF: Purchased Service Provider Secondary Identificaiton. Situational.
 							if(!string.IsNullOrEmpty(provClinicProc?.StateLicense)) {
 								sw.Write("REF"+s
@@ -2118,15 +2119,16 @@ namespace OpenPmsDentalBusiness
 							sw.Write("SVD"+s
 								+Sout(GetCarrierElectID(otherCarrier,clearinghouseClin),80,2)+s//SVD01 2/80 Identification Code.  Other payer primary identifier.
 								+AmountToStrNoLeading(claimProcOther.InsPayAmt)+s//SVD02 1/18 Monetary Amount: Service line paid amount.
-								+"AD"+isa16//SVD03-1 2/2 Product/Service ID Qualifier.  Required.
-								+procCode.ProcCode+s//SVD03-2 1/48 Product/Service ID.  Procedure Code.  Required.
+								//SVD03-1 and SVD03-2 say what the other insurance paid for: this line, so they are as in its SV1, SV2 or SV3 (docs/port-notes/CLAIM-GOLDEN.md).
+								+(medType==EnumClaimMedType.Dental ? "AD" : "HC")+isa16//SVD03-1 2/2 Product/Service ID Qualifier.  Required.
+								+(medType==EnumClaimMedType.Dental ? Sout(claimProcs[j].CodeSent,5) : Sout(claimProcs[j].CodeSent))+s//SVD03-2 1/48 Product/Service ID.  Procedure Code.  Required.
 								//SVD03-3 2/2 Procedure Modifier.  Situational.  We do not use.
 								//SVD03-4 2/2 Procedure Modifier.  Situational.  We do not use.
 								//SVD03-5 2/2 Procedure Modifier.  Situational.  We do not use.
 								//SVD03-6 2/2 Procedure Modifier.  Situational.  We do not use.
 								//SVD03-7 2/2 Description. Procedure code description.  Situational.  We do not use.
 								//SVD03-8 1/48 Product/Service ID.  Not used.
-								+s//SVD04 1/48 Product/Service ID.  Not used.
+								+(medType==EnumClaimMedType.Institutional ? Sout(proc.RevCode,48) : "")+s//SVD04 1/48 Product/Service ID.  Institutional: the revenue code, as SV201. Otherwise not used.
 								+Sout(proc.UnitQty.ToString(),15)//SVD05 1/15 Quantity.  Required.
 								//SVD06 1/6 Assigned Number.  Situational.  Bundled or unbundled line number.  We do not use.
 							);
