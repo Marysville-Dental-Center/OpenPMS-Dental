@@ -2213,9 +2213,15 @@ namespace OpenPmsDental{
 				if(!string.IsNullOrEmpty(strLabCaseDescript)) {
 					strLabCaseDescript+=Environment.NewLine;
 				}
-				Laboratory laboratory=Laboratories.GetOne(_listLabCases[i].LaboratoryNum);
-				if(laboratory!=null) {  //Laboratory won't be set if the program closed in the middle of creating a new lab entry.
-					strLabCaseDescript+=laboratory.Description;
+				string laboratoryName;
+				if(_appointmentEditData==null) {
+					laboratoryName=Laboratories.GetOne(_listLabCases[i].LaboratoryNum)?.Description;
+				}
+				else {
+					laboratoryName=_appointmentEditData.GetLaboratoryName(_listLabCases[i].LaboratoryNum);
+				}
+				if(laboratoryName!=null) {  //Laboratory won't be set if the program closed in the middle of creating a new lab entry.
+					strLabCaseDescript+=laboratoryName;
 				}
 				else {
 					strLabCaseDescript+=Lan.g(this,"ERROR retrieving laboratory.");

@@ -190,7 +190,7 @@ namespace OpenPmsApi.Tests {
 				jsonObjectAppointment["ETag"]="\"a"+appointment.AptNum+"\"";
 				jsonObject["Appointment"]=jsonObjectAppointment;
 				jsonObject["LabCases"]=ScreenPractice.ToArray(new[] { ScreenPractice.ToNode(new AppointmentEditWindowLabCasesItem { LabCaseNum=_labCase.LabCaseNum,LaboratoryNum=_labCase.LaboratoryNum,
-					Laboratory=_laboratory.Description,Instructions=_labCase.Instructions,ProvNum=_labCase.ProvNum,DateTimeSent=new DateTimeOffset(_labCase.DateTimeSent) }) });
+					Laboratory=_labCase.LaboratoryNum==_laboratory.LaboratoryNum ? _laboratory.Description : "",Instructions=_labCase.Instructions,ProvNum=_labCase.ProvNum,DateTimeSent=new DateTimeOffset(_labCase.DateTimeSent) }) });
 			}
 			jsonObject["Procedures"]=ScreenPractice.ToArray(new[] { MakeProcedure(_dictProcs["Attached"],50),MakeProcedure(_dictProcs["Free"],50),MakeProcedure(_dictProcs["Elsewhere"],70) });
 			jsonObject["OtherAppointments"]=ScreenPractice.ToArray(new[] { appointment==null ? _appointment : null,_appointmentOther }.Where(x => x!=null).Select(x => ScreenPractice.ToNode(
@@ -365,6 +365,22 @@ namespace OpenPmsApi.Tests {
 		[TestMethod]
 		public void AnAppointment_IsTheSameWindow_InOneCall() {
 			AssertSame(() => new FormApptEdit(_appointment.AptNum),PathOfWindow);
+		}
+
+		///<summary>The answer names the laboratory; one that is gone has no name there, and the window says so without asking.</summary>
+		[TestMethod]
+		public void ALabCaseWhoseLaboratoryIsGone_IsTheSameWindow_InOneCall() {
+			_labCase.LaboratoryNum=_laboratory.LaboratoryNum+900;
+			Crud.LabCaseCrud.Update(_labCase);
+			try {
+				AssertSame(() => new FormApptEdit(_appointment.AptNum),PathOfWindow);
+				using Rig rig=new Rig(isApi:true);
+				InWindow(() => new FormApptEdit(_appointment.AptNum),form => StringAssert.StartsWith(WindowRig.Get<Control>(form,"textLabCase").Text,"ERROR retrieving laboratory."));
+			}
+			finally {
+				_labCase.LaboratoryNum=_laboratory.LaboratoryNum;
+				Crud.LabCaseCrud.Update(_labCase);
+			}
 		}
 
 		[TestMethod]

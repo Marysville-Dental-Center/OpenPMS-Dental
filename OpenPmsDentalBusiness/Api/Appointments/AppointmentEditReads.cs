@@ -93,6 +93,7 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 	///<summary>One answer, made into what the window works with off its thread.</summary>
 	public sealed class AppointmentEditData {
 		private readonly string _operationId;
+		private readonly Dictionary<long,string> _dictLaboratoryNames;
 		public AppointmentEditQuestion Question { get; }
 		///<summary>As it is stored, with its version (ETagShown); null for one that is not.</summary>
 		public Appointment? Appointment { get; }
@@ -156,6 +157,7 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 			LoadData.TableApppointmentFields=MakeFields(window.ApptFields);
 			LoadData.TableComms=MakeComms(window.Comms!);
 			LoadData.ListLabCases=(window.LabCases??new List<AppointmentEditWindowLabCasesItem>()).Select(MakeLabCase).ToList();
+			_dictLaboratoryNames=(window.LabCases??new List<AppointmentEditWindowLabCasesItem>()).GroupBy(x => x.LaboratoryNum??0).ToDictionary(x => x.Key,x => x.First().Laboratory);
 			LoadData.ListReqStudents=(window.Requirements??new List<AppointmentEditWindowRequirementsItem>()).Select(x => new ReqStudent { ReqStudentNum=x.ReqStudentNum,ProvNum=x.ProvNum??0,Descript=x.Descript,
 				DateCompleted=x.DateCompleted?.ToDateTime(TimeOnly.MinValue)??DateTime.MinValue,PatNum=Patient.PatNum,AptNum=appointmentEditQuestion.AptNum }).ToList();
 			LoadData.TablePatients=Appointments.MakePatTable(Patient,(double)window.Balances!.FamilyBalance,window.PatientPortion??0);
@@ -213,6 +215,12 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 				table.Rows.Add(dataRow);
 			}
 			return table;
+		}
+
+		///<summary>Of the laboratory of one of the lab cases, as the answer has it; null when it is not there any more (the answer then has an empty name, and no laboratory is saved without one).</summary>
+		public string? GetLaboratoryName(long laboratoryNum) {
+			string name=_dictLaboratoryNames.GetValueOrDefault(laboratoryNum,"");
+			return name=="" ? null : name;
 		}
 
 		private LabCase MakeLabCase(AppointmentEditWindowLabCasesItem labCase) {
