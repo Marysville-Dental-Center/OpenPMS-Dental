@@ -1896,6 +1896,35 @@ namespace UnitTests.Benefits_Test {
 			Assert.AreEqual(benefitLimitGeneral.MonetaryAmt,listClaimProcs.Find(x=>x.ProcNum==procUnlimited.ProcNum).InsPayEst);
 		}
 
+		///<summary>What was paid for the code group uses up its own limit, also where the plan's annual maximum stands on the category General: 700 a year, 500 paid, 200 left.
+		///As much is left of a family limit, for codes that the category General has and for codes that it has not (orthodontics).</summary>
+		[TestMethod]
+		[DataRow("D6010",false)]
+		[DataRow("D6010",true)]
+		[DataRow("D8080",true)]
+		public void BenefitsTest_CodeGroupBenefits_Limitation_IsUsedUp(string procCode,bool isFamily) {
+			ProcedureCodeT.AddIfNotPresent(procCode);
+			string suffix=MethodBase.GetCurrentMethod().Name;
+			long codeGroupNum=CodeGroupT.Upsert("TestCodeGroup",procCode).CodeGroupNum;
+			Patient patient=PatientT.CreatePatient(suffix);
+			InsPlan insPlan=InsPlanT.CreateInsPlan(CarrierT.CreateCarrier(suffix).CarrierNum);
+			InsSub insSub=InsSubT.CreateInsSub(patient.PatNum,insPlan.PlanNum);
+			PatPlan patPlan=PatPlanT.CreatePatPlan(1,patient.PatNum,insSub.InsSubNum);
+			BenefitT.CreateLimitation(insPlan.PlanNum,EbenefitCategory.General,1500);
+			Benefits.Insert(new Benefit { PlanNum=insPlan.PlanNum,BenefitType=InsBenefitType.Limitations,CodeGroupNum=codeGroupNum,MonetaryAmt=700,Percent=-1,TimePeriod=BenefitTimePeriod.CalendarYear,
+				CoverageLevel=isFamily ? BenefitCoverageLevel.Family : BenefitCoverageLevel.Individual });
+			List<Benefit> listBenefits=Benefits.GetForPlanOrPatPlan(insPlan.PlanNum,patPlan.PatPlanNum);
+			List<ClaimProcHist> listClaimProcHists=new List<ClaimProcHist> { new ClaimProcHist { ProcDate=DateTime.Today,Status=ClaimProcStatus.Received,PatNum=patient.PatNum,Amount=500,InsSubNum=insSub.InsSubNum,
+				PlanNum=insPlan.PlanNum,StrProcCode=procCode } };
+			double GetEstimate(List<ClaimProcHist> listHists,List<ClaimProcHist> listHistsLoop) {
+				return Benefits.GetLimitationByCode(listBenefits,insPlan.PlanNum,patPlan.PatPlanNum,DateTime.Today,procCode,listHists,listHistsLoop,insPlan,patient.PatNum,out string note,600,30,insSub.InsSubNum,-1,
+					out LimitationTypeMet limitationTypeMet);
+			}
+			Assert.AreEqual(600,GetEstimate(new List<ClaimProcHist>(),new List<ClaimProcHist>()));
+			Assert.AreEqual(200,GetEstimate(listClaimProcHists,new List<ClaimProcHist>()),"paid earlier");
+			Assert.AreEqual(200,GetEstimate(new List<ClaimProcHist>(),listClaimProcHists),"on the same claim or treatment plan");
+		}
+
 		/// <summary>Asserts that a CodeGroup max still counts against total max.</summary>
 		[TestMethod]
 		public void BenefitsTest_CodeGroupBenefits_Limitation_PriorityVsGeneral() {

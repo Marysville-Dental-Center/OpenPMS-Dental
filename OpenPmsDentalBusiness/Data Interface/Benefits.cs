@@ -1298,7 +1298,7 @@ namespace OpenPmsDentalBusiness {
 				//If the used family max is an umbrella max, 
 				//don't subtract the estimates from procedures that are outside of the general coverage category 
 				//StrProcCode can be blank for claimprocs with Status Adjustment
-				if(benefitFam.CovCatNum==0 && !IsCodeInGeneralSpan(listClaimProcHists[i].StrProcCode) && listClaimProcHists[i].StrProcCode!="") {
+				if(benefitFam.CovCatNum==0 && benefitFam.CodeNum==0 && benefitFam.CodeGroupNum==0 && !IsCodeInGeneralSpan(listClaimProcHists[i].StrProcCode) && listClaimProcHists[i].StrProcCode!="") {
 					continue;
 				}
 				//if no category, then benefits are not restricted by proc code.
@@ -1348,7 +1348,7 @@ namespace OpenPmsDentalBusiness {
 				//If the used family max is an umbrella max, 
 				//don't subtract the estimates from procedures that are outside of the general coverage category 
 				//StrProcCode can be blank for claimprocs with Status Adjustment
-				if(benefitFam.CovCatNum==0 && !IsCodeInGeneralSpan(listClaimProcHistsLoop[i].StrProcCode) && listClaimProcHistsLoop[i].StrProcCode!="") {
+				if(benefitFam.CovCatNum==0 && benefitFam.CodeNum==0 && benefitFam.CodeGroupNum==0 && !IsCodeInGeneralSpan(listClaimProcHistsLoop[i].StrProcCode) && listClaimProcHistsLoop[i].StrProcCode!="") {
 					continue;
 				}
 				//if no category, then benefits are not restricted by proc code.
@@ -1538,6 +1538,9 @@ namespace OpenPmsDentalBusiness {
 				}
 				if(listBenefitsShort[b].CovCatNum==0) {
 					continue;
+				}
+				if(benefit.CodeGroupNum!=0) {
+					continue;//A code group is more restrictive than any category, also the general one. Otherwise what was paid never counts towards the code group's own limit.
 				}
 				//specific category
 				if(benefit.CovCatNum!=0) {//If benefit is a category limitation,
