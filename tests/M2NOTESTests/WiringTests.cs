@@ -69,7 +69,7 @@ namespace M2NOTESTests {
 			StringAssert.Contains(designer,"this.butChangeUser2.Click += new System.EventHandler(this.butChangeUser2_Click);");
 			string source=FormProcGroup();
 			//Filled and saved with its own key.
-			StringAssert.Contains(source,"signatureBoxWrapper2.FillSignature(ProcedureGroup.SigIsTopaz2,GroupNoteSignatures.GetSignatureKey2(ProcedureGroup,ListProcGroupItems),");
+			StringAssert.Contains(source,"FillSignature(signatureBoxWrapper2,ProcedureGroup.SigIsTopaz2,GroupNoteSignatures.GetSignatureKeys2(ProcedureGroup,ListProcGroupItems),");
 			StringAssert.Contains(source,"string keyData2=GroupNoteSignatures.GetSignatureKey2(ProcedureGroup,ListProcGroupItems);");
 			StringAssert.Contains(source,"ProcedureGroup.SigIsTopaz2=signatureBoxWrapper2.GetSigIsTopaz();");
 			//The edit rule applies to either signature; the second box can co-sign.
@@ -104,7 +104,7 @@ namespace M2NOTESTests {
 				int idxMerge=body.IndexOf("TryResolveNoteMerge()");
 				Assert.IsTrue(idxValid>0 && idxMerge>idxValid,method);
 			}
-			StringAssert.Contains(source,"_procNoteNewestAtLoad=ProcNotes.GetNewestForProc(ProcedureGroup.ProcNum);");
+			StringAssert.Contains(source,"_procNoteNewestAtLoad=GetNoteNewest();");
 			string merge=Between(source,"private bool TryResolveNoteMerge()","private bool KeepTheirNote(");
 			StringAssert.Contains(merge,"ProcNoteMerges.IsAutoMergeOn()");
 			StringAssert.Contains(merge,"ProcNoteMerges.IsMergeNeeded(_procNoteNewestAtLoad,procNoteNow,isNoteRowWritten)");
@@ -163,7 +163,7 @@ namespace M2NOTESTests {
 			StringAssert.Contains(afterSave,"_procedure.IsLocked=false;");
 			//The signer butSave_Click alerted in this click (the user was changed over a signed note) is not alerted again by the merge.
 			string saveBody=Between(source,"private void butSave_Click(","\n\t\t}");
-			string changeUserBlock=Between(saveBody,"if(_hasUserChanged && !_procedureOld.Signature.IsNullOrEmpty()) {","AlertItems.Insert(");
+			string changeUserBlock=Between(saveBody,"if(_hasUserChanged && IsNoteSignedAtLoad()) {","AlertItems.Insert(");
 			StringAssert.Contains(changeUserBlock,"_noteMergeUserNumAlertedOnSave=_procedureOld.UserNum;");
 			string partial=ScratchDb.ReadRepoFile("OpenPmsDental","Forms","FormProcEdit.NoteMerge.cs");
 			//Nothing is alerted or logged while resolving; NoteMerge_Saved does both, and the window has no close handler that could log an unsaved merge.
@@ -231,7 +231,7 @@ namespace M2NOTESTests {
 			int idxInsert=procedures.IndexOf("ProcNotes.Insert(note);",idxSet);
 			Assert.IsTrue(idxSet>0 && idxInsert>idxSet,"The second signature is set before the row is inserted.");
 			string chart=ScratchDb.ReadRepoFile("OpenPmsDentalBusiness","Db Multi Table","ChartModules.cs");
-			StringAssert.Contains(chart,",UserNum2,CASE WHEN Signature2!='' THEN 1 ELSE 0 END AS Sig2Present ");
+			StringAssert.Contains(ScratchDb.ReadRepoFile("OpenPmsDentalBusiness","Db Multi Table","ProgNotesRaw.cs"),",UserNum2,CASE WHEN Signature2!='' THEN 1 ELSE 0 END AS Sig2Present ");
 			StringAssert.Contains(chart,"GroupNoteSignatures.FillProgNotesSigned(row,noteRowCur,userName,dictUserNames);");
 			StringAssert.Contains(chart,"GroupNoteSignatures.GetAuditSecondSignatureText(rowCur,dictUserNames);");
 			Project(@"OpenPmsDentalBusiness\OpenPmsDentalBusiness.csproj").AssertCompiles(@"Data Interface\GroupNoteSignatures.cs",
