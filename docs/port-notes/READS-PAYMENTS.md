@@ -24,6 +24,7 @@ Every piece is switched off (area `Ledger`), leaves the way through the database
 | P4 | What is owed: the charges and credits of an answer as the entries that the program's own code works on (`AccountEntry`). With it Select Procedure, Add Multiple Adjustments and the Income Transfer Manager | `getAccountCharges` |
 | P5 | Payment plans: old, of insurance, dynamic; Add Production, Tx Credits, Select Payment Plan | `getPayPlanEdit`, `getNewPayPlanEdit`, `listPayPlanFigures`, `getAccountCharges` |
 | P6 | Edit Payment, Edit Payment Split, Select Adjustment of a split | `getPaymentEdit`, `getNewPaymentEdit`, and the entries of P4 |
+| P7 | Voids and refunds of X-Web, PaySimple and Global Payments V2, where the server sends them: from Edit Payment, the payment of an insurance claim and Card Transactions | `startCardTransaction` with `CanRun`, `runCardTransaction`, `getCardTransaction` |
 
 **Why in this order.** P1 to P3 need no rule of what is owed; they settle how a dialog of money asks, waits, saves and says that something has changed. P4 is the part that P5 and P6 stand on, and is proved first on three small windows. Edit Payment is the largest and the one that the front desk has open all day, so it comes last.
 
@@ -108,6 +109,24 @@ Switched off, with [LedgerListsTests.Payment](../../tests/OpenPmsApiTests/Ledger
 - **Different from the database:** a stored split whose amount was changed on the screen counts with the new amount at once; the adjustments that are on nothing are set against the charges before the splits of the screen; a procedure that is neither planned nor completed shows its fee only.
 - **Still read from the database:** the cards' rows with their tokens and the online payment's row when it is voided or returned; whether a payment must be allocated, and what was given back of it; the check before a card is charged.
 - **Missing in the specification:** who of `Patients` is in the super family (`AccountPerson` says only who is in the family).
+
+### P7, not built: voids and refunds that the server sends
+
+The specification has it since its commit `3f60cff3` ([card transactions](https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API/blob/main/docs/reference/card-transactions.md)). It waits for the generated client. No window gets a new box and the messages of today stay.
+
+- **Who sends.** The program sends `CanRun` only where `/cardtransactions` lists the feature `CardCallsByServer`, and goes by `RunBy` of the answer alone: left out or `Workstation`, it sends as today; `Server`, it asks for no token, calls
+  `runCardTransaction` and sends nothing itself; any other word, nobody sends, and staff read that the program has to be updated. One rule, in `CardRunL`, for all windows. For a transaction of the server's the program keeps no "not sent" of
+  its own and reports no result.
+- **The number of the original** goes with every void and refund that has one: X-Web's from the row, PaySimple's from Ref Number, Global Payments V2's from the payment. With `CanRun` another number than the original's is refused (422), and staff
+  read which one the payment has. `original_unclear` (409) asks for the number where the window has a box for it (PaySimple), else says to void it at the card company. It never comes for a return on a saved card.
+- **Before it is run** the window shows what the answer of the start says: the test gateway (`IsTest`), and the account of another clinic (`AccountClinicNum`; 0 is the practice's own), which staff agree to first. On No nothing is run, and
+  nothing has to be taken back. When staff answer so late that it ended as `NotSent` without a `ResultCode`, they read that it waited too long, was not sent and can be started again.
+- **Waiting.** A background call behind the progress that the windows have; the window can be closed, and the transaction goes on. While it is `Sent`, or `Approved` and `Unfinished`, the window asks `getCardTransaction`, which only the program
+  that started it may read with the rights of the run. Four minutes after `DateTimeSent` it stops and points to Card Transactions.
+- **The end** goes by `ResultCode`, with `ResultText` for staff; a code that the program doesn't know shows the text. `NoAnswer` is the charge in doubt of today. The payment is written by the server: the window reads it again and takes
+  `NoteText` only for the note of an insurance payment. `ReceiptText` is printed from the answer of the run or of `getCardTransaction`; the list doesn't have it. PaySimple's has no name and no expiration that staff typed.
+- **PaySimple's window** checks neither the card's number nor its expiration for a void or a return, and keeps its question that the whole payment goes back, with the amount where the payment is known.
+- **Tests:** the table of `RunBy`; each state and code in each window; a window that is closed while it runs, and one that stops after four minutes; no call to a processor and no token asked for in any test of the server's way.
 
 ## Published since
 
