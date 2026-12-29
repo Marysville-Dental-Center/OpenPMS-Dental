@@ -259,10 +259,10 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 
 		#region Production and charges of a dynamic plan
 		///<summary>Takes stored production off the plan. Returns the links that stay because something is paid on them, and the plan's charges and links as they are now.</summary>
-		public static (HashSet<long> hashSetNotRemoved,PayPlanStored payPlanStored) RemoveProduction(PayPlan payPlan,List<long> listPayPlanLinkNums) {
+		public static (HashSet<long> hashSetNotRemoved,PayPlanStored payPlanStored) RemoveProduction(PayPlan payPlan,List<long> listPayPlanLinkNums,string eTagShown="") {
 			ApiOperation apiOperation=ApiOperations.RemovePayPlanProduction;
 			JsonObject jsonObject=LedgerCalls.Save<JsonObject>(payPlan,apiOperation,new JsonObject { ["PayPlanLinkNums"]=ToArray(listPayPlanLinkNums) },null,
-				LedgerCalls.Path("PayPlanNum",payPlan.PayPlanNum),() => Read(payPlan.PayPlanNum).eTag,what:What).Value!;
+				LedgerCalls.Path("PayPlanNum",payPlan.PayPlanNum),() => Read(payPlan.PayPlanNum).eTag,what:What,eTagShown:eTagShown).Value!;
 			return (ToKeys(jsonObject["NotRemoved"]),ToStored(jsonObject,apiOperation));
 		}
 
@@ -297,7 +297,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 
 		///<summary>Add Charge: the plan's next charge, posted now. payPlanCharge: as staff left it; payPlanChargeNext: as it was projected. listChargesShown: the plan's charges when it was projected: when
 		///there are others by now, the next one is another.</summary>
-		public static void IssueNext(PayPlan payPlan,PayPlanCharge payPlanCharge,PayPlanCharge payPlanChargeNext,List<PayPlanCharge> listChargesShown) {
+		public static void IssueNext(PayPlan payPlan,PayPlanCharge payPlanCharge,PayPlanCharge payPlanChargeNext,List<PayPlanCharge> listChargesShown,string eTagShown="") {
 			ApiOperation apiOperation=ApiOperations.IssueNextPayPlanCharge;
 			string[] arrayTaken=new[] { nameof(PayPlanCharge.Principal),nameof(PayPlanCharge.Interest),nameof(PayPlanCharge.Note),nameof(PayPlanCharge.ProvNum),nameof(PayPlanCharge.ClinicNum) };
 			JsonObject body=LedgerCalls.ToBody(payPlanCharge,LedgerCalls.GetChanged(payPlanCharge,payPlanChargeNext).Where(x => arrayTaken.Contains(x.Column.Name)));
@@ -313,7 +313,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 					throw SetupListCalls.MakeChangedElsewhere(apiOperation,What);
 				}
 				return eTag;
-			},isCreating:true,what:What);
+			},isCreating:true,what:What,eTagShown:eTagShown);
 		}
 
 		///<summary>Zero Out Charges: every charge of the plan on that date.</summary>

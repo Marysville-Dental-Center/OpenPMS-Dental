@@ -984,7 +984,7 @@ namespace OpenPmsDentalBusiness {
 		///dates will be set to DateTime.MaxValue.</summary>
 		public static List<PayPlanCharge> GetListExpectedChargesAwaitingCompletion(List<PayPlanCharge> listChargesInDB,PayPlanTerms terms,Family famCur
 			,List<PayPlanLink> listPayPlanLinks,PayPlan payplan,bool isNextPeriodOnly,bool isForDownPaymentCharge=false,List<PaySplit> listPaySplits=null
-			,List<PayPlanCharge> listExpectedChargesDownPayment=null) 
+			,List<PayPlanCharge> listExpectedChargesDownPayment=null,PayPlanFacts payPlanFacts=null) 
 		{
 			Meth.NoCheckMiddleTierRole();
 			List<PayPlanCharge> listExpectedCharges=new List<PayPlanCharge>();
@@ -995,16 +995,13 @@ namespace OpenPmsDentalBusiness {
 				//Pretend the terms were set to treat as complete so we can get the charges for TP procs.
 				terms.DynamicPayPlanTPOption=DynamicPayPlanTPOptions.TreatAsComplete; 
 				List<PayPlanCharge> listExpectedChargesIncludingTP=GetListExpectedCharges(listChargesInDB,terms,famCur,listPayPlanLinks,payplan,isNextPeriodOnly,
-					isForDownPaymentCharge,listPaySplits:listPaySplits,listExpectedChargesDownPayment:listExpectedChargesDownPayment);
+					isForDownPaymentCharge,listPaySplits:listPaySplits,listExpectedChargesDownPayment:listExpectedChargesDownPayment,payPlanFacts:payPlanFacts);
 				terms.DynamicPayPlanTPOption=DynamicPayPlanTPOptions.AwaitComplete;
-				List<PayPlanProductionEntry> payPlanProductionEntries=PayPlanProductionEntry.GetProductionForLinks(listPayPlanLinks);
+				List<PayPlanProductionEntry> payPlanProductionEntries=PayPlanProductionEntry.GetProductionForLinks(listPayPlanLinks,payPlanFacts);
 				//iterate through all of the productions, for treatment planned procs, find their associated charges and change their date due to MaxValue, 
 				//then add them to the list of expected charges.
 				for(int i = 0;i<payPlanProductionEntries.Count;i++) {
-					Procedure proc=null;
-					if(payPlanProductionEntries[i].LinkType==PayPlanLinkType.Procedure) {
-						proc=Procedures.GetOneProc(payPlanProductionEntries[i].PriKey,false);
-					}
+					Procedure proc=payPlanProductionEntries[i].ProductionTag as Procedure;
 					if(proc!=null && proc.ProcStatus!=ProcStat.C) {
 						listExpectedChargesIncludingTP.FindAll(x=>x.LinkType==PayPlanLinkType.Procedure && x.FKey==proc.ProcNum).ForEach(x=>x.ChargeDate=DateTime.MaxValue);
 						listExpectedCharges.AddRange(listExpectedChargesIncludingTP.FindAll(x=>x.LinkType==PayPlanLinkType.Procedure && x.FKey==proc.ProcNum));
@@ -1016,7 +1013,7 @@ namespace OpenPmsDentalBusiness {
 
 		public static List<PayPlanCharge> GetListExpectedCharges(List<PayPlanCharge> listChargesInDB,PayPlanTerms terms,Family famCur
 			,List<PayPlanLink> listPayPlanLinks,PayPlan payplan,bool isNextPeriodOnly,bool isForDownPaymentCharge=false,List<PaySplit> listPaySplits=null
-			,List<PayPlanCharge> listExpectedChargesDownPayment=null)
+			,List<PayPlanCharge> listExpectedChargesDownPayment=null,PayPlanFacts payPlanFacts=null)
 		{
 			Meth.NoCheckMiddleTierRole();
 			if(listPaySplits==null) {
@@ -1025,18 +1022,18 @@ namespace OpenPmsDentalBusiness {
 			int chargesCount=listChargesInDB.Count;
 			int periodCount=CalcPeriodsForFrequency(terms.DateFirstPayment.Date,terms.Frequency);
 			return GetListExpectedCharges(listChargesInDB,terms,famCur,listPayPlanLinks,listPaySplits,payplan,isNextPeriodOnly,chargesCount,periodCount
-				,isForDownPaymentCharge,listExpectedChargesDownPayment);
+				,isForDownPaymentCharge,listExpectedChargesDownPayment,payPlanFacts);
 		}
 
 		///<summary>Purpose is to calculate expected charges that have not come due yet, based on current terms. Does not include down payment. Sets the passed in PayPlanTerms validity field.</summary>
 		public static List<PayPlanCharge> GetListExpectedCharges(List<PayPlanCharge> listChargesInDB,PayPlanTerms terms,Family famCur
 			,List<PayPlanLink> listPayPlanLinks,List<PaySplit> listPaySplits,PayPlan payplan,bool isNextPeriodOnly,int chargesCount,int periodCount
-			,bool isForDownPaymentCharge,List<PayPlanCharge> listExpectedChargesDownPayment=null)
+			,bool isForDownPaymentCharge,List<PayPlanCharge> listExpectedChargesDownPayment=null,PayPlanFacts payPlanFacts=null)
 		{
 			Meth.NoCheckMiddleTierRole();
 			List<PayPlanCharge> listExpectedCharges=new List<PayPlanCharge>();
 			//Get production attached to credits attached to the payment plan (what we will be making charges for)
-			List<PayPlanProductionEntry> listCreditsAndProduction=PayPlanProductionEntry.GetWithAmountRemaining(listPayPlanLinks,listChargesInDB);
+			List<PayPlanProductionEntry> listCreditsAndProduction=PayPlanProductionEntry.GetWithAmountRemaining(listPayPlanLinks,listChargesInDB,payPlanFacts);
 			if(listExpectedChargesDownPayment!=null) {
 				//Charges for down payment are created but not in DB yet, so we must subtract these charges from the remaining amounts of production items.
 				foreach(PayPlanProductionEntry productionEntry in listCreditsAndProduction) {
@@ -1046,12 +1043,9 @@ namespace OpenPmsDentalBusiness {
 			}
 			decimal sumPrincipalNotYetCharged=(decimal)terms.PrincipalAmount-(decimal)listChargesInDB.Sum(x => x.Principal);
 			if(terms.DynamicPayPlanTPOption==DynamicPayPlanTPOptions.AwaitComplete && !isForDownPaymentCharge) {
-				List<PayPlanProductionEntry> payPlanProductionEntries=PayPlanProductionEntry.GetProductionForLinks(listPayPlanLinks);
+				List<PayPlanProductionEntry> payPlanProductionEntries=PayPlanProductionEntry.GetProductionForLinks(listPayPlanLinks,payPlanFacts);
 				for(int i = 0;i<payPlanProductionEntries.Count;i++) {
-					Procedure proc=null;
-					if(payPlanProductionEntries[i].LinkType==PayPlanLinkType.Procedure) {
-						proc=Procedures.GetOneProc(payPlanProductionEntries[i].PriKey,false);
-					}
+					Procedure proc=payPlanProductionEntries[i].ProductionTag as Procedure;
 					if(proc!=null && proc.ProcStatus!=ProcStat.C) {//TP procs don't really have value yet until they're complete
 						sumPrincipalNotYetCharged-=payPlanProductionEntries[i].GetAmountAttached();
 					}
@@ -1065,13 +1059,8 @@ namespace OpenPmsDentalBusiness {
 			//specifically to make a check more accurate where determining if payplan will ever be paid off
 			decimal previousSumPrincipalNotYetCharged=sumPrincipalNotYetCharged;
 			int maxPayPlanCharges=2000;//ceiling of payplan charges should not go beyond 2000
-			List<long> listProcNums=listCreditsAndProduction.FindAll(x => x.LinkType==PayPlanLinkType.Procedure)
-				.Select(y => y.PriKey)
-				.Distinct()
-				.ToList();
-			List<Procedure> listProcedures=Procedures.GetManyProc(listProcNums,includeNote:false);
 			//A period whose charge staff deleted or moved away counts like one that has its charge (number 75 of docs/specs/api-ledger.md). A down payment is no period's charge.
-			List<DateTime> listDatesSkipped=isForDownPaymentCharge ? new List<DateTime>() : PayPlanPeriodsSkipped.GetDates(payplan.PayPlanNum);
+			List<DateTime> listDatesSkipped=isForDownPaymentCharge ? new List<DateTime>() : payPlanFacts?.ListDatesSkipped??PayPlanPeriodsSkipped.GetDates(payplan.PayPlanNum);
 			//Iterates over the periods.
 			while(sumPrincipalNotYetCharged > 0 && chargesCount < maxPayPlanCharges) { 
 				DateTime periodDate=CalcNextPeriodDate(terms.DateFirstPayment,periodCount,terms.Frequency);
@@ -1096,10 +1085,7 @@ namespace OpenPmsDentalBusiness {
 					if(entry==null) {
 						return listExpectedCharges;
 					}
-					Procedure proc=null;
-					if(entry.LinkType==PayPlanLinkType.Procedure) {
-						proc=listProcedures.Find(x => x.ProcNum==entry.PriKey);
-					}
+					Procedure proc=entry.ProductionTag as Procedure;
 					//Used for handling 'Await Complete' option in dynamic payment plans. skips over adding a charge for an incomplete proc.
 					if(proc!=null && proc.ProcStatus==ProcStat.TP && terms.DynamicPayPlanTPOption==DynamicPayPlanTPOptions.AwaitComplete && !isForDownPaymentCharge) {
 						entry.AmountRemaining=0;
@@ -1971,7 +1957,7 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>Returns the terms for the payment plan from the fields on the object.</summary>
-		public static PayPlanTerms GetPayPlanTerms(PayPlan payPlan,List<PayPlanLink> listLinksForPayPlan) {
+		public static PayPlanTerms GetPayPlanTerms(PayPlan payPlan,List<PayPlanLink> listLinksForPayPlan,PayPlanFacts payPlanFacts=null) {
 			Meth.NoCheckMiddleTierRole();
 			PayPlanTerms terms=new PayPlanTerms();
 			terms.APR=payPlan.APR;
@@ -1984,7 +1970,7 @@ namespace OpenPmsDentalBusiness {
 			//payCount is excluded because it does not apply to dynamic payment plans
 			terms.PeriodPayment=(decimal)payPlan.PayAmt;
 			terms.DynamicPayPlanTPOption=payPlan.DynamicPayPlanTPOption;
-			terms.PrincipalAmount=(double)PayPlanProductionEntry.GetProductionForLinks(listLinksForPayPlan)
+			terms.PrincipalAmount=(double)PayPlanProductionEntry.GetProductionForLinks(listLinksForPayPlan,payPlanFacts)
 				.Sum(x => x.AmountOverride==0?x.AmountOriginal:x.AmountOverride);
 			terms.RoundDec=CultureInfo.CurrentCulture.NumberFormat.NumberDecimalDigits;
 			return terms;
@@ -2037,7 +2023,6 @@ namespace OpenPmsDentalBusiness {
 		public static PayPlan ApplyPayPlanTermsToDynamicPaymentPlan(PayPlan payPlan,PayPlanTerms payPlanTerms,long defNumPlanCategory) {
 			Meth.NoCheckMiddleTierRole();
 			PayPlan retVal=payPlan;
-			Family family=Patients.GetFamily(payPlan.PatNum);
 			retVal.PayPlanDate=payPlanTerms.DateAgreement;
 			retVal.IsDynamic=true;
 			retVal.Note=payPlanTerms.Note;
@@ -2145,13 +2130,13 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>BUGS-LEDGER: the down payment charges the plan gets when it is saved, without storing them (a print). None when the plan has charges already.</summary>
-		public static List<PayPlanCharge> GetDownPaymentChargesExpected(PayPlan payPlan,PayPlanTerms payPlanTerms,List<PayPlanLink> listPayPlanLinks,Family family) {
+		public static List<PayPlanCharge> GetDownPaymentChargesExpected(PayPlan payPlan,PayPlanTerms payPlanTerms,List<PayPlanLink> listPayPlanLinks,Family family,PayPlanFacts payPlanFacts=null) {
 			Meth.NoCheckMiddleTierRole();
 			//Get a new copy from DB so we can guarantee no one else has made this payment plan yet.
-			if(CompareDouble.IsZero(payPlanTerms.DownPayment) || PayPlanCharges.GetForPayPlan(payPlan.PayPlanNum).Count>0) {
+			if(CompareDouble.IsZero(payPlanTerms.DownPayment) || (payPlanFacts?.HasCharges??PayPlanCharges.GetForPayPlan(payPlan.PayPlanNum).Count>0)) {
 				return new List<PayPlanCharge>();
 			}
-			return PayPlanCharges.GetForDownPayment(payPlanTerms,family,listPayPlanLinks,payPlan);
+			return PayPlanCharges.GetForDownPayment(payPlanTerms,family,listPayPlanLinks,payPlan,payPlanFacts);
 		}
 
 		///<summary>Closes out the passed in Dynamic payment plan. Creates and inserts all of the closeout charges for any production that cannot be unlinked from the plan. 
@@ -2276,7 +2261,7 @@ namespace OpenPmsDentalBusiness {
 			List<long> listPayPlanLinkNums=listPayPlanProductionEntriesToRemove.Select(x => x.LinkedCredit.PayPlanLinkNum).Where(x => x!=0).ToList();
 			HashSet<long> hashSetNotRemoved=new HashSet<long>();
 			if(listPayPlanLinkNums.Count>0) {
-				(HashSet<long> hashSet,Api.Ledger.PayPlanStored payPlanStored)=Api.Ledger.PayPlanSaves.RemoveProduction(dynamicPaymentPlanModuleData.PayPlan,listPayPlanLinkNums);
+				(HashSet<long> hashSet,Api.Ledger.PayPlanStored payPlanStored)=Api.Ledger.PayPlanSaves.RemoveProduction(dynamicPaymentPlanModuleData.PayPlan,listPayPlanLinkNums,dynamicPaymentPlanModuleData.Facts?.ETag??"");
 				hashSetNotRemoved=hashSet;
 				dynamicPaymentPlanModuleData.ListPayPlanChargesDb=payPlanStored.ListCharges.OrderBy(x => x.ChargeDate).ToList();
 			}
@@ -2355,23 +2340,22 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>Gets a list of PayPlanCharge's associated to a dynamic payment plan. This list includes expected, and pre-existing charges.</summary>
 		public static List<PayPlanCharge> GetPayPlanChargesForDynamicPaymentPlanSchedule(PayPlan payPlan,PayPlanTerms payPlanTerms,List<PayPlanCharge> listPayPlanChargeDB,
-			List<PayPlanLink> listPayPlanLinks,List<PaySplit> listPaySplits) 
+			List<PayPlanLink> listPayPlanLinks,List<PaySplit> listPaySplits,PayPlanFacts payPlanFacts=null) 
 		{
 			Meth.NoCheckMiddleTierRole();
-			Patient patient=Patients.GetPat(payPlan.PatNum);
-			Family family=Patients.GetFamily(patient.PatNum);
+			Family family=payPlanFacts?.Family??Patients.GetFamily(payPlan.PatNum);
 			List<PayPlanCharge> listPayPlanChargesExpected=new List<PayPlanCharge>();
 			listPayPlanChargesExpected.AddRange(listPayPlanChargeDB);
 			if(payPlan.IsNew && payPlanTerms.DownPayment!=0) {
 				//they have a down payment (possibly broken into multiple charges for differing providers) that has not yet been put into the database.
-				List<PayPlanCharge> listPayPlanChargesForDownPayment=PayPlanCharges.GetForDownPayment(payPlanTerms,family,listPayPlanLinks,payPlan);
+				List<PayPlanCharge> listPayPlanChargesForDownPayment=PayPlanCharges.GetForDownPayment(payPlanTerms,family,listPayPlanLinks,payPlan,payPlanFacts);
 				listPayPlanChargesExpected.AddRange(listPayPlanChargesForDownPayment);
 				listPayPlanChargesExpected.AddRange(PayPlanEdit.GetListExpectedCharges(listPayPlanChargeDB,payPlanTerms,family,listPayPlanLinks,payPlan,false
-					,listPaySplits:listPaySplits,listExpectedChargesDownPayment:listPayPlanChargesForDownPayment));
+					,listPaySplits:listPaySplits,listExpectedChargesDownPayment:listPayPlanChargesForDownPayment,payPlanFacts:payPlanFacts));
 			}
 			else {
 				listPayPlanChargesExpected.AddRange(PayPlanEdit.GetListExpectedCharges(listPayPlanChargeDB,payPlanTerms,family,listPayPlanLinks,payPlan,false
-					,listPaySplits:listPaySplits));
+					,listPaySplits:listPaySplits,payPlanFacts:payPlanFacts));
 			}
 			return listPayPlanChargesExpected;
 		}
@@ -2619,6 +2603,9 @@ namespace OpenPmsDentalBusiness {
 		///<summary>List of pay splits that are associated to the current pay plan.</summary>
 		public List<PaySplit> ListPaySplits=new List<PaySplit>();
 		public List<PaySplit> ListPaySplitsForCharges=new List<PaySplit>();
+		///<summary>Of a plan that was read through the OpenPMS API; null for one read from the database.</summary>
+		[System.Xml.Serialization.XmlIgnore]
+		public PayPlanFacts Facts;
 		#endregion
 	}
 }

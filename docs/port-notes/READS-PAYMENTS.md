@@ -81,6 +81,19 @@ Switched off, with [LedgerListsTests.Charges](../../tests/OpenPmsApiTests/Ledger
 - **Still read from the database:** whether a chosen procedure is of an ortho case.
 - **Missing in the specification:** with `Transfer`, the claim payments by total that were not transferred yet, which only a user without the right to make a payment can have; whether a procedure is of an ortho case.
 
+### P5, built
+
+Switched off, with [LedgerListsTests.Plans](../../tests/OpenPmsApiTests/LedgerListsTests.Plans.cs) and [LedgerListsTests.PlansDynamic](../../tests/OpenPmsApiTests/LedgerListsTests.PlansDynamic.cs). `PayPlanEditData` is the one answer (`getPayPlanEdit` or `getNewPayPlanEdit`) of the plan's windows.
+
+- **The older plan, the plan of insurance and the dynamic plan** are each one question, covered until the answer is there. A save takes the version that is shown and reads nothing before. Save and Delete close the window and ask nothing more; after any other save the plan is read again.
+- **A later answer** brings what others did, for example a payment. Terms that are typed and production that is chosen but not saved stay as they are.
+- **The schedule of a dynamic plan** is the API's for the stored terms. For terms that are not saved the program works it out itself, with its own code and only from the answer (`PayPlanFacts`): it asks nothing while someone types.
+- **Charges that are due** are issued by the API when the plan is opened. When that is not possible, staff are told why and the plan opens with the charges it has.
+- **Select Production** is `getAccountCharges` with `Unattached`, without what the window already has. **Tx Credits** works on the entries of P4. **Select Payment Plan** is `listPayPlanFigures`.
+- **Different from the database:** in the plan of insurance, a plan of another family is no longer marked "(other fam):" before the carrier.
+- **Still read from the database:** the procedures of a dynamic plan are a second question to the API, for their status; the payment and the claim that are opened from the plan's grid; the plan's sheet when it is printed or signed; Change Plan.
+- **Missing in the specification:** the status of a procedure in `PayPlanProduction`; the periods of a dynamic plan whose charge was deleted or moved (worked out now from the charges and the projection, which a closed plan does not have); whether a plan's charge in `getAccountCharges` is of a dynamic plan.
+
 ## Published since
 
 The parts below say what was needed when both were compared. This is what the specification says since (main at `915ce6c`, 2026-12-27), compared with them; where the two differ, this section holds.

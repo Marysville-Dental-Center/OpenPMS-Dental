@@ -33,7 +33,7 @@ namespace OpenPmsDental {
 			int numCharges=0;
 			DateTime datePrevCharge=DateTime.MinValue;
 			List<long> listProcNums=_listPayPlanCharges.Where(x => x.LinkType==PayPlanLinkType.Procedure).Select(x => x.FKey).ToList();
-			List<Procedure> listProcedures=Procedures.GetManyProc(listProcNums,false);
+			List<Procedure> listProcedures=_dynamicPaymentPlanModuleData.Facts==null ? Procedures.GetManyProc(listProcNums,false) : _dynamicPaymentPlanModuleData.Facts.GetProcedures(listProcNums);
 			List<long> listCodeNums=listProcedures.Select(x => x.CodeNum).ToList();
 			List<ProcedureCode> listProcedureCodes=ProcedureCodes.GetCodesForCodeNums(listCodeNums);
 			for(int i=0;i<_listPayPlanCharges.Count;i++) {

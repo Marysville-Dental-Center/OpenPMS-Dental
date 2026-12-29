@@ -122,6 +122,15 @@ namespace OpenPmsDentalBusiness {
 			LinkType=PayPlanLinkType.Adjustment;
 		}
 
+		///<summary>For a calculation, which takes AmountRemaining down: with the override that the link has now.</summary>
+		public PayPlanProductionEntry CopyForSchedule(PayPlanLink payPlanLink) {
+			PayPlanProductionEntry payPlanProductionEntry=(PayPlanProductionEntry)MemberwiseClone();
+			payPlanProductionEntry.LinkedCredit=payPlanLink;
+			payPlanProductionEntry.AmountOverride=(decimal)payPlanLink.AmountOverride;
+			payPlanProductionEntry.AmountRemaining=payPlanProductionEntry.AmountOverride==0 ? AmountOriginal : payPlanProductionEntry.AmountOverride;
+			return payPlanProductionEntry;
+		}
+
 		public decimal GetAmountAttached() {
 			if(!CompareDecimal.IsEqual(this.AmountOverride,0)) {
 				return this.AmountOverride;
@@ -146,9 +155,9 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>Only returns payPlanProductionEntries that haven't been fully charged out ordered by CreditDate.</summary>
-		public static List<PayPlanProductionEntry> GetWithAmountRemaining(List<PayPlanLink> listPayPlanLinks,List<PayPlanCharge> listChargesInDB) {
+		public static List<PayPlanProductionEntry> GetWithAmountRemaining(List<PayPlanLink> listPayPlanLinks,List<PayPlanCharge> listChargesInDB,PayPlanFacts payPlanFacts=null) {
 			//calculate remaining amounts for attached production
-			List<PayPlanProductionEntry> listCreditsAndProduction=GetProductionForLinks(listPayPlanLinks);//will need to account for newly added
+			List<PayPlanProductionEntry> listCreditsAndProduction=GetProductionForLinks(listPayPlanLinks,payPlanFacts);//will need to account for newly added
 			foreach(PayPlanProductionEntry entry in listCreditsAndProduction) { 
 			//find amount remaining for each credit/production object. This will be our basis for caculating estimated remaining charges. 
 				if(CompareDecimal.IsEqual(entry.AmountRemaining,0)) {
@@ -167,8 +176,12 @@ namespace OpenPmsDentalBusiness {
 			return listCreditsAndProduction;
 		}
 
-		public static List<PayPlanProductionEntry> GetProductionForLinks(List<PayPlanLink> listCredits) {
+		///<param name="payPlanFacts">Of a plan that was read whole (the OpenPMS API's answer); null: the database is read.</param>
+		public static List<PayPlanProductionEntry> GetProductionForLinks(List<PayPlanLink> listCredits,PayPlanFacts payPlanFacts=null) {
 			Meth.NoCheckMiddleTierRole();
+			if(payPlanFacts!=null) {
+				return payPlanFacts.GetProductionForLinks(listCredits);
+			}
 			List<long> listProcNums=listCredits.FindAll(x => x.LinkType==PayPlanLinkType.Procedure).Select(x => x.FKey).ToList();
 			List<long> listAdjNumsForCredits=listCredits.FindAll(x => x.LinkType==PayPlanLinkType.Adjustment).Select(x => x.FKey).ToList();
 			List<PayPlanProductionEntry> listPayPlanProductionEntries=new List<PayPlanProductionEntry>(); 

@@ -78,6 +78,8 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		public DataTable TableInsurancePayments { get; }
 		///<summary>A dynamic plan's charges to come.</summary>
 		public List<PayPlanCharge> ListProjected { get; }
+		///<summary>Those that a dynamic plan is for. Whole rows, asked for beside the answer, which does not say whether one is completed.</summary>
+		public List<Procedure> ListProcedures { get; }
 		///<summary>Name, guarantor, provider and clinic of everybody in the answer.</summary>
 		public List<Patient> ListPatients { get; }
 		public Patient Patient { get; }
@@ -86,8 +88,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 
 		///<summary>For a window that needs the answer at once, after its save. Waits for it.</summary>
 		public static PayPlanEditData Read(PayPlanEditQuestion payPlanEditQuestion) {
-			ApiCall apiCall=payPlanEditQuestion.MakeCall();
-			return new PayPlanEditData(payPlanEditQuestion,LedgerCalls.Read<JsonObject>(apiCall.Operation,apiCall.PathValues,apiCall.Query!.Select(x => (x.Key,x.Value)).ToArray()).Value!);
+			return new PayPlanEditData(payPlanEditQuestion,LedgerCalls.ReadNow(payPlanEditQuestion.MakeCall()));
 		}
 
 		///<summary>Throws ApiException when something is missing or cannot be read.</summary>
@@ -102,12 +103,17 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			}
 			WholeETag=Answer.WholeETag??"";
 			ListProjected=new List<PayPlanCharge>();
+			ListProcedures=new List<Procedure>();
 			if(payPlanEditQuestion.PayPlanNum>0) {
 				Stored=PayPlanSaves.ToStored(jsonObject,apiOperation);
 				if(Stored.PayPlanCur.PayPlanNum!=payPlanEditQuestion.PayPlanNum || WholeETag=="") {
 					throw ApiRowValues.MakeInvalidAnswer(apiOperation.OperationId,WholeETag=="" ? nameof(Answer.WholeETag) : nameof(Answer.PayPlan));
 				}
 				ListProjected=PayPlanProjections.ToPayPlanCharges(new PayPlanChargeList { Items=Answer.Projected },Stored.PayPlanCur);
+				List<long> listProcNums=Answer.Production.Where(x => x.LinkType==nameof(PayPlanLinkType.Procedure)).Select(x => x.FKey).Distinct().ToList();
+				if(listProcNums.Count>0) {
+					ListProcedures=ApiRows.List(new ProcedureFilter { ProcNums=listProcNums });
+				}
 			}
 			ListPaySplits=LedgerCalls.ToRows<PaySplit>(jsonObject[nameof(Answer.Splits)],apiOperation);
 			TablePaySplits=MakeTablePaySplits(apiOperation.OperationId);
@@ -136,6 +142,64 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		public static string GetInsuranceText(string carrierName,string subscriberNameFL) {
 			return (carrierName.Length>20 ? carrierName.Substring(0,20)+"..." : carrierName)+" ("+subscriberNameFL+")";
 		}
+
+		#region A dynamic plan
+		///<summary>What the window of a dynamic plan works on, as PayPlanEdit.GetDynamicPaymentPlanModuleData. payPlan: the window's.</summary>
+		public DynamicPaymentPlanModuleData ToModuleData(PayPlan payPlan) {
+			DynamicPaymentPlanModuleData dynamicPaymentPlanModuleData=new DynamicPaymentPlanModuleData { PayPlan=payPlan,Patient=Patient,Family=Family,AmountPaid=AmtPaid };
+			dynamicPaymentPlanModuleData.Facts=new PayPlanFacts(dynamicPaymentPlanModuleData,Family,GetDatesSkipped(),TablePaySplits,ListPaySplits,WholeETag);
+			if(Stored==null) {
+				return dynamicPaymentPlanModuleData;
+			}
+			dynamicPaymentPlanModuleData.ListPayPlanChargesDb=Stored.ListCharges.OrderBy(x => x.ChargeDate).ThenBy(x => x.PayPlanChargeNum).Select(x => x.Copy()).ToList();
+			dynamicPaymentPlanModuleData.ListPayPlanLinks=Stored.ListLinks.Select(x => x.Copy()).ToList();
+			dynamicPaymentPlanModuleData.ListPayPlanProductionEntries=dynamicPaymentPlanModuleData.ListPayPlanLinks.Select(MakeEntry).OfType<PayPlanProductionEntry>().ToList();
+			dynamicPaymentPlanModuleData.ListPayPlanProductionEntries.Sort(PayPlanEdit.OrderDynamicPayPlanProductionEntries);
+			dynamicPaymentPlanModuleData.ListPaySplits=ListPaySplits.ToList();
+			dynamicPaymentPlanModuleData.ListPaySplitsForCharges=ListPaySplits.FindAll(x => Stored.ListCharges.Exists(y => y.PayPlanChargeNum==x.PayPlanChargeNum));
+			dynamicPaymentPlanModuleData.ListPayPlanChargesExpected=PayPlanProjections.Combine(dynamicPaymentPlanModuleData.ListPayPlanChargesDb,ListProjected);
+			dynamicPaymentPlanModuleData.TotalInterest=dynamicPaymentPlanModuleData.ListPayPlanChargesExpected.Sum(x => x.Interest);
+			return dynamicPaymentPlanModuleData;
+		}
+
+		///<summary>Null when the procedure or the adjustment is gone.</summary>
+		private PayPlanProductionEntry? MakeEntry(PayPlanLink payPlanLink) {
+			PayPlanProduction? payPlanProduction=Answer.Production.Find(x => x.PayPlanLinkNum==payPlanLink.PayPlanLinkNum);
+			if(payPlanProduction==null) {
+				return null;
+			}
+			DateTime dateProduction=payPlanProduction.DateProduction?.ToDateTime(TimeOnly.MinValue)??DateTime.MinValue;
+			if(payPlanLink.LinkType==PayPlanLinkType.Procedure) {
+				Procedure procedure=ListProcedures.Find(x => x.ProcNum==payPlanLink.FKey)??new Procedure { ProcNum=payPlanLink.FKey,PatNum=payPlanProduction.PatNum,ProcDate=dateProduction,
+					ProvNum=payPlanProduction.ProvNum??0,ClinicNum=payPlanProduction.ClinicNum??0,CodeNum=payPlanProduction.CodeNum??0,ToothNum=payPlanProduction.ToothNum,ProcStatus=ProcStat.D };//deleted, it is not listed
+				return new PayPlanProductionEntry(procedure,payPlanLink,null,null,null,amountOriginal:payPlanProduction.Amount);
+			}
+			return new PayPlanProductionEntry(new Adjustment { AdjNum=payPlanLink.FKey,PatNum=payPlanProduction.PatNum,AdjDate=dateProduction,AdjType=payPlanProduction.AdjType??0,ProvNum=payPlanProduction.ProvNum??0,
+				ClinicNum=payPlanProduction.ClinicNum??0,AdjAmt=(double)payPlanProduction.Amount },payPlanLink,null,amountOriginal:payPlanProduction.Amount);
+		}
+
+		///<summary>The periods of the stored terms before the last charge to come that have neither a charge nor one to come: theirs was deleted or moved away.</summary>
+		private List<DateTime> GetDatesSkipped() {
+			List<DateTime> listDatesSkipped=new List<DateTime>();
+			if(ListProjected.Count==0) {
+				return listDatesSkipped;
+			}
+			PayPlan payPlan=Stored!.PayPlanCur;
+			DateTime dateLast=ListProjected.Max(x => x.ChargeDate.Date);
+			HashSet<DateTime> hashSetDates=Stored.ListCharges.Where(x => !x.IsDownPayment).Concat(ListProjected).Select(x => x.ChargeDate.Date).ToHashSet();
+			int periodFirst=PayPlanEdit.CalcPeriodsForFrequency(payPlan.DatePayPlanStart.Date,payPlan.ChargeFrequency);
+			for(int i=0;i<2*PayPlanProjections.MaxCharges;i++) {
+				DateTime datePeriod=PayPlanEdit.CalcNextPeriodDate(payPlan.DatePayPlanStart,periodFirst+i,payPlan.ChargeFrequency).Date;
+				if(datePeriod>=dateLast) {
+					break;
+				}
+				if(!hashSetDates.Contains(datePeriod)) {
+					listDatesSkipped.Add(datePeriod);
+				}
+			}
+			return listDatesSkipped;
+		}
+		#endregion A dynamic plan
 
 		private DataTable MakeTablePaySplits(string operationId) {
 			Dictionary<long,PayPlanEditWindowPaymentsItem> dictPayments=Answer.Payments.GroupBy(x => x.PayNum).ToDictionary(x => x.Key,x => x.First());

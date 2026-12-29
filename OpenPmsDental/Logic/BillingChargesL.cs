@@ -95,6 +95,24 @@ namespace OpenPmsDental {
 			}
 		}
 
+		///<summary>The same while the window is being read, off its thread and with no message of its own. Returns what staff are to be told; "" for nothing.</summary>
+		public static string IssueDynamicPayPlanChargesInBackground(long payPlanNum) {
+			BillingChargesClient? billingChargesClient=CreateClient();
+			string textOpens="\r\n"+Lans.g("BillingChargesL","The plan opens with the charges it has.");
+			if(billingChargesClient==null) {
+				return BillingChargesClient.GetNoAddressMessage(BillingChargeTool.PayPlanCharges)+textOpens;
+			}
+			try {
+				billingChargesClient.IssueDynamicPayPlanCharges(payPlanNum,BillingChargesClient.MakeIdempotencyKey(BillingChargesClient.FeaturePayPlanCharges,payPlanNum.ToString(),DateTimeOffset.UtcNow));
+				return "";
+			}
+			catch(ApiException ex) {
+				ApiLog.Write("OS-BILLING: payment plan "+payPlanNum+": "+ex.ToLogLine());
+				return ex.Status==409 && ex.Code==BillingChargesClient.CodeNotOpenDynamic ? ""
+					: BillingChargesClient.GetFailureMessage(ex,BillingChargeTool.PayPlanCharges,billingChargesClient.Address)+textOpens;
+			}
+		}
+
 		///<summary>PAYPLAN-PROJ (docs/specs/payplan-projection.md): a saved dynamic plan's charges to come from the API (listProjectedPayPlanCharges),
 		///behind a progress window; or, when they cannot be read, why, with the note the window shows in their place (no message box: the issue call
 		///as the window opens already says when the API is not answering).</summary>

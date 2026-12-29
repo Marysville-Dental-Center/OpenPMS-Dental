@@ -12,17 +12,24 @@ namespace OpenPmsDental {
 		public List<AccountEntry> ListAccountEntriesSelected;
 		private Patient _patient;
 		private List<AccountEntry> _listAccountEntries;
+		///<summary>Of the plan as its window has it, saved or not.</summary>
+		private List<PayPlanLink> _listPayPlanLinks;
 
 		public FormProdSelect(DynamicPaymentPlanModuleData dynamicPaymentPlanModuleData) {
 			InitializeComponent();
 			InitializeLayoutManager();
 			Lan.F(this);
 			_patient=dynamicPaymentPlanModuleData.Patient;
-			_listAccountEntries=PayPlanEdit.GetAccountEntriesUnattachedToDynamicPaymentPlan(dynamicPaymentPlanModuleData);
+			_listPayPlanLinks=dynamicPaymentPlanModuleData.ListPayPlanLinks;
+			if(!LedgerL.IsReadThroughApi) {
+				_listAccountEntries=PayPlanEdit.GetAccountEntriesUnattachedToDynamicPaymentPlan(dynamicPaymentPlanModuleData);
+			}
 		}
 
 		private void FormProdSelect_Load(object sender,EventArgs e) {
-			FillGrid();
+			if(!Reads_Open()) {
+				FillGrid();
+			}
 		}
 
 		private void FillGrid() {

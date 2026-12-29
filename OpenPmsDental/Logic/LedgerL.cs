@@ -8,6 +8,7 @@ using System.Windows.Forms;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.Ledger;
+using OpenPmsDentalBusiness.Api.Rows;
 using OpenPmsDentalBusiness.Api.SetupLists;
 
 namespace OpenPmsDental {
@@ -111,6 +112,15 @@ namespace OpenPmsDental {
 					}
 					return;
 			}
+		}
+
+		///<summary>For the windows of a payment plan. patientChosen: who was chosen in the window as the guarantor and is not in its answer; read when it is somebody else. Null when that failed, which is said.</summary>
+		public static Patient? FindPatient(IWin32Window? owner,PayPlanEditData payPlanEditData,long patNum,ref Patient? patientChosen) {
+			Patient? patient=payPlanEditData.GetPatient(patNum)??(patientChosen?.PatNum==patNum ? patientChosen : null);
+			if(patient==null && TrySave(owner,() => patient=ApiRows.Get<Patient>(patNum))) {
+				patientChosen=patient;
+			}
+			return patient;
 		}
 
 		///<summary>What Edit Payment Plan Charge left: the charge changed or deleted. False when it was refused, which is shown.</summary>

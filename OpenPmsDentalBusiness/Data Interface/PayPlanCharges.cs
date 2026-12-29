@@ -11,7 +11,7 @@ namespace OpenPmsDentalBusiness{
 	public class PayPlanCharges {
 		#region Get Methods
 		///<summary></summary>
-		public static List<PayPlanCharge> GetForDownPayment(PayPlanTerms terms,Family family,List<PayPlanLink> listPayPlanLinks,PayPlan payplan) {
+		public static List<PayPlanCharge> GetForDownPayment(PayPlanTerms terms,Family family,List<PayPlanLink> listPayPlanLinks,PayPlan payplan,PayPlanFacts payPlanFacts=null) {
 			Meth.NoCheckMiddleTierRole();
 			//Create a temporary variable to keep track of the original PeriodPayment.
 			decimal periodPaymentTemp=terms.PeriodPayment;
@@ -25,7 +25,7 @@ namespace OpenPmsDentalBusiness{
 				downPaymentChargeDate=terms.DateFirstPayment;
 			}
 			List<PayPlanCharge> listDownPayments=PayPlanEdit.GetListExpectedCharges(new List<PayPlanCharge>(),terms,family,listPayPlanLinks,payplan,true
-				,true,new List<PaySplit>());
+				,true,new List<PaySplit>(),payPlanFacts:payPlanFacts);
 			listDownPayments.ForEach(x => {
 				x.Note="Down Payment";
 				x.IsDownPayment=true;//25.1: every piece of the down payment carries the flag, one per piece of production it pays on.

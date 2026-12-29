@@ -87,15 +87,15 @@ namespace OpenPmsDental {
 			return 0;
 		}
 
-		public static GridRow CreateRowForPayPlanCharge(PayPlanCharge payPlanCharge,int payPlanChargeOrdinal,bool isDynamic=false) {
+		public static GridRow CreateRowForPayPlanCharge(PayPlanCharge payPlanCharge,int payPlanChargeOrdinal,bool isDynamic=false,PayPlanFacts payPlanFacts=null) {
 			string descript="#"+payPlanChargeOrdinal;
 			if(isDynamic && payPlanCharge.LinkType==PayPlanLinkType.Procedure) {
-				Procedure procedure=Procedures.GetOneProc(payPlanCharge.FKey,false);
+				Procedure procedure=payPlanFacts==null ? Procedures.GetOneProc(payPlanCharge.FKey,false) : payPlanFacts.GetProcedure(payPlanCharge.FKey);
 				if(procedure!=null) {
 					if(payPlanCharge.ChargeDate==DateTime.MaxValue && (procedure.ProcStatus==ProcStat.TP || procedure.ProcStatus==ProcStat.TPi)) {
 						descript="";
 					}
-					ProcedureCode procCode=ProcedureCodes.GetProcCodeFromDb(procedure.CodeNum);
+					ProcedureCode procCode=payPlanFacts==null ? ProcedureCodes.GetProcCodeFromDb(procedure.CodeNum) : ProcedureCodes.GetProcCode(procedure.CodeNum);
 					if(procCode!=null) {
 						descript+=" "+procCode.ProcCode;
 					}
@@ -293,14 +293,14 @@ namespace OpenPmsDental {
 		}
 
 		/// <summary>Creates a list of GridRows where PayPlanCharges are merged into 1 row with the same date, and PaySplits with the same PayNum. Returns the list with 1 Row for 1 date set of charges, and 1 Row for 1 Set of paysplits grouped by PayNum. listPayPlanCharges needs to be sorted by ChargeDate in ascending order.</summary>
-		public static List<GridRow> CreateRowsForDynamicPayPlanCharges(List<PayPlanCharge> listPayPlanCharges,DataTable tableBundledPayments,bool ungrouped) {
+		public static List<GridRow> CreateRowsForDynamicPayPlanCharges(List<PayPlanCharge> listPayPlanCharges,DataTable tableBundledPayments,bool ungrouped,PayPlanFacts payPlanFacts=null) {
 			List<GridRow> listGridRowsMerged=new List<GridRow>();//List of grid rows that get returned at the end.
-			List<PaySplit> listPaySplits=PaySplits.GetFromBundled(tableBundledPayments);
+			List<PaySplit> listPaySplits=payPlanFacts==null ? PaySplits.GetFromBundled(tableBundledPayments) : payPlanFacts.ListPaySplits;
 			if(ungrouped) {//Charge rows ungrouped.
 				int numCharges=0;
 				DateTime datePrevCharge=DateTime.MinValue;
 				List<long> listProcNums=listPayPlanCharges.Where(x => x.LinkType==PayPlanLinkType.Procedure).Select(x => x.FKey).ToList();
-				List<Procedure> listProcedures=Procedures.GetManyProc(listProcNums,false);
+				List<Procedure> listProcedures=payPlanFacts==null ? Procedures.GetManyProc(listProcNums,false) : payPlanFacts.GetProcedures(listProcNums);
 				List<long> listCodeNums=listProcedures.Select(x => x.CodeNum).ToList();
 				List<ProcedureCode> listProcedureCodes=ProcedureCodes.GetCodesForCodeNums(listCodeNums);
 				for(int i=0;i<listPayPlanCharges.Count;i++) {
@@ -446,8 +446,8 @@ namespace OpenPmsDental {
 			listPayPlanCharges.Reverse();//Reversing the order so that we can remove elements from the list once they are found down below. 
 			listDescriptions.Reverse();
 			List<GridRow> listGridRows=new List<GridRow>();
-			DataTable tableBundledPayments=PaySplits.GetForPayPlan(dynamicPaymentPlanModuleData.PayPlan.PayPlanNum);
-			List<PaySplit> listPaySplits=PaySplits.GetFromBundled(tableBundledPayments);
+			List<PaySplit> listPaySplits=dynamicPaymentPlanModuleData.Facts==null ? PaySplits.GetFromBundled(PaySplits.GetForPayPlan(dynamicPaymentPlanModuleData.PayPlan.PayPlanNum))
+				: dynamicPaymentPlanModuleData.Facts.ListPaySplits.ToList();
 			listPaySplits.Reverse();//Same reason why we are reversing listPayPlanCharges.
 			for(int i=0;i<dynamicPaymentPlanModuleData.ListPayPlanProductionEntries.Count;i++) {
 				GridRow row=new GridRow();

@@ -30,6 +30,9 @@ namespace OpenPmsApi.Tests {
 			public readonly Patient PatientCur;
 			public readonly Procedure ProcedureOld;
 			public readonly Procedure ProcedureNew;
+			public readonly Procedure ProcedurePlanned;
+			///<summary>20 on no procedure.</summary>
+			public readonly long AdjNumFree;
 			///<summary>40 on ProcedureNew.</summary>
 			public readonly PaySplit PaySplitStored;
 			private readonly List<Action> _listActionsDelete=new List<Action>();
@@ -40,9 +43,9 @@ namespace OpenPmsApi.Tests {
 				_listActionsDelete.Add(() => Crud.PatientCrud.Delete(PatientCur.PatNum));
 				ProcedureOld=AddProcedure(-10,100,ProcStat.C);
 				ProcedureNew=AddProcedure(-5,60,ProcStat.C);
-				AddProcedure(0,200,ProcStat.TP);
+				ProcedurePlanned=AddProcedure(0,200,ProcStat.TP);
 				AddAdjustment(-10,ProcedureOld.ProcNum,-9);
-				AddAdjustment(20,0,-3);
+				AdjNumFree=AddAdjustment(20,0,-3);
 				AddClaimProc(ProcedureOld.ProcNum);
 				long payNum=AddPayment(45,payType:1);
 				AddSplit(payNum,30,ProcedureOld.ProcNum,_provNum);
@@ -62,10 +65,11 @@ namespace OpenPmsApi.Tests {
 				return Procedures.GetOneProc(procedure.ProcNum,false);
 			}
 
-			private void AddAdjustment(double amount,long procNum,int days) {
+			private long AddAdjustment(double amount,long procNum,int days) {
 				Def def=(amount<0 ? Defs.GetNegativeAdjTypes() : Defs.GetPositiveAdjTypes())[0];
-				Add(Crud.AdjustmentCrud.Insert(new Adjustment { PatNum=PatientCur.PatNum,AdjType=def.DefNum,AdjAmt=amount,AdjDate=DateTime.Today.AddDays(days),ProcNum=procNum,ProvNum=_provNum,DateEntry=DateTime.Today }),
-					x => Crud.AdjustmentCrud.Delete(x));
+				long adjNum=Crud.AdjustmentCrud.Insert(new Adjustment { PatNum=PatientCur.PatNum,AdjType=def.DefNum,AdjAmt=amount,AdjDate=DateTime.Today.AddDays(days),ProcNum=procNum,ProvNum=_provNum,DateEntry=DateTime.Today });
+				Add(adjNum,x => Crud.AdjustmentCrud.Delete(x));
+				return adjNum;
 			}
 
 			private void AddClaimProc(long procNum) {
@@ -169,13 +173,17 @@ namespace OpenPmsApi.Tests {
 			PaymentEdit.ConstructResults Work(bool isExplicitOnly) => PaymentEdit.ConstructAndLinkChargeCredits(new List<long> { patient.PatNum },patient.PatNum,new List<PaySplit>(),
 				new Payment { PayNum=long.Parse(dictQuery.GetValueOrDefault("ExceptPayNum","0")) },null,isIncomeTxfr:isTransfer,doIncludeExplicitCreditsOnly:isExplicitOnly,
 				dateAsOf:dictQuery.TryGetValue("AsOf",out string? asOf) ? DateTime.Parse(asOf) : default,doIncludeTreatmentPlanned:dictQuery.GetValueOrDefault("Planned")=="true",
-				hasInsOverpay:dictQuery.ContainsKey("InsuranceOverpaid"));
+				hasInsOverpay:dictQuery.ContainsKey("InsuranceOverpaid"),hasOffsettingAdjustmets:dictQuery.GetValueOrDefault("Offsetting")!="false");
 			List<AccountEntry> listAccountEntriesAll=Work(false).ListAccountEntries;
 			AccountCharges accountCharges=new AccountCharges { PatNum=patient.PatNum,Scope=dictQuery.GetValueOrDefault("Scope","Family"),IsTransfer=isTransfer,
 				Charges=Work(true).ListAccountEntries.Select(x => ToCharge(x,isTransfer ? null
 					: listAccountEntriesAll.First(y => y.TagTypeName==x.TagTypeName && y.PriKey==x.PriKey && y.PayPlanDebitType==x.PayPlanDebitType).AmountEnd)).ToList(),
 				Patients=new List<AccountPerson> { new AccountPerson { PatNum=patient.PatNum,LName=patient.LName,FName=patient.FName,Guarantor=patient.Guarantor,PriProv=patient.PriProv,PatStatus="Patient",IsInFamily=true } },
 				Covers=new Covers { PatNums=new List<long> { patient.PatNum } } };
+			if(dictQuery.ContainsKey("Unattached")) {
+				List<AccountEntry> listAccountEntriesFree=PayPlanEdit.GetAccountEntriesUnattachedToDynamicPaymentPlan(new DynamicPaymentPlanModuleData { Patient=patient,Family=Patients.GetFamily(patient.PatNum) });
+				accountCharges.Charges.RemoveAll(x => !listAccountEntriesFree.Exists(y => y.TagTypeName==x.Type && y.PriKey==(x.Type=="Procedure" ? x.ProcNum : x.AdjNum)));
+			}
 			if(isTransfer) {
 				accountCharges.CanTransfer=true;
 				accountCharges.CanTransferFifo=false;

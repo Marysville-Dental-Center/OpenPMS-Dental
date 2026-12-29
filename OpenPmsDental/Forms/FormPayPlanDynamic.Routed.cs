@@ -20,7 +20,8 @@ namespace OpenPmsDental {
 			PayPlanToSave payPlanToSave=new PayPlanToSave(payPlan,isNew ? null : _payPlanOld) {
 				ListLinks=_dynamicPaymentPlanData.ListPayPlanLinks,
 				IsLocked=checkProductionLock.Checked,
-				IsClosing=isClosing
+				IsClosing=isClosing,
+				ETagShown=_eTagShown
 			};
 			if(isNew && IsSuspendConfirmed) {
 				payPlanToSave.ListAnswered.Add(PayPlanSaves.CodeCollectionsSuspended);
@@ -30,6 +31,7 @@ namespace OpenPmsDental {
 			}
 			_dynamicPaymentPlanData.PayPlan=payPlan;
 			_payPlanOld=payPlan.Copy();
+			_eTagShown="";
 			return true;
 		}
 	}

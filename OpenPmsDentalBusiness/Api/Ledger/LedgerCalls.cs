@@ -63,6 +63,11 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			return GetSession().Send<T>(apiCall);
 		}
 
+		///<summary>What a window asks in the background, for one that needs it at once. Waits for it.</summary>
+		internal static JsonObject ReadNow(ApiCall apiCall) {
+			return Read<JsonObject>(apiCall.Operation,apiCall.PathValues,(apiCall.Query??Enumerable.Empty<KeyValuePair<string,string>>()).Select(x => (x.Key,x.Value)).ToArray()).Value!;
+		}
+
 		///<summary>One save of the ledger. saved: what the program saves (a window's row, or the window), with which the save's Idempotency-Key is kept while no answer came or the save stopped
 		///part-way: the same Save pressed again is then the same request, which the API finishes, and nothing is there twice. A new record's key goes with it also when it was changed since
 		///(isCreating): the API then refuses it instead of making a second one. funcAsk: puts a question of the API to the user and returns the choice's value, null to stop.

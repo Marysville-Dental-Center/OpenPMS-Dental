@@ -131,6 +131,9 @@ namespace OpenPmsApi.Tests {
 					jsonObject[name]=jsonObjectWhole[name]!.DeepClone();
 				}
 				jsonObject["WholeETag"]=FakeSetupListsApi.ETagOf(jsonObjectWhole);
+				if(payPlan.IsDynamic) {
+					AddDynamicParts(jsonObject,payPlan);
+				}
 			}
 			return jsonObject;
 		}

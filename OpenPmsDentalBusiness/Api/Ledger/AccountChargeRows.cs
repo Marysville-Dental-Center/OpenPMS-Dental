@@ -14,6 +14,7 @@ using OpenPmsDentalBusiness.Api.Rows;
 namespace OpenPmsDentalBusiness.Api.Ledger {
 	using AccountEntry=OpenPmsDentalBusiness.AccountEntry;//the API has classes of its own by these names
 	using ClaimProc=OpenPmsDentalBusiness.ClaimProc;
+	using PayPlanLink=OpenPmsDentalBusiness.PayPlanLink;
 
 	///<summary>One charge of the answer with its entry. The entry's Tag has the columns of the answer and is no whole row: it is never saved as one.</summary>
 	public sealed class AccountChargeRow {
@@ -63,10 +64,20 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			return Ask(patNum,("Scope","Family"),("Planned","true"));
 		}
 
+		///<summary>What a dynamic payment plan of the patient can be for: planned and completed procedures and adjustments that are on no plan, after what is attached to them.</summary>
+		public static ApiListQuestion AskForPlan(long patNum) {
+			return Ask(patNum,("Transfer","true"),("Planned","true"),("Offsetting","false"),("Unattached","true"));
+		}
+
 		private static ApiListQuestion Ask(long patNum,params (string,string?)[] arrayParameters) {
 			return new ApiListQuestion(ApiOperations.GetAccountCharges,arrayParameters,path:("PatNum",patNum),patNums:new[] { patNum });
 		}
 		#endregion The question
+
+		///<summary>For a window that needs them at once. Waits for them. Throws ApiException.</summary>
+		public static AccountChargeRows Read(ApiListQuestion apiListQuestion) {
+			return Read(apiListQuestion,LedgerCalls.ReadNow(apiListQuestion.MakeCall()));
+		}
 
 		///<summary>Throws ApiException when something is missing or cannot be read.</summary>
 		public static AccountChargeRows Read(ApiListQuestion apiListQuestion,JsonObject jsonObject) {
@@ -119,6 +130,25 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 						new ClaimProc { Status=ClaimProcStatus.NotReceived,InsEstTotal=(double)accountChargeProcedure.InsEst,InsEstTotalOverride=-1,WriteOffEst=(double)accountChargeProcedure.WriteOffEst,WriteOffEstOverride=-1 } },
 					PayPlanCredits=accountChargeRow.Charge.OnPlans.Select(x => new PayPlanCharge { Principal=(double)x.Principal }).ToList() };
 				listAccountEntries.Add(new AccountEntry(procExtended) { AmountOriginal=accountChargeRow.Entry.AmountOriginal,AmountAvailable=accountChargeRow.Entry.AmountAvailable,AmountEnd=accountChargeRow.Entry.AmountEnd });
+			}
+			return listAccountEntries;
+		}
+
+		///<summary>Of AskForPlan, as PayPlanEdit.GetAccountEntriesUnattachedToDynamicPaymentPlan: less what the window has added to its plan already. AmountEnd of a planned procedure is with its tax.</summary>
+		public List<AccountEntry> GetEntriesForPlan(IReadOnlyCollection<PayPlanLink> listPayPlanLinks) {
+			List<AccountEntry> listAccountEntries=new List<AccountEntry>();
+			foreach(AccountChargeRow accountChargeRow in GetRows(isAll:false).Where(x => x.Charge.PatNum==Answer.PatNum && x.Entry.AmountEnd!=0)) {
+				AccountEntry accountEntry=accountChargeRow.Entry;
+				bool isProcedure=accountChargeRow.Charge.Type=="Procedure";
+				if((!isProcedure && accountChargeRow.Charge.Type!="Adjustment") || (!isProcedure && accountEntry.ProcNum==0 && accountEntry.AmountOriginal<0)
+					|| listPayPlanLinks.Any(x => x.LinkType==(isProcedure ? PayPlanLinkType.Procedure : PayPlanLinkType.Adjustment) && x.FKey==accountEntry.PriKey))
+				{
+					continue;
+				}
+				if(accountEntry.Tag is Procedure procedure && procedure.ProcStatus==ProcStat.TP) {
+					accountEntry.AmountEnd+=accountChargeRow.Charge.Procedure!.Tax;
+				}
+				listAccountEntries.Add(accountEntry);
 			}
 			return listAccountEntries;
 		}

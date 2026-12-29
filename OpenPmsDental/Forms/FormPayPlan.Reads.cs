@@ -6,12 +6,12 @@ using System;
 using System.Collections.Generic;
 using System.Data;
 using System.Linq;
+using CodeBase;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.InsuranceSetup;
 using OpenPmsDentalBusiness.Api.Ledger;
-using OpenPmsDentalBusiness.Api.Rows;
 
 namespace OpenPmsDental {
 	public partial class FormPayPlan {
@@ -96,11 +96,7 @@ namespace OpenPmsDental {
 			if(_apiDialog==null) {
 				return Patients.GetLim(patNum);
 			}
-			Patient? patient=_apiDialog.Data!.GetPatient(patNum)??(_patientGuarantorChosen?.PatNum==patNum ? _patientGuarantorChosen : null);
-			if(patient==null && LedgerL.TrySave(this,() => patient=ApiRows.Get<Patient>(patNum))) {
-				_patientGuarantorChosen=patient;
-			}
-			return patient;
+			return LedgerL.FindPatient(this,_apiDialog.Data!,patNum,ref _patientGuarantorChosen);
 		}
 
 		///<summary>Of the plan as the window has it now.</summary>

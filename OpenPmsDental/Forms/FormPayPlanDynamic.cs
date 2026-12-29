@@ -57,7 +57,7 @@ namespace OpenPmsDental {
 		public FormPayPlanDynamic(PayPlan payPlan,bool hasGoToButtons=true) {
 			InitializeComponent();
 			InitializeLayoutManager();
-			_dynamicPaymentPlanData=PayPlanEdit.GetDynamicPaymentPlanModuleData(payPlan.Copy());
+			_dynamicPaymentPlanData=LedgerL.IsReadThroughApi ? new DynamicPaymentPlanModuleData { PayPlan=payPlan.Copy() } : PayPlanEdit.GetDynamicPaymentPlanModuleData(payPlan.Copy());
 			_payPlanOld=_dynamicPaymentPlanData.PayPlan.Copy();
 			_hasGoToButtons=hasGoToButtons;
 			Lan.F(this);
@@ -67,16 +67,23 @@ namespace OpenPmsDental {
 			if(ListOrthoCaseProcsForNewPayPlan!=null) {
 				_isForNewOrthoCase=true;
 			}
-			#region Set Data
+			if(Reads_Open()) {
+				return;
+			}
 			//OS-BILLING (docs/specs/od-service-jobs-api.md, section 7): the OpenPMS API issues the charges due (issueDynamicPayPlanCharges); the program
 			//no longer issues them itself.
 			if(!_payPlanOld.IsNew && _payPlanOld.PayPlanNum>0) {
 				BillingChargesL.IssueDynamicPayPlanCharges(_payPlanOld.PayPlanNum);
 			}
 			LoadPayDataFromDB();
+			Fill();
+		}
+
+		private void Fill() {
+			#region Set Data
 			if(_dynamicPaymentPlanData.PayPlan.IsNew && !ListOrthoCaseProcsForNewPayPlan.IsNullOrEmpty()) {
 				List<long> listProcNums=ListOrthoCaseProcsForNewPayPlan.ConvertAll(x=>x.ProcNum);
-				List<AccountEntry> listAccountEntries=PayPlanEdit.GetAccountEntriesUnattachedToDynamicPaymentPlan(_dynamicPaymentPlanData).FindAll(x=>listProcNums.Contains(x.ProcNum));
+				List<AccountEntry> listAccountEntries=GetAccountEntriesUnattached().FindAll(x=>listProcNums.Contains(x.ProcNum));
 				AddProcedures(listAccountEntries);
 			}
 			#endregion
@@ -84,8 +91,8 @@ namespace OpenPmsDental {
 			comboCategory.Items.AddDefNone();
 			comboCategory.Items.AddDefs(Defs.GetDefsForCategory(DefCat.PayPlanCategories,true));
 			comboCategory.SetSelectedDefNum(_dynamicPaymentPlanData.PayPlan.PlanCategory); 
-			textPatient.Text=Patients.GetLim(_dynamicPaymentPlanData.PayPlan.PatNum).GetNameLF();
-			textGuarantor.Text=Patients.GetLim(_dynamicPaymentPlanData.PayPlan.Guarantor).GetNameLF();
+			textPatient.Text=GetPatientLim(_dynamicPaymentPlanData.PayPlan.PatNum)?.GetNameLF()??"";
+			textGuarantor.Text=GetPatientLim(_dynamicPaymentPlanData.PayPlan.Guarantor)?.GetNameLF()??"";
 			SetTermsFromDb();
 			textAmtPaid.Text=_dynamicPaymentPlanData.AmountPaid.ToStringNetFx("f");
 			textCompletedAmt.Text=_dynamicPaymentPlanData.PayPlan.CompletedAmt.ToStringNetFx("f");
@@ -119,9 +126,8 @@ namespace OpenPmsDental {
 			}
 			checkExcludePast.Checked=PrefC.GetBool(PrefName.PayPlansExcludePastActivity);
 			radioTpTreatAsComplete.Enabled=true;
-			OrthoPlanLink orthoPlanLink=OrthoPlanLinks.GetOrthoPlanLinkOfType(OrthoPlanLinkType.PatPayPlan,_dynamicPaymentPlanData.PayPlan.PayPlanNum);
 			if(_isForNewOrthoCase //new ortho case or existing ortho case with TPOption set to 'Await Complete'
-				|| (orthoPlanLink!=null && _dynamicPaymentPlanData.PayPlan.DynamicPayPlanTPOption==DynamicPayPlanTPOptions.AwaitComplete)) {
+				|| (IsOfOrthoCase() && _dynamicPaymentPlanData.PayPlan.DynamicPayPlanTPOption==DynamicPayPlanTPOptions.AwaitComplete)) {
 				radioTpAwaitComplete.Checked=true; //Select this because it's the only valid option for Ortho cases.
 				radioTpTreatAsComplete.Enabled=false; //Disable this as it will cause issues if used with Ortho cases.
 			}
@@ -130,11 +136,8 @@ namespace OpenPmsDental {
 			if(PrefC.GetBool(PrefName.PayPlansUseSheets)) {
 				SetPrintButtonsForSheet();
 			}
-			List<PayPlan> listPayPlansOvercharged=PayPlans.GetOverChargedPayPlans(new List<long>{_dynamicPaymentPlanData.PayPlan.PayPlanNum});
-			for(int i=0;i<listPayPlansOvercharged.Count;i++) {
-				if(_dynamicPaymentPlanData.PayPlan.PayPlanNum==listPayPlansOvercharged[i].PayPlanNum) {
-					labelOverchargedWarning.Visible=true;
-				}
+			if(IsOvercharged()) {
+				labelOverchargedWarning.Visible=true;
 			}
 			FillCharges();
 			FillProduction();
@@ -145,7 +148,7 @@ namespace OpenPmsDental {
 				signatureBoxWrapper.Visible=true;
 				groupBoxSignature.Visible=true;
 				butSignPrint.Text="View && Print";
-				signatureBoxWrapper.FillSignature(_dynamicPaymentPlanData.PayPlan.SigIsTopaz,PayPlans.GetKeyDataForSignature(_dynamicPaymentPlanData.PayPlan),_dynamicPaymentPlanData.PayPlan.Signature);//fill signature
+				signatureBoxWrapper.FillSignature(_dynamicPaymentPlanData.PayPlan.SigIsTopaz,GetSignatureKey(),_dynamicPaymentPlanData.PayPlan.Signature);//fill signature
 			}
 			if(string.IsNullOrEmpty(_dynamicPaymentPlanData.PayPlan.Signature) || !signatureBoxWrapper.IsValid || signatureBoxWrapper.SigIsBlank) {
 				_isSigOldValid=false;
@@ -171,6 +174,10 @@ namespace OpenPmsDental {
 
 		/// <summary>Used to load the local payment plan data. Passing in an optional payPlan will override the use of the class wide pay plan module data. Using the optional for the initial load.</summary>
 		private void LoadPayDataFromDB() {
+			if(_apiDialog!=null) {
+				Reads_LoadNow();
+				return;
+			}
 			_dynamicPaymentPlanData=PayPlanEdit.GetDynamicPaymentPlanModuleData(_dynamicPaymentPlanData.PayPlan);
 			//PAYPLAN-PROJ: the charges to come are read again from the OpenPMS API the next time the grid is filled.
 			_payPlanProjection=null;
@@ -180,6 +187,16 @@ namespace OpenPmsDental {
 			}
 		}
 
+		///<summary>After something of the plan was saved, or refused, while the window stays. Through the API the save's answer brings it (Reads_Take).</summary>
+		private void ShowStored(bool isSilent=false) {
+			if(_apiDialog!=null) {
+				return;
+			}
+			LoadPayDataFromDB();
+			FillCharges(isSilent:isSilent);
+			FillProduction();
+		}
+
 		///<summary>PAYPLAN-PROJ (docs/specs/payplan-projection.md): the charges the grid shows. For the saved plan: those in the database and the charges
 		///to come as the OpenPMS API projects them (one rule, the API's), or those in the database and a note when the charges to come cannot be read.
 		///For terms not saved yet (a new plan, or terms or production changed): the program's preview of those terms, as before.</summary>
@@ -187,7 +204,7 @@ namespace OpenPmsDental {
 			_isScheduleMissing=false;
 			if(!IsShowingSavedPlan(terms)) {
 				ShowScheduleNote("");
-				return PayPlanEdit.GetPayPlanChargesForDynamicPaymentPlanSchedule(_dynamicPaymentPlanData.PayPlan,terms,_dynamicPaymentPlanData.ListPayPlanChargesDb,_dynamicPaymentPlanData.ListPayPlanLinks,_dynamicPaymentPlanData.ListPaySplits);
+				return PayPlanEdit.GetPayPlanChargesForDynamicPaymentPlanSchedule(_dynamicPaymentPlanData.PayPlan,terms,_dynamicPaymentPlanData.ListPayPlanChargesDb,_dynamicPaymentPlanData.ListPayPlanLinks,_dynamicPaymentPlanData.ListPaySplits,_dynamicPaymentPlanData.Facts);
 			}
 			if(_payPlanProjection==null) {
 				_payPlanProjection=BillingChargesL.ReadPayPlanProjection(_dynamicPaymentPlanData.PayPlan);
@@ -224,13 +241,14 @@ namespace OpenPmsDental {
 			if(!rowData.IsChargeRow()) {
 				return;
 			}
-			List<PayPlanCharge> listPayPlanCharges=PayPlanCharges.GetMany(rowData.ListPayPlanChargeNums);
+			using IDisposable held=_apiDialog?.Saves();
+			List<PayPlanCharge> listPayPlanCharges=GetChargesStored(rowData.ListPayPlanChargeNums);
 			List<long> listPayPlanChargeNums=listPayPlanCharges.Select(x => x.PayPlanChargeNum).ToList();
 			if(listPayPlanChargeNums.All(x => x==0)) {
 				MsgBox.Show(Lan.g(this,"The selected charge hasn't been posted yet. Only posted charges can be deleted."));
 				return;
 			}
-			List<PaySplit> listPaySplitsForPayPlanCharges=PaySplits.GetForPayPlanCharges(listPayPlanChargeNums);
+			List<PaySplit> listPaySplitsForPayPlanCharges=GetPaySplitsOn(listPayPlanChargeNums);
 			if(listPaySplitsForPayPlanCharges.Count > 0) {
 				MsgBox.Show(Lan.g(this,"The selected charge couldn't be deleted. Only a debit charge without a payment can be deleted."));
 				return;
@@ -245,12 +263,11 @@ namespace OpenPmsDental {
 			}
 			listPayPlanCharges.FindAll(x => !listPayPlanChargesNotDeleted.Exists(y => y.PayPlanChargeNum==x.PayPlanChargeNum))
 				.ForEach(x => PayPlanChargeLog.MakeEntry(x,PayPlanChargeLog.GetDeleted(x)));
-			LoadPayDataFromDB();
-			FillCharges(isSilent:true);
-			FillProduction();
+			ShowStored(isSilent:true);
 		}
 
 		private void gridCharges_RightClickEdit(object sender, System.EventArgs e) { 
+			using IDisposable held=_apiDialog?.Saves();
 			int index=gridCharges.GetSelectedIndex();
 			if(index==-1) {//Should not happen, menu item is only enabled when exactly 1 row is selected.
 				return;
@@ -274,7 +291,7 @@ namespace OpenPmsDental {
 				MsgBox.Show(Lan.g(this,"The selected charge hasn't been posted yet. Only posted charges can be edited."));
 				return;
 			}
-			List<PaySplit> listPaySplitsForPayPlanCharges=PaySplits.GetForPayPlanCharges(rowData.ListPayPlanChargeNums);
+			List<PaySplit> listPaySplitsForPayPlanCharges=GetPaySplitsOn(rowData.ListPayPlanChargeNums);
 			if(listPaySplitsForPayPlanCharges.Count!=0) {
 				MsgBox.Show(Lan.g(this,"Charges with payments attached cannot be edited."));
 				return;
@@ -297,7 +314,7 @@ namespace OpenPmsDental {
 				}
 				//FormPayPlanChargeEdit sets PayPlanChargeCur to null when the user clicks the delete button on the form.
 				if(LedgerCalls.IsOn()) {
-					LedgerL.TrySavePayPlanCharge(this,listPayPlanCharges[0],payPlanChargeOld,isDeleted:formPayPlanChargeEdit.PayPlanChargeCur==null);//refused: the grid shows what is stored
+					SaveChargeRouted(listPayPlanCharges[0],payPlanChargeOld,isDeleted:formPayPlanChargeEdit.PayPlanChargeCur==null);//refused: the grid shows what is stored
 				}
 				else if(formPayPlanChargeEdit.PayPlanChargeCur==null) {
 					PayPlanCharges.Delete(listPayPlanCharges[0]);
@@ -307,9 +324,7 @@ namespace OpenPmsDental {
 					SaveEditedCharge(listPayPlanCharges[0],payPlanChargeOld,formPayPlanChargeEdit.ListChangeLog);
 				}
 			}
-			LoadPayDataFromDB();
-			FillCharges(isSilent:true);
-			FillProduction();
+			ShowStored(isSilent:true);
 		}
 
 		///<summary>What Edit Payment Plan Charge left, with its line in the Audit Trail (bug 71).</summary>
@@ -417,8 +432,8 @@ namespace OpenPmsDental {
 				gridCharges.EndUpdate();
 				return false;
 			}
-			DataTable tableBundledPayments=PaySplits.GetForPayPlan(_dynamicPaymentPlanData.PayPlan.PayPlanNum);
-			List<GridRow> listRows=PayPlanL.CreateRowsForDynamicPayPlanCharges(listPayPlanChargesExpected, tableBundledPayments,ungrouped:checkUngrouped.Checked);
+			DataTable tableBundledPayments=_dynamicPaymentPlanData.Facts?.TablePaySplits??PaySplits.GetForPayPlan(_dynamicPaymentPlanData.PayPlan.PayPlanNum);
+			List<GridRow> listRows=PayPlanL.CreateRowsForDynamicPayPlanCharges(listPayPlanChargesExpected, tableBundledPayments,ungrouped:checkUngrouped.Checked,_dynamicPaymentPlanData.Facts);
 			int totalsRowIndex = -1; //if -1, then don't show a bold line as the first charge showing has not come due yet.
 			#region Fill Sum Text
 			double balanceAmt=0;
@@ -658,6 +673,7 @@ namespace OpenPmsDental {
 		private void LockTerms(bool doSaveData,bool isUiValid=true) {
 			if(doSaveData) {
 				if(SaveData(isUiValid:isUiValid)) {
+					Reads_ShowSaved();
 					groupTerms.Enabled=false;
 					groupBoxFrequency.Enabled=false;
 					FillCharges(isSilent:true);//PAYPLAN-PROJ: the saved terms' schedule, from the OpenPMS API.
@@ -666,7 +682,7 @@ namespace OpenPmsDental {
 					//failed saving. Return user to form.
 					return;
 				}
-				signatureBoxWrapper.FillSignature(_dynamicPaymentPlanData.PayPlan.SigIsTopaz,PayPlans.GetKeyDataForSignature(_dynamicPaymentPlanData.PayPlan),_dynamicPaymentPlanData.PayPlan.Signature);
+				signatureBoxWrapper.FillSignature(_dynamicPaymentPlanData.PayPlan.SigIsTopaz,GetSignatureKey(),_dynamicPaymentPlanData.PayPlan.Signature);
 			}
 			groupTerms.Enabled=false;
 			groupBoxFrequency.Enabled=false;
@@ -774,6 +790,7 @@ namespace OpenPmsDental {
 			{
 				return;
 			}
+			using IDisposable held=_apiDialog?.Saves();
 			List<PayPlanProductionEntry> listPayPlanProductionEntriesSelected=gridLinkedProduction.SelectedTags<PayPlanProductionEntry>();
 			if(!LedgerL.TrySave(this,() => _dynamicPaymentPlanData=PayPlanEdit.RemoveProductionFromDynamicPaymentPlan(listPayPlanProductionEntriesSelected,_dynamicPaymentPlanData))) {
 				return;
@@ -813,7 +830,7 @@ namespace OpenPmsDental {
 		}
 
 		private void butChangeGuar_Click(object sender,System.EventArgs e) {
-			if(PayPlans.GetAmtPaid(_dynamicPaymentPlanData.PayPlan)!=0) {
+			if((_apiDialog==null ? PayPlans.GetAmtPaid(_dynamicPaymentPlanData.PayPlan) : _dynamicPaymentPlanData.AmountPaid)!=0) {
 				MsgBox.Show(this,"Not allowed to change the guarantor because payments are attached.");
 				return;
 			}
@@ -827,7 +844,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			_dynamicPaymentPlanData.PayPlan.Guarantor=frmPatientSelect.PatNumSelected;
-			textGuarantor.Text=Patients.GetLim(_dynamicPaymentPlanData.PayPlan.Guarantor).GetNameLF();
+			textGuarantor.Text=GetPatientLim(_dynamicPaymentPlanData.PayPlan.Guarantor)?.GetNameLF()??"";
 			FillCharges(isSilent:true);//Don't warn the user if the UI is in an invalid state. Odds are this is the first item they are changing.
 		}
 		
@@ -899,7 +916,7 @@ namespace OpenPmsDental {
 					+", "+Lan.g(this,"APR")+": "+textAPR.Text
 					+", "+Lan.g(this,"Total Cost of Loan")+": "+textTotalCost.Text;
 				textCompletedAmt.Text=PayPlanProductionEntry.GetDynamicPayPlanCompletedAmount(_dynamicPaymentPlanData.PayPlan,_dynamicPaymentPlanData.ListPayPlanProductionEntries).ToStringNetFx("f");
-				signatureBoxWrapper.FillSignature(_dynamicPaymentPlanData.PayPlan.SigIsTopaz,PayPlans.GetKeyDataForSignature(_dynamicPaymentPlanData.PayPlan),_dynamicPaymentPlanData.PayPlan.Signature);
+				signatureBoxWrapper.FillSignature(_dynamicPaymentPlanData.PayPlan.SigIsTopaz,GetSignatureKey(),_dynamicPaymentPlanData.PayPlan.Signature);
 				_createdSchedule=true;
 				return true;
 			}
@@ -959,6 +976,7 @@ namespace OpenPmsDental {
 		}
 
 		private void gridCharges_CellDoubleClick(object sender,OpenPmsDental.UI.ODGridClickEventArgs e) {
+			using IDisposable held=_apiDialog?.Saves();
 			if(gridCharges.ListGridRows[e.Row].Tag==null) {//Prevent double clicking on the "Current Totals" row
 				return;
 			}
@@ -978,7 +996,7 @@ namespace OpenPmsDental {
 					MsgBox.Show(Lan.g(this,"The selected charge hasn't been posted yet. Only posted charges can be edited."));
 					return;
 				}
-				List<PaySplit> listPaySplitsForPayPlanCharges=PaySplits.GetForPayPlanCharges(rowData.ListPayPlanChargeNums);
+				List<PaySplit> listPaySplitsForPayPlanCharges=GetPaySplitsOn(rowData.ListPayPlanChargeNums);
 				if(listPaySplitsForPayPlanCharges.Count!=0) {
 					MsgBox.Show(Lan.g(this,"Charges with payments attached cannot be edited."));
 					return;
@@ -1001,7 +1019,7 @@ namespace OpenPmsDental {
 					}
 					//FormPayPlanChargeEdit sets PayPlanChargeCur to null when the user clicks the delete button on the form.
 					if(LedgerCalls.IsOn()) {
-						LedgerL.TrySavePayPlanCharge(this,listPayPlanCharges[0],payPlanChargeOld,isDeleted:formPayPlanChargeEdit.PayPlanChargeCur==null);//refused: the grid shows what is stored
+						SaveChargeRouted(listPayPlanCharges[0],payPlanChargeOld,isDeleted:formPayPlanChargeEdit.PayPlanChargeCur==null);//refused: the grid shows what is stored
 					}
 					else if(formPayPlanChargeEdit.PayPlanChargeCur==null) {
 						PayPlanCharges.Delete(listPayPlanCharges[0]);
@@ -1018,13 +1036,13 @@ namespace OpenPmsDental {
 					MessageBox.Show(Lans.g(this,"No payment exists.  Please run database maintenance method")+" "+nameof(DatabaseMaintenances.PaySplitWithInvalidPayNum));
 					return;
 				}
-				using FormPayment formPayment=new FormPayment(_dynamicPaymentPlanData.Patient,_dynamicPaymentPlanData.Family,payment,false);//FormPayment may insert and/or update the paysplits. 
+				using FormPayment formPayment=new FormPayment(GetPatientWhole(),GetFamilyWhole(),payment,false);//FormPayment may insert and/or update the paysplits. 
 				formPayment.IsNew=false;
 				formPayment.ShowDialog();
 				if(formPayment.DialogResult==DialogResult.Cancel) {
 					return;
 				}
-				if(formPayment.DialogResult==DialogResult.OK) {//Get changes to the payment from DB
+				if(formPayment.DialogResult==DialogResult.OK && _apiDialog==null) {//Get changes to the payment from DB
 					_dynamicPaymentPlanData.ListPayPlanChargesDb=PayPlanCharges.GetForPayPlan(_dynamicPaymentPlanData.PayPlan.PayPlanNum).OrderBy(x => x.ChargeDate).ToList();
 				}
 			}
@@ -1039,15 +1057,13 @@ namespace OpenPmsDental {
 						return;
 					}
 					//FormClaimEdit inserts and/or updates the claim and/or claimprocs, which could potentially change the bundle.
-					using FormClaimEdit formClaimEdit=new FormClaimEdit(claim,_dynamicPaymentPlanData.Patient,_dynamicPaymentPlanData.Family);
+					using FormClaimEdit formClaimEdit=new FormClaimEdit(claim,GetPatientWhole(),GetFamilyWhole());
 					formClaimEdit.IsNew=false;
 					formClaimEdit.ShowDialog();
 					//Cancel from FormClaimEdit does not cancel payment edits, fill grid every time
 				}
 			}
-			LoadPayDataFromDB();
-			FillCharges(isSilent:true);
-			FillProduction();
+			ShowStored(isSilent:true);
 		}
 
 		private void gridLinkedProduction_CellLeave(object sender,ODGridClickEventArgs e) {
@@ -1078,6 +1094,7 @@ namespace OpenPmsDental {
 
 		///<summary>When the button to issue new charges is pressed.</summary>
 		private void butAddCharge_Click(object sender,EventArgs e) {
+			using IDisposable held=_apiDialog?.Saves();
 			if(_isScheduleMissing) {//PAYPLAN-PROJ
 				MsgBox.Show(Lan.g(this,"The next charge cannot be read from the OpenPMS API right now. Reopen the plan when it is back."));
 				return;
@@ -1100,25 +1117,26 @@ namespace OpenPmsDental {
 				return;
 			}
 			if(LedgerCalls.IsOn()) {//MA-ROUTE-LEDGER: refused, the grid shows what is stored
-				LedgerL.TrySave(this,() => PayPlanSaves.IssueNext(_dynamicPaymentPlanData.PayPlan,payPlanChargeNext,payPlanChargeProjected,_dynamicPaymentPlanData.ListPayPlanChargesDb));
-				LoadPayDataFromDB();
-				FillCharges();
-				FillProduction();
+				if(!LedgerL.TrySave(this,() => PayPlanSaves.IssueNext(_dynamicPaymentPlanData.PayPlan,payPlanChargeNext,payPlanChargeProjected,_dynamicPaymentPlanData.ListPayPlanChargesDb,
+					_dynamicPaymentPlanData.Facts?.ETag??"")))
+				{
+					Reads_AskAnew();
+				}
+				ShowStored();
 				return;
 			}
 			//Insert the charge.
 			payPlanChargeNext.PayPlanChargeNum=PayPlanCharges.Insert(payPlanChargeNext);
 			PayPlanChargeLog.MakeEntry(payPlanChargeNext,PayPlanChargeLog.GetAdded(payPlanChargeNext));
 			//Refresh the charges grid
-			LoadPayDataFromDB();
-			FillCharges();
-			FillProduction();
+			ShowStored();
 		}
 
 		private void butSignPrint_Click(object sender,EventArgs e) {
 			if(!SaveData()) {
 				return;
 			}
+			Reads_ShowSaved();
 			if(!_dynamicPaymentPlanData.PayPlan.IsLocked) {//if not permanently locked
 				butUnlock.Visible=true;
 			}
@@ -1269,12 +1287,12 @@ namespace OpenPmsDental {
 				List<PayPlanCharge> listExpectedPayPlanChargesAwaitingCompletion=new List<PayPlanCharge>();
 				if(terms.DynamicPayPlanTPOption==DynamicPayPlanTPOptions.AwaitComplete) {
 					List<PayPlanCharge> listPayPlanChargesExpectedDownPayment=PayPlanEdit.GetDownPaymentChargesExpected(_dynamicPaymentPlanData.PayPlan,terms,
-						_dynamicPaymentPlanData.ListPayPlanLinks,_dynamicPaymentPlanData.Family);//a print stores nothing
+						_dynamicPaymentPlanData.ListPayPlanLinks,_dynamicPaymentPlanData.Family,_dynamicPaymentPlanData.Facts);//a print stores nothing
 					listExpectedPayPlanChargesAwaitingCompletion=PayPlanEdit.GetListExpectedChargesAwaitingCompletion(_dynamicPaymentPlanData.ListPayPlanChargesDb,terms,_dynamicPaymentPlanData.Family,_dynamicPaymentPlanData.ListPayPlanLinks,
 						_dynamicPaymentPlanData.PayPlan,isNextPeriodOnly:false,listPaySplits:_dynamicPaymentPlanData.ListPaySplits,
-						listExpectedChargesDownPayment:listPayPlanChargesExpectedDownPayment);
+						listExpectedChargesDownPayment:listPayPlanChargesExpectedDownPayment,payPlanFacts:_dynamicPaymentPlanData.Facts);
 				}
-				DataTable tableBundledPayments=PaySplits.GetForPayPlan(_dynamicPaymentPlanData.PayPlan.PayPlanNum);
+				DataTable tableBundledPayments=_dynamicPaymentPlanData.Facts?.TablePaySplits??PaySplits.GetForPayPlan(_dynamicPaymentPlanData.PayPlan.PayPlanNum);
 				DataTable table=new DataTable();
 				table.Columns.Add("date");
 				if(listExpectedPayPlanChargesAwaitingCompletion.Count>0) {
@@ -1304,7 +1322,7 @@ namespace OpenPmsDental {
 					}
 				}
 				else {//This is so that when the user prints, it will only print the merged rows and not the expanded rows. This may change in the future. 
-					List<GridRow> listRows=PayPlanL.CreateRowsForDynamicPayPlanCharges(_dynamicPaymentPlanData.ListPayPlanChargesExpected,tableBundledPayments,ungrouped:false);
+					List<GridRow> listRows=PayPlanL.CreateRowsForDynamicPayPlanCharges(_dynamicPaymentPlanData.ListPayPlanChargesExpected,tableBundledPayments,ungrouped:false,_dynamicPaymentPlanData.Facts);
 					for(int i=0;i<listRows.Count;i++) {
 						row=table.NewRow();
 						row["date"]=listRows[i].Cells[0].Text;
@@ -1328,7 +1346,7 @@ namespace OpenPmsDental {
 					finalBalance=gridCharges.ListGridRows[gridCharges.ListGridRows.Count-1].Cells[6].Text;
 				}
 				for(int i = 0;i<listExpectedPayPlanChargesAwaitingCompletion.Count;i++) {
-					GridRow rowForCharge=PayPlanL.CreateRowForPayPlanCharge(listExpectedPayPlanChargesAwaitingCompletion[i],0,isDynamic:true);
+					GridRow rowForCharge=PayPlanL.CreateRowForPayPlanCharge(listExpectedPayPlanChargesAwaitingCompletion[i],0,isDynamic:true,_dynamicPaymentPlanData.Facts);
 					row=table.NewRow();
 					row["date"]="TBD";
 					row["prov"]=rowForCharge.Cells[1].Text;
@@ -1371,7 +1389,7 @@ namespace OpenPmsDental {
 			{
 				return;
 			}
-			if(PayPlans.GetOne(_dynamicPaymentPlanData.PayPlan.PayPlanNum)==null) {
+			if(_apiDialog==null && PayPlans.GetOne(_dynamicPaymentPlanData.PayPlan.PayPlanNum)==null) {//through the API the save says so
 				//The payment plan no longer exists in the database. 
 				MsgBox.Show(this,"This payment plan has been deleted by another user.");
 				return;
@@ -1517,7 +1535,7 @@ namespace OpenPmsDental {
 		///isUiValid is false when another method has run TryGetTermsFromUI and returned false, 
 		///meaning an error message has been presented and we don't want to present another here.</summary>
 		private bool SaveData(bool isPrinting=false,bool isUiValid=true) {
-			if(_dynamicPaymentPlanData.PayPlan.PayPlanNum!=0 && PayPlans.GetOne(_dynamicPaymentPlanData.PayPlan.PayPlanNum)==null) {//0: not stored before this save (MA-ROUTE-LEDGER)
+			if(_apiDialog==null && _dynamicPaymentPlanData.PayPlan.PayPlanNum!=0 && PayPlans.GetOne(_dynamicPaymentPlanData.PayPlan.PayPlanNum)==null) {//0: not stored before this save (MA-ROUTE-LEDGER)
 				//The payment plan no longer exists in the database. 
 				MsgBox.Show(this,"This payment plan has been deleted by another user.");
 				return false;
@@ -1547,8 +1565,10 @@ namespace OpenPmsDental {
 				if(!SaveRouted(terms)) {
 					return false;
 				}
-				LoadPayDataFromDB();
-				FillUiForSavedPayPlan();
+				if(_apiDialog==null) {//else a caller that stays open asks for it (Reads_ShowSaved)
+					LoadPayDataFromDB();
+					FillUiForSavedPayPlan();
+				}
 				return true;
 			}
 			try {
@@ -1587,7 +1607,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			if(LedgerCalls.IsOn()) {
-				if(LedgerL.TrySave(this,() => PayPlanSaves.Delete(_dynamicPaymentPlanData.PayPlan,_payPlanOld))) {
+				if(LedgerL.TrySave(this,() => PayPlanSaves.Delete(_dynamicPaymentPlanData.PayPlan,_payPlanOld,eTagShown:_eTagShown))) {
 					DialogResult=DialogResult.OK;
 				}
 				return;
