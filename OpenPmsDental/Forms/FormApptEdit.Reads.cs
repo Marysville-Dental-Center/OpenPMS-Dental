@@ -13,6 +13,7 @@ using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.AppointmentsArea;
 using OpenPmsDentalBusiness.Api.InsuranceSetup;
+using OpenPmsDentalBusiness.Api.Procs;
 using OpenPmsDentalBusiness.Api.Rows;
 using Task=System.Threading.Tasks.Task;
 
@@ -348,6 +349,21 @@ namespace OpenPmsDental {
 			TakeCoverage(loadData);
 			_loadData.ListClaimProcHists=loadData.ListClaimProcHists;
 			_isCoverageRead=true;
+		}
+
+		///<summary>Edit Procedure for a stored procedure of the appointment. A window that reads it itself (READS-CHART) needs the coverage and what was used of the benefits only for the window of an estimate: read then.
+		///</summary>
+		private FormProcEdit Reads_MakeProcEdit(Procedure procedure) {
+			(List<ClaimProcHist>,List<ClaimProcHist>) GetHists() {
+				Reads_NeedCoverage();
+				return (_loadData.ListClaimProcHists,FormProcEdit.GetHistsLoop(procedure.ProcNum,Procedures.GetTpForPats(new List<long> { _appointment.PatNum }),ClaimProcs.RefreshForTP(_appointment.PatNum)));
+			}
+			if(ProcedureReads.IsOn()) {
+				Family family=Patients.GetFamily(_appointment.PatNum);//the appointment's answer has not the columns that the fees need
+				return new FormProcEdit(procedure,family.GetPatient(_appointment.PatNum)??_patient,family) { FuncGetClaimProcHists=GetHists };
+			}
+			(List<ClaimProcHist> listClaimProcHists,List<ClaimProcHist> listClaimProcHistsLoop)=GetHists();
+			return new FormProcEdit(procedure,_patient,_family) { ListClaimProcHists=listClaimProcHists,ListClaimProcHistsLoop=listClaimProcHistsLoop };
 		}
 
 		///<summary>The answer has the columns that the window shows; a message or another window can need the others.</summary>

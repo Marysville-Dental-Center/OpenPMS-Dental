@@ -64,7 +64,6 @@ namespace OpenPmsDental {
 		private string _imagesShown="";
 
 		private static bool IsReadThroughApi => ApiRouting.IsReadInThisBuild(ApiArea.Clinical);
-		private static bool IsTreatPlanReadThroughApi => ApiRouting.IsReadInThisBuild(ApiArea.TreatmentPlans);
 
 		///<summary>Around what a handler saves: the answer of a save brings the module. Null, which does nothing, while the module is read from the database.</summary>
 		private ApiSaveScope? SavesOfChart() {
@@ -219,7 +218,7 @@ namespace OpenPmsDental {
 				if(procNum>0) {//a new one comes after none
 					List<Procedure> listProcedures=isByPriority ? Procedures.GetListTPandTPi(Procedures.Refresh(patNum)).ToList() : Procedures.GetTpForPats(new List<long> { patNum });
 					List<ClaimProc> listClaimProcs=ClaimProcs.RefreshForTP(patNum);
-					listClaimProcHistsLoop=listProcedures.TakeWhile(x => x.ProcNum!=procNum).SelectMany(x => ClaimProcs.GetHistForProc(listClaimProcs,x,x.CodeNum)).ToList();
+					listClaimProcHistsLoop=FormProcEdit.GetHistsLoop(procNum,listProcedures,listClaimProcs);
 				}
 				return (ClaimProcs.GetPatientData(patNum,listBenefits,listPatPlans,listInsPlans,listInsSubs),listClaimProcHistsLoop);
 			};

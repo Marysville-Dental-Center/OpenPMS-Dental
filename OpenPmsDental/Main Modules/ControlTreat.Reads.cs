@@ -179,6 +179,36 @@ namespace OpenPmsDental {
 			_listProceduresTP=Procedures.SortListByTreatPlanPriority(_listProcedures.FindAll(x => x.ProcStatus==ProcStat.TP || x.ProcStatus==ProcStat.TPi));
 			_listClaimProcs=ClaimProcs.RefreshForTP(PatientCur.PatNum);
 		}
+
+		///<summary>What Edit Procedure gets of a procedure on the plan: the patient, and what was used of the benefits before it. A window that reads the procedure itself (READS-CHART) needs that only for the window of an
+		///estimate, so it is read then, of the patient shown now, and nothing of the module changes with it.</summary>
+		private Action<FormProcEdit> PrepareProcEdit(TreatPlan treatPlan,long procNum,out Patient patient,out Family family) {
+			//If this is the active plan, only the planned procedures that are attached to it count
+			List<ClaimProcHist> GetLoop(List<Procedure> listProceduresTP,List<ClaimProc> listClaimProcs,List<TreatPlanAttach> listTreatPlanAttaches) {
+				return FormProcEdit.GetHistsLoop(procNum,listProceduresTP.Where(x => x.ProcNum==procNum || treatPlan.TPStatus!=TreatPlanStatus.Active
+					|| listTreatPlanAttaches.Any(y => y.ProcNum==x.ProcNum && y.TreatPlanNum==treatPlan.TreatPlanNum)),listClaimProcs);
+			}
+			List<TreatPlanAttach> listTreatPlanAttachesShown=_loadActiveTPData.ListTreatPlanAttaches;
+			if(!ProcedureReads.IsOn()) {
+				ReadWhole();
+				patient=PatientCur;
+				family=_family;
+				List<ClaimProcHist> listClaimProcHists=_listClaimProcHists;
+				List<ClaimProcHist> listClaimProcHistsLoop=GetLoop(_listProceduresTP,_listClaimProcs,listTreatPlanAttachesShown);
+				return formProcEdit => {
+					formProcEdit.ListClaimProcHists=listClaimProcHists;
+					formProcEdit.ListClaimProcHistsLoop=listClaimProcHistsLoop;
+				};
+			}
+			long patNum=PatientCur.PatNum;
+			DateTime dateTimeAsOf=dateTimeTP.Value;
+			family=Patients.GetFamily(patNum);//the plan's answer has no family, and a masked birth date without the age
+			patient=family.GetPatient(patNum)??PatientCur;
+			return formProcEdit => formProcEdit.FuncGetClaimProcHists=() => {
+				List<Procedure> listProceduresTP=Procedures.SortListByTreatPlanPriority(Procedures.Refresh(patNum).FindAll(x => x.ProcStatus==ProcStat.TP || x.ProcStatus==ProcStat.TPi));
+				return (TreatmentPlanModules.GetPatientAndCoverage(patNum,dateTimeAsOf).HistList,GetLoop(listProceduresTP,ClaimProcs.RefreshForTP(patNum),listTreatPlanAttachesShown));
+			};
+		}
 		#endregion Asking
 
 		#region Showing

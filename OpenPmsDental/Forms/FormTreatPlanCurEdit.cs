@@ -58,6 +58,9 @@ namespace OpenPmsDental {
 				}
 				_treatPlanOld=TreatPlanCur.Copy();
 			}
+			else {
+				TreatPlanCur.TPType=DiscountPlanSubs.HasDiscountPlan(TreatPlanCur.PatNum) ? TreatPlanType.Discount : TreatPlanType.Insurance;
+			}
 			_treatPlanUnassigned=TreatPlans.GetUnassigned(TreatPlanCur.PatNum);
 			_listTreatPlanAttachesAll=TreatPlanAttaches.GetAllForPatNum(TreatPlanCur.PatNum);
 			_listProceduresAll=Procedures.GetProcsByStatusForPat(TreatPlanCur.PatNum,new[] { ProcStat.TP,ProcStat.TPi });

@@ -29,6 +29,9 @@ namespace OpenPmsDental {
 		///<summary>The user has said that a date may differ from its appointment's, in this click of Save.</summary>
 		private bool _isAppointmentDateAsked;
 
+		///<summary>READS-CLINICAL: what the caller knows of the procedures' claims, for whether one of them is on a claim. Null: the window reads it.</summary>
+		public List<ClaimProc> ListClaimProcsKnown;
+
 		public FormProcEditAll() {
 			InitializeComponent();
 			InitializeLayoutManager();
@@ -67,7 +70,7 @@ namespace OpenPmsDental {
 				butSave.Enabled=false;
 				butEditAnyway.Enabled=false;
 			}
-			List<ClaimProc> listClaimProcs=ClaimProcs.Refresh(ListProcedures[0].PatNum);
+			List<ClaimProc> listClaimProcs=ListClaimProcsKnown??ClaimProcs.Refresh(ListProcedures[0].PatNum);
 			if(Procedures.IsAttachedToClaim(ListProcedures,listClaimProcs)){
 				//StartedAttachedToClaim=true;
 				//however, this doesn't stop someone from creating a claim while this window is open,

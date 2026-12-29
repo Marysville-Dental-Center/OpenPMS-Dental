@@ -307,6 +307,13 @@ namespace OpenPmsApi.Tests {
 					Click("checkNotes");
 					Click("checkTPChart");//the plans are offered only with it
 					Click("checkTreatPlans");
+					moduleRig.TakeCallsIfAny();
+					moduleRig.Call("tabControlImages_Selecting",null,0);//the tab "All" opens the pictures, and closes them
+					Look("pictures");
+					Assert.IsTrue(!isApi || moduleRig.TakeCalls().SequenceEqual(new[] { "GET /chartmodules/"+_chartDb.Anna.PatNum+" again" }),"One question, and no second opening.");
+					moduleRig.Call("tabControlImages_Selecting",null,0);
+					Look("without pictures");
+					Assert.IsTrue(!isApi || moduleRig.TakeCalls().Count==0,"What only hides asks nothing.");
 				}
 				for(int i=0;i<arrayTexts[0].Count;i++) {
 					Assert.AreEqual(arrayTexts[0][i],arrayTexts[1][i]);
@@ -321,6 +328,7 @@ namespace OpenPmsApi.Tests {
 				StringAssert.Contains(arrayTexts[1][4],"The first version.");
 				StringAssert.Contains(arrayTexts[1][4],"Sample deleted form");
 				StringAssert.Contains(string.Join("\n",arrayTexts[1]),"Active Treatment Plan");
+				StringAssert.Matches(arrayTexts[1].Single(x => x.StartsWith("pictures\n",StringComparison.Ordinal)),new System.Text.RegularExpressions.Regex("== pictures: .*Sample letter"));
 			});
 		}
 
@@ -518,6 +526,53 @@ namespace OpenPmsApi.Tests {
 				CollectionAssert.AreEqual(new[] { "GET /chartmodules/"+_chartDb.Anna.PatNum+" again" },moduleRig.TakeCalls());
 				Assert.AreEqual(0,moduleRig.ListTold.Count,"Nobody chose a patient.");
 			});
+		}
+
+		///<summary>With the menu and with the Delete key: one call with the ETags that the rows came with, and its answer has the module, so nothing is asked afterwards.</summary>
+		[DataTestMethod]
+		[Timeout(180000)]
+		[DataRow(false)]
+		[DataRow(true)]
+		public void DeletingMarkedRows_IsOneCall_AndItsAnswerBringsTheModule(bool isByKey) {
+			List<string> listMessages=WindowRig.Run(() => {
+				using ModuleRig moduleRig=new ModuleRig(isApi:true);
+				moduleRig.RouteSaves();
+				moduleRig.Show(_chartDb.Anna);
+				List<int> listIndexes=Enumerable.Range(0,moduleRig.Prog.ListGridRows.Count).Where(x => moduleRig.Prog.ListGridRows[x].Tag is DataRow dataRow && dataRow["ProcNum"].ToString()!="0"
+					&& new[] { ((int)ProcStat.R).ToString(),((int)ProcStat.Cn).ToString() }.Contains(dataRow["ProcStatus"].ToString())).ToList();
+				Assert.AreEqual(2,listIndexes.Count,"One that was referred out, and a condition.");
+				List<long> listProcNums=listIndexes.Select(x => long.Parse(((DataRow)moduleRig.Prog.ListGridRows[x].Tag)["ProcNum"].ToString()!)).OrderBy(x => x).ToList();
+				List<JsonObject> listBodies=new List<JsonObject>();
+				moduleRig.Kit!.Lists.Serve(ApiOperations.DeleteProcedures,call => {
+					listBodies.Add(call.Body.DeepClone().AsObject());
+					moduleRig.Practice!.Edit(_chartDb.Anna.PatNum,x => {
+						foreach(JsonNode? jsonNode in x["ProgressNotes"]!.AsArray().Where(y => (string?)y!["ObjectType"]=="Procedure" && listProcNums.Contains((long)y["ObjectNum"]!)).ToList()) {
+							x["ProgressNotes"]!.AsArray().Remove(jsonNode);
+						}
+					});
+					return new JsonObject { ["Deleted"]=call.Body["ProcNums"]!.DeepClone(),["AptNumsDeleted"]=new JsonArray(),["Skipped"]=new JsonArray() };
+				});
+				int countRows=moduleRig.Prog.ListGridRows.Count;
+				listIndexes.ForEach(x => moduleRig.Prog.SetSelected(x,true));
+				moduleRig.TakeCalls();
+				if(isByKey) {
+					moduleRig.Call("gridProg_KeyDown",null,new KeyEventArgs(Keys.Delete));
+				}
+				else {
+					moduleRig.Call("menuItemDelete_Click",null,EventArgs.Empty);
+				}
+				moduleRig.WaitShown();
+				Assert.AreEqual(1,listBodies.Count);
+				CollectionAssert.AreEqual(listProcNums,listBodies[0]["ProcNums"]!.AsArray().Select(x => (long)x!).OrderBy(x => x).ToList());
+				CollectionAssert.AreEquivalent(listProcNums.Select(x => "\"procedure"+x+"\"").ToList(),listBodies[0]["ETags"]!.AsObject().Select(x => (string)x.Value!).ToList());
+				CollectionAssert.AreEqual(new[] { "POST /procedurelogs/Remove" },moduleRig.TakeCalls());
+				Assert.AreEqual(countRows-2,moduleRig.Prog.ListGridRows.Count);
+			},form => {
+				form.BeginInvoke(new Action(() => form.DialogResult=DialogResult.Yes));
+				return true;
+			});
+			Assert.AreEqual(1,listMessages.Count,string.Join(" | ",listMessages));
+			StringAssert.Contains(listMessages[0],"Delete the 2 selected items?");
 		}
 
 		///<summary>While a window is open over the program, the module behind it keeps what the window was opened with.</summary>

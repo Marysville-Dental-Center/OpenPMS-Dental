@@ -298,24 +298,19 @@ namespace OpenPmsDental {
 		private void OpenServiceDateViewObject(ServiceDateViewRow row) {
 			using ApiSaveScope apiSaveScope=SavesOfAccount();//READS-RD6
 			if(row.IsProcedure) {
-				Procedure procedure=Procedures.GetOneProc(row.ProcNum,true);
+				Procedure procedure=FormProcEdit.GetToOpen(row.ProcNum,row.PatNum);
 				if(procedure==null || procedure.ProcNum==0) {
 					MsgBox.Show(this,"The procedure has been deleted.");
 					return;
 				}
-				Patient patient=GetPatientWhole(_family.GetPatient(procedure.PatNum)??_patient);
+				Action<FormProcEdit> actionPrepare=PrepareProcEdit(_family.GetPatient(procedure.PatNum)??_patient,out Patient patient,out Family family);
 				if(PatientWindowsOpen!=null) {//FB-2d-3: beside the program; the module refreshes when it closes
 					long patNumShown=_patient.PatNum;
-					List<ClaimProcHist> listClaimProcHists=GetClaimProcHists();
-					BesideProgramWindows.ShowProcEdit(PatientWindowsOpen,FindForm(),procedure,patient,GetFamilyWhole(),formProcEditPrepare => {
-						formProcEditPrepare.ListClaimProcHists=listClaimProcHists;
-						formProcEditPrepare.ListClaimProcHistsLoop=new List<ClaimProcHist>();
-					},isSaved => RefreshIfShowing(patNumShown));
+					BesideProgramWindows.ShowProcEdit(PatientWindowsOpen,FindForm(),procedure,patient,family,actionPrepare,isSaved => RefreshIfShowing(patNumShown));
 					return;
 				}
-				using FormProcEdit formProcEdit=new FormProcEdit(procedure,patient,GetFamilyWhole());
-				formProcEdit.ListClaimProcHists=GetClaimProcHists();
-				formProcEdit.ListClaimProcHistsLoop=new List<ClaimProcHist>();
+				using FormProcEdit formProcEdit=new FormProcEdit(procedure,patient,family);
+				actionPrepare(formProcEdit);
 				formProcEdit.ShowDialog();
 			}
 			else if(ServiceDateViews.IsAdjustmentType(row.TranType)) {

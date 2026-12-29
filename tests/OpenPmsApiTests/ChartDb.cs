@@ -211,7 +211,11 @@ namespace OpenPmsApi.Tests {
 			AddSheet(Clone,"Sample form of the clone",false,"sample");
 			long eFormNum=Crud.EFormCrud.Insert(new B.EForm { PatNum=Anna.PatNum,Description="Sample history",DateTimeShown=DateDone.AddHours(8.5),FormType=B.EnumEFormType.PatientForm });
 			Crud.EFormFieldCrud.Insert(new B.EFormField { EFormNum=eFormNum,PatNum=Anna.PatNum,FieldType=B.EnumEFormFieldType.SigBox,ValueString="sample" });
-			long imageCat=B.Defs.GetDefsForCategory(B.DefCat.ImageCats,true)[0].DefNum;
+			B.Def defImageCat=B.Defs.GetDefsForCategory(B.DefCat.ImageCats,true)[0];
+			defImageCat.ItemValue+="X";//one that the Chart shows
+			Crud.DefCrud.Update(defImageCat);
+			B.Defs.RefreshCache();
+			long imageCat=defImageCat.DefNum;
 			long docNum=Crud.DocumentCrud.Insert(new B.Document { PatNum=Anna.PatNum,DocCategory=imageCat,FileName="letter.docx",Description="Sample letter",DateCreated=DateDone.AddHours(17),ProvNum=_provNum,UserNum=_userNum });
 			B.DataCore.NonQ("UPDATE document SET ChartLetterStatus="+(int)B.EnumChartLetterStatus.Current+",Signature='sample' WHERE DocNum="+docNum);
 		}

@@ -631,20 +631,15 @@ namespace OpenPmsDental {
 			_scrollValueWhenDoubleClick=gridAccount.ScrollValue;
 			DataTable table=_dataSetMain.Tables["account"];
 			if(table.Rows[e.Row]["ProcNum"].ToString()!="0") {
-				Procedure procedure=Procedures.GetOneProc(PIn.Long(table.Rows[e.Row]["ProcNum"].ToString()),true);
-				Patient patient=GetPatientWhole(_family.GetPatient(procedure.PatNum));
+				Procedure procedure=FormProcEdit.GetToOpen(PIn.Long(table.Rows[e.Row]["ProcNum"].ToString()),PIn.Long(table.Rows[e.Row]["PatNum"].ToString()));
+				Action<FormProcEdit> actionPrepare=PrepareProcEdit(_family.GetPatient(procedure.PatNum),out Patient patient,out Family family);
 				if(PatientWindowsOpen!=null) {//FB-2d-3: beside the program; the module refreshes when it closes
 					long patNumShown=_patient.PatNum;
-					List<ClaimProcHist> listClaimProcHists=GetClaimProcHists();
-					BesideProgramWindows.ShowProcEdit(PatientWindowsOpen,FindForm(),procedure,patient,GetFamilyWhole(),formProcEditPrepare => {
-						formProcEditPrepare.ListClaimProcHists=listClaimProcHists;
-						formProcEditPrepare.ListClaimProcHistsLoop=new List<ClaimProcHist>();
-					},isSaved => RefreshIfShowing(patNumShown));
+					BesideProgramWindows.ShowProcEdit(PatientWindowsOpen,FindForm(),procedure,patient,family,actionPrepare,isSaved => RefreshIfShowing(patNumShown));
 					return;
 				}
-				using FormProcEdit formProcEdit=new FormProcEdit(procedure,patient,GetFamilyWhole());
-				formProcEdit.ListClaimProcHists=GetClaimProcHists();
-				formProcEdit.ListClaimProcHistsLoop=new List<ClaimProcHist>();
+				using FormProcEdit formProcEdit=new FormProcEdit(procedure,patient,family);
+				actionPrepare(formProcEdit);
 				formProcEdit.ShowDialog();
 			}
 			else if(table.Rows[e.Row]["AdjNum"].ToString()!="0") {

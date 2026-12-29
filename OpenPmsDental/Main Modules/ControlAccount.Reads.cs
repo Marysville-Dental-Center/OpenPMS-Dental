@@ -15,6 +15,7 @@ using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.AccountArea;
+using OpenPmsDentalBusiness.Api.Procs;
 
 namespace OpenPmsDental {
 	public partial class ControlAccount {
@@ -175,8 +176,29 @@ namespace OpenPmsDental {
 			if(_accountModuleData==null) {
 				return _loadData.HistList;
 			}
-			List<Benefit> listBenefits=Benefits.Refresh(_loadData.ListPatPlans,_loadData.ListInsSubs);
-			return ClaimProcs.GetHistList(_patient.PatNum,listBenefits,_loadData.ListPatPlans,_loadData.ListInsPlans,DateTime.Today,_loadData.ListInsSubs);
+			return GetClaimProcHists(_patient.PatNum,_loadData);
+		}
+
+		private static List<ClaimProcHist> GetClaimProcHists(long patNum,AccountModules.LoadData loadData) {
+			List<Benefit> listBenefits=Benefits.Refresh(loadData.ListPatPlans,loadData.ListInsSubs);
+			return ClaimProcs.GetHistList(patNum,listBenefits,loadData.ListPatPlans,loadData.ListInsPlans,DateTime.Today,loadData.ListInsSubs);
+		}
+
+		///<summary>What Edit Procedure gets of a procedure in the account: the patient, and what was used of the benefits before it. A window that reads the procedure itself (READS-CHART) needs that only for the window of an
+		///estimate, so it is read then, of the patient shown now, and reads the whole patient when it needs one.</summary>
+		private Action<FormProcEdit> PrepareProcEdit(Patient patientOfProcedure,out Patient patient,out Family family) {
+			patient=ProcedureReads.IsOn() ? patientOfProcedure : GetPatientWhole(patientOfProcedure);
+			family=ProcedureReads.IsOn() ? _family : GetFamilyWhole();
+			if(!ProcedureReads.IsOn() || _accountModuleData==null) {
+				List<ClaimProcHist> listClaimProcHists=GetClaimProcHists();
+				return formProcEdit => {
+					formProcEdit.ListClaimProcHists=listClaimProcHists;
+					formProcEdit.ListClaimProcHistsLoop=new List<ClaimProcHist>();
+				};
+			}
+			long patNum=_patient.PatNum;
+			AccountModules.LoadData loadData=_loadData;
+			return formProcEdit => formProcEdit.FuncGetClaimProcHists=() => (GetClaimProcHists(patNum,loadData),new List<ClaimProcHist>());
 		}
 
 		///<summary>For an action that means the whole account when no row is selected: false when it can go on now. True when older entries are still on their way: the action runs again once they are here, and

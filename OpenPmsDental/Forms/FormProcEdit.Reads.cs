@@ -41,6 +41,11 @@ namespace OpenPmsDental {
 			return ProcedureReads.IsOn() ? new Procedure { ProcNum=procNum,PatNum=patNum } : Procedures.GetOneProc(procNum,true);
 		}
 
+		///<summary>What the planned procedures before this one use of the benefits, in the order that the caller lists them. Without the procedure among them, all of them come before it.</summary>
+		public static List<ClaimProcHist> GetHistsLoop(long procNum,IEnumerable<Procedure> listProceduresTP,List<ClaimProc> listClaimProcs) {
+			return listProceduresTP.TakeWhile(x => x.ProcNum!=procNum).SelectMany(x => ClaimProcs.GetHistForProc(listClaimProcs,x,x.CodeNum)).ToList();
+		}
+
 		///<summary>False: not read this way. Else the rest of Load and Shown is done when the procedure is there.</summary>
 		private bool Reads_Open() {
 			if(!ProcedureReads.IsOn() || IsNew || _isQuickAdd || _procedure.ProcNum<=0) {

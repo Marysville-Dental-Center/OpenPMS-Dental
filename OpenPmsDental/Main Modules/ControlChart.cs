@@ -381,9 +381,7 @@ namespace OpenPmsDental {
 				Heading=TreatPlans.GetHeading(TreatPlans.HEADING_INACTIVE),
 				Note=PrefC.GetString(PrefName.TreatmentPlanNote),
 				PatNum=Pd.PatNum,
-				TPStatus=TreatPlanStatus.Inactive,
-				//READS-JOIN: goes when Edit Treatment Plan (READS-TP) is on this branch: read through the API that window chooses a new plan's type itself.
-				TPType=!IsTreatPlanReadThroughApi && DiscountPlanSubs.HasDiscountPlan(Pd.PatNum)?TreatPlanType.Discount:TreatPlanType.Insurance,
+				TPStatus=TreatPlanStatus.Inactive,//the window finds the type itself
 			};
 			formTreatPlanCurEdit.ShowDialog();
 			if(formTreatPlanCurEdit.DialogResult!=DialogResult.OK) {
@@ -985,7 +983,6 @@ namespace OpenPmsDental {
 		}
 
 		private void menuItemDelete_Click(object sender,EventArgs e) {
-			using ApiSaveScope apiSaveScope=SavesOfChart();//READS-CHART
 			DeleteRows();
 		}
 
@@ -1017,6 +1014,7 @@ namespace OpenPmsDental {
 			}
 			using FormProcEditAll formProcEditAll=new FormProcEditAll();
 			formProcEditAll.ListProcedures=listProcedures;
+			formProcEditAll.ListClaimProcsKnown=_chartModuleData?.Facts.ListClaimProcs;//READS-CLINICAL
 			formProcEditAll.ShowDialog();
 			if(formProcEditAll.DialogResult==DialogResult.OK) {
 				ModuleSelected(Pd.PatNum);
@@ -8955,6 +8953,7 @@ namespace OpenPmsDental {
 			if(!MsgBox.Show(MsgBoxButtons.YesNo,question)) {
 				return;
 			}
+			using ApiSaveScope apiSaveScope=SavesOfChart();//READS-CHART: from the menu and from the Delete key
 			int countSkippedSecurity=0;
 			int countSkippedRxSecurity=0;
 			int countSkippedSheetSecurity=0;

@@ -453,18 +453,13 @@ namespace OpenPmsDental{
 		}
 
 		private void butNewTP_Click(object sender,EventArgs e) {
-			TreatPlanType treatPlanType=TreatPlanType.Insurance;
-			if(_tpModuleData.DiscountPlanSub!=null) {
-				treatPlanType=TreatPlanType.Discount;
-			}
 			using ApiSaveScope apiSaveScope=SavesOfTreat();
 			using FormTreatPlanCurEdit formTreatPlanCurEdit=new FormTreatPlanCurEdit();
 			formTreatPlanCurEdit.TreatPlanCur=new TreatPlan() {
 				Heading=TreatPlans.GetHeading(TreatPlans.HEADING_INACTIVE),
 				Note=PrefC.GetString(PrefName.TreatmentPlanNote),
 				PatNum=PatientCur.PatNum,
-				TPStatus=TreatPlanStatus.Inactive,
-				TPType=treatPlanType,
+				TPStatus=TreatPlanStatus.Inactive,//the window finds the type itself
 			};
 			formTreatPlanCurEdit.ShowDialog();
 			if(formTreatPlanCurEdit.DialogResult!=DialogResult.OK) {
@@ -1185,36 +1180,18 @@ namespace OpenPmsDental{
 					||_listTreatPlans[gridPlans.SelectedIndices[0]].TPStatus==TreatPlanStatus.Inactive))
 			{//current plan
 				TreatPlan treatPlan=_listTreatPlans[gridPlans.SelectedIndices[0]];
-				Procedure procedure=Procedures.GetOneProc(((ProcTP)gridMain.ListGridRows[e.Row].Tag).ProcNumOrig,true); 
-				ReadWhole();
+				Procedure procedure=FormProcEdit.GetToOpen(((ProcTP)gridMain.ListGridRows[e.Row].Tag).ProcNumOrig,PatientCur.PatNum);
 				using ApiSaveScope apiSaveScopeProc=SavesOfTreat();
-				//generate a new loop list containing only the procs before this one in it
-				List<ClaimProcHist> listClaimProcHistsLoops=new List<ClaimProcHist>();
-				for(int i=0;i<_listProceduresTP.Count;i++) {
-					if(_listProceduresTP[i].ProcNum==procedure.ProcNum) {
-						break;
-					}
-					if(treatPlan.TPStatus==TreatPlanStatus.Active && !_loadActiveTPData.ListTreatPlanAttaches
-						.Any(x => x.ProcNum==_listProceduresTP[i].ProcNum && x.TreatPlanNum==treatPlan.TreatPlanNum)) 
-					{
-						continue;//If this is the active plan, only include TP procs that are attached to this treatment plan
-					}
-					listClaimProcHistsLoops.AddRange(ClaimProcs.GetHistForProc(_listClaimProcs,_listProceduresTP[i],_listProceduresTP[i].CodeNum));
-				}
+				Action<FormProcEdit> actionPrepare=PrepareProcEdit(treatPlan,procedure.ProcNum,out Patient patient,out Family family);
 				if(PatientWindowsOpen!=null) {//FB-2d-3: beside the program; the plan and the row are selected again when it closes
 					long patNumShown=PatientCur.PatNum;
 					long treatPlanNumShown=treatPlan.TreatPlanNum;
 					long procNumShown=procedure.ProcNum;
-					List<ClaimProcHist> listClaimProcHists=_listClaimProcHists;
-					BesideProgramWindows.ShowProcEdit(PatientWindowsOpen,FindForm(),procedure,PatientCur,_family,formProcEditPrepare => {
-						formProcEditPrepare.ListClaimProcHistsLoop=listClaimProcHistsLoops;
-						formProcEditPrepare.ListClaimProcHists=listClaimProcHists;
-					},isSaved => RefreshAfterProcEdit(patNumShown,treatPlanNumShown,procNumShown),listToothInitials:_listToothInitials);
+					BesideProgramWindows.ShowProcEdit(PatientWindowsOpen,FindForm(),procedure,patient,family,actionPrepare,isSaved => RefreshAfterProcEdit(patNumShown,treatPlanNumShown,procNumShown),listToothInitials:_listToothInitials);
 					return;
 				}
-				using FormProcEdit formProcEdit=new FormProcEdit(procedure,PatientCur,_family,listToothInitials:_listToothInitials);
-				formProcEdit.ListClaimProcHistsLoop=listClaimProcHistsLoops;
-				formProcEdit.ListClaimProcHists=_listClaimProcHists;
+				using FormProcEdit formProcEdit=new FormProcEdit(procedure,patient,family,listToothInitials:_listToothInitials);
+				actionPrepare(formProcEdit);
 				formProcEdit.ShowDialog();
 				long treatPlanNum=_listTreatPlans[gridPlans.SelectedIndices[0]].TreatPlanNum;
 				ModuleSelectedThen(() => {

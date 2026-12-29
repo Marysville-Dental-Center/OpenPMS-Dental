@@ -86,9 +86,8 @@ namespace OpenPmsApi.Tests {
 						moduleRig.TakeCalls();
 					}
 					foreach((long patNum,long treatPlanNum) in arrayPlans) {
-						//As the module has a new plan: the type by the discount plan. Through the API the window finds it by itself.
-						TreatPlan treatPlan=treatPlanNum!=0 ? TreatPlans.GetOne(treatPlanNum) : new TreatPlan { PatNum=patNum,TPStatus=TreatPlanStatus.Inactive,Heading="New one",Note="",
-							TPType=!isApi && DiscountPlanSubs.HasDiscountPlan(patNum) ? TreatPlanType.Discount : TreatPlanType.Insurance };
+						//As New TP has a new plan: the window finds the type by itself.
+						TreatPlan treatPlan=treatPlanNum!=0 ? TreatPlans.GetOne(treatPlanNum) : new TreatPlan { PatNum=patNum,TPStatus=TreatPlanStatus.Inactive,Heading="New one",Note="" };
 						List<string> listCommands=Watch(() => {
 							using FormTreatPlanCurEdit form=OpenCurrent(treatPlan);
 							WaitCurrent(moduleRig,form);
@@ -110,6 +109,42 @@ namespace OpenPmsApi.Tests {
 				StringAssert.Contains(arrayTexts[1][1],"Option B");
 				StringAssert.Contains(arrayTexts[1][2],"Type: Discount");
 			});
+		}
+
+		///<summary>READS-CHART: Edit Procedure from a plan's row gets what was used of the benefits before it, by the plan's rule, whether it is given at once or read when an estimate's window needs it.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void EditProcedure_FromThePlan_HasTheSameHistories_BothWays() {
+			WindowRig.Run(() => {
+				List<string>[] arrayTexts=new[] { new List<string>(),new List<string>() };
+				foreach(bool isApi in new[] { false,true }) {
+					using ModuleRig moduleRig=new ModuleRig(isApi:isApi);
+					if(isApi) {
+						ApiRouting.FuncIsReadRoutedOverride=x => x==ApiArea.TreatmentPlans || x==ApiArea.Procedures;
+					}
+					moduleRig.Show(_treatDb.Tina);
+					foreach(long treatPlanNum in new[] { _treatDb.TreatPlanNumActive,_treatDb.TreatPlanNumInactive }) {
+						moduleRig.ClickPlan(treatPlanNum);
+						moduleRig.WaitShown();
+						foreach(long procNum in moduleRig.Grid("gridMain").ListGridRows.Select(x => x.Tag).OfType<ProcTP>().Select(x => x.ProcNumOrig).ToList()) {
+							object?[] arrayArguments=new object?[] { moduleRig.Plans.Single(x => x.TreatPlanNum==treatPlanNum),procNum,null,null };
+							Action<FormProcEdit> actionPrepare=(Action<FormProcEdit>)moduleRig.Call("PrepareProcEdit",arrayArguments)!;
+							using FormProcEdit formProcEdit=new FormProcEdit(FormProcEdit.GetToOpen(procNum,_treatDb.Tina.PatNum)!,(Patient)arrayArguments[2]!,(Family)arrayArguments[3]!);
+							actionPrepare(formProcEdit);
+							Assert.AreEqual(isApi,formProcEdit.FuncGetClaimProcHists!=null,"Read only when it is needed.");
+							(List<ClaimProcHist> listClaimProcHists,List<ClaimProcHist> listClaimProcHistsLoop)=formProcEdit.FuncGetClaimProcHists?.Invoke()??(formProcEdit.ListClaimProcHists,formProcEdit.ListClaimProcHistsLoop);
+							arrayTexts[isApi ? 1 : 0].Add(procNum+": "+ToText(listClaimProcHists)+" before it: "+ToText(listClaimProcHistsLoop));
+						}
+					}
+				}
+				Assert.IsTrue(arrayTexts[0].Count>2);
+				CollectionAssert.AreEqual(arrayTexts[0],arrayTexts[1]);
+				Assert.IsTrue(arrayTexts[1].Any(x => !x.EndsWith("before it: ",StringComparison.Ordinal)),"Some have procedures before them.");
+			});
+		}
+
+		private static string ToText(List<ClaimProcHist> listClaimProcHists) {
+			return string.Join(" ; ",listClaimProcHists.Select(x => string.Join(",",typeof(ClaimProcHist).GetFields().Where(y => !y.IsStatic).Select(y => y.Name+"="+y.GetValue(x)))).OrderBy(x => x,StringComparer.Ordinal));
 		}
 
 		///<summary>The save asks for what is planned by now, and takes the plan and its ETag from the same answer: one read, one save. A procedure completed meanwhile is not sent.</summary>

@@ -1158,23 +1158,11 @@ namespace OpenPmsDental{
 				InvertCurProcSelected(e.Row);
 			}
 			using IDisposable savesOfScreen=Reads_Saves();
-			Reads_NeedCoverage();
 			//This will put the selection back to what is was before the single click event.
 			//Get fresh copy from DB so we are not editing a stale procedure.
 			//If this is to be changed, make sure that this window is registering for procedure changes via signals or by some other means.
-			Procedure procedure=Procedures.GetOneProc(((Procedure)gridProc.ListGridRows[e.Row].Tag).ProcNum,includeNote: true);
-			List<ClaimProcHist> listClaimProcHists=new List<ClaimProcHist>();
-			List<ClaimProc> listClaimProcs=ClaimProcs.RefreshForTP(_patient.PatNum);
-			List<Procedure> listProcedures=Procedures.GetTpForPats(new List<long>(){_patient.PatNum});
-			for(int i = 0;i<listProcedures.Count;i++) {
-				if(listProcedures[i].ProcNum==procedure.ProcNum) {
-					break;
-				}
-				listClaimProcHists.AddRange(ClaimProcs.GetHistForProc(listClaimProcs,listProcedures[i],listProcedures[i].CodeNum));
-			}
-			using FormProcEdit formProcEdit=new FormProcEdit(procedure,_patient,_family);
-			formProcEdit.ListClaimProcHists=_loadData.ListClaimProcHists;
-			formProcEdit.ListClaimProcHistsLoop=listClaimProcHists;
+			Procedure procedure=FormProcEdit.GetToOpen(((Procedure)gridProc.ListGridRows[e.Row].Tag).ProcNum,_patient.PatNum);
+			using FormProcEdit formProcEdit=Reads_MakeProcEdit(procedure);
 			formProcEdit.ShowDialog();
 			if(formProcEdit.DialogResult!=DialogResult.OK) {
 				CalculatePatternFromProcs();
