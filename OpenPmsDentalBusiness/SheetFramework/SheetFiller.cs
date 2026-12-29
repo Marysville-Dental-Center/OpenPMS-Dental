@@ -634,7 +634,7 @@ namespace OpenPmsDentalBusiness {
 					if(subscriber!=null) {
 						subscriberNameFL=subscriber.GetNameFL();
 					}
-					doubAnnualMax=Benefits.GetAnnualMaxDisplay(benefitList,plan.PlanNum,patPlanNum,false);
+					doubAnnualMax=InsPlans.GetAnnualMaxDisplay(histList,DateTime.Today,plan,patPlanNum,-1,patient.PatNum,subNum,benefitList);
 					doubRemain=-1;
 					if(doubAnnualMax!=-1) {
 						insAnnualMax=doubAnnualMax.ToStringNetFx("c");
@@ -720,7 +720,7 @@ namespace OpenPmsDentalBusiness {
 					carrier2CityStZip=carrier.City+", "+carrier.State+"  "+carrier.Zip;
 					//subscriberId=plan.SubscriberID;
 					subscriber2NameFL=Patients.GetLim(sub.Subscriber).GetNameFL();
-					doubAnnualMax=Benefits.GetAnnualMaxDisplay(benefitList,plan.PlanNum,patPlanNum,false);
+					doubAnnualMax=InsPlans.GetAnnualMaxDisplay(histList,DateTime.Today,plan,patPlanNum,-1,patient.PatNum,subNum,benefitList);
 					doubRemain=-1;
 					if(doubAnnualMax!=-1) {
 						ins2AnnualMax=doubAnnualMax.ToStringNetFx("c");

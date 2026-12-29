@@ -63,9 +63,11 @@ namespace OpenPmsDentalBusiness {
 			DateTime renewDate=BenefitLogic.ComputeRenewDate(DateTime.Now,monthStart);
 			//dictionary with Key=PatPlanNum, Value=Tuple(AmtPending,AmtUsed)
 			Dictionary<long,Tuple<double,double>> dictPatInfo=new Dictionary<long,Tuple<double,double>>();
+			Dictionary<long,double> dictAnnualMaxLeast=new Dictionary<long,double>();//Key=PatPlanNum: where another maximum than the lowest has the least left
 			using(DataTable tablePat=GetPatInfo(isProcsGeneral,renewDate,patNumStr)) {
 				dictPatInfo=tablePat.Select().ToDictionary(x => PIn.Long(x["PatPlanNum"].ToString()),
 					x => Tuple.Create(PIn.Double(x["AmtPending"].ToString()),PIn.Double(x["AmtUsed"].ToString())));
+				dictAnnualMaxLeast=tablePat.Select("AnnualMax<>''").ToDictionary(x => PIn.Long(x["PatPlanNum"].ToString()),x => PIn.Double(x["AnnualMax"].ToString()));
 			}
 			if(ODBuild.IsDebug()) {
 				sw.Stop();
@@ -114,7 +116,7 @@ namespace OpenPmsDentalBusiness {
 					double famAmtPending=tupleFamInfo.Item1;
 					double famAmtUsed=tupleFamInfo.Item2;
 					Tuple<double,double> tupleAnnualMax=dictAnnualMax.TryGetValue(patPlanNum,out tupleAnnualMax)?tupleAnnualMax:Tuple.Create(-1d,-1d);
-					double patAnnualMax=tupleAnnualMax.Item1;
+					double patAnnualMax=dictAnnualMaxLeast.TryGetValue(patPlanNum,out double annualMaxLeast) ? annualMaxLeast : tupleAnnualMax.Item1;
 					double famAnnualMax=tupleAnnualMax.Item2;
 					if(aboveAmount>0) {
 						if(dictAnnualMax.ContainsKey(patPlanNum)
@@ -238,7 +240,7 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>Sums by columnKey, PatPlanNum or InsSubNum. What the annual maximum is not for, such as what has a limit of its own, is not taken from it, by the rule of the Treatment Plan
-		///(Benefits.IsOfAnnualMax); with isProcsGeneral everything is. condition: whose claimprocs.</summary>
+		///(Benefits.IsOfAnnualMax); with isProcsGeneral everything is. condition: whose claimprocs. AnnualMax: only where GetAnnualMaxInfo's is not the person's maximum with the least left.</summary>
 		private static DataTable SumCoverage(string columnKey,bool isProcsGeneral,DateTime renewDate,string condition,string patNumStr) {
 			Meth.NoCheckMiddleTierRole();
 			//A row for each code, as the limits go by codes. Somebody of the family who has the plan no longer still counts for the family.
@@ -259,7 +261,16 @@ namespace OpenPmsDentalBusiness {
 				ORDER BY NULL";//Removes filesort reference from query explain
 			PlanLimits planLimits=isProcsGeneral ? null : new PlanLimits(patNumStr);
 			Dictionary<long,(double Pending,double Used)> dictSums=new Dictionary<long,(double Pending,double Used)>();
+			Dictionary<long,double> dictAnnualMaxLeast=new Dictionary<long,double>();
 			using(DataTable tableByCode=Db.GetTable(command)) {
+				if(!isProcsGeneral && columnKey=="PatPlanNum") {
+					foreach(IGrouping<long,DataRow> grouping in tableByCode.Select().GroupBy(x => PIn.Long(x["PatPlanNum"].ToString()))) {
+						long planNum=PIn.Long(grouping.First()["PlanNum"].ToString());
+						if(planLimits.SetLeastLeft(planNum,grouping.Key,grouping.Select(x => (x["ProcCode"].ToString(),PIn.Double(x["AmtPending"].ToString())+PIn.Double(x["AmtUsed"].ToString()))).ToList())) {
+							dictAnnualMaxLeast[grouping.Key]=planLimits.GetAnnualMax(planNum,grouping.Key,isFam:false);
+						}
+					}
+				}
 				foreach(DataRow row in tableByCode.Rows) {
 					if(!isProcsGeneral
 						&& !planLimits.IsOfAnnualMax(PIn.Long(row["PlanNum"].ToString()),PIn.Long(row["PatPlanNum"].ToString()),row["ProcCode"].ToString(),
@@ -276,8 +287,9 @@ namespace OpenPmsDentalBusiness {
 			table.Columns.Add(columnKey);
 			table.Columns.Add("AmtPending");
 			table.Columns.Add("AmtUsed");
+			table.Columns.Add("AnnualMax");
 			foreach(KeyValuePair<long,(double Pending,double Used)> pair in dictSums) {
-				table.Rows.Add(POut.Long(pair.Key),POut.Double(pair.Value.Pending),POut.Double(pair.Value.Used));
+				table.Rows.Add(POut.Long(pair.Key),POut.Double(pair.Value.Pending),POut.Double(pair.Value.Used),dictAnnualMaxLeast.TryGetValue(pair.Key,out double annualMax) ? POut.Double(annualMax) : "");
 			}
 			return table;
 		}
@@ -316,6 +328,7 @@ namespace OpenPmsDentalBusiness {
 		private class PlanLimits {
 			private readonly Dictionary<long,List<Benefit>> _dictByPlan;
 			private readonly Dictionary<long,List<Benefit>> _dictByPatPlan;
+			private readonly Dictionary<long,List<Benefit>> _dictLeastLeft=new Dictionary<long,List<Benefit>>();
 			private readonly Dictionary<(long PlanNum,long PatPlanNum,string ProcCode,bool IsFamily),bool> _dictAnswers=new Dictionary<(long PlanNum,long PatPlanNum,string ProcCode,bool IsFamily),bool>();
 
 			///<summary>For the patients of patNumStr and everybody else with the same subscribers' insurance.</summary>
@@ -330,7 +343,22 @@ namespace OpenPmsDentalBusiness {
 					.GroupBy(x => x.PatPlanNum).ToDictionary(x => x.Key,x => x.ToList());
 			}
 
+			///<summary>Of two annual maximums of the person, the one with less left counts from now on (Benefits.GetBenefitsWithLeastLeft). False when that is the lower one, as without payments.</summary>
+			public bool SetLeastLeft(long planNum,long patPlanNum,List<(string ProcCode,double Amount)> listTaken) {
+				List<Benefit> listBenefits=GetBenefits(planNum,patPlanNum);
+				List<Benefit> listBenefitsLeast=Benefits.GetBenefitsWithLeastLeft(listBenefits,planNum,patPlanNum,
+					listBenefitsOne => listTaken.Where(x => Benefits.IsOfAnnualMax(listBenefitsOne,planNum,patPlanNum,x.ProcCode)).Sum(x => x.Amount));
+				if(ReferenceEquals(listBenefitsLeast,listBenefits)) {
+					return false;
+				}
+				_dictLeastLeft[patPlanNum]=listBenefitsLeast;
+				return true;
+			}
+
 			private List<Benefit> GetBenefits(long planNum,long patPlanNum) {
+				if(_dictLeastLeft.TryGetValue(patPlanNum,out List<Benefit> listBenefitsLeast)) {
+					return listBenefitsLeast;
+				}
 				List<Benefit> listBenefits=new List<Benefit>();
 				if(_dictByPlan.TryGetValue(planNum,out List<Benefit> listOfPlan)) {
 					listBenefits.AddRange(listOfPlan);
@@ -346,7 +374,7 @@ namespace OpenPmsDentalBusiness {
 			}
 
 			public bool IsOfAnnualMax(long planNum,long patPlanNum,string procCode,bool isFamily) {
-				long patPlanNumKey=_dictByPatPlan.ContainsKey(patPlanNum) ? patPlanNum : 0;//without benefits of their own the answer is the plan's
+				long patPlanNumKey=_dictByPatPlan.ContainsKey(patPlanNum) || _dictLeastLeft.ContainsKey(patPlanNum) ? patPlanNum : 0;//without benefits of their own the answer is the plan's
 				if(!_dictAnswers.TryGetValue((planNum,patPlanNumKey,procCode,isFamily),out bool isOfAnnualMax)) {
 					isOfAnnualMax=Benefits.IsOfAnnualMax(GetBenefits(planNum,patPlanNum),planNum,patPlanNum,procCode,isFamily);
 					_dictAnswers.Add((planNum,patPlanNumKey,procCode,isFamily),isOfAnnualMax);

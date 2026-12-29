@@ -116,8 +116,37 @@ namespace OpenPmsDentalBusiness {
 			return GetAnnualMaxBenefit(listBenefits,planNum,patPlanNum,isFam)?.MonetaryAmt??-1;
 		}
 
-		///<summary>The benefit of GetAnnualMaxDisplay, or null.</summary>
+		///<summary>The benefits to show the person's annual maximum with, and what was used of it. Of a maximum without a category and a lower one on the category General, the first can have less left, as only it counts what
+		///was paid for codes outside General, such as orthodontics; the list then comes back without the other one. getTaken: what was paid and is pending of the maximum of a list of benefits, by IsOfAnnualMax.</summary>
+		public static List<Benefit> GetBenefitsWithLeastLeft(List<Benefit> listBenefits,long planNum,long patPlanNum,Func<List<Benefit>,double> getTaken) {
+			Meth.NoCheckMiddleTierRole();
+			List<Benefit> listBenefitsGeneral=GetAnnualMaxBenefits(listBenefits,planNum,patPlanNum,isFam:false).FindAll(IsNoCategoryOrGeneral);
+			Benefit benefitLowest=GetAnnualMaxBenefit(listBenefits,planNum,patPlanNum,isFam:false);
+			Benefit benefitNoCategory=listBenefitsGeneral.FindAll(x => x.CovCatNum==0).OrderBy(x => x.MonetaryAmt).FirstOrDefault();
+			if(benefitNoCategory==null || benefitLowest.CovCatNum==0) {
+				return listBenefits;
+			}
+			List<Benefit> listBenefitsNoCategory=listBenefits.FindAll(x => x==benefitNoCategory || !listBenefitsGeneral.Contains(x));
+			if(CompareDouble.IsLessThan(benefitNoCategory.MonetaryAmt-getTaken(listBenefitsNoCategory),benefitLowest.MonetaryAmt-getTaken(listBenefits))) {
+				return listBenefitsNoCategory;
+			}
+			return listBenefits;
+		}
+
+		///<summary>For most codes these two are one and the same: the plan's general limits and deductibles.</summary>
+		private static bool IsNoCategoryOrGeneral(Benefit benefit) {
+			Meth.NoCheckMiddleTierRole();
+			return benefit.CodeNum==0 && benefit.CodeGroupNum==0 && (benefit.CovCatNum==0 || CovCats.GetEbenCat(benefit.CovCatNum)==EbenefitCategory.General);
+		}
+
+		///<summary>The benefit of GetAnnualMaxDisplay, or null: the lowest of those without a category and on the category General, which the estimate uses for most procedures; without one of them, the lowest on a category that is
+		///none of the standard ones. The person's may be another one when there are payments: GetBenefitsWithLeastLeft.</summary>
 		private static Benefit GetAnnualMaxBenefit(List<Benefit> listBenefits,long planNum,long patPlanNum,bool isFam) {
+			Meth.NoCheckMiddleTierRole();
+			return GetAnnualMaxBenefits(listBenefits,planNum,patPlanNum,isFam).OrderBy(x => !IsNoCategoryOrGeneral(x)).ThenBy(x => x.MonetaryAmt).ThenBy(x => x.CovCatNum!=0).FirstOrDefault();
+		}
+
+		private static List<Benefit> GetAnnualMaxBenefits(List<Benefit> listBenefits,long planNum,long patPlanNum,bool isFam) {
 			Meth.NoCheckMiddleTierRole();
 			List<Benefit> listBenefitsMatching=new List<Benefit>();
 			for(int i=0;i<listBenefits.Count;i++) {
@@ -162,10 +191,8 @@ namespace OpenPmsDentalBusiness {
 				listBenefitsMatching.Add(listBenefits[i]);
 			}
 			RemoveReplacedByPatient(listBenefitsMatching);
-			RemoveLimitsWithoutAmount(listBenefitsMatching);
-			//The one that the estimate uses for most procedures: on the category General before one without a category, then a category that is none of the standard ones. Of two on the same, the lower.
-			int getOrder(Benefit benefit) => benefit.CovCatNum==0 ? 1 : CovCats.GetEbenCat(benefit.CovCatNum)==EbenefitCategory.General ? 0 : 2;
-			return listBenefitsMatching.OrderBy(getOrder).ThenBy(x => x.MonetaryAmt).FirstOrDefault();
+			RemoveWithoutAmount(listBenefitsMatching);
+			return listBenefitsMatching;
 		}
 
 		///<summary>Only for display purposes rather than any calculations.  Gets a general deductible from the supplied list of benefits.  Ignores benefits that do not match either the planNum or the patPlanNum.</summary>
@@ -206,8 +233,13 @@ namespace OpenPmsDentalBusiness {
 				listBenefitsMatching.Add(listBenefits[i]);
 			}
 			RemoveReplacedByPatient(listBenefitsMatching);
+			RemoveWithoutAmount(listBenefitsMatching);
+			List<Benefit> listBenefitsGeneral=listBenefitsMatching.FindAll(x => IsNoCategoryOrGeneral(x) && x.MonetaryAmt!=-1);
+			if(listBenefitsGeneral.Count > 0) {
+				return listBenefitsGeneral.Min(x => x.MonetaryAmt);//The estimate never takes more than any of them.
+			}
 			if(listBenefitsMatching.Count > 0) {
-				//Get the largest benefit amount from the matching benefits with no catagory or of the General / None category.
+				//Get the largest benefit amount from the matching benefits of a None category.
 				return listBenefitsMatching.Max(x => x.MonetaryAmt);
 			}
 			return -1;
@@ -250,6 +282,7 @@ namespace OpenPmsDentalBusiness {
 				listBenefitsShort.Add(listBenefits[i]);
 			}
 			RemoveReplacedByPatient(listBenefitsShort);
+			RemoveWithoutAmount(listBenefitsShort);
 			#endregion
 			#region get individual deductibles
 			//look for the best matching individual deduct----------------------------------------------------------------
@@ -463,6 +496,13 @@ namespace OpenPmsDentalBusiness {
 			}
 			#endregion
 			#endregion
+			//A general deductible that is empty says nothing beside one for a category, a code group or a code.
+			if(benefitIndGeneral?.MonetaryAmt==-1) {
+				benefitIndGeneral=null;
+			}
+			if(benefitFamGeneral?.MonetaryAmt==-1 && benefitFam.MonetaryAmt!=-1) {
+				benefitFamGeneral=null;
+			}
 			//example. $50 individual deduct, $150 family deduct.
 			//Only individual deductibles make sense as the starting point.
 			//Family deductible just limits the sum of individual deductibles.
@@ -778,7 +818,7 @@ namespace OpenPmsDentalBusiness {
 				listBenefitsShort.Add(listBenefits[i]);
 			}
 			RemoveReplacedByPatient(listBenefitsShort);
-			RemoveLimitsWithoutAmount(listBenefitsShort);
+			RemoveWithoutAmount(listBenefitsShort);
 			//look for the best matching individual limitation----------------------------------------------------------------
 			Benefit benefitInd=null;
 			//start with no category
@@ -1543,39 +1583,41 @@ namespace OpenPmsDentalBusiness {
 			return !isWithoutCategory || IsCodeInGeneralSpan(strProcCode);
 		}
 
-		///<summary>Amount limits of the same level and codes, benefit itself too. A patient's own beside the plan's is one of them when it is for the other period (RemoveReplacedByPatient).</summary>
+		///<summary>Amount limits of the same level and codes (IsSameScope), benefit itself too. All of them count.</summary>
 		private static bool IsLimitOfSameScope(Benefit benefitOther,Benefit benefit) {
 			Meth.NoCheckMiddleTierRole();
 			return benefitOther.MonetaryAmt>0 && benefit.MonetaryAmt>0 && IsSameScope(benefitOther,benefit);
 		}
 
-		///<summary>Takes out each limit whose amount is empty (-1) or 0.00 beside one of the same scope that has an amount: it says nothing there. One that stands alone stays, and is read as before.</summary>
-		private static void RemoveLimitsWithoutAmount(List<Benefit> listBenefitsLimit) {
+		///<summary>Takes out each limit or deductible without an amount (empty, or a limit of 0.00) beside one of the same scope that has an amount: it says nothing there. One that stands alone stays, and is read as before.</summary>
+		private static void RemoveWithoutAmount(List<Benefit> listBenefits) {
 			Meth.NoCheckMiddleTierRole();
-			List<Benefit> listBenefitsAmount=listBenefitsLimit.FindAll(x => x.MonetaryAmt>0);
-			listBenefitsLimit.RemoveAll(x => x.MonetaryAmt<=0 && listBenefitsAmount.Exists(y => IsSameScope(x,y)));
+			List<Benefit> listBenefitsAmount=listBenefits.FindAll(HasAmount);
+			listBenefits.RemoveAll(x => !HasAmount(x) && listBenefitsAmount.Exists(y => IsSameScope(x,y)));
+		}
+
+		///<summary>A deductible of 0.00 has one: it is waived.</summary>
+		private static bool HasAmount(Benefit benefit) {
+			Meth.NoCheckMiddleTierRole();
+			return benefit.MonetaryAmt>0 || (benefit.MonetaryAmt==0 && benefit.BenefitType==InsBenefitType.Deductible);
 		}
 
 		///<summary>Takes out each limit or deductible of the plan that the patient's own replaces: one for the same level (person or family), the same codes and the same kind of period (a year or life). The plan's for
 		///other codes stay, tighter ones too. A patient's own deductible of 0.00 counts, it is waived; a limit that is empty or 0.00, or an empty deductible, replaces nothing. The list has the plan's and the patient's own benefits only.</summary>
 		private static void RemoveReplacedByPatient(List<Benefit> listBenefits) {
 			Meth.NoCheckMiddleTierRole();
-			List<Benefit> listBenefitsAmount=listBenefits.FindAll(x => x.MonetaryAmt>0 || (x.MonetaryAmt==0 && x.BenefitType==InsBenefitType.Deductible));
-			List<Benefit> listBenefitsPat=listBenefitsAmount.FindAll(x => x.PatPlanNum!=0);
+			List<Benefit> listBenefitsPat=listBenefits.FindAll(x => x.PatPlanNum!=0 && HasAmount(x));
 			listBenefits.RemoveAll(x => x.PatPlanNum==0
 				&& listBenefitsPat.Exists(y => IsSameScope(x,y) && (x.TimePeriod==BenefitTimePeriod.Lifetime)==(y.TimePeriod==BenefitTimePeriod.Lifetime)));
-			//The patient's own without an amount would otherwise be taken in place of the plan's.
-			listBenefits.RemoveAll(x => x.PatPlanNum!=0 && !listBenefitsPat.Contains(x) && listBenefitsAmount.Exists(y => y.PatPlanNum==0 && IsSameScope(x,y)));
 		}
 
-		///<summary>The same level (person or family) and the same codes. Between the plan's and the patient's own, no category and the category General are the same codes.</summary>
+		///<summary>The same level (person or family) and the same codes. No category and the category General are the same codes.</summary>
 		private static bool IsSameScope(Benefit benefitOther,Benefit benefit) {
 			Meth.NoCheckMiddleTierRole();
-			bool isSameOwner=(benefitOther.PatPlanNum==0)==(benefit.PatPlanNum==0);
-			long getCovCatNum(Benefit benefitOne) => !isSameOwner && benefitOne.CovCatNum!=0 && CovCats.GetEbenCat(benefitOne.CovCatNum)==EbenefitCategory.General ? 0 : benefitOne.CovCatNum;
 			return benefitOther.QuantityQualifier==BenefitQuantity.None && benefit.QuantityQualifier==BenefitQuantity.None
 				&& (benefitOther.CoverageLevel==BenefitCoverageLevel.Family)==(benefit.CoverageLevel==BenefitCoverageLevel.Family)
-				&& benefitOther.CodeNum==benefit.CodeNum && benefitOther.CodeGroupNum==benefit.CodeGroupNum && getCovCatNum(benefitOther)==getCovCatNum(benefit);
+				&& benefitOther.CodeNum==benefit.CodeNum && benefitOther.CodeGroupNum==benefit.CodeGroupNum
+				&& (benefitOther.CovCatNum==benefit.CovCatNum || (IsNoCategoryOrGeneral(benefitOther) && IsNoCategoryOrGeneral(benefit)));
 		}
 
 		private static bool TighterLimitExists(List<Benefit> listBenefitsShort,Benefit benefit,ClaimProcHist claimProcHist) 

@@ -358,7 +358,7 @@ namespace OpenPmsDentalBusiness {
 			InsPlan insPlan=InsPlans.GetPlan(planNum,listInsPlans);
 			double insPending=GetPendingDisplay(listClaimProcHists,dateAsOf,insPlan,patPlanNum,claimNumExclude,patNum,insSubNum,listBenefits);
 			double annualMaxFam=Benefits.GetAnnualMaxDisplay(listBenefits,planNum,patPlanNum,true);
-			double annualMaxInd=Benefits.GetAnnualMaxDisplay(listBenefits,planNum,patPlanNum,false);
+			double annualMaxInd=GetAnnualMaxDisplay(listClaimProcHists,dateAsOf,insPlan,patPlanNum,claimNumExclude,patNum,insSubNum,listBenefits);
 			double annualMax=annualMaxInd;
 			if(annualMaxFam>annualMaxInd){
 				annualMax=annualMaxFam;
@@ -380,6 +380,29 @@ namespace OpenPmsDentalBusiness {
 			if(insPlan==null) {
 				return 0;
 			}
+			return GetPending(listClaimProcHists,dateAsOf,insPlan,patPlanNum,claimNumExclude,patNum,insSubNum,
+				GetBenefitsWithLeastLeft(listClaimProcHists,dateAsOf,insPlan,patPlanNum,claimNumExclude,patNum,insSubNum,listBenefits));
+		}
+
+		///<summary>Only for display. The person's annual maximum, -1 for none: of one without a category and one on the category General the one with less left, by the estimate's rules. GetInsUsedDisplay and GetPendingDisplay give
+		///what comes off the same one.</summary>
+		public static double GetAnnualMaxDisplay(List<ClaimProcHist> listClaimProcHists,DateTime dateAsOf,InsPlan insPlan,long patPlanNum,long claimNumExclude,long patNum,long insSubNum,List<Benefit> listBenefits) {
+			Meth.NoCheckMiddleTierRole();
+			if(insPlan==null) {
+				return -1;
+			}
+			return Benefits.GetAnnualMaxDisplay(GetBenefitsWithLeastLeft(listClaimProcHists,dateAsOf,insPlan,patPlanNum,claimNumExclude,patNum,insSubNum,listBenefits),insPlan.PlanNum,patPlanNum,false);
+		}
+
+		private static List<Benefit> GetBenefitsWithLeastLeft(List<ClaimProcHist> listClaimProcHists,DateTime dateAsOf,InsPlan insPlan,long patPlanNum,long claimNumExclude,long patNum,long insSubNum,List<Benefit> listBenefits) {
+			Meth.NoCheckMiddleTierRole();
+			return Benefits.GetBenefitsWithLeastLeft(listBenefits,insPlan.PlanNum,patPlanNum,listBenefitsOne =>
+				GetPending(listClaimProcHists,dateAsOf,insPlan,patPlanNum,claimNumExclude,patNum,insSubNum,listBenefitsOne)
+				+GetInsUsed(listClaimProcHists,dateAsOf,insPlan,patPlanNum,claimNumExclude,patNum,insSubNum,listBenefitsOne));
+		}
+
+		private static double GetPending(List<ClaimProcHist> listClaimProcHists,DateTime dateAsOf,InsPlan insPlan,long patPlanNum,long claimNumExclude,long patNum,long insSubNum,List<Benefit> listBenefits) {
+			Meth.NoCheckMiddleTierRole();
 			//get the most recent renew date, possibly including today:
 			DateTime dateRenew=BenefitLogic.ComputeRenewDate(dateAsOf,insPlan.MonthRenew);
 			DateTime dateStop=dateRenew.AddYears(1);
@@ -421,6 +444,12 @@ namespace OpenPmsDentalBusiness {
 			if(insPlan==null) {
 				return 0;
 			}
+			return GetInsUsed(listClaimProcHists,dateAsOf,insPlan,patPlanNum,claimNumExclude,patNum,insSubNum,
+				GetBenefitsWithLeastLeft(listClaimProcHists,dateAsOf,insPlan,patPlanNum,claimNumExclude,patNum,insSubNum,listBenefits));
+		}
+
+		private static double GetInsUsed(List<ClaimProcHist> listClaimProcHists,DateTime dateAsOf,InsPlan insPlan,long patPlanNum,long claimNumExclude,long patNum,long insSubNum,List<Benefit> listBenefits) {
+			Meth.NoCheckMiddleTierRole();
 			//get the most recent renew date, possibly including today:
 			DateTime dateRenew=BenefitLogic.ComputeRenewDate(dateAsOf,insPlan.MonthRenew);
 			DateTime dateStop=dateRenew.AddYears(1);
@@ -431,7 +460,7 @@ namespace OpenPmsDentalBusiness {
 			//  covSpanArray=CovSpans.GetForCat(generalCat.CovCatNum);
 			//}
 			for(int i=0;i<listClaimProcHists.Count;i++) {
-				if(listClaimProcHists[i].PlanNum!=planNum
+				if(listClaimProcHists[i].PlanNum!=insPlan.PlanNum
 					|| listClaimProcHists[i].InsSubNum != insSubNum
 					|| listClaimProcHists[i].ClaimNum == claimNumExclude
 					|| listClaimProcHists[i].ProcDate.Date >= dateStop
@@ -440,7 +469,7 @@ namespace OpenPmsDentalBusiness {
 				{
 					continue;
 				}
-				if(!Benefits.IsOfAnnualMax(listBenefits,planNum,patPlanNum,listClaimProcHists[i].StrProcCode)) {
+				if(!Benefits.IsOfAnnualMax(listBenefits,insPlan.PlanNum,patPlanNum,listClaimProcHists[i].StrProcCode)) {
 					continue;
 				}
 				//if(generalCat!=null){//If there is a general category, then we only consider codes within it.  This is how we exclude ortho.

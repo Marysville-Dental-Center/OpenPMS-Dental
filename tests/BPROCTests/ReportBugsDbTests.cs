@@ -687,6 +687,27 @@ namespace BPROCTests {
 			}
 		}
 
+		///<summary>$1,500 without a category, which orthodontics uses up too, and $1,000 on the category General: the one with less left is shown, as the estimate uses it.</summary>
+		[TestMethod]
+		[DataRow(700,"1500 700 800")]
+		[DataRow(400,"1000 0 1000")]
+		public void TreatmentFinder_OfTwoMaximums_TheOneWithLessLeft(double amountOrtho,string expected) {
+			InsPlan insPlan=InsPlanT.CreateInsPlan(CarrierT.CreateCarrier(Unique("Carrier ")).CarrierNum);
+			foreach(bool isOnGeneral in new[] { true,false }) {
+				Benefits.Insert(new Benefit { PlanNum=insPlan.PlanNum,BenefitType=InsBenefitType.Limitations,CoverageLevel=BenefitCoverageLevel.Individual,MonetaryAmt=isOnGeneral ? 1000 : 1500,
+					TimePeriod=BenefitTimePeriod.CalendarYear,CovCatNum=isOnGeneral ? CovCats.GetForEbenCat(EbenefitCategory.General).CovCatNum : 0 });
+			}
+			Patient patient=PatientT.CreatePatient();
+			InsSub insSub=InsSubT.CreateInsSub(patient.PatNum,insPlan.PlanNum);
+			PatPlanT.CreatePatPlan(1,patient.PatNum,insSub.InsSubNum);
+			ProcedureT.CreateProcedure(patient,"D2140",ProcStat.TP,"5",100);
+			Procedure procedure=ProcedureT.CreateProcedure(patient,"D8080",ProcStat.C,"",900,DateTime.Today);
+			ClaimProcT.CreateClaimProc(patient.PatNum,procedure.ProcNum,insPlan.PlanNum,insSub.InsSubNum,DateTime.Today,cps:ClaimProcStatus.Received,insPayAmt:amountOrtho);
+			DataRow row=RpTreatmentFinder.GetTreatmentFinderList(true,true,0,DateTime.MinValue,DateTime.MinValue,0,new List<long> { 0 },new List<long> { 0 },"","",new List<long>(),false,false)
+				.Select("PatNum='"+patient.PatNum+"'").Single();
+			Assert.AreEqual(expected,string.Join(" ",new[] { "annualMaxInd","amountUsedInd","amountRemainingInd" }.Select(x => PIn.Double(row[x].ToString()).ToString("0.##"))));
+		}
+
 		[TestMethod]
 		public void TreatmentFinder_AnEndBeforeTheStart_IsSaid() {
 			List<string> listTexts=WindowRig.Run(() => {

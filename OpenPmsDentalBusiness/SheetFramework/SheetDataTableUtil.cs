@@ -965,7 +965,7 @@ namespace OpenPmsDentalBusiness.SheetFramework {
 				double used=InsPlans.GetInsUsedDisplay(histList,DateTime.Today,planCur.PlanNum,patPlanList[i].PatPlanNum,-1,insPlanList,benefitList,patCur.PatNum,patPlanList[i].InsSubNum);
 				retVal.Rows[3][i+1]=used.ToStringNetFx("F");
 				retVal.Rows[4][i+1]=pend.ToStringNetFx("F");
-				double maxInd=Benefits.GetAnnualMaxDisplay(benefitList,planCur.PlanNum,patPlanList[i].PatPlanNum,false);
+				double maxInd=InsPlans.GetAnnualMaxDisplay(histList,DateTime.Today,planCur,patPlanList[i].PatPlanNum,-1,patCur.PatNum,patPlanList[i].InsSubNum,benefitList);
 				if(!CompareDouble.IsEqual(maxInd,-1)) {
 					double remain=maxInd-used-pend;
 					if(remain<0) {

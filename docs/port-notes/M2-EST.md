@@ -139,11 +139,13 @@ Results (2026-10-25): build of `OpenDental.Local.slnf` (Debug, x86, full rebuild
 The cases are in `tests/InsuranceTests/EstimateCases.json` (made-up data), run by `InsuranceEstimateCasesTests`; the OpenPMS API can run the same file.
 
 - **A limit without an amount** (empty, stored as -1, or 0.00) beside one of the same scope with an amount says nothing and is left out, in the estimate (`Benefits.GetLimitationByCode`) and in the maximum that is shown
-  (`GetAnnualMaxDisplay`). The same scope: the same plan or both the patient's own, the same level (person or family), the same category, code group or code.
+  (`GetAnnualMaxDisplay`). The same goes for an empty deductible (`GetDeductibleByCode`, `GetDeductGeneralDisplay`). The same scope: the same level (person or family) and the same category, code group or code; no category
+  and the category General are the same.
 - **0.00 is read in two ways where it has no such neighbour**, as before. Alone, it is "not entered": there is no limit. Beside a limit of the other level, it means that nothing is paid.
 - **An empty or 0.00 limit on a narrower scope lifts the wider one**, as before. Example: 0.00 on crowns beside $1,500 on the category General leaves crowns without a limit.
-- **A maximum without a category and another one on the category General**: the estimate uses the one on General, and the maximum that is shown is the same one. Then comes the one without a category, then one on a
-  category that is none of the standard ones.
-- **A patient's own limit or deductible** replaces the plan's for the same level, the same codes and the same kind of period (a year or life); here no category and the category General are the same codes. The plan's for
+- **A maximum without a category and another one on the category General** are one scope for the codes of General. Both count, each what it counts alone (without a category everything that was paid for the person, on General
+  only its codes), and the one with less left is the limit. The insurance boxes and Treatment Finder show that one (`Benefits.GetBenefitsWithLeastLeft`). For a code outside General, such as orthodontics, neither counts, as
+  before. Of two deductibles of this kind the estimate never took more than either, and the box shows the lower.
+- **A patient's own limit or deductible** replaces the plan's for the same level, the same codes and the same kind of period (a year or life). The plan's for
   other codes stay, tighter ones too. A patient's own deductible of 0.00 counts: it is waived. A patient's own limit that is empty or 0.00, and an empty deductible, replace nothing. With the patient's own for a year and
   the plan's for life, both limits count. Percentages and frequencies already worked this way; a patient's own percentage wins over the plan's for narrower codes too.

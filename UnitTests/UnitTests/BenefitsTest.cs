@@ -916,7 +916,7 @@ namespace UnitTests.Benefits_Test {
 			long subNum=sub.InsSubNum;
 			//Patient Annual Max.
 			BenefitT.CreateAnnualMax(plan.PlanNum,15000);
-			//Procedure sub set benefit. It stands on a category that is none of the standard ones, for these procedures only; it stood on the category General, whose limit is the one that the estimate uses for all.
+			//Procedure sub set benefit. It stands on a category that is none of the standard ones, for these procedures only; it stood on the category General, whose limit is one of the plan's general ones, as the one without a category is.
 			CovCat covCat=CovCatT.CreateCovCat(suffix);
 			CovSpan covSpan=CovSpanT.CreateCovSpan(covCat.CovCatNum,"D9110","D9120");
 			Benefit ben=new Benefit();

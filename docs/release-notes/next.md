@@ -250,8 +250,9 @@ the program sends, and when, in the [privacy statement](../privacy.md).
   With as much left of both, the note says "Over lifetime max", since the next year has nothing left either.
 - **Insurance estimates and boxes: a limit without an amount no longer hides the real one.** With an empty or 0.00 limit beside one of the same kind that has an amount, the order of the benefits decided which one counted;
   for a code group it was always the empty one, and the estimate had no limit. The insurance boxes showed no maximum, or 0.00. Now the one with an amount counts and is shown.
-- **Insurance boxes: with a maximum without a category and another one on the category General, the one on General is shown,** which is the one the estimates use. Example: $1,500 without a category and $1,000 on General;
-  the box showed $1,500, and now $1,000.
+- **Insurance estimates and boxes: a maximum without a category and another one on the category General both count,** and the one with less left decides. The estimates used the one on General only, the boxes and Treatment
+  Finder the one without a category. Example: $1,000 without a category and $1,500 on General; the estimates went up to $1,500, and now up to $1,000. An empty or 0.00 one on General no longer hides the other. For a deductible
+  the boxes show the lower of the two, which is what the estimates take, and an empty one no longer hides a real one.
 - **Insurance estimates and boxes: a patient's own maximum or deductible replaces the plan's.** It depended on how it was entered: on a category the patient's own counted, without a category or for a single code the plan's,
   for a code group the lower limit and the higher deductible. The box showed the lower maximum and the higher deductible. Now the patient's own counts everywhere for the same procedures, person or family, and period (a year
   or life), a deductible of 0.00 too. The plan's limits for other procedures, such as $500 for crowns, still hold. Example: the plan's maximum is $1,500 and the patient's own $2,000; the estimates went up to $1,500, and now

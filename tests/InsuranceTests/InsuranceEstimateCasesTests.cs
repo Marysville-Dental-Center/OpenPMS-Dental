@@ -1,4 +1,4 @@
-﻿// The made-up cases of EstimateCases.json: what is left of a deductible, and of an estimate after the limits, straight through Benefits.GetDeductibleByCode and Benefits.GetLimitationByCode, and the annual maximum that is shown (Benefits.GetAnnualMaxDisplay), on a scratch
+﻿// The made-up cases of EstimateCases.json: what is left of a deductible, and of an estimate after the limits, straight through Benefits.GetDeductibleByCode and Benefits.GetLimitationByCode, and what the insurance boxes show (BenefitsLeft.GetCoverages), on a scratch
 // database (the insurance categories come from it). The OpenPMS API can run the same file. Synthetic data only.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
@@ -39,7 +39,7 @@ namespace InsuranceTests {
 			foreach(JsonElement jsonElement in jsonDocument.RootElement.GetProperty("Cases").EnumerateArray()) {
 				count++;
 				string expected=jsonElement.GetProperty("Expected").TryGetProperty("Deductible",out JsonElement jsonElementDeductible) ? Text(jsonElementDeductible.GetDouble())
-					: jsonElement.GetProperty("Expected").TryGetProperty("Maximum",out JsonElement jsonElementMaximum) ? Text(jsonElementMaximum.ValueKind==JsonValueKind.Null ? -1 : jsonElementMaximum.GetDouble())
+					: jsonElement.GetProperty("Expected").TryGetProperty("Shown",out JsonElement _) ? GetNumber(jsonElement.GetProperty("Expected"),"Shown")+" "+GetNumber(jsonElement.GetProperty("Expected"),"Left")
 					: Text(jsonElement.GetProperty("Expected").GetProperty("Estimate").GetDouble())+" "+jsonElement.GetProperty("Expected").GetProperty("Note").GetString();
 				string actual=Run(jsonElement,dictionaryCodeGroupNums);
 				if(actual!=expected) {
@@ -86,8 +86,16 @@ namespace InsuranceTests {
 					Status=isPlan ? ClaimProcStatus.Estimate : ClaimProcStatus.Received,IsDateAsOf=isPlan,Surf="",ToothNum="",ToothRange="" });
 			}
 			JsonElement jsonElementAsked=jsonElement.GetProperty("Asked");
-			if(jsonElementAsked.GetProperty("What").GetString()=="Maximum") {
-				return Text(Benefits.GetAnnualMaxDisplay(listBenefits,PLAN_NUM,PAT_PLAN_NUM,Is(jsonElementAsked,"Level","Family","Person")));
+			string what=jsonElementAsked.GetProperty("What").GetString()!;
+			if(what.StartsWith("Shown")) {
+				bool isFamily=Is(jsonElementAsked,"Level","Family","Person");
+				CoverageLeft coverageLeft=BenefitsLeft.GetCoverages(new Patient { PatNum=PAT_NUM },new List<PatPlan> { new PatPlan { PatPlanNum=PAT_PLAN_NUM,PatNum=PAT_NUM,InsSubNum=INS_SUB_NUM } },
+					new List<InsSub> { new InsSub { InsSubNum=INS_SUB_NUM,PlanNum=PLAN_NUM } },new List<InsPlan> { new InsPlan { PlanNum=PLAN_NUM } },listBenefits,listClaimProcHists,GetDate(jsonElementAsked)).Single();
+				if(what=="Shown deductible") {
+					return Show(isFamily ? coverageLeft.FamilyDeductible : coverageLeft.Deductible)+" "+Show(isFamily ? null : coverageLeft.DeductibleRemaining);
+				}
+				Assert.AreEqual("Shown maximum",what);
+				return Show(isFamily ? coverageLeft.FamilyAnnualMax : coverageLeft.AnnualMax)+" "+Show(isFamily ? null : coverageLeft.Remaining);
 			}
 			string codeAsked=jsonElementAsked.GetProperty("Code").GetString()!;
 			GetCodeNum(codeAsked);
@@ -105,6 +113,14 @@ namespace InsuranceTests {
 			string word=jsonElement.GetProperty(name).GetString()!;
 			Assert.IsTrue(word==wordTrue || word==wordFalse,name+": "+word);
 			return word==wordTrue;
+		}
+
+		private static string GetNumber(JsonElement jsonElement,string name) {
+			return Show(jsonElement.GetProperty(name).ValueKind==JsonValueKind.Null ? (double?)null : jsonElement.GetProperty(name).GetDouble());
+		}
+
+		private static string Show(double? amount) {
+			return amount==null ? "none" : Text(amount.Value);
 		}
 
 		private static DateTime GetDate(JsonElement jsonElement) {

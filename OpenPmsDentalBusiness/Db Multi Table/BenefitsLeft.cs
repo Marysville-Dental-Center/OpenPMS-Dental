@@ -34,17 +34,16 @@ namespace OpenPmsDentalBusiness {
 			foreach(PatPlan patPlan in listPatPlans.Take(2)) {
 				InsSub insSub=InsSubs.GetSub(patPlan.InsSubNum,listInsSubs);
 				InsPlan insPlan=InsPlans.GetPlan(insSub.PlanNum,listInsPlans);
-				double? GetMax(bool isFamily) => ToNull(Benefits.GetAnnualMaxDisplay(listBenefits,insPlan.PlanNum,patPlan.PatPlanNum,isFamily));
 				double GetDeductible(BenefitCoverageLevel benefitCoverageLevel) => Benefits.GetDeductGeneralDisplay(listBenefits,insPlan.PlanNum,patPlan.PatPlanNum,benefitCoverageLevel);
 				double deductibleFamily=GetDeductible(BenefitCoverageLevel.Family);
-				CoverageLeft coverageLeft=new CoverageLeft { PatPlanNum=patPlan.PatPlanNum,FamilyAnnualMax=GetMax(isFamily:true),FamilyDeductible=ToNull(deductibleFamily) };
+				CoverageLeft coverageLeft=new CoverageLeft { PatPlanNum=patPlan.PatPlanNum,FamilyAnnualMax=ToNull(Benefits.GetAnnualMaxDisplay(listBenefits,insPlan.PlanNum,patPlan.PatPlanNum,true)),FamilyDeductible=ToNull(deductibleFamily) };
 				listCoverages.Add(coverageLeft);
 				if(histList==null) {
 					continue;
 				}
 				coverageLeft.Pending=InsPlans.GetPendingDisplay(histList,dateAsOf,insPlan,patPlan.PatPlanNum,-1,patient.PatNum,patPlan.InsSubNum,listBenefits);
 				coverageLeft.Used=InsPlans.GetInsUsedDisplay(histList,dateAsOf,insPlan.PlanNum,patPlan.PatPlanNum,-1,listInsPlans,listBenefits,patient.PatNum,patPlan.InsSubNum);
-				coverageLeft.AnnualMax=GetMax(isFamily:false);
+				coverageLeft.AnnualMax=ToNull(InsPlans.GetAnnualMaxDisplay(histList,dateAsOf,insPlan,patPlan.PatPlanNum,-1,patient.PatNum,patPlan.InsSubNum,listBenefits));
 				coverageLeft.Remaining=coverageLeft.AnnualMax==null ? (double?)null : Math.Max(0,coverageLeft.AnnualMax.Value-coverageLeft.Used-coverageLeft.Pending);
 				double deductible=GetDeductible(BenefitCoverageLevel.Individual);
 				coverageLeft.Deductible=ToNull(deductible);
