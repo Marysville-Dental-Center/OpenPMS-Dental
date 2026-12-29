@@ -144,24 +144,16 @@ namespace ApiTrialTests.Actions {
 				Press(form,"butCopy_Click");
 			})) { User=TrialUser.Administrator,Permission=SETUP },
 			new TrialAction("An appointment view goes up in the list",ArrangeView,x => InViews(x,form => Press(form,"butUp_Click"))) { User=TrialUser.Administrator,Permission=SETUP },
-			new TrialAction("The schedule of a day is pasted on the day after",ArrangeSchedule,x => {
-				x.Windows[nameof(FormSchedule)]=form => {
-					Get<System.Windows.Forms.Control>(form,"textDateFrom").Text=Day().ToShortDateString();
-					Get<System.Windows.Forms.Control>(form,"textDateTo").Text=Day().AddDays(6).ToShortDateString();
-					OpenPmsDental.UI.ListBox listBoxProvs=Get<OpenPmsDental.UI.ListBox>(form,"listBoxProvs");
-					List<Provider> listProviders=Get<List<Provider>>(form,"_listProviders");
-					listBoxProvs.ClearSelected();
-					listBoxProvs.SetSelected(listProviders.FindIndex(y => y.ProvNum==x.Keys["provider"]));
-					Press(form,"butRefresh_Click");
-					GridOD gridMain=Get<GridOD>(form,"gridMain");
-					gridMain.SetSelected(new System.Drawing.Point(0,0));
-					Press(form,"butCopyDay_Click");
-					gridMain.SetSelected(new System.Drawing.Point(1,0));
-					Press(form,"butPaste_Click");
-				};
-				using FormSchedule formSchedule=new FormSchedule();
-				formSchedule.ShowDialog();
-			}) { User=TrialUser.Administrator,Permission=EnumPermType.Schedules },
+			new TrialAction("The schedule of a day is pasted on the day after",x => {
+				ArrangeSchedule(x);
+				Schedules.DeleteMany(GetHolidays().Select(y => y.ScheduleNum).ToList());//the made-up practice has one a month ahead, which the day after is on some days of the year
+			},PasteOnTheDayAfter) { User=TrialUser.Administrator,Permission=EnumPermType.Schedules },
+			new TrialAction("The schedule of a day is pasted on a holiday of the practice",x => {
+				ArrangeSchedule(x);
+				if(GetHolidays().Count==0) {
+					Schedules.Insert(new Schedule { SchedType=ScheduleType.Practice,Status=SchedStatus.Holiday,SchedDate=Day().AddDays(1),Note="Closed" },true);
+				}
+			},PasteOnTheDayAfter) { User=TrialUser.Administrator,Permission=EnumPermType.Schedules },
 			new TrialAction("An employee is deleted",x => x.Keys["employee"]=Employees.Insert(new Employee { FName="Sam",LName="Example" }),x => {
 				Employees.Delete(x.Keys["employee"]);
 				AppointmentL.SetInvalid(InvalidType.Employees);
@@ -261,6 +253,29 @@ namespace ApiTrialTests.Actions {
 			trialContext.Windows[nameof(FormBlockoutCutCopyPaste)]=form => Press(form,handler);
 			using FormBlockoutCutCopyPaste formBlockoutCutCopyPaste=new FormBlockoutCutCopyPaste { DateSelected=date,ApptViewNum=trialContext.Keys["view"] };
 			formBlockoutCutCopyPaste.ShowDialog();
+		}
+
+		private static List<Schedule> GetHolidays() {
+			return Schedules.GetAllHolidaysForDateRange(Day().AddDays(1),Day().AddDays(1),new List<long>());
+		}
+
+		private static void PasteOnTheDayAfter(TrialContext trialContext) {
+			trialContext.Windows[nameof(FormSchedule)]=form => {
+				Get<System.Windows.Forms.Control>(form,"textDateFrom").Text=Day().ToShortDateString();
+				Get<System.Windows.Forms.Control>(form,"textDateTo").Text=Day().AddDays(6).ToShortDateString();
+				OpenPmsDental.UI.ListBox listBoxProvs=Get<OpenPmsDental.UI.ListBox>(form,"listBoxProvs");
+				List<Provider> listProviders=Get<List<Provider>>(form,"_listProviders");
+				listBoxProvs.ClearSelected();
+				listBoxProvs.SetSelected(listProviders.FindIndex(y => y.ProvNum==trialContext.Keys["provider"]));
+				Press(form,"butRefresh_Click");
+				GridOD gridMain=Get<GridOD>(form,"gridMain");
+				gridMain.SetSelected(new System.Drawing.Point(0,0));
+				Press(form,"butCopyDay_Click");
+				gridMain.SetSelected(new System.Drawing.Point(1,0));
+				Press(form,"butPaste_Click");
+			};
+			using FormSchedule formSchedule=new FormSchedule();
+			formSchedule.ShowDialog();
 		}
 
 		private static void ArrangeSchedule(TrialContext trialContext) {

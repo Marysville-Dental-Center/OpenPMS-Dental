@@ -702,7 +702,7 @@ namespace ApiTrialTests {
 				bool isAccountAsStored=IsAccountAsStored(exchange);
 				Exchange exchangeAgain=SendAgain(exchange,Guid.NewGuid().ToString("N"));
 				if(exchangeAgain.Status!=HttpStatusCode.PreconditionFailed && exchangeAgain.Status!=HttpStatusCode.Conflict && exchangeAgain.Status!=HttpStatusCode.NotFound
-					&& !(isAccountAsStored && exchangeAgain.Status==HttpStatusCode.OK) && !IsFileAnsweredAsBefore(exchange,exchangeAgain)
+					&& !(isAccountAsStored && exchangeAgain.Status==HttpStatusCode.OK) && !IsFileAnsweredAsBefore(exchange,exchangeAgain) && !IsStockAlone(exchange)
 					&& !(exchange.Method==HttpMethod.Delete && exchange.IsSuccess && exchangeAgain.Status==HttpStatusCode.Forbidden)
 					&& !(exchange.Method==HttpMethod.Delete && !exchange.Has(HEADER_IDEMPOTENCY_KEY) && exchangeAgain.Status==exchange.Status)) {
 					listProblems.Add(Describe(exchange)+" sent again with the ETag from before was not refused: "+Describe(exchangeAgain));
@@ -716,6 +716,17 @@ namespace ApiTrialTests {
 			string eTagSent=GetETagSent(exchange);
 			Exchange? exchangeRead=FindRead(eTagSent);
 			return (exchangeRead==null ? exchange.ETag : SendAgain(exchangeRead,"").ETag)==eTagSent;
+		}
+
+		///<summary>A supply's version leaves out what is on hand, so that a delivery does not refuse an open window: a save of the stock alone leaves it as it was (decided 2026-12-29: docs/port-notes/
+		///MA-ROUTE-ACCT.md, row 44). No other save may leave its version as it was and be taken again.</summary>
+		private static bool IsStockAlone(Exchange exchange) {
+			return exchange.OperationId=="saveSupply" && exchange.IsSuccess && exchange.ETag!="" && GetVersionPart(exchange.ETag)==GetVersionPart(GetETagSent(exchange));
+		}
+
+		///<summary>An answer that is read has the ETag "version.answer": a save compares the first part only.</summary>
+		private static string GetVersionPart(string eTag) {
+			return Regex.Replace(eTag,"^\"(?<version>[^\"]*?)(\\.[0-9a-f]{24})?\"$","${version}",RegexOptions.CultureInvariant);
 		}
 
 		///<summary>A file's save has a key of its own that is kept for good, so that the same call finishes one that stopped: its answer is the first one's, whatever the ETag (that no row and no

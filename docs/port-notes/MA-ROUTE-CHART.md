@@ -119,7 +119,7 @@ Each is a **bug** the move fixes (its number in section 9 of the [design](../spe
 | 16 | The default pregnancy definition, when the code is of a system the list has no column for | made, without a code | not made; the window then asks for a pregnancy problem, and the vital signs are saved once it has one | bug 53 |
 | 17 | An orthodontic column taken off one tab and deleted while another tab shows it | gone from both | stays on the other | bug 55 |
 | 18 | Database Maintenance, educational resources without a problem | the first definition there is, also a hidden one | the first that is not hidden | bug 57 |
-| 19 | The import window's line in the Audit Trail | for an eForm, only that `''` changed to `(add)`; the import's own time as the time of the last change | names what was added, in a line of its own; a sheet's text is the program's; neither has a time of a last change | bug 61 |
+| 19 | The import window's line in the Audit Trail | for an eForm, that `''` changed to the name with `(add)` behind it; the import's own time as the time of the last change | names what was added, in a line of its own; a sheet's text is the program's; neither has a time of a last change | bug 61 |
 | 20 | Deleting a lab order or a medical lab's report | no log line | one line | decision ([2026-12-22](../decisions/owner-questions.md#the-questions-of-wave-3-the-wiki-and-image-storage-2026-12-22)) |
 | 21 | Deleting a lab order that has images | which images it had stays in the database | goes with it; the images stay with the patient | bug 20 |
 | 22 | A CPT file with a line that is no code after the first code | stored as a code without a number | skipped | bug 63 |

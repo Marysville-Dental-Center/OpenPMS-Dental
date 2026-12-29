@@ -25,6 +25,7 @@ An employer is added in the list of employers	Value	inseditlog	FKey	0	#	PAT 6
 An employer is added in the list of employers	Value	inseditlog	NewValue	0	#	PAT 6
 Database Maintenance fixes PatientBadGuarantor	Value	patient	Bal*	*	*	PAT 33
 Database Maintenance fixes PatientBadGuarantor	Value	patient	EstBalance	*	*	PAT 33
+Database Maintenance fixes PatientBadGuarantor	Value	patient	DateTStamp	*	*	PAT 33
 Database Maintenance fixes PatientBadGuarantorWithAnotherGuarantor	Value	patient	Bal*	*	*	PAT 33
 Database Maintenance fixes PatientBadGuarantorWithAnotherGuarantor	Value	patient	EstBalance	*	*	PAT 33
 Database Maintenance fixes PatientBadGuarantorWithAnotherGuarantor	Value	patient	DateTStamp	*	*	PAT 33

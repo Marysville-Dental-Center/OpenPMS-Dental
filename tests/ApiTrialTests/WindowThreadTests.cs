@@ -75,6 +75,41 @@ namespace ApiTrialTests {
 			Assert.AreEqual(1,trialContext.Said.Count(x => x.Contains("did not load")),string.Join("\n",trialContext.Said));
 		}
 
+		///<summary>The program shows it on the progress window's own thread, and the thread of the windows waits for the answer: pasting a schedule on a holiday stood until the time was up.</summary>
+		[TestMethod]
+		public void AMessageOverAProgressWindow_IsAnswered() {
+			TrialContext trialContext=new TrialContext();
+			_trialContext=trialContext;
+			DialogResult dialogResult=DialogResult.None;
+			bool isOnOtherThread=false;
+			Thread thread=new Thread(() => _windowThread.Run(() => {
+#pragma warning disable CS0618 // the windows that show a message this way use it
+				Action actionClose=ODProgress.Show();
+#pragma warning restore CS0618
+				try {
+					FormProgressBase formProgressBase=ODProgress.FormProgressActive;
+					isOnOtherThread=formProgressBase.InvokeRequired;
+					formProgressBase.Invoke(() => dialogResult=formProgressBase.MsgBoxShow("1 holidays exist."));//as ODMessageBox does it, whatever window of the computer is in front
+				}
+				finally {
+					actionClose();
+				}
+				return true;
+			}));
+			thread.IsBackground=true;
+			thread.Start();
+			bool isAnswered=thread.Join(TimeSpan.FromSeconds(20));
+			if(!isAnswered) {//so that the other tests have their thread again
+				FormUiMessageBox formUiMessageBox=Application.OpenForms.Cast<Form>().OfType<FormUiMessageBox>().Last();
+				formUiMessageBox.Invoke(() => formUiMessageBox.Close());
+				thread.Join(TimeSpan.FromSeconds(20));
+			}
+			Assert.IsTrue(isAnswered,"Nobody answered.");
+			Assert.IsTrue(isOnOtherThread);
+			Assert.AreEqual(DialogResult.OK,dialogResult);
+			Assert.AreEqual("Message [OK]: 1 holidays exist. -> OK",string.Join("\n",trialContext.Said));
+		}
+
 		///<summary>The program keeps a click in the account until the aging in the background has ended: it would come after the action's end.</summary>
 		[TestMethod]
 		public void AClickInTheAccount_WaitsForItsAging_BeforeAndAfter() {

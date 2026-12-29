@@ -74,7 +74,7 @@ Vital signs of a pregnant patient whose code the list has no column for	Said	sai
 A column is taken off one tab of the orthodontic chart while a hidden tab has it	Deleted	displayfield		*		CHART 17
 The answers of an eForm are taken over in the import window	Value	securitylog	DateTPrevious	*	*	CHART 19
 The answers of a sheet are taken over in the import window	Value	securitylog	DateTPrevious	*	0001-01-01*	CHART 19
-The answers of an eForm are taken over in the import window	Value	securitylog	LogText	*changed from '' to '(add)'*	*added: Trial*	CHART 19
+The answers of an eForm are taken over in the import window	Value	securitylog	LogText	*changed from '' to '*(add)'*	*added: Trial*	CHART 19
 A lab order with images is deleted	Added	securitylog			PermType=#,*	CHART 20
 A medical lab is deleted	Added	securitylog			PermType=#,*	CHART 20
 A lab order in the chart is deleted	Added	securitylog			PermType=90,*	CHART 20

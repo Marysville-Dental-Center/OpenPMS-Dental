@@ -22,6 +22,8 @@ namespace ApiTrialTests {
 		private static readonly DialogResult[] _arrayAnswersNoSave=new[] { DialogResult.No,DialogResult.Cancel,DialogResult.OK };
 		///<summary>So often a window may refuse to be closed: a second or two.</summary>
 		private const int MAX_CLOSES=50;
+		///<summary>Milliseconds. The timer below looks every 20, so a message box that stands this long has a thread that cannot answer it.</summary>
+		private const int WAIT_FOR_OTHER_THREAD=1000;
 		///<summary>The windows that had their answer. Weak, as the one below: a form that is still referred to keeps the font handles of its controls, also after Dispose, and a long run would
 		///reach the 10,000 handles a process may have.</summary>
 		private readonly ConditionalWeakTable<Form,object> _tableSeen=new ConditionalWeakTable<Form,object>();
@@ -58,6 +60,42 @@ namespace ApiTrialTests {
 			thread.Name="The side's windows";
 			thread.Start();
 			manualResetEventSlim.Wait();
+			Thread threadBeside=new Thread(AnswerMessageBoxesOfOtherThreads);
+			threadBeside.IsBackground=true;
+			threadBeside.Name="The side's message boxes on other threads";
+			threadBeside.Start();
+		}
+
+		///<summary>While a progress window is open, ODMessageBox shows a message on that window's thread, and the thread of the windows waits for the answer: its timer does not tick, and nobody
+		///would answer. A box of any other kind has its answer from the timer long before.</summary>
+		private void AnswerMessageBoxesOfOtherThreads() {
+			TrialCulture.Set();
+			FormUiMessageBox? formUiMessageBoxLast=null;
+			long ticksFirstSeen=0;
+			while(true) {
+				Thread.Sleep(100);
+				FormUiMessageBox? formUiMessageBox;
+				try {
+					formUiMessageBox=Application.OpenForms.Cast<Form>().OfType<FormUiMessageBox>().LastOrDefault(x => x.Modal && x.Visible && x.IsHandleCreated && !x.IsDisposed && x.InvokeRequired);
+				}
+				catch(InvalidOperationException) {
+					continue;//a window opened or closed meanwhile: at the next look
+				}
+				if(formUiMessageBox==null || formUiMessageBox!=formUiMessageBoxLast) {
+					formUiMessageBoxLast=formUiMessageBox;
+					ticksFirstSeen=Environment.TickCount64;
+					continue;
+				}
+				if(Environment.TickCount64-ticksFirstSeen<WAIT_FOR_OTHER_THREAD || !_tableSeen.TryAdd(formUiMessageBox,new object())) {
+					continue;
+				}
+				try {
+					AnswerMessageBox(formUiMessageBox);
+				}
+				catch(InvalidOperationException) when(formUiMessageBox.IsDisposed || !formUiMessageBox.IsHandleCreated) {
+					formUiMessageBoxLast=null;//it was closed by the program meanwhile
+				}
+			}
 		}
 
 		///<summary>Runs func on the thread and waits. What it throws is thrown here.</summary>

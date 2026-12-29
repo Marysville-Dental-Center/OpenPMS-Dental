@@ -283,6 +283,24 @@ namespace ApiTrialTests {
 			Assert.AreEqual(1,CountNotRefused("/patients/5","{\"Description\":\"Checking\"}",stored),"No account.");
 		}
 
+		///<summary>What is on hand is no part of a supply's version. Every other save must change its own.</summary>
+		[TestMethod]
+		public void SentWithTheOldETag_TheStockAlone_IsTaken() {
+			int CountNotRefused(HttpMethod httpMethod,string path,string eTagAnswered) {
+				const string ANSWER_PART=".0123456789abcdef01234567";
+				StubHandler stubHandler=new StubHandler { ETag="\"e1"+ANSWER_PART+"\"" };
+				RequestRecorder requestRecorder=new RequestRecorder("mark 1","/api/v1",stubHandler);
+				using HttpClient httpClient=new HttpClient(requestRecorder);
+				Send(httpClient,HttpMethod.Get,"/supplies/5");
+				stubHandler.ETag=eTagAnswered;
+				Send(httpClient,httpMethod,path,"key-1","\"e1"+ANSWER_PART+"\"");
+				return requestRecorder.SendStale().Count;
+			}
+			Assert.AreEqual(0,CountNotRefused(HttpMethod.Post,"/supplies/Save","\"e1\""));
+			Assert.AreEqual(1,CountNotRefused(HttpMethod.Post,"/supplies/Save","\"e2\""),"More than the stock was changed.");
+			Assert.AreEqual(1,CountNotRefused(HttpMethod.Put,"/supplies/5","\"e1\""),"Another save.");
+		}
+
 		///<summary>A file's save with its own FileKey finishes one that stopped: answered as the first time. Under the same key, another file is refused.</summary>
 		[TestMethod]
 		public void SentWithTheOldETag_AFileWithItsKey_IsAnsweredAsBefore() {

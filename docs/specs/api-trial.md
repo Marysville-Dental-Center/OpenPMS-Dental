@@ -127,7 +127,7 @@ too, and not only that the API wrote something. If that is not enough, the kit g
 The harness does this after every routed action, so no action has to:
 
 - **with the same Idempotency-Key:** the answer must be the same, and no row may change;
-- **as a new save with the ETag from before the action:** the row has been changed since, so it must be refused (412; 409 where a save compares field by field; 404 when the action deleted the row), and what was saved stands. Only an account's own content sent once more, with its description, is answered as done: it finishes the texts of the transactions. A file's save with its own `FileKey` is answered as the first time, and another file under that key is refused;
+- **as a new save with the ETag from before the action:** the row has been changed since, so it must be refused (412; 409 where a save compares field by field; 404 when the action deleted the row), and what was saved stands. Only an account's own content sent once more, with its description, is answered as done: it finishes the texts of the transactions. A file's save with its own `FileKey` is answered as the first time, and another file under that key is refused. A supply whose stock alone was changed keeps its version, so the same save is taken again;
 - **as a new save by somebody who may not do it:** it must be refused with 403. Who only may not do it for an old date is told nothing by a deletion asked once more: the record is gone, and the
   service answers as it did at first, whoever asks. The run of the area as that user shows it, on a record that is there.
 
