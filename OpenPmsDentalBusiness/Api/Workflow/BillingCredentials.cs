@@ -81,9 +81,9 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		}
 
 		///<summary>The program's copy of the credentials, read from the program link's properties: (clinic, name) to the plain value, "" when blank.
-		///A value that does not decrypt, or that the OpenPMS API did not tell, is left out (it is not known, so it is never sent).</summary>
-		public static Dictionary<(long clinicNum,string name),string> Read(ProgramName programName,IEnumerable<ProgramProperty> enumerableProperties) {
-			Dictionary<(long clinicNum,string name),string> dictValues=new Dictionary<(long clinicNum,string name),string>();
+		///Null for a value that does not decrypt, or that the OpenPMS API did not tell: one is stored, and what it is is not known here.</summary>
+		public static Dictionary<(long clinicNum,string name),string?> Read(ProgramName programName,IEnumerable<ProgramProperty> enumerableProperties) {
+			Dictionary<(long clinicNum,string name),string?> dictValues=new Dictionary<(long clinicNum,string name),string?>();
 			List<BillingCredential> listCredentials=GetCredentials(programName);
 			foreach(ProgramProperty programProperty in enumerableProperties) {
 				BillingCredential? billingCredential=listCredentials.FirstOrDefault(x => x.PropertyDesc==programProperty.PropertyDesc);
@@ -91,26 +91,28 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 					continue;
 				}
 				SecretReadResult secretReadResult=SecretValue.ReadProperty(programProperty,LegacyPolicy.AcceptPlaintext);
-				if(secretReadResult.Status==SecretReadStatus.Unreadable || secretReadResult.Status==SecretReadStatus.NotTold) {
-					continue;
-				}
-				dictValues[(programProperty.ClinicNum,billingCredential.Name)]=secretReadResult.PlainText.Trim();
+				bool isKnown=secretReadResult.Status!=SecretReadStatus.Unreadable && secretReadResult.Status!=SecretReadStatus.NotTold;
+				dictValues[(programProperty.ClinicNum,billingCredential.Name)]=isKnown ? secretReadResult.PlainText.Trim() : null;
 			}
 			return dictValues;
 		}
 
 		///<summary>What changed between the program's copy before the window's Save and after, per clinic (Headquarters first): a value set or changed is
-		///sent, a value made blank or removed is sent as null (cleared). A value not known on either side is not sent.</summary>
-		public static List<BillingCredentialChange> GetChanges(Dictionary<(long clinicNum,string name),string> dictBefore,
-			Dictionary<(long clinicNum,string name),string> dictAfter)
+		///sent, a value made blank or removed is sent as null (cleared). One that was not known before is sent when a new one was typed; what
+		///cannot be told is in GetNotKnown and never sent.</summary>
+		public static List<BillingCredentialChange> GetChanges(Dictionary<(long clinicNum,string name),string?> dictBefore,
+			Dictionary<(long clinicNum,string name),string?> dictAfter)
 		{
+			HashSet<(long clinicNum,string name)> hashSetNotKnown=new HashSet<(long clinicNum,string name)>(GetNotKnown(dictBefore,dictAfter));
 			Dictionary<long,BillingCredentialChange> dictChanges=new Dictionary<long,BillingCredentialChange>();
 			foreach((long clinicNum,string name) key in dictBefore.Keys.Union(dictAfter.Keys)) {
-				bool hasBefore=dictBefore.TryGetValue(key,out string? before);
-				bool hasAfter=dictAfter.TryGetValue(key,out string? after);
-				string valueBefore=hasBefore ? before! : "";
-				string valueAfter=hasAfter ? after! : "";
-				if(string.Equals(valueBefore,valueAfter,StringComparison.Ordinal)) {
+				bool isKnownBefore=!dictBefore.TryGetValue(key,out string? before) || before!=null;
+				bool isKnownAfter=!dictAfter.TryGetValue(key,out string? after) || after!=null;
+				if(!isKnownAfter || hashSetNotKnown.Contains(key)) {
+					continue;
+				}
+				string valueAfter=after??"";
+				if(isKnownBefore && string.Equals(before??"",valueAfter,StringComparison.Ordinal)) {
 					continue;
 				}
 				if(valueAfter.Length>ValueLengthMax) {
@@ -123,6 +125,20 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 				billingCredentialChange.DictValues[key.name]=valueAfter=="" ? null : valueAfter;
 			}
 			return dictChanges.Values.OrderBy(x => x.ClinicNum).ToList();
+		}
+
+		///<summary>The saved credentials of which nobody can tell whether the window's Save changed them: not known before and blank or gone now, since a window shows a value that it can't read as blank; or
+		///known before and no longer. Nothing of them is sent, and the window says so (GetNotKnownText). One that is not known on both sides was left alone.</summary>
+		public static List<(long clinicNum,string name)> GetNotKnown(Dictionary<(long clinicNum,string name),string?> dictBefore,Dictionary<(long clinicNum,string name),string?> dictAfter) {
+			List<(long clinicNum,string name)> listNotKnown=new List<(long clinicNum,string name)>();
+			foreach((long clinicNum,string name) key in dictBefore.Keys.Union(dictAfter.Keys)) {
+				bool isKnownBefore=!dictBefore.TryGetValue(key,out string? before) || before!=null;
+				bool isKnownAfter=!dictAfter.TryGetValue(key,out string? after) || after!=null;
+				if((!isKnownBefore && isKnownAfter && (after??"")=="") || (isKnownBefore && (before??"")!="" && !isKnownAfter)) {
+					listNotKnown.Add(key);
+				}
+			}
+			return listNotKnown.OrderBy(x => x.clinicNum).ThenBy(x => x.name,StringComparer.Ordinal).ToList();
 		}
 
 		///<summary>Whether the API takes the credentials of a card processor: setSystemProgramLinkCredentials served, and RecurringCharges listed
@@ -169,6 +185,38 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		public static string GetTestText(SystemProgramLinkTest systemProgramLinkTest) {
 			string message=ApiTransport.CleanText(systemProgramLinkTest.Message??"",300);
 			return (systemProgramLinkTest.Passed ? "The OpenPMS API's test passed." : "The OpenPMS API's test failed.")+(message=="" ? "" : " "+message);
+		}
+
+		///<summary>What the window says of GetNotKnown. funcGetClinic: a clinic's name, blank for an office without clinics.</summary>
+		public static string GetNotKnownText(IEnumerable<(long clinicNum,string name)> enumerableNotKnown,Func<long,string> funcGetClinic) {
+			IEnumerable<string> enumerableNames=enumerableNotKnown.Select(x => {
+				string clinic=funcGetClinic(x.clinicNum);
+				return GetLabel(x.name)+(clinic=="" ? "" : " ("+clinic+")");
+			});
+			return "These saved credentials can't be read on this computer, so they were not sent to the OpenPMS API: "+string.Join(", ",enumerableNames)+".\r\n"
+				+"The recurring charges go on with the ones the OpenPMS API has. To change them, type them here again and Save.";
+		}
+
+		///<summary>A credential's name as the setup windows write it.</summary>
+		private static string GetLabel(string name) {
+			switch(name) {
+				case "ApiKey":
+					return "API Key";
+				case "Secret":
+					return "API Secret";
+				case "XWebID":
+					return "XWeb ID";
+				case "AuthKey":
+					return "Auth Key";
+				case "TerminalID":
+					return "Terminal ID";
+				case "AppId":
+					return "App ID";
+				case "AppKey":
+					return "App Key";
+				default:
+					return name;
+			}
 		}
 
 		///<summary>What the window says when the program's copy was saved but the API's was not.</summary>

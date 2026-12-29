@@ -63,7 +63,8 @@ program does not run it itself (it never did: Open Dental's service ran these jo
   Character Fix, Redundant Indexes and the replication-unsafe fixes, Insurance Plan Type Change) are listed in the same row, not changed.
 - **Card processor setup** (PayConnect, EdgeExpress, X-Charge, Global Payments V2): Save keeps the program's own encrypted copy as before,
   then sends each changed credential to the API (`setSystemProgramLinkCredentials`, a blank one as cleared); unchanged ones are not sent,
-  and a value the program cannot read is never sent. If the API cannot be reached, Save still saves and says to save again later. Test
+  and a value the program cannot read is never sent: when the window's Save emptied such a one, or it can no longer be read, the window
+  names it and says that the API keeps its own, until a new one is typed. If the API cannot be reached, Save still saves and says to save again later. Test
   (PayConnect, Global Payments V2) also runs the API's test (`testSystemProgramLink`) and shows its answer. PaySimple's setup is
   OS-VENDOR's.
 - **Preferences**: Setup > Account > Recurring and Repeating Charges shows "Runs in the OpenPMS API." beside each run time the API

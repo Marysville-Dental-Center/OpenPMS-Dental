@@ -390,6 +390,36 @@ namespace OpenPmsApi.Tests {
 				BillingCredentials.Read(ProgramName.EdgeExpress,listAfter)).Count);
 		}
 
+		///<summary>A saved credential that can't be read here: its box is blank, so a Save stores a blank. That is neither "unchanged" without a word nor a reason to clear the API's copy.</summary>
+		[TestMethod]
+		public void Credentials_NotKnown_AreNeitherClearedNorPassedOverInSilence() {
+			const string UNREADABLE="odv2e$opaque";
+			string secret=PayConnect.ProgramProperties.ApiSecret;
+			Dictionary<(long clinicNum,string name),string?> Read(params ProgramProperty[] arrayProperties) {
+				return BillingCredentials.Read(ProgramName.PayConnect,arrayProperties);
+			}
+			Dictionary<(long clinicNum,string name),string?> dictUnreadable=Read(Prop(secret,3,UNREADABLE));
+			//saved as the blank that its box showed
+			Assert.AreEqual(0,BillingCredentials.GetChanges(dictUnreadable,Read(Prop(secret,3,""))).Count,"Not sent as empty.");
+			CollectionAssert.AreEqual(new[] { (3L,"Secret") },BillingCredentials.GetNotKnown(dictUnreadable,Read(Prop(secret,3,""))));
+			//its row is gone
+			CollectionAssert.AreEqual(new[] { (3L,"Secret") },BillingCredentials.GetNotKnown(dictUnreadable,Read()));
+			//known before, and not told after
+			Assert.AreEqual(0,BillingCredentials.GetChanges(Read(Prop(secret,3,"secret-3")),dictUnreadable).Count,"Not cleared.");
+			CollectionAssert.AreEqual(new[] { (3L,"Secret") },BillingCredentials.GetNotKnown(Read(Prop(secret,3,"secret-3")),dictUnreadable));
+			//a new one was typed: sent
+			BillingCredentialChange billingCredentialChange=BillingCredentials.GetChanges(dictUnreadable,Read(Prop(secret,3,"secret-3b"))).Single();
+			Assert.AreEqual("secret-3b",billingCredentialChange.DictValues["Secret"]);
+			Assert.AreEqual(0,BillingCredentials.GetNotKnown(dictUnreadable,Read(Prop(secret,3,"secret-3b"))).Count);
+			//left alone: nothing to say
+			Assert.AreEqual(0,BillingCredentials.GetNotKnown(dictUnreadable,dictUnreadable).Count);
+			Assert.AreEqual(0,BillingCredentials.GetNotKnown(Read(Prop(secret,3,"")),Read(Prop(secret,3,""))).Count);
+			string text=BillingCredentials.GetNotKnownText(new[] { (0L,"ApiKey"),(3L,"Secret") },x => x==0 ? "Headquarters" : "North");
+			StringAssert.Contains(text,"not sent to the OpenPMS API: API Key (Headquarters), API Secret (North).");
+			StringAssert.Contains(text,"type them here again and Save");
+			StringAssert.Contains(BillingCredentials.GetNotKnownText(new[] { (0L,"Secret") },x => ""),": API Secret.\r\n");
+		}
+
 		[TestMethod]
 		public void Credentials_SentAndTested_ThroughTheApi() {
 			using Rig rig=new Rig(actionSetup:x => x.ProgramNumsTestNotOffered.Add(21));

@@ -118,26 +118,31 @@ namespace OpenPmsDental {
 		#region Credentials
 		///<summary>The program's copy of a card processor's credentials as the cache has it now (call before Save, and after DataValid.SetInvalid).
 		///</summary>
-		public static Dictionary<(long clinicNum,string name),string> ReadCredentials(ProgramName programName) {
+		public static Dictionary<(long clinicNum,string name),string?> ReadCredentials(ProgramName programName) {
 			Program? program=Programs.GetCur(programName);
 			if(program==null) {
-				return new Dictionary<(long clinicNum,string name),string>();
+				return new Dictionary<(long clinicNum,string name),string?>();
 			}
 			return BillingCredentials.Read(programName,ProgramProperties.GetForProgram(program.ProgramNum));
 		}
 
 		///<summary>After the setup window saved the program's copy: sends what changed to the OpenPMS API, behind a progress window. Says so when it
-		///could not be sent; says nothing when nothing changed or the API takes no card processor credentials yet (logged).</summary>
-		public static void SendCredentialChanges(ProgramName programName,long programNum,Dictionary<(long clinicNum,string name),string> dictBefore) {
+		///could not be sent, and which saved ones could not be read; says nothing when nothing changed or the API takes no card processor credentials yet (logged).</summary>
+		public static void SendCredentialChanges(ProgramName programName,long programNum,Dictionary<(long clinicNum,string name),string?> dictBefore) {
 			if(OpenPmsDentalBusiness.Api.SetupLists.SetupListsApi.IsOn()) {//MA-ROUTE-2: saveProgramLink stored both copies.
 				return;
 			}
 			ProgramProperties.RefreshCache();//The Save's rows, whether or not the window's invalidation refreshed the cache yet.
-			List<BillingCredentialChange> listChanges=BillingCredentials.GetChanges(dictBefore,ReadCredentials(programName));
-			if(listChanges.Count==0) {
+			Dictionary<(long clinicNum,string name),string?> dictAfter=ReadCredentials(programName);
+			List<BillingCredentialChange> listChanges=BillingCredentials.GetChanges(dictBefore,dictAfter);
+			List<(long clinicNum,string name)> listNotKnown=BillingCredentials.GetNotKnown(dictBefore,dictAfter);
+			if(listChanges.Count==0 && listNotKnown.Count==0) {
 				return;
 			}
 			if(ApiConnection.GetAddress()==null) {
+				if(listChanges.Count==0) {
+					return;//no OpenPMS API: nothing is charged there
+				}
 				ApiLog.Write("OS-BILLING: program link "+programNum+" credentials changed on a computer with no OpenPMS API address; not sent.");
 				MsgBox.Show(BillingCredentials.GetNotSentText("this computer has no OpenPMS API address."));
 				return;
@@ -170,9 +175,14 @@ namespace OpenPmsDental {
 				ApiLog.Write("OS-BILLING: program link "+programNum+" credentials not sent: the API does not run recurring charges yet.");
 				return;
 			}
-			if(exception!=null) {
+			if(exception!=null && listChanges.Count>0) {
 				string reason=exception is ApiUnavailableException apiUnavailableException ? apiUnavailableException.GetNoAnswerText(Lans.g("BillingChargesL","the OpenPMS API is not answering.")) : exception.Message;
 				MsgBox.Show(BillingCredentials.GetNotSentText(reason));
+			}
+			if(listNotKnown.Count>0) {
+				ApiLog.Write("OS-BILLING: program link "+programNum+" credentials not sent, as the saved ones can't be read: "+string.Join(",",listNotKnown.Select(x => x.name+" of clinic "+x.clinicNum))+".");
+				MsgBox.Show(BillingCredentials.GetNotKnownText(listNotKnown,
+					x => !PrefC.HasClinicsEnabled ? "" : x==0 ? Lans.g("BillingChargesL","Headquarters") : Clinics.GetAbbr(x)));
 			}
 		}
 

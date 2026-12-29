@@ -913,6 +913,8 @@ An old database can hold an empty date in another form than Open PMS writes toda
   void.
 - **Audit Trail:** changes of installment plans, and of saved cards and their recurring charges wherever they are made, have a line. Delete Pending Charge needs the Payment Create permission. Card
   tokens in older entries, and in X-Web's answers for cards that were deleted, are removed by the update (step 2026122310).
+- **Card processor setup:** a saved credential that this computer can't read shows as blank, and saving the window said nothing of it. Now the window says which ones were not sent to the OpenPMS API, that the recurring charges go on
+  with the ones it has, and that they change when you type them again (PayConnect, EdgeExpress, X-Charge, Global Payments V2).
 - **A card's token is no longer written into a payment's note** (X-Charge and PaySimple). The update removes it from the older notes (step 2026122420).
 - **A card number typed into a note is masked** when a payment, an insurance payment, a saved card, an adjustment, a payment plan or an installment plan is saved: only its last four digits stay, and the security code beside it goes. The processors' transaction
   numbers, telephone numbers, dates and amounts stay as typed. The update does the same to older notes and receipts. In an insurance payment's older note a number alone stays, unless something beside it says

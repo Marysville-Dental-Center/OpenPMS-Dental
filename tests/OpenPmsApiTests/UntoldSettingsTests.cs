@@ -297,7 +297,13 @@ namespace OpenPmsApi.Tests {
 		[TestMethod]
 		public void TheProcessorsCredentials_NotTold_AreNotSentAsEmpty() {
 			ProgramProperty programProperty=UntoldSettings.Make(1,2,PayConnect.ProgramProperties.ApiSecret,0);
-			Assert.AreEqual(0,BillingCredentials.Read(ProgramName.PayConnect,new[] { programProperty }).Count);
+			Dictionary<(long clinicNum,string name),string?> dictNotTold=BillingCredentials.Read(ProgramName.PayConnect,new[] { programProperty });
+			Assert.IsNull(dictNotTold.Values.Single());
+			Assert.AreEqual(0,BillingCredentials.GetChanges(dictNotTold,dictNotTold).Count);
+			programProperty.SetValueTyped("");
+			Dictionary<(long clinicNum,string name),string?> dictEmptied=BillingCredentials.Read(ProgramName.PayConnect,new[] { programProperty });
+			Assert.AreEqual(0,BillingCredentials.GetChanges(dictNotTold,dictEmptied).Count);
+			Assert.AreEqual(1,BillingCredentials.GetNotKnown(dictNotTold,dictEmptied).Count,"The window says so.");
 			programProperty.SetValueTyped("epsilon");
 			Assert.AreEqual("epsilon",BillingCredentials.Read(ProgramName.PayConnect,new[] { programProperty }).Values.Single());
 		}
