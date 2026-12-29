@@ -132,7 +132,7 @@ Two conditions:
 |---|---|---|
 | Maintenance, Edit Maintenance Item | `getMaintBoard`, `getMaintItemWhole` | the items with their last completion, the equipment they belong to, the practice's working days for the due dates; one item with steps, fields and completions |
 | Edit Procedure Code, its More | `getProcedureCodeWhole` | the code, its fees **in effect today** (`EffectiveOn`) with those of clinics and providers, its notes |
-| Edit Referral | `getReferralWhole` | the referral, its clinics, its commlog entries, and the patients (section 5) |
+| Edit Referral (built with [Edit Patient](READS-EDITPAT.md): `ReferralReads`) | `getReferralWhole` | the referral, its clinics, its commlog entries, and the patients (section 5) |
 | Wiki lists | `listWikiLists` (planned) and one list with its rows and column widths in **one** answer | today two trips after every change, three at opening |
 | EHR code systems | `countCodeSystemCodes`, how many codes of each are in the database | today 11 counts, some over hundreds of thousands of rows; a count of a whole table without a condition cannot be fast, so the program asks when the window is opened and after an import, nowhere else |
 | Edit Patient Field, Edit Recall Type | nothing: their `Whole` or the lists; the uses by section 5 | |
