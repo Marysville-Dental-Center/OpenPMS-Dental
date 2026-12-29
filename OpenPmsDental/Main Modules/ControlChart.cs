@@ -28,6 +28,7 @@ using SparksToothChart;
 using OpenPmsDental.Bridges;
 using System.Drawing.Imaging;
 using ApiSaveScope=OpenPmsDentalBusiness.Api.ApiSaveScope;
+using PatientEditReads=OpenPmsDentalBusiness.Api.PatientsArea.PatientEditReads;
 //using System.Threading;//no threading in UI
 #endregion using
 
@@ -601,20 +602,22 @@ namespace OpenPmsDental {
 				if(!Security.IsAuthorized(EnumPermType.PatientEdit)) {
 					return;
 				}
+				bool isReadByWindow=PatientEditReads.IsOn();//READS-EDITPAT: it needs to know only who it is
+				Patient patientToEdit=isReadByWindow ? Pd.Patient : GetPatientWhole();
+				Family familyToEdit=isReadByWindow ? Pd.Family : GetFamilyWhole();
 				if(PatientWindowsOpen!=null) {//FB-2d-2: beside the program
 					long patNumShown=Pd.PatNum;
-					BesideProgramWindows.ShowPatientEdit(PatientWindowsOpen,FindForm(),GetPatientWhole(),GetFamilyWhole(),
-						isSaved => BesideProgramWindows.AfterPatientEdit(this,patNumShown,isSaved,() => RefreshIfShowing(patNumShown)));
+					BesideProgramWindows.ShowPatientEdit(PatientWindowsOpen,FindForm(),patientToEdit,familyToEdit,
+						patientSaved => BesideProgramWindows.AfterPatientEdit(this,patNumShown,patientSaved,() => RefreshIfShowing(patNumShown)));
 					return;
 				}
 				using FormPatientEdit formPatientEdit=new FormPatientEdit();
-				Patient patientWhole=GetPatientWhole();
-				formPatientEdit.Patient=patientWhole;
-				formPatientEdit.Family=GetFamilyWhole();
+				formPatientEdit.Patient=patientToEdit;
+				formPatientEdit.Family=familyToEdit;
 				formPatientEdit.IsNew=false;
 				formPatientEdit.ShowDialog();
 				if(formPatientEdit.DialogResult==DialogResult.OK) {
-					GlobalFormOpenDental.PatientSelected(patientWhole,false);
+					GlobalFormOpenDental.PatientSelected(formPatientEdit.Patient,false);
 				}
 				ModuleSelected(Pd.PatNum);
 				return;

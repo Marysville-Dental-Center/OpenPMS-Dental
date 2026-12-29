@@ -7,6 +7,7 @@ using OpenPmsDentalBusiness;
 using OpenPmsDental.UI;
 using CodeBase;
 using DataConnectionBase;
+using PatientEditReads=OpenPmsDentalBusiness.Api.PatientsArea.PatientEditReads;
 
 namespace OpenPmsDental {
 	public partial class FormEHR:FormODBase {
@@ -163,6 +164,9 @@ namespace OpenPmsDental {
 							formPatientEdit.Patient=_patient;
 							formPatientEdit.Family=FamilyCur;
 							formPatientEdit.ShowDialog();
+							if(PatientEditReads.IsOn()) {//what the window has can be without the birth date, which the other windows here need
+								_patient=Patients.GetPat(PatNum);
+							}
 						}
 						FillGridMu();
 						break;

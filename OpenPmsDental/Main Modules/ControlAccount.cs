@@ -845,7 +845,7 @@ namespace OpenPmsDental {
 			if(PatientWindowsOpen!=null) {//FB-2d-2: beside the program
 				long patNumShown=_patient.PatNum;
 				BesideProgramWindows.ShowPatientEdit(PatientWindowsOpen,FindForm(),GetPatientWhole(_patient),GetFamilyWhole(),
-					isSaved => BesideProgramWindows.AfterPatientEdit(this,patNumShown,isSaved,() => RefreshIfShowing(patNumShown)));
+					patientSaved => BesideProgramWindows.AfterPatientEdit(this,patNumShown,patientSaved,() => RefreshIfShowing(patNumShown)));
 				return;
 			}
 			using FormPatientEdit formPatientEdit=new FormPatientEdit();
@@ -855,7 +855,7 @@ namespace OpenPmsDental {
 			formPatientEdit.IsNew=false;
 			formPatientEdit.ShowDialog();
 			if(formPatientEdit.DialogResult==DialogResult.OK) {
-				GlobalFormOpenDental.PatientSelected(patientWhole,false);
+				GlobalFormOpenDental.PatientSelected(formPatientEdit.Patient,false);
 			}
 			ModuleSelected(_patient.PatNum);
 		}

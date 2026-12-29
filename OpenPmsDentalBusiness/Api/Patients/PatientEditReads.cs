@@ -15,6 +15,7 @@ using DbEhrPatient=OpenPmsDentalBusiness.EhrPatient;
 using DbFamily=OpenPmsDentalBusiness.Family;
 using DbPatient=OpenPmsDentalBusiness.Patient;
 using DbPatientNote=OpenPmsDentalBusiness.PatientNote;
+using DbSameForFamily=OpenPmsDentalBusiness.PatientEditSameForFamily;
 
 namespace OpenPmsDentalBusiness.Api.PatientsArea {
 	///<summary>What the window shows of one patient, as it was when it opened.</summary>
@@ -31,7 +32,7 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 		///<summary>Null: none. Its number is only there when it was read from the database, where the save needs it.</summary>
 		public DefLink? DefLinkSpecialty { get; private set; }
 		public CommOptOutEdit CommOptOutEdit { get; private set; }=null!;
-		public PatientEditSameForFamily SameForFamily { get; private set; }=null!;
+		public DbSameForFamily SameForFamily { get; private set; }=null!;
 		///<summary>Last name first, "" without one.</summary>
 		public string ResponsPartyName { get; private set; }="";
 		public List<RefAttach> ListRefAttaches { get; private set; }=new List<RefAttach>();
@@ -51,7 +52,7 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 			PatientEditParts patientEditParts=new PatientEditParts {
 				Patient=patient,Family=family,
 				PatientNote=PatientNotes.Refresh(patient.PatNum,patient.Guarantor),
-				SameForFamily=new PatientEditSameForFamily(patient,family),
+				SameForFamily=new DbSameForFamily(patient,family),
 				IsRestricted=PatRestrictions.IsRestricted(patient.PatNum,PatRestrict.ApptSchedule),
 				EhrPatient=EhrPatients.Refresh(patient.PatNum),
 				ListGuardians=family.ListPats.SelectMany(x => Guardians.Refresh(x.PatNum)).ToList(),
@@ -181,12 +182,12 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 			return listPatientRaces;
 		}
 
-		private static PatientEditSameForFamily ReadSameForFamily(JsonObject jsonObject) {
+		private static DbSameForFamily ReadSameForFamily(JsonObject jsonObject) {
 			PatientEditBoxes patientEditBoxes=FamilyAnswers.ReadPart<PatientEditBoxes>(jsonObject,ApiOperations.GetPatientEdit.OperationId,"SameForFamily");
 			bool Get(bool? isChecked,string box) {
 				return isChecked??throw ApiRowValues.MakeInvalidAnswer(ApiOperations.GetPatientEdit.OperationId,box);
 			}
-			return new PatientEditSameForFamily {
+			return new DbSameForFamily {
 				AddressSameForFamily=Get(patientEditBoxes.Address,"Address"),
 				BillingProviderSameForFamily=Get(patientEditBoxes.BillingAndProviders,"BillingAndProviders"),
 				AddrPhoneNotesSameForFamily=Get(patientEditBoxes.Notes,"Notes"),
@@ -231,6 +232,12 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 		private static Task<ApiResponse<JsonObject>> SendAsync(long patNum,bool isBackground,CancellationToken cancellationToken) {
 			return SetupListCalls.GetSession().SendAsync<JsonObject>(new ApiCall(ApiOperations.GetPatientEdit) { PathValues=SetupListCalls.Path("PatNum",patNum),IsBackground=isBackground,
 				CancellationToken=cancellationToken });
+		}
+
+		///<summary>The patient's birth date came by itself, for a user who asked to see it.</summary>
+		public static void TellBirthdate(DbPatient patient,DateTime birthdate) {
+			patient.Birthdate=birthdate;
+			patient.SetColumnsNotKnown(ApiLeftOut.GetColumns(typeof(DbPatient)).Where(x => x!=nameof(DbPatient.Birthdate) && patient.IsColumnNotKnown(x)).ToArray());
 		}
 
 		///<summary>What the user was not told of the patient, for a message of the program to another system: from the database, and never into a window. It goes when the OpenPMS API writes the messages

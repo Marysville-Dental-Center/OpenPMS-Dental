@@ -58,6 +58,7 @@ using OpenPmsDental.Bridges;
 using ServiceManager;
 using OpenDentalImaging;
 using StartWithoutDatabase=OpenPmsDentalBusiness.Api.StartWithoutDatabase;
+using PatientEditReads=OpenPmsDentalBusiness.Api.PatientsArea.PatientEditReads;
 
 namespace OpenPmsDental{
 	///<summary></summary>
@@ -6839,7 +6840,7 @@ namespace OpenPmsDental{
 						return;
 					}
 					patient=Patients.GetPat(alertItem.FKey);
-					Family family=Patients.GetFamily(patient.PatNum);
+					Family family=PatientEditReads.IsOn() ? null : Patients.GetFamily(patient.PatNum);
 					GlobalFormOpenDental.PatientSelected(patient,false);
 					using(FormPatientEdit formPatientEdit=new FormPatientEdit()) {
 						formPatientEdit.Patient=patient;

@@ -971,7 +971,7 @@ namespace OpenPmsDental {
 			{
 				return;
 			}
-			Family family=Patients.GetFamily(patient.PatNum);
+			Family family=OpenPmsDentalBusiness.Api.PatientsArea.PatientEditReads.IsOn() ? new Family(new List<Patient> { patient }) : Patients.GetFamily(patient.PatNum);//Edit Patient reads it
 			if(Plugins.HookMethod(this,"FormPatientSelect.butAddPt_Click_showForm",patient,family)) {
 				return;
 			}
@@ -983,7 +983,7 @@ namespace OpenPmsDental {
 			if(formLauncher.IsDialogOK){
 				IsNewPatientAdded=true;
 				PatNumSelected=patient.PatNum;
-				ImageStore.GetPatientFolder(patient,ImageStore.GetPreferredAtoZpath());
+				ImageStore.GetPatientFolder(formLauncher.GetField<Patient>("Patient"),ImageStore.GetPreferredAtoZpath());//it is named after the patient as saved
 				IsDialogOK=true;
 			}
 		}

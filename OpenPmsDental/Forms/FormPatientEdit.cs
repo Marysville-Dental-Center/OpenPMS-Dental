@@ -108,7 +108,7 @@ End of Checklist================================================================
 		///Deleted is excluded, unless PatCur is flagged as deleted.
 		///Needed due to index differences when deleted is not present.</summary>
 		private List<PatientStatus> _listPatientStatuses=new List<PatientStatus> ();
-		///<summary>Local cache of RefAttaches for the current patient.  Set in FillReferrals().</summary>
+		///<summary>The patient's referral attachments, by ItemOrder. RefreshReferrals() reads them anew.</summary>
 		private List<RefAttach> _listRefAttaches;
 		private List<RequiredField> _listRequiredFields;
 		private List<Site> _listSitesFiltered;
@@ -257,8 +257,19 @@ End of Checklist================================================================
 		}
 
 		private void FormPatientEdit_Load(object sender, System.EventArgs e) {
+			if(Reads_Open()) {
+				return;
+			}
+			FillWindow(PatientEditParts.FromDatabase(Patient,Family));
+		}
+
+		///<summary>READS-EDITPAT: once, with everything the window opens with.</summary>
+		private void FillWindow(PatientEditParts patientEditParts) {
 			_isLoad=true;
-			_patientNote=PatientNotes.Refresh(Patient.PatNum,Patient.Guarantor);
+			_patientEditParts=patientEditParts;
+			Patient=patientEditParts.Patient;
+			Family=patientEditParts.Family;
+			_patientNote=patientEditParts.PatientNote;
 			_patientNoteOld=_patientNote.Copy();
 			_patientOld=Patient.Copy();
 			if(_listRequiredFields==null) {
@@ -280,7 +291,7 @@ End of Checklist================================================================
 			tabPublicHealth.Select();
 			checkSuperBilling.Enabled=(Security.IsAuthorized(EnumPermType.PatientBillingEdit,true));
 			#region SameForFamily
-			PatientEditSameForFamily patientEditSameForFamily=new PatientEditSameForFamily(Patient,Family);
+			PatientEditSameForFamily patientEditSameForFamily=patientEditParts.SameForFamily;
 			checkAddressSame.Checked=patientEditSameForFamily.AddressSameForFamily;
 			checkBillProvSame.Checked=patientEditSameForFamily.BillingProviderSameForFamily;
 			checkNotesSame.Checked=patientEditSameForFamily.AddrPhoneNotesSameForFamily;
@@ -295,7 +306,7 @@ End of Checklist================================================================
 			if(IsNew) {
 				Patient.PatStatus=PatientStatus.Patient;
 			}
-			checkRestrictSched.Checked=PatRestrictionL.IsRestricted(Patient.PatNum,PatRestrict.ApptSchedule,true);
+			checkRestrictSched.Checked=patientEditParts.IsRestricted;
 			_isRestrictSchedOld=checkRestrictSched.Checked;
 			textPatNum.Text=Patient.PatNum.ToString();
 			textLName.Text=Patient.LName;
@@ -306,7 +317,7 @@ End of Checklist================================================================
 			textSalutation.Text=Patient.Salutation;
 			textIceName.Text=_patientNote.ICEName;
 			textIcePhone.Text=_patientNote.ICEPhone;
-			_ehrPatient=EhrPatients.Refresh(Patient.PatNum);
+			_ehrPatient=patientEditParts.EhrPatient;
 			_ehrPatientOld=_ehrPatient.Clone();
 			if(PrefC.GetBool(PrefName.ShowFeatureEhr)) {//Show mother's maiden name UI if using EHR.
 				labelMotherMaidenFname.Visible=true;
@@ -343,23 +354,25 @@ End of Checklist================================================================
 			listGender.SetSelectedEnum(Patient.Gender);
 			listPosition.Items.AddEnums<PatientPosition>();
 			listPosition.SetSelectedEnum(Patient.Position);
-			_listGuardiansForFamOld=Family.ListPats.SelectMany(x => Guardians.Refresh(x.PatNum)).ToList();
+			_listGuardiansForFamOld=patientEditParts.ListGuardians;
 			if(!PatientCalls.IsDirect()) {
 				_listGuardiansForFamNew=_listGuardiansForFamOld.Select(x => x.Clone()).ToList();
 			}
 			FillGuardians();
 			odDatePickerBirthDate.SetDateTime(Patient.Birthdate);
-			textBirthdateMask.Text=Patients.DOBFormatHelper(Patient.Birthdate,doMask:true);//If birthdate is not set this will set text to empty string.
-			if(PrefC.GetBool(PrefName.PatientDOBMasked) || !Security.IsAuthorized(EnumPermType.PatientDOBView,true)) {
+			bool isBirthdateLeftOut=patientEditParts.IsBirthdateLeftOut;//there is one, which this computer was not told
+			textBirthdateMask.Text=isBirthdateLeftOut ? Patients.GetBirthdateMask()
+				: Patients.DOBFormatHelper(Patient.Birthdate,doMask:true);//If birthdate is not set this will set text to empty string.
+			if(PrefC.GetBool(PrefName.PatientDOBMasked) || !Security.IsAuthorized(EnumPermType.PatientDOBView,true) || isBirthdateLeftOut) {
 				//turn off validation until the user unmasks DOB.
-				if(!odDatePickerBirthDate.IsEmptyDateTime()) {
+				if(!odDatePickerBirthDate.IsEmptyDateTime() || isBirthdateLeftOut) {
 					_isBirthdayMasked=true;
 					odDatePickerBirthDate.ReadOnly=true;
 					odDatePickerBirthDate.Visible=false;
 					textBirthdateMask.Visible=true;
 				}
 				//Disable View button if no DOB
-				if(!Security.IsAuthorized(EnumPermType.PatientDOBView,true) || odDatePickerBirthDate.IsEmptyDateTime()) {
+				if(!Security.IsAuthorized(EnumPermType.PatientDOBView,true) || !_isBirthdayMasked) {
 					hideButViewBirthDate();
 				}
 			}
@@ -369,8 +382,8 @@ End of Checklist================================================================
 			if(Patient.DateTimeDeceased.Year > 1880) {
 				textDateTimeDeceased.Text=Patient.DateTimeDeceased.ToShortDateString()+" "+Patient.DateTimeDeceased.ToShortTimeString();
 			}
-			textAge.Text=PatientLogic.DateToAgeString(Patient.Birthdate,Patient.DateTimeDeceased);
-			if(PrefC.GetBool(PrefName.PatientSSNMasked) || !Security.IsAuthorized(EnumPermType.PatientSSNView,true)) {
+			textAge.Text=patientEditParts.AgeText;
+			if(PrefC.GetBool(PrefName.PatientSSNMasked) || !Security.IsAuthorized(EnumPermType.PatientSSNView,true) || patientEditParts.IsSsnMasked) {
 				//turn off validation until the user unmasks SSN.
 				textSSN.Text=Patients.SSNFormatHelper(Patient.SSN,true);//If PatCur.SSN is null or empty, returns empty string.
 				if(textSSN.Text!="") {
@@ -410,7 +423,7 @@ End of Checklist================================================================
 				textAskToArriveEarly.Text=Patient.AskToArriveEarly.ToString();
 			}
 			textChartNumber.Text=Patient.ChartNumber;
-			textEmployer.Text=Employers.GetName(Patient.EmployerNum);
+			textEmployer.Text=patientEditParts.EmployerName;
 			//textEmploymentNote.Text=PatCur.EmploymentNote;
 			_listLanguages=Patients.GetLanguages(Patient);
 			comboLanguage.Items.Add(Lan.g(this,"None"));//regardless of how many languages are listed, the first item is "none"
@@ -508,7 +521,7 @@ End of Checklist================================================================
 				textMedicaidState.Visible=false;
 			}
 			if(_isUsingNewRaceFeature) {
-				_listPatientRaces=PatientRaces.GetForPatient(Patient.PatNum);
+				_listPatientRaces=patientEditParts.ListRaces;
 				_listRacesOld=_listPatientRaces.Select(x => x.CdcrecCode).ToList();
 				textRace.Text=PatientRaces.GetRaceDescription(_listPatientRaces);
 				textEthnicity.Text=PatientRaces.GetEthnicityDescription(_listPatientRaces);
@@ -523,7 +536,7 @@ End of Checklist================================================================
 				comboBoxMultiRace.Items.AddList(listMultiRaces,x => Lan.g("enumPatRace", x.ToString()));
 				List<string> listEthnicities=Patients.GetEthinicities();
 				comboEthnicity.Items.AddList(listEthnicities,x => Lan.g(this, x.ToString()));
-				List<PatientRace> listPatientRaces=PatientRaces.GetForPatient(Patient.PatNum);
+				List<PatientRace> listPatientRaces=patientEditParts.ListRaces;
 				_listRacesOld=listPatientRaces.Select(x => x.CdcrecCode).ToList();
 				comboEthnicity.SelectedIndex=0;//none
 				for(int i=0;i<listPatientRaces.Count;i++) {
@@ -584,9 +597,7 @@ End of Checklist================================================================
 				comboUrgency.Items.Add(Lan.g("enumUrg",stringArrayEnumTreatmentUrgency[i]));
 			}
 			comboUrgency.SelectedIndex=(int)Patient.Urgency;
-			if(Patient.ResponsParty!=0){
-				textResponsParty.Text=Patients.GetLim(Patient.ResponsParty).GetNameLF();
-			}
+			textResponsParty.Text=patientEditParts.ResponsPartyName;
 			if(Programs.IsEnabled(ProgramName.TrophyEnhanced)){
 				textTrophyFolder.Text=Patient.TrophyFolder;
 			}
@@ -612,12 +623,13 @@ End of Checklist================================================================
 			comboContact.SetSelectedEnum(Patient.PreferContactMethod);
 			comboConfirm.SetSelectedEnum(Patient.PreferConfirmMethod);
 			comboRecall.SetSelectedEnum(Patient.PreferRecallMethod);
-			_commOptOutEdit=OpenPmsDentalBusiness.Api.Email.CommOptOutEdit.Load(Patient.PatNum);
+			_commOptOutEdit=patientEditParts.CommOptOutEdit;
 			comboExcludeECR.Items.Add("None");
 			for(int i=0;i<Enum.GetValues(typeof(CommOptOutMode)).Length;i++) {
 				comboExcludeECR.Items.Add(((CommOptOutMode)i).GetDescription(),(CommOptOutMode)i);
 			}
 			FillExcludeECR();
+			_listRefAttaches=patientEditParts.ListRefAttaches;
 			FillReferrals();
 			if(HL7Defs.IsExistingHL7Enabled()) {
 				if(HL7Defs.GetOneDeepEnabled().ShowDemographics==HL7ShowDemographics.Show) {//If show, then not edit so disable OK button
@@ -684,7 +696,7 @@ End of Checklist================================================================
 			//Create a dummy specialty of 0 if there no specialties created.
 			comboSpecialty.Items.AddDefNone(Lan.g(this,"Unspecified"));
 			comboSpecialty.Items.AddDefs(Defs.GetDefsForCategory(DefCat.ClinicSpecialty,true));
-			_defLinkPatient=DefLinks.GetOneByFKey(Patient.PatNum,DefLinkType.Patient);
+			_defLinkPatient=_patientEditParts.DefLinkSpecialty;
 			if(_defLinkPatient==null) {
 				comboSpecialty.SetSelectedDefNum(0);
 			}
@@ -1095,21 +1107,11 @@ End of Checklist================================================================
 							areConditionsMet=false;
 							break;
 						}
-						DateTime dateBirth=DateTime.MinValue;
-						if(!_isBirthdayMasked) { //if not masked
-							if(!IsBirthdateValid()) {  
-								areConditionsMet=false;
-								break;
-							}
-							dateBirth=odDatePickerBirthDate.GetDateTime();
+						if(!_isBirthdayMasked && !IsBirthdateValid()) {
+							areConditionsMet=false;
+							break;
 						}
-						else {//birthdate is masked
-							dateBirth=_patientOld.Birthdate;
-						}
-						int ageEntered=DateTime.Today.Year-dateBirth.Year;
-						if(dateBirth>DateTime.Today.AddYears(-ageEntered)) {
-							ageEntered--;
-						}
+						int ageEntered=GetAgeForConditions();
 						List<RequiredFieldCondition> listRequiredFieldConditionsAge=listRequiredFieldConditions.FindAll(x => x.ConditionType==RequiredFieldName.Birthdate);
 						//There should be no more than 2 conditions of type Birthdate
 						List<bool> listAreCondsMet=new List<bool>();
@@ -1399,7 +1401,7 @@ End of Checklist================================================================
 			if(textSSN.Text==""){
 				return;
 			}
-			if(PrefC.GetBool(PrefName.PatientSSNMasked) || !Security.IsAuthorized(EnumPermType.PatientSSNView, true)) {
+			if(PrefC.GetBool(PrefName.PatientSSNMasked) || !Security.IsAuthorized(EnumPermType.PatientSSNView, true) || _patientEditParts.IsSsnMasked) {
 				if(textSSN.Text==_maskedSSNOld) {//If SSN hasn't changed, don't validate.  It is masked.
 					return;
 				}
@@ -1922,7 +1924,7 @@ End of Checklist================================================================
 				textResponsParty.Text=Patient.GetNameLF();
 			}
 			else {
-				textResponsParty.Text=Patients.GetLim(Patient.ResponsParty).GetNameLF();
+				textResponsParty.Text=(Family.GetPatient(Patient.ResponsParty)??Patients.GetLim(Patient.ResponsParty)).GetNameLF();//the list also offers all other patients
 			}
 			_errorProvider.SetError(textResponsParty,"");
 		}
@@ -2454,7 +2456,7 @@ End of Checklist================================================================
 				frmReferralSelect.IsShowPat=false;
 				frmReferralSelect.ShowDialog();
 				if(frmReferralSelect.IsDialogCancel) {
-					FillReferrals();//the user may have edited a referral and then cancelled attaching to the patient, refill the text box to reflect any changes
+					RefreshReferrals();//the user may have edited a referral and then cancelled attaching to the patient, refill the text box to reflect any changes
 					return;
 				}
 				referral=frmReferralSelect.ReferralSelected;
@@ -2467,18 +2469,18 @@ End of Checklist================================================================
 			if(referral.IsDoctor) {//whether using ehr or not
 				refAttach.IsTransitionOfCare=true;
 			}
-			refAttach.ItemOrder=RefAttaches.Refresh(Patient.PatNum).Select(x => x.ItemOrder).DefaultIfEmpty().Max()+1;
+			refAttach.ItemOrder=(IsReadThroughApi ? _listRefAttaches : RefAttaches.Refresh(Patient.PatNum)).Select(x => x.ItemOrder).DefaultIfEmpty().Max()+1;
 			if(!SetupListsL.TrySave(() => RefAttaches.Insert(refAttach))) {
 				return;
 			}
 			RefAttaches.MakeAddLogEntry(Patient.PatNum,"Referred From "+Referrals.GetNameFL(refAttach.ReferralNum));
-			FillReferrals();
+			RefreshReferrals();
 		}
 
 		///<summary>Fills the Referred From text box with the oldest (lowest ItemOrder) referral source with ReferralType.RefFrom.</summary>
 		private void FillReferrals() {
 			textReferredFrom.Clear();
-			Result result=Referrals.GetReferralText(Patient.PatNum,textReferredFrom);
+			Result result=Referrals.GetReferralText(_listRefAttaches,textReferredFrom);
 			if(result.IsFailure()) {
 				if(!string.IsNullOrWhiteSpace(result.Msg)) {
 					MsgBox.Show(result.Msg);//Should be translated already.
@@ -2512,8 +2514,7 @@ End of Checklist================================================================
 			FrmReferralsPatient frmReferralsPatient=new FrmReferralsPatient();
 			frmReferralsPatient.PatNum=Patient.PatNum;
 			frmReferralsPatient.ShowDialog();
-			FillReferrals();
-			SetRequiredFields();
+			RefreshReferrals(SetRequiredFields);
 		}
 
 		private void butViewSSN_Click(object sender,EventArgs e) {
@@ -2521,9 +2522,11 @@ End of Checklist================================================================
 				//SSN text field has changed since the form was loaded, just return.
 				return;
 			}
-			if(!SetupListsL.TrySave(() => Patients.LogSsnView(Patient.PatNum,OpenPmsDentalBusiness.Api.PatientsArea.PatientImports.FieldViewPlace.PatientEdit))) {
+			string ssn="";
+			if(!SetupListsL.TrySave(() => ssn=Patients.ViewSsn(Patient.PatNum,_patientOld.SSN,OpenPmsDentalBusiness.Api.PatientsArea.PatientImports.FieldViewPlace.PatientEdit))) {
 				return;//its line in the Audit Trail was not written: it stays masked
 			}
+			KeepShownSsn(ssn);
 			textSSN.Text=Patients.SSNFormatHelper(_patientOld.SSN,false);
 			textSSN.ReadOnly=false;
 		}
@@ -2534,9 +2537,11 @@ End of Checklist================================================================
 				//Birthdate text field has changed since form was loaded and would be "unmasked" already. return.
 				return;
 			}
-			if(!SetupListsL.TrySave(() => Patients.LogBirthdateView(Patient.PatNum,OpenPmsDentalBusiness.Api.PatientsArea.PatientImports.FieldViewPlace.PatientEdit))) {
+			DateTime birthdate=DateTime.MinValue;
+			if(!SetupListsL.TrySave(() => birthdate=Patients.ViewBirthdate(Patient.PatNum,_patientOld.Birthdate,OpenPmsDentalBusiness.Api.PatientsArea.PatientImports.FieldViewPlace.PatientEdit))) {
 				return;//its line in the Audit Trail was not written: it stays masked
 			}
+			KeepShownBirthdate(birthdate);
 			odDatePickerBirthDate.SetDateTime(_patientOld.Birthdate);
 			textBirthdateMask.Visible=false;
 			odDatePickerBirthDate.ReadOnly=false;
@@ -2648,7 +2653,7 @@ End of Checklist================================================================
 			}
 			List<long> listAptNumsToDelete=null;//deleted with the save, once it went through (Patients.SavePatientEdit)
 			Patient.PatStatus=_listPatientStatuses[listStatus.SelectedIndex];//1:1
-			if(Patient.PatStatus==PatientStatus.Deceased && _patientOld.PatStatus!=PatientStatus.Deceased) {
+			if(!IsReadThroughApi && Patient.PatStatus==PatientStatus.Deceased && _patientOld.PatStatus!=PatientStatus.Deceased) {//else the save asks
 				if(!AskToDeleteFutureAppts(out listAptNumsToDelete)) {
 					Patient.PatStatus=_patientOld.PatStatus;
 					return;
@@ -2679,7 +2684,7 @@ End of Checklist================================================================
 				}
 			}
 			bool isDuplicateOk=false;
-			if(IsNew) {//Check if patient already exists.
+			if(IsNew && !IsReadThroughApi) {//Check if patient already exists. Read through the API, the save asks.
 				List<Patient> listPatients=Patients.GetListByName(Patient.LName,Patient.FName,Patient.PatNum);
 				for(int i=0;i<listPatients.Count;i++) {
 					//If dates match or aren't entered there might be a duplicate patient.
@@ -2748,7 +2753,7 @@ End of Checklist================================================================
 					clinicNum=Patient.ClinicNum;
 				}
 				//Create a temporary patient to set important information to give to DoseSpot in case a patient is needed to be created in DoseSpot.
-				Patient patientForDoseSpot=Patient.Copy();
+				Patient patientForDoseSpot=PatientEditReads.WithHiddenValues(Patient).Copy();
 				patientForDoseSpot.HmPhone=textHmPhone.Text;
 				patientForDoseSpot.WkPhone=textWkPhone.Text;
 				patientForDoseSpot.WirelessPhone=textWirelessPhone.Text;
@@ -2935,7 +2940,7 @@ End of Checklist================================================================
 			Patient.HasSignedTil=checkBoxSignedTil.Checked;//Update Signed Truth in Lending State
 			#endregion FillFromUI
 			#region ValidateData
-			Result result=Patients.ValidatePatientEdit(Patient,_ehrPatient,_patientOld,IsNew,textSite.Text);
+			Result result=Patients.ValidatePatientEdit(Patient,_ehrPatient,_patientOld,IsNew,textSite.Text,isCheckedBySave:IsReadThroughApi);
 			if(result.IsFailure()) {
 				MsgBox.Show(Lan.g(this,result.Msg)+result.Msg2);
 				return;
@@ -3048,7 +3053,7 @@ End of Checklist================================================================
 		///window stays open.</summary>
 		private bool SaveRouted(bool isTextAllChosen,bool isEmailAllChosen,bool isDuplicateOk,bool isSavedWithRequiredFieldsMissing,List<long> listAptNumsToDelete) {
 			PatientEditRequest patientEditRequest=new PatientEditRequest {
-				Patient=Patient,PatientOld=_patientOld,EmployerName=textEmployer.Text,EmployerNameOld=Employers.GetName(_patientOld.EmployerNum),
+				Patient=Patient,PatientOld=_patientOld,EmployerName=textEmployer.Text,EmployerNameOld=_patientEditParts.EmployerName,Stored=_patientEditParts.Stored,
 				PatientNote=_patientNote,PatientNoteOld=_patientNoteOld,EhrPatient=_ehrPatient,EhrPatientOld=_ehrPatientOld,
 				ListRaces=_listPatientRaces.Select(x => x.CdcrecCode).ToList(),ListRacesOld=_listRacesOld,
 				ListGuardians=_listGuardiansForFamNew??_listGuardiansForFamOld,ListGuardiansOld=_listGuardiansForFamOld,
@@ -3111,7 +3116,7 @@ End of Checklist================================================================
 				return;
 			}
 			if(IsNew){
-				SetupListsL.TrySave(() => Patients.CancelNewPatient(Patient,_patientOld,Lan.g(this,"Canceled creating new patient. Deleting patient record.")));
+				SetupListsL.TrySave(() => Patients.CancelNewPatient(Patient,_patientOld??Patient,Lan.g(this,"Canceled creating new patient. Deleting patient record.")));
 			}
 			if(_hasGuardiansChanged && _listGuardiansForFamNew==null) {  //If guardian information was changed, and user canceled.
 				//revert any changes to the guardian list for all family members

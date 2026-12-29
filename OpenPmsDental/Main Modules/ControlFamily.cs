@@ -12,6 +12,7 @@ using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Softphone;
 using OpenPmsDentalBusiness.Api.InsuranceSetup;
 using ApiSaveScope=OpenPmsDentalBusiness.Api.ApiSaveScope;
+using PatientEditReads=OpenPmsDentalBusiness.Api.PatientsArea.PatientEditReads;
 
 namespace OpenPmsDental{
 
@@ -1405,11 +1406,11 @@ namespace OpenPmsDental{
 			_family.ListPats=listPatientsTemp.ToArray();
 			using FormPatientEdit formPatientEdit=new FormPatientEdit();
 			formPatientEdit.Patient=patientTemp;
-			formPatientEdit.Family=GetFamilyWhole();
+			formPatientEdit.Family=PatientEditReads.IsOn() ? _family : GetFamilyWhole();
 			formPatientEdit.IsNew=true;
 			formPatientEdit.ShowDialog();
 			if(formPatientEdit.DialogResult==DialogResult.OK) {
-				GlobalFormOpenDental.PatientSelected(patientTemp,false);
+				GlobalFormOpenDental.PatientSelected(formPatientEdit.Patient,false);
 				ModuleSelected(patientTemp.PatNum);
 				return;
 			}
@@ -3246,10 +3247,13 @@ namespace OpenPmsDental{
 		///<summary>Edit Patient for the module's patient: beside the program (one window per patient), else blocking as before. On save the main
 		///window's title and patient button refresh, and the module when it still shows the patient.</summary>
 		private void ShowPatientEditBeside() {
+			bool isReadByWindow=PatientEditReads.IsOn();//READS-EDITPAT: it needs to know only who it is
+			Patient patientToEdit=isReadByWindow ? _patient : GetPatientWhole();
+			Family familyToEdit=isReadByWindow ? _family : GetFamilyWhole();
 			if(PatientWindowsOpen==null) {
 				using FormPatientEdit formPatientEdit=new FormPatientEdit();
-				formPatientEdit.Patient=GetPatientWhole();
-				formPatientEdit.Family=GetFamilyWhole();
+				formPatientEdit.Patient=patientToEdit;
+				formPatientEdit.Family=familyToEdit;
 				formPatientEdit.IsNew=false;
 				formPatientEdit.ShowDialog();
 				if(formPatientEdit.DialogResult==DialogResult.OK) {
@@ -3259,8 +3263,8 @@ namespace OpenPmsDental{
 				return;
 			}
 			long patNumShown=_patient.PatNum;
-			BesideProgramWindows.ShowPatientEdit(PatientWindowsOpen,FindForm(),GetPatientWhole(),GetFamilyWhole(),isSaved => {
-				BesideProgramWindows.AfterPatientEdit(this,patNumShown,isSaved,() => RefreshIfShowing(patNumShown));
+			BesideProgramWindows.ShowPatientEdit(PatientWindowsOpen,FindForm(),patientToEdit,familyToEdit,patientSaved => {
+				BesideProgramWindows.AfterPatientEdit(this,patNumShown,patientSaved,() => RefreshIfShowing(patNumShown));
 			});
 		}
 

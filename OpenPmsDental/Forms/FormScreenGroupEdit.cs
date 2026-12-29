@@ -626,6 +626,7 @@ namespace OpenPmsDental{
 			if(formPatientEdit.ShowDialog()!=DialogResult.OK) {//Information may have changed. Look for screens for this patient that may need changing.
 				return;
 			}
+			patient=formPatientEdit.Patient;
 			ScreenPat screenPat=_listScreenPats.FirstOrDefault(x => x.PatNum==patient.PatNum);
 			for(int i=0;i<_listScreens.Count();i++) {
 				if(_listScreens[i].ScreenPatNum!=screenPat.ScreenPatNum) {//Found a screen belonging to the edited patient.

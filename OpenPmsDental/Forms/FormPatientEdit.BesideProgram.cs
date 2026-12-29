@@ -12,6 +12,10 @@ namespace OpenPmsDental {
 
 		///<summary>Starts noting the user's edits; called when the window is first shown beside the program.</summary>
 		public void WatchUnsavedEdits() {
+			if(_patientEditParts==null) {//READS-EDITPAT: what the answer fills in is no edit
+				_isWatchWanted=true;
+				return;
+			}
 			_unsavedEditWatch=UnsavedEditWatch.Attach(this,nameof(butSave),nameof(butShowMap),nameof(butViewSSN),nameof(butViewBirthdate));
 		}
 

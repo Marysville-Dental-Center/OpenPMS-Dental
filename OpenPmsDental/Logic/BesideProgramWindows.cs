@@ -8,6 +8,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using PatientEditReads=OpenPmsDentalBusiness.Api.PatientsArea.PatientEditReads;
 
 namespace OpenPmsDental {
 	public static class BesideProgramWindows {
@@ -139,7 +140,7 @@ namespace OpenPmsDental {
 		///<summary>FB-2d-2: the patient in Edit Patient beside the program (one window per patient). Only for a patient already saved: adding a
 		///patient keeps the blocking window, its caller goes on with the result. actionClosed runs after it closed, with whether it was saved (the
 		///main window's title and patient button, and the module showing the patient, refresh).</summary>
-		public static void ShowPatientEdit(PatientWindows patientWindows,Form? formMain,Patient patient,Family family,Action<bool> actionClosed) {
+		public static void ShowPatientEdit(PatientWindows patientWindows,Form? formMain,Patient patient,Family family,Action<Patient?> actionClosed) {
 			if(patientWindows.TryBringForward(KIND_PATIENT,patient.PatNum)) {
 				return;
 			}
@@ -148,7 +149,7 @@ namespace OpenPmsDental {
 			formPatientEdit.Family=family;
 			formPatientEdit.IsNew=false;
 			formPatientEdit.Shown+=(sender,e) => formPatientEdit.WatchUnsavedEdits();
-			formPatientEdit.FormClosed+=(sender,e) => actionClosed(formPatientEdit.DialogResult==DialogResult.OK);
+			formPatientEdit.FormClosed+=(sender,e) => actionClosed(formPatientEdit.DialogResult==DialogResult.OK ? formPatientEdit.Patient : null);
 			PatientWindowOfForm.Show(patientWindows,formMain,new PatientWindowOfForm(formPatientEdit,patient.PatNum,KIND_PATIENT,patient.PatNum,
 				Lan.g(nameof(FormPatientEdit),"the patient"),patient.GetNameLF(),
 				formPatientEdit.HasUnsavedChanges,
@@ -193,7 +194,7 @@ namespace OpenPmsDental {
 		///<summary>FB-2d-2: after Edit Patient beside the program closed. A save refreshes the main window's title and patient button, but only while
 		///the main window is still on that patient (a Yes to "Save changes ... before switching patients?" saves it on the way to another
 		///patient); then actionRefresh refreshes the module. Run after the closing finished, so the patient change it may be part of is done.</summary>
-		public static void AfterPatientEdit(Control control,long patNum,bool isSaved,Action actionRefresh) {
+		public static void AfterPatientEdit(Control control,long patNum,Patient? patientSaved,Action actionRefresh) {
 			if(control.IsDisposed || !control.IsHandleCreated) {
 				return;
 			}
@@ -201,8 +202,8 @@ namespace OpenPmsDental {
 				if(control.IsDisposed || FormOpenDental.PatNumCur!=patNum) {
 					return;
 				}
-				if(isSaved) {
-					Patient? patient=Patients.GetPat(patNum);
+				if(patientSaved!=null) {
+					Patient? patient=PatientEditReads.IsOn() ? patientSaved : Patients.GetPat(patNum);//READS-EDITPAT: as the window has it now, with the masks of the title bar's rule
 					if(patient!=null) {
 						GlobalFormOpenDental.PatientSelected(patient,false);
 					}

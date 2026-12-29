@@ -232,8 +232,8 @@ namespace FB2Tests {
 				List<bool> listClosedSaved=new List<bool>();
 				try {
 					Family family=Patients.GetFamily(patient.PatNum);
-					BesideProgramWindows.ShowPatientEdit(patientWindows,null,Patients.GetPat(patient.PatNum),family,isSaved => listClosedSaved.Add(isSaved));
-					BesideProgramWindows.ShowPatientEdit(patientWindows,null,Patients.GetPat(patient.PatNum),family,isSaved => listClosedSaved.Add(isSaved));
+					BesideProgramWindows.ShowPatientEdit(patientWindows,null,Patients.GetPat(patient.PatNum),family,patientSaved => listClosedSaved.Add(patientSaved!=null));
+					BesideProgramWindows.ShowPatientEdit(patientWindows,null,Patients.GetPat(patient.PatNum),family,patientSaved => listClosedSaved.Add(patientSaved!=null));
 					Settle();
 					Assert.AreEqual(1,patientWindows.GetOpen().Count,"one window per patient: the second brings the first forward");
 					IPatientWindow patientWindow=patientWindows.GetOpen()[0];
