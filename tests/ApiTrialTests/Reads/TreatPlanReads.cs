@@ -22,13 +22,44 @@ namespace ApiTrialTests.Reads {
 				Rights=new[] { EnumPermType.TPModule },Writes=new[] { EnumPermType.TPModule },IsLineEachTime=true,IsReread=true,
 				Cases=x => GetPatNums(x).Select(y => new ReadCase("PatNum "+y,() => ShowDirect(y),() => ShowRouted(y)) { Rules=new ReadRules {
 					Keys={ [TABLE+"Plans"]="TreatPlanNum",[TABLE+"Coverages"]="PatPlanNum",[TABLE+"PreAuths"]="ClaimNum",[TABLE+"Facts"]="Fact" } } }) };//the rows of a plan are compared by their place
+			yield return new ReadTrial("Insurance Remaining") { Operations=new[] { ApiOperations.GetPatientInsuranceSummary },Rights=new[] { EnumPermType.FamilyModule,EnumPermType.TPModule,EnumPermType.ClaimView,EnumPermType.AccountModule },
+				Cases=x => GetPatNumsInsured(x).Select(y => new ReadCase("PatNum "+y,() => ShowRemaining(Benefits.GetCoveragesLeft(y),Benefits.GetServiceLimitsLeft(y)),() => {
+					InsuranceLeftData insuranceLeftData=InsuranceLeftData.Read(y);
+					return ShowRemaining(insuranceLeftData.ListCoverages,insuranceLeftData.ListServiceLimits);
+				}) { Rules=new ReadRules { Keys={ [TABLE+"Coverages"]="PatPlanNum" },OrderColumns={ [TABLE+"Limits"]="Category" } } }) };//two coverages with the same limit: the database's own order says nothing
+		}
+
+		///<summary>With limits by a number of services, the most paid, two coverages, a coverage of somebody else, and one without any.</summary>
+		private static List<long> GetPatNumsInsured(ReadData readData) {
+			List<long> listPatNums=new List<long>();
+			void Add(string command) => listPatNums.AddRange(readData.GetNums(command));
+			Add("SELECT DISTINCT patplan.PatNum FROM patplan INNER JOIN inssub ON inssub.InsSubNum=patplan.InsSubNum INNER JOIN benefit ON benefit.PlanNum=inssub.PlanNum OR benefit.PatPlanNum=patplan.PatPlanNum "
+				+"WHERE benefit.CovCatNum!=0 AND benefit.BenefitType="+(int)InsBenefitType.Limitations+" AND benefit.QuantityQualifier="+(int)BenefitQuantity.NumberOfServices+" ORDER BY patplan.PatNum LIMIT 8");
+			Add("SELECT patplan.PatNum FROM patplan INNER JOIN claimproc ON claimproc.PatNum=patplan.PatNum AND claimproc.InsSubNum=patplan.InsSubNum GROUP BY patplan.PatNum ORDER BY COUNT(*) DESC,patplan.PatNum LIMIT 8");
+			Add("SELECT PatNum FROM patplan WHERE Ordinal=2 ORDER BY PatNum LIMIT 4");
+			Add("SELECT DISTINCT patplan.PatNum FROM patplan INNER JOIN inssub ON inssub.InsSubNum=patplan.InsSubNum WHERE inssub.Subscriber!=patplan.PatNum ORDER BY patplan.PatNum LIMIT 4");
+			Add("SELECT PatNum FROM patient WHERE PatStatus=0 AND NOT EXISTS(SELECT 1 FROM patplan WHERE patplan.PatNum=patient.PatNum) ORDER BY PatNum LIMIT 1");
+			return GetOnlyShown(readData,listPatNums);
+		}
+
+		///<summary>As the window writes it.</summary>
+		private static DataSet ShowRemaining(List<CoverageLeft> listCoverages,List<ServiceLimitLeft> listServiceLimitLefts) {
+			DataSet dataSet=new DataSet();
+			AddCoverages(dataSet,listCoverages.Take(2));
+			DataTable table=dataSet.Tables.Add("Limits");
+			foreach(string column in new[] { "Carrier","Subscriber","Category","Quantity","Used","Remaining" }) {
+				table.Columns.Add(column,typeof(object));
+			}
+			foreach(ServiceLimitLeft serviceLimitLeft in listServiceLimitLefts) {
+				table.Rows.Add(serviceLimitLeft.CarrierName,serviceLimitLeft.SubscriberName,serviceLimitLeft.CategoryDescription,serviceLimitLeft.Quantity,ToShown(serviceLimitLeft.Used),ToShown(serviceLimitLeft.Remaining));
+			}
+			return dataSet;
 		}
 
 		///<summary>With the most procedures planned, the most saved plans, insurance, a discount plan, a preauthorization, a declined plan, and one without anything.</summary>
 		private static List<long> GetPatNums(ReadData readData) {
 			List<long> listPatNums=new List<long>();
 			void Add(string command) => listPatNums.AddRange(readData.GetNums(command));
-			HashSet<long> hashSetThere=new HashSet<long>(readData.GetNums("SELECT PatNum FROM patient"));//an old row can be of a patient who is gone
 			Add("SELECT PatNum FROM procedurelog WHERE ProcStatus="+(int)ProcStat.TP+" GROUP BY PatNum ORDER BY COUNT(*) DESC,PatNum LIMIT 8");
 			Add("SELECT PatNum FROM treatplan WHERE TPStatus="+(int)TreatPlanStatus.Saved+" GROUP BY PatNum ORDER BY COUNT(*) DESC,PatNum LIMIT 4");
 			Add("SELECT PatNum FROM treatplan WHERE TPStatus="+(int)TreatPlanStatus.Inactive+" GROUP BY PatNum ORDER BY COUNT(*) DESC,PatNum LIMIT 4");
@@ -37,16 +68,22 @@ namespace ApiTrialTests.Reads {
 			Add("SELECT PatNum FROM claim WHERE ClaimType='PreAuth' GROUP BY PatNum ORDER BY COUNT(*) DESC,PatNum LIMIT 3");
 			Add("SELECT DISTINCT PatNum FROM treatplandecline INNER JOIN treatplan ON treatplan.TreatPlanNum=treatplandecline.TreatPlanNum ORDER BY PatNum LIMIT 2");
 			Add("SELECT PatNum FROM patient WHERE PatStatus=0 AND NOT EXISTS(SELECT 1 FROM procedurelog WHERE procedurelog.PatNum=patient.PatNum) ORDER BY PatNum LIMIT 1");
+			listPatNums=GetOnlyShown(readData,listPatNums);
+			//The program puts the plans in step with the procedures when it opens the module, and stores the estimates that a procedure lacks; the API is asked for both by a save of its own
+			//(synchronizeTreatPlans). That is none of the reading that is compared, so it is done before.
+			listPatNums.ForEach(x => ShowDirect(x,doMakeSecLog:false));
+			return listPatNums;
+		}
+
+		///<summary>Those that both ways show to the user: each once.</summary>
+		private static List<long> GetOnlyShown(ReadData readData,List<long> listPatNums) {
+			HashSet<long> hashSetThere=new HashSet<long>(readData.GetNums("SELECT PatNum FROM patient"));//an old row can be of a patient who is gone
 			bool isArchivedAllowed=Security.IsAuthorized(EnumPermType.ArchivedPatientSelect,true);
 			HashSet<long> hashSetArchived=new HashSet<long>(readData.GetNums("SELECT PatNum FROM patient WHERE PatStatus="+(int)PatientStatus.Archived));
 			//A subscription without its plan is repaired by the program while it reads, with a line each time. The API only names it.
 			HashSet<long> hashSetWithoutPlan=new HashSet<long>(readData.GetNums("SELECT DISTINCT patplan.PatNum FROM patplan LEFT JOIN inssub ON inssub.InsSubNum=patplan.InsSubNum "
 				+"LEFT JOIN insplan ON insplan.PlanNum=inssub.PlanNum WHERE insplan.PlanNum IS NULL"));
-			listPatNums=listPatNums.Distinct().Where(x => hashSetThere.Contains(x) && (isArchivedAllowed || !hashSetArchived.Contains(x)) && !hashSetWithoutPlan.Contains(x)).ToList();
-			//The program puts the plans in step with the procedures when it opens the module, and stores the estimates that a procedure lacks; the API is asked for both by a save of its own
-			//(synchronizeTreatPlans). That is none of the reading that is compared, so it is done before.
-			listPatNums.ForEach(x => ShowDirect(x,doMakeSecLog:false));
-			return listPatNums;
+			return listPatNums.Distinct().Where(x => hashSetThere.Contains(x) && (isArchivedAllowed || !hashSetArchived.Contains(x)) && !hashSetWithoutPlan.Contains(x)).ToList();
 		}
 
 		#region What the module shows
@@ -100,16 +137,23 @@ namespace ApiTrialTests.Reads {
 						ToShown(tpRow.Fee),ToShown(tpRow.PriIns),ToShown(tpRow.SecIns),ToShown(tpRow.Discount),ToShown(tpRow.Pat),ToShown(tpRow.FeeAllowed),ToShown(tpRow.TaxEst),tpRow.CatPercUCR,tpRow.ProvNum,tpRow.DateTP,tpRow.ClinicNum,tpRow.Appt,tpRow.RowType==TpRowType.TpRow && TreatmentPlanModules.HasSubstCodeForTpRow(tpRow,tpModuleData.PatPlanList,tpModuleData.SubList,tpModuleData.InsPlanList,tpModuleData.ListSubstLinks),tpRow.ColorText.ToArgb(),tpRow.Bold);
 				}
 			}
-			DataTable tableCoverages=Make("Coverages","PatPlanNum","FamilyAnnualMax","FamilyDeductible","AnnualMax","Deductible","DeductibleRemaining","Remaining","Pending","Used");
-			foreach(CoverageLeft coverageLeft in listCoverages) {
-				tableCoverages.Rows.Add(coverageLeft.PatPlanNum,ToShown(coverageLeft.FamilyAnnualMax),ToShown(coverageLeft.FamilyDeductible),ToShown(coverageLeft.AnnualMax),
-					ToShown(coverageLeft.Deductible),ToShown(coverageLeft.DeductibleRemaining),ToShown(coverageLeft.Remaining),ToShown(coverageLeft.Pending),ToShown(coverageLeft.Used));
-			}
+			AddCoverages(dataSet,listCoverages);
 			DataTable tablePreAuths=Make("PreAuths","ClaimNum","ClaimStatus","DateSent","Carrier");
 			foreach(DbClaim claim in tpModuleData.ClaimList.FindAll(x => x.ClaimType=="PreAuth")) {
 				tablePreAuths.Rows.Add(claim.ClaimNum,claim.ClaimStatus,claim.DateSent,InsPlans.GetCarrierName(claim.PlanNum,tpModuleData.InsPlanList));
 			}
 			return dataSet;
+		}
+
+		private static void AddCoverages(DataSet dataSet,IEnumerable<CoverageLeft> listCoverages) {
+			DataTable table=dataSet.Tables.Add("Coverages");
+			foreach(string column in new[] { "PatPlanNum","FamilyAnnualMax","FamilyDeductible","AnnualMax","Deductible","DeductibleRemaining","Remaining","Pending","Used" }) {
+				table.Columns.Add(column,typeof(object));
+			}
+			foreach(CoverageLeft coverageLeft in listCoverages) {
+				table.Rows.Add(coverageLeft.PatPlanNum,ToShown(coverageLeft.FamilyAnnualMax),ToShown(coverageLeft.FamilyDeductible),ToShown(coverageLeft.AnnualMax),
+					ToShown(coverageLeft.Deductible),ToShown(coverageLeft.DeductibleRemaining),ToShown(coverageLeft.Remaining),ToShown(coverageLeft.Pending),ToShown(coverageLeft.Used));
+			}
 		}
 
 		///<summary>An amount as the module writes it, in cents: the database can have a half one, and the program's own calculation 180.39999999999998.</summary>

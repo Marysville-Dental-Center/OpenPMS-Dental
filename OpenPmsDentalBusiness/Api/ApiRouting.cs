@@ -225,7 +225,7 @@ namespace OpenPmsDentalBusiness.Api {
 					arrayOperationIds=new[] { "runReport","getReportRun","listReportRunRows","cancelReportRun" };
 					break;
 				case ApiArea.TreatmentPlans://READS-TP
-					arrayOperationIds=new[] { "getTreatPlanModule","getTreatPlan","getTreatPlanEdit" };
+					arrayOperationIds=new[] { "getTreatPlanModule","getTreatPlan","getTreatPlanEdit","getPatientInsuranceSummary" };
 					break;
 				case ApiArea.InsuranceSetup://READS-INS; READS-SETUP; READS-TP
 					arrayOperationIds=new[] { "getInsPlansToChoose","getInsPlanEdit","listInsPlanSubscribers","getInsPlanBenefitNotes","getInsSubUse","getDiscountPlan","listDiscountPlans",

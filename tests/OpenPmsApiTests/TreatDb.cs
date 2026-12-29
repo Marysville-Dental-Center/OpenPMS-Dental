@@ -114,6 +114,56 @@ namespace OpenPmsApi.Tests {
 				DedEst=-1,DedEstOverride=-1,InsEstTotalOverride=-1,PercentOverride=-1,Percentage=-1,CopayAmt=-1,CopayOverride=-1,AllowedOverride=-1,PaidOtherIns=-1,PaidOtherInsOverride=-1,WriteOffEst=-1,WriteOffEstOverride=-1 });
 		}
 
+		///<summary>Two coverages with limits by a number of services of every period, some used, some not; a family that has nearly met its deductible; amounts paid and expected.</summary>
+		public Patient AddLena() {
+			const string UNITS="D4341";
+			const string HALF="D4342";
+			AddCode(UNITS,"Scaling sample",TreatmentArea.Quad,150);
+			AddCode(HALF,"Scaling part",TreatmentArea.Quad,80);
+			foreach((string code,double units) in new[] { (UNITS,2d),(HALF,0.5d) }) {
+				ProcedureCode procedureCode=Crud.ProcedureCodeCrud.SelectOne(_dictCodeNums[code]);
+				procedureCode.CanadaTimeUnits=units;
+				Crud.ProcedureCodeCrud.Update(procedureCode);
+			}
+			Patient lena=Add("Lena",x => { x.MiddleI="Q";x.Preferred="Leni"; });
+			Patient lars=Add("Lars");
+			lars.Guarantor=lena.PatNum;
+			Crud.PatientCrud.Update(lars);
+			long planNumPri=AddPlan("Example Life",max:800);
+			long planNumSec=AddPlan("Unused Mutual",max:300);
+			InsPlan insPlan=Crud.InsPlanCrud.SelectOne(planNumPri);
+			insPlan.MonthRenew=(byte)DateTime.Today.AddMonths(-1).Month;
+			Crud.InsPlanCrud.Update(insPlan);
+			InsSub insSubPri=AddCoverage(lena,planNumPri,1);
+			InsSub insSubSec=AddCoverage(lena,planNumSec,2);
+			Crud.PatPlanCrud.Insert(new PatPlan { PatNum=lars.PatNum,Ordinal=1,InsSubNum=insSubPri.InsSubNum,Relationship=Relat.Child });
+			PatPlan patPlanPri=PatPlans.Refresh(lena.PatNum).Single(x => x.InsSubNum==insSubPri.InsSubNum);
+			void AddLimit(long planNum,long patPlanNum,string category,BenefitTimePeriod benefitTimePeriod,byte quantity,BenefitCoverageLevel benefitCoverageLevel=BenefitCoverageLevel.Individual) {
+				Crud.BenefitCrud.Insert(new Benefit { PlanNum=planNum,PatPlanNum=patPlanNum,CovCatNum=CovCats.GetForDesc(category).CovCatNum,BenefitType=InsBenefitType.Limitations,Percent=-1,MonetaryAmt=-1,
+					TimePeriod=benefitTimePeriod,QuantityQualifier=BenefitQuantity.NumberOfServices,Quantity=quantity,CoverageLevel=benefitCoverageLevel });
+			}
+			AddLimit(planNumPri,0,"Perio",BenefitTimePeriod.NumberInLast12Months,8);
+			AddLimit(planNumPri,0,"Perio",BenefitTimePeriod.CalendarYear,6,BenefitCoverageLevel.Family);
+			AddLimit(planNumPri,0,"Diagnostic",BenefitTimePeriod.CalendarYear,2);
+			AddLimit(0,patPlanPri.PatPlanNum,"Perio",BenefitTimePeriod.ServiceYear,4);
+			AddLimit(planNumSec,0,"Preventive",BenefitTimePeriod.CalendarYear,1);
+			AddLimit(planNumSec,0,"Perio",BenefitTimePeriod.NumberInLast12Months,1);
+			void AddDone(Patient patient,string code,DateTime date,InsSub insSub,double paid,double deductible) {
+				long procNum=AddProc(patient,code,ProcStat.C,150,x => x.ProcDate=date);
+				AddPaid(patient.PatNum,procNum,insSub,date,paid);
+				ClaimProc claimProc=ClaimProcs.RefreshForProc(procNum).Single(x => x.InsSubNum==insSub.InsSubNum);
+				claimProc.DedApplied=deductible;
+				Crud.ClaimProcCrud.Update(claimProc);
+			}
+			AddDone(lena,UNITS,DateTime.Today,insSubPri,120.25,20);
+			AddDone(lena,HALF,DateTime.Today,insSubPri,30,0);
+			AddDone(lena,HALF,DateTime.Today.AddYears(-1).AddDays(1),insSubPri,30,0);
+			AddDone(lena,UNITS,DateTime.Today,insSubSec,10,0);
+			AddDone(lars,UNITS,DateTime.Today,insSubPri,100,110);//of the family's deductible of 150 there are 20 left, of Lena's own 50 there are 30
+			Cache.Refresh(InvalidType.ProcCodes,InvalidType.Carriers);
+			return lena;
+		}
+
 		private void FillAll() {
 			Prefs.UpdateBoolNoCache(PrefName.EasyNoClinics,true);
 			Prefs.UpdateBoolNoCache(PrefName.InsChecksFrequency,true);

@@ -10,20 +10,21 @@ using System.Globalization;
 namespace OpenPmsDental {
 	public partial class FormInsRemain:FormODBase {
 
-		private Patient _patient;
-		private Family _family;
-
+		private long _patNum;
 
 		public FormInsRemain(long selectedPatNum) {
 			InitializeComponent();
 			InitializeLayoutManager();
 			Lan.F(this);
-			_family=Patients.GetFamily(selectedPatNum);
-			_patient=_family.GetPatient(selectedPatNum);
+			_patNum=selectedPatNum;
 		}
 
 		private void FormInsRemain_Load(object sender,EventArgs e) {
 			SetGridCols();
+			if(IsReadThroughApi) {
+				Reads_Open(_patNum);
+				return;
+			}
 			FillGrid();
 			FillSummary();
 		}
@@ -49,7 +50,7 @@ namespace OpenPmsDental {
 		}
 
 		private void FillGrid() {
-			ShowServiceLimits(Benefits.GetServiceLimitsLeft(_patient.PatNum));
+			ShowServiceLimits(Benefits.GetServiceLimitsLeft(_patNum));
 		}
 
 		private void ShowServiceLimits(List<ServiceLimitLeft> listServiceLimitLefts) {
@@ -69,19 +70,10 @@ namespace OpenPmsDental {
 
 		///<summary>The same figures as the insurance boxes of the Account and the Treatment Plan (BenefitsLeft), as of today.</summary>
 		private void FillSummary() {
-			List<CoverageLeft> listCoverages=new List<CoverageLeft>();
-			if(_patient!=null) {
-				List<PatPlan> listPatPlans=PatPlans.Refresh(_patient.PatNum);
-				if(!PatPlans.IsPatPlanListValid(listPatPlans)) {
-					//PatPlans had invalid references and need to be refreshed.
-					listPatPlans=PatPlans.Refresh(_patient.PatNum);
-				}
-				List<InsSub> listInsSubs=InsSubs.RefreshForFam(_family);
-				List<InsPlan> listInsPlans=InsPlans.RefreshForSubList(listInsSubs);
-				List<Benefit> listBenefits=Benefits.Refresh(listPatPlans,listInsSubs);
-				List<ClaimProcHist> listClaimProcHists=ClaimProcs.GetHistList(_patient.PatNum,listBenefits,listPatPlans,listInsPlans,DateTime.Today,listInsSubs);
-				listCoverages=BenefitsLeft.GetCoverages(_patient,listPatPlans,listInsSubs,listInsPlans,listBenefits,listClaimProcHists,DateTime.Today);
-			}
+			ShowSummary(Benefits.GetCoveragesLeft(_patNum));
+		}
+
+		private void ShowSummary(List<CoverageLeft> listCoverages) {
 			ShowCoverage(listCoverages.ElementAtOrDefault(0),textFamPriMax,textFamPriDed,textPriMax,textPriDed,textPriDedRem,textPriUsed,textPriPend,textPriRem);
 			ShowCoverage(listCoverages.ElementAtOrDefault(1),textFamSecMax,textFamSecDed,textSecMax,textSecDed,textSecDedRem,textSecUsed,textSecPend,textSecRem);
 		}

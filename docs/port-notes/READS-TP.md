@@ -21,14 +21,14 @@ All of it switched off (`ApiRouting.AreasReadInThisBuild` is empty): with it off
 | 2 | The plan windows: a saved plan (`getTreatPlan`), a current or a new one (`getTreatPlanEdit`), and what is printed, e-mailed or signed (`getTreatPlanModule` for the one plan, with its signatures and the tooth chart), each one call. A row of a saved plan, Discount and Add Procedures ask nothing: they work with what the module has | built, switched off |
 | 3 | A patient's discount plan (`getDiscountPlanSub`). The list of the discount plans and Edit Discount Plan are of the [setup windows](READS-SETUP.md) | built, switched off |
 | 4 | Deleting the marked procedures uses the `ETag` of each row, in place of reading every procedure once more. A row without one (the service does not take it from here, or it is locked) is read as today, or its refusal is said | built, switched off |
-| 5 | The Insurance Remaining window from `getPatientInsuranceSummary` | when the API client has the members below |
+| 5 | The Insurance Remaining window from `getPatientInsuranceSummary` | built, switched off |
 
 **Deleting with the versions of the rows** (step 4): one call, and the question before it asks nothing either. When a procedure changed since the module was read, the service refuses, and the procedures are read as before: one deleted meanwhile is left out without a word; one with another status or code, or locked, refuses them all by its name,
 and the module is shown anew; any other change (a prognosis, a note) stops nothing.
 
-**Insurance Remaining waits for `getPatientInsuranceSummary`.** The service adds `FamilyAnnualMax`, `FamilyDeductible` and `ServiceLimits` (`BenefitNum`, `CovCatNum`, `CoverageLevel`, `TimePeriod`, `Quantity`, `Used`). `Used` is counted as `FormInsRemain` does: the sum of the codes' `CanadaTimeUnits`, which can be a fraction, 0 for codes without units,
-and only the patient's own procedures, for a Family limit too. `AsOf` is followed from that version on. **Still to come:** `DeductibleRemaining`, as the module has it. `DeductibleMet` has the patient's own deductibles only, so what `Deductible` less `DeductibleMet` leaves can be too much
-when the family has met its deductible; the window never shows that. Also the subscriber's name as `PatientNames`, and the right `AccountModule`, since the window opens from the Account too. Until the client has them the window reads the database.
+**Insurance Remaining** (step 5) opens with one answer of `getPatientInsuranceSummary`, as of today: the figures of the two boxes with `FamilyAnnualMax`, `FamilyDeductible` and `DeductibleRemaining`, the subscriber's names (`Subscriber`, written as before), and `ServiceLimits`. `Used` of a limit is the sum of the codes'
+`CanadaTimeUnits`, which can be a fraction, 0 for codes without units, and only of the patient's own procedures, for a Family limit too. `DeductibleMet` has the patient's own deductibles only, so nothing is worked out from it. A member that is missing is a broken answer: the window says so and closes, it shows no empty box. The limits stand in
+the order of the benefits, as from the database, whichever coverage they are of. The window opens from the Account too, so its reader needs one of the rights that the operation takes, `AccountModule` among them; without one it closes with the refusal.
 
 **What the specification lacked,** asked for on 2026-12-28 and taken since: the histories of the updates (`UpdateHistories` in `getReferenceData`), the pop-ups as a part of this answer (`PopUps`), `ClinicNum` and `MedType` of a preauthorization, `ProcDate` of a row, which the Sort tab orders by after the priority,
 and a typed estimate over a limit in `BaseEst`.

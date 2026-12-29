@@ -37,6 +37,26 @@ namespace OpenPmsDentalBusiness {
 			return listBenefits;
 		}
 
+		///<summary>What the patient's first two coverages have and what is left of it (BenefitsLeft), as of today. Empty when the patient is gone.</summary>
+		public static List<CoverageLeft> GetCoveragesLeft(long patNum) {
+			Meth.NoCheckMiddleTierRole();
+			Family family=Patients.GetFamily(patNum);
+			Patient patient=family.GetPatient(patNum);
+			if(patient==null) {
+				return new List<CoverageLeft>();
+			}
+			List<PatPlan> listPatPlans=PatPlans.Refresh(patNum);
+			if(!PatPlans.IsPatPlanListValid(listPatPlans)) {
+				//PatPlans had invalid references and need to be refreshed.
+				listPatPlans=PatPlans.Refresh(patNum);
+			}
+			List<InsSub> listInsSubs=InsSubs.RefreshForFam(family);
+			List<InsPlan> listInsPlans=InsPlans.RefreshForSubList(listInsSubs);
+			List<Benefit> listBenefits=Refresh(listPatPlans,listInsSubs);
+			List<ClaimProcHist> listClaimProcHists=ClaimProcs.GetHistList(patNum,listBenefits,listPatPlans,listInsPlans,DateTime.Today,listInsSubs);
+			return BenefitsLeft.GetCoverages(patient,listPatPlans,listInsSubs,listInsPlans,listBenefits,listClaimProcHists,DateTime.Today);
+		}
+
 		///<summary>Each limit by a number of services of a category that a coverage of the patient has for a calendar year, a service year or the last 12 months, and how much of it the patient's
 		///own completed procedures used until today. One that nothing was used of is there too. In the order of the benefits.</summary>
 		public static List<ServiceLimitLeft> GetServiceLimitsLeft(long patNum) {
