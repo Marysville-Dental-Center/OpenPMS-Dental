@@ -23,7 +23,7 @@ namespace BINBTests {
 			Assert.AreEqual(1,(int)EclaimsCommBridge.WebMD);
 			Assert.AreEqual(3,(int)EclaimsCommBridge.Renaissance);
 			Assert.AreEqual(22,(int)EclaimsCommBridge.VyneDental);
-			Assert.IsNotNull(typeof(Clearinghouse).GetField("ModemPort"),"clearinghouse.ModemPort stays (Open Dental's column).");
+			Assert.IsNotNull(typeof(Clearinghouse).GetProperty("ModemPort"),"clearinghouse.ModemPort stays (Open Dental's column).");//a property over its field, as the lists in memory can leave it out (READS-L1)
 		}
 
 		[TestMethod]
