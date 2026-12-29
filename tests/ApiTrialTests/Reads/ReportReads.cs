@@ -21,6 +21,7 @@ namespace ApiTrialTests.Reads {
 		public const string PRODUCTION="Report, Production and Income";
 		public const string ADJUSTMENTS="Report, Adjustments";
 		public const string UNFINALIZED="Report, Unfinalized Insurance Payments";
+		public const string REFERRED="Report, Referred Procedure Tracking";
 		///<summary>Nothing was done in it.</summary>
 		private static readonly DateTime _dateBefore=new DateTime(1950,1,1);
 
@@ -32,6 +33,9 @@ namespace ApiTrialTests.Reads {
 			foreach(ReadTrial readTrial in GetMore()) {
 				yield return readTrial;
 			}
+			//A list with an operation of its own, page by page
+			yield return new ReadTrial(REFERRED) { Covers=new[] { "ReportLists.Send" },Rights=new[] { EnumPermType.Reports },Writes=new[] { EnumPermType.Reports },IsLineEachTime=true,Cases=GetReferredCases,
+				Operations=new[] { ApiOperations.ListProceduresReferred } };
 		}
 
 		///<summary>The menu writes a line for each report that it opens, and so does the service for each run (READS-REPORTS, "Built: the common part").</summary>
@@ -113,6 +117,25 @@ namespace ApiTrialTests.Reads {
 				}
 			}
 			yield return MakeAdjustments(ToMonth(_dateBefore),"",x => { });
+		}
+
+		private static IEnumerable<ReadCase> GetReferredCases(ReadData readData) {
+			ReadCase MakeReferred((DateTime from,DateTime to) period,bool isWithCompleted) {
+				Func<object?> open=() => Open(DisplayReports.ReportNames.ReferredProcTracking,nameof(FormReferralProcTrack),(form,dataSet) => {
+					WindowParts.Get<Control>(form,"textDateFrom").Text=period.from.ToShortDateString();
+					WindowParts.Get<Control>(form,"textDateTo").Text=period.to.ToShortDateString();
+					Check(form,"checkComplete",isWithCompleted);
+					WindowParts.Press(form,"butRefresh_Click");
+					dataSet.Tables.Add(MakeGridTable(form));
+				});
+				return new ReadCase(ToText(period)+(isWithCompleted ? ", with completed" : ""),open,
+					Security.IsAuthorized(EnumPermType.Reports,true) ? open : () => ReportLists.GetProceduresReferred(period.from,period.to,isWithCompleted));//as in MakeCase
+			}
+			foreach((DateTime from,DateTime to) period in GetMonths(readData,"refattach","RefDate","ProcNum<>0")) {
+				yield return MakeReferred(period,false);
+				yield return MakeReferred(period,true);
+			}
+			yield return MakeReferred(ToMonth(_dateBefore),true);
 		}
 		#endregion The cases
 

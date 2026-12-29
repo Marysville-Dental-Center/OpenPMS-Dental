@@ -385,7 +385,7 @@ FormPatListElementEditEHR2014	6
 FormPatListResultsEHR2014	2
 FormPath	5
 FormPatientEdit	19
-FormPatientEmailShared	1
+FormPatientEmailShared	2
 FormPatientForms	8
 FormPatientListDiscount	1
 FormPatientMerge	7
@@ -472,7 +472,7 @@ FormRepeatChargeEdit	7
 FormRepeatChargeEditMulti	2
 FormReplicationSetup	4
 FormReportSetup	3
-FormReportsMore	2
+FormReportsMore	1
 FormReqAppt	2
 FormReqNeededEdit	1
 FormReqNeededs	1

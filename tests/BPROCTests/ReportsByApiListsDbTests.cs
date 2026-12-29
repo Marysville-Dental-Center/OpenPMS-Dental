@@ -240,7 +240,7 @@ namespace BPROCTests {
 					{
 						Patient patient=Patients.GetPat(PIn.Long(Text(row,"PatNum")));
 						object? OfMax(string column,string columnMax) {
-							return Money(row,columnMax)<0 ? null : (object)Math.Max(0,Money(row,column));
+							return Text(row,columnMax)=="" ? null : (object)Math.Max(0,Money(row,column));
 						}
 						table.Add(patient.PatNum,patient.LName,patient.FName,patient.PreferRecallMethod.ToString(),patient.HmPhone,patient.WkPhone,patient.WirelessPhone,patient.Email,patient.Address,patient.Address2,
 							patient.City,patient.State,patient.Zip,OfMax("annualMaxInd","annualMaxInd"),OfMax("annualMaxFam","annualMaxFam"),Money(row,"amountUsedInd"),Money(row,"amountUsedFam"),

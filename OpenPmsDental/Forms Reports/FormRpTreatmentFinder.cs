@@ -106,7 +106,7 @@ namespace OpenPmsDental{
 
 		///<summary>RD-8: as the query writes an amount. No maximum is 0.00.</summary>
 		private static string GetAmountText(ReportAnswerRow row,string keyColumn) {
-			return row.GetMoney(keyColumn).ToString("N");
+			return row.IsNull(keyColumn) ? "" : row.GetMoney(keyColumn).ToString("N");//no such maximum is entered, so nothing can remain of it either
 		}
 
 		///<summary>We have hard coded DataTable col numbers so if the DataTable changes, make sure to change the nunmbers.</summary>

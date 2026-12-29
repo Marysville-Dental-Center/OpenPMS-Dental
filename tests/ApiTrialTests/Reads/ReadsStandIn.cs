@@ -140,6 +140,7 @@ namespace ApiTrialTests.Reads {
 						: apiOperation==ApiOperations.ShowProgramLinkCredentials ? ShowCredentials(mySqlConnection,recordedRequest,long.Parse(path.Split('/')[2],CultureInfo.InvariantCulture))
 						: apiOperation==ApiOperations.ListCreditCardsStoredAtXCharge ? ListXChargeCards(mySqlConnection)
 						: apiOperation==ApiOperations.ShowCreditCardXChargeToken ? ShowXChargeToken(mySqlConnection,long.Parse(path.Split('/')[2],CultureInfo.InvariantCulture))
+						: apiOperation==ApiOperations.ListProceduresReferred ? MakeReferred(mySqlConnection,dictQuery)
 						: apiOperation==ApiOperations.ListUserodApptViews ? MakeUserViews(mySqlConnection,dictQuery)
 						: MakePage(mySqlConnection,_arrayTables.Single(x => x.List!.OperationId==apiOperation.OperationId),dictQuery);
 					if(jsonObject["code"]!=null) {
@@ -263,6 +264,26 @@ namespace ApiTrialTests.Reads {
 			using MySqlCommand mySqlCommand=new MySqlCommand("INSERT INTO securitylog (PermType,UserNum,LogDateTime,LogText,PatNum) VALUES ("+(int)permType+","+_userNum+",NOW(),@LogText,"+patNum+")",mySqlConnection);
 			mySqlCommand.Parameters.AddWithValue("@LogText",logText);
 			mySqlCommand.ExecuteNonQuery();
+		}
+
+		///<summary>Two on a page, however many are asked for, so that the next page is asked for too.</summary>
+		private JsonObject MakeReferred(MySqlConnection mySqlConnection,Dictionary<string,string> dictQuery) {
+			string sql="FROM refattach,referral,procedurelog,patient WHERE refattach.ReferralNum=referral.ReferralNum AND refattach.ProcNum=procedurelog.ProcNum AND patient.PatNum=procedurelog.PatNum "
+				+"AND RefDate BETWEEN '"+dictQuery["DateFrom"]+"' AND '"+dictQuery["DateTo"]+"'"+(dictQuery["WithCompleted"]=="true" ? "" : " AND DateProcComplete<'1880-01-01'")
+				+(IsLimited(mySqlConnection) ? " AND (patient.ClinicNum<=0 OR patient.ClinicNum IN "+GetClinics()+")" : "");
+			JsonArray jsonArray=new JsonArray();
+			foreach(DataRow dataRow in GetTable(mySqlConnection,"SELECT refattach.*,procedurelog.CodeNum,patient.LName PatLName,patient.FName PatFName,patient.MiddleI,patient.Preferred,referral.LName,referral.FName,"
+				+"referral.MName "+sql+" ORDER BY RefDate,RefAttachNum LIMIT "+dictQuery["Offset"]+",2").Rows)
+			{
+				DateTime dateDone=(DateTime)dataRow["DateProcComplete"];
+				jsonArray.Add(new JsonObject { ["RefAttachNum"]=(long)dataRow["RefAttachNum"],["ReferralNum"]=(long)dataRow["ReferralNum"],["PatNum"]=(long)dataRow["PatNum"],["ProcNum"]=(long)dataRow["ProcNum"],
+					["CodeNum"]=(long)dataRow["CodeNum"],["RefDate"]=ToDate((DateTime)dataRow["RefDate"]),["DateProcComplete"]=dateDone.Year<1880 ? null : ToDate(dateDone),["Note"]=dataRow["Note"].ToString(),
+					["RefType"]=((ReferralType)Convert.ToInt32(dataRow["RefType"],CultureInfo.InvariantCulture)).ToString(),
+					["RefToStatus"]=((ReferralToStatus)Convert.ToInt32(dataRow["RefToStatus"],CultureInfo.InvariantCulture)).ToString(),
+					["LName"]=dataRow["PatLName"].ToString(),["FName"]=dataRow["PatFName"].ToString(),["MiddleI"]=dataRow["MiddleI"].ToString(),["Preferred"]=dataRow["Preferred"].ToString(),
+					["ReferralLName"]=dataRow["LName"].ToString(),["ReferralFName"]=dataRow["FName"].ToString(),["ReferralMName"]=dataRow["MName"].ToString(),["ETag"]="" });
+			}
+			return new JsonObject { ["Covers"]=MakeCovers(),["Count"]=GetNums(mySqlConnection,"SELECT COUNT(*) "+sql)[0],["Items"]=jsonArray };
 		}
 
 		///<summary>Adds one, reads it or deletes it, and tells of it.</summary>

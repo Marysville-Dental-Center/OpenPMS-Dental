@@ -136,6 +136,14 @@ INSERT INTO document (DocNum,Description,DateCreated,DocCategory,PatNum,FileName
 INSERT INTO documentadjust (DocumentAdjustNum,DocNum,Gamma,Sharpen,Smooth,IsAutoContrast,IsInverted,TrimStartMs,TrimEndMs) VALUES (8000001,8000001,1.2,10,0,1,0,0,0);
 INSERT INTO imagedraw (ImageDrawNum,DocNum,MountNum,ColorDraw,ColorBack,DrawingSegment,DrawText,FontSize,DrawType,ImageAnnotVendor,Details,PearlLayer,BetterDiagLayer) VALUES
   (8000001,8000001,0,-65536,0,'','10,10;Sample text',12,0,0,'',0,0),(8000002,0,8000001,-65536,0,'10,10;50,50','',0,1,0,'',0,0);
+SET @code=(SELECT MIN(CodeNum) FROM procedurecode WHERE LaymanTerm<>'');
+SET @codeother=(SELECT MAX(CodeNum) FROM procedurecode);
+INSERT INTO procedurelog (ProcNum,PatNum,ProcDate,ProcFee,ProcStatus,ProvNum,ClinicNum,CodeNum) VALUES
+  (8000001,8000009,@month,50,1,1,6000001,@code),(8000002,8000010,@month,60,1,1,6000001,@codeother),(8000003,8000011,@month,70,1,2,6000002,@code),(8000004,8000009,@month,80,1,1,6000001,@codeother);
+INSERT INTO referral (ReferralNum,LName,FName,MName) VALUES (8000001,'Specialist','Sam','T'),(8000002,'Sample Surgery','','');
+INSERT INTO refattach (RefAttachNum,ReferralNum,PatNum,ItemOrder,RefDate,RefType,RefToStatus,Note,ProcNum,DateProcComplete) VALUES
+  (8000001,8000001,8000009,0,@month,0,1,'Sample note',8000001,'0001-01-01'),(8000002,8000002,8000010,0,@month,0,0,'',8000002,'0001-01-01'),
+  (8000003,8000001,8000011,0,@month + INTERVAL 1 DAY,0,1,'',8000003,'0001-01-01'),(8000004,8000002,8000009,1,@month + INTERVAL 2 DAY,0,3,'',8000004,@month + INTERVAL 3 DAY);
 INSERT INTO userodapptview (UserNum,ClinicNum,ApptViewNum) VALUES (6000001,0,2),(6000001,6000001,3),(6000005,6000001,4);
 UPDATE program SET Enabled=1 WHERE ProgName IN ('DentalStudio','PreXionViewer');
 UPDATE programproperty SET PropertyValue='sample-1' WHERE PropertyDesc='UserPassword' AND ProgramNum=(SELECT ProgramNum FROM program WHERE ProgName='DentalStudio');
@@ -193,8 +201,8 @@ INSERT INTO creditcard (CreditCardNum,PatNum,Address,Zip,XChargeToken,CCNumberMa
 				ApiOperations.GetTaskView,ApiOperations.SearchTasks,ApiOperations.GetTaskListTree,ApiOperations.GetMyTasks,ApiOperations.GetMyAlertItems,ApiOperations.CountUnfinalizedInsPayments,
 				ApiOperations.GetInsPlanEdit,ApiOperations.ListInsPlanSubscribers,ApiOperations.GetInsPlanBenefitNotes,ApiOperations.GetInsSubUse,ApiRowTables.Get<Patient>().Get!,ApiRowTables.Get<Patient>().List!,
 				ApiOperations.SearchEmailMessages,ApiOperations.GetImagesModule,ApiOperations.GetDocumentView,ApiOperations.GetMountView,ApiOperations.GetImagesToChoose,ApiOperations.GetAccountModule };//the last is only timed
-			//The reports' answers: BPROCTests, ReportsByApi*DbTests; that the windows ask the service and show its answer is tried here with Adjustments
-			string[] arrayReportsElsewhere=ReportReads.Get().Select(x => x.Name).Where(x => x!=ReportReads.ADJUSTMENTS).ToArray();
+			//The reports' answers: BPROCTests, ReportsByApi*DbTests; that the windows ask the service and show its answer is tried here with Adjustments and Referred Procedure Tracking
+			string[] arrayReportsElsewhere=ReportReads.Get().Select(x => x.Name).Where(x => x!=ReportReads.ADJUSTMENTS && x!=ReportReads.REFERRED).ToArray();
 			List<ReadTrial> listReadTrials=ReadLists.All.Where(x => !x.Operations.Intersect(arrayOperationsElsewhere).Any() && !arrayReportsElsewhere.Contains(x.Name)
 				&& !x.Name.StartsWith("Setup, ",StringComparison.Ordinal)).ToList();//the answers for the setup windows and lists: SetupReadsTests and ListReadsTests
 			ReadRun readRun=Run(listReadsStandIns.Select(x => (x.Address,x.PathSettings)).ToList(),isRouted:true,string.Join(";;",listReadTrials.Select(x => x.Name)),isMeasured:true,
@@ -344,6 +352,17 @@ INSERT INTO creditcard (CreditCardNum,PatNum,Address,Zip,XChargeToken,CCNumberMa
 				}
 			},"DIFFERENT",@"result\.Table1\..*Amount");
 			AssertFound(ReportReads.ADJUSTMENTS,TrialUser.Administrator,x => x.ActionOnAnswer=(operationId,jsonObject) => jsonObject["Tables"]![0]!["Sums"]!["Amount"]=0.01m,"DIFFERENT",@"result\.Texts\.Text.*sums");
+		}
+
+		///<summary>A name in a row, and the second page.</summary>
+		[TestMethod]
+		public void AListOfTheReports_AName_AndTheNextPage_AreFound() {
+			AssertFound(ReportReads.REFERRED,TrialUser.Administrator,x => x.ActionOnAnswer=(operationId,jsonObject) => {
+				foreach(JsonNode? jsonNode in jsonObject["Items"]!.AsArray().Where(y => (long?)y!["RefAttachNum"]==8000001)) {
+					jsonNode!["ReferralLName"]="Another";
+				}
+			},"DIFFERENT",@"result\.List\..*Referred To");
+			AssertFound(ReportReads.REFERRED,TrialUser.Administrator,x => x.ActionOnAnswer=(operationId,jsonObject) => jsonObject["Count"]=jsonObject["Items"]!.AsArray().Count,"DIFFERENT",@"Missing result\.List");
 		}
 
 		///<summary>A run that fails is told in a message, and no page opens.</summary>

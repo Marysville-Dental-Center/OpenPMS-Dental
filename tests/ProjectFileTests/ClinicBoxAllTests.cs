@@ -36,7 +36,7 @@ namespace ProjectFileTests {
 			["FormDeposits.Reads.cs"]=1,//no clinics are sent for All, for the same reason
 			["FormEtrans835s.cs"]=3,//EtransL.GetEraDataFiltered
 			["FormRpEraAutoProcessed.cs"]=3,//EtransL.GetEraDataFiltered
-			["FormRpInsPayPlansPastDue.cs"]=3,
+			["FormRpInsPayPlansPastDue.cs"]=5,//two of them for the rows of the OpenPMS API, which knows what the user may see
 			["FormTrackNext.SchedulingReleases.cs"]=1,//0 is every clinic to the OpenPMS API; the list of planned appointments limits it
 			["FrmReferralSelect.xaml.cs"]=2,
 			["FormLabCases.cs"]=2,//the second: All asks the OpenPMS API for no clinic, and it gives those of the user
@@ -49,7 +49,7 @@ namespace ProjectFileTests {
 			["FormRpProcNotBilledIns.cs"]=2,
 			["FormRpProcNote.cs"]=5,
 			["FormRpProcedures.cs"]=1,
-			["FormRpUdsPlus.cs"]=1,
+			["FormRpUdsPlus.cs"]=2,//no clinics are sent for All: the OpenPMS API takes all that the user may see
 			["FormRpUnfinalizedInsPay.cs"]=1,
 			//Reports with a list of clinics of their own, whose query takes Clinics.GetClinicNumsOfAll for All; the last adds 0 itself.
 			["FormRpBrokenAppointments.cs"]=0,
