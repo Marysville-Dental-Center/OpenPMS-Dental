@@ -140,7 +140,7 @@ namespace OpenPmsDentalBusiness{
 				command+="LEFT JOIN clinic ON clinic.ClinicNum = outstanding.ClinicNum ";
 			}
 			return ClaimPaySplitTableToList(Db.GetTable(command)).OrderByDescending(x => x.Carrier.StartsWith(carrierName,StringComparison.CurrentCultureIgnoreCase)).ThenBy(x => x.Carrier)
-				.ThenBy(x => x.PatName).ToList();
+				.ThenBy(x => x.PatName).ThenBy(x => x.ClaimNum).ToList();//a patient's claims in the same order each time
 		}
 
 		///<summary>Where a claim is opened whose patient does not exist any more (Database Maintenance, ClaimWithInvalidPatNum, corrects it).</summary>

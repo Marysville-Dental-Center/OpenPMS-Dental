@@ -308,7 +308,7 @@ namespace OpenPmsDental{
 				return;
 			}
 			bool hasClaimNoValidReceivedPayments=false;
-			int paymentRow=gridAttached.ListGridRows.Count;//1-indexed
+			int paymentRow=gridAttached.ListGridRows.Count+1;//1-indexed: after the last one
 			List<ClaimPaySplit> listClaimPaySplits=gridOut.SelectedTags<ClaimPaySplit>();
 			for(int i=0;i<listClaimPaySplits.Count;i++){
 				if(ClaimProcs.AttachToPayment(listClaimPaySplits[i].ClaimNum,_claimPayment.ClaimPaymentNum,_claimPayment.CheckDate,paymentRow) > 0) {
