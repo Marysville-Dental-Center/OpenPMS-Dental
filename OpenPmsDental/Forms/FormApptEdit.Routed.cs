@@ -114,6 +114,7 @@ namespace OpenPmsDental {
 			bool isCreated=IsNew && !(_appointment.AptStatus==ApptStatus.UnschedList && _appointment.AptDateTime==DateTime.MinValue);
 			if(doInsertHL7 && (isCreated || !IsNew) && HL7Defs.IsExistingHL7Enabled()) {
 				AppointmentL.SendSiu(Reads_GetWholePatient(),isCreated ? EventTypeHL7.S12 : EventTypeHL7.S14,_appointment);
+				_isSiuSentHere=true;
 			}
 			if(_appointmentPlacedResult.Appointment==null) {//deleted instead, as the user chose
 				_isDeleted=true;
@@ -145,6 +146,7 @@ namespace OpenPmsDental {
 				AppointmentL.AfterBroken(_appointment,patient);
 				if(_appointment.AptStatus==ApptStatus.UnschedList) {
 					AppointmentL.SendSiu(patient,EventTypeHL7.S15,_appointment);
+					_isSiuSentHere=true;
 				}
 				else if(isClosing && _apptBreakSelection==ApptBreakSelection.Pinboard) {
 					AppointmentL.CopyAptToPinboardHelper(_appointment);
@@ -170,7 +172,7 @@ namespace OpenPmsDental {
 				MessageBoxButtons.YesNo)==DialogResult.Yes;
 			bool isNoteStored=!IsNew && _appointmentStored!=null && textNote.Text==_appointmentStored.Note;
 			if(!IsNew) {
-				bool wasMessageSent=!isNote && HL7Defs.IsExistingHL7Enabled() && HL7Msgs.MessageWasSent(_appointment.AptNum);
+				bool wasMessageSent=!isNote && HL7Defs.IsExistingHL7Enabled() && Reads_WasHL7MessageSent();
 				if(!AppointmentL.DeleteRouted(_appointmentOld,appointmentBreak==null ? _patient : Reads_GetWholePatient(),AppointmentDeletePlace.Edit,isNoteKept && isNoteStored,appointmentBreak)) {
 					return;
 				}

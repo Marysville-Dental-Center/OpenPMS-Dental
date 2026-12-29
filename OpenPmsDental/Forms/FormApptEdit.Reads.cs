@@ -32,6 +32,8 @@ namespace OpenPmsDental {
 		private bool _isFilled;
 		private bool _isWatchWanted;
 		private bool _isChangedElsewhere;
+		///<summary>The window sent a scheduling message after its answer was made.</summary>
+		private bool _isSiuSentHere;
 		private bool _isCoverageRead;
 		///<summary>A procedure was edited: the length is worked out again when the answer has it.</summary>
 		private bool _isPatternToCalculate;
@@ -260,6 +262,14 @@ namespace OpenPmsDental {
 			}
 			FillPatient();
 			CalcEstPatientPortion();
+		}
+
+		///<summary>Whether another program knows the appointment from a message. The answer says it; asked for only when that is "no" and a message may have gone out since.</summary>
+		private bool Reads_WasHL7MessageSent() {
+			if(_appointmentEditData!=null && (_appointmentEditData.IsHL7MessageSent || (!_isChangedElsewhere && !_isSiuSentHere))) {
+				return _appointmentEditData.IsHL7MessageSent;
+			}
+			return HL7Msgs.MessageWasSent(_appointment.AptNum);
 		}
 
 		///<summary>For what comes from elsewhere and changes this window's amounts.</summary>

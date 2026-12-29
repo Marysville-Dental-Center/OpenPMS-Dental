@@ -25,7 +25,7 @@ The parts below say what was needed when both were compared. This is what the sp
 | A2, 4 | `Birthdate` is masked, the age is always there (decided by the owner, [2026-12-27](../decisions/owner-questions.md#privacy-on-screens-clinics-blockouts-forms-and-lists-2026-12-27-second-round)) | |
 | A2, 8 | the newest 100 log entries and `HasMoreComms` | the older ones with `listCommlogs` |
 | A2, 11 | `InvalidPatPlans` with `IsSubscriptionGone` | `repairInsSubPlan` where only the plan is gone |
-| Beside them | `IsHL7MessageSent` | no question of its own for it |
+| Beside them | `IsHL7MessageSent` | no question of its own for it: not for **Finish & Send** or **Revise**. Delete asks only when the answer says no and a message may have gone out since |
 | A4 | the saves of procedures, log entries, custom fields, lab cases and requirements, `repairInsSubPlan` and `saveAppointmentEdit` name it. A new appointment's window is named by those of procedures and log entries | |
 | A6 | `getProcedureEditData` has the procedure itself with its `ETag` | one call for a double click on a procedure |
 

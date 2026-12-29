@@ -490,6 +490,37 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(1,listMessages.Count,string.Join("\n",listMessages));
 		}
 
+		///<summary>Whether a deletion is told to another program: the window's answer says it, and the messages are looked at only when one may have gone out since.</summary>
+		[TestMethod]
+		public void WhetherAMessageWasSent_IsAskedForOnly_WhenOneMayHaveGoneOutSince() {
+			using Rig rig=new Rig(isApi:true);
+			bool isSent=true;
+			rig.Practice.FuncMake=(aptNum,dictQuery) => {
+				JsonObject jsonObject=MakeWindow(_appointment);
+				jsonObject["IsHL7MessageSent"]=isSent;
+				return jsonObject;
+			};
+			bool WasSent(FormApptEdit form) => (bool)typeof(FormApptEdit).GetMethod("Reads_WasHL7MessageSent",FLAGS)!.Invoke(form,null)!;
+			InWindow(() => new FormApptEdit(_appointment.AptNum),form => Assert.IsTrue(WasSent(form),"The database has none: it was not looked at."));
+			isSent=false;
+			HL7Msgs.Insert(new HL7Msg { AptNum=_appointment.AptNum,PatNum=_patient.PatNum,HL7Status=HL7MessageStatus.OutPending,MsgText="Synthetic" });
+			try {
+				InWindow(() => new FormApptEdit(_appointment.AptNum),form => {
+					Assert.IsFalse(WasSent(form),"nothing was told since the answer");
+					FieldInfo fieldInfoSentHere=typeof(FormApptEdit).GetField("_isSiuSentHere",FLAGS)!;
+					fieldInfoSentHere.SetValue(form,true);
+					Assert.IsTrue(WasSent(form),"the window's own");
+					fieldInfoSentHere.SetValue(form,false);
+					rig.Happens("appointment.updated",_appointment.AptNum);
+					WaitUntil(() => WindowRig.Get<bool>(form,"_isChangedElsewhere"),"the news");
+					Assert.IsTrue(WasSent(form),"another computer's");
+				});
+			}
+			finally {
+				DataCore.NonQ("DELETE FROM hl7msg WHERE AptNum="+POut.Long(_appointment.AptNum));
+			}
+		}
+
 		[TestMethod]
 		public void ClosedWithoutSaving_NothingIsAsked() {
 			using Rig rig=new Rig(isApi:true);
