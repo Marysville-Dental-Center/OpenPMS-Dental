@@ -9,7 +9,10 @@ using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDental.ReportingComplex;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ReportsArea;
 using OpenPmsDental.UI;
+using ApiException=OpenPmsDentalBusiness.Api.ApiException;
+using ReportRunRequest=OpenPmsDentalBusiness.Api.ReportRunRequest;
 
 namespace OpenPmsDental {
 	///<summary></summary>
@@ -340,6 +343,86 @@ namespace OpenPmsDental {
 			return listClinics;
 		}
 
+		///<summary>RD-8: the report from the OpenPMS API, with its line in the title bar. False when there is none: it was cancelled or refused, and the user knows. reportAnswer: null when it is read from the
+		///database.</summary>
+		private bool RunByApi(ReportComplex report,string view,List<Provider> listProvs,List<Clinic> listClinics,out ReportAnswer reportAnswer) {
+			reportAnswer=null;
+			if(!ReportRuns.IsByApi("ProductionIncome")) {
+				return true;
+			}
+			ReportRunRequest reportRunRequest=new ReportRunRequest { DateFrom=DateOnly.FromDateTime(dateFrom),DateTo=DateOnly.FromDateTime(dateTo) };
+			if(PrefC.HasClinicsEnabled && !checkAllClin.Checked) {
+				reportRunRequest.ClinicNums=listClinics.Select(x => x.ClinicNum).ToList();
+			}
+			if(DateStart.Year>1880) {
+				//Today, Yesterday, This Month, Last Month and This Year ask for the view and its days alone. Who may open only these may choose nothing else. The rest is the practice's own choices, as in this window.
+				reportRunRequest.Options=ReportRunL.ToOptions(("View",view));
+			}
+			else {
+				bool isDaily=view=="Daily";
+				reportRunRequest.ProvNums=checkAllProv.Checked ? null : listProvs.Select(x => x.ProvNum).ToList();
+				reportRunRequest.Options=ReportRunL.ToOptions(
+					("View",view),
+					("WriteOffsBy",GetWriteoffType().ToString()),
+					("IncludeUnearned",checkUnearned.Checked),
+					("ClinicInfo",isDaily && PrefC.HasClinicsEnabled ? checkClinicInfo.Checked : (bool?)null),
+					("ByClinic",!isDaily && PrefC.HasClinicsEnabled ? checkClinicBreakdown.Checked : (bool?)null));
+			}
+			reportAnswer=ReportRunL.Run("ProductionIncome",reportRunRequest);
+			if(reportAnswer==null) {
+				return false;
+			}
+			report.AsOfText=reportAnswer.GetAsOfText();
+			return true;
+		}
+
+		///<summary>A column by its heading: reportAnswerTable is null when the query's table is from the database, whose columns stand in this order.</summary>
+		private static void AddColumn(QueryObject query,ReportAnswerTable reportAnswerTable,string heading,int width,FieldValueType fieldValueType,Font font=null) {
+			switch(heading) {
+				case "Date":
+					ReportAnswerL.AddColumn(query,reportAnswerTable,heading,width,x => x.GetDate("Date").ToShortDateString(),font);
+					return;
+				case "Day":
+					ReportAnswerL.AddColumn(query,reportAnswerTable,heading,width,x => x.GetDate("Date").ToString("ddd"),font);
+					return;
+				case "Month":
+					ReportAnswerL.AddColumn(query,reportAnswerTable,heading,width,x => x.GetDate("Month").ToString("MMM yyyy"),font);
+					return;
+				case "Provider":
+					ReportAnswerL.AddColumn(query,reportAnswerTable,heading,width,x => ReportAnswerL.GetProviderAbbr(x.GetNum("ProvNum")),font);
+					return;
+				case "Prov"://Daily: blank for none, but at a patient's payment
+					ReportAnswerL.AddColumn(query,reportAnswerTable,heading,width,x => x.GetNum("ProvNum")==0 && x.GetText("Type")=="PatientPayment" ? "Unearned" : Providers.GetAbbr(x.GetNum("ProvNum")),font);
+					return;
+			}
+			string keyColumn=heading switch {
+				"Patient Name" => "Patient",
+				"Sched" => "Scheduled",
+				"Adj" => "Adjustment",
+				"Adjust" => "Adjustment",
+				"Adjustments" => "Adjustment",
+				"Write-off" => "WriteOff",
+				"Write-off Est" => "WriteOffEstimate",
+				"Write-off Adj" => "WriteOffAdjustment",
+				"Tot Prod" => "TotalProduction",
+				"Pt Income" => "PatientIncome",
+				"Unearned Pt Income" => "UnearnedIncome",
+				"Ins Income" => "InsuranceIncome",
+				"Tot Income" => "TotalIncome",
+				"Total Income" => "TotalIncome",
+				_ => heading,//Description, Production
+			};
+			ReportAnswerL.AddColumn(query,reportAnswerTable,heading,width,keyColumn,fieldValueType,font);
+		}
+
+		private static string GetTextHiddenDaily() {
+			return " ("+Lans.g("FormRpProdInc","hidden")+")";
+		}
+
+		private static string GetTextHidden() {
+			return " "+Lans.g("FormRpProdInc","(hidden)");
+		}
+
 		private void RunDaily() {
 			if(Plugins.HookMethod(this,"FormRpProdInc.RunDaily_Start",PIn.Date(textDateFrom.Text),PIn.Date(textDateTo.Text))) {
 				return;
@@ -377,11 +460,17 @@ namespace OpenPmsDental {
 			List<long> listSelectedClinicNums=listClinics.Select(x => x.ClinicNum).ToList();
 			bool hasAllClinics=checkAllClin.Checked && !Security.CurUser.ClinicIsRestricted && listSelectedClinicNums.Contains(0)
 				&& Clinics.GetDeepCopy().Select(x => x.ClinicNum).All(x => listSelectedClinicNums.Contains(x));
-			DataSet dataSetDailyProd=RpProdInc.GetDailyData(dateFrom,dateTo,listProvs,listClinics,checkAllProv.Checked,hasAllClinics
-				,checkClinicBreakdown.Checked,checkClinicInfo.Checked,checkUnearned.Checked,GetWriteoffType());
-			DataTable tableDailyProd=dataSetDailyProd.Tables["DailyProd"];//Includes multiple clinics that will get separated out later.
+			if(!RunByApi(report,"Daily",listProvs,listClinics,out ReportAnswer reportAnswer)) {
+				return;
+			}
+			DataTable tableDailyProd=new DataTable();
+			if(reportAnswer==null) {
+				DataSet dataSetDailyProd=RpProdInc.GetDailyData(dateFrom,dateTo,listProvs,listClinics,checkAllProv.Checked,hasAllClinics
+					,checkClinicBreakdown.Checked,checkClinicInfo.Checked,checkUnearned.Checked,GetWriteoffType());
+				tableDailyProd=dataSetDailyProd.Tables["DailyProd"];//Includes multiple clinics that will get separated out later.
+			}
 			DataSet dataSetDailyProdSplitByClinic=new DataSet();
-			if(PrefC.HasClinicsEnabled && checkClinicInfo.Checked) {
+			if(reportAnswer==null && PrefC.HasClinicsEnabled && checkClinicInfo.Checked) {
 				//Split up each clinic into its own table and add that to the data set split up by clinics.
 				string lastClinic="";
 				DataTable dtClinic=tableDailyProd.Clone();//Clones the structure, not the data.
@@ -496,80 +585,103 @@ namespace OpenPmsDental {
 				insIncWidth=75;
       }
       Font font=new Font("Tahoma",8);
-			query=report.AddQuery(tableDailyProd,Lan.g(this,"Date")+": "+DateTime.Today.ToShortDateString(),"ClinicSplit",SplitByKind.Value,1,true);
-			query.AddColumn("Date",dateWidth,FieldValueType.String,font);
-			query.AddColumn("Patient Name",patientNameWidth,FieldValueType.String,font);
-			query.AddColumn("Description",descriptionWidth,FieldValueType.String,font);
-			query.AddColumn("Prov",provWidth,FieldValueType.String,font);
-			if(PrefC.HasClinicsEnabled && checkClinicInfo.Checked) {//Not no clinics
-				query.AddColumn("Clinic",clinicWidth,FieldValueType.String,font);
-			}
-			query.AddColumn("Production",prodWidth,FieldValueType.Number,font);
-			query.AddColumn("Adjust",adjustWidth,FieldValueType.Number,font);
-			if(radioWriteoffBoth.Checked) {
-				query.AddColumn("Write-off Est",writeoffEstWidth,FieldValueType.Number,font);
-				query.AddColumn("Write-off Adj",writeoffAdjWidth,FieldValueType.Number,font);
-			}
-			else {
-				query.AddColumn("Write-off",writeoffWidth,FieldValueType.Number,font);
-			}
-			query.AddColumn("Pt Income",ptIncWidth,FieldValueType.Number,font);
-			query.AddColumn("Ins Income",insIncWidth,FieldValueType.Number,font);
-			//If more than one clinic selected, we want to add a table to the end of the report that totals all the clinics together.
-			//When only one clinic is showing , the "Summary" at the end of every daily report will suffice. (total prod and total income lines).
-			if(PrefC.HasClinicsEnabled && listClinics.Count > 1 && checkClinicInfo.Checked) {
-				DataTable tableClinicTotals=GetClinicTotals(dataSetDailyProdSplitByClinic);
-				query=report.AddQuery(tableClinicTotals,"Clinic Totals","",SplitByKind.None,2,true);
-				query.AddColumn("Clinic",410,FieldValueType.String,font);
-				query.AddColumn("Production",75,FieldValueType.Number,font);
-				query.AddColumn("Adjust",75,FieldValueType.Number,font);
+			try {
+				string title=Lan.g(this,"Date")+": "+DateTime.Today.ToShortDateString();
+				ReportAnswerTable reportAnswerTable=reportAnswer?.GetTable("Transactions");
+				Dictionary<long,string> dictClinicNames=ReportAnswerL.GetClinicNames(GetTextHiddenDaily());
+				if(reportAnswerTable==null) {
+					query=report.AddQuery(tableDailyProd,title,"ClinicSplit",SplitByKind.Value,1,true);
+				}
+				else if(PrefC.HasClinicsEnabled && checkClinicInfo.Checked && checkClinicBreakdown.Checked) {
+					query=report.AddQuery(reportAnswerTable,title,SplitByKind.Definition,1,true,dictClinicNames);
+				}
+				else {//one table: the date stands over it, and it has no title of its own
+					query=report.AddQuery(reportAnswerTable,title,SplitByKind.None,1,true);
+					query.AddInitialHeader(title,query.GetGroupTitle().Font);
+					query.GetGroupTitle().StaticText="";
+				}
+				AddColumn(query,reportAnswerTable,"Date",dateWidth,FieldValueType.String,font);
+				AddColumn(query,reportAnswerTable,"Patient Name",patientNameWidth,FieldValueType.String,font);
+				AddColumn(query,reportAnswerTable,"Description",descriptionWidth,FieldValueType.String,font);
+				AddColumn(query,reportAnswerTable,"Prov",provWidth,FieldValueType.String,font);
+				if(PrefC.HasClinicsEnabled && checkClinicInfo.Checked) {//Not no clinics
+					ReportAnswerL.AddColumn(query,reportAnswerTable,"Clinic",clinicWidth,x => dictClinicNames.GetValueOrDefault(x.GetNum("ClinicNum"),""),font);
+				}
+				AddColumn(query,reportAnswerTable,"Production",prodWidth,FieldValueType.Number,font);
+				AddColumn(query,reportAnswerTable,"Adjust",adjustWidth,FieldValueType.Number,font);
 				if(radioWriteoffBoth.Checked) {
-					query.AddColumn("Write-off Est",writeoffEstWidth,FieldValueType.Number,font);
-					query.AddColumn("Write-off Adj",writeoffAdjWidth,FieldValueType.Number,font);
+					AddColumn(query,reportAnswerTable,"Write-off Est",writeoffEstWidth,FieldValueType.Number,font);
+					AddColumn(query,reportAnswerTable,"Write-off Adj",writeoffAdjWidth,FieldValueType.Number,font);
 				}
 				else {
-					query.AddColumn("Write-off",75,FieldValueType.Number,font);
+					AddColumn(query,reportAnswerTable,"Write-off",writeoffWidth,FieldValueType.Number,font);
 				}
-				query.AddColumn("Pt Income",75,FieldValueType.Number,font);
-				query.AddColumn("Ins Income",75,FieldValueType.Number,font);
+				AddColumn(query,reportAnswerTable,"Pt Income",ptIncWidth,FieldValueType.Number,font);
+				AddColumn(query,reportAnswerTable,"Ins Income",insIncWidth,FieldValueType.Number,font);
+				//If more than one clinic selected, we want to add a table to the end of the report that totals all the clinics together.
+				//When only one clinic is showing , the "Summary" at the end of every daily report will suffice. (total prod and total income lines).
+				if(PrefC.HasClinicsEnabled && listClinics.Count > 1 && checkClinicInfo.Checked) {
+					DataTable tableClinicTotals=GetClinicTotals(dataSetDailyProdSplitByClinic,reportAnswerTable,dictClinicNames);
+					query=report.AddQuery(tableClinicTotals,"Clinic Totals","",SplitByKind.None,2,true);
+					query.AddColumn("Clinic",410,FieldValueType.String,font);
+					query.AddColumn("Production",75,FieldValueType.Number,font);
+					query.AddColumn("Adjust",75,FieldValueType.Number,font);
+					if(radioWriteoffBoth.Checked) {
+						query.AddColumn("Write-off Est",writeoffEstWidth,FieldValueType.Number,font);
+						query.AddColumn("Write-off Adj",writeoffAdjWidth,FieldValueType.Number,font);
+					}
+					else {
+						query.AddColumn("Write-off",75,FieldValueType.Number,font);
+					}
+					query.AddColumn("Pt Income",75,FieldValueType.Number,font);
+					query.AddColumn("Ins Income",75,FieldValueType.Number,font);
+				}
+				//Calculate the total production and total income and add them to the bottom of the report:
+				double totalProduction=0;
+				double totalIncome=0;
+				if(reportAnswer!=null) {
+					totalProduction=(double)reportAnswer.GetTotal("TotalProduction");
+					totalIncome=(double)reportAnswer.GetTotal("TotalIncome");
+				}
+				for(int i=0;i<tableDailyProd.Rows.Count;i++) {
+					//Total production is (Production + Adjustments - Writeoffs)
+					totalProduction+=PIn.Double(tableDailyProd.Rows[i]["Production"].ToString());
+					totalProduction+=PIn.Double(tableDailyProd.Rows[i]["Adjust"].ToString());
+					if(radioWriteoffBoth.Checked) {
+						totalProduction+=PIn.Double(tableDailyProd.Rows[i]["Writeoff Est"].ToString());
+						totalProduction+=PIn.Double(tableDailyProd.Rows[i]["Writeoff Adj"].ToString());
+					}
+					else {
+						totalProduction+=PIn.Double(tableDailyProd.Rows[i]["Writeoff"].ToString());
+					}
+					//Total income is (Pt Income + Ins Income)
+					totalIncome+=PIn.Double(tableDailyProd.Rows[i]["Pt Income"].ToString());
+					totalIncome+=PIn.Double(tableDailyProd.Rows[i]["Ins Income"].ToString());
+				}
+				//Add the Total Production and Total Income to the bottom of the report if there were any rows present.
+				if((reportAnswerTable?.Rows.Count??tableDailyProd.Rows.Count) > 0) {
+					//Use a custom table and add it like it is a "query" to the report because using a group summary would be more complicated due
+					//to the need to add and subtract from multiple columns at the same time.
+					DataTable tableTotals=new DataTable("TotalProdAndInc");
+					tableTotals.Columns.Add("Summary");
+					string prodLabel;
+					if(radioWriteoffBoth.Checked) {
+						prodLabel="Total Production (Production + Adjustments - Write-off Ests - Write-off Adjs)";
+					}
+					else {
+						prodLabel="Total Production (Production + Adjustments - Write-offs)";
+					}
+					tableTotals.Rows.Add(Lan.g(this,prodLabel)+" "+totalProduction.ToStringNetFx("c"));
+					tableTotals.Rows.Add(Lan.g(this,"Total Income (Pt Income + Ins Income):")+" "+totalIncome.ToStringNetFx("c"));
+					//Add tableTotals to the report.
+					//No column name and no header because we want to display this table to NOT look like a table.
+					query=report.AddQuery(tableTotals,"","",SplitByKind.None,2,false);
+					query.AddColumn("",785,FieldValueType.String,new Font("Tahoma",8,FontStyle.Bold));
+				}
 			}
-			//Calculate the total production and total income and add them to the bottom of the report:
-			double totalProduction=0;
-			double totalIncome=0;
-			for(int i=0;i<tableDailyProd.Rows.Count;i++) {
-				//Total production is (Production + Adjustments - Writeoffs)
-				totalProduction+=PIn.Double(tableDailyProd.Rows[i]["Production"].ToString());
-				totalProduction+=PIn.Double(tableDailyProd.Rows[i]["Adjust"].ToString());
-				if(radioWriteoffBoth.Checked) {
-					totalProduction+=PIn.Double(tableDailyProd.Rows[i]["Writeoff Est"].ToString());
-					totalProduction+=PIn.Double(tableDailyProd.Rows[i]["Writeoff Adj"].ToString());
-				}
-				else {
-					totalProduction+=PIn.Double(tableDailyProd.Rows[i]["Writeoff"].ToString());
-				}
-				//Total income is (Pt Income + Ins Income)
-				totalIncome+=PIn.Double(tableDailyProd.Rows[i]["Pt Income"].ToString());
-				totalIncome+=PIn.Double(tableDailyProd.Rows[i]["Ins Income"].ToString());
-			}
-			//Add the Total Production and Total Income to the bottom of the report if there were any rows present.
-			if(tableDailyProd.Rows.Count > 0) {
-				//Use a custom table and add it like it is a "query" to the report because using a group summary would be more complicated due
-				//to the need to add and subtract from multiple columns at the same time.
-				DataTable tableTotals=new DataTable("TotalProdAndInc");
-				tableTotals.Columns.Add("Summary");
-				string prodLabel;
-				if(radioWriteoffBoth.Checked) {
-					prodLabel="Total Production (Production + Adjustments - Write-off Ests - Write-off Adjs)";
-				}
-				else {
-					prodLabel="Total Production (Production + Adjustments - Write-offs)";
-				}
-				tableTotals.Rows.Add(Lan.g(this,prodLabel)+" "+totalProduction.ToStringNetFx("c"));
-				tableTotals.Rows.Add(Lan.g(this,"Total Income (Pt Income + Ins Income):")+" "+totalIncome.ToStringNetFx("c"));
-				//Add tableTotals to the report.
-				//No column name and no header because we want to display this table to NOT look like a table.
-				query=report.AddQuery(tableTotals,"","",SplitByKind.None,2,false);
-				query.AddColumn("",785,FieldValueType.String,new Font("Tahoma",8,FontStyle.Bold));
+			catch(ApiException ex) {//an answer without a column or a sum
+				ReportRunL.Tell("ProductionIncome",ex);
+				return;
 			}
 			report.AddPageNum();
 			// execute query
@@ -594,7 +706,7 @@ namespace OpenPmsDental {
 			}
 		} 
 
-		private DataTable GetClinicTotals(DataSet dataSetDailyProdSplitByClinic) {
+		private DataTable GetClinicTotals(DataSet dataSetDailyProdSplitByClinic,ReportAnswerTable reportAnswerTable,Dictionary<long,string> dictClinicNames) {
 			DataTable tableClinicTotals=new DataTable("ClinicTotals");
 			tableClinicTotals.Columns.Add(new DataColumn("Clinic"));
 			tableClinicTotals.Columns.Add(new DataColumn("Production"));
@@ -608,6 +720,15 @@ namespace OpenPmsDental {
 			}
 			tableClinicTotals.Columns.Add(new DataColumn("Pt Income"));
 			tableClinicTotals.Columns.Add(new DataColumn("Ins Income"));
+			List<string> listKeyColumns=new List<string> { "Production","Adjustment","WriteOff","PatientIncome","InsuranceIncome" };
+			if(radioWriteoffBoth.Checked) {
+				listKeyColumns=new List<string> { "Production","Adjustment","WriteOffEstimate","WriteOffAdjustment","PatientIncome","InsuranceIncome" };
+			}
+			foreach(string clinicNum in (reportAnswerTable?.Rows.Select(x => x.GetGroupText()).Distinct()??new List<string>())) {
+				List<string> listCells=listKeyColumns.Select(x => reportAnswerTable.GetSumOfGroup(clinicNum,x).ToString()).ToList();
+				listCells.Insert(0,dictClinicNames.GetValueOrDefault(PIn.Long(clinicNum),""));
+				tableClinicTotals.Rows.Add(listCells.ToArray());
+			}
 			for(int i=0;i<dataSetDailyProdSplitByClinic.Tables.Count;i++) {
 				string clinicDesc="";
 				if(dataSetDailyProdSplitByClinic.Tables[i].Rows.Count > 0) {
@@ -679,12 +800,18 @@ namespace OpenPmsDental {
 			List<long> listSelectedClinicNums=listClinics.Select(x => x.ClinicNum).ToList();
 			bool hasAllClinics=checkAllClin.Checked && !Security.CurUser.ClinicIsRestricted && listSelectedClinicNums.Contains(0)
 				&& Clinics.GetDeepCopy().Select(x => x.ClinicNum).All(x => listSelectedClinicNums.Contains(x));
-			DataSet ds=RpProdInc.GetMonthlyData(dateFrom,dateTo,listProvs,listClinics,radioWriteoffPay.Checked,checkAllProv.Checked,hasAllClinics
-				,radioWriteoffBoth.Checked,checkUnearned.Checked);
-			DataTable dt=ds.Tables["Total"];
+			if(!RunByApi(report,"Monthly",listProvs,listClinics,out ReportAnswer reportAnswer)) {
+				return;
+			}
+			DataTable dt=new DataTable();
 			DataTable dtClinic=new DataTable();
-			if(PrefC.HasClinicsEnabled) {
-				dtClinic=ds.Tables["Clinic"];
+			if(reportAnswer==null) {
+				DataSet ds=RpProdInc.GetMonthlyData(dateFrom,dateTo,listProvs,listClinics,radioWriteoffPay.Checked,checkAllProv.Checked,hasAllClinics
+					,radioWriteoffBoth.Checked,checkUnearned.Checked);
+				dt=ds.Tables["Total"];
+				if(PrefC.HasClinicsEnabled) {
+					dtClinic=ds.Tables["Clinic"];
+				}
 			}
 			report.ReportName="MonthlyP&I";
 			report.AddTitle("Title",Lan.g(this,"Monthly Production and Income"));
@@ -730,103 +857,106 @@ namespace OpenPmsDental {
 			}
 			//setup query
 			QueryObject query;
-			if(PrefC.HasClinicsEnabled && checkClinicBreakdown.Checked) {
-				query=report.AddQuery(dtClinic,"","Clinic",SplitByKind.Value,1,true);
-			}
-			else {
-				query=report.AddQuery(dt,"","",SplitByKind.None,1,true);
-			}
-			// add columns to report
-			Font font=new Font("Tahoma",8,FontStyle.Regular);
-			int datewidth=70;
-			int day=35;
-			int productionwidth=90;
-			int schedwidth=85;
-			int adjwidth=85;
-			int writeoffestwidth=95;
-			int writeoffwidth=80;
-			int writeoffadjwidth=70;
-			int totprodwidth=90;
-			int ptincomewidth=85;
-			int unearnedPtIncomeWidth=80;
-			int insincomewidth=85;
-			int totincomewidth=90;
-			int summaryOffSetY=30;
-			int summaryIncomeOffSetY=4;
-			query.AddColumn("Date",datewidth,FieldValueType.String,font);
-			query.AddColumn("Day",day,FieldValueType.String,font);
-			query.AddColumn("Production",productionwidth,FieldValueType.Number,font);
-			query.AddColumn("Sched",schedwidth,FieldValueType.Number,font);
-			query.AddColumn("Adj",adjwidth,FieldValueType.Number,font);
-			if(radioWriteoffBoth.Checked) {
-				query.AddColumn("Write-off Est",writeoffestwidth,FieldValueType.Number,font);
-				query.AddColumn("Write-off Adj",writeoffadjwidth,FieldValueType.Number,font);
-			}
-			else {
-				query.AddColumn("Write-off",writeoffwidth,FieldValueType.Number,font);
-			}
-			query.AddColumn("Tot Prod",totprodwidth,FieldValueType.Number,font);
-			query.AddColumn("Pt Income",ptincomewidth,FieldValueType.Number,font);
-			if(checkUnearned.Checked) {
-				query.AddColumn("Unearned Pt Income",unearnedPtIncomeWidth,FieldValueType.Number,font);
-			}
-			query.AddColumn("Ins Income",insincomewidth,FieldValueType.Number,font);
-			query.AddColumn("Tot Income",totincomewidth,FieldValueType.Number,font);
-			if(PrefC.HasClinicsEnabled && listClin.SelectedIndices.Count>1 && checkClinicBreakdown.Checked) {
-				//If more than one clinic selected, we want to add a table to the end of the report that totals all the clinics together.
-				query=report.AddQuery(dt,"Totals","",SplitByKind.None,2,true);
-				query.AddColumn("Date",datewidth,FieldValueType.String,font);
-				query.AddColumn("Day",day,FieldValueType.String,font);
-				query.AddColumn("Production",productionwidth,FieldValueType.Number,font);
-				query.AddColumn("Sched",schedwidth,FieldValueType.Number,font);
-				query.AddColumn("Adj",adjwidth,FieldValueType.Number,font);
-				if(radioWriteoffBoth.Checked) {
-					query.AddColumn("Write-off Est",writeoffestwidth,FieldValueType.Number,font);
-					query.AddColumn("Write-off Adj",writeoffadjwidth,FieldValueType.Number,font);
+			try {
+				ReportAnswerTable reportAnswerTable=null;
+				if(PrefC.HasClinicsEnabled && checkClinicBreakdown.Checked) {
+					reportAnswerTable=reportAnswer?.GetTable("DaysByClinic");
+					query=reportAnswer==null ? report.AddQuery(dtClinic,"","Clinic",SplitByKind.Value,1,true)
+						: report.AddQuery(reportAnswerTable,"",SplitByKind.Definition,1,true,ReportAnswerL.GetClinicNames(GetTextHidden()));
 				}
 				else {
-					query.AddColumn("Write-off",writeoffwidth,FieldValueType.Number,font);
+					reportAnswerTable=reportAnswer?.GetTable("Days");
+					query=reportAnswer==null ? report.AddQuery(dt,"","",SplitByKind.None,1,true) : report.AddQuery(reportAnswerTable,"",SplitByKind.None,1,true);
 				}
-				query.AddColumn("Tot Prod",totprodwidth,FieldValueType.Number,font);
-				query.AddColumn("Pt Income",ptincomewidth,FieldValueType.Number,font);
+				// add columns to report
+				Font font=new Font("Tahoma",8,FontStyle.Regular);
+				int datewidth=70;
+				int day=35;
+				int productionwidth=90;
+				int schedwidth=85;
+				int adjwidth=85;
+				int writeoffestwidth=95;
+				int writeoffwidth=80;
+				int writeoffadjwidth=70;
+				int totprodwidth=90;
+				int ptincomewidth=85;
+				int unearnedPtIncomeWidth=80;
+				int insincomewidth=85;
+				int totincomewidth=90;
+				int summaryOffSetY=30;
+				int summaryIncomeOffSetY=4;
+				AddColumn(query,reportAnswerTable,"Date",datewidth,FieldValueType.String,font);
+				AddColumn(query,reportAnswerTable,"Day",day,FieldValueType.String,font);
+				AddColumn(query,reportAnswerTable,"Production",productionwidth,FieldValueType.Number,font);
+				AddColumn(query,reportAnswerTable,"Sched",schedwidth,FieldValueType.Number,font);
+				AddColumn(query,reportAnswerTable,"Adj",adjwidth,FieldValueType.Number,font);
+				if(radioWriteoffBoth.Checked) {
+					AddColumn(query,reportAnswerTable,"Write-off Est",writeoffestwidth,FieldValueType.Number,font);
+					AddColumn(query,reportAnswerTable,"Write-off Adj",writeoffadjwidth,FieldValueType.Number,font);
+				}
+				else {
+					AddColumn(query,reportAnswerTable,"Write-off",writeoffwidth,FieldValueType.Number,font);
+				}
+				AddColumn(query,reportAnswerTable,"Tot Prod",totprodwidth,FieldValueType.Number,font);
+				AddColumn(query,reportAnswerTable,"Pt Income",ptincomewidth,FieldValueType.Number,font);
 				if(checkUnearned.Checked) {
-					query.AddColumn("Unearned Pt Income",unearnedPtIncomeWidth,FieldValueType.Number,font);
+					AddColumn(query,reportAnswerTable,"Unearned Pt Income",unearnedPtIncomeWidth,FieldValueType.Number,font);
 				}
-				query.AddColumn("Ins Income",insincomewidth,FieldValueType.Number,font);
-				query.AddColumn("Tot Income",totincomewidth,FieldValueType.Number,font);
-				//Column used to align the summary fields.
-				string columnNameAlign =radioWriteoffBoth.Checked ? "Tot Prod": "Write-off";
-				if(radioWriteoffBoth.Checked) {
-					query.AddGroupSummaryField("Total Production (Production + Scheduled + Adjustments - Write-off Ests - Write-off Adjs): ",
-						columnNameAlign,"Tot Prod",SummaryOperation.Sum,new List<int>() { 2 },Color.Black,new Font("Tahoma",9,FontStyle.Bold),75,summaryOffSetY);
+				AddColumn(query,reportAnswerTable,"Ins Income",insincomewidth,FieldValueType.Number,font);
+				AddColumn(query,reportAnswerTable,"Tot Income",totincomewidth,FieldValueType.Number,font);
+				if(PrefC.HasClinicsEnabled && listClin.SelectedIndices.Count>1 && checkClinicBreakdown.Checked) {
+					//If more than one clinic selected, we want to add a table to the end of the report that totals all the clinics together.
+					reportAnswerTable=reportAnswer?.GetTable("Days");
+					query=reportAnswer==null ? report.AddQuery(dt,"Totals","",SplitByKind.None,2,true) : report.AddQuery(reportAnswerTable,"Totals",SplitByKind.None,2,true);
+					AddColumn(query,reportAnswerTable,"Date",datewidth,FieldValueType.String,font);
+					AddColumn(query,reportAnswerTable,"Day",day,FieldValueType.String,font);
+					AddColumn(query,reportAnswerTable,"Production",productionwidth,FieldValueType.Number,font);
+					AddColumn(query,reportAnswerTable,"Sched",schedwidth,FieldValueType.Number,font);
+					AddColumn(query,reportAnswerTable,"Adj",adjwidth,FieldValueType.Number,font);
+					if(radioWriteoffBoth.Checked) {
+						AddColumn(query,reportAnswerTable,"Write-off Est",writeoffestwidth,FieldValueType.Number,font);
+						AddColumn(query,reportAnswerTable,"Write-off Adj",writeoffadjwidth,FieldValueType.Number,font);
+					}
+					else {
+						AddColumn(query,reportAnswerTable,"Write-off",writeoffwidth,FieldValueType.Number,font);
+					}
+					AddColumn(query,reportAnswerTable,"Tot Prod",totprodwidth,FieldValueType.Number,font);
+					AddColumn(query,reportAnswerTable,"Pt Income",ptincomewidth,FieldValueType.Number,font);
+					if(checkUnearned.Checked) {
+						AddColumn(query,reportAnswerTable,"Unearned Pt Income",unearnedPtIncomeWidth,FieldValueType.Number,font);
+					}
+					AddColumn(query,reportAnswerTable,"Ins Income",insincomewidth,FieldValueType.Number,font);
+					AddColumn(query,reportAnswerTable,"Tot Income",totincomewidth,FieldValueType.Number,font);
+					//Column used to align the summary fields.
+					string columnNameAlign =radioWriteoffBoth.Checked ? "Tot Prod": "Write-off";
+					if(radioWriteoffBoth.Checked) {
+						ReportAnswerL.AddSum(query,reportAnswerTable,"Total Production (Production + Scheduled + Adjustments - Write-off Ests - Write-off Adjs): ",columnNameAlign,"Tot Prod","TotalProduction",2,new Font("Tahoma",9,FontStyle.Bold),75,summaryOffSetY);
+					}
+					else {
+						ReportAnswerL.AddSum(query,reportAnswerTable,"Total Production (Production + Scheduled + Adjustments - Write-offs): ",columnNameAlign,"Tot Prod","TotalProduction",2,new Font("Tahoma",9,FontStyle.Bold),75,summaryOffSetY);
+					}
+					if(checkUnearned.Checked) {//if unearned check, add summaries.
+						ReportAnswerL.AddSum(query,reportAnswerTable,"Total Pt Income (Pt Income + Unearned Pt Income): ",columnNameAlign,"Total Pt Income","TotalPatientIncome",2,new Font("Tahoma",9,FontStyle.Bold),75,summaryIncomeOffSetY);
+					}
+					ReportAnswerL.AddSum(query,reportAnswerTable,"Total Income (Total Pt Income + Ins Income): ",columnNameAlign,"Total Income","TotalIncome",2,new Font("Tahoma",9,FontStyle.Bold),75,summaryIncomeOffSetY);
 				}
 				else {
-					query.AddGroupSummaryField("Total Production (Production + Scheduled + Adjustments - Write-offs): ",columnNameAlign,
-						"Tot Prod",SummaryOperation.Sum,new List<int>() { 2 },Color.Black,new Font("Tahoma",9,FontStyle.Bold),75,summaryOffSetY);
+					string columnNameAlign=radioWriteoffBoth.Checked ? "Tot Prod" : "Write-off";//column used to align the summary fields
+					if(radioWriteoffBoth.Checked) {
+						ReportAnswerL.AddSum(query,reportAnswerTable,"Total Production (Production + Scheduled + Adjustments - Write-off Ests - Write-off Adjs): ",columnNameAlign,"Tot Prod","TotalProduction",1,new Font("Tahoma",9,FontStyle.Bold),75,summaryOffSetY);
+					}
+					else {
+						ReportAnswerL.AddSum(query,reportAnswerTable,"Total Production (Production + Scheduled + Adjustments - Write-offs): ",columnNameAlign,"Tot Prod","TotalProduction",1,new Font("Tahoma",9,FontStyle.Bold),75,summaryOffSetY);
+					}
+					if(checkUnearned.Checked) {//if unearned check, add summaries.
+						ReportAnswerL.AddSum(query,reportAnswerTable,"Total Pt Income (Pt Income + Unearned Pt Income): ",columnNameAlign,"Total Pt Income","TotalPatientIncome",1,new Font("Tahoma",9,FontStyle.Bold),75,summaryIncomeOffSetY);
+					}
+					ReportAnswerL.AddSum(query,reportAnswerTable,"Total Income (Total Pt Income + Ins Income): ",columnNameAlign,"Total Income","TotalIncome",1,new Font("Tahoma",9,FontStyle.Bold),75,summaryIncomeOffSetY);
 				}
-				if(checkUnearned.Checked) {//if unearned check, add summaries.
-					query.AddGroupSummaryField("Total Pt Income (Pt Income + Unearned Pt Income): ",columnNameAlign,"Total Pt Income",
-						SummaryOperation.Sum,new List<int>() { 2 },Color.Black,new Font("Tahoma",9,FontStyle.Bold),75,summaryIncomeOffSetY);
-				}
-				query.AddGroupSummaryField("Total Income (Total Pt Income + Ins Income): ",columnNameAlign,"Total Income",SummaryOperation.Sum,
-					new List<int>() { 2 },Color.Black,new Font("Tahoma",9,FontStyle.Bold),75,summaryIncomeOffSetY);
 			}
-			else {
-				string columnNameAlign=radioWriteoffBoth.Checked ? "Tot Prod" : "Write-off";//column used to align the summary fields
-				if(radioWriteoffBoth.Checked) {
-					query.AddGroupSummaryField("Total Production (Production + Scheduled + Adjustments - Write-off Ests - Write-off Adjs): ",
-						columnNameAlign,"Tot Prod",SummaryOperation.Sum,new List<int>() { 1 },Color.Black,new Font("Tahoma",9,FontStyle.Bold),75,summaryOffSetY);
-				}
-				else {
-					query.AddGroupSummaryField("Total Production (Production + Scheduled + Adjustments - Write-offs): ",columnNameAlign,
-						"Tot Prod",SummaryOperation.Sum,new List<int>() { 1 },Color.Black,new Font("Tahoma",9,FontStyle.Bold),75,summaryOffSetY);
-				}
-				if(checkUnearned.Checked) {//if unearned check, add summaries.
-					query.AddGroupSummaryField("Total Pt Income (Pt Income + Unearned Pt Income): ",columnNameAlign,"Total Pt Income",
-						SummaryOperation.Sum,new List<int>() { 1 },Color.Black,new Font("Tahoma",9,FontStyle.Bold),75,summaryIncomeOffSetY);
-				}
-				query.AddGroupSummaryField("Total Income (Total Pt Income + Ins Income): ",columnNameAlign,"Total Income",SummaryOperation.Sum,
-					new List<int>() { 1 },Color.Black,new Font("Tahoma",9,FontStyle.Bold),75,summaryIncomeOffSetY);
+			catch(ApiException ex) {//an answer without a column or a sum
+				ReportRunL.Tell("ProductionIncome",ex);
+				return;
 			}
 			report.AddPageNum();
 			// execute query
@@ -872,12 +1002,18 @@ namespace OpenPmsDental {
 			List<long> listSelectedClinicNums=listClinics.Select(x => x.ClinicNum).ToList();
 			bool hasAllClinics=checkAllClin.Checked && !Security.CurUser.ClinicIsRestricted && listSelectedClinicNums.Contains(0)
 				&& Clinics.GetDeepCopy().Select(x => x.ClinicNum).All(x => listSelectedClinicNums.Contains(x));
-			DataSet ds=RpProdInc.GetAnnualData(dateFrom,dateTo,listProvs,listClinics,radioWriteoffPay.Checked,checkAllProv.Checked,hasAllClinics
-				,radioWriteoffBoth.Checked,checkUnearned.Checked);
-			DataTable dt=ds.Tables["Total"];
+			if(!RunByApi(report,"Annual",listProvs,listClinics,out ReportAnswer reportAnswer)) {
+				return;
+			}
+			DataTable dt=new DataTable();
 			DataTable dtClinic=new DataTable();
-			if(PrefC.HasClinicsEnabled) {
-				dtClinic=ds.Tables["Clinic"];
+			if(reportAnswer==null) {
+				DataSet ds=RpProdInc.GetAnnualData(dateFrom,dateTo,listProvs,listClinics,radioWriteoffPay.Checked,checkAllProv.Checked,hasAllClinics
+					,radioWriteoffBoth.Checked,checkUnearned.Checked);
+				dt=ds.Tables["Total"];
+				if(PrefC.HasClinicsEnabled) {
+					dtClinic=ds.Tables["Clinic"];
+				}
 			}
 			report.ReportName="AnnualP&I";
 			report.AddTitle("Title",Lan.g(this,"Annual Production and Income"));
@@ -923,93 +1059,96 @@ namespace OpenPmsDental {
 			}
 			//setup query
 			QueryObject query;
-			if(PrefC.HasClinicsEnabled && checkClinicBreakdown.Checked) {
-				query=report.AddQuery(dtClinic,"","Clinic",SplitByKind.Value,1,true);
-			}
-			else {
-				query=report.AddQuery(dt,"","",SplitByKind.None,1,true);
-			}
-			// add columns to report
-			int datewidth=65;//65px width allows room for a 3 letter month abbreviation and 4 digit year.
-			int productionwidth=110;//110px width allows the total row to fit values up to 999,999,999.99 and down to -99,999,999.99
-			int adjwidth=110;//110px width allows the total row to fit values up to 999,999,999.99 and down to -99,999,999.99
-			int writeoffestwidth=115;//110px width allows the total row to fit values up to 999,999,999.99 and down to -99,999,999.99
-			int writeoffwidth=110;//110px width allows the total row to fit values up to 999,999,999.99 and down to -99,999,999.99
-			int writeoffadjwidth=80;//80px width allows the total row to fit values up to 999,999.99 and down to -99,999.99
-			int totprodwidth=110;//110px width allows the total row to fit values up to 999,999,999.99 and down to -99,999,999.99
-			int ptincomewidth=100;//100px width allows the total row to fit values up to 99,999,999.99 and down to -9,999,999.99
-			int unearnedPtIncomeWidth=80;//80px width allows the total row to fit values up to 999,999.99 and down to -99,999.99
-			int insincomewidth=100;//100px width allows the total row to fit values up to 99,999,999.99 and down to -9,999,999.99
-			int totincomewidth=110;//110px width allows the total row to fit values up to 999,999,999.99 and down to -99,999,999.99
-			int summaryOffSetY=30;
-			int summaryIncomeOffSetY=4;
-			query.AddColumn("Month",datewidth,FieldValueType.String);
-			query.AddColumn("Production",productionwidth,FieldValueType.Number);
-			query.AddColumn("Adjustments",adjwidth,FieldValueType.Number);
-			if(radioWriteoffBoth.Checked) {
-				query.AddColumn("Write-off Est",writeoffestwidth,FieldValueType.Number);
-				query.AddColumn("Write-off Adj",writeoffadjwidth,FieldValueType.Number);
-			}
-			else {
-				query.AddColumn("Write-off",writeoffwidth,FieldValueType.Number);
-			}
-			query.AddColumn("Tot Prod",totprodwidth,FieldValueType.Number);
-			query.AddColumn("Pt Income",ptincomewidth,FieldValueType.Number);
-			if(checkUnearned.Checked) {
-				query.AddColumn("Unearned Pt Income",unearnedPtIncomeWidth,FieldValueType.Number);
-			}
-			query.AddColumn("Ins Income",insincomewidth,FieldValueType.Number);
-			query.AddColumn("Total Income",totincomewidth,FieldValueType.Number);
-			if(PrefC.HasClinicsEnabled && listClin.SelectedIndices.Count>1 && checkClinicBreakdown.Checked) {
-				//If more than one clinic selected, we want to add a table to the end of the report that totals all the clinics together.
-				query=report.AddQuery(dt,"Totals","",SplitByKind.None,2,true);
-				query.AddColumn("Month",datewidth,FieldValueType.String);
-				query.AddColumn("Production",productionwidth,FieldValueType.Number);
-				query.AddColumn("Adjustments",adjwidth,FieldValueType.Number);
-				if(radioWriteoffBoth.Checked) {
-					query.AddColumn("Write-off Est",writeoffestwidth,FieldValueType.Number);
-					query.AddColumn("Write-off Adj",writeoffadjwidth,FieldValueType.Number);
-				}				
-				else {
-					query.AddColumn("Write-off",writeoffwidth,FieldValueType.Number);
+			try {
+				ReportAnswerTable reportAnswerTable=null;
+				if(PrefC.HasClinicsEnabled && checkClinicBreakdown.Checked) {
+					reportAnswerTable=reportAnswer?.GetTable("MonthsByClinic");
+					query=reportAnswer==null ? report.AddQuery(dtClinic,"","Clinic",SplitByKind.Value,1,true)
+						: report.AddQuery(reportAnswerTable,"",SplitByKind.Definition,1,true,ReportAnswerL.GetClinicNames(GetTextHidden()));
 				}
-				query.AddColumn("Tot Prod",totprodwidth,FieldValueType.Number);
-				query.AddColumn("Pt Income",ptincomewidth,FieldValueType.Number);
+				else {
+					reportAnswerTable=reportAnswer?.GetTable("Months");
+					query=reportAnswer==null ? report.AddQuery(dt,"","",SplitByKind.None,1,true) : report.AddQuery(reportAnswerTable,"",SplitByKind.None,1,true);
+				}
+				// add columns to report
+				int datewidth=65;//65px width allows room for a 3 letter month abbreviation and 4 digit year.
+				int productionwidth=110;//110px width allows the total row to fit values up to 999,999,999.99 and down to -99,999,999.99
+				int adjwidth=110;//110px width allows the total row to fit values up to 999,999,999.99 and down to -99,999,999.99
+				int writeoffestwidth=115;//110px width allows the total row to fit values up to 999,999,999.99 and down to -99,999,999.99
+				int writeoffwidth=110;//110px width allows the total row to fit values up to 999,999,999.99 and down to -99,999,999.99
+				int writeoffadjwidth=80;//80px width allows the total row to fit values up to 999,999.99 and down to -99,999.99
+				int totprodwidth=110;//110px width allows the total row to fit values up to 999,999,999.99 and down to -99,999,999.99
+				int ptincomewidth=100;//100px width allows the total row to fit values up to 99,999,999.99 and down to -9,999,999.99
+				int unearnedPtIncomeWidth=80;//80px width allows the total row to fit values up to 999,999.99 and down to -99,999.99
+				int insincomewidth=100;//100px width allows the total row to fit values up to 99,999,999.99 and down to -9,999,999.99
+				int totincomewidth=110;//110px width allows the total row to fit values up to 999,999,999.99 and down to -99,999,999.99
+				int summaryOffSetY=30;
+				int summaryIncomeOffSetY=4;
+				AddColumn(query,reportAnswerTable,"Month",datewidth,FieldValueType.String);
+				AddColumn(query,reportAnswerTable,"Production",productionwidth,FieldValueType.Number);
+				AddColumn(query,reportAnswerTable,"Adjustments",adjwidth,FieldValueType.Number);
+				if(radioWriteoffBoth.Checked) {
+					AddColumn(query,reportAnswerTable,"Write-off Est",writeoffestwidth,FieldValueType.Number);
+					AddColumn(query,reportAnswerTable,"Write-off Adj",writeoffadjwidth,FieldValueType.Number);
+				}
+				else {
+					AddColumn(query,reportAnswerTable,"Write-off",writeoffwidth,FieldValueType.Number);
+				}
+				AddColumn(query,reportAnswerTable,"Tot Prod",totprodwidth,FieldValueType.Number);
+				AddColumn(query,reportAnswerTable,"Pt Income",ptincomewidth,FieldValueType.Number);
 				if(checkUnearned.Checked) {
-					query.AddColumn("Unearned Pt Income",unearnedPtIncomeWidth,FieldValueType.Number);
+					AddColumn(query,reportAnswerTable,"Unearned Pt Income",unearnedPtIncomeWidth,FieldValueType.Number);
 				}
-				query.AddColumn("Ins Income",insincomewidth,FieldValueType.Number);
-				query.AddColumn("Total Income",totincomewidth,FieldValueType.Number);
-				if(radioWriteoffBoth.Checked) {
-					query.AddGroupSummaryField("Total Production (Production + Adjustments - Write-off Ests - Write-off Adjs): ",
-						"Tot Prod","Tot Prod",SummaryOperation.Sum,new List<int>() { 2 },Color.Black,new Font("Tahoma",9,FontStyle.Bold),75,summaryOffSetY);
+				AddColumn(query,reportAnswerTable,"Ins Income",insincomewidth,FieldValueType.Number);
+				AddColumn(query,reportAnswerTable,"Total Income",totincomewidth,FieldValueType.Number);
+				if(PrefC.HasClinicsEnabled && listClin.SelectedIndices.Count>1 && checkClinicBreakdown.Checked) {
+					//If more than one clinic selected, we want to add a table to the end of the report that totals all the clinics together.
+					reportAnswerTable=reportAnswer?.GetTable("Months");
+					query=reportAnswer==null ? report.AddQuery(dt,"Totals","",SplitByKind.None,2,true) : report.AddQuery(reportAnswerTable,"Totals",SplitByKind.None,2,true);
+					AddColumn(query,reportAnswerTable,"Month",datewidth,FieldValueType.String);
+					AddColumn(query,reportAnswerTable,"Production",productionwidth,FieldValueType.Number);
+					AddColumn(query,reportAnswerTable,"Adjustments",adjwidth,FieldValueType.Number);
+					if(radioWriteoffBoth.Checked) {
+						AddColumn(query,reportAnswerTable,"Write-off Est",writeoffestwidth,FieldValueType.Number);
+						AddColumn(query,reportAnswerTable,"Write-off Adj",writeoffadjwidth,FieldValueType.Number);
+					}				
+					else {
+						AddColumn(query,reportAnswerTable,"Write-off",writeoffwidth,FieldValueType.Number);
+					}
+					AddColumn(query,reportAnswerTable,"Tot Prod",totprodwidth,FieldValueType.Number);
+					AddColumn(query,reportAnswerTable,"Pt Income",ptincomewidth,FieldValueType.Number);
+					if(checkUnearned.Checked) {
+						AddColumn(query,reportAnswerTable,"Unearned Pt Income",unearnedPtIncomeWidth,FieldValueType.Number);
+					}
+					AddColumn(query,reportAnswerTable,"Ins Income",insincomewidth,FieldValueType.Number);
+					AddColumn(query,reportAnswerTable,"Total Income",totincomewidth,FieldValueType.Number);
+					if(radioWriteoffBoth.Checked) {
+						ReportAnswerL.AddSum(query,reportAnswerTable,"Total Production (Production + Adjustments - Write-off Ests - Write-off Adjs): ","Tot Prod","Tot Prod","TotalProduction",2,new Font("Tahoma",9,FontStyle.Bold),75,summaryOffSetY);
+					}
+					else {
+						ReportAnswerL.AddSum(query,reportAnswerTable,"Total Production (Production + Adjustments - Write-offs): ","Tot Prod","Tot Prod","TotalProduction",2,new Font("Tahoma",9,FontStyle.Bold),75,summaryOffSetY);
+					}
+					if(checkUnearned.Checked) {//if unearned check, add summaries.
+						ReportAnswerL.AddSum(query,reportAnswerTable,"Total Pt Income (Pt Income + Unearned Pt Income): ","Tot Prod","Total Pt Income","TotalPatientIncome",2,new Font("Tahoma",9,FontStyle.Bold),75,summaryIncomeOffSetY);
+					}
+					ReportAnswerL.AddSum(query,reportAnswerTable,"Total Income (Total Pt Income + Ins Income): ","Tot Prod","Total Income","TotalIncome",2,new Font("Tahoma",9,FontStyle.Bold),75,summaryIncomeOffSetY);
 				}
 				else {
-					query.AddGroupSummaryField("Total Production (Production + Adjustments - Write-offs): ","Tot Prod",
-						"Tot Prod",SummaryOperation.Sum,new List<int>() { 2 },Color.Black,new Font("Tahoma",9,FontStyle.Bold),75,summaryOffSetY);
+					if(radioWriteoffBoth.Checked) {
+						ReportAnswerL.AddSum(query,reportAnswerTable,"Total Production (Production + Adjustments - Write-off Ests - Write-off Adjs): ","Tot Prod","Tot Prod","TotalProduction",1,new Font("Tahoma",9,FontStyle.Bold),75,summaryOffSetY);
+					}
+					else {
+						ReportAnswerL.AddSum(query,reportAnswerTable,"Total Production (Production + Adjustments - Write-offs): ","Tot Prod","Tot Prod","TotalProduction",1,new Font("Tahoma",9,FontStyle.Bold),75,summaryOffSetY);
+					}
+					if(checkUnearned.Checked) {//if unearned check, add summaries.
+						ReportAnswerL.AddSum(query,reportAnswerTable,"Total Pt Income (Pt Income + Unearned Pt Income): ","Tot Prod","Total Pt Income","TotalPatientIncome",1,new Font("Tahoma",9,FontStyle.Bold),75,summaryIncomeOffSetY);
+					}
+					ReportAnswerL.AddSum(query,reportAnswerTable,"Total Income (Total Pt Income + Ins Income): ","Tot Prod","Total Income","TotalIncome",1,new Font("Tahoma",9,FontStyle.Bold),75,summaryIncomeOffSetY);
 				}
-				if(checkUnearned.Checked) {//if unearned check, add summaries.
-					query.AddGroupSummaryField("Total Pt Income (Pt Income + Unearned Pt Income): ","Tot Prod","Total Pt Income",
-						SummaryOperation.Sum,new List<int>() { 2 },Color.Black,new Font("Tahoma",9,FontStyle.Bold),75,summaryIncomeOffSetY);
-				}
-				query.AddGroupSummaryField("Total Income (Total Pt Income + Ins Income): ","Tot Prod","Total Income",SummaryOperation.Sum,
-					new List<int>() { 2 },Color.Black,new Font("Tahoma",9,FontStyle.Bold),75,summaryIncomeOffSetY);
 			}
-			else {
-				if(radioWriteoffBoth.Checked) {
-					query.AddGroupSummaryField("Total Production (Production + Adjustments - Write-off Ests - Write-off Adjs): ",
-						"Tot Prod","Tot Prod",SummaryOperation.Sum,new List<int>() { 1 },Color.Black,new Font("Tahoma",9,FontStyle.Bold),75,summaryOffSetY);
-				}
-				else {
-					query.AddGroupSummaryField("Total Production (Production + Adjustments - Write-offs): ","Tot Prod",
-						"Tot Prod",SummaryOperation.Sum,new List<int>() { 1 },Color.Black,new Font("Tahoma",9,FontStyle.Bold),75,summaryOffSetY);
-				}
-				if(checkUnearned.Checked) {//if unearned check, add summaries.
-					query.AddGroupSummaryField("Total Pt Income (Pt Income + Unearned Pt Income): ","Tot Prod","Total Pt Income",
-						SummaryOperation.Sum,new List<int>() { 1 },Color.Black,new Font("Tahoma",9,FontStyle.Bold),75,summaryIncomeOffSetY);
-				}
-				query.AddGroupSummaryField("Total Income (Total Pt Income + Ins Income): ","Tot Prod","Total Income",SummaryOperation.Sum,
-					new List<int>() { 1 },Color.Black,new Font("Tahoma",9,FontStyle.Bold),75,summaryIncomeOffSetY);
+			catch(ApiException ex) {//an answer without a column or a sum
+				ReportRunL.Tell("ProductionIncome",ex);
+				return;
 			}
 			report.AddPageNum();
 			// execute query
@@ -1048,8 +1187,19 @@ namespace OpenPmsDental {
 			}
 			List<Clinic> listClinics=GetClinicsForReport();
 			bool hasAllClinics=(!Security.CurUser.ClinicIsRestricted && checkAllClin.Checked);
-			DataSet ds=RpProdInc.GetProviderDataForClinics(dateFrom,dateTo,listProvs,listClinics,checkAllProv.Checked,hasAllClinics
-				,checkUnearned.Checked,GetWriteoffType());
+			if(!RunByApi(report,"Provider",listProvs,listClinics,out ReportAnswer reportAnswer)) {
+				return;
+			}
+			DataTable dt=new DataTable();
+			DataTable dtClinic=new DataTable();
+			if(reportAnswer==null) {
+				DataSet ds=RpProdInc.GetProviderDataForClinics(dateFrom,dateTo,listProvs,listClinics,checkAllProv.Checked,hasAllClinics
+					,checkUnearned.Checked,GetWriteoffType());
+				if(PrefC.HasClinicsEnabled) {
+					dtClinic=ds.Tables["Clinic"].Copy();
+				}
+				dt=ds.Tables["Total"].Copy();
+			}
 			report.ReportName="Provider P&I";
 			report.AddTitle("Title",Lan.g(this,"Provider Production and Income"));
 			report.AddSubTitle("PracName",PrefC.GetString(PrefName.PracticeTitle));
@@ -1094,66 +1244,72 @@ namespace OpenPmsDental {
 			}
 			//setup query
 			QueryObject query;
-			DataTable dtClinic=new DataTable();
-			if(PrefC.HasClinicsEnabled) {
-				dtClinic=ds.Tables["Clinic"].Copy();
-			}
-			DataTable dt=ds.Tables["Total"].Copy();
-			if(PrefC.HasClinicsEnabled && checkClinicBreakdown.Checked) {
-				query=report.AddQuery(dtClinic,"","Clinic",SplitByKind.Value,1,true);
-			}
-			else {
-				query=report.AddQuery(dt,"","",SplitByKind.None,1,true);
-			}
-			// add columns to report
-			int provwidth=110;
-			int productionwidth=90;
-			int adjwidth=90;
-			int writeoffestwidth=90;
-			int writeoffwidth=90;
-			int writeoffadjwidth=90;
-			int totprodwidth=90;
-			int ptincomewidth=90;
-			int unearnedPtIncomeWidth=90;
-			int insincomewidth=90;
-			int totincomewidth=90;
-			query.AddColumn("Provider",provwidth,FieldValueType.String);
-			query.AddColumn("Production",productionwidth,FieldValueType.Number);
-			query.AddColumn("Adjustments",adjwidth,FieldValueType.Number);
-			if(radioWriteoffBoth.Checked) {
-				query.AddColumn("Write-off Est",writeoffestwidth,FieldValueType.Number);
-				query.AddColumn("Write-off Adj",writeoffadjwidth,FieldValueType.Number);
-			}
-			else {
-				query.AddColumn("Write-off",writeoffwidth,FieldValueType.Number);
-			}
-			query.AddColumn("Tot Prod",totprodwidth,FieldValueType.Number);
-			query.AddColumn("Pt Income",ptincomewidth,FieldValueType.Number);
-			if(checkUnearned.Checked) {
-				query.AddColumn("Unearned Pt Income",unearnedPtIncomeWidth,FieldValueType.Number);
-			}
-			query.AddColumn("Ins Income",insincomewidth,FieldValueType.Number);
-			query.AddColumn("Total Income",totincomewidth,FieldValueType.Number);
-			if(PrefC.HasClinicsEnabled && listClin.SelectedIndices.Count>1 && checkClinicBreakdown.Checked) {
-				//If more than one clinic selected, we want to add a table to the end of the report that totals all the clinics together.
-				query=report.AddQuery(dt,"Totals","",SplitByKind.None,2,true);
-				query.AddColumn("Provider",provwidth,FieldValueType.String);
-				query.AddColumn("Production",productionwidth,FieldValueType.Number);
-				query.AddColumn("Adjustments",adjwidth,FieldValueType.Number);
-				if(radioWriteoffBoth.Checked) {
-					query.AddColumn("Write-off Est",writeoffestwidth,FieldValueType.Number);
-					query.AddColumn("Write-off Adj",writeoffadjwidth,FieldValueType.Number);
+			try {
+				ReportAnswerTable reportAnswerTable=null;
+				if(PrefC.HasClinicsEnabled && checkClinicBreakdown.Checked) {
+					reportAnswerTable=reportAnswer?.GetTable("ProvidersByClinic");
+					query=reportAnswer==null ? report.AddQuery(dtClinic,"","Clinic",SplitByKind.Value,1,true)
+						: report.AddQuery(reportAnswerTable,"",SplitByKind.Definition,1,true,ReportAnswerL.GetClinicNames(""));
 				}
 				else {
-					query.AddColumn("Write-off",writeoffwidth,FieldValueType.Number);
+					reportAnswerTable=reportAnswer?.GetTable("Providers");
+					query=reportAnswer==null ? report.AddQuery(dt,"","",SplitByKind.None,1,true) : report.AddQuery(reportAnswerTable,"",SplitByKind.None,1,true);
 				}
-				query.AddColumn("Tot Prod",totprodwidth,FieldValueType.Number);
-				query.AddColumn("Pt Income",ptincomewidth,FieldValueType.Number);
+				// add columns to report
+				int provwidth=110;
+				int productionwidth=90;
+				int adjwidth=90;
+				int writeoffestwidth=90;
+				int writeoffwidth=90;
+				int writeoffadjwidth=90;
+				int totprodwidth=90;
+				int ptincomewidth=90;
+				int unearnedPtIncomeWidth=90;
+				int insincomewidth=90;
+				int totincomewidth=90;
+				AddColumn(query,reportAnswerTable,"Provider",provwidth,FieldValueType.String);
+				AddColumn(query,reportAnswerTable,"Production",productionwidth,FieldValueType.Number);
+				AddColumn(query,reportAnswerTable,"Adjustments",adjwidth,FieldValueType.Number);
+				if(radioWriteoffBoth.Checked) {
+					AddColumn(query,reportAnswerTable,"Write-off Est",writeoffestwidth,FieldValueType.Number);
+					AddColumn(query,reportAnswerTable,"Write-off Adj",writeoffadjwidth,FieldValueType.Number);
+				}
+				else {
+					AddColumn(query,reportAnswerTable,"Write-off",writeoffwidth,FieldValueType.Number);
+				}
+				AddColumn(query,reportAnswerTable,"Tot Prod",totprodwidth,FieldValueType.Number);
+				AddColumn(query,reportAnswerTable,"Pt Income",ptincomewidth,FieldValueType.Number);
 				if(checkUnearned.Checked) {
-					query.AddColumn("Unearned Pt Income",unearnedPtIncomeWidth,FieldValueType.Number);
+					AddColumn(query,reportAnswerTable,"Unearned Pt Income",unearnedPtIncomeWidth,FieldValueType.Number);
 				}
-				query.AddColumn("Ins Income",insincomewidth,FieldValueType.Number);
-				query.AddColumn("Total Income",totincomewidth,FieldValueType.Number);
+				AddColumn(query,reportAnswerTable,"Ins Income",insincomewidth,FieldValueType.Number);
+				AddColumn(query,reportAnswerTable,"Total Income",totincomewidth,FieldValueType.Number);
+				if(PrefC.HasClinicsEnabled && listClin.SelectedIndices.Count>1 && checkClinicBreakdown.Checked) {
+					//If more than one clinic selected, we want to add a table to the end of the report that totals all the clinics together.
+					reportAnswerTable=reportAnswer?.GetTable("Providers");
+					query=reportAnswer==null ? report.AddQuery(dt,"Totals","",SplitByKind.None,2,true) : report.AddQuery(reportAnswerTable,"Totals",SplitByKind.None,2,true);
+					AddColumn(query,reportAnswerTable,"Provider",provwidth,FieldValueType.String);
+					AddColumn(query,reportAnswerTable,"Production",productionwidth,FieldValueType.Number);
+					AddColumn(query,reportAnswerTable,"Adjustments",adjwidth,FieldValueType.Number);
+					if(radioWriteoffBoth.Checked) {
+						AddColumn(query,reportAnswerTable,"Write-off Est",writeoffestwidth,FieldValueType.Number);
+						AddColumn(query,reportAnswerTable,"Write-off Adj",writeoffadjwidth,FieldValueType.Number);
+					}
+					else {
+						AddColumn(query,reportAnswerTable,"Write-off",writeoffwidth,FieldValueType.Number);
+					}
+					AddColumn(query,reportAnswerTable,"Tot Prod",totprodwidth,FieldValueType.Number);
+					AddColumn(query,reportAnswerTable,"Pt Income",ptincomewidth,FieldValueType.Number);
+					if(checkUnearned.Checked) {
+						AddColumn(query,reportAnswerTable,"Unearned Pt Income",unearnedPtIncomeWidth,FieldValueType.Number);
+					}
+					AddColumn(query,reportAnswerTable,"Ins Income",insincomewidth,FieldValueType.Number);
+					AddColumn(query,reportAnswerTable,"Total Income",totincomewidth,FieldValueType.Number);
+				}
+			}
+			catch(ApiException ex) {//an answer without a column or a sum
+				ReportRunL.Tell("ProductionIncome",ex);
+				return;
 			}
 			report.AddPageNum();
 			// execute query

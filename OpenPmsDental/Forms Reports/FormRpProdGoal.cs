@@ -8,7 +8,10 @@ using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDental.ReportingComplex;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ReportsArea;
 using OpenPmsDental.UI;
+using ApiException=OpenPmsDentalBusiness.Api.ApiException;
+using ReportRunRequest=OpenPmsDentalBusiness.Api.ReportRunRequest;
 
 namespace OpenPmsDental {
 	///<summary></summary>
@@ -205,6 +208,7 @@ namespace OpenPmsDental {
 			}
 			List<Clinic> listClinics=new List<Clinic>();
 			List<long> listSelectedClinicNums=new List<long>();
+			bool isByApi=ReportRuns.IsByApi("MonthlyProductionGoal");
 			if(PrefC.HasClinicsEnabled) {
 				if(listClin.SelectedIndices.Count>0) {
 					int offset=Security.CurUser.ClinicIsRestricted?0:1;
@@ -216,29 +220,41 @@ namespace OpenPmsDental {
 				}
 				//Check here for multi clinic schedule overlap and give notification.
 				listSelectedClinicNums=listClinics.Select(x => x.ClinicNum).ToList();
-				var listConflicts=listProvs
-					.Select(x => new { x.Abbr,listScheds=Schedules.GetClinicOverlapsForProv(_dateFrom,_dateTo,x.ProvNum,listSelectedClinicNums) })
-					.Where(x => x.listScheds.Count>0).ToList();
-				if(listConflicts.Count>0) {
-					string errorMsg="This report is designed to show production goals by clinic and provider.  You have one or more providers during the "
-						+"specified period that are scheduled in more than one clinic at the same time.  Due to this, production goals cannot be reported "
-						+"accurately.\r\nTo run this report, please fix your scheduling so each provider is only scheduled at one clinic at a time, or select "
-						+"different providers or clinics.\r\nIn the mean time, you can run regular production and income reports instead.\r\n\r\n"
-						+"Conflicts:\r\n"
-						+string.Join("\r\n",listConflicts
-							.SelectMany(x => x.listScheds
-								.Select(y => x.Abbr+" "+y.SchedDate.ToShortDateString()+" "+y.StartTime.ToShortTimeString()+" - "+y.StopTime.ToShortTimeString())));
-					using MsgBoxCopyPaste msgBox=new MsgBoxCopyPaste(errorMsg);
-					msgBox.ShowDialog();
-					return;
+				if(!isByApi) {
+					var listConflicts=listProvs
+						.Select(x => new { x.Abbr,listScheds=Schedules.GetClinicOverlapsForProv(_dateFrom,_dateTo,x.ProvNum,listSelectedClinicNums) })
+						.Where(x => x.listScheds.Count>0).ToList();
+					if(listConflicts.Count>0) {
+						ShowConflicts(listConflicts.SelectMany(x => x.listScheds.Select(y => GetConflictText(x.Abbr,y.SchedDate,y.StartTime,y.StopTime))));
+						return;
+					}
 				}
 			}
 			ReportComplex report=new ReportComplex(true,false);
 			bool hasAllClinics=checkAllClin.Checked && !Security.CurUser.ClinicIsRestricted && listSelectedClinicNums.Contains(0)
 				&& Clinics.GetDeepCopy().Select(x => x.ClinicNum).All(x => listSelectedClinicNums.Contains(x));
-			using(DataSet ds=RpProdGoal.GetData(_dateFrom,_dateTo,listProvs,listClinics,checkAllProv.Checked,hasAllClinics,GetWriteoffType()))
-			using(DataTable dt=ds.Tables["Total"])
-			using(DataTable dtClinic=PrefC.HasClinicsEnabled?ds.Tables["Clinic"]:new DataTable())
+			ReportAnswer reportAnswer=null;//null: read from the database
+			if(isByApi) {
+				reportAnswer=ReportRunL.Run("MonthlyProductionGoal",new ReportRunRequest {
+					DateFrom=DateOnly.FromDateTime(_dateFrom),
+					DateTo=DateOnly.FromDateTime(_dateTo),
+					ProvNums=checkAllProv.Checked ? null : listProvs.Select(x => x.ProvNum).ToList(),
+					ClinicNums=!PrefC.HasClinicsEnabled || checkAllClin.Checked ? null : listSelectedClinicNums,
+					Options=ReportRunL.ToOptions(("WriteOffsBy",GetWriteoffType().ToString()),("ByClinic",PrefC.HasClinicsEnabled ? checkClinicBreakdown.Checked : (bool?)null))
+				});
+				if(reportAnswer==null) {
+					return;
+				}
+				report.AsOfText=reportAnswer.GetAsOfText();
+				ReportAnswerTable reportAnswerTableConflicts=reportAnswer.FindTable("Conflicts");
+				if(reportAnswerTableConflicts!=null && reportAnswerTableConflicts.Rows.Count>0) {
+					TellConflicts(reportAnswerTableConflicts,listProvs);
+					return;
+				}
+			}
+			using(DataSet ds=isByApi ? new DataSet() : RpProdGoal.GetData(_dateFrom,_dateTo,listProvs,listClinics,checkAllProv.Checked,hasAllClinics,GetWriteoffType()))
+			using(DataTable dt=isByApi ? new DataTable() : ds.Tables["Total"])
+			using(DataTable dtClinic=PrefC.HasClinicsEnabled && !isByApi?ds.Tables["Clinic"]:new DataTable())
 			using(Font font=new Font("Tahoma",8,FontStyle.Regular)) {
 				report.ReportName="MonthlyP&IGoals";
 				report.AddTitle("Title",Lan.g(this,"Monthly Production Goal"));
@@ -250,52 +266,62 @@ namespace OpenPmsDental {
 				}
 				//setup query
 				QueryObject query;
-				if(PrefC.HasClinicsEnabled && checkClinicBreakdown.Checked) {
-					query=report.AddQuery(dtClinic,"","Clinic",SplitByKind.Value,1,true);
-				}
-				else {
-					query=report.AddQuery(dt,"","",SplitByKind.None,1,true);
-				}
-				// add columns to report
-				int dateWidth=70;
-				int weekdayWidth=65;
-				int prodWidth=90;
-				int prodGoalWidth=90;
-				int schedWidth=85;
-				int adjWidth=85;
-				int writeoffWidth=95;
-				int writeoffestwidth=95;
-				int writeoffadjwidth=70;
-				int totProdWidth=90;
-				int summaryOffSetY=30;
-				int groups=1;
-				if(PrefC.HasClinicsEnabled && listClin.SelectedIndices.Count>1 && checkClinicBreakdown.Checked) {
-					groups=2;
-				}
-				for(int i=0;i<groups;i++) {//groups will be 1 or 2 if there are clinic breakdowns
-					if(i>0) {//If more than one clinic selected, we want to add a table to the end of the report that totals all the clinics together
-						query=report.AddQuery(dt,"Totals","",SplitByKind.None,2,true);
-					}
-					query.AddColumn("Date",dateWidth,FieldValueType.String,font);
-					query.AddColumn("Weekday",weekdayWidth,FieldValueType.String,font);
-					query.AddColumn("Production",prodWidth,FieldValueType.Number,font);
-					query.AddColumn("Prod Goal",prodGoalWidth,FieldValueType.Number,font);
-					query.AddColumn("Scheduled",schedWidth,FieldValueType.Number,font);
-					query.AddColumn("Adjusts",adjWidth,FieldValueType.Number,font);
-					if(GetWriteoffType()==PPOWriteoffDateCalc.ClaimPayDate) {
-						query.AddColumn("Write-off Est",writeoffestwidth,FieldValueType.Number,font);
-						query.AddColumn("Write-off Adj",writeoffadjwidth,FieldValueType.Number,font);
+				try {
+					ReportAnswerTable reportAnswerTable=null;
+					if(PrefC.HasClinicsEnabled && checkClinicBreakdown.Checked) {
+						reportAnswerTable=reportAnswer?.GetTable("DaysByClinic");
+						query=reportAnswer==null ? report.AddQuery(dtClinic,"","Clinic",SplitByKind.Value,1,true)
+							: report.AddQuery(reportAnswerTable,"",SplitByKind.Definition,1,true,ReportAnswerL.GetClinicNames(" "+Lans.g("FormRpProdInc","(hidden)")));
 					}
 					else {
-						query.AddColumn("Write-off",writeoffWidth,FieldValueType.Number,font);
+						reportAnswerTable=reportAnswer?.GetTable("Days");
+						query=reportAnswer==null ? report.AddQuery(dt,"","",SplitByKind.None,1,true) : report.AddQuery(reportAnswerTable,"",SplitByKind.None,1,true);
 					}
-					query.AddColumn("Tot Prod",totProdWidth,FieldValueType.Number,font);
+					// add columns to report
+					int dateWidth=70;
+					int weekdayWidth=65;
+					int prodWidth=90;
+					int prodGoalWidth=90;
+					int schedWidth=85;
+					int adjWidth=85;
+					int writeoffWidth=95;
+					int writeoffestwidth=95;
+					int writeoffadjwidth=70;
+					int totProdWidth=90;
+					int summaryOffSetY=30;
+					int groups=1;
+					if(PrefC.HasClinicsEnabled && listClin.SelectedIndices.Count>1 && checkClinicBreakdown.Checked) {
+						groups=2;
+					}
+					for(int i=0;i<groups;i++) {//groups will be 1 or 2 if there are clinic breakdowns
+						if(i>0) {//If more than one clinic selected, we want to add a table to the end of the report that totals all the clinics together
+							reportAnswerTable=reportAnswer?.GetTable("Days");
+							query=reportAnswer==null ? report.AddQuery(dt,"Totals","",SplitByKind.None,2,true) : report.AddQuery(reportAnswerTable,"Totals",SplitByKind.None,2,true);
+						}
+						ReportAnswerL.AddColumn(query,reportAnswerTable,"Date",dateWidth,x => x.GetDate("Date").ToShortDateString(),font);
+						ReportAnswerL.AddColumn(query,reportAnswerTable,"Weekday",weekdayWidth,x => x.GetDate("Date").DayOfWeek.ToString(),font);
+						ReportAnswerL.AddColumn(query,reportAnswerTable,"Production",prodWidth,"Production",FieldValueType.Number,font);
+						ReportAnswerL.AddColumn(query,reportAnswerTable,"Prod Goal",prodGoalWidth,"Goal",FieldValueType.Number,font);
+						ReportAnswerL.AddColumn(query,reportAnswerTable,"Scheduled",schedWidth,"Scheduled",FieldValueType.Number,font);
+						ReportAnswerL.AddColumn(query,reportAnswerTable,"Adjusts",adjWidth,"Adjustment",FieldValueType.Number,font);
+						if(GetWriteoffType()==PPOWriteoffDateCalc.ClaimPayDate) {
+							ReportAnswerL.AddColumn(query,reportAnswerTable,"Write-off Est",writeoffestwidth,"WriteOffEstimate",FieldValueType.Number,font);
+							ReportAnswerL.AddColumn(query,reportAnswerTable,"Write-off Adj",writeoffadjwidth,"WriteOffAdjustment",FieldValueType.Number,font);
+						}
+						else {
+							ReportAnswerL.AddColumn(query,reportAnswerTable,"Write-off",writeoffWidth,"WriteOff",FieldValueType.Number,font);
+						}
+						ReportAnswerL.AddColumn(query,reportAnswerTable,"Tot Prod",totProdWidth,"TotalProduction",FieldValueType.Number,font);
+					}
+					string colNameAlign="Write-off"+(GetWriteoffType()==PPOWriteoffDateCalc.ClaimPayDate?" Est":"");//Column used to align the summary fields.
+					string summaryText="Total Production (Production + Scheduled + Adjustments - Write-off"
+						+(GetWriteoffType()==PPOWriteoffDateCalc.ClaimPayDate?" Ests - Write-off Adjs":"s")+"): ";
+					ReportAnswerL.AddSum(query,reportAnswerTable,summaryText,colNameAlign,"Tot Prod","TotalProduction",groups,new Font("Tahoma",9,FontStyle.Bold),75,summaryOffSetY);
 				}
-				string colNameAlign="Write-off"+(GetWriteoffType()==PPOWriteoffDateCalc.ClaimPayDate?" Est":"");//Column used to align the summary fields.
-				string summaryText="Total Production (Production + Scheduled + Adjustments - Write-off"
-					+(GetWriteoffType()==PPOWriteoffDateCalc.ClaimPayDate?" Ests - Write-off Adjs":"s")+"): ";
-				query.AddGroupSummaryField(summaryText,colNameAlign,"Tot Prod",SummaryOperation.Sum,new List<int> { groups },Color.Black,
-					new Font("Tahoma",9,FontStyle.Bold),75,summaryOffSetY);
+				catch(ApiException ex) {//an answer without a column or a sum
+					ReportRunL.Tell("MonthlyProductionGoal",ex);
+					return;
+				}
 				report.AddPageNum();
 				// execute query
 				if(!report.SubmitQueries()) {
@@ -306,6 +332,36 @@ namespace OpenPmsDental {
 					FormR.ShowDialog();
 				}
 			}
+		}
+
+		///<summary>The clash of schedules, by provider in the order of the list, as from the database.</summary>
+		private static void TellConflicts(ReportAnswerTable reportAnswerTable,List<Provider> listProvs) {
+			List<string> listTexts=new List<string>();
+			try {
+				listTexts=reportAnswerTable.Rows
+					.OrderBy(x => { int index=listProvs.FindIndex(y => y.ProvNum==x.GetNum("ProvNum")); return index<0 ? int.MaxValue : index; })
+					.Select(x => GetConflictText(Providers.GetAbbr(x.GetNum("ProvNum")),x.GetDate("Date"),(TimeSpan)x.GetValue("StartTime"),(TimeSpan)x.GetValue("StopTime"))).ToList();
+			}
+			catch(ApiException ex) {//an answer without a column
+				ReportRunL.Tell("MonthlyProductionGoal",ex);
+				return;
+			}
+			ShowConflicts(listTexts);
+		}
+
+		private static string GetConflictText(string abbr,DateTime date,TimeSpan timeSpanStart,TimeSpan timeSpanStop) {
+			return abbr+" "+date.ToShortDateString()+" "+timeSpanStart.ToShortTimeString()+" - "+timeSpanStop.ToShortTimeString();
+		}
+
+		private static void ShowConflicts(IEnumerable<string> texts) {
+			string errorMsg="This report is designed to show production goals by clinic and provider.  You have one or more providers during the "
+				+"specified period that are scheduled in more than one clinic at the same time.  Due to this, production goals cannot be reported "
+				+"accurately.\r\nTo run this report, please fix your scheduling so each provider is only scheduled at one clinic at a time, or select "
+				+"different providers or clinics.\r\nIn the mean time, you can run regular production and income reports instead.\r\n\r\n"
+				+"Conflicts:\r\n"
+				+string.Join("\r\n",texts);
+			using MsgBoxCopyPaste msgBox=new MsgBoxCopyPaste(errorMsg);
+			msgBox.ShowDialog();
 		}
 
 		private void butOK_Click(object sender, System.EventArgs e) {

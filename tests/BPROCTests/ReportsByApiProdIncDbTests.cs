@@ -1,0 +1,390 @@
+// API-READS, piece RD-8 (docs/port-notes/READS-REPORTS.md): Production and Income with its entries in the menu, Provider Payroll, Net Production Detail and Monthly Production Goal print the same page and write
+// the same file through the OpenPMS API as from the database, for an administrator, for a user who may see their own provider only and for one who is limited to their clinics. Through the windows, on this run's
+// scratch database, with made-up rows. The API's answers are made by StandIn from the program's own queries for what the question asks, cut into the tables of the report's definition.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Data;
+using System.Globalization;
+using System.Linq;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Windows.Forms;
+using CodeBase;
+using DataConnectionBase;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using OpenPmsDental;
+using OpenPmsDental.ReportingComplex;
+using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ReportsArea;
+using OpenPmsTestsShared;
+using UnitTestsCore;
+using ApiArea=OpenPmsDentalBusiness.Api.ApiArea;
+using ApiRouting=OpenPmsDentalBusiness.Api.ApiRouting;
+using ReportRunRequest=OpenPmsDentalBusiness.Api.ReportRunRequest;
+
+namespace BPROCTests {
+	[TestClass]
+	public class ReportsByApiProdIncDbTests:ReportsByApiDbTestsBase {
+		#region The stand-in
+		///<summary>What the question asks for, of what the user may see.</summary>
+		protected override JsonObject StandIn(string report,ReportRunRequest reportRunRequest) {
+			DateTime dateFrom=reportRunRequest.DateFrom!.Value.ToDateTime(default);
+			DateTime dateTo=reportRunRequest.DateTo!.Value.ToDateTime(default);
+			List<Provider> listProvs=Providers.GetWhere(x => x.ProvStatus!=ProviderStatus.Deleted);
+			listProvs.Insert(0,Providers.GetUnearnedProv());
+			bool isAllProvs=reportRunRequest.ProvNums==null && Security.IsAuthorized(EnumPermType.ReportProdIncAllProviders,true);
+			if(!isAllProvs) {
+				List<long> listProvNums=reportRunRequest.ProvNums??new List<long> { Security.CurUser.ProvNum };
+				listProvs=listProvs.FindAll(x => listProvNums.Contains(x.ProvNum));
+			}
+			List<Clinic> listClinics=new List<Clinic>();
+			if(PrefC.HasClinicsEnabled) {
+				listClinics=Clinics.GetClinicsOfAll(Security.CurUser,"Unassigned");
+				if(reportRunRequest.ClinicNums!=null) {
+					listClinics=listClinics.FindAll(x => reportRunRequest.ClinicNums.Contains(x.ClinicNum));
+				}
+			}
+			bool isAllClinics=PrefC.HasClinicsEnabled && reportRunRequest.ClinicNums==null && !Security.CurUser.ClinicIsRestricted;
+			string writeOffsByDefault=((PPOWriteoffDateCalc)PrefC.GetInt(PrefName.ReportsPPOwriteoffDefaultToProcDate)).ToString();
+			PPOWriteoffDateCalc writeoffType=Enum.Parse<PPOWriteoffDateCalc>(GetOption(reportRunRequest,"WriteOffsBy",writeOffsByDefault));
+			bool isBoth=writeoffType==PPOWriteoffDateCalc.ClaimPayDate;
+			bool isUnearned=GetOption(reportRunRequest,"IncludeUnearned",true);
+			bool isByClinic=PrefC.HasClinicsEnabled && GetOption(reportRunRequest,"ByClinic",PrefC.GetBool(PrefName.ReportPandIhasClinicBreakdown));
+			string[] arrayWriteOffs=isBoth ? new[] { "WriteOffEstimate:Money:Sum","WriteOffAdjustment:Money:Sum" } : new[] { "WriteOff:Money:Sum" };
+			object?[] WriteOffs(DataRow row) => isBoth ? new object?[] { Money(row,"Writeoff Est"),Money(row,"Writeoff Adj") } : new object?[] { Money(row,"Writeoff") };
+			object? ProvNumOf(string abbr) => abbr=="" || abbr=="No Provider" || abbr=="Unearned" ? null : (object)Providers.GetFirst(x => x.Abbr==abbr).ProvNum;
+			object? ClinicNumOf(long clinicNum) => clinicNum==0 ? null : (object)clinicNum;
+			///One of the tables of days, months or providers, and the same by clinic.
+			List<ReportStandInTable> MakeTables(string key,string column,string[] arrayColumns,Func<List<Clinic>,DataSet> funcGet,Func<DataRow,object?> funcGetFirst,Func<DataRow,object?[]> funcGetAmounts) {
+				ReportStandInTable table=new ReportStandInTable(key,"",new[] { column }.Concat(arrayColumns).ToArray());
+				foreach(DataRow row in funcGet(listClinics).Tables["Total"]!.Rows) {
+					table.Add(new[] { funcGetFirst(row) }.Concat(funcGetAmounts(row)).ToArray());
+				}
+				List<ReportStandInTable> listTables=new List<ReportStandInTable> { table };
+				if(isByClinic) {
+					ReportStandInTable tableByClinic=new ReportStandInTable(key+"ByClinic","ClinicNum",new[] { "ClinicNum:Clinic",column }.Concat(arrayColumns).ToArray());
+					foreach(Clinic clinic in listClinics) {
+						foreach(DataRow row in funcGet(new List<Clinic> { clinic }).Tables["Clinic"]!.Rows) {
+							tableByClinic.Add(new[] { ClinicNumOf(clinic.ClinicNum),funcGetFirst(row) }.Concat(funcGetAmounts(row)).ToArray());
+						}
+					}
+					listTables.Add(tableByClinic);
+				}
+				return listTables;
+			}
+			bool IsAll(List<Clinic> list) => isAllClinics && list.Count==listClinics.Count;
+			switch(report) {
+				case "ProductionIncome":
+					string view=GetOption(reportRunRequest,"View","Daily");
+					if(view=="Daily") {
+						return MakeDaily();
+					}
+					string[] arrayColumns=new[] { "Production:Money:Sum" }.Concat(view=="Monthly" ? new[] { "Scheduled:Money:Sum" } : new string[0]).Append("Adjustment:Money:Sum").Concat(arrayWriteOffs)
+						.Append("TotalProduction:Money:Sum").Append("PatientIncome:Money:Sum").Concat(isUnearned ? new[] { "UnearnedIncome:Money:Sum" } : new string[0])
+						.Concat(new[] { "TotalPatientIncome:Money:Sum","InsuranceIncome:Money:Sum","TotalIncome:Money:Sum" }).ToArray();
+					object?[] Amounts(DataRow row) => new object?[] { Money(row,"Production") }.Concat(view=="Monthly" ? new object?[] { Money(row,"Sched") } : new object?[0]).Append(Money(row,"Adjustments"))
+						.Concat(WriteOffs(row)).Append(Money(row,"Tot Prod")).Append(Money(row,"Pt Income")).Concat(isUnearned ? new object?[] { Money(row,"Unearned Pt Income") } : new object?[0])
+						.Concat(new object?[] { Money(row,"Total Pt Income"),Money(row,"Ins Income"),Money(row,"Total Income") }).ToArray();
+					bool isPayDate=writeoffType==PPOWriteoffDateCalc.InsPayDate;
+					if(view=="Provider") {
+						return ReportStandIn.MakeRun(report,MakeTables("Providers","ProvNum:Provider",arrayColumns,
+							x => RpProdInc.GetProviderDataForClinics(dateFrom,dateTo,listProvs,x,isAllProvs,IsAll(x),isUnearned,writeoffType),row => ProvNumOf(row[0].ToString()!),Amounts));
+					}
+					if(view=="Annual") {
+						return ReportStandIn.MakeRun(report,MakeTables("Months","Month:Date",arrayColumns,
+							x => RpProdInc.GetAnnualData(dateFrom,dateTo,listProvs,x,isPayDate,isAllProvs,IsAll(x),isBoth,isUnearned),
+							row => DateTime.ParseExact(row["Month"].ToString()!,"MMM yyyy",CultureInfo.CurrentCulture),Amounts));
+					}
+					return ReportStandIn.MakeRun(report,MakeTables("Days","Date:Date",arrayColumns,
+						x => RpProdInc.GetMonthlyData(dateFrom,dateTo,listProvs,x,isPayDate,isAllProvs,IsAll(x),isBoth,isUnearned),row => PIn.Date(row["Month"].ToString()),Amounts));
+				case "MonthlyProductionGoal":
+					ReportStandInTable tableConflicts=new ReportStandInTable("Conflicts","","Date:Date","ProvNum:Provider","ClinicNum:Clinic","StartTime:Time","StopTime:Time");
+					if(PrefC.HasClinicsEnabled) {
+						foreach(Schedule schedule in listProvs.SelectMany(x => Schedules.GetClinicOverlapsForProv(dateFrom,dateTo,x.ProvNum,listClinics.Select(y => y.ClinicNum).ToList()))) {
+							tableConflicts.Add(schedule.SchedDate,schedule.ProvNum,ClinicNumOf(schedule.ClinicNum),schedule.StartTime.ToString("c"),schedule.StopTime.ToString("c"));
+						}
+					}
+					if(tableConflicts.Count>0) {
+						return ReportStandIn.MakeRun(report,new[] { tableConflicts });
+					}
+					return ReportStandIn.MakeRun(report,MakeTables("Days","Date:Date",
+						new[] { "Production:Money:Sum","Goal:Money:Sum","Scheduled:Money:Sum","Adjustment:Money:Sum" }.Concat(arrayWriteOffs).Append("TotalProduction:Money:Sum").ToArray(),
+						x => RpProdGoal.GetData(dateFrom,dateTo,listProvs,x,isAllProvs,IsAll(x),writeoffType),row => PIn.Date(row["Date"].ToString()),
+						row => new object?[] { Money(row,"Production"),Money(row,"Prod Goal"),Money(row,"Scheduled"),Money(row,"Adjusts") }.Concat(WriteOffs(row)).Append(Money(row,"Tot Prod")).ToArray()));
+				case "ProviderPayroll":
+					bool isDetailed=GetOption(reportRunRequest,"IsDetailed",false);
+					string[] arrayAmounts="Production WriteOffEstimate Adjustment WriteOffAdjustment NetProduction AllocatedPatientIncome UnallocatedPatientIncome InsuranceIncome InsuranceNotFinalized NetIncome".Split(' ');
+					ReportStandInTable tablePayroll=new ReportStandInTable(isDetailed ? "Patients" : "Days","",
+						(isDetailed ? new[] { "Date:Date","PatNum:Patient","Patient:Text" } : new[] { "Date:Date" }).Concat(arrayAmounts.Select(x => x+":Money:Sum")).ToArray());
+					foreach(DataRow row in RpProdInc.GetProviderPayrollDataForClinics(dateFrom,dateTo,listProvs,listClinics,isAllProvs,isAllClinics,isDetailed).Tables["Total"]!.Rows) {
+						IEnumerable<object?> amounts=Enumerable.Range(2,10).Select(x => (object?)PIn.Decimal(row[x].ToString()));
+						tablePayroll.Add((isDetailed ? new object?[] { PIn.Date(row[0].ToString()),null,row[1].ToString() } : new object?[] { PIn.Date(row[0].ToString()) }).Concat(amounts).ToArray());
+					}
+					return ReportStandIn.MakeRun(report,new[] { tablePayroll });
+				case "NetProductionDetail":
+					ReportStandInTable tableEntries=new ReportStandInTable("Entries","",new[] { "Type:Text","Date:Date","ClinicNum:Clinic","PatNum:Patient","Patient:Text","ProcNum:Procedure","ProcCode:Text",
+						"ProvNum:Provider","Fee:Money:Sum","WriteOffEstimate:Money:Sum","WriteOffAdjustment:Money:Sum","Adjustment:Money:Sum","NetProduction:Money:Sum" }
+						.Where(x => PrefC.HasClinicsEnabled || !x.StartsWith("ClinicNum")).ToArray());
+					foreach(DataRow row in RpProdInc.GetNetProductionDetailDataSet(dateFrom,dateTo,listProvs,listClinics,isAllProvs,PrefC.GetBool(PrefName.NetProdDetailUseSnapshotToday)).Rows) {
+						string type=row["TranType"].ToString() switch { "Claim Received" => "ClaimReceived","Procedure Completed" => "ProcedureCompleted",_ => "ProductionAdjustment" };
+						string clinicName=row["ClinicName"].ToString()!;
+						Clinic? clinic=listClinics.Find(x => x.ClinicNum!=0 && clinicName==x.Abbr+(x.IsHidden ? "(hidden)" : ""));
+						Provider? provider=Providers.GetFirstOrDefault(x => row["ProvName"].ToString()==x.LName+", "+x.FName);
+						List<object?> listValues=new List<object?> { type,PIn.Date(row["CalendarDate"].ToString()) };
+						if(PrefC.HasClinicsEnabled) {
+							listValues.Add(clinic?.ClinicNum);
+						}
+						string procCode=row["ProcCode"].ToString()!;
+						listValues.AddRange(new object?[] { PIn.Long(row["PatNum"].ToString()),row["PatName"].ToString(),procCode=="" ? null : (object)1L,procCode=="" ? null : procCode,provider?.ProvNum });
+						listValues.AddRange(new[] { "UCR","OrigEstWO","EstVsActualWO","Adjustment","NPR" }.Select(x => (object?)Money(row,x)));
+						tableEntries.Add(listValues.ToArray());
+					}
+					return ReportStandIn.MakeRun(report,new[] { tableEntries });
+				default:
+					throw new AssertFailedException(report);
+			}
+			JsonObject MakeDaily() {
+				bool isClinicInfo=PrefC.HasClinicsEnabled && GetOption(reportRunRequest,"ClinicInfo",PrefC.GetBool(PrefName.ReportPandIhasClinicInfo));
+				ReportStandInTable table=new ReportStandInTable("Transactions",isClinicInfo ? "ClinicNum" : "",
+					new[] { "Date:Date","PatNum:Patient","Patient:Text","Type:Text","Description:Text","ProvNum:Provider" }.Concat(isClinicInfo ? new[] { "ClinicNum:Clinic" } : new string[0])
+					.Concat(new[] { "Production:Money:Sum","Adjustment:Money:Sum" }).Concat(arrayWriteOffs).Concat(new[] { "PatientIncome:Money:Sum","InsuranceIncome:Money:Sum" }).ToArray());
+				decimal totalProduction=0;
+				decimal totalIncome=0;
+				foreach(DataRow row in RpProdInc.GetDailyData(dateFrom,dateTo,listProvs,listClinics,isAllProvs,isAllClinics,false,isClinicInfo,isUnearned,writeoffType).Tables["DailyProd"]!.Rows) {
+					string description=row["Description"].ToString()!;
+					List<object?> listValues=new List<object?> { PIn.Date(row["Date"].ToString()),null,row["Name"].ToString(),Money(row,"Pt Income")!=0 ? "PatientPayment" : "Procedure",
+						description=="" ? null : description,ProvNumOf(row["Provider"].ToString()!) };
+					if(isClinicInfo) {
+						string clinicName=row["Clinic"].ToString()!;
+						listValues.Add(listClinics.Find(x => x.ClinicNum!=0 && clinicName==x.Description+(x.IsHidden ? " (hidden)" : ""))?.ClinicNum);
+					}
+					listValues.AddRange(new object?[] { Money(row,"Production"),Money(row,"Adjust") });
+					listValues.AddRange(WriteOffs(row));
+					listValues.AddRange(new object?[] { Money(row,"Pt Income"),Money(row,"Ins Income") });
+					table.Add(listValues.ToArray());
+					totalProduction+=Money(row,"Production")+Money(row,"Adjust")+WriteOffs(row).Sum(x => (decimal)x!);
+					totalIncome+=Money(row,"Pt Income")+Money(row,"Ins Income");
+				}
+				JsonObject jsonObject=ReportStandIn.MakeRun(report,new[] { table });
+				ReportStandIn.AddTotal(jsonObject,"TotalProduction",totalProduction);
+				ReportStandIn.AddTotal(jsonObject,"TotalIncome",totalIncome);
+				return jsonObject;
+			}
+		}
+		#endregion The stand-in
+
+		private static Action<Form> ChooseProdInc(string radioView,string radioWriteOffs,bool isClinicInfo,bool isBreakdown,bool isUnearned,DateTime dateFrom,DateTime dateTo) {
+			return form => {
+				WindowRig.Get<RadioButton>(form,radioView).Checked=true;
+				WindowRig.Get<RadioButton>(form,radioWriteOffs).Checked=true;
+				Check(form,"checkUnearned",isUnearned);
+				if(PrefC.HasClinicsEnabled) {
+					Check(form,"checkClinicInfo",isClinicInfo);
+					Check(form,"checkClinicBreakdown",isBreakdown);
+				}
+				WindowRig.Get<Control>(form,"textDateFrom").Text=dateFrom.ToShortDateString();
+				WindowRig.Get<Control>(form,"textDateTo").Text=dateTo.ToShortDateString();
+			};
+		}
+
+		#region Production and Income
+		[TestMethod]
+		public void Daily_ThePageAndTheFile_AreTheSame() {
+			foreach((string radio,bool isClinicInfo,bool isBreakdown,bool isUnearned) in new[] { ("radioWriteoffBoth",true,true,true),("radioWriteoffPay",true,false,false),("radioWriteoffProc",false,false,true) }) {
+				List<(ReportRunRequest reportRunRequest,string file)> listAnswers=CompareAsEachUser("ProductionIncome",() => new FormRpProdInc(),
+					ChooseProdInc("radioDaily",radio,isClinicInfo,isBreakdown,isUnearned,DATE,DATE.AddDays(20)));
+				AssertEachSeesTheirs(listAnswers);
+				string writeOffsBy=radio=="radioWriteoffBoth" ? "ClaimPayDate" : radio=="radioWriteoffPay" ? "InsPayDate" : "ProcDate";
+				Assert.AreEqual("{\"View\":\"Daily\",\"WriteOffsBy\":\""+writeOffsBy+"\",\"IncludeUnearned\":"+(isUnearned ? "true" : "false")+",\"ClinicInfo\":"+(isClinicInfo ? "true" : "false")+"}",
+					GetOptions(listAnswers[0].reportRunRequest));
+				if(isClinicInfo) {
+					StringAssert.Contains(listAnswers[2].file,_clinicMain.Description);
+					Assert.IsFalse(listAnswers[2].file.Contains(_clinicOther.Description));
+				}
+			}
+		}
+
+		[TestMethod]
+		public void MonthlyAnnualAndByProvider_ThePageAndTheFile_AreTheSame() {
+			foreach((string radioView,string view,DateTime dateTo) in new[] { ("radioMonthly","Monthly",DATE.AddDays(28)),("radioAnnual","Annual",new DateTime(2004,12,31)),("radioProvider","Provider",DATE.AddDays(28)) }) {
+				foreach((string radio,bool isBreakdown,bool isUnearned) in new[] { ("radioWriteoffBoth",true,true),("radioWriteoffPay",false,false),("radioWriteoffProc",true,false) }) {
+					List<(ReportRunRequest reportRunRequest,string file)> listAnswers=CompareAsEachUser("ProductionIncome",() => new FormRpProdInc(),
+						ChooseProdInc(radioView,radio,isBreakdown,isBreakdown,isUnearned,DATE,dateTo));
+					AssertEachSeesTheirs(listAnswers);
+					string options=GetOptions(listAnswers[0].reportRunRequest);
+					StringAssert.StartsWith(options,"{\"View\":\""+view+"\",");
+					StringAssert.EndsWith(options,"\"ByClinic\":"+(isBreakdown ? "true" : "false")+"}");
+				}
+			}
+		}
+
+		[TestMethod]
+		public void ProductionAndIncome_WithoutClinics_AsksNothingAboutThem() {
+			Prefs.UpdateBool(PrefName.EasyNoClinics,true);
+			foreach(string radioView in new[] { "radioDaily","radioMonthly","radioAnnual","radioProvider" }) {
+				List<(ReportRunRequest reportRunRequest,string file)> listAnswers=CompareAsEachUser("ProductionIncome",() => new FormRpProdInc(),
+					ChooseProdInc(radioView,"radioWriteoffBoth",false,false,true,DATE,DATE.AddDays(28)));
+				Assert.IsNull(listAnswers[0].reportRunRequest.ClinicNums);
+				Assert.IsFalse(GetOptions(listAnswers[0].reportRunRequest).Contains("Clinic"));
+			}
+		}
+
+		///<summary>Today, Yesterday, This Month, Last Month and This Year run at once and ask for the view and its days alone: who may open only these may choose nothing else.</summary>
+		[TestMethod]
+		public void TheEntriesOfTheMenu_AskForTheirDaysAlone() {
+			foreach((string view,DateTime dateTo) in new[] { ("Daily",DATE),("Monthly",new DateTime(2004,3,31)),("Annual",new DateTime(2004,12,31)) }) {
+				foreach(Userod userod in new[] { _userodWas!,_userodOwn,_userodLimited }) {
+					Security.CurUser=userod;
+					(ReportRunRequest reportRunRequest,string file)=Compare("ProductionIncome",() => {
+						using FormRpProdInc formRpProdInc=new FormRpProdInc { DailyMonthlyAnnual=view,DateStart=view=="Annual" ? new DateTime(2004,1,1) : view=="Monthly" ? new DateTime(2004,3,1) : DATE,DateEnd=dateTo };
+						WindowRig.Call(formRpProdInc,"FormProduction_Load");
+					});
+					Assert.AreEqual("{\"View\":\""+view+"\"}",GetOptions(reportRunRequest));
+					Assert.IsNull(reportRunRequest.ProvNums);
+					Assert.IsNull(reportRunRequest.ClinicNums);
+				}
+			}
+		}
+
+		[TestMethod]
+		public void OneClinicAndOneProvider_AreAsked() {
+			(ReportRunRequest reportRunRequest,string file)=Compare("ProductionIncome",() => {
+				using Form form=new FormRpProdInc();
+				WindowRig.Call(form,"FormProduction_Load");
+				ChooseProdInc("radioDaily","radioWriteoffBoth",true,true,true,DATE,DATE.AddDays(20))(form);
+				Check(form,"checkAllProv",false);
+				OpenPmsDental.UI.ListBox listProv=WindowRig.Get<OpenPmsDental.UI.ListBox>(form,"listProv");
+				listProv.ClearSelected();
+				listProv.SetSelected(WindowRig.Get<List<Provider>>(form,"_listFilteredProviders").FindIndex(x => x.ProvNum==_provNumOther));
+				Check(form,"checkAllClin",false);
+				OpenPmsDental.UI.ListBox listClin=WindowRig.Get<OpenPmsDental.UI.ListBox>(form,"listClin");
+				listClin.ClearSelected();
+				listClin.SetSelected(0);//Unassigned
+				WindowRig.Call(form,"butOK_Click");
+			});
+			CollectionAssert.AreEqual(new[] { _provNumOther },reportRunRequest.ProvNums);
+			CollectionAssert.AreEqual(new[] { 0L },reportRunRequest.ClinicNums);
+		}
+
+		///<summary>An answer without a column that the page needs is told, and no page opens.</summary>
+		[TestMethod]
+		public void AnAnswerWithoutAColumn_IsTold() {
+			ApiRouting.FuncIsReadRoutedOverride=x => x==ApiArea.Reports;
+			foreach((Func<Form> funcNew,string load,Action<Form> actionChoose) in new (Func<Form>,string,Action<Form>)[] {
+				(() => new FormRpProdInc(),"FormProduction_Load",x => Check(x,"checkAllProv")),
+				(() => new FormRpProviderPayroll(),"FormProduction_Load",x => Check(x,"checkAllProv")),
+				(() => new FormRpNetProdDetail(),"FormProduction_Load",x => Check(x,"checkAllProv")),
+				(() => new FormRpProdGoal(),"FormRpProdGoal_Load",x => Check(x,"checkAllProv")),
+			}) {
+				ReportRuns.FuncAnswerOverride=(report,reportRunRequest) => ReportStandIn.ToRun(ReportStandIn.MakeRun(report,new[] { "Transactions","Days","DaysByClinic","Entries" }
+					.Select(x => new ReportStandInTable(x,x=="DaysByClinic" || x=="Transactions" ? "ClinicNum" : "","ClinicNum:Clinic").Add(new object?[] { null }))));
+				(string file,string pages,string title)=RunWindow(() => {
+					using Form form=funcNew();
+					WindowRig.Call(form,load);
+					Check(form,"checkAllClin");
+					actionChoose(form);
+					WindowRig.Call(form,"butOK_Click");
+				});
+				Assert.AreEqual("",pages);
+				Assert.AreNotEqual("",title,"It is said.");
+			}
+		}
+		#endregion Production and Income
+
+		#region Payroll and net production
+		private static Action<Form> ChooseDays(string radio) {
+			return form => {
+				WindowRig.Get<RadioButton>(form,radio).Checked=true;
+				WindowRig.Get<DateTimePicker>(form,"dtPickerFrom").Value=DATE;
+				WindowRig.Get<DateTimePicker>(form,"dtPickerTo").Value=DATE.AddDays(28);
+			};
+		}
+
+		[TestMethod]
+		public void ProviderPayroll_ThePageAndTheFile_AreTheSame() {
+			foreach(bool isDetailed in new[] { false,true }) {
+				List<(ReportRunRequest reportRunRequest,string file)> listAnswers=CompareAsEachUser("ProviderPayroll",() => new FormRpProviderPayroll(isDetailed),
+					ChooseDays(isDetailed ? "radioDetailedReport" : "radioSimpleReport"));
+				AssertEachSeesTheirs(listAnswers);
+				Assert.AreEqual("{\"IsDetailed\":"+(isDetailed ? "true" : "false")+"}",GetOptions(listAnswers[0].reportRunRequest));
+				StringAssert.Contains(listAnswers[0].file,"\tUCR Production\t");
+			}
+		}
+
+		[TestMethod]
+		public void NetProductionDetail_ThePageAndTheFile_AreTheSame() {
+			List<(ReportRunRequest reportRunRequest,string file)> listAnswers=CompareAsEachUser("NetProductionDetail",() => new FormRpNetProdDetail(),ChooseDays("radioTransactionalHistorical"));
+			AssertEachSeesTheirs(listAnswers);
+			foreach(string text in new[] { "Claim Received\t","Procedure Completed\t","Prod Adjustment\t","\tUnassigned\t","\t"+_clinicHidden.Abbr+"(hidden)\t","\tUCR\t" }) {
+				StringAssert.Contains(listAnswers[0].file,text);
+			}
+			Prefs.UpdateBool(PrefName.EasyNoClinics,true);
+			foreach(string table in new[] { "procedurelog","claimproc","adjustment" }) {
+				DataCore.NonQ("UPDATE "+table+" SET ClinicNum=0");
+			}
+			CompareAsEachUser("NetProductionDetail",() => new FormRpNetProdDetail(),ChooseDays("radioTransactionalHistorical"));
+		}
+		#endregion Payroll and net production
+
+		#region Monthly Production Goal
+		private (ReportRunRequest reportRunRequest,string file) CompareGoal(string radioWriteOffs,bool isBreakdown) {
+			return Compare("MonthlyProductionGoal",() => OpenGoal(radioWriteOffs,isBreakdown));
+		}
+
+		private void OpenGoal(string radioWriteOffs,bool isBreakdown) {
+			using Form form=new FormRpProdGoal();
+			WindowRig.Call(form,"FormRpProdGoal_Load");
+			if(Security.CurUser!=_userodOwn) {
+				Check(form,"checkAllProv");
+			}
+			if(PrefC.HasClinicsEnabled) {
+				Check(form,"checkAllClin");
+				Check(form,"checkClinicBreakdown",isBreakdown);
+			}
+			WindowRig.Get<RadioButton>(form,radioWriteOffs).Checked=true;
+			WindowRig.Get<Control>(form,"textDateFrom").Text=DATE.ToShortDateString();
+			WindowRig.Get<Control>(form,"textDateTo").Text=DATE.AddDays(28).ToShortDateString();
+			WindowRig.Call(form,"butOK_Click");
+		}
+
+		[TestMethod]
+		public void MonthlyProductionGoal_ThePageAndTheFile_AreTheSame() {
+			foreach((string radio,bool isBreakdown) in new[] { ("radioWriteoffClaim",true),("radioWriteoffPay",false) }) {
+				List<(ReportRunRequest reportRunRequest,string file)> listAnswers=new List<(ReportRunRequest,string)>();
+				foreach(Userod userod in new[] { _userodWas!,_userodOwn,_userodLimited }) {
+					Security.CurUser=userod;
+					listAnswers.Add(CompareGoal(radio,isBreakdown));
+				}
+				AssertEachSeesTheirs(listAnswers);
+				StringAssert.Contains(listAnswers[0].file,"\t675.00\t","Four and a half hours at 150.");
+			}
+		}
+
+		///<summary>A provider in two clinics at the same time: the same words, and no page.</summary>
+		[TestMethod]
+		public void MonthlyProductionGoal_AClashOfSchedules_IsSaidTheSame() {
+			Operatory operatory=OperatoryT.CreateOperatory(Unique("op"),Unique("op"),_provNumOther,0,_clinicOther.ClinicNum);
+			Operatories.RefreshCache();
+			ScheduleT.CreateSchedule(DATE.AddDays(1),TimeSpan.FromHours(11),TimeSpan.FromHours(15),ScheduleType.Provider,provNum:_provNumOther,listOpNums:new List<long> { operatory.OperatoryNum });
+			string Say() {
+				string text="";
+				WindowRig.Run(() => OpenGoal("radioWriteoffClaim",true),formOpen => {
+					Assert.IsFalse(formOpen is FormReportComplex);
+					if(formOpen is CodeBase.MsgBoxCopyPaste) {
+						text=string.Join("\r\n",formOpen.Controls.Cast<Control>().Select(x => x.Text).Where(x => x.Contains("Conflicts:")));
+					}
+					return false;
+				});
+				return text;
+			}
+			string textDb=Say();
+			StringAssert.Contains(textDb,Providers.GetAbbr(_provNumOther)+" "+DATE.AddDays(1).ToShortDateString()+" ");
+			ApiRouting.FuncIsReadRoutedOverride=x => x==ApiArea.Reports;
+			ReportRuns.FuncAnswerOverride=(report,reportRunRequest) => ReportStandIn.ToRun(StandIn(report,reportRunRequest));
+			Assert.AreEqual(textDb,Say());
+		}
+		#endregion Monthly Production Goal
+	}
+}

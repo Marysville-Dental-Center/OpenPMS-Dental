@@ -39,6 +39,7 @@ namespace BPROCTests {
 		[TestInitialize]
 		public void TestInitialize() {
 			ProcDb.Begin();
+			ReportsByApiDbTestsBase.ClearRows();
 			_isClinicsOnWas=PrefC.HasClinicsEnabled;
 			_isPatNumShownWas=PrefC.GetBool(PrefName.ReportsShowPatNum);
 			ReportRuns.FuncAnswerOverride=(report,reportRunRequest) => throw new AssertFailedException("The API was asked.");

@@ -313,6 +313,9 @@ namespace OpenPmsApi.Tests {
 			foreach(string report in ReportRuns.ReportsInThisBuild) {
 				Assert.IsTrue(ReportRuns.IsByApi("OD"+report) && ReportRuns.IsByApi(report));
 			}
+			foreach(string entry in new[] { "ODToday","ODYesterday","ODThisMonth","ODLastMonth","ODThisYear","ODMoreOptions","ODProviderPayrollSummary","ODProviderPayrollDetailed","ODNetProdDetailDaily" }) {
+				Assert.IsTrue(ReportRuns.IsByApi(entry),"An entry of the menu that opens a report of another name: "+entry);
+			}
 		}
 	}
 }

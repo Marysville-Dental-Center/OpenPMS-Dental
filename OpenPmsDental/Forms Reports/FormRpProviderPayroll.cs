@@ -3,13 +3,17 @@ using System.Drawing;
 using System.Collections;
 using System.ComponentModel;
 using System.Globalization;
+using System.Linq;
 using System.Windows.Forms;
 using System.Data;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ReportsArea;
 using OpenPmsDental.ReportingComplex;
 using System.Collections.Generic;
 using CodeBase;
 using OpenPmsDental.UI;
+using ApiException=OpenPmsDentalBusiness.Api.ApiException;
+using ReportRunRequest=OpenPmsDentalBusiness.Api.ReportRunRequest;
 
 namespace OpenPmsDental{
 ///<summary></summary>
@@ -259,8 +263,26 @@ namespace OpenPmsDental{
 					}
 				}
 			}
-			DataSet ds=RpProdInc.GetProviderPayrollDataForClinics(dateFrom,dateTo,listProvs,listClinics
-				,checkAllProv.Checked,checkAllClin.Checked,radioDetailedReport.Checked);
+			ReportAnswer reportAnswer=null;//null: read from the database
+			DataTable dt=new DataTable();
+			if(ReportRuns.IsByApi("ProviderPayroll")) {
+				reportAnswer=ReportRunL.Run("ProviderPayroll",new ReportRunRequest {
+					DateFrom=DateOnly.FromDateTime(dateFrom),
+					DateTo=DateOnly.FromDateTime(dateTo),
+					ProvNums=checkAllProv.Checked ? null : listProvs.Select(x => x.ProvNum).ToList(),
+					ClinicNums=!PrefC.HasClinicsEnabled || checkAllClin.Checked ? null : listClinics.Select(x => x.ClinicNum).ToList(),
+					Options=ReportRunL.ToOptions(("IsDetailed",radioDetailedReport.Checked))
+				});
+				if(reportAnswer==null) {
+					return;
+				}
+				report.AsOfText=reportAnswer.GetAsOfText();
+			}
+			else {
+				DataSet ds=RpProdInc.GetProviderPayrollDataForClinics(dateFrom,dateTo,listProvs,listClinics
+					,checkAllProv.Checked,checkAllClin.Checked,radioDetailedReport.Checked);
+				dt=ds.Tables["Total"].Copy();
+			}
 			report.ReportName="Provider Payroll P&I";
 			report.AddTitle("Title",Lan.g(this,"Provider Payroll Production and Income"));
 			report.AddSubTitle("PracName",PrefC.GetString(PrefName.PracticeTitle));
@@ -305,28 +327,34 @@ namespace OpenPmsDental{
 			}
 			//setup query
 			QueryObject query;
-			DataTable dt=ds.Tables["Total"].Copy();
-			query=report.AddQuery(dt,"","",SplitByKind.None,1,true);
-			// add columns to report
-			Font font=new Font("Tahoma",8,FontStyle.Regular);
-			query.AddColumn("Date",70,FieldValueType.String,font);
-			if(radioDetailedReport.Checked) {
-				query.AddColumn("Patient",160,FieldValueType.String,font);
+			try {
+				ReportAnswerTable reportAnswerTable=reportAnswer?.GetTable(radioDetailedReport.Checked ? "Patients" : "Days");
+				query=reportAnswer==null ? report.AddQuery(dt,"","",SplitByKind.None,1,true) : report.AddQuery(reportAnswerTable,"",SplitByKind.None,1,true);
+				// add columns to report
+				Font font=new Font("Tahoma",8,FontStyle.Regular);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"Date",70,x => x.GetDate("Date").ToShortDateString(),font);
+				if(radioDetailedReport.Checked) {
+					ReportAnswerL.AddColumn(query,reportAnswerTable,"Patient",160,x => x.IsNull("Patient") ? Lans.g("FormRpProviderPayroll","Patient not found") : x.GetText("Patient"),font);
+				}
+				else {
+					ReportAnswerL.AddColumn(query,reportAnswerTable,"Day",70,x => x.GetDate("Date").DayOfWeek.ToString(),font);
+				}
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"Standard Fee Production",90,"Production",FieldValueType.Number,font);
+				query.ExportTable.Columns[query.ExportTable.Columns.Count-1].ColumnName="UCR Production";//25.4 renamed the shown header only. The export keeps its column name.
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"Est Write-off",80,"WriteOffEstimate",FieldValueType.Number,font);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"Prod Adj",80,"Adjustment",FieldValueType.Number,font);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"Change in Write-off",110,"WriteOffAdjustment",FieldValueType.Number,font);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"Net Prod(NPR)",80,"NetProduction",FieldValueType.Number,font);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"Pat Inc Alloc",80,"AllocatedPatientIncome",FieldValueType.Number,font);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"Pat Inc Unalloc",80,"UnallocatedPatientIncome",FieldValueType.Number,font);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"Ins Income",80,"InsuranceIncome",FieldValueType.Number,font);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"Ins Not Final",80,"InsuranceNotFinalized",FieldValueType.Number,font);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"Net Income",80,"NetIncome",FieldValueType.Number,font);
 			}
-			else {
-				query.AddColumn("Day",70,FieldValueType.String,font);
+			catch(ApiException ex) {//an answer without a column or a sum
+				ReportRunL.Tell("ProviderPayroll",ex);
+				return;
 			}
-			query.AddColumn("Standard Fee Production",90,FieldValueType.Number,font);
-			query.ExportTable.Columns[query.ExportTable.Columns.Count-1].ColumnName="UCR Production";//25.4 renamed the shown header only. The export keeps its column name.
-			query.AddColumn("Est Write-off",80,FieldValueType.Number,font);
-			query.AddColumn("Prod Adj",80,FieldValueType.Number,font);
-			query.AddColumn("Change in Write-off",110,FieldValueType.Number,font);
-			query.AddColumn("Net Prod(NPR)",80,FieldValueType.Number,font);
-			query.AddColumn("Pat Inc Alloc",80,FieldValueType.Number,font);
-			query.AddColumn("Pat Inc Unalloc",80,FieldValueType.Number,font);
-			query.AddColumn("Ins Income",80,FieldValueType.Number,font);
-			query.AddColumn("Ins Not Final",80,FieldValueType.Number,font);
-			query.AddColumn("Net Income",80,FieldValueType.Number,font);
 			report.AddPageNum();
 			// execute query
 			if(!report.SubmitQueries()) {//Does not actually submit queries because we use datatables in the central management tool.

@@ -6,11 +6,14 @@ using System.Globalization;
 using System.Windows.Forms;
 using System.Data;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ReportsArea;
 using OpenPmsDental.ReportingComplex;
 using System.Collections.Generic;
 using CodeBase;
 using System.Linq;
 using OpenPmsDental.UI;
+using ApiException=OpenPmsDentalBusiness.Api.ApiException;
+using ReportRunRequest=OpenPmsDentalBusiness.Api.ReportRunRequest;
 
 namespace OpenPmsDental{
 ///<summary></summary>
@@ -270,24 +273,47 @@ namespace OpenPmsDental{
 			}
 			//setup query
 			QueryObject query;
-			DataTable dt=RpProdInc.GetNetProductionDetailDataSet(dateFrom,dateTo,listProvs,listClinics
-				,checkAllProv.Checked,PrefC.GetBool(PrefName.NetProdDetailUseSnapshotToday));
-			query=report.AddQuery(dt,"","",SplitByKind.None,1,true);
-			// add columns to report
-			Font font=new Font("Tahoma",8,FontStyle.Regular);
-			query.AddColumn("Type",80,FieldValueType.String,font);
-			query.AddColumn("Date",70,FieldValueType.Date,font);
-			query.AddColumn("Clinic",70,FieldValueType.String,font);
-			query.AddColumn("PatNum",70,FieldValueType.String,font);
-			query.AddColumn("Patient",70,FieldValueType.String,font);
-			query.AddColumn("ProcCode",90,FieldValueType.String,font);
-			query.AddColumn("Provider",80,FieldValueType.String,font);
-			query.AddColumn("Standard Fee",80,FieldValueType.Number,font);
-			query.ExportTable.Columns[query.ExportTable.Columns.Count-1].ColumnName="UCR";//25.4 renamed the shown header only. The export keeps its column name.
-			query.AddColumn("OrigEstWO",100,FieldValueType.Number,font);
-			query.AddColumn("EstVsActualWO",80,FieldValueType.Number,font);
-			query.AddColumn("Adjustment",80,FieldValueType.Number,font);
-			query.AddColumn("NPR",80,FieldValueType.Number,font);
+			ReportAnswer reportAnswer=null;//null: read from the database
+			DataTable dt=new DataTable();
+			if(ReportRuns.IsByApi("NetProductionDetail")) {
+				reportAnswer=ReportRunL.Run("NetProductionDetail",new ReportRunRequest {
+					DateFrom=DateOnly.FromDateTime(dateFrom),
+					DateTo=DateOnly.FromDateTime(dateTo),
+					ProvNums=checkAllProv.Checked ? null : listProvs.Select(x => x.ProvNum).ToList(),
+					ClinicNums=!PrefC.HasClinicsEnabled || checkAllClin.Checked ? null : listClinics.Select(x => x.ClinicNum).ToList()
+				});
+				if(reportAnswer==null) {
+					return;
+				}
+				report.AsOfText=reportAnswer.GetAsOfText();
+			}
+			else {
+				dt=RpProdInc.GetNetProductionDetailDataSet(dateFrom,dateTo,listProvs,listClinics
+					,checkAllProv.Checked,PrefC.GetBool(PrefName.NetProdDetailUseSnapshotToday));
+			}
+			try {
+				ReportAnswerTable reportAnswerTable=reportAnswer?.GetTable("Entries");
+				query=reportAnswer==null ? report.AddQuery(dt,"","",SplitByKind.None,1,true) : report.AddQuery(reportAnswerTable,"",SplitByKind.None,1,true);
+				// add columns to report
+				Font font=new Font("Tahoma",8,FontStyle.Regular);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"Type",80,x => GetTypeText(x.GetText("Type")),font);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"Date",70,"Date",FieldValueType.Date,font);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"Clinic",70,x => PrefC.HasClinicsEnabled ? ReportAnswerL.GetClinicAbbr(x.GetNum("ClinicNum"),"("+Lans.g("FormRpProdInc","hidden")+")") : "",font);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"PatNum",70,"PatNum",FieldValueType.String,font);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"Patient",70,"Patient",FieldValueType.String,font);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"ProcCode",90,"ProcCode",FieldValueType.String,font);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"Provider",80,x => GetProviderText(x.GetNum("ProvNum")),font);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"Standard Fee",80,"Fee",FieldValueType.Number,font);
+				query.ExportTable.Columns[query.ExportTable.Columns.Count-1].ColumnName="UCR";//25.4 renamed the shown header only. The export keeps its column name.
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"OrigEstWO",100,"WriteOffEstimate",FieldValueType.Number,font);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"EstVsActualWO",80,"WriteOffAdjustment",FieldValueType.Number,font);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"Adjustment",80,"Adjustment",FieldValueType.Number,font);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"NPR",80,"NetProduction",FieldValueType.Number,font);
+			}
+			catch(ApiException ex) {//an answer without a column or a sum
+				ReportRunL.Tell("NetProductionDetail",ex);
+				return;
+			}
 			report.AddPageNum();
 			// execute query
 			if(!report.SubmitQueries()) {//Does not actually submit queries because we use datatables in the central management tool.
@@ -297,6 +323,25 @@ namespace OpenPmsDental{
 			using FormReportComplex FormR=new FormReportComplex(report);
 			FormR.ShowDialog();
 			//DialogResult=DialogResult.OK;//Allow running multiple reports.
+		}
+
+		///<summary>As the query names them.</summary>
+		private static string GetTypeText(string type) {
+			switch(type) {
+				case "ClaimReceived":
+					return "Claim Received";
+				case "ProcedureCompleted":
+					return "Procedure Completed";
+				case "ProductionAdjustment":
+					return "Prod Adjustment";
+				default:
+					return type;
+			}
+		}
+
+		private static string GetProviderText(long provNum) {
+			Provider provider=Providers.GetFirstOrDefault(x => x.ProvNum==provNum);
+			return provider==null ? Lans.g("FormReportsMore","Unassigned") : provider.LName+", "+provider.FName;
 		}
 
 		private void butOK_Click(object sender, System.EventArgs e) {
