@@ -355,7 +355,8 @@ There are no tokens, so nothing to refresh.
 | Condition | Detected as | User message (no PHI in logs) | Retry |
 |---|---|---|---|
 | No network, DNS failure, timeout | `HttpRequestException`/`TaskCanceledException`; `WebExceptionStatus` NameResolutionFailure, ConnectFailure or Timeout | "The prescription monitoring service could not be reached. Use your state PMP website." | None automatic; the user clicks again. A duplicate query would show up in the state's audit |
-| TLS or client certificate rejected | `TrustFailure`/`SecureChannelFailure`, or HTTP 403 before any XML | "The client certificate was rejected or has expired. Check Setup." | No |
+| TLS or client certificate rejected | `TrustFailure`/`SecureChannelFailure`, or HTTP 403 of Bamboo's | "The client certificate was rejected or has expired. Check Setup." | No |
+| 403 of LogiCoy, which has no client certificate | HTTP 403 | The message of its document, else "The service returned an error. (HTTP 403)" | No |
 | 401 | HTTP 401 | "The username or password was rejected." | No |
 | 5xx, 503 | HTTP status | "The service is temporarily unavailable." | No |
 | `Disallowed` | Response item | The vendor message, plus "Search for this patient on your state PMP website." | No |

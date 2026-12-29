@@ -913,6 +913,7 @@ An old database can hold an empty date in another form than Open PMS writes toda
   void.
 - **Audit Trail:** changes of installment plans, and of saved cards and their recurring charges wherever they are made, have a line. Delete Pending Charge needs the Payment Create permission. Card
   tokens in older entries, and in X-Web's answers for cards that were deleted, are removed by the update (step 2026122310).
+- **Prescription monitoring (LogiCoy):** when the service refuses a request, the message is the service's own. It said that a client certificate was rejected, which LogiCoy doesn't have.
 - **X-Charge Token Tool** (Database Maintenance): the check shows how far it is and can be cancelled. When it stops by an error, it says after how many cards; the cards that it didn't reach were shown as invalid.
 - **Card processor setup:** a saved credential that this computer can't read shows as blank, and saving the window said nothing of it. Now the window says which ones were not sent to the OpenPMS API, that the recurring charges go on
   with the ones it has, and that they change when you type them again (PayConnect, EdgeExpress, X-Charge, Global Payments V2).

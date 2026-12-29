@@ -123,6 +123,11 @@ uses it.
 | E-mail through Google | `Client Secret` | the sign-in of an address, and each connection | `startEmailAddressSignIn`, `completeEmailAddressSignIn`; sending and receiving are the API's. Program: the sign-in's window |
 | Recurring charges and the credentials of the API's own calls | those of the four processors | the setup windows send a changed credential to the API's key store too | `setSystemProgramLinkCredentials`. The first copy is made before the list is switched on: afterwards the program has nothing to copy. One that can't be told here is never sent, neither as unchanged nor as empty: the window names it (`BillingCredentials.GetNotKnown`) |
 
+**What the program does when the server makes these calls**, decided and still to be built:
+- **A patient's prescription monitoring report** is asked for once and never repeated by the program (`ApiCall.IsRetryAllowed=false`), with 60 seconds of time, since each question stays on the state's record. After a lost answer the window says: "No answer came. The state's service may have been asked already, and each question is kept on its record. Ask again only if you need the report."
+- **A client certificate of this computer's own store:** the program exports the chosen one with its key in memory and hands it to the server, without a file. Where the key can't be exported, the window says: "The key of this certificate can't be exported from this computer. Ask your vendor for a new one, or have IT export it as a .pfx file, and import that here."
+- **A postcard mailing of more than 50,000 cards** is split by the window, one estimate and one order for each part and one question with the sum; with one card per household, a household is in one part. It stops at a part whose outcome isn't known.
+
 **The X-Charge Token Tool** (Database Maintenance) differs from the program without the API: it has no column for the token, which is for the question to X-Charge only; each look at one is a line in the Audit Trail (`listCreditCardsStoredAtXCharge`, `showCreditCardXChargeToken`). Both ways: a
 check that stops says so, and no longer shows as invalid the cards that it did not reach.
 

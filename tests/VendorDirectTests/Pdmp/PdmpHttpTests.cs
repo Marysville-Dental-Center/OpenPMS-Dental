@@ -128,6 +128,22 @@ namespace VendorDirectTests.Pdmp {
 			AssertNoLeak(ex);
 		}
 
+		///<summary>LogiCoy has no client certificate: its 403 sent the user to look for one.</summary>
+		[TestMethod]
+		public void Errors_403_OfLogicoy_IsNoMatterOfACertificate() {
+			FakeHttpHandler fakeHttpHandler=new FakeHttpHandler().Enqueue(HttpStatusCode.Forbidden,BODY_MARKER,"text/html");
+			fakeHttpHandler.Enqueue(HttpStatusCode.Forbidden,PdmpHttp.Serialize(new PDMPScript.PrescriptionSummaryResponseType {
+				Error=new PDMPScript.PrescriptionSummaryResponseTypeError { Message="Not registered for this state" } }),"application/xml");
+			PDMPLogicoy pdmpLogicoy=new PDMPLogicoy(PdmpTestData.MakeProperty(ProgramName.PDMP.ToString(),"CA",PdmpTestData.LogicoyUrl),fakeHttpHandler);
+			PdmpException ex=AssertEx.Throws<PdmpException>(() => pdmpLogicoy.GetURL());
+			Assert.AreEqual(PdmpErrorKind.HttpError,ex.Kind);
+			Assert.AreEqual(403,ex.HttpStatus);
+			AssertNoLeak(ex);
+			ex=AssertEx.Throws<PdmpException>(() => pdmpLogicoy.GetURL());
+			Assert.AreEqual(PdmpErrorKind.VendorError,ex.Kind);
+			StringAssert.Contains(ex.Message,"Not registered for this state");
+		}
+
 		[TestMethod]
 		public void Errors_503_IsServiceUnavailable() {
 			FakeHttpHandler fakeHttpHandler=new FakeHttpHandler().Enqueue(HttpStatusCode.ServiceUnavailable,BODY_MARKER,"text/plain");

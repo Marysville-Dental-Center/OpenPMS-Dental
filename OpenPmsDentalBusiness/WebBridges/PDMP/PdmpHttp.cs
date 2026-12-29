@@ -142,7 +142,7 @@ namespace OpenPmsDentalBusiness {
 					if(status==401) {
 						throw new PdmpException(PdmpErrorKind.Unauthorized,MessageUnauthorized+(isDigestAuth ? " "+MessageClock : ""),status);
 					}
-					if(status==403) {
+					if(status==403 && isDigestAuth) {//Bamboo alone has a client certificate. LogiCoy's is an error like any other, with its own document when there is one.
 						throw new PdmpException(PdmpErrorKind.CertificateRejected,MessageCertificateRejected,status);
 					}
 					if(status>=500) {
