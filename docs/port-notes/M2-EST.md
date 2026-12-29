@@ -133,3 +133,12 @@ Results (2026-10-25): build of `OpenDental.Local.slnf` (Debug, x86, full rebuild
 - **Finding schema-adoption-3, fixed.** The back-fill's `UPDATE procedurelog SET NoBillIns=1 WHERE ProcNum IN(...)` did not keep `procedurelog.DateTStamp` (`timestamp ... ON UPDATE current_timestamp()`), so once activated the step would have moved the timestamp of every procedure it flags, against `ForkMigrations/README.md` rule 4 and the adoption rehearsal's unchanged audit timestamps. It is now `UPDATE procedurelog SET NoBillIns=1,DateTStamp=DateTStamp WHERE ProcNum IN(...)`. `procedurelog` has no other ON UPDATE column.
 - Test: `NoBillInsDbTests.Backfill_KeepsTheProcedureTimestamp` gives a flagged procedure a known `DateTStamp` and checks it after `Run()` and after `Apply` through the migration context (whose recorded command carries the clause). It failed before the fix (the timestamp moved to the run time).
 - The step stays `abstract`. Whether the back-fill runs on an adopted office database is still owner question 1; activating it still needs the adoption tools' plan described above.
+
+## Which limit and which deductible count (2026-12-29)
+
+The cases are in `tests/InsuranceTests/EstimateCases.json` (made-up data), run by `InsuranceEstimateCasesTests`; the OpenPMS API can run the same file.
+
+- **A limit without an amount** (empty, stored as -1, or 0.00) beside one of the same scope with an amount says nothing and is left out, in the estimate (`Benefits.GetLimitationByCode`) and in the maximum that is shown
+  (`GetAnnualMaxDisplay`). The same scope: the same plan or both the patient's own, the same level (person or family), the same category, code group or code.
+- **0.00 is read in two ways where it has no such neighbour**, as before. Alone, it is "not entered": there is no limit. Beside a limit of the other level, it means that nothing is paid.
+- **An empty or 0.00 limit on a narrower scope lifts the wider one**, as before. Example: 0.00 on crowns beside $1,500 on the category General leaves crowns without a limit.

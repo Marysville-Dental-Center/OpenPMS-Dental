@@ -1,4 +1,4 @@
-﻿// The made-up cases of EstimateCases.json: what is left of a deductible, and of an estimate after the limits, straight through Benefits.GetDeductibleByCode and Benefits.GetLimitationByCode, on a scratch
+﻿// The made-up cases of EstimateCases.json: what is left of a deductible, and of an estimate after the limits, straight through Benefits.GetDeductibleByCode and Benefits.GetLimitationByCode, and the annual maximum that is shown (Benefits.GetAnnualMaxDisplay), on a scratch
 // database (the insurance categories come from it). The OpenPMS API can run the same file. Synthetic data only.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
@@ -39,6 +39,7 @@ namespace InsuranceTests {
 			foreach(JsonElement jsonElement in jsonDocument.RootElement.GetProperty("Cases").EnumerateArray()) {
 				count++;
 				string expected=jsonElement.GetProperty("Expected").TryGetProperty("Deductible",out JsonElement jsonElementDeductible) ? Text(jsonElementDeductible.GetDouble())
+					: jsonElement.GetProperty("Expected").TryGetProperty("Maximum",out JsonElement jsonElementMaximum) ? Text(jsonElementMaximum.ValueKind==JsonValueKind.Null ? -1 : jsonElementMaximum.GetDouble())
 					: Text(jsonElement.GetProperty("Expected").GetProperty("Estimate").GetDouble())+" "+jsonElement.GetProperty("Expected").GetProperty("Note").GetString();
 				string actual=Run(jsonElement,dictionaryCodeGroupNums);
 				if(actual!=expected) {
@@ -52,7 +53,8 @@ namespace InsuranceTests {
 		private static string Run(JsonElement jsonElement,Dictionary<string,long> dictionaryCodeGroupNums) {
 			List<Benefit> listBenefits=new List<Benefit>();
 			foreach(JsonElement element in jsonElement.GetProperty("Benefits").EnumerateArray()) {
-				Benefit benefit=new Benefit { BenefitNum=listBenefits.Count+1,PlanNum=PLAN_NUM,Percent=-1,MonetaryAmt=element.GetProperty("Amount").GetDouble(),
+				bool isOfPatient=element.TryGetProperty("Of",out JsonElement _) && Is(element,"Of","Patient","Plan");
+				Benefit benefit=new Benefit { BenefitNum=listBenefits.Count+1,PlanNum=isOfPatient ? 0 : PLAN_NUM,PatPlanNum=isOfPatient ? PAT_PLAN_NUM : 0,Percent=-1,MonetaryAmt=element.GetProperty("Amount").GetDouble(),
 					BenefitType=Is(element,"Type","Deductible","Limit") ? InsBenefitType.Deductible : InsBenefitType.Limitations,
 					CoverageLevel=Is(element,"Level","Family","Person") ? BenefitCoverageLevel.Family : BenefitCoverageLevel.Individual,
 					TimePeriod=Is(element,"Period","Lifetime","Year") ? BenefitTimePeriod.Lifetime : BenefitTimePeriod.CalendarYear };
@@ -84,6 +86,9 @@ namespace InsuranceTests {
 					Status=isPlan ? ClaimProcStatus.Estimate : ClaimProcStatus.Received,IsDateAsOf=isPlan,Surf="",ToothNum="",ToothRange="" });
 			}
 			JsonElement jsonElementAsked=jsonElement.GetProperty("Asked");
+			if(jsonElementAsked.GetProperty("What").GetString()=="Maximum") {
+				return Text(Benefits.GetAnnualMaxDisplay(listBenefits,PLAN_NUM,PAT_PLAN_NUM,Is(jsonElementAsked,"Level","Family","Person")));
+			}
 			string codeAsked=jsonElementAsked.GetProperty("Code").GetString()!;
 			GetCodeNum(codeAsked);
 			InsPlan insPlan=new InsPlan { PlanNum=PLAN_NUM };

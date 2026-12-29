@@ -161,6 +161,7 @@ namespace OpenPmsDentalBusiness {
 				}
 				listBenefitsMatching.Add(listBenefits[i]);
 			}
+			RemoveLimitsWithoutAmount(listBenefitsMatching);
 			//Get minimum benefit amount, preferring benefits with no catagory.
 			return listBenefitsMatching.OrderBy(x => x.CovCatNum!=0).ThenBy(x => x.MonetaryAmt).FirstOrDefault();
 		}
@@ -772,6 +773,7 @@ namespace OpenPmsDentalBusiness {
 				//}
 				listBenefitsShort.Add(listBenefits[i]);
 			}
+			RemoveLimitsWithoutAmount(listBenefitsShort);
 			//look for the best matching individual limitation----------------------------------------------------------------
 			Benefit benefitInd=null;
 			//start with no category
@@ -1539,7 +1541,19 @@ namespace OpenPmsDentalBusiness {
 		///<summary>Amount limits of the same plan (or both of the same patient's own), level and codes, benefit itself too. A patient's own beside the plan's is not one of them: only one of those is used.</summary>
 		private static bool IsLimitOfSameScope(Benefit benefitOther,Benefit benefit) {
 			Meth.NoCheckMiddleTierRole();
-			return benefitOther.QuantityQualifier==BenefitQuantity.None && benefit.QuantityQualifier==BenefitQuantity.None && benefitOther.MonetaryAmt>0 && benefit.MonetaryAmt>0
+			return benefitOther.MonetaryAmt>0 && benefit.MonetaryAmt>0 && IsSameScope(benefitOther,benefit);
+		}
+
+		///<summary>Takes out each limit whose amount is empty (-1) or 0.00 beside one of the same scope that has an amount: it says nothing there. One that stands alone stays, and is read as before.</summary>
+		private static void RemoveLimitsWithoutAmount(List<Benefit> listBenefitsLimit) {
+			Meth.NoCheckMiddleTierRole();
+			List<Benefit> listBenefitsAmount=listBenefitsLimit.FindAll(x => x.MonetaryAmt>0);
+			listBenefitsLimit.RemoveAll(x => x.MonetaryAmt<=0 && listBenefitsAmount.Exists(y => IsSameScope(x,y)));
+		}
+
+		private static bool IsSameScope(Benefit benefitOther,Benefit benefit) {
+			Meth.NoCheckMiddleTierRole();
+			return benefitOther.QuantityQualifier==BenefitQuantity.None && benefit.QuantityQualifier==BenefitQuantity.None
 				&& benefitOther.PlanNum==benefit.PlanNum && benefitOther.PatPlanNum==benefit.PatPlanNum
 				&& (benefitOther.CoverageLevel==BenefitCoverageLevel.Family)==(benefit.CoverageLevel==BenefitCoverageLevel.Family)
 				&& benefitOther.CodeNum==benefit.CodeNum && benefitOther.CodeGroupNum==benefit.CodeGroupNum && benefitOther.CovCatNum==benefit.CovCatNum;
