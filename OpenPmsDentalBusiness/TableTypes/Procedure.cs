@@ -214,11 +214,11 @@ namespace OpenPmsDentalBusiness {
 			}
 		}
 
-		///<summary>Gets priority order from Definition cache.</summary>
+		///<summary>The priority's place in the treatment plan's order, from the definition cache; -1 without one. A priority that was hidden later keeps its place, as in the Treatment Plan module.</summary>
 		public int PriorityOrder {
 			get {
 				if(_priorityOrder==int.MinValue) {
-					_priorityOrder=Defs.GetOrder(DefCat.TxPriorities,this.Priority);
+					_priorityOrder=Defs.GetDef(DefCat.TxPriorities,this.Priority)?.ItemOrder??-1;
 				}
 				return _priorityOrder;
 			}

@@ -535,6 +535,7 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - Treatment plans in a translated program: the plan of unassigned procedures is known as such in every window, and Make Active gives it its new name.
 - Chart: Make Active followed by Cancel no longer leaves two active plans; setting a priority no longer takes procedures off a plan; New TP follows the patient's discount plan.
 - Dropping a discount plan brings the insurance columns back in the Treatment Plan module, and the discount amounts near the annual maximum follow the plan's order.
+- **Discount plans:** near the annual maximum the stored discounts follow the order that the treatment plan shows also when a priority was hidden later. Its procedures came last, so another procedure could get their discount. This corrects itself when the patient's treatment plan is opened.
 - Set Complete in the Chart sets the patient's first visit date; a broken appointment does not.
 - Edit Procedure: Cancel after clicking Do Not Bill to Ins now puts it back, with the estimates; the procedure stayed unbilled before.
 - Edit Procedure: Cancel in the window of a new procedure no longer deletes an adjustment that was there before and was put on it with Add Existing Adj; it is of no procedure again.

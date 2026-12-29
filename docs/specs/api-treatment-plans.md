@@ -596,7 +596,8 @@ bugs twice, but they do need to be fixed in the end").
    **Fixed**: both call `UpdateTreatmentPlanType`.
 14. **The audit's discount amounts use the wrong order** (`DI/TreatPlans.cs:446`): the running annual total goes through the procedures as the database returns them; the module
     and the discount plan's save go by priority. Near the annual maximum the stored amounts differ from the shown ones.
-   **Fixed**: the plan's order, by the priorities the audit has just set.
+   **Fixed**: the plan's order, by the priorities the audit has just set. A priority that was hidden later keeps its place in it, as in the module (`Procedure.PriorityOrder`), also in the discount plan's save and in
+   Update Fees; those put its procedures last. Example: an annual maximum of 50.00 and two discounts of 40.00, the first by a priority that is hidden now: 40.00 and 10.00, as the module shows, not 10.00 and 40.00.
 15. **A subscription whose discount plan is missing stops the module** (`DI/TreatPlans.cs:482`, `TreatmentPlanModules.cs:418`): `First` on an empty list throws. A comment at
     `Forms/FormDiscountPlanSubEdit.cs:113` says rows with `DiscountPlanNum` 0 have been seen.
    **Fixed**: no discount amounts; the fee lookup (`Fees.GetListFromObjects`) and the two drops in the Family module no longer fail on it either.

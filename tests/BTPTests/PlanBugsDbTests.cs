@@ -176,6 +176,59 @@ namespace BTPTests {
 			Assert.AreEqual(10,Procedures.GetOneProc(procedureLater.ProcNum,false).DiscountPlanAmt);
 		}
 
+		///<summary>A priority that was hidden later keeps its place: the module shows its procedures there, and near the annual maximum the stored discounts follow what the plan shows.</summary>
+		[TestMethod]
+		public void DiscountAmounts_FollowThePlansOrder_AlsoWithAHiddenPriority() {
+			Patient patient=NewPatient("Hidden");
+			ProcedureCode procedureCode=ProcedureCodeT.CreateProcCode("Z7203");
+			long feeSchedNum=FeeSchedT.CreateFeeSched(FeeScheduleType.Normal,"Discount, synthetic",false);
+			FeeT.CreateFee(feeSchedNum,procedureCode.CodeNum,60);
+			Def def=DefT.CreateDefinition(DefCat.AdjTypes,"Discount, synthetic","-");
+			DiscountPlan discountPlan=DiscountPlanT.CreateDiscountPlan("Synthetic plan",defNum:def.DefNum,feeSchedNum:feeSchedNum,annualMax:50);
+			DiscountPlanSub discountPlanSub=DiscountPlanSubT.CreateDiscountPlanSub(patient.PatNum,discountPlan.DiscountPlanNum);
+			Def defFirst=DefT.CreateDefinition(DefCat.TxPriorities,"Sample first");
+			Def defLater=DefT.CreateDefinition(DefCat.TxPriorities,"Sample later");
+			void SetDef(Def defCur,int itemOrder,bool isHidden) {
+				DataCore.NonQ("UPDATE definition SET ItemOrder="+POut.Int(itemOrder)+",IsHidden="+POut.Bool(isHidden)+" WHERE DefNum="+POut.Long(defCur.DefNum));
+				Defs.RefreshCache();
+			}
+			SetDef(defFirst,9001,false);
+			SetDef(defLater,9002,false);
+			Procedure procedureLater=ProcedureT.CreateProcedure(patient,"Z7203",ProcStat.TP,"",100);
+			Procedure procedureFirst=ProcedureT.CreateProcedure(patient,"Z7203",ProcStat.TP,"",100);
+			DataCore.NonQ("UPDATE procedurelog SET Priority="+POut.Long(defLater.DefNum)+" WHERE ProcNum="+POut.Long(procedureLater.ProcNum));
+			DataCore.NonQ("UPDATE procedurelog SET Priority="+POut.Long(defFirst.DefNum)+" WHERE ProcNum="+POut.Long(procedureFirst.ProcNum));
+			string GetStored() {
+				return "first "+Procedures.GetOneProc(procedureFirst.ProcNum,false).DiscountPlanAmt+", later "+Procedures.GetOneProc(procedureLater.ProcNum,false).DiscountPlanAmt;
+			}
+			void ClearStored() {
+				DataCore.NonQ("UPDATE procedurelog SET DiscountPlanAmt=0 WHERE PatNum="+POut.Long(patient.PatNum));
+			}
+			try {
+				foreach(bool isHidden in new[] { false,true }) {
+					SetDef(defFirst,9001,isHidden);
+					ClearStored();
+					TreatPlans.AuditPlans(patient.PatNum,TreatPlanType.Discount);
+					Assert.AreEqual("first 40, later 10",GetStored(),"The module's audit. Hidden: "+isHidden);
+					ClearStored();
+					DiscountPlanSubs.UpdateAssociatedDiscountPlanAmts(new List<DiscountPlanSub> { discountPlanSub });
+					Assert.AreEqual("first 40, later 10",GetStored(),"The discount plan's save. Hidden: "+isHidden);
+					//Update Fees sorts with the same function; the module sorts by the priorities of the plan's own rows.
+					List<Procedure> listProcedures=Procedures.GetManyProc(new List<long> { procedureLater.ProcNum,procedureFirst.ProcNum },false);
+					List<TreatPlanAttach> listTreatPlanAttaches=listProcedures.Select(x => new TreatPlanAttach { ProcNum=x.ProcNum,Priority=x.Priority }).ToList();
+					string expected=procedureFirst.ProcNum+" "+procedureLater.ProcNum;
+					Assert.AreEqual(expected,string.Join(" ",Procedures.SortListByTreatPlanPriority(listProcedures.ToList(),listTreatPlanAttaches).Select(x => x.ProcNum)),"The module. Hidden: "+isHidden);
+					Assert.AreEqual(expected,string.Join(" ",Procedures.SortListByTreatPlanPriority(listProcedures.ToList()).Select(x => x.ProcNum)),"Update Fees. Hidden: "+isHidden);
+				}
+			}
+			finally {
+				DataCore.NonQ("UPDATE procedurelog SET Priority=0 WHERE PatNum="+POut.Long(patient.PatNum));
+				DataCore.NonQ("DELETE FROM treatplanattach WHERE ProcNum IN("+POut.Long(procedureFirst.ProcNum)+","+POut.Long(procedureLater.ProcNum)+")");
+				DataCore.NonQ("DELETE FROM definition WHERE DefNum IN("+POut.Long(defFirst.DefNum)+","+POut.Long(defLater.DefNum)+")");
+				Defs.RefreshCache();
+			}
+		}
+
 		///<summary>Plans 15.</summary>
 		[TestMethod]
 		public void MissingDiscountPlan_DoesNotStopTheModule() {
