@@ -376,7 +376,7 @@ FormPatListEHR2014	2
 FormPatListElementEditEHR2014	5
 FormPatListResultsEHR2014	2
 FormPath	5
-FormPatientEdit	18
+FormPatientEdit	17
 FormPatientEmailShared	2
 FormPatientForms	8
 FormPatientListDiscount	1
@@ -702,10 +702,10 @@ FrmPopupEdit	3
 FrmQueryFilters	1
 FrmQuickPaste	1
 FrmQuickPasteNoteEdit	1
-FrmRefAttachEdit	4
-FrmReferralEdit	6
+FrmRefAttachEdit	3
+FrmReferralEdit	4
 FrmReferralSelect	3
-FrmReferralsPatient	9
+FrmReferralsPatient	6
 FrmSites	1
 FrmStandardTemplates	1
 FrmStatementSendSetup	1
