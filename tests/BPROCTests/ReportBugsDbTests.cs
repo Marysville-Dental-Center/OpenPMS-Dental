@@ -1192,5 +1192,97 @@ namespace BPROCTests {
 			Assert.AreEqual(new DateTime(2003,5,18),GraphQuantityOverTime.GetDateAfterLastWeek(new DateTime(2003,5,11)),"a Sunday");
 		}
 		#endregion
+
+		#region Payment plans, unearned income, labels, relationship
+		///<summary>12.50 was 12.5 in the total of a clinic.</summary>
+		[TestMethod]
+		public void PaymentPlans_TheTotalOfTheFamilyBalance_HasItsCents() {
+			bool isClinicsOnWas=PrefC.HasClinicsEnabled;
+			Prefs.UpdateBool(PrefName.EasyNoClinics,false);
+			try {
+				Clinic clinic=ClinicT.CreateClinic(Unique("Clinic "));
+				Patient patient=PatientT.CreatePatient();
+				DataCore.NonQ("UPDATE patient SET BalTotal=12.5 WHERE PatNum="+POut.Long(patient.PatNum));
+				PayPlan payPlan=new PayPlan { PatNum=patient.PatNum,Guarantor=patient.PatNum,PayPlanDate=DATE };
+				payPlan.PayPlanNum=PayPlans.Insert(payPlan);
+				PayPlanChargeT.CreateOne(payPlan.PayPlanNum,patient.PatNum,patient.PatNum,DATE,50,clinicNum:clinic.ClinicNum);
+				DataSet dataSet=RpPayPlan.GetPayPlanTable(DATE,DATE,new List<long>(),new List<long> { clinic.ClinicNum },true,DisplayPayPlanType.Both,false,true,false,false);
+				Assert.AreEqual("12.50",dataSet.Tables["Total"]!.Select().Single()["famBal"].ToString());
+			}
+			finally {
+				Prefs.UpdateBool(PrefName.EasyNoClinics,!isClinicsOnWas);
+			}
+		}
+
+		///<summary>Without clinics the date had a time after it.</summary>
+		[TestMethod]
+		public void UnearnedIncome_LineItemsWithoutClinics_HaveADateWithoutATime() {
+			bool isClinicsOnWas=PrefC.HasClinicsEnabled;
+			Prefs.UpdateBool(PrefName.EasyNoClinics,true);
+			try {
+				Patient patient=PatientT.CreatePatient(lName:Unique("Sampleton"));
+				DateTime date=new DateTime(DateTime.Today.Year,DateTime.Today.Month,1).AddMonths(-1);
+				Payment payment=PaymentT.MakePaymentNoSplits(patient.PatNum,20,date);
+				PaySplitT.CreateSplit(0,patient.PatNum,payment.PayNum,0,date,0,0,20,DefT.CreateDefinition(DefCat.PaySplitUnearnedType,Unique("Prepayment ")).DefNum,datePay:date);
+				string file="";
+				WindowRig.Run(() => {
+					using FormRpUnearnedIncome formRpUnearnedIncome=new FormRpUnearnedIncome();
+					WindowRig.Call(formRpUnearnedIncome,"FormRpUnearnedIncome_Load");
+					WindowRig.Call(formRpUnearnedIncome,"butLineItemOK_Click");
+				},formOpen => {
+					if(formOpen is OpenPmsDental.ReportingComplex.FormReportComplex) {
+						file=OpenPmsTestsShared.ReportPages.PrintSubmitted(WindowRig.Get<OpenPmsDental.ReportingComplex.ReportComplex>(formOpen,"_myReport")).file;
+					}
+					return false;
+				});
+				string line=file.Split("\r\n").Single(x => x.Contains(patient.LName));
+				Assert.AreEqual(date.ToString("M/d/yyyy",System.Globalization.CultureInfo.InvariantCulture),line.Split('\t')[0].Trim('"'),line);
+			}
+			finally {
+				Prefs.UpdateBool(PrefName.EasyNoClinics,!isClinicsOnWas);
+			}
+		}
+
+		///<summary>The query failed.</summary>
+		[TestMethod]
+		public void LaserLabels_NoProviderChosen_IsSaid() {
+			List<string> listTexts=WindowRig.Run(() => {
+				using FormRpLaserLabels formRpLaserLabels=new FormRpLaserLabels();
+				WindowRig.Call(formRpLaserLabels,"FormLaserLabels_Load");
+				WindowRig.Get<OpenPmsDental.UI.CheckBox>(formRpLaserLabels,"checkActiveOnly").Checked=true;
+				WindowRig.Get<OpenPmsDental.UI.CheckBox>(formRpLaserLabels,"checkAllProviders").Checked=false;
+				WindowRig.Get<OpenPmsDental.UI.ListBox>(formRpLaserLabels,"listProviders").ClearSelected();
+				WindowRig.Call(formRpLaserLabels,"butOK_Click");
+			});
+			StringAssert.Contains(string.Join(" | ",listTexts),"At least one provider must be selected.");
+		}
+
+		///<summary>In the query windows, readable: a patient without a plan was "Self".</summary>
+		[TestMethod]
+		public void QueryWindows_WithoutAPlan_ThereIsNoRelationship() {
+			using DataTable table=new DataTable();
+			table.Columns.Add("PriRelationship");
+			table.Columns.Add("SecRelationship");
+			table.Rows.Add(((int)Relat.Child).ToString(),"");
+			using DataTable tableReadable=FormQuery.MakeReadable(table,null);
+			Assert.AreEqual("Child|",string.Join("|",tableReadable.Rows[0].ItemArray));
+			const BindingFlags FLAGS=BindingFlags.Static|BindingFlags.NonPublic;
+			FieldInfo fieldInfo=typeof(FormUserQuery).GetField("_listQueryColumns",FLAGS)!;
+			object? columnsWas=fieldInfo.GetValue(null);
+			try {
+				System.Collections.IList listColumns=(System.Collections.IList)Activator.CreateInstance(fieldInfo.FieldType)!;
+				object column=Activator.CreateInstance(fieldInfo.FieldType.GetGenericArguments()[0])!;
+				column.GetType().GetField("Name")!.SetValue(column,"SecRelationship");
+				listColumns.Add(column);
+				fieldInfo.SetValue(null,listColumns);
+				MethodInfo methodInfo=typeof(FormUserQuery).GetMethod("ReplaceColumnString",FLAGS)!;
+				Assert.AreEqual("",methodInfo.Invoke(null,new object[] { 0,"" }));
+				Assert.AreEqual("Self",methodInfo.Invoke(null,new object[] { 0,"0" }));
+			}
+			finally {
+				fieldInfo.SetValue(null,columnsWas);
+			}
+		}
+		#endregion
 	}
 }

@@ -377,7 +377,7 @@ namespace OpenPmsDental {
 			}
 			else {
 				query=report.AddQuery(table,"","",SplitByKind.None,1,true);
-				query.AddColumn("Date",100,FieldValueType.String);
+				query.AddColumn("Date",100,FieldValueType.Date);
 				query.AddColumn("Patient",260,FieldValueType.String);
 				query.AddColumn("Type",120,FieldValueType.String);
 				if(checkLineItemShowProv.Checked) {

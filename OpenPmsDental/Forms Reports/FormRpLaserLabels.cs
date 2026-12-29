@@ -91,6 +91,10 @@ namespace OpenPmsDental {
 						MsgBox.Show(this,"At least one patient status must be selected.");
 						return;
 					}
+					if(!checkAllProviders.Checked && listProviders.SelectedIndices.Count==0) {
+						MsgBox.Show(this,"At least one provider must be selected.");
+						return;
+					}
 					string whereProv;//used as the provider portion of the where clauses.
 					//each whereProv needs to be set up separately for each query
 					whereProv="patient.PriProv in (";

@@ -241,7 +241,7 @@ namespace OpenPmsDentalBusiness {
 						if(isPayPlanV2) {
 							rowTot["notDue"]=notDueTot.ToStringNetFx();
 						}	
-						rowTot["famBal"]=famBalTot.ToString();
+						rowTot["famBal"]=famBalTot.ToString("F");
 						tableTotals.Rows.Add(rowTot);
 						princTot=0;
 						paidTot=0;
@@ -271,7 +271,7 @@ namespace OpenPmsDentalBusiness {
 						if(isPayPlanV2) {
 							rowTot["notDue"]=notDueTot.ToStringNetFx();
 						}	
-						rowTot["famBal"]=famBalTot.ToString();
+						rowTot["famBal"]=famBalTot.ToString("F");
 						tableTotals.Rows.Add(rowTot);
 					}
 				}

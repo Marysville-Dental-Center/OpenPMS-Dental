@@ -836,7 +836,7 @@ namespace OpenPmsDental {
 					break;
 				case "prirelationship":
 				case "secrelationship":
-					retVal=((Relat)PIn.Long(dataString)).ToString();
+					retVal=dataString=="" ? "" : ((Relat)PIn.Long(dataString)).ToString();//no plan
 					break;
 				case "treatarea":
 					retVal=((TreatmentArea)PIn.Long(dataString)).ToString();

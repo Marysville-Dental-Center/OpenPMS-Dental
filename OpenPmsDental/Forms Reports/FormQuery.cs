@@ -746,7 +746,9 @@ namespace OpenPmsDental{
 							break;
 						case "prirelationship":
 						case "secrelationship":
-							tableOut.Rows[i][j]=((Relat)PIn.Long(tableOut.Rows[i][j].ToString())).ToString();
+							if(tableOut.Rows[i][j].ToString()!="") {//no plan
+								tableOut.Rows[i][j]=((Relat)PIn.Long(tableOut.Rows[i][j].ToString())).ToString();
+							}
 							break;
 						case "treatarea":
 							tableOut.Rows[i][j]
