@@ -40,6 +40,18 @@ namespace OpenPmsApi.Tests {
 				+"tools/api-client/rows.txt with the reason.");
 		}
 
+		///<summary>Their own saves write them (rows.txt, "Class!save"): the adapter has none that could be used instead.</summary>
+		[TestMethod]
+		public void TheClaimsTables_AreOnlyRead() {
+			foreach(Type type in new[] { typeof(B.Claim),typeof(B.ClaimProc),typeof(B.ClaimAttach),typeof(B.ClaimTracking),typeof(B.ClaimCondCodeLog),typeof(B.ClaimValCodeLog),typeof(B.ClaimPayment),typeof(B.EobAttach),
+				typeof(B.InsBlueBookLog),typeof(B.Etrans),typeof(B.ProcNote) }) {
+				ApiRowTable apiRowTable=ApiRowTables.Get(type);
+				Assert.IsNotNull(apiRowTable.Get??apiRowTable.List,type.Name);
+				Assert.IsTrue(new[] { apiRowTable.Create,apiRowTable.Update,apiRowTable.Delete,apiRowTable.ReplaceAll }.All(x => x==null),type.Name);
+			}
+			Assert.ThrowsExactly<InvalidOperationException>(() => ApiRows.Insert(new B.Claim { PatNum=5 }));
+		}
+
 		[TestMethod]
 		public void EveryColumnKind_IsAmongTheTables() {
 			CollectionAssert.AreEquivalent(Enum.GetValues(typeof(ApiRowKind)),ApiRowTables.All.Concat(ApiReferenceLists.All.Select(x => x.Table)).SelectMany(x => x.Columns).Select(x => x.Kind).Distinct().ToList());

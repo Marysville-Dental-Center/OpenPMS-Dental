@@ -62,6 +62,8 @@ LIST_CLASSES = {"ReferenceProgramSetting": ("ForkSetting", "forksetting"), "Grou
 ENUM_TEXTS = {"ClinicPref.PrefName": "PrefName"}
 # The numbers of an enum that is Windows' own (System.Windows.Forms.HorizontalAlignment), which the specification names only.
 ENUM_NUMBERS = {"SheetFieldDef.TextAlign": {"Left": 0, "Center": 2, "Right": 1}}
+# The numbers of members that the specification names without one: the class writes them with a 0 before them (090). The line goes when the specification has them.
+ENUM_NUMBERS_LACKING = {"DateOtherQualifier": {"ReportStart": 90, "ReportEnd": 91}}
 
 # The C# name of a schema whose own name is a table class of the program that most files use beside OpenPmsDentalBusiness.Api: the same
 # name there would make every such use ambiguous (SP-STMT: mergePatients answers with the Patient schema; PAYPLAN-PROJ:
@@ -184,17 +186,18 @@ def read_operations():
 def parse_rows(text, source="rows.txt"):
     """rows.txt: a table class name a line, and below it "Class.Column reason" for a column of the class the API does not serve, and "Class+Field what
     it is" for a field that its create or update takes beside the columns; "Class?Filter reason" for a filter that is made although no index serves it or
-    the specification describes it in words only. Returns the classes in order, each with its {column: reason}, {"+field": what} and {"?filter": reason}."""
+    the specification describes it in words only; "Class!save why" for a table that is only read: none of its saves is described. Returns the classes in
+    order, each with its {column: reason}, {"+field": what}, {"?filter": reason} and {"!save": why}."""
     rows = {}
     for number, line in enumerate(text.splitlines(), 1):
         line = line.split("#", 1)[0].strip()
         if not line:
             continue
-        m = re.match(r"^([A-Za-z]\w*)(?:([.+?])([A-Za-z]\w*)\s+(\S.*))?$", line)
+        m = re.match(r"^([A-Za-z]\w*)(?:([.+?]|!(?=save\s))([A-Za-z]\w*)\s+(\S.*))?$", line)
         if not m:
-            sys.exit(source + ", line " + str(number) + ": neither a table class nor \"Class.Column reason\" nor \"Class+Field what\" nor \"Class?Filter reason\": " + line)
+            sys.exit(source + ", line " + str(number) + ": neither a table class nor \"Class.Column reason\" nor \"Class+Field what\" nor \"Class?Filter reason\" nor \"Class!save why\": " + line)
         name, sign, column, reason = m.groups()
-        column = sign + column if sign in ("+", "?") else column
+        column = sign + column if sign in ("+", "?", "!") else column
         if column is None:
             if name in rows:
                 sys.exit(source + " names a table twice: " + name)
@@ -576,6 +579,11 @@ class RowTables:
 
     def enum(self, name, schema, where):
         values = schema.get("x-enum-values")
+        lacking = ENUM_NUMBERS_LACKING.get(name)
+        if lacking and isinstance(values, dict):
+            if any(x in values for x in lacking):
+                sys.exit(where + ": the specification has the numbers of " + name + "; take its line out of ENUM_NUMBERS_LACKING.")
+            values = {x: values.get(x, lacking.get(x)) for x in schema.get("enum", []) if x in values or x in lacking}
         if not isinstance(values, dict) or list(values) != list(schema.get("enum", [])):
             sys.exit(where + ": the enum's names have no numbers (x-enum-values).")
         members = [(str(k), int(v)) for k, v in values.items()]
@@ -646,7 +654,7 @@ class RowTables:
 
     def table(self, name, lines):
         g = self.generator
-        not_served = {column: reason for column, reason in lines.items() if column[0] not in "+?"}
+        not_served = {column: reason for column, reason in lines.items() if column[0] not in "+?!"}
         beside = [column[1:] for column in lines if column.startswith("+")]
         schema = self.schemas.get(name)
         if schema is None or not schema.get("x-table") or not schema.get("x-key"):
@@ -672,7 +680,7 @@ class RowTables:
                                         ("Delete", path_row, row, "delete"), ("GetAll", collection + "/All", whole, "get"),
                                         ("ReplaceAll", collection, coll, "put")):
             op = item.get(method)
-            if op is None:
+            if op is None or ("!save" in lines and method != "get"):
                 ops[use] = None
                 continue
             info = g.describe(path, item, method, op)
@@ -693,7 +701,7 @@ class RowTables:
             if len(limits) != 1 or not limits[0].get("maximum"):
                 sys.exit("rows.txt: " + name + ": its list has no Limit with a maximum.")
             page = int(limits[0]["maximum"])
-        if not any(ops[use] for use in ("Create", "Update", "Delete", "ReplaceAll")):
+        if "!save" not in lines and not any(ops[use] for use in ("Create", "Update", "Delete", "ReplaceAll")):
             sys.exit("rows.txt: " + name + ": the specification has no plain save for it.")
         extra, item_extra, place = [], [], ""
         if ops["GetAll"]:

@@ -3,6 +3,7 @@
 # and the specification agree (ApiRowTableTests); its business class routes it on its own (docs/specs/api-rows.md, section 4).
 # A database column of the class that the specification does not serve is named below its table, "Class.Column reason"; a save that would change it is
 # refused before it is sent.
+# "Class!save why": a table that is only read through the adapter, as rows of the windows' answers and by its lists. None of its saves is described, so the adapter refuses them.
 # What a table's create or update takes beside the columns is named there too, "Class+Field what it is": the adapter never sends it, a save of its own does.
 # A field the specification marks x-beside (AutoNote.ProcCodes: rows of autonoteproccode) needs no line: it is no column, and a save of its own sends it too.
 # Setup lists (docs/specs/api-migration.md, section 5). ZipCode is routed.
@@ -89,6 +90,7 @@ Referral
 Referral+ClinicNums its clinics, rows of referralcliniclink (ReferralSaves)
 Referral+CommlogNums the commlogs made while it was new (ReferralSaves)
 Referral+DuplicateOk the answer to a question (ReferralSaves)
+Referral+SSNFromPatient the patient whose number becomes the new source's, so that the client never has it
 Patient
 Patient.DiscountPlanNum the specification never serves it
 Patient.EmploymentNote the specification never serves it
@@ -268,3 +270,73 @@ Commlog
 Commlog+Autosave a draft of a note that is still being written (CommlogSaves)
 Commlog+Drawn the strokes of a signature (CommlogSaves)
 Commlog+OfNewEntry the change of an entry that the window's own autosave made (CommlogSaves)
+
+# Only read: the claims' tables, in getClaimEdit, getClaimPaymentEdit and the other windows' answers.
+Claim
+Claim!save the claims' windows save it (ApiClaims)
+Claim.AttachedImages the specification does not serve it yet: Edit Claim shows it, and the claim form prints it
+Claim.AttachedModels the specification does not serve it yet: Edit Claim shows it, and the claim form prints it
+Claim.SecurityHash the program's own hash, which is no longer checked
+ClaimProc
+ClaimProc!save the claims' windows save it (ApiClaims)
+ClaimProc.SecurityHash the program's own hash, which is no longer checked
+ClaimAttach
+ClaimAttach!save the claims' windows save it (ApiClaims)
+ClaimTracking
+ClaimTracking!save the claims' windows save it (ApiClaims)
+ClaimCondCodeLog
+ClaimCondCodeLog!save the claims' windows save it (ApiClaims)
+ClaimValCodeLog
+ClaimValCodeLog!save the claims' windows save it (ApiClaims)
+ClaimPayment
+ClaimPayment!save the claims' windows save it (ApiClaims)
+EobAttach
+EobAttach!save the claims' windows save it (ApiClaims)
+EobAttach.RawBase64 the file itself, kept there only without a document folder; getEobFile answers it
+InsBlueBookLog
+InsBlueBookLog!save the claims' windows save it (ApiClaims)
+Etrans
+Etrans!save the claims' windows save it (ApiClaims)
+
+# Only read: what the modules' answers have beside the tables above.
+ProcNote
+ProcNote!save it is saved with its procedure
+OrthoCase
+OrthoCase!save its own window saves it
+OrthoChart
+OrthoChart!save its own window saves it
+OrthoChartRow
+OrthoChartRow!save its own window saves it
+
+# Only read: the tables of setup windows.
+RxDef
+RxDef!save its window saves it whole, with what belongs to it
+InsBlueBookRule
+InsBlueBookRule!save its window saves it whole, with what belongs to it
+SshHostKey
+SshHostKey!save the API keeps it when a connection is accepted
+SupplyProcCode
+SupplyProcCode!save it is saved with the record that it belongs to
+ReferralClinicLink
+ReferralClinicLink!save it is saved with the record that it belongs to
+ProviderClinic
+ProviderClinic!save it is saved with the record that it belongs to
+ProviderClinic.CareCreditMerchantId the merchant number is no column of the plain row; the provider's window has it with the provider (ProviderClinicNumbers)
+DefLink
+DefLink!save it is saved with the record that it belongs to
+HL7Msg
+HL7Msg!save the API writes and reads the messages
+CodeSystem
+CodeSystem!save an import fills the table
+Snomed
+Snomed!save an import fills the table
+Loinc
+Loinc!save an import fills the table
+RxNorm
+RxNorm!save an import fills the table
+Icd10
+Icd10!save an import fills the table
+Cpt
+Cpt!save an import fills the table
+Hcpcs
+Hcpcs!save an import fills the table

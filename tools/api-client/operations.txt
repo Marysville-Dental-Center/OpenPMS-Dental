@@ -1506,3 +1506,22 @@ shareErxMedicationHistory
 testErxClinic
 registerErxClinic
 showErxCredentials
+# Edit Patient, a patient's referrals and what those windows ask beside them (docs/specs/api-reads.md, section 5).
+getPatientReferrals
+getNextChartNumber
+checkPostalAddress
+testPostalAddressCheck
+# Cards that X-Charge keeps, and a program link's short token: asked by the API.
+listCreditCardsStoredAtXCharge
+showCreditCardXChargeToken
+getProgramLinkToken
+# The files that belong to no patient, laboratory messages and the attachments of claims.
+listPracticeFiles
+getPracticeFile
+uploadPracticeFile
+getClaimAttachFile
+uploadClaimAttach
+getMaintRecordValueFile
+getMaintStepPicture
+uploadMaintFile
+getMedLabMessage

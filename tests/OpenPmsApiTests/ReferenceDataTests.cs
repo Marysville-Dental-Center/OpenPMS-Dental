@@ -187,7 +187,7 @@ namespace OpenPmsApi.Tests {
 			ClearCaches();
 			ReferenceDataAnswer referenceDataAnswer=Read();
 			string query=Uri.UnescapeDataString(_server.GetRequests().Single().PathAndQuery);
-			Assert.AreEqual("/api/v1/referencedata?Lists="+string.Join(",",ApiReferenceLists.All.Select(x => x.Name)),query,"The specification has two more, which the program keeps in no cache.");
+			Assert.AreEqual("/api/v1/referencedata?Lists="+string.Join(",",ApiReferenceLists.All.Select(x => x.Name)),query,"The specification has some more, which the program keeps in no cache.");
 			Assert.IsNull(GetRows(ApiReferenceLists.Get("Providers")),"Reading changes no cache.");
 			Fill(referenceDataAnswer);
 			Assert.AreEqual(1,_server.GetRequests().Count);

@@ -15,7 +15,8 @@ Saves with rules of their own (Edit Patient, Set Complete) keep typed operations
 update, delete, get all, replace all, and the list by filters with the size of its page), and its columns: JSON name, kind (key, whole number, number, money, yes/no, text, date, date and time, time, enum, flags, colour), whether it may be null, and which of create, update and an item of the list take it.
 For a list saved whole it also says which column an item's place sets (`ItemOrder`), and what the list and an item take beside the columns.
 A column kind the generator cannot tell stops it with the column's name. It stops too for a table whose create or update takes more than its columns (a payment's splits), unless `rows.txt` names each of
-those fields (`Class+Field what it is`: a save of its own sends it, the adapter never does), and for one that has no plain save: those need typed operations. `--check` covers the file too; `test_generate_api_client.py` holds these rules on a made-up specification.
+those fields (`Class+Field what it is`: a save of its own sends it, the adapter never does), and for one that has no plain save: those need typed operations.
+A table that is only read is marked `Class!save why`: the claims' tables, a procedure's notes, the code systems. It has its reads, its list and its filters, and none of its saves is described, so the adapter refuses them. `--check` covers the file too; `test_generate_api_client.py` holds these rules on a made-up specification.
 
 The program's class and the description must agree: a test walks every described table and fails for a column the class does not have, a public database column of the class the description lacks (unless
 named in `rows.txt` as not served, with the reason), a type that does not fit its kind, or an enum whose names or numbers differ from the specification's.

@@ -476,21 +476,22 @@ namespace OpenPmsApi.Tests {
 		private static List<KeyValuePair<string,string>> GetQueryOfOne<T>(PropertyInfo propertyInfo) where T:B.TableBase {
 			ApiRowFilter<T> apiRowFilter=MakeFilter<T>();
 			Type type=Nullable.GetUnderlyingType(propertyInfo.PropertyType)??propertyInfo.PropertyType;
-			propertyInfo.SetValue(apiRowFilter,type.IsGenericType ? MakeValues(type.GetGenericArguments()[0]) : MakeValue(type));
+			propertyInfo.SetValue(apiRowFilter,type.IsGenericType ? MakeValues(type.GetGenericArguments()[0],propertyInfo.Name) : MakeValue(type,propertyInfo.Name));
 			return GetQuery(apiRowFilter);
 		}
 
-		private static Array MakeValues(Type type) {
+		private static Array MakeValues(Type type,string name) {
 			Array array=Array.CreateInstance(type,1);
-			array.SetValue(MakeValue(type),0);
+			array.SetValue(MakeValue(type,name),0);
 			return array;
 		}
 
-		private static object MakeValue(Type type) {
+		///<summary>A few filters take only the words that the specification names.</summary>
+		private static object MakeValue(Type type,string name) {
 			if(type.IsEnum) {
 				return Enum.GetValues(type).GetValue(Enum.GetValues(type).Length-1)!;
 			}
-			return type==typeof(long) ? 7L : type==typeof(bool) ? true : type==typeof(DateTime) ? new DateTime(2026,12,1) : (object)"D0120";
+			return type==typeof(long) ? 7L : type==typeof(bool) ? true : type==typeof(DateTime) ? new DateTime(2026,12,1) : (object)(name=="ClaimStatuses" ? "W" : name=="SearchBy" ? "Words" : "D0120");
 		}
 
 		///<summary>CLAUDE.md: patient data never goes into an address. A filter that takes something personal (x-personal: a name, a phone number, a birth date, words of a note) is not made.</summary>

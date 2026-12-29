@@ -83,9 +83,10 @@ namespace OpenPmsApi.Tests {
 		}
 
 		#region Every table
+		///<summary>Those that are only read (rows.txt, "Class!save") have nothing to walk: ApiRowTableTests.TheClaimsTables_AreOnlyRead.</summary>
 		[TestMethod]
 		public void EveryTable_InsertUpdateDelete_KeepsEveryColumnItWrites() {
-			foreach(ApiRowTable apiRowTable in ApiRowTables.All) {
+			foreach(ApiRowTable apiRowTable in ApiRowTables.All.Where(x => x.Create!=null || x.Update!=null || x.Delete!=null || x.ReplaceAll!=null)) {
 				try {
 					typeof(ApiRowsTests).GetMethod(nameof(WalkTable),BindingFlags.NonPublic|BindingFlags.Instance)!
 						.MakeGenericMethod(apiRowTable.TypeRow).Invoke(this,new object[] { apiRowTable });

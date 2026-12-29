@@ -5,6 +5,7 @@
 # "Class+Member reason": what the service computes for the row (x-computed) and the class has a member for. Other computed members are left alone. A word that is null is one that the service
 # does not know, and never the first of its enum.
 # "-List reason": a list that no cache of the program holds. It is not asked for.
+-Counties read when a window needs them, and kept in no cache so far; the window that is to have them from memory adds the cache and takes this line out
 -MountItemDefGuides the slots of a mount's layout are read when a window needs them, and are kept in no cache
 -MountItemDefs the slots of a mount's layout are read when a window needs them, and are kept in no cache
 AutoCodeItem

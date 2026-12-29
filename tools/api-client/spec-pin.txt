@@ -173,8 +173,9 @@
 # To e265260 with the use of a computer's copy of the schedule (logScheduleCopyUse), the medical alerts for it, and the operatories of a schedule that are not open to a user who is limited to clinics (OperatoriesNotShown).
 # To bf045cb with an e-mail that may have gone although it stands as failed (IsSendInDoubt), and the answer to the question before it is sent again (Confirm of sendEmailMessage).
 # To 16b77ef with a procedure that has no status (None in the windows' answers), what a CareCredit response changes, and the birth dates of reports and files. Commlog is among the tables now, read by its list (listCommlogs).
+# To 5ce2889 with Edit Patient and a patient's referrals as whole windows (PatientEditWindow, getPatientReferrals), the next chart number, the address check, the cards that X-Charge keeps, a program link's token, the files that belong to no patient, the counties in memory, and the right to delete an e-mail (EmailMessageDelete).
 # Move the pin to the first tag's commit in a package of its own.
 repository=https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API
-commit=16b77ef5efbeabe12270b6321a993e2f0defc3c0
+commit=5ce28890f1a056de02eda752277c15c1a894a5ee
 version=1.0.0-draft
-bundle-sha256=8b64abe71c2825bd72307cf84e556a171d2884ba0d44e2c59882502974d10ecc
+bundle-sha256=5951af7df6b805268db8e5d7a45c9e92a36f6bfb9120beb2997d0b29775e958e

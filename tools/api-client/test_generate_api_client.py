@@ -143,6 +143,26 @@ class RowTablesTests(unittest.TestCase):
         del bundle["paths"]["/colorlists"]
         bundle["paths"]["/colorlists/{ColorListNum}"] = {"get": operation("getColorList", ref("ColorList"))}
         self.assert_stops("no plain save", lambda: describe(bundle))
+        self.assertIsNotNone(describe(bundle, "ColorList\nColorList!save has its own").tables[0]["ops"]["Get"])
+
+    def test_a_table_that_is_only_read_has_no_save(self):
+        row_tables = describe(make_bundle(), "ColorList\nColorList!save a window saves it with others")
+        table = row_tables.tables[0]
+        self.assertEqual({use for use, op in table["ops"].items() if op}, {"Get", "GetAll"} | ({"List"} if table["ops"]["List"] else set()))
+        self.assertTrue(all(not c[4] for c in table["columns"]))
+        self.assertEqual((table["extra"], table["item_extra"], table["place"], table["not_served"]), ([], [], "", {}))
+        text = gen.render_rows(PIN, row_tables)
+        for words in ("create:", "update:", "delete:", "replaceAll:"):
+            self.assertNotIn(words, text)
+
+    def test_the_numbers_that_an_enum_lacks(self):
+        def with_numbers(numbers):
+            bundle = make_bundle({"Shade": ref("DateOtherQualifier")}, lists=False)
+            bundle["components"]["schemas"]["DateOtherQualifier"] = {"type": "string", "enum": ["None", "ReportStart", "ReportEnd"], "x-enum-values": numbers}
+            return bundle
+        self.assertEqual(describe(with_numbers({"None": 0})).enums["DateOtherQualifier"], [("None", 0), ("ReportStart", 90), ("ReportEnd", 91)])
+        self.assert_stops("take its line out", lambda: describe(with_numbers({"None": 0, "ReportStart": 90, "ReportEnd": 91})))
+        self.assert_stops("have no numbers", lambda: describe(with_numbers({})))
 
     def test_a_field_kept_beside_the_row_is_no_column(self):
         #The answer, the create and the update have it, and the class does not: a save of its own sends it, and it needs no line in the list.
@@ -380,7 +400,7 @@ class RowTablesTests(unittest.TestCase):
     def test_the_list(self):
         self.assertEqual(gen.parse_rows("# x\nDef\nDef.Old no longer used # why\nDef+Confirm asked first\nDef?Hidden a small table\n"),
                          {"Def": {"Old": "no longer used", "+Confirm": "asked first", "?Hidden": "a small table"}})
-        for text, words in (("Def\nDef\n", "twice"), ("Def.Old gone\n", "not named above"), ("Def\nDef.Old\n", "line 2"), ("Def x\n", "line 1")):
+        for text, words in (("Def\nDef\n", "twice"), ("Def.Old gone\n", "not named above"), ("Def\nDef.Old\n", "line 2"), ("Def x\n", "line 1"), ("Def\nDef!list x\n", "line 2")):
             self.assert_stops(words, lambda: gen.parse_rows(text))
         self.assert_stops("is served", lambda: describe(make_bundle(), "ColorList\nColorList.Name not served"))
         self.assert_stops("no table schema", lambda: describe(make_bundle(), "Shade"))
