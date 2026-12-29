@@ -161,6 +161,7 @@ namespace OpenPmsDentalBusiness {
 				}
 				listBenefitsMatching.Add(listBenefits[i]);
 			}
+			RemoveReplacedByPatient(listBenefitsMatching);
 			RemoveLimitsWithoutAmount(listBenefitsMatching);
 			//The one that the estimate uses for most procedures: on the category General before one without a category, then a category that is none of the standard ones. Of two on the same, the lower.
 			int getOrder(Benefit benefit) => benefit.CovCatNum==0 ? 1 : CovCats.GetEbenCat(benefit.CovCatNum)==EbenefitCategory.General ? 0 : 2;
@@ -204,6 +205,7 @@ namespace OpenPmsDentalBusiness {
 				}
 				listBenefitsMatching.Add(listBenefits[i]);
 			}
+			RemoveReplacedByPatient(listBenefitsMatching);
 			if(listBenefitsMatching.Count > 0) {
 				//Get the largest benefit amount from the matching benefits with no catagory or of the General / None category.
 				return listBenefitsMatching.Max(x => x.MonetaryAmt);
@@ -247,6 +249,7 @@ namespace OpenPmsDentalBusiness {
 				}
 				listBenefitsShort.Add(listBenefits[i]);
 			}
+			RemoveReplacedByPatient(listBenefitsShort);
 			#endregion
 			#region get individual deductibles
 			//look for the best matching individual deduct----------------------------------------------------------------
@@ -774,6 +777,7 @@ namespace OpenPmsDentalBusiness {
 				//}
 				listBenefitsShort.Add(listBenefits[i]);
 			}
+			RemoveReplacedByPatient(listBenefitsShort);
 			RemoveLimitsWithoutAmount(listBenefitsShort);
 			//look for the best matching individual limitation----------------------------------------------------------------
 			Benefit benefitInd=null;
@@ -1539,7 +1543,7 @@ namespace OpenPmsDentalBusiness {
 			return !isWithoutCategory || IsCodeInGeneralSpan(strProcCode);
 		}
 
-		///<summary>Amount limits of the same plan (or both of the same patient's own), level and codes, benefit itself too. A patient's own beside the plan's is not one of them: only one of those is used.</summary>
+		///<summary>Amount limits of the same level and codes, benefit itself too. A patient's own beside the plan's is one of them when it is for the other period (RemoveReplacedByPatient).</summary>
 		private static bool IsLimitOfSameScope(Benefit benefitOther,Benefit benefit) {
 			Meth.NoCheckMiddleTierRole();
 			return benefitOther.MonetaryAmt>0 && benefit.MonetaryAmt>0 && IsSameScope(benefitOther,benefit);
@@ -1552,12 +1556,26 @@ namespace OpenPmsDentalBusiness {
 			listBenefitsLimit.RemoveAll(x => x.MonetaryAmt<=0 && listBenefitsAmount.Exists(y => IsSameScope(x,y)));
 		}
 
+		///<summary>Takes out each limit or deductible of the plan that the patient's own replaces: one for the same level (person or family), the same codes and the same kind of period (a year or life). The plan's for
+		///other codes stay, tighter ones too. A patient's own deductible of 0.00 counts, it is waived; a limit that is empty or 0.00, or an empty deductible, replaces nothing. The list has the plan's and the patient's own benefits only.</summary>
+		private static void RemoveReplacedByPatient(List<Benefit> listBenefits) {
+			Meth.NoCheckMiddleTierRole();
+			List<Benefit> listBenefitsAmount=listBenefits.FindAll(x => x.MonetaryAmt>0 || (x.MonetaryAmt==0 && x.BenefitType==InsBenefitType.Deductible));
+			List<Benefit> listBenefitsPat=listBenefitsAmount.FindAll(x => x.PatPlanNum!=0);
+			listBenefits.RemoveAll(x => x.PatPlanNum==0
+				&& listBenefitsPat.Exists(y => IsSameScope(x,y) && (x.TimePeriod==BenefitTimePeriod.Lifetime)==(y.TimePeriod==BenefitTimePeriod.Lifetime)));
+			//The patient's own without an amount would otherwise be taken in place of the plan's.
+			listBenefits.RemoveAll(x => x.PatPlanNum!=0 && !listBenefitsPat.Contains(x) && listBenefitsAmount.Exists(y => y.PatPlanNum==0 && IsSameScope(x,y)));
+		}
+
+		///<summary>The same level (person or family) and the same codes. Between the plan's and the patient's own, no category and the category General are the same codes.</summary>
 		private static bool IsSameScope(Benefit benefitOther,Benefit benefit) {
 			Meth.NoCheckMiddleTierRole();
+			bool isSameOwner=(benefitOther.PatPlanNum==0)==(benefit.PatPlanNum==0);
+			long getCovCatNum(Benefit benefitOne) => !isSameOwner && benefitOne.CovCatNum!=0 && CovCats.GetEbenCat(benefitOne.CovCatNum)==EbenefitCategory.General ? 0 : benefitOne.CovCatNum;
 			return benefitOther.QuantityQualifier==BenefitQuantity.None && benefit.QuantityQualifier==BenefitQuantity.None
-				&& benefitOther.PlanNum==benefit.PlanNum && benefitOther.PatPlanNum==benefit.PatPlanNum
 				&& (benefitOther.CoverageLevel==BenefitCoverageLevel.Family)==(benefit.CoverageLevel==BenefitCoverageLevel.Family)
-				&& benefitOther.CodeNum==benefit.CodeNum && benefitOther.CodeGroupNum==benefit.CodeGroupNum && benefitOther.CovCatNum==benefit.CovCatNum;
+				&& benefitOther.CodeNum==benefit.CodeNum && benefitOther.CodeGroupNum==benefit.CodeGroupNum && getCovCatNum(benefitOther)==getCovCatNum(benefit);
 		}
 
 		private static bool TighterLimitExists(List<Benefit> listBenefitsShort,Benefit benefit,ClaimProcHist claimProcHist) 

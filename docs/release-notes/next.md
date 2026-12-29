@@ -252,6 +252,10 @@ the program sends, and when, in the [privacy statement](../privacy.md).
   for a code group it was always the empty one, and the estimate had no limit. The insurance boxes showed no maximum, or 0.00. Now the one with an amount counts and is shown.
 - **Insurance boxes: with a maximum without a category and another one on the category General, the one on General is shown,** which is the one the estimates use. Example: $1,500 without a category and $1,000 on General;
   the box showed $1,500, and now $1,000.
+- **Insurance estimates and boxes: a patient's own maximum or deductible replaces the plan's.** It depended on how it was entered: on a category the patient's own counted, without a category or for a single code the plan's,
+  for a code group the lower limit and the higher deductible. The box showed the lower maximum and the higher deductible. Now the patient's own counts everywhere for the same procedures, person or family, and period (a year
+  or life), a deductible of 0.00 too. The plan's limits for other procedures, such as $500 for crowns, still hold. Example: the plan's maximum is $1,500 and the patient's own $2,000; the estimates went up to $1,500, and now
+  up to $2,000.
 - **Insurance estimates: a patient's own percentage for a single code counts.** The plan's percentage for the same code could be taken instead, for example with a second insurance.
 - Family, insurance: a deductible for a code group or a single code names it; it looked like the plan's general deductible. The sheet fields insPercentages and ins2Percentages name the code group or the code too; there was only
   a percentage.
