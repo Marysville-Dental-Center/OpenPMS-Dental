@@ -45,7 +45,7 @@ namespace OpenPmsDental {
 				}
 				row=new GridRow();
 				row.Cells.Add(listPats[i][0]);//patName
-				row.Cells.Add(listPats[i][1]);//Birthdate
+				row.Cells.Add(listPats[i][1]);//Birthdate, as this user may see it
 				row.Cells.Add(listPats[i][2]);//Gender
 				row.Cells.Add(listPats[i][3]);//SSN
 				gridPidInfo.ListGridRows.Add(row);
@@ -90,7 +90,7 @@ namespace OpenPmsDental {
 					listFieldHL7s.Add(new FieldHL7(fields[j]));
 				}
 				string patName="";
-				string birthdate="";
+				DateTime birthdate=DateTime.MinValue;
 				string gender="";
 				string ssn="";
 				for(int j=0;j<hL7DefSegmentPid.hl7DefFields.Count;j++) {
@@ -112,7 +112,7 @@ namespace OpenPmsDental {
 							continue;
 						case "patBirthdateAge":
 							//LabCorp sends the birthdate and age in years, months, and days like yyyyMMdd^YYY^MM^DD
-							birthdate=FieldParserMedLab.DateTimeParse(listFieldHL7s[itemOrder].GetComponentVal(0)).ToShortDateString();
+							birthdate=FieldParserMedLab.DateTimeParse(listFieldHL7s[itemOrder].GetComponentVal(0)).Date;
 							continue;
 						case "pat.Gender":
 							gender=Lan.g("enumPatientGender",FieldParser.GenderParse(listFieldHL7s[itemOrder].GetComponentVal(0)).ToString());
@@ -127,17 +127,18 @@ namespace OpenPmsDental {
 							continue;
 					}
 				}
+				string birthdateKey=birthdate.ToString("yyyyMMdd",System.Globalization.CultureInfo.InvariantCulture);//two birth dates are two rows, also where neither is shown
 				bool isDuplicate=false;
 				for(int j=0;j<listPats.Count;j++) {
 					if(listPats[j].Length<4) {//should never happen
 						continue;
 					}
-					if(listPats[j][0]==patName &&  listPats[j][1]==birthdate &&  listPats[j][2]==gender &&  listPats[j][3]==ssn) {
+					if(listPats[j][0]==patName &&  listPats[j][4]==birthdateKey &&  listPats[j][2]==gender &&  listPats[j][3]==ssn) {
 						isDuplicate=true;
 					}
 				}
 				if(!isDuplicate) {
-					listPats.Add(new string[] { patName,birthdate,gender,ssn });
+					listPats.Add(new string[] { patName,MedLabPatientCheck.GetBirthdateShown(birthdate,PatientCur),gender,ssn,birthdateKey });
 				}
 			}
 			return listPats;
@@ -187,6 +188,7 @@ namespace OpenPmsDental {
 			}
 			PatientCur=Patients.GetPat(frmPatientSelect.PatNumSelected);
 			textName.Text=PatientCur.GetNameFL();
+			FillGridPatInfo();//whether the birth date is this patient's
 			labelExistingLab.Visible=true;
 		}
 

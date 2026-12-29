@@ -17,6 +17,7 @@ using OpenPmsDental;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.HL7;
+using OpenPmsDentalTests;
 using UnitTestsCore;
 
 namespace BPROCTests {
@@ -766,6 +767,24 @@ namespace BPROCTests {
 			StringAssert.Contains(GetText(Read(string.Join("\r",Msh(),Pid(patient.PatNum.ToString(),name:"SMITHERS^JOHN"),Orc(),Obr("T1"),Obx("R1"),Zps())).Single(),patient),"SMITHERS, JOHN, 2/10/1980");
 			Assert.AreEqual("",GetText(Read(string.Join("\r",Msh(),Pid(patient.PatNum.ToString()),Orc(),Obr("T1"),Obx("R1"),Zps())).Single(),patient));
 			StringAssert.Contains(GetText(Read(string.Join("\r",Msh(),Pid("",name:"NOBODY^JANE"),Orc(),Obr("T1"),Obx("R1"),Zps())).Single(),null),"NOBODY, JANE, 2/10/1980");
+			//The window that chooses its patient: by the user's right (PII-MASK).
+			string GetBirthdate(Patient? patientChosen,string sent="19800210") {
+				string birthdate="";
+				WindowRig.Run(() => {
+					using FormMedLabPatSelect formMedLabPatSelect=new FormMedLabPatSelect { PatientCur=patientChosen,ListMedLabs=Read(string.Join("\r",Msh(),Pid("",name:"NOBODY^JANE",birthdate:sent),Orc(),Obr("T1"),Obx("R1"),Zps())) };
+					Assert.AreNotEqual(IntPtr.Zero,formMedLabPatSelect.Handle);
+					WindowRig.Call(formMedLabPatSelect,"FormMedLabPatSelect_Load");
+					birthdate=WindowRig.Get<OpenPmsDental.UI.GridOD>(formMedLabPatSelect,"gridPidInfo").ListGridRows.Single().Cells[1].Text;
+				});
+				return birthdate;
+			}
+			Assert.AreEqual("2/10/1980",GetBirthdate(patient));
+			Assert.AreEqual("not sent",GetBirthdate(patient,sent:""));
+			using TestUser testUser=new TestUser(EnumPermType.ChartModule);
+			Assert.AreEqual("x/xx/xxxx",GetBirthdate(null));
+			Assert.AreEqual("x/xx/xxxx (same)",GetBirthdate(patient));
+			Assert.AreEqual("x/xx/xxxx (different)",GetBirthdate(patient,sent:"19810210"));
+			Assert.AreEqual("not sent",GetBirthdate(patient,sent:""));
 		}
 		#endregion Whose lab it is
 

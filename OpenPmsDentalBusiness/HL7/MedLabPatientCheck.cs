@@ -21,8 +21,9 @@ namespace OpenPmsDentalBusiness.HL7 {
 			}
 		}
 
-		public override string ToString() {
-			List<string> listParts=new List<string> { LName,FName,Birthdate.Year<1880 ? "" : Birthdate.ToShortDateString() };
+		///<summary>As a window shows it to this user (PII-MASK).</summary>
+		public string GetShown() {
+			List<string> listParts=new List<string> { LName,FName,Birthdate.Year<1880 ? "" : MessageTextShown.GetBirthdateShown(Birthdate.ToShortDateString()) };
 			return string.Join(", ",listParts.Where(x => x!=""));
 		}
 	}
@@ -75,6 +76,19 @@ namespace OpenPmsDentalBusiness.HL7 {
 				return isBirthdate ? "" : "birth date";
 			}
 			return isBirthdate ? "name" : "name and birth date";
+		}
+
+		///<summary>The birth date in the message for the window that chooses the patient, by the user's right (PII-MASK). Without the right it says whether it is the chosen patient's, so that the right one can still be
+		///chosen.</summary>
+		public static string GetBirthdateShown(DateTime birthdateInMessage,Patient? patient) {
+			if(birthdateInMessage.Year<1880) {
+				return Lans.g("MedLabs","not sent");
+			}
+			string shown=MessageTextShown.GetBirthdateShown(birthdateInMessage.ToShortDateString());
+			if(patient==null || Security.IsAuthorized(EnumPermType.PatientDOBView,true)) {
+				return shown;
+			}
+			return shown+" ("+(birthdateInMessage.Date==patient.Birthdate.Date ? Lans.g("MedLabs","same") : Lans.g("MedLabs","different"))+")";
 		}
 
 		///<summary>Letters and digits only, in any case and without accents, and a first name without the middle initial after it.  A name as long as the laboratory sends (length) is the beginning of the chart's.</summary>

@@ -19,6 +19,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDental;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.HL7;
 using OpenPmsDentalBusiness.Api.PatientsArea;
 using OpenPmsDentalTests;
 using UnitTestsCore;
@@ -559,6 +560,25 @@ namespace BPROCTests {
 			finally {
 				File.Delete(file);
 			}
+		}
+
+		///<summary>The birth date that a laboratory's message names, in the windows that say whose lab it is.</summary>
+		[TestMethod]
+		public void TheBirthDateInALabsMessage_IsMaskedWithoutTheRight() {
+			string pid="PID|1||||SAMPLE^JANE||19840317||||||||||||"+SSN;
+			Assert.AreEqual("SAMPLE, JANE, 3/17/1984",MedLabPatientCheck.Read(pid).GetShown().Replace("03/","3/"));
+			SignInWithoutTheRights();
+			string dateMasked=Regex.Replace(new DateTime(1984,3,17).ToShortDateString(),"[0-9]","x");
+			WindowRig.Run(() => {
+				using FormMedLabEdit formMedLabEdit=new FormMedLabEdit { ListMedLabs=new List<MedLab> { new MedLab { OriginalPIDSegment=pid,SpecimenID="S",SpecimenIDFiller="S" } } };
+				Assert.AreNotEqual(IntPtr.Zero,formMedLabEdit.Handle);
+				WindowRig.Call(formMedLabEdit,"ShowMessagePatient");
+				Assert.AreEqual("The laboratory's message is for SAMPLE, JANE, "+dateMasked+".",WindowRig.Get<Label>(formMedLabEdit,"labelMessagePatient").Text);
+				using FormEhrLabOrderImport formEhrLabOrderImport=new FormEhrLabOrderImport { Hl7LabMessage="MSH|^~\\&|LAB\r\nPID|1||||SAMPLE^JANE||19840317|F||" };
+				Assert.AreNotEqual(IntPtr.Zero,formEhrLabOrderImport.Handle);
+				WindowRig.Call(formEhrLabOrderImport,"FillPatientInfo");
+				Assert.AreEqual("xxxxxxxx",WindowRig.Get<Control>(formEhrLabOrderImport,"textBirthdate").Text);
+			});
 		}
 
 		///<summary>Account at a collection agency: the raw message names the guarantor's and the patient's own values.</summary>

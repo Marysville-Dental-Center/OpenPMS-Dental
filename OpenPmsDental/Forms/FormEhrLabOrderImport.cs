@@ -83,7 +83,7 @@ namespace OpenPmsDental {
 				listBoxNames.Items.Add(patName);
 			}
 			//Birthdate
-			textBirthdate.Text=PIDFields[7];
+			textBirthdate.Text=MessageTextShown.GetBirthdateShown(PIDFields[7]);//PII-MASK
 			//Gender
 			textGender.Text=PIDFields[8];
 			//Race(s)

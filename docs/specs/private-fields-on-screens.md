@@ -51,6 +51,7 @@ Raw Message, Send Claims' history, eligibility, the HL7 windows and a collection
 | Outstanding Insurance Claims | nothing: both birth dates are whole for whoever may run the report, in the list and below it (owner, 2026-12-28) | - |
 | Advertising patient list, Patients Sharing an E-mail Address, Patient Status Setter, the EHR's patient lists | birth date | right-click |
 | MedLab Edit, Infobutton, Edit Screening, Add Clone | birth date | in the box |
+| MedLab Edit, its window that chooses the patient, and Import of a lab order: what the laboratory's message says | birth date, by the right alone (section 2a). The window that chooses the patient says beside the mask whether it is the chosen patient's: "same" or "different", or "not sent" | no |
 | Edit Referral of a patient | number | button beside the box |
 | The title bar, when it shows the birth date | left out | no |
 | The message that an e-mail address is another patient's | birth date left out | no |

@@ -32,6 +32,11 @@ namespace OpenPmsDentalBusiness {
 		private static readonly Dictionary<string,int> _dictHl7Birth=new Dictionary<string,int> { ["PID"]=7,["IN1"]=18,["GT1"]=8,["NK1"]=16 };
 		private static readonly Dictionary<string,int> _dictHl7Ssn=new Dictionary<string,int> { ["PID"]=19,["IN1"]=49,["IN2"]=2,["GT1"]=12,["NK1"]=37 };
 
+		///<summary>A birth date that was read out of a message, for this user: by the right alone, as the message itself.</summary>
+		public static string GetBirthdateShown(string birthdate) {
+			return Security.IsAuthorized(EnumPermType.PatientDOBView,true) ? birthdate : Regex.Replace(birthdate,"[0-9]","x");
+		}
+
 		///<summary>The text for this user.</summary>
 		public static string GetShown(string? text) {
 			return GetShown(text,null);

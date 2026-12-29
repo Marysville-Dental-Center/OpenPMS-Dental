@@ -281,7 +281,7 @@ namespace OpenPmsDental {
 			if(PatCur==null) {
 				MedLabMessagePatient medLabMessagePatient=listMedLabMessagePatients.Find(x => !x.IsBlank);
 				if(medLabMessagePatient!=null) {
-					text=Lan.g(this,"The laboratory's message is for")+" "+medLabMessagePatient.ToString()+".";
+					text=Lan.g(this,"The laboratory's message is for")+" "+medLabMessagePatient.GetShown()+".";
 				}
 			}
 			else {
@@ -294,7 +294,7 @@ namespace OpenPmsDental {
 		}
 
 		private string GetTextAnother(MedLabMessagePatient medLabMessagePatient,string difference) {
-			return Lan.g(this,"The laboratory's message is for")+" "+(medLabMessagePatient.IsBlank ? Lan.g(this,"a patient without a name or birth date") : medLabMessagePatient.ToString())+". "
+			return Lan.g(this,"The laboratory's message is for")+" "+(medLabMessagePatient.IsBlank ? Lan.g(this,"a patient without a name or birth date") : medLabMessagePatient.GetShown())+". "
 				+Lan.g(this,"It has another "+difference+" than this chart. Check that the lab belongs here, or choose its patient with the ... button.");
 		}
 

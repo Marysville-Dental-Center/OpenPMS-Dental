@@ -7,6 +7,7 @@
 # Added on purpose since (READS-APPT, part 4): FormASAP asks for the recalls that are chosen, whole, before Edit Recall opens or a save changes them; the list from the OpenPMS API has only their numbers.
 # Added on purpose since (schedule copy): UserControlApptGeneral shows the settings of the copy of the schedule, which are answered from the lists in memory.
 # Added on purpose since (READS-RECALLS, "The windows"): FormBilling and FormRecallList name the method that makes a table of an answer (BillingReads.ReadBilling, AppointmentLists.ReadRecalls), which came in the background: nothing waits for it.
+# Added on purpose since (PII-MASK): FormMedLabPatSelect and FormEhrLabOrderImport ask how a message's birth date is shown to this user (MedLabPatientCheck.GetBirthdateShown, MessageTextShown.GetBirthdateShown), which is answered from the rights in memory, as FormMedLabHL7MsgText does.
 AboutBoxInfo	1
 AccountChargeRunL	2
 AiDental	1
@@ -219,7 +220,7 @@ FormEhrElectronicCopy	3
 FormEhrGrowthCharts	2
 FormEhrLabImageEdit	5
 FormEhrLabOrderEdit2014	9
-FormEhrLabOrderImport	7
+FormEhrLabOrderImport	8
 FormEhrLabOrders	6
 FormEhrLabPanelEdit	2
 FormEhrLabPanelImport	4
@@ -359,7 +360,7 @@ FormMaintWorkDays	1
 FormMaterialsUsed	12
 FormMedLabEdit	10
 FormMedLabHL7MsgText	1
-FormMedLabPatSelect	1
+FormMedLabPatSelect	2
 FormMedLabResultHist	2
 FormMedLabs	5
 FormMedPat	2
