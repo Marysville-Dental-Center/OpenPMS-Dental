@@ -203,7 +203,13 @@ namespace ApiTrialTests.Reads {
 			yield return Make("Clearinghouses, the clinics' rows",ApiOperations.ListClearinghouses,new[] { "Clearinghouses.GetAllNonHq" },x => new[] { Ask("whose they are, and the export path",() => Clearinghouses.GetAllNonHq()
 				.Select(y => y.HqClearinghouseNum+" "+y.ClinicNum+" "+y.ExportPath).OrderBy(y => y,StringComparer.Ordinal).ToList()) });
 			yield return Make("Edit Clearinghouse",ApiOperations.GetClearinghouseEdit,Array.Empty<string>(),x => GetNums(x,"clearinghouse","HqClearinghouseNum").Take(COUNT).Select(y => Ask("ClearinghouseNum "+y,() => ShowClearinghouse(y))));
-			yield return Make("Patients to merge",ApiOperations.GetFamilyModule,new[] { "PatientForMerge.Get" },x => Each(x,"patient","PatNum",y => y==NONE ? null : Show(PatientForMerge.Get(y))));
+			ReadTrial readTrialMerge=Make("Patients to merge",ApiOperations.GetFamilyModule,new[] { "PatientForMerge.Get" },x => GetNums(x,"patient","PatNum").Where(y => y!=NONE).Select(y => new ReadCase("PatNum "+y,() => {
+				SecurityLogs.MakeLogEntry(EnumPermType.FamilyModule,y,"");//the program's own window writes none (the port note)
+				return Show(PatientForMerge.Get(y));
+			},() => Show(PatientForMerge.Get(y)))));
+			readTrialMerge.Writes=new[] { EnumPermType.FamilyModule };
+			readTrialMerge.IsLineEachTime=true;
+			yield return readTrialMerge;
 			yield return Make("Patients to merge, who they are",ApiOperations.GetPatientsToMerge,new[] { "PatientForMerge.GetShown" },x => Each(x,"patient","PatNum",y => y==NONE ? null : ShowWho(PatientForMerge.GetShown(y).PatientCur)));
 			yield return Make("Database Maintenance, the checks",ApiOperations.ListMaintenanceChecks,new[] { "DatabaseMaintenances.GetForDisplay" },x => After(() => DatabaseMaintenances.GetForDisplay(GetCheckNames()),
 				Ask("hidden, old and last run",() => DatabaseMaintenances.GetForDisplay(GetCheckNames()).FindAll(y => GetCheckNames().Contains(y.MethodName)).OrderBy(y => y.MethodName,StringComparer.Ordinal)
