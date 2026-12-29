@@ -18,8 +18,8 @@ All of it switched off (`ApiRouting.AreasReadInThisBuild` is empty): with it off
 |---|---|---|
 | 0 | [A typed estimate over a frequency limit](#deviations) counts for the second coverage as for the first; the insurance box of the dashboard and the module takes the history of its own patient | built |
 | 1 | The module from `getTreatPlanModule`: the plans, the rows of active, inactive and saved plans, the summary with the coverage or the discount plan, the pre-authorizations; the module as the screen of a save | built, switched off |
-| 2 | The plan windows: a saved plan, a current plan, a procedure of a plan, signing, discounts, Add Procedures | next |
-| 3 | The discount plan windows | next |
+| 2 | The plan windows: a saved plan (`getTreatPlan`), a current or a new one (`getTreatPlanEdit`), and what is printed, e-mailed or signed (`getTreatPlanModule` for the one plan, with its signatures and the tooth chart), each one call. A row of a saved plan, Discount and Add Procedures ask nothing: they work with what the module has | built, switched off |
+| 3 | A patient's discount plan (`getDiscountPlanSub`). The list of the discount plans and Edit Discount Plan are of the [setup windows](READS-SETUP.md) | built, switched off |
 | 4 | Deleting the marked procedures uses the `ETag` of each row, in place of reading every procedure once more. A row without one (the service does not take it from here, or it is locked) is read as today, or its refusal is said | when the API client has the `ETag` of `TreatPlanModuleRow` |
 
 **What the specification lacked,** asked for on 2026-12-28 and taken since: the histories of the updates (`UpdateHistories` in `getReferenceData`), the pop-ups as a part of this answer (`PopUps`), `ClinicNum` and `MedType` of a preauthorization, `ProcDate` of a row, which the Sort tab orders by after the priority,
@@ -53,11 +53,15 @@ The figures of the three boxes are worked out in one place, `BenefitsLeft`, for 
 | Something is saved, or a colleague changes something, while the plan is on the screen | the first plan was selected again, the boxes were as at the start, and a note being typed was stored or lost with the refresh | the selected plan and rows, the boxes and the note that is being typed stay | the module is brought again by itself, at a moment the user does not choose |
 | Another patient, and the day beside "Estimated as of" | the window stands still until all is read | the former content goes, "Loading..." stands in its place after a moment, and nothing works on the patient before | [5.3](../specs/api-reads.md) |
 | The plans are behind the procedures | brought in step before they are shown | shown, then brought in step by one save, and shown again. With the saves of the area switched off nothing is stored: both are switched on together | 1.2 as built, above |
+| A plan's window, and the discount plan of a patient | the window came when all was read | the window comes at once, "Loading..." in it after a moment, and nothing in it works until the answer is there. Without an answer it says why and closes | [5.3](../specs/api-reads.md) |
+| Print, e-mail and sign | the plan as the module had read it (sign: as it is now) | the plan, its rows and the tooth chart as they are stored now. When it was deleted meanwhile, "This treatment plan was deleted by someone else." and the module is shown again | the paper could be of a plan that was signed or changed since |
+| The discount plan of a patient, removed or changed by somebody else since the Family module was drawn | the message, before the window | the same message in front of the window, which closes, and the module is shown again | one call and not two |
 
 **What still reads the database** when the module is read through the API, each until its own area moves:
 
 - **The sheet** of a printed, e-mailed or signed plan: `SheetFiller` fills the practice's fields, until `fillSheet` ([READS-IMAGES](READS-IMAGES.md)). The classic printout reads the whole patient for the birth date, which the answer masks.
-- **Windows and saves that need whole rows:** Save TP, the preauthorization, Discount, Edit Procedure and the current plan's window read the patient, the procedures and the coverage when they are opened, not before.
+- **Windows and saves that need whole rows:** Save TP, the preauthorization, Discount and Edit Procedure read the patient, the procedures and the coverage when they are opened, not before.
+- **The time of a signature** (`MiscData.GetNowDateTime`), and the file behind View of a stored copy.
 - **Update Fees.**
 
 ## Published since

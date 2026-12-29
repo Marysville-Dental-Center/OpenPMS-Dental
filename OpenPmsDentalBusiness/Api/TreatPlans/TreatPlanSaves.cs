@@ -69,7 +69,8 @@ namespace OpenPmsDentalBusiness.Api.TreatPlansArea {
 		///<summary>Edit Treatment Plan's Save of an active or inactive plan: a new one (treatPlanOld null) or one the window read (treatPlanOld), with all its
 		///procedures, and Make Active. The plan's columns, and a new one's key, are set to what is stored. Throws ApiPreconditionFailedException when someone else
 		///changed what this save changes: nothing is saved then.</summary>
-		public static void SaveCurrent(TreatPlan treatPlan,TreatPlan? treatPlanOld,bool isMakingActive,List<Procedure> listProcedures) {
+		///<param name="stored">The plan as it is stored now, with its ETag, when the caller has just read it. Null: read here.</param>
+		public static void SaveCurrent(TreatPlan treatPlan,TreatPlan? treatPlanOld,bool isMakingActive,List<Procedure> listProcedures,(TreatPlan treatPlan,string eTag)? stored=null) {
 			JsonObject body=new JsonObject();
 			if(treatPlanOld==null || isMakingActive || treatPlan.Heading!=treatPlanOld.Heading) {
 				body["Heading"]=treatPlan.Heading;//with MakeActive always: the API would give a plan named by the program its new name again
@@ -94,7 +95,7 @@ namespace OpenPmsDentalBusiness.Api.TreatPlansArea {
 			else {
 				apiOperation=ApiOperations.SaveTreatPlanEdit;
 				jsonObjectAnswer=TreatPlanCalls.Save<JsonObject>(treatPlan,apiOperation,body,treatPlanOld.TreatPlanNum,() => {
-					(TreatPlan treatPlanStored,string eTag)=TreatPlanCalls.Read(treatPlanOld.TreatPlanNum);
+					(TreatPlan treatPlanStored,string eTag)=stored??TreatPlanCalls.Read(treatPlanOld.TreatPlanNum);
 					//Only what is sent can take away what somebody else wrote: a text that nobody touched here is theirs, and is kept, as the program does it.
 					if(treatPlanStored.TPStatus!=treatPlanOld.TPStatus || (body.ContainsKey("Heading") && !IsOneOf(treatPlanStored.Heading,treatPlan.Heading,treatPlanOld.Heading))
 						|| (body.ContainsKey("Note") && !IsOneOf(treatPlanStored.Note,treatPlan.Note??"",treatPlanOld.Note))

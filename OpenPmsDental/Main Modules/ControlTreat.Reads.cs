@@ -161,16 +161,6 @@ namespace OpenPmsDental {
 			return IsReadThroughApi ? Patients.GetPat(PatientCur.PatNum)??PatientCur : PatientCur;
 		}
 
-		///<summary>With its signatures and every column, for a window that shows or saves the plan. As the module has it when it is gone: the window says so when it saves.</summary>
-		private TreatPlan GetPlanWhole(TreatPlan treatPlan) {
-			TreatPlan? treatPlanWhole=IsReadThroughApi ? TreatPlans.GetOne(treatPlan.TreatPlanNum) : null;
-			if(treatPlanWhole==null) {
-				return treatPlan;
-			}
-			treatPlanWhole.ListProcTPs=treatPlan.ListProcTPs;//the rows as they are shown
-			return treatPlanWhole;
-		}
-
 		///<summary>Puts whole rows in the place of those that only show, before a window or a save that works on them. The module is read again afterwards.</summary>
 		private void ReadWhole() {
 			if(!IsReadThroughApi) {

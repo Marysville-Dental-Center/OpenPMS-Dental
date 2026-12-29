@@ -223,12 +223,12 @@ namespace OpenPmsDentalBusiness.Api {
 					arrayOperationIds=new[] { "runReport","getReportRun","listReportRunRows","cancelReportRun" };
 					break;
 				case ApiArea.TreatmentPlans://READS-TP
-					arrayOperationIds=new[] { "getTreatPlanModule","getTreatPlan" };
+					arrayOperationIds=new[] { "getTreatPlanModule","getTreatPlan","getTreatPlanEdit" };
 					break;
-				case ApiArea.InsuranceSetup://READS-INS; READS-SETUP
+				case ApiArea.InsuranceSetup://READS-INS; READS-SETUP; READS-TP
 					arrayOperationIds=new[] { "getInsPlansToChoose","getInsPlanEdit","listInsPlanSubscribers","getInsPlanBenefitNotes","getInsSubUse","getDiscountPlan","listDiscountPlans",
 						"listFeeSchedGroups","getFeeSchedNote","listFeeSchedNotes","listDiscountPlanPatients","listRecordUses","listCarriersShown","listInsPlansShown",
-						"countUnusedInsPlans","getProcedureCodeWhole","listFees","listInsBlueBookRules" };
+						"countUnusedInsPlans","getProcedureCodeWhole","listFees","listInsBlueBookRules","getDiscountPlanSub" };
 					break;
 				case ApiArea.Claims://READS-INSPAY
 					arrayOperationIds=new[] { "getClaimPaymentEdit","listInsurancePayments","listOutstandingClaims" };

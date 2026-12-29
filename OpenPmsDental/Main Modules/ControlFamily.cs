@@ -319,6 +319,15 @@ namespace OpenPmsDental{
 				return;
 			}
 			//Handle if the patient has a discount plan
+			if(_discountPlanSub!=null && FormDiscountPlanSubEdit.IsReadThroughApi) {//READS-TP: the window says it when the plan was removed or changed
+				using FormDiscountPlanSubEdit formDiscountPlanSubEditRead=new FormDiscountPlanSubEdit();
+				formDiscountPlanSubEditRead.DiscountPlanSubCur=_discountPlanSub;
+				if(formDiscountPlanSubEditRead.ShowDialog()!=DialogResult.OK && !formDiscountPlanSubEditRead.IsChangedElsewhere) {
+					return;
+				}
+				ModuleSelected(_patient.PatNum);
+				return;
+			}
 			if(_discountPlanSub!=null) {
 				DiscountPlanSub discountPlanSub=DiscountPlanSubs.GetSubForPat(_patient.PatNum);
 				if(discountPlanSub==null) {
@@ -2621,6 +2630,7 @@ namespace OpenPmsDental{
 				using FormDiscountPlanSubEdit formDiscountPlanSubEdit=new FormDiscountPlanSubEdit();
 				formDiscountPlanSubEdit.DiscountPlanCur=formDiscountPlans.DiscountPlanSelected;
 				formDiscountPlanSubEdit.PatNum=_patient.PatNum;
+				formDiscountPlanSubEdit.PatientName=_patient.GetNameLF();
 				if(formDiscountPlanSubEdit.ShowDialog()!=DialogResult.OK || formDiscountPlanSubEdit.DiscountPlanSubCur==null) {
 					return;//User either clicked Cancel or Drop, nothing to do.
 				}

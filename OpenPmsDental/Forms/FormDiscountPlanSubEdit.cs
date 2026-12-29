@@ -24,6 +24,10 @@ namespace OpenPmsDental {
 		}
 
 		private void FormDiscountPlanSubEdit_Load(object sender,EventArgs e) {
+			if(DiscountPlanSubCur!=null && IsReadThroughApi) {
+				Reads_Open();
+				return;
+			}
 			if(DiscountPlanSubCur!=null) {
 				DiscountPlanCur=DiscountPlans.GetPlan(DiscountPlanSubCur.DiscountPlanNum);
 				PatNum=DiscountPlanSubCur.PatNum;
@@ -54,7 +58,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			//Existing DiscountPlanSubCur.
-			textName.Text=Patients.GetLim(DiscountPlanSubCur.PatNum).GetNameLF();
+			textName.Text=PatientName??Patients.GetLim(DiscountPlanSubCur.PatNum).GetNameLF();
 			if(DiscountPlanSubCur.DateEffective.Year < 1880) {
 				textDateEffective.Text="";
 			}

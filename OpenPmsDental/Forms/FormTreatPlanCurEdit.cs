@@ -45,6 +45,10 @@ namespace OpenPmsDental {
 			if(TreatPlanCur==null || (TreatPlanCur.TPStatus!=TreatPlanStatus.Active && TreatPlanCur.TPStatus!=TreatPlanStatus.Inactive)) {
 				throw new Exception("No treatment plan loaded.");
 			}
+			if(IsReadThroughApi) {
+				Reads_Open();
+				return;
+			}
 			if(TreatPlanCur.TreatPlanNum!=0) {
 				TreatPlanCur=TreatPlans.GetOne(TreatPlanCur.TreatPlanNum);
 				if(TreatPlanCur==null) {
@@ -55,14 +59,19 @@ namespace OpenPmsDental {
 				_treatPlanOld=TreatPlanCur.Copy();
 			}
 			_treatPlanUnassigned=TreatPlans.GetUnassigned(TreatPlanCur.PatNum);
-			this.Text=TreatPlanCur.Heading+" - {"+Lans.g(this,TreatPlanCur.TPStatus.ToString())+"}";
 			_listTreatPlanAttachesAll=TreatPlanAttaches.GetAllForPatNum(TreatPlanCur.PatNum);
-			_listTreatPlanAttaches=_listTreatPlanAttachesAll.FindAll(x => x.TreatPlanNum==TreatPlanCur.TreatPlanNum);
 			_listProceduresAll=Procedures.GetProcsByStatusForPat(TreatPlanCur.PatNum,new[] { ProcStat.TP,ProcStat.TPi });
+			_listAppointments=Appointments.GetMultApts(_listProceduresAll.SelectMany(x => new[] { x.AptNum,x.PlannedAptNum }).Distinct().Where(x => x>0).ToList());
+			Fill();
+		}
+
+		///<summary>From the plan, the patient's planned procedures, their appointments and the plans they are on.</summary>
+		private void Fill() {
+			this.Text=TreatPlanCur.Heading+" - {"+Lans.g(this,TreatPlanCur.TPStatus.ToString())+"}";
+			_listTreatPlanAttaches=_listTreatPlanAttachesAll.FindAll(x => x.TreatPlanNum==TreatPlanCur.TreatPlanNum);
 			ProcedureLogic.SortProcedures(_listProceduresAll);
 			_listProcedures=_listProceduresAll.FindAll(x => _listTreatPlanAttaches.Any(y => x.ProcNum==y.ProcNum) 
 				|| (TreatPlanCur.TPStatus==TreatPlanStatus.Active && (x.AptNum>0 || x.PlannedAptNum>0)));
-			_listAppointments=Appointments.GetMultApts(_listProceduresAll.SelectMany(x => new[] { x.AptNum,x.PlannedAptNum }).Distinct().Where(x => x>0).ToList());
 			textHeading.Text=TreatPlanCur.Heading;
 			textNote.Text=TreatPlanCur.Note;
 			FillGrids();
@@ -125,7 +134,7 @@ namespace OpenPmsDental {
 					displaySurf=Tooth.GetSextant(listProcedures[i].Surf,(ToothNumberingNomenclature)PrefC.GetInt(PrefName.UseInternationalToothNumbers));
 				}
 				else {
-					displaySurf=ProcLingualClassVs.SurfToDisplay(listProcedures[i]);//LINGUAL-V: L5 and B5
+					displaySurf=GetSurfShown(listProcedures[i]);//LINGUAL-V: L5 and B5
 				}
 				row.Cells.Add(displaySurf);
 				row.Cells.Add(procedureCode.ProcCode);
@@ -314,6 +323,12 @@ namespace OpenPmsDental {
 			TreatPlanCur.Note=textNote.Text;
 			TreatPlanCur.UserNumPresenter=0;
 			TreatPlanCur.TPType=(TreatPlanType)comboPlanType.SelectedIndex;
+			if(IsReadThroughApi) {
+				if(TreatPlansL.TrySave(this,Reads_Save)) {
+					DialogResult=DialogResult.OK;
+				}
+				return;
+			}
 			if(TreatPlanCalls.IsOn()) {//MA-ROUTE-TP: the plan, its procedures and Make Active in one save
 				List<Procedure> listProceduresPlannedNow=Procedures.GetProcsByStatusForPat(TreatPlanCur.PatNum,new[] { ProcStat.TP,ProcStat.TPi });
 				List<Procedure> listProceduresToSave=TreatPlanSaves.GetProceduresToSave(_listProcedures,listProceduresPlannedNow,TreatPlanCur.TPStatus==TreatPlanStatus.Active);

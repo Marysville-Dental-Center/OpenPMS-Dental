@@ -1323,7 +1323,7 @@ namespace OpenPmsDental{
 			//	return;//there is nothing to edit if user clicks on current.
 			//}
 			long tpNum=_listTreatPlans[e.Row].TreatPlanNum;
-			TreatPlan treatPlanSelected=_listTreatPlans[e.Row].TPStatus==TreatPlanStatus.Saved ? _listTreatPlans[e.Row] : GetPlanWhole(_listTreatPlans[e.Row]);//a saved one's window reads it itself
+			TreatPlan treatPlanSelected=_listTreatPlans[e.Row];//its window reads it once more
 			using ApiSaveScope apiSaveScope=SavesOfTreat();
 			if(treatPlanSelected.TPStatus==TreatPlanStatus.Saved) {
 				using FormTreatPlanEdit formTreatPlanEdit=new FormTreatPlanEdit(treatPlanSelected);

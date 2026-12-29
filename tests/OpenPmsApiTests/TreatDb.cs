@@ -389,7 +389,10 @@ namespace OpenPmsApi.Tests {
 	///<summary>getTreatPlanModule from FuncGetAnswer (the patient, as of a day): null for a patient that does not exist. Leaves out what was not asked for.</summary>
 	internal sealed class TreatPractice:ScreenPractice {
 		public const string PATH="/api/v1/treatplanmodules/";
+		public const string PATH_EDIT="/TreatPlanEdit";
 		public Func<long,DateTime,JsonObject?> FuncGetAnswer;
+		///<summary>getTreatPlanEdit: the patient, and the plan or 0. Null: the plan does not exist.</summary>
+		public Func<long,long,JsonObject?>? FuncGetEdit;
 		///<summary>Whose rows come only when they are asked for by themselves.</summary>
 		public readonly HashSet<long> HashSetLeftOut=new HashSet<long>();
 		///<summary>Left out of the answer though it was asked for.</summary>
@@ -400,10 +403,13 @@ namespace OpenPmsApi.Tests {
 		}
 
 		protected override bool IsOfScreen(string path) {
-			return path.StartsWith(PATH,StringComparison.Ordinal);
+			return path.StartsWith(PATH,StringComparison.Ordinal) || path.EndsWith(PATH_EDIT,StringComparison.Ordinal);
 		}
 
 		protected override JsonObject? Make(string path,Dictionary<string,string> dictQuery,JsonObject? jsonObjectSaved) {
+			if(path.EndsWith(PATH_EDIT,StringComparison.Ordinal)) {
+				return FuncGetEdit?.Invoke(long.Parse(path.Split('/')[^2],CultureInfo.InvariantCulture),dictQuery.TryGetValue("TreatPlanNum",out string? treatPlanNumEdit) ? long.Parse(treatPlanNumEdit,CultureInfo.InvariantCulture) : 0);
+			}
 			DateTime dateAsOf=dictQuery.TryGetValue("AsOf",out string? asOf) ? DateTime.ParseExact(asOf,"yyyy-MM-dd",CultureInfo.InvariantCulture) : DateTime.Today;
 			JsonObject? jsonObject=FuncGetAnswer(long.Parse(path=="" ? dictQuery["PatNum"] : path.Substring(PATH.Length),CultureInfo.InvariantCulture),dateAsOf)?.DeepClone().AsObject();
 			if(jsonObject==null) {
