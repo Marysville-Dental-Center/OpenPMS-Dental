@@ -319,6 +319,9 @@ namespace ApiTrialTests {
 					if(apiOperation==ApiOperations.ShowPatientField && readTrial.Rights.All(x => x==EnumPermType.PatientSSNView || x==EnumPermType.PatientDOBView)) {
 						continue;//one or the other by the field, so the specification says it in words
 					}
+					if(apiOperation==ApiOperations.GetRecordAuditTrail && readTrial.Rights.Length>0 && readTrial.Rights.All(x => apiOperation.Permission.Split(',').Contains(x.ToString()))) {
+						continue;//some of them by the kind of the record, in words too
+					}
 					string permission=string.Join(",",(apiOperation.Permission??"").Split(new[] { ',','|',' ' },StringSplitOptions.RemoveEmptyEntries).OrderBy(x => x,StringComparer.Ordinal));
 					if(permission!=rights) {
 						listProblems.Add(readTrial.Name+" has the rights \""+rights+"\", "+apiOperation.OperationId+" of the specification \""+apiOperation.Permission+"\"");

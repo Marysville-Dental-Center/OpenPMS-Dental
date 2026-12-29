@@ -116,8 +116,9 @@ INSERT INTO userodapptview (UserNum,ClinicNum,ApptViewNum) VALUES (6000001,0,2),
 		[TestMethod]
 		public void ThroughTheStandIn_EveryReadAndUser_NoDifference_AndTimes() {
 			using ReadsStandIn readsStandIn=new ReadsStandIn(Address);
-			//The Family module's answer is tried by OpenPmsApiTests.FamilyModuleTests; here its read runs direct against direct
-			List<ReadTrial> listReadTrials=ReadLists.All.Where(x => !x.Operations.Contains(ApiOperations.GetFamilyModule)).ToList();
+			//The answers for these are tried by OpenPmsApiTests (FamilyModuleTests, PatientSearchTests, AuditTrailTests); here their reads run direct against direct
+			ApiOperation[] arrayOperationsElsewhere=new[] { ApiOperations.GetFamilyModule,ApiOperations.SearchPatients,ApiOperations.GetAuditTrail,ApiOperations.GetRecordAuditTrail };
+			List<ReadTrial> listReadTrials=ReadLists.All.Where(x => !x.Operations.Intersect(arrayOperationsElsewhere).Any()).ToList();
 			ReadRun readRun=Run(isRouted:true,string.Join(";;",listReadTrials.Select(x => x.Name)),isMeasured:true,pathKnown:RepoFile.Find("tests","ApiTrialTests","KnownFaults","Reads","stand-in.tsv"));
 			Assert.AreEqual("",string.Join("\r\n",readsStandIn.Problems));
 			Assert.IsTrue(readRun.IsAsKnown,readRun.ToString());
