@@ -47,7 +47,7 @@ namespace OpenPmsDental{
 			}
 			else {
 				List<Clinic> listClinics=Clinics.GetForUserod(Security.CurUser,true,"Unassigned").ToList();
-				if(!listClinics.Exists(x => x.ClinicNum==Clinics.ClinicNum)) {//Could have a hidden clinic selected
+				if(Clinics.GetClinic(Clinics.ClinicNum)!=null && !listClinics.Exists(x => x.ClinicNum==Clinics.ClinicNum)) {//Could have a hidden clinic selected. Null for a user who is limited to clinics and has none.
 					listClinics.Add(Clinics.GetClinic(Clinics.ClinicNum));
 				}
 				listClin.Items.AddList(listClinics,x => x.Abbr+(x.IsHidden?(" "+Lan.g(this,"(hidden)")):""));

@@ -1033,6 +1033,7 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - **Audit Trail:** card tokens and patients' names are no longer written in payment and card lines; offsets of overcharged plans and voids of stored payments are.
 - **Overcharged Payment Plans report:** one plan whose procedure is no longer in the database doesn't stop it any more.
 - **Adjustment of $0:** no "Not authorized" message for users who may create adjustments.
+- **Aging of A/R and Insurance Aging** open for a user who is limited to clinics and has none yet. The windows stopped with an error.
 - **Aging of A/R and Insurance Aging:** for a user who is limited to several clinics, "All" now has all of these clinics and the patients without one. Before, it had only the one they were working in, so the totals were too low.
 
 ### The Account

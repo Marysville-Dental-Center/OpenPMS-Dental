@@ -204,6 +204,19 @@ namespace BPROCTests {
 			}
 		}
 
+		///<summary>A user who is limited to clinics and has none works in no clinic.</summary>
+		[TestMethod]
+		public void TheAgingReports_OpenForAUserWithoutAClinic() {
+			Security.CurUser=_userodLimitedNone;
+			foreach((Func<Form> funcNew,string load) in new (Func<Form>,string)[] { (() => new FormRpAging(),"FormRpAging_Load"),(() => new FormRpInsAging(),"FormRpInsAging_Load") }) {
+				WindowRig.Run(() => {
+					using Form form=funcNew();
+					WindowRig.Call(form,load);
+					Assert.IsTrue(WindowRig.Get<OpenPmsDental.UI.CheckBox>(form,"checkAllClin").Checked,load);
+				});
+			}
+		}
+
 		[TestMethod]
 		public void WriteOffs_AndInsuranceOverpaid() {
 			foreach(string name in ALL.Split(' ')) {
