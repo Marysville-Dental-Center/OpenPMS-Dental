@@ -210,6 +210,25 @@ namespace BPROCTests {
 			Assert.AreEqual("CLIN3".PadLeft(12,'0'),line.Substring(308,12),"The provider's licence for the clinic of the visit.");
 		}
 
+		///<summary>A completed appointment can still have a procedure that was not done.</summary>
+		[TestMethod]
+		public void EncounterFile_HasOnlyFinishedProcedures() {
+			long payTypeNum=NewDef(DefCat.PaymentTypes,"NOAH");
+			long provNum=ProviderT.CreateProvider(NewName("p"),"Pat",NewName("Sample"));
+			long clinicNum=ClinicT.CreateClinic("Synthetic_12345").ClinicNum;
+			long planNum=InsPlanT.CreateInsPlan(CarrierT.CreateCarrier("NOAH").CarrierNum).PlanNum;
+			Patient patient=NewPatientOfTheProgram(SPID,_dateTo.AddHours(9),planNum,payTypeNum,provNum,clinicNum);
+			Patient patientNothingDone=NewPatientOfTheProgram("987654321",_dateTo.AddHours(10),planNum,payTypeNum,provNum,clinicNum);
+			DataCore.NonQ("UPDATE procedurelog SET ProcStatus="+POut.Int((int)ProcStat.TP)+" WHERE PatNum IN ("+POut.Long(patient.PatNum)+","+POut.Long(patientNothingDone.PatNum)+")");
+			long aptNum=PIn.Long(DataCore.GetScalar("SELECT AptNum FROM appointment WHERE PatNum="+POut.Long(patient.PatNum)));
+			ProcedureT.CreateProcedure(patient,"D1110",ProcStat.C,"",60,_dateTo,provNum:provNum,aptNum:aptNum,clinicNum:clinicNum);
+			LogIn(new List<EnumPermType> { EnumPermType.PatientDOBView });
+			List<string> listMessages=RunFile(new FormRpArizonaPrimaryCareEncounter(),"Encounter",out string[] arrayLines);
+			Assert.AreEqual(1,arrayLines.Length,"One visit with a finished procedure: "+string.Join(" | ",listMessages));
+			Assert.AreEqual("D1110",arrayLines[0].Substring(168,5));
+			Assert.AreEqual("0000060",arrayLines[0].Substring(282,7),"The fee of the planned procedure is not in the total.");
+		}
+
 		[TestMethod]
 		public void NativeHawaiianOrOtherPacificIslander_IsNotOther_InHl7AndOnExamSheets() {
 			PatientRace NewRace(string code) {

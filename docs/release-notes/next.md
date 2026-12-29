@@ -1554,6 +1554,7 @@ too long at Save (an auto note, for example), the window names the box and stays
   planned one.
 - **Raw Screening Data** has one row for each screening, also when two sites or two counties have the same name.
 - **Dental Sealant Measure**: two providers with the same last name have a row each, with their first names. A sealant of January 1 counts for that year, not as one from before.
+- **Encounter File** (Arizona Primary Care): only finished procedures count. A procedure that was still planned on a finished appointment was written as done, with its fee in the total; a visit with no finished procedure that the program pays for is left out.
 - **Eligibility File and Encounter File**: the last day counts whole. The copay and the amount paid come from the patient's payments of the type NOAH; they were always 0. The date of eligibility is the
   effective date of the subscriber of the NOAH plan, and an apostrophe in an address has no backslash before it. The Encounter File has the provider's licence for the clinic of the visit.
 - **Custom Aging**

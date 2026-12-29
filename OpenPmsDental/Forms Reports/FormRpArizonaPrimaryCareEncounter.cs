@@ -88,7 +88,7 @@ namespace OpenPmsDental {
 				//associated with that appointment. If there are, then those appointments will be placed into the flat file.
 				command="SELECT a.AptNum FROM appointment a WHERE a.PatNum="+patNum+" AND a.AptStatus="+((int)ApptStatus.Complete)+" "+Clinics.GetAndInClinics("a.ClinicNum",Clinics.GetClinicNumsOfAll(Security.CurUser))+" AND "+
 					DbHelper.BetweenDates("a.AptDateTime",dateTimeFrom.Value.Date,dateTimeTo.Value.Date)+" AND "+
-					"(SELECT COUNT(*) FROM procedurelog pl,procedurecode pc WHERE pl.AptNum=a.AptNum AND pc.CodeNum=pl.CodeNum AND "+
+					"(SELECT COUNT(*) FROM procedurelog pl,procedurecode pc WHERE pl.AptNum=a.AptNum AND pl.ProcStatus="+POut.Int((int)ProcStat.C)+" AND pc.CodeNum=pl.CodeNum AND "+
 					"pc.ProcCode IN ("+billableProcedures+") "+DbHelper.LimitAnd(1)+")>0";
 				DataTable appointmentList=Reports.GetTable(command);
 				for(int j=0;j<appointmentList.Rows.Count;j++){
@@ -120,12 +120,12 @@ namespace OpenPmsDental {
 						"'' DiagnosisCode4,"+//Diagnosis code 4
 						"(SELECT a.AptDateTime FROM appointment a WHERE a.AptNum="+aptNum+" "+DbHelper.LimitAnd(1)+") DateOfEncounter,"+//Date of encounter
 						"("+DbHelper.LimitOrderBy("SELECT pc.ProcCode FROM procedurecode pc,procedurelog pl "+
-							"WHERE pl.AptNum="+aptNum+" AND pl.CodeNum=pc.CodeNum AND pc.ProcCode IN ("+billableProcedures+") ORDER BY pl.ProcNum",1)+") Procedure1,"+
+							"WHERE pl.AptNum="+aptNum+" AND pl.ProcStatus="+POut.Int((int)ProcStat.C)+" AND pl.CodeNum=pc.CodeNum AND pc.ProcCode IN ("+billableProcedures+") ORDER BY pl.ProcNum",1)+") Procedure1,"+
 						"'' Procedure1Modifier1,"+//Procedure modifier 1
 						"'' Procedure1Modifier2,"+//Procedure modifier 2
 						"'' Procedure1DiagnosisCode,"+//Diagnosis code
 						"("+DbHelper.LimitOrderBy("SELECT pl.ProcFee FROM procedurecode pc,procedurelog pl "+
-							"WHERE pl.AptNum="+aptNum+" AND pl.CodeNum=pc.CodeNum AND pc.ProcCode IN ("+billableProcedures+") ORDER BY pl.ProcNum",1)+") Procedure1Charges,"+
+							"WHERE pl.AptNum="+aptNum+" AND pl.ProcStatus="+POut.Int((int)ProcStat.C)+" AND pl.CodeNum=pc.CodeNum AND pc.ProcCode IN ("+billableProcedures+") ORDER BY pl.ProcNum",1)+") Procedure1Charges,"+
 						"'' Procedure2,"+//2nd procedure cpt/hcpcs
 						"'' Procedure2Modifier1,"+//2nd procedure modifier 1
 						"'' Procedure2Modifier2,"+//2nd procedure modifier 2
@@ -151,7 +151,7 @@ namespace OpenPmsDental {
 						"'' Procedure6Modifier2,"+//6th procedure modifier 2
 						"'' Procedure6DiagnosisCode,"+//Diagnosis code
 						"0 Procedure6Charges,"+//Charges
-						"(SELECT SUM(pl.ProcFee) FROM procedurelog pl WHERE pl.AptNum="+aptNum+") TotalCharges,"+//Total charges
+						"(SELECT SUM(pl.ProcFee) FROM procedurelog pl WHERE pl.AptNum="+aptNum+" AND pl.ProcStatus="+POut.Int((int)ProcStat.C)+") TotalCharges,"+//Total charges
 						"(SELECT SUM(ps.SplitAmt) FROM paysplit ps,payment pay WHERE ps.PayNum=pay.PayNum AND ps.PatNum="+patNum+" AND pay.PayType="+
 							POut.Long(payDefNum)+") AmountPaid,"+//Amount paid
 						"0 BalanceDue,"+//Balance due
