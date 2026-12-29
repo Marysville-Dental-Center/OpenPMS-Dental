@@ -237,8 +237,8 @@ namespace OpenPmsDentalBusiness {
 			return $"SELECT patplan.InsSubNum FROM patplan WHERE patplan.PatNum IN ({patNumStr})";
 		}
 
-		///<summary>Sums by columnKey, PatPlanNum or InsSubNum. What has a limit of its own is not taken from the annual maximum, by the rule of the Treatment Plan
-		///(Benefits.LimitationExistsNotGeneral); with isProcsGeneral everything is. condition: whose claimprocs.</summary>
+		///<summary>Sums by columnKey, PatPlanNum or InsSubNum. What the annual maximum is not for, such as what has a limit of its own, is not taken from it, by the rule of the Treatment Plan
+		///(Benefits.IsOfAnnualMax); with isProcsGeneral everything is. condition: whose claimprocs.</summary>
 		private static DataTable SumCoverage(string columnKey,bool isProcsGeneral,DateTime renewDate,string condition,string patNumStr) {
 			Meth.NoCheckMiddleTierRole();
 			//A row for each code, as the limits go by codes. Somebody of the family who has the plan no longer still counts for the family.
@@ -262,7 +262,7 @@ namespace OpenPmsDentalBusiness {
 			using(DataTable tableByCode=Db.GetTable(command)) {
 				foreach(DataRow row in tableByCode.Rows) {
 					if(!isProcsGeneral
-						&& planLimits.HasLimitOfItsOwn(PIn.Long(row["PlanNum"].ToString()),PIn.Long(row["PatPlanNum"].ToString()),row["ProcCode"].ToString(),
+						&& !planLimits.IsOfAnnualMax(PIn.Long(row["PlanNum"].ToString()),PIn.Long(row["PatPlanNum"].ToString()),row["ProcCode"].ToString(),
 							isFamily:columnKey!="PatPlanNum"))
 					{
 						continue;
@@ -345,13 +345,13 @@ namespace OpenPmsDentalBusiness {
 				return Benefits.GetAnnualMaxDisplay(GetBenefits(planNum,patPlanNum),planNum,patPlanNum,isFam);
 			}
 
-			public bool HasLimitOfItsOwn(long planNum,long patPlanNum,string procCode,bool isFamily) {
+			public bool IsOfAnnualMax(long planNum,long patPlanNum,string procCode,bool isFamily) {
 				long patPlanNumKey=_dictByPatPlan.ContainsKey(patPlanNum) ? patPlanNum : 0;//without benefits of their own the answer is the plan's
-				if(!_dictAnswers.TryGetValue((planNum,patPlanNumKey,procCode,isFamily),out bool hasLimit)) {
-					hasLimit=Benefits.LimitationExistsNotGeneral(GetBenefits(planNum,patPlanNum),planNum,patPlanNum,procCode,isFamily);
-					_dictAnswers.Add((planNum,patPlanNumKey,procCode,isFamily),hasLimit);
+				if(!_dictAnswers.TryGetValue((planNum,patPlanNumKey,procCode,isFamily),out bool isOfAnnualMax)) {
+					isOfAnnualMax=Benefits.IsOfAnnualMax(GetBenefits(planNum,patPlanNum),planNum,patPlanNum,procCode,isFamily);
+					_dictAnswers.Add((planNum,patPlanNumKey,procCode,isFamily),isOfAnnualMax);
 				}
-				return hasLimit;
+				return isOfAnnualMax;
 			}
 		}
 

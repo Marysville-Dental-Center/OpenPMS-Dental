@@ -235,6 +235,8 @@ the program sends, and when, in the [privacy statement](../privacy.md).
 - **Insurance estimates: a deductible is taken once.** A single code's own was asked for with every procedure of the year. Example: $100 general and $50 for D2740; the first crown took the $50, and the estimate of a
   second one took $50 again; now it takes nothing. In a plan whose deductible stands on a category, the category General included, one that was partly used was taken for used up. Example: $100 on General or on Major, $60 of
   it used; the next estimate took $0; now it takes the $40 that are left.
+- **Insurance boxes and Treatment Finder: orthodontics without a limit of its own is left out where the estimate leaves it out.** A maximum on the category General isn't used up by orthodontics, and in Treatment Finder
+  the family's maximum never is. Example: $1,000 on General, $700 paid for orthodontics; the estimate had $1,000 left and the box $300, and now both have $1,000.
 - **Insurance estimates: a lifetime deductible is taken once in a lifetime.** Only what was paid in the benefit year was looked at, so it was asked for again every year. Example: $50 for life, paid two years ago; the next
   estimate took $50 again, and now takes nothing.
 - **Insurance estimates: a family limit doesn't hide what a person used.** With a yearly maximum for the person and another one for the family on the category General or on the same procedures, what the insurance had paid

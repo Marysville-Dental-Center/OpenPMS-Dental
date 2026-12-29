@@ -384,7 +384,7 @@ namespace OpenPmsDentalBusiness {
 				//    continue;
 				//  }
 				//}
-				if(Benefits.LimitationExistsNotGeneral(listBenefits,insPlan.PlanNum,patPlanNum,listClaimProcHists[i].StrProcCode)) {
+				if(!Benefits.IsOfAnnualMax(listBenefits,insPlan.PlanNum,patPlanNum,listClaimProcHists[i].StrProcCode)) {
 					continue;
 				}
 				if(listClaimProcHists[i].PlanNum==insPlan.PlanNum
@@ -429,7 +429,7 @@ namespace OpenPmsDentalBusiness {
 				{
 					continue;
 				}
-				if(Benefits.LimitationExistsNotGeneral(listBenefits,planNum,patPlanNum,listClaimProcHists[i].StrProcCode)) {
+				if(!Benefits.IsOfAnnualMax(listBenefits,planNum,patPlanNum,listClaimProcHists[i].StrProcCode)) {
 					continue;
 				}
 				//if(generalCat!=null){//If there is a general category, then we only consider codes within it.  This is how we exclude ortho.

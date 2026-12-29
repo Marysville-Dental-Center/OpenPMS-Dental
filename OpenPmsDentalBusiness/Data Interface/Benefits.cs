@@ -113,6 +113,12 @@ namespace OpenPmsDentalBusiness {
 		///<summary>Only for display purposes rather than any calculations.  Gets an annual max from the supplied list of benefits.  Ignores benefits that do not match either the planNum or the patPlanNum.  Because it starts at the top of the benefit list, it will get the most general limitation first.  Returns -1 if none found.  Usually, set isFam to false unless we are specifically interested in that value.</summary>
 		public static double GetAnnualMaxDisplay(List<Benefit> listBenefits,long planNum,long patPlanNum,bool isFam) {
 			Meth.NoCheckMiddleTierRole();
+			return GetAnnualMaxBenefit(listBenefits,planNum,patPlanNum,isFam)?.MonetaryAmt??-1;
+		}
+
+		///<summary>The benefit of GetAnnualMaxDisplay, or null.</summary>
+		private static Benefit GetAnnualMaxBenefit(List<Benefit> listBenefits,long planNum,long patPlanNum,bool isFam) {
+			Meth.NoCheckMiddleTierRole();
 			List<Benefit> listBenefitsMatching=new List<Benefit>();
 			for(int i=0;i<listBenefits.Count;i++) {
 				if(listBenefits[i].PlanNum==0 && listBenefits[i].PatPlanNum!=patPlanNum) {
@@ -155,11 +161,8 @@ namespace OpenPmsDentalBusiness {
 				}
 				listBenefitsMatching.Add(listBenefits[i]);
 			}
-			if(listBenefitsMatching.Count==0) {
-				return -1;
-			}
 			//Get minimum benefit amount, preferring benefits with no catagory.
-			return listBenefitsMatching.OrderBy(x => x.CovCatNum!=0).ThenBy(x => x.MonetaryAmt).First().MonetaryAmt;
+			return listBenefitsMatching.OrderBy(x => x.CovCatNum!=0).ThenBy(x => x.MonetaryAmt).FirstOrDefault();
 		}
 
 		///<summary>Only for display purposes rather than any calculations.  Gets a general deductible from the supplied list of benefits.  Ignores benefits that do not match either the planNum or the patPlanNum.</summary>
@@ -1615,7 +1618,28 @@ namespace OpenPmsDentalBusiness {
 			return false;
 		}
 
-		///<summary>Only used from InsPlans.GetInsUsedDisplay.  If a procedure is handled by some limitation other than a general annual max, then we don't want it to count towards the annual max.</summary>
+		///<summary>Whether what was paid for a code comes off the annual max that is shown (GetAnnualMaxDisplay), by the rules of the estimate (GetLimitationByCode): not when the code has a limit of its own; and a max that
+		///stands on a category, such as General, is only of the codes of that category, so that orthodontics doesn't use it up. The family's max without a category is that of the category General too, the person's of all codes.
+		///strProcCode "" is a payment that is of no procedure.</summary>
+		public static bool IsOfAnnualMax(List<Benefit> listBenefits,long planNum,long patPlanNum,string strProcCode,bool isFamily=false) {
+			Meth.NoCheckMiddleTierRole();
+			if(LimitationExistsNotGeneral(listBenefits,planNum,patPlanNum,strProcCode,isFamily)) {
+				return false;
+			}
+			Benefit benefit=GetAnnualMaxBenefit(listBenefits,planNum,patPlanNum,isFamily);
+			if(benefit==null) {
+				return true;//nothing to take it from: all that was paid is shown
+			}
+			if(benefit.CovCatNum==0) {
+				return !isFamily || strProcCode=="" || IsCodeInGeneralSpan(strProcCode);
+			}
+			if(strProcCode=="") {
+				return CovCats.GetEbenCat(benefit.CovCatNum)==EbenefitCategory.General;
+			}
+			return CovSpans.IsCodeInSpans(strProcCode,CovSpans.GetForCat(benefit.CovCatNum));
+		}
+
+		///<summary>Only used from IsOfAnnualMax.  If a procedure is handled by some limitation other than a general annual max, then we don't want it to count towards the annual max.</summary>
 		///<param name="isFamily">Which annual max: the family's, or the person's.</param>
 		public static bool LimitationExistsNotGeneral(List<Benefit> listBenefits,long planNum,long patPlanNum,string strProcCode,bool isFamily=false) {
 			EbenefitCategory ebenefitCategory;

@@ -596,6 +596,36 @@ namespace BPROCTests {
 			Assert.AreEqual(expected,PIn.Double(row["amountUsedInd"].ToString())+" "+PIn.Double(row["amountUsedFam"].ToString()));
 		}
 
+		///<summary>400 paid for orthodontics. A limit of its own, the family's or the person's, keeps it out of both sums; without one it is out of what the category General is for, as in the estimate: the family's
+		///maximum always, the person's when it stands on that category.</summary>
+		[TestMethod]
+		[DataRow(false,null,"400 0")]
+		[DataRow(true,null,"0 0")]
+		[DataRow(false,BenefitCoverageLevel.Individual,"0 0")]
+		[DataRow(true,BenefitCoverageLevel.Individual,"0 0")]
+		[DataRow(false,BenefitCoverageLevel.Family,"0 0")]
+		public void TreatmentFinder_Orthodontics_GoesByTheEstimate(bool isOnGeneral,BenefitCoverageLevel? benefitCoverageLevelOrtho,string expected) {
+			InsPlan insPlan=InsPlanT.CreateInsPlan(CarrierT.CreateCarrier(Unique("Carrier ")).CarrierNum);
+			void AddLimit(BenefitCoverageLevel benefitCoverageLevel,double amount,BenefitTimePeriod benefitTimePeriod,long covCatNum) {
+				Benefits.Insert(new Benefit { PlanNum=insPlan.PlanNum,BenefitType=InsBenefitType.Limitations,CoverageLevel=benefitCoverageLevel,MonetaryAmt=amount,TimePeriod=benefitTimePeriod,CovCatNum=covCatNum });
+			}
+			long covCatNumMax=isOnGeneral ? CovCats.GetForEbenCat(EbenefitCategory.General).CovCatNum : 0;
+			AddLimit(BenefitCoverageLevel.Individual,1000,BenefitTimePeriod.CalendarYear,covCatNumMax);
+			AddLimit(BenefitCoverageLevel.Family,3000,BenefitTimePeriod.CalendarYear,covCatNumMax);
+			if(benefitCoverageLevelOrtho!=null) {
+				AddLimit(benefitCoverageLevelOrtho.Value,2000,BenefitTimePeriod.Lifetime,CovCats.GetForEbenCat(EbenefitCategory.Orthodontics).CovCatNum);
+			}
+			Patient patient=PatientT.CreatePatient();
+			InsSub insSub=InsSubT.CreateInsSub(patient.PatNum,insPlan.PlanNum);
+			PatPlanT.CreatePatPlan(1,patient.PatNum,insSub.InsSubNum);
+			ProcedureT.CreateProcedure(patient,"D2140",ProcStat.TP,"5",100);
+			Procedure procedure=ProcedureT.CreateProcedure(patient,"D8080",ProcStat.C,"",900,DateTime.Today);
+			ClaimProcT.CreateClaimProc(patient.PatNum,procedure.ProcNum,insPlan.PlanNum,insSub.InsSubNum,DateTime.Today,cps:ClaimProcStatus.Received,insPayAmt:400);
+			DataRow row=RpTreatmentFinder.GetTreatmentFinderList(true,true,0,DateTime.MinValue,DateTime.MinValue,0,new List<long> { 0 },new List<long> { 0 },"","",new List<long>(),false,false)
+				.Select("PatNum='"+patient.PatNum+"'").Single();
+			Assert.AreEqual(expected,PIn.Double(row["amountUsedInd"].ToString())+" "+PIn.Double(row["amountUsedFam"].ToString()));
+		}
+
 		///<summary>The maximum of the plan may stand without a category or on the one that is General. A limit for a code, for a code group, for a category or for life is one of its own.</summary>
 		[TestMethod]
 		public void TreatmentFinder_MaximumUsedAndPending_AreThoseOfTheTreatmentPlan() {

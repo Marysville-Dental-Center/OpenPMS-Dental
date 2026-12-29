@@ -2066,7 +2066,7 @@ namespace UnitTests.Benefits_Test {
 			List<Benefit> listBenefits=Benefits.GetForPlanOrPatPlan(insPlan.PlanNum,patPlan.PatPlanNum);
 			List<ClaimProcHist> listClaimProcHists=listPaid.Select(x => new ClaimProcHist { ProcDate=DateTime.Today.AddYears(-x.YearsAgo),Status=ClaimProcStatus.Received,PatNum=x.IsOther ? patient.PatNum+1 : patient.PatNum,
 				Amount=x.Amount,InsSubNum=insSub.InsSubNum,PlanNum=insPlan.PlanNum,StrProcCode=x.Code,IsDateAsOf=isLoop }).ToList();
-			listPaid.ForEach(x => ProcedureCodeT.AddIfNotPresent(x.Code));
+			listPaid.Where(x => x.Code!="").ToList().ForEach(x => ProcedureCodeT.AddIfNotPresent(x.Code));
 			usedInTheBoxes=InsPlans.GetInsUsedDisplay(listClaimProcHists,DateTime.Today,insPlan.PlanNum,patPlan.PatPlanNum,-1,new List<InsPlan> { insPlan },listBenefits,patient.PatNum,insSub.InsSubNum);
 			return Benefits.GetLimitationByCode(listBenefits,insPlan.PlanNum,patPlan.PatPlanNum,DateTime.Today,procCode,isLoop ? new List<ClaimProcHist>() : listClaimProcHists,
 				isLoop ? listClaimProcHists : new List<ClaimProcHist>(),insPlan,patient.PatNum,out note,900,30,insSub.InsSubNum,-1,out LimitationTypeMet limitationTypeMet);
@@ -2146,6 +2146,19 @@ namespace UnitTests.Benefits_Test {
 				(BenefitCoverageLevel.Family,"ortho",BenefitTimePeriod.Lifetime,4000d));
 			Assert.AreEqual(900,GetLimitLeft(listLimits,ListOf((false,"D8080",0,1500d)),out string _,out double used));
 			Assert.AreEqual(0,used);
+		}
+
+		///<summary>Orthodontics without a limit of its own never came off the maximum on the category General in the estimate, and in the insurance boxes it did. Both leave it out. A maximum without a category is
+		///reduced by it in both, as before.</summary>
+		[TestMethod]
+		public void BenefitsTest_Limitation_OrthoWithoutALimit_TheBoxesGoByTheEstimate() {
+			foreach((string scope,double paidOrtho,double leftExpected) in new[] { ("general",700d,900d),("",700d,300d) }) {
+				double left=GetLimitLeft(ListOf((BenefitCoverageLevel.Individual,scope,BenefitTimePeriod.CalendarYear,1000d)),ListOf((false,"D8080",0,paidOrtho)),out string _,out double used);
+				Assert.AreEqual(leftExpected,left,scope);
+				Assert.AreEqual(Math.Min(900,1000-used),left,scope+": the boxes");
+			}
+			GetLimitLeft(ListOf((BenefitCoverageLevel.Individual,"general",BenefitTimePeriod.CalendarYear,1000d)),ListOf((false,"",0,200d),(false,"D2740",0,300d),(false,"D8080",0,700d)),out string _,out double usedAll);
+			Assert.AreEqual(500,usedAll,"a payment that is of no procedure counts");
 		}
 
 		///<summary>Orthodontics, 1500 paid two years ago for somebody else of the family. A family's 2000 for life has 500 left, although the person's limit is a yearly one; a family's 2000 a year has all of it,
