@@ -437,11 +437,12 @@ namespace OpenPmsDental {
 				return true;
 			}
 			PaymentStored? paymentStored=null;
-			if(!LedgerL.TrySave(this,() => paymentStored=PaymentSaves.Read(_payNumToRead).paymentStored) || paymentStored==null) {
+			string eTag="";
+			if(!LedgerL.TrySave(this,() => (paymentStored,eTag)=PaymentSaves.Read(_payNumToRead)) || paymentStored==null) {
 				return false;
 			}
 			_payNumToRead=0;
-			TakeStored(paymentStored);
+			TakeStored(paymentStored,eTag);
 			_payment.PayDate=paymentStored.PaymentCur.PayDate;
 			_payment.PayType=paymentStored.PaymentCur.PayType;
 			_payment.IsSplit=paymentStored.PaymentCur.IsSplit;

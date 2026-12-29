@@ -12,6 +12,7 @@ using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.Ledger;
 using OpenPmsDentalBusiness.VendorDirect;
+using PayPlan=OpenPmsDentalBusiness.PayPlan;
 
 namespace OpenPmsDental {
 	public partial class FormCreditCardEdit:FormODBase {
@@ -708,7 +709,7 @@ namespace OpenPmsDental {
 			catch(ApiException ex) when(ex.Code==CreditCardSaves.CodeProcessorUnclear) {
 				Cursor=Cursors.Default;
 				isPaySimpleAsked=IsDeletingAnyway(LedgerCalls.GetUserText(ex));
-				return isPaySimpleAsked ? null : false;
+				return isPaySimpleAsked ? (bool?)null : false;
 			}
 			catch(ApiException ex) {
 				Cursor=Cursors.Default;

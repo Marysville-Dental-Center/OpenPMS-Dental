@@ -8,6 +8,7 @@ using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api.Ledger;
+using CardTransaction=OpenPmsDentalBusiness.Api.CardTransaction;
 
 namespace OpenPmsDental {
 	public static partial class CardRunL {

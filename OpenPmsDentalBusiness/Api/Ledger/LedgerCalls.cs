@@ -326,6 +326,9 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		///<summary>A refusal in words for the user: the program's own words, which the API gives, else the problem's title. "" for a save the user stopped.</summary>
 		public static string GetUserText(ApiException apiException) {
 			switch(apiException.Code) {
+				case CardTransactionCalls.CodeAccountMissing:
+					return Lans.g(LAN,"The practice's account at the card company that this card belongs to is not known, or has no settings any more. Save the card once more with the patient, then run it.")
+						+"\r\n\r\n"+ProcedureCalls.GetUserText(apiException);
 				case QuickBooksOnlineCalls.CodeSendInProgress when apiException.OperationId==ApiOperations.SaveDeposit.OperationId || apiException.OperationId==ApiOperations.DeleteDeposit.OperationId:
 					return QuickBooksOnlineCalls.GetText(apiException);
 				case CodeSaveStopped:

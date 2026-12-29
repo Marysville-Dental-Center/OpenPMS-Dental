@@ -12,6 +12,7 @@ using System.IO;
 using CodeBase;
 using MigraDoc.DocumentObjectModel;
 using OpenPmsDentalBusiness.VendorDirect;
+using CardTransaction=OpenPmsDentalBusiness.Api.CardTransaction;
 
 namespace OpenPmsDental {
 	public partial class FormPaySimple:FormODBase {

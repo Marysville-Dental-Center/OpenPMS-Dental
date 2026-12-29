@@ -139,6 +139,8 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		public const string CodeSameAmountToday="same_amount_today";
 		///<summary>Another of the same amount waits for its answer, or nobody knows it: the refusal names it.</summary>
 		public const string CodeOpen="card_transaction_open";
+		///<summary>No account of the practice at the card company is known for the saved card. Nothing was started.</summary>
+		public const string CodeAccountMissing="card_account_missing";
 		public const string AccountStateNeedsPerson="NeedsPerson";
 		///<summary>Approved, and being written; or that write stopped.</summary>
 		public const string AccountStateUnfinished="Unfinished";

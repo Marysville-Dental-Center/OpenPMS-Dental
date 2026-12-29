@@ -268,8 +268,14 @@ namespace OpenPmsDental {
 			return _apiDialog!=null && LedgerCalls.IsOn();
 		}
 
+		///<summary>The version of the payment as it was read after a card was recorded on it; "" for none.</summary>
+		private string _eTagStored="";
+
 		///<summary>"" when the answer that the window has is not of the payment as it was read: the save looks then.</summary>
 		private string Reads_GetETagShown() {
+			if(_eTagStored!="") {
+				return _eTagStored;
+			}
 			PaymentEditData? paymentEditData=_apiDialog?.Data;
 			return _paymentStored!=null && paymentEditData?.Stored!=null && PaymentSaves.IsUnchanged(paymentEditData.Stored,_paymentStored,_listPaySplitsStored) ? paymentEditData.WholeETag : "";
 		}

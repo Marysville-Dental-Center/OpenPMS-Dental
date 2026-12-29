@@ -12,6 +12,7 @@ using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api.Ledger;
 using OpenPmsDentalBusiness.VendorDirect;
 using OpenPmsDentalBusiness.VendorDirect.GlobalPayments;
+using CardTransaction=OpenPmsDentalBusiness.Api.CardTransaction;
 
 namespace OpenPmsDental {
 	///<summary>One Global Payments V2 transaction. Closes with OK only after an approved transaction; ResultOut and ReceiptOut then hold it, and

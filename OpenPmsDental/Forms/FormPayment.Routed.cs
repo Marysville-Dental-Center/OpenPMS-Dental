@@ -121,7 +121,9 @@ namespace OpenPmsDental {
 			DialogResult=DialogResult.OK;
 		}
 
-		private void TakeStored(PaymentStored paymentStored) {
+		///<param name="eTag">Its version, where it was read; the next save takes it and reads nothing before.</param>
+		private void TakeStored(PaymentStored paymentStored,string eTag="") {
+			_eTagStored=eTag;
 			_paymentStored=paymentStored.PaymentCur;
 			_listPaySplitsStored=paymentStored.ListPaySplits;
 			_listPaySplits=paymentStored.ListPaySplits.Select(x => x.Copy()).ToList();
