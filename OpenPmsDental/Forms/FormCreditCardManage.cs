@@ -260,6 +260,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			CreditCard creditCard=null;
+			HashSet<long> hashSetNumsBefore=_listCreditCards.Select(x => x.CreditCardNum).ToHashSet();
 			if(hasEdgeExpress) {
 				//The X-Web ID, Terminal ID, Auth Key (stored encrypted) and payment type, set and well formed for the current clinic.
 				if(!PaymentWindowRules.ShowEdgeExpress(Clinics.ClinicNum)) {
@@ -509,10 +510,17 @@ namespace OpenPmsDental {
 					formPaySimple.CreditCardToSave);
 			}
 			FillGrid();
-			if(gridMain.ListGridRows.Count>0 && creditCard!=null) {
-				gridMain.SetSelected(gridMain.ListGridRows.Count-1,true);
-			}
+			SelectAdded(hashSetNumsBefore);
 			return;
+		}
+
+		///<summary>The card that was not in the list before: it is the first row, not the last.</summary>
+		private void SelectAdded(HashSet<long> hashSetNumsBefore) {
+			int index=_listCreditCards.FindIndex(x => !hashSetNumsBefore.Contains(x.CreditCardNum));
+			if(index>=0) {
+				gridMain.SetAll(false);
+				gridMain.SetSelected(index,true);
+			}
 		}
 
 		#region MA-ROUTE-LEDGER

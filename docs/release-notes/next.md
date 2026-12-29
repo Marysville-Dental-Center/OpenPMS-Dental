@@ -1151,6 +1151,7 @@ An old database can hold an empty date in another form than Open PMS writes toda
 ([port note](../port-notes/BUGS-LEDGER-2.md))
 
 - **Several adjustments of one day** are always listed in the order in which they were entered: in Edit Procedure, in the choice of an adjustment, and in the reports Adjustments, Broken Appointments and daily Production and Income.
+- **Credit Card Manage** selects the card that was just added. It selected the last one of the list, which is another card when the patient has several, so Up, Down or Move To Patient could be used on the wrong one.
 - **Edit Adjustment:** Detach stays off, as Attach does, when a payment or a payment plan is on the adjustment. It could be used, and the payment was then on an adjustment without its procedure.
 - **The Account and statements list a completed lab fee** whose procedure was deleted or is not completed any more, as a line of its own. Before, the fee was left out: the balance under the lines was lower than the aging, which counted it.
 - **Payment, and other windows that list what a family owes,** open when a payment plan's procedure was deleted and an adjustment on it was left. Before, with a dynamic payment plan the window ended in an error, and with any other plan the

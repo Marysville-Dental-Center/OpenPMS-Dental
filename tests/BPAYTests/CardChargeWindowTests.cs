@@ -525,6 +525,25 @@ namespace BPAYTests {
 			}
 		}
 
+		///<summary>The card that was added is the one selected, for the buttons beside the list: it comes first in the list, and the last one was selected.</summary>
+		[TestMethod]
+		public void XCharge_AddingACard_SelectsIt() {
+			SetUpXCharge("RESULT=SUCCESS","XCACCOUNTID=XAW4","ACCOUNT=************2222","EXPIRATION=1230");
+			Patient patient=BPayDb.CreatePatient("Added");
+			CreateCard(patient,CreditCardSource.XServer,xChargeToken:"XAW5");
+			string cardNumber="";
+			LedgerWindowRig.Run(() => {
+				FormCreditCardManage formCreditCardManage=new FormCreditCardManage(patient);
+				LedgerWindowRig.WithOpen(formCreditCardManage,() => {
+					LedgerWindowRig.Call(formCreditCardManage,"butAdd_Click");
+					cardNumber=string.Join("|",LedgerWindowRig.Get<OpenPmsDental.UI.GridOD>(formCreditCardManage,"gridMain").SelectedTags<CreditCard>().Select(x => x.CCNumberMasked));
+				});
+			});
+			Assert.AreEqual(2,CreditCards.Refresh(patient.PatNum).Count);
+			StringAssert.EndsWith(cardNumber,"2222");
+			Assert.IsFalse(cardNumber.Contains('|'),cardNumber);
+		}
+
 		[TestMethod]
 		public void XCharge_AddingACard_IsLoggedOnce() {
 			SetUpXCharge("RESULT=SUCCESS","XCACCOUNTID=XAW3","ACCOUNT=************1111","EXPIRATION=1230");
