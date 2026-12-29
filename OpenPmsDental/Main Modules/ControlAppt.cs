@@ -4334,7 +4334,7 @@ namespace OpenPmsDental {
 		///<summary>Update Provs on Future Appts: the appointments it left as they are, for staff to open: by patient, date and time.</summary>
 		///<param name="funcGetPatients">Null for the database's.</param>
 		public static string GetTextProvsSkipped(List<Appointment> listAppointmentsSkipped,Func<List<long>,List<Patient>> funcGetPatients=null) {
-			List<Patient> listPatients=(funcGetPatients??(x => Patients.GetLimForPats(x)))(listAppointmentsSkipped.Select(x => x.PatNum).Distinct().ToList());
+			List<Patient> listPatients=(funcGetPatients??(x => OpenPmsDentalBusiness.Api.PatientsArea.NamesOfPatients.Get(x)))(listAppointmentsSkipped.Select(x => x.PatNum).Distinct().ToList());
 			return Lan.g("FormOperatoryEdit","Done, except")+" "+listAppointmentsSkipped.Count+" "+Lan.g("FormOperatoryEdit","appointment(s) that could not be updated. "
 				+"Their provider or hygienist may have a Term Date before the appointment, or someone is working on the patient. Open each one and change it there.")+"\r\n\r\n"
 				+string.Join("\r\n",listAppointmentsSkipped.OrderBy(x => x.AptDateTime).Select(x => listPatients.Find(y => y.PatNum==x.PatNum)?.GetNameLF()+"  "

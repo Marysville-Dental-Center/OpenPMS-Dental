@@ -23,7 +23,7 @@ namespace OpenPmsDentalBusiness{
 				return Meth.GetObject<List<ClaimPaySplit>>(MethodBase.GetCurrentMethod(),provNum,dateTerm);
 			}
 			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Security)) {//READS-SETUP
-				return Api.SecurityArea.ProviderEdit.GetOpenClaims(provNum);
+				return Api.SecurityArea.ProviderEdit.GetOpenClaims(provNum).listClaimPaySplits;
 			}
 			string command="SELECT claim.ClaimNum,claim.PatNum,claim.ClaimStatus,claim.ClinicNum,claim.DateService,claim.ProvTreat,"
 					+"claim.ClaimFee feeBilled_,"+DbHelper.Concat("patient.LName","', '","patient.FName")+" patName_,carrier.CarrierName,clinic.Description, "

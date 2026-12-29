@@ -3,8 +3,10 @@ using System.Drawing;
 using System.Collections;
 using System.Collections.Generic;
 using System.ComponentModel;
+using System.Linq;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.PatientsArea;
 using OpenPmsDentalBusiness.Api.Clinical;
 
 namespace OpenPmsDental{
@@ -57,11 +59,12 @@ namespace OpenPmsDental{
 				textDateCompleted.Text=ReqStudentCur.DateCompleted.ToShortDateString();
 			}
 			//if an apt is attached, then the same pat must be attached.
-			Patient patient=Patients.GetPat(ReqStudentCur.PatNum);
+			Patient patient=NamesOfPatients.Get(new[] { ReqStudentCur.PatNum }).FirstOrDefault();
 			if(patient!=null) {
 				textPatient.Text=patient.GetNameFL();
 			}
-			Appointment appointment=Appointments.GetOneApt(ReqStudentCur.AptNum);
+			Appointment appointment=OpenPmsDentalBusiness.Api.ApiRouting.IsReadInThisBuild(OpenPmsDentalBusiness.Api.ApiArea.Appointments)//READS-SETUP
+				? OpenPmsDentalBusiness.Api.AppointmentsArea.AppointmentConflicts.Get(new[] { ReqStudentCur.AptNum }).FirstOrDefault() : Appointments.GetOneApt(ReqStudentCur.AptNum);
 			if(appointment!=null) {
 				if(appointment.AptStatus==ApptStatus.UnschedList) {
 					textAppointment.Text=Lan.g(this,"Unscheduled");
@@ -105,7 +108,7 @@ namespace OpenPmsDental{
 				return;
 			}
 			ReqStudentCur.PatNum=frmPatientSelect.PatNumSelected;
-			textPatient.Text=Patients.GetPat(ReqStudentCur.PatNum).GetNameFL();
+			textPatient.Text=NamesOfPatients.Get(new[] { ReqStudentCur.PatNum }).FirstOrDefault()?.GetNameFL()??"";
 			//if the patient changed, then the appointment must be detached.
 			ReqStudentCur.AptNum=0;
 			textAppointment.Text="";

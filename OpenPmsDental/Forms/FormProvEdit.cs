@@ -760,7 +760,14 @@ namespace OpenPmsDental{
 		private void ShowOutstandingClaims() {
 				#region Date Term Check
 				if(ProviderCur.DateTerm.Year > 1880 && ProviderCur.DateTerm < DateTime.Now) {
-					List<ClaimPaySplit> listClaimPaySplits=Claims.GetOutstandingClaimsByProvider(ProviderCur.ProvNum,ProviderCur.DateTerm);
+					List<ClaimPaySplit> listClaimPaySplits;
+					int countElsewhere=0;
+					if(ApiRouting.IsReadInThisBuild(ApiArea.Security)) {//READS-SETUP
+						(listClaimPaySplits,countElsewhere)=ProviderEdit.GetOpenClaims(ProviderCur.ProvNum);
+					}
+					else {
+						listClaimPaySplits=Claims.GetOutstandingClaimsByProvider(ProviderCur.ProvNum,ProviderCur.DateTerm);
+					}
 					StringBuilder stringBuilderClaimMessage=new StringBuilder(Lan.g(this,"Clinic\tPatNum\tPatient Name\tDate of Service\tClaim Status\tFee\tCarrier")+"\r\n");
 					for(int i=0; i<listClaimPaySplits.Count;i++) {
 						stringBuilderClaimMessage.Append(listClaimPaySplits[i].ClinicDesc+"\t"
@@ -785,9 +792,12 @@ namespace OpenPmsDental{
 						}
 						stringBuilderClaimMessage.AppendLine(listClaimPaySplits[i].FeeBilled.ToStringNetFx()+"\t"+listClaimPaySplits[i].Carrier);
 					}
+					if(countElsewhere>0) {
+						stringBuilderClaimMessage.AppendLine(ProviderEdit.GetOpenClaimsElsewhereText(countElsewhere));
+					}
 					using MsgBoxCopyPaste msgBoxCopyPaste=new MsgBoxCopyPaste(stringBuilderClaimMessage.ToString());
 					msgBoxCopyPaste.Text=Lan.g(this,"Outstanding Claims for the Provider Whose Term Has Expired");
-					if(listClaimPaySplits.Count > 0) {
+					if(listClaimPaySplits.Count > 0 || countElsewhere>0) {
 						msgBoxCopyPaste.ShowDialog();
 					}
 				}

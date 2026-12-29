@@ -46,28 +46,68 @@ namespace OpenPmsDentalBusiness.Bridges {
 		public static string GetMerchantNumber(long clinicNum,long provNum,bool isProvOverride) {
 			Meth.NoCheckMiddleTierRole();
 			string merchantNum;
-			string owner;
 			if(isProvOverride) {
 				merchantNum=GetMerchantNumberByProv(provNum,clinicNum);
-				owner=Lans.g("CareCredit","Provider")+" '"+Providers.GetAbbr(provNum)+"'";
 			}
 			else {
 				if(!PrefC.HasClinicsEnabled) {
 					clinicNum=0;//A clinic row left from when clinics were on is not used.
 				}
 				merchantNum=GetMerchantNumberByClinic(clinicNum);
+			}
+			ThrowIfNotUsable(GetState(merchantNum),clinicNum,provNum,isProvOverride);
+			return merchantNum;
+		}
+
+		///<summary>Throws what GetMerchantNumber throws, for a window that only has to know whether there is a number to use: the OpenPMS API opens the page and works the number out itself.
+		///READS-SETUP: through the API the program sees no provider's number, only whether it can be used.</summary>
+		public static void CheckMerchantNumber(long clinicNum,long provNum,bool isProvOverride) {
+			Meth.NoCheckMiddleTierRole();
+			if(!isProvOverride) {
+				GetMerchantNumber(clinicNum,provNum,isProvOverride:false);
+				return;
+			}
+			ThrowIfNotUsable(GetMerchantStateByProv(provNum,clinicNum),clinicNum,provNum,isProvOverride:true);
+		}
+
+		private static void ThrowIfNotUsable(CareCreditMerchantState careCreditMerchantState,long clinicNum,long provNum,bool isProvOverride) {
+			if(careCreditMerchantState==CareCreditMerchantState.Usable) {
+				return;
+			}
+			string owner;
+			if(isProvOverride) {
+				owner=Lans.g("CareCredit","Provider")+" '"+Providers.GetAbbr(provNum)+"'";
+			}
+			else {
 				owner=(clinicNum==0) ? Lans.g("CareCredit","The practice") : Lans.g("CareCredit","Clinic")+" '"+Clinics.GetAbbr(clinicNum)+"'";
 			}
-			if(merchantNum=="") {
+			if(careCreditMerchantState==CareCreditMerchantState.None) {
 				throw new ODException(owner+" "+Lans.g("CareCredit","does not have a CareCredit merchant number."));
 			}
-			if(IsMerchantNumClosed(merchantNum)) {
+			if(careCreditMerchantState==CareCreditMerchantState.Closed) {
 				throw new ODException(owner+" "+Lans.g("CareCredit","has a closed CareCredit merchant number. Enter a new one in CareCredit Setup."));
 			}
-			if(!IsMerchantNumValid(merchantNum,allowClosedMerchant:false)) {
-				throw new ODException(owner+" "+Lans.g("CareCredit","has a CareCredit merchant number that is not a valid 16-digit number."));
+			throw new ODException(owner+" "+Lans.g("CareCredit","has a CareCredit merchant number that is not a valid 16-digit number."));
+		}
+
+		///<summary>What a merchant number is good for.</summary>
+		public static CareCreditMerchantState GetState(string merchantNum) {
+			if(string.IsNullOrWhiteSpace(merchantNum)) {
+				return CareCreditMerchantState.None;
 			}
-			return merchantNum;
+			if(IsMerchantNumClosed(merchantNum)) {
+				return CareCreditMerchantState.Closed;
+			}
+			return IsMerchantNumValid(merchantNum,allowClosedMerchant:false) ? CareCreditMerchantState.Usable : CareCreditMerchantState.Invalid;
+		}
+
+		///<summary>What the number of GetMerchantNumberByProv is good for.</summary>
+		public static CareCreditMerchantState GetMerchantStateByProv(long provNum,long clinicNum) {
+			Meth.NoCheckMiddleTierRole();
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Security)) {//READS-SETUP
+				return Api.SetupLists.CareCreditMerchants.GetState(provNum,clinicNum);
+			}
+			return GetState(GetMerchantNumberByProv(provNum,clinicNum));
 		}
 
 		///<summary>The provider's merchant number for the clinic (providerclinic row), else the provider's default (ClinicNum 0). A row for the clinic

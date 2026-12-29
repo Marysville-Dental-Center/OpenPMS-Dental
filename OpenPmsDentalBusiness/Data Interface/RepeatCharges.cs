@@ -6,6 +6,7 @@ using System.Globalization;
 using System.Linq;
 using System.Reflection;
 using System.Text;
+using OpenPmsDentalBusiness.Api.Rows;
 
 namespace OpenPmsDentalBusiness {
 	///<summary></summary>
@@ -28,6 +29,11 @@ namespace OpenPmsDentalBusiness {
 		public static List<RepeatCharge> GetRepeatChargesMulti(long patNumSuperFamily,string procCode,double chargeAmt,DateTime dateGreaterThan) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<RepeatCharge>>(MethodBase.GetCurrentMethod(),patNumSuperFamily,procCode,chargeAmt,dateGreaterThan);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Ledger)) {//READS-SETUP: those of the code; the amount and the day are picked out here
+				HashSet<long> hashSetPatNums=patNumSuperFamily==0 ? null : ApiRows.List(new PatientFilter { SuperFamily=patNumSuperFamily }).Select(x => x.PatNum).ToHashSet();
+				return ApiRows.List(new RepeatChargeFilter { ProcCode=procCode }).Where(x => x.ChargeAmt==chargeAmt && x.DateStart>=dateGreaterThan
+					&& (hashSetPatNums==null || hashSetPatNums.Contains(x.PatNum))).OrderBy(x => x.RepeatChargeNum).ToList();
 			}
 			string command="SELECT rc.* FROM repeatcharge rc ";
 			if(patNumSuperFamily==0) {

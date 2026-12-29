@@ -106,8 +106,19 @@ namespace OpenPmsDentalBusiness{
 				return Meth.GetObject<List<RxNorm>>(MethodBase.GetCurrentMethod(),codeOrDesc,isExact,ignoreNumbers);
 			}
 			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-SETUP
-				return GetListThroughApi(codeOrDesc,isExact).Where(x => x.MmslCode=="" && !(ignoreNumbers && x.Description.Any(y => y>='0' && y<='9')))
-					.OrderBy(x => x.Description,DatabaseText.Comparer).ThenBy(x => x.RxNormNum).ToList();
+				string search=codeOrDesc.Trim();
+				if((isExact && search=="") || search.Length>CodeSystemReads.SearchLengthMax) {
+					return new List<RxNorm>();//no concept has such a code or description
+				}
+				RxNormFilter rxNormFilter=new RxNormFilter { HasMmslCode=false };
+				if(search!="") {
+					rxNormFilter.Search=search;
+					rxNormFilter.SearchBy=isExact ? "Exact" : "Words";
+				}
+				if(ignoreNumbers) {
+					rxNormFilter.HasDigits=false;
+				}
+				return ApiRows.List(rxNormFilter).OrderBy(x => x.Description,DatabaseText.Comparer).ThenBy(x => x.RxNormNum).ToList();
 			}
 			string command="SELECT * FROM rxnorm WHERE MmslCode='' ";
 			if(isExact) {
@@ -129,15 +140,6 @@ namespace OpenPmsDentalBusiness{
 			}
 			command+=" ORDER BY Description";
 			return Crud.RxNormCrud.SelectMany(command);
-		}
-
-		private static List<RxNorm> GetListThroughApi(string codeOrDesc,bool isExact) {
-			if(isExact) {
-				return codeOrDesc.Trim()=="" ? new List<RxNorm>()
-					: CodeSystemReads.Search<RxNorm>(codeOrDesc,x => DatabaseText.IsSame(x.RxCui,codeOrDesc) || DatabaseText.IsSame(x.Description,codeOrDesc));
-			}
-			string[] arrayWords=codeOrDesc.Split(new char[] { ' ','\t','\r','\n' },StringSplitOptions.RemoveEmptyEntries);
-			return CodeSystemReads.Search<RxNorm>(CodeSystemReads.GetLongest(arrayWords),x => DatabaseText.Contains(x.RxCui,codeOrDesc) || arrayWords.All(y => DatabaseText.Contains(x.Description,y)));
 		}
 
 		///<summary>A code has a row for the concept, and one for each code of Multum's.</summary>

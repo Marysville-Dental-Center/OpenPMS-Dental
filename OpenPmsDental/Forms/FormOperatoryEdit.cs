@@ -4,6 +4,7 @@ using System.Collections;
 using System.ComponentModel;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.AppointmentsArea;
 using System.Collections.Generic;
 using System.Linq;
@@ -133,7 +134,15 @@ namespace OpenPmsDental{
 					listAptNumsSkipped=AppointmentSetupSaves.UpdateProviders(_operatory.OperatoryNum);
 				});
 				Cursor=Cursors.Default;
-				List<Appointment> listAppointmentsSkipped=isDone ? Appointments.GetMultApts(listAptNumsSkipped) : new List<Appointment>();
+				List<Appointment> listAppointmentsSkipped=new List<Appointment>();
+				if(isDone && listAptNumsSkipped.Count>0) {
+					if(!ApiRouting.IsReadInThisBuild(ApiArea.Appointments)) {
+						listAppointmentsSkipped=Appointments.GetMultApts(listAptNumsSkipped);
+					}
+					else if(!AppointmentL.TrySave(this,() => listAppointmentsSkipped=AppointmentConflicts.Get(listAptNumsSkipped))) {//READS-SETUP
+						return;
+					}
+				}
 				if(listAppointmentsSkipped.Count>0) {
 					ControlAppt.ShowProvsSkipped(listAppointmentsSkipped);
 				}

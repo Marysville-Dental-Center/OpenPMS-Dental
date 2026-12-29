@@ -5140,7 +5140,7 @@ namespace OpenPmsDental{
 			formOperatories.ControlApptRef=controlAppt;
 			formOperatories.ShowDialog();
 			if(formOperatories.ListAppointmentsConflicting.Count > 0) {
-				FormApptConflicts formApptConflicts=new FormApptConflicts(formOperatories.ListAppointmentsConflicting);
+				FormApptConflicts formApptConflicts=new FormApptConflicts(formOperatories.ListAppointmentsConflicting,formOperatories.CountAppointmentsConflicting);
 				formApptConflicts.Show();
 				formApptConflicts.BringToFront();
 			}

@@ -3,9 +3,11 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Data;
 using System.Drawing;
+using System.Linq;
 using System.Text;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.PatientsArea;
 using OpenPmsDental.UI;
 
 namespace OpenPmsDental {
@@ -38,8 +40,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			if(_patNumSelected>0) {
-				Patient patient=Patients.GetLim(_patNumSelected);
-				textPatient.Text=patient.GetNameLF();
+				textPatient.Text=NamesOfPatients.Get(new[] { _patNumSelected }).FirstOrDefault()?.GetNameLF()??"";
 			}
 			else {
 				textPatient.Text="";
@@ -62,15 +63,11 @@ namespace OpenPmsDental {
 				gridMain.EndUpdate();
 				return;
 			}
+			List<Patient> listPatients=NamesOfPatients.Get(_listHL7Msgs.Select(x => x.PatNum));
 			for(int i=0;i<_listHL7Msgs.Count;i++) {
 				GridRow row=new GridRow();
 				row.Cells.Add(_listHL7Msgs[i].DateTStamp.ToString());
-				if(_listHL7Msgs[i].PatNum>0) {
-					row.Cells.Add(Patients.GetLim(_listHL7Msgs[i].PatNum).GetNameFL());
-				}
-				else {
-					row.Cells.Add("");
-				}
+				row.Cells.Add(listPatients.Find(x => x.PatNum==_listHL7Msgs[i].PatNum)?.GetNameFL()??"");
 				if(_listHL7Msgs[i].AptNum>0) {
 					row.Cells.Add(_listHL7Msgs[i].AptNum.ToString());
 				}

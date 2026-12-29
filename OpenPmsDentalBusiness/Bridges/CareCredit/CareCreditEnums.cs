@@ -58,6 +58,17 @@ namespace OpenPmsDentalBusiness.Bridges {
 		Production,
 	}
 
+	///<summary>What a merchant number is good for. The names but None are those of the OpenPMS API (listCareCreditMerchants).</summary>
+	public enum CareCreditMerchantState {
+		///<summary>There is no number.</summary>
+		None,
+		Usable,
+		///<summary>CareCredit closed it: an x is in front of it.</summary>
+		Closed,
+		///<summary>Not 16 digits.</summary>
+		Invalid,
+	}
+
 	///<summary>Where the client ID and secret go in the token request. From Synchrony's implementation guide. Stored by name.</summary>
 	public enum CareCreditClientAuth {
 		///<summary>HTTP Basic authentication header (client_secret_basic).</summary>

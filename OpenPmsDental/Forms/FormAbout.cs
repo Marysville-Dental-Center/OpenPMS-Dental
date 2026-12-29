@@ -165,11 +165,12 @@ namespace OpenPmsDental{
 		}
 
 		///<summary>The updatehistory row that says since when this build's version is installed, or null if there is none (see
-		///GetUpdateHistoryVersions). Reads the database.</summary>
+		///GetUpdateHistoryVersions).</summary>
 		public static UpdateHistory GetUpdateHistory(Assembly assembly) {
 			List<string> listVersions=GetUpdateHistoryVersions(assembly);
+			List<UpdateHistory> listUpdateHistories=UpdateHistories.GetAllNow();
 			for(int i=0;i<listVersions.Count;i++) {
-				UpdateHistory updateHistory=UpdateHistories.GetForVersion(listVersions[i]);
+				UpdateHistory updateHistory=listUpdateHistories.OrderBy(x => x.UpdateHistoryNum).FirstOrDefault(x => string.Equals(x.ProgramVersion,listVersions[i],StringComparison.OrdinalIgnoreCase));
 				if(updateHistory!=null) {
 					return updateHistory;
 				}

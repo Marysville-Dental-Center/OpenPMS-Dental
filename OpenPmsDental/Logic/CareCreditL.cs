@@ -163,7 +163,7 @@ namespace OpenPmsDental {
 			}
 			if(string.IsNullOrEmpty(merchantNum)) {
 				try {
-					CareCredit.GetMerchantNumber(clinicNum,provNum,isProvOverride);
+					CareCredit.CheckMerchantNumber(clinicNum,provNum,isProvOverride);
 				}
 				catch(ODException oDException) {
 					if(isProvOverride) {

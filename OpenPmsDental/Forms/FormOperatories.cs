@@ -20,6 +20,8 @@ namespace OpenPmsDental{
 		///<summary>List of conflict appointments to show the user.
 		///Only used for the combine operatories tool</summary>
 		public List<Appointment> ListAppointmentsConflicting=new List<Appointment>();
+		///<summary>How many conflicts there are: more than the list has when the OpenPMS API names only the first of them.</summary>
+		public int CountAppointmentsConflicting;
 		///<summary>This reference is passed in because it's needed for the "Update Provs on Future Appts" tool.</summary>
 		public ControlAppt ControlApptRef;
 
@@ -203,10 +205,7 @@ namespace OpenPmsDental{
 			if(!PrefC.GetBool(PrefName.ApptsAllowOverlap)) { //We only want to check appt overlap and return if the customer has the relevant pref turned off
 				ListAppointmentsConflicting=listAppointmentsToMerge.FindAll(x => x.Op!=opNumMaster && Operatories.HasConflict(x,listAppointmentsToMerge));
 				if(ListAppointmentsConflicting.Count > 0) {//Appointments conflicts exist, can not merge
-					if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Cannot merge operatories due to appointment conflicts.\r\n\r\n"
-						+"These conflicts need to be resolved before combining can occur.\r\n"
-						+"Click OK to view the conflicting appointments.")) 
-					{
+					if(!AskToViewConflicts()) {
 						ListAppointmentsConflicting.Clear();
 						return;
 					}
@@ -240,6 +239,13 @@ namespace OpenPmsDental{
 			try {
 				Operatories.MergeOperatoriesIntoMaster(opNumMaster,listOpNumsSelected,listAppointmentsToMerge,AppointmentL.Ask);
 			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) when(AppointmentConflicts.IsIn(ex)) {//READS-SETUP: nothing was merged
+				if(AskToViewConflicts() && AppointmentL.TrySave(this,() => ListAppointmentsConflicting=AppointmentConflicts.Get(ex.AptNums))) {
+					CountAppointmentsConflicting=ex.CountAppointments;
+					Close();
+				}
+				return;
+			}
 			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
 				ProceduresQuestionL.ShowRefusal(this,ex);
 				return;
@@ -253,6 +259,12 @@ namespace OpenPmsDental{
 					+string.Join(", ",_listOperatories.FindAll(x => x.OperatoryNum!=opNumMaster && listOpNumsSelected.Contains(x.OperatoryNum)).Select(x => x.Abbrev)));
 			RefreshList();
 			FillGrid();
+		}
+
+		private bool AskToViewConflicts() {
+			return MsgBox.Show(this,MsgBoxButtons.OKCancel,"Cannot merge operatories due to appointment conflicts.\r\n\r\n"
+				+"These conflicts need to be resolved before combining can occur.\r\n"
+				+"Click OK to view the conflicting appointments.");
 		}
 
 		private void butUp_Click(object sender, System.EventArgs e) {

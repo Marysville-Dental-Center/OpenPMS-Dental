@@ -13,6 +13,7 @@ using GroupNoteTests;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Bridges;
 using OpenPmsDentalBusiness.Api.PatientsArea;
 using OpenPmsDentalBusiness.Api.Rows;
 
@@ -122,6 +123,13 @@ namespace OpenPmsApi.Tests {
 				"INSERT INTO cpt (CptCode,Description,VersionIDs) VALUES ('90002','Sample visit','1'),('90001','Other visit','1')",
 				"INSERT INTO hcpcs (HcpcsCode,DescriptionShort) VALUES ('S9002','Sample item'),('S9001','Other item')",
 				"UPDATE medicationpat SET RxCui=777 WHERE PatNum=902",
+				"UPDATE providerclinic SET CareCreditMerchantId='1234567890123456' WHERE ProvNum=901 AND ClinicNum=0",
+				"UPDATE providerclinic SET CareCreditMerchantId='x1234567890123457' WHERE ProvNum=901 AND ClinicNum=801",
+				"UPDATE providerclinic SET CareCreditMerchantId='12345' WHERE ProvNum=902 AND ClinicNum=802",
+				"INSERT INTO repeatcharge (RepeatChargeNum,PatNum,ProcCode,ChargeAmt,DateStart,IsEnabled) VALUES (901,901,'S0001',12.35,'2031-01-05',1),(902,902,'S0001',12.35,'2030-12-31',0),(903,903,'S0001',12.35,'2031-01-05',1),"
+					+"(904,901,'S0001',12.4,'2031-01-05',1),(905,901,'S0002',12.35,'2031-01-05',1)",
+				"UPDATE patient SET SuperFamily=901 WHERE PatNum IN (901,902)",
+				"INSERT INTO updatehistory (DateTimeUpdated,ProgramVersion) VALUES ('2031-02-01 08:00:00','90.2.0.0'),('2031-01-01 08:00:00','90.1.0.0')",
 			}) {
 				DataCore.NonQ(command);
 			}
@@ -256,6 +264,17 @@ namespace OpenPmsApi.Tests {
 				+Fees.GetCountByFeeSchedNum(901)),
 			("clock events of a period",() => Show(ClockEvents.GetAllForPeriod(new DateTime(2031,3,2),new DateTime(2031,3,9)).OrderBy(x => x.ClockEventNum))),
 			("requirements of a student",() => Show(ReqStudents.RefreshOneStudent(902),"appointment","course","done","patient","ReqStudentNum","requirement")),
+			("students of a course",() => string.Join("/",new[] { 901L,902L }.Select(x => Show(ReqStudents.RefreshManyStudents(901,x),"donereq","totalreq","LName","FName","studentNum")))),
+			("repeating charges to change",() => string.Join("/",new[] { (0L,"2031-01-01"),(901L,"0001-01-01"),(901L,"2031-01-05") }.Select(x => Show(RepeatCharges.GetRepeatChargesMulti(x.Item1,"S0001",12.35,
+				DateTime.Parse(x.Item2,CultureInfo.InvariantCulture)).OrderBy(y => y.RepeatChargeNum))))),
+			("names of patients",() => string.Join("/",OpenPmsDentalBusiness.Api.PatientsArea.NamesOfPatients.Get(new long[] { 902,901,902,0,999 }).OrderBy(x => x.PatNum).Select(x => x.PatNum+" "+x.GetNameLF()))),
+			("CareCredit's numbers of the providers",() => string.Join(",",new[] { (901,801),(901,802),(901,0),(902,802),(902,801),(903,0) }.Select(x => CareCredit.GetMerchantStateByProv(x.Item1,x.Item2)))+";"
+				+string.Join(",",ProviderClinics.GetProvNumsWithCareCreditMerchantNums(801))+";"+string.Join(",",ProviderClinics.GetProvNumsWithCareCreditMerchantNums().OrderBy(x => x))+";"
+				+string.Join(";",new[] { (901,802),(901,801),(902,802),(903,802) }.Select(x => Ask(() => {
+					CareCredit.CheckMerchantNumber(x.Item2,x.Item1,isProvOverride:true);
+					return "usable";
+				}))).Replace("Exception","")),
+			("the program's versions",() => string.Join(",",UpdateHistories.GetAllNow().Select(x => x.ProgramVersion+" "+x.DateTimeUpdated.ToString("s",CultureInfo.InvariantCulture)))),
 			("commlog entries of a referral source",() => Show(Commlogs.GetForReferral(901))),
 			("prescription templates",() => Show(RxDefs.Refresh())+Show(new[] { RxDefs.GetOne(902),RxDefs.GetOne(999) })),
 			("out-of-network estimate rules",() => Show(InsBlueBookRules.GetAll())),
@@ -345,13 +364,15 @@ namespace OpenPmsApi.Tests {
 			Store(OpenPmsDentalBusiness.Crud.CodeSystemCrud.SelectMany("SELECT * FROM codesystem"));
 			Store(OpenPmsDentalBusiness.Crud.SnomedCrud.SelectMany("SELECT * FROM snomed"));
 			Store(OpenPmsDentalBusiness.Crud.LoincCrud.SelectMany("SELECT * FROM loinc"));
-			Store(OpenPmsDentalBusiness.Crud.RxNormCrud.SelectMany("SELECT * FROM rxnorm"));
+			Store(OpenPmsDentalBusiness.Crud.RepeatChargeCrud.SelectMany("SELECT * FROM repeatcharge"));
+			Store(OpenPmsDentalBusiness.Crud.PatientCrud.SelectMany("SELECT * FROM patient"));
 			Store(OpenPmsDentalBusiness.Crud.Icd10Crud.SelectMany("SELECT * FROM icd10"));
 			Store(OpenPmsDentalBusiness.Crud.CptCrud.SelectMany("SELECT * FROM cpt"));
 			Store(OpenPmsDentalBusiness.Crud.HcpcsCrud.SelectMany("SELECT * FROM hcpcs"));
 			Store(OpenPmsDentalBusiness.Crud.MedicationPatCrud.SelectMany("SELECT * FROM medicationpat"));
 			ServeInsurance(areaKit);
 			ServeStudentAndClock(areaKit);
+			ServeDrugsAndCareCredit(areaKit);
 			//the discount plans with how many patients each has, the deleted and the deceased left out
 			ApiRowTable apiRowTablePlans=ApiRowTables.Get<DiscountPlan>();
 			const string PLAN_PATIENTS="FROM discountplansub JOIN patient ON patient.PatNum=discountplansub.PatNum WHERE PatStatus NOT IN (4,5) AND discountplansub.DiscountPlanNum=";
@@ -483,6 +504,26 @@ namespace OpenPmsApi.Tests {
 				+call.Query["DateStart"]+"' AND '"+call.Query["DateEnd"]+"'").Select(x => (JsonNode?)ClinicalKit.ToJson(x)).ToArray()),["Next"]=null,["ServerDateTime"]="2026-12-01T00:00:00Z" });
 		}
 
+		private static void ServeDrugsAndCareCredit(AreaKit areaKit) {
+			ServeKept(areaKit,ApiRowTables.Get<RxNorm>().List!,call => {
+				string where="1";
+				if(call.Query.TryGetValue("Search",out string? search)) {
+					string Has(string column,string text) => column+" LIKE '%"+POut.String(text)+"%'";
+					string description=(call.Query.TryGetValue("SearchBy",out string? searchBy) ? searchBy : "Text")=="Words" ? string.Join(" AND ",search.Split(' ',StringSplitOptions.RemoveEmptyEntries)
+						.Select(x => Has("Description",x))) : Has("Description",search);
+					where=searchBy=="Exact" ? "(RxCui='"+POut.String(search)+"' OR Description='"+POut.String(search)+"')" : "("+Has("RxCui",search)+" OR ("+description+"))";
+				}
+				where+=(call.Query.TryGetValue("RxCui",out string? rxCui) ? " AND RxCui='"+POut.String(rxCui)+"'" : "")
+					+(call.Query.TryGetValue("HasMmslCode",out string? hasMmslCode) ? " AND (MmslCode!='')="+hasMmslCode : "")
+					+(call.Query.TryGetValue("HasDigits",out string? hasDigits) ? " AND (Description REGEXP '[0-9]')="+hasDigits : "");
+				return new JsonObject { ["Items"]=new JsonArray(OpenPmsDentalBusiness.Crud.RxNormCrud.SelectMany("SELECT * FROM rxnorm WHERE "+where+" ORDER BY RxNormNum").Select(x => (JsonNode?)ClinicalKit.ToJson(x)).ToArray()),
+					["Next"]=null,["ServerDateTime"]="2026-12-01T00:00:00Z" };
+			});
+			ServeKept(areaKit,ApiOperations.ListCareCreditMerchants,call => new JsonObject { ["Items"]=new JsonArray(DataCore.GetTable("SELECT ProvNum,ClinicNum,CASE WHEN CareCreditMerchantId LIKE 'x%' THEN 'Closed' "
+				+"WHEN CareCreditMerchantId REGEXP '^[0-9]{16}$' THEN 'Usable' ELSE 'Invalid' END State FROM providerclinic WHERE CareCreditMerchantId!='' ORDER BY ProvNum,ClinicNum").Rows.Cast<DataRow>().Select(x =>
+				(JsonNode?)new JsonObject { ["ProvNum"]=PIn.Long(x["ProvNum"].ToString()),["ClinicNum"]=PIn.Long(x["ClinicNum"].ToString()),["State"]=x["State"].ToString() }).ToArray()) });
+		}
+
 		///<summary>The rows of one page of the lists of carriers and plans.</summary>
 		private static int RowsOfPage { get; set; }=1000;
 
@@ -521,6 +562,7 @@ namespace OpenPmsApi.Tests {
 			listsStandIn.Set("Clinics",OpenPmsDentalBusiness.Crud.ClinicCrud.SelectMany("SELECT * FROM clinic").ToArray());
 			listsStandIn.Set("Defs",OpenPmsDentalBusiness.Crud.DefCrud.SelectMany("SELECT * FROM definition").ToArray());
 			listsStandIn.Set("SchoolClasses",OpenPmsDentalBusiness.Crud.SchoolClassCrud.SelectMany("SELECT * FROM schoolclass").ToArray());
+			listsStandIn.Set("UpdateHistories",OpenPmsDentalBusiness.Crud.UpdateHistoryCrud.SelectMany("SELECT * FROM updatehistory").ToArray());
 			listsStandIn.Set("SchoolCourses",OpenPmsDentalBusiness.Crud.SchoolCourseCrud.SelectMany("SELECT * FROM schoolcourse").ToArray());
 			listsStandIn.SwitchOn();
 		}
@@ -654,9 +696,30 @@ namespace OpenPmsApi.Tests {
 			JsonObject Claim(long claimNum) => new JsonObject { ["ClaimNum"]=claimNum,["PatNum"]=901,["LName"]="Sampleton",["FName"]="Zoe",["DateService"]="2031-03-04",["ClaimStatus"]="S",["ClaimFee"]=12.5,["ClinicNum"]=null,
 				["CarrierName"]="Sample Mutual" };
 			areaKit.Api.Serve(ApiOperations.ListProviderOpenClaims,call => new JsonObject { ["Items"]=new JsonArray(Claim(call.Query.ContainsKey("Offset") ? 2 : 1)),["Count"]=2,
-				["Next"]=call.Query.ContainsKey("Offset") ? null : "/api/v1/next",["Covers"]=new JsonObject { ["PatNums"]=new JsonArray(901) },["ServerDateTime"]="2026-12-01T00:00:00Z" });
+				["Next"]=call.Query.ContainsKey("Offset") ? null : "/api/v1/next",["CountElsewhere"]=3,["Covers"]=new JsonObject { ["PatNums"]=new JsonArray(901) },["ServerDateTime"]="2026-12-01T00:00:00Z" });
 			Assert.AreEqual("1 Sampleton, Zoe 2031-03-04 S 12.5 Sample Mutual|2 Sampleton, Zoe 2031-03-04 S 12.5 Sample Mutual",string.Join("|",Claims.GetOutstandingClaimsByProvider(901,new DateTime(2031,1,1))
 				.Select(x => x.ClaimNum+" "+x.PatName+" "+x.DateClaim.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture)+" "+x.ClaimStatus+" "+x.FeeBilled.ToString(CultureInfo.InvariantCulture)+" "+x.Carrier)));
+			Assert.AreEqual(3,OpenPmsDentalBusiness.Api.SecurityArea.ProviderEdit.GetOpenClaims(901).countElsewhere);
+			Assert.AreEqual("|One more claim is in a clinic that you cannot open.|More claims in clinics that you cannot open: 3",string.Join("|",new[] { 0,1,3 }.Select(OpenPmsDentalBusiness.Api.SecurityArea.ProviderEdit
+				.GetOpenClaimsElsewhereText)));
+		}
+
+		///<summary>What the refusal of Combine Operatories names is shown by day; the title says so when it does not name all.</summary>
+		[TestMethod]
+		public void AppointmentsOfARefusal_ByDay_AndHowManyThereAre() {
+			DataCore.NonQ("INSERT INTO appointment (AptNum,PatNum,AptDateTime,ProcDescript,AptStatus) VALUES (902,902,'2031-03-03 09:30:00','Earlier',1)");
+			try {
+				AreaKit areaKit=MakeKit();
+				OpenPmsDentalBusiness.Crud.AppointmentCrud.SelectMany("SELECT * FROM appointment").ForEach(x => areaKit.Rows.AddStored(ApiRowTables.Get<Appointment>(),ClinicalKit.ToJson(x)));
+				ApiRouting.FuncIsReadRoutedOverride=x => true;
+				Assert.AreEqual("902 902 Earlier|901 901 Sample work",string.Join("|",OpenPmsDentalBusiness.Api.AppointmentsArea.AppointmentConflicts.Get(new long[] { 901,902,901,999 }).Select(x => x.AptNum+" "+x.PatNum+" "
+					+x.ProcDescript)));
+			}
+			finally {
+				DataCore.NonQ("DELETE FROM appointment WHERE AptNum=902");
+			}
+			Assert.AreEqual("| (the first 200 of 345)",OpenPmsDentalBusiness.Api.AppointmentsArea.AppointmentConflicts.GetTitlePart(12,12)+OpenPmsDentalBusiness.Api.AppointmentsArea.AppointmentConflicts.GetTitlePart(12,0)
+				+"|"+OpenPmsDentalBusiness.Api.AppointmentsArea.AppointmentConflicts.GetTitlePart(200,345));
 		}
 
 		///<summary>Before a delete nothing is asked when the delete goes through the API too, which refuses it. While only the reading does, the program looks itself.</summary>

@@ -9,7 +9,8 @@ using OpenPmsDentalBusiness.Api.Rows;
 
 namespace OpenPmsDentalBusiness.Api.SetupLists {
 	internal static class CodeSystemReads {
-		private const int SearchLengthMax=255;
+		///<summary>Of the words that the service searches for.</summary>
+		public const int SearchLengthMax=255;
 
 		///<summary>The first row of the code; null when there is none, or no code.</summary>
 		public static T? GetByCode<T>(string? code,Func<string,ApiRowFilter<T>> funcFilter) where T:TableBase {

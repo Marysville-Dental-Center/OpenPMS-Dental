@@ -8,6 +8,7 @@ using System.IO;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api.Ledger;
+using OpenPmsDentalBusiness.Api.PatientsArea;
 using OpenPmsDentalBusiness.Api.TasksArea;
 using CodeBase;
 using System.Text.RegularExpressions;
@@ -50,8 +51,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			long patNumSuperFamily=PIn.Long(textPatNumSuperFamilyHead.Text);
-			Patient patientSuperFamilyHead=Patients.GetPat(patNumSuperFamily);
-			if(patNumSuperFamily!=0 && patientSuperFamilyHead==null) {
+			if(patNumSuperFamily!=0 && NamesOfPatients.Get(new[] { patNumSuperFamily }).Count==0) {
 				MsgBox.Show(this,"Please enter a valid PatNum.");
 				return;
 			}
@@ -162,6 +162,7 @@ namespace OpenPmsDental {
 			streamWriter.WriteLine("Is Enabled:\t\t"+comboIsEnabled.SelectedItem.ToString());
 			streamWriter.WriteLine("Number of Repeat Charges updated: "+_listRepeatCharges.Count);
 			streamWriter.Write("\n");
+			List<Patient> listPatients=NamesOfPatients.Get(_listRepeatCharges.Select(x => x.PatNum));
 			for(int i=0;i<_listRepeatCharges.Count;i++) {
 				if(_listRepeatCharges[i].IsEnabled) {
 					_isEnabledCount++;
@@ -169,7 +170,7 @@ namespace OpenPmsDental {
 				if(!_listRepeatCharges[i].IsEnabled) {
 					_isDisabledCount++;
 				}
-				Patient patient=Patients.GetPat(_listRepeatCharges[i].PatNum);
+				Patient patient=listPatients.Find(x => x.PatNum==_listRepeatCharges[i].PatNum);
 				if(i!=0) {
 					streamWriter.Write("\n");
 				}

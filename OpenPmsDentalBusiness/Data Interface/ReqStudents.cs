@@ -6,6 +6,7 @@ using System.Linq;
 using System.Reflection;
 using OpenPmsDentalBusiness.Api.Clinical;
 using OpenPmsDentalBusiness.Api.Rows;
+using OpenPmsDentalBusiness.Api.PatientsArea;
 
 namespace OpenPmsDentalBusiness{
 ///<summary></summary>
@@ -138,6 +139,14 @@ namespace OpenPmsDentalBusiness{
 			table.Columns.Add("LName");
 			table.Columns.Add("studentNum");//ProvNum
 			table.Columns.Add("totalreq");//not used yet.  It will be changed to be based upon reqneeded. Or not used at all.
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-SETUP: the students are in memory, their requirements of the course are one list
+				List<ReqStudent> listReqStudents=schoolCourseNum==0 ? new List<ReqStudent>() : ApiRows.List(new ReqStudentFilter { SchoolCourseNum=schoolCourseNum });
+				foreach(Provider provider in Providers.GetWhere(x => x.SchoolClassNum==schoolClassNum).OrderBy(x => x.LName,DatabaseText.Comparer).ThenBy(x => x.FName,DatabaseText.Comparer).ThenBy(x => x.ProvNum)) {
+					List<ReqStudent> listReqStudentsOfProvider=listReqStudents.FindAll(x => x.ProvNum==provider.ProvNum);
+					table.Rows.Add(listReqStudentsOfProvider.Count(x => x.DateCompleted.Year>1880).ToString(),provider.FName,provider.LName,provider.ProvNum.ToString(),listReqStudentsOfProvider.Count.ToString());
+				}
+				return table;
+			}
 			string command="SELECT COUNT(DISTINCT req2.ReqStudentNum) donereq,FName,LName,provider.ProvNum,"
 				+"COUNT(DISTINCT req1.ReqStudentNum) totalreq "
 				+"FROM provider "

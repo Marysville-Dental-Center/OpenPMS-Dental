@@ -467,7 +467,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			try {
-				CareCredit.GetMerchantNumber(_payment.ClinicNum,provNum,CareCredit.IsMerchantNumberByProv);
+				CareCredit.CheckMerchantNumber(_payment.ClinicNum,provNum,CareCredit.IsMerchantNumberByProv);
 			}
 			catch(ODException ex) {
 				MessageBox.Show(ex.Message);

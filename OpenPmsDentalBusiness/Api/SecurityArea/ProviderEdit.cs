@@ -222,8 +222,9 @@ namespace OpenPmsDentalBusiness.Api.SecurityArea {
 			return ((Provider)ApiRowValues.FromRead(ApiRowTables.Get<Provider>(),jsonObject,ApiOperations.GetProviderWhole.OperationId),listProviderClinics);
 		}
 
-		///<summary>READS-SETUP: the claims for services after the provider's term date, as it is stored, that are not received; none while it is not past.</summary>
-		public static List<OpenPmsDentalBusiness.ClaimPaySplit> GetOpenClaims(long provNum) {
+		///<summary>READS-SETUP: the claims for services after the provider's term date, as it is stored, that are not received; none while it is not past. countElsewhere: how many more there
+		///are in clinics that this user may not use, which are not in the list.</summary>
+		public static (List<OpenPmsDentalBusiness.ClaimPaySplit> listClaimPaySplits,int countElsewhere) GetOpenClaims(long provNum) {
 			List<ProviderOpenClaim> listClaims=new List<ProviderOpenClaim>();
 			ProviderOpenClaims providerOpenClaims;
 			do {
@@ -231,9 +232,18 @@ namespace OpenPmsDentalBusiness.Api.SecurityArea {
 					Query=listClaims.Count==0 ? null : new[] { KeyValuePair.Create("Offset",listClaims.Count.ToString(CultureInfo.InvariantCulture)) } }).Value!;
 				listClaims.AddRange(providerOpenClaims.Items);
 			} while(providerOpenClaims.Next!=null && providerOpenClaims.Items.Count>0);
-			return listClaims.DistinctBy(x => x.ClaimNum).Select(x => new OpenPmsDentalBusiness.ClaimPaySplit { ClaimNum=x.ClaimNum,PatNum=x.PatNum,PatName=x.LName+", "+x.FName,Carrier=x.CarrierName,
+			return (listClaims.DistinctBy(x => x.ClaimNum).Select(x => new OpenPmsDentalBusiness.ClaimPaySplit { ClaimNum=x.ClaimNum,PatNum=x.PatNum,PatName=x.LName+", "+x.FName,Carrier=x.CarrierName,
 				DateClaim=x.DateService.ToDateTime(TimeOnly.MinValue),FeeBilled=(double)x.ClaimFee,ClaimStatus=x.ClaimStatus,ClaimIdentifier="",ProvAbbr="",
-				ClinicDesc=x.ClinicNum==null ? "" : Clinics.GetDesc(x.ClinicNum.Value) }).ToList();
+				ClinicDesc=x.ClinicNum==null ? "" : Clinics.GetDesc(x.ClinicNum.Value) }).ToList(),providerOpenClaims.CountElsewhere);
+		}
+
+		///<summary>What the window says of the open claims that are not in its list, or "".</summary>
+		public static string GetOpenClaimsElsewhereText(int countElsewhere) {
+			if(countElsewhere==0) {
+				return "";
+			}
+			return countElsewhere==1 ? Lans.g("FormProvEdit","One more claim is in a clinic that you cannot open.")
+				: Lans.g("FormProvEdit","More claims in clinics that you cannot open:")+" "+countElsewhere.ToString(CultureInfo.CurrentCulture);
 		}
 
 		private static (ProviderClinic providerClinicDefault,List<ProviderClinic> listProviderClinics) ToNumbers(ProviderWhole providerWhole) {

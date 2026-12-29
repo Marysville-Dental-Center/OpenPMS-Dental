@@ -29,22 +29,22 @@ namespace OpenPmsDental {
 			comboProviders.Items.AddProvsAbbr(Providers.GetProvsForClinic(comboClinics.ClinicNumSelected));
 			comboProviders.SetSelected(0);
 			_listProgramProperties=ProgramProperties.GetForProgram(Programs.GetProgramNum(ProgramName.CareCredit));
-			string careCreditMerchantNum=PIn.String(ProgramProperties.GetPropValFromList(_listProgramProperties,
-				ProgramProperties.PropertyDescs.CareCredit.CareCreditMerchantNumber,comboClinics.ClinicNumSelected));
-			if(CareCredit.IsMerchantNumberByProv) {
-				careCreditMerchantNum=GetProviderMerchantNum();
-			}
-			DisableControlsForMerchantClosed(careCreditMerchantNum);
+			DisableControlsForMerchantClosed(IsMerchantClosed());
 		}
 
-		///<summary>The selected provider's merchant number for the selected clinic (or, when that row is missing or blank, the provider's default), or "".
-		///The same lookup the purchase and the batch use.</summary>
-		private string GetProviderMerchantNum() {
-			Provider provider=comboProviders.GetSelected<Provider>();
-			if(provider==null) {
-				return "";
+		///<summary>Whether the merchant number for the selected clinic is closed: the clinic's, or, by provider, the selected provider's (when that row is missing or blank, the provider's
+		///default). The same lookup the purchase and the batch use.</summary>
+		private bool IsMerchantClosed() {
+			if(CareCredit.IsMerchantNumberByProv) {
+				return IsProviderMerchantClosed();
 			}
-			return CareCredit.GetMerchantNumberByProv(provider.ProvNum,comboClinics.ClinicNumSelected);
+			return CareCredit.IsMerchantNumClosed(PIn.String(ProgramProperties.GetPropValFromList(_listProgramProperties,
+				ProgramProperties.PropertyDescs.CareCredit.CareCreditMerchantNumber,comboClinics.ClinicNumSelected)));
+		}
+
+		private bool IsProviderMerchantClosed() {
+			Provider provider=comboProviders.GetSelected<Provider>();
+			return provider!=null && CareCredit.GetMerchantStateByProv(provider.ProvNum,comboClinics.ClinicNumSelected)==CareCreditMerchantState.Closed;
 		}
 
 		///<summary>Staff at California locations may not submit applications for patients. Apply is hidden there, with a note.</summary>
@@ -100,9 +100,8 @@ namespace OpenPmsDental {
 			CareCreditL.Pullback(careCreditWebResponse.CareCreditWebResponseNum,isApplyingResults:true);
 		}
 
-		private void DisableControlsForMerchantClosed(string careCreditMerchantNum) {
+		private void DisableControlsForMerchantClosed(bool isClosed) {
 			SetApplyVisibility();
-			bool isClosed=CareCredit.IsMerchantNumClosed(careCreditMerchantNum);
 			butApply.Enabled=!isClosed;
 			butReport.Enabled=!isClosed;
 			butLookup.Enabled=!isClosed;
@@ -111,16 +110,11 @@ namespace OpenPmsDental {
 		}
 
 		private void comboClinics_SelectionChangeCommitted(object sender,EventArgs e) {
-			string careCreditMerchantNum=PIn.String(ProgramProperties.GetPropValFromList(_listProgramProperties,
-				ProgramProperties.PropertyDescs.CareCredit.CareCreditMerchantNumber,comboClinics.ClinicNumSelected));
-			if(CareCredit.IsMerchantNumberByProv) {
-				careCreditMerchantNum=GetProviderMerchantNum();
-			}
-			DisableControlsForMerchantClosed(careCreditMerchantNum);
+			DisableControlsForMerchantClosed(IsMerchantClosed());
 		}
 
 		private void comboProviders_SelectionChangedCommitted(object sender,EventArgs e) {
-			DisableControlsForMerchantClosed(GetProviderMerchantNum());
+			DisableControlsForMerchantClosed(IsProviderMerchantClosed());
 		}
 
 		private void butApply_Click(object sender,EventArgs e) {

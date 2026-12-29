@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Data;
+using System.Linq;
 using System.Reflection;
 using System.Text;
 using CodeBase;
@@ -91,6 +92,14 @@ namespace OpenPmsDentalBusiness {
 				return;
 			}
 			Crud.UpdateHistoryCrud.Delete(updateNum);
+		}
+
+		///<summary>READS-SETUP: as GetAll, for a window. Through the OpenPMS API it is the list in memory, which has no Signature.</summary>
+		public static List<UpdateHistory> GetAllNow() {
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				return Meth.GetObject<List<UpdateHistory>>(MethodBase.GetCurrentMethod());
+			}
+			return _updateHistoryCache.GetRowsNow().OrderBy(x => x.DateTimeUpdated).ThenBy(x => x.UpdateHistoryNum).ToList();
 		}
 
 		///<summary>All updatehistory entries ordered by DateTimeUpdated.</summary>

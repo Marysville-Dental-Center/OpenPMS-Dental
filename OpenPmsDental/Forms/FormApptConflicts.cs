@@ -10,6 +10,8 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.AppointmentsArea;
+using OpenPmsDentalBusiness.Api.PatientsArea;
 
 namespace OpenPmsDental {
 	public partial class FormApptConflicts:FormODBase {
@@ -20,11 +22,13 @@ namespace OpenPmsDental {
 		///<summary>All unique PatNums via the list of appointments.</summary>
 		private List<Patient> _listPatients;
 
-		public FormApptConflicts(List<Appointment> listAppointments) {
+		///<summary>countAll: how many there are, when the list has only the first of them.</summary>
+		public FormApptConflicts(List<Appointment> listAppointments,int countAll=0) {
 			InitializeComponent();
 			InitializeLayoutManager();
 			Lan.F(this);
 			_listAppointments=listAppointments.Select(x => x.Copy()).ToList();
+			Text+=AppointmentConflicts.GetTitlePart(_listAppointments.Count,countAll);
 		}
 
 		private void FormApptConflicts_Load(object sender,EventArgs e) {
@@ -35,7 +39,7 @@ namespace OpenPmsDental {
 		
 		private void FillGrid(){
 			this.Cursor=Cursors.WaitCursor;
-			_listPatients=Patients.GetLimForPats(_listAppointments.Select(x => x.PatNum).Distinct().ToList());
+			_listPatients=NamesOfPatients.Get(_listAppointments.Select(x => x.PatNum));
 			gridConflicts.BeginUpdate();
 			gridConflicts.Columns.Clear();
 			GridColumn col=new GridColumn(Lan.g("TableApptConflicts","Patient"),140);

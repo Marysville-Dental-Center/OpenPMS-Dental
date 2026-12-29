@@ -30,7 +30,7 @@ namespace OpenPmsDental {
 			gridMain.Columns.Add(col);
 			gridMain.ListGridRows.Clear();
 			GridRow row=null;
-			List<UpdateHistory> listUpdateHistories=UpdateHistories.GetAll().OrderByDescending(x => x.DateTimeUpdated).ToList();
+			List<UpdateHistory> listUpdateHistories=UpdateHistories.GetAllNow().OrderByDescending(x => x.DateTimeUpdated).ToList();
 			for(int i = 0;i<listUpdateHistories.Count;i++) {
 				row=new GridRow();
 				row.Cells.Add(listUpdateHistories[i].ProgramVersion);

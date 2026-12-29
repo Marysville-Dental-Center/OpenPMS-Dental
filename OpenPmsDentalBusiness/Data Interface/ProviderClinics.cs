@@ -228,6 +228,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<long>>(MethodBase.GetCurrentMethod(),clinicNum);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Security)) {//READS-SETUP
+				return Api.SetupLists.CareCreditMerchants.GetProvNums(clinicNum);
+			}
 			string whereClinic="";
 			if(clinicNum>-1) {
 				whereClinic=$"AND ClinicNum={ POut.Long(clinicNum)}";

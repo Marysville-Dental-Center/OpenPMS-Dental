@@ -213,11 +213,11 @@ namespace OpenPmsDentalBusiness.Api {
 					break;
 				case ApiArea.Security://READS-SETUP, from countPatientsBy on
 					arrayOperationIds=new[] { "getAuditTrail","getRecordAuditTrail","countPatientsBy","countProviderUses","reassignPrimaryProviders","getProviderWhole","getClinicWhole",
-						"listProviderOpenClaims","getSshHostKey","listSshHostKeys","getProviderClinic","listProviderClinics" };
+						"listProviderOpenClaims","getSshHostKey","listSshHostKeys","getProviderClinic","listProviderClinics","listCareCreditMerchants" };
 					break;
 				case ApiArea.Patients://READS-S1 and S3; READS-RECALLS, part 7; READS-S1 and S3; from listRecordUses on READS-SETUP
 					arrayOperationIds=new[] { "searchPatients","showPatientField","getFamilyModule","listReceivableAccounts","listPatientsForStatus","listPatientsForMailing",
-						"listPatientsForExport","listRecordUses","listPatFields","getReferralWhole","listCommlogs","listReferralClinicLinks" };
+						"listPatientsForExport","listRecordUses","listPatFields","getReferralWhole","listCommlogs","listReferralClinicLinks","listPatients" };
 					break;
 				case ApiArea.Reports://RD-8
 					arrayOperationIds=new[] { "runReport","getReportRun","listReportRunRows","cancelReportRun" };
@@ -234,7 +234,7 @@ namespace OpenPmsDentalBusiness.Api {
 					arrayOperationIds=new[] { "getClaimPaymentEdit","listInsurancePayments","listOutstandingClaims" };
 					break;
 				case ApiArea.Ledger://READS-ACCOUNT and READS-INSPAY; READS-SETUP
-					arrayOperationIds=new[] { "getAccountModule","getDepositList","getDepositWhole","getNewDepositEdit","listPayPlanTemplates","listPayTerminals" };
+					arrayOperationIds=new[] { "getAccountModule","getDepositList","getDepositWhole","getNewDepositEdit","listPayPlanTemplates","listPayTerminals","listRepeatCharges" };
 					break;
 				case ApiArea.Clinical://READS-SETUP
 					arrayOperationIds=new[] { "getAllergyDef","listAllergyDefs","listCDSPermissions","listDiseases","listEduResources","listEhrProvKeys","listEhrTriggers",
