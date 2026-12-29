@@ -283,7 +283,7 @@ namespace ApiTrialTests.Reads {
 					["LName"]=dataRow["PatLName"].ToString(),["FName"]=dataRow["PatFName"].ToString(),["MiddleI"]=dataRow["MiddleI"].ToString(),["Preferred"]=dataRow["Preferred"].ToString(),
 					["ReferralLName"]=dataRow["LName"].ToString(),["ReferralFName"]=dataRow["FName"].ToString(),["ReferralMName"]=dataRow["MName"].ToString(),["ETag"]="" });
 			}
-			return new JsonObject { ["Covers"]=MakeCovers(),["Count"]=GetNums(mySqlConnection,"SELECT COUNT(*) "+sql)[0],["Items"]=jsonArray };
+			return new JsonObject { ["Covers"]=MakeCovers(),["Count"]=GetNums(mySqlConnection,"SELECT COUNT(*) "+sql)[0],["Items"]=jsonArray,["Next"]=null,["ServerDateTime"]="2026-12-01T00:00:00Z" };
 		}
 
 		///<summary>Adds one, reads it or deletes it, and tells of it.</summary>
