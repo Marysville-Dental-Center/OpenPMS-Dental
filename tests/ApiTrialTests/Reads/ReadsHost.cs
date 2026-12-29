@@ -73,6 +73,8 @@ namespace ApiTrialTests.Reads {
 
 	public sealed class ReadsHost:IDisposable {
 		public const int COUNT_TOLD=25;
+		///<summary>Of these at most so many of one column, so that one that differs in every row does not hide the others.</summary>
+		private const int COUNT_TOLD_OF_COLUMN=5;
 		///<summary>A pair more may take as long as the first ones: together they stay under the limit of a call to this process (SideProcess).</summary>
 		private static readonly TimeSpan _timeSpanPairs=TimeSpan.FromSeconds(60);
 		private readonly RequestRecorder? _requestRecorder;
@@ -336,11 +338,12 @@ namespace ApiTrialTests.Reads {
 			readAnswer.CountKnown+=listNotAllowed.Count-hashSetUnknown.Count;
 			//what is new first, and of that a table, a column or a row that only one way has: it often explains the values
 			listNotAllowed=listNotAllowed.OrderBy(x => hashSetUnknown.Contains(x) ? 0 : 1).ThenBy(x => x.Kind==DifferenceKind.Column || x.Kind==DifferenceKind.Missing || x.Kind==DifferenceKind.Added ? 0 : 1).ToList();
-			readAnswer.Differences.AddRange(listNotAllowed.Take(COUNT_TOLD).Select(x => (hashSetUnknown.Contains(x) ? "" : "KNOWN ("+knownFaults.Entries.First(y => y.Allows(readTrial.Name,x)).ParityRow+") ")
+			List<Difference> listTold=listNotAllowed.GroupBy(x => (x.Kind,x.Table,x.Column,hashSetUnknown.Contains(x))).SelectMany(x => x.Take(COUNT_TOLD_OF_COLUMN)).Take(COUNT_TOLD).ToList();
+			readAnswer.Differences.AddRange(listTold.Select(x => (hashSetUnknown.Contains(x) ? "" : "KNOWN ("+knownFaults.Entries.First(y => y.Allows(readTrial.Name,x)).ParityRow+") ")
 				+readCase.Name+": "+x));
-			if(listNotAllowed.Count>COUNT_TOLD) {
-				readAnswer.Differences.Add(readCase.Name+": and "+(listNotAllowed.Count-COUNT_TOLD).ToString(CultureInfo.InvariantCulture)+" more, in "
-					+string.Join(", ",listNotAllowed.Skip(COUNT_TOLD).Select(x => x.Kind+" "+x.Table+(x.Column=="" ? "" : "."+x.Column)).Distinct().Take(20)));
+			if(listNotAllowed.Count>listTold.Count) {
+				readAnswer.Differences.Add(readCase.Name+": and "+(listNotAllowed.Count-listTold.Count).ToString(CultureInfo.InvariantCulture)+" more, in "
+					+string.Join(", ",listNotAllowed.Where(x => !listTold.Contains(x)).Select(x => x.Kind+" "+x.Table+(x.Column=="" ? "" : "."+x.Column)).Distinct().Take(20)));
 			}
 			readAnswer.Differences.AddRange(outcomeRouted.Requests.Take(5).Select(x => readCase.Name+":   asked "+x));
 		}
