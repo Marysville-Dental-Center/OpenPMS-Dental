@@ -226,6 +226,21 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(2,TakeRequests().Count);
 		}
 
+		///<summary>READS-SETUP: a window that shows no more than so many rows does not read the rest; and whether there is any row is one row's answer.</summary>
+		[TestMethod]
+		public void TheFirstRows_AreReadNoFurther() {
+			List<long> listKeys=Enumerable.Range(1,20).Select(x => Fake.Add(_tableSmallPages,new JsonObject { ["City"]="Sampleville" })).ToList();
+			ApiRowReader<B.ZipCode> apiRowReader=new ApiRowReader<B.ZipCode>(_tableSmallPages,() => _apiSession);
+			TakeRequests();
+			CollectionAssert.AreEqual(listKeys.Take(_tableSmallPages.RowsOfPage).ToList(),apiRowReader.List(null,_tableSmallPages.RowsOfPage).Select(x => x.ZipCodeNum).ToList());
+			Assert.AreEqual(1,TakeRequests().Count);
+			CollectionAssert.AreEqual(listKeys.Take(1).ToList(),apiRowReader.List(null,1).Select(x => x.ZipCodeNum).ToList());
+			CollectionAssert.AreEqual(listKeys,apiRowReader.List(null,100).Select(x => x.ZipCodeNum).ToList());
+			TakeRequests();
+			Assert.IsTrue(apiRowReader.Any(new ZipCodeFilter()));
+			Assert.AreEqual(1,TakeRequests().Count);
+		}
+
 		///<summary>Until the specification says of a table's filter that it takes many of its keys, nothing is asked: neither a call for each key nor the whole table.</summary>
 		[TestMethod]
 		public void ManyKeysOfATableWithoutThatFilter_AreRefusedBeforeACall() {

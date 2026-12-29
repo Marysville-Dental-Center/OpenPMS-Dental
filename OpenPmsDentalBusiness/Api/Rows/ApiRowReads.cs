@@ -33,6 +33,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 			return ReaderFor<T>().List(apiRowFilter);
 		}
 
+		///<summary>READS-SETUP: the first rows of the list, for a window that shows no more than so many. No page is asked for once they are there.</summary>
+		public static List<T> List<T>(ApiRowFilter<T>? apiRowFilter,int rowsMax) where T:TableBase {
+			return ReaderFor<T>().List(apiRowFilter,rowsMax);
+		}
+
 		///<summary>READS-SETUP: whether the filter lets any row through. One row is asked for.</summary>
 		public static bool Any<T>(ApiRowFilter<T> apiRowFilter) where T:TableBase {
 			return ReaderFor<T>().Any(apiRowFilter);
@@ -228,11 +233,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 			return Read(apiOperation,apiRowQuery).OrderBy(x => (long)_apiRowTable.FieldKey.GetValue(x)!).ToList();
 		}
 
-		public List<T> List(ApiRowFilter<T>? apiRowFilter) {
+		public List<T> List(ApiRowFilter<T>? apiRowFilter,int rowsMax=int.MaxValue) {
 			ApiOperation apiOperation=Require(_apiRowTable.List,"list");
 			ApiRowQuery apiRowQuery=new ApiRowQuery(apiOperation.OperationId);
 			apiRowFilter?.Fill(apiRowQuery);
-			return Read(apiOperation,apiRowQuery);
+			return Read(apiOperation,apiRowQuery,rowsMax);
 		}
 
 		public bool Any(ApiRowFilter<T> apiRowFilter) {
@@ -243,11 +248,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 				Query=x.Append(new KeyValuePair<string,string>("Limit","1")).ToList() }).Value!,apiOperation.OperationId).Count>0);
 		}
 
-		private List<T> Read(ApiOperation apiOperation,ApiRowQuery apiRowQuery) {
+		private List<T> Read(ApiOperation apiOperation,ApiRowQuery apiRowQuery,int rowsMax=int.MaxValue) {
 			List<T> listRows=new List<T>();
 			Dictionary<long,int> dictPlaces=new Dictionary<long,int>();
 			foreach(List<KeyValuePair<string,string>> listQuery in apiRowQuery.GetQueries()) {
-				foreach(T row in ReadPages(apiOperation,listQuery)) {
+				foreach(T row in ReadPages(apiOperation,listQuery,rowsMax)) {
 					long key=(long)_apiRowTable.FieldKey.GetValue(row)!;
 					if(dictPlaces.TryGetValue(key,out int place)) {//once, as it was read last
 						listRows[place]=row;
@@ -257,13 +262,13 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					listRows.Add(row);
 				}
 			}
-			return listRows;
+			return listRows.Take(rowsMax).ToList();
 		}
 
 		///<summary>Every page of a list. A page is asked for by its place (Offset), and the places move when somebody adds or deletes a row meanwhile. So each page starts with the last row of the one before: when
 		///it does not, rows before it are gone, the next ones have moved up, and the reading goes back until it finds a row that it has. A row that is met again is taken once, as it is now. With an order that
 		///does not change for a row, no row that is there the whole time is lost or doubled.</summary>
-		private List<T> ReadPages(ApiOperation apiOperation,List<KeyValuePair<string,string>> listQuery) {
+		private List<T> ReadPages(ApiOperation apiOperation,List<KeyValuePair<string,string>> listQuery,int rowsMax) {
 			ApiSession apiSession=_funcGetSession();
 			List<T> listRows=new List<T>();
 			Dictionary<long,int> dictPlaces=new Dictionary<long,int>();
@@ -292,8 +297,8 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 						dictPlaces.Add(key,listRows.Count);
 						listRows.Add(row);
 					}
-					if(!isNext) {
-						return listRows;
+					if(!isNext || listRows.Count>=rowsMax) {
+						return listRows.Take(rowsMax).ToList();
 					}
 					if(listPage.Count<2) {
 						throw ApiRowValues.MakeInvalidAnswer(apiOperation.OperationId,NEXT);//more is to come, and a page of one row never gets there
