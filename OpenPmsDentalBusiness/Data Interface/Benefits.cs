@@ -2561,6 +2561,38 @@ namespace OpenPmsDentalBusiness {
 				&& benefit.PatPlanNum==0;
 		}
 
+		///<summary>Two different benefits for the same box of the simplified view of the benefits window (FormInsBenefits), such as two annual maximums, or an empty list. The view can show and save only one of them.
+		///Every electronic benefit category must have an insurance category.</summary>
+		public static List<Benefit> GetTwoForOneBox(List<Benefit> listBenefits) {
+			Meth.NoCheckMiddleTierRole();
+			List<Predicate<Benefit>> listPredicatesBoxes=new List<Predicate<Benefit>> { IsOrthoAgeBenefit,IsOrthoMaxBenefit,IsOrthoPercentBenefit };
+			foreach(BenefitCoverageLevel benefitCoverageLevel in new[] { BenefitCoverageLevel.Individual,BenefitCoverageLevel.Family }) {
+				listPredicatesBoxes.Add(x => IsAnnualMax(x,benefitCoverageLevel));
+				listPredicatesBoxes.Add(x => IsGeneralDeductible(x,benefitCoverageLevel));
+				listPredicatesBoxes.Add(x => IsDiagnosticDeductibleBenefit(x,benefitCoverageLevel));
+				listPredicatesBoxes.Add(x => IsXRayDeductibleBenefit(x,benefitCoverageLevel));
+				listPredicatesBoxes.Add(x => IsPreventativeDeductibleBenefit(x,benefitCoverageLevel));
+			}
+			foreach(EbenefitCategory ebenefitCategory in new[] { EbenefitCategory.Diagnostic,EbenefitCategory.DiagnosticXRay,EbenefitCategory.RoutinePreventive,EbenefitCategory.Restorative,EbenefitCategory.Endodontics,
+				EbenefitCategory.Periodontics,EbenefitCategory.OralSurgery,EbenefitCategory.Crowns,EbenefitCategory.Prosthodontics,EbenefitCategory.MaxillofacialProsth,EbenefitCategory.Accident })
+			{
+				listPredicatesBoxes.Add(x => IsCoInsuranceBenefit(x,ebenefitCategory));
+			}
+			foreach(EbenefitCategory ebenefitCategory in new[] { EbenefitCategory.Restorative,EbenefitCategory.Endodontics,EbenefitCategory.Periodontics,EbenefitCategory.OralSurgery,EbenefitCategory.Crowns,
+				EbenefitCategory.Prosthodontics })
+			{
+				listPredicatesBoxes.Add(x => IsWaitingPeriodBenefit(x,ebenefitCategory));
+			}
+			foreach(Predicate<Benefit> predicateBox in listPredicatesBoxes) {
+				List<Benefit> listBenefitsBox=listBenefits.FindAll(predicateBox);
+				Benefit benefitOther=listBenefitsBox.Find(x => !x.IsSimilar(listBenefitsBox[0]));
+				if(benefitOther!=null) {
+					return new List<Benefit> { listBenefitsBox[0],benefitOther };
+				}
+			}
+			return new List<Benefit>();
+		}
+
 		public static Benefit CreateFrequencyBenefit(EbenefitCategory ebenefitCategory,byte byteQty,BenefitQuantity benefitQuantityQualifier,long planNum,
 			BenefitTimePeriod benefitTimePeriod) 
 		{

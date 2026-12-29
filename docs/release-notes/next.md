@@ -256,6 +256,8 @@ the program sends, and when, in the [privacy statement](../privacy.md).
   for a code group the lower limit and the higher deductible. The box showed the lower maximum and the higher deductible. Now the patient's own counts everywhere for the same procedures, person or family, and period (a year
   or life), a deductible of 0.00 too. The plan's limits for other procedures, such as $500 for crowns, still hold. Example: the plan's maximum is $1,500 and the patient's own $2,000; the estimates went up to $1,500, and now
   up to $2,000.
+- **Edit Benefits: a second benefit of the same kind is no longer deleted.** The simplified view has one box for each kind, such as the annual maximum. With two of them (one without a category and one on the category General)
+  it showed the last, and Save deleted the other without a word. Now such a plan opens with the full list, and turning on Simplified View names the two.
 - **Insurance estimates: a patient's own percentage for a single code counts.** The plan's percentage for the same code could be taken instead, for example with a second insurance.
 - Family, insurance: a deductible for a code group or a single code names it; it looked like the plan's general deductible. The sheet fields insPercentages and ins2Percentages name the code group or the code too; there was only
   a percentage.

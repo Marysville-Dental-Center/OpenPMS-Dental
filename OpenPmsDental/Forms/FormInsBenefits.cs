@@ -93,18 +93,12 @@ namespace OpenPmsDental {
 				)
 			{
 				_dontAllowSimplified=true;
-				checkSimplified.Checked=false;
-				gridBenefits.Title=Lan.g(this,"Benefits");
-				gridFrequencies.Visible=false;
-				checkShowProcCodes.Visible=false;
-				butAddFrequency.Visible=false;
-				panelSimple.Visible=false;
-				groupCategories.Visible=false;
-				LayoutManager.MoveLocation(gridBenefits,new Point(gridBenefits.Left,groupYear.Bottom+3));
-				LayoutManager.MoveHeight(gridBenefits,butAddBenefit.Top-gridBenefits.Top-5);
-				Width=LayoutManager.Scale(796);
+				ShowFullListOnLoad();
 			}
 			FillCalendarYear();
+			if(!_dontAllowSimplified && Benefits.GetTwoForOneBox(_listBenefitsAll).Count>0) {
+				ShowFullListOnLoad();//The simplified view has one box for the two, and saving would delete one of them.
+			}
 			FillSimple();
 			FillGridAgeLimits();
 			FillGridBenefits();
@@ -120,6 +114,19 @@ namespace OpenPmsDental {
 			}
 		}
 
+		private void ShowFullListOnLoad() {
+			checkSimplified.Checked=false;
+			gridBenefits.Title=Lan.g(this,"Benefits");
+			gridFrequencies.Visible=false;
+			checkShowProcCodes.Visible=false;
+			butAddFrequency.Visible=false;
+			panelSimple.Visible=false;
+			groupCategories.Visible=false;
+			LayoutManager.MoveLocation(gridBenefits,new Point(gridBenefits.Left,groupYear.Bottom+3));
+			LayoutManager.MoveHeight(gridBenefits,butAddBenefit.Top-gridBenefits.Top-5);
+			Width=LayoutManager.Scale(796);
+		}
+
 		private void checkSimplified_Click(object sender,EventArgs e) {
 			if(!IsOtherBenefitsGridValid()) {
 				checkSimplified.Checked=!checkSimplified.Checked;
@@ -129,6 +136,13 @@ namespace OpenPmsDental {
 				if(_dontAllowSimplified) {
 					checkSimplified.Checked=false;
 					MsgBox.Show(this,"Not allowed to use simplified view until you fix your Insurance Categories from the setup menu.  At least one of each e-benefit category must be present.");
+					return;
+				}
+				List<Benefit> listBenefitsTwo=Benefits.GetTwoForOneBox(_listBenefitsAll);
+				if(listBenefitsTwo.Count>0) {
+					checkSimplified.Checked=false;
+					MessageBox.Show(this,Lan.g(this,"The simplified view has room for one benefit of each kind, and this plan has two:")+"\r\n"+string.Join("\r\n",listBenefitsTwo)
+						+"\r\n"+Lan.g(this,"To use the simplified view, delete or change one of them."));
 					return;
 				}
 				gridBenefits.Title=Lan.g(this,"Other Benefits");
