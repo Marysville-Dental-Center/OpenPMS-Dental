@@ -1,6 +1,7 @@
 // The owner's rule of 2026-12-22 (docs/decisions/owner-questions.md): drawing on an image needs Image Edit, and Signed Image Edit on a signed image,
 // in every way a drawing is added, changed or deleted; and which drawings the tools leave alone: those that are not shown, and an AI finding's words and the
-// finding itself (docs/specs/api-images-forms.md, bugs 81 to 84). The Imaging module's display, built in memory and never shown, on a scratch database;
+// finding itself (docs/specs/api-images-forms.md, bugs 81 to 84); and that a text, its box and what is under the mouse are the same at any scale of the
+// monitor (opt-in pictures: OPMS_DRAWING_GALLERY names the folder). The Imaging module's display, built in memory and never shown, on a scratch database;
 // images are stored in the database. Synthetic data only.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
@@ -370,6 +371,157 @@ namespace BPROCTests {
 			}
 		}
 		#endregion What the tools leave alone
+
+		#region At any scale of the monitor
+		private const string DETAILS="Synthetic finding: calculus on the mesial side of the second tooth, moderate, to be looked at again at the next visit.";
+
+		private static void SetField(ControlImageDisplay controlImageDisplay,string field,object? value) {
+			typeof(ControlImageDisplay).GetField(field,FLAGS)!.SetValue(controlImageDisplay,value);
+		}
+
+		///<summary>What the display paints: on a graphics of 96 dots per inch, or on one of a screen at this scale.</summary>
+		private static Bitmap Paint(ControlImageDisplay controlImageDisplay,float dpi) {
+			Control panelMain=(Control)typeof(ControlImageDisplay).GetField("panelMain",FLAGS)!.GetValue(controlImageDisplay)!;
+			Bitmap bitmap=new Bitmap(panelMain.Width,panelMain.Height);
+			bitmap.SetResolution(dpi,dpi);
+			using Graphics g=Graphics.FromImage(bitmap);
+			typeof(ControlImageDisplay).GetMethod("panelMain_Paint",FLAGS)!.Invoke(controlImageDisplay,new object?[] { null,new PaintEventArgs(g,new Rectangle(Point.Empty,bitmap.Size)) });
+			return bitmap;
+		}
+
+		private static string GetPixels(Bitmap bitmap) {
+			return string.Join(" ",Enumerable.Range(0,bitmap.Width*bitmap.Height).Select(x => bitmap.GetPixel(x%bitmap.Width,x/bitmap.Width).ToArgb().ToString("x")));
+		}
+
+		///<summary>GDI+ measures a text as large as it draws it on the same graphics, whatever the scale: the box was enlarged by the monitor's scale once more.</summary>
+		[TestMethod]
+		public void ATextAndAMeasurement_HaveTheSameBox_AtAnyScaleOfTheMonitor() {
+			Document document=NewImage(isSigned:false);
+			string folder=Environment.GetEnvironmentVariable("OPMS_DRAWING_GALLERY")??"";
+			List<string> listPixels=new List<string>();
+			foreach(float scale in new[] { 1f,1.25f,1.5f }) {
+				OnDisplay(document,x => {
+					x.LayoutManager.SetScaleMS(scale);
+					SetField(x,"_stringMeasure","4.2 mm");
+					SetField(x,"_pointMeasureText",new Point(30,30));
+					using Bitmap bitmap=Paint(x,96);
+					listPixels.Add(GetPixels(bitmap));
+					if(folder!="") {
+						Directory.CreateDirectory(folder);
+						using Bitmap bitmapOfScreen=Paint(x,96*scale);
+						bitmapOfScreen.Save(Path.Combine(folder,"drawing-"+(int)(scale*100)+".png"),ImageFormat.Png);
+					}
+				});
+			}
+			StringAssert.Contains(listPixels[0],Color.Yellow.ToArgb().ToString("x"),"The measurement is drawn.");
+			StringAssert.Contains(listPixels[0],Color.White.ToArgb().ToString("x"));
+			Assert.IsTrue(listPixels[1]==listPixels[0],"125%");
+			Assert.IsTrue(listPixels[2]==listPixels[0],"150%");
+		}
+
+		///<summary>The number of an empty place in a mount stands in its middle, and the program's zoom, which does not enlarge the mount, does not change it.</summary>
+		[TestMethod]
+		public void TheNumberOfAnEmptySlot_IsInItsMiddle_AtAnyScale() {
+			foreach(Size size in new[] { new Size(120,90),new Size(90,120) }) {
+				List<string> listPixels=new List<string>();
+				foreach((float scale,int zoom) in new[] { (1f,100),(1.5f,100),(1f,150) }) {
+					WindowRig.Run(() => {
+						using ControlImageDisplay controlImageDisplay=new ControlImageDisplay();
+						controlImageDisplay.LayoutManager.SetScaleMS(scale);
+						controlImageDisplay.LayoutManager.ZoomTest=zoom;
+						SetField(controlImageDisplay,"_listMountItems",new List<MountItem> { new MountItem { ItemOrder=1,Width=size.Width,Height=size.Height } });
+						SetField(controlImageDisplay,"_bitmapArrayShowing",new Bitmap[1]);
+						SetField(controlImageDisplay,"_documentArrayShowing",new Document[1]);
+						using Bitmap bitmap=new Bitmap(size.Width,size.Height);
+						bitmap.SetResolution(96,96);
+						using(Graphics g=Graphics.FromImage(bitmap)) {
+							typeof(ControlImageDisplay).GetMethod("DrawMountOneBigNumber",FLAGS)!.Invoke(controlImageDisplay,new object[] { g,0 });
+						}
+						listPixels.Add(GetPixels(bitmap));
+					});
+				}
+				Assert.IsTrue(listPixels[0].Split(' ').Any(x => x!="0"),"The number is drawn.");
+				Assert.IsTrue(listPixels[1]==listPixels[0],size+" at 150% of the monitor");
+				Assert.IsTrue(listPixels[2]==listPixels[0],size+" at 150% of the program's zoom");
+			}
+		}
+
+		///<summary>Beside a text is not on it: at 150% the tools took hold of it from far to its right.</summary>
+		[TestMethod]
+		public void OnlyWhereATextIsDrawn_TheToolsFindIt_AtAnyScale() {
+			LogInWith(EnumPermType.ImagingModule,EnumPermType.ImageEdit);
+			foreach((float scale,int zoom) in new[] { (1f,100),(1.25f,100),(1.5f,100),(1f,150) }) {
+				string name=scale+", "+zoom+"%";
+				Document document=NewImage(isSigned:false);
+				OnDisplay(document,x => {
+					x.LayoutManager.SetScaleMS(scale);
+					x.LayoutManager.ZoomTest=zoom;
+					SizeF sizeF;
+					using(Graphics g=x.CreateGraphics()) {
+						using Font font=new Font(FontFamily.GenericSansSerif,20);
+						sizeF=g.MeasureString("Words",font);
+					}
+					PointF pointInside=new PointF(20+sizeF.Width-6,60+sizeF.Height-6);
+					PointF[] arrayPointsBeside=new[] { new PointF(20+sizeF.Width+6,62),new PointF(24,60+sizeF.Height+6) };
+					int Hit(PointF pointF) => (int)typeof(ControlImageDisplay).GetMethod("HitTestText",FLAGS)!.Invoke(x,new object[] { ToPanel(x,pointF) })!;
+					x.SetDrawMode(EnumDrawMode.Text);
+					Assert.AreNotEqual(-1,Hit(pointInside),name);
+					string drawings=Drawings(document.DocNum);
+					foreach(PointF pointF in arrayPointsBeside) {
+						Assert.AreEqual(-1,Hit(pointF),name);
+						foreach(EnumDrawMode enumDrawMode in new[] { EnumDrawMode.ChangeColor,EnumDrawMode.Eraser }) {
+							x.SetDrawMode(enumDrawMode);
+							Press(x,pointF,pointF);
+							Assert.AreEqual(drawings,Drawings(document.DocNum),name+" "+enumDrawMode);
+						}
+						x.SetDrawMode(EnumDrawMode.Text);
+					}
+					x.SetDrawMode(EnumDrawMode.ChangeColor);
+					Press(x,pointInside,pointInside);
+					Assert.AreNotEqual(drawings,Drawings(document.DocNum),name+": its color changes.");
+					x.SetDrawMode(EnumDrawMode.Eraser);
+					Press(x,pointInside,pointInside);
+					Assert.IsFalse(ImageDraws.RefreshForDoc(document.DocNum).Any(y => y.DrawType==ImageDrawType.Text),name+": it is erased.");
+				});
+			}
+		}
+
+		///<summary>The words of a finding under the mouse: their panel holds them, and is not larger than they need.</summary>
+		[TestMethod]
+		public void ThePanelWithAFindingsWords_FitsThem_AtAnyScale() {
+			EnablePearl(true);
+			LogInWith(EnumPermType.ImagingModule);
+			Document document=NewImage(isSigned:false);
+			ImageDraw imageDraw=GetDrawing(document.DocNum,AddFinding(document.DocNum,new PointF(20,75),new PointF(80,75),new PointF(80,95),new PointF(20,95)));
+			imageDraw.Details=DETAILS;
+			ImageDraws.Update(imageDraw);
+			string folder=Environment.GetEnvironmentVariable("OPMS_DRAWING_GALLERY")??"";
+			foreach(float scale in new[] { 1f,1.25f,1.5f }) {
+				OnDisplay(document,x => {
+					x.LayoutManager.SetScaleMS(scale);
+					Mouse(x,"panelMain_MouseMove",new PointF(50,85));
+					Control panelHover=(Control)typeof(ControlImageDisplay).GetField("panelHover",FLAGS)!.GetValue(x)!;
+					Control labelHover=(Control)typeof(ControlImageDisplay).GetField("labelHover",FLAGS)!.GetValue(x)!;
+					Assert.AreEqual(DETAILS,labelHover.Text,"The finding is under the mouse.");
+					SizeF sizeF;
+					using(Graphics g=x.CreateGraphics()) {
+						sizeF=g.MeasureString(DETAILS,labelHover.Font,(int)Math.Round(300*scale));
+					}
+					Assert.IsTrue(panelHover.Width<=sizeF.Width+12*scale && panelHover.Height<=sizeF.Height+12*scale,scale+": "+panelHover.Size+" for "+sizeF);
+					Size sizeText=TextRenderer.MeasureText(DETAILS,labelHover.Font,new Size(labelHover.Width,10000),TextFormatFlags.WordBreak);
+					Assert.IsTrue(sizeText.Height<=labelHover.Height+labelHover.Font.Height/4 && labelHover.Right<=panelHover.Width && labelHover.Bottom<=panelHover.Height,
+						scale+": the words need "+sizeText+", the label has "+labelHover.Bounds+" in "+panelHover.Size);
+					if(folder!="") {
+						Directory.CreateDirectory(folder);
+						using Bitmap bitmap=new Bitmap(panelHover.Width,panelHover.Height);
+						panelHover.DrawToBitmap(bitmap,new Rectangle(Point.Empty,panelHover.Size));
+						labelHover.DrawToBitmap(bitmap,labelHover.Bounds);//in a window that isn't shown the panel paints itself alone
+						bitmap.Save(Path.Combine(folder,"finding-"+(int)(scale*100)+".png"),ImageFormat.Png);
+					}
+				});
+			}
+		}
+		#endregion At any scale of the monitor
 
 		[DllImport("user32.dll")]
 		[return: MarshalAs(UnmanagedType.Bool)]

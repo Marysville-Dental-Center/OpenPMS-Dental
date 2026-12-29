@@ -176,6 +176,7 @@ namespace OpenPmsDental{
 			zoomSlider.EventResetTranslation+=zoomSlider_EventResetTranslation;
 			zoomSlider.EventZoomed+=zoomSlider_EventZoomed;
 			toolBarMain=new WpfControls.UI.ToolBar();
+			toolBarMain.FontSize=UiTheme.FontBody.SizeInPoints*96/72;//not that of its host, which the program's zoom enlarges too, beside LayoutTransform
 			elementHostToolBarMain.Child=toolBarMain;
 			//controlImageDock.Enter+=ControlImageDock_Enter;//doesn't work for clicking. Also, when user changes focus to OD, we don't necessarily need this to focus.
 			controlImageDock.EventGotODFocus+=ControlImageDock_GotODFocus;

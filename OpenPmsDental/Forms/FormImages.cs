@@ -61,6 +61,7 @@ namespace OpenPmsDental {
 			InitializeLayoutManager();
 			Lan.F(this);
 			toolBarMain=new WpfControls.UI.ToolBar();
+			toolBarMain.FontSize=UiTheme.FontBody.SizeInPoints*96/72;//not that of its host, which the program's zoom enlarges too, beside LayoutTransform
 			elementHostToolBarMain.Child=toolBarMain;
 			zoomSlider=new WpfControls.UI.ZoomSlider();
 			elementHostZoomSlider.Child=zoomSlider;

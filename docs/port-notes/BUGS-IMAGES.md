@@ -124,6 +124,17 @@ Targeted gate (full build with analyzers, 11 suites): 4,670 tests, 4,634 passed,
 
 Each test failed before its fix. Targeted gate (full build with analyzers, 11 suites): 4,609 tests, 4,574 passed, 35 skipped, none failed.
 
+## Drawings on a screen that is not at 100%
+
+GDI+ measures a font in points as large as it draws it on the same `Graphics`, at any scale of the screen. `ControlImageDisplay` enlarged that measure by the screen's scale once more: the background of a text, a measurement's
+while it is dragged (on an image and on a PDF), the number of an empty slot, and the areas in which the tools find a text. The box with a finding's words was scaled as a whole; now only its margins and its widest line are. The
+number of an upright slot was divided by the program's zoom, though a mount isn't enlarged by it. At 100% the pictures are the same; a text is found by the size in which it is drawn, a pixel or two different from before.
+
+The words of the WPF toolbar in Images and in View EOB grew with the program's zoom twice: with the font of their host, and with the toolbar's own `LayoutTransform`. The toolbar has the theme's font now, and only the transform enlarges it.
+
+**Left:** the font of a text drawing is in points, so on an enlarged screen it covers more of the image than on another computer. That is how the drawings are stored, and changing it would change every one that is there.
+Tests: `BPROCTests/ImageDrawPermissionDbTests` ("At any scale of the monitor"), `OpenPmsApiTests/ImagesModuleTests.TheToolbarsWords_GrowWithTheZoom_Once`, and `UX5` of the window checks: the real main window of a program that starts at 150%.
+
 ## Fixed in the API, not in the program
 
 3, 4, 5, 7, 8, 12 (the Layout window), 15, 16 (Duplicate's translations), 21, 22, 24, 28, 45 (all or nothing), 46, 52, 54.

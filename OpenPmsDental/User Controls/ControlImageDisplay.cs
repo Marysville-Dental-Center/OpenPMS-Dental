@@ -4556,11 +4556,9 @@ Here is the desired behavior:
 						Color colorBack=Color.FromArgb(255,_listImageDraws[idxHover].ColorDraw);
 						panelHover.BackColor=colorBack;//Set to fully opaque
 						using Graphics g=panelHover.CreateGraphics();
-						using Font font=new Font(UiTheme.FontBody.FontFamily,LayoutManager.ScaleF(UiTheme.FontBody.SizeInPoints));//labelHover's font: the body token (UI-2a-5).
-						//StringFormat stringFormat=new StringFormat();
-						//stringFormat.
-						SizeF sizeF=g.MeasureString(_listImageDraws[idxHover].Details,font,300);//,stringFormat
-						Size sizePanel=new Size(LayoutManager.Scale((int)sizeF.Width+11),LayoutManager.Scale((int)sizeF.Height+11));
+						//In the pixels of the screen already, as the label is drawn: only the margins are scaled.
+						SizeF sizeF=g.MeasureString(_listImageDraws[idxHover].Details,labelHover.Font,LayoutManager.Scale(300));
+						Size sizePanel=new Size((int)sizeF.Width+LayoutManager.Scale(11),(int)sizeF.Height+LayoutManager.Scale(11));
 						LayoutManager.MoveSize(panelHover,sizePanel);
 						labelHover.Text=_listImageDraws[idxHover].Details;
 						//Set text color to white on darker background colors. See https://stackoverflow.com/a/19360086/.
@@ -5102,8 +5100,7 @@ Here is the desired behavior:
 					Point pointText=_listImageDraws[i].GetTextPoint();
 					string str=_listImageDraws[i].GetTextString();
 					using Font font=new Font(FontFamily.GenericSansSerif,_listImageDraws[i].GetFontSize());
-					int widthText=(int)LayoutManager.ScaleMS(TextRenderer.MeasureText(str,font).Width);
-					Rectangle rectangleText=new Rectangle(pointText.X,pointText.Y,widthText,font.Height);
+					Rectangle rectangleText=new Rectangle(pointText,MeasureTextDrawn(str,font));
 					if(!rectangleText.Contains(Point.Round(pointF))){
 						continue;
 					}
@@ -5627,7 +5624,6 @@ Here is the desired behavior:
 				using Font font=new Font(FontFamily.GenericSansSerif,fontSize);
 				XFont xfont=ImageHelper.GetXFont(_stringMeasure,font);
 				SizeF size=xg.MeasureString(_stringMeasure,font).ToSizeF();
-				size=new Size((int)LayoutManager.ScaleMS(size.Width),(int)LayoutManager.ScaleMS(size.Height));
 				Rectangle rectangle=new Rectangle(_pointMeasureText,size.ToSize());
 				xg.DrawRectangle(xbrush,rectangle);
 				XBrush xbrushText=new SolidBrush(ColorFore);
@@ -5644,8 +5640,7 @@ Here is the desired behavior:
 				g.TranslateTransform(point.X,point.Y);
 				using Font font=new Font(FontFamily.GenericSansSerif,imageDraw.GetFontSize());
 				string str=imageDraw.GetTextString();
-				Size size= g.MeasureString(str,font).ToSize();
-				size=new Size((int)LayoutManager.ScaleMS(size.Width),(int)LayoutManager.ScaleMS(size.Height));
+				Size size= g.MeasureString(str,font).ToSize();//as large as DrawString draws it, at any scale of the screen
 				Rectangle rectangle=new Rectangle(new Point(0,0),size);
 				g.RotateTransform(rotateText);
 				if(imageDraw.ColorBack!=Color.Empty){
@@ -5681,7 +5676,6 @@ Here is the desired behavior:
 				float fontSize=8f/(float)ZoomSliderValue*100f;
 				using Font font=new Font(FontFamily.GenericSansSerif,fontSize);
 				Size size= g.MeasureString(_stringMeasure,font).ToSize();
-				size=new Size((int)LayoutManager.ScaleMS(size.Width),(int)LayoutManager.ScaleMS(size.Height));
 				Rectangle rectangle=new Rectangle(_pointMeasureText,size);
 				g.FillRectangle(solidBrushBack,rectangle);				
 				SolidBrush solidBrushText=new SolidBrush(ColorFore);
@@ -5782,13 +5776,18 @@ Here is the desired behavior:
 			//So that they all look the same, we use the short dimension
 			float heightFontPoint=_listMountItems[i].Height/15f*(96f/72f);
 			if(_listMountItems[i].Width<_listMountItems[i].Height){
-				heightFontPoint=_listMountItems[i].Width/15f*(96f/72f)/LayoutManager.ScaleMyFont();
+				heightFontPoint=_listMountItems[i].Width/15f*(96f/72f);
 			}
 			using Font font=new Font(FontFamily.GenericSansSerif,heightFontPoint);
-			SizeF sizeString=g.MeasureString(_listMountItems[i].ItemOrder.ToString(),font);
-			sizeString=new Size((int)LayoutManager.ScaleMS(sizeString.Width),(int)LayoutManager.ScaleMS(sizeString.Height));
+			SizeF sizeString=g.MeasureString(_listMountItems[i].ItemOrder.ToString(),font).ToSize();
 			g.DrawString(_listMountItems[i].ItemOrder.ToString(),font,Brushes.Gray,-sizeString.Width/2,-sizeString.Height/2);
 			g.Restore(graphicsStateMount);
+		}
+
+		///<summary>The size of a text's box as DrawDrawing draws it, for what is under the mouse. The font is that of the drawing: neither the screen's scale nor the program's zoom changes it here.</summary>
+		private Size MeasureTextDrawn(string str,Font font){
+			using Graphics g=panelMain.CreateGraphics();
+			return g.MeasureString(str,font).ToSize();
 		}
 
 		private void EraseAt(PointF pointF){
@@ -5833,13 +5832,11 @@ Here is the desired behavior:
 				if(_listImageDraws[i].DrawType==ImageDrawType.Text){
 					Point pointText=_listImageDraws[i].GetTextPoint();
 					string str=_listImageDraws[i].GetTextString();
-					float fontSize=_listImageDraws[i].GetFontSize();
-					using Font font=new Font(FontFamily.GenericSansSerif,LayoutManager.ScaleFontODZoom(fontSize));
-					int widthText=(int)LayoutManager.ScaleMS(TextRenderer.MeasureText(str,font).Width);
+					using Font font=new Font(FontFamily.GenericSansSerif,_listImageDraws[i].GetFontSize());
+					Size sizeText=MeasureTextDrawn(str,font);
 					//this isn't really the rectangle where the text is.  It's adjusted for the eraser size.
-					int heightFont=(int)LayoutManager.ScaleMS(font.Height);
 					Rectangle rectangleText=new Rectangle(pointText.X-circleDiameter,pointText.Y-circleDiameter,
-						widthText+circleDiameter,heightFont+circleDiameter);
+						sizeText.Width+circleDiameter,sizeText.Height+circleDiameter);
 					if(!rectangleText.Contains(Point.Round(pointF))){
 						continue;
 					}
@@ -6079,13 +6076,11 @@ Here is the desired behavior:
 				matrix.TransformPoints(pointFArray);
 				Point pointTextInPanel=Point.Round(pointFArray[0]);
 				//Font must be in panel scale rather than image scale
-				float sizeFont=LayoutManager.ScaleFontODZoom(_listImageDraws[i].GetFontSize())*ZoomSliderValue/100f;
+				float sizeFont=_listImageDraws[i].GetFontSize()*ZoomSliderValue/100f;
 				using Font font=new Font(FontFamily.GenericSansSerif,sizeFont);
 				string str=_listImageDraws[i].GetTextString();
-				int widthText=(int)LayoutManager.ScaleMS(TextRenderer.MeasureText(str,font).Width);
 				//Using panel coords, define a rectangle where this text is located.
-				int heightFont=(int)LayoutManager.ScaleMS(font.Height);
-				Rectangle rectangleText=new Rectangle(pointTextInPanel.X,pointTextInPanel.Y,widthText,heightFont);
+				Rectangle rectangleText=new Rectangle(pointTextInPanel,MeasureTextDrawn(str,font));
 				//See if the point passed in is within that rectangle
 				if(rectangleText.Contains(pointPanel)){
 					return i;

@@ -763,6 +763,34 @@ namespace OpenPmsApi.Tests {
 		}
 		#endregion The windows
 
+		///<summary>The program's zoom enlarges the toolbar as a whole: its host's font, which the zoom enlarges as well, does not enlarge the words a second time.</summary>
+		[TestMethod]
+		[Timeout(120000)]
+		public void TheToolbarsWords_GrowWithTheZoom_Once() {
+			int zoomOld=ComputerPrefs.LocalComputer.Zoom;
+			Dictionary<int,double> dictSizes=new Dictionary<int,double>();
+			try {
+				foreach(int zoom in new[] { 100,150 }) {
+					ComputerPrefs.LocalComputer.Zoom=zoom;
+					WindowRig.Run(() => {
+						using ModuleRig moduleRig=new ModuleRig(this,isApi:false,isHosted:true);
+						moduleRig.Show(_imagesDb.Anna);
+						WpfControls.UI.ToolBar toolBar=(WpfControls.UI.ToolBar)typeof(ControlImages).GetField("toolBarMain",FLAGS)!.GetValue(moduleRig.Module)!;
+						System.Windows.Controls.Panel stackPanel=(System.Windows.Controls.Panel)typeof(WpfControls.UI.ToolBar).GetField("stackPanel",FLAGS)!.GetValue(toolBar)!;
+						dictSizes[zoom]=stackPanel.Children.OfType<ToolBarButton>().First().FontSize*((System.Windows.Media.ScaleTransform)toolBar.LayoutTransform).ScaleY;
+						if(zoom==100) {//as large as its host gave them before
+							Control control=(Control)typeof(ControlImages).GetField("elementHostToolBarMain",FLAGS)!.GetValue(moduleRig.Module)!;
+							Assert.AreEqual(control.Font.SizeInPoints*96/72,dictSizes[zoom],0.01);
+						}
+					});
+				}
+			}
+			finally {
+				ComputerPrefs.LocalComputer.Zoom=zoomOld;
+			}
+			Assert.AreEqual(1.5,dictSizes[150]/dictSizes[100],0.01);
+		}
+
 		#region Pictures
 		[TestMethod]
 		[Timeout(600000)]

@@ -1627,6 +1627,9 @@ too long at Save (an auto note, for example), the window names the box and stays
 - A patient whose image folder cannot be used no longer shows the last patient's picture and list behind the message.
 - **Images in a folder with a long path** (more than about 260 characters with the file's name) open, import, print and export, and have their thumbnails. Before, such an image did not show, or was said to be too big or missing.
 - The background of a text drawn on an image has the size of the text in a category printed as a PDF, whatever the screen's scaling. Before, it was up to half as large again.
+- **Texts and measurements on an image, on a screen at 125% or 150%:** the background of a text, that of a measurement while you drag it and the box with a finding's words are as large as the words. Before, they were up to half as
+  large again, and a click well beside a text still colored or erased it. The number in an empty place of a mount is in its middle, and no longer smaller in upright places when the program's zoom is larger.
+- **The toolbar of Images and of View EOB with a larger zoom of the program:** its words grow as the zoom says. Before, they grew twice.
 - A mount whose picture is there but cannot be opened says so; before, it said that the file was not found.
 - Reconcile Medications shows the chosen image as Images does, turned and cropped. Before, it showed the file as it was scanned.
 - Move to Patient keeps everything on the image: teeth, provider, date, note, signature, filters, drawings. It is refused, with the reason, for an image attached to a task or lab order, shown on a

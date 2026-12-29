@@ -1,7 +1,8 @@
-// Group U's frame checks UX1 to UX3 (package UI-3 of docs/specs/ui-refresh-plan.md, section 3.6 "Window frame" and section 6 "Misc Colors";
+// Group U's frame checks UX1 to UX5 (package UI-3 of docs/specs/ui-refresh-plan.md, section 3.6 "Window frame" and section 6 "Misc Colors";
 // docs/port-notes/UI-3.md), the parts of gallery G-UI2 that need a shown window: UX1 a customised office (Misc Colors 11 to 13 changed) on the
 // main window, a FormODBase dialog and a WPF window in FormFrame; UX2 the Imaging module with two floating image windows, one selected and one
-// not; UX3 Windows 11's rounded corners (the default; FramePainter.ENV_DWM_CORNERS chooses small or off) on a dialog. The frame's look without a shown window is
+// not; UX3 Windows 11's rounded corners (the default; FramePainter.ENV_DWM_CORNERS chooses small or off) on a dialog;
+// UX4 the Imaging module's toolbar and zoom slider at the program's zoom of 100%, UX5 in a program that starts at 150%. The frame's look without a shown window is
 // tested in tests/UiRefreshTests/FrameTests.cs. They run in the in-process session of the window checks on the scratch copy, opt-in, in the
 // owner's connected session (UTests.UX1toUX3). The office's colours are synthetic and are put back as they were.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
@@ -11,6 +12,7 @@ using System.Drawing;
 using System.Linq;
 using System.Reflection;
 using System.Windows.Forms;
+using CodeBase;
 using OpenPmsDental;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
@@ -120,6 +122,52 @@ namespace WindowChecksTests.InProc {
 					}
 				});
 			}
+		}
+
+		///<summary>UX4: the Imaging module's toolbar and zoom slider in the main window at the program's zoom of 100%. It stores 150% for this computer on the scratch copy, for UX5 in the next session.</summary>
+		public static void CheckUX4(Ui ui,CheckResult checkResult) {
+			ui.Invoke(() => SaveZoom(100));
+			CheckToolBarOfImaging(ui,checkResult,"UX4",100);
+			ui.Invoke(() => SaveZoom(150));
+		}
+
+		///<summary>UX5: the same in a program that started at 150%, as after somebody chose it: the words are as large as the zoom says, not twice enlarged. Puts 100% back.</summary>
+		public static void CheckUX5(Ui ui,CheckResult checkResult) {
+			try {
+				if(!checkResult.Expect(ui.Invoke(() => ComputerPrefs.LocalComputer.Zoom)==150,"The program started at the zoom of 150%")) {
+					return;
+				}
+				CheckToolBarOfImaging(ui,checkResult,"UX5",150);
+			}
+			finally {
+				ui.Invoke(() => SaveZoom(100));
+			}
+		}
+
+		private static void SaveZoom(int zoom) {
+			ComputerPrefs.LocalComputer.Zoom=zoom;
+			ComputerPrefs.Update(ComputerPrefs.LocalComputer);
+		}
+
+		private static void CheckToolBarOfImaging(Ui ui,CheckResult checkResult,string id,int zoom) {
+			GoToModule(ui,EnumModuleType.Imaging);
+			if(!checkResult.Expect(GetModule(ui)==EnumModuleType.Imaging,"The Imaging module opens")) {
+				return;
+			}
+			Control controlImages=ModuleControl("controlImages");
+			IntPtr hwndMain=ui.Invoke(() => FormMain.Handle);
+			checkResult.AddShot(ui.Shot(hwndMain,id+"-imaging-"+zoom+".png"),"The Imaging module at the program's zoom of "+zoom+"%");
+			ui.Invoke(() => {
+				System.Windows.FrameworkElement toolBar=(System.Windows.FrameworkElement)Ui.GetField(controlImages,"toolBarMain");
+				double size=System.Windows.Documents.TextElement.GetFontSize(toolBar)*((System.Windows.Media.ScaleTransform)toolBar.LayoutTransform).ScaleY;
+				double sizeExpected=UiTheme.FontBody.SizeInPoints*96/72*zoom/100;
+				foreach(string field in new[] { "toolBarMain","zoomSlider" }) {
+					System.Windows.FrameworkElement frameworkElement=(System.Windows.FrameworkElement)Ui.GetField(controlImages,field);
+					Control host=(Control)Ui.GetField(controlImages,"elementHost"+char.ToUpperInvariant(field[0])+field.Substring(1));
+					checkResult.Note(field+": "+frameworkElement.ActualWidth.ToString("0.#")+" x "+frameworkElement.ActualHeight.ToString("0.#")+" in "+host.Bounds+", the host's font "+host.Font.SizeInPoints.ToString("0.##")+" pt");
+				}
+				checkResult.Expect(Math.Abs(size-sizeExpected)<0.2,"The toolbar's words are as large as the zoom says","they are "+size.ToString("0.##")+", not "+sizeExpected.ToString("0.##"));
+			});
 		}
 
 		///<summary>UX3: the rounded corners, the default since the owner kept them (2026-11-18), and FramePainter.ENV_DWM_CORNERS's "small" and "off".

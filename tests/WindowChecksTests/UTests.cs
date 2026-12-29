@@ -16,7 +16,7 @@ namespace WindowChecksTests {
 	public class UTests {
 		///<summary>Group U's parts, each also a group name of OPMS_WINDOW_CHECKS_GROUPS, so a run that would not fit the runner's 20 minutes can be
 		///split: UW the common windows, UM the main window and its modules, UD the dashboard, UF the font checks of UI-2a-1 (UF1, UF2: a signed note in a
-		///shown window), UT the toolbar check of UI-6 (UT1), UX the frame checks of UI-3 (UX1 to UX3). U runs all six.</summary>
+		///shown window), UT the toolbar check of UI-6 (UT1), UX the frame checks of UI-3 (UX1 to UX5). U runs all six.</summary>
 		public static readonly string[] ArrayParts=new[] { "UW","UM","UD","UF","UT","UX" };
 
 		///<summary>True when the run includes group U or one of its parts (U0 then runs at the end of the run).</summary>
@@ -101,15 +101,18 @@ namespace WindowChecksTests {
 
 		///<summary>UI-3 (docs/specs/ui-refresh-plan.md, section 3.6 "Window frame", section 6 "Misc Colors"; docs/port-notes/UI-3.md): the frame's
 		///pictures that need a shown window, for gallery G-UI2 (InProcChecks.UX.cs). UX1 a customised office's title bar colours on the main window,
-		///a dialog and a Frm; UX2 the Imaging module with two floating image windows, one selected; UX3 the rounded corners (default, small, off) on a dialog.</summary>
+		///a dialog and a Frm; UX2 the Imaging module with two floating image windows, one selected; UX3 the rounded corners (default, small, off) on a dialog; UX4 and
+		///UX5 the Imaging module at the program's zoom of 100% and 150%.</summary>
 		[TestMethod]
 		public void UX1toUX3_WindowFrame() {
 			BeginPart("UX");
 			CTests.RunInProcess(new[] {
 				new[] { "UX1","Frame: a customised office's title bar colours (Misc Colors 11 to 13)" },
 				new[] { "UX2","Frame: the Imaging module with two floating image windows, one selected" },
-				new[] { "UX3","Frame: Windows 11's rounded corners (default, small, off)" }
+				new[] { "UX3","Frame: Windows 11's rounded corners (default, small, off)" },
+				new[] { "UX4","The Imaging module's toolbar and zoom slider at the program's zoom of 100%" }
 			},"chart");
+			CTests.RunInProcess(new[] { new[] { "UX5","The same in a program that started at 150%" } },"chart");
 		}
 
 		///<summary>UF1 without the zoom change and the resize: FormProcEdit with a signed note opened and saved; the saved signature is the same

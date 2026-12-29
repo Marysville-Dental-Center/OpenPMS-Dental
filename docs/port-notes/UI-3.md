@@ -262,8 +262,9 @@ At the owner's connected desktop (`query user`: Active), after a full Debug x64 
 
    (`UW` and `UM` may need two runs into the same folder to fit the runner's 20 minutes, as UI-0c.md section 5 says; point
    `OPMS_WINDOW_CHECKS_UI_BEFORE` at the before run that holds group U.)
-2. The frame checks UX1 to UX3 (a customised office on the main window, About and a Frm; the Imaging module with two floating image windows,
-   one selected; the rounded corners: round, small and off), into the same folder: `set OPMS_WINDOW_CHECKS_GROUPS=UX` and the same command.
+2. The frame checks UX1 to UX5 (a customised office on the main window, About and a Frm; the Imaging module with two floating image windows,
+   one selected; the rounded corners: round, small and off; the Imaging module's toolbar at the
+   program's zoom of 100% and 150%), into the same folder: `set OPMS_WINDOW_CHECKS_GROUPS=UX` and the same command.
 3. `NoCustomBorders.txt`: `set OPMS_WINDOW_CHECKS_GROUPS=A` (A6 makes and deletes the flag file itself; A6 and the rest of group A must stay
    green), `OPMS_WINDOW_CHECKS_OUT=<od-tools>\test-results\ui3-nocustomborders`.
 4. `NoD2D.txt`: no check makes this flag file. Create an empty `NoD2D.txt` beside the Debug x64 `OpenPmsDental.exe`, run step 1's command
