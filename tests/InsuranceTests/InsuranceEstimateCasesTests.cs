@@ -1,0 +1,122 @@
+﻿// The made-up cases of EstimateCases.json: what is left of a deductible, and of an estimate after the limits, straight through Benefits.GetDeductibleByCode and Benefits.GetLimitationByCode, on a scratch
+// database (the insurance categories come from it). The OpenPMS API can run the same file. Synthetic data only.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using OpenPmsDentalBusiness;
+using UnitTestsCore;
+
+namespace InsuranceTests {
+	[TestClass]
+	public class InsuranceEstimateCasesTests {
+		private const long PLAN_NUM=890001;
+		private const long PAT_PLAN_NUM=890002;
+		private const long INS_SUB_NUM=890003;
+		private const long PAT_NUM=890004;
+		private const int AGE=30;
+
+		[TestInitialize]
+		public void TestInitialize() {
+			InsDb.Begin();
+		}
+
+		[TestMethod]
+		public void EveryCase_GivesWhatIsExpected() {
+			using Stream stream=typeof(InsuranceEstimateCasesTests).Assembly.GetManifestResourceStream("EstimateCases.json")!;
+			using JsonDocument jsonDocument=JsonDocument.Parse(stream);
+			foreach(JsonProperty jsonProperty in jsonDocument.RootElement.GetProperty("Categories").EnumerateObject()) {
+				Assert.AreEqual(jsonProperty.Value.GetString(),string.Join(",",CovSpans.GetForCat(GetCovCatNum(jsonProperty.Name)).OrderBy(x => x.FromCode).Select(x => x.FromCode+"-"+x.ToCode)),jsonProperty.Name);
+			}
+			Dictionary<string,long> dictionaryCodeGroupNums=new Dictionary<string,long>();
+			List<string> listWrong=new List<string>();
+			int count=0;
+			foreach(JsonElement jsonElement in jsonDocument.RootElement.GetProperty("Cases").EnumerateArray()) {
+				count++;
+				string expected=jsonElement.GetProperty("Expected").TryGetProperty("Deductible",out JsonElement jsonElementDeductible) ? Text(jsonElementDeductible.GetDouble())
+					: Text(jsonElement.GetProperty("Expected").GetProperty("Estimate").GetDouble())+" "+jsonElement.GetProperty("Expected").GetProperty("Note").GetString();
+				string actual=Run(jsonElement,dictionaryCodeGroupNums);
+				if(actual!=expected) {
+					listWrong.Add(jsonElement.GetProperty("Name").GetString()+": expected "+expected+", is "+actual);
+				}
+			}
+			Assert.IsTrue(count>50);
+			Assert.AreEqual("",string.Join("\r\n",listWrong));
+		}
+
+		private static string Run(JsonElement jsonElement,Dictionary<string,long> dictionaryCodeGroupNums) {
+			List<Benefit> listBenefits=new List<Benefit>();
+			foreach(JsonElement element in jsonElement.GetProperty("Benefits").EnumerateArray()) {
+				Benefit benefit=new Benefit { BenefitNum=listBenefits.Count+1,PlanNum=PLAN_NUM,Percent=-1,MonetaryAmt=element.GetProperty("Amount").GetDouble(),
+					BenefitType=Is(element,"Type","Deductible","Limit") ? InsBenefitType.Deductible : InsBenefitType.Limitations,
+					CoverageLevel=Is(element,"Level","Family","Person") ? BenefitCoverageLevel.Family : BenefitCoverageLevel.Individual,
+					TimePeriod=Is(element,"Period","Lifetime","Year") ? BenefitTimePeriod.Lifetime : BenefitTimePeriod.CalendarYear };
+				if(element.TryGetProperty("Category",out JsonElement category)) {
+					benefit.CovCatNum=GetCovCatNum(category.GetString()!);
+				}
+				if(element.TryGetProperty("Code",out JsonElement code)) {
+					benefit.CodeNum=GetCodeNum(code.GetString()!);
+				}
+				if(element.TryGetProperty("CodeGroup",out JsonElement codeGroup)) {
+					string codes=codeGroup.GetString()!;
+					GetCodeNum(codes);
+					if(!dictionaryCodeGroupNums.ContainsKey(codes)) {
+						dictionaryCodeGroupNums.Add(codes,CodeGroupDbTests.NewCodeGroup(codes).CodeGroupNum);
+					}
+					benefit.CodeGroupNum=dictionaryCodeGroupNums[codes];
+				}
+				listBenefits.Add(benefit);
+			}
+			listBenefits.Sort();//as Benefits.Refresh gives them
+			List<ClaimProcHist> listClaimProcHists=new List<ClaimProcHist>();
+			List<ClaimProcHist> listClaimProcHistsLoop=new List<ClaimProcHist>();
+			foreach(JsonElement element in jsonElement.GetProperty("Used").EnumerateArray()) {
+				bool isPlan=Is(element,"From","Plan","Claim");
+				string code=element.GetProperty("Code").GetString()!;
+				GetCodeNum(code);
+				(isPlan ? listClaimProcHistsLoop : listClaimProcHists).Add(new ClaimProcHist { ProcDate=GetDate(element),StrProcCode=code,Amount=element.GetProperty("Paid").GetDouble(),
+					Deduct=element.GetProperty("Deductible").GetDouble(),PlanNum=PLAN_NUM,InsSubNum=INS_SUB_NUM,PatNum=Is(element,"Who","Other","Patient") ? PAT_NUM+1 : PAT_NUM,
+					Status=isPlan ? ClaimProcStatus.Estimate : ClaimProcStatus.Received,IsDateAsOf=isPlan,Surf="",ToothNum="",ToothRange="" });
+			}
+			JsonElement jsonElementAsked=jsonElement.GetProperty("Asked");
+			string codeAsked=jsonElementAsked.GetProperty("Code").GetString()!;
+			GetCodeNum(codeAsked);
+			InsPlan insPlan=new InsPlan { PlanNum=PLAN_NUM };
+			if(Is(jsonElementAsked,"What","Deductible","Limit")) {
+				return Text(Benefits.GetDeductibleByCode(listBenefits,PLAN_NUM,PAT_PLAN_NUM,GetDate(jsonElementAsked),codeAsked,listClaimProcHists,listClaimProcHistsLoop,insPlan,PAT_NUM));
+			}
+			double left=Benefits.GetLimitationByCode(listBenefits,PLAN_NUM,PAT_PLAN_NUM,GetDate(jsonElementAsked),codeAsked,listClaimProcHists,listClaimProcHistsLoop,insPlan,PAT_NUM,out string note,
+				jsonElementAsked.GetProperty("Estimate").GetDouble(),AGE,INS_SUB_NUM,-1,out LimitationTypeMet _);
+			return Text(left)+" "+note;
+		}
+
+		///<summary>True for the first word, false for the second; any other word is a mistake in the file.</summary>
+		private static bool Is(JsonElement jsonElement,string name,string wordTrue,string wordFalse) {
+			string word=jsonElement.GetProperty(name).GetString()!;
+			Assert.IsTrue(word==wordTrue || word==wordFalse,name+": "+word);
+			return word==wordTrue;
+		}
+
+		private static DateTime GetDate(JsonElement jsonElement) {
+			return DateTime.ParseExact(jsonElement.GetProperty("Date").GetString()!,"yyyy-MM-dd",CultureInfo.InvariantCulture);
+		}
+
+		private static long GetCovCatNum(string description) {
+			return CovCats.GetDeepCopy().Single(x => x.Description==description).CovCatNum;
+		}
+
+		private static long GetCodeNum(string code) {
+			ProcedureCodeT.AddIfNotPresent(code);
+			return ProcedureCodeT.GetCodeNum(code);
+		}
+
+		private static string Text(double amount) {
+			return amount.ToString("0.00",CultureInfo.InvariantCulture);
+		}
+	}
+}
