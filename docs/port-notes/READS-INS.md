@@ -10,6 +10,9 @@ The windows that choose, show and change an insurance plan, for package RD-6 of 
 | 2 | Edit Insurance Plan | built |
 | 3 | Insurance Plans and combining them, the plans with a procedure code's overrides, Check Insurance Plan Fees, Carriers, Employers | built |
 | 4 | The change logs of a plan and of a coverage | built |
+| 5 | Plans for Family, Add Insurance, Select Insurance Plan's list, Move Subscribers, Insurance History, the review of a pending insurance | built |
+| 6 | The Insurance Verification List | waits for `listInsVerifyWorklist` in the generated client |
+| 7 | Insurance Remaining, and the history of benefit requests of a coverage | wait for the API |
 
 ## 1. Select Insurance Plan
 
@@ -99,3 +102,28 @@ The subscribers of all plans of a carrier in Edit Carrier (Dependent Plans) come
 **Different when it is read through the API:** the log of a plan is that of the plan as it is stored. From the database it also has the changes of a carrier or an employer that was just typed in Edit Insurance Plan and is not saved yet.
 
 Sections 3 and 4 are **compared** by `tests/ApiTrialTests/Reads/InsPlanListReads.cs`; that each window shows the same both ways is in `tests/OpenPmsApiTests/InsuranceListsTests.cs`.
+
+## 5. The windows about a patient's coverage
+
+| Window | What is read |
+|---|---|
+| Plans for Family | `getInsPlansToChoose`, as Select Insurance Plan (section 1) |
+| Add Insurance, after the subscriber is chosen (`SubscriberPlans`) | the subscriptions, their plans and who has them: `listInsSubs`, `listInsPlans`, `listPatPlans` |
+| The list to pick a plan from (`FrmInsPlanSelect`) | `listInsPlansShown`, asked for in the background while somebody types; the plan chosen whole, by its number |
+| Move Subscribers | nothing: Edit Insurance Plan and the move itself say when a plan is gone |
+| Insurance History (`InsHistDates.GetProcsForInsSub`) | `listClaimProcs` for the coverage's rows of history and payments, then `listProcedures` for their procedures |
+| A patient's discount plan | in [READS-TP](READS-TP.md) |
+| The review of a pending insurance (`InsPendingReviewData`) | the row, the family, their other pending insurance and the patient's coverages; the plans of the carrier chosen; the subscriptions of the subscriber chosen, once for each |
+
+- **A subscription whose plan is gone** is repaired before Plans for Family and Add Insurance show it, as from the database, and the list is read again. One that cannot be repaired now has a row without a carrier, and does not open.
+- **The plan picker's list** of the letters before stays while somebody types and takes no click. After a second without an answer "Loading..." stands in its place; without an answer the reason does, and Refresh tries again.
+- **Without the carrier's plans** the review of a pending insurance offers no plan at all, not a new one either: the plan could be there already.
+
+**Different when it is read through the API:**
+
+| What | From the database | Through the API | Why |
+|---|---|---|---|
+| Add Insurance: the plan chosen was removed since the list came | said when it is chosen | said by the save | the API looks when it saves, so it is not read twice |
+| A pending insurance that another user converted or deleted | looked for before each step | said by the save | the same |
+
+These are **compared** by `tests/ApiTrialTests/Reads/CoverageReads.cs`; that each window shows the same both ways is in `tests/OpenPmsApiTests/InsuranceCoverageTests.cs`.

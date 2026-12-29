@@ -26,6 +26,8 @@ namespace OpenPmsDental {
 		///<summary>Plans shown after the first "new plan" row, index for index.</summary>
 		private List<InsPlan> _listInsPlans=new List<InsPlan>();
 		private List<InsPending> _listInsPendingsAlso=new List<InsPending>();
+		///<summary>The subscriptions of each subscriber looked at.</summary>
+		private readonly Dictionary<long,List<InsSub>> _dictInsSubs=new Dictionary<long,List<InsSub>>();
 		///<summary>True after the row was converted or deleted, so the caller refreshes.</summary>
 		public bool IsChanged;
 		///<summary>After a conversion, what it created. Null otherwise.</summary>
@@ -50,27 +52,28 @@ namespace OpenPmsDental {
 
 		private void FrmInsPendingReview_Load(object sender,EventArgs e) {
 			Lang.F(this);
-			_insPending=InsPendings.GetOne(_insPendingNum);
+			InsPendingReviewData insPendingReviewData=null;
+			if(!InsuranceL.TryRead(() => insPendingReviewData=InsPendingReviewData.Read(_insPendingNum))) {
+				IsDialogOK=false;
+				return;
+			}
+			_insPending=insPendingReviewData?.InsPending;
 			if(_insPending==null) {
 				MsgBox.Show(this,"This pending insurance was already converted or deleted by another user.");
 				IsChanged=true;
 				IsDialogOK=false;
 				return;
 			}
-			_family=Patients.GetFamily(_insPending.PatNum);
+			_family=insPendingReviewData.Family;
 			_listPatientsFamily=_family.ListPats.Where(x => x.PatStatus!=PatientStatus.Deleted || x.PatNum==_insPending.PatNumSubscriber).ToList();
 			textPatient.Text=_family.GetNameInFamFL(_insPending.PatNum);
-			if(textPatient.Text=="") {
-				textPatient.Text=Patients.GetNameFL(_insPending.PatNum);
-			}
 			comboSubscriber.Items.AddList(_listPatientsFamily,x => x.GetNameFL());
 			if(_listPatientsFamily.Exists(x => x.PatNum==_insPending.PatNumSubscriber)) {
 				comboSubscriber.SetSelectedKey<Patient>(_insPending.PatNumSubscriber,x => x.PatNum);
 			}
 			else {
 				//Subscriber outside the family (possible in data Open Dental's API made). Show it so it's not lost.
-				comboSubscriber.Items.Add(Patients.GetNameFL(_insPending.PatNumSubscriber)+" ("+Lang.g(this,"not in family")+")",
-					Patients.GetLim(_insPending.PatNumSubscriber)??new Patient() { PatNum=_insPending.PatNumSubscriber });
+				comboSubscriber.Items.Add(insPendingReviewData.SubscriberOutside.GetNameFL()+" ("+Lang.g(this,"not in family")+")",insPendingReviewData.SubscriberOutside);
 				comboSubscriber.SelectedIndex=comboSubscriber.Items.Count-1;
 			}
 			comboRelationship.Items.AddEnums<Relat>();
@@ -84,7 +87,7 @@ namespace OpenPmsDental {
 			textSubscriberID.Text=_insPending.SubscriberID;
 			int ordinalConvert=_insPending.Ordinal;
 			if(ordinalConvert<1) {
-				ordinalConvert=PatPlans.Refresh(_insPending.PatNum).Count+1;
+				ordinalConvert=insPendingReviewData.PatPlanCount+1;
 			}
 			textVIntOrdinalConvert.Value=Math.Min(ordinalConvert,9);
 			FillCarriers();
@@ -144,7 +147,7 @@ namespace OpenPmsDental {
 			if(IsSame(insPending,_insPending)) {
 				return true;
 			}
-			if(InsPendings.GetOne(_insPendingNum)==null) {
+			if(!InsuranceCalls.IsOn() && InsPendings.GetOne(_insPendingNum)==null) {//else the save says so
 				MsgBox.Show(this,"This pending insurance was already converted or deleted by another user.");
 				return false;
 			}
@@ -259,8 +262,15 @@ namespace OpenPmsDental {
 		///same group number and employer. The first matching plan is selected.</summary>
 		private void FillPlans() {
 			long carrierNum=GetCarrierNumSelected();
-			_listInsPlans=InsPendings.GetPlanMatches(carrierNum,textGroupNum.Text,textEmployer.Text,onlyMatching:checkAllPlans.Checked!=true);
-			listPlans.Items.Clear();
+			string groupNum=textGroupNum.Text;
+			string employerPending=textEmployer.Text;
+			bool isOnlyMatching=checkAllPlans.Checked!=true;
+			listPlans.Items.Clear();//without an answer there is no plan to choose, a new one neither: it could be there already
+			_listInsPlans=new List<InsPlan>();
+			if(!InsuranceL.TryRead(() => _listInsPlans=InsPendings.GetPlanMatches(carrierNum,groupNum,employerPending,isOnlyMatching))) {
+				FillSubscription();
+				return;
+			}
 			string textNew="<"+Lang.g(this,"New plan");
 			List<string> listParts=new List<string>() { textGroupName.Text.Trim(),textGroupNum.Text.Trim(),textEmployer.Text.Trim() }.FindAll(x => x!="");
 			if(listParts.Count>0) {
@@ -293,7 +303,14 @@ namespace OpenPmsDental {
 			long patNumSubscriber=comboSubscriber.SelectedIndex==-1 ? _insPending.PatNumSubscriber : comboSubscriber.GetSelected<Patient>().PatNum;
 			InsSub insSub=null;
 			if(planNum!=0) {
-				insSub=InsSubs.GetListForSubscriber(patNumSubscriber).Find(x => x.PlanNum==planNum);
+				if(!_dictInsSubs.TryGetValue(patNumSubscriber,out List<InsSub> listInsSubs)) {
+					if(!InsuranceL.TryRead(() => listInsSubs=SubscriberPlans.GetSubs(patNumSubscriber))) {
+						labelSubscription.Text="";
+						return;
+					}
+					_dictInsSubs[patNumSubscriber]=listInsSubs;
+				}
+				insSub=listInsSubs.Find(x => x.PlanNum==planNum);
 			}
 			if(insSub==null) {
 				labelSubscription.Text=Lang.g(this,"New, with subscriber ID")+" "+EFormInsPick.NormalizeSubscriberID(textSubscriberID.Text);
@@ -305,7 +322,8 @@ namespace OpenPmsDental {
 
 		///<summary>Other family members' pending rows for the same insurance, all checked.</summary>
 		private void FillAlso() {
-			List<InsPending> listInsPendingsFamily=InsPendings.GetForPats(_family.ListPats.Select(x => x.PatNum).ToList());
+			List<InsPending> listInsPendingsFamily=new List<InsPending>();
+			InsuranceL.TryRead(() => listInsPendingsFamily=InsPendingReviewData.ReadForPats(_family.ListPats.Select(x => x.PatNum).ToList()));
 			_listInsPendingsAlso=InsPendings.GetFamilyDuplicates(_insPending,listInsPendingsFamily);
 			listAlso.Items.Clear();
 			for(int i=0;i<_listInsPendingsAlso.Count;i++) {

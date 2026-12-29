@@ -30,6 +30,7 @@
         <ui:Label x:Name="labelGroupNum" Width="76" Height="17" Margin="6,37,0,0" Text="Group Num" HAlign="Right" VAlign="Center" />
 
         <ui:Grid x:Name="gridMain" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="11,65,15,39" HScrollVisible="True" SelectionMode="MultiExtended" Title="Insurance Plans" TranslationName="TableInsurancePlans" />
+        <ui:Label x:Name="labelNotice" HorizontalAlignment="Stretch" VerticalAlignment="Top" Height="80" Margin="30,130,34,0" Text="" IsWrap="True" HAlign="Center" Visible="False" />
         <ui:Button x:Name="butOK" HorizontalAlignment="Right" Width="78" VerticalAlignment="Bottom" Height="24" Margin="0,0,15,8" Text="_OK" Click="butOK_Click" />
         <ui:Button x:Name="butBlank" Width="87" VerticalAlignment="Bottom" Height="24" Margin="427,0,0,8" Text="Blank Plan" Click="butBlank_Click" />
         <ui:CheckBox x:Name="checkLimit200" Width="104" Height="20" Margin="845,16,0,0" Text="limit 200 rows" CheckAlign="MiddleRight" Checked="True" />

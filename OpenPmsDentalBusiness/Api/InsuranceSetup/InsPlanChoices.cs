@@ -95,6 +95,18 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 				listPatPlans.Select(x => (x.InsSubNum,x.Relationship)).ToList());
 		}
 
+		///<summary>As Read, for Plans for Family: a subscription whose plan is gone is repaired first, as whenever they are read. One that could not be repaired is still there.</summary>
+		public static InsPlanChoices ReadRepaired(long patNum) {
+			Meth.NoCheckMiddleTierRole();
+			InsPlanChoices insPlanChoices=Read(patNum);
+			List<long> listInsSubNumsGone=insPlanChoices.Items.Where(x => x.IsPlanGone).Select(x => x.InsSubNum).ToList();
+			if(listInsSubNumsGone.Count==0) {
+				return insPlanChoices;
+			}
+			SubscriberPlans.Repair(listInsSubNumsGone);
+			return Read(patNum);
+		}
+
 		///<summary>Throws ApiException (invalid_answer) for an answer that cannot be used.</summary>
 		private static InsPlanChoices From(InsPlansToChoose insPlansToChoose) {
 			List<(long,Relat)> listCoverages=new List<(long,Relat)>();

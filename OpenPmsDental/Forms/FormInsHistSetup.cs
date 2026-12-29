@@ -14,7 +14,7 @@ namespace OpenPmsDental {
 	///Four Quadrants group, in code group order; before, there were ten fixed rows whose codes came from preferences. The rules are in InsHistDates.
 	///Dates are applied when the user clicks Save.</summary>
 	public partial class FormInsHistSetup:FormODBase {
-		private Patient _patient;
+		private long _patNum;
 		///<summary>EO and C procedures associated with the InsHist and Received claimprocs for the inssub passed into the constructor.</summary>
 		private List<Procedure> _listProceduresEoAndC;
 		///<summary>InsHist and Received claimprocs associated with EO and C procedures for the inssub passed into the constructor.</summary>
@@ -36,7 +36,7 @@ namespace OpenPmsDental {
 			AddCategoryRows();//Before the layout manager, so the rows are scaled like controls from the designer.
 			InitializeLayoutManager();
 			Lan.F(this);
-			_patient=Patients.GetPat(patNum);
+			_patNum=patNum;
 			_insSub=insSub;
 		}
 
@@ -130,7 +130,10 @@ namespace OpenPmsDental {
 		}
 
 		private void FormInsHistSetup_Load(object sender,EventArgs e) {
-			_listProceduresEoAndC=InsHistDates.GetProcsForInsSub(_patient.PatNum,_insSub.InsSubNum,out _listClaimProcsForEoAndCProcs);
+			if(!InsuranceReadsL.TryRead(this,() => _listProceduresEoAndC=InsHistDates.GetProcsForInsSub(_patNum,_insSub.InsSubNum,out _listClaimProcsForEoAndCProcs))) {
+				DialogResult=DialogResult.Cancel;
+				return;
+			}
 			for(int i=0;i<_listCategoryRows.Count;i++) {
 				CategoryRow categoryRow=_listCategoryRows[i];
 				List<Procedure> listProcedures=InsHistDates.GetMostRecentProcs(_listProceduresEoAndC,categoryRow.InsHistCategory);
@@ -340,11 +343,12 @@ namespace OpenPmsDental {
 				return;
 			}
 			List<string> listMessages=new List<string>();
-			if(!ProceduresQuestionL.TrySave(this,() => listMessages=InsHistDates.ApplyActions(_patient,_insSub,listActions,_listClaimProcsForEoAndCProcs))) {//MA-ROUTE-PROC
+			Patient patient=ProceduresArea.IsOn() ? new Patient { PatNum=_patNum } : Patients.GetPat(_patNum);//the API reads what else it needs
+			if(!ProceduresQuestionL.TrySave(this,() => listMessages=InsHistDates.ApplyActions(patient,_insSub,listActions,_listClaimProcsForEoAndCProcs))) {//MA-ROUTE-PROC
 				return;
 			}
 			if(!ProceduresArea.IsOn()) {//else they came with the save's answer
-				List<Procedure> listProceduresAfter=InsHistDates.GetProcsForInsSub(_patient.PatNum,_insSub.InsSubNum,out List<ClaimProc> _);
+				List<Procedure> listProceduresAfter=InsHistDates.GetProcsForInsSub(_patNum,_insSub.InsSubNum,out List<ClaimProc> _);
 				listMessages.AddRange(InsHistDates.GetNotesForHiddenDates(listActions,listProceduresAfter));
 			}
 			if(listMessages.Count>0) {

@@ -48,8 +48,13 @@ namespace OpenPmsDental {
 			}
 		}
 
+		///<summary>Chosen, and still there. Through the API only that it was chosen: Edit Insurance Plan and the move itself say when it is gone.</summary>
+		private static bool IsPlanThere(InsPlan insPlan) {
+			return insPlan!=null && (InsuranceLists.IsOn() || InsPlans.GetPlan(insPlan.PlanNum,null)!=null);
+		}
+
 		private void butViewInsPlanInto_Click(object sender,EventArgs e) {
-			if(_insPlanInto==null || InsPlans.GetPlan(_insPlanInto.PlanNum,new List<InsPlan>())==null) {
+			if(!IsPlanThere(_insPlanInto)) {
 				MsgBox.Show(this,"Valid insurance plan not selected.\r\nPlease select a valid insurance plan using the picker button.");
 				return;
 			}
@@ -58,7 +63,7 @@ namespace OpenPmsDental {
 		}
 
 		private void butViewInsPlanFrom_Click(object sender,EventArgs e) {
-			if(_insPlanFrom==null || InsPlans.GetPlan(_insPlanFrom.PlanNum,new List<InsPlan>())==null) {
+			if(!IsPlanThere(_insPlanFrom)) {
 				MsgBox.Show(this,"Valid insurance plan not selected.\r\nPlease select a valid insurance plan using the picker button.");
 				return;
 			}
@@ -67,11 +72,11 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
-			if(_insPlanFrom==null || InsPlans.GetPlan(_insPlanFrom.PlanNum,new List<InsPlan>())==null) {
+			if(!IsPlanThere(_insPlanFrom)) {
 				MsgBox.Show(this,"Please pick a valid plan to move subscribers from.");
 				return;
 			}
-			if(_insPlanInto==null || InsPlans.GetPlan(_insPlanInto.PlanNum,new List<InsPlan>())==null) {
+			if(!IsPlanThere(_insPlanInto)) {
 				MsgBox.Show(this,"Please pick a valid plan to move subscribers to.");
 				return;
 			}

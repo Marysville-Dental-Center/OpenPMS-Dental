@@ -291,8 +291,14 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<InsPlan>>(MethodBase.GetCurrentMethod(),carrierNum);
 			}
-			string command="SELECT * FROM insplan WHERE CarrierNum="+POut.Long(carrierNum)+" AND IsHidden=0 ORDER BY GroupName,GroupNum";
-			return Crud.InsPlanCrud.SelectMany(command);
+			List<InsPlan> listInsPlans;
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.InsuranceSetup)) {//READS-INS, piece 5
+				listInsPlans=Api.Rows.ApiRows.List(new Api.Rows.InsPlanFilter { CarrierNum=carrierNum }).FindAll(x => !x.IsHidden);
+			}
+			else {
+				listInsPlans=Crud.InsPlanCrud.SelectMany("SELECT * FROM insplan WHERE CarrierNum="+POut.Long(carrierNum)+" AND IsHidden=0");
+			}
+			return listInsPlans.OrderBy(x => x.GroupName,DatabaseText.Comparer).ThenBy(x => x.GroupNum,DatabaseText.Comparer).ThenBy(x => x.PlanNum).ToList();
 		}
 
 		///<summary>The permissions a conversion needs: CarrierCreate when a carrier is created (as in the plan and carrier windows), and InsPlanEdit
@@ -305,6 +311,17 @@ namespace OpenPmsDentalBusiness {
 			}
 			listPerms.Add(EnumPermType.InsPlanEdit);
 			return listPerms;
+		}
+
+		///<summary>"" when there is no answer: the conversion is made, and its note keeps the number.</summary>
+		private static string GetNameForNote(long patNum) {
+			try {
+				return Api.PatientsArea.NamesOfPatients.Get(new[] { patNum }).FirstOrDefault()?.GetNameFL()??"";
+			}
+			catch(Api.ApiException ex) {
+				Api.ApiLog.Write("READS-INS: a patient's name for a note of a conversion was not read: "+ex.ToLogLine());
+				return "";
+			}
 		}
 
 		///<summary>Turns a pending row into real insurance. carrierNum 0 creates a carrier from the pending name and phone; planNum 0 creates a plan for the
@@ -321,7 +338,7 @@ namespace OpenPmsDentalBusiness {
 				if(insPendingConvertResult.IsCarrierCreated) {
 					Carriers.RefreshCache();
 				}
-				insPendingConvertResult.ListNotes=ImportCalls.NamePatients(insPendingConvertResult.ListNotes,Patients.GetNameFL);
+				insPendingConvertResult.ListNotes=ImportCalls.NamePatients(insPendingConvertResult.ListNotes,GetNameForNote);
 				return insPendingConvertResult;
 			}
 			listInsPendingsAlso=listInsPendingsAlso??new List<InsPending>();

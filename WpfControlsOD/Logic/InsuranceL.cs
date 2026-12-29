@@ -3,6 +3,7 @@
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
+using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.InsuranceSetup;
@@ -24,6 +25,29 @@ namespace OpenPmsDental {
 				ShowRefusal(ex);
 				return false;
 			}
+		}
+
+		///<summary>Runs a read that staff wait for, through the API under the progress window. False, having said why, when there is no answer, or when it was cancelled.</summary>
+		public static bool TryRead(Action actionRead) {
+			if(!InsuranceLists.IsOn()) {
+				actionRead();
+				return true;
+			}
+			ApiException? apiException=null;
+			ProgressWin progressWin=new ProgressWin();
+			progressWin.ActionMain=() => {
+				try {
+					actionRead();
+				}
+				catch(ApiException ex) {
+					apiException=ex;
+				}
+			};
+			progressWin.ShowDialog();
+			if(apiException!=null) {
+				ShowRefusal(apiException);
+			}
+			return apiException==null && !progressWin.IsCancelled;
 		}
 
 		///<summary>The same for a window that edits row, loaded as rowOld: refused, row is rowOld again, since the list behind the window shows that row.</summary>

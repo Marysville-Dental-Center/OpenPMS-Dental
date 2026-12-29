@@ -17,6 +17,9 @@ namespace OpenPmsDentalBusiness {
 		///built from. listClaimProcs gets those claimprocs.</summary>
 		public static List<Procedure> GetProcsForInsSub(long patNum,long insSubNum,out List<ClaimProc> listClaimProcs) {
 			Meth.NoCheckMiddleTierRole();
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.InsuranceSetup)) {//READS-INS, piece 5
+				return Api.Procs.InsuranceHistoryApi.GetProcs(patNum,insSubNum,out listClaimProcs);
+			}
 			List<Procedure> listProcedures=Procedures.GetProcsByStatusForPat(patNum,ProcStat.EO,ProcStat.C);
 			List<ClaimProc> listClaimProcsAll=ClaimProcs.GetForProcs(listProcedures.Select(x => x.ProcNum).ToList());
 			listClaimProcs=listClaimProcsAll.FindAll(x => x.InsSubNum==insSubNum && x.Status.In(ClaimProcStatus.InsHist,ClaimProcStatus.Received));

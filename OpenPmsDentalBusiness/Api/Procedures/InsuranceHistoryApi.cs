@@ -6,9 +6,22 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json.Nodes;
+using OpenPmsDentalBusiness.Api.Rows;
+using DbClaimProc=OpenPmsDentalBusiness.ClaimProc;
+using DbProcedure=OpenPmsDentalBusiness.Procedure;
 
 namespace OpenPmsDentalBusiness.Api.Procs {
 	public static class InsuranceHistoryApi {
+		///<summary>InsHistDates.GetProcsForInsSub (READS-INS, piece 5): first the rows of the coverage, which are few, then their procedures. Throws ApiException.</summary>
+		internal static List<DbProcedure> GetProcs(long patNum,long insSubNum,out List<DbClaimProc> listClaimProcs) {
+			List<DbClaimProc> listClaimProcsAll=ApiRows.List(new ClaimProcFilter { PatNum=patNum,InsSubNum=insSubNum,Statuses=new[] { ClaimProcStatus.InsHist,ClaimProcStatus.Received } });
+			List<DbProcedure> listProcedures=ApiRows.GetMany<DbProcedure>(listClaimProcsAll.Select(x => x.ProcNum).Where(x => x>0).Distinct().ToList())
+				.FindAll(x => x.PatNum==patNum && (x.ProcStatus==ProcStat.EO || x.ProcStatus==ProcStat.C));
+			HashSet<long> setProcNums=listProcedures.Select(x => x.ProcNum).ToHashSet();
+			listClaimProcs=listClaimProcsAll.FindAll(x => setProcNums.Contains(x.ProcNum));
+			return listProcedures;
+		}
+
 		///<summary>The window's changes, in one request; the user has said already that removed dates may go. Returns what was not saved and why, and the dates saved that the
 		///window does not show. Throws ApiException when it is refused: nothing is saved then.</summary>
 		public static List<string> Save(long patNum,long insSubNum,List<InsHistAction> listActions) {

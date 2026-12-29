@@ -414,7 +414,7 @@ namespace OpenPmsDental{
 		///<summary>Opens the review window of a pending insurance row. After a conversion that created a plan, offers to open the new plan so staff can
 		///finish its benefits.</summary>
 		private void OpenInsPending(InsPending insPending) {
-			if(InsPendings.GetOne(insPending.InsPendingNum)==null) {
+			if(!InsuranceLists.IsOn() && InsPendings.GetOne(insPending.InsPendingNum)==null) {//else the window says so
 				MsgBox.Show(this,"This pending insurance was already converted or deleted by another user.");
 				ModuleSelected(_patient.PatNum);
 				return;
@@ -425,9 +425,14 @@ namespace OpenPmsDental{
 			if(insPendingConvertResult!=null && insPendingConvertResult.IsPlanCreated
 				&& MsgBox.Show(this,MsgBoxButtons.YesNo,"Open the new insurance plan to review it?"))
 			{
-				PatPlan patPlan=PatPlans.Refresh(_patient.PatNum).Find(x => insPendingConvertResult.ListPatPlanNums.Contains(x.PatPlanNum));
-				InsSub insSub=InsSubs.GetOne(insPendingConvertResult.InsSubNum);
-				InsPlan insPlan=InsPlans.GetPlan(insPendingConvertResult.PlanNum,null);
+				PatPlan patPlan=null;
+				InsuranceReadsL.TryRead(FindForm(),() => patPlan=InsPendingReviewData.ReadCoverageMade(_patient.PatNum,insPendingConvertResult));
+				InsSub insSub=new InsSub { InsSubNum=insPendingConvertResult.InsSubNum,PlanNum=insPendingConvertResult.PlanNum };//Edit Insurance Plan reads both
+				InsPlan insPlan=new InsPlan { PlanNum=insPendingConvertResult.PlanNum };
+				if(!InsuranceLists.IsOn()) {
+					insSub=InsSubs.GetOne(insPendingConvertResult.InsSubNum);
+					insPlan=InsPlans.GetPlan(insPendingConvertResult.PlanNum,null);
+				}
 				if(patPlan!=null && insSub!=null && insPlan!=null) {
 					using FormInsPlan formInsPlan=new FormInsPlan(insPlan,patPlan,insSub);
 					formInsPlan.ShowDialog();
@@ -2672,33 +2677,37 @@ namespace OpenPmsDental{
 				if(formSubsciberSelect.DialogResult==DialogResult.Cancel) {
 					return;
 				}
-				patientSubscriber=Patients.GetPat(formSubsciberSelect.PatNumSelected);
+				patientSubscriber=InsuranceCalls.IsOn() ? new Patient { PatNum=formSubsciberSelect.PatNumSelected }//only the number is needed
+					: Patients.GetPat(formSubsciberSelect.PatNumSelected);
 			}
 			//Subscriber has been chosen. Now, pick a plan-------------------------------------------------------------------
-			InsPlan insPlan=null;
-			InsSub insSub=null;
-			bool isNewPlan=false;
-			List<InsSub> listInsSubs=InsSubs.GetListForSubscriber(patientSubscriber.PatNum);
-			if(listInsSubs.Count==0) {
-				isNewPlan=true;
+			List<SubscriberPlan> listSubscriberPlans=null;
+			if(!InsuranceReadsL.TryRead(FindForm(),() => listSubscriberPlans=SubscriberPlans.Read(patientSubscriber.PatNum))) {
+				return;
 			}
-			else {
-				FrmInsSelectSubscr frmInsSelectSubscr=new FrmInsSelectSubscr(patientSubscriber.PatNum,_patient.PatNum);
+			long insSubNumSelected=0;//0 for a new one
+			if(listSubscriberPlans.Count>0) {
+				FrmInsSelectSubscr frmInsSelectSubscr=new FrmInsSelectSubscr(listSubscriberPlans,_patient.PatNum);
 				frmInsSelectSubscr.ShowDialog();
 				if(!frmInsSelectSubscr.IsDialogOK) {
 					return;
 				}
-				if(frmInsSelectSubscr.SelectedInsSubNum==0) {//'New' option selected.
-					isNewPlan=true;
-				}
-				else {
-					insSub=InsSubs.GetSub(frmInsSelectSubscr.SelectedInsSubNum,listInsSubs);
-					insPlan=InsPlans.GetPlan(insSub.PlanNum,new List<InsPlan>());
-				}
+				insSubNumSelected=frmInsSelectSubscr.SelectedInsSubNum;
 			}
 			if(InsuranceCalls.IsOn()) {//MA-ROUTE-INS
-				AddInsuranceRouted(patientSubscriber.PatNum,insSub?.InsSubNum??0);
+				AddInsuranceRouted(patientSubscriber.PatNum,insSubNumSelected);
 				return;
+			}
+			InsPlan insPlan=null;
+			InsSub insSub=null;
+			bool isNewPlan=insSubNumSelected==0;
+			if(!isNewPlan) {
+				insSub=InsSubs.GetOne(insSubNumSelected);
+				insPlan=insSub==null ? null : InsPlans.GetPlan(insSub.PlanNum,null);
+				if(insPlan==null) {
+					MsgBox.Show(this,"Insurance plan selected no longer exists.");
+					return;
+				}
 			}
 			//New plan was selected instead of an existing plan.  Create the plan--------------------------------------------
 			if(isNewPlan) {

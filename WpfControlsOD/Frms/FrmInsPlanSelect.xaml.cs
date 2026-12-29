@@ -74,7 +74,8 @@ namespace OpenPmsDental {
 			_filterControlsAndAction.SetInterval(500);
 			_filterControlsAndAction.SetMinChars(4);
 			_filterControlsAndAction.ActionComplete=FillGrid;
-			FillGrid(RefreshFromDb());
+			ReadsLoad();
+			Search();
 		}
 
 		private void FillGrid(object objectData) {
@@ -164,23 +165,26 @@ namespace OpenPmsDental {
 		private bool InsPlanExists(InsPlan insPlan) {
 			if(insPlan==null || insPlan.PlanNum==0) {
 				MsgBox.Show(this,"Insurance plan selected no longer exists.");
-				FillGrid(RefreshFromDb());
+				Search();
 				return false;
 			}
 			return true;
 		}
 
 		private void gridMain_CellDoubleClick(object sender,GridClickEventArgs e){
-			InsPlan insPlan=InsPlans.GetPlan(PIn.Long(_table.Rows[e.Row]["PlanNum"].ToString()),null);
-			if(!InsPlanExists(insPlan)) {
+			Choose(e.Row);
+		}
+
+		private void Choose(int idxRow) {
+			if(IsListOld || !TryGetPlan(PIn.Long(_table.Rows[idxRow]["PlanNum"].ToString()),out InsPlan insPlan) || !InsPlanExists(insPlan)) {
 				return;
 			}
-			InsPlanSelected=insPlan.Copy();
+			InsPlanSelected=insPlan;
 			IsDialogOK=true;
 		}
 
 		private void butRefresh_Click(object sender,EventArgs e) {
-			FillGrid(RefreshFromDb());
+			Search();
 		}
 
 		private void butBlank_Click(object sender, System.EventArgs e) {
@@ -194,31 +198,23 @@ namespace OpenPmsDental {
 			}
 		}
 
-		private object RefreshFromDb(){//bool showAll=false) {
-			//This gets run on a background thread so that the UI will not lock up.
-			string txtEmployer="";
-			Dispatcher.Invoke(()=>txtEmployer=textEmployer.Text);
-			string txtCarrier="";
-			Dispatcher.Invoke(()=>txtCarrier=textCarrier.Text);
-			string txtGroupName="";
-			Dispatcher.Invoke(()=>txtGroupName=textGroupName.Text);
-			string txtGroupNum="";
-			Dispatcher.Invoke(()=>txtGroupNum=textGroupNum.Text);
-			string txtPlanNum="";
-			Dispatcher.Invoke(()=>txtPlanNum=textPlanNum.Text);
-			string txtTrojanID="";
-			Dispatcher.Invoke(()=>txtTrojanID=textTrojanID.Text);
-			bool radioSortCarrier=true;
-			Dispatcher.Invoke(()=>radioSortCarrier=radioOrderCarrier.Checked);
-			bool radioSortEmp=false;
-			Dispatcher.Invoke(()=>radioSortEmp=radioOrderEmp.Checked);
-			bool chkShowHidden=false;
-			Dispatcher.Invoke(()=>chkShowHidden=checkShowHidden.Checked==true);
-			bool includeAll=false;
-			if(checkLimit200.Checked==false) {
-				includeAll=true;
-			}
-			return InsPlans.GetBigList(radioSortEmp,txtEmployer,txtCarrier,txtGroupName,txtGroupNum,txtPlanNum,txtTrojanID,chkShowHidden,includeAll);
+		///<summary>This gets run on a background thread so that the UI will not lock up.</summary>
+		private object RefreshFromDb(){
+			return Dispatcher.Invoke(MakeRead)();
+		}
+
+		///<summary>What the boxes ask for now, to be read on any thread.</summary>
+		private Func<DataTable> MakeRead() {
+			string employer=textEmployer.Text;
+			string carrier=textCarrier.Text;
+			string groupName=textGroupName.Text;
+			string groupNum=textGroupNum.Text;
+			string planNum=textPlanNum.Text;
+			string trojanID=textTrojanID.Text;
+			bool isByEmployer=radioOrderEmp.Checked;
+			bool isShowHidden=checkShowHidden.Checked==true;
+			bool isIncludeAll=checkLimit200.Checked==false;
+			return () => InsPlans.GetBigList(isByEmployer,employer,carrier,groupName,groupNum,planNum,trojanID,isShowHidden,isIncludeAll);
 		}
 
 		private void butOK_Click(object sender, System.EventArgs e) {
@@ -230,12 +226,7 @@ namespace OpenPmsDental {
 				MessageBox.Show(Lans.g(this,"Please select only one item first."));
 				return;
 			}
-			InsPlan insPlan=InsPlans.GetPlan(PIn.Long(_table.Rows[gridMain.SelectedIndices[0]]["PlanNum"].ToString()),null);
-			if(!InsPlanExists(insPlan)) {
-				return;
-			}
-			InsPlanSelected=insPlan;
-			IsDialogOK=true;
+			Choose(gridMain.SelectedIndices[0]);
 		}
 	}
 }

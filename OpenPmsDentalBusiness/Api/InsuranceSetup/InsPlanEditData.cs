@@ -388,7 +388,14 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 			if(listPatientsFamily.Any(x => x.PatNum==patNum)) {
 				return new Family { ListPats=listPatientsFamily.ToArray() };
 			}
-			//Somebody of another family was chosen, and is not saved yet.
+			return ReadFamily(patNum);//Somebody of another family was chosen, and is not saved yet.
+		}
+
+		///<summary>Patients.GetFamily: the guarantor first, the others by age. Nobody when there is no such patient. Throws ApiException when it is read through the API and it gives no answer.</summary>
+		internal static Family ReadFamily(long patNum) {
+			if(!ApiRouting.IsReadRouted(ApiArea.InsuranceSetup)) {
+				return Patients.GetFamily(patNum);
+			}
 			Patient? patient=ApiRows.Get<Patient>(patNum);
 			if(patient==null) {
 				return new Family { ListPats=Array.Empty<Patient>() };
