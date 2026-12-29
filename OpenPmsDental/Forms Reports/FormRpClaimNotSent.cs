@@ -5,11 +5,14 @@ using System.Collections;
 using System.ComponentModel;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ReportsArea;
 using OpenPmsDental.ReportingComplex;
 using System.Collections.Generic;
 using OpenPmsDental.UI;
 using System.Linq;
 using CodeBase;
+using ApiException=OpenPmsDentalBusiness.Api.ApiException;
+using ReportRunRequest=OpenPmsDentalBusiness.Api.ReportRunRequest;
 
 namespace OpenPmsDental{
 ///<summary></summary>
@@ -37,9 +40,11 @@ namespace OpenPmsDental{
 			);
 			odDateRangePicker.SetDateTimeTo(DateTime.Now.Date);
 			odDateRangePicker.SetDateTimeFrom(odDateRangePicker.GetDateTimeTo().AddDays(-7)); //default to the previous week
-			_listClaimSentEditUsers=Userods.GetUsersByPermission(EnumPermType.ClaimSentEdit,false);
-			_listOldClaimTrackings=ClaimTrackings.RefreshForUsers(ClaimTrackingType.ClaimUser,_listClaimSentEditUsers.Select(x => x.UserNum).ToList());
-			_listNewClaimTrackings=_listOldClaimTrackings.Select(x => x.Copy()).ToList();
+			if(!ReportRuns.IsByApi("ClaimsNotSent")) {
+				_listClaimSentEditUsers=Userods.GetUsersByPermission(EnumPermType.ClaimSentEdit,false);
+				_listOldClaimTrackings=ClaimTrackings.RefreshForUsers(ClaimTrackingType.ClaimUser,_listClaimSentEditUsers.Select(x => x.UserNum).ToList());
+				_listNewClaimTrackings=_listOldClaimTrackings.Select(x => x.Copy()).ToList();
+			}
 			//Fill the Ins Filter box
 			//comboBoxInsFilter.Items.Add(Lan.g(this,"All"));//always adding an 'All' option first
 			foreach(ClaimNotSentStatuses claimStat in Enum.GetValues(typeof(ClaimNotSentStatuses))) {
@@ -64,8 +69,17 @@ namespace OpenPmsDental{
 				return;
 			}
 			List<long> listClinicNums=comboClinicMulti.ListClinicNumsSelected;
-			DataTable table=RpClaimNotSent.GetClaimsNotSent(_startDate,_endDate,listClinicNums,false
-				,(ClaimNotSentStatuses)comboBoxInsFilter.SelectedItem);//this query can get slow with a large number of clinics (like NADG)
+			DataTable table;
+			if(ReportRuns.IsByApi("ClaimsNotSent")) {
+				table=ReadClaims(false,out string _);
+				if(table==null) {
+					return;//cancelled, or the user was told; the list stays
+				}
+			}
+			else {
+				table=RpClaimNotSent.GetClaimsNotSent(_startDate,_endDate,listClinicNums,false
+					,(ClaimNotSentStatuses)comboBoxInsFilter.SelectedItem);//this query can get slow with a large number of clinics (like NADG)
+			}
 			gridMain.BeginUpdate();
 			gridMain.Columns.Clear();
 			GridColumn col;
@@ -139,6 +153,71 @@ namespace OpenPmsDental{
 			gridMain.EndUpdate();
 		}
 
+		///<summary>RD-8: reads the claims through the OpenPMS API, into a table with the columns of the query. Null when the user cancelled or was told why not. hasClaimTypeExpanded: "Primary" and
+		///not P.</summary>
+		private DataTable ReadClaims(bool hasClaimTypeExpanded,out string asOfText) {
+			asOfText="";
+			ReportAnswer reportAnswer=ReportRunL.Run("ClaimsNotSent",new ReportRunRequest {
+				DateFrom=DateOnly.FromDateTime(_startDate),
+				DateTo=DateOnly.FromDateTime(_endDate),
+				ClinicNums=ReportAnswerL.GetClinicNums(comboClinicMulti),
+				Options=ReportRunL.ToOptions(("Claims",((ClaimNotSentStatuses)comboBoxInsFilter.SelectedItem).ToString()))
+			});
+			if(reportAnswer==null) {
+				return null;
+			}
+			try {
+				List<(string name,Func<ReportAnswerRow,object> funcGet)> listColumns=new List<(string name,Func<ReportAnswerRow,object> funcGet)>();
+				if(PrefC.HasClinicsEnabled) {
+					listColumns.Add(("Clinic",x => Clinics.GetAbbr(x.GetNum("ClinicNum"))));
+				}
+				listColumns.Add(("DateService",x => x.GetDate("Date")));
+				listColumns.Add(("ClaimType",x => hasClaimTypeExpanded ? GetClaimTypeText(x.GetText("ClaimType")) : x.GetText("ClaimType")));
+				listColumns.Add(("ClaimStatus",x => GetClaimStatusText(x.GetText("ClaimStatus"))));
+				listColumns.Add(("Patient Name",x => x.GetText("Patient")));
+				listColumns.Add(("CarrierName",x => x.GetText("Carrier")));
+				listColumns.Add(("ClaimFee",x => x.GetMoney("Amount")));
+				listColumns.Add(("ProcCodes",x => ReportAnswerL.JoinTextsAsAnswered(x,"ProcCodes")));
+				listColumns.Add(("ClaimNum",x => x.GetNum("ClaimNum")));
+				listColumns.Add(("PatNum",x => x.GetNum("PatNum")));
+				DataTable table=ReportAnswerL.ToDataTable(reportAnswer.GetTable("Claims").Rows,listColumns.ToArray());
+				asOfText=reportAnswer.GetAsOfText();
+				return table;
+			}
+			catch(ApiException ex) {//an answer without a column
+				ReportRunL.Tell("ClaimsNotSent",ex);
+				return null;
+			}
+		}
+
+		private static string GetClaimTypeText(string claimType) {
+			switch(claimType) {
+				case "P":
+					return "Primary";
+				case "S":
+					return "Secondary";
+				case "Cap":
+					return "Capitation";
+				default:
+					return claimType;
+			}
+		}
+
+		private static string GetClaimStatusText(string claimStatus) {
+			switch(claimStatus) {
+				case "U":
+					return "Unsent";
+				case "H":
+					return "Hold";
+				case "I":
+					return "InProc";
+				case "W":
+					return "WaitQ";
+				default:
+					return claimStatus;
+			}
+		}
+
 		///<summary>Checks the filters available on this form for correct format, order, and non-empty selections.
 		///Will return false and show a message to the user if filters are not valid.  Otherwise, returns true.</summary>
 		private bool ValidateFilters() {
@@ -167,7 +246,17 @@ namespace OpenPmsDental{
 			}
 			ReportComplex report=new ReportComplex(true,false);
 			List<long> listClinicNums=comboClinicMulti.ListClinicNumsSelected;
-			DataTable table=RpClaimNotSent.GetClaimsNotSent(_startDate,_endDate,listClinicNums,true,(ClaimNotSentStatuses)comboBoxInsFilter.SelectedItem);
+			DataTable table;
+			if(ReportRuns.IsByApi("ClaimsNotSent")) {
+				table=ReadClaims(true,out string asOfText);
+				if(table==null) {
+					return;
+				}
+				report.AsOfText=asOfText;
+			}
+			else {
+				table=RpClaimNotSent.GetClaimsNotSent(_startDate,_endDate,listClinicNums,true,(ClaimNotSentStatuses)comboBoxInsFilter.SelectedItem);
+			}
 			string subtitleClinics="";
 			subtitleClinics=comboClinicMulti.GetStringSelectedClinics();
 			report.ReportName=Lan.g(this,"Claims Not Sent");

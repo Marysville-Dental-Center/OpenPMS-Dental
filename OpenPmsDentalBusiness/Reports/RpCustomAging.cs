@@ -445,6 +445,9 @@ namespace OpenPmsDentalBusiness {
 		public double BalSixtyNinety;
 		public double BalOverNinety;
 		public double BalTotal;
+		///<summary>RD-8: the names as a report's answer has them; Pat has only its number then. Null when read from the database.</summary>
+		public string NameAnswered;
+		public string FullNameAnswered;
 	}
 
 	[Serializable()]

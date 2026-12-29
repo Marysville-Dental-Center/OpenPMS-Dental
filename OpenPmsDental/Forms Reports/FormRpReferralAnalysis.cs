@@ -6,10 +6,13 @@ using System.ComponentModel;
 using System.Globalization;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ReportsArea;
 using System.Collections.Generic;
 using OpenPmsDental.ReportingComplex;
 using CodeBase;
 using OpenPmsDental.UI;
+using ApiException=OpenPmsDentalBusiness.Api.ApiException;
+using ReportRunRequest=OpenPmsDentalBusiness.Api.ReportRunRequest;
 
 namespace OpenPmsDental{
 ///<summary></summary>
@@ -152,7 +155,23 @@ namespace OpenPmsDental{
 			else {
 				report=new ReportComplex(true,false);
 			}
-			DataTable table=RpReferralAnalysis.GetReferralTable(dateFrom,dateTo,listProvNums,checkAddress.Checked,checkNewPat.Checked,Clinics.GetClinicNumsOfAll(Security.CurUser));
+			ReportAnswer reportAnswer=null;//null: read from the database
+			DataTable table=new DataTable();
+			if(ReportRuns.IsByApi("ReferralAnalysis")) {
+				reportAnswer=ReportRunL.Run("ReferralAnalysis",new ReportRunRequest {
+					DateFrom=DateOnly.FromDateTime(dateFrom),
+					DateTo=DateOnly.FromDateTime(dateTo),
+					ProvNums=listProvNums.Count==0 ? null : listProvNums,
+					Options=ReportRunL.ToOptions(("OnlyNewPatients",checkNewPat.Checked))
+				});
+				if(reportAnswer==null) {
+					return;
+				}
+				report.AsOfText=reportAnswer.GetAsOfText();
+			}
+			else {
+				table=RpReferralAnalysis.GetReferralTable(dateFrom,dateTo,listProvNums,checkAddress.Checked,checkNewPat.Checked,Clinics.GetClinicNumsOfAll(Security.CurUser));
+			}
 			Font font=new Font("Tahoma",9);
 			Font fontTitle=new Font("Tahoma",17,FontStyle.Bold);
 			Font fontSubTitle=new Font("Tahoma",10,FontStyle.Bold);
@@ -161,32 +180,39 @@ namespace OpenPmsDental{
 			report.AddSubTitle("PracticeTitle",PrefC.GetString(PrefName.PracticeTitle),fontSubTitle);
 			report.AddSubTitle("Date SubTitle",dateFrom.ToString("d")+" - "+dateTo.ToString("d"),fontSubTitle);
 			report.AddSubTitle("Provider SubTitle",GetProviderSubTitle());
-			QueryObject query=report.AddQuery(table,Lan.g(this,"Date")+": "+DateTime.Today.ToString("d"));
-			query.AddColumn("Last Name",100,FieldValueType.String);
-			query.AddColumn("First Name",100,FieldValueType.String);
-			query.AddColumn("Count",40,FieldValueType.Integer);
-			query.AddColumn("Production",75,FieldValueType.Number);
-			query.GetColumnDetail("Production").ContentAlignment=ContentAlignment.MiddleRight;
-			if(checkAddress.Checked){
-				query.AddColumn("Title",40);
-				if(checkLandscape.Checked) {
-					query.AddColumn("Address",160,FieldValueType.String);
-					query.AddColumn("Add2",140,FieldValueType.String);
-					query.AddColumn("City",90,FieldValueType.String);
+			try {
+				ReportAnswerTable reportAnswerTable=reportAnswer?.GetTable("Referrals");
+				QueryObject query=reportAnswerTable==null ? report.AddQuery(table,Lan.g(this,"Date")+": "+DateTime.Today.ToString("d")) : report.AddQuery(reportAnswerTable,Lan.g(this,"Date")+": "+DateTime.Today.ToString("d"));
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"Last Name",100,"LName",FieldValueType.String);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"First Name",100,"FName",FieldValueType.String);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"Count",40,"PatientCount",FieldValueType.Integer);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"Production",75,"Production",FieldValueType.Number);
+				query.GetColumnDetail("Production").ContentAlignment=ContentAlignment.MiddleRight;
+				if(checkAddress.Checked){
+					ReportAnswerL.AddColumn(query,reportAnswerTable,"Title",40,"Title",FieldValueType.String);
+					if(checkLandscape.Checked) {
+						ReportAnswerL.AddColumn(query,reportAnswerTable,"Address",160,"Address",FieldValueType.String);
+						ReportAnswerL.AddColumn(query,reportAnswerTable,"Add2",140,"Address2",FieldValueType.String);
+						ReportAnswerL.AddColumn(query,reportAnswerTable,"City",90,"City",FieldValueType.String);
+					}
+					else {
+						ReportAnswerL.AddColumn(query,reportAnswerTable,"Address",140,"Address",FieldValueType.String);
+						ReportAnswerL.AddColumn(query,reportAnswerTable,"Add2",80,"Address2",FieldValueType.String);
+						ReportAnswerL.AddColumn(query,reportAnswerTable,"City",70,"City",FieldValueType.String);
+					}
+					ReportAnswerL.AddColumn(query,reportAnswerTable,"State",40,"State",FieldValueType.String);
+					ReportAnswerL.AddColumn(query,reportAnswerTable,"Zip",70,"Zip",FieldValueType.String);
+					if(checkLandscape.Checked) {
+						ReportAnswerL.AddColumn(query,reportAnswerTable,"Specialty",90,x => Defs.GetName(DefCat.ProviderSpecialties,x.GetNum("Specialty")));
+					}
+					else {
+						ReportAnswerL.AddColumn(query,reportAnswerTable,"Specialty",60,x => Defs.GetName(DefCat.ProviderSpecialties,x.GetNum("Specialty")));
+					}
 				}
-				else {
-					query.AddColumn("Address",140,FieldValueType.String);
-					query.AddColumn("Add2",80,FieldValueType.String);
-					query.AddColumn("City",70,FieldValueType.String);
-				}
-				query.AddColumn("State",40,FieldValueType.String);
-				query.AddColumn("Zip",70,FieldValueType.String);
-				if(checkLandscape.Checked) {
-					query.AddColumn("Specialty",90,FieldValueType.String);
-				}
-				else {
-					query.AddColumn("Specialty",60,FieldValueType.String);
-				}
+			}
+			catch(ApiException ex) {//an answer without a column or a sum
+				ReportRunL.Tell("ReferralAnalysis",ex);
+				return;
 			}
 			report.AddPageNum(font);
 			if(!report.SubmitQueries()) {

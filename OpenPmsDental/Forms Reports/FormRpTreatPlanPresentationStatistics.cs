@@ -6,9 +6,12 @@ using System.Text;
 using System.Windows.Forms;
 using OpenPmsDental.ReportingComplex;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ReportsArea;
 using System.Linq;
 using CodeBase;
 using OpenPmsDental.UI;
+using ApiException=OpenPmsDentalBusiness.Api.ApiException;
+using ReportRunRequest=OpenPmsDentalBusiness.Api.ReportRunRequest;
 
 namespace OpenPmsDental {
 	public partial class FormRpTreatPlanPresentationStatistics:FormODBase {
@@ -40,6 +43,12 @@ namespace OpenPmsDental {
 				checkAllClinics.Visible=false;
 				labelClin.Visible=false;
 			}
+		}
+
+		///<summary>RD-8: "None" for a plan without a user, as the query writes it.</summary>
+		private static string GetUserName(ReportAnswerRow row) {
+			string userName=row.GetText("UserName");
+			return userName=="" ? "None" : userName;
 		}
 
 		private void RunReport() {
@@ -93,23 +102,47 @@ namespace OpenPmsDental {
 			}
 			List<long> clinicNums = listSelectedClinics.Select(y => y.ClinicNum).ToList();
 			List<long> userNums = listSelectedUsers.Select(y => y.UserNum).ToList();
-			DataTable table=RpTreatPlanPresentationStatistics.GetTreatPlanPresentationStatistics(date1.SelectionStart,date2.SelectionStart,radioFirstPresented.Checked
-				,checkAllClinics.Checked,PrefC.HasClinicsEnabled,radioPresenter.Checked,radioGross.Checked,checkAllUsers.Checked,userNums,clinicNums);			
-			QueryObject query=report.AddQuery(table,"","",SplitByKind.None,1,true);
-			query.AddColumn(Lan.g(this,"Presenter"),100,FieldValueType.String);
-			query.AddColumn(Lan.g(this,"# of Plans"),85,FieldValueType.Integer);
-			query.AddColumn(Lan.g(this,"# of Procs"),85,FieldValueType.Integer);
-			query.AddColumn(Lan.g(this,"# of ProcsSched"),100,FieldValueType.Integer);
-			query.AddColumn(Lan.g(this,"# of ProcsComp"),100,FieldValueType.Integer);
-			if(radioGross.Checked) {
-				query.AddColumn(Lan.g(this,"GrossTPAmt"),95,FieldValueType.Number);
-				query.AddColumn(Lan.g(this,"GrossSchedAmt"),95,FieldValueType.Number);
-				query.AddColumn(Lan.g(this,"GrossCompAmt"),95,FieldValueType.Number);
+			ReportAnswer reportAnswer=null;//null: read from the database
+			DataTable table=new DataTable();
+			if(ReportRuns.IsByApi("TreatmentPresentationStats")) {
+				reportAnswer=ReportRunL.Run("TreatmentPresentationStats",new ReportRunRequest {
+					DateFrom=DateOnly.FromDateTime(date1.SelectionStart),
+					DateTo=DateOnly.FromDateTime(date2.SelectionStart),
+					ClinicNums=!PrefC.HasClinicsEnabled || checkAllClinics.Checked ? null : clinicNums,
+					Options=ReportRunL.ToOptions(("Users",checkAllUsers.Checked ? null : userNums),("UserIs",radioPresenter.Checked ? "Presenter" : "EnteredBy"),
+						("TreatPlan",radioFirstPresented.Checked ? "First" : "Last"),("Net",!radioGross.Checked))
+				});
+				if(reportAnswer==null) {
+					return;
+				}
+				report.AsOfText=reportAnswer.GetAsOfText();
 			}
 			else {
-				query.AddColumn(Lan.g(this,"NetTPAmt"),95,FieldValueType.Number);
-				query.AddColumn(Lan.g(this,"NetSchedAmt"),95,FieldValueType.Number);
-				query.AddColumn(Lan.g(this,"NetCompAmt"),95,FieldValueType.Number);
+				table=RpTreatPlanPresentationStatistics.GetTreatPlanPresentationStatistics(date1.SelectionStart,date2.SelectionStart,radioFirstPresented.Checked
+					,checkAllClinics.Checked,PrefC.HasClinicsEnabled,radioPresenter.Checked,radioGross.Checked,checkAllUsers.Checked,userNums,clinicNums);
+			}
+			try {
+				ReportAnswerTable reportAnswerTable=reportAnswer?.GetTable("Users");
+				QueryObject query=reportAnswer==null ? report.AddQuery(table,"","",SplitByKind.None,1,true) : report.AddQuery(reportAnswerTable,"",SplitByKind.None,1,true);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,Lan.g(this,"Presenter"),100,x => GetUserName(x));
+				ReportAnswerL.AddColumn(query,reportAnswerTable,Lan.g(this,"# of Plans"),85,"PlanCount",FieldValueType.Integer);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,Lan.g(this,"# of Procs"),85,"ProcCount",FieldValueType.Integer);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,Lan.g(this,"# of ProcsSched"),100,"ProcsScheduled",FieldValueType.Integer);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,Lan.g(this,"# of ProcsComp"),100,"ProcsCompleted",FieldValueType.Integer);
+				if(radioGross.Checked) {
+					ReportAnswerL.AddColumn(query,reportAnswerTable,Lan.g(this,"GrossTPAmt"),95,"Amount",FieldValueType.Number);
+					ReportAnswerL.AddColumn(query,reportAnswerTable,Lan.g(this,"GrossSchedAmt"),95,"AmountScheduled",FieldValueType.Number);
+					ReportAnswerL.AddColumn(query,reportAnswerTable,Lan.g(this,"GrossCompAmt"),95,"AmountCompleted",FieldValueType.Number);
+				}
+				else {
+					ReportAnswerL.AddColumn(query,reportAnswerTable,Lan.g(this,"NetTPAmt"),95,"Amount",FieldValueType.Number);
+					ReportAnswerL.AddColumn(query,reportAnswerTable,Lan.g(this,"NetSchedAmt"),95,"AmountScheduled",FieldValueType.Number);
+					ReportAnswerL.AddColumn(query,reportAnswerTable,Lan.g(this,"NetCompAmt"),95,"AmountCompleted",FieldValueType.Number);
+				}
+			}
+			catch(ApiException ex) {//an answer without a column or a sum
+				ReportRunL.Tell("TreatmentPresentationStats",ex);
+				return;
 			}
 			if(!report.SubmitQueries()) {
 				DialogResult=DialogResult.Cancel;

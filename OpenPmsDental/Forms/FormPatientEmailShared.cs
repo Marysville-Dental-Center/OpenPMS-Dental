@@ -5,10 +5,13 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Linq;
 using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.SetupLists;
+using OpenPmsDentalBusiness.Api.ReportsArea;
 
 namespace OpenPmsDental {
 	///<summary>Every patient whose e-mail address another patient also has, by address. isUpgrade: shown at start-up instead of the update, which
@@ -27,6 +30,37 @@ namespace OpenPmsDental {
 			Lan.F(this);
 			_listShared=listShared;
 			_isUpgrade=isUpgrade;
+		}
+
+		///<summary>For the Reports menu. Null when it is read through the OpenPMS API (RD-8) and the user cancelled or was told why not.</summary>
+		public static List<PatientEmailShared>? ReadShared() {
+			if(!ReportRuns.IsByApi("PatientsSharingEmail")) {
+				return PatientEmailRule.GetShared(Clinics.GetClinicNumsOfAll(Security.CurUser));
+			}
+			if(GroupPermissions.GetPermsForReports(Security.CurUser).Count==0) {//the report asks for the permission for any report
+				MsgBox.Show("FormReportsMore","You do not have permission to run this report.");
+				return null;
+			}
+			ReportAnswer? reportAnswer=ReportRunL.Run("PatientsSharingEmail",new OpenPmsDentalBusiness.Api.ReportRunRequest());
+			if(reportAnswer==null) {
+				return null;
+			}
+			try {
+				return reportAnswer.GetTable("Patients").Rows.Select(x => new PatientEmailShared {
+					GroupEmail=x.GetText("SharedEmail"),
+					PatNum=x.GetNum("PatNum"),
+					LName=x.GetText("LName"),
+					FName=x.GetText("FName"),
+					PatStatus=SetupListCalls.ToEnum<PatientStatus>(x.GetText("PatStatus"),"runReport","PatStatus"),
+					Birthdate=x.GetDate("PatientBirthdate"),
+					IsBirthdateHidden=reportAnswer.GetTable("Patients").GetColumn("PatientBirthdate").IsMasked && x.IsNull("PatientBirthdate"),
+					Email=x.GetText("Email")
+				}).ToList();
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {//an answer without a column, or a word that this version does not know
+				ReportRunL.Tell("PatientsSharingEmail",ex);
+				return null;
+			}
 		}
 
 		private void FormPatientEmailShared_Load(object sender,EventArgs e) {
@@ -51,8 +85,13 @@ namespace OpenPmsDental {
 				gridRow.Cells.Add(patientEmailShared.LName);
 				gridRow.Cells.Add(patientEmailShared.FName);
 				gridRow.Cells.Add(Lan.g("enumPatientStatus",patientEmailShared.PatStatus.ToString()));
-				gridRow.Cells.Add(new GridCellPatientField(PatientFieldShown.Birthdate(patientEmailShared.PatNum,patientEmailShared.Birthdate,
-					OpenPmsDentalBusiness.Api.PatientsArea.PatientImports.FieldViewPlace.PatientEmailShared)));
+				if(patientEmailShared.IsBirthdateHidden) {
+					gridRow.Cells.Add(Patients.GetBirthdateMask());
+				}
+				else {
+					gridRow.Cells.Add(new GridCellPatientField(PatientFieldShown.Birthdate(patientEmailShared.PatNum,patientEmailShared.Birthdate,
+						OpenPmsDentalBusiness.Api.PatientsArea.PatientImports.FieldViewPlace.PatientEmailShared)));
+				}
 				gridRow.Tag=patientEmailShared;
 				gridMain.ListGridRows.Add(gridRow);
 			}

@@ -5,9 +5,12 @@ using System.Collections;
 using System.ComponentModel;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ReportsArea;
 using OpenPmsDental.ReportingComplex;
 using System.Collections.Generic;
 using OpenPmsDental.UI;
+using ApiException=OpenPmsDentalBusiness.Api.ApiException;
+using ReportRunRequest=OpenPmsDentalBusiness.Api.ReportRunRequest;
 
 namespace OpenPmsDental{
 ///<summary></summary>
@@ -41,26 +44,55 @@ namespace OpenPmsDental{
 			Font fontBold=new Font("Tahoma",9,FontStyle.Bold);
 			Font fontTitle=new Font("Tahoma",17,FontStyle.Bold);
 			Font fontSubTitle=new Font("Tahoma",10,FontStyle.Bold);
-			DataTable tableIncome=Accounts.GetAccountTotalByType(monthCalendarStart.GetDateSelected(),monthCalendarEnd.GetDateSelected(), AccountType.Income);
-			DataTable tableExpenses=Accounts.GetAccountTotalByType(monthCalendarStart.GetDateSelected(),monthCalendarEnd.GetDateSelected(), AccountType.Expense);
+			ReportAnswer reportAnswer=null;//null: read from the database
+			DataTable tableIncome=new DataTable();
+			DataTable tableExpenses=new DataTable();
+			if(ReportRuns.IsByApi("ProfitLoss")) {
+				reportAnswer=ReportRunL.Run("ProfitLoss",new ReportRunRequest {
+					DateFrom=DateOnly.FromDateTime(monthCalendarStart.GetDateSelected()),
+					DateTo=DateOnly.FromDateTime(monthCalendarEnd.GetDateSelected())
+				});
+				if(reportAnswer==null) {
+					return;
+				}
+				report.AsOfText=reportAnswer.GetAsOfText();
+			}
+			else {
+				tableIncome=Accounts.GetAccountTotalByType(monthCalendarStart.GetDateSelected(),monthCalendarEnd.GetDateSelected(), AccountType.Income);
+				tableExpenses=Accounts.GetAccountTotalByType(monthCalendarStart.GetDateSelected(),monthCalendarEnd.GetDateSelected(), AccountType.Expense);
+			}
 			report.ReportName="Profit & Loss Statement";
 			report.AddTitle("Title",Lan.g(this,"Profit & Loss Statement"),fontTitle);
 			report.AddSubTitle("PracName",PrefC.GetString(PrefName.PracticeTitle),fontSubTitle);
 			report.AddSubTitle("Date",monthCalendarStart.GetDateSelected().ToShortDateString()+" - "+monthCalendarEnd.GetDateSelected().ToShortDateString(),fontSubTitle);
-			//setup query
-			QueryObject query;
-			query=report.AddQuery(tableIncome,"Income","",SplitByKind.None,0,true);
-			// add columns to report
-			query.AddColumn("Description",300,FieldValueType.String,font);
-			query.AddColumn("Amount",150,FieldValueType.Number,font);
-			query.AddSummaryLabel("Amount","Total Income",SummaryOrientation.West,false,fontBold);
-			query=report.AddQuery(tableExpenses,"Expense","",SplitByKind.None,0,true);
-			query.IsNegativeSummary=true;
-			// add columns to report
-			query.AddColumn("Description",300,FieldValueType.String,font);
-			query.AddColumn("Amount",150,FieldValueType.Number,font);
-			query.AddSummaryLabel("Amount","Total Expense",SummaryOrientation.West,false,fontBold);
-			query.AddGroupSummaryField("Net Income:","Amount","SumTotal",SummaryOperation.Sum,color:Color.Black,font:fontSubTitle,offSetX:0,offSetY:25);
+			try {
+				//setup query
+				QueryObject query;
+				ReportAnswerTable reportAnswerTable;
+				reportAnswerTable=reportAnswer?.GetTable("Income");
+				query=reportAnswer==null ? report.AddQuery(tableIncome,"Income","",SplitByKind.None,0,true) : report.AddQuery(reportAnswerTable,"Income",SplitByKind.None,0,true);
+				// add columns to report
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"Description",300,"Description",FieldValueType.String,font);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"Amount",150,"Amount",FieldValueType.Number,font);
+				query.AddSummaryLabel("Amount","Total Income",SummaryOrientation.West,false,fontBold);
+				reportAnswerTable=reportAnswer?.GetTable("Expenses");
+				query=reportAnswer==null ? report.AddQuery(tableExpenses,"Expense","",SplitByKind.None,0,true) : report.AddQuery(reportAnswerTable,"Expense",SplitByKind.None,0,true);
+				query.IsNegativeSummary=true;
+				// add columns to report
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"Description",300,"Description",FieldValueType.String,font);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"Amount",150,"Amount",FieldValueType.Number,font);
+				query.AddSummaryLabel("Amount","Total Expense",SummaryOrientation.West,false,fontBold);
+				if(reportAnswer==null) {
+					query.AddGroupSummaryField("Net Income:","Amount","SumTotal",SummaryOperation.Sum,color:Color.Black,font:fontSubTitle,offSetX:0,offSetY:25);
+				}
+				else {
+					query.AddGroupSummaryField("Net Income:","Amount",reportAnswer.GetTotal("NetIncome"),Color.Black,fontSubTitle,0,25);
+				}
+			}
+			catch(ApiException ex) {//an answer without a column or a sum
+				ReportRunL.Tell("ProfitLoss",ex);
+				return;
+			}
 			report.AddPageNum(font);
 			// execute query
 			if(!report.SubmitQueries()) {

@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ReportsArea;
 using System.Data;
 using OpenPmsDental.ReportingComplex;
 using OpenPmsDental.UI;
@@ -13,6 +14,8 @@ using System.Globalization;
 using System.Linq;
 using CodeBase;
 using OpenPmsDentalBusiness.Api.PreferencesArea;
+using ApiException=OpenPmsDentalBusiness.Api.ApiException;
+using ReportRunRequest=OpenPmsDentalBusiness.Api.ReportRunRequest;
 
 namespace OpenPmsDental{
 	///<summary></summary>
@@ -70,7 +73,9 @@ namespace OpenPmsDental{
 		}
 		
 		public void FillGrid() {
-			RefreshReport();
+			if(!TryRefreshReport()) {
+				return;//cancelled, or the user was told; the list stays
+			}
 			gridMain.BeginUpdate();
 			GridColumn col=null;
 			if(gridMain.Columns.Count==0) {
@@ -120,19 +125,77 @@ namespace OpenPmsDental{
 			gridMain.EndUpdate();
 		}
 
+		///<summary>RD-8: reads the procedures through the OpenPMS API, into a table with the columns of the query in their order; the service takes the procedure codes, too. Null when the user cancelled
+		///or was told why not.</summary>
+		private DataTable ReadProcedures(out string asOfText) {
+			asOfText="";
+			string beforeInsurance="Exclude";
+			switch(listBoxShowProcsBeforeIns.GetSelected<EnumShowProcsBeforeIns>()) {
+				case EnumShowProcsBeforeIns.All:
+					beforeInsurance="Include";
+					break;
+				case EnumShowProcsBeforeIns.Effectve:
+					beforeInsurance="WithinEffectiveDates";
+					break;
+			}
+			bool hasCodes=checkOnlyProcCodes.Checked || checkExcludeProcCodes.Checked;
+			ReportAnswer reportAnswer=ReportRunL.Run("ProcsNotBilled",new ReportRunRequest {
+				DateFrom=DateOnly.FromDateTime(_myReportDateFrom),
+				DateTo=DateOnly.FromDateTime(_myReportDateTo),
+				ClinicNums=ReportAnswerL.GetClinicNums(comboClinics),
+				Options=ReportRunL.ToOptions(("IncludeMedical",checkMedical.Checked),("BeforeInsurance",beforeInsurance),("IncludeInProcess",checkShowProcsInProcess.Checked),
+					("ProcCodes",hasCodes ? textProcedureCodes.Text : null),("ProcCodesAre",!hasCodes ? null : checkOnlyProcCodes.Checked ? "Only" : "Excluded"))
+			});
+			if(reportAnswer==null) {
+				return null;
+			}
+			try {
+				DataTable table=ReportAnswerL.ToDataTable(reportAnswer.GetTable("Procedures").Rows,
+					("PatientName",x => ReportAnswerL.GetPatNumText(x,"-")+x.GetText("Patient")),
+					("Stat",x => Lans.g("enumProcStat",x.GetYesNo("IsInProcess") ? ProcStatExt.InProcess : ProcStat.C.ToString())),
+					("ProcDate",x => x.GetDate("Date")),
+					("Descript",x => x.GetText("Descript")),
+					("procFee",x => x.GetMoney("Fee")),
+					("ProcNum",x => x.GetNum("ProcNum")),
+					("ClinicNum",x => PrefC.HasClinicsEnabled ? x.GetNum("ClinicNum") : 0),
+					("PatNum",x => x.GetNum("PatNum")));
+				asOfText=reportAnswer.GetAsOfText();
+				return table;
+			}
+			catch(ApiException ex) {//an answer without a column
+				ReportRunL.Tell("ProcsNotBilled",ex);
+				return null;
+			}
+		}
+
 		//Only called in FillGrid().
-		private void RefreshReport() {
+		private bool TryRefreshReport() {
 			if(PrefC.HasClinicsEnabled && comboClinics.ListClinicNumsSelected.Count==0) {
 				comboClinics.IsAllSelected=true;
 			}
 			//not truly all clinics; just the ones user has permission for
-			DataTable tableNotBilled=RpProcNotBilledIns.GetProcsNotBilled(comboClinics.ListClinicNumsSelected,checkMedical.Checked,_myReportDateFrom,_myReportDateTo,
-				listBoxShowProcsBeforeIns.GetSelected<EnumShowProcsBeforeIns>(),checkShowProcsInProcess.Checked);
+			bool isByApi=ReportRuns.IsByApi("ProcsNotBilled");
+			string asOfText="";
+			DataTable tableNotBilled;
+			if(isByApi) {
+				tableNotBilled=ReadProcedures(out asOfText);
+				if(tableNotBilled==null) {
+					if(_myReport!=null) {
+						return false;
+					}
+					tableNotBilled=new DataTable();//when the window opens: an empty list
+				}
+			}
+			else {
+				tableNotBilled=RpProcNotBilledIns.GetProcsNotBilled(comboClinics.ListClinicNumsSelected,checkMedical.Checked,_myReportDateFrom,_myReportDateTo,
+					listBoxShowProcsBeforeIns.GetSelected<EnumShowProcsBeforeIns>(),checkShowProcsInProcess.Checked);
+			}
 			string subtitleClinics="";
 			if(PrefC.HasClinicsEnabled) {
 				subtitleClinics=Lan.g(this,"Clinics: ")+comboClinics.GetStringSelectedClinics();
 			}
 			_myReport=new ReportComplex(true,false);
+			_myReport.AsOfText=asOfText;
 			_myReport.ReportName=Lan.g(this,"Procedures Not Billed to Insurance");
 			_myReport.AddTitle("Title",Lan.g(this,"Procedures Not Billed to Insurance"));
 			_myReport.AddSubTitle("Practice Name",PrefC.GetString(PrefName.PracticeTitle));
@@ -147,7 +210,7 @@ namespace OpenPmsDental{
 			}
 			List<string> listProcedureCodes=textProcedureCodes.Text.Split(",",StringSplitOptions.RemoveEmptyEntries).Select(x=>x.Trim()).ToList();
 			List<DataRow> listDataRows=tableNotBilled.Select().ToList();
-			for(int i=0;i<listDataRows.Count;i++) { //Filters listDataRows for specific ProcCodes
+			for(int i=0;i<listDataRows.Count && !isByApi;i++) { //Filters listDataRows for specific ProcCodes
 				DataRow dataRow=listDataRows[i];	
 				ProcedureCode procedureCode=ProcedureCodes.GetFirstOrDefault(x=>x.CodeNum==PIn.Long(dataRow["CodeNum"]
 					.ToString()));
@@ -167,6 +230,7 @@ namespace OpenPmsDental{
 			query.AddColumn("Amount",_colWidthAmount,FieldValueType.Number);
 			_myReport.AddPageNum();
 			_myReport.SubmitQueries();
+			return true;
 		}
 		
 		///<summary>Takes the dates for the list. When they can't be used, says why and returns false; the list and its dates stay as they are.</summary>

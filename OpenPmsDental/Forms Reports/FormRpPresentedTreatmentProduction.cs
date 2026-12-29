@@ -6,9 +6,12 @@ using System.Text;
 using System.Windows.Forms;
 using OpenPmsDental.ReportingComplex;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ReportsArea;
 using System.Linq;
 using CodeBase;
 using OpenPmsDental.UI;
+using ApiException=OpenPmsDentalBusiness.Api.ApiException;
+using ReportRunRequest=OpenPmsDentalBusiness.Api.ReportRunRequest;
 
 namespace OpenPmsDental {
 	public partial class FormRpPresentedTreatmentProduction:FormODBase {
@@ -88,15 +91,39 @@ namespace OpenPmsDental {
 					report.AddSubTitle("Clinics",clinNames);
 				}
 			}
-			DataTable table=RpPresentedTreatmentProduction.GetPresentedTreatmentProductionTable(date1.SelectionStart,date2.SelectionStart,listClinicsNums,checkAllClinics.Checked
-				,PrefC.HasClinicsEnabled,radioPresenter.Checked,radioFirstPresented.Checked,checkAllUsers.Checked,listUserNums,false);
-			QueryObject query=report.AddQuery(table,"","",SplitByKind.None,1,true);
-			query.AddColumn(Lan.g(this,"Presenter"),100,FieldValueType.String);
-			query.AddColumn(Lan.g(this,"# of Procs"),70,FieldValueType.Integer);
-			query.AddColumn(Lan.g(this,"GrossProd"),100,FieldValueType.Number);
-			query.AddColumn(Lan.g(this,"Write-offs"),100,FieldValueType.Number);
-			query.AddColumn(Lan.g(this,"Adjustments"),100,FieldValueType.Number);
-			query.AddColumn(Lan.g(this,"NetProduction"),100,FieldValueType.Number);
+			ReportAnswer reportAnswer=null;//null: read from the database
+			DataTable table=new DataTable();
+			if(ReportRuns.IsByApi("PresentedTreatmentProd")) {
+				reportAnswer=ReportRunL.Run("PresentedTreatmentProd",new ReportRunRequest {
+					DateFrom=DateOnly.FromDateTime(date1.SelectionStart),
+					DateTo=DateOnly.FromDateTime(date2.SelectionStart),
+					ClinicNums=!PrefC.HasClinicsEnabled || checkAllClinics.Checked ? null : listClinicsNums,
+					Options=ReportRunL.ToOptions(("Users",checkAllUsers.Checked ? null : listUserNums),("UserIs",radioPresenter.Checked ? "Presenter" : "EnteredBy"),
+						("TreatPlan",radioFirstPresented.Checked ? "First" : "Last"),("Detailed",false))
+				});
+				if(reportAnswer==null) {
+					return;
+				}
+				report.AsOfText=reportAnswer.GetAsOfText();
+			}
+			else {
+				table=RpPresentedTreatmentProduction.GetPresentedTreatmentProductionTable(date1.SelectionStart,date2.SelectionStart,listClinicsNums,checkAllClinics.Checked
+					,PrefC.HasClinicsEnabled,radioPresenter.Checked,radioFirstPresented.Checked,checkAllUsers.Checked,listUserNums,false);
+			}
+			try {
+				ReportAnswerTable reportAnswerTable=reportAnswer?.GetTable("Users");
+				QueryObject query=reportAnswer==null ? report.AddQuery(table,"","",SplitByKind.None,1,true) : report.AddQuery(reportAnswerTable,"",SplitByKind.None,1,true);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,Lan.g(this,"Presenter"),100,x => GetUserName(x));
+				ReportAnswerL.AddColumn(query,reportAnswerTable,Lan.g(this,"# of Procs"),70,"ProcCount",FieldValueType.Integer);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,Lan.g(this,"GrossProd"),100,"GrossProduction",FieldValueType.Number);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,Lan.g(this,"Write-offs"),100,"WriteOff",FieldValueType.Number);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,Lan.g(this,"Adjustments"),100,"Adjustment",FieldValueType.Number);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,Lan.g(this,"NetProduction"),100,"NetProduction",FieldValueType.Number);
+			}
+			catch(ApiException ex) {//an answer without a column or a sum
+				ReportRunL.Tell("PresentedTreatmentProd",ex);
+				return;
+			}
 			if(!report.SubmitQueries()) {
 				DialogResult=DialogResult.Cancel;
 				return;
@@ -104,6 +131,12 @@ namespace OpenPmsDental {
 			using FormReportComplex FormR=new FormReportComplex(report);
 			FormR.ShowDialog();
 			DialogResult=DialogResult.OK;
+		}
+
+		///<summary>RD-8: "None" for a plan without a user, as the query writes it.</summary>
+		private static string GetUserName(ReportAnswerRow row) {
+			string userName=row.GetText("UserName");
+			return userName=="" ? "None" : userName;
 		}
 
 		private void RunDetailed(List<long> listUserNums,List<long> listClinicsNums) {
@@ -152,17 +185,41 @@ namespace OpenPmsDental {
 					report.AddSubTitle("Clinics",clinNames);
 				}
 			}
-			DataTable tableReport=RpPresentedTreatmentProduction.GetPresentedTreatmentProductionTable(date1.SelectionStart,date2.SelectionStart,listClinicsNums,checkAllClinics.Checked
-				,PrefC.HasClinicsEnabled,radioPresenter.Checked,radioFirstPresented.Checked,checkAllUsers.Checked,listUserNums,true);
-			QueryObject query=report.AddQuery(tableReport,"","",SplitByKind.None,1,true);
-			query.AddColumn("\r\n"+Lan.g(this,"Presenter"),90,FieldValueType.String);
-			query.AddColumn(Lan.g(this,"Date")+"\r\n"+Lan.g(this,"Presented"),75,FieldValueType.Date);
-			query.AddColumn(Lan.g(this,"Date")+"\r\n"+Lan.g(this,"Completed"),75,FieldValueType.Date);
-			query.AddColumn("\r\n"+Lan.g(this,"Descript"),200,FieldValueType.String);
-			query.AddColumn("\r\n"+Lan.g(this,"GrossProd"),90,FieldValueType.Number);
-			query.AddColumn("\r\n"+Lan.g(this,"Write-offs"),90,FieldValueType.Number);
-			query.AddColumn("\r\n"+Lan.g(this,"Adjustments"),90,FieldValueType.Number);
-			query.AddColumn("\r\n"+Lan.g(this,"NetProduction"),90,FieldValueType.Number);
+			ReportAnswer reportAnswer=null;//null: read from the database
+			DataTable tableReport=new DataTable();
+			if(ReportRuns.IsByApi("PresentedTreatmentProd")) {
+				reportAnswer=ReportRunL.Run("PresentedTreatmentProd",new ReportRunRequest {
+					DateFrom=DateOnly.FromDateTime(date1.SelectionStart),
+					DateTo=DateOnly.FromDateTime(date2.SelectionStart),
+					ClinicNums=!PrefC.HasClinicsEnabled || checkAllClinics.Checked ? null : listClinicsNums,
+					Options=ReportRunL.ToOptions(("Users",checkAllUsers.Checked ? null : listUserNums),("UserIs",radioPresenter.Checked ? "Presenter" : "EnteredBy"),
+						("TreatPlan",radioFirstPresented.Checked ? "First" : "Last"),("Detailed",true))
+				});
+				if(reportAnswer==null) {
+					return;
+				}
+				report.AsOfText=reportAnswer.GetAsOfText();
+			}
+			else {
+				tableReport=RpPresentedTreatmentProduction.GetPresentedTreatmentProductionTable(date1.SelectionStart,date2.SelectionStart,listClinicsNums,checkAllClinics.Checked
+					,PrefC.HasClinicsEnabled,radioPresenter.Checked,radioFirstPresented.Checked,checkAllUsers.Checked,listUserNums,true);
+			}
+			try {
+				ReportAnswerTable reportAnswerTable=reportAnswer?.GetTable("Procedures");
+				QueryObject query=reportAnswer==null ? report.AddQuery(tableReport,"","",SplitByKind.None,1,true) : report.AddQuery(reportAnswerTable,"",SplitByKind.None,1,true);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"\r\n"+Lan.g(this,"Presenter"),90,x => GetUserName(x));
+				ReportAnswerL.AddColumn(query,reportAnswerTable,Lan.g(this,"Date")+"\r\n"+Lan.g(this,"Presented"),75,"DatePresented",FieldValueType.Date);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,Lan.g(this,"Date")+"\r\n"+Lan.g(this,"Completed"),75,"Date",FieldValueType.Date);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"\r\n"+Lan.g(this,"Descript"),200,"Descript",FieldValueType.String);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"\r\n"+Lan.g(this,"GrossProd"),90,"GrossProduction",FieldValueType.Number);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"\r\n"+Lan.g(this,"Write-offs"),90,"WriteOff",FieldValueType.Number);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"\r\n"+Lan.g(this,"Adjustments"),90,"Adjustment",FieldValueType.Number);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"\r\n"+Lan.g(this,"NetProduction"),90,"NetProduction",FieldValueType.Number);
+			}
+			catch(ApiException ex) {//an answer without a column or a sum
+				ReportRunL.Tell("PresentedTreatmentProd",ex);
+				return;
+			}
 			if(!report.SubmitQueries()) {
 				DialogResult=DialogResult.Cancel;
 				return;

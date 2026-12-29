@@ -24,16 +24,19 @@ using System.Drawing;
 using System.Text;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ReportsArea;
 using OpenPmsDental.UI;
 using System.Drawing.Printing;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Text.RegularExpressions;
 using Microsoft.Win32;
 using CodeBase;
 using DataConnectionBase;
-
+using PatientsForLabelsItemsItem=OpenPmsDentalBusiness.Api.PatientsForLabelsItemsItem;
+using PatientsForLabelsQuery=OpenPmsDentalBusiness.Api.PatientsForLabelsQuery;
 
 namespace OpenPmsDental {
 	public partial class FormRpLaserLabels:FormODBase {
@@ -95,6 +98,20 @@ namespace OpenPmsDental {
 						MsgBox.Show(this,"At least one provider must be selected.");
 						return;
 					}
+					if(ReportLists.IsByApi("LaserLabels")) {
+						if(textEndName.Text=="") {//no name is up to it
+							ShowPatientLabels(new List<PatientsForLabelsItemsItem>());
+							return;
+						}
+						ReadPatientLabels(new PatientsForLabelsQuery {
+							PatStatuses=GetPatStatuses(checkActiveOnly.Checked).ConvertAll(x => x.ToString()),
+							NameFrom=textStartName.Text,
+							NameTo=textEndName.Text,
+							ByFamily=checkGroupByFamily.Checked,
+							PriProvNums=checkAllProviders.Checked ? null : listProviders.SelectedIndices.Select(x => _listProviders[x].ProvNum).ToList()
+						});
+						return;
+					}
 					string whereProv;//used as the provider portion of the where clauses.
 					//each whereProv needs to be set up separately for each query
 					whereProv="patient.PriProv in (";
@@ -146,8 +163,7 @@ namespace OpenPmsDental {
 							MsgBox.Show(this,"Please use the selection button first.");
 							return;
 						}
-						command=GetQueryCarriers(textInsCoStart.Text+labInsCoStartAddr.Text);
-						RptAddrTable = Reports.GetTable(command);
+						RptAddrTable=GetCarriers(textInsCoStart.Text+labInsCoStartAddr.Text);
 						if(RptAddrTable.Rows.Count==0) {
 							MsgBox.Show(this,"No matching carriers found.");
 							return;
@@ -160,8 +176,8 @@ namespace OpenPmsDental {
 						buildLabels();
 					}
 					else {
-						command=GetQueryCarriers(textInsCoStart.Text+labInsCoStartAddr.Text,textInsCoEnd.Text+labInsCoEndAddr.Text);
-						buildLabelTable(command);
+						AddrTable=GetCarriers(textInsCoStart.Text+labInsCoStartAddr.Text,textInsCoEnd.Text+labInsCoEndAddr.Text);
+						buildLabels();
 					}
 					break;
 
@@ -213,6 +229,14 @@ namespace OpenPmsDental {
 						MsgBox.Show(this,"To date cannot be before From date.");
 						return;
 					}
+					if(ReportLists.IsByApi("LaserLabels")) {
+						ReadPatientLabels(new PatientsForLabelsQuery {
+							PatStatuses=GetPatStatuses(checkBirthdayActive.Checked).ConvertAll(x => x.ToString()),
+							BirthdayFrom=dateBirthdayFrom.ToString("MM-dd",CultureInfo.InvariantCulture),
+							BirthdayTo=dateBirthdayTo.ToString("MM-dd",CultureInfo.InvariantCulture)
+						});
+						return;
+					}
 					patStat = BuildPatStatList(checkBirthdayActive.Checked);
 					command = SetPatientBaseSelect();
 					command += "WHERE " + RpBirthday.GetSqlHasBirthday(dateBirthdayFrom,dateBirthdayTo) + " AND " + patStat + " ORDER BY LName,FName";
@@ -233,6 +257,36 @@ namespace OpenPmsDental {
 			return command+">='"+POut.String(nameAddrStart)+"' AND "+nameAddr+"<='"+POut.String(nameAddrEnd)+"' ORDER BY "+nameAddr+",carrier.City";
 		}
 
+		///<summary>As GetQueryCarriers. Read through the OpenPMS API (RD-8) they come from the list of carriers in memory: names are compared without regard to capital letters.</summary>
+		private static DataTable GetCarriers(string nameAddrStart,string nameAddrEnd=null) {
+			if(!ReportLists.IsByApi("LaserLabels")) {
+				return Reports.GetTable(GetQueryCarriers(nameAddrStart,nameAddrEnd));
+			}
+			string from=ToSortText(nameAddrStart);
+			string to=ToSortText(nameAddrEnd??nameAddrStart);
+			List<Carrier> listCarriers=Carriers.GetWhere(x => string.CompareOrdinal(ToSortText(x.CarrierName+x.Address),from)>=0 && string.CompareOrdinal(ToSortText(x.CarrierName+x.Address),to)<=0)
+				.OrderBy(x => ToSortText(x.CarrierName+x.Address),StringComparer.Ordinal).ThenBy(x => ToSortText(x.City),StringComparer.Ordinal).ToList();
+			return ReportAnswerL.ToTable(listCarriers,typeof(string),new (string,Func<Carrier,object>)[] { ("CarrierName",x => x.CarrierName),("Address",x => x.Address),("Address2",x => x.Address2),
+				("City",x => x.City),("State",x => x.State),("Zip",x => x.Zip) });
+		}
+
+		private static string ToSortText(string text) {
+			return text.TrimEnd().ToUpperInvariant();
+		}
+
+		private void ReadPatientLabels(PatientsForLabelsQuery patientsForLabelsQuery) {
+			List<PatientsForLabelsItemsItem> listItems=ReportRunL.Read("LaserLabels",x => ReportLists.GetPatientsForLabels(patientsForLabelsQuery,x));
+			if(listItems!=null) {
+				ShowPatientLabels(listItems);
+			}
+		}
+
+		private void ShowPatientLabels(List<PatientsForLabelsItemsItem> listItems) {
+			AddrTable=ReportAnswerL.ToTable(listItems,typeof(string),new (string,Func<PatientsForLabelsItemsItem,object>)[] { ("LName",x => x.LName),("FName",x => x.FName),("MiddleI",x => x.MiddleI),
+				("Address",x => x.Address),("Address2",x => x.Address2),("City",x => x.City),("State",x => x.State),("Zip",x => x.Zip) });
+			buildLabels();
+		}
+
 		private static string SetPatientBaseSelect() {
 			string command;
 			command = "SELECT patient.LName,patient.FName,patient.MiddleI,patient.Preferred,"//0-3
@@ -246,39 +300,18 @@ namespace OpenPmsDental {
 			return command;
 		}
 
-		private string BuildPatStatList(bool Active) {
-			if(Active==true) {
+		///<summary>The statuses that are chosen in the list, or Patient alone.</summary>
+		private List<PatientStatus> GetPatStatuses(bool isActiveOnly) {
+			if(isActiveOnly) {
 				listStatus.SetAll(false);
 				listStatus.SetSelected(0);
 			}
-			string patStat;// used as the Patient Status portion
-			patStat="patient.patStatus in (";
-			for(int i=0;i<listStatus.SelectedIndices.Count;i++) {
-				if(i>0) {
-					patStat+=",";
-				}
-				//patStat += "'" + listStatus.SelectedIndices[i] + "'";
-				switch(listStatus.SelectedIndices[i]) {
-					case 0:
-						patStat+=(int)PatientStatus.Patient;
-						break;
-					case 1:
-						patStat+=(int)PatientStatus.NonPatient;
-						break;
-					case 2:
-						patStat+=(int)PatientStatus.Inactive;
-						break;
-					case 3:
-						patStat+=(int)PatientStatus.Archived;
-						break;
-					case 4:
-						patStat+=(int)PatientStatus.Deceased;
-						break;
-					case 5:
-						patStat+=(int)PatientStatus.Prospective;
-						break;
-				}
-			}
+			PatientStatus[] arrayStatuses=new[] { PatientStatus.Patient,PatientStatus.NonPatient,PatientStatus.Inactive,PatientStatus.Archived,PatientStatus.Deceased,PatientStatus.Prospective };//as FormLaserLabels_Load lists them
+			return listStatus.SelectedIndices.Select(x => arrayStatuses[x]).ToList();
+		}
+
+		private string BuildPatStatList(bool Active) {
+			string patStat="patient.patStatus in ("+string.Join(",",GetPatStatuses(Active).Select(x => (int)x));// used as the Patient Status portion
 			patStat += ") "+Clinics.GetAndInClinics("patient.ClinicNum",Clinics.GetClinicNumsOfAll(Security.CurUser));
 			return patStat;
 		}

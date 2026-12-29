@@ -7,8 +7,11 @@ using System.Text;
 using System.Windows.Forms;
 using OpenPmsDental.ReportingComplex;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ReportsArea;
 using CodeBase;
 using OpenPmsDental.UI;
+using ApiException=OpenPmsDentalBusiness.Api.ApiException;
+using ReportRunRequest=OpenPmsDentalBusiness.Api.ReportRunRequest;
 
 namespace OpenPmsDental {
 	///<summary></summary>
@@ -218,8 +221,26 @@ namespace OpenPmsDental {
 			}
 			ReportComplex reportComplex=new ReportComplex(true,false);
 			DataTable table = new DataTable();
-			table=RpBrokenAppointments.GetBrokenApptTable(dateStart.SelectionStart,dateEnd.SelectionStart,listProvNums,listClinicNums,listAdjDefNums,brokenApptSelection
-				,checkAllClinics.Checked,radioProcs.Checked,radioAptStatus.Checked,radioAdj.Checked,_hasClinicsEnabled);
+			ReportAnswer reportAnswer=null;//null: read from the database
+			if(ReportRuns.IsByApi("BrokenAppointments")) {
+				reportAnswer=ReportRunL.Run("BrokenAppointments",new ReportRunRequest {
+					DateFrom=DateOnly.FromDateTime(dateStart.SelectionStart),
+					DateTo=DateOnly.FromDateTime(dateEnd.SelectionStart),
+					ProvNums=checkAllProvs.Checked ? null : listProvNums,
+					ClinicNums=!_hasClinicsEnabled || checkAllClinics.Checked ? null : listClinicNums,
+					Options=ReportRunL.ToOptions(("CountedBy",radioProcs.Checked ? "Procedures" : radioAdj.Checked ? "Adjustments" : "AptStatus"),
+						("Codes",radioProcs.Checked ? (brokenApptSelection==BrokenApptProcedure.None ? BrokenApptProcedure.Missed : brokenApptSelection).ToString() : null),
+						("AdjTypes",radioAdj.Checked ? listAdjDefNums : null))
+				});
+				if(reportAnswer==null) {
+					return;
+				}
+				reportComplex.AsOfText=reportAnswer.GetAsOfText();
+			}
+			else {
+				table=RpBrokenAppointments.GetBrokenApptTable(dateStart.SelectionStart,dateEnd.SelectionStart,listProvNums,listClinicNums,listAdjDefNums,brokenApptSelection
+					,checkAllClinics.Checked,radioProcs.Checked,radioAptStatus.Checked,radioAdj.Checked,_hasClinicsEnabled);
+			}
 			string subtitleProvs="";
 			string subtitleClinics="";
 			if(checkAllProvs.Checked) {
@@ -286,49 +307,58 @@ namespace OpenPmsDental {
 			}
 			reportComplex.AddSubTitle("Providers",subtitleProvs,fontSubTitle);
 			reportComplex.AddSubTitle("Clinics",subtitleClinics,fontSubTitle);
-			QueryObject queryObject;
-			if(PrefC.HasClinicsEnabled) {//Split the query up by clinics.
-				queryObject=reportComplex.AddQuery(table,Lan.g(this,"Date")+": "+DateTime.Today.ToString("d"),"ClinicDesc",SplitByKind.Value,0,true);
-			}
-			else {
-				queryObject=reportComplex.AddQuery(table,Lan.g(this,"Date")+": "+DateTime.Today.ToString("d"),"",SplitByKind.None,0,true);
-			}
-			//Add columns to report
-			if(radioProcs.Checked) {//Report looking at ADA procedure code D9986 or D9987
-				queryObject.AddColumn(Lan.g(this,"Date"),85,FieldValueType.Date,font);
-				queryObject.AddColumn(Lan.g(this,"Provider"),180,FieldValueType.String,font);
-				if(brokenApptSelection==BrokenApptProcedure.Both) {
-					queryObject.AddColumn(Lan.g(this,"Code"),75,FieldValueType.String,font);
+			try {
+				ReportAnswerTable reportAnswerTable=reportAnswer?.GetTable(radioProcs.Checked ? "Procedures" : radioAdj.Checked ? "Adjustments" : "Appointments");
+				QueryObject queryObject;
+				if(reportAnswerTable!=null) {
+					queryObject=reportComplex.AddQuery(reportAnswerTable,Lan.g(this,"Date")+": "+DateTime.Today.ToString("d"),_hasClinicsEnabled ? SplitByKind.Definition : SplitByKind.None,0,true,
+						_hasClinicsEnabled ? ReportAnswerL.GetClinicNames("") : null);
 				}
-				queryObject.AddColumn(Lan.g(this,"Patient"),220,FieldValueType.String,font);
-				queryObject.AddColumn(Lan.g(this,"Fee"),200,FieldValueType.Number,font);
-				queryObject.AddGroupSummaryField(Lan.g(this,"Total Broken Appointment Fees")+":",Lan.g(this,"Fee"),"ProcFee",SummaryOperation.Sum,
-					font:fontBold,offSetX:0,offSetY:10);
-				queryObject.AddGroupSummaryField(Lan.g(this,"Total Broken Appointments")+":",Lan.g(this,"Fee"),"ProcFee",SummaryOperation.Count,
-					font:fontBold,offSetX:0,offSetY:10);
+				else if(PrefC.HasClinicsEnabled) {//Split the query up by clinics.
+					queryObject=reportComplex.AddQuery(table,Lan.g(this,"Date")+": "+DateTime.Today.ToString("d"),"ClinicDesc",SplitByKind.Value,0,true);
+				}
+				else {
+					queryObject=reportComplex.AddQuery(table,Lan.g(this,"Date")+": "+DateTime.Today.ToString("d"),"",SplitByKind.None,0,true);
+				}
+				//Add columns to report
+				if(radioProcs.Checked) {//Report looking at ADA procedure code D9986 or D9987
+					ReportAnswerL.AddColumn(queryObject,reportAnswerTable,Lan.g(this,"Date"),85,"Date",FieldValueType.Date,font);
+					ReportAnswerL.AddColumn(queryObject,reportAnswerTable,Lan.g(this,"Provider"),180,x => ReportAnswerL.GetProviderAbbrOrUnassigned(x.GetNum("ProvNum")),font);
+					if(brokenApptSelection==BrokenApptProcedure.Both) {
+						ReportAnswerL.AddColumn(queryObject,reportAnswerTable,Lan.g(this,"Code"),75,"ProcCode",FieldValueType.String,font);
+					}
+					ReportAnswerL.AddColumn(queryObject,reportAnswerTable,Lan.g(this,"Patient"),220,"Patient",FieldValueType.String,font);
+					ReportAnswerL.AddColumn(queryObject,reportAnswerTable,Lan.g(this,"Fee"),200,"Fee",FieldValueType.Number,font);
+					ReportAnswerL.AddSum(queryObject,reportAnswerTable,Lan.g(this,"Total Broken Appointment Fees")+":",Lan.g(this,"Fee"),"ProcFee","Fee",0,fontBold,0,10);
+					queryObject.AddGroupSummaryField(Lan.g(this,"Total Broken Appointments")+":",Lan.g(this,"Fee"),"ProcFee",SummaryOperation.Count,
+						font:fontBold,offSetX:0,offSetY:10);
+				}
+				else if(radioAdj.Checked) {//Report looking at broken appointment adjustments
+					ReportAnswerL.AddColumn(queryObject,reportAnswerTable,Lan.g(this,"Date"),85,"Date",FieldValueType.Date,font);
+					ReportAnswerL.AddColumn(queryObject,reportAnswerTable,Lan.g(this,"Provider"),100,x => ReportAnswerL.GetProviderAbbrOrUnassigned(x.GetNum("ProvNum")),font);
+					ReportAnswerL.AddColumn(queryObject,reportAnswerTable,Lan.g(this,"Patient"),220,"Patient",FieldValueType.String,font);
+					ReportAnswerL.AddColumn(queryObject,reportAnswerTable,Lan.g(this,"Amount"),80,"Amount",FieldValueType.Number,font);
+					ReportAnswerL.AddColumn(queryObject,reportAnswerTable,Lan.g(this,"Note"),300,"Note",FieldValueType.String,font);
+					ReportAnswerL.AddSum(queryObject,reportAnswerTable,Lan.g(this,"Total Broken Appointment Adjustment Amount")+":",Lan.g(this,"Amount"),"AdjAmt","Amount",0,fontBold,0,10);
+					queryObject.AddGroupSummaryField(Lan.g(this,"Total Broken Appointments")+":",
+						Lan.g(this,"Amount"),"AdjAmt",SummaryOperation.Count,font:fontBold,offSetX:0,offSetY:10);
+				}
+				else {//Report looking at appointments with a status of 'Broken'
+					ReportAnswerL.AddColumn(queryObject,reportAnswerTable,Lan.g(this,"AptDate"),85,"AptDateTime",FieldValueType.Date,font);
+					ReportAnswerL.AddColumn(queryObject,reportAnswerTable,Lan.g(this,"Patient"),220,"Patient",FieldValueType.String,font);
+					ReportAnswerL.AddColumn(queryObject,reportAnswerTable,Lan.g(this,"Doctor"),165,x => ReportAnswerL.GetProviderAbbrOrUnassigned(x.GetNum("ProvNum")),font);
+					ReportAnswerL.AddColumn(queryObject,reportAnswerTable,Lan.g(this,"Hygienist"),165,x => ReportAnswerL.GetProviderAbbrOrUnassigned(x.GetNum("ProvHyg")),font);
+					ReportAnswerL.AddColumn(queryObject,reportAnswerTable,Lan.g(this,"IsHyg"),50,"IsHygiene",FieldValueType.Boolean,font);
+					queryObject.GetColumnDetail(Lan.g(this,"IsHyg")).ContentAlignment = ContentAlignment.MiddleCenter;
+					queryObject.AddGroupSummaryField(Lan.g(this,"Total Broken Appointments")+":",Lan.g(this,"IsHyg"),"AptDateTime",SummaryOperation.Count,
+						font:fontBold,offSetX:0,offSetY:10);
+				}
+				queryObject.ContentAlignment=ContentAlignment.MiddleRight;
 			}
-			else if(radioAdj.Checked) {//Report looking at broken appointment adjustments
-				queryObject.AddColumn(Lan.g(this,"Date"),85,FieldValueType.Date,font);
-				queryObject.AddColumn(Lan.g(this,"Provider"),100,FieldValueType.String,font);
-				queryObject.AddColumn(Lan.g(this,"Patient"),220,FieldValueType.String,font);
-				queryObject.AddColumn(Lan.g(this,"Amount"),80,FieldValueType.Number,font);
-				queryObject.AddColumn(Lan.g(this,"Note"),300,FieldValueType.String,font);
-				queryObject.AddGroupSummaryField(Lan.g(this,"Total Broken Appointment Adjustment Amount")+":",
-					Lan.g(this,"Amount"),"AdjAmt",SummaryOperation.Sum,font:fontBold,offSetX:0,offSetY:10);
-				queryObject.AddGroupSummaryField(Lan.g(this,"Total Broken Appointments")+":",
-					Lan.g(this,"Amount"),"AdjAmt",SummaryOperation.Count,font:fontBold,offSetX:0,offSetY:10);
+			catch(ApiException ex) {//an answer without a column or a sum
+				ReportRunL.Tell("BrokenAppointments",ex);
+				return;
 			}
-			else {//Report looking at appointments with a status of 'Broken'
-				queryObject.AddColumn(Lan.g(this,"AptDate"),85,FieldValueType.Date,font);
-				queryObject.AddColumn(Lan.g(this,"Patient"),220,FieldValueType.String,font);
-				queryObject.AddColumn(Lan.g(this,"Doctor"),165,FieldValueType.String,font);
-				queryObject.AddColumn(Lan.g(this,"Hygienist"),165,FieldValueType.String,font);
-				queryObject.AddColumn(Lan.g(this,"IsHyg"),50,FieldValueType.Boolean,font);
-				queryObject.GetColumnDetail(Lan.g(this,"IsHyg")).ContentAlignment = ContentAlignment.MiddleCenter;
-				queryObject.AddGroupSummaryField(Lan.g(this,"Total Broken Appointments")+":",Lan.g(this,"IsHyg"),"AptDateTime",SummaryOperation.Count,
-					font:fontBold,offSetX:0,offSetY:10);
-			}
-			queryObject.ContentAlignment=ContentAlignment.MiddleRight;
 			reportComplex.AddPageNum(font);
 			//execute query
 			if(!reportComplex.SubmitQueries()) {

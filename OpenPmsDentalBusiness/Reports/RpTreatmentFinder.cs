@@ -128,34 +128,8 @@ namespace OpenPmsDentalBusiness {
 					row["PatNum"]=patNum;
 					row["LName"]=rawRow["LName"].ToString();
 					row["FName"]=rawRow["FName"].ToString();
-					ContactMethod contmeth=PIn.Enum<ContactMethod>(rawRow["PreferRecallMethod"].ToString());
-					switch(contmeth) {
-						case ContactMethod.None:
-							if(PrefC.GetBool(PrefName.RecallUseEmailIfHasEmailAddress) && !string.IsNullOrEmpty(rawRow["Email"].ToString())) {
-								row["contactMethod"]=rawRow["Email"].ToString();
-							}
-							else {
-								row["contactMethod"]=Lans.g("FormRecallList","Hm:")+rawRow["HmPhone"].ToString();
-							}
-							break;
-						case ContactMethod.HmPhone:
-							row["contactMethod"]=Lans.g("FormRecallList","Hm:")+rawRow["HmPhone"].ToString();
-							break;
-						case ContactMethod.WkPhone:
-							row["contactMethod"]=Lans.g("FormRecallList","Wk:")+rawRow["WkPhone"].ToString();
-							break;
-						case ContactMethod.WirelessPh:
-							row["contactMethod"]=Lans.g("FormRecallList","Cell:")+rawRow["WirelessPhone"].ToString();
-							break;
-						case ContactMethod.Email:
-							row["contactMethod"]=rawRow["Email"].ToString();
-							break;
-						case ContactMethod.Mail:
-						case ContactMethod.DoNotCall:
-						case ContactMethod.SeeNotes:
-							row["contactMethod"]=Lans.g("enumContactMethod",contmeth.ToString());
-							break;
-					}
+					row["contactMethod"]=GetContactText(PIn.Enum<ContactMethod>(rawRow["PreferRecallMethod"].ToString()),rawRow["HmPhone"].ToString(),rawRow["WkPhone"].ToString(),
+						rawRow["WirelessPhone"].ToString(),rawRow["Email"].ToString());
 					row["address"]=rawRow["Address"].ToString()+(string.IsNullOrEmpty(rawRow["Address2"].ToString())?"":("\r\n"+rawRow["Address2"].ToString()));
 					row["City"]=rawRow["City"].ToString();
 					row["State"]=rawRow["State"].ToString();
@@ -185,6 +159,32 @@ namespace OpenPmsDentalBusiness {
 					table.Rows.Count);
 			}
 			return table;
+		}
+
+		///<summary>How the patient wants to be reached: "Hm:555-0100", an e-mail address, or the method's name.</summary>
+		public static string GetContactText(ContactMethod contactMethod,string hmPhone,string wkPhone,string wirelessPhone,string email) {
+			Meth.NoCheckMiddleTierRole();
+			switch(contactMethod) {
+				case ContactMethod.None:
+					if(PrefC.GetBool(PrefName.RecallUseEmailIfHasEmailAddress) && !string.IsNullOrEmpty(email)) {
+						return email;
+					}
+					return Lans.g("FormRecallList","Hm:")+hmPhone;
+				case ContactMethod.HmPhone:
+					return Lans.g("FormRecallList","Hm:")+hmPhone;
+				case ContactMethod.WkPhone:
+					return Lans.g("FormRecallList","Wk:")+wkPhone;
+				case ContactMethod.WirelessPh:
+					return Lans.g("FormRecallList","Cell:")+wirelessPhone;
+				case ContactMethod.Email:
+					return email;
+				case ContactMethod.Mail:
+				case ContactMethod.DoNotCall:
+				case ContactMethod.SeeNotes:
+					return Lans.g("enumContactMethod",contactMethod.ToString());
+				default:
+					return "";
+			}
 		}
 
 		public static DataTable GetDictAmtPlanned(bool patsWithAppts,DateTime dateFrom,DateTime dateTo,List<long> listProvNums,List<long> listBillTypes,

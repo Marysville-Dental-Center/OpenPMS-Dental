@@ -9,6 +9,10 @@ using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.SetupLists;
+using OpenPmsDentalBusiness.Api.ReportsArea;
+using ApiException=OpenPmsDentalBusiness.Api.ApiException;
+using ProcedureReferred=OpenPmsDentalBusiness.Api.ProcedureReferred;
 
 namespace OpenPmsDental {
 	public partial class FormReferralProcTrack:FormODBase {
@@ -45,10 +49,25 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Date To cannot be before Date From.");
 				return;
 			}
-//todo: checkbox
-			List<long> listClinicNums=Clinics.GetClinicNumsOfAll(Security.CurUser);
-			_listRefAttaches=RefAttaches.RefreshForReferralProcTrack(_dateFrom,_dateTo,checkComplete.Checked,listClinicNums);
-			_tableReferrals=Procedures.GetReferred(_dateFrom,_dateTo,checkComplete.Checked,listClinicNums);
+			List<ProcedureReferred> listProceduresReferred=null;//null: read from the database
+			if(ReportLists.IsByApi("ReferredProcTracking")) {
+				listProceduresReferred=ReportRunL.Read("ReferredProcTracking",x => ReportLists.GetProceduresReferred(_dateFrom,_dateTo,checkComplete.Checked,x));
+				if(listProceduresReferred==null) {
+					return;//cancelled, or the user was told; the list stays
+				}
+				try {
+					_listRefAttaches=listProceduresReferred.ConvertAll(x => ToRefAttach(x));
+				}
+				catch(ApiException ex) {//a word that this version does not know
+					ReportRunL.Tell("ReferredProcTracking",ex);
+					return;
+				}
+			}
+			else {
+				List<long> listClinicNums=Clinics.GetClinicNumsOfAll(Security.CurUser);
+				_listRefAttaches=RefAttaches.RefreshForReferralProcTrack(_dateFrom,_dateTo,checkComplete.Checked,listClinicNums);
+				_tableReferrals=Procedures.GetReferred(_dateFrom,_dateTo,checkComplete.Checked,listClinicNums);
+			}
 			gridMain.BeginUpdate();
 			gridMain.Columns.Clear();
 			GridColumn col;
@@ -67,38 +86,54 @@ namespace OpenPmsDental {
 			col=new GridColumn(Lan.g(this,"Status"),84);
 			gridMain.Columns.Add(col);
 			gridMain.ListGridRows.Clear();
-			GridRow row;
-			DateTime date;
-			for(int i=0;i<_tableReferrals.Rows.Count;i++) {
-				row=new GridRow();
-				row.Cells.Add(Patients.GetPat(PIn.Long(_tableReferrals.Rows[i]["PatNum"].ToString())).GetNameLF());
-				row.Cells.Add(_tableReferrals.Rows[i]["LName"].ToString()+", "+_tableReferrals.Rows[i]["FName"].ToString()+" "+_tableReferrals.Rows[i]["MName"].ToString());
-				row.Cells.Add(ProcedureCodes.GetLaymanTerm(PIn.Long(_tableReferrals.Rows[i]["CodeNum"].ToString())));
-				row.Cells.Add(_tableReferrals.Rows[i]["Note"].ToString());
-				date=PIn.Date(_tableReferrals.Rows[i]["RefDate"].ToString());
-				if(date.Year<1880) {
-					row.Cells.Add("");
+			if(listProceduresReferred!=null) {
+				for(int i=0;i<listProceduresReferred.Count;i++) {
+					ProcedureReferred procedureReferred=listProceduresReferred[i];
+					Patient patient=new Patient { LName=procedureReferred.LName,FName=procedureReferred.FName,MiddleI=procedureReferred.MiddleI,Preferred=procedureReferred.Preferred };
+					gridMain.ListGridRows.Add(MakeRow(patient.GetNameLF(),procedureReferred.ReferralLName,procedureReferred.ReferralFName,procedureReferred.ReferralMName,procedureReferred.CodeNum,_listRefAttaches[i]));
 				}
-				else {
-					row.Cells.Add(date.ToShortDateString());
+			}
+			else {
+				for(int i=0;i<_tableReferrals.Rows.Count;i++) {
+					DataRow dataRow=_tableReferrals.Rows[i];
+					RefAttach refAttach=new RefAttach { Note=dataRow["Note"].ToString(),RefDate=PIn.Date(dataRow["RefDate"].ToString()),DateProcComplete=PIn.Date(dataRow["DateProcComplete"].ToString()),
+						RefToStatus=(ReferralToStatus)PIn.Int(dataRow["RefToStatus"].ToString()) };
+					gridMain.ListGridRows.Add(MakeRow(Patients.GetPat(PIn.Long(dataRow["PatNum"].ToString())).GetNameLF(),dataRow["LName"].ToString(),dataRow["FName"].ToString(),dataRow["MName"].ToString(),
+						PIn.Long(dataRow["CodeNum"].ToString()),refAttach));
 				}
-				date=PIn.Date(_tableReferrals.Rows[i]["DateProcComplete"].ToString());
-				if(date.Year<1880) {
-					row.Cells.Add("");
-				}
-				else {
-					row.Cells.Add(date.ToShortDateString());
-				}
-				ReferralToStatus referalToStatus=(ReferralToStatus)PIn.Int(_tableReferrals.Rows[i]["RefToStatus"].ToString());
-				if(referalToStatus==ReferralToStatus.None){
-					row.Cells.Add("");
-				}
-				else{
-					row.Cells.Add(referalToStatus.ToString());
-				}
-				gridMain.ListGridRows.Add(row);
 			}
 			gridMain.EndUpdate();
+		}
+
+		private static GridRow MakeRow(string patientName,string lNameReferral,string fNameReferral,string mNameReferral,long codeNum,RefAttach refAttach) {
+			GridRow row=new GridRow();
+			row.Cells.Add(patientName);
+			row.Cells.Add(lNameReferral+", "+fNameReferral+" "+mNameReferral);
+			row.Cells.Add(ProcedureCodes.GetLaymanTerm(codeNum));
+			row.Cells.Add(refAttach.Note);
+			row.Cells.Add(refAttach.RefDate.Year<1880 ? "" : refAttach.RefDate.ToShortDateString());
+			row.Cells.Add(refAttach.DateProcComplete.Year<1880 ? "" : refAttach.DateProcComplete.ToShortDateString());
+			row.Cells.Add(refAttach.RefToStatus==ReferralToStatus.None ? "" : refAttach.RefToStatus.ToString());
+			return row;
+		}
+
+		///<summary>RD-8: the whole row, for the window that a double-click opens.</summary>
+		private static RefAttach ToRefAttach(ProcedureReferred procedureReferred) {
+			return new RefAttach {
+				RefAttachNum=procedureReferred.RefAttachNum??0,
+				ReferralNum=procedureReferred.ReferralNum??0,
+				PatNum=procedureReferred.PatNum??0,
+				ItemOrder=procedureReferred.ItemOrder??0,
+				RefDate=procedureReferred.RefDate?.ToDateTime(TimeOnly.MinValue)??DateTime.MinValue,
+				RefType=SetupListCalls.ToEnum<ReferralType>(procedureReferred.RefType,"listProceduresReferred","RefType"),
+				RefToStatus=SetupListCalls.ToEnum<ReferralToStatus>(procedureReferred.RefToStatus,"listProceduresReferred","RefToStatus"),
+				Note=procedureReferred.Note??"",
+				IsTransitionOfCare=procedureReferred.IsTransitionOfCare??false,
+				ProcNum=procedureReferred.ProcNum??0,
+				DateProcComplete=procedureReferred.DateProcComplete?.ToDateTime(TimeOnly.MinValue)??DateTime.MinValue,
+				ProvNum=procedureReferred.ProvNum??0,
+				DateTStamp=procedureReferred.DateTStamp?.LocalDateTime??DateTime.MinValue
+			};
 		}
 
 		private void gridMain_CellDoubleClick(object sender,ODGridClickEventArgs e) {

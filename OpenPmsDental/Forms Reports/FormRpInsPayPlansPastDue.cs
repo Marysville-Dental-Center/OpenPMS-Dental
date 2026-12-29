@@ -5,11 +5,14 @@ using System.Drawing;
 using System.Text;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ReportsArea;
 using System.Linq;
 using OpenPmsDental.UI;
 using System.Drawing.Printing;
 using System.IO;
 using CodeBase;
+using ApiException=OpenPmsDentalBusiness.Api.ApiException;
+using ReportRunRequest=OpenPmsDentalBusiness.Api.ReportRunRequest;
 
 namespace OpenPmsDental {
 	public partial class FormRpInsPayPlansPastDue:FormODBase {
@@ -17,6 +20,8 @@ namespace OpenPmsDental {
 		private int _pagesPrinted;
 		private int _headingPrintH;
 		private List<PayPlanExtended> _listPayPlanExtended;
+		///<summary>RD-8: the plans with an overdue charge, however old, of every provider and clinic the user may see. Null: read from the database into _listPayPlanExtended.</summary>
+		private List<PastDueRow> _listPastDueRows;
 		private List<Provider> _listProviders;
 		//private List<Clinic> _listClinics;
 
@@ -48,6 +53,16 @@ namespace OpenPmsDental {
 		///<summary>Retrieves data and uses them to create new PayPlanExtended objects.
 		///Heavy lifting (db calls and double loops) done here once upon load.  This also gets called if the user clicks "Refresh Data".</summary>
 		private bool LoadData() {
+			if(ReportRuns.IsByApi("InsurancePayPlansPastDue")) {
+				if(!TryReadPastDue()) {
+					return false;
+				}
+				if(_listPastDueRows.Count==0) {
+					MsgBox.Show(this,"There are no insurance payment plans past due.");
+					return false;
+				}
+				return true;
+			}
 			List<PayPlan> listPayPlans;
 			List<PayPlanCharge> listPayPlanCharges;
 			List<ClaimProc> listPayPlanClaimProcs;
@@ -76,6 +91,34 @@ namespace OpenPmsDental {
       return true;
 		}
 
+		///<summary>RD-8: reads the plans through the OpenPMS API. The providers, the clinics and the days are left to FillGrid, as from the database. False when the user cancelled or was told why not.</summary>
+		private bool TryReadPastDue() {
+			ReportAnswer reportAnswer=ReportRunL.Run("InsurancePayPlansPastDue",new ReportRunRequest {
+				Options=ReportRunL.ToOptions(("DaysPastDue",0))
+			});
+			if(reportAnswer==null) {
+				return false;
+			}
+			try {
+				_listPastDueRows=reportAnswer.GetTable("PayPlans").Rows.Select(x => new PastDueRow {
+					Patient=x.GetText("Patient"),
+					DateLastPayment=x.GetDate("DateLastPayment"),
+					ChargesOverdue=x.GetNum("ChargesOverdue"),
+					Amount=x.GetMoney("Amount"),
+					DaysOverdue=x.GetNum("DaysOverdue"),
+					Carrier=x.GetText("Carrier"),
+					CarrierPhone=x.GetText("CarrierPhone"),
+					ProvNum=x.GetNum("ProvNum"),
+					ClinicNum=x.GetNum("ClinicNum")
+				}).ToList();
+				return true;
+			}
+			catch(ApiException ex) {//an answer without a column
+				ReportRunL.Tell("InsurancePayPlansPastDue",ex);
+				return false;
+			}
+		}
+
 		///<summary>Actually fill the grid with the data. Filtering based on the user-defined criteria gets done here.</summary>
 		private void FillGrid() {
 			//get the user-entered filter values.
@@ -100,7 +143,19 @@ namespace OpenPmsDental {
 			gridMain.Columns.Add(col);
 			//rows
 			gridMain.ListGridRows.Clear();
-			GridRow row;
+			if(_listPastDueRows!=null) {
+				foreach(PastDueRow pastDueRow in _listPastDueRows.Where(x => x.DaysOverdue>=daysPassedFilter && x.DaysOverdue>=1)) {
+					if(!comboProvs.IsAllSelected && !listProvNums.Contains(pastDueRow.ProvNum)) {
+						continue;
+					}
+					if(PrefC.HasClinicsEnabled && !comboClinics.IsAllSelected && !comboClinics.ListClinicNumsSelected.Contains(pastDueRow.ClinicNum)) {
+						continue;//with All, the answer has only the user's clinics
+					}
+					gridMain.ListGridRows.Add(MakeRow(pastDueRow));
+				}
+				gridMain.EndUpdate();
+				return;
+			}
 			foreach(PayPlanExtended payPlanCur in _listPayPlanExtended) {
 				if(daysPassedFilter > payPlanCur.DaysOverdue || payPlanCur.DaysOverdue < 1) {
 					continue;
@@ -114,18 +169,28 @@ namespace OpenPmsDental {
 				{
 					continue;
 				}
-				row = new GridRow();
-				string patName =payPlanCur.PatientCur.LName + ", " + payPlanCur.PatientCur.FName;
-				string carrierNamePhone = payPlanCur.CarrierCur.CarrierName+"\r\n"+Lan.g("TableInsPayPlanPastDue","Ph:")+" "+payPlanCur.CarrierCur.Phone;
-				row.Cells.Add(patName);
-				row.Cells.Add(payPlanCur.DateLastPayment.ToShortDateString());
-				row.Cells.Add(payPlanCur.NumChargesOverdue.ToString());
-				row.Cells.Add(payPlanCur.AmtOverdue.ToStringNetFx("f"));
-				row.Cells.Add(payPlanCur.DaysOverdue.ToString());
-				row.Cells.Add(carrierNamePhone);
-				gridMain.ListGridRows.Add(row);
+				gridMain.ListGridRows.Add(MakeRow(new PastDueRow {
+					Patient=payPlanCur.PatientCur.LName + ", " + payPlanCur.PatientCur.FName,
+					DateLastPayment=payPlanCur.DateLastPayment,
+					ChargesOverdue=payPlanCur.NumChargesOverdue,
+					Amount=(decimal)payPlanCur.AmtOverdue,
+					DaysOverdue=payPlanCur.DaysOverdue,
+					Carrier=payPlanCur.CarrierCur.CarrierName,
+					CarrierPhone=payPlanCur.CarrierCur.Phone
+				}));
 			}
 			gridMain.EndUpdate();
+		}
+
+		private static GridRow MakeRow(PastDueRow pastDueRow) {
+			GridRow row=new GridRow();
+			row.Cells.Add(pastDueRow.Patient);
+			row.Cells.Add(pastDueRow.DateLastPayment.ToShortDateString());
+			row.Cells.Add(pastDueRow.ChargesOverdue.ToString());
+			row.Cells.Add(pastDueRow.Amount.ToString("f"));
+			row.Cells.Add(pastDueRow.DaysOverdue.ToString());
+			row.Cells.Add(pastDueRow.Carrier+"\r\n"+Lan.g("TableInsPayPlanPastDue","Ph:")+" "+pastDueRow.CarrierPhone);
+			return row;
 		}
 
 		private void ComboProvs_SelectionChangeCommitted(object sender, EventArgs e){
@@ -244,6 +309,20 @@ namespace OpenPmsDental {
 				return;
 			}
 			MessageBox.Show(Lan.g(this,"File created successfully"));
+		}
+
+		///<summary>What a row of the grid shows.</summary>
+		private class PastDueRow {
+			public string Patient;
+			public DateTime DateLastPayment;
+			public long ChargesOverdue;
+			public decimal Amount;
+			public long DaysOverdue;
+			public string Carrier;
+			public string CarrierPhone;
+			///<summary>This and the clinic: of the plan's first charge.</summary>
+			public long ProvNum;
+			public long ClinicNum;
 		}
 
 		///<summary>Class that contains a singular payment plan and all relevant information to be displayed in the grid.

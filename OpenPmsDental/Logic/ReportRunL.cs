@@ -4,6 +4,7 @@
 using System;
 using System.Linq;
 using System.Text.Json;
+using System.Threading;
 using CodeBase;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
@@ -14,13 +15,18 @@ namespace OpenPmsDental {
 	public static class ReportRunL {
 		///<summary>Shows the progress until the report is there. Null when the user cancelled, or when it failed: the user was told why.</summary>
 		public static ReportAnswer? Run(string report,ReportRunRequest reportRunRequest) {
-			ReportAnswer? reportAnswer=null;
+			return Read(report,cancellationToken => new ReportRuns().Run(report,reportRunRequest,cancellationToken,ShowProgress));
+		}
+
+		///<summary>The same for a list with an operation of its own (ReportLists).</summary>
+		public static T? Read<T>(string report,Func<CancellationToken,T> funcRead) where T:class {
+			T? answer=null;
 			ApiException? apiException=null;
 			ProgressWin progressWin=new ProgressWin();
 			progressWin.StartingMessage=new ReportProgress { Step=ReportProgressStep.Reading }.GetText();
 			progressWin.ActionMain=() => {
 				try {
-					reportAnswer=new ReportRuns().Run(report,reportRunRequest,progressWin.CancellationToken,ShowProgress);
+					answer=funcRead(progressWin.CancellationToken);
 				}
 				catch(ApiException ex) {//caught here: ProgressWin throws the inner exception in its place
 					apiException=ex;
@@ -34,7 +40,7 @@ namespace OpenPmsDental {
 				Tell(report,apiException);
 				return null;
 			}
-			return reportAnswer;
+			return answer;
 		}
 
 		///<summary>A report's own choices, by the names of its definition. One that is null is left out: the report has its default then.</summary>

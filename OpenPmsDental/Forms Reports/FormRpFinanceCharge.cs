@@ -6,8 +6,11 @@ using System.Linq;
 using System.Windows.Forms;
 using OpenPmsDental.ReportingComplex;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ReportsArea;
 using CodeBase;
 using OpenPmsDental.UI;
+using ApiException=OpenPmsDentalBusiness.Api.ApiException;
+using ReportRunRequest=OpenPmsDentalBusiness.Api.ReportRunRequest;
 
 namespace OpenPmsDental {
 	///<summary></summary>
@@ -70,8 +73,24 @@ namespace OpenPmsDental {
 			if(!checkAllBilling.Checked) {
 				listBillingDefNums.AddRange(listBillingType.SelectedIndices.Select(x => _listBillingTypeDefs[x].DefNum).ToList());
 			}
-			DataTable table=RpFinanceCharge.GetFinanceChargeTable(dateFrom,dateTo,PrefC.GetLong(PrefName.FinanceChargeAdjustmentType),listProvNums,listBillingDefNums
-				,Clinics.GetClinicNumsOfAll(Security.CurUser));
+			ReportAnswer reportAnswer=null;//null: read from the database
+			DataTable table=new DataTable();
+			if(ReportRuns.IsByApi("FinanceCharge")) {
+				reportAnswer=ReportRunL.Run("FinanceCharge",new ReportRunRequest {
+					DateFrom=DateOnly.FromDateTime(dateFrom),
+					DateTo=DateOnly.FromDateTime(dateTo),
+					ProvNums=listProvNums.Count==0 ? null : listProvNums,
+					Options=ReportRunL.ToOptions(("BillingTypes",listBillingDefNums.Count==0 ? null : listBillingDefNums))
+				});
+				if(reportAnswer==null) {
+					return;
+				}
+				report.AsOfText=reportAnswer.GetAsOfText();
+			}
+			else {
+				table=RpFinanceCharge.GetFinanceChargeTable(dateFrom,dateTo,PrefC.GetLong(PrefName.FinanceChargeAdjustmentType),listProvNums,listBillingDefNums
+					,Clinics.GetClinicNumsOfAll(Security.CurUser));
+			}
 			Font font=new Font("Tahoma",9);
 			Font fontTitle=new Font("Tahoma",17,FontStyle.Bold);
 			Font fontSubTitle=new Font("Tahoma",10,FontStyle.Bold);
@@ -95,12 +114,20 @@ namespace OpenPmsDental {
 				subtBillingTypes=Lan.g(this,"All Billing Types");
 			}
 			report.AddSubTitle("Billing Subtitle",subtBillingTypes);
-			QueryObject query=report.AddQuery(table,Lan.g(this,"Date")+": "+DateTime.Today.ToString("d"));
-			query.AddColumn("PatNum",75);
-			query.AddColumn("Patient Name",180);
-			query.AddColumn("Preferred Name",130);
-			query.AddColumn("Amount",100,FieldValueType.Number);
-			query.GetColumnDetail("Amount").ContentAlignment=ContentAlignment.MiddleRight;
+			try {
+				string title=Lan.g(this,"Date")+": "+DateTime.Today.ToString("d");
+				ReportAnswerTable reportAnswerTable=reportAnswer?.GetTable("FinanceCharges");
+				QueryObject query=reportAnswer==null ? report.AddQuery(table,title) : report.AddQuery(reportAnswerTable,title);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"PatNum",75,x => x.GetNum("PatNum").ToString());
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"Patient Name",180,"Patient",FieldValueType.String);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"Preferred Name",130,"Preferred",FieldValueType.String);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"Amount",100,"Amount",FieldValueType.Number);
+				query.GetColumnDetail("Amount").ContentAlignment=ContentAlignment.MiddleRight;
+			}
+			catch(ApiException ex) {//an answer without a column or a sum
+				ReportRunL.Tell("FinanceCharge",ex);
+				return;
+			}
 			report.AddPageNum(font);
 			if(!report.SubmitQueries()) {
 				return;

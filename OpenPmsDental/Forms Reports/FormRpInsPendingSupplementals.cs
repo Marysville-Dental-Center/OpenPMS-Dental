@@ -8,7 +8,10 @@ using CodeBase;
 using OpenPmsDental.ReportingComplex;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ReportsArea;
 using PendingSupplementalFilter=OpenPmsDentalBusiness.RpInsPendingSupplementals.PendingSupplementalFilter;
+using ApiException=OpenPmsDentalBusiness.Api.ApiException;
+using ReportRunRequest=OpenPmsDentalBusiness.Api.ReportRunRequest;
 
 namespace OpenPmsDental {
 	///<summary>Insurance Pending Supplementals report (Standard Reports > Lists), non-modal. Lists every outstanding pending supplemental that Edit Claim
@@ -17,6 +20,8 @@ namespace OpenPmsDental {
 	public partial class FormRpInsPendingSupplementals:FormODBase {
 		///<summary>The last table shown. Null until the first refresh.</summary>
 		private DataTable _table;
+		///<summary>When they were read, for the page. "" when from the database.</summary>
+		private string _asOfText="";
 
 		///<summary></summary>
 		public FormRpInsPendingSupplementals() {
@@ -51,6 +56,37 @@ namespace OpenPmsDental {
 			}
 		}
 
+		///<summary>RD-8: reads the amounts through the OpenPMS API, into a table with the columns of the query. Null when the user cancelled or was told why not.</summary>
+		private DataTable ReadAmounts(PendingSupplementalFilter filter,DateTime dateFrom,DateTime dateTo,out string asOfText) {
+			asOfText="";
+			ReportAnswer reportAnswer=ReportRunL.Run("InsPendingSupplementals",new ReportRunRequest {
+				DateFrom=dateFrom.Year>1880 ? DateOnly.FromDateTime(dateFrom) : (DateOnly?)null,
+				DateTo=dateTo.Year>1880 ? DateOnly.FromDateTime(dateTo) : (DateOnly?)null,
+				ClinicNums=ReportAnswerL.GetClinicNums(comboClinics),
+				Options=ReportRunL.ToOptions(("Supplementals",filter.ToString()))
+			});
+			if(reportAnswer==null) {
+				return null;
+			}
+			try {
+				DataTable table=ReportAnswerL.ToDataTable(reportAnswer.GetTable("ClaimProcs").Rows,
+					("ProcDate",x => x.GetDate("Date")),
+					("PatName",x => x.GetText("Patient")),
+					("CarrierName",x => x.GetText("Carrier")),
+					("ClinicNum",x => PrefC.HasClinicsEnabled ? x.GetNum("ClinicNum") : 0),
+					("Amount",x => x.GetMoney("Amount")),
+					("DateSent",x => x.GetDate("DateSent")),
+					("ClaimNum",x => x.GetNum("ClaimNum")),
+					("PatNum",x => x.GetNum("PatNum")));
+				asOfText=reportAnswer.GetAsOfText();
+				return table;
+			}
+			catch(ApiException ex) {//an answer without a column
+				ReportRunL.Tell("InsPendingSupplementals",ex);
+				return null;
+			}
+		}
+
 		private void FillGrid() {
 			if(!dateRangePicker.IsValid()) {
 				MsgBox.Show(this,"Please fix the dates first.");
@@ -72,18 +108,28 @@ namespace OpenPmsDental {
 				}
 			}
 			PendingSupplementalFilter filter=comboType.GetSelected<PendingSupplementalFilter>();
-			Cursor=Cursors.WaitCursor;
-			try {
-				_table=RpInsPendingSupplementals.GetTable(listClinicNums,filter,dateFrom,dateTo);
+			if(ReportRuns.IsByApi("InsPendingSupplementals")) {
+				DataTable table=ReadAmounts(filter,dateFrom,dateTo,out string asOfText);
+				if(table==null) {
+					return;//cancelled, or the user was told; the list stays
+				}
+				_table=table;
+				_asOfText=asOfText;
 			}
-			catch(Exception ex) {
+			else {
+				Cursor=Cursors.WaitCursor;
+				try {
+					_table=RpInsPendingSupplementals.GetTable(listClinicNums,filter,dateFrom,dateTo);
+				}
+				catch(Exception ex) {
+					Cursor=Cursors.Default;
+					string text=Lan.g(this,"Error getting report data:")+" "+ex.Message+"\r\n\r\n"+ex.StackTrace;
+					using MsgBoxCopyPaste msgBoxCopyPaste=new MsgBoxCopyPaste(text);
+					msgBoxCopyPaste.ShowDialog();
+					return;
+				}
 				Cursor=Cursors.Default;
-				string text=Lan.g(this,"Error getting report data:")+" "+ex.Message+"\r\n\r\n"+ex.StackTrace;
-				using MsgBoxCopyPaste msgBoxCopyPaste=new MsgBoxCopyPaste(text);
-				msgBoxCopyPaste.ShowDialog();
-				return;
 			}
-			Cursor=Cursors.Default;
 			gridMain.BeginUpdate();
 			gridMain.Columns.Clear();
 			gridMain.Columns.Add(new GridColumn(Lan.g(this,"Date of Service"),95,HorizontalAlignment.Center,GridSortingStrategy.DateParse));
@@ -192,6 +238,7 @@ namespace OpenPmsDental {
 				tablePrint.Rows.Add(listValues.ToArray());
 			}
 			ReportComplex report=new ReportComplex(true,false);
+			report.AsOfText=_asOfText;
 			Font font=new Font("Tahoma",9);
 			Font fontTitle=new Font("Tahoma",17,FontStyle.Bold);
 			Font fontSubTitle=new Font("Tahoma",10,FontStyle.Bold);

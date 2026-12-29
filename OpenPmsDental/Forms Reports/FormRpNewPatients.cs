@@ -5,9 +5,12 @@ using System.Drawing;
 using System.Globalization;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ReportsArea;
 using OpenPmsDental.ReportingComplex;
 using CodeBase;
 using OpenPmsDental.UI;
+using ApiException=OpenPmsDentalBusiness.Api.ApiException;
+using ReportRunRequest=OpenPmsDentalBusiness.Api.ReportRunRequest;
 
 namespace OpenPmsDental{
 ///<summary></summary>
@@ -132,8 +135,24 @@ namespace OpenPmsDental{
 					subtitleProvs+=listProvs[listProv.SelectedIndices[i]-1].Abbr;//Minus 1 from the selected index to account for 'All' option
 				}
 			}
-			DataTable table=RpNewPatients.GetNewPatients(dateFrom,dateTo,listProvNums,checkAddress.Checked,checkProd.Checked,listProv.SelectedIndices[0]==0
-				,Clinics.GetClinicNumsOfAll(Security.CurUser));
+			ReportAnswer reportAnswer=null;//null: read from the database
+			DataTable table=new DataTable();
+			if(ReportRuns.IsByApi("NewPatients")) {
+				reportAnswer=ReportRunL.Run("NewPatients",new ReportRunRequest {
+					DateFrom=DateOnly.FromDateTime(dateFrom),
+					DateTo=DateOnly.FromDateTime(dateTo),
+					ProvNums=listProv.SelectedIndices[0]==0 ? null : listProvNums,
+					Options=ReportRunL.ToOptions(("OnlyWithProduction",checkProd.Checked))
+				});
+				if(reportAnswer==null) {
+					return;
+				}
+				report.AsOfText=reportAnswer.GetAsOfText();
+			}
+			else {
+				table=RpNewPatients.GetNewPatients(dateFrom,dateTo,listProvNums,checkAddress.Checked,checkProd.Checked,listProv.SelectedIndices[0]==0
+					,Clinics.GetClinicNumsOfAll(Security.CurUser));
+			}
 			Font font=new Font("Tahoma",9);
 			Font fontBold=new Font("Tahoma",9,FontStyle.Bold);
 			Font fontTitle=new Font("Tahoma",17,FontStyle.Bold);
@@ -143,20 +162,28 @@ namespace OpenPmsDental{
 			report.AddSubTitle("Practice Title",PrefC.GetString(PrefName.PracticeTitle),fontSubTitle);
 			report.AddSubTitle("Providers",subtitleProvs,fontSubTitle);
 			report.AddSubTitle("Dates of Report",dateFrom.ToString("d")+" - "+dateTo.ToString("d"),fontSubTitle);
-			QueryObject query=report.AddQuery(table,Lan.g(this,"Date")+": "+DateTime.Today.ToString("d"));
-			query.AddColumn(Lan.g(this,"#"),40,FieldValueType.String,font);
-			query.AddColumn(Lan.g(this,"Date"),90,FieldValueType.Date,font);
-			query.AddColumn(Lan.g(this,"Last Name"),120,FieldValueType.String,font);
-			query.AddColumn(Lan.g(this,"First Name"),120,FieldValueType.String,font);
-			query.AddColumn(Lan.g(this,"Referral"),140,FieldValueType.String,font);
-			query.AddColumn(Lan.g(this,"Production Fee"),90,FieldValueType.Number,font);
-			if(checkAddress.Checked){
-				query.AddColumn(Lan.g(this,"Pref'd"),90,FieldValueType.String,font);
-				query.AddColumn(Lan.g(this,"Address"),100,FieldValueType.String,font);
-				query.AddColumn(Lan.g(this,"Add2"),80,FieldValueType.String,font);
-				query.AddColumn(Lan.g(this,"City"),100,FieldValueType.String,font); 
-				query.AddColumn(Lan.g(this,"ST"),30,FieldValueType.String,font);
-				query.AddColumn(Lan.g(this,"Zip"),55,FieldValueType.String,font);
+			try {
+				ReportAnswerTable reportAnswerTable=reportAnswer?.GetTable("Patients");
+				int count=0;
+				QueryObject query=reportAnswerTable==null ? report.AddQuery(table,Lan.g(this,"Date")+": "+DateTime.Today.ToString("d")) : report.AddQuery(reportAnswerTable,Lan.g(this,"Date")+": "+DateTime.Today.ToString("d"));
+				ReportAnswerL.AddColumn(query,reportAnswerTable,Lan.g(this,"#"),40,x => (++count).ToString(),font);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,Lan.g(this,"Date"),90,"Date",FieldValueType.Date,font);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,Lan.g(this,"Last Name"),120,"LName",FieldValueType.String,font);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,Lan.g(this,"First Name"),120,"FName",FieldValueType.String,font);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,Lan.g(this,"Referral"),140,"Referral",FieldValueType.String,font);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,Lan.g(this,"Production Fee"),90,"Production",FieldValueType.Number,font);
+				if(checkAddress.Checked){
+					ReportAnswerL.AddColumn(query,reportAnswerTable,Lan.g(this,"Pref'd"),90,"Preferred",FieldValueType.String,font);
+					ReportAnswerL.AddColumn(query,reportAnswerTable,Lan.g(this,"Address"),100,"Address",FieldValueType.String,font);
+					ReportAnswerL.AddColumn(query,reportAnswerTable,Lan.g(this,"Add2"),80,"Address2",FieldValueType.String,font);
+					ReportAnswerL.AddColumn(query,reportAnswerTable,Lan.g(this,"City"),100,"City",FieldValueType.String,font); 
+					ReportAnswerL.AddColumn(query,reportAnswerTable,Lan.g(this,"ST"),30,"State",FieldValueType.String,font);
+					ReportAnswerL.AddColumn(query,reportAnswerTable,Lan.g(this,"Zip"),55,"Zip",FieldValueType.String,font);
+				}
+			}
+			catch(ApiException ex) {//an answer without a column or a sum
+				ReportRunL.Tell("NewPatients",ex);
+				return;
 			}
 			report.AddPageNum(font);
 			if(!report.SubmitQueries()) {

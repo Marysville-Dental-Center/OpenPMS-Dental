@@ -26,6 +26,8 @@ namespace OpenPmsDentalBusiness {
 		public string FName="";
 		public PatientStatus PatStatus;
 		public DateTime Birthdate;
+		///<summary>Read through the OpenPMS API, which has no birth date for a user who may not see it: Birthdate is empty then, and the mask is shown.</summary>
+		public bool IsBirthdateHidden;
 		///<summary>The patient's own spelling of the address (it may differ from GroupEmail in case or trailing spaces).</summary>
 		public string Email="";
 	}

@@ -1,6 +1,7 @@
 using CodeBase;
 using OpenPmsDental.ReportingComplex;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ReportsArea;
 using System;
 using System.Collections.Generic;
 using System.Data;
@@ -8,6 +9,8 @@ using System.Drawing;
 using System.Linq;
 using System.Windows.Forms;
 using OpenPmsDental.UI;
+using ApiException=OpenPmsDentalBusiness.Api.ApiException;
+using ReportRunRequest=OpenPmsDentalBusiness.Api.ReportRunRequest;
 
 namespace OpenPmsDental {
 	public partial class FormRpUnearnedIncome:FormODBase {
@@ -155,8 +158,31 @@ namespace OpenPmsDental {
 			List<long> listProvNums = listUnearnedAllocationProvs.GetListSelected<Provider>().Select(x => x.ProvNum).ToList();
 			List<long> listUnearnedTypeNums = listUnearnedAllocationTypes.GetListSelected<Def>().Select(x => x.DefNum).ToList();
 			ReportComplex report = new ReportComplex(true,true);
-			DataTable table = RpUnearnedIncome.GetUnearnedAllocationData(listClinicNums,listProvNums,listUnearnedTypeNums,
-				checkUnearnedAllocationExcludeZero.Checked,checkUnearnedAllocationShowProv.Checked);
+			ReportAnswer reportAnswer=null;//null: read from the database
+			DataTable table=new DataTable();
+			if(ReportRuns.IsByApi("UnearnedIncome")) {
+				reportAnswer=ReportRunL.Run("UnearnedIncome",new ReportRunRequest {
+					ClinicNums=!PrefC.HasClinicsEnabled || checkUnearnedAllocationAllClins.Checked ? null : listClinicNums,
+					ProvNums=checkUnearnedAllocationAllProvs.Checked ? null : listProvNums,
+					Options=ReportRunL.ToOptions(("View","Allocation"),("UnearnedTypes",checkUnearnedAllocationAllTypes.Checked ? null : listUnearnedTypeNums),
+						("ExcludeNetZeroFamilies",checkUnearnedAllocationExcludeZero.Checked),("ShowProvider",checkUnearnedAllocationShowProv.Checked))
+				});
+				if(reportAnswer==null) {
+					return;
+				}
+				try {
+					table=GetAllocationTable(reportAnswer,checkUnearnedAllocationShowProv.Checked);
+				}
+				catch(ApiException ex) {//an answer without a column
+					ReportRunL.Tell("UnearnedIncome",ex);
+					return;
+				}
+				report.AsOfText=reportAnswer.GetAsOfText();
+			}
+			else {
+				table = RpUnearnedIncome.GetUnearnedAllocationData(listClinicNums,listProvNums,listUnearnedTypeNums,
+					checkUnearnedAllocationExcludeZero.Checked,checkUnearnedAllocationShowProv.Checked);
+			}
 			report.ReportName="Unearned Allocation Report";
 			QueryObject query=report.AddQuery(table,"Unearned Allocation Report");
 			query.AddColumn("Guarantor",150,FieldValueType.String);
@@ -273,13 +299,36 @@ namespace OpenPmsDental {
 			List<long> listProvNums = listNetUnearnedProvs.GetListSelected<Provider>().Select(x => x.ProvNum).ToList();
 			List<long> listUnearnedTypeNums = listNetUnearnedTypes.GetListSelected<Def>().Select(x => x.DefNum).ToList();
 			ReportComplex report = new ReportComplex(true,false);
-			DataTable table = RpUnearnedIncome.GetNetUnearnedData(listClinicNums,listProvNums,listUnearnedTypeNums,checkNetUnearnedExcludeZero.Checked);
+			ReportAnswer reportAnswer=null;//null: read from the database
+			DataTable table=new DataTable();
+			if(ReportRuns.IsByApi("UnearnedIncome")) {
+				reportAnswer=ReportRunL.Run("UnearnedIncome",new ReportRunRequest {
+					ClinicNums=!PrefC.HasClinicsEnabled || checkNetUnearnedAllClins.Checked ? null : listClinicNums,
+					ProvNums=checkNetUnearnedAllProvs.Checked ? null : listProvNums,
+					Options=ReportRunL.ToOptions(("View","Net"),("UnearnedTypes",checkNetUnearnedAllTypes.Checked ? null : listUnearnedTypeNums),
+						("ExcludeNetZeroPatients",checkNetUnearnedExcludeZero.Checked))
+				});
+				if(reportAnswer==null) {
+					return;
+				}
+				report.AsOfText=reportAnswer.GetAsOfText();
+			}
+			else {
+				table = RpUnearnedIncome.GetNetUnearnedData(listClinicNums,listProvNums,listUnearnedTypeNums,checkNetUnearnedExcludeZero.Checked);
+			}
 			report.ReportName="Net Unearned Income Report";
-			QueryObject query=report.AddQuery(table,"","",SplitByKind.None,1,true);
-			query.AddColumn("Patient",170,FieldValueType.String);
-			query.AddColumn("Guarantor",170,FieldValueType.String);
-			query.AddColumn("Unearned Amt",100,FieldValueType.Number);
-			query.AddColumn("Fam Bal",100,FieldValueType.String);
+			try {
+				ReportAnswerTable reportAnswerTable=reportAnswer?.GetTable("Patients");
+				QueryObject query=reportAnswer==null ? report.AddQuery(table,"","",SplitByKind.None,1,true) : report.AddQuery(reportAnswerTable,"",SplitByKind.None,1,true);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"Patient",170,"Patient",FieldValueType.String);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"Guarantor",170,"GuarantorName",FieldValueType.String);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"Unearned Amt",100,"Amount",FieldValueType.Number);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"Fam Bal",100,x => x.GetMoney("FamBalance").ToString("f"));
+			}
+			catch(ApiException ex) {//an answer without a column or a sum
+				ReportRunL.Tell("UnearnedIncome",ex);
+				return;
+			}
 			report.AddTitle("Title","Net Unearned Income");
 			report.AddSubTitle("Practice Title",PrefC.GetString(PrefName.PracticeTitle));
 			if(checkNetUnearnedAllTypes.Checked) {
@@ -347,8 +396,24 @@ namespace OpenPmsDental {
 				AddHiddenClinicNums(ref listClinicNums);
 			}
 			ReportComplex report = new ReportComplex(true,false);
-			DataTable table = RpUnearnedIncome.GetLineItemUnearnedData(listClinicNums,dateLineItemFrom.SelectionStart,dateLineItemTo.SelectionStart,
-				checkLineItemShowProv.Checked);
+			ReportAnswer reportAnswer=null;//null: read from the database
+			DataTable table=new DataTable();
+			if(ReportRuns.IsByApi("UnearnedIncome")) {
+				reportAnswer=ReportRunL.Run("UnearnedIncome",new ReportRunRequest {
+					DateFrom=DateOnly.FromDateTime(dateLineItemFrom.SelectionStart),
+					DateTo=DateOnly.FromDateTime(dateLineItemTo.SelectionStart),
+					ClinicNums=!PrefC.HasClinicsEnabled || checkLineItemAllClins.Checked ? null : listClinicNums,
+					Options=ReportRunL.ToOptions(("View","LineItems"),("ShowProvider",checkLineItemShowProv.Checked))
+				});
+				if(reportAnswer==null) {
+					return;
+				}
+				report.AsOfText=reportAnswer.GetAsOfText();
+			}
+			else {
+				table = RpUnearnedIncome.GetLineItemUnearnedData(listClinicNums,dateLineItemFrom.SelectionStart,dateLineItemTo.SelectionStart,
+					checkLineItemShowProv.Checked);
+			}
 			report.ReportName="Line Item Unearned Income Report";
 			report.AddTitle("Title","Line Item Unearned Income Activity");
 			report.AddSubTitle("Practice Title",PrefC.GetString(PrefName.PracticeTitle));
@@ -363,27 +428,32 @@ namespace OpenPmsDental {
 					report.AddSubTitle("Clinics",clinNames);
 				}
 			}
-			QueryObject query;
-			if(PrefC.HasClinicsEnabled) {
-				query=report.AddQuery(table,"","",SplitByKind.None,1,true);
-				query.AddColumn("Date",100,FieldValueType.Date);
-				query.AddColumn("Patient",180,FieldValueType.String);
-				query.AddColumn("Type",120,FieldValueType.String);
-				query.AddColumn("Clinic",80,FieldValueType.String);
-				if(checkLineItemShowProv.Checked) {
-					query.AddColumn("Prov",50,FieldValueType.String);
+			try {
+				ReportAnswerTable reportAnswerTable=reportAnswer?.GetTable("LineItems");
+				QueryObject query=reportAnswer==null ? report.AddQuery(table,"","",SplitByKind.None,1,true) : report.AddQuery(reportAnswerTable,"",SplitByKind.None,1,true);
+				if(PrefC.HasClinicsEnabled) {
+					ReportAnswerL.AddColumn(query,reportAnswerTable,"Date",100,"Date",FieldValueType.Date);
+					ReportAnswerL.AddColumn(query,reportAnswerTable,"Patient",180,"Patient",FieldValueType.String);
+					ReportAnswerL.AddColumn(query,reportAnswerTable,"Type",120,x => Defs.GetName(DefCat.PaySplitUnearnedType,x.GetNum("UnearnedType")));
+					ReportAnswerL.AddColumn(query,reportAnswerTable,"Clinic",80,x => Clinics.GetAbbr(x.GetNum("ClinicNum")));
+					if(checkLineItemShowProv.Checked) {
+						ReportAnswerL.AddColumn(query,reportAnswerTable,"Prov",50,x => Providers.GetAbbr(x.GetNum("ProvNum")));
+					}
+					ReportAnswerL.AddColumn(query,reportAnswerTable,"Amount",100,"Amount",FieldValueType.Number);
 				}
-				query.AddColumn("Amount",100,FieldValueType.Number);
+				else {
+					ReportAnswerL.AddColumn(query,reportAnswerTable,"Date",100,"Date",FieldValueType.Date);
+					ReportAnswerL.AddColumn(query,reportAnswerTable,"Patient",260,"Patient",FieldValueType.String);
+					ReportAnswerL.AddColumn(query,reportAnswerTable,"Type",120,x => Defs.GetName(DefCat.PaySplitUnearnedType,x.GetNum("UnearnedType")));
+					if(checkLineItemShowProv.Checked) {
+						ReportAnswerL.AddColumn(query,reportAnswerTable,"Prov",50,x => Providers.GetAbbr(x.GetNum("ProvNum")));
+					}
+					ReportAnswerL.AddColumn(query,reportAnswerTable,"Amount",100,"Amount",FieldValueType.Number);
+				}
 			}
-			else {
-				query=report.AddQuery(table,"","",SplitByKind.None,1,true);
-				query.AddColumn("Date",100,FieldValueType.Date);
-				query.AddColumn("Patient",260,FieldValueType.String);
-				query.AddColumn("Type",120,FieldValueType.String);
-				if(checkLineItemShowProv.Checked) {
-					query.AddColumn("Prov",50,FieldValueType.String);
-				}
-				query.AddColumn("Amount",100,FieldValueType.Number);
+			catch(ApiException ex) {//an answer without a column or a sum
+				ReportRunL.Tell("UnearnedIncome",ex);
+				return;
 			}
 			report.AddPageNum();
 			report.AddGridLines();
@@ -423,7 +493,21 @@ namespace OpenPmsDental {
 				AddHiddenClinicNums(ref listClinicNums);
 			}
 			ReportComplex report = new ReportComplex(true,false);
-			DataTable table = RpUnearnedIncome.GetUnearnedAccountData(listClinicNums);
+			ReportAnswer reportAnswer=null;//null: read from the database
+			DataTable table=new DataTable();
+			if(ReportRuns.IsByApi("UnearnedIncome")) {
+				reportAnswer=ReportRunL.Run("UnearnedIncome",new ReportRunRequest {
+					ClinicNums=!PrefC.HasClinicsEnabled || checkUnearnedAcctAllClins.Checked ? null : listClinicNums,
+					Options=ReportRunL.ToOptions(("View","Accounts"))
+				});
+				if(reportAnswer==null) {
+					return;
+				}
+				report.AsOfText=reportAnswer.GetAsOfText();
+			}
+			else {
+				table = RpUnearnedIncome.GetUnearnedAccountData(listClinicNums);
+			}
 			report.ReportName="Unearned Accounts Report";
 			report.AddTitle("Title","Unearned Accounts");
 			report.AddSubTitle("Practice Title",PrefC.GetString(PrefName.PracticeTitle));
@@ -436,19 +520,24 @@ namespace OpenPmsDental {
 					report.AddSubTitle("Clinics",clinNames);
 				}
 			}
-			QueryObject query;
-			if(PrefC.HasClinicsEnabled) {
-				query=report.AddQuery(table,"","",SplitByKind.None,1,true);
-				query.AddColumn("Guarantor",280,FieldValueType.String);
-				query.AddColumn("Type",120,FieldValueType.String);
-				query.AddColumn("Clinic",80,FieldValueType.String);
-				query.AddColumn("Amount",100,FieldValueType.Number);
+			try {
+				ReportAnswerTable reportAnswerTable=reportAnswer?.GetTable("Accounts");
+				QueryObject query=reportAnswer==null ? report.AddQuery(table,"","",SplitByKind.None,1,true) : report.AddQuery(reportAnswerTable,"",SplitByKind.None,1,true);
+				if(PrefC.HasClinicsEnabled) {
+					ReportAnswerL.AddColumn(query,reportAnswerTable,"Guarantor",280,"GuarantorName",FieldValueType.String);
+					ReportAnswerL.AddColumn(query,reportAnswerTable,"Type",120,x => GetUnearnedTypeNames(x));
+					ReportAnswerL.AddColumn(query,reportAnswerTable,"Clinic",80,x => Clinics.GetAbbr(x.GetNum("ClinicNum")));
+					ReportAnswerL.AddColumn(query,reportAnswerTable,"Amount",100,"Amount",FieldValueType.Number);
+				}
+				else {
+					ReportAnswerL.AddColumn(query,reportAnswerTable,"Guarantor",360,"GuarantorName",FieldValueType.String);
+					ReportAnswerL.AddColumn(query,reportAnswerTable,"Type",120,x => GetUnearnedTypeNames(x));
+					ReportAnswerL.AddColumn(query,reportAnswerTable,"Amount",100,"Amount",FieldValueType.Number);
+				}
 			}
-			else {
-				query=report.AddQuery(table,"","",SplitByKind.None,1,true);
-				query.AddColumn("Guarantor",360,FieldValueType.String);
-				query.AddColumn("Type",120,FieldValueType.String);
-				query.AddColumn("Amount",100,FieldValueType.Number);
+			catch(ApiException ex) {//an answer without a column or a sum
+				ReportRunL.Tell("UnearnedIncome",ex);
+				return;
 			}
 			report.AddPageNum();
 			report.AddGridLines();
@@ -463,6 +552,44 @@ namespace OpenPmsDental {
 		#endregion Unearned Accounts
 
 		#region General Form Methods
+
+		///<summary>RD-8: the names of a family's types, as the query writes them: "Prepayment,Retainer".</summary>
+		private static string GetUnearnedTypeNames(ReportAnswerRow row) {
+			return string.Join(",",row.GetNums("UnearnedTypes").Select(x => Defs.GetName(DefCat.PaySplitUnearnedType,x)).Distinct().OrderBy(x => x,StringComparer.CurrentCultureIgnoreCase));
+		}
+
+		///<summary>RD-8: the table of GetUnearnedAllocationData from the answer: a family's rows (one, or one for each provider), and below them its procedures.</summary>
+		private static DataTable GetAllocationTable(ReportAnswer reportAnswer,bool hasProvider) {
+			DataTable table=new DataTable();
+			string[] arrayColumnsFamily=hasProvider ? new[] { "Guar","FamBal","FamUnearned","FamRemAmt","Prov" } : new[] { "Guar","FamBal","FamUnearned","FamRemAmt" };
+			foreach(string column in arrayColumnsFamily.Concat(new[] { "Patient","Code","Date","Fee","RemAmt" })) {
+				table.Columns.Add(column);
+			}
+			ILookup<long,ReportAnswerRow> lookupProcedures=reportAnswer.GetTable("Procedures").Rows.ToLookup(x => x.GetNum("Guarantor"));
+			foreach(IGrouping<long,ReportAnswerRow> groupFamily in reportAnswer.GetTable("Families").Rows.GroupBy(x => x.GetNum("Guarantor"))) {
+				foreach(ReportAnswerRow rowFamily in groupFamily) {
+					DataRow row=table.NewRow();
+					row["Guar"]=rowFamily.GetText("GuarantorFullName");
+					row["FamBal"]=rowFamily.GetMoney("FamBalance").ToString("f");
+					row["FamUnearned"]=rowFamily.GetMoney("Amount").ToString("f");
+					row["FamRemAmt"]=rowFamily.GetMoney("Remaining").ToString("f");
+					if(hasProvider) {
+						row["Prov"]=Providers.GetAbbr(rowFamily.GetNum("ProvNum"));
+					}
+					table.Rows.Add(row);
+				}
+				foreach(ReportAnswerRow rowProcedure in lookupProcedures[groupFamily.Key]) {
+					DataRow row=table.NewRow();
+					row["Patient"]=rowProcedure.GetText("PatientFullName");
+					row["Code"]=rowProcedure.GetText("ProcCode");
+					row["Date"]=rowProcedure.GetDate("Date").ToShortDateString();
+					row["Fee"]=rowProcedure.GetMoney("Fee").ToString("f");
+					row["RemAmt"]=rowProcedure.GetMoney("Remaining").ToString("f");
+					table.Rows.Add(row);
+				}
+			}
+			return table;
+		}
 
 		///<summary>If the "All" option is selected for a Clinics list, add hidden (but not restricted) clinics and those with unassigned clinics (0) to the report</summary>
 		private void AddHiddenClinicNums(ref List<long> listClinicNums) {

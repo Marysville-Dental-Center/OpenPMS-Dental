@@ -5,9 +5,14 @@ using System.Collections;
 using System.ComponentModel;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using System.Linq;
+using System.Collections.Generic;
+using OpenPmsDentalBusiness.Api.ReportsArea;
 using OpenPmsDental.ReportingComplex;
 using CodeBase;
 using OpenPmsDental.UI;
+using ApiException=OpenPmsDentalBusiness.Api.ApiException;
+using ReportRunRequest=OpenPmsDentalBusiness.Api.ReportRunRequest;
 
 namespace OpenPmsDental{
 ///<summary></summary>
@@ -62,15 +67,13 @@ namespace OpenPmsDental{
 			return _runningSum;
 		}
 
-		///<summary></summary>
-		private void butOK_Click(object sender, System.EventArgs e) {
+		///<summary>The entries from the database with each account's balance.</summary>
+		private DataTable GetData() {
 			//calculate RE historical bal
 			decimal balanceRE=Accounts.GetRE_PreviousYears(monthCalendarEnd.GetDateSelected());
 			Account accountRE=Accounts.GetFirstOrDefault(x=>x.IsRetainedEarnings);
 			//guaranteed to always be exactly 1, so we don't check for null
 			long accountNumRE=accountRE.AccountNum;
-			//create the report
-			ReportComplex report=new ReportComplex(true,false);
 			DataTable data=Accounts.GetGeneralLedger(monthCalendarStart.GetDateSelected(),monthCalendarEnd.GetDateSelected());
 			for(int i=0;i<data.Rows.Count;i++) {
 				long accountNum=PIn.Long(data.Rows[i]["AccountNum"].ToString());
@@ -84,6 +87,46 @@ namespace OpenPmsDental{
 				}
 				data.Rows[i]["Balance"]=balance.ToString("N");
 			}
+			return data;
+		}
+
+		///<summary>RD-8: the title of each account's group. Accounts of the same name get a number, as in Accounts.GetGeneralLedger: "Checking", "Checking (2)".</summary>
+		private static Dictionary<long,string> GetAccountNames(ReportAnswerTable reportAnswerTable) {
+			Dictionary<long,string> dictNames=new Dictionary<long,string>();
+			Dictionary<string,int> dictCounts=new Dictionary<string,int>();
+			foreach(ReportAnswerRow row in reportAnswerTable.Rows.Where(x => !dictNames.ContainsKey(x.GetNum("AccountNum")))) {
+				string description=row.GetText("Description");
+				int count=dictCounts.GetValueOrDefault(description)+1;
+				dictCounts[description]=count;
+				dictNames[row.GetNum("AccountNum")]=count==1 ? description : description+" ("+count+")";
+			}
+			return dictNames;
+		}
+
+		///<summary>RD-8: an amount as the query's table has it: 1234.5, and nothing for an account without an entry.</summary>
+		private static string GetAmountText(ReportAnswerRow row,string keyColumn) {
+			return row.IsNull(keyColumn) ? "" : ((double)row.GetMoney(keyColumn)).ToString();
+		}
+
+		///<summary></summary>
+		private void butOK_Click(object sender, System.EventArgs e) {
+			//create the report
+			ReportComplex report=new ReportComplex(true,false);
+			ReportAnswer reportAnswer=null;//null: read from the database
+			DataTable data=new DataTable();
+			if(ReportRuns.IsByApi("GeneralLedger")) {
+				reportAnswer=ReportRunL.Run("GeneralLedger",new ReportRunRequest {
+					DateFrom=DateOnly.FromDateTime(monthCalendarStart.GetDateSelected()),
+					DateTo=DateOnly.FromDateTime(monthCalendarEnd.GetDateSelected())
+				});
+				if(reportAnswer==null) {
+					return;
+				}
+				report.AsOfText=reportAnswer.GetAsOfText();
+			}
+			else {
+				data=GetData();
+			}
 			Font font=new Font("Tahoma",7);
 			Font fontTitle=new Font("Tahoma",9);
 			Font fontSubTitle=new Font("Tahoma",8);
@@ -93,20 +136,28 @@ namespace OpenPmsDental{
 			report.AddSubTitle("Date",monthCalendarStart.GetDateSelected().ToShortDateString()+" - "
 				+monthCalendarEnd.GetDateSelected().ToShortDateString(),fontSubTitle);
 			report.Sections[AreaSectionType.ReportHeader].Height-=20;
-			//setup query
-			QueryObject query;
-			query=report.AddQuery(data,"Accounts","Description",SplitByKind.Value,1,true);
-			query.GetGroupTitle().Font=new Font("Tahoma",8);
-			// add columns to report
-			query.AddColumn("Date",75,FieldValueType.Date,font);
-			//query.GetColumnDetail("Date").SuppressIfDuplicate = true;
-			query.GetColumnDetail("Date").StringFormat="d";
-			query.AddColumn("Memo",175,FieldValueType.String,font);
-			query.AddColumn("Splits",175,FieldValueType.String,font);
-			query.AddColumn("Check",45,FieldValueType.String,font);
-			query.AddColumn("Debit",70,FieldValueType.String,font);
-			query.AddColumn("Credit",70,FieldValueType.String,font);
-			query.AddColumn("Balance",70,FieldValueType.String,font);
+			try {
+				//setup query
+				QueryObject query;
+				ReportAnswerTable reportAnswerTable=reportAnswer?.GetTable("Entries");
+				query=reportAnswer==null ? report.AddQuery(data,"Accounts","Description",SplitByKind.Value,1,true)
+					: report.AddQuery(reportAnswerTable,"Accounts",SplitByKind.Definition,1,true,GetAccountNames(reportAnswerTable));
+				query.GetGroupTitle().Font=new Font("Tahoma",8);
+				// add columns to report
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"Date",75,"Date",FieldValueType.Date,font);
+				//query.GetColumnDetail("Date").SuppressIfDuplicate = true;
+				query.GetColumnDetail("Date").StringFormat="d";
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"Memo",175,"Memo",FieldValueType.String,font);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"Splits",175,"Splits",FieldValueType.String,font);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"Check",45,"CheckNumber",FieldValueType.String,font);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"Debit",70,x => GetAmountText(x,"Debit"),font);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"Credit",70,x => GetAmountText(x,"Credit"),font);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"Balance",70,x => x.GetMoney("Balance").ToString("N"),font);
+			}
+			catch(ApiException ex) {//an answer without a column or a sum
+				ReportRunL.Tell("GeneralLedger",ex);
+				return;
+			}
 			report.AddPageNum(font);
 			report.AddGridLines();
 			// execute query

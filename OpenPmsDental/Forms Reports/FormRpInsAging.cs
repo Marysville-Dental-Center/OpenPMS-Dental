@@ -6,7 +6,10 @@ using System.Linq;
 using System.Windows.Forms;
 using OpenPmsDental.ReportingComplex;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ReportsArea;
 using CodeBase;
+using ApiException=OpenPmsDentalBusiness.Api.ApiException;
+using ReportRunRequest=OpenPmsDentalBusiness.Api.ReportRunRequest;
 
 namespace OpenPmsDental{
 	///<summary></summary>
@@ -125,6 +128,11 @@ namespace OpenPmsDental{
 			return rpo;
 		}
 
+		///<summary>RD-8: null for none: the service takes these two only for the outstanding claims.</summary>
+		private static string GetFilter(bool isDetailedBreakdown,string text) {
+			return !isDetailedBreakdown || string.IsNullOrWhiteSpace(text) ? null : text;
+		}
+
 		private void butOK_Click(object sender, System.EventArgs e) {
 			if(!checkBillTypesAll.Checked && listBillType.SelectedIndices.Count==0){
 				MsgBox.Show(this,"At least one billing type must be selected.");
@@ -144,8 +152,24 @@ namespace OpenPmsDental{
 			}
 			RpAgingParamObject rpo=GetParamsFromForm();
 			ReportComplex report=new ReportComplex(true,true); 
+			ReportAnswer reportAnswer=null;//null: read from the database
 			DataTable tableAging=new DataTable();
-			tableAging=RpInsAging.GetInsAgingTable(rpo);
+			if(ReportRuns.IsByApi("InsuranceAging")) {
+				reportAnswer=ReportRunL.Run("InsuranceAging",new ReportRunRequest {
+					AsOf=DateOnly.FromDateTime(rpo.AsOfDate),
+					ProvNums=checkProvAll.Checked ? null : rpo.ListProvNums,
+					ClinicNums=!PrefC.HasClinicsEnabled || checkAllClin.Checked ? null : rpo.ListClinicNums,
+					Options=ReportRunL.ToOptions(("ByFamily",rpo.IsGroupByFam),("Age",rpo.AccountAge.ToString()),("BillingTypes",checkBillTypesAll.Checked ? null : rpo.ListBillTypes),
+						("OutstandingClaims",rpo.IsDetailedBreakdown),("Carrier",GetFilter(rpo.IsDetailedBreakdown,rpo.CarrierNameFilter)),("GroupName",GetFilter(rpo.IsDetailedBreakdown,rpo.GroupNameFilter)))
+				});
+				if(reportAnswer==null) {
+					return;
+				}
+				report.AsOfText=reportAnswer.GetAsOfText();
+			}
+			else {
+				tableAging=RpInsAging.GetInsAgingTable(rpo);
+			}
 			report.ReportName=Lan.g(this,"Insurance Aging Report");
 			report.AddTitle("InsAging",Lan.g(this, "Insurance Aging Report"));
 			report.AddSubTitle("PracTitle",PrefC.GetString(PrefName.PracticeTitle));
@@ -181,25 +205,33 @@ namespace OpenPmsDental{
 				report.AddSubTitle("Clinics",string.Join(", ",listClin.GetListSelected<Clinic>().Select(x => x.Abbr)));
 			}
 			//Patient Account Aging Query-----------------------------------------------
-			QueryObject query=report.AddQuery(tableAging,"Date "+DateTime.Today.ToShortDateString());
-			query.AddColumn((radioGroupByFam.Checked ? "Guarantor" : "Patient"),150,FieldValueType.String);
-			if(rpo.IsDetailedBreakdown) {
-				query.AddColumn("Carrier",220,FieldValueType.String);
-				query.AddColumn("Group Name",160,FieldValueType.String);
+			try {
+				string title="Date "+DateTime.Today.ToShortDateString();
+				ReportAnswerTable reportAnswerTable=reportAnswer?.GetTable(rpo.IsDetailedBreakdown ? "Claims" : "Balances");
+				QueryObject query=reportAnswer==null ? report.AddQuery(tableAging,title) : report.AddQuery(reportAnswerTable,title);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,radioGroupByFam.Checked ? "Guarantor" : "Patient",150,x => ReportAnswerL.GetPatNumText(x," - ")+x.GetText("Patient"));
+				if(rpo.IsDetailedBreakdown) {
+					ReportAnswerL.AddColumn(query,reportAnswerTable,"Carrier",220,"Carrier",FieldValueType.String);
+					ReportAnswerL.AddColumn(query,reportAnswerTable,"Group Name",160,"GroupName",FieldValueType.String);
+				}
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"Ins Pay\r\nEst 0-30",75,"InsPayEst0To30",FieldValueType.Number);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"Ins Pay\r\nEst 31-60",75,"InsPayEst31To60",FieldValueType.Number);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"Ins Pay\r\nEst 61-90",70,"InsPayEst61To90",FieldValueType.Number);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"Ins Pay\r\nEst >90",75,"InsPayEstOver90",FieldValueType.Number);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"Ins Pay\r\nEst Total",80,"InsPayEstTotal",FieldValueType.Number);
+				if(!rpo.IsDetailedBreakdown) {
+					ReportAnswerL.AddColumn(query,reportAnswerTable,"Pat Est\r\nBal 0-30",75,"PatBal0To30",FieldValueType.Number);
+					ReportAnswerL.AddColumn(query,reportAnswerTable,"Pat Est\r\nBal 31-60",75,"PatBal31To60",FieldValueType.Number);
+					ReportAnswerL.AddColumn(query,reportAnswerTable,"Pat Est\r\nBal 61-90",70,"PatBal61To90",FieldValueType.Number);
+					ReportAnswerL.AddColumn(query,reportAnswerTable,"Pat Est\r\nBal >90",75,"PatBalOver90",FieldValueType.Number);
+					ReportAnswerL.AddColumn(query,reportAnswerTable,"Pat Est\r\nBal Total",80,"PatBalTotal",FieldValueType.Number);
+					ReportAnswerL.AddColumn(query,reportAnswerTable,"-W/O\r\nChange",70,"InsWriteOffEst",FieldValueType.Number);
+					ReportAnswerL.AddColumn(query,reportAnswerTable,"=Pat Est\r\nAmt Due",80,"PatientPortion",FieldValueType.Number);
+				}
 			}
-			query.AddColumn("Ins Pay\r\nEst 0-30",75,FieldValueType.Number);
-			query.AddColumn("Ins Pay\r\nEst 31-60",75,FieldValueType.Number);
-			query.AddColumn("Ins Pay\r\nEst 61-90",70,FieldValueType.Number);
-			query.AddColumn("Ins Pay\r\nEst >90",75,FieldValueType.Number);
-			query.AddColumn("Ins Pay\r\nEst Total", 80,FieldValueType.Number);
-			if(!rpo.IsDetailedBreakdown) {
-				query.AddColumn("Pat Est\r\nBal 0-30",75,FieldValueType.Number);
-				query.AddColumn("Pat Est\r\nBal 31-60",75,FieldValueType.Number);
-				query.AddColumn("Pat Est\r\nBal 61-90",70,FieldValueType.Number);
-				query.AddColumn("Pat Est\r\nBal >90",75,FieldValueType.Number);
-				query.AddColumn("Pat Est\r\nBal Total",80,FieldValueType.Number);
-				query.AddColumn("-W/O\r\nChange",70,FieldValueType.Number);
-				query.AddColumn("=Pat Est\r\nAmt Due",80,FieldValueType.Number);
+			catch(ApiException ex) {//an answer without a column or a sum
+				ReportRunL.Tell("InsuranceAging",ex);
+				return;
 			}
 			report.AddPageNum();
 			if(!report.SubmitQueries()) {

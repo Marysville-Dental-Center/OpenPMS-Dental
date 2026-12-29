@@ -6,6 +6,7 @@ using System.ComponentModel;
 using System.Windows.Forms;
 using OpenPmsDental.ReportingComplex;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ReportsArea;
 using System.Data;
 using CodeBase;
 using System.Collections.Generic;
@@ -14,6 +15,8 @@ using OpenPmsDental.UI;
 //using System.IO;
 //using System.Text;
 //using System.Xml.Serialization;
+using ApiException=OpenPmsDentalBusiness.Api.ApiException;
+using ReportRunRequest=OpenPmsDentalBusiness.Api.ReportRunRequest;
 
 namespace OpenPmsDental{
 	/// <summary>
@@ -72,30 +75,52 @@ namespace OpenPmsDental{
 			if(textCarrier.Text!="") {
 				report.AddSubTitle("Carrier",Lan.g(this,"Carrier like: ")+textCarrier.Text,fontSubTitle);
 			}
-			DataTable table=new DataTable();
 			PPOWriteoffDateCalc writeoffType=GetWriteoffType();
-			table=RpPPOwriteoff.GetWriteoffTable(date1.SelectionStart,date2.SelectionStart,radioIndividual.Checked,textCarrier.Text,writeoffType
-				,Clinics.GetClinicNumsOfAll(Security.CurUser));
-			QueryObject query=report.AddQuery(table,"","",SplitByKind.None,1,true);
-			query.AddColumn("Date",80,FieldValueType.Date,font);
-			query.AddColumn("Patient",120,FieldValueType.String,font);
-			query.AddColumn("Carrier",150,FieldValueType.String,font);
-			query.AddColumn("Provider",60,FieldValueType.String,font);
-			query.AddColumn("Stand Fee",80,FieldValueType.Number,font);
-			if(writeoffType==PPOWriteoffDateCalc.ClaimPayDate) {
-				query.AddColumn("Write-off Estimate",80,FieldValueType.Number,font);
-				query.AddColumn("Write-off Adjustment",80,FieldValueType.Number,font);
+			ReportAnswer reportAnswer=null;//null: read from the database
+			DataTable table=new DataTable();
+			if(ReportRuns.IsByApi("PPOWriteoffs")) {
+				reportAnswer=ReportRunL.Run("PPOWriteoffs",new ReportRunRequest {
+					DateFrom=DateOnly.FromDateTime(date1.SelectionStart),
+					DateTo=DateOnly.FromDateTime(date2.SelectionStart),
+					Text=textCarrier.Text=="" ? null : textCarrier.Text,
+					Options=ReportRunL.ToOptions(("ByCarrier",!radioIndividual.Checked),("WriteOffsBy",writeoffType.ToString()))
+				});
+				if(reportAnswer==null) {
+					return;
+				}
+				report.AsOfText=reportAnswer.GetAsOfText();
 			}
 			else {
-				query.AddColumn("Write-off",80,FieldValueType.Number,font);
+				table=RpPPOwriteoff.GetWriteoffTable(date1.SelectionStart,date2.SelectionStart,radioIndividual.Checked,textCarrier.Text,writeoffType
+					,Clinics.GetClinicNumsOfAll(Security.CurUser));
 			}
-			query.AddColumn("PPO Fee",80,FieldValueType.Number,font);
-			query.AddSummaryLabel("Stand Fee","Totals:",SummaryOrientation.West,false,fontBold);
-			if(writeoffType==PPOWriteoffDateCalc.ClaimPayDate) {
-				query.AddGroupSummaryField("PPO Fee (Stand Fee + Write-off Estimate + Write-off Adjustment)","Stand Fee","PPO Fee",SummaryOperation.Sum,new List<int>(){1},Color.Black,new Font("Tahoma",9,FontStyle.Bold),0,50);
+			try {
+				ReportAnswerTable reportAnswerTable=reportAnswer?.GetTable("Claims");
+				QueryObject query=reportAnswer==null ? report.AddQuery(table,"","",SplitByKind.None,1,true) : report.AddQuery(reportAnswerTable,"",SplitByKind.None,1,true);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"Date",80,"Date",FieldValueType.Date,font);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"Patient",120,"Patient",FieldValueType.String,font);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"Carrier",150,"Carrier",FieldValueType.String,font);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"Provider",60,x => ReportAnswerL.JoinProviderAbbrs(x,"ProvNums"),font);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"Stand Fee",80,"Fee",FieldValueType.Number,font);
+				if(writeoffType==PPOWriteoffDateCalc.ClaimPayDate) {
+					ReportAnswerL.AddColumn(query,reportAnswerTable,"Write-off Estimate",80,"WriteOffEstimate",FieldValueType.Number,font);
+					ReportAnswerL.AddColumn(query,reportAnswerTable,"Write-off Adjustment",80,"WriteOffAdjustment",FieldValueType.Number,font);
+				}
+				else {
+					ReportAnswerL.AddColumn(query,reportAnswerTable,"Write-off",80,"WriteOff",FieldValueType.Number,font);
+				}
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"PPO Fee",80,"PPOFee",FieldValueType.Number,font);
+				query.AddSummaryLabel("Stand Fee","Totals:",SummaryOrientation.West,false,fontBold);
+				if(writeoffType==PPOWriteoffDateCalc.ClaimPayDate) {
+					ReportAnswerL.AddSum(query,reportAnswerTable,"PPO Fee (Stand Fee + Write-off Estimate + Write-off Adjustment)","Stand Fee","PPO Fee","PPOFee",1,new Font("Tahoma",9,FontStyle.Bold),0,50);
+				}
+				else {
+					ReportAnswerL.AddSum(query,reportAnswerTable,"PPO Fee (Stand Fee + Write-off)","Stand Fee","PPO Fee","PPOFee",1,new Font("Tahoma",9,FontStyle.Bold),0,50);
+				}
 			}
-			else {
-				query.AddGroupSummaryField("PPO Fee (Stand Fee + Write-off)","Stand Fee","PPO Fee",SummaryOperation.Sum,new List<int>(){1},Color.Black,new Font("Tahoma",9,FontStyle.Bold),0,50);
+			catch(ApiException ex) {//an answer without a column or a sum
+				ReportRunL.Tell("PPOWriteoffs",ex);
+				return;
 			}
 			if(!report.SubmitQueries()) {
 				DialogResult=DialogResult.Cancel;
@@ -119,25 +144,49 @@ namespace OpenPmsDental{
 				report.AddSubTitle("Carrier",Lan.g(this,"Carrier like: ")+textCarrier.Text,fontSubTitle);
 			}
 			PPOWriteoffDateCalc writeoffType=GetWriteoffType();
-			DataTable table=RpPPOwriteoff.GetWriteoffTable(date1.SelectionStart,date2.SelectionStart,radioIndividual.Checked,textCarrier.Text,writeoffType
-				,Clinics.GetClinicNumsOfAll(Security.CurUser));
-			QueryObject query=report.AddQuery(table,Lan.g(this,"Date")+": "+DateTime.Today.ToString("d"),"",SplitByKind.None,1,true);
-			query.AddColumn("Carrier",180,FieldValueType.String,font);
-			query.AddColumn("Stand Fee",80,FieldValueType.Number,font);
-			if(writeoffType==PPOWriteoffDateCalc.ClaimPayDate) {
-				query.AddColumn("Write-off Estimate",80,FieldValueType.Number,font);
-				query.AddColumn("Write-off Adjustment",80,FieldValueType.Number,font);
+			ReportAnswer reportAnswer=null;//null: read from the database
+			DataTable table=new DataTable();
+			if(ReportRuns.IsByApi("PPOWriteoffs")) {
+				reportAnswer=ReportRunL.Run("PPOWriteoffs",new ReportRunRequest {
+					DateFrom=DateOnly.FromDateTime(date1.SelectionStart),
+					DateTo=DateOnly.FromDateTime(date2.SelectionStart),
+					Text=textCarrier.Text=="" ? null : textCarrier.Text,
+					Options=ReportRunL.ToOptions(("ByCarrier",!radioIndividual.Checked),("WriteOffsBy",writeoffType.ToString()))
+				});
+				if(reportAnswer==null) {
+					return;
+				}
+				report.AsOfText=reportAnswer.GetAsOfText();
 			}
 			else {
-				query.AddColumn("Write-off",80,FieldValueType.Number,font);
+				table=RpPPOwriteoff.GetWriteoffTable(date1.SelectionStart,date2.SelectionStart,radioIndividual.Checked,textCarrier.Text,writeoffType
+					,Clinics.GetClinicNumsOfAll(Security.CurUser));
 			}
-			query.AddColumn("PPO Fee",80,FieldValueType.Number,font);
+			try {
+				string title=Lan.g(this,"Date")+": "+DateTime.Today.ToString("d");
+				ReportAnswerTable reportAnswerTable=reportAnswer?.GetTable("Carriers");
+				QueryObject query=reportAnswer==null ? report.AddQuery(table,title,"",SplitByKind.None,1,true) : report.AddQuery(reportAnswerTable,title,SplitByKind.None,1,true);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"Carrier",180,"Carrier",FieldValueType.String,font);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"Stand Fee",80,"Fee",FieldValueType.Number,font);
+				if(writeoffType==PPOWriteoffDateCalc.ClaimPayDate) {
+					ReportAnswerL.AddColumn(query,reportAnswerTable,"Write-off Estimate",80,"WriteOffEstimate",FieldValueType.Number,font);
+					ReportAnswerL.AddColumn(query,reportAnswerTable,"Write-off Adjustment",80,"WriteOffAdjustment",FieldValueType.Number,font);
+				}
+				else {
+					ReportAnswerL.AddColumn(query,reportAnswerTable,"Write-off",80,"WriteOff",FieldValueType.Number,font);
+				}
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"PPO Fee",80,"PPOFee",FieldValueType.Number,font);
 
-			if(writeoffType==PPOWriteoffDateCalc.ClaimPayDate) {
-				query.AddGroupSummaryField("PPO Fee (Stand Fee + Write-off Estimate + Write-off Adjustment)","PPO Fee","PPO Fee",SummaryOperation.Sum,new List<int>(){1},Color.Black,new Font("Tahoma",9,FontStyle.Bold),0,50);
+				if(writeoffType==PPOWriteoffDateCalc.ClaimPayDate) {
+					ReportAnswerL.AddSum(query,reportAnswerTable,"PPO Fee (Stand Fee + Write-off Estimate + Write-off Adjustment)","PPO Fee","PPO Fee","PPOFee",1,new Font("Tahoma",9,FontStyle.Bold),0,50);
+				}
+				else {
+					ReportAnswerL.AddSum(query,reportAnswerTable,"PPO Fee (Stand Fee + Write-off)","PPO Fee","PPO Fee","PPOFee",1,new Font("Tahoma",9,FontStyle.Bold),0,50);
+				}
 			}
-			else {
-				query.AddGroupSummaryField("PPO Fee (Stand Fee + Write-off)","PPO Fee","PPO Fee",SummaryOperation.Sum,new List<int>(){1},Color.Black,new Font("Tahoma",9,FontStyle.Bold),0,50);
+			catch(ApiException ex) {//an answer without a column or a sum
+				ReportRunL.Tell("PPOWriteoffs",ex);
+				return;
 			}
 			report.AddPageNum(font);
 			if(!report.SubmitQueries()) {

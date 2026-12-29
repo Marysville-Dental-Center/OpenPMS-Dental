@@ -1,13 +1,16 @@
 // Inventory tracking (docs/specs/inventory-tracking.md): usage and cost by item and by procedure code for a period.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
+using System.Collections.Generic;
 using System.Data;
 using System.Drawing;
 using System.Drawing.Printing;
 using System.Windows.Forms;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ReportsArea;
 using CodeBase;
+using SupplyUsageReportRow=OpenPmsDentalBusiness.Api.SupplyUsageReportRow;
 
 namespace OpenPmsDental {
 	///<summary>Supply Inventory, Inventory, Usage Report. Uses minus restores (and dispensing, by item) in the date range, by ledger date, with the
@@ -39,12 +42,15 @@ namespace OpenPmsDental {
 			}
 			DateTime dateFrom=PIn.Date(textDateFrom.Text);
 			DateTime dateTo=PIn.Date(textDateTo.Text);
+			DataTable table=GetUsage(dateFrom,dateTo);
+			if(table==null) {
+				return;//cancelled, or the user was told; the list stays
+			}
 			double costTotal=0;
 			gridMain.BeginUpdate();
 			gridMain.Columns.Clear();
 			gridMain.ListGridRows.Clear();
 			if(radioByItem.Checked) {
-				DataTable table=SupplyLedgers.GetUsageByItem(dateFrom,dateTo);
 				gridMain.Columns.Add(new GridColumn(Lan.g(this,"Catalog #"),90));
 				gridMain.Columns.Add(new GridColumn(Lan.g(this,"Supply"),330));
 				gridMain.Columns.Add(new GridColumn(Lan.g(this,"Qty Used"),80,HorizontalAlignment.Right));
@@ -57,7 +63,6 @@ namespace OpenPmsDental {
 				}
 			}
 			else {
-				DataTable table=SupplyLedgers.GetUsageByProcCode(dateFrom,dateTo);
 				gridMain.Columns.Add(new GridColumn(Lan.g(this,"Code"),70));
 				gridMain.Columns.Add(new GridColumn(Lan.g(this,"Procedure"),170));
 				gridMain.Columns.Add(new GridColumn(Lan.g(this,"Supply"),220));
@@ -77,6 +82,24 @@ namespace OpenPmsDental {
 			}
 			gridMain.EndUpdate();
 			labelTotal.Text=Lan.g(this,"Total cost")+": "+costTotal.ToStringNetFx("c");
+		}
+
+		///<summary>By item or by procedure code. Null when it is read through the OpenPMS API (RD-8) and the user cancelled or was told why not.</summary>
+		private DataTable GetUsage(DateTime dateFrom,DateTime dateTo) {
+			if(!ReportLists.IsByApi("SupplyUsage")) {
+				return radioByItem.Checked ? SupplyLedgers.GetUsageByItem(dateFrom,dateTo) : SupplyLedgers.GetUsageByProcCode(dateFrom,dateTo);
+			}
+			List<SupplyUsageReportRow> listRows=dateTo<dateFrom ? new List<SupplyUsageReportRow>()//no days
+				: ReportRunL.Read("SupplyUsage",x => ReportLists.GetSupplyUsage(dateFrom,dateTo,!radioByItem.Checked,x));
+			return listRows==null ? null : ReportAnswerL.ToTable(listRows,typeof(object),new (string,Func<SupplyUsageReportRow,object>)[] {
+				("CatalogNumber",x => x.CatalogNumber),
+				("Descript",x => x.Descript),
+				("ProcCode",x => x.ProcCode??""),
+				("CodeDescript",x => x.CodeDescript??""),
+				("CountProcs",x => x.CountProcs??0),
+				("QtyUsed",x => x.QtyUsed),
+				("Cost",x => x.Cost)
+			});
 		}
 
 		private void butRefresh_Click(object sender,EventArgs e) {

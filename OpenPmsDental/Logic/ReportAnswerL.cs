@@ -37,13 +37,33 @@ namespace OpenPmsDental {
 			return row.GetValue(keyColumn) is IEnumerable<object> texts ? string.Join(", ",texts.Select(x => x.ToString()).OrderBy(x => x,StringComparer.CurrentCultureIgnoreCase)) : "";
 		}
 
+		///<summary>The same in the order in which the answer has them.</summary>
+		public static string JoinTextsAsAnswered(ReportAnswerRow row,string keyColumn) {
+			return row.GetValue(keyColumn) is IEnumerable<object> texts ? string.Join(", ",texts) : "";
+		}
+
+		///<summary>A column with a list of providers in each row: their abbreviations, each once, in the order of the alphabet.</summary>
+		public static string JoinProviderAbbrs(ReportAnswerRow row,string keyColumn) {
+			return string.Join(", ",row.GetNums(keyColumn).Select(x => Providers.GetAbbr(x)).Where(x => x!="").Distinct().OrderBy(x => x,StringComparer.CurrentCultureIgnoreCase));
+		}
+
+		///<summary>"5-" before a patient's name when the setting Show PatNum in reports is on. separator: as the report has it.</summary>
+		public static string GetPatNumText(ReportAnswerRow row,string separator) {
+			return PrefC.GetBool(PrefName.ReportsShowPatNum) ? row.GetNum("PatNum")+separator : "";
+		}
+
 		///<summary>For a window that shows the rows in a grid and prints them later: the same table that its query gives, each column written from a row of the answer.</summary>
 		public static DataTable ToDataTable(IEnumerable<ReportAnswerRow> rows,params (string name,Func<ReportAnswerRow,object> funcGet)[] arrayColumns) {
+			return ToTable(rows,typeof(object),arrayColumns);
+		}
+
+		///<summary>The same from the rows of a list. typeColumn: the type of every column.</summary>
+		public static DataTable ToTable<T>(IEnumerable<T> rows,Type typeColumn,(string name,Func<T,object> funcGet)[] arrayColumns) {
 			DataTable table=new DataTable();
-			foreach((string name,Func<ReportAnswerRow,object> funcGet) in arrayColumns) {
-				table.Columns.Add(name,typeof(object));
+			foreach((string name,Func<T,object> funcGet) in arrayColumns) {
+				table.Columns.Add(name,typeColumn);
 			}
-			foreach(ReportAnswerRow row in rows) {
+			foreach(T row in rows) {
 				table.Rows.Add(arrayColumns.Select(x => x.funcGet(row)).ToArray());
 			}
 			return table;

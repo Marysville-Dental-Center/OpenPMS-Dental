@@ -8,8 +8,10 @@ using CodeBase;
 using OpenPmsDental.ReportingComplex;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ReportsArea;
 using OpenPmsDentalBusiness.Api.Ledger;
-
+using ApiException=OpenPmsDentalBusiness.Api.ApiException;
+using ReportRunRequest=OpenPmsDentalBusiness.Api.ReportRunRequest;
 
 namespace OpenPmsDental {
 	///<summary></summary>
@@ -144,11 +146,77 @@ namespace OpenPmsDental {
 			comboBoxMultiProv.IsAllSelected=true;
 		}
 
+		///<summary>RD-8: reads the overcharged items through the OpenPMS API, into a table with the columns of the query. Null when the user cancelled or was told why not.</summary>
+		private DataTable ReadItems(out string asOfText) {
+			asOfText="";
+			ReportAnswer reportAnswer=ReportRunL.Run("DynamicPayPlanOvercharged",new ReportRunRequest {
+				DateFrom=DateOnly.FromDateTime(_dateFrom),
+				DateTo=DateOnly.FromDateTime(_dateTo),
+				PatNums=_patNum>0 ? new List<long> { _patNum } : null,
+				ProvNums=comboBoxMultiProv.IsAllSelected ? null : comboBoxMultiProv.GetSelectedProvNums(),
+				ClinicNums=ReportAnswerL.GetClinicNums(comboBoxMultiClinics)
+			});
+			if(reportAnswer==null) {
+				return null;
+			}
+			try {
+				List<(string name,Func<ReportAnswerRow,object> funcGet)> listColumns=new List<(string name,Func<ReportAnswerRow,object> funcGet)>();
+				listColumns.Add(("DatePayPlanStart",x => x.GetDate("Date")));
+				listColumns.Add(("patientName",x => x.GetText("Patient")));
+				listColumns.Add(("guarName",x => x.GetText("GuarantorName")));
+				listColumns.Add(("provAbbr",x => ReportAnswerL.GetProviderAbbrOrUnassigned(x.GetNum("ProvNum"))));
+				if(PrefC.HasClinicsEnabled) {
+					listColumns.Add(("clinicAbbr",x => ReportAnswerL.GetClinicAbbr(x.GetNum("ClinicNum"),"(hidden)")));
+				}
+				listColumns.Add(("description",x => GetLinkType(x)==PayPlanLinkType.Adjustment ? "adjustment" : x.GetText("ProcCode")));
+				listColumns.Add(("overridden",x => x.GetYesNo("IsOverridden") ? "X" : ""));
+				listColumns.Add(("patPortion",x => x.GetValue("PatPortion")??DBNull.Value));
+				listColumns.Add(("patPaidOutsidePlan",x => x.GetMoney("PatPaidOutsidePlan")));
+				listColumns.Add(("patPortionOnPlan",x => x.GetValue("PatPortionOnPlan")??DBNull.Value));
+				listColumns.Add(("planDebits",x => x.GetMoney("PlanDebits")));
+				listColumns.Add(("amtOvercharged",x => x.GetValue("Overcharged")??DBNull.Value));
+				listColumns.Add(("patPaidOnPlan",x => x.GetMoney("PatPaidOnPlan")));
+				listColumns.Add(("amtOverpaid",x => x.GetValue("Overpaid")??DBNull.Value));
+				listColumns.Add(("PatNum",x => x.GetNum("PatNum")));
+				listColumns.Add(("PayPlanNum",x => x.GetNum("PayPlanNum")));
+				listColumns.Add(("ProvNum",x => x.GetNum("ProvNum")));
+				listColumns.Add(("ClinicNum",x => PrefC.HasClinicsEnabled ? x.GetNum("ClinicNum") : 0));
+				listColumns.Add(("LinkType",x => (int)GetLinkType(x)));
+				listColumns.Add(("FKey",x => x.GetMoney("FKey")));
+				DataTable table=ReportAnswerL.ToDataTable(reportAnswer.GetTable("Items").Rows,listColumns.ToArray());
+				asOfText=reportAnswer.GetAsOfText();
+				return table;
+			}
+			catch(ApiException ex) {//an answer without a column
+				ReportRunL.Tell("DynamicPayPlanOvercharged",ex);
+				return null;
+			}
+		}
+
+		///<summary>Throws ApiException for another kind: Fix writes charges by it.</summary>
+		private static PayPlanLinkType GetLinkType(ReportAnswerRow row) {
+			switch(row.GetText("LinkType")) {
+				case "Procedure":
+					return PayPlanLinkType.Procedure;
+				case "Adjustment":
+					return PayPlanLinkType.Adjustment;
+				default:
+					throw ReportAnswer.MakeInvalid("Items.LinkType");
+			}
+		}
+
 		///<summary>Used to fill the grid and populate the printed report.</summary>
 		private void RefreshReport() {
 			bool hasValidationPassed=ValidateDateFields();
 			DataTable tableOverchargedDPP=new DataTable();
-			if(hasValidationPassed) {
+			string asOfText="";
+			if(hasValidationPassed && ReportRuns.IsByApi("DynamicPayPlanOvercharged")) {
+				tableOverchargedDPP=ReadItems(out asOfText);
+				if(tableOverchargedDPP==null) {
+					return;//cancelled, or the user was told; the list stays
+				}
+			}
+			else if(hasValidationPassed) {
 				ProgressWin progressOD=new ProgressWin();
 				progressOD.ActionMain=() => { 
 					tableOverchargedDPP=RpDPPOvercharged.GetDPPOvercharged(_dateFrom,_dateTo,comboBoxMultiClinics.ListClinicNumsToShow,
@@ -170,6 +238,7 @@ namespace OpenPmsDental {
 			#region Report Logic
 			//This report will never show progress for printing.  This is because the report is being rebuilt whenever the grid is refreshed.
 			_reportCur=new ReportComplex(true,true,false);
+			_reportCur.AsOfText=asOfText;
 			_reportCur.ReportName=Lan.g(this,"Overcharged Payment Plans");
 			_reportCur.AddTitle("Title",Lan.g(this,"Overcharged Payment Plans"));
 			_reportCur.AddSubTitle("Practice Name",PrefC.GetString(PrefName.PracticeTitle));

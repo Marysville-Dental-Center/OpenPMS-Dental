@@ -18,9 +18,12 @@ using System.Globalization;
 using System.Linq;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ReportsArea;
 using System.Collections.Generic;
 using OpenPmsDental.ReportingComplex;
 using CodeBase;
+using ApiException=OpenPmsDentalBusiness.Api.ApiException;
+using ReportRunRequest=OpenPmsDentalBusiness.Api.ReportRunRequest;
 
 namespace OpenPmsDental {
 
@@ -104,6 +107,18 @@ namespace OpenPmsDental {
 				isPayPlan2=false;
 			}
 			ReportComplex report=new ReportComplex(true,isPayPlan2);//Landscape if using PayPlan Version 2
+			if(ReportRuns.IsByApi("ReceivablesBreakdown")) {
+				ReportAnswer reportAnswer=ReportRunL.Run("ReceivablesBreakdown",new ReportRunRequest {
+					AsOf=DateOnly.FromDateTime(date1.SelectionStart),
+					ProvNums=listProvNums.Count==0 ? null : listProvNums,
+					Options=ReportRunL.ToOptions(("WriteOffsBy",(radioWriteoffPay.Checked ? PPOWriteoffDateCalc.InsPayDate : PPOWriteoffDateCalc.ProcDate).ToString()))
+				});
+				if(reportAnswer!=null) {
+					report.AsOfText=reportAnswer.GetAsOfText();
+					ShowReport(report,isPayPlan2,null,reportAnswer);
+				}
+				return;
+			}
 			DataTable TableProduction=new DataTable(); //Production
 			DataTable TablePayPlanCredit=new DataTable(); //PayPlanCredits
 			DataTable TableCharge=new DataTable();  //charges(Production-PayPlanCredits)
@@ -318,71 +333,83 @@ namespace OpenPmsDental {
 					//	report.ColTotal[6]=PIn.Decimal(colTotals[7].ToString("n")); //daily
 					//	report.ColTotal[7]=PIn.Decimal(colTotals[8].ToString("n")); //running
 					//}
-					Font font = new Font("Tahoma",9);
-					Font boldFont = new Font("Tahoma",9,FontStyle.Bold);
-					Font fontTitle = new Font("Tahoma",17,FontStyle.Bold);
-					Font fontSubTitle = new Font("Tahoma",10,FontStyle.Bold);
-					report.ReportName=Lan.g(this,"Receivables Breakdown");
-					report.AddTitle("Title",Lan.g(this,"Receivables Breakdown"),fontTitle);
-					report.AddSubTitle("PracticeTitle",PrefC.GetString(PrefName.PracticeTitle),fontSubTitle);
-					report.AddSubTitle("Date SubTitle",date1.SelectionStart.ToString("d"),fontSubTitle);
-					string provNames="";
-					if(listProv.SelectedIndices[0]==0) {
-						provNames="All Providers";
-					}
-					else {
-						for(int i=0;i<listProv.SelectedIndices.Count;i++) {
-							if(i>0) {
-								provNames+=", ";
-							}
-							provNames+=_listProvs[listProv.SelectedIndices[i]-1].Abbr;
-						}
-					}
-					report.AddSubTitle("Provider SubTitle",provNames);
-					int[] summaryGroups1 = {1};
-					QueryObject query=report.AddQuery(TableQ,Lan.g(this,"Date")+": "+DateTime.Today.ToString("d"));
-					query.AddColumn("Date",72,FieldValueType.Date);
-					query.AddColumn("Production",80,FieldValueType.Number);
-					query.GetColumnDetail("Production").ContentAlignment=ContentAlignment.MiddleRight;
-					if(isPayPlan2) {
-						query.AddColumn("PayPlanProd",90,FieldValueType.Number);
-						query.GetColumnDetail("PayPlanProd").ContentAlignment=ContentAlignment.MiddleRight;
-						query.AddColumn("Prod - PPProd",85,FieldValueType.Number);
-						query.GetColumnDetail("Prod - PPProd").ContentAlignment=ContentAlignment.MiddleRight;
-						query.AddColumn("PayPlanCharges",100,FieldValueType.Number);
-						query.GetColumnDetail("PayPlanCharges").ContentAlignment=ContentAlignment.MiddleRight;
-					}
-					query.AddColumn("Adjustment",80,FieldValueType.Number);
-					query.GetColumnDetail("Adjustment").ContentAlignment=ContentAlignment.MiddleRight;
-					query.AddColumn("Write-off",80,FieldValueType.Number);
-					query.GetColumnDetail("Write-off").ContentAlignment=ContentAlignment.MiddleRight;
-					query.AddColumn("Payment",80,FieldValueType.Number);
-					query.GetColumnDetail("Payment").ContentAlignment=ContentAlignment.MiddleRight;
-					query.AddColumn("InsPayment",80,FieldValueType.Number);
-					query.GetColumnDetail("InsPayment").ContentAlignment=ContentAlignment.MiddleRight;
-					query.AddColumn("Daily A/R",100,FieldValueType.Number);
-					query.GetColumnDetail("Daily A/R").ContentAlignment=ContentAlignment.MiddleRight;
-					query.AddColumn("Ending A/R",100);
-					query.GetColumnDetail("Ending A/R").ContentAlignment=ContentAlignment.MiddleRight;
-					query.GetColumnDetail("Ending A/R").Font=boldFont;
-					if(isPayPlan2) {
-						report.AddFooterText("Desc","Receivables Calculation: (Production - PayPlanProduction + PayPlanCharges + Adjustments - Write-offs) "
-							+"- (Payments + Insurance Payments)",font,0,ContentAlignment.MiddleCenter);
-					}
-					else {
-						report.AddFooterText("Desc","Receivables Calculation: (Production + Adjustments - Write-offs) - (Payments + Insurance Payments)",font,0,ContentAlignment.MiddleCenter);
-					}
-					//report.AddText("EndingAR","Final Ending A/R: "+runningRcv.ToString(),boldFont,0,ContentAlignment.MiddleLeft);
-					report.AddPageNum(font);
-					if(!report.SubmitQueries()) {
-						return;
-					}
-					using FormReportComplex FormR=new FormReportComplex(report);
-					FormR.ShowDialog();
-					DialogResult = DialogResult.OK;
+					ShowReport(report,isPayPlan2,TableQ,null);
 				}//END If 
 			}// END For Loop
 		}//END OK button Clicked
+
+		///<summary>The page. From the table with a row for each day, or from the answer of the OpenPMS API (RD-8), which has the same rows; the other one is null.</summary>
+		private void ShowReport(ReportComplex report,bool isPayPlan2,DataTable table,ReportAnswer reportAnswer) {
+			Font font = new Font("Tahoma",9);
+			Font boldFont = new Font("Tahoma",9,FontStyle.Bold);
+			Font fontTitle = new Font("Tahoma",17,FontStyle.Bold);
+			Font fontSubTitle = new Font("Tahoma",10,FontStyle.Bold);
+			report.ReportName=Lan.g(this,"Receivables Breakdown");
+			report.AddTitle("Title",Lan.g(this,"Receivables Breakdown"),fontTitle);
+			report.AddSubTitle("PracticeTitle",PrefC.GetString(PrefName.PracticeTitle),fontSubTitle);
+			report.AddSubTitle("Date SubTitle",date1.SelectionStart.ToString("d"),fontSubTitle);
+			string provNames="";
+			if(listProv.SelectedIndices[0]==0) {
+				provNames="All Providers";
+			}
+			else {
+				for(int i=0;i<listProv.SelectedIndices.Count;i++) {
+					if(i>0) {
+						provNames+=", ";
+					}
+					provNames+=_listProvs[listProv.SelectedIndices[i]-1].Abbr;
+				}
+			}
+			report.AddSubTitle("Provider SubTitle",provNames);
+			try {
+				string title=Lan.g(this,"Date")+": "+DateTime.Today.ToString("d");
+				ReportAnswerTable reportAnswerTable=reportAnswer?.GetTable("Days");
+				QueryObject query=reportAnswer==null ? report.AddQuery(table,title) : report.AddQuery(reportAnswerTable,title);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"Date",72,"Date",FieldValueType.Date);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"Production",80,"Production",FieldValueType.Number);
+				query.GetColumnDetail("Production").ContentAlignment=ContentAlignment.MiddleRight;
+				if(isPayPlan2) {
+					ReportAnswerL.AddColumn(query,reportAnswerTable,"PayPlanProd",90,"PayPlanProduction",FieldValueType.Number);
+					query.GetColumnDetail("PayPlanProd").ContentAlignment=ContentAlignment.MiddleRight;
+					ReportAnswerL.AddColumn(query,reportAnswerTable,"Prod - PPProd",85,"ProductionLessPayPlans",FieldValueType.Number);
+					query.GetColumnDetail("Prod - PPProd").ContentAlignment=ContentAlignment.MiddleRight;
+					ReportAnswerL.AddColumn(query,reportAnswerTable,"PayPlanCharges",100,"PayPlanCharges",FieldValueType.Number);
+					query.GetColumnDetail("PayPlanCharges").ContentAlignment=ContentAlignment.MiddleRight;
+				}
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"Adjustment",80,"Adjustment",FieldValueType.Number);
+				query.GetColumnDetail("Adjustment").ContentAlignment=ContentAlignment.MiddleRight;
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"Write-off",80,"WriteOff",FieldValueType.Number);
+				query.GetColumnDetail("Write-off").ContentAlignment=ContentAlignment.MiddleRight;
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"Payment",80,"PatientIncome",FieldValueType.Number);
+				query.GetColumnDetail("Payment").ContentAlignment=ContentAlignment.MiddleRight;
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"InsPayment",80,"InsuranceIncome",FieldValueType.Number);
+				query.GetColumnDetail("InsPayment").ContentAlignment=ContentAlignment.MiddleRight;
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"Daily A/R",100,"Change",FieldValueType.Number);
+				query.GetColumnDetail("Daily A/R").ContentAlignment=ContentAlignment.MiddleRight;
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"Ending A/R",100,x => x.GetMoney("Balance").ToString("n"));
+				query.GetColumnDetail("Ending A/R").ContentAlignment=ContentAlignment.MiddleRight;
+				query.GetColumnDetail("Ending A/R").Font=boldFont;
+			}
+			catch(ApiException ex) {//an answer without a column or a sum
+				ReportRunL.Tell("ReceivablesBreakdown",ex);
+				return;
+			}
+			if(isPayPlan2) {
+				report.AddFooterText("Desc","Receivables Calculation: (Production - PayPlanProduction + PayPlanCharges + Adjustments - Write-offs) "
+					+"- (Payments + Insurance Payments)",font,0,ContentAlignment.MiddleCenter);
+			}
+			else {
+				report.AddFooterText("Desc","Receivables Calculation: (Production + Adjustments - Write-offs) - (Payments + Insurance Payments)",font,0,ContentAlignment.MiddleCenter);
+			}
+			//report.AddText("EndingAR","Final Ending A/R: "+runningRcv.ToString(),boldFont,0,ContentAlignment.MiddleLeft);
+			report.AddPageNum(font);
+			if(!report.SubmitQueries()) {
+				return;
+			}
+			using FormReportComplex FormR=new FormReportComplex(report);
+			FormR.ShowDialog();
+			DialogResult = DialogResult.OK;
+		}
 
 	}
 }

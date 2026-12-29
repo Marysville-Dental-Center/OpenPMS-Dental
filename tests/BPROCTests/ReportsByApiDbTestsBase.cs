@@ -18,7 +18,9 @@ using OpenPmsDentalBusiness.Api.ReportsArea;
 using OpenPmsTestsShared;
 using UnitTestsCore;
 using ApiArea=OpenPmsDentalBusiness.Api.ApiArea;
+using ApiCall=OpenPmsDentalBusiness.Api.ApiCall;
 using ApiRouting=OpenPmsDentalBusiness.Api.ApiRouting;
+using GridOD=OpenPmsDental.UI.GridOD;
 using ReportRunRequest=OpenPmsDentalBusiness.Api.ReportRunRequest;
 
 namespace BPROCTests {
@@ -34,6 +36,11 @@ namespace BPROCTests {
 		protected Userod _userodOwn=new Userod();
 		protected Userod _userodLimited=new Userod();
 		protected readonly List<(string report,ReportRunRequest reportRunRequest)> _listAsked=new List<(string,ReportRunRequest)>();
+		///<summary>The tables of the page that was printed last from the database: for a report whose window makes its table itself.</summary>
+		protected List<DataTable> _listTablesDb=new List<DataTable>();
+		private static List<DataTable> _listTablesPrinted=new List<DataTable>();
+		///<summary>The rows that FillRowsShown read from a window's grid.</summary>
+		protected List<string[]> _listRowsShown=new List<string[]>();
 
 		protected static string Unique(string text) {
 			return text+Guid.NewGuid().ToString("N").Substring(0,8);
@@ -53,6 +60,7 @@ namespace BPROCTests {
 		[TestCleanup]
 		public void TestCleanup() {
 			ReportRuns.FuncAnswerOverride=null;
+			ReportLists.FuncAnswerOverride=null;
 			ApiRouting.FuncIsReadRoutedOverride=null;
 			if(ProcDb.SkipReason==null) {
 				Security.CurUser=_userodWas;
@@ -143,7 +151,9 @@ namespace BPROCTests {
 			(string file,string pages,string title) printed=("","","");
 			List<string> listTexts=WindowRig.Run(action,formOpen => {
 				if(formOpen is FormReportComplex) {
-					(string file,string pages)=ReportPages.PrintSubmitted(WindowRig.Get<ReportComplex>(formOpen,"_myReport"));
+					ReportComplex reportComplex=WindowRig.Get<ReportComplex>(formOpen,"_myReport");
+					_listTablesPrinted=reportComplex.ReportObjects.OfType<QueryObject>().Select(x => x.ReportTable.Copy()).ToList();
+					(string file,string pages)=ReportPages.PrintSubmitted(reportComplex);
 					printed=(file,pages,formOpen.Text);
 				}
 				return false;
@@ -181,6 +191,7 @@ namespace BPROCTests {
 			ApiRouting.FuncIsReadRoutedOverride=null;
 			(string file,string pages,string title) printedDb=RunWindow(actionOpen);
 			Assert.AreNotEqual("",printedDb.pages,printedDb.title);
+			_listTablesDb=_listTablesPrinted;
 			_listAsked.Clear();
 			ApiRouting.FuncIsReadRoutedOverride=x => x==ApiArea.Reports;
 			ReportRuns.FuncAnswerOverride=(reportAsked,reportRunRequest) => {
@@ -203,6 +214,114 @@ namespace BPROCTests {
 		protected static string GetOptions(ReportRunRequest reportRunRequest) {
 			return reportRunRequest.Options?.GetRawText()??"";
 		}
+
+		protected static void SetText(Form form,string field,string text) {
+			WindowRig.Get<Control>(form,field).Text=text;
+		}
+
+		protected static void SetDay(Form form,string field,DateTime date) {
+			object calendar=WindowRig.Get<object>(form,field);
+			calendar.GetType().GetProperty("SelectionStart")!.SetValue(calendar,date);
+		}
+
+		protected static void SetRadio(Form form,string field) {
+			WindowRig.Get<RadioButton>(form,field).Checked=true;
+		}
+
+		///<summary>Prints the same both ways for each of the three users. Gives the questions and the files in their order. load: "" for a window that has none.</summary>
+		protected List<(ReportRunRequest reportRunRequest,string file)> CompareForEach(string report,Func<Form> funcNew,string load,Action<Form> actionChoose,string button="butOK_Click") {
+			List<(ReportRunRequest,string)> listAnswers=new List<(ReportRunRequest,string)>();
+			foreach(Userod userod in new[] { _userodWas!,_userodOwn,_userodLimited }) {
+				Security.CurUser=userod;
+				listAnswers.Add(Compare(report,() => {
+					using Form form=funcNew();
+					if(load!="") {
+						WindowRig.Call(form,load);
+					}
+					actionChoose(form);
+					WindowRig.Call(form,button);
+				}));
+			}
+			Security.CurUser=_userodWas;
+			return listAnswers;
+		}
+
+		///<summary>The list has the patients of the user's clinics: the administrator sees the one of the clinic West, the limited user does not.</summary>
+		protected static void AssertLimited(List<(ReportRunRequest reportRunRequest,string file)> listAnswers,string nameOfOtherClinic="Person3") {
+			StringAssert.Contains(listAnswers[0].file,nameOfOtherClinic);
+			StringAssert.Contains(listAnswers[2].file,"Person1");
+			Assert.IsFalse(listAnswers[2].file.Contains(nameOfOtherClinic),listAnswers[2].file);
+			Assert.IsNull(listAnswers[2].reportRunRequest.ClinicNums,"All that the user may see: the service knows which.");
+		}
+
+		///<summary>What a window with a grid shows, both ways for each user. Gives the texts of the grid in the order of the users.</summary>
+		protected List<string> CompareGrids(Func<Form> funcNew,string load,Action<Form> actionChoose,Func<Form,string>? funcMore=null,bool isOnlyFirstUser=false) {
+			List<string> listShown=new List<string>();
+			foreach(Userod userod in isOnlyFirstUser ? new[] { _userodWas! } : new[] { _userodWas!,_userodOwn,_userodLimited }) {
+				Security.CurUser=userod;
+				string Show() {
+					string shown="";
+					WindowRig.Run(() => {
+						using Form form=funcNew();
+						WindowRig.Call(form,load);
+						actionChoose(form);
+						GridOD gridOD=WindowRig.Get<GridOD>(form,"gridMain");
+						shown=string.Join("|",gridOD.Columns.Select(x => x.Heading))+"\r\n"+string.Join("\r\n",gridOD.ListGridRows.Select(x => string.Join("|",x.Cells.Select(y => y.Text))))+"\r\n"
+							+funcMore?.Invoke(form);
+					});
+					return shown;
+				}
+				ApiRouting.FuncIsReadRoutedOverride=null;
+				string shownDb=Show();
+				RouteByApi();
+				Assert.AreEqual(shownDb,Show());
+				listShown.Add(shownDb);
+			}
+			ApiRouting.FuncIsReadRoutedOverride=null;
+			Security.CurUser=_userodWas;
+			return listShown;
+		}
+
+		///<summary>The page that a window with a grid prints is the same both ways, but for the time in its title bar.</summary>
+		protected void AssertPrints(Func<Form> funcNew,string load,Action<Form> actionChoose,string button) {
+			void Print() {
+				using Form form=funcNew();
+				WindowRig.Call(form,load);
+				actionChoose(form);
+				WindowRig.Call(form,button);
+			}
+			ApiRouting.FuncIsReadRoutedOverride=null;
+			(string file,string pages,string title) printedDb=RunWindow(Print);
+			Assert.AreNotEqual("",printedDb.pages,printedDb.title);
+			RouteByApi();
+			(string file,string pages,string title) printedApi=RunWindow(Print);
+			ApiRouting.FuncIsReadRoutedOverride=null;
+			Assert.AreEqual(printedDb.file,printedApi.file);
+			Assert.AreEqual(printedDb.pages,printedApi.pages);
+			StringAssert.Contains(printedApi.title,"as of 12/28/2026");
+		}
+
+		///<summary>Reads a window's grid from the database into _listRowsShown.</summary>
+		protected void FillRowsShown(Func<Form> funcNew,string load,Action<Form> actionChoose) {
+			WindowRig.Run(() => {
+				using Form form=funcNew();
+				WindowRig.Call(form,load);
+				actionChoose(form);
+				WindowRig.Call(form,"FillGrid");
+				_listRowsShown=WindowRig.Get<GridOD>(form,"gridMain").ListGridRows.Select(x => x.Cells.Select(y => y.Text).ToArray()).ToList();
+			});
+		}
+
+		///<summary>From now on the reports and lists are read through the API, whose answers are StandIn's and StandInCall's.</summary>
+		protected void RouteByApi() {
+			_listAsked.Clear();
+			ApiRouting.FuncIsReadRoutedOverride=x => x==ApiArea.Reports;
+			ReportRuns.FuncAnswerOverride=(report,reportRunRequest) => {
+				_listAsked.Add((report,reportRunRequest));
+				return ReportStandIn.ToRun(StandIn(report,reportRunRequest));
+			};
+			ReportLists.FuncAnswerOverride=StandInCall;
+		}
 		#endregion Both ways
 
 		protected static T GetOption<T>(ReportRunRequest reportRunRequest,string name,T defaultValue) {
@@ -224,5 +343,10 @@ namespace BPROCTests {
 
 		///<summary>The service's answer to a question, made from the program's own query for what is asked and what the user may see.</summary>
 		protected abstract JsonObject StandIn(string report,ReportRunRequest reportRunRequest);
+
+		///<summary>The answer of an operation that is no report.</summary>
+		protected virtual object StandInCall(ApiCall apiCall) {
+			throw new AssertFailedException(apiCall.Operation.OperationId);
+		}
 	}
 }

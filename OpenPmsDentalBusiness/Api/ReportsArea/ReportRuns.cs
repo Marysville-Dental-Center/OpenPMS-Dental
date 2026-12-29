@@ -56,7 +56,9 @@ namespace OpenPmsDentalBusiness.Api.ReportsArea {
 		///_dictReportsOfEntries. Each is added with its window.</summary>
 		public static IReadOnlyCollection<string> ReportsInThisBuild { get; }=new[] { "Payments","AgingAR","OutstandingInsClaims","ProductionIncome","ProviderPayroll","NetProductionDetail",
 			"MonthlyProductionGoal","Adjustments","Writeoffs","ProductionByProcedure","Procedures","HiddenPaySplits","ProcOverpaid","IncompleteProcNotes","PatPortionUncollected","UnfinalizedInsPay",
-			"RoutingSlips" };
+			"RoutingSlips","Capitation","FinanceCharge","PPOWriteoffs","InsuranceOverpaid","PaymentPlans","ReceivablesBreakdown","UnearnedIncome","ClaimsNotSent","ProcsNotBilled","DynamicPayPlanOvercharged",
+			"InsPendingSupplementals","InsuranceAging","InsurancePayPlansPastDue","CustomAging","PresentedTreatmentProd","TreatmentPresentationStats","BalanceSheet","ProfitLoss","GeneralLedger","ActivePatients",
+			"Appointments","Birthdays","BrokenAppointments","InsurancePlans","NewPatients","Prescriptions","DiscountPlan","ProcedureCodes","ReferralAnalysis","TreatmentFinder","PatientsSharingEmail" };
 
 		///<summary>The entries of the menu that open a report of another name: several may open the same one, each with its own choices.</summary>
 		private static readonly Dictionary<string,string> _dictReportsOfEntries=new Dictionary<string,string>(StringComparer.Ordinal) {
@@ -70,6 +72,7 @@ namespace OpenPmsDentalBusiness.Api.ReportsArea {
 			["ProviderPayrollDetailed"]="ProviderPayroll",
 			["NetProdDetailDaily"]="NetProductionDetail",
 			["ProceduresIndividual"]="Procedures",
+			["InsAging"]="InsuranceAging",
 		};
 
 		///<summary>Whether the report is read through the API. Asks nothing, so it is for the window's thread. report: with or without OD.</summary>

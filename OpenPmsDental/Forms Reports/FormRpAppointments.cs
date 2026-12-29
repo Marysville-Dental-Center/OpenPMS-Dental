@@ -1,5 +1,6 @@
 using OpenPmsDental.ReportingComplex;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ReportsArea;
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -7,6 +8,8 @@ using System.Linq;
 using System.Windows.Forms;
 using System.Data;
 using OpenPmsDental.UI;
+using ApiException=OpenPmsDentalBusiness.Api.ApiException;
+using ReportRunRequest=OpenPmsDentalBusiness.Api.ReportRunRequest;
 
 namespace OpenPmsDental
 {
@@ -174,8 +177,25 @@ namespace OpenPmsDental
 				listStatuses.Add(ApptStatus.PtNoteCompleted);
 			}
 			RpAppointments.SortAndFilterBy sortBy=radioDateAptCreated.Checked ? RpAppointments.SortAndFilterBy.SecDateTEntry : RpAppointments.SortAndFilterBy.AptDateTime;
-			table=RpAppointments.GetAppointmentTable(dateFrom,dateTo,listProvNums,listClinicNums,_hasClinicsEnabled,checkWebSchedRecall.Checked,
-				checkWebSchedNewPat.Checked,checkWebSchedASAP.Checked,checkWebSchedExistingPat.Checked,sortBy,listStatuses,new List<long>(),nameof(FormRpAppointments));
+			ReportAnswer reportAnswer=null;//null: read from the database
+			if(ReportRuns.IsByApi("Appointments")) {
+				reportAnswer=ReportRunL.Run("Appointments",new ReportRunRequest {
+					DateFrom=DateOnly.FromDateTime(dateFrom),
+					DateTo=DateOnly.FromDateTime(dateTo),
+					ProvNums=checkAllProvs.Checked ? null : listProvNums,
+					ClinicNums=!_hasClinicsEnabled || checkAllClinics.Checked ? null : listClinicNums,
+					Options=ReportRunL.ToOptions(("DateBy",sortBy.ToString()),("IncludeNotes",checkShowNoteAppts.Checked),("OnlineRecall",checkWebSchedRecall.Checked),
+						("OnlineNewPatient",checkWebSchedNewPat.Checked),("OnlineExistingPatient",checkWebSchedExistingPat.Checked),("OnlineAsap",checkWebSchedASAP.Checked))
+				});
+				if(reportAnswer==null) {
+					return;
+				}
+				report.AsOfText=reportAnswer.GetAsOfText();
+			}
+			else {
+				table=RpAppointments.GetAppointmentTable(dateFrom,dateTo,listProvNums,listClinicNums,_hasClinicsEnabled,checkWebSchedRecall.Checked,
+					checkWebSchedNewPat.Checked,checkWebSchedASAP.Checked,checkWebSchedExistingPat.Checked,sortBy,listStatuses,new List<long>(),nameof(FormRpAppointments));
+			}
 			//create the report
 			Font font=new Font("Tahoma",9);
 			Font fontTitle=new Font("Tahoma",17,FontStyle.Bold);
@@ -197,47 +217,62 @@ namespace OpenPmsDental
 				}
 				report.AddSubTitle("Providers",str);
 			}
-			QueryObject query;
-			//setup query
-			if(!_hasClinicsEnabled) {
-				query=report.AddQuery(table,"","",SplitByKind.None,1,true);
+			try {
+				ReportAnswerTable reportAnswerTable=reportAnswer?.GetTable(sortBy==RpAppointments.SortAndFilterBy.AptDateTime ? "Appointments" : "AppointmentsByEntry");
+				QueryObject query;
+				//setup query
+				if(reportAnswerTable!=null) {
+					query=report.AddQuery(reportAnswerTable,"",_hasClinicsEnabled ? SplitByKind.Definition : SplitByKind.None,1,true,_hasClinicsEnabled ? ReportAnswerL.GetClinicNames("") : null);
+				}
+				else if(!_hasClinicsEnabled) {
+					query=report.AddQuery(table,"","",SplitByKind.None,1,true);
+				}
+				else {
+					query=report.AddQuery(table,"","ClinicDesc",SplitByKind.Value,1,true);
+				}
+				// add columns to report
+				if(radioAptDate.Checked) {
+					ReportAnswerL.AddColumn(query,reportAnswerTable,"Date",80,"AptDateTime",FieldValueType.Date,font);
+					query.GetColumnDetail("Date").SuppressIfDuplicate = true;
+					query.GetColumnDetail("Date").StringFormat="d";
+				}
+				else {
+					ReportAnswerL.AddColumn(query,reportAnswerTable,"DateCreated",80,"SecDateTEntry",FieldValueType.Date,font);
+					query.GetColumnDetail("DateCreated").SuppressIfDuplicate = true;
+					query.GetColumnDetail("DateCreated").StringFormat="d";
+					ReportAnswerL.AddColumn(query,reportAnswerTable,"AptDate",80,"AptDateTime",FieldValueType.Date,font);
+					query.GetColumnDetail("AptDate").StringFormat="d";
+				}
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"PatNum",55,"PatNum",FieldValueType.String,font);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"Patient",150,"Patient",FieldValueType.String,font);
+				if(reportAnswerTable==null) {
+					query.AddColumn("Age",45,FieldValueType.Age,font);//from the birth date
+				}
+				else {
+					query.AddColumn("Age",45,x => x.IsNull("Age") ? "" : Patients.AgeToString((int)x.GetNum("Age")),font);
+				}
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"Time",65,"AptDateTime",FieldValueType.Date,font);
+				query.GetColumnDetail("Time").StringFormat="t";
+				query.GetColumnDetail("Time").ContentAlignment = ContentAlignment.MiddleRight;
+				query.GetColumnHeader("Time").ContentAlignment = ContentAlignment.MiddleRight;
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"Length",45,"Minutes",FieldValueType.Integer,font);
+				query.GetColumnHeader("Length").Location=new Point(
+					query.GetColumnHeader("Length").Location.X,
+					query.GetColumnHeader("Length").Location.Y);
+				query.GetColumnHeader("Length").ContentAlignment = ContentAlignment.MiddleCenter;
+				query.GetColumnDetail("Length").ContentAlignment = ContentAlignment.MiddleCenter;
+				query.GetColumnDetail("Length").Location=new Point(
+					query.GetColumnDetail("Length").Location.X,
+					query.GetColumnDetail("Length").Location.Y);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"Description",170,"ProcDescript",FieldValueType.String,font);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"Home Ph.",120,"HmPhone",FieldValueType.String,font);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"Work Ph.",120,"WkPhone",FieldValueType.String,font);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"Cell Ph.",120,"WirelessPhone",FieldValueType.String,font);
 			}
-			else {
-				query=report.AddQuery(table,"","ClinicDesc",SplitByKind.Value,1,true);
+			catch(ApiException ex) {//an answer without a column or a sum
+				ReportRunL.Tell("Appointments",ex);
+				return;
 			}
-			// add columns to report
-			if(radioAptDate.Checked) {
-				query.AddColumn("Date",80,FieldValueType.Date,font);
-				query.GetColumnDetail("Date").SuppressIfDuplicate = true;
-				query.GetColumnDetail("Date").StringFormat="d";
-			}
-			else {
-				query.AddColumn("DateCreated",80,FieldValueType.Date,font);
-				query.GetColumnDetail("DateCreated").SuppressIfDuplicate = true;
-				query.GetColumnDetail("DateCreated").StringFormat="d";
-				query.AddColumn("AptDate",80,FieldValueType.Date,font);
-				query.GetColumnDetail("AptDate").StringFormat="d";
-			}
-			query.AddColumn("PatNum",55,FieldValueType.String,font);
-			query.AddColumn("Patient",150,FieldValueType.String,font);
-			query.AddColumn("Age",45,FieldValueType.Age,font);
-			query.AddColumn("Time",65,FieldValueType.Date,font);
-			query.GetColumnDetail("Time").StringFormat="t";
-			query.GetColumnDetail("Time").ContentAlignment = ContentAlignment.MiddleRight;
-			query.GetColumnHeader("Time").ContentAlignment = ContentAlignment.MiddleRight;
-			query.AddColumn("Length",45,FieldValueType.Integer,font);
-			query.GetColumnHeader("Length").Location=new Point(
-				query.GetColumnHeader("Length").Location.X,
-				query.GetColumnHeader("Length").Location.Y);
-			query.GetColumnHeader("Length").ContentAlignment = ContentAlignment.MiddleCenter;
-			query.GetColumnDetail("Length").ContentAlignment = ContentAlignment.MiddleCenter;
-			query.GetColumnDetail("Length").Location=new Point(
-				query.GetColumnDetail("Length").Location.X,
-				query.GetColumnDetail("Length").Location.Y);
-			query.AddColumn("Description",170,FieldValueType.String,font);
-			query.AddColumn("Home Ph.",120,FieldValueType.String,font);
-			query.AddColumn("Work Ph.",120,FieldValueType.String,font);
-			query.AddColumn("Cell Ph.",120,FieldValueType.String,font);
 			report.AddPageNum(font);
 			report.AddGridLines();
 			// execute query

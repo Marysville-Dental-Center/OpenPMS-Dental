@@ -13,18 +13,18 @@ So one operation, **`runReport`**, is enough, with a catalogue that says for eac
 ## The reports after the first three: definitions, and the order
 
 Every report of the menu has its definition in the specification now, or an operation of its own. None is missing.
-A definition's columns are held against its window when the window is built; groups 1 and 2 are done so far. "Built" is switched off, as everything here.
+A definition's columns are held against its window when the window is built; groups 1 to 3 are done so far. "Built" is switched off, as everything here.
 
 | Group | Reports | Definition | What differs from the window | State |
 |---|---|---|---|---|
 | 1. Production | Production and Income (daily, monthly, annual, by provider; Today, Yesterday, This Month, Last Month, This Year), Provider Payroll (summary, detailed), Net Production Detail, Monthly Production Goal | there | nothing ([group 1](#built-group-1-production-and-income-payroll-net-production)) | built |
 | 2. Daily | Adjustments, Procedures, Production by Procedure, Write-offs, Incomplete Procedure Notes, Routing Slips, Unfinalized Insurance Payments, Patient Portion Uncollected, Hidden PaySplits, Procedures Overpaid | there | names ([group 2](#built-group-2-the-daily-reports)) | built |
 | | ERAs Automatically Processed | own operation | when built | |
-| 3. Monthly | Claims Not Sent, Capitation, Finance Charges, Procedures Not Billed, PPO Write-offs, Payment Plans, Payment Plans Overcharged, Receivables Breakdown, Unearned Income, Insurance Overpaid, Presented Treatment Production, Treatment Presentation Statistics, Insurance Payment Plans Past Due, Insurance Aging, Custom Aging, Insurance Pending Supplementals; in accounting General Ledger, Balance Sheet, Profit and Loss | there | when built | |
-| 3. Lists | Active Patients, Appointments, Birthdays, Broken Appointments, Insurance Plans, New Patients, Patient Notes, Prescriptions, Procedure Codes, Referral Analysis, Treatment Finder, Discount Plans | there | when built | |
-| | Referred Procedure Tracking, Laser Labels, Supply Usage | own operations | when built | |
-| | Patients who share an e-mail address | there | the menu entry asks what the report asks | |
-| 4. Public health, raw | Raw Screening Data, Raw Population Data, Dental Sealant Measure, UDS+, Eligibility File, Encounter File; Patients, Referrals, Recalls and Confirmations - Raw | there | when built | |
+| 3. Monthly | Claims Not Sent, Capitation, Finance Charges, Procedures Not Billed, PPO Write-offs, Payment Plans, Payment Plans Overcharged, Receivables Breakdown, Unearned Income, Insurance Overpaid, Presented Treatment Production, Treatment Presentation Statistics, Insurance Payment Plans Past Due, Insurance Aging, Custom Aging, Insurance Pending Supplementals; in accounting General Ledger, Balance Sheet, Profit and Loss | there | names, and small things ([group 3](#built-group-3-monthly-lists-and-accounting)) | built |
+| 3. Lists | Active Patients, Appointments, Birthdays, Broken Appointments, Insurance Plans, New Patients, Prescriptions, Procedure Codes, Referral Analysis, Treatment Finder, Discount Plans | there | names, and small things ([group 3](#built-group-3-monthly-lists-and-accounting)) | built |
+| | Referred Procedure Tracking, Laser Labels, Supply Usage | own operations | names, and small things ([group 3](#built-group-3-monthly-lists-and-accounting)) | built |
+| | Patients who share an e-mail address | there | the menu entry asks what the report asks | built |
+| 4. Public health, raw | Raw Screening Data, Raw Population Data, Dental Sealant Measure, UDS+, Eligibility File, Encounter File; Patient Notes; Patients, Referrals, Recalls and Confirmations - Raw | there | when built | |
 | 5. Graphs | the ten sources of the graphic reports | there | when built | |
 
 **The order** is that of the groups: first what a practice looks at every day, and what the first group has in common helps the next ones.
@@ -133,8 +133,6 @@ Payments, Aging of A/R and Outstanding Insurance Claims, each with the same wind
 
 **Fixed on the way, in the old way of reading too:** Payments with online payments in a table of their own sorted them by number, so that a type of payment could stand in it several times, each with a part of its sum; Outstanding Insurance Claims with no last day showed no claim; and there a date that is missing, such as that of a tracking status, was 1/1/0001 and is blank.
 
-# Part 1. What all of them have in common
-
 ## Built: group 1, Production and Income, payroll, net production
 
 Production and Income with its entries in the menu, Provider Payroll, Net Production Detail and Monthly Production Goal, in the four windows they have. `ReportAnswerL` has what several windows do in the same way: the names of
@@ -163,6 +161,27 @@ What the user would see differently:
 
 The tests print each report, and make its file, both ways over the same rows, for an administrator, for a user who sees their own provider only and for one who is limited to clinics (`ReportsByApiDailyDbTests`; for group 1 `ReportsByApiProdIncDbTests`).
 The API's answers are made there from the program's own queries: this proves what the windows ask and what they make of the answer, not what the service adds up. That is for the trial.
+
+## Built: group 3, monthly, lists and accounting
+
+The other reports of the menu, in the windows they have, all switched off. The work lists among them (Claims Not Sent, Procedures Not Billed, Unearned Income, Insurance Aging and others) make the table of their list from the answer, so
+the list, its page and its file are made as before. Referred Procedure Tracking, Supply Usage and Laser Labels read their own operations (`ReportLists`).
+
+What the user would see differently:
+
+| Report | Today | Through the API |
+|---|---|---|
+| All with a name | as in [group 2](#built-group-2-the-daily-reports) | as there |
+| Broken Appointments | the name without the middle initial | with it |
+| Referral Analysis, equal numbers | in the order in which the database gives them | by name |
+| Insurance Payment Plans Past Due, nothing found | an empty page | a message |
+| Patients who share an e-mail address | a hidden birth date can be shown with View | it stays hidden |
+
+Procedures Not Billed: the list is read once, but New Claims still reads each procedure as it makes the claim. That moves with the claims.
+
+**Tests:** `ReportsByApiMonthlyDbTests` and `ReportsByApiListsDbTests`, in the same way and with the same limit as in group 2.
+
+# Part 1. What all of them have in common
 
 ## 1. What a report is today
 

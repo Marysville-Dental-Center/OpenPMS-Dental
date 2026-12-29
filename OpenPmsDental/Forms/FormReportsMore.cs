@@ -363,7 +363,11 @@ namespace OpenPmsDental {
 			}
 			if(code<0) {
 				//UNIQUE-EMAIL: the patients who share an e-mail address, the list the update that sets the rule waits on.
-				using FormPatientEmailShared formPatientEmailShared=new FormPatientEmailShared(PatientEmailRule.GetShared(Clinics.GetClinicNumsOfAll(Security.CurUser)),isUpgrade:false);
+				List<PatientEmailShared> listShared=FormPatientEmailShared.ReadShared();
+				if(listShared==null) {
+					return;
+				}
+				using FormPatientEmailShared formPatientEmailShared=new FormPatientEmailShared(listShared,isUpgrade:false);
 				formPatientEmailShared.ShowDialog();
 				return;
 			}

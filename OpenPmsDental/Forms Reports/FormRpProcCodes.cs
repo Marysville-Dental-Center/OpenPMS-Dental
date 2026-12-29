@@ -5,8 +5,11 @@ using System.Collections;
 using System.ComponentModel;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ReportsArea;
 using System.Collections.Generic;
 using OpenPmsDental.ReportingComplex;
+using ApiException=OpenPmsDentalBusiness.Api.ApiException;
+using ReportRunRequest=OpenPmsDentalBusiness.Api.ReportRunRequest;
 
 namespace OpenPmsDental{
 ///<summary></summary>
@@ -55,25 +58,45 @@ namespace OpenPmsDental{
 			if(listBoxProviders.SelectedIndex>0){
 				provNum=listBoxProviders.GetSelected<Provider>().ProvNum;
 			}
-			DataTable dataTable=RpProcCodes.GetData(feeSched.FeeSchedNum,clinicNum,provNum,radioCategories.Checked,checkShowBlankFees.Checked);
+			ReportAnswer reportAnswer=null;//null: read from the database
+			DataTable dataTable=new DataTable();
+			if(ReportRuns.IsByApi("ProcedureCodes")) {
+				reportAnswer=ReportRunL.Run("ProcedureCodes",new ReportRunRequest {
+					Options=ReportRunL.ToOptions(("FeeSchedNum",feeSched.FeeSchedNum),("FeeClinicNum",clinicNum),("FeeProvNum",provNum),("ByCategory",radioCategories.Checked),
+						("IncludeWithoutFee",checkShowBlankFees.Checked))
+				});
+				if(reportAnswer==null) {
+					return;
+				}
+				report.AsOfText=reportAnswer.GetAsOfText();
+			}
+			else {
+				dataTable=RpProcCodes.GetData(feeSched.FeeSchedNum,clinicNum,provNum,radioCategories.Checked,checkShowBlankFees.Checked);
+			}
 			report.ReportName="Procedure Codes - Fee Schedules";
 			report.AddTitle("Title",Lan.g(this,"Procedure Codes - Fee Schedules"));
 			report.AddSubTitle("Fee Schedule",feeSched.Description);
 			report.AddSubTitle("Clinic",listBoxClinics.Items.GetTextShowingAt(listBoxClinics.SelectedIndex));
 			report.AddSubTitle("Provider",listBoxProviders.Items.GetTextShowingAt(listBoxProviders.SelectedIndex));
 			report.AddSubTitle("Date",DateTime.Now.ToShortDateString());
-			QueryObject queryObject=new QueryObject();
-			queryObject=report.AddQuery(dataTable,"","",SplitByKind.None,1,true);
-			if(radioCategories.Checked) {
-				queryObject.AddColumn("Category",100,FieldValueType.String);
-				queryObject.GetColumnDetail("Category").SuppressIfDuplicate=true;
+			try {
+				ReportAnswerTable reportAnswerTable=reportAnswer?.GetTable(radioCategories.Checked ? "CodesByCategory" : "Codes");
+				QueryObject queryObject=reportAnswerTable==null ? report.AddQuery(dataTable,"","",SplitByKind.None,1,true) : report.AddQuery(reportAnswerTable,"",SplitByKind.None,1,true);
+				if(radioCategories.Checked) {
+					ReportAnswerL.AddColumn(queryObject,reportAnswerTable,"Category",100,x => Defs.GetName(DefCat.ProcCodeCats,x.GetNum("CategoryDefNum")));
+					queryObject.GetColumnDetail("Category").SuppressIfDuplicate=true;
+				}
+				ReportAnswerL.AddColumn(queryObject,reportAnswerTable,"Code",100,"ProcCode",FieldValueType.String);
+				ReportAnswerL.AddColumn(queryObject,reportAnswerTable,"Desc",600,"Descript",FieldValueType.String);
+				ReportAnswerL.AddColumn(queryObject,reportAnswerTable,"Abbr",100,"AbbrDesc",FieldValueType.String);
+				ReportAnswerL.AddColumn(queryObject,reportAnswerTable,"Fee",100,x => x.IsNull("Fee") ? "" : x.GetMoney("Fee").ToString("n"));
+				queryObject.GetColumnDetail("Fee").ContentAlignment=ContentAlignment.MiddleRight;
+				queryObject.GetColumnDetail("Fee").StringFormat="C"; //This isn't working...
 			}
-			queryObject.AddColumn("Code",100,FieldValueType.String);
-			queryObject.AddColumn("Desc",600,FieldValueType.String);
-			queryObject.AddColumn("Abbr",100,FieldValueType.String);
-			queryObject.AddColumn("Fee",100,FieldValueType.String);
-			queryObject.GetColumnDetail("Fee").ContentAlignment=ContentAlignment.MiddleRight;
-			queryObject.GetColumnDetail("Fee").StringFormat="C"; //This isn't working...
+			catch(ApiException ex) {//an answer without a column or a sum
+				ReportRunL.Tell("ProcedureCodes",ex);
+				return;
+			}
 			report.AddPageNum();
 			// execute query
 			if(!report.SubmitQueries()) {

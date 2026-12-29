@@ -10,8 +10,12 @@ using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.SetupLists;
+using OpenPmsDentalBusiness.Api.ReportsArea;
 using PdfSharp.Pdf;
 using OpenPmsDentalBusiness.Softphone;
+using ApiException=OpenPmsDentalBusiness.Api.ApiException;
+using ReportRunRequest=OpenPmsDentalBusiness.Api.ReportRunRequest;
 
 namespace OpenPmsDental{
 ///<summary></summary>
@@ -63,6 +67,48 @@ namespace OpenPmsDental{
 			FillGrid();
 		}
 
+		///<summary>RD-8: the list through the OpenPMS API, with the columns of RpTreatmentFinder.GetTreatmentFinderList in their order. Null when the user cancelled or was told why not.</summary>
+		private DataTable ReadPatients(DateTime dateFrom,DateTime dateTo,int monthStart,double aboveAmount) {
+			ReportAnswer reportAnswer=ReportRunL.Run("TreatmentFinder",new ReportRunRequest {
+				//An empty date is no limit; left out, the service takes the last year.
+				DateFrom=DateOnly.FromDateTime(dateFrom.Year<=1880 ? new DateTime(1880,1,1) : dateFrom),
+				DateTo=DateOnly.FromDateTime(dateTo.Year<=1880 ? new DateTime(2100,1,1) : dateTo),
+				ProvNums=comboBoxMultiProv.IsAllSelected ? null : comboBoxMultiProv.GetSelectedProvNums(),
+				ClinicNums=ReportAnswerL.GetClinicNums(comboClinics),
+				Options=ReportRunL.ToOptions(("ByTreatingProvider",checkUseTreatingProvider.Checked),("BenefitMonth",monthStart),("IncludeAllCoverages",checkIncludeNoIns.Checked),
+					("IncludeWithAppointment",checkIncludePatsWithApts.Checked),("RemainingOver",(decimal)aboveAmount),
+					("BillingTypes",comboBoxMultiBilling.IsAllSelected ? null : comboBoxMultiBilling.GetListSelected<Def>().ConvertAll(x => x.DefNum)),
+					("ProcCodeFrom",string.IsNullOrEmpty(codeRangeFilter.StartRange) ? null : codeRangeFilter.StartRange),
+					("ProcCodeTo",string.IsNullOrEmpty(codeRangeFilter.StartRange) ? null : codeRangeFilter.EndRange),
+					("AllProceduresGeneral",checkBenefitAssumeGeneral.Checked))
+			});
+			if(reportAnswer==null) {
+				return null;
+			}
+			try {
+				return ReportAnswerL.ToDataTable(reportAnswer.GetTable("Patients").Rows,("PatNum",x => x.GetNum("PatNum")),("LName",x => x.GetText("LName")),("FName",x => x.GetText("FName")),
+					("contactMethod",x => RpTreatmentFinder.GetContactText(SetupListCalls.ToEnum<ContactMethod>(x.GetText("PreferRecallMethod"),"runReport","PreferRecallMethod"),
+						x.GetText("HmPhone"),x.GetText("WkPhone"),x.GetText("WirelessPhone"),x.GetText("Email"))),
+					("address",x => x.GetText("Address")+(x.GetText("Address2")=="" ? "" : "\r\n"+x.GetText("Address2"))),
+					("City",x => x.GetText("City")),("State",x => x.GetText("State")),("Zip",x => x.GetText("Zip")),
+					("annualMaxInd",x => GetAmountText(x,"AnnualMax")),("annualMaxFam",x => GetAmountText(x,"AnnualMaxFamily")),
+					("amountUsedInd",x => GetAmountText(x,"AmountUsed")),("amountUsedFam",x => GetAmountText(x,"AmountUsedFamily")),
+					("amountPendingInd",x => GetAmountText(x,"AmountPending")),("amountPendingFam",x => GetAmountText(x,"AmountPendingFamily")),
+					("amountRemainingInd",x => GetAmountText(x,"AmountRemaining")),("amountRemainingFam",x => GetAmountText(x,"AmountRemainingFamily")),
+					("treatmentPlan",x => GetAmountText(x,"TreatmentPlanned")),("carrierName",x => x.GetText("Carrier")),
+					("clinicAbbr",x => PrefC.HasClinicsEnabled ? Clinics.GetAbbr(x.GetNum("ClinicNum")) : ""));
+			}
+			catch(ApiException ex) {//an answer without a column
+				ReportRunL.Tell("TreatmentFinder",ex);
+				return null;
+			}
+		}
+
+		///<summary>RD-8: as the query writes an amount. No maximum is 0.00.</summary>
+		private static string GetAmountText(ReportAnswerRow row,string keyColumn) {
+			return row.GetMoney(keyColumn).ToString("N");
+		}
+
 		///<summary>We have hard coded DataTable col numbers so if the DataTable changes, make sure to change the nunmbers.</summary>
 		private void FillGrid() {
 			if(!textOverAmount.IsValid()) {
@@ -76,6 +122,13 @@ namespace OpenPmsDental{
 			}
 			int monthStart=comboMonthStart.SelectedIndex;
 			double aboveAmount=PIn.Double(textOverAmount.Text);
+			DataTable tableAnswered=null;//null: read from the database
+			if(ReportRuns.IsByApi("TreatmentFinder")) {
+				tableAnswered=ReadPatients(dateFrom,dateTo,monthStart,aboveAmount);
+				if(tableAnswered==null) {
+					return;//cancelled, or the user was told; the list stays
+				}
+			}
 			Stopwatch sw=new Stopwatch();
 			if(ODBuild.IsDebug()) {
 				sw=Stopwatch.StartNew();
@@ -100,7 +153,7 @@ namespace OpenPmsDental{
 			gridMain.ListGridRows.Clear();
 			Cursor=Cursors.WaitCursor;
 			List<long> listClinicNums=comboClinics.ListClinicNumsToShow;
-			using(DataTable table=RpTreatmentFinder.GetTreatmentFinderList(checkIncludeNoIns.Checked,checkIncludePatsWithApts.Checked,monthStart,dateFrom,dateTo,
+			using(DataTable table=tableAnswered ?? RpTreatmentFinder.GetTreatmentFinderList(checkIncludeNoIns.Checked,checkIncludePatsWithApts.Checked,monthStart,dateFrom,dateTo,
 				aboveAmount,comboBoxMultiProv.IsAllSelected ? new List<long>() : comboBoxMultiProv.GetSelectedProvNums(),
 				comboBoxMultiBilling.IsAllSelected ? new List<long>() : comboBoxMultiBilling.GetListSelected<Def>().Select(x => x.DefNum).ToList(),codeRangeFilter.StartRange,codeRangeFilter.EndRange,
 				listClinicNums,checkBenefitAssumeGeneral.Checked,checkUseTreatingProvider.Checked))

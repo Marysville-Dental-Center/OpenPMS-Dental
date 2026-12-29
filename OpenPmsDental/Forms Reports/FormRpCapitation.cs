@@ -6,8 +6,11 @@ using System.ComponentModel;
 using System.Windows.Forms;
 using OpenPmsDental.ReportingComplex;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ReportsArea;
 using System.Data;
 using OpenPmsDental.UI;
+using ApiException=OpenPmsDentalBusiness.Api.ApiException;
+using ReportRunRequest=OpenPmsDentalBusiness.Api.ReportRunRequest;
 
 namespace OpenPmsDental{
 	///<summary></summary>
@@ -67,33 +70,55 @@ namespace OpenPmsDental{
 			report.AddTitle("Title",Lan.g(this,"Capitation Utilization"),fontTitle);
 			report.AddSubTitle("PracTitle",PrefC.GetString(PrefName.PracticeTitle),fontSubTitle);
 			report.AddSubTitle("Date",textDateStart.Text+" - "+textDateEnd.Text,fontSubTitle);
-			DataTable table=RpCapitation.GetCapitationTable(dateStart,dateEnd,textCarrier.Text,isMedOrClinic,Clinics.GetClinicNumsOfAll(Security.CurUser));
-			QueryObject query=report.AddQuery(table,"","",SplitByKind.None,1,true);
-			query.AddColumn("Carrier",150,FieldValueType.String,font);
-			query.GetColumnDetail("Carrier").SuppressIfDuplicate=true;
-			query.AddColumn("Subscriber",120,FieldValueType.String,font);
-			query.GetColumnDetail("Subscriber").SuppressIfDuplicate=true;
-			query.AddColumn("Subsc SSN",70,FieldValueType.String,font);
-			query.GetColumnDetail("Subsc SSN").SuppressIfDuplicate=true;
-			query.AddColumn("Patient",120,FieldValueType.String,font);
-			query.AddColumn("Pat DOB",80,FieldValueType.Date,font);
-			if(Clinics.IsMedicalPracticeOrClinic(Clinics.ClinicNum)) {
-				query.AddColumn("Code",140,FieldValueType.String,font);
-				query.AddColumn("Proc Description",120,FieldValueType.String,font);
-				query.AddColumn("Date",80,FieldValueType.Date,font);
-				query.AddColumn("Standard Fee",60,FieldValueType.Number,font);
-				query.ExportTable.Columns[query.ExportTable.Columns.Count-1].ColumnName="UCR Fee";//25.4 renamed the shown header only. The export keeps its column name.
-				query.AddColumn("Co-Pay",60,FieldValueType.Number,font);
+			ReportAnswer reportAnswer=null;//null: read from the database
+			DataTable table=new DataTable();
+			if(ReportRuns.IsByApi("Capitation")) {
+				reportAnswer=ReportRunL.Run("Capitation",new ReportRunRequest {
+					DateFrom=DateOnly.FromDateTime(dateStart),
+					DateTo=DateOnly.FromDateTime(dateEnd),
+					Text=textCarrier.Text
+				});
+				if(reportAnswer==null) {
+					return;
+				}
+				report.AsOfText=reportAnswer.GetAsOfText();
 			}
 			else {
-				query.AddColumn("Code",50,FieldValueType.String,font);
-				query.AddColumn("Proc Description",120,FieldValueType.String,font);
-				query.AddColumn("Tth",30,FieldValueType.String,font);
-				query.AddColumn("Surf",40,FieldValueType.String,font);
-				query.AddColumn("Date",80,FieldValueType.Date,font);
-				query.AddColumn("Standard Fee",70,FieldValueType.Number,font);
-				query.ExportTable.Columns[query.ExportTable.Columns.Count-1].ColumnName="UCR Fee";//25.4 renamed the shown header only. The export keeps its column name.
-				query.AddColumn("Co-Pay",70,FieldValueType.Number,font);
+				table=RpCapitation.GetCapitationTable(dateStart,dateEnd,textCarrier.Text,isMedOrClinic,Clinics.GetClinicNumsOfAll(Security.CurUser));
+			}
+			try {
+				ReportAnswerTable reportAnswerTable=reportAnswer?.GetTable("Procedures");
+				QueryObject query=reportAnswer==null ? report.AddQuery(table,"","",SplitByKind.None,1,true) : report.AddQuery(reportAnswerTable,"",SplitByKind.None,1,true);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"Carrier",150,"Carrier",FieldValueType.String,font);
+				query.GetColumnDetail("Carrier").SuppressIfDuplicate=true;
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"Subscriber",120,"Subscriber",FieldValueType.String,font);
+				query.GetColumnDetail("Subscriber").SuppressIfDuplicate=true;
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"Subsc SSN",70,x => x.GetText("SubscriberSSN"),font);
+				query.GetColumnDetail("Subsc SSN").SuppressIfDuplicate=true;
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"Patient",120,"Patient",FieldValueType.String,font);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"Pat DOB",80,"PatientBirthdate",FieldValueType.Date,font);
+				if(Clinics.IsMedicalPracticeOrClinic(Clinics.ClinicNum)) {
+					ReportAnswerL.AddColumn(query,reportAnswerTable,"Code",140,"ProcCode",FieldValueType.String,font);
+					ReportAnswerL.AddColumn(query,reportAnswerTable,"Proc Description",120,"Descript",FieldValueType.String,font);
+					ReportAnswerL.AddColumn(query,reportAnswerTable,"Date",80,"Date",FieldValueType.Date,font);
+					ReportAnswerL.AddColumn(query,reportAnswerTable,"Standard Fee",60,"Fee",FieldValueType.Number,font);
+					query.ExportTable.Columns[query.ExportTable.Columns.Count-1].ColumnName="UCR Fee";//25.4 renamed the shown header only. The export keeps its column name.
+					ReportAnswerL.AddColumn(query,reportAnswerTable,"Co-Pay",60,"CoPay",FieldValueType.Number,font);
+				}
+				else {
+					ReportAnswerL.AddColumn(query,reportAnswerTable,"Code",50,"ProcCode",FieldValueType.String,font);
+					ReportAnswerL.AddColumn(query,reportAnswerTable,"Proc Description",120,"Descript",FieldValueType.String,font);
+					ReportAnswerL.AddColumn(query,reportAnswerTable,"Tth",30,"ToothNum",FieldValueType.String,font);
+					ReportAnswerL.AddColumn(query,reportAnswerTable,"Surf",40,"Surf",FieldValueType.String,font);
+					ReportAnswerL.AddColumn(query,reportAnswerTable,"Date",80,"Date",FieldValueType.Date,font);
+					ReportAnswerL.AddColumn(query,reportAnswerTable,"Standard Fee",70,"Fee",FieldValueType.Number,font);
+					query.ExportTable.Columns[query.ExportTable.Columns.Count-1].ColumnName="UCR Fee";//25.4 renamed the shown header only. The export keeps its column name.
+					ReportAnswerL.AddColumn(query,reportAnswerTable,"Co-Pay",70,"CoPay",FieldValueType.Number,font);
+				}
+			}
+			catch(ApiException ex) {//an answer without a column or a sum
+				ReportRunL.Tell("Capitation",ex);
+				return;
 			}
 			if(!report.SubmitQueries()) {
 				//DialogResult=DialogResult.Cancel;

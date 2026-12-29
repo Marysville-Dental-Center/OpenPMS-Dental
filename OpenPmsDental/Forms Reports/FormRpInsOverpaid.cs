@@ -7,9 +7,12 @@ using System.ComponentModel;
 using System.Windows.Forms;
 using OpenPmsDental.ReportingComplex;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ReportsArea;
 using CodeBase;
 using System.Linq;
 using OpenPmsDental.UI;
+using ApiException=OpenPmsDentalBusiness.Api.ApiException;
+using ReportRunRequest=OpenPmsDentalBusiness.Api.ReportRunRequest;
 
 namespace OpenPmsDental{
 ///<summary></summary>
@@ -77,7 +80,6 @@ namespace OpenPmsDental{
 				}
 			}
 			ReportComplex report=new ReportComplex(true,false);
-			Cursor=Cursors.WaitCursor;
 			List<long> listClinicNums=new List<long>();
 			if(PrefC.HasClinicsEnabled) {
 				for(int i=0;i<listClin.SelectedIndices.Count;i++) {
@@ -97,9 +99,26 @@ namespace OpenPmsDental{
 					listClinicNums=Clinics.GetClinicNumsOfAll(Security.CurUser);//"All": every clinic, and what has none. Empty: no limit
 				}
 			}
-			DataTable tableOverpaid=RpInsOverpaid.GetInsuranceOverpaid(dateStart.SelectionStart,dateEnd.SelectionStart,listClinicNums,
-				radioGroupByProc.Checked);
-			Cursor=Cursors.Default;
+			ReportAnswer reportAnswer=null;//null: read from the database
+			DataTable tableOverpaid=new DataTable();
+			if(ReportRuns.IsByApi("InsuranceOverpaid")) {
+				reportAnswer=ReportRunL.Run("InsuranceOverpaid",new ReportRunRequest {
+					DateFrom=DateOnly.FromDateTime(dateStart.SelectionStart),
+					DateTo=DateOnly.FromDateTime(dateEnd.SelectionStart),
+					ClinicNums=!PrefC.HasClinicsEnabled || checkAllClin.Checked ? null : listClinicNums,
+					Options=ReportRunL.ToOptions(("ByProcedure",radioGroupByProc.Checked))
+				});
+				if(reportAnswer==null) {
+					return;
+				}
+				report.AsOfText=reportAnswer.GetAsOfText();
+			}
+			else {
+				Cursor=Cursors.WaitCursor;
+				tableOverpaid=RpInsOverpaid.GetInsuranceOverpaid(dateStart.SelectionStart,dateEnd.SelectionStart,listClinicNums,
+					radioGroupByProc.Checked);
+				Cursor=Cursors.Default;
+			}
 			string subtitleClinics="";
 			if(PrefC.HasClinicsEnabled) {
 				if(checkAllClin.Checked) {
@@ -130,12 +149,20 @@ namespace OpenPmsDental{
 			if(PrefC.HasClinicsEnabled) {
 				report.AddSubTitle("Clinics",subtitleClinics);
 			}
-			QueryObject query=report.AddQuery(tableOverpaid,DateTime.Today.ToShortDateString());
-			query.AddColumn("Pat Name",200,FieldValueType.String);
-			query.AddColumn("Date",90,FieldValueType.Date);
-			query.GetColumnDetail("Date").StringFormat="d";
-			query.AddColumn("Fee",100,FieldValueType.Number);
-			query.AddColumn("InsPaid+W/O",120,FieldValueType.Number);
+			try {
+				string title=DateTime.Today.ToShortDateString();
+				ReportAnswerTable reportAnswerTable=reportAnswer?.GetTable(radioGroupByProc.Checked ? "Procedures" : "Days");
+				QueryObject query=reportAnswer==null ? report.AddQuery(tableOverpaid,title) : report.AddQuery(reportAnswerTable,title);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"Pat Name",200,"Patient",FieldValueType.String);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"Date",90,"Date",FieldValueType.Date);
+				query.GetColumnDetail("Date").StringFormat="d";
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"Fee",100,"Fee",FieldValueType.Number);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"InsPaid+W/O",120,"InsPaidAndWriteOff",FieldValueType.Number);
+			}
+			catch(ApiException ex) {//an answer without a column or a sum
+				ReportRunL.Tell("InsuranceOverpaid",ex);
+				return;
+			}
 			report.AddPageNum();
 			if(!report.SubmitQueries()) {
 				return;

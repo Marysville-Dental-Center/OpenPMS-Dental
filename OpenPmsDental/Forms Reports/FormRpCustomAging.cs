@@ -5,15 +5,20 @@ using System.Drawing;
 using System.Text;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ReportsArea;
 using CodeBase;
 using System.Linq;
 using OpenPmsDental.UI;
 using System.Drawing.Printing;
 using OpenPmsDental.ReportingComplex;
+using ApiException=OpenPmsDentalBusiness.Api.ApiException;
+using ReportRunRequest=OpenPmsDentalBusiness.Api.ReportRunRequest;
 
 namespace OpenPmsDental {
 	public partial class FormRpCustomAging:FormODBase {
 		private AgingOptions _agingOptions;
+		///<summary>When the list was read, for the page. "" when from the database.</summary>
+		private string _asOfText="";
 
 		public FormRpCustomAging() {
 			InitializeComponent();
@@ -114,7 +119,7 @@ namespace OpenPmsDental {
 			gridMain.ListGridRows.Clear();
 			foreach(AgingPat agingPatCur in listAgingPats) {
 				GridRow row = new GridRow();
-				string patName = agingPatCur.Pat.LName + ", " + agingPatCur.Pat.FName;
+				string patName = agingPatCur.NameAnswered ?? agingPatCur.Pat.LName + ", " + agingPatCur.Pat.FName;
 				row.Cells.Add(patName);
 				totalZeroThirty +=agingPatCur.BalZeroThirty;
 				row.Cells.Add(agingPatCur.BalZeroThirty.ToStringNetFx("f"));
@@ -218,6 +223,57 @@ namespace OpenPmsDental {
 		}
 		#endregion
 
+		///<summary>RD-8: reads the balances through the OpenPMS API. Null when the user cancelled or was told why not.</summary>
+		private List<AgingPat> ReadBalances(AgingOptions agingOptions) {
+			List<string> listInclude=new List<string>();
+			foreach((AgingOptions.AgingInclude agingInclude,string value) in new[] {
+				(AgingOptions.AgingInclude.ProcedureFees,"Procedures"),
+				(AgingOptions.AgingInclude.Adjustments,"Adjustments"),
+				(AgingOptions.AgingInclude.PayPlanCharges,"PayPlanCharges"),
+				(AgingOptions.AgingInclude.PayPlanCredits,"PayPlanProduction"),
+				(AgingOptions.AgingInclude.PatPayments,"PatientPayments"),
+				(AgingOptions.AgingInclude.InsPayments,"InsurancePayments"),
+				(AgingOptions.AgingInclude.InsEsts,"InsuranceEstimates"),
+				(AgingOptions.AgingInclude.Writeoffs,"WriteOffs"),
+				(AgingOptions.AgingInclude.WriteoffEsts,"WriteOffEstimates") })
+			{
+				if(agingOptions.AgingInc.HasFlag(agingInclude)) {
+					listInclude.Add(value);
+				}
+			}
+			ReportAnswer reportAnswer=ReportRunL.Run("CustomAging",new ReportRunRequest {
+				AsOf=DateOnly.FromDateTime(agingOptions.DateAsOf),
+				ProvNums=agingOptions.ListProvs?.Select(x => x.ProvNum).ToList(),
+				ClinicNums=!PrefC.HasClinicsEnabled ? null : agingOptions.ListClins?.Select(x => x.ClinicNum).ToList(),
+				Options=ReportRunL.ToOptions(("Include",listInclude),("WriteOffsBy",agingOptions.WriteoffOptions.ToString()),("ByFamily",agingOptions.FamGroup==AgingOptions.FamilyGrouping.Family),
+					("AgeCredits",agingOptions.AgeCredits),("Age",agingOptions.AgeAccount.ToString()),
+					("Credits",agingOptions.NegativeBalOptions==AgingOptions.NegativeBalAgingOptions.ShowOnly ? "Only" : agingOptions.NegativeBalOptions.ToString()),
+					("ExcludeInactive",agingOptions.ExcludeInactive),("ExcludeArchived",agingOptions.ExcludeArchive),("ExcludeBadAddress",agingOptions.ExcludeBadAddress),
+					("BillingTypes",agingOptions.ListBillTypes?.Select(x => x.DefNum).ToList()))
+			});
+			if(reportAnswer==null) {
+				return null;
+			}
+			try {
+				List<AgingPat> listAgingPats=reportAnswer.GetTable("Balances").Rows.Select(x => new AgingPat {
+					Pat=new Patient { PatNum=x.GetNum("PatNum") },
+					NameAnswered=x.GetText("Patient"),
+					FullNameAnswered=x.GetText("PatientFullName"),
+					BalZeroThirty=(double)x.GetMoney("Bal0To30"),
+					BalThirtySixty=(double)x.GetMoney("Bal31To60"),
+					BalSixtyNinety=(double)x.GetMoney("Bal61To90"),
+					BalOverNinety=(double)x.GetMoney("BalOver90"),
+					BalTotal=(double)x.GetMoney("BalTotal")
+				}).ToList();
+				_asOfText=reportAnswer.GetAsOfText();
+				return listAgingPats;
+			}
+			catch(ApiException ex) {//an answer without a column
+				ReportRunL.Tell("CustomAging",ex);
+				return null;
+			}
+		}
+
 		private void butRefresh_Click(object sender,EventArgs e) {
 			//refresh aging list
 			//refill the grid
@@ -241,7 +297,7 @@ namespace OpenPmsDental {
 			if(dateAsOf.Year<1880) {
 				dateAsOf=DateTime.Today;
 			}
-			_agingOptions = new AgingOptions {
+			AgingOptions agingOptions = new AgingOptions {
 				DateAsOf = dateAsOf,
 				AgingInc = GetAgingIncludes(),
 				WriteoffOptions = GetWriteoffOptions(),
@@ -257,10 +313,20 @@ namespace OpenPmsDental {
 				ListBillTypes = checkAllBillType.Checked ? null : listBoxBillTypes.GetListSelected<Def>(),
 				AgeCredits = checkAgeCredits.Checked,
 			};
-			if(_agingOptions.AgingInc == (AgingOptions.AgingInclude.None)) {
+			if(agingOptions.AgingInc == (AgingOptions.AgingInclude.None)) {
 				MsgBox.Show(this,"You must select at least one transaction type to include.");
 				return;
 			}
+			if(ReportRuns.IsByApi("CustomAging")) {
+				List<AgingPat> listAgingPats=ReadBalances(agingOptions);
+				if(listAgingPats==null) {
+					return;//cancelled, or the user was told; the list stays with its choices
+				}
+				_agingOptions=agingOptions;
+				FillGrid(listAgingPats);
+				return;
+			}
+			_agingOptions=agingOptions;
 			FillGrid(RpCustomAging.GetAgingList(_agingOptions));
 		}
 
@@ -302,7 +368,7 @@ namespace OpenPmsDental {
 			//Uses the grid's rows so that the user's row sorting selection is retained.
 			foreach(AgingPat agingPatCur in gridMain.ListGridRows.Select(x => (AgingPat)x.Tag)) {
 				DataRow row = tableReportCur.NewRow();
-				row["Patient"] = agingPatCur.Pat.GetNameLF();
+				row["Patient"] = agingPatCur.FullNameAnswered ?? agingPatCur.Pat.GetNameLF();
 				row["0_30"] = agingPatCur.BalZeroThirty.ToStringNetFx("f");
 				row["31_60"] = agingPatCur.BalThirtySixty.ToStringNetFx("f");
 				row["61_90"] = agingPatCur.BalSixtyNinety.ToStringNetFx("f");
@@ -311,6 +377,7 @@ namespace OpenPmsDental {
 				tableReportCur.Rows.Add(row);
 			}
 			ReportComplex report=new ReportComplex(true,false);
+			report.AsOfText=_asOfText;
 			report.ReportName=Lan.g(this,"Custom Aging of Accounts Receivable");
 			report.AddTitle("Custom Aging Report",Lan.g(this,"Custom Aging of Accounts Receivable"));
 			report.AddSubTitle("PracTitle",PrefC.GetString(PrefName.PracticeTitle));

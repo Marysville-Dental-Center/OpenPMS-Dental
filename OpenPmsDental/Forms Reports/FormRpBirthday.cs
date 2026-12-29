@@ -9,8 +9,11 @@ using System.Windows.Forms;
 using OpenPmsDental.ReportingComplex;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ReportsArea;
 using CodeBase;
 using OpenPmsDentalBusiness.Api.PreferencesArea;
+using ApiException=OpenPmsDentalBusiness.Api.ApiException;
+using ReportRunRequest=OpenPmsDentalBusiness.Api.ReportRunRequest;
 
 namespace OpenPmsDental
 {
@@ -111,6 +114,29 @@ namespace OpenPmsDental
 			});
 		}
 
+		///<summary>For the list and for the cards. Null when it is read through the OpenPMS API (RD-8) and the user cancelled or was told why not. asOfText: when it was read, for the page.</summary>
+		private DataTable ReadBirthdays(DateTime dateFrom,DateTime dateTo,out string asOfText) {
+			asOfText="";
+			if(!ReportRuns.IsByApi("Birthdays")) {
+				return RpBirthday.GetBirthdayTable(dateFrom,dateTo,Clinics.GetClinicNumsOfAll(Security.CurUser));
+			}
+			ReportAnswer reportAnswer=ReportRunL.Run("Birthdays",new ReportRunRequest { DateFrom=DateOnly.FromDateTime(dateFrom),DateTo=DateOnly.FromDateTime(dateTo) });
+			if(reportAnswer==null) {
+				return null;
+			}
+			try {
+				DataTable table=ReportAnswerL.ToDataTable(reportAnswer.GetTable("Patients").Rows,("LName",x => x.GetText("LName")),("FName",x => x.GetText("FName")),("Preferred",x => x.GetText("Preferred")),
+					("Address",x => x.GetText("Address")),("Address2",x => x.GetText("Address2")),("City",x => x.GetText("City")),("State",x => x.GetText("State")),("Zip",x => x.GetText("Zip")),
+					("Birthdate",x => x.GetDate("PatientBirthdate")),("Age",x => x.GetNum("Age")));
+				asOfText=reportAnswer.GetAsOfText();
+				return table;
+			}
+			catch(ApiException ex) {//an answer without a column
+				ReportRunL.Tell("Birthdays",ex);
+				return null;
+			}
+		}
+
 		private void butPostcards_Click(object sender,EventArgs e) {
 			if(!validDateFrom.IsValid() || !validDateTo.IsValid()) {
 				MsgBox.Show(this,"Please fix data entry errors first.");
@@ -126,7 +152,11 @@ namespace OpenPmsDental
 				MsgBox.Show(this,"Date range must not exceed 1 year.");
 				return;
 			}
-			BirthdayTable=RpBirthday.GetBirthdayTable(dateFrom,dateTo,Clinics.GetClinicNumsOfAll(Security.CurUser));
+			DataTable table=ReadBirthdays(dateFrom,dateTo,out _);
+			if(table==null) {
+				return;
+			}
+			BirthdayTable=table;
 			if(BirthdayTable.Rows.Count==0) {
 				MsgBox.Show(this,"No postcards to preview.");
 				return;
@@ -257,7 +287,12 @@ namespace OpenPmsDental
 				MsgBox.Show(this,"Date range must not exceed 1 year.");
 				return;
 			}
+			DataTable table=ReadBirthdays(dateFrom,dateTo,out string asOfText);
+			if(table==null) {
+				return;
+			}
 			ReportComplex report=new ReportComplex(true,false);
+			report.AsOfText=asOfText;
 			Font font=new Font("Tahoma",9);
 			Font fontTitle=new Font("Tahoma",17,FontStyle.Bold);
 			Font fontSubTitle=new Font("Tahoma",10,FontStyle.Bold);
@@ -265,7 +300,7 @@ namespace OpenPmsDental
 			report.AddTitle("Title",Lan.g(this,"Birthdays"),fontTitle);
 			report.AddSubTitle("PracTitle",PrefC.GetString(PrefName.PracticeTitle),fontSubTitle);
 			report.AddSubTitle("Date",dateFrom.ToShortDateString()+" - "+dateTo.ToShortDateString(),fontSubTitle);
-			QueryObject query=report.AddQuery(RpBirthday.GetBirthdayTable(dateFrom,dateTo,Clinics.GetClinicNumsOfAll(Security.CurUser)),"","",SplitByKind.None,1,true);
+			QueryObject query=report.AddQuery(table,"","",SplitByKind.None,1,true);
 			query.AddColumn("LName",90,FieldValueType.String,font);
 			query.AddColumn("FName",90,FieldValueType.String,font);
 			query.AddColumn("Preferred",90,FieldValueType.String,font);

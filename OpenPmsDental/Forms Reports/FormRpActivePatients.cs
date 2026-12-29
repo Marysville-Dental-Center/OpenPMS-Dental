@@ -5,9 +5,12 @@ using System.Drawing;
 using System.Text;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ReportsArea;
 using OpenPmsDental.ReportingComplex;
 using System.Linq;
 using OpenPmsDental.UI;
+using ApiException=OpenPmsDentalBusiness.Api.ApiException;
+using ReportRunRequest=OpenPmsDentalBusiness.Api.ReportRunRequest;
 
 namespace OpenPmsDental {
 	public partial class FormRpActivePatients:FormODBase {
@@ -184,8 +187,26 @@ namespace OpenPmsDental {
 					listPatientStatusEnums.Add((long)_listPatientStatuses[listPatientStatuses.SelectedIndices[i]]);
 				}
 			}
-			DataTable tablePats=RpActivePatients.GetActivePatientTable(dateStart.SelectionStart,dateEnd.SelectionStart,listProvNums,listClinicNums
-				,listBillingTypeDefNums,listPatientStatusEnums,checkAllProv.Checked,checkAllClin.Checked,checkAllBilling.Checked);
+			ReportAnswer reportAnswer=null;//null: read from the database
+			DataTable tablePats=new DataTable();
+			if(ReportRuns.IsByApi("ActivePatients")) {
+				reportAnswer=ReportRunL.Run("ActivePatients",new ReportRunRequest {
+					DateFrom=DateOnly.FromDateTime(dateStart.SelectionStart),
+					DateTo=DateOnly.FromDateTime(dateEnd.SelectionStart),
+					ProvNums=checkAllProv.Checked ? null : listProvNums,
+					ClinicNums=!PrefC.HasClinicsEnabled || checkAllClin.Checked ? null : listClinicNums,
+					Options=ReportRunL.ToOptions(("BillingTypes",checkAllBilling.Checked ? null : listBillingTypeDefNums),
+						("PatStatuses",checkAllPatStatus.Checked ? null : listPatientStatusEnums.ConvertAll(x => ((PatientStatus)x).ToString())))
+				});
+				if(reportAnswer==null) {
+					return;
+				}
+				report.AsOfText=reportAnswer.GetAsOfText();
+			}
+			else {
+				tablePats=RpActivePatients.GetActivePatientTable(dateStart.SelectionStart,dateEnd.SelectionStart,listProvNums,listClinicNums
+					,listBillingTypeDefNums,listPatientStatusEnums,checkAllProv.Checked,checkAllClin.Checked,checkAllBilling.Checked);
+			}
 			string subtitleProvs="";
 			string subtitleClinics="";
 			string subtitleBilling="";
@@ -255,22 +276,32 @@ namespace OpenPmsDental {
 			}
 			report.AddSubTitle("Billing",subtitleBilling);
 			report.AddSubTitle("Patient Status",subtitlePatStatus);
-			QueryObject query;
-			if(PrefC.HasClinicsEnabled) {
-				query=report.AddQuery(tablePats,"","clinic",SplitByKind.Value,0);
+			try {
+				ReportAnswerTable reportAnswerTable=reportAnswer?.GetTable("Patients");
+				QueryObject query;
+				if(reportAnswerTable!=null) {
+					query=report.AddQuery(reportAnswerTable,"",PrefC.HasClinicsEnabled ? SplitByKind.Definition : SplitByKind.None,0,true,PrefC.HasClinicsEnabled ? ReportAnswerL.GetClinicNames("") : null);
+				}
+				else if(PrefC.HasClinicsEnabled) {
+					query=report.AddQuery(tablePats,"","clinic",SplitByKind.Value,0);
+				}
+				else {
+					query=report.AddQuery(tablePats,"","",SplitByKind.None,0);
+				}
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"Name",150,"Patient",FieldValueType.String);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"Provider",80,x => Providers.GetAbbr(x.GetNum("PriProv")));
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"Address",150,"Address",FieldValueType.String);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"Address2",90,"Address2",FieldValueType.String);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"City",100,"City",FieldValueType.String);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"State",40,"State",FieldValueType.String);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"Zip",70,"Zip",FieldValueType.String);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"Carrier",120,"Carrier",FieldValueType.String);
+				query.AddGroupSummaryField("Patient Count:","Carrier","Name",SummaryOperation.Count);
 			}
-			else {
-				query=report.AddQuery(tablePats,"","",SplitByKind.None,0);
+			catch(ApiException ex) {//an answer without a column or a sum
+				ReportRunL.Tell("ActivePatients",ex);
+				return;
 			}
-			query.AddColumn("Name",150,FieldValueType.String);
-			query.AddColumn("Provider",80,FieldValueType.String);
-			query.AddColumn("Address",150,FieldValueType.String);
-			query.AddColumn("Address2",90,FieldValueType.String);
-			query.AddColumn("City",100,FieldValueType.String);
-			query.AddColumn("State",40,FieldValueType.String);
-			query.AddColumn("Zip",70,FieldValueType.String);
-			query.AddColumn("Carrier",120,FieldValueType.String);
-			query.AddGroupSummaryField("Patient Count:","Carrier","Name",SummaryOperation.Count);
 			report.AddPageNum();
 			if(!report.SubmitQueries()) {
 				return;
