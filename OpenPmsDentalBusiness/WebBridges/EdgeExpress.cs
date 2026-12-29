@@ -594,7 +594,7 @@ namespace OpenPmsDentalBusiness {
 					case XWebResponseCodes.TransactionCancelled:
 						return Lans.g("EdgeExpress","Card entry was cancelled. No charge was made.");
 					case XWebResponseCodes.PartialApproval:
-						return Lans.g("EdgeExpress","The card processor approved only a part of the amount:")+" "+xWebResponse.Amount.ToString("c");
+						return Lans.g("EdgeExpress","The card processor approved only a part of the amount:")+" "+xWebResponse.Amount.ToStringNetFx("c");
 				}
 				if(xWebResponse.TransactionStatus==XWebTransactionStatus.EdgeExpressPending) {
 					return Lans.g("EdgeExpress","Payment status unknown. The program will keep checking with the card processor.");

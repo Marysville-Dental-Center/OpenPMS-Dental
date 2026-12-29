@@ -66,7 +66,7 @@ namespace OpenPmsDentalBusiness.VendorDirect {
 			if(xWebResponse.XWebResponseCode==XWebResponseCodes.PartialApproval) {
 				text=Lans.g("CardAnswer","The card processor approved only a part of the amount");
 				if(xWebResponse.Amount!=0) {
-					text+=" ("+Math.Abs(xWebResponse.Amount).ToString("c")+")";
+					text+=" ("+Math.Abs(xWebResponse.Amount).ToStringNetFx("c")+")";
 				}
 			}
 			else if(xWebResponse.XWebResponseCode==XWebResponseCodes.Pending) {

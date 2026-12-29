@@ -2619,7 +2619,7 @@ namespace OpenPmsDental {
 			if(rcmResponse.IsUnknown) {
 				string messageUnknown=Lan.g(this,"The terminal's answer does not say whether the transaction went through.")+(string.IsNullOrWhiteSpace(rcmResponse.RESULTMSG) ? "" : " "+rcmResponse.RESULTMSG);
 				if(PIn.Double(rcmResponse.APPROVEDAMOUNT)>0) {
-					messageUnknown+=" "+Lan.g(this,"Approved amount")+": "+PIn.Double(rcmResponse.APPROVEDAMOUNT).ToString("c")+". "+Lan.g(this,"If you save this payment, change its amount to that.");
+					messageUnknown+=" "+Lan.g(this,"Approved amount")+": "+PIn.Double(rcmResponse.APPROVEDAMOUNT).ToStringNetFx("c")+". "+Lan.g(this,"If you save this payment, change its amount to that.");
 				}
 				return TakeCardChargeDoubt(new CardChargeDoubt("Global Payments V1",GetEdgeExpressTransactionName(edgeExpressTransType),(decimal)amt,Security.CurComputerName,
 					string.IsNullOrEmpty(rcmResponse.TRANSACTIONID) ? "invoice number "+(GetReferenceOfRun()=="" ? "PAT"+_patient.PatNum : GetReferenceOfRun()) : "transaction "+rcmResponse.TRANSACTIONID,
