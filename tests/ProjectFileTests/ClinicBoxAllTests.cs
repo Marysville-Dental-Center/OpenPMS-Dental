@@ -36,7 +36,7 @@ namespace ProjectFileTests {
 			["FormRpInsPayPlansPastDue.cs"]=3,
 			["FormTrackNext.SchedulingReleases.cs"]=1,//0 is every clinic to the OpenPMS API; the list of planned appointments limits it
 			["FrmReferralSelect.xaml.cs"]=2,
-			["FormLabCases.cs"]=1,
+			["FormLabCases.cs"]=2,//the second: All asks the OpenPMS API for no clinic, and it gives those of the user
 			["FormPayPlanTemplates.cs"]=2,
 			//Reports that ask for a clinic when none is chosen, or say in the heading what is chosen. Their All has the hidden clinics and what has no clinic.
 			["FormRpClaimNotSent.cs"]=3,
