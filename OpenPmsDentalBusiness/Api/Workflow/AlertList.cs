@@ -133,6 +133,12 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		///<summary>MA-ROUTE-LEDGER (docs/specs/charges-not-finished.md): a run of finance, billing or late charges that did not get to its end (Code charges_stopped.{n}): Charges Not Finished on the run.
 		///</summary>
 		ChargeRun,
+		///<summary>READS-L1 (docs/specs/api-quickbooks-online.md): nobody knows whether QuickBooks Online has a deposit (Code quickbooks_send_in_doubt.{n}): Edit Deposit Slip on it.</summary>
+		Deposit,
+		///<summary>READS-L1: nobody knows whether a postcard order was placed (Code postcards_order_in_doubt.{n}): Postcards on the order's clinic, where it is the first one.</summary>
+		PostcardOrder,
+		///<summary>READS-L1: the client certificate for prescription monitoring ends soon (Code pdmp_certificate_ends.{clinic}, 0 the default): Client Certificate of that clinic.</summary>
+		PdmpCertificate,
 		///<summary>OpenMedLab (ActionKeys.MedLabNum), or the resource /medlabs/{n}: Medical Lab Edit on that lab, with its patient selected.</summary>
 		MedLab,
 	}
@@ -157,12 +163,15 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		public long JobNum { get; }
 		///<summary>CH-AUTO-2: the patient the action's numbers name (ActionKeys.PatNum), 0 when none.</summary>
 		public long PatNum { get; }
+		///<summary>PostcardOrder: the clinic of the alert, null when it names none.</summary>
+		public long? ClinicNum { get; }
 
-		public AlertOpenTarget(AlertOpenKind alertOpenKind,long num,long jobNum,long patNum=0) {
+		public AlertOpenTarget(AlertOpenKind alertOpenKind,long num,long jobNum,long patNum=0,long? clinicNum=null) {
 			Kind=alertOpenKind;
 			Num=num;
 			JobNum=jobNum;
 			PatNum=patNum;
+			ClinicNum=clinicNum;
 		}
 
 		///<summary>The window Open goes to, for the line under the Open button ("Window to open: ...").</summary>
@@ -193,6 +202,12 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 						return "Card Transactions";
 					case AlertOpenKind.ChargeRun:
 						return "Charges Not Finished";
+					case AlertOpenKind.Deposit:
+						return "Edit Deposit Slip";
+					case AlertOpenKind.PostcardOrder:
+						return "Postcards";
+					case AlertOpenKind.PdmpCertificate:
+						return "Client Certificate";
 					case AlertOpenKind.Payment:
 						return "the payment";
 					case AlertOpenKind.ProgramLink:
@@ -438,6 +453,7 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		private static readonly Regex _regexResourceVendor=new Regex(@"^(?:/api/v1)?/(?:(payments|programlinks)/([1-9][0-9]{0,18})"
 			+@"|(carecredit/responses)(?:/[1-9][0-9]{0,18})?)$",RegexOptions.CultureInvariant);
 		private static readonly Regex _regexChargesStopped=new Regex(@"\Acharges_stopped\.([1-9][0-9]{0,17})\z",RegexOptions.CultureInvariant);
+		private static readonly Regex _regexServerLink=new Regex(@"\A(quickbooks_send_in_doubt|postcards_order_in_doubt|pdmp_certificate_ends)\.(0|[1-9][0-9]{0,17})\z",RegexOptions.CultureInvariant);
 		private static readonly Regex _regexResourceCard=new Regex(@"^(?:/api/v1)?/(cardtransactions|recurringcharges|ledgersaves)/([1-9][0-9]{0,18})$",RegexOptions.CultureInvariant);
 
 		///<summary>The program's unread alerts for the menu: the items less the ones this user read, as Open Dental counts them (never below 0).</summary>
@@ -860,6 +876,10 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 			if(matchCharges.Success) {
 				return new AlertOpenTarget(AlertOpenKind.ChargeRun,long.Parse(matchCharges.Groups[1].Value,NumberStyles.None,CultureInfo.InvariantCulture),0);
 			}
+			AlertOpenTarget? alertOpenTargetServerLink=GetOpenTargetServerLink(code,workflowAlert.ClinicNum);
+			if(alertOpenTargetServerLink!=null) {
+				return alertOpenTargetServerLink;
+			}
 			long interventionNum=OpenPmsApiInterventions.GetInterventionNum(workflowAlert.Resource);
 			if(interventionNum>0) {
 				return new AlertOpenTarget(AlertOpenKind.Intervention,interventionNum,0);
@@ -898,6 +918,23 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 				return new AlertOpenTarget(AlertOpenKind.WorkflowJob,workflowAlert.JobNum.Value,workflowAlert.JobNum.Value);
 			}
 			return AlertOpenTarget.None;
+		}
+
+		///<summary>READS-L1: the alerts of the services that the server asks in place of the program, by their Code. Null for any other, and while the program asks them itself.</summary>
+		private static AlertOpenTarget? GetOpenTargetServerLink(string code,long? clinicNum) {
+			Match match=code.Length<=80 ? _regexServerLink.Match(code) : Match.Empty;
+			if(!match.Success) {
+				return null;
+			}
+			long num=long.Parse(match.Groups[2].Value,NumberStyles.None,CultureInfo.InvariantCulture);
+			switch(match.Groups[1].Value) {
+				case "quickbooks_send_in_doubt":
+					return num>0 && Ledger.QuickBooksOnlineCalls.IsOn() ? new AlertOpenTarget(AlertOpenKind.Deposit,num,0) : null;
+				case "postcards_order_in_doubt":
+					return num>0 && ProgramLinks.PostcardCalls.IsOn() ? new AlertOpenTarget(AlertOpenKind.PostcardOrder,num,0,clinicNum:clinicNum) : null;
+				default:
+					return Clinical.PdmpCalls.IsOn() ? new AlertOpenTarget(AlertOpenKind.PdmpCertificate,num,0) : null;
+			}
 		}
 
 		///<summary>CH-AUTO-2 (clearinghouse-automation-program.md, part C): where the alert's Action goes, with the number it needs from ActionKeys:
@@ -981,10 +1018,12 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 				case AlertOpenKind.RecurringChargeInDoubt:
 				case AlertOpenKind.LedgerSave:
 				case AlertOpenKind.ChargeRun:
+				case AlertOpenKind.Deposit://as a payment
 				case AlertOpenKind.Provider://the radiology order list
 				case AlertOpenKind.MedLab:
 					return AlertListTab.PatientsAppointments;
 				case AlertOpenKind.ProgramLink:
+				case AlertOpenKind.PdmpCertificate:
 				case AlertOpenKind.SetupClearinghouses:
 				case AlertOpenKind.SetupClearinghouse:
 				case AlertOpenKind.SetupClearinghousePayers:

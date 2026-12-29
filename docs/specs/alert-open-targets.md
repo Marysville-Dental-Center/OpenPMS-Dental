@@ -103,6 +103,14 @@ Two alerts of the API since the specification `b1486fa` (2026-12-25); neither ha
 - `stock_change_unfinished.<n>`: a change of supplies stopped with something written, more than an hour ago, and what is on hand may be wrong. It opens **Supply Inventory** on the supply of its `Resource`, `/supplies/{n}` (the first, when it
   names several), on **Jobs and system** with the other alerts about supplies. It goes away by itself.
 
+### A service that the server asks in place of the program
+
+Three alerts of the API have a code with the record's number and no action. They open their window once the program links are read through the API, which no build does yet ([READS-L1](../port-notes/READS-L1.md)); until then they open as any other alert:
+
+- `quickbooks_send_in_doubt.<DepositNum>`: **Edit Deposit Slip** on the deposit, where Check QBO asks whether QuickBooks Online has it; the permission of Manage > Deposits, on **Patients and appointments** as a payment. A deleted deposit: "This deposit no longer exists."
+- `postcards_order_in_doubt.<PostcardOrderNum>`: **Postcards** on the alert's clinic, where the order is the first one under Recent Orders with Settle; its menu's checks, on **Jobs and system**.
+- `pdmp_certificate_ends.<ClinicNum>`: **Client Certificate** of that clinic (0: the default); Setup and the permission for the settings of program links with high security, on **Setup**.
+
 Supplies are named by their description, not by number: `Supply` is a kind of record that the API's texts name ([record-names.md](record-names.md#4-how-each-record-is-named)), and a double-click on the name opens Supply Inventory as well.
 
 ## Back to the specification

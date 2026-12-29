@@ -261,6 +261,16 @@ namespace OpenPmsDental {
 					case AlertOpenKind.LedgerSave:
 						OpenCardTransactions(0,0,alertOpenTarget.Num);
 						return;
+					case AlertOpenKind.Deposit://READS-L1: whether QuickBooks Online has it, the deposit slip with its question
+						OpenWorkflowAlertDeposit(alertOpenTarget.Num);
+						return;
+					case AlertOpenKind.PostcardOrder://READS-L1: whether the order was placed, Postcards (with its menu's checks) on the order's clinic
+						VendorDirect.PostcardsMenu.Open(alertOpenTarget.ClinicNum);
+						PollWorkflowAlertsSoon();
+						return;
+					case AlertOpenKind.PdmpCertificate://READS-L1: the certificate ends soon, where another one is imported
+						OpenWorkflowAlertPdmpCertificate(alertOpenTarget.Num);
+						return;
 					case AlertOpenKind.Payment://OS-VENDOR: a PaySimple ACH payment that failed
 						OpenWorkflowAlertPayment(alertOpenTarget.Num);
 						return;
@@ -629,6 +639,39 @@ namespace OpenPmsDental {
 			Family family=Patients.GetFamily(patient.PatNum);
 			using FormPayment formPayment=new FormPayment(patient,family,payment,false);
 			formPayment.ShowDialog();
+		}
+
+		///<summary>READS-L1: the deposit whose send to QuickBooks Online is in doubt, with the permission of Manage > Deposits.</summary>
+		private async void OpenWorkflowAlertDeposit(long depositNum) {
+			if(!Security.IsAuthorized(EnumPermType.DepositSlips,DateTime.Today)) {
+				return;
+			}
+			try {
+				OpenPmsDentalBusiness.Deposit? deposit=await System.Threading.Tasks.Task.Run(() => Deposits.GetOne(depositNum));
+				if(IsDisposed) {
+					return;
+				}
+				if(deposit==null) {
+					MsgBox.Show(this,"This deposit no longer exists.");
+					return;
+				}
+				using FormDepositEdit formDepositEdit=new FormDepositEdit(deposit);
+				formDepositEdit.ShowDialog();
+				PollWorkflowAlertsSoon();
+			}
+			catch(Exception ex) {
+				FriendlyException.Show(Lan.g(this,"The deposit could not be opened."),ex);
+			}
+		}
+
+		///<summary>READS-L1: Client Certificate as the setup of the program link opens it, with both permissions.</summary>
+		private void OpenWorkflowAlertPdmpCertificate(long clinicNum) {
+			if(!Security.IsAuthorized(EnumPermType.Setup) || !Security.IsAuthorized(EnumPermType.ManageHighSecurityProgProperties)) {
+				return;
+			}
+			using FormPdmpClientCertificate formPdmpClientCertificate=new FormPdmpClientCertificate(Programs.GetCur(ProgramName.Bamboo),clinicNum);
+			formPdmpClientCertificate.ShowDialog();
+			PollWorkflowAlertsSoon();
 		}
 
 		///<summary>OS-VENDOR: the setup window of the program link an alert names (Podium, CareCredit, PaySimple, Transworld), as Program Links opens

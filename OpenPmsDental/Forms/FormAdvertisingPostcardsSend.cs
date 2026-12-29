@@ -36,6 +36,9 @@ namespace OpenPmsDental {
 		///<summary>Bumped on each design change, so a slow proof download for an earlier design is ignored.</summary>
 		private int _proofRequestId;
 
+		///<summary>The clinic to start with, when the user may see it. Null: the one of the main window.</summary>
+		public long? ClinicNumFirst { get; set; }
+
 		public FormAdvertisingPostcardsSend() {
 			InitializeComponent();
 			InitializeLayoutManager();
@@ -65,7 +68,7 @@ namespace OpenPmsDental {
 			for(int i=0;i<listClinics.Count;i++) {
 				comboClinic.Items.Add(listClinics[i].Abbr,listClinics[i]);
 			}
-			int index=comboClinic.Items.GetAll<Clinic>().FindIndex(x => x.ClinicNum==Clinics.ClinicNum);
+			int index=comboClinic.Items.GetAll<Clinic>().FindIndex(x => x.ClinicNum==(ClinicNumFirst??Clinics.ClinicNum));
 			comboClinic.SelectedIndex=Math.Max(0,index);
 			_clinicNum=comboClinic.GetSelected<Clinic>()?.ClinicNum??0;
 		}

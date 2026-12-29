@@ -18,8 +18,8 @@ namespace OpenPmsDental.VendorDirect {
 			return Programs.IsEnabled(ProgramName.PostcardMania);
 		}
 
-		///<summary>Runs when the user clicks Tools > Advertising > Postcards.</summary>
-		public static void Open() {
+		///<summary>Runs when the user clicks Tools > Advertising > Postcards. clinicNum: the clinic to start with, null for the one of the main window.</summary>
+		public static void Open(long? clinicNum=null) {
 			if(!IsAvailable()) {
 				//The menu is hidden in this case; this covers a stale menu after another workstation turned the integration off.
 				MsgBox.Show("PostcardsMenu","Postcards are turned off. They can be turned on in Setup, Program Links, PostcardMania.");
@@ -39,7 +39,7 @@ namespace OpenPmsDental.VendorDirect {
 					return;
 				}
 			}
-			using FormAdvertisingPostcardsSend formAdvertisingPostcardsSend=new FormAdvertisingPostcardsSend();
+			using FormAdvertisingPostcardsSend formAdvertisingPostcardsSend=new FormAdvertisingPostcardsSend { ClinicNumFirst=clinicNum };
 			formAdvertisingPostcardsSend.ShowDialog();
 		}
 	}
