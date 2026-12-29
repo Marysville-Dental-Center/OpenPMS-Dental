@@ -107,7 +107,7 @@ The names of patients are made up, phones are 555-01xx, and nothing in an action
 
 ## Reads
 
-A read that the API can answer is compared with the program's own, on database B, one after the other in one process, for four users ([READS-G10](../../docs/port-notes/READS-G10.md)). An ordinary run of `ReadsTests` does it on scratch databases: direct against direct, and through a stand-in for the service. There five databases with the same rows, each with a process and a stand-in of its own, share the reads out among them (`ReadRun.Beside`), and the short tests run five at a time; every other class says `[DoNotParallelize]`. Against the kit there is one database, and the reads run one after the other:
+A read that the API can answer is compared with the program's own, on database B, one after the other in one process, for four users ([READS-G10](../../docs/port-notes/READS-G10.md)). An ordinary run of `ReadsTests` does it on scratch databases: direct against direct, and through a stand-in for the service. There five databases with the same rows, each with a process and a stand-in of its own, share the reads out among them (`ReadRun.Beside`), and the short tests run five at a time; every other class says `[DoNotParallelize]`. Whether a read wrote anything is asked of the database after every single one; only direct against direct is that left out when none of the process's statements may have written, and there the database is asked before and after each read's cases, where a change that no statement explains stops the read. Against the kit there is one database, and the reads run one after the other:
 
 ```powershell
 .\tools\ApiTrial\Run-ApiTrial.ps1 -Settings C:\trial\trial-info.txt -Reset C:\trial\reset.cmd -Service 0123abcd -Areas Reads

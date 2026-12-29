@@ -190,18 +190,16 @@ namespace ApiTrialTests.Reads {
 				_dictWrites[readTrial.Name]=readWrites=new ReadWrites(readTrial.Writes.Select(x => ((int)x).ToString(CultureInfo.InvariantCulture)),readTrial.IsLineEachTime || _requestRecorder==null,
 					readTrial.IsReread && _requestRecorder!=null);//the program's own way has a line each time, on both sides
 			}
-			bool mayHaveWritten=_statementWatch.TakeMayHaveWritten();
-			List<string> listChanged=_databaseWatcher.FindChanged();
-			if(_requestRecorder==null && !mayHaveWritten && listChanged.Count>0) {//Read relies on it
-				throw new InvalidOperationException("Something wrote to "+string.Join(", ",listChanged)+" that is no statement of this process.");
-			}
-			_databaseWatcher.AddChanges(new SideResult(),listChanged);//what finding the arguments wrote is none of the reading
+			TakeChanges();//what finding the arguments wrote is none of the reading
 			//The API first: the line of an opening is then its own.
 			UseRouted();
 			List<Outcome> listRouted=listReadCases.Select(x => Read(GetRouted(x),isRouted:true,_requestRecorder!=null && readWrites.IsAskedAgain ? 2 : 1,
 				isReread:readTrial.IsReread && !x.IsOpenedTwice)).ToList();
 			UseDirect();
 			List<Outcome> listDirect=!isAllowed && _requestRecorder!=null ? new List<Outcome>() : listReadCases.Select(x => Read(x.Direct,isRouted:false,1)).ToList();
+			if(_requestRecorder==null) {
+				TakeChanges();
+			}
 			for(int i=0;i<listReadCases.Count;i++) {
 				List<Difference> listDifferences=new List<Difference>();
 				if(listDirect.Count==0) {
@@ -225,6 +223,16 @@ namespace ApiTrialTests.Reads {
 			}
 			readAnswer.CountCompared=listReadCases.Count;
 			return readAnswer;
+		}
+
+		///<summary>What was written up to here is looked at no more. Without a service Read asks the database only after a statement that may have written: here it is asked in any case, so nothing else goes unseen.</summary>
+		private void TakeChanges() {
+			bool mayHaveWritten=_statementWatch.TakeMayHaveWritten();
+			List<string> listChanged=_databaseWatcher.FindChanged();
+			if(_requestRecorder==null && !mayHaveWritten && listChanged.Count>0) {
+				throw new InvalidOperationException("Something wrote to "+string.Join(", ",listChanged)+" that is no statement of this process.");
+			}
+			_databaseWatcher.AddChanges(new SideResult(),listChanged);
 		}
 
 		///<summary>Without a service the program's own way stands on both sides.</summary>

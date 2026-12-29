@@ -134,6 +134,7 @@ namespace BAUDITTests {
 			SecurityLog[] Refresh(int limit) {
 				return SecurityLogs.Refresh(date,date,EnumPermType.ProviderEdit,0,DateTime.MinValue,DateTime.Today,limit);
 			}
+			//Without the second sort key this one is right by chance in so small a table; the newest two are not.
 			CollectionAssert.AreEqual(listNums,Refresh(0).Select(x => x.SecurityLogNum).ToList(),"The Audit Trail");
 			CollectionAssert.AreEqual(listNums.Skip(2).ToList(),Refresh(2).Select(x => x.SecurityLogNum).ToList(),"The Audit Trail, the newest two");
 			CollectionAssert.AreEqual(listNums,SecurityLogs.Refresh(0,new List<EnumPermType> { EnumPermType.ProviderEdit },987654321).Select(x => x.SecurityLogNum).ToList(),"The audit button of a record");
