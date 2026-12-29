@@ -48,7 +48,7 @@ namespace ApiTrialTests.Reads {
 		#region The patients
 		///<summary>A few of each kind: with a large family, insurance, a discount plan, a super family, clones, fields, referrals, a picture, pop-ups, without a birth date, merged, and of each status.
 		///An archived one is refused to whoever may not open it, which the program does after it has read.</summary>
-		private static List<long> GetPatNums(ReadData readData) {
+		internal static List<long> GetPatNums(ReadData readData) {
 			List<long> listPatNums=new List<long>();
 			void Add(string command) => listPatNums.AddRange(readData.GetNums(command));
 			Add("SELECT Guarantor FROM patient WHERE Guarantor>0 GROUP BY Guarantor ORDER BY COUNT(*) DESC,Guarantor LIMIT 2");
@@ -97,6 +97,17 @@ namespace ApiTrialTests.Reads {
 			return table;
 		}
 
+		///<summary>The number and the birth date as this user is shown them. isRouted: the masks are already in the answer; one that is missing there is seen.</summary>
+		internal static void Mask(DataTable table,bool isRouted) {
+			foreach(DataRow dataRow in table.Rows) {
+				string ssn=(string)(dataRow[nameof(Patient.SSN)]??"");
+				dataRow[nameof(Patient.SSN)]=Patients.SSNFormatHelper(ssn,!isRouted && Patients.IsSsnHidden());
+				if(table.Columns.Contains(nameof(Patient.Birthdate)) && Patients.IsBirthdateHidden() && (!isRouted || Equals(dataRow[nameof(Patient.Birthdate)],ReadTable.NOT_KNOWN))) {
+					dataRow[nameof(Patient.Birthdate)]=DateTime.MinValue;
+				}
+			}
+		}
+
 		///<summary>By the module's own way from its data to the screen (ControlFamily), and only the parts that the practice shows. isRouted: the masks are already in the answer; one that is missing there is seen.</summary>
 		private static DataSet Show(FamilyModules.LoadData loadData,bool isRouted) {
 			FamilyModuleParts parts=FamilyModuleQuestion.GetPartsShown();
@@ -104,16 +115,7 @@ namespace ApiTrialTests.Reads {
 			DataTable tableFacts=new DataTable("Facts") { Columns={ "Fact","Value" } };
 			void AddFact(string fact,object? value) => tableFacts.Rows.Add(fact,ReadResult.ToText(value));
 			dataSet.Tables.Add(MakeRows("Members",loadData.Fam.ListPats));
-			foreach(DataRow dataRow in dataSet.Tables["Members"]!.Rows) {
-				string ssn=(string)(dataRow[nameof(Patient.SSN)]??"");
-				dataRow[nameof(Patient.SSN)]=Patients.SSNFormatHelper(ssn,!isRouted && Patients.IsSsnHidden());
-				if(!isRouted && Patients.IsBirthdateHidden()) {
-					dataRow[nameof(Patient.Birthdate)]=DateTime.MinValue;
-				}
-				else if(Equals(dataRow[nameof(Patient.Birthdate)],ReadTable.NOT_KNOWN) && Patients.IsBirthdateHidden()) {
-					dataRow[nameof(Patient.Birthdate)]=DateTime.MinValue;
-				}
-			}
+			Mask(dataSet.Tables["Members"]!,isRouted);
 			foreach(Patient patient in loadData.Fam.ListPats) {
 				AddFact("age of "+patient.PatNum,loadData.GetAgeText(patient));
 				AddFact("merged "+patient.PatNum,PatientLinks.WasPatientMerged(patient.PatNum,loadData.ListMergeLinks));
