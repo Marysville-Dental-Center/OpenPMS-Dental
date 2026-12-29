@@ -192,15 +192,13 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			foreach(MailingRow mailingRow in listRows) {
 				long mailingNum=mailingRow.MailingNum;
 				if(TryAct(() => clearinghouseApiClient.MarkMailingPrinted(mailingNum,MakeMailingKey(mailingNum,ActionPrinted)),mailingNum,ActionPrinted,
-					ref message))
+					ref message,mailingRow))
 				{
 					listRowsPrinted.Add(mailingRow);
 				}
 			}
 			int count=MarkMailed(clearinghouseApiClient,listRowsPrinted,dateMailed,"",actionRecordClaimPrinted,out string messageMailed);
-			if(message=="") {
-				message=messageMailed;
-			}
+			message=message=="" || messageMailed=="" ? message+messageMailed : message+"\r\n"+messageMailed;
 			return count;
 		}
 
@@ -215,7 +213,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			foreach(MailingRow mailingRow in listRows) {
 				long mailingNum=mailingRow.MailingNum;
 				if(!TryAct(() => clearinghouseApiClient.MarkMailingMailed(mailingNum,dateMailed,trackingNumber,MakeMailingKey(mailingNum,ActionMailed)),mailingNum,
-					ActionMailed,ref message))
+					ActionMailed,ref message,mailingRow))
 				{
 					continue;
 				}
@@ -235,9 +233,9 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				ref message);
 		}
 
-		///<summary>An action on one mailing: true when the API took it; otherwise false, and message set to the API's words when it is still "".
-		///</summary>
-		private static bool TryAct(Func<ClearinghouseMailing> funcAct,long mailingNum,string action,ref string message) {
+		///<summary>An action on one mailing: true when the API took it; otherwise false, and message set to the API's words when it is still "". mailingRow, for one of several: each that the API
+		///does not take has a line of its own in the message, by the patient and the claim.</summary>
+		private static bool TryAct(Func<ClearinghouseMailing> funcAct,long mailingNum,string action,ref string message,MailingRow? mailingRow=null) {
 			string error;
 			try {
 				funcAct();
@@ -251,7 +249,11 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				error=ex.Message;
 			}
 			ApiLog.Write("CH-MAIL: mailing "+mailingNum.ToString(CultureInfo.InvariantCulture)+" not "+action+".");
-			if(message=="") {
+			if(mailingRow!=null) {
+				string named=string.Join(", ",new[] { mailingRow.PatientName,mailingRow.ClaimIdentifier }.Where(x => x!=""));
+				message+=(message=="" ? "" : "\r\n")+(named=="" ? "" : named+": ")+error;
+			}
+			else if(message=="") {
 				message=error;
 			}
 			return false;

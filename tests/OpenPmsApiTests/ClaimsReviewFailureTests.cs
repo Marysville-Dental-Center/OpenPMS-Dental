@@ -403,34 +403,10 @@ namespace OpenPmsApi.Tests {
 			AssertBefore(body,"Etranss.Undo(","FillGrid();");
 		}
 
-		[TestMethod]
-		public void Print_SecondClaimRefused_FirstMarked_Shown_TheLoopCompletes() {
-			List<string> listShownWindow=new List<string>();
-			List<long> listMarked=new List<long>();
-			int countCalls=0;
-			foreach(long claimNum in new long[] { 81,82,83 }) {
-				bool isMarked=B.ClaimsSendRouted.SetClaimPrintedShown(() => {
-					countCalls++;
-					if(claimNum==82) {
-						throw new ApiException("markClaimsPrinted",409,"conflict","","The claim was changed by another user.");
-					}
-					listMarked.Add(claimNum);
-				},claimNum,listShownWindow.Add);
-				Assert.AreEqual(claimNum!=82,isMarked);
-			}
-			Assert.AreEqual(3,countCalls);
-			CollectionAssert.AreEqual(new long[] { 81,83 },listMarked);
-			CollectionAssert.AreEqual(new[] { "The claim was changed by another user." },listShownWindow);
-			string sourceSend=MethodBody(ReadSource("OpenPmsDental","Forms","FormClaimsSend.cs"),"private void toolBarButPrint_Click(");
-			AssertBefore(sourceSend,"ClaimsSendRouted.SetClaimPrintedShown(() => Etranss.SetClaimSentOrPrinted(","FillGrid();");
-			string sourcePrint=ReadSource("OpenPmsDental","Forms","FormClaimPrint.cs");
-			Assert.AreEqual(2,Regex.Matches(sourcePrint,Regex.Escape("ClaimsSendRouted.SetClaimPrintedShown(() => Etranss.SetClaimSentOrPrinted(")).Count);
-		}
-
 		///<summary>The API writes the lines of a claim's receipt while it marks the claim printed, so the print's own line is written first.</summary>
 		[TestMethod]
 		public void Print_FromThePreview_IsInTheAuditTrail_BeforeTheClaimIsMarked() {
-			AssertBefore(MethodBody(ReadSource("OpenPmsDental","Forms","FormClaimPrint.cs"),"private void butPrint_Click("),"\"Claim printed from Claim Preview window.\"","ClaimsSendRouted.SetClaimPrintedShown(");
+			AssertBefore(MethodBody(ReadSource("OpenPmsDental","Forms","FormClaimPrint.cs"),"private void butPrint_Click("),"\"Claim printed from Claim Preview window.\"","claimPrintJob.Mark(");
 		}
 		#endregion F11 and F12
 

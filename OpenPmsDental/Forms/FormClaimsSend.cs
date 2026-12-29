@@ -667,6 +667,8 @@ namespace OpenPmsDental{
 			bool doUsePrinterSettingsForAll=false;
 			bool isFirstIteration=true;
 			List<long> listClaimNums=new List<long>();
+			ClaimPrintJob claimPrintJob=new ClaimPrintJob();
+			bool isStopped=false;
 			for(int i=0;i<gridMain.SelectedGridRows.Count;i++) {
 				ClaimSendQueueItem claimSendQueueItem=(ClaimSendQueueItem)gridMain.SelectedGridRows[i].Tag;
 				formClaimPrint.PatNum=claimSendQueueItem.PatNum;
@@ -678,13 +680,10 @@ namespace OpenPmsDental{
 				}
 				if(!formClaimPrint.PrintImmediate(PrintedItem.OfRecord(PrintedKind.MultipleClaims,claimSendQueueItem.ClaimNum,claimSendQueueItem.PatNum),PrintSituation.Claim,
 					(doUsePrinterSettingsForAll && !isFirstIteration))) {
-					return;
+					isStopped=true;//those printed before it are finished below
+					break;
 				}
-				//CLAIMS-MOVE-12 (F12): with the claims area served, a refused markClaimsPrinted is shown in the API's words (the paper is already out)
-				//and the loop goes on to the next claim.
-				if(!ClaimsSendRouted.SetClaimPrintedShown(() => Etranss.SetClaimSentOrPrinted(claimSendQueueItem.ClaimNum,claimSendQueueItem.ClaimStatus,claimSendQueueItem.PatNum,0,EtransType.ClaimPrinted,0,Security.CurUser.UserNum),
-					claimSendQueueItem.ClaimNum,text => MessageBox.Show(this,text)))
-				{
+				if(!claimPrintJob.Mark(claimSendQueueItem.ClaimNum,claimSendQueueItem.ClaimStatus,claimSendQueueItem.PatNum)) {//the paper is out: what is not marked is said below
 					isFirstIteration=false;
 					continue;
 				}
@@ -695,7 +694,14 @@ namespace OpenPmsDental{
 			}
 			List<ClaimProc> listClaimProcs=ClaimProcs.RefreshForClaims(listClaimNums);
 			ClaimL.PromptForPrimaryOrSecondaryClaim(listClaimProcs);
-			FillGrid();
+			_=ClaimPrintL.FollowAsync(claimPrintJob,this);
+			FillGrid(rememberSelection:isStopped);
+			FillHistory();
+		}
+
+		///<summary>Claims of an earlier print were marked as sent meanwhile, or not.</summary>
+		public void RefreshAfterPrint() {
+			FillGrid(rememberSelection:true);
 			FillHistory();
 		}
 

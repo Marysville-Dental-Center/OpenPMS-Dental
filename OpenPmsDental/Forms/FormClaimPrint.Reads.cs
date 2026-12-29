@@ -89,7 +89,9 @@ namespace OpenPmsDental {
 		///<summary>The paper is out. The security log first: the lines of the claim's receipt come with the mark.</summary>
 		private void Reads_LogAndMark() {
 			ClaimFormFills.LogOutput(ClaimNum,ClaimFormOutput.PrintedFromPreview);
-			WasSent=ClaimsSendRouted.SetClaimPrintedShown(() => ClaimsSendRouted.MarkPrinted(ClaimNum),ClaimNum,text => MessageBox.Show(this,text));
+			ClaimPrintJob claimPrintJob=new ClaimPrintJob();//the paper is out: what is not marked is said
+			WasSent=claimPrintJob.Mark(ClaimNum);
+			_=ClaimPrintL.FollowAsync(claimPrintJob,this);
 		}
 
 		#endregion Print

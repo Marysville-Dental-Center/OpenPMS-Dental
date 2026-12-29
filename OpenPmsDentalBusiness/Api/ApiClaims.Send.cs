@@ -39,13 +39,13 @@ namespace OpenPmsDentalBusiness.Api {
 
 		///<summary>markClaimsPrinted: the claims' printed transactions and their status, as the program's print records them, then the receive as no
 		///payment and, unless askNextInsurance is false (claims printed from that question), the next insurance's question through funcAsk (G15).
-		///False when a question was cancelled: nothing was marked. Throws ApiException.</summary>
-		public static bool MarkClaimsPrinted(List<long> listClaimNums,bool askNextInsurance,Func<ApiQuestion,string?> funcAsk) {
+		///False when a question was cancelled: nothing was marked. Throws ApiException. funcGetKey: the idempotency key of the request with these answers (null without), for a caller that sends it again.</summary>
+		public static bool MarkClaimsPrinted(List<long> listClaimNums,bool askNextInsurance,Func<ApiQuestion,string?> funcAsk,Func<IReadOnlyDictionary<string,string>?,string>? funcGetKey=null) {
 			MarkClaimsPrintedRequest markClaimsPrintedRequest=new MarkClaimsPrintedRequest { ClaimNums=Distinct(listClaimNums),
 				AskNextInsurance=askNextInsurance ? (bool?)null : false };
 			return SendAnswering(dictAnswers => {
 				markClaimsPrintedRequest.Answers=dictAnswers;
-				return Send<ApiEmpty>(new ApiCall(ApiOperations.MarkClaimsPrinted) { Body=markClaimsPrintedRequest }).Value ?? new ApiEmpty();
+				return Send<ApiEmpty>(new ApiCall(ApiOperations.MarkClaimsPrinted) { Body=markClaimsPrintedRequest,IdempotencyKey=funcGetKey?.Invoke(dictAnswers) }).Value ?? new ApiEmpty();
 			},funcAsk)!=null;
 		}
 

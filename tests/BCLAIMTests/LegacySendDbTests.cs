@@ -483,6 +483,7 @@ namespace BCLAIMTests {
 			CollectionAssert.AreEqual(new[] { claimNow.ClaimNum },
 				Etranss.GetClaimNumsSentWithin(new List<long> { claimNow.ClaimNum,claimOld.ClaimNum,claimPrinted.ClaimNum },60));
 			Assert.AreEqual(0,Etranss.GetClaimNumsSentWithin(new List<long>(),60).Count);
+			CollectionAssert.AreEqual(new[] { claimPrinted.ClaimNum },Etranss.GetClaimNumsSentWithin(new List<long> { claimNow.ClaimNum,claimPrinted.ClaimNum },60,EtransType.ClaimPrinted),"After a print.");
 		}
 
 		///<summary>Bug 25: the dates of a claim sent again, written once it went.</summary>

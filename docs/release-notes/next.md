@@ -765,6 +765,12 @@ An old database can hold an empty date in another form than Open PMS writes toda
   Database Maintenance can give the claim back to the patient of its procedures.
 - **Edit Insurance Payment** whose payment type no longer exists: Save asks for another type; it ended in an error.
 - **A claim that somebody else deleted while Edit Claim was open,** on a computer that works without the OpenPMS API: Save says so and closes the window, as it does with the API. It ended in an error.
+- **A printed claim that can't be marked as sent** (its record was being saved elsewhere, or the OpenPMS API did not answer): the message didn't say that it was printed nor which claim it was, and
+  the claim stayed Waiting, so it could be sent electronically as well. The program now tries again by itself for a while. What is still not marked is said once at the end of the print, with patient,
+  date of service, carrier and the reason; Retry there marks the claims without printing them again. Closing the program and logging off wait for it ([port note](../port-notes/CLAIMS-MOVE-12.md)).
+- A printed claim whose question about the next insurance was cancelled stayed Waiting without a word. The same message names it now.
+- Insurance Claims, Print: when the printer failed at one of several claims, the list was not read again, so those printed before it still showed as waiting.
+- **Claims to Mail:** when one claim could not be marked as sent, the mailings after it were not recorded as mailed. All are recorded first now, and each mailing or claim that could not be is named.
 - **A claim printed from its preview**: the Audit Trail names the print first, then what follows from it, such as the claim received without a payment.
 - **Claims to Send with clinics:** a user who is limited to certain clinics sees the claims of these clinics there, and those without a clinic, in every list, as in Insurance Claims. Opened by an alert on another clinic's claim, the window says so.
 - **Claims to Send, the alerts, and the lists of what EDS and DentalXChange found in the claims** ask for the permission to view claims, as the other ways to a claim do.

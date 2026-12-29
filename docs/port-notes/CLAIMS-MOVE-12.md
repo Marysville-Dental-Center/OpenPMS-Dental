@@ -44,8 +44,8 @@ window's thread when called from another).
   Find Claim Match stop at the first refusal and fill the grid again from the database (the rows done before it are kept). **Batch and Auto
   Process** stop after the API-not-answering message (one message, nothing sent).
 - **Send Claims' Undo** sends every selected transaction in one `undoClaimSends` call; a refusal (`undo_one_at_a_time`) is shown and the
-  grids are filled again. **Send Claims' Print and Claim Print:** a refused `markClaimsPrinted` is shown (the paper is already out) and
-  the next claim is printed; Claim Print's preview then reports the claim not sent.
+  grids are filled again. **Send Claims' Print and Claim Print:** a refused `markClaimsPrinted` does not stop the print (the paper is
+  already out); since 2026-12-28 it is tried again and said at the end, see "A printed claim that is not marked" below.
 
 ## (b) Wrong calls and lost values
 
@@ -150,3 +150,30 @@ Treatment Plan's frequency branch dates; a new payment on a deposit, without one
 second detach; Request Benefits cancelled before and while waiting (no read-back) and not cancelled (read back); the later claims' heading;
 a tracking entry's refusal and Edit Claim's log; Canadian Reverse disabled and refused, and the 270 window's Delete on an outage (their
 source order). The switch false runs the program's code, covered by the database suites as before.
+
+## A printed claim that is not marked (2026-12-28)
+
+The paper is out before the API is told. When `markClaimsPrinted` then failed, staff read only the API's words ("Someone else is saving this right now. Nothing was saved."): not that the claim was
+printed, nor which one. It stayed Waiting and could be sent electronically as well. `OpenPmsDental/Logic/ClaimPrintJob.cs` now holds the claims of one print, and `ClaimPrintL.cs` says what is left.
+
+| Answer | What the program does |
+|---|---|
+| `record_busy`, 502, 503, 504, no answer | Again after 1, 2 and 4 seconds, same `Idempotency-Key` |
+| `idempotency_in_progress` | Again after its `Retry-After`, same key, for up to 150 seconds: the API may still be at work on a request that was cut short |
+| `save_in_doubt` | Not repeated |
+| Any other refusal, and a question that staff cancelled | Not repeated |
+
+- The first try is made at once, as before; the rest runs in the background while the print goes on. A request with other answers to the API's questions has a key of its own. Nobody is asked the same
+  question twice.
+- After any answer that leaves it open whether the claim was marked, the program reads whether a `ClaimPrinted` transaction was recorded since the print. If so, nothing is said.
+- **One message at the end of the print** names the claims (patient, date of service, carrier), each with its reason, and says that they must not be sent electronically as well. **Retry** reads that
+  record first and then marks with a new key; it prints nothing. The message comes too when the print's window is closed already, but not while nobody is logged on.
+- Until then this computer neither sends nor prints such a claim (`ClaimL.ConfirmMayBeWithPayer`). Closing the program and logging off wait, at most 150 seconds, and then name what is left. When Windows
+  ends the session, or the program is ended from outside, nothing waits: the log has the claim's number from the first repeat on.
+- **Known gap:** a colleague at another computer can still send the claim electronically during these seconds, as their list shows it as waiting.
+- All prints go through it: Insurance Claims, the preview and the CDA form, Edit Claim, the next insurance's claims, and Claims to Mail, which records all mailings before it marks the claims. A
+  mailing that the API refuses is named in its message.
+- Insurance Claims' Print no longer leaves at a printer that fails: the claims printed before it are finished, and the lists are read again. The others stay selected.
+- While the claims area is not the API's, the program marks the claims in the database as before.
+
+Tests: `tests/OpenPmsApiTests/ClaimPrintJobTests.cs`, `MailingsApiTests.cs`; `tests/BCLAIMTests/LegacySendDbTests.cs`. The printer that fails and the wait at the program's end are held by the source only.

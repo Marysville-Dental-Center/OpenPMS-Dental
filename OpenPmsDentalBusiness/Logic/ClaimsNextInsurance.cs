@@ -53,25 +53,10 @@ namespace OpenPmsDentalBusiness {
 			Action<IReadOnlyList<long>>? actionPrint=null) where T:class
 		{
 			Func<ApiQuestion,string?> funcAskUsed=funcAsk??FuncAskProgram??(apiQuestion => null);
-			List<long> listClaimNumsToPrint=new List<long>();
-			List<long> listClaimNumsToSend=new List<long>();
-			T? result=funcSend(apiQuestion => {
-				string? value=funcAskUsed(apiQuestion);
-				if(IsNextInsuranceQuestion(apiQuestion)) {
-					listClaimNumsToPrint.Clear();
-					listClaimNumsToSend.Clear();
-					if(value==ChoicePrint) {
-						listClaimNumsToPrint.AddRange(apiQuestion.ClaimNums);
-					}
-					else if(value==ChoiceSend && ApiClaims.IsProgramSendingForApi()) {
-						listClaimNumsToSend.AddRange(apiQuestion.ClaimNums);
-					}
-				}
-				return value;
-			});
+			NextInsuranceAnswer nextInsuranceAnswer=new NextInsuranceAnswer(actionPrint);
+			T? result=funcSend(apiQuestion => nextInsuranceAnswer.Ask(apiQuestion,funcAskUsed));
 			if(result!=null) {
-				CarryOut(ChoicePrint,listClaimNumsToPrint,actionPrint);
-				CarryOut(ChoiceSend,listClaimNumsToSend);
+				nextInsuranceAnswer.CarryOut();
 			}
 			return result;
 		}
@@ -88,6 +73,38 @@ namespace OpenPmsDentalBusiness {
 				return;
 			}
 			action(listClaimNums);
+		}
+	}
+
+	///<summary>What staff answered to the next insurance's question of one request, for what the program does once the request succeeded.</summary>
+	public sealed class NextInsuranceAnswer {
+		private readonly Action<IReadOnlyList<long>>? _actionPrint;
+		private readonly List<long> _listClaimNumsToPrint=new List<long>();
+		private readonly List<long> _listClaimNumsToSend=new List<long>();
+
+		///<summary>actionPrint: in place of the program's print.</summary>
+		public NextInsuranceAnswer(Action<IReadOnlyList<long>>? actionPrint) {
+			_actionPrint=actionPrint;
+		}
+
+		public string? Ask(ApiQuestion apiQuestion,Func<ApiQuestion,string?> funcAsk) {
+			string? value=funcAsk(apiQuestion);
+			if(ClaimsNextInsurance.IsNextInsuranceQuestion(apiQuestion)) {
+				_listClaimNumsToPrint.Clear();
+				_listClaimNumsToSend.Clear();
+				if(value==ClaimsNextInsurance.ChoicePrint) {
+					_listClaimNumsToPrint.AddRange(apiQuestion.ClaimNums);
+				}
+				else if(value==ClaimsNextInsurance.ChoiceSend && ApiClaims.IsProgramSendingForApi()) {
+					_listClaimNumsToSend.AddRange(apiQuestion.ClaimNums);
+				}
+			}
+			return value;
+		}
+
+		public void CarryOut() {
+			ClaimsNextInsurance.CarryOut(ClaimsNextInsurance.ChoicePrint,_listClaimNumsToPrint,_actionPrint);
+			ClaimsNextInsurance.CarryOut(ClaimsNextInsurance.ChoiceSend,_listClaimNumsToSend);
 		}
 	}
 }

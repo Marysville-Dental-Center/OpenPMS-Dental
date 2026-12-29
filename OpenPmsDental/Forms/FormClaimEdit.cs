@@ -3258,7 +3258,9 @@ namespace OpenPmsDental{
 			}
 			if(!_isNotAuthorized) {//if already sent, we want to block users from changing sent date without permission.
 				//also changes claimstatus to sent, and date:
-				Etranss.SetClaimSentOrPrinted(_claim.ClaimNum,_claim.ClaimStatus,_claim.PatNum,0,EtransType.ClaimPrinted,0,Security.CurUser.UserNum);
+				ClaimPrintJob claimPrintJob=new ClaimPrintJob();//the paper is out: what is not marked is said
+				claimPrintJob.Mark(_claim.ClaimNum,_claim.ClaimStatus,_claim.PatNum);
+				_=ClaimPrintL.FollowAsync(claimPrintJob,this);
 			}
 			//ClaimCur.ClaimStatus="S";
 			//ClaimCur.DateSent=DateTime.Today;

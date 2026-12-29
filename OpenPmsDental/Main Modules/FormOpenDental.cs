@@ -7411,6 +7411,9 @@ namespace OpenPmsDental{
 			}
 			Plugins.HookAddCode(this,"FormOpenDental.FinishLogOff_start",isForced);//perform logoff 
 			NullUserCheck("FinishLogOff");
+			if(!isForced) {
+				ClaimPrints_WaitForAll();
+			}
 			ModuleWindows_PutBackAll();//FB-2c (5.10): every module back, remembered for the next sign-in
 			_moduleTypeLast=moduleBar.SelectedModule;
 			moduleBar.SelectedModule=EnumModuleType.None;
@@ -7665,6 +7668,9 @@ namespace OpenPmsDental{
 			}
 			//Put any meaningful code below this point. The hadMultipleFormsOpen check above can lead to this method being invoked twice.
 			//The first invoke only exists to invoke the second invoke.
+			if(e.CloseReason==CloseReason.UserClosing || e.CloseReason==CloseReason.ApplicationExitCall) {//not when Windows ends the session
+				ODException.SwallowAnyException(ClaimPrints_WaitForAll);
+			}
 			ODException.SwallowAnyException(ModuleWindows_PutBackAll);//FB-2c (5.10): notes saved, layout kept, windows closed
 			try {
 				Programs.ScrubExportedPatientData();//Required for EHR module d.7.

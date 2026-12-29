@@ -226,13 +226,16 @@ namespace OpenPmsApi.Tests {
 		[TestMethod]
 		public void MarkMailed_ACancelledOne_409_InTheApisWords_TheOthersStillMailed() {
 			using Rig rig=new Rig();
+			MailingRow mailingRowCancelled=MakeRow(3);
+			mailingRowCancelled.PatientName="Example, Ann";
+			mailingRowCancelled.ClaimIdentifier="EXAMPLE-3";
 			rig.Fake.ListMailings.Add(FakeClearinghouseApi.MakeMailing(3,"Cancelled"));
 			rig.Fake.ListMailings.Add(FakeClearinghouseApi.MakeMailing(5));
 			List<long> listClaimNumsRecorded=new List<long>();
-			int count=OpenPmsApiClaimsToSend.MarkMailed(rig.Client,new List<MailingRow> { MakeRow(3),MakeRow(5) },DateTime.Today,"",listClaimNumsRecorded.Add,
+			int count=OpenPmsApiClaimsToSend.MarkMailed(rig.Client,new List<MailingRow> { mailingRowCancelled,MakeRow(5) },DateTime.Today,"",listClaimNumsRecorded.Add,
 				out string message);
 			Assert.AreEqual(1,count);
-			StringAssert.Contains(message,"This mailing was cancelled.");
+			StringAssert.StartsWith(message,"Example, Ann, EXAMPLE-3: This mailing was cancelled.","Which one.");
 			CollectionAssert.AreEqual(new List<long> { 1005 },listClaimNumsRecorded,"Not recorded for the cancelled one.");
 			Assert.AreEqual("Mailed",rig.Fake.ListMailings[1].State);
 		}

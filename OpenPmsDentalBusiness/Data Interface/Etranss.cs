@@ -505,16 +505,16 @@ namespace OpenPmsDentalBusiness{
 			Etrans835Attaches.DeleteMany(-1,etrans.EtransNum);
 		}
 
-		///<summary>LEGACY-SEND: those of the claims with a sent transaction of the last seconds, by the database's clock, which wrote it.</summary>
-		public static List<long> GetClaimNumsSentWithin(List<long> listClaimNums,int seconds) {
+		///<summary>LEGACY-SEND: those of the claims with a sent transaction of the last seconds, or with a printed one, by the database's clock, which wrote it.</summary>
+		public static List<long> GetClaimNumsSentWithin(List<long> listClaimNums,int seconds,EtransType etransType=EtransType.ClaimSent) {
 			if(listClaimNums.Count==0) {
 				return new List<long>();
 			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				return Meth.GetObject<List<long>>(MethodBase.GetCurrentMethod(),listClaimNums,seconds);
+				return Meth.GetObject<List<long>>(MethodBase.GetCurrentMethod(),listClaimNums,seconds,etransType);
 			}
 			string command="SELECT DISTINCT ClaimNum FROM etrans WHERE ClaimNum IN ("+string.Join(",",listClaimNums.Select(x => POut.Long(x)))+") "
-				+"AND Etype="+POut.Int((int)EtransType.ClaimSent)+" AND DateTimeTrans>=NOW()-INTERVAL "+POut.Int(seconds)+" SECOND";
+				+"AND Etype="+POut.Int((int)etransType)+" AND DateTimeTrans>=NOW()-INTERVAL "+POut.Int(seconds)+" SECOND";
 			return Db.GetListLong(command);
 		}
 

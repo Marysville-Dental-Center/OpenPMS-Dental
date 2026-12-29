@@ -316,8 +316,10 @@ namespace ApiTrialTests.Actions {
 		private static bool MarkPrinted(long claimNum) {
 			Claim claim=Claims.GetClaim(claimNum);
 			SecurityLogs.MakeLogEntry(EnumPermType.ClaimSend,claim.PatNum,"Claim printed from Claim Preview window.",claimNum,claim.SecDateTEdit);
-			return ClaimsSendRouted.SetClaimPrintedShown(() => Etranss.SetClaimSentOrPrinted(claimNum,claim.ClaimStatus,claim.PatNum,0,EtransType.ClaimPrinted,0,Security.CurUser.UserNum),
-				claimNum,text => OpenPmsDental.MessageBox.Show(text));
+			ClaimPrintJob claimPrintJob=new ClaimPrintJob();
+			bool isMarked=claimPrintJob.Mark(claimNum,claim.ClaimStatus,claim.PatNum);
+			_=ClaimPrintL.FollowAsync(claimPrintJob);
+			return isMarked;
 		}
 
 		private static void Resend(TrialContext trialContext,string choice) {

@@ -1024,6 +1024,7 @@ namespace OpenPmsDental {
 				string stringMessage=stringSameSettings+listClaimsPromptingFor.Count.ToString()+stringClaims;
 				doUsePrinterSettingsForAll=MsgBox.Show(MsgBoxButtons.YesNo,stringMessage);
 			}
+			ClaimPrintJob claimPrintJob=new ClaimPrintJob();
 			for(int i=0;i<listClaimsPromptingFor.Count;i++) {
 				Claim claim=listClaimsPromptingFor[i];
 				using FormClaimPrint formClaimPrint=new FormClaimPrint();
@@ -1039,10 +1040,12 @@ namespace OpenPmsDental {
 					}
 					break;
 				}
-				Etranss.SetClaimSentOrPrinted(claim.ClaimNum,claim.ClaimStatus,claim.PatNum,0,EtransType.ClaimPrinted,0,Security.CurUser.UserNum);
-				//This call may receive the claim, but we don't want to prompt for primary/secondary claims because we are already in the process of doing that.
-				Claims.ReceiveAsNoPaymentIfNeeded(claim.ClaimNum);
+				if(claimPrintJob.Mark(claim.ClaimNum,claim.ClaimStatus,claim.PatNum)) {//the paper is out: what is not marked is said below
+					//This call may receive the claim, but we don't want to prompt for primary/secondary claims because we are already in the process of doing that.
+					Claims.ReceiveAsNoPaymentIfNeeded(claim.ClaimNum);
+				}
 			}
+			_=ClaimPrintL.FollowAsync(claimPrintJob);
 		}
 		
 		///<summary>CLAIMS-MOVE-5 follow-up (G15): with the claims area served, the claims a next insurance question's Print answer named (set waiting
@@ -1064,6 +1067,7 @@ namespace OpenPmsDental {
 				string stringMessage=stringSameSettings+listClaimsPromptingFor.Count.ToString()+stringClaims;
 				doUsePrinterSettingsForAll=MsgBox.Show(MsgBoxButtons.YesNo,stringMessage);
 			}
+			ClaimPrintJob claimPrintJob=new ClaimPrintJob();
 			for(int i=0;i<listClaimsPromptingFor.Count;i++) {
 				Claim claim=listClaimsPromptingFor[i];
 				using FormClaimPrint formClaimPrint=new FormClaimPrint();
@@ -1079,15 +1083,9 @@ namespace OpenPmsDental {
 					}
 					break;
 				}
-				try {
-					ClaimsSendRouted.MarkPrinted(claim.ClaimNum,askNextInsurance:false);
-				}
-				catch(OpenPmsDentalBusiness.Api.ApiException ex) {
-					OpenPmsDentalBusiness.Api.ApiLog.Write("CLAIMS-MOVE: markClaimsPrinted for claim "+claim.ClaimNum.ToString(CultureInfo.InvariantCulture)
-						+" refused: "+ex.ToLogLine());
-					MsgBox.Show(ClaimsSendRouted.GetRefusalText(ex));
-				}
+				claimPrintJob.Mark(claim.ClaimNum,claim.ClaimStatus,claim.PatNum,doAskNextInsurance:false);//the paper is out: what is not marked is said below
 			}
+			_=ClaimPrintL.FollowAsync(claimPrintJob);
 		}
 
 		///<summary>LEGACY-SEND, slice LS-4: while the program sends and the OpenPMS API keeps the claims, the claims a next insurance question's Send answer named (set waiting to send by the
@@ -1157,6 +1155,10 @@ namespace OpenPmsDental {
 		public static bool ConfirmMayBeWithPayer(List<long> listClaimNums,out List<long> listClaimNumsConfirmed,long deliveryNumConfirmed=0,bool isOthersStay=false,
 			List<long> listClaimNumsAsked=null)
 		{
+			if(!ClaimPrintL.CanSendOrPrint(listClaimNums)) {
+				listClaimNumsConfirmed=new List<long>();
+				return false;
+			}
 			if(!LegacySendL.CanSendOrPrint(listClaimNums,out listClaimNumsConfirmed,isOthersStay)) {//LEGACY-SEND: being sent, or nobody knows whether it went
 				return false;
 			}

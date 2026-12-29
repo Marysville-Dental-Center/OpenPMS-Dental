@@ -4869,9 +4869,9 @@ namespace OpenPmsDental{
 				formClaimPrint.ClaimNum=claim.ClaimNum;
 				formClaimPrint.ClaimFormCur=null;//so that it will pull from the individual claim or plan.
 				if(formClaimPrint.PrintImmediate(PrintedItem.OfClaim(PrintedKind.CdaClaimForm,claim),PrintSituation.Claim)) {
-					//CLAIMS-MOVE-12 (F12): with the claims area served, a refused markClaimsPrinted is shown in the API's words (the paper is out).
-					ClaimsSendRouted.SetClaimPrintedShown(() => Etranss.SetClaimSentOrPrinted(claim.ClaimNum,claim.ClaimStatus,claim.PatNum,0,EtransType.ClaimPrinted,0,Security.CurUser.UserNum),
-						claim.ClaimNum,text => MessageBox.Show(text));
+					ClaimPrintJob claimPrintJob=new ClaimPrintJob();//the paper is out: what is not marked is said
+					claimPrintJob.Mark(claim.ClaimNum,claim.ClaimStatus,claim.PatNum);
+					_=ClaimPrintL.FollowAsync(claimPrintJob);
 				}
 			}
 			catch(Exception ex) {//the claim is sent: only the paper is missing, which the carrier waits for
@@ -4998,10 +4998,9 @@ namespace OpenPmsDental{
 				//Before the claim is marked, since the paper is out: with the claims area served, the lines of its receipt come with the mark.
 				SecurityLogs.MakeLogEntry(EnumPermType.ClaimSend,_claim.PatNum,Lan.g(this,"Claim printed from Claim Preview window."),
 					_claim.ClaimNum,_claim.SecDateTEdit);
-				//CLAIMS-MOVE-12 (F12): with the claims area served, a refused markClaimsPrinted is shown in the API's words (the paper is out); the claim
-				//was then not marked sent.
-				WasSent=ClaimsSendRouted.SetClaimPrintedShown(() => Etranss.SetClaimSentOrPrinted(ClaimNum,_claim.ClaimStatus,_claim.PatNum,0,EtransType.ClaimPrinted,0,Security.CurUser.UserNum),
-					ClaimNum,text => MessageBox.Show(this,text));
+				ClaimPrintJob claimPrintJob=new ClaimPrintJob();//the paper is out: what is not marked is said
+				WasSent=claimPrintJob.Mark(ClaimNum,_claim.ClaimStatus,_claim.PatNum);
+				_=ClaimPrintL.FollowAsync(claimPrintJob,this);
 				//Claims.UpdateStatus(ThisClaimNum,"P");
 				DialogResult=DialogResult.OK;
 			}

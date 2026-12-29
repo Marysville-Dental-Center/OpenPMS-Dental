@@ -693,16 +693,18 @@ namespace OpenPmsDental {
 				return;
 			}
 			List<MailingRow> listRowsPrinted=OpenPmsApiClaimsToSend.GetMailingRows(_listMailingRows,listMailingNums);
+			List<long> listClaimNumsMailed=new List<long>();
 			ProgressWin progressWinMark=new ProgressWin();
 			progressWinMark.StartingMessage=Lan.g(this,"Recording the packets as printed and mailed...");
 			progressWinMark.ActionMain=() => {
-				OpenPmsApiClaimsToSend.MarkPrintedAndMailed(GetClient(),listRowsPrinted,DateTime.Today,OpenPmsApiClaimsToSend.RecordClaimPrintedInDb,
+				OpenPmsApiClaimsToSend.MarkPrintedAndMailed(GetClient(),listRowsPrinted,DateTime.Today,listClaimNumsMailed.Add,
 					out message);
 			};
 			progressWinMark.ShowDialog();
 			if(message!="") {
-				MessageBox.Show(this,Lan.g(this,message));
+				MessageBox.Show(this,message);
 			}
+			MarkClaims(listClaimNumsMailed);
 			RefreshRows();
 		}
 
@@ -768,17 +770,28 @@ namespace OpenPmsDental {
 				return;
 			}
 			string message="";
+			List<long> listClaimNumsMailed=new List<long>();
 			ProgressWin progressWin=new ProgressWin();
 			progressWin.StartingMessage=Lan.g(this,"Recording the mailings as mailed...");
 			progressWin.ActionMain=() => {
-				OpenPmsApiClaimsToSend.MarkMailed(GetClient(),listRowsSelected,dateMailed,trackingNumber,OpenPmsApiClaimsToSend.RecordClaimPrintedInDb,
+				OpenPmsApiClaimsToSend.MarkMailed(GetClient(),listRowsSelected,dateMailed,trackingNumber,listClaimNumsMailed.Add,
 					out message);
 			};
 			progressWin.ShowDialog();
 			if(message!="") {
-				MessageBox.Show(this,Lan.g(this,message));//a cancelled mailing (409) and the rest, in the API's words
+				MessageBox.Show(this,message);//a cancelled mailing (409) and the rest, in the API's words
 			}
+			MarkClaims(listClaimNumsMailed);
 			RefreshRows();
+		}
+
+		///<summary>Once every mailing is recorded, so that a claim that cannot be marked keeps none of the others from it.</summary>
+		private void MarkClaims(List<long> listClaimNumsMailed) {
+			ClaimPrintJob claimPrintJob=new ClaimPrintJob();
+			foreach(long claimNum in listClaimNumsMailed) {
+				claimPrintJob.Mark(claimNum);
+			}
+			_=ClaimPrintL.FollowAsync(claimPrintJob,this);
 		}
 
 		///<summary>CH-MAIL: Mark Mailed's fields: the date mailed and the tracking number (the gallery draws the same window).</summary>
