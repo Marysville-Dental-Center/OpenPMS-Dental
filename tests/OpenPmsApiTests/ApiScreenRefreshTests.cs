@@ -602,8 +602,16 @@ namespace OpenPmsApi.Tests {
 			FollowedEventsApi followedEventsApi=new FollowedEventsApi(_clock);
 			bool isActive=true;
 			using ApiEventStream apiEventStream=new ApiEventStream(followedEventsApi.OpenAsync,_clock,isPosition:true,x => { });
-			apiEventStream.Start(() => Volatile.Read(ref isActive));
-			WaitUntil(() => apiEventStream.IsConnected,"connected");
+			bool isLooked=false;
+			apiEventStream.Start(() => {
+				bool isActiveNow=Volatile.Read(ref isActive);
+				if(apiEventStream.History.Series!="") {
+					Volatile.Write(ref isLooked,true);
+				}
+				return isActiveNow;
+			});
+			//The stream looks at the user after each line. Its last look at the first "up to N" is before the absence, or it would notice that.
+			WaitUntil(() => apiEventStream.IsConnected && Volatile.Read(ref isLooked),"connected");
 			Office office=new Office(_clock) { MillisecondsRead=0 };
 			using ApiScreenRefresh<string> apiScreenRefresh=new ApiScreenRefresh<string>(DescribeDay(),office.ReadAsync,x => { },x => x(),apiEventStream,_clock,x => { });
 			apiScreenRefresh.Start();
