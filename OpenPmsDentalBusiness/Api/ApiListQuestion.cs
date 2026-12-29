@@ -11,20 +11,30 @@ namespace OpenPmsDentalBusiness.Api {
 	public class ApiListQuestion:IApiListAsked,IEquatable<ApiListQuestion> {
 		private readonly ApiOperation _apiOperation;
 		private readonly KeyValuePair<string,string>[] _arrayParameters;
+		private readonly (string name,long key)? _path;
 		private readonly DateTime? _dateFrom;
 		private readonly DateTime? _dateTo;
+		public bool IsFirstPageOnly { get; }
 
 		///<param name="parameters">By the names of the specification; one that is null or empty is left out.</param>
 		///<param name="dateFrom">With dateTo, for an operation whose events are compared by day: the days asked for.</param>
-		public ApiListQuestion(ApiOperation apiOperation,IEnumerable<(string name,string? value)> parameters,DateTime? dateFrom=null,DateTime? dateTo=null) {
+		///<param name="isFirstPageOnly">With a Limit among the parameters: the rows after it are not asked for.</param>
+		///<param name="path">Of a list that belongs to one record: the name and the value in the operation's path.</param>
+		public ApiListQuestion(ApiOperation apiOperation,IEnumerable<(string name,string? value)> parameters,DateTime? dateFrom=null,DateTime? dateTo=null,bool isFirstPageOnly=false,(string name,long key)? path=null) {
 			_apiOperation=apiOperation;
 			_arrayParameters=parameters.Where(x => !string.IsNullOrEmpty(x.value)).Select(x => KeyValuePair.Create(x.name,x.value!)).ToArray();
 			_dateFrom=dateFrom;
 			_dateTo=dateTo;
+			IsFirstPageOnly=isFirstPageOnly;
+			_path=path;
 		}
 
 		public ApiCall MakeCall() {
-			return new ApiCall(_apiOperation) { Query=_arrayParameters };
+			ApiCall apiCall=new ApiCall(_apiOperation) { Query=_arrayParameters };
+			if(_path!=null) {
+				apiCall.PathValues=new Dictionary<string,long> { [_path.Value.name]=_path.Value.key };
+			}
+			return apiCall;
 		}
 
 		public ApiNamedScreen? ToNamed() {
@@ -32,12 +42,17 @@ namespace OpenPmsDentalBusiness.Api {
 		}
 
 		public ApiScreenScope ToScope() {
-			return new ApiScreenScope(dateFirst:_dateFrom,dateLast:_dateTo).WithRequest(_arrayParameters.Select(x => x.Key),funcIsPreferenceOn:x => PrefC.GetBool(Enum.Parse<PrefName>(x)));
+			return new ApiScreenScope(dateFirst:_dateFrom,dateLast:_dateTo).WithRequest(_arrayParameters.Select(x => x.Key),funcIsPreferenceOn:x => PrefC.GetBool(Enum.Parse<PrefName>(x)),key:_path?.key);
 		}
 
 		///<summary>Whether a parameter is sent: the others are what the specification says for one that is left out.</summary>
 		public bool Has(string name) {
 			return _arrayParameters.Any(x => x.Key==name);
+		}
+
+		///<summary>"" for one that is not sent.</summary>
+		public string Get(string name) {
+			return _arrayParameters.FirstOrDefault(x => x.Key==name).Value??"";
 		}
 
 		///<summary>What is asked, for the comparison and the tests: "ProvNum=3&amp;Order=Name".</summary>
@@ -46,7 +61,7 @@ namespace OpenPmsDentalBusiness.Api {
 		}
 
 		public bool Equals(ApiListQuestion? other) {
-			return other!=null && _apiOperation==other._apiOperation && _arrayParameters.SequenceEqual(other._arrayParameters);
+			return other!=null && _apiOperation==other._apiOperation && _path==other._path && _arrayParameters.SequenceEqual(other._arrayParameters);
 		}
 
 		public override bool Equals(object? obj) {

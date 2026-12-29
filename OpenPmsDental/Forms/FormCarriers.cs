@@ -21,6 +21,10 @@ namespace OpenPmsDental{
 		///<summary>Set to true if using this dialog to select a carrier.</summary>
 		public bool IsSelectMode;
 		private DataTable _table;
+		///<summary>READS-INS: null when the list is read from the database.</summary>
+		private ApiListWindow<DataTable> _apiList;
+		///<summary>To select when the list is drawn next.</summary>
+		private HashSet<string> _hashSetCarrierNumsToSelect=new HashSet<string>();
 		public Carrier CarrierSelected;
 		private List<ItransImportFields> _listItransImportFields=new List<ItransImportFields>();
 		///<summary>Set to true to pick one or more carriers, for example for the Insurance Verification List's Carrier filter (Open Dental 25.4).
@@ -81,14 +85,43 @@ namespace OpenPmsDental{
 		}
 
 		private void FillGrid(){
-			List<string> selectedCarrierNums=new List<string>();
+			if(InsuranceLists.IsOn()) {
+				_apiList??=new ApiListWindow<DataTable>(gridMain,LayoutManager,"Carriers",(x,y) => InsuranceLists.ReadCarriers(y),DrawGrid,ClearGrid,x => PIn.Long(_table.Rows[x]["CarrierNum"].ToString()),
+					isFollowed:true);
+				_apiList.Ask(InsuranceLists.AskCarriers(checkCDAnet.Checked,checkShowHidden.Checked,textCarrier.Text,textPhone.Text,textElectId.Text));
+				return;
+			}
+			DrawGrid(Carriers.GetBigList(checkCDAnet.Checked,checkShowHidden.Checked,textCarrier.Text,textPhone.Text,textElectId.Text));
+		}
+
+		///<summary>The list as it is now, also when the same was asked for before.</summary>
+		private void RefreshGrid() {
+			_apiList?.Forget();
+			FillGrid();
+		}
+
+		///<summary>What is selected in the list that is there, before it is drawn anew.</summary>
+		private void RememberSelected() {
 			for(int i=0;i<gridMain.SelectedIndices.Length;i++){
-				selectedCarrierNums.Add(_table.Rows[gridMain.SelectedIndices[i]]["CarrierNum"].ToString());
+				_hashSetCarrierNumsToSelect.Add(_table.Rows[gridMain.SelectedIndices[i]]["CarrierNum"].ToString());
 			}
 			if(IsMultiSelectMode) {
 				SyncPickedCarrierNums();
-				selectedCarrierNums.AddRange(_hashSetCarrierNumsPicked.Select(x => x.ToString()));
 			}
+		}
+
+		///<summary>While the list is on its way.</summary>
+		private void ClearGrid() {
+			RememberSelected();
+			gridMain.BeginUpdate();
+			gridMain.ListGridRows.Clear();
+			gridMain.EndUpdate();
+			_table=Carriers.MakeBigListTable();
+		}
+
+		private void DrawGrid(DataTable table) {
+			RememberSelected();
+			_hashSetCarrierNumsToSelect.UnionWith(_hashSetCarrierNumsPicked.Select(x => x.ToString()));
 			//Carriers.Refresh();
 			gridMain.BeginUpdate();
 			gridMain.Columns.Clear();
@@ -157,7 +190,7 @@ namespace OpenPmsDental{
 			//}
 			gridMain.ListGridRows.Clear();
 			GridRow row;
-			_table=Carriers.GetBigList(checkCDAnet.Checked,checkShowHidden.Checked,textCarrier.Text,textPhone.Text,textElectId.Text);
+			_table=table;
 			for(int i=0;i<_table.Rows.Count;i++){
 				row=new GridRow();
 				/*if(checkCDAnet.Checked){
@@ -198,10 +231,11 @@ namespace OpenPmsDental{
 			}
 			gridMain.EndUpdate();
 			for(int i=0;i<_table.Rows.Count;i++){
-				if(selectedCarrierNums.Contains(_table.Rows[i]["CarrierNum"].ToString())){
+				if(_hashSetCarrierNumsToSelect.Contains(_table.Rows[i]["CarrierNum"].ToString())){
 					gridMain.SetSelected(i,true);
 				}
 			}
+			_hashSetCarrierNumsToSelect.Clear();
 			//if(tbCarriers.SelectedIndices.Length>0){
 			//	tbCarriers.ScrollToLine(tbCarriers.SelectedIndices[0]);
 			//}
@@ -257,6 +291,7 @@ namespace OpenPmsDental{
 				DialogResult=DialogResult.OK;
 				return;
 			}
+			using IDisposable saves=_apiList?.Saves();
 			using FormCarrierEdit formCarrierEdit=new FormCarrierEdit();
 			formCarrierEdit.CarrierCur=carrier;
 			formCarrierEdit.ShowDialog();
@@ -311,10 +346,11 @@ namespace OpenPmsDental{
 			}
 			MsgBox.Show(this,"Done.");
 			InsuranceL.SetInvalid(InvalidType.Carriers);
-			FillGrid();
+			RefreshGrid();
 		}
 
 		private void butAdd_Click(object sender, System.EventArgs e) {
+			using IDisposable saves=_apiList?.Saves();
 			using FormCarrierEdit formCarrierEdit=new FormCarrierEdit();
 			formCarrierEdit.IsNew=true;
 			Carrier carrier=new Carrier();
@@ -334,12 +370,8 @@ namespace OpenPmsDental{
 			//Load the name and phone number of the newly added carrier to the search fields so that the new carrier shows up in the grid.
 			textCarrier.Text=formCarrierEdit.CarrierCur.CarrierName;
 			textPhone.Text=formCarrierEdit.CarrierCur.Phone;
+			_hashSetCarrierNumsToSelect.Add(formCarrierEdit.CarrierCur.CarrierNum.ToString());
 			FillGrid();
-			for(int i=0;i<_table.Rows.Count;i++){
-				if(formCarrierEdit.CarrierCur.CarrierNum.ToString()==_table.Rows[i]["CarrierNum"].ToString()){
-					gridMain.SetSelected(i,true);
-				}
-			}
 			InsuranceL.SetInvalid(InvalidType.Carriers);
 		}
 
@@ -380,14 +412,14 @@ namespace OpenPmsDental{
 			}
 			catch(ApplicationException ex) {
 				MessageBox.Show(InsuranceCalls.GetUserText(ex));
-				FillGrid();
+				RefreshGrid();
 				return;
 			}
 			//Carriers Match automation conditions now hold the kept carrier (Carriers.Combine). The trigger and the automation windows read the
 			//conditions from the database; the Automation signal keeps the other workstations' automation cache in step.
 			InsuranceL.SetInvalid(InvalidType.Carriers,InvalidType.Automation);
 			if(InsuranceCalls.IsOn()) {//the API wrote the log
-				FillGrid();
+				RefreshGrid();
 				return;
 			}
 			string logText=Lan.g(this,"The following carriers were combined into")+$" '{carrierName}': {carrierNames}";
@@ -406,7 +438,7 @@ namespace OpenPmsDental{
 				return true;
 			}
 			MessageBox.Show(InsuranceCalls.GetGoneText("carriers"));
-			FillGrid();
+			RefreshGrid();
 			return false;
 		}
 

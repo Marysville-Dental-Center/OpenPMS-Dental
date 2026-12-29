@@ -22,6 +22,8 @@ namespace OpenPmsDentalBusiness.Api {
 
 	///<summary>A list whose answer comes in pages (Offset, Next, Items): all of them are asked for before it is drawn, so that whoever chooses all rows or prints has them all.</summary>
 	public interface IApiListAsked:IApiScreenAsked {
+		///<summary>Only the first page is asked for: the list is shown up to its Limit until somebody wants all of it.</summary>
+		bool IsFirstPageOnly => false;
 	}
 
 	///<summary>All methods are called on the window's thread, and it calls the window there. TData: an answer, made into what the window draws.</summary>
@@ -178,7 +180,7 @@ namespace OpenPmsDentalBusiness.Api {
 					ApiCall apiCall=question.MakeCall();
 					apiCall.IsBackground=apiScreenQuestion.Why==ApiScreenWhy.ByItself;
 					apiCall.IsReread=_isOpened;
-					return await ApiScreenReads.ReadAsync(apiCall,apiScreenQuestion,x => _funcRead(question,x),cancellationToken,question is IApiListAsked ? question.MakeCall : (Func<ApiCall>?)null).ConfigureAwait(false);
+					return await ApiScreenReads.ReadAsync(apiCall,apiScreenQuestion,x => _funcRead(question,x),cancellationToken,question is IApiListAsked { IsFirstPageOnly: false } ? question.MakeCall : (Func<ApiCall>?)null).ConfigureAwait(false);
 				},
 				x => Draw(apiScreenRefresh!,x),
 				_surroundings.ActionInvoke,_apiScreenSession.Stream!,_surroundings.TimeProvider_,

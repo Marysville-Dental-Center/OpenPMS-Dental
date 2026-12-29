@@ -22,7 +22,8 @@ using OpenPmsTestsShared;
 namespace ApiTrialTests.Reads {
 	public sealed class ReadsStandIn:IDisposable {
 		private const string MARK="reads-stand-in";
-		private static readonly ApiRowTable[] _arrayTables=new[] { ApiRowTables.Get<PatField>(),ApiRowTables.Get<VaccinePat>(),ApiRowTables.Get<VaccineObs>() };
+		private static readonly ApiRowTable[] _arrayTables=new[] { ApiRowTables.Get<PatField>(),ApiRowTables.Get<VaccinePat>(),ApiRowTables.Get<VaccineObs>(),
+			ApiRowTables.Get<OpenPmsDentalBusiness.InsPlan>(),ApiRowTables.Get<OpenPmsDentalBusiness.Benefit>() };
 		private readonly FakeApiServer _fakeApiServer=ApiTestKit.StartServer();
 		private readonly FakeReferenceDataApi _fakeReferenceDataApi=new FakeReferenceDataApi();
 		private readonly TrialDatabaseAddress _trialDatabaseAddress;
@@ -141,6 +142,8 @@ namespace ApiTrialTests.Reads {
 						: apiOperation==ApiOperations.ListCreditCardsStoredAtXCharge ? ListXChargeCards(mySqlConnection)
 						: apiOperation==ApiOperations.ShowCreditCardXChargeToken ? ShowXChargeToken(mySqlConnection,long.Parse(path.Split('/')[2],CultureInfo.InvariantCulture))
 						: apiOperation==ApiOperations.ListProceduresReferred ? MakeReferred(mySqlConnection,dictQuery)
+						: apiOperation==ApiOperations.CountUnusedInsPlans ? new JsonObject { ["Count"]=GetNums(mySqlConnection,"SELECT COUNT(*) FROM insplan LEFT JOIN inssub ON inssub.PlanNum=insplan.PlanNum "
+							+"WHERE inssub.InsSubNum IS NULL AND insplan.IsHidden=0")[0] }
 						: apiOperation==ApiOperations.ListUserodApptViews ? MakeUserViews(mySqlConnection,dictQuery)
 						: MakePage(mySqlConnection,_arrayTables.Single(x => x.List!.OperationId==apiOperation.OperationId),dictQuery);
 					if(jsonObject["code"]!=null) {

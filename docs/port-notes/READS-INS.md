@@ -8,6 +8,8 @@ The windows that choose, show and change an insurance plan, for package RD-6 of 
 |---|---|---|
 | 1 | Select Insurance Plan, for the six places that open it | built |
 | 2 | Edit Insurance Plan | built |
+| 3 | Insurance Plans and combining them, the plans with a procedure code's overrides, Check Insurance Plan Fees, Carriers, Employers | built |
+| 4 | The change logs of a plan and of a coverage | built |
 
 ## 1. Select Insurance Plan
 
@@ -56,3 +58,44 @@ The older DentalXChange request for benefits is still sent by the program on the
 masked for the user is never sent: a request that needs it is refused with the reason.
 
 **Compared** by the trial's reads ([READS-G10](READS-G10.md)): `tests/ApiTrialTests/Reads/InsPlanEditReads.cs` has each of these questions, for plans, subscriptions and coverages of every kind.
+
+## 3. The lists
+
+`InsuranceLists` (`Api/InsuranceSetup/InsuranceLists.cs`) says what each window asks and makes the answer into the rows that the window reads from the database otherwise, so the window fills its list the same way both times. The list itself is an `ApiListWindow`: it is asked for in the
+background, "Loading..." stands over it when that takes long, and the reason when there is no answer.
+
+| Window | What is read |
+|---|---|
+| Insurance Plans | `listInsPlansShown`, the first 200 in the order chosen; all of them with Get All |
+| The same, Combine | the chosen plans in one call, and their benefits in another when the plan to keep is chosen. They were one question for each plan |
+| The same, Hide Unused | `countUnusedInsPlans`, for the question before it |
+| The plans with a procedure code's overrides | `listInsPlansShown` with `CodeNum`: the override comes with the plan |
+| Check Insurance Plan Fees | `listInsPlansShown` with the type of fee schedule, all pages |
+| Carriers | `listCarriersShown`, all pages |
+| Employers | nothing before a deletion: the API looks who uses the employer, and refuses |
+
+**Different when it is read through the API:**
+
+| What | From the database | Through the API | Why |
+|---|---|---|---|
+| A plan or a carrier that is changed elsewhere while the list is open | shown when the list is filled again | shown by itself, with the same rows chosen | these windows have no Refresh |
+| Blanks before and after what is typed in a filter | looked for too | left out | the API leaves them out of every parameter |
+| A click on a plan that is gone | the list says so | Edit Insurance Plan says so and closes | the window reads the plan itself, so it is not read twice |
+| Buttons that change or print all plans of a list, while it loads | cannot happen | they say that the list is still loading | nothing is done with a list that is not there |
+| Deleting an employer in use | all patients and plans that use it | what the API names of them | the check is the deletion's own, so it is made once |
+
+**Corrected on the way,** both ways:
+
+- Insurance Plans with more than 200 plans showed any 200 of them, sorted. They are the first 200 of the order now.
+- Combine Insurance Plans: a plan that was edited from that window kept showing its old values, and was compared and combined by them.
+- Plans and carriers that are alike in all that the list is sorted by stand in a fixed order, by their number.
+
+The subscribers of all plans of a carrier in Edit Carrier (Dependent Plans) come with `listRecordUses` ([READS-SETUP](READS-SETUP.md)).
+
+## 4. The change logs
+
+`listInsPlanChanges` and `listPatPlanChanges` give the changes of the days asked for; the time of day in the boxes is looked at by the window, without another call. From the database the whole log is read once, and the window takes the days from it.
+
+**Different when it is read through the API:** the log of a plan is that of the plan as it is stored. From the database it also has the changes of a carrier or an employer that was just typed in Edit Insurance Plan and is not saved yet.
+
+Sections 3 and 4 are **compared** by `tests/ApiTrialTests/Reads/InsPlanListReads.cs`; that each window shows the same both ways is in `tests/OpenPmsApiTests/InsuranceListsTests.cs`.

@@ -1,5 +1,6 @@
 // READS-APPT (docs/port-notes/READS-APPT.md, part 4): a list window whose list is read through the OpenPMS API: asked for in the background, never drawn anew under somebody's hands. It covers the grid while the
-// answer is on the way, says why when there is none, says in the grid's title that something changed since, and keeps the rows chosen and the place when the list comes again.
+// answer is on the way, says why when there is none, says in the grid's title that something changed since, and keeps the rows chosen and the place when the list comes again. A list without a Refresh
+// button is drawn anew by itself instead (isFollowed).
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -74,8 +75,9 @@ namespace OpenPmsDental.UI {
 		///<param name="actionClear">Takes the rows away: from the grid, and from what the window's buttons work with.</param>
 		///<param name="funcGetKey">The number of the record in the grid's row with this index.</param>
 		///<param name="actionDrawn">After the rows are chosen again, for what depends on them.</param>
+		///<param name="isFollowed">What changed elsewhere is drawn by itself, with the same rows chosen: for a window that has no Refresh.</param>
 		public ApiListWindow(GridOD grid,LayoutManagerForms layoutManager,string name,Func<ApiListQuestion,JsonObject,TData> funcRead,Action<TData> actionDraw,Action actionClear,Func<int,long> funcGetKey,
-			Action? actionDrawn=null,TimeProvider? timeProvider=null)
+			Action? actionDrawn=null,TimeProvider? timeProvider=null,bool isFollowed=false)
 		{
 			_grid=grid;
 			_actionDraw=actionDraw;
@@ -87,7 +89,7 @@ namespace OpenPmsDental.UI {
 			_screenNoticePanel=new ScreenNoticePanel(layoutManager,_ => grid.Bounds);
 			layoutManager.Add(_screenNoticePanel,grid.Parent!);
 			_screenLoadNotice=new ScreenLoadNotice(TimeProvider.System,Invoke,ShowNotice,Lans.g("ApiListWindow","Loading..."));
-			_apiScreen=new ApiScreen<ApiListQuestion,TData>(new ApiScreenSurroundings { ActionInvoke=Invoke },name,funcRead,Draw,StateChanged,Changed);
+			_apiScreen=new ApiScreen<ApiListQuestion,TData>(new ApiScreenSurroundings { ActionInvoke=Invoke },name,funcRead,Draw,StateChanged,isFollowed ? (Action<bool>?)null : Changed);
 			grid.LocationChanged+=(sender,e) => _screenNoticePanel.Place();
 			grid.SizeChanged+=(sender,e) => _screenNoticePanel.Place();
 			grid.Disposed+=(sender,e) => {
@@ -101,6 +103,15 @@ namespace OpenPmsDental.UI {
 		public TData? Shown => _apiScreen.Shown;
 
 		public ScreenLoadState State => _apiScreen.State;
+
+		///<summary>Says so, and answers true, while the rows that were asked for are not there: for a button that means all rows, or those chosen among them.</summary>
+		public bool SayIfLoading() {
+			if(_apiScreen.State==ScreenLoadState.Shown) {
+				return false;
+			}
+			MessageBox.Show(Lans.g("ApiListWindow","The list is still loading. Please try again when it is there."));
+			return true;
+		}
 
 		///<summary>The same question as before costs no call, since nothing is drawn anew by itself and a save made in Saves brings the list.</summary>
 		public void Ask(ApiListQuestion apiListQuestion) {

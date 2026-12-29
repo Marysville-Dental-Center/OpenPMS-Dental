@@ -7,6 +7,7 @@ using System.Linq;
 using System.Windows.Forms;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.InsuranceSetup;
 
 namespace OpenPmsDental{
 ///<summary></summary>
@@ -90,9 +91,20 @@ namespace OpenPmsDental{
 			//FormIP.IsForAll=true;
 			//FormIP.IsReadOnly=true;
 			formInsPlan.ShowDialog();
-			if(formInsPlan.DialogResult==DialogResult.OK) {
-				FillGrid();
+			if(formInsPlan.DialogResult!=DialogResult.OK) {
+				return;
 			}
+			RefreshPlan(e.Row);
+		}
+
+		///<summary>After it was edited: what is shown, compared and merged is the plan as it was saved.</summary>
+		private void RefreshPlan(int index) {
+			List<InsPlan> listInsPlans=null;
+			if(InsuranceReadsL.TryRead(this,() => listInsPlans=InsuranceLists.GetPlans(new List<long> { InsPlanArrayAll[index].PlanNum })) && listInsPlans.Count==1) {
+				listInsPlans[0].NumberSubscribers=InsPlanArrayAll[index].NumberSubscribers;
+				InsPlanArrayAll[index]=listInsPlans[0];
+			}
+			FillGrid();
 		}
 
 		private void butOK_Click(object sender, System.EventArgs e) {
@@ -102,7 +114,11 @@ namespace OpenPmsDental{
 			}
 			InsPlan insPlanSelected=InsPlanArrayAll[gridMain.GetSelectedIndex()];
 			//Open Dental 26.2: a detailed warning that lists every field of the other plans that does not match the selected plan.
-			List<InsPlanMismatch> listInsPlanMismatches=GetMismatches(insPlanSelected);
+			Dictionary<long,List<Benefit>> dictBenefits=null;
+			if(!InsuranceReadsL.TryRead(this,() => dictBenefits=InsPlanMergeMismatches.GetBenefitsForPlans(InsPlanArrayAll.Select(x => x.PlanNum).Distinct().ToList()))) {
+				return;
+			}
+			List<InsPlanMismatch> listInsPlanMismatches=GetMismatches(insPlanSelected,dictBenefits);
 			if(listInsPlanMismatches.Count>0) {
 				Dictionary<long,string> dictPlanDescriptions=InsPlanArrayAll.GroupBy(x => x.PlanNum)
 					.ToDictionary(x => x.Key,x => InsPlanMergeMismatches.GetPlanDescription(x.First()));
@@ -121,10 +137,9 @@ namespace OpenPmsDental{
 		}
 
 		///<summary>The fields and benefits of the other plans that do not match the selected plan.</summary>
-		private List<InsPlanMismatch> GetMismatches(InsPlan insPlanSelected) {
+		private List<InsPlanMismatch> GetMismatches(InsPlan insPlanSelected,Dictionary<long,List<Benefit>> dictBenefits) {
 			List<InsPlan> listInsPlansOther=InsPlanArrayAll.Where(x => x.PlanNum!=insPlanSelected.PlanNum).ToList();
 			List<InsPlanMismatch> listInsPlanMismatches=InsPlanMergeMismatches.GetMismatches(insPlanSelected,listInsPlansOther);
-			Dictionary<long,List<Benefit>> dictBenefits=InsPlanMergeMismatches.GetBenefitsForPlans(InsPlanArrayAll.Select(x => x.PlanNum).Distinct().ToList());
 			listInsPlanMismatches.AddRange(InsPlanMergeMismatches.GetBenefitMismatches(insPlanSelected,listInsPlansOther,dictBenefits));
 			//Plan by plan, in the order of the list, each plan's fields in the order of the window and its benefits last.
 			List<long> listPlanNumsOrder=listInsPlansOther.Select(x => x.PlanNum).ToList();

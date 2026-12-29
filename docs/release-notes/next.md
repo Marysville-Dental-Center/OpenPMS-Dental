@@ -1683,3 +1683,5 @@ too long at Save (an auto note, for example), the window names the box and stays
 - **A lost connection to the database is waited for in every list.** Where lists of patients, procedures or claim procedures were read at that moment, the program showed "Object reference not set to an instance of an object" instead of waiting and trying again ([READS-G7](../port-notes/READS-G6-G8.md#a-bug-found-on-the-way)).
 - **Insurance Payment (EOB), Attach:** a claim that is attached stands last in the list of attached claims. The first one attached could stand before the last ([READS-INSPAY](../port-notes/READS-INSPAY.md#corrected-bugs-of-today)).
 - Insurance Payment (EOB): several outstanding claims of one patient always stand in the same order.
+- **Lists, Insurance Plans, with more than 200 plans:** the list has the first 200 in the order chosen. It had any 200 of them, so a plan could be missing where it belongs ([READS-INS](../port-notes/READS-INS.md#3-the-lists)).
+- Combine Insurance Plans: a plan that is edited from this window shows its new values, and is compared and combined by them.

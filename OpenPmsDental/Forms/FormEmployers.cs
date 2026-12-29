@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.PatientsArea;
 
 namespace OpenPmsDental{
 	/// <summary>
@@ -82,28 +83,35 @@ namespace OpenPmsDental{
 				MessageBox.Show(Lan.g(this,"Please select one item first."));
 				return;
 			}
-			//Employers.Cur=;
-			//make sure no dependent patients:
-			string dependentNames=Employers.DependentPatients(_listEmployers[listEmp.SelectedIndices[0]]);
-			if(dependentNames!=""){
-				MessageBox.Show(Lan.g(this,"Not allowed to delete this employer because it it attached to "
-					+"the following patients.  You should combine employers instead.")
-					+"\r\n\r\n"+dependentNames);
-					return;
-			}
-			//make sure no dependent insplans:
-			dependentNames=Employers.DependentInsPlans(_listEmployers[listEmp.SelectedIndices[0]]);
-			if(dependentNames!=""){
-				MessageBox.Show(Lan.g(this,"Not allowed to delete this employer because it is attached to "
-					+"the following insurance plans.  You should combine employers instead.")
-					+"\r\n\r\n"+dependentNames);
-					return;
+			if(PatientCalls.IsDirect() && IsUsed(_listEmployers[listEmp.SelectedIndices[0]])) {//the API looks itself, and names who uses it
+				return;
 			}
 			if(MessageBox.Show(Lan.g(this,"Delete Employer?"),"",MessageBoxButtons.OKCancel)!=DialogResult.OK){
 				return;
 			}
 			SetupListsL.TrySave(() => Employers.Delete(_listEmployers[listEmp.SelectedIndices[0]]));
 			FillGrid();
+		}
+
+		///<summary>True, having said by whom, when the employer can't be deleted.</summary>
+		private bool IsUsed(Employer employer) {
+			//make sure no dependent patients:
+			string dependentNames=Employers.DependentPatients(employer);
+			if(dependentNames!=""){
+				MessageBox.Show(Lan.g(this,"Not allowed to delete this employer because it it attached to "
+					+"the following patients.  You should combine employers instead.")
+					+"\r\n\r\n"+dependentNames);
+				return true;
+			}
+			//make sure no dependent insplans:
+			dependentNames=Employers.DependentInsPlans(employer);
+			if(dependentNames!=""){
+				MessageBox.Show(Lan.g(this,"Not allowed to delete this employer because it is attached to "
+					+"the following insurance plans.  You should combine employers instead.")
+					+"\r\n\r\n"+dependentNames);
+				return true;
+			}
+			return false;
 		}
 
 		private void butEdit_Click(object sender, System.EventArgs e) {

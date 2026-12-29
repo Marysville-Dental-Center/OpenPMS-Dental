@@ -5,12 +5,15 @@ using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.InsuranceSetup;
 
 namespace OpenPmsDental {
 	public partial class FormInsEditLogs:FormODBase {
 		private InsPlan _insPlan;
 		private List<Benefit> _listBenefits;
 		private List<InsEditLog> _listInsEditLogs;
+		///<summary>READS-INS: null when the log is read from the database.</summary>
+		private ApiListWindow<List<InsEditLog>> _apiList;
 
 		///<summary>Opens the window with the passed-in parameters set as the default.</summary>
 		public FormInsEditLogs(InsPlan insPlan, List<Benefit> listBenefits) {
@@ -32,12 +35,33 @@ namespace OpenPmsDental {
 		}
 
 		private void FillGrid() {
+			if(InsuranceLists.IsOn()) {
+				_apiList??=new ApiListWindow<List<InsEditLog>>(gridMain,LayoutManager,"Changes of an insurance plan",(x,y) => {
+						List<InsEditLog> listInsEditLogs=InsuranceLists.ReadPlanChanges(y);
+						TranslateBeforeAndAfter(listInsEditLogs);
+						return listInsEditLogs;
+					},DrawGrid,() => DrawGrid(new List<InsEditLog>()),x => ((InsEditLog)gridMain.ListGridRows[x].Tag).InsEditLogNum,isFollowed:true);
+				(DateTime dateFrom,DateTime dateTo)=GetDates();
+				_apiList.Ask(InsuranceLists.AskPlanChanges(_insPlan.PlanNum,dateFrom,dateTo));
+				_apiList.Redraw();//with the same days, for the time of day
+				return;
+			}
 			if(_listInsEditLogs==null) {
 				Cursor=Cursors.WaitCursor;
 				_listInsEditLogs=InsEditLogs.GetLogsForPlan(_insPlan.PlanNum,_insPlan.CarrierNum,_insPlan.EmployerNum);
-				TranslateBeforeAndAfter();
+				TranslateBeforeAndAfter(_listInsEditLogs);
 				Cursor=Cursors.Default;
 			}
+			DrawGrid(_listInsEditLogs);
+		}
+
+		private (DateTime dateFrom,DateTime dateTo) GetDates() {
+			DateTime dateTo=PIn.Date(textDateTo.Text);
+			return (PIn.Date(textDateFrom.Text),dateTo==DateTime.MinValue ? DateTime.Now : dateTo);
+		}
+
+		private void DrawGrid(List<InsEditLog> listInsEditLogs) {
+			_listInsEditLogs=listInsEditLogs;
 			gridMain.BeginUpdate();
 			gridMain.Columns.Clear();
 			gridMain.Columns.Add(new GridColumn("",25)); //for the drop down arrows.
@@ -59,11 +83,7 @@ namespace OpenPmsDental {
 
 		///<summary>Actually creates the GridRows and returns them in a list. Takes care of linking dropdown rows.</summary>
 		private List<GridRow> ConstructGridRows() {
-			DateTime dateFrom=PIn.Date(textDateFrom.Text);
-			DateTime dateTo=PIn.Date(textDateTo.Text);
-			if(dateTo==DateTime.MinValue) {
-				dateTo=DateTime.Now;
-			}
+			(DateTime dateFrom,DateTime dateTo)=GetDates();
 			GridRow row;
 			List<GridRow> listGridRows=new List<GridRow>();
 			List<Userod> listUserods = Userods.GetDeepCopy();
@@ -194,70 +214,70 @@ namespace OpenPmsDental {
 		}
 		
 		///<summary>Makes the "Before" and "After" columns human-readable for certain logs.</summary>
-		private void TranslateBeforeAndAfter() {
-			for(int i=0;i<_listInsEditLogs.Count;i++) {
-				long beforeKey = PIn.Long(_listInsEditLogs[i].OldValue,false);
-				long afterKey = PIn.Long(_listInsEditLogs[i].NewValue,false);
-				switch(_listInsEditLogs[i].FieldName) {
+		private static void TranslateBeforeAndAfter(List<InsEditLog> listInsEditLogs) {
+			for(int i=0;i<listInsEditLogs.Count;i++) {
+				long beforeKey = PIn.Long(listInsEditLogs[i].OldValue,false);
+				long afterKey = PIn.Long(listInsEditLogs[i].NewValue,false);
+				switch(listInsEditLogs[i].FieldName) {
 					case "CarrierNum":
-						if(_listInsEditLogs[i].LogType == InsEditLogType.Carrier) {
+						if(listInsEditLogs[i].LogType == InsEditLogType.Carrier) {
 							break;
 						}
 						string carrierNameBefore=Carriers.GetCarrier(beforeKey).CarrierName;
 						string carrierNameAfter=Carriers.GetCarrier(afterKey).CarrierName;
-						if(_listInsEditLogs[i].LogType==InsEditLogType.InsPlan && carrierNameBefore==carrierNameAfter) {//Edits to carrier.
+						if(listInsEditLogs[i].LogType==InsEditLogType.InsPlan && carrierNameBefore==carrierNameAfter) {//Edits to carrier.
 							break;//Don't translate CarrierNum to CarrierName when both carriers have the same name, loses too much useful detail.
 						}
 						if(beforeKey!=0){
-							_listInsEditLogs[i].OldValue = carrierNameBefore;
+							listInsEditLogs[i].OldValue = carrierNameBefore;
 						}
 						if(afterKey!=0){
-							_listInsEditLogs[i].NewValue = carrierNameAfter;
+							listInsEditLogs[i].NewValue = carrierNameAfter;
 						}
 						break;
 					case "EmployerNum":
-						if(_listInsEditLogs[i].LogType == InsEditLogType.Employer) {
+						if(listInsEditLogs[i].LogType == InsEditLogType.Employer) {
 							break;
 						}
 						if(beforeKey!=0){
-							_listInsEditLogs[i].OldValue = Employers.GetName(beforeKey);
+							listInsEditLogs[i].OldValue = Employers.GetName(beforeKey);
 						}
 						if(afterKey!=0){
-							_listInsEditLogs[i].NewValue = Employers.GetName(afterKey);
+							listInsEditLogs[i].NewValue = Employers.GetName(afterKey);
 						}
 						break;
 					case "FeeSched":
 					case "CopayFeeSched":
 					case "AllowedFeeSched":
 						if(beforeKey!=0){
-							_listInsEditLogs[i].OldValue = FeeScheds.GetDescription(beforeKey);
+							listInsEditLogs[i].OldValue = FeeScheds.GetDescription(beforeKey);
 						}
 						if(afterKey!=0){
-							_listInsEditLogs[i].NewValue = FeeScheds.GetDescription(afterKey);
+							listInsEditLogs[i].NewValue = FeeScheds.GetDescription(afterKey);
 						}
 						break;
 					case "BenefitType":
 						if(beforeKey!=0){
-							_listInsEditLogs[i].OldValue = Enum.GetName(typeof(InsBenefitType),beforeKey);
+							listInsEditLogs[i].OldValue = Enum.GetName(typeof(InsBenefitType),beforeKey);
 						}
 						if(afterKey!=0){
-							_listInsEditLogs[i].NewValue = Enum.GetName(typeof(InsBenefitType),afterKey);
+							listInsEditLogs[i].NewValue = Enum.GetName(typeof(InsBenefitType),afterKey);
 						}
 						break;
 					case "CovCatNum":
 						if(beforeKey!=0){
-							_listInsEditLogs[i].OldValue = CovCats.GetDesc(beforeKey);
+							listInsEditLogs[i].OldValue = CovCats.GetDesc(beforeKey);
 						}
 						if(afterKey!=0){
-							_listInsEditLogs[i].NewValue = CovCats.GetDesc(afterKey);
+							listInsEditLogs[i].NewValue = CovCats.GetDesc(afterKey);
 						}
 						break;
 					case "CodeNum":
 						if(beforeKey!=0){
-							_listInsEditLogs[i].OldValue = ProcedureCodes.GetStringProcCode(beforeKey);
+							listInsEditLogs[i].OldValue = ProcedureCodes.GetStringProcCode(beforeKey);
 						}
 						if(afterKey!=0){
-							_listInsEditLogs[i].NewValue = ProcedureCodes.GetStringProcCode(afterKey);
+							listInsEditLogs[i].NewValue = ProcedureCodes.GetStringProcCode(afterKey);
 						}
 						break;
 					default:

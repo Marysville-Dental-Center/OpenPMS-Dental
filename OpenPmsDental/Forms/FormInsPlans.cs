@@ -15,12 +15,16 @@ using OpenPmsDentalBusiness;
 using System.Text;
 using CodeBase;
 using OpenPmsDentalBusiness.Api.InsuranceSetup;
+using System.Linq;
 
 namespace OpenPmsDental{
 ///<summary></summary>
 	public partial class FormInsPlans:FormODBase {
-		private DataTable _table;
 		private bool trojan;
+		///<summary>READS-INS: null when the list is read from the database.</summary>
+		private ApiListWindow<DataTable> _apiList;
+		///<summary>To select when the list is drawn next. Null for none.</summary>
+		private List<long> _listPlanNumsToSelect;
 
 		///<summary></summary>
 		public FormInsPlans(){
@@ -45,14 +49,50 @@ namespace OpenPmsDental{
 				labelTrojanID.Visible=false;
 				textTrojanID.Visible=false;
 			}
+			//No plan has more in the field.
+			textGroupName.MaxLength=50;
+			textGroupNum.MaxLength=50;
+			textPlanNum.MaxLength=20;
+			textTrojanID.MaxLength=100;
 			SetFilterControlsAndAction(() => FillGrid(),textCarrier,textEmployer,textGroupName,textGroupNum,textPlanNum,textTrojanID,checkShowHidden);
 			FillGrid();
 		}
 
 		private void FillGrid(bool isGetAll=false){
+			if(InsuranceLists.IsOn()) {
+				_apiList??=new ApiListWindow<DataTable>(gridMain,LayoutManager,"Insurance Plans",(x,y) => InsuranceLists.ReadPlans(y),DrawGrid,() => DrawGrid(InsPlans.MakeBigListTable()),
+					x => PIn.Long(GetDataRow(x)["PlanNum"].ToString()),SelectPlans,isFollowed:true);
+				_apiList.Ask(InsuranceLists.AskPlans(radioOrderEmp.Checked,textEmployer.Text,textCarrier.Text,textGroupName.Text,textGroupNum.Text,textPlanNum.Text,textTrojanID.Text,checkShowHidden.Checked,
+					isGetAll));
+				return;
+			}
 			Cursor=Cursors.WaitCursor;
-			_table=InsPlans.GetBigList(radioOrderEmp.Checked,textEmployer.Text,textCarrier.Text,
-				textGroupName.Text,textGroupNum.Text,textPlanNum.Text,textTrojanID.Text,checkShowHidden.Checked,isGetAll);
+			DrawGrid(InsPlans.GetBigList(radioOrderEmp.Checked,textEmployer.Text,textCarrier.Text,
+				textGroupName.Text,textGroupNum.Text,textPlanNum.Text,textTrojanID.Text,checkShowHidden.Checked,isGetAll));
+			SelectPlans();
+			Cursor=Cursors.Default;
+		}
+
+		///<summary>The list as it is now, also when the same was asked for before.</summary>
+		private void RefreshGrid() {
+			_apiList?.Forget();
+			FillGrid();
+		}
+
+		///<summary>After a merge: the plan that is left.</summary>
+		private void SelectPlans() {
+			if(_listPlanNumsToSelect==null) {
+				return;
+			}
+			for(int i=0;i<gridMain.ListGridRows.Count;i++) {
+				if(_listPlanNumsToSelect.Contains(PIn.Long(GetDataRow(i)["PlanNum"].ToString()))) {
+					gridMain.SetSelected(i,true);
+				}
+			}
+			_listPlanNumsToSelect=null;
+		}
+
+		private void DrawGrid(DataTable table) {
 			int selectedRow;//preserves the selected row.
 			string planNumSelected="";//The grid may have been sorted by a column, so the selected plan is found again by PlanNum.
 			if(gridMain.SelectedIndices.Length==1){
@@ -115,28 +155,28 @@ namespace OpenPmsDental{
 			gridMain.ListGridRows.Clear();
 			GridRow row;
 			//Carrier carrier;
-			for(int i=0;i<_table.Rows.Count;i++) {
+			for(int i=0;i<table.Rows.Count;i++) {
 				row=new GridRow();
-				row.Cells.Add(_table.Rows[i]["EmpName"].ToString());
-				row.Cells.Add(_table.Rows[i]["CarrierName"].ToString());
-				row.Cells.Add(_table.Rows[i]["Phone"].ToString());
-				row.Cells.Add(_table.Rows[i]["Address"].ToString());
-				row.Cells.Add(_table.Rows[i]["City"].ToString());
-				row.Cells.Add(_table.Rows[i]["State"].ToString());
-				row.Cells.Add(_table.Rows[i]["Zip"].ToString());
-				row.Cells.Add(_table.Rows[i]["GroupNum"].ToString());
-				row.Cells.Add(_table.Rows[i]["GroupName"].ToString());
-				row.Cells.Add(_table.Rows[i]["noSendElect"].ToString());
-				row.Cells.Add(_table.Rows[i]["ElectID"].ToString());
-				row.Cells.Add(_table.Rows[i]["subscribers"].ToString());
-				row.Cells.Add(_table.Rows[i]["InNet"].ToString());
+				row.Cells.Add(table.Rows[i]["EmpName"].ToString());
+				row.Cells.Add(table.Rows[i]["CarrierName"].ToString());
+				row.Cells.Add(table.Rows[i]["Phone"].ToString());
+				row.Cells.Add(table.Rows[i]["Address"].ToString());
+				row.Cells.Add(table.Rows[i]["City"].ToString());
+				row.Cells.Add(table.Rows[i]["State"].ToString());
+				row.Cells.Add(table.Rows[i]["Zip"].ToString());
+				row.Cells.Add(table.Rows[i]["GroupNum"].ToString());
+				row.Cells.Add(table.Rows[i]["GroupName"].ToString());
+				row.Cells.Add(table.Rows[i]["noSendElect"].ToString());
+				row.Cells.Add(table.Rows[i]["ElectID"].ToString());
+				row.Cells.Add(table.Rows[i]["subscribers"].ToString());
+				row.Cells.Add(table.Rows[i]["InNet"].ToString());
 				if(CultureInfo.CurrentCulture.Name.EndsWith("CA")) {//Canadian. en-CA or fr-CA
-					row.Cells.Add((_table.Rows[i]["IsCDA"].ToString()=="0")?"":"X");
+					row.Cells.Add((table.Rows[i]["IsCDA"].ToString()=="0")?"":"X");
 				}
 				if(trojan){
-					row.Cells.Add(_table.Rows[i]["TrojanID"].ToString());
+					row.Cells.Add(table.Rows[i]["TrojanID"].ToString());
 				}
-				row.Tag=_table.Rows[i];//The grid can be sorted by column, so rows are read through their tag, not by index into _table.
+				row.Tag=table.Rows[i];//The grid can be sorted by column, so rows are read through their tag, not by index into the table.
 				gridMain.ListGridRows.Add(row);
 			}
 			gridMain.EndUpdate();
@@ -144,10 +184,9 @@ namespace OpenPmsDental{
 				selectedRow=gridMain.ListGridRows.FindIndex(x => ((DataRow)x.Tag)["PlanNum"].ToString()==planNumSelected);
 			}
 			gridMain.SetSelected(selectedRow,true);
-			Cursor=Cursors.Default;
 		}
 
-		///<summary>The row of _table that a grid row shows, also after the user sorted the grid by a column.</summary>
+		///<summary>The table's row that a grid row shows, also after the user sorted the grid by a column.</summary>
 		private DataRow GetDataRow(int gridRowIndex) {
 			return (DataRow)gridMain.ListGridRows[gridRowIndex].Tag;
 		}
@@ -155,17 +194,25 @@ namespace OpenPmsDental{
 		private bool InsPlanExists(InsPlan insPlan) {
 			if(insPlan==null || insPlan.PlanNum==0) {
 				MsgBox.Show(this,"Insurance plan selected no longer exists.");
-				FillGrid();
+				RefreshGrid();
 				return false;
 			}
 			return true;
 		}
 
 		private void gridMain_CellDoubleClick(object sender,ODGridClickEventArgs e){
-			InsPlan insPlan=InsPlans.GetPlan(PIn.Long(GetDataRow(e.Row)["PlanNum"].ToString()),null);
-			if(!InsPlanExists(insPlan)) {
-				return;
+			InsPlan insPlan;
+			long planNum=PIn.Long(GetDataRow(e.Row)["PlanNum"].ToString());
+			if(InsuranceLists.IsOn()) {
+				insPlan=new InsPlan { PlanNum=planNum };//Edit Insurance Plan reads it, and says so when it is gone
 			}
+			else {
+				insPlan=InsPlans.GetPlan(planNum,null);
+				if(!InsPlanExists(insPlan)) {
+					return;
+				}
+			}
+			using IDisposable saves=_apiList?.Saves();
 			using FormInsPlan formInsPlan=new FormInsPlan(insPlan,null,null);
 			formInsPlan.ShowDialog();
 			if(formInsPlan.DialogResult!=DialogResult.OK) {
@@ -190,8 +237,9 @@ namespace OpenPmsDental{
 			if(!Security.IsAuthorized(EnumPermType.InsPlanMerge)) {
 				return;
 			}
+			//MA-ROUTE-INS: the API lets one merge run at a time, by a lock of its own
 			string insPlanMergeComputerName=InsuranceCalls.IsOn() ? "" : PrefC.GetStringNoCache(PrefName.InsPlanMergeInProgress);
-			if(insPlanMergeComputerName!="") {//MA-ROUTE-INS: the API lets one merge run at a time, by a lock of its own
+			if(insPlanMergeComputerName!="") {
 				if(insPlanMergeComputerName==ODEnvironment.MachineName){
 					if(!MsgBox.Show(MsgBoxButtons.YesNo,$"A merge is already in progress on this workstation. Please wait for the merge to complete before beginning a new merge." +
 						$" Only begin a new merge if you have verified there is no instance of Open PMS - Dental on this machine with a merge in progess. Beginning a new merge while another" +
@@ -208,15 +256,19 @@ namespace OpenPmsDental{
 				MessageBox.Show(Lan.g(this,"Please select at least two items first."));
 				return;
 			}
-			InsPlan[] insPlanSelectedArray=new InsPlan[gridMain.SelectedIndices.Length];
+			List<DataRow> listDataRows=gridMain.SelectedIndices.Select(x => GetDataRow(x)).ToList();
+			List<long> listPlanNums=listDataRows.Select(x => PIn.Long(x["PlanNum"].ToString())).ToList();
+			InsPlan[] insPlanSelectedArray=null;
+			if(!InsuranceReadsL.TryRead(this,() => insPlanSelectedArray=InsuranceLists.GetPlans(listPlanNums).ToArray())) {
+				return;
+			}
+			if(insPlanSelectedArray.Length<listPlanNums.Count) {//combined or deleted on another computer since the list was filled
+				MessageBox.Show(InsuranceCalls.GetGoneText("plans"));
+				RefreshGrid();
+				return;
+			}
 			for(int i=0;i<insPlanSelectedArray.Length;i++){
-				insPlanSelectedArray[i]=InsPlans.GetPlan(PIn.Long(GetDataRow(gridMain.SelectedIndices[i])["PlanNum"].ToString()),null);
-				if(insPlanSelectedArray[i]==null) {//combined or deleted on another computer since the list was filled
-					MessageBox.Show(InsuranceCalls.GetGoneText("plans"));
-					FillGrid();
-					return;
-				}
-				insPlanSelectedArray[i].NumberSubscribers=PIn.Int(GetDataRow(gridMain.SelectedIndices[i])["subscribers"].ToString());
+				insPlanSelectedArray[i].NumberSubscribers=PIn.Int(listDataRows[i]["subscribers"].ToString());
 			}
 			using FormInsPlansMerge formInsPlansMerge=new FormInsPlansMerge();
 			formInsPlansMerge.InsPlanArrayAll=insPlanSelectedArray;
@@ -256,15 +308,8 @@ namespace OpenPmsDental{
 				FriendlyException.Show(textStopped,insPlanMergeResult.ExceptionStopped);
 				Cursor=Cursors.WaitCursor;
 			}
-			FillGrid();
-			//highlight the merged plan
-			for(int i=0;i<gridMain.ListGridRows.Count;i++){
-				for(int j=0;j<insPlanSelectedArray.Length;j++){
-					if(GetDataRow(i)["PlanNum"].ToString()==insPlanSelectedArray[j].PlanNum.ToString()){
-						gridMain.SetSelected(i,true);
-					}
-				}
-			}
+			_listPlanNumsToSelect=listPlanNums;//highlight the merged plan
+			RefreshGrid();
 			Cursor=Cursors.Default;
 		}
 
@@ -286,7 +331,10 @@ namespace OpenPmsDental{
 			if(!Security.IsAuthorized(EnumPermType.InsPlanEdit)) {
 				return;
 			}
-			int unusedCount=InsPlans.UnusedGetCount();
+			int unusedCount=0;
+			if(!InsuranceReadsL.TryRead(this,() => unusedCount=InsPlans.UnusedGetCount())) {
+				return;
+			}
 			if(unusedCount==0) {
 				MsgBox.Show(this,"All plans are in use.");
 				return;
@@ -298,7 +346,7 @@ namespace OpenPmsDental{
 			if(!InsuranceL.TrySave(InsPlans.UnusedHideAll)) {
 				return;
 			}
-			FillGrid();
+			RefreshGrid();
 			MsgBox.Show(this,"Done.");
 		}
 

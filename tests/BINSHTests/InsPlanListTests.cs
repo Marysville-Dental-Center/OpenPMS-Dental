@@ -45,6 +45,23 @@ namespace BINSHTests {
 			Assert.AreEqual("p",table.Select().Single(x => x["PlanNum"].ToString()==insPlanPpo.PlanNum.ToString())["PlanType"].ToString());
 		}
 
+		///<summary>The first ones of the order that is asked for. Open Dental 24.3.63 took any 200 plans and sorted those, so with more plans the list began anywhere.</summary>
+		[TestMethod]
+		public void GetBigList_WithMoreThanTheLimit_HasTheFirstOnes() {
+			BinshDb.Begin();
+			string carrierName="BINSH Many "+Guid.NewGuid().ToString("N").Substring(0,8);
+			Carrier carrier=CarrierT.CreateCarrier(carrierName);
+			for(int i=InsPlans.BigListFirst+2;i>0;i--) {//the first of the order is stored last
+				InsPlanT.CreateInsPlan(carrier.CarrierNum,feeSched:0,groupNum:i.ToString("000"));
+			}
+			foreach(bool isByEmployer in new[] { false,true }) {
+				DataTable table=InsPlans.GetBigList(isByEmployer,"",carrierName,"","","","",false,false);
+				Assert.AreEqual(InsPlans.BigListFirst,table.Rows.Count);
+				CollectionAssert.AreEqual(Enumerable.Range(1,InsPlans.BigListFirst).Select(x => x.ToString("000")).ToList(),table.Select().Select(x => x["GroupNum"].ToString()).ToList());
+				Assert.AreEqual(InsPlans.BigListFirst+2,InsPlans.GetBigList(isByEmployer,"",carrierName,"","","","",false,true).Rows.Count);
+			}
+		}
+
 		///<summary>Open Dental 24.3.63 lost the carrier's name and electronic ID in the query: the two search boxes of Lists, Carriers changed nothing.</summary>
 		[TestMethod]
 		public void CarriersGetBigList_FindsByNameAndElectID() {

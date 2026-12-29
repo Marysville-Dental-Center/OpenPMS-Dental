@@ -6,14 +6,15 @@ using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
-using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.InsuranceSetup;
 
 namespace OpenPmsDental {
 	///<summary></summary>
 	public partial class FormInsPlansOverrides:FormODBase {
 		private long _codeNum;
-		private DataTable _table;
 		private bool _isTrojanEnabled;
+		///<summary>READS-INS: null when the list is read from the database.</summary>
+		private ApiListWindow<DataTable> _apiList;
 
 		///<summary></summary>
 		public FormInsPlansOverrides(long codeNum){
@@ -29,6 +30,12 @@ namespace OpenPmsDental {
 				planOrGroupNum="Plan Number";
 			}
 			labelGroupNum.Text=Lan.g(this,planOrGroupNum);
+			//No plan has more in the field.
+			textGroupName.MaxLength=50;
+			textGroupNum.MaxLength=50;
+			textPlanNum.MaxLength=20;
+			textTrojanID.MaxLength=100;
+			SetFilterControlsAndAction(() => FillGrid(),textCarrier,textEmployer,textGroupName,textGroupNum,textPlanNum,textTrojanID,checkShowHidden);
 			Program program=Programs.GetCur(ProgramName.Trojan);
 			if(program!=null && program.Enabled) { //If trojan bridge exists and is enabled, allow user to filter upon TrojanID.
 				_isTrojanEnabled=true;
@@ -41,13 +48,26 @@ namespace OpenPmsDental {
 		}
 
 		private void FillGrid(bool isGetAll=false){
-			Cursor=Cursors.WaitCursor;
-			_table=InsPlans.GetBigList(radioOrderEmp.Checked,textEmployer.Text,textCarrier.Text,
-				textGroupName.Text,textGroupNum.Text,textPlanNum.Text,textTrojanID.Text,checkShowHidden.Checked,isGetAll,_codeNum);
-			List<long> listPlanNums=new List<long>();
-			for(int i=0;i<_table.Rows.Count;i++) {
-				listPlanNums.Add(PIn.Long(_table.Rows[i]["PlanNum"].ToString()));
+			if(InsuranceLists.IsOn()) {
+				_apiList??=new ApiListWindow<DataTable>(gridMain,LayoutManager,"Plans with overrides",(x,y) => InsuranceLists.ReadPlans(y),DrawGrid,() => DrawGrid(InsPlans.MakeBigListTable()),
+					x => (long)gridMain.ListGridRows[x].Tag,isFollowed:true);
+				_apiList.Ask(InsuranceLists.AskPlans(radioOrderEmp.Checked,textEmployer.Text,textCarrier.Text,textGroupName.Text,textGroupNum.Text,textPlanNum.Text,textTrojanID.Text,checkShowHidden.Checked,
+					isGetAll,_codeNum));
+				return;
 			}
+			Cursor=Cursors.WaitCursor;
+			DataTable table=InsPlans.GetBigList(radioOrderEmp.Checked,textEmployer.Text,textCarrier.Text,
+				textGroupName.Text,textGroupNum.Text,textPlanNum.Text,textTrojanID.Text,checkShowHidden.Checked,isGetAll,_codeNum);
+			DrawGrid(table);
+			Cursor=Cursors.Default;
+		}
+
+		///<summary>Says so and answers true while the plans asked for are not there yet.</summary>
+		private bool SayIfLoading() {
+			return _apiList!=null && _apiList.SayIfLoading();
+		}
+
+		private void DrawGrid(DataTable table) {
 			string groupNum="Group#";
 			if(CultureInfo.CurrentCulture.Name.EndsWith("CA")) {//Canada
 				groupNum="Plan#";
@@ -76,38 +96,28 @@ namespace OpenPmsDental {
 			gridMain.Columns.Add(col);
 			gridMain.ListGridRows.Clear();
 			GridRow row;
-			//Get NoBillIns overrides for every plan currently in our grid.
-			bool isShownWithPlans=ApiRouting.IsReadInThisBuild(ApiArea.InsuranceSetup);//READS-SETUP: the plans come with them
-			List<InsPlanPreference> listInsPlanPreferencesNoBillIns=isShownWithPlans ? new List<InsPlanPreference>()
-				: InsPlanPreferences.GetManyForPlanNums(_codeNum,InsPlanPrefFKeyType.ProcCodeNoBillIns,listPlanNums);
-			for(int i=0;i<_table.Rows.Count;i++) {
+			for(int i=0;i<table.Rows.Count;i++) {
 				row=new GridRow();
-				row.Cells.Add(_table.Rows[i]["EmpName"].ToString());
-				row.Cells.Add(_table.Rows[i]["CarrierName"].ToString());
-				row.Cells.Add(_table.Rows[i]["GroupNum"].ToString());
-				row.Cells.Add(_table.Rows[i]["GroupName"].ToString());
-				row.Cells.Add(_table.Rows[i]["subscribers"].ToString());
+				row.Cells.Add(table.Rows[i]["EmpName"].ToString());
+				row.Cells.Add(table.Rows[i]["CarrierName"].ToString());
+				row.Cells.Add(table.Rows[i]["GroupNum"].ToString());
+				row.Cells.Add(table.Rows[i]["GroupName"].ToString());
+				row.Cells.Add(table.Rows[i]["subscribers"].ToString());
 				if(CultureInfo.CurrentCulture.Name.EndsWith("CA")) {//Canadian. en-CA or fr-CA
-					row.Cells.Add((_table.Rows[i]["IsCDA"].ToString()=="0")?"":"X");
+					row.Cells.Add((table.Rows[i]["IsCDA"].ToString()=="0")?"":"X");
 				}
 				if(_isTrojanEnabled) { // If trojan bridge exists and is enabled, show TrojanID column in grid
-					row.Cells.Add(_table.Rows[i]["TrojanID"].ToString());
+					row.Cells.Add(table.Rows[i]["TrojanID"].ToString());
 				}
-				string noBillInsOverride="";
-				string valueNoBillIns=isShownWithPlans ? _table.Rows[i]["NoBillIns"].ToString()
-					: listInsPlanPreferencesNoBillIns.Find(x => x.PlanNum==PIn.Long(_table.Rows[i]["PlanNum"].ToString()))?.ValueString??"";
-				if(valueNoBillIns=="") {
-					noBillInsOverride=""; // If the current insurance plan does not have a NoBillInsOverride, leave the cell blank.
-				}
-				else {
-					noBillInsOverride=PIn.Enum<NoBillInsOverride>(valueNoBillIns).GetDescription(); // Otherwise, populate with the description of the override
+				string noBillInsOverride=table.Rows[i][InsuranceLists.COLUMN_NO_BILL_INS].ToString();//blank when the insurance plan does not have an override
+				if(noBillInsOverride!="") {
+					noBillInsOverride=PIn.Enum<NoBillInsOverride>(noBillInsOverride).GetDescription();
 				}
 				row.Cells.Add(noBillInsOverride);
-				row.Tag=PIn.Long(_table.Rows[i]["PlanNum"].ToString());//Tag the row with the PlanNum to easily get list of selected PlanNums later on
+				row.Tag=PIn.Long(table.Rows[i]["PlanNum"].ToString());//Tag the row with the PlanNum to easily get list of selected PlanNums later on
 				gridMain.ListGridRows.Add(row);
 			}
 			gridMain.EndUpdate();
-			Cursor=Cursors.Default;
 		}
 
 		private void radioOrderEmp_Click(object sender, System.EventArgs e) {
@@ -115,34 +125,6 @@ namespace OpenPmsDental {
 		}
 
 		private void radioOrderCarrier_Click(object sender, System.EventArgs e) {
-			FillGrid();
-		}
-
-		private void textEmployer_TextChanged(object sender,EventArgs e) {
-			FillGrid();
-		}
-
-		private void textCarrier_TextChanged(object sender,EventArgs e) {
-			FillGrid();
-		}
-
-		private void textGroupName_TextChanged(object sender,EventArgs e) {
-			FillGrid();
-		}
-
-		private void textGroupNum_TextChanged(object sender,EventArgs e) {
-			FillGrid();
-		}
-
-		private void textPlanNum_TextChanged(object sender,EventArgs e) {
-			FillGrid();
-		}
-
-		private void textTrojanID_TextChanged(object sender,EventArgs e) {
-			FillGrid();
-		}
-
-		private void checkShowHidden_CheckedChanged(object sender,EventArgs e) {
 			FillGrid();
 		}
 
@@ -155,6 +137,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butDelete_Click(object sender,EventArgs e) {
+			if(SayIfLoading()) {
+				return;
+			}
 			List<long> listPlanNums=gridMain.SelectedTags<long>();//Get list of all the selected insurance PlanNums
 			int numSelectedPlans=listPlanNums.Count;
 			if(numSelectedPlans==0) { 
@@ -165,6 +150,7 @@ namespace OpenPmsDental {
 			if(!MsgBox.Show(MsgBoxButtons.YesNo,message)) {
 				return;
 			}
+			using IDisposable saves=_apiList?.Saves();
 			//Delete all NoBillIns overrides for the selected PlanNums from the db
 			bool isDeleted=SetupSaveL.TrySave(() => InsPlanPreferences.DeleteMany(_codeNum,InsPlanPrefFKeyType.ProcCodeNoBillIns,listPlanNums));
 			FillGrid();
@@ -174,7 +160,10 @@ namespace OpenPmsDental {
 			MsgBox.Show(this,"Done");
 		}
 
-		private void UpsertNoBillInsOverrides(NoBillInsOverride noBillInsOverride) { 
+		private void UpsertNoBillInsOverrides(NoBillInsOverride noBillInsOverride) {
+			if(SayIfLoading()) {
+				return;
+			}
 			List<long> listPlanNums=gridMain.SelectedTags<long>();//Get list of all the selected insurance PlanNums
 			int numSelectedPlans=listPlanNums.Count;
 			if(numSelectedPlans==0) {
@@ -186,6 +175,7 @@ namespace OpenPmsDental {
 			if(!MsgBox.Show(this,MsgBoxButtons.YesNo,message)) {
 				return;
 			}
+			using IDisposable saves=_apiList?.Saves();
 			//Inserts or updates the NoBillIns override for the selected PlanNums. Does not delete. User must click butDelete to delete any overrides. 
 			bool isSaved=SetupSaveL.TrySave(() => InsPlanPreferences.UpsertMany(_codeNum,InsPlanPrefFKeyType.ProcCodeNoBillIns,listPlanNums,
 				POut.Enum<NoBillInsOverride>(noBillInsOverride)));
@@ -197,6 +187,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSelectAll_Click(object sender,EventArgs e) {
+			if(SayIfLoading()) {
+				return;
+			}
 			gridMain.SetAll(true);//Selects all the rows in the grid
 		}
 

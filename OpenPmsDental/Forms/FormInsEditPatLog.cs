@@ -5,11 +5,14 @@ using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.InsuranceSetup;
 
 namespace OpenPmsDental {
 	public partial class FormInsEditPatLog:FormODBase {
 		private PatPlan _patPlan;
 		private List<InsEditPatLog> _listInsEditPatLogs;
+		///<summary>READS-INS: null when the log is read from the database.</summary>
+		private ApiListWindow<List<InsEditPatLog>> _apiList;
 
 		///<summary>Opens the window with the passed-in parameters set as the default.</summary>
 		public FormInsEditPatLog(PatPlan patPlan) {
@@ -29,11 +32,29 @@ namespace OpenPmsDental {
 		}
 
 		private void FillGrid() {
+			if(InsuranceLists.IsOn()) {
+				_apiList??=new ApiListWindow<List<InsEditPatLog>>(gridMain,LayoutManager,"Changes of a coverage",(x,y) => InsuranceLists.ReadPatPlanChanges(y),DrawGrid,() => DrawGrid(new List<InsEditPatLog>()),
+					x => ((InsEditPatLog)gridMain.ListGridRows[x].Tag).InsEditPatLogNum,isFollowed:true);
+				(DateTime dateFrom,DateTime dateTo)=GetDates();
+				_apiList.Ask(InsuranceLists.AskPatPlanChanges(_patPlan.PatPlanNum,dateFrom,dateTo));
+				_apiList.Redraw();//with the same days, for the time of day
+				return;
+			}
 			if(_listInsEditPatLogs==null) {
 				Cursor=Cursors.WaitCursor;
 				_listInsEditPatLogs=InsEditPatLogs.GetLogsForPatPlan(_patPlan.PatPlanNum,_patPlan.InsSubNum);
 				Cursor=Cursors.Default;
 			}
+			DrawGrid(_listInsEditPatLogs);
+		}
+
+		private (DateTime dateFrom,DateTime dateTo) GetDates() {
+			DateTime dateTo=dateRangePicker.GetDateTimeTo();
+			return (dateRangePicker.GetDateTimeFrom(),dateTo.Year==1 ? DateTime.Now : dateTo);//an empty box is the end of the first day of all
+		}
+
+		private void DrawGrid(List<InsEditPatLog> listInsEditPatLogs) {
+			_listInsEditPatLogs=listInsEditPatLogs;
 			gridMain.BeginUpdate();
 			gridMain.Columns.Clear();
 			gridMain.Columns.Add(new GridColumn("Log Date",135));
@@ -54,15 +75,10 @@ namespace OpenPmsDental {
 
 		///<summary>Actually creates the GridRows and returns them in a list.</summary>
 		private List<GridRow> ConstructGridRows() {
-			DateTime dateFrom=dateRangePicker.GetDateTimeFrom();
-			DateTime dateTo=dateRangePicker.GetDateTimeTo();
-			if(dateTo==DateTime.MinValue) {
-				dateTo=DateTime.Now;
-			}
+			(DateTime dateFrom,DateTime dateTo)=GetDates();
 			GridRow row;
 			List<GridRow> listGridRows=new List<GridRow>();
 			List<Userod> listUserods = Userods.GetDeepCopy();
-			Dictionary<long,Userod> dictionaryLongUserods=Userods.GetDeepCopy().ToDictionary(x => x.UserNum,x => x);
 			for(int i=0;i<_listInsEditPatLogs.Count;i++){
 				if(!_listInsEditPatLogs[i].DateTStamp.Between(dateFrom,dateTo)) {
 					continue;

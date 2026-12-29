@@ -7,6 +7,7 @@ using System.Data;
 using System.Diagnostics;
 using System.Reflection;
 using System.Linq;
+using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.InsuranceSetup;
 using OpenPmsDentalBusiness.Api.PatientsArea;
 
@@ -736,18 +737,12 @@ namespace OpenPmsDentalBusiness {
 			return retVal;
 		}*/
 
-		///<summary>Used from FormInsPlans to get a big list of many plans, organized by carrier name or by employer.</summary>
-		public static DataTable GetBigList(bool byEmployer,string empName,string carrierName,string groupName,string groupNum,string planNum,
-			string trojanID,bool showHidden,bool isIncludeAll,long codeNum=0)
-		{
-			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				return Meth.GetTable(MethodBase.GetCurrentMethod(),byEmployer,empName,carrierName,groupName,groupNum,planNum,trojanID,showHidden,isIncludeAll,codeNum);
-			}
-			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.InsuranceSetup)) {//READS-SETUP
-				return Api.InsuranceSetup.InsuranceListReads.GetPlans(byEmployer,empName,carrierName,groupName,groupNum,planNum,trojanID,showHidden,isIncludeAll,codeNum);
-			}
+		///<summary>How many plans the lists show until Get All is pressed.</summary>
+		public const int BigListFirst=200;
+
+		///<summary>The columns of GetBigList, without rows.</summary>
+		public static DataTable MakeBigListTable() {
 			DataTable table=new DataTable();
-			DataRow row;
 			table.Columns.Add("Address");
 			table.Columns.Add("City");
 			table.Columns.Add("CarrierName");
@@ -766,6 +761,22 @@ namespace OpenPmsDentalBusiness {
 			table.Columns.Add("IsCDA");
 			table.Columns.Add("PlanType");
 			table.Columns.Add("InNet");
+			return table;
+		}
+
+		///<summary>Used from FormInsPlans to get a big list of many plans, organized by carrier name or by employer. With codeNum, the column InsuranceLists.COLUMN_NO_BILL_INS too: each plan's override of that
+		///procedure code (InsPlanPreference.ValueString), "" for none.</summary>
+		public static DataTable GetBigList(bool byEmployer,string empName,string carrierName,string groupName,string groupNum,string planNum,
+			string trojanID,bool showHidden,bool isIncludeAll,long codeNum=0)
+		{
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				return Meth.GetTable(MethodBase.GetCurrentMethod(),byEmployer,empName,carrierName,groupName,groupNum,planNum,trojanID,showHidden,isIncludeAll,codeNum);
+			}
+			if(ApiRouting.IsReadRouted(ApiArea.InsuranceSetup)) {//READS-INS
+				return InsuranceLists.GetPlans(InsuranceLists.AskPlans(byEmployer,empName,carrierName,groupName,groupNum,planNum,trojanID,showHidden,isIncludeAll,codeNum));
+			}
+			DataTable table=MakeBigListTable();
+			DataRow row;
 			string command="SELECT carrier.Address,carrier.City,CarrierName,ElectID,EmpName,GroupName,GroupNum,NoSendElect,"
 				+"carrier.Phone,PlanNum,insplan.IsHidden,insplan.PlanType,"
 				+"(SELECT COUNT(DISTINCT Subscriber) FROM inssub WHERE insplan.PlanNum=inssub.PlanNum) subscribers,"//for Oracle
@@ -795,38 +806,37 @@ namespace OpenPmsDentalBusiness {
 			if(!showHidden){
 				command+="AND insplan.IsHidden=0 ";
 			}
+			//Ordered before the limit: the first ones in the order asked for, not any 200 of them.
+			command+="ORDER BY "+(byEmployer ? "haveName,EmpName,CarrierName" : "CarrierName,EmpName")+",GroupNum,PlanNum ";
 			if(!isIncludeAll) {
-				command+=DbHelper.LimitAnd(200);
+				command+=DbHelper.LimitAnd(BigListFirst);
 			}
 			DataTable tableRaw=Db.GetTable(command);
-			List<DataRow> listDataRows;
-			if(byEmployer) {
-				listDataRows=tableRaw.Select().OrderBy(x => x["haveName"].ToString()).ThenBy(x => x["EmpName"].ToString()).ThenBy(x => x["CarrierName"].ToString()).ToList();
-			}
-			else {//by carrier
-				listDataRows=tableRaw.Select().OrderBy(x => x["CarrierName"].ToString()).ToList();
-			}
-			for(int i=0;i<listDataRows.Count;i++) {
+			DataRow[] arrayDataRows=tableRaw.Select();
+			for(int i=0;i<arrayDataRows.Length;i++) {
 				row=table.NewRow();
-				row["Address"]=listDataRows[i]["Address"].ToString();
-				row["City"]=listDataRows[i]["City"].ToString();
-				row["CarrierName"]=listDataRows[i]["CarrierName"].ToString();
-				row["ElectID"]=listDataRows[i]["ElectID"].ToString();
-				row["EmpName"]=listDataRows[i]["EmpName"].ToString();
-				row["GroupName"]=listDataRows[i]["GroupName"].ToString();
-				row["GroupNum"]=listDataRows[i]["GroupNum"].ToString();
-				row["noSendElect"]=(listDataRows[i]["NoSendElect"].ToString()=="1"?"X":"");
-				row["Phone"]=listDataRows[i]["Phone"].ToString();
-				row["PlanNum"]=listDataRows[i]["PlanNum"].ToString();
-				row["State"]=listDataRows[i]["State"].ToString();
-				row["subscribers"]=listDataRows[i]["subscribers"].ToString();
-				row["IsHidden"]=listDataRows[i]["IsHidden"].ToString();
-				row["TrojanID"]=listDataRows[i]["TrojanID"].ToString();
-				row["Zip"]=listDataRows[i]["Zip"].ToString();
-				row["IsCDA"]=listDataRows[i]["IsCDA"].ToString();
-				row["PlanType"]=listDataRows[i]["PlanType"].ToString();
-				row["InNet"]=(IsInNetworkPlanType(listDataRows[i]["PlanType"].ToString())?"X":"");
+				row["Address"]=arrayDataRows[i]["Address"].ToString();
+				row["City"]=arrayDataRows[i]["City"].ToString();
+				row["CarrierName"]=arrayDataRows[i]["CarrierName"].ToString();
+				row["ElectID"]=arrayDataRows[i]["ElectID"].ToString();
+				row["EmpName"]=arrayDataRows[i]["EmpName"].ToString();
+				row["GroupName"]=arrayDataRows[i]["GroupName"].ToString();
+				row["GroupNum"]=arrayDataRows[i]["GroupNum"].ToString();
+				row["noSendElect"]=(arrayDataRows[i]["NoSendElect"].ToString()=="1"?"X":"");
+				row["Phone"]=arrayDataRows[i]["Phone"].ToString();
+				row["PlanNum"]=arrayDataRows[i]["PlanNum"].ToString();
+				row["State"]=arrayDataRows[i]["State"].ToString();
+				row["subscribers"]=arrayDataRows[i]["subscribers"].ToString();
+				row["IsHidden"]=arrayDataRows[i]["IsHidden"].ToString();
+				row["TrojanID"]=arrayDataRows[i]["TrojanID"].ToString();
+				row["Zip"]=arrayDataRows[i]["Zip"].ToString();
+				row["IsCDA"]=arrayDataRows[i]["IsCDA"].ToString();
+				row["PlanType"]=arrayDataRows[i]["PlanType"].ToString();
+				row["InNet"]=(IsInNetworkPlanType(arrayDataRows[i]["PlanType"].ToString())?"X":"");
 				table.Rows.Add(row);
+			}
+			if(codeNum!=0) {
+				InsuranceLists.AddNoBillIns(table,codeNum);
 			}
 			return table;
 		}
@@ -845,8 +855,8 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetTable(MethodBase.GetCurrentMethod(),carrierName,carrierNameNot,feeSchedWithout,feeSchedWith,feeScheduleType,insPlanType);
 			}
-			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.InsuranceSetup)) {//READS-SETUP
-				return Api.InsuranceSetup.InsuranceListReads.GetPlansForFees(carrierName,carrierNameNot,feeSchedWithout,feeSchedWith,feeScheduleType,insPlanType);
+			if(ApiRouting.IsReadRouted(ApiArea.InsuranceSetup)) {//READS-INS
+				return InsuranceLists.GetFeeCheck(InsuranceLists.AskFeeCheck(carrierName,carrierNameNot,feeSchedWithout,feeSchedWith,feeScheduleType,insPlanType));
 			}
 			string pFeeSched="FeeSched";
 			if(feeScheduleType==FeeScheduleType.OutNetwork){
@@ -879,7 +889,7 @@ namespace OpenPmsDentalBusiness {
 			if(feeSchedWith!=0) {
 				command+="AND insplan."+pFeeSched+" ="+POut.Long(feeSchedWith)+" ";
 			}
-			command+="ORDER BY carrier.CarrierName,employer.EmpName,insplan.GroupNum";
+			command+="ORDER BY carrier.CarrierName,employer.EmpName,insplan.GroupNum,insplan.PlanNum";
 			return Db.GetTable(command);
 		}
 
@@ -1055,8 +1065,8 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetInt(MethodBase.GetCurrentMethod());
 			}
-			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.InsuranceSetup)) {//READS-SETUP
-				return Api.InsuranceSetup.InsuranceListReads.CountUnusedPlans();
+			if(ApiRouting.IsReadRouted(ApiArea.InsuranceSetup)) {//READS-INS
+				return InsuranceLists.CountUnused();
 			}
 			string command="SELECT COUNT(*) FROM insplan WHERE IsHidden=0 "
 				+"AND NOT EXISTS (SELECT * FROM inssub WHERE inssub.PlanNum=insplan.PlanNum)";

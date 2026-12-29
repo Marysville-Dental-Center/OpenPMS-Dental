@@ -56,7 +56,6 @@ Switched off (`ApiRouting.AreasReadInThisBuild` stays empty). The menus reach 27
 | Edit Grading Scale | a scale in use opens for changes, and its Save is refused | the same |
 | Combine Operatories | the service asks and refuses; the window's other changes are saved before the question | the same |
 | Providers of a school | the numbers of patients are counted only when their box is ticked | no count that nobody sees |
-| Insurance Plans | the first 200 are the first in the order shown, and the plans of one carrier are in the order of employer and group number | today they are any 200, then sorted by carrier alone |
 | Edit Procedure Code, More | no fees of clinics that the user may not use | the service's rule |
 | Edit Provider | the numbers of clinics that the user may not use are not shown, and of a provider's open claims only those of the user's clinics and those without one, with the number of the others | the same |
 | Combine Operatories, the appointments in the way | the question whether to see them comes after the save of the window's other changes; at most the first 200 are listed, and the title says how many there are | the service finds them while it combines |

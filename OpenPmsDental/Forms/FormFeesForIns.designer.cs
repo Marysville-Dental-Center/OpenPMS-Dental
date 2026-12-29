@@ -64,7 +64,6 @@ namespace OpenPmsDental {
 			this.textCarrier.Name = "textCarrier";
 			this.textCarrier.Size = new System.Drawing.Size(180, 23);
 			this.textCarrier.TabIndex = 0;
-			this.textCarrier.TextChanged += new System.EventHandler(this.textCarrier_TextChanged);
 			// 
 			// label2
 			// 
@@ -143,7 +142,6 @@ namespace OpenPmsDental {
 			this.textCarrierNot.Name = "textCarrierNot";
 			this.textCarrierNot.Size = new System.Drawing.Size(180, 23);
 			this.textCarrierNot.TabIndex = 27;
-			this.textCarrierNot.TextChanged += new System.EventHandler(this.textCarrierNot_TextChanged);
 			// 
 			// label6
 			// 

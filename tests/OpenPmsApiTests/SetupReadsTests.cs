@@ -435,7 +435,7 @@ namespace OpenPmsApi.Tests {
 				DataTable table=DataCore.GetTable(command);
 				List<JsonObject> listRows=table.Rows.Cast<DataRow>().Select(x => new JsonObject(table.Columns.Cast<DataColumn>().Select(y => KeyValuePair.Create(y.ColumnName,
 					ToNode(y.ColumnName,x[y].ToString()!,arrayBools.Contains(y.ColumnName)))))).ToList();
-				int offset=call.Query.TryGetValue("Offset",out string? textOffset) ? int.Parse(textOffset,CultureInfo.InvariantCulture) : 0,limit=Math.Min(RowsOfPage,int.Parse(call.Query["Limit"],CultureInfo.InvariantCulture));
+				int offset=call.Query.TryGetValue("Offset",out string? textOffset) ? int.Parse(textOffset,CultureInfo.InvariantCulture) : 0,limit=call.Query.TryGetValue("Limit",out string? textLimit) ? Math.Min(RowsOfPage,int.Parse(textLimit,CultureInfo.InvariantCulture)) : RowsOfPage;
 				return new JsonObject { ["Items"]=new JsonArray(listRows.Skip(offset).Take(limit).ToArray<JsonNode?>()),["Count"]=listRows.Count,["Next"]=listRows.Count>offset+limit ? "/api/v1/next" : null,
 					["Covers"]=new JsonObject { ["PatNums"]=new JsonArray() },["ServerDateTime"]="2026-12-01T00:00:00Z" };
 			}
@@ -695,7 +695,7 @@ namespace OpenPmsApi.Tests {
 			RowsOfPage=2;
 			try {
 				Assert.AreEqual("902,903,901",string.Join(",",Carriers.GetBigList(false,true,"","","").Rows.Cast<DataRow>().Select(x => x["CarrierNum"])));
-				CollectionAssert.AreEqual(new[] { "GET /carriers/Shown?WithHidden=true&Limit=1000","GET /carriers/Shown?WithHidden=true&Offset=2&Limit=1000" },areaKit.TakeRequests());
+				CollectionAssert.AreEqual(new[] { "GET /carriers/Shown?WithHidden=true","GET /carriers/Shown?WithHidden=true&Offset=2" },areaKit.TakeRequests());
 				DataTable table=InsPlans.GetBigList(false,"","","","","","",false,false,codeNum:911);
 				Assert.AreEqual(2,table.Rows.Count);//the first of the 200 that the window shows: no second page
 				Assert.AreEqual("GET /insplans/Shown?CodeNum=911&Limit=200",areaKit.TakeRequests().Single());

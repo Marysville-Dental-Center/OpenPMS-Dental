@@ -8,6 +8,8 @@ using System.Globalization;
 using System.Linq;
 using System.Reflection;
 using CodeBase;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.InsuranceSetup;
 
 namespace OpenPmsDentalBusiness {
 	///<summary>One field of one plan that differs from the plan the plans are combined into. The plan's own value is lost when combined.</summary>
@@ -220,6 +222,9 @@ namespace OpenPmsDentalBusiness {
 			}
 			if(listPlanNums==null || listPlanNums.Count==0) {
 				return new List<Benefit>();
+			}
+			if(ApiRouting.IsReadRouted(ApiArea.InsuranceSetup)) {//READS-INS
+				return InsuranceLists.GetPlanLevelBenefits(listPlanNums);
 			}
 			string command="SELECT * FROM benefit WHERE PatPlanNum=0 AND PlanNum IN("+string.Join(",",listPlanNums.Select(x => POut.Long(x)))+")";
 			return Crud.BenefitCrud.SelectMany(command);

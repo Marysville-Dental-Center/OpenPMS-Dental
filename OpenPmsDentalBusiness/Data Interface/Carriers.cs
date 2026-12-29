@@ -94,13 +94,34 @@ namespace OpenPmsDentalBusiness{
 		}
 		#endregion Cache Pattern
 
+		///<summary>The columns of GetBigList, without rows.</summary>
+		public static DataTable MakeBigListTable() {
+			DataTable table=new DataTable();
+			table.Columns.Add("Address");
+			table.Columns.Add("Address2");
+			table.Columns.Add("CarrierNum");
+			table.Columns.Add("CarrierName");
+			table.Columns.Add("City");
+			table.Columns.Add("ElectID");
+			table.Columns.Add("insPlanCount");
+			table.Columns.Add("isCDA");
+			table.Columns.Add("isHidden");
+			table.Columns.Add("Phone");
+			//table.Columns.Add("pMP");
+			//table.Columns.Add("network");
+			table.Columns.Add("State");
+			//table.Columns.Add("version");
+			table.Columns.Add("Zip");
+			return table;
+		}
+
 		///<summary>Used to get a list of carriers to display in the FormCarriers window.</summary>
 		public static DataTable GetBigList(bool isCanadian,bool showHidden,string carrierName,string carrierPhone,string carrierElectId) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetTable(MethodBase.GetCurrentMethod(),isCanadian,showHidden,carrierName,carrierPhone,carrierElectId);
 			}
-			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.InsuranceSetup)) {//READS-SETUP
-				return Api.InsuranceSetup.InsuranceListReads.GetCarriers(isCanadian,showHidden,carrierName,carrierPhone,carrierElectId);
+			if(ApiRouting.IsReadRouted(ApiArea.InsuranceSetup)) {//READS-INS
+				return InsuranceLists.GetCarriers(InsuranceLists.AskCarriers(isCanadian,showHidden,carrierName,carrierPhone,carrierElectId));
 			}
 			DataTable tableRaw;
 			DataTable table;
@@ -145,24 +166,9 @@ namespace OpenPmsDentalBusiness{
 				command+="AND carrier.IsHidden=0 ";
 			}
 			command+="GROUP BY carrier.CarrierNum ";
-			command+="ORDER BY CarrierName";
+			command+="ORDER BY CarrierName,carrier.CarrierNum";
 			tableRaw=Db.GetTable(command);
-			table=new DataTable();
-			table.Columns.Add("Address");
-			table.Columns.Add("Address2");
-			table.Columns.Add("CarrierNum");
-			table.Columns.Add("CarrierName");
-			table.Columns.Add("City");
-			table.Columns.Add("ElectID");
-			table.Columns.Add("insPlanCount");
-			table.Columns.Add("isCDA");
-			table.Columns.Add("isHidden");
-			table.Columns.Add("Phone");
-			//table.Columns.Add("pMP");
-			//table.Columns.Add("network");
-			table.Columns.Add("State");
-			//table.Columns.Add("version");
-			table.Columns.Add("Zip");
+			table=MakeBigListTable();
 			DataRow row;
 			for(int i=0;i<tableRaw.Rows.Count;i++){
 				row=table.NewRow();

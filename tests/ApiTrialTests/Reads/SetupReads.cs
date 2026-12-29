@@ -160,14 +160,6 @@ namespace ApiTrialTests.Reads {
 				.Concat(EachText("SELECT DISTINCT FieldName FROM orthochart ORDER BY FieldName",y => OrthoCharts.IsInUse(y),"field")));
 			yield return Make("DiscountPlans.GetPatNamesForPlan",ApiOperations.ListDiscountPlanPatients,new[] { "DiscountPlans.GetPatNamesForPlan" },
 				x => Each(x,"discountplan","DiscountPlanNum",y => DiscountPlans.GetPatNamesForPlan(y).Distinct().OrderBy(z => z,StringComparer.Ordinal).ToList()));
-			yield return Make("Carriers.GetBigList",ApiOperations.ListCarriersShown,new[] { "Carriers.GetBigList" },x => new[] { Ask("all",() => Carriers.GetBigList(false,true,"","","")),
-				Ask("not hidden",() => Carriers.GetBigList(false,false,"","","")),Ask("by a letter",() => Carriers.GetBigList(false,false,"a","","")) },key:"CarrierNum",columnsOrder:"CarrierName");
-			yield return Make("Insurance plans",ApiOperations.ListInsPlansShown,new[] { "InsPlans.GetBigList","InsPlans.GetListFeeCheck" },x => new[] {
-				//At most 200 are shown, and which of more is not said: so by a number that finds few
-				Ask("by carrier",() => InsPlans.GetBigList(false,"","","","",GetNums(x,"insplan","PlanNum")[0].ToString(),"",false,true)),
-				Ask("by employer",() => InsPlans.GetBigList(true,"","","","",GetNums(x,"insplan","PlanNum")[0].ToString(),"",true,false)) }
-				.Concat(Each(x,"insplan","FeeSched",y => InsPlans.GetListFeeCheck("","",0,y,FeeScheduleType.Normal),"fee schedule")),key:"PlanNum",columnsOrder:"CarrierName,EmpName");
-			yield return Make("InsPlans.UnusedGetCount",ApiOperations.CountUnusedInsPlans,new[] { "InsPlans.UnusedGetCount" },x => new[] { Ask("all",() => InsPlans.UnusedGetCount()) });
 			yield return Make("Fees of a code",ApiOperations.GetProcedureCodeWhole,new[] { "Fees.GetFeesForCode","Fees.GetFeesForCodeNoOverrides" },x => Each(x,"fee","CodeNum",y => Fees.GetFeesForCode(y,x.GetClinicNums()).OrderBy(z => z.FeeNum).ToList())
 				.Concat(Each(x,"fee","CodeNum",y => Fees.GetFeesForCodeNoOverrides(y).OrderBy(z => z.FeeNum).ToList(),"without overrides")));
 			yield return Make("ReqStudents.RefreshOneStudent",ApiOperations.ListStudentRequirements,new[] { "ReqStudents.RefreshOneStudent" },x => Each(x,"provider","ProvNum",y => ReqStudents.RefreshOneStudent(y)),key:"ReqStudentNum");

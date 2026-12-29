@@ -17,7 +17,8 @@ namespace OpenPmsDental{
 		private List<FeeSched> _listFeeSchedsForType;
 		private bool _disableBlueBook;
 		private bool _enableBlueBook;
-		private DataTable _table;
+		///<summary>READS-INS: null when the list is read from the database.</summary>
+		private ApiListWindow<DataTable> _apiList;
 		private int _pagesPrinted;
 		private bool _hasHeadingPrinted;
 		private int _headingPrintH;
@@ -49,6 +50,7 @@ namespace OpenPmsDental{
 			listType.SelectedIndex=0;
 			ResetSelections();
 			FillComboInsPlanTypes();
+			SetFilterControlsAndAction(() => FillGrid(),textCarrier,textCarrierNot);
 			FillGrid();
 		}
 
@@ -105,8 +107,29 @@ namespace OpenPmsDental{
 			if(comboInsPlanTypeWith.SelectedIndex>0) {
 				strInsPlanType=comboInsPlanTypeWith.GetSelected<string>();
 			}
-			_table=InsPlans.GetListFeeCheck(textCarrier.Text,textCarrierNot.Text,feeSchedWithout,feeSchedWith,
-				(FeeScheduleType)listType.SelectedIndex,strInsPlanType);
+			if(InsuranceLists.IsOn()) {
+				_apiList??=new ApiListWindow<DataTable>(gridMain,LayoutManager,"Plan fee schedules",InsuranceLists.ReadFeeCheck,DrawGrid,ClearGrid,x => ((InsPlanRow)gridMain.ListGridRows[x].Tag).PlanNum,
+					isFollowed:true);
+				_apiList.Ask(InsuranceLists.AskFeeCheck(textCarrier.Text,textCarrierNot.Text,feeSchedWithout,feeSchedWith,(FeeScheduleType)listType.SelectedIndex,strInsPlanType));
+				return;
+			}
+			DrawGrid(InsPlans.GetListFeeCheck(textCarrier.Text,textCarrierNot.Text,feeSchedWithout,feeSchedWith,
+				(FeeScheduleType)listType.SelectedIndex,strInsPlanType));
+			gridMain.ScrollValue=0;
+		}
+
+		private void ClearGrid() {
+			gridMain.BeginUpdate();
+			gridMain.ListGridRows.Clear();
+			gridMain.EndUpdate();
+		}
+
+		///<summary>For what works with all plans of the list, or with those chosen in it: says so and answers true while it is still loading.</summary>
+		private bool SayIfLoading() {
+			return _apiList!=null && _apiList.SayIfLoading();
+		}
+
+		private void DrawGrid(DataTable table) {
 			gridMain.BeginUpdate();
 			gridMain.Columns.Clear();
 			GridColumn col=new GridColumn("Employer",170);
@@ -124,17 +147,17 @@ namespace OpenPmsDental{
 			gridMain.ListGridRows.Clear();
 			GridRow row;
 			string planType;
-			for(int i = 0;i<_table.Rows.Count;i++) {
+			for(int i = 0;i<table.Rows.Count;i++) {
 				row=new GridRow();
-				row.Tag=new InsPlanRow(_table.Rows[i]);
-				row.Cells.Add(_table.Rows[i]["EmpName"].ToString());
-				row.Cells.Add(_table.Rows[i]["CarrierName"].ToString());
-				row.Cells.Add(_table.Rows[i]["GroupNum"].ToString());
-				row.Cells.Add(_table.Rows[i]["GroupName"].ToString());
-				planType=_table.Rows[i]["PlanType"].ToString();
+				row.Tag=new InsPlanRow(table.Rows[i]);
+				row.Cells.Add(table.Rows[i]["EmpName"].ToString());
+				row.Cells.Add(table.Rows[i]["CarrierName"].ToString());
+				row.Cells.Add(table.Rows[i]["GroupNum"].ToString());
+				row.Cells.Add(table.Rows[i]["GroupName"].ToString());
+				planType=table.Rows[i]["PlanType"].ToString();
 				if(planType=="p") {
 					//The CopayFeeSched field stores Copay fee schedules and fixed benefit fee schedules.
-					if(_listFixedBenefitFeeSchedNums.Contains(PIn.Long(_table.Rows[i]["CopayFeeSched"].ToString()))) {
+					if(_listFixedBenefitFeeSchedNums.Contains(PIn.Long(table.Rows[i]["CopayFeeSched"].ToString()))) {
 						row.Cells.Add("FixedBenefitPPO");
 					}
 					else {
@@ -150,7 +173,7 @@ namespace OpenPmsDental{
 				else {
 					row.Cells.Add("Cat%");
 				}
-				bool isFixedBenefitFeeSched=_listFixedBenefitFeeSchedNums.Contains(PIn.Long(_table.Rows[i]["FeeSched"].ToString()));
+				bool isFixedBenefitFeeSched=_listFixedBenefitFeeSchedNums.Contains(PIn.Long(table.Rows[i]["FeeSched"].ToString()));
 				bool doAddName=true;
 				if((FeeScheduleType)listType.SelectedIndex==FeeScheduleType.CoPay && isFixedBenefitFeeSched) {
 					doAddName=false;
@@ -159,12 +182,11 @@ namespace OpenPmsDental{
 					doAddName=false;
 				}
 				if(doAddName) {
-					row.Cells.Add(_table.Rows[i]["FeeSchedName"].ToString());
+					row.Cells.Add(table.Rows[i]["FeeSchedName"].ToString());
 				}
 				gridMain.ListGridRows.Add(row);
 			}
 			gridMain.EndUpdate();
-			gridMain.ScrollValue=0;
 		}
 
 		private bool ChangePlansWarningsOk(long newFeeSchedNum,List<InsPlanRow> listInsPlanRowsToChange) {
@@ -243,14 +265,6 @@ namespace OpenPmsDental{
 			return 0;
 		}
 
-		private void textCarrier_TextChanged(object sender,EventArgs e) {
-			FillGrid();
-		}
-
-		private void textCarrierNot_TextChanged(object sender,EventArgs e) {
-			FillGrid();
-		}
-
 		private void comboFeeSchedWithout_SelectionChangeCommitted(object sender,EventArgs e) {
 			FillGrid();
 		}
@@ -264,10 +278,16 @@ namespace OpenPmsDental{
 		}
 
 		private void butSelectAll_Click(object sender,EventArgs e) {
+			if(SayIfLoading()) {
+				return;
+			}
 			gridMain.SetAll(true);
 		}
 
 		private void butPrint_Click(object sender,EventArgs e) {
+			if(SayIfLoading()) {
+				return;
+			}
 			_pagesPrinted=0;
 			_hasHeadingPrinted=false;
 			PrinterL.TryPrintOrDebugRpPreview(pd_PrintPage,PrintedItem.Of(PrintedKind.InsPlanFees));
@@ -327,6 +347,9 @@ namespace OpenPmsDental{
 		}
 
 		private void butChangeInsPlanType_Click(object sender,EventArgs e) {
+			if(SayIfLoading()) {
+				return;
+			}
 			if(gridMain.SelectedGridRows.Count==0) {
 				MsgBox.Show(this,"No rows selected to change.");
 				return;
@@ -338,6 +361,7 @@ namespace OpenPmsDental{
 			if(!Security.IsAuthorized(EnumPermType.InsPlanEdit)) {
 				return;
 			}
+			using IDisposable saves=_apiList?.Saves();
 			string newInsPlanType = comboInsPlanType.GetSelected<string>();
 			bool enableBlueBook=newInsPlanType=="" //new plan type is Cat%
 					&& PrefC.GetEnum<AllowedFeeSchedsAutomate>(PrefName.AllowedFeeSchedsAutomate)==AllowedFeeSchedsAutomate.BlueBook;
@@ -377,6 +401,7 @@ namespace OpenPmsDental{
 				InsuranceL.ShowRefusal(ex);
 				return;
 			}
+			gridMain.SetAll(false);
 			FillGrid();
 			comboInsPlanType.SelectedIndex=0;
 			Cursor=Cursors.Default;
@@ -387,9 +412,13 @@ namespace OpenPmsDental{
 			if(!Security.IsAuthorized(EnumPermType.InsPlanEdit)) {
 				return;
 			}
+			if(SayIfLoading()) {
+				return;
+			}
 			if(gridMain.SelectedIndices.Length==0) {
 				gridMain.SetAll(true);
 			}
+			using IDisposable saves=_apiList?.Saves();
 			long newFeeSchedNum=0;
 			if(comboFeeSchedNew.SelectedIndex!=0) {
 				newFeeSchedNum=_listFeeSchedsForType[comboFeeSchedNew.SelectedIndex-1].FeeSchedNum;
@@ -423,6 +452,7 @@ namespace OpenPmsDental{
 				InsuranceL.ShowRefusal(ex);
 				return;
 			}
+			gridMain.SetAll(false);
 			FillGrid();
 			Cursor=Cursors.Default;
 			MessageBox.Show(Lan.g(this,"Plans changed: ")+rowsChanged.ToString());
