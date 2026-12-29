@@ -159,13 +159,17 @@ namespace OpenPmsApi.Tests {
 			return listCalls;
 		}
 
-		///<summary>The questions to the database that the action asks on this thread.</summary>
+		///<summary>The questions to the database that the action asks on this thread, each once: the monitor tells of it before and after.</summary>
 		public static List<string> Listen(Action action) {
 			List<string> listCommands=new List<string>();
+			HashSet<DbQueryObj> hashSetTold=new HashSet<DbQueryObj>();
 			QueryMonitor queryMonitor=new QueryMonitor { IsMonitoring=true };
 			queryMonitor.Fired+=e => {
 				if(e.Tag is DbQueryObj dbQueryObj) {
 					lock(listCommands) {
+						if(!hashSetTold.Add(dbQueryObj)) {
+							return;
+						}
 						listCommands.Add(dbQueryObj.Command);
 					}
 				}

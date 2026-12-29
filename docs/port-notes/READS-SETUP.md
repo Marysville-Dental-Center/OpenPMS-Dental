@@ -156,6 +156,9 @@ Why by status: the same words mean three things today, and the program adds up w
 - Asked only when the counts are shown: Providers has the box for it, the school's view shows them always, Clinics not when it is opened to choose one.
 - **Who may:** whoever may open the window. They are numbers, never patients.
 - Carriers and Insurance Plans count **plans and subscribers**, not patients: that stays with `listCarriersShown` and `listInsPlansShown`. "Unused plans" is a number of its own in the second.
+- **The names of a list's rows are asked for once, not for each row** (both ways; tests `SetupNamesAtOnceTests`): `AllergyDefs.GetMultAllergyDefs`, `Laboratories.GetMany`, `GradingScales.GetMany` and `GradingScaleItems.GetForScales` before the loop,
+  and the user's decision support permissions (`CDSPermissions.GetForUser`) once for each filling. So in the medical window, the reconcile windows, the reminders, the prescription templates and their alerts, the forms that are filled in and imported, the lab cases to
+  choose from, an evaluation, the rules of decision support and the summary of care. Still one by one: the allergies in the Chart's patient information (`ControlChart`, `ChartModules`), which move with the Chart.
 - `countProviderUses` (merging two providers) stays: only patients of status Patient, and a claim that names the provider twice counts once.
 
 ## 5. Who uses this one: `listRecordUses` (CLOSE, API)

@@ -67,12 +67,13 @@ namespace OpenPmsDental{
 			gridMain.ListGridRows.Clear();
 			GridRow row;
 			DateTime dateCreated;
+			List<Laboratory> listLaboratories=Laboratories.GetMany(_listLabCases.Select(x => x.LaboratoryNum).Distinct().ToList());
 			Laboratory laboratory;
 			for(int i=0;i<_listLabCases.Count;i++){
 				row=new GridRow();
 				dateCreated=_listLabCases[i].DateTimeCreated;
 				row.Cells.Add(dateCreated.ToString("ddd")+" "+dateCreated.ToShortDateString()+" "+dateCreated.ToShortTimeString());
-				laboratory=Laboratories.GetOne(_listLabCases[i].LaboratoryNum);
+				laboratory=listLaboratories.Find(x => x.LaboratoryNum==_listLabCases[i].LaboratoryNum);
 				if(laboratory==null) {//Lab wasn't found in the db, but we only require the LabCaseNum later.
 					row.Cells.Add(Lan.g(this,"Lab Not Found"));
 					row.Cells.Add("");

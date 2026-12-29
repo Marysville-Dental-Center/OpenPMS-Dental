@@ -274,10 +274,14 @@ namespace OpenPmsDentalBusiness{
 			return allergyDefNums;
 		}
 
-		///<summary>Used along with GetChangedSinceAllergyDefNums</summary>
+		///<summary>The definitions with these keys, each once, by one question whatever their number: ask it before a loop, then Find or GetDescription in the list. None for a definition that is gone.</summary>
 		public static List<AllergyDef> GetMultAllergyDefs(List<long> allergyDefNums) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<AllergyDef>>(MethodBase.GetCurrentMethod(),allergyDefNums);
+			}
+			allergyDefNums=allergyDefNums.Where(x => x>0).Distinct().ToList();
+			if(allergyDefNums.Count>0 && Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-SETUP: a small list, read whole
+				return ApiRows.List<AllergyDef>().Where(x => allergyDefNums.Contains(x.AllergyDefNum)).OrderBy(x => x.AllergyDefNum).ToList();
 			}
 			string strAllergyDefNums="";
 			DataTable table;
@@ -370,6 +374,12 @@ namespace OpenPmsDentalBusiness{
 				return "";
 			}
 			return allergyDef.Description;
+		}
+
+		///<summary>The name out of a list that was read before (GetMultAllergyDefs), "" when the list doesn't have it. Asks nothing.</summary>
+		public static string GetDescription(long allergyDefNum,List<AllergyDef> listAllergyDefs) {
+			Meth.NoCheckMiddleTierRole();
+			return listAllergyDefs.Find(x => x.AllergyDefNum==allergyDefNum)?.Description??"";
 		}
 
 		///<summary>Returns the AllergyDef with the corresponding SNOMED allergyTo code. Returns null if codeValue is empty string.</summary>

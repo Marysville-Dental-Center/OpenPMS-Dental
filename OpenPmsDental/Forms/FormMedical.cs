@@ -155,7 +155,8 @@ namespace OpenPmsDental {
 			gridToFill.BeginUpdate();
 			gridToFill.Columns.Clear();
 			GridColumn col;
-			if(CDSPermissions.GetForUser(Security.CurUser.UserNum).ShowInfobutton && !isForPrinting) {//Security.IsAuthorized(Permissions.EhrInfoButton,true)) {
+			bool showInfobutton=CDSPermissions.GetForUser(Security.CurUser.UserNum).ShowInfobutton && !isForPrinting;
+			if(showInfobutton) {//Security.IsAuthorized(Permissions.EhrInfoButton,true)) {
 				col=new GridColumn("",18);//infoButton
 				col.ImageListFactory=GetImageListInfoButton;
 				gridToFill.Columns.Add(col);
@@ -178,7 +179,7 @@ namespace OpenPmsDental {
 			GridRow row;
 			for(int i=0;i<_listMedicationPats.Count;i++) {
 				row=new GridRow();
-				if(CDSPermissions.GetForUser(Security.CurUser.UserNum).ShowInfobutton && !isForPrinting) {//Security.IsAuthorized(Permissions.EhrInfoButton,true)) {
+				if(showInfobutton) {//Security.IsAuthorized(Permissions.EhrInfoButton,true)) {
 					row.Cells.Add("0");//index of infobutton
 				}
 				if(_listMedicationPats[i].MedicationNum==0) {
@@ -493,7 +494,8 @@ namespace OpenPmsDental {
 			gridDiseases.BeginUpdate();
 			gridDiseases.Columns.Clear();
 			GridColumn col;
-			if(CDSPermissions.GetForUser(Security.CurUser.UserNum).ShowInfobutton) {//Security.IsAuthorized(Permissions.EhrInfoButton,true)) {
+			bool showInfobutton=CDSPermissions.GetForUser(Security.CurUser.UserNum).ShowInfobutton;
+			if(showInfobutton) {//Security.IsAuthorized(Permissions.EhrInfoButton,true)) {
 				col=new GridColumn("",18);//infoButton
 				col.ImageListFactory=GetImageListInfoButton;
 				gridDiseases.Columns.Add(col);
@@ -508,7 +510,7 @@ namespace OpenPmsDental {
 			GridRow row;
 			for(int i=0;i<_listDiseases.Count;i++){
 				row=new GridRow();
-				if(CDSPermissions.GetForUser(Security.CurUser.UserNum).ShowInfobutton) {//Security.IsAuthorized(Permissions.EhrInfoButton,true)) {
+				if(showInfobutton) {//Security.IsAuthorized(Permissions.EhrInfoButton,true)) {
 					row.Cells.Add("0");//index of infobutton
 				}
 				if(_listDiseases[i].DiseaseDefNum!=0) {
@@ -539,6 +541,7 @@ namespace OpenPmsDental {
 			if(formDiseaseDefs.DialogResult!=DialogResult.OK) {
 				return;
 			}
+			CDSPermission cDSPermission=CDSPermissions.GetForUser(Security.CurUser.UserNum);
 			for(int i=0;i<formDiseaseDefs.ListDiseaseDefsSelected.Count;i++) {
 				Disease disease=new Disease();
 				disease.PatNum=_patient.PatNum;
@@ -546,7 +549,7 @@ namespace OpenPmsDental {
 				if(!ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: through the API it is added below, once the user has gone on, with its line in the security log
 					Diseases.Insert(disease);
 				}
-				if(CDSPermissions.GetForUser(Security.CurUser.UserNum).ShowCDS && CDSPermissions.GetForUser(Security.CurUser.UserNum).ProblemCDS){
+				if(cDSPermission.ShowCDS && cDSPermission.ProblemCDS){
 					using FormCDSIntervention formCDSIntervention=new FormCDSIntervention();
 					formCDSIntervention.ListCDSInterventions=EhrTriggers.TriggerMatch(formDiseaseDefs.ListDiseaseDefsSelected[i],_patient);
 					if(formCDSIntervention.ListCDSInterventions!=null && formCDSIntervention.ListCDSInterventions.Count>0) {
@@ -625,10 +628,12 @@ namespace OpenPmsDental {
 		#region Allergies Tab
 		private void FillAllergies() {
 			_listAllergies=Allergies.GetAll(_patient.PatNum,checkShowInactiveAllergies.Checked);
+			List<AllergyDef> listAllergyDefs=AllergyDefs.GetMultAllergyDefs(_listAllergies.ConvertAll(x => x.AllergyDefNum));
 			gridAllergies.BeginUpdate();
 			gridAllergies.Columns.Clear();
 			GridColumn col;
-			if(CDSPermissions.GetForUser(Security.CurUser.UserNum).ShowInfobutton) {//Security.IsAuthorized(Permissions.EhrInfoButton,true)) {
+			bool showInfobutton=CDSPermissions.GetForUser(Security.CurUser.UserNum).ShowInfobutton;
+			if(showInfobutton) {//Security.IsAuthorized(Permissions.EhrInfoButton,true)) {
 				col=new GridColumn("",18);//infoButton
 				col.ImageListFactory=GetImageListInfoButton;
 				gridAllergies.Columns.Add(col);
@@ -643,10 +648,10 @@ namespace OpenPmsDental {
 			GridRow row;
 			for(int i=0;i<_listAllergies.Count;i++){
 				row=new GridRow();
-				if(CDSPermissions.GetForUser(Security.CurUser.UserNum).ShowInfobutton) {//Security.IsAuthorized(Permissions.EhrInfoButton,true)) {
+				if(showInfobutton) {//Security.IsAuthorized(Permissions.EhrInfoButton,true)) {
 					row.Cells.Add("0");//index of infobutton
 				}
-				AllergyDef allergyDef=AllergyDefs.GetOne(_listAllergies[i].AllergyDefNum);
+				AllergyDef allergyDef=listAllergyDefs.Find(x => x.AllergyDefNum==_listAllergies[i].AllergyDefNum);
 				string strAllergyDescription = "MISSING ALLERGY";
 				if(allergyDef!=null) {
 					strAllergyDescription = allergyDef.Description;

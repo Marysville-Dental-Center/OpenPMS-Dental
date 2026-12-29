@@ -34,6 +34,21 @@ namespace OpenPmsDentalBusiness{
 			return Crud.GradingScaleCrud.SelectOne(gradingScaleNum);
 		}
 
+		///<summary>These scales by one question, whatever their number. None for a scale that is gone.</summary>
+		public static List<GradingScale> GetMany(List<long> listGradingScaleNums) {
+			if(listGradingScaleNums.Count==0) {
+				return new List<GradingScale>();
+			}
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				return Meth.GetObject<List<GradingScale>>(MethodBase.GetCurrentMethod(),listGradingScaleNums);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-SETUP
+				return ApiRows.List<GradingScale>().Where(x => listGradingScaleNums.Contains(x.GradingScaleNum)).ToList();
+			}
+			string command="SELECT * FROM gradingscale WHERE GradingScaleNum IN("+string.Join(",",listGradingScaleNums.Select(x => POut.Long(x)))+")";
+			return Crud.GradingScaleCrud.SelectMany(command);
+		}
+
 		public static bool IsDupicateDescription(GradingScale gradingScale) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),gradingScale);

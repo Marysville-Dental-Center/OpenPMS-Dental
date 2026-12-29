@@ -1393,6 +1393,7 @@ namespace OpenPmsDental {
 				#region Allergies (Sheets)
 				if(SheetCur!=null){
 					List<Allergy> listAllergiesPat=Allergies.GetAll(_patient.PatNum,showInactive:true);
+					List<AllergyDef> listAllergyDefsPat=AllergyDefs.GetMultAllergyDefs(listAllergiesPat.ConvertAll(x => x.AllergyDefNum));
 					//Get list of all the allergy check boxes
 					List<SheetField> listSheetFieldsAllergy=new List<SheetField>();
 					listSheetFieldsAllergy=GetSheetFieldsStartWith("allergy:");
@@ -1404,7 +1405,7 @@ namespace OpenPmsDental {
 						importRow.OldValObj=null;
 						//Check if allergy exists.
 						string nameAllergy=listSheetFieldsAllergy[i].FieldName.Remove(0,8);
-						List<Allergy> listAllergiesSame=listAllergiesPat.FindAll(x=>HealthImportMatch.IsSameName(AllergyDefs.GetDescription(x.AllergyDefNum),nameAllergy));
+						List<Allergy> listAllergiesSame=listAllergiesPat.FindAll(x=>HealthImportMatch.IsSameName(AllergyDefs.GetDescription(x.AllergyDefNum,listAllergyDefsPat),nameAllergy));
 						List<Allergy> listAllergiesActive=listAllergiesSame.FindAll(x=>x.StatusIsActive);
 						if(listAllergiesSame.Count>0) {
 							importRow.OldValDisplay=listAllergiesActive.Count>0 ? "Y" : "N";
@@ -1650,7 +1651,7 @@ namespace OpenPmsDental {
 				List<Allergy> listAllergiesPat=Allergies.GetAll(_patient.PatNum,showInactive:false);//just active allergies
 				//First, we add a list of all existing allergies
 				for(int i=0;i<listAllergiesPat.Count;i++){
-					string descript=AllergyDefs.GetDescription(listAllergiesPat[i].AllergyDefNum);
+					string descript=AllergyDefs.GetDescription(listAllergiesPat[i].AllergyDefNum,listAllergyDefs);
 					if(descript=="Other"){
 						descript+=" - "+listAllergiesPat[i].Reaction;
 					}

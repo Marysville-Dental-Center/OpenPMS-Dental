@@ -65,6 +65,8 @@ namespace OpenPmsDental {
 			if(!_evaluation.IsNew && !isRouted) {
 				_listEvaluationCriterions=EvaluationCriterions.Refresh(_evaluation.EvaluationNum);
 			}
+			List<long> listGradingScaleNums=_listEvaluationCriterions.Select(x => x.GradingScaleNum).Distinct().ToList();
+			List<GradingScaleItem> listGradingScaleItems=GradingScaleItems.GetForScales(listGradingScaleNums);
 			for(int i=0;i<_listEvaluationCriterions.Count;i++) {
 				GradingScale gradingScaleNew=listGradingScalesAll.Find(x => x.GradingScaleNum==_listEvaluationCriterions[i].GradingScaleNum);
 				GradingScale gradingScale=_listGradingScales.Find(x=>x.GradingScaleNum==gradingScaleNew.GradingScaleNum);
@@ -72,8 +74,7 @@ namespace OpenPmsDental {
 					_listGradingScales.Add(gradingScaleNew);
 				}
 				if(!_dictionaryListsGradingScaleItems.ContainsKey(gradingScaleNew.GradingScaleNum)) {
-					_dictionaryListsGradingScaleItems.Add(gradingScaleNew.GradingScaleNum,
-						gradingScaleNew.GradingScaleNum==_evaluation.GradingScaleNum ? _listGradingScaleItems : GradingScaleItems.Refresh(gradingScaleNew.GradingScaleNum));
+					_dictionaryListsGradingScaleItems.Add(gradingScaleNew.GradingScaleNum,listGradingScaleItems.FindAll(x => x.GradingScaleNum==gradingScaleNew.GradingScaleNum));
 				}
 			}
 			FillGridCriterion();

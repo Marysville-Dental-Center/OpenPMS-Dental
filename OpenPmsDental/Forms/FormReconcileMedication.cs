@@ -418,8 +418,9 @@ namespace OpenPmsDental {
 		}
 
 		private void ShowInterventions() {
+			CDSPermission cDSPermission=CDSPermissions.GetForUser(Security.CurUser.UserNum);
 			for(int i=0;i<_listMedicationPatsReconcile.Count;i++) {
-				if(CDSPermissions.GetForUser(Security.CurUser.UserNum).ShowCDS && CDSPermissions.GetForUser(Security.CurUser.UserNum).MedicationCDS) {
+				if(cDSPermission.ShowCDS && cDSPermission.MedicationCDS) {
 					Medication medicationInter=null;
 					if(_listMedicationPatsReconcile[i].MedicationNum!=0) {
 						medicationInter=Medications.GetMedicationFromDb(_listMedicationPatsReconcile[i].MedicationNum);

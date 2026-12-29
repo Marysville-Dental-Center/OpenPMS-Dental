@@ -202,7 +202,8 @@ namespace OpenPmsApi.Tests {
 			//lists of their own
 			("allergies",() => Show(AllergyDefs.GetAll(includeHidden:false))+"\n"+Show(AllergyDefs.GetAll(includeHidden:true).Where(x => x.AllergyDefNum!=902 && x.AllergyDefNum!=903))),//two have the same place
 			("an allergy",() => Show(new[] { AllergyDefs.GetOne(903),AllergyDefs.GetOne(999),AllergyDefs.GetForName("Sample ELAN"),AllergyDefs.GetForName("none"),AllergyDefs.GetAllergyDefFromMedication(901),
-				AllergyDefs.GetAllergyDefFromMedication(999) })+AllergyDefs.GetDescription(904)+AllergyDefs.GetDescription(999)),
+				AllergyDefs.GetAllergyDefFromMedication(999) })+AllergyDefs.GetDescription(904)+AllergyDefs.GetDescription(999)
+				+Show(AllergyDefs.GetMultAllergyDefs(new List<long> { 903,0,999,901,903 }))),
 			("decision support permissions",() => Show(CDSPermissions.GetAll())+Show(new[] { CDSPermissions.GetForUser(902) })),
 			("education resources",() => Show(EduResources.SelectAll())),
 			("EHR provider keys",() => Show(EhrProvKeys.GetAllKeys())+Show(EhrProvKeys.GetKeysByFLName("SAMPLETON","ann"))+EhrProvKeys.HasProvHadKey("sampleton","Ann")+EhrProvKeys.HasProvHadKey("sample","Ann")+EhrProvKeys.HasEhrKeys()),
@@ -212,7 +213,7 @@ namespace OpenPmsApi.Tests {
 			("evaluation criteria",() => Show(EvaluationCriterionDefs.GetAvailableCriterionDefs())+Show(EvaluationCriterionDefs.GetAllForEvaluationDef(901))),
 			("grading scales",() => Show(GradingScales.RefreshList())+Show(new[] { GradingScales.GetOne(902) })+GradingScales.IsDupicateDescription(new GradingScale { Description="SAMPLE scale" })
 				+GradingScales.IsDupicateDescription(new GradingScale { GradingScaleNum=901,Description="Sample scale" })),
-			("grades",() => Show(GradingScaleItems.Refresh(901))),
+			("grades",() => Show(GradingScaleItems.Refresh(901))+Show(GradingScaleItems.GetForScales(new List<long> { 902,901 }))+Show(GradingScales.GetMany(new List<long> { 902,999 }))),
 			("exchange by clinic",() => Show(HieClinics.Refresh())+Show(HieClinics.GetAllEnabled())),
 			("OIDs",() => Show(OIDInternals.GetAll())+Show(new[] { OIDInternals.GetForType(IdentifierType.Patient) })),
 			("reminder rules",() => Show(ReminderRules.SelectAll())),

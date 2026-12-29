@@ -999,12 +999,13 @@ namespace OpenPmsDentalBusiness {
 					activeProblems+=DiseaseDefs.GetName(listDiseases[i].DiseaseDefNum);
 				}
 				List<Allergy> listAllergies=staticTextData.ListAllergies;
+				List<AllergyDef> listAllergyDefs=AllergyDefs.GetMultAllergyDefs(listAllergies.ConvertAll(x => x.AllergyDefNum));
 				for(int i=0;i<listAllergies.Count;i++) {
 					if(activeAllergies!="") {
 						activeAllergies+=", ";
 					}
 					//An allergy whose name is gone is never left out: whoever reads the sheet would not know of it. A database that fails ends the filling: no sheet with half of the allergies.
-					string allergyName=AllergyDefs.GetDescription(listAllergies[i].AllergyDefNum);
+					string allergyName=AllergyDefs.GetDescription(listAllergies[i].AllergyDefNum,listAllergyDefs);
 					activeAllergies+=string.IsNullOrWhiteSpace(allergyName) ? Lans.g("Sheets","(an allergy without a name in the list)") : allergyName;
 				}
 				#endregion
@@ -2474,7 +2475,7 @@ namespace OpenPmsDentalBusiness {
 						break;
 					case "labName":
 						if(labForApt!=null) {
-							field.FieldValue=Laboratories.GetOne(labForApt.LaboratoryNum).Description;
+							field.FieldValue=Laboratories.GetOne(labForApt.LaboratoryNum)?.Description??"";//an old lab case can have a lab that is gone
 						}
 						break;
 					case "dateLabSent":
@@ -2534,6 +2535,17 @@ namespace OpenPmsDentalBusiness {
 		private static void FillFieldsForMedicalHistory(Sheet sheet,Patient pat) {
 			List<SheetField> inputMedList=new List<SheetField>();
 			PatientNote patCurNote=PatientNotes.Refresh(pat.PatNum,pat.Guarantor);
+			//Read once for all check boxes, when there is one.
+			List<Allergy> allergies=new List<Allergy>();
+			List<AllergyDef> listAllergyDefs=new List<AllergyDef>();
+			if(sheet.SheetFields.Exists(x => x.FieldType==SheetFieldType.CheckBox && x.FieldName.StartsWith("allergy:"))) {
+				allergies=Allergies.GetAll(pat.PatNum,true).OrderBy(x => x.StatusIsActive ? 0 : 1).ToList();//an active one before an old inactive one
+				listAllergyDefs=AllergyDefs.GetMultAllergyDefs(allergies.ConvertAll(x => x.AllergyDefNum));
+			}
+			List<Disease> diseases=new List<Disease>();
+			if(sheet.SheetFields.Exists(x => x.FieldType==SheetFieldType.CheckBox && x.FieldName.StartsWith("problem:"))) {
+				diseases=Diseases.Refresh(pat.PatNum,false).OrderBy(x => x.ProbStatus==ProblemStatus.Active ? 0 : 1).ToList();
+			}
 			foreach(SheetField field in sheet.SheetFields) {
 				switch(field.FieldName) {
 					case "Birthdate":
@@ -2554,9 +2566,8 @@ namespace OpenPmsDentalBusiness {
 				}
 				if(field.FieldType==SheetFieldType.CheckBox) {
 					if(field.FieldName.StartsWith("allergy:")) {//"allergy:Pen"
-						List<Allergy> allergies=Allergies.GetAll(pat.PatNum,true).OrderBy(x => x.StatusIsActive ? 0 : 1).ToList();//an active one before an old inactive one
 						for(int i=0;i<allergies.Count;i++) {
-							if(HealthImportMatch.IsSameName(AllergyDefs.GetDescription(allergies[i].AllergyDefNum),field.FieldName.Remove(0,8))) {
+							if(HealthImportMatch.IsSameName(AllergyDefs.GetDescription(allergies[i].AllergyDefNum,listAllergyDefs),field.FieldName.Remove(0,8))) {
 								if(allergies[i].StatusIsActive && field.RadioButtonValue=="Y") {
 									field.FieldValue="X";
 								}
@@ -2568,7 +2579,6 @@ namespace OpenPmsDentalBusiness {
 						}
 					}
 					else if(field.FieldName.StartsWith("problem:")) {//"problem:Hepatitis B"
-						List<Disease> diseases=Diseases.Refresh(pat.PatNum,false).OrderBy(x => x.ProbStatus==ProblemStatus.Active ? 0 : 1).ToList();
 						for(int i=0;i<diseases.Count;i++) {
 							if(HealthImportMatch.IsSameName(DiseaseDefs.GetName(diseases[i].DiseaseDefNum),field.FieldName.Remove(0,8))) {
 								if(diseases[i].ProbStatus==ProblemStatus.Active && field.RadioButtonValue=="Y") {

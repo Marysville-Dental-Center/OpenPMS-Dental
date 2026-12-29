@@ -17,6 +17,7 @@ namespace OpenPmsDental {
 			//}
 			List<Disease> listDiseases=Diseases.Refresh(patNum);
 			List<Allergy> listAllergies=Allergies.Refresh(patNum);
+			List<AllergyDef> listAllergyDefs=AllergyDefs.GetMultAllergyDefs(listRxAlerts.ConvertAll(x => x.AllergyDefNum));
 			List<MedicationPat> listMedicationPats=MedicationPats.Refresh(patNum,includeDiscontinued:false);//Exclude discontinued, only active meds.
 			List<string> listDiseaseMatches=new List<string>();
 			List<string> listAllergiesMatches=new List<string>();
@@ -38,7 +39,8 @@ namespace OpenPmsDental {
 				for(int j=0;j<listAllergies.Count;j++) {
 					if(listRxAlerts[i].AllergyDefNum==listAllergies[j].AllergyDefNum && listAllergies[j].StatusIsActive) {
 						if(listRxAlerts[i].NotificationMsg=="") {
-							listAllergiesMatches.Add(AllergyDefs.GetOne(listRxAlerts[i].AllergyDefNum).Description);
+							string allergyName=AllergyDefs.GetDescription(listRxAlerts[i].AllergyDefNum,listAllergyDefs);
+							listAllergiesMatches.Add(allergyName=="" ? Lan.g("Sheets","(an allergy without a name in the list)") : allergyName);//never left out
 						}
 						else {
 							listCustomMessages.Add(listRxAlerts[i].NotificationMsg);

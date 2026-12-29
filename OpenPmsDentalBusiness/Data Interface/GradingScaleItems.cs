@@ -103,6 +103,22 @@ namespace OpenPmsDentalBusiness{
 			return Crud.GradingScaleItemCrud.SelectMany(command);
 		}
 
+		///<summary>The items of all these scales by one question, each scale's in the order of Refresh.</summary>
+		public static List<GradingScaleItem> GetForScales(List<long> listGradingScaleNums) {
+			if(listGradingScaleNums.Count==0) {
+				return new List<GradingScaleItem>();
+			}
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				return Meth.GetObject<List<GradingScaleItem>>(MethodBase.GetCurrentMethod(),listGradingScaleNums);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-SETUP
+				return ApiRows.List<GradingScaleItem>().Where(x => listGradingScaleNums.Contains(x.GradingScaleNum)).OrderByDescending(x => x.GradeNumber).ToList();
+			}
+			string command="SELECT * FROM gradingscaleitem WHERE GradingScaleNum IN("+string.Join(",",listGradingScaleNums.Select(x => POut.Long(x)))+")"
+				+" ORDER BY GradeNumber DESC";
+			return Crud.GradingScaleItemCrud.SelectMany(command);
+		}
+
 		///<summary>Gets one GradingScaleItem from the db.</summary>
 		public static GradingScaleItem GetOne(long gradingScaleItemNum){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT){

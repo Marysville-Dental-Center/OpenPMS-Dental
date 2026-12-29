@@ -724,6 +724,7 @@ namespace OpenPmsDental {
 					writer.WriteEndElement();//End Problem component
 					// 3.8 Alerts (for Allergies)
 					List<Allergy> listAllergy=Allergies.Refresh(pat.PatNum);
+					List<AllergyDef> listAllergyDefs=AllergyDefs.GetMultAllergyDefs(listAllergy.ConvertAll(x => x.AllergyDefNum));
 					AllergyDef allergyDef;
 					Medication med;
 					writer.WriteStartElement("component");
@@ -765,7 +766,7 @@ namespace OpenPmsDental {
 								writer.WriteEndElement();//End thead
 								writer.WriteStartElement("tbody");
 									for(int i=0;i<listAllergy.Count;i++){
-										allergyDef=AllergyDefs.GetOne(listAllergy[i].AllergyDefNum);
+										allergyDef=listAllergyDefs.Find(x => x.AllergyDefNum==listAllergy[i].AllergyDefNum);
 										writer.WriteStartElement("tr");
 											writer.WriteStartElement("td");
 											  writer.WriteString(AllergyDefs.GetSnomedAllergyDesc(allergyDef.Snomed));

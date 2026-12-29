@@ -540,8 +540,9 @@ namespace OpenPmsDental {
 		}
 
 		private void ShowInterventions() {
+			CDSPermission cDSPermission=CDSPermissions.GetForUser(Security.CurUser.UserNum);
 			for(int i=0;i<_listDiseasesReconcile.Count;i++) {
-				if(!CDSPermissions.GetForUser(Security.CurUser.UserNum).ShowCDS || !CDSPermissions.GetForUser(Security.CurUser.UserNum).ProblemCDS) {
+				if(!cDSPermission.ShowCDS || !cDSPermission.ProblemCDS) {
 					continue;
 				}
 				DiseaseDef diseaseDefInter=DiseaseDefs.GetItem(_listDiseasesReconcile[i].DiseaseDefNum);

@@ -69,12 +69,13 @@ namespace OpenPmsDental{
 		private void FillAlerts(){
 			_listRxAlerts=_rxDefEdit.GetAlerts();
 			listAlerts.Items.Clear();
+			List<AllergyDef> listAllergyDefs=AllergyDefs.GetMultAllergyDefs(_listRxAlerts.ConvertAll(x => x.AllergyDefNum));
 			for(int i=0;i<_listRxAlerts.Count;i++) {
 				if(_listRxAlerts[i].DiseaseDefNum>0) {
 					listAlerts.Items.Add(DiseaseDefs.GetName(_listRxAlerts[i].DiseaseDefNum));
 				}
 				if(_listRxAlerts[i].AllergyDefNum>0) {
-					AllergyDef allergyDef=AllergyDefs.GetOne(_listRxAlerts[i].AllergyDefNum);
+					AllergyDef allergyDef=listAllergyDefs.Find(x => x.AllergyDefNum==_listRxAlerts[i].AllergyDefNum);
 					if(allergyDef!=null) {
 						listAlerts.Items.Add(allergyDef.Description);
 					}

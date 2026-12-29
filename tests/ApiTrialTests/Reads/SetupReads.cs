@@ -28,8 +28,9 @@ namespace ApiTrialTests.Reads {
 
 		public static IEnumerable<ReadTrial> Get() {
 			#region Rows of one table
-			yield return MakeRows<AllergyDef>("AllergyDefs",new[] { "AllergyDefs.GetAll","AllergyDefs.GetOne","AllergyDefs.GetDescription","AllergyDefs.GetForName","AllergyDefs.GetAllergyDefFromMedication" },nameof(AllergyDef.Description),x => new[] {
-				Ask("all",() => AllergyDefs.GetAll(includeHidden:true)),Ask("not hidden",() => AllergyDefs.GetAll(includeHidden:false)) }
+			yield return MakeRows<AllergyDef>("AllergyDefs",new[] { "AllergyDefs.GetAll","AllergyDefs.GetOne","AllergyDefs.GetMultAllergyDefs","AllergyDefs.GetDescription","AllergyDefs.GetForName","AllergyDefs.GetAllergyDefFromMedication" },nameof(AllergyDef.Description),x => new[] {
+				Ask("all",() => AllergyDefs.GetAll(includeHidden:true)),Ask("not hidden",() => AllergyDefs.GetAll(includeHidden:false)),
+				Ask("some",() => AllergyDefs.GetMultAllergyDefs(GetNums(x,"allergydef","AllergyDefNum"))) }
 				.Concat(Each(x,"allergydef","AllergyDefNum",y => AllergyDefs.GetOne(y),"one"))
 				.Concat(Each(x,"allergydef","AllergyDefNum",y => AllergyDefs.GetDescription(y),"description"))
 				.Concat(EachText("SELECT Description FROM allergydef ORDER BY AllergyDefNum",y => AllergyDefs.GetForName(y)))
@@ -68,9 +69,11 @@ namespace ApiTrialTests.Reads {
 				.Concat(Each(x,"feeschedgroup","FeeSchedNum",y => FeeSchedGroups.GetOneForFeeSchedAndClinic(y,x.GetClinicNums().LastOrDefault()),"clinic")));
 			yield return MakeRows<FeeSchedNote>("FeeSchedNotes",new[] { "FeeSchedNotes.GetForFeeSched","FeeSchedNotes.GetOne" },nameof(FeeSchedNote.DateEntry),x => Each(x,"feeschednote","FeeSchedNum",y => FeeSchedNotes.GetForFeeSched(y))
 				.Concat(Each(x,"feeschednote","FeeSchedNoteNum",y => FeeSchedNotes.GetOne(y),"one")));
-			yield return MakeRows<GradingScale>("GradingScales",new[] { "GradingScales.RefreshList","GradingScales.GetOne","GradingScales.IsDupicateDescription" },"",x => new[] { Ask("all",() => GradingScales.RefreshList()),
+			yield return MakeRows<GradingScale>("GradingScales",new[] { "GradingScales.RefreshList","GradingScales.GetOne","GradingScales.GetMany","GradingScales.IsDupicateDescription" },"",x => new[] { Ask("all",() => GradingScales.RefreshList()),
+				Ask("some",() => GradingScales.GetMany(GetNums(x,"gradingscale","GradingScaleNum")).OrderBy(y => y.GradingScaleNum).ToList()),
 				Ask("a new name",() => GradingScales.IsDupicateDescription(new GradingScale { Description="Sample scale that is not there" })) }.Concat(Each(x,"gradingscale","GradingScaleNum",y => GradingScales.GetOne(y))));
-			yield return MakeRows<GradingScaleItem>("GradingScaleItems",new[] { "GradingScaleItems.Refresh","GradingScaleItems.GetOne" },nameof(GradingScaleItem.GradeNumber),x => Each(x,"gradingscaleitem","GradingScaleNum",y => GradingScaleItems.Refresh(y))
+			yield return MakeRows<GradingScaleItem>("GradingScaleItems",new[] { "GradingScaleItems.Refresh","GradingScaleItems.GetForScales","GradingScaleItems.GetOne" },nameof(GradingScaleItem.GradeNumber),x => Each(x,"gradingscaleitem","GradingScaleNum",y => GradingScaleItems.Refresh(y))
+				.Concat(Each(x,"gradingscaleitem","GradingScaleNum",y => GradingScaleItems.GetForScales(new List<long> { y }),"of scales"))
 				.Concat(Each(x,"gradingscaleitem","GradingScaleItemNum",y => GradingScaleItems.GetOne(y),"one")));
 			yield return MakeRows<HieClinic>("HieClinics",new[] { "HieClinics.Refresh","HieClinics.GetOne","HieClinics.GetAllEnabled" },"",x => new[] { Ask("all",() => HieClinics.Refresh()),Ask("enabled",() => HieClinics.GetAllEnabled()) }
 				.Concat(Each(x,"hieclinic","HieClinicNum",y => HieClinics.GetOne(y))));

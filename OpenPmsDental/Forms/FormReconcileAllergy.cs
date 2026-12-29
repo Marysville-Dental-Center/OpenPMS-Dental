@@ -374,7 +374,7 @@ namespace OpenPmsDental {
 						allergyDefR=ListAllergyDefsNew[ListAllergiesNew.IndexOf(_listAllergiesReconcile[j])];
 					}
 					else {
-						allergyDefR=AllergyDefs.GetOne(_listAllergiesReconcile[j].AllergyDefNum);
+						allergyDefR=_listAllergyDefsAll.Find(x => x.AllergyDefNum==_listAllergiesReconcile[j].AllergyDefNum);
 					}
 					if(allergyDefR==null) {
 						continue;
@@ -548,13 +548,16 @@ namespace OpenPmsDental {
 		}
 
 		private void ShowInterventions() {
+			CDSPermission cDSPermission=CDSPermissions.GetForUser(Security.CurUser.UserNum);
+			if(!cDSPermission.ShowCDS || !cDSPermission.AllergyCDS) {
+				return;
+			}
+			List<AllergyDef> listAllergyDefs=AllergyDefs.GetMultAllergyDefs(_listAllergiesReconcile.ConvertAll(x => x.AllergyDefNum));
 			for(int i=0;i<_listAllergiesReconcile.Count;i++) {
-				if(CDSPermissions.GetForUser(Security.CurUser.UserNum).ShowCDS && CDSPermissions.GetForUser(Security.CurUser.UserNum).AllergyCDS) {
-					AllergyDef allergyDefInter=AllergyDefs.GetOne(_listAllergiesReconcile[i].AllergyDefNum);
-					using FormCDSIntervention formCDSIntervention=new FormCDSIntervention();
-					formCDSIntervention.ListCDSInterventions=EhrTriggers.TriggerMatch(allergyDefInter,_patient);
-					formCDSIntervention.ShowIfRequired();
-				}
+				AllergyDef allergyDefInter=listAllergyDefs.Find(x => x.AllergyDefNum==_listAllergiesReconcile[i].AllergyDefNum);
+				using FormCDSIntervention formCDSIntervention=new FormCDSIntervention();
+				formCDSIntervention.ListCDSInterventions=EhrTriggers.TriggerMatch(allergyDefInter,_patient);
+				formCDSIntervention.ShowIfRequired();
 			}
 		}
 

@@ -1,0 +1,240 @@
+// READS-SETUP (docs/port-notes/READS-SETUP.md): a list shows the names of its rows by one question, however many rows it has: from the scratch database as today and through the fake OpenPMS API.
+// One allergy, laboratory or grading scale at a time was a trip to the server for each row while the window waited. Synthetic data only.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using System.Windows.Forms;
+using BPROCTests;
+using DataConnectionBase;
+using GroupNoteTests;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using OpenPmsDental;
+using OpenPmsDental.UI;
+using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.Rows;
+
+namespace OpenPmsApi.Tests {
+	[TestClass]
+	public class SetupNamesAtOnceTests {
+		private const long PATIENT_ONE=901;
+		private const long PATIENT_MANY=902;
+		private static readonly string _dbName=ScratchDb.NewName();
+		private static string? _skipReason;
+
+		[ClassInitialize]
+		public static void ClassInitialize(TestContext testContext) {
+			_skipReason=ScratchDb.GetSkipReason();
+			if(_skipReason!=null) {
+				return;
+			}
+			if(!Prefs.DictIsNull()) {
+				Prefs.ClearCache();
+			}
+			ScratchDb.Create(_dbName);
+			foreach(string command in new[] {
+				"DELETE FROM allergydef","DELETE FROM reminderrule","DELETE FROM diseasedef",
+				"INSERT INTO patient (PatNum,LName,FName,Guarantor) VALUES (901,'Sampleton','One',901),(902,'Sampleton','Many',902)",
+				"INSERT INTO allergydef (AllergyDefNum,Description) VALUES (901,'Sample dust'),(902,'Sample nuts'),(903,'Sample latex'),(904,'Sample wool')",
+				//the definition 999 is gone
+				"INSERT INTO allergy (PatNum,AllergyDefNum,StatusIsActive) VALUES (901,901,1),(902,901,1),(902,902,0),(902,903,1),(902,904,1),(902,999,1)",
+				"INSERT INTO laboratory (LaboratoryNum,Description,Phone) VALUES (901,'Sample lab','555-0104'),(902,'Other lab','555-0105')",
+				"INSERT INTO labcase (PatNum,LaboratoryNum,DateTimeCreated) VALUES (901,901,'2031-01-01'),(902,901,'2031-01-01'),(902,902,'2031-01-02'),(902,999,'2031-01-03')",
+				"INSERT INTO labcase (PatNum,LaboratoryNum,AptNum,DateTimeCreated) VALUES (901,999,977,'2031-01-01')",
+				"INSERT INTO reminderrule (ReminderCriterion,CriterionFK,CriterionValue,Message) VALUES (2,901,'','a'),(2,903,'','b'),(2,904,'','c'),(2,999,'','d')",
+				"INSERT INTO rxdef (RxDefNum,Drug) VALUES (901,'Sample one'),(902,'Sample many')",
+				"INSERT INTO rxalert (RxDefNum,AllergyDefNum,NotificationMsg) VALUES (901,901,''),(902,901,''),(902,903,''),(902,999,'')",
+				"INSERT INTO provider (ProvNum,Abbr,LName) VALUES (901,'P1','Sampleton')",
+				"INSERT INTO gradingscale (GradingScaleNum,Description,ScaleType) VALUES (901,'Sample scale',0),(902,'Other scale',0),(903,'Third scale',0)",
+				"INSERT INTO gradingscaleitem (GradingScaleNum,GradeShowing,GradeNumber) VALUES (901,'B',3),(901,'A',4),(902,'X',1),(903,'Y',2)",
+				"INSERT INTO evaluation (EvaluationNum,InstructNum,StudentNum,EvalTitle,GradingScaleNum) VALUES (901,901,901,'One',901),(902,901,901,'Many',901)",
+				"INSERT INTO evaluationcriterion (EvaluationNum,CriterionDescript,GradingScaleNum,ItemOrder) VALUES (901,'a',901,0),(902,'a',901,0),(902,'b',902,1),(902,'c',903,2),(902,'d',902,3)" })
+			{
+				DataCore.NonQ(command);
+			}
+		}
+
+		[ClassCleanup]
+		public static void ClassCleanup() {
+			if(_skipReason==null) {
+				ScratchDb.Drop(_dbName);
+			}
+		}
+
+		[TestInitialize]
+		public void TestInitialize() {
+			if(_skipReason!=null) {
+				Assert.Inconclusive(_skipReason);
+			}
+			ScratchDb.Connect(_dbName);
+			Cache.Refresh(InvalidType.AllLocal);
+		}
+
+		private static AreaKit MakeKit() {
+			AreaKit areaKit=new AreaKit(ApiArea.SetupLists);
+			void Store<T>(List<T> listRows) where T:TableBase {
+				listRows.ForEach(x => areaKit.Rows.AddStored(ApiRowTables.Get<T>(),ClinicalKit.ToJson(x)));
+			}
+			Store(OpenPmsDentalBusiness.Crud.AllergyDefCrud.SelectMany("SELECT * FROM allergydef"));
+			Store(OpenPmsDentalBusiness.Crud.CDSPermissionCrud.SelectMany("SELECT * FROM cdspermission"));
+			Store(OpenPmsDentalBusiness.Crud.LaboratoryCrud.SelectMany("SELECT * FROM laboratory"));
+			Store(OpenPmsDentalBusiness.Crud.ReminderRuleCrud.SelectMany("SELECT * FROM reminderrule"));
+			Store(OpenPmsDentalBusiness.Crud.GradingScaleCrud.SelectMany("SELECT * FROM gradingscale"));
+			Store(OpenPmsDentalBusiness.Crud.GradingScaleItemCrud.SelectMany("SELECT * FROM gradingscaleitem"));
+			return areaKit;
+		}
+
+		///<summary>What a window shows for the patient with one row and for the one with many, and how often each of the tables was asked for. Both ways show the same.</summary>
+		private static (string shown,string[] counts)[] AskBothWays(Func<long,string> func,params Type[] arrayTables) {
+			List<(string,string[])> listAnswers=new List<(string,string[])>();
+			foreach(bool isApi in new[] { false,true }) {
+				using AreaKit? areaKit=isApi ? MakeKit() : null;
+				Userod? userodWas=Security.CurUser;
+				try {
+					Security.CurUser??=new Userod { UserNum=1,UserName="Example" };
+					ApiRouting.FuncIsReadRoutedOverride=x => isApi && (x==ApiArea.Clinical || x==ApiArea.Appointments);
+					foreach(long patNum in new[] { PATIENT_ONE,PATIENT_MANY }) {
+						string shown="";
+						List<string> listCommands=new List<string>();
+						areaKit?.TakeRequests();
+						WindowRig.Run(() => listCommands=ClaimWindowRig.Listen(() => shown=func(patNum)));
+						List<string> listRequests=areaKit?.TakeRequests()??new List<string>();
+						listAnswers.Add((shown,arrayTables.Select(x => {
+							ApiRowTable apiRowTable=ApiRowTables.Get(x);
+							int countStatements=listCommands.Count(y => y.Contains("FROM "+apiRowTable.TableName+" ",StringComparison.OrdinalIgnoreCase));
+							int countRequests=listRequests.Count(y => y.StartsWith("GET "+apiRowTable.Collection,StringComparison.Ordinal) && (y.Length==("GET "+apiRowTable.Collection).Length || "?/".Contains(y["GET ".Length+apiRowTable.Collection.Length])));
+							Assert.AreEqual(0,isApi ? countStatements : countRequests,"The other way was asked for "+apiRowTable.TableName);
+							return x.Name+" "+(countStatements+countRequests);
+						}).ToArray()));
+					}
+				}
+				finally {
+					ApiRouting.FuncIsReadRoutedOverride=null;
+					Security.CurUser=userodWas;
+				}
+			}
+			Assert.AreEqual(listAnswers[0].Item1,listAnswers[2].Item1,"The same through the API");
+			Assert.AreEqual(listAnswers[1].Item1,listAnswers[3].Item1,"The same through the API");
+			return listAnswers.ToArray();
+		}
+
+		private static void AssertOnce((string shown,string[] counts)[] arrayAnswers,string shownOne,string shownMany,params string[] arrayCounts) {
+			Assert.AreEqual(shownOne,arrayAnswers[0].shown);
+			Assert.AreEqual(shownMany,arrayAnswers[1].shown);
+			foreach((string shown,string[] counts) in arrayAnswers) {
+				Assert.AreEqual(string.Join(",",arrayCounts),string.Join(",",counts),shown);
+			}
+		}
+
+		private static string ShowGrid(object window,string field,int column=0) {
+			return string.Join("|",WindowRig.Get<GridOD>(window,field).ListGridRows.Select(x => x.Cells[column].Text));
+		}
+
+		[TestMethod]
+		public void MedicalWindow_AsksForTheNamesOnce() {
+			AssertOnce(AskBothWays(patNum => {
+				using FormMedical formMedical=new FormMedical(new PatientNote { PatNum=patNum },Patients.GetPat(patNum));
+				WindowRig.Get<OpenPmsDental.UI.CheckBox>(formMedical,"checkShowInactiveAllergies").Checked=true;//fills the list
+				return ShowGrid(formMedical,"gridAllergies");
+			},typeof(AllergyDef),typeof(CDSPermission)),"Sample dust","Sample dust|Sample nuts|Sample latex|Sample wool|MISSING ALLERGY","AllergyDef 1","CDSPermission 1");
+		}
+
+		[TestMethod]
+		public void LabCasesToChoose_AskForTheLaboratoriesOnce() {
+			AssertOnce(AskBothWays(patNum => {
+				using FormLabCaseSelect formLabCaseSelect=new FormLabCaseSelect { PatNum=patNum,IsSelectingUnattached=true };
+				WindowRig.Call(formLabCaseSelect,"FillGrid");
+				return string.Join(",",(ShowGrid(formLabCaseSelect,"gridMain",1)+"|"+ShowGrid(formLabCaseSelect,"gridMain",2)).Split('|').OrderBy(x => x,StringComparer.Ordinal));
+			},typeof(Laboratory)),"555-0104,Sample lab",",555-0104,555-0105,Lab Not Found,Other lab,Sample lab","Laboratory 1");
+		}
+
+		[TestMethod]
+		public void PrescriptionAlert_AsksForTheNamesOnce_AndNamesTheOneThatIsGone() {
+			foreach(bool isEdit in new[] { false,true }) {
+				(string shown,string[] counts)[] arrayAnswers=AskBothWays(num => {
+					if(isEdit) {
+						using FormRxDefEdit formRxDefEdit=new FormRxDefEdit(RxDefs.GetOne(num));
+						WindowRig.Call(formRxDefEdit,"FillAlerts");
+						object listBox=WindowRig.Get<object>(formRxDefEdit,"listAlerts");
+						return listBox.GetType().GetProperty("Items")!.GetValue(listBox) is object items ? items.GetType().GetProperty("Count")!.GetValue(items)!.ToString()! : "";
+					}
+					RxAlertL.DisplayAlerts(num,num);//the message is closed by the rig: not "Yes"
+					return "";
+				},typeof(AllergyDef));
+				AssertOnce(arrayAnswers,isEdit ? "1" : "",isEdit ? "2" : "","AllergyDef 1");
+			}
+			string message=string.Join(" ",WindowRig.Run(() => RxAlertL.DisplayAlerts(PATIENT_MANY,902)));
+			foreach(string name in new[] { "Sample dust","Sample latex","(an allergy without a name in the list)" }) {
+				StringAssert.Contains(message,name);
+			}
+		}
+
+		[TestMethod]
+		public void Reminders_AskForTheNamesOnce() {
+			AssertOnce(AskBothWays(patNum => {
+				using FormEhrReminders formEhrReminders=new FormEhrReminders { PatCur=Patients.GetPat(patNum) };
+				WindowRig.Call(formEhrReminders,"FillGrid");
+				return ShowGrid(formEhrReminders,"gridMain");
+			},typeof(AllergyDef)),"Allergy = Sample dust","Allergy = Sample dust|Allergy = Sample latex|Allergy = Sample wool|Allergy = (allergy deleted)","AllergyDef 1");
+		}
+
+		[TestMethod]
+		public void Evaluation_AsksForTheScalesOnce() {
+			(string shown,string[] counts)[] arrayAnswers=AskBothWays(num => {
+				using FormEvaluationEdit formEvaluationEdit=new FormEvaluationEdit(Evaluations.GetOne(num));
+				WindowRig.Call(formEvaluationEdit,"FormEvaluationEdit_Load");
+				Dictionary<long,List<GradingScaleItem>> dictionary=WindowRig.Get<Dictionary<long,List<GradingScaleItem>>>(formEvaluationEdit,"_dictionaryListsGradingScaleItems");
+				return ShowGrid(formEvaluationEdit,"gridCriterion")+" "+string.Join(";",dictionary.OrderBy(x => x.Key).Select(x => x.Key+":"+string.Join(",",x.Value.Select(y => y.GradeShowing))));
+			},typeof(GradingScale),typeof(GradingScaleItem));
+			//every scale at once; the grades of the evaluation's own scale, then those of all its criteria
+			AssertOnce(arrayAnswers,"a 901:A,B","a|b|c|d 901:A,B;902:X;903:Y","GradingScale 1","GradingScaleItem 2");
+		}
+
+		[TestMethod]
+		public void MedicalHistorySheet_AsksForTheAllergiesOnce() {
+			AssertOnce(AskBothWays(patNum => {
+				Sheet sheet=new Sheet { SheetFields=new[] { "Sample dust","Sample nuts","Sample wool","none" }.SelectMany(x => new[] { "Y","N" }.Select(y => new SheetField { FieldName="allergy:"+x,RadioButtonValue=y,
+					FieldType=SheetFieldType.CheckBox,FieldValue="" })).ToList() };
+				typeof(SheetFiller).GetMethod("FillFieldsForMedicalHistory",BindingFlags.Static|BindingFlags.NonPublic)!.Invoke(null,new object[] { sheet,Patients.GetPat(patNum) });
+				return string.Join(",",sheet.SheetFields.Where(x => x.FieldValue=="X").Select(x => x.FieldName+x.RadioButtonValue));
+			},typeof(AllergyDef)),"allergy:Sample dustY","allergy:Sample dustY,allergy:Sample nutsN,allergy:Sample woolY","AllergyDef 1");
+		}
+
+		///<summary>An old allergy or problem whose definition is gone stopped the program after Save in Reconcile, and at a click on its info button.</summary>
+		[TestMethod]
+		public void ADefinitionThatIsGone_IsNoRulesAndNoError() {
+			Patient patient=Patients.GetPat(PATIENT_MANY);
+			Assert.AreEqual(0,EhrTriggers.TriggerMatch((AllergyDef)null!,patient).Count);
+			Assert.AreEqual(0,EhrTriggers.TriggerMatch((DiseaseDef)null!,patient).Count);
+			Assert.AreEqual(0,EhrTriggers.ConvertToKnowledgeRequests(null!).Count);
+		}
+
+		[TestMethod]
+		public void RoutingSlip_WithALaboratoryThatIsGone_HasNoName() {
+			Sheet sheet=new Sheet { SheetFields=new List<SheetField> { new SheetField { FieldName="labName",FieldType=SheetFieldType.OutputText,FieldValue="" } } };
+			typeof(SheetFiller).GetMethod("FillFieldsForRoutingSlip",BindingFlags.Static|BindingFlags.NonPublic)!.Invoke(null,new object[] { sheet,Patients.GetPat(PATIENT_ONE),
+				new Appointment { AptNum=977,PatNum=PATIENT_ONE } });
+			Assert.AreEqual("",sheet.SheetFields[0].FieldValue);
+		}
+
+		///<summary>The rules for the patient's allergies: the names by one question, whatever the number of allergies and rules.</summary>
+		[TestMethod]
+		public void Rules_AskForTheAllergiesOnce() {
+			DataCore.NonQ("INSERT INTO ehrtrigger (Description,AllergyDefNumList,Instructions,Cardinality) VALUES ('Sample rule',' 901 902 903 904 ','Look',2),('Second rule',' 901 903 904 ','Look',2)");
+			try {
+				(string shown,string[] counts)[] arrayAnswers=AskBothWays(patNum => string.Join(";",EhrTriggers.TriggerMatch(new AllergyDef { AllergyDefNum=901,Description="Sample dust" },Patients.GetPat(patNum))
+					.Select(x => string.Join(",",x.TriggerObjects.Select(y => y.Description)))),typeof(AllergyDef));
+				StringAssert.Contains(arrayAnswers[1].shown,"Sample latex");
+				foreach((string shown,string[] counts) in arrayAnswers) {
+					Assert.AreEqual("AllergyDef 1",counts.Single());
+				}
+			}
+			finally {
+				DataCore.NonQ("DELETE FROM ehrtrigger WHERE AllergyDefNumList<>''");
+			}
+		}
+	}
+}

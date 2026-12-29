@@ -202,6 +202,9 @@ namespace OpenPmsDentalBusiness{
 			//Add a polymorphism if more objects need to be supported.
 			string triggerObjectMessage;//Human readable description of trigers that were met.
 			List<CDSIntervention> listInterventions=new List<CDSIntervention>();//return value
+			if(triggerObject==null) {//the definition of an old allergy or problem can be gone: no rule can name it
+				return listInterventions;
+			}
 			List<EhrTrigger> listEhrTriggers=new List<EhrTrigger>();
 			#region Construct EHR trigger list
 			//Define objects to be used in matching triggers.
@@ -518,10 +521,7 @@ namespace OpenPmsDentalBusiness{
 			List<EhrLab> listEhrLabs=EhrLabs.GetAllForPat(patCur.PatNum);
 			//List<EhrLabResult> ListEhrLabResults=null;//Lab results are stored in a list in the EhrLab object.
 			List<MedicationPat> listMedicationPats=MedicationPats.Refresh(patCur.PatNum,false);
-			List<AllergyDef> listAllergyDefs=new List<AllergyDef>();
-			for(int i=0;i<listAllergies.Count;i++){
-				listAllergyDefs.Add(AllergyDefs.GetOne(listAllergies[i].AllergyDefNum));
-			}
+			List<AllergyDef> listAllergyDefs=AllergyDefs.GetMultAllergyDefs(listAllergies.ConvertAll(x => x.AllergyDefNum));
 			for(int i=0;i<listDiseases.Count;i++){
 				diseaseDef=DiseaseDefs.GetItem(listDiseases[i].DiseaseDefNum);
 				if(diseaseDef!=null) {//an old problem's definition can be gone
@@ -534,7 +534,7 @@ namespace OpenPmsDentalBusiness{
 				}
 				string triggerMessage=listEhrTriggers[i].Description+":\r\n";
 				AddCDSIforOneOfEachTwoOrMoreAll(triggerObject,triggerMessage,patCur,listEhrTriggers[i],ref listInterventions,listMedicationPats,
-					listAllergies,listDiseaseDefs,listEhrLabs);
+					listAllergies,listAllergyDefs,listDiseaseDefs,listEhrLabs);
 			}//end triggers
 			return listInterventions;
 		}
@@ -544,7 +544,7 @@ namespace OpenPmsDentalBusiness{
 		///<summary>Adds interventions for all cardinalities except "One".</summary>
 		private static void AddCDSIforOneOfEachTwoOrMoreAll(object triggerObject,string triggerMessage,Patient patCur,EhrTrigger ehrTrig,
 			ref List<CDSIntervention> listInterventions, List<MedicationPat> listMedicationPats,List<Allergy> listAllergies,
-			List<DiseaseDef> listDiseaseDefs,List<EhrLab> listEhrLabs) 
+			List<AllergyDef> listAllergyDefs,List<DiseaseDef> listDiseaseDefs,List<EhrLab> listEhrLabs) 
 		{
 			//No remoting call; already checked before calling this method
 			List<object> listObjectMatches=new List<object>();//Allergy, Disease, EhrLabResult, MedicationPat, Patient, VaccinePat, Demographic			
@@ -614,7 +614,7 @@ namespace OpenPmsDentalBusiness{
 			//Allergy
 			for(int a=0;a<listAllergies.Count;a++) {
 				if(ehrTrig.AllergyDefNumList.Contains(" "+listAllergies[a].AllergyDefNum+" ")) {
-					AllergyDef allergyDefCur=AllergyDefs.GetOne(listAllergies[a].AllergyDefNum);
+					AllergyDef allergyDefCur=listAllergyDefs.Find(x => x.AllergyDefNum==listAllergies[a].AllergyDefNum);
 					if(allergyDefCur!=null) {
 						listObjectMatches.Add(allergyDefCur);
 						triggerMessage+="  -(Allergy) "+allergyDefCur.Description+"\r\n";
@@ -1045,6 +1045,9 @@ namespace OpenPmsDentalBusiness{
 		public static List<KnowledgeRequest> ConvertToKnowledgeRequests(object objectMatch) {
 			Meth.NoCheckMiddleTierRole();
 			List<KnowledgeRequest> listCDSTrigs=new List<KnowledgeRequest>();
+			if(objectMatch==null) {//the definition of an old allergy or problem can be gone
+				return listCDSTrigs;
+			}
 			KnowledgeRequest cdsTrig=new KnowledgeRequest();
 			switch(objectMatch.GetType().Name) {
 				case "DiseaseDef":
@@ -1196,7 +1199,7 @@ namespace OpenPmsDentalBusiness{
 					cdsTrig.Type="Allergy";
 					cdsTrig.Code=POut.Long(allergyObj.AllergyDefNum);
 					cdsTrig.CodeSystem=CodeSyst.AllergyDef;
-					cdsTrig.Description=AllergyDefs.GetOne(allergyObj.AllergyDefNum).Description;
+					cdsTrig.Description=allergyObj.Description;
 					listCDSTrigs.Add(cdsTrig);
 					break;
 				default:

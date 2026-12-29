@@ -543,6 +543,8 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - Two insurance categories at the same place in Insurance Categories are always in the same order, on every computer: a new plan's percentages and deductibles go to the first one of a kind.
 - A new insurance filing code and a new procedure button, or a button moved to another category, always go last in their list. After another one had been deleted, they could get the place of one that was there.
 - XDR setup: a clinic without a location ID of its own is no longer saved with a blank one, and Save no longer puts back IDs changed on another computer.
+- An old allergy, problem or lab case whose entry in the setup lists is gone no longer stops the program with "Object reference not set to an instance of an object": in Reconcile Allergies and Reconcile Problems when they are
+  saved, at a click on its info button, in the alert before a prescription (which says "an allergy without a name in the list") and on a routing slip with the laboratory's name.
 - Deleting an auto note no longer deletes the form fields of other auto notes.
 - PaySimple: a card of an insurance company that is only authorized, without a patient, is no longer put under the customer of the payment before it.
 - HL7 messages: a procedure sent as completed for a day to come is not taken; a patient record that ends before the phone number no longer stops the message.

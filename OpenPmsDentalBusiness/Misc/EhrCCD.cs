@@ -62,6 +62,8 @@ namespace OpenPmsDentalBusiness {
 		private Patient _patOutCcd=null;
 		///<summary>Set each time ValidateAll and ValidateAllergy is called.</summary>
 		private static List<Allergy> _listAllergiesFiltered;
+		///<summary>The definitions of _listAllergiesFiltered, without those that are gone.</summary>
+		private static List<AllergyDef> _listAllergyDefsFiltered;
 		///<summary>Set each time ValidateAll and ValidateEncounter is called.</summary>
 		private static List<Encounter> _listEncountersFiltered;
 		///<summary>Set each time ValidateAll and ValidateFunctionalStatus is called.</summary>
@@ -3115,7 +3117,7 @@ Vital Signs
 
 		///<summary>The allergy's definition.  One with a name in any case: when its row is gone, the document says that there is an allergy.</summary>
 		private static AllergyDef GetAllergyDef(Allergy allergy) {
-			AllergyDef allergyDef=AllergyDefs.GetOne(allergy.AllergyDefNum)??new AllergyDef { UniiCode="" };
+			AllergyDef allergyDef=_listAllergyDefsFiltered.Find(x => x.AllergyDefNum==allergy.AllergyDefNum)??new AllergyDef { UniiCode="" };
 			if(string.IsNullOrWhiteSpace(allergyDef.Description)) {
 				allergyDef.Description="Allergy without a name";
 			}
@@ -3221,7 +3223,7 @@ Vital Signs
 		private static string ValidateAllergy(Patient pat,List<string> listWarnings) {
 			FilterAllergy(pat);
 			for(int i=0;i<_listAllergiesFiltered.Count;i++) {
-				AllergyDef allergyDef=AllergyDefs.GetOne(_listAllergiesFiltered[i].AllergyDefNum);
+				AllergyDef allergyDef=_listAllergyDefsFiltered.Find(x => x.AllergyDefNum==_listAllergiesFiltered[i].AllergyDefNum);
 				if(string.IsNullOrWhiteSpace(allergyDef?.Description)) {
 					listWarnings.Add(Lans.g("EhrCCD","Allergy without a name, because it is no longer in the list of allergies")
 						+(string.IsNullOrWhiteSpace(_listAllergiesFiltered[i].Reaction) ? "" : ": "+_listAllergiesFiltered[i].Reaction));
@@ -3236,6 +3238,7 @@ Vital Signs
 		///<summary>Every allergy of the patient, whatever its type and with or without a code: one that is left out reads as if there were none.</summary>
 		private static void FilterAllergy(Patient patCur) {
 			_listAllergiesFiltered=Allergies.Refresh(patCur.PatNum);
+			_listAllergyDefsFiltered=AllergyDefs.GetMultAllergyDefs(_listAllergiesFiltered.ConvertAll(x => x.AllergyDefNum));
 		}
 
 		///<summary>Does validation on the filtered list. NEEDS TO BE ENHANCED.
