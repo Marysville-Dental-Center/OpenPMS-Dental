@@ -128,7 +128,9 @@ namespace OpenPmsApi.Tests {
 				action(chartLetterEditSession);
 			}
 			finally {
-				Directory.Delete(workingRoot,recursive:true);
+				if(Directory.Exists(workingRoot)) {//not when the letter could not be opened: that is the error to see
+					Directory.Delete(workingRoot,recursive:true);
+				}
 			}
 		}
 
