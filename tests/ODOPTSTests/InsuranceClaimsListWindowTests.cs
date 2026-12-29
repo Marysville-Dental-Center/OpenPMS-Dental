@@ -151,6 +151,32 @@ namespace ODOPTSTests {
 			CollectionAssert.AreEqual(_listClaimNums.OrderBy(x => x).ToList(),Claims.GetQueueList(0,0,0).Select(x => x.ClaimNum).Where(x => _listClaimNums.Contains(x)).ToList());
 		}
 
+		///<summary>Old rows can have NULL for a first name or a middle initial; the whole name was blank then.</summary>
+		[TestMethod]
+		public void APatientWithoutAMiddleInitialOrFirstName_HasTheirNameInEachList() {
+			Claim[] arrayClaims=new[] { "Oldmiddle","Oldfirst","Whole" }.Select(x => NewClaim(x,false)).ToArray();
+			string claimNums=string.Join(",",_listClaimNums);
+			Patient[] arrayPatients=arrayClaims.Select(x => Patients.GetPat(x.PatNum)).ToArray();
+			DataCore.NonQ("UPDATE patient SET MiddleI=NULL WHERE PatNum="+POut.Long(arrayClaims[0].PatNum));
+			DataCore.NonQ("UPDATE patient SET FName=NULL,MiddleI=NULL WHERE PatNum="+POut.Long(arrayClaims[1].PatNum));
+			DataCore.NonQ("UPDATE patient SET MiddleI='Q' WHERE PatNum="+POut.Long(arrayClaims[2].PatNum));
+			string[] arrayNames=new[] { arrayPatients[0].LName+", "+arrayPatients[0].FName,arrayPatients[1].LName+", ",arrayPatients[2].LName+", "+arrayPatients[2].FName };
+			Assert.AreEqual(string.Join("|",arrayNames[0],arrayNames[1],arrayNames[2]+" Q"),
+				string.Join("|",arrayClaims.Select(x => Claims.GetQueueList(x.ClaimNum,0,0).Single().PatName)),"Insurance Claims");
+			void Check(string list,List<ClaimPaySplit> listClaimPaySplits) {
+				Assert.AreEqual(string.Join("|",arrayNames),string.Join("|",arrayClaims.Select(x => listClaimPaySplits.Single(y => y.ClaimNum==x.ClaimNum).PatName)),list);
+			}
+			DataCore.NonQ("UPDATE claim SET ClaimStatus='S' WHERE ClaimNum IN("+claimNums+")");
+			Check("Finalize Payment",Claims.GetOutstandingClaims("",DateTime.MinValue));
+			Check("Edit Provider",arrayClaims.Select(x => x.ProvTreat).Distinct().SelectMany(x => Claims.GetOutstandingClaimsByProvider(x,DateTime.MinValue)).ToList());
+			DataCore.NonQ("UPDATE claim SET ClaimStatus='R' WHERE ClaimNum IN("+claimNums+")");
+			DataCore.NonQ("UPDATE claimproc SET Status="+POut.Enum(ClaimProcStatus.Received)+",InsPayAmt=50,ClaimPaymentNum=0 WHERE ClaimNum IN("+claimNums+")");
+			Check("Insurance payments to correct",Claims.GetInsPayNotAttachedForFixTool());
+			Check("Insurance Payment, older window",Claims.RefreshByCheckOld(0,true));
+			DataCore.NonQ("UPDATE claimproc SET ClaimPaymentNum=900000001 WHERE ClaimNum IN("+claimNums+")");
+			Check("Attached to a payment",Claims.GetAttachedToPayment(900000001));
+		}
+
 		[TestMethod]
 		public void AfterAPreview_NoOtherClaimIsSelected() {
 			Claim claimA=NewClaim("Preview",true),claimB=NewClaim("Preview",true);

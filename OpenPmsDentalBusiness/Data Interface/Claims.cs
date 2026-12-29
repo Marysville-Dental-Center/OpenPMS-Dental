@@ -26,7 +26,7 @@ namespace OpenPmsDentalBusiness{
 				return Api.SecurityArea.ProviderEdit.GetOpenClaims(provNum).listClaimPaySplits;
 			}
 			string command="SELECT claim.ClaimNum,claim.PatNum,claim.ClaimStatus,claim.ClinicNum,claim.DateService,claim.ProvTreat,"
-					+"claim.ClaimFee feeBilled_,"+DbHelper.Concat("patient.LName","', '","patient.FName")+" patName_,carrier.CarrierName,clinic.Description, "
+					+"claim.ClaimFee feeBilled_,"+DbHelper.NameLF("patient")+" patName_,carrier.CarrierName,clinic.Description, "
 					+"0 ClaimPaymentNum,0 insPayAmt_,claim.ClaimIdentifier,0 PaymentRow "//These values are not used in the consuming method.
 				+"FROM claim "
 				+"LEFT JOIN patient ON claim.PatNum = patient.PatNum "
@@ -51,7 +51,7 @@ namespace OpenPmsDentalBusiness{
 				return Meth.GetObject<List<ClaimPaySplit>>(MethodBase.GetCurrentMethod(),claimPaymentNum,showUnattached);
 			}
 			string command=
-				"SELECT claim.DateService,claim.ProvTreat,CONCAT(CONCAT(patient.LName,', '),patient.FName) patName_"//Changed from \"_patName\" to patName_ for MySQL 5.5. Also added checks for #<table> and $<table>
+				"SELECT claim.DateService,claim.ProvTreat,"+DbHelper.NameLF("patient")+" patName_"//Changed from \"_patName\" to patName_ for MySQL 5.5. Also added checks for #<table> and $<table>
 				+",carrier.CarrierName,SUM(claimproc.FeeBilled) feeBilled_,SUM(claimproc.InsPayAmt) insPayAmt_,claim.ClaimNum"
 				+",claimproc.ClaimPaymentNum,(SELECT clinic.Description FROM clinic WHERE claimproc.ClinicNum = clinic.ClinicNum) Description,claim.PatNum,PaymentRow,claim.ClaimStatus,claim.ClaimIdentifier "
 				+" FROM claim,patient,insplan,carrier,claimproc"
@@ -66,7 +66,7 @@ namespace OpenPmsDentalBusiness{
 			}
 			//else shows only items attached to this payment
 			command+=")"
-				+" GROUP BY claim.DateService,claim.ProvTreat,CONCAT(CONCAT(patient.LName,', '),patient.FName) "
+				+" GROUP BY claim.DateService,claim.ProvTreat,"+DbHelper.NameLF("patient")+" "
 				+",carrier.CarrierName,claim.ClaimNum"
 				+",claimproc.ClaimPaymentNum,claim.PatNum";
 			command+=" ORDER BY patName_";
@@ -98,7 +98,7 @@ namespace OpenPmsDentalBusiness{
 			}
 			//Per Nathan, it is OK to return the DateService in the query result to display in the batch insurance window,
 			//because that is the date which will be displayed in the Account module when you use the GoTo feature from batch insurance window.
-			string command="SELECT outstanding.*,CONCAT(patient.LName,', ',patient.FName) AS patName_,";
+			string command="SELECT outstanding.*,"+DbHelper.NameLF("patient")+" AS patName_,";
 			if(PrefC.HasClinicsEnabled && Clinics.GetCount() > 0) {
 				command+="IFNULL(clinic.Description,'') ";
 			}
@@ -155,7 +155,7 @@ namespace OpenPmsDentalBusiness{
 				return Meth.GetObject<List<ClaimPaySplit>>(MethodBase.GetCurrentMethod(),claimPaymentNum);
 			}
 			string command=
-				"SELECT claim.DateService,claim.ProvTreat,"+DbHelper.Concat("patient.LName","', '","patient.FName")+" patName_,"
+				"SELECT claim.DateService,claim.ProvTreat,"+DbHelper.NameLF("patient")+" patName_,"
 				+"carrier.CarrierName,ClaimFee feeBilled_,SUM(claimproc.InsPayAmt) insPayAmt_,claim.ClaimNum,claim.ClaimStatus,"
 				+"claimproc.ClaimPaymentNum,clinic.Description,claim.PatNum,claim.ClaimIdentifier,PaymentRow "
 				+" FROM claim,patient,insplan,carrier,claimproc"
@@ -169,7 +169,7 @@ namespace OpenPmsDentalBusiness{
 				command+="GROUP BY claim.ClaimNum ";
 			}
 			else {//oracle
-				command+="GROUP BY claim.DateService,claim.ProvTreat,"+DbHelper.Concat("patient.LName","', '","patient.FName")
+				command+="GROUP BY claim.DateService,claim.ProvTreat,"+DbHelper.NameLF("patient")
 					+",carrier.CarrierName,claim.ClaimNum,claimproc.ClaimPaymentNum,claim.PatNum,ClaimFee,clinic.Description,PaymentRow ";
 			}
 			command+="ORDER BY claimproc.PaymentRow";
@@ -247,7 +247,7 @@ namespace OpenPmsDentalBusiness{
 				return Meth.GetObject<List<ClaimPaySplit>>(MethodBase.GetCurrentMethod());
 			}
 			string command=
-				"SELECT claim.DateService,claim.ProvTreat,CONCAT(CONCAT(patient.LName,', '),patient.FName) patName_"
+				"SELECT claim.DateService,claim.ProvTreat,"+DbHelper.NameLF("patient")+" patName_"
 				+",carrier.CarrierName,SUM(claimproc.FeeBilled) feeBilled_,SUM(claimproc.InsPayAmt) insPayAmt_,claim.ClaimNum,claim.ClaimStatus"
 				+",claimproc.ClaimPaymentNum,(SELECT clinic.Description FROM clinic WHERE claimproc.ClinicNum = clinic.ClinicNum) Description,claim.PatNum,PaymentRow "
 				+",claim.ClaimIdentifier "
@@ -260,7 +260,7 @@ namespace OpenPmsDentalBusiness{
 				+" AND (claimproc.InsPayAmt != 0 AND claimproc.ClaimPaymentNum = '0')"
 				+" AND claimproc.IsTransfer=0"
 				+Clinics.GetAndInClinics("claim.ClinicNum",Clinics.GetClinicNumsOfAll(Security.CurUser))
-				+" GROUP BY claim.DateService,claim.ProvTreat,CONCAT(CONCAT(patient.LName,', '),patient.FName)"
+				+" GROUP BY claim.DateService,claim.ProvTreat,"+DbHelper.NameLF("patient")
 				+",carrier.CarrierName,claim.ClaimNum,claimproc.ClaimPaymentNum,claim.PatNum"
 				+" ORDER BY patName_";
 			DataTable table=Db.GetTable(command);
@@ -455,7 +455,7 @@ namespace OpenPmsDentalBusiness{
 			//Much less punishing to offices that don't have medical procedures.
 			string command=$@"SELECT claim.ClaimNum,carrier.NoSendElect,claim.ClaimStatus,carrier.CarrierName,patient.PatNum,carrier.ElectID,claim.MedType,
 				claim.DateService,claim.ClinicNum,claim.CustomTracking,claim.ProvTreat,claim.SecDateTEdit,
-				{DbHelper.Concat("patient.LName","', '","patient.FName","IF(patient.MiddleI='','',CONCAT(' ',patient.MiddleI))")} patName,
+				{DbHelper.Concat(DbHelper.NameLF("patient"),"IF("+DbHelper.NamePart("patient","MiddleI")+"='','',CONCAT(' ',patient.MiddleI))")} patName,
 				(SELECT MIN(patplan.Ordinal) FROM patplan WHERE patplan.PatNum=claim.PatNum AND patplan.InsSubNum=claim.InsSubNum) Ordinal
 				FROM claim
 				LEFT JOIN patient ON patient.PatNum=claim.PatNum
