@@ -177,6 +177,8 @@ namespace ApiTrialTests.Reads {
 			yield return MakeRows<RepeatCharge>("RepeatCharges.GetRepeatChargesMulti",new[] { "RepeatCharges.GetRepeatChargesMulti" },"",x => EachText("SELECT DISTINCT CONCAT(ChargeAmt,' ',ProcCode) FROM repeatcharge WHERE ProcCode IS NOT NULL ORDER BY ProcCode,ChargeAmt",
 				y => RepeatCharges.GetRepeatChargesMulti(0,y.Substring(y.IndexOf(' ')+1),double.Parse(y.Substring(0,y.IndexOf(' ')),CultureInfo.InvariantCulture),DateTime.MinValue)));
 			yield return MakeRows<Patient>("NamesOfPatients",new[] { "NamesOfPatients.Get" },"",x => new[] { Ask("some",() => NamesOfPatients.Get(GetNums(x,"patient","PatNum")).OrderBy(y => y.PatNum).Select(y => y.PatNum+" "+y.GetNameLF()).ToList()) });
+			yield return Make("Patients to merge",ApiOperations.GetFamilyModule,new[] { "PatientForMerge.Get" },x => Each(x,"patient","PatNum",y => y==NONE ? null : Show(PatientForMerge.Get(y))));
+			yield return Make("Patients to merge, who they are",ApiOperations.GetPatientsToMerge,new[] { "PatientForMerge.GetShown" },x => Each(x,"patient","PatNum",y => y==NONE ? null : ShowWho(PatientForMerge.GetShown(y).PatientCur)));
 			yield return Make("CareCredit's numbers",ApiOperations.ListCareCreditMerchants,new[] { "CareCredit.GetMerchantStateByProv","ProviderClinics.GetProvNumsWithCareCreditMerchantNums" },x =>
 				Each(x,"providerclinic","ProvNum",y => CareCredit.GetMerchantStateByProv(y,0).ToString()).Concat(EachClinic(x,y => ProviderClinics.GetProvNumsWithCareCreditMerchantNums(y).OrderBy(z => z).ToList())));
 			#endregion Counts, uses and lists of their own
@@ -243,6 +245,16 @@ namespace ApiTrialTests.Reads {
 		///<summary>A user who is limited to clinics gets the numbers of those clinics and those of no clinic (the port note).</summary>
 		private static List<ProviderClinic> Seen(ReadData readData,List<ProviderClinic> listProviderClinics) {
 			return readData.User.ClinicIsRestricted ? listProviderClinics.FindAll(x => x.ClinicNum==0 || readData.GetClinicNums().Contains(x.ClinicNum)) : listProviderClinics;
+		}
+
+		private static string ShowWho(Patient patient) {
+			return patient.PatNum+" "+patient.GetNameFLFormal()+", preferred "+patient.Preferred+", "+patient.Birthdate.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture);
+		}
+
+		///<summary>Without the birth date, which is for ShowWho.</summary>
+		private static string Show(PatientForMerge patientForMerge) {
+			return patientForMerge.PatientCur.GetNameFLFormal()+", insurance "+patientForMerge.HasInsurance+", discount plan "+patientForMerge.HasDiscountPlan+", moved "+patientForMerge.CountMoved+", "
+				+string.Join(", ",patientForMerge.ListPatFields.OrderBy(x => x.FieldName,StringComparer.Ordinal).ThenBy(x => x.PatFieldNum).Select(x => x.FieldName+"="+x.FieldValue));
 		}
 
 		///<summary>The names are in the order of the name through the API (the port note).</summary>

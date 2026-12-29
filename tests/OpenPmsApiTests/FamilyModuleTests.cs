@@ -379,6 +379,140 @@ namespace OpenPmsApi.Tests {
 		}
 		#endregion Both ways
 
+		#region Merge Patients (READS-SETUP)
+		private static string ShowForMerge(long patNum) {
+			PatientForMerge patientForMerge=PatientForMerge.Get(patNum);
+			return patientForMerge.PatientCur.GetNameFLFormal()+" insurance "+patientForMerge.HasInsurance+" discount plan "+patientForMerge.HasDiscountPlan+" moved "+patientForMerge.CountMoved
+				+" fields "+string.Join(",",patientForMerge.ListPatFields.Select(x => x.FieldName+"="+x.FieldValue));
+		}
+
+		///<summary>What the API answers for the ones that were chosen.</summary>
+		private static void ServeForMerge(ModuleRig moduleRig,Func<long,System.Text.Json.Nodes.JsonObject> funcPatient) {
+			moduleRig.Kit!.Lists.Serve(ApiOperations.GetPatientsToMerge,call => new System.Text.Json.Nodes.JsonObject {
+				["Patients"]=new System.Text.Json.Nodes.JsonArray(call.Query["PatNums"].Split(',').Select(x => (System.Text.Json.Nodes.JsonNode?)funcPatient(long.Parse(x))).ToArray()) });
+		}
+
+		private static System.Text.Json.Nodes.JsonObject MakeForMerge(Patient patient) {
+			return new System.Text.Json.Nodes.JsonObject { ["PatNum"]=patient.PatNum,["LName"]=patient.LName??"",["FName"]=patient.FName??"",["MiddleI"]=patient.MiddleI??"",["Preferred"]=patient.Preferred??"",["Title"]=patient.Title??"",
+				["Birthdate"]=patient.Birthdate.Year<1880 ? null : patient.Birthdate.ToString("yyyy-MM-dd"),["Gender"]="Unknown",["Age"]=null };
+		}
+
+		///<summary>One call for each patient has what the window asked in five questions, and the window refuses the same.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void MergePatients_KnowsTheSameOfEachPatient_FromOneCall() {
+			Patient[] arrayPatients=new[] { _familyDb.Anna,_familyDb.Ben,_familyDb.Dora };
+			List<string> listMessages=WindowRig.Run(() => {
+				ScratchDb.Connect(_dbName);
+				DiscountPlan discountPlan=new DiscountPlan { Description="Synthetic Merge",DefNum=Defs.GetDefsForCategory(DefCat.AdjTypes,true)[0].DefNum,PlanNote="" };
+				DiscountPlans.Insert(discountPlan);
+				DiscountPlanSubs.Insert(new DiscountPlanSub { DiscountPlanNum=discountPlan.DiscountPlanNum,PatNum=_familyDb.Dora.PatNum });
+				try {
+					string found=string.Join("\n",arrayPatients.Select(x => ShowForMerge(x.PatNum)));
+					StringAssert.Contains(found,"insurance True discount plan False moved 3 fields School=Sample school");
+					StringAssert.Contains(found,"insurance False discount plan True moved 1");
+					using ModuleRig moduleRig=new ModuleRig(isApi:true);
+					ServeForMerge(moduleRig,x => MakeForMerge(arrayPatients.First(y => y.PatNum==x)));
+					Assert.AreEqual(found,string.Join("\n",arrayPatients.Select(x => ShowForMerge(x.PatNum))));
+					using FormPatientMerge formPatientMerge=new FormPatientMerge();
+					void Set(string field,Patient patient) => typeof(FormPatientMerge).GetField(field,BindingFlags.Instance|BindingFlags.NonPublic)!.SetValue(formPatientMerge,PatientForMerge.GetShown(patient.PatNum));
+					Set("_patientTo",_familyDb.Anna);
+					Set("_patientFrom",_familyDb.Dora);
+					typeof(FormPatientMerge).GetMethod("butMerge_Click",BindingFlags.Instance|BindingFlags.NonPublic)!.Invoke(formPatientMerge,new object?[] { null,EventArgs.Empty });
+				}
+				finally {
+					ApiRouting.FuncIsReadRoutedOverride=null;
+					ScratchDb.Connect(_dbName);
+					DataCore.NonQ("DELETE FROM discountplansub WHERE PatNum="+_familyDb.Dora.PatNum);
+				}
+			});
+			Assert.AreEqual(1,listMessages.Count,string.Join(" | ",listMessages));
+			StringAssert.Contains(listMessages[0],"Cannot merge patients that have both insurance plans and discount plans.");
+		}
+
+		///<summary>Whoever is chosen is asked for alone, and comes with the whole birth date, by which the window compares the two, also where the Family module masks it.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void MergePatients_WhoIsChosen_ComesWithTheWholeBirthDate() {
+			WindowRig.Run(() => {
+				ScratchDb.Connect(_dbName);
+				string direct=PatientForMerge.GetShown(_familyDb.Anna.PatNum).PatientCur.GetNameFLFormal();
+				using ModuleRig moduleRig=new ModuleRig(isApi:true);
+				moduleRig.FactsOf(_familyDb.Anna).IsBirthdateMasked=true;
+				System.Text.Json.Nodes.JsonObject jsonObject=MakeForMerge(_familyDb.Anna);
+				ServeForMerge(moduleRig,x => {
+					System.Text.Json.Nodes.JsonObject jsonObjectPatient=(System.Text.Json.Nodes.JsonObject)jsonObject.DeepClone();
+					jsonObjectPatient["PatNum"]=x;
+					return jsonObjectPatient;
+				});
+				moduleRig.Kit!.TakeRequests();
+				PatientForMerge patientForMerge=PatientForMerge.GetShown(_familyDb.Anna.PatNum);
+				moduleRig.Kit.AssertRequests("GET /patients/Merge?PatNums="+_familyDb.Anna.PatNum);
+				Assert.AreEqual((direct,_familyDb.Anna.Birthdate),(patientForMerge.PatientCur.GetNameFLFormal(),patientForMerge.PatientCur.Birthdate));
+				Assert.IsTrue(patientForMerge.IsSamePersonAs(PatientForMerge.GetShown(_familyDb.Clone.PatNum)));
+				jsonObject["Birthdate"]="1990-01-02";
+				Assert.IsFalse(patientForMerge.IsSamePersonAs(PatientForMerge.GetShown(_familyDb.Clone.PatNum)),"Another birth date.");
+				jsonObject["Birthdate"]=null;
+				Assert.AreEqual(DateTime.MinValue,PatientForMerge.GetShown(_familyDb.Clone.PatNum).PatientCur.Birthdate,"None is stored.");
+				jsonObject.Remove("Birthdate");
+				Assert.Throws<ApiException>(() => PatientForMerge.GetShown(_familyDb.Clone.PatNum),"Not told is not none.");
+				foreach((int status,string code,string text) in new[] { (409,"patient_deleted","has been deleted"),(403,"clinic_restricted","clinic that you are not authorized for"),
+					(503,"audit_unavailable","security log can't be written") })
+				{
+					moduleRig.Kit.Lists.RefusalNextRead=new FakeSetupListsApi.Refusal(status,code,"Synthetic.");
+					StringAssert.Contains(PatientForMerge.GetUserText(Assert.Throws<ApiException>(() => PatientForMerge.GetShown(_familyDb.Anna.PatNum))),text);
+				}
+			});
+		}
+
+		///<summary>The files that stayed behind: the number of the answer; and when the answer leaves it out, staff are told that it is not known. The database is not asked.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void MergePatients_SaysWhatIsKnownOfTheFilesThatStayedBehind() {
+			List<string> listMessages=WindowRig.Run(() => {
+				using ModuleRig moduleRig=new ModuleRig(isApi:true);
+				ServeForMerge(moduleRig,x => MakeForMerge(x==_familyDb.Dora.PatNum ? _familyDb.Dora : _familyDb.Anna));
+				int? countNotMoved=null;
+				moduleRig.Kit!.Lists.Serve(ApiOperations.MergePatients,call => {
+					System.Text.Json.Nodes.JsonObject jsonObject=new System.Text.Json.Nodes.JsonObject { ["PatNum"]=_familyDb.Anna.PatNum };
+					if(countNotMoved!=null) {
+						jsonObject["FilesNotMoved"]=countNotMoved;
+					}
+					return jsonObject;
+				});
+				Func<ApiArea,bool> funcIsReadRouted=ApiRouting.FuncIsReadRoutedOverride!;
+				ApiRouting.FuncIsReadRoutedOverride=x => x==ApiArea.TasksCommlog || funcIsReadRouted(x);//the main window, which is not here, hears of the tasks that moved
+				ApiPatientMerge.FuncGetSessionOverride=OpenPmsDentalBusiness.Api.Rows.ApiRows.FuncGetSessionOverride;
+				string atoZWas=PrefC.GetString(PrefName.AtoZfolderUsed);
+				Prefs.UpdateRaw(nameof(PrefName.AtoZfolderUsed),((int)DataStorageType.LocalAtoZ).ToString());
+				Cache.Refresh(InvalidType.Prefs);
+				try {
+					foreach(int? count in new int?[] { null,0,2 }) {
+						countNotMoved=count;
+						using FormPatientMerge formPatientMerge=new FormPatientMerge();
+						typeof(FormPatientMerge).GetField("_patientTo",BindingFlags.Instance|BindingFlags.NonPublic)!.SetValue(formPatientMerge,PatientForMerge.GetShown(_familyDb.Anna.PatNum));
+						typeof(FormPatientMerge).GetField("_patientFrom",BindingFlags.Instance|BindingFlags.NonPublic)!.SetValue(formPatientMerge,PatientForMerge.GetShown(_familyDb.Dora.PatNum));
+						typeof(FormPatientMerge).GetMethod("MergeThroughApi",BindingFlags.Instance|BindingFlags.NonPublic)!.Invoke(formPatientMerge,new object[] { new List<string>() });
+					}
+				}
+				finally {
+					ApiPatientMerge.FuncGetSessionOverride=null;
+					ApiRouting.FuncIsReadRoutedOverride=null;
+					ScratchDb.Connect(_dbName);
+					Prefs.UpdateRaw(nameof(PrefName.AtoZfolderUsed),atoZWas);
+					Cache.Refresh(InvalidType.Prefs);
+				}
+			});
+			string shown=string.Join(" | ",listMessages);
+			Assert.AreEqual(5,listMessages.Count,shown);
+			StringAssert.Contains(listMessages[0],"it is not known whether all files");
+			StringAssert.Contains(listMessages[3],"Number of files not copied: 2");
+			foreach(int index in new[] { 1,2,4 }) {
+				StringAssert.Contains(listMessages[index],"Patients merged successfully.",shown);
+			}
+		}
+		#endregion Merge Patients (READS-SETUP)
+
 		#region Asking and showing
 		[TestMethod]
 		[Timeout(180000)]

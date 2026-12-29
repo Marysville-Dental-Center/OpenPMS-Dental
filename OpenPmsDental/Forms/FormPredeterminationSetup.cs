@@ -8,12 +8,14 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Task=System.Threading.Tasks.Task;
 using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.TasksArea;
 using OpenPmsDentalBusiness.Api.Workflow;
 
 namespace OpenPmsDental {
@@ -25,6 +27,8 @@ namespace OpenPmsDental {
 		private PredetFollowUpRead? _predetFollowUpRead;
 		///<summary>The task list of each combo item, 0 for the API's default (the front desk's).</summary>
 		private readonly List<long> _listTaskListNums=new List<long>();
+		///<summary>Null when the task lists are read from the database.</summary>
+		private TaskListTreeAnswer? _taskListTreeAnswer;
 
 		public FormPredeterminationSetup() {
 			InitializeComponent();
@@ -43,8 +47,15 @@ namespace OpenPmsDental {
 						+"keeps are not shown.") },new List<TaskList>());
 					return;
 				}
-				List<TaskList> listTaskLists=TaskLists.GetForDateType(TaskDateType.None,false).OrderBy(x => x.Descript,StringComparer.CurrentCultureIgnoreCase).ToList();
 				PredetClient predetClient=_predetClient;
+				if(TaskReads.IsOn()) {//READS-SETUP: every task list in one answer
+					_taskListTreeAnswer=await TaskSideReads.ReadTreeAsync(CancellationToken.None);
+					if(IsDisposed) {
+						return;
+					}
+				}
+				List<TaskList> listTaskLists=(_taskListTreeAnswer?.GetActive(x => x.DateType==TaskDateType.None)??TaskLists.GetForDateType(TaskDateType.None,false))
+					.OrderBy(x => x.Descript,StringComparer.CurrentCultureIgnoreCase).ToList();
 				PredetFollowUpRead predetFollowUpRead=await Task.Run(() => predetClient.ReadFollowUp());
 				if(IsDisposed) {
 					return;
@@ -76,7 +87,7 @@ namespace OpenPmsDental {
 			}
 			if(predetFollowUpSettings.TaskListNum>0 && !_listTaskListNums.Contains(predetFollowUpSettings.TaskListNum)) {
 				//NAMES: a list not offered here, by its description; a deleted one says so
-				TaskList? taskListSaved=TaskLists.GetOne(predetFollowUpSettings.TaskListNum);
+				TaskList? taskListSaved=_taskListTreeAnswer==null ? TaskLists.GetOne(predetFollowUpSettings.TaskListNum) : _taskListTreeAnswer.Get(predetFollowUpSettings.TaskListNum)?.TaskList;
 				comboTaskList.Items.Add(taskListSaved==null ? Lan.g(this,"A deleted task list") : taskListSaved.Descript);
 				_listTaskListNums.Add(predetFollowUpSettings.TaskListNum);
 			}

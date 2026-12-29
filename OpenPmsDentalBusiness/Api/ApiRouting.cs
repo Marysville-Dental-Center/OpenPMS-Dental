@@ -217,7 +217,7 @@ namespace OpenPmsDentalBusiness.Api {
 					break;
 				case ApiArea.Patients://READS-S1 and S3; READS-RECALLS, part 7; READS-S1 and S3; from listRecordUses on READS-SETUP
 					arrayOperationIds=new[] { "searchPatients","showPatientField","getFamilyModule","listReceivableAccounts","listPatientsForStatus","listPatientsForMailing",
-						"listPatientsForExport","listRecordUses","listPatFields","getReferralWhole","listCommlogs","listReferralClinicLinks","listPatients" };
+						"listPatientsForExport","listRecordUses","listPatFields","getPatientsToMerge","getReferralWhole","listCommlogs","listReferralClinicLinks","listPatients" };
 					break;
 				case ApiArea.Reports://RD-8
 					arrayOperationIds=new[] { "runReport","getReportRun","listReportRunRows","cancelReportRun" };

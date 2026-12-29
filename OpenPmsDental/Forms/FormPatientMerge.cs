@@ -5,13 +5,15 @@ using System.Linq;
 using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.PatientsArea;
+using OpenPmsDentalBusiness.Api.TasksArea;
 
 namespace OpenPmsDental {
 	public partial class FormPatientMerge:FormODBase {
 		///<summary>For display purposes only.  Reloaded from the db when merge actually occurs.</summary>
-		private Patient _patientTo;
+		private PatientForMerge _patientTo;
 		///<summary>For display purposes only.  Reloaded from the db when merge actually occurs.</summary>
-		private Patient _patientFrom;
+		private PatientForMerge _patientFrom;
 
 		public FormPatientMerge() {
 			InitializeComponent();
@@ -27,10 +29,14 @@ namespace OpenPmsDental {
 			frmPatientSelect.ShowDialog();
 			if(frmPatientSelect.IsDialogOK){
 				long patNumSelected=frmPatientSelect.PatNumSelected;//to prevent warning about marshal-by-reference
+				PatientForMerge patientForMerge=null;
+				if(!TryRead(() => patientForMerge=PatientForMerge.GetShown(patNumSelected))) {
+					return;
+				}
+				_patientTo=patientForMerge;
 				textPatNumInto.Text=patNumSelected.ToString();
-				_patientTo=Patients.GetPat(patNumSelected);
-				textPatientNameInto.Text=_patientTo.GetNameFLFormal();
-				textPatToBirthdate.Text=_patientTo.Birthdate.ToShortDateString();
+				textPatientNameInto.Text=_patientTo.PatientCur.GetNameFLFormal();
+				textPatToBirthdate.Text=_patientTo.PatientCur.Birthdate.ToShortDateString();
 			}
 			CheckUIState();
 		}
@@ -40,12 +46,28 @@ namespace OpenPmsDental {
 			frmPatientSelect.ShowDialog();
 			if(frmPatientSelect.IsDialogOK) {
 				long patNumSelected=frmPatientSelect.PatNumSelected;//to prevent warning about marshal-by-reference
+				PatientForMerge patientForMerge=null;
+				if(!TryRead(() => patientForMerge=PatientForMerge.GetShown(patNumSelected))) {
+					return;
+				}
+				_patientFrom=patientForMerge;
 				textPatNumFrom.Text=patNumSelected.ToString();
-				_patientFrom=Patients.GetPat(patNumSelected);
-				textPatientNameFrom.Text=_patientFrom.GetNameFLFormal();
-				textPatFromBirthdate.Text=_patientFrom.Birthdate.ToShortDateString();
+				textPatientNameFrom.Text=_patientFrom.PatientCur.GetNameFLFormal();
+				textPatFromBirthdate.Text=_patientFrom.PatientCur.Birthdate.ToShortDateString();
 			}
 			CheckUIState();
+		}
+
+		///<summary>READS-SETUP: false when the OpenPMS API refused or did not answer, and staff have been told.</summary>
+		private bool TryRead(Action actionRead) {
+			try {
+				actionRead();
+				return true;
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+				MessageBox.Show(this,PatientForMerge.GetUserText(ex));
+				return false;
+			}
 		}
 
 		private void CheckUIState(){
@@ -53,40 +75,42 @@ namespace OpenPmsDental {
 		}
 
 		private void butMerge_Click(object sender,EventArgs e) {
-			if(_patientTo.PatNum==_patientFrom.PatNum) {
+			if(_patientTo.PatientCur.PatNum==_patientFrom.PatientCur.PatNum) {
 				MsgBox.Show(this,"Cannot merge a patient account into itself. Please select a different patient to merge from.");
 				return;
 			}
+			PatientForMerge patientInto=null;//as they are now
+			PatientForMerge patientMerged=null;
+			if(!TryRead(() => {
+				patientInto=PatientForMerge.Get(_patientTo.PatientCur.PatNum);
+				patientMerged=PatientForMerge.Get(_patientFrom.PatientCur.PatNum);
+			})) {
+				return;
+			}
 			//Can have multiple insurance plans, but not an insurance plan and discount plan
-			bool patFromHasDiscountPlan=DiscountPlanSubs.HasDiscountPlan(_patientFrom.PatNum);
-			bool patToHasDiscountPlan=DiscountPlanSubs.HasDiscountPlan(_patientTo.PatNum);
-			if((PatPlans.GetPatPlansForPat(_patientTo.PatNum).Count>0 && patFromHasDiscountPlan)
-				|| (PatPlans.GetPatPlansForPat(_patientFrom.PatNum).Count>0 && patToHasDiscountPlan))
+			if((patientInto.HasInsurance && patientMerged.HasDiscountPlan) || (patientMerged.HasInsurance && patientInto.HasDiscountPlan))
 			{
 				MsgBox.Show(this,"Cannot merge patients that have both insurance plans and discount plans. One patient must drop their insurance plan or discount plan.");
 				return;
 			}
 			string msgText="";
-			if(patToHasDiscountPlan && patFromHasDiscountPlan) {
+			if(patientInto.HasDiscountPlan && patientMerged.HasDiscountPlan) {
 				msgText="Both patients have discount plans, the patient at the top will keep their original discount plan. Continue?";
 				if(MessageBox.Show(Lan.g(this,msgText),"",MessageBoxButtons.YesNo)!=DialogResult.Yes) {
 					return;//The user chose not to merge
 				}
 			}
-			if(_patientFrom.FName.Trim().ToLower()!=_patientTo.FName.Trim().ToLower()
-				|| _patientFrom.LName.Trim().ToLower()!=_patientTo.LName.Trim().ToLower()
-				|| _patientFrom.Birthdate!=_patientTo.Birthdate) 
-			{//mismatch
+			if(!_patientFrom.IsSamePersonAs(_patientTo)) {//mismatch
 				msgText=Lan.g(this,"The two patients do not have the same first name, last name, and birthdate.");
 				if(Programs.UsingEcwTightOrFullMode()) {
 					msgText+="\r\n"+Lan.g(this,"The patients must first be merged from within eCW, then immediately merged in the same order in Open PMS - Dental.  "
 						+"If the patients are not merged in this manner, some information may not properly bridge between eCW and Open PMS - Dental.");
 				}
 				msgText+="\r\n\r\n"
-					+Lan.g(this,"Into patient name")+": "+Patients.GetNameFLnoPref(_patientTo.LName,_patientTo.FName,"")+", "//using Patients.GetNameFLnoPref to omit MiddleI
-					+Lan.g(this,"Into patient birthdate")+": "+_patientTo.Birthdate.ToShortDateString()+"\r\n"
-					+Lan.g(this,"From patient name")+": "+Patients.GetNameFLnoPref(_patientFrom.LName,_patientFrom.FName,"")+", "//using Patients.GetNameFLnoPref to omit MiddleI
-					+Lan.g(this,"From patient birthdate")+": "+_patientFrom.Birthdate.ToShortDateString()+"\r\n\r\n"
+					+Lan.g(this,"Into patient name")+": "+Patients.GetNameFLnoPref(_patientTo.PatientCur.LName,_patientTo.PatientCur.FName,"")+", "//using Patients.GetNameFLnoPref to omit MiddleI
+					+Lan.g(this,"Into patient birthdate")+": "+_patientTo.PatientCur.Birthdate.ToShortDateString()+"\r\n"
+					+Lan.g(this,"From patient name")+": "+Patients.GetNameFLnoPref(_patientFrom.PatientCur.LName,_patientFrom.PatientCur.FName,"")+", "//using Patients.GetNameFLnoPref to omit MiddleI
+					+Lan.g(this,"From patient birthdate")+": "+_patientFrom.PatientCur.Birthdate.ToShortDateString()+"\r\n\r\n"
 					+Lan.g(this,"Merge the patient on the bottom into the patient shown on the top?");
 				if(MessageBox.Show(msgText,"",MessageBoxButtons.YesNo)!=DialogResult.Yes) {
 					return;//The user chose not to merge
@@ -97,21 +121,18 @@ namespace OpenPmsDental {
 					return;//The user chose not to merge.
 				}
 			}
-			if(_patientFrom.PatNum==_patientFrom.Guarantor) {
-				Family family=Patients.GetFamily(_patientFrom.PatNum);
-				if(family.ListPats.Length>1) {
-					msgText=Lan.g(this,"The patient you have chosen to merge from is a guarantor.  Merging this patient into another account will cause all "
-						+"family members of the patient being merged from to be moved into the same family as the patient account being merged into.")+"\r\n"
-						+Lan.g(this,"Do you wish to continue with the merge?");
-					if(MessageBox.Show(msgText,"",MessageBoxButtons.YesNo)!=DialogResult.Yes) {
-						return;//The user chose not to merge.
-					}
+			if(patientMerged.CountMoved>1) {
+				msgText=Lan.g(this,"The patient you have chosen to merge from is a guarantor.  Merging this patient into another account will cause all "
+					+"family members of the patient being merged from to be moved into the same family as the patient account being merged into.")+"\r\n"
+					+Lan.g(this,"Do you wish to continue with the merge?");
+				if(MessageBox.Show(msgText,"",MessageBoxButtons.YesNo)!=DialogResult.Yes) {
+					return;//The user chose not to merge.
 				}
 			}
 			//The question for each patient field both have with different values (Patients.MergeTwoPatients asked it before SP-STMT). Cancel: the
 			//API is never called.
 			List<OpenPmsDentalBusiness.Api.PatFieldConflict> listPatFieldConflicts=OpenPmsDentalBusiness.Api.ApiPatientMerge.GetPatFieldConflicts(
-				PatFields.Refresh(_patientTo.PatNum),PatFields.Refresh(_patientFrom.PatNum));
+				patientInto.ListPatFields,patientMerged.ListPatFields);
 			List<string> listPatFieldsFromMerged=new List<string>();
 			foreach(OpenPmsDentalBusiness.Api.PatFieldConflict patFieldConflict in listPatFieldConflicts) {
 				DialogResult dialogResult=MessageBox.Show(OpenPmsDentalBusiness.Api.ApiPatientMerge.GetPatFieldQuestion(patFieldConflict),"Warning",
@@ -137,9 +158,10 @@ namespace OpenPmsDental {
 				MessageBox.Show(this,ex.Message);//Not served: the merge is refused, never done directly.
 				return;
 			}
-			List<Task> listTasksPatient=Tasks.RefreshPatientTickets(_patientFrom.PatNum);//Before the merge, which moves Task.KeyNum.
-			long patNumFrom=_patientFrom.PatNum;
-			long patNumInto=_patientTo.PatNum;
+			long patNumFrom=_patientFrom.PatientCur.PatNum;
+			long patNumInto=_patientTo.PatientCur.PatNum;
+			//Before the merge, which moves Task.KeyNum. READS-SETUP: a program that reads its tasks through the API hears of each task that moved.
+			List<Task> listTasksPatient=TaskReads.IsOn() ? new List<Task>() : Tasks.RefreshPatientTickets(patNumFrom);
 			Guid guidAttempt=Guid.NewGuid();
 			UI.ProgressWin progressWin=new UI.ProgressWin();
 			progressWin.StartingMessage=Lan.g(this,"Merging patients...");
@@ -170,12 +192,19 @@ namespace OpenPmsDental {
 				signal.DateViewing=DateTime.MinValue;
 				listSignals.Add(signal);
 			}
-			FormOpenDental.S_HandleRefreshedTasks(listSignals,listTasksPatient.Select(x => x.TaskNum).ToList(),listTasksPatient,new List<TaskNote>()
-				,new List<UserOdPref>());
+			if(!TaskReads.IsOn()) {
+				FormOpenDental.S_HandleRefreshedTasks(listSignals,listTasksPatient.Select(x => x.TaskNum).ToList(),listTasksPatient,new List<TaskNote>()
+					,new List<UserOdPref>());
+			}
 			#endregion
 			//The API moves the files of an image folder; a file it could not copy keeps its document on the merged chart.
 			if(countFilesNotMoved==null && PrefC.AtoZfolderUsed!=DataStorageType.InDatabase) {//from a server that does not say it
-				countFilesNotMoved=Documents.GetAllWithPat(patNumFrom).Length;
+				if(OpenPmsDentalBusiness.Api.ApiRouting.IsReadInThisBuild(OpenPmsDentalBusiness.Api.ApiArea.Patients)) {//READS-SETUP: the database is not asked
+					MessageBox.Show(Lan.g(this,"The patients were merged, but it is not known whether all files of the from patient were copied. Please check the images of both patients."));
+				}
+				else {
+					countFilesNotMoved=Documents.GetAllWithPat(patNumFrom).Length;
+				}
 			}
 			if(countFilesNotMoved>0) {
 				MessageBox.Show(Lan.g(this,"Some files belonging to the from patient were not copied.")+"\r\n"
@@ -186,7 +215,10 @@ namespace OpenPmsDental {
 			textPatFromBirthdate.Text="";
 			//Set currently selected patient to Merge From patient
 			if(FormOpenDental.PatNumCur==patNumFrom) {
-				GlobalFormOpenDental.PatientSelected(Patients.GetPat(patNumInto),true);
+				PatientForMerge patientKept=null;
+				if(TryRead(() => patientKept=PatientForMerge.Get(patNumInto))) {
+					GlobalFormOpenDental.PatientSelected(patientKept.PatientCur,true);
+				}
 			}
 			//This will cause CheckUIState() to disabled the merge button until the user selects a new _patFrom.
 			_patientFrom=null;
