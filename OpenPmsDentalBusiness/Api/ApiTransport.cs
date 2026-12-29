@@ -194,6 +194,21 @@ namespace OpenPmsDentalBusiness.Api {
 		}
 	}
 
+	///<summary>READS-IMAGES: what became of a stored file that was asked for (ApiTransport.SendForFile).</summary>
+	public sealed class ApiFileAnswer {
+		///<summary>The version that was asked about (If-None-Match) is still the one that is stored; nothing was written.</summary>
+		public bool IsUnchanged { get; }
+		///<summary>The file's version, "" when the answer has none.</summary>
+		public string ETag { get; }
+		public long Length { get; }
+
+		public ApiFileAnswer(bool isUnchanged,string eTag,long length) {
+			IsUnchanged=isUnchanged;
+			ETag=eTag;
+			Length=length;
+		}
+	}
+
 	///<summary>The JSON options of every request and answer: the property names exactly as the specification has them, nulls not written, unknown
 	///members skipped (the specification adds fields within v1), numbers strict. Read-only once made.</summary>
 	public static class ApiJson {
@@ -357,6 +372,54 @@ namespace OpenPmsDentalBusiness.Api {
 				(httpResponseMessage,arrayAnswer) => ReadMedia(apiCall,httpResponseMessage,arrayAnswer,mediaTypesAllowed),mediaTypesAllowed)));
 		}
 
+		///<summary>READS-IMAGES: sends a GET whose operation answers with a stored file, and writes the file to streamTarget as it comes, so that a video is never whole in memory. streamTarget is empty at
+		///first and can seek; after a failure what is in it is of no use. apiCall.IfNoneMatch may be the version of an earlier answer. A file longer than lengthMax is refused as a whole. Whatever the media
+		///type, it is only bytes: who reads them goes by the record. Failures, retries, the token and the log as for Send.</summary>
+		public ApiFileAnswer SendForFile(ApiCall apiCall,Stream streamTarget,long lengthMax) {
+			ApiOperation apiOperation=apiCall.Operation;
+			if(apiOperation.Method!="GET" || apiOperation.TypeResponse!=null) {
+				throw new ArgumentException(apiOperation.OperationId+" is not an operation that answers with a file.",nameof(apiCall));
+			}
+			if(apiCall.Body!=null || apiCall.StatusesAsAnswer!=null) {
+				throw new ArgumentException(apiOperation.OperationId+" takes no body and answers failures as failures.",nameof(apiCall));
+			}
+			if(!streamTarget.CanSeek || !streamTarget.CanWrite || streamTarget.Length!=0) {
+				throw new ArgumentException(apiOperation.OperationId+": the file is written to an empty stream that can seek.",nameof(streamTarget));
+			}
+			if(apiOperation.NeedsToken && string.IsNullOrEmpty(apiCall.AccessToken)) {
+				throw new InvalidOperationException(apiOperation.OperationId+" needs a session's access token.");
+			}
+			FileTarget fileTarget=new FileTarget(streamTarget,lengthMax);
+			return TakeCompleted(SendWithRetry(apiCall,(uri,idempotencyKey,timeout) => SendOnce(false,apiCall,uri,idempotencyKey,timeout,
+				(httpResponseMessage,arrayAnswer) => ReadFile(apiCall,httpResponseMessage,arrayAnswer,fileTarget),new[] { "*/*" },fileTarget),isFile:true));
+		}
+
+		///<summary>Where the file of an answer goes, instead of into memory.</summary>
+		private sealed class FileTarget {
+			public Stream Stream { get; }
+			public long LengthMax { get; }
+
+			public FileTarget(Stream stream,long lengthMax) {
+				Stream=stream;
+				LengthMax=lengthMax;
+			}
+		}
+
+		private ApiFileAnswer ReadFile(ApiCall apiCall,HttpResponseMessage httpResponseMessage,byte[] arrayAnswer,FileTarget fileTarget) {
+			int status=(int)httpResponseMessage.StatusCode;
+			if(status==304 && !string.IsNullOrEmpty(apiCall.IfNoneMatch)) {
+				return new ApiFileAnswer(true,apiCall.IfNoneMatch!,0);
+			}
+			if(status==200) {
+				return new ApiFileAnswer(false,httpResponseMessage.Headers.ETag?.ToString()??"",fileTarget.Stream.Length);
+			}
+			if(status>=200 && status<300) {//no Range is ever sent, so a part is not the file; and one without a file has none
+				throw Fail(ApiException.MakeUnread(apiCall.Operation.OperationId,status,"The OpenPMS API's answer to "+apiCall.Operation.OperationId+" is not the whole file."));
+			}
+			ReadAnswer<ApiEmpty>(apiCall,httpResponseMessage,arrayAnswer,"");
+			throw new InvalidOperationException(apiCall.Operation.OperationId+": a failure status was read as an answer.");
+		}
+
 		///<summary>CH-API (docs/specs/clearinghouse-openpms-api.md, 2): sends a call that speaks X12: X12Body (when set) as application/edi-x12, and
 		///accepts an X12 answer, or JSON for a 2xx that has none (a 202). The X12 answer is UTF-8, at most MaxAnswerBytes, starts with ISA and has no
 		///control characters but CR, LF and tab; anything else is refused as a whole. A failure status throws as for Send. Retries, the token and the
@@ -431,10 +494,10 @@ namespace OpenPmsDentalBusiness.Api {
 			return !text.Any(x => char.IsControl(x) && x!='\r' && x!='\n' && x!='\t');
 		}
 
-		private async ValueTask<TResult> SendWithRetry<TResult>(ApiCall apiCall,Func<Uri,string,TimeSpan,ValueTask<TResult>> funcSendOnce) {
+		private async ValueTask<TResult> SendWithRetry<TResult>(ApiCall apiCall,Func<Uri,string,TimeSpan,ValueTask<TResult>> funcSendOnce,bool isFile=false) {
 			ApiOperation apiOperation=apiCall.Operation;
 			Uri uri=BuildUri(apiCall);
-			CheckScreenAndVersion(apiCall);
+			CheckScreenAndVersion(apiCall,isFile);
 			string idempotencyKey="";
 			if(apiOperation.TakesIdempotencyKey) {
 				idempotencyKey=string.IsNullOrEmpty(apiCall.IdempotencyKey) ? Guid.NewGuid().ToString("N") : apiCall.IdempotencyKey!;
@@ -466,9 +529,9 @@ namespace OpenPmsDentalBusiness.Api {
 		}
 
 		///<summary>For every way of sending: a file, X12 and the like take neither.</summary>
-		private static void CheckScreenAndVersion(ApiCall apiCall) {
+		private static void CheckScreenAndVersion(ApiCall apiCall,bool isFile=false) {
 			ApiOperation apiOperation=apiCall.Operation;
-			if(!string.IsNullOrEmpty(apiCall.IfNoneMatch) && (apiOperation.Method!="GET" || apiOperation.TypeResponse==null || !ApiAnswerSays.IsETag(apiCall.IfNoneMatch))) {
+			if(!string.IsNullOrEmpty(apiCall.IfNoneMatch) && (apiOperation.Method!="GET" || (apiOperation.TypeResponse==null && !isFile) || !ApiAnswerSays.IsETag(apiCall.IfNoneMatch))) {
 				throw new ArgumentException(apiOperation.OperationId+": If-None-Match is the ETag of a GET's earlier answer.",nameof(apiCall));
 			}
 			if(apiCall.Screen!=null && !apiOperation.Screens.Contains(apiCall.Screen.Operation.OperationId)) {
@@ -540,7 +603,7 @@ namespace OpenPmsDentalBusiness.Api {
 		}
 
 		private async ValueTask<TResult> SendOnce<TResult>(bool isAsync,ApiCall apiCall,Uri uri,string idempotencyKey,TimeSpan timeout,
-			Func<HttpResponseMessage,byte[],TResult> funcRead,IReadOnlyCollection<string>? mediaTypesAccepted=null)
+			Func<HttpResponseMessage,byte[],TResult> funcRead,IReadOnlyCollection<string>? mediaTypesAccepted=null,FileTarget? fileTarget=null)
 		{
 			ApiOperation apiOperation=apiCall.Operation;
 			if(apiOperation.Method!="GET" && !apiOperation.IsReadsOnly) {
@@ -637,11 +700,12 @@ namespace OpenPmsDentalBusiness.Api {
 			bool isAnswerSecret=apiCall.IsAnswerSecret || apiOperation.IsAnswerSecret;
 			using(httpResponseMessage) {
 				bool isGzip=IsGzip(apiOperation,httpResponseMessage,isGzipAsked);
+				bool isOk=(int)httpResponseMessage.StatusCode==200;
 				byte[] arrayAnswer;
 				try {
 					//A stalled answer ends with the call's time limit: disposing the answer unblocks the read.
 					using CancellationTokenRegistration cancellationTokenRegistration=cancellationTokenSource.Token.Register(() => httpResponseMessage.Dispose());
-					arrayAnswer=await ReadBounded(isAsync,httpResponseMessage,cancellationTokenSource.Token,isAnswerSecret,isGzip).ConfigureAwait(false);
+					arrayAnswer=await ReadBounded(isAsync,httpResponseMessage,cancellationTokenSource.Token,isAnswerSecret,isGzip,isOk ? fileTarget : null).ConfigureAwait(false);
 				}
 				catch(Exception ex) when(apiCall.CancellationToken.IsCancellationRequested && (ex is IOException || ex is ObjectDisposedException
 					|| ex is OperationCanceledException || ex is HttpRequestException || ex is InvalidDataException))
@@ -711,17 +775,20 @@ namespace OpenPmsDentalBusiness.Api {
 		}
 
 		///<summary>The answer's body, at most MaxAnswerBytes, counted unpacked; refused as a whole when it is larger. isSecret: the read buffers are cleared after the
-		///copy (the answer is a secret shown once).</summary>
-		private static async ValueTask<byte[]> ReadBounded(bool isAsync,HttpResponseMessage httpResponseMessage,CancellationToken cancellationToken,bool isSecret,bool isGzip=false) {
+		///copy (the answer is a secret shown once). fileTarget: a file goes there, at most as long as that says, and nothing is returned.</summary>
+		private static async ValueTask<byte[]> ReadBounded(bool isAsync,HttpResponseMessage httpResponseMessage,CancellationToken cancellationToken,bool isSecret,bool isGzip=false,FileTarget? fileTarget=null) {
 			long? lengthDeclared=httpResponseMessage.Content.Headers.ContentLength;
-			if(lengthDeclared>MaxAnswerBytes) {
-				throw new IOException("The answer is larger than "+MaxAnswerBytes+" bytes.");
+			long lengthMax=fileTarget?.LengthMax??MaxAnswerBytes;
+			if(lengthDeclared>lengthMax) {
+				throw new IOException("The answer is larger than "+lengthMax+" bytes.");
 			}
+			fileTarget?.Stream.SetLength(0);//what an earlier try left
 			using Stream streamReceived=isAsync ? await httpResponseMessage.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false)
 				: httpResponseMessage.Content.ReadAsStream(cancellationToken);
 			using GZipStream? gZipStream=isGzip ? new GZipStream(streamReceived,CompressionMode.Decompress,leaveOpen:true) : null;
 			Stream stream=gZipStream??streamReceived;
 			using MemoryStream memoryStream=new MemoryStream();
+			Stream streamTo=fileTarget?.Stream??memoryStream;
 			byte[] arrayBuffer=new byte[81920];
 			try {
 				while(true) {
@@ -729,10 +796,15 @@ namespace OpenPmsDentalBusiness.Api {
 					if(countRead==0) {
 						break;
 					}
-					if(memoryStream.Length+countRead>MaxAnswerBytes) {
-						throw new IOException("The answer is larger than "+MaxAnswerBytes+" bytes.");
+					if(streamTo.Length+countRead>lengthMax) {
+						throw new IOException("The answer is larger than "+lengthMax+" bytes.");
 					}
-					memoryStream.Write(arrayBuffer,0,countRead);
+					try {
+						streamTo.Write(arrayBuffer,0,countRead);
+					}
+					catch(IOException ex) {//this computer's disk, not the connection
+						throw new InvalidOperationException("The file could not be written on this computer.",ex);
+					}
 				}
 				return memoryStream.ToArray();
 			}

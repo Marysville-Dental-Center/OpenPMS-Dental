@@ -112,6 +112,7 @@ namespace OpenPmsDentalBusiness.Api {
 		private readonly ApiScreenInSaves<TBody>? _apiScreenInSaves;
 		private readonly Action<Exception?>? _actionFailed;
 		private readonly Action<bool>? _actionChanged;
+		private readonly Action? _actionAnswered;
 		private readonly CancellationTokenSource _cancellationTokenSource=new CancellationTokenSource();
 		private readonly CancellationToken _cancellationToken;
 		private readonly ITimer _timer;
@@ -131,12 +132,12 @@ namespace OpenPmsDentalBusiness.Api {
 
 		///<summary>funcRead asks the API, off the window's thread; null or an exception: no answer to use. actionDraw draws, through actionInvoke (Control.BeginInvoke). apiScreenInSaves: null when no
 		///save's answer brings the screen. actionFailed: hears, through actionInvoke, of each answer that did not come, and why; the screen asks again by itself. It is for a window that has nothing to show
-		///yet: what is shown stays.
+		///yet: what is shown stays. actionAnswered: after each answer that was drawn, or that said that nothing changed, on the thread that draws.
 		///<para>actionChanged is for a list that staff work through: it never fills by itself under their hands. Once it is shown, an event only tells the window, through actionInvoke, that something changed (true,
 		///once), and the next answer that it is no longer so (false). A save of the screen and Refresh bring it as ever.</para></summary>
 		public ApiScreenRefresh(ApiScreenDescription apiScreenDescription,Func<ApiScreenQuestion,CancellationToken,System.Threading.Tasks.Task<ApiScreenAnswer<TBody>?>> funcRead,
 			Action<TBody> actionDraw,Action<Action> actionInvoke,ApiEventStream apiEventStream,TimeProvider timeProvider,Action<string>? actionLog=null,
-			ApiScreenInSaves<TBody>? apiScreenInSaves=null,Action<Exception?>? actionFailed=null,Action<bool>? actionChanged=null)
+			ApiScreenInSaves<TBody>? apiScreenInSaves=null,Action<Exception?>? actionFailed=null,Action? actionAnswered=null,Action<bool>? actionChanged=null)
 		{
 			_apiScreenDescription=apiScreenDescription;
 			_apiScreenScope=apiScreenDescription.Scope;
@@ -149,6 +150,7 @@ namespace OpenPmsDentalBusiness.Api {
 			_apiScreenInSaves=apiScreenInSaves;
 			_actionFailed=actionFailed;
 			_actionChanged=actionChanged;
+			_actionAnswered=actionAnswered;
 			_cancellationToken=_cancellationTokenSource.Token;
 			Freshness=new ApiFreshness(timeProvider);
 			_dateAsked=GetToday();
@@ -419,6 +421,7 @@ namespace OpenPmsDentalBusiness.Api {
 			//The answer may cover patients that the one before did not: every event above its number is judged once more, whenever it came.
 			Judge();
 			Check();
+			_actionAnswered?.Invoke();
 		}
 
 		private void Draw(ApiScreenAnswer<TBody> apiScreenAnswer) {
@@ -499,6 +502,7 @@ namespace OpenPmsDentalBusiness.Api {
 			}
 			Judge();//as after any other answer
 			Check();
+			_actionAnswered?.Invoke();
 		}
 		#endregion
 

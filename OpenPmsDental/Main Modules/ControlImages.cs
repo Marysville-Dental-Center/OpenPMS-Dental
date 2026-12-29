@@ -250,6 +250,10 @@ namespace OpenPmsDental{
 				imageSelector.ClearAll();
 				return;
 			}
+			if(IsReadThroughApi) {
+				FillImageSelectorRouted(keepSelection);
+				return;
+			}
 			int scrollVal=imageSelector.ScrollValue;
 			List<Def> listDefsImageCats=Defs.GetDefsForCategory(DefCat.ImageCats,true);
 			imageSelector.SetCategories(listDefsImageCats);
@@ -530,6 +534,11 @@ namespace OpenPmsDental{
 		
 		///<summary></summary>
 		public void ModuleSelected(long patNum,long docNum=0){
+			if(IsReadThroughApi) {
+				ImagesAsk(patNum,docNum);
+				ModuleSelectedEnd(patNum,docNum);
+				return;
+			}
 			try {
 				RefreshModuleData(patNum);
 			}
@@ -561,6 +570,10 @@ namespace OpenPmsDental{
 			if(docNum!=0) {
 				SelectTreeNode1(new NodeTypeAndKey(EnumImageNodeType.Document,docNum));
 			}
+			ModuleSelectedEnd(patNum,docNum);
+		}
+
+		private void ModuleSelectedEnd(long patNum,long docNum) {
 			float scaleZoom=LayoutManager.ScaleMyFont();
 			imageSelector.LayoutTransform=new System.Windows.Media.ScaleTransform(scaleZoom,scaleZoom);
 			windowingSlider.LayoutTransform=new System.Windows.Media.ScaleTransform(scaleZoom,scaleZoom);
@@ -575,6 +588,9 @@ namespace OpenPmsDental{
 			_controlCameraSession?.End(isModuleLeft:true);//leaving the Imaging module releases the camera
 			SettleDrawings();//MA-ROUTE-IMAGES: what was drawn is stored, or the user is asked, before the module is left
 			controlImageDock.ControlImageDisplay_?.StopVideo();//and stops a video playing in it (floaters keep theirs)
+			if(IsReadThroughApi && _apiScreenImages!=null) {//READS-IMAGES: the next time is an opening again, of whomever, and nothing of this patient shows until then
+				ImagesClear();
+			}
 			_familyCur=null;
 			//We will not close any undocked floaters here.
 			//So _listFormImageFloats remains valid and still has all the floaters in it, even when we are in the Chart module. 
@@ -642,12 +658,22 @@ namespace OpenPmsDental{
 		}
 
 		///<summary>Launches a new floater. Does not reuse any existing floater or dock. This is used from Chart module when double clicking on a thumbnail.</summary>
-		public void LaunchFloaterFromChart(long patNum,long docNum,long mountNum){
+		public void LaunchFloaterFromChart(long patNum,long docNum,long mountNum,Patient patient=null){//patient: as the caller shows it, for images read through the OpenPMS API
 			ControlImageDisplay controlImageDisplay=CreateControlImageDisplay();
-			_familyCur=Patients.GetFamily(patNum);
-			_patient=_familyCur.GetPatient(patNum);
+			if(IsReadThroughApi) {
+				if(_patient==null || _patient.PatNum!=patNum) {
+					_familyCur=null;
+					_patient=patient??new Patient { PatNum=patNum };
+				}
+			}
+			else {
+				_familyCur=Patients.GetFamily(patNum);
+				_patient=_familyCur.GetPatient(patNum);
+			}
 			_patFolder="";//not the last patient's when this one's cannot be used, which throws
-			_patFolder=ImageStore.GetPatientFolder(_patient,ImageStore.GetPreferredAtoZpath());
+			if(!IsReadThroughApi) {
+				_patFolder=ImageStore.GetPatientFolder(_patient,ImageStore.GetPreferredAtoZpath());
+			}
 			controlImageDisplay.PatientCur=_patient;
 			controlImageDisplay.PatFolder=_patFolder;
 			controlImageDisplay.ZoomSliderValue=zoomSlider.Value;
@@ -694,17 +720,24 @@ namespace OpenPmsDental{
 				nodeTypeAndKey=new NodeTypeAndKey(EnumImageNodeType.Mount,mountNum);
 			}
 			controlImageDisplay.ClearObjects();
+			if(IsReadThroughApi) {//the window is there at once, and filled when the answer is
+				formImageFloat.SetControlImageDisplay(controlImageDisplay);
+				controlImageDisplay.AskView(nodeTypeAndKey);
+				SelectTreeNode1(nodeTypeAndKey,isChartModuleFloater:true);
+			}
 			//Set _mountShowing prior to SelectTreeNode2() to avoid UE when _mountShowing is null.
-			if(!SetDocumentOrMount(nodeTypeAndKey,controlImageDisplay)){
+			else if(!SetDocumentOrMount(nodeTypeAndKey,controlImageDisplay)){
 				_listFormImageFloats.Remove(formImageFloat);//it was said; no empty window
 				controlImageDisplay.Dispose();
 				formImageFloat.Dispose();
 				return;
 			}
-			//SelectTreeNode must come before Show. Must come after bounds are set for the zoom to be correct.
-			controlImageDisplay.SelectTreeNode2(nodeTypeAndKey);//must come before Show, but after bounds set.
-			formImageFloat.SetControlImageDisplay(controlImageDisplay);
-			SelectTreeNode1(nodeTypeAndKey,isChartModuleFloater:true);
+			else {
+				//SelectTreeNode must come before Show. Must come after bounds are set for the zoom to be correct.
+				controlImageDisplay.SelectTreeNode2(nodeTypeAndKey);//must come before Show, but after bounds set.
+				formImageFloat.SetControlImageDisplay(controlImageDisplay);
+				SelectTreeNode1(nodeTypeAndKey,isChartModuleFloater:true);
+			}
 			formImageFloat.Show();//triggers Activated, then imageSelector.SetSelected
 			formImageFloat.SetDesktopBounds(location.X,location.Y,size.Width,size.Height);//#2
 			//the above line can trigger a resize due to dpi change, so once more:
@@ -717,6 +750,13 @@ namespace OpenPmsDental{
 
 		///<summary>Fired when user clicks on tree and also for automated selection that's not by mouse, such as image import, image paste, etc.  Can pass in NULL to clear the image.  localPathImported will be set only if using Cloud storage and an image was imported.  We want to use the local version instead of re-downloading what was just uploaded.  nodeObjTag does not need to be ref to same object, but must match type and priKey.</summary>
 		public void SelectTreeNode1(NodeTypeAndKey nodeTypeAndKey,string localPathImportedCloud="",bool isChartModuleFloater=false) {
+			if(IsReadThroughApi && !_isSelectingNow) {
+				if(IsImage(nodeTypeAndKey)) {
+					SelectRouted(nodeTypeAndKey,isChartModuleFloater);
+					return;
+				}
+				_controlImageDisplayChosen=null;
+			}
 			//Select the node always, but perform additional tasks when necessary (i.e. load an image, or mount).	
 			if(nodeTypeAndKey!=null && nodeTypeAndKey.NodeType!=EnumImageNodeType.None){	
 				imageSelector.SetSelected(nodeTypeAndKey.NodeType,nodeTypeAndKey.PriKey);//this is redundant when user is clicking, but harmless 
@@ -815,6 +855,9 @@ namespace OpenPmsDental{
 
 		///<summary>This loads from db. False when another computer deleted it: the user is told, and the list is filled again.</summary>
 		public bool SetDocumentOrMount(NodeTypeAndKey nodeTypeAndKey,ControlImageDisplay controlImageDisplay,FormImageFloat formImageFloat=null){
+			if(IsReadThroughApi && IsImage(nodeTypeAndKey)) {
+				return controlImageDisplay.SetShownFromView();
+			}
 			if(nodeTypeAndKey!=null && nodeTypeAndKey.NodeType==EnumImageNodeType.Document){
 				Document document=Documents.GetByNum(nodeTypeAndKey.PriKey,doReturnNullIfNotFound:true);
 				if(document==null) {
@@ -1258,6 +1301,7 @@ namespace OpenPmsDental{
 		}
 
 		private void imageSelector_DragDropImport(object sender,DragDropImportEventArgs e) {
+			using IDisposable saves=SavesOfShown();//READS-IMAGES
 			//We already asked the user to confirm.
 			//This part will be silent, without additional popups.
 			if(e.ListFileNames.Count==0){
@@ -1289,12 +1333,16 @@ namespace OpenPmsDental{
 		}
 
 		private void imageSelector_DraggedToCategory(object sender,DragEventArgsOD e) {
+			using IDisposable saves=SavesOfShown();//READS-IMAGES
 			if(e.DocNum!=0){
 				//keep in mind that no change as been made to the selection
 				Document document=GetDocumentShowing(0);
 				//Get the document from the database if the selected FormImageFloat is no longer available or is for a different document.
 				if(document==null || document.DocNum!=e.DocNum) {
-					document=Documents.GetByNum(e.DocNum,doReturnNullIfNotFound:true);
+					if(!ImageSaveL.TryRead(() => document=OpenPmsDentalBusiness.Api.ImagesArea.ImageRecords.GetDocument(e.DocNum,_patient.PatNum))) {
+						FillImageSelector(true);
+						return;
+					}
 					if(document==null) {//The document being moved was deleted by another instance of the program
 						MsgBox.Show(this,"Document was previously deleted.");
 						FillImageSelector(true);
@@ -1336,15 +1384,22 @@ namespace OpenPmsDental{
 			else if(e.MountNum!=0){
 				Mount mountShowing=GetMountShowing();
 				if(mountShowing==null || mountShowing.MountNum!=e.MountNum) {//the mount that was dragged is not the one shown
-					mountShowing=Mounts.GetByNum(e.MountNum);
-					if(mountShowing.MountNum==0) {
+					if(!ImageSaveL.TryRead(() => mountShowing=OpenPmsDentalBusiness.Api.ImagesArea.ImageRecords.GetMount(e.MountNum,_patient.PatNum))) {
+						FillImageSelector(true);
+						return;
+					}
+					if(mountShowing==null) {
 						MsgBox.Show(this,"Mount was previously deleted.");
 						FillImageSelector(true);
 						return;
 					}
 				}
 				//Image Edit for the mount's date; 24.4: moving a mount moves its items too, so a mount that holds signed images needs SignedImageEdit.
-				Document[] documentArrayMountItems=Documents.GetDocumentsForMountItems(MountItems.GetItemsForMount(mountShowing.MountNum));
+				Document[] documentArrayMountItems=null;
+				if(!ImageSaveL.TryRead(() => documentArrayMountItems=OpenPmsDentalBusiness.Api.ImagesArea.ImageRecords.GetDocumentsInMount(mountShowing.MountNum,_patient.PatNum).ToArray())) {
+					FillImageSelector(true);
+					return;
+				}
 				if(!ImageSignaturePermissions.IsAuthorizedToEditMount(mountShowing,documentArrayMountItems)) {
 					FillImageSelector(true);//The drag snaps back.
 					return;
@@ -1407,6 +1462,10 @@ namespace OpenPmsDental{
 			if(PrefC.AtoZfolderUsed==DataStorageType.InDatabase) {
 				MsgBox.Show(this,"Images stored directly in database. Export file in order to open with external program.");
 				return;//Documents must be stored in the A to Z Folder to open them outside of Open Dental.  Users can use the export button for now.
+			}
+			if(IsReadThroughApi) {
+				ImageSaveL.OpenCopy(document);
+				return;
 			}
 			//We allow anything which ends with a different extention to be viewed in the windows fax viewer.
 			//Specifically, multi-page faxes can be viewed more easily by one of our customers using the fax viewer.
@@ -1743,7 +1802,12 @@ namespace OpenPmsDental{
 			int idxSelectedInMount=GetIdxSelectedInMount();
 			MountItem mountItem=null;
 			if(document.MountItemNum!=0){//MA-ROUTE-IMAGES
-				mountItem=ShowPlace(controlImageDisplay,MountItems.GetOne(document.MountItemNum),document,bitmap);
+				mountItem=controlImageDisplay.GetListMountItems().Find(x => x.MountItemNum==document.MountItemNum);
+				if(mountItem==null && !ImageSaveL.TryRead(() => mountItem=OpenPmsDentalBusiness.Api.ImagesArea.ImageRecords.GetMountItems(GetMountShowing().MountNum,_patient.PatNum).Find(x => x.MountItemNum==document.MountItemNum))) {
+					bitmap?.Dispose();
+					return;
+				}
+				mountItem=ShowPlace(controlImageDisplay,mountItem??new MountItem { MountItemNum=document.MountItemNum,MountNum=GetMountShowing().MountNum,ItemOrder=-1,Width=100,Height=100 },document,bitmap);
 			}
 			else if(idxSelectedInMount==-1){
 				mountItem=new MountItem();
@@ -1791,6 +1855,7 @@ namespace OpenPmsDental{
 		}
 
 		private void formVideo_BitmapCaptured(object sender, Bitmap bitmap){
+			using IDisposable saves=SavesOfShown();//READS-IMAGES
 			//Current selection could be empty, document, or mount.
 			Document document=new Document();
 			ControlImageDisplay controlImageDisplay=GetControlImageDisplaySelected();
@@ -1858,6 +1923,7 @@ namespace OpenPmsDental{
 		}
 
 		private void menuForms_Click(object sender,System.EventArgs e) {
+			using IDisposable saves=SavesOfShown();//READS-IMAGES
 			string formName=((WpfControls.UI.MenuItem)sender).Text;
 			Document doc;
 			try {
@@ -1869,19 +1935,12 @@ namespace OpenPmsDental{
 			}
 			FillImageSelector(false);
 			SelectTreeNode1(new NodeTypeAndKey(EnumImageNodeType.Document,doc.DocNum));
-			ControlImageDisplay controlImageDisplay=GetControlImageDisplaySelected();
-			FrmDocInfo frmDocInfo=new FrmDocInfo(_patient,doc,isDocCreate:true);
-			frmDocInfo.ShowDialog();//some of the fields might get changed, but not the filename
-			if(frmDocInfo.IsDialogCancel) {
-				DeleteDocument(false,false,doc);
-			}
-			else {
-				FillImageSelector(true);//Refresh possible changes in the document due to FormD.
-			}	
+			WhenSelected(() => ShowInfoOfNew(doc));//some of the fields might get changed, but not the filename
 		}
 
 		///<summary>This is the one for WinForms.</summary>
 		private void menuTree_Click(object sender,System.EventArgs e) {
+			using IDisposable saves=SavesOfShown();//READS-IMAGES
 			if(imageSelector.GetSelectedType()==EnumImageNodeType.None || imageSelector.GetSelectedType()==EnumImageNodeType.Category){
 				return;//Probably the user has no patient selected
 			}
@@ -1908,6 +1967,7 @@ namespace OpenPmsDental{
 
 		///<summary>This is the one for WPF</summary>
 		private void menuTree_Click2(object sender,System.EventArgs e) {
+			using IDisposable saves=SavesOfShown();//READS-IMAGES
 			if(imageSelector.GetSelectedType()==EnumImageNodeType.None || imageSelector.GetSelectedType()==EnumImageNodeType.Category){
 				return;//Probably the user has no patient selected
 			}
@@ -2102,6 +2162,7 @@ namespace OpenPmsDental{
 
 		///<summary>Deletes Pearl annotations for the currently shown document/mount item. Triggered from FrmPearlLayers.</summary>
 		private void pearl_EventClickDeleteAnnotations(object sender,EventArgs e) {
+			using IDisposable saves=SavesOfShown();//READS-IMAGES
 			ControlImageDisplay controlImageDisplay=GetControlImageDisplaySelected();
 			if(controlImageDisplay==null) {
 				MessageBox.Show("No image selected.","Pearl AI");
@@ -2181,6 +2242,7 @@ namespace OpenPmsDental{
 		}
 
 		private void unmountedBar_Remount(object sender, WpfControls.UI.UnmountedObj e){
+			using IDisposable saves=SavesOfShown();//READS-IMAGES
 			ControlImageDisplay controlImageDisplay=GetControlImageDisplaySelected();
 			if(controlImageDisplay is null || !IsMountShowing() || e?.Document_==null){
 				return;
@@ -2230,7 +2292,8 @@ namespace OpenPmsDental{
 				return;
 			}
 			MountItem mountItem=listMountItems[idx];
-			List<MountItemGuide> listMountItemGuides=MountItemGuides.GetForMountItems(listMountItems.Select(x => x.MountItemNum).ToList());
+			List<MountItemGuide> listMountItemGuides=IsReadThroughApi ? controlImageDisplay.ViewShown?.ListGuides.ToList()??new List<MountItemGuide>()
+				: MountItemGuides.GetForMountItems(listMountItems.Select(x => x.MountItemNum).ToList());
 			if(ImagingCapture.Photo.PhotoSessionModel.IsPhotoMount(listMountItemGuides)){
 				MsgBox.Show(this,"This is a photo mount. Retake photos from the camera session (Mount/Acquire with the camera).");
 				return;
@@ -2255,9 +2318,11 @@ namespace OpenPmsDental{
 				imagingDevice=frmMountAndAcquire.ImagingDeviceSelected;
 			}
 			SelectTreeNode1(controlImageDisplay.GetNodeTypeAndKey());//the session opens on the mount showing (kept out of ControlImages.Acquire.cs, whose calls CaptureHookMirror counts)
-			if(!TryAcquireWithCaptureSession(imagingDevice,null,mountItem.MountItemNum)){
-				MsgBox.Show(this,"Retake needs the capture session, which is turned off on this computer (Capture settings, [Session] Enabled).");
-			}
+			WhenSelected(() => {
+				if(!TryAcquireWithCaptureSession(imagingDevice,null,mountItem.MountItemNum)){
+					MsgBox.Show(this,"Retake needs the capture session, which is turned off on this computer (Capture settings, [Session] Enabled).");
+				}
+			});
 		}
 
 		private void unmountedBar_Retake(object sender, EventArgs e){
@@ -2288,6 +2353,7 @@ namespace OpenPmsDental{
 
 		///<summary>Occurs when user releases slider after moving.  Database is typically updated here.  Also see Scroll event.</summary>
 		private void windowingSlider_ScrollComplete(object sender,EventArgs e) {
+			using IDisposable saves=SavesOfShown();//READS-IMAGES
 			GetControlImageDisplaySelected()?.SaveWindowFromSlider();
 			//IMG-P3b: the Enhance window takes this saved window, so its brightness/contrast neither undo it nor log it as theirs.
 			if(_formImageEnhance!=null && !_formImageEnhance.IsDisposed){
@@ -2319,6 +2385,7 @@ namespace OpenPmsDental{
 		}
 
 		private void toolBarPaint_ButtonClick(object sender, ODToolBarButtonClickEventArgs e){
+			using IDisposable saves=SavesOfShown();//READS-IMAGES
 			if(e.Button.Tag.GetType()!=typeof(TB)) {
 				return;
 			}
@@ -2375,6 +2442,7 @@ namespace OpenPmsDental{
 		}
 
 		private void ToolBarDelete_Click(object sender, EventArgs e){
+			using IDisposable saves=SavesOfShown();//READS-IMAGES
 			GetOrMakeControlImageDisplay().ToolBarDelete_Click(sender,e);
 		}
 
@@ -2453,6 +2521,7 @@ namespace OpenPmsDental{
 		}
 
 		private void ToolBarImport_Click(object sender, EventArgs e){
+			using IDisposable saves=SavesOfShown();//READS-IMAGES
 			long defNumCategory=imageSelector.GetSelectedCategory();
 			EnumImageNodeType enumImageNodeType=imageSelector.GetSelectedType();
 			ControlImageDisplay controlImageDisplay=GetOrMakeControlImageDisplay();
@@ -2477,6 +2546,7 @@ namespace OpenPmsDental{
 		}
 		
 		private void ToolBarInfo_Click(object sender, EventArgs e){
+			using IDisposable saves=SavesOfShown();//READS-IMAGES
 			GetOrMakeControlImageDisplay().ToolBarInfo_Click(sender,e);
 		}
 
@@ -2502,6 +2572,7 @@ namespace OpenPmsDental{
 		}
 
 		private void ToolBarTeeth_Click(object sender, EventArgs e){
+			using IDisposable saves=SavesOfShown();//READS-IMAGES
 			GetOrMakeControlImageDisplay().ToolBarTeeth_Click();
 		}
 
@@ -2515,7 +2586,10 @@ namespace OpenPmsDental{
 				if(!Security.IsAuthorized(EnumPermType.ImageDelete,GetMountShowing().DateCreated)) {
 					return;
 				}
-				Document[] documentArrayMount=Documents.GetDocumentsForMountItems(MountItems.GetItemsForMount(GetMountShowing().MountNum));
+				Document[] documentArrayMount=null;
+				if(!ImageSaveL.TryRead(() => documentArrayMount=OpenPmsDentalBusiness.Api.ImagesArea.ImageRecords.GetDocumentsInMount(GetMountShowing().MountNum,_patient.PatNum).ToArray())) {
+					return;
+				}
 				if(!ImageSignaturePermissions.IsAuthorizedForSigned(documentArrayMount)) {
 					return;
 				}
@@ -2527,21 +2601,29 @@ namespace OpenPmsDental{
 			}
 			//As the database has them now; read again, and compared, when they are moved.
 			Mount mount=IsMountShowing() ? GetMountShowing().Copy() : null;
-			List<Document> listDocumentsMoved=mount!=null ? Documents.GetDocumentsForMountItems(MountItems.GetItemsForMount(mount.MountNum))
-				.Where(x => x!=null).ToList() : Documents.GetByNums(new List<long> { GetDocumentShowing(0).DocNum });
+			List<Document> listDocumentsMoved=null;
+			bool isRead=ImageSaveL.TryRead(() => listDocumentsMoved=mount!=null ? OpenPmsDentalBusiness.Api.ImagesArea.ImageRecords.GetDocumentsInMount(mount.MountNum,_patient.PatNum)
+				: new List<Document> { OpenPmsDentalBusiness.Api.ImagesArea.ImageRecords.GetDocument(GetDocumentShowing(0).DocNum,_patient.PatNum) }.FindAll(x => x!=null));
+			if(!isRead) {
+				return;
+			}
 			if(mount==null && listDocumentsMoved.Count==0) {
 				MsgBox.Show(this,"Document was previously deleted.");
 				return;
 			}
 			//IMG-DISP-2 (owner, 2026-12-02): a pair is never split across patients: the other image of each X-ray moves with it, after its own checks.
-			List<Document> listPartners=DocumentPairs.GetPartners(listDocumentsMoved);
+			List<Document> listPartners=IsReadThroughApi ? GetControlImageDisplaySelected().GetPartnersRouted(listDocumentsMoved) : DocumentPairs.GetPartners(listDocumentsMoved);
+			if(listPartners==null) {
+				return;
+			}
 			foreach(Document documentPartner in listPartners) {
 				if(!Security.IsAuthorized(EnumPermType.ImageDelete,documentPartner.DateCreated) || !ImageSignaturePermissions.IsAuthorizedToDelete(documentPartner)) {
 					return;
 				}
 			}
 			//BUGS-IMAGES 2: what Delete checks (a task, a lab order, a sheet), and the documents of this patient's account.
-			string refusal=ImageTransfer.GetMoveRefusal(listDocumentsMoved.Concat(listPartners).ToList(),mount==null ? 0 : mount.MountNum);
+			//READS-IMAGES: the API says it, before it moves anything.
+			string refusal=IsReadThroughApi ? "" : ImageTransfer.GetMoveRefusal(listDocumentsMoved.Concat(listPartners).ToList(),mount==null ? 0 : mount.MountNum);
 			if(refusal!="") {
 				MsgBox.Show(refusal);
 				return;
@@ -2580,7 +2662,9 @@ namespace OpenPmsDental{
 			ImageTransfer.MoveResult moveResult;
 			Cursor=Cursors.WaitCursor;
 			try {
-				moveResult=ImageTransfer.Move(listDocumentsMoved,mount,patientOld,Patients.GetPat(frmPatientSelect.PatNumSelected));
+				using IDisposable saves=SavesOfShown();
+				moveResult=IsReadThroughApi ? ImageTransfer.Move(listDocumentsMoved,mount,patientOld,new Patient { PatNum=frmPatientSelect.PatNumSelected },() => "")
+					: ImageTransfer.Move(listDocumentsMoved,mount,patientOld,Patients.GetPat(frmPatientSelect.PatNumSelected));
 			}
 			catch(Exception ex) {
 				moveResult=new ImageTransfer.MoveResult { Error=Lan.g(this,"The images could not be moved:")+" "+ex.Message };
@@ -2590,18 +2674,21 @@ namespace OpenPmsDental{
 			}
 			if(moveResult.Error!="") {
 				GlobalFormOpenDental.GoToModule(EnumModuleType.Imaging,patNum:patientOld.PatNum);
-				SelectTreeNode1(nodeTypeAndKey);
+				WhenPatientShown(patientOld.PatNum,() => SelectTreeNode1(nodeTypeAndKey));
 				MsgBox.Show(moveResult.Error);
 				return;
 			}
-			FillImageSelector(false);
-			SelectTreeNode1(nodeTypeAndKey);
+			WhenPatientShown(frmPatientSelect.PatNumSelected,() => {
+				FillImageSelector(false);
+				SelectTreeNode1(nodeTypeAndKey);
+			});
 			if(moveResult.Warning!="") {
 				MsgBox.Show(moveResult.Warning);
 			}
 		}
 
 		private void ToolBarPaste_Click(object sender, EventArgs e){
+			using IDisposable saves=SavesOfShown();//READS-IMAGES
 			long defNumCategory=imageSelector.GetSelectedCategory();
 			EnumImageNodeType enumImageNodeType=imageSelector.GetSelectedType();
 			ControlImageDisplay controlImageDisplay=GetOrMakeControlImageDisplay();
@@ -2637,15 +2724,28 @@ namespace OpenPmsDental{
 		}
 
 		private void ToolBarPrintCategory(object sender, EventArgs e){
-			if(CloudStorage.IsCloudStorage) {
+			if(!IsReadThroughApi && CloudStorage.IsCloudStorage) {
 				MsgBox.Show("This feature is only supported when images and documents are stored on a local or network folder.");
 				return;
 			}
 			long defNumCategory=imageSelector.GetSelectedCategory();//hidden or not
 			//Grab list of documents in the selected category that aren't mountitems or PDFs
-			List<Document> listDocuments=Documents.GetPatientData(_patient.PatNum);
+			Dictionary<long,OpenPmsDentalBusiness.Api.ImagesArea.ImageViewData> dictViews=null;
+			List<Document> listDocuments;
+			if(IsReadThroughApi) {
+				listDocuments=GetRowsOfCategory(defNumCategory);
+				dictViews=GetViewsToPrint(listDocuments.FindAll(x => x.DocNum!=0 && (ImageHelper.IsPicture(x.FileName) || x.FileName.ToLower().EndsWith(".pdf"))).Select(x => x.DocNum).ToList());
+				if(dictViews==null) {
+					return;
+				}
+				listDocuments=listDocuments.Select(x => dictViews.TryGetValue(x.DocNum,out OpenPmsDentalBusiness.Api.ImagesArea.ImageViewData imageViewData) ? imageViewData.Document.Copy() : x).ToList();
+			}
+			else {
+				listDocuments=Documents.GetPatientData(_patient.PatNum);
+			}
 			List<Document> listDocumentsCategory=listDocuments.FindAll(x => x.DocCategory==defNumCategory
 				&& x.MountItemNum==0//Mounts are not currently supported
+				&& (dictViews==null || dictViews.ContainsKey(x.DocNum))
 				&& (ImageHelper.IsPicture(x.FileName) || x.FileName.ToLower().EndsWith(".pdf")));
 			if(listDocumentsCategory.IsNullOrEmpty())
 			{
@@ -2661,7 +2761,8 @@ namespace OpenPmsDental{
 			//Create one big pdf of all the documents being printed.
 			string path="";
 			try {
-				path=controlImageDisplayPrint.CreatePDF(listDocumentsCategory);
+				using IDisposable filesAsRead=IsReadThroughApi ? OpenPmsDentalBusiness.Api.ImagesArea.ImageFiles.UseAsRead() : null;
+				path=controlImageDisplayPrint.CreatePDF(listDocumentsCategory,dictViews);
 			}
 			catch (Exception ex) {
 				FriendlyException.Show("Error occurred while printing",ex);
@@ -2732,7 +2833,7 @@ namespace OpenPmsDental{
 			else{//one doc
 				document=GetDocumentShowing(0);
 				//Look for existing request for this document and skip if one is found.
-				PearlRequest pearlRequest=PearlRequests.GetOneByDocNum(document.DocNum);
+				PearlRequest pearlRequest=GetAnalysis(document.DocNum);
 				if(!PearlRequests.CanSendToPearl(pearlRequest)) {//V-PEARL1: sent again only after a failed upload, a timeout or a processing failure.
 					MsgBox.Show(PearlRequests.GetCannotSendText(pearlRequest));
 					return;
@@ -2749,6 +2850,7 @@ namespace OpenPmsDental{
 
 		///<summary>Valid values for scanType are "doc","xray",and "photo"</summary>
 		private void ToolBarScan_Click(ImageType imgType){
+			using IDisposable saves=SavesOfShown();//READS-IMAGES
 			if(!Security.IsAuthorized(EnumPermType.ImageCreate)) {
 				return;
 			}	
@@ -2863,15 +2965,7 @@ namespace OpenPmsDental{
 			if(saved) {
 				FillImageSelector(false);//Reload and keep new document selected.
 				SelectTreeNode1(new NodeTypeAndKey(EnumImageNodeType.Document,doc.DocNum));
-				ControlImageDisplay controlImageDisplay=GetControlImageDisplaySelected();
-				FrmDocInfo frmDocInfo=new FrmDocInfo(_patient,GetDocumentShowing(0),isDocCreate:true);
-				frmDocInfo.ShowDialog();
-				if(frmDocInfo.IsDialogCancel) {
-					DeleteDocument(false,false,doc);
-				}
-				else {
-					FillImageSelector(true);//Update tree, in case the new document's icon or category were modified in formDocInfo.
-				}
+				WhenSelected(() => ShowInfoOfNew(GetDocumentShowing(0)??doc));
 			}
 		}
 
@@ -2880,6 +2974,7 @@ namespace OpenPmsDental{
 		}
 
 		private void ToolBarScanMulti_Click(object sender,EventArgs e) {
+			using IDisposable saves=SavesOfShown();//READS-IMAGES
 			if(!Security.IsAuthorized(EnumPermType.ImageCreate)) {
 				return;
 			}
@@ -2959,7 +3054,11 @@ namespace OpenPmsDental{
 			if(copied) {
 				FillImageSelector(false);
 				SelectTreeNode1(new NodeTypeAndKey(EnumImageNodeType.Document,doc.DocNum));
-				ControlImageDisplay controlImageDisplay=GetControlImageDisplaySelected();
+				if(IsReadThroughApi) {
+					WhenSelected(() => ShowInfoOfNew(GetDocumentShowing(0)??doc));
+					ImageStore.TryDeleteFile(tempFile,actInUseException:(msg) => MsgBox.Show(msg));
+					return;
+				}
 				FrmDocInfo frmDocInfo=new FrmDocInfo(_patient,doc,isDocCreate:true);
 				frmDocInfo.ShowDialog();//some of the fields might get changed, but not the filename 
 				if(frmDocInfo.IsDialogCancel) {
@@ -2989,6 +3088,7 @@ namespace OpenPmsDental{
 		}
 
 		private void ToolBarSign_Click(object sender,EventArgs e){
+			using IDisposable saves=SavesOfShown();//READS-IMAGES
 			if(_listFormImageFloats.Count==0 && controlImageDock.ControlImageDisplay_==null){
 				MsgBox.Show(this,"No image selected.");//just in case
 				return;
@@ -3023,6 +3123,7 @@ namespace OpenPmsDental{
 		}
 
 		public void ToolBarUnmount_Click(){
+			using IDisposable saves=SavesOfShown();//READS-IMAGES
 			if(!IsMountShowing()){
 				//should never happen
 				MsgBox.Show(this,"Only for mounts.");
@@ -3271,10 +3372,12 @@ namespace OpenPmsDental{
 			}
 			FillImageSelector(false);
 			SelectTreeNode1(new NodeTypeAndKey(EnumImageNodeType.Mount,mount.MountNum));
-			StartCameraSessionCore(mount,mount.DocCategory);
-			if(_controlCameraSession!=null){
-				_mountNumCameraCreated=mount.MountNum;
-			}
+			WhenSelected(() => {
+				StartCameraSessionCore(mount,mount.DocCategory);
+				if(_controlCameraSession!=null){
+					_mountNumCameraCreated=mount.MountNum;
+				}
+			});
 		}
 
 		///<summary>Covers the module with the session for mount (null: quick photos) and opens the camera once it is painted.</summary>
@@ -3332,7 +3435,7 @@ namespace OpenPmsDental{
 				FillImageSelector(false);
 				if(e.MountNum!=0){
 					SelectTreeNode1(new NodeTypeAndKey(EnumImageNodeType.Mount,e.MountNum));
-					ThumbnailRefresh();
+					WhenSelected(ThumbnailRefresh);
 				}
 				else if(e.DocNumLast!=0){
 					SelectTreeNode1(new NodeTypeAndKey(EnumImageNodeType.Document,e.DocNumLast));
@@ -3344,6 +3447,9 @@ namespace OpenPmsDental{
 		///today stays behind. Only when nothing at all is in it. True when deleted.</summary>
 		private bool RemoveEmptyCameraMount(long mountNum,long patNum){
 			try{
+				if(IsReadThroughApi){//the API looks whether it is empty
+					return OpenPmsDentalBusiness.Api.ImagesArea.MountSaves.Discard(mountNum,"CameraSessionEmpty");
+				}
 				List<MountItem> listMountItems=MountItems.GetItemsForMount(mountNum);
 				if(Documents.GetDocumentsForMountItems(listMountItems).Any(x => x!=null)){
 					return false;
@@ -3457,6 +3563,7 @@ namespace OpenPmsDental{
 			controlImageDisplay.EventViewerRequested+=(sender,idx)=>BeginInvoke(new Action(() => ShowImageViewer((ControlImageDisplay)sender,idx)));
 			controlImageDisplay.EventRetakeRequested+=(sender,idx)=>RetakeInMount((ControlImageDisplay)sender,idx);//FB-1
 			InitRegroupDisplay(controlImageDisplay);//FB-2b-2
+			InitReadsDisplay(controlImageDisplay);//READS-IMAGES
 			//controlImageDisplay.IsImageFloatDockedChanged+=FormImageFloat_IsImageFloatDockedChanged;
 			return controlImageDisplay;
 		}
@@ -3604,6 +3711,18 @@ namespace OpenPmsDental{
 			labelInvalidSig.Visible=false;
 			sigBox.Visible=true;
 			sigBox.SetTabletState(0);//never accepts input here
+			if(IsReadThroughApi && !string.IsNullOrEmpty(GetDocumentShowing(0).Signature)) {
+				if(!TryGetSignatureKeys(GetDocumentShowing(0))) {
+					return;//this is called again
+				}
+				if(_signatureKeys.IsFailed) {//not called invalid
+					sigBox.Visible=false;
+					_textInvalidSigBeforeTopaz=labelInvalidSig.Text;
+					labelInvalidSig.Text=Lan.g(this,"The signature cannot be checked now.");
+					labelInvalidSig.Visible=true;
+					return;
+				}
+			}
 			//Topaz box is not supported in Unix, since the required dll is Windows native.
 			if(GetDocumentShowing(0).SigIsTopaz) {
 				if(GetDocumentShowing(0).Signature!=null && GetDocumentShowing(0).Signature!="") {
@@ -3622,10 +3741,10 @@ namespace OpenPmsDental{
 						TopazWrapper.SetTopazCompressionMode(_sigBoxTopaz,0);
 						TopazWrapper.SetTopazEncryptionMode(_sigBoxTopaz,0);
 						TopazWrapper.SetTopazKeyString(_sigBoxTopaz,"0000000000000000");//Clear out the key string
-						string keystring=ImageStore.GetHashString(GetDocumentShowing(0),_patFolder);
+						string keystring=GetSignatureKey(GetDocumentShowing(0));
 						TryDecryptionForTopaz(keystring);
 						if(TopazWrapper.GetTopazNumberOfTabletPoints(_sigBoxTopaz)==0) {
-							keystring=ImageStore.GetHashString(GetDocumentShowing(0),_patFolder,includeFileInHash:false);
+							keystring=GetSignatureKey(GetDocumentShowing(0),includeFileInHash:false);
 							TryDecryptionForTopaz(keystring);
 						}
 						if(TopazWrapper.GetTopazNumberOfTabletPoints(_sigBoxTopaz)==0) {
@@ -3649,11 +3768,11 @@ namespace OpenPmsDental{
 						_sigBoxTopaz.Visible=false;
 					}
 					sigBox.ClearTablet();
-					sigBox.SetKeyString(ImageStore.GetHashString(GetDocumentShowing(0),_patFolder));
+					sigBox.SetKeyString(GetSignatureKey(GetDocumentShowing(0)));
 					sigBox.SetSigString(GetDocumentShowing(0).Signature);
 					//If sig is not showing, then try using hash without raw file data included.
 					if(sigBox.NumberOfTabletPoints()==0) {
-						sigBox.SetKeyString(ImageStore.GetHashString(GetDocumentShowing(0),_patFolder,includeFileInHash:false));
+						sigBox.SetKeyString(GetSignatureKey(GetDocumentShowing(0),includeFileInHash:false));
 						sigBox.SetSigString(GetDocumentShowing(0).Signature);
 					}
 					if(sigBox.NumberOfTabletPoints()==0) {
@@ -3923,6 +4042,7 @@ namespace OpenPmsDental{
 				panelMainTop=panelDraw.Bottom;//the drawing tools' toolbar stays on the image area's top edge
 			}
 			LayoutManager.Move(controlImageDock,new Rectangle(xRight,panelMainTop,widthRight,bottomArea-panelMainTop));
+			ImagesNoticeLayout();//READS-IMAGES
 			if(_controlCameraSession!=null && _controlCameraSession.Parent==this){
 				_controlCameraSession.Bounds=new Rectangle(0,0,Width,Height);//the session covers the whole module (design section 2)
 				_controlCameraSession.BringToFront();
@@ -3989,6 +4109,11 @@ namespace OpenPmsDental{
 
 		private void RefreshModuleScreen() {
 			UpdateToolbarButtons();
+			RefreshModuleLayout();
+			FillImageSelector(false);
+		}
+
+		private void RefreshModuleLayout() {
 			//ClearObjects();
 			for(int i=0;i<_listFormImageFloats.Count;i++){
 				_listFormImageFloats[i].Font=Font;
@@ -4003,7 +4128,6 @@ namespace OpenPmsDental{
 			}
 			LayoutControls();//to handle dpi changes
 			toolBarPaint.Invalidate();
-			FillImageSelector(false);
 		}
 		
 		///<summary>Sets cursor, sets pushed, sets toolBarMount visible/invisible, and hides panelDraw if not Pan. This is called when user clicks on one of these buttons or an event from a floater can trigger it.</summary>
@@ -4129,6 +4253,13 @@ namespace OpenPmsDental{
 		}
 
 		private void ThumbnailRefresh(){
+			if(IsReadThroughApi){
+				Bitmap bitmapShown=GetControlImageDisplaySelected()?.GetSmallPictureShown();
+				if(bitmapShown!=null){
+					imageSelector.SetThumbnail(bitmapShown);
+				}
+				return;
+			}
 			if(IsDocumentShowing()){
 				Bitmap bitmapThumb=Documents.GetThumbnail(GetDocumentShowing(0),_patFolder);
 				imageSelector.SetThumbnail(bitmapThumb);
@@ -4214,6 +4345,7 @@ namespace OpenPmsDental{
 		}
 
 		private void ToolBarMountAcquire_Click(object sender, EventArgs e){
+			using IDisposable saves=SavesOfShown();//READS-IMAGES
 			//If no patient selected, then this button is disabled
 			if(!Security.IsAuthorized(EnumPermType.ImageCreate)) {
 				return;
@@ -4239,12 +4371,21 @@ namespace OpenPmsDental{
 				}
 				FillImageSelector(false);//Thumbnail hasn't been created yet so thumbnail will read "Thumbnail not available"
 				SelectTreeNode1(new NodeTypeAndKey(EnumImageNodeType.Mount,mount.MountNum));//Thumbnail is created downstream of this
-				ThumbnailRefresh();//Load new thumbnail into image selector
+				WhenSelected(ThumbnailRefresh);//Load new thumbnail into image selector
 			}
 			ImagingDevice imagingDevice=frmMountAndAcquire.ImagingDeviceSelected;
 			if(imagingDevice is null){
 				return;
 			}
+			if(mountDef!=null) {
+				WhenSelected(() => AcquireWith(imagingDevice,mountDef));
+				return;
+			}
+			AcquireWith(imagingDevice,mountDef);
+		}
+
+		///<summary>Mount / Acquire, once the new mount is shown.</summary>
+		private void AcquireWith(ImagingDevice imagingDevice,MountDef mountDef) {
 			if(TryAcquireWithCaptureSession(imagingDevice,mountDef)){
 				return;//the capture session ran, or refused to start; with [Session] Enabled=0 it returns false and the legacy loop below runs (the rollback)
 			}
@@ -4570,7 +4711,7 @@ namespace OpenPmsDental{
 			}
 			//Check for any received PearlRequests for the shown documents.
 			for(int i=0;i<listDocuments.Count;i++) {
-				if(listDocuments[i]!=null && PearlRequests.GetOneByDocNum(listDocuments[i].DocNum)?.RequestStatus==EnumPearlStatus.Received) {
+				if(listDocuments[i]!=null && GetAnalysis(listDocuments[i].DocNum)?.RequestStatus==EnumPearlStatus.Received) {
 					//V-PEARL1: show the annotation controls, not a status left over from the image shown before.
 					labelAIProcessing.Visible=false;
 					checkPearlShow.Visible=true;
@@ -4582,7 +4723,7 @@ namespace OpenPmsDental{
 			//If no AI ImageDraws found for the document/mount, look for a PearlRequest to see if any images are currently processing.
 			bool isProcessing=false;
 			if(IsDocumentShowing()) {
-				PearlRequest pearlRequest=PearlRequests.GetOneByDocNum(listDocuments[0].DocNum);
+				PearlRequest pearlRequest=GetAnalysis(listDocuments[0].DocNum);
 				if(PearlRequests.HasStatusToShow(pearlRequest)) {//V-PEARL1: also timed out, upload or processing failed, no results, rejected.
 					isProcessing=true;
 					labelAIProcessing.Text=PearlRequests.GetStatusText(pearlRequest.RequestStatus);
@@ -4590,7 +4731,7 @@ namespace OpenPmsDental{
 			}
 			else if(IsMountShowing()) {
 				for(int i=0;i<listDocuments.Count;i++) {
-					PearlRequest pearlRequest=PearlRequests.GetOneByDocNum(listDocuments[i].DocNum);
+					PearlRequest pearlRequest=GetAnalysis(listDocuments[i].DocNum);
 					if(PearlRequests.HasStatusToShow(pearlRequest)) {//V-PEARL1: also timed out, upload or processing failed, no results, rejected.
 						isProcessing=true;
 						labelAIProcessing.Text=PearlRequests.GetStatusText(pearlRequest.RequestStatus);

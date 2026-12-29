@@ -10,6 +10,7 @@ using System.Drawing;
 using CodeBase;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ImagesArea;
 using WpfControls.UI;
 
 namespace OpenPmsDental{
@@ -56,11 +57,15 @@ namespace OpenPmsDental{
 		///unmounted area. Image Edit (and Signed Image Edit for a signed image) for both images, as Group into Mount asks; a stale view is refused
 		///as a whole and the list refreshes. The mount stays selected, with the image in its slot.</summary>
 		private void DropIntoMount(ControlImageDisplay controlImageDisplay,long docNum,int idxSlot){
+			using IDisposable saves=SavesOfShown();//READS-IMAGES
 			if(_patient==null || controlImageDisplay.IsDisposed || !controlImageDisplay.IsMountShowing()){
 				return;
 			}
 			Mount mount=controlImageDisplay.GetMountShowing();
-			Document? document=Documents.GetByNum(docNum,doReturnNullIfNotFound:true);
+			Document? document=null;
+			if(!ImageSaveL.TryRead(() => document=ImageRecords.GetDocument(docNum,_patient.PatNum))){
+				return;
+			}
 			if(document==null){
 				MsgBox.Show(this,"An image was deleted on another computer.");
 				FillImageSelector(keepSelection:true);
@@ -109,11 +114,13 @@ namespace OpenPmsDental{
 				return;
 			}
 			SelectTreeNode1(new NodeTypeAndKey(EnumImageNodeType.Mount,mount.MountNum));
-			ControlImageDisplay? controlImageDisplayNow=GetControlImageDisplaySelected();
-			int idxNow=controlImageDisplayNow?.GetIdxOfMountItem(dropResult.MountItemNum)??-1;
-			if(idxNow>-1 && mountItemSlot!=null){
-				controlImageDisplayNow!.SelectFromViewer(idxNow);//the image in its slot, selected as a click selects it
-			}
+			WhenSelected(() => {
+				ControlImageDisplay? controlImageDisplayNow=GetControlImageDisplaySelected();
+				int idxNow=controlImageDisplayNow?.GetIdxOfMountItem(dropResult.MountItemNum)??-1;
+				if(idxNow>-1 && mountItemSlot!=null){
+					controlImageDisplayNow!.SelectFromViewer(idxNow);//the image in its slot, selected as a click selects it
+				}
+			});
 		}
 	}
 }

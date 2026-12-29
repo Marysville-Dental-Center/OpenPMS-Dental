@@ -78,7 +78,7 @@ namespace ImagingTests {
 			AssertBefore(body,"if(!ImageSignaturePermissions.IsAuthorizedToEdit(document)) {","SecurityLogs.MakeLogEntry(EnumPermType.ImageEdit,document.PatNum");
 			AssertBefore(body,"if(!ImageSignaturePermissions.IsAuthorizedToEdit(document)) {","document.DocCategory=e.DefNumNew;");
 			AssertBefore(body,"Documents.Update(document,docOld);","ImageSignaturePermissions.LogSignedImageEdited(document,\"moved to category \"+docNewCat);");
-			AssertBefore(body,"Documents.GetDocumentsForMountItems(MountItems.GetItemsForMount(mountShowing.MountNum))",
+			AssertBefore(body,"ImageRecords.GetDocumentsInMount(mountShowing.MountNum,_patient.PatNum)",
 				"if(!ImageSignaturePermissions.IsAuthorizedToEditMount(mountShowing,documentArrayMountItems)) {");
 			AssertBefore(body,"if(!ImageSignaturePermissions.IsAuthorizedToEditMount(mountShowing,documentArrayMountItems)) {","mountShowing.DocCategory=e.DefNumNew;");
 			AssertBefore(body,"Documents.UpdateDocCategoryForMountItems(","ImageSignaturePermissions.LogSignedImageEdited(documentArrayMountItems[i],");

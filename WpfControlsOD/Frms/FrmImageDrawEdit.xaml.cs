@@ -15,6 +15,8 @@ using CodeBase;
 namespace OpenPmsDental {
 	public partial class FrmImageDrawEdit:FrmODBase {
 		public ImageDraw ImageDrawCur;
+		///<summary>It was deleted here, which is an OK too.</summary>
+		public bool IsDeleted;
 		/// <summary>Or, for a mount, the size of the mount.</summary>
 		public Size SizeBitmap;
 		///<summary>Same as zoom slider from parent.  Typical value is 100.</summary>
@@ -111,7 +113,7 @@ namespace OpenPmsDental {
 			//	return;
 			//}
 			ImageDraws.Delete(ImageDrawCur.ImageDrawNum);
-			//WasDeleted=true;
+			IsDeleted=true;
 			IsDialogOK=true;
 		}
 

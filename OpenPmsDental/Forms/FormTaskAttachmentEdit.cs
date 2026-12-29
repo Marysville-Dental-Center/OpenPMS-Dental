@@ -8,6 +8,7 @@ using System.Windows.Forms;
 using OpenPmsDentalBusiness;
 using CodeBase;
 using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.ImagesArea;
 using OpenPmsDentalBusiness.Api.TasksArea;
 
 namespace OpenPmsDental {
@@ -58,9 +59,40 @@ namespace OpenPmsDental {
 			return document==null ? "" : document.DateCreated.ToShortDateString();
 		}
 
+		///<summary>READS-IMAGES: the image is chosen for this task, whose patient KeyNum is.</summary>
+		private ImageAccess GetAccess() {
+			return new ImageAccess(ImageChosenFor.Task,_task.KeyNum,Pending==null ? _task.TaskNum : 0);
+		}
+
+		private Document ReadDocument(long docNum) {
+			using IDisposable access=ImageAccess.Use(GetAccess());
+			return ImageRecords.GetDocument(docNum,_task.KeyNum);
+		}
+
+		///<summary>READS-IMAGES: the date comes with the answer.</summary>
+		private async void FillDocumentRouted() {
+			long docNum=TaskAttachmentCur.DocNum;
+			(Document document,string textFailed)=await ImageSaveL.TryReadAsync(() => ReadDocument(docNum));
+			if(IsDisposed || TaskAttachmentCur.DocNum!=docNum || _document!=null) {//closed, or another one was chosen meanwhile
+				return;
+			}
+			_document=document;
+			if(textFailed!="") {
+				textDocNum.Text=Lan.g(this,"Cannot be shown now.");
+				return;
+			}
+			textDocNum.Text=GetImageText(document);
+			if(document==null) {
+				MsgBox.Show(this,"Document could not be found.");
+			}
+		}
+
 		private void FillFields() {
 			if(!TaskAttachmentCur.IsNew) {
-				if(TaskAttachmentCur.DocNum>0) {
+				if(TaskAttachmentCur.DocNum>0 && ImageFiles.IsOn) {
+					FillDocumentRouted();
+				}
+				else if(TaskAttachmentCur.DocNum>0) {
 					_document=Documents.GetByNum(TaskAttachmentCur.DocNum);
 					if(_document!=null) { 
 						textDocNum.Text=GetImageText(_document);
@@ -93,10 +125,19 @@ namespace OpenPmsDental {
 			formImagePickerPatient.DoBlockMountSelection=true;
 			//KeyNum must be the PatNum due to validation in FormTaskAttachments
 			formImagePickerPatient.PatientCur=Patients.GetPat(_task.KeyNum);
+			formImagePickerPatient.Access=GetAccess();
 			if(formImagePickerPatient.ShowDialog()!=DialogResult.OK) {
 				return;
 			}
-			_document=Documents.GetByNum(formImagePickerPatient.DocNumSelected);
+			Document document=null;
+			if(!ImageSaveL.TryRead(() => document=ReadDocument(formImagePickerPatient.DocNumSelected))) {
+				return;
+			}
+			if(document==null) {
+				MsgBox.Show(this,"Document could not be found.");
+				return;
+			}
+			_document=document;
 			TaskAttachmentCur.DocNum=_document.DocNum;
 			textDocNum.Text=GetImageText(_document);
 			textDescription.Text=_document.Description;
@@ -107,7 +148,7 @@ namespace OpenPmsDental {
 			string importFilePath;
 			using OpenFileDialog openFileDialog=new OpenFileDialog();
 			openFileDialog.Multiselect=false;
-			if(!TaskAttachmentCur.IsNew && TaskAttachmentCur.DocNum>0 && _document!=null) {//null: the document was deleted
+			if(!TaskAttachmentCur.IsNew && TaskAttachmentCur.DocNum>0 && _document!=null && !ImageFiles.IsOn) {//null: the document was deleted
 				openFileDialog.FileName=Documents.GetPath(_document.DocNum);
 			}
 			if(openFileDialog.ShowDialog()==DialogResult.Cancel){
@@ -144,6 +185,19 @@ namespace OpenPmsDental {
 		private void butViewDoc_Click(object sender,EventArgs e) {
 			if(TaskAttachmentCur.DocNum==0) {
 				MsgBox.Show(this,"Document could not be found.");
+				return;
+			}
+			if(ImageFiles.IsOn) {//READS-IMAGES
+				Document document=null;
+				if(!ImageSaveL.TryRead(() => document=ReadDocument(TaskAttachmentCur.DocNum))) {
+					return;
+				}
+				if(document==null) {
+					MsgBox.Show(this,"Document could not be found.");
+					return;
+				}
+				using IDisposable access=ImageAccess.Use(GetAccess());
+				ImageSaveL.OpenCopy(document);
 				return;
 			}
 			if(!Documents.DocExists(TaskAttachmentCur.DocNum)) {

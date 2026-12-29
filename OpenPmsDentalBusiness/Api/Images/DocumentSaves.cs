@@ -371,6 +371,11 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 			}
 		}
 
+		///<summary>READS-IMAGES: the whole record, its note too, for the one case in which the note holds a file. Throws ApiException.</summary>
+		public static Document ReadWhole(long docNum) {
+			return ToDocument(ImagesCalls.WhileThere(What,() => ImagesCalls.ReadWhole(ApiOperations.GetDocument,_pathName,docNum)).answer,ApiOperations.GetDocument);
+		}
+
 		///<summary>An answer's document as the program's class. The file itself is never in it.</summary>
 		public static Document ToDocument(JsonObject? answer,ApiOperation apiOperation) {
 			Document document=ImagesCalls.ToRow<Document>(answer,apiOperation,"the document");

@@ -15,6 +15,8 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 			///<summary>The drawing's number as the display has it: its own, or a temporary one below 0.</summary>
 			public long ImageDrawNum;
 			public Action Action=() => { };
+			///<summary>READS-IMAGES: the open screens that show the drawing (ApiSaveScope), which ask for it again once it is saved.</summary>
+			public IReadOnlyList<IApiSavedScreen> ListScreens=Array.Empty<IApiSavedScreen>();
 		}
 
 		private static readonly object _lock=new object();
@@ -32,6 +34,14 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 		private static int _threadIdWindows;
 		///<summary>A save failed: whoever shows the drawings calls Settle on its own thread, and reads them again when it says so.</summary>
 		public static event EventHandler? Failed;
+		///<summary>Something that was drawn is not stored yet: what the API answers now may be without it.</summary>
+		public static bool IsWaiting {
+			get {
+				lock(_lock) {
+					return _listWaiting.Count>0;
+				}
+			}
+		}
 		///<summary>Tests only: runs the saves at once instead of behind the screen.</summary>
 		public static bool IsImmediate { get; set; }
 
@@ -99,7 +109,7 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 		#region The saves, one after the other
 		private static void Add(long imageDrawNum,Action action) {
 			lock(_lock) {
-				_listWaiting.Add(new DrawingSave { ImageDrawNum=imageDrawNum,Action=action });
+				_listWaiting.Add(new DrawingSave { ImageDrawNum=imageDrawNum,Action=action,ListScreens=ApiSaveScope.GetScreens() });
 			}
 			Start();
 		}
@@ -132,7 +142,7 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 				}
 				ApiException? apiException=null;
 				try {
-					drawingSave.Action();
+					ApiSaveScope.RunFor(drawingSave.ListScreens,drawingSave.Action);
 				}
 				catch(ApiException ex) {
 					apiException=ex;

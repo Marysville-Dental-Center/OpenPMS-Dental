@@ -7,6 +7,7 @@ using System.Drawing.Text;
 using System.Linq;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ImagesArea;
 using OpenPmsDental.UI;
 using System.IO;
 using CodeBase;
@@ -39,6 +40,10 @@ namespace OpenPmsDental {
 		}
 
 		private void FormImagePickerPatient_Load(object sender,EventArgs e) {
+			if(ImageFiles.IsOn) {//READS-IMAGES
+				LoadRouted();
+				return;
+			}
 			FillTree();
 			if(DocNumSelected!=0){
 				imageSelector.SetSelected(EnumImageNodeType.Document,DocNumSelected);
@@ -60,6 +65,10 @@ namespace OpenPmsDental {
 		}
 
 		private void imageSelector_SelectionChangeCommitted(object sender,EventArgs e) {
+			if(ImageFiles.IsOn) {//READS-IMAGES
+				SelectionChangedRouted();
+				return;
+			}
 			FillImage();
 		}
 

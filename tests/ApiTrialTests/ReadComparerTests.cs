@@ -392,6 +392,10 @@ namespace ApiTrialTests {
 					if((apiOperation==ApiOperations.GetRecordAuditTrail || apiOperation==ApiOperations.RunReport) && readTrial.Rights.Length>0 && readTrial.Rights.All(x => apiOperation.Permission.Split(',').Contains(x.ToString()))) {
 						continue;//some of them by the kind of the record or by the report's definition, in words too
 					}
+					if((apiOperation==ApiOperations.GetDocumentView || apiOperation==ApiOperations.GetMountView || apiOperation==ApiOperations.GetImagesToChoose)
+						&& readTrial.Rights.Length>0 && readTrial.Rights.All(x => apiOperation.Permission.Split(',').Contains(x.ToString()))) {
+						continue;//some of them by what the image is opened or chosen for, in words too
+					}
 					string permission=string.Join(",",(apiOperation.Permission??"").Split(new[] { ',','|',' ' },StringSplitOptions.RemoveEmptyEntries).OrderBy(x => x,StringComparer.Ordinal));
 					if(permission!=rights) {
 						listProblems.Add(readTrial.Name+" has the rights \""+rights+"\", "+apiOperation.OperationId+" of the specification \""+apiOperation.Permission+"\"");

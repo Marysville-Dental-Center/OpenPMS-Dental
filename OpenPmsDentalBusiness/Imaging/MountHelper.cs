@@ -152,6 +152,13 @@ namespace OpenPmsDentalBusiness {
 			List<ImageDraw> listImageDraws=ImageDraws.RefreshForMount(mount.MountNum);
 			List<MountItem> listMountItems=MountItems.GetItemsForMount(mount.MountNum);
 			List<Document> listDocuments=Documents.GetDocumentsForMountItems(listMountItems).ToList();
+			return GetBitmapOfMount(mount,patient,listMountItems,listDocuments,listImageDraws,patFolder,listDocumentsDicomUnreadable,isCropSaved:true);
+		}
+
+		///<summary>GetBitmapOfMountFromDb once the rows are read. listDocuments: for each slot its image, null for none. isCropSaved: a crop of before 21.4 is stored in its new form too.</summary>
+		internal static Bitmap GetBitmapOfMount(Mount mount,Patient patient,List<MountItem> listMountItems,List<Document> listDocuments,List<ImageDraw> listImageDraws,string patFolder,
+			List<Document> listDocumentsDicomUnreadable,bool isCropSaved)
+		{
 			Bitmap[] bitmapArray=new Bitmap[listDocuments.Count];
 			for(int i=0;i<listDocuments.Count;i++){
 				if(listDocuments[i]==null){
@@ -176,7 +183,7 @@ namespace OpenPmsDentalBusiness {
 				}
 				bitmapArray[i]=LoadBitmap(isSingleDoc:false,listDocuments[i],patFolder);
 				if(bitmapArray[i]!=null) {
-					ImageHelper.ConvertCropIfNeeded(listDocuments[i],bitmapArray[i]);
+					ImageHelper.ConvertCropIfNeeded(listDocuments[i],bitmapArray[i],isCropSaved);
 				}
 			}
 			Bitmap bitmap=GetBitmapOfMount(mount,patient,listMountItems,bitmapArray.ToList(),listDocuments,listImageDraws);

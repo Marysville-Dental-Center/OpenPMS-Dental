@@ -7,6 +7,7 @@ using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ImagesArea;
 using OpenPmsDentalBusiness.Api.SetupLists;
 
 namespace OpenPmsDental {
@@ -654,8 +655,8 @@ namespace OpenPmsDental {
 			}
 			else{
 				//The display went away (another image opened in its place) with a change still waiting: saved without it.
-				Patient patient=Patients.GetPat(_document.PatNum);
-				string patFolder=patient==null ? null : ImageStore.GetPatientFolder(patient,ImageStore.GetPreferredAtoZpath());
+				Patient patient=ImageFiles.IsOn ? null : Patients.GetPat(_document.PatNum);
+				string patFolder=ImageFiles.IsOn ? "" : patient==null ? null : ImageStore.GetPatientFolder(patient,ImageStore.GetPreferredAtoZpath());
 				isSaved=ControlImageDisplay.TrySaveAdjust(() => ImageEnhance.Save(_document,_documentOld,_settingsOld,_settings,_document.PatNum,patFolder),out isFailed);
 			}
 			if(isFailed){

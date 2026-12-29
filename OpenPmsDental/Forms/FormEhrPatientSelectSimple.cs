@@ -1,8 +1,10 @@
 ﻿using System;
 using System.Data;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using Task=System.Threading.Tasks.Task;
 
 namespace OpenPmsDental {
 	public partial class FormEhrPatientSelectSimple:FormODBase {
@@ -19,13 +21,35 @@ namespace OpenPmsDental {
 		private void FormPatientSelectSimple_Load(object sender,EventArgs e) {
 			textFName.Text=FName;
 			textLName.Text=LName;
-			FillGrid();
+			Search();
+		}
+
+		///<summary>Read in the background: the window is there at once, and can be closed. Search works again when the answer is here.</summary>
+		private async void Search() {
+			butSearch.Enabled=false;
+			try {
+				PtTableSearchParams ptTableSearchParams=new PtTableSearchParams(false,textLName.Text,textFName.Text,"","",false,"","","","","",0,false,false,
+					DateTime.MinValue,0,"","","","","","","");
+				DataTable tableRead=await Task.Run(() => Patients.GetPtDataTable(ptTableSearchParams));
+				if(IsDisposed) {
+					return;
+				}
+				table=tableRead;
+				FillGrid();
+			}
+			catch(Exception ex) {
+				if(!IsDisposed) {
+					FriendlyException.Show(Lan.g(this,"The patients cannot be shown now."),ex);
+				}
+			}
+			finally {
+				if(!IsDisposed) {
+					butSearch.Enabled=true;
+				}
+			}
 		}
 
 		private void FillGrid() {
-			PtTableSearchParams ptTableSearchParams=new PtTableSearchParams(false,textLName.Text,textFName.Text,"","",false,"","","","","",0,false,false,
-				DateTime.MinValue,0,"","","","","","","");
-			table=Patients.GetPtDataTable(ptTableSearchParams);
 			gridMain.BeginUpdate();
 			gridMain.Columns.Clear();
 			GridColumn col;
@@ -52,7 +76,7 @@ namespace OpenPmsDental {
 		}
 
 		private void butSearch_Click(object sender,EventArgs e) {
-			FillGrid();
+			Search();
 		}
 
 		private void PatSelected() {

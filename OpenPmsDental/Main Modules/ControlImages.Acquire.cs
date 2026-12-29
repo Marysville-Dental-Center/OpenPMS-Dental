@@ -123,11 +123,13 @@ namespace OpenPmsDental{
 			else if(summary!=null && summary.ListDocNums.Count>0){
 				SelectTreeNode1(new NodeTypeAndKey(EnumImageNodeType.Document,summary.ListDocNums.Last()));//single-target mode: the last image
 			}
-			ThumbnailRefresh();
-			if(mount!=null && summary!=null && summary.CountImages>0 && IsMountShowing() && GetMountShowing().AdjModeAfterSeries){
-				SetCropPanAdj(EnumCropPanAdj.Adj);
-				LayoutControls();
-			}
+			WhenSelected(() => {
+				ThumbnailRefresh();
+				if(mount!=null && summary!=null && summary.CountImages>0 && IsMountShowing() && GetMountShowing().AdjModeAfterSeries){
+					SetCropPanAdj(EnumCropPanAdj.Adj);
+					LayoutControls();
+				}
+			});
 		}
 	}
 }

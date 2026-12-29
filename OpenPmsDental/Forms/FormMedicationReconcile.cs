@@ -5,11 +5,13 @@ using System.IO;
 using System.Windows.Forms;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ImagesArea;
 
 namespace OpenPmsDental {
 	public partial class FormMedicationReconcile:FormODBase {
 		public Patient PatientCur;
 		private Bitmap _bitmapOriginal;
+		private long _docNumAsked;
 		private List<EhrMeasureEvent> _listEhrMeasureEvents;
 		private List<MedicationPat> _listMedicationPats;
 
@@ -132,7 +134,7 @@ namespace OpenPmsDental {
 		}
 
 		private void butPickRxListImage_Click(object sender,EventArgs e) {	
-			if(PrefC.AtoZfolderUsed==DataStorageType.InDatabase) {
+			if(PrefC.AtoZfolderUsed==DataStorageType.InDatabase && !ImageFiles.IsOn) {
 				MsgBox.Show(this,"This option is not supported with images stored in the database.");
 				return;
 			}
@@ -142,8 +144,47 @@ namespace OpenPmsDental {
 			if(formImageSelect.DialogResult!=DialogResult.OK) {
 				return;
 			}		
+			if(ImageFiles.IsOn) {
+				ShowListImageRouted(formImageSelect.SelectedDocNum);
+				return;
+			}
+			ShowListImage(Documents.GetByNum(formImageSelect.SelectedDocNum));
+		}
+
+		///<summary>READS-IMAGES: the picture comes with the answer; the one before stays until then.</summary>
+		private async void ShowListImageRouted(long docNum) {
+			long patNum=PatientCur.PatNum;
+			_docNumAsked=docNum;
+			(Tuple<Document,Bitmap> read,string textFailed)=await ImageSaveL.TryReadAsync(() => {
+				using IDisposable access=ImageAccess.Use(new ImageAccess(ImageChosenFor.Medications,patNum));
+				Document documentRead=ImageRecords.GetDocument(docNum,patNum);
+				bool isPicture=documentRead!=null && ImageStore.HasImageExtension(documentRead.FileName);
+				return Tuple.Create(documentRead,isPicture ? ImageFiles.GetBitmapOfDocument(docNum,patNum,isWithDrawings:false) : null);
+			});
+			if(IsDisposed || _docNumAsked!=docNum) {
+				read?.Item2?.Dispose();
+				return;
+			}
+			if(read==null) {
+				MsgBox.Show(Lan.g(this,"This image cannot be shown now.")+"\r\n"+textFailed);
+				return;
+			}
+			if(read.Item1==null) {
+				MsgBox.Show(this,"Document was previously deleted.");
+				return;
+			}
+			if(!ImageStore.HasImageExtension(read.Item1.FileName)) {
+				MsgBox.Show(this,"The selected file is not a supported image type.");
+				return;
+			}
+			textDocDateDesc.Text=read.Item1.DateTStamp.ToShortDateString()+" - "+read.Item1.Description;
+			_bitmapOriginal?.Dispose();
+			_bitmapOriginal=read.Item2;
+			resizePictBox();
+		}
+
+		private void ShowListImage(Document document) {
 			string patFolder=ImageStore.GetPatientFolder(PatientCur,ImageStore.GetPreferredAtoZpath());
-			Document document=Documents.GetByNum(formImageSelect.SelectedDocNum);
 			if(!ImageStore.HasImageExtension(document.FileName)) {
 				MsgBox.Show(this,"The selected file is not a supported image type.");
 				return;
@@ -171,9 +212,10 @@ namespace OpenPmsDental {
 				using MemoryStream memoryStream=new MemoryStream(byteArray);
 					_bitmapOriginal=new Bitmap(memoryStream);
 			}
+			//resizePictBox draws _bitmapOriginal: as the image looks in Images, turned and cropped.
 			Bitmap bitmap=ImageHelper.ApplyDocumentSettingsToImage(document,_bitmapOriginal,ImageSettingFlags.ALL);
-			pictBox.BackgroundImage?.Dispose();
-			pictBox.BackgroundImage=bitmap;
+			_bitmapOriginal?.Dispose();
+			_bitmapOriginal=bitmap;
 			resizePictBox();
 		}
 

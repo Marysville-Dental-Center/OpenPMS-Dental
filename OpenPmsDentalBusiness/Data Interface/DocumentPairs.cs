@@ -320,5 +320,7 @@ namespace OpenPmsDentalBusiness {
 		public bool IsBroken;
 		///<summary>The other document, when the link is not broken.</summary>
 		public Document? DocumentOther;
+		///<summary>READS-IMAGES: GetMountPlace of the other document, read with it through the OpenPMS API; null when it is in no mount, and from the database, where Image Info asks for it.</summary>
+		public Tuple<string,int>? PlaceOther;
 	}
 }

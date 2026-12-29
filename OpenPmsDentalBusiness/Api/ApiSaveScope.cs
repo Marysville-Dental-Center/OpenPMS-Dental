@@ -65,6 +65,36 @@ namespace OpenPmsDentalBusiness.Api {
 			return new ApiSaveScope(null);
 		}
 
+		///<summary>The open screens that a save made here would tell, the innermost first: for a save that is sent later, with RunFor.</summary>
+		public static IReadOnlyList<IApiSavedScreen> GetScreens() {
+			List<IApiSavedScreen> listScreens=new List<IApiSavedScreen>();
+			for(ApiSaveScope? apiSaveScope=_asyncLocalScope.Value;apiSaveScope!=null;apiSaveScope=apiSaveScope._apiSaveScopeOuter) {
+				if(apiSaveScope._apiSavedScreen!=null && !apiSaveScope.IsEnded() && !listScreens.Contains(apiSaveScope._apiSavedScreen)) {
+					listScreens.Add(apiSaveScope._apiSavedScreen);
+				}
+			}
+			return listScreens;
+		}
+
+		///<summary>Does it as if it were done where GetScreens gave these screens, the innermost first, and for no others.</summary>
+		public static void RunFor(IReadOnlyList<IApiSavedScreen> listScreens,Action action) {
+			ApiSaveScope? apiSaveScopeBefore=_asyncLocalScope.Value;
+			_asyncLocalScope.Value=null;
+			Stack<ApiSaveScope> stackScopes=new Stack<ApiSaveScope>();
+			try {
+				foreach(IApiSavedScreen apiSavedScreen in listScreens.Reverse()) {
+					stackScopes.Push(new ApiSaveScope(apiSavedScreen));
+				}
+				action();
+			}
+			finally {
+				while(stackScopes.Count>0) {
+					stackScopes.Pop().Dispose();
+				}
+				_asyncLocalScope.Value=apiSaveScopeBefore;
+			}
+		}
+
 		///<summary>Of several: the next save is the last one.</summary>
 		public void Last() {
 			if(_apiSavedScreen!=null) {

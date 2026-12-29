@@ -42,7 +42,7 @@ namespace OpenPmsDental {
 					ImageStore.DeleteThumbnailImage(document,PatFolder);
 				}
 				if(isInMount) {
-					_listImageDraws=ImageDraws.RefreshForMount(_mountShowing.MountNum);
+					RefreshDraws();
 				}
 				return true;
 			}
@@ -70,7 +70,7 @@ namespace OpenPmsDental {
 				return false;
 			}
 			DocumentSaves.PutBack(documentShown,documentStored);
-			_listImageDraws=ImageDraws.RefreshForMount(_mountShowing.MountNum);
+			RefreshDraws();
 			return true;
 		}
 
@@ -105,12 +105,10 @@ namespace OpenPmsDental {
 
 		///<summary>After drawings that could not be saved were given up: shows those that are stored.</summary>
 		public void ReloadDrawings() {
-			if(IsMountShowing()) {
-				_listImageDraws=ImageDraws.RefreshForMount(_mountShowing.MountNum);
+			if(IsReadThroughApi && ViewShown!=null) {
+				_listImageDraws=CopyDrawings(ViewShown);
 			}
-			else if(GetDocumentShowing(0)!=null) {
-				_listImageDraws=ImageDraws.RefreshForDoc(GetDocumentShowing(0).DocNum);
-			}
+			RefreshDraws();
 			panelMain.Invalidate();
 		}
 

@@ -8,6 +8,7 @@ using System.IO;
 using System.Text;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ImagesArea;
 using CodeBase;
 
 namespace OpenPmsDental {
@@ -35,9 +36,41 @@ namespace OpenPmsDental {
 			textHeight.Text=SheetFieldCur.Height.ToString();
 		}
 
+		///<summary>READS-IMAGES: the picture is chosen for this form.</summary>
+		private ImageAccess GetAccess() {
+			return new ImageAccess(ImageChosenFor.Sheet,SheetCur.PatNum,SheetCur.SheetNum);
+		}
+
+		///<summary>READS-IMAGES: the text comes with the answer; until then the box is empty.</summary>
+		private async void FillFieldsRouted() {
+			string fieldValue=SheetFieldCur.FieldValue;
+			bool isMount=fieldValue.StartsWith("MountNum:");
+			long key=PIn.Long(isMount ? fieldValue.Substring(9) : fieldValue);
+			ImageAccess imageAccess=GetAccess();
+			(string text,string textFailed)=await ImageSaveL.TryReadAsync(() => {
+				using IDisposable access=ImageAccess.Use(imageAccess);
+				if(isMount) {
+					Mount mount=ImageRecords.GetMount(key,imageAccess.PatNum);
+					return mount==null ? Lan.g(this,"Mount was previously deleted.") : mount.DateCreated.ToShortDateString()+" "+mount.Description;
+				}
+				Document document=ImageRecords.GetDocument(key,imageAccess.PatNum);
+				return document==null ? Lan.g(this,"Document was previously deleted.") : document.DateCreated.ToShortDateString()+" "+document.Description;
+			});
+			if(IsDisposed || SheetFieldCur==null || SheetFieldCur.FieldValue!=fieldValue) {
+				return;
+			}
+			(isMount ? textFieldValueMount : textFieldValueDoc).Text=text??Lan.g(this,"Cannot be shown now.")+" "+textFailed;
+		}
+
 		private void FillFields(){
 			textFieldValueDoc.Text="";
 			textFieldValueMount.Text="";
+			if(ImageFiles.IsOn){
+				if(SheetFieldCur.FieldValue!=""){
+					FillFieldsRouted();
+				}
+				return;
+			}
 			if(SheetFieldCur.FieldValue.StartsWith("MountNum:")){
 				long mountNum=PIn.Long(SheetFieldCur.FieldValue.Substring(9));
 				Mount mount=Mounts.GetByNum(mountNum);
@@ -55,6 +88,7 @@ namespace OpenPmsDental {
 			using FormImagePickerPatient formImagePickerPatient=new FormImagePickerPatient();
 			Patient patient=Patients.GetPat(SheetCur.PatNum);
 			formImagePickerPatient.PatientCur=patient;
+			formImagePickerPatient.Access=GetAccess();
 			if(SheetFieldCur.FieldValue.StartsWith("MountNum:")){
 				long mountNum=PIn.Long(SheetFieldCur.FieldValue.Substring(9));
 				formImagePickerPatient.MountNumSelected=mountNum;
@@ -69,15 +103,29 @@ namespace OpenPmsDental {
 			}
 			if(formImagePickerPatient.DocNumSelected>0){
 				long docNumSelected=formImagePickerPatient.DocNumSelected;
+				long docCategory=0;
+				if(!TryReadChosen(() => docCategory=ImageRecords.GetDocument(docNumSelected,SheetCur.PatNum)?.DocCategory??0)){
+					return;
+				}
 				SheetFieldCur.FieldValue=docNumSelected.ToString();
-				SheetFieldCur.FieldName=Documents.GetByNum(docNumSelected).DocCategory.ToString();//Returns new document if docnum is not found, so no need to check for null
+				SheetFieldCur.FieldName=docCategory.ToString();
 			}
 			if(formImagePickerPatient.MountNumSelected>0){
 				long mountNumSelected=formImagePickerPatient.MountNumSelected;
+				long docCategory=0;
+				if(!TryReadChosen(() => docCategory=ImageRecords.GetMount(mountNumSelected,SheetCur.PatNum)?.DocCategory??0)){
+					return;
+				}
 				SheetFieldCur.FieldValue="MountNum:"+mountNumSelected.ToString();
-				SheetFieldCur.FieldName=Mounts.GetByNum(mountNumSelected).DocCategory.ToString();//Returns new mount if mountnum is not found so no need to check for null
+				SheetFieldCur.FieldName=docCategory.ToString();
 			}
 			FillFields();
+		}
+
+		///<summary>READS-IMAGES: with the right to choose for this form.</summary>
+		private bool TryReadChosen(Action actionRead) {
+			using IDisposable access=ImageAccess.Use(GetAccess());
+			return ImageSaveL.TryRead(actionRead);
 		}
 
 		private void butDelete_Click(object sender,EventArgs e) {

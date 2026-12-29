@@ -334,8 +334,8 @@ Here is the desired behavior:
 			if(document==null) {
 				return;
 			}
-			Bitmap bitmap=ClaimAttachDicomL.GetBitmapForDocument(this,document,ImageStore.GetPatientFolder(PatientCur,ImageStore.GetPreferredAtoZpath()),
-				doIncludeDrawings:true);
+			Bitmap bitmap=IsReadThroughApi ? GetBitmapRouted(document)
+				: ClaimAttachDicomL.GetBitmapForDocument(this,document,ImageStore.GetPatientFolder(PatientCur,ImageStore.GetPreferredAtoZpath()),doIncludeDrawings:true);
 			if(bitmap==null) {
 				return;
 			}
@@ -351,7 +351,13 @@ Here is the desired behavior:
 		///be deleted: the message says which and why, and nothing is deleted.</summary>
 		private List<Document> GetPartnersToDelete(List<Document> listDocuments) {
 			List<Document> listPartners;
-			try {
+			if(IsReadThroughApi) {
+				listPartners=GetPartnersRouted(listDocuments);
+				if(listPartners==null) {
+					return null;
+				}
+			}
+			else try {
 				listPartners=DocumentPairs.GetPartners(listDocuments);
 			}
 			catch(Exception ex) {
@@ -367,6 +373,9 @@ Here is the desired behavior:
 				}
 				if(!ImageSignaturePermissions.IsAuthorizedToDelete(documentPartner)) {
 					return null;
+				}
+				if(IsReadThroughApi) {
+					continue;//what it is attached to the API says, before it deletes anything
 				}
 				TaskAttachment taskAttachment=TaskAttachments.GetOneByDocNum(documentPartner.DocNum);
 				if(taskAttachment!=null) {
@@ -411,12 +420,12 @@ Here is the desired behavior:
 					return;
 				}
 			}
-			TaskAttachment taskAttachment=TaskAttachments.GetOneByDocNum(document.DocNum);
+			TaskAttachment taskAttachment=IsReadThroughApi ? null : TaskAttachments.GetOneByDocNum(document.DocNum);//READS-IMAGES: what it is attached to the API says, before it deletes anything
 			if(taskAttachment!=null) {
 				MessageBox.Show(Lan.g(this,"This document is attached to")+" "+new StoredTextNamer().GetShownOne(RecordKind.Task,taskAttachment.TaskNum,isShort:false)+". "+Lan.g(this,"Detach document from this task before deleting the document."));//NAMES-2: the task by name
 				return;
 			}
-			EhrLab ehrLab=EhrLabImages.GetFirstLabForDocNum(document.DocNum);
+			EhrLab ehrLab=IsReadThroughApi ? null : EhrLabImages.GetFirstLabForDocNum(document.DocNum);
 			if(ehrLab!=null) {
 				string dateStr=ehrLab.ObservationDateTimeStart.PadRight(8,'0').Substring(0,8);//stored in DB as yyyyMMddhhmmss-zzzz
 				DateTime dateTime=PIn.Date(dateStr.Substring(4,2)+"/"+dateStr.Substring(6,2)+"/"+dateStr.Substring(0,4));
@@ -433,7 +442,7 @@ Here is the desired behavior:
 			}
 			if(isVerbose && listPartners.Count>0) {
 				//IMG-DISP-2: deleting either image of a pair always deletes both (owner, 2026-12-02); the one question names both.
-				bool isOriginal=DocumentPairs.GetForDoc(document.DocNum)?.DocNumOriginal==document.DocNum;
+				bool isOriginal=IsOriginalOfPair(document.DocNum);
 				if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,isOriginal ? "Delete this 16-bit original and its display image, the X-ray staff work with?"
 					: "Delete this X-ray and its 16-bit original?"))
 				{
@@ -475,11 +484,14 @@ Here is the desired behavior:
 				EventFillTree?.Invoke(this,true);
 				return;//it is still there, and stays on the screen
 			}
+			if(IsDocumentShowing()){
+				LeaveView();
+			}
 			DetachFromStatements(listDocNumsOfStatements);
 			if(IsDocumentShowing()){
 				EventFillTree?.Invoke(this,false);
 				ClearObjects();
-				_listImageDraws=ImageDraws.RefreshForDoc(document.DocNum);
+				_listImageDraws=IsReadThroughApi ? new List<ImageDraw>() : ImageDraws.RefreshForDoc(document.DocNum);
 				SelectTreeNode2(null);
 				ThumbnailRefresh();
 				panelMain.Invalidate();
@@ -488,7 +500,7 @@ Here is the desired behavior:
 				//need to review with more situations.  What if item isn't filled yet?
 				_documentArrayShowing[_idxSelectedInMount]=null;
 				_bitmapArrayShowing[_idxSelectedInMount]=null;
-				_listImageDraws=ImageDraws.RefreshForMount(GetMountShowing().MountNum);
+				RefreshDraws();
 				ThumbnailRefresh();
 				panelMain.Invalidate();
 			}
@@ -1199,9 +1211,9 @@ Here is the desired behavior:
 		}
 
 		/// <summary>Creates one PDF with pages for all the documents passed in. Saves the PDF as a temp file and returns that full path to that temp file. Accepted file types are PDF and images. Mounts are not supported at this time.</summary>
-		public string CreatePDF(List<Document> listDocumentsCategory) {
+		public string CreatePDF(List<Document> listDocumentsCategory,Dictionary<long,ImageViewData> dictViews=null) {//dictViews: by DocNum, where images are read through the OpenPMS API
 			_listPrintedItems.Clear();
-			string filePath=ImageStore.GetPatientFolder(PatientCur,ImageStore.GetPreferredAtoZpath());
+			string filePath=GetPatFolderNow();
 			//Create the pdf
 			//Assume 8.5 x 11 sheet with Margins(25,40,800,1020). This mirrors default printing logic for single images.
 			Rectangle rectangle=new Rectangle(25,40,800,1020);
@@ -1210,12 +1222,22 @@ Here is the desired behavior:
 			#region PDFs
 			List<Document> listDocumentsPDF=listDocumentsCategory.FindAll(x => x.FileName.ToLower().EndsWith(".pdf"));
 			for(int i=0;i<listDocumentsPDF.Count;i++) {
-				string pathPdf=StoredFiles.TryGetPath(filePath,listDocumentsPDF[i]);
-				if(pathPdf==null) {
-					ShowError=true;
-					continue;
+				if(IsReadThroughApi) {
+					byte[] arrayBytes=ImageFiles.GetBytes(listDocumentsPDF[i]);
+					if(arrayBytes.Length==0) {
+						ShowError=true;
+						continue;
+					}
+					pdfDocumentPage=PdfReader.Open(new MemoryStream(arrayBytes),PdfDocumentOpenMode.Import);//nothing to dispose
 				}
-				pdfDocumentPage=PdfReader.Open(pathPdf,PdfDocumentOpenMode.Import);
+				else {
+					string pathPdf=StoredFiles.TryGetPath(filePath,listDocumentsPDF[i]);
+					if(pathPdf==null) {
+						ShowError=true;
+						continue;
+					}
+					pdfDocumentPage=PdfReader.Open(pathPdf,PdfDocumentOpenMode.Import);
+				}
 				for(int j=0;j<pdfDocumentPage.PageCount;j++) {
 					pdfDocument.AddPage(pdfDocumentPage.Pages[j]);
 				}
@@ -1238,7 +1260,9 @@ Here is the desired behavior:
 				_bitmapArrayShowing=new Bitmap[1];
 				MemoryStream memoryStream=null;
 				try {
-					_bitmapArrayShowing[0]=isDicom ? ImageHelper.LoadBitmap(listDocuments[i],filePath) : ImageHelper.GetBitmapPDF(StoredFiles.GetPath(filePath,listDocuments[i]),memoryStream);
+					_bitmapArrayShowing[0]=isDicom ? ImageHelper.LoadBitmap(listDocuments[i],filePath,IsReadThroughApi ? dictViews[listDocuments[i].DocNum].GetAdjust(listDocuments[i].DocNum)?.ToSettings()
+							: DocumentAdjusts.GetSettings(listDocuments[i]))
+						: IsReadThroughApi ? ImageStore.OpenImage(listDocuments[i],"") : ImageHelper.GetBitmapPDF(StoredFiles.GetPath(filePath,listDocuments[i]),memoryStream);
 				}
 				catch {
 					//File IO exception most likely, can't load bitmap
@@ -1251,7 +1275,13 @@ Here is the desired behavior:
 				}
 				_documentArrayShowing=new Document[1];
 				_documentArrayShowing[0]=listDocuments[i];
-				_listImageDraws=ImageDraws.RefreshForDoc(listDocuments[i].DocNum);
+				if(IsReadThroughApi) {
+					_listImageDraws=CopyDrawings(dictViews[listDocuments[i].DocNum]);
+					TakeAdjusts(dictViews[listDocuments[i].DocNum]);
+				}
+				else {
+					_listImageDraws=ImageDraws.RefreshForDoc(listDocuments[i].DocNum);
+				}
 				_nodeTypeKeyCatSelected=new NodeTypeKeyCat();
 				_nodeTypeKeyCatSelected.ImageNodeType=EnumImageNodeType.Document;
 				if(!isDicom) {
@@ -1274,7 +1304,7 @@ Here is the desired behavior:
 				xg.Dispose();
 			}
 			#endregion
-			string path=ODFileUtils.CreateRandomFile(filePath,".pdf");
+			string path=ODFileUtils.CreateRandomFile(IsReadThroughApi ? PrefC.GetTempFolderPath() : filePath,".pdf");
 			try {
 				pdfDocument.Save(path);
 			}
@@ -1313,16 +1343,21 @@ Here is the desired behavior:
 				if(document==null) {
 					return;
 				}
-				_listImageDraws=ImageDraws.RefreshForDoc(document.DocNum);
+				if(!IsReadThroughApi) {
+					_listImageDraws=ImageDraws.RefreshForDoc(document.DocNum);
+				}
+				else if(!TakeRowsOfView(EnumImageNodeType.Document)) {
+					return;
+				}
 				_nodeTypeKeyCatSelected.DefNumCategory=document.DocCategory;
 				_bitmapArrayShowing=new Bitmap[1]; 
-				if(!CloudStorage.IsCloudStorage && (ImageHelper.HasImageExtension(document.FileName) || ImageHelper.IsDicomPath(document.FileName))) {
+				if(!IsCloud && (ImageHelper.HasImageExtension(document.FileName) || ImageHelper.IsDicomPath(document.FileName))) {
 					EventSetCropPanEditAdj?.Invoke(this,EnumCropPanAdj.Pan);//now, not when the picture is there: the user may have chosen another mode by then
 					LoadDocumentInBackground(document,nodeTypeAndKey);
 					panelMain.Invalidate();
 					return;
 				}
-				if(CloudStorage.IsCloudStorage) {
+				if(IsCloud) {
 					ProgressWin progressOD=new ProgressWin();
 					progressOD.ActionMain=() =>	LoadBitmap(0,EnumLoadBitmapType.IdxAndRaw);
 					progressOD.StartingMessage=Lan.g("ContrImages","Downloading...");
@@ -1338,21 +1373,30 @@ Here is the desired behavior:
 				EventSetCropPanEditAdj?.Invoke(this,EnumCropPanAdj.Pan);
 			}
 			if(nodeTypeAndKey.NodeType==EnumImageNodeType.Mount){
-				_mountShowing=Mounts.GetByNum(nodeTypeAndKey.PriKey);
-				if(_mountShowing.MountNum==0){//gone: nothing shows, and it is no longer what is selected. ControlImages.SetDocumentOrMount says so.
+				bool isThere=true;
+				if(IsReadThroughApi){
+					isThere=TakeRowsOfView(EnumImageNodeType.Mount);
+				}
+				else{
+					_mountShowing=Mounts.GetByNum(nodeTypeAndKey.PriKey);
+					isThere=_mountShowing.MountNum!=0;
+				}
+				if(!isThere){//gone: nothing shows, and it is no longer what is selected. ControlImages.SetDocumentOrMount says so.
 					_mountShowing=null;
 					_nodeTypeKeyCatSelected=null;
 					panelMain.Invalidate();
 					return;
 				}
-				_listImageDraws=ImageDraws.RefreshForMount(_mountShowing.MountNum);
 				_nodeTypeKeyCatSelected.DefNumCategory=_mountShowing.DocCategory;
-				_listMountItems=MountItems.GetItemsForMount(_mountShowing.MountNum);
-				_documentArrayShowing=Documents.GetDocumentsForMountItems(_listMountItems);
+				if(!IsReadThroughApi){
+					_listImageDraws=ImageDraws.RefreshForMount(_mountShowing.MountNum);
+					_listMountItems=MountItems.GetItemsForMount(_mountShowing.MountNum);
+					_documentArrayShowing=Documents.GetDocumentsForMountItems(_listMountItems);
+				}
 				_idxSelectedInMount=-1;//No selection to start.
 				//_arrayBitmapsRaw=ImageStore.OpenImages(_arrayDocumentsShowing,_patFolder,localPathImportedCloud);
 				_bitmapArrayShowing=new Bitmap[_documentArrayShowing.Length]; 
-				if(!CloudStorage.IsCloudStorage){
+				if(!IsCloud){
 					EventSetCropPanEditAdj?.Invoke(this,EnumCropPanAdj.Pan);
 					SetZoomSliderToFit();//the mount's size is known
 					LoadMountInBackground();
@@ -1434,12 +1478,12 @@ Here is the desired behavior:
 
 		///<summary>SPEED step 3: the pictures of the mount showing, several at once. Each appears in the place that holds its document by then, unless that place has a picture already: an X-ray
 		///taken meanwhile is newer.</summary>
-		private void LoadMountInBackground(){
+		private void LoadMountInBackground(HashSet<long> hashSetDocNums=null){//hashSetDocNums: only these, where the others are there already
 			Mount mount=_mountShowing;
 			string patFolder=PatFolder;
 			List<long> listDocNums=new List<long>();
 			List<Func<CancellationToken,PictureRead>> listLoads=new List<Func<CancellationToken,PictureRead>>();
-			foreach(Document document in _documentArrayShowing.Where(x => x!=null)){
+			foreach(Document document in _documentArrayShowing.Where(x => x!=null && (hashSetDocNums==null || hashSetDocNums.Contains(x.DocNum)))){
 				Document documentRead=document.Copy();
 				ImageAdjustSettings imageAdjustSettings=GetAdjustSettings(document);//all of the mount's with the first
 				listDocNums.Add(document.DocNum);
@@ -1501,6 +1545,9 @@ Here is the desired behavior:
 			if(ex is ImageInDatabaseException){
 				return ex.Message;
 			}
+			if(GetMessageNotNow(ex)!=""){//READS-IMAGES
+				return GetMessageNotNow(ex);
+			}
 			Logger.LogToPath("The picture of document "+document.DocNum+" could not be read: "+ex.GetType().Name,LogPath.Threads,LogPhase.Unspecified);
 			return "";
 		}
@@ -1521,7 +1568,7 @@ Here is the desired behavior:
 			if(_bitmapRaw==null && _bitmapDicomRaw==null) {
 				panelMain.Visible=false;
 				if(ImageHelper.HasImageExtension(document.FileName) || ImageHelper.IsDicomPath(document.FileName)) {
-					string srcFileName=StoredFiles.TryGetPath(PatFolder,document);
+					string srcFileName=IsReadThroughApi ? document.FileName : StoredFiles.TryGetPath(PatFolder,document);
 					if(messageNotRead!="") {
 						MessageBox.Show(messageNotRead);
 					}
@@ -1531,7 +1578,7 @@ Here is the desired behavior:
 					else if(srcFileName==null && PatFolder!="") {
 						MessageBox.Show(StoredFiles.TextNotUsed);
 					}
-					else if(File.Exists(srcFileName)) {
+					else if(IsReadThroughApi ? ImageFiles.IsRead(document) : File.Exists(srcFileName)) {
 						MessageBox.Show(Lan.g(this,"File found but cannot be opened, probably because it's too big:")+srcFileName);
 					}
 					else {
@@ -1539,7 +1586,13 @@ Here is the desired behavior:
 					}
 				}
 				else if(Path.GetExtension(document.FileName).ToLower()==".pdf") {
-					if(!PrefC.GetBool(PrefName.PdfLaunchWindow)) {
+					if(PrefC.GetBool(PrefName.PdfLaunchWindow)) {
+						//opened by a double click
+					}
+					else if(IsReadThroughApi) {
+						LoadPdfRouted(document);
+					}
+					else {
 						LoadPdf(PatFolder,document.FileName,localPathImportedCloud,"Downloading Document...");
 					}
 				}
@@ -1846,7 +1899,10 @@ Here is the desired behavior:
 				return null;
 			}
 			if(!_dictAdjustSettings.TryGetValue(document.DocNum,out ImageAdjustSettings imageAdjustSettings)){
-				if(IsMountShowing() && _documentArrayShowing!=null){
+				if(IsReadThroughApi){//READS-IMAGES: with the answer; one that was taken here since is without any
+					_dictAdjustSettings[document.DocNum]=_imageViewDataShown?.GetAdjust(document.DocNum)?.ToSettings();
+				}
+				else if(IsMountShowing() && _documentArrayShowing!=null){
 					//a mount's documents in one query
 					List<long> listDocNums=_documentArrayShowing.Where(x => x!=null && x.DocNum>0 && !_dictAdjustSettings.ContainsKey(x.DocNum))
 						.Select(x => x.DocNum).Distinct().ToList();
@@ -1911,14 +1967,15 @@ Here is the desired behavior:
 
 		///<summary>BUGS-IMAGES 9: the module's brightness and contrast slider was let go: the window is saved as the Enhance window saves it. Without the permission the message says so and the image shows its saved window again.</summary>
 		public void SaveWindowFromSlider(){
+			using IDisposable saves=SavesOfShown();//READS-IMAGES
 			int idx=GetSelectedImageIdx();
 			Document document=GetDocumentShowing(idx);
 			if(document==null){
 				return;
 			}
-			bool isSaved=CanEditImage(idx,suppressMessage:false) && TrySaveAdjust(() => ImageEnhance.SaveWindow(document,PatFolder),out _);
+			bool isSaved=CanEditImage(idx,suppressMessage:false) && TrySaveAdjust(() => ImageEnhance.SaveWindow(document,PatFolder,IsReadThroughApi ? _imageViewDataShown?.GetDocument(document.DocNum) : null),out _);
 			if(!isSaved){
-				Document documentSaved=Documents.GetByNum(document.DocNum,doReturnNullIfNotFound:true);
+				Document documentSaved=IsReadThroughApi ? _imageViewDataShown?.GetDocument(document.DocNum) : Documents.GetByNum(document.DocNum,doReturnNullIfNotFound:true);
 				if(documentSaved!=null){
 					document.WindowingMin=documentSaved.WindowingMin;
 					document.WindowingMax=documentSaved.WindowingMax;
@@ -1950,6 +2007,7 @@ Here is the desired behavior:
 		///window. By document, not by index, so a change waiting while the selection moved still goes to its own image. False when nothing was
 		///saved (no permission). isFailed: with the OpenPMS API, that it could not be saved now, and the user was told; the change can be saved later.</summary>
 		public bool SaveAdjust(Document document,Document documentOld,ImageAdjustSettings settingsOld,ImageAdjustSettings settingsNew,out bool isFailed){
+			using IDisposable saves=SavesOfShown();//READS-IMAGES
 			isFailed=false;
 			if(_isShowingOriginal){
 				InvalidateSettingsColor();//IMG-P3c: the thumbnail is made from the picture showing, never the original
@@ -2049,6 +2107,7 @@ Here is the desired behavior:
 		///with windowingMin 0 leaves each image's window (and a DICOM image's window always stays). Each image is saved through ImageEnhance.Save,
 		///which checks its permission; returns how many were saved.</summary>
 		public int ApplyAdjustToMount(int windowingMin,int windowingMax,ImageAdjustSettings imageAdjustSettings){
+			using IDisposable saves=SavesOfShown();//READS-IMAGES
 			if(!IsMountShowing() || _listMountItems==null || _documentArrayShowing==null){
 				return 0;
 			}
@@ -2167,7 +2226,7 @@ Here is the desired behavior:
 				return;
 			}
 			//Only the window: the filters as saved (the Enhance window may be previewing a change it saves itself).
-			ImageAdjustSettings imageAdjustSettingsSaved=DocumentAdjusts.GetForDoc(document.DocNum)?.ToSettings();
+			ImageAdjustSettings imageAdjustSettingsSaved=GetAdjustStored(document.DocNum)?.ToSettings();
 			bool isSaved=TrySaveAdjust(() => ImageEnhance.Save(document,_documentDragOld,imageAdjustSettingsSaved,imageAdjustSettingsSaved,PatientCur.PatNum,PatFolder),out _);
 			if(!isSaved){
 				document.WindowingMin=_documentDragOld.WindowingMin;
@@ -2287,6 +2346,7 @@ Here is the desired behavior:
 		///check box the slot's teeth in this mount too (imaging design P2). Needs ImageEdit, and SignedImageEdit for a signed image; logged like
 		///the other edits here. Called by the Teeth button, the right-click menu, the T key and the image viewer window.</summary>
 		public void EditTeeth(int idx){
+			using IDisposable saves=SavesOfShown();//READS-IMAGES
 			Document document=GetDocumentShowing(idx);
 			if(document==null){
 				return;
@@ -2363,10 +2423,10 @@ Here is the desired behavior:
 				_showDrawingsPearl=false;
 			}
 			_listPearlCategoriesShown=listEnumCategoryODs;
-			if(IsBitmapShowing()) {
+			if(!IsReadThroughApi && IsBitmapShowing()) {//READS-IMAGES: else they are here, and come by themselves
 				_listImageDraws=ImageDraws.RefreshForDoc(GetDocumentShowing(0).DocNum);
 			}
-			if(IsMountShowing()) {
+			if(!IsReadThroughApi && IsMountShowing()) {
 				_listImageDraws=ImageDraws.RefreshForMount(GetMountShowing().MountNum);
 			}
 			panelMain.Invalidate();
@@ -2497,7 +2557,12 @@ Here is the desired behavior:
 				}
 				else{
 					//other files such as pdf will lack a bitmapCopy
-					fileName=StoredFiles.GetPath(ImageStore.GetPatientFolder(PatientCur,ImageStore.GetPreferredAtoZpath()),GetDocumentShowing(_idxSelectedInMount));
+					fileName=IsReadThroughApi ? GetCopyForClipboard(GetDocumentShowing(_idxSelectedInMount))
+						: StoredFiles.GetPath(ImageStore.GetPatientFolder(PatientCur,ImageStore.GetPreferredAtoZpath()),GetDocumentShowing(_idxSelectedInMount));
+					if(fileName==null) {
+						Cursor=Cursors.Default;
+						return;
+					}
 				}
 			}
 			else if(IsMountShowing()){
@@ -2516,12 +2581,21 @@ Here is the desired behavior:
 				if(ImageHelper.HasImageExtension(GetDocumentShowing(0).FileName) || ImageHelper.IsDicomPath(GetDocumentShowing(0).FileName)){
 					fileName=Path.GetTempPath()+GetDocumentShowing(0).FileName;
 					if(!ImageCopyRules.MustDrawForCopy(GetDocumentShowing(0),includeDrawings)) {//Do a file copy since no changes were made
-						string filePathSource=Documents.GetPath(GetDocumentShowing(0).DocNum);
-						while(File.Exists(fileName)) {
-							Random random=new Random();
-							fileName=Path.GetDirectoryName(fileName)+"\\"+Path.GetFileNameWithoutExtension(fileName)+random.Next(9)+Path.GetExtension(fileName);
+						if(IsReadThroughApi) {
+							fileName=GetCopyForClipboard(GetDocumentShowing(0));
+							if(fileName==null) {
+								Cursor=Cursors.Default;
+								return;
+							}
 						}
-						File.Copy(filePathSource,fileName);
+						else {
+							string filePathSource=Documents.GetPath(GetDocumentShowing(0).DocNum);
+							while(File.Exists(fileName)) {
+								Random random=new Random();
+								fileName=Path.GetDirectoryName(fileName)+"\\"+Path.GetFileNameWithoutExtension(fileName)+random.Next(9)+Path.GetExtension(fileName);
+							}
+							File.Copy(filePathSource,fileName);
+						}
 					}
 					else{
 						fileName=Path.GetTempPath()+ImageCopyRules.GetFileName(GetDocumentShowing(0).FileName,isMountItem:false);
@@ -2542,7 +2616,12 @@ Here is the desired behavior:
 				}
 				else{
 					//other files such as pdf will lack a bitmapCopy
-					fileName=StoredFiles.GetPath(ImageStore.GetPatientFolder(PatientCur,ImageStore.GetPreferredAtoZpath()),GetDocumentShowing(0));
+					fileName=IsReadThroughApi ? GetCopyForClipboard(GetDocumentShowing(0))
+						: StoredFiles.GetPath(ImageStore.GetPatientFolder(PatientCur,ImageStore.GetPreferredAtoZpath()),GetDocumentShowing(0));
+					if(fileName==null) {
+						Cursor=Cursors.Default;
+						return;
+					}
 				}
 			}
 			else{
@@ -2617,9 +2696,11 @@ Here is the desired behavior:
 				return;
 			}
 			bool isEmpty=true;
-			List<MountItem> listMountItems=MountItems.GetItemsForMount(_mountShowing.MountNum);
 			List<Document> listDocumentsShowing=_documentArrayShowing.Where(x => x!=null).ToList();
-			Document[] documentArrayInMountDb=Documents.GetDocumentsForMountItems(listMountItems);
+			Document[] documentArrayInMountDb=null;
+			if(!ImageSaveL.TryRead(() => documentArrayInMountDb=ImageRecords.GetDocumentsInMount(_mountShowing.MountNum,PatientCur.PatNum).ToArray())) {
+				return;
+			}
 			for(int i=0;i<documentArrayInMountDb.Length;i++) {
 				if(documentArrayInMountDb[i]==null){
 					continue;
@@ -2632,7 +2713,7 @@ Here is the desired behavior:
 				MsgBox.Show(this,"This mount is currently open on another workstation.  Please refresh the Imaging Module and try again.");
 				return;
 			}
-			List<Sheet> listSheets=Sheets.GetForMount(_mountShowing.MountNum);
+			List<Sheet> listSheets=IsReadThroughApi ? new List<Sheet>() : Sheets.GetForMount(_mountShowing.MountNum);//READS-IMAGES: the API says it, before it deletes anything
 			if(listSheets.Count>0){//as for an image (ImageStore.DeleteDocuments)
 				MessageBox.Show(Lan.g(this,"Cannot delete mount, it is referenced by sheets with the following dates")+":\r\n"
 					+string.Join("\r\n",listSheets.Select(x => x.DateTimeSheet.ToShortDateString())));
@@ -2675,6 +2756,7 @@ Here is the desired behavior:
 			}
 			if(ImagesCalls.IsOn()) {//MA-ROUTE-IMAGES: all of it in one save, logged by the API
 				if(TryDeleteMountRouted()) {
+					LeaveView();
 					DetachFromStatements(listDocNumsOfStatements);
 					EventFillTree?.Invoke(this,false);
 					EventSelectTreeNode?.Invoke(this,nodeTypeAndKeyAbove);
@@ -3190,8 +3272,12 @@ Here is the desired behavior:
 						return;
 					}
 				}
-				Document documentOriginal=Documents.GetByNum(nodeTypeAndKey.PriKey);
-				Patient patientOriginal=Patients.GetPat(documentOriginal.PatNum);
+				Document documentOriginal=null;
+				if(!ImageSaveL.TryRead(() => documentOriginal=ImageRecords.GetDocument(nodeTypeAndKey.PriKey,PatientCur.PatNum)??new Document())) {
+					return;
+				}
+				//READS-IMAGES: whose it is, is all that a copy made by the API needs
+				Patient patientOriginal=!IsReadThroughApi ? Patients.GetPat(documentOriginal.PatNum) : documentOriginal.PatNum==PatientCur.PatNum ? PatientCur : new Patient { PatNum=documentOriginal.PatNum };
 				if(patientOriginal==null || patientOriginal.PatNum==0) {
 					MsgBox.Show(this,"Cannot paste content, invalid patient attached to the copied content.");
 					return;
@@ -3237,8 +3323,11 @@ Here is the desired behavior:
 				}
 			}
 			else if(nodeTypeAndKey.NodeType==EnumImageNodeType.Mount){
-				Mount mountOriginal=Mounts.GetByNum(nodeTypeAndKey.PriKey);
-				if(mountOriginal.MountNum==0) {
+				Mount mountOriginal=null;
+				if(!ImageSaveL.TryRead(() => mountOriginal=ImageRecords.GetMount(nodeTypeAndKey.PriKey,PatientCur.PatNum))) {
+					return;
+				}
+				if(mountOriginal==null) {
 					MsgBox.Show(this,"Cannot paste content.");
 					return;
 				}
@@ -3490,6 +3579,7 @@ Here is the desired behavior:
 
 		#region Methods - Event Handlers
 		private void ControlImageDisplay_KeyDown(object sender,KeyEventArgs e) {
+			using IDisposable saves=SavesOfShown();//READS-IMAGES
 			//There's another keyDown event in FormImageFloat
 			if(e.KeyCode==Keys.Escape){
 				if(_isLineStarted){
@@ -3553,6 +3643,7 @@ Here is the desired behavior:
 		}
 
 		private void menuPanelMain_Click(object sender,System.EventArgs e) {
+			using IDisposable saves=SavesOfShown();//READS-IMAGES
 			if(GetSelectedType()==EnumImageNodeType.None){
 				return;//Probably the user has no patient or tree object selected
 			}
@@ -3622,6 +3713,7 @@ Here is the desired behavior:
 		}
 
 		private void panelMain_DragDrop(object sender,DragEventArgs e) {
+			using IDisposable saves=SavesOfShown();//READS-IMAGES
 			if(!IsMountShowing()){
 				return;
 			}
@@ -3675,6 +3767,7 @@ Here is the desired behavior:
 		}
 
 		private void panelMain_MouseDoubleClick(object sender,MouseEventArgs e) {
+			using IDisposable saves=SavesOfShown();//READS-IMAGES
 			if(_drawMode==EnumDrawMode.Text){
 				if(_idxTextMouseDown==-1 || !IsAuthorizedToDraw()){
 					return;
@@ -3693,12 +3786,7 @@ Here is the desired behavior:
 				//else should not happen 
 				frmImageDrawEdit.ShowDialog();
 				if(frmImageDrawEdit.IsDialogOK){
-					if(IsBitmapShowing()){
-						_listImageDraws=ImageDraws.RefreshForDoc(GetDocumentShowing(0).DocNum);
-					}
-					if(IsMountShowing()){
-						_listImageDraws=ImageDraws.RefreshForMount(GetMountShowing().MountNum);
-					}
+					RefreshDrawsAfter(frmImageDrawEdit);
 					//if(formImageDrawEdit.WasDeleted){//could work, but not standard pattern
 					//	_listImageDraws.RemoveAt(_idxTextSelected);
 					//}
@@ -3726,7 +3814,7 @@ Here is the desired behavior:
 					int idx=HitTestInMount(e.X,e.Y,includeText:true);
 					if(idx>-1){//double clicked on text
 						//As Layout, the other way to it, does (owner, 2026-12-27).
-						if(!ImageSignaturePermissions.IsAuthorizedToEditMount(_mountShowing,Documents.GetDocumentsForMountItems(_listMountItems))){
+						if(!ImageSignaturePermissions.IsAuthorizedToEditMount(_mountShowing,GetDocumentsForPermission())){
 							return;
 						}
 						FrmMountItemEdit frmMountItemEdit=new FrmMountItemEdit();
@@ -3750,6 +3838,7 @@ Here is the desired behavior:
 
 		///<summary>Alt+Enter opens Item Info, as the Info button does, now that a double-click opens the image viewer window.</summary>
 		protected override bool ProcessCmdKey(ref Message msg,Keys keyData) {
+			using IDisposable saves=SavesOfShown();//READS-IMAGES
 			if(IsLoadingPictures){
 				return base.ProcessCmdKey(ref msg,keyData);
 			}
@@ -3788,6 +3877,7 @@ Here is the desired behavior:
 		}
 
 		private void panelMain_MouseDown(object sender, MouseEventArgs e){
+			using IDisposable saves=SavesOfShown();//READS-IMAGES
 			//int idxT=HitTestText(e.Location);
 			//PointF pointF=ControlPointToBitmapPointF(e.Location);
 			//MsgBox.Show(idxT.ToString());
@@ -3890,12 +3980,7 @@ Here is the desired behavior:
 				}
 				frmImageDrawEdit.ShowDialog();
 				if(frmImageDrawEdit.IsDialogOK){
-					if(IsBitmapShowing()){
-						_listImageDraws=ImageDraws.RefreshForDoc(GetDocumentShowing(0).DocNum);
-					}
-					if(IsMountShowing()){
-						_listImageDraws=ImageDraws.RefreshForMount(GetMountShowing().MountNum);
-					}
+					RefreshDrawsAfter(frmImageDrawEdit);
 					//formImageDrawEdit.ImageDrawCur.IsNew=false;
 					//_listImageDraws.Add(formImageDrawEdit.ImageDrawCur);//this could work, but not standard pattern
 					panelMain.Invalidate();
@@ -4071,12 +4156,7 @@ Here is the desired behavior:
 				if(frmImageDrawEdit.IsDialogCancel){
 					return;
 				}
-				if(IsBitmapShowing()){
-					_listImageDraws=ImageDraws.RefreshForDoc(GetDocumentShowing(0).DocNum);
-				}
-				if(IsMountShowing()){
-					_listImageDraws=ImageDraws.RefreshForMount(GetMountShowing().MountNum);
-				}
+				RefreshDrawsAfter(frmImageDrawEdit);
 				//_listImageDraws.Add(formImageDrawEdit.ImageDrawCur);//this could work, but not standard pattern
 				_stringMeasure="";
 				_isMouseDownPanel=false;
@@ -4536,6 +4616,7 @@ Here is the desired behavior:
 		}
 
 		private void panelMain_MouseUp(object sender, MouseEventArgs e){
+			using IDisposable saves=SavesOfShown();//READS-IMAGES
 			if(e.Button==MouseButtons.Right && _isRightDragging){
 				//The mouse-down state the right button set (pan, a mount item's drag) ends here, as the usual path below would end it.
 				_isMouseDownPanel=false;
@@ -5100,34 +5181,16 @@ Here is the desired behavior:
 		}
 
 		///<summary>The thumbnail is retrieved in Documents.GetThumbnail.</summary>
-		private void CreateDocumentThumbnail() {
-			if(!IsDocumentShowing()) {
+		private void CreateDocumentThumbnail(bool isChanged=false) {//isChanged: what is shown was changed here
+			using Bitmap bitmap=MakeDocumentThumbnail();
+			if(bitmap==null) {
+				return;
+			}
+			if(IsReadThroughApi) {
+				KeepSmallPicture(bitmap,isChanged);
 				return;
 			}
 			Document document=GetDocumentShowing(0);
-			Bitmap bitmapOriginal=GetBitmapShowing(0);
-			if(document==null || bitmapOriginal==null) {
-				return;
-			}
-			using Bitmap bitmap=new Bitmap(100,100);
-			using Graphics g=Graphics.FromImage(bitmap);
-			g.TranslateTransform(50,50);//Center
-			g.InterpolationMode=InterpolationMode.HighQualityBicubic;
-			g.CompositingQuality=CompositingQuality.HighQuality;
-			g.SmoothingMode=SmoothingMode.HighQuality;
-			g.PixelOffsetMode=PixelOffsetMode.HighQuality;
-			if(bitmapOriginal.Height==0) {
-				return;
-			}
-			float scale;
-			if(document.CropW>0 || document.CropH>0) {//If image is cropped, scale based upon the cropped section
-				scale=ImageTools.CalcScaleFit(new Size(100,100),new Size(document.CropW,document.CropH),0);
-			}
-			else {
-				scale=ImageTools.CalcScaleFit(new Size(100,100),new Size(bitmapOriginal.Width,bitmapOriginal.Height),0);
-			}
-			g.ScaleTransform(scale,scale);
-			DrawDocument(g);
 			string pathThumbnails=Path.Combine(PatFolder,"Thumbnails");
 			if(PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ && !Directory.Exists(pathThumbnails)) {
 				try {
@@ -5159,18 +5222,45 @@ Here is the desired behavior:
 			}
 		}
 
-		///<summary>The thumbnail is retrieved in Mounts.GetThumbnail.</summary>
-		private void CreateMountThumbnail(){
-			using Bitmap bitmap=new Bitmap(100,100);
+		///<summary>The single image that is shown, 100 by 100. Null when no picture is shown.</summary>
+		private Bitmap MakeDocumentThumbnail() {
+			if(!IsDocumentShowing()) {
+				return null;
+			}
+			Document document=GetDocumentShowing(0);
+			Bitmap bitmapOriginal=GetBitmapShowing(0);
+			if(document==null || bitmapOriginal==null || bitmapOriginal.Height==0) {
+				return null;
+			}
+			Bitmap bitmap=new Bitmap(100,100);
 			using Graphics g=Graphics.FromImage(bitmap);
 			g.TranslateTransform(50,50);//Center
-			//scale it slightly smaller so that the right pixels won't get cut off
-			if(_mountShowing.Height==0){
+			g.InterpolationMode=InterpolationMode.HighQualityBicubic;
+			g.CompositingQuality=CompositingQuality.HighQuality;
+			g.SmoothingMode=SmoothingMode.HighQuality;
+			g.PixelOffsetMode=PixelOffsetMode.HighQuality;
+			float scale;
+			if(document.CropW>0 || document.CropH>0) {//If image is cropped, scale based upon the cropped section
+				scale=ImageTools.CalcScaleFit(new Size(100,100),new Size(document.CropW,document.CropH),0);
+			}
+			else {
+				scale=ImageTools.CalcScaleFit(new Size(100,100),new Size(bitmapOriginal.Width,bitmapOriginal.Height),0);
+			}
+			g.ScaleTransform(scale,scale);
+			DrawDocument(g);
+			return bitmap;
+		}
+
+		///<summary>The thumbnail is retrieved in Mounts.GetThumbnail.</summary>
+		private void CreateMountThumbnail(bool isChanged=false){
+			using Bitmap bitmap=MakeMountThumbnail();
+			if(bitmap==null){
 				return;
 			}
-			float scale=ImageTools.CalcScaleFit(new Size(99,99),new Size(_mountShowing.Width,_mountShowing.Height),0);
-			g.ScaleTransform(scale,scale);
-			DrawMount(g);
+			if(IsReadThroughApi){
+				KeepSmallPicture(bitmap,isChanged);
+				return;
+			}
 			string pathThumbnails=Path.Combine(PatFolder,"Thumbnails");
 			if(PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ && !Directory.Exists(pathThumbnails)) {
 				try {
@@ -5201,6 +5291,21 @@ Here is the desired behavior:
 			}
 		}
 
+		///<summary>The mount that is shown, 100 by 100. Null when it has no size.</summary>
+		private Bitmap MakeMountThumbnail(){
+			if(_mountShowing.Height==0){
+				return null;
+			}
+			Bitmap bitmap=new Bitmap(100,100);
+			using Graphics g=Graphics.FromImage(bitmap);
+			g.TranslateTransform(50,50);//Center
+			//scale it slightly smaller so that the right pixels won't get cut off
+			float scale=ImageTools.CalcScaleFit(new Size(99,99),new Size(_mountShowing.Width,_mountShowing.Height),0);
+			g.ScaleTransform(scale,scale);
+			DrawMount(g);
+			return bitmap;
+		}
+
 		///<summary>For API. Downloads the file contained in a document's note field, if there is one to be downloaded. A url must be prepended with a "_download_:" prefix or a base64 string with a "_rawBase64_:" prefix, which is removed upon successful download. The new file is saved in the current patient's folder.  </summary>
 		private void DownloadDocumentNoteFile(NodeTypeAndKey nodeTypeAndKey) {
 			Document document=GetDocumentShowing(0);
@@ -5209,6 +5314,16 @@ Here is the desired behavior:
 			}
 			string downloadPrefix="_download_:";
 			string base64Prefix="_rawBase64_:";
+			if(IsReadThroughApi) {//READS-IMAGES: the answer says that the note holds a file, and not the note
+				if(_imageViewDataShown?.IsNoteFile(document.DocNum)!=true) {
+					return;
+				}
+				Document documentWhole=null;
+				if(!ImageSaveL.TryRead(() => documentWhole=DocumentSaves.ReadWhole(document.DocNum))) {
+					return;
+				}
+				document=documentWhole;
+			}
 			if(!document.Note.StartsWith(downloadPrefix) && !document.Note.StartsWith(base64Prefix)) { //only process notes that contain a url or base64
 				return;
 			}
@@ -5776,7 +5891,7 @@ Here is the desired behavior:
 		///findings follow it (MountRegroup.MoveAiDrawings). documentOld: the document as it was, in the slot idxFrom; it is in idxTo now.</summary>
 		private void MoveFindings(Document documentOld,int idxFrom,int idxTo){
 			if(ImagesCalls.IsOn()){//MA-ROUTE-IMAGES: the API moved them in the image's own save
-				_listImageDraws=ImageDraws.RefreshForMount(_mountShowing.MountNum);
+				RefreshDraws();
 				return;
 			}
 			Bitmap bitmap=_bitmapArrayShowing[idxTo];
@@ -6007,8 +6122,15 @@ Here is the desired behavior:
 					}
 				}
 			}
-			PictureRead pictureRead=ReadPicture(_documentArrayShowing[idx],PatFolder,GetAdjustSettings(_documentArrayShowing[idx]),
-				isMount:_nodeTypeKeyCatSelected.ImageNodeType!=EnumImageNodeType.Document,loadBitmapType);
+			PictureRead pictureRead;
+			try{
+				pictureRead=ReadPicture(_documentArrayShowing[idx],PatFolder,GetAdjustSettings(_documentArrayShowing[idx]),
+					isMount:_nodeTypeKeyCatSelected.ImageNodeType!=EnumImageNodeType.Document,loadBitmapType);
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex){//READS-IMAGES
+				MessageBox.Show(GetMessageNotNow(ex));
+				return;
+			}
 			_dicomNotShownMessage=pictureRead.DicomNotShownMessage;
 			if(pictureRead.BitmapShowing!=null){
 				_bitmapArrayShowing[idx]=pictureRead.BitmapShowing;
@@ -6103,6 +6225,9 @@ Here is the desired behavior:
 		private bool ExportFile(Document document,string pathExport,out string trimNote) {
 			trimNote="";
 			DocumentAdjust documentAdjust=GetVideoTrim(document);
+			if(documentAdjust==null && IsReadThroughApi) {
+				return TryGetFile(() => ImageFiles.CopyTo(document,pathExport),document);
+			}
 			if(documentAdjust==null) {
 				try {
 					ImageStore.Export(pathExport,document,PatientCur);
@@ -6113,8 +6238,11 @@ Here is the desired behavior:
 				}
 				return true;
 			}
-			string pathSource;
-			try {
+			string pathSource="";
+			if(IsReadThroughApi && !TryGetFile(() => (pathSource=ImageFiles.MakeCopy(document))!=null,document)) {
+				return false;
+			}
+			if(!IsReadThroughApi) try {
 				pathSource=GetLocalMediaPath(document,"");//on this thread: a cloud download shows its own progress
 			}
 			catch(Exception ex) {
@@ -6160,7 +6288,12 @@ Here is the desired behavior:
 			}
 			DocumentAdjust documentAdjust=null;
 			try {
-				documentAdjust=DocumentAdjusts.GetForDoc(document.DocNum);
+				if(IsReadThroughApi && _controlVideoPlayer.Document?.DocNum==document.DocNum) {
+					documentAdjust=new DocumentAdjust { DocNum=document.DocNum,TrimStartMs=_controlVideoPlayer.TrimStartMs,TrimEndMs=_controlVideoPlayer.TrimEndMs };//also one just set
+				}
+				else {
+					documentAdjust=GetAdjustStored(document.DocNum);
+				}
 			}
 			catch(Exception ex) {
 				ex.DoNothing();//no trim then
@@ -6178,6 +6311,10 @@ Here is the desired behavior:
 
 		///<summary>Shows a video document in the player (IMG-P4d): the A to Z file, or a copy for cloud or database storage.</summary>
 		private void ShowVideo(Document document,string localPathImportedCloud) {
+			if(IsReadThroughApi) {
+				ShowVideoRouted(document);
+				return;
+			}
 			string pathLocal;
 			try {
 				pathLocal=GetLocalMediaPath(document,localPathImportedCloud);
@@ -6396,12 +6533,12 @@ Here is the desired behavior:
 			if(IsMountShowing()){
 				int idxSelected=_idxSelectedInMount;
 				_idxSelectedInMount=-1;//so that yellow outline will not show
-				CreateMountThumbnail();
+				CreateMountThumbnail(isChanged:true);
 				_idxSelectedInMount=idxSelected;
 				EventThumbnailNeedsRefresh?.Invoke(this,new EventArgs());
 			}
 			if(IsDocumentShowing()){
-				CreateDocumentThumbnail();
+				CreateDocumentThumbnail(isChanged:true);
 				EventThumbnailNeedsRefresh?.Invoke(this,new EventArgs());
 			}
 		}

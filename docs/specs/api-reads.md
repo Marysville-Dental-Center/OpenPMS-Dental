@@ -1,6 +1,6 @@
 # Reading through the OpenPMS API: no database access from the program (API-READS)
 
-Status (2026-12-28): **design**, with the owner's answers (section 12) and the plan for building (section 15). Built: pieces G1, G3 to G9, G11, G12 and L2 to L4 of the groundwork (section 15), the first three screens, S1, Select Patient ([port note](../port-notes/READS-S1.md#e-built)), S2, the day of the schedule ([port note](../port-notes/READS-S2.md#f-built)), and S3, Family ([port note](../port-notes/READS-S3.md#e-built)), and the Audit Trail with the audit buttons ([3.5](#35-the-audit-trail)); all switched off. The owner, 2026-12-26: "Design reading as well. We want no db access from the program" and "You should have performance in mind. Load fast
+Status (2026-12-28): **design**, with the owner's answers (section 12) and the plan for building (section 15). Built: pieces G1, G3 to G9, G11, G12 and L2 to L4 of the groundwork (section 15), the first three screens, S1, Select Patient ([port note](../port-notes/READS-S1.md#e-built)), S2, the day of the schedule ([port note](../port-notes/READS-S2.md#f-built)), and S3, Family ([port note](../port-notes/READS-S3.md#e-built)), the Audit Trail with the audit buttons ([3.5](#35-the-audit-trail)), and the first group of RD-5, the Images module ([port note](../port-notes/READS-IMAGES.md#15-built)); all switched off. The owner, 2026-12-26: "Design reading as well. We want no db access from the program" and "You should have performance in mind. Load fast
 and also update after write." ([owner-questions.md](../decisions/owner-questions.md#reading-through-the-api-no-database-access-from-the-program-2026-12-26)). It is section 7 of the [migration plan](api-migration.md).
 
 **The plan in short**
@@ -68,7 +68,7 @@ The budgets are goals set from these figures, lower than the first ones wherever
 | Treatment Plan, change of patient | 36-46 | 48-79 / 144 | 1 | 60 / 100 |
 | Chart, change of patient | 48 | 116-132 / 232 | 1 | 115 / 160 |
 | Images, change of patient | 12 | 32 / 66 | 1, then the small pictures | 30 / 60 for the list |
-| One X-ray (up to 2.4 MB) | 3 * | the window: 45 / 53-60. Until it is seen: not measured since step 3 | 1, with the picture | the window as today; seen no later than today |
+| One X-ray (up to 2.4 MB) | 3 * | the window: 45 / 53-60. Until it is seen: not measured since step 3 | 1, then the picture, a file like every picture | the window as today; seen no later than today |
 | A mount of 18 X-rays (4.5 MB) | 6 | the window: 28-39 / 30-59. Until all are seen: not measured since step 3 | 1, then the pictures, four at a time | frame and texts 30 / 50; all pictures no later than today |
 | Edit Claim opens | not measured | not measured | 1 | measured first, both ways; until then as Edit Appointment |
 | Tasks, a tab or a list | not measured | not measured | 1 | 140 / 160 |
@@ -920,4 +920,5 @@ Nine at once is what the files allow, not what is recommended. G1, G3, G5 and G9
 - **Not in it:** the comparison of a screen with its operation (done for most, section 11), the specification and the service, the about 50 reports, the trial with the service and the faults that it finds, and the approval of pictures.
 - **[Select Patient](../port-notes/READS-S1.md#f-the-measure) since:** 0.7 hours of work and 3.9 hours of waiting for 18 runs of builds and tests, for 4 reading methods. A window in which somebody types, turns pages and chooses costs as much as a module, whatever it
   reads, so the figure by screens is the better one, and the estimate stands at its upper end.
+- **[The Images module](../port-notes/READS-IMAGES.md#16-the-measure) since,** with the windows that show or choose its images: about 1.5 hours of work and 16 hours of waiting, for 55 runs of builds and tests (those for the long paths of the image folder among them). As one group with shared runs it took less work for each window than Select Patient; the waiting did not shrink, since every run waited for the machine.
 - **When it is corrected:** after the first screens of RD-4, with the same figures written down, and after the first trial of these screens, which says how many rounds it takes until there is no difference.

@@ -40,7 +40,7 @@ namespace UiRefreshTests {
 
 		///<summary>Methods that make a Form inline (new Form()) that is not a window staff see, with the reason.</summary>
 		private static readonly Dictionary<string,string> _dictInlineExceptions=new Dictionary<string,string> {
-			{ "OpenPmsDental.ControlImages.ToolBarMountAcquire_Click","a hidden owner for a TWAIN source's dialog, minimized off the taskbar" },
+			{ "OpenPmsDental.ControlImages.AcquireWith","a hidden owner for a TWAIN source's dialog, minimized off the taskbar" },
 			{ "OpenPmsDental.ControlImages.AcquireMulti","a hidden owner for a TWAIN source's dialog, minimized off the taskbar" },
 			{ "OpenPmsDental.FormPerio.InitializeComponent","the designer's print preview dialog, which no code opens" },
 			{ "OpenPmsDental.FormQuery.InitializeComponent","the designer's print preview dialog, which no code opens" },

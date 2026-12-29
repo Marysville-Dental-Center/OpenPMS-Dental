@@ -70,6 +70,11 @@ namespace OpenPmsDental {
 		}
 
 		public Document Document => _document;
+		///<summary>READS-IMAGES: where the stored trim of a video comes from: the display's answer, where images are read through the OpenPMS API.</summary>
+		public Func<long,DocumentAdjust> FuncGetAdjust { get; set; }=DocumentAdjusts.GetForDoc;
+		///<summary>READS-IMAGES: images are read through the OpenPMS API: whether the video has no picture for the list yet, and where one goes.</summary>
+		public Func<bool> FuncIsThumbnailMissing { get; set; }
+		public Action<Bitmap> ActionKeepThumbnail { get; set; }
 		public int DurationMs => _durationMs;
 		public int PositionMs => _positionMs;
 		public int TrimStartMs => _trimStartMs;
@@ -95,7 +100,7 @@ namespace OpenPmsDental {
 			_isHalfSpeed=false;
 			DocumentAdjust documentAdjust=null;
 			try {
-				documentAdjust=DocumentAdjusts.GetForDoc(document.DocNum);
+				documentAdjust=FuncGetAdjust(document.DocNum);
 			}
 			catch(Exception ex) {
 				ex.DoNothing();//no trim then
@@ -439,12 +444,25 @@ namespace OpenPmsDental {
 				return;
 			}
 			try {
-				string pathThumbnail=VideoMedia.GetThumbnailPath(_document,_patFolder);
-				if(pathThumbnail==null || File.Exists(pathThumbnail)) {
-					return;
+				bool isKeptElsewhere=FuncIsThumbnailMissing!=null;
+				if(isKeptElsewhere) {
+					if(!FuncIsThumbnailMissing()) {
+						return;
+					}
+				}
+				else {
+					string pathThumbnail=VideoMedia.GetThumbnailPath(_document,_patFolder);
+					if(pathThumbnail==null || File.Exists(pathThumbnail)) {
+						return;
+					}
 				}
 				int durationMs;
 				using(Bitmap bitmap=VideoFrameReader.ReadFrame(_pathLocal,0,out durationMs)) {
+					if(isKeptElsewhere) {
+						using Bitmap bitmapThumbnail=VideoMedia.MakeThumbnail(bitmap,durationMs);
+						ActionKeepThumbnail(bitmapThumbnail);
+						return;
+					}
 					if(VideoMedia.SaveThumbnail(_document,_patFolder,bitmap,durationMs)) {
 						EventThumbnailSaved?.Invoke(this,EventArgs.Empty);
 					}

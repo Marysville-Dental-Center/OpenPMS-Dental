@@ -1,7 +1,7 @@
 # READS-IMAGES: the Images module, capture, forms, letters and labels, read through the API
 
 What the Images module, its list, one picture, a mount, the capture windows, Patient Forms, sheets, eForms, questionnaires, letters and labels read today, and what one answer of the service must carry for each of them, for the package of the clinical screens (RD-5) of [reading through the OpenPMS API](../specs/api-reads.md#154-the-measure).
-Nothing is switched on by this note, and no code came with it.
+The module and what chooses or shows its images is built, switched off ([part 4](#part-4-the-images-module-built)); forms, letters and capture are not yet.
 
 **Compared:** the program at `8bdf08627` (`ControlImages` with its parts, `ControlImageDisplay`, `ImageSelector`, the pickers, `ImagingCapture`, `FormPatientForms`, `FormSheetFillEdit`, `FrmEFormFillEdit`, `FormFormPatEdit`, `FormLetterMerges`, `LabelSingle` and the data methods they call) with the specification of OpenPMS-Dental-API as it stood on 2026-12-27.
 By reading only: nothing was run, the service's code was not read, and the sizes are estimates unless a measurement is named. How the saves of this area go through the API is in [api-images-forms.md](../specs/api-images-forms.md); this note is about reading.
@@ -42,7 +42,7 @@ The parts below say what was needed when both were compared. This is what the sp
 | A13 | `getSheetWhole` has the number of each picture (`Pictures`), of a document with its version | loads them at the same time |
 | Rights | `getSheetWhole` says which permission opens which kind of sheet; any module's opens an eForm. Whoever may open a sheet may open its pictures and the PDF it is kept as, with `SheetNum`; those of a new sheet with `SheetDefNum` and `PatNum` | a sheet made by Copy or Pre-fill can have pictures that are not the newest: they are asked for with the earlier sheet's number |
 
-**To choose an image** for a sheet, an e-mail or a task without the permission of Images: `getImagesToChoose`, and the image itself with the same words (`For`, `PatNum`). It leaves out hidden categories so far; the pickers show them, marked as hidden, as the list does (Q1), so the service is to name them. The attachments of a claim and Reconcile Medications are not in it yet.
+**To choose an image** for a sheet, an e-mail or a task without the permission of Images: `getImagesToChoose`, and the image itself with the same words (`For`, `PatNum`). It names hidden categories too, and the pickers show them marked as hidden, as the list does (Q1). `Claim` and `Medications` give each document by itself, those in mounts too.
 
 **An image that an older version filed** and whose date was changed since: `findCaptures` does not read the text of the audit trail, as the program does. It answers `Unknown` with `CandidateDocNums`: the images entered in the audit trail from 1 minute before to 5 minutes after it was taken, the nearest first. A person decides. The program shows these candidates in place of its own finding, and never files such an image by itself.
 
@@ -405,3 +405,89 @@ B1 to B4 are fixed in the program, each with its test. B5 to B8 end with the mov
 
 The service's code. Plug-ins' hooks. The bridges to other imaging programs, the scanner's and camera's vendor code. The windows that make statements, claims and treatment plans as sheets. `SheetFiller` only for what it takes, not field by field. How many questions a new sheet asks was not counted, and no size was measured.
 EOB and amendment images (`FormImages`) belong to payments and to the EHR windows.
+
+# Part 4. The Images module, built
+
+## 15. Built
+
+Switched off (`ApiRouting.IsReadRouted`): until it is on, everything below reads the database and the image folder as before.
+
+| Part | Where |
+|---|---|
+| The module's question, and its answer made into the list's rows; the list to choose from | `OpenPmsDentalBusiness/Api/Images/ImagesModuleReads.cs` |
+| One image or mount with all that is shown with it, and for whom it is opened (`ImageAccess`) | `ImageViewReads.cs`; one record for an action, `ImageRecords.cs`; the other image of a pair, `ImagePairReads.cs` |
+| The files, whole and small | `ImageFiles.cs` |
+| The module: patient, list, saves, signature | `ControlImages.Reads.cs`, and branches in `ControlImages.cs` |
+| An image or mount on the screen, floating windows too | `ControlImageDisplay.Reads.cs`, and branches in `ControlImageDisplay.cs` |
+| Image Info, Edit Mount, the image's filters | `FrmDocInfo`, `FrmMountEdit`, `ControlImageEnhance` |
+| Choosing an image | `FormImagePickerPatient.Reads.cs`, and who opens it: `EmailAttachL`, `FormSheetFieldEditPatImage`, `FormTaskAttachmentEdit`; Reconcile Medications: `FormImageSelect`, `FormMedicationReconcile` |
+
+How it behaves:
+
+- **A patient is one call** (`getImagesModule`), **an image or mount one more, and then its files.** The module asks the database nothing. The window goes on at once; nothing works on the patient or the image before any more. After 0.15 seconds
+  "Loading..." stands in place of the content, over the image alone when the list is there.
+- **Shown again without a change** costs no call, and the image stays. Coming back from another module is an opening, with its line in the Audit Trail, which the service writes; reading once more is none.
+- **A save brings the screen along** that the service offers with it: most of them the list, those of a mount's slots the mount too. An image or mount that is not in it follows with one call, and its file only when it is another one.
+- **What another computer changes** shows by itself, in the list and on the image. While somebody draws, drags, crops, takes X-rays or has the image's window open, the change waits until they are done. An image that was deleted or moved
+  elsewhere says so in its own place; no message stands in the way.
+- **No answer:** the text says why, and the images come as soon as there is one. The list stays when only an image cannot be had. A file that is missing, one that is damaged and one that cannot be given now are told apart, by the file's
+  name, never a path.
+- **Files** come through the API only (`getDocumentFile`). One that was read stays in memory until somebody else signs in, 256 MB in all, and each later use asks only whether it is still the same. A PDF, a video, "Open File" and a double click
+  on a file work with a copy on this computer. The copy for another program is read-only, so that program says that changes are not kept.
+- **Small pictures** come as they did, one by one behind the list; one that is missing is made here and given to the API. One of a mount that was changed elsewhere is made anew (B7).
+- **Hidden categories** are shown and marked as before (B3); in the pickers too, as `getImagesToChoose` names them.
+- **An image for a sheet, an e-mail, a task or Reconcile Medications** is asked for with these words (`For`), so its reader needs no right to the Images module; what is written about it (note, signature) is not in such an answer.
+- **A signature** is checked in the background, since that needs the file. When the file cannot be had it says "The signature cannot be checked now." and is not called invalid.
+
+**Differences on purpose:**
+
+| | Before | Through the API |
+|---|---|---|
+| Image Info, size | read from the folder | shown when the file is in memory, as it is after the image was looked at; nobody waits for a file to be told its size |
+| Image Info, file | the whole path on the server | the file's name |
+| Open File, a double click on a file | the file itself, where another program could change it past Open PMS | a copy that cannot be changed |
+| A new task's or sheet's image, a delete or a move that is refused | asked for by the program first | the API refuses with the reason |
+| Print All in Category | not with images in cloud storage | always; mounts count among those that "are not printed" |
+| Reconcile Medications | not with images in the database | always |
+
+**Left with other pieces:** forms, letters and labels (part 2); a claim's attachments (`FormImageSelectClaimAttach`, `FormImagePickerDXC`) with the claims; the images of the EHR's lab orders (`FormEhrLabImageEdit`), for which the service has no
+purpose to ask with; the new family after Add Patient, which Edit Patient opens and which belongs to that window's piece.
+
+**The EHR's simple list of patients** (`FormEhrPatientSelectSimple`) searches in the background since, in both modes.
+
+**What the service lacks:** a purpose (`For`) for the images of an EHR lab order; an operation that takes a changed file for a document that is there (nothing in the program needs it since the copies are read-only); the size of a file in
+`getDocumentView`, if Image Info is to show it always.
+
+Tests: `OpenPmsApiTests/ImagesModuleTests` (the module itself both ways: the list with the hidden category, each kind of image, toolbars and note, to the pixel; every row column by column; no question to the database; calls; what works while
+an answer is on the way; no answer; changes and saves; Image Info, the pickers, a sheet's image, Reconcile Medications), `ImageFilesTests` (files, copies, small pictures, access), and three screens of `ReadBudgets.tsv` in `ImagesScreens`.
+
+## 16. The measure
+
+What [api-reads.md, 15.4](../specs/api-reads.md#154-the-measure) asks for, as [for the day of the schedule](READS-S2.md#g-the-measure) and with the same limits: the stand-in answers at once, and drawing is not in the times.
+
+**Times,** taken as for the schedule (`ReadBudgetTests.MeasureScreens`), with two patients who have 80 X-rays and two mounts of 18 each:
+
+| Screen | Budget, cable / Wi-Fi | Through the API, 0.3 / 3 / 10 ms delay | From the database, 0.3 / 3 / 10 ms delay |
+|---|---|---|---|
+| Images, change of patient | 30 / 60 ms, 1 call | 2 / 5 / 12 ms, 1 call | 6 / 25 / 75 ms |
+| One X-ray, until its file is here | no later than today, 1 call and its file | 15 / 19 / 35 ms, 1 call and its file | 5 / 13 / 34 ms, with the file on this computer's disk |
+| A mount of 18, its frame and texts | 30 / 50 ms, 1 call | 2 / 5 / 14 ms, 1 call | 4 / 18 / 54 ms |
+
+**The X-ray's two times are not compared by the test:** today's way took the 2.4 MB from the disk of the computer that measured, while a practice's lie on another computer, where the network brings them both ways; on a cable of 1 Gbit/s
+that alone is about 20 ms. What the API's way adds to that is seen in the trial with the service.
+
+**Methods and values.** The patient, the list, an image with its filters, drawings, signature and pair, a mount with its items, guides, images and texts, the findings of an analysis, the pickers' list, the files and the small pictures. A walk through the
+module with one image of each kind asks the database more than 20 questions today and none through the API (`ThroughTheApi_ThePatientAndTheImages_CostTheWindowNoQuestionToTheDatabase`). `EveryRow_IsTheSame_ColumnByColumn` compares the rows column by column, and
+`TheListAndEachImage_LookTheSame_FromTheDatabase_AndFromTheApi` the list, the toolbars, the note and the pictures.
+
+**Differences found so far,** by reading the code and by comparing with the stand-in:
+
+| Kind | How many |
+|---|---|
+| The API's: what was missing for the module, its images and its pickers (A1 to A7, A14) | 8, all in its specification since; what is open stands at the end of section 15 |
+| Decisions (Q1, and the table in section 15) | 7 |
+| The program's own faults | 7: B1, B3 and B4 before, B6 to B8 with the reading, and the picture in Reconcile Medications |
+
+**Time spent on the program's side,** by the AI assistant that built it, from the first line of code to the last picture: about 1.5 hours of work and 16 hours of waiting, for 55 runs of builds and tests (those for the long paths of the image folder among them). The comparison (parts 1 and 3), the specification and the service are not in it.
+
+**Not known yet,** because it needs the trial with the service: the differences on the same data in both, and how many rounds it takes until there is none.

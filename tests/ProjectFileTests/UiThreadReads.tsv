@@ -42,9 +42,9 @@ ControlCameraSession	5
 ControlChart	78
 ControlFamily	43
 ControlFamilyEcw	1
-ControlImageDisplay	32
+ControlImageDisplay	37
 ControlImageEnhance	4
-ControlImages	27
+ControlImages	29
 ControlManage	8
 ControlTreat	54
 ControlVideoPlayer	3
@@ -70,7 +70,7 @@ DictationVisitNoteWriter	2
 DocumentWindows	9
 EdgeExpressL	1
 EdsValidationL	8
-EmailAttachL	6
+EmailAttachL	8
 EmailPreviewControl	14
 EtransL	29
 FeeL	5
@@ -235,7 +235,6 @@ FormEhrNotPerformed	8
 FormEhrNotPerformedEdit	3
 FormEhrPatListResults	2
 FormEhrPatientExport	3
-FormEhrPatientSelectSimple	1
 FormEhrPatientSmoking	11
 FormEhrProviderKeyEdit	1
 FormEhrProviderKeys	1
@@ -312,7 +311,7 @@ FormIcd10s	1
 FormIcd9s	1
 FormImageCatMerge	2
 FormImagePickerDXC	9
-FormImagePickerPatient	4
+FormImagePickerPatient	6
 FormImageSelect	1
 FormImageSelectClaimAttach	9
 FormImages	5
@@ -368,7 +367,7 @@ FormMedPat	2
 FormMedical	22
 FormMedicationEdit	7
 FormMedicationMerge	1
-FormMedicationReconcile	6
+FormMedicationReconcile	8
 FormMedications	2
 FormMultiVisitGroup	1
 FormOIDRegistryInternal	2
@@ -563,7 +562,7 @@ FormSheetDefs	1
 FormSheetExport	1
 FormSheetFieldCheckBox	2
 FormSheetFieldComboBox	1
-FormSheetFieldEditPatImage	3
+FormSheetFieldEditPatImage	5
 FormSheetFieldExam	1
 FormSheetFieldImage	2
 FormSheetFillEdit	17
@@ -596,7 +595,7 @@ FormSupplyReceive	5
 FormSupplyStock	8
 FormSupplyUsageReport	2
 FormTPsign	3
-FormTaskAttachmentEdit	9
+FormTaskAttachmentEdit	10
 FormTaskAttachments	3
 FormTaskEdit	19
 FormTaskHist	3
@@ -706,7 +705,7 @@ FrmInsPendingReview	9
 FrmInsPlanSelect	3
 FrmInsSelectSubscr	6
 FrmMountAndAcquire	1
-FrmMountEdit	4
+FrmMountEdit	3
 FrmMountGroup	1
 FrmMountLayoutEdit	1
 FrmPatFieldPickItem	1

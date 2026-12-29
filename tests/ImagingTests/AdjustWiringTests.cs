@@ -68,7 +68,8 @@ namespace ImagingTests {
 			StringAssert.Contains(body,"&& bitmapFiltered==null) {","No second brightness/contrast.");
 			StringAssert.Contains(MethodBody(helper,"public static Bitmap GetImageCroppedDicom(Document document,BitmapDicom bitmapDicom,bool doSaveCropConversion,"),
 				"ImageAdjust.WindowDicom(bitmapDicom,document.WindowingMin,document.WindowingMax,imageAdjustSettings);","DICOM thumbnails (IMG-P3c-2; the filters passed in, so a claim render stays without the database).");
-			StringAssert.Contains(MethodBody(helper,"public static Bitmap LoadBitmap(Document document,string patFolder){"),"WithAdjust(bitmapResult,document)",
+			StringAssert.Contains(MethodBody(helper,"public static Bitmap LoadBitmap(Document document,string patFolder){"),"LoadBitmap(document,patFolder,DocumentAdjusts.GetSettings(document))","The image's saved filters.");
+			StringAssert.Contains(MethodBody(helper,"public static Bitmap LoadBitmap(Document document,string patFolder,ImageAdjustSettings imageAdjustSettings){"),"WithAdjust(bitmapResult,imageAdjustSettings)",
 				"Email attachments, sheet image fields and the pickers (GetBitmapOfDocumentFromDb).");
 			StringAssert.Contains(Read("OpenPmsDentalBusiness","Imaging","ClaimAttachImage.cs"),"|| HasAdjustFilters(document);",
 				"A filtered image is attached as its filtered copy.");

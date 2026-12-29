@@ -259,6 +259,10 @@ namespace OpenPmsDentalBusiness.Api {
 				case ApiArea.Supplies://READS-SETUP
 					arrayOperationIds=new[] { "getSupplier","listSuppliers","listSupplies","listSupplyProcCodes" };
 					break;
+				case ApiArea.Images://READS-IMAGES
+					arrayOperationIds=new[] { "getImagesModule","getDocumentView","getMountView","getImagesToChoose","getDocumentFile","getDocumentThumbnail","getMountThumbnail","saveDocumentThumbnail",
+						"saveMountThumbnail","listDocumentPairs" };
+					break;
 				default:
 					return Array.Empty<string>();
 			}

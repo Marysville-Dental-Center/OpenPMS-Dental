@@ -69,7 +69,7 @@ namespace OpenPmsApi.Tests {
 	///<summary>A screen that reads through the API, as its package builds it: how staff open it, both ways. Each package adds its screens to All.</summary>
 	internal sealed class ReadScreen {
 		///<summary>The screens built so far (docs/specs/api-reads.md, section 15.4).</summary>
-		public static readonly IReadOnlyList<ReadScreen> All=PatientSearchScreens.GetAll().Concat(ScheduleScreens.GetAll()).Concat(FamilyScreens.GetAll()).Concat(AccountScreens.GetAll()).Concat(TasksScreens.GetAll()).Concat(TreatScreens.GetAll()).ToList();
+		public static readonly IReadOnlyList<ReadScreen> All=PatientSearchScreens.GetAll().Concat(ScheduleScreens.GetAll()).Concat(FamilyScreens.GetAll()).Concat(AccountScreens.GetAll()).Concat(TasksScreens.GetAll()).Concat(TreatScreens.GetAll()).Concat(ImagesScreens.GetAll()).ToList();
 
 		///<summary>Its row in ReadBudgets.tsv.</summary>
 		public string Screen { get; }
@@ -80,6 +80,8 @@ namespace OpenPmsApi.Tests {
 		///<summary>The same click with the reads of today, through ReadRig.Database.</summary>
 		public Action<ReadRig> ReadDirect { get; }
 		public Func<RecordedRequest,bool>? IsPicture { get; set; }
+		///<summary>ReadDirect takes a file from this computer's disk, where a practice's lies on another computer: the times of the two are written down and not compared.</summary>
+		public bool IsFileOnThisComputer { get; set; }
 		///<summary>The save itself, for a screen whose budget begins with one: the budget counts what comes beside it.</summary>
 		public Func<RecordedRequest,bool>? IsSave { get; set; }
 		///<summary>After Read, where calls are counted: long enough for a call that comes late.</summary>

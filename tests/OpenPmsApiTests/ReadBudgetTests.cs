@@ -114,7 +114,7 @@ namespace OpenPmsApi.Tests {
 			foreach(ReadScreen readScreen in ReadScreen.All.Count>0 ? ReadScreen.All : new[] { MakeScreen(1,null,_ => Ask(mySqlConnection,5)) }) {
 				foreach(double latency in new[] { 0,ReadBudget.LATENCY_CABLE,ReadBudget.LATENCY_WIFI,10 }) {
 					(double msApi,double msDirect)=readScreen.Measure(readRig,latency);
-					string problem=dictBudgets[readScreen.Screen].CheckTime(latency,msApi,msDirect);
+					string problem=dictBudgets[readScreen.Screen].CheckTime(latency,msApi,readScreen.IsFileOnThisComputer ? double.MaxValue : msDirect);
 					stringBuilder.Append(string.Join("\t",new object[] { latency,readScreen.Screen,Math.Round(msApi,2),Math.Round(msDirect,2),problem }.Select(x => Convert.ToString(x,CultureInfo.InvariantCulture)))+"\r\n");
 					if(problem!="") {
 						listProblems.Add(problem);

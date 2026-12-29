@@ -24,6 +24,7 @@ namespace OpenPmsApi.Tests {
 
 		[TestInitialize]
 		public void Initialize() {
+			Security.CurUser=null;//one that another class's test left would be looked for in the empty list of users
 			_standIn=ListsStandIn.MakeWithAll();
 			_lists=_standIn.SwitchOn();
 		}

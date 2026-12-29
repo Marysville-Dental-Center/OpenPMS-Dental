@@ -20,6 +20,7 @@ using System.Windows.Shapes;
 using System.Windows.Threading;
 using CodeBase;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ImagesArea;
 using OpenPmsDental.UI;//even though they are in this project
 
 namespace WpfControls.UI{
@@ -184,6 +185,10 @@ Only used once in Imaging module.
 		///<summary>Set to false to hide the right click context menu.</summary>
 		[Browsable(false)]
 		public bool IsContextVisible {get;set; } =true;
+
+		///<summary>READS-IMAGES: what the images are chosen for, in a window that is not the Images module. Null: the module.</summary>
+		[Browsable(false)]
+		public ImageAccess Access {get;set;}
 
 		///<summary>Set false to disable the Print option in the right click context menu. True by default.</summary>
 		[Browsable(false)]
@@ -872,11 +877,25 @@ Only used once in Imaging module.
 		///example) is given up. The documents' rows come with one question.</summary>
 		private void LoadThumbnails(){
 			string patFolder=_patFolder;
+			long patNum=_patient?.PatNum??0;
+			bool isReadThroughApi=ImageFiles.IsOn;//READS-IMAGES
+			ImageAccess imageAccess=Access;
 			List<(Image image,NodeObjTag nodeObjTag)> listThumbnails=_listThumbnails.FindAll(x => x.nodeObjTag.MountNum>0 || x.nodeObjTag.DocNum>0);
 			List<long> listDocNums=listThumbnails.FindAll(x => x.nodeObjTag.DocNum>0).Select(x => x.nodeObjTag.DocNum).ToList();
 			Lazy<Dictionary<long,Document>> lazyDocuments=new Lazy<Dictionary<long,Document>>(() => Documents.GetByNums(listDocNums).ToDictionary(x => x.DocNum));
 			List<Func<System.Threading.CancellationToken,BitmapImage>> listLoads=new List<Func<System.Threading.CancellationToken,BitmapImage>>();
 			foreach((Image image,NodeObjTag nodeObjTag) in listThumbnails){
+				if(isReadThroughApi){
+					DataRow dataRow=nodeObjTag.DataRow;
+					string fileName=GetText(dataRow,ImagesTable.COLUMN_FILE_NAME);
+					string hasSmall=GetText(dataRow,ImagesTable.COLUMN_HAS_SMALL);
+					string version=GetText(dataRow,ImagesTable.COLUMN_SMALL_VERSION);
+					listLoads.Add(x => {
+						using IDisposable access=ImageAccess.Use(imageAccess);
+						return ToBitmapImage(ImageFiles.GetSmallPicture(nodeObjTag.DocNum,nodeObjTag.MountNum,patNum,fileName,hasSmall,version));
+					});
+					continue;
+				}
 				listLoads.Add(x => {
 					if(nodeObjTag.DocNum==0){
 						return ToBitmapImage(Mounts.GetThumbnail(nodeObjTag.MountNum,patFolder));
@@ -896,6 +915,22 @@ Only used once in Imaging module.
 					listThumbnails[i].image.Source=bitmapImage;
 				}
 			});
+		}
+
+		///<summary>READS-IMAGES: a column that only the API's list has.</summary>
+		private static string GetText(DataRow dataRow,string column){
+			return dataRow!=null && dataRow.Table.Columns.Contains(column) ? dataRow[column].ToString() : "";
+		}
+
+		///<summary>READS-IMAGES: a row of the list, null when it is not in it.</summary>
+		public DataRow GetRow(EnumImageNodeType nodeType,long key){
+			return _listNodeObjTags.FirstOrDefault(x => x.NodeType==nodeType && nodeType!=EnumImageNodeType.Category && x.GetPriKey()==key)?.DataRow;
+		}
+
+		///<summary>READS-IMAGES: whether the list of the API says that the image has no small picture, or does not know.</summary>
+		public bool IsSmallPictureMissing(EnumImageNodeType nodeType,long key){
+			DataRow dataRow=GetRow(nodeType,key);
+			return dataRow!=null && GetText(dataRow,ImagesTable.COLUMN_HAS_SMALL)!="1";
 		}
 
 		///<summary>For a background thread. Disposes bitmap.</summary>
@@ -1216,7 +1251,8 @@ Only used once in Imaging module.
 					return;
 				}
 				if(_nodeObjTagSelected.NodeType==EnumImageNodeType.Document) {
-					Document document=Documents.GetByNum(_nodeObjTagSelected.DocNum,doReturnNullIfNotFound:true);
+					Document document=ImageFiles.IsOn ? new Document { DocNum=_nodeObjTagSelected.DocNum,FileName=GetText(_listNodeObjTags[idx].DataRow,ImagesTable.COLUMN_FILE_NAME) }
+						: Documents.GetByNum(_nodeObjTagSelected.DocNum,doReturnNullIfNotFound:true);
 					if(document==null) {
 						return;//The document was deleted by another instance of the program.
 					}
@@ -1373,11 +1409,23 @@ Only used once in Imaging module.
 			if(PrefC.AtoZfolderUsed!=DataStorageType.LocalAtoZ) {
 				return;
 			}
-			string patFolder=ImageStore.GetPatientFolder(_patient,ImageStore.GetPreferredAtoZpath());
 			string[] stringArray=new string[0];
 			if(_nodeObjTagSelected.NodeType==EnumImageNodeType.Document){
-				Document document=Documents.GetByNum(_nodeObjTagSelected.DocNum);
-				string filePath=StoredFiles.TryGetPath(patFolder,document);
+				string filePath;
+				if(ImageFiles.IsOn){
+					Cursor=Cursors.Wait;
+					filePath=null;
+					Document document=new Document { DocNum=_nodeObjTagSelected.DocNum,FileName=GetText(_nodeObjTagSelected.DataRow,ImagesTable.COLUMN_FILE_NAME) };
+					bool isRead=OpenPmsDental.SetupListsL.TrySave(() => filePath=ImageFiles.MakeNamedCopy(document));
+					Cursor=Cursors.Arrow;
+					if(!isRead){
+						return;
+					}
+				}
+				else{
+					string patFolder=ImageStore.GetPatientFolder(_patient,ImageStore.GetPreferredAtoZpath());
+					filePath=StoredFiles.TryGetPath(patFolder,Documents.GetByNum(_nodeObjTagSelected.DocNum));
+				}
 				if(!File.Exists(filePath)) {
 					return;
 				}

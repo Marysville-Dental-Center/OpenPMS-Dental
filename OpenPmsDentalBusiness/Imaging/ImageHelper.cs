@@ -623,11 +623,8 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>bitmap with the document's saved adjust filters (IMG-P3), after its brightness/contrast. Returns bitmap itself when there are
 		///none; otherwise a filtered copy, and bitmap is disposed.</summary>
-		private static Bitmap WithAdjust(Bitmap bitmap,Document document) {
-			if(bitmap==null || document==null || document.DocNum==0) {
-				return bitmap;
-			}
-			Bitmap bitmapFiltered=ImageAdjust.ApplyToCopy(bitmap,DocumentAdjusts.GetForDoc(document.DocNum)?.ToSettings());
+		private static Bitmap WithAdjust(Bitmap bitmap,ImageAdjustSettings imageAdjustSettings) {
+			Bitmap bitmapFiltered=ImageAdjust.ApplyToCopy(bitmap,imageAdjustSettings);
 			if(bitmapFiltered==null) {
 				return bitmap;
 			}
@@ -643,6 +640,11 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>Loads bitmap from disk, resizes, applies bright/contrast. Does not rotate or crop. Null when it cannot be read.</summary>
 		public static Bitmap LoadBitmap(Document document,string patFolder){
+			return LoadBitmap(document,patFolder,DocumentAdjusts.GetSettings(document));
+		}
+
+		///<summary>LoadBitmap with the image's saved filters, null for none.</summary>
+		public static Bitmap LoadBitmap(Document document,string patFolder,ImageAdjustSettings imageAdjustSettings){
 			//EnumLoadBitmapType loadBitmapType){//we're just going to do OnlyIdx
 			Bitmap bitmapTemp=null;
 			Bitmap bitmapResult=null;
@@ -665,7 +667,6 @@ namespace OpenPmsDentalBusiness {
 			if(IsDicomPath(document.FileName)){
 				bitmapTemp?.Dispose();
 				//IMG-P3c-2: noise reduction and sharpening on the 16-bit data, the rest after the window
-				ImageAdjustSettings imageAdjustSettings=document.DocNum>0 ? DocumentAdjusts.GetForDoc(document.DocNum)?.ToSettings() : null;
 				return ImageAdjust.WindowDicom(bitmapDicomRaw,document.WindowingMin,document.WindowingMax,imageAdjustSettings);
 			}
 			try{
@@ -673,7 +674,7 @@ namespace OpenPmsDentalBusiness {
 				//jordan I redid my math a few months later, and it's WxHx4, not 24.  Size in memory should not be a problem, 
 				//so now I don't know why it chokes on large images or why I've watched my memory usage climb to 1G when loading images.  Revisit.
 				ApplyColorSettings(bitmapResult,document.WindowingMin,document.WindowingMax);
-				bitmapResult=WithAdjust(bitmapResult,document);//IMG-P3
+				bitmapResult=WithAdjust(bitmapResult,imageAdjustSettings);//IMG-P3
 				//_bitmapRaw=new Bitmap(bitmapTemp);//or it can crash here
 				bitmapTemp.Dispose();//frees up the lock on the file on disk
 			}

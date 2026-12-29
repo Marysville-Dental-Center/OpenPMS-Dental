@@ -190,7 +190,7 @@ namespace OpenPmsDentalBusiness {
 			if(PrefC.AtoZfolderUsed==DataStorageType.InDatabase) {
 				return;
 			}
-			string patFolder=GetPatientFolder(pat,GetPreferredAtoZpath());
+			string patFolder=ImageFiles.IsOn ? "" : GetPatientFolder(pat,GetPreferredAtoZpath());
 			if(ImagesCalls.IsOn()) {//MA-ROUTE-IMAGES: the images show without it, so it stops nothing
 				try {
 					DocumentSaves.Adopt(pat.PatNum,x => GetFirstWindow(x,patFolder));
@@ -251,7 +251,12 @@ namespace OpenPmsDentalBusiness {
 			byte[] textbytes;
 			byte[] filebytes=new byte[1];
 			string pathTemp=null;
-			if(PrefC.AtoZfolderUsed==DataStorageType.InDatabase){
+			if(ImageFiles.IsFor(patFolder)) {//READS-IMAGES. Of an image that is kept in the database the file has never been part of it.
+				if(PrefC.AtoZfolderUsed!=DataStorageType.InDatabase && (includeFileInHash || CloudStorage.IsCloudStorage)) {
+					filebytes=ImageFiles.GetBytes(doc);
+				}
+			}
+			else if(PrefC.AtoZfolderUsed==DataStorageType.InDatabase){
 				patFolder=ODFileUtils.CombinePaths(Path.GetTempPath(),ProgramNames.TempFolderName);
 				byte[] rawData=Convert.FromBase64String(doc.RawBase64);
 				pathTemp=StoredFiles.TryGetPath(patFolder,doc);
@@ -288,6 +293,10 @@ namespace OpenPmsDentalBusiness {
 		///<summary>SPEED step 3: a picture's file in the image folder, open so that others can delete or replace it meanwhile (OpenImage's bitmap locks it until it is disposed). For
 		///OpenImage(Stream); dispose it after that bitmap. Null: no such file or not an image, or the images are kept elsewhere: OpenImage says what there is.</summary>
 		public static Stream OpenImageStream(Document doc,string patFolder) {
+			if(ImageFiles.IsFor(patFolder)) {//READS-IMAGES
+				byte[] arrayBytes=HasImageExtension(doc.FileName) ? ImageFiles.GetBytes(doc) : Array.Empty<byte>();
+				return arrayBytes.Length==0 ? null : new MemoryStream(arrayBytes,writable:false);
+			}
 			if(PrefC.AtoZfolderUsed!=DataStorageType.LocalAtoZ) {
 				return null;
 			}
@@ -328,6 +337,14 @@ namespace OpenPmsDentalBusiness {
 		public static DicomImageReadResult OpenBitmapDicomResult(Document doc,string patFolder,string localPath=""){
 			if(doc==null || doc.FileName==null || !ImageHelper.IsDicomPath(doc.FileName)){
 				return new DicomImageReadResult(DicomImageReadStatus.NotDicom,"The document is not a .dcm file.",null,null);
+			}
+			if(ImageFiles.IsFor(patFolder)) {//READS-IMAGES
+				byte[] arrayBytes=ImageFiles.GetBytes(doc);
+				if(arrayBytes.Length==0) {
+					return new DicomImageReadResult(DicomImageReadStatus.FileError,"The file could not be downloaded.",null,null);
+				}
+				using MemoryStream memoryStream=new MemoryStream(arrayBytes,writable:false);
+				return DicomHelper.ReadStreamResult(memoryStream);
 			}
 			string path=PrefC.AtoZfolderUsed==DataStorageType.InDatabase ? null : StoredFiles.TryGetPath(patFolder,doc);
 			if(path==null && PrefC.AtoZfolderUsed!=DataStorageType.InDatabase) {
@@ -390,6 +407,10 @@ namespace OpenPmsDentalBusiness {
 		public static Bitmap OpenImage(Document doc,string patFolder,string localPath="") {
 			using FileMonitorScope fileMonitorScope=FileMonitor.Begin(FileMonitorAction.Read,patFolder,doc?.FileName);
 			//todo: use a stream so that the returned bitmap does not have a file lock.
+			if(ImageFiles.IsFor(patFolder)) {//READS-IMAGES. The stream has nothing to dispose, and a bitmap needs it for as long as it lives.
+				Stream stream=OpenImageStream(doc,patFolder);
+				return stream==null ? null : OpenImage(stream);
+			}
 			if(PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ) {
 				string srcFileName=StoredFiles.TryGetPath(patFolder,doc);
 				if(srcFileName!=null && HasImageExtension(srcFileName)) {
@@ -551,6 +572,9 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>Empty when there is no such file, or the document's name is not used (StoredFiles).</summary>
 		public static byte[] GetBytes(Document doc,string patFolder) {
+			if(ImageFiles.IsFor(patFolder)) {//READS-IMAGES
+				return ImageFiles.GetBytes(doc);
+			}
 			using FileMonitorScope fileMonitorScope=FileMonitor.Begin(FileMonitorAction.Read,patFolder,doc?.FileName);
 			string path=StoredFiles.TryGetPath(patFolder,doc);
 			if(path==null) {
@@ -583,7 +607,7 @@ namespace OpenPmsDentalBusiness {
 				using Bitmap bitmap=OpenImage(document,patFolder);
 				return bitmap==null ? Size.Empty : bitmap.Size;
 			}
-			catch(Exception ex) when(ex is IOException || ex is ArgumentException || ex is OutOfMemoryException || ex is FormatException || ex is ODException) {
+			catch(Exception ex) when(ex is IOException || ex is ArgumentException || ex is OutOfMemoryException || ex is FormatException || ex is ODException || ex is Api.ApiException) {
 				Logger.WriteLine("FB-2b-2: the size of DocNum "+document.DocNum+" was not read: "+ex.GetType().Name,"MountRegroup");
 				return Size.Empty;
 			}
@@ -591,13 +615,16 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>GetImageSize for a caller that does not have the patient's folder.</summary>
 		public static Size GetImageSize(Document document) {
-			string patFolder=PrefC.AtoZfolderUsed==DataStorageType.InDatabase ? "" : GetPatientFolder(Patients.GetPat(document.PatNum),GetPreferredAtoZpath());
+			string patFolder=PrefC.AtoZfolderUsed==DataStorageType.InDatabase || ImageFiles.IsOn ? "" : GetPatientFolder(Patients.GetPat(document.PatNum),GetPreferredAtoZpath());
 			return GetImageSize(document,patFolder);
 		}
 
 		///<summary>The document's file bytes wherever they are stored: the patient's folder, cloud storage, or the row's RawBase64 when images are
 		///stored in the database. Empty if there is no file. Used for chart letters, whose hash and signature are bound to these bytes.</summary>
 		public static byte[] GetDocumentFileBytes(Document doc,string patFolder) {
+			if(ImageFiles.IsFor(patFolder)) {//READS-IMAGES
+				return ImageFiles.GetBytes(doc);
+			}
 			if(PrefC.AtoZfolderUsed==DataStorageType.InDatabase) {
 				if(string.IsNullOrEmpty(doc.RawBase64)) {
 					return new byte[0];
@@ -1242,6 +1269,12 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary> Save a Document to another location on the disk (outside of Open Dental). </summary>
 		public static void Export(string saveToPath,Document doc,Patient pat) {
+			if(ImageFiles.IsOn) {//READS-IMAGES
+				if(!ImageFiles.CopyTo(doc,saveToPath)) {
+					throw new FileNotFoundException(Lans.g("ImageStore","File not found:")+" "+doc.FileName);
+				}
+				return;
+			}
 			if(PrefC.AtoZfolderUsed==DataStorageType.InDatabase) {
 				byte[] rawData=ImagesInDatabase.FromRawBase64Document(doc.RawBase64);
 				using(FileStream file=new FileStream(saveToPath,FileMode.Create,FileAccess.Write)) {
@@ -1712,6 +1745,9 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>The thumbnail will then be recreated in Documents.GetThumbnail.</summary>
 		public static void DeleteThumbnailImage(Document doc,string patFolder) {
+			if(ImageFiles.IsFor(patFolder)) {//READS-IMAGES: the API takes it away with the change
+				return;
+			}
 			/*if(ImageStoreIsDatabase) {
 				using(IDbConnection connection = DataSettings.GetConnection())
 				using(IDbCommand command = connection.CreateCommand()) {

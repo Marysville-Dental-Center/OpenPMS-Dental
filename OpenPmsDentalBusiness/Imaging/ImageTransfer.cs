@@ -101,7 +101,7 @@ namespace OpenPmsDentalBusiness {
 					moveResult.Error=refusal!="" ? refusal : Lans.g("ContrImages","The images could not be moved:")+" "+ex.Message;
 				}
 				if(moveResult.Error=="") {//this program made these pictures
-					string folderOld=ImageStore.GetPatientFolder(patientFrom,ImageStore.GetPreferredAtoZpath());
+					string folderOld=ImageFiles.IsOn ? "" : ImageStore.GetPatientFolder(patientFrom,ImageStore.GetPreferredAtoZpath());
 					listDocumentsSeen.ForEach(x => ImageStore.DeleteThumbnailOfDeletedDocument(x,folderOld));
 					if(mountSeen!=null) {
 						ImageStore.DeleteThumbnailOfDeletedMount(mountSeen,folderOld);
@@ -360,12 +360,12 @@ namespace OpenPmsDentalBusiness {
 		public static Document CopyDocument(Document documentFrom,Patient patientFrom,Patient patientTo,long docCategory,MountItem? mountItemTo,
 			bool doCopyDrawings,Action<string>? actionWarn=null)
 		{
-			string folderFrom=ImageStore.GetPatientFolder(patientFrom,ImageStore.GetPreferredAtoZpath());
+			string folderFrom=ImageFiles.IsOn ? "" : ImageStore.GetPatientFolder(patientFrom,ImageStore.GetPreferredAtoZpath());
 			if(ImagesCalls.IsOn()) {//MA-ROUTE-IMAGES
 				List<long> listDocNums=MountSaves.Copy(documentFrom.DocNum,0,patientTo.PatNum,docCategory,mountItemTo?.MountItemNum??0,doCopyDrawings,
 					doCopyDrawings ? ImageStore.GetImageSize(documentFrom,folderFrom) : Size.Empty,out long _,out int countWithoutFindings);
 				WarnWithoutFindings(countWithoutFindings,actionWarn);
-				return Documents.GetByNum(listDocNums[0]);
+				return ImageRecords.GetDocument(listDocNums[0],patientTo.PatNum)??new Document();
 			}
 			Document document=ImportCopy(documentFrom,folderFrom,patientTo,docCategory);
 			try {
@@ -401,7 +401,7 @@ namespace OpenPmsDentalBusiness {
 			if(ImagesCalls.IsOn()) {//MA-ROUTE-IMAGES
 				MountSaves.Copy(0,mountFrom.MountNum,patientTo.PatNum,docCategory,0,doCopyDrawings,Size.Empty,out long mountNumCopy,out int countWithoutFindings);
 				WarnWithoutFindings(countWithoutFindings,actionWarn);
-				return Mounts.GetByNum(mountNumCopy);
+				return ImageRecords.GetMount(mountNumCopy,patientTo.PatNum)??new Mount();
 			}
 			Patient patientFrom=Patients.GetPat(mountFrom.PatNum);
 			string folderFrom=ImageStore.GetPatientFolder(patientFrom,ImageStore.GetPreferredAtoZpath());

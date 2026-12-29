@@ -520,6 +520,11 @@ namespace OpenPmsDentalBusiness.Api {
 			return SendWaiting(apiCall,() => _apiTransport.SendForMedia(apiCall,mediaTypesAllowed));
 		}
 
+		///<summary>READS-IMAGES: as Send, for a stored file (ApiTransport.SendForFile).</summary>
+		public ApiFileAnswer SendForFile(ApiCall apiCall,System.IO.Stream streamTarget,long lengthMax) {
+			return SendWaiting(apiCall,() => _apiTransport.SendForFile(apiCall,streamTarget,lengthMax));
+		}
+
 		///<summary>API-READS G12: a save names the open screen it is made for, and tells it what came of it (ApiSaveScope). Here, as not every area's saves go through ApiKeptSaves.Send.</summary>
 		private static async ValueTask<ApiResponse<T>> SendAndTell<T>(ApiCall apiCall,Func<ValueTask<ApiResponse<T>>> funcSend) where T:class {
 			ApiSaveScope.Notice? notice=ApiSaveScope.Begin(apiCall);

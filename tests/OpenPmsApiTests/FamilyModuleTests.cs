@@ -95,7 +95,7 @@ namespace OpenPmsApi.Tests {
 		#region The rig
 		///<summary>The module in a window far off the screen, with both ways to read.</summary>
 		private sealed class ModuleRig:IDisposable {
-			private readonly Form _form=new Form { StartPosition=FormStartPosition.Manual,Location=new Point(-6000,0),ShowInTaskbar=false,ClientSize=new Size(1500,900) };
+			private readonly Form _form;
 			private readonly bool _isApi;
 			private readonly Dictionary<long,FamilyFacts> _dictFacts=new Dictionary<long,FamilyFacts>();
 			public readonly ControlFamily Module=new ControlFamily { Dock=DockStyle.Fill };
@@ -104,7 +104,8 @@ namespace OpenPmsApi.Tests {
 			///<summary>What the module told the main window, in order.</summary>
 			public readonly List<string> ListTold=new List<string>();
 
-			public ModuleRig(bool isApi) {
+			///<summary>isHosted: in a window of the program, as in the main window.</summary>
+			public ModuleRig(bool isApi,bool isHosted=false) {
 				_isApi=isApi;
 				ScratchDb.Connect(_dbName);
 				if(isApi) {
@@ -127,7 +128,13 @@ namespace OpenPmsApi.Tests {
 				Security.CurUser=Userods.GetFirstOrDefault(x => !x.IsHidden);
 				GlobalFormOpenDental.EventPatientSelected+=PatientSelected;
 				Module.ModuleRefreshed+=(sender,patNum) => ListTold.Add("refreshed "+GetName(patNum));
-				_form.Controls.Add(Module);
+				_form=isHosted ? new ModuleHost(Module) : new Form { ClientSize=new Size(1500,900) };
+				_form.StartPosition=FormStartPosition.Manual;
+				_form.Location=new Point(-6000,0);
+				_form.ShowInTaskbar=false;
+				if(!isHosted) {
+					_form.Controls.Add(Module);
+				}
 				_form.Show();
 				Module.InitializeOnStartup();
 			}
@@ -377,7 +384,7 @@ namespace OpenPmsApi.Tests {
 		[Timeout(180000)]
 		public void WhileAPatientIsOnTheWay_NothingWorksOnTheOneBefore_AndTheWindowDoesNotWait() {
 			WindowRig.Run(() => {
-				using ModuleRig moduleRig=new ModuleRig(isApi:true);
+				using ModuleRig moduleRig=new ModuleRig(isApi:true,isHosted:true);
 				moduleRig.Show(_familyDb.Anna);
 				moduleRig.ListTold.Clear();
 				using ManualResetEventSlim holdReads=new ManualResetEventSlim();

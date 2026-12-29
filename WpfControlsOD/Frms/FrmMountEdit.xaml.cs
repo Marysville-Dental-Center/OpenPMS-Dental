@@ -63,7 +63,9 @@ namespace OpenPmsDental {
 
 		///<summary>Image Edit for the mount's date, and Signed Image Edit when one of its images is signed. Shows why not.</summary>
 		private bool IsAuthorizedToEdit(){
-			return ImageSignaturePermissions.IsAuthorizedToEditMount(MountCur,Documents.GetDocumentsForMountItems(MountItems.GetItemsForMount(MountCur.MountNum)));
+			List<Document> listDocuments=null;
+			return ImageSaveL.TryRead(() => listDocuments=ImageRecords.GetDocumentsInMount(MountCur.MountNum,MountCur.PatNum))
+				&& ImageSignaturePermissions.IsAuthorizedToEditMount(MountCur,listDocuments);
 		}
 
 		private void butLayout_Click(object sender,EventArgs e) {

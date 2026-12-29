@@ -948,7 +948,7 @@ namespace OpenPmsDental{
 		#region Methods - Event Handlers - Misc
 		private void ControlChart_ImageClick(object sender, EventArgsImageClick e){
 			if(controlImages!=null){
-				controlImages.LaunchFloaterFromChart(e.PatNum,e.DocNum,e.MountNum);
+				controlImages.LaunchFloaterFromChart(e.PatNum,e.DocNum,e.MountNum,controlChart.Pd?.Patient);
 			}
 		}
 

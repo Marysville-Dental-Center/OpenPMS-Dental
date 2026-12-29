@@ -109,7 +109,9 @@ namespace CLAIMDCMTests {
 			//M16 integration follow-up: the mount render for a claim converts a pre-21.4 crop of a DICOM item on its in-memory copy only, so
 			//attaching a mount never writes to the DICOM document's row (the claim path's rule, ClaimAttachDicom).
 			string source=TestSupport.ReadSource("OpenPmsDentalBusiness","Imaging","MountHelper.cs").Replace("\r\n","\n");
-			string mount=MethodBody(source,"public static Bitmap GetBitmapOfMountFromDb(long mountNum,List<Document> listDocumentsDicomUnreadable){");
+			string mountFromDb=MethodBody(source,"public static Bitmap GetBitmapOfMountFromDb(long mountNum,List<Document> listDocumentsDicomUnreadable){");
+			StringAssert.Contains(mountFromDb,"return GetBitmapOfMount(mount,patient,listMountItems,listDocuments,listImageDraws,patFolder,listDocumentsDicomUnreadable,isCropSaved:true);");
+			string mount=MethodBody(source,"internal static Bitmap GetBitmapOfMount(Mount mount,Patient patient,List<MountItem> listMountItems,List<Document> listDocuments,List<ImageDraw> listImageDraws,string patFolder,");
 			int idxDicom=mount.IndexOf("ClaimAttachDicom.IsDicomFileName(listDocuments[i].FileName)",StringComparison.Ordinal);
 			int idxOther=mount.IndexOf("if(bitmapArray[i]!=null) {",StringComparison.Ordinal);
 			Assert.IsTrue(idxDicom>=0 && idxOther>idxDicom,"the DICOM branch comes before the other images' load");

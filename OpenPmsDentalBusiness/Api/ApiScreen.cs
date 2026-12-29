@@ -34,6 +34,8 @@ namespace OpenPmsDentalBusiness.Api {
 		private readonly Action<ScreenLoadState,Exception?> _actionState;
 		private readonly Action<bool>? _actionChanged;
 		private readonly List<Action> _listFollowers=new List<Action>();
+		///<summary>They wait for an answer that has all that is known to be missing.</summary>
+		private readonly List<Action> _listFollowersOfCurrent=new List<Action>();
 		private ApiScreenRefresh<TData>? _apiScreenRefresh;
 		///<summary>An answer to this question has come: a later one is no second opening of what it shows.</summary>
 		private volatile bool _isOpened;
@@ -83,6 +85,7 @@ namespace OpenPmsDentalBusiness.Api {
 				EndRefresh();
 				_listFollowers.Clear();//they waited for another
 				_isOpened=_isOpened && Question!=null && question.IsSameOpening(Question);
+				_listFollowersOfCurrent.Clear();
 				Question=question;
 				SetState(ScreenLoadState.Loading,null);
 				_apiScreenSession.Open();
@@ -113,10 +116,35 @@ namespace OpenPmsDentalBusiness.Api {
 			}
 		}
 
+		///<summary>What is shown has all that this computer knows of: no event and no save says that something changed since.</summary>
+		public bool IsCurrent => State==ScreenLoadState.Shown && _apiScreenRefresh?.Freshness.IsOutOfDate==false;
+
+		///<summary>As WhenShown, but when a save or an event says that what is shown has changed, only once the answer with the change is shown. When there is none to be had, with what is shown.</summary>
+		public void WhenCurrent(Action action) {
+			WhenShown(() => {
+				if(IsCurrent) {
+					action();
+					return;
+				}
+				_listFollowersOfCurrent.Add(action);
+			});
+		}
+
+		///<summary>An answer was drawn or said that nothing changed; isFailed: there was none.</summary>
+		private void Answered(ApiScreenRefresh<TData>? apiScreenRefresh,bool isFailed=false) {
+			if(apiScreenRefresh==null || apiScreenRefresh!=_apiScreenRefresh || State!=ScreenLoadState.Shown || _listFollowersOfCurrent.Count==0 || !(isFailed || IsCurrent)) {
+				return;
+			}
+			_listFollowers.AddRange(_listFollowersOfCurrent);
+			_listFollowersOfCurrent.Clear();
+			_surroundings.ActionInvoke(RunFollowers);
+		}
+
 		///<summary>Nobody sees the screen now, or it shows nothing: it asks nothing until the next Ask, which is an opening again.</summary>
 		public void Leave() {
 			EndRefresh();
 			_listFollowers.Clear();
+			_listFollowersOfCurrent.Clear();
 			Question=null;
 			Shown=null;
 			State=ScreenLoadState.Loading;
@@ -155,7 +183,7 @@ namespace OpenPmsDentalBusiness.Api {
 				x => Draw(apiScreenRefresh!,x),
 				_surroundings.ActionInvoke,_apiScreenSession.Stream!,_surroundings.TimeProvider_,
 				apiScreenInSaves:new ApiScreenInSaves<TData>(question.ToNamed(),x => ApiScreenReads.ReadSaved(x,y => _funcRead(question,y))),
-				actionFailed:x => Failed(apiScreenRefresh!,x),actionChanged:_actionChanged==null ? (Action<bool>?)null : x => Changed(apiScreenRefresh!,x));
+				actionFailed:x => Failed(apiScreenRefresh!,x),actionAnswered:() => Answered(apiScreenRefresh),actionChanged:_actionChanged==null ? (Action<bool>?)null : x => Changed(apiScreenRefresh!,x));
 			_apiScreenRefresh=apiScreenRefresh;
 			apiScreenRefresh.Start();
 		}
@@ -183,6 +211,7 @@ namespace OpenPmsDentalBusiness.Api {
 			if(apiScreenRefresh==_apiScreenRefresh && State!=ScreenLoadState.Shown) {
 				SetState(ScreenLoadState.Failed,exception);
 			}
+			Answered(apiScreenRefresh,isFailed:true);
 		}
 
 		private void Changed(ApiScreenRefresh<TData> apiScreenRefresh,bool isChanged) {

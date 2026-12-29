@@ -10,6 +10,8 @@ using System.Linq;
 using CodeBase;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.ImagesArea;
 
 namespace OpenPmsDental{
 	public partial class ControlImages{
@@ -29,8 +31,11 @@ namespace OpenPmsDental{
 		private bool HandleRegroupMenu(string name){
 			if(name=="SplitMount"){
 				if(imageSelector.GetSelectedType()==EnumImageNodeType.Mount){
-					Mount mount=Mounts.GetByNum(imageSelector.GetSelectedKey());
-					if(mount.MountNum==0){
+					Mount? mount=null;
+					if(!ImageSaveL.TryRead(() => mount=ImageRecords.GetMount(imageSelector.GetSelectedKey(),_patient.PatNum))){
+						return true;
+					}
+					if(mount==null){
 						MsgBox.Show(this,"Mount was previously deleted.");
 						FillImageSelector(keepSelection:false);
 						return true;
@@ -48,7 +53,13 @@ namespace OpenPmsDental{
 
 		private string GetGroupRefusal(List<long> listDocNums){
 			foreach(long docNum in listDocNums){
-				Document? document=Documents.GetByNum(docNum,doReturnNullIfNotFound:true);
+				Document? document;
+				try{
+					document=ImageRecords.GetDocument(docNum,_patient.PatNum);
+				}
+				catch(ApiException ex){//READS-IMAGES
+					return ex.Message;
+				}
 				if(document==null){
 					return Lans.g(this,"An image was deleted on another computer.");
 				}
@@ -62,8 +73,8 @@ namespace OpenPmsDental{
 		}
 
 		///<summary>The slot's label for a taken-out image's description: its photo guide label, else its teeth, else "slot N".</summary>
-		private static string GetSlotLabel(MountItem mountItem){
-			MountItemGuide? mountItemGuide=MountItemGuides.GetForMountItem(mountItem.MountItemNum);
+		private string GetSlotLabel(MountItem mountItem){
+			MountItemGuide? mountItemGuide=IsReadThroughApi ? GetControlImageDisplaySelected()?.ViewShown?.GetGuide(mountItem.MountItemNum) : MountItemGuides.GetForMountItem(mountItem.MountItemNum);
 			string teeth=string.IsNullOrWhiteSpace(mountItem.ToothNumbers) ? "" : Tooth.DisplayRange(mountItem.ToothNumbers);
 			return MountRegroup.GetSlotLabel(mountItemGuide?.GuideLabel,teeth,mountItem.ItemOrder);
 		}
@@ -75,6 +86,7 @@ namespace OpenPmsDental{
 		}
 
 		private void SaveAsSingleFromSlot(ControlImageDisplay controlImageDisplay,int idx){
+			using IDisposable saves=SavesOfShown();//READS-IMAGES
 			if(controlImageDisplay==null || controlImageDisplay.IsDisposed || !controlImageDisplay.IsMountShowing()){
 				return;
 			}
@@ -91,6 +103,7 @@ namespace OpenPmsDental{
 		}
 
 		private void unmountedBar_SingleImage(object? sender,WpfControls.UI.UnmountedObj e){
+			using IDisposable saves=SavesOfShown();//READS-IMAGES
 			if(e?.Document_==null || e.MountItem_==null){
 				return;
 			}
@@ -119,7 +132,7 @@ namespace OpenPmsDental{
 				return;
 			}
 			SelectTreeNode1(new NodeTypeAndKey(EnumImageNodeType.Mount,mountNum));//the mount's thumbnail is made again
-			GetControlImageDisplaySelected()?.RunWhenPicturesLoaded(() => SelectTreeNode1(new NodeTypeAndKey(EnumImageNodeType.Document,document.DocNum)));
+			WhenSelected(() => GetControlImageDisplaySelected()?.RunWhenPicturesLoaded(() => SelectTreeNode1(new NodeTypeAndKey(EnumImageNodeType.Document,document.DocNum))));
 		}
 
 		///<summary>Split into Single Images (5.1): every image of the mount, then the emptied mount deleted unless it has a note or drawings.
@@ -128,7 +141,10 @@ namespace OpenPmsDental{
 			if(_patient==null || mount==null || mount.MountNum==0){
 				return;
 			}
-			List<Document> listDocuments=Documents.GetDocumentsForMountItems(MountItems.GetItemsForMount(mount.MountNum)).Where(x => x!=null).ToList();
+			List<Document> listDocuments=new List<Document>();
+			if(!ImageSaveL.TryRead(() => listDocuments=ImageRecords.GetDocumentsInMount(mount.MountNum,_patient.PatNum))){
+				return;
+			}
 			if(listDocuments.Count==0){
 				MsgBox.Show(this,"The mount holds no image.");
 				return;
@@ -165,7 +181,24 @@ namespace OpenPmsDental{
 				MsgBox.Show(this,refusal);
 				return;
 			}
-			List<Document> listDocuments=listDocNums.Select(x => Documents.GetByNum(x)).ToList();
+			List<Document> listDocuments=new List<Document>();
+			bool hasDrawings=false;
+			bool isRead=ImageSaveL.TryRead(() => {
+				foreach(long docNum in listDocNums){
+					Document? document=ImageRecords.GetDocument(docNum,_patient.PatNum);
+					if(document!=null){
+						listDocuments.Add(document);
+						hasDrawings=hasDrawings || ImageRecords.GetDrawings(docNum,0,_patient.PatNum).Any(y => !MountRegroup.IsAiDrawing(y));
+					}
+				}
+			});
+			if(!isRead){
+				return;
+			}
+			if(listDocuments.Count!=listDocNums.Count){
+				MsgBox.Show(this,"An image was deleted on another computer.");
+				return;
+			}
 			if(!Security.IsAuthorized(EnumPermType.ImageCreate)){
 				return;
 			}
@@ -182,8 +215,9 @@ namespace OpenPmsDental{
 				}
 				return size;
 			};
-			bool hasDrawings=listDocuments.Any(x => ImageDraws.RefreshForDoc(x.DocNum).Any(y => !MountRegroup.IsAiDrawing(y)));
-			FrmMountGroup frmMountGroup=new FrmMountGroup(_patient.PatNum,listDocuments,x => Documents.GetThumbnail(x,_patFolder),funcSize,hasDrawings);
+			long patNum=_patient.PatNum;
+			FrmMountGroup frmMountGroup=new FrmMountGroup(patNum,listDocuments,x => IsReadThroughApi ? ImageFiles.GetSmallPicture(x.DocNum,0,patNum,x.FileName,"","") : Documents.GetThumbnail(x,_patFolder),
+				funcSize,hasDrawings);
 			frmMountGroup.ShowDialog();
 			if(!frmMountGroup.IsDialogOK || frmMountGroup.GroupRequestResult==null){
 				return;

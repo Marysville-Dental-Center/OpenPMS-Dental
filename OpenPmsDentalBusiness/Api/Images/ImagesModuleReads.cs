@@ -1,0 +1,137 @@
+// READS-IMAGES (docs/port-notes/READS-IMAGES.md, part 4; docs/specs/api-reads.md, section 15): the Images module's patient and list from getImagesModule, and the list that somebody chooses an image from
+// (getImagesToChoose). Both have the same rows; here they are made into the table that Documents.GetTreeListTableForPatient reads from the database, so that the list draws the same either way.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Data;
+using System.Linq;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using OpenPmsDentalBusiness.Api.PatientsArea;
+using OpenPmsDentalBusiness.Api.Rows;
+using DbFamily=OpenPmsDentalBusiness.Family;
+using DbPatient=OpenPmsDentalBusiness.Patient;
+
+namespace OpenPmsDentalBusiness.Api.ImagesArea {
+	///<summary>The question for one patient's images. Two are equal when they ask the same.</summary>
+	public sealed class ImagesModuleQuestion:IApiScreenAsked,IEquatable<ImagesModuleQuestion> {
+		private const string PARTS="List";
+		public long PatNum { get; }
+
+		public ImagesModuleQuestion(long patNum) {
+			PatNum=patNum;
+		}
+
+		public ApiCall MakeCall() {
+			return new ApiCall(ApiOperations.GetImagesModule) { PathValues=ImagesCalls.Path(nameof(PatNum),PatNum),Query=new[] { KeyValuePair.Create("Parts",PARTS) } };
+		}
+
+		public ApiNamedScreen? ToNamed() {
+			return ApiNamedScreen.Of(MakeCall(),typeof(JsonObject));
+		}
+
+		public ApiScreenScope ToScope() {
+			return new ApiScreenScope(patNums:new[] { PatNum }).WithRequest(new[] { "Parts" },funcIsPreferenceOn:x => PrefC.GetBool(Enum.Parse<PrefName>(x)),key:PatNum);
+		}
+
+		public bool Equals(ImagesModuleQuestion? other) {
+			return other!=null && PatNum==other.PatNum;
+		}
+
+		public override bool Equals(object? obj) {
+			return Equals(obj as ImagesModuleQuestion);
+		}
+
+		public override int GetHashCode() {
+			return PatNum.GetHashCode();
+		}
+	}
+
+	///<summary>An answer, made into what the module shows off the window's thread.</summary>
+	public sealed class ImagesModuleData {
+		private static readonly string _operationId=ApiOperations.GetImagesModule.OperationId;
+		public ImagesModuleQuestion Question { get; }
+		public DbFamily Family { get; }
+		public DbPatient Patient { get; }
+		///<summary>What the list takes (ImagesTable). In the practice's order, by date up or down.</summary>
+		public DataTable TableImages { get; }
+
+		///<summary>Throws ApiException when a part is missing or cannot be read.</summary>
+		public ImagesModuleData(ImagesModuleQuestion imagesModuleQuestion,JsonObject jsonObject) {
+			Question=imagesModuleQuestion;
+			ImagesModule imagesModule;
+			try {
+				imagesModule=jsonObject.Deserialize<ImagesModule>(ApiJson.Options)!;
+			}
+			catch(JsonException) {
+				throw ApiRowValues.MakeInvalidAnswer(_operationId,"a part");//the reason could quote a value
+			}
+			Family=new DbFamily(FamilyModuleData.ReadMembers(jsonObject["Family"]?["Members"],imagesModule.MemberFacts,_operationId));
+			Patient=Family.GetPatient(imagesModuleQuestion.PatNum)??throw ApiRowValues.MakeInvalidAnswer(_operationId,"the patient");
+			TableImages=ImagesTable.Make(imagesModule.Images??throw ApiRowValues.MakeInvalidAnswer(_operationId,nameof(ImagesModule.Images)),PrefC.GetBool(PrefName.ImagingOrderDescending));
+		}
+	}
+
+	///<summary>The rows of a list of images as the lists on the screen take them: the columns of Documents.GetTreeListTableForPatient, and what the API says of an image besides.</summary>
+	public static class ImagesTable {
+		public const string COLUMN_FILE_NAME="FileName";
+		///<summary>"1": there is a small picture that shows the image as it looks now; "0": there is none; "": the file store did not say.</summary>
+		public const string COLUMN_HAS_SMALL="HasSmallPicture";
+		///<summary>Changes with the small picture.</summary>
+		public const string COLUMN_SMALL_VERSION="SmallPictureVersion";
+
+		///<summary>By category, then by date (down with isDescending), then documents before mounts, then by number. An image whose category is none is shown in the first one.</summary>
+		public static DataTable Make(IEnumerable<ImagesModuleRow> enumerableRows,bool isDescending) {
+			DataTable table=new DataTable("DocumentList");
+			foreach(string name in new[] { "DocNum","MountNum","DocCategory","DateCreated","idxCategory","description","ImgType",COLUMN_FILE_NAME,COLUMN_HAS_SMALL,COLUMN_SMALL_VERSION }) {
+				table.Columns.Add(name);
+			}
+			List<Def> listDefs=Defs.GetDefsForCategory(DefCat.ImageCats);
+			long defNumFirst=Defs.GetFirstForCategory(DefCat.ImageCats,true)?.DefNum??0;
+			List<(ImagesModuleRow row,int idxCategory,DateTime date)> listRows=enumerableRows.Select(x => {
+				int idxCategory=listDefs.FindIndex(y => y.DefNum==x.DocCategory);
+				DateTime dateCreated=x.DateCreated==null ? DateTime.MinValue : PracticeClock.FromApi(x.DateCreated.Value);
+				return (x,idxCategory<0 ? listDefs.FindIndex(y => y.DefNum==defNumFirst) : idxCategory,PIn.Date(dateCreated.ToString()));
+			}).Where(x => x.Item2>=0).ToList();
+			IOrderedEnumerable<(ImagesModuleRow row,int idxCategory,DateTime date)> ordered=listRows.OrderBy(x => x.idxCategory);
+			ordered=isDescending ? ordered.ThenByDescending(x => x.date) : ordered.ThenBy(x => x.date);
+			foreach((ImagesModuleRow row,int idxCategory,DateTime date) in ordered.ThenBy(x => x.row.MountNum??0).ThenBy(x => x.row.DocNum??0)) {
+				if(((row.DocNum??0)>0)==((row.MountNum??0)>0)) {
+					throw ApiRowValues.MakeInvalidAnswer("the images of a patient","a row that is neither a document nor a mount");
+				}
+				DataRow dataRow=table.NewRow();
+				dataRow["DocNum"]=row.DocNum??0;
+				dataRow["MountNum"]=row.MountNum??0;
+				dataRow["DocCategory"]=listDefs[idxCategory].DefNum;
+				dataRow["DateCreated"]=date;
+				dataRow["idxCategory"]=idxCategory;
+				dataRow["description"]=row.Description;
+				dataRow["ImgType"]=row.DocNum>0 && Enum.TryParse(row.ImgType,out ImageType imageType) ? (long)imageType : 0;
+				dataRow[COLUMN_FILE_NAME]=row.FileName??"";
+				dataRow[COLUMN_HAS_SMALL]=row.HasSmallPicture==null ? "" : row.HasSmallPicture.Value ? "1" : "0";
+				dataRow[COLUMN_SMALL_VERSION]=row.SmallPictureVersion??"";
+				table.Rows.Add(dataRow);
+			}
+			return table;
+		}
+	}
+
+	///<summary>The list that somebody chooses an image from. Each throws ApiException, and waits for the answer.</summary>
+	public static class ImagesToChooseReads {
+		private static List<ImagesModuleRow> Read(ImageAccess imageAccess) {
+			ApiCall apiCall=new ApiCall(ApiOperations.GetImagesToChoose) { PathValues=ImagesCalls.Path("PatNum",imageAccess.PatNum),Query=imageAccess.ToQuery(isPatNumInPath:true).ToArray() };
+			return SetupLists.SetupListCalls.Send<ImagesToChoose>(apiCall).Value!.Images;
+		}
+
+		///<summary>The patient's images for the list on the screen.</summary>
+		public static DataTable GetTable(ImageAccess imageAccess) {
+			return ImagesTable.Make(Read(imageAccess),PrefC.GetBool(PrefName.ImagingOrderDescending));
+		}
+
+		///<summary>The patient's documents for a list of medications, those in mounts and the chart letters too, as Documents.GetAllWithPat gives them: by date.</summary>
+		public static List<ImagesModuleRow> GetForMedications(long patNum) {
+			return Read(new ImageAccess(ImageChosenFor.Medications,patNum)).Where(x => x.DocNum>0).ToList();
+		}
+	}
+}

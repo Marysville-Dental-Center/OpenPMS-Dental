@@ -78,7 +78,7 @@ Switched off, as all reading is, until the release that has everything ([api-rea
 - **Without an answer** the window says why, and Search tries again.
 - **Get All** shows the first 1,000, "loading more...", and then all; who was chosen meanwhile stays chosen. When the others don't come, the count says "Only 1000 Records loaded".
 
-**Not built here:** adding a patient from the window still reads the new family from the database. The EHR's simple list waits on its own thread, as today.
+**Not built here:** adding a patient from the window still reads the new family from the database; that belongs to Edit Patient, which the window opens for it ([READS-S3](READS-S3.md#c-what-the-program-does)). The EHR's simple list searches in the background since the Images module was built.
 
 **Checks:** `OpenPmsApiTests`: `PatientSearchTests`, `SelectPatientWindowTests` (also the pictures: `OPMS_SELECTPATIENT_GALLERY`), and three screens in `ReadBudgets.tsv`; `FB2Tests`: `PatientSearchCompareTests`, every
 column both ways.

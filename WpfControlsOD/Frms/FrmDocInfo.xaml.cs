@@ -5,6 +5,7 @@ using System.Data;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -12,7 +13,10 @@ using System.Windows.Media.Imaging;
 using CodeBase;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.ImagesArea;
 using WpfControls.UI;
+using Task=System.Threading.Tasks.Task;
 
 namespace OpenPmsDental {
 ///<summary></summary>
@@ -108,7 +112,12 @@ namespace OpenPmsDental {
 			listType.SelectedIndex=(int)_document.ImgType;
 			textToothNumbers.Text=Tooth.DisplayRange(_document.ToothNumbers);
 			textDescript.Text=_document.Description;
-			if(PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ) {
+			if(ImageFiles.IsOn) {//READS-IMAGES: the file is the OpenPMS API's to give. This computer knows its name and no path.
+				SetFileNameText(PathInside.IsFileName(_document.FileName) ? _document.FileName : null);
+				textSize.Text=ImageFiles.GetSizeRead(_document)?.ToString("n0")??"";
+				butOpen.Text=Lang.g(this,"Open File");
+			}
+			else if(PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ) {
 				string patFolderName=TryGetPatientFolder();
 				if(patFolderName.IsNullOrEmpty()) {
 					IsDialogCancel=true;
@@ -151,6 +160,10 @@ namespace OpenPmsDental {
 		private void FillPair() {
 			labelPair.Visible=false;
 			butPairOpen.Visible=false;
+			if(ImageFiles.IsOn) {
+				Task.Run(() => ReadPair(_document));
+				return;
+			}
 			try {
 				_documentPairLink=DocumentPairs.GetLink(_document);
 			}
@@ -158,6 +171,27 @@ namespace OpenPmsDental {
 				ex.DoNothing();//no table yet (a database before the migration) or no connection: no line
 				_documentPairLink=null;
 			}
+			ShowPair();
+		}
+
+		///<summary>READS-IMAGES: on a background thread, while the window is in use. The line comes with the answer.</summary>
+		private void ReadPair(Document document) {
+			try {
+				DocumentPairLink documentPairLink=ImagePairReads.GetLink(document);
+				Dispatcher.InvokeAsync(() => {
+					_documentPairLink=documentPairLink;
+					ShowPair();
+				});
+			}
+			catch(ApiException ex) {
+				Dispatcher.InvokeAsync(() => {
+					labelPair.Visible=true;
+					labelPair.Text=Lang.g(this,"Open PMS cannot tell now whether this image is one of a pair.")+" "+SetupListsL.GetText(ex);
+				});
+			}
+		}
+
+		private void ShowPair() {
 			if(_documentPairLink==null) {
 				return;
 			}
@@ -169,7 +203,7 @@ namespace OpenPmsDental {
 			Document documentOther=_documentPairLink.DocumentOther;
 			string text;
 			if(_documentPairLink.IsOriginal) {
-				text=Lang.g(this,"Display image in")+" "+GetPlaceText(documentOther)+".";
+				text=Lang.g(this,"Display image in")+" "+GetPlaceText(documentOther,_documentPairLink.PlaceOther)+".";
 			}
 			else {
 				text=Lang.g(this,"16-bit original")+": "+Defs.GetName(DefCat.ImageCats,documentOther.DocCategory)+", "
@@ -184,8 +218,10 @@ namespace OpenPmsDental {
 		}
 
 		///<summary>"&lt;mount&gt;, &lt;slot&gt;" for a document in a mount, else its category.</summary>
-		private static string GetPlaceText(Document document) {
-			Tuple<string,int> place=document.MountItemNum>0 ? DocumentPairs.GetMountPlace(document.MountItemNum) : null;
+		private static string GetPlaceText(Document document,Tuple<string,int> place) {
+			if(!ImageFiles.IsOn && document.MountItemNum>0) {
+				place=DocumentPairs.GetMountPlace(document.MountItemNum);
+			}
 			if(place!=null) {
 				return "\""+place.Item1+"\", "+(place.Item2>0 ? "slot "+place.Item2 : "unmounted");
 			}
@@ -198,7 +234,10 @@ namespace OpenPmsDental {
 				return;
 			}
 			//Checked again on use: the other image may have been deleted or moved since the window opened.
-			DocumentPairLink linkNow=DocumentPairs.GetLink(_document);
+			DocumentPairLink linkNow=null;
+			if(!ImageSaveL.TryRead(() => linkNow=ImageFiles.IsOn ? ImagePairReads.GetLink(_document) : DocumentPairs.GetLink(_document))) {
+				return;
+			}
 			if(linkNow==null || linkNow.IsBroken || linkNow.DocumentOther==null) {
 				MsgBox.Show(Lang.g(this,DocumentPairs.TEXT_BROKEN));
 				return;
@@ -233,6 +272,10 @@ namespace OpenPmsDental {
 		}
 
 		private void butOpen_Click(object sender,EventArgs e) {
+			if(ImageFiles.IsOn) {//READS-IMAGES
+				ImageSaveL.OpenCopy(_document);
+				return;
+			}
 			if(PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ) {
 				ODFileUtils.ProcessStart("Explorer",Path.GetDirectoryName(textFileName.Text));
 				return;

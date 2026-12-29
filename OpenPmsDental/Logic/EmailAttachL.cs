@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ImagesArea;
 
 namespace OpenPmsDental {
 	public class EmailAttachL {
@@ -96,19 +97,42 @@ namespace OpenPmsDental {
 			if(patient==null) {
 				return null;
 			}
+			ImageAccess imageAccess=new ImageAccess(ImageChosenFor.Email,patient.PatNum);//READS-IMAGES
+			formImagePickerPatient.Access=imageAccess;
 			if(formImagePickerPatient.ShowDialog()!=DialogResult.OK) {
 				return null;
 			}
+			using IDisposable access=ImageAccess.Use(imageAccess);
 			//A document or mount has been selected by this point.
 			//Very similar approach for Cloud Storage and local files since most attachments are getting byteArrays from the database
 			if(formImagePickerPatient.DocNumSelected>0) {
-				document=Documents.GetByNum(formImagePickerPatient.DocNumSelected);
+				if(!ImageSaveL.TryRead(() => document=ImageRecords.GetDocument(formImagePickerPatient.DocNumSelected,patient.PatNum))) {
+					return null;
+				}
+				if(document==null) {
+					MsgBox.Show(Lan.g("EmailAttachL","Document was previously deleted."));
+					return null;
+				}
 				//We don't want to allow specific files to be attached here so warn the end user when they attempt to add an incompatible document as an image
 				if(!ImageHelper.HasImageExtension(document.FileName)&&!document.FileName.EndsWith(".pdf")&&!document.ImgType.In(ImageType.Photo,ImageType.Radiograph)) {
 					MsgBox.Show("Not allowed to attach selected file type as an image. Attach as a file instead.");
 					return null;
 				}
-				if(document.FileName.EndsWith(".pdf")) {
+				if(ImageFiles.IsOn) {//READS-IMAGES
+					bool isPdf=document.FileName.EndsWith(".pdf");
+					if(!TryReadFile(() => {
+						if(isPdf) {
+							byteArray=ImageFiles.GetBytes(document);
+							return byteArray.Length>0;
+						}
+						bitmap=ImageFiles.GetBitmapOfDocument(document.DocNum,patient.PatNum);
+						return bitmap!=null;
+					},document.FileName)) {
+						return null;
+					}
+					displayedFileName=isPdf ? document.FileName : document.FileName.Replace(ImageStore.GetExtension(document),".jpg");
+				}
+				else if(document.FileName.EndsWith(".pdf")) {
 					if(PrefC.AtoZfolderUsed==DataStorageType.InDatabase) {
 						try {
 							byteArray=ImagesInDatabase.FromRawBase64Document(document.RawBase64);
@@ -146,7 +170,15 @@ namespace OpenPmsDental {
 				}
 			}
 			else if(formImagePickerPatient.MountNumSelected>0) {
-				bitmap=MountHelper.GetBitmapOfMountFromDb(formImagePickerPatient.MountNumSelected);
+				if(!ImageFiles.IsOn) {
+					bitmap=MountHelper.GetBitmapOfMountFromDb(formImagePickerPatient.MountNumSelected);
+				}
+				else if(!TryReadFile(() => {//READS-IMAGES
+					bitmap=ImageFiles.GetBitmapOfMount(formImagePickerPatient.MountNumSelected,patient);
+					return true;
+				},"")) {
+					return null;
+				}
 				if(bitmap==null) {
 					MsgBox.Show(Lan.g("EmailAttachL","Mount was previously deleted."));
 					return null;
@@ -180,7 +212,7 @@ namespace OpenPmsDental {
 			string subDir="Out";
 			emailAttach.ActualFileName=ODFileUtils.CombinePaths(subDir,EmailAttaches.GetNewFileName(emailAttach.DisplayedFileName)).Replace("\\","/");
 			string destinationFileName=FileAtoZ.CombinePaths(attachDir,emailAttach.ActualFileName);
-			if(document.FileName.EndsWith(".pdf")) {
+			if(!ImageFiles.IsOn && document.FileName.EndsWith(".pdf")) {
 				try {//pdf only
 					FileAtoZ.Copy(document.FileName,destinationFileName,FileAtoZSourceDestination.AtoZToAtoZ);
 				}
@@ -198,6 +230,32 @@ namespace OpenPmsDental {
 			progressWin.ActionMain=() => CloudStorage.Upload(Path.GetDirectoryName(destinationFileName),Path.GetFileName(destinationFileName),byteArray);
 			progressWin.ShowDialog();
 			return emailAttach;
+		}
+
+		///<summary>READS-IMAGES: behind a window that says so. func returns false when there is no file. False: nothing was read, and that was shown, or somebody cancelled.</summary>
+		private static bool TryReadFile(Func<bool> func,string fileName) {
+			bool isRead=false;
+			Exception exception=null;
+			ImageAccess imageAccess=ImageAccess.Current;
+			UI.ProgressWin progressWin=new UI.ProgressWin();
+			progressWin.StartingMessage=Lan.g("EmailAttachL","Reading the file...");
+			progressWin.ActionMain=() => {
+				using IDisposable access=ImageAccess.Use(imageAccess);
+				try {
+					isRead=func();
+				}
+				catch(Exception ex) when(ex is OpenPmsDentalBusiness.Api.ApiException || ImageSaveL.IsOfFile(ex)) {
+					exception=ex;
+				}
+			};
+			progressWin.ShowDialog();
+			if(progressWin.IsCancelled) {
+				return false;
+			}
+			if(!isRead) {
+				MsgBox.Show(exception?.Message??Lan.g("EmailAttachL","File not found")+": "+fileName);
+			}
+			return isRead;
 		}
 	}
 }

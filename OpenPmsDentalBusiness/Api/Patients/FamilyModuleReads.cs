@@ -193,23 +193,30 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 		}
 
 		private void FillFamily(FamilyModule familyModule,JsonObject jsonObject) {
-			List<DbPatient> listPatients=ReadRows<DbPatient>(jsonObject["Family"]?["Members"]);
+			List<DbPatient> listPatients=ReadMembers(jsonObject["Family"]?["Members"],familyModule.MemberFacts,_operationId);
 			LoadData.ListAges=familyModule.MemberFacts.Select(x => new FamilyModules.MemberAge { PatNum=x.PatNum,Years=x.AgeYears??-1,Months=x.AgeMonths??0 }).ToList();
-			Dictionary<long,PatientMemberFacts> dictFacts=familyModule.MemberFacts.ToDictionary(x => x.PatNum);
+			LoadData.Fam=new DbFamily(listPatients);
+			LoadData.Pat=LoadData.Fam.GetPatient(Question.PatNum)??throw ApiRowValues.MakeInvalidAnswer(_operationId,"the patient");
+			LoadData.ListPatientsOther=familyModule.OtherPatients.Select(x => new DbPatient { PatNum=x.PatNum,LName=x.LName,FName=x.FName,MiddleI=x.MiddleI,Preferred=x.Preferred }).ToList();
+			LoadData.ListMergeLinks=familyModule.MemberFacts.Where(x => x.IsMerged).Select(x => MakeMergeLink(x.PatNum)).ToList();
+			LoadData.ResponsibleParty=LoadData.GetPatientNamed(LoadData.Pat.ResponsParty);
+		}
+
+		///<summary>The family's rows as a module's answer has them, each with what the answer says of the person besides. Throws ApiException.</summary>
+		internal static List<DbPatient> ReadMembers(JsonNode? jsonNodeMembers,IReadOnlyList<PatientMemberFacts> listFacts,string operationId) {
+			List<DbPatient> listPatients=((jsonNodeMembers as JsonArray)??throw ApiRowValues.MakeInvalidAnswer(operationId,"Family"))
+				.Select(x => (DbPatient)ApiRowValues.FromRead(ApiRowTables.Get<DbPatient>(),(x as JsonObject)??throw ApiRowValues.MakeInvalidAnswer(operationId,"a row"),operationId)).ToList();
+			Dictionary<long,PatientMemberFacts> dictFacts=listFacts.ToDictionary(x => x.PatNum);
 			foreach(DbPatient patient in listPatients) {
 				if(!dictFacts.TryGetValue(patient.PatNum,out PatientMemberFacts? patientMemberFacts)) {
-					throw ApiRowValues.MakeInvalidAnswer(_operationId,nameof(FamilyModule.MemberFacts));
+					throw ApiRowValues.MakeInvalidAnswer(operationId,nameof(FamilyModule.MemberFacts));
 				}
 				if(patient.Birthdate.Year<1880) {//left out for a user who may not see it; the age is told all the same
 					patient.AgeTold=patientMemberFacts.AgeYears;
 				}
 				patient.Specialty=patientMemberFacts.Specialty==null ? "" : Defs.GetName(DefCat.ClinicSpecialty,patientMemberFacts.Specialty.Value);
 			}
-			LoadData.Fam=new DbFamily(listPatients);
-			LoadData.Pat=LoadData.Fam.GetPatient(Question.PatNum)??throw ApiRowValues.MakeInvalidAnswer(_operationId,"the patient");
-			LoadData.ListPatientsOther=familyModule.OtherPatients.Select(x => new DbPatient { PatNum=x.PatNum,LName=x.LName,FName=x.FName,MiddleI=x.MiddleI,Preferred=x.Preferred }).ToList();
-			LoadData.ListMergeLinks=familyModule.MemberFacts.Where(x => x.IsMerged).Select(x => MakeMergeLink(x.PatNum)).ToList();
-			LoadData.ResponsibleParty=LoadData.GetPatientNamed(LoadData.Pat.ResponsParty);
+			return listPatients;
 		}
 
 		///<summary>That somebody was merged and nobody into them since is all that the module asks of the links.</summary>
