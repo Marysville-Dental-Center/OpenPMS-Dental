@@ -207,7 +207,9 @@ namespace OpenPmsDental{
 			else {
 				groupBy=RpProcNote.ProcNoteGroupBy.Procedure;
 			}
-			return RpProcNote.GetData(comboProvs.IsAllSelected ? new List<long>() : GetListSelectedProvNums(),comboClinics.ListClinicNumsToShow,dateRangePicker.GetDateTimeFrom(),
+			//With "All" everything, also what is of a clinic that is gone, but for a user who is limited to clinics.
+			List<long> listClinicNums=comboClinics.IsAllSelected ? Clinics.GetClinicNumsOfAll(Security.CurUser) : comboClinics.ListClinicNumsToShow;
+			return RpProcNote.GetData(comboProvs.IsAllSelected ? new List<long>() : GetListSelectedProvNums(),listClinicNums,dateRangePicker.GetDateTimeFrom(),
 				dateRangePicker.GetDateTimeTo(),checkNoNotes.Checked,checkUnsignedNote.Checked,
 				(ToothNumberingNomenclature)PrefC.GetInt(PrefName.UseInternationalToothNumbers),groupBy,showExcludedCodes:checkShowExcludedCodes.Checked,
 				includeAllNoNotes:checkAllNoNotes.Checked);
@@ -230,6 +232,10 @@ namespace OpenPmsDental{
 				return;
 			}
 			long goToPatNum=PIn.Long(gridMain.ListGridRows[e.Row].Tag.ToString());
+			if(Patients.GetPat(goToPatNum)==null) {
+				MsgBox.Show(this,"The patient no longer exists.");
+				return;
+			}
 			System.Windows.Forms.Screen screenCurrent=System.Windows.Forms.Screen.FromHandle(this.Handle);
 			if(screenCurrent.DeviceName==_screenParent.DeviceName) {//If on same screen as main OD
 				this.WindowState=FormWindowState.Minimized;//Minimize
@@ -247,6 +253,10 @@ namespace OpenPmsDental{
 			}
 			long patNum=PIn.Long(gridMain.ListGridRows[gridMain.SelectedIndices[0]].Tag.ToString());
 			Patient pat=Patients.GetPat(patNum);
+			if(pat==null) {
+				MsgBox.Show(this,"The patient no longer exists.");
+				return;
+			}
 			GlobalFormOpenDental.PatientSelected(pat,false);
 			System.Windows.Forms.Screen screenCurrent=System.Windows.Forms.Screen.FromHandle(this.Handle);
 			if(screenCurrent.DeviceName==_screenParent.DeviceName) {//If on same screen as main OD

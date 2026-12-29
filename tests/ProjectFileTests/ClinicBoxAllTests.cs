@@ -46,7 +46,7 @@ namespace ProjectFileTests {
 			["FormRpInsPendingSupplementals.cs"]=1,
 			["FormRpPatPortionUncollected.cs"]=1,
 			["FormRpProcNotBilledIns.cs"]=1,
-			["FormRpProcNote.cs"]=5,
+			["FormRpProcNote.cs"]=6,
 			["FormRpProcedures.cs"]=1,
 			["FormRpUdsPlus.cs"]=2,//no clinics are sent for All: the OpenPMS API takes all that the user may see
 			["FormRpUnfinalizedInsPay.cs"]=1,

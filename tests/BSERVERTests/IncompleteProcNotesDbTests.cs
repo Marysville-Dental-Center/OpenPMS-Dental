@@ -77,9 +77,9 @@ namespace BSERVERTests {
 		}
 
 		private static DataTable Run(bool includeNoNotes,bool includeUnsigned,bool includeAllNoNotes,bool showExcludedCodes=false,
-			RpProcNote.ProcNoteGroupBy groupBy=RpProcNote.ProcNoteGroupBy.Procedure)
+			RpProcNote.ProcNoteGroupBy groupBy=RpProcNote.ProcNoteGroupBy.Procedure,int monthsLater=0)
 		{
-			string command=RpProcNote.GetQuery(new List<long>(),new List<long>(),_dateFrom,_dateTo,includeNoNotes,includeUnsigned,groupBy,showExcludedCodes,
+			string command=RpProcNote.GetQuery(new List<long>(),new List<long>(),_dateFrom.AddMonths(monthsLater),_dateTo.AddMonths(monthsLater),includeNoNotes,includeUnsigned,groupBy,showExcludedCodes,
 				_arrayExcludedCodes,includeAllNoNotes);
 			return DataCore.GetTable(command);
 		}
@@ -112,6 +112,26 @@ namespace BSERVERTests {
 			List<string> listKeys=Keys(table);
 			CollectionAssert.AreEqual(new[] { "X0004 04-01","X0005 04-02","X0006 04-02","X0014 04-06","~GRP~ 04-06" },listKeys,string.Join(";",listKeys));
 			Assert.IsTrue(table.Columns.Contains("HasNoNote"));
+		}
+
+		///<summary>Patient 1 has notes on the first day, where one is not finished, and none on the sixth.</summary>
+		[TestMethod]
+		public void SameDayOption_ByPatient_OneDayWithoutANoteIsEnough() {
+			DataTable table=Run(true,false,false,groupBy:RpProcNote.ProcNoteGroupBy.Patient);
+			DataRow row=table.Select().Single(x => x["PatNum"].ToString()=="1");
+			Assert.AreEqual("X",row["Incomplete"].ToString());
+			Assert.AreEqual("X",row["HasNoNote"].ToString());
+			Assert.AreEqual("",table.Select().Single(x => x["PatNum"].ToString()=="2")["Incomplete"].ToString());
+		}
+
+		///<summary>Nobody could write the note of a patient who is gone. The rows of one day are by name and number.</summary>
+		[TestMethod]
+		public void PatientOrCodeGone_IsNotListed_AndADayIsInOrder() {
+			ServerTestDb.Seed(_dbName,"INSERT INTO procedurelog (ProcNum,PatNum,CodeNum,ProcDate,ProcStatus,ToothNum,Surf) VALUES (33,1,1,'2026-07-01',2,'',''),(30,1,2,'2026-07-01',2,'',''),(32,1,9999,'2026-07-01',2,'',''),(31,9999,1,'2026-07-01',2,'','')");
+			foreach(bool isAll in new[] { false,true }) {
+				DataTable table=Run(true,true,isAll,monthsLater:3);
+				CollectionAssert.AreEqual(new[] { "Adams, Ann,X0002,X","Adams, Ann,X0001,X" },table.Select().Select(x => x["PatName"]+","+x["ProcCode"]+","+x["HasNoNote"]).ToArray());
+			}
 		}
 
 		[TestMethod]

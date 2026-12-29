@@ -133,7 +133,7 @@ namespace OpenPmsDentalBusiness {
 								FROM procnote n2 
 								WHERE unsignedNotes.ProcNum = n2.ProcNum) ";
 			}
-			string selectHasNoNote=",(CASE WHEN MAX(hasNotes.PatNum) IS NULL THEN 'X' ELSE '' END) AS HasNoNote ";
+			string selectHasNoNote=",(CASE WHEN MAX(hasNotes.PatNum IS NULL)=1 THEN 'X' ELSE '' END) AS HasNoNote ";//of a patient's days one is enough, as with includeAllNoNotes
 			if(includeAllNoNotes) {
 				selectHasNoNote=",(CASE WHEN MAX("+hasNoOwnNote+")=1 THEN 'X' ELSE '' END) AS HasNoNote ";
 			}
@@ -180,7 +180,7 @@ namespace OpenPmsDentalBusiness {
 			else {
 				command+="GROUP BY procedurelog.ProcNum ";
 			}
-			command+=@"ORDER BY ProcDate, LName";
+			command+=@"ORDER BY ProcDate,patient.LName,patient.FName,procedurelog.PatNum,procedurelog.ProcNum";
 			return command;
 		}
 

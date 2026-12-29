@@ -1278,6 +1278,8 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - **Presented Treatment Production, "All" clinics,** has procedures without a clinic too, and those of a clinic that is no longer in the database, as Treatment Presentation Statistics does. For a user who is limited to clinics, a procedure without a clinic also counts when an earlier version stored it with -1. The total was too low.
 - **Presented Treatment Production, "All" users,** has hidden users and treatment plans without a user too, as Treatment Presentation Statistics does. The total was too low. A procedure whose treatment plan is not in the database no longer ends the report with an error.
 - **Incomplete Procedure Notes:** with "Include procedures with no notes", a broken or cancelled appointment whose note has a prompt with a space in its name is listed.
+- **Incomplete Procedure Notes, by patient,** marks "No Note" when one of the patient's days has no note. It did so only when none of the days in the list had one.
+- **Incomplete Procedure Notes** with "All" clinics lists a procedure whose clinic is no longer in the database. It was left out.
 - **Prescriptions:** a prescription whose provider is no longer in the database is shown, with no provider. It was left out.
 - **Procedure Codes, by category,** follows the order of the categories in Definitions, as Production by Procedure does. For a user who is limited to clinics, the window offers their clinics.
 - **Presented Treatment Production and Treatment Presentation Statistics:** when a procedure is on two treatment plans of the same date, "First" is the plan that was made first and "Last" the one made last, in both reports.
