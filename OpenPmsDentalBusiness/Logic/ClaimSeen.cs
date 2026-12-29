@@ -22,6 +22,9 @@ namespace OpenPmsDentalBusiness {
 			["ClaimIdentifier"]="Claim Identifier",["CorrectionType"]="Correction Type",["PreAuthString"]="PreAuth Number",["CustomTracking"]="Custom Tracking",
 			["AttachedFlags"]="Attachments",["AttachmentID"]="Attachment ID",["Narrative"]="Narrative",
 		};
+		///<summary>What people write on a claim. No payment and no split of the window changes them, so another value there is always somebody else's, however close to the window's own work it was saved.</summary>
+		private static readonly HashSet<string> _hashSetWritten=new HashSet<string>(StringComparer.Ordinal) { nameof(Claim.ClaimNote),nameof(Claim.ReasonUnderPaid),nameof(Claim.Narrative),
+			nameof(Claim.OrigRefNum) };
 		private readonly Dictionary<string,string> _dictShown;
 		private readonly Dictionary<string,HashSet<string>> _dictKnown;
 		private Dictionary<string,string>? _dictBeforeOwn;
@@ -58,6 +61,9 @@ namespace OpenPmsDentalBusiness {
 		public void AfterOwnWrite(Claim? claimNow) {
 			if(claimNow!=null && _dictBeforeOwn!=null) {
 				foreach(KeyValuePair<string,string> pair in ToColumns(claimNow)) {
+					if(_hashSetWritten.Contains(pair.Key)) {
+						continue;
+					}
 					if(pair.Value!=_dictBeforeOwn[pair.Key] || _dictKnown[pair.Key].Contains(pair.Value)) {
 						_dictKnown[pair.Key]=new HashSet<string>(StringComparer.Ordinal) { pair.Value };
 					}

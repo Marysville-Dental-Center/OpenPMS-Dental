@@ -228,6 +228,51 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("2026-12-22",(string)body["Claim"]!["DateReceived"]!);
 		}
 
+		///<summary>Somebody saves the claim between the moment in which the window looks at it for its payment and the one in which the payment takes the claim's version. The payment is done, and
+		///the window took the other one's note and status for its own work: its Save wrote the values over them that it had shown.</summary>
+		[TestMethod]
+		public void SaveClaim_WhatSomebodyElseSavedRightBeforeTheWindowsOwnPayment_Stays() {
+			B.Claim claim=MakeClaim();
+			claim.PreAuthString="";//as it is read from the database
+			B.ClaimSeen claimSeen=new B.ClaimSeen(claim);
+			_dictClaimsDb[81]=claim.Copy();
+			Fake.Answer("getClaim",call => {
+				_dictClaimsDb[81].ClaimNote="First";
+				_dictClaimsDb[81].PreAuthString="PRE-0001";
+				return FakeClaimsApi.Json(200,new Claim { ClaimNum=81 },"\"6\"");
+			});
+			Fake.Answer("receiveClaimPayment",call => {
+				_dictClaimsDb[81].ClaimStatus="R";
+				return FakeClaimsApi.Json(200,new Claim { ClaimNum=81 },"\"7\"");
+			});
+			Assert.IsTrue(claimSeen.OwnWrite(() => _dictClaimsDb[81].Copy(),
+				() => B.ClaimsPaymentRouted.ReceiveClaimPayment(81,new ClaimPaymentEntry(),question => null,out string _,() => claimSeen.BeforeOwnWrite(_dictClaimsDb[81].Copy()))));
+			claim.ClaimStatus="R";//as the window reads it after its payment
+			Fake.AnswerJson("saveClaimEdit",new Claim { ClaimNum=81 });
+			Assert.IsTrue(SaveSeen(claim,claimSeen,out string errorText),errorText);
+			JsonObject body=Fake.Calls.Last().BodyJson!.AsObject();
+			Assert.AreEqual("First",(string)body["Claim"]!["ClaimNote"]!);
+			Assert.AreEqual("PRE-0001",(string)body["Claim"]!["PreAuthString"]!);
+		}
+
+		///<summary>The same, right after the payment and before the window looks at the claim again.</summary>
+		[TestMethod]
+		public void SaveClaim_ANoteThatSomebodyElseSavedRightAfterTheWindowsOwnPayment_Stays() {
+			B.Claim claim=MakeClaim();
+			B.ClaimSeen claimSeen=new B.ClaimSeen(claim);
+			_dictClaimsDb[81]=claim.Copy();
+			Assert.IsTrue(claimSeen.OwnWrite(() => _dictClaimsDb[81].Copy(),() => {
+				_dictClaimsDb[81].ClaimStatus="R";
+				_dictClaimsDb[81].ClaimNote="First";
+				return true;
+			}));
+			claim.ClaimStatus="R";
+			Fake.AnswerJson("getClaim",new Claim { ClaimNum=81 },"\"6\"");
+			Fake.AnswerJson("saveClaimEdit",new Claim { ClaimNum=81 });
+			Assert.IsTrue(SaveSeen(claim,claimSeen,out string errorText),errorText);
+			Assert.AreEqual("First",(string)Fake.Calls.Last().BodyJson!["Claim"]!["ClaimNote"]!);
+		}
+
 		///<summary>Two people split the same claim: both windows had saved the crown's Initial, the first one's split took the crown off and set the claim back to No. The second one had seen No when
 		///the window opened, so its Save took it for known and wrote Initial over it: a claim with only a filling was marked as a prosthesis.</summary>
 		[TestMethod]

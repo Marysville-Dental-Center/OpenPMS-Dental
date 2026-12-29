@@ -113,11 +113,11 @@ namespace OpenPmsDentalBusiness {
 		///<summary>A payment window's save through receiveClaimPayment (with the claim's ETag): the rows, the claim's totals and status, the security
 		///log, ClaimPayEntry.SaveSideEffects, the supplemental transfers removed and the next insurance's claims (a Print answer's claims printed by
 		///the program), all the API's. False with errorText "" when a question was cancelled, with the API's words when refused: nothing written.
-		///</summary>
-		public static bool ReceiveClaimPayment(long claimNum,ClaimPaymentEntry claimPaymentEntry,Func<ApiQuestion,string?> funcAsk,out string errorText) {
+		///actionVersionRead: ApiClaims.ReceiveClaimPayment.</summary>
+		public static bool ReceiveClaimPayment(long claimNum,ClaimPaymentEntry claimPaymentEntry,Func<ApiQuestion,string?> funcAsk,out string errorText,Action? actionVersionRead=null) {
 			errorText="";
 			try {
-				Api.Claim? claim=ClaimsNextInsurance.SendAsking(funcAskUsed => ApiClaims.ReceiveClaimPayment(claimNum,claimPaymentEntry,funcAskUsed),funcAsk);
+				Api.Claim? claim=ClaimsNextInsurance.SendAsking(funcAskUsed => ApiClaims.ReceiveClaimPayment(claimNum,claimPaymentEntry,funcAskUsed,actionVersionRead),funcAsk);
 				return claim!=null;
 			}
 			catch(ApiException ex) {

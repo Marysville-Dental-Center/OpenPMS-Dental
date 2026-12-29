@@ -9,9 +9,11 @@ namespace OpenPmsDentalBusiness.Api {
 	public static partial class ApiClaims {
 		///<summary>receiveClaimPayment with the claim's ETag read now (getClaim): the entry's rows written as the payment windows write them, with
 		///ClaimPayEntry.SaveSideEffects; questions asked through funcAsk before anything is written. Null when a question was cancelled. Throws
-		///ApiException (422 with the program's words, 409 row_changed for a typed row another user changed).</summary>
-		public static Claim? ReceiveClaimPayment(long claimNum,ClaimPaymentEntry claimPaymentEntry,Func<ApiQuestion,string?> funcAsk) {
+		///ApiException (422 with the program's words, 409 row_changed for a typed row another user changed). actionVersionRead runs when the ETag is read: what
+		///it reads of the claim is what the payment goes on, since a later change refuses the payment.</summary>
+		public static Claim? ReceiveClaimPayment(long claimNum,ClaimPaymentEntry claimPaymentEntry,Func<ApiQuestion,string?> funcAsk,Action? actionVersionRead=null) {
 			string eTag=GetClaimETag(claimNum);
+			actionVersionRead?.Invoke();
 			return SendAnswering(dictAnswers => {
 				claimPaymentEntry.Answers=dictAnswers;
 				return Send<Claim>(new ApiCall(ApiOperations.ReceiveClaimPayment) { PathValues=PathClaim(claimNum),IfMatch=eTag,Body=claimPaymentEntry })

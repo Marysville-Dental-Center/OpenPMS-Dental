@@ -99,7 +99,8 @@ namespace OpenPmsDental {
 		private bool ReceivePaymentRouted(ClaimPaymentEntry claimPaymentEntry) {
 			string errorText="";
 			bool isReceived=_claimSeen.OwnWrite(() => Claims.GetClaim(_claim.ClaimNum),
-				() => OwnRowsWrite(() => ClaimsPaymentRouted.ReceiveClaimPayment(_claim.ClaimNum,claimPaymentEntry,ClaimsApiQuestionL.Ask,out errorText)));
+				() => OwnRowsWrite(() => ClaimsPaymentRouted.ReceiveClaimPayment(_claim.ClaimNum,claimPaymentEntry,ClaimsApiQuestionL.Ask,out errorText,
+					actionVersionRead:() => _claimSeen.BeforeOwnWrite(Claims.GetClaim(_claim.ClaimNum)))));//what was saved until then is not the payment's
 			if(!isReceived) {
 				ShowRefusal(errorText);
 				return false;

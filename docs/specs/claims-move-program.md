@@ -153,6 +153,8 @@ splits made. At a save it reads the ETag, then the row, and compares:
 A payment or a split counts as the window's own only when it was done (`ClaimSeen.OwnWrite`, 2026-12-26). After a refused one, what changed
 meanwhile is somebody else's, and the save keeps it. Known is only the last value a column had by the window's own doing: when an earlier one stands there again after a save of the window, somebody else
 put it back, and it stays (2026-12-26; two people split one claim, and the second Save marked the claim without its crown as a prosthesis again).
+What the payment finds is read after the version (ETag) that it goes with, so that a save in between is somebody else's or refuses the payment; and what people write (the note, the reasons underpaid,
+the narrative, the original reference number) is never the payment's or the split's own work, however close the other save was (2026-12-28, `_hashSetWritten`).
 
 **Somebody else changed the claim, and the payment is refused (2026-12-26).** When the API refuses a payment or Batch, it looks whether a row of the claim changed since the window read it. If one did, it
 answers 412 `precondition_failed` with the program's sentence ("This claim was changed on another computer. Close it and open it again to see the change.") and, on a new line, the reason. This needs a version
