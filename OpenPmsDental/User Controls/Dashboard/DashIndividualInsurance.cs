@@ -212,8 +212,8 @@ namespace OpenPmsDental {
 			_listInsSubs=data.ListInsSubs;
 			_listPatPlans=data.ListPatPlans;
 			_listBenefits=data.ListBenefits;
-			_histList=data.HistList??ClaimProcs.GetHistList(_pat.PatNum,_listBenefits,_listPatPlans,_listInsPlans,DateTime.Today,_listInsSubs);
 			_pat=data.Pat;
+			_histList=data.HistList??ClaimProcs.GetHistList(_pat.PatNum,_listBenefits,_listPatPlans,_listInsPlans,DateTime.Today,_listInsSubs);
 		}
 
 		public void RefreshData(Patient pat,SheetField sheetField) {
@@ -239,96 +239,34 @@ namespace OpenPmsDental {
 
 		public void RefreshInsurance(Patient pat,List<InsPlan> listInsPlans,List<InsSub> listInsSubs,List<PatPlan> listPatPlans,List<Benefit> listBenefits,List<ClaimProcHist> histList,DateTime dateAsOf=default)
 		{
-			_strPriMax="";
-			_strPriDed="";
-			_strPriDedRem="";
-			_strPriUsed="";
-			_strPriPend="";
-			_strPriRem="";
-			_strSecMax="";
-			_strSecDed="";
-			_strSecDedRem="";
-			_strSecUsed="";
-			_strSecPend="";
-			_strSecRem="";
-			if(pat==null){
+			if(pat==null) {
+				ShowCoverages(new List<CoverageLeft>());
 				return;
 			}
-			double maxInd=0;
-			double ded=0;
-			double dedFam=0;
-			double dedRem=0;
-			double remain=0;
-			double pend=0;
-			double used=0;
-			InsPlan isnPlanCur;//=new InsPlan();
-			InsSub subCur;
-			if(listPatPlans.Count>0){
-				if(dateAsOf.Year<1880) {
-					dateAsOf=DateTime.Today;
-				}
-				subCur=InsSubs.GetSub(listPatPlans[0].InsSubNum,listInsSubs);
-				isnPlanCur=InsPlans.GetPlan(subCur.PlanNum,listInsPlans);
-				pend=InsPlans.GetPendingDisplay(histList,dateAsOf,isnPlanCur,listPatPlans[0].PatPlanNum,-1,pat.PatNum,listPatPlans[0].InsSubNum,listBenefits);
-				used=InsPlans.GetInsUsedDisplay(histList,dateAsOf,isnPlanCur.PlanNum,listPatPlans[0].PatPlanNum,-1,listInsPlans,listBenefits,pat.PatNum,listPatPlans[0].InsSubNum);
-				_strPriPend=pend.ToStringNetFx("F");
-				_strPriUsed=used.ToStringNetFx("F");
-				maxInd=Benefits.GetAnnualMaxDisplay(listBenefits,isnPlanCur.PlanNum,listPatPlans[0].PatPlanNum,false);
-				if(maxInd==-1){//if annual max is blank
-					_strPriMax="";
-					_strPriRem="";
-				}
-				else{
-					remain=maxInd-used-pend;
-					if(remain<0){
-						remain=0;
-					}
-					//textFamPriMax.Text=max.ToString("F");
-					_strPriMax=maxInd.ToStringNetFx("F");
-					_strPriRem=remain.ToStringNetFx("F");
-				}
-				//deductible:
-				ded=Benefits.GetDeductGeneralDisplay(listBenefits,isnPlanCur.PlanNum,listPatPlans[0].PatPlanNum,BenefitCoverageLevel.Individual);
-				dedFam=Benefits.GetDeductGeneralDisplay(listBenefits,isnPlanCur.PlanNum,listPatPlans[0].PatPlanNum,BenefitCoverageLevel.Family);
-				if(ded!=-1){
-					_strPriDed=ded.ToStringNetFx("F");
-					dedRem=InsPlans.GetDedRemainDisplay(histList,DateTime.Today,isnPlanCur.PlanNum,listPatPlans[0].PatPlanNum,-1,listInsPlans,pat.PatNum,ded,dedFam);
-					_strPriDedRem=dedRem.ToStringNetFx("F");
-				}
-			}
-			if(listPatPlans.Count>1){
-				subCur=InsSubs.GetSub(listPatPlans[1].InsSubNum,listInsSubs);
-				isnPlanCur=InsPlans.GetPlan(subCur.PlanNum,listInsPlans);
-				pend=InsPlans.GetPendingDisplay(histList,DateTime.Today,isnPlanCur,listPatPlans[1].PatPlanNum,-1,pat.PatNum,listPatPlans[1].InsSubNum,listBenefits);
-				_strSecPend=pend.ToStringNetFx("F");
-				used=InsPlans.GetInsUsedDisplay(histList,DateTime.Today,isnPlanCur.PlanNum,listPatPlans[1].PatPlanNum,-1,listInsPlans,listBenefits,pat.PatNum,listPatPlans[1].InsSubNum);
-				_strSecUsed=used.ToStringNetFx("F");
-				maxInd=Benefits.GetAnnualMaxDisplay(listBenefits,isnPlanCur.PlanNum,listPatPlans[1].PatPlanNum,false);
-				if(maxInd==-1){//if annual max is blank
-					_strSecMax="";
-					_strSecRem="";
-				}
-				else{
-					remain=maxInd-used-pend;
-					if(remain<0){
-						remain=0;
-					}
-					//textFamSecMax.Text=max.ToString("F");
-					_strSecMax=maxInd.ToStringNetFx("F");
-					_strSecRem=remain.ToStringNetFx("F");
-				}
-				//deductible:
-				ded=Benefits.GetDeductGeneralDisplay(listBenefits,isnPlanCur.PlanNum,listPatPlans[1].PatPlanNum,BenefitCoverageLevel.Individual);
-				dedFam=Benefits.GetDeductGeneralDisplay(listBenefits,isnPlanCur.PlanNum,listPatPlans[1].PatPlanNum,BenefitCoverageLevel.Family);
-				if(ded!=-1){
-					_strSecDed=ded.ToStringNetFx("F");
-					dedRem=InsPlans.GetDedRemainDisplay(histList,DateTime.Today,isnPlanCur.PlanNum,listPatPlans[1].PatPlanNum,-1,listInsPlans,pat.PatNum,ded,dedFam);
-					_strSecDedRem=dedRem.ToStringNetFx("F");
-				}
-			}
+			ShowCoverages(BenefitsLeft.GetCoverages(pat,listPatPlans,listInsSubs,listInsPlans,listBenefits,histList,dateAsOf.Year<1880 ? DateTime.Today : dateAsOf));
+		}
+
+		///<summary>The first and the second coverage; what is missing stays empty.</summary>
+		public void ShowCoverages(List<CoverageLeft> listCoverages) {
+			CoverageLeft coveragePri=listCoverages.Count>0 ? listCoverages[0] : null;
+			CoverageLeft coverageSec=listCoverages.Count>1 ? listCoverages[1] : null;
+			_strPriMax=ToText(coveragePri?.AnnualMax);
+			_strPriDed=ToText(coveragePri?.Deductible);
+			_strPriDedRem=ToText(coveragePri?.DeductibleRemaining);
+			_strPriUsed=ToText(coveragePri?.Used);
+			_strPriPend=ToText(coveragePri?.Pending);
+			_strPriRem=ToText(coveragePri?.Remaining);
+			_strSecMax=ToText(coverageSec?.AnnualMax);
+			_strSecDed=ToText(coverageSec?.Deductible);
+			_strSecDedRem=ToText(coverageSec?.DeductibleRemaining);
+			_strSecUsed=ToText(coverageSec?.Used);
+			_strSecPend=ToText(coverageSec?.Pending);
+			_strSecRem=ToText(coverageSec?.Remaining);
 			Invalidate();
 		}
 
-
+		internal static string ToText(double? amount) {
+			return amount==null ? "" : amount.Value.ToStringNetFx("F");
+		}
 	}
 }

@@ -523,6 +523,10 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - **Setup > Preferences** opens again when the allergy chosen on its page Chart as "Indicator patient has no allergies" was deleted; that box is empty then. Before, the window broke off with an error until Database Maintenance was run.
 - **Treatment plans: an insurance estimate that you typed in counts for the second coverage as for the first.** On a procedure over the plan's frequency limit, with "Use Ins Max and Deduct" not checked, the first coverage showed what was typed and the second showed 0,
   so the patient's part was too high, also on the printed plan and in a plan saved that way. Plans saved before stay as they are.
+- **Treatment plans shown for another date: all of the insurance box is as of that date.** Only what the first coverage has used and has pending was; its remaining deductible, and everything of the second coverage, was as of today. Example: 300 used and the deductible of 50 met this year, the plan shown for next
+  January: the box said 1000 remaining and 0 of the deductible, and says 1000 and 50 now; a second coverage that paid 120 this year said 880 remaining, and says 1000 now.
+- Treatment plans and Account: the box of the discount plan shows its figures on the last day of the subscription too; it was empty that day. In a treatment plan it is as of the plan's date.
+- Dashboard: the insurance box no longer takes the claims of the patient shown before into what is used and pending.
 - Treatment plans: a saved plan whose presenter is not a user of the program any more opens again, with "(unknown)" as its presenter. Saving it keeps the presenter's number unless you pick another.
 - Treatment plans: on a computer whose region writes decimals with a comma, signatures made on the website or a tablet no longer show as invalid.
 - Treatment plans: saving the active plan no longer marks a completed visit of a multi-visit procedure as inactive, which let its claim go before the last visit.

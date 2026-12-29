@@ -12,8 +12,6 @@ namespace OpenPmsDental {
 		///<summary>The discount plan for the patient. Can be an newly instantiated plan with no valid values if the patient does not have a discount plan.</summary>
 		private DiscountPlan _discountPlan;
 		private Patient _pat;
-		///<summary>The total of all discount plan adjustments for the current date range segment for DateTime.Now.</summary>
-		private double _discountAmtUsed;
 		public LayoutManagerForms LayoutManager;
 
 		public DashIndividualDiscount() {
@@ -40,36 +38,24 @@ namespace OpenPmsDental {
 			RefreshDiscountPlan(_pat,_discountPlanSub,_discountPlan);
 		}
 
-		public void RefreshDiscountPlan(Patient pat,DiscountPlanSub discountPlanSub,DiscountPlan discountPlan) {
+		///<param name="dateAsOf">The day it is shown for; left out for today.</param>
+		public void RefreshDiscountPlan(Patient pat,DiscountPlanSub discountPlanSub,DiscountPlan discountPlan,DateTime dateAsOf=default) {
 			_pat=pat;
 			_discountPlanSub=discountPlanSub;
 			_discountPlan=discountPlan;
-			_discountAmtUsed=0;
+			ShowDiscountPlan(discountPlan,pat==null ? null : BenefitsLeft.GetDiscountPlanUsed(discountPlanSub,discountPlan,dateAsOf.Year<1880 ? DateTime.Today : dateAsOf));
+		}
+
+		///<summary>used: null for a day on which the patient has no discount plan; everything is empty then.</summary>
+		public void ShowDiscountPlan(DiscountPlan discountPlan,double? used) {
 			groupBoxIndDiscount.Text=Lan.g(this,"Discount Plan");
 			label11.Text=Lan.g(this,"Annual Max");
-			textMaxAdj.Text="";
 			label12.Text=Lan.g(this,"Adj Used");
-			textUsedAdj.Text="";
 			label18.Text=Lan.g(this,"Adj Remaining");
-			textRemainingAdj.Text="";
-			if(pat==null || _discountPlanSub==null || _discountPlan==null) {
-				return;
-			}
-			DateTime dateEffective=DiscountPlanSubs.GetAnnualMaxDateEffective(_discountPlanSub.DateEffective);
-			DateTime dateTerm=DiscountPlanSubs.GetAnnualMaxDateTerm(_discountPlanSub.DateTerm);
-			if(DateTime.Now<dateEffective || DateTime.Now>dateTerm) {
-				return;
-			}
-			DateTime dateEffectiveFinal=DiscountPlanSubs.GetDateEffectiveForAnnualDateRangeSegment(DateTime.Now,dateEffective,dateTerm);
-			DateTime dateTermFinal=DiscountPlanSubs.GetDateTermForAnnualDateRangeSegment(DateTime.Now,dateEffective,dateTerm);
-			_discountAmtUsed=Adjustments.GetTotForPatByType(_discountPlanSub.PatNum,_discountPlan.DefNum,dateEffectiveFinal,dateTermFinal);
-			if(_discountPlan.AnnualMax!=-1) {
-				double adjMax=_discountPlan.AnnualMax;
-				textMaxAdj.Text=adjMax.ToStringNetFx("F");
-				double adjRem=adjMax-_discountAmtUsed;
-				textRemainingAdj.Text=adjRem.ToStringNetFx("F");
-			}
-			textUsedAdj.Text=_discountAmtUsed.ToStringNetFx("F");
+			double? annualMax=used==null || discountPlan==null || discountPlan.AnnualMax==-1 ? (double?)null : discountPlan.AnnualMax;
+			textMaxAdj.Text=DashIndividualInsurance.ToText(annualMax);
+			textUsedAdj.Text=DashIndividualInsurance.ToText(used);
+			textRemainingAdj.Text=DashIndividualInsurance.ToText(annualMax-used);
 		}
 
 		public void SetData(PatientDashboardDataEventArgs data,SheetField sheetField) {

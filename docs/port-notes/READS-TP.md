@@ -10,6 +10,39 @@ Nothing is switched on by this note, and no code came with it. The saves of the 
 
 TPM is `Db Multi Table/TreatmentPlanModules.cs`, CT `Main Modules/ControlTreat.cs`.
 
+## The package: what is built, in which order
+
+All of it switched off (`ApiRouting.AreasReadInThisBuild` is empty): with it off the program reads the database and looks as before. The design is the rest of this note; [Published since](#published-since) holds over the parts below it.
+
+| Step | What | State |
+|---|---|---|
+| 0 | [A typed estimate over a frequency limit](#deviations) counts for the second coverage as for the first; the insurance box of the dashboard and the module takes the history of its own patient | in work |
+| 1 | The module from `getTreatPlanModule`: the plans, the rows of active, inactive and saved plans, the summary with the coverage or the discount plan, the pre-authorizations; the module as the screen of a save | in work |
+| 2 | The plan windows: a saved plan, a current plan, a procedure of a plan, signing, discounts, Add Procedures | next |
+| 3 | The discount plan windows | next |
+
+**What the specification lacked,** asked for on 2026-12-28 and taken since: the histories of the updates (`UpdateHistories` in `getReferenceData`), the pop-ups as a part of this answer (`PopUps`), `ClinicNum` and `MedType` of a preauthorization, `ProcDate` of a row, which the Sort tab orders by after the priority,
+and a typed estimate over a limit in `BaseEst`.
+
+**Taken from the common parts:** `ApiScreen` (asking, events, saves, a new sign-in), `ApiSaveScope`, `ScreenNoticePanel` with `ScreenLoadNotice`, the row adapter (`ApiRowValues.FromRead`), and the stand-in service of the tests (`ScreenPractice`). The model is the [Family module](READS-S3.md).
+
+**Reading first, saving after.** The module asks with the GET, also at a change of patient, and shows it. When the answer says that the plans or the stored estimates are behind (`IsInStep` false) and the plan is shown as of today, the program sends one `synchronizeTreatPlans` behind the open screen, and its answer
+brings the module again. 1.2 proposed the save first; the figures are the same, since the answer's rows are worked out either way, and a patient whose plans are in step costs one call that writes nothing.
+
+## Deviations
+
+Where the program shows something else than before, whichever way it reads.
+
+| What | Before | Now | Why |
+|---|---|---|---|
+| An estimate that somebody typed in for a procedure over a frequency limit, with "Use Ins Max and Deduct" not checked | the first coverage showed what was typed, the second 0 | both show what was typed, as with the box checked | a fault: the plan told the patient to pay what the second coverage was entered to pay. `TpTypedEstimateDbTests` |
+| "Individual Insurance", with a plan shown for another date | what the first coverage has used and has pending was as of that date; its remaining deductible, and everything of the second coverage, as of today | all of it as of that date. Example: a maximum of 1000 and a deductible of 50 on both; this year the first paid 300 and the second 120, each with its deductible. Shown for next January, the first had 1000 left and 0 of the deductible, now 1000 and 50; the second 880 and 0, now 1000 and 50 | a fault (1.6, 1): the new year's maximum stood beside the old year's deductible. `BenefitsLeftDbTests` |
+| "Discount Plan", here and in the Account, on the subscription's last day | empty | its figures. Example: a maximum of 500, 40 given, the subscription ends today: 500, 40 and 460 | a fault (1.6, 2): the time of day was compared with the date, while the rows' amounts count that day. `BenefitsLeftDbTests` |
+| "Discount Plan" here, with a plan shown for another date | as of today | as of that date; empty when the subscription has not begun or has ended by then | the same |
+| "Individual Insurance" of the dashboard, when a module tells it of a patient without the claim history | the history of the patient shown before | the patient's own | a fault. `DashboardInsuranceDbTests` |
+
+The figures of the three boxes are worked out in one place, `BenefitsLeft`, for the module, the Account and the dashboard; the boxes only show them.
+
 ## Published since
 
 The parts below say what was needed when both were compared. This is what the specification says since (main at `fc134d6`, 2026-12-27), compared with them; where the two differ, this section holds.

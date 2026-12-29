@@ -1090,7 +1090,7 @@ namespace OpenPmsDental{
 			}
 			if(_tpModuleData.DiscountPlanSub!=null) {
 				userControlIndDis.Visible=true;
-				userControlIndDis.RefreshDiscountPlan(PatientCur,_tpModuleData.DiscountPlanSub,_tpModuleData.DiscountPlan);
+				userControlIndDis.RefreshDiscountPlan(PatientCur,_tpModuleData.DiscountPlanSub,_tpModuleData.DiscountPlan,dateTimeTP.Value);
 			} 
 			else {
 				userControlFamIns.Visible=true;

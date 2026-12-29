@@ -165,56 +165,22 @@ namespace OpenPmsDental {
 		}
 
 		public void RefreshInsurance(Patient pat,List<InsPlan> listInsPlans,List<InsSub> listInsSubs,List<PatPlan> listPatPlans,List<Benefit> listBenefits){
-			_strFamPriMax="";
-			_strFamPriDed="";
-			_strFamSecMax="";
-			_strFamSecDed="";
-			if(pat==null){
+			if(pat==null) {
+				ShowCoverages(new List<CoverageLeft>());
 				return;
 			}
-			double maxFam=0;
-			double maxInd=0;
-			double dedFam=0;
-			InsPlan PlanCur;//=new InsPlan();
-			InsSub SubCur;
-			if(listPatPlans.Count>0){
-				SubCur=InsSubs.GetSub(listPatPlans[0].InsSubNum,listInsSubs);
-				PlanCur=InsPlans.GetPlan(SubCur.PlanNum,listInsPlans);
-				maxFam=Benefits.GetAnnualMaxDisplay(listBenefits,PlanCur.PlanNum,listPatPlans[0].PatPlanNum,true);
-				maxInd=Benefits.GetAnnualMaxDisplay(listBenefits,PlanCur.PlanNum,listPatPlans[0].PatPlanNum,false);
-				if(maxFam==-1){
-					_strFamPriMax="";
-				}
-				else{
-					_strFamPriMax=maxFam.ToStringNetFx("F");
-				}
-				//deductible:
-				dedFam=Benefits.GetDeductGeneralDisplay(listBenefits,PlanCur.PlanNum,listPatPlans[0].PatPlanNum,BenefitCoverageLevel.Family);
-				if(dedFam!=-1) {
-					_strFamPriDed=dedFam.ToStringNetFx("F");
-				}
-			}
-			if(listPatPlans.Count>1){
-				SubCur=InsSubs.GetSub(listPatPlans[1].InsSubNum,listInsSubs);
-				PlanCur=InsPlans.GetPlan(SubCur.PlanNum,listInsPlans);
-				//max=Benefits.GetAnnualMaxDisplay(listBenefits,PlanCur.PlanNum,listPatPlans[1].PatPlanNum);
-				maxFam=Benefits.GetAnnualMaxDisplay(listBenefits,PlanCur.PlanNum,listPatPlans[1].PatPlanNum,true);
-				maxInd=Benefits.GetAnnualMaxDisplay(listBenefits,PlanCur.PlanNum,listPatPlans[1].PatPlanNum,false);
-				if(maxFam==-1){
-					_strFamSecMax="";
-				}
-				else{
-					_strFamSecMax=maxFam.ToStringNetFx("F");
-				}
-				//deductible:
-				dedFam=Benefits.GetDeductGeneralDisplay(listBenefits,PlanCur.PlanNum,listPatPlans[1].PatPlanNum,BenefitCoverageLevel.Family);
-				if(dedFam!=-1) {
-					_strFamSecDed=dedFam.ToStringNetFx("F");
-				}
-			}
-			Invalidate();
+			ShowCoverages(BenefitsLeft.GetCoverages(pat,listPatPlans,listInsSubs,listInsPlans,listBenefits,histList:null,DateTime.Today));
 		}
 
-		
+		///<summary>The first and the second coverage; what is missing stays empty.</summary>
+		public void ShowCoverages(List<CoverageLeft> listCoverages) {
+			CoverageLeft coveragePri=listCoverages.Count>0 ? listCoverages[0] : null;
+			CoverageLeft coverageSec=listCoverages.Count>1 ? listCoverages[1] : null;
+			_strFamPriMax=DashIndividualInsurance.ToText(coveragePri?.FamilyAnnualMax);
+			_strFamPriDed=DashIndividualInsurance.ToText(coveragePri?.FamilyDeductible);
+			_strFamSecMax=DashIndividualInsurance.ToText(coverageSec?.FamilyAnnualMax);
+			_strFamSecDed=DashIndividualInsurance.ToText(coverageSec?.FamilyDeductible);
+			Invalidate();
+		}
 	}
 }
