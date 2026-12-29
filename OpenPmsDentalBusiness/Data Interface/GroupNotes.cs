@@ -198,6 +198,26 @@ namespace OpenPmsDentalBusiness {
 			keyData=keyData.Replace("\r\n","\n");//All newlines must be the same, a mix of \r\n and \n can invalidate the signature.
 			return keyData;
 		}
+
+		///<summary>What a stored signature may have been made over. Until ProcGroupItems.GetForGroup ordered the links of one procedure too, the database chose the order of a procedure that is
+		///linked twice: a signature over any of these orders holds. The first is GetSignatureKey's, and the only one when no procedure is linked twice.</summary>
+		public static List<string> GetSignatureKeys(Procedure procedureGroup,List<ProcGroupItem> listProcGroupItems) {
+			List<List<ProcGroupItem>> listOrders=new List<List<ProcGroupItem>> { new List<ProcGroupItem>() };
+			foreach(List<ProcGroupItem> listOfProc in (listProcGroupItems??new List<ProcGroupItem>()).GroupBy(x => x.ProcNum).OrderBy(x => x.Key).Select(x => x.OrderBy(y => y.ProcGroupItemNum).ToList())) {
+				List<List<ProcGroupItem>> listOrdersOfProc=GetOrders(listOfProc);
+				listOrders=listOrders.SelectMany(x => listOrdersOfProc.Select(y => x.Concat(y).ToList())).Take(MAX_SIGNATURE_ORDERS).ToList();
+			}
+			return listOrders.Select(x => GetSignatureKey(procedureGroup,x)).Prepend(GetSignatureKey(procedureGroup,listProcGroupItems)).Distinct().ToList();
+		}
+
+		private const int MAX_SIGNATURE_ORDERS=64;
+
+		private static List<List<ProcGroupItem>> GetOrders(List<ProcGroupItem> listProcGroupItems) {
+			if(listProcGroupItems.Count<2) {
+				return new List<List<ProcGroupItem>> { listProcGroupItems };
+			}
+			return listProcGroupItems.SelectMany(x => GetOrders(listProcGroupItems.FindAll(y => y!=x)).Take(MAX_SIGNATURE_ORDERS).Select(y => y.Prepend(x).ToList())).Take(MAX_SIGNATURE_ORDERS).ToList();
+		}
 		#endregion Signature
 
 		#region Progress notes

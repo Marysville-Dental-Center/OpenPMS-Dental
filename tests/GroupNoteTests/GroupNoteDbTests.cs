@@ -179,6 +179,27 @@ namespace GroupNoteTests {
 			Assert.IsFalse(IsValid(GroupNotes.GetSignatureKey(procedureGroup,ProcGroupItems.GetForGroup(procedureGroup.ProcNum)),signature));
 		}
 
+		///<summary>READS-CHART: the database chose the order of a procedure that is linked twice, so a signature over either order holds; one over other links does not.</summary>
+		[TestMethod]
+		public void Signature_OfAProcedureLinkedTwice_HoldsOverEitherOrder() {
+			long patNum=NewPatient();
+			Procedure procA=NewProc(patNum,_codeNumA,ProcStat.C,new DateTime(2026,7,1),_provNumA);
+			Procedure procedureGroup=NewGroupNote(patNum,new DateTime(2026,7,1),_provNumA,procA);
+			procedureGroup.Note="Synthetic group note.";
+			procedureGroup.UserNum=1;
+			string signatureOfOne=Sign(GroupNotes.GetSignatureKey(procedureGroup,ProcGroupItems.GetForGroup(procedureGroup.ProcNum)));
+			Assert.AreEqual(1,GroupNotes.GetSignatureKeys(procedureGroup,ProcGroupItems.GetForGroup(procedureGroup.ProcNum)).Count);
+			ProcGroupItems.Insert(new ProcGroupItem { GroupNum=procedureGroup.ProcNum,ProcNum=procA.ProcNum });
+			List<ProcGroupItem> listProcGroupItems=ProcGroupItems.GetForGroup(procedureGroup.ProcNum);
+			CollectionAssert.AreEqual(listProcGroupItems.Select(x => x.ProcGroupItemNum).OrderBy(x => x).ToList(),listProcGroupItems.Select(x => x.ProcGroupItemNum).ToList());
+			List<string> listKeys=GroupNotes.GetSignatureKeys(procedureGroup,listProcGroupItems);
+			Assert.AreEqual(2,listKeys.Count);
+			Assert.AreEqual(GroupNotes.GetSignatureKey(procedureGroup,listProcGroupItems),listKeys[0]);
+			string signature=Sign(GroupNotes.GetSignatureKey(procedureGroup,Enumerable.Reverse(listProcGroupItems).ToList()));
+			Assert.IsTrue(listKeys.Any(x => IsValid(x,signature)));
+			Assert.IsFalse(listKeys.Any(x => IsValid(x,signatureOfOne)));
+		}
+
 		///<summary>Logs in a new user whose only group has exactly these permissions, with no date limits.</summary>
 		private static Userod LogInWith(params EnumPermType[] arrayPermTypes) {
 			string suffix=Guid.NewGuid().ToString("N").Substring(0,8);

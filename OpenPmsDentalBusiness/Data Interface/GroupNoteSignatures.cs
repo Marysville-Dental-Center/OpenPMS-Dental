@@ -19,6 +19,13 @@ namespace OpenPmsDentalBusiness {
 			procedureKey.UserNum=procedureGroup.UserNum2;
 			return GroupNotes.GetSignatureKey(procedureKey,listProcGroupItems);
 		}
+
+		///<summary>As GroupNotes.GetSignatureKeys, for the second signature.</summary>
+		public static List<string> GetSignatureKeys2(Procedure procedureGroup,List<ProcGroupItem> listProcGroupItems) {
+			Procedure procedureKey=procedureGroup.Copy();
+			procedureKey.UserNum=procedureGroup.UserNum2;
+			return GroupNotes.GetSignatureKeys(procedureKey,listProcGroupItems);
+		}
 		#endregion Signature key
 
 		#region Who may edit and sign
