@@ -43,13 +43,14 @@ namespace ToothChartImageTests {
 			StringAssert.Contains(methodPrint,"printoutOrigin:PrintoutOrigin.AtMargin);");
 			StringAssert.Contains(SourceText.GetMethod(code,"private void pd2_PrintPage("),"RenderPerioPrintout(g,_patient,ev.MarginBounds);");
 			//The save: a new 750x1000 bitmap cleared to white with high-quality compositing and smoothing.
-			string methodSave=SourceText.GetMethod(code,"private void butSave_Click(");
-			SourceText.AssertInOrder(methodSave,"butSave_Click",
-				"using Bitmap bitmap=new Bitmap(750,1000);",
+			StringAssert.Contains(SourceText.GetMethod(code,"private void butSave_Click("),"using Bitmap bitmap=MakeBitmapToSave(_patient);");
+			string methodSave=SourceText.GetMethod(code,"public Bitmap MakeBitmapToSave(");
+			SourceText.AssertInOrder(methodSave,"MakeBitmapToSave",
+				"Bitmap bitmap=new Bitmap(750,1000);",
 				"g.Clear(Color.White);",
 				"g.CompositingQuality=System.Drawing.Drawing2D.CompositingQuality.HighQuality;",
 				"g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.HighQuality;",
-				"RenderPerioPrintout(g,_patient,new Rectangle(0,0,bitmap.Width,bitmap.Height));");
+				"RenderPerioPrintout(g,patient,new Rectangle(0,0,bitmap.Width,bitmap.Height));");
 			Assert.AreEqual(new Size(750,1000),PerioPrintout.SizePage);
 			//The chart's picture is the window's wrapper at 649x696, the size of the perio scenes.
 			StringAssert.Contains(SourceText.ReadCode(FORM_PERIO_GRAPHICAL_DESIGNER),"this.toothChartWrapper.Size = new System.Drawing.Size(649, 696);");
