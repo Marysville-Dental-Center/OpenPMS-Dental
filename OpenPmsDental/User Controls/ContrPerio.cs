@@ -2309,6 +2309,13 @@ namespace OpenPmsDental
 			//DrawTempDots(e);
 		}
 
+		///<summary>Draws the chart as it stands in the window, marks and all, on a picture's Graphics. DrawToBitmap goes through the screen's
+		///device, whose dpi makes the text larger on a scaled screen (SCALED-SCREEN).</summary>
+		public void DrawAsShown(Graphics g){
+			using PaintEventArgs e=new PaintEventArgs(g,ClientRectangle);
+			OnPaint(e);
+		}
+
 		protected override void OnResize(EventArgs e){
 			ComputeSizes();//before base.OnResize, so a Resize handler sees the new factors (FB-2d, 3.1)
 			base.OnResize(e);

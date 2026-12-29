@@ -1357,14 +1357,6 @@ namespace OpenPmsDental{
 			contrPerio.ListColRowsSelected=new List<ColRow>();//Clear list so no cell is highlighted on saved image. JobNum:56018
 			//Document doc=new Document();
 			//try {
-			using Bitmap bitmapPerioPrintImage=new Bitmap(LayoutManager.Scale(750),LayoutManager.Scale(1000));
-			bitmapPerioPrintImage.SetResolution(96,96);
-			using Graphics g=Graphics.FromImage(bitmapPerioPrintImage);
-			g.Clear(Color.White);
-			g.CompositingQuality=System.Drawing.Drawing2D.CompositingQuality.HighQuality;
-			g.InterpolationMode=System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
-			g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.HighQuality;
-			g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
 			string clinicName="";
 			//This clinic name could be more accurate here in the future if we make perio exams clinic specific.
 			//Perhaps if there were a perioexam.ClinicNum column.
@@ -1375,44 +1367,9 @@ namespace OpenPmsDental{
 			else {
 				clinicName=PrefC.GetString(PrefName.PracticeTitle);
 			}
-			float y=50f;
-			SizeF sizeF;
-			//Title
-			using Font fontTitle=new Font("Arial",LayoutManager.ScaleFontODZoom(15));
-			string title=Lan.g(this,"Periodontal Charting");
-			sizeF=g.MeasureString(title,fontTitle);
-			g.DrawString(title,fontTitle,Brushes.Black,new PointF(bitmapPerioPrintImage.Width/2f-sizeF.Width/2f,y));
-			y+=sizeF.Height;
-			//Clinic Name
-			using Font font=new Font("Arial",LayoutManager.ScaleFontODZoom(11));
-			sizeF=g.MeasureString(clinicName,font);
-			g.DrawString(clinicName,font,Brushes.Black,
-				new PointF(bitmapPerioPrintImage.Width/2f-sizeF.Width/2f,y));
-			y+=sizeF.Height;
-			//Patient name
-			string patNameAndBirthdate=PerioMeasures.GetNameAndBirthdateForPrint(_patient);
-			sizeF=g.MeasureString(patNameAndBirthdate,font);
-			g.DrawString(patNameAndBirthdate,font,Brushes.Black,new PointF(bitmapPerioPrintImage.Width/2f-sizeF.Width/2f,y));
-			y+=sizeF.Height;
-			//Date
 			//We put the current datetime here because the specific exam dates are listed in the form.
-			string time=MiscData.GetNowDateTime().ToShortDateString();
-			sizeF=g.MeasureString(time,font);
-			g.DrawString(time,font,Brushes.Black,new PointF(bitmapPerioPrintImage.Width/2f-sizeF.Width/2f,y));
-			y+=sizeF.Height;
-			//Now draw the grid
-			//FB-2d (3.1): the saved picture keeps today's size, the chart drawn at factor 1
-			bool isFitToSize=contrPerio.FitToSize;
-			contrPerio.FitToSize=false;
-			Rectangle rectangle=contrPerio.GetRectangleBoundsShowing();
-			using Bitmap bitmapGrid=new Bitmap(rectangle.Width,rectangle.Height);
-			try {
-				contrPerio.DrawToBitmap(bitmapGrid,rectangle);
-			}
-			finally {
-				contrPerio.FitToSize=isFitToSize;
-			}
-			g.DrawImageUnscaled(bitmapGrid,(int)((bitmapPerioPrintImage.Width-bitmapGrid.Width)/2f),(int)y);
+			using Bitmap bitmapPerioPrintImage=GetPictureToSave(contrPerio,LayoutManager,clinicName,PerioMeasures.GetNameAndBirthdateForPrint(_patient),MiscData.GetNowDateTime().ToShortDateString());
+			contrPerio.ListColRowsSelected=listColRowsOriginal;//Set the ColRow back to original selection
 			long defNumCategory=Defs.GetImageCat(ImageCategorySpecial.T);
 			if(defNumCategory==0) {
 				MsgBox.Show(this,"No image category set for tooth charts in definitions.");
@@ -1426,7 +1383,6 @@ namespace OpenPmsDental{
 				return;
 			}
 			MsgBox.Show(this,"Saved.");
-			contrPerio.ListColRowsSelected=listColRowsOriginal;//Set the ColRow back to original selection
 			/*
 			string patImagePath=ImageStore.GetPatientFolder(PatCur);
 			string filePath="";
@@ -1451,6 +1407,55 @@ namespace OpenPmsDental{
 				}
 			}
 			*/
+		}
+
+		///<summary>SCALED-SCREEN: the picture that Save to Images keeps, the same from every computer: at 100%, whatever the screen's dpi or the
+		///program's zoom. The chart is on a window; its scale, font and fit are put back.</summary>
+		public static Bitmap GetPictureToSave(ContrPerio contrPerio,LayoutManagerForms layoutManager,string clinicName,string patNameAndBirthdate,string date) {
+			Bitmap bitmap=new Bitmap(750,1000);
+			bitmap.SetResolution(96,96);
+			using Graphics g=Graphics.FromImage(bitmap);
+			g.Clear(Color.White);
+			g.CompositingQuality=System.Drawing.Drawing2D.CompositingQuality.HighQuality;
+			g.InterpolationMode=System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+			g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.HighQuality;
+			g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
+			float y=50f;
+			using Font fontTitle=new Font("Arial",15);
+			using Font font=new Font("Arial",11);
+			void DrawCentered(string text,Font fontText) {
+				SizeF sizeF=g.MeasureString(text,fontText);
+				g.DrawString(text,fontText,Brushes.Black,new PointF(bitmap.Width/2f-sizeF.Width/2f,y));
+				y+=sizeF.Height;
+			}
+			DrawCentered(Lan.g("FormPerio","Periodontal Charting"),fontTitle);
+			DrawCentered(clinicName,font);
+			DrawCentered(patNameAndBirthdate,font);
+			DrawCentered(date,font);
+			//Now draw the grid
+			//FB-2d (3.1): the saved picture keeps today's size, the chart drawn at factor 1
+			bool isFitToSize=contrPerio.FitToSize;
+			bool is96dpi=contrPerio.LayoutManager.Is96dpi;
+			Font fontOriginal=contrPerio.Font;
+			using Font fontAt100=new Font(fontOriginal.FontFamily,fontOriginal.Size/layoutManager.ScaleMyFont(),fontOriginal.Style,fontOriginal.Unit);
+			try {
+				contrPerio.LayoutManager.Is96dpi=true;
+				contrPerio.Font=fontAt100;
+				contrPerio.FitToSize=false;//computes the chart's sizes
+				Rectangle rectangle=contrPerio.GetRectangleBoundsShowing();
+				using Bitmap bitmapGrid=new Bitmap(rectangle.Width,rectangle.Height);
+				bitmapGrid.SetResolution(96,96);
+				using(Graphics gGrid=Graphics.FromImage(bitmapGrid)) {
+					contrPerio.DrawAsShown(gGrid);
+				}
+				g.DrawImageUnscaled(bitmapGrid,(int)((bitmap.Width-bitmapGrid.Width)/2f),(int)y);
+			}
+			finally {
+				contrPerio.LayoutManager.Is96dpi=is96dpi;
+				contrPerio.Font=fontOriginal;
+				contrPerio.FitToSize=isFitToSize;
+			}
+			return bitmap;
 		}
 
 		private void butSkip_Click(object sender, System.EventArgs e) {

@@ -135,11 +135,46 @@ namespace PrintGuardTests {
 			//FormClaimEdit's Perio Chart attachment, through the program's own method.
 			Guard.AssertSameWithUi2bFonts("PerioChart_ClaimAttachment",() => {
 				Patient patient=Patients.GetPat(patNum);
-				using(HostFormOD hostFormOD=new HostFormOD())
-				using(Bitmap bitmap=FormClaimEdit.GetPerioAttachmentBitmap(patient,hostFormOD.GetLayoutManager())) {
+				using(Bitmap bitmap=FormClaimEdit.GetPerioAttachmentBitmap(patient)) {
 					return Guard.GetPixels(bitmap);
 				}
 			},PrintGuardDb.Begin);
+		}
+
+		///<summary>SCALED-SCREEN: the picture of Perio Chart's Save to Images is the same from every computer: with the window at 125% and 150% it
+		///has every pixel that it has at 100%, and the chart in the window keeps its size, font and scale.</summary>
+		[TestMethod]
+		public void PerioChart_SavedPicture_IsTheSameFromAScaledScreen() {
+			StaRunner.Run(() => {
+				PrintGuardDb.Begin();
+				long patNum=SyntheticRows.CreatePerioExam();
+				byte[] GetPixelsAt(float scale) {
+					ContrPerio contrPerio=new ContrPerio { PatNum=patNum };
+					using HostFormOD hostFormOD=new HostFormOD(contrPerio);//disposes the chart with the window
+					LayoutManagerForms layoutManager=hostFormOD.GetLayoutManager();
+					layoutManager.SetScaleMS(scale);
+					contrPerio.LayoutManager.SetScaleMS(scale);
+					contrPerio.ListPerioExams=PerioExams.Refresh(patNum);
+					contrPerio.ListPerioMeasures=PerioMeasures.GetForPatient(patNum);
+					contrPerio.IdxExamSelected=contrPerio.ListPerioExams.Count-1;
+					contrPerio.LoadData();
+					contrPerio.FitToSize=true;//as FormPerio sets it
+					layoutManager.MoveSize(contrPerio,new Size(layoutManager.Scale(680),layoutManager.Scale(740)));
+					Size size=contrPerio.Size;
+					Font font=contrPerio.Font;
+					Rectangle rectangleShowing=contrPerio.GetRectangleBoundsShowing();
+					using Bitmap bitmap=FormPerio.GetPictureToSave(contrPerio,layoutManager,"Synthetic Practice","Synthetic Patient, 01/02/1980","1/6/2026");
+					Assert.AreEqual(new Size(750,1000),bitmap.Size);
+					Assert.AreEqual(size,contrPerio.Size);
+					Assert.AreSame(font,contrPerio.Font);
+					Assert.AreEqual(rectangleShowing,contrPerio.GetRectangleBoundsShowing(),"The chart in the window is as before at "+scale);
+					Assert.IsFalse(contrPerio.LayoutManager.Is96dpi);
+					return Guard.GetPixels(bitmap);
+				}
+				byte[] pixels100=GetPixelsAt(1f);
+				CollectionAssert.AreEqual(pixels100,GetPixelsAt(1.25f),"at 125%");
+				CollectionAssert.AreEqual(pixels100,GetPixelsAt(1.5f),"at 150%");
+			});
 		}
 		#endregion Perio chart
 

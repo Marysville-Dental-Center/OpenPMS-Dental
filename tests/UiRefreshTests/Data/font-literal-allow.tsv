@@ -6,8 +6,8 @@
 # Forms Reports, UI-2a-5 the other OpenPmsDental folders of UI-9a-6, OpenPmsDentalBusiness, OpenPmsDentalGraph and SparksToothChart.
 # font-literal-sites.tsv beside it lists every site with its sort (generated).
 file	code	count	sort	reason
-OpenPmsDental\Forms\FormClaimEdit.cs	Font font=new Font("Microsoft Sans Serif",layoutManager.ScaleFontODZoom(12),FontStyle.Bold);	1	document	the claim perio attachment picture, saved as a JPG and attached to the claim (GetPerioAttachmentBitmap; plan 5.2)
-OpenPmsDental\Forms\FormClaimEdit.cs	font=new Font("Microsoft Sans Serif",layoutManager.ScaleFontODZoom(9),FontStyle.Bold);	1	document	the claim perio attachment picture, saved as a JPG and attached to the claim (GetPerioAttachmentBitmap; plan 5.2)
+OpenPmsDental\Forms\FormClaimEdit.cs	Font font=new Font("Microsoft Sans Serif",12,FontStyle.Bold);	1	document	the claim perio attachment picture, saved as a JPG and attached to the claim (GetPerioAttachmentBitmap; plan 5.2)
+OpenPmsDental\Forms\FormClaimEdit.cs	font=new Font("Microsoft Sans Serif",9,FontStyle.Bold);	1	document	the claim perio attachment picture, saved as a JPG and attached to the claim (GetPerioAttachmentBitmap; plan 5.2)
 OpenPmsDental\Forms\FormClaimFormEdit.cs	g.DrawString("IMAGE FILE NOT FOUND",new Font(FontFamily.GenericSansSerif,12,FontStyle.Bold)	1	document	the claim form design canvas (panelClaimForm_Paint)
 OpenPmsDental\Forms\FormConfirmList.cs	using Font font=new Font(FontFamily.GenericSansSerif,11);	1	print	labels and postcards (pdLabels_PrintPage, pdCards_PrintPage)
 OpenPmsDental\Forms\FormConfirmList.cs	using Font font=new Font(FontFamily.GenericSansSerif,9,FontStyle.Bold);	2	print	labels and postcards (pdLabels_PrintPage, pdCards_PrintPage)

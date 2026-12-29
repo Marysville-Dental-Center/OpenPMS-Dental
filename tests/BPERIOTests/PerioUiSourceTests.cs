@@ -73,17 +73,17 @@ namespace BPERIOTests {
 			string code=TestDb.ReadRepoFile("OpenPmsDental","Forms","FormClaimEdit.cs");
 			//UI-2a-3 moved the picture into GetPerioAttachmentBitmap (the sheet canvas grids and the claim perio attachment picture), which
 			//butAttachPerioHelper calls with the window's LayoutManager; the sizes are read there.
-			int indexStart=code.IndexOf("public static Bitmap GetPerioAttachmentBitmap(Patient patient,LayoutManagerForms layoutManager) {",StringComparison.Ordinal);
+			int indexStart=code.IndexOf("public static Bitmap GetPerioAttachmentBitmap(Patient patient) {",StringComparison.Ordinal);
 			Assert.IsTrue(indexStart>0,"FormClaimEdit.GetPerioAttachmentBitmap not found.");
 			int indexEnd=code.IndexOf("private void butAttachPerioHelper() {",indexStart+1,StringComparison.Ordinal);
 			Assert.IsTrue(indexEnd>0,"FormClaimEdit.butAttachPerioHelper not found after GetPerioAttachmentBitmap.");
-			StringAssert.Contains(code.Substring(indexEnd),"GetPerioAttachmentBitmap(_patient,LayoutManager);","butAttachPerioHelper attaches that picture.");
+			StringAssert.Contains(code.Substring(indexEnd),"GetPerioAttachmentBitmap(_patient);","butAttachPerioHelper attaches that picture.");
 			string method=code.Substring(indexStart,indexEnd-indexStart);
 			const string SIZE=@"\s*([0-9+*\s]+?)\s*";
 			ClaimPerioAttachmentSizes sizes=new ClaimPerioAttachmentSizes();
 			sizes.SizeGrid=MatchSize(method,@"contrPerioGrid\.Size\s*=\s*new System\.Drawing\.Size\("+SIZE+","+SIZE+@"\);");
-			sizes.SizeBitmapGrid=MatchSize(method,@"Bitmap bitmap\s*=\s*new Bitmap\(layoutManager\.Scale\("+SIZE+@"\),\s*layoutManager\.Scale\("+SIZE+@"\)\);");
-			sizes.SizeBitmapImage=MatchSize(method,@"Bitmap bitmapBig\s*=\s*new Bitmap\(layoutManager\.Scale\("+SIZE+@"\),\s*layoutManager\.Scale\("+SIZE+@"\)\);");
+			sizes.SizeBitmapGrid=MatchSize(method,@"Bitmap bitmap\s*=\s*new Bitmap\("+SIZE+","+SIZE+@"\);");
+			sizes.SizeBitmapImage=MatchSize(method,@"Bitmap bitmapBig\s*=\s*new Bitmap\("+SIZE+","+SIZE+@"\);");
 			Point pointGrid=(Point)MatchSize(method,@"g\.DrawImage\(bitmap,"+SIZE+","+SIZE+@"\);");
 			Assert.AreEqual(0,pointGrid.X);
 			sizes.YGrid=pointGrid.Y;
