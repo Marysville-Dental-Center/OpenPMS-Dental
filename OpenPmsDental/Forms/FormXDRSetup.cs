@@ -151,6 +151,12 @@ namespace OpenPmsDental {
 				return;
 			}
 			ProgramProperty programPropertyLocationID=_listProgramProperties.Find(x=>x.ClinicNum==_clinicNum && x.PropertyDesc==XDR.PropertyDescs.LocationID);
+			string locationIdHq=_listProgramProperties.Find(x => x.ClinicNum==0 && x.PropertyDesc==XDR.PropertyDescs.LocationID)?.PropertyValue??"";
+			if(textLocationID.Text=="" && locationIdHq=="" && (programPropertyLocationID==null || programPropertyLocationID.ProgramPropertyNum==0)) {
+				//Nothing was known for this clinic, and nothing is: no empty ID of its own. Whoever clears the Headquarters value, or the clinic's own, has decided that the clinic has none: that is saved below.
+				_listProgramProperties.Remove(programPropertyLocationID);
+				return;
+			}
 			if(programPropertyLocationID==null) {//this clinic does not yet have a pp for LocationID.
 				ProgramProperty programPropertyLocationIDNew=new ProgramProperty();
 				programPropertyLocationIDNew.ProgramNum=_program.ProgramNum;

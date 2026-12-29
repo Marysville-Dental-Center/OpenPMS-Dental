@@ -534,6 +534,7 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - Cancel in a progress window no longer freezes it for a second when the work was just reporting its progress.
 - XDR setup opens on your own clinic.
 - Requirements Needed: Delete in the window of a requirement that was just added gives it up. Before, the list stopped with an error.
+- XDR Setup: a clinic without a Location ID of its own no longer gets an empty one when the window is saved with the box empty. If you clear the ID that the box shows, the clinic has none, as before.
 - The default procedure buttons and auto codes had three wrong codes and, in Canada, no Amalgam button; a reset now gives the right ones.
 
 ### Setup, Preferences

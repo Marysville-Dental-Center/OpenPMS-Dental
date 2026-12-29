@@ -197,6 +197,116 @@ namespace ODOPTSTests {
 				+LOCATION_ID+"' AND ClinicNum="+POut.Long(clinicNum));
 		}
 
+		///<summary>Opens a setup window as a user restricted to three clinics, at the first, which has no location ID of its own; the second has one, and the third has none and is not looked at.
+		///Headquarters' is locationIdHq, or, when null, not in the lists, as the OpenPMS API leaves XDR's out for such a user. Afterwards everything is as it was.</summary>
+		private static void AsUserOfClinics(ProgramName programName,string propertyDesc,string? locationIdHq,Action<long,long,long> action) {
+			long programNum=Programs.GetProgramNum(programName);
+			long clinicNumWas=Clinics.ClinicNum;
+			string prefClinicsOld=ScratchDb.GetPrefRaw("EasyNoClinics");
+			System.Data.DataTable tableOld=DataCore.GetTable("SELECT * FROM programproperty WHERE ProgramNum="+POut.Long(programNum)+" AND PropertyDesc='"+POut.String(propertyDesc)+"'");
+			void Clear() => DataCore.NonQ("DELETE FROM programproperty WHERE ProgramNum="+POut.Long(programNum)+" AND PropertyDesc='"+POut.String(propertyDesc)+"'");
+			void Add(long clinicNum,string value) => ProgramProperties.Insert(new ProgramProperty { ProgramNum=programNum,PropertyDesc=propertyDesc,PropertyValue=value,ComputerName="",ClinicNum=clinicNum });
+			ScratchDb.SetPrefRaw("EasyNoClinics","0");
+			List<Clinic> listClinics=new[] { "Without ","With ","Third " }.Select(x => ClinicT.CreateClinic(SetupBugKit.NewName(x))).ToList();
+			Clinics.RefreshCache();
+			Clear();
+			if(locationIdHq!=null) {
+				Add(0,locationIdHq);
+			}
+			Add(listClinics[1].ClinicNum,"WITH");
+			ProgramProperties.RefreshCache();
+			try {
+				using TestUser testUser=new TestUser(EnumPermType.Setup);
+				testUser.Userod.ClinicIsRestricted=true;
+				testUser.Userod.ClinicNum=listClinics[0].ClinicNum;
+				listClinics.ForEach(x => UserClinics.Insert(new UserClinic(x.ClinicNum,testUser.Userod.UserNum)));
+				UserClinics.RefreshCache();
+				Assert.AreEqual(BoxStop.None,BoxlessWindow.Run(() => {
+					Clinics.SetClinicNum(listClinics[0].ClinicNum);
+					action(programNum,listClinics[0].ClinicNum,listClinics[1].ClinicNum);
+				}));
+			}
+			finally {
+				Clinics.SetClinicNum(clinicNumWas);
+				Clear();
+				foreach(System.Data.DataRow dataRow in tableOld.Rows) {
+					Add(PIn.Long(dataRow["ClinicNum"].ToString()),dataRow["PropertyValue"].ToString()!);
+				}
+				DataCore.NonQ("DELETE FROM clinic WHERE ClinicNum IN("+string.Join(",",listClinics.Select(x => POut.Long(x.ClinicNum)))+")");
+				ScratchDb.SetPrefRaw("EasyNoClinics",prefClinicsOld??"1");
+				Cache.Refresh(InvalidType.Programs,InvalidType.ToolButsAndMounts,InvalidType.UserClinics,InvalidType.Providers);
+				Clinics.RefreshCache();
+			}
+		}
+
+		private static string GetRows(long programNum,string propertyDesc,long clinicNum) {
+			return SetupBugKit.Scalar("SELECT CONCAT(COUNT(*),':',IFNULL(GROUP_CONCAT(PropertyValue),'')) FROM programproperty WHERE ProgramNum="+POut.Long(programNum)+" AND PropertyDesc='"
+				+POut.String(propertyDesc)+"' AND ClinicNum="+POut.Long(clinicNum));
+		}
+
+		///<summary>READS-SETUP: whoever clears the practice's location ID for their clinic has decided that the clinic has none: that is saved.</summary>
+		[TestMethod]
+		public void XdrSetup_ThePracticesLocationIdCleared_IsSavedAsNone() {
+			AsUserOfClinics(ProgramName.XDR,LOCATION_ID,"PRACTICE",(programNum,clinicNumWithout,clinicNumWith) => {
+				foreach(string shown in new[] { "PRACTICE","" }) {//the second time the clinic's own
+					using FormXDRSetup formXDRSetup=new FormXDRSetup();
+					Assert.AreNotEqual(IntPtr.Zero,formXDRSetup.Handle);
+					BoxlessWindow.Call(formXDRSetup,"FormXDRSetup_Load");
+					Control textLocationID=BoxlessWindow.Get<Control>(formXDRSetup,"textLocationID");
+					Assert.AreEqual(shown,textLocationID.Text);
+					textLocationID.Text="";
+					BoxlessWindow.Call(formXDRSetup,"butSave_Click");
+					Assert.AreEqual(DialogResult.OK,formXDRSetup.DialogResult);
+					ProgramProperties.RefreshCache();
+					Assert.AreEqual("1:",GetRows(programNum,LOCATION_ID,clinicNumWithout));
+				}
+				Assert.AreEqual("1:PRACTICE",GetRows(programNum,LOCATION_ID,0));
+				Assert.AreEqual("1:WITH",GetRows(programNum,LOCATION_ID,clinicNumWith));
+			});
+		}
+
+		///<summary>READS-SETUP: Save gives a clinic no location ID that nobody typed. With the practice's in the database, which is blank, and without it, as the OpenPMS API's lists come. What is typed is
+		///saved, and a clinic that has one can lose it.</summary>
+		[TestMethod]
+		[DataRow("")]
+		[DataRow(null)]
+		public void XdrSetup_AClinicWithoutALocationId_GetsNoEmptyOne(string? locationIdHq) {
+			AsUserOfClinics(ProgramName.XDR,LOCATION_ID,locationIdHq,(programNum,clinicNumWithout,clinicNumWith) => {
+				void Save(Action<FormXDRSetup> action) {
+					using FormXDRSetup formXDRSetup=new FormXDRSetup();
+					Assert.AreNotEqual(IntPtr.Zero,formXDRSetup.Handle);
+					BoxlessWindow.Call(formXDRSetup,"FormXDRSetup_Load");
+					action(formXDRSetup);
+					BoxlessWindow.Call(formXDRSetup,"butSave_Click");
+					Assert.AreEqual(DialogResult.OK,formXDRSetup.DialogResult);
+					ProgramProperties.RefreshCache();
+				}
+				void Type(FormXDRSetup formXDRSetup,string text) => BoxlessWindow.Get<Control>(formXDRSetup,"textLocationID").Text=text;
+				void GoTo(FormXDRSetup formXDRSetup,long clinicNum) {
+					BoxlessWindow.Get<OpenPmsDental.UI.ComboBox>(formXDRSetup,"comboClinic").SelectedIndex=BoxlessWindow.Get<List<long>>(formXDRSetup,"_listClinicNumsUser").IndexOf(clinicNum);
+					BoxlessWindow.Call(formXDRSetup,"ComboClinic_SelectionChangeCommitted");
+				}
+				Save(x => Assert.AreEqual("",BoxlessWindow.Get<Control>(x,"textLocationID").Text));
+				Assert.AreEqual("0:",GetRows(programNum,LOCATION_ID,clinicNumWithout));
+				Save(x => {//typed, and taken back before Save
+					Type(x,"TYPED");
+					GoTo(x,clinicNumWith);
+					GoTo(x,clinicNumWithout);
+					Type(x,"");
+				});
+				Assert.AreEqual("0:",GetRows(programNum,LOCATION_ID,clinicNumWithout));
+				Assert.AreEqual("1:WITH",GetRows(programNum,LOCATION_ID,clinicNumWith));
+				Save(x => {
+					Type(x,"TYPED");
+					GoTo(x,clinicNumWith);
+					Type(x,"");
+				});
+				Assert.AreEqual("1:TYPED",GetRows(programNum,LOCATION_ID,clinicNumWithout));
+				Assert.AreEqual("1:",GetRows(programNum,LOCATION_ID,clinicNumWith));
+				Assert.AreEqual(locationIdHq==null ? "0:" : "1:",GetRows(programNum,LOCATION_ID,0));
+			});
+		}
+
 		[TestMethod]
 		public void XdrSetup_RestrictedUser_ChangesOnlyTheirClinic() {
 			long programNum=Programs.GetProgramNum(ProgramName.XDR);
