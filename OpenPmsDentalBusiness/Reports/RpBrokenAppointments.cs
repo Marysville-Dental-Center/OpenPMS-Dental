@@ -116,10 +116,10 @@ namespace OpenPmsDentalBusiness {
 				}
 				if(hasClinicsEnabled) {
 					queryBrokenApts+=whereClin+" "
-						+"ORDER BY clinic.Description,adjustment.AdjDate,patient.LName,patient.FName";
+						+"ORDER BY clinic.Description,adjustment.AdjDate,patient.LName,patient.FName,adjustment.AdjNum";
 				}
 				else {
-					queryBrokenApts+="ORDER BY adjustment.AdjDate,patient.LName,patient.FName";
+					queryBrokenApts+="ORDER BY adjustment.AdjDate,patient.LName,patient.FName,adjustment.AdjNum";
 				}
 			return queryBrokenApts;
 		}

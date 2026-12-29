@@ -29,7 +29,7 @@ namespace OpenPmsDentalBusiness{
 			}
 			string command=
 				"SELECT * FROM adjustment"
-				+" WHERE PatNum = "+POut.Long(patNum)+" ORDER BY AdjDate";
+				+" WHERE PatNum = "+POut.Long(patNum)+" ORDER BY AdjDate,AdjNum";
 			return Crud.AdjustmentCrud.SelectMany(command).ToArray();
 		}
 
@@ -40,7 +40,7 @@ namespace OpenPmsDentalBusiness{
 			}
 			string command=
 				"SELECT * FROM adjustment"
-				+" WHERE PatNum = "+POut.Long(patNum)+" ORDER BY AdjDate";
+				+" WHERE PatNum = "+POut.Long(patNum)+" ORDER BY AdjDate,AdjNum";
 			return Crud.AdjustmentCrud.SelectMany(command);
 		}
 
@@ -59,7 +59,7 @@ namespace OpenPmsDentalBusiness{
 			if(procNum!=0) {
 				command+=" AND ProcNum = "+POut.Long(procNum);
 			}
-			command+=" ORDER BY AdjDate "
+			command+=" ORDER BY AdjDate,AdjNum "
 				+"LIMIT "+POut.Int(offset)+", "+POut.Int(limit);
 			return Crud.AdjustmentCrud.SelectMany(command);
 		}
@@ -116,7 +116,7 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Adjustment>>(MethodBase.GetCurrentMethod(),procNum);
 			}
-			string command="SELECT * FROM adjustment WHERE ProcNum="+POut.Long(procNum);
+			string command="SELECT * FROM adjustment WHERE ProcNum="+POut.Long(procNum)+" ORDER BY AdjDate,AdjNum";
 			return Crud.AdjustmentCrud.SelectMany(command);
 		}
 
@@ -128,7 +128,7 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Adjustment>>(MethodBase.GetCurrentMethod(),listProcNums);
 			}
-			string command="SELECT * FROM adjustment WHERE ProcNum IN("+string.Join(",",listProcNums)+")";
+			string command="SELECT * FROM adjustment WHERE ProcNum IN("+string.Join(",",listProcNums)+") ORDER BY AdjDate,AdjNum";
 			return Crud.AdjustmentCrud.SelectMany(command);
 		}
 

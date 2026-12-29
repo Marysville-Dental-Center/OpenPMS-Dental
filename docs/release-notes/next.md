@@ -959,6 +959,7 @@ An old database can hold an empty date in another form than Open PMS writes toda
 
 ([port note](../port-notes/BUGS-LEDGER-2.md))
 
+- **Several adjustments of one day** are always listed in the order in which they were entered: in Edit Procedure, in the choice of an adjustment, and in the reports Adjustments, Broken Appointments and daily Production and Income.
 - **The Account and statements list a completed lab fee** whose procedure was deleted or is not completed any more, as a line of its own. Before, the fee was left out: the balance under the lines was lower than the aging, which counted it.
 - **Payment, and other windows that list what a family owes,** open when a payment plan's procedure was deleted and an adjustment on it was left. Before, with a dynamic payment plan the window ended in an error, and with any other plan the
   adjustment was taken for the procedure.

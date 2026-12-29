@@ -883,7 +883,7 @@ namespace OpenPmsDentalBusiness {
 					+"AND adjustment.AdjDate <= "+POut.Date(dateTo)+" "
 					+whereProv
 					+whereClin+" "
-				+"ORDER BY Date,namelf";
+				+"ORDER BY Date,namelf,AdjNum";
 			DataTable tableAdj=new DataTable();
 			if(isCEMT) {
 				tableAdj=Db.GetTable(command);

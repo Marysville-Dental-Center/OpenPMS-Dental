@@ -42,7 +42,7 @@ namespace OpenPmsDentalBusiness {
 				query+=whereClin;
 			}
 			query+=whereType;
-			query+="ORDER BY adjustment.AdjDate";
+			query+="ORDER BY adjustment.AdjDate,adjustment.AdjNum";
 			return ReportsComplex.SetUnassigned(ReportsComplex.RunFuncOnReportServer(() => ReportsComplex.GetTable(query)),"Abbr","Clinic");
 		}	
 	}
