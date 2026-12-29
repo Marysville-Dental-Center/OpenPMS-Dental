@@ -13,6 +13,7 @@
 # Added on purpose since (READS-CHART): with reading on, the answers have the patient as a screen shows them, so ControlChart and FormProcEdit read the whole patient and family (Patients.GetFamily) for a command that needs every column; and ControlChart works out the histories of the claims (ClaimProcs.GetPatientData) only when an estimate is opened in Edit Procedure.
 # Added on purpose since (READS-SCHOOL): FormEvaluationReport asks for its report through Evaluations.GetForReport, a new name for the query that stood in the window and was not counted; it runs behind the progress window now.
 # Added on purpose since (READS-ORTHO): read through the OpenPMS API, FormOrthoAutoClaims asks once for all rows chosen what earlier tries left before it makes their claims, FormOrthoCase asks for the payment plan when its button is pressed, and FormOrthoPat for the patient that Edit Insurance Plan hands it and for a completed banding when a day for the next claim is saved; all under the progress window. The reads from the database beside them go with the switch.
+# Added on purpose since (READS-PAYMENTS): a few reads of the payment windows have a new name (PaymentEditData.Read, PayPlanEditData.Read, SQL in ReadData, GetPatientLim, Reads_Load and GetProceduresOfSplits; Reads_Load reads in the background). With the lists read through the OpenPMS API, Online Payments, the card approval, Edit Payment and the dynamic payment plan read a record whole when a window or a card call works with it, and no longer with every list.
 AccountChargeRunL	2
 AiDental	1
 Allocator	2
@@ -25,7 +26,7 @@ BrokenApptGraphOptionsCtrl	1
 CameraButtonSetting	1
 CaptureSessionLauncher	1
 CaptureSessionSetup	1
-CardApprovalL	3
+CardApprovalL	4
 CardRunL	1
 CardSameAmountL	1
 CareCreditL	3
@@ -88,7 +89,7 @@ FormAccountingSetup	1
 FormAdjMulti	8
 FormAdjust	14
 FormAdjustSelect	1
-FormAdjustmentPicker	4
+FormAdjustmentPicker	5
 FormAdvertisingPatientList	5
 FormAdvertisingPostcardsSend	3
 FormAdvertisingPostcardsSetup	1
@@ -178,7 +179,7 @@ FormCounties	2
 FormCpts	1
 FormCreditCardEdit	10
 FormCreditCardManage	7
-FormCreditRecurringCharges	2
+FormCreditRecurringCharges	3
 FormCvxs	1
 FormDashboardEditTab	2
 FormDashboardWidgetSetup	1
@@ -392,13 +393,13 @@ FormPayPlan	20
 FormPayPlanChargeEdit	2
 FormPayPlanChargeSelection	1
 FormPayPlanCredits	2
-FormPayPlanDynamic	22
+FormPayPlanDynamic	24
 FormPayPlanSelect	6
 FormPayPlanTemplates	2
 FormPaySimple	2
 FormPaySimpleSetup	1
-FormPaySplitEdit	18
-FormPayment	43
+FormPaySplitEdit	19
+FormPayment	49
 FormPayorTypeEdit	1
 FormPayorTypes	1
 FormPdmpClientCertificate	1
@@ -764,6 +765,7 @@ ProgramEntry	1
 ProgramL	4
 QueryObject	2
 RadiographProvider	1
+ReadData	1
 Report1_GuarantorAllocation	4
 ReportSimpleGrid	3
 RiskyStepL	1
