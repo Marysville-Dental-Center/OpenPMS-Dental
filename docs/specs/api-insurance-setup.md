@@ -329,6 +329,30 @@ menu's.
 - `TryBatchPatInsVerify` (610) has no caller but tests: the API's insurance check replaced it, and with it `ValidatePlanDates`, `InsVerifySetStatus`, `InsVerifyOnVerify`,
   `CreateInsuranceAdjustmentIfNeeded`.
 
+**An adjustment from the payer's answer** (`CreateInsuranceAdjustmentIfNeeded`; not built in the API yet). The program's method must not be copied: bug 74. The rule for the API:
+
+- **Adjustment = what the insurance box shows as left, less what the payer says is left.** The box's figure is the maximum less what is already counted: payments received, adjustments and what is pending on claims. So for one
+  maximum: (maximum - payer's remaining) - what is already counted. The deductible goes the same way, by the box's deductible that is left.
+- Nothing is made when the result is zero or less. The payer then has more left than the program: a claim it has not worked on yet, or an amount entered here in error. The check says so, and nobody's figures change.
+- No figure is made up: without a maximum (or deductible) in the plan, or without the payer's remaining amount for the person's general maximum (or deductible), nothing is made.
+- **With several maximums, the one that the box shows, with the patient's history.** One without a category also counts orthodontics that has no limit of its own; one on General does not. So the lower amount need not be the one with less left.
+  An adjustment has no code and comes off both.
+- A limit of its own that is separate from the yearly maximum ([yearly-maximum-mark.md](yearly-maximum-mark.md)) is not in what is counted.
+
+| Maximum | Counted already | Payer's remaining | Adjustment | The program's method |
+|---|---|---|---|---|
+| $1,500 | nothing | $1,100 | $400 | $400 |
+| the same, checked again | that adjustment, $400 | $1,100 | none | $400 once more |
+| $1,500 | $400 paid | $1,100 | none | $400 |
+| $1,500 | $250 paid | $1,100 | $150 | $400 |
+| $1,500 | $300 pending on a claim | $1,200 | none (the payer has worked on the claim) | $300 |
+| $1,500 | $300 pending on a claim | $1,500 | none (the payer has not) | none |
+| $1,500 | $400 paid | $1,300 | none; the check says that the figures differ | $200 |
+| $1,500 without a category, $1,000 on General | $700 paid for orthodontics: $800 and $1,000 left, the box shows $800 | $800 | none | $200 |
+| the same | the same | $500 | $300 | $500 |
+| $1,000, and $800 for implants marked as separate | $600 paid for an implant | $1,000 | none | none |
+| Deductible $50 | $20 applied | $30 | none | $20 |
+
 ### 3.13 Discount plans, pending insurance, maintenance
 
 - `discountplan`: S21, S22. `discountplansub`: S19, S20, S22. No signal.
@@ -1010,6 +1034,9 @@ Found by the trial on old rows ([port note](../port-notes/BUGS-INSURANCE-5.md)):
 73. **834 import left an employer behind for a member who was not imported** (`OpenPmsDental/Logic/EtransL.cs`): it was made before the member's patient was looked for, so also for one who is skipped or whose patient is refused.
     Through the API a service that stopped at that moment broke the import off, without a word about who was not imported. **Fixed**: the employer, which only the member's plan uses, is made once the patient is saved. When only the
     coverage is refused then, patient and employer stay, and the next import of the file finds both.
+74. **An adjustment from the payer's answer takes off again what is counted already** (`InsVerifies.CreateInsuranceAdjustmentIfNeeded`): it is the maximum less the payer's remaining amount, whatever was paid or adjusted before, and one more
+    with every check. With a maximum without a category beside one on General it takes the lower one, without the patient's history. Only tests call it. **To be fixed in the API**, when it makes these adjustments: the rule and its cases are
+    in section 3.12.
 
 ## 10. Questions for the owner
 
