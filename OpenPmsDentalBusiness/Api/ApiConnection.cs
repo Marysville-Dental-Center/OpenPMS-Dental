@@ -29,6 +29,8 @@ namespace OpenPmsDentalBusiness.Api {
 			GetUserNumSignedIn,EndOfFormerUser);
 		///<summary>How the user signed in, as the log-on window or the start of the program said (NoteSignIn); null when nobody said it.</summary>
 		private static Tuple<long,ApiAuthMethod>? _tupleSignedInWith;
+		///<summary>RD-9: the API is to write the log-on line with the next session, as this program has no database to write it into (AccessLog.SignInOrOut).</summary>
+		private static volatile bool _isSignInLineDue;
 
 		///<summary>Tests only: the transport, in place of this computer's address and certificate.</summary>
 		public static ApiTransport? TransportOverride { get; set; }
@@ -200,8 +202,13 @@ namespace OpenPmsDentalBusiness.Api {
 				}
 				apiTransport=TransportOverride??GetTransport(apiAddress!);
 			}
-			return ApiSession.Open(apiTransport,TimeProvider.System,userod.UserNum,apiAuthMethod??GetAuthMethod(userod),ODEnvironment.MachineName,GetClinicNum(),
-				Security.GetComplexComputerName(),withCapabilities:ApiRouting.IsReadOn());
+			bool isSignInLogged=_isSignInLineDue;
+			ApiSession apiSession=ApiSession.Open(apiTransport,TimeProvider.System,userod.UserNum,apiAuthMethod??GetAuthMethod(userod),ODEnvironment.MachineName,GetClinicNum(),
+				Security.GetComplexComputerName(),withCapabilities:ApiRouting.IsReadOn(),isSignInLogged:isSignInLogged);
+			if(isSignInLogged) {
+				_isSignInLineDue=false;//a later session of the same sign-in is no log-on
+			}
+			return apiSession;
 		}
 
 		///<summary>The capabilities read when this sign-in's session opened, while it is open; null when the API is off, no session was opened (API-0b
@@ -244,6 +251,7 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>At a sign-in, before anything is asked of the API: how the user showed who they are.</summary>
 		public static void NoteSignIn(Userod userod,ApiAuthMethod apiAuthMethod) {
 			_tupleSignedInWith=Tuple.Create(userod.UserNum,apiAuthMethod);
+			_isSignInLineDue=StartWithoutDatabase.IsOn;
 		}
 
 		///<summary>READS-L5: the main window's (ProgramGate.ForThisProgram), while this build reads through the API: asked before the event stream is opened. Null: no question, as in a test.</summary>

@@ -1,0 +1,76 @@
+﻿// RD-9 (docs/port-notes/READS-RD9.md, sections 1 and 8): the program's start without a database: how it goes on, by what the OpenPMS API says to this computer's certificate alone. Off in this
+// build: the release that puts all reads in, with Windows accounts only, turns it on.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Threading;
+
+namespace OpenPmsDentalBusiness.Api {
+	public enum StartOutcome {
+		///<summary>On to the plug-ins and the sign-in.</summary>
+		GoOn,
+		///<summary>This computer has no address of the API.</summary>
+		NoAddress,
+		///<summary>The API did not say whether this program may go on. It can be asked again.</summary>
+		NoAnswer,
+		///<summary>Another release is published, which this computer takes first.</summary>
+		Update,
+		///<summary>An update is running on another computer. It can be asked again.</summary>
+		Wait,
+		///<summary>Not with this program.</summary>
+		Refused,
+	}
+
+	///<summary>What the start does next, and what the person reads.</summary>
+	public sealed class StartAnswer {
+		public StartOutcome Outcome { get; }
+		///<summary>"" with GoOn.</summary>
+		public string Message { get; }
+		///<summary>With GoOn: this build is not the published one, and this computer may publish it: asked once somebody has signed in. Else null.</summary>
+		public ReleaseDecision? DecisionPublish { get; internal set; }
+
+		public StartAnswer(StartOutcome startOutcome,string message) {
+			Outcome=startOutcome;
+			Message=message;
+		}
+	}
+
+	public static class StartWithoutDatabase {
+		///<summary>Tests only.</summary>
+		public static Func<bool>? FuncIsOnOverride;
+
+		///<summary>False in this build. Without a database nobody can be signed in with a password of the program, so it needs both switches, as the service's sign-in does (SignInSource).</summary>
+		public static bool IsOn {
+			get { return FuncIsOnOverride?.Invoke()??(DomainLogin.IsWindowsAccountsOnly && ApiRouting.IsReadOn()); }
+		}
+
+		///<summary>Asks the API and says how to go on. Not on the UI thread: it waits. releaseIdentityRunning: null in a Debug build.</summary>
+		public static StartAnswer Ask(ProgramGate? programGate,ReleaseIdentity? releaseIdentityRunning,Func<string,bool> funcIsThisComputer,CancellationToken cancellationToken) {
+			if(programGate==null) {
+				return new StartAnswer(StartOutcome.NoAddress,Lans.g("StartWithoutDatabase","This computer has no address of the OpenPMS API, and the program works through it. An administrator sets it with "
+					+"OpenPmsDentalDbSettings.exe in the program folder, or with the setup."));
+			}
+			RunningProgramCheck runningProgramCheck;
+			try {
+				runningProgramCheck=programGate.CheckAsync(cancellationToken).GetAwaiter().GetResult();
+			}
+			catch(ApiException ex) {
+				ApiLog.Write("RD-9: the start could not ask for the program's status: "+ex.ToLogLine());
+				return new StartAnswer(StartOutcome.NoAnswer,ex.Message);
+			}
+			StartAnswer startAnswer=Judge(runningProgramCheck);
+			if(startAnswer.Outcome==StartOutcome.GoOn && !runningProgramCheck.IsPublishedBuild && releaseIdentityRunning!=null && programGate.StatusLast!=null) {
+				ReleaseDecision releaseDecision=ProgramGate.Decide(programGate.StatusLast,releaseIdentityRunning,funcIsThisComputer);
+				startAnswer.DecisionPublish=releaseDecision.Action==ReleaseAction.Publish ? releaseDecision : null;
+			}
+			return startAnswer;
+		}
+
+		public static StartAnswer Judge(RunningProgramCheck runningProgramCheck) {
+			if(runningProgramCheck.CanGoOn) {
+				return new StartAnswer(StartOutcome.GoOn,"");
+			}
+			return new StartAnswer(runningProgramCheck.IsNewBuildPublished ? StartOutcome.Update : runningProgramCheck.IsUpdateRunning ? StartOutcome.Wait : StartOutcome.Refused,runningProgramCheck.Message);
+		}
+	}
+}

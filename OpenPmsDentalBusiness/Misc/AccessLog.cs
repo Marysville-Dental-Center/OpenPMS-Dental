@@ -54,10 +54,18 @@ namespace OpenPmsDentalBusiness {
 			}
 		}
 
+		///<summary>Somebody logged on or off. RD-9: without a database the OpenPMS API writes both lines with the session (createAuthSession, LogSignIn).</summary>
+		public static void SignInOrOut(string text) {
+			Meth.NoCheckMiddleTierRole();
+			if(!Api.StartWithoutDatabase.IsOn) {
+				SecurityLogs.MakeLogEntry(EnumPermType.UserLogOnOff,0,text);
+			}
+		}
+
 		///<summary>The signed-in user, whom the program signed in without asking, by the Windows account that runs it. SecurityLogs.GetLastWindowsSignIns finds the line again.</summary>
 		public static void WindowsSignIn() {
 			Meth.NoCheckMiddleTierRole();
-			SecurityLogs.MakeLogEntry(EnumPermType.UserLogOnOff,0,Lans.g("FormOpenDental","User:")+" "+Security.CurUser.UserName+" "+Lans.g("FormOpenDental",SecurityLogs.WINDOWS_SIGN_IN));
+			SignInOrOut(Lans.g("FormOpenDental","User:")+" "+Security.CurUser.UserName+" "+Lans.g("FormOpenDental",SecurityLogs.WINDOWS_SIGN_IN));
 		}
 
 		public static void UserCopied(string userNameNew,string userNameFrom) {

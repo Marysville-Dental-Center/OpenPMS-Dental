@@ -80,7 +80,25 @@ It is the server's work, or there is nothing left to ask. None of it has an oper
 
 ## 7. The order in the program
 
-1. One source for the log-on window, the domain login, program start and a badge (`ISignInSource`): **built**. The database answers (`SignInFromDatabase`), with the behaviour as before. The service answers (`SignInFromApi`) once this build reads through it and people sign in with Windows accounts only; both are off. An attempt that the service can't count signs nobody in. Still to come: the window that picks a name and asks for the Windows password, the session's row in place of the user's, and the plug-ins from `getSignInScreen`.
-2. The start without a database up to the session, with the test that [the design](../specs/api-reads.md#10-proof) asks for: no database settings at all, and the program signs in.
+1. One source for the log-on window, the domain login, program start and a badge (`ISignInSource`): **built**. The database answers (`SignInFromDatabase`), with the behaviour as before. The service answers (`SignInFromApi`) once this build reads through it and people sign in with Windows accounts only; both are off. An attempt that the service can't count signs nobody in. The window that picks a name and asks for the Windows password, the session's row in place of the user's, and the plug-ins from `getSignInScreen` came with item 2.
+2. The start without a database up to the lists of the user: **built**, switched off (section 8). The test that [the design](../specs/api-reads.md#10-proof) asks for signs somebody in with no database settings and every question to a database refused. Opening every window that way comes at the end, when all areas are read through the service.
 3. The updater: [begun](UPDATE-API.md), switched off.
 4. Backup, and what ends, with the one release.
+
+## 8. The start without a database
+
+`StartWithoutDatabase.IsOn` is true once this build reads through the service **and** people sign in with Windows accounts only: without a database no password of the program can be checked. Both are off. Then the main window goes this way (`FormOpenDentalStart.cs`), and today's way, unchanged, stands beside it as `ConnectToDatabase`:
+
+1. **May this program go on?** `getProgramStatus`, judged by the rule that running programs have (`ProgramGate`, `RunningProgramCheck`). No answer, or an update on another computer: it can be asked again, or the program ends. No address: the message names the tool that sets it. A newer release is fetched first, by the updater service or by the program itself, both from the service with the same code (`ApiReleaseSource`; `ForkReleaseParts` asks `ReleaseFromApi` in place of its table). A build that this computer is to publish is asked about after the sign-in ([UPDATE-API](UPDATE-API.md)).
+2. **The plug-ins** that `getSignInScreen` names, from the program's folder.
+3. **Who is it?** The Windows user who runs the program, when their account is linked and the domain says that it is active; else the log-on window. There a name is picked and the Windows password typed, or the Windows account is typed (always possible beside the list). A password on the command line is refused with a message.
+4. **The session,** and with it all lists in one call. Until they are here the user is a number and a name; then their whole row takes its place.
+5. **The Audit Trail's lines** that somebody logged on or off are the service's (`LogSignIn` of `createAuthSession`), so the program writes none (`AccessLog.SignInOrOut`). A new session for the same sign-in, as after 12 hours, is no log-on.
+
+**Not yet:**
+
+- A newer copy of a plug-in in the image folder is fetched after the sign-in (section 4).
+- eClinicalWorks: the name that it hands over (section 2).
+- What comes after the lists (the modules, the reminder of the backup, the command line's patient) asks the database wherever its area does.
+
+Tests: `StartWithoutDatabaseTests`, `SignInFromApiTests` (`OpenPmsApiTests`). Not tried with a real domain nor against the service itself.

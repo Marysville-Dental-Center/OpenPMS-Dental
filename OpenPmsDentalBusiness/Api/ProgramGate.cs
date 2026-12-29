@@ -22,6 +22,7 @@ namespace OpenPmsDentalBusiness.Api {
 		private static readonly TimeSpan AgeMax=TimeSpan.FromMinutes(1);
 		private readonly object _lock=new object();
 		private long? _timestampPassed;
+		private volatile SystemProgramStatus? _statusLast;
 		private bool _isTold;
 
 		///<summary>actionMustClose(why,isUserAway): this program may not go on; told once, on any thread. isUserAway: nobody was at work, so there is nothing to save.</summary>
@@ -40,10 +41,24 @@ namespace OpenPmsDentalBusiness.Api {
 			return new ProgramGate(AskAsync,x => JudgeThisProgram(x,funcGetSoftwareName()),actionMustClose,TimeProvider.System,ApiLog.Write);
 		}
 
+		///<summary>The last answer, for whoever asks more of it (StartWithoutDatabase); null before the first.</summary>
+		public SystemProgramStatus? StatusLast {
+			get => _statusLast;
+			private set => _statusLast=value;
+		}
+
+		///<summary>What this build is beside the published one, as PrefL.CheckProgramVersion asks the database.</summary>
+		public static ReleaseDecision Decide(SystemProgramStatus systemProgramStatus,ReleaseIdentity releaseIdentityRunning,Func<string,bool> funcIsThisComputer) {
+			ReleaseManifest? releaseManifest=ForkReleases.GetPublishedManifest(new ManifestOfStatus(systemProgramStatus.ReleaseManifest),out string error);
+			string updateServerName=systemProgramStatus.UpdateServerName??"";
+			return ForkReleases.Decide(releaseManifest,error,releaseIdentityRunning,ForkReleases.GetUpdateServerRole(updateServerName,funcIsThisComputer),isDebugBuild:false,updateServerName);
+		}
+
 		///<summary>Whether this program may go on. Throws ApiException when the API cannot say it.</summary>
 		public async System.Threading.Tasks.Task<RunningProgramCheck> CheckAsync(CancellationToken cancellationToken) {
 			SystemProgramStatus systemProgramStatus=await _funcAsk(cancellationToken).ConfigureAwait(false);
 			RunningProgramCheck runningProgramCheck=_funcJudge(systemProgramStatus);
+			StatusLast=systemProgramStatus;
 			lock(_lock) {
 				_timestampPassed=runningProgramCheck.CanGoOn ? _timeProvider.GetTimestamp() : (long?)null;
 			}

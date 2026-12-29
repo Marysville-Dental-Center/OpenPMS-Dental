@@ -15,9 +15,9 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>Tests only.</summary>
 		public static Func<bool>? FuncIsOnOverride;
 
-		///<summary>Off in this build: the release that changes over turns it on (UPDATE-API, section 6).</summary>
+		///<summary>Off in this build: the release that changes over turns it on (UPDATE-API, section 6). A program without a database has no other way.</summary>
 		public static bool IsOn {
-			get { return FuncIsOnOverride?.Invoke()??false; }
+			get { return FuncIsOnOverride?.Invoke()??StartWithoutDatabase.IsOn; }
 		}
 
 		///<summary>The signed-in person's session: Update Install to publish, Security Admin for the key.</summary>

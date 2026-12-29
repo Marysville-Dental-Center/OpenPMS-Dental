@@ -16,7 +16,7 @@ namespace OpenPmsDental {
 			Meth.NoCheckMiddleTierRole();
 			List<PluginContainer> listPluginContainers=new List<PluginContainer>();
 			//Loop through all programs that are enabled with a plug-in dll name set.
-			List<Program> listPrograms=Programs.GetWhere(x => x.Enabled && !string.IsNullOrEmpty(x.PluginDllName));
+			List<SignInPlugIn> listPrograms=SignInSource.Get().GetPlugIns();
 			for(int i=0;i<listPrograms.Count;i++) {
 				string dllPath=StoredFiles.TryGetPathBelow(Application.StartupPath,listPrograms[i].PluginDllName,"ProgramNum "+listPrograms[i].ProgramNum.ToString());
 				if(dllPath==null) {
@@ -47,7 +47,8 @@ namespace OpenPmsDental {
 					}
 					else{
 						//try the Plugins folder
-						if(PrefC.AtoZfolderUsed!=DataStorageType.InDatabase) {//must have an AtoZ folder to check
+						//RD-9: without a database the image folder is known only after the sign-in: FetchNewer
+						if(!OpenPmsDentalBusiness.Api.StartWithoutDatabase.IsOn && PrefC.AtoZfolderUsed!=DataStorageType.InDatabase) {//must have an AtoZ folder to check
 							string dllPathVersionCentral=OpenPmsDentalBusiness.FileIO.FileAtoZ.CombinePaths(ImageStore.GetPreferredAtoZpath(),"Plugins",
 								listPrograms[i].PluginDllName.Replace("[VersionMajMin]",vers.Major.ToString()+"."+vers.Minor.ToString()));
 							if(OpenPmsDentalBusiness.FileIO.FileAtoZ.Exists(dllPathVersionCentral)) {

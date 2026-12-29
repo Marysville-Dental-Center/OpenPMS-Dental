@@ -14,7 +14,7 @@ using System.Text.Json;
 using System.Threading;
 using DataConnectionBase;
 
-namespace OpenPmsDentalUpdater {
+namespace OpenPmsDentalBusiness {
 	///<summary>Another release was published while this one was read: begin again.</summary>
 	public class ReleaseReplacedException:Exception {
 		public ReleaseReplacedException():base("Another release was published meanwhile.") {
@@ -27,36 +27,19 @@ namespace OpenPmsDentalUpdater {
 		}
 	}
 
-	///<summary>Where an update is read from: one source for the whole of it, never a part from each.</summary>
-	public static class UpdaterReleaseSources {
-		///<summary>Tests only.</summary>
-		public static Func<bool>? FuncIsApiAskedOverride;
-
-		///<summary>Off in this build: the release that changes over turns it on, together with the program's reading.</summary>
-		public static bool IsApiAsked {
-			get { return FuncIsApiAskedOverride?.Invoke()??false; }
-		}
-
-		///<summary>The API when it has a release to tell of, or says that there is none. When it has not the operation yet or cannot be reached: the database, where the settings name one. Null: neither.
-		///Throws ReleaseBusyException when the service says to come back later: then no other source is asked.</summary>
-		public static IUpdaterDatabase? Open(Func<IUpdaterDatabase?> funcOpenApi,Func<IUpdaterDatabase?> funcOpenDatabase) {
-			return (IsApiAsked ? funcOpenApi() : null)??funcOpenDatabase();
-		}
-
-		///<summary>By the settings of the program folder.</summary>
-		public static IUpdaterDatabase? Open(string folderProgram,Action<string> actionLog) {
-			return Open(() => ApiReleaseSource.FromProgramFolder(folderProgram,actionLog),() => {
-				MySqlUpdaterDatabase? mySqlUpdaterDatabase=MySqlUpdaterDatabase.FromProgramFolder(folderProgram,out string error);
-				if(mySqlUpdaterDatabase==null) {
-					actionLog("no database ("+error+")");
-				}
-				return mySqlUpdaterDatabase;
-			});
-		}
+	///<summary>The values of ForkReleasePartType (OpenPmsDentalBusiness\TableTypes\ForkReleasePart.cs), which the updater does not reference.
+	///UpdaterServiceTests checks that they are the same.</summary>
+	public enum ForkReleasePartTypeNumber {
+		ProgramManifest=0,
+		ProgramSegment=1,
+		RuntimeManifest=2,
+		RuntimeSegment=3,
+		ProgramManifestSignature=4,
+		ReleaseKey=5,
 	}
 
 	///<summary>One answer of getPublishedRelease, and its archives. Not for several threads at once.</summary>
-	public sealed class ApiReleaseSource:IUpdaterDatabase,IDisposable {
+	public sealed class ApiReleaseSource:IDisposable {
 		///<summary>What a client asks for at once (downloadReleaseFiles).</summary>
 		public const int PART_BYTES=8*1024*1024;
 		///<summary>The most that a server publishes as one archive (publishReleasePart).</summary>
@@ -203,9 +186,9 @@ namespace OpenPmsDentalUpdater {
 				}
 			}
 			switch(prefName) {
-				case UpdateRunner.PREF_UPDATE_IN_PROGRESS:
+				case "UpdateInProgressOnComputerName":
 					return GetText(_status.Value,"UpdateComputerName")??"";
-				case UpdateRunner.PREF_UPDATE_SERVER_NAME:
+				case "WebServiceServerName":
 					return GetText(_status.Value,"UpdateServerName")??"";
 				default:
 					return "";

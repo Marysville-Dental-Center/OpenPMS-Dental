@@ -16,8 +16,8 @@
     <Compile Include="..\..\OpenPmsDentalUpdater\UpdaterSupport.cs">
       <Link>Updater\UpdaterSupport.cs</Link>
     </Compile>
-    <Compile Include="..\..\OpenPmsDentalUpdater\ApiReleaseSource.cs">
-      <Link>Updater\ApiReleaseSource.cs</Link>
+    <Compile Include="..\..\OpenPmsDentalUpdater\UpdaterReleaseSources.cs">
+      <Link>Updater\UpdaterReleaseSources.cs</Link>
     </Compile>
     <Compile Include="..\..\OpenPmsDentalUpdater\UpdateRunner.cs">
       <Link>Updater\UpdateRunner.cs</Link>

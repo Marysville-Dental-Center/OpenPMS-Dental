@@ -43,6 +43,8 @@ namespace OpenPmsDental {
 		private string _textSwipeBadge;
 		///<summary>What the window asks before anybody is signed in (RD-9).</summary>
 		private readonly ISignInSource _signInSource=SignInSource.Get();
+		///<summary>RD-9: why the service did not say what this window shows; "" when it did.</summary>
+		private string _problemSource="";
 
 		///<summary>Set userNumSelected to automatically select the corresponding user in the list (if available).  Set isSimpleSwitch true if temporarily switching users for some reason.  This will leave Security.CurUser alone and will instead indicate which user was chosen / successfully logged in via CurUserSimpleSwitch.
 		///Set isSigBox true for the Change User of a signature box: its domain login option also follows Open Dental's DomainLoginForSigBoxes (ODOPTS).</summary>
@@ -51,7 +53,12 @@ namespace OpenPmsDental {
 			InitializeLayoutManager();
 			Plugins.HookAddCode(this,"FormLogOn.InitializeComponent_end");
 			Lan.F(this);
-			_signInSource.Open();
+			try {
+				_signInSource.Open();
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {//RD-9: said when the window is there; OK asks again
+				_problemSource=OpenPmsDentalBusiness.Api.SignInFromApi.GetText(ex);
+			}
 			if(userNumSelected > 0) {
 				_userNameAutoSelect=_signInSource.GetUserName(userNumSelected);
 			}
@@ -91,6 +98,13 @@ namespace OpenPmsDental {
 			//Changing user (signatures, notes) may use domain credentials when domain login is set up. Program start has its own domain flow.
 			//A signature box's Change User also needs DomainLoginForSigBoxes (ODOPTS, on when Open Dental's row is missing).
 			checkUseDomainLogin.Visible=IsDomainLoginOffered();
+			if(DomainLogin.IsWindowsAccountsOnly && _signInSource.IsNameTyped) {
+				label1.Text=Lan.g(this,"Domain user");
+			}
+			if(_problemSource!="") {
+				string problem=_problemSource;
+				Shown+=(senderShown,eShown) => MessageBox.Show(this,problem);
+			}
 			this.Focus();//Attempted fix, customers had issue with UI not defaulting focus to this form on startup.
 			textSelectOnLoad.Select();//Give focus to appropriate text box.
 			Plugins.HookAddCode(this,"FormLogOn.Load_end",_isSimpleSwitch);
@@ -101,6 +115,9 @@ namespace OpenPmsDental {
 		}
 
 		private bool IsDomainLoginOffered() {
+			if(DomainLogin.IsWindowsAccountsOnly) {
+				return !_signInSource.IsNameTyped;//RD-9: beside the list the account can always be typed; without the list it always is
+			}
 			return _isSimpleSwitch && DomainLogin.IsOfferedInChangeUser(_isSigBox);
 		}
 
@@ -152,6 +169,79 @@ namespace OpenPmsDental {
 			}
 		}
 
+		///<summary>RD-9 (docs/specs/api-reads.md, 8.1): the only way in with a password once people sign in with Windows accounts only: the account that was typed, or that of the user who was picked. The
+		///service and the domain are asked in the background, so the window can be closed meanwhile. The password is not kept.</summary>
+		private async void SignInWithWindowsAccount() {
+			bool isPicked=!_signInSource.IsNameTyped && !checkUseDomainLogin.Checked;
+			string userNamePicked=isPicked ? listUser.SelectedItem?.ToString()??"" : "";
+			string accountTyped=textUser.Text;
+			string password=textPassword.Text;
+			bool isSourceAskedAgain=_problemSource!="";//the service did not answer when the window opened
+			long userNumPicked=0;
+			textPassword.Text="";
+			Cursor=Cursors.WaitCursor;
+			butOK.Enabled=false;
+			DomainSwitchResult domainSwitchResult=null;
+			string problem="";
+			try {
+				domainSwitchResult=await System.Threading.Tasks.Task.Run(() => {
+					if(isSourceAskedAgain) {
+						_signInSource.Open();
+					}
+					if(!isPicked) {
+						return DomainLogin.AuthenticateForSwitch(accountTyped,password);
+					}
+					userNumPicked=_signInSource.GetUserNum(userNamePicked);
+					string account=userNumPicked==0 ? "" : _signInSource.GetAccountOfUser(userNumPicked);
+					return account=="" ? null : DomainLogin.AuthenticateForSwitch(account,password);
+				});
+				if(domainSwitchResult==null) {
+					problem=Lan.g(this,"This user has no Windows account in Open PMS, or is locked after failed log in attempts. An administrator can link one in Edit User.");
+				}
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+				problem=OpenPmsDentalBusiness.Api.SignInFromApi.GetText(ex);
+			}
+			catch(Exception ex) when(!(ex is OutOfMemoryException)) {
+				Logger.LogToPath("Windows account: not checked: "+ex.GetType().Name,LogPath.Startup,LogPhase.Unspecified);
+				problem=Lan.g(this,"The Windows account could not be checked. Try again.");
+			}
+			if(IsDisposed || !Visible) {
+				return;//closed meanwhile: nobody is signed in
+			}
+			Cursor=Cursors.Default;
+			butOK.Enabled=true;
+			if(problem!="") {
+				MessageBox.Show(this,problem);
+				return;
+			}
+			if(isSourceAskedAgain) {
+				_problemSource="";
+				FillListBox();
+			}
+			Userod userod=TakeUser(domainSwitchResult,userNumPicked);
+			if(userod==null) {
+				return;
+			}
+			if(_isSimpleSwitch) {
+				UserodSimpleSwitch=userod;
+				IsDomainAuthenticated=true;
+			}
+			else {
+				SignInNow(userod,OpenPmsDentalBusiness.Api.ApiAuthMethod.Directory);
+			}
+			Plugins.HookAddCode(this,"FormLogOn.butOK_Click_end");
+			DialogResult=DialogResult.OK;
+		}
+
+		private void SignInNow(Userod userod,OpenPmsDentalBusiness.Api.ApiAuthMethod apiAuthMethod) {
+			OpenPmsDentalBusiness.Api.ApiConnection.NoteSignIn(userod,apiAuthMethod);
+			Security.CurUser=userod;
+			OpenPmsDentalBusiness.Api.ApiConnection.OpenSessionSoon();//READS-L5
+			Security.IsUserLoggedIn=true;
+			AccessLog.SignInOrOut(Lan.g(this,"User:")+" "+Security.CurUser.UserName+" "+Lan.g(this,"has logged on."));
+		}
+
 		///<summary>Simple switch with domain credentials. Sets UserodSimpleSwitch and closes on success. The password is not kept.</summary>
 		private void SwitchWithDomainLogin() {
 			DomainSwitchResult domainSwitchResult;
@@ -163,27 +253,44 @@ namespace OpenPmsDental {
 				Cursor=Cursors.Default;
 			}
 			textPassword.Text="";
+			Userod userod=TakeUser(domainSwitchResult,userNumPicked:0);
+			if(userod==null) {
+				return;
+			}
+			UserodSimpleSwitch=userod;
+			IsDomainAuthenticated=true;
+			Plugins.HookAddCode(this,"FormLogOn.butOK_Click_end");
+			DialogResult=DialogResult.OK;
+		}
+
+		///<summary>What the domain said: says why when it refused. Null then, or when nobody was picked. userNumPicked: the user of the list; 0: whoever is linked to the account, with a pick list for more
+		///than one.</summary>
+		private Userod TakeUser(DomainSwitchResult domainSwitchResult,long userNumPicked) {
 			if(!string.IsNullOrEmpty(domainSwitchResult.DomainObjectGuidDiscovered)) {
 				//Domain login was set up before Open Dental recorded the domain's ObjectGuid. Used from now on, and stored when the user signed in may, as program start does.
 				DomainGuid.GetOrTake(domainSwitchResult.DomainObjectGuidDiscovered);
 			}
 			if(!domainSwitchResult.IsSuccess) {
 				MessageBox.Show(this,domainSwitchResult.Message);
-				return;
+				return null;
 			}
 			Userod userod=domainSwitchResult.ListUserods[0];
+			if(userNumPicked!=0) {
+				userod=domainSwitchResult.ListUserods.Find(x => x.UserNum==userNumPicked);
+				if(userod==null) {//locked, or linked to another account since the window opened
+					MsgBox.Show(this,"Login failed");
+				}
+				return userod;
+			}
 			if(domainSwitchResult.ListUserods.Count>1) {//The same pick list that program start shows.
 				InputBox inputBox=new InputBox(Lan.g(this,"Select an Open PMS - Dental user to log in with:"),domainSwitchResult.ListUserods.Select(x => x.UserName).ToList());
 				inputBox.ShowDialog();
 				if(!inputBox.IsDialogOK) {
-					return;
+					return null;
 				}
 				userod=domainSwitchResult.ListUserods[inputBox.SelectedIndex];
 			}
-			UserodSimpleSwitch=userod;
-			IsDomainAuthenticated=true;
-			Plugins.HookAddCode(this,"FormLogOn.butOK_Click_end");
-			DialogResult=DialogResult.OK;
+			return userod;
 		}
 
 		///<summary>Looks for input from badge reader. Will open FrmUserodHistory if there is a user matching the input ID. The timer interval should be faster a user could type.</summary>
@@ -255,11 +362,7 @@ namespace OpenPmsDental {
 				UserodSimpleSwitch=userod;
 			}
 			else {//Not a temporary login.
-				OpenPmsDentalBusiness.Api.ApiConnection.NoteSignIn(userod,OpenPmsDentalBusiness.Api.ApiAuthMethod.Badge);
-				Security.CurUser=userod;
-				OpenPmsDentalBusiness.Api.ApiConnection.OpenSessionSoon();//READS-L5
-				Security.IsUserLoggedIn=true;
-				SecurityLogs.MakeLogEntry(EnumPermType.UserLogOnOff,0,Lan.g(this,"User:")+" "+Security.CurUser.UserName+" "+Lan.g(this,"has logged on."));
+				SignInNow(userod,OpenPmsDentalBusiness.Api.ApiAuthMethod.Badge);
 			}
 			DialogResult=DialogResult.OK;
 		}
@@ -294,6 +397,10 @@ namespace OpenPmsDental {
 				return;
 			}
 			IsDomainAuthenticated=false;
+			if(DomainLogin.IsWindowsAccountsOnly) {
+				SignInWithWindowsAccount();
+				return;
+			}
 			bool isEcw=Programs.UsingEcwTightOrFullMode();
 			string userName="";
 			if(_signInSource.IsNameTyped) {
@@ -368,7 +475,7 @@ namespace OpenPmsDental {
 				//Jason approved always storing the cleartext password that the user typed in 
 				//since this is necessary for Reporting Servers over middle tier and was already happening when a user logged in over middle tier.
 				Security.PasswordTyped=passwordTyped;
-				SecurityLogs.MakeLogEntry(EnumPermType.UserLogOnOff,0,Lan.g(this,"User:")+" "+Security.CurUser.UserName+" "+Lan.g(this,"has logged on."));
+				AccessLog.SignInOrOut(Lan.g(this,"User:")+" "+Security.CurUser.UserName+" "+Lan.g(this,"has logged on."));
 			}
 			Plugins.HookAddCode(this,"FormLogOn.butOK_Click_end");
 			DialogResult=DialogResult.OK;

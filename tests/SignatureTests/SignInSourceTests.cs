@@ -15,8 +15,13 @@ namespace SignatureTests {
 		public List<Userod> ListUserods=new List<Userod>();
 		public HashSet<long> SetLockedOut=new HashSet<long>();
 		public List<string> ListAttempts=new List<string>();
+		public List<SignInPlugIn> ListPlugIns=new List<SignInPlugIn>();
 		public bool IsNameTyped { get; set; }
 		public bool IsBadgeAlone { get; set; }=true;
+
+		public List<SignInPlugIn> GetPlugIns() {
+			return ListPlugIns;
+		}
 
 		public void Open() {
 		}
@@ -31,6 +36,10 @@ namespace SignatureTests {
 
 		public string GetUserName(long userNum) {
 			return ListUserods.Find(x => x.UserNum==userNum)?.UserName??"";
+		}
+
+		public long GetUserNum(string userName) {
+			return ListUserods.Find(x => x.UserName==userName)?.UserNum??0;
 		}
 
 		public DomainLoginSettings GetDomainSettings() {

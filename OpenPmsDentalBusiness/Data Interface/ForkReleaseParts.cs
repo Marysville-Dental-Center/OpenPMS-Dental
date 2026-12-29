@@ -62,6 +62,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<ForkReleasePart?>(MethodBase.GetCurrentMethod(),isRuntime);
 			}
+			if(Api.ReleaseFromApi.IsOn) {//RD-9
+				return Api.ReleaseFromApi.GetRow(GetManifestType(isRuntime));
+			}
 			string command="SELECT * FROM forkreleasepart WHERE PartType="+POut.Int((int)GetManifestType(isRuntime))+" ORDER BY ForkReleasePartNum DESC LIMIT 1";
 			return Crud.ForkReleasePartCrud.SelectOne(command);
 		}
@@ -70,6 +73,9 @@ namespace OpenPmsDentalBusiness {
 		public static List<ForkReleasePart> GetSegments(bool isRuntime) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<ForkReleasePart>>(MethodBase.GetCurrentMethod(),isRuntime);
+			}
+			if(Api.ReleaseFromApi.IsOn) {//RD-9
+				return Api.ReleaseFromApi.GetSegments(GetSegmentType(isRuntime));
 			}
 			string command="SELECT * FROM forkreleasepart WHERE PartType="+POut.Int((int)GetSegmentType(isRuntime))+" ORDER BY FileName,ForkReleasePartNum";
 			return Crud.ForkReleasePartCrud.SelectMany(command);
@@ -122,6 +128,9 @@ namespace OpenPmsDentalBusiness {
 			}
 			if(forkReleasePartType!=ForkReleasePartType.ProgramManifestSignature && forkReleasePartType!=ForkReleasePartType.ReleaseKey) {
 				throw new ArgumentOutOfRangeException(nameof(forkReleasePartType),"Not a single-row part type: "+(int)forkReleasePartType+".");
+			}
+			if(Api.ReleaseFromApi.IsOn) {//RD-9
+				return Api.ReleaseFromApi.GetRow(forkReleasePartType);
 			}
 			string command="SELECT * FROM forkreleasepart WHERE PartType="+POut.Int((int)forkReleasePartType)+" ORDER BY ForkReleasePartNum DESC LIMIT 1";
 			return Crud.ForkReleasePartCrud.SelectOne(command);

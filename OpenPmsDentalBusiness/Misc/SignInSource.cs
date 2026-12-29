@@ -24,11 +24,19 @@ namespace OpenPmsDentalBusiness {
 		public Userod? Userod;
 	}
 
+	///<summary>A plug-in that the practice has turned on.</summary>
+	public sealed class SignInPlugIn {
+		public long ProgramNum;
+		public string PluginDllName="";
+	}
+
 	///<summary>The questions that are asked before a user is signed in. The users it gives are for choosing and checking who it is: only what stands here
 	///may be read of them.</summary>
 	public interface ISignInSource {
 		///<summary>A log-on window opens: what the source keeps of the names and settings is asked for again.</summary>
 		void Open();
+		///<summary>The plug-ins that are loaded before the log-on window.</summary>
+		List<SignInPlugIn> GetPlugIns();
 		///<summary>The name is typed, not picked from a list (Global Security Settings, "Manually enter log on credentials").</summary>
 		bool IsNameTyped { get; }
 		///<summary>A badge is enough. False when it only picks the name, and a password is typed.</summary>
@@ -39,6 +47,8 @@ namespace OpenPmsDentalBusiness {
 		List<string> GetUserNames(bool isOfCentralManager);
 		///<summary>"" when there is no such user.</summary>
 		string GetUserName(long userNum);
+		///<summary>Of a name that GetUserNames gave; 0 when there is none.</summary>
+		long GetUserNum(string userName);
 		///<summary>Whether and where people sign in with a Windows account.</summary>
 		DomainLoginSettings GetDomainSettings();
 		///<summary>The shown users who are linked to a Windows account (DomainLogin.BuildDomainUser).</summary>
@@ -74,6 +84,10 @@ namespace OpenPmsDentalBusiness {
 			//Nothing is kept here.
 		}
 
+		public List<SignInPlugIn> GetPlugIns() {
+			return Programs.GetWhere(x => x.Enabled && !string.IsNullOrEmpty(x.PluginDllName)).Select(x => new SignInPlugIn { ProgramNum=x.ProgramNum,PluginDllName=x.PluginDllName }).ToList();
+		}
+
 		public bool IsNameTyped {
 			get { return PrefC.GetBool(PrefName.UserNameManualEntry); }
 		}
@@ -92,6 +106,10 @@ namespace OpenPmsDentalBusiness {
 
 		public string GetUserName(long userNum) {
 			return Userods.GetUserNameNoCache(userNum);
+		}
+
+		public long GetUserNum(string userName) {
+			return Userods.GetUserByNameNoCache(userName)?.UserNum??0;
 		}
 
 		public DomainLoginSettings GetDomainSettings() {

@@ -57,6 +57,7 @@ using System.Linq;
 using OpenPmsDental.Bridges;
 using ServiceManager;
 using OpenDentalImaging;
+using StartWithoutDatabase=OpenPmsDentalBusiness.Api.StartWithoutDatabase;
 
 namespace OpenPmsDental{
 	///<summary></summary>
@@ -454,156 +455,164 @@ namespace OpenPmsDental{
 			if(!isSilentUpdate) {
 				StartWorkstation();//READS-L5: before anybody signs in
 			}
-			ChooseDatabaseInfo chooseDatabaseInfo=new ChooseDatabaseInfo();
-			try {
-				chooseDatabaseInfo=ChooseDatabaseInfo.GetChooseDatabaseInfoFromConfig(webServiceUri,webServiceIsEcw,odUser,serverName,databaseName
-					,mySqlUser,mySqlPassword,mySqlPassHash,noShow,odPassword,useDynamicMode,odPassHash);
-			}
-			catch(ODException ode) {
-				if(isSilentUpdate) {
-					//Technically the only way GetChooseDatabaseInfoFromConfig() can throw an exception when silent updating is if DatabaseName wasn't set.
-					ExitCode=104;//Required command line arguments have not been set for silent updating
-				}
-				else {
-					MessageBox.Show(ode.Message);
-				}
-				Environment.Exit(ExitCode);
-				return;
-			}
-			//Choose Database is for local testing and debugging only (owner decision Q6 of 2026-11-02). A Release build connects with this computer's
-			//settings, which only the connection settings tool writes, and names the problem when it cannot.
-			bool canChooseDatabase=ODBuild.IsDebug();
-			if(chooseDatabaseInfo.ConfigProblem!="") {
-				if(isSilentUpdate) {
-					ExitCode=106;//Connection to specified database has failed
-					Environment.Exit(ExitCode);
-					return;
-				}
-				MessageBox.Show(chooseDatabaseInfo.ConfigProblem,"Open PMS - Dental");//No translation: there is no database connection yet.
-				if(!canChooseDatabase) {
-					Environment.Exit(ExitCode);
-					return;
-				}
-				chooseDatabaseInfo.NoShow=YN.No;//Debug: correct the settings in Choose Database.
-			}
-			if(!canChooseDatabase) {
-				chooseDatabaseInfo.NoShow=YN.Yes;
-			}
-			//Hook up MT connection lost event. Nothing prior to this point fires LostConnection events.
-			MiddleTierConnectionEvent.Fired+=MiddleTierConnection_ConnectionLost;
-			RemotingClient.HasAutomaticConnectionLostRetry=true;
 			FormSplash formSplash=new FormSplash();
-			ChooseDatabaseInfo chooseDatabaseInfo2=null;
-			while(true) {//Most users will loop through once.  If user tries to connect to a db with replication failure, they will loop through again.
-				using FormChooseDatabase formChooseDatabase=new FormChooseDatabase(chooseDatabaseInfo);
-				if(chooseDatabaseInfo.NoShow==YN.Yes) {
-					try {
-						Logger.LogToPath("CentralConnections.TryToConnect",LogPath.Startup,LogPhase.Start);
-						CentralConnections.TryToConnect(chooseDatabaseInfo.CentralConnectionCur,chooseDatabaseInfo.DatabaseType,
-							chooseDatabaseInfo.ConnectionString,noShowOnStartup: (chooseDatabaseInfo.NoShow==YN.Yes),chooseDatabaseInfo.ListAdminCompNames,
-							isCommandLineArgs: (CommandLineArgs_.ArrayCommandLineArgs.Length!=0),useDynamicMode: chooseDatabaseInfo.UseDynamicMode);
-						Logger.LogToPath("CentralConnections.TryToConnect",LogPath.Startup,LogPhase.End);
+			//Today's start: the connection, the plug-ins, the preferences with the version checks, and what happens when the connection is lost. False: the program ends.
+			bool ConnectToDatabase() {
+				ChooseDatabaseInfo chooseDatabaseInfo=new ChooseDatabaseInfo();
+				try {
+					chooseDatabaseInfo=ChooseDatabaseInfo.GetChooseDatabaseInfoFromConfig(webServiceUri,webServiceIsEcw,odUser,serverName,databaseName
+						,mySqlUser,mySqlPassword,mySqlPassHash,noShow,odPassword,useDynamicMode,odPassHash);
+				}
+				catch(ODException ode) {
+					if(isSilentUpdate) {
+						//Technically the only way GetChooseDatabaseInfoFromConfig() can throw an exception when silent updating is if DatabaseName wasn't set.
+						ExitCode=104;//Required command line arguments have not been set for silent updating
 					}
-					catch(Exception ex) {
-						if(isSilentUpdate) {
-							ExitCode=106;//Connection to specified database has failed
-							Environment.Exit(ExitCode);
-							return;
+					else {
+						MessageBox.Show(ode.Message);
+					}
+					Environment.Exit(ExitCode);
+					return false;
+				}
+				//Choose Database is for local testing and debugging only (owner decision Q6 of 2026-11-02). A Release build connects with this computer's
+				//settings, which only the connection settings tool writes, and names the problem when it cannot.
+				bool canChooseDatabase=ODBuild.IsDebug();
+				if(chooseDatabaseInfo.ConfigProblem!="") {
+					if(isSilentUpdate) {
+						ExitCode=106;//Connection to specified database has failed
+						Environment.Exit(ExitCode);
+						return false;
+					}
+					MessageBox.Show(chooseDatabaseInfo.ConfigProblem,"Open PMS - Dental");//No translation: there is no database connection yet.
+					if(!canChooseDatabase) {
+						Environment.Exit(ExitCode);
+						return false;
+					}
+					chooseDatabaseInfo.NoShow=YN.No;//Debug: correct the settings in Choose Database.
+				}
+				if(!canChooseDatabase) {
+					chooseDatabaseInfo.NoShow=YN.Yes;
+				}
+				//Hook up MT connection lost event. Nothing prior to this point fires LostConnection events.
+				MiddleTierConnectionEvent.Fired+=MiddleTierConnection_ConnectionLost;
+				RemotingClient.HasAutomaticConnectionLostRetry=true;
+				ChooseDatabaseInfo chooseDatabaseInfo2=null;
+				while(true) {//Most users will loop through once.  If user tries to connect to a db with replication failure, they will loop through again.
+					using FormChooseDatabase formChooseDatabase=new FormChooseDatabase(chooseDatabaseInfo);
+					if(chooseDatabaseInfo.NoShow==YN.Yes) {
+						try {
+							Logger.LogToPath("CentralConnections.TryToConnect",LogPath.Startup,LogPhase.Start);
+							CentralConnections.TryToConnect(chooseDatabaseInfo.CentralConnectionCur,chooseDatabaseInfo.DatabaseType,
+								chooseDatabaseInfo.ConnectionString,noShowOnStartup: (chooseDatabaseInfo.NoShow==YN.Yes),chooseDatabaseInfo.ListAdminCompNames,
+								isCommandLineArgs: (CommandLineArgs_.ArrayCommandLineArgs.Length!=0),useDynamicMode: chooseDatabaseInfo.UseDynamicMode);
+							Logger.LogToPath("CentralConnections.TryToConnect",LogPath.Startup,LogPhase.End);
 						}
-						if(!canChooseDatabase) {
-							MessageBox.Show(GetConnectionFailedMessage(chooseDatabaseInfo,ex),"Open PMS - Dental");
-							Environment.Exit(ExitCode);
-							return;
+						catch(Exception ex) {
+							if(isSilentUpdate) {
+								ExitCode=106;//Connection to specified database has failed
+								Environment.Exit(ExitCode);
+								return false;
+							}
+							if(!canChooseDatabase) {
+								MessageBox.Show(GetConnectionFailedMessage(chooseDatabaseInfo,ex),"Open PMS - Dental");
+								Environment.Exit(ExitCode);
+								return false;
+							}
+							if(ex is DbConnectionRefusedException) {
+								MessageBox.Show(ex.Message,"Open PMS - Dental");//Debug: say why before Choose Database opens.
+							}
+							//The current connection settings are invalid so simply show the choose database window for the user to correct them.
+							formChooseDatabase.ShowDialog();
+							if(formChooseDatabase.DialogResult==DialogResult.Cancel) {
+								Environment.Exit(ExitCode);
+								return false;
+							}
+							chooseDatabaseInfo2=formChooseDatabase.ChooseDatabaseInfo_;
 						}
-						if(ex is DbConnectionRefusedException) {
-							MessageBox.Show(ex.Message,"Open PMS - Dental");//Debug: say why before Choose Database opens.
-						}
-						//The current connection settings are invalid so simply show the choose database window for the user to correct them.
+					}
+					else {
 						formChooseDatabase.ShowDialog();
 						if(formChooseDatabase.DialogResult==DialogResult.Cancel) {
 							Environment.Exit(ExitCode);
-							return;
+							return false;
 						}
 						chooseDatabaseInfo2=formChooseDatabase.ChooseDatabaseInfo_;
 					}
-				}
-				else {
-					formChooseDatabase.ShowDialog();
-					if(formChooseDatabase.DialogResult==DialogResult.Cancel) {
-						Environment.Exit(ExitCode);
-						return;
+					Cursor=Cursors.WaitCursor;
+					try {
+						Logger.LogToPath("Plugins.LoadAllPlugins",LogPath.Startup,LogPhase.Start);
+						PluginLoader.LoadAllPlugins(this);//moved up from near RefreshLocalData(invalidTypes). New position might cause problems.
 					}
-					chooseDatabaseInfo2=formChooseDatabase.ChooseDatabaseInfo_;
-				}
-				Cursor=Cursors.WaitCursor;
-				try {
-					Logger.LogToPath("Plugins.LoadAllPlugins",LogPath.Startup,LogPhase.Start);
-					PluginLoader.LoadAllPlugins(this);//moved up from near RefreshLocalData(invalidTypes). New position might cause problems.
-				}
-				catch(Exception e){
-					//Do nothing since this will likely only fail if a column is added to the program table, 
-					//due to this method getting called before the update script.  If the plugins do not load, then the simple solution is to restart OD.
-					Logger.LogToPath("Plugins.LoadAllPlugins failed: "+e.Message,LogPath.Startup,LogPhase.Unspecified);
-				}
-				finally {
-					Logger.LogToPath("Plugins.LoadAllPlugins",LogPath.Startup,LogPhase.End);
-				}
-				if(CommandLineArgs_.ArrayCommandLineArgs.Length==0) {//eCW doesn't load splash screen
-					formSplash.Show(this);
-				}
-				//If there is no model and they are trying to run dynamic mode via command line arguments, use the model from the 
-				//command line args/config file for use in PrefL to launch the appropriate version.
-				if(chooseDatabaseInfo2==null && chooseDatabaseInfo.NoShow==YN.Yes && chooseDatabaseInfo.UseDynamicMode) {
-					chooseDatabaseInfo2=chooseDatabaseInfo;
-				}
-				if(!PrefsStartup(isSilentUpdate,chooseDatabaseInfo2,isIndexCheckLater:true)) {//In Release, refreshes the Pref cache if conversion successful.
-					Cursor=Cursors.Default;
-					formSplash.Close();
-					if(ExitCode==0) {
-						//PrefsStartup failed and ExitCode is still 0 which means an unexpected error must have occurred.
-						//Set the exit code to 999 which will represent an Unknown Error
-						ExitCode=999;
+					catch(Exception e){
+						//Do nothing since this will likely only fail if a column is added to the program table, 
+						//due to this method getting called before the update script.  If the plugins do not load, then the simple solution is to restart OD.
+						Logger.LogToPath("Plugins.LoadAllPlugins failed: "+e.Message,LogPath.Startup,LogPhase.Unspecified);
 					}
-					Environment.Exit(ExitCode);
-					return;
-				}
-				if(isSilentUpdate) {
-					//The db was successfully updated so there is nothing else that needs to be done after this point.
-					Application.Exit();//Exits with ExitCode=0
-					return;
-				}
-				if(ReplicationServers.GetServerId()!=0 && ReplicationServers.GetServerId()==PrefC.GetLong(PrefName.ReplicationFailureAtServer_id)) {
-					MsgBox.Show(this,"This database is temporarily unavailable.  Please connect instead to your alternate database at the other location.");
-					if(!canChooseDatabase) {
-						//Release has no Choose Database to pick the alternate database in: the connection settings tool changes it.
+					finally {
+						Logger.LogToPath("Plugins.LoadAllPlugins",LogPath.Startup,LogPhase.End);
+					}
+					if(CommandLineArgs_.ArrayCommandLineArgs.Length==0) {//eCW doesn't load splash screen
+						formSplash.Show(this);
+					}
+					//If there is no model and they are trying to run dynamic mode via command line arguments, use the model from the 
+					//command line args/config file for use in PrefL to launch the appropriate version.
+					if(chooseDatabaseInfo2==null && chooseDatabaseInfo.NoShow==YN.Yes && chooseDatabaseInfo.UseDynamicMode) {
+						chooseDatabaseInfo2=chooseDatabaseInfo;
+					}
+					if(!PrefsStartup(isSilentUpdate,chooseDatabaseInfo2,isIndexCheckLater:true)) {//In Release, refreshes the Pref cache if conversion successful.
+						Cursor=Cursors.Default;
 						formSplash.Close();
+						if(ExitCode==0) {
+							//PrefsStartup failed and ExitCode is still 0 which means an unexpected error must have occurred.
+							//Set the exit code to 999 which will represent an Unknown Error
+							ExitCode=999;
+						}
 						Environment.Exit(ExitCode);
-						return;
+						return false;
 					}
-					chooseDatabaseInfo.NoShow=YN.No;//This ensures they will get a choose db window next time through the loop.
-					ReplicationServers.SetServerId(-1);
-					formSplash.Close();
-					formSplash=new FormSplash();//force the splash screen to show again.
-					continue;
+					if(isSilentUpdate) {
+						//The db was successfully updated so there is nothing else that needs to be done after this point.
+						Application.Exit();//Exits with ExitCode=0
+						return false;
+					}
+					if(ReplicationServers.GetServerId()!=0 && ReplicationServers.GetServerId()==PrefC.GetLong(PrefName.ReplicationFailureAtServer_id)) {
+						MsgBox.Show(this,"This database is temporarily unavailable.  Please connect instead to your alternate database at the other location.");
+						if(!canChooseDatabase) {
+							//Release has no Choose Database to pick the alternate database in: the connection settings tool changes it.
+							formSplash.Close();
+							Environment.Exit(ExitCode);
+							return false;
+						}
+						chooseDatabaseInfo.NoShow=YN.No;//This ensures they will get a choose db window next time through the loop.
+						ReplicationServers.SetServerId(-1);
+						formSplash.Close();
+						formSplash=new FormSplash();//force the splash screen to show again.
+						continue;
+					}
+					break;
 				}
-				break;
+				if(Programs.UsingEcwTightOrFullMode()) {
+					formSplash.Close();
+				}
+				//Setting the time that we want to wait when the database connection has been lost.
+				//We don't want a LostConnection event to fire when updating because of Silent Updating which would fail due to window pop-ups from this event.
+				//When the event is triggered a "connection lost" window will display allowing the user to attempt reconnecting to the database
+				//and then resume what they were doing.  The purpose of this is to prevent UE's from happening with poor connections or temporary outages.
+				DataConnection.ConnectionRetryTimeoutSeconds=(int)TimeSpan.FromHours(4).TotalSeconds;
+				DataConnectionEvent.Fired+=DataConnection_ConnectionLost;//Hook up the connection lost event. Nothing prior to this point will have LostConnection events fired.
+				DataConnection.DoThrowOnAutoRetryTimeout=false;//Depend on the Connection Lost window after the timeout has been reached.
+				DataConnection.CrashedTableTimeoutSeconds=TimeSpan.FromMinutes(1).TotalSeconds;
+				DataConnection.DataReaderNullTimeoutSeconds=TimeSpan.FromMinutes(1).TotalSeconds;
+				CrashedTableEvent.Fired+=CrashedTable_Detected;
+				DataReaderNullEvent.Fired+=DataReaderNull_Detected;
+				ODEvent.Fired+=DataConnection_CredentialsFailedAfterLogin;
+				ODEvent.IsCredentialsFailedAfterLogin_EventSubscribed=true;
+				return true;
 			}
-			if(Programs.UsingEcwTightOrFullMode()) {
-				formSplash.Close();
+			bool isWithoutDatabase=!isSilentUpdate && StartWithoutDatabase.IsOn;//RD-9
+			if(isWithoutDatabase ? !PrepareWithoutDatabase(formSplash) : !ConnectToDatabase()) {
+				return;
 			}
-			//Setting the time that we want to wait when the database connection has been lost.
-			//We don't want a LostConnection event to fire when updating because of Silent Updating which would fail due to window pop-ups from this event.
-			//When the event is triggered a "connection lost" window will display allowing the user to attempt reconnecting to the database
-			//and then resume what they were doing.  The purpose of this is to prevent UE's from happening with poor connections or temporary outages.
-			DataConnection.ConnectionRetryTimeoutSeconds=(int)TimeSpan.FromHours(4).TotalSeconds;
-			DataConnectionEvent.Fired+=DataConnection_ConnectionLost;//Hook up the connection lost event. Nothing prior to this point will have LostConnection events fired.
-			DataConnection.DoThrowOnAutoRetryTimeout=false;//Depend on the Connection Lost window after the timeout has been reached.
-			DataConnection.CrashedTableTimeoutSeconds=TimeSpan.FromMinutes(1).TotalSeconds;
-			DataConnection.DataReaderNullTimeoutSeconds=TimeSpan.FromMinutes(1).TotalSeconds;
-			CrashedTableEvent.Fired+=CrashedTable_Detected;
-			DataReaderNullEvent.Fired+=DataReaderNull_Detected;
-			ODEvent.Fired+=DataConnection_CredentialsFailedAfterLogin;
-			ODEvent.IsCredentialsFailedAfterLogin_EventSubscribed=true;
 			//READS-L5: the OpenPMS API gives its lists to somebody who is signed in, so what is made from them comes after the sign-in then.
 			bool isListsAfterSignIn=OpenPmsDentalBusiness.Api.ApiLists.IsOn();
 			if(!isListsAfterSignIn) {
@@ -615,7 +624,9 @@ namespace OpenPmsDental{
 			formSplash.Close();
 			//We are about to start signal processing high priority signals for the first time so set the initial refresh timestamp.
 			//Low priority signal processing doesn't start until a user logs in.
-			Signalods.DateTHighPrioritySignalLastRefreshed=MiscData.GetNowDateTime();
+			if(!isWithoutDatabase) {//else the event stream brings them
+				Signalods.DateTHighPrioritySignalLastRefreshed=MiscData.GetNowDateTime();
+			}
 			if(!isListsAfterSignIn) {
 				StartTimerSignals();
 			}
@@ -1137,7 +1148,7 @@ namespace OpenPmsDental{
 					else {//password accepted and using eCW tight.
 						//this part usually happens in the logon window
 						Security.CurUser=userod.Copy();
-						SecurityLogs.MakeLogEntry(EnumPermType.UserLogOnOff,0,Lan.g(this,"User:")+" "+Security.CurUser.UserName+" "+Lan.g(this,"has logged on via command line."));
+						AccessLog.SignInOrOut(Lan.g(this,"User:")+" "+Security.CurUser.UserName+" "+Lan.g(this,"has logged on via command line."));
 					}
 					moduleBar.SelectedIndex=Security.GetModule(moduleBar.IndexOf(_moduleTypeLast));
 					moduleBar.Invalidate();
@@ -6980,13 +6991,17 @@ namespace OpenPmsDental{
 		#region LogOn
 		///<summary>Logs on a user using the passed in credentials or Active Directory or the good old-fashioned log on window.</summary>
 		private void LogOnOpenDentalUser(string odUser,string odPassword,string domainUserFromCmd) {
+			if(StartWithoutDatabase.IsOn) {
+				LogOnWithoutDatabase(odPassword,domainUserFromCmd);
+				return;
+			}
 			//CurUser will be set if using web service because login from ChooseDatabase window.
 			if(Security.CurUser!=null) {
 				if(!CheckForPasswordReset()) {
 					return;
 				}
 				Security.IsUserLoggedIn=true;
-				SecurityLogs.MakeLogEntry(EnumPermType.UserLogOnOff,0,Lan.g(this,"User:")+" "+Security.CurUser.UserName+" "+Lan.g(this,"has logged on."));
+				AccessLog.SignInOrOut(Lan.g(this,"User:")+" "+Security.CurUser.UserName+" "+Lan.g(this,"has logged on."));
 				return;
 			}
 			#region eCW Tight or Full
@@ -7021,7 +7036,7 @@ namespace OpenPmsDental{
 				if(!CheckForPasswordReset()) {
 					return;
 				}
-				SecurityLogs.MakeLogEntry(EnumPermType.UserLogOnOff,0,Lan.g(this,"User:")+" "+Security.CurUser.UserName+" "+Lan.g(this,"has logged on via command line."));
+				AccessLog.SignInOrOut(Lan.g(this,"User:")+" "+Security.CurUser.UserName+" "+Lan.g(this,"has logged on via command line."));
 			}
 			#endregion
 			#region Good Old-fashioned Log On
@@ -7038,7 +7053,7 @@ namespace OpenPmsDental{
 					if(!CheckForPasswordReset()) {
 						return;
 					}
-					SecurityLogs.MakeLogEntry(EnumPermType.UserLogOnOff,0,Lan.g(this,"User:")+" "+Security.CurUser.UserName+" "+Lan.g(this,"has logged on."));
+					AccessLog.SignInOrOut(Lan.g(this,"User:")+" "+Security.CurUser.UserName+" "+Lan.g(this,"has logged on."));
 				}
 				#endregion
 				#region Domain Login
@@ -7107,8 +7122,13 @@ namespace OpenPmsDental{
 				Cursor=Cursors.Default;
 				Application.Exit();
 			}
-			CheckForPasswordReset(formLogOn.IsAdminWithoutPassword);
+			if(!DomainLogin.IsWindowsAccountsOnly) {
+				CheckForPasswordReset(formLogOn.IsAdminWithoutPassword);
+			}
 			Userods.SetIsCacheAllowed(true);
+			if(StartWithoutDatabase.IsOn && (Security.CurUser==null || !WaitForListsOfUser())) {
+				return;//cancelled: the program is closing
+			}
 			if(formLogOn.RefreshSecurityCache) {//Refresh the cache if we need to since cache allowed was just set to true
 				DataValid.SetInvalid(InvalidType.Security);
 			}
@@ -7151,7 +7171,7 @@ namespace OpenPmsDental{
 			}
 			if(isAdminWithoutPassword) {//the log on window leaves both to this method
 				Security.IsUserLoggedIn=true;
-				SecurityLogs.MakeLogEntry(EnumPermType.UserLogOnOff,0,Lan.g(this,"User:")+" "+Security.CurUser.UserName+" "+Lan.g(this,"has logged on."));
+				AccessLog.SignInOrOut(Lan.g(this,"User:")+" "+Security.CurUser.UserName+" "+Lan.g(this,"has logged on."));
 			}
 			if(passwordResetStatus==PasswordResetStatus.NotSaved) {
 				MessageBox.Show(message);//They are asked again at the next log on.
@@ -7388,10 +7408,10 @@ namespace OpenPmsDental{
 				userControlTasks1.ClearLogOff();
 			}
 			if(isForced) {
-				SecurityLogs.MakeLogEntry(EnumPermType.UserLogOnOff,0,"User: "+Security.CurUser.UserName+" has auto logged off.");
+				AccessLog.SignInOrOut("User: "+Security.CurUser.UserName+" has auto logged off.");
 			}
 			else {
-				SecurityLogs.MakeLogEntry(EnumPermType.UserLogOnOff,0,"User: "+Security.CurUser.UserName+" has logged off.");
+				AccessLog.SignInOrOut("User: "+Security.CurUser.UserName+" has logged off.");
 			}
 			Clinics.LogOff();
 			//CRM-1: the CRM stops (its refresh, its windows, its buttons) before the session it uses ends (docs/specs/crm.md, 11.1).
@@ -7662,7 +7682,7 @@ namespace OpenPmsDental{
 			ODThread.QuitSyncAllOdThreads();
 			if(Security.CurUser!=null) {
 				try {
-					SecurityLogs.MakeLogEntry(EnumPermType.UserLogOnOff,0,"User: "+Security.CurUser.UserName+" has logged off.");
+					AccessLog.SignInOrOut("User: "+Security.CurUser.UserName+" has logged off.");
 					Clinics.LogOff();
 				}
 				catch(Exception ex) {

@@ -72,6 +72,10 @@ namespace OpenPmsDentalBusiness.Api {
 			}
 		}
 
+		public List<SignInPlugIn> GetPlugIns() {
+			return GetScreen().PlugIns.Where(x => !string.IsNullOrEmpty(x.PluginDllName)).Select(x => new SignInPlugIn { ProgramNum=x.ProgramNum,PluginDllName=x.PluginDllName }).ToList();
+		}
+
 		public bool IsNameTyped {
 			get { return GetScreen().IsNameTyped; }
 		}
@@ -91,6 +95,10 @@ namespace OpenPmsDentalBusiness.Api {
 
 		public string GetUserName(long userNum) {
 			return GetScreen().Users.Find(x => x.UserNum==userNum)?.UserName??"";
+		}
+
+		public long GetUserNum(string userName) {
+			return GetScreen().Users.Find(x => x.UserName==userName)?.UserNum??0;
 		}
 		#endregion The window
 

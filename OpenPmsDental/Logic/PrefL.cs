@@ -33,7 +33,12 @@ namespace OpenPmsDental {
 
 		///<summary>Whether WebServiceServerName names this computer, another computer, or is blank (any workstation).</summary>
 		public static UpdateServerRole GetUpdateServerRole() {
-			return ForkReleases.GetUpdateServerRole(PrefC.GetString(PrefName.WebServiceServerName),x => ODEnvironment.IdIsThisComputer(x.ToLower()));
+			return ForkReleases.GetUpdateServerRole(GetUpdateServerName(),x => ODEnvironment.IdIsThisComputer(x.ToLower()));
+		}
+
+		///<summary>RD-9: at a start without a database the preferences are not here yet, and the program's status names the update server.</summary>
+		private static string GetUpdateServerName() {
+			return StartWithoutDatabase.IsOn ? ApiConnection.ProgramGateCur?.StatusLast?.UpdateServerName??"" : PrefC.GetString(PrefName.WebServiceServerName);
 		}
 
 		#region Version guard
@@ -511,6 +516,11 @@ namespace OpenPmsDental {
 		///<summary>The publish that the start would have asked about (CheckProgramVersion), for the person who has signed in; without Update Install it waits for the next start.</summary>
 		private static Action _actionPublishAfterSignIn;
 
+		///<summary>RD-9: a start without a database found that this build is to be published. Null: nothing to publish.</summary>
+		public static void NotePublishAfterSignIn(ReleaseDecision releaseDecision) {
+			_actionPublishAfterSignIn=releaseDecision==null ? (Action)null : () => PublishRelease(ForkReleases.GetRunningIdentity(),isSilent:false,releaseDecision.Message,doAsk:true);
+		}
+
 		///<summary>UPDATE-API: called once the main window's lists are there, for a person with Update Install. Does nothing in this build.</summary>
 		public static void PublishAfterSignIn() {
 			Action action=_actionPublishAfterSignIn;
@@ -558,6 +568,9 @@ namespace OpenPmsDental {
 		private static bool IsConfiguredDatabase() {
 			if(RemotingClient.MiddleTierRole!=MiddleTierRole.ClientDirect) {
 				return false;
+			}
+			if(StartWithoutDatabase.IsOn) {
+				return true;//RD-9: the updater and the program read the same service, that of the program folder's settings
 			}
 			try {
 				DbConnectionConfig dbConnectionConfig=DbConnectionConfig.ReadFile(DbConnectionConfig.GetConfigPath(Application.StartupPath));
@@ -622,9 +635,20 @@ namespace OpenPmsDental {
 		///Returns true when the copier was started; false when there was nothing to pull or the pull stopped (it said why).</summary>
 		public static bool PullPublishedRelease(bool isSilent) {
 			ReleaseIdentity releaseIdentityRunning=ForkReleases.GetRunningIdentity();
-			ReleaseManifest releaseManifestPublished=ForkReleases.GetPublishedManifest(out string errorPublished);
+			ReleaseManifest releaseManifestPublished;
+			string errorPublished;
+			try {
+				releaseManifestPublished=ForkReleases.GetPublishedManifest(out errorPublished);
+			}
+			catch(IOException ex) when(StartWithoutDatabase.IsOn) {//the service does not give it
+				Logger.WriteLine("The published release could not be read: "+ex.Message,"Updater");
+				if(!isSilent) {
+					MessageBox.Show(Lan.g("Prefs",ex.Message));
+				}
+				return false;
+			}
 			ReleaseDecision releaseDecision=ForkReleases.Decide(releaseManifestPublished,errorPublished,releaseIdentityRunning,GetUpdateServerRole(),
-				ODBuild.IsDebug(),PrefC.GetString(PrefName.WebServiceServerName));
+				ODBuild.IsDebug(),GetUpdateServerName());
 			if(releaseDecision.Action!=ReleaseAction.Pull) {
 				return false;
 			}

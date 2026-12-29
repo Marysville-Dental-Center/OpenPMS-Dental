@@ -1,4 +1,4 @@
-// UPDATE-API (docs/specs/update-through-api.md, sections 2 and 3): the updater reads the published release from the service, from a stand-in for it: the same installation as from the database, one
+﻿// UPDATE-API (docs/specs/update-through-api.md, sections 2 and 3): the updater reads the published release from the service, from a stand-in for it: the same installation as from the database, one
 // source for the whole of it, downloads that break off, a service that asks to wait, a release that is replaced, and a server that offers what this computer must not take.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
@@ -116,7 +116,7 @@ namespace UpdaterServiceTests {
 
 		///<summary>A runner that asks the server first, and else the database, if there is one.</summary>
 		private UpdateRunner NewRunner(TestRelease testRelease,ReleaseServer releaseServer,IUpdaterDatabase? updaterDatabase=null) {
-			return new UpdateRunner(testRelease.FolderProgram,testRelease.FolderTemp,() => UpdaterReleaseSources.Open(() => Open(releaseServer),() => updaterDatabase),
+			return new UpdateRunner(testRelease.FolderProgram,testRelease.FolderTemp,() => UpdaterReleaseSources.Open(() => ApiUpdaterDatabase.From(Open(releaseServer)),() => updaterDatabase),
 				new OfficeKeyTrust(testRelease.TrustedKeyStore),testRelease.Inspector,testRelease.Launcher,x => x=="THIS-PC",testRelease.ListLog.Add,folder => testRelease.Installed);
 		}
 
@@ -161,7 +161,7 @@ namespace UpdaterServiceTests {
 			using TestRelease testRelease=new TestRelease("api-notmixed");
 			ReleaseServer releaseServer=new ReleaseServer(testRelease.Database) { FuncBefore=x => x=="programrelease/Files" ? throw new HttpRequestException("gone") : null };
 			UpdateRunner updateRunner=new UpdateRunner(testRelease.FolderProgram,testRelease.FolderTemp,
-				() => UpdaterReleaseSources.Open(() => Open(releaseServer),() => throw new InvalidOperationException("the database was asked")),new OfficeKeyTrust(testRelease.TrustedKeyStore),
+				() => UpdaterReleaseSources.Open(() => ApiUpdaterDatabase.From(Open(releaseServer)),() => throw new InvalidOperationException("the database was asked")),new OfficeKeyTrust(testRelease.TrustedKeyStore),
 				testRelease.Inspector,testRelease.Launcher,x => false,testRelease.ListLog.Add,folder => testRelease.Installed);
 			Assert.AreEqual("refused download-failed",Prepare(updateRunner,out _));
 			Assert.IsFalse(testRelease.ListLog.Exists(x => x.Contains("InvalidOperation")),string.Join("\r\n",testRelease.ListLog));

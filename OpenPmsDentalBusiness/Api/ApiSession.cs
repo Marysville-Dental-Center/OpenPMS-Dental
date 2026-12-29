@@ -173,10 +173,11 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>Opens a session for the user the program signed in. sessionName is the computer's name as computerpref has it. logComputerName: as the program's Audit Trail
 		///names the computer, two names on a remote desktop (Security.GetComplexComputerName); sessionName without it. What is done in the session is logged as the program
 		///logs it itself (LogSource None), with the dates and amounts of this computer's culture (ApiLogFormats), en-US too: its short date is the program's own. An API
-		///from before these ignores them. withCapabilities (READS-L5): the answer brings what the server serves (CapabilitiesIssued), so that a start needs no getCapabilities. Throws
+		///from before these ignores them. withCapabilities (READS-L5): the answer brings what the server serves (CapabilitiesIssued), so that a start needs no getCapabilities. isSignInLogged (RD-9): the API
+		///writes the Audit Trail's lines that the user logged on, and off when the session ends. Throws
 		///ApiException.</summary>
 		public static ApiSession Open(ApiTransport apiTransport,TimeProvider timeProvider,long userNum,ApiAuthMethod apiAuthMethod,string sessionName,
-			long? clinicNum=null,string? logComputerName=null,bool withCapabilities=false)
+			long? clinicNum=null,string? logComputerName=null,bool withCapabilities=false,bool isSignInLogged=false)
 		{
 			if(userNum<=0) {
 				throw new ArgumentOutOfRangeException(nameof(userNum),"A session is for a signed-in user.");
@@ -193,6 +194,7 @@ namespace OpenPmsDentalBusiness.Api {
 				LogCulture=ApiLogFormats.GetName(CultureInfo.CurrentCulture),
 				LogFormat=ApiLogFormats.Make(CultureInfo.CurrentCulture),
 				WithCapabilities=withCapabilities ? true : (bool?)null,
+				LogSignIn=isSignInLogged ? true : (bool?)null,
 			};
 			ApiCall apiCall=new ApiCall(ApiOperations.CreateAuthSession) { Body=createAuthSessionRequest };
 			ApiResponse<AuthSessionIssued> apiResponse=apiTransport.Send<AuthSessionIssued>(apiCall);

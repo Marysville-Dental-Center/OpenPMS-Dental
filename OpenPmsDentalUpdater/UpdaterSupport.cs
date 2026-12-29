@@ -141,17 +141,6 @@ namespace OpenPmsDentalUpdater {
 		bool IsStillPublished(string manifestBase64);
 	}
 
-	///<summary>The values of ForkReleasePartType (OpenPmsDentalBusiness\TableTypes\ForkReleasePart.cs), which the updater does not reference.
-	///UpdaterServiceTests checks that they are the same.</summary>
-	public enum ForkReleasePartTypeNumber {
-		ProgramManifest=0,
-		ProgramSegment=1,
-		RuntimeManifest=2,
-		RuntimeSegment=3,
-		ProgramManifestSignature=4,
-		ReleaseKey=5,
-	}
-
 	///<summary>The database FreeDentalConfig.xml of the program folder names, with the program's own reader and connection builder
 	///(DbConnectionConfig, DataConnection.BuildSimpleConnectionString): the MachineSecret password or the computer's client certificate, both
 	///readable by LocalSystem (docs/admin/db-connection-security.md). Every value goes in as a parameter.</summary>

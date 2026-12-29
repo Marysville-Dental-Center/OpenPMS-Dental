@@ -74,6 +74,7 @@ namespace OpenPmsDental {
 				progressWin.ShowDialog();
 			}
 			if(error=="") {
+				TakeRowOfUser();
 				return true;
 			}
 			using FormConnectionLost formConnectionLost=new FormConnectionLost(() => {
@@ -85,6 +86,7 @@ namespace OpenPmsDental {
 				Environment.Exit(ExitCode);
 				return false;
 			}
+			TakeRowOfUser();
 			return true;
 		}
 
