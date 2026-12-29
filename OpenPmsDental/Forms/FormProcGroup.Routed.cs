@@ -70,7 +70,7 @@ namespace OpenPmsDental {
 				}
 				else {
 					GroupNotesApi.Save(ProcedureGroup,GetGroupNoteSave(isTextChanged,isSigned,isSigned2,procNoteSignature,procNoteSignature2),
-						ProceduresQuestionL.For(_patient,x => ProcedureGroup));
+						ProceduresQuestionL.For(Patients.GetPat(ProcedureGroup.PatNum),x => ProcedureGroup));
 				}
 			}
 			catch(ApiException ex) when((ex.Question?.Code??(ex.InnerException as ApiException)?.Question?.Code)==ProcedureCalls.CodeNoteMerge && !isRetried) {
@@ -184,8 +184,7 @@ namespace OpenPmsDental {
 			_isStoredStillOpen=true;
 			textNotes.Text=ProcedureGroup.Note;
 			_textNotesLast=textNotes.Text;
-			signatureBoxWrapper.FillSignature(ProcedureGroup.SigIsTopaz,GetSignatureKey(),ProcedureGroup.Signature);
-			signatureBoxWrapper2.FillSignature(ProcedureGroup.SigIsTopaz2,GroupNoteSignatures.GetSignatureKey2(ProcedureGroup,ListProcGroupItems),ProcedureGroup.Signature2);
+			FillStoredSignatures();
 			textUser.Text=Userods.GetName(ProcedureGroup.UserNum);
 			textUser2.Text=ProcedureGroup.UserNum2==0 ? "" : Userods.GetName(ProcedureGroup.UserNum2);
 			_hasSigChanged=false;

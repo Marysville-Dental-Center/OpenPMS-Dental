@@ -13,6 +13,10 @@ namespace OpenPmsDental {
 
 		///<summary>Starts noting the user's edits; called when the window is first shown beside the program.</summary>
 		public void WatchUnsavedEdits() {
+			if(IsReadsWaiting) {
+				_isWatchWanted=true;//once it is filled
+				return;
+			}
 			_unsavedEditWatch=UnsavedEditWatch.Attach(this,nameof(butSave));
 		}
 
@@ -23,6 +27,10 @@ namespace OpenPmsDental {
 
 		///<summary>Save with every check, then close. False when a check refused: the window stays open.</summary>
 		public bool SaveAndCloseBeside() {
+			if(IsReadsWaiting) {
+				Close();
+				return IsDisposed;
+			}
 			butSave_Click(this,EventArgs.Empty);
 			if(DialogResult==DialogResult.None) {
 				return false;

@@ -16,6 +16,7 @@ using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api.InsuranceSetup;
 using OpenPmsDentalBusiness.Api.Procs;
 using OpenPmsDentalBusiness.Api.Speech;
+using ApiSaveScope=OpenPmsDentalBusiness.Api.ApiSaveScope;
 
 namespace OpenPmsDental {
 	///<summary></summary>
@@ -85,14 +86,41 @@ namespace OpenPmsDental {
 		///<summary>Most of the data necessary to load this form.</summary>
 		private ProcEdit.LoadData _loadData;
 		///<summary>There are a number of places in this form that need fees, but none of them are heavily used.  This will help a little.  Lazy loaded, do not directly use this variable, use the property instead.</summary>
-		private Lookup<FeeKey2,Fee> _lookupFees;
+		private Lookup<FeeKey2,Fee> _lookupFees {
+			get {
+				NeedFees();
+				return _lookupFeesRead;
+			}
+			set {
+				_lookupFeesRead=value;
+			}
+		}
+		private Lookup<FeeKey2,Fee> _lookupFeesRead;
 		///<summary>See _lookupFees.  Sometimes, we need a list instead of a lookup.</summary>
-		private List<Fee> _listFees;
+		private List<Fee> _listFees {
+			get {
+				NeedFees();
+				return _listFeesRead;
+			}
+			set {
+				_listFeesRead=value;
+			}
+		}
+		private List<Fee> _listFeesRead;
+		///<summary>READS-CHART: the window is read through the API, and the fees only when something needs them.</summary>
+		private bool _areFeesWaiting;
 		private List<ToothInitial> _listToothInitialsPat=null;
 		///<summary>All primary teeth currently being displayed in the UI, but stored as permanent teeth so that indexes are easy to calculate.</summary>
 		private List<string> _listPriTeeths=null;
 
+		private void NeedFees() {
+			if(_areFeesWaiting) {
+				FillFees();
+			}
+		}
+
 		private void FillFees(){
+			_areFeesWaiting=false;
 			List<ProcedureCode> listProcedureCodes=new List<ProcedureCode>(){ ProcedureCodes.GetProcCode(_procedure.CodeNum) };
 			List<Procedure> listProcedures=new List<Procedure>(){_procedure };
 			long discountPlanNum=DiscountPlanSubs.GetDiscountPlanNumForPat(_patient.PatNum,_procedure.ProcDate);
@@ -100,7 +128,7 @@ namespace OpenPmsDental {
 				Providers.GetProvsForClinic(comboClinic.ClinicNumSelected).Select(x=>x.ProvNum).ToList(), //Get fees for all selectable providers.
 				_patient.PriProv,_patient.SecProv,_patient.FeeSched,_listInsPlans,listProcedures.Select(x=>x.ClinicNum).ToList(),null,//appts not needed
 				_listSubstitutionLinks,discountPlanNum);
-			_lookupFees=(Lookup<FeeKey2,Fee>)_listFees.ToLookup(x => new FeeKey2(x.CodeNum,x.FeeSched));
+			_lookupFees=(Lookup<FeeKey2,Fee>)_listFeesRead.ToLookup(x => new FeeKey2(x.CodeNum,x.FeeSched));
 		}
 
 		///<summary>Inserts are not done within this dialog, but must be done ahead of time from outside.  You must specify a procedure to edit, and only the changes that are made in this dialog get saved.  Only used when double click in Account, Chart, TP, and in ContrChart.AddProcedure().  The procedure may be deleted if new, and user hits Cancel.</summary>
@@ -130,8 +158,14 @@ namespace OpenPmsDental {
 		}
 
 		private void FormProcInfo_Load(object sender,System.EventArgs e) {
+			if(!Reads_Open()) {//READS-CHART, FormProcEdit.Reads.cs
+				LoadProcedure();
+			}
+		}
+
+		private void LoadProcedure() {
 			NoteMerge_Load();//25.4 Procedure Note Merge (M2-NOTES), FormProcEdit.NoteMerge.cs
-			_loadData=ProcEdit.GetLoadData(_procedure,_patient,_family);
+			_loadData=GetLoadData();
 			_orthoProcLink=_loadData.OrthoProcedureLink;
 			if(_orthoProcLink!=null) {
 				textProcFee.Enabled=false;
@@ -143,8 +177,13 @@ namespace OpenPmsDental {
 			}
 			_listInsSubs=_loadData.ListInsSubs;
 			_listInsPlans=_loadData.ListInsPlans;
-			_listSubstitutionLinks=SubstitutionLinks.GetAllForPlans(_listInsPlans);
-			FillFees();
+			_listSubstitutionLinks=_procedureEditData?.ListSubstitutionLinks??SubstitutionLinks.GetAllForPlans(_listInsPlans);
+			if(ProcedureReads.IsOn()) {
+				_areFeesWaiting=true;
+			}
+			else {
+				FillFees();
+			}
 			signatureBoxWrapper.SetAllowDigitalSig(true);
 			_listClaimProcs=new List<ClaimProc>();
 			//Set the title bar to show the patient's name much like the main screen does.
@@ -178,9 +217,9 @@ namespace OpenPmsDental {
 			//it never stops the window from opening.
 			try {
 				butMaterials.Visible=!IsNew && InventoryTracking.IsInstalled()
-					&& (InventoryTracking.IsEnabled() || InventoryTracking.GetProcMaterials(new List<long> { _procedure.ProcNum }).Count>0);
+					&& (InventoryTracking.IsEnabled() || HasMaterials());
 				if(butMaterials.Visible) {
-					string textImplantLot=MaterialsUsedL.GetImplantLotText(_procedure.ProcNum);
+					string textImplantLot=GetImplantLotText();
 					if(textImplantLot!="") {
 						toolTip1.SetToolTip(butMaterials,textImplantLot);
 					}
@@ -256,7 +295,7 @@ namespace OpenPmsDental {
 				textClaimNote.Visible=false;
 				butBF.Text=Lan.g(this,"B/V");//vestibular instead of facial
 				butV.Text=Lan.g(this,"5");
-				listProcedures=Procedures.GetCanadianLabFees(_procedure.ProcNum);
+				listProcedures=GetLabFees();
 				if(_procedureCode.IsCanadianLab) { //Prevent lab fees from having lab fees attached.
 					labelCanadaLabFee1.Visible=false;
 					textCanadaLabFee1.Visible=false;
@@ -344,7 +383,7 @@ namespace OpenPmsDental {
 			if(Security.IsAuthorized(EnumPermType.ProcedureNoteFull,true)) {
 				canEditNote=true;
 			}
-			else if(Security.IsAuthorized(EnumPermType.ProcedureNoteUser,true) && (_procedure.UserNum==Security.CurUser.UserNum || signatureBoxWrapper.SigIsBlank)) {
+			else if(Security.IsAuthorized(EnumPermType.ProcedureNoteUser,true) && (_procedure.UserNum==Security.CurUser.UserNum || (_procedureEditData==null ? signatureBoxWrapper.SigIsBlank : !IsNoteSignedAtLoad()))) {
 				canEditNote=true;//They have limited permission and this is their note that they signed.
 			}
 			if(!canEditNote) {
@@ -598,7 +637,7 @@ namespace OpenPmsDental {
 			textCodeMod4.Text = _procedure.CodeMod4;
 			textUnitQty.Text = _procedure.UnitQty.ToString();
 			comboUnitType.Items.Clear();
-			_snomedBodySite=Snomeds.GetByCode(_procedure.SnomedBodySite);
+			_snomedBodySite=GetSnomedBodySite();
 			if(_snomedBodySite==null) {
 				textSnomedBodySite.Text="";
 			}
@@ -622,8 +661,10 @@ namespace OpenPmsDental {
 			checkIsEmergency.Checked=(_procedure.Urgency==ProcUrgency.Emergency);
 			textClaimNote.Text=_procedure.ClaimNote;
 			textUser.Text=Userods.GetName(_procedure.UserNum);//might be blank. Will change automatically if user changes note or alters sig.
-			string keyData=Procedures.GetSignatureKeyData(_procedure);
-			signatureBoxWrapper.FillSignature(_procedure.SigIsTopaz,keyData,_procedure.Signature);
+			if(_procedureEditData==null) {//the box is not shown (MakeNoteReadOnly); the API says whether the note is signed
+				string keyData=Procedures.GetSignatureKeyData(_procedure);
+				signatureBoxWrapper.FillSignature(_procedure.SigIsTopaz,keyData,_procedure.Signature);
+			}
 			MakeNoteReadOnly();//FB-3a
 			Plugins.HookAddCode(this,"FormProcEdit.FillControlsOnStartup_end",_procedure,_procedureOld);
 		}
@@ -654,6 +695,12 @@ namespace OpenPmsDental {
 		}
 
 		private void FormProcEdit_Shown(object sender,EventArgs e) {
+			if(!IsReadsWaiting) {
+				ShownProcedure();
+			}
+		}
+
+		private void ShownProcedure() {
 			//FB-3a: the note is read-only here (MakeNoteReadOnly), so the Auto Note prompts (ProcPromptForAutoNote) are not asked.
 			//Scroll to the end of the note for procedures for today (or completed today).
 			if(_procedure.DateEntryC.Date==DateTime.Today) {
@@ -765,7 +812,7 @@ namespace OpenPmsDental {
 				if(Tooth.IsValidDB(_procedure.ToothNum)) {
 					errorProvider2.SetError(textTooth,"");
 					textTooth.Text=Tooth.Display(_procedure.ToothNum);
-					bool isLingualClassV=ProcLingualClassVs.GetForProcs(new List<long> { _procedure.ProcNum }).Contains(_procedure.ProcNum);//LINGUAL-V
+					bool isLingualClassV=IsMarkedLingualClassV();//LINGUAL-V
 					textSurfaces.Text=Tooth.SurfTidyFromDbToDisplay(Tooth.SurfMarkLingualClassV(_procedure.Surf,isLingualClassV),_procedure.ToothNum);
 					SetSurfButtons();
 				}
@@ -834,11 +881,8 @@ namespace OpenPmsDental {
 				listBoxTeeth2.ColumnWidth=LayoutManager.Scale(16);
 				listBoxTeeth.SelectionMode=System.Windows.Forms.SelectionMode.MultiExtended;
 				listBoxTeeth2.SelectionMode=System.Windows.Forms.SelectionMode.MultiExtended;
-				if(_listToothInitialsPat==null) {
-					_listToothInitialsPat=ToothInitials.GetPatientData(_patient.PatNum);
-				}
 				//First add teeth flagged as primary teeth for this specific patient from the Chart into _listPriTeeth.
-				_listPriTeeths=ToothInitials.GetPriTeeth(_listToothInitialsPat);
+				_listPriTeeths=GetPrimaryTeeth();
 				//Preserve tooth range history for this procedure by ensuring that the UI shows the values from the database for the relevant teeth.
 				string[] stringArrayToothNums=Tooth.GetTeethOfRange(_procedure.ToothRange).ToArray();//in Universal (American) nomenclature
 				for(int i=0;i<stringArrayToothNums.Length;i++) {
@@ -961,7 +1005,7 @@ namespace OpenPmsDental {
 		}//end SetControls
 
 		private void FillReferral(bool doRefreshData=true) {
-			if(doRefreshData) {
+			if(doRefreshData && !Reads_IsRefreshed()) {
 				_loadData.ListRefAttaches=RefAttaches.RefreshFiltered(_procedure.PatNum,false,_procedure.ProcNum);
 			}
 			List<RefAttach> listRefAttaches=_loadData.ListRefAttaches;
@@ -986,6 +1030,7 @@ namespace OpenPmsDental {
 		}
 
 		private void butReferral_Click(object sender,EventArgs e) {
+			using ApiSaveScope apiSaveScope=Reads_Saves();//READS-CHART
 			if(!Routed_TryStoreFirst()) {//MA-ROUTE-PROC, FormProcEdit.Routed.cs
 				return;
 			}
@@ -1001,7 +1046,8 @@ namespace OpenPmsDental {
 		}
 
 		private void FillIns(bool refreshClaimProcsFirst){
-			if(refreshClaimProcsFirst) {
+			_areEstimatesWanted=false;
+			if(refreshClaimProcsFirst && !Reads_IsRefreshed(areEstimatesChanged:true)) {
 				//ClaimProcList=ClaimProcs.Refresh(PatCur.PatNum);
 				//}
 				_listClaimProcs=ClaimProcs.RefreshForProc(_procedure.ProcNum);
@@ -1155,6 +1201,7 @@ namespace OpenPmsDental {
 		}
 
 		private void gridIns_CellDoubleClick(object sender,ODGridClickEventArgs e) {
+			using ApiSaveScope apiSaveScope=Reads_Saves();//READS-CHART
 			ClaimProc claimProc=_listClaimProcs[e.Row];
 			if(ProceduresArea.IsOn() && claimProc.ClaimProcNum==0) {//MA-ROUTE-PROC: a row of the preview, which the save computes again
 				if(SourceEntry==null && !Routed_TryStoreFirst()) {
@@ -1166,6 +1213,8 @@ namespace OpenPmsDental {
 					return;
 				}
 			}
+			NeedPatientWhole();
+			NeedClaimProcHists();
 			//CLAIMS-MOVE-12 (F15): served, a row the preview made is edited in memory (it is saved by the close's recompute).
 			using FormClaimProc formClaimProc=new FormClaimProc(claimProc,_procedure,_family,_patient,_listInsPlans,ListClaimProcHists,ref ListClaimProcHistsLoop,_listPatPlans,IsClaimProcWindowSaved(claimProc),_listInsSubs);
 			if(_procedure.IsLocked || !Procedures.IsProcComplEditAuthorized(_procedure)) {
@@ -1200,6 +1249,7 @@ namespace OpenPmsDental {
 			if(!Security.IsAuthorized(EnumPermType.InsWriteOffEdit,_procedure.DateEntryC)) {
 				return;
 			}
+			using ApiSaveScope apiSaveScope=Reads_Saves();//READS-CHART
 			using FormInsPlanSelectFam formInsPlanSelect=new FormInsPlanSelectFam(_patient.PatNum);
 			if(formInsPlanSelect.InsPlanChoiceSelected==null) {
 				formInsPlanSelect.ShowDialog();
@@ -1211,6 +1261,8 @@ namespace OpenPmsDental {
 			if(!Routed_TryStoreFirst()) {//MA-ROUTE-PROC, FormProcEdit.Routed.cs
 				return;
 			}
+			NeedPatientWhole();
+			NeedClaimProcHists();
 			//CLAIMS-MOVE-11 (G27): with the claims area served, the row (or the plan's row the procedure had) through createClaimProcEstimate, with the
 			//window's procedure and the typed fee; the Claim Procedure window then opens on it as below, and its Cancel goes through deleteClaimProc.
 			bool isServed=IsClaimsAreaServedNow();
@@ -1287,7 +1339,7 @@ namespace OpenPmsDental {
 		}
 
 		private void FillPayments(bool doRefreshData=true){
-			if(doRefreshData) {
+			if(doRefreshData && !Reads_IsRefreshed()) {
 				_loadData.ListPaySplitsForProc=PaySplits.GetForProcs(ListTools.FromSingle(_procedure.ProcNum));
 				_loadData.ListPaymentsForProc=Payments.GetPayments(_loadData.ListPaySplitsForProc.Select(x => x.PayNum).ToList());
 			}
@@ -1320,11 +1372,21 @@ namespace OpenPmsDental {
 		}
 
 		private void gridPay_CellDoubleClick(object sender,ODGridClickEventArgs e) {
+			using ApiSaveScope apiSaveScope=Reads_Saves();//READS-CHART
+			NeedPatientWhole();
 			Payment payment=Payments.GetFromList((_listPaySplits[e.Row]).PayNum,_listPayments);
 			using FormPayment formPayment=new FormPayment(_patient,_family,payment,false);
 			formPayment.PaySplitNumInitial=(_listPaySplits[e.Row]).SplitNum;
 			formPayment.ShowDialog();
 			FillPayments();
+		}
+
+		private void RefreshAdj() {
+			if(Reads_IsRefreshed()) {
+				return;
+			}
+			_loadData.ArrAdjustments=Adjustments.GetForProcs(new List<long>() { _procedure.ProcNum }).ToArray();
+			FillAdj();
 		}
 
 		private void FillAdj(){
@@ -1367,12 +1429,13 @@ namespace OpenPmsDental {
 		}
 
 		private void gridAdj_CellDoubleClick(object sender,ODGridClickEventArgs e) {
+			using ApiSaveScope apiSaveScope=Reads_Saves();//READS-CHART
+			NeedPatientWhole();
 			using FormAdjust formAdjust=new FormAdjust(_patient,_listAdjustments[e.Row]);
 			if(formAdjust.ShowDialog()!=DialogResult.OK) {
 				return;
 			}
-			_loadData.ArrAdjustments=Adjustments.GetForProcs(new List<long>() { _procedure.ProcNum }).ToArray();
-			FillAdj();
+			RefreshAdj();
 			Signalods.SetInvalid(InvalidType.BillingList);
 		}
 
@@ -1384,6 +1447,7 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Adjustments may only be added to completed procedures.");
 				return;
 			}
+			using ApiSaveScope apiSaveScope=Reads_Saves();//READS-CHART
 			bool isTsiAdj=(TsiTransLogs.IsTransworldEnabled(_patient.ClinicNum)
 				&& Patients.IsGuarCollections(_patient.Guarantor)
 				&& !MsgBox.Show(this,MsgBoxButtons.YesNo,"The guarantor of this family has been sent to TSI for a past due balance.  "
@@ -1393,6 +1457,7 @@ namespace OpenPmsDental {
 			if(!Routed_TryStoreFirst()) {//MA-ROUTE-PROC, FormProcEdit.Routed.cs
 				return;
 			}
+			NeedPatientWhole();
 			Adjustment adjustment=new Adjustment();
 			adjustment.PatNum=_patient.PatNum;
 			adjustment.ProvNum=comboProv.GetSelectedProvNum();
@@ -1406,8 +1471,7 @@ namespace OpenPmsDental {
 			if(formAdjust.ShowDialog()!=DialogResult.OK) {
 				return;
 			}
-			_loadData.ArrAdjustments=Adjustments.GetForProcs(new List<long>() { _procedure.ProcNum }).ToArray();
-			FillAdj();
+			RefreshAdj();
 			Signalods.SetInvalid(InvalidType.BillingList);
 		}
 
@@ -1453,9 +1517,9 @@ namespace OpenPmsDental {
 			if(!Routed_TryStoreFirst()) {//MA-ROUTE-PROC, FormProcEdit.Routed.cs
 				return;
 			}
+			using ApiSaveScope apiSaveScope=Reads_Saves();//READS-CHART
 			ExistingAdj_Attach(formAdjustmentPicker.AdjustmentSelected);//FormProcEdit.ExistingAdj.cs
-			_loadData.ArrAdjustments=Adjustments.GetForProcs(new List<long>() { _procedure.ProcNum }).ToArray();
-			FillAdj();
+			RefreshAdj();
 			Signalods.SetInvalid(InvalidType.BillingList);
 		}
 
@@ -2858,7 +2922,7 @@ namespace OpenPmsDental {
 				comboProcStatus.SetSelectedEnum(ProcStat.C);
 				return;
 			}
-			if(_hasUserChanged && !_procedureOld.Signature.IsNullOrEmpty()) {
+			if(_hasUserChanged && IsNoteSignedAtLoad()) {
 				//Ask the user to re-sign if the user has changed, there was a signature when the window loaded, and the signature box is currently blank.
 				if(signatureBoxWrapper.SigIsBlank) {
 					if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,
@@ -2895,6 +2959,9 @@ namespace OpenPmsDental {
 		}
 
 		private void FormProcEdit_FormClosing(object sender,FormClosingEventArgs e) {
+			if(IsReadsWaiting) {
+				return;//nobody has seen the procedure
+			}
 			if(_dictationNoteBox?.CanClose()==false) {
 				e.Cancel=true;
 				return;

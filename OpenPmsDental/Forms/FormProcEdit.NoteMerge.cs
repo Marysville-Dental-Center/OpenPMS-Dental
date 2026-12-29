@@ -27,7 +27,7 @@ namespace OpenPmsDental {
 		///<summary>Remembers the newest note. Called at the start of the load.</summary>
 		private void NoteMerge_Load() {
 			if(_procedure.ProcNum>0) {
-				_procNoteNewestAtLoad=ProcNotes.GetNewestForProc(_procedure.ProcNum);
+				_procNoteNewestAtLoad=GetNoteNewest();
 				_procNoteNumAtLoad=_procNoteNewestAtLoad?.ProcNoteNum??0;
 			}
 		}

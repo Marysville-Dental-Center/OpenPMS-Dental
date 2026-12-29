@@ -82,6 +82,7 @@ namespace OpenPmsDental {
 				claimProc.NoBillIns=listClaimProcsPreview.Find(x => x.InsSubNum==claimProc.InsSubNum && x.PlanNum==claimProc.PlanNum)?.NoBillIns??claimProc.NoBillIns;
 			}
 			ComputeEstimatesPreview(isInitialEntry:false);
+			Reads_Stored();
 			return true;
 		}
 
@@ -106,7 +107,7 @@ namespace OpenPmsDental {
 				null,null,false,
 				_patient.Age,_listInsSubs,
 				null,false,false,_listSubstitutionLinks,false,
-				null,_lookupFees);
+				null,IsClaimsAreaServedNow() ? null : _lookupFees);//served, the API has the fees
 			FillIns(false);
 		}
 
@@ -134,7 +135,7 @@ namespace OpenPmsDental {
 				MessageBox.Show(this,ProcedureNotesApi.GetTextOtherSigner());
 				return;
 			}
-			bool isSignatureRemoved=_signatureChanged && !isSigned && !isTextChanged && !_procedureOld.Signature.IsNullOrEmpty();
+			bool isSignatureRemoved=_signatureChanged && !isSigned && !isTextChanged && IsNoteSignedAtLoad();
 			bool isLabFeesChanged=CultureInfo.CurrentCulture.Name.EndsWith("CA") && !_procedureCode.IsCanadianLab && GetCanadaLabFees()!=_canadaLabFeesAtLoad;
 			List<Procedure> listProceduresLab=!isLabFeesChanged || IsUnsaved ? new List<Procedure>() : Procedures.GetCanadianLabFees(_procedure.ProcNum);
 			double labFee1=PIn.Double(textCanadaLabFee1.Text);
@@ -207,7 +208,7 @@ namespace OpenPmsDental {
 			Procedure procedure=_procedure;
 			if(isSurf) {//LINGUAL-V: the API keeps the mark; it is sent when it changes
 				bool isLingualClassV=(procedure.Surf??"").Contains("L") && Tooth.HasLingualClassV(textSurfaces.Text);
-				bool isMarked=!IsUnsaved && ProcLingualClassVs.GetForProcs(new List<long> { procedure.ProcNum }).Contains(procedure.ProcNum);
+				bool isMarked=IsMarkedLingualClassV();
 				procedureSave.IsLingualClassV=isLingualClassV==isMarked ? (bool?)null : isLingualClassV;
 			}
 			void AfterStored() {

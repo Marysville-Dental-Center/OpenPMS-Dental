@@ -225,9 +225,9 @@ namespace OpenPmsDental {
 				}
 				if(dictationOpenAs==DictationOpenAs.GroupNote) {
 					using FormProcGroup formProcGroup=new FormProcGroup();
-					formProcGroup.ProcedureGroup=procedure;
-					formProcGroup.ListProcGroupItems=ProcGroupItems.GetForGroup(procedure.ProcNum);
-					formProcGroup.ListProcedures=formProcGroup.ListProcGroupItems.Select(x => Procedures.GetOneProc(x.ProcNum,false)).ToList();
+					if(!formProcGroup.SetStored(procedure.ProcNum,procedure.PatNum)) {
+						return false;
+					}
 					return ShowNote(formProcGroup,() => formProcGroup.DictationNote,actionShown,dictationTarget.PatNum,formOwner);
 				}
 				if(dictationOpenAs==DictationOpenAs.AppendNote) {
@@ -270,7 +270,7 @@ namespace OpenPmsDental {
 				Action? actionSaved=null)
 			{
 				bool isTaken=false;
-				form.Shown+=(sender,e) => {
+				void ShowPlace() {
 					IDictationNotePlace? dictationNotePlace=funcPlace();
 					if(dictationNotePlace?.GetTarget()==null) {
 						form.Close();
@@ -278,6 +278,13 @@ namespace OpenPmsDental {
 					}
 					isTaken=true;
 					actionShown(dictationNotePlace);
+				}
+				form.Shown+=(sender,e) => {
+					if(form is FormProcGroup { IsReadsWaiting: true } formProcGroup) {//READS-CHART: its note is not there yet
+						formProcGroup.Filled+=ShowPlace;
+						return;
+					}
+					ShowPlace();
 				};
 				form.ShowDialog(formOwner==null || formOwner.IsDisposed ? _formOpenDental : formOwner);
 				if(form.DialogResult==DialogResult.OK) {

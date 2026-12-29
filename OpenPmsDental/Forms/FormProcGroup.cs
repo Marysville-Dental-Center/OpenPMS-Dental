@@ -43,7 +43,6 @@ namespace OpenPmsDental{
 		private string _signature2Read;
 		private string _keyDataSignature2Read;
 		private PatField[] _patFieldArray;
-		private Patient _patient;
 		///<summary>Used when making an Rx.  Only used when the Rx button is pushed when Orion is enabled.</summary>
 		public static bool IsOpen;
 		///<summary>Used when making an Rx.  Only used when the Rx button is pushed when Orion is enabled.</summary>
@@ -110,11 +109,16 @@ namespace OpenPmsDental{
 			signatureBoxWrapper2.SetAllowDigitalSig(true);
 			ApplyRememberedSize();
 			IsOpen=true;
+			if(!Reads_Open()) {//READS-CHART, FormProcGroup.Reads.cs
+				LoadGroupNote();
+			}
+		}
+
+		private void LoadGroupNote() {
 			_isStartingUp=true;
 			//ProcList gets set in ContrChart where this form is created.
-			_patient=Patients.GetPat(ProcedureGroup.PatNum);
 			//25.4: remember the newest note, to find a newer one saved by somebody else before this window saves (Procedure Note Merge).
-			_procNoteNewestAtLoad=ProcNotes.GetNewestForProc(ProcedureGroup.ProcNum);
+			_procNoteNewestAtLoad=GetNoteNewest();
 			_procNoteNumAtLoad=_procNoteNewestAtLoad?.ProcNoteNum??0;
 			LoadSecondSignature();
 			_procedureGroupOld=ProcedureGroup.Copy();
@@ -188,12 +192,11 @@ namespace OpenPmsDental{
 			}
 			FillProcedures();
 			textNotes.Select();
-			string keyData=GetSignatureKey();
-			signatureBoxWrapper.FillSignature(ProcedureGroup.SigIsTopaz,keyData,ProcedureGroup.Signature);
+			RefreshLinksAtLoad();
+			FillSignature(signatureBoxWrapper,ProcedureGroup.SigIsTopaz,GroupNotes.GetSignatureKeys(ProcedureGroup,ListProcGroupItems),ProcedureGroup.Signature);
 			signatureBoxWrapper.BringToFront();
 			//26.1: the second signature, bound to the same data with its own signer (GroupNoteSignatures.GetSignatureKey2).
-			signatureBoxWrapper2.FillSignature(ProcedureGroup.SigIsTopaz2,GroupNoteSignatures.GetSignatureKey2(ProcedureGroup,ListProcGroupItems),
-				ProcedureGroup.Signature2);
+			FillSignature(signatureBoxWrapper2,ProcedureGroup.SigIsTopaz2,GroupNoteSignatures.GetSignatureKeys2(ProcedureGroup,ListProcGroupItems),ProcedureGroup.Signature2);
 			signatureBoxWrapper2.BringToFront();
 			textUser2.Text=(ProcedureGroup.UserNum2==0) ? "" : Userods.GetName(ProcedureGroup.UserNum2);
 			bool hasEditSignedPermission=Security.IsAuthorized(EnumPermType.GroupNoteEditSigned,true);
@@ -257,7 +260,9 @@ namespace OpenPmsDental{
 			gridProc.BeginUpdate();
 			gridProc.Columns.Clear();
 			GridColumn col;
-			DisplayFields.RefreshCache();//probably needs to be removed
+			if(!ProcedureReads.IsOn()) {
+				DisplayFields.RefreshCache();//probably needs to be removed
+			}
 			List<DisplayField> listDisplayFields=DisplayFields.GetForCategory(DisplayFieldCategory.ProcedureGroupNote);
 			for(int i=0;i<listDisplayFields.Count;i++) {
 				if(listDisplayFields[i].Description=="") {
@@ -292,7 +297,7 @@ namespace OpenPmsDental{
 							row.Cells.Add(ProcedureCodes.GetLaymanTerm(ListProcedures[i].CodeNum));
 							break;
 						case "Stat":
-							if(ProcMultiVisits.IsProcInProcess(ListProcedures[i].ProcNum)) {
+							if(IsInProcess(ListProcedures[i])) {
 								row.Cells.Add(Lan.g("enumProcStat",ProcStatExt.InProcess));
 							}
 							else {
@@ -332,11 +337,11 @@ namespace OpenPmsDental{
 		}
 
 		///<summary>The surfaces as the Chart shows them: L5 and B5, and a sextant in the practice's numbering.</summary>
-		private static string GetSurfDisplay(Procedure procedure) {
+		private string GetSurfDisplay(Procedure procedure) {
 			if(ProcedureCodes.GetProcCode(procedure.CodeNum).TreatArea==TreatmentArea.Sextant) {
 				return Tooth.GetSextant(procedure.Surf,(ToothNumberingNomenclature)PrefC.GetInt(PrefName.UseInternationalToothNumbers));
 			}
-			return ProcLingualClassVs.SurfToDisplay(procedure);
+			return GetSurfToDisplay(procedure);
 		}
 
 		///<summary>25.1: attaches procedures picked from the patient's chart. Any status, date or provider is allowed. Group notes, locked procedures and
@@ -481,28 +486,6 @@ namespace OpenPmsDental{
 			FillProcedures();
 		}
 
-		private void butRx_Click(object sender,EventArgs e) {
-			//only visible in Orion mode
-			if(!Security.IsAuthorized(EnumPermType.RxCreate)) {
-				return;
-			}
-			using FormRxSelect formRxSelect=new FormRxSelect(_patient);
-			formRxSelect.ShowDialog();
-			if(formRxSelect.DialogResult!=DialogResult.OK) {
-				return;
-			}
-			SecurityLogs.MakeLogEntry(EnumPermType.RxCreate,_patient.PatNum,RecordReferenceText.Of(RecordKind.Patient,_patient.PatNum));
-			RxPat rxPat=RxPats.GetRx(RxNum);
-			if(textNotes.Text!=""){
-				textNotes.Text+="\r\n";
-			}
-			textNotes.Text+="Rx - "+rxPat.Drug+" - #"+rxPat.Disp;
-			string rxNote=Pharmacies.GetDescription(RxNum);
-			if(rxNote!=""){
-				textNotes.Text+="\r\n"+rxNote;
-			}
-		}
-
 		private void buttonUseAutoNote_Click(object sender,EventArgs e) {
 			FrmAutoNoteCompose frmAutoNoteCompose=new FrmAutoNoteCompose();
 			frmAutoNoteCompose.ListProceduresNote=ListProcedures;//AUTONOTE-PROCS: the procedures attached in this window
@@ -564,6 +547,26 @@ namespace OpenPmsDental{
 			return GroupNotes.GetSignatureKey(ProcedureGroup,ListProcGroupItems);
 		}
 
+		///<summary>Shows both stored signatures, with the links as they are in the database now.</summary>
+		private void FillStoredSignatures() {
+			ListProcGroupItems=ProcGroupItems.GetForGroup(ProcedureGroup.ProcNum);
+			FillSignature(signatureBoxWrapper,ProcedureGroup.SigIsTopaz,GroupNotes.GetSignatureKeys(ProcedureGroup,ListProcGroupItems),ProcedureGroup.Signature);
+			FillSignature(signatureBoxWrapper2,ProcedureGroup.SigIsTopaz2,GroupNoteSignatures.GetSignatureKeys2(ProcedureGroup,ListProcGroupItems),ProcedureGroup.Signature2);
+		}
+
+		///<summary>Shows a stored signature, tried over each text it may have been made over; when none fits, the box says that it is invalid.</summary>
+		private static void FillSignature(SignatureBoxWrapper signatureBox,bool isTopaz,List<string> listKeys,string signature) {
+			for(int i=0;i<listKeys.Count;i++) {
+				signatureBox.FillSignature(isTopaz,listKeys[i],signature);
+				if(string.IsNullOrEmpty(signature) || signatureBox.GetNumberOfTabletPoints(isTopaz)>0) {
+					return;
+				}
+			}
+			if(listKeys.Count>1) {
+				signatureBox.FillSignature(isTopaz,listKeys[0],signature);
+			}
+		}
+
 		private void butChangeUser_Click(object sender,EventArgs e) {
 			using FormLogOn formLogOn=new FormLogOn(isSimpleSwitch:true,isSigBox:true);
 			formLogOn.ShowDialog();
@@ -571,12 +574,12 @@ namespace OpenPmsDental{
 				return;
 			}
 			if(!SignerL.TryChange(this,_apiSigners,1,_userod,formLogOn.UserodSimpleSwitch,formLogOn.IsDomainAuthenticated,
-				OpenPmsDentalBusiness.Api.ApiSignerPlace.GroupNote,_patient.PatNum,ProcedureGroup.ProcNum))
+				OpenPmsDentalBusiness.Api.ApiSignerPlace.GroupNote,ProcedureGroup.PatNum,ProcedureGroup.ProcNum))
 			{
 				return;
 			}
 			if(formLogOn.IsDomainAuthenticated && !ProceduresArea.IsOn()) {//else the API logged it
-				SecurityLogs.MakeLogEntry(EnumPermType.GroupNoteEditSigned,_patient.PatNum,
+				SecurityLogs.MakeLogEntry(EnumPermType.GroupNoteEditSigned,ProcedureGroup.PatNum,
 					DomainLogin.GetSwitchLogText(Lan.g(this,"Group note"),_userod,formLogOn.UserodSimpleSwitch,isDomainAuthenticated:true),
 					ProcedureGroup.ProcNum,DateTime.MinValue);
 			}
@@ -721,12 +724,12 @@ namespace OpenPmsDental{
 				return;
 			}
 			if(!SignerL.TryChange(this,_apiSigners,2,_userod2,formLogOn.UserodSimpleSwitch,formLogOn.IsDomainAuthenticated,
-				OpenPmsDentalBusiness.Api.ApiSignerPlace.GroupNoteSignature2,_patient.PatNum,ProcedureGroup.ProcNum))
+				OpenPmsDentalBusiness.Api.ApiSignerPlace.GroupNoteSignature2,ProcedureGroup.PatNum,ProcedureGroup.ProcNum))
 			{
 				return;
 			}
 			if(formLogOn.IsDomainAuthenticated && !ProceduresArea.IsOn()) {//else the API logged it
-				SecurityLogs.MakeLogEntry(EnumPermType.GroupNoteEditSigned,_patient.PatNum,
+				SecurityLogs.MakeLogEntry(EnumPermType.GroupNoteEditSigned,ProcedureGroup.PatNum,
 					DomainLogin.GetSwitchLogText(Lan.g(this,"Group note signature 2"),_userod2,formLogOn.UserodSimpleSwitch,isDomainAuthenticated:true),
 					ProcedureGroup.ProcNum,DateTime.MinValue);
 			}
@@ -790,7 +793,7 @@ namespace OpenPmsDental{
 				return;
 			}
 			//Log entry does not show procstatus because group notes don't technically have a status, always EC.
-			SecurityLogs.MakeLogEntry(EnumPermType.ProcDelete,_patient.PatNum,Lan.g(this,"Invalidated: ")+
+			SecurityLogs.MakeLogEntry(EnumPermType.ProcDelete,ProcedureGroup.PatNum,Lan.g(this,"Invalidated: ")+
 				ProcedureCodes.GetStringProcCode(ProcedureGroup.CodeNum).ToString()+", "+ProcedureGroup.ProcDate.ToShortDateString());
 			DialogResult=DialogResult.OK;
 		}
@@ -950,7 +953,7 @@ namespace OpenPmsDental{
 			//This log entry is similar to the log entry made when right-clicking in the Chart and using the delete option,
 			//except there is an extra : in the description for this log entry, so we programmers can know for sure where the entry was made from.
 			//Change Status or Delete a Completed Procedure when the group note was treated as complete (on a completed procedure, or on none).
-			SecurityLogs.MakeLogEntry(GroupNotes.GetDeleteLogPermission(_listProcStatsAtLoad),_patient.PatNum,
+			SecurityLogs.MakeLogEntry(GroupNotes.GetDeleteLogPermission(_listProcStatsAtLoad),ProcedureGroup.PatNum,
 				":"+ProcedureCodes.GetStringProcCode(ProcedureGroup.CodeNum).ToString()+" ("+ProcedureGroup.ProcStatus+"), "+ProcedureGroup.ProcDate.ToShortDateString());
 			ListProcedures=new List<Procedure>();//Nothing is attached any more, so the Chart doesn't clear aggregated notes.
 			DialogResult=DialogResult.OK;
@@ -1180,9 +1183,7 @@ namespace OpenPmsDental{
 			}
 			_hasSigChanged=false;
 			_hasSig2Changed=false;
-			signatureBoxWrapper.FillSignature(ProcedureGroup.SigIsTopaz,GetSignatureKey(),ProcedureGroup.Signature);
-			signatureBoxWrapper2.FillSignature(ProcedureGroup.SigIsTopaz2,GroupNoteSignatures.GetSignatureKey2(ProcedureGroup,ListProcGroupItems),
-				ProcedureGroup.Signature2);
+			FillStoredSignatures();
 			_isStartingUp=isStartingUpOld;
 			if(!canEditTheirs) {
 				LockForSignedNote();
@@ -1275,6 +1276,10 @@ namespace OpenPmsDental{
 		#endregion 25.4 window size
 
 		private void FormProcGroup_FormClosing(object sender,FormClosingEventArgs e) {
+			if(IsReadsWaiting) {//nothing was shown or typed
+				IsOpen=false;
+				return;
+			}
 			if(DictationNote?.CanClose()==false) {//SCRIBE-1c: first, before anything below deletes a new group note
 				e.Cancel=true;
 				return;

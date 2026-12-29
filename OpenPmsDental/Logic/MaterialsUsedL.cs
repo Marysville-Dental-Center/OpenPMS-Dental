@@ -124,8 +124,12 @@ namespace OpenPmsDental {
 			if(listSupplyLotNums.Count==0) {
 				return "";
 			}
-			List<string> listLotNumbers=SupplyLots.GetMany(listSupplyLotNums).Select(x => x.LotNumber).Distinct().ToList();
-			return Lan.g("FormMaterialsUsed","Implant lot")+": "+string.Join(", ",listLotNumbers);
+			return GetImplantLotText(SupplyLots.GetMany(listSupplyLotNums).Select(x => x.LotNumber).Distinct().ToList());
+		}
+
+		///<summary>For the numbers of the lots; blank without any.</summary>
+		public static string GetImplantLotText(IReadOnlyList<string> listLotNumbers) {
+			return listLotNumbers.Count==0 ? "" : Lan.g("FormMaterialsUsed","Implant lot")+": "+string.Join(", ",listLotNumbers);
 		}
 
 		///<summary>Quantities above this are refused in the quantity cells of the inventory windows (Materials used, Receive, Stock Count): a barcode
