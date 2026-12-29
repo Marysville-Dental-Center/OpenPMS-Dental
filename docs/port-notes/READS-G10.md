@@ -42,6 +42,12 @@ For each read, as the administrator, the case with the most rows: 11 pairs in ch
 
 The report also has the times with 0.3, 3 and 10 ms for each round trip. These are **worked out**, one wait for each question and each call, not measured. "Slower than the direct read" is a remark in the report and never fails a run. Each list in memory has its own line, but the program fetches them together at its start: the read "Lists, all at once" is that call.
 
+**Found with it:** with clinics on, a day of the schedule took 2 calls and not the 1 of its budget. `Providers.GetProvsForClinicList` read the list `ProviderClinicLinks` anew each time it was asked, as Open Dental has it. When the lists in memory come from the API it no longer does:
+a change comes by its event. From the database it still does. `ThroughTheStandIn_EveryReadAndUser_NoDifference_AndTimes` holds the 1.
+
+Looked through for the same: no other list is read anew on each read of a screen that goes through the API. These still do it, each when somebody does one certain thing: `Medications.IsInUseAsGeneric` (before a medication is deleted), `RequiredField.RefreshConditions` and
+`AutoCodeEdit.GetItems` (setup), `SheetFiller.FillFieldsForStatement` (statements in Australia), `ChartModules.GetPtInfoForApi`. The others refresh only when a record is not in the list, or after they made one.
+
 ## The reads so far
 
 | Reads | Which |
@@ -51,6 +57,7 @@ The report also has the times with 0.3, 3 and 10 ms for each round trip. These a
 | Vaccines ([READS-G, G5](READS-G.md#g5-plain-rows-and-lists-apirows)) | a patient's vaccines, the observations of one. The program's methods have no line for the API yet, so the read itself says how the API is asked |
 | Select Patient ([READS-S1](READS-S1.md)) | the list for each box that somebody can type in, each order, two pages, Get All, the user's clinics |
 | The Audit Trail ([READS-AUDIT](READS-AUDIT.md)) | the window by each filter, with its own line in the log, and the audit button of each of the 7 kinds of record. Only lines up to yesterday, as the trial writes some today |
+| Account, Tasks | their times only (`TimeReads.cs`): the program does not read them through the API yet, so nothing is compared |
 | The Family module ([READS-S3](READS-S3.md)) | a patient as the module shows them, and showing a masked number or birth date. The pop-ups are not compared: the program reads them apart from the module's data. Nor is a patient whose subscription has no plan: the program repairs it while it reads, the API only names it |
 
 A method that gets a line `ApiRouting.IsReadRouted` and no read here fails `tests/ProjectFileTests` (`ReadTrialTests`), which needs no database.

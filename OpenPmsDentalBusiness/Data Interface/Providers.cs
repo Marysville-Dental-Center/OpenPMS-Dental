@@ -651,7 +651,9 @@ namespace OpenPmsDentalBusiness{
 			if(!PrefC.HasClinicsEnabled) {
 				return Providers.GetDeepCopy(true);//if clinics not enabled, return all visible providers.
 			}
-			ProviderClinicLinks.RefreshCache();
+			if(!Api.ApiLists.IsOn()) {//From the API a changed list comes by its event (ReferenceDataFollower), so a routed screen asks nothing beside its one call.
+				ProviderClinicLinks.RefreshCache();
+			}
 			//Creates a dictionary of all UserNums specifically associated with a clinic and the list of each one's associated clinicNums 
 			//The GetWhere uses a "UserClinicNum>-1" in its selection to behave as a "Where true" to retrieve everything from the cache 
 			Dictionary<long,List<long>> dictUserClinicsReference=UserClinics.GetWhere(x => x.UserClinicNum>-1)

@@ -117,14 +117,15 @@ INSERT INTO userodapptview (UserNum,ClinicNum,ApptViewNum) VALUES (6000001,0,2),
 		public void ThroughTheStandIn_EveryReadAndUser_NoDifference_AndTimes() {
 			using ReadsStandIn readsStandIn=new ReadsStandIn(Address);
 			//The answers for these are tried by OpenPmsApiTests (FamilyModuleTests, PatientSearchTests, AuditTrailTests); here their reads run direct against direct
-			ApiOperation[] arrayOperationsElsewhere=new[] { ApiOperations.GetFamilyModule,ApiOperations.SearchPatients,ApiOperations.GetAuditTrail,ApiOperations.GetRecordAuditTrail };
+			ApiOperation[] arrayOperationsElsewhere=new[] { ApiOperations.GetFamilyModule,ApiOperations.SearchPatients,ApiOperations.GetAuditTrail,ApiOperations.GetRecordAuditTrail,
+				ApiOperations.GetAccountModule,ApiOperations.GetTaskView };//the last two are only timed
 			List<ReadTrial> listReadTrials=ReadLists.All.Where(x => !x.Operations.Intersect(arrayOperationsElsewhere).Any()).ToList();
 			ReadRun readRun=Run(isRouted:true,string.Join(";;",listReadTrials.Select(x => x.Name)),isMeasured:true,pathKnown:RepoFile.Find("tests","ApiTrialTests","KnownFaults","Reads","stand-in.tsv"));
 			Assert.AreEqual("",string.Join("\r\n",readsStandIn.Problems));
 			Assert.IsTrue(readRun.IsAsKnown,readRun.ToString());
 			Assert.AreEqual(listReadTrials.Count,readRun.Times.Count);
 			ReadTime readTime=readRun.Times[DAY];
-			Assert.AreEqual(1,readTime.RoutedCalls);
+			Assert.AreEqual(1,readTime.RoutedCalls,"the budget of a day of the schedule (docs/specs/api-reads.md, section 1.1)");
 			Assert.AreEqual(0,readTime.RoutedCommands,"the routed way still asks the database");
 			Assert.IsTrue(readTime.DirectCommands>5,readTime.DirectCommands.ToString());
 			AssertWritten(readRun,readRun.IsGood);
