@@ -12,6 +12,25 @@ FP is `Forms/FormPayment.cs`, FSE `Forms/FormPaySplitEdit.cs`, FPS `Forms/FormPr
 
 **Rights:** `AccountModule` for every read here, as the specification has it; what a user may change is said by the save, and by `Allowed` in the answer where a window greys its buttons. **Clinics:** a payment, a plan or a card is opened from its patient, whoever's clinic it is of. The lists of the whole practice (part 5) follow the rule of the other lists: `ClinicNum` left out means all of the user's clinics.
 
+## The plan of the build
+
+Every piece is switched off (area `Ledger`), leaves the way through the database as it is, and has tests that open the window both ways and compare what it shows. A window opened from the Account reads for itself: the Account's own answer is [READS-RD6](READS-RD6.md).
+
+| Piece | Windows | Answers |
+|---|---|---|
+| P1 | Edit Adjustment, wherever it is opened; Select Adjustment of Edit Procedure; the change of many repeating charges | `getAdjustmentEdit`, `getNewAdjustmentEdit`, `listAdjustments` with `Unattached`, `updateRepeatChargeAmounts` with `PreviewOnly` |
+| P2 | The practice's lists: Recurring Charges and its history, Card Transactions, the portal's payments, Online Payments, the comparison with X-Charge, CareCredit Transactions, the invoice of a super family | those of part 5 below |
+| P3 | A patient's saved cards: Credit Card Manage, Edit Credit Card, and the question about approved cards that are on no payment | `listCreditCards`, `listOpenCardApprovals` |
+| P4 | What is owed: the charges and credits of an answer as the entries that the program's own code works on (`AccountEntry`). With it Select Procedure, Add Multiple Adjustments and the Income Transfer Manager | `getAccountCharges` |
+| P5 | Payment plans: old, of insurance, dynamic; Add Production, Tx Credits, Select Payment Plan | `getPayPlanEdit`, `getNewPayPlanEdit`, `listPayPlanFigures`, `getAccountCharges` |
+| P6 | Edit Payment, Edit Payment Split, Select Adjustment of a split | `getPaymentEdit`, `getNewPaymentEdit`, and the entries of P4 |
+
+**Why in this order.** P1 to P3 need no rule of what is owed; they settle how a dialog of money asks, waits, saves and says that something has changed. P4 is the part that P5 and P6 stand on, and is proved first on three small windows. Edit Payment is the largest and the one that the front desk has open all day, so it comes last.
+
+**Shared, built once:** the answer's rows and entries (P4), one class for a dialog of the ledger (question, waiting, "has changed", saves in its scope; P1). The Account's saves name its screen as READS-RD6 has it: a dialog that closes after its save asks nothing more.
+
+**Missing in the specification:** nothing that a piece waits for. Open is the shorter answer without settled charges (Y1); it is measured with P4. Since the program's client was made, the windows of one adjustment and one plan also name `patientlink.*` and `program.*` among what changes them, and the portal's payments `cardtransaction.*`; the client takes that with its next version.
+
 ## Published since
 
 The parts below say what was needed when both were compared. This is what the specification says since (main at `915ce6c`, 2026-12-27), compared with them; where the two differ, this section holds.
