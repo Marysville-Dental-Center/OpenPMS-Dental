@@ -278,9 +278,28 @@ namespace ApiTrialTests.Reads {
 			if(apiReferenceList.Name=="Prefs") {
 				where+=" AND "+columnName+" NOT IN ("+Quote(ApiReferenceLists.Get(ListsInMemory.PREFS_OF_JOBS).OnlyRows)+")";
 			}
+			if(apiReferenceList.Name==nameof(ProcMultiVisits)) {
+				where+=" AND IsInProcess=1";
+			}
+			if(apiReferenceList.Name==nameof(UserOdPrefs)) {
+				where+=" AND UserNum="+_userNum;
+			}
+			if(apiReferenceList.Name==nameof(Lans) && ListReads.IsEnglish(GetRows<Pref>(mySqlConnection,"SELECT * FROM preference WHERE PrefName='LanguageAndRegion'").Select(x => x.ValueString).FirstOrDefault()??"")) {
+				where+=" AND FALSE";
+			}
+			if(apiReferenceList.Name==nameof(GroupPermissions) && !HasRight(mySqlConnection,nameof(EnumPermType.SecurityAdmin))) {
+				where+=" AND UserGroupNum IN (SELECT UserGroupNum FROM usergroupattach WHERE UserNum="+_userNum+")";
+			}
 			string key=GetTable(mySqlConnection,"SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='"+apiReferenceList.Table.TableName+"' AND COLUMN_KEY='PRI'").Rows[0][0].ToString()!;
 			string order=string.Join(",",apiReferenceList.Order.Where(x => x!="GroupPermKey").Append(key));
 			List<TableBase> listRows=GetRows(mySqlConnection,apiReferenceList.Table.TypeRow,"SELECT * FROM "+apiReferenceList.Table.TableName+where+" ORDER BY "+order);
+			if(apiReferenceList.Name==nameof(GroupPermissions)) {//the fork's own are in a table of theirs
+				listRows.AddRange(GetRows<ForkGroupPermission>(mySqlConnection,"SELECT * FROM forkgrouppermission"+where+" ORDER BY ForkGroupPermNum").Select(x => x.ToGroupPermission()));
+			}
+			foreach(Pref pref in listRows.OfType<Pref>().Where(x => x.PrefName==nameof(PrefName.DistributorKey))) {
+				pref.ValueString=ListReads.ToYesNo(pref.ValueString);
+				pref.Comments="";
+			}
 			return new JsonArray(listRows.Select(x => (JsonNode?)ApiRowValues.ToJson(apiReferenceList.Table,x)).ToArray());
 		}
 		#endregion Rows

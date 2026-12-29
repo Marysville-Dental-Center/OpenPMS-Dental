@@ -248,7 +248,8 @@ How it is built (`Rows/ApiRowReads.cs`):
 - **Pages.** A page is asked for by its place, and the places move when a row is added or deleted meanwhile. So each page starts with the last row of the one before; when it does not, the reading goes back until it meets a row that it has. A row met twice is taken once, as it was read last.
   With that no row that is there the whole time is lost or doubled, as long as the service keeps the order of a list whole and fixed (section 13, item 7).
 
-What a method sorts or filters beyond the declared filters it does itself, on the rows it got, as the caches do. Where that would bring thousands of rows for a few, the filter is added to the specification.
+What a method sorts or filters beyond the declared filters it does itself, on the rows it got, as the caches do. **The vaccine lists are such a case:** `listVaccinePats` and `listVaccineObses` come by their own numbers. When `VaccinePats.Refresh` and `VaccineObses.GetForVaccine` are routed, the program sorts them itself,
+by `DateTimeStart` and by `VaccineObsNumGroup`, each with the row's number as the second key, so that vaccines without a date keep their places ([READS-G10](../port-notes/READS-G10.md#rows-that-are-sorted-alike)). Where that would bring thousands of rows for a few, the filter is added to the specification.
 
 **A filter is added only for a column with an index, or for a table that stays small** (a setup list). On a large table without an index the database reads every row and locks the table meanwhile (5.4). There the area's design finds another way: the patient or the date asked with it,
 or the rows as part of a screen. It does not add an index to a table of Open Dental: keys are part of the schema that must match.

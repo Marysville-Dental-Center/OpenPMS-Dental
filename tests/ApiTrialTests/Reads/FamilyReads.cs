@@ -64,6 +64,10 @@ namespace ApiTrialTests.Reads {
 			}
 			HashSet<long> hashSetArchived=new HashSet<long>(readData.GetNums("SELECT PatNum FROM patient WHERE PatStatus="+(int)PatientStatus.Archived));
 			listPatNums=listPatNums.Distinct().Where(x => isArchivedAllowed || !hashSetArchived.Contains(x)).ToList();
+			//A subscription without its plan is repaired by the program while it reads, with a line each time. The API only names it, and the module then asks for the repair (docs/port-notes/READS-S3.md, A1).
+			HashSet<long> hashSetWithoutPlan=new HashSet<long>(readData.GetNums("SELECT DISTINCT patplan.PatNum FROM patplan LEFT JOIN inssub ON inssub.InsSubNum=patplan.InsSubNum "
+				+"LEFT JOIN insplan ON insplan.PlanNum=inssub.PlanNum WHERE insplan.PlanNum IS NULL"));
+			listPatNums.RemoveAll(x => hashSetWithoutPlan.Contains(x));
 			//A patient without notes gets the row for them when the program reads it first. That is none of the reading that is compared.
 			listPatNums.RemoveAll(x => Patients.GetPat(x)==null);
 			listPatNums.ForEach(x => PatientNotes.Refresh(x,Patients.GetPat(x).Guarantor));

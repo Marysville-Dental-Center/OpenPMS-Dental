@@ -23,10 +23,13 @@ namespace ApiTrialTests {
 		public string ColumnOfRowsLeftOut { get; set; }="";
 		///<summary>The tables whose question to the database asks for no order, so that it gives any. The read says why it does not matter.</summary>
 		public IReadOnlyCollection<string> TablesWithoutOrder { get; set; }=Array.Empty<string>();
+		///<summary>By the name of the table: the columns, separated by commas, that its question to the database sorts by. Rows that are the same in all of them come in any order from the database, so they may from the
+		///API. A column that the table has not, or that is not known, says nothing.</summary>
+		public Dictionary<string,string> OrderColumns { get; set; }=new Dictionary<string,string>(StringComparer.Ordinal);
 
 		///<summary>For the program's own way on both sides, which leaves nothing out.</summary>
 		public ReadRules WithoutLeftOut() {
-			return new ReadRules { Keys=Keys,NumberColumns=NumberColumns,TablesWithoutOrder=TablesWithoutOrder };
+			return new ReadRules { Keys=Keys,NumberColumns=NumberColumns,TablesWithoutOrder=TablesWithoutOrder,OrderColumns=OrderColumns };
 		}
 	}
 
@@ -34,6 +37,8 @@ namespace ApiTrialTests {
 		public List<Difference> Differences { get; }=new List<Difference>();
 		///<summary>What the specification leaves out and the answer was without: "table.column", or "table (row)".</summary>
 		public SortedSet<string> LeftOut { get; }=new SortedSet<string>(StringComparer.Ordinal);
+		///<summary>The tables with rows that are sorted alike and came in another order (ReadRules.OrderColumns): no difference, but on a screen that shows such rows together a line can jump between two readings.</summary>
+		public SortedSet<string> SortedAlike { get; }=new SortedSet<string>(StringComparer.Ordinal);
 	}
 
 	public static class ReadComparer {
@@ -98,13 +103,13 @@ namespace ApiTrialTests {
 			string[] arrayKeys=GetKeys(readTableDirect,readRules);
 			List<(int direct,int routed)> listPairs=arrayKeys.Length>0 ? PairByKey(readTableDirect,readTableRouted,arrayKeys,listDifferences) : PairByPlace(readTableDirect,readTableRouted,listDifferences);
 			if(!readRules.TablesWithoutOrder.Contains(name)) {
-				CheckOrder(readTableDirect,readTableRouted,arrayKeys,listPairs,listDifferences);
+				CheckOrder(readTableDirect,readTableRouted,arrayKeys,listPairs,readRules,readComparison);
 			}
 			foreach((int direct,int routed) in listPairs) {
 				foreach((string column,int positionDirect,int positionRouted) in listColumns.Where(x => x.routed>=0)) {
 					string? valueDirect=readTableDirect.Rows[direct][positionDirect];
 					string? valueRouted=readTableRouted.Rows[routed][positionRouted];
-					if(valueDirect==valueRouted || valueRouted==ReadTable.NOT_KNOWN || IsToldAsGiven(readTableRouted,routed,column,readRules) || (readRules.NumberColumns.Contains(column) && AreSameNumber(valueDirect,valueRouted))) {
+					if(valueDirect==valueRouted || valueRouted==ReadTable.NOT_KNOWN || IsNumberWithoutName(readTableDirect.Columns[positionDirect],valueDirect,valueRouted) || IsToldAsGiven(readTableRouted,routed,column,readRules) || (readRules.NumberColumns.Contains(column) && AreSameNumber(valueDirect,valueRouted))) {
 						continue;
 					}
 					listDifferences.Add(new Difference(DifferenceKind.Value,name,column,GetKey(readTableDirect,direct,arrayKeys),GetKey(readTableRouted,routed,arrayKeys),valueDirect,valueRouted,
@@ -152,6 +157,11 @@ namespace ApiTrialTests {
 
 		private static bool IsSaid(ReadTable readTable,string?[] row,string columnsSay) {
 			return columnsSay.Split(',').Any(x => readTable.Get(row,x)=="true");
+		}
+
+		///<summary>The contract has a name for every value of an enum: a stored number without one is answered as the member of number 0 (docs/specs/api-reads.md, 3.2).</summary>
+		private static bool IsNumberWithoutName(ReadColumn readColumn,string? valueDirect,string? valueRouted) {
+			return readColumn.NameOfZero!="" && valueRouted==readColumn.NameOfZero && long.TryParse(valueDirect,NumberStyles.AllowLeadingSign,CultureInfo.InvariantCulture,out _);
 		}
 
 		private static bool AreSameNumber(string? value1,string? value2) {
@@ -246,12 +256,27 @@ namespace ApiTrialTests {
 			return string.Join(", ",readTable.Columns.Select((x,i) => (x.Name,value:readTable.Rows[row][i])).Where(x => !string.IsNullOrEmpty(x.value) && x.value!="0").Take(8).Select(x => x.Name+"="+x.value));
 		}
 
+		///<summary>The same values in the same places, in the columns that decide the order. False also when there is none of them.</summary>
+		private static bool AreSortedAlike(ReadTable readTableDirect,ReadTable readTableRouted,List<(int direct,int routed)> listPairs,string[] arrayColumns) {
+			List<string> listColumns=arrayColumns.Where(x => readTableDirect.GetPosition(x)>=0 && readTableRouted.GetPosition(x)>=0 && !readTableRouted.Rows.Any(y => readTableRouted.Get(y,x)==ReadTable.NOT_KNOWN)).ToList();
+			string GetValues(ReadTable readTable,int row) => string.Join("\u0002",listColumns.Select(x => readTable.Get(readTable.Rows[row],x)));
+			return listColumns.Count>0 && listPairs.Select(x => x.direct).OrderBy(x => x).Select(x => GetValues(readTableDirect,x))
+				.SequenceEqual(listPairs.Select(x => x.routed).OrderBy(x => x).Select(x => GetValues(readTableRouted,x)));
+		}
+
 		///<summary>One difference for a table, with the first row that stands elsewhere.</summary>
-		private static void CheckOrder(ReadTable readTableDirect,ReadTable readTableRouted,string[] arrayKeys,List<(int direct,int routed)> listPairs,List<Difference> listDifferences) {
+		private static void CheckOrder(ReadTable readTableDirect,ReadTable readTableRouted,string[] arrayKeys,List<(int direct,int routed)> listPairs,ReadRules readRules,
+			ReadComparison readComparison)
+		{
+			List<Difference> listDifferences=readComparison.Differences;
 			List<int> listRouted=listPairs.OrderBy(x => x.direct).Select(x => x.routed).ToList();
 			List<int> listSorted=listRouted.OrderBy(x => x).ToList();
 			int place=Enumerable.Range(0,listRouted.Count).FirstOrDefault(x => listRouted[x]!=listSorted[x],-1);
 			if(place<0) {
+				return;
+			}
+			if(readRules.OrderColumns.TryGetValue(readTableDirect.Name,out string? columnsOrder) && AreSortedAlike(readTableDirect,readTableRouted,listPairs,columnsOrder.Split(','))) {
+				readComparison.SortedAlike.Add(readTableDirect.Name);
 				return;
 			}
 			List<(int direct,int routed)> listByDirect=listPairs.OrderBy(x => x.direct).ToList();

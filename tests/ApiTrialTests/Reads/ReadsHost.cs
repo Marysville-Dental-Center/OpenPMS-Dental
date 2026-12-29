@@ -29,6 +29,7 @@ namespace ApiTrialTests.Reads {
 		///<summary>The rows of Allowed/Reads that explained one, by their place.</summary>
 		public HashSet<int> AllowedSeen { get; set; }=new HashSet<int>();
 		public SortedSet<string> LeftOut { get; set; }=new SortedSet<string>(StringComparer.Ordinal);
+		public SortedSet<string> SortedAlike { get; set; }=new SortedSet<string>(StringComparer.Ordinal);
 		///<summary>The API was asked, with whatever outcome.</summary>
 		public int CountRequests { get; set; }
 		///<summary>For a user without the permission: how many cases the API refused, as it must.</summary>
@@ -170,7 +171,7 @@ namespace ApiTrialTests.Reads {
 			_databaseWatcher.AddChanges(new SideResult(),_databaseWatcher.FindChanged());//what finding the arguments wrote is none of the reading
 			//The API first: the line of an opening is then its own.
 			UseRouted();
-			List<Outcome> listRouted=listReadCases.Select(x => Read(GetRouted(x),isRouted:true,readWrites.IsAskedAgain ? 2 : 1)).ToList();
+			List<Outcome> listRouted=listReadCases.Select(x => Read(GetRouted(x),isRouted:true,_requestRecorder!=null && readWrites.IsAskedAgain ? 2 : 1)).ToList();
 			UseDirect();
 			List<Outcome> listDirect=!isAllowed && _requestRecorder!=null ? new List<Outcome>() : listReadCases.Select(x => Read(x.Direct,isRouted:false,1)).ToList();
 			for(int i=0;i<listReadCases.Count;i++) {
@@ -220,7 +221,7 @@ namespace ApiTrialTests.Reads {
 					if(isRouted) {
 						_requestRecorder.WaitUntilIdle(_uriBase!);
 						outcome.Requests.AddRange(_requestRecorder.GetRequests());
-						outcome.IsRefused|=outcome.Requests.Exists(x => x.Split(' ')[1]=="403");//also one that the program swallows
+						outcome.IsRefused|=outcome.Requests.Exists(x => IsRefusal(x));//also one that the program swallows
 					}
 				}
 				SideResult sideResult=new SideResult();
@@ -228,6 +229,12 @@ namespace ApiTrialTests.Reads {
 				outcome.Written.Add((ReadWritten.From(sideResult),DateTime.Now));
 			}
 			return outcome;
+		}
+
+		///<summary>Of a line of RequestRecorder.GetRequests: "operation status ...", or "method path status ..." for an operation that it has no name for.</summary>
+		public static bool IsRefusal(string request) {
+			string[] arrayParts=request.Split(' ');
+			return arrayParts.Length>1 && (arrayParts[1].StartsWith('/') ? arrayParts.ElementAtOrDefault(2) : arrayParts[1])=="403";
 		}
 
 		///<summary>The user may not open the window, so there is nothing to compare with: the API has to refuse.</summary>
@@ -256,6 +263,7 @@ namespace ApiTrialTests.Reads {
 			}
 			ReadComparison readComparison=ReadComparer.Compare(outcomeDirect.Result!,outcomeRouted.Result!,_requestRecorder==null ? readCase.Rules.WithoutLeftOut() : readCase.Rules);
 			readAnswer.LeftOut.UnionWith(readComparison.LeftOut);
+			readAnswer.SortedAlike.UnionWith(readComparison.SortedAlike);
 			return readComparison.Differences;
 		}
 

@@ -123,6 +123,8 @@ The result is `Reads-routed.txt`: each read and user, what differs with the ID o
 | `Refused` | the API refused a user who may see it, or answered one who may not |
 | `Wrote` | something was written while it was read, beside the lines that the read names |
 | "KNOWN" | a fault of this build of the service that `KnownFaults/Reads/<build>.tsv` names, with when it is corrected. It allows nothing: the read is still different |
+| "A known fault that is gone" | the build has it corrected: the row goes. For the next build, copy the file to that build's name before the first run, so each corrected fault says this and none stays. `stand-in.tsv` is the list for the specification itself: what the program has and the client cannot name yet |
+| "rows that are sorted alike came in another order" | not a difference. On a screen that shows such rows together a line can jump between two readings: that screen needs a second key ([which](../../docs/port-notes/READS-G10.md#rows-that-are-sorted-alike)) |
 | "NOT ROUTED" | the service was not asked: both ways were the program itself, and no difference means nothing |
 | "NOT SERVED" | the service does not list the operation: nothing was compared |
 | "NO ARGUMENTS" | the data have nothing to ask for |
@@ -150,6 +152,7 @@ yield return new ReadTrial("Recalls.GetList") { Covers=new[] { "Recalls.GetList"
 | `Rules.Keys` | the columns that tell the rows of a table apart. A row of a table's class has its key already. Without a key, rows are compared by their place |
 | `Rules.NumberColumns` | texts that the program takes for numbers |
 | `Rules.TablesWithoutOrder` | tables whose order the program does not use; say why |
+| `Rules.OrderColumns` | the columns that the program's question sorts by, when several rows can be the same in them |
 | `Rules.ColumnsLeftOut`, `RowsLeftOut` | what the **specification** leaves out |
 | `AsShown` | what the window makes of the program's own result for this user: what it hides, masks or sorts. Name the decision |
 | `Writes` | the lines of the Audit Trail that opening it writes |

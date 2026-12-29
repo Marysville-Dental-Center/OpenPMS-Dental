@@ -65,6 +65,8 @@ namespace ApiTrialTests.Reads {
 		}
 
 		public bool IsGood => _listProblems.Count==0 && CountDifferences==0 && CountCompared>0;
+		///<summary>Every difference is one that KnownFaults/Reads names, and each of those still happens. Good only for the stand-in: against the service a known fault is a fault.</summary>
+		public bool IsAsKnown => _listProblems.Count==0 && CountDifferences==CountKnown && CountCompared>0;
 
 		public void Run() {
 			HashSet<string> hashSetNotServed=new HashSet<string>(JsonSerializer.Deserialize<List<string>>(_sideProcess.Call(SideHost.READS_NOT_SERVED))!,StringComparer.Ordinal);
@@ -151,6 +153,7 @@ namespace ApiTrialTests.Reads {
 				readAnswerAll.CountRefused+=readAnswer.CountRefused;
 				readAnswerAll.Differences.AddRange(readAnswer.Differences);
 				readAnswerAll.LeftOut.UnionWith(readAnswer.LeftOut);
+				readAnswerAll.SortedAlike.UnionWith(readAnswer.SortedAlike);
 				if(readAnswer.RowsLargest>readAnswerAll.RowsLargest) {
 					readAnswerAll.RowsLargest=readAnswer.RowsLargest;
 					readAnswerAll.IndexLargest=readAnswer.IndexLargest;
@@ -171,6 +174,7 @@ namespace ApiTrialTests.Reads {
 			_listLines.Add(readTrial.Name+" as "+user+": "+(readAnswerAll.CountDifferences==0 ? "the same" : "DIFFERENT, "+readAnswerAll.CountDifferences)+" ["+readAnswerAll.CountCompared+" cases, "
 				+readAnswerAll.CountRows+" rows, "+readAnswerAll.CountRequests+" requests"+(readAnswerAll.CountRefused==0 ? "" : ", "+readAnswerAll.CountRefused+" refused as they must be")+"]"
 				+(readAnswerAll.LeftOut.Count==0 ? "" : "\r\n    left out by the specification: "+string.Join(", ",readAnswerAll.LeftOut))
+				+(readAnswerAll.SortedAlike.Count==0 ? "" : "\r\n    rows that are sorted alike came in another order: "+string.Join(", ",readAnswerAll.SortedAlike))
 				+string.Concat(readAnswerAll.Differences.Select(x => "\r\n    "+x.ReplaceLineEndings(" "))));
 			return readAnswerAll;
 		}

@@ -24,11 +24,15 @@ Tables, columns, types, rows, their order, and each value: every column of a `Da
 
 1. **Permission.** The permissions are those of the window, which are the operation's in the specification (a test holds the two together). The API must refuse a user without them, and nobody else. Both faults are found: somebody refused who may see it, and somebody answered who may not.
 2. **What the window hides.** The direct result is first brought to what the window shows this user: a masked birth date, the waiting room and hours of one's own clinics. The program's read gives everything and its screen filters; the API leaves it out ([READS-S2, B](READS-S2.md#b-decided-2026-12-27)). So a masked value is compared with what is shown, never with the stored one.
-3. **What the specification leaves out of a list,** a column or a preference: counted and named in the result. One that it does not name is a difference, and so is a value that should have been withheld.
-4. **What a row of a list says of itself.** A program's property that is masked or high-security comes without its value, and must say so. One that says neither is a difference.
-5. **Anything else** only by a row in `Allowed/Reads`, with the port note and its section that decide it. A row whose difference no longer happens is a problem.
+3. **What a list in memory brings this user.** The program reads the permissions of all groups and every user's own settings into each computer; the API gives the caller's own, and all permissions only with Security Admin. The translations stay away while the practice's language is English, and the key of a distributor comes as yes or no.
+4. **What the specification leaves out of a list,** a column or a preference: counted and named in the result. One that it does not name is a difference, and so is a value that should have been withheld.
+5. **What a row of a list says of itself.** A program's property that is masked or high-security comes without its value, and must say so. One that says neither is a difference.
+6. **What the contract itself changes** ([api-reads.md](../specs/api-reads.md), 3.2): an enum's number without a name is answered as the member of number 0. The old rows of the trial have both kinds: a procedure without a status (7001913) and a code with a paint type that does not exist (7001901).
+7. **The order of rows that are sorted alike.** A list that neither side sorts (the preferences) has no order to compare. Where the program's question sorts by columns that several rows have in common, the database gives those rows in any order. Only the order of the sorted values is compared, and the report names the table ([below](#rows-that-are-sorted-alike)).
+8. **Anything else** only by a row in `Allowed/Reads`, with the port note and its section that decide it. A row whose difference no longer happens is a problem.
 
-**A known fault of one build of the service** is a row in `KnownFaults/Reads/(build).tsv`. The report names it as known, and the read still counts as different: it allows nothing.
+**A known fault of one build of the service** is a row in `KnownFaults/Reads/(build).tsv`. The report names it as known, and the read still counts as different: it allows nothing. For the next build the file is copied to that build's name before the first run: a fault that is corrected turns the run red until its row is gone. `KnownFaults/Reads/stand-in.tsv` has what the specification itself lacks, which the stand-in shows too. Today that is one: it has no name for the permission `EmailMessageDelete` (10207, Email Delete),
+so through `getReferenceData` nobody would have it. The lists in memory can't be routed before it is there.
 
 **A read may write** only the lines of the Audit Trail that it names (`Writes`): opening a patient or a report leaves one line within 30 minutes. Such a read is asked twice through the API. The line is compared with the program's own; a second one within the 30 minutes, a missing one, another one, or any other row that changed is a fault. Showing a masked number or birth date leaves one line each time (`IsLineEachTime`); a second line for the same showing is a fault.
 
@@ -45,10 +49,27 @@ The report also has the times with 0.3, 3 and 10 ms for each round trip. These a
 | The schedule ([READS-S2](READS-S2.md)) | the whole day as the module shows it, in one call; and each of the 8 methods with a line for the API |
 | The lists in memory ([READS-L1](READS-L1.md)) | each of them, and all at once |
 | Vaccines ([READS-G, G5](READS-G.md#g5-plain-rows-and-lists-apirows)) | a patient's vaccines, the observations of one. The program's methods have no line for the API yet, so the read itself says how the API is asked |
-
-| The Family module ([READS-S3](READS-S3.md)) | a patient as the module shows them, and showing a masked number or birth date. The pop-ups are not compared: the program reads them apart from the module's data |
+| The Family module ([READS-S3](READS-S3.md)) | a patient as the module shows them, and showing a masked number or birth date. The pop-ups are not compared: the program reads them apart from the module's data. Nor is a patient whose subscription has no plan: the program repairs it while it reads, the API only names it |
 
 A method that gets a line `ApiRouting.IsReadRouted` and no read here fails `tests/ProjectFileTests` (`ReadTrialTests`), which needs no database.
+
+## Rows that are sorted alike
+
+The program sorts some reads by columns that several rows can have in common. The database then gives those rows in any order, today as through the API. A person sees a line jump between two readings only where one screen shows such rows together:
+
+| Screen | Sorted by | Rows alike | What it needs |
+|---|---|---|---|
+| **A patient's vaccines** (`FormEhrVaccines`) (also the vaccines of a CCD) | `DateTimeStart` | vaccines without a date (not administered), and two at the same time | `VaccinePatNum` as the second key, when the read is routed ([api-reads.md](../specs/api-reads.md), 3.2) |
+| **Vaccine Edit,** the observations | `VaccineObsNumGroup` | those of one group | `VaccineObsNum` as the second key |
+| **Setup Insurance Categories,** the spans of a category | `FromCode` | two spans of one category that begin with the same code | `CovSpanNum` as the second key. A code's categories do not depend on the order |
+
+In these lists rows are alike too, but no screen shows them together:
+
+- `ApptViewItems` (`ElementOrder`): each corner of each view counts its own places.
+- `ProcButtonItems` (`ItemOrder`): each button counts its own; its codes and its auto codes are two lists.
+- `AutoCodeConds` (`Cond`): the window only ticks the conditions of one item.
+
+A list whose places are doubled in the database itself (`ItemOrder` of two definitions of one category) can jump on its screen as well. The report names each such table.
 
 ## The lists while the event stream runs
 

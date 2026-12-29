@@ -20,6 +20,8 @@ namespace ApiTrialTests {
 		public string Name { get; }
 		///<summary>As the program declares it, "DateTime?" too; "" when nothing tells it (every value is null).</summary>
 		public string Type { get; set; }
+		///<summary>Of an enum: the member of number 0. "" for any other type.</summary>
+		public string NameOfZero { get; set; }="";
 
 		public ReadColumn(string name,string type) {
 			Name=name;
@@ -54,6 +56,15 @@ namespace ApiTrialTests {
 		public string? Get(string?[] row,string column) {
 			int position=GetPosition(column);
 			return position<0 ? throw new ArgumentException(Name+" has no column "+column+".") : row[position];
+		}
+
+		public void RemoveColumn(string column) {
+			int position=GetPosition(column);
+			if(position<0) {
+				return;
+			}
+			Columns.RemoveAt(position);
+			Rows=Rows.Select(x => x.Where((y,i) => i!=position).ToArray()).ToList();
 		}
 
 		public void RemoveWhere(Func<string?[],bool> func) {
@@ -91,8 +102,8 @@ namespace ApiTrialTests {
 			return Find(name)??throw new ArgumentException("The result has no table "+name+", only "+string.Join(", ",Tables.Select(x => x.Name))+".");
 		}
 
-		///<summary>The rows of its first table, for the report.</summary>
-		public int CountRows => Tables.Count==0 ? 0 : Tables[0].Rows.Count;
+		///<summary>The rows of its first table, for the report; of the tables within it when it is only their frame (a DataSet).</summary>
+		public int CountRows => Tables.Count==0 ? 0 : Tables[0].Columns.Count==0 ? Tables.Sum(x => x.Rows.Count) : Tables[0].Rows.Count;
 
 		public static ReadResult Make(object? value) {
 			ReadResult readResult=new ReadResult();
@@ -187,7 +198,10 @@ namespace ApiTrialTests {
 				AddColumn(readTable,ReadTable.COLUMN_VALUE,typeOfAll==typeof(object) ? "" : Describe(typeOfAll));
 			}
 			foreach(Member member in listMembers.Where(x => !IsTable(x.Type))) {
-				AddColumn(readTable,member.Name,member.Type==typeof(object) ? "" : Describe(member.Type));
+				int position=AddColumn(readTable,member.Name,member.Type==typeof(object) ? "" : Describe(member.Type));
+				if(member.Type.IsEnum) {
+					readTable.Columns[position].NameOfZero=Enum.ToObject(member.Type,0).ToString()!;
+				}
 			}
 			string columnKey=readTable.KeyColumn=GetKeyColumn(typeOfAll);
 			for(int i=0;i<listElements.Count;i++) {
@@ -261,11 +275,17 @@ namespace ApiTrialTests {
 		private static List<Member> GetMembers(Type type) {
 			if(typeof(TableBase).IsAssignableFrom(type)) {
 				return TableColumns.GetFields(type).Where(x => !x.IsStatic).Select(x => new Member { Name=x.Name,Type=x.FieldType,
-					Read=y => ApiLeftOut.IsNotKnown((TableBase)y,x.Name) ? (null,false) : (x.GetValue(y),true) }).ToList();
+					Read=y => ApiLeftOut.IsNotKnown((TableBase)y,x.Name) ? (null,false) : (ReadField(x,y),true) }).ToList();
 			}
 			return type.GetFields(BindingFlags.Instance|BindingFlags.Public).Select(x => new Member { Name=x.Name,Type=x.FieldType,Read=y => (x.GetValue(y),true) })
 				.Concat(type.GetProperties(BindingFlags.Instance|BindingFlags.Public).Where(x => x.CanRead && x.GetIndexParameters().Length==0)
 					.Select(x => new Member { Name=x.Name,Type=x.PropertyType,Read=y => ReadProperty(x,y) })).ToList();
+		}
+
+		///<summary>What the API says of a row, a row of the database says by its other columns (Userod.IsFromCentralManager): the property gives it for both.</summary>
+		private static object? ReadField(FieldInfo fieldInfo,object row) {
+			object? value=fieldInfo.GetValue(row);
+			return value==null && Nullable.GetUnderlyingType(fieldInfo.FieldType)!=null ? row.GetType().GetProperty(fieldInfo.Name)?.GetValue(row) : value;
 		}
 
 		///<summary>An amount that the answer says it cannot give throws (UnknownAmount), and so does a column that it came without.</summary>

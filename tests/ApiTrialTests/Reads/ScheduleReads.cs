@@ -60,6 +60,8 @@ namespace ApiTrialTests.Reads {
 				ShowAppointments(x.Result.Get("result.Appointments"));
 				ShowSchedule(x.Result.Get("result.Schedule"),x.User);
 				ShowWaitingRoom(x.Result.Get("result.WaitingRoom"),x.User);
+				ShowEmployees(x.Result.Get("result.Employees"));
+				ShowFields(x.Result.Get("result.PatFields"));
 			});
 			yield return Make("Appointments.GetPeriodApptsTable","Appointments.GetPeriodApptsTable",x => GetPeriods(x).Select(y => MakeCase(y.ToString(),"AptNum",() => Appointments.GetPeriodApptsTable(
 					y.DateFrom,y.DateTo,0,false,new List<long>(y.PinnedAptNums),new List<long>(y.OpNums),new List<long>(y.ProvNums),allowRunQueryOnNoOps:false,includeVerifyIns:y.Parts.HasFlag(AppointmentPeriodParts.VerifyInsurance))))
@@ -74,12 +76,12 @@ namespace ApiTrialTests.Reads {
 				Rights=new[] { EnumPermType.FamilyModule,EnumPermType.AppointmentsModule,EnumPermType.ChartModule },Cases=x => {
 					List<long> listPatNums=x.GetNums("SELECT PatNum FROM patfield WHERE PatNum>0 GROUP BY PatNum ORDER BY COUNT(*) DESC,PatNum LIMIT 50");
 					return new[] { MakeCase(listPatNums.Count+" patients","PatNum,FieldName",() => Appointments.GetPatFields(new List<long>(listPatNums))) };
-				} };
+				},AsShown=x => ShowFields(x.Result.Get(ReadResult.NAME)) };
 			yield return new ReadTrial("Appointments.GetPeriodWaitingRoomTable") { Covers=new[] { "Appointments.GetPeriodWaitingRoomTable" },Operations=new[] { ApiOperations.GetWaitingRoom },Rights=_arrayRights,
 				Cases=x => new[] { MakeCase("now","AptNum",() => Appointments.GetPeriodWaitingRoomTable(x.Now)) },
 				AsShown=x => ShowWaitingRoom(x.Result.Get(ReadResult.NAME),x.User) };
 			yield return Make("Schedules.GetPeriodEmployeeSchedTable","Schedules.GetPeriodEmployeeSchedTable",x => GetPeriods(x).GroupBy(y => (y.DateFrom,y.DateTo,y.ClinicNum)).Select(y => y.First())
-				.Select(y => MakeCase(y.ToString(),"",() => Schedules.GetPeriodEmployeeSchedTable(y.DateFrom,y.DateTo,y.ClinicNum))));
+				.Select(y => MakeCase(y.ToString(),"",() => Schedules.GetPeriodEmployeeSchedTable(y.DateFrom,y.DateTo,y.ClinicNum))),x => ShowEmployees(x.Result.Get(ReadResult.NAME)));
 			yield return Make("Schedules.GetPeriodProviderSchedTable","Schedules.GetPeriodProviderSchedTable",x => GetPeriods(x).GroupBy(y => (y.DateFrom,y.DateTo,y.ClinicNum)).Select(y => y.First())
 				.Select(y => MakeCase(y.ToString(),"",() => Schedules.GetPeriodProviderSchedTable(y.DateFrom,y.DateTo,y.ClinicNum))));
 			yield return Make("Schedules.GetPeriodSchedule","Schedules.GetPeriodSchedule",x => GetPeriods(x).Select(y => MakeCase(y.ToString(),"ScheduleNum",
@@ -218,6 +220,18 @@ namespace ApiTrialTests.Reads {
 			if(ApptViewItems.GetWhere(x => x.ElementDesc==EnumApptViewElement.Birthdate.GetDescription()).Count==0) {
 				readTable.Change("Birthdate",x => DateTime.MinValue.ToShortDateString());
 			}
+		}
+
+		///<summary>The program takes its column EmployeeNum, which only helps to build the table, out of it again, but not when the clinic has no employees. No screen reads it.</summary>
+		private static void ShowEmployees(ReadTable readTable) {
+			if(readTable.Rows.Count==0) {
+				readTable.RemoveColumn("EmployeeNum");
+			}
+		}
+
+		///<summary>A field whose value is NULL in the database is shown empty, as a row of the table has it.</summary>
+		private static void ShowFields(ReadTable readTable) {
+			readTable.Change("FieldValue",x => x??"");
 		}
 
 		///<summary>READS-S2, part B, 1: a user limited to clinics gets the waiting patients of their operatories. The program's read has no such limit; its screen filters.</summary>

@@ -118,17 +118,23 @@ INSERT INTO userodapptview (UserNum,ClinicNum,ApptViewNum) VALUES (6000001,0,2),
 			using ReadsStandIn readsStandIn=new ReadsStandIn(Address);
 			//The Family module's answer is tried by OpenPmsApiTests.FamilyModuleTests; here its read runs direct against direct
 			List<ReadTrial> listReadTrials=ReadLists.All.Where(x => !x.Operations.Contains(ApiOperations.GetFamilyModule)).ToList();
-			ReadRun readRun=Run(isRouted:true,string.Join(";;",listReadTrials.Select(x => x.Name)),isMeasured:true);
+			ReadRun readRun=Run(isRouted:true,string.Join(";;",listReadTrials.Select(x => x.Name)),isMeasured:true,pathKnown:RepoFile.Find("tests","ApiTrialTests","KnownFaults","Reads","stand-in.tsv"));
 			Assert.AreEqual("",string.Join("\r\n",readsStandIn.Problems));
-			Assert.IsTrue(readRun.IsGood,readRun.ToString());
+			Assert.IsTrue(readRun.IsAsKnown,readRun.ToString());
 			Assert.AreEqual(listReadTrials.Count,readRun.Times.Count);
 			ReadTime readTime=readRun.Times[DAY];
 			Assert.AreEqual(1,readTime.RoutedCalls);
 			Assert.AreEqual(0,readTime.RoutedCommands,"the routed way still asks the database");
 			Assert.IsTrue(readTime.DirectCommands>5,readTime.DirectCommands.ToString());
+			AssertWritten(readRun,readRun.IsGood);
+			AssertWritten(Run(isRouted:true,"Appointments.GetPeriodWaitingRoomTable"),true);
+		}
+
+		///<summary>What Run-ApiTrial.ps1 looks for.</summary>
+		private static void AssertWritten(ReadRun readRun,bool isGood) {
 			string path=readRun.Write();
 			try {
-				StringAssert.EndsWith(File.ReadAllLines(path)[1],": GOOD");//what Run-ApiTrial.ps1 looks for
+				StringAssert.EndsWith(File.ReadAllLines(path)[1],isGood ? ": GOOD" : ": NOT GOOD");
 			}
 			finally {
 				File.Delete(path);
@@ -173,6 +179,11 @@ INSERT INTO userodapptview (UserNum,ClinicNum,ApptViewNum) VALUES (6000001,0,2),
 				Assert.IsFalse(readRun.IsGood);
 				Assert.AreEqual(1,readRun.CountKnown,readRun.ToString());
 				StringAssert.Contains(readRun.ToString(),"KNOWN (corrected in the next kit) ");
+				//Corrected: the row has to go, so that nothing stays known for good
+				readsStandIn.ActionOnAnswer=null;
+				readRun=Run(isRouted:true,"Appointments.GetPeriodWaitingRoomTable",pathKnown:path);
+				Assert.IsFalse(readRun.IsGood);
+				StringAssert.Contains(readRun.ToString(),"A known fault that is gone, take it off KnownFaults/Reads: ");
 			}
 			finally {
 				File.Delete(path);
@@ -181,8 +192,8 @@ INSERT INTO userodapptview (UserNum,ClinicNum,ApptViewNum) VALUES (6000001,0,2),
 
 		[TestMethod]
 		public void AListInAnotherOrder_AndAPreferenceThatIsWithheld_AreFound() {
-			AssertFound("List Providers;;List Prefs",TrialUser.Administrator,x => x.ActionOnList=(name,jsonArray) => {
-				if(name=="Operatories" || name=="Providers") {
+			AssertFound("List Defs;;List Prefs",TrialUser.Administrator,x => x.ActionOnList=(name,jsonArray) => {
+				if(name=="Defs") {
 					JsonNode? jsonNode=jsonArray[0];
 					jsonArray.RemoveAt(0);
 					jsonArray.Add(jsonNode);

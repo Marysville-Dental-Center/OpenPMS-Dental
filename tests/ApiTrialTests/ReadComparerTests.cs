@@ -71,6 +71,40 @@ namespace ApiTrialTests {
 			AssertOne(Compare(tableDirect,tableRouted,new ReadRules()),DifferenceKind.Order);
 		}
 
+		///<summary>Rows that are the same in the columns that the question sorts by come in any order; any others do not.</summary>
+		[TestMethod]
+		public void AnotherOrder_AmongRowsThatAreSortedAlike() {
+			ReadRules readRules=new ReadRules { Keys={ [ReadResult.NAME]="AptNum" },OrderColumns={ [ReadResult.NAME]="AptDateTime,Other" } };
+			DataTable tableDirect=MakeTable(MakeRow(1,hour:9),MakeRow(2,hour:9),MakeRow(3,hour:10));
+			ReadComparison readComparison=Compare(tableDirect,MakeTable(MakeRow(2,hour:9),MakeRow(1,hour:9),MakeRow(3,hour:10)),readRules);
+			AssertNone(readComparison);
+			Assert.AreEqual(ReadResult.NAME,string.Join(",",readComparison.SortedAlike));//told, as a line may jump on a screen
+			Assert.AreEqual(0,Compare(tableDirect,tableDirect,readRules).SortedAlike.Count);
+			AssertOne(Compare(tableDirect,MakeTable(MakeRow(1,hour:9),MakeRow(3,hour:10),MakeRow(2,hour:9)),readRules),DifferenceKind.Order);
+			readRules.OrderColumns[ReadResult.NAME]="Other";
+			AssertOne(Compare(tableDirect,MakeTable(MakeRow(2,hour:9),MakeRow(1,hour:9),MakeRow(3,hour:10)),readRules),DifferenceKind.Order);
+		}
+
+		///<summary>A stored number without a name is answered as the member of number 0, and no other way.</summary>
+		[TestMethod]
+		public void EnumNumberWithoutAName() {
+			ProcedureCode Make(ToothPaintingType toothPaintingType) => new ProcedureCode { CodeNum=1,PaintType=toothPaintingType };
+			AssertNone(Compare(Make((ToothPaintingType)99),Make(ToothPaintingType.None),new ReadRules()));
+			AssertOne(Compare(Make((ToothPaintingType)99),Make(ToothPaintingType.Extraction),new ReadRules()),DifferenceKind.Value,"PaintType");
+			AssertOne(Compare(Make(ToothPaintingType.Extraction),Make(ToothPaintingType.None),new ReadRules()),DifferenceKind.Value,"PaintType");
+			//An old procedure without a status (tools/ApiTrial/old-rows.sql has one, 7001913)
+			AssertNone(Compare(new ProcMultiVisit { ProcMultiVisitNum=1,ProcStatus=0 },new ProcMultiVisit { ProcMultiVisitNum=1,ProcStatus=0 },new ReadRules()));
+			AssertOne(Compare(new ProcMultiVisit { ProcMultiVisitNum=1,ProcStatus=0 },new ProcMultiVisit { ProcMultiVisitNum=1,ProcStatus=ProcStat.TP },new ReadRules()),DifferenceKind.Value,"ProcStatus");
+		}
+
+		[TestMethod]
+		public void WhichRequestWasRefused() {
+			Assert.IsTrue(ReadsHost.IsRefusal("getAppointmentPeriod 403 req-1"));
+			Assert.IsTrue(ReadsHost.IsRefusal("GET /api/v1/patfields 403 , {}"));
+			Assert.IsFalse(ReadsHost.IsRefusal("GET /api/v1/patfields/403 200 "));
+			Assert.IsFalse(ReadsHost.IsRefusal("getAppointmentPeriod 200 req-403"));
+		}
+
 		[TestMethod]
 		public void MissingRow_AddedRow_DoubledRow() {
 			DataTable tableDirect=MakeTable(MakeRow(1),MakeRow(2),MakeRow(3));
@@ -282,6 +316,9 @@ namespace ApiTrialTests {
 				}
 				string rights=string.Join(",",readTrial.Rights.Select(x => x.ToString()).OrderBy(x => x,StringComparer.Ordinal));
 				foreach(ApiOperation apiOperation in readTrial.Operations) {
+					if(apiOperation==ApiOperations.ShowPatientField && readTrial.Rights.All(x => x==EnumPermType.PatientSSNView || x==EnumPermType.PatientDOBView)) {
+						continue;//one or the other by the field, so the specification says it in words
+					}
 					string permission=string.Join(",",(apiOperation.Permission??"").Split(new[] { ',','|',' ' },StringSplitOptions.RemoveEmptyEntries).OrderBy(x => x,StringComparer.Ordinal));
 					if(permission!=rights) {
 						listProblems.Add(readTrial.Name+" has the rights \""+rights+"\", "+apiOperation.OperationId+" of the specification \""+apiOperation.Permission+"\"");

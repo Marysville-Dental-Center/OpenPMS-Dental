@@ -1,1 +1,5 @@
 # What a read may answer differently (docs/port-notes/READS-G10.md). Tab-separated: read (or *), kind, table, column, direct value, the API's value (* for any text, # for any digits), port note and section ("READS-S2 C").
+Appointments.GetPeriodApptsTable	Value	result	adjustmentTotal	*		READS-S2 C
+Appointments.GetPeriodApptsTable	Value	result	writeoffPPO	*	NULL	READS-S2 C
+Schedule, the day as the module shows it	Value	result.Appointments	adjustmentTotal	*		READS-S2 C
+Schedule, the day as the module shows it	Value	result.Appointments	writeoffPPO	*	NULL	READS-S2 C
