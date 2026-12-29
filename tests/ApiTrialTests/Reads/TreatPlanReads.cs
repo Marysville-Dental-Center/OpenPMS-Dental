@@ -1,0 +1,118 @@
+// READS-G10: the Treatment Plan module (docs/port-notes/READS-TP.md): the plans of a patient, the rows of each with their amounts, the figures of the coverage or the discount plan, the preauthorizations.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Data;
+using System.Linq;
+using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.TreatPlansArea;
+using DbClaim=OpenPmsDentalBusiness.Claim;
+using DbClaimProc=OpenPmsDentalBusiness.ClaimProc;
+using DbTreatPlan=OpenPmsDentalBusiness.TreatPlan;
+
+namespace ApiTrialTests.Reads {
+	public static class TreatPlanReads {
+		private const string TABLE=ReadResult.NAME+".";
+
+		public static IEnumerable<ReadTrial> Get() {
+			yield return new ReadTrial("Treatment Plan, a patient as the module shows them") { Covers=new[] { "TreatmentPlanModules.GetModuleData" },Operations=new[] { ApiOperations.GetTreatPlanModule },
+				Rights=new[] { EnumPermType.TPModule },Writes=new[] { EnumPermType.TPModule },IsLineEachTime=true,IsReread=true,
+				Cases=x => GetPatNums(x).Select(y => new ReadCase("PatNum "+y,() => ShowDirect(y),() => ShowRouted(y)) { Rules=new ReadRules {
+					Keys={ [TABLE+"Plans"]="TreatPlanNum",[TABLE+"Coverages"]="PatPlanNum",[TABLE+"PreAuths"]="ClaimNum",[TABLE+"Facts"]="Fact" } } }) };//the rows of a plan are compared by their place
+		}
+
+		///<summary>With the most procedures planned, the most saved plans, insurance, a discount plan, a preauthorization, a declined plan, and one without anything.</summary>
+		private static List<long> GetPatNums(ReadData readData) {
+			List<long> listPatNums=new List<long>();
+			void Add(string command) => listPatNums.AddRange(readData.GetNums(command));
+			Add("SELECT PatNum FROM procedurelog WHERE ProcStatus="+(int)ProcStat.TP+" GROUP BY PatNum ORDER BY COUNT(*) DESC,PatNum LIMIT 8");
+			Add("SELECT PatNum FROM treatplan WHERE TPStatus="+(int)TreatPlanStatus.Saved+" GROUP BY PatNum ORDER BY COUNT(*) DESC,PatNum LIMIT 4");
+			Add("SELECT PatNum FROM treatplan WHERE TPStatus="+(int)TreatPlanStatus.Inactive+" GROUP BY PatNum ORDER BY COUNT(*) DESC,PatNum LIMIT 4");
+			Add("SELECT DISTINCT patplan.PatNum FROM patplan INNER JOIN procedurelog ON procedurelog.PatNum=patplan.PatNum AND ProcStatus="+(int)ProcStat.TP+" WHERE Ordinal=2 ORDER BY patplan.PatNum LIMIT 4");
+			Add("SELECT DISTINCT discountplansub.PatNum FROM discountplansub INNER JOIN procedurelog ON procedurelog.PatNum=discountplansub.PatNum AND ProcStatus="+(int)ProcStat.TP+" ORDER BY discountplansub.PatNum LIMIT 4");
+			Add("SELECT PatNum FROM claim WHERE ClaimType='PreAuth' GROUP BY PatNum ORDER BY COUNT(*) DESC,PatNum LIMIT 3");
+			Add("SELECT DISTINCT PatNum FROM treatplandecline INNER JOIN treatplan ON treatplan.TreatPlanNum=treatplandecline.TreatPlanNum ORDER BY PatNum LIMIT 2");
+			Add("SELECT PatNum FROM patient WHERE PatStatus=0 AND NOT EXISTS(SELECT 1 FROM procedurelog WHERE procedurelog.PatNum=patient.PatNum) ORDER BY PatNum LIMIT 1");
+			bool isArchivedAllowed=Security.IsAuthorized(EnumPermType.ArchivedPatientSelect,true);
+			HashSet<long> hashSetArchived=new HashSet<long>(readData.GetNums("SELECT PatNum FROM patient WHERE PatStatus="+(int)PatientStatus.Archived));
+			//A subscription without its plan is repaired by the program while it reads, with a line each time. The API only names it.
+			HashSet<long> hashSetWithoutPlan=new HashSet<long>(readData.GetNums("SELECT DISTINCT patplan.PatNum FROM patplan LEFT JOIN inssub ON inssub.InsSubNum=patplan.InsSubNum "
+				+"LEFT JOIN insplan ON insplan.PlanNum=inssub.PlanNum WHERE insplan.PlanNum IS NULL"));
+			listPatNums=listPatNums.Distinct().Where(x => (isArchivedAllowed || !hashSetArchived.Contains(x)) && !hashSetWithoutPlan.Contains(x)).ToList();
+			//The program puts the plans in step with the procedures when it opens the module; the API is asked for that by a save of its own. That is none of the reading that is compared.
+			listPatNums.ForEach(x => TreatPlans.AuditPlans(x,DiscountPlanSubs.HasDiscountPlan(x) ? TreatPlanType.Discount : TreatPlanType.Insurance));
+			return listPatNums;
+		}
+
+		#region What the module shows
+		///<summary>As ControlTreat makes it from the database.</summary>
+		private static DataSet ShowDirect(long patNum) {
+			TPModuleData tpModuleData=TreatmentPlanModules.GetModuleData(patNum,doMakeSecLog:true);
+			List<CoverageLeft> listCoverages=tpModuleData.DiscountPlanSub!=null ? new List<CoverageLeft>() : BenefitsLeft.GetCoverages(tpModuleData.Pat,tpModuleData.PatPlanList,tpModuleData.SubList,tpModuleData.InsPlanList,
+				tpModuleData.BenefitList,tpModuleData.HistList,DateTime.Today);
+			return Show(tpModuleData,listCoverages,BenefitsLeft.GetDiscountPlanUsed(tpModuleData.DiscountPlanSub,tpModuleData.DiscountPlan,DateTime.Today),TreatPlanDeclines.GetForPat(patNum).Keys,treatPlan => {
+				if(treatPlan.TPStatus==TreatPlanStatus.Saved) {
+					return TreatmentPlanModules.GetArchivedTpRows(true,true,treatPlan,tpModuleData.ListProcTPs.FindAll(x => x.TreatPlanNum==treatPlan.TreatPlanNum),tpModuleData.ListProcedures);
+				}
+				LoadActiveTPData loadActiveTPData=TreatmentPlanModules.GetLoadActiveTpData(tpModuleData.Pat,treatPlan.TreatPlanNum,tpModuleData.BenefitList,tpModuleData.PatPlanList,tpModuleData.InsPlanList,DateTime.Today,
+					tpModuleData.SubList,PrefC.GetBool(PrefName.InsChecksFrequency),PrefC.IsTreatPlanSortByTooth,tpModuleData.ListSubstLinks);
+				List<DbClaimProc> listClaimProcs=loadActiveTPData.ClaimProcList;
+				return TreatmentPlanModules.GetActiveTpPlanTpRows(true,true,true,true,treatPlan,tpModuleData.Pat,DateTime.Today,loadActiveTPData,tpModuleData.InsPlanList,tpModuleData.BenefitList,tpModuleData.PatPlanList,
+					tpModuleData.ListSubstLinks,tpModuleData.SubList,tpModuleData.DiscountPlanSub,tpModuleData.DiscountPlan,tpModuleData.ListProcedures,ref listClaimProcs,loadActiveTPData.HistList??tpModuleData.HistList);
+			});
+		}
+
+		private static DataSet ShowRouted(long patNum) {
+			TreatPlanModuleData treatPlanModuleData=TreatPlanModuleData.Read(new TreatPlanModuleQuestion(patNum,DateTime.Today),isReread:false);
+			return Show(treatPlanModuleData.ModuleData,treatPlanModuleData.ListCoverages,treatPlanModuleData.DiscountPlanUsed,treatPlanModuleData.DictDeclines.Keys,treatPlan => {
+				if(treatPlanModuleData.IsLeftOut(treatPlan.TreatPlanNum)) {//as the module: one more question for the plan that is selected
+					treatPlanModuleData=TreatPlanModuleData.Read(new TreatPlanModuleQuestion(patNum,DateTime.Today,treatPlan.TreatPlanNum));
+				}
+				return treatPlan.TPStatus==TreatPlanStatus.Saved ? treatPlanModuleData.GetSavedRows(treatPlan,true,true)
+					: treatPlanModuleData.GetCurrentRows(treatPlan.TreatPlanNum,PrefC.IsTreatPlanSortByTooth,true,true,true,out _);
+			});
+		}
+
+		private static DataSet Show(TPModuleData tpModuleData,List<CoverageLeft> listCoverages,double? discountPlanUsed,IEnumerable<long> declined,Func<DbTreatPlan,List<TpRow>> funcGetRows) {
+			DataSet dataSet=new DataSet();
+			DataTable Make(string name,params string[] arrayColumns) {
+				DataTable table=dataSet.Tables.Add(name);
+				arrayColumns.ToList().ForEach(x => table.Columns.Add(x,typeof(object)));
+				return table;
+			}
+			DataTable tableFacts=Make("Facts","Fact","Value");
+			tableFacts.Rows.Add("patient",tpModuleData.Pat.PatNum);
+			tableFacts.Rows.Add("discount plan",tpModuleData.DiscountPlan?.Description??"");
+			tableFacts.Rows.Add("used of the discount plan",ReadResult.ToText(discountPlanUsed));
+			HashSet<long> hashSetDeclined=declined.ToHashSet();
+			DataTable tablePlans=Make("Plans","TreatPlanNum","TPStatus","TPType","DateTP","Heading","Note","IsSigned","IsDeclined");
+			DataTable tableRows=Make("Rows","TreatPlanNum","RowType","Done","Priority","Tth","Surf","Code","Description","DescriptionToolTip","Prognosis","Dx","ProcAbbr","Fee","PriIns","SecIns","Discount","Pat","FeeAllowed","TaxEst",
+				"CatPercUCR","ProvNum","DateTP","ClinicNum","Appt","HasSubstCode","ColorText","Bold");
+			foreach(DbTreatPlan treatPlan in tpModuleData.ListTreatPlans) {
+				tablePlans.Rows.Add(treatPlan.TreatPlanNum,treatPlan.TPStatus,treatPlan.TPType,treatPlan.DateTP,treatPlan.Heading,treatPlan.Note,TreatPlanSigning.IsSignedByPatient(treatPlan),hashSetDeclined.Contains(treatPlan.TreatPlanNum));
+				foreach(TpRow tpRow in funcGetRows(treatPlan)) {
+					tableRows.Rows.Add(treatPlan.TreatPlanNum,tpRow.RowType,tpRow.Done,tpRow.Priority,tpRow.Tth,tpRow.Surf,tpRow.Code,tpRow.Description,tpRow.DescriptionToolTip,tpRow.Prognosis,tpRow.Dx,tpRow.ProcAbbr,tpRow.Fee,tpRow.PriIns,
+						tpRow.SecIns,tpRow.Discount,tpRow.Pat,tpRow.FeeAllowed,tpRow.TaxEst,tpRow.CatPercUCR,tpRow.ProvNum,tpRow.DateTP,tpRow.ClinicNum,tpRow.Appt,HasSubstCode(treatPlan,tpRow),tpRow.ColorText.ToArgb(),tpRow.Bold);
+				}
+			}
+			DataTable tableCoverages=Make("Coverages","PatPlanNum","FamilyAnnualMax","FamilyDeductible","AnnualMax","Deductible","DeductibleRemaining","Remaining","Pending","Used");
+			foreach(CoverageLeft coverageLeft in listCoverages) {
+				tableCoverages.Rows.Add(coverageLeft.PatPlanNum,ReadResult.ToText(coverageLeft.FamilyAnnualMax),ReadResult.ToText(coverageLeft.FamilyDeductible),ReadResult.ToText(coverageLeft.AnnualMax),
+					ReadResult.ToText(coverageLeft.Deductible),ReadResult.ToText(coverageLeft.DeductibleRemaining),ReadResult.ToText(coverageLeft.Remaining),coverageLeft.Pending,coverageLeft.Used);
+			}
+			DataTable tablePreAuths=Make("PreAuths","ClaimNum","ClaimStatus","DateSent","Carrier");
+			foreach(DbClaim claim in tpModuleData.ClaimList.FindAll(x => x.ClaimType=="PreAuth")) {
+				tablePreAuths.Rows.Add(claim.ClaimNum,claim.ClaimStatus,claim.DateSent,InsPlans.GetCarrierName(claim.PlanNum,tpModuleData.InsPlanList));
+			}
+			return dataSet;
+		}
+
+		///<summary>A saved plan's rows say it by a question of their own while the database is read: ProcTPs, one for each row.</summary>
+		private static string? HasSubstCode(DbTreatPlan treatPlan,TpRow tpRow) {
+			return treatPlan.TPStatus==TreatPlanStatus.Saved ? "" : ReadResult.ToText(tpRow.HasSubstCode);
+		}
+		#endregion What the module shows
+	}
+}

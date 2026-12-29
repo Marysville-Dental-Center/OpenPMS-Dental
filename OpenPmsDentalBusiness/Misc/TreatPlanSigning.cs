@@ -64,8 +64,9 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>Why Delete of Edit Treatment Plan stops before anything is deleted, or "". treatPlanOld is the plan as the window read it, treatPlanWindow
 		///as the user left it: a signature cleared in the window is still stored until the plan is saved (RULES-B, B7).</summary>
-		public static string GetDeleteProblem(TreatPlan treatPlanOld,TreatPlan treatPlanWindow) {
-			string message=TreatPlans.GetSaveProblem(treatPlanOld);
+		///<param name="isStoredChecked">Looks at the plan as it is stored now. Not needed where the OpenPMS API refuses.</param>
+		public static string GetDeleteProblem(TreatPlan treatPlanOld,TreatPlan treatPlanWindow,bool isStoredChecked=true) {
+			string message=isStoredChecked ? TreatPlans.GetSaveProblem(treatPlanOld) : "";
 			if(message!="" || !IsSigned(treatPlanOld)) {
 				return message;
 			}

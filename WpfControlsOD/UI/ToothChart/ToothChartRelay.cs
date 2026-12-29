@@ -690,10 +690,10 @@ namespace OpenPmsDental{
 			return listProcs;
 		}
 
-		///<summary>The procedures, with the L of a lingual Class V marked as L5 (LINGUAL-V; their marks read once).</summary>
-		public static List<ToothChartPaintProc> FromProcedures(List<Procedure> listProcedures) {
+		///<summary>The procedures, with the L of a lingual Class V marked as L5 (LINGUAL-V; their marks read once, unless the caller has them).</summary>
+		public static List<ToothChartPaintProc> FromProcedures(List<Procedure> listProcedures,HashSet<long> hashSetLingualClassV=null) {
 			List<ToothChartPaintProc> listProcs=new List<ToothChartPaintProc>();
-			HashSet<long> hashSetLingualClassV=ProcLingualClassVs.GetForProcs(listProcedures.Select(x => x.ProcNum).ToList());
+			hashSetLingualClassV??=ProcLingualClassVs.GetForProcs(listProcedures.Select(x => x.ProcNum).ToList());
 			for(int i=0;i<listProcedures.Count;i++) {
 				listProcs.Add(new ToothChartPaintProc {
 					IsHidden=listProcedures[i].HideGraphics,

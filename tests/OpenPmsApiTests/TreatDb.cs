@@ -291,6 +291,8 @@ namespace OpenPmsApi.Tests {
 						Preferred=patientRespons.Preferred }),
 					["DateTDeclined"]=treatPlanDecline==null ? null : JsonValue.Create(PracticeClock.ToApi(treatPlanDecline.DateTDeclined)),["TreatPlanNumChosen"]=ToKey(treatPlanDecline?.TreatPlanNumChosen??0),
 				};
+				jsonObjectPlan["Signatures"]=ScreenPractice.ToNode(new TreatPlanModulePlanSignatures { Signature=treatPlan.Signature,SigIsTopaz=treatPlan.SigIsTopaz,SignatureText=treatPlan.SignatureText,
+					DateTSigned=PracticeClock.ToApi(treatPlan.DateTSigned),SignaturePractice=treatPlan.SignaturePractice,SignaturePracticeText=treatPlan.SignaturePracticeText,DateTPracticeSigned=PracticeClock.ToApi(treatPlan.DateTPracticeSigned) });
 				arrayPlans.Add(jsonObjectPlan);
 				if(treatPlan.TPStatus==TreatPlanStatus.Saved) {
 					jsonObjectPlan["SavedRows"]=ScreenPractice.ToArray(tpModuleData.ListProcTPs.FindAll(x => x.TreatPlanNum==treatPlan.TreatPlanNum).Select(x => {
@@ -316,13 +318,22 @@ namespace OpenPmsApi.Tests {
 				["PatPlans"]=ScreenPractice.ToArray(tpModuleData.PatPlanList.Select((x,i) => new JsonObject { ["PatPlanNum"]=x.PatPlanNum,["Ordinal"]=x.Ordinal,["InsSubNum"]=x.InsSubNum,["PlanNum"]=listInsPlans[i].PlanNum,
 					["CarrierNum"]=listInsPlans[i].CarrierNum,["PlanType"]=listInsPlans[i].PlanType })),
 				["DiscountPlanSub"]=tpModuleData.DiscountPlanSub==null ? null : ToJson(tpModuleData.DiscountPlanSub),["DiscountPlan"]=tpModuleData.DiscountPlan==null ? null : ToJson(tpModuleData.DiscountPlan),
-				["TreatPlans"]=arrayPlans,["PopUps"]=ScreenPractice.ToArray(Popups.GetForPatient(tpModuleData.Pat).Select(x => ToJson(x))),
+				["TreatPlans"]=arrayPlans,["ToothChart"]=GetToothChartAnswer(patNum),["PopUps"]=ScreenPractice.ToArray(Popups.GetForPatient(tpModuleData.Pat).Select(x => ToJson(x))),
 				["Summary"]=ScreenPractice.ToNode(new TreatPlanModuleSummary { DiscountPlanUsed=(decimal?)BenefitsLeft.GetDiscountPlanUsed(tpModuleData.DiscountPlanSub,tpModuleData.DiscountPlan,dateAsOf),
 					Coverages=listCoverages.Select(x => new PatPlanBenefitsLeft { PatPlanNum=x.PatPlanNum,FamilyAnnualMax=(decimal?)x.FamilyAnnualMax,FamilyDeductible=(decimal?)x.FamilyDeductible,AnnualMax=(decimal?)x.AnnualMax,
 						Deductible=(decimal?)x.Deductible,DeductibleRemaining=(decimal?)x.DeductibleRemaining,Remaining=(decimal?)x.Remaining,PendingInsEst=(decimal)x.Pending,InsUsed=(decimal)x.Used }).ToList() }),
 				["PreAuths"]=ScreenPractice.ToArray(tpModuleData.ClaimList.FindAll(x => x.ClaimType=="PreAuth").Select(x => new JsonObject { ["ClaimNum"]=x.ClaimNum,["ClaimStatus"]=x.ClaimStatus,["DateSent"]=ToDate(x.DateSent),["ClinicNum"]=ToKey(x.ClinicNum),["MedType"]=x.MedType.ToString(),
 					["PlanNum"]=ToKey(x.PlanNum),["CarrierNum"]=ToKey(InsPlans.GetPlan(x.PlanNum,tpModuleData.InsPlanList)?.CarrierNum??0),
 					["ProcNums"]=new JsonArray(listClaimProcsPreAuth.FindAll(y => y.ClaimNum==x.ClaimNum).Select(y => (JsonNode)JsonValue.Create(y.ProcNum)).ToArray()) })),
+			};
+		}
+
+		private static JsonObject GetToothChartAnswer(long patNum) {
+			HashSet<long> hashSetLingualClassV=ProcLingualClassVs.GetForPat(patNum);
+			return new JsonObject {
+				["Procedures"]=ScreenPractice.ToArray(Procedures.Refresh(patNum).Select(x => ScreenPractice.ToNode(new TreatPlanModuleToothChartProceduresItem { ProcNum=x.ProcNum,ProcDate=DateOnly.FromDateTime(x.ProcDate),
+					CodeNum=x.CodeNum,ProcStatus=x.ProcStatus.ToString(),ToothNum=x.ToothNum,ToothRange=x.ToothRange,Surf=x.Surf,IsLingualClassV=hashSetLingualClassV.Contains(x.ProcNum),ProvNum=x.ProvNum,HideGraphics=x.HideGraphics }))),
+				["ToothInitials"]=ScreenPractice.ToArray(ToothInitials.GetPatientData(patNum).Select(x => ToJson(x))),["OrthoHardwares"]=ScreenPractice.ToArray(OrthoHardwares.GetPatientData(patNum).Select(x => ToJson(x))),
 			};
 		}
 
@@ -411,11 +422,14 @@ namespace OpenPmsApi.Tests {
 					jsonNodePlan.AsObject().Remove("Rows");
 					jsonNodePlan.AsObject().Remove("SavedRows");
 				}
+				if(!arrayParts.Contains("Signatures") || treatPlanNum!=treatPlanNumAsked) {
+					jsonNodePlan.AsObject().Remove("Signatures");
+				}
 				if(!arrayParts.Contains("SavedRows")) {
 					jsonNodePlan.AsObject().Remove("SavedRows");
 				}
 			}
-			foreach(string part in new[] { "Summary","PreAuths","PopUps" }) {
+			foreach(string part in new[] { "Summary","PreAuths","PopUps","ToothChart" }) {
 				if(!arrayParts.Contains(part) || PartMissing==part) {
 					jsonObject.Remove(part);
 				}

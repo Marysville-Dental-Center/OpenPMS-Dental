@@ -112,6 +112,9 @@ namespace OpenPmsDentalBusiness.Api.TreatPlansArea {
 		public List<PreAuthNeed> ListPreAuthNeeds { get; }=new List<PreAuthNeed>();
 		///<summary>Null without the part PopUps.</summary>
 		public IReadOnlyList<Popup>? PopUps { get; }
+		///<summary>Null when it was not asked for.</summary>
+		public ToothChartFacts? ToothChart { get; }
+		private readonly HashSet<long> _hashSetFileThere=new HashSet<long>();
 		///<summary>Whether the plans and the stored estimates go with the procedures. The rows are right either way.</summary>
 		public bool IsInStep { get; }
 
@@ -148,6 +151,9 @@ namespace OpenPmsDentalBusiness.Api.TreatPlansArea {
 				FillPlan(treatPlanModule,treatPlanModule.TreatPlans[i],jsonObject[nameof(TreatPlanModule.TreatPlans)]![i]!);
 			}
 			FillPreAuths(treatPlanModule.PreAuths??new List<TreatPlanModulePreAuthsItem>());
+			if(treatPlanModule.ToothChart!=null) {
+				ToothChart=MakeToothChart(treatPlanModule.ToothChart,jsonObject[nameof(TreatPlanModule.ToothChart)]!);
+			}
 			if(treatPlanModule.Summary!=null) {
 				DiscountPlanUsed=(double?)treatPlanModule.Summary.DiscountPlanUsed;
 				ListCoverages=treatPlanModule.Summary.Coverages.Select(x => new CoverageLeft { PatPlanNum=x.PatPlanNum,FamilyAnnualMax=(double?)x.FamilyAnnualMax,FamilyDeductible=(double?)x.FamilyDeductible,
@@ -186,13 +192,19 @@ namespace OpenPmsDentalBusiness.Api.TreatPlansArea {
 				UserNumPresenter=treatPlanModulePlan.UserNumPresenter??0,Signature="",SignaturePractice="",SignatureText="",SignaturePracticeText="",
 				HasSignatureUnread=treatPlanModulePlan.IsSignedByPatient,HasSignaturePracticeUnread=treatPlanModulePlan.IsSignedByPractice,
 			};
+			if(Question.Parts.HasFlag(TreatPlanModuleParts.Signatures) && treatPlan.TreatPlanNum==Question.TreatPlanNum) {
+				TakeSignatures(treatPlan,treatPlanModulePlan.Signatures??throw ApiRowValues.MakeInvalidAnswer(_operationId,nameof(TreatPlanModulePlan.Signatures)));
+			}
+			if(treatPlanModulePlan.IsFileThere==true) {
+				_hashSetFileThere.Add(treatPlan.TreatPlanNum);
+			}
 			ModuleData.ListTreatPlans.Add(treatPlan);
 			if(treatPlanModulePlan.DateTDeclined!=null) {
 				DictDeclines[treatPlan.TreatPlanNum]=new TreatPlanDecline { TreatPlanNum=treatPlan.TreatPlanNum,TreatPlanNumChosen=treatPlanModulePlan.TreatPlanNumChosen??0,
 					DateTDeclined=PracticeClock.FromApi(treatPlanModulePlan.DateTDeclined.Value) };
 			}
 			if(treatPlanModulePlan.ResponsPartyName is PatientNames patientNames) {
-				DictResponsPartyNames[treatPlan.ResponsParty]=new DbPatient { LName=patientNames.LName,FName=patientNames.FName,MiddleI=patientNames.MiddleI,Preferred=patientNames.Preferred }.GetNameLF();
+				DictResponsPartyNames[treatPlan.ResponsParty]=TreatPlanEditData.GetNameLF(patientNames);
 			}
 			if(treatPlanModulePlan.IsRowsLeftOut) {
 				_hashSetLeftOut.Add(treatPlan.TreatPlanNum);
@@ -205,6 +217,26 @@ namespace OpenPmsDentalBusiness.Api.TreatPlansArea {
 				return;
 			}
 			_dictRowFacts[treatPlan.TreatPlanNum]=(treatPlanModulePlan.Rows??throw ApiRowValues.MakeInvalidAnswer(_operationId,nameof(TreatPlanModulePlan.Rows))).Select(x => MakeFacts(treatPlanModule,x)).ToList();
+		}
+
+		private static void TakeSignatures(TreatPlan treatPlan,TreatPlanModulePlanSignatures signatures) {
+			treatPlan.HasSignatureUnread=false;
+			treatPlan.HasSignaturePracticeUnread=false;
+			treatPlan.Signature=signatures.Signature;
+			treatPlan.SigIsTopaz=signatures.SigIsTopaz;
+			treatPlan.SignatureText=signatures.SignatureText;
+			treatPlan.DateTSigned=PracticeClock.FromApi(signatures.DateTSigned);
+			treatPlan.SignaturePractice=signatures.SignaturePractice;
+			treatPlan.SignaturePracticeText=signatures.SignaturePracticeText;
+			treatPlan.DateTPracticeSigned=PracticeClock.FromApi(signatures.DateTPracticeSigned);
+		}
+
+		private ToothChartFacts MakeToothChart(TreatPlanModuleToothChart treatPlanModuleToothChart,JsonNode jsonNode) {
+			List<DbProcedure> listProcedures=treatPlanModuleToothChart.Procedures.Select(x => new DbProcedure { ProcNum=x.ProcNum,PatNum=Question.PatNum,ProcDate=ToDate(x.ProcDate),CodeNum=x.CodeNum,
+				ProcStatus=ToEnum<ProcStat>(x.ProcStatus),ToothNum=x.ToothNum,ToothRange=x.ToothRange,Surf=x.Surf,ProvNum=x.ProvNum??0,HideGraphics=x.HideGraphics,MedicalCode="" }).ToList();
+			return new ToothChartFacts(listProcedures,treatPlanModuleToothChart.Procedures.Where(x => x.IsLingualClassV).Select(x => x.ProcNum).ToHashSet(),
+				jsonNode[nameof(TreatPlanModuleToothChart.ToothInitials)]!.AsArray().Select(x => ReadRow<ToothInitial>(x)).ToList(),
+				jsonNode[nameof(TreatPlanModuleToothChart.OrthoHardwares)]!.AsArray().Select(x => ReadRow<OrthoHardware>(x)).ToList());
 		}
 
 		private TpRowFacts MakeFacts(TreatPlanModule treatPlanModule,TreatPlanModuleRow row) {
@@ -288,6 +320,18 @@ namespace OpenPmsDentalBusiness.Api.TreatPlansArea {
 		public TPModuleData MakeDashboardData() {
 			return new TPModuleData { Pat=ModuleData.Pat,DiscountPlan=ModuleData.DiscountPlan,DiscountPlanSub=ModuleData.DiscountPlanSub,
 				ListCoverages=Question.DateAsOf==null && Question.Parts.HasFlag(TreatPlanModuleParts.Summary) ? ListCoverages : null,DiscountPlanUsed=DiscountPlanUsed };
+		}
+
+		///<summary>One answer that is kept, for a window or for paper. It waits. Throws ApiException; its Status is 404 when the plan is gone.</summary>
+		public static TreatPlanModuleData Read(TreatPlanModuleQuestion treatPlanModuleQuestion,bool isReread=true) {
+			ApiCall apiCall=treatPlanModuleQuestion.MakeCall();
+			apiCall.IsReread=isReread;//the module has the patient open: no second opening for the audit trail
+			return new TreatPlanModuleData(treatPlanModuleQuestion,TreatPlanCalls.GetSession().Send<JsonObject>(apiCall).Value!);
+		}
+
+		///<summary>Whether the plan has a stored copy whose file is there.</summary>
+		public bool IsFileThere(long treatPlanNum) {
+			return _hashSetFileThere.Contains(treatPlanNum);
 		}
 
 		///<summary>The answer has the plan and says that its rows are not in it.</summary>

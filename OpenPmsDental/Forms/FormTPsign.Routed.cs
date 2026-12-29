@@ -74,7 +74,7 @@ namespace OpenPmsDental {
 			bool hasPractice=!string.IsNullOrEmpty(TreatPlanCur.SignaturePractice);
 			bool isPatient=treatPlanSignBoxPatient.IsBoxChanged || treatPlanSignBoxPatient.IsNameChanged || TreatPlanCur.DocNum==0;
 			bool isPractice=treatPlanSignBoxPractice.IsBoxChanged || treatPlanSignBoxPractice.IsNameChanged || TreatPlanCur.DocNum==0;
-			if(TreatPlanCur.DocNum>0 && !Documents.DocExists(TreatPlanCur.DocNum)) {
+			if(TreatPlanCur.DocNum>0 && !(IsCopyThere??Documents.DocExists(TreatPlanCur.DocNum))) {
 				isPatient=MsgBox.Show(this,MsgBoxButtons.YesNo,"Cannot find saved copy of signed PDF, would you like to resave the document?");
 				isPractice=isPatient;
 			}

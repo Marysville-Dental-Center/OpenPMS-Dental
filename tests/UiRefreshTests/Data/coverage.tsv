@@ -154,5 +154,6 @@ WpfControlsOD/UI/Controls/TestContr	no-drawing	a test control
 OpenPmsDental/UI/NoticeLine	keeps	the line across the top of the main window that says what wasn't saved (L5 of api-reads); new, drawn with UiTheme tokens
 OpenPmsDental/UI/GridPlace	no-drawing	a grid's place and selection, kept over a refill
 OpenPmsDental/UI/ApiListWindow	no-drawing	fills a window's own list from the OpenPMS API (READS-APPT, part 4) and lays ScreenNoticePanel over it while there is no answer
+OpenPmsDental/UI/ApiWindowRead	no-drawing	opens a window with one answer of the OpenPMS API (READS-TP, part 2) and lays ScreenNoticePanel over it until it is there
 OpenPmsDental/UI/ScreenNoticePanel	keeps	what lies over a module's content while its answer is on the way (S3 of api-reads); new, drawn with UiTheme tokens
 OpenPmsDental/UI/ModuleSideHost	no-drawing	holds the module on the right side of the main window (FB-2c); its colours are UiTheme tokens

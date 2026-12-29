@@ -223,7 +223,7 @@ namespace OpenPmsDentalBusiness.Api {
 					arrayOperationIds=new[] { "runReport","getReportRun","listReportRunRows","cancelReportRun" };
 					break;
 				case ApiArea.TreatmentPlans://READS-TP
-					arrayOperationIds=new[] { "getTreatPlanModule" };
+					arrayOperationIds=new[] { "getTreatPlanModule","getTreatPlan" };
 					break;
 				case ApiArea.InsuranceSetup://READS-INS; READS-SETUP
 					arrayOperationIds=new[] { "getInsPlansToChoose","getInsPlanEdit","listInsPlanSubscribers","getInsPlanBenefitNotes","getInsSubUse","getDiscountPlan","listDiscountPlans",
@@ -260,8 +260,8 @@ namespace OpenPmsDentalBusiness.Api {
 					arrayOperationIds=new[] { "getSupplier","listSuppliers","listSupplies","listSupplyProcCodes" };
 					break;
 				case ApiArea.Images://READS-IMAGES
-					arrayOperationIds=new[] { "getImagesModule","getDocumentView","getMountView","getImagesToChoose","getDocumentFile","getDocumentThumbnail","getMountThumbnail","saveDocumentThumbnail",
-						"saveMountThumbnail","listDocumentPairs" };
+					arrayOperationIds=new[] { "getImagesModule","getDocumentView","getMountView","getImagesToChoose","getDocumentFile","getDocumentThumbnail","getMountThumbnail",
+						"saveDocumentThumbnail","saveMountThumbnail","listDocumentPairs" };
 					break;
 				default:
 					return Array.Empty<string>();

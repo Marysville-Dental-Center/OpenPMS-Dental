@@ -27,6 +27,10 @@ namespace OpenPmsDental{
 		public int TotalPages;
 		///<summary></summary>
 		public PrintDocument PrintDocumentCur;
+		///<summary>The rows that are signed, as the caller read them with the plan. Null: read here.</summary>
+		public List<ProcTP> ListProcTPsRead;
+		///<summary>Whether the stored copy of the plan has its file, as the caller read it. Null: looked up here.</summary>
+		public bool? IsCopyThere;
 		private bool _sigChanged;
 		public TreatPlan TreatPlanCur;
 		private TreatPlan _treatPlanOld;
@@ -93,7 +97,7 @@ namespace OpenPmsDental{
 			SetSize();
 			ToolBarMain.Buttons["PageNum"].Text=(previewContr.StartPage+1).ToString()
 				+" / "+TotalPages.ToString();
-			_listProcTPs=ProcTPs.RefreshForTP(TreatPlanCur.TreatPlanNum);
+			_listProcTPs=ListProcTPsRead??ProcTPs.RefreshForTP(TreatPlanCur.TreatPlanNum);
 			//Fill TP signature
 			signatureBoxWrapper.SignatureMode=UI.SignatureBoxWrapper.SigMode.TreatPlan;
 			TreatPlanSigning.FillSignature(signatureBoxWrapper,TreatPlanCur.SigIsTopaz,TreatPlanCur,_listProcTPs,TreatPlanCur.Signature);

@@ -34,6 +34,10 @@ namespace OpenPmsDental{
 		}
 
 		private void FormTreatPlanEdit_Load(object sender, System.EventArgs e) {
+			if(IsReadThroughApi) {
+				Reads_Open();
+				return;
+			}
 			//this window never comes up for new TP.  Always saved ahead of time.
 			_treatPlan=TreatPlans.GetOne(_treatPlan.TreatPlanNum);//as it is now: the module's copy may be older than the patient's signature
 			if(_treatPlan==null) {
@@ -41,6 +45,11 @@ namespace OpenPmsDental{
 				DialogResult=DialogResult.Cancel;
 				return;
 			}
+			Fill();
+		}
+
+		///<summary>From the plan as it is stored now.</summary>
+		private void Fill() {
 			_treatPlanOld=_treatPlan.Copy();
 			if(!Security.IsAuthorized(EnumPermType.TreatPlanEdit,_treatPlan.DateTP)) {
 				butSave.Enabled=false;
@@ -77,7 +86,7 @@ namespace OpenPmsDental{
 				butClearResponsParty.Visible=false;
 			}
 			if(_treatPlan.ResponsParty!=0){
-				textResponsParty.Text=Patients.GetLim(_treatPlan.ResponsParty).GetNameLF();
+				textResponsParty.Text=_treatPlanEditData==null ? Patients.GetLim(_treatPlan.ResponsParty).GetNameLF() : _treatPlanEditData.ResponsPartyName;
 			}
 			if(TreatPlanSigning.IsSigned(_treatPlan)) { //By the patient or the practice (RULES-B, B5). Per Nathan 01 OCT 2015: In addition to invalidating signature (old behavior) we will also block editing signed TPs.
 				butSave.Enabled=false;
@@ -92,6 +101,10 @@ namespace OpenPmsDental{
 			else {
 				butSigClear.Visible=false;
 				butSigClear.Enabled=false;
+			}
+			if(_treatPlan.DocNum>0 && _treatPlanEditData!=null) {
+				Reads_FillDocument(_treatPlanEditData.Document);
+				return;
 			}
 			if(_treatPlan.DocNum>0) {//Was set at some point in the past.
 				Document document=Documents.GetByNum(_treatPlan.DocNum);
@@ -210,7 +223,7 @@ namespace OpenPmsDental{
 			//	DialogResult=DialogResult.Cancel;
 			//	return;
 			//}
-			string messageProblem=TreatPlanSigning.GetDeleteProblem(_treatPlanOld,_treatPlan);
+			string messageProblem=TreatPlanSigning.GetDeleteProblem(_treatPlanOld,_treatPlan,isStoredChecked:!IsReadThroughApi || !TreatPlanCalls.IsOn());
 			if(messageProblem=="") {
 				try{
 					messageProblem=TreatPlans.DeleteSaved(_treatPlanOld);
@@ -243,7 +256,7 @@ namespace OpenPmsDental{
 				MsgBox.Show(this,"Please enter a date first.");
 				return;
 			}
-			string messageProblem=TreatPlans.GetSaveProblem(_treatPlanOld);
+			string messageProblem=IsReadThroughApi && TreatPlanCalls.IsOn() ? "" : TreatPlans.GetSaveProblem(_treatPlanOld);//else the save is refused when it was signed, changed or deleted
 			if(messageProblem!="") {
 				MessageBox.Show(this,messageProblem);
 				return;

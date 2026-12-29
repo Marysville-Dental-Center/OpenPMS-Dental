@@ -1323,7 +1323,7 @@ namespace OpenPmsDental{
 			//	return;//there is nothing to edit if user clicks on current.
 			//}
 			long tpNum=_listTreatPlans[e.Row].TreatPlanNum;
-			TreatPlan treatPlanSelected=GetPlanWhole(_listTreatPlans[e.Row]);
+			TreatPlan treatPlanSelected=_listTreatPlans[e.Row].TPStatus==TreatPlanStatus.Saved ? _listTreatPlans[e.Row] : GetPlanWhole(_listTreatPlans[e.Row]);//a saved one's window reads it itself
 			using ApiSaveScope apiSaveScope=SavesOfTreat();
 			if(treatPlanSelected.TPStatus==TreatPlanStatus.Saved) {
 				using FormTreatPlanEdit formTreatPlanEdit=new FormTreatPlanEdit(treatPlanSelected);
@@ -1445,11 +1445,13 @@ namespace OpenPmsDental{
 				MsgBox.Show(this,"Select a Treatment Plan to print.");
 				return;
 			}
-			_listTreatPlans[gridPlans.SelectedIndices[0]]=GetPlanWhole(_listTreatPlans[gridPlans.SelectedIndices[0]]);
+			if(!TryReadPaper()) {
+				return;
+			}
 			if(_listTreatPlans[gridPlans.SelectedIndices[0]].TPStatus==TreatPlanStatus.Saved
 				&& PrefC.GetBool(PrefName.TreatPlanSaveSignedToPdf)
 				&& _listTreatPlans[gridPlans.SelectedIndices[0]].Signature!=""
-				&& Documents.DocExists(_listTreatPlans[gridPlans.SelectedIndices[0]].DocNum)) 
+				&& IsCopyThere(_listTreatPlans[gridPlans.SelectedIndices[0]])) 
 			{
 				//Open PDF and allow user to print from pdf software.
 				Cursor=Cursors.WaitCursor;
@@ -1465,7 +1467,7 @@ namespace OpenPmsDental{
 			TreatPlan treatPlan;
 			if(_listTreatPlans[gridPlans.SelectedIndices[0]].TPStatus==TreatPlanStatus.Saved) {
 				treatPlan=_listTreatPlans[gridPlans.SelectedIndices[0]].Copy();
-				treatPlan.ListProcTPs=ProcTPs.RefreshForTP(treatPlan.TreatPlanNum);
+				treatPlan.ListProcTPs=GetRowsForPaper(treatPlan);
 			}
 			else {
 				treatPlan=_listTreatPlans[gridPlans.SelectedIndices[0]];
@@ -1503,8 +1505,12 @@ namespace OpenPmsDental{
 			if(!Security.IsAuthorized(EnumPermType.EmailSend)) {
 				return;
 			}
-			_listTreatPlans[gridPlans.SelectedIndices[0]]=GetPlanWhole(_listTreatPlans[gridPlans.SelectedIndices[0]]);
-			PrepImageForPrinting();
+			if(!TryReadPaper()) {
+				return;
+			}
+			if(!IsReadThroughApi || !DoPrintUsingSheets()) {//a sheet draws its own
+				PrepImageForPrinting();
+			}
 			string attachPath=EmailAttaches.GetAttachPath();
 			Random random=new Random();
 			string fileName=DateTime.Now.ToString("yyyyMMdd")+"_"+DateTime.Now.TimeOfDay.Ticks.ToString()+random.Next(1000).ToString()+".pdf";
@@ -1515,7 +1521,7 @@ namespace OpenPmsDental{
 			if(gridPlans.SelectedIndices[0]>0 //not the default plan.
 				&& PrefC.GetBool(PrefName.TreatPlanSaveSignedToPdf) //preference enabled
 				&& _listTreatPlans[gridPlans.SelectedIndices[0]].Signature!="" //and document is signed
-				&& Documents.DocExists(_listTreatPlans[gridPlans.SelectedIndices[0]].DocNum)) //and file exists
+				&& IsCopyThere(_listTreatPlans[gridPlans.SelectedIndices[0]])) //and file exists
 			{
 				string filePathAndNameTemp=Documents.GetPath(_listTreatPlans[gridPlans.SelectedIndices[0]].DocNum);
 				//copy file to email attach folder so files will be where they are exptected to be.
@@ -1532,7 +1538,7 @@ namespace OpenPmsDental{
 				TreatPlan treatPlan;
 				if(_listTreatPlans[gridPlans.SelectedIndices[0]].TPStatus==TreatPlanStatus.Saved) {
 					treatPlan=_listTreatPlans[gridPlans.SelectedIndices[0]].Copy();
-					treatPlan.ListProcTPs=ProcTPs.RefreshForTP(treatPlan.TreatPlanNum);
+					treatPlan.ListProcTPs=GetRowsForPaper(treatPlan);
 				}
 				else {
 					treatPlan=_listTreatPlans[gridPlans.SelectedIndices[0]];
@@ -1680,14 +1686,15 @@ namespace OpenPmsDental{
 			_toothChartRelay.ColorText=listDefs[15].ItemColor;
 			_toothChartRelay.ResetTeeth();
 			_toothChartRelay.SetOrthoMode(false);
-			_listToothInitials=ToothInitials.GetPatientData(PatientCur.PatNum);
+			ToothChartFacts toothChartFacts=_treatPlanPaper?.ToothChart;
+			_listToothInitials=toothChartFacts?.ListToothInitials??ToothInitials.GetPatientData(PatientCur.PatNum);
 			//first, primary.  That way, you can still set a primary tooth missing afterwards.
 			ToothChartPainter.PaintPrimaryTeeth(_toothChartRelay,_listToothInitials);
 			ToothChartPainter.PaintToothInitials(_toothChartRelay,_listToothInitials);
 			ComputeProcListFiltered();
-			ToothChartPainter.PaintProcedures(_toothChartRelay,ToothChartPaintProc.FromProcedures(_listProceduresFiltered),_listToothInitials,
+			ToothChartPainter.PaintProcedures(_toothChartRelay,ToothChartPaintProc.FromProcedures(_listProceduresFiltered,toothChartFacts?.HashSetLingualClassV),_listToothInitials,
 				ToothChartPaintOptions.ForTreatPlanPrintout());
-			ToothChartPainter.PaintOrthoHardware(_toothChartRelay,OrthoHardwares.GetPatientData(PatientCur.PatNum));
+			ToothChartPainter.PaintOrthoHardware(_toothChartRelay,toothChartFacts?.ListOrthoHardwares??OrthoHardwares.GetPatientData(PatientCur.PatNum));
 			_toothChartRelay.EndUpdate();
 			_bitmapToothChart=_toothChartRelay.GetBitmap();
 			Controls.Remove(_toothChartWrapper);
@@ -1832,7 +1839,7 @@ namespace OpenPmsDental{
 			sheetTP.Parameters.Add(new SheetParameter(true,"checkShowCompleted") { ParamValue=checkShowCompleted.Checked });
 			sheetTP.Parameters.Add(new SheetParameter(true,"checkShowFees") { ParamValue=checkShowFees.Checked });
 			sheetTP.Parameters.Add(new SheetParameter(true,"checkShowIns") { ParamValue=checkShowIns.Checked });
-			sheetTP.Parameters.Add(new SheetParameter(true,"toothChartImg") { ParamValue=SheetPrinting.GetToothChartHelper(PatientCur.PatNum,checkShowCompleted.Checked,treatPlan) });
+			sheetTP.Parameters.Add(new SheetParameter(true,"toothChartImg") { ParamValue=SheetPrinting.GetToothChartHelper(PatientCur.PatNum,checkShowCompleted.Checked,treatPlan,toothChartFacts:_treatPlanPaper?.ToothChart) });
 			//FormSheetFillEdit FormSFE=new FormSheetFillEdit(sheetTP);
 			SheetFiller.FillFields(sheetTP);
 			SheetUtil.CalculateHeights(sheetTP);
@@ -2410,13 +2417,20 @@ namespace OpenPmsDental{
 				MsgBox.Show(this,"You may only sign a saved TP, not an Active or Inactive TP.");
 				return;
 			}
-			TreatPlan treatPlanDb=TreatPlans.GetOne(_listTreatPlans[gridPlans.SelectedIndices[0]].TreatPlanNum);
-			if(treatPlanDb==null) {
-				MsgBox.Show(this,"This treatment plan was deleted by someone else.");
-				ModuleSelected(PatientCur.PatNum);
-				return;
+			if(IsReadThroughApi) {
+				if(!TryReadPaper()) {
+					return;
+				}
 			}
-			_listTreatPlans[gridPlans.SelectedIndices[0]]=treatPlanDb;//as it is now: it may have been signed since the module was read
+			else {
+				TreatPlan treatPlanDb=TreatPlans.GetOne(_listTreatPlans[gridPlans.SelectedIndices[0]].TreatPlanNum);
+				if(treatPlanDb==null) {
+					MsgBox.Show(this,"This treatment plan was deleted by someone else.");
+					ModuleSelected(PatientCur.PatNum);
+					return;
+				}
+				_listTreatPlans[gridPlans.SelectedIndices[0]]=treatPlanDb;//as it is now: it may have been signed since the module was read
+			}
 			//Open PMS (TP-DECLINE, docs/specs/declined-treatment-plans.md): an option the patient declined by signing another is never signed.
 			if(_dictTreatPlanDeclines!=null && _dictTreatPlanDeclines.TryGetValue(_listTreatPlans[gridPlans.SelectedIndices[0]].TreatPlanNum,
 				out TreatPlanDecline treatPlanDecline))
@@ -2427,7 +2441,7 @@ namespace OpenPmsDental{
 			//string patFolder=ImageStore.GetPatientFolder(PatCur,ImageStore.GetPreferredAtoZpath());
 			if(PrefC.GetBool(PrefName.TreatPlanSaveSignedToPdf) //preference enabled
 				&& _listTreatPlans[gridPlans.SelectedIndices[0]].Signature!="" //and document is signed
-				&& Documents.DocExists(_listTreatPlans[gridPlans.SelectedIndices[0]].DocNum)) //and file exists
+				&& IsCopyThere(_listTreatPlans[gridPlans.SelectedIndices[0]])) //and file exists
 			{
 				MsgBox.Show(this,"Document already signed and saved to PDF. Unsign treatment plan from edit window to enable resigning.");
 				Cursor=Cursors.WaitCursor;
@@ -2438,7 +2452,7 @@ namespace OpenPmsDental{
 				}
 				return;//cannot re-sign document.
 			}
-			if(_listTreatPlans[gridPlans.SelectedIndices[0]].DocNum>0 && !Documents.DocExists(_listTreatPlans[gridPlans.SelectedIndices[0]].DocNum)) {
+			if(_listTreatPlans[gridPlans.SelectedIndices[0]].DocNum>0 && !IsCopyThere(_listTreatPlans[gridPlans.SelectedIndices[0]])) {
 				if(!MsgBox.Show(this,MsgBoxButtons.YesNo,"Unable to open saved treatment plan. Would you like to recreate document using current information?")) {
 					return;
 				}
@@ -2447,7 +2461,7 @@ namespace OpenPmsDental{
 			if(DoPrintUsingSheets()) {
 				TreatPlan treatPlan;
 				treatPlan=_listTreatPlans[gridPlans.SelectedIndices[0]].Copy();
-				treatPlan.ListProcTPs=ProcTPs.RefreshForTP(treatPlan.TreatPlanNum);
+				treatPlan.ListProcTPs=GetRowsForPaper(treatPlan);
 				formTPsign.SheetTP=TreatPlanToSheet(treatPlan);
 				formTPsign.TotalPages=Sheets.CalculatePageCount(formTPsign.SheetTP,SheetPrinting.PrintMargin);
 			}
@@ -2465,6 +2479,10 @@ namespace OpenPmsDental{
 			formTPsign.SaveFileAsDocDelegate_=SaveTPAsDocument;
 			formTPsign.FuncMakePdf=MakeTreatPlanPdf;
 			formTPsign.TreatPlanCur=_listTreatPlans[gridPlans.SelectedIndices[0]];
+			if(_treatPlanPaper!=null) {
+				formTPsign.ListProcTPsRead=GetRowsForPaper(formTPsign.TreatPlanCur);
+				formTPsign.IsCopyThere=IsCopyThere(formTPsign.TreatPlanCur);
+			}
 			formTPsign.DoPrintUsingSheets=DoPrintUsingSheets();
 			using ApiSaveScope apiSaveScope=SavesOfTreat();
 			formTPsign.ShowDialog();

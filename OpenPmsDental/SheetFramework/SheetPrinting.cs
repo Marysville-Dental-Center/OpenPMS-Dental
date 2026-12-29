@@ -115,7 +115,7 @@ namespace OpenPmsDental {
 
 		///<summary>Generates an Image of the ToothChart.  Set isForSheet=true for dimensions and colors appropriate for Sheets, false for dimensions and colors appropriate for display in Patient Dashboard (matches dimensions for .</summary>
 		public static Image GetToothChartHelper(long patNum,bool showCompleted,TreatPlan treatPlan=null,List<Procedure> listProceduresFilteredOverride=null
-			,bool isInPatientDashboard=false,Patient patCur=null,List<Appointment> listAppts=null) 
+			,bool isInPatientDashboard=false,Patient patCur=null,List<Appointment> listAppts=null,ToothChartFacts toothChartFacts=null) 
 		{
 			//This method is designed to stay in the OD.exe.
 			int colorBackgroundIndex=14;
@@ -145,7 +145,7 @@ namespace OpenPmsDental {
 			toothChartRelay.ColorText=listDefs[colorTextIndex].ItemColor;
 			toothChartRelay.ResetTeeth();
 			toothChartRelay.SetOrthoMode(false);
-			List<ToothInitial> toothInitialList=patNum==0?new List<ToothInitial>():ToothInitials.GetPatientData(patNum);
+			List<ToothInitial> toothInitialList=patNum==0?new List<ToothInitial>():toothChartFacts?.ListToothInitials??ToothInitials.GetPatientData(patNum);
 			//first, primary.  That way, you can still set a primary tooth missing afterwards.
 			ToothChartPainter.PaintPrimaryTeeth(toothChartRelay,toothInitialList);
 			ToothChartPainter.PaintToothInitials(toothChartRelay,toothInitialList);
@@ -155,14 +155,14 @@ namespace OpenPmsDental {
 				listProceduresFiltered=listProceduresFilteredOverride;
 			}
 			else if(patNum>0) {//Custom list of procedures was not passed in, go get all for the patient like we always have.
-				List<Procedure> listProceduresAll=Procedures.Refresh(patNum);
+				List<Procedure> listProceduresAll=toothChartFacts?.GetProcedures()??Procedures.Refresh(patNum);
 				listProceduresFiltered=OpenPmsDentalBusiness.SheetPrinting.FilterProceduresForToothChart(listProceduresAll,treatPlan,showCompleted);
 			}
 			listProceduresFiltered.Sort(OpenPmsDentalBusiness.SheetPrinting.CompareProcListFiltered);
 			//Draw tooth chart
-			ToothChartPainter.PaintProcedures(toothChartRelay,ToothChartPaintProc.FromProcedures(listProceduresFiltered),toothInitialList,
+			ToothChartPainter.PaintProcedures(toothChartRelay,ToothChartPaintProc.FromProcedures(listProceduresFiltered,toothChartFacts?.HashSetLingualClassV),toothInitialList,
 				ToothChartPaintOptions.ForSheet(isInPatientDashboard,patCur,listAppts));
-			List<OrthoHardware> listOrthoHardwares=OrthoHardwares.GetPatientData(patNum);
+			List<OrthoHardware> listOrthoHardwares=toothChartFacts?.ListOrthoHardwares??OrthoHardwares.GetPatientData(patNum);
 			ToothChartPainter.PaintOrthoHardware(toothChartRelay,listOrthoHardwares);
 			toothChartRelay.EndUpdate();
 			Image retVal=toothChartRelay.GetBitmap();

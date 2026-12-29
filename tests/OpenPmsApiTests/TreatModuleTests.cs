@@ -28,7 +28,7 @@ using TreatPlan=OpenPmsDentalBusiness.TreatPlan;
 
 namespace OpenPmsApi.Tests {
 	[TestClass]
-	public class TreatModuleTests {
+	public partial class TreatModuleTests {
 		private static readonly string _dbName=ScratchDb.NewName();
 		private static readonly DateTime _dateLater=DateTime.Today.AddYears(4);//the limits of five years are over then
 		private static string? _skipReason;
