@@ -108,7 +108,7 @@ namespace OpenPmsApi.Tests {
 			B.Prefs.UpdateStringNoCache(B.PrefName.DateDepositsStarted,"2026-11-01");
 			_clinicNorth=new B.Clinic { Description="North clinic",Abbr="North",ItemOrder=0 };
 			_clinicNorth.ClinicNum=Crud.ClinicCrud.Insert(_clinicNorth);
-			_clinicSouth=new B.Clinic { Description="South clinic",Abbr="South",ItemOrder=1 };
+			_clinicSouth=new B.Clinic { Description="South clinic",Abbr="South",ItemOrder=1,BankNumber="Example Bank 557" };
 			_clinicSouth.ClinicNum=Crud.ClinicCrud.Insert(_clinicSouth);
 			_defNumCheck=Crud.DefCrud.Insert(new B.Def { Category=B.DefCat.PaymentTypes,ItemName="Sample check",ItemValue="",ItemOrder=80 });
 			long defNumNotOnSlip=Crud.DefCrud.Insert(new B.Def { Category=B.DefCat.PaymentTypes,ItemName="Not on slips",ItemValue="N",ItemOrder=81 });
@@ -157,6 +157,7 @@ namespace OpenPmsApi.Tests {
 			public volatile int PageSize=1000;
 			public volatile ManualResetEventSlim? HoldOlder;
 			public volatile string PartMissing="";
+			public volatile string BankAccountInfo="Example Bank 555";
 
 			public DepositPractice(FakeApiServer fakeApiServer):base(fakeApiServer) {
 				Give();
@@ -325,7 +326,7 @@ namespace OpenPmsApi.Tests {
 				List<long>? listPayTypes=ReadNums(dictQuery,"PayTypes");
 				List<long>? listInsPayTypes=ReadNums(dictQuery,"InsPayTypes");
 				bool IsOnSlips(long payType) => _dictItemValues.GetValueOrDefault(payType,"")=="";
-				JsonObject jsonObject=new JsonObject { ["BankAccountInfo"]="Example Bank 555" };
+				JsonObject jsonObject=new JsonObject { ["BankAccountInfo"]=listClinicNums==null ? BankAccountInfo : listClinicNums[0]==_clinicSouth.ClinicNum ? _clinicSouth.BankNumber : "" };
 				AddPayments(jsonObject,
 					_listPayments.FindAll(x => x.DepositNum==0 && x.PayDate>=dateFrom && IsOnSlips(x.PayType) && listClinicNums?.Contains(x.ClinicNum)!=false && listPayTypes?.Contains(x.PayType)!=false),
 					_listClaimPayments.FindAll(x => x.DepositNum==0 && x.CheckDate>=dateFrom && IsOnSlips(x.PayType) && !x.IsPartial && x.CheckAmt!=0 && listClinicNums?.Contains(x.ClinicNum)!=false
@@ -581,7 +582,7 @@ namespace OpenPmsApi.Tests {
 					WindowRig.Get<Control>(x.WindowShown!,"textDateStart").Text=_date.AddDays(2).ToShortDateString();
 					WindowRig.Call(x.WindowShown!,"butRefresh_Click");
 					x.WaitNew();
-				},"one clinic","134.00");
+				},"one clinic","134.00","Example Bank 557");
 			});
 		}
 
@@ -760,5 +761,64 @@ namespace OpenPmsApi.Tests {
 			}
 		}
 		#endregion Saved through the API too
+
+		#region The bank account that is saved
+		///<summary>Made up. It passes as a card's number, and nobody on this computer knows that it is the practice's: the lists in memory are without it.</summary>
+		private const string BANK="4111111111111111";
+
+		///<summary>Presses Save, which goes to the API too, and gives what it sent.</summary>
+		private static JsonObject Save(Rig rig) {
+			List<JsonObject> listBodies=rig.RouteSaves();
+			Assert.IsTrue(rig.ClickSave());
+			return listBodies.Single();
+		}
+
+		[TestMethod]
+		[Timeout(180000)]
+		public void AStoredDeposit_WhoseMemoOrDateIsChanged_KeepsItsBankNumber() {
+			B.DataCore.NonQ("UPDATE deposit SET BankAccountInfo='"+BANK+"' WHERE DepositNum="+_depositNorth);
+			try {
+				List<string> listMessages=WindowRig.Run(() => {
+					foreach((string control,string text,string expected) in new[] { ("textMemo","Wednesday","Wednesday"),("textDate",_date.ToShortDateString(),"Sample memo") }) {
+						using Rig rig=new Rig(isApi:true);
+						using BankNumbersLeftOut bankNumbersLeftOut=new BankNumbersLeftOut();
+						rig.ShowDeposit(_depositNorth);
+						Assert.AreEqual(BANK,WindowRig.Get<Control>(rig.WindowShown!,"textBankAccountInfo").Text);
+						WindowRig.Get<Control>(rig.WindowShown!,control).Text=text;
+						JsonObject body=Save(rig);
+						Assert.AreEqual(BANK+"|"+expected,body["BankAccountInfo"]+"|"+body["Memo"],control);
+					}
+				});
+				Assert.AreEqual(0,listMessages.Count,string.Join(" | ",listMessages));
+			}
+			finally {
+				B.DataCore.NonQ("UPDATE deposit SET BankAccountInfo='Example Bank 555' WHERE DepositNum="+_depositNorth);
+			}
+		}
+
+		///<summary>The number comes with the payments, when the window opens and with Refresh, and is sent as it came. A card's number that somebody types is masked.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void ANewDeposit_HasTheBankNumberOfTheAnswer() {
+			List<string> listMessages=WindowRig.Run(() => {
+				using Rig rig=new Rig(isApi:true);
+				using BankNumbersLeftOut bankNumbersLeftOut=new BankNumbersLeftOut();
+				rig.Practice!.BankAccountInfo="Example Bank 556";
+				B.Prefs.UpdateStringNoCache(B.PrefName.DateDepositsStarted,"2026-11-01");
+				rig.Open(new FormDepositEdit(new B.Deposit { DateDeposit=_date }) { IsNew=true });
+				rig.WaitNew();
+				Control textBankAccountInfo=WindowRig.Get<Control>(rig.WindowShown!,"textBankAccountInfo");
+				Assert.AreEqual("Example Bank 556",textBankAccountInfo.Text);
+				rig.Practice.BankAccountInfo=BANK;
+				WindowRig.Call(rig.WindowShown!,"butRefresh_Click");
+				rig.WaitNew();
+				Assert.AreEqual(BANK,textBankAccountInfo.Text);
+				WindowRig.Get<Control>(rig.WindowShown!,"textMemo").Text="Card 5555555555554444";
+				JsonObject body=Save(rig);
+				Assert.AreEqual(BANK+"|Card XXXXXXXXXXXX4444",body["BankAccountInfo"]+"|"+body["Memo"]);
+			});
+			Assert.AreEqual(0,listMessages.Count,string.Join(" | ",listMessages));
+		}
+		#endregion The bank account that is saved
 	}
 }

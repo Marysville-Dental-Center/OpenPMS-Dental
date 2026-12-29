@@ -39,6 +39,7 @@ Everything in these windows that is no list of their own (types, clinics, accoun
 | Clinic of a deposit in the list | counts all clinics of its payments, also when one clinic was asked for, and also insurance payments whose type is marked as not deposited or does not exist any more, which the database's way leaves out |
 | A stored deposit | is shown as it is stored now, also from Edit Insurance Payment with an amount that is typed there and not saved |
 | A new deposit | a payment that is entered or changed meanwhile is said in the title of its list; the marks stay. Refresh marks all but what was unmarked before; from the database it marks all |
+| The bank account of a new deposit | comes with its payments, when the window opens and with Refresh, and is saved as it came; a bank account that nobody changed is saved as it is stored ([a deposit](MA-ROUTE-LEDGER.md#card-data-in-notes)) |
 | Saving or deleting a deposit | with the saves through the API too, the API alone checks the payments and the accounting transaction, and its reason is shown |
 | Payments that somebody else has put on a deposit, changed or deleted | with the saves through the API too, the save is refused; the payments are marked in the list and named by date, patient and amount. Refresh, then Save |
 | Insurance Payment Fix | names the claims it leaves by patient and day of service, not by patient number |

@@ -49,7 +49,7 @@ Found by the compiler (each such property marked for one build), 2026-12-27. Bef
 | `Provider.HourlyProdGoalAmt` | the production goal of the day in the appointment book | the day of the schedule |
 | `Provider.Birthdate`, `DEANum`, `StateRxID`, `StateWhereLicensed`, `GlidewellAcctNum` | Edit Provider and its clinics, electronic prescriptions, the lab bridge | own operation |
 | `Provider.EcwID` | the bridge to eClinicalWorks (HL7) | the operations of HL7 messages |
-| `Clinic.BankNumber`, `Account.BankNumber`, `PracticeBankNumber` | deposit slips, the Swiss payment slip on a statement, Edit Clinic, Practice, Edit Account, Pick Account, typed notes in the background | the operations of deposits; the setup windows: own operation |
+| `Clinic.BankNumber`, `Account.BankNumber`, `PracticeBankNumber` | deposit slips, the Swiss payment slip on a statement, Edit Clinic, Practice, Edit Account, Pick Account, typed notes in the background | a new deposit: `getNewDepositEdit`; the setup windows: own operation. What is typed into a deposit or an accounting entry is masked with the numbers that are there, and none is asked for |
 | `Clinic.MedLabAccountNum` | Edit Clinic, Medical Labs | own operation |
 | `Employee.PayrollID`, `EmailPersonal`, `WirelessPhone` | the time card export, Select and Edit Employee, the setup wizard | own operation |
 | `Employer.Address` to `Phone` | the import of an 834 file, a referral made from an employer, the text of an employer | own operation |

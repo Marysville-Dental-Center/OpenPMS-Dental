@@ -29,6 +29,8 @@ namespace OpenPmsDental {
 		private bool _isFinishedRouted;
 		///<summary>QuickBooks has the deposit ("Desktop" or "Online"), and that could not be saved here yet: the next Save saves it, and does not send the deposit again. "" for none.</summary>
 		private string _quickBooksUnmarked="";
+		///<summary>What the bank account was filled with, when the window opened or by its Refresh.</summary>
+		private string _bankAccountInfoGiven="";
 
 		///<summary>Saves the deposit. isDraft: it is printed before it is saved.</summary>
 		private bool SaveRouted(List<Payment> listPayments,List<ClaimPayment> listClaimPayments,List<string> listAnswered,bool isDraft) {
@@ -38,6 +40,7 @@ namespace OpenPmsDental {
 			if(!_isFinishedRouted) {
 				DepositToSave depositToSave=new DepositToSave(_depositCur,IsNew ? _depositStored : _depositOld) { IsDraft=IsNew && isDraft };
 				if(IsNew) {
+					depositToSave.BankAccountInfoGiven=_bankAccountInfoGiven;
 					depositToSave.ListPayments=listPayments;
 					depositToSave.ListClaimPayments=listClaimPayments;
 					depositToSave.AccountNum=IsTransactionNeeded() ? _listDepositAccounts[comboDepositAccount.SelectedIndex] : 0;

@@ -182,8 +182,12 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 
 	///<summary>An answer, made off the window's thread.</summary>
 	public sealed class NewDepositData:DepositAnswer {
+		///<summary>What the slip begins with: the number of the clinic that was asked for, else the practice's. The lists in memory that come from the API don't have it.</summary>
+		public string BankAccountInfo { get; }
+
 		///<summary>Throws ApiException when something is missing or cannot be read.</summary>
 		public NewDepositData(JsonObject jsonObject):base(ApiOperations.GetNewDepositEdit) {
+			BankAccountInfo=ReadFacts<string>(Need(jsonObject,"BankAccountInfo"),"BankAccountInfo");
 			ReadPayments(jsonObject);
 		}
 	}

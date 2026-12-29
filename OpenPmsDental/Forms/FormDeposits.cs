@@ -5,6 +5,7 @@ using System.ComponentModel;
 using System.Windows.Forms;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Ledger;
 using System.Collections.Generic;
 using CodeBase;
 
@@ -113,10 +114,12 @@ namespace OpenPmsDental{
 		private void butAdd_Click(object sender,EventArgs e) {
 			Deposit deposit=new Deposit();
 			deposit.DateDeposit=DateTime.Today;
-			deposit.BankAccountInfo=PrefC.GetString(PrefName.PracticeBankNumber);
-			Clinic clinic=Clinics.GetClinic(Clinics.ClinicNum);
-			if(PrefC.HasClinicsEnabled && clinic!=null){
-				deposit.BankAccountInfo=clinic.BankNumber;
+			if(!DepositReads.IsOn()) {//else it comes with the payments
+				deposit.BankAccountInfo=PrefC.GetString(PrefName.PracticeBankNumber);
+				Clinic clinic=Clinics.GetClinic(Clinics.ClinicNum);
+				if(PrefC.HasClinicsEnabled && clinic!=null){
+					deposit.BankAccountInfo=clinic.BankNumber;
+				}
 			}
 			using FormDepositEdit formDepositEdit=new FormDepositEdit(deposit);
 			formDepositEdit.IsNew=true;

@@ -419,6 +419,39 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("XXXXXXXXXXXX4444",send("5555555555554444"));
 		}
 
+		///<summary>The lists in memory came from the OpenPMS API, without the practice's and the clinics' bank numbers: none is asked for. An old slip keeps its texts, whatever else of it is changed; a new one
+		///keeps what the window filled it with; and a card number that somebody types is masked all the same.</summary>
+		[TestMethod]
+		public void Deposit_WhoseBankNumberTheProgramDoesNotHave_IsNeitherStoppedNorMasked() {
+			const string BANK="4111111111111111";//passes as a card's
+			using BankNumbersLeftOut bankNumbersLeftOut=new BankNumbersLeftOut();
+			JsonObject send(Action<B.Deposit> actionChange,string bankAccountInfo=BANK) {
+				B.Deposit depositOld=MakeDeposit(x => { x.DepositNum=21; x.BankAccountInfo=bankAccountInfo; x.Memo="From "+BANK; x.Batch=BANK; });
+				_kit.StoreDeposit(depositOld);
+				B.Deposit deposit=depositOld.Copy();
+				actionChange(deposit);
+				DepositSaves.Save(new DepositToSave(deposit,depositOld),_kit.Yes);
+				return _kit.GetBody();
+			}
+			string getTexts(JsonObject body) {
+				return body["BankAccountInfo"]+"|"+body["Memo"]+"|"+body["Batch"];
+			}
+			Assert.AreEqual(BANK+"|Wednesday|"+BANK,getTexts(send(x => x.Memo="Wednesday")));
+			Assert.AreEqual(BANK+"|From "+BANK+"|"+BANK,getTexts(send(x => x.DateDeposit=x.DateDeposit.AddDays(1))));
+			Assert.AreEqual(BANK+"|From "+BANK+"|B8",getTexts(send(x => x.Batch="B8")));
+			Assert.AreEqual("Example Bank\n"+BANK,(string?)send(x => { x.BankAccountInfo="Example Bank\r\n"+BANK; x.Memo="Wednesday"; },"Example Bank\n"+BANK)["BankAccountInfo"],"The box gives back other line ends.");
+			Assert.AreEqual(BANK+", XXXXXXXXXXX0005|Card XXXXXXXXXXXX4444|"+BANK,getTexts(send(x => { x.BankAccountInfo+=", 378282246310005"; x.Memo="Card 5555555555554444"; })));
+			string sendNew(string bankAccountInfo,string bankAccountInfoGiven) {
+				DepositToSave depositToSave=MakeDepositToSave(MakeDeposit(x => x.BankAccountInfo=bankAccountInfo),null);
+				depositToSave.BankAccountInfoGiven=bankAccountInfoGiven;
+				DepositSaves.Save(depositToSave,_kit.Yes);
+				return (string)_kit.GetBody()["BankAccountInfo"]!;
+			}
+			Assert.AreEqual(BANK,sendNew(BANK,BANK));
+			Assert.AreEqual(BANK+", XXXXXXXXXXX0005",sendNew(BANK+", 378282246310005",BANK));
+			Assert.AreEqual("XXXXXXXXXXXX1111",sendNew(BANK,""),"Typed by hand, and nobody here knows that it is the practice's.");
+		}
+
 		///<summary>Print makes a draft; Save finishes it under the same number; QuickBooks comes after.</summary>
 		[TestMethod]
 		public void Deposit_ADraft_IsFinishedByTheSave() {

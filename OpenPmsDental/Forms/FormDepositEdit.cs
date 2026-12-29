@@ -73,6 +73,7 @@ namespace OpenPmsDental{
 			Lan.F(this);
 			_depositCur=depositCur;
 			_depositOld=depositCur.Copy();
+			_bankAccountInfoGiven=depositCur.BankAccountInfo??"";
 		}
 
 		private void FormDepositEdit_Load(object sender,System.EventArgs e) {
@@ -926,13 +927,14 @@ namespace OpenPmsDental{
 				gridPat.SetAll(true);
 				gridIns.SetAll(true);
 				ComputeAmt();
-			}
-			if(!PrefC.HasClinicsEnabled || comboClinic.IsAllSelected){
-				textBankAccountInfo.Text=PrefC.GetString(PrefName.PracticeBankNumber);
-			}
-			else{
-				textBankAccountInfo.Text=Clinics.GetClinic(comboClinic.ClinicNumSelected).BankNumber;
-			}
+				if(!PrefC.HasClinicsEnabled || comboClinic.IsAllSelected){
+					textBankAccountInfo.Text=PrefC.GetString(PrefName.PracticeBankNumber);
+				}
+				else{
+					textBankAccountInfo.Text=Clinics.GetClinic(comboClinic.ClinicNumSelected).BankNumber;
+				}
+				_bankAccountInfoGiven=textBankAccountInfo.Text;
+			}//else the bank account comes with the payments
 			PrefsL.TrySave(() => _isChanged |= Prefs.UpdateString(PrefName.DateDepositsStarted,POut.Date(PIn.Date(textDateStart.Text),false)));//MA-ROUTE-PREFS
 		}
 

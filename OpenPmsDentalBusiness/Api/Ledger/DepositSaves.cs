@@ -29,6 +29,8 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		///<summary>"Desktop" or "Online" when QuickBooks has just taken it, else "".</summary>
 		public string SentToQuickBooks { get; set; }="";
 		public List<string> ListAnswered { get; }=new List<string>();
+		///<summary>What the window filled the bank account of a new deposit with (NewDepositData.BankAccountInfo): the practice's own number, which nobody typed. "" for a stored one.</summary>
+		public string BankAccountInfoGiven { get; set; }="";
 
 		public DepositToSave(Deposit deposit,Deposit? depositOld) {
 			DepositCur=deposit;
@@ -62,9 +64,11 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 				body["DepositNum"]=depositToSave.DepositOld.DepositNum;
 			}
 			body["DateDeposit"]=PaymentSaves.ToDate(deposit.DateDeposit);
-			body["BankAccountInfo"]=GetBankAccountInfo(deposit.BankAccountInfo,depositToSave.DepositOld?.BankAccountInfo);
-			body["Memo"]=VendorDirect.CardNote.WithoutCardNumbers(deposit.Memo,null);
-			body["Batch"]=VendorDirect.CardNote.WithoutCardNumbers(deposit.Batch,null);
+			Deposit? depositOld=depositToSave.DepositOld;
+			body["BankAccountInfo"]=ToSend(deposit.BankAccountInfo,depositOld?.BankAccountInfo,
+				() => TypedNotes.GetBankNumbersKnown().Append(depositToSave.BankAccountInfoGiven).Append(depositOld?.BankAccountInfo).ToArray());
+			body["Memo"]=ToSend(deposit.Memo,depositOld?.Memo,null);
+			body["Batch"]=ToSend(deposit.Batch,depositOld?.Batch,null);
 			body["DepositAccountNum"]=deposit.DepositAccountNum;
 			if(depositToSave.ListPayments!=null) {
 				body["Payments"]=new JsonArray(depositToSave.ListPayments.Select(x => (JsonNode?)new JsonObject { ["PayNum"]=x.PayNum,["PayAmt"]=PaymentSaves.ToMoney(x.PayAmt) }).ToArray());
@@ -88,17 +92,15 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			return body;
 		}
 
-		///<summary>The practice's own bank number, or a clinic's, stays whole, also when it looks like a card's: the window fills the field with it, and the slip has it. So does what
-		///is stored, also when the setup has another number by now: a finished slip keeps the account that it was made for. Anything else in the field is masked like a note.</summary>
-		private static string GetBankAccountInfo(string? bankAccountInfo,string? bankAccountInfoStored) {
-			if(bankAccountInfo==bankAccountInfoStored) {
-				return bankAccountInfo??"";
+		///<summary>A text that nobody changed goes as it is stored, line ends aside, whatever else of the slip was changed. Any other is masked like a note. funcGetNumbers, for the bank account: the numbers
+		///that stay whole in it, also when they look like a card's. That are the practice's and the clinics' that this computer has, the one that the window filled the field with, and the stored one, also
+		///when the setup has another by now: a finished slip keeps the account that it was made for.</summary>
+		private static string ToSend(string? text,string? textStored,Func<string?[]>? funcGetNumbers) {
+			if(textStored!=null && TypedNotes.IsSameText(text??"",textStored)) {
+				return textStored;
 			}
-			string masked=VendorDirect.CardNote.WithoutCardNumbers(bankAccountInfo,null);
-			if(masked==(bankAccountInfo??"")) {
-				return masked;
-			}
-			return VendorDirect.CardNote.WithoutCardNumbers(bankAccountInfo,null,Clinics.GetDeepCopy().Select(x => x.BankNumber).Append(PrefC.GetString(PrefName.PracticeBankNumber)).Append(bankAccountInfoStored).ToArray());
+			string masked=VendorDirect.CardNote.WithoutCardNumbers(text,null);
+			return masked==(text??"") || funcGetNumbers==null ? masked : VendorDirect.CardNote.WithoutCardNumbers(text,null,funcGetNumbers());
 		}
 
 		///<summary>The ETag of the deposit with what is on it. Throws when someone else changed one of its own columns since the window read them.</summary>

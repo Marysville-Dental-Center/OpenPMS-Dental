@@ -936,6 +936,13 @@ namespace OpenPmsDental{
 				MessageBox.Show(ex.Message);
 				return false;
 			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {//a text looks like a card number, and the suppliers' customer numbers could not be read
+				if(checkSimple.Checked) {
+					_listJournalEntries=new List<JournalEntry>();
+				}
+				TaskSideWindows.TellNoAnswer(this,ex);
+				return false;
+			}
 			if(AccountingCalls.IsOn()) {//MA-ROUTE-ACCT: the transaction with its entries, its document and its line in the log
 				if(!SetupListsL.TrySave(() => AccountingSaves.SaveTransaction(_transaction,_transactionOld,_listJournalEntries,_listJournalEntriesOld,_accountOfOrigin?.AccountNum??0,date,
 					checkNeedsReview.Checked,_invoiceChange,_transactionInvoiceNew)))

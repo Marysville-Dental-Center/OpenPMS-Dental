@@ -125,6 +125,8 @@ namespace OpenPmsDental {
 			}
 			_isAskedFor=false;
 			_depositAnswer=newDepositData;
+			_bankAccountInfoGiven=newDepositData.BankAccountInfo;
+			textBankAccountInfo.Text=_bankAccountInfoGiven;
 			_readsNotice!.Release();
 			Reads_TakeNew(listPayments,listClaimPayments);
 		}

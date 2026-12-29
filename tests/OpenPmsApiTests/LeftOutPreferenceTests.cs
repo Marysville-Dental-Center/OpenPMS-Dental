@@ -22,7 +22,7 @@ namespace OpenPmsApi.Tests {
 			["CentralManagerSyncCode"]=new[] { "OpenPmsDental/User Controls/Preferences/UserControlMainWindowMisc.cs" },
 			["NewCropPassword"]=new[] { "OpenPmsDentalBusiness/WebBridges/Erx/NewCrop/NewCropConfig.cs" },
 			["PracticeBankNumber"]=new[] { "OpenPmsDental/Forms Reports/FormRpStatement.cs","OpenPmsDental/Forms/FormDepositEdit.cs","OpenPmsDental/Forms/FormDeposits.cs","OpenPmsDental/Forms/FormPractice.cs",
-				"OpenPmsDentalBusiness/Api/Ledger/DepositSaves.cs","OpenPmsDentalBusiness/Data Interface/Clinics.cs","OpenPmsDentalBusiness/Misc/TypedNotes.cs" },
+				"OpenPmsDentalBusiness/Data Interface/Clinics.cs","OpenPmsDentalBusiness/Misc/TypedNotes.cs" },
 			["ReadOnlyServerMySqlPassHash"]=new[] { "OpenPmsDental/User Controls/Preferences/UserControlServerConnections.cs","OpenPmsDentalBusiness/Cache/PrefC.cs",
 				"OpenPmsDentalBusiness/TableTypes/BugSubmission.cs" },
 			["RegistrationKey"]=new[] { "OpenPmsDental/Misc/ClassConvertDatabase.cs","OpenPmsDentalBusiness/TableTypes/BugSubmission.cs","OpenPmsDentalBusiness/WebServices/PayloadHelper.cs" },

@@ -38,6 +38,8 @@ Owner, 2026-12-25: "Yes to all", for the memo, payee, notes and check number of 
 - **What stays, whatever it looks like:** the bank account number of every account of Accounting, inactive ones too, of every clinic, and that of the practice (`PracticeBankNumber`, the one that deposits are filled with); the customer
   number of every supplier. Each counts by its digits as a member ID does. So "125000024 5555 5555 5555 4444" is known as a whole, but its last sixteen digits typed alone are not; kept as "125000024 5555555555554444" they are. A number of
   fewer than 14 digits needs no exemption: it can't be a card's.
+- **As far as the program has them:** the lists in memory that come from the OpenPMS API are without the bank numbers, and none is asked for. One of 14 or more digits that passes as a card's and is typed by hand is masked then;
+  a text that nobody changed stays.
 - **A stored text that nobody changed stays**, compared with the stored entry; a copy, such as the "Void - ..." of a void, is a new text, and the practice's numbers stay in it too.
 - **The line in the Audit Trail** quotes the payees when they changed. Each is masked by itself, the old one too, which may be from before; whether they changed is decided on the texts as they are stored.
 - **After a routed save the entries have what the API stored**, so what is looked at next is what is kept.

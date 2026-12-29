@@ -304,6 +304,21 @@ namespace OpenPmsApi.Tests {
 			AssertClosesWithoutAnswer(() => new FormTransactionEdit(MakeTransaction(),1));
 		}
 
+		///<summary>A text that looks like a card number asks for the customer numbers at suppliers, which stay whole. Without an answer nothing is saved, and the window keeps what was typed.</summary>
+		[TestMethod]
+		public void EditTransaction_WithACardNumber_WithoutAnAnswer_SaysSo_AndStaysOpen() {
+			_api.DictAnswers["/transactions/20/Edit"]=MakeTransactionEdit();
+			ApiRouting.FuncIsReadRoutedOverride=x => x==ApiArea.Accounting || x==ApiArea.Supplies;
+			using BankNumbersLeftOut bankNumbersLeftOut=new BankNumbersLeftOut();
+			Run(() => new FormTransactionEdit(MakeTransaction(),1),x => {
+				_status=503;
+				Get<Control>(x,"textMemo").Text="Card 4111111111111111";
+				Click(x,"butSave_Click");
+				Assert.AreEqual("This could not be read. Please try again.",string.Join(" | ",_kit.ListShown));
+				Assert.AreEqual("None Card 4111111111111111",x.DialogResult+" "+GetText(x,"textMemo"));
+			});
+		}
+
 		[TestMethod]
 		public void NewTransaction_AsksNothing() {
 			Run(() => new FormTransactionEdit(new B.Transaction { UserNum=7 },1) { IsNew=true },x => {

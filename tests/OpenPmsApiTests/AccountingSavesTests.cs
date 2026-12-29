@@ -133,6 +133,41 @@ namespace OpenPmsApi.Tests {
 			}
 		}
 
+		///<summary>The lists in memory came from the OpenPMS API, without the bank numbers of the accounts, the clinics and the practice: none is asked for. What nobody changed goes as it is stored, whatever else
+		///of the entry was changed; a customer number at a supplier stays; and a number that somebody types is masked.</summary>
+		[TestMethod]
+		public void Entries_WithABankNumberTheProgramDoesNotHave_KeepWhatNobodyChanged() {
+			const string BANK="4111111111111111";//passes as a card's
+			using BankNumbersLeftOut bankNumbersLeftOut=new BankNumbersLeftOut();
+			ApiRouting.FuncIsReadRoutedOverride=x => x==ApiArea.Supplies;
+			_kit.Api.Documents["/suppliers"]=new JsonObject { ["Count"]=1,["Offset"]=0,["Next"]=null,
+				["Items"]=new JsonArray(ApiRowValues.ToJson(ApiRowTables.Get<B.Supplier>(),new B.Supplier { SupplierNum=3,Name="Synthetic Supply",Phone="",CustomerId="5555555555554444",Website="",Note="" })) };
+			try {
+				(B.Transaction transactionOld,List<B.JournalEntry> listJournalEntriesOld)=Store();
+				ServeSave();
+				JsonObject jsonObjectStored=_kit.Api.Documents["/transactions/9/Whole"]["Entries"]![0]!.AsObject();
+				listJournalEntriesOld[0].Memo=listJournalEntriesOld[0].Payee=listJournalEntriesOld[0].Notes=listJournalEntriesOld[0].CheckNumber=BANK;
+				foreach(string column in new[] { "Memo","Payee","Notes","CheckNumber" }) {
+					jsonObjectStored[column]=BANK;
+				}
+				string send(Action<B.JournalEntry> actionChange) {
+					List<B.JournalEntry> listJournalEntries=listJournalEntriesOld.Select(x => x.Copy()).ToList();
+					actionChange(listJournalEntries[0]);
+					AccountingSaves.SaveTransaction(transactionOld.Copy(),transactionOld,listJournalEntries,listJournalEntriesOld,0,_date,false,InvoiceChange.None,null);
+					JsonNode jsonNode=_kit.GetBody()["Entries"]![0]!;
+					return jsonNode["Memo"]+"|"+jsonNode["Payee"]+"|"+jsonNode["Notes"]+"|"+jsonNode["CheckNumber"];
+				}
+				Assert.AreEqual(string.Join("|",BANK,BANK,BANK,BANK),send(x => x.AccountNum=5));
+				Assert.AreEqual(string.Join("|","Rent",BANK,BANK,BANK),send(x => x.Memo="Rent"));
+				Assert.AreEqual(string.Join("|",BANK,"Synthetic Realty",BANK,BANK),send(x => x.Payee="Synthetic Realty"));
+				Assert.AreEqual(string.Join("|",BANK,BANK,"To 5555555555554444, by XXXXXXXXXXX0005",BANK),send(x => x.Notes="To 5555555555554444, by 378282246310005"));
+				Assert.AreEqual(string.Join("|",BANK,BANK,BANK,"1002"),send(x => x.CheckNumber="1002"));
+			}
+			finally {
+				ApiRouting.FuncIsReadRoutedOverride=null;
+			}
+		}
+
 		///<summary>The OpenPMS API reads the practice's own numbers in the same way (api-ledger.md, section 9, number 80). Fictional numbers around published test numbers.</summary>
 		[TestMethod]
 		//All digits together and each run: the account alone is known only when it is a run.

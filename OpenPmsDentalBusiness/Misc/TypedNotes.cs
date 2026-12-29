@@ -91,7 +91,7 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>A text box gives back other line ends than it was given.</summary>
-		private static bool IsSameText(string text1,string? text2) {
+		internal static bool IsSameText(string text1,string? text2) {
 			return text1.Replace("\r\n","\n")==(text2??"").Replace("\r\n","\n");
 		}
 
@@ -109,8 +109,18 @@ namespace OpenPmsDentalBusiness {
 			if(FuncGetNumbersOfPracticeOverride!=null) {
 				return GetDigits(FuncGetNumbersOfPracticeOverride());
 			}
-			return GetDigits(Accounts.GetDeepCopy().Select(x => x.BankNumber).Concat(Clinics.GetDeepCopy().Select(x => x.BankNumber)).Append(PrefC.GetString(PrefName.PracticeBankNumber))
+			return GetDigits(Accounts.GetDeepCopy().Where(x => !Api.Rows.ApiLeftOut.IsNotKnown(x,nameof(Account.BankNumber))).Select(x => x.BankNumber).Concat(GetBankNumbersKnown())
 				.Concat(Suppliers.GetAll().Select(x => x.CustomerId)));
+		}
+
+		///<summary>The numbers that deposits are filled with, the clinics' and the practice's, as far as this computer has them. The lists in memory that come from the OpenPMS API are without them: a text
+		///is then masked without knowing them, and none is asked for (owner, 2026-12-25: they stay "as far as the program has them").</summary>
+		internal static List<string> GetBankNumbersKnown() {
+			List<string> listNumbers=Clinics.GetDeepCopy().Where(x => !Api.Rows.ApiLeftOut.IsNotKnown(x,nameof(Clinic.BankNumber))).Select(x => x.BankNumber).ToList();
+			if(Prefs.IsValueKnown(nameof(PrefName.PracticeBankNumber))) {
+				listNumbers.Add(PrefC.GetString(PrefName.PracticeBankNumber));
+			}
+			return listNumbers;
 		}
 
 		private static List<string> GetDigits(IEnumerable<string?> enumerableNumbers) {

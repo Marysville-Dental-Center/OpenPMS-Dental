@@ -325,8 +325,14 @@ codes of four digits first, then those of three), and "4111 1111 1111 1111 123CI
 Not changed by the step, though people may type a card number there too: the notes of payment plans, installment plans, adjustments, repeating charges and statements, account notes, commlogs and clinical notes.
 New notes of adjustments, payment plans and installment plans are masked when they are saved; so are commlogs, tasks, appointment notes and the family's financial note ([TYPED-NOTES](TYPED-NOTES.md)).
 
-**A deposit** through the API: its memo, batch and bank account are masked like a note, but the practice's own bank number and every clinic's (`PracticeBankNumber`, `clinic.BankNumber`) stay whole in the bank account, also when they
-look like a card's: the window fills the field with them, and the slip has them. So does the number that is stored, when the setup has another one by now. A payment's check number and bank branch are fields of their own and stay as they are.
+**A deposit** through the API: a memo, batch or bank account that somebody typed is masked like a note. What stays whole, also when it looks like a card's:
+
+- each of the three as it is stored, when nobody changed it, whatever else of the slip was changed;
+- in the bank account what the window filled it with, and the number that is stored, also when the setup has another one by now;
+- in the bank account the practice's own number and every clinic's (`PracticeBankNumber`, `clinic.BankNumber`), as far as this computer has them. The lists in memory that come from the API are without them, and none is asked
+  for. So a bank number of 14 or more digits that passes as a card's and is typed by hand is masked then; a new slip gets its number from `getNewDepositEdit`.
+
+A payment's check number and bank branch are fields of their own and stay as they are.
 
 ## Card Transactions
 
