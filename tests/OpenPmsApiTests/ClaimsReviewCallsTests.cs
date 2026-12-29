@@ -26,10 +26,12 @@ namespace OpenPmsApi.Tests {
 		private bool _isServed;
 		private List<string> _listShown=null!;
 		private Action<string>? _actionShowProgramOld;
+		private PrefsFilled _prefsFilled=null!;
 		private FakeClaimsApi Fake => _server.Claims!;
 
 		[TestInitialize]
 		public void TestInitialize() {
+			_prefsFilled=new PrefsFilled();//a new Procedure asks for one, also when this class runs first
 			_server=ApiTestKit.StartServer();
 			_server.Claims=new FakeClaimsApi();
 			_transport=ApiTestKit.CreateTransport(_server.Address,new List<string>());
@@ -44,6 +46,7 @@ namespace OpenPmsApi.Tests {
 
 		[TestCleanup]
 		public void TestCleanup() {
+			_prefsFilled.Dispose();
 			B.ClaimsOutsideRouted.ActionShowProgram=_actionShowProgramOld;
 			B.ClaimsLeftoversRouted.FuncReadEtransOverride=null;
 			ApiRouting.FuncIsRoutedOverride=null;
