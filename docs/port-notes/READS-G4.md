@@ -36,7 +36,8 @@ A fault of the stream as it was: opened again without a number to go on from (no
 
   | | Allowed | Measured |
   |---|---|---|
-  | 200 changes of another computer at any moment, through the real transport, a read of 30 ms | 1 second in 50 of 100, 2 seconds in 95 | 0.57 and 0.98 seconds, the longest 1.04; 18 reads |
+  | 200 changes of another computer at any moment, through the real transport, a read of 30 ms; the times count on a quiet computer (`OPMS_PERF=1`), in any run each change is shown and no second has two reads | 1 second in 50 of 100, 2 seconds in 95 | 0.57 and 0.98 seconds, the longest 1.04; 18 reads |
+  | The program's own part of it, from the event to the drawn screen: 2,040 changes by a clock that the test moves, so a busy computer changes nothing | a change that comes alone at once, any other when the second since the last question is over; and the read | 0.03 seconds alone; any other at most 1.03, half of them at most 0.6, which the test holds |
   | The cable out for a minute, three times (a clock five times as fast) | noticed within 15 seconds, right 2 seconds after | 12.6 to 14.8 seconds; 0.3 to 0.8 |
   | An event that concerns no screen | nothing on the window's thread | nothing; 0.6 microseconds on the stream's |
 

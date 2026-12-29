@@ -704,6 +704,9 @@ namespace OpenPmsApi.Tests {
 			public long Num=100;
 			public int CountReads;
 			public int MillisecondsRead=30;
+			///<summary>For a clock that stands still: the answer comes when that clock has come so far, and this is it on its way.</summary>
+			public Task? TaskByClock;
+			public bool IsReadByClock;
 
 			public Office(TimeProvider timeProvider) {
 				_timeProvider=timeProvider;
@@ -724,7 +727,9 @@ namespace OpenPmsApi.Tests {
 					num=Num;
 					CountReads++;
 				}
-				await Task.Delay(MillisecondsRead,cancellationToken);
+				Task task=Task.Delay(TimeSpan.FromMilliseconds(MillisecondsRead),IsReadByClock ? _timeProvider : TimeProvider.System,cancellationToken);
+				Volatile.Write(ref TaskByClock,task);
+				await task;
 				return new ApiScreenAnswer<string>(new ApiAsOf("s1",num),num.ToString());
 			}
 
@@ -749,9 +754,80 @@ namespace OpenPmsApi.Tests {
 			return new ApiScreenDescription("a day",new ApiChangedBy(new[] { new ApiChangedByEvents(ApiChangedByMember.Day,"appointment.*") },isByDate:true),new ApiScreenScope(dateFirst:new DateTime(2026,12,10)),TimeZoneInfo.Utc);
 		}
 
-		///<summary>Two hundred changes of another computer, at any moment, through the real transport and in real time.</summary>
+		///<summary>The program's own part of the budget, from the event to the drawn screen: two thousand changes of another computer at any moment, by a clock that stands still while the computer works. A busy computer
+		///changes nothing here, and a wait that the program adds is seen at once. What it may take is known: a change that comes alone is asked for at once, and any other when the second since the last question is over.</summary>
 		[TestMethod]
 		public void Budget_AnotherComputersChangeIsShownWithinASecondOrTwo() {
+			TimeSpan timeSpanRead=TimeSpan.FromMilliseconds(30);
+			using ApiEventStream apiEventStream=new ApiEventStream((x,y) => throw new InvalidOperationException(),_clock,isPosition:true,x => { });
+			apiEventStream.History.NotePosition(new ApiEventPosition("s1",100,DateTimeOffset.UnixEpoch),out _);
+			Office office=new Office(_clock) { IsReadByClock=true,MillisecondsRead=(int)timeSpanRead.TotalMilliseconds };
+			System.Collections.Concurrent.ConcurrentQueue<Action> concurrentQueue=new System.Collections.Concurrent.ConcurrentQueue<Action>();//what the window's thread, which is this one, has to do
+			using ApiScreenRefresh<string> apiScreenRefresh=new ApiScreenRefresh<string>(DescribeDay(),office.ReadAsync,office.Draw,concurrentQueue.Enqueue,apiEventStream,_clock,x => { });
+			//Until the clock may go on: no question is on its way to the office, and no answer to the window.
+			void Settle() {
+				WaitUntil(() => {
+					while(concurrentQueue.TryDequeue(out Action? action)) {
+						action();
+					}
+					bool isAsking=apiScreenRefresh.Freshness.IsOutOfDate && apiScreenRefresh.Freshness.GetWait()==null;
+					return !isAsking || Volatile.Read(ref office.TaskByClock)?.IsCompleted==false;
+				},"settled");
+			}
+			void Pass(int milliseconds) {
+				for(int i=0;i<milliseconds;i++) {
+					_clock.Advance(TimeSpan.FromMilliseconds(1));
+					Settle();
+				}
+			}
+			apiScreenRefresh.Start();
+			Settle();
+			Pass(3000);
+			Assert.IsNotNull(apiScreenRefresh.Shows);
+			office.CountReads=0;
+			long timestampStart=_clock.GetTimestamp();
+			Random random=new Random(20261229);
+			List<TimeSpan> listDelaysAlone=new List<TimeSpan>();
+			for(int i=0;i<2000;i++) {
+				office.Save(num => {
+					ApiEvent apiEvent=new ApiEvent { EventNum=num,Type="appointment.updated",Days=new[] { new DateTime(2026,12,i%3==0 ? 10 : 9),new DateTime(2026,12,10) } };
+					Assert.IsTrue(apiEventStream.History.Add(apiEvent,out _));
+					apiScreenRefresh.Hear(new ApiEventNews(ApiEventNewsKind.Event,apiEvent,"s1"));
+				});
+				Settle();
+				if(i%50==0) {//nothing for a while: the first of these has it before it, too
+					Pass(i==0 ? 100 : 1100);
+					Pass(1100);
+					office.Save(num => {
+						ApiEvent apiEvent=new ApiEvent { EventNum=num,Type="appointment.updated",Days=new[] { new DateTime(2026,12,10) } };
+						Assert.IsTrue(apiEventStream.History.Add(apiEvent,out _));
+						apiScreenRefresh.Hear(new ApiEventNews(ApiEventNewsKind.Event,apiEvent,"s1"));
+					});
+					Settle();
+					Pass(100);
+					Assert.IsTrue(office.IsAllShown);
+					listDelaysAlone.Add(office.ListDelays.Last());
+				}
+				Pass(random.Next(0,random.Next(2)==0 ? 30 : 250));
+			}
+			Pass(1100);
+			Assert.IsTrue(office.IsAllShown);
+			double secondsAll=_clock.GetElapsedTime(timestampStart).TotalSeconds;
+			List<TimeSpan> listDelays=office.ListDelays.OrderBy(x => x).ToList();
+			Console.WriteLine(listDelays.Count+" changes in "+secondsAll.ToString("0")+" seconds, "+office.CountReads+" reads; seconds in 50 of 100: "+listDelays[listDelays.Count/2].TotalSeconds.ToString("0.000")
+				+", in 95: "+listDelays[listDelays.Count*95/100].TotalSeconds.ToString("0.000")+", longest "+listDelays.Last().TotalSeconds.ToString("0.000"));
+			Assert.HasCount(2040,listDelays);
+			Assert.IsTrue(listDelaysAlone.TrueForAll(x => x==timeSpanRead),"Alone: asked for at once.");
+			Assert.IsLessThanOrEqualTo(ApiFreshness.GapForEvents+timeSpanRead,listDelays.Last(),"Any other: when the second since the last question is over.");
+			Assert.IsLessThanOrEqualTo(TimeSpan.FromSeconds(1),ApiFreshness.GapForEvents,"What is left of the 2 seconds is for the network, the API and the drawing.");
+			Assert.IsLessThanOrEqualTo(0.6,listDelays[listDelays.Count/2].TotalSeconds);
+			Assert.IsLessThanOrEqualTo(secondsAll+1,office.CountReads);
+		}
+
+		///<summary>Two hundred changes of another computer, at any moment, through the real transport and in real time. Each is shown, the last one too, after which nothing more is sent; and the program asks no more than once a
+		///second. The times are the computer's as well as the program's: they are held to the budget where times are measured (OPMS_PERF, a quiet computer), and written always.</summary>
+		[TestMethod]
+		public void AnotherComputersChangesAreAllShown_ThroughTheRealTransport() {
 			using FakeApiServer fakeApiServer=ApiTestKit.StartServer();
 			FakeEventsApi fakeEventsApi=new FakeEventsApi();
 			fakeApiServer.Events=fakeEventsApi;
@@ -769,17 +845,23 @@ namespace OpenPmsApi.Tests {
 			apiScreenRefresh.Start();
 			WaitUntil(() => apiScreenRefresh.Shows!=null,"open");
 			Random random=new Random(20261227);
+			long timestampStart=TimeProvider.System.GetTimestamp();
 			using Timer timer=new Timer(x => fakeEventsApi.SendPosition("s1",Volatile.Read(ref office.Num)),null,5000,5000);
 			for(int i=0;i<200;i++) {
 				office.Save(num => fakeEventsApi.Send(num,"appointment.updated",days:new[] { i%3==0 ? "2026-12-10" : "2026-12-09","2026-12-10" }));
 				Thread.Sleep(random.Next(0,random.Next(2)==0 ? 30 : 250));
 			}
+			timer.Change(Timeout.Infinite,Timeout.Infinite);//a line that waits in a buffer for the next one is not pushed out by it
 			WaitUntil(() => office.IsAllShown,"all shown");
+			double secondsAll=TimeProvider.System.GetElapsedTime(timestampStart).TotalSeconds;
 			List<double> listSeconds=office.ListDelays.Select(x => x.TotalSeconds).OrderBy(x => x).ToList();
 			Console.WriteLine("200 changes, "+office.CountReads+" reads; seconds in 50 of 100: "+listSeconds[99].ToString("0.00")+", in 95: "+listSeconds[189].ToString("0.00")+", longest "+listSeconds[199].ToString("0.00"));
 			Assert.HasCount(200,listSeconds);
-			Assert.IsLessThanOrEqualTo(1.0,listSeconds[99]);
-			Assert.IsLessThanOrEqualTo(2.0,listSeconds[189]);
+			Assert.IsLessThanOrEqualTo(secondsAll+2,office.CountReads);
+			if(Environment.GetEnvironmentVariable("OPMS_PERF")=="1") {
+				Assert.IsLessThanOrEqualTo(1.0,listSeconds[99]);
+				Assert.IsLessThanOrEqualTo(2.0,listSeconds[189]);
+			}
 		}
 
 		///<summary>The cable is out for a minute, three times: nobody is told. The clock runs five times as fast.</summary>
