@@ -177,8 +177,8 @@ INSERT INTO creditcard (CreditCardNum,PatNum,Address,Zip,XChargeToken,CCNumberMa
 				ApiOperations.GetTaskView,ApiOperations.SearchTasks,ApiOperations.GetTaskListTree,ApiOperations.GetMyTasks,ApiOperations.GetMyAlertItems,ApiOperations.CountUnfinalizedInsPayments,
 				ApiOperations.GetInsPlanEdit,ApiOperations.ListInsPlanSubscribers,ApiOperations.GetInsPlanBenefitNotes,ApiOperations.GetInsSubUse,ApiRowTables.Get<Patient>().Get!,ApiRowTables.Get<Patient>().List!,
 				ApiOperations.SearchEmailMessages,ApiOperations.GetAccountModule };//the last is only timed
-			//These reports' answers: BPROCTests, ReportsByApiProdIncDbTests and ReportsByApiDailyDbTests; that the windows ask the service and show its answer is tried here with Adjustments
-			string[] arrayReportsElsewhere=new[] { ReportReads.PRODUCTION,ReportReads.UNFINALIZED };
+			//The reports' answers: BPROCTests, ReportsByApi*DbTests; that the windows ask the service and show its answer is tried here with Adjustments
+			string[] arrayReportsElsewhere=ReportReads.Get().Select(x => x.Name).Where(x => x!=ReportReads.ADJUSTMENTS).ToArray();
 			List<ReadTrial> listReadTrials=ReadLists.All.Where(x => !x.Operations.Intersect(arrayOperationsElsewhere).Any() && !arrayReportsElsewhere.Contains(x.Name)).ToList();
 			ReadRun readRun=Run(listReadsStandIns.Select(x => (x.Address,x.PathSettings)).ToList(),isRouted:true,string.Join(";;",listReadTrials.Select(x => x.Name)),isMeasured:true,
 				pathKnown:RepoFile.Find("tests","ApiTrialTests","KnownFaults","Reads","stand-in.tsv"));

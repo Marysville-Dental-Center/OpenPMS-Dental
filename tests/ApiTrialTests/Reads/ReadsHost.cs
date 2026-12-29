@@ -188,7 +188,7 @@ namespace ApiTrialTests.Reads {
 			}
 			if(!_dictWrites.TryGetValue(readTrial.Name,out ReadWrites? readWrites)) {
 				_dictWrites[readTrial.Name]=readWrites=new ReadWrites(readTrial.Writes.Select(x => ((int)x).ToString(CultureInfo.InvariantCulture)),readTrial.IsLineEachTime || _requestRecorder==null,
-					readTrial.IsReread && _requestRecorder!=null);//the program's own way has a line each time, on both sides
+					readTrial.IsReread && _requestRecorder!=null,readTrial.IsLineEachRun && _requestRecorder!=null);//the program's own way has a line each time, on both sides
 			}
 			TakeChanges();//what finding the arguments wrote is none of the reading
 			//The API first: the line of an opening is then its own.
@@ -244,6 +244,7 @@ namespace ApiTrialTests.Reads {
 		private Outcome Read(Func<object?> read,bool isRouted,int times,bool isReread=false) {
 			Outcome outcome=new Outcome();
 			for(int i=0;i<times;i++) {
+				int countRequests=outcome.Requests.Count;
 				_requestRecorder?.Clear();
 				if(_requestRecorder!=null) {
 					_requestRecorder.IsRecording=true;
@@ -271,7 +272,9 @@ namespace ApiTrialTests.Reads {
 				if(_requestRecorder!=null || _statementWatch.TakeMayHaveWritten()) {
 					_databaseWatcher.AddChanges(sideResult,_databaseWatcher.FindChanged());
 				}
-				outcome.Written.Add((ReadWritten.From(sideResult),DateTime.Now));
+				ReadWritten readWritten=ReadWritten.From(sideResult);
+				readWritten.CountRuns=isRouted ? outcome.Requests.Skip(countRequests).Count(x => x.StartsWith("runReport 2",StringComparison.Ordinal)) : 0;
+				outcome.Written.Add((readWritten,DateTime.Now));
 			}
 			return outcome;
 		}

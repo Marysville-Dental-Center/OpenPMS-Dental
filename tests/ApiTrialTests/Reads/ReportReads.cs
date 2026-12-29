@@ -17,7 +17,7 @@ using OpenPmsDentalBusiness.Api.ReportsArea;
 using OpenPmsTestsShared;
 
 namespace ApiTrialTests.Reads {
-	public static class ReportReads {
+	public static partial class ReportReads {
 		public const string PRODUCTION="Report, Production and Income";
 		public const string ADJUSTMENTS="Report, Adjustments";
 		public const string UNFINALIZED="Report, Unfinalized Insurance Payments";
@@ -29,11 +29,14 @@ namespace ApiTrialTests.Reads {
 			yield return Make(ADJUSTMENTS,GetAdjustmentsCases);
 			//A list of what is open, without a period
 			yield return Make(UNFINALIZED,x => new[] { MakeCase("all that are open",DisplayReports.ReportNames.UnfinalizedInsPay,"UnfinalizedInsPay",new ReportRunRequest(),nameof(FormRpUnfinalizedInsPay),(form,dataSet) => dataSet.Tables.Add(MakeGridTable(form))) });
+			foreach(ReadTrial readTrial in GetMore()) {
+				yield return readTrial;
+			}
 		}
 
 		///<summary>The menu writes a line for each report that it opens, and so does the service for each run (READS-REPORTS, "Built: the common part").</summary>
 		private static ReadTrial Make(string name,Func<ReadData,IEnumerable<ReadCase>> cases) {
-			return new ReadTrial(name) { Covers=new[] { "ReportRuns.Run" },Rights=new[] { EnumPermType.Reports },Writes=new[] { EnumPermType.Reports },IsLineEachTime=true,Cases=cases,
+			return new ReadTrial(name) { Covers=new[] { "ReportRuns.Run" },Rights=new[] { EnumPermType.Reports },Writes=new[] { EnumPermType.Reports },IsLineEachTime=true,IsLineEachRun=true,Cases=cases,
 				Operations=new[] { ApiOperations.RunReport,ApiOperations.GetReportRun,ApiOperations.ListReportRunRows } };
 		}
 
@@ -122,6 +125,9 @@ namespace ApiTrialTests.Reads {
 		private static void ChooseAll(Form form) {
 			OpenPmsDental.UI.CheckBox checkAllProv=WindowParts.Get<OpenPmsDental.UI.CheckBox>(form,"checkAllProv");
 			checkAllProv.Checked=checkAllProv.Enabled;
+			if(!checkAllProv.Enabled) {
+				WindowParts.Get<OpenPmsDental.UI.ListBox>(form,"listProv").SetAll(true);//all that they have there: themselves
+			}
 			if(PrefC.HasClinicsEnabled) {
 				Check(form,"checkAllClin",true);
 			}
@@ -139,10 +145,22 @@ namespace ApiTrialTests.Reads {
 			DataSet dataSet=new DataSet();
 			List<string> listSaid=SideHost.RunInWindows(new Dictionary<string,Action<Form>> { [window]=form => actionInWindow(form,dataSet),[nameof(FormReportComplex)]=form => AddPage(dataSet,form) },() => {
 				DisplayReport displayReport=DisplayReports.GetByInternalName(internalName)??throw new InvalidOperationException("The Reports menu has no "+internalName+".");
-				if(FormReportsMore.OpenReportHelper(displayReport,DateTime.Today)==ReportNonModalSelection.UnfinalizedInsPay) {//as the main window does
-					using FormRpUnfinalizedInsPay formRpUnfinalizedInsPay=new FormRpUnfinalizedInsPay();
-					formRpUnfinalizedInsPay.ShowDialog();
+				using Control controlMain=new Control();//on whose screen the main window is
+				using Form? form=FormReportsMore.OpenReportHelper(displayReport,DateTime.Today) switch {//as the main window does, but waiting for it
+					ReportNonModalSelection.UnfinalizedInsPay => new FormRpUnfinalizedInsPay(),
+					ReportNonModalSelection.OutstandingIns => new FormRpOutstandingIns(),
+					ReportNonModalSelection.IncompleteProcNotes => new FormRpProcNote(controlMain),
+					ReportNonModalSelection.ODProcsOverpaid => new FormRpProcOverpaid(),
+					ReportNonModalSelection.PatPortionUncollected => new FormRpPatPortionUncollected(),
+					ReportNonModalSelection.Shown => Application.OpenForms.Cast<Form>().Last(x => x.GetType().Name==window),//open already
+					_ => null,
+				};
+				if(form?.Visible==true) {//without a dialog, so nobody else presses anything in it; a second opening would lay it out twice
+					actionInWindow(form,dataSet);
+					form.Close();
+					return;
 				}
+				form?.ShowDialog();
 			});
 			if(listSaid.Exists(x => x.StartsWith(SideHost.FAILED,StringComparison.Ordinal) || x.StartsWith("Not possible",StringComparison.Ordinal))) {
 				throw new ApplicationException(string.Join(" | ",listSaid));//else both ways failing alike would be the same
@@ -155,12 +173,13 @@ namespace ApiTrialTests.Reads {
 		#endregion The window
 
 		#region What it shows
-		private static DataTable MakeGridTable(Form form) {
-			GridOD gridOD=WindowParts.Get<GridOD>(form,"gridMain");
+		///<param name="funcPatNum">Of a row: for a list whose names are allowed to differ, so that a row is still held against that of the same patient.</param>
+		private static DataTable MakeGridTable(Form form,string grid="gridMain",Func<GridRow,string>? funcPatNum=null) {
+			GridOD gridOD=WindowParts.Get<GridOD>(form,grid);
 			DataTable table=new DataTable("List");
-			AddColumns(table,gridOD.Columns.Select(x => x.Heading));
+			AddColumns(table,gridOD.Columns.Select(x => x.Heading).Concat(funcPatNum==null ? Array.Empty<string>() : new[] { "PatNum" }));
 			foreach(GridRow gridRow in gridOD.ListGridRows) {
-				table.Rows.Add(gridRow.Cells.Select(x => (object)TrimBlank(x.Text)).ToArray());
+				table.Rows.Add(gridRow.Cells.Select(x => (object)TrimBlank(x.Text)).Concat(funcPatNum==null ? Array.Empty<object>() : new object[] { funcPatNum(gridRow) }).ToArray());
 			}
 			return table;
 		}

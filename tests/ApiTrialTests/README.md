@@ -157,9 +157,9 @@ yield return new ReadTrial("Recalls.GetList") { Covers=new[] { "Recalls.GetList"
 | `Rules.OrderColumns` | the columns that the program's question sorts by, when several rows can be the same in them |
 | `Rules.ColumnsLeftOut`, `RowsLeftOut` | what the **specification** leaves out |
 | `AsShown` | what the window makes of the program's own result for this user: what it hides, masks or sorts. Name the decision |
-| `Writes` | the lines of the Audit Trail that opening it writes, once within 30 minutes; with `IsLineEachTime`, one for each opening |
+| `Writes` | the lines of the Audit Trail that opening it writes, once within 30 minutes; with `IsLineEachTime`, one for each opening; with `IsLineEachRun` as well, one for each run of a report |
 
-A report is a line in `Reads/ReportReads.cs`: its entry in the Reports menu, its window, and what is chosen there before OK is pressed. What the page shows is taken from it by itself.
+A report is a line in `Reads/ReportReads.cs` or `ReportReadsMore.cs`: its entry in the Reports menu, its window, and what is chosen there before OK is pressed. What the page shows is taken from it by itself.
 
 2. Give the scratch database rows for it in `ReadsTests.SQL_START`: patients of their own, as the stand-in's answers for the schedule know no insurance and no procedures.
    Give the stand-in its answer in `Reads/ReadsStandIn.cs` (`Answer` chooses by the operation), made with its own SQL and not with the program's method: else both ways are the same by themselves.

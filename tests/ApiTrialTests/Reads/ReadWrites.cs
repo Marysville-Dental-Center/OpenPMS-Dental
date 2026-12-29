@@ -41,6 +41,8 @@ namespace ApiTrialTests.Reads {
 	///<summary>What one call wrote.</summary>
 	public sealed class ReadWritten {
 		public List<LineWritten> Lines { get; }=new List<LineWritten>();
+		///<summary>Of ReadTrial.IsLineEachRun: how many reports the service ran.</summary>
+		public int CountRuns { get; set; }
 		///<summary>Of every other table: "table: 1 added".</summary>
 		public List<string> Others { get; }=new List<string>();
 
@@ -77,12 +79,15 @@ namespace ApiTrialTests.Reads {
 		private readonly HashSet<string> _hashSetPermTypes;
 		private readonly bool _isLineEachTime;
 		private readonly bool _isReread;
+		private readonly bool _isLineEachRun;
 		private readonly List<(LineWritten line,DateTime dateTime)> _listLinesRouted=new List<(LineWritten line,DateTime dateTime)>();
 
 		///<param name="permTypes">As the database has them, by number.</param>
 		///<param name="isLineEachTime">ReadTrial.IsLineEachTime.</param>
 		///<param name="isReread">ReadTrial.IsReread.</param>
-		public ReadWrites(IEnumerable<string> permTypes,bool isLineEachTime=false,bool isReread=false) {
+		///<param name="isLineEachRun">ReadTrial.IsLineEachRun.</param>
+		public ReadWrites(IEnumerable<string> permTypes,bool isLineEachTime=false,bool isReread=false,bool isLineEachRun=false) {
+			_isLineEachRun=isLineEachRun;
 			_isLineEachTime=isLineEachTime;
 			_isReread=isReread;
 			_hashSetPermTypes=new HashSet<string>(permTypes,StringComparer.Ordinal);
@@ -109,7 +114,15 @@ namespace ApiTrialTests.Reads {
 			}
 			foreach((ReadWritten written,DateTime dateTime) in listRouted) {
 				listDifferences.AddRange(written.Others.Select(x => new Difference(DifferenceKind.Wrote,x.Split(':')[0],"","","","",x)));
-				foreach(LineWritten lineWritten in written.Lines) {
+				List<LineWritten> listLines=written.Lines;
+				if(_isLineEachRun) {
+					int countLines=listLines.Count(x => _hashSetPermTypes.Contains(x.PermType));
+					if(countLines!=written.CountRuns) {
+						listDifferences.Add(new Difference(DifferenceKind.Wrote,TABLE,"","","","",countLines+" lines","(for "+written.CountRuns+" runs)"));
+					}
+					listLines=listLines.Distinct().ToList();
+				}
+				foreach(LineWritten lineWritten in listLines) {
 					if(!_hashSetPermTypes.Contains(lineWritten.PermType)) {
 						listDifferences.Add(new Difference(DifferenceKind.Wrote,TABLE,"","","","",lineWritten.ToString(),"(not a line this read may write)"));
 						continue;
