@@ -28,7 +28,7 @@ namespace OpenPmsDental{
 		private List<Employee> _listEmployees;
 		private DataTable _tableScheds;
 		private bool _isResizing;
-		private Point _pointClickedCell;
+		private Point _pointClickedCell=new Point(-1,-1);
 		///<summary>By default is FormScheduleMode.SetupSchedule.
 		///If user does not have Schedule permission then will be in FormScheduleMode.ViewSchedule.</summary>
 		private FormScheduleMode _formScheduleMode;
@@ -184,6 +184,9 @@ namespace OpenPmsDental{
 			if(!textDateFrom.IsValid() || !textDateTo.IsValid()) {
 				listErrorMsgs.Add(Lan.g(this,"Please fix date errors first."));
 			}
+			else if(ApiListWindow.IsReadThroughApi && ScheduleCalendarQuestion.IsTooLong(PIn.Date(textDateFrom.Text),PIn.Date(textDateTo.Text))) {
+				listErrorMsgs.Add(Lan.g(this,"The calendar shows 1,100 days at most. Please choose a shorter time."));
+			}
 			if(listBoxProvs.SelectedIndices.Count>1 && listBoxProvs.SelectedIndices.Contains(0)) {//'none' selected with additional provs
 				listErrorMsgs.Add(Lan.g(this,"Invalid selection of providers."));
 			}
@@ -196,18 +199,13 @@ namespace OpenPmsDental{
 			return (listErrorMsgs.Count==0);
 		}
 
-		private void FillGrid(bool doRefreshData=true){
+		private void FillGrid(){
 			_dateCopyStart=DateTime.MinValue;
 			_dateCopyEnd=DateTime.MinValue;
 			textClipboard.Text="";
 			if(!ValidateInputs(true)) {
 				return;
 			}
-			//Clear out the columns and rows for dynamic resizing of the grid to calculate column widths
-			gridMain.BeginUpdate();
-			gridMain.Columns.Clear();
-			gridMain.ListGridRows.Clear();
-			gridMain.EndUpdate();
 			_hasProvsChanged=false;
 			List<long> listProvNums=new List<long>();
 			for(int i=0;i<listBoxProvs.SelectedIndices.Count;i++){
@@ -219,15 +217,30 @@ namespace OpenPmsDental{
 			}
 			listProvNums.RemoveAll(x => x==0);
 			listEmpNums.RemoveAll(x => x==0);
-			if(doRefreshData || this._tableScheds==null) {
-				bool canViewNotes=true;
-				_dateFromDate=PIn.Date(textDateFrom.Text);
-				_dateToDate=PIn.Date(textDateTo.Text);
-				Logger.LogToPath("Schedules.GetPeriod",LogPath.Signals,LogPhase.Start);
-				_tableScheds=Schedules.GetPeriod(_dateFromDate,_dateToDate,listProvNums,listEmpNums,checkPracticeNotes.Checked,
-					checkClinicNotes.Checked,comboClinic.ClinicNumSelected,checkShowClinicSchedules.Checked,canViewNotes);
-				Logger.LogToPath("Schedules.GetPeriod",LogPath.Signals,LogPhase.End);
+			if(gridMain.SelectedCell.X>-1) {
+				_pointClickedCell=gridMain.SelectedCell;
 			}
+			if(ApiListWindow.IsReadThroughApi) {
+				Reads_Ask(listProvNums,listEmpNums);
+				return;
+			}
+			_dateFromDate=PIn.Date(textDateFrom.Text);
+			_dateToDate=PIn.Date(textDateTo.Text);
+			Logger.LogToPath("Schedules.GetPeriod",LogPath.Signals,LogPhase.Start);
+			_tableScheds=Schedules.GetPeriod(_dateFromDate,_dateToDate,listProvNums,listEmpNums,checkPracticeNotes.Checked,
+				checkClinicNotes.Checked,comboClinic.ClinicNumSelected,checkShowClinicSchedules.Checked,includeEmpNotes:true);
+			Logger.LogToPath("Schedules.GetPeriod",LogPath.Signals,LogPhase.End);
+			DrawGrid();
+			SelectClickedCell();
+		}
+
+		///<summary>Draws _tableScheds, today in red. No cell is selected then.</summary>
+		private void DrawGrid() {
+			//Clear out the columns and rows for dynamic resizing of the grid to calculate column widths
+			gridMain.BeginUpdate();
+			gridMain.Columns.Clear();
+			gridMain.ListGridRows.Clear();
+			gridMain.EndUpdate();
 			gridMain.BeginUpdate();
 			gridMain.Columns.Clear();
 			if(_scheduleWeekendFilter==ScheduleWeekendFilter.Weekend || _scheduleWeekendFilter==ScheduleWeekendFilter.FullWeek) {
@@ -280,17 +293,20 @@ namespace OpenPmsDental{
 				colI--;
 			}
 			gridMain.ListGridRows[Schedules.GetRowCal(_dateFromDate,DateTime.Today)].Cells[colI].ColorText=Color.Red;
-			if(_pointClickedCell!=null //when first opening form
-				&& _pointClickedCell.Y>-1 
-				&& _pointClickedCell.Y< gridMain.ListGridRows.Count
-				&& _pointClickedCell.X>-1
-				&& _pointClickedCell.X<gridMain.Columns.Count) 
+		}
+
+		///<summary>The day that was chosen stays chosen, and in view: also when today isn't among the days shown.</summary>
+		private void SelectClickedCell(bool isScrolling=true) {
+			if(_pointClickedCell.Y<0 
+				|| _pointClickedCell.Y>=gridMain.ListGridRows.Count
+				|| _pointClickedCell.X<0
+				|| _pointClickedCell.X>=gridMain.Columns.Count)
 			{
-				gridMain.SetSelected(_pointClickedCell);
+				return;
 			}
-			//scroll to cell to keep it in view when editing schedules.
-			if(gridMain.SelectedCell.X>-1 && gridMain.SelectedCell.Y>-1) {
-				gridMain.ScrollToIndex(gridMain.SelectedCell.Y);
+			gridMain.SetSelected(_pointClickedCell);
+			if(isScrolling) {
+				gridMain.ScrollToIndex(_pointClickedCell.Y);
 			}
 		}
 
@@ -352,6 +368,7 @@ namespace OpenPmsDental{
 
 		///<summary>Double click on listBoxProvs or listBoxEmps triggers a refresh</summary>
 		private void listBox_DoubleClick(object sender,EventArgs e) {
+			_apiList?.Forget();
 			FillGrid();
 		}
 
@@ -372,6 +389,7 @@ namespace OpenPmsDental{
 			if(!ValidateInputs()) {
 				return;
 			}
+			_apiList?.Forget();
 			_pointClickedCell=gridMain.SelectedCell;
 			FillGrid();
 		}
@@ -439,8 +457,9 @@ namespace OpenPmsDental{
 				}
 			}
 			using FormScheduleDayEdit formScheduleDayEdit=new FormScheduleDayEdit(dateSelected,comboClinic.ClinicNumSelected,provAbbr,empFName,true);
+			using IDisposable saves=_apiList?.Saves();//a day saved there brings the calendar with its answer
 			formScheduleDayEdit.ShowDialog();
-			if(formScheduleDayEdit.DialogResult!=DialogResult.OK){
+			if(formScheduleDayEdit.DialogResult!=DialogResult.OK && !formScheduleDayEdit.IsAnySaved) {//Back and Forward save the day before
 				return;
 			}
 			FillGrid();
@@ -491,7 +510,9 @@ namespace OpenPmsDental{
 					butClearWeek.Text=Lan.g(this,"Clear Weekend");
 					break;
 			}
-			FillGrid();
+			if(_listProviders!=null) {//otherwise the window is being opened, and fills when its dates and lists are there
+				FillGrid();
+			}
 		}
 
 		private void butClearWeek_Click(object sender,EventArgs e) {
@@ -1005,6 +1026,7 @@ namespace OpenPmsDental{
 		}
 
 		private void Routed_ClearWeek(DateTime dateStart,DateTime dateEnd,List<long> listProvNums,List<long> listEmployeeNums) {
+			using IDisposable saves=_apiList?.Saves();
 			AppointmentL.TrySave(this,() => {
 				AppointmentCalls.IsRouted();//throws when the API cannot be used
 				ScheduleSaves.Clear(dateStart,dateEnd,Routed_GetScope(listProvNums,listEmployeeNums),Routed_GetView());
@@ -1024,6 +1046,7 @@ namespace OpenPmsDental{
 		private void Routed_Copy(DateTime dateTo,int? repeat) {
 			GetSelectedProvidersEmployeesAndClinic(out List<long> listProvNums,out List<long> listEmployeeNums);
 			ScheduleCopied scheduleCopied=null;
+			using IDisposable saves=_apiList?.Saves();
 			Cursor=Cursors.WaitCursor;
 			bool isSaved=AppointmentL.TrySave(this,() => {
 				AppointmentCalls.IsRouted();//throws when the API cannot be used
@@ -1091,7 +1114,19 @@ namespace OpenPmsDental{
 			if(_isResizing || WindowState==FormWindowState.Minimized) {
 				return;
 			}
-			FillGrid(false);
+			Redraw();
+		}
+
+		///<summary>For another size: the same calendar again. What was copied stays on the clipboard.</summary>
+		private void Redraw() {
+			if(_tableScheds==null) {
+				return;
+			}
+			if(gridMain.SelectedCell.X>-1) {
+				_pointClickedCell=gridMain.SelectedCell;
+			}
+			DrawGrid();
+			SelectClickedCell();
 		}
 
 		///<summary>Fires when manual resizing begins.</summary>
@@ -1102,7 +1137,7 @@ namespace OpenPmsDental{
 
 		///<summary>Fires when resizing is complete, except when changing window state. I.e. this is not fired when the window is maximized or minimized.</summary>
 		private void FormSchedule_ResizeEnd(object sender,EventArgs e) {
-			FillGrid(false);
+			Redraw();
 			_isResizing=false;
 		}
 

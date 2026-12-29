@@ -1449,38 +1449,15 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetTable(MethodBase.GetCurrentMethod(),dateStart,dateEnd,listProvNums,listEmployeeNums,includePNotes,includeCNotes,clinicNum,showClinicSchedule,includeEmpNotes);
 			}
-			DataTable table=new DataTable();
-			table.Columns.Add("sun");
-			table.Columns.Add("mon");
-			table.Columns.Add("tues");
-			table.Columns.Add("wed");
-			table.Columns.Add("thurs");
-			table.Columns.Add("fri");
-			table.Columns.Add("sat");
-			DataRow row;
-			int rowsInGrid=GetRowCal(dateStart,dateEnd)+1;//because 0-based
-			for(int i=0;i<rowsInGrid;i++){
-				row=table.NewRow();
-				table.Rows.Add(row);
-			}
-			DateTime dateSched=dateStart;
-			while(true){
-				if(dateSched>dateEnd) {
-					break;
-				}
-				table.Rows[GetRowCal(dateStart,dateSched)][(int)dateSched.DayOfWeek]=
-					dateSched.ToString("MMM d, yyyy");
-				dateSched=dateSched.AddDays(1);
-			}
 			//no schedules to show, just return the table with weeks and days in date range.
 			if(listProvNums.Count==0 && listEmployeeNums.Count==0 && !includeCNotes && !includePNotes) {
-				return table;
+				return MakePeriodTable(dateStart,dateEnd,new List<SchedulePeriodRow>(),includeEmpNotes);
 			}
 			//The following queries used to be one big query which ended up being very slow for larger customers (due to having AND (blah OR blah) AND...)
 			//Therefore, we added a multi-column index and broke up the "OR clauses" which took the large query from ~17 seconds down to ~0.476 seconds.
 			//This section of code will look ugly but is quite efficient with a schedule table of ~4.8 million rows (provider ~2,600 and employee ~1,800).
 			#region Schedule Query Core
-			string commandScheduleCore="SELECT Abbr,employee.FName,Note,SchedDate,SchedType,Status,StartTime,StopTime,schedule.ClinicNum,provider.ItemOrder "
+			string commandScheduleCore="SELECT Abbr,employee.FName,Note,SchedDate,SchedType,Status,StartTime,StopTime,schedule.ClinicNum,schedule.ProvNum,schedule.EmployeeNum,provider.ItemOrder "
 				+"FROM schedule ";
 			if(showClinicSchedule && clinicNum!=0) {
 				commandScheduleCore+="INNER JOIN scheduleop ON schedule.ScheduleNum=scheduleop.ScheduleNum "
@@ -1495,7 +1472,7 @@ namespace OpenPmsDentalBusiness{
 			#endregion
 			#region Dynamic Schedule Core
 			string commandDynamicScheduleCore=
-				"SELECT Abbr,employee.FName,Note,SchedDate,SchedType,Status,StartTime,StopTime,schedule.ClinicNum,provider.ItemOrder "
+				"SELECT Abbr,employee.FName,Note,SchedDate,SchedType,Status,StartTime,StopTime,schedule.ClinicNum,schedule.ProvNum,schedule.EmployeeNum,provider.ItemOrder "
 				+"FROM schedule "
 				+"LEFT JOIN provider ON schedule.ProvNum=provider.ProvNum "
 				+"LEFT JOIN operatory ON operatory.ProvDentist=provider.ProvNum OR operatory.ProvHygienist=provider.ProvNum "
@@ -1543,95 +1520,86 @@ namespace OpenPmsDentalBusiness{
 			//If the for loop below changes to compare values in a row and the previous row, this query must be ordered by the additional comparison column
 			command+=" ORDER BY SchedDate,FName,ItemOrder,StartTime,ClinicNum,Status";
 			DataTable tableRaw=Db.GetTable(command);
-			DateTime dateTimeStart;
-			DateTime dateTimeStop;
-			int rowI;
-			for(int i=0;i<tableRaw.Rows.Count;i++){
-				dateSched=PIn.Date(tableRaw.Rows[i]["SchedDate"].ToString());
-				dateTimeStart=PIn.DateT(tableRaw.Rows[i]["StartTime"].ToString());
-				dateTimeStop=PIn.DateT(tableRaw.Rows[i]["StopTime"].ToString());
-				rowI=GetRowCal(dateStart,dateSched);
-				if(i!=0//not first row
-					&& tableRaw.Rows[i-1]["Abbr"].ToString()==tableRaw.Rows[i]["Abbr"].ToString()//same provider as previous row
-					&& tableRaw.Rows[i-1]["FName"].ToString()==tableRaw.Rows[i]["FName"].ToString()//same employee as previous row
-					&& tableRaw.Rows[i-1]["SchedDate"].ToString()==tableRaw.Rows[i]["SchedDate"].ToString())//and same date as previous row
-				{
-					#region Not First Row and Same Prov/Emp/Date as Previous Row
-					if(dateTimeStart.TimeOfDay==PIn.DateT("12 AM").TimeOfDay && dateTimeStop.TimeOfDay==PIn.DateT("12 AM").TimeOfDay) {
-						#region Note or Holiday
-						if((PrefC.HasClinicsEnabled && tableRaw.Rows[i-1]["ClinicNum"].ToString()!=tableRaw.Rows[i]["ClinicNum"].ToString())//different clinic than previous line
-							|| tableRaw.Rows[i-1]["Status"].ToString()!=tableRaw.Rows[i]["Status"].ToString())//start notes and holidays on different lines
-						{
-							table.Rows[rowI][(int)dateSched.DayOfWeek]+="\r\n";
-							if(tableRaw.Rows[i]["Status"].ToString()=="2") {//if holiday
-								table.Rows[rowI][(int)dateSched.DayOfWeek]+=Lans.g("Schedules","Holiday");
-							}
-							else {
-								table.Rows[rowI][(int)dateSched.DayOfWeek]+=Lans.g("Schedules","Note");
-							}
-							if(PrefC.HasClinicsEnabled && tableRaw.Rows[i]["SchedType"].ToString()=="0") {//a practice sched type, prov/emp notes do not have a clinic associated
-								string clinicAbbr=Clinics.GetAbbr(PIn.Long(tableRaw.Rows[i]["ClinicNum"].ToString()));
-								if(string.IsNullOrEmpty(clinicAbbr)) {
-									clinicAbbr="Headquarters";
-								}
-								table.Rows[rowI][(int)dateSched.DayOfWeek]+=" ("+clinicAbbr+")";
-							}
-							table.Rows[rowI][(int)dateSched.DayOfWeek]+=":";
-						}
-						else {
-							table.Rows[rowI][(int)dateSched.DayOfWeek]+=",";
-						}
-						#endregion Note or Holiday
-					}
-					else {
-						table.Rows[rowI][(int)dateSched.DayOfWeek]+=", ";//other than notes and holidays, if same emp or same prov and same date separate by commas
-						table.Rows[rowI][(int)dateSched.DayOfWeek]+=dateTimeStart.ToString("h:mm")+"-"+dateTimeStop.ToString("h:mm");
-					}
-					#endregion Not First Row and Same Prov/Emp/Date as Previous Row
+			List<SchedulePeriodRow> listSchedulePeriodRows=new List<SchedulePeriodRow>();
+			for(int i=0;i<tableRaw.Rows.Count;i++) {
+				listSchedulePeriodRows.Add(new SchedulePeriodRow {
+					SchedDate=PIn.Date(tableRaw.Rows[i]["SchedDate"].ToString()),
+					SchedType=(ScheduleType)PIn.Int(tableRaw.Rows[i]["SchedType"].ToString()),
+					Status=(SchedStatus)PIn.Int(tableRaw.Rows[i]["Status"].ToString()),
+					ProvNum=PIn.Long(tableRaw.Rows[i]["ProvNum"].ToString()),
+					ProvAbbr=tableRaw.Rows[i]["Abbr"].ToString(),
+					EmployeeNum=PIn.Long(tableRaw.Rows[i]["EmployeeNum"].ToString()),
+					EmployeeFName=tableRaw.Rows[i]["FName"].ToString(),
+					ClinicNum=PIn.Long(tableRaw.Rows[i]["ClinicNum"].ToString()),
+					TimeStart=PIn.DateT(tableRaw.Rows[i]["StartTime"].ToString()).TimeOfDay,
+					TimeStop=PIn.DateT(tableRaw.Rows[i]["StopTime"].ToString()).TimeOfDay,
+					Note=tableRaw.Rows[i]["Note"].ToString(),
+				});
+			}
+			return MakePeriodTable(dateStart,dateEnd,listSchedulePeriodRows,includeEmpNotes);
+		}
+
+		///<summary>READS-APPT: the calendar of the Schedule window, whether its rows come from the database or from the OpenPMS API: 7 columns, a row for each week. listSchedulePeriodRows: by day, and in a day by person;
+		///what one person has on a day stands in one line, also when another with the same first name or place comes between.</summary>
+		public static DataTable MakePeriodTable(DateTime dateStart,DateTime dateEnd,List<SchedulePeriodRow> listSchedulePeriodRows,bool includeEmpNotes=true) {
+			Meth.NoCheckMiddleTierRole();
+			DataTable table=new DataTable();
+			table.Columns.Add("sun");
+			table.Columns.Add("mon");
+			table.Columns.Add("tues");
+			table.Columns.Add("wed");
+			table.Columns.Add("thurs");
+			table.Columns.Add("fri");
+			table.Columns.Add("sat");
+			int rowsInGrid=GetRowCal(dateStart,dateEnd)+1;//because 0-based
+			for(int i=0;i<rowsInGrid;i++) {
+				table.Rows.Add(table.NewRow());
+			}
+			for(DateTime date=dateStart;date<=dateEnd;date=date.AddDays(1)) {
+				table.Rows[GetRowCal(dateStart,date)][(int)date.DayOfWeek]=date.ToString("MMM d, yyyy");
+			}
+			List<SchedulePeriodRow> listRows=listSchedulePeriodRows.GroupBy(x => (x.SchedDate,x.ProvNum,x.EmployeeNum)).SelectMany(x => x).ToList();//the order of the persons stays
+			for(int i=0;i<listRows.Count;i++) {
+				SchedulePeriodRow row=listRows[i];
+				SchedulePeriodRow rowPrevious=null;
+				if(i>0 && listRows[i-1].SchedDate==row.SchedDate && listRows[i-1].ProvNum==row.ProvNum && listRows[i-1].EmployeeNum==row.EmployeeNum) {
+					rowPrevious=listRows[i-1];
 				}
-				else {
-					#region First Row or Different Prov/Emp/Date as Previous Row
-					table.Rows[rowI][(int)dateSched.DayOfWeek]+="\r\n";
-					if(dateTimeStart.TimeOfDay==PIn.DateT("12 AM").TimeOfDay && dateTimeStop.TimeOfDay==PIn.DateT("12 AM").TimeOfDay) {
-						#region Note or Holiday
-						if(tableRaw.Rows[i]["Status"].ToString()=="2"){//if holiday
-							table.Rows[rowI][(int)dateSched.DayOfWeek]+=Lans.g("Schedules","Holiday");
-						}
-						else {//note
-							if(tableRaw.Rows[i]["Abbr"].ToString()!=""){
-								table.Rows[rowI][(int)dateSched.DayOfWeek]+=tableRaw.Rows[i]["Abbr"].ToString()+" ";
-							}
-							if(tableRaw.Rows[i]["FName"].ToString()!="") {
-								table.Rows[rowI][(int)dateSched.DayOfWeek]+=tableRaw.Rows[i]["FName"].ToString()+" ";
-							}
-							table.Rows[rowI][(int)dateSched.DayOfWeek]+=Lans.g("Schedules","Note");
-						}
-						if(PrefC.HasClinicsEnabled && tableRaw.Rows[i]["SchedType"].ToString()=="0") {//a practice sched type, prov/emp notes do not have a clinic associated
-							string clinicAbbr=Clinics.GetAbbr(PIn.Long(tableRaw.Rows[i]["ClinicNum"].ToString()));
-							if(string.IsNullOrEmpty(clinicAbbr)) {
-								clinicAbbr="Headquarters";
-							}
-							table.Rows[rowI][(int)dateSched.DayOfWeek]+=" ("+clinicAbbr+")";
-						}
-						table.Rows[rowI][(int)dateSched.DayOfWeek]+=":";
-						#endregion Note or Holiday
-					}
-					else {
-						if(tableRaw.Rows[i]["Abbr"].ToString()!="") {
-							table.Rows[rowI][(int)dateSched.DayOfWeek]+=tableRaw.Rows[i]["Abbr"].ToString()+" ";
-						}
-						if(tableRaw.Rows[i]["FName"].ToString()!="") {
-							table.Rows[rowI][(int)dateSched.DayOfWeek]+=tableRaw.Rows[i]["FName"].ToString()+" ";
-						}
-						table.Rows[rowI][(int)dateSched.DayOfWeek]+=dateTimeStart.ToString("h:mm")+"-"+dateTimeStop.ToString("h:mm");
-					}
-					#endregion First Row or Different Prov/Emp/Date as Previous Row
+				string text=GetPeriodText(row,rowPrevious);
+				if(includeEmpNotes && row.Note!="") {
+					text+=" "+row.Note;
 				}
-				if(includeEmpNotes && tableRaw.Rows[i]["Note"].ToString()!="") {
-					table.Rows[rowI][(int)dateSched.DayOfWeek]+=" "+tableRaw.Rows[i]["Note"].ToString();
-				}
+				table.Rows[GetRowCal(dateStart,row.SchedDate)][(int)row.SchedDate.DayOfWeek]+=text;
 			}
 			return table;
+		}
+
+		///<summary>What a block adds to its day. rowPrevious: the one before when it is the same person's on the same day, otherwise null.</summary>
+		private static string GetPeriodText(SchedulePeriodRow row,SchedulePeriodRow rowPrevious) {
+			bool isNote=row.TimeStart==TimeSpan.Zero && row.TimeStop==TimeSpan.Zero;//or a holiday
+			if(!isNote) {
+				string hours=DateTime.MinValue.Add(row.TimeStart).ToString("h:mm")+"-"+DateTime.MinValue.Add(row.TimeStop).ToString("h:mm");
+				return rowPrevious!=null ? ", "+hours : "\r\n"+GetPeriodName(row)+hours;
+			}
+			if(rowPrevious!=null && rowPrevious.Status==row.Status && (!PrefC.HasClinicsEnabled || rowPrevious.ClinicNum==row.ClinicNum)) {
+				return ",";
+			}
+			string text="\r\n";
+			if(row.Status==SchedStatus.Holiday) {
+				text+=Lans.g("Schedules","Holiday");
+			}
+			else {
+				text+=(rowPrevious==null ? GetPeriodName(row) : "")+Lans.g("Schedules","Note");
+			}
+			if(PrefC.HasClinicsEnabled && row.SchedType==ScheduleType.Practice) {//prov/emp notes do not have a clinic associated
+				string clinicAbbr=Clinics.GetAbbr(row.ClinicNum);
+				text+=" ("+(string.IsNullOrEmpty(clinicAbbr) ? "Headquarters" : clinicAbbr)+")";
+			}
+			return text+":";
+		}
+
+		private static string GetPeriodName(SchedulePeriodRow row) {
+			return (row.ProvAbbr=="" ? "" : row.ProvAbbr+" ")+(row.EmployeeFName=="" ? "" : row.EmployeeFName+" ");
 		}
 
 		///<summary>Gets all schedules and blockouts that meet the Web Sched requirements.  Set isRecall to false to get New Pat Appt ops.

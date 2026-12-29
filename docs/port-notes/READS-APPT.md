@@ -6,7 +6,8 @@ Two screens of [reading through the OpenPMS API](../specs/api-reads.md) (RD-3), 
 **In short, as compared** ([what is published since](#published-since)). **Edit Appointment had no operation.** `getAppointmentPeriod` with `PinnedAptNums` answered a part of it (the appointment, its lab cases, fields, codes, amounts and the patient's facts for the schedule), but not the procedures,
 the communications, the balances or the requirements. The service had to add **one GET for the window** (A). With it the window opens with 1 call, and its OK needs none before and none after the save.
 
-Lab Cases and the calendar of Schedule were compared later: [part 3](#part-3-lab-cases-and-the-calendar-of-schedule). How the lists are built is [part 4](#part-4-how-the-lists-are-built), how Edit Appointment is built [part 5](#part-5-how-edit-appointment-is-built).
+Lab Cases and the calendar of Schedule were compared later: [part 3](#part-3-lab-cases-and-the-calendar-of-schedule). How the lists are built is [part 4](#part-4-how-the-lists-are-built), how Edit Appointment is built [part 5](#part-5-how-edit-appointment-is-built), how Schedule is built
+[part 6](#part-6-how-schedule-is-built).
 
 FAE is `Forms/FormApptEdit.cs`, AE `Db Multi Table/ApptEdit.cs`, AP `Data Interface/Appointments.cs`.
 
@@ -302,6 +303,11 @@ For the release notes of the release that switches these screens.
 8. An appointment at exactly 0:00 on the first day chosen is in the Confirmation List; until now it was left out.
 9. The ASAP List leaves out recalls that are disabled, as the Recall List does (G4).
 
+**Schedule**
+
+10. More than 1,100 days are refused with a message; the calendar shown stays (J).
+11. While the calendar or a day is on its way it says "Loading...", and without an answer why it cannot be shown; both come by themselves (X). Until then Edit Day saves nothing.
+
 # Part 3. Lab Cases and the calendar of Schedule
 
 Compared with the specification at `22ba9e5` (2026-12-27). FLC is `Forms/FormLabCases.cs`, FS `Forms/FormSchedule.cs`, LC and SCH `LabCases` and `Schedules` in the Data Interface. **Neither window lacks a field.** Each fills with 1 call.
@@ -331,14 +337,14 @@ Compared with the specification at `22ba9e5` (2026-12-27). FLC is `Forms/FormLab
 |---|---|---|
 | Nobody and no notes chosen | an empty calendar without a question to the database | the same, without a call |
 | More than 1,100 days | asked for whatever its length | the program refuses the range before it asks, with a message |
-| Clear Week, Paste, Repeat | the calendar is read again | the same: the saves `clearSchedules` and `copySchedules` do not name the calendar, so it is a second call |
+| Clear Week, Paste, Repeat | the calendar is read again | comes with the answer of the save: `clearSchedules` and `copySchedules` name the calendar |
 | "Only in the clinic's operatories" | also for a block without operatories, by its provider's operatories | the same (`InClinicOnly`) |
 
 Copy, Paste and Clear send days and people, never rows: that the answer has no numbers of the blocks and no `ETag` is enough. A day that is opened has its own read.
 
 # Part 4. How the lists are built
 
-Built: the Confirmation List, the Unscheduled List, the Planned Appointment Tracker, the ASAP List (both tabs) and Lab Cases. Not built: the calendar of Schedule. All of it is off until its release, as every
+Built: the Confirmation List, the Unscheduled List, the Planned Appointment Tracker, the ASAP List (both tabs) and Lab Cases; Schedule is [part 6](#part-6-how-schedule-is-built). All of it is off until its release, as every
 screen of [reading through the OpenPMS API](../specs/api-reads.md): `ApiRouting.AreasReadInThisBuild` is empty.
 
 ## K. The parts
@@ -407,7 +413,8 @@ Built, and off until its release like the lists. The window is the same one in b
 - **A change elsewhere** moves nothing: somebody is typing. It is remembered, and before Save the window then reads the appointment to see whether it still stands where it stood. Without such news that read is left out: Save sends the version of the appointment that the window shows, and is refused when it is no
   longer the stored one.
 - **A save made from the window** (a procedure, a log entry, a custom field, a lab case, a requirement) brings the window with its answer. Procedures, amounts, communications, fields, lab cases and the patient's rows are taken; what is typed, chosen or ticked stays. It is taken when the button's work is done, never in
-  the middle of it. Procedures that were added or removed are in the grid at once. Removing asks for each procedure's version first, as the Chart does.
+  the middle of it. Procedures that were added or removed are in the grid at once. Removing asks for each procedure's version first, as the Chart does. **Open:** a procedure of the answer has no `ETag` yet; with it, removing
+  takes the versions from the answer and asks for none.
 - The version for Save moves on only when nothing but the procedures' description changed. Any other change of the appointment is somebody else's, and Save is told.
 
 ## T. Save
@@ -428,3 +435,39 @@ no timer to take away.
 
 `AppointmentEditTests` opens the window from a scratch database and from the stand-in of the API and compares every control, row and selection, for a stored appointment and a new one; it holds that opening is one call and closing none, the window before and without an answer, a save's answer beside what is typed, a change
 elsewhere, the older communications, a birth date that is left out, and the faults of V.
+
+# Part 6. How Schedule is built
+
+Built, and off until its release like the lists: the calendar of Schedule, Edit Day and Edit Schedule, which open from it. The buttons that save (Clear, Paste, Repeat, Edit Day's Save, Edit Schedule's OK) went through the API before.
+
+## X. The parts
+
+| Part | Where | What it does |
+|---|---|---|
+| The calendar's question | `ScheduleCalendarQuestion` in `Api/Appointments/ScheduleReads.cs` | the days and whose hours and notes: `getScheduleMonth`. Nobody and no notes chosen: an empty calendar without a question. More than 1,100 days: refused before a question |
+| The lines | `Schedules.MakePeriodTable` | writes the calendar's lines, whether the rows come from the database or from the API (`SchedulePeriodRow`) |
+| Schedule | `Forms/FormSchedule.Reads.cs` | asks as the lists do ([L](#l-an-open-list-only-says-that-something-changed)). Clear, Paste, Repeat and Edit Schedule bring the calendar with their answer |
+| Edit Day | `Forms/FormScheduleDayEdit.Reads.cs` | reads a day with `getScheduleDay` and saves it with the version that it shows: Save asks nothing first, and a day that somebody else changed is not saved. The answer of the save is the day itself |
+
+**Without an answer** Edit Day covers what it would show, says why, and asks again until the day is there; nothing can be saved until then.
+
+## Y. Faults of Schedule, fixed in both ways to read
+
+Each has a test that fails without it.
+
+1. Two employees with the same first name, two providers with the same abbreviation or the same place in the list shared a line in the calendar, or their lines were torn apart. The lines go by the person now. Edit Day's list mixed the hours of two providers at the same place in the same way.
+2. The day that was chosen is lost when today is not among the days shown, or when the weekend is shown or hidden.
+3. Opening Schedule chose the first day by itself, and read the calendar twice.
+4. Resizing the window forgot the day or week that was copied.
+5. Days saved with **Back** or **Forward** in Edit Day were not in the calendar when the window was then closed without Save.
+6. Edit Schedule showed the clinic of the main window for a note or holiday of another clinic, and stored it so.
+
+## Z. What the windows ask, and the trial
+
+`ApiRouting.GetReadOperationIds(ApiArea.Appointments)` names every operation that the windows of parts 1 to 6 and the schedule itself read. `ReadAreaTests.ReadOperations_OfAppointments_AreThoseOfTheCode` finds them in the code of each window that has a way through the API, and in the parts that make the calls: a new
+question fails it until it is in the list.
+
+The trial has a read for each of them (`tests/ApiTrialTests/Reads/AppointmentWindowReads.cs`): Edit Appointment by each status, with lab cases and for a new appointment; each list by two filters and more; the recalls of the ASAP List; Lab Cases; the calendar and a day. For the four users of the trial, in the way of the
+window: what it shows, not the rows as they are stored.
+
+`ScheduleWindowTests` opens the three windows twice over the same rows, from a scratch database and from the stand-in of the API, and compares them; it holds what is asked and when, both notices, the saves, and the faults of Y.

@@ -508,6 +508,10 @@ An old database can hold an empty date in another form than Open PMS writes toda
   names them as well. Paste Blockout does not replace such a blockout: it says where else the blockout is, and nothing is pasted.
 - **Schedule, for a user limited to clinics:** Paste and Repeat leave a holiday of the practice alone and say so, as for everybody else. They put the hours on the holiday without a word. The message about holidays no longer
   comes over "Please Wait...".
+- **Schedule:** two people with the same first name, abbreviation or place in the list no longer share a line in the calendar, and their hours are no longer mixed. The day you chose stays chosen, also when today is not
+  among the days shown; opening the window chooses none by itself. Resizing the window no longer forgets the day or week you copied. A day saved with Back or Forward in Edit Day is in the calendar at once
+  ([port note](../port-notes/READS-APPT.md#y-faults-of-schedule-fixed-in-both-ways-to-read)).
+- **Edit Schedule shows and keeps the clinic of a note or holiday.** It showed the clinic chosen in the main window, and OK stored that one.
 - Confirmation List: an appointment is marked as e-mailed or texted only when its own message was sent.
 - Combining operatories moves completed patient notes too.
 - The automation Set Appointment Type no longer adds procedures the appointment already has.

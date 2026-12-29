@@ -2,7 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Windows.Forms;
+using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.AppointmentsArea;
 
 namespace OpenPmsDental{
 	///<summary></summary>
@@ -43,7 +45,7 @@ namespace OpenPmsDental{
 				//if clinics are enabled and this is a holiday or practice note, set visible and fill the clinic combobox and private list of clinics
 				if(_isHolidayOrNote && ScheduleCur.SchedType==ScheduleType.Practice) {
 					comboClinic.Visible=true;//only visible for holidays and practice notes and only if clinics are enabled
-					comboClinic.ClinicNumSelected=Clinics.ClinicNum;
+					comboClinic.ClinicNumSelected=ScheduleCur.ClinicNum;//its own, or that of the day for a new one
 				}
 				else {
 					comboClinic.Visible=false;
@@ -151,7 +153,10 @@ namespace OpenPmsDental{
 				clinicNum=comboClinic.ClinicNumSelected;
 				if(ScheduleCur.Status==SchedStatus.Holiday) {//duplicate holiday check
 					List<Schedule> listSchedules=ListSchedules.FindAll(x => x.SchedType==ScheduleType.Practice && x.Status==SchedStatus.Holiday);//scheds in local list
-					listSchedules.AddRange(Schedules.GetAllForDateAndType(ScheduleCur.SchedDate,ScheduleType.Practice)
+					if(!TryGetPracticeSchedules(clinicNum,out List<Schedule> listSchedulesStored)) {
+						return;
+					}
+					listSchedules.AddRange(listSchedulesStored
 						.FindAll(x => x.ScheduleNum!=ScheduleCur.ScheduleNum
 							&& x.Status==SchedStatus.Holiday
 							&& listSchedules.All(y => y.ScheduleNum!=x.ScheduleNum)));//add any in db that aren't in local list
@@ -175,6 +180,22 @@ namespace OpenPmsDental{
 			ScheduleCur.ClinicNum=clinicNum;//0 if HQ selected or clinics not enabled or not a holiday or practice note
 			#endregion Set Schedule Fields
 			DialogResult=DialogResult.OK;
+		}
+
+		///<summary>The notes and holidays of the day in every clinic. False when they can't be read, with the reason shown.</summary>
+		private bool TryGetPracticeSchedules(long clinicNum,out List<Schedule> listSchedules) {
+			listSchedules=new List<Schedule>();
+			if(!ApiListWindow.IsReadThroughApi) {
+				listSchedules=Schedules.GetAllForDateAndType(ScheduleCur.SchedDate,ScheduleType.Practice);
+				return true;
+			}
+			if(ClinicNum==0 || clinicNum==ClinicNum) {
+				return true;//ListSchedules has those of the practice and of this clinic, or of all of them
+			}
+			List<Schedule> listSchedulesRead=null;
+			bool isRead=AppointmentL.TrySave(this,() => listSchedulesRead=ScheduleReads.ReadDay(ScheduleCur.SchedDate,new ScheduleScope(new long[0],new long[0],0)).ListSchedules);
+			listSchedules=listSchedulesRead??listSchedules;
+			return isRead;
 		}
 
 	}

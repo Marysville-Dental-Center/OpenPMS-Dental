@@ -25,6 +25,8 @@ namespace OpenPmsDental {
 		public bool ShowOkSchedule = false;
 		///<summary>Set by butOkSchedule only.</summary>
 		public bool GotoScheduleOnClose = false;
+		///<summary>A day was saved, perhaps before the window was closed without Save: what shows it is no longer right.</summary>
+		public bool IsAnySaved { get; private set; }
 		private List<long> _listProvNumsSelected;
 		///<summary>True if the called from FromSchedule, else False. </summary>
 		private bool _isFromSchedule;
@@ -74,7 +76,9 @@ namespace OpenPmsDental {
 					textSearch.Text=_employeeNameFilter;
 				}
 			}
-			FillGrid(); //Fill grid with text from search bar automatically
+			if(_listSchedules!=null) {
+				FillGrid(); //Fill grid with text from search bar automatically
+			}
 			textSearch.Select();//focus and select the filter so it can be easily changed
 		}
 
@@ -100,9 +104,22 @@ namespace OpenPmsDental {
 			}
 			//Fill lists with new information from new clinic
 			FillProvsAndEmps();
-			_listSchedules=Schedules.RefreshDayEditForPracticeProvsEmps(_dateSched,_listProviders.Select(x => x.ProvNum).Where(x => x>0).ToList(),
-				_listEmployees.Select(x => x.EmployeeNum).Where(x => x>0).ToList(),comboClinic.ClinicNumSelected);
-			_clinicNumLoaded=comboClinic.ClinicNumSelected;
+			LoadDay();
+		}
+
+		///<summary>The day of _dateSched for the people in the lists and the clinic in the box.</summary>
+		private void LoadDay() {
+			if(ApiListWindow.IsReadThroughApi) {
+				Reads_Load();
+				return;
+			}
+			TakeDay(Schedules.RefreshDayEditForPracticeProvsEmps(_dateSched,_listProviders.Select(x => x.ProvNum).Where(x => x>0).ToList(),
+				_listEmployees.Select(x => x.EmployeeNum).Where(x => x>0).ToList(),comboClinic.ClinicNumSelected),comboClinic.ClinicNumSelected);
+		}
+
+		private void TakeDay(List<Schedule> listSchedules,long clinicNum) {
+			_listSchedules=listSchedules;
+			_clinicNumLoaded=clinicNum;
 			_listSchedulesOld=_listSchedules.Select(x => x.Copy()).ToList();
 			FillGrid();
 		}
@@ -163,6 +180,9 @@ namespace OpenPmsDental {
 		}
 
 		private void FillGrid() {
+			if(_listSchedules==null) {
+				return;//the day is on its way
+			}
 			_listEmployeesSort=_listSchedules.Select(x=>x.EmployeeNum).Distinct().Select(x=>Employees.GetEmp(x))//returns null if EmployeeNum==0 or invalid
 				.Where(x=>x!=null).ToList();//speed up sort.
 			_listProvidersSort=_listSchedules.Select(x=>x.ProvNum).Distinct().Select(x=>Providers.GetProv(x))//returns null if ProvNum==0 or invalid
@@ -280,7 +300,8 @@ namespace OpenPmsDental {
 				return scheduleX.SchedType.CompareTo(scheduleY.SchedType);
 			}
 			if(scheduleX.ProvNum!=scheduleY.ProvNum){
-				return _listProvidersSort.Find(x=>x.ProvNum == scheduleX.ProvNum).ItemOrder.CompareTo(_listProvidersSort.Find(x=>x.ProvNum == scheduleY.ProvNum).ItemOrder);
+				int comparison=_listProvidersSort.Find(x=>x.ProvNum == scheduleX.ProvNum).ItemOrder.CompareTo(_listProvidersSort.Find(x=>x.ProvNum == scheduleY.ProvNum).ItemOrder);
+				return comparison!=0 ? comparison : scheduleX.ProvNum.CompareTo(scheduleY.ProvNum);//READS-APPT: two at the same place are not mixed
 			}
 			if(scheduleX.EmployeeNum!=scheduleY.EmployeeNum) {
 				Employee employeeX = _listEmployeesSort.Find(x=>x.EmployeeNum==scheduleX.EmployeeNum);
@@ -315,6 +336,9 @@ namespace OpenPmsDental {
 		}
 
 		private void gridMain_CellDoubleClick(object sender,ODGridClickEventArgs e) {
+			if(_listSchedules==null) {
+				return;//reached with the keyboard while the day is on its way
+			}
 			Schedule selectedSchedule=(Schedule)gridMain.ListGridRows[e.Row].Tag;
 			if(selectedSchedule==null) {
 				return;//nothing to do
@@ -338,11 +362,10 @@ namespace OpenPmsDental {
 			if(!TrySaveDay()) {
 				return;
 			}
-			_listSchedules=Schedules.RefreshDayEditForPracticeProvsEmps(_dateSched,_listProviders.Select(x => x.ProvNum).Where(x => x>0).ToList(),
-				_listEmployees.Select(x => x.EmployeeNum).Where(x => x>0).ToList(),comboClinic.ClinicNumSelected);
-			_clinicNumLoaded=comboClinic.ClinicNumSelected;
-			_listSchedulesOld=_listSchedules.Select(x => x.Copy()).ToList();
-			FillGrid();
+			if(Reads_TakeSaved()) {
+				return;
+			}
+			LoadDay();
 		}
 
 		///<summary>Returns true if date text boxes have no errors and the emp and prov lists don't have 'none' selected with other emps/provs.
@@ -372,6 +395,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butAddTime_Click(object sender, System.EventArgs e) {
+			if(_listSchedules==null) {
+				return;//reached with the keyboard while the day is on its way
+			}
 			if(!ValidateLists()) {
 				return;
 			}
@@ -451,6 +477,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butProvNote_Click(object sender,EventArgs e) {
+			if(_listSchedules==null) {
+				return;//reached with the keyboard while the day is on its way
+			}
 			if(!ValidateLists()) {
 				return;
 			}
@@ -490,6 +519,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butNote_Click(object sender,EventArgs e) {
+			if(_listSchedules==null) {
+				return;//reached with the keyboard while the day is on its way
+			}
 			Schedule schedule=new Schedule();
 			schedule.SchedDate=_dateSched;
 			schedule.Status=SchedStatus.Open;
@@ -507,6 +539,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butHoliday_Click(object sender,System.EventArgs e) {
+			if(_listSchedules==null) {
+				return;//reached with the keyboard while the day is on its way
+			}
 			Schedule schedule=new Schedule();
 			schedule.SchedDate=_dateSched;
 			schedule.Status=SchedStatus.Holiday;
@@ -533,11 +568,7 @@ namespace OpenPmsDental {
 			labelDate.Text=_dateSched.ToString("dddd")+"\r\n"+_dateSched.ToShortDateString();
 			//Fill lists with new information from new clinic
 			FillProvsAndEmps();
-			_listSchedules=Schedules.RefreshDayEditForPracticeProvsEmps(_dateSched,_listProviders.Select(x => x.ProvNum).Where(x => x>0).ToList(),
-				_listEmployees.Select(x => x.EmployeeNum).Where(x => x>0).ToList(),comboClinic.ClinicNumSelected);
-			_clinicNumLoaded=comboClinic.ClinicNumSelected;
-			_listSchedulesOld=_listSchedules.Select(x => x.Copy()).ToList();
-			FillGrid();
+			LoadDay();
 		}
 
 		private void butForward_Click(object sender,EventArgs e) {
@@ -549,14 +580,13 @@ namespace OpenPmsDental {
 			labelDate.Text=_dateSched.ToString("dddd")+"\r\n"+_dateSched.ToShortDateString();
 			//Fill lists with new information from new clinic
 			FillProvsAndEmps();
-			_listSchedules=Schedules.RefreshDayEditForPracticeProvsEmps(_dateSched,_listProviders.Select(x => x.ProvNum).Where(x => x>0).ToList(),
-				_listEmployees.Select(x => x.EmployeeNum).Where(x => x>0).ToList(),comboClinic.ClinicNumSelected);
-			_clinicNumLoaded=comboClinic.ClinicNumSelected;
-			_listSchedulesOld=_listSchedules.Select(x => x.Copy()).ToList();
-			FillGrid();
+			LoadDay();
 		}
 
 		private void butDelete_Click(object sender,EventArgs e) {
+			if(_listSchedules==null) {
+				return;//reached with the keyboard while the day is on its way
+			}
 			int countProviders;
 			//Select all rows if none are currently selected.
 			if(gridMain.SelectedIndices.Length==0) {
@@ -601,11 +631,17 @@ namespace OpenPmsDental {
 
 		///<summary>Saves the day in the window. False when it could not be saved, with the reason shown: the window keeps what it shows.</summary>
 		private bool TrySaveDay() {
+			if(_listSchedules==null || _listSchedulesOld==null) {
+				return true;//the day was never in the window
+			}
+			_scheduleDayBlocksSaved=null;
 			if(AppointmentCalls.IsOn()) {//MA-ROUTE-APPT: whole, against what the window loaded
-				ScheduleScope scheduleScope=new ScheduleScope(_listProviders.Select(x => x.ProvNum),_listEmployees.Select(x => x.EmployeeNum),_clinicNumLoaded);
+				ScheduleScope scheduleScope=_scheduleScopeLoaded
+					??new ScheduleScope(_listProviders.Select(x => x.ProvNum),_listEmployees.Select(x => x.EmployeeNum),_clinicNumLoaded);
 				return AppointmentL.TrySave(this,() => {
 					AppointmentCalls.IsRouted();//throws when the API cannot be used
-					ScheduleSaves.SaveDay(_dateSched,scheduleScope,_listSchedules,_listSchedulesOld,AppointmentL.Ask);
+					_isDaySaved=ScheduleSaves.SaveDay(_dateSched,scheduleScope,_listSchedules,_listSchedulesOld,AppointmentL.Ask,_eTagLoaded,out _scheduleDayBlocksSaved);
+					IsAnySaved|=_isDaySaved;
 				});
 			}
 			try {
@@ -615,6 +651,7 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,ex.Message);
 				return false;
 			}
+			IsAnySaved=true;
 			return true;
 		}
 

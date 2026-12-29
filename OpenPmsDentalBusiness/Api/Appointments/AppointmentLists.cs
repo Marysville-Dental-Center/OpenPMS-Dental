@@ -75,7 +75,7 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 			}
 		}
 
-		private static TEnum ReadEnum<TEnum>(string? text,ApiOperation apiOperation,string name) where TEnum:struct,Enum {
+		internal static TEnum ReadEnum<TEnum>(string? text,ApiOperation apiOperation,string name) where TEnum:struct,Enum {
 			if(string.IsNullOrEmpty(text)) {
 				return default;
 			}

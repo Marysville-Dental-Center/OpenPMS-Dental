@@ -54,6 +54,15 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 		public static bool SaveDay(DateTime dateSched,ScheduleScope scheduleScope,List<Schedule> listSchedules,List<Schedule> listSchedulesOld,
 			Func<ApiQuestion,string?>? funcAsk)
 		{
+			return SaveDay(dateSched,scheduleScope,listSchedules,listSchedulesOld,funcAsk,"",out _);
+		}
+
+		///<summary>The same. eTagShown: the version of listSchedulesOld when the API gave them, otherwise "": with it nothing is read before the save. scheduleDayBlocks: the day as it is stored then; null when
+		///nothing was sent, or when the answer cannot be used, which does not undo the save.</summary>
+		public static bool SaveDay(DateTime dateSched,ScheduleScope scheduleScope,List<Schedule> listSchedules,List<Schedule> listSchedulesOld,
+			Func<ApiQuestion,string?>? funcAsk,string eTagShown,out ScheduleDayBlocks? scheduleDayBlocks)
+		{
+			scheduleDayBlocks=null;
 			JsonArray jsonArrayItems=new JsonArray();
 			bool isChanged=listSchedulesOld.Exists(x => !listSchedules.Exists(y => y.ScheduleNum==x.ScheduleNum));
 			foreach(Schedule schedule in listSchedules) {
@@ -81,32 +90,24 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 				["Items"]=jsonArrayItems,
 				["Answers"]=new JsonObject { [AnswerOverlap]=AppointmentAnswer.Yes },
 			};
-			AppointmentCalls.Save<JsonObject>(listSchedules,ApiOperations.SaveScheduleDay,body,funcAsk,null,() => ReadDayETag(dateSched,scheduleScope,listSchedulesOld),
-				what:"schedule");
+			ApiResponse<JsonObject> apiResponse=AppointmentCalls.Save<JsonObject>(listSchedules,ApiOperations.SaveScheduleDay,body,funcAsk,null,
+				() => ReadDayETag(dateSched,scheduleScope,listSchedulesOld),what:"schedule",eTagShown:eTagShown);
+			try {
+				scheduleDayBlocks=new ScheduleDayBlocks(ApiOperations.SaveScheduleDay,apiResponse);
+			}
+			catch(ApiException ex) {
+				ApiLog.Write("A day of the schedule is saved, but the answer cannot be used: "+ex.ToLogLine());
+			}
 			return true;
 		}
 
 		private static string ReadDayETag(DateTime dateSched,ScheduleScope scheduleScope,List<Schedule> listSchedulesOld) {
-			ApiOperation apiOperation=ApiOperations.GetScheduleDay;
-			List<KeyValuePair<string,string>> listQuery=new List<KeyValuePair<string,string>> {
-				new KeyValuePair<string,string>("SchedDate",AppointmentCalls.ToDate(dateSched)),
-				new KeyValuePair<string,string>("ClinicNum",AppointmentCalls.ToText(scheduleScope.ClinicNum)),
-			};
-			if(scheduleScope.ProvNums.Count>0) {
-				listQuery.Add(new KeyValuePair<string,string>("ProvNums",string.Join(",",scheduleScope.ProvNums.Select(AppointmentCalls.ToText))));
-			}
-			if(scheduleScope.EmployeeNums.Count>0) {
-				listQuery.Add(new KeyValuePair<string,string>("EmployeeNums",string.Join(",",scheduleScope.EmployeeNums.Select(AppointmentCalls.ToText))));
-			}
-			ApiResponse<JsonObject> apiResponse=AppointmentCalls.Send<JsonObject>(new ApiCall(apiOperation) { Query=listQuery });
-			if(apiResponse.ETag=="" || !(apiResponse.Value!["Items"] is JsonArray jsonArray)) {
-				throw ApiRowValues.MakeInvalidAnswer(apiOperation.OperationId,"its ETag or Items");
-			}
-			List<JsonObject> listStored=jsonArray.Select(x => x as JsonObject??throw ApiRowValues.MakeInvalidAnswer(apiOperation.OperationId,"Items")).ToList();
-			if(listStored.Count!=listSchedulesOld.Count || listSchedulesOld.Exists(x => !listStored.Exists(y => IsSame(x,y,apiOperation.OperationId)))) {
+			ScheduleDayBlocks scheduleDayBlocks=ScheduleReads.ReadDay(dateSched,scheduleScope);
+			List<Schedule> listStored=scheduleDayBlocks.ListSchedules;
+			if(listStored.Count!=listSchedulesOld.Count || listSchedulesOld.Exists(x => !listStored.Exists(y => IsSame(x,y)))) {
 				throw SetupListCalls.MakeChangedElsewhere(ApiOperations.SaveScheduleDay,"schedule");
 			}
-			return apiResponse.ETag;
+			return scheduleDayBlocks.ETag;
 		}
 
 		///<summary>Deletes the hours and notes of the dates, on the days of the view, never a holiday nor a blockout.</summary>
@@ -283,6 +284,11 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 			return ApiRowTables.Get<Schedule>().Fields.Where(x => !x.IsStamp).All(x => ApiRowValues.AreEqual(x,ApiRowValues.FromField(x,schedule),
 					ApiRowValues.FromAnswer(x,jsonObjectStored,operationId)))
 				&& AreOpsEqual(schedule.Ops,AppointmentCalls.GetNums(jsonObjectStored,"OperatoryNums",operationId));
+		}
+
+		private static bool IsSame(Schedule schedule,Schedule scheduleStored) {
+			return ApiRowTables.Get<Schedule>().Fields.Where(x => !x.IsStamp).All(x => ApiRowValues.AreEqual(x,ApiRowValues.FromField(x,schedule),ApiRowValues.FromField(x,scheduleStored)))
+				&& AreOpsEqual(schedule.Ops,scheduleStored.Ops);
 		}
 
 		private static string ReadBlockETag(Schedule scheduleOld,ApiOperation apiOperationSave) {

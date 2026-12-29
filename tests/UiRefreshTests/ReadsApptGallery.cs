@@ -1,4 +1,4 @@
-// READS-APPT (docs/port-notes/READS-APPT.md, parts 4 and 5): pictures of Edit Appointment and of the lists beside the schedule on DocScreenshots' fictional practice, at 100% and 150%: as they are (before), while the
+// READS-APPT (docs/port-notes/READS-APPT.md, parts 4 to 6): pictures of Edit Appointment, of the lists beside the schedule, and of Schedule with Edit Day on DocScreenshots' fictional practice, at 100% and 150%: as they are (before), while the
 // answer of the OpenPMS API is on its way, when none comes, and a list whose rows changed elsewhere. Opt-in: OPMS_READS_APPT_GALLERY names the folder. Synthetic data only.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
@@ -15,6 +15,7 @@ using OpenPmsDental;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.Rows;
 using UiRefreshTests.Scan;
 
 namespace UiRefreshTests {
@@ -50,7 +51,8 @@ namespace UiRefreshTests {
 						foreach(float scale in new[] { 1f,1.5f }) {
 							foreach((string name,Func<FormODBase> funcMake) in new (string,Func<FormODBase>)[] { ("edit-appointment",() => new FormApptEdit(docSampleData.AptNumSelected)),
 								("confirmation-list",() => new FormConfirmList()),("unscheduled-list",() => new FormUnsched()),("planned-tracker",() => new FormTrackNext()),("asap-list",() => new FormASAP()),
-								("lab-cases",() => new FormLabCases()) })
+								("lab-cases",() => new FormLabCases()),
+								("schedule",() => new FormSchedule()),("edit-day",() => new FormScheduleDayEdit(GetWorkday())) })
 							{
 								string Name(string state) => name+"-"+state+"-"+(int)Math.Round(scale*100);
 								DocScreenshots.Save(folder,Name("before"),listSaved,listFailed,() => FB3Gallery.DrawDialogAt(funcMake(),scale));
@@ -107,6 +109,32 @@ namespace UiRefreshTests {
 			long laboratoryNum=OpenPmsDentalBusiness.Crud.LaboratoryCrud.Insert(new Laboratory { Description="Sample Lab",Phone="555-0150" });
 			OpenPmsDentalBusiness.Crud.LabCaseCrud.Insert(new LabCase { PatNum=OpenPmsDentalBusiness.Crud.AppointmentCrud.SelectOne(aptNumLab).PatNum,AptNum=aptNumLab,LaboratoryNum=laboratoryNum,
 				ProvNum=Providers.GetProv(1).ProvNum,DateTimeSent=dateToday.AddDays(-3).AddHours(16),Instructions="Shade A2",InvoiceNum="" });
+			//The month's hours: two employees with the same first name, and a note
+			long employeeNumFirst=OpenPmsDentalBusiness.Crud.EmployeeCrud.Insert(new Employee { FName="Robin",LName="Example" });
+			long employeeNumSecond=OpenPmsDentalBusiness.Crud.EmployeeCrud.Insert(new Employee { FName="Robin",LName="Sampleton" });
+			Employees.RefreshCache();
+			List<Provider> listProviders=Providers.GetDeepCopy(true);
+			void AddHours(DateTime date,ScheduleType scheduleType,double start,double stop,long provNum=0,long employeeNum=0,string note="") {
+				OpenPmsDentalBusiness.Crud.ScheduleCrud.Insert(new Schedule { SchedDate=date,SchedType=scheduleType,StartTime=TimeSpan.FromHours(start),StopTime=TimeSpan.FromHours(stop),ProvNum=provNum,
+					EmployeeNum=employeeNum,Note=note });
+			}
+			for(DateTime date=dateToday.AddDays(1-dateToday.Day);date.Month==dateToday.Month;date=date.AddDays(1)) {
+				if(date.DayOfWeek==DayOfWeek.Saturday || date.DayOfWeek==DayOfWeek.Sunday) {
+					continue;
+				}
+				AddHours(date,ScheduleType.Provider,8,12,listProviders[0].ProvNum);
+				AddHours(date,ScheduleType.Provider,13,17,listProviders[0].ProvNum);
+				AddHours(date,ScheduleType.Employee,8,12,employeeNum:employeeNumFirst);
+				AddHours(date,ScheduleType.Employee,13,17,employeeNum:employeeNumFirst);
+				AddHours(date,ScheduleType.Employee,9,14.5,employeeNum:employeeNumSecond);
+			}
+			AddHours(GetWorkday(),ScheduleType.Practice,0,0,note:"Staff meeting at noon");
+		}
+
+		///<summary>The first Monday of the month.</summary>
+		private static DateTime GetWorkday() {
+			DateTime date=DateTime.Today.AddDays(1-DateTime.Today.Day);
+			return date.AddDays((8-(int)date.DayOfWeek)%7);
 		}
 
 		///<summary>The window itself asks, and the API has not answered yet, or does not answer at all.</summary>
@@ -115,6 +143,11 @@ namespace UiRefreshTests {
 				if(isWaiting) {
 					await System.Threading.Tasks.Task.Delay(Timeout.Infinite,cancellationToken);
 				}
+				throw new ApiUnavailableException("","The OpenPMS API does not answer.");
+			};
+			using ManualResetEventSlim manualResetEventSlim=new ManualResetEventSlim(!isWaiting);
+			ApiRows.FuncGetSessionOverride=() => {//Edit Day asks without the stream
+				manualResetEventSlim.Wait();
 				throw new ApiUnavailableException("","The OpenPMS API does not answer.");
 			};
 			ApiRouting.FuncIsReadRoutedOverride=x => x==ApiArea.Appointments;
@@ -128,8 +161,10 @@ namespace UiRefreshTests {
 				});
 			}
 			finally {
+				manualResetEventSlim.Set();
 				ApiRouting.FuncIsReadRoutedOverride=null;
 				ApiScreenSurroundings.FuncGetStreamOverride=null;
+				ApiRows.FuncGetSessionOverride=null;
 			}
 		}
 	}

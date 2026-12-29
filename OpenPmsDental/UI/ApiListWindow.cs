@@ -124,6 +124,19 @@ namespace OpenPmsDental.UI {
 			_apiScreen.Ask(apiListQuestion);
 		}
 
+		///<summary>For a choice of filters that needs no question: draws this, and asks nothing until the next Ask.</summary>
+		public void ShowUnasked(TData data) {
+			_apiListQuestionForgotten=null;
+			_dataWaiting=null;
+			_isOther=true;
+			_listKeysSelected.Clear();
+			_scrollValue=0;
+			_apiScreen.Leave();
+			Changed(false);
+			_screenLoadNotice.Tell(ScreenLoadState.Shown);
+			Draw(data);
+		}
+
 		///<summary>For Refresh: the next Ask reads in any case, as when the window opens: "Loading..." when it takes long, and a word when there is no answer.</summary>
 		public void Forget() {
 			if(_apiScreen.Question!=null) {
@@ -152,7 +165,7 @@ namespace OpenPmsDental.UI {
 			TData? data=_dataWaiting;
 			if(_countHeld==0 && data!=null) {
 				_dataWaiting=null;
-				if(data==_apiScreen.Shown) {
+				if(data==_apiScreen.Shown || _apiScreen.Question==null) {//or drawn without a question
 					Draw(data);
 				}
 			}
@@ -204,7 +217,7 @@ namespace OpenPmsDental.UI {
 			}
 			_isOther=false;
 			_actionDraw(data);
-			HashSet<long> hashSetKeys=_listKeysSelected.ToHashSet();
+			HashSet<long> hashSetKeys=_grid.SelectionMode==GridSelectionMode.OneCell ? new HashSet<long>() : _listKeysSelected.ToHashSet();//a cell is chosen again by the window
 			for(int i=0;i<_grid.ListGridRows.Count && hashSetKeys.Count>0;i++) {
 				if(hashSetKeys.Contains(_funcGetKey(i))) {
 					_grid.SetSelected(i,true);
