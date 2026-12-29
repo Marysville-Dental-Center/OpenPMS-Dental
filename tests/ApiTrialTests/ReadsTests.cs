@@ -150,7 +150,90 @@ UPDATE programproperty SET PropertyValue='sample-1' WHERE PropertyDesc='UserPass
 INSERT INTO creditcard (CreditCardNum,PatNum,Address,Zip,XChargeToken,CCNumberMasked,CCExpiration,ItemOrder,ChargeAmt,Note,PayPlanNum,PayConnectToken,Procedures,CCSource,ClinicNum,ExcludeProcSync,PaySimpleToken,
   ChargeFrequency,CanChargeWhenNoBal,PaymentType,IsRecurringActive,Nickname,CardHolderName) VALUES
   (8000001,8000001,'','','sample-token-1','XXXXXXXXXXXX1111','2029-05-31',0,0,'',0,'','',1,0,0,'','',0,0,0,'',''),
-  (8000002,8000002,'','','','XXXXXXXXXXXX2222','2029-06-30',0,0,'',0,'sample-token-2','',4,0,0,'','',0,0,0,'','');";
+  (8000002,8000002,'','','','XXXXXXXXXXXX2222','2029-06-30',0,0,'',0,'sample-token-2','',4,0,0,'','',0,0,0,'','');"+SQL_PAYMENTS;
+
+		///<summary>Insurance payments: one that is not finished, with claims of two patients whose numbers have a gap and one of which has another clinic than its procedures; one on a deposit of its own, with an EOB, whose work
+		///has a claim to a further insurance; and others. Claims that were sent, received with an amount on no payment, and a pre-authorization. Deposits: of two clinics with an accounting transaction, one without a payment,
+		///one without a clinic, and payments on none, one of them of a type that is on no slip.</summary>
+		private const string SQL_PAYMENTS=@"
+INSERT INTO definition (DefNum,Category,ItemOrder,ItemName,ItemValue,ItemColor,IsHidden) VALUES (8000001,10,801,'Sample check','',0,0),(8000002,10,802,'Sample, on no slip','N',0,0),(8000003,32,801,'Sample insurance check','',0,0),
+  (8000004,40,801,'Sample group','',0,0),(8000005,48,801,'Sample account','',0,0);
+UPDATE preference SET ValueString='1' WHERE PrefName='ShowAutoDeposit';
+INSERT INTO patient (PatNum,LName,FName,MiddleI,Preferred,Guarantor,PriProv,ClinicNum) VALUES (8000321,'Sampleton','Gus','R','',8000321,1,6000001),(8000322,'Example','Hal','','Hap',8000322,1,6000002);
+INSERT INTO inssub (InsSubNum,PlanNum,Subscriber,SubscriberID,DateEffective) VALUES (8000321,@plan,8000321,'S21','2025-02-01'),(8000322,(SELECT MAX(PlanNum) FROM insplan),8000322,'S22','2024-02-01');
+INSERT INTO claim (ClaimNum,PatNum,DateService,DateSent,ClaimStatus,DateReceived,PlanNum,ProvTreat,ProvBill,ClaimFee,ClaimType,ClinicNum,InsSubNum,ClaimIdentifier) VALUES
+  (8000321,8000321,CURDATE() - INTERVAL 10 DAY,CURDATE() - INTERVAL 9 DAY,'S','0001-01-01',@plan,1,1,120.5,'P',6000001,8000321,'8000321/8000321'),
+  (8000322,8000321,CURDATE() - INTERVAL 40 DAY,CURDATE() - INTERVAL 39 DAY,'R',CURDATE() - INTERVAL 5 DAY,@plan,1,1,200,'P',6000001,8000321,'8000321/8000322'),
+  (8000323,8000322,CURDATE() - INTERVAL 41 DAY,CURDATE() - INTERVAL 40 DAY,'R',CURDATE() - INTERVAL 5 DAY,@plan,2,1,90,'P',6000002,8000322,'8000322/8000323'),
+  (8000324,8000322,CURDATE() - INTERVAL 50 DAY,CURDATE() - INTERVAL 49 DAY,'R',CURDATE() - INTERVAL 20 DAY,@plan,1,1,60,'P',6000002,8000322,'8000322/8000324'),
+  (8000325,8000322,CURDATE() - INTERVAL 11 DAY,CURDATE() - INTERVAL 9 DAY,'S','0001-01-01',@plan,1,1,45,'P',0,8000322,'8000322/8000325'),
+  (8000326,8000321,CURDATE() - INTERVAL 45 DAY,CURDATE() - INTERVAL 44 DAY,'R',CURDATE() - INTERVAL 6 DAY,@plan,1,1,75.25,'P',6000001,8000321,'8000321/8000326'),
+  (8000327,8000321,CURDATE() - INTERVAL 45 DAY,'0001-01-01','W','0001-01-01',@plan,1,1,75.25,'S',6000001,8000321,'8000321/8000327'),
+  (8000328,8000321,CURDATE() - INTERVAL 8 DAY,CURDATE() - INTERVAL 8 DAY,'S','0001-01-01',@plan,1,1,500,'PreAuth',6000001,8000321,'8000321/8000328'),
+  (8000329,8000322,CURDATE() - INTERVAL 12 DAY,CURDATE() - INTERVAL 9 DAY,'S','0001-01-01',@plan,1,1,46,'P',6000003,8000322,'8000322/8000329');
+INSERT INTO claimpayment (ClaimPaymentNum,CheckDate,CheckAmt,CheckNum,BankBranch,Note,ClinicNum,DepositNum,CarrierName,DateIssued,IsPartial,PayType,PayGroup) VALUES
+  (8000321,CURDATE() - INTERVAL 5 DAY,200,'3001','98-1','Sample check note',6000001,0,'Example Dental',CURDATE() - INTERVAL 7 DAY,1,8000003,0),
+  (8000322,CURDATE() - INTERVAL 6 DAY,60.2,'3002','98-2','',6000001,8000321,'Example Dental','0001-01-01',0,8000003,8000004),
+  (8000323,CURDATE() - INTERVAL 4 DAY,15.5,'3003','','',6000002,0,'Example Dental','0001-01-01',0,8000003,0),
+  (8000324,CURDATE() - INTERVAL 4 DAY,20,'3004','','',0,0,'Example Dental','0001-01-01',0,8000003,8000004),
+  (8000325,CURDATE() - INTERVAL 100 DAY,33,'3005','','',6000003,8000322,'Example Dental','0001-01-01',0,8000003,0),
+  (8000326,CURDATE() - INTERVAL 3 DAY,0,'3006','','',6000001,0,'Example Dental','0001-01-01',0,8000003,0);
+INSERT INTO claimproc (ClaimProcNum,ProcNum,ClaimNum,PatNum,ProvNum,FeeBilled,InsPayAmt,Status,ClaimPaymentNum,PlanNum,InsSubNum,DateCP,ProcDate,ClinicNum,PaymentRow) VALUES
+  (8000321,8000121,8000321,8000321,1,120.5,0,0,0,@plan,8000321,CURDATE() - INTERVAL 10 DAY,CURDATE() - INTERVAL 10 DAY,6000001,0),
+  (8000322,8000122,8000322,8000321,1,150,100,1,8000321,@plan,8000321,CURDATE() - INTERVAL 5 DAY,CURDATE() - INTERVAL 40 DAY,6000001,2),
+  (8000323,8000123,8000322,8000321,1,50,30.1,1,8000321,@plan,8000321,CURDATE() - INTERVAL 5 DAY,CURDATE() - INTERVAL 40 DAY,6000001,2),
+  (8000324,8000124,8000323,8000322,2,90,50.2,1,8000321,@plan,8000322,CURDATE() - INTERVAL 5 DAY,CURDATE() - INTERVAL 41 DAY,6000003,5),
+  (8000325,8000125,8000324,8000322,1,60,20,1,0,@plan,8000322,CURDATE() - INTERVAL 20 DAY,CURDATE() - INTERVAL 50 DAY,6000002,0),
+  (8000326,8000126,8000325,8000322,1,45,0,0,0,@plan,8000322,CURDATE() - INTERVAL 11 DAY,CURDATE() - INTERVAL 11 DAY,0,0),
+  (8000327,8000127,8000326,8000321,1,75.25,60.2,1,8000322,@plan,8000321,CURDATE() - INTERVAL 6 DAY,CURDATE() - INTERVAL 45 DAY,6000001,1),
+  (8000328,8000127,8000327,8000321,1,75.25,0,0,0,@plan,8000321,CURDATE() - INTERVAL 45 DAY,CURDATE() - INTERVAL 45 DAY,6000001,0),
+  (8000329,8000128,8000328,8000321,1,500,0,2,0,@plan,8000321,CURDATE() - INTERVAL 8 DAY,CURDATE() - INTERVAL 8 DAY,6000001,0),
+  (8000330,8000129,8000329,8000322,1,46,0,0,0,@plan,8000322,CURDATE() - INTERVAL 12 DAY,CURDATE() - INTERVAL 12 DAY,6000003,0);
+INSERT INTO eobattach (EobAttachNum,ClaimPaymentNum,DateTCreated,FileName) VALUES (8000321,8000322,CURDATE(),'sample.jpg');
+INSERT INTO deposit (DepositNum,DateDeposit,BankAccountInfo,Amount,Memo,Batch,DepositAccountNum) VALUES
+  (8000321,CURDATE() - INTERVAL 6 DAY,'Example Bank 555',60.2,'','A1',8000005),
+  (8000322,CURDATE() - INTERVAL 3 DAY,'Example Bank 555',103,'Sample memo','B1',0),
+  (8000323,CURDATE() - INTERVAL 7 DAY,'Example Bank 555',0,'','B0',0),
+  (8000324,CURDATE() - INTERVAL 1 DAY,'Example Bank 555',12,'','B2',0);
+INSERT INTO payment (PayNum,PayType,PayDate,PayAmt,CheckNum,BankBranch,PatNum,ClinicNum,DateEntry,DepositNum) VALUES
+  (8000321,8000001,CURDATE() - INTERVAL 5 DAY,50,'2001','98-3',8000321,6000001,CURDATE(),8000322),
+  (8000322,8000001,CURDATE() - INTERVAL 6 DAY,20,'2002','',8000322,6000002,CURDATE(),8000322),
+  (8000323,8000001,CURDATE() - INTERVAL 1 DAY,12,'2003','',8000322,0,CURDATE(),8000324),
+  (8000324,8000001,CURDATE() - INTERVAL 2 DAY,61,'2004','98-3',8000321,6000001,CURDATE(),0),
+  (8000325,8000001,CURDATE() - INTERVAL 2 DAY,62.75,'2005','',8000322,6000002,CURDATE(),0),
+  (8000326,8000001,CURDATE() - INTERVAL 1 DAY,63,'2006','',8000322,0,CURDATE(),0),
+  (8000327,8000002,CURDATE() - INTERVAL 1 DAY,64,'2007','',8000322,6000001,CURDATE(),0);
+INSERT INTO account (AccountNum,Description,AcctType,BankNumber) VALUES (8000321,'Sample checking',"+ASSET+@",''),(8000322,'Sample income',"+INCOME+@",'');
+INSERT INTO transaction (TransactionNum,DateTimeEntry,UserNum,DepositNum) VALUES (8000321,NOW(),6000001,8000322);
+INSERT INTO journalentry (JournalEntryNum,TransactionNum,AccountNum,DateDisplayed,DebitAmt,CreditAmt,Memo,Splits,CheckNumber) VALUES
+  (8000321,8000321,8000322,CURDATE() - INTERVAL 3 DAY,0,103,'','',''),(8000322,8000321,8000321,CURDATE() - INTERVAL 3 DAY,103,0,'','','');"+SQL_ACCOUNT;
+
+		///<summary>Adjustments: on a procedure of two units with insurance, a payment and others; on a payment, on a payment plan, of a discount plan and alone. Recurring charges of each status, of three clinics and none, by a
+		///person and by the automatic run; one of a patient who is gone, and one whose payment is.</summary>
+		private const string SQL_ACCOUNT=@"
+INSERT INTO definition (DefNum,Category,ItemOrder,ItemName,ItemValue,ItemColor,IsHidden) VALUES (8000006,1,801,'Sample discount plan','dp',0,0),(8000007,1,802,'Sample addition','+',0,0),(8000008,1,803,'Sample courtesy','-',0,0);
+INSERT INTO procedurelog (ProcNum,PatNum,ProcDate,ProcStatus,ProcFee,UnitQty,ToothNum,Surf,ProvNum,CodeNum,ClinicNum) VALUES
+  (8000121,8000321,CURDATE() - INTERVAL 10 DAY,2,120.5,1,'8','',1,(SELECT MIN(CodeNum) FROM procedurecode),6000001),
+  (8000122,8000321,CURDATE() - INTERVAL 40 DAY,2,75,2,'30','MO',1,(SELECT MIN(CodeNum) FROM procedurecode),6000001);
+UPDATE claimproc SET InsPayEst=40.5,WriteOffEst=12,WriteOffEstOverride=10,WriteOff=9 WHERE ClaimProcNum=8000321;
+UPDATE claimproc SET WriteOff=15.25 WHERE ClaimProcNum=8000322;
+INSERT INTO adjustment (AdjNum,AdjDate,AdjAmt,PatNum,AdjType,ProvNum,AdjNote,ProcDate,DateEntry,ClinicNum,ProcNum) VALUES
+  (8000331,CURDATE() - INTERVAL 3 DAY,-10,8000321,8000008,1,'Sample note',CURDATE() - INTERVAL 40 DAY,CURDATE(),6000001,8000122),
+  (8000332,CURDATE() - INTERVAL 3 DAY,5.25,8000321,8000007,1,'',CURDATE() - INTERVAL 40 DAY,CURDATE(),6000001,8000122),
+  (8000333,CURDATE() - INTERVAL 3 DAY,30,8000321,8000007,1,'',CURDATE() - INTERVAL 3 DAY,CURDATE(),0,0),
+  (8000334,CURDATE() - INTERVAL 2 DAY,40,8000321,8000007,2,'',CURDATE() - INTERVAL 2 DAY,CURDATE(),6000001,0),
+  (8000335,CURDATE() - INTERVAL 2 DAY,-12,8000321,8000006,1,'',CURDATE() - INTERVAL 10 DAY,CURDATE(),6000001,8000121);
+INSERT INTO paysplit (SplitNum,SplitAmt,PatNum,ProcDate,PayNum,ProvNum,ProcNum,DatePay,DateEntry,ClinicNum,AdjNum) VALUES
+  (8000331,20,8000321,CURDATE(),8000321,1,8000122,CURDATE() - INTERVAL 5 DAY,CURDATE(),6000001,0),(8000332,30,8000321,CURDATE(),8000321,1,0,CURDATE() - INTERVAL 5 DAY,CURDATE(),6000001,8000333);
+INSERT INTO payplan (PayPlanNum,PatNum,Guarantor,PayPlanDate,Note,IsDynamic) VALUES (8000321,8000321,8000321,CURDATE(),'',1);
+INSERT INTO payplanlink (PayPlanLinkNum,PayPlanNum,LinkType,FKey) VALUES (8000321,8000321,"+PAYPLAN_ADJUSTMENT+@",8000334);
+INSERT INTO recurringcharge (RecurringChargeNum,PatNum,ClinicNum,DateTimeCharge,ChargeStatus,FamBal,PayPlanDue,TotalDue,RepeatAmt,ChargeAmt,UserNum,PayNum,CreditCardNum,ErrorMsg) VALUES
+  (8000321,8000321,6000001,NOW() - INTERVAL 1 DAY,1,150.5,0,150.5,50,50,6000001,8000321,8000001,''),(8000322,8000322,6000002,NOW() - INTERVAL 1 DAY,3,80,20.25,100.25,60,60,0,0,8000002,'Sample: declined'),
+  (8000323,8000322,0,NOW() - INTERVAL 2 DAY,2,80,0,80,60,60,0,0,8000002,'Sample: no answer'),(8000324,8000999,6000001,NOW() - INTERVAL 3 DAY,1,10,0,10,10,10,0,8000322,8000001,''),
+  (8000325,8000321,6000003,NOW() - INTERVAL 4 DAY,0,10,0,10,10,10,6000001,0,8000001,''),(8000326,8000321,6000001,NOW() - INTERVAL 100 DAY,1,45,0,45,45,45,0,8000998,8000001,'');";
+		private const string PAYPLAN_ADJUSTMENT="1";
+		private const string ASSET="0";
+		private const string INCOME="3";
 
 		internal static string FolderAllowed => RepoFile.Find("tests","ApiTrialTests","Allowed","Reads");
 		///<summary>What only the service answers differently, or only the rows of its kit: with the stand-in and its data it does not happen.</summary>
@@ -210,6 +293,9 @@ INSERT INTO creditcard (CreditCardNum,PatNum,Address,Zip,XChargeToken,CCNumberMa
 			List<ReadsStandIn> listReadsStandIns=databases.Addresses.Select(x => new ReadsStandIn(x)).ToList();
 			try {
 				CompareThrough(listReadsStandIns);
+			}
+			catch(AggregateException ex) when(listReadsStandIns.Exists(x => x.Problems.Count>0)) {//the program's side only says that nothing more is asked
+				Assert.Fail(string.Join("\r\n",listReadsStandIns.SelectMany(x => x.Problems))+"\r\n"+ex.Message);
 			}
 			finally {
 				listReadsStandIns.ForEach(x => x.Dispose());
@@ -362,6 +448,45 @@ INSERT INTO creditcard (CreditCardNum,PatNum,Address,Zip,XChargeToken,CCNumberMa
 					jsonObject["PatPlans"]![0]!["Relationship"]="Employee";
 				}
 			},@"PatNum 8000009: Missing result\.Items",@"PatNum 8000011: .*RelatOfOnly");
+		}
+
+		///<summary>An amount on the bank's slip, a deposit without a payment that nobody could open any more, a claim's place on its payment, and an outstanding claim of the page before.</summary>
+		[TestMethod]
+		public void AnInsurancePayment_AndADeposit_ThatAreWrong_AreFound() {
+			AssertFound(InsPaymentReads.DEPOSIT,TrialUser.FrontDesk,x => x.ActionOnAnswer=(operationId,jsonObject) => {
+				if(jsonObject["Payments"] is JsonArray jsonArray && jsonArray.Count>0) {
+					jsonArray[0]!["PayAmt"]=0.01m;
+				}
+			},"DIFFERENT",@"DepositNum 8000322: .*result\.Payments.*PayAmt");
+			AssertFound(InsPaymentReads.DEPOSITS,TrialUser.OneClinic,x => x.ActionOnAnswer=(operationId,jsonObject) => {
+				JsonArray jsonArray=jsonObject["Items"]!.AsArray();
+				jsonArray.Remove(jsonArray.FirstOrDefault(y => (long)y!["DepositNum"]! ==8000323));
+			},"Missing.*8000323");
+			AssertFound(InsPaymentReads.PAYMENT,TrialUser.Administrator,x => x.ActionOnAnswer=(operationId,jsonObject) => {
+				if(jsonObject["ClaimPaymentNum"] is JsonNode jsonNode && (long)jsonNode==8000321) {//the payment, not the outstanding claims beside it
+					jsonObject["Claims"]![1]!["PaymentRow"]=5;
+				}
+			},@"ClaimPaymentNum 8000321: .*PaymentRow");
+			AssertFound(InsPaymentReads.OUTSTANDING,TrialUser.Administrator,x => x.ActionOnAnswer=(operationId,jsonObject) => {
+				JsonArray jsonArray=jsonObject["Items"]!.AsArray();
+				jsonArray.Remove(jsonArray.FirstOrDefault(y => (long)y!["ClaimNum"]! ==8000324));
+			},"Missing.*8000324");
+		}
+
+		///<summary>What is left of a procedure, a payment that keeps an adjustment where it is, and a recurring charge that failed.</summary>
+		[TestMethod]
+		public void AnAdjustment_AndARecurringCharge_ThatAreWrong_AreFound() {
+			AssertFound(AccountPaymentReads.ADJUSTMENT,TrialUser.FrontDesk,x => x.ActionOnAnswer=(operationId,jsonObject) => {
+				if(jsonObject["Procedure"] is JsonObject jsonObjectProcedure) {
+					jsonObjectProcedure["PatientPortion"]=0.01m;
+				}
+				jsonObject["Splits"]!.AsArray().Clear();
+			},"DIFFERENT",@"AdjNum 8000331: .*result\.Facts\.Value \(row PatientPortion",@"AdjNum 8000333: .*result\.Splits");
+			AssertFound(AccountPaymentReads.HISTORY,TrialUser.Administrator,x => x.ActionOnAnswer=(operationId,jsonObject) => {
+				foreach(JsonNode? jsonNode in jsonObject["Items"]!.AsArray().Where(y => (long)y!["RecurringChargeNum"]! ==8000322)) {
+					jsonNode!["ChargeStatus"]="ChargeSuccessful";
+				}
+			},"DIFFERENT","ChargeStatus.*8000322");
 		}
 
 		///<summary>An amount in a row, and a sum that does not fit the rows: each is told by its place.</summary>

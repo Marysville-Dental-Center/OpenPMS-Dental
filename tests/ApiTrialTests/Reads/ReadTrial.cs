@@ -112,14 +112,15 @@ namespace ApiTrialTests.Reads {
 			Name=name;
 		}
 
+		///<summary>For something of today: some rights (DepositSlips) are refused without a day, and a user whose rights are limited in days has them today.</summary>
 		public bool IsAllowed() {
-			return Rights.Length==0 || Rights.Any(x => Security.IsAuthorized(x,true));
+			return Rights.Length==0 || Rights.Any(x => Security.IsAuthorized(x,DateTime.Today,true));
 		}
 	}
 
 	///<summary>Every read of the trial.</summary>
 	public static class ReadLists {
-		private static readonly Lazy<ReadTrial[]> _lazyAll=new Lazy<ReadTrial[]>(() => ScheduleReads.Get().Concat(FamilyReads.Get()).Concat(SearchReads.Get()).Concat(AuditReads.Get()).Concat(TaskAreaReads.Get()).Concat(TimeReads.Get()).Concat(VaccineReads.Get()).Concat(ListReads.Get()).Concat(ReportReads.Get()).Concat(InsuranceReads.Get()).Concat(ProgramLinkReads.Get()).Concat(InsPlanEditReads.Get()).Concat(SetupReads.Get()).Concat(ImagesReads.Get()).Concat(TreatPlanReads.Get()).Concat(ClaimWindowReads.Get()).Concat(InsPlanListReads.Get()).Concat(CoverageReads.Get()).ToArray());
+		private static readonly Lazy<ReadTrial[]> _lazyAll=new Lazy<ReadTrial[]>(() => ScheduleReads.Get().Concat(FamilyReads.Get()).Concat(SearchReads.Get()).Concat(AuditReads.Get()).Concat(TaskAreaReads.Get()).Concat(TimeReads.Get()).Concat(VaccineReads.Get()).Concat(ListReads.Get()).Concat(ReportReads.Get()).Concat(InsuranceReads.Get()).Concat(ProgramLinkReads.Get()).Concat(InsPlanEditReads.Get()).Concat(SetupReads.Get()).Concat(ImagesReads.Get()).Concat(TreatPlanReads.Get()).Concat(ClaimWindowReads.Get()).Concat(InsPlanListReads.Get()).Concat(CoverageReads.Get()).Concat(InsPaymentReads.Get()).Concat(AccountPaymentReads.Get()).ToArray());
 
 		public static IReadOnlyList<ReadTrial> All => _lazyAll.Value;
 

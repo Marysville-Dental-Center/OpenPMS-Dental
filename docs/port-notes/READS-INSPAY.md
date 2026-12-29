@@ -36,10 +36,11 @@ Everything in these windows that is no list of their own (types, clinics, accoun
 | Claims to a further insurance, named at closing | each patient once a day, as "last name, first name" |
 | Outstanding claims | of the clinics that the user may use, and those without one. The name and the claim identifier that are searched for are never sent: the window looks in what it has |
 | Deposits without a payment | always listed. From the database they are missing when clinics are on, so nobody could open or delete them |
-| Clinic of a deposit in the list | counts all clinics of its payments, also when one clinic was asked for |
+| Clinic of a deposit in the list | counts all clinics of its payments, also when one clinic was asked for, and also insurance payments whose type is marked as not deposited or does not exist any more, which the database's way leaves out |
 | A stored deposit | is shown as it is stored now, also from Edit Insurance Payment with an amount that is typed there and not saved |
 | A new deposit | a payment that is entered or changed meanwhile is said in the title of its list; the marks stay. Refresh marks all but what was unmarked before; from the database it marks all |
 | Saving or deleting a deposit | with the saves through the API too, the API alone checks the payments and the accounting transaction, and its reason is shown |
+| Payments that somebody else has put on a deposit, changed or deleted | with the saves through the API too, the save is refused; the payments are marked in the list and named by date, patient and amount. Refresh, then Save |
 | Insurance Payment Fix | names the claims it leaves by patient and day of service, not by patient number |
 
 ## Corrected bugs of today
@@ -55,4 +56,4 @@ Everything in these windows that is no list of their own (types, clinics, accoun
 
 ## Tests
 
-`InsurancePaymentReadTests` and `DepositReadTests` open each window with a scratch database and a stand-in of the API over the same rows. They compare all texts and the picture both ways, count the calls, and see that opening asks the database nothing. The stand-in is no service: that the real one answers the same is for [the trial](../specs/api-trial.md).
+`InsurancePaymentReadTests` and `DepositReadTests` open each window with a scratch database and a stand-in of the API over the same rows. They compare all texts and the picture both ways, count the calls, and see that opening asks the database nothing. A deposit is saved through the API there too: what is stored, and what the window does when the save is refused. The stand-in is no service: that the real one answers the same is for [the trial](../specs/api-trial.md), whose [reads](READS-G10.md#the-reads-so-far) have these too.
