@@ -159,6 +159,8 @@ yield return new ReadTrial("Recalls.GetList") { Covers=new[] { "Recalls.GetList"
 | `AsShown` | what the window makes of the program's own result for this user: what it hides, masks or sorts. Name the decision |
 | `Writes` | the lines of the Audit Trail that opening it writes |
 
+A report is a line in `Reads/ReportReads.cs`: its entry in the Reports menu, its window, and what is chosen there before OK is pressed. What the page shows is taken from it by itself.
+
 2. Give the scratch database rows for it in `ReadsTests.SQL_START`, and the stand-in its answer in `Reads/ReadsStandIn.cs`. Run `ReadsTests`.
 3. What still differs against the service is a fault, or a row in `Allowed/Reads/<port note>.tsv` (in `Allowed/Reads/Service/` when it does not happen with the stand-in and its data): read, kind, table, column, the two values, and the port note with the letter of its section, which names the column.
 

@@ -345,8 +345,11 @@ namespace ApiTrialTests {
 					if(apiOperation==ApiOperations.ShowPatientField && readTrial.Rights.All(x => x==EnumPermType.PatientSSNView || x==EnumPermType.PatientDOBView)) {
 						continue;//one or the other by the field, so the specification says it in words
 					}
-					if(apiOperation==ApiOperations.GetRecordAuditTrail && readTrial.Rights.Length>0 && readTrial.Rights.All(x => apiOperation.Permission.Split(',').Contains(x.ToString()))) {
-						continue;//some of them by the kind of the record, in words too
+					if(apiOperation==ApiOperations.GetReportRun || apiOperation==ApiOperations.ListReportRunRows) {
+						continue;//the run of whoever started it, so nothing more is asked for
+					}
+					if((apiOperation==ApiOperations.GetRecordAuditTrail || apiOperation==ApiOperations.RunReport) && readTrial.Rights.Length>0 && readTrial.Rights.All(x => apiOperation.Permission.Split(',').Contains(x.ToString()))) {
+						continue;//some of them by the kind of the record or by the report's definition, in words too
 					}
 					string permission=string.Join(",",(apiOperation.Permission??"").Split(new[] { ',','|',' ' },StringSplitOptions.RemoveEmptyEntries).OrderBy(x => x,StringComparer.Ordinal));
 					if(permission!=rights) {

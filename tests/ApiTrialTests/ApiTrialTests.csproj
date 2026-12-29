@@ -10,6 +10,11 @@
     <ODOwnAssemblyInitialize>true</ODOwnAssemblyInitialize>
   </PropertyGroup>
   <ItemGroup>
+    <!-- What a report's page prints and exports, and an answer made from rows (Reads\ReportReads.cs, Reads\ReadsStandIn.cs). -->
+    <Compile Include="..\Shared\ReportPages.cs" Link="Shared\ReportPages.cs" />
+    <Compile Include="..\Shared\ReportStandIn.cs" Link="Shared\ReportStandIn.cs" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\..\CodeBase\xCodeBase.csproj" />
     <ProjectReference Include="..\..\DataConnectionBase\xDataConnectionBase.csproj" />
     <ProjectReference Include="..\..\OpenPmsDentalBusiness\OpenPmsDentalBusiness.csproj" />

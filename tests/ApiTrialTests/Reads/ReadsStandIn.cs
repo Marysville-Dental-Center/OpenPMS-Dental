@@ -16,6 +16,7 @@ using OpenPmsApi.Tests;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.Rows;
+using OpenPmsTestsShared;
 
 namespace ApiTrialTests.Reads {
 	public sealed class ReadsStandIn:IDisposable {
@@ -109,7 +110,7 @@ namespace ApiTrialTests.Reads {
 					if(path.StartsWith("/definitions",StringComparison.Ordinal)) {
 						return AnswerDefinition(recordedRequest,path);
 					}
-					ApiOperation? apiOperation=ReadLists.All.SelectMany(x => x.Operations).FirstOrDefault(x => x.Method==recordedRequest.Method && System.Text.RegularExpressions.Regex.IsMatch(path,"^"+x.PathTemplate.Replace("{PatNum}","[0-9]+")+"$"));
+					ApiOperation? apiOperation=ReadLists.All.SelectMany(x => x.Operations).FirstOrDefault(x => x.Method==recordedRequest.Method && System.Text.RegularExpressions.Regex.IsMatch(path,"^"+x.PathTemplate.Replace("{PatNum}","[0-9]+").Replace("{Report}","[A-Za-z]+")+"$"));
 					if(apiOperation==null) {
 						return null;
 					}
@@ -131,6 +132,7 @@ namespace ApiTrialTests.Reads {
 					JsonObject jsonObject=apiOperation==ApiOperations.GetAppointmentPeriod ? MakePeriod(mySqlConnection,dictQuery)
 						: apiOperation==ApiOperations.GetWaitingRoom ? new JsonObject { ["Covers"]=MakeCovers(),["Items"]=GetWaiting(mySqlConnection) }
 						: apiOperation==ApiOperations.ShowPatientField ? ShowField(mySqlConnection,recordedRequest,long.Parse(path.Split('/')[2],CultureInfo.InvariantCulture))
+						: apiOperation==ApiOperations.RunReport ? RunAdjustments(mySqlConnection,recordedRequest,path)
 						: apiOperation==ApiOperations.ListUserodApptViews ? MakeUserViews(mySqlConnection,dictQuery)
 						: MakePage(mySqlConnection,_arrayTables.Single(x => x.List!.OperationId==apiOperation.OperationId),dictQuery);
 					ActionOnAnswer?.Invoke(apiOperation.OperationId,jsonObject);
@@ -155,6 +157,44 @@ namespace ApiTrialTests.Reads {
 			mySqlCommand.ExecuteNonQuery();
 			DataRow dataRow=GetTable(mySqlConnection,"SELECT SSN,Birthdate FROM patient WHERE PatNum="+patNum).Rows[0];
 			return isSsn ? new JsonObject { ["SSN"]=(string)dataRow["SSN"] } : new JsonObject { ["Birthdate"]=ToDate((DateTime)dataRow["Birthdate"]) };
+		}
+
+		///<summary>The one report that is answered here: the others' answers are those of tests/BPROCTests (ReportsByApi*DbTests). The line of the Audit Trail first, as the service writes one for each run.</summary>
+		private JsonObject RunAdjustments(MySqlConnection mySqlConnection,RecordedRequest recordedRequest,string path) {
+			if(path!="/reports/Adjustments/Run") {
+				throw new NotSupportedException(path);
+			}
+			using MySqlCommand mySqlCommand=new MySqlCommand("INSERT INTO securitylog (PermType,UserNum,LogDateTime,LogText) VALUES ("+(int)EnumPermType.Reports+","+_userNum+",NOW(),'Adjustments report run.')",mySqlConnection);
+			mySqlCommand.ExecuteNonQuery();
+			ReportRunRequest reportRunRequest=JsonSerializer.Deserialize<ReportRunRequest>(recordedRequest.Body,ApiJson.Options)!;
+			List<long>? listAdjTypes=reportRunRequest.Options is JsonElement jsonElement && jsonElement.TryGetProperty("AdjTypes",out JsonElement jsonElementTypes) ? jsonElementTypes.Deserialize<List<long>>() : null;
+			string where="";
+			if(!HasRight(mySqlConnection,nameof(EnumPermType.ReportDailyAllProviders))) {
+				where+=" AND adjustment.ProvNum=(SELECT ProvNum FROM userod WHERE UserNum="+_userNum+")";
+			}
+			if(reportRunRequest.ProvNums!=null) {
+				where+=" AND adjustment.ProvNum IN ("+Join(reportRunRequest.ProvNums)+")";
+			}
+			if(reportRunRequest.ClinicNums!=null) {//0 is what has none, also with -1
+				where+=" AND GREATEST(adjustment.ClinicNum,0) IN ("+Join(reportRunRequest.ClinicNums)+")";
+			}
+			if(IsLimited(mySqlConnection)) {//theirs, and what has no clinic (READS-REPORTS, section 5)
+				where+=" AND (adjustment.ClinicNum<=0 OR adjustment.ClinicNum IN "+GetClinics()+")";
+			}
+			if(listAdjTypes!=null) {
+				where+=" AND AdjType IN ("+Join(listAdjTypes)+")";
+			}
+			ReportStandInTable reportStandInTable=new ReportStandInTable("Adjustments","","Date:Date","Patient:Text","ProvNum:Provider","ClinicNum:Clinic","AdjType:Definition","AdjNote:Text","Amount:Money:Sum");
+			DataTable table=GetTable(mySqlConnection,"SELECT AdjDate,LName,FName,MiddleI,adjustment.ProvNum,adjustment.ClinicNum,AdjType,AdjNote,AdjAmt FROM adjustment INNER JOIN definition ON DefNum=AdjType "
+				+"INNER JOIN patient ON patient.PatNum=adjustment.PatNum WHERE AdjDate BETWEEN '"+reportRunRequest.DateFrom?.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture)+"' AND '"
+				+reportRunRequest.DateTo?.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture)+"'"+where+" ORDER BY AdjDate,AdjNum");
+			foreach(DataRow dataRow in table.Rows) {
+				object? OrNull(string column) => Convert.ToInt64(dataRow[column],CultureInfo.InvariantCulture)<=0 ? null : dataRow[column];
+				string note=dataRow["AdjNote"].ToString()!;
+				reportStandInTable.Add(dataRow["AdjDate"],(dataRow["LName"]+", "+dataRow["FName"]+" "+dataRow["MiddleI"]).TrimEnd(),OrNull("ProvNum"),OrNull("ClinicNum"),dataRow["AdjType"],note=="" ? null : note,
+					Convert.ToDecimal(dataRow["AdjAmt"],CultureInfo.InvariantCulture));
+			}
+			return ReportStandIn.MakeRun("Adjustments",new[] { reportStandInTable });
 		}
 
 		///<summary>Adds one, reads it or deletes it, and tells of it.</summary>

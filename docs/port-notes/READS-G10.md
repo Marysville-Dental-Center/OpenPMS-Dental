@@ -87,6 +87,7 @@ Looked through for the same: no other list is read anew on each read of a screen
 | Select Patient ([READS-S1](READS-S1.md)) | the list for each box that somebody can type in, each order, two pages, Get All, the user's clinics |
 | The Audit Trail ([READS-AUDIT](READS-AUDIT.md)) | the window by each filter, with its own line in the log, and the audit button of each of the 7 kinds of record. Only lines up to yesterday, as the trial writes some today |
 | Tasks and the inbox ([READS-TASKS](READS-TASKS.md)) | a tab or an open list with its notes, attachments and figures; Search; the tasks of an appointment; every list; the tasks that the user follows; the alerts; the unfinalized payments; a box of the e-mail inbox. A user limited to clinics sees only the tasks of these and of no clinic, as the owner decided for the API (T1); the direct answer is cut to that before it is compared |
+| The standard reports ([READS-REPORTS](READS-REPORTS.md)) | so far three: Production and Income (monthly by each date of the write-offs, daily, with and without unearned money), Adjustments (all, by clinic, by type) and the list of Unfinalized Insurance Payments, the first two for the two months with the most rows and for one without any. Opened from the Reports menu, chosen in the report's own window; compared are the titles, the columns, the rows in their order and the sums, and the line of the Audit Trail |
 | Account | its time only (`TimeReads.cs`): the program does not read it through the API yet, so nothing is compared |
 | The Family module ([READS-S3](READS-S3.md)) | a patient as the module shows them, and showing a masked number or birth date. The pop-ups are not compared: the program reads them apart from the module's data. Nor is a patient whose subscription has no plan: the program repairs it while it reads, the API only names it |
 
@@ -133,6 +134,8 @@ Run it alone with `-Areas Reads -Action stream`.
 
 ## Open
 
+- **The reports against the service.** They ran direct against direct, and Adjustments through the stand-in; no run against the service yet.
+- **The other reports of groups 1 and 2** of [READS-REPORTS](READS-REPORTS.md#the-reports-after-the-first-three-definitions-and-the-order), and each of them in a practice without clinics: the trial's data have clinics.
 - **The complete run against the service's next build,** with rows for the 39 reads that had none, and for showing a Social Security number, which the data had nothing for.
 - **The lists while the event stream runs,** against a build that names the feature `Position` in its capabilities. 5b0aa0ed does not, so the program does not ask for it, and that run stopped there.
 - The stand-in's appointments have no procedures, insurance or laboratory cases, so its run does not show their columns filled; `FB2Tests/AppointmentPeriodCompareTests` does, and the kit's data have them.

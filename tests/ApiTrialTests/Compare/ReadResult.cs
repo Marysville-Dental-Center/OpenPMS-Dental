@@ -36,7 +36,11 @@ namespace ApiTrialTests {
 		public const string COLUMN_OF="(of)";
 		public const string COLUMN_VALUE="(value)";
 		public const string COLUMN_KEY="(key)";
+		///<summary>In a DataTable's ExtendedProperties: IsBeside.</summary>
+		public const string BESIDE="ReadTableBeside";
 		public string Name { get; }
+		///<summary>What stands around the rows that were read, such as a report's titles: compared, and not counted as data.</summary>
+		public bool IsBeside { get; set; }
 		public List<ReadColumn> Columns { get; }=new List<ReadColumn>();
 		public List<string?[]> Rows { get; private set; }=new List<string?[]>();
 		///<summary>The method gave null: neither an empty list nor an empty object.</summary>
@@ -103,7 +107,7 @@ namespace ApiTrialTests {
 		}
 
 		///<summary>The rows of its first table, for the report; of the tables within it when it is only their frame (a DataSet).</summary>
-		public int CountRows => Tables.Count==0 ? 0 : Tables[0].Columns.Count==0 ? Tables.Sum(x => x.Rows.Count) : Tables[0].Rows.Count;
+		public int CountRows => Tables.Count==0 ? 0 : Tables[0].Columns.Count==0 ? Tables.Where(x => !x.IsBeside).Sum(x => x.Rows.Count) : Tables[0].Rows.Count;
 
 		public static ReadResult Make(object? value) {
 			ReadResult readResult=new ReadResult();
@@ -153,6 +157,7 @@ namespace ApiTrialTests {
 		}
 
 		private static void AddDataTable(ReadTable readTable,DataTable dataTable,string keyOf) {
+			readTable.IsBeside=dataTable.ExtendedProperties.ContainsKey(ReadTable.BESIDE);
 			if(keyOf!="") {
 				AddColumn(readTable,ReadTable.COLUMN_OF,"String");
 			}

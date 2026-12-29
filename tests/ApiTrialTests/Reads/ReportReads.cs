@@ -1,0 +1,241 @@
+// READS-G10: the standard reports (RD-8, docs/port-notes/READS-REPORTS.md), as staff open them: from the Reports menu, with the choices made in the report's own window. What the page or the list then shows is
+// compared: titles, columns, rows in their order, sums. Not the picture of the page: both ways draw it from these tables with the same code (tests/BPROCTests, ReportsByApi*DbTests).
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Data;
+using System.Globalization;
+using System.Linq;
+using System.Windows.Forms;
+using OpenPmsDental;
+using OpenPmsDental.ReportingComplex;
+using OpenPmsDental.UI;
+using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.ReportsArea;
+using OpenPmsTestsShared;
+
+namespace ApiTrialTests.Reads {
+	public static class ReportReads {
+		public const string PRODUCTION="Report, Production and Income";
+		public const string ADJUSTMENTS="Report, Adjustments";
+		public const string UNFINALIZED="Report, Unfinalized Insurance Payments";
+		///<summary>Nothing was done in it.</summary>
+		private static readonly DateTime _dateBefore=new DateTime(1950,1,1);
+
+		public static IEnumerable<ReadTrial> Get() {
+			yield return Make(PRODUCTION,GetProductionCases);
+			yield return Make(ADJUSTMENTS,GetAdjustmentsCases);
+			//A list of what is open, without a period
+			yield return Make(UNFINALIZED,x => new[] { MakeCase("all that are open",DisplayReports.ReportNames.UnfinalizedInsPay,"UnfinalizedInsPay",new ReportRunRequest(),nameof(FormRpUnfinalizedInsPay),(form,dataSet) => dataSet.Tables.Add(MakeGridTable(form))) });
+		}
+
+		///<summary>The menu writes a line for each report that it opens, and so does the service for each run (READS-REPORTS, "Built: the common part").</summary>
+		private static ReadTrial Make(string name,Func<ReadData,IEnumerable<ReadCase>> cases) {
+			return new ReadTrial(name) { Covers=new[] { "ReportRuns.Run" },Rights=new[] { EnumPermType.Reports },Writes=new[] { EnumPermType.Reports },IsLineEachTime=true,Cases=cases,
+				Operations=new[] { ApiOperations.RunReport,ApiOperations.GetReportRun,ApiOperations.ListReportRunRows } };
+		}
+
+		#region The cases
+		///<summary>The first and the last day of the two months with the most rows. Blank days are no month.</summary>
+		private static List<(DateTime from,DateTime to)> GetMonths(ReadData readData,string table,string column,string where="TRUE") {
+			return readData.GetDates("SELECT DATE_FORMAT("+column+",'%Y-%m-01') FROM "+table+" WHERE "+column+">'1900-01-01' AND "+where+" GROUP BY 1 ORDER BY COUNT(*) DESC,1 DESC LIMIT 2").Select(x => ToMonth(x)).ToList();
+		}
+
+		private static (DateTime from,DateTime to) ToMonth(DateTime date) {
+			return (date,date.AddMonths(1).AddDays(-1));
+		}
+
+		private static string ToText((DateTime from,DateTime to) period) {
+			return period.from.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture)+" to "+period.to.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture);
+		}
+
+		private static ReportRunRequest ToRequest((DateTime from,DateTime to) period) {
+			return new ReportRunRequest { DateFrom=DateOnly.FromDateTime(period.from),DateTo=DateOnly.FromDateTime(period.to) };
+		}
+
+		private static IEnumerable<ReadCase> GetProductionCases(ReadData readData) {
+			ReadCase MakeProduction((DateTime from,DateTime to) period,string view,string writeOffs,bool isUnearned) {
+				return MakeCase(view+" "+ToText(period)+", "+writeOffs+(isUnearned ? ", with unearned" : ""),"ODMoreOptions","ProductionIncome",ToRequest(period),nameof(FormRpProdInc),(form,dataSet) => {
+					WindowParts.Get<RadioButton>(form,"radio"+view).Checked=true;
+					WindowParts.Get<RadioButton>(form,"radioWriteoff"+writeOffs).Checked=true;
+					Check(form,"checkUnearned",isUnearned);
+					ChooseAll(form);
+					if(PrefC.HasClinicsEnabled) {
+						Check(form,"checkClinicInfo",true);
+						Check(form,"checkClinicBreakdown",true);
+					}
+					WindowParts.Get<Control>(form,"textDateFrom").Text=period.from.ToShortDateString();
+					WindowParts.Get<Control>(form,"textDateTo").Text=period.to.ToShortDateString();
+					WindowParts.Press(form,"butOK_Click");
+				});
+			}
+			foreach((DateTime from,DateTime to) period in GetMonths(readData,"procedurelog","ProcDate","ProcStatus="+(int)ProcStat.C)) {
+				yield return MakeProduction(period,"Monthly","Pay",true);
+				yield return MakeProduction(period,"Monthly","Proc",false);
+				yield return MakeProduction(period,"Monthly","Both",true);
+				yield return MakeProduction(period,"Daily","Both",true);
+			}
+			yield return MakeProduction(ToMonth(_dateBefore),"Monthly","Pay",true);
+		}
+
+		private static IEnumerable<ReadCase> GetAdjustmentsCases(ReadData readData) {
+			ReadCase MakeAdjustments((DateTime from,DateTime to) period,string choice,Action<Form> actionChoose) {
+				return MakeCase(ToText(period)+choice,"ODAdjustments","Adjustments",ToRequest(period),nameof(FormRpAdjSheet),(form,dataSet) => {
+					WindowParts.Get<MonthCalendarOD>(form,"date1").SelectionStart=period.from;
+					WindowParts.Get<MonthCalendarOD>(form,"date2").SelectionStart=period.to;
+					ChooseAll(form);
+					actionChoose(form);
+					WindowParts.Press(form,"butOK_Click");
+				});
+			}
+			foreach((DateTime from,DateTime to) period in GetMonths(readData,"adjustment","AdjDate")) {
+				yield return MakeAdjustments(period,"",x => { });
+				if(PrefC.HasClinicsEnabled && !readData.User.ClinicIsRestricted) {
+					yield return MakeAdjustments(period,", what has no clinic and the first clinic",form => {
+						Check(form,"checkAllClin",false);
+						OpenPmsDental.UI.ListBox listClin=WindowParts.Get<OpenPmsDental.UI.ListBox>(form,"listClin");
+						listClin.ClearSelected();
+						listClin.SetSelected(0);
+						listClin.SetSelected(1);
+					});
+				}
+				List<long> listShown=Defs.GetDefsForCategory(DefCat.AdjTypes,true).Select(x => x.DefNum).ToList();//as the window lists them
+				foreach(long defNum in readData.GetNums("SELECT AdjType FROM adjustment GROUP BY AdjType ORDER BY COUNT(*) DESC,AdjType").Where(listShown.Contains).Take(1)) {
+					yield return MakeAdjustments(period,", AdjType "+defNum.ToString(CultureInfo.InvariantCulture),form => {
+						Check(form,"checkAllAdjs",false);
+						WindowParts.Get<OpenPmsDental.UI.ListBox>(form,"listType").SetSelected(listShown.IndexOf(defNum));
+					});
+				}
+			}
+			yield return MakeAdjustments(ToMonth(_dateBefore),"",x => { });
+		}
+		#endregion The cases
+
+		#region The window
+		private static void Check(Form form,string box,bool isChecked) {
+			WindowParts.Get<OpenPmsDental.UI.CheckBox>(form,box).Checked=isChecked;
+		}
+
+		///<summary>Every provider, unless the window has only the user's own, and every clinic.</summary>
+		private static void ChooseAll(Form form) {
+			OpenPmsDental.UI.CheckBox checkAllProv=WindowParts.Get<OpenPmsDental.UI.CheckBox>(form,"checkAllProv");
+			checkAllProv.Checked=checkAllProv.Enabled;
+			if(PrefC.HasClinicsEnabled) {
+				Check(form,"checkAllClin",true);
+			}
+		}
+
+		///<summary>The menu does not open a report for a user who may not run it. So that the service is asked all the same, the question is then put without the window: it has to refuse.</summary>
+		///<param name="internalName">Of the entry in the menu.</param>
+		///<param name="actionInWindow">Chooses and presses OK; for a window that shows the list itself, takes what it shows.</param>
+		private static ReadCase MakeCase(string name,string internalName,string report,ReportRunRequest reportRunRequest,string window,Action<Form,DataSet> actionInWindow) {
+			Func<object?> open=() => Open(internalName,window,actionInWindow);
+			return new ReadCase(name,open,Security.IsAuthorized(EnumPermType.Reports,true) ? open : () => new ReportRuns().Run(report,reportRunRequest));
+		}
+
+		private static DataSet Open(string internalName,string window,Action<Form,DataSet> actionInWindow) {
+			DataSet dataSet=new DataSet();
+			List<string> listSaid=SideHost.RunInWindows(new Dictionary<string,Action<Form>> { [window]=form => actionInWindow(form,dataSet),[nameof(FormReportComplex)]=form => AddPage(dataSet,form) },() => {
+				DisplayReport displayReport=DisplayReports.GetByInternalName(internalName)??throw new InvalidOperationException("The Reports menu has no "+internalName+".");
+				if(FormReportsMore.OpenReportHelper(displayReport,DateTime.Today)==ReportNonModalSelection.UnfinalizedInsPay) {//as the main window does
+					using FormRpUnfinalizedInsPay formRpUnfinalizedInsPay=new FormRpUnfinalizedInsPay();
+					formRpUnfinalizedInsPay.ShowDialog();
+				}
+			});
+			if(listSaid.Exists(x => x.StartsWith(SideHost.FAILED,StringComparison.Ordinal) || x.StartsWith("Not possible",StringComparison.Ordinal))) {
+				throw new ApplicationException(string.Join(" | ",listSaid));//else both ways failing alike would be the same
+			}
+			DataTable tableSaid=MakeBeside("Said","Text");
+			listSaid.ForEach(x => tableSaid.Rows.Add(x));
+			dataSet.Tables.Add(tableSaid);
+			return dataSet;
+		}
+		#endregion The window
+
+		#region What it shows
+		private static DataTable MakeGridTable(Form form) {
+			GridOD gridOD=WindowParts.Get<GridOD>(form,"gridMain");
+			DataTable table=new DataTable("List");
+			AddColumns(table,gridOD.Columns.Select(x => x.Heading));
+			foreach(GridRow gridRow in gridOD.ListGridRows) {
+				table.Rows.Add(gridRow.Cells.Select(x => (object)TrimBlank(x.Text)).ToArray());
+			}
+			return table;
+		}
+
+		///<summary>What stands around the rows: compared, and not counted as data.</summary>
+		private static DataTable MakeBeside(string name,params string[] arrayColumns) {
+			DataTable table=new DataTable(name);
+			table.ExtendedProperties[ReadTable.BESIDE]=true;
+			foreach(string column in arrayColumns) {
+				table.Columns.Add(column);
+			}
+			return table;
+		}
+
+		///<summary>Two may have the same heading.</summary>
+		private static void AddColumns(DataTable table,IEnumerable<string> headings) {
+			foreach(string heading in headings) {
+				table.Columns.Add((table.Columns.Count+1).ToString(CultureInfo.InvariantCulture)+" "+heading);
+			}
+		}
+
+		///<summary>The program's name of a patient without a middle initial ends with a blank, the service's does not (READS-REPORTS, "Built: the first three reports"). Nobody sees it.</summary>
+		private static string TrimBlank(string? text) {
+			return (text??"").TrimEnd(' ');
+		}
+
+		///<summary>The page's texts, and each of its tables as its Export writes it, which is as the page shows it.</summary>
+		private static void AddPage(DataSet dataSet,Form form) {
+			ReportComplex reportComplex=WindowParts.Get<ReportComplex>(form,"_myReport");
+			(string file,string pages)=ReportPages.PrintSubmitted(reportComplex);//printing it works out the sums below the tables
+			DataTable tableTexts=MakeBeside("Texts","Text");
+			void AddText(string place,object text) => tableTexts.Rows.Add(place+": "+text);//so that a difference says where it stands
+			string title=form.Text;
+			if(reportComplex.AsOfText!="") {
+				title=title.Replace(" - as of "+reportComplex.AsOfText,"");//when the rows were read: only an answer has it
+			}
+			AddText("Title bar",title);
+			AddText("Pages",pages.Split("\r\n").Length);
+			string[] arrayLines=file.Split("\r\n");
+			int line=0;
+			int count=0;
+			foreach(ReportObject reportObject in reportComplex.ReportObjects) {
+				if(!(reportObject is QueryObject queryObject)) {
+					if(!string.IsNullOrWhiteSpace(reportObject.StaticText)) {
+						AddText("Page",reportObject.StaticText);
+					}
+					continue;
+				}
+				count++;
+				string place="Table "+count.ToString(CultureInfo.InvariantCulture);
+				string titleTable=queryObject.GetGroupTitle().StaticText;
+				AddText(place+", title",titleTable);
+				line+=titleTable.Split("\r\n").Length;
+				DataTable table=new DataTable(place.Replace(" ",""));
+				AddColumns(table,arrayLines[line++].Split('\t'));
+				for(int i=0;i<queryObject.ExportTable.Rows.Count;i++) {
+					string[] arrayCells=arrayLines[line++].Split('\t');
+					if(arrayCells.Skip(table.Columns.Count).Any(x => x!="")) {
+						throw new InvalidOperationException(place+" has a row with more cells than columns.");
+					}
+					table.Rows.Add(arrayCells.Take(table.Columns.Count).Select(x => (object)TrimBlank(x)).ToArray());
+				}
+				dataSet.Tables.Add(table);
+				AddText(place+", sums",string.Join(" ",arrayLines[line++].Split(new[] { '\t',' ' },StringSplitOptions.RemoveEmptyEntries)));
+				foreach(ReportObject reportObjectBelow in queryObject.ReportObjects) {
+					if(reportObjectBelow.SectionType==AreaSectionType.GroupFooter && reportObjectBelow.ObjectType==ReportObjectType.TextObject && !string.IsNullOrWhiteSpace(reportObjectBelow.StaticText)) {
+						AddText(place+", "+reportObjectBelow.Name,reportObjectBelow.StaticText);
+					}
+				}
+			}
+			if(line!=arrayLines.Length-1) {//the last one is blank
+				throw new InvalidOperationException("The file has "+(arrayLines.Length-1)+" lines, and the page's tables "+line+".");
+			}
+			dataSet.Tables.Add(tableTexts);
+		}
+		#endregion What it shows
+	}
+}

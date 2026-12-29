@@ -90,6 +90,16 @@ INSERT INTO vaccinepat (VaccinePatNum,VaccineDefNum,DateTimeStart,DateTimeEnd,Ad
   (8000002,0,@day,@day,1.25,0,'LOT2',8000001,'Sample note','','',0);
 INSERT INTO vaccineobs (VaccineObsNum,VaccinePatNum,ValReported,VaccineObsNumGroup,UcumCode,MethodCode,DateObs) VALUES
   (8000001,8000001,'V01',8000001,'','',@day),(8000002,8000001,'20330501',8000001,'','',@day);
+INSERT INTO patient (PatNum,LName,FName,MiddleI,Guarantor,PriProv,ClinicNum) VALUES (8000009,'Example','Di','Q',8000009,1,6000001);
+SET @adjtype=(SELECT MIN(DefNum) FROM definition WHERE Category=1 AND IsHidden=0);
+SET @month=DATE_FORMAT(CURDATE(),'%Y-%m-01');
+INSERT INTO adjustment (AdjNum,AdjDate,AdjAmt,PatNum,AdjType,ProvNum,AdjNote,ProcDate,DateEntry,ClinicNum) VALUES
+  (8000001,@month,-12.5,8000001,@adjtype,1,'Sample note',@month,@month,6000001),
+  (8000002,@month,-7.25,8000009,@adjtype,2,'',@month,@month,6000002),
+  (8000003,@month,30,8000003,@adjtype,0,'',@month,@month,0),
+  (8000004,@month + INTERVAL 1 DAY,4.1,8000009,@adjtype,1,'',@month,@month,-1),
+  (8000005,@month + INTERVAL 2 DAY,-1,8000002,@adjtype+1,1,'',@month,@month,6000001),
+  (8000006,@month + INTERVAL 2 DAY,-2,8000001,@adjtype,1,'',@month,@month,6000003);
 INSERT INTO userodapptview (UserNum,ClinicNum,ApptViewNum) VALUES (6000001,0,2),(6000001,6000001,3),(6000005,6000001,4);";
 
 		internal static string FolderAllowed => RepoFile.Find("tests","ApiTrialTests","Allowed","Reads");
@@ -122,7 +132,9 @@ INSERT INTO userodapptview (UserNum,ClinicNum,ApptViewNum) VALUES (6000001,0,2),
 			ApiOperation[] arrayOperationsElsewhere=new[] { ApiOperations.GetFamilyModule,ApiOperations.SearchPatients,ApiOperations.GetAuditTrail,ApiOperations.GetRecordAuditTrail,
 				ApiOperations.GetTaskView,ApiOperations.SearchTasks,ApiOperations.GetTaskListTree,ApiOperations.GetMyTasks,ApiOperations.GetMyAlertItems,ApiOperations.CountUnfinalizedInsPayments,
 				ApiOperations.SearchEmailMessages,ApiOperations.GetAccountModule };//the last is only timed
-			List<ReadTrial> listReadTrials=ReadLists.All.Where(x => !x.Operations.Intersect(arrayOperationsElsewhere).Any()).ToList();
+			//These reports' answers: BPROCTests, ReportsByApiProdIncDbTests and ReportsByApiDailyDbTests; that the windows ask the service and show its answer is tried here with Adjustments
+			string[] arrayReportsElsewhere=new[] { ReportReads.PRODUCTION,ReportReads.UNFINALIZED };
+			List<ReadTrial> listReadTrials=ReadLists.All.Where(x => !x.Operations.Intersect(arrayOperationsElsewhere).Any() && !arrayReportsElsewhere.Contains(x.Name)).ToList();
 			ReadRun readRun=Run(isRouted:true,string.Join(";;",listReadTrials.Select(x => x.Name)),isMeasured:true,pathKnown:RepoFile.Find("tests","ApiTrialTests","KnownFaults","Reads","stand-in.tsv"));
 			Assert.AreEqual("",string.Join("\r\n",readsStandIn.Problems));
 			Assert.IsTrue(readRun.IsAsKnown,readRun.ToString());
@@ -242,6 +254,24 @@ INSERT INTO userodapptview (UserNum,ClinicNum,ApptViewNum) VALUES (6000001,0,2),
 					Write(mySqlConnection,userNum);
 				}
 			},"Wrote.*securitylog.*a second one for the same showing");
+		}
+
+		///<summary>An amount in a row, and a sum that does not fit the rows: each is told by its place.</summary>
+		[TestMethod]
+		public void AReport_AnAmount_AndASum_AreFound() {
+			AssertFound(ReportReads.ADJUSTMENTS,TrialUser.Administrator,x => x.ActionOnAnswer=(operationId,jsonObject) => {
+				JsonNode? jsonNodeRow=jsonObject["Tables"]![0]!["Rows"]!.AsArray().FirstOrDefault();
+				if(jsonNodeRow!=null) {//the month without any has none
+					jsonNodeRow[6]=0.01m;
+				}
+			},"DIFFERENT",@"result\.Table1\..*Amount");
+			AssertFound(ReportReads.ADJUSTMENTS,TrialUser.Administrator,x => x.ActionOnAnswer=(operationId,jsonObject) => jsonObject["Tables"]![0]!["Sums"]!["Amount"]=0.01m,"DIFFERENT",@"result\.Texts\.Text.*sums");
+		}
+
+		///<summary>A run that fails is told in a message, and no page opens.</summary>
+		[TestMethod]
+		public void AReportThatFails_IsFound() {
+			AssertFound(ReportReads.ADJUSTMENTS,TrialUser.Administrator,x => x.ActionOnAnswer=(operationId,jsonObject) => jsonObject["State"]="Failed","DIFFERENT",@"result\.Said",@"result\.Table1");
 		}
 
 		[TestMethod]

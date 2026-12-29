@@ -25,7 +25,7 @@ namespace OpenPmsDentalBusiness {
 				whereType=" AND adjustment.AdjType IN("+string.Join(",",listAdjType)+") ";
 			}
 			string query="SELECT adjustment.AdjDate,"
-					+DbHelper.Concat("patient.LName","', '","patient.FName","' '","patient.MiddleI")+","
+					+DbHelper.Concat("patient.LName","', '","patient.FName","' '","IFNULL(patient.MiddleI,'')")+","//an old row can have none at all: the whole name would be blank
 					+"provider.Abbr,";
 			if(hasClinicsEnabled) {
 				query+="IF(clinic.IsHidden,CONCAT(clinic.Abbr,'("+POut.String(Lans.g("FormRpAdjSheet","hidden"))+")'),clinic.Abbr) Clinic,";

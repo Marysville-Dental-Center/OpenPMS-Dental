@@ -392,6 +392,17 @@ namespace ApiTrialTests {
 			return Run(command==RACE_FIRST ? trialRace.First : command==RACE_SECOND ? trialRace.Second : trialRace.SayAfter,_trialContext);
 		}
 
+		///<summary>For a read that is made in a window (Reads/ReportReads): what is done in each window that opens, by the name of its class. Gives the windows and messages in their order.</summary>
+		internal static List<string> RunInWindows(Dictionary<string,Action<System.Windows.Forms.Form>> dictWindows,Action action) {
+			TrialContext trialContext=new TrialContext(_folder);
+			foreach(KeyValuePair<string,Action<System.Windows.Forms.Form>> window in dictWindows) {
+				trialContext.Windows[window.Key]=window.Value;
+			}
+			SetContext(trialContext);
+			action();
+			return trialContext.Said;
+		}
+
 		private static void SetContext(TrialContext trialContext) {
 			_trialContext.DeleteFolder();
 			_trialContext=trialContext;
