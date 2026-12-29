@@ -41,7 +41,7 @@ Where the program shows something else than before, whichever way it reads.
 | "Discount Plan" here, with a plan shown for another date | as of today | as of that date; empty when the subscription has not begun or has ended by then | the same |
 | "Individual Insurance" of the dashboard, when a module tells it of a patient without the claim history | the history of the patient shown before | the patient's own | a fault. `DashboardInsuranceDbTests` |
 
-The figures of the three boxes are worked out in one place, `BenefitsLeft`, for the module, the Account and the dashboard; the boxes only show them.
+The figures of the three boxes are worked out in one place, `BenefitsLeft`, for the module, the Account, the dashboard and the Insurance Remaining window, which had a copy of its own with the same amounts; the boxes only show them.
 
 ## Published since
 
