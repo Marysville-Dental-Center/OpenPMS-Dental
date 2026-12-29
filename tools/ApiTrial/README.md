@@ -15,6 +15,7 @@ It needs MariaDB 10.11 on `127.0.0.1:3306` (root; a password, if any, in `SYNTH_
 | `New-TrialStart.ps1` | makes a scratch database of its own, fills it, checks it, writes the dump and drops the database, whatever happened |
 | `practice.sql` | what [SyntheticData](../SyntheticData/README.md) leaves out: three clinics, the trial's users, supplies, the time clock; and every outside connection off |
 | `old-rows.sql` | the kinds of rows that an older database carries. Plain SQL that needs only a new database, so it can be run over another start too |
+| `read-rows.sql` | made-up patients that no action uses, with what the reads of Edit Patient, its referral windows and the Images module show |
 | `column-rows.sql` | after `old-rows.sql`: a row with a zero date for each date column, and one with NULL for each text column that may hold it. Made by `New-ColumnRows.ps1` |
 | `New-ColumnRows.ps1`, `column-values.txt` | the script that writes `column-rows.sql` from the schema, and what the rows hold where the schema does not say it |
 | `Run-ApiTrial.ps1` | runs the trial against the service's kit ([how](../../tests/ApiTrialTests/README.md)) |
