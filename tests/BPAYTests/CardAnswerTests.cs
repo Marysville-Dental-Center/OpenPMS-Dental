@@ -306,6 +306,54 @@ namespace BPAYTests {
 			}
 		}
 
+		///<summary>The insurance payment's window charges an insurer's card, which belongs to no patient: nothing is offered that needs one. A card that was charged by mistake can be given back.</summary>
+		[TestMethod]
+		public void AnInsurersCard_PayConnectOffersOnlyWhatWorksWithoutAPatient() {
+			SetUpPayConnect();
+			foreach(bool isInsurers in new[] { true,false }) {
+				Patient patient=isInsurers ? new Patient() : BPayDb.CreatePatient("Offered");
+				LedgerWindowRig.Run(() => {
+					FormPayConnect2 formPayConnect2=new FormPayConnect2(0,patient,new CreditCard { PayConnectToken="tok-1" },50);//with a card, so that no payment form is loaded here
+					LedgerWindowRig.WithOpen(formPayConnect2,() => {
+						LedgerWindowRig.Get<RadioButton>(formPayConnect2,"radioRefund").Checked=true;
+						LedgerWindowRig.Get<RadioButton>(formPayConnect2,"radioSale").Checked=true;//the box came back
+						Assert.AreEqual(!isInsurers,LedgerWindowRig.Get<Control>(formPayConnect2,"checkSaveToken").Visible);
+						Assert.AreEqual(!isInsurers,LedgerWindowRig.Get<Control>(formPayConnect2,"radioAuthorization").Enabled);
+						Assert.AreEqual(!isInsurers,LedgerWindowRig.Get<Control>(formPayConnect2,"sigBoxWrapper").Enabled);
+						Assert.IsTrue(LedgerWindowRig.Get<Control>(formPayConnect2,"radioVoid").Enabled);
+						Assert.IsTrue(LedgerWindowRig.Get<Control>(formPayConnect2,"radioRefund").Enabled);
+					});
+				});
+			}
+		}
+
+		///<summary>An insurer's card charged by mistake: the money goes back, the insurance payment's note says so, and there is no patient's payment and no saved card.</summary>
+		[TestMethod]
+		public void AnInsurersCard_IsVoidedAndRefundedThroughPayConnect() {
+			SetUpPayConnect();
+			foreach((string radio,string type,string word) in new[] { ("radioVoid","Sale","VOID"),("radioRefund","Refund","RETURN") }) {
+				_fakeHttpHandler.SetDefault((request,ct) => Task.FromResult(FakeHttpHandler.MakeResponse(HttpStatusCode.OK,PayConnectJson("R-2","Approved",type))));
+				string? note=null;
+				List<string> listMessages=LedgerWindowRig.Run(() => {
+					using FormPayment formPayment=new FormPayment(new Patient(),new Family(),new Payment(),false);
+					note=formPayment.MakePayConnectTransaction(50);
+				},funcDialog:form => {
+					if(!(form is FormPayConnect2)) {
+						return false;
+					}
+					LedgerWindowRig.Get<RadioButton>(form,radio).Checked=true;
+					LedgerWindowRig.Get<Control>(form,"textRefNumber").Text="R-1";
+					LedgerWindowRig.Call(form,"butSave_Click");
+					return true;
+				});
+				string messages=radio+": "+note+"\n"+string.Join("\n",listMessages);
+				StringAssert.Contains(note??"","R-2",messages);
+				StringAssert.Contains(note??"",word,messages);
+			}
+			Assert.AreEqual("0",DataCore.GetScalar("SELECT COUNT(*) FROM payment WHERE PatNum=0"));
+			Assert.AreEqual("0",DataCore.GetScalar("SELECT COUNT(*) FROM creditcard WHERE PatNum=0"));
+		}
+
 		///<summary>PayConnect's window with a saved card and its Save button.</summary>
 		private (Patient patient,Payment payment,List<string> listMessages) RunSale(Action<FormPayment> action) {
 			(Patient patient,Payment payment)=NewPayment();

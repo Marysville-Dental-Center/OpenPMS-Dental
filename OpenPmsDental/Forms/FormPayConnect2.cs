@@ -74,6 +74,8 @@ namespace OpenPmsDental {
 		public string NumberOriginal => textRefNumber.Text;
 		///<summary>The payment form is shown: the card may be charged on it at any time.</summary>
 		private bool _isHostedFormStarted;
+		///<summary>False when the practice doesn't save cards, and for an insurer's card, which belongs to no patient.</summary>
+		private bool _canSaveCard;
 		///<summary>What the payment form that is shown charges.</summary>
 		private int _amountInCentsHostedForm;
 
@@ -123,17 +125,16 @@ namespace OpenPmsDental {
 				Text+=" - "+Lan.g(this,"SANDBOX (test mode, nothing is charged)");
 			}
 			//Hide it here to override the enable/disable changes between terminal/webservice checked methods.
-			checkSaveToken.Visible=!PIn.Bool(ProgramProperties.GetPropVal(_program.ProgramNum,PayConnect.ProgramProperties.PayConnectPreventSavingNewCC,_clinicNum));
-			if(_patient==null) {//Prepaid card
-				radioAuthorization.Enabled=false;
-				radioVoid.Enabled=false;
-				radioRefund.Enabled=false;
-				checkSaveToken.Visible=false;
+			_canSaveCard=!PIn.Bool(ProgramProperties.GetPropVal(_program.ProgramNum,PayConnect.ProgramProperties.PayConnectPreventSavingNewCC,_clinicNum));
+			if(GetPatNumForLog()==0) {//An insurer's card, from the insurance payment's window. A void or a refund stays: the card may have been charged by mistake.
+				radioAuthorization.Enabled=false;//it moves no money, and no payment is there to capture it from
+				_canSaveCard=false;
 				sigBoxWrapper.Enabled=false;
 			}
 			else {//Other cards
 				checkSaveToken.Checked=PrefC.GetBool(PrefName.StoreCCtokens);
 			}
+			checkSaveToken.Visible=_canSaveCard;
 			if(!PIn.Bool(ProgramProperties.GetPropVal(_program.ProgramNum,"TerminalProcessingEnabled",_clinicNum))){
 				groupProcessMethod.Visible=false;
 				//it is hidden but is still "checked" so the process transaction method knows which service to use.
@@ -911,7 +912,7 @@ namespace OpenPmsDental {
 				checkSaveToken.Visible=false;
 				return;
 			}
-			checkSaveToken.Visible=true;
+			checkSaveToken.Visible=_canSaveCard;
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {

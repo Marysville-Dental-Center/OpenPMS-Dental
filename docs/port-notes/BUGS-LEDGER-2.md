@@ -432,3 +432,6 @@ Tests: `tests/BPAYTests/ClinicOfChargeTests` (4).
 
 - **The terminal of Global Payments V1** had .NET's own limit of 100 seconds, though its program answers only when the patient is done; what came later was a charge in doubt. It has 190 seconds now, as PayConnect's terminals.
   The payment window waits for it as before, so it may wait that much longer. Test: `ATerminal_HasAsLongAsTheOthers`.
+- **An insurer's card in PayConnect's window** came with an empty patient, which the window didn't notice: it offered Auth, Save Card and the signature. None is offered now; Void and Refund stay, because a card may be
+  charged by mistake, and they work without a patient. Save Card came back too when the transaction type was changed, also where the practice prevents saving cards. Tests:
+  `AnInsurersCard_PayConnectOffersOnlyWhatWorksWithoutAPatient`, `AnInsurersCard_IsVoidedAndRefundedThroughPayConnect`.

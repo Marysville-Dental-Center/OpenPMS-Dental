@@ -1031,6 +1031,9 @@ An old database can hold an empty date in another form than Open PMS writes toda
   check. Before, any error of PayConnect's was taken for "not charged".
 - **A card company that approves only a part of the amount:** the program names the approved amount, in the payment window, in Credit Card Transactions and in the alert about a payment page that was closed. Before,
   it was taken for a decline, although that part had been charged.
+- **An insurance company's card, charged with PayConnect from the insurance payment:** the window no longer offers to save the card, to authorize only or to sign. A saved one belonged to no patient. Void and Refund
+  stay, for a card that was charged by mistake.
+- PayConnect's window no longer offers Save Card after a change of the transaction type when the practice turned the saving of cards off.
 - **Global Payments V1's terminal waits up to 190 seconds for the patient,** as PayConnect's does. Before, Open PMS gave up after 100 seconds, while the terminal could still charge the card.
 - **With several clinics, a card transaction is sent with the right clinic's account.** Global Payments V1's web page charges the card on the account of the payment's clinic, and its refunds and voids, as X-Web's,
   go to the account that made the charge. Before, they went to the account of the patient's clinic: a refund or void of another clinic's charge was refused, or the money went to the wrong clinic's account.
