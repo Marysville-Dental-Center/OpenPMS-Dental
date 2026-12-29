@@ -163,7 +163,7 @@ namespace OpenPmsApi.Tests {
 					B.Cache.Refresh(B.InvalidType.AllLocal);
 					string values=string.Join(",",patientSearchPractice.ListRows.Select(x => "('"+x.LName+"','Sam','(555)555-0101','1980-03-04',0)"));
 					B.DataCore.NonQ("INSERT INTO patient (LName,FName,HmPhone,Birthdate,PatStatus) VALUES "+values);
-					new DataConnection().SetDb(readRig.Database,dbName,"root","","","",DatabaseType.MySql,true,DevDbTls.GetSslCa("127.0.0.1"));
+					new DataConnection().SetDb(readRig.Database,ScratchDb.GetDatabase(dbName),"root","","","",DatabaseType.MySql,true,DevDbTls.GetSslCa("127.0.0.1"));
 				}
 				else {
 					PatientSearchLists patientSearchLists=new PatientSearchLists();

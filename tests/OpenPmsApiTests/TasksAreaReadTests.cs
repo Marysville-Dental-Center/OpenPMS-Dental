@@ -140,14 +140,24 @@ namespace OpenPmsApi.Tests {
 				using UserControlTasks userControlTasks=new UserControlTasks { Dock=DockStyle.Fill };
 				form.Controls.Add(userControlTasks);
 				userControlTasks.InitializeOnStartup();
+				await UntilAskedAsync();
 				await SettleAsync();
 				lock(_api.ListAsked) {
 					_api.ListAsked.Clear();
 				}
 				userControlTasks.TaskTab=userControlTasksTab;
+				await UntilAskedAsync();
 				await SettleAsync();
 				await func(userControlTasks);
 			});
+		}
+
+		///<summary>On a busy computer the first question may take longer to come than SettleAsync waits for one; it would be counted later.</summary>
+		private async Task UntilAskedAsync() {
+			long ticks=System.Diagnostics.Stopwatch.GetTimestamp();
+			while(CountAsked==0 && System.Diagnostics.Stopwatch.GetElapsedTime(ticks)<TimeSpan.FromSeconds(5)) {
+				await Task.Delay(10);
+			}
 		}
 
 		///<summary>Until nothing is asked for a while: after an event so long that the question it leads to is on its way, a second after the one before at the earliest.</summary>

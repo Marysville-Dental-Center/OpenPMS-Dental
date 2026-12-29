@@ -63,6 +63,14 @@ Counts are `[TestMethod]`/`[DataTestMethod]` attributes in the repository on 202
   project. A run of `tools/run-tests.ps1` runs three projects at once itself, so it has the database to itself. A test that fails beside others is
   repeated alone before it counts.
 
+- **One suite in several processes.** The tests of `OpenPmsApiTests` change statics, show windows and use a scratch database, so inside a process they take
+  turns. `tools/Invoke-TestSuite.ps1`, which `run-tests.ps1` uses for a project with a `TestParts.txt`, runs it in four processes at the same time and adds
+  their counts up. The file names the classes of the first three; every class that it does not name runs in the last, so a new class needs nothing. When
+  the last one takes much longer than the others, give its slow classes a line.
+- **One database for many classes.** Making a scratch database takes half a minute, most of it the upgrade. A suite that sets `ScratchDb.IsKept`
+  (`tests/GroupNoteTests/ScratchDb.cs`; `OpenPmsApiTests` does) makes it once in each process: `Create` gives a class the database of the class before,
+  with every table that is not as at the start made anew. A connection of a test's own takes the database's name from `ScratchDb.GetDatabase`.
+
 Run them with `tools/run-tests.ps1` (MariaDB 10.11 on `127.0.0.1:3306`, user `root`, blank password; see the [README](../../README.md)):
 
 ```powershell

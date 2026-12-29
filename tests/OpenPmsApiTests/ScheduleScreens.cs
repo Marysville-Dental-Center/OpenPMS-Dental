@@ -116,7 +116,7 @@ namespace OpenPmsApi.Tests {
 							B.Crud.AppointmentCrud.Insert(appointment);
 						}
 					}
-					new DataConnection().SetDb(readRig.Database,dbName,"root","","","",DatabaseType.MySql,true,DevDbTls.GetSslCa("127.0.0.1"));
+					new DataConnection().SetDb(readRig.Database,ScratchDb.GetDatabase(dbName),"root","","","",DatabaseType.MySql,true,DevDbTls.GetSslCa("127.0.0.1"));
 				}
 				ApiEventStream apiEventStream=new ApiEventStream((x,y) => throw new InvalidOperationException(),TimeProvider.System,isPosition:true,_ => { });
 				apiEventStream.History.NotePosition(new ApiEventPosition("s1",periodPractice.Num,DateTimeOffset.Now),out _);

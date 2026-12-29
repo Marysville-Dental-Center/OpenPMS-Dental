@@ -53,7 +53,7 @@ namespace OpenPmsApi.Tests {
 					_arrayPatNums=new[] { accountDb.Olga.PatNum,accountDb.Anna.PatNum };
 					Dictionary<long,AccountFacts> dictFacts=new[] { accountDb.Olga,accountDb.Anna }.ToDictionary(x => x.PatNum,x => AccountDb.GetFacts(x));
 					funcGetFacts=x => dictFacts[x];
-					new DataConnection().SetDb(readRig.Database,dbName,"root","","","",DatabaseType.MySql,true,DevDbTls.GetSslCa("127.0.0.1"));
+					new DataConnection().SetDb(readRig.Database,ScratchDb.GetDatabase(dbName),"root","","","",DatabaseType.MySql,true,DevDbTls.GetSslCa("127.0.0.1"));
 				}
 				B.Security.CurUser=new B.Userod { UserNum=7,UserName="Example" };
 				OpenPmsDentalBusiness.Api.Rows.ApiRows.FuncGetSessionOverride=() => readRig.Session;

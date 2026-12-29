@@ -73,7 +73,7 @@ namespace OpenPmsApi.Tests {
 				FillTasks(isDatabase);
 				FillMailbox(isDatabase);
 				if(isDatabase) {
-					new DataConnection().SetDb(readRig.Database,dbName,"root","","","",DatabaseType.MySql,true,DevDbTls.GetSslCa("127.0.0.1"));
+					new DataConnection().SetDb(readRig.Database,ScratchDb.GetDatabase(dbName),"root","","","",DatabaseType.MySql,true,DevDbTls.GetSslCa("127.0.0.1"));
 				}
 				readRig.ListAtEnd.Add(() => {
 					apiEventStream.Dispose();

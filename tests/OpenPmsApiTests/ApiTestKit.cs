@@ -35,8 +35,10 @@ namespace OpenPmsApi.Tests {
 	}
 
 	[TestClass]
-	public static class ApiTestKit {
+	public static partial class ApiTestKit {
 		private static TestPki? _testPki;
+		///<summary>Done once, when the last test of the suite has run.</summary>
+		public static readonly List<Action> ListAtEnd=new List<Action>();
 
 		public static TestPki Pki {
 			get {
@@ -48,7 +50,11 @@ namespace OpenPmsApi.Tests {
 		public static void AssemblyInitialize(TestContext testContext) {
 			OpenPmsDentalTests.TestCodePages.Register();
 			MakeCertificates();
+			StartMore();
 		}
+
+		///<summary>What only this suite has, not the others that use this file (KeptDatabase.cs).</summary>
+		static partial void StartMore();
 
 		///<summary>For another suite that uses the fake API (BPAYTests), which this assembly's own initialization is not for; it ends with AssemblyCleanup.</summary>
 		public static void MakeCertificates() {
@@ -59,6 +65,8 @@ namespace OpenPmsApi.Tests {
 
 		[AssemblyCleanup]
 		public static void AssemblyCleanup() {
+			ListAtEnd.ForEach(x => x());
+			ListAtEnd.Clear();
 			_testPki?.Dispose();
 			_testPki=null;
 		}

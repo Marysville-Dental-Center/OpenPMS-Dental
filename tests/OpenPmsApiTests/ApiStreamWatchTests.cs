@@ -77,6 +77,10 @@ namespace OpenPmsApi.Tests {
 				Api.IsAway=true;
 				Api.End(isError:true);
 				WaitUntil(() => !Stream.IsConnected,"cut");
+				//The watch hears of it a moment later; were the clock moved before that, it would count from the later time.
+				FieldInfo fieldInfoLost=typeof(ApiStreamWatch).GetField("_lost",FLAGS)!;
+				WaitUntil(() => fieldInfoLost.GetValue(Watch)!=null,"heard by the watch");
+				_=Watch.Line;//waits until the watch has set its timer
 			}
 
 			///<summary>Nobody there: the stream is closed and waits for an input.</summary>

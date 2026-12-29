@@ -171,6 +171,53 @@ namespace ProjectFileTests {
 			StringAssert.Contains(text,"[ValidateSet('x86', 'x64')][string]$Platform = 'x86'","-Platform is x86 unless it says x64.");
 		}
 
+		///<summary>With a stand-in for vstest that says how it was called: each class runs in one process, one that the file does not name in the last, and nothing that did not run passes for a whole suite.</summary>
+		[TestMethod]
+		public void InvokeTestSuite_RunsEveryClassOnce_AndAddsTheCountsUp() {
+			string folder=NewWorkFolder();
+			try {
+				string folderBin=Path.Combine(folder,"A Suite","bin","Debug");
+				Directory.CreateDirectory(folderBin);
+				string pathDll=Path.Combine(folderBin,"A.dll");
+				File.WriteAllText(pathDll,"");
+				string pathParts=Path.Combine(folder,"A Suite","TestParts.txt");
+				File.WriteAllText(pathParts,Lines("# a comment","1 N.First","2 N.Second","1 N.Third",""));
+				string pathVsTest=Path.Combine(folder,"vstest.cmd");
+				File.WriteAllText(pathVsTest,Lines("@echo off","echo called %*","echo %* | %SystemRoot%\\System32\\find.exe \"ClassName!=\" > nul && goto last","echo Total tests: 5","echo      Passed: 4","echo      Failed: %FAKE_FAILED%",
+					"echo     Skipped: 1","echo  Total time: 1.5 Seconds","exit /b %FAKE_FAILED%",":last","if %FAKE_LAST%==none exit /b 0","echo Total tests: 7","echo      Passed: 7","echo  Total time: 2 Seconds"));
+				List<string> Run(string last,string failed) {
+					return RunPowerShell("$env:FAKE_LAST="+Quote(last)+"\r\n$env:FAKE_FAILED="+Quote(failed)+"\r\n"
+						+"& powershell.exe -NoProfile -ExecutionPolicy Bypass -File "+Quote(Path.Combine(FixtureFolder.RepoRoot(),"tools","Invoke-TestSuite.ps1"))
+						+" -Dll "+Quote(pathDll)+" -VsTest "+Quote(pathVsTest)+" | ForEach-Object { [string]$_ }\r\n'exit='+$LASTEXITCODE").Select(x => x.Trim()).ToList();
+				}
+				List<string> listOutput=Run("some","0");
+				string output=string.Join("\r\n",listOutput);
+				List<string> listCalls=listOutput.Where(x => x.StartsWith("called ")).ToList();
+				Assert.AreEqual(3,listCalls.Count,output);
+				StringAssert.Contains(listCalls[0],"/TestCaseFilter:ClassName=N.First|ClassName=N.Third\"");
+				StringAssert.Contains(listCalls[1],"/TestCaseFilter:ClassName=N.Second\"");
+				StringAssert.Contains(listCalls[2],"/TestCaseFilter:ClassName!=N.First&ClassName!=N.Second&ClassName!=N.Third\"");
+				Assert.AreEqual("Total tests: 17",listOutput.Single(x => x.StartsWith("Total tests:")),output);//one that counts, for whoever reads the first and whoever reads the last
+				Assert.AreEqual("Passed: 15",listOutput.Single(x => x.StartsWith("Passed:")),output);
+				Assert.AreEqual("Skipped: 2",listOutput.Single(x => x.StartsWith("Skipped:")),output);
+				Assert.AreEqual("exit=0",listOutput.Last(),output);
+				listOutput=Run("some","1");
+				Assert.AreEqual("Failed: 2",listOutput.Single(x => x.StartsWith("Failed:")));
+				Assert.AreEqual("exit=1",listOutput.Last());
+				Assert.AreEqual("exit=1",Run("none","0").Last(),"A process that ends well without its summary has run nothing.");
+				File.WriteAllText(pathParts,Lines("1 N.First","2 N.First"));
+				Assert.AreEqual("exit=1",Run("some","0").Last(),"A class in two processes.");
+				File.Delete(pathParts);
+				listOutput=Run("some","0");
+				Assert.AreEqual(1,listOutput.Count(x => x.StartsWith("called ")));
+				Assert.IsFalse(listOutput.Exists(x => x.Contains("/TestCaseFilter")));
+				Assert.AreEqual("Total tests: 5",listOutput.Single(x => x.StartsWith("Total tests:")));
+			}
+			finally {
+				Directory.Delete(folder,true);
+			}
+		}
+
 		[TestMethod]
 		public void InitializeBuildEnvironment_GivesTheLanesTestRunsNoTelemetry() {
 			//The lane (-Test) runs vstest in the environment of the repository's Initialize-BuildEnvironment. An empty folder as the repository:

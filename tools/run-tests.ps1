@@ -201,6 +201,13 @@ function Get-VsTestArguments([string]$Dll, [string]$Platform) {
 	return @("`"$Dll`"", $platformArgument)
 }
 
+# The arguments of powershell for an assembly whose project has a TestParts.txt: tools\Invoke-TestSuite.ps1 runs it in several processes and
+# prints one summary with their sums.
+function Get-PartsArguments([string]$Dll, [string]$Platform, [string]$VsTest, [string]$Parts) {
+	$script = Join-Path $PSScriptRoot 'Invoke-TestSuite.ps1'
+	return @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$script`"", '-Dll', "`"$Dll`"", '-Platform', $Platform, '-VsTest', "`"$VsTest`"", '-Parts', "`"$Parts`"")
+}
+
 function Show-Summary {
 	if (-not (Test-Path $Out)) { Write-Output "No results yet at $Out"; return }
 	Get-Content $Out
@@ -238,7 +245,9 @@ foreach ($p in $projects) {
 	# A test container is a DLL, or an EXE (the legacy UnitTests project is a WinExe); vstest runs either.
 	$dll = foreach ($folder in @('bin\Debug', 'bin\x86\Debug')) { foreach ($extension in @('.dll', '.exe')) { Join-Path $p.DirectoryName "$folder\$assemblyName$extension" } }
 	$dll = $dll | Where-Object { Test-Path $_ } | Select-Object -First 1
-	$assemblies += [pscustomobject]@{ Name = $name; Dll = $dll }
+	$parts = Join-Path $p.DirectoryName 'TestParts.txt'
+	if (-not (Test-Path -LiteralPath $parts -PathType Leaf)) { $parts = '' }
+	$assemblies += [pscustomobject]@{ Name = $name; Dll = $dll; Parts = $parts }
 }
 $assemblies = $assemblies | Sort-Object Name -Unique
 if ($List) { $assemblies | ForEach-Object { '{0} {1}' -f $_.Name, ($(if ($_.Dll) { 'built' } else { 'NOT BUILT' })) }; exit 0 }
@@ -286,7 +295,11 @@ while ($queue.Count -gt 0 -or $running.Count -gt 0) {
 			$allOk = $false
 			continue
 		}
-		$proc = Start-Process -FilePath $vstest -ArgumentList (Get-VsTestArguments $a.Dll $Platform) -WorkingDirectory (Split-Path $a.Dll) -NoNewWindow -PassThru -RedirectStandardOutput $log -RedirectStandardError ($log + '.err')
+		if ($a.Parts) {
+			$proc = Start-Process -FilePath powershell.exe -ArgumentList (Get-PartsArguments $a.Dll $Platform $vstest $a.Parts) -WorkingDirectory (Split-Path $a.Dll) -NoNewWindow -PassThru -RedirectStandardOutput $log -RedirectStandardError ($log + '.err')
+		} else {
+			$proc = Start-Process -FilePath $vstest -ArgumentList (Get-VsTestArguments $a.Dll $Platform) -WorkingDirectory (Split-Path $a.Dll) -NoNewWindow -PassThru -RedirectStandardOutput $log -RedirectStandardError ($log + '.err')
+		}
 		$null = $proc.Handle  # cache the handle so ExitCode is available after the process exits
 		$running += [pscustomobject]@{ A = $a; P = $proc; Log = $log; Start = Get-Date }
 	}
