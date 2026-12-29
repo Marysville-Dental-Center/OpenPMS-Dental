@@ -1152,6 +1152,10 @@ them, and these had drifted apart. All of them use one query now, `PayPlanProduc
       for: the credit of 100.00 is in the child's family only. A plan with the work of two members is divided by the work.
     - **b. The charges**, in version 2, were on the plan's patient. They are on the charge's guarantor, who pays them. Example: 30.00 of that plan are due: 0.00 for the child's family and 30.00 for the guarantor's; the view had them the other way
       round. The credits of plans that are not dynamic stay on the plan's patient.
+    - **c. The Account and statements** (`GetDynamicPayPlanCreditsString`) had the credit on the plan's patient, and in the family of its guarantor too. Example: a child's work of 100.00 on that plan, 30.00 due: the aging of the guarantor's family
+      says 30.00; its Account of the whole family and an intermingled statement ended at -70.00, while the child's family had the credit as well. **Fixed:** the credit is on the patient whose work it is, in that family only, as in the aging,
+      whichever plan it is on. So a plan with the work of two members is divided by the work here too: with 100.00 of the child and 50.00 of the head, the child stood at -50.00 and the head at 50.00, though all is on the plan. An adjustment
+      that is no longer in the database takes nothing off (101).
 104. `Procedures.GetRemainingProcsForFamilies` left out **payments of another family** on the family's work. Example: work of 100.00, a grandparent with an account of their own paid 40.00 of it: 100.00 were left for Unearned Income. **Fixed:**
     every payment on the work counts, read from the family's procedures: 60.00. The adjustments and the insurance's payments in the same query are always those of the procedure's own patient, so nothing changes there.
 

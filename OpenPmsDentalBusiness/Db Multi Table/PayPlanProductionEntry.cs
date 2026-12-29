@@ -202,18 +202,15 @@ namespace OpenPmsDentalBusiness {
 		///<summary>The query of what each procedure and each adjustment on a dynamic payment plan is worth to the plan, one row for each link: what the plan charges for it (GetProductionForLinks, the
 		///constructors above) is what the aging, the Account, statements and the reports take off the account for it, so a change of one is a change of the other. Fee is the amount without an override.
 		///Columns: PayPlanLinkNum, PayPlanNum, LinkType, AmountOverride, SecDateTEntry, PatNum (the item's), Num (ProcNum or AdjNum), ProcNum (0 for an adjustment), ProdDate, ClinicNum, ProvNum,
-		///ProcStatus (0 for an adjustment), DiscountPlanAmt, Discount and Fee. patNumsOfItems: only the items of these patients. patNumsOfPlans: only the plans of these patients or guarantors. Both are
-		///lists with commas; empty for all. The payments, adjustments and insurance are looked up for each item, whoever made them, so that no table is read as a whole. The one thing that the plan
+		///ProcStatus (0 for an adjustment), DiscountPlanAmt, Discount and Fee. patNumsOfItems: only the items of these patients, a list with commas;
+		///empty for all. The payments, adjustments and insurance are looked up for each item, whoever made them, so that no table is read as a whole. The one thing that the plan
 		///has beyond this is the sales tax of planned work (PrefName.SalesTaxDoAutomate).</summary>
-		public static string GetAmountsQuery(string patNumsOfItems="",string patNumsOfPlans="") {
+		public static string GetAmountsQuery(string patNumsOfItems="") {
 			Meth.NoCheckMiddleTierRole();
 			//paysplit.AdjNum>0: nearly every split has AdjNum 0, so the server expects many rows for each number and would read all splits for each adjustment.
 			string insPaidStatuses=string.Join(",",ClaimProcs.GetInsPaidStatuses().Select(x => POut.Int((int)x)));
 			string insEstStatuses=string.Join(",",ClaimProcs.GetEstimatedStatuses().Select(x => POut.Int((int)x)));
 			string joinPlan="INNER JOIN payplan ON payplan.PayPlanNum=payplanlink.PayPlanNum";//A link whose plan is gone takes nothing off: nothing is charged for it.
-			if(!string.IsNullOrWhiteSpace(patNumsOfPlans)) {
-				joinPlan+=$" AND (payplan.Guarantor IN ({patNumsOfPlans}) OR payplan.PatNum IN ({patNumsOfPlans}))";
-			}
 			string GetAndPats(string tableName) {
 				return string.IsNullOrWhiteSpace(patNumsOfItems) ? "" : $"AND {tableName}.PatNum IN ({patNumsOfItems})";
 			}

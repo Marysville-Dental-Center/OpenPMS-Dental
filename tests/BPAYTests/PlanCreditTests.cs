@@ -401,8 +401,7 @@ namespace BPAYTests {
 			TwoFamilies families=Create(true);
 			DataCore.NonQ("INSERT INTO paysplit (PatNum,SplitAmt,DatePay) SELECT "+POut.Long(families.Payer.PatNum)+",0,CURDATE() FROM seq_1_to_500");
 			DataCore.NonQ("ANALYZE TABLE paysplit");
-			foreach(string query in new[] { PayPlanProductionEntry.GetAmountsQuery(),PayPlanProductionEntry.GetAmountsQuery(patNumsOfItems:POut.Long(families.Patient.PatNum)),
-				PayPlanProductionEntry.GetAmountsQuery(patNumsOfPlans:POut.Long(families.Patient.PatNum)) })
+			foreach(string query in new[] { PayPlanProductionEntry.GetAmountsQuery(),PayPlanProductionEntry.GetAmountsQuery(patNumsOfItems:POut.Long(families.Patient.PatNum)) })
 			{
 				DataTable table=DataCore.GetTable("EXPLAIN "+query);
 				List<string> listSplits=table.Select("table='paysplit'").Select(x => x["type"]+" "+x["key"]).ToList();
@@ -492,6 +491,54 @@ namespace BPAYTests {
 			Assert.AreEqual(1,CountCredits(families.Guarantor.PatNum,true));
 			Assert.AreEqual(1,CountCredits(families.Patient.PatNum,false));
 			Assert.AreEqual(0,CountCredits(families.Payer.PatNum,true));
+		}
+
+		///<summary>The charges less the credits that the Account shows: of the family, of the patient alone, and on a statement of the family by patient.</summary>
+		private static string GetAccountEveryWay(long patNum) {
+			double Sum(bool isIntermingled,bool isSinglePatient,long statementNum) {
+				Statement statement=new Statement { StatementNum=statementNum,PatNum=patNum,DateRangeFrom=DateTime.MinValue,DateRangeTo=DateTime.MaxValue,Intermingled=isIntermingled,SinglePatient=isSinglePatient,
+					StatementType=StmtType.NotSet };
+				return AccountModules.GetAccount(patNum,statement,isComputeAging:false).Tables.Cast<DataTable>().Where(x => x.TableName.StartsWith("account",StringComparison.Ordinal))
+					.SelectMany(x => x.Select()).Sum(x => Convert.ToDouble(x["chargesDouble"],CultureInfo.InvariantCulture)-Convert.ToDouble(x["creditsDouble"],CultureInfo.InvariantCulture));
+			}
+			long statementNumNew=Statements.Insert(new Statement { PatNum=patNum,DateSent=DateTime.Today,DateRangeFrom=DateTime.MinValue,DateRangeTo=DateTime.MaxValue,StatementType=StmtType.NotSet });
+			return string.Join(" ",new[] { Sum(true,false,0),Sum(false,true,0),Sum(false,false,statementNumNew),Sum(true,false,statementNumNew) }.Select(x => x.ToString("0.00",CultureInfo.InvariantCulture)));
+		}
+
+		///<summary>A child's work of 100.00 on a plan that somebody of another family answers for; 30.00 is due. The Account and the statement of each family are its aging: the credit is where the work is.
+		///The other's family had the credit too, so it was at -70.00.</summary>
+		[DataTestMethod]
+		[DataRow(PayPlanVersions.AgeCreditsAndDebits,false,"30.00")]
+		[DataRow(PayPlanVersions.AgeCreditsOnly,false,"0.00")]
+		[DataRow(PayPlanVersions.AgeCreditsAndDebits,true,"30.00")]
+		[DataRow(PayPlanVersions.AgeCreditsOnly,true,"0.00")]
+		public void Account_PlanGuarantorOfAnotherFamily_HasNoCredit(PayPlanVersions version,bool isAdjustment,string balancePayer) {
+			SetVersion(version);
+			TwoFamilies families=Create(isAdjustment,amtPayer:0);
+			DataCore.NonQ("UPDATE payplan SET Guarantor="+POut.Long(families.Payer.PatNum)+" WHERE PayPlanNum="+POut.Long(families.PayPlan.PayPlanNum));
+			DataCore.NonQ("UPDATE payplancharge SET Guarantor="+POut.Long(families.Payer.PatNum)+" WHERE PayPlanNum="+POut.Long(families.PayPlan.PayPlanNum));
+			string aging=AgeEveryWay(families)+", other family "+GetStored(families.Payer).ToString("0.00",CultureInfo.InvariantCulture);
+			string actual="aging "+aging+"; account "+GetAccountEveryWay(families.Guarantor.PatNum)+", other family "+GetAccountEveryWay(families.Payer.PatNum);
+			Assert.AreEqual("aging 0.00 0.00 0.00, other family "+balancePayer+"; account 0.00 0.00 0.00 0.00, other family "+string.Join(" ",Enumerable.Repeat(balancePayer,4)),actual);
+		}
+
+		///<summary>A plan of the child with 100.00 of the child's work and 50.00 of the guarantor's: in the Account each has the credit of their own work, also when the plan itself, patient and guarantor, is another family's.</summary>
+		[DataTestMethod]
+		[DataRow(false)]
+		[DataRow(true)]
+		public void Account_PlanOfTwoMembers_IsDividedByTheWork(bool isOfAnotherFamily) {
+			SetVersion(PayPlanVersions.AgeCreditsOnly);
+			TwoFamilies families=Create(false,amtPayer:0);
+			Procedure procedure=BPayDb.CreateProcedure(families.Guarantor,ProcStat.C,50);
+			PayPlanLinks.Insert(new PayPlanLink { PayPlanNum=families.PayPlan.PayPlanNum,LinkType=PayPlanLinkType.Procedure,FKey=procedure.ProcNum });
+			if(isOfAnotherFamily) {
+				DataCore.NonQ("UPDATE payplan SET Guarantor="+POut.Long(families.Payer.PatNum)+",PatNum="+POut.Long(families.Payer.PatNum)+" WHERE PayPlanNum="+POut.Long(families.PayPlan.PayPlanNum));
+				DataCore.NonQ("UPDATE payplancharge SET Guarantor="+POut.Long(families.Payer.PatNum)+",PatNum="+POut.Long(families.Payer.PatNum)+" WHERE PayPlanNum="+POut.Long(families.PayPlan.PayPlanNum));
+			}
+			Assert.AreEqual("0.00 0.00 0.00",AgeEveryWay(families));
+			Assert.AreEqual("0.00 0.00 0.00 0.00",GetAccountEveryWay(families.Patient.PatNum),"The child.");
+			Assert.AreEqual("0.00 0.00 0.00 0.00",GetAccountEveryWay(families.Guarantor.PatNum),"The guarantor.");
+			Assert.AreEqual("0.00 0.00 0.00 0.00",GetAccountEveryWay(families.Payer.PatNum),"The other family.");
 		}
 
 		///<summary>A plan of the child with 100.00 of the child's work and 50.00 of the guarantor's: each has the credit of their own work.</summary>

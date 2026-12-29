@@ -2008,10 +2008,7 @@ namespace OpenPmsDentalBusiness {
 				//are not made from paymentplancharges when using dynamic payment plans,they are their own table. We need to handle the credits here 
 				//according to what the user wants to see based on their payment plans version.
 				command=GetDynamicPayPlanCreditsString(familyPatNums);
-				DataTable tablePayPlanLinks=new DataTable();
-				if(rawPayPlan.Rows.Count>0) {//Nearly every family has no plan at all, and rawPayPlan knows: it has the plans of the same patients and guarantors.
-					tablePayPlanLinks=dataConnection.GetTable(command);
-				}
+				DataTable tablePayPlanLinks=dataConnection.GetTable(command);
 				for(int i = 0;i < tablePayPlanLinks.Rows.Count;i++) {
 					//Don't show treatment planned procedure credits, no matter what.
 					if(PIn.Int(tablePayPlanLinks.Rows[i]["LinkType"].ToString())==(int)PayPlanLinkType.Procedure && PIn.Enum<ProcStat>(tablePayPlanLinks.Rows[i]["ProcStatus"].ToString())!=ProcStat.C) {
@@ -2246,19 +2243,15 @@ namespace OpenPmsDentalBusiness {
 			return dataSetRetVal;
 		}
 
-		///<summary>The credits of the dynamic payment plans of these patients and guarantors, by the plan's own amounts (PayPlanProductionEntry.GetAmountsQuery). Empty familyPatNums is for all
-		///patients.</summary>
+		///<summary>The credits of dynamic payment plans for the work of these patients, whichever plan it is on, by the plan's own amounts (PayPlanProductionEntry.GetAmountsQuery). PatNum is the patient of
+		///the work, as in the aging (Ledgers.GetTransQueryString): who only answers for the plan has the charges. Empty familyPatNums is for all patients.</summary>
 		public static string GetDynamicPayPlanCreditsString(string familyPatNums) {
-			bool isAllPats=string.IsNullOrWhiteSpace(familyPatNums);
-			string command=$@"
-				SELECT payplanlink.AmountOverride,payplanlink.FKey,payplanlink.LinkType,payplanlink.SecDateTEntry,
-					payplan.PatNum,payplan.dynamicPayPlanTPOption,payplan.PayPlanNum,
+			return $@"
+				SELECT prodlink.AmountOverride,prodlink.Num FKey,prodlink.LinkType,prodlink.SecDateTEntry,
+					prodlink.PatNum,payplan.dynamicPayPlanTPOption,prodlink.PayPlanNum,
 					prodlink.Fee,prodlink.Num,prodlink.ClinicNum,prodlink.ProvNum,prodlink.ProcStatus,prodlink.DiscountPlanAmt,prodlink.Discount,prodlink.ProdDate
-				FROM payplanlink
-				INNER JOIN payplan ON payplan.PayPlanNum = payplanlink.PayPlanNum 
-				LEFT JOIN ({PayPlanProductionEntry.GetAmountsQuery(patNumsOfPlans:familyPatNums)}) prodlink ON prodlink.PayPlanLinkNum=payplanlink.PayPlanLinkNum ";
-			command+=isAllPats?"":$"WHERE (payplan.Guarantor IN ({familyPatNums}) OR payplan.PatNum IN ({familyPatNums}))";
-			return command;
+				FROM ({PayPlanProductionEntry.GetAmountsQuery(patNumsOfItems:familyPatNums)}) prodlink
+				INNER JOIN payplan ON payplan.PayPlanNum=prodlink.PayPlanNum ";
 		}
 
 		///<summary>Constructs the patient's name in the appropriate format.</summary>
