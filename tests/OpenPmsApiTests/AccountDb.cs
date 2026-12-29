@@ -92,7 +92,7 @@ namespace OpenPmsApi.Tests {
 					case "HiddenSplits": jsonObject["HiddenSplits"]=new JsonArray(); break;
 					case "PatFields": jsonObject["PatFields"]=new JsonArray(); break;
 					case "SuperFamily": jsonObject["SuperFamilyMembers"]=new JsonArray(); break;
-					case "Ortho": jsonObject["Ortho"]=new JsonObject { ["OrthoCases"]=new JsonArray() }; break;
+					case "Ortho": jsonObject["Ortho"]=new JsonObject { ["DateFirstProc"]=null,["MonthsTotal"]=0,["MonthsInTreatment"]=null,["LastClaims"]=new JsonArray(),["OrthoCases"]=new JsonArray() }; break;
 					case "ServiceDateView": jsonObject["ServiceDateView"]=new JsonObject { ["Items"]=new JsonArray() }; break;
 				}
 			}

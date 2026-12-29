@@ -31,6 +31,7 @@ namespace OpenPmsApi.Tests {
 			("AccountingSaves.cs","private static string ReadTransactionETag(","reads"),
 			("Patients.cs","public static void ChangeGuarantorToCur(","the note moves with its guarantor"),
 			("Patients.cs","public static void CombineGuarantors(","the notes of two families become one"),
+			("ControlAccount.Reads.cs","private void FillNotesRead(","what was read before a text was typed, for the save to compare with; the typed text is masked where it is saved"),
 		};
 		private static readonly Lazy<List<(string File,string Method)>> _lazyMethods=new Lazy<List<(string File,string Method)>>(GetMethods);
 

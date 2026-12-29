@@ -182,6 +182,7 @@ namespace BACCTTests {
 						new AccountModuleOrthoOrthoCasesItemProceduresItem { ProcNum=31,ProcLinkType="Banding",ProcStatus="C",ProcDate=new DateOnly(2026,2,3),AptNum=41 },
 						new AccountModuleOrthoOrthoCasesItemProceduresItem { ProcNum=32,ProcLinkType="Debond",ProcStatus="None",ProcDate=new DateOnly(2028,2,3) },//an old row without a status
 					} });
+				ortho["OrthoCases"]![0]!["Procedures"]![1]!["AptNum"]=null;
 				x["Ortho"]=ortho;
 				x["SuperFamilyMembers"]=ToArray(
 					new AccountModuleSuperFamilyMembersItem { PatNum=11,Guarantor=11,LName="Sample",FName="Head",PatStatus="Patient",BalTotal=100,InsEst=30,

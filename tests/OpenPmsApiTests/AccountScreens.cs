@@ -32,6 +32,7 @@ namespace OpenPmsApi.Tests {
 			private readonly BlockingCollection<Action> _blockingCollection=new BlockingCollection<Action>();
 			private readonly AccountModuleScreen _apiScreen;
 			private readonly long[] _arrayPatNums=new long[] { 10,20 };
+			private Exception? _exception;
 
 			public Accounts(ReadRig readRig) {
 				Func<long,AccountFacts?> funcGetFacts=MakeAccount;
@@ -60,7 +61,7 @@ namespace OpenPmsApi.Tests {
 				ApiEventStream apiEventStream=new ApiEventStream((x,y) => throw new InvalidOperationException(),TimeProvider.System,isPosition:true,_ => { });
 				apiEventStream.History.NotePosition(new ApiEventPosition("s1",accountFactsPractice.Num,DateTimeOffset.Now),out _);
 				_apiScreen=new AccountModuleScreen(new ApiScreenSurroundings { FuncGetStream=_ => System.Threading.Tasks.Task.FromResult(apiEventStream),FuncGetSignIn=() => 1,
-					FuncGetTimeZone=() => TimeZoneInfo.Local,ActionInvoke=_blockingCollection.Add },_ => { },_ => { },(x,ex) => { });
+					FuncGetTimeZone=() => TimeZoneInfo.Local,ActionInvoke=_blockingCollection.Add },_ => { },_ => { },(x,ex) => _exception=ex);
 				readRig.ListAtEnd.Add(() => {
 					_apiScreen.Dispose();
 					apiEventStream.Dispose();
@@ -80,7 +81,7 @@ namespace OpenPmsApi.Tests {
 				_apiScreen.Ask(new AccountModuleQuestion(_arrayPatNums[index]) { Parts=Enum.GetValues<AccountModuleParts>().Aggregate((x,y) => x|y) });
 				System.Diagnostics.Stopwatch stopwatch=System.Diagnostics.Stopwatch.StartNew();
 				while(_apiScreen.State!=ScreenLoadState.Shown) {
-					Assert.IsTrue(stopwatch.ElapsedMilliseconds<30000,"The patient was not shown.");
+					Assert.IsTrue(stopwatch.ElapsedMilliseconds<30000,"The patient was not shown. "+_exception);
 					if(_blockingCollection.TryTake(out Action? action,50)) {
 						action();
 					}
