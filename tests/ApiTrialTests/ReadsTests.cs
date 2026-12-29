@@ -89,7 +89,8 @@ namespace ApiTrialTests {
 			}
 		}
 
-		///<summary>A day with appointments, hours, a blockout and a note of the practice, two patients who wait today, fields, vaccines and a user's last view. Operatories 3 and 6 are in the clinic of the user with
+		///<summary>A day with appointments, hours, a blockout and a note of the practice, two patients who wait today, fields, vaccines and a user's last view; planned and unscheduled appointments, two of them ASAP, with procedures, lab cases, log entries and an e-mail that is hidden
+		///in Edit Appointment. Operatories 3 and 6 are in the clinic of the user with
 		///one clinic, 1 and 4 in the second, 2 and 5 in the third (tools/ApiTrial/practice.sql). The old rows' appointments have procedures and insurance, which the stand-in does not reckon with.</summary>
 		private const string SQL_START=@"SET @day=CURDATE() + INTERVAL 60 DAY;
 SET @confirmed=(SELECT MIN(DefNum) FROM definition WHERE Category=2);
@@ -112,6 +113,27 @@ INSERT INTO appointment (AptNum,PatNum,AptStatus,Pattern,Confirmed,Op,Note,ProvN
 INSERT INTO appointment (AptNum,PatNum,AptStatus,Pattern,Confirmed,Op,Note,ProvNum,AptDateTime,ProcDescript,ClinicNum,ProcsColored,DateTimeArrived) VALUES
   (8000011,8000001,1,'/XX/',@confirmed,3,'',1,CURDATE() + INTERVAL 8 HOUR,'',6000001,'',@arrived),
   (8000012,8000002,1,'/XX/',@confirmed,1,'',1,CURDATE() + INTERVAL 9 HOUR,'',6000002,'',@arrived);
+INSERT INTO appointment (AptNum,PatNum,AptStatus,Pattern,Confirmed,Op,Note,ProvNum,ProvHyg,AptDateTime,ProcDescript,ClinicNum,ProcsColored,ProvBarText,Priority) VALUES
+  (8000013,8000001,6,'/XXXX/',@confirmed,0,'Sample plan',1,2,'0001-01-01','D0120',6000001,'','',1),
+  (8000014,8000002,6,'/XX/',@confirmed,0,'',1,0,'0001-01-01','',6000002,'','',0),
+  (8000015,8000003,3,'/XX/',@confirmed,0,'Any day',2,0,@day + INTERVAL 40 DAY,'D0140',6000003,'','',1),
+  (8000016,8000002,3,'/XX/',@confirmed,0,'',1,0,'0001-01-01','',0,'','',0);
+INSERT INTO procedurelog (ProcNum,PatNum,AptNum,PlannedAptNum,CodeNum,ProcFee,ProcStatus,ProcDate,DateTP,ProvNum,ClinicNum,ToothNum,Surf,UnitQty) VALUES
+  (8000031,8000001,8000008,0,35,50,1,@day,CURDATE(),1,6000001,'','',1),
+  (8000032,8000001,0,8000013,36,75.5,1,@day,CURDATE(),1,6000001,'3','MO',1),
+  (8000033,8000003,8000015,0,36,75.5,1,@day,CURDATE(),2,6000003,'','',1),
+  (8000034,8000002,0,0,35,50,1,@day,CURDATE(),1,6000002,'','',1);
+INSERT INTO laboratory (LaboratoryNum,Description,Phone) VALUES (8000001,'Sample Laboratory','(206)555-0110');
+INSERT INTO labcase (LabCaseNum,PatNum,LaboratoryNum,AptNum,PlannedAptNum,DateTimeDue,DateTimeCreated,DateTimeSent,DateTimeRecd,ProvNum,Instructions) VALUES
+  (8000001,8000001,8000001,8000008,0,@day,NOW(),NOW(),'0001-01-01',1,'Shade A2'),
+  (8000002,8000001,8000001,8000004,0,@day,NOW(),NOW(),NOW(),1,''),
+  (8000003,8000001,8000001,0,8000013,@day,NOW(),'0001-01-01','0001-01-01',1,'Sample wax-up'),
+  (8000004,8000003,8000001,0,0,@day,NOW(),'0001-01-01','0001-01-01',2,'');
+INSERT INTO commlog (CommlogNum,PatNum,CommDateTime,CommType,Note) VALUES (8000031,8000001,NOW() - INTERVAL 2 DAY,0,'Sample call'),(8000032,8000001,NOW() - INTERVAL 1 DAY,0,'Sample answer');
+INSERT INTO emailmessage (EmailMessageNum,PatNum,AptNum,MsgDateTime,Subject,HideIn) VALUES (8000001,8000001,8000008,NOW() - INTERVAL 1 DAY,'Sample subject',0),(8000002,8000001,8000008,NOW(),'Hidden subject',2);
+INSERT INTO apptfielddef (ApptFieldDefNum,FieldName,FieldType,PickList,ItemOrder) VALUES (8000001,'Sample field',0,'',0);
+INSERT INTO recall (RecallNum,PatNum,DateDueCalc,DateDue,RecallInterval,RecallStatus,Note,RecallTypeNum,Priority) VALUES
+  (8000001,8000001,CURDATE(),CURDATE(),393216,0,'Sample recall',1,1),(8000002,8000002,CURDATE() + INTERVAL 20 DAY,CURDATE() + INTERVAL 20 DAY,393216,0,'',1,1);
 INSERT INTO apptfield (AptNum,FieldName,FieldValue) VALUES (8000001,'Sample field','yes'),(8000001,'Another field','no'),(8000002,'Sample field','');
 INSERT INTO patfield (PatNum,FieldName,FieldValue) VALUES (8000001,'Sample field','blue'),(8000002,'Sample field','green'),(8000002,'Another field','1');
 INSERT INTO schedule (ScheduleNum,SchedDate,StartTime,StopTime,SchedType,ProvNum,BlockoutType,Note,EmployeeNum,ClinicNum) VALUES
@@ -412,7 +434,8 @@ INSERT INTO patfield (PatNum,FieldName,FieldValue) VALUES (8000401,'Sample field
 			//The reports' answers: BPROCTests, ReportsByApi*DbTests; that the windows ask the service and show its answer is tried here with Adjustments and Referred Procedure Tracking
 			string[] arrayReportsElsewhere=ReportReads.Get().Select(x => x.Name).Where(x => x!=ReportReads.ADJUSTMENTS && x!=ReportReads.REFERRED).ToArray();
 			return ReadLists.All.Where(x => !x.Operations.Intersect(arrayOperationsElsewhere).Any() && !arrayReportsElsewhere.Contains(x.Name)
-				&& !x.Name.StartsWith("Setup, ",StringComparison.Ordinal)).ToList();//the answers for the setup windows and lists: SetupReadsTests and ListReadsTests
+				&& !x.Name.StartsWith("Setup, ",StringComparison.Ordinal)//the answers for the setup windows and lists: SetupReadsTests and ListReadsTests
+				&& !AppointmentWindowReads.Get().Any(y => y.Name==x.Name)).ToList();//those for the windows of appointments: AppointmentEditTests, AppointmentListsTests and ScheduleWindowTests
 		}
 
 		private void CompareThrough(List<ReadsStandIn> listReadsStandIns,List<ReadTrial> listReadTrials) {

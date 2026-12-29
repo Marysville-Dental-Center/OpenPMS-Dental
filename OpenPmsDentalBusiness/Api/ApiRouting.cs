@@ -201,6 +201,10 @@ namespace OpenPmsDentalBusiness.Api {
 					arrayOperationIds=new[] { "getReferenceData",ApiOperations.ShowProgramLinkCredentials.OperationId,ApiOperations.ListCreditCardsStoredAtXCharge.OperationId,
 						ApiOperations.ShowCreditCardXChargeToken.OperationId }.Concat(Ledger.QuickBooksOnlineCalls.Operations.Concat(Clinical.PdmpCalls.Operations).Concat(ProgramLinks.PostcardCalls.Operations).Select(x => x.OperationId)).ToArray();
 					break;
+				case ApiArea.Appointments://READS-APPT: the schedule, Edit Appointment with the patient's commlogs, the lists beside the schedule, Lab Cases, and Schedule with Edit Day; from listAppointments on READS-SETUP. ReadAreaTests compares it with the code
+					arrayOperationIds=new[] { "getAppointmentPeriod","getWaitingRoom","listUserodApptViews","listPatFields","getAppointmentEdit","getNewAppointmentEdit","getAppointment","listCommlogs","listAppointmentWorklist",
+						"listConfirmations","listRecallList","listLabCasesShown","getScheduleMonth","getScheduleDay","listAppointments","getLaboratory","listLaboratories","listLabTurnarounds" };
+					break;
 				case ApiArea.TasksCommlog:
 					arrayOperationIds=new[] { "getTaskView","getTaskEdit","getTaskListTree","getMyTasks","searchTasks","refreshDatedTasks","getMyAlertItems","countUnfinalizedInsPayments" };
 					break;
@@ -248,9 +252,6 @@ namespace OpenPmsDentalBusiness.Api {
 					break;
 				case ApiArea.Procedures://READS-CHART
 					arrayOperationIds=new[] { "getProcedureEditData","getProcedureGroupNote" };
-					break;
-				case ApiArea.Appointments://READS-SETUP
-					arrayOperationIds=new[] { "listAppointments","getLaboratory","listLaboratories","listLabTurnarounds" };
 					break;
 				case ApiArea.SetupLists://READS-SETUP
 					arrayOperationIds=new[] { "listContacts","listCounties","listPharmClinics","listProcButtonQuicks","listQuestionDefs","listScheduledProcesses","getServerInfo",

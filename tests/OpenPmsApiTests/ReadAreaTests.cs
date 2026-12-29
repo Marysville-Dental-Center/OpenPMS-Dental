@@ -6,8 +6,10 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.Rows;
 
 namespace OpenPmsApi.Tests {
 	[TestClass]
@@ -142,6 +144,52 @@ namespace OpenPmsApi.Tests {
 			Assert.IsTrue(IsOn(arrayOfLists));
 			Assert.AreEqual(ApiAreaUnavailableException.CODE_NOT_SERVED,Assert.ThrowsExactly<ApiAreaUnavailableException>(() => IsOn("getReferenceData","streamEvents","getProgramStatus")).Code);
 			Assert.AreEqual(ApiAreaUnavailableException.CODE_NOT_SERVED,Assert.ThrowsExactly<ApiAreaUnavailableException>(() => IsOn("getReferenceData")).Code);
+		}
+
+		///<summary>READS-APPT, part 6: the operations that the code of Appointments' windows asks for are those that a server must have, no more and no fewer; what its saves read is in the list of the saves.</summary>
+		[TestMethod]
+		public void ReadOperations_OfAppointments_AreThoseOfTheCode() {
+			string root=ApiAreaTests.FindRepoRoot();
+			string[] arrayOfSaves=new[] { "AppointmentCalls.cs","AppointmentEditSave.cs","AppointmentMaintenance.cs","AppointmentProcedures.cs","AppointmentSaves.cs","AppointmentSetupSaves.cs","LabSaves.cs","ScheduleSaves.cs" };
+			string[] arrayFiles=Directory.GetFiles(Path.Combine(root,"OpenPmsDentalBusiness","Api","Appointments"),"*.cs").Where(x => Path.GetFileName(x)!="AppointmentOperations.cs").ToArray();
+			//A window's files: FormApptEdit.cs, FormApptEdit.Reads.cs and so on. One that has the area's way through the API is taken with all of them.
+			string[] arrayWindows=Directory.EnumerateFiles(Path.Combine(root,"OpenPmsDental"),"*.cs",SearchOption.AllDirectories)
+				.Where(x => !x.Contains(Path.DirectorySeparatorChar+"obj"+Path.DirectorySeparatorChar)).GroupBy(x => Path.GetFileName(x).Split('.')[0])
+				.Where(x => x.Select(File.ReadAllText).Any(y => y.Contains("IsReadInThisBuild(ApiArea.Appointments") || y.Contains("ApiListWindow.IsReadThroughApi"))).SelectMany(x => x).ToArray();
+			Assert.IsTrue(arrayWindows.Length>=10,"The windows are looked for by words that the code does not have any more: "+string.Join(", ",arrayWindows.Select(Path.GetFileName)));
+			//The setup lists: what a method of the business classes returns when the area is read through the API
+			List<string> listRouted=Directory.GetFiles(Path.Combine(root,"OpenPmsDentalBusiness","Data Interface"),"*.cs").SelectMany(x => Regex.Matches(File.ReadAllText(x),
+				@"(?m)^(\t*)if\([^\n]*IsReadRouted\((?:Api\.)?ApiArea\.Appointments\)[^\n]*\{[^\n]*\n((?:.|\n)*?)^\1\}").Select(y => y.Groups[2].Value)).ToList();
+			Assert.IsTrue(listRouted.Count>=10,"The methods are looked for by words that the code does not have any more: "+listRouted.Count);
+			SortedSet<string> setAsked=FindReadOperations(arrayFiles.Where(x => !arrayOfSaves.Contains(Path.GetFileName(x))).Concat(arrayWindows).Select(File.ReadAllText).Concat(listRouted));
+			setAsked.Remove(ApiOperations.GetHealth.OperationId);//the copy of the schedule asks whether the server is there
+			string[] arrayListed=ApiRouting.GetReadOperationIds(ApiArea.Appointments).Except(new[] { ApiEventStream.OperationId,ApiOperations.GetProgramStatus.OperationId }).OrderBy(x => x,StringComparer.Ordinal).ToArray();
+			CollectionAssert.AreEqual(setAsked.ToArray(),arrayListed,"Asked for: "+string.Join(" ",setAsked)+"\r\nIn ApiRouting.GetReadOperationIds: "+string.Join(" ",arrayListed));
+			SortedSet<string> setOfSaves=FindReadOperations(arrayFiles.Where(x => arrayOfSaves.Contains(Path.GetFileName(x))).Select(File.ReadAllText));
+			Assert.AreEqual("",string.Join(" ",setOfSaves.Except(OpenPmsDentalBusiness.Api.AppointmentsArea.AppointmentOperations.OperationIds)),"Read by a save, and not in AppointmentOperations.OperationIds.");
+		}
+
+		///<summary>The GET operations that the texts name, and the rows that they ask for by their table or with a filter.</summary>
+		private static SortedSet<string> FindReadOperations(IEnumerable<string> enumerableTexts) {
+			SortedSet<string> setFound=new SortedSet<string>(StringComparer.Ordinal);
+			foreach(string text in enumerableTexts) {
+				foreach(Match match in Regex.Matches(text,@"\bApiOperations\.(\w+)")) {
+					if(typeof(ApiOperations).GetField(match.Groups[1].Value)?.GetValue(null) is ApiOperation apiOperation && apiOperation.Method=="GET") {
+						setFound.Add(apiOperation.OperationId);
+					}
+				}
+				foreach(Match match in Regex.Matches(text,@"\bApiRows\.(Get|List)<(\w+)>")) {
+					Type typeRow=typeof(ApiRows).Assembly.GetType("OpenPmsDentalBusiness."+match.Groups[2].Value,throwOnError:true)!;
+					setFound.Add((match.Groups[1].Value=="Get" ? ApiRowTables.Get(typeRow).Get! : ApiRowTables.Get(typeRow).List!).OperationId);
+				}
+				foreach(Match match in Regex.Matches(text,@"\bnew (\w+Filter)\b")) {
+					Type? type=typeof(ApiRows).Assembly.GetType(typeof(ApiRows).Namespace+"."+match.Groups[1].Value);
+					if(type?.BaseType!=null && type.BaseType.IsGenericType && type.BaseType.GetGenericTypeDefinition()==typeof(ApiRowFilter<>)) {
+						setFound.Add(ApiRowTables.Get(type.BaseType.GetGenericArguments()[0]).List!.OperationId);
+					}
+				}
+			}
+			return setFound;
 		}
 
 		[TestMethod]
