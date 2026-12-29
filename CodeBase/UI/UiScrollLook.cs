@@ -33,6 +33,11 @@ namespace CodeBase {
 		private const int WM_NCMOUSEMOVE=0x00A0;
 		private const int WM_NCLBUTTONDOWN=0x00A1;
 		private const int WM_NCLBUTTONDBLCLK=0x00A3;
+		private const int SBM_SETPOS=0x00E0;
+		private const int SBM_SETRANGE=0x00E2;
+		private const int SBM_ENABLE_ARROWS=0x00E4;
+		private const int SBM_SETRANGEREDRAW=0x00E6;
+		private const int SBM_SETSCROLLINFO=0x00E9;
 		private const int WM_HSCROLL=0x0114;
 		private const int WM_VSCROLL=0x0115;
 		private const int WM_MOUSEMOVE=0x0200;
@@ -246,6 +251,12 @@ namespace CodeBase {
 				case WM_HSCROLL:
 				case WM_REFLECT+WM_VSCROLL:
 				case WM_REFLECT+WM_HSCROLL:
+				//A stock scroll bar paints itself inside these, without WM_PAINT.
+				case SBM_SETPOS:
+				case SBM_SETRANGE:
+				case SBM_SETRANGEREDRAW:
+				case SBM_ENABLE_ARROWS:
+				case SBM_SETSCROLLINFO:
 					return true;
 			}
 			return false;
