@@ -195,7 +195,7 @@ namespace OpenPmsDental {
 			ProceduresDeleted proceduresDeleted;
 			try {
 				ProceduresArea.IsRouted();//throws when the API cannot be used
-				proceduresDeleted=ProcedureSaves.DeleteMany(listProcedures,"Chart");
+				proceduresDeleted=ProcedureSaves.DeleteMany(listProcedures,"Chart",_chartModuleData?.GetProcedureETags());
 			}
 			catch(ApiException ex) {
 				ProceduresQuestionL.ShowRefusal(this,ex);

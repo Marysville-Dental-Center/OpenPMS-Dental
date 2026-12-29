@@ -445,6 +445,11 @@ namespace OpenPmsDentalBusiness.Api.Clinical {
 			return ListRows.Where(x => x.Row.ObjectType=="Sheet").GroupBy(x => x.Row.ObjectNum).ToDictionary(x => x.Key,x => x.First());
 		}
 
+		///<summary>The ETag of each procedure that can be deleted from here: one that is not done, deleted or locked.</summary>
+		public Dictionary<long,string> GetProcedureETags() {
+			return ListRows.Where(x => !string.IsNullOrEmpty(x.Row.Procedure?.ETag)).GroupBy(x => x.Row.ObjectNum).ToDictionary(x => x.Key,x => x.First().Row.Procedure!.ETag!);
+		}
+
 		///<summary>What a menu asks of a sheet: its kind, its time, its definition and the letter that was kept of it. Null when it is not among the rows.</summary>
 		public Sheet? GetSheetFacts(long sheetNum) {
 			if(!_dictSheetRows.TryGetValue(sheetNum,out ChartRow? chartRow)) {

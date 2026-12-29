@@ -632,12 +632,22 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 		}
 
 		///<summary>Deletes the rows selected in a module: source "Chart" or "TreatmentPlan". Those that may not go are skipped, with the reason. Throws when the
-		///whole is refused.</summary>
-		public static ProceduresDeleted DeleteMany(List<Procedure> listProcedures,string source) {
+		///whole is refused. dictETagsShown: the ETags that the module's own answer has (READS-CHART); these procedures are not read once more. When one of them is no
+		///longer as shown nothing was deleted, and it is done as without them.</summary>
+		public static ProceduresDeleted DeleteMany(List<Procedure> listProcedures,string source,IReadOnlyDictionary<long,string>? dictETagsShown=null) {
+			ProceduresDeleted Delete(IReadOnlyDictionary<long,string>? dictETags) {
+				return SaveMany<ProceduresDeleted>(listProcedures,ApiOperations.DeleteProcedures,
+					new JsonObject { ["ProcNums"]=ToNums(listProcedures),["Source"]=source },null,isGoneLeftOut:true,dictETags).Value!;
+			}
+			bool isAnyShown=dictETagsShown!=null && listProcedures.Any(x => dictETagsShown.ContainsKey(x.ProcNum));
 			ProceduresDeleted proceduresDeleted;
 			try {
-				proceduresDeleted=SaveMany<ProceduresDeleted>(listProcedures,ApiOperations.DeleteProcedures,
-					new JsonObject { ["ProcNums"]=ToNums(listProcedures),["Source"]=source },null,isGoneLeftOut:true).Value!;
+				try {
+					proceduresDeleted=Delete(dictETagsShown);
+				}
+				catch(ApiException ex) when(isAnyShown && (ex.Status==404 || ex.Status==412)) {//changed or deleted since the module was read
+					proceduresDeleted=Delete(null);
+				}
 			}
 			catch(AllGoneException) {
 				return new ProceduresDeleted();//somebody deleted them all meanwhile, as the program finds nothing to do then
@@ -662,15 +672,15 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 
 		///<summary>Saves several procedures at once, each with the ETag it has just before (ETags): one that someone else changed since the caller read it, in its status, its
 		///code, its lock or what this save changes, refuses them all, and the refusal names it. isGoneLeftOut: one that was deleted meanwhile is left out instead, for a
-		///delete; AllGoneException when that leaves none.</summary>
+		///delete; AllGoneException when that leaves none. dictETagsShown: those that are known already.</summary>
 		internal static ApiResponse<T> SaveMany<T>(List<Procedure> listProcedures,ApiOperation apiOperation,JsonObject body,Func<ApiQuestion,string?>? funcAsk,
-			bool isGoneLeftOut=false)
+			bool isGoneLeftOut=false,IReadOnlyDictionary<long,string>? dictETagsShown=null)
 			where T:class
 		{
 			Dictionary<long,Procedure> dictNamed=listProcedures.Where(x => x.CodeNum!=0).GroupBy(x => x.ProcNum).ToDictionary(x => x.Key,x => x.First());
 			try {
 				return ProcedureCalls.Save<T>(listProcedures,apiOperation,body,funcAsk,null,() => {
-					body["ETags"]=ReadETags(listProcedures,dictNamed,apiOperation,body,out List<long> listProcNumsGone,isGoneLeftOut);
+					body["ETags"]=ReadETags(listProcedures,dictNamed,apiOperation,body,out List<long> listProcNumsGone,isGoneLeftOut,dictETagsShown);
 					if(listProcNumsGone.Count>0) {
 						List<Procedure> listLeft=listProcedures.FindAll(x => !listProcNumsGone.Contains(x.ProcNum));
 						if(listLeft.Count==0) {
@@ -696,7 +706,7 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 
 		///<summary>Each procedure's ETag, by its number. A caller that has only the numbers (CodeNum 0) saw nothing to compare: what is read names them (dictNamed).</summary>
 		private static JsonObject ReadETags(List<Procedure> listProcedures,Dictionary<long,Procedure> dictNamed,ApiOperation apiOperation,JsonObject body,
-			out List<long> listProcNumsGone,bool isGoneLeftOut)
+			out List<long> listProcNumsGone,bool isGoneLeftOut,IReadOnlyDictionary<long,string>? dictETagsShown)
 		{
 			JsonObject jsonObject=new JsonObject();
 			listProcNumsGone=new List<long>();
@@ -704,6 +714,10 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 			JsonObject jsonObjectCompared=new JsonObject(_arrayColumnsOfMany.Where(body.ContainsKey).Select(x => new KeyValuePair<string,JsonNode?>(x,null)));
 			foreach(Procedure procedure in listProcedures) {
 				if(jsonObject.ContainsKey(ProcedureCalls.ToText(procedure.ProcNum))) {
+					continue;
+				}
+				if(dictETagsShown!=null && dictETagsShown.TryGetValue(procedure.ProcNum,out string? eTagShown)) {
+					jsonObject[ProcedureCalls.ToText(procedure.ProcNum)]=eTagShown;
 					continue;
 				}
 				ApiResponse<JsonObject> apiResponse;

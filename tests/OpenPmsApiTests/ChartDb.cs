@@ -304,7 +304,8 @@ namespace OpenPmsApi.Tests {
 				List<long> listPreauths=listClaimProcs.Where(x => Num(x["Status"])==(int)B.ClaimProcStatus.Preauth).Select(x => Num(x["ClaimNum"])!.Value).ToList();
 				B.ProcMultiVisit? procMultiVisit=Crud.ProcMultiVisitCrud.SelectMany("SELECT * FROM procmultivisit WHERE ProcNum="+procedure.ProcNum).FirstOrDefault();
 				List<long> listGroup=Read("SELECT ProcNum FROM procgroupitem WHERE GroupNum="+procedure.ProcNum).Select(x => Num(x[0])!.Value).ToList();
-				row.Procedure=new ChartModuleProcedure { CodeNum=procedure.CodeNum,ProcStatus=procedure.ProcStatus.ToString(),Surf=procedure.Surf=="" ? null : procedure.Surf,ToothNum=procedure.ToothNum=="" ? null : procedure.ToothNum,
+				bool isDeletable=!procedure.ProcStatus.In(B.ProcStat.C,B.ProcStat.EC,B.ProcStat.EO,B.ProcStat.D) && !procedure.IsLocked;
+				row.Procedure=new ChartModuleProcedure { ETag=isDeletable ? "\"procedure"+procedure.ProcNum+"\"" : null,CodeNum=procedure.CodeNum,ProcStatus=procedure.ProcStatus.ToString(),Surf=procedure.Surf=="" ? null : procedure.Surf,ToothNum=procedure.ToothNum=="" ? null : procedure.ToothNum,
 					ToothRange=procedure.ToothRange=="" ? null : procedure.ToothRange,ProcFee=procedure.ProcFee==0 ? (decimal?)null : (decimal)procedure.ProcFee,UnitQty=procedure.UnitQty,
 					BaseUnits=procedure.BaseUnits==0 ? (int?)null : procedure.BaseUnits,Priority=Num(procedure.Priority),Dx=Num(procedure.Dx),Prognosis=Num(procedure.Prognosis),DateTP=Day(procedure.DateTP),
 					DateEntryC=Day(procedure.DateEntryC),ProcNumLab=Num(procedure.ProcNumLab),AptNum=Num(procedure.AptNum),PlannedAptNum=Num(procedure.PlannedAptNum),

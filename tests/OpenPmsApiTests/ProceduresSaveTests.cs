@@ -427,6 +427,34 @@ namespace OpenPmsApi.Tests {
 			_kit.Api.RefusalNext=Refused(409,"appointment_empty","At least one procedure must be attached to the appointment.");
 			Assert.AreEqual("At least one procedure must be attached to the appointment.",B.TreatPlanProcDelete.Delete(5,new List<long> { 41 }).Refusal);
 		}
+
+		///<summary>READS-CHART: the Chart's own answer has the ETags, so its rows are deleted by one call; a row without one is read first.</summary>
+		[TestMethod]
+		public void ChartDelete_WithTheETagsOfItsRows_ReadsOnlyTheOthers_AndAllWhenOneIsNoLongerAsShown() {
+			_kit.Api.Serve(ApiOperations.DeleteProcedures,call => new JsonObject { ["Deleted"]=call.Body["ProcNums"]!.DeepClone(),["AptNumsDeleted"]=new JsonArray(),["Skipped"]=new JsonArray() });
+			foreach(long procNum in new[] { 41L,42L,43L }) {
+				_kit.Store(MakeProcedure(procNum));
+			}
+			Dictionary<long,string> dictETags=new Dictionary<long,string> { [41]="\"shown41\"",[42]="\"shown42\"",[77]="\"another row\"" };
+			List<B.Procedure> Rows(params long[] arrayProcNums) => arrayProcNums.Select(x => new B.Procedure { ProcNum=x }).ToList();
+			CollectionAssert.AreEqual(new List<long> { 41,42 },ProcedureSaves.DeleteMany(Rows(41,42),"Chart",dictETags).Deleted);
+			JsonObject jsonObject=_kit.GetBody();
+			CollectionAssert.AreEqual(new[] { "41","42" },jsonObject["ETags"]!.AsObject().Select(x => x.Key).ToList());
+			Assert.AreEqual("\"shown42\"",(string?)jsonObject["ETags"]!["42"]);
+			_kit.AssertRequests("POST /procedurelogs/Remove");
+			CollectionAssert.AreEqual(new List<long> { 41,43 },ProcedureSaves.DeleteMany(Rows(41,43),"Chart",dictETags).Deleted);
+			_kit.AssertRequests("GET /procedurelogs/43","POST /procedurelogs/Remove");
+			//Somebody changed one and deleted the other since the Chart was read: as without the ETags, the one that is left is deleted.
+			_kit.Api.Documents.Remove(PathOf(42));
+			_kit.Api.RefusalNext=new FakeSetupListsApi.Refusal(412,"changed","Procedures changed since you read them",x => x["ProcNums"]=Nums(41,42));
+			CollectionAssert.AreEqual(new List<long> { 41 },ProcedureSaves.DeleteMany(Rows(41,42),"Chart",dictETags).Deleted);
+			Assert.AreNotEqual("\"shown41\"",(string?)_kit.GetBody()["ETags"]!["41"]);
+			_kit.AssertRequests("POST /procedurelogs/Remove","GET /procedurelogs/41","GET /procedurelogs/42","POST /procedurelogs/Remove");
+			//Another refusal is said, and nothing is tried again.
+			_kit.Api.RefusalNext=Refused(409,"appointment_empty","At least one procedure must be attached to the appointment.");
+			Assert.AreEqual(409,Assert.ThrowsExactly<ApiException>(() => ProcedureSaves.DeleteMany(Rows(41),"Chart",dictETags)).Status);
+			_kit.AssertRequests("POST /procedurelogs/Remove");
+		}
 		#endregion Several at once
 
 		#region An appointment

@@ -18,6 +18,7 @@ It is switched off, as all reading through the API is.
 - Another patient draws the whole module. An event or the answer of a save draws what is shown again and keeps the selected rows, the scroll place, the day of the ortho slider and a note being typed. While a window or a note row is open the answer waits.
 - Older notes come by further calls when the view or the search needs them. The title of the list says so until all are here, and printing asks first.
 - Whatever the menu's commands do is as before; what they save goes the way of [MA-ROUTE-CHART](MA-ROUTE-CHART.md).
+- Several marked procedures are deleted with the `ETag` that each row of the answer has, so none is read once more. Rows without one are read first. When one was changed or deleted since, the service deletes nothing, and the program does it as before: it reads each, leaves out those that are gone and deletes the rest.
 
 **How the windows of steps 2 and 3 work.** A window opens at once, covered by "Loading...", asks one question and is then filled by the code that filled it before. Without an answer it says so and keeps trying; a record that is gone is said, and the window closes.
 - **Edit Procedure:** later answers bring payments, adjustments, referrals and coverage. What is typed, the fee and the note stay. A new procedure asks nothing. The fees, the histories and the whole patient are read only when a command needs them.

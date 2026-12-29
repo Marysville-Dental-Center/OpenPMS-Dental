@@ -698,7 +698,14 @@ namespace OpenPmsApi.Tests {
 		private static void CheckMissingParts() {
 			JsonObject jsonObject=_chartDb.GetAnswer(_chartDb.Anna.PatNum,false,false);
 			ChartModuleQuestion chartModuleQuestion=new ChartModuleQuestion(_chartDb.Anna.PatNum,ChartModuleParts.ProgressNotes|ChartModuleParts.PlannedAppts|ChartModuleParts.PatientNote);
-			Assert.IsTrue(new ChartModuleData(chartModuleQuestion,jsonObject.DeepClone().AsObject()).ListRows.Count>20);
+			ChartModuleData chartModuleData=new ChartModuleData(chartModuleQuestion,jsonObject.DeepClone().AsObject());
+			Assert.IsTrue(chartModuleData.ListRows.Count>20);
+			//Only what can be deleted from the Chart has an ETag to delete it with.
+			List<long> listProcNumsPlanned=chartModuleData.ListRows.Where(x => x.Row.Procedure?.ProcStatus=="TP" && x.Row.Procedure.IsLocked!=true).Select(x => x.Row.ObjectNum).ToList();
+			Dictionary<long,string> dictETags=chartModuleData.GetProcedureETags();
+			Assert.IsTrue(listProcNumsPlanned.Count>0);
+			Assert.IsTrue(listProcNumsPlanned.All(x => dictETags[x]=="\"procedure"+x+"\""));
+			Assert.IsFalse(chartModuleData.ListRows.Any(x => x.Row.Procedure?.ProcStatus=="C" && dictETags.ContainsKey(x.Row.ObjectNum)));
 			foreach(string member in new[] { "ProgressNotes","NotesNext","PlannedAppts","PatientNote" }) {
 				JsonObject jsonObjectLess=jsonObject.DeepClone().AsObject();
 				jsonObjectLess.Remove(member);
