@@ -30,8 +30,6 @@ namespace OpenPmsDental {
 			}
 		}
 
-		///<summary>Used to print report from the retailstore DB since it does not have a Computer table. Default true.</summary>
-		public static bool HasComputerTable=true;
 		///<summary>Only used from FormTPSign because that uses a PrintPreviewControl on a custom form. Defines what control to show the printdoc in after validation.
 		///After used one time, is cleared back to the default value of null.
 		///This option is disabled when set to null.</summary>
@@ -234,9 +232,6 @@ namespace OpenPmsDental {
 		///<summary>Attempts to set the printer settings to circumvent showing UI. If no settings exist will result in windows default settings.
 		///Can throw exceptions when isRemotePrint is true, this is done to display messages on the remote source.</summary>
 		private static bool SetPrinter(PrinterSettings printerSettings,PrintSituation printSituation,long patNum,string auditDescription,bool isRemotePrint,long printerNumOverride=0,bool isPromptForced=false) {
-			if(!HasComputerTable) {
-				return true;//Kickout so it doesn't break when looking for a Computer table
-			}
 			//checking spooler service prevents this method from crashing.
 			//But there are also additional more rigorous checks over in ODprintout.HasValidSettings that will happen later.
 			ServiceController [] serviceControllerArray=ServiceController.GetServices();

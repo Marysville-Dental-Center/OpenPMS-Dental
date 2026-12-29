@@ -17,10 +17,6 @@ namespace OpenPmsDental.ReportingComplex {
 	public partial class FormReportComplex : FormODBase {
 		///<summary>The pictures of the window's toolbar ImageList by index (UI-9b-4, docs/port-notes/UI-9b.md, section 5): the purposes of today's ImageIndex pictures in their order, as icons (ToolBarOD.SetImageListIcons), so a plug-in's button set by ImageIndex still shows the same purpose.</summary>
 		public static readonly EnumIcons[] ArrayIconsImageList=new EnumIcons[] { EnumIcons.Print,EnumIcons.ArrowLeft,EnumIcons.ArrowRight,EnumIcons.Export,EnumIcons.ZoomIn,EnumIcons.ZoomOut };
-		///<summary>Used to export and print a report from the retailstore DB since it does not have a Preference or a Computer table. Specifically for the P&I report.</summary>
-		public bool IsRetailStorePAndI=false;
-		///<summary>Used to export and print a report from the retailstore DB since it does not have a Preference or a Computer table. Specifically for the inventory report.</summary>
-		public bool IsRetailStoreInventory=false;
 		private ODprintout _printout;
 		///<summary>The report to display.</summary>
 		private ReportComplex _myReport;
@@ -988,9 +984,6 @@ namespace OpenPmsDental.ReportingComplex {
 		private void Print_Click() {
 			_totalNumberPagesPrinted=0;
 			int totalPages=_totalPages;//_totalPages gets set to _pagesProcessed in the RestedODPrintout function. 
-			if(IsRetailStorePAndI || IsRetailStoreInventory){
-				PrinterL.HasComputerTable=false;
-			}
 			PrinterReadings.Forget();//to print, the printer is asked again
 			if(ResetODprintout() && PrinterL.TryPrint(_printout) && _totalNumberPagesPrinted!=totalPages) {
 				//We must refresh the window here or it will display the printout as missing any pages beyond ex.PageSettings.PrinterSettings.ToPage.
@@ -1041,40 +1034,31 @@ namespace OpenPmsDental.ReportingComplex {
 		}
 
 		private void OnExport_Click(){
-			string filePath;
 			SaveFileDialog saveFileDialog = new SaveFileDialog();
 			saveFileDialog.Filter="Text files(*.txt)|*.txt|Excel Files(*.xls)|*.xls|All files(*.*)|*.*";
 			saveFileDialog.DefaultExt="txt";
 			saveFileDialog.FileName=_myReport.ReportName;
-			if(IsRetailStorePAndI) {
-				filePath=@"\\opendental.od\serverfiles\My\KaitlynW\SnackShack_Reports\P&I_Report_"+DateTime.Now.ToString("yyyyMMdd")+".txt";
-			}
-			else if(IsRetailStoreInventory) {
-				filePath=@"\\opendental.od\serverfiles\My\KaitlynW\SnackShack_Reports\Inventory_Report_"+DateTime.Now.ToString("yyyyMMdd")+".txt";
-			}
-			else {
-				//saveFileDialog2.Title=Lan.g(this,"Select Folder to Save File To");
-				if(!Directory.Exists(PrefC.GetString(PrefName.ExportPath))) {
-					try {
-						Directory.CreateDirectory(PrefC.GetString(PrefName.ExportPath));
-						saveFileDialog.InitialDirectory=PrefC.GetString(PrefName.ExportPath);
-					}
-					catch {
-						//initialDirectory will be blank
-					}
-				}
-				else {
+			//saveFileDialog2.Title=Lan.g(this,"Select Folder to Save File To");
+			if(!Directory.Exists(PrefC.GetString(PrefName.ExportPath))) {
+				try {
+					Directory.CreateDirectory(PrefC.GetString(PrefName.ExportPath));
 					saveFileDialog.InitialDirectory=PrefC.GetString(PrefName.ExportPath);
 				}
-				if(saveFileDialog.ShowDialog()!=DialogResult.OK) {
-					return;
+				catch {
+					//initialDirectory will be blank
 				}
-				if(saveFileDialog.FileName.IsNullOrEmpty()) {
-					MsgBox.Show("Failed to save the file.");
-					return;
-				}
-				filePath=saveFileDialog.FileName;
 			}
+			else {
+				saveFileDialog.InitialDirectory=PrefC.GetString(PrefName.ExportPath);
+			}
+			if(saveFileDialog.ShowDialog()!=DialogResult.OK) {
+				return;
+			}
+			if(saveFileDialog.FileName.IsNullOrEmpty()) {
+				MsgBox.Show("Failed to save the file.");
+				return;
+			}
+			string filePath=saveFileDialog.FileName;
 			try {
 				using(StreamWriter sw=new StreamWriter(filePath,false)) {
 					WriteExport(sw);

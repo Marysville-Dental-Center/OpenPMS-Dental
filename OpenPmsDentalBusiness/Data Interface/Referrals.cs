@@ -178,16 +178,6 @@ namespace OpenPmsDentalBusiness{
 			}
 		}
 
-		///<summary>Get all matching rows where input email is found in the Email column.</summary>
-		public static List<Referral> GetEmailMatch(string email) {
-			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				return Meth.GetObject<List<Referral>>(MethodBase.GetCurrentMethod(),email);
-			}
-			string command= "SELECT * FROM referral "
-				+"WHERE IsDoctor=1 AND UPPER(EMail) LIKE '%"+email.ToUpper()+"%'";
-			return Crud.ReferralCrud.SelectMany(command);
-		}
-
 		public static Referral GetFromList(long referralNum) {
 			Meth.NoCheckMiddleTierRole();
 			return GetFirstOrDefault(x => x.ReferralNum==referralNum);
