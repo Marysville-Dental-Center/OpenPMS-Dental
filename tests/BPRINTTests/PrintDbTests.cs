@@ -77,10 +77,10 @@ namespace BPRINTTests {
 			RecordNameReader.ReadProcedureTexts(new[] { procNum },dictPatNums);//as the window of an electronic EOB finds its patient
 			PrintLog.Write(PrintedItem.OfRecord(PrintedKind.Statement,12,34,new DateTime(2026,1,5)));
 			PrintLog.Write(PrintedItem.OfRecord(PrintedKind.EraProcedure,procNum,dictPatNums[procNum],name:"D2391 #30 O"));
-			PrintLog.Write(PrintedItem.NotInApi("User Query printed"));
+			PrintLog.Write(PrintedItem.OfReport(PrintedItem.QueryResults));
 			PrintLog.Write(null);
 			DataTable table=DataCore.GetTable("SELECT PatNum,LogText FROM securitylog WHERE PermType="+(int)EnumPermType.Printing+" ORDER BY SecurityLogNum");
-			CollectionAssert.AreEqual(new[] { "34 Statement from 1/5/2026 printed","34 Printed 835 Procedure D2391 #30 O","0 User Query printed" },
+			CollectionAssert.AreEqual(new[] { "34 Statement from 1/5/2026 printed","34 Printed 835 Procedure D2391 #30 O","0 Report printed Query results" },
 				table.Rows.Cast<DataRow>().Select(x => x["PatNum"]+" "+x["LogText"]).ToList());
 		}
 

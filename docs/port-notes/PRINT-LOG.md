@@ -28,12 +28,15 @@ Whoever prints hands `PrinterL` a `PrintedItem` with the pages: a kind (`Printed
 | A treatment plan | "Treatment plan for printed" | Its heading, and its date when it is saved |
 | Payment plan credits, past due insurance payment plans | "Outstanding insurance report printed" | What they are |
 | A report that has no name (Capitation, PPO Write-offs, Presented Treatment Production, Presented Procedure Totals, the terms of a payment plan) | "Report printed" | Its title too |
+| The result of a query | The title that somebody typed, or "User Query printed" | "Report printed Query results" |
 | A practice's own report file | The file's whole path | The file's name |
 
-## Without a kind in the API
+## Without a kind of its own in the API
 
-- The result of a query: its line is written into the database as before; through the API there is none.
-- The terms of a payment plan and the two lists of X-Charge Reconcile are entered by their title, as a practice's own report is, and without a patient.
+Both go as `CustomReport`, with a name:
+
+- The result of a query is "Query results"; the title above it is typed by whoever runs it and stays out of the line. A report of the program that opens in the query window gives its own fixed title, without the dates (`FormQuery.PrintedTitle`); the lists of X-Charge Reconcile do.
+- The terms of a payment plan and the results of X-Charge Reconcile are entered by their title, as a practice's own report is, and without a patient.
 
 ## Tests
 

@@ -863,6 +863,7 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - **What was printed, in the Audit Trail:** a print of an image has one line, with the patient, the image's description and its date, and only once it is printed; it had two, also for a preview that was closed. Printing all images of a category has a line
   for each; it had none. Claims for the next insurance, each claim of a batch, ortho charts, medical information, payment plan credits and the production of a dynamic payment plan name the patient. Several claims printed with the same printer settings
   each have a line; only the first had one. A PDF opened in Images to print is "previewed", since its viewer doesn't say whether it was printed.
+  The result of a query is "Report printed Query results": the title typed above it, which can name a patient, stays out of the line.
 - Deleting old Audit Trail entries needs Security Admin, keeps the last 12 months, and is itself logged.
 - Audit Trail: choosing another user, permission or patient while a date is empty or wrong asks for the date, as Refresh does. It showed an empty list.
 - Screenings: completing procedures needs the same permission as in the Chart.

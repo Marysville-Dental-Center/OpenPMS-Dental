@@ -19,7 +19,7 @@ namespace OpenPmsDentalBusiness {
 				SecurityLogs.MakeLogEntry(EnumPermType.Printing,printedItem.PatNum,printedItem.GetWords());
 				return;
 			}
-			JsonObject? jsonObjectBody;
+			JsonObject jsonObjectBody;
 			try {
 				jsonObjectBody=printedItem.ToBody();
 			}
@@ -27,9 +27,7 @@ namespace OpenPmsDentalBusiness {
 				ApiLog.Write("PRINT-LOG: a print could not be entered in the audit trail: "+ex.Message);
 				return;
 			}
-			if(jsonObjectBody!=null) {
-				ApiConnection.PrintLogs.Enqueue(jsonObjectBody);
-			}
+			ApiConnection.PrintLogs.Enqueue(jsonObjectBody);
 		}
 	}
 }

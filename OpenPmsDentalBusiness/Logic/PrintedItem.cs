@@ -114,8 +114,7 @@ namespace OpenPmsDentalBusiness {
 
 	///<summary>What a caller hands to PrinterL with its pages. Its words come from here only, never from the caller. Immutable.</summary>
 	public sealed class PrintedItem {
-		///<summary>Null for what the API has no kind for (NotInApi).</summary>
-		public PrintedKind? Kind { get; private set; }
+		public PrintedKind Kind { get; private set; }
 		///<summary>The patient whose line it is, 0 for none.</summary>
 		public long PatNum { get; private set; }
 		///<summary>The record's number, 0 for a kind without one and for something that is not stored.</summary>
@@ -161,30 +160,25 @@ namespace OpenPmsDentalBusiness {
 			return new PrintedItem { Kind=PrintedKind.DayView,Date=date };
 		}
 
-		///<summary>title: the report's name as its window has it. One that the API doesn't have (PrintedReports) is sent with this name.</summary>
-		public static PrintedItem OfReport(string? title) {
+		///<summary>What is printed of a query's result that has no name of its own. Never a title that somebody typed: it can say anything, a patient's name too.</summary>
+		public const string QueryResults="Query results";
+
+		///<summary>title: the report's name as its window has it, never one that somebody typed. One that the API doesn't have (PrintedReports) is sent with this name.</summary>
+		public static PrintedItem OfReport(string? title,bool isPreviewed=false) {
 			string report=PrintedReports.GetReport(title??"");
-			return new PrintedItem { Kind=report=="" ? PrintedKind.CustomReport : PrintedKind.Report,Report=report,Name=title??"" };
+			return new PrintedItem { Kind=report=="" ? PrintedKind.CustomReport : PrintedKind.Report,Report=report,Name=title??"",IsPreviewed=isPreviewed };
 		}
 
 		public static PrintedItem OfImage(PrintedKind printedKind,Document document,bool isPreviewed=false) {
 			return OfRecord(printedKind,document.DocNum,document.PatNum,document.DateCreated,document.Description,isPreviewed);
-		}
-
-		///<summary>What the API has no kind for: the result of a query. The line is written into the database as before; through the API there is none.</summary>
-		public static PrintedItem NotInApi(string words) {
-			return new PrintedItem { Name=words };
 		}
 		#endregion Make
 
 		#region Words and body
 		///<summary>The sentence of the line, in English like the API's.</summary>
 		public string GetWords() {
-			if(Kind==null) {
-				return Name;
-			}
 			string printed=IsPreviewed ? "previewed" : "printed";
-			IEnumerable<string> words=GetRule(Kind.Value).Words.Split(' ').Select(x => {
+			IEnumerable<string> words=GetRule(Kind).Words.Split(' ').Select(x => {
 				switch(x) {
 					case "{name}":
 						return Name.Trim();
@@ -203,14 +197,11 @@ namespace OpenPmsDentalBusiness {
 			return Date.Year>=1880;
 		}
 
-		///<summary>The body of logPrinting: only the members that the kind takes, as another one is refused. Null when the API has no kind for it. Throws InvalidOperationException
+		///<summary>The body of logPrinting: only the members that the kind takes, as another one is refused. Throws InvalidOperationException
 		///when the number or the patient that the kind needs is missing.</summary>
-		public JsonObject? ToBody() {
-			if(Kind==null) {
-				return null;
-			}
-			Rule rule=GetRule(Kind.Value);
-			JsonObject jsonObject=new JsonObject { ["Kind"]=Kind.Value.ToString(),["Action"]=IsPreviewed ? "Previewed" : "Printed" };
+		public JsonObject ToBody() {
+			Rule rule=GetRule(Kind);
+			JsonObject jsonObject=new JsonObject { ["Kind"]=Kind.ToString(),["Action"]=IsPreviewed ? "Previewed" : "Printed" };
 			if(rule.TakesPatNum || (Kind==PrintedKind.Sheet && Num==0 && PatNum!=0)) {
 				jsonObject["PatNum"]=CheckNum(PatNum,"PatNum");
 			}
@@ -218,7 +209,7 @@ namespace OpenPmsDentalBusiness {
 				jsonObject[rule.MemberNum]=Num;
 				return jsonObject;
 			}
-			switch(Kind.Value) {
+			switch(Kind) {
 				case PrintedKind.Sheet:
 					jsonObject["Date"]=ToText(Date);
 					if(SheetDefNum!=0) {

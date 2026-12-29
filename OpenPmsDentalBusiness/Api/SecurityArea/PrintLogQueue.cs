@@ -27,8 +27,6 @@ namespace OpenPmsDentalBusiness.Api.SecurityArea {
 
 		///<summary>The longest that the end of a sign-in waits for its lines.</summary>
 		public static readonly TimeSpan EndSignInLimit=TimeSpan.FromSeconds(10);
-		private static readonly ApiOperation _apiOperation=new ApiOperation("logPrinting","POST","/audit/trail/Printing","1.0",needsToken:true,takesIdempotencyKey:true,
-			requiresIfMatch:false,permission:"",typeRequest:typeof(JsonObject),typeResponse:null);//ApiOperations.LogPrinting, once the generated client has it
 
 		private readonly object _lock=new object();
 		private readonly List<Line> _listLines=new List<Line>();
@@ -50,7 +48,7 @@ namespace OpenPmsDentalBusiness.Api.SecurityArea {
 
 		///<summary>actionSend of the program's own queue.</summary>
 		public static void Send(JsonObject body,string idempotencyKey,long generationSignIn) {
-			SecurityCalls.SendApart(() => ApiConnection.GetSession(generationSignIn),new ApiCall(_apiOperation) { Body=body,IdempotencyKey=idempotencyKey });
+			SecurityCalls.SendApart(() => ApiConnection.GetSession(generationSignIn),new ApiCall(ApiOperations.LogPrinting) { Body=body,IdempotencyKey=idempotencyKey });
 		}
 
 		///<summary>Returns at once.</summary>

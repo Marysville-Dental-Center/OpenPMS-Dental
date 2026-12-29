@@ -125,6 +125,7 @@ namespace OpenPmsDental {
 			using FormQuery formQuery2=new FormQuery(reportSimpleGrid);
 			formQuery2.IsReport=true;
 			formQuery2.SubmitReportQuery();
+			formQuery2.PrintedTitle="XCharge Transactions";
 			reportSimpleGrid.Title="XCharge Transactions From "+date1.SelectionStart.ToShortDateString()+" To "+date2.SelectionStart.ToShortDateString();
 			reportSimpleGrid.SubTitle.Add(PrefC.GetString(PrefName.PracticeTitle));
 			reportSimpleGrid.SetColumn(this,0,"Transaction Date/Time",170);
@@ -156,6 +157,7 @@ namespace OpenPmsDental {
 			using FormQuery formQuery2=new FormQuery(reportSimpleGrid);
 			formQuery2.IsReport=true;
 			formQuery2.SubmitReportQuery();
+			formQuery2.PrintedTitle="XCharge Payments";
 			reportSimpleGrid.Title="Payments From "+date1.SelectionStart.ToShortDateString()+" To "+date2.SelectionStart.ToShortDateString();
 			reportSimpleGrid.SubTitle.Add(PrefC.GetString(PrefName.PracticeTitle));
 			reportSimpleGrid.SetColumn(this,0,"Count",50);

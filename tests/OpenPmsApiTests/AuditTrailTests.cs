@@ -143,7 +143,6 @@ namespace OpenPmsApi.Tests {
 			try {
 				B.PrintLog.Write(B.PrintedItem.OfRecord(B.PrintedKind.Statement,12,34,new DateTime(2026,1,5)));
 				B.PrintLog.Write(B.PrintedItem.OfRecord(B.PrintedKind.Statement,0,34));//a fault of the caller: nothing is sent, and nobody is stopped
-				B.PrintLog.Write(B.PrintedItem.NotInApi("User Query printed"));
 				B.PrintLog.Write(null);
 				Assert.IsTrue(System.Threading.SpinWait.SpinUntil(() => ApiConnection.PrintLogs.CountQueued()==0,TimeSpan.FromSeconds(30)));
 			}

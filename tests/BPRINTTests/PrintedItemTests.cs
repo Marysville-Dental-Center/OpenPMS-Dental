@@ -222,10 +222,15 @@ UnscheduledList||Unscheduled appointment list printed";
 		}
 
 		[TestMethod]
-		public void AQuery_HasNoLineThroughTheApi() {
-			PrintedItem printedItem=PrintedItem.NotInApi("User Query printed");
-			Assert.AreEqual("User Query printed",printedItem.GetWords());
-			Assert.IsNull(printedItem.ToBody());
+		public void AQuery_IsEnteredInFixedWords_NeverByTheTitleThatWasTyped() {
+			PrintedItem printedItem=PrintedItem.OfReport(PrintedItem.QueryResults);
+			Assert.AreEqual("Report printed Query results",printedItem.GetWords());
+			Assert.AreEqual("{\"Kind\":\"CustomReport\",\"Action\":\"Printed\",\"Name\":\"Query results\"}",printedItem.ToBody().ToJsonString());
+			Assert.AreEqual("Report previewed Query results",PrintedItem.OfReport(PrintedItem.QueryResults,isPreviewed:true).GetWords());
+			foreach((string path,string source) in GetSources().Where(x => x.path=="FormUserQuery.cs" || x.path=="FormQuery.cs")) {
+				Assert.IsTrue(source.Contains("PrintedItem.OfReport("),path);
+				Assert.IsFalse(Regex.IsMatch(source,@"PrintedItem\.\w+\([^\r\n]*(textTitle|_reportSimpleGrid)"),path+": a typed title in the line.");
+			}
 		}
 
 		private static List<(string path,string source)> GetSources() {
