@@ -6,6 +6,7 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDentalBusiness.Api;
@@ -228,6 +229,38 @@ namespace OpenPmsApi.Tests {
 				string.Join("\n",Fake.ListRequests));
 			Assert.IsTrue(maintWorkCalendar.IsWorkDay(new DateTime(2026,12,5)),"A scheduled Saturday.");
 			Assert.IsFalse(maintWorkCalendar.IsWorkDay(new DateTime(2026,12,25)),"A holiday.");
+		}
+
+		///<summary>READS-SETUP: the board from one call shows the same rows as from every item, completion and work day.</summary>
+		[TestMethod]
+		public void Board_OneCall_ShowsTheSameRows() {
+			B.MaintItem Item(long num,B.EnumMaintScheduleType enumMaintScheduleType,bool isHidden=false) => new B.MaintItem { MaintItemNum=num,ItemName="Item "+num,ScheduleType=enumMaintScheduleType,
+				IntervalCount=1,IntervalUnit=B.EnumMaintIntervalUnit.Months,DateAnchor=new DateTime(2026,9,1),EquipmentNum=num==1 ? 5 : 0,IsHidden=isHidden };
+			B.MaintRecord Record(long num,long maintItemNum,DateTime dateDue,DateTime dateDone) => new B.MaintRecord { MaintRecordNum=num,MaintItemNum=maintItemNum,DateDue=dateDue,DateDone=dateDone };
+			foreach(B.MaintItem maintItem in new[] { Item(1,B.EnumMaintScheduleType.Interval),Item(2,B.EnumMaintScheduleType.AfterCompletion),Item(3,B.EnumMaintScheduleType.Interval,isHidden:true),
+				Item(4,B.EnumMaintScheduleType.Interval) })
+			{
+				Fake.DictItems[maintItem.MaintItemNum]=maintItem;
+				Fake.DictItemVersions[maintItem.MaintItemNum]=1;
+			}
+			//Item 1 was done early for January, and since then once more for a due date that lies before: the earlier completion covers the later day.
+			Fake.ListRecords.Add(Record(11,1,new DateTime(2027,1,1),new DateTime(2026,11,20)));
+			Fake.ListRecords.Add(Record(12,1,new DateTime(2026,12,1),new DateTime(2026,12,2)));
+			Fake.ListRecords.Add(Record(13,2,new DateTime(2026,10,1),new DateTime(2026,10,5)));
+			Fake.ListRecords.Add(Record(14,2,new DateTime(2026,11,5),new DateTime(2026,10,5)));
+			Fake.ListHolidays.Add(new DateOnly(2027,2,1));
+			string Show(List<B.MaintItem> listMaintItems,List<B.MaintRecord> listMaintRecords,B.MaintWorkCalendar maintWorkCalendar) => string.Join("\n",
+				B.MaintBoard.GetRows(listMaintItems,listMaintRecords,new DateTime(2026,12,4),maintWorkCalendar)
+				.Select(x => x.MaintItem.MaintItemNum+" "+x.MaintItem.ItemName+" "+x.Status+" "+x.DateDue.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture)+" "+x.IsNoWorkDay+" "+(x.MaintRecordLast?.MaintRecordNum??0)));
+			List<B.MaintItem> listMaintItemsAll=B.MaintItems.GetAll(includeHidden:true);
+			string expected=Show(listMaintItemsAll,B.MaintRecords.GetForItems(listMaintItemsAll.Select(x => x.MaintItemNum).ToList()),B.MaintWorkDays.GetCalendar(new DateTime(2026,12,4)));
+			StringAssert.Contains(expected,"1 Item 1 ");
+			Fake.ListRequests.Clear();
+			(DateTime dateToday,B.MaintWorkCalendar maintWorkCalendar,List<B.MaintItem> listMaintItems,List<B.MaintRecord> listMaintRecords,List<B.Equipment> listEquipments)=ApiMaintenance.GetBoard();
+			Assert.AreEqual(expected,Show(listMaintItems,listMaintRecords,maintWorkCalendar));
+			Assert.AreEqual(new DateTime(2026,12,4),dateToday);
+			Assert.AreEqual("5 Sample sterilizer S1",listEquipments.Select(x => x.EquipmentNum+" "+x.Description+" "+x.SerialNumber).Single());
+			Assert.AreEqual("GET /maintitems/Board",string.Join("|",Fake.ListRequests));
 		}
 
 		[TestMethod]

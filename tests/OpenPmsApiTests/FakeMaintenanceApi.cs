@@ -50,6 +50,8 @@ namespace OpenPmsApi.Tests {
 		///<summary>The user the fake records completions for.</summary>
 		public long UserNum { get; set; }=7;
 
+		public DateOnly DateToday { get; set; }=new DateOnly(2026,12,4);
+
 		public static SystemPart MakePart(params string[] arrayExcept) {
 			SystemPart systemPart=new SystemPart { Name="maintenance",Enabled=true };
 			systemPart.Resources.Add(new SystemPartResourcesItem { Path="/maintitems",Since="1.0",
@@ -115,6 +117,18 @@ namespace OpenPmsApi.Tests {
 				return Json(200,new MaintWorkDays { DateFrom=dateFrom,DateTo=dateTo,Weekdays=Weekdays,
 					ScheduledDays=ListScheduledDays.Where(x => x>=dateFrom && x<=dateTo).OrderBy(x => x).ToList(),
 					Holidays=ListHolidays.Where(x => x>=dateFrom && x<=dateTo).OrderBy(x => x).ToList() },"");
+			}
+			if(action=="Board") {
+				MaintBoard maintBoard=new MaintBoard { DateToday=DateToday,Equipments=new List<ApiEquipment> { new ApiEquipment { EquipmentNum=5,Description="Sample sterilizer",SerialNumber="S1" } },
+					WorkDays=new MaintWorkDays { DateFrom=DateToday.AddDays(-400),DateTo=DateToday.AddDays(800),Weekdays=Weekdays,ScheduledDays=ListScheduledDays,Holidays=ListHolidays },
+					Items=DictItems.Values.Select(x => {
+						List<DbMaintRecord> listRecordsItem=ListRecords.Where(y => y.MaintItemNum==x.MaintItemNum).OrderByDescending(y => y.DateDone).ThenByDescending(y => y.MaintRecordNum).ToList();
+						return new MaintBoardItem { Item=ToApi(x),LastRecord=listRecordsItem.Count==0 ? null : ToApi(listRecordsItem[0]),
+							DateLastDone=listRecordsItem.Count==0 ? (DateOnly?)null : DateOnly.FromDateTime(listRecordsItem[0].DateDone),
+							DateCoveredThrough=listRecordsItem.Count==0 ? (DateOnly?)null : DateOnly.FromDateTime(listRecordsItem.Max(y => y.DateDue>y.DateDone ? y.DateDue : y.DateDone)) };
+					}).ToList() };
+				//an item that was never done has its three values as null, not left out
+				return new FakeAnswer { Status=200,ETag="",Body=JsonSerializer.Serialize(maintBoard,new JsonSerializerOptions(ApiJson.Options) { DefaultIgnoreCondition=System.Text.Json.Serialization.JsonIgnoreCondition.Never }) };
 			}
 			if(action=="Setup") {
 				return AnswerSetup(num,body,ifMatch);

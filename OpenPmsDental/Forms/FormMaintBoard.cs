@@ -74,6 +74,10 @@ namespace OpenPmsDental {
 		private bool RefreshData() {
 			while(true) {
 				try {
+					if(OpenPmsDentalBusiness.Api.ApiRouting.IsReadInThisBuild(OpenPmsDentalBusiness.Api.ApiArea.Maintenance)) {//READS-SETUP: one call
+						(_dateToday,_maintWorkCalendar,_listMaintItems,_listMaintRecords,_listEquipments)=OpenPmsDentalBusiness.Api.ApiMaintenance.GetBoard();
+						return true;
+					}
 					DateTime dateToday=MaintAlerts.GetToday();
 					MaintWorkCalendar maintWorkCalendar=MaintWorkDays.GetCalendar(dateToday);
 					List<MaintItem> listMaintItems=MaintItems.GetAll(includeHidden:true);

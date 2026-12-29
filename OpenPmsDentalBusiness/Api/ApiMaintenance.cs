@@ -8,6 +8,7 @@ using System.Globalization;
 using System.Linq;
 using System.Text.Json.Nodes;
 using DataConnectionBase;
+using DbEquipment=OpenPmsDentalBusiness.Equipment;
 using DbMaintField=OpenPmsDentalBusiness.MaintField;
 using DbMaintItem=OpenPmsDentalBusiness.MaintItem;
 using DbMaintRecord=OpenPmsDentalBusiness.MaintRecord;
@@ -344,6 +345,25 @@ namespace OpenPmsDentalBusiness.Api {
 		}
 		#endregion Mapping
 
+		#region Board
+		///<summary>READS-SETUP: all that the maintenance board shows, in one call. Of an item's completions there is the last one, and one without a number when an earlier one covers a later day: the board's
+		///due dates, status and last completion come out as from all of them. Of the equipment, what the items name.</summary>
+		public static (DateTime dateToday,MaintWorkCalendar maintWorkCalendar,List<DbMaintItem> listMaintItems,List<DbMaintRecord> listMaintRecords,List<DbEquipment> listEquipments) GetBoard() {
+			MaintBoard maintBoard=Send<MaintBoard>(new ApiCall(ApiOperations.GetMaintBoard)).Value!;
+			List<DbMaintRecord> listMaintRecords=new List<DbMaintRecord>();
+			foreach(MaintBoardItem maintBoardItem in maintBoard.Items.Where(x => x.LastRecord!=null)) {
+				DbMaintRecord maintRecord=FromApi(maintBoardItem.LastRecord!);
+				listMaintRecords.Add(maintRecord);
+				DateTime dateCoveredThrough=FromDate(maintBoardItem.DateCoveredThrough);
+				if(dateCoveredThrough>MaintSchedules.GetCoveredThrough(new List<DbMaintRecord> { maintRecord })) {
+					listMaintRecords.Add(new DbMaintRecord { MaintItemNum=maintRecord.MaintItemNum,DateDone=maintRecord.DateDone,DateDue=dateCoveredThrough });
+				}
+			}
+			return (FromDate(maintBoard.DateToday),ToCalendar(maintBoard.WorkDays),maintBoard.Items.Select(x => FromApi(x.Item)).ToList(),listMaintRecords,
+				maintBoard.Equipments.Select(x => new DbEquipment { EquipmentNum=x.EquipmentNum??0,Description=x.Description??"",SerialNumber=x.SerialNumber??"" }).ToList());
+		}
+		#endregion Board
+
 		#region Items
 		///<summary>MaintItems.GetAll: by name, then number.</summary>
 		public static List<DbMaintItem> GetAllItems(bool includeHidden) {
@@ -667,6 +687,10 @@ namespace OpenPmsDentalBusiness.Api {
 		public static MaintWorkCalendar GetCalendar(DateTime dateFrom,DateTime dateTo) {
 			MaintWorkDays maintWorkDays=Send<MaintWorkDays>(new ApiCall(ApiOperations.GetMaintWorkDays) {
 				Query=Query(("DateFrom",FormatDate(dateFrom)),("DateTo",FormatDate(dateTo))) }).Value!;
+			return ToCalendar(maintWorkDays);
+		}
+
+		private static MaintWorkCalendar ToCalendar(MaintWorkDays maintWorkDays) {
 			return new MaintWorkCalendar(maintWorkDays.ScheduledDays.Select(x => x.ToDateTime(TimeOnly.MinValue)),
 				maintWorkDays.Holidays.Select(x => x.ToDateTime(TimeOnly.MinValue)),
 				MaintWorkCalendar.ParseWeekdays(maintWorkDays.Weekdays.ToString(CultureInfo.InvariantCulture)));
