@@ -5,6 +5,7 @@ using System.ComponentModel;
 using System.Globalization;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.SecurityArea;
 using OpenPmsDental.UI;
 using System.Collections.Generic;
@@ -13,6 +14,7 @@ using System.Linq;
 using CodeBase;
 using System.Data;
 using System.Text;
+using ClaimPaySplit=OpenPmsDentalBusiness.ClaimPaySplit;
 
 namespace OpenPmsDental{
 ///<summary></summary>
@@ -86,6 +88,10 @@ namespace OpenPmsDental{
 			IsSavedByApi=isSchoolUser ? SecurityCalls.IsOnForPasswords() : SecurityCalls.IsOn();
 			if(IsSavedByApi) {
 				ProviderCur=ProviderCur.Copy();//a Save that is refused leaves the caller's as it is
+			}
+			List<ProviderClinic> listProviderClinicsRead=null;
+			if(IsSavedByApi && ProviderCur.ProvNum!=0 && ApiRouting.IsReadInThisBuild(ApiArea.Security)) {//READS-SETUP: the provider as they are now, with their numbers, in one call
+				(ProviderCur,listProviderClinicsRead)=ProviderEdit.Read(ProviderCur.ProvNum);
 			}
 			_providerOld=ProviderCur.Copy();
 			//if(IsNew){
@@ -168,7 +174,7 @@ namespace OpenPmsDental{
 				radioSSN.Checked=true;
 			}
 			_listClinicsForUser=Clinics.GetAllForUserod(Security.CurUser);
-			_listProviderClinicsOld=ProviderClinics.GetListForProvider(ProviderCur.ProvNum,
+			_listProviderClinicsOld=listProviderClinicsRead??ProviderClinics.GetListForProvider(ProviderCur.ProvNum,
 				_listClinicsForUser.Select(x => x.ClinicNum)
 				.Union(new List<long>() { 0 })//Always include 0 clinic, this is the default, NOT a headquarters only value.
 				.Distinct()

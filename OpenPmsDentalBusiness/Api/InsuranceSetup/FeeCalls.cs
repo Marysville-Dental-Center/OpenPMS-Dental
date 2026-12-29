@@ -176,7 +176,7 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 
 		///<summary>Procedures.GlobalUpdateFees of a clinic (0 with clinics off): the planned procedures' fees. Its progress goes to the window that asks, in the tool's own words:
 		///batches and countProcs are the program's count of what there is. Returns the number of procedures changed. Throws ApplicationException.</summary>
-		public static long UpdateFeesOfClinic(long clinicNum,string progressText,int batches,int countProcs) {
+		public static long UpdateFeesOfClinic(long clinicNum,string progressText,int batches=1,int? countProcs=null) {
 			void Say(string text) => ODEvent.Fire(ODEventType.FeeSched,new ProgressBarHelper(text,progressBarEventType:ProgBarEventType.TextMsg));
 			void ShowPercent(int percent) {
 				int batch=Math.Min(batches,percent*batches/100+1);
@@ -187,7 +187,7 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 			Say("Getting table of fees to update...");
 			FeeToolRun feeToolRun=Run(new FeeToolRunStart { Kind=UpdateFees,ClinicNums=new List<long> { clinicNum } },x => ShowPercent(GetPercent(x)));
 			ShowPercent(100);
-			Say("Procedure fees processed "+progressText+" "+countProcs+"/"+countProcs);
+			Say("Procedure fees processed "+progressText+" "+(countProcs??feeToolRun.Total)+"/"+(countProcs??feeToolRun.Total));
 			if(feeToolRun.Procedures>0) {
 				Say("Updating fees...");
 				Say("Fees Updated Successfully");

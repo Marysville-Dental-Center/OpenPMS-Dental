@@ -4,6 +4,8 @@ using System.Data;
 using System.Reflection;
 using System.Text;
 using OpenPmsDentalBusiness.Api.Clinical;
+using System.Linq;
+using OpenPmsDentalBusiness.Api.Rows;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -94,6 +96,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<EvaluationCriterionDef>>(MethodBase.GetCurrentMethod());
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-SETUP
+				return ApiRows.List<EvaluationCriterionDef>().Where(x => x.EvaluationDefNum==0).ToList();
+			}
 			string command="SELECT * FROM evaluationcriteriondef where EvaluationDefNum=0";
 			return Crud.EvaluationCriterionDefCrud.SelectMany(command);
 		}
@@ -102,6 +107,9 @@ namespace OpenPmsDentalBusiness{
 		public static List<EvaluationCriterionDef> GetAllForEvaluationDef(long evaluationDefNum){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<EvaluationCriterionDef>>(MethodBase.GetCurrentMethod(),evaluationDefNum);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-SETUP
+				return ApiRows.List(new EvaluationCriterionDefFilter { EvaluationDefNum=evaluationDefNum }).OrderBy(x => x.ItemOrder).ToList();
 			}
 			string command="SELECT * FROM evaluationcriteriondef WHERE EvaluationDefNum = "+POut.Long(evaluationDefNum)+" "
 				+"ORDER BY ItemOrder";
@@ -112,6 +120,9 @@ namespace OpenPmsDentalBusiness{
 		public static EvaluationCriterionDef GetOne(long evaluationCriterionDefNum){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT){
 				return Meth.GetObject<EvaluationCriterionDef>(MethodBase.GetCurrentMethod(),evaluationCriterionDefNum);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-SETUP
+				return ApiRows.Get<EvaluationCriterionDef>(evaluationCriterionDefNum);
 			}
 			return Crud.EvaluationCriterionDefCrud.SelectOne(evaluationCriterionDefNum);
 		}

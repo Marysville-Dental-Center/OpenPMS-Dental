@@ -6,6 +6,7 @@ using System.Data;
 using System.Reflection;
 using System.Linq;
 using System.Windows.Forms;
+using OpenPmsDentalBusiness.Api.PatientsArea;
 
 namespace OpenPmsDentalBusiness{
 ///<summary></summary>
@@ -499,6 +500,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetInt(MethodBase.GetCurrentMethod(),referralNum);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Patients)) {//READS-SETUP
+				return RecordUseReads.Count("Referral",referralNum,"Patients");
+			}
 			string command="SELECT COUNT(DISTINCT PatNum) FROM refattach "
 				+"WHERE ReferralNum="+POut.Long(referralNum);
 			return PIn.Int(Db.GetCount(command));
@@ -509,11 +513,7 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),defNum);
 			}
-			string command="SELECT COUNT(*) FROM referral WHERE Specialty="+POut.Long(defNum);
-			if(Db.GetCount(command)=="0") {
-				return false;
-			}
-			return true;
+			return _referralCache.GetRowsNow().Exists(x => x.Specialty==defNum);
 		}
 
 		///<summary>What a referral that is a patient takes from the patient's chart, shortened as the database always stored it: the referral's columns are narrower.</summary>

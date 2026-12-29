@@ -4140,6 +4140,16 @@ namespace OpenPmsDentalBusiness {
 			Db.NonQ(command);
 		}
 		
+		///<summary>How many patients, of every status, have each of these primary providers. One without patients is not in it.</summary>
+		public static Dictionary<long,int> GetCountsByPriProv(List<long> listProvNums) {
+			Meth.NoCheckMiddleTierRole();
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Security)) {//READS-SETUP
+				return Api.PatientsArea.PatientCounts.Get(new[] { Api.PatientsArea.PatientCounts.PriProv })[Api.PatientsArea.PatientCounts.PriProv].Where(x => listProvNums.Contains(x.Key))
+					.ToDictionary(x => x.Key,x => x.Value);
+			}
+			return GetPatNumsByPriProvs(listProvNums).Select().GroupBy(x => PIn.Long(x["PriProv"].ToString())).ToDictionary(x => x.Key,x => x.Count());
+		}
+
 		/// <summary>Gets all patients whose primary provider PriProv is in the list provNums.</summary>
 		public static DataTable GetPatNumsByPriProvs(List<long> listProvNums) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {

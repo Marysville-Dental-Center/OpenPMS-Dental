@@ -9,6 +9,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 using OpenPmsDentalBusiness.Api.Clinical;
+using OpenPmsDentalBusiness.Api.Rows;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -156,6 +157,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<OIDInternal>(MethodBase.GetCurrentMethod(),IDType);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-SETUP
+				return GetAll().Find(x => x.IDType==IDType);
+			}
 			bool isRouted=ClinicalCalls.IsOn();
 			if(!isRouted) {
 				InsertMissingValues();//
@@ -217,6 +221,11 @@ namespace OpenPmsDentalBusiness{
 		public static List<OIDInternal> GetAll() {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<OIDInternal>>(MethodBase.GetCurrentMethod());
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-SETUP
+				List<OIDInternal> listOIDInternalsRead=ApiRows.List<OIDInternal>();
+				AddMissing(listOIDInternalsRead);
+				return listOIDInternalsRead;
 			}
 			bool isRouted=ClinicalCalls.IsOn();
 			if(!isRouted) {

@@ -405,7 +405,7 @@ namespace OpenPmsDental {
 			if(checkOrderAlphabetical.Checked) {
 				return false;
 			}
-			List<Clinic> listClinicsAllDbs=Clinics.GetClinicsNoCache();//get all clinics, even hidden ones, in order to set the ItemOrders correctly
+			List<Clinic> listClinicsAllDbs=Clinics.GetAllNow();//get all clinics, even hidden ones, in order to set the ItemOrders correctly
 			List<Clinic> listClinicsAllNew=listClinicsAllDbs.Select(x => x.Copy()).ToList();
 			bool isHqInList=DoIncludeHQInList;
 			DoIncludeHQInList=false;
@@ -425,7 +425,7 @@ namespace OpenPmsDental {
 			}
 			bool isHqInList=DoIncludeHQInList;
 			DoIncludeHQInList=false;
-			List<Clinic> listClinicsStored=Clinics.GetClinicsNoCache();
+			List<Clinic> listClinicsStored=Clinics.GetAllNow();
 			listClinicsStored.Sort(ClinicSort);
 			List<Clinic> listClinicsWindow=ListClinics.FindAll(x => x.ClinicNum!=0);
 			listClinicsWindow.Sort(ClinicSort);

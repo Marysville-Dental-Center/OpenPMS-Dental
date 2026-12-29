@@ -205,33 +205,58 @@ namespace OpenPmsDentalBusiness.Api {
 				case ApiArea.Email:
 					arrayOperationIds=new[] { "searchEmailMessages","getEmailMessage","listEmailAttaches","listEmailContacts" };
 					break;
-				case ApiArea.Statements:
-					arrayOperationIds=new[] { "getBillingList","getStatementEdit","listStatementMailings" };//READS-RECALLS, sections 4 and 5
+				case ApiArea.Statements://READS-RECALLS, sections 4 and 5
+					arrayOperationIds=new[] { "getBillingList","getStatementEdit","listStatementMailings" };
 					break;
-				case ApiArea.Recalls:
-					arrayOperationIds=new[] { "listRecallList","listRecallReminders","listReactivationList","getRecallUndoCount","listCommlogs" };//READS-RECALLS, sections 1 to 3
+				case ApiArea.Recalls://READS-RECALLS, sections 1 to 3; READS-SETUP
+					arrayOperationIds=new[] { "listRecallList","listRecallReminders","listReactivationList","getRecallUndoCount","listCommlogs","listRecordUses" };
 					break;
-				case ApiArea.Security:
-					arrayOperationIds=new[] { "getAuditTrail","getRecordAuditTrail" };
+				case ApiArea.Security://READS-SETUP, from countPatientsBy on
+					arrayOperationIds=new[] { "getAuditTrail","getRecordAuditTrail","countPatientsBy","countProviderUses","reassignPrimaryProviders","getProviderWhole","getClinicWhole",
+						"listProviderOpenClaims" };
 					break;
-				case ApiArea.Patients:
-					arrayOperationIds=new[] { "searchPatients","showPatientField","getFamilyModule",//READS-S1 and S3
-						"listReceivableAccounts","listPatientsForStatus","listPatientsForMailing","listPatientsForExport" };//READS-RECALLS, part 7
+				case ApiArea.Patients://READS-S1 and S3; READS-RECALLS, part 7; READS-S1 and S3; from listRecordUses on READS-SETUP
+					arrayOperationIds=new[] { "searchPatients","showPatientField","getFamilyModule","listReceivableAccounts","listPatientsForStatus","listPatientsForMailing",
+						"listPatientsForExport","listRecordUses","listPatFields","getReferralWhole","listCommlogs" };
 					break;
-				case ApiArea.Reports:
-					arrayOperationIds=new[] { "runReport","getReportRun","listReportRunRows","cancelReportRun" };//RD-8
+				case ApiArea.Reports://RD-8
+					arrayOperationIds=new[] { "runReport","getReportRun","listReportRunRows","cancelReportRun" };
 					break;
-				case ApiArea.TreatmentPlans:
-					arrayOperationIds=new[] { "getTreatPlanModule" };//READS-TP
+				case ApiArea.TreatmentPlans://READS-TP
+					arrayOperationIds=new[] { "getTreatPlanModule" };
 					break;
-				case ApiArea.InsuranceSetup:
-					arrayOperationIds=new[] { "getInsPlansToChoose","getInsPlanEdit","listInsPlanSubscribers","getInsPlanBenefitNotes","getInsSubUse" };//READS-INS
+				case ApiArea.InsuranceSetup://READS-INS; READS-SETUP
+					arrayOperationIds=new[] { "getInsPlansToChoose","getInsPlanEdit","listInsPlanSubscribers","getInsPlanBenefitNotes","getInsSubUse","getDiscountPlan","listDiscountPlans",
+						"listFeeSchedGroups","getFeeSchedNote","listFeeSchedNotes","listDiscountPlanPatients","listRecordUses","listCarriersShown","listInsPlansShown",
+						"countUnusedInsPlans","getProcedureCodeWhole","listFees" };
 					break;
-				case ApiArea.Claims:
-					arrayOperationIds=new[] { "getClaimPaymentEdit","listInsurancePayments","listOutstandingClaims" };//READS-INSPAY
+				case ApiArea.Claims://READS-INSPAY
+					arrayOperationIds=new[] { "getClaimPaymentEdit","listInsurancePayments","listOutstandingClaims" };
 					break;
-				case ApiArea.Ledger:
-					arrayOperationIds=new[] { "getAccountModule","getDepositList","getDepositWhole","getNewDepositEdit" };//READS-ACCOUNT and READS-INSPAY
+				case ApiArea.Ledger://READS-ACCOUNT and READS-INSPAY; READS-SETUP
+					arrayOperationIds=new[] { "getAccountModule","getDepositList","getDepositWhole","getNewDepositEdit","listPayPlanTemplates","listPayTerminals" };
+					break;
+				case ApiArea.Clinical://READS-SETUP
+					arrayOperationIds=new[] { "getAllergyDef","listAllergyDefs","listCDSPermissions","listDiseases","listEduResources","listEhrProvKeys","listEhrTriggers",
+						"getEvaluationCriterionDef","listEvaluationCriterionDefs","getEvaluationDef","listEvaluationDefs","getGradingScale","listGradingScales",
+						"getGradingScaleItem","listGradingScaleItems","getHieClinic","listHieClinics","listOIDInternals","listReminderRules","getReqNeeded","listReqNeededs",
+						"getReqStudent","listReqStudents","listRecordUses","listMedicationsInUse","countCodeSystemCodes" };
+					break;
+				case ApiArea.Appointments://READS-SETUP
+					arrayOperationIds=new[] { "listAppointments","getLaboratory","listLaboratories","listLabTurnarounds" };
+					break;
+				case ApiArea.SetupLists://READS-SETUP
+					arrayOperationIds=new[] { "listContacts","listCounties","listPharmClinics","listProcButtonQuicks","listQuestionDefs","listScheduledProcesses","getServerInfo",
+						"listStudentRequirements" };
+					break;
+				case ApiArea.Maintenance://READS-SETUP
+					arrayOperationIds=new[] { "getMaintBoard" };
+					break;
+				case ApiArea.TimeClock://READS-SETUP
+					arrayOperationIds=new[] { "listClockEvents" };
+					break;
+				case ApiArea.Supplies://READS-SETUP
+					arrayOperationIds=new[] { "getSupplier","listSuppliers" };
 					break;
 				default:
 					return Array.Empty<string>();

@@ -5,6 +5,7 @@ using System.Data;
 using System.Linq;
 using System.Reflection;
 using System.Text;
+using OpenPmsDentalBusiness.Api.Rows;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -195,6 +196,9 @@ namespace OpenPmsDentalBusiness{
 			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),appointmentTypeNum);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Appointments)) {//READS-SETUP: by appointments; the save of the list refuses for a definition that is linked to it
+				return ApiRows.Any(new AppointmentFilter { AppointmentTypeNum=appointmentTypeNum }) ? "Not allowed to delete appointment types that are in use on an appointment." : "";
 			}
 			string command="SELECT COUNT(*) FROM appointment WHERE AppointmentTypeNum = "+POut.Long(appointmentTypeNum);
 			if(PIn.Int(Db.GetCount(command))>0) {

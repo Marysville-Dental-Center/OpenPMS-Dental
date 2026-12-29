@@ -5,6 +5,8 @@ using System.Collections.ObjectModel;
 using System.Data;
 using System.Reflection;
 using OpenPmsDentalBusiness.Api.SuppliesArea;
+using System.Linq;
+using OpenPmsDentalBusiness.Api.Rows;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -14,6 +16,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Supplier>>(MethodBase.GetCurrentMethod());
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Supplies)) {//READS-SETUP
+				return ApiRows.List<Supplier>().OrderBy(x => x.Name,DatabaseText.Comparer).ToList();
+			}
 			string command="SELECT * FROM supplier ORDER BY Name";
 			return Crud.SupplierCrud.SelectMany(command);
 		}
@@ -22,6 +27,9 @@ namespace OpenPmsDentalBusiness{
 		public static Supplier GetOne(long supplierNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<Supplier>(MethodBase.GetCurrentMethod(),supplierNum);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Supplies)) {//READS-SETUP
+				return ApiRows.Get<Supplier>(supplierNum);
 			}
 			return Crud.SupplierCrud.SelectOne(supplierNum);
 		}

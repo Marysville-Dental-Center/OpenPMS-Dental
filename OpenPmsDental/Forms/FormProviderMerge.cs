@@ -62,8 +62,7 @@ namespace OpenPmsDental {
 			if(textFullNameFrom.Text!=textFullNameInto.Text) {
 				differentFields+="\r\nFull Name";
 			}
-			long numPats=Providers.CountPats(PIn.Long(textProvNumFrom.Text));
-			long numClaims=Providers.CountClaims(PIn.Long(textProvNumFrom.Text));
+			(long numPats,long numClaims)=Providers.CountUses(PIn.Long(textProvNumFrom.Text));
 			if(!MsgBox.Show(this,MsgBoxButtons.YesNo,"Are you sure?  The results are permanent and cannot be undone.")) {
 				return;
 			}

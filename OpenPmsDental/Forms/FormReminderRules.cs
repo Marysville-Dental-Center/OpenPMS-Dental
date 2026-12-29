@@ -33,6 +33,7 @@ namespace OpenPmsDental {
 			ListReminderRules=ReminderRules.SelectAll();
 			gridMain.ListGridRows.Clear();
 			GridRow row;
+			List<AllergyDef> listAllergyDefs=ListReminderRules.Exists(x => x.ReminderCriterion==EhrCriterion.Allergy) ? AllergyDefs.GetAll(includeHidden:true) : new List<AllergyDef>();
 			for(int i=0;i<ListReminderRules.Count;i++) {
 				row=new GridRow();
 				switch(ListReminderRules[i].ReminderCriterion) {
@@ -50,7 +51,7 @@ namespace OpenPmsDental {
 						}
 						break;
 					case EhrCriterion.Allergy:
-						row.Cells.Add("Allergy = "+(AllergyDefs.GetOne(ListReminderRules[i].CriterionFK)?.Description??Lan.g(this,"(allergy deleted)")));
+						row.Cells.Add("Allergy = "+(listAllergyDefs.Find(x => x.AllergyDefNum==ListReminderRules[i].CriterionFK)?.Description??Lan.g(this,"(allergy deleted)")));
 						break;
 					case EhrCriterion.Age:
 						row.Cells.Add("Age "+ListReminderRules[i].CriterionValue);

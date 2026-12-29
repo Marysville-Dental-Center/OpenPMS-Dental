@@ -4,6 +4,7 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using OpenPmsDentalBusiness.Api.Rows;
 using DbScheduledProcess=OpenPmsDentalBusiness.ScheduledProcess;
@@ -13,6 +14,24 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 	public static class ApiScheduledProcesses {
 		///<summary>The program's own words for a row that is there already, which the API refuses with its code duplicate.</summary>
 		public const string TEXT_DUPLICATE="There is an identical Action already scheduled for that time and frequency.";
+
+		///<summary>READS-SETUP: the table, with when each last ran. An action or frequency that this program does not know is shown as the first one, as the database's read does.</summary>
+		public static List<DbScheduledProcess> GetAll() {
+			List<DbScheduledProcess> listScheduledProcesses=new List<DbScheduledProcess>();
+			ScheduledProcessList scheduledProcessList;
+			do {
+				scheduledProcessList=Send<ScheduledProcessList>(new ApiCall(ApiOperations.ListScheduledProcesses) {
+					Query=new[] { KeyValuePair.Create("Offset",listScheduledProcesses.Count.ToString(CultureInfo.InvariantCulture)) } }).Value!;
+				listScheduledProcesses.AddRange(scheduledProcessList.Items.Select(x => new DbScheduledProcess {
+					ScheduledProcessNum=x.ScheduledProcessNum??0,
+					ScheduledAction=Enum.TryParse(x.ScheduledAction,out ScheduledActionEnum scheduledActionEnum) ? scheduledActionEnum : default,
+					FrequencyToRun=Enum.TryParse(x.FrequencyToRun,out FrequencyToRunEnum frequencyToRunEnum) ? frequencyToRunEnum : default,
+					TimeToRun=PracticeClock.FromApi(x.TimeToRun),
+					LastRanDateTime=PracticeClock.FromApi(x.LastRanDateTime),
+				}));
+			} while(scheduledProcessList.Next!=null && scheduledProcessList.Items.Count>0);
+			return listScheduledProcesses;
+		}
 
 		public static long Insert(DbScheduledProcess scheduledProcess) {
 			ScheduledProcessCreate scheduledProcessCreate=new ScheduledProcessCreate {

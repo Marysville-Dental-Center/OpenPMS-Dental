@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Data;
 using System.Diagnostics;
 using System.Reflection;
+using OpenPmsDentalBusiness.Api.SetupLists;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -309,6 +310,9 @@ namespace OpenPmsDentalBusiness{
 		public static List<string> GetServiceInfo() {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<string>>(MethodBase.GetCurrentMethod());
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.SetupLists)) {//READS-SETUP: without the name of the service
+				return ServerInfo.ToServiceInfo(ServerInfo.Get());
 			}
 			if(DataConnection.DBtype==DatabaseType.Oracle) {
 				throw new Exception(Lans.g("Computer","Currently not Oracle compatible.  Please call support."));

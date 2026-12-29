@@ -32,7 +32,7 @@ namespace OpenPmsDental{
 			listComputer.Items.Clear();
 			//Database Server----------------------------------------------------------		
 			List<string> listServiceInfos=Computers.GetServiceInfo();
-			textName.Text=MiscData.GetODServer();//server name
+			textName.Text=OpenPmsDentalBusiness.Api.ApiRouting.IsReadInThisBuild(OpenPmsDentalBusiness.Api.ApiArea.SetupLists) ? listServiceInfos[2] : MiscData.GetODServer();//server name
 			textService.Text=(listServiceInfos[0].ToString());//service name
 			textVersion.Text=(listServiceInfos[3].ToString());//service version
 			textServComment.Text=(listServiceInfos[1].ToString());//service comment

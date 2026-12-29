@@ -7,6 +7,7 @@ using System.Security.Cryptography;
 using System.Text;
 using CodeBase;
 using DataConnectionBase;
+using OpenPmsDentalBusiness.Api.PatientsArea;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -48,6 +49,9 @@ namespace OpenPmsDentalBusiness{
 		public static bool IsInUse(string fieldName){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),fieldName);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-SETUP
+				return RecordUseReads.Count("OrthoChartField",0,"Entries",fieldName)>0;
 			}
 			string command="SELECT COUNT(*) FROM orthochart WHERE FieldName = '"+POut.String(fieldName)+"'";
 			string count=Db.GetCount(command);

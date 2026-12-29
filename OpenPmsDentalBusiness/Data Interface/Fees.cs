@@ -363,6 +363,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetInt(MethodBase.GetCurrentMethod(),feeSchedNum);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.InsuranceSetup)) {//READS-SETUP
+				return Api.Rows.ApiRows.List(new Api.Rows.FeeFilter { FeeSched=feeSchedNum }).Select(x => (x.CodeNum,x.ClinicNum,x.ProvNum)).Distinct().Count();
+			}
 			string command="SELECT COUNT(DISTINCT CodeNum,ClinicNum,ProvNum) FROM fee WHERE FeeSched ="+POut.Long(feeSchedNum);
 			return PIn.Int(Db.GetCount(command));
 		}
@@ -447,6 +450,12 @@ namespace OpenPmsDentalBusiness{
 		{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Fee>>(MethodBase.GetCurrentMethod(),feeSched1,listClinics1,provNum1,feeSched2,listClinics2,provNum2,feeSched3,listClinics3,provNum3);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.InsuranceSetup)) {//READS-SETUP: one list for all three, and each of them picked out of it
+				(long feeSched,List<long> listClinics,long provNum)[] arrayWanted=new[] { (feeSched1,listClinics1,provNum1),(feeSched2,listClinics2,provNum2),(feeSched3,listClinics3,provNum3) }
+					.Where(x => x.Item1!=0).Select(x => (x.Item1,(x.Item2??new List<long>()).Append(0).ToList(),x.Item3)).ToArray();
+				return arrayWanted.Length==0 ? new List<Fee>() : Api.Rows.ApiRows.List(new Api.Rows.FeeFilter { FeeScheds=arrayWanted.Select(x => x.feeSched).Distinct().ToList(),ClinicNums=arrayWanted.SelectMany(x => x.listClinics).Distinct().ToList() })
+					.Where(x => arrayWanted.Any(y => y.feeSched==x.FeeSched && y.listClinics.Contains(x.ClinicNum) && (x.ProvNum==0 || x.ProvNum==y.provNum))).ToList();
 			}
 			string command="SELECT * FROM fee WHERE "
 				+"(FeeSched="+POut.Long(feeSched1)+" AND ClinicNum IN(0"+(listClinics1.IsNullOrEmpty()?"":(","+string.Join(",",listClinics1)))+") AND ProvNum IN(0,"+POut.Long(provNum1)+"))";
@@ -699,6 +708,10 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Fee>>(MethodBase.GetCurrentMethod(),codeNum,listClinicNums);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.InsuranceSetup)) {//READS-SETUP
+				return GetRowsInEffect(Api.InsuranceSetup.FeeReads.GetInEffect(codeNum).FindAll(x => listClinicNums==null || listClinicNums.Count==0 || listClinicNums.Contains(x.ClinicNum)),
+					DateTime.Today);
+			}
 			string command="SELECT * FROM fee WHERE CodeNum="+POut.Long(codeNum)+" "
 				+"AND DateEffective<="+POut.Date(DateTime.Today)+" ";
 			if(listClinicNums!=null && listClinicNums.Count>0) {
@@ -713,6 +726,9 @@ namespace OpenPmsDentalBusiness{
 		public static List<Fee> GetFeesForCodeNoOverrides(long codeNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Fee>>(MethodBase.GetCurrentMethod(),codeNum);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.InsuranceSetup)) {//READS-SETUP
+				return GetRowsInEffect(Api.InsuranceSetup.FeeReads.GetInEffect(codeNum).FindAll(x => x.ClinicNum==0 && x.ProvNum==0),DateTime.Today);
 			}
 			string command="SELECT * FROM fee WHERE CodeNum="+POut.Long(codeNum)+" "
 				+"AND ClinicNum=0 AND ProvNum=0 "

@@ -4,6 +4,8 @@ using System.Data;
 using System.Reflection;
 using System.Text;
 using OpenPmsDentalBusiness.Api.Clinical;
+using System.Linq;
+using OpenPmsDentalBusiness.Api.Rows;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -93,6 +95,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<GradingScaleItem>>(MethodBase.GetCurrentMethod(),gradingScaleNum);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-SETUP
+				return ApiRows.List(new GradingScaleItemFilter { GradingScaleNum=gradingScaleNum }).OrderByDescending(x => x.GradeNumber).ToList();
+			}
 			string command="SELECT * FROM gradingscaleitem WHERE GradingScaleNum = "+POut.Long(gradingScaleNum)
 				+" ORDER BY GradeNumber DESC";
 			return Crud.GradingScaleItemCrud.SelectMany(command);
@@ -102,6 +107,9 @@ namespace OpenPmsDentalBusiness{
 		public static GradingScaleItem GetOne(long gradingScaleItemNum){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT){
 				return Meth.GetObject<GradingScaleItem>(MethodBase.GetCurrentMethod(),gradingScaleItemNum);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-SETUP
+				return ApiRows.Get<GradingScaleItem>(gradingScaleItemNum);
 			}
 			return Crud.GradingScaleItemCrud.SelectOne(gradingScaleItemNum);
 		}

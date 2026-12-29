@@ -11,6 +11,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.InsuranceSetup;
+using OpenPmsDentalBusiness.Api.PatientsArea;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -97,6 +98,9 @@ namespace OpenPmsDentalBusiness{
 		public static DataTable GetBigList(bool isCanadian,bool showHidden,string carrierName,string carrierPhone,string carrierElectId) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetTable(MethodBase.GetCurrentMethod(),isCanadian,showHidden,carrierName,carrierPhone,carrierElectId);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.InsuranceSetup)) {//READS-SETUP
+				return Api.InsuranceSetup.InsuranceListReads.GetCarriers(isCanadian,showHidden,carrierName,carrierPhone,carrierElectId);
 			}
 			DataTable tableRaw;
 			DataTable table;
@@ -336,6 +340,9 @@ namespace OpenPmsDentalBusiness{
 		public static List<string> DependentPlans(Carrier carrier){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<string>>(MethodBase.GetCurrentMethod(),carrier);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.InsuranceSetup)) {//READS-SETUP
+				return RecordUseReads.ToNamesEachTime(RecordUseReads.GetPatients("Carrier",carrier.CarrierNum,"Subscribers"));
 			}
 			string command="SELECT CONCAT(CONCAT(LName,', '),FName) FROM patient,insplan,inssub" 
 				+" WHERE patient.PatNum=inssub.Subscriber"

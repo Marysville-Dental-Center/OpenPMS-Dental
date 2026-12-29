@@ -5,6 +5,7 @@ using System.Reflection;
 using System.Text;
 using System.Linq;
 using OpenPmsDentalBusiness.Api.Clinical;
+using OpenPmsDentalBusiness.Api.Rows;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -14,6 +15,9 @@ namespace OpenPmsDentalBusiness{
 		public static CDSPermission GetForUser(long userNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT){
 				return Meth.GetObject<CDSPermission>(MethodBase.GetCurrentMethod(),userNum);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-SETUP
+				return ApiRows.List(new CDSPermissionFilter { UserNum=userNum }).FirstOrDefault()??new CDSPermission();
 			}
 			string command="SELECT * FROM cdspermission WHERE UserNum="+POut.Long(userNum);
 			CDSPermission cDSPermission=Crud.CDSPermissionCrud.SelectOne(command);
@@ -27,6 +31,11 @@ namespace OpenPmsDentalBusiness{
 		public static List<CDSPermission> GetAll() {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<CDSPermission>>(MethodBase.GetCurrentMethod());
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-SETUP
+				List<CDSPermission> listCDSPermissionsRead=ApiRows.List<CDSPermission>();
+				AddMissing(listCDSPermissionsRead,Userods.GetDeepCopy(isShort:true).Select(x => x.UserNum));
+				return listCDSPermissionsRead;
 			}
 			bool isRouted=ClinicalCalls.IsOn();
 			if(!isRouted) {

@@ -6,6 +6,10 @@ using System.Linq;
 using System.Reflection;
 using CodeBase;
 using OpenPmsDentalBusiness.Api.SecurityArea;
+using OpenPmsDentalBusiness.Api.PatientsArea;
+using System.Globalization;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.SetupLists;
 
 namespace OpenPmsDentalBusiness{
 
@@ -154,8 +158,7 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Provider>>(MethodBase.GetCurrentMethod());
 			}
-			string command = "SELECT * FROM provider";
-			return Crud.ProviderCrud.SelectMany(command);
+			return _providerCache.GetRowsNow().OrderBy(x => x.ProvNum).ToList();
 		}
 
 		///<summary></summary>
@@ -222,8 +225,7 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetLong(MethodBase.GetCurrentMethod());
 			}
-			string command="SELECT MAX(provNum) FROM provider";
-			return PIn.Long(Db.GetScalar(command))+1;
+			return _providerCache.GetRowsNow().Select(x => x.ProvNum).DefaultIfEmpty(0).Max()+1;
 		}
 
 		///<summary>Increments all (privider.ItemOrder)s that are >= the ItemOrder of the provider passed in 
@@ -251,10 +253,61 @@ namespace OpenPmsDentalBusiness{
  			Db.NonQ(command);
 		}
 
+		///<summary>READS-SETUP: the table of RefreshStandard and RefreshForDentalSchool out of the lists in memory, with the numbers of patients (all but Deleted and Deceased) from the OpenPMS API when they are
+		///shown. A provider without patients has none, as in the statements.</summary>
+		private static DataTable MakeSetupTable(IEnumerable<Provider> enumerableProviders,bool isPatCountShown,bool isSchool) {
+			DataTable table=new DataTable();
+			foreach(string column in new[] { "Abbr","LName","FName","UserName" }) {
+				table.Columns.Add(column);
+			}
+			foreach(string column in new[] { "IsHidden","ItemOrder","ProvStatus","IsHiddenReport" }) {
+				table.Columns.Add(column,typeof(int));
+			}
+			table.Columns.Add("ProvNum",typeof(long));
+			if(isSchool) {
+				table.Columns.Add("GradYear");
+				table.Columns.Add("Descript");
+				table.Columns.Add("IsInstructor",typeof(int));
+			}
+			table.Columns.Add("PatCountPri",typeof(int));
+			table.Columns.Add("PatCountSec",typeof(int));
+			Dictionary<string,Dictionary<long,int>> dictCounts=isPatCountShown ? PatientCounts.Get(new[] { PatientCounts.PriProv,PatientCounts.SecProv },PatientStatus.Deleted,PatientStatus.Deceased) : null;
+			Dictionary<long,string> dictUserNames=Userods.GetRowsNow().Where(x => x.ProvNum!=0).GroupBy(x => x.ProvNum).ToDictionary(x => x.Key,x => x.Select(y => y.UserName).Max(DatabaseText.Comparer));
+			Dictionary<long,SchoolClass> dictSchoolClasses=isSchool ? SchoolClasses.GetDeepCopy().ToDictionary(x => x.SchoolClassNum) : new Dictionary<long,SchoolClass>();
+			foreach(Provider provider in enumerableProviders) {
+				DataRow dataRow=table.NewRow();
+				dataRow["Abbr"]=provider.Abbr;
+				dataRow["LName"]=provider.LName;
+				dataRow["FName"]=provider.FName;
+				dataRow["UserName"]=dictUserNames.GetValueOrDefault(provider.ProvNum);
+				dataRow["IsHidden"]=provider.IsHidden ? 1 : 0;
+				dataRow["ItemOrder"]=provider.ItemOrder;
+				dataRow["ProvStatus"]=(int)provider.ProvStatus;
+				dataRow["IsHiddenReport"]=provider.IsHiddenReport ? 1 : 0;
+				dataRow["ProvNum"]=provider.ProvNum;
+				if(isSchool) {
+					dataRow["IsInstructor"]=provider.IsInstructor ? 1 : 0;
+					if(dictSchoolClasses.TryGetValue(provider.SchoolClassNum,out SchoolClass schoolClass)) {
+						dataRow["GradYear"]=schoolClass.GradYear.ToString(CultureInfo.InvariantCulture);
+						dataRow["Descript"]=schoolClass.Descript;
+					}
+				}
+				if(dictCounts!=null) {
+					dataRow["PatCountPri"]=dictCounts[PatientCounts.PriProv].TryGetValue(provider.ProvNum,out int countPri) ? countPri : (object)DBNull.Value;
+					dataRow["PatCountSec"]=dictCounts[PatientCounts.SecProv].TryGetValue(provider.ProvNum,out int countSec) ? countSec : (object)DBNull.Value;
+				}
+				table.Rows.Add(dataRow);
+			}
+			return table;
+		}
+
 		///<summary>Gets table for the FormProviderSetup window.  Always orders by ItemOrder.</summary>
 		public static DataTable RefreshStandard(bool canShowPatCount){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetTable(MethodBase.GetCurrentMethod(),canShowPatCount);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Security)) {//READS-SETUP
+				return MakeSetupTable(_providerCache.GetRowsNow().OrderBy(x => x.ItemOrder).ThenBy(x => x.ProvNum),canShowPatCount,isSchool:false);
 			}
 			//Max function used because some providers may have multiple user names.
 			string command="SELECT Abbr,LName,FName,provider.IsHidden,provider.ItemOrder,provider.ProvNum,MAX(UserName) UserName,ProvStatus,IsHiddenReport ";
@@ -279,10 +332,17 @@ namespace OpenPmsDentalBusiness{
 			return Db.GetTable(command);
 		}
 
-		///<summary>Gets table for main provider edit list when in dental school mode.  Always orders alphabetically, but there will be lots of filters to get the list shorter.  Must be very fast because refreshes while typing.  selectAll will trump selectInstructors and always return all providers.</summary>
-		public static DataTable RefreshForDentalSchool(long schoolClassNum,string lastName,string firstName,string provNum,bool selectInstructors,bool selectAll) {
+		///<summary>Gets table for main provider edit list when in dental school mode.  Always orders alphabetically, but there will be lots of filters to get the list shorter.  Must be very fast because refreshes while typing.  selectAll will trump selectInstructors and always return all providers.
+		///isPatCountShown: only then are the patients counted when it is read through the OpenPMS API; the database's table always has the numbers.</summary>
+		public static DataTable RefreshForDentalSchool(long schoolClassNum,string lastName,string firstName,string provNum,bool selectInstructors,bool selectAll,bool isPatCountShown=false) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				return Meth.GetTable(MethodBase.GetCurrentMethod(),schoolClassNum,lastName,firstName,provNum,selectInstructors,selectAll);
+				return Meth.GetTable(MethodBase.GetCurrentMethod(),schoolClassNum,lastName,firstName,provNum,selectInstructors,selectAll,isPatCountShown);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Security)) {//READS-SETUP
+				return MakeSetupTable(_providerCache.GetRowsNow().Where(x => (schoolClassNum<=0 || x.SchoolClassNum==schoolClassNum) && DatabaseText.Contains(x.LName,lastName)
+					&& DatabaseText.Contains(x.FName,firstName) && x.ProvNum.ToString(CultureInfo.InvariantCulture).Contains(provNum,StringComparison.Ordinal)
+					&& (selectAll || (x.IsInstructor==selectInstructors && (selectInstructors || x.SchoolClassNum!=0))))
+					.OrderBy(x => x.LName,DatabaseText.Comparer).ThenBy(x => x.FName,DatabaseText.Comparer).ThenBy(x => x.ProvNum),isPatCountShown,isSchool:true);
 			}
 			string command="SELECT Abbr,LName,FName,provider.IsHidden,provider.ItemOrder,provider.ProvNum,GradYear,IsInstructor,Descript,"
 				+"MAX(UserName) UserName,"//Max function used for Oracle compatability (some providers may have multiple user names).
@@ -462,7 +522,7 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<Provider>(MethodBase.GetCurrentMethod(),provNum);
 			} 
-			return Crud.ProviderCrud.SelectOne(provNum);
+			return _providerCache.GetRowsNow().Find(x => x.ProvNum==provNum);
 		}
 
 		///<summary>Gets all providers that have the matching prov nums from ListLong.  Returns an empty list if no matches.</summary>
@@ -585,10 +645,10 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Userod>>(MethodBase.GetCurrentMethod(),provNum);
 			}
-			string command="SELECT userod.* FROM userod,provider "
-					+"WHERE userod.ProvNum=provider.ProvNum "
-					+"AND provider.provNum="+POut.Long(provNum);
-			return Crud.UserodCrud.SelectMany(command);
+			if(!_providerCache.GetRowsNow().Exists(x => x.ProvNum==provNum)) {
+				return new List<Userod>();
+			}
+			return Userods.GetRowsNow().Where(x => x.ProvNum==provNum).OrderBy(x => x.UserNum).ToList();
 		}
 
 		///<summary>Returns the billing provnum to use based on practice/clinic settings.  Takes the treating provider provnum and clinicnum.
@@ -694,8 +754,7 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod());
 			}
-			string command="SELECT Abbr FROM provider WHERE ProvStatus!="+POut.Int((int)ProviderStatus.Deleted);
-			List<string> listDuplicates = Db.GetListString(command).GroupBy(x => x).Where(x => x.Count()>1).Select(x => x.Key).ToList();
+			List<string> listDuplicates=_providerCache.GetRowsNow().Where(x => x.ProvStatus!=ProviderStatus.Deleted).OrderBy(x => x.ProvNum).GroupBy(x => x.Abbr).Where(x => x.Count()>1).Select(x => x.Key).ToList();
 			return string.Join(",",listDuplicates);//returns empty string when listDuplicates is empty
 		}
 
@@ -852,13 +911,10 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Provider>>(MethodBase.GetCurrentMethod(),provNums);
 			}
-			List<long>provNumsDistinct=provNums.Distinct().ToList();
-			if(provNumsDistinct.Count<1) {
+			if(provNums.Count==0) {
 				return new List<Provider>();
 			}
-			string command="";
-			command="SELECT * FROM provider WHERE ProvNum IN ("+string.Join(",",provNumsDistinct)+")";
-			return Crud.ProviderCrud.SelectMany(command);
+			return _providerCache.GetRowsNow().Where(x => provNums.Contains(x.ProvNum)).OrderBy(x => x.ProvNum).ToList();
 		}
 
 		/// <summary>Currently only used for Dental Schools and will only return Providers.ListShort if Dental Schools is not active.  Otherwise this will return a filtered provider list.</summary>
@@ -955,14 +1011,7 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),provNum);
 			}
-			string command="SELECT COUNT(*) FROM userod,provider "
-					+"WHERE userod.ProvNum=provider.ProvNum "
-					+"AND provider.provNum="+POut.Long(provNum);
-			int count=PIn.Int(Db.GetCount(command));
-			if(count>0) {
-				return true;
-			}
-			return false;
+			return GetAttachedUsers(provNum).Count>0;
 		}
 
 		///<summary>True when one of these providers has a user already.</summary>
@@ -990,11 +1039,7 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),defNum);
 			}
-			string command="SELECT COUNT(*) FROM provider WHERE Specialty="+POut.Long(defNum);
-			if(Db.GetCount(command)=="0") {
-				return false;
-			}
-			return true;
+			return _providerCache.GetRowsNow().Exists(x => x.Specialty==defNum);
 		}
 
 		///<summary>Used to get a list of providers that are scheduled for today.  
@@ -1106,6 +1151,16 @@ namespace OpenPmsDentalBusiness{
 			command="UPDATE provider SET ProvStatus="+POut.Int((int)ProviderStatus.Deleted)+" WHERE ProvNum="+POut.Long(provNumFrom);
 			Db.NonQ(command);
 			return retVal;
+		}
+
+		///<summary>For the question before two providers are merged: CountPats and CountClaims, in one call when they are read through the OpenPMS API.</summary>
+		public static (long countPats,long countClaims) CountUses(long provNum) {
+			Meth.NoCheckMiddleTierRole();
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Security)) {//READS-SETUP
+				CountProviderUsesResponse countProviderUsesResponse=SetupListCalls.Send<CountProviderUsesResponse>(new ApiCall(ApiOperations.CountProviderUses) { PathValues=SetupListCalls.Path("ProvNum",provNum) }).Value;
+				return (countProviderUsesResponse.CountPatients,countProviderUsesResponse.CountClaims);
+			}
+			return (CountPats(provNum),CountClaims(provNum));
 		}
 
 		public static long CountPats(long provNum) {

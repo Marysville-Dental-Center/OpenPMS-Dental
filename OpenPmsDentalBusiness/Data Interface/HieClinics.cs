@@ -4,6 +4,8 @@ using System.Data;
 using System.Reflection;
 using System.Text;
 using OpenPmsDentalBusiness.Api.Clinical;
+using System.Linq;
+using OpenPmsDentalBusiness.Api.Rows;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -14,6 +16,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<HieClinic>>(MethodBase.GetCurrentMethod());
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-SETUP
+				return ApiRows.List<HieClinic>();
+			}
 			string command="SELECT * FROM hieclinic";
 			return Crud.HieClinicCrud.SelectMany(command);
 		}
@@ -23,6 +28,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT){
 				return Meth.GetObject<HieClinic>(MethodBase.GetCurrentMethod(),hieClinicNum);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-SETUP
+				return ApiRows.Get<HieClinic>(hieClinicNum);
+			}
 			return Crud.HieClinicCrud.SelectOne(hieClinicNum);
 		}
 
@@ -30,6 +38,9 @@ namespace OpenPmsDentalBusiness{
 		public static List<HieClinic> GetAllEnabled() {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<HieClinic>>(MethodBase.GetCurrentMethod());
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-SETUP
+				return ApiRows.List<HieClinic>().Where(x => x.IsEnabled && !DatabaseText.IsSame(x.PathExportCCD,"")).ToList();
 			}
 			string command=$"SELECT * FROM hieclinic WHERE PathExportCCD!='' AND IsEnabled=1";
 			return Crud.HieClinicCrud.SelectMany(command);

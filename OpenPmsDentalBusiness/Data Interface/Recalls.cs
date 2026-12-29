@@ -13,6 +13,7 @@ using System.Xml;
 using CodeBase;
 using DataConnectionBase;
 using OpenPmsDentalBusiness.WebTypes.WebSched.TimeSlot;
+using OpenPmsDentalBusiness.Api.PatientsArea;
 
 namespace OpenPmsDentalBusiness {
 
@@ -1090,6 +1091,9 @@ namespace OpenPmsDentalBusiness {
 		public static int GetCountForType(long recallTypeNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetInt(MethodBase.GetCurrentMethod(),recallTypeNum);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Recalls)) {//READS-SETUP
+				return RecordUseReads.Count("RecallType",recallTypeNum,"Recalls");
 			}
 			string command="SELECT COUNT(*) FROM recall "
 				+"JOIN recalltype ON recall.RecallTypeNum=recalltype.RecallTypeNum "

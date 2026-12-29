@@ -715,6 +715,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetLong(MethodBase.GetCurrentMethod());
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.SetupLists)) {//READS-SETUP
+				return Api.SetupLists.ServerInfo.Get().DatabaseBytes;
+			}
 			string database=GetCurrentDatabase();
 			string command=$"SELECT SUM(DATA_LENGTH + INDEX_LENGTH) FROM information_schema.TABLES WHERE TABLE_SCHEMA = '{database}' AND TABLE_TYPE = 'BASE TABLE' GROUP BY TABLE_SCHEMA";
 			return Db.GetLong(command);

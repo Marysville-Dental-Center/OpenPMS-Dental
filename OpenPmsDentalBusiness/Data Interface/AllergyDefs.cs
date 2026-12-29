@@ -7,6 +7,7 @@ using System.Reflection;
 using System.Text;
 using OpenPmsDentalBusiness.Api.Clinical;
 using OpenPmsDentalBusiness.Api.Rows;
+using OpenPmsDentalBusiness.Api.PatientsArea;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -15,6 +16,9 @@ namespace OpenPmsDentalBusiness{
 		public static AllergyDef GetOne(long allergyDefNum){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT){
 				return Meth.GetObject<AllergyDef>(MethodBase.GetCurrentMethod(),allergyDefNum);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-SETUP
+				return ApiRows.Get<AllergyDef>(allergyDefNum);
 			}
 			return Crud.AllergyDefCrud.SelectOne(allergyDefNum);
 		}
@@ -66,6 +70,9 @@ namespace OpenPmsDentalBusiness{
 			}
 			if(string.IsNullOrWhiteSpace(description)) {
 				return null;
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-SETUP
+				return ApiRows.List<AllergyDef>().Where(x => DatabaseText.IsSame(x.Description,description.Trim())).OrderBy(x => x.IsHidden).ThenBy(x => x.AllergyDefNum).FirstOrDefault();
 			}
 			string command="SELECT * FROM allergydef WHERE Description='"+POut.String(description.Trim())+"' ORDER BY IsHidden,AllergyDefNum";
 			return Crud.AllergyDefCrud.SelectMany(command).FirstOrDefault();
@@ -218,6 +225,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT){
 				return Meth.GetObject<List<AllergyDef>>(MethodBase.GetCurrentMethod(),includeHidden);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-SETUP
+				return ApiRows.List<AllergyDef>().Where(x => includeHidden || !x.IsHidden).OrderBy(x => x.Description,DatabaseText.Comparer).ToList();
+			}
 			string command="";
 			if(includeHidden) {
 				command="SELECT * FROM allergydef ORDER BY Description";
@@ -233,6 +243,9 @@ namespace OpenPmsDentalBusiness{
 		public static bool DefIsInUse(long allergyDefNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT){
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),allergyDefNum);
+			}
+			if(RecordUseReads.IsAskedByDelete(Api.ApiArea.Clinical)) {//READS-SETUP: deleteAllergyDef refuses
+				return false;
 			}
 			string command="SELECT COUNT(*) FROM allergy WHERE AllergyDefNum="+POut.Long(allergyDefNum);
 			if(Db.GetCount(command)!="0") {
@@ -349,6 +362,9 @@ namespace OpenPmsDentalBusiness{
 			if(allergyDefNum==0) {
 				return "";
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-SETUP
+				return ApiRows.Get<AllergyDef>(allergyDefNum)?.Description??"";
+			}
 			AllergyDef allergyDef=Crud.AllergyDefCrud.SelectOne(allergyDefNum);
 			if(allergyDef==null) {
 				return "";
@@ -375,6 +391,9 @@ namespace OpenPmsDentalBusiness{
 			}
 			if(medicationNum==0) {
 				return null;
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-SETUP
+				return ApiRows.List(new AllergyDefFilter { MedicationNum=medicationNum }).FirstOrDefault();
 			}
 			string command="SELECT * FROM allergydef WHERE MedicationNum="+POut.Long(medicationNum);
 			return Crud.AllergyDefCrud.SelectOne(command);

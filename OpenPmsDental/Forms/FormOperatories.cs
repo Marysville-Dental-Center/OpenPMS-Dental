@@ -197,7 +197,9 @@ namespace OpenPmsDental{
 			#endregion
 			#region Determine if any appts conflict exist and potentially show them
 			//List of all appointments for all child ops. If conflict was detected the appointments OperatoryNum will bet set to -1
-			List<Appointment> listAppointmentsToMerge=Operatories.MergeApptCheck(opNumMaster,listOpNumsSelected.FindAll(x => x!=opNumMaster));
+			//READS-SETUP: through the OpenPMS API nothing is read here. It asks its question with the number of appointments, and refuses the whole when any would overlap.
+			bool isAskedByMerge=OpenPmsDentalBusiness.Api.PatientsArea.RecordUseReads.IsAskedByDelete(OpenPmsDentalBusiness.Api.ApiArea.Appointments);
+			List<Appointment> listAppointmentsToMerge=isAskedByMerge ? new List<Appointment>() : Operatories.MergeApptCheck(opNumMaster,listOpNumsSelected.FindAll(x => x!=opNumMaster));
 			if(!PrefC.GetBool(PrefName.ApptsAllowOverlap)) { //We only want to check appt overlap and return if the customer has the relevant pref turned off
 				ListAppointmentsConflicting=listAppointmentsToMerge.FindAll(x => x.Op!=opNumMaster && Operatories.HasConflict(x,listAppointmentsToMerge));
 				if(ListAppointmentsConflicting.Count > 0) {//Appointments conflicts exist, can not merge

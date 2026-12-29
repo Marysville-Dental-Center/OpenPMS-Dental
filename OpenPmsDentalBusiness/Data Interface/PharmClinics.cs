@@ -4,6 +4,7 @@ using System.Data;
 using System.Linq;
 using System.Reflection;
 using System.Text;
+using OpenPmsDentalBusiness.Api.Rows;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -24,6 +25,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<PharmClinic>>(MethodBase.GetCurrentMethod(),pharmacyNum);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.SetupLists)) {//READS-SETUP
+				return ApiRows.List(new PharmClinicFilter { PharmacyNum=pharmacyNum });
+			}
 			string command="SELECT * FROM pharmclinic WHERE PharmacyNum = "+POut.Long(pharmacyNum);
 			return Crud.PharmClinicCrud.SelectMany(command);
 		}
@@ -34,6 +38,9 @@ namespace OpenPmsDentalBusiness{
 		public static PharmClinic GetOneForPharmacyAndClinic(long pharmacyNum,long clinicNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<PharmClinic>(MethodBase.GetCurrentMethod(),pharmacyNum,clinicNum);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.SetupLists)) {//READS-SETUP
+				return ApiRows.List(new PharmClinicFilter { PharmacyNum=pharmacyNum,ClinicNum=clinicNum }).FirstOrDefault();
 			}
 			string command = "SELECT * FROM pharmclinic WHERE PharmacyNum = "+POut.Long(pharmacyNum)+" AND ClinicNum = "+POut.Long(clinicNum);
 			return Crud.PharmClinicCrud.SelectOne(command);
@@ -46,6 +53,9 @@ namespace OpenPmsDentalBusiness{
 			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<PharmClinic>>(MethodBase.GetCurrentMethod(),listPharmacyNums);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.SetupLists)) {//READS-SETUP
+				return ApiRows.List<PharmClinic>().Where(x => listPharmacyNums.Contains(x.PharmacyNum)).ToList();
 			}
 			string command="SELECT * FROM pharmclinic WHERE PharmacyNum IN ("+String.Join(",",listPharmacyNums)+")";
 			return Crud.PharmClinicCrud.SelectMany(command);

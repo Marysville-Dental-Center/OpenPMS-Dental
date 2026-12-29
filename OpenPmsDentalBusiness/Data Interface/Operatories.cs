@@ -6,6 +6,7 @@ using System.Linq;
 using System.Reflection;
 using OpenPmsDentalBusiness.Crud;
 using CodeBase;
+using OpenPmsDentalBusiness.Api.Rows;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -330,6 +331,9 @@ namespace OpenPmsDentalBusiness{
 		public static bool HasFutureApts(long operatoryNum,params ApptStatus[] arrayIgnoreStatuses) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),operatoryNum,arrayIgnoreStatuses);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Appointments)) {//READS-SETUP
+				return ApiRows.Any(new AppointmentFilter { Op=operatoryNum,DateStart=DateTime.Now,AptStatuses=Enum.GetValues<ApptStatus>().Except(arrayIgnoreStatuses).ToList() });
 			}
 			string command="SELECT COUNT(*) FROM appointment "
 				+"WHERE Op = "+POut.Long(operatoryNum)+" ";

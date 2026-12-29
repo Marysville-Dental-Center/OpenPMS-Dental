@@ -142,6 +142,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<ClockEvent>>(MethodBase.GetCurrentMethod(),dateTimeFrom,dateTimeTo);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.TimeClock)) {//READS-SETUP
+				return Api.Rows.ApiRows.List(new Api.Rows.ClockEventFilter { DateStart=dateTimeFrom,DateEnd=dateTimeTo });
+			}
 			string command = "SELECT * FROM clockevent WHERE TimeDisplayed1 >= "+POut.Date(dateTimeFrom)+" AND TimeDisplayed1 < "+POut.Date(dateTimeTo.AddDays(1));
 			return Crud.ClockEventCrud.SelectMany(command);
 		}

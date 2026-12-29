@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Data;
 using System.Reflection;
 using System.Text;
+using System.Linq;
+using OpenPmsDentalBusiness.Api.Rows;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -116,6 +118,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<PayTerminal>>(MethodBase.GetCurrentMethod(),clinicNum);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Ledger)) {//READS-SETUP
+				return ApiRows.List(new PayTerminalFilter { ClinicNum=clinicNum }).FindAll(x => DatabaseText.IsSame(x.CCIntegration,"") || DatabaseText.IsSame(x.CCIntegration,CCIntegrationPayConnect));
+			}
 			string command="SELECT * FROM payterminal WHERE ClinicNum = "+POut.Long(clinicNum)
 				+" AND CCIntegration IN ('','"+POut.String(CCIntegrationPayConnect)+"')";
 			return Crud.PayTerminalCrud.SelectMany(command);
@@ -129,6 +134,10 @@ namespace OpenPmsDentalBusiness{
 			}
 			if(string.IsNullOrWhiteSpace(ccIntegration) || ccIntegration==CCIntegrationPayConnect) {
 				return Refresh(clinicNum);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Ledger)) {//READS-SETUP
+				return ApiRows.List(new PayTerminalFilter { ClinicNum=clinicNum }).Where(x => DatabaseText.IsSame(x.CCIntegration,ccIntegration)).OrderBy(x => x.Name,DatabaseText.Comparer)
+					.ThenBy(x => x.PayTerminalNum).ToList();
 			}
 			string command="SELECT * FROM payterminal WHERE ClinicNum="+POut.Long(clinicNum)+" "
 				+"AND CCIntegration='"+POut.String(ccIntegration)+"' ORDER BY Name,PayTerminalNum";

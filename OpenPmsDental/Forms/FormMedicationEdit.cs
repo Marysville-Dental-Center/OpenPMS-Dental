@@ -20,7 +20,7 @@ namespace OpenPmsDental{
 		public bool IsGenericOnly;
 		///<summary></summary>
 		private List<string> _listPatNameMeds;
-		private string[] _stringArrayPatNameAllergies;
+		private List<string> _listPatNameAllergies;
 		///<summary></summary>
 		private List<string> _listBrands;
 		public Medication MedicationCur;
@@ -81,18 +81,16 @@ namespace OpenPmsDental{
 				comboBrands.Visible=false;
 				labelBrands.Visible=false;
 			}
-			_listPatNameMeds=Medications.GetPatNamesForMed(MedicationCur.MedicationNum);
+			(_listPatNameMeds,_listPatNameAllergies)=Medications.GetPatNamesUsing(MedicationCur.MedicationNum);
 			comboPatients.Items.Clear();
 			comboPatients.Items.AddList(_listPatNameMeds);
 			if(_listPatNameMeds.Count>0) {
 				comboPatients.SelectedIndex=0;
 			}
-			AllergyDef allergyDef=AllergyDefs.GetAllergyDefFromMedication(MedicationCur.MedicationNum);
-			if(allergyDef!=null) {
-				_stringArrayPatNameAllergies=Allergies.GetPatNamesForAllergy(allergyDef.AllergyDefNum);
+			if(_listPatNameAllergies!=null) {
 				comboPatientAllergy.Items.Clear();
-				comboPatientAllergy.Items.AddList(_stringArrayPatNameAllergies);
-				if(_stringArrayPatNameAllergies.Length>0) {
+				comboPatientAllergy.Items.AddList(_listPatNameAllergies);
+				if(_listPatNameAllergies.Count>0) {
 					comboPatientAllergy.SelectedIndex=0;
 				}
 			}

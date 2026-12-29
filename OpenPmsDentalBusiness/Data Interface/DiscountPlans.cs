@@ -6,6 +6,7 @@ using System.Text;
 using System.Linq;
 using CodeBase;
 using OpenPmsDentalBusiness.Api.InsuranceSetup;
+using OpenPmsDentalBusiness.Api.Rows;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -29,6 +30,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<DiscountPlan>>(MethodBase.GetCurrentMethod(),includeHidden);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.InsuranceSetup)) {//READS-SETUP
+				return ApiRows.List<DiscountPlan>().Where(x => includeHidden || !x.IsHidden).ToList();
+			}
 			string command="SELECT * FROM discountplan";
 			if(!includeHidden) {
 				command+=" WHERE IsHidden=0";
@@ -43,6 +47,9 @@ namespace OpenPmsDentalBusiness{
 			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<DiscountPlan>>(MethodBase.GetCurrentMethod(),listDiscountPlanNums);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.InsuranceSetup)) {//READS-SETUP
+				return ApiRows.GetMany<DiscountPlan>(listDiscountPlanNums);
 			}
 			string command="SELECT * "
 				+"FROM discountplan "
@@ -90,6 +97,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<string>>(MethodBase.GetCurrentMethod(),discountPlanNum);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.InsuranceSetup)) {//READS-SETUP
+				return DiscountPlanReads.GetPatients(discountPlanNum).Select(x => Patients.GetNameLFnoPref(x.LName,x.FName,"")).ToList();
+			}
 			string command="SELECT patient.LName,patient.FName "
 				+"FROM discountplansub "
 				+"LEFT JOIN patient ON discountplansub.PatNum=patient.PatNum "
@@ -106,6 +116,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetInt(MethodBase.GetCurrentMethod(),discountPlanNum);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.InsuranceSetup)) {//READS-SETUP
+				return DiscountPlanReads.GetCount(discountPlanNum);
+			}
 			string command="SELECT COUNT(discountplansub.PatNum) "
 				+"FROM discountplansub "
 				+"LEFT JOIN patient ON discountplansub.PatNum=patient.PatNum "
@@ -118,6 +131,19 @@ namespace OpenPmsDentalBusiness{
 		public class CountPerPlan {
 			public long DiscountPlanNum;
 			public int Count;
+		}
+
+		///<summary>GetAll with the number of patients of each plan (GetPatCountsForPlans), in one call when they are read through the OpenPMS API.</summary>
+		public static List<DiscountPlan> GetAllWithCounts(bool includeHidden,out List<CountPerPlan> listCountPerPlan) {
+			Meth.NoCheckMiddleTierRole();
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.InsuranceSetup)) {//READS-SETUP
+				List<(DiscountPlan discountPlan,int count)> listPlans=DiscountPlanReads.GetAll().FindAll(x => includeHidden || !x.discountPlan.IsHidden);
+				listCountPerPlan=listPlans.Select(x => new CountPerPlan { DiscountPlanNum=x.discountPlan.DiscountPlanNum,Count=x.count }).ToList();
+				return listPlans.Select(x => x.discountPlan).ToList();
+			}
+			List<DiscountPlan> listDiscountPlans=GetAll(includeHidden);
+			listCountPerPlan=GetPatCountsForPlans(listDiscountPlans.Select(x => x.DiscountPlanNum).ToList());
+			return listDiscountPlans;
 		}
 
 		///<summary>Returns a list of the count of patients for the DiscountPlanNum.
@@ -158,6 +184,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT){
 				return Meth.GetObject<DiscountPlan>(MethodBase.GetCurrentMethod(),discountPlanNum);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.InsuranceSetup)) {//READS-SETUP
+				return ApiRows.Get<DiscountPlan>(discountPlanNum);
+			}
 			return Crud.DiscountPlanCrud.SelectOne(discountPlanNum);
 		}
 
@@ -171,6 +200,9 @@ namespace OpenPmsDentalBusiness{
 		public static List<DiscountPlan> GetPlans(){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<DiscountPlan>>(MethodBase.GetCurrentMethod());
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.InsuranceSetup)) {//READS-SETUP
+				return ApiRows.List<DiscountPlan>();
 			}
 			string command="SELECT * FROM discountplan";
 			return Crud.DiscountPlanCrud.SelectMany(command);

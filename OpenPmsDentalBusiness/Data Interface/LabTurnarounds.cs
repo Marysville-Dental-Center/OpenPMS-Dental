@@ -3,6 +3,8 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Data;
 using System.Reflection;
+using System.Linq;
+using OpenPmsDentalBusiness.Api.Rows;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -11,6 +13,9 @@ namespace OpenPmsDentalBusiness{
 		public static List<LabTurnaround> GetForLab(long laboratoryNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<LabTurnaround>>(MethodBase.GetCurrentMethod(),laboratoryNum);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Appointments)) {//READS-SETUP
+				return ApiRows.List<LabTurnaround>().Where(x => x.LaboratoryNum==laboratoryNum).ToList();
 			}
 			string command="SELECT * FROM labturnaround WHERE LaboratoryNum="+POut.Long(laboratoryNum);
 			DataTable table=Db.GetTable(command);

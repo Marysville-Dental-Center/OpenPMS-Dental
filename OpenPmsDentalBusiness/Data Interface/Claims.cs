@@ -22,6 +22,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<ClaimPaySplit>>(MethodBase.GetCurrentMethod(),provNum,dateTerm);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Security)) {//READS-SETUP
+				return Api.SecurityArea.ProviderEdit.GetOpenClaims(provNum);
+			}
 			string command="SELECT claim.ClaimNum,claim.PatNum,claim.ClaimStatus,claim.ClinicNum,claim.DateService,claim.ProvTreat,"
 					+"claim.ClaimFee feeBilled_,"+DbHelper.Concat("patient.LName","', '","patient.FName")+" patName_,carrier.CarrierName,clinic.Description, "
 					+"0 ClaimPaymentNum,0 insPayAmt_,claim.ClaimIdentifier,0 PaymentRow "//These values are not used in the consuming method.

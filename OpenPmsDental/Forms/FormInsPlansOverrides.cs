@@ -6,6 +6,7 @@ using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
 
 namespace OpenPmsDental {
 	///<summary></summary>
@@ -42,7 +43,7 @@ namespace OpenPmsDental {
 		private void FillGrid(bool isGetAll=false){
 			Cursor=Cursors.WaitCursor;
 			_table=InsPlans.GetBigList(radioOrderEmp.Checked,textEmployer.Text,textCarrier.Text,
-				textGroupName.Text,textGroupNum.Text,textPlanNum.Text,textTrojanID.Text,checkShowHidden.Checked,isGetAll);
+				textGroupName.Text,textGroupNum.Text,textPlanNum.Text,textTrojanID.Text,checkShowHidden.Checked,isGetAll,_codeNum);
 			List<long> listPlanNums=new List<long>();
 			for(int i=0;i<_table.Rows.Count;i++) {
 				listPlanNums.Add(PIn.Long(_table.Rows[i]["PlanNum"].ToString()));
@@ -76,7 +77,9 @@ namespace OpenPmsDental {
 			gridMain.ListGridRows.Clear();
 			GridRow row;
 			//Get NoBillIns overrides for every plan currently in our grid.
-			List<InsPlanPreference> listInsPlanPreferencesNoBillIns=InsPlanPreferences.GetManyForPlanNums(_codeNum,InsPlanPrefFKeyType.ProcCodeNoBillIns,listPlanNums);
+			bool isShownWithPlans=ApiRouting.IsReadInThisBuild(ApiArea.InsuranceSetup);//READS-SETUP: the plans come with them
+			List<InsPlanPreference> listInsPlanPreferencesNoBillIns=isShownWithPlans ? new List<InsPlanPreference>()
+				: InsPlanPreferences.GetManyForPlanNums(_codeNum,InsPlanPrefFKeyType.ProcCodeNoBillIns,listPlanNums);
 			for(int i=0;i<_table.Rows.Count;i++) {
 				row=new GridRow();
 				row.Cells.Add(_table.Rows[i]["EmpName"].ToString());
@@ -91,12 +94,13 @@ namespace OpenPmsDental {
 					row.Cells.Add(_table.Rows[i]["TrojanID"].ToString());
 				}
 				string noBillInsOverride="";
-				InsPlanPreference insPlanPreference=listInsPlanPreferencesNoBillIns.Find(x => x.PlanNum==PIn.Long(_table.Rows[i]["PlanNum"].ToString()));
-				if(insPlanPreference==null) {
+				string valueNoBillIns=isShownWithPlans ? _table.Rows[i]["NoBillIns"].ToString()
+					: listInsPlanPreferencesNoBillIns.Find(x => x.PlanNum==PIn.Long(_table.Rows[i]["PlanNum"].ToString()))?.ValueString??"";
+				if(valueNoBillIns=="") {
 					noBillInsOverride=""; // If the current insurance plan does not have a NoBillInsOverride, leave the cell blank.
 				}
 				else {
-					noBillInsOverride=PIn.Enum<NoBillInsOverride>(insPlanPreference.ValueString).GetDescription(); // Otherwise, populate with the description of the override
+					noBillInsOverride=PIn.Enum<NoBillInsOverride>(valueNoBillIns).GetDescription(); // Otherwise, populate with the description of the override
 				}
 				row.Cells.Add(noBillInsOverride);
 				row.Tag=PIn.Long(_table.Rows[i]["PlanNum"].ToString());//Tag the row with the PlanNum to easily get list of selected PlanNums later on

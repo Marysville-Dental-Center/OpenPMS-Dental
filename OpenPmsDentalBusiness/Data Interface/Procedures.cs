@@ -3073,6 +3073,9 @@ namespace OpenPmsDentalBusiness {
 				return Meth.GetLong(MethodBase.GetCurrentMethod(),listFeesHQ,clinicNumGlobal,progressText);
 			}
 			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
+				if(Api.ApiRouting.IsReadRouted(Api.ApiArea.InsuranceSetup)) {//READS-SETUP: the run itself says how many there are
+					return FeeTools.UpdateFeesOfClinic(clinicNumGlobal,progressText);
+				}
 				int batches=GetProcNumMaxForGroups(ROWS_BATCH_MAX_SIZE,new List<ProcStat>() { ProcStat.TP,ProcStat.TPi },clinicNumGlobal).Count;//sets _totCount, for the progress window
 				return batches==0 || _totCount==0 ? 0 : FeeTools.UpdateFeesOfClinic(clinicNumGlobal,progressText,batches,_totCount);
 			}

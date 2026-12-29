@@ -3,6 +3,8 @@ using System.Collections;
 using System.Data;
 using System.Diagnostics;
 using System.Reflection;
+using System.Linq;
+using OpenPmsDentalBusiness.Api.Rows;
 
 namespace OpenPmsDentalBusiness {
 	///<summary></summary>
@@ -11,6 +13,9 @@ namespace OpenPmsDentalBusiness {
 		public static QuestionDef[] Refresh() {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<QuestionDef[]>(MethodBase.GetCurrentMethod());
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.SetupLists)) {//READS-SETUP
+				return ApiRows.List<QuestionDef>().OrderBy(x => x.ItemOrder).ToArray();
 			}
 			string command="SELECT * FROM questiondef ORDER BY ItemOrder";
 			return Crud.QuestionDefCrud.SelectMany(command).ToArray();

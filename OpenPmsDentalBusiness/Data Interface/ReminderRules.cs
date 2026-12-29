@@ -53,6 +53,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<ReminderRule>>(MethodBase.GetCurrentMethod());
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-SETUP
+				return ApiRows.List<ReminderRule>();
+			}
 			string command="SELECT * FROM reminderrule";
 			return Crud.ReminderRuleCrud.SelectMany(command);
 		}
@@ -62,7 +65,7 @@ namespace OpenPmsDentalBusiness{
 				return Meth.GetObject<List<ReminderRule>>(MethodBase.GetCurrentMethod(),PatCur);
 			}
 			//Problem,Medication,Allergy,Age,Gender,LabResult
-			List<ReminderRule> fullListReminders = Crud.ReminderRuleCrud.SelectMany("SELECT * FROM reminderrule");
+			List<ReminderRule> fullListReminders = SelectAll();
 			List<ReminderRule> retVal = new List<ReminderRule>();
 			List<Disease> listProblems = Diseases.Refresh(PatCur.PatNum);
 			List<Medication> listMedications = Medications.GetMedicationsByPat(PatCur.PatNum);

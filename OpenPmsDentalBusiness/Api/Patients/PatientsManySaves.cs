@@ -37,6 +37,12 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 				nullField:provNumTo==0 ? nameof(MovePatientsToProviderRequest.To) : "");
 		}
 
+		///<summary>READS-SETUP: who would get another primary provider, of all patients of these providers: those they have, and the one they saw most. Nothing is changed.</summary>
+		public static List<(long patNum,long provNumOld,long provNumNew)> FindProviderChanges(IEnumerable<long> enumerableProvNums) {
+			return PatientCalls.Post<PatientProviderChanges>(ApiOperations.ReassignPrimaryProviders,new ReassignPrimaryProvidersRequest { Run=false,From=enumerableProvNums.ToList() },
+				timeout:PatientCalls.TimeoutMany).Patients.Select(x => (x.PatNum,x.PriProv,x.SeenMost)).ToList();
+		}
+
 		///<summary>Gives the patients staff were shown the provider they saw most, and returns those changed: a patient whose provider was changed since keeps it. One call for each
 		///patient, as the program did it, so a cancel stops between two (OperationCanceledException); what went before stays.</summary>
 		public static List<long> ReassignPrimaryProviders(List<(long patNum,long provNumOld,long provNumNew)> listChanges,CancellationToken cancellationToken) {

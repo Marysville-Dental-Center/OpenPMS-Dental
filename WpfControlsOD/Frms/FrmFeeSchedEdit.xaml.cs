@@ -95,10 +95,10 @@ namespace OpenPmsDental {
 			if(FeeSchedCur.FeeSchedNum==0) {
 				return;//Allow new fee schedules to be hidden.
 			}
-			List<InsPlan> listInsPlansForFeeSched = InsPlans.GetForFeeSchedNum(FeeSchedCur.FeeSchedNum);
-			if(listInsPlansForFeeSched.Count > 0) {
+			(int countPlans,List<string> listPatNames)=InsPlans.GetFeeSchedUses(FeeSchedCur.FeeSchedNum);
+			if(countPlans > 0) {
 				string insPlanMsg = Lans.g(this,"This fee schedule is tied to")+" "
-					+listInsPlansForFeeSched.Count+" "+Lans.g(this,"insurance plans.")+" "+Lans.g(this,"Continue?");
+					+countPlans+" "+Lans.g(this,"insurance plans.")+" "+Lans.g(this,"Continue?");
 				if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,insPlanMsg)) {
 					checkIsHidden.Checked=false;
 					return;
@@ -120,8 +120,7 @@ namespace OpenPmsDental {
 			}
 			string patsUsingFee="";
 			//Don't allow fee schedules to be hidden if they are in use by a non-deleted patient.
-			List<Patient> listPatients=Patients.GetForFeeSched(FeeSchedCur.FeeSchedNum).FindAll(x => x.PatStatus!=PatientStatus.Deleted);
-			patsUsingFee=string.Join("\r\n",listPatients.Select(x => x.LName+", "+x.FName));
+			patsUsingFee=string.Join("\r\n",listPatNames);
 			if(patsUsingFee!="") {
 				FrmMsgBoxCopyPaste frmMsgBoxCopyPaste=new FrmMsgBoxCopyPaste(Lans.g(this,"Cannot hide. Fee schedule currently in use by the following non-deleted patients")
 					+":\r\n"+patsUsingFee);

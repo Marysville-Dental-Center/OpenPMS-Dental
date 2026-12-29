@@ -3,6 +3,9 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Data;
 using System.Reflection;
+using System.Linq;
+using OpenPmsDentalBusiness.Api.Rows;
+using OpenPmsDentalBusiness.Api.PatientsArea;
 
 namespace OpenPmsDentalBusiness{
   ///<summary></summary>
@@ -68,6 +71,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<County>>(MethodBase.GetCurrentMethod(),name);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.SetupLists)) {//READS-SETUP: a county's name is typed for a patient, so it stays out of the call
+				return GetAll().FindAll(x => DatabaseText.StartsWith(x.CountyName,name));
+			}
 			string command=
 				"SELECT * from county "
 				+"WHERE CountyName LIKE '"+POut.String(name)+"%' "
@@ -84,8 +90,13 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<County>>(MethodBase.GetCurrentMethod());
 			}
-			string command="SELECT * from county ORDER BY CountyName";
-			List<County> listCounties=Crud.CountyCrud.SelectMany(command);
+			List<County> listCounties;
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.SetupLists)) {//READS-SETUP
+				listCounties=ApiRows.List<County>().OrderBy(x => x.CountyName,DatabaseText.Comparer).ToList();
+			}
+			else {
+				listCounties=Crud.CountyCrud.SelectMany("SELECT * from county ORDER BY CountyName");
+			}
 			for(int i=0;i<listCounties.Count;i++) {
 				listCounties[i].CountyNameOld=listCounties[i].CountyName;
 			}
@@ -96,6 +107,9 @@ namespace OpenPmsDentalBusiness{
 		public static List<string> GetListNames(){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<string>>(MethodBase.GetCurrentMethod());
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.SetupLists)) {//READS-SETUP
+				return GetAll().Select(x => x.CountyName).ToList();
 			}
 			string command =
 				"SELECT CountyName from county "
@@ -116,6 +130,9 @@ namespace OpenPmsDentalBusiness{
 			}
 			if(string.IsNullOrWhiteSpace(countyName)) {
 				return "Please enter a county name.";
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.SetupLists)) {//READS-SETUP
+				return GetAll().Exists(x => x.CountyNum!=countyNum && DatabaseText.IsSame(x.CountyName,countyName)) ? "County name already exists. Duplicate not allowed." : "";
 			}
 			string command="SELECT COUNT(*) FROM county WHERE CountyName='"+POut.String(countyName)+"' AND CountyNum!="+POut.Long(countyNum);
 			if(Db.GetCount(command)!="0") {
@@ -189,6 +206,9 @@ namespace OpenPmsDentalBusiness{
 		public static string UsedBy(string countyName){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),countyName);
+			}
+			if(RecordUseReads.IsAskedByDelete(Api.ApiArea.SetupLists)) {//READS-SETUP: deleteCounty refuses, with the names
+				return "";
 			}
 			if(string.IsNullOrWhiteSpace(countyName)) {
 				return "";//The patients without a county do not use a county without a name, which can then be deleted.

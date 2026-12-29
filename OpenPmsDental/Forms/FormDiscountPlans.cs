@@ -25,9 +25,7 @@ namespace OpenPmsDental {
 		}
 
 		private void FillGrid() {
-			List<DiscountPlan> listDiscountPlans=DiscountPlans.GetAll(checkShowHidden.Checked);
-			List<long> listDiscountPlanNums=listDiscountPlans.Select(x => x.DiscountPlanNum).ToList();
-			List<DiscountPlans.CountPerPlan> listCountPerPlan= DiscountPlans.GetPatCountsForPlans(listDiscountPlanNums);
+			List<DiscountPlan> listDiscountPlans=DiscountPlans.GetAllWithCounts(checkShowHidden.Checked,out List<DiscountPlans.CountPerPlan> listCountPerPlan);
 			listDiscountPlans.Sort(DiscountPlanComparer);
 			gridMain.BeginUpdate();
 			gridMain.Columns.Clear();

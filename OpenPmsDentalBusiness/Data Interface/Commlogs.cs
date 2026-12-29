@@ -59,6 +59,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Commlog>>(MethodBase.GetCurrentMethod(),referralNum);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Patients)) {//READS-SETUP
+				return Api.Rows.ApiRows.List(new Api.Rows.CommlogFilter { ReferralNum=referralNum }).OrderBy(x => x.CommDateTime).ToList();
+			}
 			string command="SELECT * "
 				+"FROM commlog "
 				+"WHERE ReferralNum="+POut.Long(referralNum)+" "

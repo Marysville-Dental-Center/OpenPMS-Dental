@@ -148,6 +148,19 @@ namespace OpenPmsDentalBusiness {
 			}
 		}
 
+		///<summary>READS-SETUP: GetCodeCountInDb for whoever looks at many code systems: through the API one call counts them all, the first time one is asked for.</summary>
+		private static Func<string,long> GetCounter() {
+			Dictionary<string,long> dictCounts=null;
+			return codeSystem => {
+				if(!Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {
+					return GetCodeCountInDb(codeSystem);
+				}
+				dictCounts??=Api.SetupLists.SetupListCalls.Send<Api.CountCodeSystemCodesResponse>(new Api.ApiCall(Api.ApiOperations.CountCodeSystemCodes)).Value.Items
+					.ToDictionary(x => x.CodeSystemName,x => (long)x.Count,StringComparer.Ordinal);
+				return dictCounts.TryGetValue(codeSystem,out long count) ? count : -1;
+			};
+		}
+
 		///<summary>True when the codes of the code system count as in the database: always for AdministrativeSex, never for a code system the list
 		///does not know, otherwise when its table has more rows than GetCodeCountMinimum.</summary>
 		private static bool IsCodeSystemInDb(string codeSystem,long countInDb) {
@@ -169,13 +182,14 @@ namespace OpenPmsDentalBusiness {
 				return;
 			}
 			Dictionary<string,bool> dictIsInDb=new Dictionary<string,bool>();
+			Func<string,long> funcCount=GetCounter();
 			for(int i=0;i<listt.Count;i++) {
 				if(listt[i].IsInDb) {
 					continue;//The codes are already present in the database, so we don't need to check again.
 				}
 				string codeSystem=listt[i].CodeSystem??"";
 				if(!dictIsInDb.TryGetValue(codeSystem,out bool isInDb)) {
-					isInDb=IsCodeSystemInDb(codeSystem,codeSystem=="AdministrativeSex" ? -1 : GetCodeCountInDb(codeSystem));
+					isInDb=IsCodeSystemInDb(codeSystem,codeSystem=="AdministrativeSex" ? -1 : funcCount(codeSystem));
 					dictIsInDb[codeSystem]=isInDb;
 				}
 				listt[i].IsInDb=isInDb;
@@ -220,12 +234,13 @@ namespace OpenPmsDentalBusiness {
 				}
 			}
 			List<EhrCodeSystemStatus> listStatuses=new List<EhrCodeSystemStatus>();
+			Func<string,long> funcCount=GetCounter();
 			foreach(string codeSystem in listCodeSystems) {
 				EhrCodeSystemStatus status=new EhrCodeSystemStatus();
 				status.CodeSystem=codeSystem;
 				status.CountMinimum=GetCodeCountMinimum(codeSystem);
 				status.HasTable=status.CountMinimum>=0;
-				status.CountInDb=status.HasTable ? GetCodeCountInDb(codeSystem) : -1;
+				status.CountInDb=status.HasTable ? funcCount(codeSystem) : -1;
 				status.IsInDb=IsCodeSystemInDb(codeSystem,status.CountInDb);
 				dictCountCodes.TryGetValue(codeSystem,out status.CountValueSetCodes);
 				dictCountDirectCodes.TryGetValue(codeSystem,out status.CountDirectCodes);

@@ -190,8 +190,8 @@ namespace OpenPmsDental{
 			if(!Security.IsAuthorized(EnumPermType.InsPlanMerge)) {
 				return;
 			}
-			string insPlanMergeComputerName=PrefC.GetStringNoCache(PrefName.InsPlanMergeInProgress);
-			if(insPlanMergeComputerName!="" && !InsuranceCalls.IsOn()) {//MA-ROUTE-INS: the API lets one merge run at a time, by a lock of its own
+			string insPlanMergeComputerName=InsuranceCalls.IsOn() ? "" : PrefC.GetStringNoCache(PrefName.InsPlanMergeInProgress);
+			if(insPlanMergeComputerName!="") {//MA-ROUTE-INS: the API lets one merge run at a time, by a lock of its own
 				if(insPlanMergeComputerName==ODEnvironment.MachineName){
 					if(!MsgBox.Show(MsgBoxButtons.YesNo,$"A merge is already in progress on this workstation. Please wait for the merge to complete before beginning a new merge." +
 						$" Only begin a new merge if you have verified there is no instance of Open PMS - Dental on this machine with a merge in progess. Beginning a new merge while another" +

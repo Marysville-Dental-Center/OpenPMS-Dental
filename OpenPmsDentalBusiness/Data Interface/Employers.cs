@@ -7,6 +7,7 @@ using System.Text.RegularExpressions;
 using System.Linq;
 using CodeBase;
 using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.PatientsArea;
 
 namespace OpenPmsDentalBusiness{
 	///<summary>Employers are refreshed as needed. A full refresh is frequently triggered if an employerNum cannot be found in the HList.  Important retrieval is done directly from the db.</summary>
@@ -152,6 +153,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),employer);
 			}
+			if(RecordUseReads.IsAskedByDelete(Api.ApiArea.Patients)) {//READS-SETUP: deleteEmployer refuses, with the names
+				return "";
+			}
 			string command="SELECT CONCAT(CONCAT(LName,', '),FName) FROM patient" 
 				+" WHERE EmployerNum = '"+POut.Long(employer.EmployerNum)+"'";
 			DataTable table=Db.GetTable(command);
@@ -169,6 +173,9 @@ namespace OpenPmsDentalBusiness{
 		public static string DependentInsPlans(Employer employer){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),employer);
+			}
+			if(RecordUseReads.IsAskedByDelete(Api.ApiArea.Patients)) {//READS-SETUP: deleteEmployer refuses, with the names
+				return "";
 			}
 			string command="SELECT carrier.CarrierName,CONCAT(CONCAT(patient.LName,', '),patient.FName) "
 				+"FROM insplan "

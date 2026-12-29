@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Data;
 using System.Linq;
 using System.Reflection;
+using OpenPmsDentalBusiness.Api.Rows;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -14,6 +15,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Laboratory>>(MethodBase.GetCurrentMethod());
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Appointments)) {//READS-SETUP
+				return ApiRows.List<Laboratory>().OrderBy(x => x.Description,DatabaseText.Comparer).ToList();
+			}
 			string command="SELECT * FROM laboratory ORDER BY Description";
 			return Crud.LaboratoryCrud.SelectMany(command);
 		}
@@ -22,6 +26,9 @@ namespace OpenPmsDentalBusiness{
 		public static Laboratory GetOne(long laboratoryNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<Laboratory>(MethodBase.GetCurrentMethod(),laboratoryNum);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Appointments)) {//READS-SETUP
+				return ApiRows.Get<Laboratory>(laboratoryNum);
 			}
 			string command="SELECT * FROM laboratory WHERE LaboratoryNum="+POut.Long(laboratoryNum);
 			return Crud.LaboratoryCrud.SelectOne(command);
@@ -33,6 +40,9 @@ namespace OpenPmsDentalBusiness{
 			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Laboratory>>(MethodBase.GetCurrentMethod(),listLaboratoryNums);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Appointments)) {//READS-SETUP
+				return ApiRows.GetMany<Laboratory>(listLaboratoryNums).OrderBy(x => x.Description,DatabaseText.Comparer).ToList();
 			}
 			string command="SELECT * FROM laboratory "
 				+"WHERE LaboratoryNum IN("+string.Join(",",listLaboratoryNums.Select(x => POut.Long(x)).ToArray())+") "

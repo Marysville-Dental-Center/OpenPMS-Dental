@@ -1,12 +1,72 @@
 # READS-SETUP: the setup windows and lists, read through the API
 
 Which windows under Setup, Lists and the maintenance menus read more than the lists in memory, and what one answer can serve, for the packages RD-7 and RD-1 of [reading through the OpenPMS API](../specs/api-reads.md).
-Nothing is switched on by this note, and no code came with it.
+Nothing is switched on by this note.
 
 **Compared:** the program (about 230 windows that these menus reach directly or by one more step, by the inventory [api-reads.tsv](../specs/api-reads.tsv), and the data methods read one by one) with the
 [API's specification](https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API) of 2026-12-27. By reading only: nothing was run, and the service's code was not read.
 
 **Verdicts:** *BUG* the program is wrong today; *CLOSE (API)* the service adds something; *CLOSE (program)* the program does.
+
+## Building it: the plan
+
+Switched off (`ApiRouting.AreasReadInThisBuild` stays empty). The menus reach 273 windows directly or by one more step; 150 read nothing of their own but lists in memory. The rest, in this order:
+
+| Step | Windows | How |
+|---|---|---|
+| 1. From the lists in memory | 14 whole windows (alert categories, automation, claim forms, e-mail address, ICD-9, insurance verification, pay periods, procedure button, student, time card rule, both translation windows, CareCredit), and a part of 9 others | `CacheAbs.GetRowsNow`: the list's rows when the lists come through the API, else the table read now, as today. The methods keep only their filter and order, and their own SQL goes |
+| 2. One call at opening | about 45, in groups of 4 to 6 | a small list of its own: `ApiRows.List` behind the area's switch; a window with parts: its `get…Whole` |
+| 3. Counts, uses, before deleting | about 25 | one class for `countPatientsBy`, one for `listRecordUses`; a delete that the service refuses asks nothing before |
+| 4. Tools that go through many patients | about 10 | section 8 |
+
+**Common parts taken:** `ApiLists`, `ApiRows` with its filters, `SetupListCalls`, `ScreenLoader`, the tests' `AreaKit`, `ListsStandIn` and `FakeSetupListsApi`. **New ones:** `CacheAbs.GetRowsNow`, and `DatabaseText`, which compares texts as the database's columns do (capitals, accents and blanks at the end do not count).
+
+**Asked for, and how each was answered** (the specification has all of them since 2026-12-28; the generated client follows, and until then these windows are built against a stand-in):
+
+| | What | Answer | What the program does |
+|---|---|---|---|
+| 1 | Who has the program open (Shutdown) | `listAuthSessions` with `Kind=Staff` | nothing to build: the window reads it already. A program that stopped without signing out stays in the list until its session ends, so the last use is shown, as today |
+| 2 | The update history | `UpdateHistories`, a list of `getReferenceData` | the update writes the row itself, so the list is asked for again after it |
+| 3 | A provider's claims that are not received, for services after the term date (Edit Provider) | `listProviderOpenClaims`, which takes the date that is stored | asks after the save, as today. A user who is limited to clinics gets the claims of those clinics and those without one, and the number of the others (`CountElsewhere`, 0 for everybody else), which the window says in words as soon as the generated client has it |
+| 4 | A student's requirements with the patient's name and the appointment (Student Requirements) | `listStudentRequirements` | one call |
+| 5 | How many patients a referral source has in all, each once (Combine Referrals) | `listRecordUses`, `Kind=Referral`, the way of use `Patients` | the number alone |
+| 6 | RxNorm by every word of a text or by the exact text, and only rows without a `MmslCode` | `listRxNorms` with `SearchBy` (`Text`, `Words`, `Exact`), `HasMmslCode` and `HasDigits` | the search as today |
+| 7 | In the specification but not in the client: the lists of `RxDef`, `InsBlueBookRule`, `SshHostKey`, `SupplyProcCode`, `ReferralClinicLink`, `ProviderClinic`, `DefLink`, `HL7Msg`, `CodeSystem`, `Snomed`, `Loinc`, `RxNorm`, `Icd10`, `Cpt`, `Hcpcs` | | these windows wait for the client |
+
+**Where it stands.** Built, switched off: step 1; the small lists of step 2; the opening reads of Edit Provider, Edit Clinic, Edit Referral, Edit Procedure Code, Student Requirements, Carriers, Insurance Plans, Insurance Plan Overrides, Code System Importer; the counts, the uses and the deletes of step 3; of step 4 the change of the primary provider (Providers), the fees of the Fee Tools and of Procedure Codes, and the clock events of the pay periods; the maintenance board. Each question is asked of the database and through the stand-in for the service, and the answers compared (`ListReadsTests`, `SetupReadsTests`).
+
+**Left out for now:**
+
+| Window | Waits for |
+|---|---|
+| Prescriptions, Blue Book rules, SSH host keys, supplies of a procedure, the clinics of a referral source and of a provider's numbers in lists, HL7 messages, the code lists (SNOMED CT, LOINC, RxNorm, ICD-10, CPT, HCPCS) | the tables of row 7 in the client |
+| Student requirements of a course (many students) | the filter `SchoolCourseNum` of `listReqStudents` in the client; the specification has it |
+| Edit many repeating charges | the filter `ProcCode` of `listRepeatCharges` in the client; the specification has it |
+| Clearinghouses | the same answer as the program links' credentials: their rows hold passwords, and claims read them on their own path |
+| Combine Operatories, the list of the appointments that overlap | the refusal `appointment_conflicts` to name them (`AptNums`); the window shows the refusal, and cannot open the list |
+| Edit Operatory, the appointments that Update Provs left out | the appointments' own reads: the service gives their numbers |
+| Edit Maintenance Item and the history | nothing: they go through the API already, in two to four calls each |
+
+**What staff would see differently once it is on** (nothing before):
+
+| Window | Difference | Why |
+|---|---|---|
+| ICD-9 codes; Counties; the names in Providers | `%` and `_` in a search are the characters themselves | the list in memory is searched, not the table |
+| Payment plan templates, payment terminals | need the right to the Account module | the service checks it |
+| Edit Referral | the names in "to" and "from" are in the order of the name | the service's order |
+| Discount Plans, the patients of one | each patient once, and at most 10,000 | one answer |
+| About, Computers | no line with the name of the database's service | the program no longer knows the server |
+| Code groups, problems, appointment types, the items of a pick list | "in use" is said at Save or Delete, not before | the service decides, once |
+| Edit Grading Scale | a scale in use opens for changes, and its Save is refused | the same |
+| Combine Operatories | the service asks and refuses; the window's other changes are saved before the question | the same |
+| Providers of a school | the numbers of patients are counted only when their box is ticked | no count that nobody sees |
+| Insurance Plans | the first 200 are the first in the order shown | today they are any 200, then sorted |
+| Edit Procedure Code, More | no fees of clinics that the user may not use | the service's rule |
+| Edit Provider | the numbers of clinics that the user may not use are not shown, and of a provider's open claims only those of the user's clinics and those without one | the same |
+
+**The wiki ends** (owner), so nothing is built for its windows, its lists among them; what sections 1 to 10 say of them no longer counts.
+
+**Not in this piece:** the credentials of program links, users and sign-in, update and backup, the insurance plan's own window, Select Insurance Plan (`FormInsPlanSelectFam`: one read of its own is coming), eRx Setup, alerts and tasks.
 
 ## Published since
 
@@ -25,7 +85,7 @@ The parts below say what was needed when both were compared. This is what the sp
 | The server's facts (9) | `getServerInfo` for every signed-in user; `DatabaseBytes` is 0 without `Setup`, and counts the tables that the service uses | About, Computers, Database Maintenance; the line with the name of the database's service goes |
 | Before a delete (6) | `deleteEmployer` refuses with 409 `in_use` and names the first 100 | |
 
-**Still missing:** the wiki's lists (one list with its rows and column widths in one answer). Edit Maintenance Item and the rest of these windows need nothing more.
+Edit Maintenance Item needs nothing more.
 
 ## 1. In short
 

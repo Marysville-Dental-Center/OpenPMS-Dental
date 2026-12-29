@@ -68,6 +68,14 @@ namespace OpenPmsDentalBusiness.Api.SecurityArea {
 			return jsonObject;
 		}
 
+		///<summary>READS-SETUP: the clinic with every column, those too that the list in memory leaves out, and its specialties, as Edit Clinic opens.</summary>
+		public static (Clinic clinic,List<long> listSpecialtyDefNums) Read(long clinicNum) {
+			ClinicWhole clinicWhole=RowEdits.ReadWhole<ClinicWhole>(ApiOperations.GetClinicWhole,"ClinicNum",clinicNum,nameof(ClinicWhole.Clinic),out string _,out JsonObject jsonObject);
+			Clinic clinic=(Clinic)ApiRowValues.FromRead(ApiRowTables.Get<Clinic>(),jsonObject,ApiOperations.GetClinicWhole.OperationId);
+			clinic.MedLabAccountNum=clinicWhole.MedLabAccountNum??"";
+			return (clinic,clinicWhole.SpecialtyDefNums);
+		}
+
 		///<summary>The ETag of the clinic as it is now. Throws when somebody else changed, since the window opened, a part that this save changes.</summary>
 		private static string ReadETag(Clinic clinic,Clinic clinicOld,ClinicEditRows rows,ClinicEditRows rowsOld,JsonObject jsonObjectBody) {
 			ClinicWhole clinicWhole=RowEdits.ReadWhole<ClinicWhole>(ApiOperations.GetClinicWhole,"ClinicNum",clinicOld.ClinicNum,nameof(ClinicWhole.Clinic),out string eTag,

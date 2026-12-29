@@ -5,6 +5,8 @@ using System.Reflection;
 using System.Text;
 using OpenPmsDentalBusiness.Api.Clinical;
 using System.Linq;
+using OpenPmsDentalBusiness.Api.Rows;
+using OpenPmsDentalBusiness.Api.PatientsArea;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -13,6 +15,9 @@ namespace OpenPmsDentalBusiness{
 		public static List<GradingScale> RefreshList(){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<GradingScale>>(MethodBase.GetCurrentMethod());
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-SETUP
+				return ApiRows.List<GradingScale>();
 			}
 			string command="SELECT * FROM gradingscale ";
 			return Crud.GradingScaleCrud.SelectMany(command);
@@ -23,12 +28,18 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT){
 				return Meth.GetObject<GradingScale>(MethodBase.GetCurrentMethod(),gradingScaleNum);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-SETUP
+				return ApiRows.Get<GradingScale>(gradingScaleNum);
+			}
 			return Crud.GradingScaleCrud.SelectOne(gradingScaleNum);
 		}
 
 		public static bool IsDupicateDescription(GradingScale gradingScale) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),gradingScale);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-SETUP
+				return ApiRows.List<GradingScale>().Exists(x => x.GradingScaleNum!=gradingScale.GradingScaleNum && DatabaseText.IsSame(x.Description,gradingScale.Description));
 			}
 			string command="SELECT COUNT(*) FROM gradingscale WHERE Description = '"+POut.String(gradingScale.Description)+"' "
 				+"AND GradingScaleNum != "+POut.Long(gradingScale.GradingScaleNum);
@@ -42,6 +53,9 @@ namespace OpenPmsDentalBusiness{
 		public static bool IsInUseByEvaluation(GradingScale gradingScale) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),gradingScale);
+			}
+			if(RecordUseReads.IsAskedByDelete(Api.ApiArea.Clinical)) {//READS-SETUP: saveGradingScale and deleteGradingScale refuse
+				return false;
 			}
 			string command="SELECT (SELECT COUNT(*) FROM evaluation WHERE GradingScaleNum = "+POut.Long(gradingScale.GradingScaleNum)+") "
 				+"+(SELECT COUNT(*) FROM evaluationcriterion WHERE GradingScaleNum = "+POut.Long(gradingScale.GradingScaleNum)+")";

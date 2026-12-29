@@ -8,6 +8,7 @@ using System.Security.Policy;
 using System.Text;
 using System.Text.RegularExpressions;
 using CodeBase;
+using OpenPmsDentalBusiness.Api.PatientsArea;
 
 namespace OpenPmsDentalBusiness {
 	///<summary></summary>
@@ -224,6 +225,9 @@ namespace OpenPmsDentalBusiness {
 			if(codeGroupNum==0) {
 				return 0;
 			}
+			if(RecordUseReads.IsAskedByDelete(Api.ApiArea.Procedures)) {//READS-SETUP: the save of the list refuses
+				return 0;
+			}
 			string command="SELECT COUNT(DISTINCT PlanNum,PatPlanNum) FROM benefit WHERE CodeGroupNum="+POut.Long(codeGroupNum);
 			return PIn.Int(Db.GetCount(command));
 		}
@@ -302,8 +306,7 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<CodeGroup>>(MethodBase.GetCurrentMethod());
 			}
-			string command="SELECT * FROM codegroup";
-			return Crud.CodeGroupCrud.SelectMany(command);
+			return _codeGroupCache.GetRowsNow().OrderBy(x => x.CodeGroupNum).ToList();
 		}
 
 		///<summary>Used by the API to get a list of codegroups. Returns an empty list if none are found.</summary>

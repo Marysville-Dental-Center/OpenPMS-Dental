@@ -47,7 +47,8 @@ namespace OpenPmsDental {
 				return;
 			}
 			//if List item is currently in-use on any patients, block deletion.
-			List<long> listPatNumsUsingPickItem=PatFieldDefEditCur.GetPatNumsUsing(PatFieldPickItemCur);
+			bool isUseAskedBySave=PatFieldDefEdit.IsUseAskedBySave();//READS-SETUP
+			List<long> listPatNumsUsingPickItem=isUseAskedBySave ? new List<long>() : PatFieldDefEditCur.GetPatNumsUsing(PatFieldPickItemCur);
 			if(listPatNumsUsingPickItem.Count>0) {
 				string message=Lang.g(this,"Cannot delete this item because it's currently associated with the following patients:");
 				List<Patient> listPatients=Patients.GetLimForPats(listPatNumsUsingPickItem);
@@ -57,7 +58,7 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,message);
 				return;
 			}
-			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"This item is not currently associated with any patients. Delete this item?")) {
+			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,isUseAskedBySave ? "Delete this item?" : "This item is not currently associated with any patients. Delete this item?")) {
 				return;
 			}
 			PatFieldDefEditCur.DeleteItem(PatFieldPickItemCur);

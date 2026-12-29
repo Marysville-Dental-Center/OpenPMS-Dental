@@ -7,6 +7,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json.Nodes;
+using OpenPmsDentalBusiness.Api.PatientsArea;
 using DbPatFieldDef=OpenPmsDentalBusiness.PatFieldDef;
 using DbPatFieldPickItem=OpenPmsDentalBusiness.PatFieldPickItem;
 
@@ -43,6 +44,11 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 		///<summary>The pick list in its order.</summary>
 		public List<DbPatFieldPickItem> GetItems() {
 			return IsInMemory ? _listPickItems.ToList() : GetStoredItems();
+		}
+
+		///<summary>READS-SETUP: whether an item that patients have is refused by the save of the field, and the field by its delete, so that nobody asks before.</summary>
+		public static bool IsUseAskedBySave() {
+			return RecordUseReads.IsAskedByDelete(ApiArea.SetupLists);
 		}
 
 		///<summary>The patients whose value of the field is this item, by the name the database has.</summary>

@@ -1,0 +1,625 @@
+// READS-SETUP (docs/port-notes/READS-SETUP.md), steps 2 and 3: the setup lists of their own, the counts of patients and who uses a record. Each question is asked twice: of a scratch database as today,
+// and through the fake OpenPMS API, which has the same rows, while no statement may go to the database. Whole rows are compared, every column. Synthetic data only.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Data;
+using System.Globalization;
+using System.Linq;
+using System.Text.Json.Nodes;
+using DataConnectionBase;
+using GroupNoteTests;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.PatientsArea;
+using OpenPmsDentalBusiness.Api.Rows;
+
+namespace OpenPmsApi.Tests {
+	[TestClass]
+	public class SetupReadsTests {
+		private static readonly string _dbName=ScratchDb.NewName();
+		private static string? _skipReason;
+		private AreaKit? _areaKit;
+
+		#region The practice
+		[ClassInitialize]
+		public static void ClassInitialize(TestContext testContext) {
+			_skipReason=ScratchDb.GetSkipReason();
+			if(_skipReason!=null) {
+				return;
+			}
+			if(!Prefs.DictIsNull()) {
+				Prefs.ClearCache();
+			}
+			ScratchDb.Create(_dbName);
+			foreach(string command in new[] {
+				"DELETE FROM allergydef","DELETE FROM county","DELETE FROM reminderrule","DELETE FROM procbuttonquick","DELETE FROM provider","DELETE FROM medication","DELETE FROM clinic",
+				"INSERT INTO allergydef (AllergyDefNum,Description,IsHidden,MedicationNum) VALUES (901,'zinc sample',0,0),(902,'Sample élan',1,901),(903,'sample ELAN ',0,0),(904,'Aloe sample',0,902)",
+				"INSERT INTO cdspermission (UserNum,SetupCDS,ShowCDS) VALUES (901,1,1),(902,0,1),(903,0,0)",
+				"INSERT INTO eduresource (DiseaseDefNum,MedicationNum,ResourceUrl) VALUES (0,903,'https://example.com/a'),(901,0,'https://example.com/b')",
+				"INSERT INTO ehrprovkey (LName,FName,ProvKey,FullTimeEquiv,Notes,YearValue) VALUES ('Sampleton','Ann','one',1,'',30),('sampleton','ANN','two',0.5,'x',31),('Other','Ann','three',1,'',29)",
+				"INSERT INTO ehrtrigger (Description,ProblemDefNumList,Instructions,Cardinality) VALUES ('Sample trigger',' 901 ','Look',2)",
+				"INSERT INTO schoolclass (SchoolClassNum,GradYear,Descript) VALUES (901,2031,'Sample class')",
+				"INSERT INTO schoolcourse (SchoolCourseNum,CourseID,Descript,SchoolClassNum) VALUES (901,'S2','Sample two',901),(902,'S1','Sample one',901)",
+				"INSERT INTO evaluationdef (EvaluationDefNum,SchoolCourseNum,EvalTitle,GradingScaleNum) VALUES (901,901,'Sample b',901),(902,902,'Sample c',901),(903,901,'sample a',901),(904,0,'Not saved',901)",
+				"INSERT INTO evaluationcriteriondef (EvaluationDefNum,CriterionDescript,GradingScaleNum,ItemOrder,MaxPointsPoss) VALUES (901,'two',901,2,5),(901,'one',901,1,2.5),(0,'free',901,0,0)",
+				"INSERT INTO gradingscale (GradingScaleNum,Description,ScaleType) VALUES (901,'Sample scale',0),(902,'Percent sample',1)",
+				"INSERT INTO gradingscaleitem (GradingScaleNum,GradeShowing,GradeNumber,Description) VALUES (901,'B',3,'Good'),(901,'A',4,'Very good'),(902,'X',1,'')",
+				"INSERT INTO hieclinic (ClinicNum,SupportedCarrierFlags,PathExportCCD,TimeOfDayExportCCD,IsEnabled) VALUES (0,1,'',0,1),(801,1,'C:/sample',36000000000,1),(802,1,'C:/other',0,0)",
+				"INSERT INTO reminderrule (ReminderCriterion,CriterionFK,CriterionValue,Message) VALUES (2,901,'','Sample message'),(3,0,'<30','Young')",
+				"INSERT INTO reqneeded (ReqNeededNum,Descript,SchoolCourseNum,SchoolClassNum) VALUES (901,'Two samples',901,901),(902,'one sample',901,901)",
+				"INSERT INTO reqstudent (ReqNeededNum,Descript,SchoolCourseNum,ProvNum,DateCompleted) VALUES (901,'Two samples',901,903,'2031-02-03'),(901,'Two samples',901,902,'0001-01-01'),(902,'one sample',901,902,'2031-02-04')",
+				"INSERT INTO contact (LName,FName,WkPhone,Fax,Category,Notes) VALUES ('zeta','Ann','555-0101','',901,'n'),('Émile','Bob','555-0102','',901,''),('Fox','Bob','555-0103','',901,''),('Other','Bob','','',902,'')",
+				"INSERT INTO county (CountyName,CountyCode) VALUES ('Sample','01'),('sampleton','02'),('Élan','03'),('Elbow','')",
+				"INSERT INTO pharmclinic (PharmacyNum,ClinicNum) VALUES (901,801),(901,802),(902,801)",
+				"INSERT INTO questiondef (Description,ItemOrder,QuestType) VALUES ('Second?',1,0),('First?',0,1)",
+				"INSERT INTO procbuttonquick (Description,CodeValue,Surf,YPos,ItemOrder,IsLabel) VALUES ('Sample','D0001','MO',1,2,0),('Label','','',0,1,1)",
+				"INSERT INTO discountplan (DiscountPlanNum,Description,FeeSchedNum,DefNum,IsHidden,PlanNote,AnnualMax) VALUES (901,'Sample plan',901,3,0,'note',1000.5),(902,'Hidden plan',902,3,1,'',-1),(903,'Empty plan',901,3,0,'',-1)",
+				"INSERT INTO discountplansub (DiscountPlanNum,PatNum,SubNote) VALUES (901,902,''),(901,901,''),(901,904,''),(901,905,''),(902,903,'')",
+				"INSERT INTO feeschedgroup (Description,FeeSchedNum,ClinicNums) VALUES ('Sample group',901,'801,802'),('Other group',901,'80'),('Third',902,'801')",
+				"INSERT INTO feeschednote (FeeSchedNum,ClinicNums,Note,DateEntry) VALUES (901,'801','old','2030-01-01'),(901,'','new','2031-01-01'),(901,'','newer','2031-01-01'),(902,'','other','2031-01-01')",
+				"INSERT INTO laboratory (LaboratoryNum,Description,Phone,Notes,Slip,IsHidden) VALUES (901,'zeta lab','555-0104','',0,0),(902,'Alpha lab','555-0105','x',0,1),(903,'Élan lab','','',0,0)",
+				"INSERT INTO labturnaround (LaboratoryNum,Description,DaysPublished,DaysActual) VALUES (901,'Crown',5,7),(902,'Crown',5,8),(901,'Bridge',6,9)",
+				"INSERT INTO payplantemplate (PayPlanTemplateName,ClinicNum,APR,PayAmt,Note) VALUES ('Sample',801,1.25,50.05,''),('Other',802,0,20,'')",
+				"INSERT INTO payterminal (Name,ClinicNum,TerminalID,CCIntegration) VALUES ('z desk',801,'t1',''),('A desk',801,'t2','PayConnect'),('B desk',801,'t3','Other'),('C desk',802,'t4','')",
+				"INSERT INTO supplier (SupplierNum,Name,Phone,CustomerId,Website,UserName,Password,Note) VALUES (901,'zeta supply','555-0106','1','https://example.com','','',''),(902,'Alpha supply','','','','','','n')",
+				"INSERT INTO provider (ProvNum,Abbr,LName,FName,ItemOrder,ProvStatus,SchoolClassNum,IsInstructor,IsHidden) VALUES (901,'P1','Sampleton','Ann',2,0,0,0,0),(902,'P2','zeta','Bob',1,0,901,0,0),(903,'P3','Émile','Cat',3,0,901,0,1),"
+					+"(904,'P4','Fox','Dan',4,1,0,1,0)",
+				"INSERT INTO userod (UserNum,UserName,ProvNum) VALUES (901,'anna',901),(902,'ann',901),(903,'bob',902)",
+				"INSERT INTO clinic (ClinicNum,Description,Abbr,ItemOrder) VALUES (801,'Sample North','N',0),(802,'Sample South','S',1)",
+				//901 a patient, 902 inactive, 903 archived, 904 deleted, 905 deceased, 906 a non-patient
+				"INSERT INTO patient (PatNum,LName,FName,Preferred,PatStatus,PriProv,SecProv,ClinicNum,FeeSched,County,EmployerNum) VALUES (901,'Sampleton','Zoe','Zo',0,901,902,801,901,'Sample',901),"
+					+"(902,'Sampleton','Ann','',2,901,0,801,901,'',0),(903,'Archived','Ann','',3,902,901,801,0,'',0),(904,'Deleted','Ann','',4,901,902,802,901,'',0),(905,'Deceased','Ann','',5,901,0,802,0,'',0),"
+					+"(906,'Nonpatient','Ann','',1,902,0,0,0,'',0)",
+				"INSERT INTO medication (MedicationNum,MedName,GenericNum) VALUES (901,'Samplol',901),(902,'Othersample',902),(903,'Edusample',903),(904,'Unused',904)",
+				"INSERT INTO medicationpat (PatNum,MedicationNum) VALUES (901,901),(901,901),(902,901),(904,901)",
+				"INSERT INTO allergy (AllergyDefNum,PatNum) VALUES (902,902),(902,901),(902,901),(904,903)",
+				"INSERT INTO disease (DiseaseDefNum,PatNum) VALUES (901,901)",
+				"INSERT INTO carrier (CarrierNum,CarrierName) VALUES (901,'Sample Mutual')",
+				"INSERT INTO insplan (PlanNum,CarrierNum,FeeSched,CopayFeeSched,AllowedFeeSched) VALUES (901,901,901,901,0),(902,901,0,0,901),(903,901,902,0,0)",
+				"INSERT INTO inssub (InsSubNum,PlanNum,Subscriber) VALUES (901,901,902),(902,902,902),(903,903,901)",
+				"INSERT INTO referral (ReferralNum,LName) VALUES (901,'Sample source')",
+				"INSERT INTO refattach (ReferralNum,PatNum,RefType) VALUES (901,901,0),(901,902,0),(901,902,0),(901,901,1),(901,903,2)",
+				"INSERT INTO recall (PatNum,RecallTypeNum) VALUES (901,1),(902,1),(903,2)",
+				"INSERT INTO orthochart (PatNum,FieldName,FieldValue) VALUES (901,'Sample field','x'),(902,'sample FIELD','y')",
+				"INSERT INTO employer (EmployerNum,EmpName) VALUES (901,'Sample Works')",
+				"INSERT INTO carrier (CarrierNum,CarrierName,Phone,ElectID,Address,City,State,Zip,IsHidden,NoSendElect) VALUES (902,'Another sample','(555)555-0107','12345','1 Main St','Sampleville','CA','99999',0,1),"
+					+"(903,'Hidden sample','','','','','','',1,0)",
+				"UPDATE insplan SET EmployerNum=901,GroupName='Sample group',GroupNum='G1',PlanType='p',ManualFeeSchedNum=902 WHERE PlanNum=901",
+				"UPDATE insplan SET GroupNum='G2',PlanType='',IsBlueBookEnabled=1 WHERE PlanNum=902",
+				"INSERT INTO insplan (PlanNum,CarrierNum,GroupNum,PlanType,IsHidden) VALUES (904,902,'G4','f',0),(905,902,'G5','c',1)",
+				"INSERT INTO insplanpreference (PlanNum,FKey,FKeyType,ValueString) VALUES (901,911,0,'1')",
+				"INSERT INTO feesched (FeeSchedNum,Description,FeeSchedType,ItemOrder,IsHidden) VALUES (901,'Sample fees',0,0,0),(902,'Hidden fees',0,1,1)",
+				"INSERT INTO fee (Amount,FeeSched,CodeNum,ClinicNum,ProvNum,DateEffective) VALUES (10,901,911,0,0,'0001-01-01'),(11,901,911,0,0,'2020-01-01'),(12,901,911,801,0,'0001-01-01'),(13,901,911,0,902,'0001-01-01'),"
+					+"(14,901,911,802,901,'0001-01-01'),(15,902,911,0,0,'0001-01-01'),(16,901,912,0,0,'0001-01-01'),(17,902,912,801,0,'0001-01-01')",
+				"INSERT INTO clockevent (EmployeeNum,TimeEntered1,TimeDisplayed1,ClockStatus) VALUES (901,'2031-03-02 08:00:00','2031-03-02 08:00:00',0),(901,'2031-03-09 23:59:00','2031-03-09 23:59:00',2),"
+					+"(902,'2031-03-10 00:00:00','2031-03-10 00:00:00',0)",
+				"INSERT INTO appointment (AptNum,PatNum,AptDateTime,ProcDescript,AptStatus) VALUES (901,901,'2031-03-04 09:30:00','Sample work',1)",
+				"UPDATE reqstudent SET PatNum=901,AptNum=901 WHERE ReqNeededNum=901 AND ProvNum=902",
+				"INSERT INTO commlog (PatNum,ReferralNum,CommDateTime,Note) VALUES (0,901,'2031-03-04 09:30:00','later'),(0,901,'2031-03-03 09:30:00','earlier'),(0,902,'2031-03-03 09:30:00','other')",
+				"INSERT INTO patfield (PatNum,FieldName,FieldValue) VALUES (901,'Sample field','x')",
+			}) {
+				DataCore.NonQ(command);
+			}
+		}
+
+		[ClassCleanup]
+		public static void ClassCleanup() {
+			if(_skipReason==null) {
+				ScratchDb.Drop(_dbName);
+			}
+			Prefs.ClearCache();
+			Security.CurUser=null;
+		}
+
+		[TestInitialize]
+		public void TestInitialize() {
+			if(_skipReason!=null) {
+				Assert.Inconclusive(_skipReason);
+			}
+			ScratchDb.Connect(_dbName);
+			PracticeClock.FuncGetPracticeTimeOverride=() => new ApiPracticeTime(TimeZoneInfo.Utc,true);
+			ListsStandIn.KeepCaches();
+			ListsStandIn.ClearCaches();
+			OIDInternals.InsertMissingValues();//as the program does at its start
+			CDSPermissions.GetAll();//likewise
+		}
+
+		[TestCleanup]
+		public void TestCleanup() {
+			ApiRouting.FuncIsReadRoutedOverride=null;
+			PracticeClock.FuncGetPracticeTimeOverride=null;
+			ListsStandIn.SwitchOff();
+			_areaKit?.Dispose();
+		}
+		#endregion The practice
+
+		#region The questions
+		private static string Show<T>(IEnumerable<T?> enumerableRows) where T:TableBase {
+			return string.Join("\n",enumerableRows.Select(x => x==null ? "null" : ClinicalKit.ToJson(x).ToJsonString()));
+		}
+
+		private static string Show(DataTable table,params string[] arrayColumns) {
+			return string.Join("\n",table.Rows.Cast<DataRow>().Select(x => string.Join("|",arrayColumns.Select(y => x[y].ToString()))));
+		}
+
+		private static string Sorted(string text) {
+			return string.Join("\n",text.Split('\n').OrderBy(x => x,StringComparer.Ordinal));
+		}
+
+		private static readonly string[] _arrayProviderColumns={ "ProvNum","Abbr","LName","FName","UserName","IsHidden","ItemOrder","ProvStatus","IsHiddenReport","PatCountPri","PatCountSec" };
+		private static readonly string[] _arraySchoolColumns=_arrayProviderColumns.Concat(new[] { "GradYear","Descript","IsInstructor" }).ToArray();
+
+		private static readonly string[] _arrayCarrierColumns={ "CarrierNum","CarrierName","Phone","Address","Address2","City","State","Zip","ElectID","insPlanCount","isCDA","isHidden" };
+		private static readonly string[] _arrayPlanColumns={ "PlanNum","EmpName","CarrierName","Phone","Address","City","State","Zip","GroupNum","GroupName","noSendElect","ElectID","subscribers","TrojanID","IsHidden",
+			"IsCDA","PlanType","InNet" };
+
+		private static readonly (string name,Func<string> func)[] _arrayQuestions=new (string,Func<string>)[] {
+			//lists of their own
+			("allergies",() => Show(AllergyDefs.GetAll(includeHidden:false))+"\n"+Show(AllergyDefs.GetAll(includeHidden:true).Where(x => x.AllergyDefNum!=902 && x.AllergyDefNum!=903))),//two have the same place
+			("an allergy",() => Show(new[] { AllergyDefs.GetOne(903),AllergyDefs.GetOne(999),AllergyDefs.GetForName("Sample ELAN"),AllergyDefs.GetForName("none"),AllergyDefs.GetAllergyDefFromMedication(901),
+				AllergyDefs.GetAllergyDefFromMedication(999) })+AllergyDefs.GetDescription(904)+AllergyDefs.GetDescription(999)),
+			("decision support permissions",() => Show(CDSPermissions.GetAll())+Show(new[] { CDSPermissions.GetForUser(902) })),
+			("education resources",() => Show(EduResources.SelectAll())),
+			("EHR provider keys",() => Show(EhrProvKeys.GetAllKeys())+Show(EhrProvKeys.GetKeysByFLName("SAMPLETON","ann"))+EhrProvKeys.HasProvHadKey("sampleton","Ann")+EhrProvKeys.HasProvHadKey("sample","Ann")+EhrProvKeys.HasEhrKeys()),
+			("EHR triggers",() => Show(EhrTriggers.GetAll())),
+			("evaluations",() => Show(EvaluationDefs.GetAllByCourse(0),"EvaluationDefNum","EvalTitle","CourseID")+"\n"+Show(EvaluationDefs.GetAllByCourse(901),"EvaluationDefNum","EvalTitle","CourseID")
+				+Show(new[] { EvaluationDefs.GetOne(902) })),
+			("evaluation criteria",() => Show(EvaluationCriterionDefs.GetAvailableCriterionDefs())+Show(EvaluationCriterionDefs.GetAllForEvaluationDef(901))),
+			("grading scales",() => Show(GradingScales.RefreshList())+Show(new[] { GradingScales.GetOne(902) })+GradingScales.IsDupicateDescription(new GradingScale { Description="SAMPLE scale" })
+				+GradingScales.IsDupicateDescription(new GradingScale { GradingScaleNum=901,Description="Sample scale" })),
+			("grades",() => Show(GradingScaleItems.Refresh(901))),
+			("exchange by clinic",() => Show(HieClinics.Refresh())+Show(HieClinics.GetAllEnabled())),
+			("OIDs",() => Show(OIDInternals.GetAll())+Show(new[] { OIDInternals.GetForType(IdentifierType.Patient) })),
+			("reminder rules",() => Show(ReminderRules.SelectAll())),
+			("requirements",() => Show(new[] { ReqNeededs.GetReq(901),ReqNeededs.GetReq(999) })+Show(ReqNeededs.GetListFromDb())+ReqStudents.InUseBy(901)+ReqStudents.InUseBy(999)),
+			("contacts",() => Show(Contacts.Refresh(901))),
+			("counties",() => Sorted(Show(Counties.Refresh("SAMPLE")))+Show(Counties.GetAll())+string.Join(",",Counties.GetListNames())+Counties.GetNameProblem("elan",0)+Counties.GetNameProblem("New",0)),
+			("pharmacies of clinics",() => Show(PharmClinics.GetPharmClinicsForPharmacy(901))+Show(new[] { PharmClinics.GetOneForPharmacyAndClinic(901,802) })+Show(PharmClinics.GetPharmClinicsForPharmacies(new List<long> { 902,901 }))),
+			("questions",() => Show(QuestionDefs.Refresh())),
+			("quick buttons",() => Sorted(Show(ProcButtonQuicks.GetAll()))),
+			("discount plans",() => Show(DiscountPlans.GetAll(includeHidden:false))+Show(DiscountPlans.GetPlans())+Show(new[] { DiscountPlans.GetPlan(902) })+Show(DiscountPlans.GetDiscountPlansByPlanNum(new List<long> { 903,901 }))),
+			("patients of the discount plans",() => {
+				string text=Show(DiscountPlans.GetAllWithCounts(includeHidden:false,out List<DiscountPlans.CountPerPlan> listCountPerPlan));
+				return text+string.Join(",",listCountPerPlan.Where(x => x.Count>0).Select(x => x.DiscountPlanNum+":"+x.Count))+DiscountPlans.GetPatCountForPlan(901)
+					+string.Join(";",DiscountPlans.GetPatNamesForPlan(901).OrderBy(x => x,StringComparer.Ordinal));
+			}),
+			("groups of a fee schedule",() => Show(FeeSchedGroups.GetAll())+Show(FeeSchedGroups.GetAllForFeeSched(901))+Show(FeeSchedGroups.GetListFeeSchedGroups(new List<long> { 902 }))
+				+Show(new[] { FeeSchedGroups.GetOneForFeeSchedAndClinic(901,802),FeeSchedGroups.GetOneForFeeSchedAndClinic(901,8) })),
+			("notes of a fee schedule",() => Show(FeeSchedNotes.GetForFeeSched(901).Take(3))),
+			("laboratories",() => Show(Laboratories.Refresh())+Show(new[] { Laboratories.GetOne(902) })+Show(Laboratories.GetMany(new List<long> { 901,903 }))+Show(LabTurnarounds.GetForLab(901))),
+			("payment plan templates",() => Show(PayPlanTemplates.GetAll())+Show(PayPlanTemplates.GetMany(802))),
+			("payment terminals",() => Show(PayTerminals.Refresh(801).OrderBy(x => x.PayTerminalNum))),
+			("suppliers",() => Show(Suppliers.GetAll())+Show(new[] { Suppliers.GetOne(901) })),
+			//counts and uses
+			("providers with patients",() => Show(Providers.RefreshStandard(canShowPatCount:true),_arrayProviderColumns)),
+			("providers",() => Show(Providers.RefreshStandard(canShowPatCount:false),_arrayProviderColumns.SkipLast(2).ToArray())),
+			("students",() => Show(Providers.RefreshForDentalSchool(901,"","","",selectInstructors:false,selectAll:false,isPatCountShown:true),_arraySchoolColumns)),
+			("instructors",() => Show(Providers.RefreshForDentalSchool(0,"","","",selectInstructors:true,selectAll:false,isPatCountShown:true),_arraySchoolColumns)),
+			("all by name and number",() => Show(Providers.RefreshForDentalSchool(0,"E","a","90",selectInstructors:false,selectAll:true,isPatCountShown:true),_arraySchoolColumns)),
+			("uses of a provider",() => Providers.CountUses(902).ToString()),
+			("patients of the clinics",() => string.Join(",",Clinics.GetListClinicPatientCount().Concat(Clinics.GetListClinicPatientCount(isAllStatuses:true)).Select(x => x.ClinicNum+":"+x.Count))+" "+Clinics.GetPatientCount(801)
+				+" "+Clinics.GetPatientCount(802)),
+			("patients of primary providers",() => string.Join(",",Patients.GetCountsByPriProv(new List<long> { 901,904 }).Select(x => x.Key+":"+x.Value))),
+			("subscribers of a carrier",() => string.Join(";",Carriers.DependentPlans(new Carrier { CarrierNum=901 }))),
+			("who has a medication",() => {
+				(List<string> listNames,List<string> listNamesAllergy)=Medications.GetPatNamesUsing(901);
+				return string.Join(";",listNames)+"/"+string.Join(";",listNamesAllergy)+"/"+Medications.CountPats(901);
+			}),
+			("medications in use",() => string.Join(",",Medications.GetAllInUseMedicationNums().OrderBy(x => x))),
+			("patients of a referral source",() => {
+				(List<string> listTo,List<string> listFrom)=RefAttaches.GetPatsToAndFrom(901);
+				return string.Join(";",listTo.OrderBy(x => x,StringComparer.Ordinal))+"/"+string.Join(";",listFrom.OrderBy(x => x,StringComparer.Ordinal))+"/"+Referrals.CountReferralAttach(901);
+			}),
+			("recalls of a type",() => Recalls.GetCountForType(1)+","+Recalls.GetCountForType(99)),
+			("a field of the ortho chart",() => OrthoCharts.IsInUse("Sample field")+","+OrthoCharts.IsInUse("Other")),
+			("uses of a fee schedule",() => {
+				(int countPlans,List<string> listPatNames)=InsPlans.GetFeeSchedUses(901);
+				return countPlans+":"+string.Join(";",listPatNames.OrderBy(x => x,StringComparer.Ordinal));
+			}),
+			("carriers",() => Show(Carriers.GetBigList(false,false,"","",""),_arrayCarrierColumns)+"\n"+Show(Carriers.GetBigList(false,true,"SAMPLE","",""),_arrayCarrierColumns)+"\n"
+				+Show(Carriers.GetBigList(false,true,"","55-0107","234"),_arrayCarrierColumns)),
+			("insurance plans",() => string.Join("\n\n",new[] { InsPlans.GetBigList(false,"","","","","","",false,true),InsPlans.GetBigList(true,"","","","","","",true,false),
+				InsPlans.GetBigList(false,"works","sample","group","g1","901","",false,true) }.Select(x => Show(x,_arrayPlanColumns)))+InsPlans.UnusedGetCount()),
+			("plans by their fee schedule",() => string.Join("\n\n",new[] { InsPlans.GetListFeeCheck("","",0,0,FeeScheduleType.Normal),InsPlans.GetListFeeCheck("sample","another",0,901,FeeScheduleType.OutNetwork),
+				InsPlans.GetListFeeCheck("","",901,0,FeeScheduleType.CoPay),InsPlans.GetListFeeCheck("","",0,902,FeeScheduleType.ManualBlueBook),InsPlans.GetListFeeCheck("","",0,0,FeeScheduleType.Normal,"p"),
+				InsPlans.GetListFeeCheck("","",0,0,FeeScheduleType.Normal,"") }.Select(x => Show(x,"PlanNum","GroupName","GroupNum","CopayFeeSched","EmpName","CarrierName","EmployerNum","CarrierNum","FeeSchedName",
+				"PlanType","IsBlueBookEnabled","feeSched")))),
+			("fees of a code",() => Show(Fees.GetFeesForCodeNoOverrides(911).OrderBy(x => x.FeeNum))+"/"+Show(Fees.GetFeesForCode(911).OrderBy(x => x.FeeNum))+"/"
+				+Show(Fees.GetFeesForCode(911,new List<long> { 0,801 }).OrderBy(x => x.FeeNum))),
+			("fees of the Procedure Codes list",() => Show(Fees.GetListForSchedsAndClinics(901,new List<long> { 801 },902,902).OrderBy(x => x.FeeNum))+"/"+Show(Fees.GetListForSchedsAndClinics(902).OrderBy(x => x.FeeNum))
+				+Fees.GetCountByFeeSchedNum(901)),
+			("clock events of a period",() => Show(ClockEvents.GetAllForPeriod(new DateTime(2031,3,2),new DateTime(2031,3,9)).OrderBy(x => x.ClockEventNum))),
+			("requirements of a student",() => Show(ReqStudents.RefreshOneStudent(902),"appointment","course","done","patient","ReqStudentNum","requirement")),
+			("commlog entries of a referral source",() => Show(Commlogs.GetForReferral(901))),
+			("a patient field",() => PatFields.IsFieldNameInUse("Sample field")+","+PatFields.IsFieldNameInUse("Other")),
+			("a problem",() => DiseaseDefs.IsDiseaseDefInUse(901)+","+DiseaseDefs.IsDiseaseDefInUse(999)),
+		};
+		#endregion The questions
+
+		#region The service's side
+		///<summary>What the service would answer, out of the same rows, by the words of its specification.</summary>
+		private AreaKit MakeKit() {
+			AreaKit areaKit=new AreaKit(ApiArea.SetupLists);
+			_areaKit=areaKit;
+			void Store<T>(List<T> listRows) where T:TableBase {
+				ApiRowTable apiRowTable=ApiRowTables.Get<T>();
+				listRows.ForEach(x => areaKit.Rows.AddStored(apiRowTable,ClinicalKit.ToJson(x)));
+			}
+			Store(OpenPmsDentalBusiness.Crud.AllergyDefCrud.SelectMany("SELECT * FROM allergydef"));
+			Store(OpenPmsDentalBusiness.Crud.CDSPermissionCrud.SelectMany("SELECT * FROM cdspermission"));
+			Store(OpenPmsDentalBusiness.Crud.EduResourceCrud.SelectMany("SELECT * FROM eduresource"));
+			Store(OpenPmsDentalBusiness.Crud.EhrProvKeyCrud.SelectMany("SELECT * FROM ehrprovkey"));
+			Store(OpenPmsDentalBusiness.Crud.EhrTriggerCrud.SelectMany("SELECT * FROM ehrtrigger"));
+			Store(OpenPmsDentalBusiness.Crud.EvaluationDefCrud.SelectMany("SELECT * FROM evaluationdef"));
+			Store(OpenPmsDentalBusiness.Crud.EvaluationCriterionDefCrud.SelectMany("SELECT * FROM evaluationcriteriondef"));
+			Store(OpenPmsDentalBusiness.Crud.GradingScaleCrud.SelectMany("SELECT * FROM gradingscale"));
+			Store(OpenPmsDentalBusiness.Crud.GradingScaleItemCrud.SelectMany("SELECT * FROM gradingscaleitem"));
+			Store(OpenPmsDentalBusiness.Crud.HieClinicCrud.SelectMany("SELECT * FROM hieclinic"));
+			Store(OpenPmsDentalBusiness.Crud.OIDInternalCrud.SelectMany("SELECT * FROM oidinternal"));
+			Store(OpenPmsDentalBusiness.Crud.ReminderRuleCrud.SelectMany("SELECT * FROM reminderrule"));
+			Store(OpenPmsDentalBusiness.Crud.ReqNeededCrud.SelectMany("SELECT * FROM reqneeded"));
+			Store(OpenPmsDentalBusiness.Crud.ReqStudentCrud.SelectMany("SELECT * FROM reqstudent"));
+			Store(OpenPmsDentalBusiness.Crud.ContactCrud.SelectMany("SELECT * FROM contact"));
+			Store(OpenPmsDentalBusiness.Crud.CountyCrud.SelectMany("SELECT * FROM county"));
+			Store(OpenPmsDentalBusiness.Crud.PharmClinicCrud.SelectMany("SELECT * FROM pharmclinic"));
+			Store(OpenPmsDentalBusiness.Crud.QuestionDefCrud.SelectMany("SELECT * FROM questiondef"));
+			Store(OpenPmsDentalBusiness.Crud.ProcButtonQuickCrud.SelectMany("SELECT * FROM procbuttonquick"));
+			Store(OpenPmsDentalBusiness.Crud.DiscountPlanCrud.SelectMany("SELECT * FROM discountplan"));
+			Store(OpenPmsDentalBusiness.Crud.FeeSchedGroupCrud.SelectMany("SELECT * FROM feeschedgroup"));
+			Store(OpenPmsDentalBusiness.Crud.FeeSchedNoteCrud.SelectMany("SELECT * FROM feeschednote"));
+			Store(OpenPmsDentalBusiness.Crud.LaboratoryCrud.SelectMany("SELECT * FROM laboratory"));
+			Store(OpenPmsDentalBusiness.Crud.LabTurnaroundCrud.SelectMany("SELECT * FROM labturnaround"));
+			Store(OpenPmsDentalBusiness.Crud.PayPlanTemplateCrud.SelectMany("SELECT * FROM payplantemplate"));
+			Store(OpenPmsDentalBusiness.Crud.PayTerminalCrud.SelectMany("SELECT * FROM payterminal"));
+			Store(OpenPmsDentalBusiness.Crud.SupplierCrud.SelectMany("SELECT * FROM supplier"));
+			Store(OpenPmsDentalBusiness.Crud.PatFieldCrud.SelectMany("SELECT * FROM patfield"));
+			Store(OpenPmsDentalBusiness.Crud.DiseaseCrud.SelectMany("SELECT * FROM disease"));
+			Store(OpenPmsDentalBusiness.Crud.FeeCrud.SelectMany("SELECT * FROM fee"));
+			Store(OpenPmsDentalBusiness.Crud.CommlogCrud.SelectMany("SELECT * FROM commlog"));
+			ServeInsurance(areaKit);
+			ServeStudentAndClock(areaKit);
+			//the discount plans with how many patients each has, the deleted and the deceased left out
+			ApiRowTable apiRowTablePlans=ApiRowTables.Get<DiscountPlan>();
+			const string PLAN_PATIENTS="FROM discountplansub JOIN patient ON patient.PatNum=discountplansub.PatNum WHERE PatStatus NOT IN (4,5) AND discountplansub.DiscountPlanNum=";
+			foreach(JsonObject jsonObject in areaKit.Rows.GetAll(apiRowTablePlans)) {
+				jsonObject["PatCount"]=PIn.Int(DataCore.GetScalar("SELECT COUNT(DISTINCT patient.PatNum) "+PLAN_PATIENTS+jsonObject["DiscountPlanNum"]!.ToJsonString()));
+				areaKit.Rows.AddStored(apiRowTablePlans,jsonObject);
+			}
+			JsonArray jsonArrayPlanPatients=ToItems("SELECT DISTINCT patient.PatNum,LName,FName,MiddleI,Preferred "+PLAN_PATIENTS+"901 ORDER BY LName,FName,patient.PatNum");
+			areaKit.Api.Serve(ApiOperations.ListDiscountPlanPatients,call => new JsonObject { ["Items"]=call.Values[0]=="901" ? jsonArrayPlanPatients.DeepClone() : new JsonArray() });
+			//how many patients each has
+			Dictionary<string,JsonArray> dictCounts=new[] { ("PriProv","PriProv"),("SecProv","SecProv"),("Clinic","ClinicNum") }.ToDictionary(x => x.Item1,x => new JsonArray(DataCore.GetTable(
+				"SELECT "+x.Item2+" Num,PatStatus+0 PatStatus,COUNT(*) Count FROM patient GROUP BY "+x.Item2+",PatStatus ORDER BY "+x.Item2+",PatStatus").Rows.Cast<DataRow>().Select(y => (JsonNode?)new JsonObject {
+					["By"]=x.Item1,["Num"]=PIn.Long(y["Num"].ToString()),["PatStatus"]=((PatientStatus)PIn.Int(y["PatStatus"].ToString())).ToString(),["Count"]=PIn.Int(y["Count"].ToString()) }).ToArray()));
+			areaKit.Api.Serve(ApiOperations.CountPatientsBy,call => new JsonObject { ["Items"]=new JsonArray(call.Query["By"].Split(',').SelectMany(x => dictCounts[x]).Select(x => x!.DeepClone()).ToArray()) });
+			JsonObject jsonObjectUses=new JsonObject { ["CountPatients"]=PIn.Int(DataCore.GetScalar("SELECT COUNT(*) FROM patient WHERE PatStatus=0 AND (PriProv=902 OR SecProv=902)")),["CountClaims"]=0 };
+			areaKit.Api.Serve(ApiOperations.CountProviderUses,call => jsonObjectUses.DeepClone());
+			JsonArray jsonArrayMedications=new JsonArray(DataCore.GetTable("SELECT MedicationNum FROM medicationpat UNION SELECT MedicationNum FROM allergydef WHERE MedicationNum!=0 UNION SELECT MedicationNum FROM eduresource "
+				+"WHERE MedicationNum!=0").Rows.Cast<DataRow>().Select(x => (JsonNode?)PIn.Long(x[0].ToString())).ToArray());
+			areaKit.Api.Serve(ApiOperations.ListMedicationsInUse,call => new JsonObject { ["MedicationNums"]=jsonArrayMedications.DeepClone() });
+			//who uses it
+			const string NAMES="SELECT patient.PatNum,LName,FName,MiddleI,Preferred,COUNT(*) Times FROM patient JOIN ",GROUP=" GROUP BY patient.PatNum ORDER BY LName,FName,patient.PatNum";
+			Dictionary<string,(string use,JsonArray items,int count)[]> dictUses=new Dictionary<string,(string,JsonArray,int)[]> {
+				["Medication 901"]=new[] { MakeUse("Patients",NAMES+"medicationpat m ON m.PatNum=patient.PatNum WHERE m.MedicationNum=901"+GROUP),
+					MakeUse("Allergies",NAMES+"allergy a ON a.PatNum=patient.PatNum JOIN allergydef d ON d.AllergyDefNum=a.AllergyDefNum WHERE d.MedicationNum=901"+GROUP) },
+				["Carrier 901"]=new[] { MakeUse("Subscribers",NAMES+"inssub s ON s.Subscriber=patient.PatNum JOIN insplan p ON p.PlanNum=s.PlanNum WHERE p.CarrierNum=901"+GROUP) },
+				["Referral 901"]=new[] { MakeUse("ReferredTo",NAMES+"refattach r ON r.PatNum=patient.PatNum WHERE r.ReferralNum=901 AND r.RefType=0"+GROUP),
+					MakeUse("ReferredFrom",NAMES+"refattach r ON r.PatNum=patient.PatNum WHERE r.ReferralNum=901 AND r.RefType=1"+GROUP),
+					MakeUse("Custom",NAMES+"refattach r ON r.PatNum=patient.PatNum WHERE r.ReferralNum=901 AND r.RefType=2"+GROUP),
+					MakeUse("Patients",NAMES+"refattach r ON r.PatNum=patient.PatNum WHERE r.ReferralNum=901"+GROUP) },
+				["FeeSched 901"]=new[] { MakeUse("Patients",NAMES+"patient p ON p.PatNum=patient.PatNum WHERE patient.FeeSched=901 AND patient.PatStatus!=4"+GROUP),
+					MakeNumber("Plans","SELECT COUNT(*) FROM insplan WHERE 901 IN (FeeSched,CopayFeeSched,AllowedFeeSched,ManualFeeSchedNum)") },
+				["RecallType 1"]=new[] { MakeNumber("Recalls","SELECT COUNT(*) FROM recall WHERE RecallTypeNum=1") },
+				["RecallType 99"]=new[] { MakeNumber("Recalls","SELECT COUNT(*) FROM recall WHERE RecallTypeNum=99") },
+				["OrthoChartField Sample field"]=new[] { MakeNumber("Entries","SELECT COUNT(*) FROM orthochart WHERE FieldName='Sample field'") },
+				["OrthoChartField Other"]=new[] { MakeNumber("Entries","SELECT COUNT(*) FROM orthochart WHERE FieldName='Other'") },
+			};
+			areaKit.Api.Serve(ApiOperations.ListRecordUses,call => {
+				int offset=call.Query.TryGetValue("Offset",out string? textOffset) ? int.Parse(textOffset,CultureInfo.InvariantCulture) : 0;
+				int limit=Math.Min(LimitOfNames,call.Query.TryGetValue("Limit",out string? textLimit) ? int.Parse(textLimit,CultureInfo.InvariantCulture) : 200);
+				return new JsonObject { ["Uses"]=new JsonArray(dictUses[call.Query["Kind"]+" "+(call.Query.TryGetValue("Num",out string? num) ? num : call.Query["FieldName"])]
+					.Where(x => !call.Query.TryGetValue("Use",out string? use) || use==x.use).Select(x => (JsonNode?)new JsonObject { ["Use"]=x.use,["Count"]=x.count,
+						["HasMore"]=limit>0 && x.items.Count>offset+limit,["Items"]=new JsonArray(x.items.Skip(offset).Take(limit).Select(y => y!.DeepClone()).ToArray()) }).ToArray()) };
+			});
+			return areaKit;
+		}
+
+		///<summary>The lists of carriers and plans, each question a statement of its own over the same rows, and the fees of a code.</summary>
+		private static void ServeInsurance(AreaKit areaKit) {
+			string Like(FakeSetupListsApi.Call call,string name,string column,string not="") => call.Query.TryGetValue(name,out string? text) ? " AND "+column+not+" LIKE '%"+POut.String(text)+"%'" : "";
+			string Without(FakeSetupListsApi.Call call,string column) => call.Query.TryGetValue("WithHidden",out string? isWithHidden) && isWithHidden=="true" ? "" : " AND "+column+"=0";
+			JsonObject ToPage(FakeSetupListsApi.Call call,string command,string[] arrayBools) {
+				DataTable table=DataCore.GetTable(command);
+				List<JsonObject> listRows=table.Rows.Cast<DataRow>().Select(x => new JsonObject(table.Columns.Cast<DataColumn>().Select(y => KeyValuePair.Create(y.ColumnName,
+					ToNode(y.ColumnName,x[y].ToString()!,arrayBools.Contains(y.ColumnName)))))).ToList();
+				int offset=call.Query.TryGetValue("Offset",out string? textOffset) ? int.Parse(textOffset,CultureInfo.InvariantCulture) : 0,limit=Math.Min(RowsOfPage,int.Parse(call.Query["Limit"],CultureInfo.InvariantCulture));
+				return new JsonObject { ["Items"]=new JsonArray(listRows.Skip(offset).Take(limit).ToArray<JsonNode?>()),["Count"]=listRows.Count,["Next"]=listRows.Count>offset+limit ? "/api/v1/next" : null,
+					["Covers"]=new JsonObject { ["PatNums"]=new JsonArray() },["ServerDateTime"]="2026-12-01T00:00:00Z" };
+			}
+			areaKit.Api.Serve(ApiOperations.ListCarriersShown,call => ToPage(call,"SELECT CarrierNum,CarrierName,Phone,Address,Address2,City,State,Zip,ElectID,IsCDA,IsHidden,'\"e\"' ETag,"
+				+"(SELECT COUNT(*) FROM insplan WHERE insplan.CarrierNum=carrier.CarrierNum) PlanCount FROM carrier WHERE 1"+Like(call,"CarrierName","CarrierName")+Like(call,"ElectID","ElectID")
+				+(call.Query.TryGetValue("Phone",out string? phone) ? " AND REGEXP_REPLACE(Phone,'[^0-9]','') LIKE '%"+string.Concat(phone.Where(char.IsDigit))+"%'" : "")+Without(call,"IsHidden")
+				+" ORDER BY CarrierName,CarrierNum",new[] { "IsCDA","IsHidden" }));
+			areaKit.Api.Serve(ApiOperations.ListInsPlansShown,call => {
+				string column=(call.Query.TryGetValue("FeeSchedType",out string? feeSchedType) ? feeSchedType : "") switch { "OutNetwork" => "AllowedFeeSched","CoPay" => "CopayFeeSched","FixedBenefit" => "CopayFeeSched",
+					"ManualBlueBook" => "ManualFeeSchedNum",_ => "FeeSched" };
+				string planType=call.Query.TryGetValue("PlanType",out string? wordPlanType) ? " AND p.PlanType='"+wordPlanType switch { "PpoPercentage" => "p","CategoryPercentage" => "",_ => "?" }+"'" : "";
+				return ToPage(call,"SELECT p.PlanNum,p.CarrierNum,CarrierName,c.Phone,c.Address,c.City,c.State,c.Zip,ElectID,NoSendElect,IsCDA,p.EmployerNum,EmpName,GroupNum,GroupName,PlanType,p.IsHidden,TrojanID,FeeSched,"
+					+"CopayFeeSched,AllowedFeeSched,ManualFeeSchedNum,IsBlueBookEnabled,'\"e\"' ETag,(SELECT COUNT(DISTINCT Subscriber) FROM inssub s WHERE s.PlanNum=p.PlanNum) SubscriberCount,"
+					+(call.Query.TryGetValue("CodeNum",out string? codeNum) ? "(SELECT ValueString FROM insplanpreference f WHERE f.PlanNum=p.PlanNum AND FKeyType=0 AND FKey="+codeNum+")" : "NULL")+" NoBillIns "
+					+"FROM insplan p JOIN carrier c ON c.CarrierNum=p.CarrierNum LEFT JOIN employer e ON e.EmployerNum=p.EmployerNum WHERE 1"+Like(call,"CarrierName","CarrierName")
+					+Like(call,"CarrierNameNot","CarrierName"," NOT")+Like(call,"EmpName","EmpName")+Like(call,"GroupName","GroupName")+Like(call,"GroupNum","GroupNum")+Like(call,"PlanNumHas","p.PlanNum")
+					+Like(call,"TrojanID","TrojanID")+Without(call,"p.IsHidden")+planType+(call.Query.TryGetValue("FeeSchedNum",out string? feeSchedNum) ? " AND "+column+"="+feeSchedNum : "")
+					+(call.Query.TryGetValue("FeeSchedNumNot",out string? feeSchedNumNot) ? " AND "+column+"!="+feeSchedNumNot : "")
+					+" ORDER BY "+(call.Query.TryGetValue("OrderBy",out string? orderBy) && orderBy=="Employer" ? "EmpName IS NULL,EmpName,CarrierName" : "CarrierName,EmpName")+",GroupNum,p.PlanNum",
+					new[] { "IsCDA","IsHidden","IsBlueBookEnabled" });
+			});
+			areaKit.Api.Serve(ApiOperations.CountUnusedInsPlans,call => new JsonObject {
+				["Count"]=PIn.Int(DataCore.GetScalar("SELECT COUNT(*) FROM insplan LEFT JOIN inssub ON inssub.PlanNum=insplan.PlanNum WHERE IsHidden=0 AND InsSubNum IS NULL")) });
+			areaKit.Api.Documents["/procedurecodes/911/Whole"]=new JsonObject { ["ProcedureCode"]=new JsonObject(),["Notes"]=new JsonArray(),["Fees"]=new JsonArray(OpenPmsDentalBusiness.Crud.FeeCrud.SelectMany(
+				"SELECT * FROM fee f WHERE CodeNum=911 AND NOT EXISTS (SELECT * FROM fee n WHERE n.CodeNum=f.CodeNum AND n.FeeSched=f.FeeSched AND n.ClinicNum=f.ClinicNum AND n.ProvNum=f.ProvNum "
+				+"AND n.DateEffective>f.DateEffective AND n.DateEffective<=CURDATE()) ORDER BY ClinicNum,ProvNum").Select(x => (JsonNode?)ClinicalKit.ToJson(x)).ToArray()) };
+		}
+
+		private static readonly string[] _arrayNumbers={ "CarrierNum","PlanNum","PlanCount","SubscriberCount" };
+		private static readonly string[] _arrayNumbersOrNull={ "EmployerNum","FeeSched","CopayFeeSched","AllowedFeeSched","ManualFeeSchedNum" };
+
+		///<summary>A value of a list row as the service writes it: a number that is not set, and the name of an employer that a plan does not have, are null.</summary>
+		private static JsonNode? ToNode(string column,string text,bool isBool) {
+			if(isBool) {
+				return JsonValue.Create(text=="1");
+			}
+			if(_arrayNumbersOrNull.Contains(column)) {
+				return OrNull(PIn.Long(text));
+			}
+			if(_arrayNumbers.Contains(column)) {
+				return JsonValue.Create(PIn.Long(text));
+			}
+			if(column=="NoSendElect") {
+				return JsonValue.Create(((NoSendElectType)PIn.Int(text)).ToString());
+			}
+			return text=="" && (column=="EmpName" || column=="NoBillIns") ? null : JsonValue.Create(text);
+		}
+
+		private static JsonNode? OrNull(long number) {
+			return number==0 ? null : JsonValue.Create(number);
+		}
+
+		private static void ServeStudentAndClock(AreaKit areaKit) {
+			PracticeClock.FuncGetPracticeTimeOverride=() => new ApiPracticeTime(TimeZoneInfo.Utc,true);
+			areaKit.Api.Serve(ApiOperations.ListStudentRequirements,call => new JsonObject { ["Items"]=new JsonArray(DataCore.GetTable("SELECT r.*,c.CourseID,a.AptDateTime,a.ProcDescript,p.LName,p.FName,p.MiddleI,p.Preferred "
+				+"FROM reqstudent r LEFT JOIN schoolcourse c USING(SchoolCourseNum) LEFT JOIN appointment a ON a.AptNum=r.AptNum LEFT JOIN patient p ON p.PatNum=r.PatNum WHERE r.ProvNum="+call.Query["ProvNum"]
+				+" ORDER BY CourseID,r.Descript,ReqStudentNum").Rows.Cast<DataRow>().Select(x => (JsonNode?)new JsonObject { ["ReqStudentNum"]=PIn.Long(x["ReqStudentNum"].ToString()),["ETag"]="\"e\"",
+					["Descript"]=x["Descript"].ToString(),["SchoolCourseNum"]=PIn.Long(x["SchoolCourseNum"].ToString()),["CourseID"]=x["CourseID"].ToString(),
+					["DateCompleted"]=PIn.Date(x["DateCompleted"].ToString()).Year<1880 ? null : PIn.Date(x["DateCompleted"].ToString()).ToString("yyyy-MM-dd",CultureInfo.InvariantCulture),
+					["PatNum"]=OrNull(PIn.Long(x["PatNum"].ToString())),["LName"]=x["LName"].ToString(),["FName"]=x["FName"].ToString(),["MiddleI"]=x["MiddleI"].ToString(),
+					["Preferred"]=x["Preferred"].ToString(),["AptNum"]=OrNull(PIn.Long(x["AptNum"].ToString())),
+					["AptDateTime"]=x.IsNull("AptDateTime") ? null : PIn.DateT(x["AptDateTime"].ToString()).ToString("yyyy-MM-ddTHH:mm:ssZ",CultureInfo.InvariantCulture),["ProcDescript"]=x["ProcDescript"].ToString() })
+				.ToArray()),["Covers"]=new JsonObject { ["PatNums"]=new JsonArray() },["ServerDateTime"]="2026-12-01T00:00:00Z" });
+			//by the days asked for: the stand-in for rows knows only equality of a whole moment
+			areaKit.Api.Serve(ApiRowTables.Get<ClockEvent>().List!,call => new JsonObject { ["Items"]=new JsonArray(OpenPmsDentalBusiness.Crud.ClockEventCrud.SelectMany("SELECT * FROM clockevent WHERE DATE(TimeDisplayed1) BETWEEN '"
+				+call.Query["DateStart"]+"' AND '"+call.Query["DateEnd"]+"'").Select(x => (JsonNode?)ClinicalKit.ToJson(x)).ToArray()),["Next"]=null,["ServerDateTime"]="2026-12-01T00:00:00Z" });
+		}
+
+		///<summary>The rows of one page of the lists of carriers and plans.</summary>
+		private static int RowsOfPage { get; set; }=1000;
+
+		///<summary>The names of one answer. More are asked for by their place.</summary>
+		private static int LimitOfNames { get; set; }=1000;
+
+		private static JsonArray ToItems(string command) {
+			return new JsonArray(DataCore.GetTable(command).Rows.Cast<DataRow>().Select(x => {
+				JsonObject jsonObject=new JsonObject { ["PatNum"]=PIn.Long(x["PatNum"].ToString()),["LName"]=x["LName"].ToString(),["FName"]=x["FName"].ToString(),["MiddleI"]=x["MiddleI"].ToString(),
+					["Preferred"]=x["Preferred"].ToString() };
+				if(x.Table.Columns.Contains("Times")) {
+					jsonObject["Times"]=PIn.Int(x["Times"].ToString());
+				}
+				return (JsonNode?)jsonObject;
+			}).ToArray());
+		}
+
+		private static (string,JsonArray,int) MakeUse(string use,string command) {
+			JsonArray jsonArray=ToItems(command);
+			return (use,jsonArray,jsonArray.Count);
+		}
+
+		private static (string,JsonArray,int) MakeNumber(string use,string command) {
+			return (use,new JsonArray(),PIn.Int(DataCore.GetScalar(command)));
+		}
+
+		private static void SwitchListsOn() {
+			ListsStandIn listsStandIn=ListsStandIn.MakeWithAll();
+			listsStandIn.Set("Providers",OpenPmsDentalBusiness.Crud.ProviderCrud.SelectMany("SELECT * FROM provider ORDER BY ItemOrder").ToArray());
+			listsStandIn.Set("Userods",OpenPmsDentalBusiness.Crud.UserodCrud.SelectMany("SELECT * FROM userod").ToArray());
+			listsStandIn.Set("FeeScheds",OpenPmsDentalBusiness.Crud.FeeSchedCrud.SelectMany("SELECT * FROM feesched").ToArray());
+			listsStandIn.Set("SchoolClasses",OpenPmsDentalBusiness.Crud.SchoolClassCrud.SelectMany("SELECT * FROM schoolclass").ToArray());
+			listsStandIn.Set("SchoolCourses",OpenPmsDentalBusiness.Crud.SchoolCourseCrud.SelectMany("SELECT * FROM schoolcourse").ToArray());
+			listsStandIn.SwitchOn();
+		}
+		#endregion The service's side
+
+		private static string Ask(Func<string> func) {
+			try {
+				return func();
+			}
+			catch(Exception ex) {
+				return ex.GetType().Name+": "+ex.Message;
+			}
+		}
+
+		[TestMethod]
+		public void EveryQuestion_TheSameAnswer_FromTheDatabaseAndThroughTheApi() {
+			PracticeClock.FuncGetPracticeTimeOverride=() => new ApiPracticeTime(TimeZoneInfo.Utc,true);
+			Dictionary<string,string> dictExpected=_arrayQuestions.ToDictionary(x => x.name,x => Ask(x.func));
+			MakeKit();
+			SwitchListsOn();
+			List<string> listWrong=new List<string>();
+			ApiRouting.FuncIsReadRoutedOverride=x => true;
+			using(DatabaseGuard.On()) {
+				foreach((string name,Func<string> func) in _arrayQuestions) {
+					string answer=Ask(func);
+					if(answer!=dictExpected[name] || answer.Contains("Exception: ")) {
+						listWrong.Add(name+":\r\n  "+dictExpected[name]+"\r\n  "+answer);
+					}
+				}
+			}
+			Assert.AreEqual("",string.Join("\r\n",listWrong));
+		}
+
+		///<summary>A patient without a use of their own is in no answer above by luck: the questions have something to find.</summary>
+		[TestMethod]
+		public void TheQuestions_HaveAnswers() {
+			Assert.AreEqual("",string.Join(", ",_arrayQuestions.Select(x => (x.name,answer:Ask(x.func))).Where(x => x.answer.Trim()=="" || x.answer=="null" || x.answer.Contains("Exception: ")).Select(x => x.name+" "+x.answer)));
+		}
+
+		[TestMethod]
+		public void WhoUsesARecord_MoreNamesThanOneAnswerHas_AreAskedForByTheirPlace() {
+			AreaKit areaKit=MakeKit();
+			ApiRouting.FuncIsReadRoutedOverride=x => true;
+			LimitOfNames=1;
+			try {
+				Assert.AreEqual("Deleted, Ann ;Sampleton, Ann ;Sampleton, Zoe Zo",string.Join(";",Medications.GetPatNamesUsing(901).listNames));
+				Assert.AreEqual("GET /patients/RecordUses?Kind=Medication&Num=901&Limit=1000",areaKit.TakeRequests()[0]);
+				Assert.AreEqual("Sampleton, Ann;Sampleton, Ann;Sampleton, Zoe",string.Join(";",Carriers.DependentPlans(new Carrier { CarrierNum=901 })));
+				CollectionAssert.AreEqual(new[] { "GET /patients/RecordUses?Kind=Carrier&Num=901&Use=Subscribers&Limit=1000","GET /patients/RecordUses?Kind=Carrier&Num=901&Use=Subscribers&Offset=1&Limit=1000" },areaKit.TakeRequests());
+			}
+			finally {
+				LimitOfNames=1000;
+			}
+		}
+
+		[TestMethod]
+		public void ANewRecord_IsNotAskedFor() {
+			AreaKit areaKit=MakeKit();
+			ApiRouting.FuncIsReadRoutedOverride=x => true;
+			Assert.AreEqual(0,Medications.GetPatNamesUsing(0).listNames.Count+Medications.GetPatNamesUsing(0).listNamesAllergy.Count+RefAttaches.GetPatsToAndFrom(0).listTo.Count+Carriers.DependentPlans(new Carrier()).Count
+				+Recalls.GetCountForType(0)+DiscountPlans.GetPatCountForPlan(0)+InsPlans.GetFeeSchedUses(0).countPlans);
+			Assert.AreEqual("",string.Join(",",areaKit.TakeRequests()));
+		}
+
+		///<summary>One window, one call.</summary>
+		[TestMethod]
+		public void ProvidersAndDiscountPlans_AreOneCall_AndNoneWithoutTheNumbers() {
+			AreaKit areaKit=MakeKit();
+			SwitchListsOn();
+			ApiRouting.FuncIsReadRoutedOverride=x => true;
+			areaKit.TakeRequests();
+			Providers.RefreshStandard(canShowPatCount:false);
+			Providers.RefreshForDentalSchool(0,"","","",selectInstructors:false,selectAll:true);
+			Assert.AreEqual("",string.Join(",",areaKit.TakeRequests()));
+			Providers.RefreshStandard(canShowPatCount:true);
+			Assert.AreEqual("GET /patients/Counts?By=PriProv%2CSecProv",string.Join(",",areaKit.TakeRequests()));
+			DiscountPlans.GetAllWithCounts(includeHidden:true,out List<DiscountPlans.CountPerPlan> _);
+			Assert.AreEqual("GET /discountplans",string.Join(",",areaKit.TakeRequests()));
+		}
+
+		[TestMethod]
+		public void CarriersAndPlans_ByPages_AndTheOverrideOfACode() {
+			AreaKit areaKit=MakeKit();
+			SwitchListsOn();
+			ApiRouting.FuncIsReadRoutedOverride=x => true;
+			areaKit.TakeRequests();
+			RowsOfPage=2;
+			try {
+				Assert.AreEqual("902,903,901",string.Join(",",Carriers.GetBigList(false,true,"","","").Rows.Cast<DataRow>().Select(x => x["CarrierNum"])));
+				CollectionAssert.AreEqual(new[] { "GET /carriers/Shown?WithHidden=true&Limit=1000","GET /carriers/Shown?WithHidden=true&Offset=2&Limit=1000" },areaKit.TakeRequests());
+				DataTable table=InsPlans.GetBigList(false,"","","","","","",false,false,codeNum:911);
+				Assert.AreEqual(2,table.Rows.Count);//the first of the 200 that the window shows: no second page
+				Assert.AreEqual("GET /insplans/Shown?CodeNum=911&Limit=200",areaKit.TakeRequests().Single());
+			}
+			finally {
+				RowsOfPage=1000;
+			}
+			Assert.AreEqual("901:1",string.Join(",",InsPlans.GetBigList(false,"","","","","","",false,true,codeNum:911).Rows.Cast<DataRow>().Where(x => x["NoBillIns"].ToString()!="").Select(x => x["PlanNum"]+":"+x["NoBillIns"])));
+		}
+
+		///<summary>Edit Provider, Edit Clinic and Edit Referral open with one call, which has the columns that the lists in memory leave out.</summary>
+		[TestMethod]
+		public void EditWindows_OpenWithOneCall() {
+			AreaKit areaKit=MakeKit();
+			JsonObject jsonObjectNumbers=new JsonObject { ["StateLicense"]="L1",["DEANum"]="D1",["StateRxID"]="",["StateWhereLicensed"]="CA",["CareCreditMerchantId"]="" };
+			JsonObject jsonObjectOfClinic=jsonObjectNumbers.DeepClone().AsObject();
+			jsonObjectOfClinic["ClinicNum"]=801;
+			areaKit.Api.Documents["/providers/901/Whole"]=new JsonObject { ["Provider"]=ClinicalKit.ToJson(new Provider { ProvNum=901,Abbr="P1",SSN="555010100",MedicaidID="M1" }),["Defaults"]=jsonObjectNumbers,
+				["ProviderClinics"]=new JsonArray(jsonObjectOfClinic),["IsAllClinics"]=true,["IsNoClinic"]=false,["ClinicNums"]=new JsonArray(),["Idents"]=new JsonArray(),["User"]=null };
+			(Provider provider,List<ProviderClinic> listProviderClinics)=OpenPmsDentalBusiness.Api.SecurityArea.ProviderEdit.Read(901);
+			Assert.AreEqual("P1 555010100 M1",provider.Abbr+" "+provider.SSN+" "+provider.MedicaidID);
+			Assert.AreEqual("901 0 L1 D1 CA|901 801 L1 D1 CA",string.Join("|",listProviderClinics.Select(x => x.ProvNum+" "+x.ClinicNum+" "+x.StateLicense+" "+x.DEANum+" "+x.StateWhereLicensed)));
+			areaKit.Api.Documents["/clinics/801/Whole"]=new JsonObject { ["Clinic"]=ClinicalKit.ToJson(new Clinic { ClinicNum=801,Abbr="N",BankNumber="0101" }),["SpecialtyDefNums"]=new JsonArray(5,6),
+				["DefaultBillingType"]=null,["IsBenefitToPatient"]=false,["AutoReceiveNoAssign"]=null,["MedLabAccountNum"]="ML1" };
+			(Clinic clinic,List<long> listSpecialtyDefNums)=OpenPmsDentalBusiness.Api.SecurityArea.ClinicEdit.Read(801);
+			Assert.AreEqual("N 0101 ML1 5,6",clinic.Abbr+" "+clinic.BankNumber+" "+clinic.MedLabAccountNum+" "+string.Join(",",listSpecialtyDefNums));
+			areaKit.Api.Documents["/referrals/901/Whole"]=new JsonObject { ["Referral"]=ClinicalKit.ToJson(new Referral { ReferralNum=901,LName="Sample source",SSN="555010101" }),["ClinicNums"]=new JsonArray(801),
+				["Commlogs"]=new JsonArray(OpenPmsDentalBusiness.Crud.CommlogCrud.SelectMany("SELECT * FROM commlog WHERE ReferralNum=901").Select(x => (JsonNode?)ClinicalKit.ToJson(x)).ToArray()) };
+			ReferralRead referralRead=ReferralRead.Get(901);
+			Assert.AreEqual("Sample source 555010101 801 earlier,later",referralRead.Referral.LName+" "+referralRead.Referral.SSN+" "+string.Join(",",referralRead.ClinicNums)+" "
+				+string.Join(",",referralRead.Commlogs.Select(x => x.Note)));
+			Assert.AreEqual("GET /providers/901/Whole|GET /clinics/801/Whole|GET /referrals/901/Whole",string.Join("|",areaKit.TakeRequests()));
+		}
+
+		[TestMethod]
+		public void OpenClaimsOfAProvider_EveryPage_AsTheWindowNamesThem() {
+			AreaKit areaKit=MakeKit();
+			SwitchListsOn();
+			ApiRouting.FuncIsReadRoutedOverride=x => true;
+			JsonObject Claim(long claimNum) => new JsonObject { ["ClaimNum"]=claimNum,["PatNum"]=901,["LName"]="Sampleton",["FName"]="Zoe",["DateService"]="2031-03-04",["ClaimStatus"]="S",["ClaimFee"]=12.5,["ClinicNum"]=null,
+				["CarrierName"]="Sample Mutual" };
+			areaKit.Api.Serve(ApiOperations.ListProviderOpenClaims,call => new JsonObject { ["Items"]=new JsonArray(Claim(call.Query.ContainsKey("Offset") ? 2 : 1)),["Count"]=2,
+				["Next"]=call.Query.ContainsKey("Offset") ? null : "/api/v1/next",["Covers"]=new JsonObject { ["PatNums"]=new JsonArray(901) },["ServerDateTime"]="2026-12-01T00:00:00Z" });
+			Assert.AreEqual("1 Sampleton, Zoe 2031-03-04 S 12.5 Sample Mutual|2 Sampleton, Zoe 2031-03-04 S 12.5 Sample Mutual",string.Join("|",Claims.GetOutstandingClaimsByProvider(901,new DateTime(2031,1,1))
+				.Select(x => x.ClaimNum+" "+x.PatName+" "+x.DateClaim.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture)+" "+x.ClaimStatus+" "+x.FeeBilled.ToString(CultureInfo.InvariantCulture)+" "+x.Carrier)));
+		}
+
+		///<summary>Before a delete nothing is asked when the delete goes through the API too, which refuses it. While only the reading does, the program looks itself.</summary>
+		[TestMethod]
+		public void BeforeADelete_NothingIsAsked_OnlyWhenTheDeleteGoesThroughTheApi() {
+			Func<string>[] arrayChecks=new Func<string>[] { () => AllergyDefs.DefIsInUse(902).ToString(),() => Counties.UsedBy("Sample"),() => Employers.DependentPatients(new Employer { EmployerNum=901 }) };
+			string found=string.Join("|",arrayChecks.Select(x => x()));
+			Assert.AreEqual("True|Sampleton, Zoe|Sampleton, Zoe",found);
+			AreaKit areaKit=MakeKit();
+			ApiRouting.FuncIsReadRoutedOverride=x => true;
+			ApiRouting.FuncIsRoutedOverride=x => false;
+			Assert.AreEqual(found,string.Join("|",arrayChecks.Select(x => x())));
+			ApiRouting.FuncIsRoutedOverride=x => true;
+			areaKit.TakeRequests();
+			using(DatabaseGuard.On()) {
+				Assert.AreEqual("False||",string.Join("|",arrayChecks.Select(x => x())));
+			}
+			Assert.AreEqual("",string.Join(",",areaKit.TakeRequests()));
+		}
+
+		[TestMethod]
+		public void AnOperatoryWithFutureAppointments_IsAskedForOneRow() {
+			AreaKit areaKit=MakeKit();
+			ApiRouting.FuncIsReadRoutedOverride=x => true;
+			Dictionary<string,string> dictQuery=new Dictionary<string,string>();
+			JsonArray jsonArrayItems=new JsonArray();
+			areaKit.Api.Serve(ApiRowTables.Get<Appointment>().List!,call => {
+				dictQuery=call.Query;
+				return new JsonObject { ["Items"]=jsonArrayItems.DeepClone(),["Next"]=null,["ServerDateTime"]="2026-12-01T00:00:00Z" };
+			});
+			Assert.IsFalse(Operatories.HasFutureApts(5,ApptStatus.UnschedList));
+			Assert.AreEqual("5 None,Scheduled,Complete,ASAP,Broken,Planned,PtNote,PtNoteCompleted 1",dictQuery["Op"]+" "+dictQuery["AptStatuses"]+" "+dictQuery["Limit"]);
+			Assert.IsTrue(dictQuery.ContainsKey("DateStart"));
+			jsonArrayItems.Add(ClinicalKit.ToJson(new Appointment { AptNum=77 }));
+			Assert.IsTrue(Operatories.HasFutureApts(5,ApptStatus.UnschedList));
+			Assert.AreEqual("Not allowed to delete appointment types that are in use on an appointment.",AppointmentTypes.CheckInUse(3));
+			Assert.AreEqual("3",dictQuery["AppointmentTypeNum"]);
+		}
+
+		[TestMethod]
+		public void WhoGetsAnotherPrimaryProvider_NothingIsChanged() {
+			AreaKit areaKit=MakeKit();
+			JsonObject? body=null;
+			areaKit.Api.Serve(ApiOperations.ReassignPrimaryProviders,call => {
+				body=call.Body;
+				return new JsonObject { ["Run"]=false,["Patients"]=new JsonArray(new JsonObject { ["PatNum"]=901,["PriProv"]=901,["SeenMost"]=902 }) };
+			});
+			Assert.AreEqual((901L,901L,902L),PatientsManySaves.FindProviderChanges(new List<long> { 901,903 }).Single());
+			Assert.AreEqual("{\"From\":[901,903],\"Run\":false}",body!.ToJsonString());
+		}
+	}
+}

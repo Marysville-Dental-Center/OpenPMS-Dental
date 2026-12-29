@@ -5,6 +5,7 @@ using System.Linq;
 using System.Reflection;
 using CodeBase;
 using OpenPmsDentalBusiness.Api.InsuranceSetup;
+using OpenPmsDentalBusiness.Api.Rows;
 
 namespace OpenPmsDentalBusiness {
 	///<summary>Dated notes on fee schedules (table feeschednote, added in Open Dental 24.4). Offices use them to record why and when fees changed. A note
@@ -15,6 +16,9 @@ namespace OpenPmsDentalBusiness {
 		public static List<FeeSchedNote> GetForFeeSched(long feeSchedNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<FeeSchedNote>>(MethodBase.GetCurrentMethod(),feeSchedNum);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.InsuranceSetup)) {//READS-SETUP
+				return ApiRows.List(new FeeSchedNoteFilter { FeeSchedNum=feeSchedNum }).OrderByDescending(x => x.DateEntry).ThenByDescending(x => x.FeeSchedNoteNum).ToList();
 			}
 			string command="SELECT * FROM feeschednote WHERE FeeSchedNum="+POut.Long(feeSchedNum)+" "
 				+"ORDER BY DateEntry DESC,FeeSchedNoteNum DESC";
@@ -31,6 +35,9 @@ namespace OpenPmsDentalBusiness {
 		public static FeeSchedNote GetOne(long feeSchedNoteNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<FeeSchedNote>(MethodBase.GetCurrentMethod(),feeSchedNoteNum);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.InsuranceSetup)) {//READS-SETUP
+				return ApiRows.Get<FeeSchedNote>(feeSchedNoteNum);
 			}
 			return Crud.FeeSchedNoteCrud.SelectOne(feeSchedNoteNum);
 		}

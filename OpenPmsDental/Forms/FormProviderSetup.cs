@@ -107,7 +107,7 @@ namespace OpenPmsDental{
 				if(indexComboClassSelected>0) {
 					schoolClass=_listSchoolClasses[indexComboClassSelected-1].SchoolClassNum;
 				}
-				_tableProvs=Providers.RefreshForDentalSchool(schoolClass,textLastName.Text,textFirstName.Text,textProvNum.Text,radioInstructors.Checked,radioAll.Checked);
+				_tableProvs=Providers.RefreshForDentalSchool(schoolClass,textLastName.Text,textFirstName.Text,textProvNum.Text,radioInstructors.Checked,radioAll.Checked,checkShowPatientCount.Checked);
 			return;
 			}
 			_tableProvs=Providers.RefreshStandard(checkShowPatientCount.Checked);
@@ -545,31 +545,24 @@ namespace OpenPmsDental{
 				MsgBox.Show(this,"The provider could not be found.");
 				return;
 			}
-			Lookup<long,long> lookupPriProvPats = null;
+			Dictionary<long,int> dictPatCounts=null;//by primary provider
 			ProgressWin progressOD=new ProgressWin();
 			progressOD.ActionMain=() => {
 				//get pats with original (from) priprov
 				List<long> listProvNums=listProvidersFrom.Select(x => x.ProvNum).ToList();
-				DataTable table=Patients.GetPatNumsByPriProvs(listProvNums);
-				DataRow[] dataRowArray=table.Select();
-				//key=ProvNum, gives list of PatNums
-				lookupPriProvPats= (Lookup<long,long>)dataRowArray.ToLookup(x => PIn.Long(x["PriProv"].ToString()),x => PIn.Long(x["PatNum"].ToString()));
+				dictPatCounts=Patients.GetCountsByPriProv(listProvNums);
 			};
 			progressOD.StartingMessage=Lan.g(this,"Gathering patient data")+"...";
 			progressOD.ShowDialog();
 			if(progressOD.IsCancelled){
 				return;
 			}
-			int patCountTotal=0;
-			List<long> listKeys=lookupPriProvPats.Select(x => x.Key).ToList();
-			for(int i=0;i<listKeys.Count;i++){
-				patCountTotal+=lookupPriProvPats[listKeys[i]].Count();
-			}
+			int patCountTotal=dictPatCounts.Values.Sum();
 			if(patCountTotal==0) {
 				MsgBox.Show(this,"The selected providers are not primary providers for any patients.");
 				return;
 			}
-			string strProvFromDesc=string.Join(", ",listProvidersFrom.FindAll(x => lookupPriProvPats.Contains(x.ProvNum)).Select(x => x.Abbr));
+			string strProvFromDesc=string.Join(", ",listProvidersFrom.FindAll(x => dictPatCounts.ContainsKey(x.ProvNum)).Select(x => x.Abbr));
 			string strProvToDesc=provider.Abbr;
 			string msg=Lan.g(this,"Move all primary patients to")+" "+strProvToDesc+" "+Lan.g(this,"from the following providers")+": "+strProvFromDesc+"?";
 			if(MessageBox.Show(msg,"",MessageBoxButtons.OKCancel)!=DialogResult.OK) {
@@ -581,8 +574,8 @@ namespace OpenPmsDental{
 			progressOD.ActionMain=() => {
 				//Each provider's move is one unit with its security log entry (S3a-1b): after a cancel the moves under way finish with their entries,
 				//RunParallel starts no further provider and then throws, so the action stops there.
-				List<Action> listActions = lookupPriProvPats.Select(x => new Action(() => ODCancellation.RunUncancellable(() => {
-					patsMoved+=x.Count();
+				List<Action> listActions = dictPatCounts.Select(x => new Action(() => ODCancellation.RunUncancellable(() => {
+					patsMoved+=x.Value;
 					ODEvent.Fire(ODEventType.ProgressBar,Lan.g(this,"Moving patients")+": "+patsMoved+" out of "+patCountTotal);
 					try {
 						Patients.ChangePrimaryProviders(x.Key,provider.ProvNum);//update all priprovs to new provider
@@ -594,7 +587,7 @@ namespace OpenPmsDental{
 					if(!PatientCalls.IsDirect()) {
 						return;//MA-ROUTE-PAT: the API wrote the line
 					}
-					SecurityLogs.MakeLogEntry(EnumPermType.PatPriProvEdit,0,"Primary provider changed for "+x.Count()+" patients from "
+					SecurityLogs.MakeLogEntry(EnumPermType.PatPriProvEdit,0,"Primary provider changed for "+x.Value+" patients from "
 						+Providers.GetLongDesc(x.Key)+" to "+provider.GetLongDesc()+".");
 				}))).ToList();
 				ODThread.RunParallel(listActions,PatientCalls.IsDirect() ? TimeSpan.FromMinutes(2) : PatientCalls.TimeoutMany);
@@ -676,8 +669,9 @@ namespace OpenPmsDental{
 			}
 			Cursor=Cursors.WaitCursor;
 			List<long> listProvNumsFrom=listProvNumsFrom=gridMain.SelectedIndices.OfType<int>().Select(x => ((Provider)gridMain.ListGridRows[x].Tag).ProvNum).ToList();
-			DataTable tablePatNums=Patients.GetPatNumsByPriProvs(listProvNumsFrom);//list of all patients who are using the selected providers.
-			if(tablePatNums.Rows.Count==0){
+			bool isReadByApi=OpenPmsDentalBusiness.Api.ApiRouting.IsReadInThisBuild(OpenPmsDentalBusiness.Api.ApiArea.Security);//READS-SETUP: the OpenPMS API finds the patients to change, below
+			DataTable tablePatNums=isReadByApi ? new DataTable() : Patients.GetPatNumsByPriProvs(listProvNumsFrom);//list of all patients who are using the selected providers.
+			if(!isReadByApi && tablePatNums.Rows.Count==0){
 				Cursor=Cursors.Default;
 				MsgBox.Show(this,"No patients to reassign.");
 				return;
@@ -694,6 +688,12 @@ namespace OpenPmsDental{
 			List<PatProv> listPatProvsSeen=new List<PatProv>();
 			ProgressWin progressOD=new ProgressWin();
 			progressOD.ActionMain=() => {
+				if(isReadByApi) {
+					List<(long patNum,long provNumOld,long provNumNew)> listChanges=PatientsManySaves.FindProviderChanges(listProvNumsFrom);
+					listPatProvsFrom=listChanges.Select(x => new PatProv { PatNum=x.patNum,ProvNum=x.provNumOld }).ToList();
+					listPatProvsSeen=listChanges.Select(x => new PatProv { PatNum=x.patNum,ProvNum=x.provNumNew }).ToList();
+					return;
+				}
 				List<long> listPatNums=listPatProvsFrom.Select(x => x.PatNum).ToList();
 				DataTable table = Procedures.GetTablePatProvUsed(listPatNums);//big list getting passed in.
 				//Result table will be huge.

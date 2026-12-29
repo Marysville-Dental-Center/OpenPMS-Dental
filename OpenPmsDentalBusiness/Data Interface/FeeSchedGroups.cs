@@ -6,6 +6,8 @@ using System.Reflection;
 using System.Text;
 using CodeBase;
 using OpenPmsDentalBusiness.Api.InsuranceSetup;
+using System.Globalization;
+using OpenPmsDentalBusiness.Api.Rows;
 
 namespace OpenPmsDentalBusiness {
 	///<summary></summary>
@@ -15,6 +17,9 @@ namespace OpenPmsDentalBusiness {
 		public static FeeSchedGroup GetOneForFeeSchedAndClinic(long feeSchedNum, long clinicNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<FeeSchedGroup>(MethodBase.GetCurrentMethod(),feeSchedNum,clinicNum);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.InsuranceSetup)) {//READS-SETUP
+				return ApiRows.List(new FeeSchedGroupFilter { FeeSchedNum=feeSchedNum }).Find(x => x.ClinicNums.Split(',').Contains(clinicNum.ToString(CultureInfo.InvariantCulture)));
 			}
 			//ClinicNums are stored as a comma delimited list requiring a LIKE condition.
 			string command="SELECT * FROM feeschedgroup"
@@ -28,6 +33,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<FeeSchedGroup>>(MethodBase.GetCurrentMethod());
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.InsuranceSetup)) {//READS-SETUP
+				return ApiRows.List<FeeSchedGroup>();
+			}
 			string command="SELECT * FROM feeschedgroup"; 
 			return Crud.FeeSchedGroupCrud.SelectMany(command);
 		}
@@ -36,6 +44,9 @@ namespace OpenPmsDentalBusiness {
 		public static List<FeeSchedGroup> GetAllForFeeSched(long feeSchedNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<FeeSchedGroup>>(MethodBase.GetCurrentMethod(),feeSchedNum);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.InsuranceSetup)) {//READS-SETUP
+				return ApiRows.List(feeSchedNum>0 ? new FeeSchedGroupFilter { FeeSchedNum=feeSchedNum } : null);
 			}
 			string command="SELECT * FROM feeschedgroup";
 			if(feeSchedNum>0) {
@@ -156,6 +167,9 @@ namespace OpenPmsDentalBusiness {
 			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<FeeSchedGroup>>(MethodBase.GetCurrentMethod(),listFeeSchedNums);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.InsuranceSetup)) {//READS-SETUP
+				return ApiRows.List<FeeSchedGroup>().Where(x => listFeeSchedNums.Contains(x.FeeSchedNum)).ToList();
 			}
 			string command="SELECT * FROM feeschedgroup WHERE FeeSchedNum IN ("+string.Join(",",listFeeSchedNums.Distinct())+")";
 			return Crud.FeeSchedGroupCrud.SelectMany(command);

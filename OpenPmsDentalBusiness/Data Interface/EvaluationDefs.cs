@@ -4,6 +4,8 @@ using System.Data;
 using System.Reflection;
 using System.Text;
 using OpenPmsDentalBusiness.Api.Clinical;
+using System.Linq;
+using OpenPmsDentalBusiness.Api.Rows;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -102,6 +104,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetTable(MethodBase.GetCurrentMethod(),schoolCourseNum);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-SETUP
+				return MakeTable(ApiRows.List(schoolCourseNum==0 ? null : new EvaluationDefFilter { SchoolCourseNum=schoolCourseNum }),schoolCourseNum);
+			}
 			string command="SELECT evaluationdef.EvaluationDefNum, evaluationdef.EvalTitle, "+SchoolCourses.GetSqlCourseID()+" FROM evaluationdef "
 				+"LEFT JOIN schoolcourse ON schoolcourse.SchoolCourseNum=evaluationdef.SchoolCourseNum "
 				+"WHERE evaluationdef.SchoolCourseNum!=0";//0: a new one that is not saved yet
@@ -112,10 +117,30 @@ namespace OpenPmsDentalBusiness{
 			return Db.GetTable(command);
 		}
 
+		///<summary>READS-SETUP: the forms with the ID of their course, which is in memory, as GetAllByCourse's statement joins them.</summary>
+		private static DataTable MakeTable(List<EvaluationDef> listEvaluationDefs,long schoolCourseNum) {
+			DataTable table=new DataTable();
+			table.Columns.Add("EvaluationDefNum",typeof(long));
+			table.Columns.Add("EvalTitle");
+			table.Columns.Add("CourseID");
+			Dictionary<long,string> dictionaryCourseIDs=SchoolCourses.GetDeepCopy().ToDictionary(x => x.SchoolCourseNum,x => x.CourseID);
+			foreach((EvaluationDef evaluationDef,string courseID) in listEvaluationDefs
+				.Where(x => x.SchoolCourseNum!=0 && (schoolCourseNum==0 || dictionaryCourseIDs.ContainsKey(schoolCourseNum)))//0: a new one that is not saved yet
+				.Select(x => (x,dictionaryCourseIDs.TryGetValue(x.SchoolCourseNum,out string courseIDFound) ? courseIDFound : Lans.g("SchoolCourses","(deleted course)")))
+				.OrderBy(x => x.Item2,DatabaseText.Comparer).ThenBy(x => x.Item1.EvalTitle,DatabaseText.Comparer))
+			{
+				table.Rows.Add(evaluationDef.EvaluationDefNum,evaluationDef.EvalTitle,courseID);
+			}
+			return table;
+		}
+
 		///<summary>Gets one EvaluationDef from the db.</summary>
 		public static EvaluationDef GetOne(long evaluationDefNum){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT){
 				return Meth.GetObject<EvaluationDef>(MethodBase.GetCurrentMethod(),evaluationDefNum);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-SETUP
+				return ApiRows.Get<EvaluationDef>(evaluationDefNum);
 			}
 			return Crud.EvaluationDefCrud.SelectOne(evaluationDefNum);
 		}

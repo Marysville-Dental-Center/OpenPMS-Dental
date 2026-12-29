@@ -8,6 +8,7 @@ using System.Diagnostics;
 using System.Reflection;
 using System.Linq;
 using OpenPmsDentalBusiness.Api.InsuranceSetup;
+using OpenPmsDentalBusiness.Api.PatientsArea;
 
 namespace OpenPmsDentalBusiness {
 	///<summary></summary>
@@ -228,6 +229,16 @@ namespace OpenPmsDentalBusiness {
 				return true;
 			}
 			return false;
+		}
+
+		///<summary>For the question before a fee schedule is hidden: how many plans use it in one of their four places (GetForFeeSchedNum), and the patients who are not deleted, "Last, First".</summary>
+		public static (int countPlans,List<string> listPatNames) GetFeeSchedUses(long feeSchedNum) {
+			Meth.NoCheckMiddleTierRole();
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.InsuranceSetup)) {//READS-SETUP
+				Dictionary<string,Api.RecordUsesUsesItem> dictUses=RecordUseReads.GetAll("FeeSched",feeSchedNum);
+				return (RecordUseReads.GetCount(dictUses,"Plans"),RecordUseReads.GetPatients(dictUses,"Patients").Select(x => x.LName+", "+x.FName).ToList());
+			}
+			return (GetForFeeSchedNum(feeSchedNum).Count,Patients.GetForFeeSched(feeSchedNum).FindAll(x => x.PatStatus!=PatientStatus.Deleted).Select(x => x.LName+", "+x.FName).ToList());
 		}
 
 		///<summary>Gets all insurance plans that use this fee schedule in one of the four places a plan has for one: its own, copay, out of network (allowed) or manual blue
@@ -697,10 +708,13 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>Used from FormInsPlans to get a big list of many plans, organized by carrier name or by employer.</summary>
 		public static DataTable GetBigList(bool byEmployer,string empName,string carrierName,string groupName,string groupNum,string planNum,
-			string trojanID,bool showHidden,bool isIncludeAll)
+			string trojanID,bool showHidden,bool isIncludeAll,long codeNum=0)
 		{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				return Meth.GetTable(MethodBase.GetCurrentMethod(),byEmployer,empName,carrierName,groupName,groupNum,planNum,trojanID,showHidden,isIncludeAll);
+				return Meth.GetTable(MethodBase.GetCurrentMethod(),byEmployer,empName,carrierName,groupName,groupNum,planNum,trojanID,showHidden,isIncludeAll,codeNum);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.InsuranceSetup)) {//READS-SETUP
+				return Api.InsuranceSetup.InsuranceListReads.GetPlans(byEmployer,empName,carrierName,groupName,groupNum,planNum,trojanID,showHidden,isIncludeAll,codeNum);
 			}
 			DataTable table=new DataTable();
 			DataRow row;
@@ -800,6 +814,9 @@ namespace OpenPmsDentalBusiness {
 		{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetTable(MethodBase.GetCurrentMethod(),carrierName,carrierNameNot,feeSchedWithout,feeSchedWith,feeScheduleType,insPlanType);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.InsuranceSetup)) {//READS-SETUP
+				return Api.InsuranceSetup.InsuranceListReads.GetPlansForFees(carrierName,carrierNameNot,feeSchedWithout,feeSchedWith,feeScheduleType,insPlanType);
 			}
 			string pFeeSched="FeeSched";
 			if(feeScheduleType==FeeScheduleType.OutNetwork){
@@ -1007,6 +1024,9 @@ namespace OpenPmsDentalBusiness {
 		public static int UnusedGetCount() {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetInt(MethodBase.GetCurrentMethod());
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.InsuranceSetup)) {//READS-SETUP
+				return Api.InsuranceSetup.InsuranceListReads.CountUnusedPlans();
 			}
 			string command="SELECT COUNT(*) FROM insplan WHERE IsHidden=0 "
 				+"AND NOT EXISTS (SELECT * FROM inssub WHERE inssub.PlanNum=insplan.PlanNum)";

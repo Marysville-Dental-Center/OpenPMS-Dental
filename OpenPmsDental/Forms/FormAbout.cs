@@ -43,6 +43,7 @@ namespace OpenPmsDental{
 			List<string> listServiceInfo=Computers.GetServiceInfo();
 			labelName.Text+=listServiceInfo[2].ToString();//MiscData.GetODServer();//server name
 			labelService.Text+=listServiceInfo[0].ToString();//service name
+			labelService.Visible=listServiceInfo[0]!="";//READS-SETUP: the OpenPMS API does not tell it
 			labelMySqlVersion.Text+=listServiceInfo[3].ToString();//service version
 			labelServComment.Text+=listServiceInfo[1].ToString();//service comment
 			labelMachineName.Text+=Environment.MachineName.ToUpper();//current client or remote application machine name

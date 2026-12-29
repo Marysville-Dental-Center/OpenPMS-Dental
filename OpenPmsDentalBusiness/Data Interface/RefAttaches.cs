@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Data;
 using System.Globalization;
 using System.Reflection;
+using OpenPmsDentalBusiness.Api.PatientsArea;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -75,6 +76,16 @@ namespace OpenPmsDentalBusiness{
 			}
 			command+="ORDER BY refattach.RefDate,refattach.RefAttachNum";//the order of Procedures.GetReferred
 			return Crud.RefAttachCrud.SelectMany(command);
+		}
+
+		///<summary>GetPats for both boxes of Edit Referral: patients referred to and from, a patient's name as often as they were. Through the OpenPMS API by name.</summary>
+		public static (List<string> listTo,List<string> listFrom) GetPatsToAndFrom(long refNum) {
+			Meth.NoCheckMiddleTierRole();
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Patients)) {//READS-SETUP
+				Dictionary<string,Api.RecordUsesUsesItem> dictUses=RecordUseReads.GetAll("Referral",refNum);
+				return (RecordUseReads.ToNamesEachTime(RecordUseReads.GetPatients(dictUses,"ReferredTo")),RecordUseReads.ToNamesEachTime(RecordUseReads.GetPatients(dictUses,"ReferredFrom")));
+			}
+			return (GetPats(refNum,ReferralType.RefTo),GetPats(refNum,ReferralType.RefFrom));
 		}
 
 		///<summary>Returns a list of patient names that are attached to this referral. Used to display in the referral edit window.</summary>

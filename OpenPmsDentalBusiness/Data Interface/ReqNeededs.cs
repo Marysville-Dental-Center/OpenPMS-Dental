@@ -6,6 +6,7 @@ using System.Reflection;
 using OpenPmsDentalBusiness.Crud;
 using OpenPmsDentalBusiness.Api.Clinical;
 using OpenPmsDentalBusiness.Api.Rows;
+using System.Linq;
 
 namespace OpenPmsDentalBusiness{
 ///<summary></summary>
@@ -23,6 +24,9 @@ namespace OpenPmsDentalBusiness{
 		public static ReqNeeded GetReq(long reqNeededNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<ReqNeeded>(MethodBase.GetCurrentMethod(),reqNeededNum);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-SETUP
+				return ApiRows.Get<ReqNeeded>(reqNeededNum);
 			}
 			string command="SELECT * FROM reqneeded WHERE ReqNeededNum="+POut.Long(reqNeededNum);
 			return Crud.ReqNeededCrud.SelectOne(command);
@@ -65,6 +69,9 @@ namespace OpenPmsDentalBusiness{
 		public static List<ReqNeeded> GetListFromDb() {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<ReqNeeded>>(MethodBase.GetCurrentMethod());
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-SETUP
+				return ApiRows.List<ReqNeeded>().OrderBy(x => x.Descript,DatabaseText.Comparer).ToList();
 			}
 			string command ="SELECT * FROM reqneeded ORDER BY Descript";
 			return Crud.ReqNeededCrud.SelectMany(command);

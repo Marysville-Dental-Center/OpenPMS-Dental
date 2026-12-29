@@ -5,6 +5,7 @@ using System.Globalization;
 using System.Linq;
 using System.Reflection;
 using System.Text;
+using OpenPmsDentalBusiness.Api.Rows;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -15,6 +16,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<PayPlanTemplate>>(MethodBase.GetCurrentMethod());
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Ledger)) {//READS-SETUP
+				return ApiRows.List<PayPlanTemplate>();
+			}
 			string command = "SELECT * FROM payplantemplate";
 			return Crud.PayPlanTemplateCrud.SelectMany(command);
 		}
@@ -22,6 +26,9 @@ namespace OpenPmsDentalBusiness{
 		public static List<PayPlanTemplate> GetMany(long clinicNum = 0) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<PayPlanTemplate>>(MethodBase.GetCurrentMethod(),clinicNum);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Ledger)) {//READS-SETUP
+				return ApiRows.List(new PayPlanTemplateFilter { ClinicNum=clinicNum });
 			}
 			string command = "SELECT * FROM payplantemplate WHERE ClinicNum = "+POut.Long(clinicNum);
 			return Crud.PayPlanTemplateCrud.SelectMany(command);

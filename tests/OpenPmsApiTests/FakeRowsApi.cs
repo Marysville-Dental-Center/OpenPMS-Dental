@@ -87,6 +87,13 @@ namespace OpenPmsApi.Tests {
 			}
 		}
 
+		///<summary>Adds a row as it is served, under its own key.</summary>
+		public void AddStored(ApiRowTable apiRowTable,JsonObject jsonObject) {
+			lock(_lock) {
+				_dictRows[apiRowTable.Collection][long.Parse(jsonObject[apiRowTable.Key]!.ToJsonString(),CultureInfo.InvariantCulture)]=jsonObject;
+			}
+		}
+
 		public void ChangeElsewhere(ApiRowTable apiRowTable,long key,string column,JsonNode? value) {
 			lock(_lock) {
 				_dictRows[apiRowTable.Collection][key][column]=value;

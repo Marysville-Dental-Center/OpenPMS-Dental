@@ -6,6 +6,7 @@ using System.Reflection;
 using System.Text;
 using OpenPmsDentalBusiness.Api.Clinical;
 using OpenPmsDentalBusiness.Api.Rows;
+using System.Linq;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -28,6 +29,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<EhrProvKey>>(MethodBase.GetCurrentMethod());
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-SETUP
+				return ApiRows.List<EhrProvKey>().OrderBy(x => x.LName,DatabaseText.Comparer).ThenBy(x => x.YearValue).ToList();
+			}
 			string command="SELECT ehrprovkey.* FROM ehrprovkey "
 			+"ORDER BY LName,YearValue";
 			return Crud.EhrProvKeyCrud.SelectMany(command);
@@ -42,6 +46,9 @@ namespace OpenPmsDentalBusiness{
 				lName.Trim()=="" || fName.Trim()=="") {
 				return new List<EhrProvKey>();
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-SETUP
+				return ApiRows.List<EhrProvKey>().Where(x => DatabaseText.IsSame(x.LName,lName) && DatabaseText.IsSame(x.FName,fName)).OrderByDescending(x => x.YearValue).ToList();
+			}
 			string command="SELECT ehrprovkey.* FROM ehrprovkey"
 			+" WHERE ehrprovkey.LName='"+POut.String(lName)
 			+"' AND ehrprovkey.FName='"+POut.String(fName)
@@ -54,6 +61,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),lName,fName);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-SETUP
+				return ApiRows.List<EhrProvKey>().Exists(x => DatabaseText.IsSame(x.LName,lName) && DatabaseText.IsSame(x.FName,fName));
+			}
 			string command="SELECT COUNT(*) FROM ehrprovkey WHERE ehrprovkey.LName='"+POut.String(lName)+"' AND ehrprovkey.FName='"+POut.String(fName)+"'";
 			return Db.GetCount(command)!="0";
 		}
@@ -62,6 +72,9 @@ namespace OpenPmsDentalBusiness{
 		public static bool HasEhrKeys() {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT){
 				return Meth.GetBool(MethodBase.GetCurrentMethod());
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-SETUP
+				return ApiRows.List<EhrProvKey>().Count>0;
 			}
 			string command="SELECT COUNT(*) FROM ehrprovkey";
 			return PIn.Bool(Db.GetScalar(command));

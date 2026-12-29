@@ -26,6 +26,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<ReqStudent>(MethodBase.GetCurrentMethod(),reqStudentNum);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-SETUP
+				return ApiRows.Get<ReqStudent>(reqStudentNum);
+			}
 			string command="SELECT * FROM reqstudent WHERE ReqStudentNum="+POut.Long(reqStudentNum);
 			return Crud.ReqStudentCrud.SelectOne(reqStudentNum);
 		}
@@ -77,6 +80,9 @@ namespace OpenPmsDentalBusiness{
 		public static DataTable RefreshOneStudent(long provNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetTable(MethodBase.GetCurrentMethod(),provNum);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.SetupLists)) {//READS-SETUP
+				return Api.SetupLists.SchoolReads.GetRequirements(provNum);
 			}
 			DataTable table=new DataTable();
 			DataRow dataRow;
@@ -216,6 +222,10 @@ namespace OpenPmsDentalBusiness{
 		public static string InUseBy(long reqNeededNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),reqNeededNum);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-SETUP
+				return string.Join("",ApiRows.List(new ReqStudentFilter { ReqNeededNum=reqNeededNum }).Where(x => x.DateCompleted>new DateTime(1880,1,1)).Select(x => Providers.GetProv(x.ProvNum))
+					.Where(x => x!=null).Select(x => x.LName+", "+x.FName+"\r\n"));
 			}
 			string command="SELECT LName,FName FROM provider,reqstudent "
 				+"WHERE provider.ProvNum=reqstudent.ProvNum "

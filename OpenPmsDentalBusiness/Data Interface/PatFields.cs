@@ -5,6 +5,7 @@ using System.Data;
 using System.Diagnostics;
 using System.Linq;
 using System.Reflection;
+using OpenPmsDentalBusiness.Api.Rows;
 
 namespace OpenPmsDentalBusiness {
 	///<summary></summary>
@@ -78,6 +79,9 @@ namespace OpenPmsDentalBusiness {
 		public static bool IsFieldNameInUse(string fieldName) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),fieldName);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Patients)) {//READS-SETUP
+				return ApiRows.Any(new PatFieldFilter { FieldName=fieldName });
 			}
 			string command="SELECT COUNT(*) FROM patfield WHERE FieldName='"+POut.String(fieldName)+"'";
 			return Db.GetCount(command)!="0";

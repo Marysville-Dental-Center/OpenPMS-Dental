@@ -96,6 +96,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<EhrTrigger>>(MethodBase.GetCurrentMethod());
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-SETUP
+				return ApiRows.List<EhrTrigger>();
+			}
 			string command="SELECT * FROM ehrtrigger";
 			return Crud.EhrTriggerCrud.SelectMany(command);
 		}

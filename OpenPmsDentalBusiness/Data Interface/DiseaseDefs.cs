@@ -213,6 +213,9 @@ namespace OpenPmsDentalBusiness {
 			if(diseaseDefNum==PrefC.GetLong(PrefName.ProblemsIndicateNone)) {
 				return true;
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-SETUP: by patients; the save of the list refuses for the rest
+				return ApiRows.Any(new DiseaseFilter { DiseaseDefNum=diseaseDefNum });
+			}
 			//Validate patient attached
 			string command="SELECT EXISTS (SELECT * FROM disease WHERE DiseaseDefNum="+POut.Long(diseaseDefNum)+")";
 			if(Db.GetScalar(command)=="1") {
@@ -353,23 +356,10 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<DiseaseDef>>(MethodBase.GetCurrentMethod(),listDiseaseDefNums);
 			}
-			string strDiseaseDefNums="";
-			DataTable table;
-			if(listDiseaseDefNums.Count>0) {
-				for(int i=0;i<listDiseaseDefNums.Count;i++) {
-					if(i>0) {
-						strDiseaseDefNums+="OR ";
-					}
-					strDiseaseDefNums+="DiseaseDefNum='"+listDiseaseDefNums[i].ToString()+"' ";
-				}
-				string command="SELECT * FROM diseasedef WHERE "+strDiseaseDefNums;
-				table=Db.GetTable(command);
+			if(listDiseaseDefNums.Count==0) {
+				return new List<DiseaseDef>();
 			}
-			else {
-				table=new DataTable();
-			}
-			List<DiseaseDef> listDiseaseDefs=Crud.DiseaseDefCrud.TableToList(table);
-			return listDiseaseDefs;
+			return _diseaseDefCache.GetRowsNow().Where(x => listDiseaseDefNums.Contains(x.DiseaseDefNum)).OrderBy(x => x.DiseaseDefNum).ToList();
 		}
 
 		///<summary>Returns true if there exists a disease def containing the SNOMED code passed in, excluding the disease def specified by diseaseDefNum.</summary>

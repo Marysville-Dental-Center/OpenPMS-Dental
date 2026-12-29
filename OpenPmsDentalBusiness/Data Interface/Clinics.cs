@@ -7,6 +7,7 @@ using System.Reflection;
 using System.Text;
 using DataConnectionBase;
 using OpenPmsDentalBusiness.Api.SecurityArea;
+using OpenPmsDentalBusiness.Api.PatientsArea;
 
 namespace OpenPmsDentalBusiness{
 	///<summary>Use ListLong or ListShort to get a cached list of clinics that you can then filter upon.</summary>
@@ -33,11 +34,21 @@ namespace OpenPmsDentalBusiness{
 			return Crud.ClinicCrud.SelectMany(command);
 		}
 
+		///<summary>How many patients the clinic has, as GetListClinicPatientCount counts them.</summary>
+		public static int GetPatientCount(long clinicNum) {
+			Meth.NoCheckMiddleTierRole();
+			return Api.ApiRouting.IsReadRouted(Api.ApiArea.Security) ? GetListClinicPatientCount().Find(x => x.ClinicNum==clinicNum)?.Count??0 : Patients.GetPatNumsByClinic(clinicNum).Count;//READS-SETUP
+		}
+
 		///<summary>Returns a list of ClinicCount objects that contains ClinicNum and Count.
 		///Excludes all patients with PatStatus of Deleted, Archived, Deceased, or NonPatient unless isAllStatuses is set to true.</summary>
 		public static List<ClinicCount> GetListClinicPatientCount(bool isAllStatuses=false) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<ClinicCount>>(MethodBase.GetCurrentMethod(),isAllStatuses);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Security)) {//READS-SETUP
+				return PatientCounts.Get(new[] { PatientCounts.Clinic },isAllStatuses ? Array.Empty<PatientStatus>() : new[] { PatientStatus.Deleted,PatientStatus.Archived,PatientStatus.Deceased,PatientStatus.NonPatient })[PatientCounts.Clinic]
+					.OrderBy(x => x.Key).Select(x => new ClinicCount { ClinicNum=x.Key,Count=x.Value }).ToList();
 			}
 			string command="SELECT ClinicNum,COUNT(*) AS Count FROM patient ";
 			if(!isAllStatuses) {
@@ -662,6 +673,14 @@ namespace OpenPmsDentalBusiness{
 				return GetFirstOrDefault(x => x.ClinicNum==clinicNumAppt);
 			}
 			return null;
+		}
+
+		///<summary>Every clinic as it is now, hidden ones too, in the order of the clinics' numbers.</summary>
+		public static List<Clinic> GetAllNow() {
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				return Meth.GetObject<List<Clinic>>(MethodBase.GetCurrentMethod());
+			}
+			return _clinicCache.GetRowsNow().OrderBy(x => x.ClinicNum).ToList();
 		}
 
 		///<summary>Gets a list of all clinics.  Doesn't use the cache.  Includes hidden clinics.</summary>

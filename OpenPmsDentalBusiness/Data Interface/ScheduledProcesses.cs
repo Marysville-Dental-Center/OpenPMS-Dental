@@ -14,6 +14,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<ScheduledProcess>>(MethodBase.GetCurrentMethod());
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.SetupLists)) {//READS-SETUP
+				return Api.SetupLists.ApiScheduledProcesses.GetAll();
+			}
 			string command="SELECT * FROM scheduledprocess";
 			return Crud.ScheduledProcessCrud.SelectMany(command);
 		}
@@ -71,6 +74,10 @@ namespace OpenPmsDentalBusiness{
 		{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<ScheduledProcess>>(MethodBase.GetCurrentMethod(),scheduledActionEnum,frequencyToRunEnum,dateTimeToRun);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.SetupLists)) {//READS-SETUP
+				return Api.SetupLists.ApiScheduledProcesses.GetAll().FindAll(x => x.ScheduledAction==scheduledActionEnum && x.FrequencyToRun==frequencyToRunEnum
+					&& (long)x.TimeToRun.TimeOfDay.TotalSeconds==(long)dateTimeToRun.TimeOfDay.TotalSeconds);
 			}
 			string command=$@"SELECT * FROM scheduledprocess 
 				WHERE ScheduledAction='{POut.String(scheduledActionEnum.ToString())}' AND 

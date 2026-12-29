@@ -162,12 +162,13 @@ namespace OpenPmsDental {
 			}
 			//EhrTriggerCur.AllergyDefNumList
 			arrayString=EhrTriggerCur.AllergyDefNumList.Split(new string[] { " " },StringSplitOptions.RemoveEmptyEntries);
+			List<AllergyDef> listAllergyDefs=arrayString.Length==0 ? new List<AllergyDef>() : AllergyDefs.GetAll(includeHidden:true);
 			for(int i=0;i<arrayString.Length;i++) {
 				row=new GridRow();
 				row.Cells.Add("Allergy");
 				row.Cells.Add(arrayString[i]);
 				row.Cells.Add("Allergy Def");
-				row.Cells.Add(AllergyDefs.GetOne(PIn.Long(arrayString[i]))?.Description??"");
+				row.Cells.Add(listAllergyDefs.Find(x => x.AllergyDefNum==PIn.Long(arrayString[i]))?.Description??"");
 				gridMain.ListGridRows.Add(row);
 			}
 			//EhrTriggerCur.DemographicsList

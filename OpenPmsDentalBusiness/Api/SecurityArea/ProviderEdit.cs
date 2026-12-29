@@ -212,6 +212,37 @@ namespace OpenPmsDentalBusiness.Api.SecurityArea {
 			return jsonObject;
 		}
 
+		///<summary>READS-SETUP: the provider with every column, those too that the list in memory leaves out, and their numbers, the default ones (ClinicNum 0) first, as Edit Provider opens. Numbers of
+		///hidden clinics are not among them, and a save leaves them as they are.</summary>
+		public static (Provider provider,List<ProviderClinic> listProviderClinics) Read(long provNum) {
+			ProviderWhole providerWhole=RowEdits.ReadWhole<ProviderWhole>(ApiOperations.GetProviderWhole,"ProvNum",provNum,nameof(ProviderWhole.Provider),out string _,out JsonObject jsonObject);
+			(ProviderClinic providerClinicDefault,List<ProviderClinic> listProviderClinics)=ToNumbers(providerWhole);
+			listProviderClinics.Insert(0,providerClinicDefault);
+			listProviderClinics.ForEach(x => x.ProvNum=provNum);
+			return ((Provider)ApiRowValues.FromRead(ApiRowTables.Get<Provider>(),jsonObject,ApiOperations.GetProviderWhole.OperationId),listProviderClinics);
+		}
+
+		///<summary>READS-SETUP: the claims for services after the provider's term date, as it is stored, that are not received; none while it is not past.</summary>
+		public static List<OpenPmsDentalBusiness.ClaimPaySplit> GetOpenClaims(long provNum) {
+			List<ProviderOpenClaim> listClaims=new List<ProviderOpenClaim>();
+			ProviderOpenClaims providerOpenClaims;
+			do {
+				providerOpenClaims=SetupListCalls.Send<ProviderOpenClaims>(new ApiCall(ApiOperations.ListProviderOpenClaims) { PathValues=SetupListCalls.Path("ProvNum",provNum),
+					Query=listClaims.Count==0 ? null : new[] { KeyValuePair.Create("Offset",listClaims.Count.ToString(CultureInfo.InvariantCulture)) } }).Value!;
+				listClaims.AddRange(providerOpenClaims.Items);
+			} while(providerOpenClaims.Next!=null && providerOpenClaims.Items.Count>0);
+			return listClaims.DistinctBy(x => x.ClaimNum).Select(x => new OpenPmsDentalBusiness.ClaimPaySplit { ClaimNum=x.ClaimNum,PatNum=x.PatNum,PatName=x.LName+", "+x.FName,Carrier=x.CarrierName,
+				DateClaim=x.DateService.ToDateTime(TimeOnly.MinValue),FeeBilled=(double)x.ClaimFee,ClaimStatus=x.ClaimStatus,ClaimIdentifier="",ProvAbbr="",
+				ClinicDesc=x.ClinicNum==null ? "" : Clinics.GetDesc(x.ClinicNum.Value) }).ToList();
+		}
+
+		private static (ProviderClinic providerClinicDefault,List<ProviderClinic> listProviderClinics) ToNumbers(ProviderWhole providerWhole) {
+			return (new ProviderClinic { DEANum=providerWhole.Defaults.DEANum,StateLicense=providerWhole.Defaults.StateLicense,StateRxID=providerWhole.Defaults.StateRxID,
+				StateWhereLicensed=providerWhole.Defaults.StateWhereLicensed,CareCreditMerchantId=providerWhole.Defaults.CareCreditMerchantId },
+				providerWhole.ProviderClinics.Select(x => new ProviderClinic { ClinicNum=x.ClinicNum,DEANum=x.DEANum,StateLicense=x.StateLicense,StateRxID=x.StateRxID,
+					StateWhereLicensed=x.StateWhereLicensed,CareCreditMerchantId=x.CareCreditMerchantId }).ToList());
+		}
+
 		///<summary>The ETag of the provider as they are now. Throws when somebody else changed, since the window opened, a part that this save changes.</summary>
 		private static string ReadETag(Provider provider,Provider providerOld,ProviderEditRows rows,ProviderEditRows rowsOld,JsonObject jsonObjectBody) {
 			ProviderWhole providerWhole=RowEdits.ReadWhole<ProviderWhole>(ApiOperations.GetProviderWhole,"ProvNum",providerOld.ProvNum,nameof(ProviderWhole.Provider),out string eTag,
@@ -220,10 +251,7 @@ namespace OpenPmsDentalBusiness.Api.SecurityArea {
 			if(jsonObjectBody[nameof(ProviderSaveRequest.Provider)] is JsonObject jsonObjectProvider) {
 				nameChanged=RowEdits.FindChangedElsewhere(provider,providerOld,jsonObjectProvider,jsonObjectStored,ApiOperations.GetProviderWhole.OperationId);
 			}
-			List<ProviderClinic> listProviderClinicsStored=providerWhole.ProviderClinics.Select(x => new ProviderClinic { ClinicNum=x.ClinicNum,DEANum=x.DEANum,StateLicense=x.StateLicense,
-				StateRxID=x.StateRxID,StateWhereLicensed=x.StateWhereLicensed,CareCreditMerchantId=x.CareCreditMerchantId }).ToList();
-			ProviderClinic providerClinicDefault=new ProviderClinic { DEANum=providerWhole.Defaults.DEANum,StateLicense=providerWhole.Defaults.StateLicense,StateRxID=providerWhole.Defaults.StateRxID,
-				StateWhereLicensed=providerWhole.Defaults.StateWhereLicensed,CareCreditMerchantId=providerWhole.Defaults.CareCreditMerchantId };
+			(ProviderClinic providerClinicDefault,List<ProviderClinic> listProviderClinicsStored)=ToNumbers(providerWhole);
 			List<ProviderIdent> listProviderIdents=providerWhole.Idents.Select(x => new ProviderIdent { PayorID=x.PayorID,IDNumber=x.IDNumber,
 				SuppIDType=SetupListCalls.ToEnum<ProviderSupplementalID>(x.SuppIDType,ApiOperations.GetProviderWhole.OperationId,nameof(ProviderIdentItem.SuppIDType)) }).ToList();
 			bool IsAsLoaded(string name) {

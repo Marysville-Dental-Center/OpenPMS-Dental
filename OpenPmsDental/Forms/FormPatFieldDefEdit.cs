@@ -82,7 +82,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			// If picklist, check all picklist items associated with that PatFieldDefNum
-			if(comboFieldType.GetSelected<PatFieldType>()==PatFieldType.PickList) {
+			if(comboFieldType.GetSelected<PatFieldType>()==PatFieldType.PickList && !PatFieldDefEdit.IsUseAskedBySave()) {
 				string message="";
 				List<PatFieldPickItem> listPatFieldPickItems=PatFieldPickItems.GetWhere(x=>x.PatFieldDefNum==PatFieldDefCur.PatFieldDefNum);
 				for(int i=0;i<listPatFieldPickItems.Count;i++) {

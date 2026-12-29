@@ -753,7 +753,7 @@ namespace OpenPmsDental {
 			ProgressBarHelper progressBarHelper=new ProgressBarHelper("Fee Schedule Update Progress",progressBarEventType:ProgBarEventType.Header);
 			ODProgressExtended progressExtended=new ODProgressExtended(this,tag:progressBarHelper,cancelButtonText:Lan.g(this,"Close"));
 			Cursor=Cursors.WaitCursor;
-			List<Fee> listFeesHQ=Fees.GetByClinicNum(0);//All HQ fees
+			List<Fee> listFeesHQ=InsuranceCalls.IsOn() ? new List<Fee>() : Fees.GetByClinicNum(0);//All HQ fees. Through the API the service works them out, and nothing here uses them.
 			if(PrefC.HasClinicsEnabled) {
 				List<long> listFeeClinics=comboGlobalUpdateClinics.ListClinicNumsSelected;
 				for(int i=0;i<listFeeClinics.Count;i++) {

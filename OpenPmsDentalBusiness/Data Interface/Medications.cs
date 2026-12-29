@@ -6,6 +6,9 @@ using System.Reflection;
 using System.Linq;
 using OpenPmsDentalBusiness.Api.Clinical;
 using OpenPmsDentalBusiness.Api.Rows;
+using OpenPmsDentalBusiness.Api.PatientsArea;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.SetupLists;
 
 namespace OpenPmsDentalBusiness{
 
@@ -91,13 +94,17 @@ namespace OpenPmsDentalBusiness{
 			return GetContainsKey(medicationNum);
 		}
 
+		///<summary>READS-SETUP: the medications as they are now, by name.</summary>
+		private static IEnumerable<Medication> GetByName(Func<Medication,bool> match) {
+			return _medicationCache.GetRowsNow().Where(match).OrderBy(x => x.MedName,DatabaseText.Comparer).ThenBy(x => x.MedicationNum);
+		}
+
 		///<summary>Only public so that the remoting works.  Do not call this from anywhere except in this class.</summary>
 		public static List<Medication> GetListFromDb() {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Medication>>(MethodBase.GetCurrentMethod());
 			}
-			string command ="SELECT * FROM medication ORDER BY MedName";// WHERE MedName LIKE '%"+POut.String(str)+"%' ORDER BY MedName";
-			return Crud.MedicationCrud.SelectMany(command);
+			return GetByName(x => true).ToList();
 		}
 
 		public static List<Medication> TableToList(DataTable table) {
@@ -154,12 +161,7 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<string>>(MethodBase.GetCurrentMethod(),medicationNum);
 			}
-			string command="SELECT MedName FROM medication "
-				+"WHERE GenericNum="+POut.Long(medicationNum)+" "
-				+"AND MedicationNum!="+POut.Long(medicationNum)+" "
-				+"AND IsHidden=0 "
-				+"ORDER BY MedName";
-			return Db.GetListString(command);
+			return GetByName(x => x.GenericNum==medicationNum && x.MedicationNum!=medicationNum && !x.IsHidden).Select(x => x.MedName).ToList();
 		}
 
 		///<summary>The audit text when the Hidden flag changed between medicationOld and medication, or an empty string when it did not.</summary>
@@ -346,6 +348,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<long>>(MethodBase.GetCurrentMethod());
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-SETUP
+				return SetupListCalls.Send<ListMedicationsInUseResponse>(new ApiCall(ApiOperations.ListMedicationsInUse)).Value.MedicationNums;
+			}
 			//If any more tables are added here in the future, then also update IsInUse() to include the new table.
 			string command="SELECT MedicationNum FROM medicationpat WHERE MedicationNum!=0 "
 				+"UNION SELECT MedicationNum FROM allergydef WHERE MedicationNum!=0 "
@@ -356,6 +361,19 @@ namespace OpenPmsDentalBusiness{
 				listMedicationNums.Add(PrefC.GetLong(PrefName.MedicationsIndicateNone));
 			}
 			return listMedicationNums;
+		}
+
+		///<summary>The names for Edit Medication, each patient once: who has the medication, and who has the allergy that is linked to it (null when none is linked and the database is read; empty through the
+		///OpenPMS API, which does not say that).</summary>
+		public static (List<string> listNames,List<string> listNamesAllergy) GetPatNamesUsing(long medicationNum) {
+			Meth.NoCheckMiddleTierRole();
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-SETUP
+				Dictionary<string,RecordUsesUsesItem> dictUses=RecordUseReads.GetAll("Medication",medicationNum);
+				return (RecordUseReads.ToNamesWithPreferred(RecordUseReads.GetPatients(dictUses,"Patients")),RecordUseReads.ToNamesWithPreferred(RecordUseReads.GetPatients(dictUses,"Allergies")));
+			}
+			List<string> listNames=GetPatNamesForMed(medicationNum);
+			AllergyDef allergyDef=AllergyDefs.GetAllergyDefFromMedication(medicationNum);
+			return (listNames,allergyDef==null ? null : Allergies.GetPatNamesForAllergy(allergyDef.AllergyDefNum).ToList());
 		}
 
 		///<summary>Returns the names of all patients who have this medication, each patient once, by name.</summary>
@@ -382,16 +400,7 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<string>>(MethodBase.GetCurrentMethod(),medicationNum);
 			}
-			string command =
-				"SELECT MedName FROM medication "
-				+"WHERE GenericNum="+medicationNum.ToString()
-				+" AND MedicationNum !="+medicationNum.ToString();//except this med
-			DataTable table=Db.GetTable(command);
-			List<string> listBrands=new List<string>();
-			for(int i=0;i<table.Rows.Count;i++){
-				listBrands.Add(PIn.String(table.Rows[i][0].ToString()));
-			}
-			return listBrands;
+			return _medicationCache.GetRowsNow().Where(x => x.GenericNum==medicationNum && x.MedicationNum!=medicationNum).OrderBy(x => x.MedicationNum).Select(x => x.MedName).ToList();//except this med
 		}
 
 		///<summary>Returns null if not found.</summary>
@@ -408,8 +417,7 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<Medication>(MethodBase.GetCurrentMethod(),medicationNum);
 			}
-			string command="SELECT * FROM medication WHERE MedicationNum="+POut.Long(medicationNum);
-			return Crud.MedicationCrud.SelectOne(command);
+			return _medicationCache.GetRowsNow().Find(x => x.MedicationNum==medicationNum);
 		}
 
 		///<summary>Use for API. Matches without case sensitivity.</summary>
@@ -426,12 +434,7 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<Medication>(MethodBase.GetCurrentMethod(),medicationName);
 			}
-			string command="SELECT * FROM medication WHERE MedName='"+POut.String(medicationName)+"' ORDER BY MedicationNum";
-			List<Medication> listMedications=Crud.MedicationCrud.SelectMany(command);
-			if(listMedications.Count>0) {
-				return listMedications[0];
-			}
-			return null;
+			return _medicationCache.GetRowsNow().Where(x => DatabaseText.IsSame(x.MedName,medicationName)).OrderBy(x => x.MedicationNum).FirstOrDefault();
 		}
 
 		///<summary>Used by API. Returns first medication with matching MedName without case sensitivity, if not found returns null.</summary>
@@ -534,22 +537,10 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Medication>>(MethodBase.GetCurrentMethod(),listMedicationNums);
 			}
-			string strMedicationNums="";
-			DataTable table;
-			if(listMedicationNums.Count>0) {
-				for(int i=0;i<listMedicationNums.Count;i++) {
-					if(i>0) {
-						strMedicationNums+="OR ";
-					}
-					strMedicationNums+="MedicationNum='"+listMedicationNums[i].ToString()+"' ";
-				}
-				string command="SELECT * FROM medication WHERE "+strMedicationNums;
-				table=Db.GetTable(command);
+			if(listMedicationNums.Count==0) {
+				return new List<Medication>();
 			}
-			else {
-				table=new DataTable();
-			}
-			return Crud.MedicationCrud.TableToList(table);
+			return _medicationCache.GetRowsNow().Where(x => listMedicationNums.Contains(x.MedicationNum)).OrderBy(x => x.MedicationNum).ToList();
 		}
 		
 		///<summary>Deprecated.  Use MedicationPat.Refresh() instead.  Returns medication list for a specific patient.</summary>
@@ -572,9 +563,8 @@ namespace OpenPmsDentalBusiness{
 			if(rxCui<=0) {//0 is on every medication without a code
 				return null;
 			}
-			//an RxCui could be linked to multiple medications, the ORDER BY ensures we get the same medication every time we call this function
-			string command="SELECT * FROM medication WHERE RxCui="+POut.Long(rxCui)+" ORDER BY MedicationNum";
-			return Crud.MedicationCrud.SelectOne(command);
+			//an RxCui could be linked to multiple medications, the order ensures we get the same medication every time we call this function
+			return _medicationCache.GetRowsNow().Where(x => x.RxCui==rxCui).OrderBy(x => x.MedicationNum).FirstOrDefault();
 		}
 
 		///<summary>The medication that a received record names: by its RxNorm code, without one by its name, as when medications are reconciled; made when there is none.  Null when it is
@@ -650,6 +640,9 @@ namespace OpenPmsDentalBusiness{
 		public static long CountPats(long medicationNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetLong(MethodBase.GetCurrentMethod(),medicationNum);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-SETUP
+				return RecordUseReads.Count("Medication",medicationNum,"Patients");
 			}
 			string command="SELECT COUNT(DISTINCT medicationpat.PatNum) FROM medicationpat WHERE MedicationNum="+POut.Long(medicationNum);
 			return PIn.Long(Db.GetScalar(command));

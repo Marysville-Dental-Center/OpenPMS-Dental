@@ -3,6 +3,8 @@ using System.Collections;
 using System.Data;
 using System.Reflection;
 using System.Collections.Generic;
+using System.Linq;
+using OpenPmsDentalBusiness.Api.Rows;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -14,6 +16,9 @@ namespace OpenPmsDentalBusiness{
 		public static List<Contact> Refresh(long category) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Contact>>(MethodBase.GetCurrentMethod(),category);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.SetupLists)) {//READS-SETUP
+				return ApiRows.List<Contact>().Where(x => x.Category==category).OrderBy(x => x.LName,DatabaseText.Comparer).ToList();
 			}
 			string command="SELECT * from contact WHERE category = '"+POut.Long(category)+"'"
 				+" ORDER BY LName";

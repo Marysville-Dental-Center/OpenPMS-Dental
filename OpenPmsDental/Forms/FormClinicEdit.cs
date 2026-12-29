@@ -5,11 +5,13 @@ using System.Linq;
 using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
 using OpenPmsDental.UI;
 using System.Text.RegularExpressions;
 using System.ComponentModel;
 using OpenPmsDentalBusiness.Softphone;
 using OpenPmsDentalBusiness.Api.SecurityArea;
+using EmailAddress=OpenPmsDentalBusiness.EmailAddress;
 
 namespace OpenPmsDental {
 	///<summary></summary>
@@ -28,7 +30,7 @@ namespace OpenPmsDental {
 		///<summary>MA-ROUTE-SECURITY: whether Save stored the clinic with everything of this window through the OpenPMS API. Else whoever opened the window stores it (SaveSpecialtiesAndPrefs).</summary>
 		public bool IsSavedByApi;
 		///<summary>MA-ROUTE-SECURITY: the clinic and what goes with it as the window opened.</summary>
-		private readonly Clinic _clinicOld;
+		private Clinic _clinicOld;
 		private ClinicEditRows _clinicEditRowsOld;
 
 		///<summary>Provide the clinic that will be edited. Optionally provide a list of clinics with local changes if in the middle of editing multiple clinics in memory.</summary>
@@ -74,6 +76,13 @@ namespace OpenPmsDental {
 		}
 
 		private void FormClinicEdit_Load(object sender, System.EventArgs e) {
+			List<long> listSpecialtyDefNums=null;
+			if(SecurityCalls.IsOn() && ClinicCur.ClinicNum!=0 && ApiRouting.IsReadInThisBuild(ApiArea.Security)) {//READS-SETUP: the clinic as it is now, with its specialties, in one call
+				int itemOrder=ClinicCur.ItemOrder;//the order can be changed in the list and not saved yet
+				(ClinicCur,listSpecialtyDefNums)=ClinicEdit.Read(ClinicCur.ClinicNum);
+				ClinicCur.ItemOrder=itemOrder;
+				_clinicOld=ClinicCur.Copy();
+			}
 			if(CultureInfo.CurrentCulture.Name.EndsWith("CA")) {//Canadian. en-CA or fr-CA
 				label11.Text=Lang.g(this,"City, Prov, Postal");
 				label20.Text=Lang.g(this,"City, Prov, Postal");
@@ -133,7 +142,8 @@ namespace OpenPmsDental {
 			if(ClinicCur.DefaultProv>0){
 				comboDefaultProvider.SetSelectedProvNum(ClinicCur.DefaultProv);
 			}
-			ListDefLinksSpecialties=DefLinks.GetDefLinksForClinicSpecialties(ClinicCur.ClinicNum);
+			ListDefLinksSpecialties=listSpecialtyDefNums?.ConvertAll(x => new DefLink { DefNum=x,FKey=ClinicCur.ClinicNum,LinkType=DefLinkType.ClinicSpecialty })
+				??DefLinks.GetDefLinksForClinicSpecialties(ClinicCur.ClinicNum);
 			FillSpecialty();
 			comboRegion.Items.Clear();
 			comboRegion.Items.AddDefNone();
@@ -450,7 +460,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			//User is trying to hide clinic
-			long numPatients=Patients.GetPatNumsByClinic(ClinicCur.ClinicNum).Count;
+			long numPatients=Clinics.GetPatientCount(ClinicCur.ClinicNum);
 			if(numPatients>0) { //Patients attached to this clinic
 				MsgBox.Show(this,"There are "+numPatients+" patient(s) attached to this clinic. It cannot be hidden until they are removed.");
 				checkHidden.Checked=false; //Return box to unchecked

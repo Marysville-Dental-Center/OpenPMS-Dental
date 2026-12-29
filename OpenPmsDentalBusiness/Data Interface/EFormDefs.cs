@@ -4,6 +4,7 @@ using System.Data;
 using System.Reflection;
 using System.Text;
 using OpenPmsDentalBusiness.Api.ImagesArea;
+using OpenPmsDentalBusiness.Api.PatientsArea;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -122,6 +123,9 @@ namespace OpenPmsDentalBusiness{
 		public static string GetInUseText(long eFormDefNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),eFormDefNum);
+			}
+			if(RecordUseReads.IsAskedByDelete(Api.ApiArea.Images)) {//READS-SETUP: deleteEFormDef refuses
+				return "";
 			}
 			if(eFormDefNum==0) {
 				return "";
