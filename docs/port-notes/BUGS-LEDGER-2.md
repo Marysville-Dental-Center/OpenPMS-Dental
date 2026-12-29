@@ -499,3 +499,11 @@ Tests: `tests/BPAYTests/GiveBackTests`: `PaySimple_ASaleOnASavedCard_ShowsItsDig
 | X-Charge's program | a file without a result | **was a decline with a payment of $0; corrected:** not known, no payment |
 
 Test: `tests/BPAYTests/CardAnswerTests`: `ARecurringCharge_WithoutAResultOfXCharge_IsNoDecline`.
+
+## Afterwards: a void or a return at PaySimple needs only the number
+
+2026-12-29. No schema change, no layout change, no new text. `FormPaySimple.VerifyData` asked for a card number, an expiration date and a name for every transaction. PaySimple's void and return go by the payment's number
+alone, so staff typed the card for nothing; with a saved bank account selected the card's box is empty and locked, and neither could be made. The window now checks the Ref Number, the payment type and the settings.
+For a void or a return it doesn't ask either whether the X-Charge card on file is to be replaced, and "Cannot add a new credit card." no longer stops one.
+
+Tests: `tests/BPAYTests/GiveBackTests`: `PaySimple_AVoidOrReturn_NeedsOnlyTheNumber`, and `PaySimple_AVoidOrReturn_LeavesTheSelectedCardAsItIs` with a bank account.

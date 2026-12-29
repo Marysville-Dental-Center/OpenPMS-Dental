@@ -52,7 +52,7 @@ namespace BPAYTests {
 		public void PaySimple_AVoidOrReturn_LeavesTheSelectedCardAsItIs() {
 			SetUpPaySimple();
 			foreach(bool isVoid in new[] { true,false }) {
-				foreach(CreditCardSource creditCardSource in new[] { CreditCardSource.PaySimple }) {
+				foreach(CreditCardSource creditCardSource in new[] { CreditCardSource.PaySimple,CreditCardSource.PaySimpleACH }) {
 					_fakeHttpHandler.SetDefault((request,ct) => System.Threading.Tasks.Task.FromResult(FakeHttpHandler.MakeResponse(HttpStatusCode.OK,PaySimpleJson(isVoid ? "Voided" : "ReversePosted","7300000009","50.00"))));
 					(Patient patient,Payment payment)=NewPayment();
 					CreditCard creditCard=CreateCard(patient,creditCardSource,paySimpleToken:"7300000001");
@@ -91,6 +91,25 @@ namespace BPAYTests {
 			});
 			AssertGivenBack(patient,string.Join("\n",listMessages));
 			Assert.AreEqual(0,CreditCards.RefreshAll(patient.PatNum).Count);
+		}
+
+		///<summary>PaySimple goes by the payment's number alone, so nothing else is asked for: no card, no expiration, no name, also where the practice lets nobody enter new cards. (Before, with a saved bank
+		///account selected neither was possible at all: "Invalid Card Number.")</summary>
+		[TestMethod]
+		public void PaySimple_AVoidOrReturn_NeedsOnlyTheNumber() {
+			SetUpPaySimple();
+			SetProp(ProgramName.PaySimple,PaySimple.PropertyDescs.PaySimplePreventSavingNewCC,"1");
+			Cache.Refresh(InvalidType.Programs);
+			foreach(bool isVoid in new[] { true,false }) {
+				_fakeHttpHandler.SetDefault((request,ct) => System.Threading.Tasks.Task.FromResult(FakeHttpHandler.MakeResponse(HttpStatusCode.OK,PaySimpleJson(isVoid ? "Voided" : "ReversePosted","7300000009","50.00"))));
+				(Patient patient,Payment payment)=NewPayment();
+				List<string> listMessages=LedgerWindowRig.Run(() => {
+					FormPayment formPayment=Open(patient,payment);
+					LedgerWindowRig.WithOpen(formPayment,() => formPayment.MakePaySimpleTransaction());
+				},x => x.Contains("You are about to") ? DialogResult.OK : (DialogResult?)null,x => PressGiveBack(x,isVoid,PAYSIMPLE_ID));
+				AssertGivenBack(patient,string.Join("\n",listMessages));
+				Assert.AreEqual(0,CreditCards.RefreshAll(patient.PatNum).Count);
+			}
 		}
 
 		///<summary>X-Charge gives the token of the card it was made on. A selected card without a token got that of whatever payment was voided.</summary>

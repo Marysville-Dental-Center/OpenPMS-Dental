@@ -332,7 +332,8 @@ namespace OpenPmsDental {
 			string cardNumber=textCardNumber.Text;
 			//if using a stored CC and there is an X-Charge token saved for the CC and the user enters the whole card number to get a PaySimple token
 			//and the number entered doesn't have the same last 4 digits and exp date, then assume it's not the same card and clear out the X-Charge token.
-			if(_creditCard!=null //using a saved CC
+			if(!IsGivingBack
+				&& _creditCard!=null //using a saved CC
 				&& !string.IsNullOrEmpty(_creditCard.XChargeToken) //there is an X-Charge token saved
 				&& (StringTools.TruncateBeginning(cardNumber,4)!=StringTools.TruncateBeginning(_creditCard.CCNumberMasked,4) //the card number entered doesn't have the same last 4 digits
 					|| expYear!=_creditCard.CCExpiration.Year //the card exp date entered doesn't have the same year
@@ -354,10 +355,12 @@ namespace OpenPmsDental {
 				&& _creditCard!=null //if the user selected a saved CC
 				&& !string.IsNullOrWhiteSpace(_creditCard.PaySimpleToken)) //there is a stored token for this card
 			{
-				expYear=_creditCard.CCExpiration.Year;
-				expMonth=_creditCard.CCExpiration.Month;
+				if(_creditCard.CCExpiration.Year>1880) {//a bank account has none
+					expYear=_creditCard.CCExpiration.Year;
+					expMonth=_creditCard.CCExpiration.Month;
+				}
 			}
-			else if(PIn.Bool(ProgramProperties.GetPropVal(_program.ProgramNum,PaySimple.PropertyDescs.PaySimplePreventSavingNewCC,_clinicNum))) {
+			else if(!IsGivingBack && PIn.Bool(ProgramProperties.GetPropVal(_program.ProgramNum,PaySimple.PropertyDescs.PaySimplePreventSavingNewCC,_clinicNum))) {
 				MsgBox.Show(this,"Cannot add a new credit card.");
 				return null;
 			}
@@ -534,6 +537,9 @@ namespace OpenPmsDental {
 			}
 		}
 
+		///<summary>A void or a return, which asks for the number of the payment and needs no card.</summary>
+		private bool IsGivingBack => _transType.In(PaySimple.TransType.VOID,PaySimple.TransType.RETURN);
+
 		private bool VerifyData(out int expYear,out int expMonth) {
 			expYear=0;
 			expMonth=0;
@@ -551,6 +557,11 @@ namespace OpenPmsDental {
 			if(!Defs.GetDefsForCategory(DefCat.PaymentTypes,true).Any(x => x.DefNum.ToString()==paytype)) { //paytype is not a valid DefNum
 				MsgBox.Show(this,"The PaySimple payment type has not been set.");
 				return false;
+			}
+			if(IsGivingBack) {//PaySimple goes by the payment's number alone. A saved bank account has no card number to show here, and a card would have to be typed for nothing.
+				expYear=-1;
+				expMonth=-1;
+				return IsPaySimpleSetup();
 			}
 			//Processing through Web Service
 			// Consider adding more advanced verification methods using PaySimple validation requests.
