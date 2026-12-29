@@ -93,6 +93,9 @@ namespace ApiTrialTests.Reads {
 		///<summary>Each asking writes its line, also the same one again within the 30 minutes: a masked number that somebody asks to see.</summary>
 		public bool IsLineEachTime { get; set; }
 
+		///<summary>The program does not read it through the API yet (TimeReads): both ways are measured and have to answer, and nothing is compared.</summary>
+		public bool IsOnlyTimed { get; set; }
+
 		public ReadTrial(string name) {
 			Name=name;
 		}
@@ -104,7 +107,7 @@ namespace ApiTrialTests.Reads {
 
 	///<summary>Every read of the trial.</summary>
 	public static class ReadLists {
-		private static readonly Lazy<ReadTrial[]> _lazyAll=new Lazy<ReadTrial[]>(() => ScheduleReads.Get().Concat(FamilyReads.Get()).Concat(SearchReads.Get()).Concat(AuditReads.Get()).Concat(VaccineReads.Get()).Concat(ListReads.Get()).ToArray());
+		private static readonly Lazy<ReadTrial[]> _lazyAll=new Lazy<ReadTrial[]>(() => ScheduleReads.Get().Concat(FamilyReads.Get()).Concat(SearchReads.Get()).Concat(AuditReads.Get()).Concat(TimeReads.Get()).Concat(VaccineReads.Get()).Concat(ListReads.Get()).ToArray());
 
 		public static IReadOnlyList<ReadTrial> All => _lazyAll.Value;
 

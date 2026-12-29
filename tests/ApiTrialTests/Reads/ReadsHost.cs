@@ -166,7 +166,7 @@ namespace ApiTrialTests.Reads {
 				return readAnswer;
 			}
 			if(!_dictWrites.TryGetValue(readTrial.Name,out ReadWrites? readWrites)) {
-				_dictWrites[readTrial.Name]=readWrites=new ReadWrites(readTrial.Writes.Select(x => ((int)x).ToString(CultureInfo.InvariantCulture)),readTrial.IsLineEachTime);
+				_dictWrites[readTrial.Name]=readWrites=new ReadWrites(readTrial.Writes.Select(x => ((int)x).ToString(CultureInfo.InvariantCulture)),readTrial.IsLineEachTime || _requestRecorder==null);//the program's own way has a line each time, on both sides
 			}
 			_databaseWatcher.AddChanges(new SideResult(),_databaseWatcher.FindChanged());//what finding the arguments wrote is none of the reading
 			//The API first: the line of an opening is then its own.
@@ -182,7 +182,9 @@ namespace ApiTrialTests.Reads {
 				else {
 					listDifferences.AddRange(CompareResults(readTrial,listReadCases[i],listDirect[i],listRouted[i],readAnswer));
 				}
-				listDifferences.AddRange(readWrites.Judge(listDirect.Count==0 ? new ReadWritten() : listDirect[i].Written[0].written,listRouted[i].Written));
+				if(!readTrial.IsOnlyTimed) {
+					listDifferences.AddRange(readWrites.Judge(listDirect.Count==0 ? new ReadWritten() : listDirect[i].Written[0].written,listRouted[i].Written));
+				}
 				Note(readTrial,listReadCases[i],listDifferences,listRouted[i],allowedList,knownFaults,readAnswer);
 				readAnswer.CountRequests+=listRouted[i].Requests.Count;
 				int countRows=listDirect.Count==0 ? 0 : listDirect[i].Result?.CountRows??0;
@@ -255,6 +257,9 @@ namespace ApiTrialTests.Reads {
 			}
 			if(outcomeDirect.Exception!=null || outcomeRouted.Exception!=null) {//both failing alike would look as if they were the same
 				listDifferences.Add(new Difference(DifferenceKind.Said,ReadResult.NAME,"","","",Describe(outcomeDirect.Exception),Describe(outcomeRouted.Exception)));
+				return listDifferences;
+			}
+			if(readTrial.IsOnlyTimed) {
 				return listDifferences;
 			}
 			readTrial.AsShown?.Invoke(new ReadShown(outcomeDirect.Result!,readCase,Security.CurUser));
