@@ -20,41 +20,13 @@ using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.AppointmentsArea;
+using static OpenPmsApi.Tests.ListWindowRig;
 using B=OpenPmsDentalBusiness;
 using Crud=OpenPmsDentalBusiness.Crud;
 using Recall=OpenPmsDentalBusiness.Recall;
 using RecallType=OpenPmsDentalBusiness.RecallType;
 
 namespace OpenPmsApi.Tests {
-	///<summary>The list operations. A test says which rows each has; a filter is only recorded in the request.</summary>
-	internal sealed class ListsPractice:ScreenPractice {
-		public const string WORKLIST="/api/v1/appointments/Worklist";
-		public const string CONFIRMATIONS="/api/v1/appointments/Confirmations";
-		public const string RECALLS="/api/v1/recalls/List";
-		public const string LABCASES="/api/v1/labcases/ByAppointment";
-		public Dictionary<string,Func<Dictionary<string,string>,JsonObject>> DictLists { get; }=new Dictionary<string,Func<Dictionary<string,string>,JsonObject>>();
-		///<summary>The list inside a save's answer.</summary>
-		public string PathInSaves="";
-
-		public ListsPractice(FakeApiServer fakeApiServer):base(fakeApiServer) {
-		}
-
-		protected override bool IsOfScreen(string path) {
-			return DictLists.ContainsKey(path);
-		}
-
-		protected override JsonObject Make(string path,Dictionary<string,string> dictQuery,JsonObject? jsonObjectSaved) {
-			return DictLists[path=="" ? PathInSaves : path](dictQuery);
-		}
-
-		///<summary>With the first rows from Offset on, as many as a page has.</summary>
-		public static JsonObject MakePage(Dictionary<string,string> dictQuery,List<JsonObject> listRows,int countPage=1000) {
-			int offset=int.Parse(dictQuery.GetValueOrDefault("Offset","0"));
-			return new JsonObject { ["Items"]=ToArray(listRows.Skip(offset).Take(countPage)),["Next"]=listRows.Count>offset+countPage ? "/next" : null,["Count"]=listRows.Count,
-				["ServerDateTime"]="2026-12-28T09:00:00Z" };
-		}
-	}
-
 	[TestClass]
 	public class AppointmentListsTests {
 		private const string CODE="T0120";
@@ -258,111 +230,16 @@ namespace OpenPmsApi.Tests {
 
 		#region The rig
 		///<summary>The program with one of the two ways to read.</summary>
-		private sealed class Rig:IDisposable {
-			public readonly AppointmentsApiKit? Kit;
-			public readonly ListsPractice Practice=null!;
-			private readonly ApiEventStream? _apiEventStream;
-
-			public Rig(bool isApi) {
-				ScratchDb.Connect(_dbName);
-				if(isApi) {
-					Kit=new AppointmentsApiKit();
-					Practice=new ListsPractice(Kit.Server);
-					_apiEventStream=new ApiEventStream((x,y) => throw new InvalidOperationException(),TimeProvider.System,isPosition:true,_ => { });
-					_apiEventStream.History.NotePosition(new ApiEventPosition("s1",Practice.Num,DateTimeOffset.Now),out _);
-					ApiScreenSurroundings.FuncGetStreamOverride=_ => System.Threading.Tasks.Task.FromResult(_apiEventStream);
-					PracticeClock.FuncGetPracticeTimeOverride=() => new ApiPracticeTime(TimeZoneInfo.Local,true);
-					ApiRouting.FuncIsReadRoutedOverride=x => x==ApiArea.Appointments;
-				}
-				Security.CurUser=Userods.GetFirstOrDefault(x => !x.IsHidden);
+		private sealed class Rig:ListWindowRig {
+			public Rig(bool isApi):base(_dbName,ApiArea.Appointments,isApi) {
 			}
-
-			public void Happens(string type,long patNum) {
-				ApiEvent apiEvent=new ApiEvent { EventNum=Practice.Change(),Type=type,PatNum=patNum };
-				if(_apiEventStream!.History.Add(apiEvent,out _)) {
-					WindowRig.Get<List<IApiEventFollower>>(_apiEventStream,"_listFollowers").ToList().ForEach(x => x.Hear(new ApiEventNews(ApiEventNewsKind.Event,apiEvent,"s1")));
-				}
-			}
-
-			///<summary>Method, operation's path and filters of what was sent, and forgets them.</summary>
-			public string TakeAsked() {
-				string asked=string.Join("\n",Kit!.Server.GetRequests().Select(x => (x.Method=="GET" ? "" : x.Method+" ")+Uri.UnescapeDataString(x.PathAndQuery).Substring("/api/v1".Length)));
-				Kit.Server.ClearRequests();
-				return asked;
-			}
-
-			public void Dispose() {
-				ApiScreenSurroundings.FuncGetStreamOverride=null;
-				PracticeClock.FuncGetPracticeTimeOverride=null;
-				ApiRouting.FuncIsReadRoutedOverride=null;
-				_apiEventStream?.Dispose();
-				Kit?.Dispose();
-			}
-		}
-
-		private static void WaitUntil(Func<bool> func,string what) {
-			DateTime dateTimeEnd=DateTime.Now.AddSeconds(30);
-			while(!func()) {
-				Assert.IsTrue(DateTime.Now<dateTimeEnd,"Did not happen: "+what);
-				Application.DoEvents();
-				Thread.Sleep(5);
-			}
-		}
-
-		private static void Pump(int ms=100) {
-			DateTime dateTimeEnd=DateTime.Now.AddMilliseconds(ms);
-			while(DateTime.Now<dateTimeEnd) {
-				Application.DoEvents();
-				Thread.Sleep(5);
-			}
-		}
-
-		///<summary>Opens the window without showing it. methodFill: fills the list where the window does it when it is shown. Returns the message boxes that came.</summary>
-		private static List<string> InWindow<T>(Func<T> funcMake,string methodLoad,Action<T> action,string methodFill="") where T:Form {
-			return WindowRig.Run(() => {
-				using T form=funcMake();
-				Assert.AreNotEqual(IntPtr.Zero,form.Handle);
-				WindowRig.Call(form,methodLoad);
-				if(methodFill!="") {
-					WindowRig.Call(form,methodFill);
-				}
-				action(form);
-			});
-		}
-
-		private static List<string> GetRows(GridOD grid) {
-			return grid.ListGridRows.Select(x => string.Join("|",x.Cells.Select(y => y.Text))).ToList();
 		}
 
 		///<summary>The rows of the same window, read from the database and from the API; the two are the same. Returns them, and what the API was asked.</summary>
 		private static (List<string> listRows,string asked) Compare<T>(Func<T> funcMake,string methodLoad,string gridName,string methodFill,Action<T> actionSet,string path,
 			Func<Dictionary<string,string>,JsonObject> funcMakeList) where T:Form
 		{
-			List<string>[] arrayRows=new List<string>[2];
-			string asked="";
-			for(int i=0;i<2;i++) {
-				using Rig rig=new Rig(isApi:i==1);
-				if(i==1) {
-					rig.Practice.DictLists[path]=funcMakeList;
-				}
-				InWindow(funcMake,methodLoad,form => {
-					actionSet(form);
-					Pump(300);//what the window asked when it was opened
-					rig.Kit?.Server.ClearRequests();
-					WindowRig.Call(form,methodFill);
-					GridOD grid=WindowRig.Get<GridOD>(form,gridName);
-					if(i==1) {
-						Pump(300);
-						WaitUntil(() => grid.ListGridRows.Count>0,"the list");
-					}
-					arrayRows[i]=GetRows(grid);
-					if(i==1) {
-						asked=rig.TakeAsked();
-					}
-				});
-			}
-			CollectionAssert.AreEqual(arrayRows[0],arrayRows[1],"Database:\n"+string.Join("\n",arrayRows[0])+"\nAPI:\n"+string.Join("\n",arrayRows[1]));
-			return (arrayRows[1],asked);
+			return ListWindowRig.CompareBoth(x => new Rig(x),funcMake,methodLoad,gridName,methodFill,actionSet,path,funcMakeList);
 		}
 		#endregion The rig
 

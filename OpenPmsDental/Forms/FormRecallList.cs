@@ -212,12 +212,13 @@ namespace OpenPmsDental {
 			Plugins.HookAddCode(this,"FormRecallList.Load_End",_tableRecalls);
 		}
 
+		private long GetSiteNumRecalls() {
+			return PrefC.GetBool(PrefName.EasyHidePublicHealth) || comboSiteRecalls.IsAllSelected ? 0 : comboSiteRecalls.GetSelectedKey<Site>(x => x.SiteNum);
+		}
+
 		/// <summary> Gets the main recall table list </summary>
 		private DataTable GetRecallTable(){//long clinicNum, long siteNum, long maxReminders){
-			long siteNum=0;
-			if(!PrefC.GetBool(PrefName.EasyHidePublicHealth) && !comboSiteRecalls.IsAllSelected) {
-				siteNum=comboSiteRecalls.GetSelectedKey<Site>(x => x.SiteNum);
-			}
+			long siteNum=GetSiteNumRecalls();
 			long maxReminders=PrefC.GetLong(PrefName.RecallMaxNumberReminders);
 			//If dateTimeTo is blank, default to DateTime.MaxValue.
 			return Recalls.GetRecallList(datePickerRecalls.GetDateTimeFrom(),datePickerRecalls.GetDateTimeTo(true),checkGroupFamiliesRecalls.Checked,
@@ -258,6 +259,10 @@ namespace OpenPmsDental {
 			if(!datePickerRecalls.IsValid()) {
 				return;
 			}
+			if(IsReadThroughApi) {
+				Reads_AskRecalls();
+				return;
+			}
 			//remember which recallnums were selected
 			List<PatRowTag> listPatRowTagsSelected=gridRecalls.SelectedTags<PatRowTag>();
 			Cursor=Cursors.WaitCursor;
@@ -267,6 +272,19 @@ namespace OpenPmsDental {
 			if(progressOD.IsCancelled){
 				return;
 			}
+			ShowRecalls(_tableRecalls);
+			for(int i=0;i<gridRecalls.ListGridRows.Count;i++) {
+				if(listPatRowTagsSelected.Any(x => x.PriKeyNum==((PatRowTag)gridRecalls.ListGridRows[i].Tag).PriKeyNum)) {
+					gridRecalls.SetSelected(i,true);
+				}
+			}
+			Cursor=Cursors.Default;
+		}
+
+		///<summary>The rows, from the database or from the OpenPMS API, which leaves out by itself those whose types do not conflict.</summary>
+		private void ShowRecalls(DataTable tableRecalls) {
+			_tableRecalls=tableRecalls;
+			bool isConflictingChecked=checkShowConflictingTypes.Checked && !IsReadThroughApi;
 			gridRecalls.BeginUpdate();
 			gridRecalls.Columns.Clear();
 			List<DisplayField> listDisplayFields=DisplayFields.GetForCategory(DisplayFieldCategory.RecallList);
@@ -288,12 +306,12 @@ namespace OpenPmsDental {
 			gridRecalls.ListGridRows.Clear();
 			GridRow row;
 			List<long> listConflictingPatNums=new List<long>();
-			if(checkShowConflictingTypes.Checked) {
+			if(isConflictingChecked) {
 				listConflictingPatNums=Recalls.GetConflictingPatNums(_tableRecalls.Rows.OfType<DataRow>().Select(x => PIn.Long(x["PatNum"].ToString())).ToList());
 			}
 			for(int i=0;i<_tableRecalls.Rows.Count;i++) {
 				long patNum=PIn.Long(_tableRecalls.Rows[i]["PatNum"].ToString());
-				if(checkShowConflictingTypes.Checked) {
+				if(isConflictingChecked) {
 					//If the RecallType checkbox is checked, show patients with future scheduled appointments that have conflicting recall appointments.
 					//Ex. A patient is scheduled for a perio recall but their recall type is set to prophy
 					if(!listConflictingPatNums.Contains(patNum)) {
@@ -362,13 +380,9 @@ namespace OpenPmsDental {
 				patRowTag.WirelessPhone=PIn.String(_tableRecalls.Rows[i]["WirelessPhone"].ToString());
 				row.Tag=patRowTag;
 				gridRecalls.ListGridRows.Add(row);
-				if(listPatRowTagsSelected.Any(x => x.PriKeyNum==((PatRowTag)row.Tag).PriKeyNum)) {
-					gridRecalls.SetSelected(gridRecalls.ListGridRows.Count-1,true);
-				}
 			}
 			gridRecalls.EndUpdate();
 			labelPatientCount.Text=Lan.g(this,"Patient Count:")+" "+gridRecalls.ListGridRows.Count;
-			Cursor=Cursors.Default;
 		}
 		///<summary>Shared functionality with Recalls and Reactivations, be careful when making changes.</summary> 
 		private void grid_CellClick(object sender,OpenPmsDental.UI.ODGridClickEventArgs e) {
@@ -407,9 +421,11 @@ namespace OpenPmsDental {
 			Recall recall=Recalls.GetRecall(((PatRowTag)gridRecalls.ListGridRows[e.Row].Tag).PriKeyNum);
 			if(recall==null) {
 				MsgBox.Show(this,"Recall for this patient has been removed.");
+				Reads_Forget();
 				FillRecalls();
 				return;
 			}
+			using IDisposable saves=Reads_BeginSaves();
 			long selectedPatNum=((PatRowTag)gridRecalls.ListGridRows[e.Row].Tag).PatNum;
 			using FormRecallEdit formRecallEdit=new FormRecallEdit();
 			formRecallEdit.RecallCur=recall.Copy();
@@ -424,15 +440,7 @@ namespace OpenPmsDental {
 			{
 				//make a commlog entry
 				//unless there is an existing recall commlog entry for today
-				bool hasRecallEntryToday=false;
-				List<Commlog> listCommlog=Commlogs.Refresh(selectedPatNum);
-				for(int i=0;i<listCommlog.Count;i++) {
-					if(listCommlog[i].CommDateTime.Date==DateTime.Today	
-						&& listCommlog[i].CommType==Commlogs.GetTypeAuto(CommItemTypeAuto.RECALL)) {
-						hasRecallEntryToday=true;
-					}
-				}
-				if(!hasRecallEntryToday) {
+				if(HasRecallCommlogToday(selectedPatNum)==false) {
 					Commlog commLog=new Commlog();
 					commLog.CommDateTime=DateTime.Now;
 					commLog.Mode_=CommItemMode.Phone;//user can change this, of course.
@@ -605,7 +613,10 @@ namespace OpenPmsDental {
 			if(IsRecallGridSelected()){
 				commItemTypeAuto=CommItemTypeAuto.RECALL;
 			}
-			_tableAddress=GetAddrTable();
+			using IDisposable saves=Reads_BeginSaves();
+			if(!TryFillAddrTable()) {
+				return;
+			}
 			pagesPrinted=0;
 			patientsPrinted=0;
 			PrintedItem printedItemLabels=PrintedItem.Of(commItemTypeAuto==CommItemTypeAuto.RECALL ? PrintedKind.RecallLabels : PrintedKind.ReactivationLabels);
@@ -628,7 +639,10 @@ namespace OpenPmsDental {
 			if(IsRecallGridSelected()){
 				commItemTypeAuto=CommItemTypeAuto.RECALL;
 			}
-			_tableAddress=GetAddrTable();
+			using IDisposable saves=Reads_BeginSaves();
+			if(!TryFillAddrTable()) {
+				return;
+			}
 			patientsPrinted=0;
 			string text;
 			while(patientsPrinted<_tableAddress.Rows.Count) {
@@ -669,7 +683,10 @@ namespace OpenPmsDental {
 			if(IsRecallGridSelected()){
 				commItemTypeAuto=CommItemTypeAuto.RECALL;
 			}
-			_tableAddress=GetAddrTable();
+			using IDisposable saves=Reads_BeginSaves();
+			if(!TryFillAddrTable()) {
+				return;
+			}
 			pagesPrinted=0;
 			patientsPrinted=0;
 			PaperSize paperSize;
@@ -705,6 +722,7 @@ namespace OpenPmsDental {
 			using FormRecallListUndo formRecallListUndo=new FormRecallListUndo();
 			formRecallListUndo.ShowDialog();
 			if(formRecallListUndo.DialogResult==DialogResult.OK) {
+				Reads_Forget();
 				FillRecalls();
 			}
 		}
@@ -744,8 +762,10 @@ namespace OpenPmsDental {
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Send postcards for all of the selected patients?")) {
 				return;
 			}
-			List<long> listRecallNums=gridRecalls.SelectedTags<PatRowTag>().Select(x => x.PriKeyNum).ToList();
-			_tableAddress=Recalls.GetAddrTable(listRecallNums,checkGroupFamiliesRecalls.Checked);
+			using IDisposable saves=Reads_BeginSaves();
+			if(!TryFillAddrTable()) {
+				return;
+			}
 			DivvyConnect.Postcard postcard;
 			DivvyConnect.Recipient recipient;
 			DivvyConnect.Postcard[] listPostcards=new DivvyConnect.Postcard[gridRecalls.SelectedIndices.Length];
@@ -791,7 +811,7 @@ namespace OpenPmsDental {
 					message=ReplaceTags.ReplaceExactTag(message,"[NameF]",_tableAddress.Rows[i]["patientNameF"].ToString());
 					message=ReplaceTags.ReplaceExactTag(message,"[NameFL]",_tableAddress.Rows[i]["patientNameFL"].ToString());
 				}
-				Clinic clinicCur=Clinics.GetClinicForRecall(PIn.Long(_tableAddress.Rows[i]["recallNums"].ToString().Split(',').FirstOrDefault()));
+				Clinic clinicCur=GetClinicOfRecall(PIn.Long(_tableAddress.Rows[i]["recallNums"].ToString().Split(',').FirstOrDefault()));
 				message=ReplaceTags.ReplaceExactTag(message,"[ClinicName]",clinicCur.Abbr);
 				message=ReplaceTags.ReplaceExactTag(message,"[ClinicPhone]",clinicCur.Phone);
 				message=ReplaceTags.ReplaceExactTag(message,"[PracticeName]",PrefC.GetString(PrefName.PracticeTitle));
@@ -896,8 +916,11 @@ namespace OpenPmsDental {
 			if(!MsgBox.Show(this,MsgBoxButtons.YesNo,"Send email to all of the selected patients?")) {
 				return;
 			}
+			using IDisposable saves=Reads_BeginSaves();
+			if(!TryFillAddrTable()) {
+				return;
+			}
 			Cursor=Cursors.WaitCursor;
-			_tableAddress=GetAddrTable();
 			//OS-EMAIL: the OpenPMS API says first which patients it would skip (unsubscribed or opted out, Do Not Contact, no or invalid address).
 			List<EmailRecipientSkipped> listSkipped;
 			if(!CheckEmailRecipients(out listSkipped)) {
@@ -926,7 +949,7 @@ namespace OpenPmsDental {
 				language=PIn.String(_tableAddress.Rows[i]["Language"].ToString());//might be guarantor language
 				Clinic clinic;
 				if(isRecallGridSelected) {
-					clinic=Clinics.GetClinicForRecall(PIn.Long(_tableAddress.Rows[i]["recallNums"].ToString().Split(',').FirstOrDefault()));
+					clinic=GetClinicOfRecall(PIn.Long(_tableAddress.Rows[i]["recallNums"].ToString().Split(',').FirstOrDefault()));
 				}
 				else {
 					clinic=Clinics.GetClinic(PIn.Long(_tableAddress.Rows[i]["ClinicNum"].ToString()));
@@ -1349,6 +1372,7 @@ namespace OpenPmsDental {
 		///<summary>Shared functionality with Recalls, Recently Contacted, and Reactivations, be careful when making changes.</summary>
 		private void butRefresh_Click(object sender, System.EventArgs e) {
 			_grid.SetAll(false);
+			Reads_Forget();
 			FillCurGrid();
 		}
 
@@ -1360,6 +1384,7 @@ namespace OpenPmsDental {
 			if(comboSetStatusRecalls.SelectedIndex>0){//not None or no selection
 				newStatus=comboSetStatusRecalls.GetSelected<Def>().DefNum;
 			}
+			using IDisposable saves=Reads_BeginSaves();
 			try {
 				gridRecalls.SelectedTags<PatRowTag>().ForEach(x => Recalls.UpdateStatus(x.PriKeyNum,newStatus));//SP-RECALL: the OpenPMS API's setRecallStatus
 			}
@@ -1411,6 +1436,7 @@ namespace OpenPmsDental {
 			if(!IsAnyRowSelected()) {
 				return;
 			}
+			using IDisposable saves=Reads_BeginSaves();
 			List<long> listPatNums=_grid.SelectedTags<PatRowTag>().Select(x => x.PatNum).ToList();
 			//show the first one, and then make all the others very similar
 			Commlog commlog=new Commlog();
@@ -1506,6 +1532,12 @@ namespace OpenPmsDental {
 		}
 
 		private void FillGridReminders() {
+			if(IsReadThroughApi) {
+				if(datePickerRemind.IsValid()) {
+					Reads_AskReminders();
+				}
+				return;
+			}
 			List<Recalls.RecallRecent> listRecallsRecent=new List<Recalls.RecallRecent>();
 			ProgressWin progressOD=new ProgressWin();
 			progressOD.ActionMain=() => { 
@@ -1516,6 +1548,10 @@ namespace OpenPmsDental {
 			if(progressOD.IsCancelled){
 				return;
 			}
+			ShowReminders(listRecallsRecent);
+		}
+
+		private void ShowReminders(List<Recalls.RecallRecent> listRecallsRecent) {
 			gridReminders.BeginUpdate();
 			gridReminders.Columns.Clear();
 			gridReminders.Columns.Add(new GridColumn(Lan.g(this,"Date Time Sent"),140,GridSortingStrategy.DateParse));
@@ -1549,15 +1585,13 @@ namespace OpenPmsDental {
 			if(!datePickerReact.IsValid()) {
 				return;
 			}
+			if(IsReadThroughApi) {
+				Reads_AskReactivations();
+				return;
+			}
 			List<PatRowTag> listPatRowTagsSelected=gridReactivations.SelectedTags<PatRowTag>();//remember selected rows
 			List<long> listClinicNums=comboClinicReact.ListClinicNumsLimit;
-			long siteNum;
-			if(PrefC.GetBool(PrefName.EasyHidePublicHealth) || comboSiteReact.IsAllSelected){
-				siteNum=0;
-			}
-			else {
-				siteNum=comboSiteReact.GetSelected<Site>().SiteNum;
-			}
+			long siteNum=GetSiteNumReact();
 			DataTable tableReacts=new DataTable();
 			ProgressWin progressOD=new ProgressWin();
 			progressOD.ActionMain=() => { 
@@ -1572,6 +1606,19 @@ namespace OpenPmsDental {
 			if(progressOD.IsCancelled){
 				return;
 			}
+			ShowReactivations(tableReacts);
+			for(int i=0;i<gridReactivations.ListGridRows.Count;i++) {//LB2 (docs/port-notes/READS-RECALLS.md): by patient, as most have no reactivation yet
+				if(listPatRowTagsSelected.Any(x => x.PatNum==((PatRowTag)gridReactivations.ListGridRows[i].Tag).PatNum)) {
+					gridReactivations.SetSelected(i,true);
+				}
+			}
+		}
+
+		private long GetSiteNumReact() {
+			return PrefC.GetBool(PrefName.EasyHidePublicHealth) || comboSiteReact.IsAllSelected ? 0 : comboSiteReact.GetSelected<Site>().SiteNum;
+		}
+
+		private void ShowReactivations(DataTable tableReacts) {
 			gridReactivations.BeginUpdate();
 			gridReactivations.Columns.Clear();
 			gridReactivations.Columns.Add(new GridColumn(Lan.g(this,"Last Seen"),75,GridSortingStrategy.DateParse));
@@ -1598,7 +1645,7 @@ namespace OpenPmsDental {
 				}
 				rowNew.Cells.Add(PIn.Date(tableReacts.Rows[i]["DateLastProc"].ToString()).ToShortDateString());
 				rowNew.Cells.Add(Patients.GetNameLF(tableReacts.Rows[i]["LName"].ToString(),tableReacts.Rows[i]["FName"].ToString(),tableReacts.Rows[i]["Preferred"].ToString(),tableReacts.Rows[i]["MiddleI"].ToString()));
-				rowNew.Cells.Add(Patients.DateToAge(PIn.Date(tableReacts.Rows[i]["Birthdate"].ToString())).ToString());
+				rowNew.Cells.Add(tableReacts.Rows[i]["Age"].ToString());
 				rowNew.Cells.Add(Providers.GetLongDesc(PIn.Long(tableReacts.Rows[i]["PriProv"].ToString())));
 				if(PrefC.HasClinicsEnabled) {
 					rowNew.Cells.Add(Clinics.GetDesc(PIn.Long(tableReacts.Rows[i]["ClinicNum"].ToString())));
@@ -1625,15 +1672,13 @@ namespace OpenPmsDental {
 				patRowTag.WirelessPhone=PIn.String(tableReacts.Rows[i]["WirelessPhone"].ToString());
 				rowNew.Tag=patRowTag;
 				gridReactivations.ListGridRows.Add(rowNew);
-				if(listPatRowTagsSelected.Any(x => x.PriKeyNum==((PatRowTag)rowNew.Tag).PriKeyNum)) {
-					gridReactivations.SetSelected(gridReactivations.ListGridRows.Count-1,true);
-				}
 			}
 			gridReactivations.EndUpdate();
 			labelReactPatCount.Text=Lan.g(this,"Patient Count:")+" "+gridReactivations.ListGridRows.Count.ToString();
 		}
 
 		private void gridReactivations_CellDoubleClick(object sender,ODGridClickEventArgs e) {
+			using IDisposable saves=Reads_BeginSaves();
 			PatRowTag patRowTag=(PatRowTag)gridReactivations.ListGridRows[e.Row].Tag;
 			FormReactivationEdit formReactivationEdit;//disposed
 			if(patRowTag.PriKeyNum==0) {//Patient has never been contacted for reactivations before.
@@ -1661,6 +1706,7 @@ namespace OpenPmsDental {
 			if(!IsAnyRowSelected()) {
 				return;
 			}
+			using IDisposable saves=Reads_BeginSaves();
 			List<PatRowTag> listPatRowTags=gridReactivations.SelectedTags<PatRowTag>();
 			if(!SetupListsL.TrySave(() => Reactivations.SetStatuses(listPatRowTags.Select(x => (x.PatNum,x.PriKeyNum)).ToList(),status))) {
 				return;
@@ -1799,6 +1845,7 @@ namespace OpenPmsDental {
 			if(!IsOneRowSelected()) {
 				return;
 			}
+			using IDisposable saves=Reads_BeginSaves();
 			Family family=Patients.GetFamily(_patNumCur);
 			List<InsSub> listInsSubs=InsSubs.RefreshForFam(family);
 			List<InsPlan> listInsPlans=InsPlans.RefreshForSubList(listInsSubs);

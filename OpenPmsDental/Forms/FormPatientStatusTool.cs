@@ -68,6 +68,15 @@ namespace OpenPmsDental {
 					listClinicNums.Add(comboClinic.ClinicNumSelected);
 				}
 			}
+			if(OpenPmsDentalBusiness.Api.ApiRouting.IsReadInThisBuild(OpenPmsDentalBusiness.Api.ApiArea.Patients)) {//READS-RECALLS, section 9
+				PatientStatus patientStatusFrom=_patientStatusFrom;
+				DateTime dateSince=odDatePickerSince.GetDateTime();
+				List<Patient> listPatientsRead=new List<Patient>();
+				UI.ApiListWindow.TryRead(this,() => listPatientsRead=OpenPmsDentalBusiness.Api.PatientLists.PatientListCalls.GetPatientsForStatus(patientStatusFrom,dateSince,includeTPProc,includeCompletedProc,
+					includeAppointments,listClinicNums));
+				ShowPatients(listPatientsRead);
+				return;
+			}
 			List<Patient> listPatients=Patients.GetPatsToChangeStatus(_patientStatusFrom,odDatePickerSince.GetDateTime()
 				,includeTPProc,includeCompletedProc,includeAppointments,listClinicNums);
 			List<PatientLink> listPatientLinks=PatientLinks.GetLinks(listPatients.Select(x => x.PatNum).ToList(),PatientLinkType.Merge);
@@ -76,6 +85,10 @@ namespace OpenPmsDental {
 					listPatients.RemoveAt(i);
 				}
 			}
+			ShowPatients(listPatients);
+		}
+
+		private void ShowPatients(List<Patient> listPatients) {
 			gridMain.BeginUpdate();
 			if(gridMain.Columns.Count==0) {
 				gridMain.Columns.Add(new GridColumn(Lan.g(this,"PatNum"),75,GridSortingStrategy.AmountParse));

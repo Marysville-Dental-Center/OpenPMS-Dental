@@ -1,6 +1,6 @@
 // API-READS, RD-2 (docs/port-notes/READS-RECALLS.md, sections 8 and 9): the accounts of the A/R Manager (listReceivableAccounts) and the patients of the Patient Status Setter (listPatientsForStatus) through
 // the OpenPMS API: what is asked, and the answers made into what the windows work with today.
-// Off in this build: nothing calls it before the windows are moved.
+// Off in this build (ApiRouting.AreasReadInThisBuild).
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;

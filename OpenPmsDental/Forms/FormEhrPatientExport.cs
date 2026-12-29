@@ -91,7 +91,14 @@ namespace OpenPmsDental {
 				siteNum=_listSites[comboSite.SelectedIndex-1].SiteNum;
 			}
 			//Get table
-			_table=Patients.GetExportList(patNum,firstName,lastName,provNum,clinicNum,siteNum,Clinics.GetClinicNumsOfAll(Security.CurUser));
+			if(OpenPmsDentalBusiness.Api.ApiRouting.IsReadInThisBuild(OpenPmsDentalBusiness.Api.ApiArea.Patients)) {//READS-RECALLS, section 11
+				if(!OpenPmsDental.UI.ApiListWindow.TryRead(this,() => _table=OpenPmsDentalBusiness.Api.PatientLists.PatientListCalls.GetExport(patNum,firstName,lastName,provNum,clinicNum,siteNum))) {
+					return;
+				}
+			}
+			else {
+				_table=Patients.GetExportList(patNum,firstName,lastName,provNum,clinicNum,siteNum,Clinics.GetClinicNumsOfAll(Security.CurUser));
+			}
 			//Create grid			
 			//Patient Name | Primary Provider | Date Last Visit | Clinic | Site 
 			gridMain.Columns.Clear();

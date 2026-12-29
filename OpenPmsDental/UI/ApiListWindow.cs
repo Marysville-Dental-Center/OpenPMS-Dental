@@ -21,6 +21,29 @@ namespace OpenPmsDental.UI {
 			long clinicNum=comboBoxClinicPicker.ClinicNumSelected;
 			return clinicNum<0 ? (long?)null : clinicNum;
 		}
+
+		///<summary>Runs a read that staff wait for under the progress window. False, having said why, when there is no answer, or when it was cancelled.</summary>
+		public static bool TryRead(Form owner,Action action,string startingMessage="") {
+			string? error=null;
+			ProgressWin progressWin=new ProgressWin();
+			if(startingMessage!="") {
+				progressWin.StartingMessage=startingMessage;
+			}
+			progressWin.ActionMain=() => {
+				try {
+					action();
+				}
+				catch(ApiException ex) {
+					error=ex.Message;
+				}
+			};
+			progressWin.ShowDialog();
+			if(error!=null) {
+				owner.Cursor=Cursors.Default;
+				MessageBox.Show(owner,error);
+			}
+			return error==null && !progressWin.IsCancelled;
+		}
 	}
 
 	///<summary>For one grid. All methods are called on the window's thread. It ends with the grid.</summary>

@@ -205,11 +205,18 @@ namespace OpenPmsDentalBusiness.Api {
 				case ApiArea.Email:
 					arrayOperationIds=new[] { "searchEmailMessages","getEmailMessage","listEmailAttaches","listEmailContacts" };
 					break;
+				case ApiArea.Statements:
+					arrayOperationIds=new[] { "getBillingList","getStatementEdit","listStatementMailings" };//READS-RECALLS, sections 4 and 5
+					break;
+				case ApiArea.Recalls:
+					arrayOperationIds=new[] { "listRecallList","listRecallReminders","listReactivationList","getRecallUndoCount","listCommlogs" };//READS-RECALLS, sections 1 to 3
+					break;
 				case ApiArea.Security:
 					arrayOperationIds=new[] { "getAuditTrail","getRecordAuditTrail" };
 					break;
 				case ApiArea.Patients:
-					arrayOperationIds=new[] { "searchPatients","showPatientField","getFamilyModule" };//READS-S1 and S3
+					arrayOperationIds=new[] { "searchPatients","showPatientField","getFamilyModule",//READS-S1 and S3
+						"listReceivableAccounts","listPatientsForStatus","listPatientsForMailing","listPatientsForExport" };//READS-RECALLS, part 7
 					break;
 				case ApiArea.Reports:
 					arrayOperationIds=new[] { "runReport","getReportRun","listReportRunRows","cancelReportRun" };//RD-8

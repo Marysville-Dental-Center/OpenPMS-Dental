@@ -113,13 +113,20 @@ namespace OpenPmsApi.Tests {
 		public void Receivers_AreTheRowsOfToday() {
 			JsonObject MakePatient(long patNum,string? birthdate,string? dateLastVisit,string? dateNext) => new JsonObject { ["PatNum"]=patNum,["LName"]="Sample",["FName"]="Ann",["Preferred"]="",["Birthdate"]=birthdate,
 				["AgeYears"]=41,["Email"]="ann@example.com",["Address"]="1 Sample St",["Address2"]="",["City"]="Sampleton",["State"]="WA",["Zip"]="98000",["Country"]="",["PatStatus"]="Inactive",["PreferContactMethod"]="Mail",
-				["Guarantor"]=5,["GuarantorLName"]="Sample",["GuarantorFName"]="Ann",["GuarantorPreferred"]="",["ClinicNum"]=null,["DateLastVisit"]=dateLastVisit,["DateNextAppointment"]=dateNext,["NextAptNum"]=dateNext==null ? (int?)null : 80 };
+				["Guarantor"]=5,["GuarantorLName"]="Sample",["GuarantorFName"]="Ann",["GuarantorPreferred"]="",["ClinicNum"]=null,["DateLastVisit"]=dateLastVisit,["DateNextAppointment"]=dateNext,["NextAptNum"]=dateNext==null ? (int?)null : 80,
+				["Guarantor"]=patNum==5 ? 9 : (int?)null,["GuarantorLName"]=patNum==5 ? "Sample" : "",["GuarantorFName"]=patNum==5 ? "Bo" : "",["GuarantorPreferred"]="" };
 			DataTable table=MailingListReads.ReadReceivers(MakeAnswer(MakePatient(5,"1985-02-03","2025-01-02","2026-05-06"),MakePatient(6,null,null,null)));
 			Assert.AreEqual("5|"+(int)B.PatientStatus.Inactive+"|"+(int)B.ContactMethod.Mail+"|0|80",string.Join("|",new[] { "PatNum","PatStatus","PreferContactMethod","ClinicNum","NextAptNum" }.Select(x => table.Rows[0][x])));
 			Assert.AreEqual(new DateTime(2025,1,2),table.Rows[0]["DateTimeLastApt"]);
 			Assert.AreEqual(new DateTime(2026,5,6),table.Rows[0]["DateTimeNextApt"]);
 			Assert.IsTrue(new[] { "Birthdate","DateTimeLastApt","DateTimeNextApt" }.All(x => table.Rows[1][x]==DBNull.Value));
 			Assert.AreEqual("",table.Rows[1]["NextAptNum"]);
+			//One card for each household: to the guarantor, or without their record to the patient.
+			List<B.PatientInfo> listPatientInfos=B.PatientInfo.GetListPatientInfos(table);
+			listPatientInfos.ForEach(x => x.Zip+=x.PatNum);//two households
+			Dictionary<long,B.Patient> dictGuarantors=B.AdvertisingPostcards.GetGuarantorsByPatNum(listPatientInfos);
+			Assert.AreEqual("Bo 9",dictGuarantors.Single(x => x.Key==5).Value.FName+" "+dictGuarantors[5].PatNum);
+			Assert.IsFalse(dictGuarantors.ContainsKey(6));
 		}
 
 		///<summary>Names go in the body: an address is kept in logs.</summary>

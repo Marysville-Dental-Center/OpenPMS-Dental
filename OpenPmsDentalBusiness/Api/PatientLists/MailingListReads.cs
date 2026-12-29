@@ -1,6 +1,6 @@
 // API-READS, RD-2 (docs/port-notes/READS-RECALLS.md, sections 10 and 11): the receivers of postcards (listPatientsForMailing) and the patients to export (listPatientsForExport) through the OpenPMS API: what is
 // asked, and the answers made into the tables that the windows draw today.
-// Off in this build: nothing calls it before the windows are moved.
+// Off in this build (ApiRouting.AreasReadInThisBuild).
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -44,10 +44,12 @@ namespace OpenPmsDentalBusiness.Api.PatientLists {
 				("ClinicNums",ListAnswers.ToText(mailingListFilter.ClinicNums)));
 		}
 
-		///<summary>With the columns of Patients.GetPatientsWithFirstLastAppointments, in the API's order. A date that is not there is DBNull, also a birth date that the user may not see.</summary>
+		///<summary>With the columns of Patients.GetPatientsWithFirstLastAppointments and the guarantor (0 when that record is gone), in the API's order. A date that is not there is DBNull, also a birth date that the user may not see.</summary>
 		public static DataTable ReadReceivers(JsonObject jsonObject) {
 			DataTable table=new DataTable();
-			foreach(string name in new[] { "PatNum","FName","LName","Email","PatStatus","PreferContactMethod","ClinicNum","Preferred","Address","Address2","City","State","Zip","Country","NextAptNum" }) {
+			foreach(string name in new[] { "PatNum","FName","LName","Email","PatStatus","PreferContactMethod","ClinicNum","Preferred","Address","Address2","City","State","Zip","Country","NextAptNum",
+				"Guarantor","GuarantorLName","GuarantorFName","GuarantorPreferred" })
+			{
 				table.Columns.Add(name);
 			}
 			foreach(string name in new[] { "Birthdate","DateTimeLastApt","DateTimeNextApt" }) {
@@ -70,6 +72,10 @@ namespace OpenPmsDentalBusiness.Api.PatientLists {
 				row["Zip"]=item.Zip;
 				row["Country"]=item.Country;
 				row["NextAptNum"]=item.NextAptNum==null ? "" : ToText(item.NextAptNum.Value);
+				row["Guarantor"]=ToText(item.Guarantor??0);
+				row["GuarantorLName"]=item.GuarantorLName;
+				row["GuarantorFName"]=item.GuarantorFName;
+				row["GuarantorPreferred"]=item.GuarantorPreferred;
 				SetDate(row,"Birthdate",item.Birthdate);
 				SetDate(row,"DateTimeLastApt",item.DateLastVisit);
 				SetDate(row,"DateTimeNextApt",item.DateNextAppointment);

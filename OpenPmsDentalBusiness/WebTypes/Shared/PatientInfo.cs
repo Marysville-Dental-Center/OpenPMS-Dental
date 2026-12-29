@@ -28,6 +28,13 @@ namespace OpenPmsDentalBusiness {
 		public long NextAptNum;
 		//DateTime of patient's next scheduled appointment
 		public DateTime DateTimeNextAppt;
+		///<summary>Whether the four fields below are filled: the OpenPMS API names the guarantor with the patient; the database is asked for them when a card goes to each household.</summary>
+		public bool IsGuarantorKnown;
+		///<summary>0: the guarantor's record is gone.</summary>
+		public long GuarantorNum;
+		public string GuarantorFName;
+		public string GuarantorLName;
+		public string GuarantorPreferred;
 
 		public static List<PatientInfo> GetListPatientInfos(DataTable table) {
 			List<PatientInfo> listPatientInfos=new List<PatientInfo>();
@@ -52,6 +59,13 @@ namespace OpenPmsDentalBusiness {
 				patInfo.DateTimeNextAppt=PIn.Date(row["DateTimeNextApt"].ToString());
 				patInfo.NextAptNum=PIn.Long(row["NextAptNum"].ToString(),false);
 				patInfo.ClinicNum=PIn.Long(row["ClinicNum"].ToString(),false);
+				if(table.Columns.Contains("Guarantor")) {
+					patInfo.IsGuarantorKnown=true;
+					patInfo.GuarantorNum=PIn.Long(row["Guarantor"].ToString());
+					patInfo.GuarantorFName=PIn.String(row["GuarantorFName"].ToString());
+					patInfo.GuarantorLName=PIn.String(row["GuarantorLName"].ToString());
+					patInfo.GuarantorPreferred=PIn.String(row["GuarantorPreferred"].ToString());
+				}
 				listPatientInfos.AddRange(CreateListForEmails(patInfo));//add a row for each email the patient has
 			}
 			return listPatientInfos;

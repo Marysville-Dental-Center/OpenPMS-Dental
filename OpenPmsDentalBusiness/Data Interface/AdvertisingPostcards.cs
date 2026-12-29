@@ -185,6 +185,16 @@ namespace OpenPmsDentalBusiness {
 			return dictGuarantors;
 		}
 
+		///<summary>The same for receivers as the window has them: a guarantor who came with the patient is not asked for.</summary>
+		public static Dictionary<long,Patient> GetGuarantorsByPatNum(List<PatientInfo> listPatientInfos) {
+			Meth.NoCheckMiddleTierRole();
+			Dictionary<long,Patient> dictGuarantors=GetGuarantorsByPatNum(listPatientInfos.Where(x => !x.IsGuarantorKnown).Select(x => x.PatNum).Distinct().ToList());
+			foreach(PatientInfo patientInfo in listPatientInfos.Where(x => x.IsGuarantorKnown && x.GuarantorNum>0)) {
+				dictGuarantors[patientInfo.PatNum]=new Patient { PatNum=patientInfo.GuarantorNum,FName=patientInfo.GuarantorFName,LName=patientInfo.GuarantorLName,Preferred=patientInfo.GuarantorPreferred };
+			}
+			return dictGuarantors;
+		}
+
 		private static bool HasCompleteAddress(PatientInfo patientInfo) {
 			return (!string.IsNullOrWhiteSpace(patientInfo.Address) || !string.IsNullOrWhiteSpace(patientInfo.Address2))
 				&& !string.IsNullOrWhiteSpace(patientInfo.City)

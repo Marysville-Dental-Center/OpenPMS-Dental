@@ -299,11 +299,17 @@ namespace OpenPmsDentalBusiness{
 		///that order. Grouped by family, a family stands where its first selected patient stands, and names its patients in the list's order.</summary>
 		public static DataTable GetAddrTable(List<long> listPatNums,bool groupFamilies) {
 			Meth.NoCheckMiddleTierRole();
-			DataTable table=Recalls.GetAddrTableStructure();
 			//GetMultPats gives the patients in the order of their numbers.
 			Dictionary<long,Patient> dictionaryPats=Patients.GetMultPats(listPatNums).ToDictionary(x => x.PatNum);
+			Dictionary<long,Patient> dictionaryGuars=Patients.GetMultPats(dictionaryPats.Values.Select(x => x.Guarantor).Distinct().ToList()).ToDictionary(x => x.PatNum);
+			return MakeAddrTable(listPatNums,groupFamilies,dictionaryPats,dictionaryGuars,GetNumReminders);
+		}
+
+		///<summary>GetAddrTable's rows of patients and guarantors from the database, or from the OpenPMS API (RecallListReads.GetReactivationAddresses).</summary>
+		public static DataTable MakeAddrTable(List<long> listPatNums,bool groupFamilies,Dictionary<long,Patient> dictionaryPats,Dictionary<long,Patient> dictionaryGuars,Func<long,int> funcGetNumReminders) {
+			Meth.NoCheckMiddleTierRole();
+			DataTable table=Recalls.GetAddrTableStructure();
 			List<Patient> listPats=listPatNums.Distinct().Where(x => dictionaryPats.ContainsKey(x)).Select(x => dictionaryPats[x]).ToList();
-			Dictionary<long,Patient> dictionaryGuars=Patients.GetMultPats(listPats.Select(x => x.Guarantor).Distinct().ToList()).ToDictionary(x => x.PatNum);
 			List<Patient> listPatsOrGuars=listPats;//Default to the list of patients passed in.
 			//Utilize the guarantors if groupFamilies is true so that family members do not get their own row.
 			if(groupFamilies) {
@@ -345,7 +351,7 @@ namespace OpenPmsDentalBusiness{
 				row["emailPatNum"]				=emailPatNum;
 				row["famList"]						=famList;
 				row["guarLName"]					=guar.LName;
-				row["numberOfReminders"]	=Reactivations.GetNumReminders(patCur.PatNum);
+				row["numberOfReminders"]	=funcGetNumReminders(patCur.PatNum);
 				row["patientNameF"]				=patCur.GetNameFirstOrPreferred();
 				row["patientNameFL"]			=patCur.GetNameFLnoPref();
 				row["patNums"]						=strPatNums;

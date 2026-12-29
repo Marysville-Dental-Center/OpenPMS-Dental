@@ -205,6 +205,14 @@ namespace OpenPmsDental {
 					return null;
 				}
 				listClinicNums=GetSelectedActivatedClinicNums();
+				if(OpenPmsDentalBusiness.Api.ApiRouting.IsReadInThisBuild(OpenPmsDentalBusiness.Api.ApiArea.Patients)) {//READS-RECALLS, section 10
+					OpenPmsDentalBusiness.Api.PatientLists.MailingListFilter mailingListFilter=new OpenPmsDentalBusiness.Api.PatientLists.MailingListFilter {
+						PatStatuses=listPatientStatusesSelected,IsWithoutNextAppointment=checkHiddenFutureAppt.Checked,ClinicNums=PrefC.HasClinicsEnabled ? listClinicNums : new List<long>(),
+						AgeFrom=patientAgeLowerBound,AgeTo=patientAgeUpperBound,DateNotSeenSince=GetSeenSinceDateTime(),DateSeenSince=GetNotSeenSinceDateTime(),
+						BillingTypes=listBoxPatientBillingType.SelectedIndices.Contains(0) ? new List<long>() : GetPatBillingType().Select(x => x.DefNum).ToList(),
+						PreferContactMethod=contactMethod==-1 ? (ContactMethod?)null : (ContactMethod)contactMethod };
+					return ApiListWindow.TryRead(this,() => tablePatientInfoRaw=OpenPmsDentalBusiness.Api.PatientLists.PatientListCalls.GetReceivers(mailingListFilter)) ? tablePatientInfoRaw : null;
+				}
 				tablePatientInfoRaw=Patients.GetPatientsWithFirstLastAppointments(listPatientStatusesSelected,checkHiddenFutureAppt.Checked
 					,listClinicNums,patientAgeLowerBound,patientAgeUpperBound,GetSeenSinceDateTime(),GetNotSeenSinceDateTime(),GetPatBillingType(),contactMethod);
 			}

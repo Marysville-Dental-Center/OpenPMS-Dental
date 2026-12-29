@@ -124,8 +124,8 @@ namespace OpenPmsDental{
 				textNote.Text=StatementCur.Note;
 				textNoteBold.Text=StatementCur.NoteBold;
 				if(StatementCur.StatementType!=StmtType.LimitedStatement && PrefC.GetBool(PrefName.ShowFeatureSuperfamilies)) {
-					Patient patientGuarantor=Patients.GetFamily(StatementCur.PatNum).ListPats[0];
-					_patientSuperHead=Patients.GetPat(patientGuarantor.SuperFamily);
+					(Patient patientGuarantor,Patient patientSuperHead)=GetHeads();
+					_patientSuperHead=patientSuperHead;
 					if(StatementCur.IsNew && !StatementCur.IsSent && patientGuarantor.HasSuperBilling && patientGuarantor.SuperFamily>0 && _patientSuperHead!=null && _patientSuperHead.HasSuperBilling) {
 						//Statement not sent, statements use sheets, and guarantor is a member of a superfamily, guarantor and superhead both have superbilling enabled.
 						//Enable superfam checkbox.  Only if this is a new statement that hasn't been set as a super statement.  If it's already been marked as a super statement, don't allow user to uncheck the box
@@ -279,7 +279,7 @@ namespace OpenPmsDental{
 					}
 				}
 				if(allSame){
-					if(ListStatements[0].DateRangeTo.Year<1880){
+					if(ListStatements[0].DateRangeTo.Year<1880 || ListStatements[0].DateRangeTo.Year>=2100){//no end, as for one statement
 						textDateEnd.Text="";
 					}
 					else{
@@ -1327,6 +1327,11 @@ namespace OpenPmsDental{
 			DialogResult=DialogResult.OK;
 		}
 
+		///<summary>Bulk edit only.</summary>
+		private bool IsShowTransSinceZeroChanged() {
+			return checkBoxBillShowTransSinceZero.CheckState!=_checkStateShowTransSinceZeroBulkStart && checkBoxBillShowTransSinceZero.CheckState!=CheckState.Indeterminate;
+		}
+
 		private bool SaveToDb(){
 			if(_textLimits.IsTooLong()) {
 				return false;
@@ -1455,10 +1460,12 @@ namespace OpenPmsDental{
 				return true;
 			}
 			//From here on, we are only working with multiple statements
+			if(OpenPmsDentalBusiness.Api.ApiRouting.IsReadInThisBuild(OpenPmsDentalBusiness.Api.ApiArea.Statements)) {
+				return SaveManyThroughApi();
+			}
 			DataTable tablePatsDates=new DataTable();
 			//The statements' own setting, and the date ranges that follow from it, change only when the user changed the checkbox.
-			bool isShowTransSinceZeroChanged=checkBoxBillShowTransSinceZero.CheckState!=_checkStateShowTransSinceZeroBulkStart
-				&& checkBoxBillShowTransSinceZero.CheckState!=CheckState.Indeterminate;
+			bool isShowTransSinceZeroChanged=IsShowTransSinceZeroChanged();
 			bool doApplyShowTransSinceZero=isShowTransSinceZeroChanged && checkBoxBillShowTransSinceZero.CheckState==CheckState.Checked;
 			if(doApplyShowTransSinceZero) {//populate lookup table of patients and dates
 				List<Patient> listPatients=Patients.GetMultPats(ListStatements.Select(x=>x.PatNum).ToList()).ToList();

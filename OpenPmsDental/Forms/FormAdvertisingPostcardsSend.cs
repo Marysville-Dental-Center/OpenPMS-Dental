@@ -194,7 +194,7 @@ namespace OpenPmsDental {
 		private void RebuildRecipients() {
 			Dictionary<long,Patient> dictGuarantors=null;
 			if(checkHousehold.Checked && _listPatientInfos.Count>0) {
-				dictGuarantors=AdvertisingPostcards.GetGuarantorsByPatNum(_listPatientInfos.Select(x => x.PatNum).Distinct().ToList());
+				dictGuarantors=AdvertisingPostcards.GetGuarantorsByPatNum(_listPatientInfos);
 			}
 			_postcardRecipientList=AdvertisingPostcards.BuildRecipients(_listPatientInfos,PostcardManiaProgram.GetUsePreferredName(),
 				PostcardManiaProgram.GetSendPatientReference(),checkHousehold.Checked,dictGuarantors);

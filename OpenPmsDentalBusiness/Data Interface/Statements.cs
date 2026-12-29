@@ -144,7 +144,7 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>The Billing List without rows. Columns that start with lowercase are altered for display rather than being raw data. Also for the OpenPMS API's answer (BillingReads).</summary>
-		internal static DataTable MakeBillingTable() {
+		public static DataTable MakeBillingTable() {
 			DataTable table=new DataTable();
 			foreach(string name in new[] { "amountDue","balTotal","billingType","insEst","IsSent","lastStatement","mode","name","PatNum","payPlanDue","StatementNum","SuperFamily","ClinicNum" }) {
 				table.Columns.Add(name);

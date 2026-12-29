@@ -881,7 +881,13 @@ namespace OpenPmsDentalBusiness {
 		///in that order. Grouped by family, a family stands where its first selected patient stands, and names its patients in the list's order.</summary>
 		public static DataTable GetAddrTable(List<long> recallNums,bool groupByFamily) {
 			Meth.NoCheckMiddleTierRole();
-			List<DataRow> rawRows=GetRowsAsShown(GetAddrTableRaw(recallNums),"RecallNum",recallNums,groupByFamily);
+			return MakeAddrTable(GetAddrTableRaw(recallNums),recallNums,groupByFamily);
+		}
+
+		///<summary>GetAddrTable's rows of what GetAddrTableRaw, or the OpenPMS API (RecallListReads.GetRecallAddresses), says of the recalls.</summary>
+		public static DataTable MakeAddrTable(DataTable tableRaw,List<long> recallNums,bool groupByFamily) {
+			Meth.NoCheckMiddleTierRole();
+			List<DataRow> rawRows=GetRowsAsShown(tableRaw,"RecallNum",recallNums,groupByFamily);
 			DataTable table=GetAddrTableStructure();
 			string familyAptList="";
 			string recallNumStr="";

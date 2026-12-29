@@ -97,6 +97,25 @@ namespace OpenPmsDental{
 			if(!Security.IsAuthorized(EnumPermType.Billing)) {
 				return;
 			}
+			if(OpenPmsDentalBusiness.Api.ApiRouting.IsReadInThisBuild(OpenPmsDentalBusiness.Api.ApiArea.Statements)) {//READS-RECALLS, section 4: one question
+				bool hasUnsent;
+				try {
+					hasUnsent=OpenPmsDentalBusiness.Api.StatementsArea.BillingReads.HasUnsent(PrefC.HasClinicsEnabled ? Clinics.ClinicNum : 0);
+				}
+				catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+					MessageBox.Show(this,ex.Message);
+					return;
+				}
+				long clinicNum=PrefC.HasClinicsEnabled ? Clinics.ClinicNum : 0;
+				if(hasUnsent) {
+					ShowBilling(new List<long>() { clinicNum });
+				}
+				else {
+					ShowBillingOptions(clinicNum);
+				}
+				SecurityLogs.MakeLogEntry(EnumPermType.Billing,0,"");
+				return;
+			}
 			bool unsentStatementsExist=Statements.UnsentStatementsExist();
 			if(unsentStatementsExist) {
 				if(PrefC.HasClinicsEnabled) {//Using clinics.

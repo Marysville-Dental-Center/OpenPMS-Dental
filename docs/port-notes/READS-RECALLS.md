@@ -1,7 +1,7 @@
 # READS-RECALLS: recall and reactivation lists, statements, e-mail, what an answer must carry
 
 Before the windows of piece RD-2 of [reading through the OpenPMS API](../specs/api-reads.md#154-the-measure) are built: what the Recall List with its three tabs, the billing windows and the e-mail windows read today, what one answer has to bring in its place, and what is missing in the specification.
-Nothing is switched on by this note, and no code of a window came with it.
+The windows were built later: [what they do](#the-windows). They are off (`ApiRouting.AreasReadInThisBuild`), so the database answers in this build.
 
 **Compared:** the program at `e5c67076f` with OpenPMS-Dental-API's specification of 2026-12-27. By reading only: the service's code was not read, and nothing was run or measured. The recalls on the ASAP list are in READS-APPT, part 2 (F3), and are not repeated here.
 The A/R Manager, the Patient Status Setter, the receivers of postcards and the export of patients were compared later: [part 7](#part-7-lists-of-accounts-and-patients).
@@ -10,6 +10,24 @@ FRL is `Forms/FormRecallList.cs`, R `Data Interface/Recalls.cs`, RE `Data Interf
 
 **In short, as compared** ([what is published since](#published-since)). The saves of all three areas are the API's already. For reading, `listRecallList` is near to what the first tab needs. The other lists have no operation: reactivations, reminders sent, billing, a mailbox. **Five answers are new, one is extended,** and the windows for one record have what they need but for a few names.
 Two faults hid patients or messages (LB1, MB1); they are fixed in the program already.
+
+## The windows
+
+Each draws its rows with the same code whether the database or the API answers. The tests read each window both ways and compare the cells.
+
+| Window | How it reads | Code, tests |
+|---|---|---|
+| Recall List, its three tabs | a list each (`ApiListWindow`): in the background, all pages before the first row is drawn; it does not move under the hands of who works it down, its title says that something changed, and Refresh brings it. After a save the list comes with the answer, once also after a status for many. Letters and e-mails read the addresses of the rows chosen again (`Parts=Addresses`), under a progress window | `FormRecallList.Reads.cs`, `RecallListReads`; `RecallListWindowTests` |
+| Undo | the count for the day chosen | `FormRecallListUndo` |
+| Billing List | a list of the same kind. All are chosen when it first comes, then what staff chose stays chosen. After Send and after printing a batch it is read again, as the run saves after its answer. The signal `BillingList` is not listened to | `FormBilling.Reads.cs`, `BillingReads`; `BillingListWindowTests` |
+| Billing button | one question, `Limit=0`, for the clinic | `ControlManage` |
+| Statement, for one | `getStatementEdit` from the Billing List. From the Account the window still asks the database who heads the family | `FormStatementOptions.Reads.cs` |
+| Statement, for many | `Parts=Options`; saved by one `updateStatements` with only what was chosen. "Since the balance was zero" is worked out by the service | the same |
+| A/R Manager, Patient Status Setter, receivers of postcards, export | staff press a button and wait: all pages under a progress window, the list whole or not at all | `PatientListCalls`; `PatientListWindowTests` |
+
+**Missing in the specification:** the guarantor's preferred name in `listReactivationList` with `Parts=Addresses`. The program greets the family by it; until it is there, by the first name when the guarantor is not among the patients chosen.
+
+**Still read from the database there:** a record that is opened or saved whole (a recall, a family for its appointments), the user's own query for postcards with the guarantors of its patients, and Billing Options.
 
 ## Published since
 
@@ -242,7 +260,7 @@ All are in code that the move replaces. Those marked **Fixed** are fixed in the 
 | | Bug | Place |
 |---|---|---|
 | LB1 | With no limit for the number of contacts (the box in Reactivation Setup left empty, stored as -1) and "All" chosen, the reactivation list shows only patients never contacted: the query asks for fewer than -1 contacts. **Fixed** | RE `GetReactivationList`, the branch for `All` |
-| LB2 | The reactivation list looks for the rows that were selected by the number of the reactivation record, which is 0 for most patients. Without effect today: `EndUpdate` of the grid clears the selection, so after every refresh no row is selected, in the recall list too. A screen that keeps the selection finds the rows by patient | FRL `FillReactivationGrid`, the last lines of the loop |
+| LB2 | The reactivation list looks for the rows that were selected by the number of the reactivation record, which is 0 for most patients. Without effect today: `EndUpdate` of the grid clears the selection, so after every refresh no row is selected, in the recall list too. **Fixed:** the rows chosen stay chosen, in both lists, and are found by patient. Refresh still clears the choice | FRL `FillReactivationGrid`, the last lines of the loop |
 | LB3 | The number of reminders in the list and the one that chooses the first, second or third letter differ: the list counts every entry, the letters count days for each source; both also count an entry on the very day of the previous recall. The rule is each day and source after the day of the previous recall. **Fixed** | R `GetRecallList`, `GetAddrTableRaw` |
 | LB4 | Rows that are equal in the order chosen change places; grouped by name, two families whose guarantors have the same name are mixed. **Fixed:** in the end by guarantor, due date and `RecallNum`, or by name and `PatNum`, as the service does | R `RecallComparer`; RE `GetReactivationList` |
 | LB5 | Two insurances are named in chance order in the carrier column. **Fixed:** the primary first | R `GetRecallList` |

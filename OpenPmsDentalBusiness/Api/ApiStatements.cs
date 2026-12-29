@@ -77,6 +77,11 @@ namespace OpenPmsDentalBusiness.Api {
 			return FuncGetSessionOverride!=null ? FuncGetSessionOverride() : ApiConnection.GetSession();
 		}
 
+		///<summary>For the reads of the Billing List (BillingReads).</summary>
+		internal static ApiResponse<T> SendRead<T>(ApiCall apiCall) where T:class {
+			return Send<T>(apiCall);
+		}
+
 		private static ApiResponse<T> Send<T>(ApiCall apiCall) where T:class {
 			return GetSession().Send<T>(apiCall);
 		}

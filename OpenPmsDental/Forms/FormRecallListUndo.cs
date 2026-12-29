@@ -6,6 +6,8 @@ using System.Drawing;
 using System.Text;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.RecallsArea;
 
 namespace OpenPmsDental {
 	public partial class FormRecallListUndo:FormODBase {
@@ -22,8 +24,17 @@ namespace OpenPmsDental {
 		private void odDatePicker_DateTextChanged(object sender,EventArgs e) {
 			DateTime date=odDatePicker.GetDateTime();
 			if(date!=DateTime.MinValue) {
-				int count=Commlogs.GetRecallUndoCount(date);
-				labelCount.Text=count.ToString();
+				if(!ApiRouting.IsReadInThisBuild(ApiArea.Recalls)) {
+					labelCount.Text=Commlogs.GetRecallUndoCount(date).ToString();
+					return;
+				}
+				labelCount.Text="";
+				try {
+					labelCount.Text=RecallListReads.GetUndoCount(date).ToString();
+				}
+				catch(ApiException ex) {
+					MessageBox.Show(this,ex.Message);
+				}
 				return;
 			}
 			labelCount.Text="";

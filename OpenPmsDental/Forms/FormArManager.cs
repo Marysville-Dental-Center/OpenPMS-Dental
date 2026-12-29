@@ -397,15 +397,28 @@ namespace OpenPmsDental {
 				gridExcluded.SortForced(sortedByColumnIndexOld,isAscendingOld);
 			}
 			string msgText=Lan.g(this,"Retrieving aging list as of")+" "+MiscData.GetNowDateTime().ToShortDateString()+"...";
+			string error=null;
 			ProgressWin progressOD=new ProgressWin();
 			progressOD.ActionMain=() => { 
 				_listPatAgingSentAll=new List<PatAging>();
 				_listPatAgingUnsentAll=new List<PatAging>();
 				_listPatAgingExcludedAll=new List<PatAging>();
-				List<PatAging> listPatAgingAll=Patients.GetAgingList(_selectedClinicNum);
-				GC.Collect();//necessary because we are in a thread and need to garbage collect before starting the next method or we may get an OOM error
-				Patients.SetDateBalBegan(_selectedClinicNum,ref listPatAgingAll,ref _listClinicBalBegans);
-				GC.Collect();//to reclaim the temporary memory used by the above method
+				List<PatAging> listPatAgingAll;
+				if(IsReadThroughApi) {
+					try {
+						listPatAgingAll=OpenPmsDentalBusiness.Api.PatientLists.PatientListCalls.GetReceivableAccounts(_selectedClinicNum);
+					}
+					catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+						error=ex.Message;
+						return;
+					}
+				}
+				else {
+					listPatAgingAll=Patients.GetAgingList(_selectedClinicNum);
+					GC.Collect();//necessary because we are in a thread and need to garbage collect before starting the next method or we may get an OOM error
+					Patients.SetDateBalBegan(_selectedClinicNum,ref listPatAgingAll,ref _listClinicBalBegans);
+					GC.Collect();//to reclaim the temporary memory used by the above method
+				}
 				foreach(PatAging ptAgeCur in listPatAgingAll) {
 					if(_collectionBillType!=null && ptAgeCur.BillingType==_collectionBillType.DefNum) {
 						_listPatAgingSentAll.Add(ptAgeCur);
@@ -420,7 +433,13 @@ namespace OpenPmsDental {
 			};
 			progressOD.StartingMessage=msgText;
 			progressOD.ShowDialog();
+			if(error!=null) {
+				MessageBox.Show(this,error);
+			}
 		}
+
+		///<summary>READS-RECALLS, section 8.</summary>
+		private static bool IsReadThroughApi => OpenPmsDentalBusiness.Api.ApiRouting.IsReadInThisBuild(OpenPmsDentalBusiness.Api.ApiArea.Patients);
 		
 		private void FillGrids(bool retainSelection=true) {
 			FillGridUnsent(retainSelection);
@@ -1321,9 +1340,11 @@ namespace OpenPmsDental {
 			}
 			//Warn of any outstanding claims
 			//Every selected account that has them, not only the first (docs/port-notes/READS-RECALLS.md, section 8): each is restricted below when staff say so.
-			List<long> listGuarNumsOutstanding=Claims.GetGuarantorsWithOutstanding(listPatAging.Select(x => x.PatNum).ToList());
-			List<Family> listFamiliesOutstanding=listGuarNumsOutstanding.Count==0 ? new List<Family>() : Patients.GetFamilies(listGuarNumsOutstanding);
-			bool outstandingFound=listFamiliesOutstanding.Count>0;
+			//Through the API the list says it itself; it leaves capitation claims out.
+			List<long> listGuarNumsOutstanding=IsReadThroughApi ? listPatAging.FindAll(x => x.HasInsPending).Select(x => x.PatNum).ToList()
+				: Claims.GetGuarantorsWithOutstanding(listPatAging.Select(x => x.PatNum).ToList());
+			List<Family> listFamiliesOutstanding=listGuarNumsOutstanding.Count==0 || IsReadThroughApi ? new List<Family>() : Patients.GetFamilies(listGuarNumsOutstanding);
+			bool outstandingFound=listGuarNumsOutstanding.Count>0;
 			if(outstandingFound) {
 				string message=Lan.g(this,"There are outstanding claims on one or more of the selected accounts. Send this patient"
 					+" to Transworld for account collection services anyway?");
@@ -1491,6 +1512,9 @@ namespace OpenPmsDental {
 				if(MsgBox.Show(MsgBoxButtons.YesNo,message)) {
 					List<long> listPatNumsRestricted=new List<long>();
 					SetupListsL.TrySave(() => {
+						if(IsReadThroughApi) {
+							listGuarNumsOutstanding.ForEach(x => listPatNumsRestricted.AddRange(OpenPmsDentalBusiness.Api.PatientsArea.PatientSaves.RestrictFamily(x)));
+						}
 						for(int i=0;i<listFamiliesOutstanding.Count;i++) { //Restrict each family member and keep track of which PatNums were restricted
 							listPatNumsRestricted.AddRange(PatRestrictions.InsertForFam(listFamiliesOutstanding[i],PatRestrict.ApptSchedule));
 						}

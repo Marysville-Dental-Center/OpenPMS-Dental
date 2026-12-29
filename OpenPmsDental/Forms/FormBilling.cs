@@ -85,11 +85,11 @@ namespace OpenPmsDental {
 			ListStatementNumsEmailCreated=new List<long>();
 			if(listStatementNumsEmail.Count>0) {
 				//Select them in the grid too, so the window shows what is being sent.
-				gridBill.SetAll(false);
-				for(int i=0;i<gridBill.ListGridRows.Count;i++) {
-					if(listStatementNumsEmail.Contains(PIn.Long(((DataRow)gridBill.ListGridRows[i].Tag)["StatementNum"].ToString()))) {
-						gridBill.SetSelected(i,true);
-					}
+				if(IsReadThroughApi && _apiList?.Shown==null) {
+					_listStatementNumsToSelect=listStatementNumsEmail;//the list is on its way
+				}
+				else {
+					SelectStatements(listStatementNumsEmail);
 				}
 				SendStatements(listStatementNumsEmail);
 			}
@@ -101,7 +101,19 @@ namespace OpenPmsDental {
 			}
 		}
 
+		private void SelectStatements(List<long> listStatementNums) {
+			gridBill.SetAll(false);
+			for(int i=0;i<gridBill.ListGridRows.Count;i++) {
+				if(listStatementNums.Contains(GetStatementNum(i))) {
+					gridBill.SetSelected(i,true);
+				}
+			}
+		}
+
 		public override void ProcessSignalODs(List<Signalod> listSignalods) {
+			if(IsReadThroughApi) {
+				return;//its events say in the title that something changed
+			}
 			if(listSignalods.Any(x=>x.IType==InvalidType.BillingList)){
 				FillGrid();//Signals refresh about every 6 seconds so the data validation for the dates shouldn't be an issue here
 			}
@@ -109,6 +121,11 @@ namespace OpenPmsDental {
 
 		///<summary>Use UI selections to get statement datatable. Used to originate billing run, also called again on resume after billing pause.</summary>
 		private DataTable GetBillingDataTable() {
+			(DateTime dateFrom,DateTime dateTo,List<long> listClinicNums)=GetFilters();
+			return Statements.GetBilling(radioSent.Checked,comboOrder.SelectedIndex,dateFrom,dateTo,listClinicNums);
+		}
+
+		private (DateTime dateFrom,DateTime dateTo,List<long> listClinicNums) GetFilters() {
 			DateTime dateFrom=PIn.Date(textDateStart.Text);
 			//If textDateEnd is empty then will assume dateTo is far in future(2200,1,1) in order to get all statements.
 			DateTime dateTo=new DateTime(2200,1,1);
@@ -120,14 +137,38 @@ namespace OpenPmsDental {
 			if(PrefC.HasClinicsEnabled && comboClinic.ListClinicNumsToShow.Count>0) {
 				clinicNums.AddRange(comboClinic.ListClinicNumsToShow);
 			}
-			return Statements.GetBilling(radioSent.Checked,comboOrder.SelectedIndex,dateFrom,dateTo,clinicNums);
+			return (dateFrom,dateTo,clinicNums);
 		}
 
 		///<summary>We will always try to preserve the selected bills as well as the scroll postition.</summary>
 		private void FillGrid() {
+			if(IsReadThroughApi) {
+				Reads_Ask();
+				return;
+			}
 			int scrollPos=gridBill.ScrollValue;
 			List<long> selectedKeys=gridBill.SelectedIndices.OfType<int>().Select(x => PIn.Long(((DataRow)gridBill.ListGridRows[x].Tag)["StatementNum"].ToString())).ToList();
-			DataTable table=GetBillingDataTable();
+			ShowBills(GetBillingDataTable());
+			if(_isInitial){
+				gridBill.SetAll(true);
+				_isInitial=false;
+			}
+			else {
+				for(int i=0;i<gridBill.ListGridRows.Count;i++) {
+					gridBill.SetSelected(i,selectedKeys.Contains(GetStatementNum(i)));
+				}
+			}
+			gridBill.ScrollValue=scrollPos;
+			ShowCounts();
+		}
+
+		private void ShowCounts() {
+			labelTotal.Text=Lan.g(this,"Total=")+gridBill.ListGridRows.Count.ToString();
+			labelSelected.Text=Lan.g(this,"Selected=")+gridBill.SelectedIndices.Length.ToString();
+		}
+
+		///<summary>The rows, from the database or from the OpenPMS API.</summary>
+		private void ShowBills(DataTable table) {
 			gridBill.BeginUpdate();
 			gridBill.Columns.Clear();
 			GridColumn column=null;
@@ -185,18 +226,7 @@ namespace OpenPmsDental {
 				gridBill.ListGridRows.Add(row);
 			}
 			gridBill.EndUpdate();
-			if(_isInitial){
-				gridBill.SetAll(true);
-				_isInitial=false;
-			}
-			else {
-				for(int i=0;i<gridBill.ListGridRows.Count;i++) {
-					gridBill.SetSelected(i,selectedKeys.Contains(PIn.Long(((DataRow)gridBill.ListGridRows[i].Tag)["StatementNum"].ToString())));
-				}
-			}
-			gridBill.ScrollValue=scrollPos;
-			labelTotal.Text=Lan.g(this,"Total=")+table.Rows.Count.ToString();
-			labelSelected.Text=Lan.g(this,"Selected=")+gridBill.SelectedIndices.Length.ToString();
+			ShowCounts();
 		}
 
 		private void FillComboEmail() {
@@ -240,6 +270,7 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Please fix data entry errors first.");
 				return;
 			}
+			_apiList?.Forget();
 			FillGrid();
 		}
 
@@ -248,6 +279,11 @@ namespace OpenPmsDental {
 		}
 
 		private void gridBill_CellDoubleClick(object sender,ODGridClickEventArgs e) {
+			using IDisposable saves=Reads_BeginSaves();
+			if(IsReadThroughApi) {
+				ShowStatementOptions(GetStatementNum(e.Row));
+				return;
+			}
 			Statement statement=Statements.GetStatement(PIn.Long(((DataRow)gridBill.ListGridRows[e.Row].Tag)["StatementNum"].ToString()));
 			ShowStatementOptions(statement);
 		}
@@ -274,12 +310,20 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Please select one or more bills first.");
 				return;
 			}
+			using IDisposable saves=Reads_BeginSaves();
 			using FormStatementOptions FormStatementOptions=new FormStatementOptions(true);
 			List<long> listStatementNums=new List<long>();
 			foreach(int index in gridBill.SelectedIndices) {
 				listStatementNums.Add(PIn.Long(((DataRow)gridBill.ListGridRows[index].Tag)["StatementNum"].ToString()));
 			}
-			List<Statement> listStatementsSelected=Statements.GetStatements(listStatementNums);
+			if(IsReadThroughApi && listStatementNums.Count==1) {
+				ShowStatementOptions(listStatementNums[0]);
+				return;
+			}
+			List<Statement> listStatementsSelected=GetStatementsChosen(listStatementNums);
+			if(listStatementsSelected==null) {
+				return;
+			}
 			if(listStatementsSelected.Count==1) {
 				ShowStatementOptions(listStatementsSelected[0]);
 				return;
@@ -296,7 +340,12 @@ namespace OpenPmsDental {
 				MsgBox.Show(stringWarning);
 			}
 			if(listStatementsSelected.Count==1) {
-				ShowStatementOptions(listStatementsSelected[0]);
+				if(IsReadThroughApi) {
+					ShowStatementOptions(listStatementsSelected[0].StatementNum);
+				}
+				else {
+					ShowStatementOptions(listStatementsSelected[0]);
+				}
 				return;
 			}
 			FormStatementOptions.ListStatements=listStatementsSelected;
@@ -539,7 +588,10 @@ namespace OpenPmsDental {
 			labelEmailed.Text=Lan.g(this,"E-mailed=")+"0";
 			labelSentElect.Text=Lan.g(this,"SentElect=")+"0";
 			//The API sends electronic statements as they are; the question about the whole account history stays the program's (sendStatements).
-			List<Statement> listStatements=Statements.GetStatements(listStatementNums);
+			List<Statement> listStatements=GetStatementsChosen(listStatementNums);
+			if(listStatements==null) {
+				return;
+			}
 			//Each statement's mode, for the words of a skip reason that depend on it (ChannelUnavailable: e-mail or the statement service not set up).
 			Dictionary<long,StatementMode> dictModes=listStatements.GroupBy(x => x.StatementNum).ToDictionary(x => x.Key,x => x.First().Mode_);
 			Statement statementElectronic=listStatements.FirstOrDefault(x => x.Mode_==StatementMode.Electronic);
@@ -574,6 +626,7 @@ namespace OpenPmsDental {
 					break;
 				}
 			}
+			_apiList?.Forget();//the run saves by itself, after the answer that started it
 			FillGrid();
 		}
 
@@ -612,18 +665,21 @@ namespace OpenPmsDental {
 				index=Math.Max(0,inputBox.SelectedIndex);
 			}
 			StatementRunL.PrintMailing(this,listWorkflowStatementMailings[index].MailingNum);
+			_apiList?.Forget();
 			FillGrid();
 		}
 
 		///<summary>Includes a FillGrid().</summary>
-		private void ShowStatementOptions(Statement statement) {
+		private void ShowStatementOptions(Statement statement,OpenPmsDentalBusiness.Api.StatementsArea.StatementEditAnswer statementEditAnswer=null) {
 			using FormStatementOptions formStatementOptions=new FormStatementOptions(true);
 			if(statement==null) {
 				MsgBox.Show(this,"The statement has been deleted.");
+				_apiList?.Forget();
 				FillGrid();
 				return;
 			}
 			formStatementOptions.StatementCur=statement;
+			formStatementOptions.StatementEditAnswerCur=statementEditAnswer;
 			formStatementOptions.ShowBillTransSinceZero=ShowBillTransSinceZero;
 			formStatementOptions.ShowDialog();
 			//Could be changes even if not hit OK. Example: printing.

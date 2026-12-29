@@ -1,6 +1,6 @@
 // API-READS, RD-2 (docs/port-notes/READS-RECALLS.md, sections 1 to 3): the three tabs of the Recall List through the OpenPMS API: what each asks (listRecallList, listRecallReminders,
 // listReactivationList), and the answers for the tabs Reminders and Reactivations made into what the window draws from the database today. Facts come from the API; the words are made here.
-// Off in this build: nothing calls it before the windows are moved.
+// Off in this build (ApiRouting.AreasReadInThisBuild).
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -99,6 +99,16 @@ namespace OpenPmsDentalBusiness.Api.RecallsArea {
 				("GroupByFamily",ToFlag(reactivationListFilter.DoGroupFamilies)),
 				("Order",ToOrder(reactivationListFilter.Sort)),
 			});
+		}
+
+		public static ApiListQuestion AskRecalls(RecallListFilter recallListFilter) => new ApiListQuestion(ApiOperations.ListRecallList,OfRecalls(recallListFilter));
+
+		public static ApiListQuestion AskReminders(DateTime dateFrom,DateTime dateTo,IReadOnlyList<long> listClinicNums) {
+			return new ApiListQuestion(ApiOperations.ListRecallReminders,OfReminders(dateFrom,dateTo,listClinicNums));
+		}
+
+		public static ApiListQuestion AskReactivations(ReactivationListFilter reactivationListFilter,int countContactMax) {
+			return new ApiListQuestion(ApiOperations.ListReactivationList,OfReactivations(reactivationListFilter,countContactMax));
 		}
 
 		private static string ToOrder(RecallListSort recallListSort) {
@@ -216,6 +226,80 @@ namespace OpenPmsDentalBusiness.Api.RecallsArea {
 			}
 			return table;
 		}
+
+		#region What is asked when it is needed. Each waits for the answer and throws ApiException.
+		///<summary>As Recalls.GetAddrTable: for the labels, postcards and e-mails of the recalls chosen, as they are now.</summary>
+		public static DataTable GetRecallAddresses(List<long> listRecallNums,bool isGrouped) {
+			DataTable tableRaw=new DataTable();
+			foreach(string name in new[] { "RecallNum","PatNum","DateDue","numberOfReminders","LName","FName","MiddleI","Preferred","Email","Address","Address2","City","State","Zip","ClinicNum","Language","Guarantor",
+				"guarLName","guarFName","guarEmail","guarAddress","guarAddress2","guarCity","guarState","guarZip","guarClinicNum","guarLanguage" })
+			{
+				tableRaw.Columns.Add(name);
+			}
+			foreach(long[] arrayRecallNums in listRecallNums.Distinct().Chunk(ApiTransport.ValuesPerCall)) {
+				foreach(RecallListRow item in Read<RecallListRowList>(ApiOperations.ListRecallList,GetChosen(ApiOperations.ListRecallList,"RecallNums",arrayRecallNums)).Items) {
+					RecallListRowPatientAddress? patientAddress=item.PatientAddress;
+					RecallListRowGuarantorAddress? guarantorAddress=item.GuarantorAddress;
+					if(patientAddress==null) {
+						throw ApiRowValues.MakeInvalidAnswer(ApiOperations.ListRecallList.OperationId,nameof(item.PatientAddress));
+					}
+					tableRaw.Rows.Add(ToText(item.RecallNum),ToText(item.PatNum),ToDate(item.DateDue).ToShortDateString(),ToText(item.NumReminders??0),item.LName??"",item.FName??"",item.MiddleI??"",item.Preferred??"",
+						item.Email??"",patientAddress.Address,patientAddress.Address2,patientAddress.City,patientAddress.State,patientAddress.Zip,ToText(patientAddress.ClinicNum??0),patientAddress.Language,
+						ToText(item.Guarantor??0),item.GuarantorLName??"",item.GuarantorFName??"",item.GuarantorEmail??"",guarantorAddress?.Address??"",guarantorAddress?.Address2??"",guarantorAddress?.City??"",
+						guarantorAddress?.State??"",guarantorAddress?.Zip??"",ToText(guarantorAddress?.ClinicNum??0),guarantorAddress?.Language??"");
+				}
+			}
+			return Recalls.MakeAddrTable(tableRaw,listRecallNums,isGrouped);
+		}
+
+		///<summary>As Reactivations.GetAddrTable. Of a guarantor who is not chosen, the number of contacts, which chooses no letter here, is 0, and the preferred name is not known: a letter to the family begins
+		///with the first name.</summary>
+		public static DataTable GetReactivationAddresses(List<long> listPatNums,bool isGrouped) {
+			Dictionary<long,Patient> dictPatients=new Dictionary<long,Patient>();
+			Dictionary<long,Patient> dictGuarantors=new Dictionary<long,Patient>();
+			Dictionary<long,int> dictNumContacts=new Dictionary<long,int>();
+			foreach(long[] arrayPatNums in listPatNums.Distinct().Chunk(ApiTransport.ValuesPerCall)) {
+				foreach(ReactivationListRow item in Read<ReactivationListRowList>(ApiOperations.ListReactivationList,GetChosen(ApiOperations.ListReactivationList,"PatNums",arrayPatNums)).Items) {
+					ReactivationListRowPatientAddress? patientAddress=item.PatientAddress;
+					ReactivationListRowGuarantorAddress? guarantorAddress=item.GuarantorAddress;
+					if(patientAddress==null) {
+						throw ApiRowValues.MakeInvalidAnswer(ApiOperations.ListReactivationList.OperationId,nameof(item.PatientAddress));
+					}
+					dictPatients[item.PatNum]=new Patient { PatNum=item.PatNum,LName=item.LName,FName=item.FName,MiddleI=item.MiddleI,Preferred=item.Preferred,Guarantor=item.Guarantor,Email=item.Email??"",
+						Address=patientAddress.Address,Address2=patientAddress.Address2,City=patientAddress.City,State=patientAddress.State,Zip=patientAddress.Zip,ClinicNum=patientAddress.ClinicNum??0,
+						Language=patientAddress.Language };
+					dictNumContacts[item.PatNum]=item.NumContacts;
+					if(guarantorAddress!=null) {//else their record is gone
+						dictGuarantors[item.Guarantor]=new Patient { PatNum=item.Guarantor,LName=item.GuarantorLName??"",FName=item.GuarantorFName??"",MiddleI="",Preferred="",Guarantor=item.Guarantor,
+							Email=item.GuarantorEmail??"",Address=guarantorAddress.Address,Address2=guarantorAddress.Address2,City=guarantorAddress.City,State=guarantorAddress.State,Zip=guarantorAddress.Zip,
+							ClinicNum=guarantorAddress.ClinicNum??0,Language=guarantorAddress.Language };
+					}
+				}
+			}
+			foreach(Patient patientGuarantor in dictGuarantors.Values.Where(x => dictPatients.ContainsKey(x.PatNum))) {
+				patientGuarantor.Preferred=dictPatients[patientGuarantor.PatNum].Preferred;
+			}
+			return Reactivations.MakeAddrTable(listPatNums,isGrouped,dictPatients,dictGuarantors,x => dictNumContacts.GetValueOrDefault(x));
+		}
+
+		private static JsonObject GetChosen(ApiOperation apiOperation,string name,long[] arrayKeys) {
+			return ApiRecalls.SendRead<JsonObject>(new ApiCall(apiOperation) { Query=new[] { KeyValuePair.Create(name,string.Join(",",arrayKeys.Select(ToText))),KeyValuePair.Create("Parts","Addresses"),
+				KeyValuePair.Create("Limit",ToText(arrayKeys.Length)) } }).Value!;
+		}
+
+		///<summary>As Commlogs.GetRecallUndoCount.</summary>
+		public static int GetUndoCount(DateTime date) {
+			return ApiRecalls.SendRead<CommlogUndoCount>(new ApiCall(ApiOperations.GetRecallUndoCount) { Query=new[] { KeyValuePair.Create("Date",date.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture)) } }).Value!.Count;
+		}
+
+		///<summary>Whether there is an entry of today about recalls in the patient's communication log.</summary>
+		public static bool HasRecallCommlogToday(long patNum) {
+			JsonObject jsonObject=ApiRecalls.SendRead<JsonObject>(new ApiCall(ApiOperations.ListCommlogs) { Query=new[] { KeyValuePair.Create("PatNum",ToText(patNum)),
+				KeyValuePair.Create("CommType",ToText(Commlogs.GetTypeAuto(CommItemTypeAuto.RECALL))),KeyValuePair.Create("DateStart",DateTime.Today.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture)),
+				KeyValuePair.Create("Limit","1") } }).Value!;
+			return jsonObject["Items"] is JsonArray jsonArray ? jsonArray.Count>0 : throw ApiRowValues.MakeInvalidAnswer(ApiOperations.ListCommlogs.OperationId,"Items");
+		}
+		#endregion What is asked when it is needed
 
 		private static T Read<T>(ApiOperation apiOperation,JsonObject jsonObject) where T:class {
 			try {
