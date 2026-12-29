@@ -746,6 +746,19 @@ namespace OpenPmsApi.Tests {
 			StringAssert.Contains(listMessages[0],"These payments are on another deposit already:\r\n"+listNamed[0]+"\r\n\r\n");
 			StringAssert.Contains(listMessages[1],"These payments were changed or deleted meanwhile:\r\n"+listNamed[1]+"\r\n\r\n");
 		}
+
+		///<summary>A payment of an old practice can name a patient who is not there any more: it is shown without a name, as from the database, and keeps nobody from the deposit.</summary>
+		[TestMethod]
+		[Timeout(240000)]
+		public void APayment_WhosePatientIsGone_IsShownWithoutAName() {
+			Crud.PaymentCrud.Insert(new B.Payment { PatNum=987654321,PayDate=_date.AddDays(1),PayAmt=66,PayType=_defNumCheck,CheckNum="2099",BankBranch="98-1",DateEntry=_date });
+			try {
+				WindowRig.Run(() => AssertSame(x => x.ShowNew(),"a patient who is gone","66.00","2099"));
+			}
+			finally {
+				B.DataCore.NonQ("DELETE FROM payment WHERE PatNum=987654321");
+			}
+		}
 		#endregion Saved through the API too
 	}
 }

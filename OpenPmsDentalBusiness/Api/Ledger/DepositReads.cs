@@ -43,9 +43,9 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		private protected DepositAnswer(ApiOperation apiOperation):base(apiOperation) {
 		}
 
-		///<summary>"Last, first" with the middle name, as Patient.GetNameLF.</summary>
+		///<summary>"Last, first" with the middle name, as Patient.GetNameLF. "" for a patient who is not there any more: the payment is shown all the same, as from the database.</summary>
 		public string GetPatientName(long patNum) {
-			return _dictPatients[patNum].GetNameLF();
+			return _dictPatients.TryGetValue(patNum,out DbPatient? patient) ? patient.GetNameLF() : "";
 		}
 
 		private protected void ReadPayments(JsonObject jsonObject) {
@@ -53,9 +53,6 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			ListPayments=ReadFacts<List<DepositPayment>>(Need(jsonObject,"Payments"),"Payments").Select(x => new DbPayment { PayNum=x.PayNum,PayAmt=(double)x.PayAmt,PatNum=x.PatNum??throw MakeInvalid("PatNum"),
 				PayDate=ToDateTime(x.PayDate),PayType=x.PayType??throw MakeInvalid("PayType"),CheckNum=x.CheckNum??throw MakeInvalid("CheckNum"),BankBranch=x.BankBranch??throw MakeInvalid("BankBranch"),
 				ClinicNum=x.ClinicNum??0 }).ToList();
-			if(ListPayments.Any(x => !_dictPatients.ContainsKey(x.PatNum))) {
-				throw MakeInvalid("People");
-			}
 			ListClaimPayments=ReadFacts<List<DepositClaimPayment>>(Need(jsonObject,"ClaimPayments"),"ClaimPayments").Select(x => new DbClaimPayment { ClaimPaymentNum=x.ClaimPaymentNum,CheckAmt=(double)x.CheckAmt,
 				CheckDate=ToDateTime(x.CheckDate),CarrierName=x.CarrierName??throw MakeInvalid("CarrierName"),PayType=x.PayType??throw MakeInvalid("PayType"),CheckNum=x.CheckNum??throw MakeInvalid("CheckNum"),
 				BankBranch=x.BankBranch??throw MakeInvalid("BankBranch"),ClinicNum=x.ClinicNum??0 }).ToList();
