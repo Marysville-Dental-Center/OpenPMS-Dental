@@ -335,11 +335,11 @@ namespace OpenPmsDentalBusiness {
 			public PlanLimits(string patNumStr) {
 				string whereLimit=$@"AND benefit.BenefitType={POut.Enum(InsBenefitType.Limitations)}
 					AND benefit.QuantityQualifier={POut.Enum(BenefitQuantity.None)}";
-				_dictByPlan=Crud.BenefitCrud.SelectMany($@"SELECT benefit.* FROM benefit
-					WHERE benefit.PlanNum!=0 AND benefit.PlanNum IN (SELECT inssub.PlanNum FROM inssub WHERE inssub.InsSubNum IN ({GetSubsStr(patNumStr)})) {whereLimit}")
+				_dictByPlan=BenefitYearlyMaxes.Fill(Crud.BenefitCrud.SelectMany($@"SELECT benefit.* FROM benefit
+					WHERE benefit.PlanNum!=0 AND benefit.PlanNum IN (SELECT inssub.PlanNum FROM inssub WHERE inssub.InsSubNum IN ({GetSubsStr(patNumStr)})) {whereLimit}"))
 					.GroupBy(x => x.PlanNum).ToDictionary(x => x.Key,x => x.ToList());
-				_dictByPatPlan=Crud.BenefitCrud.SelectMany($@"SELECT benefit.* FROM benefit
-					WHERE benefit.PatPlanNum!=0 AND benefit.PatPlanNum IN (SELECT pp.PatPlanNum FROM patplan pp WHERE pp.InsSubNum IN ({GetSubsStr(patNumStr)})) {whereLimit}")
+				_dictByPatPlan=BenefitYearlyMaxes.Fill(Crud.BenefitCrud.SelectMany($@"SELECT benefit.* FROM benefit
+					WHERE benefit.PatPlanNum!=0 AND benefit.PatPlanNum IN (SELECT pp.PatPlanNum FROM patplan pp WHERE pp.InsSubNum IN ({GetSubsStr(patNumStr)})) {whereLimit}"))
 					.GroupBy(x => x.PatPlanNum).ToDictionary(x => x.Key,x => x.ToList());
 			}
 

@@ -33,6 +33,7 @@ autocode: Description='Old auto code'
 autonote: AutoNoteName='Old note' | MainText='Old note'
 autonotecontrol: Descript='Old prompt {key}' | ControlType='Text'
 benefit: PlanNum=7000002 | CovCatNum=7003201 | Percent=80 | CodeNum=0
+benefityearlymax: BenefitNum={first:benefit} | IsSeparate=1
 canadiannetwork: Abbrev='OLD' | Descript='Old network'
 carecreditwebresponse: PayNum=0 | ProcessingStatus='Completed' | Amount=10
 carrier: CarrierName='Old carrier {key}'

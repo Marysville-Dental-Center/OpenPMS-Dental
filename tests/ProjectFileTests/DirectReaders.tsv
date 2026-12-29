@@ -7,6 +7,7 @@
 # Added on purpose since: apptfield, definition, discountplan, discountplansub and securitylog, five SQL reads (READS-APPT, parts 4 and 5): joins and one count in reads that ask the database already, for the first of two stored values of a field, the first entry of an appointment, the name of an unscheduled status and one question for the amounts of all procedures.
 # Added on purpose since: procedurelog, one SQL read (READS-ORTHO, OB1): the first completed banding in the list of automatic ortho claims, by its own number. It goes with the window.
 # Added on purpose since: etrans, one SQL read (Database Maintenance, Etrans): a text whose transaction is still to come is kept. It is the API's maintenance operation when the area is routed.
+# Added on purpose since: benefit and benefityearlymax, six SQL reads (YEARLY-MAX): what staff decided about a limit and the yearly maximum, read with the benefits as long as they are read directly, and Database Maintenance's two checks of it. They go with insurance setup.
 (name at run time)	0	68
 account	1	15
 accountingautopay	1	1
@@ -36,7 +37,8 @@ automationcondition	3	2
 autonote	2	3
 autonotecontrol	2	1
 autonoteproccode	0	1
-benefit	14	24
+benefit	14	27
+benefityearlymax	0	3
 canadiannetwork	1	8
 carecreditwebresponse	10	14
 carrier	7	83

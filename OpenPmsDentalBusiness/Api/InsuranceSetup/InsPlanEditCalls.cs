@@ -250,6 +250,7 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 		public static JsonArray ToJson(IEnumerable<Benefit> enumerableBenefits) {
 			ApiRowTable apiRowTable=ApiRowTables.Get<Benefit>();
 			List<ApiRowField> listFields=apiRowTable.Fields.Where(x => _arrayBenefitColumns.Contains(x.Column.Name)).ToList();
+			bool isYearlyMaximumKept=InsuranceCalls.IsYearlyMaximumKept();
 			return SetupListsApi.Rows(enumerableBenefits,x => {
 				JsonObject jsonObject=new JsonObject { [nameof(Benefit.BenefitNum)]=SetupListsApi.Key(x.BenefitNum),[nameof(InsPlanEditBenefit.IsPatientOwn)]=x.PatPlanNum!=0 };
 				foreach(ApiRowField apiRowField in listFields) {
@@ -260,6 +261,9 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 				}
 				if(x.MonetaryAmt==-1) {
 					jsonObject[nameof(Benefit.MonetaryAmt)]=null;
+				}
+				if(isYearlyMaximumKept) {//only a limit of its own has a decision: the API refuses one on anything else
+					jsonObject[nameof(Benefit.YearlyMaximum)]=SetupListsApi.Name(Benefits.IsLimitOfItsOwn(x) ? x.YearlyMaximum : EnumYearlyMaximum.Undecided);
 				}
 				return jsonObject;
 			});

@@ -451,6 +451,7 @@ namespace OpenPmsDentalBusiness{
 					RemoveAssignedUser(patPlans[i]);
 					command="DELETE FROM patplan WHERE PatPlanNum="+POut.Long(patPlanNum);
 					Db.NonQ(command);
+					BenefitYearlyMaxes.DeleteForBenefits("PatPlanNum="+POut.Long(patPlanNum));
 					command="DELETE FROM benefit WHERE PatPlanNum=" +POut.Long(patPlanNum);
 					Db.NonQ(command);
 					InsVerifies.DeleteByFKey(patPlanNum,VerifyTypes.PatientEnrollment);
@@ -500,6 +501,7 @@ namespace OpenPmsDentalBusiness{
 			InsuranceCalls.CheckDirect("PatPlans.DeleteNonContiguous");
 			string command="DELETE FROM patplan WHERE PatPlanNum="+POut.Long(patPlanNum);
 			Db.NonQ(command);
+			BenefitYearlyMaxes.DeleteForBenefits("PatPlanNum="+POut.Long(patPlanNum));
 			command="DELETE FROM benefit WHERE PatPlanNum=" +POut.Long(patPlanNum);
 			Db.NonQ(command);
 			InsVerifies.DeleteByFKey(patPlanNum,VerifyTypes.PatientEnrollment);

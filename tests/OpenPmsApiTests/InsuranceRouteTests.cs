@@ -11,6 +11,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.InsuranceSetup;
+using OpenPmsDentalBusiness.Api.Rows;
 using OpenPmsDentalBusiness.Api.SetupLists;
 
 namespace OpenPmsApi.Tests {
@@ -170,6 +171,71 @@ namespace OpenPmsApi.Tests {
 			body=JsonNode.Parse(_kit.GetBody())!.AsObject();
 			_kit.AssertRequests("GET /insplans/5/Edit","POST /insplans/Save");
 			Assert.IsFalse(body.ContainsKey("PatPlanNum") || body.ContainsKey("InsSubNum"));
+		}
+
+		///<summary>Whether a limit uses up the yearly maximum goes along as soon as the API keeps it. One that does not know the member would refuse the save.</summary>
+		[TestMethod]
+		public void PlanSave_SendsYearlyMaximum_WhenTheApiKeepsIt() {
+			Benefit makeLimit(EnumYearlyMaximum yearlyMaximum) => InsuranceKit.Filled(new Benefit { BenefitNum=20,PlanNum=5,BenefitType=InsBenefitType.Limitations,CodeGroupNum=6,Percent=-1,MonetaryAmt=900,
+				TimePeriod=BenefitTimePeriod.CalendarYear,YearlyMaximum=yearlyMaximum });
+			InsPlanEditRequest makeEdit() {
+				InsPlanEditRequest request=MakeEdit();
+				request.ListBenefits=new List<Benefit> { makeLimit(EnumYearlyMaximum.Undecided),MakeBenefit(21,80) };
+				request.ListBenefitsOriginal=new List<Benefit> { makeLimit(EnumYearlyMaximum.Undecided),MakeBenefit(21,80) };
+				_kit.Lists.Documents[EDIT]=ToEdit(request);
+				request.ListBenefits[0]=makeLimit(EnumYearlyMaximum.Separate);
+				return request;
+			}
+			Assert.IsFalse(InsuranceCalls.IsYearlyMaximumKept(),"The server of this test doesn't list the feature.");
+			Assert.IsFalse(SaveAndTakeBody(makeEdit()).ContainsKey("Benefits"),"Nothing else was changed.");
+			InsuranceCalls.FuncIsYearlyMaximumKeptOverride=() => true;
+			try {
+				JsonArray benefits=SaveAndTakeBody(makeEdit())["Benefits"]!.AsArray();
+				Assert.AreEqual("Separate Undecided",string.Join(" ",benefits.Select(x => (string?)x!["YearlyMaximum"])));
+			}
+			finally {
+				InsuranceCalls.FuncIsYearlyMaximumKeptOverride=null;
+			}
+		}
+
+		///<summary>A marked limit that becomes another kind of row loses its mark in the same save: the API refuses it with yearly_maximum_is_set otherwise, and with not_a_limit when the mark is sent along.</summary>
+		[TestMethod]
+		public void PlanSave_AMarkedLimitThatBecomesAnotherKindOfRow_IsUndecided() {
+			Benefit benefit=InsuranceKit.Filled(new Benefit { BenefitNum=20,PlanNum=5,BenefitType=InsBenefitType.Limitations,CodeGroupNum=6,Percent=-1,MonetaryAmt=900,TimePeriod=BenefitTimePeriod.CalendarYear,
+				YearlyMaximum=EnumYearlyMaximum.Separate });
+			InsuranceCalls.FuncIsYearlyMaximumKeptOverride=() => true;
+			try {
+				foreach((string what,Action<Benefit> change) in new (string,Action<Benefit>)[] { ("a deductible",x => x.BenefitType=InsBenefitType.Deductible),("no amount",x => x.MonetaryAmt=-1),
+					("a frequency",x => { x.MonetaryAmt=-1; x.QuantityQualifier=BenefitQuantity.Years; x.Quantity=5; }),("the yearly maximum itself",x => x.CodeGroupNum=0) })
+				{
+					InsPlanEditRequest request=MakeEdit();
+					request.ListBenefits=new List<Benefit> { benefit.Copy() };
+					request.ListBenefitsOriginal=new List<Benefit> { benefit.Copy() };
+					_kit.Lists.Documents[EDIT]=ToEdit(request);
+					change(request.ListBenefits[0]);
+					JsonNode jsonNodeBenefit=SaveAndTakeBody(request)["Benefits"]!.AsArray().Single()!;
+					Assert.AreEqual((20L,"Undecided"),((long)jsonNodeBenefit["BenefitNum"]!,(string?)jsonNodeBenefit["YearlyMaximum"]),what);
+				}
+			}
+			finally {
+				InsuranceCalls.FuncIsYearlyMaximumKeptOverride=null;
+			}
+		}
+
+		///<summary>An answer without the member, from an API that does not keep it yet: undecided, the box is grey and nothing is sent. The table is not asked: this test has no database, so a query would throw.</summary>
+		[TestMethod]
+		public void AnAnswerWithoutYearlyMaximum_IsUndecided() {
+			Benefit benefit=InsuranceKit.Filled(new Benefit { BenefitNum=20,PlanNum=5,BenefitType=InsBenefitType.Limitations,CodeGroupNum=6,Percent=-1,MonetaryAmt=900,TimePeriod=BenefitTimePeriod.CalendarYear });
+			JsonObject jsonObject=InsuranceKit.ToJson(benefit);
+			Assert.IsFalse(jsonObject.ContainsKey("YearlyMaximum"));
+			EnumYearlyMaximum read() => ((Benefit)ApiRowValues.FromRead(ApiRowTables.Get<Benefit>(),jsonObject,"listBenefits")).YearlyMaximum;
+			Assert.AreEqual(EnumYearlyMaximum.Undecided,read());
+			Assert.IsFalse(InsuranceCalls.IsYearlyMaximumKept(),"The box is grey.");
+			Assert.IsFalse(InsPlanEditCalls.ToJson(new List<Benefit> { benefit })[0]!.AsObject().ContainsKey("YearlyMaximum"));
+			foreach(EnumYearlyMaximum yearlyMaximum in Enum.GetValues<EnumYearlyMaximum>()) {
+				jsonObject["YearlyMaximum"]=yearlyMaximum.ToString();
+				Assert.AreEqual(yearlyMaximum,read());
+			}
 		}
 
 		[TestMethod]

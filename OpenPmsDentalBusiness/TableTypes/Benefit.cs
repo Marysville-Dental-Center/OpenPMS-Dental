@@ -64,6 +64,10 @@ namespace OpenPmsDentalBusiness{
 		///<summary>Added in Open Dental 25.3: comma-separated tooth numbers this benefit row is limited to. Empty for benefits that apply to every
 		///tooth. The column is nullable (varchar(255) DEFAULT NULL), which loads as an empty string.</summary>
 		public string ToothRange;
+		///<summary>Not a column: the decision of the fork table benefityearlymax, for a limit of its own (Benefits.IsLimitOfItsOwn): whether what insurance pays under it uses up the yearly maximum. Filled wherever benefits are
+		///read, saved with the benefit (BenefitYearlyMaxes).</summary>
+		[CrudColumn(IsNotDbColumn=true)]
+		public EnumYearlyMaximum YearlyMaximum;
 
 		public Benefit() {
 			Percent=-1;
@@ -120,6 +124,10 @@ namespace OpenPmsDentalBusiness{
 			}
 			if(!string.IsNullOrWhiteSpace(ToothRange)) {//Open Dental 25.3: an exclusion limited to teeth.
 				retVal+=", teeth "+Tooth.DisplayToothList(ToothRange);
+			}
+			string yearlyMaximum=BenefitYearlyMaxRules.GetDecidedText(this);
+			if(yearlyMaximum!="") {
+				retVal+=", "+yearlyMaximum;
 			}
 			return retVal;
 		}
@@ -261,7 +269,8 @@ namespace OpenPmsDentalBusiness{
 				|| CoverageLevel     != ben.CoverageLevel
 				|| CodeGroupNum      != ben.CodeGroupNum
 				|| TreatArea         != ben.TreatArea
-				|| (ToothRange??"")  != (ben.ToothRange??"")) 
+				|| (ToothRange??"")  != (ben.ToothRange??"")
+				|| YearlyMaximum     != ben.YearlyMaximum) 
 			{
 				return false;
 			}
@@ -319,6 +328,16 @@ namespace OpenPmsDentalBusiness{
 			return(ben1.CompareTo(ben2));
 		}
 
+	}
+
+	///<summary>Whether what insurance pays under a limit on one kind of service uses up the yearly maximum (docs/specs/yearly-maximum-mark.md).</summary>
+	public enum EnumYearlyMaximum {
+		///<summary>Nobody decided it. The estimate goes by the way the limit was entered.</summary>
+		Undecided,
+		///<summary>It uses up the yearly maximum, and the yearly maximum holds for this kind of service too.</summary>
+		Counts,
+		///<summary>It does not, and a yearly maximum that is used up leaves this limit as it is.</summary>
+		Separate
 	}
 
 	///<summary>Used in Benefit frequency limitation because using QuantityQualifier and TimePeriod is too hard for user to understand. so this just combines those two fields.</summary>

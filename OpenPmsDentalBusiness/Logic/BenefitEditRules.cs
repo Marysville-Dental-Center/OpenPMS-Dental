@@ -218,6 +218,10 @@ namespace OpenPmsDentalBusiness {
 			if(isPat) {
 				listParts.Add(Lans.g("BenefitEditRules","Patient Override"));
 			}
+			string yearlyMaximum=BenefitYearlyMaxRules.GetDecidedText(benefit);
+			if(yearlyMaximum!="") {
+				listParts.Add(yearlyMaximum);
+			}
 			return GetTypeName(benefit.BenefitType)+": "+string.Join(", ",listParts);
 		}
 

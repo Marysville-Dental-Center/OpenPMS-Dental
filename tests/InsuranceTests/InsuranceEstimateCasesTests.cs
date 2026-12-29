@@ -88,6 +88,9 @@ namespace InsuranceTests {
 					}
 					benefit.CodeGroupNum=dictionaryCodeGroupNums[codes];
 				}
+				if(element.TryGetProperty("YearlyMaximum",out JsonElement _)) {//absent: nobody decided
+					benefit.YearlyMaximum=Is(element,"YearlyMaximum","Separate","Counts") ? EnumYearlyMaximum.Separate : EnumYearlyMaximum.Counts;
+				}
 				listBenefits.Add(benefit);
 			}
 			listBenefits.Sort();//as Benefits.Refresh gives them

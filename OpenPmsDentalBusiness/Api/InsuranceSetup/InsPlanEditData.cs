@@ -176,7 +176,9 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 				if(jsonObject[nameof(Benefit.MonetaryAmt)]==null) {
 					jsonObject[nameof(Benefit.MonetaryAmt)]=-1;
 				}
-				return ToRow(jsonObject,benefit);
+				benefit=ToRow(jsonObject,benefit);
+				benefit.YearlyMaximum=ApiRowValues.ToYearlyMaximum(x);//not a column of the table
+				return benefit;
 			}).ToList();
 			listBenefits.Sort();
 			return listBenefits;

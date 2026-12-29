@@ -12,6 +12,8 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 		///<summary>Where the capabilities list the area's feature, which says that the API does every write of it.</summary>
 		public const string ResourcePath="/insplans";
 		public const string FeatureInsuranceSetupArea="InsuranceSetupArea";
+		///<summary>The API keeps Benefit.YearlyMaximum (docs/specs/yearly-maximum-mark.md, section 7).</summary>
+		public const string FeatureYearlyMaximum="BenefitYearlyMaximum";
 
 		///<summary>The area's rows (tools/api-client/rows.txt).</summary>
 		public static IReadOnlyList<ApiRowTable> Tables { get; }=new[] { ApiRowTables.Get<InsPlan>(),ApiRowTables.Get<InsSub>(),ApiRowTables.Get<PatPlan>(),ApiRowTables.Get<Benefit>(),

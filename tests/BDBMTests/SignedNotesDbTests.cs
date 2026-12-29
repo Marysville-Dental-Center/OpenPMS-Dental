@@ -215,7 +215,7 @@ namespace BDBMTests {
 
 		#region Zero dates
 		///<summary>Every column where DEFAULT is a zero date itself, or there is no default: the schema's own, all of them.</summary>
-		private static readonly string[] _arrayColumnsZero={ "anestheticrecord.AnestheticDate","anesthmedsintake.IntakeDate","anesthmedsinventoryadj.TimeStamp","commlog.CommDateTime",
+		private static readonly string[] _arrayColumnsZero={ "anestheticrecord.AnestheticDate","anesthmedsintake.IntakeDate","anesthmedsinventoryadj.TimeStamp","benefityearlymax.BenefitDateTEntry","commlog.CommDateTime",
 			"emailmessage.MsgDateTime","payment.PayDate","payplan.PayPlanDate","paysplit.ProcDate","perioexam.ExamDate","refattach.RefDate","rxpat.RxDate","schedule.SchedDate",
 			"screen.Birthdate","screengroup.SGDate","securitylog.LogDateTime" };
 

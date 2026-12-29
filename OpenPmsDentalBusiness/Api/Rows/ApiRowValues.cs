@@ -324,6 +324,9 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 				apiRowField.FieldInfo.SetValue(row,"");//the program's rows have no null text
 			}
 			row.SetColumnsNotKnown(apiRowTable.Fields.Select(x => x.Column.Name).Where(x => row.IsColumnNotKnown(x)).Concat(apiRowTable.NotServed.Keys).ToArray());
+			if(row is Benefit benefit) {
+				benefit.YearlyMaximum=ToYearlyMaximum(jsonObject);
+			}
 			return row;
 		}
 
@@ -336,6 +339,12 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 				object? value=FromAnswer(apiRowField,jsonObject,operationId);
 				apiRowField.FieldInfo.SetValue(row,apiRowField.Column.Kind==ApiRowKind.Text ? jsonObject[column]?.GetValue<string>()??"" : ToFieldValue(apiRowField,value));
 			}
+		}
+
+		///<summary>What staff decided about a limit and the yearly maximum: a member of every benefit that the API answers with, and no column of the table (docs/specs/yearly-maximum-mark.md, section 7). Undecided when
+		///the API leaves it out.</summary>
+		public static EnumYearlyMaximum ToYearlyMaximum(JsonObject jsonObjectBenefit) {
+			return Enum.TryParse((string?)jsonObjectBenefit[nameof(Benefit.YearlyMaximum)],out EnumYearlyMaximum yearlyMaximum) && Enum.IsDefined(yearlyMaximum) ? yearlyMaximum : EnumYearlyMaximum.Undecided;
 		}
 
 		private static object ToFieldValue(ApiRowField apiRowField,object? value) {

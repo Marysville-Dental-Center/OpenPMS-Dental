@@ -1405,8 +1405,9 @@ namespace OpenPmsDentalBusiness {
 			}
 			#endregion Validation
 			string command="SELECT * FROM benefit WHERE PlanNum="+POut.Long(insPlan.PlanNum);
-			List<Benefit> listBenefits=Crud.BenefitCrud.SelectMany(command);
+			List<Benefit> listBenefits=BenefitYearlyMaxes.Fill(Crud.BenefitCrud.SelectMany(command));
 			if(listBenefits.Count>0) {
+				BenefitYearlyMaxes.DeleteForBenefits("PlanNum="+POut.Long(insPlan.PlanNum));
 				command="DELETE FROM benefit WHERE PlanNum="+POut.Long(insPlan.PlanNum);
 				Db.NonQ(command);
 				//Security.CurUser.UserNum gets set on MT by the DtoProcessor so it matches the user from the client WS.
@@ -1556,7 +1557,8 @@ namespace OpenPmsDentalBusiness {
 			Db.NonQ(command);
 			//benefit.PlanNum -- DELETE unused
 			command="SELECT * FROM benefit WHERE PlanNum="+POut.Long(planNum);
-			List<Benefit> listBenefits=Crud.BenefitCrud.SelectMany(command);
+			List<Benefit> listBenefits=BenefitYearlyMaxes.Fill(Crud.BenefitCrud.SelectMany(command));
+			BenefitYearlyMaxes.DeleteForBenefits("PlanNum="+POut.Long(planNum));
 			command="DELETE FROM benefit WHERE PlanNum="+POut.Long(planNum);
 			Db.NonQ(command);
 			//Security.CurUser.UserNum gets set on MT by the DtoProcessor so it matches the user from the client WS.

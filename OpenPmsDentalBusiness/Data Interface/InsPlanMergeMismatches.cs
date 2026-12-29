@@ -227,7 +227,7 @@ namespace OpenPmsDentalBusiness {
 				return InsuranceLists.GetPlanLevelBenefits(listPlanNums);
 			}
 			string command="SELECT * FROM benefit WHERE PatPlanNum=0 AND PlanNum IN("+string.Join(",",listPlanNums.Select(x => POut.Long(x)))+")";
-			return Crud.BenefitCrud.SelectMany(command);
+			return BenefitYearlyMaxes.Fill(Crud.BenefitCrud.SelectMany(command));
 		}
 
 		private static List<Benefit> GetBenefitsForPlan(Dictionary<long,List<Benefit>> dictBenefits,long planNum) {
@@ -241,7 +241,7 @@ namespace OpenPmsDentalBusiness {
 		public static List<string> GetBenefitKeys(List<Benefit> listBenefits) {
 			return listBenefits.Select(x => string.Join("|",
 				x.CovCatNum,(int)x.BenefitType,x.Percent,x.MonetaryAmt.ToStringNetFx("F2",CultureInfo.InvariantCulture),(int)x.TimePeriod,
-				(int)x.QuantityQualifier,x.Quantity,x.CodeNum,(int)x.CoverageLevel,x.CodeGroupNum,(int)x.TreatArea,x.ToothRange??""))
+				(int)x.QuantityQualifier,x.Quantity,x.CodeNum,(int)x.CoverageLevel,x.CodeGroupNum,(int)x.TreatArea,x.ToothRange??"",(int)x.YearlyMaximum))
 				.OrderBy(x => x,StringComparer.Ordinal)
 				.ToList();
 		}

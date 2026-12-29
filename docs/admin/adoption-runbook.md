@@ -925,6 +925,9 @@ person reads them all):
 - this program's own table of payment plans' skipped periods (step 2026122401, a SQL step, BUGS-LEDGER-75): `TableAdded` for
   `payplanperiodskipped` (0 rows: deleting a payment plan's charge, or moving it to another date, writes a row); step 4's row check prints
   it under "Fork tables:", empty;
+- this program's own table of limits that are separate from the yearly maximum (step 2026122901, a SQL step, YEARLY-MAX): `TableAdded` for
+  `benefityearlymax` (0 rows: Edit Benefit writes a row when staff decide it for a limit); step 4's row check prints it under
+  "Fork tables:", empty;
 - card data in stored notes (step 2026122420, a SQL step, MA-ROUTE-LEDGER): `ColumnChanged` for `payment.PayNote`, `payment.Receipt`, `payconnectresponseweb.PayNote`, `xwebresponse.PayNote`, `creditcard.Note` and `claimpayment.Note`, where step 0.2 counted such notes; step
   4's row check holds each text to what the step makes of the original's, and prints an added `securitylog` entry for each note that the step could not read: look at those;
 - settings of clinics stored without a clinic (step 2026122510, a SQL step): the changes of `clinicpref` where step 0.2 counted such rows; step 4's row check holds the table to exactly those, and `securitylog` to an entry for each;

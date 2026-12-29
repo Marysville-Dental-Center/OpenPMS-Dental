@@ -1455,6 +1455,7 @@ namespace OpenPmsDental {
 			//Clear exising benefits from screen, not db.
 			//Keep all limitation or age limit benefits.
 			List<Benefit> listBenefitsToKeep=_listBenefits.FindAll(x => Benefits.IsFrequencyLimitation(x) || Benefits.IsAgeLimit(x));
+			BenefitYearlyMaxes.CarryOver(_listBenefits.FindAll(x => x.PatPlanNum==0),trojanObject.BenefitList);
 			_listBenefits=new List<Benefit>();
 			_listBenefits.AddRange(listBenefitsToKeep);
 			for(int i=0;i<trojanObject.BenefitList.Count;i++) {
@@ -1836,8 +1837,8 @@ namespace OpenPmsDental {
 							+Lan.g("enumBenefitQuantity",_listBenefits[i].QuantityQualifier.ToString()));
 					}
 				}
-				else {
-					row.Cells.Add("");
+				else {//A limit in money has no quantity: whether it uses up the yearly maximum is there, when somebody decided it.
+					row.Cells.Add(BenefitYearlyMaxRules.GetDecidedText(_listBenefits[i]));
 				}
 				gridBenefits.ListGridRows.Add(row);
 			}

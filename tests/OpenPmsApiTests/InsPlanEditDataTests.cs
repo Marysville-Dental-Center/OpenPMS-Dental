@@ -107,6 +107,16 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("",GetAsked(),"Nothing more was asked.");
 		}
 
+		///<summary>What staff decided about a limit and the yearly maximum is no column of the table: from the member of the answer, and undecided where the API leaves it out.</summary>
+		[TestMethod]
+		public void Opening_TakesTheDecisionAboutTheYearlyMaximum() {
+			JsonObject jsonObjectEdit=MakeEdit();
+			jsonObjectEdit["Benefits"]!.AsArray().Select(x => x!.AsObject()).Single(x => (long)x["BenefitNum"]! ==21)["YearlyMaximum"]="Separate";
+			_api.DictAnswers[EDIT]=jsonObjectEdit;
+			CollectionAssert.AreEquivalent(new[] { (20L,B.EnumYearlyMaximum.Undecided),(21L,B.EnumYearlyMaximum.Separate) },
+				InsPlanEditData.Read(_keys).Benefits.Select(x => (x.BenefitNum,x.YearlyMaximum)).ToList());
+		}
+
 		[TestMethod]
 		public void Adjustment_HasWhatTheListShows_AndTheRestIsNotKnown() {
 			_api.DictAnswers[EDIT]=MakeEdit();

@@ -58,7 +58,11 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 				EmployerName=TextFit.Start(trojanObject.ENAME,ColumnWidths.Get<Employer>(nameof(Employer.EmpName))),GroupName=InsPlans.FitGroupName(trojanObject.PLANDESC),GroupNum=InsPlans.FitGroupNum(trojanObject.POLICYNO),BenefitNotes=trojanObject.BenefitNotes??"",
 				PlanNote=planNote });
 			if(isUpdatingBenefits) {
-				jsonObjectBody[nameof(ApplyTrojanPlanRequest.Benefits)]=InsPlanEditCalls.ToJson(trojanObject.BenefitList);
+				JsonArray jsonArrayBenefits=InsPlanEditCalls.ToJson(trojanObject.BenefitList);
+				foreach(JsonObject jsonObjectBenefit in jsonArrayBenefits.OfType<JsonObject>()) {
+					jsonObjectBenefit.Remove(nameof(Benefit.YearlyMaximum));//Trojan doesn't know it: the API carries over what was decided (docs/specs/yearly-maximum-mark.md, section 5)
+				}
+				jsonObjectBody[nameof(ApplyTrojanPlanRequest.Benefits)]=jsonArrayBenefits;
 			}
 			return InsuranceCalls.Post<TrojanPlanResult>(ApiOperations.ApplyTrojanPlan,jsonObjectBody,timeout:InsuranceCalls.TimeoutMany).PlanNum!=null;
 		}

@@ -1713,14 +1713,19 @@ namespace OpenPmsDentalBusiness {
 			string command;
 			DataTable table;
 			//Every column of the table that says what the benefit is. ToothRange too: the same limit for other teeth is another benefit; null and blank both mean no teeth named.
+			//What staff decided about the yearly maximum too (benefityearlymax): two benefits that differ in it only are both left, for a person to choose. 2: not decided.
 			string[] stringArrayColumns={ "PlanNum","PatPlanNum","CovCatNum","BenefitType","Percent","MonetaryAmt","TimePeriod","QuantityQualifier","Quantity",
 				"CodeNum","CoverageLevel","CodeGroupNum","TreatArea" };
 			string columns=string.Join(",",stringArrayColumns);
+			string commandJoin="LEFT JOIN benefityearlymax ON benefityearlymax.BenefitNum=benefit.BenefitNum AND benefityearlymax.BenefitDateTEntry=benefit.SecDateTEntry ";
 			string commandDuplicates="SELECT ben2.BenefitNum FROM "
-				+"(SELECT MIN(BenefitNum) BenefitNumKept,"+columns+",IFNULL(ToothRange,'') Teeth FROM benefit GROUP BY "+columns+",IFNULL(ToothRange,'') "
+				+"(SELECT MIN(benefit.BenefitNum) BenefitNumKept,"+columns+",IFNULL(ToothRange,'') Teeth,IFNULL(benefityearlymax.IsSeparate,2) Mark FROM benefit "+commandJoin
+				+"GROUP BY "+columns+",IFNULL(ToothRange,''),IFNULL(benefityearlymax.IsSeparate,2) "
 				+"HAVING COUNT(*) > 1) ben "
 				+"INNER JOIN benefit ben2 ON "+string.Join(" AND ",stringArrayColumns.Select(x => "ben."+x+"=ben2."+x))+" AND ben.Teeth=IFNULL(ben2.ToothRange,'') "
-				+"AND ben.BenefitNumKept!=ben2.BenefitNum";
+				+"AND ben.BenefitNumKept!=ben2.BenefitNum "
+				+commandJoin.Replace("benefit.","ben2.")
+				+"WHERE ben.Mark=IFNULL(benefityearlymax.IsSeparate,2)";
 			switch(dbmMode) {
 				case DbmMode.Check:
 					command="SELECT COUNT(*) DuplicateCount FROM ("+commandDuplicates+") ben4";
@@ -1750,6 +1755,7 @@ namespace OpenPmsDentalBusiness {
 						}
 						int numFixed=0;
 						if(listBenefitNums.Count>0) {
+							BenefitYearlyMaxes.DeleteForBenefits("BenefitNum IN ("+string.Join(",",listBenefitNums)+")");
 							command="DELETE FROM benefit WHERE BenefitNum IN ("+string.Join(",",listBenefitNums)+")";
 							numFixed=(int)Db.NonQ(command);
 							Crud.DbmLogCrud.InsertMany(listDbmlogs);
@@ -5636,6 +5642,7 @@ namespace OpenPmsDentalBusiness {
 					where+="AND NOT EXISTS(SELECT * FROM insplan WHERE insplan.PlanNum=benefit.PlanNum)";
 					command="SELECT * FROM benefit "+where;
 					List<Benefit> listBenefits=Crud.BenefitCrud.SelectMany(command);
+					BenefitYearlyMaxes.DeleteForBenefits(where.Substring("WHERE ".Length));
 					command="DELETE FROM benefit "+where;
 					numFixed=(int)Db.NonQ(command);
 					for(int i=0;i<listBenefits.Count;i++){

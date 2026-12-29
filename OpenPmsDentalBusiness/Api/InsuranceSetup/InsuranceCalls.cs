@@ -37,6 +37,19 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 				: ApiRouting.AreasInThisBuild.Contains(ApiArea.InsuranceSetup));
 		}
 
+		///<summary>For tests: answers IsYearlyMaximumKept instead of the server's features.</summary>
+		public static Func<bool>? FuncIsYearlyMaximumKeptOverride { get; set; }
+
+		///<summary>Whether a save keeps what staff decide about a limit and the yearly maximum (Benefit.YearlyMaximum): the program's own saves do, the API's when it says so. Sends nothing, never throws: for a window's
+		///layout. Without it nothing is sent, and a decision that is there already is still shown and used.</summary>
+		public static bool IsYearlyMaximumKept() {
+			if(FuncIsYearlyMaximumKeptOverride!=null) {
+				return FuncIsYearlyMaximumKeptOverride();
+			}
+			return !IsOn() || (ApiConnection.GetCapabilities() is SystemCapabilities systemCapabilities
+				&& ApiRouting.IsFeatureServed(systemCapabilities,InsuranceOperations.ResourcePath,InsuranceOperations.FeatureYearlyMaximum));
+		}
+
 		///<summary>First in a writer that no routed save calls (InsPlans.Insert, Benefits.UpdateList, ...): were it called, it would write beside the API, so it
 		///stops and names itself.</summary>
 		public static void CheckDirect(string method) {

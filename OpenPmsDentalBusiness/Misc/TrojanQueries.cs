@@ -102,7 +102,9 @@ namespace OpenPmsDentalBusiness {
 				+"WHERE PlanNum="+POut.Long(planNum);
 			Db.NonQ(command);
 			if(updateBenefits) {
+				BenefitYearlyMaxes.CarryOver(Benefits.GetForPlanOrPatPlan(planNum,0),troj.BenefitList);
 				//clear benefits
+				BenefitYearlyMaxes.DeleteForBenefits("PlanNum="+POut.Long(planNum));
 				command="DELETE FROM benefit WHERE PlanNum="+POut.Long(planNum);
 				Db.NonQ(command);
 				//benefitList

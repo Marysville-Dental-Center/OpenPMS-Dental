@@ -550,6 +550,7 @@ namespace OpenPmsDentalBusiness{
 					for(int k=0;k<listPatPlans.Count;k++) {
 						PatPlan patPlan=listPatPlans[k];
 						if(patPlan.InsSubNum==insSubNumOld) {
+							BenefitYearlyMaxes.DeleteForBenefits("PatPlanNum="+POut.Long(patPlan.PatPlanNum));
 							command="DELETE FROM benefit WHERE PatPlanNum=" +POut.Long(patPlan.PatPlanNum);//Delete patient specific benefits (rare).
 							Db.NonQ(command);
 							patPlan.InsSubNum=insSubNumNew;
