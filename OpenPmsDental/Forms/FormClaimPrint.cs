@@ -2238,7 +2238,7 @@ namespace OpenPmsDental{
 				}
 				//Renaissance eclaims only: Remove newlines from display strings to prevent formatting issues, because the .rss file format requires each field on a single line.
 				if(isRenaissance && _stringArrayDisplay[i]!=null) {
-					_stringArrayDisplay[i]=_stringArrayDisplay[i].Replace("\r","").Replace("\n","");
+					_stringArrayDisplay[i]=_stringArrayDisplay[i].Replace("\r\n"," ").Replace("\r"," ").Replace("\n"," ");//each field is one line; without the space two words became one
 				}
 			}//for
 			return true;

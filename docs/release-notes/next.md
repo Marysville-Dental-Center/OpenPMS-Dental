@@ -392,6 +392,7 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - **Edit Statement for several statements at once:** without an end date the box stays empty, as for one statement. It showed 1/1/2200.
 - **Claims that the program sends through its own connections** ([port note](../port-notes/CLAIM-GOLDEN.md)):
   - **Renaissance:** claims can be sent again. The program stopped with an error for every one.
+  - **Renaissance and Dutch claims:** a claim without procedures, or with one that has been deleted, is refused with its name, and nothing of the batch is sent. It was marked sent, though nothing or an empty line went.
   - In a batch, a claim treated in the practice no longer gets the hospital or other site of the claim before it.
   - What the other insurance paid is stated for the code that was sent. In medical and institutional claims it is marked as a medical code, and institutional ones have the revenue code there too.
   - Medical claims with an outside laboratory name it as the purchased service's provider, not as a second treating provider.

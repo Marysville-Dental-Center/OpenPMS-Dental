@@ -41,13 +41,17 @@ None of them is in the files; each has its test in `ClaimFileTests`.
 | CF5 | The pay-to address of a clinic (loop 2010AB, N301) wasn't cut at 55 characters | cut |
 | CF6 | No claim could be sent through Renaissance: the program stopped with an error, since the claim form's list has no first entry there | they are made again |
 | CF7 | The Dutch file had a space before the prefix of a last name ("Berg, van der") | none |
+| CF8 | The purchased service's provider (2420B) had a name | the number alone: NM103 to NM107 are not used there |
+| CF9 | A claim without procedures made no file for Renaissance and only a heading in the Dutch format, one whose procedure is gone an empty line, and was marked sent | refused with its name, before anything of the batch is written; the claims stay as they were |
+| CF10 | A tab or line break inside a value moved the columns of the Dutch file; in Renaissance's, the words before and after a line break of the claim's note became one | a space |
 
-**Sources for CF2 and CF4** (public guides of payers; the standard itself is not free): Health Net, [837 Institutional](https://www.healthnetoregon.com/content/dam/centene/healthnet/pdfs/provider/or/837_intitutional_encounters_guide.pdf),
+**Sources for CF2, CF4 and CF8** (public guides of payers; the standard itself is not free): Health Net, [837 Institutional](https://www.healthnetoregon.com/content/dam/centene/healthnet/pdfs/provider/or/837_intitutional_encounters_guide.pdf),
 page 45 (2430 SVD04: revenue code, required), and [837 Professional](https://www.healthnetoregon.com/content/dam/centene/healthnet/pdfs/provider/or/837_professional_encounters_guide.pdf), page 46 (2420B NM101 `QB`; REF01 `0B`, `G2`,
-`1G`). HealthLink's guide names `QB` for 2420B too.
+`1G`; its NM103 to NM106 "Not Used by HIPAA"). HealthLink's guide names `QB` for 2420B too.
 
 ## Seen, and left as it is
 
 - Claim identifiers are cut to 20 characters (17 for Denti-Cal). Two that differ only after that are the same for the payer. The program's own are shorter.
 - The dash of a subscriber's number is taken out for the claim's own insurance (2010BA) and stays for the other insurance (2330A).
 - Renaissance's date of the orthodontic appliance (field 90) is written without leading zeros, its other dates with them.
+- The Dutch file has the procedure's fee, always with the quantity 1: neither the units of the procedure nor the fee that the claim bills. Nothing in the code or the notes says whether the format wants it so.

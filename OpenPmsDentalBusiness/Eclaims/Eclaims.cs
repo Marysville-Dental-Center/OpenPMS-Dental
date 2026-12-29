@@ -4,6 +4,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Reflection;
 using System.Text;
 using System.Windows.Forms;
@@ -208,6 +209,31 @@ namespace OpenPmsDentalBusiness.Eclaims
 			return clearinghouseClin.Eformat==ElectronicClaimFormat.Renaissance ? EtransType.Claim_Ren : EtransType.ClaimSent;
 		}
 
+		///<summary>"" when each claim has procedures, all of which are still there. A claim without any made no file for Renaissance, and only a heading for the Dutch, and was marked sent all the same; one whose
+		///procedure is gone had an empty line (docs/port-notes/CLAIM-GOLDEN.md).</summary>
+		private static string GetReasonNotToMake(List<ClaimSendQueueItem> queueItems) {
+			List<long> listClaimNumsEmpty=new List<long>();
+			List<long> listClaimNumsGone=new List<long>();
+			foreach(ClaimSendQueueItem claimSendQueueItem in queueItems) {
+				List<long> listProcNums=ClaimProcs.GetForSendClaim(ClaimProcs.RefreshForClaim(claimSendQueueItem.ClaimNum),claimSendQueueItem.ClaimNum).Select(x => x.ProcNum).ToList();
+				if(listProcNums.Count==0) {
+					listClaimNumsEmpty.Add(claimSendQueueItem.ClaimNum);
+				}
+				else if(Procedures.GetManyProc(listProcNums,false).Select(x => x.ProcNum).Intersect(listProcNums).Count()<listProcNums.Count) {
+					listClaimNumsGone.Add(claimSendQueueItem.ClaimNum);
+				}
+			}
+			List<string> listTexts=new List<string>();
+			if(listClaimNumsEmpty.Count>0) {
+				listTexts.Add(Lans.g("Eclaims","Nothing was sent. These claims have no procedures. Delete each and make it again:")+"\r\n"+LegacySender.GetClaimNames(listClaimNumsEmpty));
+			}
+			if(listClaimNumsGone.Count>0) {
+				listTexts.Add(Lans.g("Eclaims","Nothing was sent. A procedure of these claims has been deleted. Delete each claim, run Database Maintenance, and make it again:")+"\r\n"
+					+LegacySender.GetClaimNames(listClaimNumsGone));
+			}
+			return string.Join("\r\n\r\n",listTexts);
+		}
+
 		///<summary>Creates the claim file of the batch (for Renaissance and Dutch, the claims' files). Returns its text, "Sent" for those two; "" when it could not be made, with the reason
 		///in error, or "" there when it was shown. claimLaunchReport.IsUnconfirmed: one of the files was taken all the same. actionShowX12: gets an X12 batch's messages; null: a
 		///message box.</summary>
@@ -216,6 +242,12 @@ namespace OpenPmsDentalBusiness.Eclaims
 			out string error)
 		{
 			error="";
+			if(clearinghouseClin.Eformat.In(ElectronicClaimFormat.Renaissance,ElectronicClaimFormat.Dutch)) {//X12's writer looks at it itself
+				error=GetReasonNotToMake(queueItems);
+				if(error!="") {
+					return "";
+				}
+			}
 			if(clearinghouseClin.Eformat==ElectronicClaimFormat.Renaissance) {
 				return Renaissance.SendBatch(clearinghouseClin,queueItems,batchNum,formClaimFormItemEdit,fillRenaissance,claimLaunchReport,out error);
 			}

@@ -52,13 +52,13 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				//claimProcsForClaim already excludes any claimprocs with ProcNum=0, so no payments etc.
 				proc=Procedures.GetProcFromList(procList,claimProcsForClaim[i].ProcNum);
 				//procCode=Pro
-				strb.Append(provBill.SSN+t);//110
-				strb.Append(provBill.MedicaidID+t);//111
+				strb.Append(ToCell(provBill.SSN)+t);//110
+				strb.Append(ToCell(provBill.MedicaidID)+t);//111
 				strb.Append(t);//112
 				strb.Append(t);//118
-				strb.Append(pat.SSN+t);//203/403
-				strb.Append(carrier.CarrierName+t);//carrier name?
-				strb.Append(insSub.SubscriberID+t);
+				strb.Append(ToCell(pat.SSN)+t);//203/403
+				strb.Append(ToCell(carrier.CarrierName)+t);//carrier name?
+				strb.Append(ToCell(insSub.SubscriberID)+t);
 				strb.Append(pat.PatNum.ToString()+t);
 				strb.Append(pat.Birthdate.ToString("dd-MM-yyyy")+t);
 				if(pat.Gender==PatientGender.Female) {
@@ -68,11 +68,11 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					strb.Append("1"+t);//M"+t);
 				}
 				strb.Append("1"+t);
-				strb.Append(DutchLName(pat.LName)+t);//last name without prefix
-				strb.Append(DutchLNamePrefix(pat.LName)+t);//prefix
+				strb.Append(ToCell(DutchLName(pat.LName))+t);//last name without prefix
+				strb.Append(ToCell(DutchLNamePrefix(pat.LName))+t);//prefix
 				strb.Append("2"+t);
-				strb.Append(DutchInitials(pat)+t);//215. initials
-				strb.Append(pat.Zip+t);
+				strb.Append(ToCell(DutchInitials(pat))+t);//215. initials
+				strb.Append(ToCell(pat.Zip)+t);
 				strb.Append(DutchAddressNumber(pat.Address)+t);//219 house number.  Already validated.
 				strb.Append(t);
 				strb.Append(proc.ProcDate.ToString("dd-MM-yyyy")+t);//procDate
@@ -86,7 +86,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				}
 				strb.Append(t);
 				strb.Append(t);
-				strb.Append(strProcCode+t);
+				strb.Append(ToCell(strProcCode)+t);
 				strb.Append(GetUL(proc,procCode)+t);//414. U/L.
 				strb.Append(Tooth.Display(proc.ToothNum)+t);
 				strb.Append(Tooth.SurfTidyForClaims(proc.Surf,proc.ToothNum)+t);//needs validation
@@ -97,7 +97,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				else {
 					strb.Append("J"+t);
 				}
-				strb.Append(pat.SSN+t);
+				strb.Append(ToCell(pat.SSN)+t);
 				strb.Append(t);
 				strb.Append(t);
 				strb.Append(t);
@@ -134,6 +134,11 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			}
 			//MessageBox.Show(strb.ToString());
 			return true;
+		}
+
+		///<summary>A tab or line break inside a value would move the columns behind it, or begin a line.</summary>
+		private static string ToCell(string value) {
+			return Regex.Replace(value??"","[\t\r\n]+"," ");
 		}
 
 		///<summary>Returns only the portion of the LName not including the prefix</summary>

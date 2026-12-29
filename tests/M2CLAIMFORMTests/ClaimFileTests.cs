@@ -383,7 +383,7 @@ namespace M2CLAIMFORMTests {
 			int idxLine=listSegments.IndexOf("LX*3");
 			List<string> listProviders=listSegments.Skip(idxLine).Where(x => x.StartsWith("NM1*")).Select(x => x.Split('*')[1]).ToList();
 			CollectionAssert.AreEqual(new[] { "82","QB" },listProviders);
-			Assert.AreEqual("QB",listSegments.Skip(listSegments.IndexOf("LX*1")).First(x => x.StartsWith("NM1*")).Split('*')[1]);
+			Assert.AreEqual("NM1*QB*1******XX*1000000012",listSegments.Skip(listSegments.IndexOf("LX*1")).First(x => x.StartsWith("NM1*")),"The number alone: a name is not used in this loop.");
 		}
 
 		[TestMethod]
@@ -406,6 +406,63 @@ namespace M2CLAIMFORMTests {
 		public void DutchPrefix_HasNoSpaceInFront() {
 			Assert.AreEqual("van der",Dutch.DutchLNamePrefix("Berg, van der"));
 			Assert.AreEqual("",Dutch.DutchLNamePrefix("Berg"));
+		}
+
+		private static string TryMake(ElectronicClaimFormat electronicClaimFormat,out string error,out int countFiles) {
+			string sent="";
+			string errorMade="";
+			int count=0;
+			InFolder(folder => {
+				Clearinghouse clearinghouse=MakeReceiver("",x => { x.Eformat=electronicClaimFormat;x.ExportPath=folder+Path.DirectorySeparatorChar; });
+				using FormClaimFormItemEdit formClaimFormItemEdit=new FormClaimFormItemEdit();
+				sent=Eclaims.MakeFile(clearinghouse,GetQueue("A","T"),BATCH_NUM,EnumClaimMedType.Dental,formClaimFormItemEdit,FormClaimPrint.FillRenaissance,false,new ClaimLaunchReport(),null,out errorMade);
+				count=Directory.GetFiles(folder).Length;
+			});
+			error=errorMade;
+			countFiles=count;
+			return sent;
+		}
+
+		///<summary>Such a claim made no file, or one with a heading or an empty line, and was marked sent all the same.</summary>
+		[TestMethod]
+		public void AClaimWithoutItsProcedures_IsRefused_BeforeAnythingIsWritten() {
+			long claimProcNum=ClaimProcs.RefreshForClaim(Num("T")).Single().ClaimProcNum;
+			foreach(ElectronicClaimFormat electronicClaimFormat in new[] { ElectronicClaimFormat.Renaissance,ElectronicClaimFormat.Dutch }) {
+				Assert.AreEqual("Sent",TryMake(electronicClaimFormat,out string error,out int countFiles),error);
+				Assert.AreEqual(2,countFiles);
+				foreach((string column,object value,string text) in new (string,object,string)[] { ("ClaimNum",0,"have no procedures"),("ProcNum",987654,"has been deleted") }) {
+					InCase(new ClaimFileCase("","T") { FuncChanged=() => new[] { ("claimproc",claimProcNum,column,value) } },() => {
+						Assert.AreEqual("",TryMake(electronicClaimFormat,out string errorRefused,out int countRefused));
+						Assert.AreEqual(0,countRefused,"The other claim of the batch waits too.");
+						StringAssert.Contains(errorRefused,text);
+						StringAssert.Contains(errorRefused,"Exampleton");//which claim
+						Assert.IsFalse(errorRefused.Contains("Sampleton"),errorRefused);
+					});
+				}
+			}
+		}
+
+		///<summary>A note with several lines, or a name copied with a tab, stays in its field.</summary>
+		[TestMethod]
+		public void ALineBreakOrTab_StaysInItsField() {
+			InCase(new ClaimFileCase("","Dutch") { FuncChanged=() => new (string,long,string,object)[] {
+				("carrier",ClaimFileData.CarrierNumFirst,"CarrierName","Sample\tMutual\r\nDental"),("claim",Num("Dutch"),"ClaimNote","First line\r\nSecond line") } },() => {
+				InFolder(folder => {
+					Assert.AreEqual("Sent",Dutch.SendBatch(MakeReceiver("",x => x.ExportPath=folder),GetQueue("Dutch"),BATCH_NUM,new ClaimLaunchReport(),out string error),error);
+					string[] arrayLines=File.ReadAllLines(Directory.GetFiles(folder).Single());
+					Assert.AreEqual(4,arrayLines.Length);
+					Assert.AreEqual(1,arrayLines.Skip(1).Select(x => x.Split('\t').Length).Distinct().Count());
+					Assert.AreEqual("Sample Mutual Dental",arrayLines[1].Split('\t')[5]);
+				});
+				InFolder(folder => {
+					using FormClaimFormItemEdit formClaimFormItemEdit=new FormClaimFormItemEdit();
+					Assert.AreEqual("Sent",Renaissance.SendBatch(MakeReceiver("",x => x.ExportPath=folder+Path.DirectorySeparatorChar),GetQueue("Dutch"),BATCH_NUM,formClaimFormItemEdit,FormClaimPrint.FillRenaissance,
+						new ClaimLaunchReport(),out string error),error);
+					string[] arrayLines=File.ReadAllLines(Directory.GetFiles(folder).Single());
+					Assert.AreEqual(240,arrayLines.Length);
+					Assert.AreEqual("230:First line Second line",arrayLines[229]);
+				});
+			});
 		}
 		#endregion Faults that were corrected before the files were recorded
 	}

@@ -32,6 +32,8 @@ using System.Runtime.InteropServices;
 [assembly: InternalsVisibleTo("N64ATests")]
 // The claim tests reach the claim connections' transport seams (ClaimHandOver, WebMD, Canadian): no vendor is ever contacted (LEGACY-SEND).
 [assembly: InternalsVisibleTo("BCLAIMTests")]
+// The claim files of the program's own connections (tests/M2CLAIMFORMTests/ClaimFileTests.cs): Eclaims.MakeFile, which refuses a claim without its procedures.
+[assembly: InternalsVisibleTo("M2CLAIMFORMTests")]
 
 // Version information for an assembly consists of the following four values:
 //

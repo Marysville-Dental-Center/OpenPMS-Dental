@@ -1989,7 +1989,15 @@ namespace OpenPmsDentalBusiness
 						}
 						if(claim.IsOutsideLab) {
 							//2420B NM1: QB Purchased Service Provider Name. Situational.  Required if outside lab. 82 is the line's rendering provider, 2420A.
-							WriteNM1Provider("QB",sw,provOrderProc??provTreatProc);
+							//Its name (NM103 to NM107) is not used in this loop: the number alone says who it is (docs/port-notes/CLAIM-GOLDEN.md).
+							Provider provPurchased=provOrderProc??provTreatProc;
+							sw.Write("NM1"+s
+								+"QB"+s//NM101 2/3 Entity Identifier Code: QB=Purchase Service Provider.
+								+(provPurchased.IsNotPerson?"2":"1")+s//NM102 1/1 Entity Type Qualifier: 1=Person, 2=Non-Person.
+								+s+s+s+s+s//NM103 through NM107: Not used.
+								+"XX"+s//NM108 1/2 Identification Code Qualifier: XX=NPI.
+								+Sout(provPurchased.NationalProvID,80));//NM109 2/80 Identification Code: NPI validated.
+							EndSegment(sw);//NM110 through NM112 are not used.
 							//2420B REF: Purchased Service Provider Secondary Identificaiton. Situational.
 							if(!string.IsNullOrEmpty(provClinicProc?.StateLicense)) {
 								sw.Write("REF"+s
