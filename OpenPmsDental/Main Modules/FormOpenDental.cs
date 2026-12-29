@@ -358,9 +358,13 @@ namespace OpenPmsDental{
 
 		private void FormOpenDental_Shown(object sender,EventArgs e) {
 			Logger.LogToPath("FormOpenDentalShown",LogPath.Startup,LogPhase.Start);
+			_drawingHandles.Watch();//DRAWING-HANDLES
 			FormOpenDentalShown();
 			Logger.LogToPath("FormOpenDentalShown",LogPath.Startup,LogPhase.End);
 		}
+
+		///<summary>For as long as the program runs.</summary>
+		private readonly DrawingHandles _drawingHandles=new DrawingHandles();
 
 		public void FormOpenDentalShown() {
 			//In order for the "Automatically show the touch keyboard in windowed apps when there's no keyboard attached to your device" Windows setting

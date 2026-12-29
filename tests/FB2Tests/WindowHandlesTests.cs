@@ -56,6 +56,93 @@ namespace FB2Tests {
 			});
 		}
 
+		///<summary>Each window gets the signals of other computers from when it is shown: one that is gone without having been closed gets none, and is not kept in memory.</summary>
+		[TestMethod]
+		public void AWindowDisposedWithoutClosing_IsNotKept() {
+			StaRunner.Run(() => {
+				WeakReference weakReference=ShowAndDispose();
+				Assert.IsFalse(FormODBase.ListODFormsSubscribed.Exists(x => x.IsDisposed));
+				Collect();
+				Assert.IsFalse(weakReference.IsAlive);
+			});
+		}
+
+		[MethodImpl(MethodImplOptions.NoInlining)]
+		private static WeakReference ShowAndDispose() {
+			FormODBase formODBase=new FormPlain { StartPosition=FormStartPosition.Manual,Location=new Point(-6000,0),ShowInTaskbar=false };
+			formODBase.Show();
+			Application.DoEvents();//Shown
+			Assert.IsTrue(FormODBase.ListODFormsSubscribed.Contains(formODBase));
+			formODBase.Dispose();
+			return new WeakReference(formODBase);
+		}
+
+		///<summary>A progress window has a thread of its own, which ends with it: a day has hundreds.</summary>
+		[TestMethod]
+		public void ProgressWindows_KeepNoHandles() {
+			StaRunner.Run(() => {
+				ODBuild.IsUnitTest=false;//no progress window in a unit test otherwise
+				List<string> listProblems=Count("Progress",() => {
+#pragma warning disable CS0618 //the older progress window, which many reports still have
+					Action actionClose=ODProgress.Show();
+#pragma warning restore CS0618
+					actionClose();
+					return null;
+				});
+				Assert.AreEqual("",string.Join("\n",listProblems));
+			});
+		}
+
+		///<summary>As a window that stood open for a while: what it left is in the collector's oldest generation, which nothing makes it look at.</summary>
+		[TestMethod]
+		public void WhatClosedWindowsLeft_GoesInTime() {
+			const int COUNT=600;
+			const int ONCE=60;//what the first messages of a process make once, or a test before this one left
+			StaRunner.Run(() => {
+				Collect();
+				int countBefore=CountHandles(0);
+				using DrawingHandles drawingHandles=new DrawingHandles(countBefore+COUNT/2);
+				Assert.IsFalse(drawingHandles.FreeIfMany(),"There are few.");
+				LeaveObjects(COUNT);
+				Assert.IsTrue(CountHandles(0)>=countBefore+COUNT-ONCE,"They are left behind.");
+				Assert.IsTrue(drawingHandles.FreeIfMany());
+				DateTime dateTimeEnd=DateTime.Now.AddSeconds(20);
+				while(CountHandles(0)>countBefore+ONCE && DateTime.Now<dateTimeEnd) {
+					Application.DoEvents();
+					Thread.Sleep(20);
+				}
+				Assert.IsTrue(CountHandles(0)<=countBefore+ONCE,CountHandles(0)+" of "+countBefore);
+				Assert.IsFalse(drawingHandles.FreeIfMany());
+				List<LeftObject> listInUse=Enumerable.Range(0,COUNT).Select(x => new LeftObject()).ToList();
+				Assert.IsTrue(drawingHandles.FreeIfMany());
+				Assert.IsFalse(drawingHandles.FreeIfMany(),"Not again and again for objects that are in use.");
+				GC.KeepAlive(listInUse);
+			});
+		}
+
+		[MethodImpl(MethodImplOptions.NoInlining)]
+		private static void LeaveObjects(int count) {
+			List<LeftObject> listLeft=Enumerable.Range(0,count).Select(x => new LeftObject()).ToList();
+			GC.Collect();
+			GC.Collect();
+			Assert.AreEqual(2,GC.GetGeneration(listLeft[0]));
+		}
+
+		///<summary>A drawing object that only the collector frees.</summary>
+		private sealed class LeftObject {
+			private readonly IntPtr _handle=CreateSolidBrush(0x00123456);
+
+			~LeftObject() {
+				DeleteObject(_handle);
+			}
+		}
+
+		[DllImport("gdi32.dll")]
+		private static extern IntPtr CreateSolidBrush(int color);
+
+		[DllImport("gdi32.dll")]
+		private static extern bool DeleteObject(IntPtr handle);
+
 		[TestMethod]
 		public void TheModules_KeepNoHandles_WhenThePatientChanges() {
 			Userod userod=LogIn();
@@ -226,6 +313,13 @@ namespace FB2Tests {
 		private static int CountHandles(int kind) {
 			using System.Diagnostics.Process process=System.Diagnostics.Process.GetCurrentProcess();
 			return GetGuiResources(process.Handle,kind);
+		}
+
+		///<summary>A window with nothing in it, made as every window of the program is.</summary>
+		private class FormPlain:FormODBase {
+			public FormPlain() {
+				InitializeLayoutManager();
+			}
 		}
 
 		///<summary>As Sign Image and a letter's Properties have it: a Windows Forms control inside a WPF window.</summary>

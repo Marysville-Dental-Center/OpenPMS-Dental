@@ -119,6 +119,7 @@ namespace OpenPmsDental {
 		protected override void Dispose(bool disposing){
 			if(disposing){
 				timerHoverSnap?.Dispose();
+				ListODFormsSubscribed.Remove(this);//DRAWING-HANDLES: also a window that is disposed without being closed; it would stay in memory, and get signals
 			}
 			base.Dispose(disposing);
 		}
