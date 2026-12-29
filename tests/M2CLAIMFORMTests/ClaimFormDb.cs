@@ -4,6 +4,7 @@
 using System;
 using System.Globalization;
 using System.Threading;
+using CodeBase;
 using ForkMigrationTests;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDentalBusiness;
@@ -70,6 +71,7 @@ namespace M2CLAIMFORMTests {
 			Thread.CurrentThread.CurrentUICulture=new CultureInfo("en-US");
 			CultureInfo.DefaultThreadCurrentCulture=new CultureInfo("en-US");
 			CultureInfo.DefaultThreadCurrentUICulture=new CultureInfo("en-US");
+			DateTimeOD.NormalizeApplicationShortDateFormat();//MM/dd/yyyy, as the program sets it at its start (ODInitialize)
 		}
 	}
 }

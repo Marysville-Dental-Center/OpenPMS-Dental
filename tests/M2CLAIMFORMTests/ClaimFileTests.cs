@@ -11,6 +11,7 @@ using System.Linq;
 using System.Text;
 using System.Text.Json.Nodes;
 using System.Threading;
+using CodeBase;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDental;
 using OpenPmsDentalBusiness;
@@ -303,6 +304,7 @@ namespace M2CLAIMFORMTests {
 				InFolder(folder => {
 					List<ClaimSendQueueItem> listQueueItems=GetQueue("Dutch");
 					Thread.CurrentThread.CurrentCulture=new CultureInfo(culture);
+					DateTimeOD.NormalizeApplicationShortDateFormat();
 					Assert.AreEqual("Sent",Dutch.SendBatch(MakeReceiver("",x => x.ExportPath=folder),listQueueItems,BATCH_NUM,new ClaimLaunchReport(),out string error),error);
 					Check(claimFileCase.Name+".txt",JoinFiles(folder,new[] { "claims"+Num("Dutch")+".txt" }),listProblems);
 				});

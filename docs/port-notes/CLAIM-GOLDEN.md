@@ -53,5 +53,4 @@ page 45 (2430 SVD04: revenue code, required), and [837 Professional](https://www
 
 - Claim identifiers are cut to 20 characters (17 for Denti-Cal). Two that differ only after that are the same for the payer. The program's own are shorter.
 - The dash of a subscriber's number is taken out for the claim's own insurance (2010BA) and stays for the other insurance (2330A).
-- Renaissance's date of the orthodontic appliance (field 90) is written without leading zeros, its other dates with them.
 - The Dutch file has the procedure's fee, always with the quantity 1: neither the units of the procedure nor the fee that the claim bills. Nothing in the code or the notes says whether the format wants it so.
