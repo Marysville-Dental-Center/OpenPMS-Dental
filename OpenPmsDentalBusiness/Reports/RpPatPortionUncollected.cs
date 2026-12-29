@@ -115,8 +115,8 @@ namespace OpenPmsDentalBusiness {
 					GROUP BY procedurelog.ProcNum
 					ORDER BY NULL
 				) proc
-				INNER JOIN patient ON patient.PatNum=proc.PatNum
-				INNER JOIN procedurecode ON procedurecode.CodeNum=proc.CodeNum
+				LEFT JOIN patient ON patient.PatNum=proc.PatNum
+				LEFT JOIN procedurecode ON procedurecode.CodeNum=proc.CodeNum
 				LEFT JOIN (
 					SELECT adjustment.ProcNum,SUM(adjustment.AdjAmt) - COALESCE(SUM(adjsplit.splitAmt),0) adjAmt
 					FROM adjustment
@@ -177,7 +177,7 @@ namespace OpenPmsDentalBusiness {
 					ORDER BY NULL
 				) ppl ON ppl.ProcNum=proc.ProcNum
 				WHERE proc.Fee-proc.InsEst+COALESCE(adj.adjAmt,0)-COALESCE(pay.splitAmt,0)>0.005
-				ORDER BY proc.ProcDate,patient.LName,patient.FName,procedurecode.ProcCode";
+				ORDER BY proc.ProcDate,patient.LName,patient.FName,procedurecode.ProcCode,proc.ProcNum";
 			return query;
 		}
 	}

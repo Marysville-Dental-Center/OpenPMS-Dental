@@ -30,7 +30,7 @@ namespace OpenPmsDentalBusiness {
 					FROM claimproc
 					INNER JOIN insplan ON claimproc.PlanNum = insplan.PlanNum 
 						AND insplan.PlanType='p'
-					INNER JOIN patient ON claimproc.PatNum = patient.PatNum
+					LEFT JOIN patient ON claimproc.PatNum = patient.PatNum
 					INNER JOIN carrier ON carrier.CarrierNum = insplan.CarrierNum 
 						AND carrier.CarrierName LIKE @CarrierName
 					LEFT JOIN provider ON provider.ProvNum = claimproc.ProvNum
@@ -52,7 +52,7 @@ namespace OpenPmsDentalBusiness {
 					FROM claimproc
 					INNER JOIN insplan ON claimproc.PlanNum = insplan.PlanNum 
 						AND insplan.PlanType='p'
-					INNER JOIN patient ON claimproc.PatNum = patient.PatNum
+					LEFT JOIN patient ON claimproc.PatNum = patient.PatNum
 					INNER JOIN carrier ON carrier.CarrierNum = insplan.CarrierNum 
 						AND carrier.CarrierName LIKE @CarrierName
 					LEFT JOIN provider ON provider.ProvNum = claimproc.ProvNum
@@ -76,7 +76,7 @@ namespace OpenPmsDentalBusiness {
 					FROM claimproc
 					INNER JOIN insplan ON insplan.PlanNum=claimproc.PlanNum 
 						AND insplan.PlanType='p'
-					INNER JOIN patient ON patient.PatNum=claimproc.PatNum
+					LEFT JOIN patient ON patient.PatNum=claimproc.PatNum
 					INNER JOIN carrier ON carrier.CarrierNum=insplan.CarrierNum 
 						AND carrier.CarrierName LIKE @CarrierName
 					LEFT JOIN provider ON provider.ProvNum=claimproc.ProvNum

@@ -78,7 +78,7 @@ namespace OpenPmsDentalBusiness {
 						queryBrokenApts+="INNER JOIN procedurecode ON procedurecode.CodeNum=procedurelog.CodeNum AND procedurecode.ProcCode IN ('D9986','D9987') ";
 					break;
 				}
-					queryBrokenApts+="INNER JOIN patient ON patient.PatNum=procedurelog.PatNum "
+					queryBrokenApts+="LEFT JOIN patient ON patient.PatNum=procedurelog.PatNum "//LEFT JOIN: a row whose patient is gone stays, with its money and without a name
 					+"LEFT JOIN provider ON provider.ProvNum=procedurelog.ProvNum ";
 				if(hasClinicsEnabled) {
 					queryBrokenApts+="LEFT JOIN clinic ON clinic.ClinicNum=procedurelog.ClinicNum ";
@@ -104,7 +104,7 @@ namespace OpenPmsDentalBusiness {
 				}
 				queryBrokenApts+=
 					"FROM adjustment "
-					+"INNER JOIN patient ON patient.PatNum=adjustment.PatNum "
+					+"LEFT JOIN patient ON patient.PatNum=adjustment.PatNum "//LEFT JOIN: a row whose patient is gone stays, with its money and without a name
 					+"LEFT JOIN provider ON provider.ProvNum=adjustment.ProvNum ";
 				if(hasClinicsEnabled) {
 					queryBrokenApts+="LEFT JOIN clinic ON clinic.ClinicNum=adjustment.ClinicNum ";

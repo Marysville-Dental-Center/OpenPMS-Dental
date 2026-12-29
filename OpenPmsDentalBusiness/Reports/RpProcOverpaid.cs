@@ -20,7 +20,7 @@ namespace OpenPmsDentalBusiness {
 			#region Completed Procs
 			string command="SELECT ";
 			if(PrefC.GetBool(PrefName.ReportsShowPatNum)) {
-				command+=DbHelper.Concat("CAST(patient.PatNum AS CHAR)","'-'",DbHelper.NameLFM("patient"));
+				command+=DbHelper.Concat("CAST(procedurelog.PatNum AS CHAR)","'-'","COALESCE("+DbHelper.NameLFM("patient")+",'')");
 			}
 			else {
 				command+=DbHelper.NameLFM("patient");
@@ -31,11 +31,11 @@ namespace OpenPmsDentalBusiness {
 				procedurelog.ToothNum,
 				provider.Abbr,
 				(procedurelog.ProcFee*(procedurelog.UnitQty+procedurelog.BaseUnits)) AS fee,
-				patient.PatNum,
+				procedurelog.PatNum,
 				procedurelog.ProcNum
 				FROM procedurelog
-				INNER JOIN patient ON patient.PatNum=procedurelog.PatNum
-				INNER JOIN procedurecode ON procedurecode.CodeNum=procedurelog.CodeNum
+				LEFT JOIN patient ON patient.PatNum=procedurelog.PatNum
+				LEFT JOIN procedurecode ON procedurecode.CodeNum=procedurelog.CodeNum
 				LEFT JOIN provider ON provider.ProvNum=procedurelog.ProvNum
 				WHERE procedurelog.ProcStatus="+POut.Int((int)ProcStat.C)+" AND "
 				+DbHelper.BetweenDates("procedurelog.ProcDate",dateStart,dateEnd)+" "
@@ -49,7 +49,7 @@ namespace OpenPmsDentalBusiness {
 			if(patNum>0) {
 				command+="AND procedurelog.PatNum="+POut.Long(patNum)+" ";
 			}
-			command+="ORDER BY procedurelog.ProcDate,patientName,procedurecode.ProcCode,provider.Abbr";
+			command+="ORDER BY procedurelog.ProcDate,patientName,procedurecode.ProcCode,procedurelog.ProcNum";
 			DataTable rawCompletedProcTable=Db.GetTable(command);
 			Dictionary<long,DataRow> dictCompletedProcRows=rawCompletedProcTable.Select().ToDictionary(x => PIn.Long(x["ProcNum"].ToString()));
 			#endregion

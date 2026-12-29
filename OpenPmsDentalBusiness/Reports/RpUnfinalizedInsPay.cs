@@ -32,14 +32,15 @@ namespace OpenPmsDentalBusiness {
 						MAX(carrier.CarrierName) CarrierName,MAX(claimproc.DateCP) Date,MAX(claimproc.ProcDate) DOS,SUM(claimproc.InsPayAmt) Amount,
 						claimproc.ClaimNum
 						FROM claimproc
-						INNER JOIN insplan ON insplan.PlanNum=claimproc.PlanNum
-						INNER JOIN carrier ON carrier.CarrierNum=insplan.CarrierNum	
-							AND carrier.CarrierName LIKE '%"+POut.String(carrierName.Trim())+"%' "
+						LEFT JOIN insplan ON insplan.PlanNum=claimproc.PlanNum
+						LEFT JOIN carrier ON carrier.CarrierNum=insplan.CarrierNum "
+						//LEFT JOIN: a payment whose plan is gone stays, with its money and without the carrier's name.
 						//Filter logic here mimics batch payments in ClaimProcs.AttachAllOutstandingToPayment().
 						+@"WHERE claimproc.ClaimPaymentNum = 0 AND claimproc.InsPayAmt != 0 
 							AND claimproc.Status IN("+POut.Int((int)ClaimProcStatus.Received)+","
 							+POut.Int((int)ClaimProcStatus.Supplemental)+","+POut.Int((int)ClaimProcStatus.CapClaim)+@") 
-							AND claimproc.IsTransfer=0 
+							AND claimproc.IsTransfer=0 "
+							+(carrierName.Trim()=="" ? "" : "AND carrier.CarrierName LIKE '%"+POut.String(carrierName.Trim())+"%' ")+@"
 						GROUP BY claimproc.ClaimNum	
 			) partialpay";
 			DataTable table=ReportsComplex.RunFuncOnReportServer(()=> Db.GetTable(command));
@@ -50,7 +51,9 @@ namespace OpenPmsDentalBusiness {
 			List<UnfinalizedInsPay> listUnfinalizedInsPay=new List<UnfinalizedInsPay>();
 			for(int i=0;i<table.Rows.Count;i++) {
 				listUnfinalizedInsPay.Add(new UnfinalizedInsPay(table.Rows[i]["PayType"].ToString(),
-					listPats.FirstOrDefault(x => x.PatNum==PIn.Long(table.Rows[i]["PatNum"].ToString())),
+					//One who is gone keeps the number: number 0 would lead to whoever is selected in the program.
+					listPats.FirstOrDefault(x => x.PatNum==PIn.Long(table.Rows[i]["PatNum"].ToString()))
+						??new Patient { PatNum=PIn.Long(table.Rows[i]["PatNum"].ToString()),LName="",FName="",MiddleI="" },
 					PIn.Long(table.Rows[i]["ClinicNum"].ToString()),
 					table.Rows[i]["CarrierName"].ToString(),
 					PIn.Date(table.Rows[i]["Date"].ToString()),

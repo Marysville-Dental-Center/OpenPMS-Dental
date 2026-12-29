@@ -113,7 +113,7 @@ namespace OpenPmsDental {
 			_isAnyClinicMedical=AnyClinicSelectedIsMedical(listClinicNums);
 			Cursor=Cursors.WaitCursor;
 			try {
-				_table=RpProcSheet.GetProceduresTable(dateFrom,dateTo,listProvNums,listClinicNums,textCode.Text,_isAnyClinicMedical,hasAllProvs,
+				_table=RpProcSheet.GetProceduresTable(dateFrom,dateTo,listProvNums,ReportAnswerL.GetClinicNumsOfQuery(comboClinics),textCode.Text,_isAnyClinicMedical,hasAllProvs,
 					PrefC.HasClinicsEnabled);
 			}
 			catch(Exception ex) {

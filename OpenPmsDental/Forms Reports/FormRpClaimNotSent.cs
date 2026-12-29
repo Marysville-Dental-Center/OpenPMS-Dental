@@ -68,7 +68,7 @@ namespace OpenPmsDental{
 			if(!ValidateFilters()) {
 				return;
 			}
-			List<long> listClinicNums=comboClinicMulti.ListClinicNumsSelected;
+			List<long> listClinicNums=ReportAnswerL.GetClinicNumsOfQuery(comboClinicMulti);
 			DataTable table;
 			if(ReportRuns.IsByApi("ClaimsNotSent")) {
 				table=ReadClaims(false,out string _);
@@ -245,7 +245,7 @@ namespace OpenPmsDental{
 				return;
 			}
 			ReportComplex report=new ReportComplex(true,false);
-			List<long> listClinicNums=comboClinicMulti.ListClinicNumsSelected;
+			List<long> listClinicNums=ReportAnswerL.GetClinicNumsOfQuery(comboClinicMulti);
 			DataTable table;
 			if(ReportRuns.IsByApi("ClaimsNotSent")) {
 				table=ReadClaims(true,out string asOfText);
@@ -315,6 +315,10 @@ namespace OpenPmsDental{
 				return;
 			}
 			Patient pat=Patients.GetPat(claim.PatNum);
+			if(pat==null) {
+				MsgBox.Show(this,Claims.MESSAGE_PATIENT_GONE);
+				return;
+			}
 			Family fam=Patients.GetFamily(pat.PatNum);
 			using FormClaimEdit FormCE=new FormClaimEdit(claim,pat,fam);
 			FormCE.IsNew=false;

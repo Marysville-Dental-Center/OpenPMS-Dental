@@ -25,7 +25,7 @@ namespace OpenPmsDentalBusiness {
 												COALESCE(procedurecode.Descript,'') Descript,paysplit.SplitAmt
 												FROM paysplit
 												INNER JOIN definition ON definition.DefNum=paysplit.UnearnedType AND definition.ItemValue!=''
-												INNER JOIN patient ON patient.PatNum=paysplit.PatNum
+												LEFT JOIN patient ON patient.PatNum=paysplit.PatNum
 												LEFT JOIN procedurelog ON procedurelog.ProcNum=paysplit.ProcNum
 												LEFT JOIN procedurecode ON procedurecode.CodeNum=procedurelog.CodeNum
 												LEFT JOIN provider ON provider.ProvNum=paysplit.ProvNum

@@ -72,7 +72,7 @@ namespace P262ReportsTests {
 			StringAssert.Contains(designer,"this.labelPrior.Visible = false;");
 			string source=Read("OpenPmsDental","Forms Reports","FormRpPatPortionUncollected.cs");
 			StringAssert.Contains(source,"_doShowPrior=checkShowPrior.Checked;");
-			StringAssert.Contains(source,"RpPatPortionUncollected.GetPatUncollected(_fromDate, _toDate, _listClinicNums, _doShowPrior)");
+			StringAssert.Contains(source,"RpPatPortionUncollected.GetPatUncollected(_fromDate, _toDate, ReportAnswerL.GetClinicNumsOfQuery(comboBoxClinicPicker), _doShowPrior)");
 			StringAssert.Contains(source,"new UI.GridColumn(Lan.g(this,\"Pay Plan\"),75,HorizontalAlignment.Right,UI.GridSortingStrategy.AmountParse)");
 			StringAssert.Contains(source,"row.Cells.Add(PIn.Double(rowCur[RpPatPortionUncollected.ColumnPayPlan].ToString()).ToStringNetFx(\"c\"));");
 			StringAssert.Contains(source,"row.ColorBackG=_colorPrior;");

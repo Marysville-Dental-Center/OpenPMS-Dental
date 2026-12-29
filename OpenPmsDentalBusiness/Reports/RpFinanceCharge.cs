@@ -13,11 +13,12 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetTable(MethodBase.GetCurrentMethod(),dateStart,dateEnd,finChargeAdjType,listProvNums,listBillingDefNums,listClinicNums);
 			}
-			string query="SELECT patient.PatNum,"+DbHelper.NameLFM("patient")+" PatName,patient.Preferred"
+			string query="SELECT adjustment.PatNum,"+DbHelper.NameLFM("patient")+" PatName,patient.Preferred"
 				+",adjustment.AdjAmt "
-				+"FROM patient "
-				+"INNER JOIN adjustment ON patient.PatNum=adjustment.PatNum "
-					+"AND adjustment.AdjDate BETWEEN "+POut.Date(dateStart)+" AND "+POut.Date(dateEnd)+" "
+				+"FROM adjustment "
+				//LEFT JOIN: a charge whose patient is gone stays, with its money and without a name; with a provider or a billing type chosen it is left out, as it has neither.
+				+"LEFT JOIN patient ON patient.PatNum=adjustment.PatNum "
+				+"WHERE adjustment.AdjDate BETWEEN "+POut.Date(dateStart)+" AND "+POut.Date(dateEnd)+" "
 					+"AND adjustment.AdjType = "+POut.Long(finChargeAdjType)+" "+Clinics.GetAndInClinics("adjustment.ClinicNum",listClinicNums);
 				if(listProvNums.Count>0) {
 					query+="AND patient.PriProv IN ("+string.Join(",",listProvNums.Select(x => POut.Long(x)))+") ";

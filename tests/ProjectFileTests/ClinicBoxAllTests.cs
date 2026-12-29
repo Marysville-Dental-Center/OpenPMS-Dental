@@ -42,11 +42,11 @@ namespace ProjectFileTests {
 			["FormLabCases.cs"]=2,//the second: All asks the OpenPMS API for no clinic, and it gives those of the user
 			["FormPayPlanTemplates.cs"]=2,
 			//Reports that ask for a clinic when none is chosen, or say in the heading what is chosen. Their All has the hidden clinics and what has no clinic.
-			["FormRpClaimNotSent.cs"]=3,
+			["FormRpClaimNotSent.cs"]=1,
 			["FormRpInsPendingSupplementals.cs"]=1,
 			["FormRpOutstandingIns.cs"]=1,//no clinics are sent for All: the OpenPMS API takes all that the user may see
 			["FormRpPatPortionUncollected.cs"]=1,
-			["FormRpProcNotBilledIns.cs"]=2,
+			["FormRpProcNotBilledIns.cs"]=1,
 			["FormRpProcNote.cs"]=5,
 			["FormRpProcedures.cs"]=1,
 			["FormRpUdsPlus.cs"]=2,//no clinics are sent for All: the OpenPMS API takes all that the user may see
@@ -130,7 +130,7 @@ namespace ProjectFileTests {
 
 		///<summary>A report with its own list of clinics and "All" beside it, that does not take the clinics of All from the shared function.</summary>
 		private static bool HasOwnListOfClinics(string file,string text) {
-			return Regex.IsMatch(file,@"[\\/]FormRp\w+\.cs$") && Regex.IsMatch(text,@"\bcheck\w*(?:All\w*Clin|Clin\w*All)\w*\.Checked") && !Regex.IsMatch(text,@"\b(Clinics|RpAging)\.GetClinic(Num)?sOfAll\(");
+			return Regex.IsMatch(file,@"[\\/]FormRp\w+\.cs$") && Regex.IsMatch(text,@"\bcheck\w*(?:All\w*Clin|Clin\w*All)\w*\.Checked") && !Regex.IsMatch(text,@"\bClinics\.GetClinic(Num)?sOfAll\(");
 		}
 
 		private static List<string> GetBoxesWithAll(string file,string text) {

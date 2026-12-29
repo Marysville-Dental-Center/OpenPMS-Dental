@@ -1,0 +1,275 @@
+﻿// Rows that point at something that is gone (an old patient, plan, subscription or adjustment type that was removed from the database): they stay in the reports, with their money and without the
+// name. The rows are those of ReportNamesDbTests: each report is read, then the patient (or the plan, or the type) is removed, and it is read again: as many rows, the same sums.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Data;
+using System.Globalization;
+using System.Linq;
+using System.Reflection;
+using System.Windows.Forms;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using OpenPmsDental;
+using OpenPmsDentalBusiness;
+using UnitTestsCore;
+using GridOD=OpenPmsDental.UI.GridOD;
+
+namespace BPROCTests {
+	public partial class ReportNamesDbTests {
+		private static readonly DateTime TODAY=DateTime.Today;
+		///<summary>The clinics that the reports are asked for: none without clinics.</summary>
+		private List<long> _listClinicNums=new List<long>();
+
+		private long GetPatNum(string end) {
+			return PIn.Long(DataCore.GetScalar("SELECT PatNum FROM patient WHERE LName='"+POut.String(_lName+end)+"'"));
+		}
+
+		private static DataTable ToTable<T>(IEnumerable<T> listRows,params (string name,Func<T,object> funcGet)[] arrayColumns) {
+			DataTable table=new DataTable();
+			foreach((string name,Func<T,object> _) in arrayColumns) {
+				table.Columns.Add(name);
+			}
+			foreach(T row in listRows) {
+				table.Rows.Add(arrayColumns.Select(x => x.funcGet(row)).ToArray());
+			}
+			return table;
+		}
+
+		private DataTable GetOutstanding(RpOutstandingIns.DateFilterBy dateFilterBy,RpOutstandingIns.PreauthOptions preauthOption,string carrierName) {
+			return ToTable(RpOutstandingIns.GetOutInsClaims(NONE,TODAY,TODAY,preauthOption,_listClinicNums,carrierName,NONE,dateFilterBy),("Patient",x => x.GetPatName()),("Subscriber",x => x.SubName),
+				("Carrier",x => x.CarrierName),("PatNum",x => x.PatNum),("ClaimNum",x => x.ClaimNum),("Amount",x => x.ClaimFee));
+		}
+
+		private static DataTable GetUnfinalized(string carrierName) {
+			return ToTable(RpUnfinalizedInsPay.GetUnfinalizedInsPay(carrierName),("Patient",x => x.PatientName),("PatNum",x => x.PatientCur.PatNum),("Carrier",x => x.CarrierCur.CarrierName),
+				("Amount",x => x.Amount));
+		}
+
+		///<summary>Every report with an amount on a row of a patient, each way in which it can be run.</summary>
+		private List<(string report,Func<DataTable> funcTable)> GetReportsOfPatients() {
+			bool isClinicsOn=_listClinicNums.Count>0;
+			List<(string,Func<DataTable>)> listReports=new List<(string,Func<DataTable>)> {
+				("Adjustments, all types",() => RpAdjSheet.GetAdjTable(TODAY,TODAY,NONE,_listClinicNums,new List<string>(),false,isClinicsOn)),
+				("Adjustments, one type",() => RpAdjSheet.GetAdjTable(TODAY,TODAY,NONE,_listClinicNums,new List<string> { _adjType.ToString() },false,isClinicsOn)),
+				("Broken Appointments, by adjustment",() => RpBrokenAppointments.GetBrokenApptTable(TODAY,TODAY,NONE,_listClinicNums,new List<long> { _adjType },BrokenApptProcedure.None,false,false,false,true,
+					isClinicsOn)),
+				("Finance Charges",() => RpFinanceCharge.GetFinanceChargeTable(TODAY,TODAY,_adjType,NONE,NONE,_listClinicNums)),
+				("Hidden Payment Splits",() => RpHiddenPaySplits.GetReportData(NONE,new List<long> { _unearnedTypeHidden },_listClinicNums,isClinicsOn,TODAY,TODAY)),
+				("Procedures",() => RpProcSheet.GetProceduresTable(TODAY,TODAY,NONE,_listClinicNums,"",false,true,isClinicsOn)),
+				("Unfinalized Insurance Payments",() => GetUnfinalized("")),
+				("Unfinalized Insurance Payments, of a carrier",() => GetUnfinalized(_carrierName))
+			};
+			foreach(BrokenApptProcedure brokenApptOption in new[] { BrokenApptProcedure.Missed,BrokenApptProcedure.Both }) {
+				listReports.Add(("Broken Appointments, by procedure, "+brokenApptOption,
+					() => RpBrokenAppointments.GetBrokenApptTable(TODAY,TODAY,NONE,_listClinicNums,NONE,brokenApptOption,false,true,false,false,isClinicsOn)));
+			}
+			foreach(RpOutstandingIns.DateFilterBy dateFilterBy in Enum.GetValues<RpOutstandingIns.DateFilterBy>()) {
+				foreach(RpOutstandingIns.PreauthOptions preauthOption in new[] { RpOutstandingIns.PreauthOptions.IncludingPreauths,RpOutstandingIns.PreauthOptions.ExcludingPreauths }) {
+					foreach(string carrierName in new[] { "",_carrierName }) {
+						listReports.Add(("Outstanding Insurance Claims, "+dateFilterBy+", "+preauthOption+", "+(carrierName==""?"every":"one")+" carrier",() => GetOutstanding(dateFilterBy,preauthOption,carrierName)));
+					}
+				}
+			}
+			foreach(PPOWriteoffDateCalc dateCalc in new[] { PPOWriteoffDateCalc.InsPayDate,PPOWriteoffDateCalc.ProcDate,PPOWriteoffDateCalc.ClaimPayDate }) {
+				listReports.Add(("PPO Write-offs, "+dateCalc,() => RpPPOwriteoff.GetWriteoffTable(TODAY,TODAY,true,_carrierName,dateCalc,_listClinicNums)));
+			}
+			foreach(DisplayPayPlanType displayPayPlanType in new[] { DisplayPayPlanType.Patient,DisplayPayPlanType.Both }) {
+				listReports.Add(("Payment Plans, "+displayPayPlanType,() => RpPayPlan.GetPayPlanTable(TODAY,TODAY,NONE,_listClinicNums,true,displayPayPlanType,false,false,true,true).Tables["Clinic"]!));
+			}
+			foreach(bool isOther in new[] { false,true }) {
+				listReports.AddRange(new List<(string,Func<DataTable>)> {
+					("Capitation Utilization, medical "+isOther,() => RpCapitation.GetCapitationTable(TODAY,TODAY,_carrierName,isOther,_listClinicNums)),
+					("Claims Not Sent, types in full "+isOther,() => RpClaimNotSent.GetClaimsNotSent(TODAY,TODAY,_listClinicNums,isOther,ClaimNotSentStatuses.All)),
+					("Insurance Overpaid, by procedure "+isOther,() => RpInsOverpaid.GetInsuranceOverpaid(TODAY,TODAY,_listClinicNums,isOther)),
+					("Patient Portion Uncollected, with prior "+isOther,() => RpPatPortionUncollected.GetPatUncollected(TODAY,TODAY,_listClinicNums,isOther)),
+					("Pending Supplementals, underpaid only "+isOther,() => RpInsPendingSupplementals.GetTable(_listClinicNums,isOther ? RpInsPendingSupplementals.PendingSupplementalFilter.Underpaid
+						: RpInsPendingSupplementals.PendingSupplementalFilter.All,TODAY,TODAY)),
+					("Procedures Overpaid, insurance only "+isOther,() => RpProcOverpaid.GetOverPaidProcs(0,NONE,_listClinicNums,TODAY,TODAY,isOther)),
+					("Unearned Income, lines, with provider "+isOther,() => RpUnearnedIncome.GetLineItemUnearnedData(_listClinicNums,TODAY,TODAY,isOther))
+				});
+			}
+			return listReports;
+		}
+
+		///<summary>How many rows, and the sum of each column with numbers: amounts, and the numbers of patients, claims and procedures. Not the SSN, which goes with the patient as the
+		///name does, and not a patient's number before a blank name ("12-").</summary>
+		private static string GetSums(DataTable table) {
+			List<string> listTexts=new List<string> { table.Rows.Count+" rows" };
+			foreach(DataColumn column in table.Columns.Cast<DataColumn>().Where(x => x.ColumnName!="SSN")) {
+				List<decimal> listAmounts=new List<decimal>();
+				foreach(DataRow row in table.Rows) {
+					if(decimal.TryParse(Convert.ToString(row[column],CultureInfo.InvariantCulture),NumberStyles.Number&~NumberStyles.AllowTrailingSign,CultureInfo.InvariantCulture,out decimal amount)) {
+						listAmounts.Add(amount);
+					}
+				}
+				if(listAmounts.Count>0) {
+					listTexts.Add(column.Ordinal+"="+listAmounts.Sum().ToString("0.####",CultureInfo.InvariantCulture));
+				}
+			}
+			return string.Join(" ",listTexts);
+		}
+
+		private void SetClinics(bool isClinicsOn) {
+			Prefs.UpdateBool(PrefName.EasyNoClinics,!isClinicsOn);
+			_listClinicNums=new List<long>();
+			if(isClinicsOn) {
+				_listClinicNums.Add(ClinicT.CreateClinic(Unique("Main ")).ClinicNum);
+				foreach(string table in new[] { "procedurelog","claim","claimproc","claimpayment","adjustment","paysplit","payplancharge" }) {
+					DataCore.NonQ("UPDATE "+table+" SET ClinicNum="+POut.Long(_listClinicNums[0]));
+				}
+			}
+			//Also payments that no check has yet, and a procedure before the dates of the report.
+			DataCore.NonQ("UPDATE claimproc SET ClaimPaymentNum=0,InsPayAmt=IF(InsPayAmt>0,2000,0)");//more than all of the day's fees together
+			DataCore.NonQ("UPDATE claim SET DateSentOrig=DateSent");
+			foreach(string end in new[] { "A","B" }) {
+				Procedure procedure=ProcedureT.CreateProcedure(Patients.GetPat(GetPatNum(end)),_procCode,ProcStat.C,"",45,TODAY.AddDays(-20));
+				DataCore.NonQ("UPDATE procedurelog SET ClinicNum="+POut.Long(_listClinicNums.FirstOrDefault())+" WHERE ProcNum="+POut.Long(procedure.ProcNum));
+			}
+		}
+
+		private List<string> Read(List<(string report,Func<DataTable> funcTable)> listReports,Action<string,DataTable>? actionCheck=null) {
+			List<string> listTexts=new List<string>();
+			foreach((string report,Func<DataTable> funcTable) in listReports) {
+				DataTable table=funcTable();
+				listTexts.Add(report+": "+GetSums(table));
+				actionCheck?.Invoke(report,table);
+			}
+			return listTexts;
+		}
+
+		[TestMethod]
+		[DataRow(false)]
+		[DataRow(true)]
+		public void EveryReport_KeepsTheRowsOfAPatientWhoIsGone_WithoutAName(bool isClinicsOn) {
+			SetClinics(isClinicsOn);//the patients themselves have no clinic: the row's own counts
+			string nameGone=_lName+"B";
+			foreach(bool isPatNumShown in new[] { false,true }) {
+				Prefs.UpdateBool(PrefName.ReportsShowPatNum,isPatNumShown);
+				List<string> listFaults=new List<string>();
+				List<string> listBefore=Read(GetReportsOfPatients(),(report,table) => {
+					if(!table.Rows.Cast<DataRow>().Any(x => x.ItemArray.Any(y => y!.ToString()!.Contains(nameGone)))) {
+						listFaults.Add(report+": the patient is not in it");
+					}
+				});
+				Assert.AreEqual("",string.Join("\r\n",listFaults));
+				long patNum=GetPatNum("B");
+				DataCore.NonQ("UPDATE patient SET PatNum=-PatNum WHERE PatNum="+POut.Long(patNum));
+				try {
+					List<string> listAfter=Read(GetReportsOfPatients(),(report,table) => {
+						if(table.Rows.Cast<DataRow>().Any(x => x.ItemArray.Any(y => y!.ToString()!.Contains(nameGone) || y.ToString()=="," || y.ToString()==", " || y.ToString()==",  "))) {
+							listFaults.Add(report+": the name is not blank");
+						}
+					});
+					Assert.AreEqual(string.Join("\r\n",listBefore),string.Join("\r\n",listAfter));
+					Assert.AreEqual("",string.Join("\r\n",listFaults));
+				}
+				finally {
+					DataCore.NonQ("UPDATE patient SET PatNum=-PatNum WHERE PatNum="+POut.Long(-patNum));
+				}
+			}
+		}
+
+		[TestMethod]
+		[DataRow(false)]
+		[DataRow(true)]
+		public void WhatHasNoPlanAnyMore_Stays_ButInTheReportsByPlan(bool isClinicsOn) {
+			SetClinics(isClinicsOn);
+			List<(string report,Func<DataTable> funcTable)> listReports=GetReportsOfPatients()
+				.FindAll(x => new[] { "Outstanding","Unfinalized","Claims Not Sent","Capitation","PPO" }.Any(y => x.report.StartsWith(y,StringComparison.Ordinal)));
+			List<string> listBefore=Read(listReports);
+			DataCore.NonQ("DELETE FROM inssub");
+			CollectionAssert.AreEqual(listBefore,Read(listReports),"Without the subscriptions");
+			Assert.IsTrue(GetOutstanding(RpOutstandingIns.DateFilterBy.DateSent,RpOutstandingIns.PreauthOptions.ExcludingPreauths,"").Rows.Cast<DataRow>().All(x => x["Subscriber"].ToString()==""));
+			DataCore.NonQ("DELETE FROM insplan");
+			bool IsOut(string report) => report.StartsWith("Capitation",StringComparison.Ordinal) || report.StartsWith("PPO",StringComparison.Ordinal)//they are made by plan
+				|| report.Contains("one carrier") || report.Contains("of a carrier");//a carrier is asked for, and these have none
+			List<string> listAfter=Read(listReports);
+			for(int i=0;i<listBefore.Count;i++) {
+				StringAssert.StartsWith(listAfter[i],IsOut(listReports[i].report) ? listReports[i].report+": 0 rows" : listBefore[i]);
+			}
+		}
+
+		[TestMethod]
+		public void Adjustments_ATypeThatIsGone_Stays() {
+			SetClinics(false);
+			List<(string report,Func<DataTable> funcTable)> listReports=GetReportsOfPatients().FindAll(x => x.report=="Adjustments, all types");
+			List<string> listBefore=Read(listReports);
+			DataCore.NonQ("DELETE FROM definition WHERE DefNum="+POut.Long(_adjType));
+			CollectionAssert.AreEqual(listBefore,Read(listReports,(report,table) => {
+				Assert.AreEqual(2,table.Rows.Count);
+				Assert.IsTrue(table.Rows.Cast<DataRow>().All(x => x["ItemName"].ToString()==""));
+			}));
+		}
+
+		[TestMethod]
+		[DataRow(false)]
+		[DataRow(true)]
+		public void ProceduresWhoseCodeIsGone_Stay_AndAreARowOfTheirOwnByCode(bool isClinicsOn) {
+			SetClinics(isClinicsOn);
+			List<(string report,Func<DataTable> funcTable)> listReports=GetReportsOfPatients()
+				.FindAll(x => new[] { "Procedures","Patient Portion","Claims Not Sent","Capitation","Outstanding" }.Any(y => x.report.StartsWith(y,StringComparison.Ordinal)));
+			listReports.Add(("Production by Procedure",() => RpProcSheet.GetGroupedTable(TODAY,TODAY,NONE,_listClinicNums,"",true)));
+			List<string> listBefore=Read(listReports);
+			DataCore.NonQ("DELETE FROM procedurecode WHERE ProcCode='"+POut.String(_procCode)+"'");
+			CollectionAssert.AreEqual(listBefore,Read(listReports));
+			DataRow row=RpProcSheet.GetGroupedTable(TODAY,TODAY,NONE,_listClinicNums,"",true).Rows[0];
+			Assert.AreEqual("Unassigned||",row["ItemName"]+"|"+row["ProcCode"]+"|"+row["Descript"]);
+			Assert.IsTrue(PIn.Double(row["$TotFee"].ToString())>0);
+		}
+
+		///<summary>With no limit to clinics or providers, as the windows ask for "All".</summary>
+		[TestMethod]
+		public void ProceduresWhoseProviderAndClinicAreGone_AreUnassigned() {
+			SetClinics(true);
+			double GetFees() => RpProcSheet.GetGroupedTable(TODAY,TODAY,NONE,NONE,"",true).Rows.Cast<DataRow>().Sum(x => PIn.Double(x["$TotFee"].ToString()));
+			double feesBefore=GetFees();
+			DataCore.NonQ("UPDATE procedurelog SET ProvNum=987654321,ClinicNum=987654321");
+			Assert.AreEqual(feesBefore,GetFees(),0.001);
+			DataTable table=RpProcSheet.GetProceduresTable(TODAY,TODAY,NONE,NONE,"",false,true,true);
+			Assert.AreEqual(feesBefore,table.Rows.Cast<DataRow>().Sum(x => PIn.Double(x["$fee"].ToString())),0.001);
+			Assert.IsTrue(table.Rows.Cast<DataRow>().All(x => x["Abbr"].ToString()=="Unassigned" && x["Clinic"].ToString()=="Unassigned"));
+		}
+
+		///<summary>"All" was a list of the clinics that are there.</summary>
+		[TestMethod]
+		public void Aging_APatientWhoseClinicIsGone_IsInIt_WithAllClinics() {
+			SetClinics(true);
+			DataCore.NonQ("UPDATE patient SET ClinicNum="+POut.Long(_listClinicNums[0]));
+			List<(string report,Func<DataTable> funcTable)> GetReports(List<long> listClinicNums) => new List<(string,Func<DataTable>)> {
+				("Aging of A/R",() => RpAging.GetAgingTable(new RpAgingParamObject { IsIncludeNeg=true,IsInsPayWoCombined=false,ListClinicNums=listClinicNums })),
+				("Insurance Aging",() => RpInsAging.GetInsAgingTable(new RpAgingParamObject { IsForInsAging=true,IsIncludeNeg=true,IsInsPayWoCombined=false,ListClinicNums=listClinicNums }))
+			};
+			List<string> listBefore=Read(GetReports(_listClinicNums),(report,table) => Assert.IsTrue(table.Rows.Count>0,report));
+			DataCore.NonQ("UPDATE patient SET ClinicNum=987654321");
+			CollectionAssert.AreEqual(listBefore,Read(GetReports(NONE)));
+			Read(GetReports(_listClinicNums),(report,table) => Assert.AreEqual(0,table.Rows.Count,report+", of one clinic"));
+		}
+
+		///<summary>Opening the claim from the list ended in an error.</summary>
+		[TestMethod]
+		public void TheLists_AClaimWhosePatientIsGone_SayWhatToDo() {
+			long patNum=GetPatNum("B");
+			DataCore.NonQ("DELETE FROM patient WHERE PatNum="+POut.Long(patNum));
+			foreach((Func<Form> funcNew,string load,string refresh) in new (Func<Form>,string,string)[] {
+				(() => new FormRpOutstandingIns(),"FormRpOutIns_Load","dateRangePicker_CalendarSelectionChanged"),(() => new FormRpClaimNotSent(),"FormClaimNotSent_Load","butRefresh_Click") })
+			{
+				string name="";
+				List<string> listMessages=WindowRig.Run(() => {
+					using Form form=funcNew();
+					name=form.GetType().Name;
+					WindowRig.Call(form,load);
+					if(form is FormRpOutstandingIns) {
+						form.GetType().GetMethod("SetDates",BindingFlags.Instance|BindingFlags.NonPublic)!.Invoke(form,new object[] { DateTime.MinValue,TODAY });
+						WindowRig.Call(form,refresh);
+					}
+					GridOD gridOD=WindowRig.Get<GridOD>(form,"gridMain");
+					int index=gridOD.ListGridRows.FindIndex(x => PIn.Long(x.Tag.GetType().GetField("PatNum")!.GetValue(x.Tag)!.ToString()!)==patNum);
+					Assert.IsTrue(index>-1,name+": the claim is in the list");
+					WindowRig.CallWith(form,"gridMain_CellDoubleClick",new OpenPmsDental.UI.ODGridClickEventArgs(0,index,MouseButtons.Left));
+				});
+				Assert.IsTrue(listMessages.Any(x => x.Contains("The patient of this claim no longer exists.")),name+": "+string.Join(" | ",listMessages));
+			}
+		}
+	}
+}

@@ -13,7 +13,7 @@ using UnitTestsCore;
 
 namespace BPROCTests {
 	[TestClass]
-	public class ReportNamesDbTests {
+	public partial class ReportNamesDbTests {
 		private static readonly List<long> NONE=new List<long>();
 		private bool _isClinicsOnWas;
 		private bool _isPatNumShownWas;

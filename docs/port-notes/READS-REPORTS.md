@@ -113,6 +113,12 @@ What the note left open, and how it was settled:
 **Birth dates** (owner, 2026-12-28): Birthdays, Appointments, Outstanding Insurance Claims (also on the screen), Capitation Utilization, Patient Notes, Raw Population Data and Raw Screening Data keep them for everyone who may run them; no mask is built there. A column that the service marks `IsMasked` is shown as
 masked all the same. The raw reports with fields to choose keep [their rule](../specs/private-fields-on-screens.md#3a-fields-that-staff-choose).
 
+**Rows that point at something gone** (a patient, a plan, a procedure code, a clinic or an adjustment type that is no longer in the database): the row stays in the report with its money, without the name, and goes by its own clinic. The program left such rows out;
+that was a bug, corrected in its own queries too, so both ways agree. The exceptions are Capitation Utilization and PPO Write-offs, which are made by plan: a claim whose plan is gone is not in them. A report for one carrier leaves
+out what has no carrier, and Finance Charges for chosen providers or billing types what has no patient. Appointments that were broken, and the lists without amounts, still leave out a row whose patient is gone.
+Aging of A/R has no line for a balance without a patient; a patient whose clinic is gone is in it, and in Insurance Aging, with all clinics.
+Tests: `ReportGoneRowsDbTests`.
+
 **Tests:** `OpenPmsApiTests/ReportRunsTests.cs`, against the stand-in; `tests/Shared/ReportStandIn.cs` makes an answer from rows, `tests/Shared/ReportPages.cs` gives what a page prints and exports.
 
 ## Built: the first three reports

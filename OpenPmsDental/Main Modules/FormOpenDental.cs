@@ -3999,10 +3999,14 @@ namespace OpenPmsDental{
 		private void GotoModule_ModuleSelected(ModuleEventArgs e){
 			//patient can also be set separately ahead of time instead of doing it this way:
 			if(e.PatNum!=0) {
+				Patient patient=Patients.GetPat(e.PatNum);
+				if(patient==null) {//from a list with a row whose patient is gone: whoever is selected stays
+					MsgBox.Show(this,"The patient no longer exists.");
+					return;
+				}
 				if(e.PatNum!=PatNumCur) { //Currently selected patient changed.
 					PatNumCur=e.PatNum;
 				}
-				Patient patient=Patients.GetPat(PatNumCur);
 				FillPatientButton(patient);
 			}
 			//FB-2c (5.3): a module in its own window is shown there ("go to the claim in Account" opens Account's window on that claim)

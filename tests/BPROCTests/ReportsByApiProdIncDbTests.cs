@@ -127,7 +127,8 @@ namespace BPROCTests {
 					ReportStandInTable tableEntries=new ReportStandInTable("Entries","",new[] { "Type:Text","Date:Date","ClinicNum:Clinic","PatNum:Patient","Patient:Text","ProcNum:Procedure","ProcCode:Text",
 						"ProvNum:Provider","Fee:Money:Sum","WriteOffEstimate:Money:Sum","WriteOffAdjustment:Money:Sum","Adjustment:Money:Sum","NetProduction:Money:Sum" }
 						.Where(x => PrefC.HasClinicsEnabled || !x.StartsWith("ClinicNum")).ToArray());
-					foreach(DataRow row in RpProdInc.GetNetProductionDetailDataSet(dateFrom,dateTo,listProvs,listClinics,isAllProvs,PrefC.GetBool(PrefName.NetProdDetailUseSnapshotToday)).Rows) {
+					foreach(DataRow row in RpProdInc.GetNetProductionDetailDataSet(dateFrom,dateTo,listProvs,
+						isAllClinics ? new List<Clinic>() : listClinics,isAllProvs,PrefC.GetBool(PrefName.NetProdDetailUseSnapshotToday)).Rows) {
 						string type=row["TranType"].ToString() switch { "Claim Received" => "ClaimReceived","Procedure Completed" => "ProcedureCompleted",_ => "ProductionAdjustment" };
 						string clinicName=row["ClinicName"].ToString()!;
 						Clinic? clinic=listClinics.Find(x => x.ClinicNum!=0 && clinicName==x.Abbr+(x.IsHidden ? "(hidden)" : ""));
@@ -325,6 +326,19 @@ namespace BPROCTests {
 				DataCore.NonQ("UPDATE "+table+" SET ClinicNum=0");
 			}
 			CompareAsEachUser("NetProductionDetail",() => new FormRpNetProdDetail(),ChooseDays("radioTransactionalHistorical"));
+		}
+
+		///<summary>With all clinics it was left out, and its production with it.</summary>
+		[TestMethod]
+		public void NetProductionDetail_WhatWasDoneInAClinicThatIsGone_IsInIt() {
+			Patient patient=PatientT.CreatePatient(lName:"Goneclinic");
+			Procedure procedure=ProcedureT.CreateProcedure(patient,"Z7612",ProcStat.C,"",43.21,DATE,provNum:PrefC.GetLong(PrefName.PracticeDefaultProv));
+			DataCore.NonQ("UPDATE procedurelog SET ClinicNum=987654321,DateComplete="+POut.Date(DATE)+" WHERE ProcNum="+POut.Long(procedure.ProcNum));
+			List<(ReportRunRequest reportRunRequest,string file)> listAnswers=CompareAsEachUser("NetProductionDetail",() => new FormRpNetProdDetail(),ChooseDays("radioTransactionalHistorical"));
+			string line=listAnswers[0].file.Split('\n').Single(x => x.Contains("Goneclinic"));//the first user isn't limited to clinics
+			StringAssert.Contains(line,"\tUnassigned\t");
+			StringAssert.Contains(line,"43.21");
+			Assert.IsFalse(listAnswers[2].file.Contains("Goneclinic"),"The third is.");
 		}
 		#endregion Payroll and net production
 

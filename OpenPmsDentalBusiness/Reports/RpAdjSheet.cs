@@ -32,8 +32,9 @@ namespace OpenPmsDentalBusiness {
 			}
 			query+="definition.ItemName,adjustment.AdjNote,adjustment.AdjAmt "
 				+"FROM adjustment "
-				+"INNER JOIN definition ON definition.DefNum=adjustment.AdjType "
-				+"INNER JOIN patient ON patient.PatNum=adjustment.PatNum "
+				//LEFT JOIN: an adjustment whose type or patient is gone stays, with its money and without the name.
+				+"LEFT JOIN definition ON definition.DefNum=adjustment.AdjType "
+				+"LEFT JOIN patient ON patient.PatNum=adjustment.PatNum "
 			  +"LEFT JOIN provider ON provider.ProvNum=adjustment.ProvNum "
 				+"LEFT JOIN clinic ON clinic.ClinicNum=adjustment.ClinicNum "
 				+"WHERE adjustment.AdjDate >= "+POut.Date(dateStart)+" AND adjustment.AdjDate <= "+POut.Date(dateEnd)+" ";

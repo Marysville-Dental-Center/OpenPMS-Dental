@@ -216,8 +216,8 @@ namespace OpenPmsDental{
 						}
 					}
 				}
-				if(checkAllClin.Checked) {//every clinic of the user, hidden ones too, and what has none
-					listClinics=Clinics.GetClinicsOfAll(Security.CurUser,Lan.g(this,"Unassigned"));
+				if(checkAllClin.Checked) {//every clinic of the user, hidden ones too, and what has none. Empty for one who isn't limited to clinics: no limit, so also what was done in a clinic that is gone
+					listClinics=Clinics.GetClinicNumsOfAll(Security.CurUser).Count==0 ? new List<Clinic>() : Clinics.GetClinicsOfAll(Security.CurUser,Lan.g(this,"Unassigned"));
 				}
 			}
 			string reportName="Provider Payroll Transactional Detailed";

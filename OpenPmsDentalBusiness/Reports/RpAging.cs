@@ -9,13 +9,6 @@ using DataConnectionBase;
 
 namespace OpenPmsDentalBusiness {
 	public class RpAging {
-		///<summary>The clinics that All stands for in the aging reports: for a user who is limited to clinics every one of theirs, for everybody else every clinic. Hidden clinics
-		///too, and 0, the patients without one (owner, 2026-12-27). Never empty.</summary>
-		public static List<long> GetClinicNumsOfAll(Userod userod) {
-			Meth.NoCheckMiddleTierRole();
-			return Clinics.GetAllForUserod(userod).Select(x => x.ClinicNum).Prepend(0).ToList();
-		}
-
 		public static DataTable GetAgingTable(RpAgingParamObject rpo) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetTable(MethodBase.GetCurrentMethod(),rpo);
@@ -97,8 +90,8 @@ namespace OpenPmsDentalBusiness {
 			if(rpo.ListProvNums.Count>0) {//if all provs is selected, list will be empty
 				listWhereAnds.Add("patient.PriProv IN ("+string.Join(",",rpo.ListProvNums.Select(x => POut.Long(x)))+")");
 			}
-			if(ReportsComplex.RunFuncOnReportServer(() => Prefs.HasClinicsEnabledNoCache)) //if clinics enabled, at least one clinic will be selected
-			{
+			//Empty is no limit ("All" of a user who isn't limited to clinics): also a patient whose clinic is gone.
+			if(rpo.ListClinicNums.Count>0 && ReportsComplex.RunFuncOnReportServer(() => Prefs.HasClinicsEnabledNoCache)) {
 				//listClin may contain "Unassigned" clinic with ClinicNum 0, in which case it will also be in the query string
 				listWhereAnds.Add(Clinics.GetInClinics("patient.ClinicNum",rpo.ListClinicNums));
 			}
@@ -134,6 +127,7 @@ namespace OpenPmsDentalBusiness {
 		public bool IsExcludeInactive=false;
 		public bool IsExcludeBadAddress=false;
 		public List<long> ListProvNums=new List<long>();
+		///<summary>Empty: no limit. For "All" Clinics.GetClinicNumsOfAll.</summary>
 		public List<long> ListClinicNums=new List<long>();
 		public List<long> ListBillTypes=new List<long>();
 		public bool IsExcludeArchive=false;

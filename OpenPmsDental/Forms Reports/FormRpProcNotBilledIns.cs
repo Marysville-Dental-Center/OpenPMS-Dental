@@ -187,7 +187,7 @@ namespace OpenPmsDental{
 				}
 			}
 			else {
-				tableNotBilled=RpProcNotBilledIns.GetProcsNotBilled(comboClinics.ListClinicNumsSelected,checkMedical.Checked,_myReportDateFrom,_myReportDateTo,
+				tableNotBilled=RpProcNotBilledIns.GetProcsNotBilled(ReportAnswerL.GetClinicNumsOfQuery(comboClinics),checkMedical.Checked,_myReportDateFrom,_myReportDateTo,
 					listBoxShowProcsBeforeIns.GetSelected<EnumShowProcsBeforeIns>(),checkShowProcsInProcess.Checked);
 			}
 			string subtitleClinics="";

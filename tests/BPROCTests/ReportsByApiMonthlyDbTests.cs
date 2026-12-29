@@ -239,7 +239,7 @@ namespace BPROCTests {
 							: new[] { "PatBal0To30","PatBal31To60","PatBal61To90","PatBalOver90","PatBalTotal","InsWriteOffEst","PatientPortion" }).Select(x => x+":Money:Sum")).ToArray());
 					DateTime dateAsOf=reportRunRequest.AsOf!.Value.ToDateTime(default);
 					RpAgingParamObject rpAgingParamObject=new RpAgingParamObject { AsOfDate=dateAsOf,IsHistoric=dateAsOf!=DateTime.Today,IsGroupByFam=GetOption(reportRunRequest,"ByFamily",false),
-						ListBillTypes=GetOption(reportRunRequest,"BillingTypes",new List<long>()),ListProvNums=listProvNums,ListClinicNums=reportRunRequest.ClinicNums??RpAging.GetClinicNumsOfAll(Security.CurUser),
+						ListBillTypes=GetOption(reportRunRequest,"BillingTypes",new List<long>()),ListProvNums=listProvNums,ListClinicNums=reportRunRequest.ClinicNums??Clinics.GetClinicNumsOfAll(Security.CurUser),
 						AccountAge=Enum.Parse<AgeOfAccount>(GetOption(reportRunRequest,"Age","")),IsDetailedBreakdown=isClaims,GroupByCarrier=isClaims,GroupByGroupName=isClaims,
 						CarrierNameFilter=GetOption(reportRunRequest,"Carrier",""),GroupNameFilter=GetOption(reportRunRequest,"GroupName",""),IsWoAged=true,IsIncludeNeg=true,IsForInsAging=true,IsIncludeInsNoBal=true,
 						IsInsPayWoCombined=false };

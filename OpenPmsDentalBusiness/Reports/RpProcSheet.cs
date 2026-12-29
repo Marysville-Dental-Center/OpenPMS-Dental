@@ -56,9 +56,9 @@ namespace OpenPmsDentalBusiness {
 			if(doIncludeKeys) {
 				query+=",procedurelog.PatNum,procedurelog.ProcNum,procedurelog.ClinicNum ";
 			}
-			query+="FROM patient "
-				+"INNER JOIN procedurelog ON procedurelog.PatNum=patient.PatNum "
-				+"INNER JOIN procedurecode ON procedurecode.CodeNum=procedurelog.CodeNum "
+			query+="FROM procedurelog "
+				+"LEFT JOIN patient ON patient.PatNum=procedurelog.PatNum "//LEFT JOIN: a row whose patient is gone stays, with its money and without a name
+				+"LEFT JOIN procedurecode ON procedurecode.CodeNum=procedurelog.CodeNum "
 				+"LEFT JOIN provider ON provider.ProvNum=procedurelog.ProvNum ";
 			if(hasClinicsEnabled) {
 				query+="LEFT JOIN clinic ON clinic.ClinicNum=procedurelog.ClinicNum ";
@@ -78,7 +78,7 @@ namespace OpenPmsDentalBusiness {
 			query+="AND procedurelog.ProcDate >= " +POut.Date(dateFrom)+" "
 				+"AND procedurelog.ProcDate <= " +POut.Date(dateTo)+" "
 				+"GROUP BY procedurelog.ProcNum "
-				+"ORDER BY procedurelog.ProcDate,plfname,procedurecode.ProcCode,ToothNum";
+				+"ORDER BY procedurelog.ProcDate,plfname,procedurecode.ProcCode,ToothNum,procedurelog.ProcNum";
 			return query;
 		}
 
@@ -101,7 +101,7 @@ namespace OpenPmsDentalBusiness {
 				+"SELECT procedurelog.ProcFee*(procedurelog.UnitQty+procedurelog.BaseUnits) -COALESCE(SUM(claimproc.WriteOff),0) fee, "
 				+"procedurecode.ProcCode,	procedurecode.Descript,	definition.ItemName, definition.ItemOrder "
 				+"FROM procedurelog "
-				+"INNER JOIN procedurecode ON procedurelog.CodeNum=procedurecode.CodeNum "
+				+"LEFT JOIN procedurecode ON procedurelog.CodeNum=procedurecode.CodeNum "//LEFT JOIN: procedures whose code is gone are a row of their own, "Unassigned"
 				+"LEFT JOIN definition ON definition.DefNum=procedurecode.ProcCat "
 				+"LEFT JOIN claimproc ON claimproc.ProcNum=procedurelog.ProcNum AND claimproc.Status="+POut.Int((int)ClaimProcStatus.CapComplete)+" "
 				+"WHERE procedurelog.ProcStatus="+POut.Int((int)ProcStat.C)+" ";

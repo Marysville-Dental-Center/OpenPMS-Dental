@@ -220,7 +220,7 @@ namespace OpenPmsDental {
 				claimPayment.ClinicNum=unfinalPay.ClinicCur.ClinicNum;
 				List<InsSub> listInsSub=InsSubs.RefreshForFam(famCur);
 				List<InsPlan> listInsPlan=InsPlans.RefreshForSubList(listInsSub);
-				claimPayment.CarrierName=Carriers.GetName(InsPlans.GetPlan(unfinalPay.ClaimCur.PlanNum,listInsPlan).CarrierNum);
+				claimPayment.CarrierName=Carriers.GetName(InsPlans.GetPlan(unfinalPay.ClaimCur.PlanNum,listInsPlan)?.CarrierNum??0);//blank when the claim's plan is gone
 				ClaimPayments.Insert(claimPayment);
 				List<ClaimProc> listClaimProcs=ClaimProcs.AttachAllOutstandingToPayment(claimPayment.ClaimPaymentNum,PrefC.DateClaimReceivedAfter);
 				if(listClaimProcs.Count==0) {
@@ -263,6 +263,10 @@ namespace OpenPmsDental {
 			}
 			else {
 				Family famCur=Patients.GetFamily(unfinalPay.PatientCur.PatNum);
+				if(famCur.GetPatient(unfinalPay.PatientCur.PatNum)==null) {
+					MsgBox.Show(this,Claims.MESSAGE_PATIENT_GONE);
+					return;
+				}
 				PatientWindows patientWindows=BesideProgramWindows.GetMainPatientWindows(out Form formMain);
 				if(patientWindows!=null) {//FB-2d-1 part C: Edit Claim beside the program; the report refills when it closes
 					BesideProgramWindows.ShowClaimEdit(patientWindows,formMain,unfinalPay.ClaimCur,unfinalPay.PatientCur,famCur,() => {

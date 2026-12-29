@@ -19,6 +19,12 @@ namespace OpenPmsDental {
 			return !PrefC.HasClinicsEnabled || comboBoxClinicPicker.IsAllSelected || comboBoxClinicPicker.ListClinicNumsSelected.Count==0 ? null : comboBoxClinicPicker.ListClinicNumsToShow;
 		}
 
+		///<summary>The clinics for the program's own query: those that are chosen. For "All" what the user may see: for one who isn't limited to clinics an empty list, no limit, so that what was done in a
+		///clinic that is gone is there too.</summary>
+		public static List<long> GetClinicNumsOfQuery(ComboBoxClinicPicker comboBoxClinicPicker) {
+			return comboBoxClinicPicker.IsAllSelected ? Clinics.GetClinicNumsOfAll(Security.CurUser) : comboBoxClinicPicker.ListClinicNumsToShow;
+		}
+
 		///<summary>A row's clinic by its abbreviation, or "Unassigned". textHidden stands after that of a hidden one.</summary>
 		public static string GetClinicAbbr(long clinicNum,string textHidden) {
 			Clinic? clinic=clinicNum==0 ? null : Clinics.GetClinic(clinicNum);

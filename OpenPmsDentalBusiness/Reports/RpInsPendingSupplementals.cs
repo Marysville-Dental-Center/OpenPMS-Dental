@@ -52,7 +52,7 @@ namespace OpenPmsDentalBusiness {
 				+DbHelper.NameLF("patient")+" PatName,COALESCE(carrier.CarrierName,'') CarrierName,claimproc.ClinicNum,"
 				+"claimproc.InsEstTotalOverride Amount,COALESCE(claim.DateSent,"+POut.Date(DateTime.MinValue)+") DateSent "
 				+"FROM claimproc "
-				+"INNER JOIN patient ON patient.PatNum=claimproc.PatNum "
+				+"LEFT JOIN patient ON patient.PatNum=claimproc.PatNum "//LEFT JOIN: a row whose patient is gone stays, with its money and without a name
 				+"LEFT JOIN claim ON claim.ClaimNum=claimproc.ClaimNum "
 				+"LEFT JOIN insplan ON insplan.PlanNum=claimproc.PlanNum "
 				+"LEFT JOIN carrier ON carrier.CarrierNum=insplan.CarrierNum "

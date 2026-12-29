@@ -130,7 +130,7 @@ namespace BPROCTests {
 					foreach(DataRow row in RpAdjSheet.GetAdjTable(dateFrom,dateTo,listProvNums,listClinicNums,listAdjTypes.Select(x => x.ToString()).ToList(),false,PrefC.HasClinicsEnabled).Rows) {
 						tableAdjustments.Add(Values(PIn.Date(row[0].ToString()),row[1].ToString(),ProvNumOf(row["Abbr"].ToString()!),
 							new ClinicValue(PrefC.HasClinicsEnabled ? ClinicNumOf(row["Clinic"].ToString()!) : null),
-							Defs.GetByExactName(DefCat.AdjTypes,row["ItemName"].ToString()),OrNull(row["AdjNote"].ToString()!),Money(row,"AdjAmt")));
+							row["ItemName"].ToString()=="" ? null : OrNull(Defs.GetByExactName(DefCat.AdjTypes,row["ItemName"].ToString())),OrNull(row["AdjNote"].ToString()!),Money(row,"AdjAmt")));
 					}
 					return ReportStandIn.MakeRun(report,new[] { tableAdjustments });
 				case "Writeoffs":
@@ -327,6 +327,17 @@ namespace BPROCTests {
 			Assert.IsFalse(listAnswers[0].file.Contains("\tDiscount "));
 		}
 
+		///<summary>With "all types" it was left out, and its money with it.</summary>
+		[TestMethod]
+		public void Adjustments_WhoseTypeAndPatientAreGone_ArePrinted() {
+			Adjustments.Insert(new Adjustment { PatNum=987654321,AdjType=987654321,AdjAmt=-12.34,AdjDate=DATE,ProcDate=DATE,ProvNum=_provNumOwn,ClinicNum=_clinicMain.ClinicNum,AdjNote="Of an old record" });
+			List<(ReportRunRequest reportRunRequest,string file)> listAnswers=CompareAsEachUser("Adjustments",() => new FormRpAdjSheet(),x => ChooseDays(x,DATE,DATE.AddDays(20)),"FormDailyAdjustment_Load");
+			foreach((ReportRunRequest _,string file) in listAnswers) {
+				string line=file.Split('\n').Single(x => x.Contains("Of an old record"));
+				StringAssert.Contains(line,"12.34");
+			}
+		}
+
 		[TestMethod]
 		public void Writeoffs_ThePageAndTheFile_AreTheSame() {
 			foreach((string radio,string writeOffsBy) in new[] { ("radioWriteoffPay","InsPayDate"),("radioWriteoffProc","ProcDate"),("radioWriteoffClaim","ClaimPayDate") }) {
@@ -426,6 +437,17 @@ namespace BPROCTests {
 		#endregion Printed at once
 
 		#region With a list on the screen
+		[TestMethod]
+		public void Procedures_WhosePatientCodeProviderAndClinicAreGone_AreListed() {
+			Procedure procedure=ProcedureT.CreateProcedure(PatientT.CreatePatient(),"D2740",ProcStat.C,"",77.31,DATE);
+			DataCore.NonQ("UPDATE procedurelog SET PatNum=987654321,CodeNum=987654321,ProvNum=987654321,ClinicNum=987654321 WHERE ProcNum="+POut.Long(procedure.ProcNum));
+			string shown=Show(() => new FormRpProcedures(),"FormRpProcedures_Load","gridMain",form => {
+				ChooseRange(form,"dateRangePicker",DATE,DATE.AddDays(20));
+				WindowRig.Get<ComboBoxClinicPicker>(form,"comboClinics").IsAllSelected=true;
+			},"butRefresh_Click","butPrint_Click");
+			StringAssert.Contains(shown,"77.31");
+		}
+
 		[TestMethod]
 		public void Procedures_TheListThePageAndTheFile_AreTheSame() {
 			string Show(string code) => ReportsByApiDailyDbTests.Show(() => new FormRpProcedures(),"FormRpProcedures_Load","gridMain",form => {

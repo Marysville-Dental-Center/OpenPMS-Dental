@@ -1049,6 +1049,15 @@ An old database can hold an empty date in another form than Open PMS writes toda
   Insurance Aging stopped with an error when one of its patients had no middle initial filled in.
 - **Names in lists:** the same holds for the lists that are not reports (claims and their history, card transactions, recurring charges, recent recalls, a super family's invoice, who has a medication, an
   allergy, an employer, a carrier, a plan or a referral), for the breakdowns of Database Maintenance and for the names and city lines in letters.
+- **Reports with an amount count rows whose patient no longer exists**, as old databases can have. The row stays with its money, its name is blank, and it goes by its own clinic. Such rows, and their money, were
+  left out of Adjustments, Outstanding Insurance Claims, Claims Not Sent, Broken Appointments (by adjustment and by procedure), Capitation Utilization, Finance Charges, Hidden PaySplits, Insurance Overpaid,
+  Pending Supplementals, Patient Portion Uncollected, Payment Plans, PPO Write-offs of each patient, Procedures, Procedures Overpaid and Unearned Income (Line Items). The same holds for an adjustment whose type
+  no longer exists, and in Outstanding Insurance Claims, Claims Not Sent and Unfinalized Insurance Payments for a claim whose insurance plan does. Opening such a claim, or Go to Account, says that the patient no
+  longer exists; before, it ended in an error or showed an empty account.
+- **Reports with an amount also count procedures whose code no longer exists:** Procedures, Procedures Overpaid, Patient Portion Uncollected, Capitation Utilization and Claims Not Sent have them without a code, and
+  Production by Procedure has a row "Unassigned" for them, the first one. With all clinics chosen, what was done in a clinic that no longer exists is there too, for a user who is not limited to clinics (Procedures,
+  Procedures Overpaid, Procedures Not Billed, Patient Portion Uncollected, Payment Plans Overcharged, Claims Not Sent, Pending Supplementals and Outstanding Insurance Claims); Aging of A/R and
+  Insurance Aging have a patient whose clinic no longer exists, and Net Production Detail has what was done there; its rows of one patient and day are always in the same order.
 - **Laser Labels:** the patients whose middle initial was never filled in have their labels. They were left out.
 - **Payment Plans** report: a guarantor without a middle initial or a preferred name had those of the patient in their name.
 - **Eligibility File and Encounter File** (Arizona Primary Care): the address of a patient whose second line was never filled in, as in some old records, is written. It was empty.

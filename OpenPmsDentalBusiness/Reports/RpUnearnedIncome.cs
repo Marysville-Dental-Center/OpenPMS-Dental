@@ -48,7 +48,7 @@ namespace OpenPmsDentalBusiness {
 				+"AND UnearnedType!=0 ";
 			//is to also show unearned that is now allocated. 
 			command+=") results "
-				+"INNER JOIN patient ON patient.PatNum=results.PatNum "
+				+"LEFT JOIN patient ON patient.PatNum=results.PatNum "//LEFT JOIN: a row whose patient is gone stays, with its money and without a name
 				+"LEFT JOIN definition ON definition.DefNum=results.UnearnedType ";
 			if(showProvider) {
 				command+="LEFT JOIN provider on provider.ProvNum=results.ProvNum ";

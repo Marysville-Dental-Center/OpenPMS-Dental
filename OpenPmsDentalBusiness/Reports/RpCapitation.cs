@@ -20,17 +20,16 @@ namespace OpenPmsDentalBusiness {
 			//The fee of all units, as the write-off is and as every other report has it.
 			queryString+=@",procedurelog.ProcDate,procedurelog.ProcFee*(procedurelog.UnitQty+procedurelog.BaseUnits)
 				,procedurelog.ProcFee*(procedurelog.UnitQty+procedurelog.BaseUnits)-claimproc.WriteOff
-				FROM procedurelog,patient AS patSub,patient AS patPat
-				,insplan,inssub,carrier,procedurecode,claimproc
-				WHERE procedurelog.PatNum = patPat.PatNum
-				AND claimproc.InsSubNum = inssub.InsSubNum
-				AND procedurelog.ProcNum = claimproc.ProcNum
-				AND claimproc.PlanNum = insplan.PlanNum
-				AND claimproc.Status = "+POut.Int((int)ClaimProcStatus.CapComplete)+@"
-				AND claimproc.NoBillIns = 0 
-				AND inssub.Subscriber = patSub.PatNum
-				AND insplan.CarrierNum = carrier.CarrierNum	
-				AND procedurelog.CodeNum = procedurecode.CodeNum "
+				FROM claimproc
+				INNER JOIN procedurelog ON procedurelog.ProcNum = claimproc.ProcNum
+				LEFT JOIN procedurecode ON procedurecode.CodeNum = procedurelog.CodeNum
+				INNER JOIN insplan ON insplan.PlanNum = claimproc.PlanNum
+				INNER JOIN carrier ON carrier.CarrierNum = insplan.CarrierNum
+				LEFT JOIN inssub ON inssub.InsSubNum = claimproc.InsSubNum /*a procedure whose code, patient, subscription or subscriber is gone stays, without the name*/
+				LEFT JOIN patient patSub ON patSub.PatNum = inssub.Subscriber
+				LEFT JOIN patient patPat ON patPat.PatNum = procedurelog.PatNum
+				WHERE claimproc.Status = "+POut.Int((int)ClaimProcStatus.CapComplete)+@"
+				AND claimproc.NoBillIns = 0 "
 				+"AND carrier.CarrierName LIKE '%"+POut.String(textCarrier)+"%' "
 				+"AND procedurelog.ProcDate >= "+POut.Date(dateStart)+" "
 				+"AND procedurelog.ProcDate <= "+POut.Date(dateEnd)+" "

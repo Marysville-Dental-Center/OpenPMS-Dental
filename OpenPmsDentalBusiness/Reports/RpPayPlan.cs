@@ -114,7 +114,7 @@ namespace OpenPmsDentalBusiness {
 					+"AND ChargeDate <= "+datesql+@"),0) '_interest' "
 				+"FROM payplan "
 				+"LEFT JOIN patient guar ON guar.PatNum=payplan.Guarantor "
-				+"INNER JOIN patient pat ON pat.PatNum=payplan.PatNum "
+				+"LEFT JOIN patient pat ON pat.PatNum=payplan.PatNum "//LEFT JOIN: a plan whose patient is gone stays, with the guarantor's name when there is one
 				+"LEFT JOIN payplancharge ON payplan.PayPlanNum=payplancharge.PayPlanNum "
 				+"LEFT JOIN "
 					//construct dppprincipal (dynamic payment plan principal) table

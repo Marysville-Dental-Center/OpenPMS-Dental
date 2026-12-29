@@ -62,13 +62,14 @@ namespace OpenPmsDentalBusiness {
 				+"(SELECT GROUP_CONCAT(proccode.ProcCode ORDER BY proc.ProcDate,proccode.ProcCode,proc.ProcNum SEPARATOR ', ') "
 				+"FROM procedurelog proc INNER JOIN procedurecode proccode ON proccode.CodeNum=proc.CodeNum "
 				+"WHERE proc.ProcNum IN (SELECT cp.ProcNum FROM claimproc cp WHERE cp.ClaimNum=claim.ClaimNum)) ProcCodes,claim.ClaimNum,claim.PatNum "
-				+"FROM patient"
-				+" INNER JOIN claim ON claim.PatNum=patient.PatNum"
+				//LEFT JOIN: a claim whose patient or plan is gone stays, with its money and without the name.
+				+"FROM claim"
+				+" LEFT JOIN patient ON patient.PatNum=claim.PatNum"
 				+" INNER JOIN claimproc ON claimproc.ClaimNum=claim.ClaimNum"
 				+" INNER JOIN procedurelog ON procedurelog.ProcNum=claimproc.ProcNum"
-				+" INNER JOIN procedurecode ON procedurecode.CodeNum=procedurelog.CodeNum"
-				+" INNER JOIN insplan ON insplan.PlanNum=claim.PlanNum"
-				+" INNER JOIN carrier ON carrier.CarrierNum=insplan.CarrierNum"
+				+" LEFT JOIN procedurecode ON procedurecode.CodeNum=procedurelog.CodeNum"
+				+" LEFT JOIN insplan ON insplan.PlanNum=claim.PlanNum"
+				+" LEFT JOIN carrier ON carrier.CarrierNum=insplan.CarrierNum"
 				+clinJoin
 				+" WHERE claim.DateService >= "+POut.Date(fromDate)
 				+" AND claim.DateService <= "+POut.Date(toDate)

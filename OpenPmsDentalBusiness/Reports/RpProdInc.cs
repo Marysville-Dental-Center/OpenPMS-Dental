@@ -1343,7 +1343,7 @@ namespace OpenPmsDentalBusiness {
 		///the write-off estimates of all of them (owner, 2026-12-27).
 		///This is also used to provide a "Daily" Provider Payroll Transaction Detail report, 
 		///which will have slightly different logic to calculate due to claimsnapshot eConnector trigger timing issues.
-		///If not using clinics then simply supply an empty list of clinicNums.</summary>
+		///An empty list of clinics is no limit: without clinics, and for "All" of a user who isn't limited to clinics.</summary>
 		public static DataTable GetNetProductionDetailDataSet(DateTime dateFrom,DateTime dateTo,List<Provider> listProvs,List<Clinic> listClinics,bool hasAllProvs,bool useSnapshotForToday) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetTable(MethodBase.GetCurrentMethod(),dateFrom,dateTo,listProvs,listClinics,hasAllProvs,useSnapshotForToday);
@@ -1511,7 +1511,7 @@ namespace OpenPmsDentalBusiness {
 				LEFT JOIN provider ON provider.ProvNum=details.ProvNum
 				LEFT JOIN procedurecode on procedurecode.CodeNum=procedurelog.CodeNum
 				WHERE NOT (UCR=0 AND OrigEstWO=0 AND EstVsActualWO=0 AND Adjustment=0 AND NPR=0)
-				ORDER BY TranType,CalendarDate,PatNum";
+				ORDER BY TranType,CalendarDate,PatNum,details.ProcNum,details.ProvNum,details.ClinicNum,NPR,UCR";//the same order each time
 			DataTable retVal=ReportsComplex.RunFuncOnReportServer(() => Db.GetTable(command));
 			ReportsComplex.SetUnassigned(retVal,"ProvName");
 			if(ReportsComplex.RunFuncOnReportServer(() => Prefs.HasClinicsEnabledNoCache)) {

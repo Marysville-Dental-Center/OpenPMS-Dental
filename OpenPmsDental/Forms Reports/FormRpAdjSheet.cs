@@ -157,11 +157,7 @@ namespace OpenPmsDental{
 				}
 			}
 			List<string> listAdjType=new List<string>();
-			if(checkAllAdjs.Checked) {
-				//add all adjustment types, including hidden
-				listAdjType=Defs.GetDefsForCategory(DefCat.AdjTypes).Select(x => POut.Long(x.DefNum)).ToList();
-			}
-			else {
+			if(!checkAllAdjs.Checked) {//"All" is no limit: also a hidden type, and one that is gone
 				for(int i=0;i<listType.SelectedIndices.Count;i++) {//1:1
 					listAdjType.Add(POut.Long(_listAdjTypeDefs[listType.SelectedIndices[i]].DefNum));
 				}

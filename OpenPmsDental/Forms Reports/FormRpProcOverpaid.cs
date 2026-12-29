@@ -169,7 +169,7 @@ namespace OpenPmsDental {
 				}
 			}
 			else if(hasValidationPassed) {
-				tableOverpaidProcs=RpProcOverpaid.GetOverPaidProcs(_patNum,listSelectedProvNums,comboBoxMultiClinics.ListClinicNumsToShow,_myReportDateFrom,_myReportDateTo,
+				tableOverpaidProcs=RpProcOverpaid.GetOverPaidProcs(_patNum,listSelectedProvNums,ReportAnswerL.GetClinicNumsOfQuery(comboBoxMultiClinics),_myReportDateFrom,_myReportDateTo,
 					checkExcludeOverpaidWithIns.Checked);
 			}
 			string subTitleProviders=Lan.g(this,"All Providers");

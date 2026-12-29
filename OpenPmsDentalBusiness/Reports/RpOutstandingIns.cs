@@ -37,7 +37,7 @@ namespace OpenPmsDentalBusiness {
 				patient.FName PatFName, 
 				patient.LName PatLName, 
 				patient.MiddleI PatMiddleI, 
-				patient.PatNum, 
+				claim.PatNum,
 				patient.Birthdate PatDOB,
 				definition.ItemValue DaysSuppressed,"
 				+DbHelper.DtimeToDate("statusHistory.DateTimeEntry")+$@" DateLog,
@@ -56,10 +56,19 @@ namespace OpenPmsDentalBusiness {
 					)
 					GROUP BY claimtracking.ClaimNum
 				),0) UserNum
-				FROM carrier 
-				INNER JOIN insplan ON insplan.CarrierNum=carrier.CarrierNum 
-				INNER JOIN claim ON claim.PlanNum=insplan.PlanNum 
-				AND claim.ClaimStatus='S' ";
+				FROM claim
+				LEFT JOIN insplan ON insplan.PlanNum=claim.PlanNum
+				LEFT JOIN carrier ON carrier.CarrierNum=insplan.CarrierNum "
+				//LEFT JOIN: a claim whose plan, subscription or patient is gone stays, with its money and without the name.
+				+"LEFT JOIN definition ON definition.DefNum=claim.CustomTracking "
+				+"LEFT JOIN claimtracking statusHistory ON statusHistory.ClaimNum=claim.ClaimNum "
+					+"AND statusHistory.TrackingDefNum=definition.DefNum "
+					+"AND statusHistory.DateTimeEntry=(SELECT MAX(ct.DateTimeEntry) FROM claimtracking ct WHERE ct.ClaimNum=claim.ClaimNum AND ct.TrackingDefNum!=0) "
+					+"AND statusHistory.TrackingType='"+POut.String(ClaimTrackingType.StatusHistory.ToString())+"' "
+				+"LEFT JOIN patient ON patient.PatNum=claim.PatNum "
+				+"LEFT JOIN inssub ON claim.InsSubNum = inssub.InsSubNum "
+				+"LEFT JOIN patient sub ON inssub.Subscriber = sub.PatNum "
+				+"WHERE claim.ClaimStatus='S' ";
 			if(dateFrom!=DateTime.MinValue) {
 				if(dateFilterBy==DateFilterBy.DateSentOrig) {
 					command+="AND claim.DateSentOrig >= "+POut.Date(dateFrom)+" ";
@@ -96,15 +105,9 @@ namespace OpenPmsDentalBusiness {
 			else if(preauthOption == PreauthOptions.OnlyPreauths) {
 				command+="AND claim.ClaimType='Preauth' ";
 			}
-			command+="LEFT JOIN definition ON definition.DefNum=claim.CustomTracking "
-				+"LEFT JOIN claimtracking statusHistory ON statusHistory.ClaimNum=claim.ClaimNum "
-					+"AND statusHistory.TrackingDefNum=definition.DefNum "
-					+"AND statusHistory.DateTimeEntry=(SELECT MAX(ct.DateTimeEntry) FROM claimtracking ct WHERE ct.ClaimNum=claim.ClaimNum AND ct.TrackingDefNum!=0) "
-					+"AND statusHistory.TrackingType='"+POut.String(ClaimTrackingType.StatusHistory.ToString())+"' "
-				+"INNER JOIN patient ON patient.PatNum=claim.PatNum "
-				+"LEFT JOIN inssub ON claim.InsSubNum = inssub.InsSubNum "
-				+"LEFT JOIN patient sub ON inssub.Subscriber = sub.PatNum "
-				+"WHERE carrier.CarrierName LIKE '%"+POut.String(carrierName.Trim())+"%' ";
+			if(carrierName.Trim()!="") {//without a text also the claims that have no carrier
+				command+="AND carrier.CarrierName LIKE '%"+POut.String(carrierName.Trim())+"%' ";
+			}
 			if(listUserNums.Count>0) {
 				command+="HAVING (UserNum IN ("+String.Join(",",listUserNums)+") ";
 				if(listUserNums.Contains(0)) {
@@ -256,8 +259,11 @@ namespace OpenPmsDentalBusiness {
 				UserNum=reportAnswerRow.GetNum("UserNum");
 			}
 
-			///<summary>Last name, first name and middle initial.</summary>
+			///<summary>Last name, first name and middle initial. Blank when the claim's patient is gone.</summary>
 			public string GetPatName() {
+				if(PatName==null && string.IsNullOrEmpty(PatLName+PatFName+PatMiddleI)) {
+					return "";
+				}
 				return PatName??PatLName+", "+PatFName+" "+PatMiddleI;
 			}
 

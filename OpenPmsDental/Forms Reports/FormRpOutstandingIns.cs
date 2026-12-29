@@ -198,7 +198,7 @@ namespace OpenPmsDental {
 			string carrier=textCarrier.Text;
 			RpOutstandingIns.DateFilterBy comboFilterBy=comboDateFilterBy.GetSelected<RpOutstandingIns.DateFilterBy>();
 			bool isIgnoreCustomChecked=isIgnoreCustomByApi;
-			List<long> listClinicNums=comboClinics.ListClinicNumsToShow;//Includes all clinics in combobox if 'All' is selected.
+			List<long> listClinicNums=ReportAnswerL.GetClinicNumsOfQuery(comboClinics);
 			List<long> listSelectedUserNums=new List<long>();
 			if(!comboUserAssigned.IsAllSelected) { //If we have all selected, we don't want to filter by UserNum at all.
 				listSelectedUserNums=comboUserAssigned.GetListSelected<Userod>().Select(x => x.UserNum).ToList();
@@ -494,6 +494,10 @@ namespace OpenPmsDental {
 				return;
 			}
 			Patient pat=Patients.GetPat(claim.PatNum);
+			if(pat==null) {
+				MsgBox.Show(this,Claims.MESSAGE_PATIENT_GONE);
+				return;
+			}
 			Family fam=Patients.GetFamily(pat.PatNum);
 			PatientWindows patientWindows=BesideProgramWindows.GetMainPatientWindows(out Form formMain);
 			if(patientWindows!=null) {//FB-2d-1 part C: Edit Claim beside the program; the report refills when it closes

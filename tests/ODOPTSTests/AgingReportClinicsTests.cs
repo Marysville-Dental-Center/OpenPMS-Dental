@@ -90,15 +90,15 @@ namespace ODOPTSTests {
 		}
 
 		[TestMethod]
-		public void All_ForEverybodyElse_IsEveryClinic_AndPatientsWithoutOne() {
-			Check(_userodWas,0,true,Clinics.GetDeepCopy().Select(x => x.ClinicNum).Append(0).ToList());
+		public void All_ForEverybodyElse_IsNoLimit() {
+			Check(_userodWas,0,true,new List<long>());//with a list of the clinics, a patient whose clinic is gone was left out
 		}
 
-		///<summary>An empty list means "no limit" to Insurance Aging, and is an error in the query of Aging of A/R.</summary>
+		///<summary>An empty list would mean "no limit".</summary>
 		[TestMethod]
 		public void All_ForALimitedUserWithoutAnyClinic_IsPatientsWithoutOne() {
 			Userod userod=new Userod { UserNum=long.MaxValue,ClinicIsRestricted=true };
-			CollectionAssert.AreEqual(new List<long> { 0 },RpAging.GetClinicNumsOfAll(userod));
+			CollectionAssert.AreEqual(new List<long> { 0 },Clinics.GetClinicNumsOfAll(userod));
 		}
 	}
 }

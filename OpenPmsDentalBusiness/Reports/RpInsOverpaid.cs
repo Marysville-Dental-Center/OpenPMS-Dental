@@ -46,7 +46,7 @@ namespace OpenPmsDentalBusiness {
 						AND cp.ProcDate = procedurelog.ProcDate ";
 			}
 			query+=$@"
-					INNER JOIN patient ON patient.PatNum=procedurelog.PatNum
+					LEFT JOIN patient ON patient.PatNum=procedurelog.PatNum
 					WHERE procedurelog.ProcDate BETWEEN DATE({POut.Date(dateStart)}) AND DATE({POut.Date(dateEnd)})
 						AND procedurelog.ProcStatus=2
 						AND procedurelog.ProcFee>=0 ";

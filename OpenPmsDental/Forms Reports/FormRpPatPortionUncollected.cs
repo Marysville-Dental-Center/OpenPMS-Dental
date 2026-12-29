@@ -68,7 +68,7 @@ namespace OpenPmsDental{
 			//26.2 item 34: what of the procedure is on a payment plan. It does not change the Uncollected column.
 			gridOD.Columns.Add(new UI.GridColumn(Lan.g(this,"Pay Plan"),75,HorizontalAlignment.Right,UI.GridSortingStrategy.AmountParse));
 			if(!isByApi && odDateRangePicker.IsValid()) {
-				_table = RpPatPortionUncollected.GetPatUncollected(_fromDate, _toDate, _listClinicNums, _doShowPrior);
+				_table = RpPatPortionUncollected.GetPatUncollected(_fromDate, _toDate, ReportAnswerL.GetClinicNumsOfQuery(comboBoxClinicPicker), _doShowPrior);
 			}
 			UI.GridRow row;
 			if(_table!=null) {

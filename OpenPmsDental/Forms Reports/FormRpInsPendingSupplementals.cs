@@ -119,7 +119,7 @@ namespace OpenPmsDental {
 			else {
 				Cursor=Cursors.WaitCursor;
 				try {
-					_table=RpInsPendingSupplementals.GetTable(listClinicNums,filter,dateFrom,dateTo);
+					_table=RpInsPendingSupplementals.GetTable(ReportAnswerL.GetClinicNumsOfQuery(comboClinics),filter,dateFrom,dateTo);
 				}
 				catch(Exception ex) {
 					Cursor=Cursors.Default;

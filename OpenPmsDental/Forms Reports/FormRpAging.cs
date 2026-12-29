@@ -190,7 +190,7 @@ namespace OpenPmsDental{
 			}
 			if(PrefC.HasClinicsEnabled) {
 				if(checkAllClin.Checked) {
-					rpo.ListClinicNums=RpAging.GetClinicNumsOfAll(Security.CurUser);
+					rpo.ListClinicNums=Clinics.GetClinicNumsOfAll(Security.CurUser);
 				}
 				else {
 					rpo.ListClinicNums=listClin.GetListSelected<Clinic>().Select(x => x.ClinicNum).ToList();
