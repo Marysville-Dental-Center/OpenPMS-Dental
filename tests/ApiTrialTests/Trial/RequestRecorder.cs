@@ -4,6 +4,7 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
@@ -16,6 +17,7 @@ using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
+using OpenPmsApi.Tests;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.Rows;
@@ -244,9 +246,12 @@ namespace ApiTrialTests {
 			if(mark==_mark) {
 				return;
 			}
+			string fault=GetHeader(httpResponseMessage,FakeApiServer.HEADER_FAULT);
+			int status=(int)httpResponseMessage.StatusCode;
 			httpResponseMessage.Dispose();
 			lock(_lock) {
-				_refusal="The service at "+exchange.Uri.Authority+(mark=="" ? " is not a trial's: its answer has no "+HEADER_MARK+"."
+				_refusal="The service at "+exchange.Uri.Authority+(mark=="" ? " is not a trial's: its answer to "+exchange.Method+" "+exchange.Uri.AbsolutePath+" ("+status.ToString(CultureInfo.InvariantCulture)
+						+") has no "+HEADER_MARK+"."+(fault=="" ? "" : " The stand-in's own fault: "+fault)
 					: " is on another database than the trial's: its mark is "+mark+", not "+_mark+".");
 				throw new TrialRefusedException(_refusal);
 			}

@@ -277,7 +277,7 @@ namespace OpenPmsApi.Tests {
 				});
 			});
 			_webApplication=webApplicationBuilder.Build();
-			_webApplication.Run(HandleAsync);
+			_webApplication.Run(HandleOrTellAsync);
 			//On the pool: a test that made a window left its thread a context whose continuations wait for this very thread.
 			System.Threading.Tasks.Task.Run(() => _webApplication.StartAsync()).GetAwaiter().GetResult();
 			string url=_webApplication.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.First();
@@ -326,6 +326,22 @@ namespace OpenPmsApi.Tests {
 			x509Chain.ChainPolicy.CustomTrustStore.Add(_x509Certificate2Ca);
 			x509Chain.ChainPolicy.RevocationMode=X509RevocationMode.NoCheck;
 			return x509Chain.Build(x509Certificate2);
+		}
+
+		///<summary>The header of an answer 500 that this server's own fault made, with what went wrong.</summary>
+		public const string HEADER_FAULT="Fake-Api-Fault";
+
+		///<summary>A fault of this server itself says what it was, instead of an empty 500 that looks like a fault of the program.</summary>
+		private async Task HandleOrTellAsync(HttpContext httpContext) {
+			try {
+				await HandleAsync(httpContext);
+			}
+			catch(Exception ex) when(!httpContext.Response.HasStarted && !httpContext.RequestAborted.IsCancellationRequested) {
+				string fault=ex.ToString();
+				httpContext.Response.Clear();
+				httpContext.Response.StatusCode=ex is BadHttpRequestException badHttpRequestException ? badHttpRequestException.StatusCode : 500;
+				httpContext.Response.Headers[HEADER_FAULT]=new string(fault.Substring(0,Math.Min(fault.Length,1500)).Select(x => x<' ' || x>'~' ? ' ' : x).ToArray());
+			}
 		}
 
 		private async Task HandleAsync(HttpContext httpContext) {
