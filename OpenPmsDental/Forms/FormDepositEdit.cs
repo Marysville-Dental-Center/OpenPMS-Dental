@@ -87,14 +87,20 @@ namespace OpenPmsDental{
 				_qboSettings=QboSettings.Load();
 				WarnIfQboConnectionExpiresSoon();
 			}
-			if(IsNew) {
-				if(!Security.IsAuthorized(EnumPermType.DepositSlips,DateTime.Today)) {
-					//we will check the date again when saving
-					DialogResult=DialogResult.Cancel;
-					return;
-				}
+			if(IsNew && !Security.IsAuthorized(EnumPermType.DepositSlips,DateTime.Today)) {
+				//we will check the date again when saving
+				DialogResult=DialogResult.Cancel;
+				return;
 			}
-			else {
+			if(Reads_Open()) {
+				return;//the rest when the deposit is there
+			}
+			LoadDeposit();
+		}
+
+		///<summary>The rest of Load, with the deposit.</summary>
+		private void LoadDeposit() {
+			if(!IsNew) {
 				//We enforce security here based on date displayed, not date entered
 				if(!Security.IsAuthorized(EnumPermType.DepositSlips,_depositCur.DateDeposit)) {
 					butSave.Enabled=false;
@@ -161,8 +167,9 @@ namespace OpenPmsDental{
 				//we never again let user change the deposit linking again from here.
 				//They need to detach it from within the transaction
 				//Might be enhanced later to allow, but that's very complex.
-				Transaction transaction=Transactions.GetAttachedToDeposit(_depositCur.DepositNum);
-				if(transaction==null) {
+				DepositData depositData=_depositAnswer as DepositData;//null: read from the database
+				Transaction transaction=depositData==null ? Transactions.GetAttachedToDeposit(_depositCur.DepositNum) : null;
+				if(transaction==null && (depositData==null || depositData.TransactionNum==0)) {
 					labelDepositAccount.Visible=false;
 					comboDepositAccount.Visible=false;
 					textDepositAccount.Visible=false;
@@ -170,7 +177,12 @@ namespace OpenPmsDental{
 				else {
 					comboDepositAccount.Enabled=false;
 					labelDepositAccount.Text=Lan.g(this,"Deposited into Account");
-					List<JournalEntry> listJournalEntries=JournalEntries.GetForTrans(transaction.TransactionNum);
+					if(depositData!=null && depositData.AccountNum!=0) {
+						comboDepositAccount.Items.Add(Accounts.GetDescript(depositData.AccountNum));
+						comboDepositAccount.SelectedIndex=0;
+						textDepositAccount.Text=depositData.DateAccounting.ToShortDateString()+" "+depositData.AccountingAmt.ToStringNetFx("c");
+					}
+					List<JournalEntry> listJournalEntries=depositData==null ? JournalEntries.GetForTrans(transaction.TransactionNum) : new List<JournalEntry>();
 					for(int i=0;i<listJournalEntries.Count;i++) {
 						if(Accounts.GetAccount(listJournalEntries[i].AccountNum).AcctType!=AccountType.Asset) {
 							continue;
@@ -201,6 +213,9 @@ namespace OpenPmsDental{
 			textMemo.Text=_depositCur.Memo;
 			textBatch.Text=_depositCur.Batch;
 			FillGrids();
+			if(IsNew && _apiScreenNew!=null) {
+				return;//they are marked when they are there
+			}
 			if(IsNew) {
 				gridPat.SetAll(true);
 				gridIns.SetAll(true);
@@ -262,6 +277,9 @@ namespace OpenPmsDental{
 				for(int i=0;i<listInsPayType.SelectedIndices.Count;i++) {
 					listInsPayTypes.Add(_listInsPayTypeDefNums[listInsPayType.SelectedIndices[i]]);
 				}
+				if(Reads_AskNew(dateTimeStart,listPayTypes,listInsPayTypes)) {
+					return;
+				}
 				_listPaymentsPat=new List<Payment>();
 				if(listPayTypes.Count!=0) {
 					_listPaymentsPat=Payments.GetForDeposit(dateTimeStart,listClinicNums,listPayTypes);
@@ -278,16 +296,25 @@ namespace OpenPmsDental{
 						.OrderBy(x => x.CheckDate).ThenBy(x => x.ClaimPaymentNum).ToList();
 				}
 			}
+			else if(_depositAnswer!=null) {
+				_listPaymentsPat=_depositAnswer.ListPayments.ToList();
+				_listClaimPayments=_depositAnswer.ListClaimPayments.ToList();
+			}
 			else{
 				_listPaymentsPat=Payments.GetForDeposit(_depositCur.DepositNum);
 				_listClaimPayments=ClaimPayments.GetForDeposit(_depositCur.DepositNum).ToList();
 			}
+			DrawGrids();
+		}
+
+		///<summary>_listPaymentsPat and _listClaimPayments.</summary>
+		private void DrawGrids() {
 			//Fill Patient Payment Grid---------------------------------------
 			List<long> listPatNums=new List<long>();
 			for(int i=0;i<_listPaymentsPat.Count;i++){
 				listPatNums.Add(_listPaymentsPat[i].PatNum);
 			}
-			Patient[] patientArray=Patients.GetMultPats(listPatNums);
+			Patient[] patientArray=IsReadThroughApi ? null : Patients.GetMultPats(listPatNums);
 			gridPat.BeginUpdate();
 			gridPat.Columns.Clear();
 			GridColumn col=new GridColumn(Lan.g("TableDepositSlipPat","Date"),80);
@@ -307,7 +334,7 @@ namespace OpenPmsDental{
 			for(int i=0;i<_listPaymentsPat.Count;i++){
 				row=new OpenPmsDental.UI.GridRow();
 				row.Cells.Add(_listPaymentsPat[i].PayDate.ToShortDateString());
-				row.Cells.Add(Patients.GetOnePat(patientArray,_listPaymentsPat[i].PatNum).GetNameLF());
+				row.Cells.Add(IsReadThroughApi ? _depositAnswer.GetPatientName(_listPaymentsPat[i].PatNum) : Patients.GetOnePat(patientArray,_listPaymentsPat[i].PatNum).GetNameLF());
 				row.Cells.Add(Defs.GetName(DefCat.PaymentTypes,_listPaymentsPat[i].PayType));
 				row.Cells.Add(_listPaymentsPat[i].CheckNum);
 				row.Cells.Add(_listPaymentsPat[i].BankBranch);
@@ -635,9 +662,10 @@ namespace OpenPmsDental{
 					listAnswered.Add(DepositSaves.CodeSlipFull);
 				}
 			}
+			bool isCheckedByApi=IsReadThroughApi && LedgerCalls.IsOn();//saveDeposit refuses payments that are on another deposit or were changed, so they are not read here first
 			//Check DB to see if payments have been linked to another deposit already.  Build list of currently selected PayNums
 			List<long> listSelectedPayNums=gridPat.SelectedIndices.OfType<int>().Select(x => _listPaymentsPat[x].PayNum).ToList();
-			if(listSelectedPayNums.Count>0) {
+			if(listSelectedPayNums.Count>0 && !isCheckedByApi) {
 				int countAlreadyAttached=Payments.GetCountAttachedToDeposit(listSelectedPayNums,_depositCur.DepositNum);//Depositnum might be 0
 				if(countAlreadyAttached>0) {
 					MessageBox.Show(this,countAlreadyAttached+" "+Lan.g(this,"patient payments are already attached to another deposit")+".");
@@ -647,7 +675,7 @@ namespace OpenPmsDental{
 			}
 			//Check DB to see if payments have been linked to another deposit already.  Build list of currently selected ClaimPaymentNums.
 			List<long> listSelectedClaimPaymentNums=gridIns.SelectedIndices.OfType<int>().Select(x => _listClaimPayments[x].ClaimPaymentNum).ToList();
-			if(listSelectedClaimPaymentNums.Count>0) {
+			if(listSelectedClaimPaymentNums.Count>0 && !isCheckedByApi) {
 				int countAlreadyAttached=ClaimPayments.GetCountAttachedToDeposit(listSelectedClaimPaymentNums,_depositCur.DepositNum);//Depositnum might be 0
 				if(countAlreadyAttached>0) {
 					MessageBox.Show(this,countAlreadyAttached+" "+Lan.g(this,"insurance payments are already attached to another deposit")+".");
@@ -657,7 +685,7 @@ namespace OpenPmsDental{
 			}
 			List<Payment> listPaymentsSelected=gridPat.SelectedIndices.OfType<int>().Select(x => _listPaymentsPat[x]).ToList();
 			List<ClaimPayment> listClaimPaymentsSelected=gridIns.SelectedIndices.OfType<int>().Select(x => _listClaimPayments[x]).ToList();
-			if(IsNew) {
+			if(IsNew && !isCheckedByApi) {
 				string changedMeanwhile=DepositPayments.GetChangedMeanwhile(listPaymentsSelected,listClaimPaymentsSelected);
 				if(changedMeanwhile!="") {
 					MessageBox.Show(this,changedMeanwhile);
@@ -665,7 +693,13 @@ namespace OpenPmsDental{
 				}
 			}
 			if(LedgerCalls.IsOn()) {
-				return SaveRouted(listPaymentsSelected,listClaimPaymentsSelected,listAnswered,isDraft);
+				if(!SaveRouted(listPaymentsSelected,listClaimPaymentsSelected,listAnswered,isDraft)) {
+					return false;
+				}
+				if(isDraft) {
+					Reads_NotePrinted(listPaymentsSelected,listClaimPaymentsSelected);
+				}
+				return true;
 			}
 			if(IsNew && !_hasBeenSavedToDB){
 				//Create a deposit in QuickBooks or QuickBooks Online
@@ -786,6 +820,13 @@ namespace OpenPmsDental{
 
 		///<summary>Create and fill a Sheet for PDF-related button clicks and leaves the rest to the calling method to figure out what it wants to do with the Sheet.</summary>
 		private Sheet CreateAndFillSheet() {
+			DepositData depositData=null;
+			if(IsReadThroughApi) {
+				depositData=Reads_ReadForSlip();
+				if(depositData==null) {
+					return null;
+				}
+			}
 			SheetDef sheetDef=null;
 			List<SheetDef> listSheetDefsDeposit=SheetDefs.GetCustomForType(SheetTypeEnum.DepositSlip);
 			if(listSheetDefsDeposit.Count>0){
@@ -797,7 +838,7 @@ namespace OpenPmsDental{
 			}
 			Sheet sheet=SheetUtil.CreateSheet(sheetDef,0);//Does not insert.
 			SheetParameter.SetParameter(sheet,"DepositNum",_depositCur.DepositNum);
-			SheetFiller.FillFields(sheet);
+			SheetFiller.FillFields(sheet,depositData:depositData);
 			SheetUtil.CalculateHeights(sheet);
 			//This is all that is identically done in the button clicks, so we return here and let the calling method do the rest of the work.
 			return sheet;
@@ -808,6 +849,9 @@ namespace OpenPmsDental{
 				return;
 			}
 			Sheet sheet=CreateAndFillSheet();
+			if(sheet==null) {
+				return;
+			}
 			SheetPrinting.Print(sheet);
 		}
 		
@@ -816,6 +860,9 @@ namespace OpenPmsDental{
 				return;
 			}
 			Sheet sheet=CreateAndFillSheet();
+			if(sheet==null) {
+				return;
+			}
 			string filePathAndName=PrefC.GetRandomTempFile(".pdf");
 			SheetPrinting.CreatePdf(sheet,filePathAndName,null);
 			ODFileUtils.ShellOpen(filePathAndName);
@@ -826,6 +873,9 @@ namespace OpenPmsDental{
 				return;
 			}
 			Sheet sheet=CreateAndFillSheet();
+			if(sheet==null) {
+				return;
+			}
 			string sheetDescForName=Regex.Replace(sheet.Description, @"[^\w'@-_()&]", "");
 			string sheetName=sheetDescForName+"_"+DateTime.Now.ToString("yyyyMMdd_hhmmssfff")+".pdf";
 			string tempFile=ODFileUtils.CombinePaths(PrefC.GetTempFolderPath(),sheetName);
@@ -861,9 +911,11 @@ namespace OpenPmsDental{
 				}
 			}
 			FillGrids();
-			gridPat.SetAll(true);
-			gridIns.SetAll(true);
-			ComputeAmt();
+			if(_apiScreenNew==null) {
+				gridPat.SetAll(true);
+				gridIns.SetAll(true);
+				ComputeAmt();
+			}
 			if(!PrefC.HasClinicsEnabled || comboClinic.IsAllSelected){
 				textBankAccountInfo.Text=PrefC.GetString(PrefName.PracticeBankNumber);
 			}
@@ -883,7 +935,8 @@ namespace OpenPmsDental{
 			}
 			//If deposit is attached to a transaction which is more than 48 hours old, then not allowed to delete.
 			//This is hard coded.  User would have to delete or detach from within transaction rather than here.
-			Transaction transaction=Transactions.GetAttachedToDeposit(_depositCur.DepositNum);
+			//The API looks for itself, and says why not.
+			Transaction transaction=IsReadThroughApi && LedgerCalls.IsOn() ? null : Transactions.GetAttachedToDeposit(_depositCur.DepositNum);
 			if(transaction!=null) {
 				try {
 					Transactions.ValidateAccountingLock(transaction.TransactionNum);

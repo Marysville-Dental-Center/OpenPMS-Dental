@@ -40,6 +40,9 @@ namespace OpenPmsDental{
 		}
 
 		private void FillGrid(){
+			if(Reads_Ask()) {
+				return;
+			}
 			if(PrefC.HasClinicsEnabled) {
 				//GetForClinics uses an empty list to indicate "all", which is a loophole if user doesn't select an item.  So:
 				if(comboClinics.ListClinicNumsToShow.Count==0) {
@@ -57,6 +60,12 @@ namespace OpenPmsDental{
 					_listDeposits=Deposits.Refresh();
 				}
 			}
+			DrawGrid();
+			grid.ScrollToEnd();
+		}
+
+		///<summary>_listDeposits.</summary>
+		private void DrawGrid() {
 			grid.BeginUpdate();
 			grid.Columns.Clear();
 			GridColumn col=new GridColumn(Lan.g("TableDepositSlips","Date"),80);
@@ -79,7 +88,6 @@ namespace OpenPmsDental{
 				grid.ListGridRows.Add(row);
 			}
 			grid.EndUpdate();
-			grid.ScrollToEnd();
 		}
 
 		private void ComboClinics_SelectionChangeCommitted(object sender,EventArgs e){

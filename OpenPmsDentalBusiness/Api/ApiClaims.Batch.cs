@@ -34,6 +34,16 @@ namespace OpenPmsDentalBusiness.Api {
 			return Send<FixInsurancePaymentsResponse>(new ApiCall(ApiOperations.FixInsurancePayments)).Value?.PaymentsCreated ?? 0;
 		}
 
+		///<summary>READS-INSPAY: the same, with the claims that got no payment because they were received on a future day: "patient, day of service" of each.</summary>
+		public static int FixInsurancePayments(out List<string> listFutureDated) {
+			FixInsurancePaymentsResponse? fixInsurancePaymentsResponse=Send<FixInsurancePaymentsResponse>(new ApiCall(ApiOperations.FixInsurancePayments)).Value;
+			if(fixInsurancePaymentsResponse?.FutureDated==null) {
+				throw Rows.ApiRowValues.MakeInvalidAnswer(ApiOperations.FixInsurancePayments.OperationId,"FutureDated");
+			}
+			listFutureDated=fixInsurancePaymentsResponse.FutureDated.Select(x => x.PatName+", "+(x.DateService?.ToDateTime(TimeOnly.MinValue)??DateTime.MinValue).ToShortDateString()).ToList();
+			return fixInsurancePaymentsResponse.PaymentsCreated;
+		}
+
 		///<summary>acknowledgeEras: each ERA's summary approved (the automatically processed ERAs' Acknowledge).</summary>
 		public static void AcknowledgeEras(List<long> listEtransNums) {
 			Send<ApiEmpty>(new ApiCall(ApiOperations.AcknowledgeEras) { Body=new AcknowledgeErasRequest { EtransNums=Distinct(listEtransNums) } });

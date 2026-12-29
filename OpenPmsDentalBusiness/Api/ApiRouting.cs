@@ -227,6 +227,12 @@ namespace OpenPmsDentalBusiness.Api {
 				case ApiArea.InsuranceSetup:
 					arrayOperationIds=new[] { "getInsPlansToChoose","getInsPlanEdit","listInsPlanSubscribers","getInsPlanBenefitNotes","getInsSubUse" };//READS-INS
 					break;
+				case ApiArea.Claims:
+					arrayOperationIds=new[] { "getClaimPaymentEdit","listInsurancePayments","listOutstandingClaims" };//READS-INSPAY
+					break;
+				case ApiArea.Ledger:
+					arrayOperationIds=new[] { "getAccountModule","getDepositList","getDepositWhole","getNewDepositEdit" };//READS-ACCOUNT and READS-INSPAY
+					break;
 				default:
 					return Array.Empty<string>();
 			}

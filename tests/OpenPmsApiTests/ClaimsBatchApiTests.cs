@@ -102,6 +102,21 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("",Fake.Calls.Single().Body,"The operation takes no body.");
 		}
 
+		///<summary>READS-INSPAY: the claims that got no payment are named by their patient.</summary>
+		[TestMethod]
+		public void FixInsurancePayments_NamesTheClaimsItLeaves() {
+			Fake.AnswerJson("fixInsurancePayments",new FixInsurancePaymentsResponse { PaymentsCreated=2,FutureDated=new List<FixInsurancePaymentsResponseFutureDatedItem> {
+				new FixInsurancePaymentsResponseFutureDatedItem { ClaimNum=21,PatNum=7,PatName="Sampleton, Ben",DateService=new DateOnly(2026,12,1) } } });
+			Assert.AreEqual(2,ApiClaims.FixInsurancePayments(out List<string> listFutureDated));
+			Assert.AreEqual("Sampleton, Ben, "+new DateTime(2026,12,1).ToShortDateString(),listFutureDated.Single());
+		}
+
+		[TestMethod]
+		public void FixInsurancePayments_WithoutTheClaimsItLeaves_IsRefused() {
+			Fake.AnswerJson("fixInsurancePayments",new FixInsurancePaymentsResponse { PaymentsCreated=2 });
+			Assert.ThrowsExactly<ApiException>(() => ApiClaims.FixInsurancePayments(out _));
+		}
+
 		[TestMethod]
 		public void InsPayFixFutureDatedText_AsTheWindowWordsIt() {
 			DateTime dateNow=new DateTime(2026,12,16);

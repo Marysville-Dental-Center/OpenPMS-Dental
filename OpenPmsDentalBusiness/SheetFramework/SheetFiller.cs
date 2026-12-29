@@ -18,7 +18,7 @@ namespace OpenPmsDentalBusiness {
 		///Returns empty string if no errors were encountered.  To avoid queries, pass in staticTextData with initialized fields; null fields will 
 		///be handled by running the appropriate query.</summary>
 		public static string FillFields(Sheet sheet,DataSet dataSet=null,Statement stmt=null,MedLab medLab=null,Patient patient=null,Family family=null
-			,StaticTextData staticTextData=null,long refAttachProvNum=0) 
+			,StaticTextData staticTextData=null,long refAttachProvNum=0,Api.Ledger.DepositData depositData=null) 
 		{
 			foreach(SheetParameter param in sheet.Parameters){
 				if(param.IsRequired && param.ParamValue==null){
@@ -108,8 +108,12 @@ namespace OpenPmsDentalBusiness {
 					FillFieldsForExamSheet(sheet,patient);
 					break;
 				case SheetTypeEnum.DepositSlip:
+					if(depositData!=null) {//READS-INSPAY: read through the OpenPMS API, with its payments
+						FillFieldsForDepositSlip(sheet,depositData.Deposit,depositData.ListPayments.ToList(),depositData.ListClaimPayments.ToArray(),depositData.GetPatientName);
+						break;
+					}
 					deposit=Deposits.GetOne((long)GetParamByName(sheet,"DepositNum").ParamValue);
-					FillFieldsForDepositSlip(sheet,deposit);
+					FillFieldsForDepositSlip(sheet,deposit,Payments.GetForDeposit(deposit.DepositNum),ClaimPayments.GetForDeposit(deposit.DepositNum),x => Patients.GetPat(x).GetNameLF());
 					break;
 				case SheetTypeEnum.Check:
 					long transactionNum=(long)GetParamByName(sheet,CheckSheets.PARAM_TRANSACTION_NUM).ParamValue;
@@ -2726,9 +2730,7 @@ namespace OpenPmsDentalBusiness {
 			}
 		}
 
-		private static void FillFieldsForDepositSlip(Sheet sheet,Deposit deposit) {
-			List <Payment> PatPayList=Payments.GetForDeposit(deposit.DepositNum);
-			ClaimPayment[] ClaimPayList=ClaimPayments.GetForDeposit(deposit.DepositNum);
+		private static void FillFieldsForDepositSlip(Sheet sheet,Deposit deposit,List<Payment> PatPayList,ClaimPayment[] ClaimPayList,Func<long,string> funcGetPatientName) {
 			//Stores all deposit list items. Used for depositList sheetfield item.
 			List<string[]> depositList=new List<string[]> ();
 			//Stores the list of deposit items used to display itemized deposit items, not summary. It will not include deposit items that have the 
@@ -2754,8 +2756,7 @@ namespace OpenPmsDentalBusiness {
 					date=date.Substring(0,colSize[0]);
 				}
 				depositItem[0]=date.PadRight(colSize[0],' ')+" ";
-				Patient pat=Patients.GetPat(payCur.PatNum);
-				string name=pat.GetNameLF();
+				string name=funcGetPatientName(payCur.PatNum);
 				if(name.Length>colSize[1]){
 					name=name.Substring(0,colSize[1]);
 				}

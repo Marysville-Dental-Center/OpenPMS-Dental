@@ -30,7 +30,10 @@ namespace ProjectFileTests {
 			["FrmPatientSelect.xaml.cs"]=4,
 			//All is asked about, and Clinics.GetClinicNumsOfAll or a list limited by it decides.
 			["FormCardTransactions.cs"]=2,//the clinics of the user that the card portal knows
+			["FormClaimPayList.Reads.cs"]=1,//0 is all to the OpenPMS API, which knows what the user may see
 			["FormDepositEdit.cs"]=2,//the bank account of the clinic
+			["FormDepositEdit.Reads.cs"]=1,//0 is all to the OpenPMS API, which knows what the user may see
+			["FormDeposits.Reads.cs"]=1,//no clinics are sent for All, for the same reason
 			["FormEtrans835s.cs"]=3,//EtransL.GetEraDataFiltered
 			["FormRpEraAutoProcessed.cs"]=3,//EtransL.GetEraDataFiltered
 			["FormRpInsPayPlansPastDue.cs"]=3,

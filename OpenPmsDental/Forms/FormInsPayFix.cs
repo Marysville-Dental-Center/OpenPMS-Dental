@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Data;
 using System.Drawing;
+using System.Linq;
 using System.Text;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
@@ -18,6 +19,10 @@ namespace OpenPmsDental {
 		}
 
 		private void butRun_Click(object sender,EventArgs e) {
+			if(OpenPmsDentalBusiness.Api.ClaimsArea.InsurancePaymentReads.IsOn() && OpenPmsDentalBusiness.Api.ApiClaims.IsClaimsAreaServed()) {
+				RunThroughApi();
+				return;
+			}
 			List<ClaimPaySplit> listClaimPaySplits=Claims.GetInsPayNotAttachedForFixTool();
 			if(listClaimPaySplits.Count==0) {
 				MsgBox.Show(this,"There are currently no insurance payments that are not attached to an insurance check.");
@@ -76,6 +81,30 @@ namespace OpenPmsDental {
 			}
 			Cursor=Cursors.Default;
 			ShowCreated(countMade,invalidClaimDate);
+		}
+
+		///<summary>READS-INSPAY: one call, which finds the claims, makes the payments and names the claims it leaves.</summary>
+		private void RunThroughApi() {
+			int countCreated;
+			List<string> listFutureDated;
+			Cursor=Cursors.WaitCursor;
+			try {
+				countCreated=OpenPmsDentalBusiness.Api.ApiClaims.FixInsurancePayments(out listFutureDated);
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+				OpenPmsDentalBusiness.Api.ApiLog.Write("CLAIMS-MOVE: Ins Pay Fix failed: "+ex.ToLogLine());
+				MessageBox.Show(this,ex.Message);
+				return;
+			}
+			finally {
+				Cursor=Cursors.Default;
+			}
+			if(countCreated==0 && listFutureDated.Count==0) {
+				MsgBox.Show(this,"There are currently no insurance payments that are not attached to an insurance check.");
+				DialogResult=DialogResult.OK;//Close the window because there is nothing else to do
+				return;
+			}
+			ShowCreated(countCreated,string.Concat(listFutureDated.Select(x => "\r\n"+x)));
 		}
 
 		private void ShowCreated(int countCreated,string invalidClaimDate) {

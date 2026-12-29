@@ -10,6 +10,7 @@ using OpenPmsDentalBusiness;
 using OpenPmsDental.UI;
 using System.Linq;
 using System.Globalization;
+using ApiSaveScope=OpenPmsDentalBusiness.Api.ApiSaveScope;
 
 namespace OpenPmsDental{
 ///<summary></summary>
@@ -37,7 +38,7 @@ namespace OpenPmsDental{
 		public FormClaimPayBatch(ClaimPayment claimPaymentCur,bool isRefreshNeeded=false) {
 			InitializeComponent();// Required for Windows Form Designer support
 			InitializeLayoutManager();
-			if(isRefreshNeeded) {
+			if(isRefreshNeeded && !IsReadThroughApi) {
 				claimPaymentCur=ClaimPayments.GetOne(claimPaymentCur?.ClaimPaymentNum??0);
 			}
 			_claimPayment=claimPaymentCur;
@@ -58,6 +59,15 @@ namespace OpenPmsDental{
 				}
 				return;
 			}
+			if(Reads_Open()) {
+				return;//the rest when the payment is there
+			}
+			LoadPayment();
+			ShowEob(EobAttaches.Exists(_claimPayment.ClaimPaymentNum));
+		}
+
+		///<summary>The rest of Load, with the payment.</summary>
+		private void LoadPayment() {
 			_isReadOnly=!IsNew && !ClaimPayments.IsChangeAuthorized(_claimPayment,true);//whoever opened it as a new one had the permission to create it
 			if(IsFromClaim && IsNew) {
 				//ok and cancel
@@ -107,7 +117,10 @@ namespace OpenPmsDental{
 				labelInstruct2.Visible=false;
 				butAttach.Visible=false;
 			}
-			if(EobAttaches.Exists(_claimPayment.ClaimPaymentNum)) {
+		}
+
+		private void ShowEob(bool hasEob) {
+			if(hasEob) {
 				textEobIsScanned.Text=Lan.g(this,"Yes");
 				butView.Text="View EOB";
 			}
@@ -135,6 +148,9 @@ namespace OpenPmsDental{
 		}
 
 		private void FillGrids(bool doRefreshOutstandingClaims=true){
+			if(Reads_FillGrids(doRefreshOutstandingClaims)) {
+				return;
+			}
 			Cursor.Current=Cursors.WaitCursor;
 			#region gridAttached
 			_listClaimsAttached=Claims.GetAttachedToPayment(_claimPayment.ClaimPaymentNum);
@@ -150,6 +166,44 @@ namespace OpenPmsDental{
 			if(!_isReadOnly) {
 				ClaimProcs.SetPaymentRow(listClaimNumsToUpdate,_claimPayment.ClaimPaymentNum,listPaymentRows);
 			}
+			DrawGridAttached();
+			#endregion gridAttached
+			if(!HasGridOut()) {
+				Cursor.Current=Cursors.Default;
+				return;
+			}
+			#region gridOutstanding
+			int scrollValue=gridOut.ScrollValue;
+			int selectedIdx=gridOut.GetSelectedIndex();
+			if(doRefreshOutstandingClaims || _listClaimsOutstanding==null) {
+				_listClaimsOutstanding=Claims.GetOutstandingClaims(textCarrier.Text,PrefC.DateClaimReceivedAfter);
+				_listDetachedClaims.Clear();
+			}
+			else {
+				//Remove ClaimPaySplits that are attached to the insurance payment.
+				_listClaimsOutstanding.RemoveAll(x => _listClaimsAttached.Select(y => y.ClaimNum).Contains(x.ClaimNum));
+				//Add claims that have been detached if necessary.
+				for(int i=0;i<_listDetachedClaims.Count;i++) {
+					if(!_listClaimsAttached.Any(x => x.ClaimNum==_listDetachedClaims[i].ClaimNum)
+						&& !_listClaimsOutstanding.Any(x => x.ClaimNum==_listDetachedClaims[i].ClaimNum)) 
+					{
+						_listClaimsOutstanding.Add(_listDetachedClaims[i]);
+					}
+				}
+			}
+			DrawGridOut();
+			gridOut.ScrollValue=scrollValue;
+			gridOut.SetSelected(selectedIdx,true);
+			#endregion gridOutstanding
+			Cursor.Current=Cursors.Default;
+		}
+
+		///<summary>False: it isn't visible, as the new batch payment was opened from a claim, or the payment is locked (not partial). Then there is nothing to fill it with.</summary>
+		private bool HasGridOut() {
+			return !(IsFromClaim && IsNew) && _claimPayment.IsPartial;
+		}
+
+		private void DrawGridAttached() {
 			gridAttached.BeginUpdate();
 			gridAttached.Columns.Clear();
 			GridColumn col;
@@ -197,33 +251,13 @@ namespace OpenPmsDental{
 			gridAttached.Tag=_listClaimsAttached;
 			gridAttached.EndUpdate();
 			textTotal.Text=total.ToStringNetFx("F");
-			#endregion gridAttached
-			if((IsFromClaim && IsNew) || !_claimPayment.IsPartial) {//gridOut isn't visible
-				//if new batch claim payment opened from a claim, or if it's locked (not partial), gridOut isn't visible so no need to fill it
-				Cursor.Current=Cursors.Default;
-				return;
-			}
-			#region gridOutstanding
-			int scrollValue=gridOut.ScrollValue;
-			int selectedIdx=gridOut.GetSelectedIndex();
-			if(doRefreshOutstandingClaims || _listClaimsOutstanding==null) {
-				_listClaimsOutstanding=Claims.GetOutstandingClaims(textCarrier.Text,PrefC.DateClaimReceivedAfter);
-				_listDetachedClaims.Clear();
-			}
-			else {
-				//Remove ClaimPaySplits that are attached to the insurance payment.
-				_listClaimsOutstanding.RemoveAll(x => _listClaimsAttached.Select(y => y.ClaimNum).Contains(x.ClaimNum));
-				//Add claims that have been detached if necessary.
-				for(int i=0;i<_listDetachedClaims.Count;i++) {
-					if(!_listClaimsAttached.Any(x => x.ClaimNum==_listDetachedClaims[i].ClaimNum)
-						&& !_listClaimsOutstanding.Any(x => x.ClaimNum==_listDetachedClaims[i].ClaimNum)) 
-					{
-						_listClaimsOutstanding.Add(_listDetachedClaims[i]);
-					}
-				}
-			}
+		}
+
+		private void DrawGridOut() {
 			gridOut.BeginUpdate();
 			gridOut.Columns.Clear();
+			GridColumn col;
+			GridRow row;
 			col=new GridColumn("",25);//so that it lines up with the grid above
 			gridOut.Columns.Add(col);
 			col=new GridColumn(Lan.g(this,"Service Date"),80);
@@ -270,14 +304,13 @@ namespace OpenPmsDental{
 			}
 			gridOut.Tag=_listClaimsOutstanding;
 			gridOut.EndUpdate();
-			gridOut.ScrollValue=scrollValue;
-			gridOut.SetSelected(selectedIdx,true);
-			#endregion gridOutstanding
-			Cursor.Current=Cursors.Default;
 		}
 
 		/// <summary>Runs aging for all families for patient's on claims attached to payment</summary>
 		private void RunAgingForClaims() {
+			if(Reads_RunAging()) {
+				return;
+			}
 			List<long> listGuarNums = Patients.GetGuarantorsForPatNums(_listClaimsAttached.Select(x => x.PatNum).ToList());
 			//looping through guarNums 1 at a time to avoid using the famaging table, otherwise we would need to check/set the AgingBeginDateTime pref and signal other instances
 			if(StatementRunL.IsApiWay()) {
@@ -296,7 +329,10 @@ namespace OpenPmsDental{
 		private void butClaimPayEdit_Click(object sender,EventArgs e) {
 			using FormClaimPayEdit formClaimPayEdit=new FormClaimPayEdit(_claimPayment);
 			formClaimPayEdit.IsFinalizePayment=IsNew;
-			formClaimPayEdit.ShowDialog();
+			formClaimPayEdit.DataRead=Reads_GetShown();
+			using(Reads_BeginSaves()) {
+				formClaimPayEdit.ShowDialog();
+			}
 			_claimPayment=formClaimPayEdit.ClaimPaymentCur;
 			FillClaimPayment();
 			FillGrids();//For customer 5769, who was getting ocassional Chinese chars in the Amount boxes.
@@ -310,6 +346,8 @@ namespace OpenPmsDental{
 			bool hasClaimNoValidReceivedPayments=false;
 			int paymentRow=gridAttached.ListGridRows.Count+1;//1-indexed: after the last one
 			List<ClaimPaySplit> listClaimPaySplits=gridOut.SelectedTags<ClaimPaySplit>();
+			using ApiSaveScope apiSaveScope=Reads_BeginSaves();
+			Reads_BeginAttach();
 			for(int i=0;i<listClaimPaySplits.Count;i++){
 				if(ClaimProcs.AttachToPayment(listClaimPaySplits[i].ClaimNum,_claimPayment.ClaimPaymentNum,_claimPayment.CheckDate,paymentRow) > 0) {
 					paymentRow++;//Only increment the paymentRow if there were claimprocs attached to the payment.
@@ -334,6 +372,7 @@ namespace OpenPmsDental{
 				return;
 			}
 			List<ClaimPaySplit> listClaimPaySplits=gridAttached.SelectedTags<ClaimPaySplit>();
+			using ApiSaveScope apiSaveScope=Reads_BeginSaves();
 			try {
 				ClaimProcs.DetachFromPayment(listClaimPaySplits.Select(x => x.ClaimNum).ToList(),_claimPayment.ClaimPaymentNum);
 				Etrans835s.UpdateStatusesForDetached(listClaimPaySplits.Select(x => x.ClaimNum).ToList(),_claimPayment.CheckNum);
@@ -345,6 +384,9 @@ namespace OpenPmsDental{
 			}
 			_listDetachedClaims.AddRange(listClaimPaySplits);
 			FillGrids(false);
+			if(IsReadThroughApi) {
+				return;//it numbers the claims that are left
+			}
 			bool didReorder=false;
 			for(int i=0;i<gridAttached.ListGridRows.Count;i++) {
 				ClaimPaySplit claimPaySplitAttached=(ClaimPaySplit)gridAttached.ListGridRows[i].Tag;
@@ -392,6 +434,7 @@ namespace OpenPmsDental{
 			if(selectedIndices[0]==0) {//can't go up
 				return;
 			}
+			using ApiSaveScope apiSaveScope=Reads_BeginSaves();
 			for(int i=0;i<selectedIndices.Length;i++) {
 				ClaimPaySplit claimPaySplitAbove=(ClaimPaySplit)gridAttached.ListGridRows[selectedIndices[i]-1].Tag;
 				ClaimPaySplit claimPaySplitSelected=(ClaimPaySplit)gridAttached.ListGridRows[selectedIndices[i]].Tag;
@@ -401,6 +444,9 @@ namespace OpenPmsDental{
 				ClaimProcs.SetPaymentRow(claimPaySplitSelected.ClaimNum,_claimPayment.ClaimPaymentNum,selectedIndices[i]);
 			}
 			FillGrids(false);
+			if(IsReadThroughApi) {
+				return;//the claims that were moved stay selected
+			}
 			for(int i=0;i<selectedIndices.Length;i++) {
 				gridAttached.SetSelected(selectedIndices[i]-1,true);
 			}
@@ -418,6 +464,7 @@ namespace OpenPmsDental{
 			if(selectedIndices[selectedIndices.Length-1]==gridAttached.ListGridRows.Count-1) {//already at the bottom
 				return;
 			}
+			using ApiSaveScope apiSaveScope=Reads_BeginSaves();
 			for(int i=selectedIndices.Length-1;i>=0;i--) {//go backwards
 				ClaimPaySplit claimPaySplitBelow=(ClaimPaySplit)gridAttached.ListGridRows[selectedIndices[i]+1].Tag;
 				ClaimPaySplit claimPaySplitSelected=(ClaimPaySplit)gridAttached.ListGridRows[selectedIndices[i]].Tag;
@@ -427,6 +474,9 @@ namespace OpenPmsDental{
 				ClaimProcs.SetPaymentRow(claimPaySplitSelected.ClaimNum,_claimPayment.ClaimPaymentNum,selectedIndices[i]+2);
 			}
 			FillGrids(false);
+			if(IsReadThroughApi) {
+				return;
+			}
 			for(int i=0;i<selectedIndices.Length;i++) {
 				gridAttached.SetSelected(selectedIndices[i]+1,true);
 			}
@@ -456,6 +506,8 @@ namespace OpenPmsDental{
 			if(formClaimEdit.DialogResult!=DialogResult.OK || _isReadOnly){
 				return;
 			}
+			using ApiSaveScope apiSaveScope=Reads_BeginSaves();
+			Reads_BeginAttach();
 			if(ClaimProcs.AttachToPayment(claim.ClaimNum,_claimPayment.ClaimPaymentNum,_claimPayment.CheckDate,gridAttached.ListGridRows.Count+1)==0) {
 				MsgBox.Show(this,"There are no valid received payments for this claim.");
 			}
@@ -509,18 +561,24 @@ namespace OpenPmsDental{
 		//}
 
 		private void ShowSecondaryClaims() {
-			List<ClaimPaySplit> listClaimPaySplitsAttached=(List<ClaimPaySplit>)gridAttached.Tag;
-			DataTable tableSecondaryClaims=Claims.GetSecondaryClaims(listClaimPaySplitsAttached);
-			if(tableSecondaryClaims.Rows.Count==0) {
+			List<(DateTime dateProc,long patNum,string patName)> listSecondaryClaims;
+			if(IsReadThroughApi) {
+				listSecondaryClaims=_insurancePaymentDataClosing.ListSecondaryClaims.ToList();
+			}
+			else {
+				List<ClaimPaySplit> listClaimPaySplitsAttached=(List<ClaimPaySplit>)gridAttached.Tag;
+				listSecondaryClaims=Claims.GetSecondaryClaims(listClaimPaySplitsAttached).Select().Select(x => (PIn.Date(x["ProcDate"].ToString()),PIn.Long(x["PatNum"].ToString()),
+					Patients.GetPat(PIn.Long(x["PatNum"].ToString())).GetNameLF())).ToList();
+			}
+			if(listSecondaryClaims.Count==0) {
 				return;
 			}
 			string message="Some of the payments have secondary claims: \r\n"
 				+"Date of Service | PatNum | Patient Name";
-			for(int i=0;i<tableSecondaryClaims.Rows.Count;i++) {
-				//claimProc=secondaryClaims[i];
-				message+="\r\n"+PIn.Date(tableSecondaryClaims.Rows[i]["ProcDate"].ToString()).ToShortDateString()
-					+" | "+tableSecondaryClaims.Rows[i]["PatNum"].ToString()
-					+" | "+Patients.GetPat(PIn.Long(tableSecondaryClaims.Rows[i]["PatNum"].ToString())).GetNameLF();
+			for(int i=0;i<listSecondaryClaims.Count;i++) {
+				message+="\r\n"+listSecondaryClaims[i].dateProc.ToShortDateString()
+					+" | "+listSecondaryClaims[i].patNum
+					+" | "+listSecondaryClaims[i].patName;
 			}
 			message+="\r\n\r\nPrint this list, then use it to review and send secondary claims.";
 			using MsgBoxCopyPaste msgBox=new MsgBoxCopyPaste(message);
@@ -536,7 +594,7 @@ namespace OpenPmsDental{
 			// does not match the current amount of the check. This can lead to a claimpayment being marked as partial (it was partial when this form was launched), but in reality
 			// the payment is not partial, it was modified after this window loaded to be a full payment. Checking the current value of the payment at this stage before marking the 
 			// payment as partial or not should reduce this error significantly.
-			ClaimPayment claimPayment=ClaimPayments.GetOne(_claimPayment.ClaimPaymentNum);
+			ClaimPayment claimPayment=IsReadThroughApi ? _insurancePaymentDataClosing?.ClaimPayment : ClaimPayments.GetOne(_claimPayment.ClaimPaymentNum);
 			double amountRaw;
 			if(claimPayment==null) {
 				MsgBox.Show(Lan.g(this, "Payment has been deleted in another instance of the program, please close and re-open."));
@@ -545,7 +603,8 @@ namespace OpenPmsDental{
 			else {
 				amountRaw=claimPayment.CheckAmt;
 			}
-			double totalRaw=listClaimPaySplitsAttached.Sum(x => x.InsPayAmt);//textTotal is filled like this every time FillGrid is invoked.
+			double totalRaw=IsReadThroughApi ? _insurancePaymentDataClosing.TotalAttached
+				: listClaimPaySplitsAttached.Sum(x => x.InsPayAmt);//textTotal is filled like this every time FillGrid is invoked.
 			//We used to use textbox.Text which was displaying the above doubles utilizing .ToString("F")
 			//which uses the "Default precision specifier: Defined by NumberFormatInfo.NumberDecimalDigits."
 			//When the precision specifier controls the number of fractional digits in the result string, the result strings reflect numbers that are 
@@ -576,14 +635,11 @@ namespace OpenPmsDental{
 		private void butView_Click(object sender,EventArgs e) {
 			using FormImages formImages=new FormImages();
 			formImages.ClaimPaymentNum=_claimPayment.ClaimPaymentNum;
-			formImages.ShowDialog();
-			if(EobAttaches.Exists(_claimPayment.ClaimPaymentNum)) {
-				textEobIsScanned.Text=Lan.g(this,"Yes");
-				butView.Text="View EOB";
+			using(Reads_BeginSaves()) {
+				formImages.ShowDialog();
 			}
-			else {
-				textEobIsScanned.Text=Lan.g(this,"No");
-				butView.Text="Scan EOB";
+			if(!IsReadThroughApi) {
+				ShowEob(EobAttaches.Exists(_claimPayment.ClaimPaymentNum));
 			}
 			FillClaimPayment();//For customer 5769, who was getting ocassional Chinese chars in the Amount boxes.
 			FillGrids();//ditto
@@ -616,7 +672,7 @@ namespace OpenPmsDental{
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
-			if(!IsAmountAndTotalEqual()) {
+			if(!Reads_TryReadForClosing() || !IsAmountAndTotalEqual()) {
 				return;
 			}
 			if(gridAttached.ListGridRows.Count==0) {
@@ -625,12 +681,13 @@ namespace OpenPmsDental{
 			}
 			if(!PrefC.GetBool(PrefName.AllowFutureInsPayments)
 				&& !PrefC.GetBool(PrefName.FutureTransDatesAllowed)
-				&& _claimPayment.CheckDate.Date>MiscData.GetNowDateTime().Date)
+				&& _claimPayment.CheckDate.Date>OpenPmsDentalBusiness.Api.ClaimsArea.InsurancePaymentReads.GetNow().Date)
 			{
 				MsgBox.Show(this,"Insurance Payment Date must not be a future date.");
 				return;
 			}
 			//No need to prompt user about secondary claims because they already went into each Account individually.
+			_isClosingRead=IsReadThroughApi;
 			DialogResult=DialogResult.OK;
 			Close();
 		}
@@ -655,9 +712,12 @@ namespace OpenPmsDental{
 			if(IsDisposed) {//This should only happen if interupted by an Auto-Logoff.
 				return; //Leave the payment as partial so the user can come back and edit.
 			}
+			if(IsReadsWaiting || !Reads_TryReadForClosing()) {
+				return;//nothing was shown to finish, or it cannot be read now, which was said: the payment stays as it is
+			}
 			if(_claimPayment.IsPartial) {
 				if(IsAmountAndTotalEqual(isSilent:true)) {
-					if(gridAttached.ListGridRows.Count > 0
+					if((IsReadThroughApi ? _insurancePaymentDataClosing.ListClaims.Count : gridAttached.ListGridRows.Count) > 0
 						&& !PrefC.GetBool(PrefName.PromptForSecondaryClaim))
 					{
 						//If PromptForSecondaryClaim is enabled the user was prompted to make a decision when there are secondary claims for every claim they attached.

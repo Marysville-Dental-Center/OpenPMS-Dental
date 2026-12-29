@@ -45,8 +45,17 @@ namespace OpenPmsDental {
 			if(comboPayGroup.SelectedIndex!=0) {
 				defNum=_listDefs[comboPayGroup.SelectedIndex-1].DefNum;
 			}
+			if(Reads_Ask(dateFrom,dateTo,defNum)) {
+				return;
+			}
 			DataTable table=ClaimPayments.GetForDateRange(dateFrom,dateTo,comboClinic.ListClinicNumsLimit,defNum);
 			_listClaimPayments=ClaimPaymentCrud.TableToList(table);
+			DrawGrid(table.Select().Select(x => x["hasEobAttach"].ToString()=="1").ToList());
+			gridMain.ScrollToEnd();
+		}
+
+		///<summary>_listClaimPayments, with whether each has an EOB.</summary>
+		private void DrawGrid(List<bool> listHasEobs) {
 			gridMain.BeginUpdate();
 			gridMain.Columns.Clear();
 			GridColumn col=new GridColumn(Lan.g(this,"Date"),70);
@@ -88,11 +97,10 @@ namespace OpenPmsDental {
 					row.Cells.Add(Clinics.GetAbbr(_listClaimPayments[i].ClinicNum));
 				}
 				row.Cells.Add(_listClaimPayments[i].Note);
-				row.Cells.Add((table.Rows[i]["hasEobAttach"].ToString()=="1")?"X":"");
+				row.Cells.Add(listHasEobs[i]?"X":"");
 				gridMain.ListGridRows.Add(row);
 			}
 			gridMain.EndUpdate();
-			gridMain.ScrollToEnd();
 		}
 		
 		private void butAdd_Click(object sender,EventArgs e) {
