@@ -4232,7 +4232,7 @@ namespace OpenPmsDental {
 				//If PaySimple response is not null, refresh comboCreditCards and select the index of the card used for this payment if the token was saved
 				listCreditCards=CreditCards.Refresh(_patient.PatNum);
 				string paySimpleToken=creditCard==null ? "" : creditCard.PaySimpleToken;
-				if(formPaySimple.ApiResponseOut!=null) {
+				if(formPaySimple.ApiResponseOut!=null && !formPaySimple.ApiResponseOut.TransType.In(PaySimple.TransType.RETURN,PaySimple.TransType.VOID)) {//which name the card of the payment they undo
 					paySimpleToken=formPaySimple.ApiResponseOut.PaySimpleToken;
 				}
 				AddCreditCardsToCombo(listCreditCards,x => x.PaySimpleToken==paySimpleToken && !string.IsNullOrEmpty(paySimpleToken));
@@ -4504,7 +4504,8 @@ namespace OpenPmsDental {
 			}
 			else if(creditCard!=null) {//Have CC on file, no XChargeToken so not a recurring charge, and might need a token.
 				isNotRecurring=true;
-				if(!PrefC.GetBool(PrefName.StoreCCnumbers)) {//Use token only if user has has pref unchecked in module setup (allow store credit card nums).
+				//Use token only if user has has pref unchecked in module setup (allow store credit card nums). A void or return answers with the card it was made on, which is this one only when its number was sent.
+				if(!PrefC.GetBool(PrefName.StoreCCnumbers) && (!tranType.In(1,3,7) || (tranType==1 && CardNumberMask.IsWholeNumber(creditCard.CCNumberMasked)))) {
 					doNeedToken=true;//Will create a token from result file so credit card info isn't saved in our db.
 				}
 			}

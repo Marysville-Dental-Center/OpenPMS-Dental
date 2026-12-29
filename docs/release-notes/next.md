@@ -1035,6 +1035,9 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - **An insurance company's card, charged with PayConnect from the insurance payment:** the window no longer offers to save the card, to authorize only or to sign. A saved one belonged to no patient. Void and Refund
   stay, for a card that was charged by mistake.
 - PayConnect's window no longer offers Save Card after a change of the transaction type when the practice turned the saving of cards off.
+- **A void or refund never changes a saved card.** In PaySimple's window it wrote the card or bank account of the payment that was given back onto the saved card that was selected; when they were not the same, the
+  next charge on the saved card went to the other one. X-Charge's void did it for a saved card without a token of its own. Open the saved cards of a patient whose PaySimple payment was voided or refunded this way
+  and compare the card's number with the payment if you are in doubt.
 - **Global Payments V1's terminal waits up to 190 seconds for the patient,** as PayConnect's does. Before, Open PMS gave up after 100 seconds, while the terminal could still charge the card.
 - **With several clinics, a card transaction is sent with the right clinic's account.** Global Payments V1's web page charges the card on the account of the payment's clinic, and its refunds and voids, as X-Web's,
   go to the account that made the charge. Before, they went to the account of the patient's clinic: a refund or void of another clinic's charge was refused, or the money went to the wrong clinic's account.

@@ -368,8 +368,8 @@ namespace OpenPmsDental {
 					}
 				});
 			}
-			if(checkOneTimePayment.Checked) {//not storing the card token
-				return apiResponseRetVal;
+			if(checkOneTimePayment.Checked || _transType.In(PaySimple.TransType.RETURN,PaySimple.TransType.VOID)) {//not storing the card token
+				return apiResponseRetVal;//a void or refund answers with the card of the payment it undoes, which is not always the card selected here
 			}
 			CardApprovalL.TryAfterApproval(Lan.g("CardApprovalL","The card company approved the transaction. The card or account could not be saved."),() =>
 				UpsertCreditCard(apiResponseRetVal,StringTools.TruncateBeginning(textCardNumber.Text,4).PadLeft(textCardNumber.Text.Length,'X'),CreditCardSource.PaySimple,

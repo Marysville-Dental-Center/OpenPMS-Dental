@@ -437,3 +437,23 @@ Tests: `tests/BPAYTests/ClinicOfChargeTests` (4).
   `AnInsurersCard_PayConnectOffersOnlyWhatWorksWithoutAPatient`, `AnInsurersCard_IsVoidedAndRefundedThroughPayConnect`.
 - **A card saved with Global Payments V2** has its token in `XChargeToken`, so deleting it, or changing its expiration date, asked Global Payments V1 or X-Charge when one of them was on; they don't know it, and the card
   stayed. It is deleted and changed here only now (`CreditCard.IsGlobalPaymentsV2`): the program has no call of V2's for it. Test: `AGlobalPaymentsV2Card_IsDeletedAndChanged_WithoutAnotherProcessor`.
+
+## Afterwards: a void or refund and the saved card
+
+2026-12-28. No schema change, no layout change, no new text.
+
+PaySimple's window saves the card after every approval, unless "One-Time Payment" is ticked, and for a selected saved card the box is off and can't be ticked. After a void or a return it did so too, with PaySimple's
+answer, which names the card or bank account of the payment that was given back. The number is typed, so that can be another one than the card that is selected: the saved card then had the other one's token, and
+its next charge, a recurring one too, went there. **Fixed:** a void or a return saves nothing.
+
+The other companies' windows:
+
+| Window | A void or refund and the saved card |
+|---|---|
+| X-Charge | A selected card without a token of its own got the one X-Charge answered with, also after a void or a return on another card. **Fixed**: only after a charge, or a return for which the card's own number was sent |
+| PayConnect | Saves nothing: its box is hidden and asked again before the card is saved |
+| Global Payments V2 | Saves only after a sale at the terminal |
+| Global Payments V1 | Makes a new card when staff ask for it; never changes one that there is |
+| X-Web | A return is made on the selected card itself; a new expiration or number in the answer is that card's. A void saves nothing |
+
+Tests: `tests/BPAYTests/GiveBackTests`: `PaySimple_AVoidOrReturn_LeavesTheSelectedCardAsItIs`, `PaySimple_AVoidWithoutASavedCard_SavesNone`, `XCharge_AVoid_GivesTheSelectedCardNoToken`.
