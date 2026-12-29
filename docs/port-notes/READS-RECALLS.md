@@ -299,7 +299,7 @@ FAR is `Forms/FormArManager.cs`, FPS `Forms/FormPatientStatusTool.cs`, FPL `Form
 
 ## 11. Exporting patients: `listPatientsForExport`
 
-`POST /patients/ForExport`, which only reads: names are never in an address. The columns, filters and the order are the window's; provider, clinic and site come from the lists in memory. `HasMore` says whether to ask on, there is no `Count`. The operation leaves out patients without a primary provider, whom the window lists: the service will list them, with `PriProv` 0, unless a provider is asked for. What the export of one patient reads is not part of this comparison.
+`POST /patients/ForExport`, which only reads: names are never in an address. The columns, filters and the order are the window's; provider, clinic and site come from the lists in memory. `HasMore` says whether to ask on, there is no `Count`. The operation left out patients without a primary provider, whom the window lists; since `cca80c9` it lists them, with `PriProv` 0, unless a provider is asked for. What the export of one patient reads is not part of this comparison.
 
 ## 12. Billing, finance and late charges
 
