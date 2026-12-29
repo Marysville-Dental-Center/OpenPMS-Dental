@@ -68,7 +68,7 @@ namespace OpenPmsDentalBusiness {
 				Defs.GetDefsNoCache(DefCat.PaySplitUnearnedType).FindAll(x => !string.IsNullOrEmpty(x.ItemValue)).Select(x => x.DefNum).ToList()
 			);
 			string command="SELECT COALESCE(guar.FName,pat.FName) FName,COALESCE(guar.LName,pat.LName) LName,COALESCE(guar.MiddleI,pat.MiddleI) MiddleI," 
-				+"PlanNum,COALESCE(guar.Preferred,pat.Preferred) Preferred,PlanNum,COALESCE((SELECT SUM(Principal+Interest) FROM payplancharge " 
+				+"PlanNum,COALESCE(guar.Preferred,pat.Preferred) Preferred,PlanNum,payplan.PayPlanNum,payplan.IsDynamic,COALESCE((SELECT SUM(Principal+Interest) FROM payplancharge " 
 				+"WHERE payplancharge.PayPlanNum=payplan.PayPlanNum AND payplancharge.ChargeType="
 				+POut.Int((int)PayPlanChargeType.Debit)+" "//for v1, debits are the only ChargeType.
 				+"AND ChargeDate <= "+datesql+@"),0) '_accumDue', ";
@@ -157,6 +157,9 @@ namespace OpenPmsDentalBusiness {
 				command+="ORDER BY LName,FName";
 			}
 			DataTable raw=ReportsComplex.RunFuncOnReportServer(() => ReportsComplex.GetTable(command));
+			//The plan charges the sales tax of planned work too, which the query doesn't have.
+			List<long> listPayPlanNumsDynamic=raw.Select().Where(x => PIn.Bool(x["IsDynamic"].ToString())).Select(x => PIn.Long(x["PayPlanNum"].ToString())).ToList();
+			Dictionary<long,double> dictSalesTax=ReportsComplex.RunFuncOnReportServer(() => PayPlanProductionEntry.GetPlannedSalesTax(listPayPlanNumsDynamic));
 			List<Provider> listProvs=ReportsComplex.RunFuncOnReportServer(() => Providers.GetAll());
 			List<Clinic> listClinics = new List<Clinic>();
             if(hasClinicsEnabled) {
@@ -180,6 +183,9 @@ namespace OpenPmsDentalBusiness {
 			string clinicAbbrOld="";
 			for(int i=0;i<raw.Rows.Count;i++) {
 				princ=PIn.Double(raw.Rows[i]["_principal"].ToString());
+				if(dictSalesTax.TryGetValue(PIn.Long(raw.Rows[i]["PayPlanNum"].ToString()),out double salesTax)) {
+					princ+=salesTax;
+				}
 				interest=PIn.Double(raw.Rows[i]["_accumInt"].ToString());
 				if(raw.Rows[i]["PlanNum"].ToString()=="0") {//pat payplan
 					paid=PIn.Double(raw.Rows[i]["_paid"].ToString());

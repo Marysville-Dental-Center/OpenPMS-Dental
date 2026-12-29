@@ -358,6 +358,42 @@ namespace BPAYTests {
 			Assert.AreEqual(10,Convert.ToDouble(table.Rows[0]["amtOvercharged"],CultureInfo.InvariantCulture),0.001);
 		}
 
+		///<summary>Planned work of 100.00 with a discount of 10.00 and a sales tax of 7 %, and other work of 200.00 for which the plan has 50.00: the Payment Plans report has the principal that the plan
+		///charges, 147.00. It was 140.00. Once the work is done, its tax is an adjustment, and nothing is added.</summary>
+		[DataTestMethod]
+		[DataRow(ProcStat.TP,147)]
+		[DataRow(ProcStat.C,150)]
+		public void PaymentPlansReport_HasTheSalesTaxOfPlannedWork(ProcStat procStat,double principal) {
+			SetVersion(PayPlanVersions.AgeCreditsAndDebits);
+			string taxPercentOld=PrefC.GetString(PrefName.SalesTaxPercentage);
+			bool isAutomaticOld=PrefC.GetBool(PrefName.SalesTaxDoAutomate);
+			Patient patient=BPayDb.CreatePatient("PlanTax"+(++_counter));
+			Procedure procedure=BPayDb.CreateProcedure(patient,procStat,100);
+			Procedure procedureOwnAmount=BPayDb.CreateProcedure(patient,procStat,200);
+			DataCore.NonQ("UPDATE procedurelog SET Discount=10 WHERE ProcNum="+POut.Long(procedure.ProcNum));
+			bool isTaxedOld=ProcedureCodes.GetProcCode(procedure.CodeNum).IsTaxed;
+			try {
+				Prefs.UpdateDouble(PrefName.SalesTaxPercentage,7);
+				Prefs.UpdateBool(PrefName.SalesTaxDoAutomate,true);
+				DataCore.NonQ("UPDATE procedurecode SET IsTaxed=1 WHERE CodeNum="+POut.Long(procedure.CodeNum));
+				Cache.Refresh(InvalidType.ProcCodes);
+				PayPlan payPlan=PayPlanT.CreateDynamicPaymentPlan(patient.PatNum,patient.PatNum,DateTime.Today,0,0,30,new List<Procedure> { procedure,procedureOwnAmount },new List<Adjustment>(),
+					PayPlanFrequency.Monthly,runService:false);
+				DataCore.NonQ("UPDATE payplanlink SET AmountOverride=50 WHERE PayPlanNum="+POut.Long(payPlan.PayPlanNum)+" AND FKey="+POut.Long(procedureOwnAmount.ProcNum));
+				Assert.AreEqual((decimal)principal,PayPlanProductionEntry.GetProductionForLinks(PayPlanLinks.GetListForPayplan(payPlan.PayPlanNum)).Sum(x => x.GetAmountAttached()),"What the plan charges.");
+				DataTable table=RpPayPlan.GetPayPlanTable(DateTime.Today,DateTime.Today,new List<long>(),new List<long>(),true,DisplayPayPlanType.Both,false,false,false,true).Tables["Clinic"]!;
+				DataRow row=table.Select().Single(x => x["guarantor"].ToString()==patient.GetNameLF());
+				Assert.AreEqual(principal,PIn.Double(row["princ"].ToString()),0.001);
+				Assert.AreEqual(principal,PIn.Double(row["balance"].ToString()),0.001);
+			}
+			finally {
+				DataCore.NonQ("UPDATE procedurecode SET IsTaxed="+POut.Bool(isTaxedOld)+" WHERE CodeNum="+POut.Long(procedure.CodeNum));
+				Cache.Refresh(InvalidType.ProcCodes);
+				Prefs.UpdateString(PrefName.SalesTaxPercentage,taxPercentOld);
+				Prefs.UpdateBool(PrefName.SalesTaxDoAutomate,isAutomaticOld);
+			}
+		}
+
 		///<summary>One procedure on two plans, 60.00 charged by each: neither charges more than its 100.00.</summary>
 		[TestMethod]
 		public void OverchargedWarning_CountsEachPlansOwnCharges() {

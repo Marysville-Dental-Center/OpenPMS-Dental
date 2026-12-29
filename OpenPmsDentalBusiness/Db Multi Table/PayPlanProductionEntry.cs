@@ -199,12 +199,26 @@ namespace OpenPmsDentalBusiness {
 			return listPayPlanProductionEntries;
 		}
 
+		///<summary>What the constructor adds to the planned procedures of each of these plans as sales tax, by PayPlanNum; a plan without any is not in it. For what sums GetAmountsQuery, which doesn't have
+		///it. A procedure with an amount of its own on the plan has none.</summary>
+		public static Dictionary<long,double> GetPlannedSalesTax(List<long> listPayPlanNums) {
+			Meth.NoCheckMiddleTierRole();
+			if(listPayPlanNums.Count==0 || !PrefC.GetBool(PrefName.SalesTaxDoAutomate)) {
+				return new Dictionary<long,double>();
+			}
+			List<PayPlanLink> listPayPlanLinks=PayPlanLinks.GetForPayPlans(listPayPlanNums).FindAll(x => x.LinkType==PayPlanLinkType.Procedure && x.AmountOverride==0);
+			Dictionary<long,Procedure> dictProcedures=Procedures.GetManyProc(listPayPlanLinks.Select(x => x.FKey).Distinct().ToList(),false).FindAll(x => x.ProcStatus==ProcStat.TP).ToDictionary(x => x.ProcNum);
+			List<ClaimProc> listClaimProcs=ClaimProcs.GetForProcs(dictProcedures.Keys.ToList());
+			return listPayPlanLinks.FindAll(x => dictProcedures.ContainsKey(x.FKey)).GroupBy(x => x.PayPlanNum)
+				.ToDictionary(x => x.Key,x => x.Sum(y => ClaimProcs.ComputeSalesTax(dictProcedures[y.FKey],listClaimProcs,isEstimate:true)));
+		}
+
 		///<summary>The query of what each procedure and each adjustment on a dynamic payment plan is worth to the plan, one row for each link: what the plan charges for it (GetProductionForLinks, the
 		///constructors above) is what the aging, the Account, statements and the reports take off the account for it, so a change of one is a change of the other. Fee is the amount without an override.
 		///Columns: PayPlanLinkNum, PayPlanNum, LinkType, AmountOverride, SecDateTEntry, PatNum (the item's), Num (ProcNum or AdjNum), ProcNum (0 for an adjustment), ProdDate, ClinicNum, ProvNum,
 		///ProcStatus (0 for an adjustment), DiscountPlanAmt, Discount and Fee. patNumsOfItems: only the items of these patients, a list with commas;
 		///empty for all. The payments, adjustments and insurance are looked up for each item, whoever made them, so that no table is read as a whole. The one thing that the plan
-		///has beyond this is the sales tax of planned work (PrefName.SalesTaxDoAutomate).</summary>
+		///has beyond this is the sales tax of planned work: GetPlannedSalesTax.</summary>
 		public static string GetAmountsQuery(string patNumsOfItems="") {
 			Meth.NoCheckMiddleTierRole();
 			//paysplit.AdjNum>0: nearly every split has AdjNum 0, so the server expects many rows for each number and would read all splits for each adjustment.

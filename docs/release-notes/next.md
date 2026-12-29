@@ -901,6 +901,7 @@ An old database can hold an empty date in another form than Open PMS writes toda
   - *A plan that somebody of another family answers for:* a child's work of $100.00 is on it, and $30.00 is due. The credit of $100.00 is in the child's account only. Before, the other family's account and statement had it too and
     could end at -$70.00 instead of $30.00. A plan with the work of two family members is divided by the work.
   - The Account, statements, the service date view, the aging reports and Payment Plans all use the plan's own amounts now. Balances of families with such plans can change with the first aging after the update.
+- **Payment Plans report:** the principal of planned work has the sales tax that the plan charges, when sales tax is calculated automatically. It left the tax out.
 - **Overcharged Payment Plans** lists only plans that charged more than they were to charge, by the plan's own calculation. Before, it could list a plan because of a later payment on an adjustment or another provider's adjustment, and **Fix**
   took back a charge that was right.
 - **Receivables Breakdown** has the same credits of payment plans as the balances. It took only one for each day, and planned work too, which the balances don't have until it is done. The receivables of
