@@ -195,14 +195,14 @@ namespace OpenPmsDentalBusiness {
 			return dictGuarantors;
 		}
 
-		private static bool HasCompleteAddress(PatientInfo patientInfo) {
+		internal static bool HasCompleteAddress(PatientInfo patientInfo) {
 			return (!string.IsNullOrWhiteSpace(patientInfo.Address) || !string.IsNullOrWhiteSpace(patientInfo.Address2))
 				&& !string.IsNullOrWhiteSpace(patientInfo.City)
 				&& !string.IsNullOrWhiteSpace(patientInfo.State)
 				&& !string.IsNullOrWhiteSpace(patientInfo.Zip);
 		}
 
-		private static string GetHouseholdKey(PatientInfo patientInfo) {
+		internal static string GetHouseholdKey(PatientInfo patientInfo) {
 			return NormalizeForMatch(patientInfo.Address)+"|"+NormalizeForMatch(patientInfo.Address2)+"|"+NormalizeForMatch(patientInfo.Zip);
 		}
 

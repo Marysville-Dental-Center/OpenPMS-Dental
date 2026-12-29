@@ -140,6 +140,7 @@ namespace ApiTrialTests.Reads {
 						: apiOperation==ApiOperations.RunReport ? RunAdjustments(mySqlConnection,recordedRequest,path)
 						: apiOperation==ApiOperations.ShowProgramLinkCredentials ? ShowCredentials(mySqlConnection,recordedRequest,long.Parse(path.Split('/')[2],CultureInfo.InvariantCulture))
 						: apiOperation==ApiOperations.GetQuickBooksOnline ? new JsonObject { ["State"]="NotConnected",["CompanyName"]=null,["Environment"]="Production",["ExpiresAt"]=null }
+						: apiOperation==ApiOperations.GetPostcards ? MakePostcards(mySqlConnection,dictQuery)
 						: apiOperation==ApiOperations.ListCreditCardsStoredAtXCharge ? ListXChargeCards(mySqlConnection)
 						: apiOperation==ApiOperations.ShowCreditCardXChargeToken ? ShowXChargeToken(mySqlConnection,long.Parse(path.Split('/')[2],CultureInfo.InvariantCulture))
 						: apiOperation==ApiOperations.ListProceduresReferred ? MakeReferred(mySqlConnection,dictQuery)
@@ -234,6 +235,19 @@ namespace ApiTrialTests.Reads {
 		}
 
 		///<summary>The line first, then the credentials. The settings of the scratch database are stored as they were typed.</summary>
+		///<summary>No account is entered in the trial's database. The return address is the clinic's own, or the practice's while the clinic has none.</summary>
+		private static JsonObject MakePostcards(MySqlConnection mySqlConnection,Dictionary<string,string> dictQuery) {
+			long clinicNum=dictQuery.TryGetValue("ClinicNum",out string? text) ? long.Parse(text,CultureInfo.InvariantCulture) : 0;
+			DataTable table=GetTable(mySqlConnection,"SELECT Description,Address,Address2,City,State,Zip FROM clinic WHERE TRIM(Address)!='' AND ClinicNum="+clinicNum
+				+" AND EXISTS(SELECT 1 FROM preference WHERE PrefName='EasyNoClinics' AND ValueString='0')");
+			string[] arrayAddress=table.Rows.Count>0 ? table.Rows[0].ItemArray.Select(x => (x as string??"").Trim()).ToArray()
+				: new[] { "PracticeTitle","PracticeAddress","PracticeAddress2","PracticeCity","PracticeST","PracticeZip" }
+					.Select(x => (string)GetTable(mySqlConnection,"SELECT ValueString FROM preference WHERE PrefName='"+x+"'").Rows[0][0]).Select(x => x.Trim()).ToArray();
+			return new JsonObject { ["IsConfigured"]=false,["Environment"]="Sandbox",["IsAgreementOnFile"]=false,["DefaultMailClass"]="FirstClass",["OpenOrders"]=new JsonArray(),
+				["ReturnAddress"]=AdvertisingPostcards.DescribeReturnAddress(new OpenPmsDentalBusiness.PostcardMania.PcmReturnAddress { Company=arrayAddress[0],Address=arrayAddress[1],Address2=arrayAddress[2],
+					City=arrayAddress[3],State=arrayAddress[4],ZipCode=arrayAddress[5] }) };
+		}
+
 		private JsonObject ShowCredentials(MySqlConnection mySqlConnection,RecordedRequest recordedRequest,long programNum) {
 			long clinicNum=(long)JsonNode.Parse(recordedRequest.Body)!["ClinicNum"]!;
 			string progName=(string)GetTable(mySqlConnection,"SELECT ProgName FROM program WHERE ProgramNum="+programNum).Rows[0][0];

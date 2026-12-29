@@ -261,6 +261,19 @@ namespace OpenPmsApi.Tests {
 			AddLink(ProgramName.PostcardMania,new[] { (PostcardManiaProgram.PropertyDescs.ApiKey,"key") },PostcardManiaProgram.PropertyDescs.ApiSecret);
 			Assert.IsTrue(PostcardManiaProgram.IsAnyAccountConfigured());
 			AssertLoud(PostcardManiaProgram.PropertyDescs.ApiSecret,() => PostcardManiaProgram.GetAccount(0).ApiSecret);
+			Assert.IsFalse(PostcardManiaProgram.GetAccount(0).IsKeyNotTold);
+			_listPrograms.RemoveAll(x => x.ProgName==ProgramName.PostcardMania.ToString());
+			_listProperties.RemoveAll(x => x.PropertyDesc==PostcardManiaProgram.PropertyDescs.ApiKey || x.PropertyDesc==PostcardManiaProgram.PropertyDescs.ApiSecret);//the next one gets the same number
+			AddLink(ProgramName.PostcardMania,new[] { (PostcardManiaProgram.PropertyDescs.Environment,PostcardManiaProgram.EnvironmentProduction) },PostcardManiaProgram.PropertyDescs.ApiKey,
+				PostcardManiaProgram.PropertyDescs.ApiSecret);
+			PostcardManiaAccount account=PostcardManiaProgram.GetAccount(0);
+			Assert.IsTrue(account.IsConfigured && account.IsKeyNotTold && !account.IsSandbox && PostcardManiaProgram.IsAnyAccountConfigured(),"The key may be left out as the secret is.");
+			AssertLoud(PostcardManiaProgram.PropertyDescs.ApiKey,() => account.ApiKey);
+			Assert.AreEqual(account.GetIdentity(),PostcardManiaProgram.GetAccount(0).GetIdentity());
+			PostcardManiaAccount accountTyped=new PostcardManiaAccount { ApiSecret="another" };
+			accountTyped.TakeKey(account);
+			Assert.IsTrue(accountTyped.IsConfigured);
+			Assert.AreNotEqual(account.GetIdentity(),accountTyped.GetIdentity());
 		}
 
 		[TestMethod]

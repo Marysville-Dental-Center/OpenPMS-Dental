@@ -14,7 +14,16 @@ namespace OpenPmsDentalBusiness.PostcardMania {
 		public long ClinicNum;
 		///<summary>The clinic whose rows supplied the credentials: ClinicNum itself, or 0 when the clinic uses the default.</summary>
 		public long ClinicNumSource;
-		public string ApiKey="";
+		private SecretReadResult _apiKey=SecretReadResult.FromPlainText("");
+		///<summary>An error when the OpenPMS API did not tell it, as ApiSecret.</summary>
+		public string ApiKey {
+			get { return _apiKey.PlainText; }
+			set { _apiKey=SecretReadResult.FromPlainText(value); }
+		}
+		///<summary>Whether a key is entered, also one that was not told here.</summary>
+		public bool HasKey => _apiKey.IsEnteredOrNotTold;
+		///<summary>There may be a key that the OpenPMS API did not tell.</summary>
+		public bool IsKeyNotTold => _apiKey.Status==SecretReadStatus.NotTold;
 		private SecretReadResult _apiSecret=SecretReadResult.FromPlainText("");
 		///<summary>Decrypted. "" if missing or unreadable. An error when the OpenPMS API did not tell it (SecretReadResult.PlainText).</summary>
 		public string ApiSecret {
@@ -33,12 +42,25 @@ namespace OpenPmsDentalBusiness.PostcardMania {
 		///<summary>True when both the key and the secret are present.</summary>
 		public bool IsConfigured {
 			get {
-				return !string.IsNullOrWhiteSpace(ApiKey) && HasSecret;
+				return HasKey && HasSecret;
 			}
 		}
 
 		internal void SetApiSecret(SecretReadResult secretReadResult) {
 			_apiSecret=secretReadResult;
+		}
+
+		internal void SetApiKey(SecretReadResult secretReadResult) {
+			_apiKey=secretReadResult;
+		}
+
+		///<summary>The key, or the secret, of another account, also one that was not told here.</summary>
+		public void TakeKey(PostcardManiaAccount account) {
+			_apiKey=account._apiKey;
+		}
+
+		public void TakeSecret(PostcardManiaAccount account) {
+			_apiSecret=account._apiSecret;
 		}
 
 		public bool IsSandbox {
@@ -50,6 +72,12 @@ namespace OpenPmsDentalBusiness.PostcardMania {
 		///<summary>Identifies the account for the token cache without revealing the secret (the secret is only hashed).</summary>
 		public string GetCacheKey() {
 			return TokenCacheKey(ApiKey,ChildRefNbr,ApiSecret);
+		}
+
+		///<summary>As GetCacheKey, for two accounts in one window: what was not told here is the stored one of ClinicNumSource.</summary>
+		public string GetIdentity() {
+			string notTold="\nnot told "+ClinicNumSource;
+			return TokenCacheKey(IsKeyNotTold ? notTold : ApiKey,ChildRefNbr,_apiSecret.Status==SecretReadStatus.NotTold ? notTold : ApiSecret);
 		}
 
 		internal static string TokenCacheKey(string apiKey,string childRefNbr,string apiSecret) {
@@ -152,7 +180,7 @@ namespace OpenPmsDentalBusiness.PostcardMania {
 			if(programNum==0) {
 				return false;
 			}
-			return !string.IsNullOrWhiteSpace(GetExactValue(programNum,PropertyDescs.ApiKey,clinicNum));
+			return ReadKey(programNum,clinicNum).IsEnteredOrNotTold;
 		}
 
 		///<summary>The account a clinic uses: its own rows if it has its own API key, otherwise the default (ClinicNum 0). Reads the cache; never throws
@@ -167,7 +195,7 @@ namespace OpenPmsDentalBusiness.PostcardMania {
 			}
 			long clinicNumSource=HasOwnAccount(clinicNum) ? clinicNum : 0;
 			account.ClinicNumSource=clinicNumSource;
-			account.ApiKey=GetExactValue(programNum,PropertyDescs.ApiKey,clinicNumSource).Trim();
+			account.SetApiKey(ReadKey(programNum,clinicNumSource));
 			SecretReadResult secretReadResult=SecretValue.ReadProperty(GetExactRow(programNum,PropertyDescs.ApiSecret,clinicNumSource),LegacyPolicy.RejectPlaintext);
 			account.SetApiSecret(secretReadResult);
 			account.IsSecretUnreadable=secretReadResult.NeedsReentry;
@@ -185,14 +213,14 @@ namespace OpenPmsDentalBusiness.PostcardMania {
 				return false;
 			}
 			List<long> listClinicNums=ProgramProperties.GetForProgram(programNum)
-				.Where(x => x.PropertyDesc==PropertyDescs.ApiKey && !string.IsNullOrWhiteSpace(x.PropertyValue))
+				.Where(x => x.PropertyDesc==PropertyDescs.ApiKey && (!x.IsValueTold() || !string.IsNullOrWhiteSpace(x.PropertyValue)))
 				.Select(x => x.ClinicNum)
 				.Distinct()
 				.ToList();
 			return listClinicNums.Any(x => GetAccount(x).IsConfigured);
 		}
 
-		///<summary>Saves one clinic's (or the default's) account. secretPlainText null keeps the stored secret; "" clears it. Returns false, saving
+		///<summary>Saves one clinic's (or the default's) account. apiKey null keeps the stored key. secretPlainText null keeps the stored secret; "" clears it. Returns false, saving
 		///nothing, if the secret could not be encrypted. Inserts missing rows. Does not refresh the cache; the caller signals InvalidType.Programs.</summary>
 		public static bool SaveAccount(long clinicNum,string apiKey,string secretPlainText,string environment,string childRefNbr) {
 			Meth.NoCheckMiddleTierRole();
@@ -209,7 +237,9 @@ namespace OpenPmsDentalBusiness.PostcardMania {
 			else {
 				VendorCredentials.EnsureSecret(programNum,PropertyDescs.ApiSecret,clinicNum);
 			}
-			VendorCredentials.WriteSetting(programNum,PropertyDescs.ApiKey,clinicNum,(apiKey??"").Trim());
+			if(apiKey!=null) {
+				VendorCredentials.WriteSetting(programNum,PropertyDescs.ApiKey,clinicNum,apiKey.Trim());
+			}
 			VendorCredentials.WriteSetting(programNum,PropertyDescs.Environment,clinicNum,
 				environment==EnvironmentProduction ? EnvironmentProduction : EnvironmentSandbox);
 			VendorCredentials.WriteSetting(programNum,PropertyDescs.ChildReference,clinicNum,(childRefNbr??"").Trim());
@@ -287,6 +317,13 @@ namespace OpenPmsDentalBusiness.PostcardMania {
 		public static bool IsBaaOnFile() {
 			Meth.NoCheckMiddleTierRole();
 			return GetSetting(PropertyDescs.BaaOnFile)=="1";
+		}
+
+		///<summary>The key of exactly this clinic, which is stored as it is; the OpenPMS API may not tell it.</summary>
+		private static SecretReadResult ReadKey(long programNum,long clinicNum) {
+			ProgramProperty programProperty=GetExactRow(programNum,PropertyDescs.ApiKey,clinicNum);
+			return programProperty!=null && !programProperty.IsValueTold() ? SecretValue.ReadProperty(programProperty,LegacyPolicy.RejectPlaintext)
+				: SecretReadResult.FromPlainText((programProperty?.PropertyValue??"").Trim());
 		}
 
 		///<summary>The value of exactly this clinic's row from the cache (no fallback), or "".</summary>

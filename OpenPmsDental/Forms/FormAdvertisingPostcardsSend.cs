@@ -9,6 +9,7 @@ using CodeBase;
 using CodeBase.VendorDirect;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ProgramLinks;
 using OpenPmsDentalBusiness.PostcardMania;
 
 namespace OpenPmsDental {
@@ -71,36 +72,46 @@ namespace OpenPmsDental {
 
 		///<summary>Reads the clinic's account (its own or the default) and fetches its designs and recent orders.</summary>
 		private void LoadAccount() {
-			_account=AdvertisingPostcards.GetAccount(_clinicNum);
-			labelReturnAddressValue.Text=AdvertisingPostcards.DescribeReturnAddress(AdvertisingPostcards.BuildReturnAddress(_clinicNum));
+			bool wasByServer=_isByServer;
+			_isByServer=LoadAccountByServer();
+			if(!_isByServer) {
+				_account=AdvertisingPostcards.GetAccount(_clinicNum);
+			}
+			labelReturnAddressValue.Text=_isByServer ? (_postcardsState?.ReturnAddress??"").Replace("\r\n","\n").Replace("\n","\r\n")
+				: AdvertisingPostcards.DescribeReturnAddress(AdvertisingPostcards.BuildReturnAddress(_clinicNum));
 			if(labelReturnAddressValue.Text=="") {
 				labelReturnAddressValue.Text=Lan.g(this,"None. Enter the practice or clinic address so cards carry a return address.");
 			}
-			_listDesigns=new List<PcmDesign>();
-			_listOrders=new List<PcmOrder>();
-			if(_account.IsConfigured) {
-				RefreshFromVendor(isDesigns:true,isOrders:true);
+			if(!_isByServer) {
+				_listDesigns=new List<PcmDesign>();
+				_listOrders=new List<PcmOrder>();
+				if(_account.IsConfigured) {
+					RefreshFromVendor(isDesigns:true,isOrders:true);
+				}
 			}
 			FillDesigns(0);
 			FillGridOrders();
+			if(wasByServer!=_isByServer) {
+				RebuildRecipients();//counted another way now
+			}
 			ClearEstimate();
 			UpdateUi();
 		}
 
 		private void UpdateUi() {
-			bool isConfigured=_account!=null && _account.IsConfigured;
-			bool isBaaOnFile=PostcardManiaProgram.IsBaaOnFile();
-			labelSandbox.Visible=isConfigured && _account.IsSandbox;
+			bool isConfigured=IsConfigured();
+			bool isBaaOnFile=IsBaaOnFile();
+			labelSandbox.Visible=isConfigured && IsSandbox();
 			labelBaaBlocked.Visible=!isBaaOnFile;
 			if(!isConfigured) {
 				labelSandbox.Visible=true;
-				labelSandbox.Text=Lan.g(this,"No API key and secret are set up for this clinic or the default. Use Setup.");
+				labelSandbox.Text=GetNoAccountText();
 			}
 			else {
 				labelSandbox.Text=Lan.g(this,"Sandbox: nothing will be printed or mailed.");
 			}
 			PcmDesign design=GetSelectedDesign();
-			bool hasRecipients=_postcardRecipientList.ListRecipients.Count>0;
+			bool hasRecipients=HasRecipients();
 			butRefreshDesigns.Enabled=isConfigured;
 			butNewDesign.Enabled=isConfigured;
 			butEditDesign.Enabled=isConfigured && design!=null && !design.IsUpload;
@@ -109,12 +120,17 @@ namespace OpenPmsDental {
 			butSend.Enabled=isConfigured && isBaaOnFile && hasRecipients && design!=null;
 			butRefreshOrders.Enabled=isConfigured;
 			PcmOrder order=gridOrders.SelectedTag<PcmOrder>();
-			butCancelOrder.Enabled=isConfigured && order!=null && order.IsCancelable;
-			textRecipients.Text=_postcardRecipientList.ListRecipients.Count.ToString();
+			bool isInDoubt=GetOrderInDoubt()!=null;
+			butCancelOrder.Text=isInDoubt ? Lan.g(this,"Settle...") : Lan.g(this,"Cancel order");
+			butCancelOrder.Enabled=isConfigured && (isInDoubt || (order!=null && order.IsCancelable));
+			textRecipients.Text=CountRecipients().ToString();
 		}
 
 		///<summary>Fetches designs and/or recent orders in one progress window. Shows a message and returns false on failure.</summary>
 		private bool RefreshFromVendor(bool isDesigns,bool isOrders) {
+			if(_isByServer) {
+				return RefreshByServer(isDesigns,isOrders);
+			}
 			PostcardManiaAccount account=_account;
 			long clinicNum=_clinicNum;
 			bool isAllOrders=checkAllOrders.Checked;
@@ -140,12 +156,16 @@ namespace OpenPmsDental {
 			return true;
 		}
 
-		///<summary>Runs a vendor call in a progress window. Returns false (after telling the user) if it failed or was cancelled.</summary>
-		private bool RunVendorCall(string startingMessage,Action action) {
+		///<summary>Runs a vendor call in a progress window. Returns false (after telling the user) if it failed or was cancelled. isCancelable: false where the server would go on all the same.</summary>
+		private bool RunVendorCall(string startingMessage,Action action,bool isCancelable=true) {
 			try {
 				ProgressWin progressWin=new ProgressWin();
 				progressWin.ActionMain=action;
 				progressWin.StartingMessage=startingMessage;
+				progressWin.ShowCancelButton=isCancelable;
+				if(!isCancelable) {
+					progressWin.StopNotAllowedMessage=Lan.g(this,"This can't be stopped: the server goes on with it. Please wait for its answer.");
+				}
 				progressWin.ShowDialog();
 				return !progressWin.IsCancelled;
 			}
@@ -173,6 +193,7 @@ namespace OpenPmsDental {
 			_extRefNbrBase=null;
 			_isExtRefNbrAttempted=false;
 			_isOutcomeUnknown=false;
+			_postcardMailing=null;
 			LoadAccount();
 		}
 
@@ -192,27 +213,31 @@ namespace OpenPmsDental {
 		}
 
 		private void RebuildRecipients() {
+			if(_isByServer) {
+				RebuildRecipientsByServer(isAll:true);
+				return;
+			}
 			Dictionary<long,Patient> dictGuarantors=null;
 			if(checkHousehold.Checked && _listPatientInfos.Count>0) {
 				dictGuarantors=AdvertisingPostcards.GetGuarantorsByPatNum(_listPatientInfos);
 			}
 			_postcardRecipientList=AdvertisingPostcards.BuildRecipients(_listPatientInfos,PostcardManiaProgram.GetUsePreferredName(),
 				PostcardManiaProgram.GetSendPatientReference(),checkHousehold.Checked,dictGuarantors);
-			FillRecipientNotes();
+			FillRecipientNotes(_postcardRecipientList.CountNonUs,_postcardRecipientList.CountIncompleteAddress,_postcardRecipientList.CountHouseholdMerged);
 			ClearEstimate();
 			UpdateUi();
 		}
 
-		private void FillRecipientNotes() {
+		private void FillRecipientNotes(int countNonUs,int countIncompleteAddress,int countHouseholdMerged) {
 			List<string> listNotes=new List<string>();
-			if(_postcardRecipientList.CountNonUs>0) {
-				listNotes.Add(_postcardRecipientList.CountNonUs+" "+Lan.g(this,"outside the US skipped"));
+			if(countNonUs>0) {
+				listNotes.Add(countNonUs+" "+Lan.g(this,"outside the US skipped"));
 			}
-			if(_postcardRecipientList.CountIncompleteAddress>0) {
-				listNotes.Add(_postcardRecipientList.CountIncompleteAddress+" "+Lan.g(this,"with an incomplete address skipped"));
+			if(countIncompleteAddress>0) {
+				listNotes.Add(countIncompleteAddress+" "+Lan.g(this,"with an incomplete address skipped"));
 			}
-			if(_postcardRecipientList.CountHouseholdMerged>0) {
-				listNotes.Add(_postcardRecipientList.CountHouseholdMerged+" "+Lan.g(this,"share a household card"));
+			if(countHouseholdMerged>0) {
+				listNotes.Add(countHouseholdMerged+" "+Lan.g(this,"share a household card"));
 			}
 			labelRecipientNotes.Text=string.Join("; ",listNotes);
 		}
@@ -334,9 +359,10 @@ namespace OpenPmsDental {
 				return;
 			}
 			PostcardManiaAccount account=_account;
+			long clinicNum=_clinicNum;
 			PcmDesignEditorResponse pcmDesignEditorResponse=null;
-			if(!RunVendorCall(Lan.g(this,"Opening the design editor")+"...",
-				() => pcmDesignEditorResponse=AdvertisingPostcards.GetDesignEditorUrl(account,design.DesignID,duplicate:false)))
+			if(!RunVendorCall(Lan.g(this,"Opening the design editor")+"...",() => pcmDesignEditorResponse=_isByServer ? PostcardCalls.OpenDesign(clinicNum,design.DesignID)
+				: AdvertisingPostcards.GetDesignEditorUrl(account,design.DesignID,duplicate:false)))
 			{
 				return;
 			}
@@ -374,9 +400,10 @@ namespace OpenPmsDental {
 			}
 			string size=listSizes[Math.Max(0,inputBox.SelectedIndex)].Item1;
 			PostcardManiaAccount account=_account;
+			long clinicNum=_clinicNum;
 			PcmDesignEditorResponse pcmDesignEditorResponse=null;
-			if(!RunVendorCall(Lan.g(this,"Creating the design")+"...",
-				() => pcmDesignEditorResponse=AdvertisingPostcards.CreateDesign(account,name,size)))
+			if(!RunVendorCall(Lan.g(this,"Creating the design")+"...",() => pcmDesignEditorResponse=_isByServer ? PostcardCalls.MakeDesign(clinicNum,name,size)
+				: AdvertisingPostcards.CreateDesign(account,name,size)))
 			{
 				return;
 			}
@@ -422,26 +449,34 @@ namespace OpenPmsDental {
 			labelEstimate.Text="";
 		}
 
-		///<summary>Validates the form and builds the orders for the current mailing. Returns null (after telling the user) if something is missing.</summary>
-		private List<PcmPostcardOrderRequest> BuildOrders() {
-			PcmDesign design=GetSelectedDesign();
-			if(design==null) {
+		///<summary>Validates the form. Returns false, after telling the user, if something is missing.</summary>
+		private bool IsMailingComplete(bool hasRecipients) {
+			if(GetSelectedDesign()==null) {
 				MsgBox.Show(this,"Pick a design.");
-				return null;
+				return false;
 			}
-			if(_postcardRecipientList.ListRecipients.Count==0) {
+			if(!hasRecipients) {
 				MsgBox.Show(this,"Select at least one patient with a complete US mailing address.");
-				return null;
+				return false;
 			}
 			if(!textMailDate.IsValid() || textMailDate.Text=="") {
 				MsgBox.Show(this,"Enter a valid mail date.");
-				return null;
+				return false;
 			}
-			DateTime dateMail=PIn.Date(textMailDate.Text);
-			if(dateMail<DateTime.Today) {
+			if(PIn.Date(textMailDate.Text)<DateTime.Today) {
 				MsgBox.Show(this,"The mail date can't be in the past.");
+				return false;
+			}
+			return true;
+		}
+
+		///<summary>Validates the form and builds the orders for the current mailing. Returns null (after telling the user) if something is missing.</summary>
+		private List<PcmPostcardOrderRequest> BuildOrders() {
+			if(!IsMailingComplete(_postcardRecipientList.ListRecipients.Count>0)) {
 				return null;
 			}
+			PcmDesign design=GetSelectedDesign();
+			DateTime dateMail=PIn.Date(textMailDate.Text);
 			PcmPostcardOrderRequest requestTemplate=new PcmPostcardOrderRequest();
 			requestTemplate.DesignID=design.DesignID;
 			requestTemplate.MailClass=comboMailClass.GetSelected<string>()??PcmMailClass.FirstClass;
@@ -467,7 +502,11 @@ namespace OpenPmsDental {
 		}
 
 		private void butCheckAddresses_Click(object sender,EventArgs e) {
-			if(!PostcardManiaProgram.IsBaaOnFile()) {
+			if(!IsBaaOnFile()) {
+				return;
+			}
+			if(_isByServer) {
+				CheckAddressesByServer();
 				return;
 			}
 			PostcardManiaAccount account=_account;
@@ -476,31 +515,35 @@ namespace OpenPmsDental {
 			if(!RunVendorCall(Lan.g(this,"Checking addresses")+"...",() => postcardVerifyResult=AdvertisingPostcards.VerifyRecipients(account,listRecipients))) {
 				return;
 			}
-			if(postcardVerifyResult.ListInvalidIndexes.Count==0) {
-				MessageBox.Show(this,Lan.g(this,"Valid addresses")+": "+postcardVerifyResult.CountValid+"\r\n"
-					+Lan.g(this,"Invalid addresses")+": "+postcardVerifyResult.CountInvalid);
-				return;
-			}
-			StringBuilder stringBuilder=new StringBuilder();
-			stringBuilder.AppendLine(Lan.g(this,"Valid addresses")+": "+postcardVerifyResult.CountValid);
-			stringBuilder.AppendLine(Lan.g(this,"Invalid addresses")+": "+postcardVerifyResult.CountInvalid);
-			stringBuilder.AppendLine();
 			List<long> listPatNumsInvalid=postcardVerifyResult.ListInvalidIndexes.Select(x => _postcardRecipientList.ListPatNums[x]).ToList();
-			List<Patient> listPatients=Patients.GetLimForPats(listPatNumsInvalid);
-			for(int i=0;i<listPatients.Count && i<20;i++) {
-				stringBuilder.AppendLine(listPatients[i].GetNameLF());
-			}
-			if(listPatients.Count>20) {
-				stringBuilder.AppendLine("...");
-			}
-			stringBuilder.AppendLine();
-			stringBuilder.Append(Lan.g(this,"Remove the invalid addresses from this mailing?"));
-			if(MessageBox.Show(this,stringBuilder.ToString(),Lan.g(this,"Check Addresses"),MessageBoxButtons.YesNo)!=DialogResult.Yes) {
+			if(!AskRemoveInvalid(postcardVerifyResult,Patients.GetLimForPats(listPatNumsInvalid).Select(x => x.GetNameLF()).ToList())) {
 				return;
 			}
 			_postcardRecipientList.RemoveAtIndexes(postcardVerifyResult.ListInvalidIndexes);
 			ClearEstimate();
 			UpdateUi();
+		}
+
+		///<summary>Says what the vendor found, and asks whether those with an address it can't deliver to (listNames) are taken out of the mailing. False when there are none.</summary>
+		private bool AskRemoveInvalid(PostcardVerifyResult postcardVerifyResult,List<string> listNames) {
+			if(listNames.Count==0) {
+				MessageBox.Show(this,Lan.g(this,"Valid addresses")+": "+postcardVerifyResult.CountValid+"\r\n"
+					+Lan.g(this,"Invalid addresses")+": "+postcardVerifyResult.CountInvalid);
+				return false;
+			}
+			StringBuilder stringBuilder=new StringBuilder();
+			stringBuilder.AppendLine(Lan.g(this,"Valid addresses")+": "+postcardVerifyResult.CountValid);
+			stringBuilder.AppendLine(Lan.g(this,"Invalid addresses")+": "+postcardVerifyResult.CountInvalid);
+			stringBuilder.AppendLine();
+			for(int i=0;i<listNames.Count && i<20;i++) {
+				stringBuilder.AppendLine(listNames[i]);
+			}
+			if(listNames.Count>20) {
+				stringBuilder.AppendLine("...");
+			}
+			stringBuilder.AppendLine();
+			stringBuilder.Append(Lan.g(this,"Remove the invalid addresses from this mailing?"));
+			return MessageBox.Show(this,stringBuilder.ToString(),Lan.g(this,"Check Addresses"),MessageBoxButtons.YesNo)==DialogResult.Yes;
 		}
 
 		private void butEstimate_Click(object sender,EventArgs e) {
@@ -509,8 +552,12 @@ namespace OpenPmsDental {
 
 		///<summary>Gets the vendor's estimate for the current mailing and shows it. Returns false if it failed.</summary>
 		private bool Estimate() {
-			if(!PostcardManiaProgram.IsBaaOnFile()) {
+			if(!IsBaaOnFile()) {
 				return false;
+			}
+			if(_isByServer) {
+				PostcardMailing postcardMailing=GetMailing();
+				return postcardMailing!=null && EstimateByServer(postcardMailing,isAnew:true);
 			}
 			List<PcmPostcardOrderRequest> listOrders=BuildOrders();
 			if(listOrders==null) {
@@ -523,17 +570,25 @@ namespace OpenPmsDental {
 			}
 			_pcmPricingResponse=pcmPricingResponse;
 			_estimateSignature=GetSignature(listOrders);
-			StringBuilder stringBuilder=new StringBuilder();
-			stringBuilder.AppendLine(Lan.g(this,"Estimated total")+": "+(pcmPricingResponse.EstimatedTotalPrice??0).ToString("c"));
-			foreach(PcmPricingLineItem lineItem in pcmPricingResponse.LineItems.Take(3)) {
-				stringBuilder.AppendLine(lineItem.Name+": "+lineItem.Quantity+" x "+(lineItem.Price??0).ToString("c")+" = "+(lineItem.LineTotal??0).ToString("c"));
-			}
-			labelEstimate.Text=stringBuilder.ToString().TrimEnd();
+			FillEstimate(pcmPricingResponse.EstimatedTotalPrice??0,pcmPricingResponse.LineItems.Take(3).Select(x => (x.Name,x.Quantity,x.Price,x.LineTotal)));
 			return true;
 		}
 
+		private void FillEstimate(decimal total,IEnumerable<(string name,int? quantity,decimal? price,decimal? lineTotal)> lineItems) {
+			StringBuilder stringBuilder=new StringBuilder();
+			stringBuilder.AppendLine(Lan.g(this,"Estimated total")+": "+total.ToString("c"));
+			foreach((string name,int? quantity,decimal? price,decimal? lineTotal) in lineItems) {
+				stringBuilder.AppendLine(name+": "+quantity+" x "+(price??0).ToString("c")+" = "+(lineTotal??0).ToString("c"));
+			}
+			labelEstimate.Text=stringBuilder.ToString().TrimEnd();
+		}
+
 		private void butSend_Click(object sender,EventArgs e) {
-			if(!PostcardManiaProgram.IsBaaOnFile() || !Security.IsAuthorized(EnumPermType.Advertising)) {
+			if(!IsBaaOnFile() || !Security.IsAuthorized(EnumPermType.Advertising)) {
+				return;
+			}
+			if(_isByServer) {
+				OrderByServer();
 				return;
 			}
 			List<PcmPostcardOrderRequest> listOrders=BuildOrders();
@@ -549,24 +604,10 @@ namespace OpenPmsDental {
 					return;
 				}
 			}
-			PcmDesign design=GetSelectedDesign();
 			int countRecipients=listOrders.Sum(x => x.Recipients.Count);
-			StringBuilder stringBuilder=new StringBuilder();
-			stringBuilder.AppendLine(Lan.g(this,"This places a paid order with the vendor."));
-			stringBuilder.AppendLine();
-			stringBuilder.AppendLine(Lan.g(this,"Recipients")+": "+countRecipients+(listOrders.Count>1 ? " ("+listOrders.Count+" "+Lan.g(this,"orders")+")" : ""));
-			stringBuilder.AppendLine(Lan.g(this,"Design")+": "+design);
-			stringBuilder.AppendLine(Lan.g(this,"Mail class")+": "+comboMailClass.GetStringSelectedItems()+", "+Lan.g(this,"mail date")+": "
-				+PIn.Date(textMailDate.Text).ToShortDateString());
-			stringBuilder.AppendLine(Lan.g(this,"Estimated total")+": "+(_pcmPricingResponse.EstimatedTotalPrice??0).ToString("c"));
-			stringBuilder.AppendLine(Lan.g(this,"Environment")+": "+(_account.IsSandbox ? Lan.g(this,"Sandbox (nothing is printed or mailed)") : Lan.g(this,"Production")));
-			if(_isExtRefNbrAttempted) {
-				stringBuilder.AppendLine();
-				stringBuilder.AppendLine(Lan.g(this,"This mailing was sent before. Orders that already reached the vendor are found and not placed again."));
-			}
-			stringBuilder.AppendLine();
-			stringBuilder.Append(Lan.g(this,"Place the order?"));
-			if(MessageBox.Show(this,stringBuilder.ToString(),Lan.g(this,"Place Order"),MessageBoxButtons.OKCancel)!=DialogResult.OK) {
+			if(!AskPlaceOrder(countRecipients+(listOrders.Count>1 ? " ("+listOrders.Count+" "+Lan.g(this,"orders")+")" : ""),_pcmPricingResponse.EstimatedTotalPrice??0,_account.IsSandbox,
+				_isExtRefNbrAttempted ? Lan.g(this,"This mailing was sent before. Orders that already reached the vendor are found and not placed again.") : ""))
+			{
 				return;
 			}
 			PostcardManiaAccount account=_account;
@@ -595,6 +636,26 @@ namespace OpenPmsDental {
 			MakeOrderLogEntry(listOrders,postcardOrderOutcome);
 			ShowOutcome(postcardOrderOutcome,countRecipients);
 			FillGridOrdersFromVendor();
+		}
+
+		///<summary>An order is a purchase, so the user reads what is bought and says yes. note: "" for none.</summary>
+		private bool AskPlaceOrder(string recipients,decimal total,bool isSandbox,string note) {
+			StringBuilder stringBuilder=new StringBuilder();
+			stringBuilder.AppendLine(Lan.g(this,"This places a paid order with the vendor."));
+			stringBuilder.AppendLine();
+			stringBuilder.AppendLine(Lan.g(this,"Recipients")+": "+recipients);
+			stringBuilder.AppendLine(Lan.g(this,"Design")+": "+GetSelectedDesign());
+			stringBuilder.AppendLine(Lan.g(this,"Mail class")+": "+comboMailClass.GetStringSelectedItems()+", "+Lan.g(this,"mail date")+": "
+				+PIn.Date(textMailDate.Text).ToShortDateString());
+			stringBuilder.AppendLine(Lan.g(this,"Estimated total")+": "+total.ToString("c"));
+			stringBuilder.AppendLine(Lan.g(this,"Environment")+": "+(isSandbox ? Lan.g(this,"Sandbox (nothing is printed or mailed)") : Lan.g(this,"Production")));
+			if(note!="") {
+				stringBuilder.AppendLine();
+				stringBuilder.AppendLine(note);
+			}
+			stringBuilder.AppendLine();
+			stringBuilder.Append(Lan.g(this,"Place the order?"));
+			return MessageBox.Show(this,stringBuilder.ToString(),Lan.g(this,"Place Order"),MessageBoxButtons.OKCancel)==DialogResult.OK;
 		}
 
 		///<summary>Audit entry for an order attempt: clinic, design, counts, estimate, order IDs and environment. Never patient names.</summary>
@@ -658,6 +719,7 @@ namespace OpenPmsDental {
 			gridOrders.Columns.Add(new GridColumn(Lan.g(gridOrders.TranslationName,"Batch"),70));
 			gridOrders.Columns.Add(new GridColumn(Lan.g(gridOrders.TranslationName,"Reference"),100){ IsWidthDynamic=true });
 			gridOrders.ListGridRows.Clear();
+			AddRowsOpenOrders();
 			for(int i=0;i<_listOrders.Count;i++) {
 				PcmOrder order=_listOrders[i];
 				GridRow gridRow=new GridRow();
@@ -675,7 +737,7 @@ namespace OpenPmsDental {
 		}
 
 		private void FillGridOrdersFromVendor() {
-			if(_account==null || !_account.IsConfigured) {
+			if(!IsConfigured()) {
 				return;
 			}
 			RefreshFromVendor(isDesigns:false,isOrders:true);
@@ -695,11 +757,20 @@ namespace OpenPmsDental {
 		}
 
 		private void butCancelOrder_Click(object sender,EventArgs e) {
+			if(GetOrderInDoubt()!=null) {
+				SettleOrder(GetOrderInDoubt());
+				return;
+			}
 			PcmOrder order=gridOrders.SelectedTag<PcmOrder>();
 			if(order==null || !order.IsCancelable) {
 				return;
 			}
 			if(!MsgBox.Show(this,MsgBoxButtons.YesNo,"Cancel this order? Pending orders can be canceled until 11:30 PM Eastern on the day they were placed.")) {
+				return;
+			}
+			if(_isByServer) {
+				CancelOrderByServer(order);
+				FillGridOrdersFromVendor();
 				return;
 			}
 			PostcardManiaAccount account=_account;

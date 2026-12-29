@@ -4,6 +4,7 @@ using System.Linq;
 using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ProgramLinks;
 using OpenPmsDentalBusiness.PostcardMania;
 using OpenPmsDentalBusiness.Api.SetupLists;
 
@@ -92,7 +93,8 @@ namespace OpenPmsDental {
 				accountEdit.ChildRefNbr="";
 			}
 			else {
-				accountEdit.ApiKey=account.ApiKey;
+				accountEdit.IsKeyNotTold=account.IsKeyNotTold;
+				accountEdit.ApiKey=account.IsKeyNotTold ? "" : account.ApiKey;
 				accountEdit.HasStoredSecret=account.HasSecret;
 				accountEdit.IsStoredSecretUnreadable=account.IsSecretUnreadable;
 				accountEdit.Environment=account.Environment;
@@ -136,9 +138,10 @@ namespace OpenPmsDental {
 			comboEnvironment.Enabled=isEditable;
 			textChildRef.Enabled=isEditable;
 			AccountEdit accountEdit=GetAccountEdit(_clinicNumShowing);
-			labelSecretHint.Visible=isEditable && (accountEdit.HasStoredSecret || accountEdit.IsStoredSecretUnreadable);
+			labelSecretHint.Visible=isEditable && (accountEdit.HasStoredSecret || accountEdit.IsStoredSecretUnreadable || accountEdit.IsKeyNotTold);
 			labelSecretHint.Text=accountEdit.IsStoredSecretUnreadable
 				? Lan.g(this,"The saved secret can't be read. Enter it again.")
+				: accountEdit.IsKeyNotTold ? Lan.g(this,"A key and a secret are saved. Leave them blank to keep them.")
 				: Lan.g(this,"A secret is saved. Leave this blank to keep it.");
 			bool isSandbox=isEditable ? comboEnvironment.SelectedIndex!=1 : GetAccountEdit(0).Environment!=PostcardManiaProgram.EnvironmentProduction;
 			labelSandbox.Visible=isSandbox;
@@ -170,11 +173,14 @@ namespace OpenPmsDental {
 			account.ClinicNum=clinicNum;
 			account.ClinicNumSource=clinicNum;
 			account.ApiKey=accountEdit.ApiKey;
+			if(accountEdit.ApiKey=="" && accountEdit.IsKeyNotTold) {
+				account.TakeKey(PostcardManiaProgram.GetAccount(clinicNum));
+			}
 			if(accountEdit.SecretNew!=null) {
 				account.ApiSecret=accountEdit.SecretNew;
 			}
 			else if(accountEdit.HasStoredSecret) {
-				account.ApiSecret=PostcardManiaProgram.GetAccount(clinicNum).ApiSecret;
+				account.TakeSecret(PostcardManiaProgram.GetAccount(clinicNum));
 			}
 			account.IsSecretUnreadable=accountEdit.SecretNew==null && accountEdit.IsStoredSecretUnreadable;
 			account.Environment=accountEdit.Environment;
@@ -194,7 +200,8 @@ namespace OpenPmsDental {
 			try {
 				UI.ProgressWin progressWin=new UI.ProgressWin();
 				progressWin.ActionMain=() => {
-					pcmConnectionResult=AdvertisingPostcards.TestConnection(account);
+					pcmConnectionResult=PostcardCalls.IsOn() ? TestByServer(account) : null;//null also when the server doesn't make these calls
+					pcmConnectionResult??=AdvertisingPostcards.TestConnection(account);
 				};
 				progressWin.StartingMessage=Lan.g(this,"Testing the connection")+"...";
 				progressWin.ShowDialog();
@@ -212,12 +219,18 @@ namespace OpenPmsDental {
 				FriendlyException.Show(Lan.g(this,"The connection test failed."),ex);
 				return;
 			}
-			_hashSetTestedAccounts.Add(account.GetCacheKey());
+			_hashSetTestedAccounts.Add(account.GetIdentity());
 			string text=Lan.g(this,"Connected")+" ("+Lan.g(this,pcmConnectionResult.Environment)+").";
 			if(pcmConnectionResult.MoneyOnAccount.HasValue) {
 				text+=" "+Lan.g(this,"Money on account")+": "+pcmConnectionResult.MoneyOnAccount.Value.ToString("c");
 			}
 			labelTestResult.Text=text;
+		}
+
+		///<summary>With what was typed here and not saved yet; the rest is the stored one.</summary>
+		private PcmConnectionResult TestByServer(PostcardManiaAccount account) {
+			AccountEdit accountEdit=GetAccountEdit(account.ClinicNumSource);
+			return PostcardCalls.TestAccount(account.ClinicNumSource,accountEdit.ApiKey=="" ? null : accountEdit.ApiKey,accountEdit.SecretNew,account.Environment,account.ChildRefNbr);
 		}
 
 		private string GetBaaConfirmedText() {
@@ -241,11 +254,11 @@ namespace OpenPmsDental {
 					return;
 				}
 				bool hasSecret=accountEdit.SecretNew!=null || (accountEdit.HasStoredSecret && !accountEdit.IsStoredSecretUnreadable);
-				if(accountEdit.ApiKey!="" && !hasSecret) {
+				if(accountEdit.HasKey && !hasSecret) {
 					MsgBox.Show(this,"Enter the API secret that goes with the API key.");
 					return;
 				}
-				if(accountEdit.ClinicNum!=0 && accountEdit.ApiKey=="") {
+				if(accountEdit.ClinicNum!=0 && !accountEdit.HasKey) {
 					//A clinic without its own key uses the default.
 					accountEdit.IsUseDefault=true;
 				}
@@ -260,7 +273,7 @@ namespace OpenPmsDental {
 					MsgBox.Show(this,"Enter an API key and secret before turning this on.");
 					return;
 				}
-				if(!listClinicNumsConfigured.Any(x => _hashSetTestedAccounts.Contains(BuildPendingAccount(x).GetCacheKey()))) {
+				if(!listClinicNumsConfigured.Any(x => _hashSetTestedAccounts.Contains(BuildPendingAccount(x).GetIdentity()))) {
 					MsgBox.Show(this,"Click Test connection and get a successful result before turning this on.");
 					return;
 				}
@@ -277,7 +290,7 @@ namespace OpenPmsDental {
 						PostcardManiaProgram.ClearClinicAccount(accountEdit.ClinicNum);
 						continue;
 					}
-					if(!PostcardManiaProgram.SaveAccount(accountEdit.ClinicNum,accountEdit.ApiKey,accountEdit.SecretNew,accountEdit.Environment,accountEdit.ChildRefNbr)) {
+					if(!PostcardManiaProgram.SaveAccount(accountEdit.ClinicNum,accountEdit.ApiKey=="" && accountEdit.IsKeyNotTold ? null : accountEdit.ApiKey,accountEdit.SecretNew,accountEdit.Environment,accountEdit.ChildRefNbr)) {
 						isEncrypted=false;
 						return;
 					}
@@ -329,7 +342,10 @@ namespace OpenPmsDental {
 		private class AccountEdit {
 			public long ClinicNum;
 			public bool IsUseDefault;
+			///<summary>As told or typed; "" also for a stored one that was not told (IsKeyNotTold), which stays unless one is typed.</summary>
 			public string ApiKey="";
+			public bool IsKeyNotTold;
+			public bool HasKey => ApiKey!="" || IsKeyNotTold;
 			///<summary>A newly typed secret, or null to keep the stored one.</summary>
 			public string SecretNew;
 			public bool HasStoredSecret;

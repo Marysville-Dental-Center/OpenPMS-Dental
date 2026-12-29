@@ -8,7 +8,9 @@ using System.Linq;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.Ledger;
+using OpenPmsDentalBusiness.Api.ProgramLinks;
 using OpenPmsDentalBusiness.Api.SetupLists;
+using OpenPmsDentalBusiness.PostcardMania;
 using OpenPmsDentalBusiness.VendorDirect;
 using OpenPmsDentalBusiness.VendorDirect.ProgramLinks;
 
@@ -18,6 +20,16 @@ namespace ApiTrialTests.Reads {
 		public string Name { get; set; }="";
 		public bool IsThere { get; set; }
 		public bool IsAsStored { get; set; }
+	}
+
+	///<summary>What the Postcards window shows of a clinic's account.</summary>
+	public sealed class PostcardsRead {
+		public string Name { get; set; }="Postcards";
+		public bool IsConfigured { get; set; }
+		public string Environment { get; set; }="";
+		public bool IsAgreementOnFile { get; set; }
+		public string DefaultMailClass { get; set; }="";
+		public string ReturnAddress { get; set; }="";
 	}
 
 	public static class ProgramLinkReads {
@@ -34,6 +46,22 @@ namespace ApiTrialTests.Reads {
 			//What the setup window shows: the server's answer, or this computer's own while the server doesn't make these calls.
 			yield return new ReadTrial("QuickBooks Online, the state of the connection") { Covers=new[] { "QuickBooksOnlineCalls.GetConnection" },Operations=new[] { ApiOperations.GetQuickBooksOnline },
 				Cases=x => new[] { new ReadCase("practice",() => new[] { MakeState(null) },() => new[] { MakeState(QuickBooksOnlineCalls.GetConnection()) }) } };
+			yield return new ReadTrial("Postcards, the state of a clinic's account") { Covers=new[] { "PostcardCalls.GetState" },Operations=new[] { ApiOperations.GetPostcards },
+				Rights=new[] { EnumPermType.Advertising },Cases=x => new long[] { 0 }.Concat(x.GetClinicNums()).Distinct().Take(COUNT)
+					.Select(y => new ReadCase("clinic "+y,() => new[] { MakePostcards(y) },() => new[] { MakePostcards(PostcardCalls.GetState(y)) })) };
+		}
+
+		///<summary>As the window shows it from this computer's own reads.</summary>
+		private static PostcardsRead MakePostcards(long clinicNum) {
+			PostcardManiaAccount account=PostcardManiaProgram.GetAccount(clinicNum);
+			return new PostcardsRead { IsConfigured=account.IsConfigured,Environment=account.IsConfigured ? account.Environment : "",IsAgreementOnFile=PostcardManiaProgram.IsBaaOnFile(),
+				DefaultMailClass=PostcardManiaProgram.GetDefaultMailClass(),
+				ReturnAddress=AdvertisingPostcards.DescribeReturnAddress(AdvertisingPostcards.BuildReturnAddress(clinicNum)).Replace("\r\n","\n") };
+		}
+
+		private static PostcardsRead MakePostcards(PostcardsState postcardsState) {
+			return new PostcardsRead { IsConfigured=postcardsState.IsConfigured,Environment=postcardsState.IsConfigured ? postcardsState.Environment : "",IsAgreementOnFile=postcardsState.IsAgreementOnFile,
+				DefaultMailClass=postcardsState.DefaultMailClass,ReturnAddress=(postcardsState.ReturnAddress??"").Replace("\r\n","\n") };
 		}
 
 		private static SecretRead MakeState(QuickBooksOnlineConnection? quickBooksOnlineConnection) {
