@@ -34,16 +34,17 @@ namespace FormatParityTests {
 			List<string> listProjects=Scanner.ReadProjectList(Path.Combine(folderTool,"shipped-projects.txt"));
 			Assert.IsTrue(listProjects.Count>=20,"shipped projects: "+listProjects.Count);
 			ScanResult scanResult=Scanner.Scan(root,listProjects,null);
+			List<AllowedSite> listAllowed=AllowList.Read(Path.Combine(folderTool,"allowed-sites.txt"));
+			List<Site> listUnrouted=AllowList.GetUnrouted(scanResult.ListSites,listAllowed);
+			Assert.AreEqual(0,listUnrouted.Count,listUnrouted.Count+" places write a double or float as text, or add a fractional time, without the "
+				+"helpers (route them with tools\\FormatSweep --rewrite, or by hand, or list one with its reason in allowed-sites.txt):\r\n"
+				+string.Join("\r\n",listUnrouted.Take(60).Select(x => x.ToString())));
+			//Only now, so that a tree of which a part is built is told what is wrong in that part.
 			if(scanResult.ListProjectsMissing.Count>0) {
 				BuildOutput.NotBuilt("No compile inputs for "+string.Join(", ",scanResult.ListProjectsMissing)
 					+": build OpenDental.Local.slnf through the lane first (Directory.Build.targets, ODRecordCompileInputs).");
 			}
-			List<AllowedSite> listAllowed=AllowList.Read(Path.Combine(folderTool,"allowed-sites.txt"));
-			List<Site> listUnrouted=AllowList.GetUnrouted(scanResult.ListSites,listAllowed);
 			List<AllowedSite> listUnused=listAllowed.Where(x => x.CountMatched==0).ToList();
-			Assert.AreEqual(0,listUnrouted.Count,listUnrouted.Count+" places write a double or float as text, or add a fractional time, without the "
-				+"helpers (route them with tools\\FormatSweep --rewrite, or by hand, or list one with its reason in allowed-sites.txt):\r\n"
-				+string.Join("\r\n",listUnrouted.Take(60).Select(x => x.ToString())));
 			Assert.AreEqual(0,listUnused.Count,"allowed-sites.txt lines that match nothing:\r\n"
 				+string.Join("\r\n",listUnused.Select(x => x.RelativePath+" | "+x.Category+" | "+x.Code)));
 		}
