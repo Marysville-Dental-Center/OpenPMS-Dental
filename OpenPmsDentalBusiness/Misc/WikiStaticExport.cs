@@ -259,7 +259,7 @@ namespace OpenPmsDentalBusiness {
 			//Remove copied files that no page references any more, then rewrite the manifest.
 			List<string> listManifestOld=ReadManifest(context.FilesFolder);
 			for(int i=0;i<listManifestOld.Count;i++) {
-				if(context.DictFilesToCopy.ContainsKey(listManifestOld[i])) {
+				if(context.DictFilesToCopy.ContainsKey(listManifestOld[i]) || context.DictBytesToCopy.ContainsKey(listManifestOld[i])) {
 					continue;
 				}
 				string filePath=Path.Combine(context.FilesFolder,listManifestOld[i]);
@@ -267,7 +267,7 @@ namespace OpenPmsDentalBusiness {
 					File.Delete(filePath);
 				}
 			}
-			WriteManifest(context.FilesFolder,context.DictFilesToCopy.Keys.ToList());
+			WriteManifest(context.FilesFolder,GetCopiedNames(context));
 			wikiExportResult.IsFullExport=true;
 			return wikiExportResult;
 		}
@@ -300,7 +300,7 @@ namespace OpenPmsDentalBusiness {
 			CopyReferencedFiles(context);
 			WriteIndexAndSearchData(context,listWikiPagesAll);
 			List<string> listManifest=ReadManifest(context.FilesFolder);
-			listManifest.AddRange(context.DictFilesToCopy.Keys);
+			listManifest.AddRange(GetCopiedNames(context));
 			WriteManifest(context.FilesFolder,listManifest);
 			return wikiExportResult;
 		}
@@ -393,8 +393,12 @@ namespace OpenPmsDentalBusiness {
 				if(!dictImageNames.TryGetValue(index,out imageName)) {
 					return match.Value;
 				}
+				Api.ImagesArea.StoredPracticeFile storedPracticeFile=Api.ImagesArea.PracticeFiles.Get(Api.ImagesArea.PracticeFolder.Wiki,imageName);
+				if(storedPracticeFile?.Bytes!=null) {
+					return GetImageTag(imageName,AddFileToCopy(context,imageName,storedPracticeFile.Bytes));
+				}
 				string sourcePath=null;
-				if(!string.IsNullOrEmpty(context.WikiFolder)) {
+				if(storedPracticeFile==null && !string.IsNullOrEmpty(context.WikiFolder)) {
 					sourcePath=ODFileUtils.CombinePaths(context.WikiFolder,imageName);
 				}
 				//Only images inside the wiki folder are copied: a name such as ..\..\x.png never pulls a file from elsewhere into the copy.
@@ -402,9 +406,12 @@ namespace OpenPmsDentalBusiness {
 					context.Result.ListFilesMissing.Add(imageName);
 					return "<span class=\"PageNotExists\">["+Html(Lans.g("WikiStaticExport","image not available:")+" "+imageName)+"]</span>";
 				}
-				string copyName=AddFileToCopy(context,sourcePath);
-				return "<img src=\"../"+FILES_FOLDER_NAME+"/"+copyName+"\" alt=\""+Html(imageName)+"\" style=\"max-width:100%\"></img>";
+				return GetImageTag(imageName,AddFileToCopy(context,sourcePath));
 			});
+		}
+
+		private static string GetImageTag(string imageName,string copyName) {
+			return "<img src=\"../"+FILES_FOLDER_NAME+"/"+copyName+"\" alt=\""+Html(imageName)+"\" style=\"max-width:100%\"></img>";
 		}
 
 		///<summary>Rewrites the links the renderer wrote for the program into links that work in a browser: wiki: links to the page files (or a
@@ -433,6 +440,9 @@ namespace OpenPmsDentalBusiness {
 						isDead=true;
 						titleAttribute=Lans.g("WikiStaticExport","This page is not in the read-only copy.");
 					}
+				}
+				else if(href.StartsWith("wikifilecloud:") && WikiFiles.Get(href.Substring(14),out string nameCloud)?.Bytes is byte[] arrayBytesCloud) {
+					hrefNew="../"+FILES_FOLDER_NAME+"/"+AddFileToCopy(context,nameCloud,arrayBytesCloud);
 				}
 				else if(href.StartsWith("wikifilecloud:") || href.StartsWith("foldercloud:")) {
 					hrefNew="#";
@@ -463,6 +473,9 @@ namespace OpenPmsDentalBusiness {
 		///<summary>The link for a [[file:]] target: the copy in _files when the file is in the wiki folder and exists, otherwise a file:// link to the
 		///original location (which works only while that location can be reached).</summary>
 		private static string GetFileHref(WikiExportContext context,string filePath) {
+			if(WikiFiles.Get(filePath,out string name)?.Bytes is byte[] arrayBytes) {
+				return "../"+FILES_FOLDER_NAME+"/"+AddFileToCopy(context,name,arrayBytes);
+			}
 			try {
 				if(!string.IsNullOrEmpty(context.WikiFolder) && Path.IsPathRooted(filePath) && IsSameOrInside(filePath,context.WikiFolder)
 					&& File.Exists(filePath))
@@ -500,6 +513,18 @@ namespace OpenPmsDentalBusiness {
 			return copyName;
 		}
 
+		///<summary>As AddFileToCopy, for a file of the wiki's folder that came through the OpenPMS API.</summary>
+		private static string AddFileToCopy(WikiExportContext context,string name,byte[] arrayBytes) {
+			string copyName=GetCopyName("C:\\Wiki\\"+name.Replace('/','\\'));//a full path: the name is the same on every computer
+			context.DictBytesToCopy[copyName]=arrayBytes;
+			return copyName;
+		}
+
+		///<summary>The names in _files of what the pages of this run refer to.</summary>
+		public static List<string> GetCopiedNames(WikiExportContext context) {
+			return context.DictFilesToCopy.Keys.Concat(context.DictBytesToCopy.Keys).ToList();
+		}
+
 		public static string GetCopyName(string sourcePath) {
 			string fullPath=sourcePath;
 			try {
@@ -520,7 +545,21 @@ namespace OpenPmsDentalBusiness {
 			return hash+"_"+fileName;
 		}
 
-		private static void CopyReferencedFiles(WikiExportContext context) {
+		public static void CopyReferencedFiles(WikiExportContext context) {
+			foreach(KeyValuePair<string,byte[]> pair in context.DictBytesToCopy) {
+				string targetPath=Path.Combine(context.FilesFolder,pair.Key);
+				try {
+					if(File.Exists(targetPath) && new FileInfo(targetPath).Length==pair.Value.Length && File.ReadAllBytes(targetPath).AsSpan().SequenceEqual(pair.Value)) {
+						continue;//Already copied and unchanged.
+					}
+					File.WriteAllBytes(targetPath,pair.Value);
+					context.Result.CountFilesCopied++;
+				}
+				catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException) {
+					context.Result.ListFilesMissing.Add(pair.Key);
+					Logger.WriteLine("Read-only wiki export could not write '"+pair.Key+"': "+ex.Message,LOG_SUBDIRECTORY);
+				}
+			}
 			foreach(KeyValuePair<string,string> pair in context.DictFilesToCopy) {
 				string targetPath=Path.Combine(context.FilesFolder,pair.Key);
 				try {
@@ -764,6 +803,8 @@ namespace OpenPmsDentalBusiness {
 		public Dictionary<string,long> DictTitleToPageNum=new Dictionary<string,long>(StringComparer.OrdinalIgnoreCase);
 		///<summary>Name in _files to source path.</summary>
 		public Dictionary<string,string> DictFilesToCopy=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
+		///<summary>Name in _files to the content that came through the OpenPMS API.</summary>
+		public Dictionary<string,byte[]> DictBytesToCopy=new Dictionary<string,byte[]>(StringComparer.OrdinalIgnoreCase);
 		public WikiExportResult Result=new WikiExportResult();
 	}
 

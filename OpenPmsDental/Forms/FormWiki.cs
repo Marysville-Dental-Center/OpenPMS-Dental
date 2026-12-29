@@ -611,6 +611,9 @@ namespace OpenPmsDental {
 					return;
 				case EnumWikiLink.File:
 					if(!File.Exists(target)) {
+						if(TryOpenWikiFile(target,isElsewhereSaid:false)) {
+							return;
+						}
 						MessageBox.Show(Lan.g(this,"File does not exist: ")+target);
 						return;
 					}
@@ -624,6 +627,9 @@ namespace OpenPmsDental {
 					ODException.SwallowAnyException(() => ODFileUtils.ShellOpen(target));
 					return;
 				case EnumWikiLink.FileCloud:
+					if(TryOpenWikiFile(target,isElsewhereSaid:true)) {
+						return;
+					}
 					if(!FileAtoZ.Exists(target)) {
 						MessageBox.Show(Lan.g(this,"File does not exist: ")+target);
 						return;
@@ -641,6 +647,32 @@ namespace OpenPmsDental {
 					WebView2Policy.OpenInSystemBrowser(target);
 					return;
 			}
+		}
+
+		///<summary>READS-FILES: a file of the wiki's folder opens as a copy that comes through the OpenPMS API. False: the program looks for it itself. isElsewhereSaid: a link that leads out of the
+		///wiki's folder is answered here too, because this computer doesn't open the store.</summary>
+		private bool TryOpenWikiFile(string target,bool isElsewhereSaid) {
+			try {
+				OpenPmsDentalBusiness.Api.ImagesArea.StoredPracticeFile storedPracticeFile=WikiFiles.Get(target,out string name);
+				if(storedPracticeFile==null) {
+					if(name!=null || !isElsewhereSaid || !OpenPmsDentalBusiness.Api.ImagesArea.PracticeFiles.IsServed(OpenPmsDentalBusiness.Api.ImagesArea.PracticeFolder.Wiki)) {
+						return false;
+					}
+					MessageBox.Show(Lan.g(this,"This file is not in the wiki's folder: ")+target);
+					return true;
+				}
+				if(storedPracticeFile.Bytes==null) {
+					MessageBox.Show(Lan.g(this,"File does not exist: ")+target);
+					return true;
+				}
+				string pathCopy=PrefC.GetRandomTempFile(Path.GetExtension(name));
+				File.WriteAllBytes(pathCopy,storedPracticeFile.Bytes);
+				ODFileUtils.ShellOpen(pathCopy);
+			}
+			catch(Exception ex) when(ex is OpenPmsDentalBusiness.Api.ApiException || ex is IOException || ex is UnauthorizedAccessException || ex is System.ComponentModel.Win32Exception) {
+				MessageBox.Show(ex.Message);
+			}
+			return true;
 		}
 
 		private bool HasExistingWikiPage(WikiPage wikiPage,out WikiPage wikiPageExisting) {
