@@ -517,7 +517,7 @@ namespace OpenPmsDental {
 				|| !userControlEnterpriseAccount.SaveEnterpriseAccount()
 				|| !userControlEnterpriseAppts.SaveEnterpriseAppts()
 				|| !userControlEnterpriseManage.SaveEnterpriseManage()
-				|| !userControlServerConnections.SaveServerConnections()
+				|| (FormReplicationSetup.IsOffered() && !userControlServerConnections.SaveServerConnections())
 				|| !SaveSyncedPrefs())
 			{
 				return false;
@@ -705,14 +705,18 @@ namespace OpenPmsDental {
 				treeNodeChild=new TreeNode("Manage");
 				treeNodeChild.Tag=userControlEnterpriseManage;
 				treeNodeParent.Nodes.Add(treeNodeChild);
-				treeNodeChild=new TreeNode("Reports");
-				treeNodeChild.Tag=userControlEnterpriseReports;
-				treeNodeParent.Nodes.Add(treeNodeChild);
+				if(FormReplicationSetup.IsOffered()) {//the page has only the line to the reporting server
+					treeNodeChild=new TreeNode("Reports");
+					treeNodeChild.Tag=userControlEnterpriseReports;
+					treeNodeParent.Nodes.Add(treeNodeChild);
+				}
 			}
 			//Server Connections 
-			treeNodeParent=new TreeNode("Server Connections - General");
-			treeNodeParent.Tag=userControlServerConnections;
-			treeMain.Nodes.Add(treeNodeParent);
+			if(FormReplicationSetup.IsOffered()) {//READS-SETUP: else they are set up at the host
+				treeNodeParent=new TreeNode("Server Connections - General");
+				treeNodeParent.Tag=userControlServerConnections;
+				treeMain.Nodes.Add(treeNodeParent);
+			}
 			treeMain.ExpandAll();
 		}
 
@@ -840,7 +844,9 @@ namespace OpenPmsDental {
 			userControlEnterpriseAccount.FillEnterpriseAccount();
 			userControlEnterpriseAppts.FillEnterpriseAppts();
 			userControlEnterpriseManage.FillEnterpriseManage();
-			userControlServerConnections.FillServerConnections();
+			if(FormReplicationSetup.IsOffered()) {
+				userControlServerConnections.FillServerConnections();
+			}
 			bool hasApiAddress=ApiConnection.GetAddress()!=null;
 			userControlFamilyGeneral.HasApiAddress=hasApiAddress;
 			FillSynced();

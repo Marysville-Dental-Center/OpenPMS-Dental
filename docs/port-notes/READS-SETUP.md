@@ -69,6 +69,8 @@ Switched off (`ApiRouting.AreasReadInThisBuild` stays empty). The menus reach 27
 | Database Maintenance, the tools | Optimize, InnoDB, Redundant Indexes and Wiki Search are not listed. Active TP's, Base64 Documents, Etrans and Recalc Estimates first ask the service how much there is and say so in their question; Remove Nulls names the columns that the server may not write. | what is done to the tables themselves is done on the server; the wiki ends |
 | Database Maintenance for a patient | needs the right to Setup | every operation of the service's checks asks for it |
 | Setup, Advanced Setup, Replication | is not offered | the servers of the database are set up at the host |
+| Preferences: Server Connections, and Enterprise, Reports (only the line to the reporting server) | are not offered | the same |
+| Report Setup, Report Server | the tab is not there | the same |
 
 **The wiki ends** (owner), so nothing is built for its windows, its lists among them; what sections 1 to 10 say of them no longer counts.
 
@@ -217,7 +219,7 @@ The program asks first and then deletes; between the two another computer can ad
 
 - **Computers** shows the database server's name, version and comment; Database Maintenance its size and the running computers. About shows name, version, comment and database to every user. One `getServerInfo` serves them; the service's own version is in `getCapabilities`. Its four texts are for everybody, as today; the size is for whoever may open Database Maintenance. The name of the service of the database ("socket") can go: nobody can act on it from here.
 - **Who has the program open** (Shutdown) and the **update history** (three windows): `listActiveInstances` and `listUpdateHistories`, as planned. The history also decides whether a signature or a report is of an older version, so it belongs to `getReferenceData`: few rows, seldom changed.
-- **Replication** is not in the Setup menu, and its window does not open, when the program reads through the API: reporting, read-only, archive and replication servers are set up at the host. Without the API nothing changes.
+- **Replication** is not in the Setup menu, and its window does not open, when the program reads through the API: reporting, read-only, archive and replication servers are set up at the host. The same goes for Server Connections in Preferences and Report Server in Report Setup: neither is shown, and Save changes nothing of them. Without the API nothing changes.
 - **Replication, report server, making a backup before Fee Schedules' clean-up, the maintenance checks and the update itself** follow section 9 of the design. No setup read is needed for them.
 
 ## 10. What the service's list changes

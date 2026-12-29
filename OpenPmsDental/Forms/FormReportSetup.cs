@@ -61,12 +61,17 @@ namespace OpenPmsDental {
 			checkReportDisplayUnearnedTP.Checked=PrefC.GetBool(PrefName.ReportsDoShowHiddenTPPrepayments);
 			checkUserQueryDefaultRaw.Checked=PrefC.GetBool(PrefName.UserQueryDefaultRaw);
 			textIncompleteProcsExcludeCodes.Text=PrefC.GetString(PrefName.ReportsIncompleteProcsExcludeCodes);
-			FillReportServer();
+			if(FormReplicationSetup.IsOffered()) {
+				FillReportServer();
+			}
+			else {//READS-SETUP: it is set up at the host
+				tabControl1.TabPages.Remove(tabReportServer);
+			}
 			userControlReportSetup.InitializeOnStartup(true,_userGroupNum,_isPermissionMode);
 			if(_isPermissionMode) {
 				tabControl1.SelectedIndex=1;
 			}
-			else if(IsReportServerShown) {
+			else if(IsReportServerShown && FormReplicationSetup.IsOffered()) {
 				tabControl1.SelectedTab=tabReportServer;
 			}
 		}
@@ -329,7 +334,7 @@ namespace OpenPmsDental {
 			})) {
 				return;
 			}
-			bool isServerChanged=UpdateReportingServer();//how the program reaches a database stays with the program
+			bool isServerChanged=FormReplicationSetup.IsOffered() && UpdateReportingServer();//how the program reaches a database stays with the program
 			if(isServerChanged) {
 				_hasChanged=true;
 				DataValid.SetInvalid(InvalidType.ConnectionStoreClear);

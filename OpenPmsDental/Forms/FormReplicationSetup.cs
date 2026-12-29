@@ -16,7 +16,8 @@ namespace OpenPmsDental {
 		private bool _isChanged;
 		private List<ReplicationServer> _listReplicationServers;
 
-		///<summary>READS-SETUP: false when the program reads through the OpenPMS API: replication and the report server are then set up at the host, whose service alone uses them.</summary>
+		///<summary>READS-SETUP: false when the program reads through the OpenPMS API: replication, the reporting server and the read-only server are then set up at the host, whose service alone uses
+		///them. Asked too by Preferences (Server Connections) and Report Setup (Report Server).</summary>
 		public static bool IsOffered() {
 			return !OpenPmsDentalBusiness.Api.ApiRouting.IsReadInThisBuild(OpenPmsDentalBusiness.Api.ApiArea.Security);
 		}

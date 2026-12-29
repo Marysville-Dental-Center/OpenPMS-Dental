@@ -194,6 +194,37 @@ namespace ODOPTSTests {
 			Assert.AreEqual("0",ScratchDb.GetPrefRaw("BrokenApptCommLog"),"The API's.");
 			Assert.AreEqual(1,count,"The program tells of what it wrote itself.");
 		}
+
+		///<summary>READS-SETUP: a program that reads through the OpenPMS API doesn't offer the servers, which are set up at the host, and its Save leaves them.</summary>
+		[TestMethod]
+		[DataRow(false)]
+		[DataRow(true)]
+		public void Preferences_TheServers_AreOfferedOnlyWithoutTheApi(bool isRead) {
+			ScratchDb.SetPrefRaw("ShowFeatureEnterprise","1");
+			ScratchDb.SetPrefRaw("ReadOnlyServerCompName","127.0.0.1");
+			ScratchDb.SetPrefRaw("ReadOnlyServerURI","");
+			SetPrefsOfFourPages();
+			Dictionary<string,string> dictPrefs=GetPrefs();
+			List<string> listTitles=new List<string>();
+			ApiRouting.FuncIsReadRoutedOverride=x => isRead && x==ApiArea.Security;
+			try {
+				Assert.AreEqual(DialogResult.OK,SavePreferences(x => {
+					foreach(TreeNode treeNode in AccessRig.Get<TreeView>(x,"treeMain").Nodes) {
+						listTitles.Add(treeNode.Text);
+						listTitles.AddRange(treeNode.Nodes.Cast<TreeNode>().Select(y => treeNode.Text+", "+y.Text));
+					}
+					SetChecked(Page<UserControlApptGeneral>(x),"checkBrokenApptCommLog",true);
+				}));
+			}
+			finally {
+				ApiRouting.FuncIsReadRoutedOverride=null;
+			}
+			Assert.AreEqual(!isRead,listTitles.Contains("Server Connections - General"));
+			Assert.AreEqual(!isRead,listTitles.Contains("Enterprise - General, Reports"));
+			Assert.IsTrue(listTitles.Contains("Enterprise - General, Manage"));
+			CollectionAssert.AreEqual(new[] { "BrokenApptCommLog=1 (0)" },GetSent());
+			AssertDatabaseIsAsItWas(dictPrefs);
+		}
 		#endregion The Preferences window
 
 		///<summary>What the API changes with a setting is not all in its answer: this computer reads the preferences again after every save.</summary>
@@ -314,6 +345,35 @@ namespace ODOPTSTests {
 			Assert.AreEqual("",ScratchDb.GetPrefRaw("ReportingServerCompName"));
 			CollectionAssert.Contains(GetSent(),"ReportsShowPatNum=1 (0)");
 			Assert.AreEqual("0",ScratchDb.GetPrefRaw("ReportsShowPatNum"),"The API's.");
+		}
+
+		///<summary>READS-SETUP: as Preferences_TheServers_AreOfferedOnlyWithoutTheApi.</summary>
+		[TestMethod]
+		[DataRow(false)]
+		[DataRow(true)]
+		public void ReportSetup_TheReportServer_IsOfferedOnlyWithoutTheApi(bool isRead) {
+			ScratchDb.SetPrefRaw("ReportingServerCompName","127.0.0.1");
+			ScratchDb.SetPrefRaw("ReportingServerURI","");
+			ScratchDb.SetPrefRaw("ReportsShowPatNum","0");
+			Dictionary<string,string> dictPrefs=GetPrefs();
+			ApiRouting.FuncIsReadRoutedOverride=x => isRead && x==ApiArea.Security;
+			try {
+				AccessRig.Run(() => {
+					using FormReportSetup formReportSetup=new FormReportSetup(0,false) { IsReportServerShown=true };
+					AccessRig.Call(formReportSetup,"FormReportSetup_Load");
+					OpenPmsDental.UI.TabControl tabControl=AccessRig.Get<OpenPmsDental.UI.TabControl>(formReportSetup,"tabControl1");
+					Assert.AreEqual(!isRead,tabControl.TabPages.Contains(AccessRig.Get<OpenPmsDental.UI.TabPage>(formReportSetup,"tabReportServer")));
+					Assert.AreEqual(isRead ? 3 : 4,tabControl.TabPages.Count);
+					Assert.AreEqual(isRead ? 0 : 2,tabControl.SelectedIndex);
+					SetChecked(formReportSetup,"checkReportsShowPatNum",true);
+					AccessRig.Call(formReportSetup,"butSave_Click");
+				});
+			}
+			finally {
+				ApiRouting.FuncIsReadRoutedOverride=null;
+			}
+			CollectionAssert.AreEqual(new[] { "ReportsShowPatNum=1 (0)" },GetSent());
+			AssertDatabaseIsAsItWas(dictPrefs);
 		}
 
 		[TestMethod]
