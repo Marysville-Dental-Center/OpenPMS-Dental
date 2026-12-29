@@ -1263,9 +1263,7 @@ namespace OpenPmsDentalBusiness {
 			string command = "SELECT ProcNum,ProcFee,UnitQty,BaseUnits,ClinicNum,CodeNum,ProcDate "
 				+"FROM procedurelog WHERE ProcStatus="+POut.Int((int)ProcStat.C)+" "
 				+"AND ProcDate>="+POut.Date(dateStart)+" AND ProcDate<="+POut.Date(dateStop);
-			if(listClinicNums != null && listClinicNums.Count > 0) {
-				command+=" AND ClinicNum IN ("+string.Join(",",listClinicNums)+")";
-			}
+			command+=Clinics.GetAndInClinics("ClinicNum",listClinicNums);
 			DataTable table = Db.GetTable(command);
 			List<Procedure> listProcsLim = new List<Procedure>();
 			foreach(DataRow row in table.Rows) {
