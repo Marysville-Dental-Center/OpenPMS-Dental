@@ -41,7 +41,7 @@ namespace OpenPmsDentalBusiness {
 												if(listClinicNums.Count>0) {
 													command+=Clinics.GetAndInClinics("paysplit.ClinicNum",listClinicNums);
 												}
-												command+="ORDER BY paysplit.DatePay,patient.LName,patient.FName";
+												command+="ORDER BY paysplit.DatePay,patient.LName,patient.FName,paysplit.SplitNum";
 			return ReportsComplex.SetUnassigned(Db.GetTable(command),"Abbr","Clinic");
 		}
 	}
