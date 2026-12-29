@@ -194,10 +194,10 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>Adds the lists of the further pages (rows, patients, covered patients) to those of the first. A row that moved between two pages meanwhile can be there twice.</summary>
 		private static async System.Threading.Tasks.Task ReadPagesAsync(ApiSession apiSession,JsonObject jsonObject,Func<ApiCall> funcMakeCall,CancellationToken cancellationToken) {
 			JsonObject jsonObjectPage=jsonObject;
+			int countRows=GetCountRows(funcMakeCall,jsonObject);
 			int offset=0;
 			for(int page=2;HasNext(jsonObjectPage);page++) {
 				ApiCall apiCall=funcMakeCall();
-				int countRows=(jsonObjectPage[NAME_ITEMS] as JsonArray)?.Count??0;
 				if(countRows==0 || page>PAGES_MAX) {
 					throw ApiRowValues.MakeInvalidAnswer(apiCall.Operation.OperationId,NAME_NEXT);
 				}
@@ -206,9 +206,14 @@ namespace OpenPmsDentalBusiness.Api {
 				apiCall.IsBackground=true;//the opening was the first
 				apiCall.CancellationToken=cancellationToken;
 				jsonObjectPage=(await apiSession.SendAsync<JsonObject>(apiCall).ConfigureAwait(false)).Value??throw ApiRowValues.MakeInvalidAnswer(apiCall.Operation.OperationId,"a page");
+				countRows=GetCountRows(funcMakeCall,jsonObjectPage);//before its rows are taken out of it
 				AddLists(jsonObject,jsonObjectPage);
 			}
 			jsonObject[NAME_NEXT]=null;
+		}
+
+		private static int GetCountRows(Func<ApiCall> funcMakeCall,JsonObject jsonObject) {
+			return (jsonObject[NAME_ITEMS] as JsonArray)?.Count??throw ApiRowValues.MakeInvalidAnswer(funcMakeCall().Operation.OperationId,NAME_ITEMS);
 		}
 
 		private static void AddLists(JsonObject jsonObject,JsonObject jsonObjectPage) {
