@@ -449,9 +449,9 @@ namespace OpenPmsApi.Tests {
 			if(method=="POST" && path=="/computers/Heartbeat" && Heartbeat!=null) {
 				return Json(200,Heartbeat);
 			}
-			//Everything else needs a valid access token, but a computer's heartbeat, for which its certificate is enough.
+			//Everything else needs a valid access token, but what a computer says and asks with its certificate alone: its heartbeat, the published release, and one that it refused.
 			long sessionNum=GetSessionOfToken(recordedRequest);
-			if(sessionNum==0 && !(method=="POST" && path=="/computers/Heartbeat" && recordedRequest.GetHeader("Authorization")=="")) {
+			if(sessionNum==0 && !(new[] { "POST /computers/Heartbeat","GET /programrelease","POST /programrelease/Refusals" }.Contains(method+" "+path) && recordedRequest.GetHeader("Authorization")=="")) {
 				return Problem(401,"unauthorized","No valid token.");
 			}
 			if(method=="POST" && path=="/auth/sessions/SignOut") {

@@ -162,6 +162,10 @@ namespace OpenPmsDental {
 			timerSignals.Stop();
 			if(runningProgramCheck.IsNewBuildPublished) {
 				PrefL.PullPublishedRelease(isSilent:false);//UPDATE-CHECK: the copier ends this program and starts the new one
+				if(SignedReleasesOnly.IsRefused(runningProgramCheck.BuildIdPublished)) {
+					timerSignals.Start();//a release that this computer may not install: the program goes on in its own, and the event stream's next attempt passes the gate
+					return;
+				}
 			}
 			MessageBox.Show(this,runningProgramCheck.Message);
 			ProcessKillCommand();

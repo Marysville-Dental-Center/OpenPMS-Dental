@@ -145,14 +145,14 @@ namespace UpdaterServiceTests {
 				}
 				return directorySecurity;
 			}
-			Assert.AreEqual("",WorkFolder.GetProblem(Make(WellKnownSidType.LocalSystemSid,(WellKnownSidType.LocalSystemSid,FileSystemRights.FullControl),(WellKnownSidType.BuiltinAdministratorsSid,FileSystemRights.FullControl))));
-			Assert.AreEqual("",WorkFolder.GetProblem(Make(WellKnownSidType.BuiltinAdministratorsSid,(WellKnownSidType.BuiltinUsersSid,FileSystemRights.ReadAndExecute))),"Reading does no harm.");
-			Assert.AreEqual("another owner",WorkFolder.GetProblem(Make(WellKnownSidType.BuiltinUsersSid,(WellKnownSidType.LocalSystemSid,FileSystemRights.FullControl))));
+			Assert.AreEqual("",PrivateFolder.GetProblem(Make(WellKnownSidType.LocalSystemSid,(WellKnownSidType.LocalSystemSid,FileSystemRights.FullControl),(WellKnownSidType.BuiltinAdministratorsSid,FileSystemRights.FullControl))));
+			Assert.AreEqual("",PrivateFolder.GetProblem(Make(WellKnownSidType.BuiltinAdministratorsSid,(WellKnownSidType.BuiltinUsersSid,FileSystemRights.ReadAndExecute))),"Reading does no harm.");
+			Assert.AreEqual("another owner",PrivateFolder.GetProblem(Make(WellKnownSidType.BuiltinUsersSid,(WellKnownSidType.LocalSystemSid,FileSystemRights.FullControl))));
 			foreach(FileSystemRights fileSystemRights in new[] { FileSystemRights.CreateFiles,FileSystemRights.CreateDirectories,FileSystemRights.Modify,FileSystemRights.ChangePermissions,FileSystemRights.FullControl }) {
-				Assert.AreEqual("others may write",WorkFolder.GetProblem(Make(WellKnownSidType.LocalSystemSid,(WellKnownSidType.BuiltinUsersSid,fileSystemRights))),fileSystemRights.ToString());
+				Assert.AreEqual("others may write",PrivateFolder.GetProblem(Make(WellKnownSidType.LocalSystemSid,(WellKnownSidType.BuiltinUsersSid,fileSystemRights))),fileSystemRights.ToString());
 			}
-			Assert.AreNotEqual("",WorkFolder.GetProblem(_folderWork),"This test's folder belongs to a user.");
-			Assert.AreEqual("missing",WorkFolder.GetProblem(Path.Combine(_folderRoot,"nothing")));
+			Assert.AreNotEqual("",PrivateFolder.GetProblem(_folderWork),"This test's folder belongs to a user.");
+			Assert.AreEqual("missing",PrivateFolder.GetProblem(Path.Combine(_folderRoot,"nothing")));
 		}
 
 		[TestMethod]
@@ -164,7 +164,7 @@ namespace UpdaterServiceTests {
 				process.WaitForExit();
 			}
 			Assert.IsTrue(Directory.Exists(Path.Combine(junction,"install")),"The junction was made.");
-			Assert.AreEqual("a link in its path",WorkFolder.GetProblem(Path.Combine(junction,"install")));
+			Assert.AreEqual("a link in its path",PrivateFolder.GetProblem(Path.Combine(junction,"install")));
 			Directory.Delete(junction);
 		}
 	}

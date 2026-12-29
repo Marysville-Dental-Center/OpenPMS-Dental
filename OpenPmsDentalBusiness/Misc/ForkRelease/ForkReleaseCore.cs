@@ -98,6 +98,8 @@ namespace OpenPmsDentalBusiness {
 		public bool IsOk;
 		public ReleaseManifest Manifest;
 		public List<string> ListProblems=new List<string>();
+		///<summary>UPDATE-API, section 5: the code for which this computer may not install the release (SignedReleasesOnly.GetRefusal); nothing was downloaded then. "" otherwise.</summary>
+		public string CodeRefused="";
 		///<summary>True when the download folder holds the runtime part too (its files and ReleaseRuntimePart.MANIFEST_FILE_NAME), because the
 		///published runtime key differs from this workstation's (S3b-7). False when the program part alone was downloaded.</summary>
 		public bool IsRuntimeIncluded;

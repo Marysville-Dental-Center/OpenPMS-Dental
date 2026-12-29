@@ -83,7 +83,8 @@ namespace OpenPmsDentalDbSettings {
 				+"/silent  no window; /test  test the connection after saving (with /silent)\r\n"
 				+"/check  only check the current settings against the rule (exit code 0 or 5)\r\n"
 				+"/log=<file>  append the result\r\n"
-				+"/apiaddress=<host[:port]>  the OpenPMS API's address: saved alone with /silent (and /log), or shown in the window  /apioff  none\r\n\r\n"
+				+"/apiaddress=<host[:port]>  the OpenPMS API's address: saved alone with /silent (and /log), or shown in the window  /apioff  none\r\n"
+				+"    with /silent and /test: saved only when the server answers there and its certificate fits (exit code 4 otherwise)\r\n\r\n"
 				+"Exit codes: 0 done, 1 bad switches, 2 invalid value, 3 writing failed, 4 connection test failed, 5 refused by the rule, 6 cancelled.";
 		}
 
@@ -236,8 +237,8 @@ namespace OpenPmsDentalDbSettings {
 					throw new DbSettingsException(DbSettingsRunner.EXIT_BAD_ARGS,"/check changes nothing and takes only /log.");
 				}
 				if(dbSettingsArgs.IsSilent) {
-					if(dbSettingsArgs.HasChanges || dbSettingsArgs.IsPrompt || dbSettingsArgs.IsTest || dbSettingsArgs.SecretsFile!=null) {
-						throw new DbSettingsException(DbSettingsRunner.EXIT_BAD_ARGS,"With /silent, /apiaddress= and /apioff go alone (and with /log): save "
+					if(dbSettingsArgs.HasChanges || dbSettingsArgs.IsPrompt || (dbSettingsArgs.IsTest && dbSettingsArgs.IsApiOff) || dbSettingsArgs.SecretsFile!=null) {
+						throw new DbSettingsException(DbSettingsRunner.EXIT_BAD_ARGS,"With /silent, /apiaddress= and /apioff go alone (and with /log; /apiaddress= with /test too): save "
 							+"the database settings in a run of their own.");
 					}
 					return;

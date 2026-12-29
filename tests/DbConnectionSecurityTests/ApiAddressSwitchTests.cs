@@ -17,6 +17,7 @@ namespace DbConnectionSecurityTests {
 			Assert.AreEqual("pms.example.com:8443",dbSettingsArgs.ApiAddress);
 			Assert.IsFalse(dbSettingsArgs.HasChanges,"Not a change of the database settings.");
 			Assert.IsTrue(DbSettingsArgs.Parse(new[] { "/silent","/apioff" }).IsApiOff);
+			Assert.IsTrue(DbSettingsArgs.Parse(new[] { "/silent","/apiaddress=pms.example.com","/test" }).IsTest,"UPDATE-API: saved only after a test.");
 			//API-0b: setup's silent run logs its result (/log); the window opens with the address, beside the database switches.
 			Assert.AreEqual("C:\\temp\\x.log",DbSettingsArgs.Parse(new[] { "/silent","/apiaddress=pms.example.com","/log=C:\\temp\\x.log" }).LogFile);
 			DbSettingsArgs dbSettingsArgsWindow=DbSettingsArgs.Parse(new[] { "/server=db.example.com","/database=opendental","/user=opms_app",
@@ -43,6 +44,34 @@ namespace DbConnectionSecurityTests {
 				() => DbSettingsArgs.Parse(new[] { "/silent","/apiaddress=https://pms.example.com" }));
 			Assert.AreEqual(DbSettingsRunner.EXIT_BAD_VALUE,dbSettingsExceptionValue.ExitCode);
 			StringAssert.Contains(DbSettingsArgs.Usage(),"/apiaddress=");
+		}
+
+		///<summary>UPDATE-API (docs/specs/update-through-api.md, section 6): the address that setup asked for is saved only when the server answered there, tested with what the settings name.</summary>
+		[TestMethod]
+		public void TestAndSave_SavesOnlyWhatAnswers() {
+			string folder=Path.Combine(Path.GetTempPath(),"ApiAddressSwitchTests_"+Guid.NewGuid().ToString("N"));
+			Directory.CreateDirectory(folder);
+			try {
+				string path=Path.Combine(folder,"FreeDentalConfig.xml");
+				string textBefore="<?xml version=\"1.0\" encoding=\"utf-8\"?>\r\n<ConnectionSettings>\r\n  <DatabaseConnection>\r\n    <ComputerName>db.example.com</ComputerName>\r\n"
+					+"    <Database>opendental</Database>\r\n    <SslCa>C:\\ca.pem</SslCa>\r\n    <ClientCertThumbprint>"+new string('A',40)+"</ClientCertThumbprint>\r\n  </DatabaseConnection>\r\n</ConnectionSettings>\r\n";
+				File.WriteAllText(path,textBefore);
+				string asked="";
+				ApiConnectionTestResult Answer(bool isOk,string address,string thumbprint,string ca) {
+					asked=address+" "+thumbprint+" "+ca;
+					return new ApiConnectionTestResult { IsOk=isOk,ListLines={ "No answer." } };
+				}
+				DbSettingsResult dbSettingsResult=DbSettingsApi.TestAndSave("pms.example.com",path,(a,t,c) => Answer(false,a,t,c));
+				Assert.AreEqual(DbSettingsRunner.EXIT_TEST_FAILED,dbSettingsResult.ExitCode);
+				Assert.AreEqual("The OpenPMS API address pms.example.com was not saved. No answer.",dbSettingsResult.Message);
+				Assert.AreEqual("pms.example.com "+new string('A',40)+" C:\\ca.pem",asked);
+				Assert.AreEqual(textBefore,File.ReadAllText(path));
+				Assert.AreEqual(DbSettingsRunner.EXIT_OK,DbSettingsApi.TestAndSave("pms.example.com",path,(a,t,c) => Answer(true,a,t,c)).ExitCode);
+				Assert.AreEqual("pms.example.com",ApiConnectionConfig.ReadAddressFromFile(path));
+			}
+			finally {
+				Directory.Delete(folder,true);
+			}
 		}
 
 		[TestMethod]

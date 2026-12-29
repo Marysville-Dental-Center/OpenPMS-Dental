@@ -166,5 +166,10 @@ namespace OpenPmsDentalBusiness {
 		public List<string> GetSegmentsBase64(bool isRuntime) {
 			return ForkReleaseParts.GetSegments(isRuntime).ConvertAll(x => x.RawBase64??"");
 		}
+
+		///<summary>UPDATE-API: the row of a type that has one row (the signature, the release key), or null.</summary>
+		public string? GetSingleBase64(ForkReleasePartType forkReleasePartType) {
+			return ForkReleaseParts.GetSingle(forkReleasePartType)?.RawBase64;
+		}
 	}
 }

@@ -133,11 +133,44 @@ namespace UpdateFileCopier {
 			Thread.Sleep(300);
 			//Any file exclusions happened when the release was published (OpenPmsDentalBusiness.ForkReleases.ShouldPublishFile). Ex: FreeDentalConfig.xml
 			_releaseInstallResult=null;
-			ReleaseInstaller releaseInstaller=new ReleaseInstaller(_sourceDirectory,_destDirectory,TempPathCopier,x => SetLabelText(x));
+			string folderTemp=TempPathCopier;
+			if(SignedReleasesOnly.IsOn) {
+				//UPDATE-API (docs/specs/update-through-api.md, section 5): the copy that is checked and then installed lies where nobody but an administrator can change it in between.
+				folderTemp=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),"SystemTemp",ProgramNames.UpdateFileCopierTempFolderName);
+				string problem=PrepareFolder(folderTemp);
+				if(problem!="") {
+					_releaseInstallResult=new ReleaseInstallResult { Outcome=ReleaseInstallOutcome.VerifyFailed,Error="The folder "+folderTemp+" can't be used ("+problem+"). Nothing was copied." };
+					_error=_releaseInstallResult.Error;
+					return;
+				}
+			}
+			ReleaseInstaller releaseInstaller=new ReleaseInstaller(_sourceDirectory,_destDirectory,folderTemp,x => SetLabelText(x));
+			releaseInstaller.FuncCheckManifest=arrayManifest => {
+				string code=SignedReleasesOnly.CheckInCopier(arrayManifest,_sourceDirectory,_destDirectory,SignedReleasesOnly.ReadTrustedKey());
+				return code=="" ? "" : "This release is not signed with the release key that this computer trusts ("+code+"). Nothing was copied.";
+			};
 			_releaseInstallResult=releaseInstaller.Install();
 			_error=_releaseInstallResult.Error;
 			if(_releaseInstallResult.Outcome==ReleaseInstallOutcome.Installed) {
 				InstallUpdater();
+			}
+		}
+
+		///<summary>Makes the folder anew. "" when it can be used, else why not.</summary>
+		private static string PrepareFolder(string folder) {
+			try {
+				if(Directory.Exists(folder)) {
+					string problem=PrivateFolder.GetProblem(folder);
+					if(problem!="") {
+						return problem;
+					}
+					Directory.Delete(folder,true);
+				}
+				PrivateFolder.EnsureNew(folder);
+				return PrivateFolder.GetProblem(folder);
+			}
+			catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException || ex is InvalidOperationException) {
+				return ex.GetType().Name;
 			}
 		}
 

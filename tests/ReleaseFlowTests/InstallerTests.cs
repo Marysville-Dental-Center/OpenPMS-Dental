@@ -554,7 +554,14 @@ namespace ReleaseFlowTests {
 			StringAssert.Contains(iss,"ConfigPage.Add('OpenPMS &API address (optional):', False);");
 			StringAssert.Contains(iss,"ConfigPage.Values[3] := ExpandConstant('{param:APIADDRESS|}');");
 			StringAssert.Contains(iss,"    Result := ' /apiaddress=' + AddQuotes(ConfigApiAddress)");
-			StringAssert.Contains(iss,"  ToolExit := RunDbSettings('/silent /apiaddress=' + AddQuotes(ConfigApiAddress), False);");
+			StringAssert.Contains(iss,"  ToolExit := RunDbSettings('/silent /apiaddress=' + AddQuotes(ConfigApiAddress) + TestSwitch, False);");
+			//UPDATE-API (docs/specs/update-through-api.md, section 6): the page of an upgrade without an address, and the test before the address is saved; both off until the release that changes over.
+			StringAssert.Contains(iss,"#define AskApiAddress \"0\"\n");
+			StringAssert.Contains(iss,"  if '{#AskApiAddress}' = '1' then\n    TestSwitch := ' /test';");
+			StringAssert.Contains(iss,"  if ('{#AskApiAddress}' = '1') and ConfigExistsInFolder then\n");
+			StringAssert.Contains(iss,"      Result := Pos('<"+DataConnectionBase.ApiConnectionConfig.ELEMENT_OPEN_PMS_API+">', String(Settings)) = 0;");
+			StringAssert.Contains(iss,"    Result := (ExpandConstant('{param:APIADDRESS|}') <> '') or not IsApiPageShown\n");
+			StringAssert.Contains(iss,"      Error := CheckApiAddress(Trim(ApiPage.Values[0]));\n");
 			StringAssert.Contains(iss,"  if (ConfigApiAddress = '') or ShownInWindow then\n    Exit;");
 			Match matchSetUp=Regex.Match(iss,@"(?ms)^procedure SetUpConnection;\n(.*?)^end;");
 			Assert.IsTrue(matchSetUp.Success);

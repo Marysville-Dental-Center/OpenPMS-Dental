@@ -107,7 +107,7 @@ namespace OpenPmsDentalUpdater {
 		protected override void OnStart(string[] args) {
 			//GetTempPath2: C:\Windows\SystemTemp for SYSTEM, not readable by users.
 			string folderTemp=Path.Combine(Path.GetTempPath(),ProgramNames.UpdaterServiceName);
-			bool isFolderReady=WorkFolder.Begin(_folderProgram,folderTemp,WorkFolder.EnsureNew,WorkFolder.GetProblem,_updaterLog.Write);
+			bool isFolderReady=WorkFolder.Begin(_folderProgram,folderTemp,PrivateFolder.EnsureNew,PrivateFolder.GetProblem,_updaterLog.Write);
 			UpdateRunner updateRunner=new UpdateRunner(_folderProgram,folderTemp,
 				() => UpdaterReleaseSources.Open(_folderProgram,_updaterLog.Write),
 				new OfficeKeyTrust(new RegistryTrustedKeyStore()),new ProcessInspector(_folderUpdater),new UserProcessLauncher(),

@@ -90,6 +90,16 @@
     <Compile Include="..\OpenPmsDentalBusiness\Misc\ForkRelease\ReleaseInstaller.cs">
       <Link>ReleaseInstaller.cs</Link>
     </Compile>
+    <!-- UPDATE-API (docs/specs/update-through-api.md section 5): the copier checks the signature itself. -->
+    <Compile Include="..\OpenPmsDentalBusiness\Misc\ForkRelease\PrivateFolder.cs">
+      <Link>PrivateFolder.cs</Link>
+    </Compile>
+    <Compile Include="..\OpenPmsDentalBusiness\Misc\ForkRelease\ReleaseSignature.cs">
+      <Link>ReleaseSignature.cs</Link>
+    </Compile>
+    <Compile Include="..\OpenPmsDentalBusiness\Misc\ForkRelease\SignedReleasesOnly.cs">
+      <Link>SignedReleasesOnly.cs</Link>
+    </Compile>
     <!-- UPDATE-CHECK F2 (docs/specs/update-check.md section 3): the copier reads its arguments with the class the program builds them with. -->
     <Compile Include="..\OpenPmsDentalBusiness\Misc\ForkRelease\CopierArguments.cs">
       <Link>CopierArguments.cs</Link>

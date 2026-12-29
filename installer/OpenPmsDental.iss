@@ -59,6 +59,9 @@
 #define ExeName "OpenPmsDental.exe"
 #define ConfigFileName "FreeDentalConfig.xml"
 #define DbSettingsExeName "OpenPmsDentalDbSettings.exe"
+; UPDATE-API (docs/specs/update-through-api.md, section 6): "1" from the release whose program needs the OpenPMS API. Setup then asks for the
+; API's address on an upgrade too, where the computer's settings have none, and saves an address only after the server answered there.
+#define AskApiAddress "0"
 ; The updater service (UPDATE-SVC, docs/specs/update-service.md section 6), installed and removed by its own install and uninstall verbs.
 #define UpdaterExeName "OpenPmsDentalUpdater.exe"
 #define EventLogSource "OpenPMS-Dental"
@@ -245,6 +248,7 @@ var
   WebView2Page: TOutputMsgWizardPage;
   DownloadPage: TDownloadWizardPage;
   ProgressPage: TOutputProgressWizardPage;
+  ApiPage: TInputQueryWizardPage;
   NeedVcRedist: Boolean;
   NeedWebView2: Boolean;
   DownloadPrereqs: Boolean;
@@ -574,6 +578,8 @@ end;
 function ConfigApiAddress: String;
 begin
   Result := Trim(ConfigPage.Values[3]);
+  if Trim(ApiPage.Values[0]) <> '' then
+    Result := Trim(ApiPage.Values[0]);
 end;
 
 { '' when the label (a part of a host name between dots) may be one, otherwise why not: ApiConnectionConfig.GetAddressProblem's label rules. }
@@ -830,15 +836,19 @@ begin
 end;
 
 { The OpenPMS API's address (docs/specs/openpms-api-mode.md, section 3.9), when one is given and the tool's window did not show it: the tool's
-  own silent run, which saves only that element (/silent /apiaddress=). A failure is reported as the connection step's are; the database
+  own silent run, which saves only that element (/silent /apiaddress=), with AskApiAddress only after a test (/test). A failure is reported as the connection step's are; the database
   settings are not affected. None given: the computer's address, if any, is kept. }
 procedure SaveApiAddress(const ShownInWindow: Boolean);
 var
   ToolExit: Integer;
+  TestSwitch: String;
 begin
   if (ConfigApiAddress = '') or ShownInWindow then
     Exit;
-  ToolExit := RunDbSettings('/silent /apiaddress=' + AddQuotes(ConfigApiAddress), False);
+  TestSwitch := '';
+  if '{#AskApiAddress}' = '1' then
+    TestSwitch := ' /test';
+  ToolExit := RunDbSettings('/silent /apiaddress=' + AddQuotes(ConfigApiAddress) + TestSwitch, False);
   if ToolExit <> 0 then begin
     if WizardSilent then
       DbSettingsFailed := True;
@@ -919,6 +929,18 @@ begin
   Result := FileExists(AddBackslash(WizardDirValue) + '{#ConfigFileName}');
 end;
 
+{ True where setup asks for the OpenPMS API's address on a page of its own: with AskApiAddress, on an upgrade of a computer whose settings have
+  none. }
+function IsApiPageShown: Boolean;
+var
+  Settings: AnsiString;
+begin
+  Result := False;
+  if ('{#AskApiAddress}' = '1') and ConfigExistsInFolder then
+    if LoadStringFromFile(AddBackslash(WizardDirValue) + '{#ConfigFileName}', Settings) then
+      Result := Pos('<OpenPmsApi>', String(Settings)) = 0;
+end;
+
 { ---------- Setup events ---------- }
 
 function InitializeSetup: Boolean;
@@ -978,7 +1000,13 @@ begin
   SecurityPage.Values[0] := ExpandConstant('{param:DBCA|}');
   SecurityPage.Values[1] := ExpandConstant('{param:DBPFX|}');
 
-  PrereqPage := CreateInputOptionPage(SecurityPage.ID, 'Microsoft components', 'A component the program needs is missing.',
+  ApiPage := CreateInputQueryPage(SecurityPage.ID, 'OpenPMS API', 'Where is the practice''s OpenPMS API?',
+    'This computer has no address of the OpenPMS API yet, and the program works through it. Type the API server''s name, or name:port. ' +
+    'After the install, setup checks that the server answers there and that its certificate fits, and saves the address only then.' + #13#10#13#10 +
+    'Leave it blank to set it later, as an administrator, with {#DbSettingsExeName} in the program folder.');
+  ApiPage.Add('OpenPMS &API address:', False);
+
+  PrereqPage := CreateInputOptionPage(ApiPage.ID, 'Microsoft components', 'A component the program needs is missing.',
     'This computer does not have:' + #13#10 + MissingPrereqText + #13#10 +
     'Setup can download it from Microsoft and install it now (an internet connection is needed), or you can install it later.',
     True, False);
@@ -1004,6 +1032,9 @@ begin
   else if PageID = SecurityPage.ID then
     { Only for a new connection to a server over the network. }
     Result := ConfigExistsInFolder or IsLoopbackServer(ConfigServer)
+  else if PageID = ApiPage.ID then
+    { Not where /APIADDRESS= gives one. }
+    Result := (ExpandConstant('{param:APIADDRESS|}') <> '') or not IsApiPageShown
   else if PageID = PrereqPage.ID then
     Result := not NeedVcRedist
   else if PageID = WebView2Page.ID then
@@ -1029,6 +1060,16 @@ begin
       Log('Database connection: ' + Error);
       SuppressibleMsgBox(Error, mbError, MB_OK, IDOK);
       Result := False;
+    end;
+  end
+  else if CurPageID = ApiPage.ID then begin
+    if Trim(ApiPage.Values[0]) <> '' then begin
+      Error := CheckApiAddress(Trim(ApiPage.Values[0]));
+      if Error <> '' then begin
+        Log('OpenPMS API address: ' + Error);
+        SuppressibleMsgBox('OpenPMS API address: ' + Error, mbError, MB_OK, IDOK);
+        Result := False;
+      end;
     end;
   end
   else if CurPageID = PrereqPage.ID then begin

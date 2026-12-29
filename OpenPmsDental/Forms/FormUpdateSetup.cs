@@ -88,8 +88,15 @@ namespace OpenPmsDental{
 					+releaseKeyCreateResult.Reason+"."));
 				return;
 			}
-			ReleaseKeyRow releaseKeyRow=ReleaseKeys.PublishKey(releaseKeyCreateResult.PublicKey,releaseKeyCreateResult.Provider,ReleaseKeys.GetThisComputerName(),
-				DateTime.UtcNow,Security.CurUser.UserNum,Security.GetComplexComputerName(),isReplace);
+			ReleaseKeyRow releaseKeyRow;
+			try {
+				releaseKeyRow=ReleaseKeys.PublishKey(releaseKeyCreateResult.PublicKey,releaseKeyCreateResult.Provider,ReleaseKeys.GetThisComputerName(),
+					DateTime.UtcNow,Security.CurUser.UserNum,Security.GetComplexComputerName(),isReplace);
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {//UPDATE-API
+				MsgBox.Show(this,Lan.g(this,"The key was made on this computer but not published, so releases are not signed with it yet. Click the button again later.")+"\r\n\r\n"+ex.Message);
+				return;
+			}
 			MsgBox.Show(this,Lan.g(this,ReleaseKeys.GetKeyCreatedMessage(releaseKeyRow,isReplace)));
 			ShowReleaseKey(updateServerName,releaseKeyRow,IsThisComputer);
 			OfferToSignPublished(releaseKeyRow);

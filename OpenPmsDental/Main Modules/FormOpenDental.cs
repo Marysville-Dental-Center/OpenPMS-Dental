@@ -635,6 +635,9 @@ namespace OpenPmsDental{
 				MakeFromLists(isListsRead:true);
 				StartTimerSignals();
 			}
+			if(Security.IsAuthorized(EnumPermType.UpdateInstall,true)) {
+				PrefL.PublishAfterSignIn();
+			}
 			//If clinics are enabled, we will set the public ClinicNum variable
 			//If the user is restricted to a clinic(s), and the computerpref clinic is not one of the user's restricted clinics, the user's clinic will be selected
 			//If the user is not restricted, or if the user is restricted but has access to the computerpref clinic, the computerpref clinic will be selected
@@ -3349,6 +3352,10 @@ namespace OpenPmsDental{
 							//(PrefL.PullPublishedRelease decides as startup does). The copier ends this program and starts the new one; if it did not
 							//start, the program ends as before.
 							this.Invoke(() => PrefL.PullPublishedRelease(isSilent:false));
+						}
+						if(isNewBuildPublished && SignedReleasesOnly.IsOn && IsDbConnectionSafe(out _,out _)) {
+							this.Invoke(timerSignals.Start);//a release that this computer may not install: the program goes on in its own
+							return;
 						}
 						MessageBox.Show(this,errorMsg);
 						ProcessKillCommand();

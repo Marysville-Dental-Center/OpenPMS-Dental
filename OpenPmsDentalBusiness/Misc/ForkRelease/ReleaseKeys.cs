@@ -91,11 +91,18 @@ namespace OpenPmsDentalBusiness {
 		///holds it. On the key computer a failed signing asks releasePublishSigner.FuncConfirmUnsigned; with No, or no question (a silent run), it
 		///throws ReleaseSigningException and nothing is published. A signature is kept only when it verifies with the published key.</summary>
 		public static string SignForPublish(byte[] arrayManifest,ReleasePublishSigner? releasePublishSigner,out bool isSigned) {
+			return SignForPublish(arrayManifest,releasePublishSigner,releasePublishSigner==null ? null : GetPublishedKeyRow(),out isSigned);
+		}
+
+		///<summary>UPDATE-API: the same with the published key as the caller read it.</summary>
+		public static string SignForPublish(byte[] arrayManifest,ReleasePublishSigner? releasePublishSigner,ReleaseKeyRow? releaseKeyRow,out bool isSigned) {
 			isSigned=false;
 			if(releasePublishSigner==null) {
 				return "";
 			}
-			ReleaseKeyRow? releaseKeyRow=GetPublishedKeyRow();
+			if(IsUnsignedRefused && GetUnsignedRefusal(releaseKeyRow,releasePublishSigner.FuncIsThisComputer)!="") {
+				throw new ReleaseSigningException(GetUnsignedRefusal(releaseKeyRow,releasePublishSigner.FuncIsThisComputer));
+			}
 			if(GetSigningPlan(releaseKeyRow,releasePublishSigner.FuncIsThisComputer)!=ReleaseSigningPlan.ThisComputer || releaseKeyRow==null) {
 				return "";
 			}
@@ -114,7 +121,7 @@ namespace OpenPmsDentalBusiness {
 				isSigned=true;
 				return ReleaseSigning.EncodeRow(ReleaseSignatureRow.Create(arrayManifest,releaseSignResult.Signature,releaseKeyRow.PublicKey).Serialize());
 			}
-			if(releasePublishSigner.FuncConfirmUnsigned!=null && releasePublishSigner.FuncConfirmUnsigned(GetUnsignedQuestion(reason))) {
+			if(!IsUnsignedRefused && releasePublishSigner.FuncConfirmUnsigned!=null && releasePublishSigner.FuncConfirmUnsigned(GetUnsignedQuestion(reason))) {
 				return "";
 			}
 			throw new ReleaseSigningException("The release could not be signed ("+reason+"), so it was not published. The other computers keep the "
@@ -125,6 +132,22 @@ namespace OpenPmsDentalBusiness {
 		public static string GetUnsignedQuestion(string reason) {
 			return "The release could not be signed ("+reason+"). Publish it without a signature? Every computer then needs an administrator to "
 				+"install it.";
+		}
+
+		///<summary>UPDATE-API, section 5: while a release key is published, a release without its signature is not published, whoever asks for it: the computers would not install it, and the service refuses it.
+		///False in this build.</summary>
+		public static bool IsUnsignedRefused {
+			get { return SignedReleasesOnly.IsOn || Api.ReleasesThroughApi.IsOn; }
+		}
+
+		///<summary>UPDATE-API, section 5: once only signed releases are installed, a computer that does not hold the published key publishes nothing: why, and what to do; "" where it may.</summary>
+		public static string GetUnsignedRefusal(ReleaseKeyRow? releaseKeyRow,Func<string,bool> funcIsThisComputer) {
+			if(GetSigningPlan(releaseKeyRow,funcIsThisComputer)!=ReleaseSigningPlan.OtherComputer || releaseKeyRow==null) {
+				return "";
+			}
+			return "This computer does not hold the practice's release key ("+ReleaseSigning.FormatFingerprint(releaseKeyRow.Fingerprint)+", on "+releaseKeyRow.Computer
+				+"), so it can't sign the release, and the other computers would not install it. It was not published.\r\n\r\nPublish it on "+releaseKeyRow.Computer
+				+". If that computer or its key is gone, replace the key in Update Setup on the update server; an administrator then confirms the new key once on each computer.";
 		}
 
 		///<summary>The warning the publish question gets on a computer that does not hold the published key (design section 5.5), "" elsewhere.
@@ -308,6 +331,10 @@ namespace OpenPmsDentalBusiness {
 			long userNum,string compNameForLog,bool isReplace)
 		{
 			ReleaseKeyRow releaseKeyRow=ReleaseKeyRow.Create(arrayPublicKey,releaseKeyProvider,computerName,dateTimeUtc);
+			if(Api.ReleasesThroughApi.IsOn) {
+				Api.ReleasesThroughApi.ReplaceReleaseKey(releaseKeyRow);//the service writes the audit trail
+				return releaseKeyRow;
+			}
 			ForkReleaseParts.ReplaceReleaseKey(ReleaseSigning.EncodeRow(releaseKeyRow.Serialize()));
 			SecurityLog securityLog=new SecurityLog();
 			securityLog.PermType=EnumPermType.UpdateInstall;
@@ -322,12 +349,17 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>The security log entry of a refusal for a signature reason (design section 6.7), so the office sees an unsigned or wrongly signed
 		///publish.</summary>
-		public static void LogSignatureRefusal(string releaseText,string code,long userNum,string compNameForLog) {
+		public static void LogSignatureRefusal(ReleaseManifest releaseManifest,string code,long userNum,string compNameForLog,bool isFinal=false) {
+			if(Api.ReleasesThroughApi.IsOn) {
+				Api.ReleasesThroughApi.LogRefusal(releaseManifest.BuildId,code,compNameForLog);
+				return;
+			}
+			string releaseText=releaseManifest.ReleaseVersion+" (build "+releaseManifest.BuildId.Substring(0,Math.Min(12,releaseManifest.BuildId.Length))+")";
 			SecurityLog securityLog=new SecurityLog();
 			securityLog.PermType=EnumPermType.UpdateInstall;
 			securityLog.UserNum=userNum;
 			securityLog.LogDateTime=DateTime.Now;
-			securityLog.LogText="The updater refused release "+releaseText+": "+code+". The update was offered with an administrator instead.";
+			securityLog.LogText="The updater refused release "+releaseText+": "+code+(isFinal ? ". It was not installed." : ". The update was offered with an administrator instead.");
 			securityLog.CompName=compNameForLog;
 			SecurityLogs.MakeLogEntry(securityLog);
 		}

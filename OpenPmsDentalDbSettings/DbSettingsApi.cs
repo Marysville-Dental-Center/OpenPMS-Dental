@@ -87,6 +87,23 @@ namespace OpenPmsDentalDbSettings {
 			return dbSettingsResult;
 		}
 
+		///<summary>UPDATE-API (docs/specs/update-through-api.md, section 6): /silent /apiaddress= /test, as setup asks for an address: saved only when the server answers there and both certificates fit, with
+		///the client certificate and the office CA that the file at configPath names. funcTest: Test (the tests give their own).</summary>
+		public static DbSettingsResult TestAndSave(string address,string configPath,Func<string,string,string,ApiConnectionTestResult> funcTest) {
+			DbConnectionConfig dbConnectionConfig;
+			try {
+				dbConnectionConfig=DbSettingsRunner.ReadCurrent(configPath);
+			}
+			catch(DbSettingsException ex) {
+				return new DbSettingsResult(ex.ExitCode,ex.Message);
+			}
+			ApiConnectionTestResult apiConnectionTestResult=funcTest(address,dbConnectionConfig.ClientCertThumbprint,dbConnectionConfig.SslCa);
+			if(!apiConnectionTestResult.IsOk) {
+				return new DbSettingsResult(DbSettingsRunner.EXIT_TEST_FAILED,"The OpenPMS API address "+address+" was not saved. "+apiConnectionTestResult.GetText());
+			}
+			return DbSettingsRunner.ApplyApiAddress(address,configPath);
+		}
+
 		///<summary>Test (ApiConnectionTest.TestThisComputer): the address typed, the certificate by thumbprint, the office CA file at officeCaPath.</summary>
 		public static ApiConnectionTestResult Test(string addressTyped,string thumbprint,string officeCaPath) {
 			if(string.IsNullOrWhiteSpace(addressTyped)) {

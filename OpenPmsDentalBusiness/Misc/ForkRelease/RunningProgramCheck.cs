@@ -24,6 +24,8 @@ namespace OpenPmsDentalBusiness {
 		public bool IsPublishedBuild { get; private set; }
 		///<summary>UPDATE-CHECK: another build is published that this computer may not keep running; it can be pulled at once.</summary>
 		public bool IsNewBuildPublished { get; private set; }
+		///<summary>With IsNewBuildPublished: which.</summary>
+		public string BuildIdPublished { get; private set; }="";
 		///<summary>An update is running on UpdateComputerName: when it has finished, the program can be started again.</summary>
 		public bool IsUpdateRunning { get; private set; }
 		///<summary>What the user reads; "" when the program may go on.</summary>
@@ -50,8 +52,8 @@ namespace OpenPmsDentalBusiness {
 				ReleaseIdentity releaseIdentityPublished=ForkReleases.ParseProgramVersion(facts.State.ForkProgramVersion);
 				isPublishedBuild=releaseIdentityPublished!=null && releaseIdentityPublished.BuildId==releaseIdentityRunning.BuildId;
 				bool isOtherBuildPublished=releaseIdentityPublished!=null && releaseIdentityPublished.BuildId!=releaseIdentityRunning.BuildId;
-				if(isOtherBuildPublished && !ForkReleases.MayRunUnpublishedBuild(facts.FuncGetManifest(releaseIdentityPublished!),releaseIdentityRunning,facts.FuncGetUpdateServerRole())) {
-					return new RunningProgramCheck { IsNewBuildPublished=true,Message=Lang("You are running release")+" "+releaseIdentityRunning+", "
+				if(isOtherBuildPublished && !SignedReleasesOnly.IsRefused(releaseIdentityPublished!.BuildId) && !ForkReleases.MayRunUnpublishedBuild(facts.FuncGetManifest(releaseIdentityPublished!),releaseIdentityRunning,facts.FuncGetUpdateServerRole())) {
+					return new RunningProgramCheck { IsNewBuildPublished=true,BuildIdPublished=releaseIdentityPublished!.BuildId,Message=Lang("You are running release")+" "+releaseIdentityRunning+", "
 						+Lang("but the update server published release")+" "+releaseIdentityPublished+".\r\n\r\n"
 						+Lang("You will have to restart")+" "+softwareName+" "+Lang("to correct the version mismatch.") };
 				}

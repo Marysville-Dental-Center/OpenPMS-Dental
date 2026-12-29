@@ -32,6 +32,9 @@
     <Compile Include="..\OpenPmsDentalBusiness\Misc\ForkRelease\ReleaseSignature.cs">
       <Link>Linked\ReleaseSignature.cs</Link>
     </Compile>
+    <Compile Include="..\OpenPmsDentalBusiness\Misc\ForkRelease\PrivateFolder.cs">
+      <Link>Linked\PrivateFolder.cs</Link>
+    </Compile>
     <Compile Include="..\OpenPmsDentalBusiness\Misc\ForkRelease\ReleaseInstaller.cs">
       <Link>Linked\ReleaseInstaller.cs</Link>
     </Compile>

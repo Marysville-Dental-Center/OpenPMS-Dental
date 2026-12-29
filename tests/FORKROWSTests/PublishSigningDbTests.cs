@@ -77,6 +77,39 @@ namespace FORKROWSTests {
 			Assert.AreEqual("0",ForkRowsDb.Scalar("SELECT COUNT(*) FROM documentmisc WHERE DocMiscType IN (100,101,102,103)"),"The key is never in documentmisc.");
 		}
 
+		///<summary>UPDATE-API, section 5: the published signature lies beside the download for the elevated copier. Once only signed releases are installed, one that this computer may not install is not
+		///even downloaded.</summary>
+		[TestMethod]
+		public void Download_HandsTheSignatureOver_AndARefusedReleaseIsNotDownloaded() {
+			Assert.IsNull(SignedReleasesOnly.ReadTrustedKey(),"This test needs a computer that trusts no release key.");
+			string folder=NewFolder();
+			string folderDownload=Path.Combine(NewFolder(),"ForkRelease");
+			string pathSignature=SignedReleasesOnly.GetPathSignature(folderDownload);
+			try {
+				ForkReleases.Publish(folder,Identity(folder),"SERVER1",new DateTime(2026,12,13,9,30,0,DateTimeKind.Utc));
+				SignedReleasesOnly.FuncIsOnOverride=() => true;
+				ReleaseDownloadResult releaseDownloadResult=ForkReleases.DownloadAndVerify(folderDownload);
+				Assert.IsTrue(releaseDownloadResult.IsOk,"A practice without a key goes on as before. "+string.Join(" ",releaseDownloadResult.ListProblems));
+				Assert.IsFalse(File.Exists(pathSignature));
+				SignedReleasesOnly.FuncIsOnOverride=null;
+				using ECDsa ecdsa=ECDsa.Create(ECCurve.NamedCurves.nistP256);
+				PublishKeyRow(ecdsa);
+				ForkReleases.Publish(folder,Identity(folder),"SERVER1",new DateTime(2026,12,13,9,40,0,DateTimeKind.Utc),Signer(ecdsa));
+				Assert.IsTrue(ForkReleases.DownloadAndVerify(folderDownload).IsOk);
+				Assert.AreEqual(ReleaseSigning.DecodeRow(ForkReleaseParts.GetSingle(ForkReleasePartType.ProgramManifestSignature)!.RawBase64),File.ReadAllText(pathSignature));
+				Directory.Delete(folderDownload,true);
+				SignedReleasesOnly.FuncIsOnOverride=() => true;
+				releaseDownloadResult=ForkReleases.DownloadAndVerify(folderDownload);
+				Assert.AreEqual(UpdaterCodes.NO_TRUSTED_KEY,releaseDownloadResult.CodeRefused);
+				Assert.IsFalse(releaseDownloadResult.IsOk);
+				Assert.IsFalse(Directory.Exists(folderDownload),"Nothing was downloaded.");
+			}
+			finally {
+				SignedReleasesOnly.FuncIsOnOverride=null;
+				File.Delete(pathSignature);
+			}
+		}
+
 		[TestMethod]
 		public void Publish_WithTheKeyOfThisComputer_WritesASignatureOfTheManifestRow() {
 			using ECDsa ecdsa=ECDsa.Create(ECCurve.NamedCurves.nistP256);

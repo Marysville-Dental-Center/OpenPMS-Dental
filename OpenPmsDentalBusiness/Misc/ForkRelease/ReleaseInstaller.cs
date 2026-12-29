@@ -52,6 +52,9 @@ namespace OpenPmsDentalBusiness {
 		///<summary>The updater service (UPDATE-API, docs/specs/update-through-api.md, section 4): the file that says, while the program folder is being changed, where the files from before are kept.
 		///A computer that went off in the middle is put right from them when the service starts (PutBackInterrupted). "": none is written.</summary>
 		public string PathMarker="";
+		///<summary>UPDATE-API, section 5: asked with the manifest's bytes of the local copy, right before that copy goes into the program folder; a text that is not "" ends the installation. The copier's
+		///check of the signature (SignedReleasesOnly.CheckInCopier). Null: none.</summary>
+		public Func<byte[],string>? FuncCheckManifest;
 
 		///<param name="folderTemp">A folder of the installer's own; its sub folders "local" (the backup) and "source" (the local copy) are made
 		///again for each run.</param>
@@ -97,6 +100,14 @@ namespace OpenPmsDentalBusiness {
 			if(!VerifyRelease(TempPathSource,releaseInstallResult)) {
 				releaseInstallResult.Outcome=ReleaseInstallOutcome.VerifyFailed;
 				return releaseInstallResult;
+			}
+			if(FuncCheckManifest!=null) {
+				string refusal=FuncCheckManifest(File.ReadAllBytes(Path.Combine(TempPathSource,ReleaseManifest.FILE_NAME)));
+				if(refusal!="") {
+					releaseInstallResult.Outcome=ReleaseInstallOutcome.VerifyFailed;
+					releaseInstallResult.Error=refusal;
+					return releaseInstallResult;
+				}
 			}
 			if(PathMarker!="") {
 				try {

@@ -269,6 +269,9 @@ namespace OpenPmsDentalBusiness {
 				//The whole archive would travel as one Middle Tier payload. Publishing stays a direct-connection operation, as before S0-T.
 				throw new ApplicationException("Releases can only be published over a direct database connection.");
 			}
+			if(Api.ReleasesThroughApi.IsOn) {//UPDATE-API, section 6 (switched off)
+				return new Api.ReleasePublisher(folder,releaseIdentity,publishedBy,releasePublishSigner,dateTimeUtc).Publish();
+			}
 			ReleaseRuntimePart releaseRuntimePart=GetRuntimePart(folder);
 			List<string> listRuntimeSegments=null;//The runtime part's rows when this publish writes them.
 			if(releaseRuntimePart!=null) {
@@ -414,10 +417,24 @@ namespace OpenPmsDentalBusiness {
 			return GetPublishedRuntimePart(ForkReleasePartsRowSource.Instance,out error);
 		}
 
-		///<summary>Downloads the published release from the release table (ForkReleaseParts) and checks it (DownloadAndVerify over a row source).
-		///</summary>
+		///<summary>Downloads the published release from the release table (ForkReleaseParts) and checks it (DownloadAndVerify over a row source). UPDATE-API, section 5: a release that this computer
+		///may not install is not downloaded (CodeRefused), and the published signature goes beside the folder for the copier.</summary>
 		public static ReleaseDownloadResult DownloadAndVerify(string folderDest,ReleaseIdentity releaseIdentityRunning=null,string folderInstall=null) {
-			return DownloadAndVerify(ForkReleasePartsRowSource.Instance,folderDest,releaseIdentityRunning,folderInstall);
+			ForkReleasePartsRowSource forkReleasePartsRowSource=ForkReleasePartsRowSource.Instance;
+			string signatureRowText=ReleaseSigning.DecodeRow(forkReleasePartsRowSource.GetSingleBase64(ForkReleasePartType.ProgramManifestSignature));
+			if(SignedReleasesOnly.IsOn) {
+				byte[] arrayManifest=Convert.FromBase64String(forkReleasePartsRowSource.GetManifestBase64(isRuntime:false)??"");
+				bool isKeyPublished=ReleaseKeyRow.TryParse(ReleaseSigning.DecodeRow(forkReleasePartsRowSource.GetSingleBase64(ForkReleasePartType.ReleaseKey)))!=null;
+				string code=SignedReleasesOnly.GetRefusal(SignedReleasesOnly.ReadTrustedKey(),isKeyPublished,arrayManifest,signatureRowText);
+				if(code!="") {
+					return new ReleaseDownloadResult { CodeRefused=code };
+				}
+			}
+			ReleaseDownloadResult releaseDownloadResult=DownloadAndVerify(forkReleasePartsRowSource,folderDest,releaseIdentityRunning,folderInstall);
+			if(releaseDownloadResult.IsOk) {
+				SignedReleasesOnly.HandOver(folderDest,signatureRowText);
+			}
+			return releaseDownloadResult;
 		}
 
 		///<summary>The published manifest (for its build time and runtime), or, when it is missing or another build's, a manifest with only the

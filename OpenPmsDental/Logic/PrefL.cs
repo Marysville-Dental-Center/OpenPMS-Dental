@@ -12,6 +12,7 @@ using CodeBase;
 using DataConnectionBase;
 using MySqlConnector;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
 using OpenPmsDental.UI;
 using System.Net;
 using OpenPmsDentalBusiness.Misc;
@@ -282,10 +283,17 @@ namespace OpenPmsDental {
 					if(RemotingClient.MiddleTierRole!=MiddleTierRole.ClientMT && !CheckHl7Exchange(isSilent)) {
 						return false;
 					}
+					if(ReleasesThroughApi.IsOn) {//only a signed-in person publishes through the API: asked right after the sign-in, and a silent run has none
+						if(!isSilent) {
+							_actionPublishAfterSignIn=() => PublishRelease(releaseIdentityRunning,isSilent:false,releaseDecision.Message,doAsk:true);
+						}
+						return true;
+					}
 					return PublishRelease(releaseIdentityRunning,isSilent,releaseDecision.Message,doAsk:true);
 				case ReleaseAction.Pull:
 					PullRelease(releaseManifestPublished,releaseIdentityRunning,isSilent);
-					return false;//The copier restarts the program, or the user cancelled.
+					//The copier restarts the program, or the user cancelled. A release that this computer may not install (UPDATE-API, section 5) stops nobody: the program goes on in its own.
+					return SignedReleasesOnly.IsRefused(releaseManifestPublished.BuildId);
 				case ReleaseAction.RefuseNewerThanPublished:
 					FormOpenDental.ExitCode=ForkVersionGuard.EXIT_CODE_RELEASE_NEWER_THAN_PUBLISHED;
 					if(!isSilent) {
@@ -366,6 +374,11 @@ namespace OpenPmsDental {
 		///start. Returns false only in silent mode when publishing failed; otherwise this workstation keeps running either way. funcPublish, when
 		///given, publishes in place of ForkReleases.Publish (Recopy's replacement of a manifest that is not readable, S3a-10f).</summary>
 		private static bool PublishRelease(ReleaseIdentity releaseIdentity,bool isSilent,string reason,bool doAsk,Func<ReleaseManifest> funcPublish=null) {
+			if(funcPublish==null && ReleasesThroughApi.IsOn) {
+				//One for all tries: after a lost connection it goes on with what it built and sent.
+				ReleasePublisher releasePublisher=new ReleasePublisher(Application.StartupPath,releaseIdentity,ReleaseKeys.GetThisComputerName(),GetPublishSigner(isSilent));
+				funcPublish=releasePublisher.Publish;
+			}
 			if(funcPublish==null) {
 				//UPDATE-SVC: signed with the office's release key when this computer holds it (docs/specs/update-service.md section 5).
 				ReleasePublishSigner releasePublishSigner=GetPublishSigner(isSilent);
@@ -380,6 +393,10 @@ namespace OpenPmsDental {
 			string reminderAttestation="";
 			if(!isSilent) {
 				ReleaseKeyRow releaseKeyRow=ReleaseKeys.GetPublishedKeyRow();
+				if(ReleaseKeys.IsUnsignedRefused && ReleaseKeys.GetUnsignedRefusal(releaseKeyRow,IsThisComputer)!="") {
+					MessageBox.Show(Lan.g("Prefs",ReleaseKeys.GetUnsignedRefusal(releaseKeyRow,IsThisComputer)));
+					return true;//it runs on this computer only
+				}
 				warningUnsigned=ReleaseKeys.GetUnsignedWarning(releaseKeyRow,IsThisComputer);
 				reminderAttestation=ReleaseKeys.GetAttestationReminder(releaseKeyRow);
 			}
@@ -393,6 +410,9 @@ namespace OpenPmsDental {
 				if(MessageBox.Show(message,"",MessageBoxButtons.OKCancel)!=DialogResult.OK) {
 					return true;
 				}
+			}
+			if(ReleasesThroughApi.IsOn) {
+				return PublishThroughApi(releaseIdentity,isSilent,doAsk,funcPublish);
 			}
 			ReleaseManifest releaseManifest=null;
 			Prefs.UpdateString(PrefName.UpdateInProgressOnComputerName,Environment.MachineName);//Other workstations wait while the rows are replaced.
@@ -448,6 +468,54 @@ namespace OpenPmsDental {
 				MsgBox.Show("Prefs","Release published. The other workstations update when they start.");
 			}
 			return true;
+		}
+
+		///<summary>UPDATE-API (docs/specs/update-through-api.md, section 6; switched off): the service writes the rows, the update history and the audit trail, and keeps the other computers waiting
+		///meanwhile. A try that failed can be repeated at once. Returns as PublishRelease.</summary>
+		private static bool PublishThroughApi(ReleaseIdentity releaseIdentity,bool isSilent,bool doAsk,Func<ReleaseManifest> funcPublish) {
+			while(true) {
+				string message;
+				try {
+					if(isSilent) {
+						funcPublish();
+						return true;
+					}
+					ProgressWin progressWin=new ProgressWin();
+					progressWin.StartingMessage=Lan.g("Prefs","Publishing the release...");
+					progressWin.ActionMain=() => funcPublish();
+					progressWin.ShowCancelButton=false;
+					progressWin.ShowDialog();
+					Logger.WriteLine("Release "+releaseIdentity+" published through the OpenPMS API.","Updater");
+					if(doAsk) {
+						MsgBox.Show("Prefs","Release published. The other workstations update when they start.");
+					}
+					return true;
+				}
+				catch(ReleaseSigningException ex) {
+					message=ex.Message;
+				}
+				catch(ApiException ex) {
+					Logger.WriteLine("Publish: "+ex.ToLogLine(),"Updater");
+					message=ReleasePublisher.GetMessage(ex);
+				}
+				FormOpenDental.ExitCode=303;//as for the database
+				if(isSilent) {
+					return false;
+				}
+				if(MessageBox.Show(Lan.g("Prefs",message)+"\r\n\r\n"+Lan.g("Prefs","The other workstations keep the previous release. Try again now?"),"",MessageBoxButtons.YesNo)!=DialogResult.Yes) {
+					return true;
+				}
+			}
+		}
+
+		///<summary>The publish that the start would have asked about (CheckProgramVersion), for the person who has signed in; without Update Install it waits for the next start.</summary>
+		private static Action _actionPublishAfterSignIn;
+
+		///<summary>UPDATE-API: called once the main window's lists are there, for a person with Update Install. Does nothing in this build.</summary>
+		public static void PublishAfterSignIn() {
+			Action action=_actionPublishAfterSignIn;
+			_actionPublishAfterSignIn=null;
+			action?.Invoke();
 		}
 
 		///<summary>True when the name is this computer's (the update server's rule, GetUpdateServerRole).</summary>
@@ -563,6 +631,17 @@ namespace OpenPmsDental {
 			return PullRelease(releaseManifestPublished,releaseIdentityRunning,isSilent);
 		}
 
+		///<summary>UPDATE-API, section 5 (switched off, SignedReleasesOnly): nobody may install this release here. Says so and enters it in the audit trail. The program goes on in its own release, and
+		///does not ask about this one again while it runs.</summary>
+		private static void TellRefusedForGood(string code,ReleaseManifest releaseManifestPublished,ReleaseIdentity releaseIdentityRunning) {
+			SignedReleasesOnly.NoteRefused(releaseManifestPublished.BuildId);
+			Logger.WriteLine("Release "+releaseManifestPublished.ReleaseVersion+" is not installed here: "+code,"Updater");
+			if(UpdaterPull.IsSignatureRefusal(code)) {
+				ReleaseKeys.LogSignatureRefusal(releaseManifestPublished,code,Security.CurUser?.UserNum??0,Security.GetComplexComputerName(),isFinal:true);
+			}
+			MessageBox.Show(Lan.g("Prefs",SignedReleasesOnly.GetMessage(code,releaseManifestPublished.ReleaseVersion,releaseIdentityRunning.ReleaseVersion)));
+		}
+
 		///<summary>Downloads the published release, checks the archive and every file with SHA-256, and starts UpdateFileCopier, which checks the
 		///files again, copies them over this installation and restarts the program. On any problem nothing on this workstation changes. No question
 		///is asked (owner, 2026-12-12, UPDATE-CHECK): the progress window says which version this computer is updated to. Returns true when the
@@ -580,10 +659,10 @@ namespace OpenPmsDental {
 				return true;
 			}
 			Logger.WriteLine("Update with the copier: "+updaterPullResult.Reason,"Updater");
-			if(updaterPullResult.Outcome==UpdaterPullOutcome.RefusedUseCopier) {
+			bool isRefusedForGood=SignedReleasesOnly.IsOn && (UpdaterPull.IsSignatureRefusal(updaterPullResult.Code) || UpdaterPull.IsTrustRefusal(updaterPullResult.Code));
+			if(updaterPullResult.Outcome==UpdaterPullOutcome.RefusedUseCopier && !isRefusedForGood) {//else the download says it, and no administrator is offered
 				if(UpdaterPull.IsSignatureRefusal(updaterPullResult.Code)) {
-					ReleaseKeys.LogSignatureRefusal(releaseManifestPublished.ReleaseVersion+" (build "
-						+releaseManifestPublished.BuildId.Substring(0,Math.Min(12,releaseManifestPublished.BuildId.Length))+")",updaterPullResult.Code,
+					ReleaseKeys.LogSignatureRefusal(releaseManifestPublished,updaterPullResult.Code,
 						Security.CurUser?.UserNum??0,Security.GetComplexComputerName());
 				}
 				MessageBox.Show(Lan.g("Prefs",updaterPullResult.Message));
@@ -601,6 +680,10 @@ namespace OpenPmsDental {
 			catch(Exception ex) {
 				FormOpenDental.ExitCode=ForkVersionGuard.EXIT_CODE_RELEASE_INVALID;
 				FriendlyException.Show(Lan.g("Prefs","The published release could not be downloaded. Nothing was changed on this workstation."),ex);
+				return false;
+			}
+			if(releaseDownloadResult!=null && releaseDownloadResult.CodeRefused!="") {
+				TellRefusedForGood(releaseDownloadResult.CodeRefused,releaseManifestPublished,releaseIdentityRunning);
 				return false;
 			}
 			if(releaseDownloadResult==null || !releaseDownloadResult.IsOk) {
