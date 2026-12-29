@@ -91,7 +91,7 @@ namespace ApiTrialTests {
 
 		///<summary>A day with appointments, hours, a blockout and a note of the practice, two patients who wait today, fields, vaccines and a user's last view; planned and unscheduled appointments, two of them ASAP, with procedures, lab cases, log entries and an e-mail that is hidden
 		///in Edit Appointment. Operatories 3 and 6 are in the clinic of the user with
-		///one clinic, 1 and 4 in the second, 2 and 5 in the third (tools/ApiTrial/practice.sql). The old rows' appointments have procedures and insurance, which the stand-in does not reckon with.</summary>
+		///one clinic, 1 and 4 in the second, 2 and 5 in the third (tools/ApiTrial/practice.sql). The old rows' appointments have procedures and insurance, which the stand-in does not reckon with. Nor does it with lab cases: they are on appointments that the schedule does not show.</summary>
 		private const string SQL_START=@"SET @day=CURDATE() + INTERVAL 60 DAY;
 SET @confirmed=(SELECT MIN(DefNum) FROM definition WHERE Category=2);
 DELETE FROM appointment;
@@ -126,7 +126,7 @@ INSERT INTO procedurelog (ProcNum,PatNum,AptNum,PlannedAptNum,CodeNum,ProcFee,Pr
 INSERT INTO laboratory (LaboratoryNum,Description,Phone) VALUES (8000001,'Sample Laboratory','(206)555-0110');
 INSERT INTO labcase (LabCaseNum,PatNum,LaboratoryNum,AptNum,PlannedAptNum,DateTimeDue,DateTimeCreated,DateTimeSent,DateTimeRecd,ProvNum,Instructions) VALUES
   (8000001,8000001,8000001,8000008,0,@day,NOW(),NOW(),'0001-01-01',1,'Shade A2'),
-  (8000002,8000001,8000001,8000004,0,@day,NOW(),NOW(),NOW(),1,''),
+  (8000002,8000003,8000001,8000015,0,@day,NOW(),NOW(),NOW(),1,''),
   (8000003,8000001,8000001,0,8000013,@day,NOW(),'0001-01-01','0001-01-01',1,'Sample wax-up'),
   (8000004,8000003,8000001,0,0,@day,NOW(),'0001-01-01','0001-01-01',2,'');
 INSERT INTO commlog (CommlogNum,PatNum,CommDateTime,CommType,Note) VALUES (8000031,8000001,NOW() - INTERVAL 2 DAY,0,'Sample call'),(8000032,8000001,NOW() - INTERVAL 1 DAY,0,'Sample answer');
