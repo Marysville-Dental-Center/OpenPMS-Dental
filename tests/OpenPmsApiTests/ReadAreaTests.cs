@@ -133,10 +133,14 @@ namespace OpenPmsApi.Tests {
 				IReadOnlyList<string> listOperationIds=ApiRouting.GetReadOperationIds(apiArea);
 				Assert.IsTrue(listOperationIds.Count==0 || listOperationIds.Contains("streamEvents"),apiArea.ToString());
 			}
-			CollectionAssert.AreEqual(new[] { "getReferenceData","streamEvents","getProgramStatus" },ApiRouting.GetReadOperationIds(ApiArea.ReferenceData).ToArray());
+			//The lists, their events and the program's status, and the calls that the server makes because the lists have no credentials of the program links (READS-L1).
+			string[] arrayOfLists=ApiRouting.GetReadOperationIds(ApiArea.ReferenceData).ToArray();
+			CollectionAssert.IsSubsetOf(new[] { "getReferenceData","streamEvents","getProgramStatus","showProgramLinkCredentials","requestPdmpReport","orderPostcards" },arrayOfLists);
+			CollectionAssert.AllItemsAreUnique(arrayOfLists);
 			ApiFailFast apiFailFast=new ApiFailFast(new ManualTimeProvider());
 			bool IsOn(params string[] arrayServed) => ApiRouting.IsReadRouted(ApiArea.ReferenceData,new[] { ApiArea.ReferenceData },true,() => CapabilitiesWith(arrayServed),apiFailFast,ADDRESS);
-			Assert.IsTrue(IsOn("getReferenceData","streamEvents","getProgramStatus"));
+			Assert.IsTrue(IsOn(arrayOfLists));
+			Assert.AreEqual(ApiAreaUnavailableException.CODE_NOT_SERVED,Assert.ThrowsExactly<ApiAreaUnavailableException>(() => IsOn("getReferenceData","streamEvents","getProgramStatus")).Code);
 			Assert.AreEqual(ApiAreaUnavailableException.CODE_NOT_SERVED,Assert.ThrowsExactly<ApiAreaUnavailableException>(() => IsOn("getReferenceData")).Code);
 		}
 
