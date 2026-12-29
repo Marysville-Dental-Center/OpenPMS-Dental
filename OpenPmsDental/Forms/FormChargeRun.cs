@@ -37,7 +37,18 @@ namespace OpenPmsDental {
 		private void ShowRun(WorkflowBillingChargeRun workflowBillingChargeRun) {
 			Dictionary<long,string> dictNames=new Dictionary<long,string>();
 			List<long> listPatNums=ChargeRunText.GetRows(workflowBillingChargeRun).Select(x => x.PatNum).Distinct().ToList();
-			foreach(Patient patient in listPatNums.Count==0 ? new List<Patient>() : Patients.GetLimForPats(listPatNums)) {
+			List<Patient> listPatients=new List<Patient>();
+			if(ApiRouting.IsReadInThisBuild(ApiArea.Ledger)) {//READS-ACCOUNTPAY
+				dictNames=ChargeRunText.GetNamesSkipped(workflowBillingChargeRun);
+				listPatNums.RemoveAll(x => dictNames.ContainsKey(x));
+				if(listPatNums.Count>0) {
+					ApiListWindow.TryRead(this,() => listPatients=AccountChargeRuns.GetPatients(listPatNums));//without them the rows are still there
+				}
+			}
+			else if(listPatNums.Count>0) {
+				listPatients=AccountChargeRuns.GetPatients(listPatNums);
+			}
+			foreach(Patient patient in listPatients) {
 				dictNames[patient.PatNum]=patient.GetNameLF();
 			}
 			Fill(workflowBillingChargeRun,dictNames);

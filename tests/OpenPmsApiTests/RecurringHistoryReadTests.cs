@@ -277,7 +277,7 @@ namespace OpenPmsApi.Tests {
 			});
 		}
 
-		///<summary>The patients whose finance or late charge stays after an undo, and the names of the due recurring charges: as from the database, and nobody for a patient who is gone.</summary>
+		///<summary>The patients of Charges Not Finished, and the names of the due recurring charges: as from the database, and nobody for a patient who is gone.</summary>
 		[TestMethod]
 		[Timeout(120000)]
 		public void TheNames_OfThePatientsThatARunLeftOut_AreTheSame() {

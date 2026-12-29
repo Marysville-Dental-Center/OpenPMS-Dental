@@ -129,6 +129,21 @@ namespace OpenPmsApi.Tests {
 			Assert.IsFalse(ChargeRunText.IsUnfinished(workflowBillingChargeRun),"Everything that could be deleted was.");
 		}
 
+		///<summary>READS-ACCOUNTPAY: after an undo. Nobody whom the user may not see is named, and a name that can't be one is left out.</summary>
+		[TestMethod]
+		public void TheOnesLeftByAnUndo_HaveTheNamesOfTheAnswer() {
+			WorkflowSkippedPatient make(long patNum,string? name,bool? isWithheld=null) => new WorkflowSkippedPatient { PatNum=patNum,
+				References=new List<ApiRecordReference> { new ApiRecordReference { Kind="Patient",Num=patNum,Text="patient "+patNum,Name=name,Withheld=isWithheld } } };
+			WorkflowBillingChargeRun workflowBillingChargeRun=MakeRun(isUndo:true);
+			Assert.AreEqual("",ChargeRunText.GetSkippedText(workflowBillingChargeRun));
+			workflowBillingChargeRun.SkippedPatNums=new List<long> { 9,5,6,7,8 };
+			workflowBillingChargeRun.SkippedPatients=new List<WorkflowSkippedPatient> { make(5,"Ben Sampleton"),make(6,"Cara Sampleton",true),make(7,"Two\nlines"),make(8,null,true) };
+			Assert.AreEqual("PatNum: 5, Ben Sampleton\r\nPatNum: 7\r\nPatNum: 9\r\nPatients that you may not see: 2\r\n",ChargeRunText.GetSkippedText(workflowBillingChargeRun));
+			CollectionAssert.AreEquivalent(new[] { (5L,"Ben Sampleton"),(6L,""),(8L,"") },ChargeRunText.GetNamesSkipped(workflowBillingChargeRun).Select(x => (x.Key,x.Value)).ToArray());
+			workflowBillingChargeRun.SkippedPatients=null;
+			StringAssert.StartsWith(ChargeRunText.GetSkippedText(workflowBillingChargeRun),"PatNum: 5\r\nPatNum: 6\r\n");
+		}
+
 		///<summary>The alert has no action and its resource is the run, as of any job: its code says that it is of charges. With the area off it opens the run.</summary>
 		[TestMethod]
 		public void AnAlert_OpensChargesNotFinished() {

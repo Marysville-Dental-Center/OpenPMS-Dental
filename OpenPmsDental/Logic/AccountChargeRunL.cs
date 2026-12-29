@@ -136,24 +136,19 @@ namespace OpenPmsDental {
 		}
 
 		///<summary>After an undo: the patients whose charge stays because something is paid on it or it is on a payment plan, when the user wants to see them.</summary>
-		public static void ShowSkipped(Form owner,WorkflowBillingChargeRun workflowBillingChargeRun,string question) {
+		public static void ShowSkipped(WorkflowBillingChargeRun workflowBillingChargeRun,string question) {
 			List<long>? listPatNums=workflowBillingChargeRun.SkippedPatNums;
 			if(listPatNums==null || listPatNums.Count==0 || MessageBox.Show(question,"",MessageBoxButtons.YesNo)!=DialogResult.Yes) {
 				return;
 			}
 			string message="";
-			List<Patient> listPatients;
 			if(ApiRouting.IsReadInThisBuild(ApiArea.Ledger)) {
-				listPatients=new List<Patient>();
-				if(!ApiListWindow.TryRead(owner,() => listPatients=AccountChargeRuns.GetPatients(listPatNums))) {
-					return;
-				}
+				message=ChargeRunText.GetSkippedText(workflowBillingChargeRun);
 			}
 			else {
-				listPatients=AccountChargeRuns.GetPatients(listPatNums);
-			}
-			foreach(Patient patient in listPatients) {
-				message+="PatNum: "+patient.PatNum+", "+patient.GetNameFL()+"\r\n";
+				foreach(Patient patient in Patients.GetLimForPats(listPatNums)) {
+					message+="PatNum: "+patient.PatNum+", "+patient.GetNameFL()+"\r\n";
+				}
 			}
 			using MsgBoxCopyPaste msgBoxCopyPaste=new MsgBoxCopyPaste(message);
 			msgBoxCopyPaste.ShowDialog();

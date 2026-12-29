@@ -171,6 +171,38 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			return G("Undo all")+" "+GetName(workflowBillingChargeRun)+" "+G("for")+" "+workflowBillingChargeRun.ChargeDate!.Value.ToDateTime(TimeOnly.MinValue).ToShortDateString()+"?";
 		}
 
+		///<summary>READS-ACCOUNTPAY: the names that the API gives for the patients whose charge an undo left; "" for one whom the user may not see. The first 500 have one.</summary>
+		public static Dictionary<long,string> GetNamesSkipped(WorkflowBillingChargeRun workflowBillingChargeRun) {
+			Dictionary<long,string> dictNames=new Dictionary<long,string>();
+			foreach(WorkflowSkippedPatient workflowSkippedPatient in workflowBillingChargeRun.SkippedPatients??new List<WorkflowSkippedPatient>()) {
+				ApiRecordReference? apiRecordReference=workflowSkippedPatient.References.Find(x => x.Kind==nameof(RecordKind.Patient) && x.Num==workflowSkippedPatient.PatNum);
+				string? name=apiRecordReference?.Withheld==true ? "" : RecordNameText.GetApiName(apiRecordReference?.Name);
+				if(name!=null) {
+					dictNames[workflowSkippedPatient.PatNum]=name;
+				}
+			}
+			return dictNames;
+		}
+
+		///<summary>READS-ACCOUNTPAY: the list after an undo. One whom the user may not see is only counted. The API names the first 500; the others have their number.</summary>
+		public static string GetSkippedText(WorkflowBillingChargeRun workflowBillingChargeRun) {
+			Dictionary<long,string> dictNames=GetNamesSkipped(workflowBillingChargeRun);
+			string text="";
+			int countWithheld=0;
+			foreach(long patNum in (workflowBillingChargeRun.SkippedPatNums??new List<long>()).Distinct().OrderBy(x => x)) {
+				dictNames.TryGetValue(patNum,out string? name);
+				if(name=="") {
+					countWithheld++;
+					continue;
+				}
+				text+="PatNum: "+patNum+(name==null ? "" : ", "+name)+"\r\n";
+			}
+			if(countWithheld>0) {
+				text+=G("Patients that you may not see:")+" "+BillingChargeRuns.GetCountText(countWithheld)+"\r\n";
+			}
+			return text;
+		}
+
 		///<summary>The patients whose charge could not be made or deleted; then, after an undo, those whose charge stays, and of a run that went on those who owed nothing any more.</summary>
 		public static List<ChargeRunRow> GetRows(WorkflowBillingChargeRun workflowBillingChargeRun) {
 			List<ChargeRunRow> listRows=GetNotDone(workflowBillingChargeRun).Where(x => x.PatNum>0).Take(ROWS_MAX)

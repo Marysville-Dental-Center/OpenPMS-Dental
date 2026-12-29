@@ -11,7 +11,8 @@ These windows read through [the OpenPMS API](../specs/api-reads.md) once the are
 | Edit Adjustment (`FormAdjust`), stored and new | `getAdjustmentEdit`, `getNewAdjustmentEdit` | 1; another 1 when a procedure is chosen | built |
 | Recurring Charges History (`FormRecurringChargesHistory`) | `listRecurringChargeHistory` | 1 for each page; a filter within what is there: none | built |
 | Recurring Charges (`FormCreditRecurringCharges`) | the list came from the API before; its names are now those of its rows | none more | built |
-| Finance Charges, Late Charges | the runs are the API's already; the names of the patients that a run left out come from `listPatients` | 1 for each 500 patients left out, after "show them?" | built |
+| Finance Charges, Late Charges | the runs are the API's already; the names of the patients whose charge an undo left come with `getBillingChargeRun` | none more | built |
+| Charges Not Finished (`FormChargeRun`) | the same; for the names of the other rows `listPatients` | 1 for each 500 patients | built |
 | Payment Plan, Dynamic Payment Plan | `getPayPlanEdit`, `getNewPayPlanEdit`, `getAccountCharges` | | to come |
 | Income Transfer Manager | `getAccountCharges` | | to come |
 | Edit Payment | `getPaymentEdit`, `getNewPaymentEdit` | | to come |
@@ -31,6 +32,7 @@ These windows read through [the OpenPMS API](../specs/api-reads.md) once the are
 |---|---|
 | Edit Adjustment, opened from a list that is older than the adjustment | shows it as it is stored now; from the database, as the list had it |
 | An adjustment on a dynamic payment plan made negative, with the saves through the API too | the API refuses it when it is saved, after the window's own questions; from the database the window refuses it first |
+| The list of the patients whose charge an undo left | counts the patients that the user may not see, in place of naming them, and names the first 500; from the database it names all |
 
 ## Not read through the API
 
