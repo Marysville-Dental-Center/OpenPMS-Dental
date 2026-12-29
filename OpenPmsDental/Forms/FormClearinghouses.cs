@@ -16,6 +16,8 @@ namespace OpenPmsDental{
 		///<summary>MA-ROUTE-PREFS: the settings as this window showed them.</summary>
 		private readonly PrefsShown _prefsShown=new PrefsShown();
 		private bool _listHasChanged;
+		///<summary>READS-SETUP: the window closes at once, as the API did not answer: nothing is asked then.</summary>
+		private bool _isReadFailed;
 		private List<Clearinghouse> _listClearinghousesHq;
 		///<summary>CH-AUTO: the line under the report computer's settings; null until first shown.</summary>
 		private Label _labelReportsByApi;
@@ -60,7 +62,11 @@ namespace OpenPmsDental{
 			int claimReportReceiveInterval=PrefC.GetInt(PrefName.ClaimReportReceiveInterval);
 			checkReceiveReportsService.Checked=PrefC.GetBool(PrefName.ClaimReportReceivedByService);
 			_listClearinghousesHq=Clearinghouses.GetDeepCopy(true);
-			_listClearinghousesClinicsAll=Clearinghouses.GetAllNonHq();
+			if(!InsuranceL.TrySave(() => _listClearinghousesClinicsAll=Clearinghouses.GetAllNonHq())) {//READS-SETUP: not told is not "no clinic has its own"
+				_isReadFailed=true;
+				DialogResult=DialogResult.Cancel;
+				return;
+			}
 			_listClearinghousesClinics=new List<Clearinghouse>();
 			comboClinic.ClinicNumSelected=Clinics.ClinicNum;
 			FillGrid();
@@ -154,6 +160,9 @@ namespace OpenPmsDental{
 					formClearinghouseEdit.ListClearinghousesClinOld.Add(_listClearinghousesClinicsAll[i].Copy());
 				}
 			}
+			if(!formClearinghouseEdit.TryReadRows()) {
+				return;
+			}
 			formClearinghouseEdit.ShowDialog();
 			if(formClearinghouseEdit.DialogResult!=DialogResult.OK) {
 				return;
@@ -189,9 +198,14 @@ namespace OpenPmsDental{
 			formClearinghouseEdit.ClinicNum=clinicNum;
 			formClearinghouseEdit.ListClearinghousesClin=new List<Clearinghouse>();
 			formClearinghouseEdit.ListClearinghousesClinOld=new List<Clearinghouse>();
-			foreach(Clearinghouse clearinghouseClinic in Clearinghouses.GetAllNonHq().FindAll(x => x.HqClearinghouseNum==clearinghouseHq.ClearinghouseNum)) {
+			List<Clearinghouse> listClearinghousesClinics=OpenPmsDentalBusiness.Api.InsuranceSetup.ClearinghouseCalls.IsReadOn() ? new List<Clearinghouse>()//TryReadRows reads them
+				: Clearinghouses.GetAllNonHq().FindAll(x => x.HqClearinghouseNum==clearinghouseHq.ClearinghouseNum);
+			foreach(Clearinghouse clearinghouseClinic in listClearinghousesClinics) {
 				formClearinghouseEdit.ListClearinghousesClin.Add(clearinghouseClinic.Copy());
 				formClearinghouseEdit.ListClearinghousesClinOld.Add(clearinghouseClinic.Copy());
+			}
+			if(!formClearinghouseEdit.TryReadRows()) {
+				return true;//it is there: why it does not open was said
 			}
 			formClearinghouseEdit.ShowDialog();
 			if(formClearinghouseEdit.DialogResult==DialogResult.OK) {
@@ -551,6 +565,9 @@ namespace OpenPmsDental{
 		}
 
 		private void FormClearinghouses_Closing(object sender, System.ComponentModel.CancelEventArgs e) {
+			if(_isReadFailed) {
+				return;
+			}
 			if(PrefC.GetLong(PrefName.ClearinghouseDefaultDent)==0){
 				if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"A default clearinghouse should be set. Continue anyway?")){
 					e.Cancel=true;

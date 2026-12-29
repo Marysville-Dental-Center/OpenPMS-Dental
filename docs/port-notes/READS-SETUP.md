@@ -39,7 +39,7 @@ Switched off (`ApiRouting.AreasReadInThisBuild` stays empty). The menus reach 27
 
 | Window | Waits for |
 |---|---|
-| Clearinghouses | the same answer as the program links' credentials: their rows hold passwords, and claims read them on their own path |
+| Clearinghouses, the parts that send claims | their own piece ([legacy-claims-sending.md](../specs/legacy-claims-sending.md)): a program that sends needs the password. The list and Edit Clearinghouse are built |
 | Edit Maintenance Item and the history | nothing: they go through the API already, in two to four calls each |
 
 **What staff would see differently once it is on** (nothing before):
@@ -61,6 +61,7 @@ Switched off (`ApiRouting.AreasReadInThisBuild` stays empty). The menus reach 27
 | Edit Provider | the numbers of clinics that the user may not use are not shown, and of a provider's open claims only those of the user's clinics and those without one, with the number of the others | the same |
 | Combine Operatories, the appointments in the way | the question whether to see them comes after the save of the window's other changes; at most the first 200 are listed, and the title says how many there are | the service finds them while it combines |
 | CareCredit | no provider's number is read: the window knows only whether there is one, and whether it is closed or not valid | the service finds the number itself when it opens the page |
+| Edit Clearinghouse | a password that is stored is not shown, not even as dots: the box is empty, beside it stands "Saved. Blank keeps it.", for a clinic without its own "The practice's is used.", and a Clear button takes it away | the service never tells a password |
 | Merge Patients | also needs the right to the Family module, which answers the insurance, the family and the patient fields when Merge is clicked. Who was chosen comes from `getPatientsToMerge`, with the whole birth date, as today; for a user without the right to see birth dates the service writes a line in the security log. A deleted patient, and one of a clinic that the user may not use, can't be chosen. The number of files that stayed behind is `FilesNotMoved` of `mergePatients`; when it is not told, the window says that it is not known whether all files were copied, and the database is not asked | the service checks both, and counts the files itself |
 
 **The wiki ends** (owner), so nothing is built for its windows, its lists among them; what sections 1 to 10 say of them no longer counts.

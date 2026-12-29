@@ -5,8 +5,10 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Text.Json.Nodes;
+using OpenPmsDentalBusiness.Api.Rows;
 using OpenPmsDentalBusiness.Api.SetupLists;
 using DbClearinghouse=OpenPmsDentalBusiness.Clearinghouse;
 
@@ -143,6 +145,114 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 	public static class ClearinghouseCalls {
 		public static ApiWhole Whole { get; }=new ApiWhole(ApiOperations.GetClearinghouseEdit,ApiOperations.SaveClearinghouse,ApiOperations.DeleteClearinghouse,
 			nameof(DbClearinghouse.ClearinghouseNum),"clearinghouse",typeLeftOut:typeof(DbClearinghouse));
+		///<summary>In a row of GetEdit: a password is stored, and no answer has it. Such a row is saved through the API only, where it means "as it is": nothing is sent. Never shown, never stored.</summary>
+		public const string PasswordNotTold="\u0001";
+		private const int ROWS_OF_PAGE=1000;
+
+		///<summary>Whether Edit Clearinghouse is read through the API: only when it is saved there too, since a row without its password must not go to the database.</summary>
+		public static bool IsReadOn() {
+			return ApiRouting.IsReadInThisBuild(ApiArea.InsuranceSetup) && InsuranceCalls.IsOn();
+		}
+
+		///<summary>READS-SETUP: the clinics' rows, with what the list of clearinghouses shows of them: whose they are, and ExportPath. Throws ApiException.</summary>
+		internal static List<DbClearinghouse> GetClinicRows() {
+			List<DbClearinghouse> listClearinghouses=new List<DbClearinghouse>();
+			for(int offset=0;;offset+=ROWS_OF_PAGE) {
+				JsonObject jsonObject=SetupListCalls.Send<JsonObject>(new ApiCall(ApiOperations.ListClearinghouses) { Query=new[] { KeyValuePair.Create("Limit",ROWS_OF_PAGE.ToString(CultureInfo.InvariantCulture)),
+					KeyValuePair.Create("Offset",offset.ToString(CultureInfo.InvariantCulture)) } }).Value!;
+				JsonArray jsonArray=(jsonObject["Items"] as JsonArray)??throw ApiRowValues.MakeInvalidAnswer(ApiOperations.ListClearinghouses.OperationId,"Items");
+				foreach(JsonNode? jsonNode in jsonArray) {
+					JsonObject row=(jsonNode as JsonObject)??throw ApiRowValues.MakeInvalidAnswer(ApiOperations.ListClearinghouses.OperationId,"a row");
+					DbClearinghouse clearinghouse=new DbClearinghouse { ClearinghouseNum=GetValue<long>(row,nameof(DbClearinghouse.ClearinghouseNum),ApiOperations.ListClearinghouses),ClinicNum=(long?)row[nameof(DbClearinghouse.ClinicNum)]??0,
+						HqClearinghouseNum=(long?)row[nameof(DbClearinghouse.HqClearinghouseNum)]??0,ExportPath=GetText(row,nameof(DbClearinghouse.ExportPath),ApiOperations.ListClearinghouses) };
+					if(clearinghouse.ClinicNum!=0) {
+						listClearinghouses.Add(clearinghouse);
+					}
+				}
+				if(jsonArray.Count<ROWS_OF_PAGE) {
+					return listClearinghouses;
+				}
+			}
+		}
+
+		///<summary>READS-SETUP: the practice's row with those of its clinics, as Edit Clearinghouse shows them. Throws ApiException.</summary>
+		public static (DbClearinghouse clearinghouseHq,List<DbClearinghouse> listClinics) GetEdit(long clearinghouseNum) {
+			ApiOperation apiOperation=ApiOperations.GetClearinghouseEdit;
+			JsonObject jsonObject=SetupListCalls.Send<JsonObject>(new ApiCall(apiOperation) {
+				PathValues=new Dictionary<string,long> { [nameof(DbClearinghouse.ClearinghouseNum)]=clearinghouseNum } }).Value!;
+			DbClearinghouse clearinghouseHq=FromShared(jsonObject,apiOperation);
+			(clearinghouseHq.ClearinghouseNum,clearinghouseHq.HqClearinghouseNum)=(clearinghouseNum,clearinghouseNum);
+			clearinghouseHq.Description=GetText(jsonObject,nameof(DbClearinghouse.Description),apiOperation);
+			clearinghouseHq.Payors=GetText(jsonObject,nameof(DbClearinghouse.Payors),apiOperation);
+			clearinghouseHq.Eformat=GetEnum<ElectronicClaimFormat>(jsonObject,nameof(DbClearinghouse.Eformat),apiOperation);
+			clearinghouseHq.CommBridge=GetEnum<EclaimsCommBridge>(jsonObject,nameof(DbClearinghouse.CommBridge),apiOperation);
+			clearinghouseHq.ModemPort=(byte)GetValue<int>(jsonObject,nameof(DbClearinghouse.ModemPort),apiOperation);
+			clearinghouseHq.ISA02=GetText(jsonObject,nameof(DbClearinghouse.ISA02),apiOperation);
+			clearinghouseHq.ISA04=GetText(jsonObject,nameof(DbClearinghouse.ISA04),apiOperation);
+			clearinghouseHq.ISA05=GetText(jsonObject,nameof(DbClearinghouse.ISA05),apiOperation);
+			clearinghouseHq.ISA07=GetText(jsonObject,nameof(DbClearinghouse.ISA07),apiOperation);
+			clearinghouseHq.ISA08=GetText(jsonObject,nameof(DbClearinghouse.ISA08),apiOperation);
+			clearinghouseHq.ISA15=GetText(jsonObject,nameof(DbClearinghouse.ISA15),apiOperation);
+			clearinghouseHq.GS03=GetText(jsonObject,nameof(DbClearinghouse.GS03),apiOperation);
+			clearinghouseHq.SeparatorData=GetText(jsonObject,nameof(DbClearinghouse.SeparatorData),apiOperation);
+			clearinghouseHq.ISA16=GetText(jsonObject,nameof(DbClearinghouse.ISA16),apiOperation);
+			clearinghouseHq.SeparatorSegment=GetText(jsonObject,nameof(DbClearinghouse.SeparatorSegment),apiOperation);
+			List<DbClearinghouse> listClinics=new List<DbClearinghouse>();
+			foreach(JsonNode? jsonNode in (jsonObject[nameof(ClearinghouseEdit.Clinics)] as JsonArray)??throw ApiRowValues.MakeInvalidAnswer(apiOperation.OperationId,nameof(ClearinghouseEdit.Clinics))) {
+				JsonObject row=(jsonNode as JsonObject)??throw ApiRowValues.MakeInvalidAnswer(apiOperation.OperationId,"a row");
+				DbClearinghouse clearinghouse=FromShared(row,apiOperation);
+				(clearinghouse.ClinicNum,clearinghouse.HqClearinghouseNum)=(GetValue<long>(row,nameof(DbClearinghouse.ClinicNum),apiOperation),clearinghouseNum);
+				listClinics.Add(clearinghouse);
+			}
+			return (clearinghouseHq,listClinics);
+		}
+
+		///<summary>What ToShared sends, the other way.</summary>
+		private static DbClearinghouse FromShared(JsonObject jsonObject,ApiOperation apiOperation) {
+			return new DbClearinghouse {
+				Password=GetValue<bool>(jsonObject,nameof(ClearinghouseEdit.HasPassword),apiOperation) ? PasswordNotTold : "",
+				LoginID=GetText(jsonObject,nameof(DbClearinghouse.LoginID),apiOperation),
+				ExportPath=GetText(jsonObject,nameof(DbClearinghouse.ExportPath),apiOperation),
+				ResponsePath=GetText(jsonObject,nameof(DbClearinghouse.ResponsePath),apiOperation),
+				ClientProgram=GetText(jsonObject,nameof(DbClearinghouse.ClientProgram),apiOperation),
+				LocationID=GetText(jsonObject,nameof(DbClearinghouse.LocationID),apiOperation),
+				SenderTIN=GetText(jsonObject,nameof(DbClearinghouse.SenderTIN),apiOperation),
+				SenderName=GetText(jsonObject,nameof(DbClearinghouse.SenderName),apiOperation),
+				SenderTelephone=GetText(jsonObject,nameof(DbClearinghouse.SenderTelephone),apiOperation),
+				IsClaimExportAllowed=GetValue<bool>(jsonObject,nameof(DbClearinghouse.IsClaimExportAllowed),apiOperation),
+				IsEraDownloadAllowed=GetEnum<EraBehaviors>(jsonObject,nameof(DbClearinghouse.IsEraDownloadAllowed),apiOperation),
+				IsAttachmentSendAllowed=GetValue<bool>(jsonObject,nameof(DbClearinghouse.IsAttachmentSendAllowed),apiOperation),
+				EnableXConnect=GetValue<bool>(jsonObject,nameof(DbClearinghouse.EnableXConnect),apiOperation),
+			};
+		}
+
+		///<summary>What is missing is not empty: the save would clear it.</summary>
+		private static T GetValue<T>(JsonObject jsonObject,string name,ApiOperation apiOperation) {
+			T value=default!;
+			return jsonObject[name] is JsonValue jsonValue && jsonValue.TryGetValue(out value!) ? value : throw ApiRowValues.MakeInvalidAnswer(apiOperation.OperationId,name);
+		}
+
+		private static string GetText(JsonObject jsonObject,string name,ApiOperation apiOperation) {
+			return jsonObject.ContainsKey(name) && jsonObject[name]==null ? "" : GetValue<string>(jsonObject,name,apiOperation);//the older columns can be null
+		}
+
+		private static T GetEnum<T>(JsonObject jsonObject,string name,ApiOperation apiOperation) where T:struct,Enum {
+			return SetupListCalls.ToEnum<T>(GetText(jsonObject,name,apiOperation),apiOperation.OperationId,name);
+		}
+
+		///<summary>What the password box shows of a row's password: nothing for one that was not told.</summary>
+		public static string GetPasswordShown(string? password) {
+			return password==PasswordNotTold ? "" : password??"";
+		}
+
+		///<summary>The password of a row after Edit Clearinghouse: what was typed. A clinic's that is the practice's is blank, so that it follows the practice's later. A box left blank keeps a password that was
+		///not told, unless staff said that it goes (isCleared).</summary>
+		public static string GetPasswordEntered(string typed,string? passwordOfRow,string? passwordOfPractice,bool isClinic,bool isCleared) {
+			if(typed=="" && passwordOfRow==PasswordNotTold && !isCleared) {
+				return PasswordNotTold;
+			}
+			return isClinic && typed==(passwordOfPractice??"") ? "" : typed;
+		}
 
 		///<summary>Saves the practice's row with those of its clinics. The passwords are the readable ones the window shows, and one goes with the save only when it is
 		///another than it was. The key is put into the rows. A clinic with several rows, from long ago, is sent once: the API keeps them alike.</summary>

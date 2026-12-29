@@ -5,11 +5,14 @@
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using System.Windows.Forms;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDental;
+using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.InsuranceSetup;
 using OpenPmsDentalBusiness.Eclaims;
 using UiRefreshTests.Scan;
 
@@ -91,6 +94,36 @@ namespace UiRefreshTests {
 			Check(5,false,form => {
 				Assert.IsTrue(((TextBox)Get(form,"textISA08")).ReadOnly,"A clinic's edit keeps Open PMS's rule: the shared fields are read-only.");
 				Assert.IsTrue(Get(form,"butSave").Enabled,"A clinic saves its own fields of another clearinghouse.");
+			});
+		}
+
+		///<summary>READS-SETUP: with the rows read through the OpenPMS API, which tells no password, the window says beside the box what is stored. clinicNum 1 has its own, 2 has none.</summary>
+		[TestMethod]
+		[DataRow(0L,"Saved. Blank keeps it.",true)]
+		[DataRow(1L,"Saved. Blank keeps it.",true)]
+		[DataRow(2L,"The practice's is used.",false)]
+		public void APasswordThatIsNotTold_IsSaidBesideTheBox(long clinicNum,string text,bool canClear) {
+			Check(clinicNum,false,form => {
+				Clearinghouse MakeRow(long clinicNumRow,string password) => new Clearinghouse { ClinicNum=clinicNumRow,HqClearinghouseNum=14,Password=password };
+				form.ClearinghouseHq=MakeRow(0,ClearinghouseCalls.PasswordNotTold);
+				form.ClearinghouseHqOld=form.ClearinghouseHq.Copy();
+				form.ListClearinghousesClin=new List<Clearinghouse> { MakeRow(1,ClearinghouseCalls.PasswordNotTold) };
+				form.ListClearinghousesClinOld=form.ListClearinghousesClin.ConvertAll(x => x.Copy());
+				form.GetType().GetMethod("MakePasswordStored",FLAGS)!.Invoke(form,null);
+				form.GetType().GetMethod("FillPasswordStored",FLAGS)!.Invoke(form,null);
+				Control label=Get(form,"_labelPasswordStored");
+				Control but=Get(form,"_butClearPassword");
+				Assert.AreEqual((text,canClear),(label.Text,but.Enabled));
+				Assert.IsTrue(label.Left>=but.Right && but.Left>=Get(form,"textPassword").Right && label.Right<=Get(form,"label2").Left,"Between the password and the next field.");
+				int width=TextRenderer.MeasureText(label.Text,label.Font).Width;
+				Assert.IsTrue(width<=label.Width,"\""+label.Text+"\" needs "+width+" of "+label.Width);
+				if(!canClear) {
+					return;
+				}
+				typeof(Control).GetMethod("OnClick",FLAGS)!.Invoke(but,new object[] { EventArgs.Empty });
+				Assert.AreEqual(("Cleared when you save.",false),(label.Text,but.Enabled));
+				form.GetType().GetMethod("ShowOpenPmsApi",FLAGS)!.Invoke(form,new object[] { true,"" });
+				Assert.IsFalse(IsVisibleSet(label) || IsVisibleSet(but),"The OpenPMS API connection has no password.");
 			});
 		}
 	}

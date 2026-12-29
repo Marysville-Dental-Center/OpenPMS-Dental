@@ -325,6 +325,101 @@ namespace OpenPmsApi.Tests {
 			Assert.IsTrue(listTexts.All(x => !x.Contains("synthetic-secret")));
 		}
 
+		///<summary>READS-SETUP: a clinic with a password of its own (1), one that uses the practice's (2). ISA05 is null, as an older row can have it.</summary>
+		private void ServeStoredClearinghouse() {
+			static JsonObject MakeShared(string loginID,bool hasPassword) {
+				return new JsonObject { ["HasPassword"]=hasPassword,["LoginID"]=loginID,["ExportPath"]="C:\\Example\\"+loginID,["ResponsePath"]="",["ClientProgram"]="",["LocationID"]="L1",["SenderTIN"]="123456789",
+					["SenderName"]="Example Dental",["SenderTelephone"]="5555550100",["IsClaimExportAllowed"]=true,["IsEraDownloadAllowed"]="DownloadAndReceive",["IsAttachmentSendAllowed"]=false,["EnableXConnect"]=true };
+			}
+			JsonObject jsonObject=MakeShared("login",true);
+			foreach((string name,JsonNode? value) in new (string,JsonNode?)[] { ("ClearinghouseNum",14),("Description","Example Clearinghouse"),("Payors","EX001,EX002"),("Eformat","x837D_5010_dental"),
+				("CommBridge","ClaimConnect"),("ModemPort",2),("ISA02",""),("ISA04","B"),("ISA05",null),("ISA07","ZZ"),("ISA08","EXAMPLE"),("ISA15","P"),("GS03","EXAMPLE"),("SeparatorData",""),("ISA16",""),
+				("SeparatorSegment","") })
+			{
+				jsonObject[name]=value;
+			}
+			JsonObject jsonObjectOwn=MakeShared("clinic1",true);
+			jsonObjectOwn["ClinicNum"]=1;
+			JsonObject jsonObjectOther=MakeShared("clinic2",false);
+			jsonObjectOther["ClinicNum"]=2;
+			jsonObject["Clinics"]=new JsonArray(jsonObjectOwn,jsonObjectOther);
+			_kit.Lists.Documents["/clearinghouses/14/Edit"]=jsonObject;
+		}
+
+		private static void ReadThroughTheApi(Action action) {
+			ApiRouting.FuncIsReadRoutedOverride=x => x==ApiArea.InsuranceSetup;
+			try {
+				action();
+			}
+			finally {
+				ApiRouting.FuncIsReadRoutedOverride=null;
+			}
+		}
+
+		[TestMethod]
+		public void EditClearinghouse_OpensWithOneCall_AndThePasswordsAreNotTold() {
+			ServeStoredClearinghouse();
+			(Clearinghouse clearinghouse,List<Clearinghouse> listClinics)=ClearinghouseCalls.GetEdit(14);
+			_kit.AssertRequests("GET /clearinghouses/14/Edit");
+			Assert.AreEqual((14L,14L,0L,"Example Clearinghouse","EX001,EX002",ElectronicClaimFormat.x837D_5010_dental,EclaimsCommBridge.ClaimConnect),(clearinghouse.ClearinghouseNum,clearinghouse.HqClearinghouseNum,
+				clearinghouse.ClinicNum,clearinghouse.Description,clearinghouse.Payors,clearinghouse.Eformat,clearinghouse.CommBridge));
+			Assert.AreEqual(((byte)2,"","B","","ZZ","EXAMPLE","P","login"),(clearinghouse.ModemPort,clearinghouse.ISA02,clearinghouse.ISA04,clearinghouse.ISA05,clearinghouse.ISA07,clearinghouse.ISA08,clearinghouse.ISA15,
+				clearinghouse.LoginID));
+			Assert.AreEqual((1L,14L,"clinic1","5555550100",EraBehaviors.DownloadAndReceive,true),(listClinics[0].ClinicNum,listClinics[0].HqClearinghouseNum,listClinics[0].LoginID,listClinics[0].SenderTelephone,
+				listClinics[0].IsEraDownloadAllowed,listClinics[0].EnableXConnect));
+			CollectionAssert.AreEqual(new[] { ClearinghouseCalls.PasswordNotTold,ClearinghouseCalls.PasswordNotTold,"" },new[] { clearinghouse.Password,listClinics[0].Password,listClinics[1].Password });
+			Assert.AreEqual("",ClearinghouseCalls.GetPasswordShown(clearinghouse.Password));
+			//A field that is missing is no empty one: the save would clear it
+			_kit.Lists.Documents["/clearinghouses/14/Edit"].Remove("LocationID");
+			Assert.Throws<ApiException>(() => ClearinghouseCalls.GetEdit(14));
+		}
+
+		///<summary>What the window makes of its password box, saved: untouched, typed, cleared, for the practice and for a clinic.</summary>
+		[TestMethod]
+		public void EditClearinghouse_ABlankPasswordBoxKeepsTheStoredOne() {
+			ServeStoredClearinghouse();
+			List<JsonObject> listBodies=ServeClearinghouse();
+			void Save(string typedPractice,bool isClearedPractice,string typedClinic,bool isClearedClinic,string description) {
+				(Clearinghouse clearinghouseOld,List<Clearinghouse> listClinicsOld)=ClearinghouseCalls.GetEdit(14);
+				Clearinghouse clearinghouse=clearinghouseOld.Copy();
+				clearinghouse.Description=description;
+				List<Clearinghouse> listClinics=listClinicsOld.ConvertAll(x => x.Copy());
+				listClinics[0].Password=ClearinghouseCalls.GetPasswordEntered(typedClinic,listClinicsOld[0].Password,clearinghouse.Password,isClinic:true,isClearedClinic);
+				clearinghouse.Password=ClearinghouseCalls.GetPasswordEntered(typedPractice,clearinghouseOld.Password,null,isClinic:false,isClearedPractice);
+				ClearinghouseCalls.Save(clearinghouse,clearinghouseOld,listClinics,listClinicsOld,isNew:false);
+			}
+			Save("",false,"",false,"Example Clearinghouse");
+			Assert.AreEqual(0,listBodies.Count,"Nothing changed, nothing sent.");
+			Save("",false,"",false,"Another name");
+			Assert.IsFalse(listBodies[0].ToJsonString().Contains("Password"));
+			Save(PASSWORD,false,"",true,"Another name");
+			Assert.AreEqual((PASSWORD,""),((string?)listBodies[1]["Password"],(string?)listBodies[1]["Clinics"]![0]!["Password"]));
+			Assert.IsFalse(listBodies[1]["Clinics"]![1]!.AsObject().ContainsKey("Password"));
+			Save("",true,PASSWORD_CLINIC,false,"Another name");
+			Assert.AreEqual(("",PASSWORD_CLINIC),((string?)listBodies[2]["Password"],(string?)listBodies[2]["Clinics"]![0]!["Password"]));
+			Assert.IsTrue(listBodies.All(x => !x.ToJsonString().Contains("u0001")),"The mark is never sent.");
+			//Today's way, with the passwords in the rows
+			Assert.AreEqual("",ClearinghouseCalls.GetPasswordEntered(PASSWORD,PASSWORD_CLINIC,PASSWORD,isClinic:true,isCleared:false));
+			Assert.AreEqual("",ClearinghouseCalls.GetPasswordEntered("",PASSWORD_CLINIC,PASSWORD,isClinic:true,isCleared:false));
+			Assert.AreEqual(PASSWORD_CLINIC,ClearinghouseCalls.GetPasswordEntered(PASSWORD_CLINIC,"",PASSWORD,isClinic:true,isCleared:false));
+			Assert.AreEqual("",ClearinghouseCalls.GetPasswordEntered("",PASSWORD,null,isClinic:false,isCleared:false));
+		}
+
+		///<summary>The list of clearinghouses: every page, only the clinics' rows; a refusal is not "no clinic has its own".</summary>
+		[TestMethod]
+		public void Clearinghouses_TheClinicsRowsAreRead_InPages() {
+			List<JsonObject> listRows=Enumerable.Range(1,1001).Select(x => new JsonObject { ["ClearinghouseNum"]=x,["HqClearinghouseNum"]=1,["ClinicNum"]=x-1,["ExportPath"]=x==3 ? null : "C:\\Example\\"+x }).ToList();
+			_kit.Lists.Serve(ApiOperations.ListClearinghouses,call => new JsonObject { ["Items"]=new JsonArray(listRows.Skip(int.Parse(call.Query["Offset"])).Take(int.Parse(call.Query["Limit"]))
+				.Select(x => x.DeepClone()).ToArray()) });
+			ReadThroughTheApi(() => {
+				List<Clearinghouse> listClearinghouses=Clearinghouses.GetAllNonHq();
+				_kit.AssertRequests("GET /clearinghouses?Limit=1000&Offset=0","GET /clearinghouses?Limit=1000&Offset=1000");
+				Assert.AreEqual((1000,1L,1L,"C:\\Example\\2",""),(listClearinghouses.Count,listClearinghouses[0].ClinicNum,listClearinghouses[0].HqClearinghouseNum,listClearinghouses[0].ExportPath,listClearinghouses[1].ExportPath));
+				_kit.Lists.RefusalNextRead=InsuranceKit.Refused(403,"forbidden","");
+				Assert.Throws<ApiException>(() => Clearinghouses.GetAllNonHq());
+			});
+		}
+
 		[TestMethod]
 		public void Clearinghouse_IsDeletedWhole() {
 			_kit.Lists.Documents["/clearinghouses/14/Edit"]=new JsonObject { ["ClearinghouseNum"]=14 };

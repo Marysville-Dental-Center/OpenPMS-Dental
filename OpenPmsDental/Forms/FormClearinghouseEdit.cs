@@ -52,6 +52,12 @@ namespace OpenPmsDental{
 		///<summary>CH-API: the line naming this computer's OpenPMS API connection, made on load.</summary>
 		private Label _labelApiConnection;
 
+		///<summary>READS-SETUP: beside the password box when the rows were read through the OpenPMS API, which never tells a password: what is stored, and Clear, as a box left blank keeps it.
+		///Null else.</summary>
+		private Label _labelPasswordStored;
+		private OpenPmsDental.UI.Button _butClearPassword;
+		private bool _isPasswordCleared;
+
 		///<summary></summary>
 		public FormClearinghouseEdit()
 		{
@@ -96,9 +102,73 @@ namespace OpenPmsDental{
 				comboCommBridge.Items.Add(translatedCommBridgeName,commBridge);
 			}
 			MakeLabelApiConnection();
+			if(ClearinghouseCalls.IsReadOn() && !IsNew) {
+				MakePasswordStored();
+			}
 			comboClinic.ClinicNumSelected=ClinicNum;
 			_clinicNumLastSelected=ClinicNum;
 			FillFields();
+		}
+
+		///<summary>READS-SETUP: reads the practice's row and those of its clinics through the OpenPMS API, in place of the caller's, which lack most of it. Today's way changes nothing. False when it did
+		///not answer, which was shown.</summary>
+		public bool TryReadRows() {
+			if(!ClearinghouseCalls.IsReadOn()) {
+				return true;
+			}
+			return InsuranceL.TrySave(() => {
+				(Clearinghouse clearinghouseHq,List<Clearinghouse> listClinics)=ClearinghouseCalls.GetEdit(ClearinghouseHq.ClearinghouseNum);
+				ClearinghouseHq=clearinghouseHq;
+				ClearinghouseHqOld=clearinghouseHq.Copy();
+				ListClearinghousesClin=listClinics;
+				ListClearinghousesClinOld=listClinics.ConvertAll(x => x.Copy());
+			});
+		}
+
+		///<summary>The stored row of whom the window shows: the practice's, or the clinic's own. Null for a clinic without one.</summary>
+		private Clearinghouse GetRowOld() {
+			return ClinicNum==0 ? ClearinghouseHqOld : ListClearinghousesClinOld.Find(x => x.ClinicNum==ClinicNum);
+		}
+
+		///<summary>The same row with what was changed so far.</summary>
+		private Clearinghouse GetRowShown() {
+			return ClinicNum==0 ? ClearinghouseHq : ListClearinghousesClin.Find(x => x.ClinicNum==ClinicNum);
+		}
+
+		private void MakePasswordStored() {
+			_butClearPassword=new OpenPmsDental.UI.Button();
+			_butClearPassword.Name="butClearPassword";
+			_butClearPassword.Text=Lan.g(this,"Clear");
+			_butClearPassword.Bounds=new Rectangle(textPassword.Right+LayoutManager.Scale(6),textPassword.Top,LayoutManager.Scale(60),textPassword.Height);
+			_butClearPassword.Click+=(sender,e) => {
+				textPassword.Text="";
+				_isPasswordCleared=true;
+				FillPasswordStored();
+			};
+			LayoutManager.Add(_butClearPassword,this);
+			_labelPasswordStored=new Label();
+			_labelPasswordStored.Name="labelPasswordStored";
+			_labelPasswordStored.TextAlign=ContentAlignment.MiddleLeft;
+			_labelPasswordStored.Bounds=new Rectangle(_butClearPassword.Right+LayoutManager.Scale(4),textPassword.Top,label2.Left-_butClearPassword.Right-LayoutManager.Scale(8),textPassword.Height);
+			LayoutManager.Add(_labelPasswordStored,this);
+		}
+
+		private void FillPasswordStored() {
+			if(_labelPasswordStored==null) {
+				return;
+			}
+			bool isStored=GetRowOld()?.Password==ClearinghouseCalls.PasswordNotTold;
+			_butClearPassword.Enabled=isStored && !_isPasswordCleared;
+			_labelPasswordStored.Text="";
+			if(_isPasswordCleared) {
+				_labelPasswordStored.Text=Lan.g(this,"Cleared when you save.");
+			}
+			else if(isStored) {
+				_labelPasswordStored.Text=Lan.g(this,"Saved. Blank keeps it.");
+			}
+			else if(ClinicNum!=0 && string.IsNullOrEmpty(GetRowShown()?.Password) && ClearinghouseHq.Password!="") {
+				_labelPasswordStored.Text=Lan.g(this,"The practice's is used.");
+			}
 		}
 
 		private void FillFields() {
@@ -122,7 +192,9 @@ namespace OpenPmsDental{
 			textSeparatorSegment.Text=ClearinghouseCur.SeparatorSegment;
 			textLocationID.Text=ClearinghouseCur.LocationID;
 			textLoginID.Text=ClearinghouseCur.LoginID;
-			textPassword.Text=ClearinghouseCur.Password;
+			textPassword.Text=ClearinghouseCalls.GetPasswordShown(ClearinghouseCur.Password);
+			_isPasswordCleared=GetRowOld()?.Password==ClearinghouseCalls.PasswordNotTold && GetRowShown()?.Password=="";
+			FillPasswordStored();
 			textExportPath.Text=ClearinghouseCur.ExportPath;
 			textResponsePath.Text=ClearinghouseCur.ResponsePath;
 			ODException.SwallowAnyException(() => { comboFormat.SelectedIndex=(int)ClearinghouseCur.Eformat; });
@@ -291,6 +363,10 @@ namespace OpenPmsDental{
 			groupBox2.Enabled=!isClinicOfApi;//the sender: the practice's, one for every clinic
 			butSave.Enabled=!isClinicOfApi;
 			label12.Visible=!isOpenPmsApi;
+			if(_labelPasswordStored!=null) {
+				_labelPasswordStored.Visible=!isOpenPmsApi;
+				_butClearPassword.Visible=!isOpenPmsApi;
+			}
 			_labelApiConnection.Visible=isOpenPmsApi;
 			if(isOpenPmsApi) {
 				_labelApiConnection.Text=Lan.g(this,connectionText)
@@ -382,6 +458,7 @@ namespace OpenPmsDental{
 				}
 				textLoginID.Text="";
 				textPassword.Text="";
+				_isPasswordCleared=_labelPasswordStored!=null;
 				textExportPath.Text="";
 				textResponsePath.Text="";
 				textClientProgram.Text="";
@@ -405,7 +482,7 @@ namespace OpenPmsDental{
 				ClearinghouseHq.ISA16=textISA16.Text;
 				ClearinghouseHq.SeparatorSegment=textSeparatorSegment.Text;
 				ClearinghouseHq.LoginID=textLoginID.Text;
-				ClearinghouseHq.Password=textPassword.Text;
+				ClearinghouseHq.Password=ClearinghouseCalls.GetPasswordEntered(textPassword.Text,ClearinghouseHqOld.Password,null,isClinic:false,_isPasswordCleared);
 				ClearinghouseHq.ExportPath=textExportPath.Text;
 				ClearinghouseHq.ResponsePath=textResponsePath.Text;
 				ClearinghouseHq.Eformat=(ElectronicClaimFormat)(comboFormat.SelectedIndex);
@@ -445,12 +522,7 @@ namespace OpenPmsDental{
 				else {
 					_clearinghouseClin.SenderTIN=textSenderTIN.Text;
 				}
-				if(textPassword.Text==ClearinghouseHq.Password) {
-					_clearinghouseClin.Password="";//The value is the same as the default.  Save blank so that default can be updated dynamically.
-				}
-				else {
-					_clearinghouseClin.Password=textPassword.Text;
-				}
+				_clearinghouseClin.Password=ClearinghouseCalls.GetPasswordEntered(textPassword.Text,GetRowOld()?.Password,ClearinghouseHq.Password,isClinic:true,_isPasswordCleared);
 				if(textResponsePath.Text==ClearinghouseHq.ResponsePath) {
 					_clearinghouseClin.ResponsePath="";//The value is the same as the default.  Save blank so that default can be updated dynamically.
 				}
@@ -500,7 +572,9 @@ namespace OpenPmsDental{
 				}
 				#endregion
 			}
-			if(ClearinghouseCur.CommBridge==EclaimsCommBridge.ClaimConnect && (ClearinghouseCur.LoginID!=textLoginID.Text || ClearinghouseCur.Password!=textPassword.Text)){
+			if(ClearinghouseCur.CommBridge==EclaimsCommBridge.ClaimConnect && (ClearinghouseCur.LoginID!=textLoginID.Text || ClearinghouseCalls.GetPasswordShown(ClearinghouseCur.Password)!=textPassword.Text
+				|| _isPasswordCleared)) {
+
 				Program progamPayConnect=Programs.GetCur(ProgramName.PayConnect);
 				if(progamPayConnect.Enabled || PrefC.GetEnum<BillingUseElectronicEnum>(PrefName.BillingUseElectronic)==BillingUseElectronicEnum.EHG) {
 					MsgBox.Show(this,"ClaimConnect, PayConnect, and Electronic Billing credentials are usually all changed at the same time when using DentalXChange.");

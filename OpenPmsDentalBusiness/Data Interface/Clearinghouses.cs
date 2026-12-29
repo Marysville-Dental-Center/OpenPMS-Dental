@@ -11,6 +11,7 @@ using System.Diagnostics;
 using OpenPmsDentalBusiness.Eclaims;
 using System.Threading;
 using System.Text;
+using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.InsuranceSetup;
 
 namespace OpenPmsDentalBusiness {
@@ -85,8 +86,11 @@ namespace OpenPmsDentalBusiness {
 		#region Get Methods
 
 		///<summary>Gets all clearinghouses for the specified clinic.  Returns an empty list if clinicNum=0.  
-		///Use the cache if you want all HQ Clearinghouses.</summary>
+		///Use the cache if you want all HQ Clearinghouses.  Through the OpenPMS API (READS-SETUP) only what the list of clearinghouses shows: whose the rows are, and ExportPath.</summary>
 		public static List<Clearinghouse> GetAllNonHq() {
+			if(ApiRouting.IsReadRouted(ApiArea.InsuranceSetup)) {
+				return ClearinghouseCalls.GetClinicRows();
+			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Clearinghouse>>(MethodBase.GetCurrentMethod());
 			}

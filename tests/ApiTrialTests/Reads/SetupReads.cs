@@ -10,6 +10,7 @@ using System.Linq;
 using DataConnectionBase;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.InsuranceSetup;
 using OpenPmsDentalBusiness.Api.PatientsArea;
 using OpenPmsDentalBusiness.Api.Rows;
 using OpenPmsDentalBusiness.Bridges;
@@ -177,6 +178,9 @@ namespace ApiTrialTests.Reads {
 			yield return MakeRows<RepeatCharge>("RepeatCharges.GetRepeatChargesMulti",new[] { "RepeatCharges.GetRepeatChargesMulti" },"",x => EachText("SELECT DISTINCT CONCAT(ChargeAmt,' ',ProcCode) FROM repeatcharge WHERE ProcCode IS NOT NULL ORDER BY ProcCode,ChargeAmt",
 				y => RepeatCharges.GetRepeatChargesMulti(0,y.Substring(y.IndexOf(' ')+1),double.Parse(y.Substring(0,y.IndexOf(' ')),CultureInfo.InvariantCulture),DateTime.MinValue)));
 			yield return MakeRows<Patient>("NamesOfPatients",new[] { "NamesOfPatients.Get" },"",x => new[] { Ask("some",() => NamesOfPatients.Get(GetNums(x,"patient","PatNum")).OrderBy(y => y.PatNum).Select(y => y.PatNum+" "+y.GetNameLF()).ToList()) });
+			yield return Make("Clearinghouses, the clinics' rows",ApiOperations.ListClearinghouses,new[] { "Clearinghouses.GetAllNonHq" },x => new[] { Ask("whose they are, and the export path",() => Clearinghouses.GetAllNonHq()
+				.Select(y => y.HqClearinghouseNum+" "+y.ClinicNum+" "+y.ExportPath).OrderBy(y => y,StringComparer.Ordinal).ToList()) });
+			yield return Make("Edit Clearinghouse",ApiOperations.GetClearinghouseEdit,Array.Empty<string>(),x => GetNums(x,"clearinghouse","HqClearinghouseNum").Take(COUNT).Select(y => Ask("ClearinghouseNum "+y,() => ShowClearinghouse(y))));
 			yield return Make("Patients to merge",ApiOperations.GetFamilyModule,new[] { "PatientForMerge.Get" },x => Each(x,"patient","PatNum",y => y==NONE ? null : Show(PatientForMerge.Get(y))));
 			yield return Make("Patients to merge, who they are",ApiOperations.GetPatientsToMerge,new[] { "PatientForMerge.GetShown" },x => Each(x,"patient","PatNum",y => y==NONE ? null : ShowWho(PatientForMerge.GetShown(y).PatientCur)));
 			yield return Make("CareCredit's numbers",ApiOperations.ListCareCreditMerchants,new[] { "CareCredit.GetMerchantStateByProv","ProviderClinics.GetProvNumsWithCareCreditMerchantNums" },x =>
@@ -249,6 +253,21 @@ namespace ApiTrialTests.Reads {
 
 		private static string ShowWho(Patient patient) {
 			return patient.PatNum+" "+patient.GetNameFLFormal()+", preferred "+patient.Preferred+", "+patient.Birthdate.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture);
+		}
+
+		///<summary>What Edit Clearinghouse opens with; of a password only whether there is one.</summary>
+		private static List<string> ShowClearinghouse(long clearinghouseNum) {
+			Clearinghouse clearinghouseHq=Clearinghouses.GetClearinghouse(clearinghouseNum);
+			List<Clearinghouse> listClinics;
+			if(ClearinghouseCalls.IsReadOn()) {
+				(clearinghouseHq,listClinics)=ClearinghouseCalls.GetEdit(clearinghouseNum);
+			}
+			else {
+				listClinics=Clearinghouses.GetAllNonHq().FindAll(x => x.HqClearinghouseNum==clearinghouseNum);
+			}
+			return listClinics.OrderBy(x => x.ClinicNum).Prepend(clearinghouseHq).Select(x => string.Join("|",x.ClinicNum,x.Description,x.Payors,x.Eformat,x.CommBridge,x.ModemPort,x.ISA02,x.ISA04,x.ISA05,x.ISA07,x.ISA08,
+				x.ISA15,x.GS03,x.SeparatorData,x.ISA16,x.SeparatorSegment,x.LoginID,x.ExportPath,x.ResponsePath,x.ClientProgram,x.LocationID,x.SenderTIN,x.SenderName,x.SenderTelephone,x.IsClaimExportAllowed,
+				x.IsEraDownloadAllowed,x.IsAttachmentSendAllowed,x.EnableXConnect,string.IsNullOrEmpty(x.Password) ? "" : "a password")).ToList();
 		}
 
 		///<summary>Without the birth date, which is for ShowWho.</summary>
