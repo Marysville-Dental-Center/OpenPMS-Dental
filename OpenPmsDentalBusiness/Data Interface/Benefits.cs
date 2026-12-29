@@ -804,27 +804,7 @@ namespace OpenPmsDentalBusiness {
 			note ="";
 			limitationTypeMet=LimitationTypeMet.None;
 			//first, create a much shorter list with only relevant benefits in it.
-			List<Benefit> listBenefitsShort=new List<Benefit>();
-			for(int i=0;i<listBenefits.Count;i++) {
-				if(listBenefits[i].PlanNum==0 && listBenefits[i].PatPlanNum!=patPlanNum) {
-					continue;
-				}
-				if(listBenefits[i].PatPlanNum==0 && listBenefits[i].PlanNum!=planNum) {
-					continue;
-				}
-				if(listBenefits[i].BenefitType!=InsBenefitType.Limitations) {
-					continue;
-				}
-				//if(benList[i].TimePeriod!=BenefitTimePeriod.CalendarYear 
-				//	&& benList[i].TimePeriod!=BenefitTimePeriod.ServiceYear
-				//	&& benList[i].TimePeriod!=BenefitTimePeriod.Lifetime)
-				//{
-				//	continue;
-				//}
-				listBenefitsShort.Add(listBenefits[i]);
-			}
-			RemoveReplacedByPatient(listBenefitsShort);
-			RemoveWithoutAmount(listBenefitsShort);
+			List<Benefit> listBenefitsShort=GetLimits(listBenefits,planNum,patPlanNum);
 			//look for the best matching individual limitation----------------------------------------------------------------
 			Benefit benefitInd=null;
 			//start with no category
@@ -1634,6 +1614,35 @@ namespace OpenPmsDentalBusiness {
 				&& (benefitOther.CovCatNum==benefit.CovCatNum || (IsNoCategoryOrGeneral(benefitOther) && IsNoCategoryOrGeneral(benefit)));
 		}
 
+		///<summary>The limits of the plan and of the patient that count, of any kind: without those of the plan that the patient's own replace, and without those that nobody entered an amount for.</summary>
+		private static List<Benefit> GetLimits(List<Benefit> listBenefits,long planNum,long patPlanNum) {
+			Meth.NoCheckMiddleTierRole();
+			List<Benefit> listBenefitsLimits=listBenefits.FindAll(x => x.BenefitType==InsBenefitType.Limitations
+				&& (x.PlanNum!=0 || x.PatPlanNum==patPlanNum) && (x.PatPlanNum!=0 || x.PlanNum==planNum));
+			RemoveReplacedByPatient(listBenefitsLimits);
+			RemoveWithoutAmount(listBenefitsLimits);
+			return listBenefitsLimits;
+		}
+
+		///<summary>A limit in money, for a year or for life, on a code, a code group or a category other than General: one kind of service, beside the yearly maximum, which is without a category or on General.</summary>
+		public static bool IsLimitOfItsOwn(Benefit benefit) {
+			Meth.NoCheckMiddleTierRole();
+			return benefit.BenefitType==InsBenefitType.Limitations && benefit.QuantityQualifier==BenefitQuantity.None && !IsAmountMissing(benefit) && !IsNoCategoryOrGeneral(benefit)
+				&& (benefit.TimePeriod==BenefitTimePeriod.CalendarYear || benefit.TimePeriod==BenefitTimePeriod.ServiceYear || benefit.TimePeriod==BenefitTimePeriod.Lifetime);
+		}
+
+		///<summary>Whether the benefit is for this code: by its code, else by its code group, else by its category. One without any of them is for every code.</summary>
+		private static bool IsForCode(Benefit benefit,string strProcCode) {
+			Meth.NoCheckMiddleTierRole();
+			if(benefit.CodeNum!=0) {
+				return ProcedureCodes.GetStringProcCode(benefit.CodeNum)==strProcCode;
+			}
+			if(benefit.CodeGroupNum!=0) {
+				return CodeGroups.IsProcInCodeGroup(strProcCode,benefit.CodeGroupNum);
+			}
+			return benefit.CovCatNum==0 || CovSpans.IsCodeInSpans(strProcCode,CovSpans.GetForCat(benefit.CovCatNum));
+		}
+
 		private static bool TighterLimitExists(List<Benefit> listBenefitsShort,Benefit benefit,ClaimProcHist claimProcHist) 
 		{
 			Meth.NoCheckMiddleTierRole();
@@ -1646,8 +1655,8 @@ namespace OpenPmsDentalBusiness {
 				return false;
 			}
 			for(int b=0;b<listBenefitsShort.Count;b++) {
-				if(listBenefitsShort[b].BenefitNum==benefit.BenefitNum) {
-					continue;//skip self.
+				if(listBenefitsShort[b]==benefit || (benefit.BenefitNum!=0 && listBenefitsShort[b].BenefitNum==benefit.BenefitNum)) {
+					continue;//skip self. Benefits that are not saved yet have no number.
 				}
 				if(listBenefitsShort[b].QuantityQualifier!=BenefitQuantity.None) {
 					continue;//it must be some other kind of limitation other than an amount limit.  For example, BW frequency.
@@ -1727,77 +1736,29 @@ namespace OpenPmsDentalBusiness {
 			return false;
 		}
 
-		///<summary>Whether what was paid for a code comes off the annual max that is shown (GetAnnualMaxDisplay), by the rules of the estimate (GetLimitationByCode): not when the code has a limit of its own; and a max that
-		///stands on a category, such as General, is only of the codes of that category, so that orthodontics doesn't use it up. The family's max without a category is that of the category General too, the person's of all codes.
-		///strProcCode "" is a payment that is of no procedure.</summary>
+		///<summary>Whether what was paid for a code comes off the annual max that is shown (GetAnnualMaxDisplay): the same as in the estimate (GetLimitationByCode), so that the two cannot differ. The person's: not when the
+		///code has a tighter limit (TighterLimitExists). The family's: also then. A max that stands on a category, such as General, is only of the codes of that category; the family's without a category is that of the
+		///category General too, so that orthodontics doesn't use it up. strProcCode "" is a payment that is of no procedure.</summary>
+		///<param name="isFamily">Which annual max: the family's, or the person's.</param>
 		public static bool IsOfAnnualMax(List<Benefit> listBenefits,long planNum,long patPlanNum,string strProcCode,bool isFamily=false) {
 			Meth.NoCheckMiddleTierRole();
-			if(LimitationExistsNotGeneral(listBenefits,planNum,patPlanNum,strProcCode,isFamily)) {
+			Benefit benefit=GetAnnualMaxBenefit(listBenefits,planNum,patPlanNum,isFamily);
+			if(strProcCode=="") {
+				return benefit==null || benefit.CovCatNum==0 || CovCats.GetEbenCat(benefit.CovCatNum)==EbenefitCategory.General;
+			}
+			List<Benefit> listBenefitsLimits=GetLimits(listBenefits,planNum,patPlanNum);
+			if(benefit==null) {//Nothing to take it from: all that was paid is shown, but for what has a limit of its own.
+				return !listBenefitsLimits.Exists(x => IsLimitOfItsOwn(x) && !IsOfOtherLevel(x,isFamily,isWithoutCategory:true,strProcCode) && IsForCode(x,strProcCode));
+			}
+			if(!IsForCode(benefit,strProcCode)) {
 				return false;
 			}
-			Benefit benefit=GetAnnualMaxBenefit(listBenefits,planNum,patPlanNum,isFamily);
-			if(benefit==null) {
-				return true;//nothing to take it from: all that was paid is shown
+			if(isFamily) {
+				return benefit.CovCatNum!=0 || IsCodeInGeneralSpan(strProcCode);
 			}
-			if(benefit.CovCatNum==0) {
-				return !isFamily || strProcCode=="" || IsCodeInGeneralSpan(strProcCode);
-			}
-			if(strProcCode=="") {
-				return CovCats.GetEbenCat(benefit.CovCatNum)==EbenefitCategory.General;
-			}
-			return CovSpans.IsCodeInSpans(strProcCode,CovSpans.GetForCat(benefit.CovCatNum));
-		}
-
-		///<summary>Only used from IsOfAnnualMax.  If a procedure is handled by some limitation other than a general annual max, then we don't want it to count towards the annual max.</summary>
-		///<param name="isFamily">Which annual max: the family's, or the person's.</param>
-		public static bool LimitationExistsNotGeneral(List<Benefit> listBenefits,long planNum,long patPlanNum,string strProcCode,bool isFamily=false) {
-			EbenefitCategory ebenefitCategory;
-			List<CovSpan> listCovSpans;
-			Meth.NoCheckMiddleTierRole();
-			for(int i=0;i<listBenefits.Count;i++) {
-				if(listBenefits[i].PlanNum==0 && listBenefits[i].PatPlanNum!=patPlanNum) {
-					continue;
-				}
-				if(listBenefits[i].PatPlanNum==0 && listBenefits[i].PlanNum!=planNum) {
-					continue;
-				}
-				if(listBenefits[i].BenefitType!=InsBenefitType.Limitations) {
-					continue;
-				}
-				if(listBenefits[i].QuantityQualifier!=BenefitQuantity.None || IsAmountMissing(listBenefits[i])) {
-					continue;
-				}
-				if(listBenefits[i].TimePeriod!=BenefitTimePeriod.CalendarYear 
-					&& listBenefits[i].TimePeriod!=BenefitTimePeriod.ServiceYear
-					&& listBenefits[i].TimePeriod!=BenefitTimePeriod.Lifetime)//allows ortho max to be caught further down 
-				{
-					continue;
-				}
-				if(IsOfOtherLevel(listBenefits[i],isFamily,isWithoutCategory:true,strProcCode)) {
-					continue;
-				}
-				if(listBenefits[i].CodeNum != 0) {
-					if(listBenefits[i].CodeNum==ProcedureCodes.GetCodeNum(strProcCode)) {
-						return true;//a limitation benefit exists for this specific procedure code.
-					}
-				}
-				if(listBenefits[i].CovCatNum != 0) {
-					ebenefitCategory=CovCats.GetEbenCat(listBenefits[i].CovCatNum);
-					if(ebenefitCategory==EbenefitCategory.General || ebenefitCategory==EbenefitCategory.None) {
-						continue;//ignore this general benefit
-					}
-					listCovSpans=CovSpans.GetForCat(listBenefits[i].CovCatNum);
-					if(CovSpans.IsCodeInSpans(strProcCode,listCovSpans)) {
-						return true;//a limitation benefit exists for a category that contains this procedure code.
-					}
-				}
-				if(listBenefits[i].CodeGroupNum!=0) {
-					if(CodeGroups.IsProcInCodeGroup(strProcCode,listBenefits[i].CodeGroupNum)) {
-						return true;
-					}
-				}
-			}
-			return false;
+			//Another maximum on the same codes is no tighter one. Which of the two is shown is asked in GetBenefitsWithLeastLeft.
+			listBenefitsLimits.RemoveAll(x => x!=benefit && IsSameScope(x,benefit));
+			return !TighterLimitExists(listBenefitsLimits,benefit,new ClaimProcHist { StrProcCode=strProcCode });
 		}
 
 		///<summary>Used from ClaimProc.ComputeBaseEst and in sheet output. This is a low level function to get the percent to store in a claimproc.  It does not consider any percentOverride.  Always returns a number between 0 and 100.  Handles general, category, or procedure level.  Does not handle pat vs family coveragelevel.  Does handle patient override by using patplan.  Does not need to be aware of procedure history or loop history.</summary>

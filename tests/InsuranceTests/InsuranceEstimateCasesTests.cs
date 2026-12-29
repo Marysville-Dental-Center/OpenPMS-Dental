@@ -28,6 +28,22 @@ namespace InsuranceTests {
 
 		[TestMethod]
 		public void EveryCase_GivesWhatIsExpected() {
+			CovCat covCatOwn=CovCatT.CreateCovCat("Own");
+			CovCat covCatHidden=CovCatT.CreateCovCat("Hidden",isHidden:true);
+			List<CovSpan> listCovSpans=new[] { covCatOwn,covCatHidden }.Select(x => CovSpanT.CreateCovSpan(x.CovCatNum,"D2700","D2799")).ToList();
+			try {
+				RunCases();
+			}
+			finally {
+				listCovSpans.ForEach(x => CovSpans.Delete(x));
+				CovCats.Delete(covCatOwn);
+				CovCats.Delete(covCatHidden);
+				CovCats.RefreshCache();
+				CovSpans.RefreshCache();
+			}
+		}
+
+		private static void RunCases() {
 			using Stream stream=typeof(InsuranceEstimateCasesTests).Assembly.GetManifestResourceStream("EstimateCases.json")!;
 			using JsonDocument jsonDocument=JsonDocument.Parse(stream);
 			foreach(JsonProperty jsonProperty in jsonDocument.RootElement.GetProperty("Categories").EnumerateObject()) {

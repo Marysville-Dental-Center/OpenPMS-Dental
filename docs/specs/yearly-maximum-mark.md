@@ -50,7 +50,8 @@ The person's yearly maximum is $1,000, the limit $800, $600 were paid under it. 
 | any way, a limit for the family, codes of General | $400, counts | $400 left | $400, counts | $400 left |
 | any way, orthodontics | $900, separate | $1,000 left | $900, separate | $1,000 left |
 
-The family's yearly maximum: what was paid for a code of General counts, whatever limit the code has. The boxes show no family amount as used.
+The family's yearly maximum: what was paid for a code of General counts, whatever limit the code has. What was paid for a code outside General, such as
+orthodontics, never counts toward it, with a limit of its own or without one. The boxes show no family amount as used; Treatment Finder does.
 
 **The estimates stay** as in the table until a person decides. **The boxes follow the estimate** also without a mark: the four cases in bold, where
 the box contradicts the estimate, change. A code group beside a maximum without a category shows $400 left, no longer $1,000; an own category, and
@@ -168,10 +169,10 @@ The amounts, with a yearly maximum of $1,000, a limit of $800, and an estimate o
 |---|---|---|---|
 | $600 paid under the limit; a filling | section 2 | $400 | $900 |
 | the same, left in the box | as the estimate | $400 | $1,000 |
-| $600 paid for fillings; a procedure under a limit of the person's | $800 | $400 | $800 |
+| $600 paid for fillings; a procedure under a limit of the person's | $800; on a hidden category beside General $400 | $400 | $800 |
 | the same, the limit is the family's | $400 | $400 | $800 |
 | Family maximum $1,000, $600 paid under the limit for another person; a filling | $400 | $400 | $900 |
-| Orthodontics, $600 paid; a filling | $900 | $400 | $900 |
+| Orthodontics, $600 paid; a filling; the maximum is the person's or the family's | $900 | $400 | $900 |
 
 The rows without a mark are run once against the code before the change: the estimates must be the same there, and only the boxes named in section 2 may
 differ. Further tests: the window without a click writes no row; a click, a copy of the plan, Trojan, plans combined, a delete; a row left behind with a

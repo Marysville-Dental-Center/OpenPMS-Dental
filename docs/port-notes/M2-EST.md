@@ -147,6 +147,8 @@ The cases are in `tests/InsuranceTests/EstimateCases.json` (made-up data), run b
   only its codes), and the one with less left is the limit. The insurance boxes and Treatment Finder show that one (`Benefits.GetBenefitsWithLeastLeft`). For a code outside General, such as orthodontics, neither is a limit,
   as before; what was paid for it still comes off the one without a category, unless it has a limit of its own, on a category, a code or a code group, the person's or the family's. Of two deductibles of this kind the estimate never took more than either, and the box shows the lower.
   Left as it is: a deductible that was taken for orthodontics lowers what the box shows as remaining, also when the $50 on General are still open for the estimate ($100 without a category beside them).
+- **What is left in the boxes is what the estimate goes by.** `Benefits.IsOfAnnualMax` (the boxes, the sheets, Treatment Finder) asks the estimate's own rule, `TighterLimitExists`; before it had one of its own, which differed for a code
+  group beside a maximum without a category, for a category of the office's own or a hidden one, and for the family's maximum. No estimate changed. The cases are the "not decided" ones of `EstimateCases.json`.
 - **The payer's answer** (`InsVerifies.ValidateAnnualMaxAndGeneralDeductible`, `CreateInsuranceAdjustmentIfNeeded`; only tests call them, the OpenPMS API's insurance check does this work) is compared with the maximum and
   the deductible that the boxes show (`Benefits.GetGeneralAmount`), not with the last ones of the list.
 - **A patient's own limit or deductible** replaces the plan's for the same level, the same codes and the same kind of period (a year or life). The plan's for

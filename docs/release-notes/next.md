@@ -267,6 +267,10 @@ the program sends, and when, in the [privacy statement](../privacy.md).
   orthodontic codes, $960 paid for orthodontics; the next filling was estimated at up to $40, and now at up to $1,000. The insurance boxes already left it out.
 - **Insurance boxes: a maximum or a deductible whose coverage level is "None" is shown.** The estimates took it for the person's, and the boxes, the sheets and Treatment Finder left it out.
 - **Treatment Finder, "Remaining above":** what is pending on sent claims is taken off, as in the column with what remains. A patient whose maximum is used up by a claim that waits for its payment was still listed.
+- **Insurance boxes: what is left of the yearly maximum is what the estimates go by.** For some limits on one kind of service the two differed. A limit on a code group beside a maximum without a category: the estimate took
+  what was paid for the group off the yearly maximum, and the boxes and Treatment Finder did not. A limit on a category that the office made itself: the other way round. Now both show what the estimate uses. Example: $1,000 a year,
+  $800 for a code group of implants, $600 paid for one; the estimate had $400 left for a filling, and the boxes showed $1,000. Treatment Finder also takes what was paid under a family limit for one kind of service off the
+  family's maximum, as the estimate does. No estimate changes.
 - **Insurance estimates: a patient's own percentage for a single code counts.** The plan's percentage for the same code could be taken instead, for example with a second insurance.
 - Family, insurance: a deductible for a code group or a single code names it; it looked like the plan's general deductible. The sheet fields insPercentages and ins2Percentages name the code group or the code too; there was only
   a percentage.

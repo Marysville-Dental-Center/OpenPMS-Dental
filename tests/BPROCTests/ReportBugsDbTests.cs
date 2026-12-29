@@ -575,9 +575,9 @@ namespace BPROCTests {
 			Assert.AreEqual(expected,(row["annualMaxInd"]+"/"+row["amountRemainingInd"]+" "+row["annualMaxFam"]+"/"+row["amountRemainingFam"]).Replace(",",""));
 		}
 
-		///<summary>400 paid for crowns. A family limit for crowns keeps them out of the family's maximum only, a person's limit out of the person's only.</summary>
+		///<summary>400 paid for crowns, as in the estimate. A person's limit for crowns keeps them out of the person's maximum. The family's maximum has them, whatever limit they have, and a family limit doesn't keep them out of the person's.</summary>
 		[TestMethod]
-		[DataRow(BenefitCoverageLevel.Family,"400 0")]
+		[DataRow(BenefitCoverageLevel.Family,"400 400")]
 		[DataRow(BenefitCoverageLevel.Individual,"0 400")]
 		public void TreatmentFinder_ALimitOfItsOwn_IsOfTheFamilyOrOfThePerson(BenefitCoverageLevel benefitCoverageLevel,string expected) {
 			InsPlan insPlan=InsPlanT.CreateInsPlan(CarrierT.CreateCarrier(Unique("Carrier ")).CarrierNum);
