@@ -94,6 +94,16 @@ namespace OpenPmsDentalBusiness.Api {
 			return WithAnswer(patNums,null,null);
 		}
 
+		///<summary>False: it has all of them already, or is not limited to patients.</summary>
+		internal bool TryAddPatients(IReadOnlyCollection<long> patNums,out ApiScreenScope apiScreenScope) {
+			if(_hashSetPatNums==null || patNums.All(_hashSetPatNums.Contains)) {
+				apiScreenScope=this;
+				return false;
+			}
+			apiScreenScope=WithPatients(_hashSetPatNums.Concat(patNums));
+			return true;
+		}
+
 		///<summary>The same with what an answer says of itself: Covers, TaskListNums, UserNums. Null: the answer does not say, and what was asked for stays.</summary>
 		public ApiScreenScope WithAnswer(IEnumerable<long>? patNums,IEnumerable<long>? taskListNums,IEnumerable<long>? userNums) {
 			ApiScreenScope apiScreenScope=(ApiScreenScope)MemberwiseClone();

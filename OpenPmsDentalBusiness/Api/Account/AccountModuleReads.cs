@@ -121,7 +121,7 @@ namespace OpenPmsDentalBusiness.Api.AccountArea {
 	}
 
 	///<summary>An answer, made into what the module fills its grids from. It is made off the window's thread; afterwards only one thread uses it.</summary>
-	public sealed partial class AccountModuleData {
+	public sealed partial class AccountModuleData:IApiPagedData<AccountModuleQuestion> {
 		private readonly AccountPatientNames _accountPatientNames;
 		private readonly decimal? _balanceForward;
 		private readonly long _guarantor;

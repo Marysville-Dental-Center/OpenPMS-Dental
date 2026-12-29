@@ -232,7 +232,9 @@ namespace OpenPmsDentalBusiness.Api {
 		}
 
 		private static ApiScreenAnswer<TData> MakeAnswer<TData>(ApiOperation apiOperation,JsonObject jsonObject,ApiAsOf apiAsOf,string eTag,Func<JsonObject,TData> funcRead) where TData:class {
-			return new ApiScreenAnswer<TData>(apiAsOf,funcRead(jsonObject),ApiCovers.Read(apiOperation,jsonObject),eTag:eTag);
+			//Without an event that is compared by patient the answer has no Covers, and none are needed.
+			bool isByPatient=apiOperation.ChangedBy!.ListEvents.Any(x => x.By==ApiChangedByMember.PatNum);
+			return new ApiScreenAnswer<TData>(apiAsOf,funcRead(jsonObject),isByPatient ? ApiCovers.Read(apiOperation,jsonObject) : null,eTag:eTag);
 		}
 	}
 }

@@ -543,6 +543,19 @@ namespace OpenPmsDentalBusiness.Api {
 			return _apiEventStream.History.GetMustHave(asOfShown.Value.Num<apiAsOf.Num ? asOfShown.Value : apiAsOf,IsConcerned)==null;
 		}
 
+		///<summary>For a further page of what is shown, on the thread that draws: its patients.</summary>
+		public void AddPatients(IReadOnlyCollection<long> patNums) {
+			lock(_lock) {
+				if(!_apiScreenScope.TryAddPatients(patNums,out ApiScreenScope apiScreenScope)) {
+					return;
+				}
+				_apiScreenScope=apiScreenScope;
+				_eTagShown="";//that of the first page
+			}
+			Judge();
+			Check();
+		}
+
 		private bool IsConcerned(ApiEvent apiEvent) {
 			return _apiScreenDescription.ChangedBy.IsConcerned(apiEvent,Volatile.Read(ref _apiScreenScope));
 		}

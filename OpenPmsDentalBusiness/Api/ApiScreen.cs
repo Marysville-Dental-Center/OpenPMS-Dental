@@ -133,6 +133,12 @@ namespace OpenPmsDentalBusiness.Api {
 			_apiScreenRefresh?.Check();
 		}
 
+		///<summary>A further page shows these patients too: their events concern the screen from now on. When something of theirs changes, the whole is asked for, as the version of the first page says nothing
+		///of the others.</summary>
+		public void AddPatients(IReadOnlyCollection<long> patNums) {
+			_apiScreenRefresh?.AddPatients(patNums);
+		}
+
 		private void BeginRefresh() {
 			TQuestion? question=Question;
 			if(question==null || _apiScreenRefresh!=null) {
