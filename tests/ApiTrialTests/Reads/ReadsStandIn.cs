@@ -11,6 +11,7 @@ using System.Linq;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using DataConnectionBase;
 using MySqlConnector;
 using OpenPmsApi.Tests;
 using OpenPmsDentalBusiness;
@@ -264,8 +265,8 @@ namespace ApiTrialTests.Reads {
 		}
 
 		private MySqlConnection Open() {
-			MySqlConnection mySqlConnection=new MySqlConnection("Server="+_trialDatabaseAddress.Host+";Port="+_trialDatabaseAddress.Port.ToString(CultureInfo.InvariantCulture)+";User ID="+_trialDatabaseAddress.User
-				+";Password="+_trialDatabaseAddress.Password+";Database="+_trialDatabaseAddress.Name+";SSL Mode=None;Treat Tiny As Boolean=false;Convert Zero Datetime=true");
+			MySqlConnection mySqlConnection=new MySqlConnection(DevDbTls.Apply("Server="+_trialDatabaseAddress.Host+";Port="+_trialDatabaseAddress.Port.ToString(CultureInfo.InvariantCulture)+";User ID="+_trialDatabaseAddress.User
+				+";Password="+_trialDatabaseAddress.Password+";Database="+_trialDatabaseAddress.Name+";Treat Tiny As Boolean=false;Convert Zero Datetime=true"));
 			mySqlConnection.Open();
 			return mySqlConnection;
 		}
