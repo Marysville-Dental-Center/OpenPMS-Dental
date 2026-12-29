@@ -148,6 +148,11 @@ namespace OpenPmsDental {
 			_listUserControlTaskss.Add(this);
 			VisibleChanged+=Reads_VisibleChanged;//READS-TASKS B3
 			Disposed+=(sender,e) => Reads_Close();
+			//The list and the event would keep a closed Tasks window until the program ends, and it would go on following the change of patient.
+			Disposed+=(sender,e) => {
+				_listUserControlTaskss.Remove(this);
+				ODEvent.Fired-=PatientChangedEvent_Fired;
+			};
 		}
 
 		///<summary>Gives the tree its list of task icons at the 16 px slot of the current DPI (UI-9b-3). Called again when the scale may have
@@ -157,11 +162,6 @@ namespace OpenPmsDental {
 			if(tree.ImageList!=_imageListTree) {
 				tree.ImageList=_imageListTree;
 			}
-		}
-
-		///<summary>Destructor.  Removes this instance from the private list of instances.</summary>
-		~UserControlTasks() {
-			_listUserControlTaskss.Remove(this);
 		}
 
 		private void UserControlTasks_Resize(object sender,EventArgs e) {
@@ -187,7 +187,7 @@ namespace OpenPmsDental {
 			if(listSignalods!=null && TaskReads.IsOn()) {
 				return;//READS-TASKS B3: what is open follows the events
 			}
-			foreach(UserControlTasks control in _listUserControlTaskss) {
+			foreach(UserControlTasks control in _listUserControlTaskss.ToList()) {//a copy: one may close meanwhile
 				if(!control.Visible || control.IsDisposed) {
 					continue;
 				}
@@ -201,7 +201,7 @@ namespace OpenPmsDental {
 		///<summary>Resets the currently applied filter to either the preference TasksGlobalFilterType, or the selected TaskList's override, for all 
 		///instances of UserControlTasks.</summary>
 		public static void ResetGlobalTaskFilterTypesToDefaultAllInstances() {
-			foreach(UserControlTasks control in _listUserControlTaskss) {
+			foreach(UserControlTasks control in _listUserControlTaskss.ToList()) {//a copy: one may close meanwhile
 				if(!control.Visible || control.IsDisposed) {
 					continue;
 				}
@@ -656,7 +656,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			UserControlTasks.AddSentSignalNums(listSentSignalNums);
-			foreach(UserControlTasks control in _listUserControlTaskss) {
+			foreach(UserControlTasks control in _listUserControlTaskss.ToList()) {//a copy: one may close meanwhile
 				if(!control.Visible && !control.IsDisposed) {//Verify control is visible and active
 					continue;
 				}
@@ -717,7 +717,7 @@ namespace OpenPmsDental {
 			}
 			AddSentSignalNums(listSentSignalNums);
 			List <long> listTaskListNumsSubscribed=ListTaskListNumsSubscribed;//Get list copy above loop to avoid making unnecessary copies.
-			foreach(UserControlTasks control in _listUserControlTaskss) {
+			foreach(UserControlTasks control in _listUserControlTaskss.ToList()) {//a copy: one may close meanwhile
 				long taskListNum=0;//Default to one of the main trunks.
 				if(control._listTaskListTreeHistory!=null && control._listTaskListTreeHistory.Count>0) {//not on main trunk
 					taskListNum=control._listTaskListTreeHistory[control._listTaskListTreeHistory.Count-1].TaskListNum;
@@ -796,7 +796,7 @@ namespace OpenPmsDental {
 			if(listSignalNums==null || listSignalNums.Count==0) {
 				return;
 			}
-			foreach(UserControlTasks control in _listUserControlTaskss) {
+			foreach(UserControlTasks control in _listUserControlTaskss.ToList()) {//a copy: one may close meanwhile
 				control._listSignalNumsSentTask.AddRange(listSignalNums);
 			}
 		}

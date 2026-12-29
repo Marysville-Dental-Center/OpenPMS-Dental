@@ -43,6 +43,8 @@ namespace OpenPmsDental {
 		public FrmChildCareMap() {
 			InitializeComponent();
 			Load+=FrmChildren_Load;
+			//The event would keep the closed window until the program ends.
+			FormClosed+=(sender,e) => GlobalFormOpenDental.EventProcessSignalODs-=GlobalFormOpenDental_EventProcessSignalODs;
 			_contextMenu=new ContextMenu(this);
 			_contextMenu.Opened+=ContextMenu_Opened;
 			_contextMenu.Add(new MenuItem("Remove",menuItemUnassign_Click));

@@ -116,6 +116,8 @@ Boilerplate for the new WpfControls.UI.ToolBar is over in ToolBar.xaml.cs
 		protected override void Dispose( bool disposing ){
 			if( disposing ){
 				components?.Dispose();
+				timer?.Dispose();//a running timer would keep the closed window until it stops
+				toolTip1?.Dispose();
 				_stringFormatCenter?.Dispose();
 				_stringFormatLeft?.Dispose();
 				for(int i=0;i<Buttons.Count;i++){

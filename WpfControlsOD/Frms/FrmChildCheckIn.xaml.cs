@@ -18,6 +18,8 @@ namespace OpenPmsDental {
 		public FrmChildCheckIn() {
 			InitializeComponent();
 			Load+=FrmChildCheckIn_Load;
+			//The event would keep the closed window until the program ends.
+			FormClosed+=(sender,e) => GlobalFormOpenDental.EventProcessSignalODs-=GlobalFormOpenDental_EventProcessSignalODs;
 			KeyDown+=FrmODBase_KeyDown;
 			_dispatcherTimer=new DispatcherTimer();
 			//Faster than someone could type 8 digits.
