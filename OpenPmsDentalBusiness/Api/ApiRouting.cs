@@ -239,12 +239,15 @@ namespace OpenPmsDentalBusiness.Api {
 				case ApiArea.Ledger://READS-ACCOUNT and READS-INSPAY; READS-SETUP
 					arrayOperationIds=new[] { "getAccountModule","getDepositList","getDepositWhole","getNewDepositEdit","listPayPlanTemplates","listPayTerminals","listRepeatCharges" };
 					break;
-				case ApiArea.Clinical://READS-SETUP; READS-SCHOOL
-					arrayOperationIds=new[] { "getAllergyDef","listAllergyDefs","listCDSPermissions","listDiseases","listEduResources","listEhrProvKeys","listEhrTriggers",
+				case ApiArea.Clinical://READS-CHART; from getAllergyDef on READS-SETUP; READS-SCHOOL
+					arrayOperationIds=new[] { "getChartModule","getPerioChart","getAllergyDef","listAllergyDefs","listCDSPermissions","listDiseases","listEduResources","listEhrProvKeys","listEhrTriggers",
 						"getEvaluationCriterionDef","listEvaluationCriterionDefs","getEvaluationDef","listEvaluationDefs","getGradingScale","listGradingScales",
 						"getGradingScaleItem","listGradingScaleItems","getHieClinic","listHieClinics","listOIDInternals","listReminderRules","getReqNeeded","listReqNeededs",
 						"getReqStudent","listReqStudents","listRecordUses","listMedicationsInUse","countCodeSystemCodes","listCodeSystems","listSnomeds","listLoincs",
 						"listRxNorms","listIcd10s","listCpts","listHcpcses","listMedicationPats","listClassRequirements","getEvaluation","listEvaluations","getEvaluationWhole","getGradingScaleWhole" };
+					break;
+				case ApiArea.Procedures://READS-CHART
+					arrayOperationIds=new[] { "getProcedureEditData","getProcedureGroupNote" };
 					break;
 				case ApiArea.Appointments://READS-SETUP
 					arrayOperationIds=new[] { "listAppointments","getLaboratory","listLaboratories","listLabTurnarounds" };

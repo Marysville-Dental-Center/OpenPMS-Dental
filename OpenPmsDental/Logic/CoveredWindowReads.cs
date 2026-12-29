@@ -31,7 +31,6 @@ namespace OpenPmsDental {
 
 	public sealed class CoveredWindowReads<TQuestion,TData>:IDisposable where TQuestion:class,IApiScreenAsked where TData:class {
 		private readonly Form _form;
-		private readonly Control _controlClient;
 		private readonly CoveredWindowTexts _coveredWindowTexts;
 		private readonly Action<TData> _actionFill;
 		private readonly Action<TData> _actionTake;
@@ -49,7 +48,6 @@ namespace OpenPmsDental {
 			Action<TData> actionTake,bool isFilled=false)
 		{
 			_form=form;
-			_controlClient=controlClient;
 			_coveredWindowTexts=coveredWindowTexts;
 			_actionFill=actionFill;
 			_actionTake=actionTake;
@@ -58,12 +56,12 @@ namespace OpenPmsDental {
 			if(!isFilled) {
 				_listControlsCovered=controlClient.Controls.Cast<Control>().Where(x => x.Enabled).ToList();
 				_listControlsCovered.ForEach(x => x.Enabled=false);//or Tab and Enter would reach them under the cover
-				_screenNoticePanel=new ScreenNoticePanel(layoutManager) { Anchor=AnchorStyles.Top|AnchorStyles.Bottom|AnchorStyles.Left|AnchorStyles.Right };
-				controlClient.Controls.Add(_screenNoticePanel);
-				_screenNoticePanel.SetNotice(ScreenLoadNoticeKind.Loading,"",controlClient.ClientRectangle);//an empty window, not one with empty boxes
+				_screenNoticePanel=new ScreenNoticePanel(layoutManager,_ => controlClient.ClientRectangle) { Bounds=controlClient.ClientRectangle,Anchor=AnchorStyles.Top|AnchorStyles.Bottom|AnchorStyles.Left|AnchorStyles.Right };
+				layoutManager.Add(_screenNoticePanel,controlClient);
+				_screenNoticePanel.SetNotice(ScreenLoadNoticeKind.Loading,"");//an empty window, not one with empty boxes
 				_screenLoadNotice=new ScreenLoadNotice(TimeProvider.System,Invoke,(kind,text) => {
 					if(!IsFilled && kind.In(ScreenLoadNoticeKind.Loading,ScreenLoadNoticeKind.Failed)) {
-						_screenNoticePanel.SetNotice(kind,text,_controlClient.ClientRectangle);
+						_screenNoticePanel.SetNotice(kind,text);
 					}
 				},coveredWindowTexts.Loading);
 			}
@@ -161,7 +159,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			_screenLoadNotice!.Tell(ScreenLoadState.Shown);
-			_screenNoticePanel!.SetNotice(ScreenLoadNoticeKind.None,"",_controlClient.ClientRectangle);
+			_screenNoticePanel!.SetNotice(ScreenLoadNoticeKind.None,"");
 			if(IsAskedOnce) {
 				Dispose();
 				return;

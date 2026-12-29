@@ -407,7 +407,7 @@ namespace OpenPmsApi.Tests {
 			}
 			JsonArray jsonArray=ToFacts(listRows.OrderBy(x => x.Date??DateOnly.MinValue));
 			HashSet<long> setLaboratories=Read("SELECT LaboratoryNum FROM laboratory").Select(x => Num(x[0])!.Value).ToHashSet();
-			foreach(JsonObject jsonObject in jsonArray.OfType<JsonObject>()) {
+			foreach(JsonObject jsonObject in jsonArray.OfType<JsonObject>()) {//both are left out otherwise
 				if(jsonObject["LabCase"] is JsonObject labCase && !setLaboratories.Contains((long)labCase["LaboratoryNum"]!)) {
 					labCase["IsLaboratoryGone"]=true;
 				}

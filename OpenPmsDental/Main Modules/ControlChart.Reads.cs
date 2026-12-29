@@ -145,8 +145,8 @@ namespace OpenPmsDental {
 		private ApiScreen<ChartModuleQuestion,ChartModuleData> GetChartScreen() {
 			if(_apiScreenChart==null) {
 				_=Handle;//BeginInvoke needs it
-				_screenNoticePanel=new ScreenNoticePanel(LayoutManager);
-				Controls.Add(_screenNoticePanel);
+				_screenNoticePanel=new ScreenNoticePanel(LayoutManager,GetChartNoticeBounds);
+				LayoutManager.Add(_screenNoticePanel,this);
 				_screenLoadNotice=new ScreenLoadNotice(TimeProvider.System,ChartInvoke,ChartNoticeShow,Lan.g(this,"Loading..."));
 				_apiScreenChart=new ApiScreen<ChartModuleQuestion,ChartModuleData>(new ApiScreenSurroundings { ActionInvoke=ChartInvoke },"The Chart module",(x,y) => new ChartModuleData(x,y),
 					x => ChartDraw(x,isOlderDone:false),ChartStateChanged);
@@ -506,7 +506,7 @@ namespace OpenPmsDental {
 				}
 				ChartDrawWhole();//nothing of the patient before stays, and no button works
 			}
-			_screenNoticePanel!.SetNotice(screenLoadNoticeKind,text,GetChartNoticeBounds(screenLoadNoticeKind));
+			_screenNoticePanel!.SetNotice(screenLoadNoticeKind,text);
 		}
 
 		///<summary>While the answer is on its way in the usual time everything is covered, and stays as it was; afterwards the toolbar shows, with its buttons off.</summary>
@@ -516,9 +516,7 @@ namespace OpenPmsDental {
 		}
 
 		private void ChartNoticeLayout() {
-			if(_screenNoticePanel!=null && _screenNoticePanel.Visible) {
-				_screenNoticePanel.Bounds=GetChartNoticeBounds(_screenNoticePanel.Kind);
-			}
+			_screenNoticePanel?.Place();
 		}
 
 		///<summary>The treatment notes: when nobody asked for the drawing, what is typed and the cursor stay.</summary>

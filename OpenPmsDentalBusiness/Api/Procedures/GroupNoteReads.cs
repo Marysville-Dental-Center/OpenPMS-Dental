@@ -76,16 +76,14 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 				}
 			}
 			ProcedureGroupNoteWindow facts;
-			List<long> listProcGroupItemNums;
 			try {
 				facts=jsonObject.Deserialize<ProcedureGroupNoteWindow>(ApiJson.Options)!;
-				listProcGroupItemNums=jsonObject["ProcGroupItemNums"]?.Deserialize<List<long>>(ApiJson.Options)??throw ApiRowValues.MakeInvalidAnswer(_operationId,"ProcGroupItemNums");
 			}
 			catch(JsonException) {
 				throw ApiRowValues.MakeInvalidAnswer(_operationId,"a part");//the reason could quote a value
 			}
-			if(listProcGroupItemNums.Count!=facts.ProcNums.Count) {
-				throw ApiRowValues.MakeInvalidAnswer(_operationId,"ProcGroupItemNums");
+			if(facts.ProcGroupItemNums.Count!=facts.ProcNums.Count) {
+				throw ApiRowValues.MakeInvalidAnswer(_operationId,nameof(facts.ProcGroupItemNums));
 			}
 			if((facts.IsSigned && facts.Signed==null) || (facts.IsSigned2==true && facts.Signed2==null)) {//else a signed note would look like one without a signature
 				throw ApiRowValues.MakeInvalidAnswer(_operationId,"Signed");
@@ -97,7 +95,7 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 				NoteNewest=new ProcNote { ProcNoteNum=facts.ProcNoteNum.Value,PatNum=facts.PatNum,ProcNum=facts.ProcNum,EntryDateTime=PracticeClock.FromApi(facts.EntryDateTime),UserNum=ProcedureGroup.UserNum,Note=facts.Note,
 					Signature=ProcedureGroup.Signature,SigIsTopaz=ProcedureGroup.SigIsTopaz,UserNum2=ProcedureGroup.UserNum2,Signature2=ProcedureGroup.Signature2,SigIsTopaz2=ProcedureGroup.SigIsTopaz2 };
 			}
-			ListProcGroupItems=facts.ProcNums.Select((x,i) => new ProcGroupItem { ProcGroupItemNum=listProcGroupItemNums[i],GroupNum=facts.ProcNum,ProcNum=x }).OrderBy(x => x.ProcNum).ThenBy(x => x.ProcGroupItemNum).ToList();
+			ListProcGroupItems=facts.ProcNums.Select((x,i) => new ProcGroupItem { ProcGroupItemNum=facts.ProcGroupItemNums[i],GroupNum=facts.ProcNum,ProcNum=x }).OrderBy(x => x.ProcNum).ThenBy(x => x.ProcGroupItemNum).ToList();
 			//One for each link, as from the database: a procedure that is linked twice is there twice.
 			ListProcedures=ListProcGroupItems.Select(x => facts.Procedures.Find(y => y.ProcNum==x.ProcNum)).OfType<ProcedureGroupNoteWindowProceduresItem>().Select(x => new DbProcedure { ProcNum=x.ProcNum,PatNum=facts.PatNum,ProcDate=ChartRow.ToDate(x.ProcDate),CodeNum=x.CodeNum,ProcStatus=ToStatus(x.ProcStatus),
 				ToothNum=x.ToothNum,ToothRange=x.ToothRange,Surf=x.Surf,ProvNum=x.ProvNum??0,ProcFee=(double)x.ProcFee,UnitQty=x.UnitQty,BaseUnits=x.BaseUnits,IsLocked=x.IsLocked,Note="",Signature="" }).ToList();

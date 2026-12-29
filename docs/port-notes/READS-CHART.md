@@ -26,7 +26,7 @@ It is switched off, as all reading through the API is.
 
 **Still to join with the Treatment Plan module's part:** a new plan's type depends on whether the patient has a discount plan. Read through the API, Edit Treatment Plan chooses it itself from `HasDiscountPlan` of `getTreatPlanEdit`, and New TP only opens the window. New TP's own question to the database is asked only while treatment plans are read from there; its line is marked `READS-JOIN` and goes once both are on one branch. The grid of the plan's procedures needs nothing more: `getChartModule` has each row's `ProcNum` and each procedure's `ProcNumLab`.
 
-**Missing in the specification:** what the electronic prescribing service counts (1.7), by design. The number of a sheet's definition in its row, that a lab case's laboratory is gone, and the numbers of a group note's links are specified and come with the next generated client.
+**Missing in the specification:** what the electronic prescribing service counts (1.7), by design.
 
 **From the common parts:** `ApiScreen` (loading, events, `ETag`), the row adapter, `ApiSaveScope`, the masks and pop-ups of Family. New there: `IApiScreenAsked.IsSameOpening`, for another part or view of the same patient, which is no second opening; `CoveredWindowReads`, a window that opens covered and is filled once.
 

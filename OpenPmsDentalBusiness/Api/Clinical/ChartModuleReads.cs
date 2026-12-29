@@ -219,7 +219,7 @@ namespace OpenPmsDentalBusiness.Api.Clinical {
 			_dictMemberFacts=chartModule.MemberFacts.ToDictionary(x => x.PatNum);
 			_dictNames=ToNames(chartModule.OtherPatients);
 			FillFamily(jsonObject);
-			ListRows=ReadChartRows(chartModule.ProgressNotes,jsonObject["ProgressNotes"] as JsonArray,patNum);
+			ListRows=ReadChartRows(chartModule.ProgressNotes,patNum);
 			DateNotesNext=chartModule.NotesNext;
 			_dictSheetRows=ToSheetRows();
 			Facts=new PatientData { PatNum=patNum };
@@ -312,8 +312,8 @@ namespace OpenPmsDentalBusiness.Api.Clinical {
 				x => new Patient { PatNum=x.Key,LName=x.First().LName,FName=x.First().FName,MiddleI=x.First().MiddleI,Preferred=x.First().Preferred });
 		}
 
-		private static List<ChartRow> ReadChartRows(List<ChartModuleRow>? listChartModuleRows,JsonArray? jsonArray,long patNum) {
-			return (listChartModuleRows??new List<ChartModuleRow>()).Select((x,i) => new ChartRow(x,jsonArray![i]!.AsObject(),patNum)).ToList();
+		private static List<ChartRow> ReadChartRows(List<ChartModuleRow>? listChartModuleRows,long patNum) {
+			return (listChartModuleRows??new List<ChartModuleRow>()).Select(x => new ChartRow(x,patNum)).ToList();
 		}
 		#endregion The answer
 
@@ -477,7 +477,7 @@ namespace OpenPmsDentalBusiness.Api.Clinical {
 			if(!jsonObject.ContainsKey(nameof(ChartModule.NotesNext))) {
 				throw ApiRowValues.MakeInvalidAnswer(_operationId,nameof(ChartModule.NotesNext));
 			}
-			return new ChartOlderRows(ReadChartRows(chartModule.ProgressNotes,jsonObject["ProgressNotes"] as JsonArray,patNum),
+			return new ChartOlderRows(ReadChartRows(chartModule.ProgressNotes,patNum),
 				chartModule.ProcNotes!.GroupBy(x => x.ProcNum).ToDictionary(x => x.Key,x => x.SelectMany(y => y.Notes).ToList()),ToNames(chartModule.OtherPatients),chartModule.NotesNext);
 		}
 		#endregion The progress notes

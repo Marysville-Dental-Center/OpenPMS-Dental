@@ -7,7 +7,6 @@ using System.Collections.Generic;
 using System.Data;
 using System.Globalization;
 using System.Linq;
-using System.Text.Json.Nodes;
 using CodeBase;
 using OpenPmsDentalBusiness.Api.Rows;
 using OpenPmsDentalBusiness.Api.SetupLists;
@@ -23,13 +22,12 @@ namespace OpenPmsDentalBusiness.Api.Clinical {
 		///<summary>The day it stands under, with its time.</summary>
 		public DateTime DateTimeRow { get; }
 		public TimeSpan Time { get; }
-		///<summary>ASKED: LabCase.IsLaboratoryGone, until the generated client has it.</summary>
-		public bool IsLaboratoryGone { get; }
-		///<summary>ASKED: Sheet.SheetDefNum, until the generated client has it. 0: none.</summary>
-		public long SheetDefNum { get; }
+		public bool IsLaboratoryGone => Row.LabCase?.IsLaboratoryGone==true;
+		///<summary>0: none.</summary>
+		public long SheetDefNum => Row.Sheet?.SheetDefNum??0;
 
 		///<summary>Throws ApiException for a row without what its kind needs.</summary>
-		public ChartRow(ChartModuleRow chartModuleRow,JsonObject jsonObject,long patNum) {
+		public ChartRow(ChartModuleRow chartModuleRow,long patNum) {
 			Row=chartModuleRow;
 			PatNum=chartModuleRow.PatNum??patNum;
 			Time=ParseTime(chartModuleRow.Time,nameof(ChartModuleRow.Time));
@@ -49,8 +47,6 @@ namespace OpenPmsDentalBusiness.Api.Clinical {
 			if(details==null) {
 				throw ApiRowValues.MakeInvalidAnswer(_operationId,"a row of the progress notes");
 			}
-			IsLaboratoryGone=(bool?)jsonObject["LabCase"]?["IsLaboratoryGone"]??false;
-			SheetDefNum=(long?)jsonObject["Sheet"]?["SheetDefNum"]??0;
 		}
 
 		public static TimeSpan ParseTime(string? time,string field) {

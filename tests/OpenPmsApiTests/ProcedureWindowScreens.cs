@@ -110,7 +110,6 @@ namespace OpenPmsApi.Tests {
 
 			private JsonObject MakeGroupEmpty() {
 				JsonObject jsonObject=ToCovered(new ProcedureGroupNoteWindow { ProcNum=_procNumGroup,PatNum=_patNum,ProcStatus="EC",ETag="\"g1\"",IsLocked=false,IsSigned2=false },_patNum);
-				jsonObject["ProcGroupItemNums"]=new JsonArray();//not in the client yet
 				return jsonObject;
 			}
 

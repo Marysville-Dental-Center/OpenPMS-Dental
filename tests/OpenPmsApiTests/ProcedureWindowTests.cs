@@ -38,6 +38,7 @@ namespace OpenPmsApi.Tests {
 		private static string _folderTemp="";
 		private static ChartDb _chartDb=null!;
 		private static long _procNumSigned;
+		private static long _procNumClaimed;
 		private static long _procNumGroup;
 		private static long _procNumGroupBroken;
 		private static long _procNumGroupTwice;
@@ -106,6 +107,20 @@ namespace OpenPmsApi.Tests {
 			Crud.ProcNoteCrud.Insert(procNote);
 		}
 
+		///<summary>One claim that was sent, and an estimate of the second insurance.</summary>
+		private static void AddClaim() {
+			List<B.PatPlan> listPatPlans=B.PatPlans.Refresh(_chartDb.Anna.PatNum);
+			B.InsSub GetInsSub(int i) => Crud.InsSubCrud.SelectOne(listPatPlans[i].InsSubNum);
+			long claimNum=Crud.ClaimCrud.Insert(new B.Claim { PatNum=_chartDb.Anna.PatNum,DateService=ChartDb.DateDone,DateSent=ChartDb.DateDone.AddDays(1),ClaimStatus="S",ClaimType="P",PlanNum=GetInsSub(0).PlanNum,
+				InsSubNum=listPatPlans[0].InsSubNum,ProvTreat=_chartDb.Anna.PriProv,ProvBill=_chartDb.Anna.PriProv,ClaimFee=160,InsPayEst=90 });
+			Crud.ClaimProcCrud.Insert(new B.ClaimProc { ProcNum=_procNumClaimed,ClaimNum=claimNum,PatNum=_chartDb.Anna.PatNum,ProvNum=_chartDb.Anna.PriProv,Status=B.ClaimProcStatus.NotReceived,PlanNum=GetInsSub(0).PlanNum,
+				InsSubNum=listPatPlans[0].InsSubNum,DateCP=ChartDb.DateDone,ProcDate=ChartDb.DateDone,FeeBilled=160,InsPayEst=90,DedApplied=25,Remarks="Sample remark",CopayAmt=-1,AllowedOverride=-1,Percentage=80,
+				PercentOverride=-1,NoBillIns=false,PaidOtherIns=-1,BaseEst=108,DedEst=25,DedEstOverride=-1,InsEstTotal=90,InsEstTotalOverride=-1,PaidOtherInsOverride=-1,WriteOffEst=-1,WriteOffEstOverride=-1 });
+			Crud.ClaimProcCrud.Insert(new B.ClaimProc { ProcNum=_procNumClaimed,PatNum=_chartDb.Anna.PatNum,ProvNum=_chartDb.Anna.PriProv,Status=B.ClaimProcStatus.Estimate,PlanNum=GetInsSub(1).PlanNum,
+				InsSubNum=listPatPlans[1].InsSubNum,DateCP=ChartDb.DateDone,ProcDate=ChartDb.DateDone,FeeBilled=0,CopayAmt=-1,AllowedOverride=-1,Percentage=50,PercentOverride=-1,PaidOtherIns=90,BaseEst=40,
+				DedEst=0,DedEstOverride=-1,InsEstTotal=40,InsEstTotalOverride=-1,PaidOtherInsOverride=-1,WriteOffEst=-1,WriteOffEstOverride=-1 });
+		}
+
 		///<summary>A procedure and a group note whose signatures are valid, a group note that got another procedure after it was signed, and one with a procedure that is linked twice, its two signatures made
 		///over the one order of the links and over the other.</summary>
 		private static void AddSigned() {
@@ -123,6 +138,8 @@ namespace OpenPmsApi.Tests {
 			procedureSigned.UserNum=userNum;
 			AddNote(procedureSigned,x => Sign(B.Procedures.GetSignatureKeyData(x)));
 			_procNumSigned=procedureSigned.ProcNum;
+			_procNumClaimed=Make("D2391",B.ProcStat.C).ProcNum;
+			AddClaim();
 			long MakeGroup(bool isBrokenAfter,bool isTwice=false) {
 				B.Procedure procedureGroup=Make(B.ProcedureCodes.GroupProcCode,B.ProcStat.EC);
 				procedureGroup.Note="Sample note of the visit.\r\nSecond line.";
@@ -157,7 +174,7 @@ namespace OpenPmsApi.Tests {
 			public readonly Dictionary<string,JsonObject> DictAnswers=new Dictionary<string,JsonObject>();
 
 			public ProcPractice(FakeApiServer fakeApiServer):base(fakeApiServer) {
-				foreach(long procNum in new[] { _procNumSigned,_chartDb.ProcNumDone,_chartDb.ProcNumPlan }) {
+				foreach(long procNum in new[] { _procNumSigned,_procNumClaimed,_chartDb.ProcNumDone,_chartDb.ProcNumPlan }) {
 					DictAnswers[PATH+procNum+"/EditData"]=MakeEdit(procNum);
 				}
 				foreach(long procNum in new[] { _procNumGroup,_procNumGroupBroken,_procNumGroupTwice,_procNumGroupOtherDate }) {
@@ -207,6 +224,8 @@ namespace OpenPmsApi.Tests {
 				jsonObject["Payments"]=ToRows(loadData.ListPaymentsForProc);
 				jsonObject["Adjustments"]=ToRows(loadData.ArrAdjustments);
 				jsonObject["RefAttaches"]=ToRows(loadData.ListRefAttaches);
+				jsonObject["ClaimProcs"]=ToRows(loadData.ListClaimProcsForProc);
+				jsonObject["Claims"]=ToRows(loadData.ListClaims.Where(x => loadData.ListClaimProcsForProc.Any(y => y.ClaimNum==x.ClaimNum)));
 				return jsonObject;
 			}
 
@@ -222,12 +241,12 @@ namespace OpenPmsApi.Tests {
 					DateEntryC=DateOnly.FromDateTime(procedure.DateEntryC),ProvNum=procedure.ProvNum,ETag="\"g"+procNum+"\"",IsLocked=procedure.IsLocked,Note=procNote.Note,ProcNoteNum=procNote.ProcNoteNum,
 					EntryDateTime=procNote.EntryDateTime,UserNum=procNote.UserNum,UserNum2=procNote.UserNum2,IsSigned=procNote.Signature!="",IsSigned2=procNote.Signature2!="",
 					Signed=ToSigned(procNote.Signature,procNote.SigIsTopaz),Signed2=ToSigned(procNote.Signature2,procNote.SigIsTopaz2),ProcNums=listProcGroupItems.Select(x => x.ProcNum).ToList(),
+					ProcGroupItemNums=listProcGroupItems.Select(x => x.ProcGroupItemNum).ToList(),
 					Procedures=listProcGroupItems.Select(x => x.ProcNum).Distinct().Select(x => B.Procedures.GetOneProc(x,false)).Select(x => new ProcedureGroupNoteWindowProceduresItem { ProcNum=x.ProcNum,CodeNum=x.CodeNum,
 						ProcDate=DateOnly.FromDateTime(x.ProcDate),ProcStatus=x.ProcStatus.ToString(),ProvNum=x.ProvNum,ProcFee=(decimal)x.ProcFee,UnitQty=x.UnitQty,BaseUnits=x.BaseUnits,ToothNum=x.ToothNum,
 						ToothRange=x.ToothRange,Surf=x.Surf,IsLocked=x.IsLocked,ETag="\"p"+x.ProcNum+"\"",MultiVisit=GetMultiVisit(x.ProcNum),
 						IsLingualClassV=B.ProcLingualClassVs.GetForProcs(new List<long> { x.ProcNum }).Contains(x.ProcNum) }).ToList() });
 				jsonObject["Covers"]=new JsonObject { ["PatNums"]=new JsonArray(procedure.PatNum) };
-				jsonObject["ProcGroupItemNums"]=new JsonArray(listProcGroupItems.Select(x => (JsonNode)x.ProcGroupItemNum).ToArray());//asked for; not in the client yet
 				return jsonObject;
 			}
 		}
@@ -507,14 +526,15 @@ namespace OpenPmsApi.Tests {
 		[TestMethod]
 		[Timeout(180000)]
 		public void AProcedure_LooksTheSame_FromTheDatabase_AndFromTheApi() {
-			foreach(long procNum in new[] { _procNumSigned,_chartDb.ProcNumDone }) {
+			foreach(long procNum in new[] { _procNumSigned,_procNumClaimed,_chartDb.ProcNumDone }) {
 				WindowRig.Run(() => {
 					List<string> listTexts=new List<string>();
 					foreach(bool isApi in new[] { false,true }) {
 						using Rig rig=new Rig(isApi);
 						using FormProcEdit formProcEdit=rig.OpenEdit(procNum);
 						listTexts.Add(GetText(formProcEdit));
-						Assert.IsTrue((bool)typeof(FormProcEdit).GetMethod("IsNoteSignedAtLoad",FLAGS)!.Invoke(formProcEdit,null)!,isApi ? "API" : "database");
+						Assert.AreEqual(procNum!=_procNumClaimed,(bool)typeof(FormProcEdit).GetMethod("IsNoteSignedAtLoad",FLAGS)!.Invoke(formProcEdit,null)!,isApi ? "API" : "database");
+						Assert.IsTrue(procNum!=_procNumClaimed || Get<GridOD>(formProcEdit,"gridIns").ListGridRows.Count==2,"The claim's line and the estimate.");
 						Assert.IsTrue(Get<SignatureBoxWrapper>(formProcEdit,"signatureBoxWrapper").IsValid || procNum!=_procNumSigned,isApi ? "API" : "database");
 					}
 					Assert.AreEqual(listTexts[0],listTexts[1]);
