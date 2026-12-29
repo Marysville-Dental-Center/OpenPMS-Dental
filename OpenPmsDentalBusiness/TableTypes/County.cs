@@ -15,6 +15,11 @@ namespace OpenPmsDentalBusiness{
 		///<summary>Not a database field. This is the unaltered CountyName. Used for Update.</summary>
 		[CrudColumn(IsNotDbColumn=true)]
 		public string CountyNameOld;
+
+		///<summary></summary>
+		public County Copy() {
+			return (County)MemberwiseClone();
+		}
 	}
 
 

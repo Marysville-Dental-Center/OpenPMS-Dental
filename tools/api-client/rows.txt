@@ -274,8 +274,6 @@ Commlog+OfNewEntry the change of an entry that the window's own autosave made (C
 # Only read: the claims' tables, in getClaimEdit, getClaimPaymentEdit and the other windows' answers.
 Claim
 Claim!save the claims' windows save it (ApiClaims)
-Claim.AttachedImages the specification does not serve it yet: Edit Claim shows it, and the claim form prints it
-Claim.AttachedModels the specification does not serve it yet: Edit Claim shows it, and the claim form prints it
 Claim.SecurityHash the program's own hash, which is no longer checked
 ClaimProc
 ClaimProc!save the claims' windows save it (ApiClaims)
@@ -330,13 +328,22 @@ CodeSystem
 CodeSystem!save an import fills the table
 Snomed
 Snomed!save an import fills the table
+Snomed?Search The words of a code, looked for in the code and the description
 Loinc
 Loinc!save an import fills the table
+Loinc?Search The words of a code, looked for in the code and the description
 RxNorm
 RxNorm!save an import fills the table
+RxNorm?Search The words of a drug, looked for in the code and the description
+RxNorm?SearchBy How Search is meant: the text, its words, or the whole code
+RxNorm?HasMmslCode Those with a code of the medication list, or those without
+RxNorm?HasDigits Those with a digit in the description, such as a strength, or those without
 Icd10
 Icd10!save an import fills the table
+Icd10?Search The words of a code, looked for in the code and the description
 Cpt
 Cpt!save an import fills the table
+Cpt?Search The words of a code, looked for in the code and the description
 Hcpcs
 Hcpcs!save an import fills the table
+Hcpcs?Search The words of a code, looked for in the code and the description

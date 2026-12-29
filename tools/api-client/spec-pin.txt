@@ -174,8 +174,9 @@
 # To bf045cb with an e-mail that may have gone although it stands as failed (IsSendInDoubt), and the answer to the question before it is sent again (Confirm of sendEmailMessage).
 # To 16b77ef with a procedure that has no status (None in the windows' answers), what a CareCredit response changes, and the birth dates of reports and files. Commlog is among the tables now, read by its list (listCommlogs).
 # To 5ce2889 with Edit Patient and a patient's referrals as whole windows (PatientEditWindow, getPatientReferrals), the next chart number, the address check, the cards that X-Charge keeps, a program link's token, the files that belong to no patient, the counties in memory, and the right to delete an e-mail (EmailMessageDelete).
+# To 0a19419 with one person at a time in Edit Claim (its five lock operations) and the rest of that window's answer, the claim forms as the API fills them (fillClaimForms, logClaimFormOutput), what a printing leaves in the audit trail (logPrinting), the family's insurance plans to choose from (getInsPlansToChoose), the update history, and what the Chart and Treatment Plan modules' answers lacked.
 # Move the pin to the first tag's commit in a package of its own.
 repository=https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API
-commit=5ce28890f1a056de02eda752277c15c1a894a5ee
+commit=0a1941950ba088862a2fd49664c27738a07a3846
 version=1.0.0-draft
-bundle-sha256=5951af7df6b805268db8e5d7a45c9e92a36f6bfb9120beb2997d0b29775e958e
+bundle-sha256=2a9394cc40867304cf0b506e4811b1ed615ad61cb9849a2ffbca6df34774251d

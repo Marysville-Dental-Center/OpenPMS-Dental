@@ -1525,3 +1525,14 @@ getMaintRecordValueFile
 getMaintStepPicture
 uploadMaintFile
 getMedLabMessage
+# Edit Claim is one person's at a time; the claim forms as the API fills them; what was printed, for the audit trail (docs/specs/api-reads.md, section 5).
+getClaimEditLock
+takeClaimEditLock
+keepClaimEditLock
+releaseClaimEditLock
+giveBackClaimEditLock
+fillClaimForms
+logClaimFormOutput
+logPrinting
+# The family's insurance plans to choose from (Select Insurance Plan).
+getInsPlansToChoose

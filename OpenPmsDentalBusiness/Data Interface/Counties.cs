@@ -7,6 +7,62 @@ using System.Reflection;
 namespace OpenPmsDentalBusiness{
   ///<summary></summary>
 	public class Counties{
+		#region CachePattern
+		///<summary>Filled from the lists in memory of the OpenPMS API, which hears of every change. A window that reads from the database reads there (Refresh, GetAll): no signal renews this.</summary>
+		private class CountyCache:CacheListAbs<County> {
+			protected override List<County> GetCacheFromDb() {
+				return GetAll();
+			}
+			protected override List<County> TableToList(DataTable table) {
+				return Crud.CountyCrud.TableToList(table);
+			}
+			protected override County Copy(County county) {
+				County countyCopy=county.Copy();
+				countyCopy.CountyNameOld=countyCopy.CountyName;
+				return countyCopy;
+			}
+			protected override DataTable ListToTable(List<County> listCounties) {
+				return Crud.CountyCrud.ListToTable(listCounties,"County");
+			}
+			protected override void FillCacheIfNeeded() {
+				Counties.GetTableFromCache(false);
+			}
+		}
+
+		private static CountyCache _countyCache=new CountyCache();
+
+		///<summary>By name.</summary>
+		public static List<County> GetDeepCopy(bool isShort=false) {
+			return _countyCache.GetDeepCopy(isShort);
+		}
+
+		public static List<County> GetWhere(Predicate<County> match,bool isShort=false) {
+			return _countyCache.GetWhere(match,isShort);
+		}
+
+		public static DataTable RefreshCache() {
+			return GetTableFromCache(true);
+		}
+
+		public static void FillCacheFromTable(DataTable table) {
+			Meth.NoCheckMiddleTierRole();
+			_countyCache.FillCacheFromTable(table);
+		}
+
+		public static DataTable GetTableFromCache(bool doRefreshCache) {
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				DataTable table=Meth.GetTable(MethodBase.GetCurrentMethod(),doRefreshCache);
+				_countyCache.FillCacheFromTable(table);
+				return table;
+			}
+			return _countyCache.GetTableFromCache(doRefreshCache);
+		}
+
+		public static void ClearCache() {
+			_countyCache.ClearCache();
+		}
+		#endregion CachePattern
+
 		///<summary>Gets county names similar to the one provided.</summary>
 		public static List<County> Refresh(string name){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
