@@ -442,7 +442,7 @@ namespace OpenPmsDentalBusiness {
 					HandlePaySimpleException(ex,psCustomerId);
 					throw;
 				}
-				cc.PaySimpleToken=apiResponse.PaySimpleToken;
+				SetToken(cc,apiResponse.PaySimpleToken,clinicNum);
 				//If the user doesn't want Open Dental to store their account id, we will let them continue entering their CC info.
 				if(!isOneTimePayment && cc.CreditCardNum>0 && !Api.Ledger.LedgerCalls.IsOn()) {//MA-ROUTE-LEDGER: with the area on it goes with the transaction's result
 					CreditCards.Update(cc);
@@ -470,7 +470,7 @@ namespace OpenPmsDentalBusiness {
 			long customerId,long patNum,bool isAch,CreditCardSource ccSource)
 		{
 			try {
-				return PaySimpleApi.PostPayment(paySimpleCredentials,postData,ccSource);
+				return WithAccount(PaySimpleApi.PostPayment(paySimpleCredentials,postData,ccSource),accountId);
 			}
 			catch(PaySimpleResultUnknownException ex) {
 				ex.DoNothing();
@@ -494,8 +494,25 @@ namespace OpenPmsDentalBusiness {
 				if(paySimplePaymentStatus==null || paySimplePaymentStatus.Id<=0) {
 					throw;
 				}
-				return PaySimpleApi.ToSaleResponse(paySimplePaymentStatus,ccSource);
+				return WithAccount(PaySimpleApi.ToSaleResponse(paySimplePaymentStatus,ccSource),accountId);
 			}
+		}
+
+		///<summary>Gives a card its PaySimple number, and with a new one the clinic whose account has it: a removal asks that clinic's account. Doesn't store it.</summary>
+		public static void SetToken(CreditCard creditCard,string paySimpleToken,long clinicNum) {
+			if(creditCard.PaySimpleToken==paySimpleToken) {
+				return;
+			}
+			creditCard.PaySimpleToken=paySimpleToken;
+			creditCard.ClinicNum=clinicNum==-1 ? Clinics.ClinicNum : clinicNum;
+		}
+
+		///<summary>The answer with the account that was charged, when PaySimple leaves its number out: a saved card must not lose its own for a 0.</summary>
+		private static ApiResponse WithAccount(ApiResponse apiResponse,long accountId) {
+			if(apiResponse.PaySimpleToken=="0" && accountId>0) {
+				apiResponse.PaySimpleToken=accountId.ToString(CultureInfo.InvariantCulture);
+			}
+			return apiResponse;
 		}
 
 		///<summary>The PaySimple customer ID linked to patNum, or 0. No vendor call.</summary>
@@ -621,7 +638,7 @@ namespace OpenPmsDentalBusiness {
 				long psCustomerId=GetCustomerIdForPat(pat.PatNum,pat.FName,pat.LName,clinicNum);
 				try {
 					ApiResponse apiResponse=AddACHAccount(psCustomerId,routingNumber,acctNumber,bankName,isCheckings,clinicNum);
-					cc.PaySimpleToken=apiResponse.PaySimpleToken;
+					SetToken(cc,apiResponse.PaySimpleToken,clinicNum);
 				}
 				catch(PaySimpleException ex) {
 					HandlePaySimpleException(ex,psCustomerId);
@@ -773,8 +790,9 @@ namespace OpenPmsDentalBusiness {
 					result+="*";
 				}
 				if(!string.IsNullOrWhiteSpace(ccNum)) {
-					result+=ccNum.Substring(ccNum.Length-4)+Environment.NewLine;//last 4 digits of card number only.
+					result+=ccNum.Substring(Math.Max(0,ccNum.Length-4));//last 4 digits of card number only.
 				}
+				result+=Environment.NewLine;
 				if(ccExpMonth>=0 && ccExpYear>=0) {
 					result+="Exp Date".PadRight(xright-xleft,'.')+ccExpMonth.ToString().PadLeft(2,'0')+(ccExpYear%100)+Environment.NewLine;
 				}

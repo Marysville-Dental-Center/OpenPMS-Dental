@@ -155,6 +155,65 @@ namespace BPAYTests {
 			}
 		}
 
+		///<summary>A sale on a saved card or bank account: the receipt has the last four digits of the card, not of PaySimple's number for it, and an answer without that number leaves the saved one as it is.
+		///(Before, the saved card got the number 0 and could not be charged any more.)</summary>
+		[TestMethod]
+		public void PaySimple_ASaleOnASavedCard_ShowsItsDigits_AndKeepsIt() {
+			SetUpPaySimple();
+			foreach(CreditCardSource creditCardSource in new[] { CreditCardSource.PaySimple,CreditCardSource.PaySimpleACH }) {
+				_fakeHttpHandler.SetDefault((request,ct) => System.Threading.Tasks.Task.FromResult(FakeHttpHandler.MakeResponse(HttpStatusCode.OK,PaySimpleJson("Posted","null","50.00"))));
+				(Patient patient,Payment payment)=NewPayment();
+				CreateCard(patient,creditCardSource,paySimpleToken:"7300000001");
+				List<string> listMessages=LedgerWindowRig.Run(() => {
+					FormPayment formPayment=Open(patient,payment);
+					LedgerWindowRig.WithOpen(formPayment,() => formPayment.MakePaySimpleTransaction());
+				},funcDialog:PressSaveOn<FormPaySimple>);
+				string text=creditCardSource+"\n"+string.Join("\n",listMessages);
+				string receipt=Payments.GetPayment(payment.PayNum).Receipt??"";
+				StringAssert.Contains(receipt,"*1111\r\n",text);
+				Assert.IsFalse(receipt.Contains("0001"),text);
+				CreditCard creditCardStored=CreditCards.RefreshAll(patient.PatNum).Single();
+				Assert.AreEqual("7300000001|"+creditCardSource,creditCardStored.PaySimpleToken+"|"+creditCardStored.CCSource,text);
+			}
+		}
+
+		///<summary>A card that was only written down, by another clinic, gets its number from the account of the payment's clinic: the card is that clinic's from then on, and its removal asks that account.
+		///A bank account that takes its place is a bank account.</summary>
+		[TestMethod]
+		public void PaySimple_ANewNumberOnASavedCard_IsOfTheClinicThatChargedIt() {
+			SetUpPaySimple();
+			foreach(bool isAch in new[] { false,true }) {
+				_fakeHttpHandler.SetDefault((request,ct) => System.Threading.Tasks.Task.FromResult(FakeHttpHandler.MakeResponse(HttpStatusCode.OK,PaySimpleJson("Posted","7300000005","50.00"))));
+				Patient patient=NewPayment().patient;
+				CreditCard creditCard=CreateCard(patient,CreditCardSource.None);
+				creditCard.ClinicNum=1;
+				CreditCards.Update(creditCard);
+				List<string> listMessages=LedgerWindowRig.Run(() => {
+					using FormPaySimple formPaySimple=new FormPaySimple(2,patient,50,creditCard);
+					formPaySimple.ShowDialog();
+				},funcDialog:form => {
+					if(!(form is FormPaySimple)) {
+						return false;
+					}
+					LedgerWindowRig.Get<OpenPmsDental.UI.TabControl>(form,"tabControl").SelectedTab=LedgerWindowRig.Get<OpenPmsDental.UI.TabPage>(form,isAch ? "tabACH" : "tabCredit");
+					LedgerWindowRig.Get<OpenPmsDental.UI.CheckBox>(form,isAch ? "checkOneTimePaymentACH" : "checkOneTimePayment").Checked=false;
+					if(isAch) {
+						LedgerWindowRig.Get<Control>(form,"textRoutingNumber").Text="131111114";
+						LedgerWindowRig.Get<Control>(form,"textCheckSaveNumber").Text="7511111111";
+						LedgerWindowRig.Get<Control>(form,"textBankName").Text="Example Bank";
+					}
+					else {
+						LedgerWindowRig.Get<Control>(form,"textCardNumber").Text="4111111111111111";
+					}
+					return PressSaveOn<FormPaySimple>(form);
+				});
+				string text=isAch+"\n"+string.Join("\n",listMessages);
+				CreditCard creditCardStored=CreditCards.RefreshAll(patient.PatNum).Single();
+				Assert.AreEqual("7300000005|2|"+(isAch ? CreditCardSource.PaySimpleACH : CreditCardSource.PaySimple),
+					creditCardStored.PaySimpleToken+"|"+creditCardStored.ClinicNum+"|"+creditCardStored.CCSource,text);
+			}
+		}
+
 		[TestMethod]
 		public void PaySimple_TheOriginal_IsFoundByItsNumber() {
 			Payment charge(double payAmt,decimal amount) => new Payment { PayAmt=payAmt,PaymentSource=CreditCardSource.PaySimple,

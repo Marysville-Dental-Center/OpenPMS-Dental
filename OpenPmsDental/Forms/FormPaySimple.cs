@@ -354,7 +354,6 @@ namespace OpenPmsDental {
 				&& _creditCard!=null //if the user selected a saved CC
 				&& !string.IsNullOrWhiteSpace(_creditCard.PaySimpleToken)) //there is a stored token for this card
 			{
-				cardNumber=_creditCard.PaySimpleToken;
 				expYear=_creditCard.CCExpiration.Year;
 				expMonth=_creditCard.CCExpiration.Month;
 			}
@@ -401,14 +400,11 @@ namespace OpenPmsDental {
 			string accountNumber=textCheckSaveNumber.Text;
 			//if the user has chosen to store CC tokens and the stored CC has a token and the token is not expired,
 			//then use it instead of the CC number and CC expiration.
-			if(!checkOneTimePaymentACH.Checked
+			bool isSavedAccount=!checkOneTimePaymentACH.Checked
 				&& _creditCard!=null //if the user selected a saved CC
 				&& !string.IsNullOrWhiteSpace(_creditCard.PaySimpleToken) //there is a stored token for this card
-				&& _creditCard.IsPaySimpleACH())
-			{
-				accountNumber=_creditCard.PaySimpleToken;
-			}
-			else if(PIn.Bool(ProgramProperties.GetPropVal(_program.ProgramNum,PaySimple.PropertyDescs.PaySimplePreventSavingNewCC,_clinicNum))) {
+				&& _creditCard.IsPaySimpleACH();
+			if(!isSavedAccount && PIn.Bool(ProgramProperties.GetPropVal(_program.ProgramNum,PaySimple.PropertyDescs.PaySimplePreventSavingNewCC,_clinicNum))) {
 				MsgBox.Show(this,"Cannot add a new ACH payment.");
 				return null;
 			}
@@ -459,7 +455,7 @@ namespace OpenPmsDental {
 			if(checkOneTimePaymentACH.Checked) {//not storing the account token
 				return apiResponseRetVal;
 			}
-			CreditCardSource source=_creditCard?.CCSource??CreditCardSource.PaySimpleACH;
+			CreditCardSource source=_creditCard!=null && _creditCard.IsPaySimpleACH() ? _creditCard.CCSource : CreditCardSource.PaySimpleACH;//also on a saved card that had no number of PaySimple's
 			string numberMasked=StringTools.TruncateBeginning(textCheckSaveNumber.Text,4).PadLeft(textCheckSaveNumber.Text.Length,'*');
 			if(_isAddingCard) {
 				UpsertCreditCard(apiResponseRetVal,numberMasked,source,DateTime.MinValue);//no money moved
@@ -482,7 +478,7 @@ namespace OpenPmsDental {
 			}
 			_creditCard.CCNumberMasked=creditCardNumberMasked;
 			_creditCard.Zip=textZipCode.Text;
-			_creditCard.PaySimpleToken=apiResponse.PaySimpleToken;
+			PaySimple.SetToken(_creditCard,apiResponse.PaySimpleToken,_clinicNum);
 			_creditCard.CCSource=creditCardSource;
 			if(FuncStartCard!=null) {//MA-ROUTE-LEDGER: with the transaction's result
 				CreditCardToSave=_creditCard;

@@ -470,3 +470,18 @@ back the whole payment, $120.00."; when no payment there has the number, and for
 The window reads the patient's payments in the background when Void or Return is chosen; as long as they are not there, the question says "whatever amount was entered".
 
 Tests: `tests/BPAYTests/GiveBackTests`: `PaySimple_SaysThatTheWholePaymentGoesBack`, `PaySimple_TheOriginal_IsFoundByItsNumber`.
+
+## Afterwards: a sale on a saved card at PaySimple
+
+2026-12-29. No schema change, no layout change, no new text.
+
+- **The receipt** of a sale on a saved card or bank account had the last four digits of PaySimple's number for it, not of the card. `FormPaySimple` now gives the receipt the masked number that the window shows, as the
+  receipt of a recurring charge has it. A receipt without a number no longer runs into the next line.
+- **An answer without the account's number** (`AccountId`) was written onto the saved card as 0. `PaySimple.PostPaymentReconciled` now answers with the account that was charged.
+- **The clinic of a saved card** (`creditcard.ClinicNum`) says whose PaySimple account a removal asks. It was set for a new row only: a card that another clinic had written down, or whose number was cleared, got its new
+  number from the account of the payment's clinic and kept the old clinic. `PaySimple.SetToken` sets both, in the window, in a sale and in a recurring charge.
+- **A bank account entered on such a row** kept the row's `CCSource`, so that it was charged as a card the next time. It is `PaySimpleACH` now.
+
+While the ledger is saved through the OpenPMS API, the card is stored with the transaction's result: the API sets these.
+
+Tests: `tests/BPAYTests/GiveBackTests`: `PaySimple_ASaleOnASavedCard_ShowsItsDigits_AndKeepsIt` and `PaySimple_ANewNumberOnASavedCard_IsOfTheClinicThatChargedIt` (a card and a bank account each).

@@ -1040,6 +1040,10 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - **A void or refund never changes a saved card.** In PaySimple's window it wrote the card or bank account of the payment that was given back onto the saved card that was selected; when they were not the same, the
   next charge on the saved card went to the other one. X-Charge's void did it for a saved card without a token of its own. Open the saved cards of a patient whose PaySimple payment was voided or refunded this way
   and compare the card's number with the payment if you are in doubt.
+- **The receipt of a PaySimple payment with a saved card or bank account shows the last four digits of that card or account.** Before, it showed four digits of the number that PaySimple uses for it.
+- **A saved card belongs to the clinic whose PaySimple account knows it.** A card that one clinic wrote down and another clinic charged first stayed with the first clinic: deleting it asked the wrong PaySimple account.
+  A bank account that is entered on such a card is now saved as a bank account.
+- A saved card or bank account stays usable when PaySimple's answer to a payment leaves out its number. Before, the number 0 was saved for it, and the next charge failed.
 - **Global Payments V1's terminal waits up to 190 seconds for the patient,** as PayConnect's does. Before, Open PMS gave up after 100 seconds, while the terminal could still charge the card.
 - **With several clinics, a card transaction is sent with the right clinic's account.** Global Payments V1's web page charges the card on the account of the payment's clinic, and its refunds and voids, as X-Web's,
   go to the account that made the charge. Before, they went to the account of the patient's clinic: a refund or void of another clinic's charge was refused, or the money went to the wrong clinic's account.

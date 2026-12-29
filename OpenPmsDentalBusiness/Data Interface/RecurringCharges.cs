@@ -1197,7 +1197,7 @@ namespace OpenPmsDentalBusiness {
 				Success++;
 				CreditCard ccCur=CreditCards.GetOne(chargeData.RecurringCharge.CreditCardNum);
 				if(ccCur!=null && ccCur.PaySimpleToken!=response.PaySimpleToken) {
-					ccCur.PaySimpleToken=response.PaySimpleToken;
+					PaySimple.SetToken(ccCur,response.PaySimpleToken,clinicNumCur);
 					CreditCards.Update(ccCur);
 				}
 				//add to strbuilder that will be written to txt file and to the payment note
