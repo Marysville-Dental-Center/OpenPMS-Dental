@@ -50,7 +50,7 @@ namespace FB2Tests {
 
 			public void Open() {
 				FormOpenDental.PatNumCur=PatNum;
-				Window=new FormPerio(Patients.GetPat(PatNum),new List<Procedure>()) { FuncDictationHost=() => null,TimeProviderAutoSave=Clock,ShowInTaskbar=false,Opacity=0 };
+				Window=new FormPerio(Patients.GetPat(PatNum)) { FuncDictationHost=() => null,TimeProviderAutoSave=Clock,ShowInTaskbar=false,Opacity=0 };
 				Window.Show();
 				Application.DoEvents();
 			}

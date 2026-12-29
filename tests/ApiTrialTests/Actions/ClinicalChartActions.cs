@@ -818,7 +818,7 @@ namespace ApiTrialTests.Actions {
 		}
 
 		private static void InPerio(TrialContext trialContext,Action<FormPerio> action) {
-			Show(trialContext,new FormPerio(GetPatient(trialContext),Procedures.Refresh(trialContext.Keys["patient"])),action);
+			Show(trialContext,new FormPerio(GetPatient(trialContext)),action);
 		}
 		#endregion Perio
 	}

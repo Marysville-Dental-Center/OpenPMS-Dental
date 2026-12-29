@@ -14,6 +14,7 @@ using CodeBase;
 using OpenPmsDental.UI;
 using OpenPmsDental.UI.Voice;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.Clinical;
 using SparksToothChart;
 using WpfControls.UI;
@@ -28,8 +29,6 @@ namespace OpenPmsDental{
 		private List<Def> _listDefsMiscColors;
 		///<summary>Gets a list of missing teeth as strings on load. Includes "1"-"32", and "A"-"Z".</summary>
 		private List<string> _listMissingTeeth;
-		///<summary>This is not a list of valid procedures.  The only values to be trusted in this list are the ToothNum and CodeNum.  Never used.</summary>
-		private List<Procedure> _listProcedures;
 		private Patient _patient;
 		//private int pagesPrinted;
 		private PerioCell _perioCellCurLocation;
@@ -44,7 +43,7 @@ namespace OpenPmsDental{
 
 		#region Constructor
 		///<summary></summary>
-		public FormPerio(Patient patient,List<Procedure> listProcedures)
+		public FormPerio(Patient patient)
 		{
 			//
 			// Required for Windows Form Designer support
@@ -56,7 +55,6 @@ namespace OpenPmsDental{
 			LayoutMenu();
 			_patient=patient;
 			contrPerio.PatNum=patient.PatNum;
-			_listProcedures=listProcedures;
 			Lan.F(this);
 		}
 		#endregion Constructor
@@ -81,7 +79,11 @@ namespace OpenPmsDental{
 			if(ClinicalCalls.IsOn()) {
 				PerioExam perioExamNew=new PerioExam { PatNum=_patient.PatNum,ExamDate=FuncToday().Date,
 					ProvNum=Security.CurUser.ProvNum!=0 ? Security.CurUser.ProvNum : _patient.SecProv!=0 ? _patient.SecProv : _patient.PriProv };
-				PerioSaves.Create(this,perioExamNew,kind,GetSkippedTeeth(),perioExamNumCopied:perioExamNumCopied);
+				List<int> listSkippedTeeth=GetSkippedTeeth();
+				using(Reads_Saves()) {
+					List<PerioMeasure> listPerioMeasures=PerioSaves.Create(this,perioExamNew,kind,listSkippedTeeth,perioExamNumCopied:perioExamNumCopied);
+					Reads_ExamAdded(perioExamNew,listPerioMeasures,listSkippedTeeth);
+				}
 				_perioExam=perioExamNew;
 				_perioExamNumNew=_perioExam.PerioExamNum;//SCRIBE-5b
 				return;
@@ -295,7 +297,7 @@ namespace OpenPmsDental{
 			List<int> listSkippedTeeth=new List<int>();
 			if(contrPerio.ListPerioExams.Count > 0) {
 				//set skipped teeth based on the last exam in the list: 
-				listSkippedTeeth=PerioMeasures.GetSkipped(contrPerio.ListPerioExams[contrPerio.ListPerioExams.Count-1].PerioExamNum);
+				listSkippedTeeth=GetSkippedOfLastExam();
 			}
 			//For patient's first perio chart, any teeth marked missing are automatically marked skipped.
 			if(contrPerio.ListPerioExams.Count != 0 && !PrefC.GetBool(PrefName.PerioSkipMissingTeeth)) {
@@ -414,6 +416,15 @@ namespace OpenPmsDental{
 
 		///<summary>After this method runs, the selected index is usually set.</summary>
 		private void RefreshListExams(bool skipRefreshMeasures=false) {
+			if(_windowReads!=null) {//READS-CHART: the window's own, with what has come meanwhile
+				if(!skipRefreshMeasures) {
+					_isExamListKept=false;
+					TakeWaiting();
+					contrPerio.ListPerioExams=PerioChartData.Sort(contrPerio.ListPerioExams);
+				}
+				FillListExams();
+				return;
+			}
 			if(!skipRefreshMeasures || !_isExamListKept) {//the chart is not loaded again when the measures are not, so the list keeps the order that goes with it
 				_isExamListKept=false;
 				//most recent date at the bottom
@@ -565,7 +576,7 @@ namespace OpenPmsDental{
 		#region Methods - Event Handlers public
 		public override void ProcessSignalODs(List<Signalod> listSignals) {
 			//This signal comes in when another workstation edits this patient's perio exams.
-			if(_perioExam!=null && listSignals.Any(x=>x.FKeyType==KeyType.PatNum && x.FKey==_perioExam.PatNum && x.IType==InvalidType.PerioExams)) {
+			if(_windowReads==null && _perioExam!=null && listSignals.Any(x=>x.FKeyType==KeyType.PatNum && x.FKey==_perioExam.PatNum && x.IType==InvalidType.PerioExams)) {
 				if(contrPerio.HasUnsavedReadings) {
 					return;//Loading the exams again would drop them. The next save finds out whether this exam was changed.
 				}
@@ -659,10 +670,15 @@ namespace OpenPmsDental{
 			if(!Security.IsAuthorized(EnumPermType.PerioEditCopy,true)) {
 				butCopyPrevious.Visible=false;
 			}
-			//Procedure[] procList=Procedures.Refresh(PatCur.PatNum);
-			List<ToothInitial> listToothInitials=ToothInitials.GetPatientData(_patient.PatNum);
-			_listMissingTeeth=ToothInitials.GetMissingOrHiddenTeeth(listToothInitials);
-			RefreshListExams();
+			if(ApiRouting.IsReadInThisBuild(ApiArea.Clinical)) {//READS-CHART
+				Reads_Load();
+			}
+			else {
+				//Procedure[] procList=Procedures.Refresh(PatCur.PatNum);
+				List<ToothInitial> listToothInitials=ToothInitials.GetPatientData(_patient.PatNum);
+				_listMissingTeeth=ToothInitials.GetMissingOrHiddenTeeth(listToothInitials);
+				RefreshListExams();
+			}
 			gridODExam.SetSelected(contrPerio.ListPerioExams.Count-1,true);//this works even if no items.
 			checkShowPreviousExams.Checked=PerioMeasures.GetShowPreviousExams(Security.CurUser.UserNum);
 			checkShowPreviousProbing.Checked=PerioMeasures.GetShowPreviousProbing(Security.CurUser.UserNum);
@@ -683,6 +699,13 @@ namespace OpenPmsDental{
 			contrPerio.FitToSize=true;
 			contrPerio_ResizeFit(this,EventArgs.Empty);
 			WindowState=FormWindowState.Maximized;
+			if(!Reads_Open()) {
+				LoadCharting();
+			}
+		}
+
+		///<summary>Once the exams are there.</summary>
+		private void LoadCharting() {
 			LoadVoiceCharting();//SCRIBE-5b
 			LoadAutoSave();
 			Plugins.HookAddCode(this,"FormPerio.Load_end");
@@ -1179,9 +1202,12 @@ namespace OpenPmsDental{
 				return;
 			}
 			int selectedIndex=gridODExam.GetSelectedIndex();
-			if(!ClinicalL.TrySave(() => PerioExams.Delete(_perioExam))) {
-				return;
+			using(Reads_Saves()) {
+				if(!ClinicalL.TrySave(() => PerioExams.Delete(_perioExam))) {
+					return;
+				}
 			}
+			Reads_ExamDeleted(_perioExam.PerioExamNum);
 			RefreshListExams();
 			if(selectedIndex < gridODExam.ListGridRows.Count) {
 				gridODExam.SetSelected(selectedIndex,true);
@@ -1235,13 +1261,11 @@ namespace OpenPmsDental{
 			if(!ClinicalL.TrySave(SaveExamShown)) {
 				return;
 			}
-			contrPerio.ListPerioExams=PerioExams.Refresh(_patient.PatNum);//refresh instead
-			contrPerio.ListPerioMeasures=PerioMeasures.GetForPatient(_patient.PatNum);
+			RefreshExams();
 			FillGrid();
 			//Its own window, not a dialog (owner, 2026-11-26): it can be moved to another monitor and maximised while the chart stays usable.
 			//Owned by this window, so it closes with it.
-			FormPerioGraphical formPerioGraphical=new FormPerioGraphical(contrPerio.ListPerioExams[gridODExam.GetSelectedIndex()],_patient);
-			formPerioGraphical.Show(this);
+			ShowGraphical();
 		}
 
 		private void butListen_Click(object sender,EventArgs e) {
@@ -1350,8 +1374,7 @@ namespace OpenPmsDental{
 			if(!ClinicalL.TrySave(SaveExamShown)) {
 				return;
 			}
-			contrPerio.ListPerioExams=PerioExams.Refresh(_patient.PatNum);
-			contrPerio.ListPerioMeasures=PerioMeasures.GetForPatient(_patient.PatNum);
+			RefreshExams();
 			List<ColRow> listColRowsOriginal=new List<ColRow>(contrPerio.ListColRowsSelected);//Preserve the currently selected ColRow so it can be set after Save is completed.
 			FillGrid(true);
 			contrPerio.ListColRowsSelected=new List<ColRow>();//Clear list so no cell is highlighted on saved image. JobNum:56018
@@ -1555,8 +1578,7 @@ namespace OpenPmsDental{
 			if(!ClinicalL.TrySave(SaveExamShown)) {
 				return;
 			}
-			contrPerio.ListPerioExams=PerioExams.Refresh(_patient.PatNum);
-			contrPerio.ListPerioMeasures=PerioMeasures.GetForPatient(_patient.PatNum);
+			RefreshExams();
 			FillGrid();
 		}
 
@@ -1594,8 +1616,7 @@ namespace OpenPmsDental{
 				return;
 			}
 			//no need to RefreshListExams because it has not changed, or SaveExamShown did
-			contrPerio.ListPerioExams=PerioExams.Refresh(_patient.PatNum);//refresh instead
-			contrPerio.ListPerioMeasures=PerioMeasures.GetForPatient(_patient.PatNum);
+			RefreshExams();
 			FillGrid();
 		}
 
@@ -1612,11 +1633,8 @@ namespace OpenPmsDental{
 			if(!ClinicalL.TrySave(SaveExamShown)) {
 				return;
 			}
-			contrPerio.ListPerioExams=PerioExams.Refresh(_patient.PatNum);//list will not change
-			contrPerio.ListPerioMeasures=PerioMeasures.GetForPatient(_patient.PatNum);
-			using FormPerioEdit formPerioEdit=new FormPerioEdit();
-			formPerioEdit.PerioExamCur=_perioExam;
-			formPerioEdit.ShowDialog();
+			RefreshExams();
+			ShowExamEdit();
 			int index=gridODExam.GetSelectedIndex();
 			RefreshListExams();
 			gridODExam.SetSelected(index,true);
@@ -1941,7 +1959,7 @@ namespace OpenPmsDental{
 			if(!listSkippedTeeth.Contains(toothNum)) {
 				listSkippedTeeth.Add(toothNum);
 			}
-			if(!ClinicalL.TrySave(() => PerioMeasures.SetSkipped(_perioExam.PerioExamNum,listSkippedTeeth))) {
+			if(!ClinicalL.TrySave(() => contrPerio.ActionSaveSkipped(_perioExam.PerioExamNum,listSkippedTeeth))) {
 				return false;
 			}
 			RefreshListExams();

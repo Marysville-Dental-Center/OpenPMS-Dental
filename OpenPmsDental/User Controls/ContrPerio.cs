@@ -521,11 +521,30 @@ namespace OpenPmsDental
 			}
 		}
 
+		///<summary>READS-CHART: the teeth with an implant that has not been removed, from the window that read them. Null: worked out from the patient's procedures.</summary>
+		[DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+		public IReadOnlyCollection<int> TeethWithImplant { get; set; }
+
+		///<summary>READS-CHART: around each save of the chart itself; null for nothing.</summary>
+		[DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+		public Func<IDisposable> FuncSaveScope { get; set; }
+
+		///<summary>READS-CHART: after a save of the chart itself.</summary>
+		[DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+		public Action ActionSaved { get; set; }
+
+		///<summary>Saves the exam's skipped teeth.</summary>
+		[DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+		public Action<long,List<int>> ActionSaveSkipped { get; set; }=PerioMeasures.SetSkipped;
+
 		///<summary>Returns true if the tooth has an implant that has not been removed. An implant procedure whose graphics are hidden counts as
 		///removed (Open Dental 24.4), so the tooth gets no "i" marker and is treated as missing again.</summary>
 		public bool IsImplant(int intTooth) {
 			if(_patNum==0) {
 				return false;
+			}
+			if(TeethWithImplant!=null) {
+				return TeethWithImplant.Contains(intTooth);
 			}
 			if(_listProcedures==null) {//Not initialized yet. Each Perio Chart that opens has its own, so a removal made since the last one is seen.
 				_listProcedures=Procedures.Refresh(_patNum);
@@ -787,6 +806,7 @@ namespace OpenPmsDental
 			}
 			//MA-ROUTE-CHART: one request with the readings that changed; the API looks for a change of another user as it saves.
 			List<PerioMeasure> listPerioMeasures=GetChangedReadings(perioExam);
+			using IDisposable scope=FuncSaveScope?.Invoke();
 			if(!PerioSaves.TrySaveReadings(perioExam,listPerioMeasures,timeout)) {
 				return false;
 			}
@@ -797,6 +817,7 @@ namespace OpenPmsDental
 				}
 			}
 			ListPerioMeasureItemsChanged=new List<PerioMeasureItem>();
+			ActionSaved?.Invoke();
 			return true;
 		}
 
@@ -874,6 +895,7 @@ namespace OpenPmsDental
 				PerioExams.Delete(new PerioExam { PerioExamNum=_perioExamNumUnfinished });
 				_perioExamNumUnfinished=0;
 			}
+			using IDisposable scope=FuncSaveScope?.Invoke();
 			PerioExam perioExamNew=perioExam.Copy();
 			perioExamNew.PerioExamNum=0;
 			List<PerioExam> listPerioExams;
@@ -916,6 +938,7 @@ namespace OpenPmsDental
 			ListPerioMeasureItemsChanged=new List<PerioMeasureItem>();
 			ListPerioExams=listPerioExams;
 			ListPerioMeasures=listPerioMeasures;
+			ActionSaved?.Invoke();
 		}
 
 		///<summary>Rows for the given exam with every reading and flag the chart shows for the exam selected.  None for a tooth without any.</summary>
@@ -1094,7 +1117,7 @@ namespace OpenPmsDental
 					_listSkippedTeeth.Add((int)selectedTeeth[i]);
 				}
 			}
-			if(!ClinicalL.TrySave(() => PerioMeasures.SetSkipped(perioExamNum,_listSkippedTeeth))) {//MA-ROUTE-CHART
+			if(!ClinicalL.TrySave(() => ActionSaveSkipped(perioExamNum,_listSkippedTeeth))) {//MA-ROUTE-CHART
 				_listSkippedTeeth=listSkippedTeethOld;
 				return;
 			}

@@ -46,7 +46,7 @@ namespace FB2Tests {
 					PerioMeasures.SetSkipped(PerioExams.Insert(new PerioExam { PatNum=PatNum,ExamDate=DateTime.Today,DateTMeasureEdit=DateTime.Today }),new List<int> { 1 });
 				}
 				FormOpenDental.PatNumCur=PatNum;
-				FormPerio=new FormPerio(patient,new List<Procedure>()) { FuncDictationHost=() => Stage.Host,StartPosition=FormStartPosition.Manual,ShowInTaskbar=false,
+				FormPerio=new FormPerio(patient) { FuncDictationHost=() => Stage.Host,StartPosition=FormStartPosition.Manual,ShowInTaskbar=false,
 					Opacity=0 };
 				FormPerio.Show();
 				Application.DoEvents();
@@ -186,7 +186,7 @@ namespace FB2Tests {
 			Run(() => {
 				Patient patient=PatientT.CreatePatient(lName:"Sampleton",fName:"Perio");
 				FormOpenDental.PatNumCur=patient.PatNum;
-				using FormPerio formPerio=new FormPerio(patient,new List<Procedure>()) { FuncDictationHost=() => null,ShowInTaskbar=false,Opacity=0 };
+				using FormPerio formPerio=new FormPerio(patient) { FuncDictationHost=() => null,ShowInTaskbar=false,Opacity=0 };
 				formPerio.Show();
 				Assert.IsTrue(((Control)typeof(FormPerio).GetField("butListen",FLAGS)!.GetValue(formPerio)!).Visible);
 				foreach(string name in new[] { "butVoice","panelVoice" }) {

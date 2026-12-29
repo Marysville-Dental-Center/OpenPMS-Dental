@@ -2,8 +2,10 @@
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Printing;
+using System.Linq;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Clinical;
 using CodeBase;
 using SparksToothChart;
 
@@ -13,7 +15,10 @@ namespace OpenPmsDental {
 		private PerioExam _perioExam;
 		///<summary>The current patient for the loaded perio exam</summary>
 		private Patient _patient;
-		//public List<PerioMeasure> ListPerioMeasures; 
+		///<summary>READS-CHART: the exam's readings, from the window that has them. Null: read from the database.</summary>
+		public List<PerioMeasure> ListPerioMeasures;
+		///<summary>READS-CHART: from the window that has them. Null: worked out from the patient's procedures.</summary>
+		public PerioTeeth TeethDrawn;
 		private ToothChartRelay _toothChartRelay;
 
 		public FormPerioGraphical(PerioExam perioExam,Patient patient) {
@@ -68,7 +73,7 @@ namespace OpenPmsDental {
 				Close();
 				return;
 			}
-			List<PerioMeasure> listPerioMeasures=PerioMeasures.GetAllForExam(_perioExam.PerioExamNum);
+			List<PerioMeasure> listPerioMeasures=ListPerioMeasures??PerioMeasures.GetAllForExam(_perioExam.PerioExamNum);
 			#region CAL old
 			{//SparksToothChart needs the CALs passed in.
 				//compute CAL's for each site.  If a CAL is valid, pass it in.
@@ -202,20 +207,10 @@ namespace OpenPmsDental {
 						listPerioMeasures[i].MLvalue,listPerioMeasures[i].Lvalue,listPerioMeasures[i].DLvalue);
 				}
 			}
-			List<Procedure> listProcedures=Procedures.Refresh(_patient.PatNum);
+			PerioTeeth perioTeeth=TeethDrawn??PerioTeeth.FromProcedures(Procedures.Refresh(_patient.PatNum),x => ProcedureCodes.GetProcCode(x));
 			for(int t=1;t<=32;t++){
-				List<Procedure> listProceduresForTooth=listProcedures.FindAll(x => x.ToothNum==t.ToString() && x.ProcStatus.In(ProcStat.C,ProcStat.EC,ProcStat.EO));
-				bool isImplant=false;
-				bool isCrown=false;
-				for(int p=0;p<listProceduresForTooth.Count;p++) {
-					ProcedureCode procedureCode=ProcedureCodes.GetProcCode(listProceduresForTooth[p].CodeNum);
-					if(procedureCode.PaintType==ToothPaintingType.Implant && !listProceduresForTooth[p].HideGraphics) {//hidden graphics: the implant was removed (24.4)
-						isImplant=true;
-					}
-					if(procedureCode.PaintType==ToothPaintingType.CrownDark || procedureCode.PaintType==ToothPaintingType.CrownLight) {
-						isCrown=true;
-					}
-				}
+				bool isImplant=perioTeeth.TeethWithImplant.Contains(t);
+				bool isCrown=perioTeeth.TeethWithCrown.Contains(t);
 				if(!isImplant){
 					continue;
 				}

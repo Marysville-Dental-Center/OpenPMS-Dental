@@ -124,7 +124,12 @@ namespace OpenPmsDental {
 			PerioExam perioExamOld=_perioExam.Copy();
 			_perioExam.Note=textExamNotes.Text;
 			bool isChanged=false;
-			return ClinicalL.TrySave(() => isChanged=PerioExams.Update(_perioExam,perioExamOld),_perioExam,perioExamOld) && isChanged;//MA-ROUTE-CHART: refused, the note stays in its box
+			using IDisposable? scope=Reads_Saves();
+			if(!ClinicalL.TrySave(() => isChanged=PerioExams.Update(_perioExam,perioExamOld),_perioExam,perioExamOld) || !isChanged) {//MA-ROUTE-CHART: refused, the note stays in its box
+				return false;
+			}
+			Reads_Saved();
+			return true;
 		}
 	}
 }

@@ -8167,25 +8167,12 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Please select a patient and try again.");
 				return;
 			}
-			List<Procedure> listProcedures=new List<Procedure>();
-			DataTable table=Pd.TableProgNotes;
-			//Find rows which are procedures (ProcNum!=0) and use the CodeNum and ToothNum columns to create a list of pseudo "Procedures".
-			//We pull the procedures from the ProgNotes in memory so that we do not have to run a query to get the procedure data.
-			for(int i=0;i<table.Rows.Count;i++) {
-				if(table.Rows[i]["ProcNum"].ToString()=="0") {//jsalmon - this might need to be enhanced to consider proc status?
-					continue;//Not a procedure row.
-				}
-				Procedure procedureTemp=new Procedure();
-				procedureTemp.ToothNum=PIn.String(table.Rows[i]["ToothNum"].ToString());
-				procedureTemp.CodeNum=PIn.Long(table.Rows[i]["CodeNum"].ToString());
-				listProcedures.Add(procedureTemp);
-			}
 			if(PatientWindowsOpen!=null) {//FB-2d-1: beside the program; closing refreshes the perio status on the tooth chart
 				long patNum=Pd.PatNum;
-				BesideProgramWindows.ShowPerio(PatientWindowsOpen,FindForm(),Pd.Patient,listProcedures,() => RefreshIfShowing(patNum));
+				BesideProgramWindows.ShowPerio(PatientWindowsOpen,FindForm(),Pd.Patient,() => RefreshIfShowing(patNum));
 				return;
 			}
-			using FormPerio formPerio1=new FormPerio(Pd.Patient,listProcedures);
+			using FormPerio formPerio1=new FormPerio(Pd.Patient);
 			formPerio1.ShowDialog();
 		}
 

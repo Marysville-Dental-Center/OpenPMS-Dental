@@ -47,7 +47,7 @@ namespace FB2Tests {
 			//The last one with the note of a save that made a new exam (BUGS-CHART), which is not there otherwise.
 			foreach((Size size,string suffix) in new[] { (new Size(1920,1040),"1920x1040"),(new Size(1366,728),"1366x728"),(new Size(1366,728),"1366x728-saved-as-new") }) {
 				FormOpenDental.PatNumCur=patient.PatNum;
-				using FormPerio formPerio=new FormPerio(patient,new List<Procedure>());
+				using FormPerio formPerio=new FormPerio(patient);
 				formPerio.StartPosition=FormStartPosition.Manual;
 				formPerio.ShowInTaskbar=false;
 				formPerio.Opacity=0;//shown so its own Load runs and its handles exist, but never seen

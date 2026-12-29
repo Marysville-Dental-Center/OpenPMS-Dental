@@ -159,11 +159,11 @@ namespace OpenPmsDental {
 
 		///<summary>The patient's Perio Chart beside the program (one per patient). It saves on every close, so it never asks: a patient change
 		///closes it with a save. actionClosed runs after it closed (the Chart refreshes the perio status).</summary>
-		public static void ShowPerio(PatientWindows patientWindows,Form? formMain,Patient patient,List<Procedure> listProcedures,Action actionClosed) {
+		public static void ShowPerio(PatientWindows patientWindows,Form? formMain,Patient patient,Action actionClosed) {
 			if(patientWindows.TryBringForward(KIND_PERIO,patient.PatNum)) {
 				return;
 			}
-			FormPerio formPerio=new FormPerio(patient,listProcedures);
+			FormPerio formPerio=new FormPerio(patient);
 			formPerio.FormClosed+=(sender,e) => actionClosed();
 			PatientWindowOfForm.Show(patientWindows,formMain,new PatientWindowOfForm(formPerio,patient.PatNum,KIND_PERIO,patient.PatNum,
 				Lan.g(nameof(FormPerio),"the perio chart"),patient.GetNameLF(),

@@ -56,6 +56,7 @@ namespace OpenPmsDental {
 				FuncIsCovered=() => IsHandleCreated && !NativeMethods.IsWindowEnabled(Handle),
 				ActionSetTriplets=x => checkThree.Checked=x,
 				ActionCreateExam=CreateExamByVoice,
+				ActionSaveSkipped=contrPerio.ActionSaveSkipped,
 			};
 			_perioVoiceSession=_dictationHost.CreatePerioSession(_voiceChart,(ToothNumberingNomenclature)PrefC.GetInt(PrefName.UseInternationalToothNumbers));
 			_perioVoicePanel=new PerioVoicePanel(panelVoice,new[] { butVoiceUndo,butVoiceBack,butVoiceRepeat,butVoiceNextTooth,butVoicePause },butVoiceFirst,butVoiceSecond,
@@ -144,6 +145,8 @@ namespace OpenPmsDental {
 			}
 		}
 
+		bool IPerioVoicePlace.IsOpening => _windowReads!=null && !_windowReads.IsFilled;
+
 		string IPerioVoicePlace.GetQuestion(bool canAddExam) {
 			_voiceNotice="";
 			_voiceExamText="";
@@ -195,7 +198,7 @@ namespace OpenPmsDental {
 					return false;//asked again: Add can have been pressed since
 				}
 				_isAddingExam=true;
-				if(!PerioExams.Refresh(_patient.PatNum).Any(IsOfToday)) {
+				if(!HasExamOfToday()) {
 					AddExam();
 					_voiceExamText=PerioVoiceTexts.ExamAdded;
 					return true;

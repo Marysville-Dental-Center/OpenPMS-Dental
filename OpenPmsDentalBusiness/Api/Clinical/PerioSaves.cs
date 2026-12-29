@@ -104,7 +104,7 @@ namespace OpenPmsDentalBusiness.Api.Clinical {
 				Bvalue=x.Bvalue,DBvalue=x.DBvalue,MLvalue=x.MLvalue,Lvalue=x.Lvalue,DLvalue=x.DLvalue }).ToList();
 		}
 
-		private static PerioMeasure ToMeasure(ApiPerioReading apiPerioReading,long perioExamNum) {
+		internal static PerioMeasure ToMeasure(ApiPerioReading apiPerioReading,long perioExamNum) {
 			return new PerioMeasure { PerioExamNum=perioExamNum,SequenceType=Enum.Parse<PerioSequenceType>(apiPerioReading.SequenceType),IntTooth=apiPerioReading.IntTooth,
 				ToothValue=apiPerioReading.ToothValue??-1,MBvalue=apiPerioReading.MBvalue??-1,Bvalue=apiPerioReading.Bvalue??-1,DBvalue=apiPerioReading.DBvalue??-1,
 				MLvalue=apiPerioReading.MLvalue??-1,Lvalue=apiPerioReading.Lvalue??-1,DLvalue=apiPerioReading.DLvalue??-1 };

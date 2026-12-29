@@ -188,7 +188,7 @@ namespace UiRefreshTests {
 			Action<PerioVoiceStage,FormPerio>? action)
 		{
 			using PerioVoiceStage? stage=action==null ? null : new PerioVoiceStage();
-			FB3Gallery.Save(folder,name,listSaved,listFailed,() => FB3Gallery.DrawDialogAt(new FormPerio(patient,new List<Procedure>()) {
+			FB3Gallery.Save(folder,name,listSaved,listFailed,() => FB3Gallery.DrawDialogAt(new FormPerio(patient) {
 				FuncDictationHost=() => stage?.Host,FuncToday=() => _dateToday },scale,formODBase =>
 			{
 				FormPerio formPerio=(FormPerio)formODBase;
