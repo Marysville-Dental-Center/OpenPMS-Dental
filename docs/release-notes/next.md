@@ -1753,3 +1753,5 @@ too long at Save (an auto note, for example), the window names the box and stays
 - **A clinic's own picture on a sheet** is shown on the screen too, not only on paper.
 - With the images in cloud storage, the Forms menu of the Images module lists the blank forms again.
 - With the images kept in the database, a sheet with the built-in picture of the patient information opens and prints.
+- **Letter Merge**: the data of a letter is written into a file of its own on this computer and deleted afterwards. Before, two computers that merged the same letter at the same time could mix their data, and
+  the file stayed in the letters' folder. Files that lie there from before are not used any more and can be deleted. **Create Data File** says where it put the file.

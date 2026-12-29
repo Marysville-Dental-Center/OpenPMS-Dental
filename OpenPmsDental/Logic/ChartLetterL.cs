@@ -9,6 +9,7 @@ using System.Text;
 using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
 
 namespace OpenPmsDental {
 	///<summary>The desktop side of chart letters (24.4): creating one from a letter merge template, opening a read-only copy, editing with
@@ -71,9 +72,16 @@ namespace OpenPmsDental {
 			if(!Security.IsAuthorized(ChartLetters.PERM_CREATE,DateTime.Today)) {
 				return null;
 			}
-			string templateFile=StoredFiles.TryGetLetterTemplatePath(letterMerge);
-			if(!File.Exists(templateFile)) {
-				MsgBox.Show(Lan.g(LAN,"Template file does not exist:")+" "+(templateFile??letterMerge.TemplateName));
+			byte[] bytesTemplate;
+			try {
+				bytesTemplate=LetterTemplates.Read(letterMerge);
+			}
+			catch(Exception ex) when(ex is ApiException || ex is IOException || ex is UnauthorizedAccessException) {
+				FriendlyException.Show(Lan.g(LAN,"The letter's template could not be read:")+" "+letterMerge.TemplateName+"\r\n"+ex.Message,ex);
+				return null;
+			}
+			if(bytesTemplate==null) {
+				MsgBox.Show(Lan.g(LAN,"Template file does not exist:")+" "+letterMerge.TemplateName);
 				return null;
 			}
 			DataTable tableReadable;
@@ -89,17 +97,17 @@ namespace OpenPmsDental {
 			string extension;
 			Cursor.Current=Cursors.WaitCursor;
 			try {
-				if(DocxMailMerge.IsSupportedTemplate(templateFile)) {
+				if(DocxMailMerge.IsSupportedTemplate(letterMerge.TemplateName)) {
 					List<string> listUnknownFields;
-					arrayBytes=DocxMailMerge.Merge(File.ReadAllBytes(templateFile),dictValues,out listUnknownFields);
-					extension=DocxMailMerge.GetOutputExtension(templateFile);
+					arrayBytes=DocxMailMerge.Merge(bytesTemplate,dictValues,out listUnknownFields);
+					extension=DocxMailMerge.GetOutputExtension(letterMerge.TemplateName);
 					if(listUnknownFields.Count>0) {
 						MsgBox.Show(Lan.g(LAN,"These merge fields in the template are not fields of this letter and were left empty:")+"\r\n"
 							+string.Join(", ",listUnknownFields));
 					}
 				}
 				else {
-					arrayBytes=MergeWithWordProcessor(templateFile,letterMerge,tableReadable);
+					arrayBytes=MergeWithWordProcessor(bytesTemplate,letterMerge,tableReadable);
 					extension=".docx";
 					if(arrayBytes==null) {
 						return null;
@@ -140,17 +148,16 @@ namespace OpenPmsDental {
 
 		///<summary>Merges an older binary template (.doc, .dot) with the word processor's automation interface, saving the result as .docx.
 		///Returns null, after telling the user, if no word processor automation is available.</summary>
-		private static byte[] MergeWithWordProcessor(string templateFile,LetterMerge letterMerge,DataTable tableReadable) {
+		private static byte[] MergeWithWordProcessor(byte[] bytesTemplate,LetterMerge letterMerge,DataTable tableReadable) {
 #if DISABLE_MICROSOFT_OFFICE
 			MsgBox.Show(Lan.g(LAN,"This template is in an older format that needs a word processor to merge. Save the template in the .docx format "
 				+"and select that file in the letter's setup."));
 			return null;
 #else
-			string folder=Path.Combine(GetTempRoot(),"Merge_"+DateTime.Now.ToString("yyyyMMddHHmmssfff"));
-			Directory.CreateDirectory(folder);
-			string dataFile=Path.Combine(folder,"data.txt");
-			WriteDataFile(dataFile,letterMerge,tableReadable);
-			string outputFile=Path.Combine(folder,"letter.docx");
+			LetterMergeFiles.DeleteLeftovers();
+			using LetterMergeFiles letterMergeFiles=new LetterMergeFiles("data.txt",LetterMergeFiles.GetData(letterMerge,tableReadable),letterMerge.TemplateName,bytesTemplate);
+			string dataFile=letterMergeFiles.DataPath;
+			string outputFile=letterMergeFiles.GetPathForResult("letter.docx");
 			//Late bound (dynamic COM), so no Office interop assembly is needed. Omitted optional arguments are passed as missing, as before.
 			dynamic wordApplication;
 			try {
@@ -162,7 +169,7 @@ namespace OpenPmsDental {
 				FriendlyException.Show(LetterMerges.GetWordStartFailureText(ex,textDefault),ex);//a clear message for a broken registration (N64-A)
 				return null;
 			}
-			dynamic wordDocument=wordApplication.Documents.Open(templateFile);
+			dynamic wordDocument=LetterTemplateWord.Open(wordApplication,letterMergeFiles.TemplatePath);
 			try {
 				wordDocument.MailMerge.OpenDataSource(dataFile);
 				wordDocument.MailMerge.Destination=LetterMerges.WORD_MAIL_MERGE_TO_NEW_DOCUMENT;
@@ -179,21 +186,6 @@ namespace OpenPmsDental {
 #endif
 		}
 
-		///<summary>The tab-delimited data file a word processor's mail merge reads: one header line of data field names, then the patient's row.
-		///Same format as the Letter Merge window writes.</summary>
-		private static void WriteDataFile(string fileName,LetterMerge letterMerge,DataTable tableReadable) {
-			List<string> listFields=letterMerge.Fields;
-			StringBuilder stringBuilder=new StringBuilder();
-			stringBuilder.AppendLine(string.Join("\t",listFields.Select(x => LetterMergesQueries.GetDataFieldName(x))));
-			for(int i=0;i<tableReadable.Rows.Count;i++) {
-				List<string> listCells=new List<string>();
-				for(int j=0;j<tableReadable.Columns.Count;j++) {
-					listCells.Add(tableReadable.Rows[i][j].ToString().Replace("\r","").Replace("\n","").Replace("\t","").Replace("\"",""));
-				}
-				stringBuilder.AppendLine(string.Join("\t",listCells));
-			}
-			File.WriteAllText(fileName,stringBuilder.ToString());
-		}
 		#endregion Create
 
 		#region Open, edit, delete

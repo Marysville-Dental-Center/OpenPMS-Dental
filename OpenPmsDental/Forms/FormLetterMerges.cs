@@ -13,6 +13,8 @@ using System.Reflection;
 using System.Text;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.ImagesArea;
 using CodeBase;
 
 namespace OpenPmsDental{
@@ -23,7 +25,12 @@ namespace OpenPmsDental{
 		private Patient _patient;
 		private List<LetterMerge> _listLetterMergesForCat;
 		private bool _isChanged;
-		private string _mergePath;
+		///<summary>Of Create Data File and View Data File.</summary>
+		private LetterMergeFiles _letterMergeFilesData;
+		///<summary>The data that Word shows a template with that is open for editing in the practice's folder.</summary>
+		private readonly List<LetterMergeFiles> _listLetterMergeFilesEdit=new List<LetterMergeFiles>();
+		///<summary>Null: LetterMergeFiles.GetRoot.</summary>
+		private string _rootFiles=null;
 #if !DISABLE_MICROSOFT_OFFICE
 		//private Word.Application wrdApp;
 		///<summary>Word's document, late bound (dynamic COM) so no Office interop assembly is needed. Omitted optional arguments of Word's methods are
@@ -47,7 +54,10 @@ namespace OpenPmsDental{
 
 		
 		private void FormLetterMerges_Load(object sender, System.EventArgs e) {
-			_mergePath=PrefC.GetString(PrefName.LetterMergePath);
+			LetterMergeFiles.DeleteLeftovers(_rootFiles);
+			if(PracticeFiles.IsOn()) {
+				BeginInvoke(() => LetterTemplateL.OfferEnded());//once this window shows
+			}
 			FillCats();
 			if(listCategories.Items.Count>0){
 				listCategories.SelectedIndex=0;
@@ -171,81 +181,57 @@ namespace OpenPmsDental{
 			_isChanged=true;
 		}
 
-		///<summary>Shows and error message and returns false if there is a problem creating the data file; Otherwise true.</summary>
-		private bool CreateDataFile(string fileName,LetterMerge letterMerge){
- 			DataTable table;
+		///<summary>The files of a new merge, with the data of this patient in them (READS-FILES). Null, after a message, when they can't be made.</summary>
+		private LetterMergeFiles CreateFiles(LetterMerge letterMerge,byte[] bytesTemplate=null,string pathOpened=null) {
+			DataTable table;
 			try {
 				table=LetterMergesQueries.GetLetterMergeInfo(_patient,letterMerge);
 			}
 			catch(Exception ex) {
 				string message=Lan.g(this,"There was a error getting letter merge info:");
 				MessageBox.Show(message+"\r\n"+ex.Message);
-				return false;
+				return null;
 			}
 			table=FormQuery.MakeReadable(table,null,false);
-			try{
-				using StreamWriter streamWriter=new StreamWriter(fileName,false);
-				string line="";  
-				for(int i=0;i<letterMerge.Fields.Count;i++){
-					if(letterMerge.Fields[i].StartsWith("referral.")){
-						line+="Ref"+letterMerge.Fields[i].Substring(9);
-					}
-					else{
-						line+=letterMerge.Fields[i];
-					}
-					if(i<letterMerge.Fields.Count-1){
-						line+="\t";
-					}
-				}
-				streamWriter.WriteLine(line);
-				string cell;
-				for(int i=0;i<table.Rows.Count;i++){
-					line="";
-					for(int j=0;j<table.Columns.Count;j++){
-						cell=table.Rows[i][j].ToString();
-						cell=cell.Replace("\r","");
-						cell=cell.Replace("\n","");
-						cell=cell.Replace("\t","");
-						cell=cell.Replace("\"","");
-						line+=cell;
-						if(j<table.Columns.Count-1){
-							line+="\t";
-						}
-					}
-					streamWriter.WriteLine(line);
-				}
-				streamWriter.Close();
+			try {
+				return new LetterMergeFiles(letterMerge.DataFileName,LetterMergeFiles.GetData(letterMerge,table),letterMerge.TemplateName,bytesTemplate,pathOpened,_rootFiles);
 			}
-			catch {
-				MsgBox.Show("File in use by another program.  Close and try again.");
-				return false;
+			catch(ApplicationException ex) {
+				MessageBox.Show(this,ex.Message);
 			}
-			return true;
+			catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException) {
+				FriendlyException.Show(Lan.g(this,"The letter's files could not be written on this computer."),ex);
+			}
+			return null;
+		}
+
+		///<summary>Null, after a message, when the letter's template can't be read.</summary>
+		private byte[] ReadTemplate(LetterMerge letterMerge) {
+			try {
+				byte[] bytesTemplate=LetterTemplates.Read(letterMerge);
+				if(bytesTemplate==null) {
+					MessageBox.Show(Lan.g(this,"Template file does not exist:")+"  "+letterMerge.TemplateName);
+				}
+				return bytesTemplate;
+			}
+			catch(Exception ex) when(ex is ApiException || ex is IOException || ex is UnauthorizedAccessException) {
+				FriendlyException.Show(Lan.g(this,"The letter's template could not be read:")+" "+letterMerge.TemplateName+"\r\n"+ex.Message,ex);
+				return null;
+			}
 		}
 
 		private void butCreateData_Click(object sender, System.EventArgs e) {
 			if(!CreateData()){
 				return;
 			}
-			MsgBox.Show(this,"done");
+			MessageBox.Show(this,Lan.g(this,"The data file is made. It is deleted when this window closes:")+"\r\n"+_letterMergeFilesData.DataPath);
 		}
 
 		private void butViewData_Click(object sender,EventArgs e) {
 			if(!CreateData()){
 				return;
 			}
-			LetterMerge letterMerge=_listLetterMergesForCat[listLetters.SelectedIndex];
-			string dataFile=StoredFiles.TryGetLetterDataPath(letterMerge);//there: CreateData made it
-			ODFileUtils.ShellOpen(dataFile);
-		}
-
-		///<summary>False, with a message, when the letter has no data file name or one that is not used (StoredFiles).</summary>
-		private bool IsDataFileNameUsable(string dataFile) {
-			if(dataFile!=null) {
-				return true;
-			}
-			MessageBox.Show(this,Lan.g(this,"The data file's name in this letter's setup is not the name of a file."));
-			return false;
+			ODFileUtils.ShellOpen(_letterMergeFilesData.DataPath);
 		}
 
 		private bool CreateData(){
@@ -254,21 +240,11 @@ namespace OpenPmsDental{
 				return false;
 			}
 			LetterMerge letterMerge=_listLetterMergesForCat[listLetters.SelectedIndex];
-			string dataFile=StoredFiles.TryGetLetterDataPath(letterMerge);
-			if(!Directory.Exists(PrefC.GetString(PrefName.LetterMergePath))){
-				MsgBox.Show(this,"Letter merge path not valid.");
-				return false;
-			}
-			if(!IsDataFileNameUsable(dataFile)) {
-				return false;
-			}
 			Cursor=Cursors.WaitCursor;
-			if(!CreateDataFile(dataFile,letterMerge)){
-				Cursor=Cursors.Default;
-				return false;
-			}
+			_letterMergeFilesData?.Dispose();
+			_letterMergeFilesData=CreateFiles(letterMerge);
 			Cursor=Cursors.Default;
-			return true;
+			return _letterMergeFilesData!=null;
 		}
 
 		private void butPrint_Click(object sender, System.EventArgs e) {//TODO: Implement ODprintout pattern
@@ -282,17 +258,16 @@ namespace OpenPmsDental{
 			}
 			LetterMerge letterMerge=_listLetterMergesForCat[listLetters.SelectedIndex];
 			letterMerge.ImageFolder=comboImageCategory.GetSelectedDefNum();
-			string templateFile=StoredFiles.TryGetLetterTemplatePath(letterMerge);
-			string dataFile=StoredFiles.TryGetLetterDataPath(letterMerge);
-			if(!File.Exists(templateFile)){
-				MsgBox.Show(this,"Template file does not exist.");
+			byte[] bytesTemplate=ReadTemplate(letterMerge);
+			if(bytesTemplate==null) {
 				return;
 			}
 			PrintDocument printDocument=new PrintDocument();
 			if(!PrinterL.SetPrinter(printDocument,PrintSituation.Default,PrintedItem.OfRecord(PrintedKind.LetterMerge,letterMerge.LetterMergeNum,_patient.PatNum,name:letterMerge.Description))) {
 				return;
 			}
-			if(!IsDataFileNameUsable(dataFile) || !CreateDataFile(dataFile,letterMerge)){
+			using LetterMergeFiles letterMergeFiles=CreateFiles(letterMerge,bytesTemplate);
+			if(letterMergeFiles==null) {
 				return;
 			}
 			dynamic word_MailMerge;
@@ -306,12 +281,12 @@ namespace OpenPmsDental{
 				return;
 			}
 			//Open a document.
-			_wordDocument=word_Application.Documents.Open(templateFile);
+			_wordDocument=LetterTemplateWord.Open(word_Application,letterMergeFiles.TemplatePath);
 			try {
 				_wordDocument.Select();
 				word_MailMerge=_wordDocument.MailMerge;
 				//Attach the data file.
-				_wordDocument.MailMerge.OpenDataSource(dataFile);
+				_wordDocument.MailMerge.OpenDataSource(letterMergeFiles.DataPath);
 				word_MailMerge.Destination = LetterMerges.WORD_MAIL_MERGE_TO_PRINTER;
 				//WrdApp.ActivePrinter=pd.PrinterSettings.PrinterName;
 				//replaced with following 4 lines due to MS bug that changes computer default printer
@@ -330,7 +305,7 @@ namespace OpenPmsDental{
 					word_MailMerge.Destination = LetterMerges.WORD_MAIL_MERGE_TO_NEW_DOCUMENT;
 					word_MailMerge.Execute(false);
 					word_Application.Activate();
-					string tempFilePath=ODFileUtils.CreateRandomFile(Path.GetTempPath(),GetFileExtensionForWordDoc(templateFile));
+					string tempFilePath=letterMergeFiles.GetPathForResult("letter"+GetFileExtensionForWordDoc(letterMergeFiles.TemplatePath));
 					Object objectFileName=tempFilePath;
 					word_Application.ActiveDocument.SaveAs(objectFileName);//save the document 
 					word_Application.ActiveDocument.Close();
@@ -367,13 +342,12 @@ namespace OpenPmsDental{
 			}
 			LetterMerge letterMerge=_listLetterMergesForCat[listLetters.SelectedIndex];
 			letterMerge.ImageFolder=comboImageCategory.GetSelectedDefNum();
-			string templateFile=StoredFiles.TryGetLetterTemplatePath(letterMerge);
-			string dataFile=StoredFiles.TryGetLetterDataPath(letterMerge);
-			if(!File.Exists(templateFile)){
-				MsgBox.Show(this,"Template file does not exist.");
+			byte[] bytesTemplate=ReadTemplate(letterMerge);
+			if(bytesTemplate==null) {
 				return;
 			}
-			if(!IsDataFileNameUsable(dataFile) || !CreateDataFile(dataFile,letterMerge)){
+			using LetterMergeFiles letterMergeFiles=CreateFiles(letterMerge,bytesTemplate);
+			if(letterMergeFiles==null) {
 				return;
 			}
 			dynamic word_MailMerge;
@@ -389,7 +363,7 @@ namespace OpenPmsDental{
 			string errorMessage="";
 			//Open a document.
 			try {
-				_wordDocument=word_Application.Documents.Open(templateFile);
+				_wordDocument=LetterTemplateWord.Open(word_Application,letterMergeFiles.TemplatePath);
 				_wordDocument.Select();
 			}
 			catch(Exception ex) {
@@ -400,7 +374,7 @@ namespace OpenPmsDental{
 			//Attach the data file.
 			try {
 				word_MailMerge=_wordDocument.MailMerge;
-				_wordDocument.MailMerge.OpenDataSource(dataFile);
+				_wordDocument.MailMerge.OpenDataSource(letterMergeFiles.DataPath);
 				word_MailMerge.Destination = LetterMerges.WORD_MAIL_MERGE_TO_NEW_DOCUMENT;
 				word_MailMerge.Execute(false);
 			}
@@ -412,7 +386,7 @@ namespace OpenPmsDental{
 			if(letterMerge.ImageFolder!=0) {//if image folder exist for this letter, save to AtoZ folder
 					//Open document from the atoz folder.
 				word_Application.Activate();
-				string tempFilePath=ODFileUtils.CreateRandomFile(Path.GetTempPath(),GetFileExtensionForWordDoc(templateFile));
+				string tempFilePath=letterMergeFiles.GetPathForResult("letter"+GetFileExtensionForWordDoc(letterMergeFiles.TemplatePath));
 				Object objectFileName=tempFilePath;
 				word_Application.ActiveDocument.SaveAs(objectFileName);//save the document to temp location
 				Document document=SaveToImageFolder(tempFilePath,letterMerge);
@@ -424,12 +398,6 @@ namespace OpenPmsDental{
 				}
 				FileAtoZ.StartProcess(fileName);
 				word_Application.ActiveDocument.Close();//Necessary since we created an extra document
-				try {
-					File.Delete(tempFilePath);//Clean up the temp file
-				}
-				catch(Exception ex) {
-					ex.DoNothing();
-				}
 			}
 			//Close the original form document since just one record.
 			try {
@@ -497,15 +465,17 @@ namespace OpenPmsDental{
 				return;
 			}
 			LetterMerge letterMerge=_listLetterMergesForCat[listLetters.SelectedIndex];
-			string templateFile=StoredFiles.TryGetLetterTemplatePath(letterMerge);
-			string dataFile=StoredFiles.TryGetLetterDataPath(letterMerge);
-			if(!File.Exists(templateFile)){
-				MessageBox.Show(Lan.g(this,"Template file does not exist:")+"  "+(templateFile??letterMerge.TemplateName));
+			byte[] bytesTemplate=ReadTemplate(letterMerge);
+			if(bytesTemplate==null) {
 				return;
 			}
-			if(!IsDataFileNameUsable(dataFile) || !CreateDataFile(dataFile,letterMerge)){
+			bool isServed=PracticeFiles.IsServed(PracticeFolder.LetterTemplates);
+			string templateFile=isServed ? null : StoredFiles.TryGetLetterTemplatePath(letterMerge);//the practice's folder: Word opens the file itself
+			LetterMergeFiles letterMergeFiles=CreateFiles(letterMerge,pathOpened:templateFile);
+			if(letterMergeFiles==null) {
 				return;
 			}
+			_listLetterMergeFilesEdit.Add(letterMergeFiles);
 			//Create an instance of Word.
 			dynamic word_Application;
 			try {
@@ -515,11 +485,25 @@ namespace OpenPmsDental{
 				FriendlyException.Show(LetterMerges.GetWordStartFailureText(ex,Lan.g(this,"Error. Is MS Word installed?")),ex);
 				return;
 			}
+			string dataFile=letterMergeFiles.DataPath;
+			if(isServed) {
+				_listLetterMergeFilesEdit.Remove(letterMergeFiles);//deleted with the working copy
+				try {
+					templateFile=LetterTemplateL.StartEdit(letterMerge.TemplateName,bytesTemplate,letterMergeFiles);
+				}
+				catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException) {
+					letterMergeFiles.Dispose();
+					FriendlyException.Show(Lan.g(this,"The letter's files could not be written on this computer."),ex);
+					return;
+				}
+			}
 			//Open a document.
-			_wordDocument=word_Application.Documents.Open(templateFile);
+			_wordDocument=LetterTemplateWord.Open(word_Application,templateFile);
 			_wordDocument.Select();
 			//Attach the data file.
-			_wordDocument.MailMerge.OpenDataSource(dataFile);
+			if(File.Exists(dataFile)) {//not when the template was open already
+				_wordDocument.MailMerge.OpenDataSource(dataFile);
+			}
 			//At this point, Word remains open with just one new document.
 			if(word_Application.WindowState==LetterMerges.WORD_WINDOW_STATE_MINIMIZE){
 				word_Application.WindowState=LetterMerges.WORD_WINDOW_STATE_MAXIMIZE;
@@ -531,6 +515,9 @@ namespace OpenPmsDental{
 		}
 
 		private void FormLetterMerges_Closing(object sender, System.ComponentModel.CancelEventArgs e) {
+			_letterMergeFilesData?.Dispose();
+			_listLetterMergeFilesEdit.ForEach(x => x.Dispose());
+			_listLetterMergeFilesEdit.Clear();
 			if(_isChanged){
 				DataValid.SetInvalid(InvalidType.LetterMerge);
 			}

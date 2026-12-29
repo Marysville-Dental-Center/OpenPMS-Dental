@@ -70,6 +70,49 @@ namespace BPROCTests {
 			return Math.Abs(expected.R-actual.R)<12 && Math.Abs(expected.G-actual.G)<12 && Math.Abs(expected.B-actual.B)<12;
 		}
 
+		///<summary>Two windows stand for two computers. Each has the data of its own patient, and nothing is left when they are closed.</summary>
+		[TestMethod]
+		public void LetterData_IsOfOneMerge_AndIsDeletedAfterwards() {
+			LetterMerge letterMerge=new LetterMerge { Description="Sample letter",TemplateName="sample.doc",DataFileName="sample.txt",Category=0 };
+			LetterMerges.Insert(letterMerge);
+			try {
+				LetterMergeFields.Insert(new LetterMergeField { LetterMergeNum=letterMerge.LetterMergeNum,FieldName="FName" });
+				LetterMergeFields.RefreshCache();
+				string root=Path.Combine(_folder,"Work");
+				List<string> listMessages=WindowRig.Run(() => {
+					FormLetterMerges MakeWindow(string fName) {
+						FormLetterMerges formLetterMerges=new FormLetterMerges(PatientT.CreatePatient(suffix:"Letters",lName:"Sample",fName:fName));
+						WindowRig.Set(formLetterMerges,"_rootFiles",root);
+						WindowRig.Set(formLetterMerges,"_listLetterMergesForCat",new List<LetterMerge> { letterMerge });
+						OpenPmsDental.UI.ListBox listBox=WindowRig.Get<OpenPmsDental.UI.ListBox>(formLetterMerges,"listLetters");
+						listBox.Items.Add(letterMerge.Description);
+						listBox.SelectedIndex=0;
+						WindowRig.Call(formLetterMerges,"CreateData");
+						return formLetterMerges;
+					}
+					using FormLetterMerges formOne=MakeWindow("Jane");
+					using FormLetterMerges formTwo=MakeWindow("John");
+					string pathOne=WindowRig.Get<LetterMergeFiles>(formOne,"_letterMergeFilesData").DataPath;
+					string pathTwo=WindowRig.Get<LetterMergeFiles>(formTwo,"_letterMergeFilesData").DataPath;
+					Assert.AreEqual("FName\r\nJane\r\n",File.ReadAllText(pathOne));
+					Assert.AreEqual("FName\r\nJohn\r\n",File.ReadAllText(pathTwo));
+					Assert.AreEqual(0,Directory.GetFiles(_letters).Length,"nothing in the shared folder");
+					MethodInfo methodInfo=typeof(FormLetterMerges).GetMethod("FormLetterMerges_Closing",BindingFlags.Instance|BindingFlags.NonPublic)!;
+					methodInfo.Invoke(formOne,new object?[] { null,new System.ComponentModel.CancelEventArgs() });
+					Assert.IsFalse(File.Exists(pathOne));
+					Assert.IsTrue(File.Exists(pathTwo),"the other's is left alone");
+					methodInfo.Invoke(formTwo,new object?[] { null,new System.ComponentModel.CancelEventArgs() });
+					Assert.AreEqual(0,Directory.GetFileSystemEntries(root).Length);
+				});
+				Assert.AreEqual(0,listMessages.Count,string.Join(" | ",listMessages));
+			}
+			finally {
+				DataCore.NonQ("DELETE FROM lettermergefield WHERE LetterMergeNum="+POut.Long(letterMerge.LetterMergeNum));
+				DataCore.NonQ("DELETE FROM lettermerge WHERE LetterMergeNum="+POut.Long(letterMerge.LetterMergeNum));
+				LetterMergeFields.RefreshCache();
+			}
+		}
+
 		///<summary>On the setup's page, as printed.</summary>
 		[TestMethod]
 		public void ClaimFormBackground_IsPrinted_HoweverItsNameEnds() {

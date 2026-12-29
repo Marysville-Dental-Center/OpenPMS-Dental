@@ -28,6 +28,9 @@ namespace OpenPmsDentalBusiness {
 			RegexOptions.IgnoreCase|RegexOptions.Singleline);
 		private static readonly Regex _regexSwitch=new Regex(@"\\(?<switch>[bf*])\s*(?:""(?<arg>[^""]*)""|(?<arg>[^\s\\]+))",RegexOptions.IgnoreCase);
 
+		///<summary>What a document says about its data file, in w:mailMerge of its settings.</summary>
+		private static readonly string[] _arraySourceElements={ "linkToQuery","connectString","query","dataSource","headerSource","activeRecord","odso" };
+
 		///<summary>True if the file name has one of the extensions this class can merge.</summary>
 		public static bool IsSupportedTemplate(string fileName) {
 			string ext=Path.GetExtension(fileName??"").ToLowerInvariant();
@@ -93,6 +96,45 @@ namespace OpenPmsDentalBusiness {
 			}
 			listUnknownFields=hashSetUnknown.OrderBy(x => x).ToList();
 			return WriteParts(listParts);
+		}
+
+		///<summary>READS-FILES (docs/specs/api-practice-files.md): the same template without the place of its data file, which the word processor keeps in it and looks for each time it opens the template.
+		///What kind of merge it is (letters, labels) stays. The bytes as they are when there is nothing to remove, or when they are not a word processing package.</summary>
+		public static byte[] RemoveDataSource(byte[] templateBytes) {
+			List<ZipPart> listParts;
+			bool isChanged=false;
+			try {
+				listParts=ReadParts(templateBytes);
+				foreach(ZipPart zipPart in listParts) {
+					if(zipPart.Name.Equals("word/settings.xml",StringComparison.OrdinalIgnoreCase)) {
+						XDocument xDocument=LoadXml(zipPart.Bytes);
+						List<XElement> listMerges=xDocument.Descendants(_w+"mailMerge").ToList();
+						List<XElement> listSources=listMerges.Elements().Where(x => _arraySourceElements.Contains(x.Name.LocalName)).ToList();
+						if(listSources.Count==0) {
+							continue;
+						}
+						listSources.ForEach(x => x.Remove());
+						listMerges.Elements(_w+"dataType").ToList().ForEach(x => x.SetAttributeValue(_w+"val","textFile"));
+						zipPart.Bytes=SaveXml(xDocument);
+						isChanged=true;
+					}
+					else if(zipPart.Name.Equals("word/_rels/settings.xml.rels",StringComparison.OrdinalIgnoreCase)) {
+						XDocument xDocument=LoadXml(zipPart.Bytes);
+						List<XElement> listRelationships=xDocument.Descendants(_packageRels+"Relationship")
+							.Where(x => ((string)x.Attribute("Type")??"").IndexOf("mailMerge",StringComparison.OrdinalIgnoreCase)>=0).ToList();
+						if(listRelationships.Count==0) {
+							continue;
+						}
+						listRelationships.ForEach(x => x.Remove());
+						zipPart.Bytes=SaveXml(xDocument);
+						isChanged=true;
+					}
+				}
+			}
+			catch(Exception ex) when(ex is ApplicationException || ex is XmlException) {
+				return templateBytes;//the word processor says what is wrong with it
+			}
+			return isChanged ? WriteParts(listParts) : templateBytes;
 		}
 
 		///<summary>The names of the merge fields in the document, in order of first use, without duplicates.</summary>

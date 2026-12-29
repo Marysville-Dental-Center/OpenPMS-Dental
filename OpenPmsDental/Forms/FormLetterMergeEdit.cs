@@ -7,6 +7,8 @@ using System.Drawing.Printing;
 using System.IO;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.ImagesArea;
 using OpenPmsDentalBusiness.Api.SetupLists;
 using CodeBase;
 using System.Collections.Generic;
@@ -181,6 +183,9 @@ namespace OpenPmsDental{
 		}
 
 		private void butBrowse_Click(object sender, System.EventArgs e) {
+			if(PickStoredTemplate()) {
+				return;
+			}
 			if(!Directory.Exists(PrefC.GetString(PrefName.LetterMergePath))){
 				MsgBox.Show(this,"Letter merge path invalid");
 				return;
@@ -194,6 +199,65 @@ namespace OpenPmsDental{
 			openFileDlg.Dispose();
 		}
 
+		///<summary>READS-FILES: picks one of the server's templates, or stores one of this computer's there. False when the practice's folder is opened instead.</summary>
+		private bool PickStoredTemplate() {
+			try {
+				List<string> listNames=PracticeFiles.GetNames(PracticeFolder.LetterTemplates);
+				if(listNames==null) {
+					return false;
+				}
+				listNames.Insert(0,Lan.g(this,"Import from this computer..."));
+				InputBox inputBox=new InputBox(Lan.g(this,"Letter templates"),listNames);
+				inputBox.ShowDialog();
+				if(inputBox.IsDialogCancel || inputBox.SelectedIndex<0) {
+					return true;
+				}
+				if(inputBox.SelectedIndex>0) {
+					textTemplateName.Text=listNames[inputBox.SelectedIndex];
+					return true;
+				}
+				using OpenFileDialog openFileDialog=new OpenFileDialog();
+				if(openFileDialog.ShowDialog()!=DialogResult.OK) {
+					return true;
+				}
+				string name=Path.GetFileName(openFileDialog.FileName);
+				PracticeFiles.Upload(PracticeFolder.LetterTemplates,name,File.ReadAllBytes(openFileDialog.FileName));
+				textTemplateName.Text=name;
+			}
+			catch(Exception ex) when(ex is ApiException || ex is IOException || ex is UnauthorizedAccessException) {
+				FriendlyException.Show(ex.Message,ex);
+			}
+			return true;
+		}
+
+		///<summary>READS-FILES: stores a new, empty template on the server. False when it isn't stored, after a message.</summary>
+		private bool TryStoreNew(byte[] arrayBytes) {
+			try {
+				PracticeFiles.Upload(PracticeFolder.LetterTemplates,textTemplateName.Text,arrayBytes);
+				return true;
+			}
+			catch(ApiException ex) when(PracticeFiles.IsNameInUse(ex)) {
+				MsgBox.Show(this,"A file with that name already exists.  Choose a different name, or close this window to edit the template.");
+			}
+			catch(ApiException ex) {
+				FriendlyException.Show(Lan.g(this,"The template could not be created.")+"\r\n"+ex.Message,ex);
+			}
+			return false;
+		}
+
+		///<summary>READS-FILES: asks the server the first time. False, after a message, when the server doesn't answer.</summary>
+		private bool TryGetIsServed(out bool isServed) {
+			isServed=false;
+			try {
+				isServed=PracticeFiles.GetNames(PracticeFolder.LetterTemplates)!=null;
+				return true;
+			}
+			catch(ApiException ex) {
+				FriendlyException.Show(ex.Message,ex);
+				return false;
+			}
+		}
+
 		private void butNew_Click(object sender, System.EventArgs e) {
 			if(DocxMailMerge.IsSupportedTemplate(textTemplateName.Text) && Path.GetExtension(textTemplateName.Text).ToLower()==".docx") {
 				CreateDocxTemplate();//No word processor needed. Also the usual format for chart letter templates.
@@ -203,7 +267,12 @@ namespace OpenPmsDental{
 				MessageBox.Show(this, "This version of Open PMS - Dental does not support Microsoft Word.");
 				return;
 			#endif
-			if(!Directory.Exists(PrefC.GetString(PrefName.LetterMergePath))){
+			if(!TryGetIsServed(out bool isServed)) {
+				return;
+			}
+			using LetterMergeFiles letterMergeFiles=isServed ? new LetterMergeFiles("data.txt","") : null;//a place for the new file until it is stored
+			string folderTemplates=isServed ? letterMergeFiles.FolderPath : PrefC.GetString(PrefName.LetterMergePath);
+			if(!Directory.Exists(folderTemplates)){
 				MsgBox.Show(this,"Letter merge path invalid");
 				return;
 			}
@@ -211,7 +280,7 @@ namespace OpenPmsDental{
 				MsgBox.Show(this,"Please enter a template file name first.");
 				return;
 			}
-			string templateFile=PathInside.GetPathBelow(PrefC.GetString(PrefName.LetterMergePath),textTemplateName.Text);
+			string templateFile=PathInside.GetPathBelow(folderTemplates,textTemplateName.Text);
 			if(templateFile==null) {
 				MsgBox.Show(this,"Please enter a template file name first.");
 				return;
@@ -241,21 +310,27 @@ namespace OpenPmsDental{
 			word_Document.Close(false);
 			word_Application.WindowState=LetterMerges.WORD_WINDOW_STATE_MINIMIZE;
 			word_Document=null;
+			if(isServed && !TryStoreNew(File.ReadAllBytes(templateFile))) {
+				return;
+			}
 			MsgBox.Show(this,"Done. You can edit the new template after closing this window.");
 		}
 
 		///<summary>Writes a starter .docx template with a merge field for each field selected in this window, without a word processor.</summary>
 		private void CreateDocxTemplate() {
-			if(!Directory.Exists(PrefC.GetString(PrefName.LetterMergePath))){
+			if(!TryGetIsServed(out bool isServed)) {
+				return;
+			}
+			if(!isServed && !Directory.Exists(PrefC.GetString(PrefName.LetterMergePath))){
 				MsgBox.Show(this,"Letter merge path invalid");
 				return;
 			}
-			string templateFile=PathInside.GetPathBelow(PrefC.GetString(PrefName.LetterMergePath),textTemplateName.Text);
-			if(templateFile==null) {
+			string templateFile=isServed ? null : PathInside.GetPathBelow(PrefC.GetString(PrefName.LetterMergePath),textTemplateName.Text);
+			if(!isServed && templateFile==null) {
 				MsgBox.Show(this,"Please enter a template file name first.");
 				return;
 			}
-			if(File.Exists(templateFile)){
+			if(!isServed && File.Exists(templateFile)){
 				MsgBox.Show(this,"A file with that name already exists.  Choose a different name, or close this window to edit the template.");
 				return;
 			}
@@ -270,7 +345,13 @@ namespace OpenPmsDental{
 				listFieldNames.Add(listOther.Items.GetTextShowingAt(listOther.SelectedIndices[i]));
 			}
 			try {
-				File.WriteAllBytes(templateFile,DocxMailMerge.CreateTemplate(textDescription.Text,listFieldNames));
+				byte[] arrayBytes=DocxMailMerge.CreateTemplate(textDescription.Text,listFieldNames);
+				if(!isServed) {
+					File.WriteAllBytes(templateFile,arrayBytes);
+				}
+				else if(!TryStoreNew(arrayBytes)) {
+					return;
+				}
 			}
 			catch(Exception ex) {
 				FriendlyException.Show(Lan.g(this,"The template could not be created."),ex);
