@@ -44,6 +44,7 @@ INSERT INTO definition (DefNum,Category,ItemOrder,ItemName,ItemValue,IsHidden) V
   (7000020,20,920,'Old Rows Priority','',0),
   (7000021,28,921,'Old Rows Supplies','',0),
   (7000022,32,922,'Old Rows Insurance Check','',0),
+  (7000023,29,923,'Old Rows Prepayment Not In Account','X',0),
   (7000030,4,930,'Old Rows Billing Hidden','',1),
   (7000031,1,931,'Old Rows Adjustment Hidden','+',1),
   (7000032,10,932,'Old Rows Payment Hidden','',1),
@@ -1086,6 +1087,11 @@ INSERT INTO payment (PayNum,PayType,PayDate,PayAmt,PayNote,PatNum,ClinicNum,Date
   (7001504,7000012,@day + INTERVAL 400 DAY,5.0,'A date in the future',7001501,7000001,@day - INTERVAL 30 DAY);
 INSERT INTO paysplit (SplitNum,SplitAmt,PatNum,ProcDate,PayNum,ProvNum,DatePay,DateEntry,ClinicNum) VALUES
   (7001514,5.0,7001501,@day + INTERVAL 400 DAY,7001504,7000001,@day + INTERVAL 400 DAY,@day + INTERVAL 400 DAY,7000001);
+INSERT INTO payment (PayNum,PayType,PayDate,PayAmt,PayNote,PatNum,ClinicNum,DateEntry) VALUES
+  (7001505,7000012,@day - INTERVAL 30 DAY,15.0,'Unearned of a type that the account does not show',7001501,7000001,@day - INTERVAL 30 DAY);
+INSERT INTO paysplit (SplitNum,SplitAmt,PatNum,ProcDate,PayNum,ProvNum,DatePay,ProcNum,DateEntry,UnearnedType,ClinicNum) VALUES
+  (7001515,10.0,7001501,@day - INTERVAL 30 DAY,7001505,7000001,@day - INTERVAL 30 DAY,7001502,@day - INTERVAL 30 DAY,7000023,7000001),
+  (7001516,5.0,7001501,@day - INTERVAL 30 DAY,7001505,0,@day - INTERVAL 30 DAY,0,@day - INTERVAL 30 DAY,7000023,7000002);
 INSERT INTO adjustment (AdjNum,AdjDate,AdjAmt,PatNum,AdjType,ProvNum,AdjNote,ProcDate,ProcNum,DateEntry,ClinicNum,StatementNum) VALUES
   (7001501,@day - INTERVAL 40 DAY,-5.0,7001501,7999999,7999999,'',@day - INTERVAL 60 DAY,7999999,@day - INTERVAL 40 DAY,-1,7999999),
   (7001502,@day - INTERVAL 40 DAY,-5.0,7999999,7000011,0,'',@day - INTERVAL 60 DAY,0,@day - INTERVAL 40 DAY,0,0);
@@ -2567,6 +2573,8 @@ INSERT INTO openpms_trial_row (Kind,TableName,KeyNum) VALUES
   ('payplan-gone','paysplit',7001503),
   ('payplan-gone','paysplit',7001504),
   ('unearned-on-a-procedure','paysplit',7001505),
+  ('unearned-not-in-account','paysplit',7001515),
+  ('unearned-not-in-account','paysplit',7001516),
   ('payment-gone','paysplit',7001508),
   ('payment-zero','paysplit',7001509),
   ('patient-gone','payment',7001502),

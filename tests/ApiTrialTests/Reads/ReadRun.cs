@@ -9,6 +9,7 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
+using MySqlConnector;
 using OpenPmsDentalBusiness.Api;
 
 namespace ApiTrialTests.Reads {
@@ -17,6 +18,7 @@ namespace ApiTrialTests.Reads {
 		public static readonly string[] Users=new[] { TrialUser.Administrator,TrialUser.FrontDesk,TrialUser.NoPermission,TrialUser.OneClinic };
 		///<summary>One call to the side's process has a limit of three minutes.</summary>
 		private const int COUNT_CASES_OF_A_CALL=10;
+		private readonly TrialDatabaseAddress _trialDatabaseAddress;
 		private readonly SideProcess _sideProcess;
 		private readonly bool _isRouted;
 		private readonly string _folderAllowed;
@@ -38,6 +40,8 @@ namespace ApiTrialTests.Reads {
 		///<summary>"": all of them.</summary>
 		public string UserAsked { get; set; }="";
 		public bool IsMeasured { get; set; }=true;
+		///<summary>As in a practice without clinics: the preference is set in each database for this run, and back at its end. The data keep their clinics.</summary>
+		public bool IsWithoutClinics { get; set; }
 		///<summary>With the first pair, which is left out.</summary>
 		public int Pairs { get; set; }=11;
 		public int CountCompared { get; private set; }
@@ -49,6 +53,8 @@ namespace ApiTrialTests.Reads {
 		///<summary>By the read's name: the case with the most rows for the first user.</summary>
 		public Dictionary<string,int> Largest { get; }=new Dictionary<string,int>(StringComparer.Ordinal);
 		public IReadOnlyList<string> Problems => _listProblems;
+		///<summary>Of these only the columns were compared.</summary>
+		public IReadOnlyList<string> NamesWithoutRow => _listEmpty;
 		///<summary>More databases with the same rows, each with the settings file of the service that stands for it ("" for the program's own way): the reads and users are divided among all of them and run at
 		///the same time. Nothing is left out by it. One database can not have two at once: what the one writes would be found by the other.</summary>
 		public IReadOnlyList<(TrialDatabaseAddress address,string pathSettings)> Beside { get; set; }=Array.Empty<(TrialDatabaseAddress,string)>();
@@ -58,6 +64,7 @@ namespace ApiTrialTests.Reads {
 		///<param name="pathKnown">KnownFaults/Reads/(build).tsv, or "".</param>
 		///<param name="pathSettings">Of the service; "" for the one that TrialSettings.VARIABLE_FILE names.</param>
 		public ReadRun(TrialDatabaseAddress trialDatabaseAddress,bool isRouted,string folderAllowed,string pathKnown="",string pathSettings="") {
+			_trialDatabaseAddress=trialDatabaseAddress;
 			_pathKnown=pathKnown;
 			_knownFaults=AllowedList.ReadIfThere(pathKnown);
 			_isRouted=isRouted;
@@ -102,6 +109,32 @@ namespace ApiTrialTests.Reads {
 		public bool IsAsKnown => _listProblems.Count==0 && CountDifferences==CountKnown && CountCompared>0;
 
 		public void Run() {
+			if(!IsWithoutClinics) {
+				RunAll();
+				return;
+			}
+			try {
+				SetClinics(isWithout:true);
+				RunAll();
+			}
+			finally {
+				SetClinics(isWithout:false);
+			}
+		}
+
+		///<summary>With the signal by which every program and the service read their preferences again.</summary>
+		private void SetClinics(bool isWithout) {
+			foreach(TrialDatabaseAddress trialDatabaseAddress in Beside.Select(x => x.address).Prepend(_trialDatabaseAddress)) {
+				using MySqlConnection mySqlConnection=trialDatabaseAddress.Open();
+				using MySqlCommand mySqlCommand=new MySqlCommand("UPDATE preference SET ValueString=@value WHERE PrefName='EasyNoClinics';"
+					+"INSERT INTO signalod (SigDateTime,FKey,FKeyType,IType,RemoteRole,MsgValue) VALUES (NOW(),0,'',@type,0,'')",mySqlConnection);
+				mySqlCommand.Parameters.AddWithValue("@value",isWithout ? "1" : "0");
+				mySqlCommand.Parameters.AddWithValue("@type",(int)OpenPmsDentalBusiness.InvalidType.Prefs);
+				mySqlCommand.ExecuteNonQuery();
+			}
+		}
+
+		private void RunAll() {
 			HashSet<string> hashSetNotServed=new HashSet<string>(JsonSerializer.Deserialize<List<string>>(_sideProcess.Call(SideHost.READS_NOT_SERVED))!,StringComparer.Ordinal);
 			List<ReadTrial> listReadTrials=ReadLists.All.Where(x => Words=="" || Words.Split(";;").Any(y => x.Name.Contains(y,StringComparison.OrdinalIgnoreCase))).ToList();
 			foreach(ReadTrial readTrial in listReadTrials.Where(x => x.Operations.Any(y => hashSetNotServed.Contains(y.OperationId))).ToList()) {
@@ -314,7 +347,7 @@ namespace ApiTrialTests.Reads {
 		}
 
 		public override string ToString() {
-			return string.Join("\r\n",new[] { "API trial, Reads, "+(_isRouted ? "through the API" : "direct against direct")+(UserAsked=="" ? "" : ", as "+UserAsked)+": "+(IsGood ? "GOOD" : "NOT GOOD"),
+			return string.Join("\r\n",new[] { "API trial, Reads, "+(_isRouted ? "through the API" : "direct against direct")+(UserAsked=="" ? "" : ", as "+UserAsked)+(IsWithoutClinics ? ", without clinics" : "")+": "+(IsGood ? "GOOD" : "NOT GOOD"),
 				"  Reads with a case compared: "+CountCompared+" cases of "+_dictLines.Values.Select(x => x.Split(" as ")[0]).Distinct().Count()+" reads, "+CountDifferences+" differences that nothing explains"
 					+(CountKnown==0 ? "" : ", "+CountKnown+" of them known faults of this build") }
 				.Concat(_listEmpty.Count==0 ? Array.Empty<string>() : new[] { "  Without a row for any user, so only the columns were compared, "+_listEmpty.Count+": "+string.Join(", ",_listEmpty) })
@@ -325,7 +358,7 @@ namespace ApiTrialTests.Reads {
 		}
 
 		public string Write() {
-			string path=Path.Combine(TrialResult.GetFolder(),"Reads"+(_isRouted ? "-routed" : "")+(UserAsked=="" ? "" : "-"+UserAsked)+".txt");
+			string path=Path.Combine(TrialResult.GetFolder(),"Reads"+(_isRouted ? "-routed" : "")+(UserAsked=="" ? "" : "-"+UserAsked)+(IsWithoutClinics ? "-noclinics" : "")+".txt");
 			File.WriteAllText(path,DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss",CultureInfo.InvariantCulture)+"\r\n"+ToString()+"\r\n");
 			return path;
 		}

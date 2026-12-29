@@ -39,6 +39,9 @@ The result, <area>-routed-refusals-<user>.txt, is for the developers of the serv
 .PARAMETER Together
 Instead of comparing: each save of an action that names an ETag is sent four times at the same moment, and only one may be taken. The result is <area>-routed-together.txt.
 
+.PARAMETER WithoutClinics
+Only with -Areas Reads: as in a practice without clinics. The preference is set for the run and back at its end. The result is Reads-routed-noclinics.txt.
+
 .PARAMETER MinutesPerArea
 No action begins after this many minutes; 15 minutes later the area is stopped. Default: 60.
 
@@ -61,12 +64,14 @@ param(
 	[string]$User = '',
 	[switch]$Refusals,
 	[switch]$Together,
+	[switch]$WithoutClinics,
 	[int]$MinutesPerArea = 60,
 	[double]$MinFreeGB = 5,
 	[string]$WorkFolder = (Join-Path $env:TEMP 'opms-api-trial'),
 	[string]$Results = ''
 )
 $ErrorActionPreference = 'Stop'
+if ($WithoutClinics -and $Areas -ne 'Reads') { throw '-WithoutClinics is only for -Areas Reads.' }
 if (($Refusals -or $Together) -and ($Areas -split ',') -contains 'Reads') { throw 'Reads takes neither -Refusals nor -Together: it changes nothing.' }
 $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 . (Join-Path $root 'tools\Initialize-BuildEnvironment.ps1')
@@ -108,7 +113,9 @@ try {
 	$env:OPMS_API_TRIAL_USER = $User
 	$env:OPMS_API_TRIAL_REFUSALS = if ($Refusals) { '1' } else { '' }
 	$env:OPMS_API_TRIAL_TOGETHER = if ($Together) { '1' } else { '' }
+	$env:OPMS_API_TRIAL_WITHOUT_CLINICS = if ($WithoutClinics) { '1' } else { '' }
 	$ending = if ($Together) { 'routed-together' } elseif ($Refusals) { "routed-refusals-$User" } elseif ($User) { "routed-$User" } else { 'routed' }
+	if ($WithoutClinics) { $ending += '-noclinics' }
 	$env:OPMS_API_TRIAL_MINUTES = "$MinutesPerArea"
 	$env:OPMS_API_TRIAL_RESULTS = $Results
 	$env:OPMS_API_TRIAL_ROOT = $root

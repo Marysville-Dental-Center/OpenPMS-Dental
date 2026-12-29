@@ -179,6 +179,27 @@ INSERT INTO creditcard (CreditCardNum,PatNum,Address,Zip,XChargeToken,CCNumberMa
 			using Databases databases=new Databases(COUNT_DATABASES);
 			ReadRun readRun=Run(databases.Addresses.Select(x => (x,"")).ToList(),isRouted:false);
 			Assert.IsTrue(readRun.IsGood,readRun.ToString());
+			AssertReportsHaveRows(readRun);
+		}
+
+		[TestMethod]
+		[DoNotParallelize]//it uses all databases
+		public void DirectAgainstDirect_EveryReport_WithoutClinics() {
+			using Databases databases=new Databases(COUNT_DATABASES);
+			ReadRun readRun=new ReadRun(databases.Addresses[0],isRouted:false,"") { Words=string.Join(";;",ReportReads.Get().Select(x => x.Name)),UserAsked=TrialUser.Administrator,IsMeasured=false,
+				IsWithoutClinics=true,//the other users in a run against the service: with the program against itself they would only take their time
+				Beside=databases.Addresses.Skip(1).Select(x => (x,"")).ToList() };
+			using(readRun) {
+				readRun.Run();
+			}
+			TestContext.WriteLine(readRun.ToString());
+			Assert.IsTrue(readRun.IsGood,readRun.ToString());
+			AssertReportsHaveRows(readRun);
+		}
+
+		///<summary>A report without a row in any of its cases compares nothing but its headings.</summary>
+		private static void AssertReportsHaveRows(ReadRun readRun) {
+			Assert.AreEqual("",string.Join(", ",readRun.NamesWithoutRow.Intersect(ReportReads.Get().Select(x => x.Name))));
 		}
 
 		///<summary>One answer for the whole day, one call for the lists, and each user as the specification has it. The report is that of a run against the service.</summary>

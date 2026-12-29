@@ -113,6 +113,7 @@ A read that the API can answer is compared with the program's own, on database B
 .\tools\ApiTrial\Run-ApiTrial.ps1 -Settings C:\trial\trial-info.txt -Reset C:\trial\reset.cmd -Service 0123abcd -Areas Reads
 .\tools\ApiTrial\Run-ApiTrial.ps1 ... -Areas Reads -Action 'Schedule;;List Providers'    # only the reads with these words: never counts as a pass
 .\tools\ApiTrial\Run-ApiTrial.ps1 ... -Areas Reads -User trial.oneclinic                 # one user alone
+.\tools\ApiTrial\Run-ApiTrial.ps1 ... -Areas Reads -Action 'Report, ' -WithoutClinics    # as in a practice without clinics
 ```
 
 The result is `Reads-routed.txt`: each read and user, what differs with the ID of its request, what the specification leaves out, and at its end the times and calls of both ways. A read that is slower than the direct one is named there and fails nothing.

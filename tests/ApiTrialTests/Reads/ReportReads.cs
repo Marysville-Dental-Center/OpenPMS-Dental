@@ -29,7 +29,7 @@ namespace ApiTrialTests.Reads {
 			yield return Make(PRODUCTION,GetProductionCases);
 			yield return Make(ADJUSTMENTS,GetAdjustmentsCases);
 			//A list of what is open, without a period
-			yield return Make(UNFINALIZED,x => new[] { MakeCase("all that are open",DisplayReports.ReportNames.UnfinalizedInsPay,"UnfinalizedInsPay",new ReportRunRequest(),nameof(FormRpUnfinalizedInsPay),(form,dataSet) => dataSet.Tables.Add(MakeGridTable(form))) });
+			yield return Make(UNFINALIZED,GetUnfinalizedCases);
 			foreach(ReadTrial readTrial in GetMore()) {
 				yield return readTrial;
 			}
@@ -62,6 +62,26 @@ namespace ApiTrialTests.Reads {
 			return new ReportRunRequest { DateFrom=DateOnly.FromDateTime(period.from),DateTo=DateOnly.FromDateTime(period.to) };
 		}
 
+		///<summary>As it opens it shows the clinic that the user works in: for one who works in all of them, what has none.</summary>
+		private static IEnumerable<ReadCase> GetUnfinalizedCases(ReadData readData) {
+			ReadCase MakeUnfinalized(string name,Action<Form> actionChoose) {
+				return MakeCase(name,DisplayReports.ReportNames.UnfinalizedInsPay,"UnfinalizedInsPay",new ReportRunRequest(),nameof(FormRpUnfinalizedInsPay),(form,dataSet) => {
+					actionChoose(form);
+					dataSet.Tables.Add(MakeGridTable(form));
+				});
+			}
+			yield return MakeUnfinalized("as it opens",form => { });
+			yield return MakeUnfinalized("every clinic",form => {
+				ChooseAllClinics(form,"comboClinics");
+				WindowParts.Press(form,"butRefresh_Click");
+			});
+			yield return MakeUnfinalized("every clinic, carriers with \"zz\"",form => {
+				ChooseAllClinics(form,"comboClinics");
+				WindowParts.Type(form,"textCarrier","zz");
+				WindowParts.Press(form,"butRefresh_Click");
+			});
+		}
+
 		private static IEnumerable<ReadCase> GetProductionCases(ReadData readData) {
 			ReadCase MakeProduction((DateTime from,DateTime to) period,string view,string writeOffs,bool isUnearned) {
 				return MakeCase(view+" "+ToText(period)+", "+writeOffs+(isUnearned ? ", with unearned" : ""),"ODMoreOptions","ProductionIncome",ToRequest(period),nameof(FormRpProdInc),(form,dataSet) => {
@@ -83,6 +103,10 @@ namespace ApiTrialTests.Reads {
 				yield return MakeProduction(period,"Monthly","Proc",false);
 				yield return MakeProduction(period,"Monthly","Both",true);
 				yield return MakeProduction(period,"Daily","Both",true);
+				yield return MakeProduction(period,"Provider","Pay",false);
+			}
+			foreach((DateTime from,DateTime to) period in GetMonths(readData,"procedurelog","ProcDate","ProcStatus="+(int)ProcStat.C).Take(1)) {
+				yield return MakeProduction((new DateTime(period.from.Year,1,1),new DateTime(period.from.Year,12,31)),"Annual","Both",true);
 			}
 			yield return MakeProduction(ToMonth(_dateBefore),"Monthly","Pay",true);
 		}

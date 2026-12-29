@@ -77,6 +77,25 @@ namespace ApiTrialTests.Reads {
 			}
 			DateTime dateToday=readData.Now.Date;
 			yield return MakeAging(dateToday,"families, with credits and the last payment","radioGroupByFam","radioAny","checkIncludeNeg","checkHasDateLastPay");
+			foreach(long defNum in readData.GetNums("SELECT BillingType FROM patient GROUP BY BillingType ORDER BY COUNT(*) DESC,BillingType")) {
+				int index=Defs.GetDefsForCategory(DefCat.BillingTypes,true).FindIndex(x => x.DefNum==defNum);//as the window lists them
+				if(index<0) {
+					continue;
+				}
+				yield return MakeCase("as of "+ToText(dateToday)+", one billing type","ODAgingAR","AgingAR",new ReportRunRequest { AsOf=DateOnly.FromDateTime(dateToday) },nameof(FormRpAging),(form,dataSet) => {
+					Check(form,"checkProvAll",true);
+					Check(form,"checkBillTypesAll",false);
+					OpenPmsDental.UI.ListBox listBillType=WindowParts.Get<OpenPmsDental.UI.ListBox>(form,"listBillType");
+					listBillType.ClearSelected();
+					listBillType.SetSelected(index);
+					if(PrefC.HasClinicsEnabled) {
+						Check(form,"checkAllClin",true);
+					}
+					Check(form,"checkIncludeNeg",true);
+					WindowParts.Press(form,"butOK_Click");
+				});
+				break;
+			}
 			yield return MakeAging(dateToday,"patients over 90 days, also with insurance without a balance","radioGroupByPat","radio90","checkIncludeInsNoBal");
 			foreach((DateTime from,DateTime to) period in GetMonths(readData,"procedurelog","ProcDate","ProcStatus="+(int)ProcStat.C).Take(1)) {
 				yield return MakeAging(period.to,"families, with credits, write-offs aged","radioGroupByFam","radioAny","checkIncludeNeg","checkAgeWriteoffs");
@@ -200,6 +219,7 @@ namespace ApiTrialTests.Reads {
 				});
 			}
 			void ChooseUntilToday(Form form) {
+				ChooseAllClinics(form,"comboClinics");//as it opens it is the one that the user works in
 				WindowParts.Get<OpenPmsDental.UI.TabControl>(form,"tabControlDate").SelectedTab=WindowParts.Get<OpenPmsDental.UI.TabPage>(form,"tabDateRange");
 				WindowParts.Get<ODDateRangePicker>(form,"dateRangePicker").SetDateTimeTo(readData.Now.Date);
 			}
@@ -288,11 +308,11 @@ namespace ApiTrialTests.Reads {
 
 		///<summary>OK in the window would print the slips. What the report answers is which appointments of the day have one, in their order; the slip itself is made from the appointment, not from the answer.</summary>
 		private static IEnumerable<ReadCase> GetRoutingCases(ReadData readData) {
-			ReadCase MakeRouting(DateTime date) {
-				return MakeCase(ToText(date),"ODRoutingSlips","RoutingSlips",new ReportRunRequest { AsOf=DateOnly.FromDateTime(date) },nameof(FormRpRouting),(form,dataSet) => {
+			ReadCase MakeRouting(DateTime date,params long[] arrayProvNums) {
+				return MakeCase(ToText(date)+(arrayProvNums.Length==0 ? "" : ", one provider"),"ODRoutingSlips","RoutingSlips",new ReportRunRequest { AsOf=DateOnly.FromDateTime(date) },nameof(FormRpRouting),(form,dataSet) => {
 					MethodInfo methodInfo=typeof(FormRpRouting).GetMethod("GetAptNums",BindingFlags.Static|BindingFlags.NonPublic)??throw new MissingMethodException(nameof(FormRpRouting),"GetAptNums");
 					List<long> listClinicNums=PrefC.HasClinicsEnabled ? Clinics.GetClinicNumsOfAll(Security.CurUser) : new List<long>();//as OK does with All
-					List<long>? listAptNums=(List<long>?)methodInfo.Invoke(null,new object?[] { date,new List<long>(),listClinicNums,null });
+					List<long>? listAptNums=(List<long>?)methodInfo.Invoke(null,new object?[] { date,arrayProvNums.ToList(),listClinicNums,null });
 					DataTable table=new DataTable("Appointments");
 					table.Columns.Add("AptNum",typeof(long));
 					listAptNums?.ForEach(x => table.Rows.Add(x));
@@ -301,6 +321,12 @@ namespace ApiTrialTests.Reads {
 			}
 			foreach(DateTime date in readData.GetDates("SELECT DATE(AptDateTime) FROM appointment WHERE AptDateTime>'1900-01-01' AND AptStatus IN ("+(int)ApptStatus.Scheduled+","+(int)ApptStatus.Complete+") GROUP BY 1 ORDER BY COUNT(*) DESC,1 DESC LIMIT 3")) {
 				yield return MakeRouting(date);
+			}
+			foreach((DateTime date,long provNum) in readData.GetNums("SELECT ProvNum FROM appointment WHERE AptDateTime>'1900-01-01' AND AptStatus IN ("+(int)ApptStatus.Scheduled+","+(int)ApptStatus.Complete+") GROUP BY ProvNum ORDER BY COUNT(*) DESC,ProvNum LIMIT 1")
+				.SelectMany(provNum => readData.GetDates("SELECT DATE(AptDateTime) FROM appointment WHERE ProvNum="+POut.Long(provNum)+" AND AptDateTime>'1900-01-01' AND AptStatus IN ("+(int)ApptStatus.Scheduled+","+(int)ApptStatus.Complete
+					+") GROUP BY 1 ORDER BY COUNT(*) DESC,1 DESC LIMIT 1").Select(date => (date,provNum))))
+			{
+				yield return MakeRouting(date,provNum);
 			}
 			yield return MakeRouting(_dateBefore);
 		}

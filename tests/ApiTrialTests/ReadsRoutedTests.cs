@@ -13,6 +13,8 @@ namespace ApiTrialTests {
 	public class ReadsRoutedTests {
 		///<summary>"all", or words in the names of the reads, separated by ";;": such a run never counts as a pass.</summary>
 		public const string VARIABLE_READS="OPMS_API_TRIAL_READS";
+		///<summary>"1": as in a practice without clinics (ReadRun.IsWithoutClinics).</summary>
+		public const string VARIABLE_WITHOUT_CLINICS="OPMS_API_TRIAL_WITHOUT_CLINICS";
 		public TestContext TestContext { get; set; }=null!;
 
 		///<summary>The lists in memory while the event stream runs: with VARIABLE_READS "stream", or "all".</summary>
@@ -56,6 +58,7 @@ namespace ApiTrialTests {
 			using ReadRun readRun=new ReadRun(kitPair.AddressB,isRouted:true,ReadsTests.FolderAllowed+"|"+ReadsTests.FolderAllowedService,
 				Path.Combine(RepoFile.Find("tests","ApiTrialTests","KnownFaults"),"Reads",(Environment.GetEnvironmentVariable(TrialSettings.VARIABLE_SERVICE)??"no build")+".tsv"));
 			readRun.Words=words=="all" ? "" : words;
+			readRun.IsWithoutClinics=Environment.GetEnvironmentVariable(VARIABLE_WITHOUT_CLINICS)=="1";
 			readRun.UserAsked=Environment.GetEnvironmentVariable(RoutedTests.VARIABLE_USER)??"";
 			readRun.Limit=DateTime.Now.AddMinutes(int.TryParse(Environment.GetEnvironmentVariable(RoutedTests.VARIABLE_MINUTES),NumberStyles.None,CultureInfo.InvariantCulture,out int minutes) ? minutes : 60);
 			readRun.Run();
