@@ -21,7 +21,7 @@ replaced: `@ISA09@`, `@ISA10@`, `@GS04@`, `@GS05@`, `@BHT04@`, `@BHT05@`. The fi
 | `C-no-license`, `D-no-license` | medical and institutional: the line's own provider has no state license at that clinic, so REF `0B` is left out |
 | `A-billing-no-phone`, `C-ordering-no-phone`, `C-ordering-no-name`, `A-pay-to-blank`, `B-no-attachment-number`, `B-signs-only`, `C-replacement`, `D-replacement`, `C-replacement-no-date`, `D-replacement-no-date` | what a segment can't be without isn't there, so the segment isn't either (CF12 to CF18) |
 | `A-no-carrier-name`, `B-no-carrier-name`, `A-no-description`, `A-billing-no-first-line`, `A-pay-to-no-zip`, `A-replacement-left-over`, `D-no-code` | something else stands in the place of what is missing, or the segment ends before it (CF20) |
-| `B-note-80`, `B-note-lines` | the claim's note with line breaks (CF14) |
+| `B-note-80`, `B-note-lines`; `B-line-note`, `C-line-note`, `D-line-note` | the claim's note, and a procedure's own, with line breaks (CF14): each break or tab is one space, CR LF is one break |
 | `C-line-icd9` | a medical line whose own diagnosis is ICD-9 (CF19) |
 | `Batch` | three claims, two billing providers; two were treated at places with a provider of their own, the third was not |
 | `Ortho`, `Prosthesis-replaced`, `Predetermination`, `Outside-lab` | one claim each |
@@ -52,7 +52,7 @@ None of them is in the files; each has its test in `ClaimFileTests`.
 | CF11 | A line's own provider without a state license at that clinic got REF `0B` without a number in medical (2420A) and institutional claims (2420C), where the number is required | no segment, as in the other loops |
 | CF12 | PER, the practice's telephone (2010AA, 2420E), was written without a number, as for the practice's billing address without a billing phone | no segment |
 | CF13 | PWK was written with two spaces for the attachment's number when there was none | no segment; Send Claims warns of it, as before |
-| CF14 | The claim's note was cut into pieces of 80 characters before the line breaks were taken out. A piece could be empty; the next piece repeated the first characters after a break; the words before and after a break became one | a break is a space, the note is cut afterwards, and a piece without a word is left out |
+| CF14 | The claim's note was cut into pieces of 80 characters before the line breaks were taken out. A piece could be empty; the next piece repeated the first characters after a break; the words before and after a break became one | each break or tab is one space, the note is cut afterwards, and a piece without a word is left out. The same in a procedure's own note (SV101-7, SV202-7, SV301-7), before it is cut to 80 |
 | CF15 | A pay-to address of spaces alone, the practice's or a clinic's, made the loop 2010AB without an address | counts as none; the practice's stands in for a clinic's |
 | CF16 | A number of which nothing is left once the signs that aren't allowed are gone, made a REF or an NPI without a number | no REF, and the name without an NPI. PS1 of a purchased service has the number without such signs |
 | CF17 | A medical or institutional line marked as a replacement had the date of the first placement (DTP 139 or 441), which only the dental format knows, and 00010101 when none was entered | no segment in these two formats, with a date or without |

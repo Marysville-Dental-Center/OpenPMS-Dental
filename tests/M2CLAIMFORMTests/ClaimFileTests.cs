@@ -129,6 +129,10 @@ namespace M2CLAIMFORMTests {
 			listCases.Add(new ClaimFileCase("B-note-80","B") { FuncChanged=() => new (string,long,string,object)[] { ("claim",Num("B"),"ClaimNote",new string('N',69)+"\r\n") } });
 			listCases.Add(new ClaimFileCase("B-note-lines","B") { FuncChanged=() => new (string,long,string,object)[] { ("claim",Num("B"),"ClaimNote",
 				"The first line of a synthetic note.\r\nThe second line has more words than the first piece of eighty characters can take.\r\nThe third.") } });
+			foreach((string claim,EnumClaimMedType medType) in new[] { ("B",EnumClaimMedType.Dental),("C",EnumClaimMedType.Medical),("D",EnumClaimMedType.Institutional) }) {
+				listCases.Add(new ClaimFileCase(claim+"-line-note",claim) { MedType=medType,Settings=medType==EnumClaimMedType.Dental ? new Dictionary<PrefName,string>() : dictSeparate,
+					FuncChanged=() => new (string,long,string,object)[] { ("procedurelog",ProcNum(claim),"ClaimNote","First line.\r\n\r\nThird\tline.\nLast one.") } });
+			}
 			listCases.Add(new ClaimFileCase("B-signs-only","B") { Settings=dictSeparate,FuncChanged=() => new (string,long,string,object)[] { ("claim",Num("B"),"PreAuthString","**"),("claim",Num("B"),"RefNumString","~"),
 				("claim",Num("B"),"PriorAuthorizationNumber",":*"),("providerclinic",ProviderClinics.GetOne(ClaimFileData.ProvNumLee,0).ProviderClinicNum,"StateLicense","**") } });
 			Dictionary<PrefName,string> dictOrderingNoPhone=new Dictionary<PrefName,string> { { PrefName.EclaimsSeparateTreatProv,"1" },{ PrefName.ClaimMedProvTreatmentAsOrdering,"1" },{ PrefName.PracticePhone,"" } };

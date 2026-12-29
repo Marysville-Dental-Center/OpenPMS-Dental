@@ -1007,8 +1007,8 @@ namespace OpenPmsDentalBusiness
 					}
 				}
 				note+=claim.ClaimNote;
-				//A line break is a space, as in the other formats, and what isn't allowed goes before the note is cut into pieces: else a piece could be empty, or begin with characters of the one before it.
-				note=Sout(Regex.Replace(note,"\r\n|[\r\n\t]"," "),trimWhiteSpace:false);
+				//What isn't allowed goes before the note is cut into pieces: else a piece could be empty, or begin with characters of the one before it.
+				note=Sout(BreaksToSpaces(note),trimWhiteSpace:false);
 				int maxNoteLength=0;
 				if(medType==EnumClaimMedType.Medical) {
 					maxNoteLength=80;//Segment repeat only 1 time for a total of 1*80=80 chars.
@@ -1587,6 +1587,7 @@ namespace OpenPmsDentalBusiness
 					procCode=ProcedureCodes.GetProcCode(proc.CodeNum);
 					proc=ClaimProsthesis.ForClaim(proc,procCode,claim);//Open PMS (CLAIM-PROSTH): a prosthesis with no choice of its own takes the claim's (a claim made before the choice moved to the procedures)
 					proc=ClaimProsthesis.WithoutLeftover(proc,procCode);
+					string noteProc=Sout(BreaksToSpaces(proc.ClaimNote??""),80);
 					//2400 LX: Service Line Number.
 					sw.Write("LX"+s+(j+1).ToString());//LX01 1/6 Assigned Number:
 					EndSegment(sw);
@@ -1596,20 +1597,20 @@ namespace OpenPmsDentalBusiness
 							//SV101 Composite Medical Procedure Identifier
 							+"HC"+isa16//SV101-1 2/2 Product/Service ID Qualifier: HC=Health Care.
 							+Sout(claimProcs[j].CodeSent));//SV101-2 1/48 Product/Service ID: Procedure code.
-						if(proc.CodeMod1!="" || proc.CodeMod2!="" || proc.CodeMod3!="" || proc.CodeMod4!="" || proc.ClaimNote!="") {
+						if(proc.CodeMod1!="" || proc.CodeMod2!="" || proc.CodeMod3!="" || proc.CodeMod4!="" || noteProc!="") {
 							sw.Write(isa16+Sout(proc.CodeMod1));//SV101-3 2/2 Procedure Modifier: Situational.
 						}
-						if(proc.CodeMod2!="" || proc.CodeMod3!="" || proc.CodeMod4!="" || proc.ClaimNote!="") {
+						if(proc.CodeMod2!="" || proc.CodeMod3!="" || proc.CodeMod4!="" || noteProc!="") {
 							sw.Write(isa16+Sout(proc.CodeMod2));//SV101-4 2/2 Procedure Modifier: Situational.
 						}
-						if(proc.CodeMod3!="" || proc.CodeMod4!="" || proc.ClaimNote!="") {
+						if(proc.CodeMod3!="" || proc.CodeMod4!="" || noteProc!="") {
 							sw.Write(isa16+Sout(proc.CodeMod3));//SV101-5 2/2 Procedure Modifier: Situational.
 						}
-						if(proc.CodeMod4!="" || proc.ClaimNote!="") {
+						if(proc.CodeMod4!="" || noteProc!="") {
 							sw.Write(isa16+Sout(proc.CodeMod4));//SV101-6 2/2 Procedure Modifier: Situational.
 						}
-						if(proc.ClaimNote!="") {
-							sw.Write(isa16+Sout(proc.ClaimNote,80));//SV101-7 1/80 Description: Situational.
+						if(noteProc!="") {
+							sw.Write(isa16+noteProc);//SV101-7 1/80 Description: Situational.
 						}
 						sw.Write(s//SV101-8 is not used.
 							+ODNumberText.ToStringG15(claimProcs[j].FeeBilled,CultureInfo.InvariantCulture)+s);//SV102 1/18 Monetary Amount: Charge Amt.
@@ -1672,20 +1673,20 @@ namespace OpenPmsDentalBusiness
 							sw.Write("HC"+isa16//SV202-1 2/2 Product/Service ID Qualifier: HC=Health Care. Includes CPT codes.
 								+Sout(claimProcs[j].CodeSent));//SV202-2 1/48 Product/Service ID: Procedure code. 
 							//mods validated to be exactly 2 char long or else blank.
-							if(proc.CodeMod1!="" || proc.CodeMod2!="" || proc.CodeMod3!="" || proc.CodeMod4!="" || proc.ClaimNote!="") {
+							if(proc.CodeMod1!="" || proc.CodeMod2!="" || proc.CodeMod3!="" || proc.CodeMod4!="" || noteProc!="") {
 								sw.Write(isa16+Sout(proc.CodeMod1));//SV202-3 2/2 Procedure Modifier: Situational.
 							}
-							if(proc.CodeMod2!="" || proc.CodeMod3!="" || proc.CodeMod4!="" || proc.ClaimNote!="") {
+							if(proc.CodeMod2!="" || proc.CodeMod3!="" || proc.CodeMod4!="" || noteProc!="") {
 								sw.Write(isa16+Sout(proc.CodeMod2));//SV202-4 2/2 Procedure Modifier: Situational.
 							}
-							if(proc.CodeMod3!="" || proc.CodeMod4!="" || proc.ClaimNote!="") {
+							if(proc.CodeMod3!="" || proc.CodeMod4!="" || noteProc!="") {
 								sw.Write(isa16+Sout(proc.CodeMod3));//SV202-5 2/2 Procedure Modifier: Situational.
 							}
-							if(proc.CodeMod4!="" || proc.ClaimNote!="") {
+							if(proc.CodeMod4!="" || noteProc!="") {
 								sw.Write(isa16+Sout(proc.CodeMod4));//SV202-6 2/2 Procedure Modifier: Situational.
 							}
-							if(proc.ClaimNote!="") {
-								sw.Write(isa16+Sout(proc.ClaimNote,80));//SV202-7 1/80 Description: Situational.
+							if(noteProc!="") {
+								sw.Write(isa16+noteProc);//SV202-7 1/80 Description: Situational.
 							}
 						}
 						sw.Write(s//SV202-8 is not used.
@@ -1704,20 +1705,20 @@ namespace OpenPmsDentalBusiness
 						sw.Write("SV3"+s
 								+"AD"+isa16//SV301-1 2/2 Product/Service ID Qualifier: AD=American Dental Association Codes
 								+Sout(claimProcs[j].CodeSent,5));//SV301-2 1/48 Product/Service ID: Procedure code
-						if(proc.CodeMod1!="" || proc.CodeMod2!="" || proc.CodeMod3!="" || proc.CodeMod4!="" || proc.ClaimNote!="") {
+						if(proc.CodeMod1!="" || proc.CodeMod2!="" || proc.CodeMod3!="" || proc.CodeMod4!="" || noteProc!="") {
 							sw.Write(isa16+Sout(proc.CodeMod1));//SV301-3 2/2 Procedure Modifier: Situational.
 						}
-						if(proc.CodeMod2!="" || proc.CodeMod3!="" || proc.CodeMod4!="" || proc.ClaimNote!="") {
+						if(proc.CodeMod2!="" || proc.CodeMod3!="" || proc.CodeMod4!="" || noteProc!="") {
 							sw.Write(isa16+Sout(proc.CodeMod2));//SV301-4 2/2 Procedure Modifier: Situational.
 						}
-						if(proc.CodeMod3!="" || proc.CodeMod4!="" || proc.ClaimNote!="") {
+						if(proc.CodeMod3!="" || proc.CodeMod4!="" || noteProc!="") {
 							sw.Write(isa16+Sout(proc.CodeMod3));//SV301-5 2/2 Procedure Modifier: Situational.
 						}
-						if(proc.CodeMod4!="" || proc.ClaimNote!="") {
+						if(proc.CodeMod4!="" || noteProc!="") {
 							sw.Write(isa16+Sout(proc.CodeMod4));//SV301-6 2/2 Procedure Modifier: Situational.
 						}
-						if(proc.ClaimNote!="") {
-							sw.Write(isa16+Sout(proc.ClaimNote,80));//SV301-7 1/80 Description: Situational.
+						if(noteProc!="") {
+							sw.Write(isa16+noteProc);//SV301-7 1/80 Description: Situational.
 						}
 						sw.Write(s//SV301-8 is not used.
 							+ODNumberText.ToStringG15(claimProcs[j].FeeBilled,CultureInfo.InvariantCulture));//SV302 1/18 Monetary Amount: Charge Amount.
@@ -2447,6 +2448,11 @@ namespace OpenPmsDentalBusiness
 				+"TE"+s//PER03 2/2 Communication Number Qualifier: TE=Telephone.
 				+per04);//PER04 1/256 Communication Number: Telephone number.
 			EndSegment(sw);
+		}
+
+		///<summary>Each line break or tab of a note is one space, as in the other formats: words would run together without it.</summary>
+		private static string BreaksToSpaces(string note) {
+			return Regex.Replace(note,"\r\n|[\r\n\t]"," ");
 		}
 
 		///<summary>With its separator. Nothing for none: the segment ends with the state then.</summary>
