@@ -1157,7 +1157,7 @@ namespace OpenPmsDentalBusiness{
 		public static (long countPats,long countClaims) CountUses(long provNum) {
 			Meth.NoCheckMiddleTierRole();
 			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Security)) {//READS-SETUP
-				CountProviderUsesResponse countProviderUsesResponse=SetupListCalls.Send<CountProviderUsesResponse>(new ApiCall(ApiOperations.CountProviderUses) { PathValues=SetupListCalls.Path("ProvNum",provNum) }).Value;
+				CountProviderUsesResponse countProviderUsesResponse=SetupListCalls.SendOfRecord<CountProviderUsesResponse>(new ApiCall(ApiOperations.CountProviderUses) { PathValues=SetupListCalls.Path("ProvNum",provNum) },"provider");
 				return (countProviderUsesResponse.CountPatients,countProviderUsesResponse.CountClaims);
 			}
 			return (CountPats(provNum),CountClaims(provNum));

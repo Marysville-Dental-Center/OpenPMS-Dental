@@ -51,6 +51,9 @@ Switched off (`ApiRouting.AreasReadInThisBuild` stays empty). The menus reach 27
 | Payment plan templates, payment terminals | need the right to the Account module | the service checks it |
 | Edit Referral | the names in "to" and "from" are in the order of the name | the service's order |
 | Discount Plans, the patients of one | each patient once, and at most 10,000 | one answer |
+| Edit Operatory, Hidden, for a user who is limited to clinics | the message says how many future appointments there are, and how many of them are in clinics that the user cannot open | the service counts them in every clinic (`listRecordUses`, `Kind=Operatory`), without names |
+| Edit Discount Plan, Merge Providers, Edit Provider, Edit Procedure Code and More, when somebody else has deleted the record meanwhile | "This discount plan was deleted on another computer." (or provider, procedure code), and the window does not open | today the window shows an empty list or 0; the trial read does not ask for a number that is not there |
+| Time Card Setup, a clock event of a clinic -1 | no clinic; the window shows none of it | there is no clinic -1 |
 | About, Computers | no line with the name of the database's service | the program no longer knows the server |
 | Code groups, problems, appointment types, the items of a pick list | "in use" is said at Save or Delete, not before | the service decides, once |
 | Edit Grading Scale | a scale in use opens for changes, and its Save is refused | the same |

@@ -38,15 +38,16 @@ namespace OpenPmsDentalBusiness {
 			string command="SELECT rc.* FROM repeatcharge rc ";
 			if(patNumSuperFamily==0) {
 				command+="WHERE rc.ProcCode='"+POut.String(procCode)+"' "
-								+"AND rc.ChargeAmt="+POut.Double(chargeAmt)+" "
-								+"AND rc.DateStart>="+POut.DateT(dateGreaterThan);
+								+"AND rc.ChargeAmt="+POut.Double(chargeAmt)+" ";
 			}
 			else {
 				command+="INNER JOIN patient p ON p.PatNum=rc.PatNum "
 								+"WHERE p.SuperFamily="+POut.Long(patNumSuperFamily)+" "
 								+"AND rc.ProcCode='"+POut.String(procCode)+"' "
-								+"AND rc.ChargeAmt="+POut.Double(chargeAmt)+" "
-								+"AND rc.DateStart>="+POut.DateT(dateGreaterThan);
+								+"AND rc.ChargeAmt="+POut.Double(chargeAmt)+" ";
+			}
+			if(dateGreaterThan.Year>1880) {//without a date also a charge that has no start date
+				command+="AND rc.DateStart>="+POut.DateT(dateGreaterThan);
 			}
 			return Crud.RepeatChargeCrud.SelectMany(command);
 		}

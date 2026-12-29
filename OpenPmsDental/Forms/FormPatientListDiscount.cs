@@ -24,11 +24,13 @@ namespace OpenPmsDental {
 		}
 
 		private void FillGrid() {
-			if(ListPatNames==null) {
-				ListPatNames=DiscountPlans.GetPatNamesForPlan(DiscountPlanCur.DiscountPlanNum)
-					.Distinct()
-					.OrderBy(x => x)
-					.ToList();
+			if(ListPatNames==null && !InsuranceL.TrySave(() => ListPatNames=DiscountPlans.GetPatNamesForPlan(DiscountPlanCur.DiscountPlanNum)
+				.Distinct()
+				.OrderBy(x => x)
+				.ToList()))
+			{
+				DialogResult=DialogResult.Cancel;
+				return;
 			}
 			gridMain.BeginUpdate();
 			gridMain.Columns.Clear();

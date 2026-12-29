@@ -70,7 +70,7 @@ namespace OpenPmsApi.Tests {
 				"INSERT INTO questiondef (Description,ItemOrder,QuestType) VALUES ('Second?',1,0),('First?',0,1)",
 				"INSERT INTO procbuttonquick (Description,CodeValue,Surf,YPos,ItemOrder,IsLabel) VALUES ('Sample','D0001','MO',1,2,0),('Label','','',0,1,1)",
 				"INSERT INTO discountplan (DiscountPlanNum,Description,FeeSchedNum,DefNum,IsHidden,PlanNote,AnnualMax) VALUES (901,'Sample plan',901,3,0,'note',1000.5),(902,'Hidden plan',902,3,1,'',-1),(903,'Empty plan',901,3,0,'',-1)",
-				"INSERT INTO discountplansub (DiscountPlanNum,PatNum,SubNote) VALUES (901,902,''),(901,901,''),(901,904,''),(901,905,''),(902,903,'')",
+				"INSERT INTO discountplansub (DiscountPlanNum,PatNum,SubNote) VALUES (901,902,''),(901,901,''),(901,904,''),(901,905,''),(902,903,''),(901,902,'again')",
 				"INSERT INTO feeschedgroup (Description,FeeSchedNum,ClinicNums) VALUES ('Sample group',901,'801,802'),('Other group',901,'80'),('Third',902,'801')",
 				"INSERT INTO feeschednote (FeeSchedNum,ClinicNums,Note,DateEntry) VALUES (901,'801','old','2030-01-01'),(901,'','new','2031-01-01'),(901,'','newer','2031-01-01'),(902,'','other','2031-01-01')",
 				"INSERT INTO laboratory (LaboratoryNum,Description,Phone,Notes,Slip,IsHidden) VALUES (901,'zeta lab','555-0104','',0,0),(902,'Alpha lab','555-0105','x',0,1),(903,'Élan lab','','',0,0)",
@@ -140,6 +140,7 @@ namespace OpenPmsApi.Tests {
 				"UPDATE providerclinic SET CareCreditMerchantId='12345' WHERE ProvNum=902 AND ClinicNum=802",
 				"INSERT INTO repeatcharge (RepeatChargeNum,PatNum,ProcCode,ChargeAmt,DateStart,IsEnabled) VALUES (901,901,'S0001',12.35,'2031-01-05',1),(902,902,'S0001',12.35,'2030-12-31',0),(903,903,'S0001',12.35,'2031-01-05',1),"
 					+"(904,901,'S0001',12.4,'2031-01-05',1),(905,901,'S0002',12.35,'2031-01-05',1)",
+				"INSERT IGNORE INTO repeatcharge (RepeatChargeNum,PatNum,ProcCode,ChargeAmt,DateStart,IsEnabled) VALUES (906,901,'S0001',12.35,'0000-00-00',1)",
 				"UPDATE patient SET SuperFamily=901 WHERE PatNum IN (901,902)",
 				"INSERT INTO updatehistory (DateTimeUpdated,ProgramVersion) VALUES ('2031-02-01 08:00:00','90.2.0.0'),('2031-01-01 08:00:00','90.1.0.0')",
 			}) {
@@ -227,7 +228,7 @@ namespace OpenPmsApi.Tests {
 			("patients of the discount plans",() => {
 				string text=Show(DiscountPlans.GetAllWithCounts(includeHidden:false,out List<DiscountPlans.CountPerPlan> listCountPerPlan));
 				return text+string.Join(",",listCountPerPlan.Where(x => x.Count>0).Select(x => x.DiscountPlanNum+":"+x.Count))+DiscountPlans.GetPatCountForPlan(901)
-					+string.Join(";",DiscountPlans.GetPatNamesForPlan(901).OrderBy(x => x,StringComparer.Ordinal));
+					+string.Join(";",DiscountPlans.GetPatNamesForPlan(901).Distinct().OrderBy(x => x,StringComparer.Ordinal));//as the windows
 			}),
 			("groups of a fee schedule",() => Show(FeeSchedGroups.GetAll())+Show(FeeSchedGroups.GetAllForFeeSched(901))+Show(FeeSchedGroups.GetListFeeSchedGroups(new List<long> { 902 }))
 				+Show(new[] { FeeSchedGroups.GetOneForFeeSchedAndClinic(901,802),FeeSchedGroups.GetOneForFeeSchedAndClinic(901,8) })),
@@ -745,6 +746,54 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(expectedSome,Report(new List<long> { 901 },new List<long> { 904 },902));
 		}
 
+		///<summary>A patient who had the plan twice is one patient, as in the list of names; the database's way counted both.</summary>
+		[TestMethod]
+		public void DiscountPlan_CountsEachPatientOnce() {
+			ApiRouting.FuncIsReadRoutedOverride=x => false;
+			Assert.AreEqual(DataCore.GetScalar("SELECT COUNT(DISTINCT patient.PatNum) FROM discountplansub JOIN patient ON patient.PatNum=discountplansub.PatNum WHERE PatStatus NOT IN (4,5) AND discountplansub.DiscountPlanNum=901"),
+				DiscountPlans.GetPatCountForPlan(901).ToString());
+			Assert.AreEqual(DiscountPlans.GetPatCountForPlan(901),DiscountPlans.GetPatCountsForPlans(new List<long> { 901,902 }).Single(x => x.DiscountPlanNum==901).Count);
+			Assert.AreEqual(DiscountPlans.GetPatCountForPlan(901),DiscountPlans.GetPatNamesForPlan(901).Distinct().Count());
+		}
+
+		///<summary>Edit Repeating Charges, Multi, without a start date: every charge of the amount, also an old one that has no start date.</summary>
+		[TestMethod]
+		public void RepeatingChargesToChange_WithoutADate_AreAllOfTheAmount() {
+			ApiRouting.FuncIsReadRoutedOverride=x => false;
+			Assert.AreEqual("901,902,903,906",string.Join(",",RepeatCharges.GetRepeatChargesMulti(0,"S0001",12.35,DateTime.MinValue).Select(x => x.RepeatChargeNum).OrderBy(x => x)));
+			Assert.AreEqual("901,902,906",string.Join(",",RepeatCharges.GetRepeatChargesMulti(901,"S0001",12.35,DateTime.MinValue).Select(x => x.RepeatChargeNum).OrderBy(x => x)));
+			Assert.AreEqual("901,903",string.Join(",",RepeatCharges.GetRepeatChargesMulti(0,"S0001",12.35,new DateTime(2031,1,1)).Select(x => x.RepeatChargeNum).OrderBy(x => x)));
+		}
+
+		///<summary>A record that somebody else has deleted meanwhile: the window says so, in place of an empty list. Any other refusal is told as it is.</summary>
+		[TestMethod]
+		public void ARecordThatIsGone_IsSaid() {
+			AreaKit areaKit=MakeKit();
+			SwitchListsOn();
+			ApiRouting.FuncIsReadRoutedOverride=x => true;
+			(string what,Action action)[] arrayReads={
+				("discount plan",() => DiscountPlans.GetPatCountForPlan(999)),("discount plan",() => DiscountPlans.GetPatNamesForPlan(999)),("provider",() => Providers.CountUses(999)),
+				("provider",() => Claims.GetOutstandingClaimsByProvider(999,new DateTime(2031,1,1))),("procedure code",() => Fees.GetFeesForCode(999,null)),("procedure code",() => Fees.GetFeesForCodeNoOverrides(999)),
+			};
+			foreach((string what,Action action) in arrayReads) {
+				areaKit.Api.RefusalNextRead=new FakeSetupListsApi.Refusal(404,"not_found","Not found");
+				string text="";
+				OpenPmsDental.InsuranceL.ActionShowOverride=x => text=x;
+				try {
+					Assert.IsFalse(OpenPmsDental.InsuranceL.TrySave(action));
+				}
+				finally {
+					OpenPmsDental.InsuranceL.ActionShowOverride=null;
+				}
+				Assert.AreEqual("This "+what+" was deleted on another computer.",text);
+			}
+			areaKit.Server.FuncRaw=x => x.PathAndQuery.Contains("999",StringComparison.Ordinal) ? new FakeRawAnswer { Status=403,ContentType="application/problem+json",
+				Body=System.Text.Encoding.UTF8.GetBytes("{\"type\":\"about:blank\",\"title\":\"You may not see this.\",\"status\":403,\"code\":\"not_granted\"}") } : null;
+			foreach((_,Action action) in arrayReads) {
+				Assert.Throws<ApiForbiddenException>(action);
+			}
+		}
+
 		///<summary>One window, one call.</summary>
 		[TestMethod]
 		public void ProvidersAndDiscountPlans_AreOneCall_AndNoneWithoutTheNumbers() {
@@ -853,20 +902,36 @@ namespace OpenPmsApi.Tests {
 		}
 
 		[TestMethod]
-		public void AnOperatoryWithFutureAppointments_IsAskedForOneRow() {
+		public void AnOperatorysFutureAppointments_AreCountedInEveryClinic() {
 			AreaKit areaKit=MakeKit();
 			ApiRouting.FuncIsReadRoutedOverride=x => true;
 			Dictionary<string,string> dictQuery=new Dictionary<string,string>();
-			JsonArray jsonArrayItems=new JsonArray();
+			JsonObject jsonObjectUse=new JsonObject { ["Use"]="FutureAppointments",["Count"]=3,["CountElsewhere"]=2,["Items"]=new JsonArray(),["HasMore"]=false };
+			areaKit.Api.Serve(ApiOperations.ListRecordUses,call => new JsonObject { ["Uses"]=new JsonArray(jsonObjectUse.DeepClone()) });
+			Assert.AreEqual("3 2",Operatories.CountFutureApts(5,out int countElsewhere)+" "+countElsewhere);
+			Assert.AreEqual("GET /patients/RecordUses?Kind=Operatory&Num=5&Use=FutureAppointments&Limit=0",string.Join(",",areaKit.TakeRequests()));
+			string text="";
+			BPROCTests.WindowRig.Run(() => {
+				using OpenPmsDental.FormOperatoryEdit formOperatoryEdit=new OpenPmsDental.FormOperatoryEdit(new Operatory { OperatoryNum=5 });
+				text=string.Join("|",new[] { 0,2 }.Select(x => typeof(OpenPmsDental.FormOperatoryEdit).GetMethod("GetTextFutureApts",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!.Invoke(formOperatoryEdit,new object[] { 3,x })));
+			});
+			Assert.AreEqual("Operatory cannot be hidden if there are future appointments.|Operatory cannot be hidden if there are future appointments.\r\nFuture appointments: 3. Of these, in clinics that you cannot open: 2.",text);
+			jsonObjectUse.Remove("CountElsewhere");
+			Assert.Throws<ApiException>(() => Operatories.CountFutureApts(5,out int _),"A service that doesn't tell it is not taken for none.");
+			Assert.AreEqual(0,Operatories.CountFutureApts(0,out int _),"A new one is not asked for.");
+			ApiRouting.FuncIsReadRoutedOverride=x => false;
+			DataCore.NonQ("INSERT INTO appointment (AptNum,PatNum,Op,AptStatus,AptDateTime) VALUES (981,901,981,1,DATE_ADD(NOW(),INTERVAL 1 DAY)),(982,901,981,3,DATE_ADD(NOW(),INTERVAL 1 DAY)),(983,901,981,1,DATE_ADD(NOW(),INTERVAL -1 DAY))");
+			try {
+				Assert.AreEqual("1 0",Operatories.CountFutureApts(981,out countElsewhere)+" "+countElsewhere);
+			}
+			finally {
+				DataCore.NonQ("DELETE FROM appointment WHERE Op=981");
+			}
+			ApiRouting.FuncIsReadRoutedOverride=x => true;
 			areaKit.Api.Serve(ApiRowTables.Get<Appointment>().List!,call => {
 				dictQuery=call.Query;
-				return new JsonObject { ["Items"]=jsonArrayItems.DeepClone(),["Next"]=null,["ServerDateTime"]="2026-12-01T00:00:00Z" };
+				return new JsonObject { ["Items"]=new JsonArray(ClinicalKit.ToJson(new Appointment { AptNum=77 })),["Next"]=null,["ServerDateTime"]="2026-12-01T00:00:00Z" };
 			});
-			Assert.IsFalse(Operatories.HasFutureApts(5,ApptStatus.UnschedList));
-			Assert.AreEqual("5 None,Scheduled,Complete,ASAP,Broken,Planned,PtNote,PtNoteCompleted 1",dictQuery["Op"]+" "+dictQuery["AptStatuses"]+" "+dictQuery["Limit"]);
-			Assert.IsTrue(dictQuery.ContainsKey("DateStart"));
-			jsonArrayItems.Add(ClinicalKit.ToJson(new Appointment { AptNum=77 }));
-			Assert.IsTrue(Operatories.HasFutureApts(5,ApptStatus.UnschedList));
 			Assert.AreEqual("Not allowed to delete appointment types that are in use on an appointment.",AppointmentTypes.CheckInUse(3));
 			Assert.AreEqual("3",dictQuery["AppointmentTypeNum"]);
 		}

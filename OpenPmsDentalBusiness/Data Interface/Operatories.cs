@@ -6,6 +6,7 @@ using System.Linq;
 using System.Reflection;
 using OpenPmsDentalBusiness.Crud;
 using CodeBase;
+using OpenPmsDentalBusiness.Api.PatientsArea;
 using OpenPmsDentalBusiness.Api.Rows;
 
 namespace OpenPmsDentalBusiness{
@@ -327,28 +328,26 @@ namespace OpenPmsDentalBusiness{
 			return Crud.OperatoryCrud.SelectMany(command);
 		}
 
-		///<summary>Gets a list of all future appointments for a given Operatory.  Ordered by dateTime</summary>
-		public static bool HasFutureApts(long operatoryNum,params ApptStatus[] arrayIgnoreStatuses) {
-			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				return Meth.GetBool(MethodBase.GetCurrentMethod(),operatoryNum,arrayIgnoreStatuses);
-			}
+		///<summary>How many appointments the operatory has from now on, in every clinic, without those of the unscheduled list: while it has one it can't be hidden. countElsewhere: how many of them are in
+		///clinics that the user may not use, which only the OpenPMS API says.</summary>
+		public static int CountFutureApts(long operatoryNum,out int countElsewhere) {
+			Meth.NoCheckMiddleTierRole();
+			countElsewhere=0;
 			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Appointments)) {//READS-SETUP
-				return ApiRows.Any(new AppointmentFilter { Op=operatoryNum,DateStart=DateTime.Now,AptStatuses=Enum.GetValues<ApptStatus>().Except(arrayIgnoreStatuses).ToList() });
+				return RecordUseReads.CountFutureAppointments(operatoryNum,out countElsewhere);
+			}
+			return CountFutureAptsDirect(operatoryNum);
+		}
+
+		private static int CountFutureAptsDirect(long operatoryNum) {
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				return Meth.GetInt(MethodBase.GetCurrentMethod(),operatoryNum);
 			}
 			string command="SELECT COUNT(*) FROM appointment "
-				+"WHERE Op = "+POut.Long(operatoryNum)+" ";
-			if(arrayIgnoreStatuses.Length > 0) {
-				command+="AND AptStatus NOT IN (";
-				for(int i=0;i<arrayIgnoreStatuses.Length;i++) {
-					if(i > 0) {
-						command+=",";
-					}
-					command+=POut.Int((int)arrayIgnoreStatuses[i]);
-				}
-				command+=") ";
-			}
-			command+="AND AptDateTime > "+DbHelper.Now();
-			return PIn.Int(Db.GetScalar(command))>0;
+				+"WHERE Op = "+POut.Long(operatoryNum)+" "
+				+"AND AptStatus != "+POut.Int((int)ApptStatus.UnschedList)+" "
+				+"AND AptDateTime > "+DbHelper.Now();
+			return PIn.Int(Db.GetScalar(command));
 		}
 
 		///<summary>Returns a list of all appointments and whether that appointment has a conflict for the given listChildOpNums.

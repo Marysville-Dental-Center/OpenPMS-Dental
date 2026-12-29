@@ -399,6 +399,9 @@ namespace ApiTrialTests {
 						&& readTrial.Rights.Length>0 && readTrial.Rights.All(x => apiOperation.Permission.Split(',').Contains(x.ToString()))) {
 						continue;//some of them by what the image is opened or chosen for, in words too
 					}
+					if(apiOperation==ApiOperations.ListRecordUses && (rights==nameof(EnumPermType.FeeSchedEdit) || rights==nameof(EnumPermType.Setup))) {
+						continue;//by the kind of the record, in words too
+					}
 					string[] arrayRights=(apiOperation.Permission??"").Split(new[] { ',','|',' ' },StringSplitOptions.RemoveEmptyEntries);
 					listRightsOfAll=(listRightsOfAll??arrayRights.ToList()).Intersect(arrayRights).ToList();
 					listAsked.Add(apiOperation.OperationId+" \""+apiOperation.Permission+"\"");

@@ -228,8 +228,8 @@ namespace OpenPmsDentalBusiness.Api.SecurityArea {
 			List<ProviderOpenClaim> listClaims=new List<ProviderOpenClaim>();
 			ProviderOpenClaims providerOpenClaims;
 			do {
-				providerOpenClaims=SetupListCalls.Send<ProviderOpenClaims>(new ApiCall(ApiOperations.ListProviderOpenClaims) { PathValues=SetupListCalls.Path("ProvNum",provNum),
-					Query=listClaims.Count==0 ? null : new[] { KeyValuePair.Create("Offset",listClaims.Count.ToString(CultureInfo.InvariantCulture)) } }).Value!;
+				providerOpenClaims=SetupListCalls.SendOfRecord<ProviderOpenClaims>(new ApiCall(ApiOperations.ListProviderOpenClaims) { PathValues=SetupListCalls.Path("ProvNum",provNum),
+					Query=listClaims.Count==0 ? null : new[] { KeyValuePair.Create("Offset",listClaims.Count.ToString(CultureInfo.InvariantCulture)) } },"provider");
 				listClaims.AddRange(providerOpenClaims.Items);
 			} while(providerOpenClaims.Next!=null && providerOpenClaims.Items.Count>0);
 			return (listClaims.DistinctBy(x => x.ClaimNum).Select(x => new OpenPmsDentalBusiness.ClaimPaySplit { ClaimNum=x.ClaimNum,PatNum=x.PatNum,PatName=x.LName+", "+x.FName,Carrier=x.CarrierName,

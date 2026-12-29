@@ -26,15 +26,18 @@ namespace OpenPmsDental {
 
 		private void FormProcCodeEditMore_Load(object sender,EventArgs e) {
 			_listFeeScheds=FeeScheds.GetDeepCopy(true);//js not sure why this is being used at all.  Looks like it's supposed to show all fee scheds.
-			FillAndSortListFees();
+			if(!FillAndSortListFees()) {
+				DialogResult=DialogResult.Cancel;
+				return;
+			}
 			FillComboFilters();
 			FillGrid();
 		}
 
-		///<summary></summary>
-		private void FillAndSortListFees() {
+		///<summary>False when they could not be read, which was shown.</summary>
+		private bool FillAndSortListFees() {
 			List<long> listClinicNums=Clinics.GetForUserod(Security.CurUser,true).Select(x => x.ClinicNum).ToList();
-			_listFees=Fees.GetFeesForCode(_procedureCode.CodeNum,listClinicNums);//already sorted
+			return InsuranceL.TrySave(() => _listFees=Fees.GetFeesForCode(_procedureCode.CodeNum,listClinicNums));//already sorted
 		}
 
 		///<summary>Provider and Clinic filters (Open Dental 25.1). Both start at All, which is the full list. The clinic picker lists only the clinics this

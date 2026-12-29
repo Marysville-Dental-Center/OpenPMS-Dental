@@ -86,6 +86,18 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 			return num==0 && fieldName=="" ? 0 : Get(kind,num,fieldName,use,0,0).Count;
 		}
 
+		///<summary>An operatory's appointments from now on, in every clinic, without the unscheduled list. countElsewhere: how many of them are in clinics that the user may not use, without names.</summary>
+		public static int CountFutureAppointments(long operatoryNum,out int countElsewhere) {
+			const string USE="FutureAppointments";
+			countElsewhere=0;
+			if(operatoryNum==0) {
+				return 0;
+			}
+			RecordUsesUsesItem recordUsesUsesItem=Get("Operatory",operatoryNum,"",USE,0,0);
+			countElsewhere=recordUsesUsesItem.CountElsewhere??throw ApiRowValues.MakeInvalidAnswer(ApiOperations.ListRecordUses.OperationId,nameof(recordUsesUsesItem.CountElsewhere));
+			return recordUsesUsesItem.Count;
+		}
+
 		private static RecordUsesUsesItem Get(string kind,long num,string fieldName,string use,int offset,int limit) {
 			return Find(Send(kind,num,fieldName,use,offset,limit).Uses,use);
 		}

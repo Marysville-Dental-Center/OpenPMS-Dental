@@ -92,6 +92,16 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 			return GetSession().Send<T>(apiCall);
 		}
 
+		///<summary>READS-SETUP: what belongs to a record that a list on this computer still has. Gone, the user is told so (ApiDeletedElsewhereException). what: "discount plan".</summary>
+		public static T SendOfRecord<T>(ApiCall apiCall,string what) where T:class {
+			try {
+				return Send<T>(apiCall).Value!;
+			}
+			catch(ApiException ex) when(ex.Status==404 && ex.Code=="not_found") {
+				throw new ApiDeletedElsewhereException(ex,what);
+			}
+		}
+
 		public static Dictionary<string,long> Path(string name,long key) {
 			return new Dictionary<string,long> { { name,key } };
 		}

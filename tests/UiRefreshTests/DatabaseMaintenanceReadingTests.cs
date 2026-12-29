@@ -32,7 +32,7 @@ namespace UiRefreshTests {
 				NoDatabaseGuard.Install();
 				FitGallery.SetGalleryFont("program");
 				Thread.CurrentThread.CurrentCulture=new CultureInfo("en-US");
-				using BuiltWindow builtWindow=WindowBuilder.Build(WindowBuilder.GetScanTypes().First(x => x.WindowKey==WINDOW));
+				using BuiltWindow builtWindow=WindowBuilder.Build(new ScanType { Type=typeof(OpenPmsDental.FormDatabaseMaintenance),Assembly="OpenPmsDental",WindowKey=WINDOW,Kind=BuildKind.LayoutManagerWindow });
 				Control root=builtWindow.Root;
 				if(scale!=1f) {
 					builtWindow.LayOutAt(scale);

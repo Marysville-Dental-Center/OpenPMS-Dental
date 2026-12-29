@@ -763,7 +763,10 @@ namespace OpenPmsDental{
 					List<ClaimPaySplit> listClaimPaySplits;
 					int countElsewhere=0;
 					if(ApiRouting.IsReadInThisBuild(ApiArea.Security)) {//READS-SETUP
-						(listClaimPaySplits,countElsewhere)=ProviderEdit.GetOpenClaims(ProviderCur.ProvNum);
+						listClaimPaySplits=null;
+						if(!SecurityAreaL.TrySave(() => (listClaimPaySplits,countElsewhere)=ProviderEdit.GetOpenClaims(ProviderCur.ProvNum))) {
+							return;
+						}
 					}
 					else {
 						listClaimPaySplits=Claims.GetOutstandingClaimsByProvider(ProviderCur.ProvNum,ProviderCur.DateTerm);

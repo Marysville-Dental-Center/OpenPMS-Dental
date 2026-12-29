@@ -49,7 +49,10 @@ namespace OpenPmsDental {
 				comboBoxAdjType.SetSelectedDefNum(DiscountPlanCur.DefNum);
 			}
 			//populate patient information
-			_countPats=DiscountPlans.GetPatCountForPlan(DiscountPlanCur.DiscountPlanNum);
+			if(!InsuranceL.TrySave(() => ReadPatients())) {//somebody else has deleted the plan, for example
+				DialogResult=DialogResult.Cancel;
+				return;
+			}
 			textNumPatients.Text=_countPats.ToString();
 			if(_countPats>10000) {//10,000 per Nathan. copied from FormInsPlan.cs
 				comboPatient.Visible=false;
@@ -57,10 +60,6 @@ namespace OpenPmsDental {
 				butListPatients.Location=comboPatient.Location;
 			}
 			else {
-				_listPatNames=DiscountPlans.GetPatNamesForPlan(DiscountPlanCur.DiscountPlanNum)
-					.Distinct()
-					.OrderBy(x => x)
-					.ToList();
 				comboPatient.Visible=true;
 				if(ODBuild.IsDebug() && Environment.MachineName.ToLower()=="danh=eng"){
 					butListPatients.Visible=true;
@@ -83,6 +82,18 @@ namespace OpenPmsDental {
 				checkHidden.Enabled=false;
 			}
 			textPlanNote.Text=DiscountPlanCur.PlanNote;
+		}
+
+		///<summary>More than 10,000 are listed only in a window of their own.</summary>
+		private void ReadPatients() {
+			_countPats=DiscountPlans.GetPatCountForPlan(DiscountPlanCur.DiscountPlanNum);
+			if(_countPats>10000) {
+				return;
+			}
+			_listPatNames=DiscountPlans.GetPatNamesForPlan(DiscountPlanCur.DiscountPlanNum)
+				.Distinct()
+				.OrderBy(x => x)
+				.ToList();
 		}
 
 		private void butFeeSched_Click(object sender,EventArgs e) {

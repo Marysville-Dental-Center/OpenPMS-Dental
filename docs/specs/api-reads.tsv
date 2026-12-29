@@ -1337,7 +1337,7 @@ OpenPmsDentalBusiness	yes	list	no caller	Appointments and schedule	OpenPmsDental
 OpenPmsDentalBusiness	yes	list	no caller	Appointments and schedule	OpenPmsDentalBusiness/Data Interface/Operatories.cs	105	Operatories.GetOperatoryForApi	1	operatory	0		listOperatorys	yes	filter OperatoryNum
 OpenPmsDentalBusiness	yes	cache	read	Appointments and schedule	OpenPmsDentalBusiness/Data Interface/Operatories.cs	118	Operatories.GetCacheFromDb	1	operatory apptviewitem apptview	0				no operation
 OpenPmsDentalBusiness	yes	list	no caller	Appointments and schedule	OpenPmsDentalBusiness/Data Interface/Operatories.cs	313	Operatories.GetChangedSince	1	operatory	0		listOperatorys	yes	
-OpenPmsDentalBusiness	yes	one value	read	Appointments and schedule	OpenPmsDentalBusiness/Data Interface/Operatories.cs	322	Operatories.HasFutureApts	1	appointment	1	FormOperatoryEdit	listAppointments	yes	filter AptDateTime, AptStatus
+OpenPmsDentalBusiness	yes	one value	read	Appointments and schedule	OpenPmsDentalBusiness/Data Interface/Operatories.cs	322	Operatories.CountFutureApts	1	appointment	1	FormOperatoryEdit	listRecordUses	yes	filter AptDateTime, AptStatus
 OpenPmsDentalBusiness	yes	list	read	Appointments and schedule	OpenPmsDentalBusiness/Data Interface/Operatories.cs	346	Operatories.MergeApptCheck	1	appointment	1	FormOperatories	listAppointments	yes	filter AptStatus
 OpenPmsDentalBusiness	yes	one row by key	no caller	Removed features	OpenPmsDentalBusiness/Data Interface/OrionProcs.cs	93	OrionProcs.GetOne	1	orionproc	0				no resource
 OpenPmsDentalBusiness	yes	list	no window found	Removed features	OpenPmsDentalBusiness/Data Interface/OrionProcs.cs	101	OrionProcs.GetOneByProcNum	1	orionproc	0				no resource

@@ -140,7 +140,7 @@ namespace UiRefreshTests {
 			StaRunner.Run(() => {
 				NoDatabaseGuard.Install();
 				FitGallery.SetGalleryFont("program");
-				using BuiltWindow builtWindow=WindowBuilder.Build(WindowBuilder.GetScanTypes().First(x => x.WindowKey==ChApiGallery.WINDOW));
+				using BuiltWindow builtWindow=WindowBuilder.Build(new ScanType { Type=typeof(FormClearinghouseEdit),Assembly="OpenPmsDental",WindowKey=ChApiGallery.WINDOW,Kind=BuildKind.LayoutManagerWindow });
 				Control root=builtWindow.Root;
 				if(scale!=1f) {
 					builtWindow.LayOutAt(scale);

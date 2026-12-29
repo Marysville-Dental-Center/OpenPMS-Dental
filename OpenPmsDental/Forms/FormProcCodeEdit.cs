@@ -143,7 +143,12 @@ namespace OpenPmsDental{
 		}
 
 		private void FillFees(){
-			_listFees=Fees.GetFeesForCodeNoOverrides(_procedureCode.CodeNum);
+			if(!InsuranceL.TrySave(() => _listFees=Fees.GetFeesForCodeNoOverrides(_procedureCode.CodeNum))) {
+				if(_listFees==null) {//as the window opens: somebody else has deleted the code, for example
+					DialogResult=DialogResult.Cancel;
+				}
+				return;
+			}
 			gridFees.BeginUpdate();
 			gridFees.Columns.Clear();
 			GridColumn col=new GridColumn(Lan.g("TableProcFee","Sched"),120);

@@ -532,6 +532,8 @@ An old database can hold an empty date in another form than Open PMS writes toda
 
 - **Hiding a fee schedule** now also says so when insurance plans use it as their out of network or manual blue book fee schedule. Before, such a fee schedule was hidden without a word.
 - **Merge Referrals** counts each patient once, also one who was referred several times.
+- **Discount Plans** counts each patient once, also one who had the plan twice.
+- **Repeating charges, changing an amount for many patients:** without a start date every charge of that amount is changed. Before, an old charge that has no start date was left out.
 - **Edit Medication** names each patient once, by name, also one who has the medication or the allergy several times in the chart.
 - **Settings of a clinic that were stored without a clinic are removed by the update** (owner, 2026-12-25). When a clinic was added, three of its settings could be stored for everything that has no clinic: **Default Billing Type**, **Always Assign
   Benefits to the Patient** and **Auto receive claims with no assignment of benefits**. From now on the practice's own settings hold there again: new patients without a clinic get the Default Billing Type of Setup, Practice; for claims without a clinic

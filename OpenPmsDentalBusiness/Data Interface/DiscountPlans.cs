@@ -119,7 +119,7 @@ namespace OpenPmsDentalBusiness{
 			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.InsuranceSetup)) {//READS-SETUP
 				return DiscountPlanReads.GetCount(discountPlanNum);
 			}
-			string command="SELECT COUNT(discountplansub.PatNum) "
+			string command="SELECT COUNT(DISTINCT discountplansub.PatNum) "
 				+"FROM discountplansub "
 				+"LEFT JOIN patient ON discountplansub.PatNum=patient.PatNum "
 				+"WHERE discountplansub.DiscountPlanNum="+POut.Long(discountPlanNum)+" "
@@ -156,7 +156,7 @@ namespace OpenPmsDentalBusiness{
 			if(listPlanNums.Count==0) {
 				return listCountPerPlan;
 			}
-			string command="SELECT discountplansub.DiscountPlanNum,COUNT(discountplansub.PatNum) PatCount "
+			string command="SELECT discountplansub.DiscountPlanNum,COUNT(DISTINCT discountplansub.PatNum) PatCount "
 				+"FROM discountplansub "
 				+"LEFT JOIN patient ON discountplansub.PatNum=patient.PatNum "
 				+"WHERE discountplansub.DiscountPlanNum IN ("+string.Join(",",listPlanNums)+") "

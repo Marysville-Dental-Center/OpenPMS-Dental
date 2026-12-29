@@ -15,7 +15,7 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 				return new List<Fee>();
 			}
 			ApiOperation apiOperation=ApiOperations.GetProcedureCodeWhole;
-			JsonObject jsonObject=SetupListCalls.Send<JsonObject>(new ApiCall(apiOperation) { PathValues=SetupListCalls.Path("CodeNum",codeNum) }).Value!;
+			JsonObject jsonObject=SetupListCalls.SendOfRecord<JsonObject>(new ApiCall(apiOperation) { PathValues=SetupListCalls.Path("CodeNum",codeNum) },"procedure code");
 			return (jsonObject[nameof(ProcedureCodeWhole.Fees)] as JsonArray??throw ApiRowValues.MakeInvalidAnswer(apiOperation.OperationId,nameof(ProcedureCodeWhole.Fees)))
 				.Select(x => (Fee)ApiRowValues.FromRead(ApiRowTables.Get<Fee>(),x!.AsObject(),apiOperation.OperationId)).ToList();
 		}

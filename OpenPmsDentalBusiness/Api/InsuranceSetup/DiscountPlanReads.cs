@@ -28,12 +28,12 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 
 		public static int GetCount(long discountPlanNum) {
 			ApiOperation apiOperation=ApiRowTables.Get<DiscountPlan>().Get!;
-			return ToCount(SetupListCalls.Send<JsonObject>(new ApiCall(apiOperation) { PathValues=SetupListCalls.Path("DiscountPlanNum",discountPlanNum) }).Value!,apiOperation.OperationId);
+			return ToCount(SetupListCalls.SendOfRecord<JsonObject>(new ApiCall(apiOperation) { PathValues=SetupListCalls.Path("DiscountPlanNum",discountPlanNum) },"discount plan"),apiOperation.OperationId);
 		}
 
 		///<summary>By last name and first name, each patient once: at most 10,000.</summary>
 		public static List<PatientNames> GetPatients(long discountPlanNum) {
-			return SetupListCalls.Send<DiscountPlanPatients>(new ApiCall(ApiOperations.ListDiscountPlanPatients) { PathValues=SetupListCalls.Path("DiscountPlanNum",discountPlanNum) }).Value!.Items;
+			return SetupListCalls.SendOfRecord<DiscountPlanPatients>(new ApiCall(ApiOperations.ListDiscountPlanPatients) { PathValues=SetupListCalls.Path("DiscountPlanNum",discountPlanNum) },"discount plan").Items;
 		}
 
 		private static int ToCount(JsonObject jsonObject,string operationId) {

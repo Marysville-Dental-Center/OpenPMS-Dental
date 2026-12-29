@@ -163,6 +163,15 @@ namespace OpenPmsDental{
 			}
 		}
 
+		///<summary>countElsewhere: a user who is limited to clinics doesn't find all of the appointments, so the window says how many are in others.</summary>
+		private string GetTextFutureApts(int count,int countElsewhere) {
+			string text=Lan.g(this,"Operatory cannot be hidden if there are future appointments.");
+			if(countElsewhere==0) {
+				return text;
+			}
+			return text+"\r\n"+Lan.g(this,"Future appointments:")+" "+count+". "+Lan.g(this,"Of these, in clinics that you cannot open:")+" "+countElsewhere+".";
+		}
+
 		private void butSave_Click(object sender, System.EventArgs e) {
 			if(_textLimits.IsTooLong()) {
 				return;
@@ -171,10 +180,17 @@ namespace OpenPmsDental{
 				MsgBox.Show(this,"Operatory name cannot be blank.");
 				return;
 			}
-			if(checkIsHidden.Checked==true && Operatories.HasFutureApts(_operatory.OperatoryNum,ApptStatus.UnschedList)) {
-				MsgBox.Show(this,"Operatory cannot be hidden if there are future appointments.");
-				checkIsHidden.Checked=false;
-				return;
+			if(checkIsHidden.Checked==true) {
+				int count=0;
+				int countElsewhere=0;
+				if(!AppointmentL.TrySave(this,() => count=Operatories.CountFutureApts(_operatory.OperatoryNum,out countElsewhere))) {
+					return;
+				}
+				if(count>0) {
+					MessageBox.Show(GetTextFutureApts(count,countElsewhere));
+					checkIsHidden.Checked=false;
+					return;
+				}
 			}
 			_operatory.OpName=textOpName.Text;
 			_operatory.OperatoryType=comboOpType.GetSelectedDefNum();
