@@ -116,10 +116,10 @@ namespace ImagingTests {
 				path=Path.Combine(path,new string('n',length-path.Length-5)+".png");
 				Assert.AreEqual(length,path.Length);
 				File.WriteAllBytes(path,Png());
-				using Bitmap bitmap=ImageHelper.OpenBitmap(path);
+				using Bitmap bitmap=PictureFile.Open(path);
 				Assert.IsTrue(bitmap.Width>0);
-				ImageHelper.SaveBitmap(bitmap,path+".copy.png");
-				using Bitmap bitmapSaved=ImageHelper.OpenBitmap(path+".copy.png");
+				PictureFile.Save(bitmap,path+".copy.png");
+				using Bitmap bitmapSaved=PictureFile.Open(path+".copy.png");
 				Assert.AreEqual(bitmap.Size,bitmapSaved.Size);
 			}
 		}

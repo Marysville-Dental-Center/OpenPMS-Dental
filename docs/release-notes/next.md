@@ -1589,7 +1589,6 @@ too long at Save (an auto note, for example), the window names the box and stays
 
 ([port note](../port-notes/BUGS-IMAGES.md))
 
-- An image whose path is 260 characters or longer is shown. Before, it was in the list and could be exported, but its picture stayed empty. Its preview is kept too, instead of being made anew each time.
 - A patient whose image folder cannot be used no longer shows the last patient's picture and list behind the message.
 - **Images in a folder with a long path** (more than about 260 characters with the file's name) open, import, print and export, and have their thumbnails. Before, such an image did not show, or was said to be too big or missing.
 - The background of a text drawn on an image has the size of the text in a category printed as a PDF, whatever the screen's scaling. Before, it was up to half as large again.
