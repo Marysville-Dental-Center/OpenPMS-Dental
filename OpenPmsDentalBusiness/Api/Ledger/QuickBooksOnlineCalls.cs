@@ -357,7 +357,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		}
 
 		private static string ToText(DateTimeOffset dateTimeOffset) {
-			return dateTimeOffset.LocalDateTime.ToString("g",CultureInfo.CurrentCulture);
+			return PracticeClock.FromApi(dateTimeOffset).ToString("g",CultureInfo.CurrentCulture);
 		}
 
 		public override CardSettleAnswer GetAnswer1() {

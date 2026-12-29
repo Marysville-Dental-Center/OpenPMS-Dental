@@ -293,7 +293,7 @@ namespace OpenPmsDentalBusiness.Api.ProgramLinks {
 				(G("Mailing"),_postcardOrder.Recipients.ToString(CultureInfo.CurrentCulture)+" "+G("recipients")+", "+G("design")+" "+_postcardOrder.DesignID.ToString(CultureInfo.CurrentCulture)+", "
 					+_postcardOrder.EstimatedTotal.ToString("c",CultureInfo.CurrentCulture)),
 				(G("Mail date"),_postcardOrder.MailDate.ToDateTime(TimeOnly.MinValue).ToShortDateString()),
-				(G("Sent"),_postcardOrder.StartedAt.LocalDateTime.ToString("g",CultureInfo.CurrentCulture)+". "+G("No clear answer came.")),
+				(G("Sent"),PracticeClock.FromApi(_postcardOrder.StartedAt).ToString("g",CultureInfo.CurrentCulture)+". "+G("No clear answer came.")),
 				(G("Reference"),_postcardOrder.Reference),
 				(G("Found there"),G("Open PMS looked just now and did not find it. Look in the vendor's portal yourself.")),
 			};
