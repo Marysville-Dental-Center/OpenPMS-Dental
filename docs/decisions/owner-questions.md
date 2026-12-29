@@ -4037,3 +4037,14 @@ Asked in the OpenPMS API's session whether Open PMS may drop the old electronic 
 - The server builds 5010 claims only. For a connection still set to 4010 a send is refused, and the message says to choose 5010 in Setup, Clearinghouses.
 - Setup, Clearinghouses no longer offers 4010. A connection that is still set to it shows that the format is no longer supported, and is saved only with another.
 - Claims sent as 4010 earlier stay readable in the claim history. Only claims are meant: a connection's own eligibility request keeps its format.
+
+## Card payments whose answer comes late, payment lists and estimates (2026-12-29)
+
+- **A desk card payment that is approved after its window was closed** is entered by itself, and an alert stays until somebody has seen it; when closing, staff can choose to have it voided if it still goes through: "Yes, enter and tell (Recommended)".
+- **A second try of the same amount** while the answer to the first is unknown waits until the first is settled: "Yes, settle it first (Recommended)".
+- **An insurance company's virtual card that is approved late** raises an alert only; a person enters the insurance payment, because it is split over claims: "Only tell staff (Recommended)".
+- **Online Payments and the recurring charges list and history** need the permission to enter payments: "Enter payments (Recommended)".
+- **Estimates, deductibles and family maximums stay as they are.** The owner answered with examples and then asked to have them checked against published plan documents. The passages on limits and deductibles were read in eleven of them.
+  Those with a yearly deductible have one per person, shared by the classes it applies to, so what was paid for one category goes on counting for another; none has two amounts, and none has a yearly maximum for a family.
+- **A limit of its own for one kind of service** (implants, jaw joint treatment) counts toward the yearly maximum in some plans and is separate from it in others. A tick box on the limit, "Separate from the yearly maximum", says which: "Add it". A new limit starts
+  without the tick, so it counts toward the yearly maximum; a limit entered before keeps its calculation until somebody changes the tick. It comes with the release that moves claims to the server, after a design.
