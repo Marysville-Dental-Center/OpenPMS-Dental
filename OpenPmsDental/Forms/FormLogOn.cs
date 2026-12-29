@@ -51,6 +51,7 @@ namespace OpenPmsDental {
 			InitializeLayoutManager();
 			Plugins.HookAddCode(this,"FormLogOn.InitializeComponent_end");
 			Lan.F(this);
+			_signInSource.Open();
 			if(userNumSelected > 0) {
 				_userNameAutoSelect=_signInSource.GetUserName(userNumSelected);
 			}

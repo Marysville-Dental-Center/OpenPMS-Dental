@@ -18,6 +18,9 @@ namespace SignatureTests {
 		public bool IsNameTyped { get; set; }
 		public bool IsBadgeAlone { get; set; }=true;
 
+		public void Open() {
+		}
+
 		public bool HasUsersOfCentralManager() {
 			return false;
 		}
@@ -38,12 +41,17 @@ namespace SignatureTests {
 			return ListUserods.FindAll(x => string.Equals(x.DomainUser,domainUser,StringComparison.OrdinalIgnoreCase));
 		}
 
-		public List<Userod> GetUsersOfBadge(string badgeNumber) {
-			return ListUserods.FindAll(x => x.BadgeId==badgeNumber);
+		public string GetAccountOfUser(long userNum) {
+			return DomainLogin.GetAccountName(ListUserods.Find(x => x.UserNum==userNum)?.DomainUser);
 		}
 
-		public bool HasUserWithEndOfBadge(string badgeNumber) {
-			return false;
+		public SignInBadge FindBadge(string badgeNumber) {
+			Userod userod=ListUserods.Find(x => x.BadgeId==badgeNumber);
+			return new SignInBadge { Outcome=userod==null ? SignInBadgeOutcome.NotFound : SignInBadgeOutcome.Found,Userod=userod };
+		}
+
+		public string TakeDomainGuid(string guidDirectory) {
+			return GUID;
 		}
 
 		public bool IsLockedOut(Userod userod) {

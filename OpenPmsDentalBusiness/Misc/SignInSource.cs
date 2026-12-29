@@ -7,9 +7,28 @@ using System.Collections.Generic;
 using System.Linq;
 
 namespace OpenPmsDentalBusiness {
+	public enum SignInBadgeOutcome {
+		///<summary>One shown user has the badge.</summary>
+		Found,
+		NotFound,
+		///<summary>More than one shown user answers to it.</summary>
+		Several,
+		///<summary>Nobody has it, but the number stored for a shown user is only the end of it.</summary>
+		EndOnly,
+	}
+
+	///<summary>Whose badge it is.</summary>
+	public sealed class SignInBadge {
+		public SignInBadgeOutcome Outcome;
+		///<summary>Set with Found.</summary>
+		public Userod? Userod;
+	}
+
 	///<summary>The questions that are asked before a user is signed in. The users it gives are for choosing and checking who it is: only what stands here
 	///may be read of them.</summary>
 	public interface ISignInSource {
+		///<summary>A log-on window opens: what the source keeps of the names and settings is asked for again.</summary>
+		void Open();
 		///<summary>The name is typed, not picked from a list (Global Security Settings, "Manually enter log on credentials").</summary>
 		bool IsNameTyped { get; }
 		///<summary>A badge is enough. False when it only picks the name, and a password is typed.</summary>
@@ -24,10 +43,12 @@ namespace OpenPmsDentalBusiness {
 		DomainLoginSettings GetDomainSettings();
 		///<summary>The shown users who are linked to a Windows account (DomainLogin.BuildDomainUser).</summary>
 		List<Userod> GetUsersOfAccount(string domainUser);
-		///<summary>The shown users with this badge, by the whole number as the reader sent it.</summary>
-		List<Userod> GetUsersOfBadge(string badgeNumber);
-		///<summary>For a badge that nobody has: the number stored for a shown user is only the end of it.</summary>
-		bool HasUserWithEndOfBadge(string badgeNumber);
+		///<summary>The Windows account that a user who was picked is linked to, by its name alone; "" without one, or for one who is locked.</summary>
+		string GetAccountOfUser(long userNum);
+		///<summary>By the whole number as the reader sent it.</summary>
+		SignInBadge FindBadge(string badgeNumber);
+		///<summary>The identifier of the practice's domain that a sign-in compares with, given the one the directory says.</summary>
+		string TakeDomainGuid(string guidDirectory);
 		///<summary>The program's own lock after failed attempts, by the server's clock.</summary>
 		bool IsLockedOut(Userod userod);
 		///<summary>Records what the domain said of a name and a password on users who aren't locked. Returns them as they are after it.</summary>
@@ -36,17 +57,23 @@ namespace OpenPmsDentalBusiness {
 
 	public static class SignInSource {
 		private static readonly ISignInSource _database=new SignInFromDatabase();
+		private static readonly ISignInSource _api=new Api.SignInFromApi(() => Api.ApiConnection.TransportOverride??Api.ApiConnection.GetTransport());
 
 		///<summary>Tests only.</summary>
 		public static Func<ISignInSource>? FuncSourceOverride=null;
 
+		///<summary>The service answers once this build reads through it and people sign in with Windows accounts only: it knows no password. Both are off in this build.</summary>
 		public static ISignInSource Get() {
-			return FuncSourceOverride?.Invoke()??_database;
+			return FuncSourceOverride?.Invoke()??(DomainLogin.IsWindowsAccountsOnly && Api.ApiRouting.IsReadOn() ? _api : _database);
 		}
 	}
 
 	///<summary>The practice's database, as before there was a choice.</summary>
 	public sealed class SignInFromDatabase:ISignInSource {
+		public void Open() {
+			//Nothing is kept here.
+		}
+
 		public bool IsNameTyped {
 			get { return PrefC.GetBool(PrefName.UserNameManualEntry); }
 		}
@@ -78,12 +105,21 @@ namespace OpenPmsDentalBusiness {
 				.ToList();
 		}
 
-		public List<Userod> GetUsersOfBadge(string badgeNumber) {
-			return Userods.GetUsersByBadgeId(badgeNumber);
+		public string GetAccountOfUser(long userNum) {
+			Userod? userod=Userods.GetUserNoCache(userNum);
+			return userod==null || userod.IsHidden || IsLockedOut(userod) ? "" : DomainLogin.GetAccountName(userod.DomainUser);
 		}
 
-		public bool HasUserWithEndOfBadge(string badgeNumber) {
-			return Userods.HasUserWithEndOfBadgeId(badgeNumber);
+		public SignInBadge FindBadge(string badgeNumber) {
+			List<Userod> listUserods=Userods.GetUsersByBadgeId(badgeNumber);
+			if(listUserods.Count==0) {
+				return new SignInBadge { Outcome=Userods.HasUserWithEndOfBadgeId(badgeNumber) ? SignInBadgeOutcome.EndOnly : SignInBadgeOutcome.NotFound };
+			}
+			return listUserods.Count>1 ? new SignInBadge { Outcome=SignInBadgeOutcome.Several } : new SignInBadge { Outcome=SignInBadgeOutcome.Found,Userod=listUserods[0] };
+		}
+
+		public string TakeDomainGuid(string guidDirectory) {
+			return DomainGuid.GetOrTake(guidDirectory);
 		}
 
 		public bool IsLockedOut(Userod userod) {

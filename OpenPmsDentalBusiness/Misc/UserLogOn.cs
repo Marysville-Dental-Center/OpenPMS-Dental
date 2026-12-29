@@ -177,35 +177,42 @@ namespace OpenPmsDentalBusiness {
 		public static BadgeLogOnResult CheckBadge(string badgeNumber,bool isNameOnly=false) {
 			Meth.NoCheckMiddleTierRole();
 			ISignInSource signInSource=SignInSource.Get();
-			List<Userod> listUserods=signInSource.GetUsersOfBadge(badgeNumber);
-			if(listUserods.Count==0) {
-				if(signInSource.HasUserWithEndOfBadge(badgeNumber)) {
+			SignInBadge signInBadge;
+			try {
+				signInBadge=signInSource.FindBadge(badgeNumber);
+			}
+			catch(Api.ApiException ex) {
+				return new BadgeLogOnResult { Status=BadgeLogOnStatus.NoAnswer,Message=Api.SignInFromApi.GetText(ex) };
+			}
+			if(signInBadge.Userod==null) {
+				if(signInBadge.Outcome==SignInBadgeOutcome.EndOnly) {
 					return new BadgeLogOnResult { Status=BadgeLogOnStatus.NumberNotWhole,
 						Message=Lans.g("FormLogOn","The whole number of this badge has not been entered yet. Log on with your password, and ask your security admin to enter it: "
 							+"in Edit User, click in the Badge ID box and swipe the card.") };
 				}
+				if(signInBadge.Outcome==SignInBadgeOutcome.Several) {
+					return new BadgeLogOnResult { Status=BadgeLogOnStatus.SeveralUsers,
+						Message=Lans.g("FormLogOn","More than one user has this badge number. Log on with a password, and ask your security admin to give each user their own.") };
+				}
 				return new BadgeLogOnResult { Status=BadgeLogOnStatus.NotFound };
 			}
-			if(listUserods.Count>1) {
-				return new BadgeLogOnResult { Status=BadgeLogOnStatus.SeveralUsers,
-					Message=Lans.g("FormLogOn","More than one user has this badge number. Log on with a password, and ask your security admin to give each user their own.") };
-			}
-			if(signInSource.IsLockedOut(listUserods[0])) {
+			Userod userod=signInBadge.Userod;
+			if(signInSource.IsLockedOut(userod)) {
 				return new BadgeLogOnResult { Status=BadgeLogOnStatus.LockedOut,
 					Message=Lans.g("Userods","Account has been locked due to failed log in attempts."
 						+"\r\nCall your security admin to unlock your account or wait at least 5 minutes.") };
 			}
-			if(!isNameOnly && DomainLogin.IsEnabled() && DomainLogin.IsOfPracticeDomain(listUserods[0].DomainUser)) {
-				return new BadgeLogOnResult { Status=BadgeLogOnStatus.Found,Userod=listUserods[0],IsDomainAsked=true };
+			if(!isNameOnly && DomainLogin.IsEnabled() && DomainLogin.IsOfPracticeDomain(userod.DomainUser)) {
+				return new BadgeLogOnResult { Status=BadgeLogOnStatus.Found,Userod=userod,IsDomainAsked=true };
 			}
 			if(!isNameOnly && DomainLogin.IsWindowsAccountsOnly) {
 				return new BadgeLogOnResult { Status=BadgeLogOnStatus.NoWindowsAccount,
 					Message=GetTextBadgeNeedsWindowsAccount() };
 			}
-			if(Authentication.IsNoPassword(listUserods[0].Password) && !HasWindowsSignIn(listUserods[0]) && !Programs.UsingEcwTightOrFullMode()) {
+			if(Authentication.IsNoPassword(userod.Password) && !HasWindowsSignIn(userod) && !Programs.UsingEcwTightOrFullMode()) {
 				return new BadgeLogOnResult { Status=BadgeLogOnStatus.NoPassword,Message=GetTextBadgeNeedsPassword() };
 			}
-			return new BadgeLogOnResult { Status=BadgeLogOnStatus.Found,Userod=listUserods[0] };
+			return new BadgeLogOnResult { Status=BadgeLogOnStatus.Found,Userod=userod };
 		}
 
 		///<summary>Has the user choose a new password when an administrator asked for it, and stores it. funcAskNewPassword shows the window and returns null

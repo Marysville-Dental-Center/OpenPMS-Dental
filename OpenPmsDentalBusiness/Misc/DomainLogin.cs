@@ -194,7 +194,7 @@ namespace OpenPmsDentalBusiness {
 			string distinguishedName=domainDirectory.GetDistinguishedName(ldapPath);
 			string domainGuid=domainDirectory.GetDomainObjectGuid(ldapPath);
 			//Domain login may have been set up before the domain's ObjectGuid was recorded: it is then stored once a user with SecurityAdmin is signed in.
-			string domainGuidPref=DomainGuid.GetOrTake(domainGuid);
+			string domainGuidPref=signInSource.TakeDomainGuid(domainGuid);
 			string domainUser=GetStartupDomainUser(domainUserFromCmd,windowsUserName,distinguishedName,domainDirectory.GetDefaultNamingContext(),domainGuid,domainGuidPref);
 			if(domainUser=="") {
 				return new SerializableDictionary<long,string>();
@@ -293,7 +293,15 @@ namespace OpenPmsDentalBusiness {
 			}
 			result.DomainUser=BuildDomainUser(domainGuid,account);
 			ISignInSource signInSource=SignInSource.Get();
-			List<Userod> listUserodsLinked=signInSource.GetUsersOfAccount(result.DomainUser);
+			List<Userod> listUserodsLinked;
+			try {
+				listUserodsLinked=signInSource.GetUsersOfAccount(result.DomainUser);
+			}
+			catch(Api.ApiException ex) {//nobody was asked about, and no attempt is counted
+				result.Status=DomainSwitchStatus.DirectoryError;
+				result.Message=Api.SignInFromApi.GetText(ex);
+				return result;
+			}
 			List<Userod> listUserodsOpen=listUserodsLinked.FindAll(x => !signInSource.IsLockedOut(x));
 			if(listUserodsLinked.Count==0) {//not asked: the program is no place to try the passwords of other accounts
 				result.Status=DomainSwitchStatus.NoLinkedUser;
@@ -310,7 +318,14 @@ namespace OpenPmsDentalBusiness {
 			result.Answer=directoryReply.Answer;
 			result.Message=WindowsAccountCheck.GetText(directoryReply);
 			if(directoryReply.Answer==DirectoryAnswer.Right || directoryReply.Answer==DirectoryAnswer.Wrong) {
-				listUserodsOpen=signInSource.RecordAttempt(listUserodsOpen,directoryReply.Answer==DirectoryAnswer.Right);
+				try {
+					listUserodsOpen=signInSource.RecordAttempt(listUserodsOpen,directoryReply.Answer==DirectoryAnswer.Right);
+				}
+				catch(Api.ApiException ex) {//an attempt that isn't counted signs nobody in: else guessing would be free while the service is away
+					result.Status=DomainSwitchStatus.DirectoryError;
+					result.Message=Api.SignInFromApi.GetText(ex);
+					return result;
+				}
 			}
 			if(directoryReply.Answer!=DirectoryAnswer.Right) {
 				result.Status=directoryReply.Answer==DirectoryAnswer.Wrong ? DomainSwitchStatus.InvalidCredentials

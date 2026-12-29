@@ -80,7 +80,7 @@ It is the server's work, or there is nothing left to ask. None of it has an oper
 
 ## 7. The order in the program
 
-1. One source for the log-on window, the domain login, program start and a badge (`ISignInSource`): **built for the database**, with the behaviour as before. The service as the other source, and the plug-ins from it, come next, switched off.
+1. One source for the log-on window, the domain login, program start and a badge (`ISignInSource`): **built**. The database answers (`SignInFromDatabase`), with the behaviour as before. The service answers (`SignInFromApi`) once this build reads through it and people sign in with Windows accounts only; both are off. An attempt that the service can't count signs nobody in. Still to come: the window that picks a name and asks for the Windows password, the session's row in place of the user's, and the plug-ins from `getSignInScreen`.
 2. The start without a database up to the session, with the test that [the design](../specs/api-reads.md#10-proof) asks for: no database settings at all, and the program signs in.
 3. The updater.
 4. Backup, and what ends, with the one release.
