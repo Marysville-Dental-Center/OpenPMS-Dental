@@ -1,4 +1,4 @@
-// A void or a refund in the windows of the card companies (docs/port-notes/BUGS-LEDGER-2.md): it leaves the selected saved card as it is. No company is
+// A void or a refund in the windows of the card companies (docs/port-notes/BUGS-LEDGER-2.md): it leaves the selected saved card as it is, and PaySimple's says how much goes back. No company is
 // contacted: PaySimple answers from a script, X-Charge is a small command file. Synthetic data on a scratch database.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
@@ -35,6 +35,10 @@ namespace BPAYTests {
 			LedgerWindowRig.Get<OpenPmsDental.UI.TabControl>(form,"tabControl").SelectedTab=LedgerWindowRig.Get<OpenPmsDental.UI.TabPage>(form,"tabCredit");//a bank account opens on its own page
 			LedgerWindowRig.Call(form,isVoid ? "radioVoid_Click" : "radioReturn_Click");
 			LedgerWindowRig.Get<Control>(form,"textRefNumber").Text=number;
+			for(int i=0;i<500 && form.GetType().GetField("_listPayments",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!.GetValue(form)==null;i++) {//read in the background
+				Application.DoEvents();
+				System.Threading.Thread.Sleep(10);
+			}
 			return PressSaveOn<FormPaySimple>(form);
 		}
 
@@ -115,6 +119,56 @@ namespace BPAYTests {
 			finally {
 				Prefs.UpdateBool(PrefName.StoreCCnumbers,isStoring);
 			}
+		}
+
+		///<summary>PaySimple takes no amount for a void or a return: the question says how much goes back, unless it is what was entered. A No sends nothing.</summary>
+		[TestMethod]
+		public void PaySimple_SaysThatTheWholePaymentGoesBack() {
+			SetUpPaySimple();
+			foreach(bool isVoid in new[] { true,false }) {
+				foreach((string typed,string number,string expected) in new[] { ("50.00",PAYSIMPLE_ID,"PaySimple always gives back the whole payment, $120.00."),("120.00",PAYSIMPLE_ID,""),
+					("-120.00",PAYSIMPLE_ID,""),("120.00","29124099","PaySimple always gives back the whole payment, whatever amount was entered.") })
+				{
+					(Patient patient,Payment payment)=NewPayment(0);
+					CreateCard(patient,CreditCardSource.PaySimple,paySimpleToken:"7300000001");
+					Payment paymentOriginal=PaymentT.MakePaymentNoSplits(patient.PatNum,120,payType:_payType);
+					paymentOriginal.PaymentSource=CreditCardSource.PaySimple;
+					paymentOriginal.PayNote=new PaySimple.ApiResponse { TransType=PaySimple.TransType.SALE,Status="Authorized",AuthCode="A1",Amount=120m,RefNumber=PAYSIMPLE_ID }.ToNoteString();
+					Payments.Update(paymentOriginal,true);
+					List<string> listMessages=LedgerWindowRig.Run(() => {
+						FormPayment formPayment=Open(patient,payment);
+						LedgerWindowRig.WithOpen(formPayment,() => {
+							LedgerWindowRig.Get<Control>(formPayment,"textAmount").Text=typed;
+							formPayment.MakePaySimpleTransaction();
+						});
+					},funcDialog:x => PressGiveBack(x,isVoid,number));
+					string question=listMessages.Single(x => x.Contains("You are about to "+(isVoid ? "void" : "return")+" a payment.  This action is irreversible.  "));
+					if(expected=="") {
+						Assert.IsFalse(question.Contains("whole payment"),typed+": "+question);
+					}
+					else {
+						StringAssert.Contains(question,expected,typed);
+					}
+					StringAssert.Contains(question,"Continue?");
+					Assert.AreEqual(0,_fakeHttpHandler.Requests.Count);
+				}
+			}
+		}
+
+		[TestMethod]
+		public void PaySimple_TheOriginal_IsFoundByItsNumber() {
+			Payment charge(double payAmt,decimal amount) => new Payment { PayAmt=payAmt,PaymentSource=CreditCardSource.PaySimple,
+				PayNote=new PaySimple.ApiResponse { TransType=PaySimple.TransType.SALE,Status="Authorized",Amount=amount,RefNumber=PAYSIMPLE_ID }.ToNoteString() };
+			Payment ach=new Payment { PayAmt=80,PaymentSource=CreditCardSource.PaySimpleACH,ExternalId=PAYSIMPLE_ID };
+			decimal? get(params Payment[] arrayPayments) => PaySimpleOriginal.GetAmount(arrayPayments,PAYSIMPLE_ID);
+			Assert.AreEqual(120m,get(charge(120,120m)));
+			Assert.AreEqual(120m,get(charge(100,120m)),"Somebody changed the payment: PaySimple charged 120.00.");
+			Assert.AreEqual(120m,get(charge(120,120m),charge(-120,-120m)),"The charge and its void.");
+			Assert.AreEqual(80m,get(ach),"A bank account's number is on the payment.");
+			Assert.IsNull(get(charge(120,120m),ach),"Two amounts: not known.");
+			Assert.IsNull(get(new Payment { PayAmt=80,PaymentSource=CreditCardSource.MeetInTheCloudTerminal,ExternalId=PAYSIMPLE_ID }),"Another company's number.");
+			Assert.IsNull(get());
+			Assert.IsNull(PaySimpleOriginal.GetAmount(null,PAYSIMPLE_ID),"An insurer's card.");
 		}
 	}
 }

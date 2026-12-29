@@ -457,3 +457,16 @@ The other companies' windows:
 | X-Web | A return is made on the selected card itself; a new expiration or number in the answer is that card's. A void saves nothing |
 
 Tests: `tests/BPAYTests/GiveBackTests`: `PaySimple_AVoidOrReturn_LeavesTheSelectedCardAsItIs`, `PaySimple_AVoidWithoutASavedCard_SavesNone`, `XCharge_AVoid_GivesTheSelectedCardNoToken`.
+
+## Afterwards: PaySimple gives back the whole payment
+
+2026-12-28. No schema change, no layout change. A new text, English only.
+
+PaySimple has no amount for a void or a return: it gives back the whole payment. Its window hides the amount for both and said only that it can't be undone; a return of $50.00 typed for a payment of $120.00 became one of
+$120.00 without a word. **Changed:** the same question says it. When the payment is on the patient's account and has another amount than was entered, it names the amount: "PaySimple always gives
+back the whole payment, $120.00."; when no payment there has the number, and for an insurer's card, "whatever amount was entered"; when the amounts are the same, nothing is added.
+
+`PaySimpleOriginal` (new) finds the payment by PaySimple's number, in its note or, for a bank account, on the payment itself; the amount is that of PaySimple's answer in the note, since the payment may have been changed.
+The window reads the patient's payments in the background when Void or Return is chosen; as long as they are not there, the question says "whatever amount was entered".
+
+Tests: `tests/BPAYTests/GiveBackTests`: `PaySimple_SaysThatTheWholePaymentGoesBack`, `PaySimple_TheOriginal_IsFoundByItsNumber`.

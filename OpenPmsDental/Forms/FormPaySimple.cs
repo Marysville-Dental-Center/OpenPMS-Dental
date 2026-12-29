@@ -28,6 +28,8 @@ namespace OpenPmsDental {
 		private bool _wasSent;
 		///<summary>ANS-LEDGER: the payment this window is opened from is in locked time: a void is all it may get.</summary>
 		public bool IsVoidOnly;
+		///<summary>The patient's payments, to know how much a void or a return gives back. Read in the background when one of the two is chosen; null until then, and for an insurer's card.</summary>
+		private List<Payment> _listPayments;
 		///<summary>Set by the payment window: whether the payment could be saved after a transaction (is it a void, is it ACH), with a message when not. Asked before anything is charged.</summary>
 		public Func<bool,bool,bool> FuncIsTransactionAllowed;
 		///<summary>Set by the payment window: asks before a sale of an amount that the patient's card was charged today already. False: don't charge.</summary>
@@ -221,6 +223,20 @@ namespace OpenPmsDental {
 			textCardNumber.Focus();//Usually transaction type is chosen before card number is entered, but textCardNumber box must be selected in order for card swipe to work.
 		}
 
+		///<summary>Without them the question before a void or a return doesn't name the amount.</summary>
+		private async void ReadPayments() {
+			if(_listPayments!=null || _patient==null || _patient.PatNum==0) {
+				return;
+			}
+			long patNum=_patient.PatNum;
+			try {
+				_listPayments=await System.Threading.Tasks.Task.Run(() => Payments.Refresh(patNum));
+			}
+			catch(Exception ex) {
+				Logger.WriteLine("The payments of PatNum "+patNum+" could not be read: "+ex.GetType().Name,"PaySimple");
+			}
+		}
+
 		private void radioVoid_Click(object sender,EventArgs e) {
 			radioSale.Checked=false;
 			radioAuthorization.Checked=false;
@@ -231,6 +247,7 @@ namespace OpenPmsDental {
 			labelRefNumber.Text=Lan.g(this,"Ref Number");
 			textAmount.Visible=false;
 			_transType=PaySimple.TransType.VOID;
+			ReadPayments();
 			if(!checkPrintReceipt.Enabled) {
 				checkPrintReceipt.Enabled=true;
 				checkPrintReceipt.Checked=PIn.Bool(ProgramProperties.GetPropVal(_program.ProgramNum,PaySimple.PropertyDescs.PaySimplePrintReceipt,_clinicNum));
@@ -248,6 +265,7 @@ namespace OpenPmsDental {
 			labelRefNumber.Text=Lan.g(this,"Ref Number");
 			textAmount.Visible=false;
 			_transType=PaySimple.TransType.RETURN;
+			ReadPayments();
 			if(!checkPrintReceipt.Enabled) {
 				checkPrintReceipt.Enabled=true;
 				checkPrintReceipt.Checked=PIn.Bool(ProgramProperties.GetPropVal(_program.ProgramNum,PaySimple.PropertyDescs.PaySimplePrintReceipt,_clinicNum));
@@ -629,6 +647,19 @@ namespace OpenPmsDental {
 			msgBoxCopyPaste.ShowDialog();
 		}
 
+		///<summary>The question before a void or a return. PaySimple takes no amount for either: it says so, unless the payment is known here and has the amount that was entered.</summary>
+		private bool IsGivingBackConfirmed(string text) {
+			decimal? amountWhole=PaySimpleOriginal.GetAmount(_listPayments,textRefNumber.Text);
+			string question=Lan.g(this,text)+"  ";
+			if(amountWhole==null) {
+				question+=Lan.g(this,"PaySimple always gives back the whole payment, whatever amount was entered.")+"  ";
+			}
+			else if(amountWhole.Value!=Math.Abs(PIn.Decimal(textAmount.Text))) {
+				question+=Lan.g(this,"PaySimple always gives back the whole payment,")+" "+amountWhole.Value.ToString("c")+".  ";
+			}
+			return MsgBox.Show(MsgBoxButtons.OKCancel,question+Lan.g(this,"Continue?"));
+		}
+
 		private PaySimple.ApiResponse ProcessPaymentHelper(int expYear,int expMonth,bool isRetry=false) {
 			PaySimple.ApiResponse apiResponseRetVal=null;
 			try {
@@ -665,7 +696,7 @@ namespace OpenPmsDental {
 						if(string.IsNullOrWhiteSpace(textRefNumber.Text)) {
 							throw new ODException(Lan.g(this,"Invalid PaySimple Payment ID."));
 						}
-						if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"You are about to return a payment.  This action is irreversible.  Continue?")) {
+						if(!IsGivingBackConfirmed("You are about to return a payment.  This action is irreversible.")) {
 							throw new ODException(Lan.g(this,"Payment return was cancelled by user."));
 						}
 						if(!StartCard(CardKinds.Refund,isAch:false)) {
@@ -678,7 +709,7 @@ namespace OpenPmsDental {
 						if(string.IsNullOrWhiteSpace(textRefNumber.Text)) {
 							throw new ODException(Lan.g(this,"Invalid PaySimple Payment ID."));
 						}
-						if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"You are about to void a payment.  This action is irreversible.  Continue?")) {
+						if(!IsGivingBackConfirmed("You are about to void a payment.  This action is irreversible.")) {
 							throw new ODException(Lan.g(this,"Payment void was cancelled by user."));
 						}
 						if(!StartCard(CardKinds.Void,isAch:false)) {
