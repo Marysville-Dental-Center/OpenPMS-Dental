@@ -1,0 +1,544 @@
+// READS-RD6 (docs/port-notes/READS-RD6.md, part 2): Edit Claim read through the OpenPMS API, with a scratch database and the stand-in of the API: a claim looks the same, read from either; its rows are the same
+// column by column; opening is one call and no question to the database; an answer that lacks something is refused; what is typed stays; and what is read again after a save. Synthetic data only.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Data;
+using System.Drawing;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Text.Json.Nodes;
+using System.Threading;
+using System.Windows.Forms;
+using BPROCTests;
+using CodeBase;
+using DataConnectionBase;
+using GroupNoteTests;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using OpenPmsDental;
+using OpenPmsDental.UI;
+using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.ClaimsArea;
+using OpenPmsDentalBusiness.Api.Rows;
+using OpenPmsDentalBusiness.Eclaims;
+using Claim=OpenPmsDentalBusiness.Claim;
+using ClaimEditData=OpenPmsDentalBusiness.Api.ClaimsArea.ClaimEditData;
+using Patient=OpenPmsDentalBusiness.Patient;
+
+namespace OpenPmsApi.Tests {
+	[TestClass]
+	public class ClaimEditReadTests {
+		private static readonly string _dbName=ScratchDb.NewName();
+		private static string? _skipReason;
+		private static string _folderTemp="";
+		private static ClaimEditDb _claimEditDb=null!;
+
+		#region The practice
+		[ClassInitialize]
+		public static void ClassInitialize(TestContext testContext) {
+			_skipReason=ScratchDb.GetSkipReason();
+			if(_skipReason!=null) {
+				return;
+			}
+			if(!Prefs.DictIsNull()) {
+				Prefs.ClearCache();//the tests without a database may have filled it with a few values
+			}
+			_folderTemp=Directory.CreateTempSubdirectory("OpmsClaimEdit").FullName;
+			LocalWindowSizes.PathOverride=Path.Combine(_folderTemp,"WindowSizes.txt");//not this computer's own
+			ScratchDb.Create(_dbName);
+			Cache.Refresh(InvalidType.AllLocal);
+			_claimEditDb=ClaimEditDb.Fill();
+		}
+
+		[ClassCleanup]
+		public static void ClassCleanup() {
+			OpenPmsDentalBusiness.Api.PracticeClock.FuncGetPracticeTimeOverride=null;
+			if(_skipReason==null) {
+				ScratchDb.Drop(_dbName);
+				LocalWindowSizes.PathOverride=null;
+				Directory.Delete(_folderTemp,recursive:true);
+			}
+			Prefs.ClearCache();//the other tests of this assembly have no database
+			Security.CurUser=null;
+		}
+
+		[TestInitialize]
+		public void TestInitialize() {
+			if(_skipReason!=null) {
+				Assert.Inconclusive(_skipReason);
+			}
+			ClaimWindowRig.UsePracticeTime();
+		}
+		#endregion The practice
+
+		#region The rig
+		///<summary>Edit Claim far off the screen, with both ways to read.</summary>
+		private sealed class ClaimRig:ClaimWindowRig {
+			private readonly Dictionary<long,ClaimEditFacts> _dictFacts=new Dictionary<long,ClaimEditFacts>();
+			private readonly Patient _patient;
+			private readonly Family _family;
+			public ClaimEditPractice? Practice;
+			public FormClaimEdit Window=null!;
+
+			public ClaimRig(bool isApi):base(_dbName,isApi) {
+				_patient=Patients.GetPat(_claimEditDb.Family.Anna.PatNum);
+				_family=Patients.GetFamily(_patient.PatNum);
+				if(isApi) {
+					foreach(long claimNum in new[] { _claimEditDb.ClaimNumSent,_claimEditDb.ClaimNumSecond,_claimEditDb.ClaimNumPreAuth }) {
+						_dictFacts[claimNum]=_claimEditDb.GetFacts(claimNum);//while the program still reads the database
+					}
+					Route(x => Practice=new ClaimEditPractice(x,y => _dictFacts.GetValueOrDefault(y)));
+				}
+				SignIn();
+				if(Practice!=null) {
+					Practice.UserNumMe=Security.CurUser.UserNum;
+				}
+			}
+
+			public ClaimEditFacts FactsOf(long claimNum) => _dictFacts[claimNum];
+
+			public void Remove(long claimNum) => _dictFacts.Remove(claimNum);
+
+			///<summary>Does not wait for the claim.</summary>
+			public void Open(long claimNum) {
+				Claim claim=IsApi ? new Claim { ClaimNum=claimNum,PatNum=_patient.PatNum } : Claims.GetClaim(claimNum);
+				Window=new FormClaimEdit(claim,_patient,_family);
+				ShowAway(Window);
+			}
+
+			public void Show(long claimNum) {
+				Open(claimNum);
+				WaitShown();
+			}
+
+			public void WaitShown() {
+				if(IsApi) {
+					WaitUntil(() => WindowRig.Get<bool>(Window,"_isFilled"),"the claim");
+					WaitUntil(() => Practice!.ListLockCalls.Count>0,"the hold asked for");
+				}
+				Pump(150);
+			}
+
+			///<summary>As after OK to "Changes will be lost.  Continue anyway?", which the window asks whenever it is closed.</summary>
+			public void CloseWindow() {
+				typeof(FormClaimEdit).GetField("_isClosingWithoutQuestion",BindingFlags.Instance|BindingFlags.NonPublic)!.SetValue(Window,true);
+				Window.Close();
+				Assert.IsFalse(Window.Visible);
+			}
+
+			public ClaimEditScreen Screen => WindowRig.Get<ClaimEditScreen>(Window,"_claimEditScreen");
+		}
+
+		private static string CallOf(long claimNum) => "GET "+ClaimEditPractice.PathOf(claimNum).Substring("/api/v1".Length);
+
+		private static ClaimEditData ReadData(ClaimEditFacts claimEditFacts,ClaimEditParts claimEditParts=ClaimEditParts.None) {
+			ClaimEditQuestion claimEditQuestion=new ClaimEditQuestion(claimEditFacts.Claim.ClaimNum,claimEditParts);
+			return new ClaimEditData(claimEditQuestion,claimEditFacts.ToAnswer(claimEditParts==ClaimEditParts.None ? "" : claimEditParts.ToString().Replace(" ","",StringComparison.Ordinal)));
+		}
+		#endregion The rig
+
+		#region Both ways
+		///<summary>A sent claim with everything, the one to the second coverage, a preauthorization.</summary>
+		[TestMethod]
+		[Timeout(240000)]
+		public void AClaim_LooksTheSame_FromTheDatabase_AndFromTheApi() {
+			WindowRig.Run(() => {
+				long[] arrayClaimNums=new[] { _claimEditDb.ClaimNumSent,_claimEditDb.ClaimNumSecond,_claimEditDb.ClaimNumPreAuth };
+				List<string>[] arrayTexts=new[] { new List<string>(),new List<string>() };
+				List<Bitmap>[] arrayBitmaps=new[] { new List<Bitmap>(),new List<Bitmap>() };
+				foreach(bool isApi in new[] { false,true }) {
+					foreach(long claimNum in arrayClaimNums) {
+						using ClaimRig claimRig=new ClaimRig(isApi);
+						claimRig.Show(claimNum);
+						claimRig.Draw().Dispose();//the first picture of a process can differ from its own second one
+						arrayTexts[isApi ? 1 : 0].Add(claimRig.GetText());
+						arrayBitmaps[isApi ? 1 : 0].Add(claimRig.Draw());
+					}
+				}
+				for(int i=0;i<arrayClaimNums.Length;i++) {
+					Assert.AreEqual(arrayTexts[0][i],arrayTexts[1][i],"Claim "+i);
+					Assert.AreEqual("",ClaimWindowRig.Compare(arrayBitmaps[0][i],arrayBitmaps[1][i]),"Claim "+i);
+				}
+				//That it is no comparison of nothing
+				foreach(string text in new[] { "Fictional Dental","Sample Mutual","D2740","Sample remark","Sample check note","Sample status","Sample tracking note","Sample xray.jpg",_claimEditDb.PatientNote,"NEA-0001" }) {
+					StringAssert.Contains(arrayTexts[1][0],text);
+				}
+				arrayBitmaps.SelectMany(x => x).ToList().ForEach(x => x.Dispose());
+			});
+		}
+
+		///<summary>By every public field of the program's row but those that the API has no column for: what the save sends is made from these rows.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void EveryRow_IsTheSame_ColumnByColumn() {
+			ScratchDb.Connect(_dbName);
+			Patient patient=Patients.GetPat(_claimEditDb.Family.Anna.PatNum);
+			int count=0;
+			void Check<T>(IEnumerable<T> rows,IEnumerable<T> rowsApi) where T:TableBase {
+				T[] array=rows.Where(x => x!=null).ToArray();
+				T[] arrayApi=rowsApi.Where(x => x!=null).ToArray();
+				Assert.AreEqual(array.Length,arrayApi.Length,typeof(T).Name);
+				foreach(FieldInfo fieldInfo in typeof(T).GetFields(BindingFlags.Instance|BindingFlags.Public).Where(x => x.Name!="Attachments" && !ApiRowTables.Get<T>().NotServed.ContainsKey(x.Name))) {
+					for(int i=0;i<array.Length;i++) {
+						object? value=fieldInfo.GetValue(array[i]);
+						object? valueApi=fieldInfo.GetValue(arrayApi[i]);
+						Assert.AreEqual(value is OpenPmsDentalBusiness.Interval ? value.ToString() : value,valueApi is OpenPmsDentalBusiness.Interval ? valueApi.ToString() : valueApi,typeof(T).Name+"."+fieldInfo.Name);
+						count++;
+					}
+				}
+			}
+			foreach(long claimNum in new[] { _claimEditDb.ClaimNumSent,_claimEditDb.ClaimNumSecond,_claimEditDb.ClaimNumPreAuth }) {
+				Claim claim=Claims.GetClaim(claimNum);
+				ClaimEdit.LoadData loadData=ClaimEdit.GetLoadData(patient,Patients.GetFamily(patient.PatNum),claim);
+				ClaimEditData claimEditData=ReadData(_claimEditDb.GetFacts(claimNum));
+				ClaimEdit.LoadData loadDataApi=claimEditData.LoadData;
+				Check(new[] { claim },new[] { claimEditData.Claim });
+				Assert.AreEqual(claim.AttachedImages,claimEditData.Claim.AttachedImages);
+				Assert.AreEqual(claim.AttachedModels,claimEditData.Claim.AttachedModels);
+				Check(claim.Attachments,claimEditData.Claim.Attachments);
+				Check(loadData.ListPatPlans,loadDataApi.ListPatPlans);
+				Check(loadDataApi.ListInsSubs.Select(x => loadData.ListInsSubs.Find(y => y.InsSubNum==x.InsSubNum)!),loadDataApi.ListInsSubs);
+				Check(loadDataApi.ListInsPlans.Select(x => loadData.ListInsPlans.Find(y => y.PlanNum==x.PlanNum)!),loadDataApi.ListInsPlans);
+				Check(loadData.ListClaimProcs.Where(x => x.ClaimNum==claimNum),loadDataApi.ListClaimProcs.Where(x => x.ClaimNum==claimNum));
+				List<long> listProcNums=claimEditData.LoadData.ListProcs.Select(x => x.ProcNum).ToList();
+				Check(loadData.ListClaimProcs.Where(x => x.ClaimNum!=claimNum && listProcNums.Contains(x.ProcNum)).OrderBy(x => x.ClaimProcNum),loadDataApi.ListClaimProcs.Where(x => x.ClaimNum!=claimNum).OrderBy(x => x.ClaimProcNum));
+				Check(loadData.ListProcs.Where(x => listProcNums.Contains(x.ProcNum)),loadDataApi.ListProcs);
+				Check(loadData.ListClaimValCodes,loadDataApi.ListClaimValCodes);
+				Check(new[] { loadData.ClaimCondCodeLogCur },new[] { loadDataApi.ClaimCondCodeLogCur });
+				Check(loadData.ListCustomStatusEntries,loadDataApi.ListCustomStatusEntries);
+				Assert.AreEqual(loadData.TablePayments.Rows.Count,loadDataApi.TablePayments.Rows.Count);
+				for(int i=0;i<loadData.TablePayments.Rows.Count;i++) {
+					foreach(DataColumn dataColumn in loadData.TablePayments.Columns) {
+						Assert.AreEqual(loadData.TablePayments.Rows[i][dataColumn].ToString(),loadDataApi.TablePayments.Rows[i][dataColumn.ColumnName].ToString(),dataColumn.ColumnName);
+					}
+				}
+				CollectionAssert.AreEqual(ToothInitials.GetMissingOrHiddenTeeth(loadData.ListToothInitials),loadDataApi.ListMissingTeeth);
+			}
+			Assert.IsTrue(count>700,"Compared: "+count);
+		}
+
+		///<summary>The point of the whole piece: one call, and the window asks the database nothing.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void Opening_IsOneCall_AndNoQuestionToTheDatabase() {
+			WindowRig.Run(() => {
+				using(ClaimRig claimRigFirst=new ClaimRig(isApi:true)) {
+					claimRigFirst.Show(_claimEditDb.ClaimNumSecond);//what is read once per start is read
+				}
+				using ClaimRig claimRig=new ClaimRig(isApi:true);
+				claimRig.TakeCalls();
+				List<string> listCommands=ClaimWindowRig.Listen(() => claimRig.Show(_claimEditDb.ClaimNumSent));
+				Assert.AreEqual(0,listCommands.Count,string.Join("\n",listCommands));
+				CollectionAssert.AreEqual(new[] { CallOf(_claimEditDb.ClaimNumSent),"POST /claims/"+_claimEditDb.ClaimNumSent+"/TakeEditLock" },claimRig.TakeCalls());
+			});
+		}
+		#endregion Both ways
+
+		#region One person at a time
+		private static Control GetLock(ClaimRig claimRig,string name) => WindowRig.Get<Control>(claimRig.Window,name);
+
+		private static bool IsHeld(ClaimRig claimRig) => WindowRig.Get<bool>(claimRig.Window,"_isLockHeld");
+
+		[TestMethod]
+		[Timeout(180000)]
+		public void TheClaimIsTakenWhenItOpens_AndGivenBackWhenItCloses() {
+			WindowRig.Run(() => {
+				using ClaimRig claimRig=new ClaimRig(isApi:true);
+				claimRig.Show(_claimEditDb.ClaimNumSent);
+				claimRig.WaitUntil(() => IsHeld(claimRig),"the claim taken");
+				WindowRig.Call(claimRig.Window,"Lock_TimerTick");
+				claimRig.WaitUntil(() => claimRig.Practice!.ListLockCalls.Count==2,"kept");
+				claimRig.CloseWindow();
+				string computer=" "+ODEnvironment.MachineName;
+				CollectionAssert.AreEqual(new[] { "Take"+computer,"Keep"+computer,"GiveBack"+computer },claimRig.Practice!.ListLockCalls);
+			});
+		}
+
+		[TestMethod]
+		[Timeout(180000)]
+		public void SomebodyHasTheClaim_ItIsShownOnly_UntilItIsFree_AndIsNeverTakenByItself() {
+			WindowRig.Run(() => {
+				using ClaimRig claimRig=new ClaimRig(isApi:true);
+				claimRig.Practice!.Holder=new ClaimEditPractice.ClaimLockHolder { LockNum=7,UserNum=claimRig.Practice.UserNumMe,ComputerName="FRONT-2" };//also oneself, at another computer
+				claimRig.Show(_claimEditDb.ClaimNumSent);
+				claimRig.WaitUntil(() => WindowRig.Get<bool>(claimRig.Window,"_isLockReadOnly"),"shown only");
+				StringAssert.StartsWith(GetLock(claimRig,"_labelLockBand").Text,"Being edited by "+Security.CurUser.UserName+" on FRONT-2 since ");
+				Assert.IsFalse(GetLock(claimRig,"butSave").Enabled);
+				Assert.IsFalse(GetLock(claimRig,"_butLockEditNow").Visible);
+				claimRig.WaitUntil(() => claimRig.TakeCalls().Exists(x => x.StartsWith("GET ",StringComparison.Ordinal) && x.EndsWith("/EditLock",StringComparison.Ordinal)),"the waiting one's question");
+				claimRig.Pump(100);
+				claimRig.Practice.Holder=null;
+				claimRig.Practice.Change();
+				WindowRig.Call(claimRig.Window,"Lock_TimerTick");
+				claimRig.WaitUntil(() => GetLock(claimRig,"_labelLockBand").Text==Security.CurUser.UserName+" closed the claim.","free");
+				Assert.IsTrue(GetLock(claimRig,"_butLockEditNow").Visible);
+				Assert.IsNull(claimRig.Practice.Holder);
+				claimRig.Window.Close();
+				CollectionAssert.AreEqual(new[] { "Take "+ODEnvironment.MachineName },claimRig.Practice.ListLockCalls,"What it does not have it does not give back.");
+			});
+		}
+
+		[TestMethod]
+		[Timeout(180000)]
+		public void TheHoldIsLost_WhatIsTypedStaysOnTheScreen_AndCannotBeSaved() {
+			WindowRig.Run(() => {
+				using ClaimRig claimRig=new ClaimRig(isApi:true);
+				claimRig.Show(_claimEditDb.ClaimNumSent);
+				claimRig.WaitUntil(() => IsHeld(claimRig),"the claim taken");
+				GetLock(claimRig,"textNote").Text="Typed here";
+				claimRig.Practice!.Holder=null;
+				WindowRig.Call(claimRig.Window,"Lock_TimerTick");
+				claimRig.WaitUntil(() => WindowRig.Get<bool>(claimRig.Window,"_isLockReadOnly"),"shown only");
+				Assert.AreEqual(ClaimEditLocks.TEXT_LOST,GetLock(claimRig,"_labelLockBand").Text);
+				Assert.AreEqual("Typed here",GetLock(claimRig,"textNote").Text);
+				Assert.IsFalse(GetLock(claimRig,"butSave").Enabled);
+			});
+		}
+
+		///<summary>The hold guards the window and no save: without an answer the claim can be edited as before.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void NoAnswerAboutTheHold_TheClaimIsEditedWithoutOne() {
+			List<string> listMessages=WindowRig.Run(() => {
+				using ClaimRig claimRig=new ClaimRig(isApi:true);
+				claimRig.Practice!.IsLockDown=true;
+				claimRig.Show(_claimEditDb.ClaimNumSent);
+				claimRig.Pump(1500);
+				Assert.IsTrue(GetLock(claimRig,"butSave").Enabled);
+				Assert.IsFalse(IsHeld(claimRig));
+				claimRig.CloseWindow();
+				Assert.IsFalse(claimRig.Practice.ListLockCalls.Exists(x => x.StartsWith("GiveBack",StringComparison.Ordinal)));
+			});
+			Assert.AreEqual(0,listMessages.Count,string.Join(" | ",listMessages));
+		}
+
+		[TestMethod]
+		[Timeout(180000)]
+		public void ClosedBeforeTheAnswer_TheClaimIsGivenBack() {
+			WindowRig.Run(() => {
+				using ClaimRig claimRig=new ClaimRig(isApi:true);
+				using ManualResetEventSlim holdTake=new ManualResetEventSlim();
+				claimRig.Practice!.HoldTake=holdTake;
+				claimRig.Show(_claimEditDb.ClaimNumSent);
+				claimRig.CloseWindow();
+				holdTake.Set();
+				claimRig.WaitUntil(() => claimRig.Practice.ListLockCalls.Count==2,"given back");
+				claimRig.WaitUntil(() => claimRig.Practice.Holder==null,"free");
+				Assert.IsFalse(ClaimEditLockCalls.Release(_claimEditDb.ClaimNumSent),"Nobody has it.");
+				claimRig.Practice.Holder=new ClaimEditPractice.ClaimLockHolder { LockNum=8,UserNum=5,ComputerName="FRONT-2" };
+				Assert.IsTrue(ClaimEditLockCalls.Release(_claimEditDb.ClaimNumSent));
+			});
+		}
+		#endregion One person at a time
+
+		#region An answer that lacks something
+		///<summary>AttachedImages and AttachedModels: numbers of a paper form of 2006 that the save takes. Shown as 0 for want of an answer, they would be stored as 0.</summary>
+		[TestMethod]
+		public void AFieldIsMissing_TheAnswerIsRefused_NothingIsShownAsZeroOrEmpty() {
+			ScratchDb.Connect(_dbName);
+			ClaimEditFacts claimEditFacts=_claimEditDb.GetFacts(_claimEditDb.ClaimNumSent);
+			ReadData(claimEditFacts,ClaimEditParts.PaymentEntry|ClaimEditParts.OrthoBanding);
+			foreach(string part in new[] { "Claim","Claim.AttachedImages","Claim.AttachedModels","Claim.ETag","PatNum","Attachments","ClaimProcs","OtherClaimProcs","Procedures","PatPlans","InsSubs","InsPlans","People","Payments","Trackings",
+				"ValueCodes","ConditionCodes","MissingTeeth","ExtractedTeeth","Sending","EraEtransNums","HasPreAuthEob","IsPlanGone","PaymentEntry","OrthoBanding" })
+			{
+				claimEditFacts.PartMissing=part;
+				ApiException apiException=Assert.ThrowsExactly<ApiException>(() => ReadData(claimEditFacts,ClaimEditParts.PaymentEntry|ClaimEditParts.OrthoBanding),part);
+				Assert.IsFalse(apiException.Message.Contains("Sample",StringComparison.Ordinal),part);
+			}
+		}
+
+		///<summary>Read by themselves when a button needs them, as Enter Payment's.</summary>
+		[TestMethod]
+		public void SeatProcedures_AndTheMedicalEob_ComeWithTheirParts() {
+			ScratchDb.Connect(_dbName);
+			ClaimEditFacts claimEditFacts=_claimEditDb.GetFacts(_claimEditDb.ClaimNumSent);
+			Assert.IsNull(ReadData(claimEditFacts).ListSeatProcedures,"Not asked for is not \"none\".");
+			Assert.IsNull(ReadData(claimEditFacts).MedicalEob);
+			ClaimEditParts claimEditParts=ClaimEditParts.SeatProcedures|ClaimEditParts.MedicalEob;
+			Assert.AreEqual("SeatProcedures,MedicalEob",new ClaimEditQuestion(1,claimEditParts).MakeCall().Query![0].Value);
+			Assert.AreEqual(0,ReadData(claimEditFacts,claimEditParts).ListSeatProcedures!.Count);
+			claimEditFacts.SeatProcedures.Add(claimEditFacts.Procedures[1]);
+			claimEditFacts.SeatProcedures.Add(new OpenPmsDentalBusiness.Procedure { ProcNum=5,ToothNum="",ToothRange="4,5" });
+			claimEditFacts.MedicalEobClaims.Add(claimEditFacts.Claim);
+			claimEditFacts.EobAttaches.Add(new OpenPmsDentalBusiness.EobAttach { EobAttachNum=9,FileName="eob.pdf" });
+			ClaimEditData claimEditData=ReadData(claimEditFacts,claimEditParts);
+			List<SeatProcedureRow> listRows=ClaimsSeatDate.GetSeatProcedures(claimEditData.ListSeatProcedures!,new[] { "D2740","" },x => ProcedureCodes.GetStringProcCode(x,doThrowIfMissing:false),x => Providers.GetAbbr(x),
+				ToothNumberingNomenclature.Universal,x => x);
+			Assert.AreEqual(2,listRows.Count);
+			Assert.AreEqual(claimEditFacts.Procedures[1].ProcDate,listRows[0].ProcDate);
+			Assert.AreEqual(claimEditFacts.Procedures[1].ProcNum,listRows[0].ProcNum);
+			Assert.AreEqual(DateTime.MinValue,listRows[1].ProcDate);
+			Assert.AreEqual((claimEditFacts.Claim.ClaimNum,claimEditFacts.Claim.DateService,"Fictional Dental"),claimEditData.MedicalEob!.ListDentalClaims[0]);
+			Assert.AreEqual("eob.pdf",claimEditData.MedicalEob.ListEobAttaches[0].FileName);
+			foreach(string part in new[] { "SeatProcedures","MedicalEob" }) {
+				claimEditFacts.PartMissing=part;
+				Assert.ThrowsExactly<ApiException>(() => ReadData(claimEditFacts,claimEditParts),part);
+			}
+		}
+
+		///<summary>What became of it is not known: the claim is shown, and that row says so.</summary>
+		[TestMethod]
+		public void TheDelivery_NeverRefusesTheClaim_AndNoneIsNotTheSameAsNotKnown() {
+			ScratchDb.Connect(_dbName);
+			ClaimEditFacts claimEditFacts=_claimEditDb.GetFacts(_claimEditDb.ClaimNumSent);
+			ClaimDeliveryKind GetKind(string state,string partMissing="",bool hasPermission=true) {
+				claimEditFacts.DeliveryState=state;
+				claimEditFacts.PartMissing=partMissing;
+				ClaimEditData claimEditData=ReadData(claimEditFacts);
+				return OpenPmsDentalBusiness.Eclaims.OpenPmsApiClaimDelivery.GetStateOfEdit(claimEditData.DeliveryState,claimEditData.Delivery,hasPermission).Kind;
+			}
+			Assert.AreEqual(ClaimDeliveryKind.NotSentThroughApi,GetKind("NotThroughApi"));
+			Assert.AreEqual(ClaimDeliveryKind.NotSentThroughApi,GetKind("NotThroughApi",hasPermission:false),"No row for anybody.");
+			Assert.AreEqual(ClaimDeliveryKind.NotKnown,GetKind("NotFound"));
+			Assert.AreEqual(ClaimDeliveryKind.NoPermission,GetKind("NotFound",hasPermission:false));
+			foreach((string state,string partMissing) in new[] { ("Unknown",""),("Known",""),("Known","Delivery"),("","DeliveryState"),("ANewWord","") }) {
+				Assert.AreEqual(ClaimDeliveryKind.Unknown,GetKind(state,partMissing),state+" "+partMissing);
+			}
+		}
+
+		[TestMethod]
+		[Timeout(180000)]
+		public void AnAnswerThatIsRefused_TheWindowStaysEmpty_AndNothingCanBeSaved() {
+			WindowRig.Run(() => {
+				using ClaimRig claimRig=new ClaimRig(isApi:true);
+				claimRig.FactsOf(_claimEditDb.ClaimNumSent).PartMissing="Claim.AttachedImages";
+				claimRig.Open(_claimEditDb.ClaimNumSent);
+				claimRig.WaitUntil(() => claimRig.Notice.Text.StartsWith("The claim cannot be shown now.",StringComparison.Ordinal),"the reason");
+				Assert.IsFalse(WindowRig.Get<Control>(claimRig.Window,"butSave").Enabled);
+				claimRig.FactsOf(_claimEditDb.ClaimNumSent).PartMissing="";
+				claimRig.WaitShown();
+				Assert.IsTrue(WindowRig.Get<Control>(claimRig.Window,"butSave").Enabled);
+				Assert.IsFalse(claimRig.Notice.Visible);
+			});
+		}
+		#endregion An answer that lacks something
+
+		#region Asking and showing
+		[TestMethod]
+		[Timeout(180000)]
+		public void WhileTheClaimIsOnTheWay_NothingCanBeDone_AndClosingAsksNothing() {
+			List<string> listMessages=WindowRig.Run(() => {
+				using ClaimRig claimRig=new ClaimRig(isApi:true);
+				using ManualResetEventSlim holdReads=new ManualResetEventSlim();
+				claimRig.Practice!.HoldReads=holdReads;
+				claimRig.Open(_claimEditDb.ClaimNumSent);
+				claimRig.Pump(700);
+				Assert.AreEqual(ScreenLoadNoticeKind.Loading,claimRig.Notice.Kind);
+				Assert.AreEqual("Loading...",claimRig.Notice.Text);
+				Assert.IsFalse(WindowRig.Get<Control>(claimRig.Window,"butSave").Enabled);
+				claimRig.Window.Close();
+				Assert.IsFalse(claimRig.Window.Visible);
+				holdReads.Set();
+			});
+			Assert.AreEqual(0,listMessages.Count,string.Join(" | ",listMessages));
+		}
+
+		[TestMethod]
+		[Timeout(180000)]
+		public void TheClaimIsGone_IsSaid_AndTheWindowCloses() {
+			List<string> listMessages=WindowRig.Run(() => {
+				using ClaimRig claimRig=new ClaimRig(isApi:true);
+				claimRig.Remove(_claimEditDb.ClaimNumSecond);
+				claimRig.Open(_claimEditDb.ClaimNumSecond);
+				claimRig.WaitUntil(() => !claimRig.Window.Visible,"closed");
+			});
+			Assert.AreEqual(1,listMessages.Count,string.Join(" | ",listMessages));
+			StringAssert.Contains(listMessages[0],"Claim has been deleted by another user.");
+		}
+
+		///<summary>What is typed is the user's: another computer's change fills nothing in again. The save finds out, as before.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void SomebodyElseChangesTheClaim_WhatIsTypedStays() {
+			WindowRig.Run(() => {
+				using ClaimRig claimRig=new ClaimRig(isApi:true);
+				claimRig.Show(_claimEditDb.ClaimNumSent);
+				Control textNote=WindowRig.Get<Control>(claimRig.Window,"textNote");
+				textNote.Text="Typed here";
+				claimRig.FactsOf(_claimEditDb.ClaimNumSent).Claim.ClaimNote="From elsewhere";
+				claimRig.Practice!.Change();
+				claimRig.TakeCalls();
+				WindowRig.Call(claimRig.Window,"Reads_AskAnew");
+				claimRig.WaitUntil(() => claimRig.Screen.Shown!.Claim.ClaimNote=="From elsewhere","the newer answer");
+				claimRig.Pump(100);
+				Assert.AreEqual("Typed here",textNote.Text);
+				CollectionAssert.AreEqual(new[] { CallOf(_claimEditDb.ClaimNumSent) },claimRig.TakeCalls());
+			});
+		}
+		#endregion Asking and showing
+
+		#region After a save
+		///<summary>The rows again after a dialog: one call for the claim, its rows, the payments and the history together. A dialog that saved nothing costs one too, as it read the database before.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void ReadingAgain_IsOneCallForAll_AndADeletedClaimIsNoRows() {
+			WindowRig.Run(() => {
+				using ClaimRig claimRig=new ClaimRig(isApi:true);
+				claimRig.Show(_claimEditDb.ClaimNumSent);
+				ClaimEditFacts claimEditFacts=claimRig.FactsOf(_claimEditDb.ClaimNumSent);
+				claimEditFacts.ClaimProcs[0].Remarks="Changed remark";
+				claimEditFacts.Trackings[0].Note="Changed note";
+				claimEditFacts.Payments[0].CheckNum="2002";
+				claimRig.Practice!.Change();
+				claimRig.TakeCalls();
+				WindowRig.Call(claimRig.Window,"RefreshRows");
+				typeof(FormClaimEdit).GetMethod("FillGrids",BindingFlags.Instance|BindingFlags.NonPublic)!.Invoke(claimRig.Window,new object[] { true });
+				CollectionAssert.AreEqual(new[] { CallOf(_claimEditDb.ClaimNumSent) },claimRig.TakeCalls());
+				string text=claimRig.GetText();
+				foreach(string part in new[] { "Changed remark","2002" }) {
+					StringAssert.Contains(text,part);
+				}
+				claimRig.Remove(_claimEditDb.ClaimNumSent);
+				WindowRig.Call(claimRig.Window,"RefreshRows");
+				Assert.AreEqual(0,WindowRig.Get<List<OpenPmsDentalBusiness.ClaimProc>>(claimRig.Window,"_listClaimProcs").Count);
+			});
+		}
+
+		///<summary>The API is away for a moment: that is said, and nothing that is shown is lost.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void ReadingAgainFails_IsSaid_AndTheRowsStay() {
+			List<string> listMessages=WindowRig.Run(() => {
+				using ClaimRig claimRig=new ClaimRig(isApi:true);
+				claimRig.Show(_claimEditDb.ClaimNumSent);
+				int count=WindowRig.Get<List<OpenPmsDentalBusiness.ClaimProc>>(claimRig.Window,"_listClaimProcs").Count;
+				claimRig.Practice!.CodeRefusal="forbidden";
+				WindowRig.Call(claimRig.Window,"RefreshRows");
+				Assert.AreEqual(count,WindowRig.Get<List<OpenPmsDentalBusiness.ClaimProc>>(claimRig.Window,"_listClaimProcs").Count);
+				Assert.IsTrue(count>0);
+				Assert.IsFalse((bool)typeof(FormClaimEdit).GetMethod("IsClaimDeleted",BindingFlags.Instance|BindingFlags.NonPublic)!.Invoke(claimRig.Window,null)!,"No answer does not say that it was deleted.");
+			});
+			Assert.AreEqual(1,listMessages.Count,string.Join(" | ",listMessages));
+			StringAssert.Contains(listMessages[0],"The claim could not be read again");
+		}
+
+		///<summary>Around a save the program reads the claim several times (what it was, what it is, the rows). One answer serves until something is sent.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void WhileTheWindowSaves_TheClaimIsAskedForOnce_UntilASaveGoesOut() {
+			WindowRig.Run(() => {
+				using ClaimRig claimRig=new ClaimRig(isApi:true);
+				claimRig.Show(_claimEditDb.ClaimNumSent);
+				claimRig.TakeCalls();
+				using(claimRig.Screen.BeginSaves()) {
+					Claims.GetClaim(_claimEditDb.ClaimNumSent);
+					Assert.IsNotNull(ClaimReads.Read(_claimEditDb.ClaimNumSent));
+					Assert.IsNull(claimRig.Screen.BeginSaves(),"One write inside another is the same.");
+				}
+				Assert.AreEqual(1,claimRig.TakeCalls().Count);
+				Claims.GetClaim(_claimEditDb.ClaimNumSent);
+				Claims.GetClaim(_claimEditDb.ClaimNumSent);
+				Assert.AreEqual(2,claimRig.TakeCalls().Count,"Without a save open, each reads what is there now.");
+				Assert.IsNotNull(claimRig.Screen.GetNow());
+				Assert.AreEqual(1,claimRig.TakeCalls().Count);
+				Claim claimA=Claims.GetClaim(_claimEditDb.ClaimNumSent);
+				Assert.AreNotSame(claimA,Claims.GetClaim(_claimEditDb.ClaimNumSent),"Each caller has its own copy to change.");
+				Assert.IsNull(Claims.GetClaim(987654321));
+			});
+		}
+		#endregion After a save
+	}
+}

@@ -1,5 +1,6 @@
 ﻿using CodeBase;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ClaimsArea;
 using System;
 using System.Collections.Generic;
 using System.Data;
@@ -1013,6 +1014,9 @@ namespace OpenPmsDental {
 			if(!ConfirmMayBeWithPayer(listClaimsPromptingFor.Select(x => x.ClaimNum).ToList(),out List<long> _)) {
 				return;
 			}
+			if(!FormClaimPrint.TryReadAll(listClaimsPromptingFor.Select(x => x.ClaimNum),out Dictionary<long,ClaimFormFilledIn> dictionaryFilled)) {//READS-RD6
+				return;//They wait to be sent.
+			}
 			bool doUsePrinterSettingsForAll=false;
 			if(listClaimsPromptingFor.Count>1) {
 				string stringSameSettings=Lan.g("FormClaimPrint","Use the same printer settings for all ");
@@ -1026,6 +1030,7 @@ namespace OpenPmsDental {
 				formClaimPrint.PatNum=claim.PatNum;
 				formClaimPrint.ClaimNum=claim.ClaimNum;
 				formClaimPrint.ClaimFormCur=null;//so it will pull from the individual claim or plan.
+				formClaimPrint.SetFilledIn(dictionaryFilled);
 				bool doUseLastPrinterSettingsIfAvailable=(doUsePrinterSettingsForAll && i>0);
 				if(!formClaimPrint.PrintImmediate(PrintedItem.OfClaim(PrintedKind.Claim,claim),PrintSituation.Claim,doUseLastPrinterSettingsIfAvailable)) {
 					if(MsgBox.Show(MsgBoxButtons.OKCancel,Lan.g("FormClaimPrint","Check the printer. Click OK to try printing again or Cancel to stop."))) {
@@ -1049,6 +1054,9 @@ namespace OpenPmsDental {
 			if(!ConfirmMayBeWithPayer(listClaimsPromptingFor.Select(x => x.ClaimNum).ToList(),out List<long> _)) {
 				return;//They wait to be sent.
 			}
+			if(!FormClaimPrint.TryReadAll(listClaimsPromptingFor.Select(x => x.ClaimNum),out Dictionary<long,ClaimFormFilledIn> dictionaryFilled)) {//READS-RD6
+				return;//They wait to be sent.
+			}
 			bool doUsePrinterSettingsForAll=false;
 			if(listClaimsPromptingFor.Count>1) {
 				string stringSameSettings=Lan.g("FormClaimPrint","Use the same printer settings for all ");
@@ -1062,6 +1070,7 @@ namespace OpenPmsDental {
 				formClaimPrint.PatNum=claim.PatNum;
 				formClaimPrint.ClaimNum=claim.ClaimNum;
 				formClaimPrint.ClaimFormCur=null;//so it will pull from the individual claim or plan.
+				formClaimPrint.SetFilledIn(dictionaryFilled);
 				bool doUseLastPrinterSettingsIfAvailable=(doUsePrinterSettingsForAll && i>0);
 				if(!formClaimPrint.PrintImmediate(PrintedItem.OfClaim(PrintedKind.Claim,claim),PrintSituation.Claim,doUseLastPrinterSettingsIfAvailable)) {
 					if(MsgBox.Show(MsgBoxButtons.OKCancel,Lan.g("FormClaimPrint","Check the printer. Click OK to try printing again or Cancel to stop."))) {

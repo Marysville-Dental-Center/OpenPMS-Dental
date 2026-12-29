@@ -138,21 +138,29 @@ namespace OpenPmsDental {
 			if(_claimProc.IsTransfer) {
 				this.DisableAllExcept(new Control[]{butDelete});
 			}
+			if(Reads_Open()) {//READS-RD6: InitializeRow once the answer is there
+				return;
+			}
+			InitializeRow();
+		}
+
+		///<summary>The rest of Initialize.</summary>
+		private void InitializeRow() {
 			if(_claimProc.IsOverpay) {
-				if(Claims.GetClaim(_claimProc.ClaimNum)==null) {
+				if(GetClaimOfRow()==null) {
 					MsgBox.Show(this,"Claim has been deleted by another user.");
 					DialogResult=DialogResult.Abort;
 					return;
 				}
 				bool isOverpaid=(_claimProc.InsEstTotalOverride<0);
-				List<ClaimProc> listClaimProcs=ClaimProcs.RefreshForClaims(new List<long> { _claimProc.ClaimNum }).ToList();
+				List<ClaimProc> listClaimProcs=GetClaimProcsOfClaim();
 				FormClaimOverpay formClaimOverpay=new FormClaimOverpay(_claimProc.ClaimNum,listClaimProcs,_patient.PatNum,isOverpaid,_claimProc.ClaimProcNum);
 				formClaimOverpay.ShowDialog();
 				DialogResult=DialogResult.OK;
 				return;
 			}
 			if(_claimProc.ClaimNum>0) {
-				Claim claim=Claims.GetClaim(_claimProc.ClaimNum);
+				Claim claim=GetClaimOfRow();
 				if(claim==null) {
 					MsgBox.Show(this,"Claim has been deleted by another user.");
 					DialogResult=DialogResult.Abort;
@@ -210,11 +218,12 @@ namespace OpenPmsDental {
 			_insPlan=InsPlans.GetPlan(insSub.PlanNum,_listInsPlans);
 			_patPlanNum=PatPlans.GetPatPlanNum(insSub.InsSubNum,_listPatPlans);
 			_listBenefits=null;//only fill it if proc
-			_paidOtherInsTotal=ClaimProcs.GetPaidOtherInsTotal(_claimProc,_listPatPlans);
-			_paidOtherInsBaseEst=ClaimProcs.GetPaidOtherInsBaseEst(_claimProc,_listPatPlans);
-			_writeOffOtherIns=ClaimProcs.GetWriteOffOtherIns(_claimProc,_listPatPlans);
-			List<InsSub> listInsSubs=InsSubs.RefreshForFam(_family);
-			textInsPlan.Text=InsPlans.GetDescript(_claimProc.PlanNum,_family,_listInsPlans,_claimProc.InsSubNum,listInsSubs);
+			if(!IsReadThroughApi) {//READS-RD6: else the API works the estimate out
+				_paidOtherInsTotal=ClaimProcs.GetPaidOtherInsTotal(_claimProc,_listPatPlans);
+				_paidOtherInsBaseEst=ClaimProcs.GetPaidOtherInsBaseEst(_claimProc,_listPatPlans);
+				_writeOffOtherIns=ClaimProcs.GetWriteOffOtherIns(_claimProc,_listPatPlans);
+			}
+			textInsPlan.Text=GetPlanText();
 			checkNoBillIns.Checked=_claimProc.NoBillIns;
 			if(_claimProc.ClaimPaymentNum>0) {//attached to ins check
 				textDateCP.ReadOnly=true;//DateCP always the same as the payment date and can't be changed here
@@ -252,14 +261,16 @@ namespace OpenPmsDental {
 			}
 			else {
 				IsProc=true;
-				_listBenefits=Benefits.GetForPlanOrPatPlan(_claimProc.PlanNum,_patPlanNum);
+				if(!IsReadThroughApi) {
+					_listBenefits=Benefits.GetForPlanOrPatPlan(_claimProc.PlanNum,_patPlanNum);
+				}
 				if(_procedure==null) {
-					_procedure=Procedures.GetOneProc(_claimProc.ProcNum,false);
+					_procedure=IsReadThroughApi ? _claimProcEditData.Procedure : Procedures.GetOneProc(_claimProc.ProcNum,false);
 				}
 				textDescription.Text=ProcedureCodes.GetProcCode(_procedure.CodeNum).Descript;
 				textProcDate.ReadOnly=true;//user not allowed to edit ProcDate unless it's for a total payment
 			}
-			if(BlueBookEstimateData_==null) {
+			if(BlueBookEstimateData_==null && !IsReadThroughApi) {
 				List<Procedure> listProcedures=new List<Procedure>();
 				if(_procedure!=null) {
 					listProcedures.Add(_procedure);
@@ -482,7 +493,13 @@ namespace OpenPmsDental {
 				}
 			}
 			FillInitialAmounts();
-			ComputeAmounts();
+			if(IsReadThroughApi) {
+				SetAmountsVisible();//READS-RD6: the estimate was asked for with the window (Reads_Open)
+				ShowAmounts();
+			}
+			else {
+				ComputeAmounts();
+			}
 			ClaimProcInitial=_claimProc.Copy();
 			//MessageBox.Show(panelEstimateInfo.Visible.ToString());
 		}
@@ -558,6 +575,11 @@ namespace OpenPmsDental {
 		private void FillInitialAmounts(){
 			if(IsProc){
 				textFee.Text=_procedure.ProcFeeTotal.ToStringNetFx("f");
+			}
+			if(IsProc && IsReadThroughApi) {
+				FillFeeScheds();
+			}
+			else if(IsProc) {
 				InsPlan insPlan=InsPlans.GetPlan(_claimProc.PlanNum,_listInsPlans);
 				long insFeeSchedNum=FeeScheds.GetFeeSched(_patient,_listInsPlans,_listPatPlans,_listInsSub,_procedure.ProvNum);
 				textFeeSched.Text=FeeScheds.GetDescription(insFeeSchedNum);//show ins fee sched, unless PPO plan and standard fee is greater, checked below
@@ -646,7 +668,10 @@ namespace OpenPmsDental {
 
 		///<summary>Fills the carrier allowed amount.  Called from FillInitialAmounts and from butUpdateAllowed_Click</summary>
 		private void FillAllowed(BlueBookEstimateData blueBookEstimateData=null){
-			if(IsProc){
+			if(IsProc && IsReadThroughApi) {
+				textCarrierAllowed.Text=_claimProcEditData.Fees.CarrierAllowed?.ToString("f")??"";
+			}
+			else if(IsProc) {
 				Appointment appointment=null;
 				if(_procedure.AptNum!=0) {
 					appointment=Appointments.GetOneApt(_procedure.AptNum);
@@ -672,7 +697,7 @@ namespace OpenPmsDental {
 			if(insPlan==null){
 				//this should never happen
 			}
-			if(BlueBookEstimateData_.IsValidForEstimate(_claimProc,false)) {
+			if(IsBlueBookUsed()) {
 				MsgBox.Show(this,"Allowed fee schedules are not used for Out of Network primary dental insurance plans when the Blue Book feature is on.");
 				return;
 			}
@@ -723,7 +748,12 @@ namespace OpenPmsDental {
 			formFeeEdit.ShowDialog();
 			//The Fees cache is updated in the closing of FormFeeEdit if there were any changes made.  Simply refresh our window.
 			if(formFeeEdit.DialogResult==DialogResult.OK) {
-				FillAllowed();
+				if(IsReadThroughApi) {
+					_apiScreenClaimProc.Ask(_apiScreenClaimProc.Question,isAnew:true);//Reads_Draw fills it in
+				}
+				else {
+					FillAllowed();
+				}
 				ComputeAmounts();//?
 			}
 		}
@@ -742,6 +772,37 @@ namespace OpenPmsDental {
 				return;
 			}
 			_claimProc.NoBillIns=checkNoBillIns.Checked;
+			if(!SetAmountsVisible()) {
+				_numEstimate++;//READS-RD6: none is waited for
+				_isEstimateWaiting=false;
+				return;
+			}
+			TakeOverrides();
+			if(IsReadThroughApi) {
+				if(IsEstimated()) {
+					Estimate_Ask();
+				}
+				ShowAmounts();
+				return;
+			}
+			if(IsProc && _procedure.ProcNumLab == 0) {
+				//doCheckCanadianLabs is false because we are simply making in memory changs to ClaimProcCur.
+				//If ClaimProcCur.Status was changed then the inner CanadianLabBaseEstHelper(...) call would insert new lab claimProc rows.
+				//We currently do not use the lab claimProcs in any way in this window so we only need to worry about update the statuses
+				//on an OK click when commiting ClaimProcCur changes to DB.
+				ClaimProcs.ComputeBaseEst(_claimProc,_procedure,_insPlan,_patPlanNum,_listBenefits,
+					_listClaimProcHists,_listClaimProcHistsLoop,_listPatPlans,_paidOtherInsTotal,_paidOtherInsBaseEst,_patient.Age,_writeOffOtherIns,_listInsPlans,
+					_listInsSub,GetListSubLinks(),false,null,doCheckCanadianLabs:false,blueBookEstimateData:BlueBookEstimateData_);
+				//Paid other ins is not accurate
+			}
+			//else {
+			//	ClaimProcs.ComputeBaseEst(ClaimProcCur,0,"",0,Plan,PatPlanNum,BenefitList,HistList,LoopList);
+			//}
+			ShowAmounts();
+		}
+
+		///<summary>False: it is not billed to insurance, and has no amounts.</summary>
+		private bool SetAmountsVisible() {
 			if(_claimProc.Status==ClaimProcStatus.CapEstimate || _claimProc.Status==ClaimProcStatus.CapComplete) {
 				panelEstimateInfo.Visible=true;
 				groupClaimInfo.Visible=true;
@@ -749,7 +810,7 @@ namespace OpenPmsDental {
 			else if(checkNoBillIns.Checked) {
 				panelEstimateInfo.Visible=false;
 				groupClaimInfo.Visible=false;
-				return;
+				return false;
 			}
 			else{
 				if(_claimProc.ProcNum!=0){//if a total payment, then this protects panel from inadvertently
@@ -763,6 +824,10 @@ namespace OpenPmsDental {
 					groupClaimInfo.Visible=false;
 				}
 			}
+			return true;
+		}
+
+		private void TakeOverrides() {
 			if(textAllowedOverride.Text=="") {
 				_claimProc.AllowedOverride=-1;
 			}
@@ -805,19 +870,10 @@ namespace OpenPmsDental {
 			else {
 				_claimProc.WriteOffEstOverride=PIn.Double(textWriteOffEstOverride.Text);
 			}
-			if(IsProc && _procedure.ProcNumLab == 0) {
-				//doCheckCanadianLabs is false because we are simply making in memory changs to ClaimProcCur.
-				//If ClaimProcCur.Status was changed then the inner CanadianLabBaseEstHelper(...) call would insert new lab claimProc rows.
-				//We currently do not use the lab claimProcs in any way in this window so we only need to worry about update the statuses
-				//on an OK click when commiting ClaimProcCur changes to DB.
-				ClaimProcs.ComputeBaseEst(_claimProc,_procedure,_insPlan,_patPlanNum,_listBenefits,
-					_listClaimProcHists,_listClaimProcHistsLoop,_listPatPlans,_paidOtherInsTotal,_paidOtherInsBaseEst,_patient.Age,_writeOffOtherIns,_listInsPlans,
-					_listInsSub,GetListSubLinks(),false,null,doCheckCanadianLabs:false,blueBookEstimateData:BlueBookEstimateData_);
-				//Paid other ins is not accurate
-			}
-			//else {
-			//	ClaimProcs.ComputeBaseEst(ClaimProcCur,0,"",0,Plan,PatPlanNum,BenefitList,HistList,LoopList);
-			//}
+		}
+
+		///<summary>isTyped: what is in the insurance box is taken into the row; it is not while somebody may be typing there.</summary>
+		private void ShowAmounts(bool isTyped=true) {
 			if(_claimProc.CopayAmt == -1) {
 				textCopayAmt.Text="";
 			}
@@ -857,10 +913,12 @@ namespace OpenPmsDental {
 			textEstimateNote.Text=_claimProc.EstimateNote;
 			//insurance box---------------------------------------------------------------
 			if(groupClaimInfo.Visible){
-				_claimProc.DedApplied=PIn.Double(textDedApplied.Text);
-				_claimProc.InsPayEst=PIn.Double(textInsPayEst.Text);
-				_claimProc.InsPayAmt=PIn.Double(textInsPayAmt.Text);
-				_claimProc.WriteOff=PIn.Double(textWriteOff.Text);
+				if(isTyped) {
+					_claimProc.DedApplied=PIn.Double(textDedApplied.Text);
+					_claimProc.InsPayEst=PIn.Double(textInsPayEst.Text);
+					_claimProc.InsPayAmt=PIn.Double(textInsPayAmt.Text);
+					_claimProc.WriteOff=PIn.Double(textWriteOff.Text);
+				}
 				if(IsProc) {
 					//Compute the patient portion ignorant of other claimprocs and adjustments to preserve old behavior.
 					textPatPortion2.Text=ClaimProcs.GetPatPortion(_procedure,new List<ClaimProc>() { _claimProc }).ToString("f");
@@ -896,7 +954,7 @@ namespace OpenPmsDental {
 				//Get all non-supplemental claimprocs. If there is at least one, do not let them change this status if this a supplemental claim.
 				//Prevents creating two received claimprocs for the same procedure and insurance. If there is not one, allow them to change this status
 				//so they don't get stuck with a supplemental claimproc and no way to create one of a different type.
-				List<ClaimProc> listClaimProcsForClaims=ClaimProcs.RefreshForClaim(_claimProcOld.ClaimNum)
+				List<ClaimProc> listClaimProcsForClaims=(IsReadThroughApi ? GetClaimProcsOfClaim() : ClaimProcs.RefreshForClaim(_claimProcOld.ClaimNum))
 					.Where(x => x.ClaimProcNum!=_claimProcOld.ClaimProcNum 
 					&& x.Status!=ClaimProcStatus.Supplemental 
 					&& x.ProcNum==_claimProcOld.ProcNum).ToList();
@@ -1158,7 +1216,7 @@ namespace OpenPmsDental {
 
 		private void checkPayPlan_Click(object sender,EventArgs e) {
 			if(checkPayPlan.Checked) {
-				List<PayPlan> listPayPlans=PayPlans.GetValidInsPayPlans(_claimProc.PatNum,_claimProc.PlanNum,_claimProc.InsSubNum,_claimProc.ClaimNum);
+				List<PayPlan> listPayPlans=GetPayPlans();
 				if(listPayPlans.Count==0) {//no valid plans
 					MsgBox.Show(this,"The patient does not have a valid payment plan with this insurance plan attached that has not been paid in full and is not tracking expected payments for an existing claim already.");
 					checkPayPlan.Checked=false;
@@ -1285,8 +1343,7 @@ namespace OpenPmsDental {
 		}
 
 		private void ButBlueBookLog_Click(object sender,EventArgs e) {
-			List<InsBlueBookLog> listInsBlueBookLogs=InsBlueBookLogs.GetAllByClaimProcNum(_claimProc.ClaimProcNum);
-			InsBlueBookLog insBlueBookLog=BlueBookEstimateData_.CreateInsBlueBookLog(_claimProc,false);
+			List<InsBlueBookLog> listInsBlueBookLogs=GetBlueBookLogs(out InsBlueBookLog insBlueBookLog);
 			if(insBlueBookLog!=null) {
 				//Create a placeholder log entry for what the user should expect when the OK button is clicked.
 				insBlueBookLog.DateTEntry=DateTime.Now;
@@ -1309,6 +1366,9 @@ namespace OpenPmsDental {
 				MessageBox.Show(Lan.g(this,"Please fix data entry errors first."));
 				return;
 			}
+			if(!Estimate_Finish()) {
+				return;
+			}
 			if(IsLogTheApis && (ClaimsPaymentRouted.IsDateCleared(_claimProcOld.ProcDate,textProcDate.Text) || ClaimsPaymentRouted.IsDateCleared(_claimProcOld.DateCP,textDateCP.Text))) {
 				MsgBox.Show(this,"Please enter a date.");
 				return;
@@ -1325,7 +1385,8 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Only supplemental payments may have a negative write-off amount.");
 				return;
 			}
-			double claimWriteoffTotal=ClaimProcs.GetClaimWriteOffTotal(_claimProc.ClaimNum,_claimProc.ProcNum,new List<ClaimProc>() { _claimProc });
+			double claimWriteoffTotal=IsReadThroughApi ? _claimProcEditData.GetWriteOffOfOthers(_claimProc.ProcNum)
+				: ClaimProcs.GetClaimWriteOffTotal(_claimProc.ClaimNum,_claimProc.ProcNum,new List<ClaimProc>() { _claimProc });
 			if(claimWriteoffTotal+_claimProc.WriteOff<0) {
 				MsgBox.Show(this,"The current write-off value will cause the procedure's total write-off to be negative.  Please change it to at least "+(_claimProc.WriteOff-(claimWriteoffTotal+_claimProc.WriteOff)).ToStringNetFx()+" to continue.");
 				return;
@@ -1334,14 +1395,15 @@ namespace OpenPmsDental {
 			//the window's security log) through saveClaimProc; the blue book log and the procedure stay the program's.
 			bool isServedSave=_doSaveToDb && IsClaimsAreaServedNow();
 			//CLAIMS-MOVE-13 (e404dcf): served, saveClaimProc makes the overpaid and write-off checks (422, or the overpaid_procedures question).
-			if(!isServedSave && IsProc && ClaimL.AreCreditsGreaterThanProcFee(GetListClaimProcHypothetical())) {
+			//READS-RD6: a row that receiveClaimPayment saves is checked there, with the same question
+			if(!isServedSave && !(IsReadThroughApi && IsLogTheApis) && IsProc && ClaimL.AreCreditsGreaterThanProcFee(GetListClaimProcHypothetical())) {
 				return;
 			}
 			if(_claimProc.Status.In(ClaimProcStatus.Received,ClaimProcStatus.Supplemental)
 				&& !Security.IsAuthorized(EnumPermType.InsPayEdit,PIn.Date(textDateCP.Text))) {
 				return;
 			}
-			if(OrthoProcLinks.IsProcLinked(_claimProc.ProcNum) && 
+			if((IsReadThroughApi ? _claimProcEditData.IsOrthoLinked : OrthoProcLinks.IsProcLinked(_claimProc.ProcNum)) && 
 				(_claimProcOld.AllowedOverride!=PIn.Double(textAllowedOverride.Text)
 				|| !_claimProcOld.CopayOverride.Equals(PIn.Double(textCopayOverride.Text))
 				|| !_claimProcOld.DedEstOverride.Equals(PIn.Double(textDedEstOverride.Text))
@@ -1378,7 +1440,7 @@ namespace OpenPmsDental {
 			_claimProc.ClaimPaymentTracking=comboPayTracker.GetSelectedDefNum();//also one that was hidden since
 			if(_doSaveToDb) {
 				//Fix pre-auth statuses.
-				Claim claim=Claims.GetClaim(_claimProc.ClaimNum);
+				Claim claim=GetClaimOfRow();
 				if(claim?.ClaimType=="PreAuth" && _claimProc.Status!=ClaimProcStatus.Preauth) {
 						_claimProc.Status=ClaimProcStatus.Preauth;//change the status to preauth.
 						MsgBox.Show(this,"Status of procedure was changed back to preauth to match status of claim.");
@@ -1391,7 +1453,7 @@ namespace OpenPmsDental {
 					}
 					return;
 				}
-				InsBlueBookLog insBlueBookLog=BlueBookEstimateData_.CreateInsBlueBookLog(_claimProc);
+				InsBlueBookLog insBlueBookLog=IsReadThroughApi ? null : BlueBookEstimateData_.CreateInsBlueBookLog(_claimProc);//READS-RD6: else the API's to write, with the row
 				if(insBlueBookLog!=null) {
 					InsBlueBookLogs.Insert(insBlueBookLog);
 				}
@@ -1503,7 +1565,9 @@ namespace OpenPmsDental {
 
 		private void FormClaimProc_FormClosing(object sender,FormClosingEventArgs e) {
 			if(DialogResult==DialogResult.OK){
-				InsBlueBooks.SynchForClaimNums(_claimProc.ClaimNum);
+				if(!IsReadThroughApi) {//READS-RD6: else the API's, with the save
+					InsBlueBooks.SynchForClaimNums(_claimProc.ClaimNum);
+				}
 				return;
 			}
 			_claimProc=_claimProcOld.Copy();//revert back to the old ClaimProc.  Only important if not SaveToDb

@@ -10,6 +10,7 @@ using System.Globalization;
 using System.IO;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ClaimsArea;
 using CodeBase;
 using System.Linq;
 
@@ -96,10 +97,18 @@ namespace OpenPmsDental{
 		}
 
 		private void FormClaimPrint_Load(object sender, System.EventArgs e) {
+			if(IsFilledByApi) {//READS-RD6
+				Reads_Open();
+				return;
+			}
 			if(IsPatientGone()) {
 				DialogResult=DialogResult.Cancel;
 				return;
 			}
+			ShowPreview();
+		}
+
+		private void ShowPreview() {
 			CreateODprintout(null,PrintSituation.Default);
 			if(ODprintout.CurPrintout.SettingsErrorCode==PrintoutErrorCode.Success) {
 				Preview2.Document=ODprintout.CurPrintout.PrintDoc;
@@ -123,7 +132,7 @@ namespace OpenPmsDental{
 					return false;
 				}
 			}
-			if(IsPatientGone()) {
+			if(IsFilledByApi ? !Reads_FillToPrint() : IsPatientGone()) {//READS-RD6
 				return false;
 			}
 			PrinterSettings printerSettings=(PrinterSettings)ODprintout.CurPrintout?.PrintDoc?.PrinterSettings?.Clone();
@@ -165,11 +174,10 @@ namespace OpenPmsDental{
 			);
 		}
 
-		private void pd2_PrintPage(object sender, PrintPageEventArgs ev){//raised for each page to be printed.
+		///<summary>Fills _stringArrayDisplay for the page from the database. False when that failed.</summary>
+		private bool FillPage() {
 			if(!TryFillDisplayStrings(false)) {//if failed
-				ev.HasMorePages=false;
-				Close();
-				return;
+				return false;
 			}
 			int procLimit=ProcLimitForFormat();
 			//claimprocs is filled in FillDisplayStrings
@@ -195,9 +203,18 @@ namespace OpenPmsDental{
 				FillMedValueCodes();
 				FillMedCondCodes();
 			}
+			return true;
+		}
+
+		private void pd2_PrintPage(object sender, PrintPageEventArgs ev){//raised for each page to be printed.
+			if(!Reads_TakePage() && !FillPage()) {//READS-RD6
+				ev.HasMorePages=false;
+				Close();
+				return;
+			}
 			Graphics g=ev.Graphics;
 			float xPosText;
-			for(int i=0;i<ClaimFormCur.Items.Count;i++){
+			foreach(int i in GetDrawingOrder()){
 				if(ClaimFormCur.Items[i].ImageFileName==""){//field
 					xPosText=ClaimFormCur.Items[i].XPos+ClaimFormCur.OffsetX;
 					if(ClaimFormCur.Items[i].FieldName.In(
@@ -282,7 +299,7 @@ namespace OpenPmsDental{
 		public bool PrintClaim(){
 			_pagesPrinted=0;
 			return PrinterL.TryPrint(pd2_PrintPage,
-				PrintedItem.OfClaim(PrintedKind.Claim,_claim),
+				_claim==null ? PrintedItem.OfRecord(PrintedKind.Claim,ClaimNum,PatNum,DateService) : PrintedItem.OfClaim(PrintedKind.Claim,_claim),
 				PrintSituation.Claim,
 				new Margins(0,0,0,0),
 				PrintoutOrigin.AtMargin
@@ -4868,6 +4885,7 @@ namespace OpenPmsDental{
 			using FormClaimPrint formClaimPrint=new FormClaimPrint();
 			formClaimPrint.PatNum=claim.PatNum;
 			formClaimPrint.ClaimNum=claim.ClaimNum;
+			formClaimPrint.DateService=claim.DateService;
 			formClaimPrint.ClaimFormCur=null;//so that it will pull from the individual claim or plan.
 			formClaimPrint.ShowDialog();
 		}
@@ -4972,6 +4990,11 @@ namespace OpenPmsDental{
 				return;
 			}
 			if(PrintClaim()) {
+				if(IsFilledByApi) {//READS-RD6
+					Reads_LogAndMark();
+					DialogResult=DialogResult.OK;
+					return;
+				}
 				//Before the claim is marked, since the paper is out: with the claims area served, the lines of its receipt come with the mark.
 				SecurityLogs.MakeLogEntry(EnumPermType.ClaimSend,_claim.PatNum,Lan.g(this,"Claim printed from Claim Preview window."),
 					_claim.ClaimNum,_claim.SecDateTEdit);

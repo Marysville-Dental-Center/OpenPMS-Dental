@@ -22,7 +22,7 @@ namespace OpenPmsDental {
 
 		///<summary>At the end of Load. Nothing for a new claim, or while the claims are the program's or the API sends them.</summary>
 		private void LegacySend_Init() {
-			if(IsNew || !LegacyOpenSends.IsUsed()) {
+			if(IsNew || !LegacyOpenSends.IsUsed() || IsReadThroughApi) {//READS-RD6: it comes with the claim (Reads_ShowRows)
 				return;
 			}
 			_apiEventRefreshLegacySend=new ApiEventRefresh<long,Dictionary<long,LegacyOpenClaim>>("Edit Claim's open send",x => LegacyOpenSends.ReadInBackground(x),
@@ -40,6 +40,7 @@ namespace OpenPmsDental {
 		private void LegacySend_RequestRead() {
 			if(!IsDisposed && _claim!=null) {
 				_apiEventRefreshLegacySend?.Request(_claim.ClaimNum);
+				Reads_AskAnew();
 			}
 		}
 
@@ -93,9 +94,11 @@ namespace OpenPmsDental {
 
 		///<summary>What was typed in the window stays when the claim itself was not changed by the answer (it did not go out: it waits as before).</summary>
 		private void LegacySend_Settle(bool isSent) {
-			if(!LegacySendL.Settle(new List<long> { _claim.ClaimNum },isSent)) {
-				LegacySend_RequestRead();
-				return;
+			using(Reads_BeginSaves()) {
+				if(!LegacySendL.Settle(new List<long> { _claim.ClaimNum },isSent)) {
+					LegacySend_RequestRead();
+					return;
+				}
 			}
 			Claim? claim=Claims.GetClaim(_claim.ClaimNum);
 			if(claim==null || claim.ClaimStatus!=_claim.ClaimStatus || claim.SecDateTEdit!=_claim.SecDateTEdit) {

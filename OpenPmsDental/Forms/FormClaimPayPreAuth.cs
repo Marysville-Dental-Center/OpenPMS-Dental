@@ -19,6 +19,10 @@ namespace OpenPmsDental
 		///<summary>CLAIMS-MOVE-13 (S5): set with the claims area served: the caller saves ListClaimProcs through receiveClaimPayment, which writes the
 		///Claim Procedure window's security logs for the rows.</summary>
 		public bool IsServed;
+		///<summary>READS-RD6: the procedures of the claim, which Edit Claim has already. Null: all of the patient's are read here.</summary>
+		public List<Procedure> ListProceduresRead;
+		///<summary>READS-RD6: whether an EOB is attached to it now. Null: read here.</summary>
+		public Func<bool> FuncExistsEob;
 		private List<Procedure> _listProcedures;
 		private Patient _patient;
 		private Family _family;
@@ -41,7 +45,7 @@ namespace OpenPmsDental
 		}
 
 		private void FormClaimPayPreAuth_Load(object sender,EventArgs e) {
-			_listProcedures=Procedures.Refresh(_patient.PatNum);
+			_listProcedures=ListProceduresRead??Procedures.Refresh(_patient.PatNum);
 			FillGrid();
 			_claimNumPreAuth=EobAttaches.GetClaimNumPreAuth(ListClaimProcs);
 			if(_claimNumPreAuth==0) {//Should not happen; the preauth is always saved before estimates are entered.
@@ -55,7 +59,7 @@ namespace OpenPmsDental
 		///<summary>Shows whether an EOB is attached to the preauthorization. The button scans when there is none and views when there is one, as in the
 		///insurance payment window.</summary>
 		private void FillEobStatus() {
-			if(EobAttaches.ExistsForPreAuth(_claimNumPreAuth)) {
+			if(FuncExistsEob==null ? EobAttaches.ExistsForPreAuth(_claimNumPreAuth) : FuncExistsEob()) {
 				textEobIsScanned.Text=Lan.g(this,"Yes");
 				butViewEob.Text=Lan.g(this,"View EOB");
 			}

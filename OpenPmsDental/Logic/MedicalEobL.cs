@@ -8,6 +8,7 @@ using System.IO;
 using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ClaimsArea;
 
 namespace OpenPmsDental {
 	public class MedicalEobL {
@@ -30,13 +31,12 @@ namespace OpenPmsDental {
 					MsgBox.Show(ex.Message);
 					return;
 				}
-				List<Claim> listClaimsDental=ClaimAttaches.GetDentalClaimsForMedicalEob(claimMedical,listClaimProcsMedical);
-				if(listClaimsDental.Count==0) {
+				ClaimMedicalEob claimMedicalEob=ClaimReads.IsOn() ? ClaimReads.Read(claimMedical.ClaimNum,ClaimEditParts.MedicalEob)?.MedicalEob : ReadFromDatabase(claimMedical,listClaimProcsMedical);
+				if(claimMedicalEob==null) {//READS-RD6: the claim does not exist any more
 					return;
 				}
-				List<EobAttach> listEobAttaches=ClaimAttaches.GetMedicalEobAttaches(claimMedical.ClaimNum);
-				for(int i=0;i<listClaimsDental.Count;i++) {
-					if(!PromptForOneClaim(listClaimsDental[i],listEobAttaches,isServed)) {
+				foreach((long claimNum,DateTime dateService,string carrierName) claimDental in claimMedicalEob.ListDentalClaims) {
+					if(!PromptForOneClaim(claimDental.claimNum,claimDental.dateService,claimDental.carrierName,claimMedicalEob.ListEobAttaches,isServed)) {
 						return;
 					}
 				}
@@ -46,15 +46,20 @@ namespace OpenPmsDental {
 			}
 		}
 
-		///<summary>The question and the attaching for one dental claim. False stops asking about the remaining claims (no A to Z folder).</summary>
-		private static bool PromptForOneClaim(Claim claimDental,List<EobAttach> listEobAttaches,bool isServed) {
-			string carrierName="";
-			InsPlan insPlan=InsPlans.RefreshOne(claimDental.PlanNum);
-			if(insPlan!=null) {
-				carrierName=Carriers.GetName(insPlan.CarrierNum);
+		private static ClaimMedicalEob ReadFromDatabase(Claim claimMedical,List<ClaimProc> listClaimProcsMedical) {
+			List<Claim> listClaimsDental=ClaimAttaches.GetDentalClaimsForMedicalEob(claimMedical,listClaimProcsMedical);
+			List<(long claimNum,DateTime dateService,string carrierName)> listAsked=new List<(long claimNum,DateTime dateService,string carrierName)>();
+			foreach(Claim claimDental in listClaimsDental) {
+				InsPlan insPlan=InsPlans.RefreshOne(claimDental.PlanNum);
+				listAsked.Add((claimDental.ClaimNum,claimDental.DateService,insPlan==null ? "" : Carriers.GetName(insPlan.CarrierNum)));
 			}
+			return new ClaimMedicalEob(listAsked,listAsked.Count==0 ? new List<EobAttach>() : ClaimAttaches.GetMedicalEobAttaches(claimMedical.ClaimNum));
+		}
+
+		///<summary>The question and the attaching for one dental claim. False stops asking about the remaining claims (no A to Z folder).</summary>
+		private static bool PromptForOneClaim(long claimNumDental,DateTime dateService,string carrierName,IReadOnlyList<EobAttach> listEobAttaches,bool isServed) {
 			string question=Lan.g("MedicalEobL","Attach the medical EOB to the primary dental claim?")+"\r\n"
-				+Lan.g("MedicalEobL","Date of service:")+" "+claimDental.DateService.ToShortDateString()
+				+Lan.g("MedicalEobL","Date of service:")+" "+dateService.ToShortDateString()
 				+(string.IsNullOrWhiteSpace(carrierName) ? "" : "\r\n"+Lan.g("MedicalEobL","Carrier:")+" "+carrierName);
 			if(!MsgBox.Show(MsgBoxButtons.YesNo,question,Lan.g("MedicalEobL","Medical EOB"))) {
 				return true;
@@ -70,10 +75,10 @@ namespace OpenPmsDental {
 					for(int i=0;i<listEobAttaches.Count;i++) {
 						if(isServed) {
 							EobAttach eobAttach=listEobAttaches[i];
-							TryAttach(() => { ClaimsMedicalEob.AttachMedicalEobRouted(claimDental.ClaimNum,eobAttach); return null; });
+							TryAttach(() => { ClaimsMedicalEob.AttachMedicalEobRouted(claimNumDental,eobAttach); return null; });
 							continue;
 						}
-						TryAttach(() => ClaimAttaches.AttachMedicalEob(claimDental.ClaimNum,listEobAttaches[i]));
+						TryAttach(() => ClaimAttaches.AttachMedicalEob(claimNumDental,listEobAttaches[i]));
 					}
 					return true;
 				}
@@ -83,11 +88,11 @@ namespace OpenPmsDental {
 				return true;
 			}
 			if(isServed) {
-				TryAttach(() => { ClaimsMedicalEob.AttachFileRouted(claimDental.ClaimNum,filePath,
+				TryAttach(() => { ClaimsMedicalEob.AttachFileRouted(claimNumDental,filePath,
 					ClaimAttaches.MEDICAL_EOB_DISPLAY_PREFIX+Path.GetFileName(filePath)); return null; });
 				return true;
 			}
-			TryAttach(() => ClaimAttaches.AttachFileToClaim(claimDental.ClaimNum,filePath,
+			TryAttach(() => ClaimAttaches.AttachFileToClaim(claimNumDental,filePath,
 				ClaimAttaches.MEDICAL_EOB_DISPLAY_PREFIX+Path.GetFileName(filePath)));
 			return true;
 		}

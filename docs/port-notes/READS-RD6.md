@@ -159,6 +159,18 @@ CE is `Forms/FormClaimEdit.cs` with its parts, CS `FormClaimsSend.cs` (Insurance
 
 **In short.** The specification has the saves of these windows and lists of single tables, but no answer for a window. Four operations are needed: one for Edit Claim, two for Insurance Claims (what waits, and the history), and one for an insurance payment with its claims; two lists are joined ones that `listClaimPayments` and `listClaims` cannot give.
 
+**The order of building** (2026-12-28; everything lands switched off, [15.4](../specs/api-reads.md#154-the-measure)):
+
+| | Windows | State |
+|---|---|---|
+| 1 | Edit Claim with Enter Payment (Total, By Procedure, in the grid, preauthorization's estimates) | read through the API: [13](#13-edit-claim-as-built) |
+| 2 | Edit Claim Procedure | read through the API: [15](#15-edit-claim-procedure-as-built) |
+| | The lock of Edit Claim | through the API: [13](#13-edit-claim-as-built) |
+| | Which procedure is seated; a medical claim's EOB for the dental claims | through the API: the parts `SeatProcedures` and `MedicalEob` |
+| | Preview and Print, of one claim and of several | read through the API: [16](#16-a-claims-form-as-built) |
+| 3 | Insurance Claims; insurance payments | open |
+| 4 | Deposits, then ERAs ([READS-DEPOSITS.md](READS-DEPOSITS.md)) | open |
+
 ## 6. Edit Claim: `getClaimEdit`
 
 `GET /claims/{ClaimNum}/Edit`, permission `ClaimView`. The window is opened from more than 20 places, each of which reads the claim, the patient and the family first; all of them give the number only from now on.
@@ -184,7 +196,7 @@ CE is `Forms/FormClaimEdit.cs` with its parts, CS `FormClaimsSend.cs` (Insurance
 ### 6.2 Old, rights, amount
 
 - **Events by `ClaimNum`:** `claim`, `claimproc`, `claimpayment`, `claimattach`, `claimtracking`, `claimcondcodelog`, `claimvalcodelog`, `etrans`, `eobattach`, the claim's delivery, mailing, seat hold and legacy send; `procedure` by the procedures in the answer; `patplan`, `inssub` by `PatNum`; `insplan`, `carrier`, `definition`, `clearinghouse`: all.
-- **While somebody types, nothing is filled again.** The window says that the claim changed, and the save's ETag decides, as today (`ClaimSeen`, `ClaimProcsSeen`). Delivery and seat strip are read again at once, as today: nobody types there.
+- **While somebody types, nothing is filled again,** and the window does not say so either: the save's ETag decides and tells it, as today (`ClaimSeen`, `ClaimProcsSeen`). Delivery and seat strip are read again at once, as today: nobody types there.
 - **Rights:** `ClaimSentEdit` or `PreAuthSentEdit` by the date sent, `ClaimDelete` by the date of entry, `InsPayCreate`, and `InsWriteOffEdit` by the oldest date of entry of the claim's procedures: the program needs these dates, all are in the rows. A claim of a clinic that is hidden from the user stays read-only and says so ([api-reads.md, section 7](../specs/api-reads.md#7-permission)).
 - **The lock of the window** ("one person at a time") is no part: taking it writes. It stays a call of its own, sent at the same moment as the question and not after it.
 - **Amount:** a claim has 1 to 30 procedures, so 5 to 40 KB, in place of all procedures and claim procedures of the patient. The budget of [1.1](../specs/api-reads.md) is not measured yet; until then 140 ms by cable and 160 ms by Wi-Fi, as Edit Appointment. It has about 18 reads today with the opener's, one after the other, so one call should be well below.
@@ -195,7 +207,7 @@ CE is `Forms/FormClaimEdit.cs` with its parts, CS `FormClaimsSend.cs` (Insurance
 - They open with the rows Edit Claim has, and **ask nothing of their own.** PT reads all of the patient's procedures again today for the fees.
 - `PaymentEntry` carries what they need beyond: the blue book's rules and history for these plans and codes, valid insurance payment plans (`PayPlans.GetValidInsPayPlans`), snapshots of the estimates. It is asked for when a button of Enter Payment is pressed, or by itself in the background when the claim is sent and not received and the user may enter payments: then the button opens at once.
 - **Dividing a total among the procedures** (`ClaimProcs.ApplyAsTotalPayment`) is of typed amounts, so it stays the program's. What is saved goes through `receiveClaimPayment`, which works out what follows from it.
-- Edit Claim Procedure (`FormClaimProc`) has seven reads of its own when it is opened: what the other insurance paid and wrote off (from the rows beside them), the fees that apply, blue book log, insurance payment plans, orthodontic link. `previewClaimEstimates` has to answer them for a row that is not saved.
+- Edit Claim Procedure (`FormClaimProc`) has seven reads of its own when it is opened: what the other insurance paid and wrote off (from the rows beside them), the fees that apply, blue book log, insurance payment plans, orthodontic link. They come in one answer, also for a row that is not saved ([15](#15-edit-claim-procedure-as-built)).
 
 ## 7. Insurance Claims: `getClaimsToSend` and `getClaimHistory`
 
@@ -247,7 +259,7 @@ Insurance Payment Fix (Database Maintenance) has its save (`fixInsurancePayments
 - The window opens with its frame and fills; Save, Send and Enter Payment are grey until the answer and the lock are there.
 - The openers' reads of claim, patient and family end, and the sentences for "claim deleted" and "patient gone" are said in one place.
 - The incomplete procedures that stop a new claim are in the rows; the read after the window is shown ends.
-- Printing a claim, the forms and the attachments' files are the service's or come with their own pieces.
+- A claim's form is filled by the service and drawn by the program ([16](#16-a-claims-form-as-built)). The attachments' files come with their own piece.
 
 ## 11. The program's own bugs in these windows
 
@@ -267,6 +279,27 @@ Insurance Payment Fix (Database Maintenance) has its save (`fixInsurancePayments
 - Edit Claim: the whole family's plans, and all procedures and claim procedures of the patient, to show a few rows; the procedures once more after the window is shown; the claim's list row with four reads to find the clearinghouse; the claim itself up to three times (opener, delivery, seat hold).
 - Insurance Claims: waits for the clearinghouses' reports; reads its list again after every preview, and all of it for one claim.
 - An insurance payment: all outstanding claims again after every claim that is opened, although only one can have changed; the numbers of rows saved one by one, two calls for each step up or down; one patient by itself for each line of the message about secondary claims.
+
+## 13. Edit Claim as built
+
+The window's own code fills it either way (`LoadClaim`, `FillForm`, `FillGrids`): only where the rows come from is another (`FormClaimEdit.Reads.cs`; `Api/Claims/ClaimEditReads.cs` makes the program's rows of the answer, `ClaimEditScreen.cs` asks and keeps).
+
+- **Opening:** one call. Until the claim is there everything in the window is grey and a notice says "Loading..." or why it cannot be shown; closing asks nothing.
+- **A later answer** (an event, or after a save) changes the Delivery row, the warning of an open send and the seat strip, nothing that somebody may have typed over.
+- **After a save or a dialog** the claim, its rows, its payments and its history come with one answer: the one that the save brought with it, else one call. Around a save the program looks at the claim several times (`ClaimSeen`, `ClaimProcsSeen`): it asks once before and at most once after.
+- **When reading again fails,** what is shown stays and a message says so. No answer never means "deleted".
+- **Another coverage chosen for "other coverage"** is named from the choice, carrier and subscriber, until the claim is saved; before, the whole patient's plans were read for that text. The words can differ a little (the subscriber's last name first).
+- **What it reads in place of the whole patient:** the procedures of the claim with their labs, the rows of these procedures, the coverages that the patient has or the claim names. Enter Payment and the preauthorization's estimates get them from the window and ask nothing of their own, but for the insurance payment plans (`PaymentEntry`).
+
+- **One person at a time** (`FormClaimEdit.LockReads.cs`): the claim is taken when the window has filled itself (`takeClaimEditLock`), kept as often as the answer says and given back when the window closes, also when it closes before the answer. Nobody waits for it; without an answer the claim is edited without a hold, as before without the table. Whoever waits hears by the event that the claim is free, and asks from time to time as well; it is never taken without the person. The holds of both ways are the same rows, so computers with and without this see each other.
+
+**Before it is switched on:**
+
+1. `AttachedImages` and `AttachedModels` must be in the answer's claim. They are numbers of the paper form of 2006 that `saveClaimEdit` takes. An answer without them is refused as a broken one, so the window does not open; so a missing number is never shown, or saved, as 0 (`ClaimEditReadTests.AFieldIsMissing_...`).
+2. The openers give the number only (6); today they read the claim first, so a claim costs two calls.
+3. The parts that are still read from the database: which claims go where before Send, Resend and Preview (`Claims.GetQueueList` with the check for missing information), a payment that is opened from the list of payments, the EOBs of a payment that is deleted or shown, whether credits are more than a procedure's fee when a payment is entered (`ClaimL.AreCreditsGreaterThanProcFee`), and what closing without a save brings up to date for the estimates (`InsBlueBooks.SynchForClaimNums`).
+
+**The Delivery row** says as today whether a claim went through the API and what became of it: `Delivery` with `DeliveryState` (`NotThroughApi`, `Known`, `NotFound`, `Unknown`). What is missing or unknown there never keeps the claim from being shown.
 
 ## 14. Built: the Account
 
@@ -290,6 +323,45 @@ Where the two ways differ on purpose:
 - A refresh of what is shown costs no call when nothing changed; the Refresh buttons always ask. While an area whose saves the account shows is still saved past the API on this computer (`AccountModuleReads.IsSavedPastApi`), each refresh asks.
 - The warning about incomplete procedures names the tooth without the surfaces: the answer does not have them.
 - The insurance history that the procedure's window works with is read when that window opens, not with every account.
+
+## 15. Edit Claim Procedure as built
+
+`FormClaimProc.Reads.cs`; `Api/Claims/ClaimProcEditReads.cs`. The row itself is the opener's, who may have changed it already; the answer is what is shown beside it.
+
+- **Opening:** two questions at once, `getClaimProcEditData` (for a row that is not stored yet `getNewClaimProcEditData`) and `previewClaimEstimates`: the program always worked the estimate out again when the window opened. A row by total has no estimate, so it asks one. Several opened one after another cost two each; the window asks the database nothing.
+- **While somebody types,** leaving a field asks `previewClaimEstimates` with `OnlyRow` in the background: one procedure with its one row, the status as typed. Nobody waits; the newest question counts, and the answer changes only what is estimated, never a field that is typed in.
+- **Save waits for the estimate** of what was typed. If it cannot be had, a message says so, nothing is saved and the window stays open.
+- **History:** from Edit Procedure the benefits that were used count, from a claim or a payment they do not, as before.
+- **Written by the API with the row:** the blue book's log and its synchronization, which the program wrote itself after `saveClaimProc`.
+- **When too much is credited to a procedure** is asked once: a row that Enter Payment saves is judged there, not when Edit Claim Procedure is closed as well.
+- A row by total and the row of a lab procedure (Canada) are not estimated here, as before.
+
+## 16. A claim's form as built
+
+`FormClaimPrint.Reads.cs`; `Api/Claims/ClaimFormFills.cs`. `fillClaimForms` answers the claim's form with the place and size of its items and, page by page, the text of each; the program draws it with the code that it always had, the amounts at the right as before. No picture of the form comes from the service, so a computer's printer and offsets work as today.
+
+- **One claim** (Edit Claim, Insurance Claims, a Canadian claim that has to be mailed): one question. The preview opens at once with "Loading...", and Print is grey until the form is there. What is printed from the preview is what it shows.
+- **Several claims** (Print in Insurance Claims and in the question for the next insurance): one question for all, before the first is printed. An answer that would be too large is asked for in halves.
+- **What cannot be filled** is said for the claim, and nothing is printed: the claim or its patient does not exist any more, or there is no claim form.
+- **The security log:** `logClaimFormOutput` enters the preview and the print. When that fails the paper is out, so the claim is marked all the same and the failure stands in the program's log.
+- **Deviation:** the pictures of a form are drawn first, as on the paper that the service mails. The program draws the items in their order, so a picture that somebody put after a text covers it.
+
+**The trial** ([READS-G10](READS-G10.md)) compares every text of the form with what the program fills in, claim by claim, once the service has the operation.
+
+**Before it is switched on:** the pictures are still read from the A to Z folder (`getPracticeFile` has them), and a blank form from the list that the program holds. The file for the program's own connections (Renaissance) is filled by the program as before.
+
+## 17. The files of the program's own connections, recorded
+
+Whoever makes these files elsewhere compares them byte for byte with the program's: `tests/M2CLAIMFORMTests/Fixtures/LegacyClaims`, recorded by `LegacyClaimFilesTests` from the made-up claims of `LegacyClaimData`
+(`OPMS_LEGACY_CLAIMS_RECORD=1` writes them anew). Batch number 7; the date and time of the interchange, group and transaction are tokens, and today's date in Renaissance's files.
+
+- **X12 5010**, for each of the 16 receivers that get something of their own: a dental claim of the subscriber's, and one of a child's for the second plan after the first paid. Medical and institutional claims; a carrier
+  without an electronic ID; what the first plan paid at the claim's or the procedures' level only; a batch of two; the words for what a claim lacks.
+- **Renaissance:** a claim, one with eleven procedures (two files), a preauthorization, a batch of two.
+- **The Dutch format**, whose amounts follow the computer's region: under en-US and nl-NL.
+- **Bug fixed:** the prefix of a Dutch last name ("van der") went out with a space before it. And no file for Renaissance could be made at all: its form has places without an item, which the program took for items.
+
+X12 4010 has its record in `tests/GoldenOutputTests`.
 
 ## Not read
 

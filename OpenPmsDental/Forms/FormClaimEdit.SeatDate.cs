@@ -51,7 +51,7 @@ namespace OpenPmsDental {
 
 		///<summary>At the end of Load: reads the claim's hold off the UI thread when the API serves the seat-date parts here (section 7).</summary>
 		private void Seat_Init() {
-			if(!ApiClaims.IsSeatDateServedKept()) {
+			if(!ApiClaims.IsSeatDateServedKept() || IsReadThroughApi) {//READS-RD6: it comes with the claim (Reads_ShowRows)
 				return;
 			}
 			_apiEventRefreshSeat=new ApiEventRefresh<long,SeatHoldRead>("Edit Claim's seat hold",ClaimsSeatDate.ReadHold,
@@ -207,7 +207,11 @@ namespace OpenPmsDental {
 			if(!Seat_SaveFirst(out string eTag)) {
 				return;
 			}
-			Seat_After(ClaimsSeatDate.KeepWaiting(_claim.ClaimNum,eTag));
+			SeatHoldCallResult seatHoldCallResult;
+			using(Reads_BeginSaves()) {
+				seatHoldCallResult=ClaimsSeatDate.KeepWaiting(_claim.ClaimNum,eTag);
+			}
+			Seat_After(seatHoldCallResult);
 		}
 
 		private void butSeatPrepDate_Click(object? sender,EventArgs e) {
@@ -217,14 +221,22 @@ namespace OpenPmsDental {
 			if(!Seat_SaveFirst(out string eTag)) {
 				return;
 			}
-			Seat_After(ClaimsSeatDate.Release(_claim.ClaimNum,eTag,ApiClaims.ReleaseOnPrepDate));
+			SeatHoldCallResult seatHoldCallResult;
+			using(Reads_BeginSaves()) {
+				seatHoldCallResult=ClaimsSeatDate.Release(_claim.ClaimNum,eTag,ApiClaims.ReleaseOnPrepDate);
+			}
+			Seat_After(seatHoldCallResult);
 		}
 
 		private void butSeatDateOnSeat_Click(object? sender,EventArgs e) {
 			List<string> listSeatCodes=_seatHoldStrip?.ListSeatCodes??new List<string>();
 			ToothNumberingNomenclature nomenclature=(ToothNumberingNomenclature)PrefC.GetInt(PrefName.UseInternationalToothNumbers);
-			//the chart's procedures are the program's area: read again, a seat may have been completed since the window opened
-			List<SeatProcedureRow> listRows=ClaimsSeatDate.GetSeatProcedures(Procedures.Refresh(_patient.PatNum),listSeatCodes,
+			//read again, a seat may have been completed since the window opened
+			IReadOnlyList<Procedure>? listProcedures=GetSeatProceduresNow();
+			if(listProcedures==null) {
+				return;
+			}
+			List<SeatProcedureRow> listRows=ClaimsSeatDate.GetSeatProcedures(listProcedures,listSeatCodes,
 				x => ProcedureCodes.GetStringProcCode(x,doThrowIfMissing:false),x => Providers.GetAbbr(x),nomenclature,x => Lan.g(this,x));
 			if(listRows.Count==0) {
 				MessageBox.Show(this,ClaimsSeatDate.GetNoSeatProcedureText(listSeatCodes,x => Lan.g(this,x)));
@@ -255,7 +267,11 @@ namespace OpenPmsDental {
 			if(!Seat_SaveFirst(out string eTag)) {
 				return;
 			}
-			Seat_After(ClaimsSeatDate.Release(_claim.ClaimNum,eTag,ApiClaims.ReleaseOnSeat,seatProcNum));
+			SeatHoldCallResult seatHoldCallResult;
+			using(Reads_BeginSaves()) {
+				seatHoldCallResult=ClaimsSeatDate.Release(_claim.ClaimNum,eTag,ApiClaims.ReleaseOnSeat,seatProcNum);
+			}
+			Seat_After(seatHoldCallResult);
 		}
 
 		///<summary>The window's own changes first, as OK saves them (the stored status kept; a new claim saved as new), and the ETag that save answered.
@@ -289,22 +305,20 @@ namespace OpenPmsDental {
 			if(!seatHoldCallResult.IsDone && seatHoldCallResult.ErrorText!="") {
 				MessageBox.Show(this,seatHoldCallResult.ErrorText);
 			}
-			Claim? claim=Claims.GetClaim(_claim.ClaimNum);
-			if(claim==null) {
+			if(!RefreshClaimAndRows()) {
 				MsgBox.Show(this,"Claim has been deleted by another user.");
 				DialogResult=DialogResult.Cancel;
 				CloseIfBesideProgram();
 				return;
 			}
-			_claim=claim;
-			_claimSeen=new ClaimSeen(claim);
 			//the status stored now (a release changed it): kept until the hold read after it locks or unlocks the list again
-			_claimStatusSeatStored=ClaimsSeatDate.GetStatusStored(claim.ClaimStatus,null);
+			_claimStatusSeatStored=ClaimsSeatDate.GetStatusStored(_claim.ClaimStatus,null);
 			if(_claimStatusSeatLocked!=null) {
 				_claimStatusSeatLocked=_claimStatusSeatStored=="" ? null : _claimStatusSeatStored;
 			}
-			_listClaimProcs=ClaimProcs.Refresh(_patient.PatNum);
-			_listProcedures=Procedures.Refresh(_patient.PatNum);
+			if(!IsReadThroughApi) {
+				_listProcedures=Procedures.Refresh(_patient.PatNum);
+			}
 			FillForm();
 			_apiEventRefreshSeat?.Request(_claim.ClaimNum);
 		}

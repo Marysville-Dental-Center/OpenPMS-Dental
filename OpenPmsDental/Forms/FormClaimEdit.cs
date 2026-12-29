@@ -153,16 +153,22 @@ namespace OpenPmsDental{
 		}
 
 		private void FormClaimEdit_Shown(object sender,EventArgs e) {
-			if(_isPatientGone) {
+			if(_isPatientGone || IsReadThroughApi) {//READS-RD6: once its claim has come (Reads_Fill)
 				return;
 			}
+			ShownClaim();
+		}
+
+		///<summary>What comes after the claim is shown.</summary>
+		private void ShownClaim() {
 			List<ClaimProc> listClaimProcsForClaim=_listClaimProcsForClaim.ToList();
 			EnumAutomationTrigger automationTrigger=EnumAutomationTrigger.ClaimOpen;
 			if(IsNew) {
 				automationTrigger=EnumAutomationTrigger.ClaimCreate;
 			}
 			AutomationL.Trigger(automationTrigger,null,_claim.PatNum,triggerObj:listClaimProcsForClaim);
-			List<Procedure> listProcedures=Procedures.GetManyProc(_listClaimProcsForClaim.Select(x => x.ProcNum).ToList(),false);
+			List<Procedure> listProcedures=IsReadThroughApi ? _listProcedures.FindAll(x => _listClaimProcsForClaim.Any(y => y.ProcNum==x.ProcNum))
+				: Procedures.GetManyProc(_listClaimProcsForClaim.Select(x => x.ProcNum).ToList(),false);
 			List<Procedure> listProceduresIncomplete=listProcedures.FindAll(x => x.ProcStatus!=ProcStat.C 
 				&& Procedures.IsAttachedToClaim(x,listClaimProcsForClaim,isPreauthIncluded:false));
 			if(!listProceduresIncomplete.IsNullOrEmpty() && IsNew) {//Only block the creation of new claims for incomplete procedures.
@@ -218,7 +224,15 @@ namespace OpenPmsDental{
 				//This is just here to make sure that we set the client area of the window in either case by adjusting the height of the window. See "DoCalculateClientArea" in FormODBase.
 				Height=Height-1;
 			}
+			if(Reads_Open()) {//READS-RD6: LoadClaim once the claim is there
+				return;
+			}
 			_loadData=ClaimEdit.GetLoadData(_patient,_family,_claim);
+			LoadClaim();
+		}
+
+		///<summary>The rest of Load: the window from _claim and _loadData.</summary>
+		private void LoadClaim() {
 			textPatResp.Visible=_loadData.DoShowPatResp;
 			if(IsFromBatchWindow) {
 				groupFinalizePayment.Visible=false;
@@ -237,7 +251,7 @@ namespace OpenPmsDental{
 				groupAccident.Visible=false;
 				labelNote.Text=Lan.g(this,"Claim Note (will only show on printed claims)");
 				tabControlMain.SelectedTab=tabCanadian;
-				if(_claim.DateSent.Date==MiscData.GetNowDateTime().Date) { //Reversal can only happen on the same day that the claim was originally sent.
+				if(_claim.DateSent.Date==(IsReadThroughApi ? OpenPmsDentalBusiness.Api.PracticeClock.FromApi(DateTimeOffset.UtcNow) : MiscData.GetNowDateTime()).Date) { //Reversal can only happen on the same day that the claim was originally sent.
 					butReverse.Enabled=(_claim.CanadaTransRefNum!=null && _claim.CanadaTransRefNum.Trim()!="")
 						&& !IsReverseRefusedServed();//CLAIMS-MOVE-12 (F32): no operation sends a reversal while the API serves claims
 				}
@@ -287,7 +301,7 @@ namespace OpenPmsDental{
 				groupBoxPendingPayment.Visible=false;
 				labelWorkflowMsg.Text="Use right-click options on Preauthorization";
 				//25.2: View EOB shows the EOBs scanned onto this preauth, and is only enabled when there is one.
-				butViewEob.Enabled=EobAttaches.ExistsForPreAuth(_claim.ClaimNum);
+				butViewEob.Enabled=IsReadThroughApi ? _claimEditScreen.Shown.HasPreAuthEob : EobAttaches.ExistsForPreAuth(_claim.ClaimNum);
 			}
 			comboClaimType.Items.Add(Lan.g(this,"Primary"));
 			comboClaimType.Items.Add(Lan.g(this,"Secondary"));
@@ -317,7 +331,7 @@ namespace OpenPmsDental{
 			_dataTablePayments=_loadData.TablePayments;
 			InsPlan insPlan=InsPlans.GetPlan(_claim.PlanNum,_listInsPlans);
 			//If there is no insplan then we need to close
-			if(insPlan==null) {
+			if(insPlan==null || (IsReadThroughApi && _claimEditScreen.Shown.IsPlanGone)) {
 				MsgBox.Show(Lans.g(this,"Invalid insurance plan associated with claim. Please run database maintenance method")+" "+nameof(DatabaseMaintenances.InsSubNumMismatchPlanNum)
 					+" "+Lans.g(this,"found in the old tab and")+" "+nameof(DatabaseMaintenances.PatientPriProvMissing)+" "+Lan.g(this,"in the checks tab."));
 				this.DialogResult=DialogResult.Cancel;
@@ -406,7 +420,9 @@ namespace OpenPmsDental{
 				butAttachPerio.Visible=false;
 			}
 			//Show the claim attachment button if the office is using ClaimConnect or EDS
-			ClaimSendQueueItem[] claimSendQueueItemsArray=Claims.GetQueueList(_claim.ClaimNum,_claim.ClinicNum,0);
+			ClaimSendQueueItem[] claimSendQueueItemsArray=IsReadThroughApi
+				? new ClaimSendQueueItem[] { new ClaimSendQueueItem { ClearinghouseNum=_claimEditScreen.Shown.Sending.HqClearinghouseNum??0 } }
+				: Claims.GetQueueList(_claim.ClaimNum,_claim.ClinicNum,0);
 			if(claimSendQueueItemsArray==null || claimSendQueueItemsArray.Length==0) {
 				//Similar to how we handle clicking Payment As Total button when claim no longer exists in the database.
 				MsgBox.Show(this,"Claim has been deleted by another user.");
@@ -727,9 +743,9 @@ namespace OpenPmsDental{
 			textPriorAuth.Text=_claim.PriorAuthorizationNumber;
 			textPredeterm.Text=_claim.PreAuthString;
 			comboSpecialProgram.SelectedIndex=(int)_claim.SpecialProgramCode;
-			textPlan.Text=InsPlans.GetDescript(_claim.PlanNum,_family,_listInsPlans,_claim.InsSubNum,_listInsSubs);
+			textPlan.Text=GetPlanText(_claim.PlanNum,_claim.InsSubNum);
 			comboPatRelat.SelectedIndex=(int)_claim.PatRelat;
-			textPlan2.Text=InsPlans.GetDescript(_claim.PlanNum2,_family,_listInsPlans,_claim.InsSubNum2,_listInsSubs);
+			textPlan2.Text=GetPlanText(_claim.PlanNum2,_claim.InsSubNum2);
 			comboPatRelat2.SelectedIndex=(int)_claim.PatRelat2;
 			if(textPlan2.Text==""){
 				comboPatRelat2.Visible=false;
@@ -1056,7 +1072,7 @@ namespace OpenPmsDental{
 			comboMandProsthMaterial.SelectedIndex=_claim.CanadianMandProsthMaterial;
 			//Missing and Extracted Teeth--------------------------------------------------------------------------------------
 			SetCanadianExtractedTeeth();
-			List<string> listStringMissingTeeth=ToothInitials.GetMissingOrHiddenTeeth(_loadData.ListToothInitials);
+			List<string> listStringMissingTeeth=_loadData.ListMissingTeeth??ToothInitials.GetMissingOrHiddenTeeth(_loadData.ListToothInitials);
 			string stringMissingTeeth="";
 			for(int i=0;i<listStringMissingTeeth.Count;i++){
 				if(i>0){
@@ -1086,7 +1102,7 @@ namespace OpenPmsDental{
 		private void SetCanadianExtractedTeeth() {
 			listExtractedTeeth.Items.Clear();
 			if(comboMaxProsth.SelectedIndex==1 || comboMandProsth.SelectedIndex==1){
-				List<Procedure> listProcedureExtracted=Procedures.GetCanadianExtractedTeeth(_listProcedures);				
+				List<Procedure> listProcedureExtracted=_loadData.ListProcsExtracted??Procedures.GetCanadianExtractedTeeth(_listProcedures);				
 				for(int i=0;i<listProcedureExtracted.Count;i++) {
 					listExtractedTeeth.Items.Add(Tooth.Display(listProcedureExtracted[i].ToothNum)+"\t"+listProcedureExtracted[i].ProcDate.ToShortDateString());
 				}
@@ -1102,7 +1118,7 @@ namespace OpenPmsDental{
 		}
 
 		private void butRecalc_Click(object sender, System.EventArgs e) {
-			if(PatPlans.GetCountForPatAndInsSub(_claim.InsSubNum,_claim.PatNum)==0) {//If the plan has been dropped
+			if((IsReadThroughApi ? _listPatPlans.Count(x => x.InsSubNum==_claim.InsSubNum) : PatPlans.GetCountForPatAndInsSub(_claim.InsSubNum,_claim.PatNum))==0) {//If the plan has been dropped
 				//Don't let the user recalculate estimates.  Our estimate calculation code would zero all claimproc insurance estimate amounts.
 				MsgBox.Show(this,"You cannot recalculate estimates for an insurance plan that has been dropped.");
 				return;
@@ -1110,16 +1126,16 @@ namespace OpenPmsDental{
 			if(!ClaimIsValid()){
 				return;
 			}
-			List <Benefit> listBenefits=Benefits.Refresh(_listPatPlans,_listInsSubs);
 			if(IsClaimsAreaServedNow()) {//CLAIMS-MOVE-7: saveClaimEdit with Recalculate recomputes the estimates and totals (design 4.3, G20)
 				if(!SaveClaimRouted(_claim,isRecalculate:true)) {
 					return;
 				}
 			}
 			else {
+				List <Benefit> listBenefits=Benefits.Refresh(_listPatPlans,_listInsSubs);
 				Claims.CalculateAndUpdate(_listProcedures,_listInsPlans,_claim,_listPatPlans,listBenefits,_patient,_listInsSubs);
 			}
-			_listClaimProcs=ClaimProcs.Refresh(_patient.PatNum);
+			RefreshRows();
 			FillGrids();
 			if(!_recalcErrorProvider.GetError(this.butRecalc).Equals(String.Empty)) {//ClaimProcedures values have been modified.
 				_recalcErrorProvider.SetError(this.butRecalc,String.Empty);//Above logic results in no longer have missmatching estimates and totals.
@@ -1127,7 +1143,10 @@ namespace OpenPmsDental{
 		}
 
 		private void FillGrids(bool doRefreshData=true){
-			//must run claimprocs.refresh separately beforehand
+			//must run RefreshRows() separately beforehand
+			if(IsReadThroughApi) {
+				doRefreshData=false;//READS-RD6: payments and status history came with the rows
+			}
 			//also recalculates totals because user might have changed certain items.
 			_claim.ClaimFee=0;
 			_claim.DedApplied=0;
@@ -1469,6 +1488,10 @@ namespace OpenPmsDental{
 			gridStatusHistory.Columns.Add(new GridColumn(Lan.g("TableStatusHistory","User"),90));
 			gridStatusHistory.ListGridRows.Clear();
 			List<ClaimTracking> listClaimTrackingsCustomStatusEntries;
+			if(doRefreshStatusEntries && IsReadThroughApi) {
+				RefreshRows();
+				doRefreshStatusEntries=false;
+			}
 			if(doRefreshStatusEntries) {
 				listClaimTrackingsCustomStatusEntries=ClaimTrackings.RefreshForClaim(ClaimTrackingType.StatusHistory,_claim.ClaimNum);
 			}
@@ -1581,7 +1604,7 @@ namespace OpenPmsDental{
 			if(!CheckRecalcEstimates(claimProc)) {
 				return;
 			}
-			_listClaimProcs=ClaimProcs.Refresh(_patient.PatNum);
+			RefreshRows();
 			FillGrids();
 		}
 		
@@ -1608,7 +1631,9 @@ namespace OpenPmsDental{
 			List<ClaimProcHist> listClaimProcHistsLoop=null;
 			using FormClaimProc formClaimProc=new FormClaimProc(claimProc,null,_family,_patient,_listInsPlans,listClaimProcHists,ref listClaimProcHistsLoop,_listPatPlans,true,_listInsSubs);
 			formClaimProc.IsInClaim=true;
-			formClaimProc.ShowDialog();
+			using(Reads_BeginSaves()) {
+				formClaimProc.ShowDialog();
+			}
 			if(formClaimProc.DialogResult==DialogResult.Abort) {//Claim was deleted. Close claim edit window.
 				DialogResult=DialogResult.Abort;
 				CloseIfBesideProgram();//FB-2d-1 part C: DialogResult alone closes only a blocking window
@@ -1689,10 +1714,12 @@ namespace OpenPmsDental{
 			//FormClaimPayEditOld FormCPE=new FormClaimPayEditOld(claimPaymentCur);
 			//Security handled in that form.  Anyone can view.
 			formClaimPayBatch.IsFromClaim=true;//but not IsNew.
-			formClaimPayBatch.ShowDialog();
+			using(Reads_BeginSaves()) {
+				formClaimPayBatch.ShowDialog();
+			}
 			//FormCPE.OriginatingClaimNum=ClaimCur.ClaimNum;
 			//FormCPE.ShowDialog();
-			_listClaimProcs=ClaimProcs.Refresh(_patient.PatNum);
+			RefreshRows();
 			FillGrids();
 		}
 
@@ -1704,7 +1731,8 @@ namespace OpenPmsDental{
 			}
 			_claim.PlanNum2=formInsPlanSelect.InsPlanChoiceSelected.PlanNum;
 			_claim.InsSubNum2=formInsPlanSelect.InsPlanChoiceSelected.InsSubNum;
-			textPlan2.Text=InsPlans.GetDescript(_claim.PlanNum2,_family,_listInsPlans,_claim.InsSubNum2,_listInsSubs);
+			_insPlanChoiceOther=formInsPlanSelect.InsPlanChoiceSelected;
+			textPlan2.Text=GetPlanText(_claim.PlanNum2,_claim.InsSubNum2);
 			if(textPlan2.Text==""){
 				comboPatRelat2.Visible=false;
 				label10.Visible=false;
@@ -1768,7 +1796,7 @@ namespace OpenPmsDental{
 					textDateRec.Text=DateTime.Today.ToShortDateString();
 				}
 			}
-			_listClaimProcs=ClaimProcs.Refresh(_patient.PatNum);
+			RefreshRows();
 			FillGrids();
 		}
 
@@ -1801,7 +1829,10 @@ namespace OpenPmsDental{
 				if(i==0) {
 					//Automatically set PayPlanNum if there is a payplan with matching PatNum, PlanNum, and InsSubNum that has not been paid in full.
 					//By sending in ClaimNum, we ensure that we only get the payplan a claimproc from this claim was already attached to or payplans with no claimprocs attached.
-					List<PayPlan> listPayPlans=PayPlans.GetValidInsPayPlans(_claim.PatNum,_claim.PlanNum,_claim.InsSubNum,_claim.ClaimNum);
+					List<PayPlan> listPayPlans=GetPayPlansOfClaim();
+					if(listPayPlans==null) {
+						return false;
+					}
 					if(listPayPlans.Count==1) {
 						listClaimProcsForPayTotal[i].PayPlanNum=listPayPlans[0].PayPlanNum;
 					}
@@ -1828,6 +1859,7 @@ namespace OpenPmsDental{
 			//CLAIMS-MOVE G23: with the claims area served, the amount split over the rows is saved by receiveClaimPayment (ByTotal, no total row).
 			bool isServed=IsClaimsAreaServedNow();
 			formClaimPayTotal.IsServed=isServed;
+			formClaimPayTotal.ListProceduresRead=GetProceduresForEntry();
 			List<ClaimProc> listClaimProcsPayTotalOld=formClaimPayTotal.ClaimProcArray.Select(x => x.Copy()).ToList();//CLAIMS-MOVE-13 (S1)
 			formClaimPayTotal.ShowDialog();
 			if(formClaimPayTotal.DialogResult!=DialogResult.OK){
@@ -1889,7 +1921,10 @@ namespace OpenPmsDental{
 			claimProc.SecDateEntry=_claim.SecDateEntry;//Manually setting this because FormClaimProc checks this field for security.
 			//Automatically set PayPlanNum if there is a payplan with matching PatNum, PlanNum, and InsSubNum that has not been paid in full.
 			//By sending in ClaimNum, we ensure that we only get the payplan a claimproc from this claim was already attached to or payplans with no claimprocs attached.
-			List<PayPlan> listPayPlans=PayPlans.GetValidInsPayPlans(claimProc.PatNum,claimProc.PlanNum,claimProc.InsSubNum,claimProc.ClaimNum);
+			List<PayPlan> listPayPlans=GetPayPlansOfClaim(claimProc);
+			if(listPayPlans==null) {
+				return false;
+			}
 			claimProc.PayPlanNum=0;
 			if(listPayPlans.Count==1) {
 				claimProc.PayPlanNum=listPayPlans[0].PayPlanNum;
@@ -2046,7 +2081,9 @@ namespace OpenPmsDental{
 						return;
 					}
 					//get the most recent claim marked as ortho with an ortho banding proc on it.
-					Claim claimBanding =Claims.GetOrthoBandingClaim(_patient.PatNum,insPlan.PlanNum);
+					if(!TryGetOrthoBandingClaim(insPlan.PlanNum,out Claim claimBanding)) {
+						return;
+					}
 					if(claimBanding==null) {
 						MsgBox.Show(this,"The claim with the original banding procedure was not marked as received or could not be found."
 							+"\r\nPlease manually add the payment to that claim.");
@@ -2105,7 +2142,10 @@ namespace OpenPmsDental{
 					if(i==0) {
 						//Automatically set PayPlanNum if there is a payplan with matching PatNum, PlanNum, and InsSubNum that has not been paid in full.
 						//By sending in ClaimNum, we ensure that we only get the payplan a claimproc from this claim was already attached to or payplans with no claimprocs attached.
-						List<PayPlan> listPayPlans=PayPlans.GetValidInsPayPlans(listClaimProcs[i].PatNum,listClaimProcs[i].PlanNum,listClaimProcs[i].InsSubNum,listClaimProcs[i].ClaimNum);
+						List<PayPlan> listPayPlans=GetPayPlansOfClaim(listClaimProcs[i]);
+						if(listPayPlans==null) {
+							return;
+						}
 						if(listPayPlans.Count==1) {
 							listClaimProcs[i].PayPlanNum=listPayPlans[0].PayPlanNum;
 						}
@@ -2130,9 +2170,11 @@ namespace OpenPmsDental{
 					List<ClaimProc> listClaimProcsPreAuthOld=listClaimProcs.Select(x => x.Copy()).ToList();//Open Dental 25.1: overrides are audited.
 					formClaimPayPreAuth.ListClaimProcs=listClaimProcs;
 					formClaimPayPreAuth.IsServed=isServed;//CLAIMS-MOVE-13 (S5)
+					formClaimPayPreAuth.ListProceduresRead=GetProceduresForEntry();
+					formClaimPayPreAuth.FuncExistsEob=IsReadThroughApi ? ExistsPreAuthEob : (Func<bool>)null;
 					formClaimPayPreAuth.ShowDialog();
 					//An EOB scanned in that window stays attached to the preauth even if its estimates are cancelled.
-					butViewEob.Enabled=EobAttaches.ExistsForPreAuth(_claim.ClaimNum);
+					butViewEob.Enabled=ExistsPreAuthEob();
 					if(formClaimPayPreAuth.DialogResult!=DialogResult.OK) {
 						return;
 					}
@@ -2156,6 +2198,7 @@ namespace OpenPmsDental{
 					formClaimPayTotal.IsCalledFromClaimEdit=true;
 					formClaimPayTotal.ClaimProcArray=listClaimProcs.ToArray();
 					formClaimPayTotal.IsServed=isServed;
+					formClaimPayTotal.ListProceduresRead=GetProceduresForEntry();
 					List<ClaimProc> listClaimProcsByProcOld=listClaimProcs.Select(x => x.Copy()).ToList();//CLAIMS-MOVE-13 (S1)
 					formClaimPayTotal.ShowDialog();
 					if(formClaimPayTotal.DialogResult!=DialogResult.OK){
@@ -2182,7 +2225,7 @@ namespace OpenPmsDental{
 			if(!isServed) {//CLAIMS-MOVE G23: receiveClaimPayment removed them
 				ClaimProcs.RemoveSupplementalTransfersForClaims(_claim.ClaimNum);
 			}
-			_listClaimProcs=ClaimProcs.Refresh(_patient.PatNum);
+			RefreshRows();
 			if(!AreAllReceived()) {
 				if(MsgBox.Show(MsgBoxButtons.YesNo,"Not all claim procedures on the claim are marked received. Would you like to mark them all as received?")) {
 					MarkAllReceived(isAtPayment:true);
@@ -2212,7 +2255,7 @@ namespace OpenPmsDental{
 			}
 			long procNum=((ClaimProc)gridProc.SelectedGridRows[0].Tag).ProcNum;
 			Procedure procedureForAdj=new Procedure();
-			procedureForAdj=Procedures.GetOneProc(procNum,false);
+			procedureForAdj=IsReadThroughApi ? Procedures.GetProcFromList(_listProcedures,procNum) : Procedures.GetOneProc(procNum,false);
 			if(procedureForAdj.ProcStatus!=ProcStat.C) {
 				MsgBox.Show(this,"Adjustments may only be added to completed procedures.");
 				return;
@@ -2271,6 +2314,7 @@ namespace OpenPmsDental{
 			using FormClaimPayTotal formClaimPayTotal=new FormClaimPayTotal(_patient,_family,_listInsPlans,_listPatPlans,_listInsSubs,GetBlueBookEstimateData());
 			formClaimPayTotal.ClaimProcArray=listClaimProcsSupplemental.ToArray();
 			formClaimPayTotal.IsServed=isServed;
+			formClaimPayTotal.ListProceduresRead=GetProceduresForEntry();
 			List<ClaimProc> listClaimProcsSuppOld=listClaimProcsSupplemental.Select(x => x.Copy()).ToList();//CLAIMS-MOVE-13 (S1)
 			formClaimPayTotal.ShowDialog();
 			if(formClaimPayTotal.DialogResult!=DialogResult.OK) {
@@ -2296,7 +2340,7 @@ namespace OpenPmsDental{
 //fix: need to debug the recalculation feature to take this status into account.
 				ClaimProcs.RemoveSupplementalTransfersForClaims(_claim.ClaimNum);
 			}
-			_listClaimProcs=ClaimProcs.Refresh(_patient.PatNum);
+			RefreshRows();
 			FillGrids();
 		}
 
@@ -2343,10 +2387,12 @@ namespace OpenPmsDental{
 			Claim claimSplit=null;
 			if(isServed) {//CLAIMS-MOVE-7: splitClaim
 				string errorText="";
-				_claimSeen.OwnWrite(() => Claims.GetClaim(_claim.ClaimNum),() => OwnRowsWrite(() => {
-					claimSplit=ClaimsEditRouted.SplitClaim(_claim,listClaimProcsToSplit,out errorText);
-					return claimSplit!=null;
-				}));
+				using(Reads_BeginSaves()) {
+					_claimSeen.OwnWrite(ReadClaimSeen,() => OwnRowsWrite(() => {
+						claimSplit=ClaimsEditRouted.SplitClaim(_claim,listClaimProcsToSplit,out errorText);
+						return claimSplit!=null;
+					}));
+				}
 				if(claimSplit==null) {
 					MessageBox.Show(this,errorText);
 					return;
@@ -2355,7 +2401,7 @@ namespace OpenPmsDental{
 			else {
 				claimSplit=Claims.InsertSplitClaim(_claim,listClaimProcsToSplit);
 			}
-			_listClaimProcs=ClaimProcs.Refresh(_patient.PatNum);
+			RefreshRows();
 			List<ClaimProc> listClaimProcsOriginal=_listClaimProcs.Where(x => x.ClaimNum==_claim.ClaimNum).ToList();
 			//Update the multi-visit groups
 			//CLAIMS-MOVE-11 (E8): served, splitClaim updates them for the patient's procedures inside the operation (UpdateGroupForProc, then the
@@ -2418,7 +2464,7 @@ namespace OpenPmsDental{
 
 		///<summary>Open Dental 25.2: opens the EOBs scanned onto this preauthorization (eobattach.ClaimNumPreAuth). They can be added and removed there.</summary>
 		private void ViewPreAuthEobs() {
-			if(!EobAttaches.ExistsForPreAuth(_claim.ClaimNum)) {
+			if(!ExistsPreAuthEob()) {
 				MsgBox.Show(this,"There are no EOBs for this preauthorization.");
 				butViewEob.Enabled=false;
 				return;
@@ -2426,7 +2472,7 @@ namespace OpenPmsDental{
 			using FormImages formImages=new FormImages();
 			formImages.ClaimNumPreAuth=_claim.ClaimNum;
 			formImages.ShowDialog();
-			butViewEob.Enabled=EobAttaches.ExistsForPreAuth(_claim.ClaimNum);
+			butViewEob.Enabled=ExistsPreAuthEob();
 		}
 
 		///<summary>Called when there are multiple ClaimPayments that have EOBs attached to them and we don't know what one the user would like to view.</summary>
@@ -3157,8 +3203,13 @@ namespace OpenPmsDental{
 			if(!ClaimIsValid()) {
 				return;
 			}			
-			SecurityLogs.MakeLogEntry(PermissionClaimEdit,_patient.PatNum,"Claim Previewed for "+RecordReferenceText.Of(RecordKind.Patient,_patient.PatNum),
-				_claim.ClaimNum,_claim.SecDateTEdit);
+			if(IsReadThroughApi) {//READS-RD6
+				OpenPmsDentalBusiness.Api.ClaimsArea.ClaimFormFills.LogOutput(_claim.ClaimNum,OpenPmsDentalBusiness.Api.ClaimsArea.ClaimFormOutput.Previewed,_claim.SecDateTEdit);
+			}
+			else {
+				SecurityLogs.MakeLogEntry(PermissionClaimEdit,_patient.PatNum,"Claim Previewed for "+RecordReferenceText.Of(RecordKind.Patient,_patient.PatNum),
+					_claim.ClaimNum,_claim.SecDateTEdit);
+			}
 			UpdateClaim();
 			if(_isClaimSaveRefused) {//CLAIMS-MOVE-7: the save was refused (shown)
 				return;
@@ -3166,18 +3217,17 @@ namespace OpenPmsDental{
 			using FormClaimPrint formClaimPrint=new FormClaimPrint();
 			formClaimPrint.PatNum=_claim.PatNum;
 			formClaimPrint.ClaimNum=_claim.ClaimNum;
+			formClaimPrint.DateService=_claim.DateService;
 			formClaimPrint.DoPrintImmediately=false;
 			formClaimPrint.ShowDialog();
-			_claim=Claims.GetClaim(_claim.ClaimNum);//status will have changed to sent.
-			if(_claim is null){
+			if(!RefreshClaimAndRows()) {//status will have changed to sent.
+				_claim=null;
 				//if claim has been deleted, close out of current form.
 				MsgBox.Show(this,"Claim has been deleted by another user.");
 				DialogResult=DialogResult.Cancel;
 				CloseIfBesideProgram();//FB-2d-1 part C: DialogResult alone closes only a blocking window
 				return;
 			}
-			_claimSeen=new ClaimSeen(_claim);
-			_listClaimProcs=ClaimProcs.Refresh(_patient.PatNum);
 			FillForm();
 			//no need to FillCanadian.  Nothing has changed.
 		}
@@ -3213,8 +3263,13 @@ namespace OpenPmsDental{
 			//ClaimCur.ClaimStatus="S";
 			//ClaimCur.DateSent=DateTime.Today;
 			//Claims.Update(ClaimCur);
-			SecurityLogs.MakeLogEntry(EnumPermType.ClaimSend,_claim.PatNum,Lan.g(this,"Claim printed from Claim Edit window."),
-				_claim.ClaimNum,dateTimeClaimCurSectDateTEdit);
+			if(IsReadThroughApi) {//READS-RD6
+				OpenPmsDentalBusiness.Api.ClaimsArea.ClaimFormFills.LogOutput(_claim.ClaimNum,OpenPmsDentalBusiness.Api.ClaimsArea.ClaimFormOutput.Printed,dateTimeClaimCurSectDateTEdit);
+			}
+			else {
+				SecurityLogs.MakeLogEntry(EnumPermType.ClaimSend,_claim.PatNum,Lan.g(this,"Claim printed from Claim Edit window."),
+					_claim.ClaimNum,dateTimeClaimCurSectDateTEdit);
+			}
 			SaveCleanup();
 		}
 
@@ -3503,13 +3558,11 @@ namespace OpenPmsDental{
 
 		///<summary>LEGACY-SEND: the claim as it is stored now, shown in the window, which stays open.</summary>
 		private void ReadClaimAgain() {
-			_claim=Claims.GetClaim(_claim.ClaimNum);
-			if(_claim==null) {
+			if(!RefreshClaimAndRows()) {
+				_claim=null;
 				FillForm();//says that the claim was deleted, and closes
 				return;
 			}
-			_claimSeen=new ClaimSeen(_claim);
-			_listClaimProcs=ClaimProcs.Refresh(_patient.PatNum);
 			FillForm();
 			Delivery_RequestRead();
 		}
@@ -3615,9 +3668,9 @@ namespace OpenPmsDental{
 			using FormEtransEdit formEtransEdit=new FormEtransEdit();
 			formEtransEdit.EtransCur=listETrans[0];
 			formEtransEdit.ShowDialog();
-			_claim=Claims.GetClaim(_claim.ClaimNum);
-			_claimSeen=new ClaimSeen(_claim);
-			_listClaimProcs=ClaimProcs.Refresh(_patient.PatNum);
+			if(!RefreshClaimAndRows()) {
+				_claim=null;//FillForm says that the claim was deleted, and closes
+			}
 			FillForm();
 		}
 
@@ -3740,8 +3793,10 @@ namespace OpenPmsDental{
 				selectedClaimProcNum=gridProc.SelectedTags<ClaimProc>().First().ClaimProcNum;
 			}
 			using FormClaimOverpay formClaimOverpay=new FormClaimOverpay(_claim.ClaimNum,_listClaimProcsForClaim,_patient.PatNum,isOverpaid,selectedClaimProcNum);
-			formClaimOverpay.ShowDialog();
-			_listClaimProcs=ClaimProcs.Refresh(_patient.PatNum);
+			using(Reads_BeginSaves()) {
+				formClaimOverpay.ShowDialog();
+			}
+			RefreshRows();
 			FillGrids();
 		}
 
@@ -4524,7 +4579,7 @@ namespace OpenPmsDental{
 			if(Claims.ReceiveAsNoPaymentIfNeeded(claim.ClaimNum)) {
 				//The method above changes and updates the claim and claimprocs.
 				//Refresh them for use in closing method.
-				_listClaimProcs=ClaimProcs.Refresh(_patient.PatNum);
+				RefreshRows();
 				_claim=Claims.GetClaim(_claim.ClaimNum);
 				FillGrids();
 				//These must be set to trigger prompt for secondary claim if needed.
@@ -4770,7 +4825,6 @@ namespace OpenPmsDental{
 					List<Claim> listClaims=Claims.GetNextOrdinalClaimsNotReceived(_listClaimProcsForClaim,includeHoldForInProcess:true);
 					List<Benefit> listBenefits=Benefits.GetAllForPatPlans(_listPatPlans,_listInsSubs);
 					for(int i=0;i<listClaims.Count;i++) {
-						List<Procedure> listProcedures=Procedures.GetProcsForClaimNum(listClaims[i].ClaimNum);
 						//Combined review (2026-11-01): the lookup loads no attachments and CalculateAndUpdate's save rewrites claimattach from the claim, so
 						//load them first (the medical EOB the Medical EOB prompt just attached to the dental primary claim among them).
 						Claim claimDb=Claims.GetClaim(listClaims[i].ClaimNum);
@@ -4782,6 +4836,7 @@ namespace OpenPmsDental{
 							SaveClaimRouted(listClaims[i],isRecalculate:true,context:OpenPmsDentalBusiness.Api.ApiClaims.ContextNextInsuranceRecalc);
 							continue;
 						}
+						List<Procedure> listProcedures=Procedures.GetProcsForClaimNum(listClaims[i].ClaimNum);
 						Claims.CalculateAndUpdate(listProcedures,_listInsPlans,listClaims[i],_listPatPlans,listBenefits,_patient,_listInsSubs);
 					}
 				}
@@ -4794,7 +4849,7 @@ namespace OpenPmsDental{
 			if(DialogResult==DialogResult.OK) {
 				return;
 			}
-			if(_claim==null || _isClaimGone || _isPatientGone) {
+			if(_claim==null || _isClaimGone || _isPatientGone || (IsReadsWaiting && !IsNew)) {
 				return;
 			}
 			if(!_isClosingWithoutQuestion && !Narrative_CanClose()) {//SCRIBE-7
@@ -4821,7 +4876,14 @@ namespace OpenPmsDental{
 				return;
 			}
 			//Check to see if the claim has already been deleted by another instance of Open Dental.
-			Claim claimFromDb=Claims.GetClaim(_claim.ClaimNum);
+			Claim claimFromDb;
+			try {
+				claimFromDb=Claims.GetClaim(_claim.ClaimNum);
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {//READS-RD6: the claim stays as it is
+				MessageBox.Show(this,ex.Message);
+				return;
+			}
 			if(claimFromDb==null) {
 				MsgBox.Show(Lan.g(this,"This claim has been deleted by another instance of the program."));
 				return;

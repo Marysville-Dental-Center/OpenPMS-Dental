@@ -63,7 +63,7 @@ namespace OpenPmsDental {
 			if(errorText=="") {
 				return;
 			}
-			if(Claims.GetClaim(_claim.ClaimNum)!=null) {
+			if(!IsClaimDeleted()) {
 				MessageBox.Show(this,errorText);
 				return;
 			}
@@ -76,7 +76,9 @@ namespace OpenPmsDental {
 		///<summary>A write of this window's own that may change the claim's rows: they are known afterwards by the times it left (ClaimProcsSeen), so that the API does not take it for somebody
 		///else's change when it refuses a payment.</summary>
 		private bool OwnRowsWrite(System.Func<bool> funcWrite) {
-			return ClaimProcsSeen.OwnWrite(GetClaimProcsShown().Union(_listClaimProcsForClaim),() => ClaimProcs.RefreshForClaims(new List<long> { _claim.ClaimNum }),funcWrite);
+			using(Reads_BeginSaves()) {
+				return ClaimProcsSeen.OwnWrite(GetClaimProcsShown().Union(_listClaimProcsForClaim),ReadRowsSeen,funcWrite);
+			}
 		}
 
 		///<summary>Every row of the claim as this window read it, the labs too.</summary>
@@ -98,9 +100,12 @@ namespace OpenPmsDental {
 		///<summary>CLAIMS-MOVE-13: the entry through receiveClaimPayment, its questions asked; a refusal shown in the API's words.</summary>
 		private bool ReceivePaymentRouted(ClaimPaymentEntry claimPaymentEntry) {
 			string errorText="";
-			bool isReceived=_claimSeen.OwnWrite(() => Claims.GetClaim(_claim.ClaimNum),
-				() => OwnRowsWrite(() => ClaimsPaymentRouted.ReceiveClaimPayment(_claim.ClaimNum,claimPaymentEntry,ClaimsApiQuestionL.Ask,out errorText,
-					actionVersionRead:() => _claimSeen.BeforeOwnWrite(Claims.GetClaim(_claim.ClaimNum)))));//what was saved until then is not the payment's
+			bool isReceived;
+			using(Reads_BeginSaves()) {
+				isReceived=_claimSeen.OwnWrite(ReadClaimSeen,
+					() => OwnRowsWrite(() => ClaimsPaymentRouted.ReceiveClaimPayment(_claim.ClaimNum,claimPaymentEntry,ClaimsApiQuestionL.Ask,out errorText,
+						actionVersionRead:() => _claimSeen.BeforeOwnWrite(ReadClaimSeen()))));//what was saved until then is not the payment's
+			}
 			if(!isReceived) {
 				ShowRefusal(errorText);
 				return false;
@@ -202,6 +207,7 @@ namespace OpenPmsDental {
 		///updateClaimProc with Context MarkAllReceived (Status Received; the API sets today's DateCP and DateEntry now), for the row and its labs.
 		///A refusal is shown once in the API's words and the rest are left; the rows are read again so the window shows what was saved.</summary>
 		private void MarkAllReceivedRouted(List<ClaimProc> listClaimProcsToMark) {
+			using ApiSaveScope? apiSaveScope=Reads_BeginSaves();
 			foreach(ClaimProc claimProc in listClaimProcsToMark) {
 				if(!ClaimsEditRouted.UpdateClaimProcFields(claimProc.ClaimProcNum,new ClaimProcUpdate { Status=nameof(ClaimProcStatus.Received) },
 					ApiClaims.ContextMarkAllReceived,out string errorText))
@@ -210,7 +216,7 @@ namespace OpenPmsDental {
 					break;
 				}
 			}
-			_listClaimProcs=ClaimProcs.Refresh(_patient.PatNum);
+			RefreshRows();
 		}
 
 		///<summary>CLAIMS-MOVE-10 (E1): Delete, after the window's checks, confirmations and a preauthorization's EOBs: deleteClaimWithProcedures (its

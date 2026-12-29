@@ -240,6 +240,10 @@ namespace OpenPmsDental {
 					PayInPlace_Stage(claimProc,isReceiving:false);
 				}
 			}
+			if(!_dictPayStaged.ContainsKey(claimProc.ClaimProcNum)) {//READS-RD6: the payment plans could not be read, which was said
+				FillGrids(doRefreshData:false);
+				return;
+			}
 			int idx=gridProc.ListGridRows[e.Row].Cells[e.Col].ComboSelectedIndex;
 			long defNum=idx<=0 || idx>_listPayTrackingDefs.Count ? 0 : _listPayTrackingDefs[idx-1].DefNum;
 			ClaimPayEntry.ApplyCell(_dictPayStaged[claimProc.ClaimProcNum],ClaimPayCell.PayTracking,"",defNum);
@@ -254,11 +258,13 @@ namespace OpenPmsDental {
 			List<ClaimProc> listToStage=_listClaimProcsForClaim.FindAll(x => ClaimPayEntry.IsStagedWithFirstEdit(x,funcIsOrtho)
 				&& !_dictPayStaged.ContainsKey(x.ClaimProcNum));
 			long payPlanNum=0;
+			List<PayPlan> listPayPlans=listToStage.Count==0 ? new List<PayPlan>() : GetPayPlansOfClaim(listToStage[0]);
+			if(listPayPlans==null) {
+				return;
+			}
 			for(int i=0;i<listToStage.Count;i++) {
 				ClaimProc claimProcStaged=PayInPlace_Stage(listToStage[i],isReceiving:true);
 				if(i==0) {
-					List<PayPlan> listPayPlans=PayPlans.GetValidInsPayPlans(claimProcStaged.PatNum,claimProcStaged.PlanNum,claimProcStaged.InsSubNum,
-						claimProcStaged.ClaimNum);
 					if(listPayPlans.Count==1) {
 						payPlanNum=listPayPlans[0].PayPlanNum;
 					}
@@ -439,9 +445,10 @@ namespace OpenPmsDental {
 			List<ClaimProc> listStaged=PayInPlace_GetStagedInOrder();
 			List<Procedure> listProceduresLabs=new List<Procedure>();
 			if(CultureInfo.CurrentCulture.Name.EndsWith("CA")) {//Canadian. en-CA or fr-CA
-				listProceduresLabs=Procedures.GetCanadianLabFees(listStaged.Select(x => x.ProcNum).ToList());
+				listProceduresLabs=IsReadThroughApi ? listStaged.SelectMany(x => Procedures.GetCanadianLabFees(x.ProcNum,_listProcedures)).ToList()
+					: Procedures.GetCanadianLabFees(listStaged.Select(x => x.ProcNum).ToList());
 			}
-			ClaimPayEntry.WriteOffUnpaid(listStaged,Procedures.Refresh(_patient.PatNum),listProceduresLabs);
+			ClaimPayEntry.WriteOffUnpaid(listStaged,IsReadThroughApi ? _listProcedures : Procedures.Refresh(_patient.PatNum),listProceduresLabs);
 			FillGrids(doRefreshData:false);
 		}
 
@@ -479,13 +486,18 @@ namespace OpenPmsDental {
 				return false;
 			}
 			//Another workstation: refuse when a staged row changed since it was staged.
+			OpenPmsDentalBusiness.Api.ClaimsArea.ClaimEditData claimEditDataNow=null;
+			if(IsReadThroughApi && !Reads_TryGetNow(out claimEditDataNow)) {
+				return false;
+			}
 			for(int i=0;i<listStaged.Count;i++) {
-				ClaimProc claimProcDb=ClaimProcs.GetOneClaimProc(listStaged[i].ClaimProcNum);
+				ClaimProc claimProcDb=IsReadThroughApi ? claimEditDataNow?.LoadData.ListClaimProcs.Find(x => x.ClaimProcNum==listStaged[i].ClaimProcNum)
+					: ClaimProcs.GetOneClaimProc(listStaged[i].ClaimProcNum);
 				ClaimProc claimProcOld=_dictPayStagedOld[listStaged[i].ClaimProcNum];
 				if(claimProcDb==null || claimProcDb.SecDateTEdit!=claimProcOld.SecDateTEdit) {
 					MsgBox.Show(this,"Another user changed this claim's procedures since you started typing. The claim is reloaded; please enter the payment again.");
 					PayInPlace_Discard();
-					_listClaimProcs=ClaimProcs.Refresh(_patient.PatNum);
+					RefreshRows();
 					FillGrids();
 					return false;
 				}
@@ -530,7 +542,7 @@ namespace OpenPmsDental {
 				if(!isServed) {//CLAIMS-MOVE G23: receiveClaimPayment removed them
 					ClaimProcs.RemoveSupplementalTransfersForClaims(_claim.ClaimNum);
 				}
-				_listClaimProcs=ClaimProcs.Refresh(_patient.PatNum);
+				RefreshRows();
 				FillGrids();
 				if(!AreAllReceived()) {
 					if(MsgBox.Show(MsgBoxButtons.YesNo,"Not all claim procedures on the claim are marked received. Would you like to mark them all as received?")) {
@@ -538,7 +550,7 @@ namespace OpenPmsDental {
 					}
 				}
 			}
-			_listClaimProcs=ClaimProcs.Refresh(_patient.PatNum);
+			RefreshRows();
 			FillGrids();
 			return true;
 		}

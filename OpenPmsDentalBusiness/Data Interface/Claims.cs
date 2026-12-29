@@ -323,6 +323,9 @@ namespace OpenPmsDentalBusiness{
 
 		///<summary>Gets the specified claim from the database.  Can be null.</summary>
 		public static Claim GetClaim(long claimNum) {
+			if(Api.ClaimsArea.ClaimReads.IsOn()) {//READS-RD6
+				return Api.ClaimsArea.ClaimReads.ReadClaim(claimNum);
+			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<Claim>(MethodBase.GetCurrentMethod(),claimNum);
 			}

@@ -311,6 +311,32 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			return ReadState(clearinghouseApiClient,claimNum,hasPermission);
 		}
 
+		///<summary>READS-RD6: the state from getClaimEdit's answer.</summary>
+		public static ClaimDeliveryState GetStateOfEdit(Api.ClaimsArea.ClaimEditDeliveryState claimEditDeliveryState,ClearinghouseDelivery? clearinghouseDelivery,bool hasPermission) {
+			if(claimEditDeliveryState==Api.ClaimsArea.ClaimEditDeliveryState.NotThroughApi) {
+				return new ClaimDeliveryState { Kind=ClaimDeliveryKind.NotSentThroughApi };
+			}
+			if(!hasPermission) {
+				return GetStateNoPermission();
+			}
+			if(claimEditDeliveryState==Api.ClaimsArea.ClaimEditDeliveryState.NotFound) {
+				return GetState(null);
+			}
+			return claimEditDeliveryState==Api.ClaimsArea.ClaimEditDeliveryState.Known && clearinghouseDelivery!=null ? GetState(clearinghouseDelivery) : GetStateUnknown("");
+		}
+
+		///<summary>READS-RD6: as ReadStateFromDb, the claim asked for now.</summary>
+		public static ClaimDeliveryState ReadStateOfEdit(long claimNum,bool hasPermission) {
+			try {
+				Api.ClaimsArea.ClaimEditData? claimEditData=Api.ClaimsArea.ClaimReads.Read(claimNum);
+				return claimEditData==null ? new ClaimDeliveryState { Kind=ClaimDeliveryKind.NotSentThroughApi } : GetStateOfEdit(claimEditData.DeliveryState,claimEditData.Delivery,hasPermission);
+			}
+			catch(ApiException ex) {
+				ApiLog.Write("CH-DELIVERY: claim "+claimNum.ToString(CultureInfo.InvariantCulture)+"'s delivery not read: "+ex.GetType().Name);
+				return ex.Status==403 ? GetStateNoPermission() : GetStateUnknown(ex.Message);
+			}
+		}
+
 		///<summary>The question asked before a claim is sent or set to send again (Claim Status to Waiting to Send, Resend, Send); null when the state
 		///needs none (failed and not with the payer, delivered, mailed, cancelled, not known, or not sent through the API).</summary>
 		public static ClaimResendQuestion? GetResendQuestion(ClaimDeliveryState claimDeliveryState,Func<string,string>? funcTranslate=null) {

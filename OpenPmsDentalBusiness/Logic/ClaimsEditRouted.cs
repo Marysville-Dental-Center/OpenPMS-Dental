@@ -224,8 +224,16 @@ namespace OpenPmsDentalBusiness {
 			try {
 				string? eTagRead=null;
 				if(claimSeen!=null) {
-					eTagRead=ApiClaims.GetClaimETag(claim.ClaimNum);//first: a change after the row is read below is then refused by the API
-					Claim? claimNow=ClaimsAreaRouted.ReadClaim(claim.ClaimNum);
+					Claim? claimNow;
+					if(Api.ClaimsArea.ClaimReads.IsOn()) {//READS-RD6: row and ETag are of one answer
+						Api.ClaimsArea.ClaimEditData? claimEditData=Api.ClaimsArea.ClaimReads.Read(claim.ClaimNum);
+						eTagRead=claimEditData?.ETag;
+						claimNow=claimEditData?.Claim;
+					}
+					else {
+						eTagRead=ApiClaims.GetClaimETag(claim.ClaimNum);//first: a change after the row is read below is then refused by the API
+						claimNow=ClaimsAreaRouted.ReadClaim(claim.ClaimNum);
+					}
 					if(claimNow!=null) {//gone: the API says so
 						List<string> listBoth=claimSeen.Merge(claim,claimNow);
 						if(listBoth.Count>0) {
@@ -255,12 +263,23 @@ namespace OpenPmsDentalBusiness {
 			}
 			if(claimSeen!=null) {
 				claimSeen.Saved(claimShown,claim);
-				claimSeen.AfterOwnWrite(ClaimsAreaRouted.ReadClaim(claim.ClaimNum));
+				claimSeen.AfterOwnWrite(ReadClaimAfterSave(claim.ClaimNum));
 			}
 			foreach(ClaimAttach claimAttach in claim.Attachments??new List<ClaimAttach>()) {
 				claimAttach.ClaimNum=claim.ClaimNum;
 			}
 			return true;
+		}
+
+		///<summary>READS-RD6: the save is done and stays reported as done, whatever becomes of this reading. Null: not known.</summary>
+		private static Claim? ReadClaimAfterSave(long claimNum) {
+			try {
+				return ClaimsAreaRouted.ReadClaim(claimNum);
+			}
+			catch(ApiException ex) {
+				ApiLog.Write("READS-RD6: claim "+claimNum.ToString(CultureInfo.InvariantCulture)+" not read after its save: "+ex.ToLogLine());
+				return null;
+			}
 		}
 
 		///<summary>Claims.InsertSplitClaim through splitClaim: the new claim read back; the original claim's totals and the moved claim procedures (now

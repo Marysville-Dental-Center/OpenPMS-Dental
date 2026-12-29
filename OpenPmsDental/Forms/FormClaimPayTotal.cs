@@ -38,6 +38,8 @@ namespace OpenPmsDental {
 		///<summary>CLAIMS-MOVE G23: with IsServed, Canada's labs' total row Write Off made (the program inserts it at once), keyed, not yet saved.
 		///</summary>
 		public List<ClaimProc> ListClaimProcsNew=new List<ClaimProc>();
+		///<summary>READS-RD6: the procedures of the claim and their labs, which Edit Claim has already. Null: all of the patient's are read here.</summary>
+		public List<Procedure> ListProceduresRead;
 
 		///<summary></summary>
 		public FormClaimPayTotal(Patient patient,Family family,List <InsPlan> listInsPlans,List<PatPlan> listPatPlans,List<InsSub> listInsSubs
@@ -60,7 +62,7 @@ namespace OpenPmsDental {
 			for(int i=0;i<ClaimProcArray.Length;i++) {
 				_listClaimProcsOld.Add(ClaimProcArray[i].Copy());
 			}
-			_listProcedures=Procedures.Refresh(_patient.PatNum);
+			_listProcedures=ListProceduresRead??Procedures.Refresh(_patient.PatNum);
 			DateTime dateTClaimProcMin=_listProcedures.FindAll(x => ClaimProcArray.Any(y => y.ProcNum==x.ProcNum)).Select(x => x.DateEntryC).Min();
 			_isWriteOffEditable=Security.IsAuthorized(EnumPermType.InsWriteOffEdit, dateTClaimProcMin);
 			butWriteOff.Enabled=_isWriteOffEditable;
@@ -402,7 +404,8 @@ namespace OpenPmsDental {
 			bool isCanadian=CultureInfo.CurrentCulture.Name.EndsWith("CA");//Canadian. en-CA or fr-CA 
 			List<Procedure> listProceduresLabs=new List<Procedure>();
 			if(isCanadian) {
-				listProceduresLabs=Procedures.GetCanadianLabFees(ClaimProcArray.Select(x => x.ProcNum).ToList());//0, 1 or 2 lab fees per procedure
+				listProceduresLabs=ListProceduresRead==null ? Procedures.GetCanadianLabFees(ClaimProcArray.Select(x => x.ProcNum).ToList())
+					: ClaimProcArray.Select(x => x.ProcNum).Distinct().SelectMany(x => Procedures.GetCanadianLabFees(x,ListProceduresRead)).ToList();//0, 1 or 2 lab fees per procedure
 			}
 			if(isCanadian && dialogResult==DialogResult.Yes) {//Canadian lab fees should be written off.
 				Claim claim=Claims.GetClaim(ClaimProcArray[0].ClaimNum);//There should be at least one, since a claim can only be created with one or more procedures.
@@ -418,7 +421,7 @@ namespace OpenPmsDental {
 				}
 			}
 			//fix later: does not take into account other payments.
-			ClaimPayEntry.WriteOffUnpaid(ClaimProcArray,Procedures.Refresh(_patient.PatNum),listProceduresLabs);//FB-2a.4
+			ClaimPayEntry.WriteOffUnpaid(ClaimProcArray,ListProceduresRead??Procedures.Refresh(_patient.PatNum),listProceduresLabs);//FB-2a.4
 			FillGrid();
 		}
 

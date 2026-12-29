@@ -11,6 +11,7 @@ using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ClaimsArea;
 using OpenPmsDentalBusiness.Api.Clearinghouse;
 using OpenPmsDentalBusiness.Eclaims;
 using OpenPmsDentalBusiness.VendorDirect.DentalXChange;
@@ -514,6 +515,7 @@ namespace OpenPmsDental{
 			using FormClaimPrint formClaimPrint=new FormClaimPrint();
 			formClaimPrint.PatNum=((ClaimSendQueueItem)gridMain.ListGridRows[selected].Tag).PatNum;
 			formClaimPrint.ClaimNum=((ClaimSendQueueItem)gridMain.ListGridRows[selected].Tag).ClaimNum;
+			formClaimPrint.DateService=((ClaimSendQueueItem)gridMain.ListGridRows[selected].Tag).DateService;
 			formClaimPrint.DoPrintImmediately=false;
 			formClaimPrint.ShowDialog();
 			if(formClaimPrint.WasSent && Claims.ReceiveAsNoPaymentIfNeeded(formClaimPrint.ClaimNum)) {
@@ -614,6 +616,7 @@ namespace OpenPmsDental{
 			}
 			formClaimPrint.PatNum=gridMain.SelectedTag<ClaimSendQueueItem>().PatNum;
 			formClaimPrint.ClaimNum=gridMain.SelectedTag<ClaimSendQueueItem>().ClaimNum;
+			formClaimPrint.DateService=gridMain.SelectedTag<ClaimSendQueueItem>().DateService;
 			formClaimPrint.DoPrintImmediately=false;
 			formClaimPrint.ShowDialog();
 			if(formClaimPrint.WasSent && Claims.ReceiveAsNoPaymentIfNeeded(formClaimPrint.ClaimNum)) {
@@ -658,6 +661,9 @@ namespace OpenPmsDental{
 				}
 				return;
 			}
+			if(!FormClaimPrint.TryReadAll(listClaimNumsSelected,out Dictionary<long,ClaimFormFilledIn> dictionaryFilled)) {//READS-RD6
+				return;
+			}
 			bool doUsePrinterSettingsForAll=false;
 			bool isFirstIteration=true;
 			List<long> listClaimNums=new List<long>();
@@ -666,6 +672,7 @@ namespace OpenPmsDental{
 				formClaimPrint.PatNum=claimSendQueueItem.PatNum;
 				formClaimPrint.ClaimNum=claimSendQueueItem.ClaimNum;
 				formClaimPrint.ClaimFormCur=null;//so that it will pull from the individual claim or plan.
+				formClaimPrint.SetFilledIn(dictionaryFilled);
 				if(isFirstIteration && gridMain.SelectedGridRows.Count>1) {
 					doUsePrinterSettingsForAll=MsgBox.Show(MsgBoxButtons.YesNo,"Use the same printer settings for all selected claims?");
 				}

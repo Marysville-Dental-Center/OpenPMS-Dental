@@ -79,6 +79,12 @@ namespace OpenPmsDentalBusiness {
 			[XmlIgnore]
 			public DataTable TablePayments;
 			public List<ToothInitial> ListToothInitials;
+			///<summary>READS-RD6: Canada: the teeth that are missing or hidden, as the OpenPMS API works them out. Null: from ListToothInitials.</summary>
+			[XmlIgnore]
+			public List<string> ListMissingTeeth;
+			///<summary>READS-RD6: Canada: tooth and date of each extraction, as the OpenPMS API works them out. Null: from ListProcs.</summary>
+			[XmlIgnore]
+			public List<Procedure> ListProcsExtracted;
 			public List<ClaimTracking> ListCustomStatusEntries;
 			///<summary>True if the Pat Resp column is showing in gridProc.</summary>
 			public bool DoShowPatResp;

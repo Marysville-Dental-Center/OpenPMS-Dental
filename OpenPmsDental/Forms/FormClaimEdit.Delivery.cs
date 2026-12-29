@@ -37,6 +37,9 @@ namespace OpenPmsDental {
 			if(IsNew || !OpenPmsApiClaimsToSend.IsShown()) {
 				return;
 			}
+			if(IsReadThroughApi) {
+				return;//READS-RD6: it comes with the claim (Reads_ShowRows)
+			}
 			ClearinghouseApiClient clearinghouseApiClient=Delivery_GetClient();
 			bool hasPermission=Delivery_HasPermission();
 			_apiEventRefreshDelivery=new ApiEventRefresh<long,ClaimDeliveryState>("Edit Claim's delivery",
@@ -69,6 +72,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			_apiEventRefreshDelivery?.Request(_claim.ClaimNum);
+			Reads_AskAnew();
 		}
 
 		private void Delivery_End() {
@@ -182,7 +186,8 @@ namespace OpenPmsDental {
 			ClaimDeliveryState? claimDeliveryState=null;
 			ProgressWin progressWin=new ProgressWin();
 			progressWin.StartingMessage=Lan.g(this,"Checking the claim's delivery at the OpenPMS API...");
-			progressWin.ActionMain=() => claimDeliveryState=OpenPmsApiClaimDelivery.ReadStateFromDb(clearinghouseApiClient,claimNum,hasPermission);
+			progressWin.ActionMain=() => claimDeliveryState=IsReadThroughApi ? OpenPmsApiClaimDelivery.ReadStateOfEdit(claimNum,hasPermission)
+				: OpenPmsApiClaimDelivery.ReadStateFromDb(clearinghouseApiClient,claimNum,hasPermission);
 			progressWin.ShowDialog();
 			if(progressWin.IsCancelled) {
 				return false;

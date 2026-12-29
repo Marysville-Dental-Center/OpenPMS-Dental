@@ -11,6 +11,8 @@ using System.Windows.Forms;
 using CodeBase;
 using MySqlConnector;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ClaimsArea;
+using ApiException=OpenPmsDentalBusiness.Api.ApiException;
 
 namespace OpenPmsDental {
 	public partial class FormClaimEdit {
@@ -75,6 +77,10 @@ namespace OpenPmsDental {
 				return;
 			}
 			FormClosed+=Lock_FormClosed;
+			if(IsReadThroughApi) {
+				LockReads_Take();
+				return;
+			}
 			RecordLock? recordLockOther;
 			try {
 				recordLockOther=RecordLocks.TryTake(RecordLocks.TYPE_CLAIM,_claim.ClaimNum,Security.CurUser.UserNum,ODEnvironment.MachineName,
@@ -97,6 +103,10 @@ namespace OpenPmsDental {
 		}
 
 		private void Lock_TimerTick(object? sender,EventArgs e) {
+			if(IsReadThroughApi) {
+				LockReads_Tick();
+				return;
+			}
 			try {
 				if(_isLockHeld) {
 					if(!RecordLocks.KeepAlive(RecordLocks.TYPE_CLAIM,_claim.ClaimNum,Security.CurUser.UserNum,ODEnvironment.MachineName)) {
@@ -124,6 +134,8 @@ namespace OpenPmsDental {
 
 		///<summary>Every closing path gives the lock back (OK, Cancel, the close box, a patient change, log off, closing the program).</summary>
 		private void Lock_FormClosed(object? sender,FormClosedEventArgs e) {
+			_isLockClosed=true;
+			_apiScreenLock?.Dispose();
 			_timerLock?.Stop();
 			_timerLock?.Dispose();
 			_timerLock=null;
@@ -131,10 +143,19 @@ namespace OpenPmsDental {
 				return;
 			}
 			_isLockHeld=false;
+			Lock_GiveBack();
+		}
+
+		private void Lock_GiveBack() {
 			try {
-				RecordLocks.Release(RecordLocks.TYPE_CLAIM,_claim.ClaimNum,Security.CurUser.UserNum,ODEnvironment.MachineName);
+				if(IsReadThroughApi) {
+					ClaimEditLockCalls.GiveBack(_claim.ClaimNum);
+				}
+				else {
+					RecordLocks.Release(RecordLocks.TYPE_CLAIM,_claim.ClaimNum,Security.CurUser.UserNum,ODEnvironment.MachineName);
+				}
 			}
-			catch(MySqlException ex) {
+			catch(Exception ex) when(ex is MySqlException || ex is ApiException) {
 				//The lock is freed after the setting's minutes without its mark.
 				Logger.WriteLine("Edit Claim lock for claim "+_claim.ClaimNum+" not given back: "+ex.Message,"ClaimEditLock");
 			}
@@ -196,10 +217,16 @@ namespace OpenPmsDental {
 		private void butLockEditNow_Click(object? sender,EventArgs e) {
 			RecordLock? recordLockOther;
 			try {
-				recordLockOther=RecordLocks.TryTake(RecordLocks.TYPE_CLAIM,_claim.ClaimNum,Security.CurUser.UserNum,ODEnvironment.MachineName,
-					ClaimEditLocks.GetFreeMinutes());
+				if(IsReadThroughApi) {
+					ClaimEditLockState claimEditLockState=ClaimEditLockCalls.Take(_claim.ClaimNum);
+					recordLockOther=claimEditLockState.IsMine ? null : claimEditLockState.Holder;
+				}
+				else {
+					recordLockOther=RecordLocks.TryTake(RecordLocks.TYPE_CLAIM,_claim.ClaimNum,Security.CurUser.UserNum,ODEnvironment.MachineName,
+						ClaimEditLocks.GetFreeMinutes());
+				}
 			}
-			catch(MySqlException ex) {
+			catch(Exception ex) when(ex is MySqlException || ex is ApiException) {
 				Logger.WriteLine("Edit Claim lock for claim "+_claim.ClaimNum+" not taken on Edit now: "+ex.Message,"ClaimEditLock");
 				MsgBox.Show(this,"The claim could not be opened for editing. Try again.");
 				return;
@@ -210,9 +237,9 @@ namespace OpenPmsDental {
 			}
 			//The fresh window finds the lock held by this user at this computer and keeps it; this one must not give it back when it closes.
 			_isLockHeld=false;
-			Claim? claim=Claims.GetClaim(_claim.ClaimNum);
+			Claim? claim=IsReadThroughApi ? _claim.Copy() : Claims.GetClaim(_claim.ClaimNum);//read through the API, the fresh window reads it, and says when it is gone
 			if(claim==null) {
-				RecordLocks.Release(RecordLocks.TYPE_CLAIM,_claim.ClaimNum,Security.CurUser.UserNum,ODEnvironment.MachineName);
+				Lock_GiveBack();
 				MsgBox.Show(this,"The claim has been deleted.");
 				_isClosingWithoutQuestion=true;
 				Close();
@@ -242,11 +269,16 @@ namespace OpenPmsDental {
 			if(!MsgBox.Show(this,MsgBoxButtons.YesNo,"Release the other person's hold on this claim? Payments they typed but did not save are not saved.")) {
 				return;
 			}
-			RecordLock? recordLock;
+			RecordLock? recordLock=null;
 			try {
-				recordLock=RecordLocks.ReleaseAny(RecordLocks.TYPE_CLAIM,_claim.ClaimNum);
+				if(IsReadThroughApi) {
+					ClaimEditLockCalls.Release(_claim.ClaimNum);//and it writes the security log
+				}
+				else {
+					recordLock=RecordLocks.ReleaseAny(RecordLocks.TYPE_CLAIM,_claim.ClaimNum);
+				}
 			}
-			catch(MySqlException ex) {
+			catch(Exception ex) when(ex is MySqlException || ex is ApiException) {
 				Logger.WriteLine("Edit Claim lock for claim "+_claim.ClaimNum+" not released: "+ex.Message,"ClaimEditLock");
 				MsgBox.Show(this,"The hold could not be released. Try again.");
 				return;

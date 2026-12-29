@@ -151,7 +151,7 @@ namespace ImagingTests {
 		[TestMethod]
 		public void EditPreAuth_ViewEobAndDeleteRules() {
 			string source=Read("OpenPmsDental","Forms","FormClaimEdit.cs");
-			StringAssert.Contains(source,"butViewEob.Enabled=EobAttaches.ExistsForPreAuth(_claim.ClaimNum);");
+			StringAssert.Contains(source,"butViewEob.Enabled=IsReadThroughApi ? _claimEditScreen.Shown.HasPreAuthEob : EobAttaches.ExistsForPreAuth(_claim.ClaimNum);");
 			StringAssert.Contains(source,"formImages.ClaimNumPreAuth=_claim.ClaimNum;");
 			StringAssert.Contains(source,"Security.IsAuthorized(EnumPermType.ImageDelete,dateTimeOldestEob,suppressMessage:true)");
 			StringAssert.Contains(source,"ImageStore.DeleteEobAttachesForPreAuth(_claim.ClaimNum)");

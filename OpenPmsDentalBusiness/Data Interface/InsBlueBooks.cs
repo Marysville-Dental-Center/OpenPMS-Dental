@@ -340,6 +340,13 @@ namespace OpenPmsDentalBusiness {
 			return true;
 		}
 
+		///<summary>READS-RD6: IsValidForEstimate without the rules and the history: by the row, the plans and the preference alone.</summary>
+		public static bool IsUsedFor(ClaimProc claimProc,List<InsPlan> listInsPlans,List<InsSub> listInsSubs,List<PatPlan> listPatPlans) {
+			long insSubNumPrimary=PatPlans.GetInsSubNum(listPatPlans,PatPlans.GetOrdinal(PriSecMed.Primary,listPatPlans,listInsPlans,listInsSubs));
+			BlueBookEstimateData blueBookEstimateData=new BlueBookEstimateData { InsPlanPrimaryDental=InsPlans.GetPlan(InsSubs.GetSub(insSubNumPrimary,listInsSubs).PlanNum,listInsPlans) };
+			return blueBookEstimateData.IsValidForEstimate(claimProc,false);
+		}
+
 		///<summary>IsValidForEstimate() must return true before calling this. Loop through rules until one returns an allowed amount. If no rule applies, return -1.</summary>
 		public double GetAllowed(Procedure procedure,Lookup<FeeKey2,Fee> lookupFees,bool isCodeSubstNone,List<SubstitutionLink> listSubstitutionLinks=null) {
 			Meth.NoCheckMiddleTierRole();

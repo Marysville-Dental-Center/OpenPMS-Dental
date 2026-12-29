@@ -23,9 +23,14 @@ namespace OpenPmsApi.Tests {
 		protected readonly bool IsApi;
 		public PatientsKit? Kit { get; private set; }
 		public Form? WindowShown;
+		///<summary>What a window threw while its messages were handled: the program would show it, and a test would only wait in vain.</summary>
+		private Exception? _exceptionOfWindow;
 
 		protected ClaimWindowRig(string dbName,bool isApi) {
 			IsApi=isApi;
+			WindowsFormsSynchronizationContext.AutoInstall=false;//as in the program, where what follows an await comes back to the window's thread; else each DoEvents takes the context away
+			SynchronizationContext.SetSynchronizationContext(new WindowsFormsSynchronizationContext());
+			Application.ThreadException+=NoteException;
 			ScratchDb.Connect(dbName);
 		}
 
@@ -62,11 +67,18 @@ namespace OpenPmsApi.Tests {
 
 		public ScreenNoticePanel Notice => BPROCTests.WindowRig.Get<ScreenNoticePanel>(WindowShown!,"_screenNoticePanelReads");
 
+		private void NoteException(object sender,ThreadExceptionEventArgs e) {
+			_exceptionOfWindow??=e.Exception;
+		}
+
 		public void WaitUntil(Func<bool> func,string what) {
 			DateTime dateTimeEnd=DateTime.Now.AddSeconds(30);
 			while(!func()) {
+				if(_exceptionOfWindow!=null) {
+					Assert.Fail("Did not happen: "+what+". A window threw "+_exceptionOfWindow);
+				}
 				if(DateTime.Now>=dateTimeEnd) {
-					Assert.Fail("Did not happen: "+what+". The windows say: "+string.Join(" | ",Application.OpenForms.Cast<Form>().SelectMany(ListNotices)));
+					Assert.Fail("Did not happen: "+what+". The windows say: "+string.Join(" | ",Application.OpenForms.Cast<Form>().SelectMany(ListNotices))+"\nAsked: "+string.Join(" | ",Kit==null ? new List<string>() : TakeCalls()));
 				}
 				Application.DoEvents();
 				Thread.Sleep(5);
@@ -105,7 +117,8 @@ namespace OpenPmsApi.Tests {
 				}
 				string isChecked=control.GetType().GetProperty("Checked")?.GetValue(control)?.ToString()??"";
 				string selected=control.GetType().GetMethod("GetStringSelectedItems",Type.EmptyTypes)?.Invoke(control,null)?.ToString()??"";
-				string items=control is System.Windows.Forms.ListBox listBox ? string.Join(",",listBox.Items.Cast<object>()) : "";
+				string items=control is System.Windows.Forms.ListBox listBox ? string.Join(",",listBox.Items.Cast<object>())
+					: control is OpenPmsDental.UI.ListBox listBoxOwn ? string.Join(",",Enumerable.Range(0,listBoxOwn.Items.Count).Select(x => listBoxOwn.Items.GetTextShowingAt(x))) : "";
 				listLines.Add(control.Name+": "+control.Text+" "+isChecked+" "+selected+" "+items+(control.Visible ? "" : " (hidden)")+(control.Enabled ? "" : " (off)"));
 				foreach(Control controlChild in control.Controls) {
 					Add(controlChild);
@@ -168,11 +181,14 @@ namespace OpenPmsApi.Tests {
 		}
 
 		public void Dispose() {
+			Application.ThreadException-=NoteException;
 			WindowShown?.Dispose();
 			ApiScreenSurroundings.FuncGetStreamOverride=null;
 			ApiRouting.FuncIsReadRoutedOverride=null;
 			_apiEventStream?.Dispose();
 			Kit?.Dispose();
+			SynchronizationContext.SetSynchronizationContext(null);
+			WindowsFormsSynchronizationContext.AutoInstall=true;
 		}
 	}
 }

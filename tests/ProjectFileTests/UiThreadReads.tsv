@@ -28,7 +28,7 @@ CardSameAmountL	1
 CareCreditL	3
 ChartLetterL	5
 ClaimAttachDicomL	4
-ClaimL	35
+ClaimL	34
 ClaimsApiQuestionL	1
 ClassConvertDatabase	6
 ComboBoxClinicPicker	1
@@ -154,7 +154,7 @@ FormClaimPayList	2
 FormClaimPayPreAuth	2
 FormClaimPayTotal	5
 FormClaimPrint	22
-FormClaimProc	26
+FormClaimProc	27
 FormClaimReports	1
 FormClaimsHeld	5
 FormClaimsSend	16

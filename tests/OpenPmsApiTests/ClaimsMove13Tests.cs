@@ -268,7 +268,7 @@ namespace OpenPmsApi.Tests {
 		public void EditClaim_Wiring_TheWindowsOwnWritesAreNotSomebodyElses() {
 			string source=ReadSource("OpenPmsDental","Forms","FormClaimEdit.ClaimsMove.cs");
 			StringAssert.Contains(MethodBody(source,"private bool ReceivePaymentRouted(ClaimPaymentEntry"),"OwnRowsWrite(() => ClaimsPaymentRouted.ReceiveClaimPayment(");
-			StringAssert.Contains(MethodBody(source,"private bool ReceivePaymentRouted(ClaimPaymentEntry"),"actionVersionRead:() => _claimSeen.BeforeOwnWrite(Claims.GetClaim(");
+			StringAssert.Contains(MethodBody(source,"private bool ReceivePaymentRouted(ClaimPaymentEntry"),"actionVersionRead:() => _claimSeen.BeforeOwnWrite(ReadClaimSeen())");
 			AssertBefore(MethodBody(source,"private ClaimEdit.UpdateData? UpdateClaimRouted("),"bool isSaved=OwnRowsWrite(() => {","ProcedureSaves.SaveClaimWithPlace(");
 			StringAssert.Contains(MethodBody(source,"private bool SaveClaimRouted("),"isThisClaim ? OwnRowsWrite(SaveClaim) : SaveClaim()");
 			string sourceWindow=ReadSource("OpenPmsDental","Forms","FormClaimEdit.cs");
@@ -394,7 +394,7 @@ namespace OpenPmsApi.Tests {
 			string bodySave=MethodBody(source,"private void butSave_Click(");
 			Assert.IsFalse(bodySave.Contains("ApiClaims.IsClaimsAreaServed()"),"Gap (a).");
 			AssertBefore(bodySave,"bool isServedSave=_doSaveToDb && IsClaimsAreaServedNow();",
-				"if(!isServedSave && IsProc && ClaimL.AreCreditsGreaterThanProcFee(GetListClaimProcHypothetical())) {");
+				"if(!isServedSave && !(IsReadThroughApi && IsLogTheApis) && IsProc && ClaimL.AreCreditsGreaterThanProcFee(GetListClaimProcHypothetical())) {");
 			AssertBefore(bodySave,"ClaimsEditRouted.SaveClaimProc(_claimProc,out string errorText,ClaimsApiQuestionL.Ask,","ClaimProcs.Update(_claimProc,_claimProcOld);");
 			AssertBefore(bodySave,"if(IsLogTheApis) {","SecurityLogs.MakeLogEntry(EnumPermType.InsPayEdit,");
 			AssertBefore(bodySave,"if(IsLogTheApis) {","MakeAuditTrailEntries();");

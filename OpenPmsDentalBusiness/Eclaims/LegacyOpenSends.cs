@@ -101,6 +101,16 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			return dictOpen;
 		}
 
+		///<summary>READS-RD6: of one claim, from getClaimEdit's answer. Null: none, or what became of it is known.</summary>
+		public static LegacyOpenClaim? MakeOfClaim(long claimNum,ClaimLegacySend? claimLegacySend) {
+			if(claimLegacySend==null || (claimLegacySend.State!=LegacyFinish.StateSending && claimLegacySend.State!=LegacyFinish.StateUnknown)) {
+				return null;
+			}
+			return new LegacyOpenClaim { ClaimNum=claimNum,LegacySendNum=claimLegacySend.LegacySendNum,IsUnknown=claimLegacySend.State==LegacyFinish.StateUnknown,
+				DateTimeBegun=PracticeClock.FromApi(claimLegacySend.DateTimeBegun),DateTimeExpected=PracticeClock.FromApi(claimLegacySend.DateTimeExpected),UserNum=claimLegacySend.UserNum,
+				UserName=claimLegacySend.UserName??"",ComputerName=claimLegacySend.ComputerName };
+		}
+
 		///<summary>Whether both say the same of the same claims: then a window has nothing new to show.</summary>
 		public static bool IsSame(IReadOnlyDictionary<long,LegacyOpenClaim> dictOpen,IReadOnlyDictionary<long,LegacyOpenClaim> dictOpenOther) {
 			return dictOpen.Count==dictOpenOther.Count && dictOpen.Values.All(x => dictOpenOther.TryGetValue(x.ClaimNum,out LegacyOpenClaim? legacyOpenClaim)

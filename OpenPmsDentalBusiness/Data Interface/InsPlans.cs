@@ -295,7 +295,7 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>Gets a description of the specified plan, including carrier name and subscriber.
 		///It's fastest if you supply a plan list that contains the plan, but it also works just fine if it can't initally locate the plan in the list.  You can supply an array of length 0 for both family and listInsPlans.</summary>
-		public static string GetDescript(long planNum,Family family,List<InsPlan> listInsPlans,long insSubNum,List<InsSub> listInsSubs) {
+		public static string GetDescript(long planNum,Family family,List<InsPlan> listInsPlans,long insSubNum,List<InsSub> listInsSubs,Func<long,Patient> funcGetPatient=null) {
 			Meth.NoCheckMiddleTierRole();
 			if(planNum==0) {
 				return "";
@@ -308,9 +308,10 @@ namespace OpenPmsDentalBusiness {
 			if(insSub==null || insSub.InsSubNum==0) {
 				return "";
 			}
-			string subscriber=family.GetNameInFamFL(insSub.Subscriber);
+			string subscriber=funcGetPatient!=null && family.GetIndex(insSub.Subscriber)<0 ? funcGetPatient(insSub.Subscriber).GetNameFL()//READS-RD6: from what the window has
+				: family.GetNameInFamFL(insSub.Subscriber);
 			if(subscriber=="") {//subscriber from another family
-				subscriber=Patients.GetLim(insSub.Subscriber).GetNameLF();
+				subscriber=(funcGetPatient??Patients.GetLim)(insSub.Subscriber).GetNameLF();
 			}
 			string retStr="";
 			//loop just to get the index of the plan in the family list
