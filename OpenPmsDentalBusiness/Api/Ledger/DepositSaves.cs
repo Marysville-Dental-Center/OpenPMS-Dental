@@ -39,6 +39,8 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 	public static class DepositSaves {
 		///<summary>What a refusal calls what someone else changed.</summary>
 		public const string What="deposit";
+		///<summary>A payment is on another deposit by now.</summary>
+		public const string CodeAlreadyDeposited="already_deposited";
 		public const string CodeSlipFull="slip_full";
 		public const string CodeQuickBooksSlipFull="quickbooks_slip_full";
 		public const string QuickBooksDesktop="Desktop";

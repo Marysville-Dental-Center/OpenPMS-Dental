@@ -940,6 +940,10 @@ namespace OpenPmsDentalBusiness.Api {
 				apiException.AptNums=GetNums(problem?.AptNums);
 				apiException.CountAppointments=Math.Max(problem?.Count??0,apiException.AptNums.Count);
 			}
+			if(status==409 && apiOperation==ApiOperations.SaveDeposit) {
+				apiException.PayNums=GetNums(problem?.Payments?.PayNums);
+				apiException.ClaimPaymentNums=GetNums(problem?.Payments?.ClaimPaymentNums);
+			}
 			if(code==ImagesArea.ImagesCalls.CodeFileTooLarge) {
 				apiException.MaxFileMegabytes=GetMaxFileMegabytes(problem);
 			}

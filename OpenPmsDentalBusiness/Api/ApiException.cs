@@ -45,6 +45,10 @@ namespace OpenPmsDentalBusiness.Api {
 		public const string CodeAppointmentConflicts="appointment_conflicts";
 		///<summary>mergeOperatories: the appointments that would overlap when the operatories are one, the first 200 by number; empty otherwise.</summary>
 		public IReadOnlyList<long> AptNums { get; internal set; }=Array.Empty<long>();
+		///<summary>saveDeposit's 409: the patient payments that somebody else has put on a deposit, changed or deleted; empty otherwise. For the window, which marks them.</summary>
+		public IReadOnlyList<long> PayNums { get; internal set; }=Array.Empty<long>();
+		///<summary>As PayNums, the insurance payments.</summary>
+		public IReadOnlyList<long> ClaimPaymentNums { get; internal set; }=Array.Empty<long>();
 		///<summary>How many would overlap, those that AptNums doesn't name too.</summary>
 		public int CountAppointments { get; internal set; }
 		///<summary>NAMES (record-names.md, section 8): the records the problem's texts name by number (Problem.references), checked; shown by their

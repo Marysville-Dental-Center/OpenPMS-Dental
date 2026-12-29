@@ -178,6 +178,78 @@ namespace OpenPmsApi.Tests {
 				return path.StartsWith("/api/v1/deposits/",StringComparison.Ordinal);
 			}
 
+			///<summary>Somebody changes a deposit on another computer. In the stand-in only: the database stays as it is.</summary>
+			public void ChangeDeposit(long depositNum,Action<B.Deposit> action) {
+				lock(_lockFacts) {
+					action(_listDeposits.Find(x => x.DepositNum==depositNum)!);
+				}
+				Change();
+			}
+
+			///<summary>As ChangeDeposit, for the patient payment of this amount.</summary>
+			public void ChangePayment(double amount,Action<B.Payment> action) {
+				lock(_lockFacts) {
+					action(_listPayments.Find(x => x.PayAmt==amount)!);
+				}
+				Change();
+			}
+
+			private List<TPayment> FindSent<TPayment>(JsonObject body,string member,string key,List<TPayment> listAll,Func<TPayment,long> funcGetNum) {
+				return body[member]!.AsArray().Select(x => listAll.Find(y => funcGetNum(y)==(long)x![key]!)!).ToList();
+			}
+
+			///<summary>saveDeposit over the same rows, by the specification: refused with 412 when the deposit was changed since it was read, and with 409 when a payment is on another deposit or has another amount by
+			///now. Returns the bodies that came.</summary>
+			public List<JsonObject> ServeSaves(FakeSetupListsApi fakeSetupListsApi) {
+				List<JsonObject> listBodies=new List<JsonObject>();
+				fakeSetupListsApi.Serve(ApiOperations.SaveDeposit,call => {
+					listBodies.Add(call.Body);
+					JsonObject jsonObject;
+					lock(_lockFacts) {
+						B.Deposit? deposit=call.Body["DepositNum"]==null ? null : _listDeposits.Find(x => x.DepositNum==(long)call.Body["DepositNum"]!);
+						if(deposit==null) {
+							List<B.Payment> listPayments=FindSent(call.Body,"Payments","PayNum",_listPayments,x => x.PayNum);
+							List<B.ClaimPayment> listClaimPayments=FindSent(call.Body,"ClaimPayments","ClaimPaymentNum",_listClaimPayments,x => x.ClaimPaymentNum);
+							if(listPayments.Exists(x => x.DepositNum!=0) || listClaimPayments.Exists(x => x.DepositNum!=0)) {
+								throw new FakeSetupListsApi.Refusal(409,"already_deposited","A payment is on another deposit.",x => {
+									x["detail"]="1 patient payment is already attached to another deposit.";
+									x["payments"]=new JsonObject { ["PayNums"]=new JsonArray(listPayments.Where(y => y.DepositNum!=0).Select(y => (JsonNode)y.PayNum).ToArray()),["ClaimPaymentNums"]=new JsonArray() };
+								});
+							}
+							if(call.Body["Payments"]!.AsArray().Where((x,i) => (decimal)x!["PayAmt"]!!=(decimal)listPayments[i].PayAmt).Any()) {
+								throw new FakeSetupListsApi.Refusal(409,"payments_changed","A payment was changed.",x => {
+									x["detail"]="1 payment was changed meanwhile.";
+									x["payments"]=new JsonObject { ["PayNums"]=new JsonArray(listPayments.Where((y,i) => (decimal)call.Body["Payments"]![i]!["PayAmt"]! !=(decimal)y.PayAmt).Select(y => (JsonNode)y.PayNum).ToArray()),
+										["ClaimPaymentNums"]=new JsonArray() };
+								});
+							}
+							deposit=new B.Deposit { DepositNum=_listDeposits.Max(x => x.DepositNum)+1,Amount=listPayments.Sum(x => x.PayAmt)+listClaimPayments.Sum(x => x.CheckAmt) };
+							_listDeposits.Add(deposit);
+							listPayments.ForEach(x => x.DepositNum=deposit.DepositNum);
+							listClaimPayments.ForEach(x => x.DepositNum=deposit.DepositNum);
+						}
+						deposit.DateDeposit=DateTime.ParseExact((string)call.Body["DateDeposit"]!,"yyyy-MM-dd",CultureInfo.InvariantCulture);
+						deposit.BankAccountInfo=(string)call.Body["BankAccountInfo"]!;
+						deposit.Memo=(string)call.Body["Memo"]!;
+						deposit.Batch=(string)call.Body["Batch"]!;
+						jsonObject=MakeWhole(deposit.DepositNum)!;
+					}
+					Change();
+					jsonObject["LedgerSaveNum"]=1;
+					return jsonObject;
+				},call => {
+					if(call.Body["DepositNum"]==null) {
+						return "";
+					}
+					string path="/deposits/"+call.Body["DepositNum"]+"/Whole";
+					lock(_lockFacts) {
+						fakeSetupListsApi.Documents[path]=MakeWhole((long)call.Body["DepositNum"]!)!;
+					}
+					return path;
+				});
+				return listBodies;
+			}
+
 			protected override JsonObject? Make(string path,Dictionary<string,string> dictQuery,JsonObject? jsonObjectSaved) {
 				if(dictQuery.ContainsKey("ItemsBefore")) {
 					HoldOlder?.Wait(TimeSpan.FromSeconds(20));
@@ -271,6 +343,20 @@ namespace OpenPmsApi.Tests {
 					ApiRouting.FuncIsReadRoutedOverride=x => x==ApiArea.Ledger;
 				}
 				SignIn();
+			}
+
+			///<summary>As in a release with the area: what is read and what is saved go through the API. Returns the bodies of the saves.</summary>
+			public List<JsonObject> RouteSaves() {
+				ApiRouting.FuncIsRoutedOverride=x => x==ApiArea.Ledger;
+				return Practice!.ServeSaves(Kit!.Lists);
+			}
+
+			///<summary>Clicks Save. Returns whether it saved, and wrote nothing and asked nothing of the database itself.</summary>
+			public bool ClickSave() {
+				WindowShown!.DialogResult=DialogResult.None;
+				List<string> listCommands=Listen(() => WindowRig.Call(WindowShown,"butSave_Click"));
+				Assert.AreEqual(0,listCommands.Count,string.Join("\n",listCommands));
+				return WindowShown.DialogResult==DialogResult.OK;
 			}
 
 			public new ScreenNoticePanel Notice => WindowRig.Get<ScreenNoticePanel>(WindowRig.Get<object>(WindowShown!,"_readsNotice"),"_screenNoticePanel");
@@ -548,5 +634,118 @@ namespace OpenPmsApi.Tests {
 			});
 		}
 		#endregion A new deposit
+
+		#region Saved through the API too
+		[TestMethod]
+		[Timeout(180000)]
+		public void ADeposit_IsSaved_WithoutAQuestionToTheDatabase() {
+			List<string> listMessages=WindowRig.Run(() => {
+				using Rig rig=new Rig(isApi:true);
+				List<JsonObject> listBodies=rig.RouteSaves();
+				rig.ShowDeposit(_depositBoth);
+				rig.TakeCalls();
+				WindowRig.Get<Control>(rig.WindowShown!,"textMemo").Text="Saved here";
+				Assert.IsTrue(rig.ClickSave());
+				CollectionAssert.AreEqual(new[] { "GET /deposits/"+_depositBoth+"/Whole","POST /deposits/Save" },rig.TakeCalls());
+				Assert.AreEqual(_depositBoth,(long)listBodies.Single()["DepositNum"]!);
+				Assert.AreEqual("Saved here",(string?)listBodies[0]["Memo"]);
+				Assert.AreEqual("Example Bank 555",(string?)listBodies[0]["BankAccountInfo"]);
+				Assert.IsFalse(listBodies[0].ContainsKey("Payments") || listBodies[0].ContainsKey("ClaimPayments"),"What is on a finished deposit is never sent.");
+			});
+			Assert.AreEqual(0,listMessages.Count,string.Join(" | ",listMessages));
+		}
+
+		///<summary>412. Changed by somebody before Save was clicked: it is seen when the deposit is read for its version, and not sent. Changed between that and the save: the API refuses it. What somebody else changed in
+		///the same way, or on the payments alone, is no conflict of this window.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void ADeposit_ThatWasChangedElsewhere_IsNotSavedOverIt() {
+			List<string> listMessages=WindowRig.Run(() => {
+				foreach(bool isBeforeTheClick in new[] { true,false }) {
+					using Rig rig=new Rig(isApi:true);
+					List<JsonObject> listBodies=rig.RouteSaves();
+					rig.ShowDeposit(_depositBoth);
+					rig.TakeCalls();
+					Control textMemo=WindowRig.Get<Control>(rig.WindowShown!,"textMemo");
+					textMemo.Text="Typed here";
+					void ChangeElsewhere() => rig.Practice!.ChangeDeposit(_depositBoth,x => x.Batch="B1 elsewhere");
+					if(isBeforeTheClick) {
+						ChangeElsewhere();
+					}
+					else {
+						rig.Kit!.Lists.ActionBeforeWrite=ChangeElsewhere;
+					}
+					Assert.IsFalse(rig.ClickSave());
+					Assert.AreEqual(isBeforeTheClick ? 0 : 1,rig.TakeCalls().Count(x => x.StartsWith("POST ",StringComparison.Ordinal)));
+					Assert.AreEqual(0,listBodies.Count,"Nothing was saved.");
+					Assert.AreEqual("Typed here",textMemo.Text);
+					Assert.IsTrue(WindowRig.Get<Control>(rig.WindowShown!,"butSave").Enabled);
+				}
+			});
+			Assert.AreEqual(2,listMessages.Count,string.Join(" | ",listMessages));
+			foreach(string message in listMessages) {
+				StringAssert.Contains(message,"deposit");
+				StringAssert.Contains(message,"changed on another computer");
+			}
+		}
+
+		[TestMethod]
+		[Timeout(180000)]
+		public void ANewDeposit_IsSaved_WithWhatIsMarked_InOneCall() {
+			List<string> listMessages=WindowRig.Run(() => {
+				using Rig rig=new Rig(isApi:true);
+				List<JsonObject> listBodies=rig.RouteSaves();
+				rig.ShowNew();
+				rig.TakeCalls();
+				rig.Get("gridPat").SetSelected(1,false);
+				Assert.IsTrue(rig.ClickSave());
+				CollectionAssert.AreEqual(new[] { "POST /deposits/Save" },rig.TakeCalls());
+				Assert.IsFalse(listBodies.Single().ContainsKey("DepositNum") || listBodies[0].ContainsKey("IsDraft"));
+				CollectionAssert.AreEqual(new[] { 61m,63m },listBodies[0]["Payments"]!.AsArray().Select(x => (decimal)x!["PayAmt"]!).ToList());
+				CollectionAssert.AreEqual(new[] { 71m,72m },listBodies[0]["ClaimPayments"]!.AsArray().Select(x => (decimal)x!["CheckAmt"]!).ToList());
+				B.Deposit deposit=WindowRig.Get<B.Deposit>(rig.WindowShown!,"_depositCur");
+				Assert.AreEqual(267,deposit.Amount,"As it is stored.");
+				Assert.AreNotEqual(0,deposit.DepositNum);
+			});
+			Assert.AreEqual(0,listMessages.Count,string.Join(" | ",listMessages));
+		}
+
+		///<summary>409. The window reads nothing before it saves, so the API says that somebody else has a payment, or changed one. The marks stay, and Refresh and Save go on from there.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void ANewDeposit_WhosePaymentsSomebodyElseHas_IsRefused_AndGoesOnAfterRefresh() {
+			List<string> listNamed=new List<string>();//the two payments, as the list shows them
+			List<string> listMessages=WindowRig.Run(() => {
+				using Rig rig=new Rig(isApi:true);
+				List<JsonObject> listBodies=rig.RouteSaves();
+				rig.ShowNew();
+				rig.TakeCalls();
+				GridOD gridPat=rig.Get("gridPat");
+				List<string> GetMarked() => gridPat.ListGridRows.Where(x => x.ColorBackG.ToArgb()==UiTheme.WarningSubtle.ToArgb()).Select(x => x.Cells[5].Text).ToList();
+				rig.Practice!.ChangePayment(61,x => x.DepositNum=_depositNorth);
+				Assert.IsFalse(rig.ClickSave());
+				CollectionAssert.AreEqual(new[] { "61.00" },GetMarked());
+				foreach(int i in new[] { 0,1 }) {
+					listNamed.Add(string.Join(", ",new[] { 0,1,5 }.Select(x => gridPat.ListGridRows[i].Cells[x].Text)));
+				}
+				rig.Practice.ChangePayment(61,x => x.DepositNum=0);
+				rig.Practice.ChangePayment(62,x => x.PayAmt=62.5);
+				Assert.IsFalse(rig.ClickSave());
+				CollectionAssert.AreEqual(new[] { "62.00" },GetMarked(),"Only what this refusal is about.");
+				CollectionAssert.AreEqual(new[] { "POST /deposits/Save","POST /deposits/Save" },rig.TakeCalls());
+				CollectionAssert.AreEqual(new[] { "61.00","62.00","63.00" },Rig.AmountsOf(gridPat,isSelected:true));
+				Assert.AreEqual(0,WindowRig.Get<B.Deposit>(rig.WindowShown!,"_depositCur").DepositNum,"There is none yet.");
+				WindowRig.Call(rig.WindowShown!,"butRefresh_Click");
+				rig.WaitNew();
+				CollectionAssert.AreEqual(new[] { "61.00","62.50","63.00" },Rig.AmountsOf(gridPat,isSelected:true));
+				Assert.AreEqual(0,GetMarked().Count);
+				Assert.IsTrue(rig.ClickSave());
+				CollectionAssert.AreEqual(new[] { 61m,62.5m,63m },listBodies.Last()["Payments"]!.AsArray().Select(x => (decimal)x!["PayAmt"]!).ToList());
+			});
+			Assert.AreEqual(2,listMessages.Count,string.Join(" | ",listMessages));
+			StringAssert.Contains(listMessages[0],"These payments are on another deposit already:\r\n"+listNamed[0]+"\r\n\r\n");
+			StringAssert.Contains(listMessages[1],"These payments were changed or deleted meanwhile:\r\n"+listNamed[1]+"\r\n\r\n");
+		}
+		#endregion Saved through the API too
 	}
 }

@@ -12,8 +12,9 @@ using OpenPmsDentalBusiness.Api.SetupLists;
 
 namespace OpenPmsDental {
 	public static class LedgerL {
-		///<summary>Runs a save or a delete through the API. A refusal is shown and false is returned: the window stays open, and the same button sends the same save again.</summary>
-		public static bool TrySave(IWin32Window? owner,Action actionSave,Action<EnteredSince>? actionSame=null) {
+		///<summary>Runs a save or a delete through the API. A refusal is shown and false is returned: the window stays open, and the same button sends the same save again. funcGetText: the window's own words for a
+		///refusal, "" for those of the API.</summary>
+		public static bool TrySave(IWin32Window? owner,Action actionSave,Action<EnteredSince>? actionSame=null,Func<ApiException,string>? funcGetText=null) {
 			try {
 				Cursor.Current=Cursors.WaitCursor;
 				actionSave();
@@ -29,7 +30,13 @@ namespace OpenPmsDental {
 				return false;
 			}
 			catch(ApiException ex) {
-				ShowRefusal(owner,ex);
+				string text=ex is ApiConfirmDeclinedException ? "" : funcGetText?.Invoke(ex)??"";
+				if(text=="") {
+					ShowRefusal(owner,ex);
+				}
+				else {
+					MessageBox.Show(owner,text);
+				}
 				return false;
 			}
 			finally {
