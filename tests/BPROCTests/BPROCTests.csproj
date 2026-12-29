@@ -22,6 +22,9 @@
     <!-- A made-up ERA for the hidden pay tracking test (HiddenValuesDbTests). -->
     <Compile Include="..\BERATests\Era835Builder.cs" Link="Shared\Era835Builder.cs" />
     <Compile Include="..\Shared\TypedNoteCases.cs" Link="Shared\TypedNoteCases.cs" />
+    <!-- RD-8: a report's answer by the OpenPMS API, and what a report prints and exports. -->
+    <Compile Include="..\Shared\ReportStandIn.cs" Link="Shared\ReportStandIn.cs" />
+    <Compile Include="..\Shared\ReportPages.cs" Link="Shared\ReportPages.cs" />
     <Compile Include="..\ForkMigrationTests\TestDb.cs">
       <Link>TestDb.cs</Link>
     </Compile>

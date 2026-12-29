@@ -9,10 +9,13 @@ using System.Windows.Forms;
 using System.IO;
 using System.Linq;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ReportsArea;
 using System.Collections;
 using OpenPmsDental.UI;
 using CodeBase;
 using OpenPmsDentalBusiness.Softphone;
+using ApiException=OpenPmsDentalBusiness.Api.ApiException;
+using ReportRunRequest=OpenPmsDentalBusiness.Api.ReportRunRequest;
 
 namespace OpenPmsDental {
 	public partial class FormRpOutstandingIns:FormODBase {
@@ -33,6 +36,12 @@ namespace OpenPmsDental {
 		private Dictionary<long,OpenPmsDentalBusiness.Eclaims.OutstandingDeliveryCell> _dictDeliveryCells=new Dictionary<long,OpenPmsDentalBusiness.Eclaims.OutstandingDeliveryCell>();
 		///<summary>CH-DELIVERY: the Delivery column's index in the grid; -1 when the field is not shown.</summary>
 		private int _indexColumnDelivery=-1;
+		///<summary>RD-8 (docs/port-notes/READS-REPORTS.md): the claims of the grid when they are read through the OpenPMS API: after a save only those of its patients are read again.</summary>
+		private List<RpOutstandingIns.OutstandingInsClaim> _listOutstandingInsClaims=new List<RpOutstandingIns.OutstandingInsClaim>();
+		///<summary>What _listOutstandingInsClaims was asked with. When a filter was changed since, a part would not fit the rest: everything is read again.</summary>
+		private string _requestClaims="";
+		///<summary>With more patients than this the whole list is read again.</summary>
+		private const int COUNT_PATIENTS_READ_AGAIN=50;
 		#endregion
 
 		public FormRpOutstandingIns() {
@@ -142,9 +151,15 @@ namespace OpenPmsDental {
 			comboDateFilterBy.SelectedIndex=0;
 		}
 
-		private void FillGrid(bool isOnLoad = false) {
+		///<summary>listPatNumsSaved: something of these patients was saved, and nothing else has changed; null reads everything.</summary>
+		private void FillGrid(bool isOnLoad = false,List<long> listPatNumsSaved=null) {
 			if(!_hasFormLoaded) {//Prevents multiple fill grid calls when loading the form.
 				return;
+			}
+			bool isByApi=ReportRuns.IsByApi(DisplayReports.ReportNames.OutstandingInsClaims);
+			bool isIgnoreCustomByApi=checkIgnoreCustom.Checked;
+			if(isByApi && !TryReadClaims(isOnLoad,listPatNumsSaved,ref isIgnoreCustomByApi)) {
+				return;//cancelled, or the user was told; the list stays
 			}
 			_preauthOption=comboPreauthOptions.GetSelected<RpOutstandingIns.PreauthOptions>();
 			gridMain.BeginUpdate();
@@ -182,7 +197,7 @@ namespace OpenPmsDental {
 			DateTime dateTimeTo=GetDateTo();
 			string carrier=textCarrier.Text;
 			RpOutstandingIns.DateFilterBy comboFilterBy=comboDateFilterBy.GetSelected<RpOutstandingIns.DateFilterBy>();
-			bool isIgnoreCustomChecked=checkIgnoreCustom.Checked;
+			bool isIgnoreCustomChecked=isIgnoreCustomByApi;
 			List<long> listClinicNums=comboClinics.ListClinicNumsToShow;//Includes all clinics in combobox if 'All' is selected.
 			List<long> listSelectedUserNums=new List<long>();
 			if(!comboUserAssigned.IsAllSelected) { //If we have all selected, we don't want to filter by UserNum at all.
@@ -191,10 +206,10 @@ namespace OpenPmsDental {
 			List<GridRow> listRows=null;
 			ProgressWin progressOD=new ProgressWin();
 			progressOD.ActionMain=() => { 
-				List<RpOutstandingIns.OutstandingInsClaim> listOustandingInsClaims=
-					RpOutstandingIns.GetOutInsClaims(comboBoxMultiProv.IsAllSelected ? new List<long>() : comboBoxMultiProv.GetSelectedProvNums(),dateTimeFrom,dateTimeTo,
+				List<RpOutstandingIns.OutstandingInsClaim> listOustandingInsClaims=isByApi ? _listOutstandingInsClaims
+					: RpOutstandingIns.GetOutInsClaims(comboBoxMultiProv.IsAllSelected ? new List<long>() : comboBoxMultiProv.GetSelectedProvNums(),dateTimeFrom,dateTimeTo,
 						_preauthOption,listClinicNums,carrier,listSelectedUserNums,comboFilterBy);
-				if(isOnLoad && listOustandingInsClaims.Any(x => x.CustomTrackingDefNum != 0)) {
+				if(!isByApi && isOnLoad && listOustandingInsClaims.Any(x => x.CustomTrackingDefNum != 0)) {
 					//If on load and the results have custom tracking entries, uncheck the "Ignore custom tracking" box so we can show it.
 					//If it's not on load don't do this check as the user manually set filters.
 					isIgnoreCustomChecked=false;
@@ -204,7 +219,7 @@ namespace OpenPmsDental {
 					? OpenPmsDentalBusiness.Eclaims.OpenPmsApiClaimDelivery.ReadOutstandingCellsFromDb(OpenPmsDentalBusiness.Eclaims.OpenPmsApiClaimsToSend.CreateClient,
 						listOustandingInsClaims.Select(x => x.ClaimNum).ToList())
 					: new Dictionary<long,OpenPmsDentalBusiness.Eclaims.OutstandingDeliveryCell>();
-				listRows=GetGridRows(listOustandingInsClaims,listDisplayFields,isIgnoreCustomChecked);
+				listRows=GetGridRows(listOustandingInsClaims,listDisplayFields,isIgnoreCustomChecked || isByApi);//by the API: the service has left them out
 			};
 			try{
 				progressOD.ShowDialog();
@@ -226,6 +241,53 @@ namespace OpenPmsDental {
 			textBox1.Text=total.ToString("c");
 			labelClaimCount.Text=string.Format("{0} {1}",gridMain.ListGridRows.Count,gridMain.ListGridRows.Count==1 ? Lan.g(this,"claim") : Lan.g(this,"claims"));
 			RefreshSelectedInfo();
+		}
+
+		///<summary>RD-8: reads the claims through the OpenPMS API into _listOutstandingInsClaims. False when the user cancelled or was told why not; the list is as it was then.
+		///isIgnoreCustom: set to false when the window opens and a claim has a tracking status, so that what the status hides is left out.</summary>
+		private bool TryReadClaims(bool isOnLoad,List<long> listPatNumsSaved,ref bool isIgnoreCustom) {
+			DateTime dateFrom=GetDateFrom();
+			ReportRunRequest reportRunRequest=new ReportRunRequest {
+				DateFrom=dateFrom.Year<1880 ? (DateOnly?)null : DateOnly.FromDateTime(dateFrom),
+				DateTo=DateOnly.FromDateTime(GetDateTo()),
+				ProvNums=comboBoxMultiProv.IsAllSelected ? null : comboBoxMultiProv.GetSelectedProvNums(),
+				ClinicNums=!PrefC.HasClinicsEnabled || comboClinics.IsAllSelected ? null : comboClinics.ListClinicNumsToShow,
+				Text=textCarrier.Text.Trim()=="" ? null : textCarrier.Text.Trim(),
+				Options=ReportRunL.ToOptions(
+					("DateBy",comboDateFilterBy.GetSelected<RpOutstandingIns.DateFilterBy>().ToString()),
+					("PreAuths",comboPreauthOptions.GetSelected<RpOutstandingIns.PreauthOptions>() switch {
+						RpOutstandingIns.PreauthOptions.ExcludingPreauths => "Exclude",
+						RpOutstandingIns.PreauthOptions.OnlyPreauths => "Only",
+						_ => "Include" }),
+					("Users",comboUserAssigned.IsAllSelected ? null : comboUserAssigned.GetListSelected<Userod>().Select(x => x.UserNum).ToList()),
+					("Tracking",comboLastClaimTrack.IsAllSelected ? (long?)null : comboLastClaimTrack.GetSelectedDefNum()),
+					("TrackingError",comboErrorDef.GetSelectedDefNum()==0 ? (long?)null : comboErrorDef.GetSelectedDefNum()),
+					("IncludeSuppressed",!isOnLoad && isIgnoreCustom))
+			};
+			string request=System.Text.Json.JsonSerializer.Serialize(reportRunRequest);
+			bool isPart=listPatNumsSaved!=null && listPatNumsSaved.Count.Between(1,COUNT_PATIENTS_READ_AGAIN) && request==_requestClaims;
+			reportRunRequest.PatNums=isPart ? listPatNumsSaved : null;
+			ReportAnswer reportAnswer=ReportRunL.Run("OutstandingInsClaims",reportRunRequest);
+			if(reportAnswer==null) {
+				return false;
+			}
+			try {
+				ReportAnswerTable reportAnswerTable=reportAnswer.GetTable("Claims");
+				List<RpOutstandingIns.OutstandingInsClaim> listOutstandingInsClaims=reportAnswerTable.Rows.Select(x => new RpOutstandingIns.OutstandingInsClaim(reportAnswerTable,x)).ToList();
+				if(isPart) {
+					listOutstandingInsClaims=RpOutstandingIns.ReplaceClaims(_listOutstandingInsClaims,listPatNumsSaved,listOutstandingInsClaims);
+				}
+				_listOutstandingInsClaims=listOutstandingInsClaims;
+				_requestClaims=request;
+			}
+			catch(ApiException ex) {//an answer without a column
+				ReportRunL.Tell("OutstandingInsClaims",ex);
+				return false;
+			}
+			if(isOnLoad && reportAnswer.HasNote("HasTracking")) {
+				isIgnoreCustom=false;
+			}
+			return true;
 		}
 
 		private List<GridRow> GetGridRows(List<RpOutstandingIns.OutstandingInsClaim> listOustandingInsClaims,List<DisplayField> listDisplayFields
@@ -303,7 +365,7 @@ namespace OpenPmsDental {
 							row.Cells.Add(username);
 							break;
 						case "PatName":
-							string patName=claimCur.PatLName+", "+claimCur.PatFName+" "+claimCur.PatMiddleI;
+							string patName=claimCur.GetPatName();
 							if(PrefC.GetBool(PrefName.ReportsShowPatNum)) {
 								row.Cells.Add(claimCur.PatNum+"-"+patName);
 							}
@@ -315,20 +377,20 @@ namespace OpenPmsDental {
 							row.Cells.Add(Clinics.GetAbbr(claimCur.ClinicNum));
 							break;
 						case "DateService":
-							row.Cells.Add(claimCur.DateService.ToShortDateString());
+							row.Cells.Add(GetDateText(claimCur.DateService));
 							break;
 						case "DateSent":
-							row.Cells.Add(claimCur.DateSent.ToShortDateString());
+							row.Cells.Add(GetDateText(claimCur.DateSent));
 							break;
 						case "DateSentOrig":
-							row.Cells.Add(claimCur.DateOrigSent.ToShortDateString());
+							row.Cells.Add(GetDateText(claimCur.DateOrigSent));
 							break;
 						case "TrackStat":
 							row.Cells.Add(Defs.GetDefsForCategory(DefCat.ClaimCustomTracking)  // to display hidden defs' names, don't use short list
 								.FirstOrDefault(x => x.DefNum==claimCur.CustomTrackingDefNum)?.ItemName??"-");
 							break;
 						case "DateStat":
-							row.Cells.Add(claimCur.DateLog.ToShortDateString());
+							row.Cells.Add(GetDateText(claimCur.DateLog));
 							break;
 						case "Error":
 							row.Cells.Add(listErrorDefs.FirstOrDefault(x => x.DefNum == claimCur.ErrorCodeDefNum)?.ItemName??"-");
@@ -346,13 +408,13 @@ namespace OpenPmsDental {
 							row.Cells.Add(claimCur.SubName);
 							break;
 						case "SubDOB":
-							row.Cells.Add(GetBirthdateText(claimCur.SubDOB));
+							row.Cells.Add(GetBirthdateText(claimCur.SubDOB,claimCur.IsSubDOBMasked));
 							break;
 						case "SubID":
 							row.Cells.Add(claimCur.SubID);
 							break;
 						case "PatDOB":
-							row.Cells.Add(GetBirthdateText(claimCur.PatDOB));
+							row.Cells.Add(GetBirthdateText(claimCur.PatDOB,claimCur.IsPatDOBMasked));
 							break;
 						case OpenPmsDentalBusiness.Eclaims.OpenPmsApiClaimDelivery.FieldDelivery://CH-DELIVERY: Held, Failed, To mail, Unknown; blank otherwise
 							row.Cells.Add(_dictDeliveryCells.TryGetValue(claimCur.ClaimNum,out OpenPmsDentalBusiness.Eclaims.OutstandingDeliveryCell deliveryCell)
@@ -435,7 +497,7 @@ namespace OpenPmsDental {
 			Family fam=Patients.GetFamily(pat.PatNum);
 			PatientWindows patientWindows=BesideProgramWindows.GetMainPatientWindows(out Form formMain);
 			if(patientWindows!=null) {//FB-2d-1 part C: Edit Claim beside the program; the report refills when it closes
-				BesideProgramWindows.ShowClaimEdit(patientWindows,formMain,claim,pat,fam,() => { if(!IsDisposed) { FillGrid(); } });
+				BesideProgramWindows.ShowClaimEdit(patientWindows,formMain,claim,pat,fam,() => { if(!IsDisposed) { FillGrid(listPatNumsSaved:new List<long> { claim.PatNum }); } });
 				return;
 			}
 			using FormClaimEdit FormCE=new FormClaimEdit(claim,pat,fam);
@@ -496,7 +558,7 @@ namespace OpenPmsDental {
 			}
 			_listOldClaimTrackings.Clear();//After sync, the old list is updated.
 			_listNewClaimTrackings.ForEach(x => _listOldClaimTrackings.Add(x.Copy()));
-			FillGrid();
+			FillGrid(listPatNumsSaved:gridMain.SelectedTags<RpOutstandingIns.OutstandingInsClaim>().Select(x => x.PatNum).Distinct().ToList());
 		}
 
 		private void butPickUser_Click(object sender,EventArgs e) {
@@ -578,7 +640,10 @@ namespace OpenPmsDental {
 			}
 			else if(tabPage==tabDateRange) {
 				dateMin=dateRangePicker.GetDateTimeTo();//Very end of day.
-				if(dateMin>DateTime.Today) {
+				if(dateMin.Year<1880) {//blank: until today, as a blank "days old"
+					dateMin=DateTime.Today;
+				}
+				else if(dateMin>DateTime.Today) {
 					dateMin=DateTime.Today.Date.AddHours(23).AddMinutes(59).AddSeconds(59).AddMilliseconds(999);
 					dateRangePicker.SetDateTimeTo(dateMin);
 				}
@@ -648,9 +713,15 @@ namespace OpenPmsDental {
 			FillGrid();
 		}
 
-		///<summary>Whole on the screen too, for whoever may run the report: the exception to PII-MASK (docs/specs/private-fields-on-screens.md, section 3). Blank when there is none.</summary>
-		private static string GetBirthdateText(DateTime birthdate) {
-			return Patients.DOBFormatHelper(birthdate,doMask:false);
+		///<summary>Blank when there is none, such as the day of a tracking status that a claim doesn't have.</summary>
+		private static string GetDateText(DateTime date) {
+			return date.Year<1880 ? "" : date.ToShortDateString();
+		}
+
+		///<summary>Whole on the screen too, for whoever may run the report: the exception to PII-MASK (docs/specs/private-fields-on-screens.md, section 3). Blank when there is none. isMasked: the OpenPMS API
+		///didn't tell the date.</summary>
+		private static string GetBirthdateText(DateTime birthdate,bool isMasked) {
+			return isMasked ? Patients.GetBirthdateMask() : Patients.DOBFormatHelper(birthdate,doMask:false);
 		}
 
 		private void RefreshSelectedInfo() {
@@ -670,10 +741,10 @@ namespace OpenPmsDental {
 			else if(listSelected.Count == 1) {
 				RpOutstandingIns.OutstandingInsClaim insClaim = listSelected.First();
 				//fill textboxes
-				textPatDOB.Text=GetBirthdateText(insClaim.PatDOB);
+				textPatDOB.Text=GetBirthdateText(insClaim.PatDOB,insClaim.IsPatDOBMasked);
 				textSubscriberID.Text=insClaim.SubID;
 				textSubscriberName.Text=insClaim.SubName;
-				textSubscriberDOB.Text=GetBirthdateText(insClaim.SubDOB);
+				textSubscriberDOB.Text=GetBirthdateText(insClaim.SubDOB,insClaim.IsSubDOBMasked);
 				textCarrierName.Text=insClaim.CarrierName;
 				textCarrierPhone.Text=insClaim.CarrierPhone;
 				textGroupName.Text=insClaim.GroupName;
@@ -832,7 +903,7 @@ namespace OpenPmsDental {
 				OpenPmsDentalBusiness.Api.ApiLog.Write("CLAIMS-MOVE: zeroing out claims failed: "+ex.ToLogLine());
 				MessageBox.Show(this,ex.Message);
 			}
-			FillGrid();
+			FillGrid(listPatNumsSaved:listClaims.Select(x => x.PatNum).Distinct().ToList());
 		}
 
 	}

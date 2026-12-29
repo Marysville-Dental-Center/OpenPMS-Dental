@@ -54,7 +54,7 @@ namespace OpenPmsDentalBusiness.Api.ReportsArea {
 		#region Which reports
 		///<summary>The reports that the program reads this way while ApiRouting has ApiArea.Reports on, by their names there: that of the menu (DisplayReport.InternalName) without OD. Each is added with its
 		///window.</summary>
-		public static IReadOnlyCollection<string> ReportsInThisBuild { get; }=Array.Empty<string>();
+		public static IReadOnlyCollection<string> ReportsInThisBuild { get; }=new[] { "Payments","AgingAR","OutstandingInsClaims" };
 
 		///<summary>Whether the report is read through the API. Asks nothing, so it is for the window's thread. report: with or without OD.</summary>
 		public static bool IsByApi(string report) {

@@ -6,6 +6,7 @@ using System.Linq;
 using System.Reflection;
 using System.Text;
 using CodeBase;
+using OpenPmsDentalBusiness.Api.ReportsArea;
 
 namespace OpenPmsDentalBusiness {
 	public class RpOutstandingIns {
@@ -121,6 +122,30 @@ namespace OpenPmsDentalBusiness {
 			return listOutstandingInsClaims;
 		}
 
+		///<summary>RD-8: the list after claims of these patients were saved: each stays in its place with what it says now, and is gone when it isn't outstanding any more. One that is new stands
+		///where the report would have it, by carrier and date of service.</summary>
+		public static List<OutstandingInsClaim> ReplaceClaims(List<OutstandingInsClaim> listOutstandingInsClaims,List<long> listPatNums,List<OutstandingInsClaim> listOutstandingInsClaimsNow) {
+			Meth.NoCheckMiddleTierRole();
+			Dictionary<long,OutstandingInsClaim> dictClaimsNow=listOutstandingInsClaimsNow.ToDictionary(x => x.ClaimNum);
+			List<OutstandingInsClaim> listOutstandingInsClaimsNew=new List<OutstandingInsClaim>();
+			foreach(OutstandingInsClaim outstandingInsClaim in listOutstandingInsClaims) {
+				if(!listPatNums.Contains(outstandingInsClaim.PatNum)) {
+					listOutstandingInsClaimsNew.Add(outstandingInsClaim);
+				}
+				else if(dictClaimsNow.Remove(outstandingInsClaim.ClaimNum,out OutstandingInsClaim outstandingInsClaimNow)) {
+					listOutstandingInsClaimsNew.Add(outstandingInsClaimNow);
+				}
+			}
+			foreach(OutstandingInsClaim outstandingInsClaim in listOutstandingInsClaimsNow.FindAll(x => dictClaimsNow.ContainsKey(x.ClaimNum))) {
+				int index=listOutstandingInsClaimsNew.FindIndex(x => {
+					int compare=string.Compare(x.CarrierName,outstandingInsClaim.CarrierName,StringComparison.OrdinalIgnoreCase);
+					return compare>0 || compare==0 && x.DateService>outstandingInsClaim.DateService;
+				});
+				listOutstandingInsClaimsNew.Insert(index==-1 ? listOutstandingInsClaimsNew.Count : index,outstandingInsClaim);
+			}
+			return listOutstandingInsClaimsNew;
+		}
+
 		///<summary>Called from FormRpOutstandingIns. Calls RpOutstandingIns.ZeroClaim() on list of claims. 
 		///Also recalculates all related secondary claims' estimates if ClaimPrimaryReceivedRecalcSecondary pref is on.</summary>
 		public static void ZeroClaims(List<Claim> listClaims) {
@@ -194,8 +219,46 @@ namespace OpenPmsDentalBusiness {
 			public DateTime PatDOB; 
 			public long CustomTrackingDefNum;
 			public long CustomTrackingAssignedUser;
+			///<summary>RD-8: the patient's name as a report's answer has it, in one piece; null when the claim was read from the database.</summary>
+			public string PatName;
+			///<summary>RD-8: the answer doesn't tell the birth date to this user. False when it was read from the database.</summary>
+			public bool IsPatDOBMasked;
+			///<summary>The same for the subscriber's.</summary>
+			public bool IsSubDOBMasked;
 
 			public OutstandingInsClaim() {//Required for serialization
+			}
+
+			///<summary>RD-8 (docs/port-notes/READS-REPORTS.md): a row of the report's answer. The service has left out what a tracking status hides, unless it was asked not to.</summary>
+			public OutstandingInsClaim(ReportAnswerTable reportAnswerTable,ReportAnswerRow reportAnswerRow) {
+				CarrierName=reportAnswerRow.GetText("Carrier");
+				CarrierPhone=reportAnswerRow.GetText("CarrierPhone");
+				ClaimType=reportAnswerRow.GetText("ClaimType");
+				PatName=reportAnswerRow.GetText("Patient");
+				PatNum=reportAnswerRow.GetNum("PatNum");
+				PatDOB=reportAnswerRow.GetDate("PatientBirthdate");
+				IsPatDOBMasked=reportAnswerTable.GetColumn("PatientBirthdate").IsMasked;
+				DateService=reportAnswerRow.GetDate("DateService");
+				DateSent=reportAnswerRow.GetDate("DateSent");
+				DateOrigSent=reportAnswerRow.GetDate("DateSentOrig");
+				ClaimFee=reportAnswerRow.GetMoney("Amount");
+				ClaimNum=reportAnswerRow.GetNum("ClaimNum");
+				ClinicNum=reportAnswerTable.HasColumn("ClinicNum") ? reportAnswerRow.GetNum("ClinicNum") : 0;
+				DateLog=reportAnswerRow.GetDate("TrackingDate");
+				ErrorCodeDefNum=reportAnswerRow.GetNum("TrackingErrorDefNum");
+				GroupNum=reportAnswerRow.GetText("GroupNum");
+				GroupName=reportAnswerRow.GetText("GroupName");
+				SubName=reportAnswerRow.GetText("Subscriber");
+				SubDOB=reportAnswerRow.GetDate("SubscriberBirthdate");
+				IsSubDOBMasked=reportAnswerTable.GetColumn("SubscriberBirthdate").IsMasked;
+				SubID=reportAnswerRow.GetText("SubscriberID");
+				CustomTrackingDefNum=reportAnswerRow.GetNum("TrackingDefNum");
+				UserNum=reportAnswerRow.GetNum("UserNum");
+			}
+
+			///<summary>Last name, first name and middle initial.</summary>
+			public string GetPatName() {
+				return PatName??PatLName+", "+PatFName+" "+PatMiddleI;
 			}
 
 			public OutstandingInsClaim(DataRow rowCur) {

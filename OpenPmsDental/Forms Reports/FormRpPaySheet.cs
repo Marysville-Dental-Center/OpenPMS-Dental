@@ -7,7 +7,10 @@ using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDental.ReportingComplex;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ReportsArea;
 using OpenPmsDental.UI;
+using ApiException=OpenPmsDentalBusiness.Api.ApiException;
+using ReportRunRequest=OpenPmsDentalBusiness.Api.ReportRunRequest;
 
 namespace OpenPmsDental{
 ///<summary></summary>
@@ -148,22 +151,13 @@ namespace OpenPmsDental{
 		///remove the DataRow from the table that was passed in.</summary>
 		private DataTable ModifyRowsForOnlinePayments(DataTable table) {
 			DataTable dataTableOnlinePayments=table.Clone();
-			List<long> listPayNums=new List<long>();
-			for(int i=0;i<table.Rows.Count;i++) {
-				listPayNums.Add(PIn.Long(table.Rows[i]["PayNum"].ToString()));
-			}
-			List<Payment> listPayments=Payments.GetPayments(listPayNums);//No Cache
-			for(int i=0;i<listPayments.Count;i++) {
-				if(!listPayments[i].ProcessStatus.In(ProcessStat.OnlinePending,ProcessStat.OnlineProcessed)) {
-					continue;
-				}
-				for(int j=table.Rows.Count-1;j>=0;j--) {//Loop backwards to make it safe to remove by index.
-					if(PIn.Long(table.Rows[j]["PayNum"].ToString())!=listPayments[i].PayNum) {
-						continue;
-					}
-					dataTableOnlinePayments.Rows.Add(table.Rows[j].ItemArray);
-					table.Rows.RemoveAt(j);
-				}
+			List<long> listPayNums=table.Select().Select(x => PIn.Long(x["PayNum"].ToString())).ToList();
+			HashSet<long> hashSetPayNumsOnline=Payments.GetPayments(listPayNums)//No Cache
+				.FindAll(x => x.ProcessStatus.In(ProcessStat.OnlinePending,ProcessStat.OnlineProcessed)).Select(x => x.PayNum).ToHashSet();
+			//In the order of the table: a type of payment is one group, and a fee stays after its payment.
+			foreach(DataRow dataRow in table.Select().Where(x => hashSetPayNumsOnline.Contains(PIn.Long(x["PayNum"].ToString())))) {
+				dataTableOnlinePayments.Rows.Add(dataRow.ItemArray);
+				table.Rows.Remove(dataRow);
 			}
 			return dataTableOnlinePayments;
 		}
@@ -237,30 +231,56 @@ namespace OpenPmsDental{
 			else {
 				listSelectedClaimPayGroupNums=listClaimPayGroups.SelectedIndices.Select(x => _listClaimPayGroupDefs[x].DefNum).ToList();
 			}
+			ReportAnswer reportAnswer=null;//null: read from the database
 			DataTable tableIns=new DataTable();
-			if(listProvNums.Count!=0) {
-				tableIns=RpPaySheet.GetInsTable(date1.SelectionStart,date2.SelectionStart,listProvNums,listClinicNums,listInsTypes,
-					listSelectedClaimPayGroupNums,checkAllProv.Checked,checkAllClin.Checked,checkInsuranceTypes.Checked,radioPatient.Checked,
-					checkAllClaimPayGroups.Checked,checkShowProvSeparate.Checked);
-				RpPaySheet.AddAfterFeeColumn(tableIns);
+			DataTable tablePat=new DataTable();
+			DataTable tableOnlinePat=new DataTable();
+			if(ReportRuns.IsByApi("Payments")) {
+				reportAnswer=ReportRunL.Run("Payments",new ReportRunRequest {
+					DateFrom=DateOnly.FromDateTime(date1.SelectionStart),
+					DateTo=DateOnly.FromDateTime(date2.SelectionStart),
+					ProvNums=checkAllProv.Checked ? null : listProvNums,
+					ClinicNums=!PrefC.HasClinicsEnabled || checkAllClin.Checked ? null : listClinicNums,
+					Options=ReportRunL.ToOptions(
+						("InsurancePaymentTypes",checkInsuranceTypes.Checked ? null : listInsTypes),
+						("ClaimPaymentGroups",checkAllClaimPayGroups.Checked || listSelectedClaimPayGroupNums.Count==0 ? null : listSelectedClaimPayGroupNums),
+						("PatientPaymentTypes",checkPatientTypes.Checked ? null : listPatTypes),
+						("ByPatient",radioPatient.Checked),
+						("ByProvider",checkShowProvSeparate.Checked),
+						("IncludeUnearned",checkUnearned.Checked),
+						("IncludeHiddenUnearned",checkReportDisplayUnearnedTP.Checked),
+						("OnlineSeparately",checkShowOnlinePatientPaymentsSeparately.Checked),
+						("MerchantFees",checkShowMerchantFees.Checked))
+				});
+				if(reportAnswer==null) {
+					return;
+				}
+				report.AsOfText=reportAnswer.GetAsOfText();
+			}
+			else {
+				if(listProvNums.Count!=0) {
+					tableIns=RpPaySheet.GetInsTable(date1.SelectionStart,date2.SelectionStart,listProvNums,listClinicNums,listInsTypes,
+						listSelectedClaimPayGroupNums,checkAllProv.Checked,checkAllClin.Checked,checkInsuranceTypes.Checked,radioPatient.Checked,
+						checkAllClaimPayGroups.Checked,checkShowProvSeparate.Checked);
+					RpPaySheet.AddAfterFeeColumn(tableIns);
+				}
+				tablePat=RpPaySheet.GetPatTable(date1.SelectionStart,date2.SelectionStart,listProvNums,listClinicNums,listPatTypes,
+					checkAllProv.Checked,checkAllClin.Checked,checkPatientTypes.Checked,radioPatient.Checked,checkUnearned.Checked,checkShowProvSeparate.Checked,
+					checkReportDisplayUnearnedTP.Checked);
+				//With merchant fees shown, each payment with a fee gets its own fee row, so the fee is not put on a provider or clinic.
+				if(checkShowMerchantFees.Checked) {
+					RpPaySheet.AddMerchantFeeRows(tablePat,PrefC.HasClinicsEnabled);
+				}
+				RpPaySheet.AddAfterFeeColumn(tablePat);
+				if(checkShowOnlinePatientPaymentsSeparately.Checked) {
+					tableOnlinePat=ModifyRowsForOnlinePayments(tablePat);
+				}
 			}
 			int lengthAmount=120;
 			int lengthPatientName=270;
 			if(checkShowMerchantFees.Checked) { //Need to borrow 100 pixels for the Merchant Fee column.
 				lengthAmount-=25;
 				lengthPatientName-=75;
-			}
-			DataTable tablePat=RpPaySheet.GetPatTable(date1.SelectionStart,date2.SelectionStart,listProvNums,listClinicNums,listPatTypes,
-				checkAllProv.Checked,checkAllClin.Checked,checkPatientTypes.Checked,radioPatient.Checked,checkUnearned.Checked,checkShowProvSeparate.Checked,
-				checkReportDisplayUnearnedTP.Checked);
-			//With merchant fees shown, each payment with a fee gets its own fee row, so the fee is not put on a provider or clinic.
-			if(checkShowMerchantFees.Checked) {
-				RpPaySheet.AddMerchantFeeRows(tablePat,PrefC.HasClinicsEnabled);
-			}
-			RpPaySheet.AddAfterFeeColumn(tablePat);
-			DataTable tableOnlinePat=new DataTable();
-			if(checkShowOnlinePatientPaymentsSeparately.Checked) {
-				tableOnlinePat=ModifyRowsForOnlinePayments(tablePat);
 			}
 			string subtitleProvs="";
 			string subtitleClinics="";
@@ -315,85 +335,25 @@ namespace OpenPmsDental{
 				dictPatDefNames.Add(listDefsPayTypes[i].DefNum,Defs.GetNameWithHidden(listDefsPayTypes[i].DefNum));
 			}
 			dictPatDefNames.Add(0,"Income Transfer");//Otherwise income transfers show up with a payment type of "Undefined"
-			int[] summaryGroupsInsPayments= { 1 };
-			int[] summaryGroupsPatientPayments= { 2 };
-			int[] summaryGroupsOnlinePatientPayments= { 3 };
-			int[] summaryGroupsAllPayments= { 1,2,3 };
-			int[] summaryGroupsAllPatientPayments= { 2,3 };
 			QueryObject queryObject=null;
-			//Insurance Payments Query-------------------------------------
-			if(tableIns.Rows.Count!=0) {
-				queryObject=report.AddQuery(tableIns,"Insurance Payments","PayType",SplitByKind.Definition,1,true,dictInsDefNames,fontSubTitle);
-				queryObject.AddColumn("Date",90,FieldValueType.Date,font);
-				//query.GetColumnDetail("Date").SuppressIfDuplicate = true;
-				queryObject.GetColumnDetail("Date").StringFormat="d";
-				queryObject.AddColumn("Carrier",150,FieldValueType.String,font);
-				queryObject.AddColumn("Patient Name",150,FieldValueType.String,font);
-				queryObject.AddColumn("Provider",90,FieldValueType.String,font);
-				if(PrefC.HasClinicsEnabled) {
-					queryObject.AddColumn("Clinic",120,FieldValueType.String,font);
+			try {
+				queryObject=AddPayments(report,reportAnswer,"InsurancePayments",tableIns,1,dictInsDefNames,150,90,font,fontBold,fontSubTitle)??queryObject;
+				queryObject=AddPayments(report,reportAnswer,"PatientPayments",tablePat,2,dictPatDefNames,lengthPatientName,lengthAmount,font,fontBold,fontSubTitle)??queryObject;
+				if(checkShowOnlinePatientPaymentsSeparately.Checked) {
+					queryObject=AddPayments(report,reportAnswer,"OnlinePayments",tableOnlinePat,3,dictPatDefNames,lengthPatientName,lengthAmount,font,fontBold,fontSubTitle)??queryObject;
 				}
-				queryObject.AddColumn("Check#",75,FieldValueType.String,font);
-				queryObject.AddColumn("Amount",90,FieldValueType.Number,font);
-				queryObject.AddGroupSummaryField("Total Insurance Payments:","Amount","amt",SummaryOperation.Sum,new List<int>(summaryGroupsInsPayments),Color.Black,fontBold,0,20);
-			}
-			//Patient Payments Query---------------------------------------
-			if(tablePat.Rows.Count!=0) {
-				queryObject=report.AddQuery(tablePat,"Patient Payments","PayType",SplitByKind.Definition,2,true,dictPatDefNames,fontSubTitle);
-				queryObject.AddColumn("Date",90,FieldValueType.Date,font);
-				//query.GetColumnDetail("Date").SuppressIfDuplicate = true;
-				queryObject.GetColumnDetail("Date").StringFormat="d";
-				queryObject.AddColumn("Paying Patient",lengthPatientName,FieldValueType.String,font);
-				queryObject.AddColumn("Provider",90,FieldValueType.String,font);
-				if(PrefC.HasClinicsEnabled) {
-					queryObject.AddColumn("Clinic",120,FieldValueType.String,font);
-				}
-				queryObject.AddColumn("Check#",75,FieldValueType.String,font);
-				//With merchant fees shown, the Merchant Fee column goes before the Amount column, in the query object and in the base table.
-				if(checkShowMerchantFees.Checked) {
-					queryObject.AddColumn(RpPaySheet.COLUMN_MERCHANT_FEE,100,FieldValueType.Number,font);
-					RpPaySheet.AddMerchantFeeColumn(tablePat);
-				}
-				queryObject.AddColumn("Amount",lengthAmount,FieldValueType.Number,font);
-				//Summarize the total amts to include at the end of this query object, placing the summarized value under the Amount column.
-				queryObject.AddGroupSummaryField("Total Patient Payments:","Amount","amt",SummaryOperation.Sum,new List<int>(summaryGroupsPatientPayments),Color.Black,fontBold,0,20);
-				if(checkShowMerchantFees.Checked) {
-					queryObject.AddGroupSummaryField("Total Merchant Fees:","Amount",RpPaySheet.COLUMN_MERCHANT_FEE,SummaryOperation.Sum,new List<int>(summaryGroupsPatientPayments),Color.Black,fontBold,0,4);
-					queryObject.AddGroupSummaryField("Total Patient Payments After Fees:","Amount",RpPaySheet.COLUMN_AFTER_FEE,SummaryOperation.Sum,new List<int>(summaryGroupsPatientPayments),Color.Black,fontBold,0,4);
+				if(queryObject!=null) {	//If we have any query objects to report, summarize the totals of each of their amt columns combined to include at the end of the report.
+					AddSum(queryObject,"Total All Payments:","amt",reportAnswer?.GetTotal("AllPayments"),new List<int> { 1,2,3 },fontBold,20);
+					//With merchant fees shown, the fee total of the Patient Payment and Online Patient Payment groups, and all payments after fees.
+					if(checkShowMerchantFees.Checked) {
+						AddSum(queryObject,"Total All Merchant Fees:",RpPaySheet.COLUMN_MERCHANT_FEE,reportAnswer?.GetTotal("AllMerchantFees"),new List<int> { 2,3 },fontBold,4);
+						AddSum(queryObject,"Total All Payments After Fees:",RpPaySheet.COLUMN_AFTER_FEE,reportAnswer?.GetTotal("AllPaymentsAfterFees"),new List<int> { 1,2,3 },fontBold,4);
+					}
 				}
 			}
-			//Credit Card Online Patient Payments Query---------------------------------------
-			if(checkShowOnlinePatientPaymentsSeparately.Checked && tableOnlinePat.Rows.Count!=0) {
-				queryObject=report.AddQuery(tableOnlinePat,"Online Patient Payments","PayType",SplitByKind.Definition,3,true,dictPatDefNames,fontSubTitle);
-				queryObject.AddColumn("Date",90,FieldValueType.Date,font);
-				//query.GetColumnDetail("Date").SuppressIfDeuplicate = true;
-				queryObject.GetColumnDetail("Date").StringFormat="d";
-				queryObject.AddColumn("Paying Patient",lengthPatientName,FieldValueType.String,font);
-				queryObject.AddColumn("Provider",90,FieldValueType.String,font);
-				if(PrefC.HasClinicsEnabled) {
-					queryObject.AddColumn("Clinic",120,FieldValueType.String,font);
-				}
-				queryObject.AddColumn("Check#",75,FieldValueType.String,font);
-				//With merchant fees shown, the Merchant Fee column goes before the Amount column, in the query object and in the base table.
-				if(checkShowMerchantFees.Checked) {
-					queryObject.AddColumn(RpPaySheet.COLUMN_MERCHANT_FEE,100,FieldValueType.Number,font);
-					RpPaySheet.AddMerchantFeeColumn(tableOnlinePat);
-				}
-				queryObject.AddColumn("Amount",lengthAmount,FieldValueType.Number,font);
-				//Summarize the total amts to include at the end of this query object, placing the summarized value under the Amount column.
-				queryObject.AddGroupSummaryField("Total Online Patient Payments:","Amount","amt",SummaryOperation.Sum,new List<int>(summaryGroupsOnlinePatientPayments),Color.Black,fontBold,0,20);
-				if(checkShowMerchantFees.Checked) {
-					queryObject.AddGroupSummaryField("Total Merchant Fees:","Amount",RpPaySheet.COLUMN_MERCHANT_FEE,SummaryOperation.Sum,new List<int>(summaryGroupsOnlinePatientPayments),Color.Black,fontBold,0,4);
-					queryObject.AddGroupSummaryField("Total Online Payments After Fees:","Amount",RpPaySheet.COLUMN_AFTER_FEE,SummaryOperation.Sum,new List<int>(summaryGroupsOnlinePatientPayments),Color.Black,fontBold,0,4);
-				}
-			}
-			if(queryObject!=null) {	//If we have any query objects to report, summarize the totals of each of their amt columns combined to include at the end of the report.
-				queryObject.AddGroupSummaryField("Total All Payments:","Amount","amt",SummaryOperation.Sum,new List<int>(summaryGroupsAllPayments),Color.Black,fontBold,0,20);
-				//With merchant fees shown, the fee total of the Patient Payment and Online Patient Payment groups, and all payments after fees.
-				if(checkShowMerchantFees.Checked) {
-					queryObject.AddGroupSummaryField("Total All Merchant Fees:","Amount",RpPaySheet.COLUMN_MERCHANT_FEE,SummaryOperation.Sum,new List<int>(summaryGroupsAllPatientPayments),Color.Black,fontBold,0,4);
-					queryObject.AddGroupSummaryField("Total All Payments After Fees:","Amount",RpPaySheet.COLUMN_AFTER_FEE,SummaryOperation.Sum,new List<int>(summaryGroupsAllPayments),Color.Black,fontBold,0,4);
-				}
+			catch(ApiException ex) {//an answer without a column or a sum
+				ReportRunL.Tell("Payments",ex);
+				return;
 			}
 			report.AddPageNum(font);
 			report.AddGridLines();
@@ -406,6 +366,96 @@ namespace OpenPmsDental{
 			using FormReportComplex formReportComplex=new FormReportComplex(report);
 			formReportComplex.ShowDialog();
 			DialogResult=DialogResult.OK;
+		}
+
+		///<summary>One table of payments: that of the answer when there is one (its key is keyTable), else dataTable, whose columns stand in this order. Null, and nothing added, when it has no rows.</summary>
+		private QueryObject AddPayments(ReportComplex report,ReportAnswer reportAnswer,string keyTable,DataTable dataTable,int queryGroup,Dictionary<long,string> dictDefNames,int lengthName,int lengthAmount,
+			Font font,Font fontBold,Font fontSubTitle)
+		{
+			ReportAnswerTable reportAnswerTable=reportAnswer?.GetTable(keyTable);
+			if((reportAnswerTable?.Rows.Count??dataTable.Rows.Count)==0) {
+				return null;
+			}
+			bool isInsurance=keyTable=="InsurancePayments";
+			bool hasFees=!isInsurance && checkShowMerchantFees.Checked;//only patients' payments show them
+			string title="Patient Payments";
+			string textTotal="Total Patient Payments:";
+			string textAfterFees="Total Patient Payments After Fees:";
+			if(isInsurance) {
+				title="Insurance Payments";
+				textTotal="Total Insurance Payments:";
+			}
+			else if(keyTable=="OnlinePayments") {
+				title="Online Patient Payments";
+				textTotal="Total Online Patient Payments:";
+				textAfterFees="Total Online Payments After Fees:";
+			}
+			QueryObject queryObject=reportAnswer==null ? report.AddQuery(dataTable,title,"PayType",SplitByKind.Definition,queryGroup,true,dictDefNames,fontSubTitle)
+				: report.AddQuery(reportAnswerTable,title,SplitByKind.Definition,queryGroup,true,dictDefNames,fontSubTitle);
+			void AddColumn(string heading,int width,string keyColumn,FieldValueType fieldValueType=FieldValueType.String) {
+				if(reportAnswer==null) {
+					queryObject.AddColumn(heading,width,fieldValueType,font);
+				}
+				else {
+					queryObject.AddColumn(heading,width,keyColumn,fieldValueType,font);
+				}
+			}
+			void AddColumnOfWords(string heading,int width,Func<ReportAnswerRow,string> funcGetText) {
+				if(reportAnswer==null) {
+					queryObject.AddColumn(heading,width,FieldValueType.String,font);
+				}
+				else {
+					queryObject.AddColumn(heading,width,funcGetText,font);
+				}
+			}
+			AddColumn("Date",90,"Date",FieldValueType.Date);
+			queryObject.GetColumnDetail("Date").StringFormat="d";
+			if(isInsurance) {
+				AddColumn("Carrier",150,"Carrier");
+				AddColumnOfWords("Patient Name",lengthName,x => x.GetText("Patient")+(x.GetNum("PatientCount")>1 ? "*" : ""));
+			}
+			else {
+				AddColumn("Paying Patient",lengthName,"Patient");
+			}
+			AddColumnOfWords("Provider",90,x => string.Join(",",x.GetNums("ProvNums").Select(y => Providers.GetAbbr(y)).Distinct()));
+			if(PrefC.HasClinicsEnabled) {
+				AddColumnOfWords("Clinic",120,x => hasFees && x.GetYesNo("IsFee") ? "" : GetClinicText(x.GetNum("ClinicNum"),!isInsurance));
+			}
+			AddColumn("Check#",75,"CheckNum");
+			//With merchant fees shown, the Merchant Fee column goes before the Amount column, in the query object and in the base table.
+			if(hasFees) {
+				if(reportAnswer==null) {
+					RpPaySheet.AddMerchantFeeColumn(dataTable);
+				}
+				AddColumn(RpPaySheet.COLUMN_MERCHANT_FEE,100,"MerchantFee",FieldValueType.Number);
+			}
+			AddColumn("Amount",lengthAmount,"Amount",FieldValueType.Number);
+			//Summarize the total amts to include at the end of this query object, placing the summarized value under the Amount column.
+			AddSum(queryObject,textTotal,"amt",reportAnswerTable?.GetSum("Amount"),new List<int> { queryGroup },fontBold,20);
+			if(hasFees) {
+				AddSum(queryObject,"Total Merchant Fees:",RpPaySheet.COLUMN_MERCHANT_FEE,reportAnswerTable?.GetSum("MerchantFee"),new List<int> { queryGroup },fontBold,4);
+				AddSum(queryObject,textAfterFees,RpPaySheet.COLUMN_AFTER_FEE,reportAnswerTable?.GetSum("AmountAfterFee"),new List<int> { queryGroup },fontBold,4);
+			}
+			return queryObject;
+		}
+
+		///<summary>value: of the answer; null adds up the column of these groups' tables.</summary>
+		private static void AddSum(QueryObject queryObject,string text,string column,decimal? value,List<int> listQueryGroups,Font fontBold,int offSetY) {
+			if(value==null) {
+				queryObject.AddGroupSummaryField(text,"Amount",column,SummaryOperation.Sum,listQueryGroups,Color.Black,fontBold,0,offSetY);
+			}
+			else {
+				queryObject.AddGroupSummaryField(text,"Amount",value.Value,Color.Black,fontBold,0,offSetY);
+			}
+		}
+
+		///<summary>As the queries of RpPaySheet name it. "(hidden)" stands at the payments of patients only.</summary>
+		private static string GetClinicText(long clinicNum,bool isHiddenShown) {
+			Clinic clinic=clinicNum==0 ? null : Clinics.GetClinic(clinicNum);
+			if(string.IsNullOrEmpty(clinic?.Abbr)) {
+				return Lans.g("FormReportsMore","Unassigned");
+			}
+			return clinic.Abbr+(isHiddenShown && clinic.IsHidden ? "("+Lans.g("FormRpPaySheet","hidden")+")" : "");
 		}
 
 	}

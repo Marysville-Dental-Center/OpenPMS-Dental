@@ -96,6 +96,24 @@ masked all the same. The raw reports with fields to choose keep [their rule](../
 
 **Tests:** `OpenPmsApiTests/ReportRunsTests.cs`, against the stand-in; `tests/Shared/ReportStandIn.cs` makes an answer from rows, `tests/Shared/ReportPages.cs` gives what a page prints and exports.
 
+## Built: the first three reports
+
+Payments, Aging of A/R and Outstanding Insurance Claims, each with the same window. For each a test prints the page and writes the file twice over the same rows, from the database and from the answer, and compares them (`BPROCTests/ReportsByApiDbTests.cs`).
+
+**The same but for this:**
+
+- A name without a middle initial has no blank after it, in the file too.
+- Aging of A/R: Generate Query is not there, as the window has no query then; and leaving out income transfers is not refused for an old database server, which is the service's to know.
+- Outstanding Insurance Claims:
+  - The service leaves out what a tracking status hides (`IncludeSuppressed`), and filters by user, status and error.
+  - **After a save** (Edit Claim, assign, zero out) only the claims of its patients are read again, up to 50 patients: a row keeps its place, one that is received goes. When a filter was changed since the list was read, all of it is read again. The total is that of the list.
+  - When a run is cancelled or fails, the list stays as it was. It was emptied.
+  - The Delivery field, the claim that a double-click opens and the claims' trackings for Assign are read as before; they move with the claims.
+
+**Birth dates in Outstanding Insurance Claims** are whole on the screen, on paper and in the file for whoever may run the report (owner, 2026-12-28). `FormRpOutstandingIns.GetBirthdateText` shows a mask only where the answer didn't tell the date.
+
+**Fixed on the way, in the old way of reading too:** Payments with online payments in a table of their own sorted them by number, so that a type of payment could stand in it several times, each with a part of its sum; Outstanding Insurance Claims with no last day showed no claim; and there a date that is missing, such as that of a tracking status, was 1/1/0001 and is blank.
+
 # Part 1. What all of them have in common
 
 ## 1. What a report is today

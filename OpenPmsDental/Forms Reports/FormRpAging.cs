@@ -7,6 +7,9 @@ using CodeBase;
 using OpenPmsDental.ReportingComplex;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ReportsArea;
+using ApiException=OpenPmsDentalBusiness.Api.ApiException;
+using ReportRunRequest=OpenPmsDentalBusiness.Api.ReportRunRequest;
 
 namespace OpenPmsDental{
 	///<summary></summary>
@@ -73,6 +76,9 @@ namespace OpenPmsDental{
 			{
 				labelFutureTrans.Visible=true;//Set to false in designer
 			}
+			if(IsByApi()) {
+				butQuery.Visible=false;//there is no query of this computer then
+			}
 		}
 
 		private void checkBillTypesAll_Click(object sender,EventArgs e) {
@@ -128,6 +134,11 @@ namespace OpenPmsDental{
 
 		private void listClin_Click(object sender,EventArgs e) {
 			checkAllClin.Checked=false;//will not clear all selected indices
+		}
+
+		///<summary>RD-8 (docs/port-notes/READS-REPORTS.md): the balances are read through the OpenPMS API.</summary>
+		private static bool IsByApi() {
+			return ReportRuns.IsByApi("AgingAR");
 		}
 
 		private bool Validation() {
@@ -198,6 +209,29 @@ namespace OpenPmsDental{
 			return rpo;
 		}
 
+		private ReportRunRequest MakeRequest() {
+			RpAgingParamObject rpo=GetParamsFromForm();
+			string GetChoice(bool isOnly,bool isIncluded) => isOnly ? "Only" : isIncluded ? "Include" : "Exclude";
+			return new ReportRunRequest {
+				AsOf=DateOnly.FromDateTime(rpo.AsOfDate),
+				ProvNums=checkProvAll.Checked ? null : rpo.ListProvNums,
+				ClinicNums=!PrefC.HasClinicsEnabled || checkAllClin.Checked ? null : rpo.ListClinicNums,
+				Options=ReportRunL.ToOptions(
+					("ByFamily",rpo.IsGroupByFam),
+					("Age",rpo.AccountAge.ToString()),
+					("Credits",GetChoice(rpo.IsOnlyNeg,rpo.IsIncludeNeg)),
+					("InsuranceWithoutBalance",GetChoice(rpo.IsOnlyInsNoBal,rpo.IsIncludeInsNoBal)),
+					("ExcludeInactive",rpo.IsExcludeInactive),
+					("ExcludeArchived",rpo.IsExcludeArchive),
+					("ExcludeBadAddress",rpo.IsExcludeBadAddress),
+					("BillingTypes",checkBillTypesAll.Checked ? null : rpo.ListBillTypes),
+					("AgeWriteOffs",rpo.IsWoAged),
+					("AgePayPlanPayments",rpo.DoAgePatPayPlanPayments),
+					("ExcludeIncomeTransfers",rpo.doExcludeIncomeTransfers),
+					("LastPaymentDate",rpo.HasDateLastPay))
+			};
+		}
+
 		private void butGenerateQuery_Click(object sender,EventArgs e) {
 			if(!Validation()) {
 				return;
@@ -208,7 +242,7 @@ namespace OpenPmsDental{
 		}
 
 		private void checkBoxExcludeIncomeTransfers_CheckedChanged(object sender,EventArgs e) {
-			if(checkBoxExcludeIncomeTransfers.Checked) {
+			if(checkBoxExcludeIncomeTransfers.Checked && !IsByApi()) {//by the API: its server takes this choice
 				try {
 					Version versionMySQL = new Version(MiscData.GetMySqlVersion());
 					if(versionMySQL <= new Version("5.5.62")) { // highest version possible of MySQL 5.5
@@ -238,14 +272,25 @@ namespace OpenPmsDental{
 			}
 			ReportComplex report=new ReportComplex(true,false); 
 			DataTable tableAging=new DataTable();
-			ProgressWin progressOD = new ProgressWin {
-				ActionMain=() => {
-					tableAging=RpAging.GetAgingTable(GetParamsFromForm());
+			ReportAnswerTable reportAnswerTable=null;//null: read from the database
+			if(IsByApi()) {
+				ReportAnswer reportAnswer=ReportRunL.Run("AgingAR",MakeRequest());
+				reportAnswerTable=reportAnswer?.FindTable("Balances");
+				if(reportAnswer==null) {
+					return;
 				}
-			};
-			progressOD.ShowDialog();
-			if(progressOD.IsCancelled){
-				return;
+				report.AsOfText=reportAnswer.GetAsOfText();
+			}
+			else {
+				ProgressWin progressOD = new ProgressWin {
+					ActionMain=() => {
+						tableAging=RpAging.GetAgingTable(GetParamsFromForm());
+					}
+				};
+				progressOD.ShowDialog();
+				if(progressOD.IsCancelled){
+					return;
+				}
 			}
 			report.IsLandscape=checkHasDateLastPay.Checked;
 			report.ReportName=Lan.g(this,"AGING OF ACCOUNTS RECEIVABLE REPORT");
@@ -283,26 +328,42 @@ namespace OpenPmsDental{
 				report.AddSubTitle("Clinics",string.Join(", ",listClin.GetListSelected<Clinic>().Select(x => x.Abbr)));
 			}
 			//Patient Account Aging Query-----------------------------------------------
-			bool isWoEstIncluded=true;
-			if(checkAgeWriteoffs.Checked && tableAging.Select().All(x => Math.Abs(PIn.Double(x["InsWoEst"].ToString()))<=0.005)) {
-				tableAging.Columns.Remove("InsWoEst");
-				isWoEstIncluded=false;
+			string titleQuery="Date "+DateTime.Today.ToShortDateString();
+			string headingName=radioGroupByFam.Checked ? "Guarantor" : "Patient";
+			int widthName=checkAgeWriteoffs.Checked ? 135 : 140;
+			string headingWriteOff="-W/O "+(checkAgeWriteoffs.Checked ? "Change" : "Est");
+			int widthWriteOff=checkAgeWriteoffs.Checked ? 85 : 80;
+			if(IsByApi()) {
+				try {
+					AddBalances(report,reportAnswerTable,titleQuery,headingName,widthName,headingWriteOff,widthWriteOff);
+				}
+				catch(ApiException ex) {//an answer without a column or a sum
+					ReportRunL.Tell("AgingAR",ex);
+					return;
+				}
 			}
-			QueryObject query=report.AddQuery(tableAging,"Date "+DateTime.Today.ToShortDateString());
-			query.AddColumn((radioGroupByFam.Checked?"Guarantor":"Patient"),(checkAgeWriteoffs.Checked?135:140),FieldValueType.String);
-			query.AddColumn("0-30 Days",80,FieldValueType.Number);
-			query.AddColumn("31-60 Days",80,FieldValueType.Number);
-			query.AddColumn("61-90 Days",80,FieldValueType.Number);
-			query.AddColumn("> 90 Days",80,FieldValueType.Number);
-			query.AddColumn("Total",80,FieldValueType.Number);
-			if(isWoEstIncluded) {
-				query.AddColumn("-W/O "+(checkAgeWriteoffs.Checked?"Change":"Est"),(checkAgeWriteoffs.Checked?85:80),FieldValueType.Number);
-			}
-			query.AddColumn("-Ins Est",80,FieldValueType.Number);
-			query.AddColumn("=Patient",80,FieldValueType.Number);
-			if(checkHasDateLastPay.Checked) {
-				query.AddColumn("",10);//add some space between the right alligned amounts and the left alligned date
-				query.AddColumn("Last Pay Date",90,FieldValueType.Date);
+			else {
+				bool isWoEstIncluded=true;
+				if(checkAgeWriteoffs.Checked && tableAging.Select().All(x => Math.Abs(PIn.Double(x["InsWoEst"].ToString()))<=0.005)) {
+					tableAging.Columns.Remove("InsWoEst");
+					isWoEstIncluded=false;
+				}
+				QueryObject query=report.AddQuery(tableAging,titleQuery);
+				query.AddColumn(headingName,widthName,FieldValueType.String);
+				query.AddColumn("0-30 Days",80,FieldValueType.Number);
+				query.AddColumn("31-60 Days",80,FieldValueType.Number);
+				query.AddColumn("61-90 Days",80,FieldValueType.Number);
+				query.AddColumn("> 90 Days",80,FieldValueType.Number);
+				query.AddColumn("Total",80,FieldValueType.Number);
+				if(isWoEstIncluded) {
+					query.AddColumn(headingWriteOff,widthWriteOff,FieldValueType.Number);
+				}
+				query.AddColumn("-Ins Est",80,FieldValueType.Number);
+				query.AddColumn("=Patient",80,FieldValueType.Number);
+				if(checkHasDateLastPay.Checked) {
+					query.AddColumn("",10);//add some space between the right alligned amounts and the left alligned date
+					query.AddColumn("Last Pay Date",90,FieldValueType.Date);
+				}
 			}
 			report.AddPageNum();
 			report.AddGridLines();
@@ -312,6 +373,30 @@ namespace OpenPmsDental{
 			using FormReportComplex FormR=new FormReportComplex(report);
 			FormR.ShowDialog();
 			DialogResult=DialogResult.OK;
+		}
+
+		///<summary>The same columns, from the answer. It has the write-offs when the report shows them.</summary>
+		private void AddBalances(ReportComplex report,ReportAnswerTable reportAnswerTable,string title,string headingName,int widthName,string headingWriteOff,int widthWriteOff) {
+			if(reportAnswerTable==null) {
+				throw ReportAnswer.MakeInvalid("the table Balances");
+			}
+			bool isPatNumShown=PrefC.GetBool(PrefName.ReportsShowPatNum);
+			QueryObject query=report.AddQuery(reportAnswerTable,title);
+			query.AddColumn(headingName,widthName,x => (isPatNumShown ? x.GetNum("PatNum")+" - " : "")+x.GetText("Patient"));
+			query.AddColumn("0-30 Days",80,"Bal0To30",FieldValueType.Number);
+			query.AddColumn("31-60 Days",80,"Bal31To60",FieldValueType.Number);
+			query.AddColumn("61-90 Days",80,"Bal61To90",FieldValueType.Number);
+			query.AddColumn("> 90 Days",80,"BalOver90",FieldValueType.Number);
+			query.AddColumn("Total",80,"BalTotal",FieldValueType.Number);
+			if(reportAnswerTable.HasColumn("InsWriteOffEst")) {
+				query.AddColumn(headingWriteOff,widthWriteOff,"InsWriteOffEst",FieldValueType.Number);
+			}
+			query.AddColumn("-Ins Est",80,"InsPayEst",FieldValueType.Number);
+			query.AddColumn("=Patient",80,"PatientPortion",FieldValueType.Number);
+			if(checkHasDateLastPay.Checked) {
+				query.AddColumn("",10,x => "");//add some space between the right alligned amounts and the left alligned date
+				query.AddColumn("Last Pay Date",90,"DateLastPay",FieldValueType.Date);
+			}
 		}
 
 	}
