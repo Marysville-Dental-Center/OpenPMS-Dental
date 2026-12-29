@@ -256,7 +256,7 @@ namespace ApiTrialTests.Actions {
 		}
 
 		private static List<Schedule> GetHolidays() {
-			return Schedules.GetAllHolidaysForDateRange(Day().AddDays(1),Day().AddDays(1),new List<long>());
+			return Schedules.GetAllHolidaysForDateRange(Day().AddDays(1),Day().AddDays(1),includePNotes:true,includeCNotes:true,clinicNum:0);
 		}
 
 		private static void PasteOnTheDayAfter(TrialContext trialContext) {
