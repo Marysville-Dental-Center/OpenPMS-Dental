@@ -89,7 +89,7 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>Fills in what each plan was to charge for each of its items, by the plan's own calculation (PayPlanProductionEntry), so that a plan that charged by it is never overcharged: Fix writes
-		///charges. Empty for an item that is no longer in the database, unless the plan has an amount of its own for it.</summary>
+		///charges. Empty for an item that is no longer in the database, also when the plan has an amount of its own for it: nothing more is charged for it.</summary>
 		private static void SetPlanAmounts(DataTable table,List<PayPlanProductionEntry> listPayPlanProductionEntries) {
 			Dictionary<long,PayPlanProductionEntry> dictEntries=listPayPlanProductionEntries.ToDictionary(x => x.LinkedCredit.PayPlanLinkNum);
 			string[] arrayColumns=new[] { "patPortion","patPortionOnPlan","amtOvercharged","amtOverpaid" };
@@ -99,15 +99,14 @@ namespace OpenPmsDentalBusiness {
 			}
 			foreach(DataRow row in table.Rows) {
 				dictEntries.TryGetValue(row.Field<long>("PayPlanLinkNum"),out PayPlanProductionEntry entry);
-				double amountOverride=row.Field<double>("AmountOverride");
-				if(entry==null && amountOverride==0) {
+				if(entry==null) {
 					foreach(string column in arrayColumns) {
 						row[column]=DBNull.Value;
 					}
 					continue;
 				}
-				double amountOnPlan=entry==null ? amountOverride : (double)Math.Round(entry.GetAmountAttached(),2);
-				row["patPortion"]=entry==null ? DBNull.Value : (object)Math.Round((double)entry.AmountOriginal+row.Field<double>("patPaidOutsidePlan"),2);
+				double amountOnPlan=(double)Math.Round(entry.GetAmountAttached(),2);
+				row["patPortion"]=Math.Round((double)entry.AmountOriginal+row.Field<double>("patPaidOutsidePlan"),2);
 				row["patPortionOnPlan"]=amountOnPlan;
 				row["amtOvercharged"]=Math.Abs(Math.Min(Math.Round(amountOnPlan-row.Field<double>("planDebits"),2),0));
 				row["amtOverpaid"]=Math.Abs(Math.Min(Math.Round(amountOnPlan-row.Field<double>("patPaidOnPlan"),2),0));

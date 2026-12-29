@@ -394,6 +394,34 @@ namespace BPAYTests {
 			}
 		}
 
+		///<summary>A plan charged 110.00 for work of 100.00. It also has an adjustment that is gone from the database, with an amount of its own of 50.00: that hides nothing. Fix takes back the 10.00, and
+		///nothing for what is gone.</summary>
+		[DataTestMethod]
+		[DataRow(0)]
+		[DataRow(20)]
+		public void OverchargedReport_AnItemThatIsGone_CountsForNothing(double amountChargedForGone) {
+			SetVersion(PayPlanVersions.AgeCreditsAndDebits);
+			TwoFamilies families=Create(false,amtPayer:0,amtPeriod:100);
+			DataCore.NonQ("UPDATE payplancharge SET Principal=110 WHERE PayPlanNum="+POut.Long(families.PayPlan.PayPlanNum));
+			Adjustment adjustment=AdjustmentT.MakeAdjustment(families.Patient.PatNum,70,adjType:Defs.GetPositiveAdjTypes()[0].DefNum,provNum:families.Patient.PriProv);
+			PayPlanLinks.Insert(new PayPlanLink { PayPlanNum=families.PayPlan.PayPlanNum,LinkType=PayPlanLinkType.Adjustment,FKey=adjustment.AdjNum,AmountOverride=50 });
+			if(amountChargedForGone!=0) {
+				PayPlanCharges.Insert(PayPlanEdit.CreateDebitChargeDynamic(families.PayPlan,Patients.GetFamily(families.Patient.PatNum),families.Patient.PriProv,0,amountChargedForGone,0,DateTime.Today,"",
+					adjustment.AdjNum,PayPlanLinkType.Adjustment));
+			}
+			DataTable GetReport() {
+				return RpDPPOvercharged.GetDPPOvercharged(DateTime.Today.AddMonths(-1),DateTime.Today,new List<long>(),new List<long>(),families.Patient.PatNum);
+			}
+			Assert.AreEqual(0,GetReport().Rows.Count,"50.00 more may be charged.");
+			DataCore.NonQ("DELETE FROM adjustment WHERE AdjNum="+POut.Long(adjustment.AdjNum));
+			DataRow row=GetReport().Select().Single();
+			Assert.AreEqual("procedure 10",(PIn.Long(row["FKey"].ToString())==families.Procedure!.ProcNum ? "procedure " : "gone ")+Convert.ToDouble(row["amtOvercharged"],CultureInfo.InvariantCulture)
+				.ToString("0.##",CultureInfo.InvariantCulture));
+			Assert.AreEqual(1,PayPlans.GetOverChargedPayPlans(new List<long> { families.PayPlan.PayPlanNum }).Count,"The warning.");
+			DataTable table=RpPayPlan.GetPayPlanTable(DateTime.Today,DateTime.Today,new List<long>(),new List<long>(),true,DisplayPayPlanType.Both,false,false,false,true).Tables["Clinic"]!;
+			Assert.AreEqual(100,PIn.Double(table.Select().Single(x => x["guarantor"].ToString()==families.Guarantor.GetNameLF())["princ"].ToString()),0.001,"The Payment Plans report.");
+		}
+
 		///<summary>One procedure on two plans, 60.00 charged by each: neither charges more than its 100.00.</summary>
 		[TestMethod]
 		public void OverchargedWarning_CountsEachPlansOwnCharges() {

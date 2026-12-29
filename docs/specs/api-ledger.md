@@ -1145,7 +1145,8 @@ them, and these had drifted apart. All of them use one query now, `PayPlanProduc
 101. `RpDPPOvercharged` and `DI/PayPlans.cs`, `GetOverChargedPayPlans` (the warning in a plan's window and in the Account) worked out for themselves what a plan was to charge, without the limits of 97 and 98 and without a planned
     procedure's discount and sales tax. The report's **Fix** writes charges, so it would have taken back what a plan had charged rightly. Example: an adjustment of 100.00 on a plan that has charged it, then 10.00 paid on the adjustment itself:
     overcharged by 10.00, and Fix wrote a charge of -10.00. **Fixed:** both use the plan's own calculation (`PayPlanProductionEntry.GetProductionForLinks`): a plan that charged by its own rule isn't in the report, and Fix changes nothing in it.
-    The warning also counted another plan's charges for the same procedure; it counts the plan's own.
+    The warning also counted another plan's charges for the same procedure; it counts the plan's own. An item that is no longer in the database, but has an amount of its own on the plan, counts for nothing everywhere: the plan charges
+    nothing more for it. The report counted that amount. Example: 110.00 charged for work of 100.00, and an adjustment that is gone with 50.00 on the plan: the report didn't list the plan, though the warning came. It lists the 10.00.
 102. `RpServiceDateView` had no row for the **write-off of a capitation claim** (status CapClaim), and `Procedures.GetRemainingProcsForFamilies` (what Unearned Income can use money for) left out its write-off and its payment. Example: work
     of 100.00, a capitation claim paid 20.00 and wrote off 15.00: the aging says 65.00, the view said 80.00, and 100.00 were left for Unearned Income. **Fixed:** both count it; in the view it is an actual write-off, not an estimate.
 103. `RpServiceDateView` put a plan's money on the **wrong person**. **Fixed:** as in the aging and in the Account.
