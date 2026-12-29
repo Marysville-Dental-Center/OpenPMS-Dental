@@ -393,6 +393,7 @@ procedurelog	SecDateEntry	insert	now
 procedurelog	SecUserNumEntry	OpenPmsDentalBusiness/Data Interface/Procedures.cs Insert	Security.CurUser.UserNum
 procedurelog	TaxAmt	OpenPmsDentalBusiness/Data Interface/Procedures.cs Insert	(double)AvaTax.GetEstimate(procedure.CodeNum,procedure.PatNum,procedure.ProcFee)
 procedurelog	UnitQty	OpenPmsDental/Main Modules/ControlAccount.cs AddProcAndValidate	1
+procedurelog	UnitQty	OpenPmsDentalBusiness/Api/Clinical/ChartModuleReads.cs ToProcedure	procedure.UnitQty??0
 procedurelog	UnitQty	OpenPmsDentalBusiness/Data Interface/Procedures.cs GetCompletedForDateRangeLimited	PIn.Int(row["UnitQty"].ToString())
 procedurelog	UnitQty	OpenPmsDentalBusiness/Data Interface/Procedures.cs GetForProcTPs	PIn.Int(row["UnitQty"].ToString())
 procedurelog	UnitQty	OpenPmsDentalBusiness/Data Interface/SalesTaxProcs.cs CreateSalesTaxProcedure	1

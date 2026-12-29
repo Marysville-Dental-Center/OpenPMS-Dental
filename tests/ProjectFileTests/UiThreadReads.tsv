@@ -40,14 +40,14 @@ ControlAccount	67
 ControlAppt	45
 ControlApptPanel	10
 ControlCameraSession	5
-ControlChart	77
+ControlChart	79
 ControlFamily	43
 ControlFamilyEcw	1
 ControlImageDisplay	37
 ControlImageEnhance	4
 ControlImages	29
 ControlManage	8
-ControlTreat	53
+ControlTreat	52
 ControlVideoPlayer	3
 CrmHost	3
 CrmTextPictureSave	2
@@ -417,7 +417,7 @@ FormProcCodeEdit	3
 FormProcCodeEditMore	1
 FormProcCodes	5
 FormProcCodesOther	1
-FormProcEdit	47
+FormProcEdit	48
 FormProcEditAll	19
 FormProcGroup	8
 FormProcLockTool	1
