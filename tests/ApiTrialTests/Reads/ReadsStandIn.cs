@@ -22,7 +22,7 @@ using OpenPmsTestsShared;
 namespace ApiTrialTests.Reads {
 	public sealed partial class ReadsStandIn:IDisposable {
 		private const string MARK="reads-stand-in";
-		private static readonly ApiRowTable[] _arrayTables=new[] { ApiRowTables.Get<PatField>(),ApiRowTables.Get<VaccinePat>(),ApiRowTables.Get<VaccineObs>(),
+		private static readonly ApiRowTable[] _arrayTables=new[] { ApiRowTables.Get<PatField>(),ApiRowTables.Get<VaccinePat>(),ApiRowTables.Get<VaccineObs>(),ApiRowTables.Get<OpenPmsDentalBusiness.Procedure>(),
 			ApiRowTables.Get<OpenPmsDentalBusiness.InsPlan>(),ApiRowTables.Get<OpenPmsDentalBusiness.Benefit>(),ApiRowTables.Get<OpenPmsDentalBusiness.InsSub>(),ApiRowTables.Get<OpenPmsDentalBusiness.PatPlan>(),
 			ApiRowTables.Get<OpenPmsDentalBusiness.ClaimProc>(),ApiRowTables.Get<OpenPmsDentalBusiness.InsPending>(),
 			ApiRowTables.Get<SupplyNeeded>(),ApiRowTables.Get<SupplyProcCode>(),ApiRowTables.Get<Equipment>() };
@@ -118,7 +118,7 @@ namespace ApiTrialTests.Reads {
 					if(path.StartsWith("/definitions",StringComparison.Ordinal)) {
 						return AnswerDefinition(recordedRequest,path);
 					}
-					ApiOperation? apiOperation=ReadLists.All.SelectMany(x => x.Operations).FirstOrDefault(x => x.Method==recordedRequest.Method && System.Text.RegularExpressions.Regex.IsMatch(path,"^"+System.Text.RegularExpressions.Regex.Replace(x.PathTemplate,@"\{(PatNum|ProgramNum|CreditCardNum|ClaimPaymentNum|DepositNum|AdjNum|OrthoCaseNum)\}","[0-9]+").Replace("{Report}","[A-Za-z]+")+"$"));
+					ApiOperation? apiOperation=ReadLists.All.SelectMany(x => x.Operations).FirstOrDefault(x => x.Method==recordedRequest.Method && System.Text.RegularExpressions.Regex.IsMatch(path,"^"+System.Text.RegularExpressions.Regex.Replace(x.PathTemplate,@"\{(PatNum|ProgramNum|CreditCardNum|ClaimPaymentNum|DepositNum|AdjNum|OrthoCaseNum|PayPlanNum)\}","[0-9]+").Replace("{Report}","[A-Za-z]+")+"$"));
 					if(apiOperation==null) {
 						return null;
 					}
@@ -151,7 +151,7 @@ namespace ApiTrialTests.Reads {
 						: apiOperation==ApiOperations.CountUnusedInsPlans ? new JsonObject { ["Count"]=GetNums(mySqlConnection,"SELECT COUNT(*) FROM insplan LEFT JOIN inssub ON inssub.PlanNum=insplan.PlanNum "
 							+"WHERE inssub.InsSubNum IS NULL AND insplan.IsHidden=0")[0] }
 						: apiOperation==ApiOperations.ListUserodApptViews ? MakeUserViews(mySqlConnection,dictQuery)
-						: AnswerInsPayments(mySqlConnection,apiOperation,path,dictQuery)??AnswerAccountPayments(mySqlConnection,apiOperation,path,dictQuery)??AnswerOrtho(mySqlConnection,apiOperation,path,dictQuery)??MakePage(mySqlConnection,_arrayTables.Single(x => x.List!.OperationId==apiOperation.OperationId),dictQuery);
+						: AnswerInsPayments(mySqlConnection,apiOperation,path,dictQuery)??AnswerAccountPayments(mySqlConnection,apiOperation,path,dictQuery)??AnswerPayPlans(mySqlConnection,apiOperation,path,dictQuery)??AnswerOrtho(mySqlConnection,apiOperation,path,dictQuery)??MakePage(mySqlConnection,_arrayTables.Single(x => x.List!.OperationId==apiOperation.OperationId),dictQuery);
 					if(jsonObject["code"]!=null) {
 						return MakeAnswer((int)jsonObject["status"]!,jsonObject,"application/problem+json");
 					}

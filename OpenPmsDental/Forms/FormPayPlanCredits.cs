@@ -256,16 +256,7 @@ namespace OpenPmsDental {
 			if(Security.IsGlobalDateLock(EnumPermType.PayPlanEdit,PIn.Date(textDate.Text))) {
 				return;
 			}
-			//There will be no FauxAccountEntries for procedures associated to a dynamic payment plans that do not have any debits.
-			//If that is a scenario that requires the user be blocked then we need to get all of the PayPlanNums associated to the patient and then
-			//grab all of the Procedure payment plan links for said plans (credits) regardless of the payment plan charges in the database (debits).
-			//For now, we can assume that users are not going to have multiple different payment plans (patient and dynamic) associated to the same proc.
-			List<long> listProcNumsDynamicPayPlan=_constructResults.ListAccountEntries.FindAll(x => x.GetType()==typeof(FauxAccountEntry)
-					&& ((FauxAccountEntry)x).IsDynamic
-					&& x.ProcNum > 0)
-				.Select(x => x.ProcNum)
-				.Distinct()
-				.ToList();
+			List<long> listProcNumsDynamicPayPlan=GetProcNumsDynamicPayPlan(listPayPlanEntriesSelected);
 			if(listPayPlanEntriesSelected.Count==0 ) {
 				if(PrefC.GetInt(PrefName.RigorousAccounting)==(int)RigorousAccounting.EnforceFully) { //if they have none selected
 					MsgBox.Show(this,"All treatment credits (excluding adjustments) must have a procedure.");

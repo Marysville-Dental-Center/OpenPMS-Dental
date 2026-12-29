@@ -903,8 +903,8 @@ namespace OpenPmsDental{
 		private bool AdjustPatPayPlanChargesForClose() {
 			List<Procedure> listCreditedProcedures=null;
 			bool isAnyPlanned;
-			if(_apiDialog!=null) {//the credit of a procedure that is not completed has no date yet
-				isAnyPlanned=_listPayPlanCharges.Any(x => x.ChargeType==PayPlanChargeType.Credit && x.ProcNum!=0 && x.ChargeDate.Date==DateTime.MaxValue.Date);
+			if(_apiDialog!=null) {
+				isAnyPlanned=_listPayPlanCharges.Any(x => x.ChargeType==PayPlanChargeType.Credit && x.ProcNum!=0 && IsCreditPlanned(x));
 			}
 			else {
 				List<long> listCreditedProcNums=_listPayPlanCharges.Where(x => x.ProcNum!=0).Select(x => x.ProcNum).ToList();

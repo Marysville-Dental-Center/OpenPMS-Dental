@@ -355,7 +355,9 @@ namespace OpenPmsDental {
 				formClaimEdit.ShowDialog();
 			}
 			else if(ServiceDateViews.IsPayPlanType(row.TranType)) {
-				PayPlan payPlan=PayPlans.GetOne(row.ParentNum);
+				if(!PayPlanL.TryGetToOpen(FindForm(),row.ParentNum,_dataSetMain.Tables["payplan"],out PayPlan payPlan)) {
+					return;
+				}
 				if(payPlan==null) {
 					MsgBox.Show(this,"This pay plan has been deleted by another user.");
 					return;

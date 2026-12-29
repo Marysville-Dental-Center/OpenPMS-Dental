@@ -698,7 +698,9 @@ namespace OpenPmsDental {
 				}
 			}
 			else if(table.Rows[e.Row]["PayPlanNum"].ToString()!="0") {
-				PayPlan payplan=PayPlans.GetOne(PIn.Long(table.Rows[e.Row]["PayPlanNum"].ToString()));
+				if(!PayPlanL.TryGetToOpen(FindForm(),PIn.Long(table.Rows[e.Row]["PayPlanNum"].ToString()),_dataSetMain.Tables["payplan"],out PayPlan payplan)) {
+					return;
+				}
 				if(payplan==null) {
 					MsgBox.Show(this,"This pay plan has been deleted by another user.");
 					ModuleSelected(_patient.PatNum,IsFamilySelected());
@@ -871,7 +873,9 @@ namespace OpenPmsDental {
 				return;
 			}
 			//Payment plan
-			PayPlan payPlan=PayPlans.GetOne(PIn.Long(dataRow["PayPlanNum"].ToString()));
+			if(!PayPlanL.TryGetToOpen(FindForm(),PIn.Long(dataRow["PayPlanNum"].ToString()),_dataSetMain.Tables["payplan"],out PayPlan payPlan)) {
+				return;
+			}
 			if(payPlan==null) {
 				MsgBox.Show(this,"This pay plan has been deleted by another user.");
 				ModuleSelected(_patient.PatNum,IsFamilySelected());

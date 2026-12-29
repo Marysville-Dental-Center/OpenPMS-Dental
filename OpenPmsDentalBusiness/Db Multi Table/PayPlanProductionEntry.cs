@@ -92,7 +92,7 @@ namespace OpenPmsDentalBusiness {
 			AmountOverride=(decimal)credit.AmountOverride;
 			AmountRemaining=(AmountOverride==0)?AmountOriginal:AmountOverride;
 			CreditDate=credit.SecDateTEntry;
-			Description=$"{ProcedureCodes.GetStringProcCode(proc.CodeNum,doThrowIfMissing:false)}: {Procedures.GetDescription(proc)} - Procedure Status: {proc.ProcStatus}";
+			Description=GetDescription(proc,Procedures.GetDescription(proc));
 			IsProcedureCompleted=ProcStat.C==proc.ProcStatus;
 			LinkType=PayPlanLinkType.Procedure;
 		}
@@ -129,6 +129,11 @@ namespace OpenPmsDentalBusiness {
 			payPlanProductionEntry.AmountOverride=(decimal)payPlanLink.AmountOverride;
 			payPlanProductionEntry.AmountRemaining=payPlanProductionEntry.AmountOverride==0 ? AmountOriginal : payPlanProductionEntry.AmountOverride;
 			return payPlanProductionEntry;
+		}
+
+		public static string GetDescription(Procedure proc,string descript) {
+			Meth.NoCheckMiddleTierRole();
+			return $"{ProcedureCodes.GetStringProcCode(proc.CodeNum,doThrowIfMissing:false)}: {descript} - Procedure Status: {proc.ProcStatus}";
 		}
 
 		public decimal GetAmountAttached() {

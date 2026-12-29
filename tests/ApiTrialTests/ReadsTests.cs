@@ -302,7 +302,31 @@ INSERT INTO payplanlink (PayPlanLinkNum,PayPlanNum,LinkType,FKey) VALUES (800032
 INSERT INTO recurringcharge (RecurringChargeNum,PatNum,ClinicNum,DateTimeCharge,ChargeStatus,FamBal,PayPlanDue,TotalDue,RepeatAmt,ChargeAmt,UserNum,PayNum,CreditCardNum,ErrorMsg) VALUES
   (8000321,8000321,6000001,NOW() - INTERVAL 1 DAY,1,150.5,0,150.5,50,50,6000001,8000321,8000001,''),(8000322,8000322,6000002,NOW() - INTERVAL 1 DAY,3,80,20.25,100.25,60,60,0,0,8000002,'Sample: declined'),
   (8000323,8000322,0,NOW() - INTERVAL 2 DAY,2,80,0,80,60,60,0,0,8000002,'Sample: no answer'),(8000324,8000999,6000001,NOW() - INTERVAL 3 DAY,1,10,0,10,10,10,0,8000322,8000001,''),
-  (8000325,8000321,6000003,NOW() - INTERVAL 4 DAY,0,10,0,10,10,10,6000001,0,8000001,''),(8000326,8000321,6000001,NOW() - INTERVAL 100 DAY,1,45,0,45,45,45,0,8000998,8000001,'');"+SQL_ORTHO;
+  (8000325,8000321,6000003,NOW() - INTERVAL 4 DAY,0,10,0,10,10,10,6000001,0,8000001,''),(8000326,8000321,6000001,NOW() - INTERVAL 100 DAY,1,45,0,45,45,45,0,8000998,8000001,'');"+SQL_PLANS+SQL_ORTHO;
+
+		///<summary>Older payment plans: a patient's with a planned procedure, payments and a guarantor of another family; a closed one; an insurance's with a payment that is on no check yet.</summary>
+		private const string SQL_PLANS=@"
+INSERT INTO procedurelog (ProcNum,PatNum,ProcDate,ProcStatus,ProcFee,UnitQty,ToothNum,Surf,ProvNum,CodeNum,ClinicNum) VALUES
+  (8000131,8000321,CURDATE(),1,250,1,'14','MOD',1,(SELECT MIN(CodeNum) FROM procedurecode),6000001),(8000132,8000321,CURDATE() - INTERVAL 60 DAY,2,300,1,'','',2,(SELECT MIN(CodeNum)+1 FROM procedurecode),6000001);
+INSERT INTO payplan (PayPlanNum,PatNum,Guarantor,PayPlanDate,Note,IsDynamic,CompletedAmt,NumberOfPayments,PayAmt,IsClosed,PlanNum,InsSubNum) VALUES
+  (8000331,8000321,8000322,CURDATE() - INTERVAL 50 DAY,'Sample terms',0,300,5,0,0,0,0),(8000332,8000321,8000321,CURDATE() - INTERVAL 90 DAY,'',0,50,1,50,1,0,0),
+  (8000333,8000321,0,CURDATE() - INTERVAL 50 DAY,'',0,100,2,0,0,@plan,8000321);
+INSERT INTO payplancharge (PayPlanChargeNum,PayPlanNum,Guarantor,PatNum,ChargeDate,Principal,Interest,Note,ProvNum,ClinicNum,ChargeType,ProcNum) VALUES
+  (8000331,8000331,8000322,8000321,CURDATE() - INTERVAL 45 DAY,100,1.5,'',1,6000001,0,0),(8000332,8000331,8000322,8000321,CURDATE() - INTERVAL 15 DAY,100,1.25,'',1,6000001,0,0),
+  (8000333,8000331,8000322,8000321,CURDATE() + INTERVAL 15 DAY,350,0,'',1,-1,0,0),(8000334,8000331,8000321,8000321,CURDATE() - INTERVAL 50 DAY,300,0,'Sample credit',1,6000001,1,8000132),
+  (8000335,8000331,8000321,8000321,'9999-12-31',250,0,'',1,6000001,1,8000131),(8000336,8000332,8000321,8000321,CURDATE() - INTERVAL 80 DAY,50,0,'Close Out Charge',1,6000001,0,0),
+  (8000337,8000333,0,8000321,CURDATE() - INTERVAL 45 DAY,100,0,'',1,6000001,0,0);
+INSERT INTO payment (PayNum,PayType,PayDate,PayAmt,CheckNum,BankBranch,PatNum,ClinicNum,DateEntry) VALUES (8000331,8000001,CURDATE() - INTERVAL 40 DAY,130,'2101','',8000322,6000001,CURDATE() - INTERVAL 40 DAY);
+INSERT INTO paysplit (SplitNum,SplitAmt,PatNum,ProcDate,PayNum,ProvNum,DatePay,DateEntry,ClinicNum,PayPlanNum,PayPlanChargeNum) VALUES
+  (8000341,101.5,8000321,CURDATE(),8000331,1,CURDATE() - INTERVAL 40 DAY,CURDATE() - INTERVAL 40 DAY,6000001,8000331,8000331),(8000342,20,8000321,CURDATE(),8000331,1,CURDATE() - INTERVAL 40 DAY,CURDATE() - INTERVAL 40 DAY,6000001,8000332,8000336),
+  (8000343,7,8000321,CURDATE(),8000997,1,CURDATE() - INTERVAL 30 DAY,CURDATE() - INTERVAL 30 DAY,6000001,8000331,8000332),(8000344,8.5,8000321,CURDATE(),8000331,1,CURDATE() - INTERVAL 40 DAY,CURDATE() - INTERVAL 40 DAY,6000001,0,0);
+UPDATE claimproc SET PayPlanNum=8000333 WHERE ClaimProcNum IN (8000322,8000323,8000327);
+UPDATE payplan SET PayAmt=20,DatePayPlanStart=CURDATE() - INTERVAL 40 DAY,ChargeFrequency=3,DynamicPayPlanTPOption=1,APR=6,Note='Sample dynamic terms' WHERE PayPlanNum=8000321;
+INSERT INTO procedurelog (ProcNum,PatNum,ProcDate,ProcStatus,ProcFee,UnitQty,ToothNum,Surf,ProvNum,CodeNum,ClinicNum) VALUES
+  (8000133,8000321,CURDATE() - INTERVAL 45 DAY,2,90,1,'19','O',1,(SELECT MIN(CodeNum) FROM procedurecode),6000001),(8000134,8000321,CURDATE(),1,77.5,1,'20','',1,(SELECT MIN(CodeNum) FROM procedurecode),6000001);
+INSERT INTO payplanlink (PayPlanLinkNum,PayPlanNum,LinkType,FKey) VALUES (8000322,8000321,"+PAYPLAN_PROCEDURE+@",8000133),(8000323,8000321,"+PAYPLAN_PROCEDURE+@",8000134);
+INSERT INTO payplancharge (PayPlanChargeNum,PayPlanNum,Guarantor,PatNum,ChargeDate,Principal,Interest,Note,ProvNum,ClinicNum,ChargeType,LinkType,FKey) VALUES
+  (8000341,8000321,8000321,8000321,CURDATE() - INTERVAL 40 DAY,20,0,'',1,6000001,0,"+PAYPLAN_PROCEDURE+@",8000133);";
 
 		///<summary>Automatic ortho claims: a patient with two coverages that are due, of two bandings of which the first counts, with claims sent; one in another clinic, by a code of the plan's own, and with one that is not due yet;
 		///and one without a banding. Two ortho cases: one with a payment plan, two visits in another order than their numbers and an attachment whose procedure is gone, and a transfer. An ortho chart that somebody holds, with
@@ -381,6 +405,7 @@ INSERT INTO reconcile (ReconcileNum,AccountNum,StartingBal,EndingBal,DateReconci
 INSERT INTO transactioninvoice (TransactionInvoiceNum,FileName,InvoiceData,FilePath) VALUES (8000001,'sample.txt','U2FtcGxl','');
 INSERT INTO deposit (DepositNum,DateDeposit,BankAccountInfo,Amount,Memo,Batch,DepositAccountNum,IsSentToQuickBooksOnline) VALUES (8000001,@january,'',80,'','',0,0);";
 		private const string PAYPLAN_ADJUSTMENT="1";
+		private const string PAYPLAN_PROCEDURE="2";
 		private const string ASSET="0";
 		private const string INCOME="3";
 
@@ -698,6 +723,22 @@ INSERT INTO deposit (DepositNum,DateDeposit,BankAccountInfo,Amount,Memo,Batch,De
 				}
 				jsonObject["Lock"]!["Holder"]="Free";
 			},"DIFFERENT",@"result\.Cells\.FieldValue",@"PatNum 8000401.*result\.Facts\.Value \(row UserNumLocked");
+		}
+
+		///<summary>A payment on a plan that is missing, a charge's day, and what is left of a procedure.</summary>
+		[TestMethod]
+		public void APaymentPlan_AndItsCredits_ThatAreWrong_AreFound() {
+			AssertFound(PayPlanTrialReads.PLAN,TrialUser.FrontDesk,x => x.ActionOnAnswer=(operationId,jsonObject) => {
+				if((long)jsonObject["PayPlan"]!["PayPlanNum"]! ==8000331) {
+					jsonObject["Splits"]!.AsArray().RemoveAt(0);
+					jsonObject["Charges"]![0]!["ChargeDate"]="2026-01-01";
+				}
+			},"DIFFERENT",@"PayPlanNum 8000331: .*result\.Charges.*ChargeDate",@"PayPlanNum 8000331: .*result\.Payments",@"PayPlanNum 8000331: .*AmountPaid");
+			AssertFound(PayPlanTrialReads.CREDITS,TrialUser.Administrator,x => x.ActionOnAnswer=(operationId,jsonObject) => {
+				foreach(JsonNode? jsonNode in jsonObject["Charges"]!.AsArray().Where(y => (long)y!["ProcNum"]! ==8000131)) {
+					jsonNode!["LeftAttached"]=1.01m;
+				}
+			},"DIFFERENT",@"PayPlanNum 8000331, only what is attached: .*RemainingBefore");
 		}
 
 		///<summary>An amount in a row, and a sum that does not fit the rows: each is told by its place.</summary>

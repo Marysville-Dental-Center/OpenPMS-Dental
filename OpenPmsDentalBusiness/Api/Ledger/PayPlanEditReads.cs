@@ -5,6 +5,7 @@
 using System;
 using System.Collections.Generic;
 using System.Data;
+using System.Globalization;
 using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -78,8 +79,13 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		public DataTable TableInsurancePayments { get; }
 		///<summary>A dynamic plan's charges to come.</summary>
 		public List<PayPlanCharge> ListProjected { get; }
-		///<summary>Those that a dynamic plan is for. Whole rows, asked for beside the answer, which does not say whether one is completed.</summary>
+		///<summary>Those that a dynamic plan is for and whose status is not in the answer (an API of before): whole rows, asked for beside it.</summary>
 		public List<Procedure> ListProcedures { get; }
+		///<summary>The status of each procedure of an older plan's credits. Null: the answer doesn't have them.</summary>
+		public IReadOnlyDictionary<long,ProcStat>? CreditedProcedures { get; }
+		private readonly Dictionary<long,ProcStat> _dictStatusesProduction;
+		///<summary>Null: the answer doesn't have them.</summary>
+		private readonly List<DateTime>? _listDatesSkipped;
 		///<summary>Name, guarantor, provider and clinic of everybody in the answer.</summary>
 		public List<Patient> ListPatients { get; }
 		public Patient Patient { get; }
@@ -104,25 +110,43 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			WholeETag=Answer.WholeETag??"";
 			ListProjected=new List<PayPlanCharge>();
 			ListProcedures=new List<Procedure>();
+			//Three members that the client doesn't know yet, read from the answer itself; an API of before leaves them out.
+			_dictStatusesProduction=ReadStatuses(jsonObject,nameof(Answer.Production),"FKey");
+			CreditedProcedures=jsonObject.ContainsKey("CreditedProcedures") ? ReadStatuses(jsonObject,"CreditedProcedures","ProcNum") : null;
+			_listDatesSkipped=(jsonObject["PeriodsSkipped"] as JsonArray)?.Select(x => DateTime.TryParseExact((string?)x,"yyyy-MM-dd",CultureInfo.InvariantCulture,DateTimeStyles.None,out DateTime date) ? date
+				: throw ApiRowValues.MakeInvalidAnswer(apiOperation.OperationId,"PeriodsSkipped")).ToList();
 			if(payPlanEditQuestion.PayPlanNum>0) {
 				Stored=PayPlanSaves.ToStored(jsonObject,apiOperation);
 				if(Stored.PayPlanCur.PayPlanNum!=payPlanEditQuestion.PayPlanNum || WholeETag=="") {
 					throw ApiRowValues.MakeInvalidAnswer(apiOperation.OperationId,WholeETag=="" ? nameof(Answer.WholeETag) : nameof(Answer.PayPlan));
 				}
 				ListProjected=PayPlanProjections.ToPayPlanCharges(new PayPlanChargeList { Items=Answer.Projected },Stored.PayPlanCur);
-				List<long> listProcNums=Answer.Production.Where(x => x.LinkType==nameof(PayPlanLinkType.Procedure)).Select(x => x.FKey).Distinct().ToList();
+				List<long> listProcNums=Answer.Production.Where(x => x.LinkType==nameof(PayPlanLinkType.Procedure) && !_dictStatusesProduction.ContainsKey(x.FKey)).Select(x => x.FKey).Distinct().ToList();
 				if(listProcNums.Count>0) {
 					ListProcedures=ApiRows.List(new ProcedureFilter { ProcNums=listProcNums });
 				}
 			}
 			ListPaySplits=LedgerCalls.ToRows<PaySplit>(jsonObject[nameof(Answer.Splits)],apiOperation);
-			TablePaySplits=MakeTablePaySplits(apiOperation.OperationId);
+			TablePaySplits=MakeTablePaySplits();
 			TableInsurancePayments=MakeTableInsurancePayments();
 			AmtPaid=Stored?.PayPlanCur.PlanNum>0 ? (double)Answer.InsurancePayments.Sum(x => x.InsPayAmt) : (double)ListPaySplits.Sum(x => (decimal)x.SplitAmt);
 			ListPatients=Answer.Patients.Select(LedgerCalls.ToPatient).ToList();
 			Patient=ListPatients.Find(x => x.PatNum==Answer.PatNum)??throw ApiRowValues.MakeInvalidAnswer(apiOperation.OperationId,nameof(Answer.Patients));
 			HashSet<long> hashSetFamily=Answer.Patients.Where(x => x.IsInFamily).Select(x => x.PatNum).ToHashSet();
 			Family=new Family(ListPatients.FindAll(x => hashSetFamily.Contains(x.PatNum) || x==Patient).OrderByDescending(x => x.PatNum==x.Guarantor).ToList());
+		}
+
+		///<summary>Of the procedures whose status is there.</summary>
+		private Dictionary<long,ProcStat> ReadStatuses(JsonObject jsonObject,string name,string nameNum) {
+			Dictionary<long,ProcStat> dictStatuses=new Dictionary<long,ProcStat>();
+			foreach(JsonNode? jsonNode in jsonObject[name] as JsonArray??new JsonArray()) {
+				string? status=(string?)jsonNode?["ProcStatus"];
+				if(status==null) {
+					continue;
+				}
+				dictStatuses[(long)jsonNode![nameNum]!]=Enum.TryParse(status,out ProcStat procStat) ? procStat : throw ApiRowValues.MakeInvalidAnswer(Question.Operation.OperationId,name);
+			}
+			return dictStatuses;
 		}
 
 		///<summary>Null for somebody who is not in the answer.</summary>
@@ -135,12 +159,13 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			if(Answer.InsurancePlan==null) {
 				return "";
 			}
-			return GetInsuranceText(Answer.InsurancePlan.CarrierName,GetPatient(Answer.InsurancePlan.Subscriber)?.GetNameFL()??"");
+			return GetInsuranceText(Answer.InsurancePlan.CarrierName,GetPatient(Answer.InsurancePlan.Subscriber)?.GetNameFL()??"",
+				isOfOtherFamily:!Answer.Patients.Exists(x => x.PatNum==Answer.InsurancePlan.Subscriber && x.IsInFamily));
 		}
 
 		///<summary>As InsPlans.GetDescript.</summary>
-		public static string GetInsuranceText(string carrierName,string subscriberNameFL) {
-			return (carrierName.Length>20 ? carrierName.Substring(0,20)+"..." : carrierName)+" ("+subscriberNameFL+")";
+		public static string GetInsuranceText(string carrierName,string subscriberNameFL,bool isOfOtherFamily) {
+			return (isOfOtherFamily ? "(other fam):" : "")+(carrierName.Length>20 ? carrierName.Substring(0,20)+"..." : carrierName)+" ("+subscriberNameFL+")";
 		}
 
 		#region A dynamic plan
@@ -170,6 +195,12 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			}
 			DateTime dateProduction=payPlanProduction.DateProduction?.ToDateTime(TimeOnly.MinValue)??DateTime.MinValue;
 			if(payPlanLink.LinkType==PayPlanLinkType.Procedure) {
+				if(_dictStatusesProduction.TryGetValue(payPlanLink.FKey,out ProcStat procStat)) {
+					Procedure procedureOfAnswer=new Procedure { ProcNum=payPlanLink.FKey,PatNum=payPlanProduction.PatNum,ProcDate=dateProduction,ProvNum=payPlanProduction.ProvNum??0,ClinicNum=payPlanProduction.ClinicNum??0,
+						CodeNum=payPlanProduction.CodeNum??0,ToothNum=payPlanProduction.ToothNum,Surf="",ProcStatus=procStat };
+					return new PayPlanProductionEntry(procedureOfAnswer,payPlanLink,null,null,null,amountOriginal:payPlanProduction.Amount) {
+						Description=PayPlanProductionEntry.GetDescription(procedureOfAnswer,payPlanProduction.Descript) };//with its surfaces, which the answer has only there
+				}
 				Procedure procedure=ListProcedures.Find(x => x.ProcNum==payPlanLink.FKey)??new Procedure { ProcNum=payPlanLink.FKey,PatNum=payPlanProduction.PatNum,ProcDate=dateProduction,
 					ProvNum=payPlanProduction.ProvNum??0,ClinicNum=payPlanProduction.ClinicNum??0,CodeNum=payPlanProduction.CodeNum??0,ToothNum=payPlanProduction.ToothNum,ProcStatus=ProcStat.D };//deleted, it is not listed
 				return new PayPlanProductionEntry(procedure,payPlanLink,null,null,null,amountOriginal:payPlanProduction.Amount);
@@ -180,6 +211,9 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 
 		///<summary>The periods of the stored terms before the last charge to come that have neither a charge nor one to come: theirs was deleted or moved away.</summary>
 		private List<DateTime> GetDatesSkipped() {
+			if(_listDatesSkipped!=null) {
+				return _listDatesSkipped;
+			}
 			List<DateTime> listDatesSkipped=new List<DateTime>();
 			if(ListProjected.Count==0) {
 				return listDatesSkipped;
@@ -201,12 +235,13 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		}
 		#endregion A dynamic plan
 
-		private DataTable MakeTablePaySplits(string operationId) {
+		private DataTable MakeTablePaySplits() {
 			Dictionary<long,PayPlanEditWindowPaymentsItem> dictPayments=Answer.Payments.GroupBy(x => x.PayNum).ToDictionary(x => x.Key,x => x.First());
 			DataTable table=MakeTable(("PayNum",typeof(long)),("ProvNum",typeof(long)),("CheckNum",typeof(string)),("PayAmt",typeof(double)),("PayType",typeof(long)));
 			foreach(PaySplit paySplit in ListPaySplits) {
 				if(!dictPayments.TryGetValue(paySplit.PayNum,out PayPlanEditWindowPaymentsItem? payment)) {
-					throw ApiRowValues.MakeInvalidAnswer(operationId,nameof(Answer.Payments));
+					table.Rows.Add(paySplit.PayNum,paySplit.ProvNum,DBNull.Value,DBNull.Value,DBNull.Value);//its payment is gone, as with the database
+					continue;
 				}
 				table.Rows.Add(paySplit.PayNum,paySplit.ProvNum,payment.CheckNum,(double)payment.PayAmt,payment.PayType??0);
 			}

@@ -1064,6 +1064,7 @@ An old database can hold an empty date in another form than Open PMS writes toda
   - *A payment on an adjustment that is on a plan already:* $100.00 goes on the plan, then $10.00 is paid on the adjustment itself. When the plan is paid too, the account now shows $10.00 in the patient's favor; before, it showed $0.00.
   - *A plan that somebody of another family answers for:* a child's work of $100.00 is on it, and $30.00 is due. The credit of $100.00 is in the child's account only. Before, the other family's account and statement had it too and
     could end at -$70.00 instead of $30.00. A plan with the work of two family members is divided by the work. The same holds for payment plans that are not dynamic.
+- **View Tx Credits of an older payment plan** refuses a procedure that is on a dynamic payment plan also when that plan has not charged anything for it yet. Before, both plans took it off the account.
   - The Account, statements, the service date view, the aging reports and Payment Plans all use the plan's own amounts now. Balances of families with such plans can change with the first aging after the update.
 - **Super family statements:** a charge of a payment plan between two families of the super family is on the part of the family that pays it. Before, it was on both parts, so the total was too high. *Example:* $30.00 is due on such
   a plan; the statement asked for $60.00.

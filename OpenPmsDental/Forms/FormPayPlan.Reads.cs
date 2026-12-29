@@ -66,6 +66,12 @@ namespace OpenPmsDental {
 			return _apiDialog==null ? PayPlanCharges.GetForPayPlan(_payPlan.PayPlanNum) : _apiDialog.Data!.Stored!.ListCharges.Select(x => x.Copy()).ToList();
 		}
 
+		///<summary>By the status of its procedure; without that (added here, or an API of before) by its date: the credit of a procedure that is not completed has none yet.</summary>
+		private bool IsCreditPlanned(PayPlanCharge payPlanCharge) {
+			IReadOnlyDictionary<long,ProcStat>? dictStatuses=_apiDialog!.Data!.CreditedProcedures;
+			return dictStatuses!=null && dictStatuses.TryGetValue(payPlanCharge.ProcNum,out ProcStat procStat) ? procStat!=ProcStat.C : payPlanCharge.ChargeDate.Date==DateTime.MaxValue.Date;
+		}
+
 		private double GetAmtPaid() {
 			return _apiDialog==null ? PayPlans.GetAmtPaid(_payPlan) : _apiDialog.Data!.AmtPaid;
 		}
@@ -88,7 +94,8 @@ namespace OpenPmsDental {
 
 		///<summary>Of the plan that was just chosen.</summary>
 		private string GetInsuranceText(InsPlanChoice insPlanChoice) {
-			return _apiDialog==null ? GetInsuranceText() : PayPlanEditData.GetInsuranceText(insPlanChoice.CarrierName,insPlanChoice.SubscriberNameFL);
+			return _apiDialog==null ? GetInsuranceText() : PayPlanEditData.GetInsuranceText(insPlanChoice.CarrierName,insPlanChoice.SubscriberNameFL,
+				isOfOtherFamily:!_family.ListPats.Any(x => x.GetNameFL()==insPlanChoice.SubscriberNameFL));//the choice has the name, no number
 		}
 
 		///<summary>Somebody who is not in the answer was just chosen, and is read. Null when that failed, which is said.</summary>

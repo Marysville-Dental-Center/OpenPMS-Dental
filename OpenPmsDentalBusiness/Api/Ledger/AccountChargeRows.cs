@@ -37,8 +37,18 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		///<summary>Name, guarantor, provider and clinic of everybody in the answer.</summary>
 		public List<Patient> ListPatients { get; }
 
-		private AccountChargeRows(AccountCharges accountCharges) {
+		///<summary>The kind of each plan that a charge or a procedure names; empty from an API that doesn't tell it (the client doesn't know IsDynamic yet).</summary>
+		private readonly Dictionary<long,bool> _dictIsDynamic=new Dictionary<long,bool>();
+
+		private AccountChargeRows(AccountCharges accountCharges,JsonObject jsonObject) {
 			Answer=accountCharges;
+			foreach(JsonObject jsonObjectCharge in (jsonObject["Charges"] as JsonArray??new JsonArray()).OfType<JsonObject>()) {
+				foreach(JsonObject jsonObjectPlan in (jsonObjectCharge["OnPlans"] as JsonArray??new JsonArray()).OfType<JsonObject>().Append(jsonObjectCharge)) {
+					if(jsonObjectPlan["IsDynamic"] is JsonNode jsonNode && jsonObjectPlan["PayPlanNum"] is JsonNode jsonNodeNum) {
+						_dictIsDynamic[(long)jsonNodeNum]=(bool)jsonNode;
+					}
+				}
+			}
 			ListRows=accountCharges.Charges.Select(x => new AccountChargeRow(x,ToEntry(x))).ToList();
 			Dictionary<long,AccountEntry> dictProcEntries=ListRows.Where(x => x.Charge.Type=="Procedure").GroupBy(x => x.Entry.ProcNum).ToDictionary(x => x.Key,x => x.First().Entry);
 			foreach(FauxAccountEntry fauxAccountEntry in ListRows.Select(x => x.Entry).OfType<FauxAccountEntry>()) {
@@ -87,7 +97,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		///<summary>Throws ApiException when something is missing or cannot be read.</summary>
 		public static AccountChargeRows Read(ApiListQuestion apiListQuestion,JsonObject jsonObject) {
 			try {
-				return new AccountChargeRows(jsonObject.Deserialize<AccountCharges>(ApiJson.Options)!);
+				return new AccountChargeRows(jsonObject.Deserialize<AccountCharges>(ApiJson.Options)!,jsonObject);
 			}
 			catch(JsonException) {
 				throw ApiRowValues.MakeInvalidAnswer(_operationId,"a charge");//the reason could quote a value
@@ -163,6 +173,17 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		public HashSet<long> GetPayPlanNums(long procNum,long adjNum) {
 			return Answer.Charges.Where(x => (procNum>0 && x.ProcNum==procNum) || (procNum==0 && adjNum>0 && x.AdjNum==adjNum))
 				.SelectMany(x => x.Type=="PayPlanCharge" ? new[] { x.PayPlanNum??0 } : x.OnPlans.Select(y => y.PayPlanNum)).Where(x => x>0).ToHashSet();
+		}
+
+		///<summary>What is on which plan: a plan's charge for a procedure, and a procedure that a plan has not charged anything for yet.</summary>
+		public List<(long procNum,long payPlanNum)> GetProceduresOnPlans() {
+			return Answer.Charges.Where(x => x.ProcNum>0).SelectMany(x => x.Type=="PayPlanCharge" ? new[] { (x.ProcNum!.Value,x.PayPlanNum??0) }
+				: x.Type=="Procedure" ? x.OnPlans.Select(y => (x.ProcNum!.Value,y.PayPlanNum)) : Enumerable.Empty<(long,long)>()).Where(x => x.Item2>0).Distinct().ToList();
+		}
+
+		///<summary>Null: the answer doesn't tell it.</summary>
+		public bool? IsDynamic(long payPlanNum) {
+			return _dictIsDynamic.TryGetValue(payPlanNum,out bool isDynamic) ? isDynamic : (bool?)null;
 		}
 
 		///<summary>For Select Procedure: the procedures of the patient, with what the window's breakdown shows, and the adjustments above 0 that are on no procedure.</summary>

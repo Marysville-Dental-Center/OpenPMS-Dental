@@ -12,6 +12,27 @@ using System.Drawing;
 namespace OpenPmsDental {
 	/// <summary>Provides a central location for both PayPlan and PayPlanDynamic to use the same, or similar methods.</summary>
 	public class PayPlanL {
+		///<summary>READS-PAYMENTS: the plan for its window. False: the OpenPMS API gave no answer, and that was said. In a build that reads through the API the window reads the plan itself, so that
+		///only its kind is needed, which the account's table has.</summary>
+		///<param name="tablePayPlans">The table "payplan" of the account. Null, or without the plan: it is asked for.</param>
+		///<param name="payPlan">Null: it was deleted.</param>
+		public static bool TryGetToOpen(System.Windows.Forms.Form owner,long payPlanNum,DataTable tablePayPlans,out PayPlan payPlan) {
+			payPlan=null;
+			if(!LedgerL.IsReadThroughApi) {
+				payPlan=PayPlans.GetOne(payPlanNum);
+				return true;
+			}
+			DataRow dataRow=tablePayPlans?.Select().FirstOrDefault(x => PIn.Long(x["PayPlanNum"].ToString())==payPlanNum);
+			if(dataRow!=null) {
+				payPlan=new PayPlan { PayPlanNum=payPlanNum,PatNum=PIn.Long(dataRow["PatNum"].ToString()),IsDynamic=dataRow["type"].ToString()=="DPP" };
+				return true;
+			}
+			PayPlan payPlanStored=null;
+			bool isRead=ApiListWindow.TryRead(owner,() => payPlanStored=OpenPmsDentalBusiness.Api.Rows.ApiRows.Get<PayPlan>(payPlanNum));
+			payPlan=payPlanStored;
+			return isRead;
+		}
+
 		///<summary>Sorts by the first column, as a date column, in ascending order.</summary>
 		public static int ComparePayPlanRows(GridRow x,GridRow y) {
 			DateTime dateTimeX=DateTime.Parse(x.Cells[0].Text);

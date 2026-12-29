@@ -15,14 +15,17 @@ namespace OpenPmsDental {
 	public partial class FormPayPlanCredits {
 		private sealed class ReadData {
 			public AccountChargeRows Charges { get; }
-			///<summary>The dynamic plans among those that have charges for a procedure.</summary>
+			///<summary>The dynamic plans among those that a procedure is on.</summary>
 			public HashSet<long> PayPlanNumsDynamic { get; }
 
 			public ReadData(AccountChargeRows accountChargeRows) {
 				Charges=accountChargeRows;
-				List<long> listPayPlanNums=accountChargeRows.ListRows.Select(x => x.Entry).OfType<FauxAccountEntry>().Where(x => x.ProcNum>0).Select(x => x.PayPlanNum).Distinct().ToList();
-				PayPlanNumsDynamic=listPayPlanNums.Count==0 ? new HashSet<long>()
-					: ApiRows.List(new PayPlanFilter { PayPlanNums=listPayPlanNums }).Where(x => x.IsDynamic).Select(x => x.PayPlanNum).ToHashSet();
+				List<long> listPayPlanNums=accountChargeRows.GetProceduresOnPlans().Select(x => x.payPlanNum).Distinct().ToList();
+				PayPlanNumsDynamic=listPayPlanNums.FindAll(x => accountChargeRows.IsDynamic(x)==true).ToHashSet();
+				List<long> listPayPlanNumsUnknown=listPayPlanNums.FindAll(x => accountChargeRows.IsDynamic(x)==null);//of an API that doesn't tell it
+				if(listPayPlanNumsUnknown.Count>0) {
+					PayPlanNumsDynamic.UnionWith(ApiRows.List(new PayPlanFilter { PayPlanNums=listPayPlanNumsUnknown }).Where(x => x.IsDynamic).Select(x => x.PayPlanNum));
+				}
 			}
 		}
 
@@ -54,6 +57,16 @@ namespace OpenPmsDental {
 			}
 		}
 
+		///<summary>The procedures among those selected that are on a dynamic plan, also one that has not charged anything for them yet: else both plans would take the procedure off the account.</summary>
+		private List<long> GetProcNumsDynamicPayPlan(List<PayPlanEdit.PayPlanEntry> listPayPlanEntriesSelected) {
+			List<long> listProcNums=listPayPlanEntriesSelected.Where(x => x.Proc!=null).Select(x => x.Proc.ProcNum).Distinct().ToList();
+			if(_apiDialog!=null) {
+				return _apiDialog.Data!.Charges.GetProceduresOnPlans().Where(x => _apiDialog.Data.PayPlanNumsDynamic.Contains(x.payPlanNum)).Select(x => x.procNum).Distinct().ToList();
+			}
+			return _constructResults.ListAccountEntries.Where(x => x.GetType()==typeof(FauxAccountEntry) && ((FauxAccountEntry)x).IsDynamic && x.ProcNum>0).Select(x => x.ProcNum)
+				.Concat(PayPlanLinks.GetForFKeysAndLinkType(listProcNums,PayPlanLinkType.Procedure).Select(x => x.FKey)).Distinct().ToList();
+		}
+
 		///<param name="isExplicitOnly">What is left after what is attached to a procedure; false: after all credits of the family.</param>
 		private PaymentEdit.ConstructResults GetConstructResults(bool isExplicitOnly) {
 			if(_apiDialog==null) {
@@ -62,6 +75,11 @@ namespace OpenPmsDental {
 			List<AccountEntry> listAccountEntries=_apiDialog.Data!.Charges.GetRows(isAll:!isExplicitOnly).ConvertAll(x => x.Entry);
 			foreach(FauxAccountEntry fauxAccountEntry in listAccountEntries.OfType<FauxAccountEntry>()) {
 				fauxAccountEntry.IsDynamic=_apiDialog.Data.PayPlanNumsDynamic.Contains(fauxAccountEntry.PayPlanNum);
+			}
+			//A procedure that is paid is listed all the same when it is on this plan, which the credits of the plan say (PayPlanEdit.CreatePayPlanEntriesForAccountCharges).
+			foreach(AccountEntry accountEntry in listAccountEntries.FindAll(x => x.Tag is Procedure)) {
+				listAccountEntries.AddRange(accountEntry.ListPayPlanPrincipalApplieds.Select(x => new FauxAccountEntry(new PayPlanCharge { PayPlanNum=x.PayPlanNum,PatNum=accountEntry.PatNum,ProcNum=accountEntry.ProcNum,
+					ChargeType=PayPlanChargeType.Credit,Principal=(double)x.PrincipalApplied },isPrincipal:true) { AccountEntryProc=accountEntry,AmountEnd=0 }));
 			}
 			return new PaymentEdit.ConstructResults(_patient.PatNum,0,0,0,System.DateTime.MinValue,listAccountEntries:listAccountEntries);
 		}
