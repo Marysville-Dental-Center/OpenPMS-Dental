@@ -728,5 +728,37 @@ namespace OpenPmsApi.Tests {
 			CollectionAssert.AreEqual(new[] { "" },rig.GetNamed());
 		}
 		#endregion One OK that is several saves
+
+		#region Which screen the saves are for
+		private class OpenWindow:IApiSavedScreen {
+			ApiNamedScreen? IApiSavedScreen.GetNamed(ApiOperation apiOperationSave) => null;
+			ApiFreshnessCall IApiSavedScreen.BeginSave(bool isScreenNamed) => throw new InvalidOperationException();
+			void IApiSavedScreen.SaveDone(ApiFreshnessCall call,ApiAsOf? asOf) { }
+			void IApiSavedScreen.SaveAnswered(ApiFreshnessCall call,ApiAsOf? asOf,ApiNamedScreenAnswer? apiNamedScreenAnswer) { }
+			void IApiSavedScreen.SaveFailed(ApiFreshnessCall call,bool isOutcomeUnknown) { }
+		}
+
+		private sealed class OpenDialog:OpenWindow {
+		}
+
+		///<summary>What reads around a save finds the window it saves for, also below another one, and none that has ended.</summary>
+		[TestMethod]
+		public void TheScreenOfThatKind_IsTheInnermostThatIsOpen() {
+			OpenWindow openWindow=new OpenWindow();
+			OpenDialog openDialog=new OpenDialog();
+			Assert.IsNull(ApiSaveScope.GetScreen<OpenWindow>());
+			using(ApiSaveScope.For(openWindow)) {
+				Assert.AreSame(openWindow,ApiSaveScope.GetScreen<OpenWindow>());
+				Assert.IsNull(ApiSaveScope.GetScreen<OpenDialog>());
+				using(ApiSaveScope.Several())
+				using(ApiSaveScope.For(openDialog)) {
+					Assert.AreSame(openDialog,ApiSaveScope.GetScreen<OpenWindow>());
+					Assert.AreSame(openDialog,System.Threading.Tasks.Task.Run(() => ApiSaveScope.GetScreen<OpenDialog>()).GetAwaiter().GetResult(),"In the background too.");
+				}
+				Assert.AreSame(openWindow,ApiSaveScope.GetScreen<OpenWindow>());
+			}
+			Assert.IsNull(ApiSaveScope.GetScreen<OpenWindow>());
+		}
+		#endregion Which screen the saves are for
 	}
 }

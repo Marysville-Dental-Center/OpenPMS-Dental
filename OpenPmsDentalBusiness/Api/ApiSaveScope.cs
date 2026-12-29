@@ -50,6 +50,16 @@ namespace OpenPmsDentalBusiness.Api {
 			return apiSavedScreen==null ? null : new ApiSaveScope(apiSavedScreen);
 		}
 
+		///<summary>The innermost open screen of that kind for which saves are made here now; null when there is none.</summary>
+		public static T? GetScreen<T>() where T:class,IApiSavedScreen {
+			for(ApiSaveScope? apiSaveScope=_asyncLocalScope.Value;apiSaveScope!=null;apiSaveScope=apiSaveScope._apiSaveScopeOuter) {
+				if(apiSaveScope._apiSavedScreen is T screen && !apiSaveScope.IsEnded()) {
+					return screen;
+				}
+			}
+			return null;
+		}
+
 		///<summary>The saves made until it is disposed are of one OK. Before the last of them, Last; without it the screen is asked for once at the end.</summary>
 		public static ApiSaveScope Several() {
 			return new ApiSaveScope(null);
