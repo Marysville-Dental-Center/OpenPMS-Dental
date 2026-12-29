@@ -1,0 +1,247 @@
+// READS-SETUP (docs/port-notes/READS-SETUP.md): what the setup windows and lists read. Most are the rows of one small table, so there is one read for each table, and it names all methods that ask for it; the
+// counts, the uses and the lists of carriers and plans have their own. The answers of the service are tried by OpenPmsApiTests (SetupReadsTests, ListReadsTests).
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Data;
+using System.Linq;
+using DataConnectionBase;
+using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.PatientsArea;
+using OpenPmsDentalBusiness.Api.Rows;
+using OpenPmsDentalBusiness.Bridges;
+
+namespace ApiTrialTests.Reads {
+	public static class SetupReads {
+		///<summary>No row has it.</summary>
+		private const long NONE=999999999;
+		///<summary>The records of a table that are asked for one by one.</summary>
+		private const int COUNT=5;
+		///<summary>Methods with a line for the API that are no read to compare. A run of the Fee Tools changes the fees; the rule about a delete asks nothing itself; and what follows says "in use" in fewer cases through
+		///the API, where the save itself refuses for the rest (the port note, "What staff would see differently").</summary>
+		public static readonly string[] NotCompared=new[] { "Procedures.GlobalUpdateFees","RecordUseReads.IsAskedByDelete","AppointmentTypes.CheckInUse","DiseaseDefs.IsDiseaseDefInUse","Computers.GetServiceInfo",
+			"MiscData.GetDatabaseSize" };
+
+		public static IEnumerable<ReadTrial> Get() {
+			#region Rows of one table
+			yield return MakeRows<AllergyDef>("AllergyDefs",new[] { "AllergyDefs.GetAll","AllergyDefs.GetOne","AllergyDefs.GetDescription","AllergyDefs.GetForName","AllergyDefs.GetAllergyDefFromMedication" },nameof(AllergyDef.Description),x => new[] {
+				Ask("all",() => AllergyDefs.GetAll(includeHidden:true)),Ask("not hidden",() => AllergyDefs.GetAll(includeHidden:false)) }
+				.Concat(Each(x,"allergydef","AllergyDefNum",y => AllergyDefs.GetOne(y),"one"))
+				.Concat(Each(x,"allergydef","AllergyDefNum",y => AllergyDefs.GetDescription(y),"description"))
+				.Concat(EachText("SELECT Description FROM allergydef ORDER BY AllergyDefNum",y => AllergyDefs.GetForName(y)))
+				.Concat(Each(x,"allergydef","MedicationNum",y => AllergyDefs.GetAllergyDefFromMedication(y),"medication")));
+			yield return MakeRows<CDSPermission>("CDSPermissions",new[] { "CDSPermissions.GetAll","CDSPermissions.GetForUser" },"",x => new[] { Ask("all",() => CDSPermissions.GetAll()) }
+				.Concat(Each(x,"cdspermission","UserNum",y => CDSPermissions.GetForUser(y))));
+			yield return MakeRows<Contact>("Contacts",new[] { "Contacts.Refresh" },nameof(Contact.LName),x => Each(x,"contact","Category",y => Contacts.Refresh(y)));
+			yield return MakeRows<County>("Counties",new[] { "Counties.Refresh","Counties.GetAll","Counties.GetListNames","Counties.GetNameProblem" },nameof(County.CountyName),x => new[] { Ask("all",() => Counties.GetAll()),
+				Ask("names",() => Counties.GetListNames()),Ask("by the start, 1",() => Counties.Refresh("S")),Ask("a new name",() => Counties.GetNameProblem("Sample county that is not there",0)) }
+				.Concat(EachText("SELECT CountyName FROM county ORDER BY CountyName",y => Counties.GetNameProblem(y,0))));
+			yield return MakeRows<DefLink>("DefLinks",new[] { "DefLinks.GetDefLinksByType","DefLinks.GetDefLinksByTypeAndDefs","DefLinks.GetForPatsAndType","DefLinks.GetListByFKeys","DefLinks.GetOne" },"",x => Enum.GetValues<DefLinkType>()
+				.Where(y => y!=DefLinkType.Patient).Select(y => Ask("type "+(int)y,() => DefLinks.GetDefLinksByType(y)))
+				.Concat(Each(x,"deflink","DefNum",y => DefLinks.GetDefLinksByType(DefLinkType.ClinicSpecialty,y),"definition"))
+				.Concat(new[] { Ask("definitions",() => DefLinks.GetDefLinksByTypeAndDefs(DefLinkType.BlockoutType,GetNums(x,"deflink","DefNum"))),
+					Ask("patients",() => DefLinks.GetForPatsAndType(GetNums(x,"patient","PatNum"))),Ask("records",() => DefLinks.GetListByFKeys(GetNums(x,"deflink","FKey"),DefLinkType.ClinicSpecialty)) })
+				.Concat(Each(x,"deflink","DefLinkNum",y => DefLinks.GetOne(y),"one")));
+			yield return MakeRows<DiscountPlan>("DiscountPlans",new[] { "DiscountPlans.GetAll","DiscountPlans.GetAllWithCounts","DiscountPlans.GetDiscountPlansByPlanNum","DiscountPlans.GetPlan","DiscountPlans.GetPlans","DiscountPlans.GetPatCountForPlan" },nameof(DiscountPlan.Description),x => new[] {
+				Ask("all",() => DiscountPlans.GetAll(includeHidden:true)),Ask("not hidden",() => DiscountPlans.GetAll(includeHidden:false)),Ask("plans",() => DiscountPlans.GetPlans()),
+				Ask("some",() => DiscountPlans.GetDiscountPlansByPlanNum(GetNums(x,"discountplan","DiscountPlanNum"))),
+				Ask("counts",() => { DiscountPlans.GetAllWithCounts(includeHidden:true,out List<DiscountPlans.CountPerPlan> listCountPerPlans); return listCountPerPlans.Where(y => y.Count>0).ToDictionary(y => y.DiscountPlanNum,y => y.Count); }) }
+				.Concat(Each(x,"discountplan","DiscountPlanNum",y => DiscountPlans.GetPlan(y),"one"))
+				.Concat(Each(x,"discountplan","DiscountPlanNum",y => DiscountPlans.GetPatCountForPlan(y),"patients")));
+			yield return MakeRows<EduResource>("EduResources",new[] { "EduResources.SelectAll" },"",x => new[] { Ask("all",() => EduResources.SelectAll()) });
+			yield return MakeRows<EhrProvKey>("EhrProvKeys",new[] { "EhrProvKeys.GetAllKeys","EhrProvKeys.GetKeysByFLName","EhrProvKeys.HasProvHadKey","EhrProvKeys.HasEhrKeys" },"",x => new[] { Ask("all",() => EhrProvKeys.GetAllKeys()),
+				Ask("a name",() => EhrProvKeys.GetKeysByFLName("Sampleton","Ann")),Ask("had one",() => EhrProvKeys.HasProvHadKey("Sampleton","Ann")),Ask("any",() => EhrProvKeys.HasEhrKeys()) });
+			yield return MakeRows<EhrTrigger>("EhrTriggers",new[] { "EhrTriggers.GetAll" },"",x => new[] { Ask("all",() => EhrTriggers.GetAll()) });
+			yield return MakeRows<EvaluationCriterionDef>("EvaluationCriterionDefs",new[] { "EvaluationCriterionDefs.GetAvailableCriterionDefs","EvaluationCriterionDefs.GetAllForEvaluationDef","EvaluationCriterionDefs.GetOne" },nameof(EvaluationCriterionDef.ItemOrder),x => new[] {
+				Ask("available",() => EvaluationCriterionDefs.GetAvailableCriterionDefs()) }.Concat(Each(x,"evaluationcriteriondef","EvaluationDefNum",y => EvaluationCriterionDefs.GetAllForEvaluationDef(y)))
+				.Concat(Each(x,"evaluationcriteriondef","EvaluationCriterionDefNum",y => EvaluationCriterionDefs.GetOne(y),"one")));
+			yield return MakeRows<EvaluationDef>("EvaluationDefs",new[] { "EvaluationDefs.GetAllByCourse","EvaluationDefs.GetOne" },"",x => Each(x,"evaluationdef","SchoolCourseNum",y => EvaluationDefs.GetAllByCourse(y))
+				.Append(Ask("all",() => EvaluationDefs.GetAllByCourse(0))).Concat(Each(x,"evaluationdef","EvaluationDefNum",y => EvaluationDefs.GetOne(y),"one")));
+			yield return MakeRows<Fee>("Fees",new[] { "Fees.GetListForSchedsAndClinics","Fees.GetCountByFeeSchedNum" },"",x => Each(x,"fee","FeeSched",y => Fees.GetListForSchedsAndClinics(y))
+				.Concat(Each(x,"fee","FeeSched",y => Fees.GetCountByFeeSchedNum(y),"count")));
+			yield return MakeRows<FeeSchedGroup>("FeeSchedGroups",new[] { "FeeSchedGroups.GetAll","FeeSchedGroups.GetAllForFeeSched","FeeSchedGroups.GetListFeeSchedGroups","FeeSchedGroups.GetOneForFeeSchedAndClinic" },"",x => new[] { Ask("all",() => FeeSchedGroups.GetAll()),
+				Ask("some",() => FeeSchedGroups.GetListFeeSchedGroups(GetNums(x,"feeschedgroup","FeeSchedNum"))) }.Concat(Each(x,"feeschedgroup","FeeSchedNum",y => FeeSchedGroups.GetAllForFeeSched(y)))
+				.Concat(Each(x,"feeschedgroup","FeeSchedNum",y => FeeSchedGroups.GetOneForFeeSchedAndClinic(y,x.GetClinicNums().LastOrDefault()),"clinic")));
+			yield return MakeRows<FeeSchedNote>("FeeSchedNotes",new[] { "FeeSchedNotes.GetForFeeSched","FeeSchedNotes.GetOne" },nameof(FeeSchedNote.DateEntry),x => Each(x,"feeschednote","FeeSchedNum",y => FeeSchedNotes.GetForFeeSched(y))
+				.Concat(Each(x,"feeschednote","FeeSchedNoteNum",y => FeeSchedNotes.GetOne(y),"one")));
+			yield return MakeRows<GradingScale>("GradingScales",new[] { "GradingScales.RefreshList","GradingScales.GetOne","GradingScales.IsDupicateDescription" },"",x => new[] { Ask("all",() => GradingScales.RefreshList()),
+				Ask("a new name",() => GradingScales.IsDupicateDescription(new GradingScale { Description="Sample scale that is not there" })) }.Concat(Each(x,"gradingscale","GradingScaleNum",y => GradingScales.GetOne(y))));
+			yield return MakeRows<GradingScaleItem>("GradingScaleItems",new[] { "GradingScaleItems.Refresh","GradingScaleItems.GetOne" },nameof(GradingScaleItem.GradeNumber),x => Each(x,"gradingscaleitem","GradingScaleNum",y => GradingScaleItems.Refresh(y))
+				.Concat(Each(x,"gradingscaleitem","GradingScaleItemNum",y => GradingScaleItems.GetOne(y),"one")));
+			yield return MakeRows<HieClinic>("HieClinics",new[] { "HieClinics.Refresh","HieClinics.GetOne","HieClinics.GetAllEnabled" },"",x => new[] { Ask("all",() => HieClinics.Refresh()),Ask("enabled",() => HieClinics.GetAllEnabled()) }
+				.Concat(Each(x,"hieclinic","HieClinicNum",y => HieClinics.GetOne(y))));
+			yield return MakeRows<HL7Msg>("HL7Msgs",new[] { "HL7Msgs.GetHL7Msgs","HL7Msgs.GetOne" },nameof(HL7Msg.DateTStamp),x => new[] { Ask("30 days",() => HL7Msgs.GetHL7Msgs(x.Now.Date.AddDays(-30),x.Now.Date,0,0)),
+				Ask("30 days, status 1",() => HL7Msgs.GetHL7Msgs(x.Now.Date.AddDays(-30),x.Now.Date,0,1)) }.Concat(Each(x,"hl7msg","HL7MsgNum",y => HL7Msgs.GetOne(y))));
+			yield return MakeRows<InsBlueBookRule>("InsBlueBookRules",new[] { "InsBlueBookRules.GetAll" },nameof(InsBlueBookRule.ItemOrder),x => new[] { Ask("all",() => InsBlueBookRules.GetAll()) });
+			yield return MakeRows<Laboratory>("Laboratories",new[] { "Laboratories.Refresh","Laboratories.GetOne","Laboratories.GetMany" },nameof(Laboratory.Description),x => new[] { Ask("all",() => Laboratories.Refresh()),
+				Ask("some",() => Laboratories.GetMany(GetNums(x,"laboratory","LaboratoryNum"))) }.Concat(Each(x,"laboratory","LaboratoryNum",y => Laboratories.GetOne(y))));
+			yield return MakeRows<LabTurnaround>("LabTurnarounds",new[] { "LabTurnarounds.GetForLab" },"",x => Each(x,"labturnaround","LaboratoryNum",y => LabTurnarounds.GetForLab(y)));
+			yield return MakeRows<MedicationPat>("MedicationPats",new[] { "MedicationPats.GetForRxCuis" },"",x => new[] { Ask("codes",() => MedicationPats.GetForRxCuis(GetNums(x,"medicationpat","RxCui").Where(y => y>0).Select(y => y.ToString()).ToList())) });
+			yield return MakeRows<OIDInternal>("OIDInternals",new[] { "OIDInternals.GetAll","OIDInternals.GetForType" },"",x => new[] { Ask("all",() => OIDInternals.GetAll()) }
+				.Concat(Enum.GetValues<IdentifierType>().Select(y => Ask("type "+(int)y,() => OIDInternals.GetForType(y)))));
+			yield return MakeRows<PayPlanTemplate>("PayPlanTemplates",new[] { "PayPlanTemplates.GetAll","PayPlanTemplates.GetMany" },"",x => new[] { Ask("all",() => PayPlanTemplates.GetAll()) }.Concat(EachClinic(x,y => PayPlanTemplates.GetMany(y))));
+			yield return MakeRows<PayTerminal>("PayTerminals",new[] { "PayTerminals.Refresh","PayTerminals.GetForIntegration" },nameof(PayTerminal.Name),x => EachClinic(x,y => PayTerminals.Refresh(y))
+				.Concat(EachClinic(x,y => PayTerminals.GetForIntegration(y,"PayConnect"),"integration")));
+			yield return MakeRows<PharmClinic>("PharmClinics",new[] { "PharmClinics.GetPharmClinicsForPharmacy","PharmClinics.GetPharmClinicsForPharmacies","PharmClinics.GetOneForPharmacyAndClinic" },"",x => Each(x,"pharmclinic","PharmacyNum",y => PharmClinics.GetPharmClinicsForPharmacy(y))
+				.Append(Ask("some",() => PharmClinics.GetPharmClinicsForPharmacies(GetNums(x,"pharmclinic","PharmacyNum"))))
+				.Concat(Each(x,"pharmclinic","PharmacyNum",y => PharmClinics.GetOneForPharmacyAndClinic(y,x.GetClinicNums().LastOrDefault()),"clinic")));
+			yield return MakeRows<ProcButtonQuick>("ProcButtonQuicks",new[] { "ProcButtonQuicks.GetAll" },nameof(ProcButtonQuick.YPos)+","+nameof(ProcButtonQuick.ItemOrder),x => new[] { Ask("all",() => ProcButtonQuicks.GetAll()) });
+			yield return MakeRows<ProviderClinic>("ProviderClinics",new[] { "ProviderClinics.GetOne","ProviderClinics.GetByProvNums","ProviderClinics.GetByProvNumsAndClinicNum","ProviderClinics.GetByProvNumsAndClinicNums","ProviderClinics.GetListForProvider" },"",x => new[] {
+				Ask("some",() => Seen(x,ProviderClinics.GetByProvNums(GetNums(x,"providerclinic","ProvNum")))),
+				Ask("some, clinics",() => ProviderClinics.GetByProvNumsAndClinicNums(GetNums(x,"providerclinic","ProvNum"),x.GetClinicNums())) }
+				.Concat(EachClinic(x,y => ProviderClinics.GetByProvNumsAndClinicNum(GetNums(x,"providerclinic","ProvNum"),y)))
+				.Concat(Each(x,"providerclinic","ProvNum",y => Seen(x,ProviderClinics.GetListForProvider(y)),"provider"))
+				.Concat(Each(x,"providerclinic","ProvNum",y => ProviderClinics.GetOne(y,x.GetClinicNums().LastOrDefault()),"provider and clinic")));
+			yield return MakeRows<QuestionDef>("QuestionDefs",new[] { "QuestionDefs.Refresh" },nameof(QuestionDef.ItemOrder),x => new[] { Ask("all",() => QuestionDefs.Refresh()) });
+			yield return MakeRows<ReferralClinicLink>("ReferralClinicLinks",new[] { "ReferralClinicLinks.GetAllForClinic","ReferralClinicLinks.GetAllForReferral","ReferralClinicLinks.GetReferralNumsOfOtherClinics" },"",x => EachClinic(x,y => ReferralClinicLinks.GetAllForClinic(y))
+				.Concat(Each(x,"referralcliniclink","ReferralNum",y => ReferralClinicLinks.GetAllForReferral(y)))
+				.Append(Ask("of others",() => ReferralClinicLinks.GetReferralNumsOfOtherClinics(x.GetClinicNums()).OrderBy(y => y).ToList())));
+			yield return MakeRows<ReminderRule>("ReminderRules",new[] { "ReminderRules.SelectAll" },"",x => new[] { Ask("all",() => ReminderRules.SelectAll()) });
+			yield return MakeRows<ReqNeeded>("ReqNeededs",new[] { "ReqNeededs.GetListFromDb","ReqNeededs.GetReq" },"",x => new[] { Ask("all",() => ReqNeededs.GetListFromDb()) }.Concat(Each(x,"reqneeded","ReqNeededNum",y => ReqNeededs.GetReq(y))));
+			yield return MakeRows<ReqStudent>("ReqStudents",new[] { "ReqStudents.GetOne","ReqStudents.InUseBy" },"",x => Each(x,"reqstudent","ReqStudentNum",y => ReqStudents.GetOne(y))
+				.Concat(Each(x,"reqstudent","ReqNeededNum",y => ReqStudents.InUseBy(y),"requirement")));
+			yield return MakeRows<RxDef>("RxDefs",new[] { "RxDefs.Refresh","RxDefs.GetOne" },nameof(RxDef.Drug),x => new[] { Ask("all",() => RxDefs.Refresh()) }.Concat(Each(x,"rxdef","RxDefNum",y => RxDefs.GetOne(y))));
+			yield return MakeRows<SshHostKey>("SshHostKeys",new[] { "SshHostKeys.GetAll","SshHostKeys.GetForServer","SshHostKeys.GetOne" },nameof(SshHostKey.Host)+","+nameof(SshHostKey.Port),x => new[] { Ask("all",() => SshHostKeys.GetAll()),
+				Ask("a server",() => SshHostKeys.GetForServer("sftp.example.com",22)) }.Concat(Each(x,"sshhostkey","SshHostKeyNum",y => SshHostKeys.GetOne(y))));
+			yield return MakeRows<Supplier>("Suppliers",new[] { "Suppliers.GetAll","Suppliers.GetOne" },nameof(Supplier.Name),x => new[] { Ask("all",() => Suppliers.GetAll()) }.Concat(Each(x,"supplier","SupplierNum",y => Suppliers.GetOne(y))));
+			yield return MakeRows<Supply>("Supplies",new[] { "Supplies.GetMany" },"",x => new[] { Ask("some",() => Supplies.GetMany(GetNums(x,"supply","SupplyNum"))) });
+			yield return MakeRows<SupplyProcCode>("SupplyProcCodes",new[] { "SupplyProcCodes.GetAll","SupplyProcCodes.GetForCodes","SupplyProcCodes.HasMaterials" },nameof(SupplyProcCode.ItemOrder),x => new[] { Ask("all",() => SupplyProcCodes.GetAll()),
+				Ask("some",() => SupplyProcCodes.GetForCodes(GetNums(x,"supplyproccode","CodeNum"))) }.Concat(Each(x,"supplyproccode","CodeNum",y => SupplyProcCodes.HasMaterials(y))));
+			yield return MakeRows<PatField>("PatFields, in use",new[] { "PatFields.IsFieldNameInUse" },"",x => EachText("SELECT FieldName FROM patfielddef ORDER BY PatFieldDefNum",y => PatFields.IsFieldNameInUse(y))
+				.Append(Ask("a name that is not there",() => PatFields.IsFieldNameInUse("Sample field that is not there"))));
+			yield return MakeRows<Commlog>("Commlogs, of a referral source",new[] { "Commlogs.GetForReferral" },nameof(Commlog.CommDateTime),x => Each(x,"commlog","ReferralNum",y => Commlogs.GetForReferral(y)));
+			yield return MakeRows<ClockEvent>("ClockEvents, of a period",new[] { "ClockEvents.GetAllForPeriod" },"",x => new[] { Ask("60 days",() => ClockEvents.GetAllForPeriod(x.Now.Date.AddDays(-60),x.Now.Date)) });
+			yield return MakeRows<Appointment>("Operatories, future appointments",new[] { "Operatories.HasFutureApts" },"",x => Each(x,"operatory","OperatoryNum",y => Operatories.HasFutureApts(y,ApptStatus.UnschedList)));
+			#endregion Rows of one table
+			#region The code lists
+			yield return MakeRows<Snomed>("Snomeds",new[] { "Snomeds.GetByCodeOrDescription","Snomeds.GetByCodes","Snomeds.GetByCode","Snomeds.GetCodeAndDescription","Snomeds.CodeExists","Snomeds.HasCodes" },"",x => new[] {
+				Ask("a word",() => Snomeds.GetByCodeOrDescription("caries")),Ask("any",() => Snomeds.HasCodes()),Ask("codes",() => Snomeds.GetByCodes(string.Join(",",GetTexts("SELECT SnomedCode FROM snomed ORDER BY SnomedNum")))) }
+				.Concat(EachText("SELECT SnomedCode FROM snomed ORDER BY SnomedNum",y => Snomeds.GetByCode(y))).Concat(EachText("SELECT SnomedCode FROM snomed ORDER BY SnomedNum",y => Snomeds.GetCodeAndDescription(y),"text"))
+				.Append(Ask("a code that is not there",() => Snomeds.CodeExists("1"))));
+			yield return MakeRows<Loinc>("Loincs",new[] { "Loincs.GetBySearchString","Loincs.GetForCodeList","Loincs.GetByCode","Loincs.CodeExists" },"",x => new[] { Ask("a word",() => Loincs.GetBySearchString("glucose")),
+				Ask("codes",() => Loincs.GetForCodeList(string.Join(",",GetTexts("SELECT LoincCode FROM loinc ORDER BY LoincNum")))),Ask("a code that is not there",() => Loincs.CodeExists("1")) }
+				.Concat(EachText("SELECT LoincCode FROM loinc ORDER BY LoincNum",y => Loincs.GetByCode(y))));
+			yield return MakeRows<RxNorm>("RxNorms",new[] { "RxNorms.GetListByCodeOrDesc","RxNorms.GetByRxCUI","RxNorms.GetMmslCodeByRxCui","RxNorms.GetDescByRxCui" },"",x => new[] { Ask("words",() => RxNorms.GetListByCodeOrDesc("oral tablet",false,false)),
+				Ask("words, without numbers",() => RxNorms.GetListByCodeOrDesc("oral",false,true)),Ask("a code that is not there",() => RxNorms.GetListByCodeOrDesc("1",true,false)) }
+				.Concat(EachText("SELECT RxCui FROM rxnorm ORDER BY RxNormNum",y => RxNorms.GetByRxCUI(y))).Concat(EachText("SELECT RxCui FROM rxnorm ORDER BY RxNormNum",y => RxNorms.GetDescByRxCui(y),"text"))
+				.Concat(EachText("SELECT RxCui FROM rxnorm ORDER BY RxNormNum",y => RxNorms.GetMmslCodeByRxCui(y),"other code")));
+			yield return MakeRows<Icd10>("Icd10s",new[] { "Icd10s.GetBySearchText","Icd10s.GetByCodes","Icd10s.GetByCode","Icd10s.CodeExists" },"",x => new[] { Ask("words",() => Icd10s.GetBySearchText("dental caries")),
+				Ask("codes",() => Icd10s.GetByCodes(GetTexts("SELECT Icd10Code FROM icd10 ORDER BY Icd10Num"))),Ask("a code that is not there",() => Icd10s.CodeExists("1")) }
+				.Concat(EachText("SELECT Icd10Code FROM icd10 ORDER BY Icd10Num",y => Icd10s.GetByCode(y))));
+			yield return MakeRows<Cpt>("Cpts",new[] { "Cpts.GetBySearchText","Cpts.GetByCode","Cpts.CodeExists" },"",x => new[] { Ask("words",() => Cpts.GetBySearchText("office visit")),Ask("a code that is not there",() => Cpts.CodeExists("1")) }
+				.Concat(EachText("SELECT CptCode FROM cpt ORDER BY CptNum",y => Cpts.GetByCode(y))));
+			yield return MakeRows<Hcpcs>("Hcpcses",new[] { "Hcpcses.GetBySearchText","Hcpcses.GetByCode","Hcpcses.CodeExists" },"",x => new[] { Ask("words",() => Hcpcses.GetBySearchText("oral")),Ask("a code that is not there",() => Hcpcses.CodeExists("1")) }
+				.Concat(EachText("SELECT HcpcsCode FROM hcpcs ORDER BY HcpcsNum",y => Hcpcses.GetByCode(y))));
+			yield return MakeRows<CodeSystem>("CodeSystems",new[] { "CodeSystems.GetForCurrentVersion" },"",x => new[] { Ask("all",() => CodeSystems.GetForCurrentVersion(true)),Ask("not of a member nation",() => CodeSystems.GetForCurrentVersion(false)) });
+			#endregion The code lists
+			#region Counts, uses and lists of their own
+			yield return Make("Code systems, how many codes",ApiOperations.CountCodeSystemCodes,new[] { "EhrCodes.GetCounter" },x => new[] {
+				Ask("all",() => EhrCodes.GetCodeSystemStatuses().Select(y => y.CodeSystem+" "+y.CountInDb).ToList()) });
+			yield return Make("Patients of providers and clinics",ApiOperations.CountPatientsBy,new[] { "Clinics.GetPatientCount","Clinics.GetListClinicPatientCount","Patients.GetCountsByPriProv" },x => new[] {
+				Ask("clinics",() => Clinics.GetListClinicPatientCount().Where(y => y.Count>0).ToDictionary(y => y.ClinicNum,y => y.Count)),
+				Ask("clinics, every status",() => Clinics.GetListClinicPatientCount(isAllStatuses:true).Where(y => y.Count>0).ToDictionary(y => y.ClinicNum,y => y.Count)),
+				Ask("providers",() => Patients.GetCountsByPriProv(GetNums(x,"provider","ProvNum"))) }.Concat(EachClinic(x,y => Clinics.GetPatientCount(y))));
+			yield return Make("Providers, with patients",ApiOperations.CountPatientsBy,new[] { "Providers.RefreshStandard","Providers.RefreshForDentalSchool" },x => new[] { Ask("all",() => Providers.RefreshStandard(canShowPatCount:true)),
+				Ask("students",() => Providers.RefreshForDentalSchool(0,"","","",selectInstructors:false,selectAll:true,isPatCountShown:true)) },key:"ProvNum");
+			yield return Make("Providers, uses",ApiOperations.CountProviderUses,new[] { "Providers.CountUses" },x => Each(x,"provider","ProvNum",y => Providers.CountUses(y).ToString()));
+			yield return Make("Claims.GetOutstandingClaimsByProvider",ApiOperations.ListProviderOpenClaims,new[] { "Claims.GetOutstandingClaimsByProvider" },
+				x => Each(x,"provider","ProvNum",y => Claims.GetOutstandingClaimsByProvider(y,x.Now.Date.AddYears(-1)).OrderBy(z => z.ClaimNum).ToList()));
+			yield return Make("Medications, in use",ApiOperations.ListMedicationsInUse,new[] { "Medications.GetAllInUseMedicationNums" },x => new[] { Ask("all",() => Medications.GetAllInUseMedicationNums().OrderBy(y => y).ToList()) });
+			yield return Make("Uses of a record",ApiOperations.ListRecordUses,new[] { "Medications.GetPatNamesUsing","Medications.CountPats","Carriers.DependentPlans","InsPlans.GetFeeSchedUses","RefAttaches.GetPatsToAndFrom",
+				"Referrals.CountReferralAttach","Recalls.GetCountForType","OrthoCharts.IsInUse" },x => Each(x,"medicationpat","MedicationNum",y => Sort(Medications.GetPatNamesUsing(y)),"medication")
+				.Concat(Each(x,"medicationpat","MedicationNum",y => Medications.CountPats(y),"medication, patients")).Concat(Each(x,"insplan","CarrierNum",y => Carriers.DependentPlans(new Carrier { CarrierNum=y }),"carrier"))
+				.Concat(Each(x,"feesched","FeeSchedNum",y => InsPlans.GetFeeSchedUses(y) is (int count,List<string> listNames) ? listNames.OrderBy(z => z,StringComparer.Ordinal).Prepend(count.ToString()).ToList() : null,"fee schedule"))
+				.Concat(Each(x,"refattach","ReferralNum",y => Sort(RefAttaches.GetPatsToAndFrom(y)),"referral source")).Concat(Each(x,"refattach","ReferralNum",y => Referrals.CountReferralAttach(y),"referral source, patients"))
+				.Concat(Each(x,"recalltype","RecallTypeNum",y => Recalls.GetCountForType(y),"recall type"))
+				.Concat(EachText("SELECT DISTINCT FieldName FROM orthochart ORDER BY FieldName",y => OrthoCharts.IsInUse(y),"field")));
+			yield return Make("DiscountPlans.GetPatNamesForPlan",ApiOperations.ListDiscountPlanPatients,new[] { "DiscountPlans.GetPatNamesForPlan" },
+				x => Each(x,"discountplan","DiscountPlanNum",y => DiscountPlans.GetPatNamesForPlan(y).Distinct().OrderBy(z => z,StringComparer.Ordinal).ToList()));
+			yield return Make("Carriers.GetBigList",ApiOperations.ListCarriersShown,new[] { "Carriers.GetBigList" },x => new[] { Ask("all",() => Carriers.GetBigList(false,true,"","","")),
+				Ask("not hidden",() => Carriers.GetBigList(false,false,"","","")),Ask("by a letter",() => Carriers.GetBigList(false,false,"a","","")) },key:"CarrierNum",columnsOrder:"CarrierName");
+			yield return Make("Insurance plans",ApiOperations.ListInsPlansShown,new[] { "InsPlans.GetBigList","InsPlans.GetListFeeCheck" },x => new[] {
+				//At most 200 are shown, and which of more is not said: so by a number that finds few
+				Ask("by carrier",() => InsPlans.GetBigList(false,"","","","",GetNums(x,"insplan","PlanNum")[0].ToString(),"",false,true)),
+				Ask("by employer",() => InsPlans.GetBigList(true,"","","","",GetNums(x,"insplan","PlanNum")[0].ToString(),"",true,false)) }
+				.Concat(Each(x,"insplan","FeeSched",y => InsPlans.GetListFeeCheck("","",0,y,FeeScheduleType.Normal),"fee schedule")),key:"PlanNum",columnsOrder:"CarrierName,EmpName");
+			yield return Make("InsPlans.UnusedGetCount",ApiOperations.CountUnusedInsPlans,new[] { "InsPlans.UnusedGetCount" },x => new[] { Ask("all",() => InsPlans.UnusedGetCount()) });
+			yield return Make("Fees of a code",ApiOperations.GetProcedureCodeWhole,new[] { "Fees.GetFeesForCode","Fees.GetFeesForCodeNoOverrides" },x => Each(x,"fee","CodeNum",y => Fees.GetFeesForCode(y,x.GetClinicNums()).OrderBy(z => z.FeeNum).ToList())
+				.Concat(Each(x,"fee","CodeNum",y => Fees.GetFeesForCodeNoOverrides(y).OrderBy(z => z.FeeNum).ToList(),"without overrides")));
+			yield return Make("ReqStudents.RefreshOneStudent",ApiOperations.ListStudentRequirements,new[] { "ReqStudents.RefreshOneStudent" },x => Each(x,"provider","ProvNum",y => ReqStudents.RefreshOneStudent(y)),key:"ReqStudentNum");
+			yield return Make("ScheduledProcesses",ApiOperations.ListScheduledProcesses,new[] { "ScheduledProcesses.Refresh","ScheduledProcesses.CheckAlreadyScheduled" },x => new[] { Ask("all",() => ScheduledProcesses.Refresh()),
+				Ask("one kind",() => ScheduledProcesses.CheckAlreadyScheduled(ScheduledActionEnum.RecallSync,FrequencyToRunEnum.Daily,x.Now.Date.AddHours(2))) });
+			yield return MakeRows<ReqStudent>("ReqStudents.RefreshManyStudents",new[] { "ReqStudents.RefreshManyStudents" },"LName,FName",x => GetNums(x,"schoolclass","SchoolClassNum").SelectMany(y => GetNums(x,"schoolcourse","SchoolCourseNum")
+				.Select(z => Ask("SchoolClassNum "+y+", SchoolCourseNum "+z,() => ReqStudents.RefreshManyStudents(y,z)))));
+			yield return MakeRows<RepeatCharge>("RepeatCharges.GetRepeatChargesMulti",new[] { "RepeatCharges.GetRepeatChargesMulti" },"",x => EachText("SELECT DISTINCT ProcCode FROM repeatcharge ORDER BY ProcCode",
+				y => RepeatCharges.GetRepeatChargesMulti(0,y,PIn.Double(GetTexts("SELECT ChargeAmt FROM repeatcharge WHERE ProcCode='"+POut.String(y)+"' ORDER BY RepeatChargeNum")[0]),DateTime.MinValue)));
+			yield return MakeRows<Patient>("NamesOfPatients",new[] { "NamesOfPatients.Get" },"",x => new[] { Ask("some",() => NamesOfPatients.Get(GetNums(x,"patient","PatNum")).OrderBy(y => y.PatNum).Select(y => y.PatNum+" "+y.GetNameLF()).ToList()) });
+			yield return Make("CareCredit's numbers",ApiOperations.ListCareCreditMerchants,new[] { "CareCredit.GetMerchantStateByProv","ProviderClinics.GetProvNumsWithCareCreditMerchantNums" },x =>
+				Each(x,"providerclinic","ProvNum",y => CareCredit.GetMerchantStateByProv(y,0).ToString()).Concat(EachClinic(x,y => ProviderClinics.GetProvNumsWithCareCreditMerchantNums(y).OrderBy(z => z).ToList())));
+			#endregion Counts, uses and lists of their own
+		}
+
+		#region How they are made
+		///<summary>columnsOrder: what the program's question sorts by; without it the question has no order.</summary>
+		private static ReadTrial MakeRows<T>(string name,string[] arrayCovers,string columnsOrder,Func<ReadData,IEnumerable<ReadCase>> funcCases) where T:TableBase {
+			ApiRowTable apiRowTable=ApiRowTables.Get<T>();
+			return Make(name,apiRowTable.List!,arrayCovers,funcCases,columnsOrder:columnsOrder,columnsLeftOut:apiRowTable.NotServed.Keys.ToList());
+		}
+
+		private static ReadTrial Make(string name,ApiOperation apiOperation,string[] arrayCovers,Func<ReadData,IEnumerable<ReadCase>> funcCases,string key="",string columnsOrder="",List<string>? columnsLeftOut=null) {
+			return new ReadTrial("Setup, "+name) { Covers=arrayCovers,Operations=new[] { apiOperation },
+				Rights=(apiOperation.Permission??"").Split(new[] { ',','|',' ' },StringSplitOptions.RemoveEmptyEntries).Select(x => Enum.Parse<EnumPermType>(x)).ToArray(),
+				Cases=x => funcCases(x).Select(y => {
+					y.Rules=new ReadRules { ColumnsLeftOut=columnsLeftOut??new List<string>() };
+					if(key!="") {
+						y.Rules.Keys[ReadResult.NAME]=key;
+					}
+					if(columnsOrder!="") {
+						y.Rules.OrderColumns[ReadResult.NAME]=columnsOrder;
+					}
+					else {//the program's question asks for no order
+						y.Rules.TablesWithoutOrder=new[] { ReadResult.NAME };
+					}
+					return y;
+				}) };
+		}
+
+		private static ReadCase Ask(string name,Func<object?> func) {
+			return new ReadCase(name,func);
+		}
+
+		private static List<long> GetNums(ReadData readData,string tableName,string column) {
+			return readData.GetNums("SELECT DISTINCT "+column+" FROM "+tableName+" ORDER BY "+column+" DESC LIMIT "+COUNT).Append(NONE).ToList();
+		}
+
+		///<summary>By some numbers that the data have, and one that they have not.</summary>
+		private static IEnumerable<ReadCase> Each(ReadData readData,string tableName,string column,Func<long,object?> func,string word="") {
+			return GetNums(readData,tableName,column).Select(x => new ReadCase((word==""?"":word+", ")+column+" "+x,() => func(x)));
+		}
+
+		private static IEnumerable<ReadCase> EachClinic(ReadData readData,Func<long,object?> func,string word="") {
+			return readData.GetClinicNums().Select(x => new ReadCase((word==""?"":word+", ")+"ClinicNum "+x,() => func(x)));
+		}
+
+		private static List<string> GetTexts(string command) {
+			using DataTable table=new DataConnection().GetTable(command+" LIMIT "+COUNT);
+			return table.Rows.Cast<DataRow>().Select(x => x[0].ToString()!).ToList();
+		}
+
+		///<summary>By their place: a name in the report has numbers and dates only.</summary>
+		private static IEnumerable<ReadCase> EachText(string command,Func<string,object?> func,string word="") {
+			return GetTexts(command).Select((x,i) => new ReadCase((word==""?"":word+", ")+"text "+(i+1),() => func(x)));
+		}
+
+		///<summary>A user who is limited to clinics gets the numbers of those clinics and those of no clinic (the port note).</summary>
+		private static List<ProviderClinic> Seen(ReadData readData,List<ProviderClinic> listProviderClinics) {
+			return readData.User.ClinicIsRestricted ? listProviderClinics.FindAll(x => x.ClinicNum==0 || readData.GetClinicNums().Contains(x.ClinicNum)) : listProviderClinics;
+		}
+
+		///<summary>The names are in the order of the name through the API (the port note).</summary>
+		private static List<string> Sort((List<string> listOne,List<string> listOther) names) {
+			return names.listOne.OrderBy(x => x,StringComparer.Ordinal).Append("").Concat(names.listOther.OrderBy(x => x,StringComparer.Ordinal)).ToList();
+		}
+		#endregion How they are made
+	}
+}
