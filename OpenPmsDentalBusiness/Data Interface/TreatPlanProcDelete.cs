@@ -115,10 +115,11 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>Deletes the procedures that pass the checks, writes the Chart's security log entry for each, and synchronises the patient's
 		///recalls. Nothing is deleted when the selection is refused as a whole (result.Refusal). The permission is checked silently; the window
-		///reports the skipped ones (GetSkippedMessage). listProceduresShown: the same as the window has them, for the codes of those that the OpenPMS API refuses.</summary>
-		public static TpDeleteResult Delete(long patNum,List<long> listProcNums,List<Procedure> listProceduresShown=null) {
+		///reports the skipped ones (GetSkippedMessage). listProceduresShown: the same as the window has them, for the codes of those that the OpenPMS API refuses.
+		///dictETagsShown: their versions, when the window was read through the OpenPMS API; none of those is read again.</summary>
+		public static TpDeleteResult Delete(long patNum,List<long> listProcNums,List<Procedure>? listProceduresShown=null,IReadOnlyDictionary<long,string>? dictETagsShown=null) {
 			if(ProceduresArea.IsOn()) {
-				return DeleteRouted(listProcNums,listProceduresShown??new List<Procedure>());
+				return DeleteRouted(listProcNums,listProceduresShown??new List<Procedure>(),dictETagsShown??new Dictionary<long,string>());
 			}
 			TpDeleteResult result=new TpDeleteResult();
 			List<Procedure> listProcedures=Procedures.GetManyProc(listProcNums.Distinct().ToList(),false).FindAll(x => x.PatNum==patNum);
@@ -171,7 +172,7 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>MA-ROUTE-PROC (docs/specs/api-procedures.md, W25): Delete through the OpenPMS API, which makes the checks, the deletes, the recalls and the log.
 		///</summary>
-		private static TpDeleteResult DeleteRouted(List<long> listProcNums,List<Procedure> listProceduresShown) {
+		private static TpDeleteResult DeleteRouted(List<long> listProcNums,List<Procedure> listProceduresShown,IReadOnlyDictionary<long,string> dictETagsShown) {
 			TpDeleteResult result=new TpDeleteResult();
 			if(listProcNums.Count==0) {
 				return result;
@@ -179,7 +180,9 @@ namespace OpenPmsDentalBusiness {
 			Api.ProceduresDeleted proceduresDeleted;
 			try {
 				ProceduresArea.IsRouted();//throws when the API cannot be used
-				proceduresDeleted=ProcedureSaves.DeleteMany(listProcNums.Distinct().Select(x => new Procedure { ProcNum=x }).ToList(),"TreatmentPlan");
+				//One without a version is told by its number alone: the row of the screen does not say that it is locked, and the API skips it with its reason.
+				List<Procedure> listProcedures=listProcNums.Distinct().Select(x => (dictETagsShown.ContainsKey(x) ? listProceduresShown.Find(y => y.ProcNum==x) : null)??new Procedure { ProcNum=x }).ToList();
+				proceduresDeleted=ProcedureSaves.DeleteMany(listProcedures,"TreatmentPlan",dictETagsShown);
 			}
 			catch(Api.ApiException ex) {
 				result.Refusal=ProcedureCalls.GetUserText(ex);

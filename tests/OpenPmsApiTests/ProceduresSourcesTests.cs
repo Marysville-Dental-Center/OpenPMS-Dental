@@ -86,6 +86,47 @@ namespace OpenPmsApi.Tests {
 			StringAssert.EndsWith(B.TreatPlanProcDelete.Delete(5,new List<long> { 41 }).Refusal,new DateTime(2026,12,1).ToShortDateString()+" Z0001 #3");
 		}
 
+		///<summary>The Treatment Plan read through the API has each row's version: none is read again for a delete.</summary>
+		[TestMethod]
+		public void DeleteFromTheTreatmentPlan_GoesWithTheVersionsOfItsRows() {
+			List<B.Procedure> listShown=new List<B.Procedure> { Store(41),Store(42,x => { x.CodeNum=32; x.ToothNum="14"; }),Store(43) };
+			List<long> listProcNums=new List<long> { 41,42,43 };
+			Dictionary<long,string> dictETags=listProcNums.ToDictionary(x => x,x => ETagOf(_kit,x));
+			//As the service: it knows the newest version of each, and names those that are not.
+			_kit.Api.Serve(ApiOperations.DeleteProcedures,call => {
+				List<long> listOld=call.Body["ProcNums"]!.AsArray().Select(x => (long)x!).Where(x => (string?)call.Body["ETags"]![ProcedureCalls.ToText(x)]!=ETagOf(_kit,x)).ToList();
+				if(listOld.Count>0) {
+					throw new FakeSetupListsApi.Refusal(412,"changed","Procedures changed since you read them",x => x["ProcNums"]=new JsonArray(listOld.Select(y => (JsonNode?)JsonValue.Create(y)).ToArray()));
+				}
+				return new JsonObject { ["Deleted"]=call.Body["ProcNums"]!.DeepClone(),["AptNumsDeleted"]=new JsonArray(),["Skipped"]=new JsonArray() };
+			});
+			CollectionAssert.AreEqual(listProcNums,B.TreatPlanProcDelete.Delete(5,listProcNums,listShown,dictETags).ListProcNumsDeleted);
+			_kit.AssertRequests("POST /procedurelogs/Remove");
+			//A row without a version is read as before, by itself.
+			dictETags.Remove(42);
+			CollectionAssert.AreEqual(listProcNums,B.TreatPlanProcDelete.Delete(5,listProcNums,listShown,dictETags).ListProcNumsDeleted);
+			_kit.AssertRequests("GET /procedurelogs/42","POST /procedurelogs/Remove");
+			//Changed since in what the delete does not look at: it goes, as before. All are read then, for the versions of now.
+			dictETags[42]=ETagOf(_kit,42);
+			_kit.ChangeElsewhere(42,"Prognosis",77);
+			CollectionAssert.AreEqual(listProcNums,B.TreatPlanProcDelete.Delete(5,listProcNums,listShown,dictETags).ListProcNumsDeleted);
+			_kit.AssertRequests("POST /procedurelogs/Remove","GET /procedurelogs/41","GET /procedurelogs/42","GET /procedurelogs/43","POST /procedurelogs/Remove");
+			//Deleted since: it is left out, without a word.
+			_kit.ChangeElsewhere(43,"ProcStatus","D");
+			CollectionAssert.AreEqual(new List<long> { 41,42 },B.TreatPlanProcDelete.Delete(5,listProcNums,listShown,dictETags).ListProcNumsDeleted);
+			_kit.TakeRequests();
+			//Completed since: nothing is deleted, and staff read which one.
+			_kit.ChangeElsewhere(42,"ProcStatus","C");
+			B.TpDeleteResult tpDeleteResult=B.TreatPlanProcDelete.Delete(5,listProcNums,listShown,dictETags);
+			Assert.AreEqual(0,tpDeleteResult.ListProcNumsDeleted.Count);
+			Assert.AreEqual("These procedures were changed on another computer. Nothing was saved. Look at them again:\r\n"+new DateTime(2026,12,1).ToShortDateString()+" Z0002 #14",tpDeleteResult.Refusal);
+			_kit.AssertRequests("POST /procedurelogs/Remove","GET /procedurelogs/41","GET /procedurelogs/42","GET /procedurelogs/43");
+			//Any other refusal is said at once.
+			_kit.Api.RefusalNext=Refused(409,"appointment_empty","At least one procedure must be attached to the appointment.");
+			Assert.AreEqual("At least one procedure must be attached to the appointment.",B.TreatPlanProcDelete.Delete(5,new List<long> { 41 },listShown,dictETags).Refusal);
+			_kit.AssertRequests("POST /procedurelogs/Remove");
+		}
+
 		[TestMethod]
 		public void Several_AfterALostAnswer_GoAgainWithTheSameETags() {
 			B.Procedure procedure=Store(41);

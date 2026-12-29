@@ -22,8 +22,11 @@ using OpenPmsDental;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.Procs;
+using OpenPmsDentalBusiness.Api.Rows;
 using OpenPmsDentalBusiness.Api.TreatPlansArea;
 using Patient=OpenPmsDentalBusiness.Patient;
+using Procedure=OpenPmsDentalBusiness.Procedure;
 using TreatPlan=OpenPmsDentalBusiness.TreatPlan;
 
 namespace OpenPmsApi.Tests {
@@ -392,17 +395,7 @@ namespace OpenPmsApi.Tests {
 				moduleRig.TakeCalls();
 			}
 			UpdateHistories.GetDeepCopy();//a list in memory, which the API fills when the program starts
-			List<string> listCommands=new List<string>();
-			QueryMonitor queryMonitor=new QueryMonitor { IsMonitoring=true };
-			queryMonitor.Fired+=e => {
-				if(e.Tag is DbQueryObj dbQueryObj) {
-					lock(listCommands) {
-						listCommands.Add(dbQueryObj.Command);
-					}
-				}
-			};
-			QueryMonitor.Monitor=queryMonitor;
-			try {
+			List<string> listCommands=Watch(() => {
 				moduleRig.Show(_treatDb.Tina);
 				foreach(TreatPlan treatPlan in moduleRig.Plans.ToList()) {
 					moduleRig.ClickPlan(treatPlan.TreatPlanNum);
@@ -410,10 +403,7 @@ namespace OpenPmsApi.Tests {
 					moduleRig.ClickBox("checkShowMaxDed");
 				}
 				moduleRig.Call("gridPreAuth_CellClick",moduleRig.Module,new ODGridClickEventArgs(0,0,MouseButtons.Left));
-			}
-			finally {
-				QueryMonitor.Monitor=null;//this thread's own
-			}
+			});
 			if(isApi) {
 				CollectionAssert.AreEqual(new[] { Path_(_treatDb.Tina) },moduleRig.TakeCalls());
 			}
@@ -610,6 +600,79 @@ namespace OpenPmsApi.Tests {
 				moduleRig.Show(_treatDb.Tina,_dateLater);
 				moduleRig.Pump(300);
 				Assert.IsFalse(moduleRig.TakeCalls().Exists(x => x.StartsWith("POST",StringComparison.Ordinal)));
+			});
+		}
+
+		///<summary>Delete works with the rows that the module has: the question and the versions come from the answer, and the database is not asked. One that was completed elsewhere is said, and the module
+		///is shown as it is stored now.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void DeletingTheMarkedProcedures_TakesTheVersionsOfTheRows() {
+			List<string> listTexts=new List<string>();
+			WindowRig.Run(() => {
+				using ModuleRig moduleRig=new ModuleRig(isApi:true);
+				moduleRig.SwitchSavesOn();
+				List<JsonObject> listRows=moduleRig.DictAnswers[(_treatDb.Tina.PatNum,DateTime.Today)]["TreatPlans"]!.AsArray().Select(x => x!.AsObject()).Where(x => x["Rows"]!=null)
+					.SelectMany(x => x["Rows"]!.AsArray()).Select(x => x!.AsObject()).ToList();
+				foreach(JsonObject jsonObjectRow in listRows) {
+					jsonObjectRow["ETag"]="\"v"+((long)jsonObjectRow["ProcNum"]!).ToString(CultureInfo.InvariantCulture)+"\"";
+				}
+				moduleRig.Kit!.Lists.Serve(ApiOperations.DeleteProcedures,call => {
+					moduleRig.Practice!.Change();
+					return new JsonObject { ["Deleted"]=call.Body["ProcNums"]!.DeepClone(),["AptNumsDeleted"]=new JsonArray(),["Skipped"]=new JsonArray() };
+				});
+				ProcedureSaves.ActionRefreshMultiVisitsOverride=() => { };
+				try {
+					moduleRig.Show(_treatDb.Tina);
+					moduleRig.ClickPlan(_treatDb.TreatPlanNumActive);
+					List<long> listProcNums=moduleRig.Grid("gridMain").ListGridRows.Select(x => x.Tag).OfType<ProcTP>().Select(x => x.ProcNumOrig).Take(2).ToList();
+					void Mark() {
+						GridOD gridMain=moduleRig.Grid("gridMain");
+						gridMain.SetAll(false);
+						for(int i=0;i<gridMain.ListGridRows.Count;i++) {
+							if(gridMain.ListGridRows[i].Tag is ProcTP procTP && listProcNums.Contains(procTP.ProcNumOrig)) {
+								gridMain.SetSelected(i,true);
+							}
+						}
+						Assert.AreEqual(2,gridMain.SelectedIndices.Length);
+					}
+					Mark();
+					moduleRig.TakeCalls();
+					int countDraws=(int)moduleRig.GetField("_countTreatDraws")!;
+					Assert.AreEqual("",string.Join("\n",Watch(() => moduleRig.Call("DeleteSelectedProcs"))));
+					Assert.AreEqual(1,listTexts.Count,string.Join("\n",listTexts));
+					StringAssert.Contains(listTexts[0],"Delete 2 procedures from the treatment plan?");
+					JsonObject body=moduleRig.Kit.GetBody();
+					CollectionAssert.AreEquivalent(listProcNums,body["ProcNums"]!.AsArray().Select(x => (long)x!).ToList());
+					CollectionAssert.AreEquivalent(listProcNums.Select(x => "\"v"+x.ToString(CultureInfo.InvariantCulture)+"\"").ToList(),body["ETags"]!.AsObject().Select(x => (string)x.Value!).ToList());
+					moduleRig.WaitUntil(() => (int)moduleRig.GetField("_countTreatDraws")!>countDraws,"the module anew");
+					moduleRig.WaitShown();
+					List<string> listCalls=moduleRig.TakeCalls();
+					Assert.AreEqual("POST /procedurelogs/Remove",string.Join("\n",listCalls.Where(x => x!=Path_(_treatDb.Tina))),"No procedure is read.");
+					Assert.IsTrue(listCalls.Count<=2,"The module comes with the save, or once.");
+					//Completed elsewhere meanwhile
+					listTexts.Clear();
+					Mark();
+					moduleRig.Practice!.Change();
+					foreach(Procedure procedure in Procedures.GetManyProc(listProcNums,false)) {
+						procedure.ProcStatus=ProcStat.C;
+						moduleRig.Kit.Lists.Documents[ProceduresApiKit.PathOf(procedure.ProcNum)]=ApiRowValues.ToJson(ApiRowTables.Get<Procedure>(),procedure);
+					}
+					moduleRig.Kit.Lists.RefusalNext=new FakeSetupListsApi.Refusal(412,"changed","Procedures changed since you read them",x => x["ProcNums"]=new JsonArray(JsonValue.Create(listProcNums[0])));
+					moduleRig.Call("DeleteSelectedProcs");
+					moduleRig.WaitUntil(() => moduleRig.Kit.Server.GetRequests().Any(x => x.PathAndQuery.Contains("/treatplanmodules/",StringComparison.Ordinal)),"the module anew");
+					moduleRig.WaitShown();
+					Assert.AreEqual(2,listTexts.Count,string.Join("\n",listTexts));
+					StringAssert.Contains(listTexts[1],"These procedures were changed on another computer. Nothing was saved. Look at them again:");
+				}
+				finally {
+					ProcedureSaves.ActionRefreshMultiVisitsOverride=null;
+				}
+			},form => {
+				listTexts.Add(string.Join(" ",form.Controls.Cast<Control>().Select(x => x.Text)));
+				System.Windows.Forms.Button? button=form.Controls.OfType<System.Windows.Forms.Button>().FirstOrDefault(x => x.Text=="&Yes");
+				button?.BeginInvoke(new Action(() => button.PerformClick()));
+				return button!=null;//any other is closed
 			});
 		}
 

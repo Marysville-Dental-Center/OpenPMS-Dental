@@ -110,6 +110,8 @@ namespace OpenPmsDentalBusiness.Api.TreatPlansArea {
 		public double? DiscountPlanUsed { get; }
 		///<summary>The procedures that need a preauthorization and have none, before the provider's decisions.</summary>
 		public List<PreAuthNeed> ListPreAuthNeeds { get; }=new List<PreAuthNeed>();
+		///<summary>The version of a procedure of a current plan, by its number, with which deleteProcedures takes it. A procedure that is not in it (a locked one, or any of a service that does not tell them) is read for it.</summary>
+		public Dictionary<long,string> DictProcETags { get; }=new Dictionary<long,string>();
 		///<summary>Null without the part PopUps.</summary>
 		public IReadOnlyList<Popup>? PopUps { get; }
 		///<summary>Null when it was not asked for.</summary>
@@ -247,6 +249,9 @@ namespace OpenPmsDentalBusiness.Api.TreatPlansArea {
 			};
 			if(!ModuleData.ListProcedures.Exists(x => x.ProcNum==procedure.ProcNum)) {//a procedure can be on several inactive plans
 				ModuleData.ListProcedures.Add(procedure);
+				if(!string.IsNullOrEmpty(row.ETag)) {
+					DictProcETags[row.ProcNum]=row.ETag;
+				}
 				if(row.PreAuthNeed!=null) {
 					ListPreAuthNeeds.Add(new PreAuthNeed { ProcNum=row.ProcNum,PatNum=Question.PatNum,AptNum=procedure.AptNum,PlannedAptNum=procedure.PlannedAptNum,CodeNum=row.CodeNum,ToothNum=row.ToothNum,Surf=row.Surf,
 						IsPracticeListOnly=row.PreAuthNeed=="Practice" });

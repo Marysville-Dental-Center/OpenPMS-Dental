@@ -2957,17 +2957,18 @@ namespace OpenPmsDental{
 				MsgBox.Show(this,"Select the procedures to delete first.");
 				return;
 			}
-			List<Procedure> listProcedures=Procedures.GetManyProc(listProcNums,false);
+			List<Procedure> listProcedures=IsReadThroughApi ? _treatPlanModuleData.ModuleData.ListProcedures.FindAll(x => listProcNums.Contains(x.ProcNum)) : Procedures.GetManyProc(listProcNums,false);
 			if(listProcedures.Count==0) {
 				return;
 			}
+			Dictionary<long,string> dictETags=_treatPlanModuleData?.DictProcETags;//of what the question names; the module can be drawn anew while it waits
 			if(!MsgBox.Show(MsgBoxButtons.YesNo,TreatPlanProcDelete.GetQuestion(listProcedures))) {
 				return;
 			}
 			using ApiSaveScope apiSaveScope=SavesOfTreat();
-			TpDeleteResult result=TreatPlanProcDelete.Delete(PatientCur.PatNum,listProcNums,listProcedures);
+			TpDeleteResult result=TreatPlanProcDelete.Delete(PatientCur.PatNum,listProcNums,listProcedures,dictETags);
 			if(result.Refusal!="") {
-				MsgBox.Show(result.Refusal);
+				MsgBox.Show(result.Refusal);//one for somebody else's change brings the module anew (ApiSaveScope)
 				return;
 			}
 			long treatPlanNum=treatPlan.TreatPlanNum;
