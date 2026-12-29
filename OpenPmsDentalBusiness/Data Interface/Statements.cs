@@ -73,22 +73,7 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetTable(MethodBase.GetCurrentMethod(),isSent,orderBy,dateFrom,dateTo,listClinicNums);
 			}
-			DataTable table=new DataTable();
-			DataRow dataRow;
-			//columns that start with lowercase are altered for display rather than being raw data.
-			table.Columns.Add("amountDue");
-			table.Columns.Add("balTotal");
-			table.Columns.Add("billingType");
-			table.Columns.Add("insEst");
-			table.Columns.Add("IsSent");
-			table.Columns.Add("lastStatement");
-			table.Columns.Add("mode");
-			table.Columns.Add("name");
-			table.Columns.Add("PatNum");
-			table.Columns.Add("payPlanDue");
-			table.Columns.Add("StatementNum");
-			table.Columns.Add("SuperFamily");
-			table.Columns.Add("ClinicNum");
+			DataTable table=MakeBillingTable();
 			string command="SELECT guar.BalTotal,patient.BillingType,patient.FName,guar.InsEst,statement.IsSent,"
 				+"IFNULL(MAX(s2.DateSent),"+POut.Date(DateTime.MinValue)+") LastStatement,"
 				+"patient.LName,patient.MiddleI,statement.Mode_,guar.PayPlanDue,patient.Preferred,"
@@ -118,7 +103,7 @@ namespace OpenPmsDentalBusiness {
 				+"patient.LName,patient.MiddleI,statement.Mode_,guar.PayPlanDue,patient.Preferred,"
 				+"statement.PatNum,statement.StatementNum,statement.SuperFamily "; 
 			if(orderBy==0){//BillingType
-				command+="ORDER BY definition.ItemOrder,patient.LName,patient.FName,patient.MiddleI,guar.PayPlanDue,statement.StatementNum";
+				command+="ORDER BY definition.ItemOrder,patient.LName,patient.FName,patient.MiddleI,statement.StatementNum";//as the OpenPMS API orders it (docs/port-notes/READS-RECALLS.md, section 4)
 			}
 			else{
 				command+="ORDER BY patient.LName,patient.FName,statement.StatementNum";
@@ -130,7 +115,6 @@ namespace OpenPmsDentalBusiness {
 			DateTime dateLastStatement;
 			List<Patient> listPatientsFamilyGuarantors;
 			for(int i=0;i<tableRaw.Rows.Count;i++) {
-				dataRow=table.NewRow();
 				if(tableRaw.Rows[i]["SuperFamily"].ToString()=="0") {//not a super statement, just get bal info from guarantor
 					balTotal=PIn.Double(tableRaw.Rows[i]["BalTotal"].ToString());
 					insEst=PIn.Double(tableRaw.Rows[i]["InsEst"].ToString());
@@ -150,38 +134,43 @@ namespace OpenPmsDentalBusiness {
 					balTotal=listPatientsFamilyGuarantors.Sum(x => x.BalTotal);
 					payPlanDue=listPatientsFamilyGuarantors.Sum(x => x.PayPlanDue);
 				}
-				dataRow["amountDue"]=(balTotal-insEst).ToStringNetFx("F");
-				dataRow["balTotal"]=balTotal.ToStringNetFx("F");;
-				dataRow["billingType"]=Defs.GetName(DefCat.BillingTypes,PIn.Long(tableRaw.Rows[i]["BillingType"].ToString()));
-				if(insEst==0){
-					dataRow["insEst"]="";
-				}
-				else{
-					dataRow["insEst"]=insEst.ToStringNetFx("F");
-				}
-				dataRow["IsSent"]=tableRaw.Rows[i]["IsSent"].ToString();
 				dateLastStatement=PIn.Date(tableRaw.Rows[i]["LastStatement"].ToString());
-				if(dateLastStatement.Year<1880){
-					dataRow["lastStatement"]="";
-				}
-				else{
-					dataRow["lastStatement"]=dateLastStatement.ToShortDateString();
-				}
-				dataRow["mode"]=Lans.g("enumStatementMode",((StatementMode)PIn.Int(tableRaw.Rows[i]["Mode_"].ToString())).ToString());
-				dataRow["name"]=Patients.GetNameLF(tableRaw.Rows[i]["LName"].ToString(),tableRaw.Rows[i]["FName"].ToString(),tableRaw.Rows[i]["Preferred"].ToString(),tableRaw.Rows[i]["MiddleI"].ToString());
-				dataRow["PatNum"]=tableRaw.Rows[i]["PatNum"].ToString();
-				if(payPlanDue==0){
-					dataRow["payPlanDue"]="";
-				}
-				else{
-					dataRow["payPlanDue"]=payPlanDue.ToStringNetFx("F");
-				}
-				dataRow["StatementNum"]=tableRaw.Rows[i]["StatementNum"].ToString();
-				dataRow["SuperFamily"]=tableRaw.Rows[i]["SuperFamily"].ToString();
-				dataRow["ClinicNum"]=tableRaw.Rows[i]["ClinicNum"].ToString();
-				table.Rows.Add(dataRow);
+				AddBillingRow(table,PIn.Long(tableRaw.Rows[i]["StatementNum"].ToString()),PIn.Long(tableRaw.Rows[i]["PatNum"].ToString()),PIn.Long(tableRaw.Rows[i]["ClinicNum"].ToString()),
+					PIn.Long(tableRaw.Rows[i]["SuperFamily"].ToString()),PIn.Bool(tableRaw.Rows[i]["IsSent"].ToString()),(StatementMode)PIn.Int(tableRaw.Rows[i]["Mode_"].ToString()),
+					Patients.GetNameLF(tableRaw.Rows[i]["LName"].ToString(),tableRaw.Rows[i]["FName"].ToString(),tableRaw.Rows[i]["Preferred"].ToString(),tableRaw.Rows[i]["MiddleI"].ToString()),
+					PIn.Long(tableRaw.Rows[i]["BillingType"].ToString()),dateLastStatement,balTotal,insEst,payPlanDue);
 			}
 			return table;
+		}
+
+		///<summary>The Billing List without rows. Columns that start with lowercase are altered for display rather than being raw data. Also for the OpenPMS API's answer (BillingReads).</summary>
+		internal static DataTable MakeBillingTable() {
+			DataTable table=new DataTable();
+			foreach(string name in new[] { "amountDue","balTotal","billingType","insEst","IsSent","lastStatement","mode","name","PatNum","payPlanDue","StatementNum","SuperFamily","ClinicNum" }) {
+				table.Columns.Add(name);
+			}
+			return table;
+		}
+
+		///<summary>One row of the Billing List, worded and formatted the same wherever its facts come from. dateLastStatement: MinValue for none.</summary>
+		internal static void AddBillingRow(DataTable table,long statementNum,long patNum,long clinicNum,long superFamily,bool isSent,StatementMode statementMode,string name,long billingType,
+			DateTime dateLastStatement,double balTotal,double insEst,double payPlanDue)
+		{
+			DataRow dataRow=table.NewRow();
+			dataRow["amountDue"]=(balTotal-insEst).ToStringNetFx("F");
+			dataRow["balTotal"]=balTotal.ToStringNetFx("F");
+			dataRow["billingType"]=Defs.GetName(DefCat.BillingTypes,billingType);
+			dataRow["insEst"]=insEst==0 ? "" : insEst.ToStringNetFx("F");
+			dataRow["IsSent"]=isSent ? "1" : "0";
+			dataRow["lastStatement"]=dateLastStatement.Year<1880 ? "" : dateLastStatement.ToShortDateString();
+			dataRow["mode"]=Lans.g("enumStatementMode",statementMode.ToString());
+			dataRow["name"]=name;
+			dataRow["PatNum"]=patNum.ToString();
+			dataRow["payPlanDue"]=payPlanDue==0 ? "" : payPlanDue.ToStringNetFx("F");
+			dataRow["StatementNum"]=statementNum.ToString();
+			dataRow["SuperFamily"]=superFamily.ToString();
+			dataRow["ClinicNum"]=clinicNum.ToString();
+			table.Rows.Add(dataRow);
 		}
 
 		///<summary>This query is flawed.</summary>
