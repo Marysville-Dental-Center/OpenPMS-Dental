@@ -37,7 +37,7 @@ namespace M2ESTTests {
 
 		///<summary>Loads the active treatment plan the way ControlTreat.LoadTP does, as of dateTimeTP (the date picker, used when frequency checking is
 		///on).</summary>
-		internal static TpResult LoadActiveTp(Patient patient,DateTime dateTimeTP,bool isFrequency,bool isSortByTooth=false) {
+		internal static TpResult LoadActiveTp(Patient patient,DateTime dateTimeTP,bool isFrequency,bool isSortByTooth=false,bool isMaxDeductUsed=true) {
 			Prefs.UpdateBool(PrefName.InsChecksFrequency,isFrequency);
 			TPModuleData tpModuleData=TreatmentPlanModules.GetModuleData(patient.PatNum,false);
 			TreatPlan treatPlan=tpModuleData.ListTreatPlans.First(x => x.TPStatus==TreatPlanStatus.Active);
@@ -45,7 +45,7 @@ namespace M2ESTTests {
 				tpModuleData.PatPlanList,tpModuleData.InsPlanList,dateTimeTP,tpModuleData.SubList,isFrequency,isSortByTooth,tpModuleData.ListSubstLinks);
 			List<ClaimProcHist> listClaimProcHists=isFrequency ? loadActiveTPData.HistList : tpModuleData.HistList;
 			List<ClaimProc> listClaimProcs=loadActiveTPData.ClaimProcList;
-			List<TpRow> listTpRows=TreatmentPlanModules.GetActiveTpPlanTpRows(true,false,false,false,treatPlan,tpModuleData.Pat,dateTimeTP,loadActiveTPData,
+			List<TpRow> listTpRows=TreatmentPlanModules.GetActiveTpPlanTpRows(isMaxDeductUsed,false,false,false,treatPlan,tpModuleData.Pat,dateTimeTP,loadActiveTPData,
 				tpModuleData.InsPlanList,tpModuleData.BenefitList,tpModuleData.PatPlanList,tpModuleData.ListSubstLinks,tpModuleData.SubList,
 				tpModuleData.DiscountPlanSub,tpModuleData.DiscountPlan,tpModuleData.ListProcedures,ref listClaimProcs,listClaimProcHists);
 			return new TpResult { ListTpRows=listTpRows,ListClaimProcs=listClaimProcs,LoadActiveTPData=loadActiveTPData };

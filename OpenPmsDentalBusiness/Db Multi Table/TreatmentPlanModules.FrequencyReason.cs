@@ -73,6 +73,11 @@ namespace OpenPmsDentalBusiness {
 			return claimProc!=null && claimProc.InsEstTotalOverride==0 && GetPlanReason(claimProc)!=null;
 		}
 
+		///<summary>True when the program's frequency limit made the estimate $0 and somebody typed another in. What was typed counts, whether or not Ins Max and Deduct are used.</summary>
+		public static bool IsTypedOverLimit(ClaimProc? claimProc) {
+			return claimProc!=null && claimProc.InsEstTotalOverride!=-1 && (claimProc.EstimateNote??"").Contains(NoteProgram);
+		}
+
 		public static TpFrequencyReason Get(ClaimProc? claimProcPri,ClaimProc? claimProcSec,Func<string,string>? translate=null) {
 			translate??=(x => x);
 			(string Short,string Note)? reasonPri=GetPlanReason(claimProcPri);

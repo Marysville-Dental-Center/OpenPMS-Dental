@@ -477,6 +477,9 @@ namespace OpenPmsDentalBusiness {
 								showSecDeduct="\r\n"+Lans.g(_translationString,"Sec Deduct Applied: ")+ded.ToString("c");
 							}
 						}
+						else if(TpFrequencyReason.IsTypedOverLimit(claimProc)) {
+							secIns=(decimal)claimProc.InsEstTotalOverride;//as for the primary: the limit made BaseEst 0
+						}
 						else {
 							secIns=TpFrequencyReason.IsZeroForFrequency(claimProc) ? 0 : (decimal)claimProc.BaseEst;
 						}

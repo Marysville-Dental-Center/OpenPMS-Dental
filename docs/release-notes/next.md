@@ -521,6 +521,8 @@ An old database can hold an empty date in another form than Open PMS writes toda
   tab moves the rows only. Before, each computer stored the estimates in its own order, so what the patient owes could change with whoever opened the plan last. A plan's estimates follow the preference as soon as the plan is shown again.
 - **Treatment plans, Discount: the percentage is taken from the fee that the plan shows**, the fee times the units, and is rounded to the cent. Before, a procedure with several units got the discount of one unit. Discounts already saved stay as they are.
 - **Setup > Preferences** opens again when the allergy chosen on its page Chart as "Indicator patient has no allergies" was deleted; that box is empty then. Before, the window broke off with an error until Database Maintenance was run.
+- **Treatment plans: an insurance estimate that you typed in counts for the second coverage as for the first.** On a procedure over the plan's frequency limit, with "Use Ins Max and Deduct" not checked, the first coverage showed what was typed and the second showed 0,
+  so the patient's part was too high, also on the printed plan and in a plan saved that way. Plans saved before stay as they are.
 - Treatment plans: a saved plan whose presenter is not a user of the program any more opens again, with "(unknown)" as its presenter. Saving it keeps the presenter's number unless you pick another.
 - Treatment plans: on a computer whose region writes decimals with a comma, signatures made on the website or a tablet no longer show as invalid.
 - Treatment plans: saving the active plan no longer marks a completed visit of a multi-visit procedure as inactive, which let its claim go before the last visit.
