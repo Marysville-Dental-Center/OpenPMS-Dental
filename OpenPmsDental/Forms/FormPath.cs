@@ -395,12 +395,21 @@ namespace OpenPmsDental{
 			return isSaved;
 		}
 
+		///<summary>READS-FILES: with the server serving the files, a computer that can't reach their folder may still save the other paths. A changed path is checked as always.</summary>
+		private bool IsUnchangedAndServed() {
+			return PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ
+				&& textDocPath.Text==PrefC.GetString(PrefName.DocPath)
+				&& textServerPath.Text==ReplicationServers.GetAtoZpath()
+				&& textLocalPath.Text==(OpenPmsDentalBusiness.FileIO.FileAtoZ.LocalAtoZpath??"")
+				&& OpenPmsDentalBusiness.Api.ImagesArea.PracticeStore.GetState()!=OpenPmsDentalBusiness.Api.ImagesArea.PracticeStoreState.NotServed;
+		}
+
 		private void butSave_Click(object sender, System.EventArgs e){
 			if(_textLimits.IsTooLong()) {
 				return;
 			}
 			//remember that user might be using a website or a linux box to store images, therefore must allow forward slashes.
-			if(radioUseFolder.Checked){
+			if(radioUseFolder.Checked && !IsUnchangedAndServed()){
 				if(textLocalPath.Text!="") {
 					if(OpenPmsDentalBusiness.FileIO.FileAtoZ.GetValidPathFromString(textLocalPath.Text)==null) {
 						MsgBox.Show(this,"The path override for this computer is invalid.  The folder must exist and must contain all 26 A through Z folders.");
@@ -462,6 +471,7 @@ namespace OpenPmsDental{
 			bool isSftpChanged=isChanged;
 			isChanged=false;
 			DataStorageType dataStorageTypeOld=PrefC.AtoZfolderUsed;
+			bool isLetterPathChanged=textLetterMergePath.Text!=PrefC.GetString(PrefName.LetterMergePath);
 			if(!PrefsL.TrySave(_prefsShown,() => {//MA-ROUTE-PREFS: one request
 				if(Prefs.UpdateInt(PrefName.AtoZfolderUsed,(int)_dataStorageType)) {
 					isChanged=true;
@@ -510,6 +520,9 @@ namespace OpenPmsDental{
 			}
 			if(!PrefsL.IsOn() || radioSftp.Checked || isOwnPathChanged) {//the OpenPMS API's line names the preferences
 				WriteLine();
+			}
+			if(isLetterPathChanged && !OpenPmsDentalBusiness.Api.ImagesArea.PracticeStore.AreLetterTemplatesServed()) {
+				MsgBox.Show(this,"The server doesn't open the letter templates of this folder. Each computer opens them itself, so every computer that makes letters has to reach the folder.");
 			}
 			DialogResult=DialogResult.OK;
 		}

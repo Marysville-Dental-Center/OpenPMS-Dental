@@ -669,7 +669,16 @@ namespace OpenPmsDental{
 			FillSignalButtons();
 			bool hasConnected=true;
 			string storageErrMsg="";
-			if(PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ) {
+			OpenPmsDentalBusiness.Api.ImagesArea.PracticeStoreState practiceStoreState=PrefC.AtoZfolderUsed==DataStorageType.InDatabase
+				? OpenPmsDentalBusiness.Api.ImagesArea.PracticeStoreState.NotServed : OpenPmsDentalBusiness.Api.ImagesArea.PracticeStore.GetState();
+			if(practiceStoreState!=OpenPmsDentalBusiness.Api.ImagesArea.PracticeStoreState.NotServed) {//READS-FILES: this computer needs neither the folder nor the cloud store
+				storageErrMsg=OpenPmsDentalBusiness.Api.ImagesArea.PracticeStore.GetMessageAtStart(practiceStoreState);
+				hasConnected=storageErrMsg=="";
+				if(PrefC.AtoZfolderUsed==DataStorageType.SftpAtoZ) {
+					OpenPmsDentalStorage.Sftp.Download.CleanupStashes(false);//as below: files of patients that an earlier run left on this computer
+				}
+			}
+			else if(PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ) {
 				Logger.LogToPath("GetPreferredAtoZpath",LogPath.Startup,LogPhase.Unspecified);
 				string prefImagePath=ImageStore.GetPreferredAtoZpath();
 				if(prefImagePath==null || !Directory.Exists(prefImagePath)) {//AtoZ folder not found

@@ -296,12 +296,20 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 		}
 		#endregion Names and new files
 
-		private static void Wait(Action action) {
+		internal static void Wait(Action action) {
 			if(ActionWait==null) {
 				action();
 				return;
 			}
 			ActionWait(action);
+		}
+
+		///<summary>The next call for the folder asks the server again: what it serves may have changed.</summary>
+		internal static void ForgetNotServed(PracticeFolder practiceFolder) {
+			Kept kept=_conditionalWeakTableKept.GetValue(SetupListCalls.GetSession(),x => new Kept());
+			lock(kept) {
+				kept.NotServed.Remove(practiceFolder);
+			}
 		}
 
 		private static bool IsFresh(DateTimeOffset dateTimeOffset) {
