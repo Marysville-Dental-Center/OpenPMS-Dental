@@ -49,6 +49,8 @@ lab cases, custom fields saved as a row); one request afterwards is enough there
 
 1. **Users limited to clinics.** In the program the reads have no clinic limit: an appointment of the view's provider in another clinic's operatory comes along, the waiting room is the whole practice's with names,
    and only the screen filters (CA 3560). **The API leaves out what our screen would hide, by the same rule, nothing more.** Recorded as a deviation.
+   This holds for the parts with the hours of providers and employees. **`Schedules` has the hours of every provider,** as the program's read does (2026-12-28): the screen needs them for operatories without a provider of
+   their own (`ScheduleProvUnassigned`), for a provider that the view itself lists, and for the days of a week view.
 2. **An appointment changed elsewhere, in a field that doesn't matter.** Today the program reads before a move and stops only when time, operatory, providers, length, status or confirmation changed (`ColumnsOfPlace`,
    `AppointmentSaves.cs`). With the ETag of the answer, a changed note gives 412 as well. **On 412 the program reads once, compares as today, and sends again.**
 3. **CareCredit's batch** uses the same table for many appointments (AP 3109); PinnedAptNums takes 100. **Not part of S2: a small operation of its own later.**

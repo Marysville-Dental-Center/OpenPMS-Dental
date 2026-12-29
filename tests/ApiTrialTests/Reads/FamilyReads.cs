@@ -20,12 +20,8 @@ namespace ApiTrialTests.Reads {
 
 		public static IEnumerable<ReadTrial> Get() {
 			yield return new ReadTrial("Family, a patient as the module shows them") { Covers=new[] { "FamilyModules.GetLoadData" },Operations=new[] { ApiOperations.GetFamilyModule },
-				Rights=new[] { EnumPermType.FamilyModule },Writes=new[] { EnumPermType.FamilyModule },
-				Cases=x => GetPatNums(x).Select(y => new ReadCase("PatNum "+y,() => Show(FamilyModules.GetLoadData(y,doCreateSecLog:true),isRouted:false),
-					() => Show(FamilyModules.GetLoadData(y,doCreateSecLog:true),isRouted:true)) { Rules=new ReadRules {
-						Keys={ [TABLE+"Members"]="PatNum",[TABLE+"PatPlans"]="PatPlanNum",[TABLE+"InsSubs"]="InsSubNum",[TABLE+"InsPlans"]="PlanNum",[TABLE+"Benefits"]="BenefitNum",[TABLE+"Recalls"]="RecallNum",
-							[TABLE+"PatFields"]="PatFieldNum",[TABLE+"PatFieldsSuperFamily"]="PatNum,FieldName",[TABLE+"Clones"]="PatNum",[TABLE+"SuperFamily"]="PatNum",[TABLE+"Facts"]="Fact" },
-						TablesWithoutOrder=new[] { TABLE+"PatFieldsSuperFamily" } } }) };//a field is found by its name
+				Rights=new[] { EnumPermType.FamilyModule },Writes=new[] { EnumPermType.FamilyModule },IsLineEachTime=true,IsReread=true,
+				Cases=x => GetPatNums(x).SelectMany((y,index) => index==0 ? new[] { (y,false),(y,true) } : new[] { (y,false) }).Select(z => MakeFamily(z.Item1,z.Item2)) };
 			yield return MakeShow("Patients.ViewSsn",EnumPermType.PatientSSNView,"SSN!=''",
 				x => Patients.ViewSsn(x.PatNum,x.SSN,PatientImports.FieldViewPlace.FamilyModule));
 			yield return MakeShow("Patients.ViewBirthdate",EnumPermType.PatientDOBView,"Birthdate>='1880-01-01'",
@@ -39,6 +35,14 @@ namespace ApiTrialTests.Reads {
 					Patient patient=Patients.GetPat(y);
 					return new ReadCase("PatNum "+y,() => show(patient));
 				}) };
+		}
+
+		private static ReadCase MakeFamily(long patNum,bool isOpenedTwice) {
+			return new ReadCase("PatNum "+patNum+(isOpenedTwice ? ", opened twice" : ""),() => Show(FamilyModules.GetLoadData(patNum,doCreateSecLog:true),isRouted:false),
+					() => Show(FamilyModules.GetLoadData(patNum,doCreateSecLog:true),isRouted:true)) { Rules=new ReadRules {
+						Keys={ [TABLE+"Members"]="PatNum",[TABLE+"PatPlans"]="PatPlanNum",[TABLE+"InsSubs"]="InsSubNum",[TABLE+"InsPlans"]="PlanNum",[TABLE+"Benefits"]="BenefitNum",[TABLE+"Recalls"]="RecallNum",
+							[TABLE+"PatFields"]="PatFieldNum",[TABLE+"PatFieldsSuperFamily"]="PatNum,FieldName",[TABLE+"Clones"]="PatNum",[TABLE+"SuperFamily"]="PatNum",[TABLE+"Facts"]="Fact" },
+						TablesWithoutOrder=new[] { TABLE+"PatFieldsSuperFamily" } },IsOpenedTwice=isOpenedTwice };//a field is found by its name
 		}
 
 		#region The patients

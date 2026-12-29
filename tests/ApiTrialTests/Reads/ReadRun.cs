@@ -39,6 +39,8 @@ namespace ApiTrialTests.Reads {
 		public int CountKnown { get; private set; }
 		///<summary>By the read's name.</summary>
 		public Dictionary<string,ReadTime> Times { get; }=new Dictionary<string,ReadTime>(StringComparer.Ordinal);
+		///<summary>By the read's name: the case with the most rows for the first user.</summary>
+		public Dictionary<string,int> Largest { get; }=new Dictionary<string,int>(StringComparer.Ordinal);
 		public IReadOnlyList<string> Problems => _listProblems;
 
 		///<param name="isRouted">Through the service that TrialSettings.VARIABLE_FILE names; false: the program's own way twice.</param>
@@ -64,6 +66,26 @@ namespace ApiTrialTests.Reads {
 			return JsonSerializer.Deserialize<FollowAnswer>(sideProcess.Call(SideHost.READS_FOLLOW))!;
 		}
 
+		///<summary>The smallest question, a patient and a day.</summary>
+		public static readonly string[] NamesOfParts=new[] { "UserodApptViews.GetOneForUserAndClinic","Family, a patient as the module shows them","Schedule, the day as the module shows it" };
+
+		///<summary>As the administrator: where the time of these reads (NamesOfParts) goes (CallParts), each in a process of its own, so that its first call is a first one. What the reads answer is not judged here.</summary>
+		public static string RunParts(TrialDatabaseAddress trialDatabaseAddress,string[] arrayNames) {
+			Dictionary<string,int> dictLargest;
+			using(ReadRun readRun=new ReadRun(trialDatabaseAddress,isRouted:true,"") { Words=string.Join(";;",arrayNames),UserAsked=TrialUser.Administrator,IsMeasured=false }) {
+				readRun.Run();
+				dictLargest=readRun.Largest;
+			}
+			List<string> listTexts=new List<string>();
+			foreach(string name in new[] { "" }.Concat(arrayNames)) {
+				using SideProcess sideProcess=new SideProcess(trialDatabaseAddress,string.Join(",",Enum.GetNames(typeof(ApiArea))));
+				sideProcess.Call(SideHost.READS_SIGN_IN,TrialUser.Administrator);
+				listTexts.Add(sideProcess.Call(SideHost.READS_PARTS,name,(name=="" ? 0 : dictLargest[name]).ToString(CultureInfo.InvariantCulture),TrialUser.Administrator));
+			}
+			return "API trial, Reads, where the time goes: GOOD\r\nIn ms, "+CallParts.COUNT_REPEATS+" repeats after "+CallParts.COUNT_WARM+" that are left out; the slowest tenth: nine of ten are not slower. A report, not a fault.\r\n\r\n"
+				+string.Join("\r\n\r\n",listTexts);
+		}
+
 		public bool IsGood => _listProblems.Count==0 && CountDifferences==0 && CountCompared>0;
 		///<summary>Every difference is one that KnownFaults/Reads names, and each of those still happens. Good only for the stand-in: against the service a known fault is a fault.</summary>
 		public bool IsAsKnown => _listProblems.Count==0 && CountDifferences==CountKnown && CountCompared>0;
@@ -78,7 +100,6 @@ namespace ApiTrialTests.Reads {
 			HashSet<string> hashSetAsked=new HashSet<string>(StringComparer.Ordinal);
 			HashSet<string> hashSetWithRows=new HashSet<string>(StringComparer.Ordinal);
 			HashSet<string> hashSetWithCases=new HashSet<string>(StringComparer.Ordinal);
-			Dictionary<string,int> dictLargest=new Dictionary<string,int>(StringComparer.Ordinal);
 			string[] arrayUsers=UserAsked=="" ? Users : new[] { UserAsked };
 			bool isAllReached=true;
 			for(int i=0;i<arrayUsers.Length;i++) {
@@ -100,11 +121,11 @@ namespace ApiTrialTests.Reads {
 						hashSetWithCases.Add(readTrial.Name);
 					}
 					if(i==0) {
-						dictLargest[readTrial.Name]=readAnswer.IndexLargest;
+						Largest[readTrial.Name]=readAnswer.IndexLargest;
 					}
 				}
 				if(i==0 && IsMeasured) {//as the first user, who may do the most
-					listReadTrials.Where(x => hashSetWithCases.Contains(x.Name)).ToList().ForEach(x => isAllReached&=Measure(x,dictLargest[x.Name]));
+					listReadTrials.Where(x => hashSetWithCases.Contains(x.Name)).ToList().ForEach(x => isAllReached&=Measure(x,Largest[x.Name]));
 				}
 			}
 			foreach(ReadTrial readTrial in listReadTrials) {
@@ -201,7 +222,9 @@ namespace ApiTrialTests.Reads {
 		///<summary>A line of the table of times. Slower is said, and nothing else follows from it.</summary>
 		public static string GetTimeLine(string name,ReadTime readTime) {
 			static string Tell(double ms) => ms.ToString("0.0",CultureInfo.InvariantCulture);
-			string line=string.Join("\t",name,readTime.Case,readTime.DirectCommands,readTime.RoutedCalls+(readTime.RoutedCommands==0 ? "" : " and "+readTime.RoutedCommands+" to the database"));
+			string line=string.Join("\t",name,readTime.Case,readTime.DirectCommands,readTime.RoutedCalls+(readTime.RoutedCommands==0 ? "" : " and "+readTime.RoutedCommands+" to the database"),
+				Tell(readTime.RoutedBytes/1024.0)+" ("+Tell(readTime.RoutedBytesRead/1024.0)+")",Tell(readTime.ServerMs)+" ("+Tell(readTime.CallerMs)+", "+Tell(readTime.WaitMs)+", "+Tell(readTime.DbMs)+" for "
+					+readTime.Statements+")",Tell(Math.Max(0,readTime.RoutedMs-readTime.ServerMs)),Tell(readTime.DirectMsSlowest)+" / "+Tell(readTime.RoutedMsSlowest));
 			List<string> listSlower=new List<string>();
 			foreach(double roundTrip in new[] { 0,0.3,3,10 }) {
 				(double direct,double routed)=readTime.WithRoundTrip(roundTrip);
@@ -210,7 +233,7 @@ namespace ApiTrialTests.Reads {
 					listSlower.Add(roundTrip.ToString(CultureInfo.InvariantCulture));
 				}
 			}
-			return line+"\t"+(listSlower.Count==0 ? "" : "slower than the direct read with "+string.Join(", ",listSlower)+" ms");
+			return line+"\t"+(listSlower.Count==0 ? "" : "slower than the direct read with "+string.Join(", ",listSlower)+" ms")+"\t"+readTime.Slowest;
 		}
 
 		public override string ToString() {
@@ -221,7 +244,7 @@ namespace ApiTrialTests.Reads {
 				.Concat(_listProblems.Select(x => "  PROBLEM "+x)).Concat(_listLines.Select(x => "  "+x))
 				.Concat(_listTimes.Count==0 ? Array.Empty<string>() : new[] { "","Times, direct / through the API in ms, medians of "+(Pairs-1)+" pairs in changing order after one that is left out. Only the first is measured; "
 					+"the others add the round trip once for each question and each call. A report, not a fault.",
-					"read\tcase\tquestions, direct\tcalls\tas measured\t+0.3 ms\t+3 ms\t+10 ms\t" }).Concat(_listTimes));
+					"read\tcase\tquestions, direct\tcalls\tKB of the answers (unpacked)\tservice in ms (caller, wait, db for so many statements)\tnetwork and program\tthe slowest\tas measured\t+0.3 ms\t+3 ms\t+10 ms\t\tthe slowest call" }).Concat(_listTimes));
 		}
 
 		public string Write() {

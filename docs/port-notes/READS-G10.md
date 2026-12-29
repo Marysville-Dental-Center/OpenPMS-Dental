@@ -34,13 +34,17 @@ Tables, columns, types, rows, their order, and each value: every column of a `Da
 **A known fault of one build of the service** is a row in `KnownFaults/Reads/(build).tsv`. The report names it as known, and the read still counts as different: it allows nothing. For the next build the file is copied to that build's name before the first run: a fault that is corrected turns the run red until its row is gone. `KnownFaults/Reads/stand-in.tsv` has what the specification itself lacks, which the stand-in shows too. Today that is one: it has no name for the permission `EmailMessageDelete` (10207, Email Delete),
 so through `getReferenceData` nobody would have it. The lists in memory can't be routed before it is there.
 
-**A read may write** only the lines of the Audit Trail that it names (`Writes`): opening a patient or a report leaves one line within 30 minutes. Such a read is asked twice through the API. The line is compared with the program's own; a second one within the 30 minutes, a missing one, another one, or any other row that changed is a fault. Showing a masked number or birth date leaves one line each time (`IsLineEachTime`); a second line for the same showing is a fault.
+**A read may write** only the lines of the Audit Trail that it names (`Writes`): opening a patient or a report leaves one line within 30 minutes. Such a read is asked twice through the API. The line is compared with the program's own; a second one within the 30 minutes, a missing one, another one, or any other row that changed is a fault. Showing a masked number or birth date leaves one line each time (`IsLineEachTime`); a second line for the same showing is a fault. Opening a patient in Family leaves one line for each opening, as the program's own way does, and none when the client marks the reading as a reread (`Openpms-Background: reread`). So its second reading is marked, and must have no line (`IsReread`); one case opens the same patient twice without the mark, and must have two.
 
 ## Times
 
-For each read, as the administrator, the case with the most rows: 11 pairs in changing order, the first pair left out, the median of both ways, the questions to the database and the calls to the API. A call of the same way comes before each measured one, so both find the database and their lists alike.
+For each read, as the administrator, the case with the most rows: 11 pairs in changing order, the first pair left out, the median and the slowest of both ways, the questions to the database, the calls to the API, and by the service's header Server-Timing its own part of the time; what is left is the network's and the program's. A call of the same way comes before each measured one, so both find the database and their lists alike. The harness's recorder, which reads every answer, takes 10 to 35 ms itself: it counts the calls and sizes in the first pair, and in the others notes only the headers.
 
-The report also has the times with 0.3, 3 and 10 ms for each round trip. These are **worked out**, one wait for each question and each call, not measured. "Slower than the direct read" is a remark in the report and never fails a run. Each list in memory has its own line, but the program fetches them together at its start: the read "Lists, all at once" is that call.
+The report also has the times with 0.3, 3 and 10 ms for each round trip. These are **worked out**, one wait for each question and each call, not measured. "Slower than the direct read" is a remark in the report and never fails a run. Each line also has the size of the answers and the service's own time (its header `Server-Timing`), and the header of its slowest call.
+
+The lists in memory are measured empty (`IsMeasuredCold`). The program fetches them all in one call at its start, and after an event only those that the event concerns, also in one call (`ListsInMemoryTests.TheStart_IsOneCall…`, `ReferenceDataFollowerTests.AnEvent_AsksForItsListsOnly…`, `SeveralLists_AreOneCall`). Four lines are for these: the start with nothing held, the start with every version held, an event of the definitions, and one of the preferences.
+
+**Where the time goes** is a run of its own, `-Areas Reads -Action parts`: three reads (the smallest question, a patient in Family, a day of the schedule) and the service's health, 30 times each on up to six ways: the program's read with and without the harness's recorder, the same with the answer from memory (the program's side alone), the request alone over the program's connection and over one as .NET makes it, and with curl inside the service's machine. Each way keeps one connection, and the report counts the TLS handshakes where they can be seen. Each read has a process of its own, so its first line of time is that of a program that has just started; beside it stand the service's part and the time in which .NET compiled code, on all threads together.
 
 **Found with it:** with clinics on, a day of the schedule took 2 calls and not the 1 of its budget. `Providers.GetProvsForClinicList` read the list `ProviderClinicLinks` anew each time it was asked, as Open Dental has it. When the lists in memory come from the API it no longer does:
 a change comes by its event. From the database it still does. `ThroughTheStandIn_EveryReadAndUser_NoDifference_AndTimes` holds the 1.
@@ -57,7 +61,8 @@ Looked through for the same: no other list is read anew on each read of a screen
 | Vaccines ([READS-G, G5](READS-G.md#g5-plain-rows-and-lists-apirows)) | a patient's vaccines, the observations of one. The program's methods have no line for the API yet, so the read itself says how the API is asked |
 | Select Patient ([READS-S1](READS-S1.md)) | the list for each box that somebody can type in, each order, two pages, Get All, the user's clinics |
 | The Audit Trail ([READS-AUDIT](READS-AUDIT.md)) | the window by each filter, with its own line in the log, and the audit button of each of the 7 kinds of record. Only lines up to yesterday, as the trial writes some today |
-| Account, Tasks | their times only (`TimeReads.cs`): the program does not read them through the API yet, so nothing is compared |
+| Tasks and the inbox ([READS-TASKS](READS-TASKS.md)) | a tab or an open list with its notes, attachments and figures; Search; the tasks of an appointment; every list; the tasks that the user follows; the alerts; the unfinalized payments; a box of the e-mail inbox. A user limited to clinics sees only the tasks of these and of no clinic, as the owner decided for the API (T1); the direct answer is cut to that before it is compared |
+| Account | its time only (`TimeReads.cs`): the program does not read it through the API yet, so nothing is compared |
 | The Family module ([READS-S3](READS-S3.md)) | a patient as the module shows them, and showing a masked number or birth date. The pop-ups are not compared: the program reads them apart from the module's data. Nor is a patient whose subscription has no plan: the program repairs it while it reads, the API only names it |
 
 A method that gets a line `ApiRouting.IsReadRouted` and no read here fails `tests/ProjectFileTests` (`ReadTrialTests`), which needs no database.
@@ -103,3 +108,15 @@ Run it alone with `-Areas Reads -Action stream`.
 
 - **The run against the service,** which needs a kit that serves the reads. Its result decides the measure of [15.4](../specs/api-reads.md#154-the-measure).
 - The stand-in's appointments have no procedures, insurance or laboratory cases, so its run does not show their columns filled; `FB2Tests/AppointmentPeriodCompareTests` does, and the kit's data have them.
+
+## D. Differences that stay
+
+Found by ReadTrial, each allowed there by a line that names this section.
+
+| What | Today | Through the API |
+|---|---|---|
+| An appointment whose patient is gone: how to reach them (`contactMethods`) | "None" three times | empty: nobody is there to have a wish |
+| The same appointment's guarantor (`GuarNum`) | no value | 0; both open nobody |
+| A clinic of -1 in an old row (`ClinicNum`), of an appointment or a patient | -1 | 0, no clinic; there is no clinic -1 |
+| Select Patient, the `age` of somebody whose birth date lies in the future | staff see -2 | staff see 0; the birth date itself is the same in both |
+| The practice's own "Location ID" of XDR in the list of program link settings, for a user limited to clinics | in the list | not in it: such a user neither sees nor changes the practice's (decided 2026-12-22) |

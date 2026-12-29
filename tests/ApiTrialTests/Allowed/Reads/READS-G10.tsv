@@ -1,0 +1,3 @@
+# What a read may answer differently. Tab-separated: read (or *), kind, table, column, direct value, the API's value (* for any text, # for any digits), port note and section.
+Select Patient, the list of a search	Value	result	ClinicNum	-1	0	READS-G10 D
+Select Patient, the list of a search	Value	result	age	-#	0	READS-G10 D

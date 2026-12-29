@@ -229,9 +229,10 @@ namespace ApiTrialTests.Reads {
 			}
 		}
 
-		///<summary>A field whose value is NULL in the database is shown empty, as a row of the table has it.</summary>
+		///<summary>A field whose value or name is NULL in the database is shown empty, as a row of the table has it.</summary>
 		private static void ShowFields(ReadTable readTable) {
 			readTable.Change("FieldValue",x => x??"");
+			readTable.Change("FieldName",x => x??"");
 		}
 
 		///<summary>READS-S2, part B, 1: a user limited to clinics gets the waiting patients of their operatories. The program's read has no such limit; its screen filters.</summary>
@@ -242,19 +243,17 @@ namespace ApiTrialTests.Reads {
 			}
 		}
 
-		///<summary>READS-S2, part B, 1: likewise the hours of the employees and providers of their clinics, and the notes and holidays of the practice and these clinics. And part D: "ops" has all operatories of
+		///<summary>READS-S2, part B, 1: likewise the hours of the employees of their clinics, and the notes and holidays of the practice and these clinics. The hours of providers come for every one, as in the program's read. And part D: "ops" has all operatories of
 		///a provider's hours, where the program's read has only those asked for.</summary>
 		private static void ShowSchedule(ReadTable readTable,Userod userod) {
 			if(IsLimited(userod)) {
 				HashSet<long> hashSetClinicNums=GetClinicNums(userod);
 				HashSet<long> hashSetEmployeeNums=hashSetClinicNums.SelectMany(x => Employees.GetEmpsForClinic(x)).Select(x => x.EmployeeNum).ToHashSet();
-				HashSet<long> hashSetProvNums=hashSetClinicNums.SelectMany(x => Providers.GetProvsForClinic(x)).Select(x => x.ProvNum).ToHashSet();
 				readTable.RemoveWhere(x => {
 					long GetNum(string column) => PIn.Long(readTable.Get(x,column));
 					return GetNum("SchedType") switch {
 						(long)ScheduleType.Practice => GetNum("ClinicNum")!=0 && !hashSetClinicNums.Contains(GetNum("ClinicNum")),
 						(long)ScheduleType.Employee => !hashSetEmployeeNums.Contains(GetNum("EmployeeNum")),
-						(long)ScheduleType.Provider => !hashSetProvNums.Contains(GetNum("ProvNum")),
 						_ => false,
 					};
 				});

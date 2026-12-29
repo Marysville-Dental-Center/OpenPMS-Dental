@@ -1,0 +1,8 @@
+# What a read may answer differently. Tab-separated: read (or *), kind, table, column, direct value, the API's value (* for any text, # for any digits), port note and section.
+Appointments.GetPeriodApptsTable	Value	result	contactMethods	Confirm Method: None*Contact Method: None*Recall Method: None		READS-G10 D
+Appointments.GetPeriodApptsTable	Value	result	GuarNum		0	READS-G10 D
+Appointments.GetPeriodApptsTable	Value	result	ClinicNum	-1	0	READS-G10 D
+Schedule, the day as the module shows it	Value	result.Appointments	contactMethods	Confirm Method: None*Contact Method: None*Recall Method: None		READS-G10 D
+Schedule, the day as the module shows it	Value	result.Appointments	GuarNum		0	READS-G10 D
+Schedule, the day as the module shows it	Value	result.Appointments	ClinicNum	-1	0	READS-G10 D
+List ProgramProperties	Missing	result		*PropertyDesc=Location ID*	*	READS-G10 D

@@ -76,17 +76,27 @@ namespace ApiTrialTests.Reads {
 		private const string TABLE="securitylog";
 		private readonly HashSet<string> _hashSetPermTypes;
 		private readonly bool _isLineEachTime;
+		private readonly bool _isReread;
 		private readonly List<(LineWritten line,DateTime dateTime)> _listLinesRouted=new List<(LineWritten line,DateTime dateTime)>();
 
 		///<param name="permTypes">As the database has them, by number.</param>
 		///<param name="isLineEachTime">ReadTrial.IsLineEachTime.</param>
-		public ReadWrites(IEnumerable<string> permTypes,bool isLineEachTime=false) {
+		///<param name="isReread">ReadTrial.IsReread.</param>
+		public ReadWrites(IEnumerable<string> permTypes,bool isLineEachTime=false,bool isReread=false) {
 			_isLineEachTime=isLineEachTime;
+			_isReread=isReread;
 			_hashSetPermTypes=new HashSet<string>(permTypes,StringComparer.Ordinal);
 		}
 
-		///<summary>A read whose line comes once within 30 minutes is asked once more through the API, right after the first time; any other once each way.</summary>
-		public bool IsAskedAgain => _hashSetPermTypes.Count>0 && !_isLineEachTime;
+		///<summary>A read whose line comes once within 30 minutes, or that can be reread without a line, is asked once more through the API, right after the first time; any other once each way.</summary>
+		public bool IsAskedAgain => _hashSetPermTypes.Count>0 && (!_isLineEachTime || _isReread);
+
+		///<summary>Each reading through the API is an opening (ReadCase.IsOpenedTwice), so each has the program's line.</summary>
+		public List<Difference> JudgeOpenings(ReadWritten direct,IReadOnlyList<(ReadWritten written,DateTime dateTime)> listRouted) {
+			ReadWritten readWrittenLines=new ReadWritten();
+			readWrittenLines.Lines.AddRange(direct.Lines);
+			return listRouted.SelectMany((x,index) => Judge(index==0 ? direct : readWrittenLines,new[] { x })).ToList();
+		}
 
 		///<summary>listRouted: what each call through the API wrote, in order, with its time. direct: what the program's own way wrote, which has a line each time.</summary>
 		public List<Difference> Judge(ReadWritten direct,IReadOnlyList<(ReadWritten written,DateTime dateTime)> listRouted) {
@@ -105,7 +115,7 @@ namespace ApiTrialTests.Reads {
 						continue;
 					}
 					if(WasWritten(lineWritten,dateTime)) {
-						listDifferences.Add(new Difference(DifferenceKind.Wrote,TABLE,"","","","",lineWritten.ToString(),_isLineEachTime ? "(a second one for the same showing)" : "(a second one within 30 minutes)"));
+						listDifferences.Add(new Difference(DifferenceKind.Wrote,TABLE,"","","","",lineWritten.ToString(),_isReread ? "(a reread writes no second one)" : _isLineEachTime ? "(a second one for the same showing)" : "(a second one within 30 minutes)"));
 					}
 					else if(!listLinesToFind.Contains(lineWritten)) {
 						listDifferences.Add(new Difference(DifferenceKind.Wrote,TABLE,"","","","",lineWritten.ToString(),"(the program's own way writes no such line)"));

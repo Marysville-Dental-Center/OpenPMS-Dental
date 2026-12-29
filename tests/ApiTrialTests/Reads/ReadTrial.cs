@@ -20,6 +20,8 @@ namespace ApiTrialTests.Reads {
 		///<summary>The same method for a read of the program: ApiRouting.IsReadRouted decides within it.</summary>
 		public Func<object?> Routed { get; }
 		public ReadRules Rules { get; set; }=new ReadRules();
+		///<summary>With ReadTrial.IsReread: the second reading is not marked either, so it is a second opening with a line of its own.</summary>
+		public bool IsOpenedTwice { get; set; }
 
 		public ReadCase(string name,Func<object?> direct,Func<object?>? routed=null) {
 			Name=name;
@@ -96,6 +98,13 @@ namespace ApiTrialTests.Reads {
 		///<summary>The program does not read it through the API yet (TimeReads): both ways are measured and have to answer, and nothing is compared.</summary>
 		public bool IsOnlyTimed { get; set; }
 
+		///<summary>Each opening writes its line, and a second reading that the client marks as a reread writes none (the specification's parameter Openpms-Background): it is asked again so. With IsLineEachTime.
+		///</summary>
+		public bool IsReread { get; set; }
+
+		///<summary>The time of the first reading, when the lists in memory are empty; else that of a second one, right after the first.</summary>
+		public bool IsMeasuredCold { get; set; }
+
 		public ReadTrial(string name) {
 			Name=name;
 		}
@@ -107,7 +116,7 @@ namespace ApiTrialTests.Reads {
 
 	///<summary>Every read of the trial.</summary>
 	public static class ReadLists {
-		private static readonly Lazy<ReadTrial[]> _lazyAll=new Lazy<ReadTrial[]>(() => ScheduleReads.Get().Concat(FamilyReads.Get()).Concat(SearchReads.Get()).Concat(AuditReads.Get()).Concat(TimeReads.Get()).Concat(VaccineReads.Get()).Concat(ListReads.Get()).ToArray());
+		private static readonly Lazy<ReadTrial[]> _lazyAll=new Lazy<ReadTrial[]>(() => ScheduleReads.Get().Concat(FamilyReads.Get()).Concat(SearchReads.Get()).Concat(AuditReads.Get()).Concat(TaskAreaReads.Get()).Concat(TimeReads.Get()).Concat(VaccineReads.Get()).Concat(ListReads.Get()).ToArray());
 
 		public static IReadOnlyList<ReadTrial> All => _lazyAll.Value;
 

@@ -31,3 +31,11 @@ They look for a fact in the log and show no lines. Each is answered by an operat
 ## Tests
 
 `AuditTrailTests` (the API's way: what is asked, pages, blanks, refusals, no line of the program's own), `AuditTrailGridTests` and `PrivateFieldsDbTests` (masking, the database's way), the gallery `AuditTrailGallery`.
+
+## D. Differences that stay
+
+Found by [ReadTrial](READS-G10.md), each allowed there by a line that names this section.
+
+| What | Today | Through the API |
+|---|---|---|
+| The patient (`PatientText`) in the audit of one appointment or document | empty | the patient's number and name, as in the Audit Trail (decided 2026-12-28) |

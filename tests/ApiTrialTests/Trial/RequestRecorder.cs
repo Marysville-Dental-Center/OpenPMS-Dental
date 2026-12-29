@@ -5,6 +5,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
@@ -29,7 +30,7 @@ namespace ApiTrialTests {
 		private const string HEADER_IF_MATCH="If-Match";
 		private const string HEADER_ETAG="ETag";
 		private const string HEADER_AUTHORIZATION="Authorization";
-		private const string HEADER_REQUEST_ID="X-Request-Id";
+		public const string HEADER_REQUEST_ID="X-Request-Id";
 		private const string HEADER_REPLAYED="Idempotent-Replayed";
 		///<summary>Opens and closes the session of a person who signs: anybody may, and each is another one.</summary>
 		private const string OPERATION_SIGN_OUT="signOutAuthSession";
@@ -48,6 +49,10 @@ namespace ApiTrialTests {
 		private IEnumerable<string>? _authorizationLast;
 		///<summary>False between two actions: a sign-in's requests are no action's.</summary>
 		public bool IsRecording { get; set; }=true;
+		///<summary>The requests that read are marked as a reread: somebody sees the same thing again, which is no opening (the specification's parameter Openpms-Background).</summary>
+		public bool IsReread { get; set; }
+		///<summary>While times are measured: of each request only its answer's headers are noted, so that the recorder adds nothing to the time. No refusals are tried and no answer is read here.</summary>
+		public bool IsTimesOnly { get; set; }
 		///<summary>What the program sends beside the save of an action, with the right it needs, which is not the action's: None for everybody. A chart that is opened gets the name of its
 		///image folder, who signs now is logged for whoever has the window open (the specification: any staff user may call it), the user's own choice of a view is remembered, and the Images module takes up the files it finds in the
 		///patient's folder when it opens. A patient field and an eForm's answers are saved for any staff user; to read them, and so to reach them, a module's permission is needed.
@@ -100,6 +105,12 @@ namespace ApiTrialTests {
 			public string RequestId="";
 			public string OperationId="";
 			public string Answer="";
+			///<summary>As it came over the network, and as it is read: the same when it is not compressed.</summary>
+			public long BytesSent;
+			public long BytesRead;
+			///<summary>Where the service's time went, as it says; "" when it does not, or when the answer came from memory (KeepAnswers).</summary>
+			public string ServerTiming="";
+			public bool IsKept;
 			public string ETag="";
 			///<summary>The answer says that the request was sent before.</summary>
 			public bool IsReplayed;
@@ -126,19 +137,25 @@ namespace ApiTrialTests {
 
 		#region What is sent
 		protected override HttpResponseMessage Send(HttpRequestMessage httpRequestMessage,CancellationToken cancellationToken) {
+			if(IsTimesOnly) {
+				return NoteTimes(httpRequestMessage,base.Send(httpRequestMessage,cancellationToken));
+			}
 			Exchange exchange=Read(httpRequestMessage);
 			SendRefused(exchange);
 			SendSignedAgain(exchange);
 			WaitForTheOther(exchange);
-			return Keep(exchange,SendTogether(exchange)??base.Send(httpRequestMessage,cancellationToken));
+			return Keep(exchange,GetKept(exchange)??SendTogether(exchange)??base.Send(httpRequestMessage,cancellationToken));
 		}
 
 		protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage httpRequestMessage,CancellationToken cancellationToken) {
+			if(IsTimesOnly) {
+				return NoteTimes(httpRequestMessage,await base.SendAsync(httpRequestMessage,cancellationToken).ConfigureAwait(false));
+			}
 			Exchange exchange=Read(httpRequestMessage);
 			SendRefused(exchange);
 			SendSignedAgain(exchange);
 			WaitForTheOther(exchange);
-			return Keep(exchange,SendTogether(exchange)??await base.SendAsync(httpRequestMessage,cancellationToken).ConfigureAwait(false));
+			return Keep(exchange,GetKept(exchange)??SendTogether(exchange)??await base.SendAsync(httpRequestMessage,cancellationToken).ConfigureAwait(false));
 		}
 
 		///<summary>Two people at once (TrialRun.Rounds): the first save of each goes out in the same moment. name: the same for both; "" for as it comes. isFirst: which of the two this one is.</summary>
@@ -180,6 +197,9 @@ namespace ApiTrialTests {
 					throw new TrialRefusedException(_refusal);//nothing more is sent to it
 				}
 			}
+			if(IsReread && httpRequestMessage.Method==HttpMethod.Get && !httpRequestMessage.Headers.Contains(ApiTransport.HeaderBackground)) {
+				httpRequestMessage.Headers.TryAddWithoutValidation(ApiTransport.HeaderBackground,"reread");
+			}
 			Exchange exchange=new Exchange { Method=httpRequestMessage.Method,Uri=httpRequestMessage.RequestUri!,ListHeaders=httpRequestMessage.Headers.ToList() };
 			if(exchange.Has(HEADER_AUTHORIZATION)) {
 				_authorizationLast=exchange.ListHeaders.First(x => string.Equals(x.Key,HEADER_AUTHORIZATION,StringComparison.OrdinalIgnoreCase)).Value;
@@ -193,6 +213,17 @@ namespace ApiTrialTests {
 				httpRequestMessage.Content=MakeContent(exchange.ArrayBody,exchange.ListContentHeaders);//a file's stream can be read only once
 			}
 			return exchange;
+		}
+
+		private HttpResponseMessage NoteTimes(HttpRequestMessage httpRequestMessage,HttpResponseMessage httpResponseMessage) {
+			Exchange exchange=new Exchange { Method=httpRequestMessage.Method,Uri=httpRequestMessage.RequestUri!,Status=httpResponseMessage.StatusCode };
+			CheckMark(exchange,httpResponseMessage);
+			exchange.RequestId=GetHeader(httpResponseMessage,HEADER_REQUEST_ID);
+			exchange.ServerTiming=GetHeader(httpResponseMessage,ApiAnswerSays.HEADER_SERVER_TIMING);
+			lock(_lock) {
+				_listExchanges.Add(exchange);
+			}
+			return httpResponseMessage;
 		}
 
 		private HttpResponseMessage Keep(Exchange exchange,HttpResponseMessage httpResponseMessage) {
@@ -249,10 +280,11 @@ namespace ApiTrialTests {
 			}
 		}
 
-		private static void SetAnswer(Exchange exchange,HttpResponseMessage httpResponseMessage) {
+		private void SetAnswer(Exchange exchange,HttpResponseMessage httpResponseMessage) {
 			exchange.Status=httpResponseMessage.StatusCode;
 			exchange.RequestId=GetHeader(httpResponseMessage,HEADER_REQUEST_ID);
 			exchange.ETag=GetHeader(httpResponseMessage,HEADER_ETAG);
+			exchange.ServerTiming=exchange.IsKept ? "" : GetHeader(httpResponseMessage,ApiAnswerSays.HEADER_SERVER_TIMING);
 			exchange.IsReplayed=GetHeader(httpResponseMessage,HEADER_REPLAYED)=="true";
 			if(httpResponseMessage.Content.Headers.ContentType?.MediaType=="text/event-stream") {
 				return;//it has no end
@@ -263,9 +295,19 @@ namespace ApiTrialTests {
 				stream.CopyTo(memoryStream);
 			}
 			httpResponseMessage.Content=MakeContent(memoryStream.ToArray(),listHeaders);
+			byte[] arrayAnswer=memoryStream.ToArray();
+			exchange.BytesSent=arrayAnswer.Length;
+			NoteKept(exchange,httpResponseMessage,arrayAnswer,listHeaders);
+			if(httpResponseMessage.Content.Headers.ContentEncoding.Contains("gzip")) {
+				using GZipStream gZipStream=new GZipStream(new MemoryStream(arrayAnswer),CompressionMode.Decompress);
+				using MemoryStream memoryStreamRead=new MemoryStream();
+				gZipStream.CopyTo(memoryStreamRead);
+				arrayAnswer=memoryStreamRead.ToArray();
+			}
+			exchange.BytesRead=arrayAnswer.Length;
 			//A file's bytes are no text.
-			exchange.Answer=(httpResponseMessage.Content.Headers.ContentType?.MediaType??"").EndsWith("json",StringComparison.OrdinalIgnoreCase) ? Encoding.UTF8.GetString(memoryStream.ToArray())
-				: FileWatcher.Describe(memoryStream.ToArray());
+			exchange.Answer=(httpResponseMessage.Content.Headers.ContentType?.MediaType??"").EndsWith("json",StringComparison.OrdinalIgnoreCase) ? Encoding.UTF8.GetString(arrayAnswer)
+				: FileWatcher.Describe(arrayAnswer);
 		}
 
 		private static string GetHeader(HttpResponseMessage httpResponseMessage,string header) {
@@ -281,6 +323,45 @@ namespace ApiTrialTests {
 		}
 		#endregion What is sent
 
+		#region Answers from memory
+		private bool _isKeepingAnswers;
+		private readonly Dictionary<string,(HttpStatusCode status,List<KeyValuePair<string,IEnumerable<string>>> listHeaders,byte[] arrayAnswer,List<KeyValuePair<string,IEnumerable<string>>> listContentHeaders)>
+			_dictKept=new Dictionary<string,(HttpStatusCode,List<KeyValuePair<string,IEnumerable<string>>>,byte[],List<KeyValuePair<string,IEnumerable<string>>>)>(StringComparer.Ordinal);
+
+		///<summary>The same reading request again is answered from memory, without the service: what is left of its time is the program's (Reads/CallParts.cs). False again: nothing is kept.</summary>
+		public bool KeepAnswers {
+			get {
+				return _isKeepingAnswers;
+			}
+			set {
+				lock(_lock) {
+					_isKeepingAnswers=value;
+					_dictKept.Clear();
+				}
+			}
+		}
+
+		private HttpResponseMessage? GetKept(Exchange exchange) {
+			lock(_lock) {
+				if(!_isKeepingAnswers || exchange.Method!=HttpMethod.Get || !_dictKept.TryGetValue(exchange.Uri.AbsoluteUri,out var kept)) {
+					return null;
+				}
+				exchange.IsKept=true;
+				HttpResponseMessage httpResponseMessage=new HttpResponseMessage(kept.status) { Content=MakeContent(kept.arrayAnswer,kept.listContentHeaders) };
+				kept.listHeaders.ForEach(x => httpResponseMessage.Headers.TryAddWithoutValidation(x.Key,x.Value));
+				return httpResponseMessage;
+			}
+		}
+
+		private void NoteKept(Exchange exchange,HttpResponseMessage httpResponseMessage,byte[] arrayAnswer,List<KeyValuePair<string,IEnumerable<string>>> listContentHeaders) {
+			lock(_lock) {
+				if(_isKeepingAnswers && !exchange.IsKept && exchange.Method==HttpMethod.Get && httpResponseMessage.IsSuccessStatusCode) {
+					_dictKept[exchange.Uri.AbsoluteUri]=(httpResponseMessage.StatusCode,httpResponseMessage.Headers.ToList(),arrayAnswer,listContentHeaders);
+				}
+			}
+		}
+		#endregion Answers from memory
+
 		#region What was sent
 		public void Clear() {
 			lock(_lock) {
@@ -292,6 +373,29 @@ namespace ApiTrialTests {
 		public List<string> GetRequests() {
 			lock(_lock) {
 				return _listExchanges.Select(x => Describe(x)).ToList();
+			}
+		}
+
+		///<summary>Each answered request since Clear: its operation, its request ID and where the service's time went.</summary>
+		public List<(string operationId,string requestId,string timing)> GetServerTimings() {
+			lock(_lock) {
+				return _listExchanges.Select(x => (x.OperationId!="" ? x.OperationId : FindOperationId(x.Method.Method,x.Uri.AbsolutePath),x.RequestId,x.ServerTiming)).ToList();
+			}
+		}
+
+		///<summary>Of the requests since Clear, the one with the longest answer, as it was sent; null when there was none.</summary>
+		public Reads.SentRequest? GetLargestSent() {
+			lock(_lock) {
+				Exchange? exchange=_listExchanges.OrderByDescending(x => x.BytesRead).FirstOrDefault();
+				return exchange==null ? null : new Reads.SentRequest { Uri=exchange.Uri,Method=exchange.Method,ArrayBody=exchange.ArrayBody,ListHeaders=exchange.ListHeaders.Select(x => KeyValuePair.Create(x.Key,
+					string.Join(", ",x.Value))).ToList(),ContentType=string.Join(", ",exchange.ListContentHeaders.Where(x => x.Key=="Content-Type").SelectMany(x => x.Value)) };
+			}
+		}
+
+		///<summary>Of all answers since Clear: over the network, and as they are read.</summary>
+		public (long sent,long read) GetAnswerBytes() {
+			lock(_lock) {
+				return (_listExchanges.Sum(x => x.BytesSent),_listExchanges.Sum(x => x.BytesRead));
 			}
 		}
 

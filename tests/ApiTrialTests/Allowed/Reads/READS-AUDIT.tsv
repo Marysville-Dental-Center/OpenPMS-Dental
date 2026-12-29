@@ -1,0 +1,3 @@
+# What a read may answer differently. Tab-separated: read (or *), kind, table, column, direct value, the API's value (* for any text, # for any digits), port note and section.
+Audit of one record, Appointment	Value	result	PatientText		#-*	READS-AUDIT D
+Audit of one record, Document	Value	result	PatientText		#-*	READS-AUDIT D

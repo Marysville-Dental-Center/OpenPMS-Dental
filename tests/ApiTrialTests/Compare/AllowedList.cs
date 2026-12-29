@@ -50,11 +50,11 @@ namespace ApiTrialTests {
 			return allowedList;
 		}
 
-		///<summary>All files of a folder (Allowed/Reads), one after the other; none for "".</summary>
+		///<summary>All files of a folder (Allowed/Reads), one after the other; none for "". More folders: with | between them. A folder inside is not read with it.</summary>
 		public static AllowedList ReadFolder(string folder) {
 			AllowedList allowedList=new AllowedList();
 			if(folder!="") {
-				allowedList.Entries.AddRange(System.IO.Directory.GetFiles(folder,"*.tsv").OrderBy(x => x,StringComparer.Ordinal).SelectMany(x => Read(x).Entries));
+				allowedList.Entries.AddRange(folder.Split('|').SelectMany(x => System.IO.Directory.GetFiles(x,"*.tsv").OrderBy(y => y,StringComparer.Ordinal)).SelectMany(x => Read(x).Entries));
 			}
 			return allowedList;
 		}

@@ -45,11 +45,25 @@ namespace ApiTrialTests.Reads {
 		public int Pairs { get; set; }
 		public double DirectMs { get; set; }
 		public double RoutedMs { get; set; }
+		///<summary>The slowest of the measured pairs.</summary>
+		public double DirectMsSlowest { get; set; }
+		public double RoutedMsSlowest { get; set; }
 		///<summary>The questions to the database.</summary>
 		public int DirectCommands { get; set; }
 		///<summary>Requests to the service, and questions to the database that the routed way still asks.</summary>
 		public int RoutedCalls { get; set; }
 		public int RoutedCommands { get; set; }
+		///<summary>The answers of the service over the network, and as they are read.</summary>
+		public long RoutedBytes { get; set; }
+		public long RoutedBytesRead { get; set; }
+		///<summary>The service's own time by its header Server-Timing, medians of all calls of the read together.</summary>
+		public double ServerMs { get; set; }
+		public double CallerMs { get; set; }
+		public double WaitMs { get; set; }
+		public double DbMs { get; set; }
+		public int Statements { get; set; }
+		///<summary>The slowest call: operation, request ID and header.</summary>
+		public string Slowest { get; set; }="";
 
 		///<summary>With so much more time for each round trip, worked out, not measured: each question and each call waits once.</summary>
 		public (double direct,double routed) WithRoundTrip(double ms) {
@@ -166,12 +180,14 @@ namespace ApiTrialTests.Reads {
 				return readAnswer;
 			}
 			if(!_dictWrites.TryGetValue(readTrial.Name,out ReadWrites? readWrites)) {
-				_dictWrites[readTrial.Name]=readWrites=new ReadWrites(readTrial.Writes.Select(x => ((int)x).ToString(CultureInfo.InvariantCulture)),readTrial.IsLineEachTime || _requestRecorder==null);//the program's own way has a line each time, on both sides
+				_dictWrites[readTrial.Name]=readWrites=new ReadWrites(readTrial.Writes.Select(x => ((int)x).ToString(CultureInfo.InvariantCulture)),readTrial.IsLineEachTime || _requestRecorder==null,
+					readTrial.IsReread && _requestRecorder!=null);//the program's own way has a line each time, on both sides
 			}
 			_databaseWatcher.AddChanges(new SideResult(),_databaseWatcher.FindChanged());//what finding the arguments wrote is none of the reading
 			//The API first: the line of an opening is then its own.
 			UseRouted();
-			List<Outcome> listRouted=listReadCases.Select(x => Read(GetRouted(x),isRouted:true,_requestRecorder!=null && readWrites.IsAskedAgain ? 2 : 1)).ToList();
+			List<Outcome> listRouted=listReadCases.Select(x => Read(GetRouted(x),isRouted:true,_requestRecorder!=null && readWrites.IsAskedAgain ? 2 : 1,
+				isReread:readTrial.IsReread && !x.IsOpenedTwice)).ToList();
 			UseDirect();
 			List<Outcome> listDirect=!isAllowed && _requestRecorder!=null ? new List<Outcome>() : listReadCases.Select(x => Read(x.Direct,isRouted:false,1)).ToList();
 			for(int i=0;i<listReadCases.Count;i++) {
@@ -183,7 +199,8 @@ namespace ApiTrialTests.Reads {
 					listDifferences.AddRange(CompareResults(readTrial,listReadCases[i],listDirect[i],listRouted[i],readAnswer));
 				}
 				if(!readTrial.IsOnlyTimed) {
-					listDifferences.AddRange(readWrites.Judge(listDirect.Count==0 ? new ReadWritten() : listDirect[i].Written[0].written,listRouted[i].Written));
+					ReadWritten readWrittenDirect=listDirect.Count==0 ? new ReadWritten() : listDirect[i].Written[0].written;
+					listDifferences.AddRange(listReadCases[i].IsOpenedTwice ? readWrites.JudgeOpenings(readWrittenDirect,listRouted[i].Written) : readWrites.Judge(readWrittenDirect,listRouted[i].Written));
 				}
 				Note(readTrial,listReadCases[i],listDifferences,listRouted[i],allowedList,knownFaults,readAnswer);
 				readAnswer.CountRequests+=listRouted[i].Requests.Count;
@@ -203,12 +220,14 @@ namespace ApiTrialTests.Reads {
 			return _requestRecorder==null ? readCase.Direct : readCase.Routed;
 		}
 
-		private Outcome Read(Func<object?> read,bool isRouted,int times) {
+		///<param name="isReread">All but the first are marked as readings of what is shown already.</param>
+		private Outcome Read(Func<object?> read,bool isRouted,int times,bool isReread=false) {
 			Outcome outcome=new Outcome();
 			for(int i=0;i<times;i++) {
 				_requestRecorder?.Clear();
 				if(_requestRecorder!=null) {
 					_requestRecorder.IsRecording=true;
+					_requestRecorder.IsReread=isReread && i>0;
 				}
 				try {
 					ReadResult readResult=ReadResult.Make(read());//here, with the lists of this way: a property may ask one
@@ -218,6 +237,7 @@ namespace ApiTrialTests.Reads {
 					outcome.Exception=ex;
 				}
 				if(_requestRecorder!=null) {
+					_requestRecorder.IsReread=false;
 					_requestRecorder.IsRecording=false;
 					_requestRecorder.ThrowIfRefused();//the harness's own: another service, or another database
 					if(isRouted) {
@@ -317,34 +337,46 @@ namespace ApiTrialTests.Reads {
 
 		#region Times
 		///<summary>pairs: with the first, which is left out. The order changes each time, and each measured call comes after one of the same way that is not measured: the lists that it needs are then in memory,
-		///and the database has the rows at hand, for both ways alike.</summary>
+		///and the database has the rows at hand, for both ways alike. ReadTrial.IsMeasuredCold: without that one, and with empty lists.</summary>
 		public ReadTime Measure(ReadTrial readTrial,int index,int pairs) {
 			ReadCase readCase=GetCases(readTrial)[index];
 			ReadTime readTime=new ReadTime { Case=readCase.Name,Pairs=pairs-1 };
 			List<double> listDirect=new List<double>();
 			List<double> listRouted=new List<double>();
+			List<(string operationId,string requestId,string timing)[]> listServer=new List<(string,string,string)[]>();
 			for(int i=0;i<pairs;i++) {
 				foreach(bool isRouted in new[] { i%2==0,i%2!=0 }) {
 					Func<object?> read=isRouted ? GetRouted(readCase) : readCase.Direct;
 					Use(isRouted);
-					read();
+					if(!readTrial.IsMeasuredCold) {
+						read();
+					}
 					_requestRecorder?.Clear();
 					if(_requestRecorder!=null) {
 						_requestRecorder.IsRecording=true;
+						_requestRecorder.IsTimesOnly=i>0;//the first pair, which is left out of the times, has the calls and sizes
 					}
 					Interlocked.Exchange(ref _countCommands,0);
 					long ticks=Stopwatch.GetTimestamp();
 					read();
 					double ms=Stopwatch.GetElapsedTime(ticks).TotalMilliseconds;
 					int countCommands=Interlocked.Exchange(ref _countCommands,0);
-					if(isRouted) {
+					if(_requestRecorder!=null) {
+						_requestRecorder.IsTimesOnly=false;
+						_requestRecorder.ThrowIfRefused();
+					}
+					if(isRouted && i==0) {
 						readTime.RoutedCalls=_requestRecorder?.GetRequests().Count??0;
+						(readTime.RoutedBytes,readTime.RoutedBytesRead)=_requestRecorder?.GetAnswerBytes()??(0,0);
 						readTime.RoutedCommands=countCommands;
 					}
-					else {
+					else if(!isRouted) {
 						readTime.DirectCommands=countCommands;
 					}
 					if(i>0) {
+						if(isRouted) {
+							listServer.Add(_requestRecorder?.GetServerTimings().ToArray()??Array.Empty<(string,string,string)>());
+						}
 						(isRouted ? listRouted : listDirect).Add(ms);
 					}
 				}
@@ -355,7 +387,42 @@ namespace ApiTrialTests.Reads {
 			UseDirect();
 			readTime.DirectMs=GetMedian(listDirect);
 			readTime.RoutedMs=GetMedian(listRouted);
+			readTime.DirectMsSlowest=listDirect.DefaultIfEmpty(0).Max();
+			readTime.RoutedMsSlowest=listRouted.DefaultIfEmpty(0).Max();
+			double GetPart(string part) => GetMedian(listServer.Select(x => x.Sum(y => ServerTime.GetMs(y.timing,part))).ToList());
+			readTime.ServerMs=GetPart("total");
+			readTime.CallerMs=GetPart("caller");
+			readTime.WaitMs=GetPart("wait");
+			readTime.DbMs=GetPart("db");
+			readTime.Statements=listServer.Select(x => x.Sum(y => ServerTime.GetCountStatements(y.timing))).DefaultIfEmpty(0).Max();
+			(string operationId,string requestId,string timing) slowest=listServer.SelectMany(x => x).OrderByDescending(x => ServerTime.GetMs(x.timing,"total")).FirstOrDefault();
+			readTime.Slowest=string.IsNullOrEmpty(slowest.timing) ? "" : slowest.operationId+" "+slowest.requestId+" "+slowest.timing;
 			return readTime;
+		}
+
+		///<summary>Where the time of one read goes, in lines (CallParts). name "": the service's health.</summary>
+		public string MeasureParts(string name,int index,TrialSettings trialSettings,Action actionSignIn) {
+			if(_requestRecorder==null) {
+				throw new InvalidOperationException("Without a service there are no parts.");
+			}
+			CallParts callParts=new CallParts(trialSettings,_requestRecorder);
+			if(name=="") {
+				return CallParts.Describe("The service's health (nobody signed in, no database asked for a user)",callParts.RunHealth());
+			}
+			UseDirect();
+			ReadCase readCase=GetCases(ReadLists.Find(name))[index];
+			try {
+				Use(true);
+				return CallParts.Describe(name+", "+readCase.Name,callParts.Run(readCase.Routed,() => {
+					UseDirect();
+					actionSignIn();
+					Use(true);
+				}));
+			}
+			finally {
+				UseDirect();
+				_requestRecorder.ThrowIfRefused();
+			}
 		}
 
 		public static double GetMedian(List<double> listValues) {

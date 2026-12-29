@@ -29,15 +29,30 @@ namespace ApiTrialTests {
 			Assert.AreEqual(0,followAnswer.Problems.Count,followAnswer.ToString());
 		}
 
+		///<summary>With VARIABLE_READS "parts": the time of three reads on six ways, from the program's read down to a client inside the service's machine.</summary>
+		[TestMethod]
+		[TestCategory("ApiTrialRouted")]
+		public void Reads_WhereTheTimeGoes() {
+			if(Environment.GetEnvironmentVariable(VARIABLE_READS)!="parts" || string.IsNullOrEmpty(Environment.GetEnvironmentVariable(TrialSettings.VARIABLE_FILE))) {
+				Assert.Inconclusive("API trial, Reads, where the time goes: NOT RUN. It needs "+TrialSettings.VARIABLE_FILE+", and "+VARIABLE_READS+" with \"parts\".");
+			}
+			using KitPair kitPair=new KitPair(TrialSettings.ReadFromVariable()!);
+			string text=ReadRun.RunParts(kitPair.AddressB,ReadRun.NamesOfParts);
+			string path=Path.Combine(TrialResult.GetFolder(),"Reads-routed.txt");
+			File.WriteAllText(path,DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss",CultureInfo.InvariantCulture)+"\r\n"+text+"\r\n");
+			TestContext.WriteLine(text);
+			TestContext.WriteLine("Written to "+path);
+		}
+
 		[TestMethod]
 		[TestCategory("ApiTrialRouted")]
 		public void Reads_ThroughTheApi() {
 			string words=Environment.GetEnvironmentVariable(VARIABLE_READS)??"";
-			if(words=="" || words=="stream" || string.IsNullOrEmpty(Environment.GetEnvironmentVariable(TrialSettings.VARIABLE_FILE))) {
+			if(words=="" || words=="stream" || words=="parts" || string.IsNullOrEmpty(Environment.GetEnvironmentVariable(TrialSettings.VARIABLE_FILE))) {
 				Assert.Inconclusive("API trial, Reads: NOT RUN. "+TrialSettings.VARIABLE_FILE+" names the settings file of the service's kit, "+VARIABLE_READS+" the reads, or all.");
 			}
 			using KitPair kitPair=new KitPair(TrialSettings.ReadFromVariable()!);
-			using ReadRun readRun=new ReadRun(kitPair.AddressB,isRouted:true,RepoFile.Find("tests","ApiTrialTests","Allowed","Reads"),
+			using ReadRun readRun=new ReadRun(kitPair.AddressB,isRouted:true,ReadsTests.FolderAllowed+"|"+ReadsTests.FolderAllowedService,
 				Path.Combine(RepoFile.Find("tests","ApiTrialTests","KnownFaults"),"Reads",(Environment.GetEnvironmentVariable(TrialSettings.VARIABLE_SERVICE)??"no build")+".tsv"));
 			readRun.Words=words=="all" ? "" : words;
 			readRun.UserAsked=Environment.GetEnvironmentVariable(RoutedTests.VARIABLE_USER)??"";

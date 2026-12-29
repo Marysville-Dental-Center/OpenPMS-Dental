@@ -130,6 +130,8 @@ The result is `Reads-routed.txt`: each read and user, what differs with the ID o
 | "NO ARGUMENTS" | the data have nothing to ask for |
 | "Without a row for any user" | only the columns were compared |
 
+**Where the time of a read goes:** `-Action parts` measures three reads on up to six ways, from the program down to a client inside the service's machine ([READS-G10](../../docs/port-notes/READS-G10.md#times)). It compares nothing.
+
 **The lists while the event stream runs** are a test of their own, `-Action stream` (also part of a run without `-Action`): a change by another session, a reset, unchanged lists. It adds one definition and deletes it.
 
 ### Add a read
@@ -158,7 +160,7 @@ yield return new ReadTrial("Recalls.GetList") { Covers=new[] { "Recalls.GetList"
 | `Writes` | the lines of the Audit Trail that opening it writes |
 
 2. Give the scratch database rows for it in `ReadsTests.SQL_START`, and the stand-in its answer in `Reads/ReadsStandIn.cs`. Run `ReadsTests`.
-3. What still differs against the service is a fault, or a row in `Allowed/Reads/<port note>.tsv`: read, kind, table, column, the two values, and the port note with the letter of its section, which names the column.
+3. What still differs against the service is a fault, or a row in `Allowed/Reads/<port note>.tsv` (in `Allowed/Reads/Service/` when it does not happen with the stand-in and its data): read, kind, table, column, the two values, and the port note with the letter of its section, which names the column.
 
 ## Two at once
 

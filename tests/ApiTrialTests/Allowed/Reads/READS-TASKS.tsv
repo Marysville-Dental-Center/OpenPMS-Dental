@@ -1,0 +1,3 @@
+# What a read may answer differently. Tab-separated: read (or *), kind, table, column, direct value, the API's value (* for any text, # for any digits), port note and section.
+Tasks, a tab or a list	Value	result.Tasks	Before	*	*	READS-TASKS D
+Tasks, a tab or a list	Value	result.Counts	Patient	#	0	READS-TASKS D

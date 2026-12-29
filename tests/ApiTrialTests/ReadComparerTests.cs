@@ -282,6 +282,19 @@ namespace ApiTrialTests {
 			Assert.AreEqual(DifferenceKind.Wrote,listDifferences.Single().Kind);
 			Assert.AreEqual("patient",listDifferences[0].Table);
 		}
+
+		[TestMethod]
+		public void Written_AReread_HasNoLine_AndASecondOpeningHasItsOwn() {
+			ReadWrites readWrites=new ReadWrites(new[] { "66" },isLineEachTime:true,isReread:true);
+			Assert.IsTrue(readWrites.IsAskedAgain);
+			(ReadWritten written,DateTime dateTime)[] arrayTwo=new[] { (MakeWritten(_lineWritten),_dateTime),(MakeWritten(_lineWritten),_dateTime.AddSeconds(1)) };
+			(ReadWritten written,DateTime dateTime)[] arrayOne=new[] { (MakeWritten(_lineWritten),_dateTime),(new ReadWritten(),_dateTime.AddSeconds(1)) };
+			Assert.AreEqual(0,readWrites.Judge(MakeWritten(_lineWritten),arrayOne).Count);
+			Assert.AreEqual(0,readWrites.Judge(MakeWritten(_lineWritten),arrayOne).Count,"another case of the same patient is an opening again");
+			StringAssert.Contains(readWrites.Judge(MakeWritten(_lineWritten),arrayTwo).Single().ToString(),"a reread writes no second one");
+			Assert.AreEqual(0,readWrites.JudgeOpenings(MakeWritten(_lineWritten),arrayTwo).Count);
+			StringAssert.Contains(readWrites.JudgeOpenings(MakeWritten(_lineWritten),arrayOne).Single().ToString(),"the API writes no such line");
+		}
 		#endregion What was written
 
 		#region Times
@@ -289,11 +302,24 @@ namespace ApiTrialTests {
 		public void Times_MedianAndRoundTrips() {
 			Assert.AreEqual(3,ReadsHost.GetMedian(new List<double> { 100,1,3 }));
 			Assert.AreEqual(2.5,ReadsHost.GetMedian(new List<double> { 100,1,3,2 }));
-			ReadTime readTime=new ReadTime { Case="now",Pairs=10,DirectMs=2,DirectCommands=5,RoutedMs=4,RoutedCalls=1 };
+			ReadTime readTime=new ReadTime { Case="now",Pairs=10,DirectMs=2,DirectCommands=5,RoutedMs=4,RoutedCalls=1,ServerMs=3,DirectMsSlowest=6,RoutedMsSlowest=7 };
 			Assert.AreEqual((52.0,14.0),readTime.WithRoundTrip(10));
 			string line=ReadRun.GetTimeLine("Example",readTime);
 			StringAssert.Contains(line,"slower than the direct read with 0, 0.3 ms");
+			StringAssert.Contains(line,"\t1.0\t6.0 / 7.0\t2.0 / 4.0\t");
 			Assert.IsFalse(line.Contains("ms, 3",StringComparison.Ordinal),line);
+		}
+
+		[TestMethod]
+		public void ServerTime_IsReadInEitherOrder_AndMissingPartsAreNone() {
+			const string HEADER="caller;dur=4.2, wait;dur=0.1, db;desc=\"12\";dur=7.5, total;dur=13.25";
+			Assert.AreEqual(4.2,ServerTime.GetMs(HEADER,"caller"));
+			Assert.AreEqual(7.5,ServerTime.GetMs(HEADER,"db"));
+			Assert.AreEqual(12,ServerTime.GetCountStatements(HEADER));
+			Assert.AreEqual(3,ServerTime.GetCountStatements("total;dur=2,db;dur=1.5;desc=3"));
+			Assert.AreEqual(0,ServerTime.GetMs(HEADER,"screen"));
+			Assert.AreEqual(0,ServerTime.GetMs("","total"));
+			Assert.AreEqual(27,CallParts.GetSlow(Enumerable.Range(1,30).Select(x => (double)x).ToList()));
 		}
 		#endregion Times
 

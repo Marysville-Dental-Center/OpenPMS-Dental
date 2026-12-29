@@ -92,7 +92,9 @@ INSERT INTO vaccineobs (VaccineObsNum,VaccinePatNum,ValReported,VaccineObsNumGro
   (8000001,8000001,'V01',8000001,'','',@day),(8000002,8000001,'20330501',8000001,'','',@day);
 INSERT INTO userodapptview (UserNum,ClinicNum,ApptViewNum) VALUES (6000001,0,2),(6000001,6000001,3),(6000005,6000001,4);";
 
-		private static string FolderAllowed => RepoFile.Find("tests","ApiTrialTests","Allowed","Reads");
+		internal static string FolderAllowed => RepoFile.Find("tests","ApiTrialTests","Allowed","Reads");
+		///<summary>What only the service answers differently, or only the rows of its kit: with the stand-in and its data it does not happen.</summary>
+		internal static string FolderAllowedService => Path.Combine(FolderAllowed,"Service");
 
 		private ReadRun Run(bool isRouted,string words="",string user="",bool isMeasured=false,string pathKnown="") {
 			ReadRun readRun=new ReadRun(Address,isRouted,isRouted ? FolderAllowed : "",pathKnown) { Words=words,UserAsked=user,IsMeasured=isMeasured,Pairs=3 };
@@ -116,9 +118,10 @@ INSERT INTO userodapptview (UserNum,ClinicNum,ApptViewNum) VALUES (6000001,0,2),
 		[TestMethod]
 		public void ThroughTheStandIn_EveryReadAndUser_NoDifference_AndTimes() {
 			using ReadsStandIn readsStandIn=new ReadsStandIn(Address);
-			//The answers for these are tried by OpenPmsApiTests (FamilyModuleTests, PatientSearchTests, AuditTrailTests); here their reads run direct against direct
+			//The answers for these are tried by OpenPmsApiTests (FamilyModuleTests, PatientSearchTests, AuditTrailTests, TaskViewReadsTests, TaskSideReadTests, MyAlertReadTests, MailboxReadTests); here their reads run direct against direct
 			ApiOperation[] arrayOperationsElsewhere=new[] { ApiOperations.GetFamilyModule,ApiOperations.SearchPatients,ApiOperations.GetAuditTrail,ApiOperations.GetRecordAuditTrail,
-				ApiOperations.GetAccountModule,ApiOperations.GetTaskView };//the last two are only timed
+				ApiOperations.GetTaskView,ApiOperations.SearchTasks,ApiOperations.GetTaskListTree,ApiOperations.GetMyTasks,ApiOperations.GetMyAlertItems,ApiOperations.CountUnfinalizedInsPayments,
+				ApiOperations.SearchEmailMessages,ApiOperations.GetAccountModule };//the last is only timed
 			List<ReadTrial> listReadTrials=ReadLists.All.Where(x => !x.Operations.Intersect(arrayOperationsElsewhere).Any()).ToList();
 			ReadRun readRun=Run(isRouted:true,string.Join(";;",listReadTrials.Select(x => x.Name)),isMeasured:true,pathKnown:RepoFile.Find("tests","ApiTrialTests","KnownFaults","Reads","stand-in.tsv"));
 			Assert.AreEqual("",string.Join("\r\n",readsStandIn.Problems));
@@ -247,6 +250,23 @@ INSERT INTO userodapptview (UserNum,ClinicNum,ApptViewNum) VALUES (6000001,0,2),
 		}
 		#endregion One fault of each kind
 
+		///<summary>Every way asks and is answered, over one connection each; the last way needs a machine that the stand-in does not have.</summary>
+		[TestMethod]
+		public void WhereTheTimeGoes_EveryWayIsMeasured_OnOneConnection() {
+			using ReadsStandIn readsStandIn=new ReadsStandIn(Address);
+			string text=ReadRun.RunParts(Address,ReadRun.NamesOfParts.Where(x => !x.StartsWith("Family",StringComparison.Ordinal)).ToArray());//the stand-in does not answer that one
+			TestContext.WriteLine(text);
+			Assert.AreEqual("",string.Join("\r\n",readsStandIn.Problems));
+			string[] arrayLines=text.Split("\r\n");
+			foreach((string way,int count) in new[] { (CallParts.WAY_PROGRAM,2),(CallParts.WAY_ANSWER_KEPT,2),(CallParts.WAY_WITHOUT_RECORDER,2),(CallParts.WAY_HANDLER,3),(CallParts.WAY_BARE,3) }) {
+				string[][] arrayFound=arrayLines.Where(x => x.StartsWith(way+"\t",StringComparison.Ordinal)).Select(x => x.Split('\t')).ToArray();
+				Assert.AreEqual(count,arrayFound.Length,way);
+				Assert.IsTrue(arrayFound.All(x => x.Length>14),way);
+				Assert.IsTrue(arrayFound.All(x => x[13]=="" || x[13]=="1"),way+": more than one connection");
+			}
+			Assert.AreEqual(3,arrayLines.Count(x => x.StartsWith(CallParts.WAY_CURL_INSIDE+"\tnot measured",StringComparison.Ordinal)));
+		}
+
 		#region The lists while the event stream runs
 		private FollowAnswer Follow(Action<ReadsStandIn>? action=null) {
 			using ReadsStandIn readsStandIn=new ReadsStandIn(Address);
@@ -305,7 +325,7 @@ INSERT INTO userodapptview (UserNum,ClinicNum,ApptViewNum) VALUES (6000001,0,2),
 		[TestMethod]
 		public void AllowedReads_EachHasItsSection() {
 			List<string> listProblems=new List<string>();
-			foreach(AllowedDifference allowedDifference in AllowedList.ReadFolder(FolderAllowed).Entries) {
+			foreach(AllowedDifference allowedDifference in AllowedList.ReadFolder(FolderAllowed+"|"+FolderAllowedService).Entries) {
 				Match match=Regex.Match(allowedDifference.ParityRow,"^(READS-[A-Z0-9-]+) ([A-Z])$");
 				if(!match.Success) {
 					listProblems.Add(allowedDifference+": its reason is no \"READS-S2 C\"");

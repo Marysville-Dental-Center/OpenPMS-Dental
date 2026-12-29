@@ -4,7 +4,6 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using System.Text.Json.Nodes;
 using OpenPmsDentalBusiness;
@@ -20,33 +19,11 @@ namespace ApiTrialTests.Reads {
 						//As the module calls it: the aging runs after it shows, and the line of opening is not written
 						() => AccountModules.GetAll(patNum,DateTime.MinValue,DateTime.MaxValue,false,true,true,true,false,PrefC.GetBool(PrefName.OrthoEnabled),isAgingDeferred:true)!=null,
 						() => Ask(ApiOperations.GetAccountModule,new Dictionary<string,long> { ["PatNum"]=patNum }))) };
-			yield return new ReadTrial("Time only: Tasks, a tab or a list") { IsOnlyTimed=true,Operations=new[] { ApiOperations.GetTaskView },Cases=GetTaskViews };
-		}
-
-		private static IEnumerable<ReadCase> GetTaskViews(ReadData readData) {
-			long userNum=readData.User.UserNum;
-			foreach(long taskListNum in readData.GetNums("SELECT task.TaskListNum FROM task INNER JOIN tasklist ON tasklist.TaskListNum=task.TaskListNum WHERE tasklist.DateType=0 GROUP BY task.TaskListNum "
-				+"ORDER BY COUNT(*) DESC,task.TaskListNum LIMIT 2"))
-			{
-				yield return new ReadCase("TaskListNum "+taskListNum,() => {
-					TaskLists.RefreshChildren(taskListNum,userNum,0,TaskType.Normal,Clinics.ClinicNum,0);
-					return Tasks.RefreshChildren(taskListNum,false,DateTime.MinValue,userNum,0,TaskType.Normal)!=null;
-				},() => Ask(ApiOperations.GetTaskView,null,("Tab","Main"),("TaskListNum",taskListNum.ToString(CultureInfo.InvariantCulture))));
-			}
-			yield return new ReadCase("the tab Main",() => {
-				TaskLists.RefreshMainTrunk(userNum,TaskType.Normal,Clinics.ClinicNum,0);
-				return Tasks.RefreshMainTrunk(false,DateTime.MinValue,userNum,TaskType.Normal)!=null;
-			},() => Ask(ApiOperations.GetTaskView,null,("Tab","Main")));
-			yield return new ReadCase("the tab New",() => Tasks.RefreshUserNew(userNum)!=null,() => Ask(ApiOperations.GetTaskView,null,("Tab","New")));
 		}
 
 		///<summary>True when it answered: the time is that of the call and of reading the JSON, without tables.</summary>
-		private static object Ask(ApiOperation apiOperation,Dictionary<string,long>? dictPath,params (string name,string value)[] arrayQuery) {
-			ApiCall apiCall=new ApiCall(apiOperation) { PathValues=dictPath };
-			if(arrayQuery.Length>0) {
-				apiCall.Query=arrayQuery.Select(x => KeyValuePair.Create(x.name,x.value)).ToArray();
-			}
-			return AppointmentCalls.Send<JsonObject>(apiCall).Value!=null;
+		private static object Ask(ApiOperation apiOperation,Dictionary<string,long> dictPath) {
+			return AppointmentCalls.Send<JsonObject>(new ApiCall(apiOperation) { PathValues=dictPath }).Value!=null;
 		}
 	}
 }

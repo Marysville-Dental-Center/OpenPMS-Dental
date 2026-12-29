@@ -19,13 +19,33 @@ namespace ApiTrialTests.Reads {
 		public static IEnumerable<ReadTrial> Get() {
 			//One read for each, so that each has its line in the report. The lines behind them are those of the caches: Cache, CacheAbs, Prefs and WikiPages ask ApiLists.GetIfOn.
 			foreach(ApiReferenceList apiReferenceList in Lists) {
-				yield return new ReadTrial("List "+apiReferenceList.Name) { Operations=new[] { ApiOperations.GetReferenceData },
+				yield return new ReadTrial("List "+apiReferenceList.Name) { IsMeasuredCold=true,Operations=new[] { ApiOperations.GetReferenceData },
 					Cases=x => new[] { new ReadCase("all rows",() => Read(apiReferenceList)) { Rules=GetRules(apiReferenceList) } },AsShown=x => Show(apiReferenceList.Name,x) };
 			}
-			yield return new ReadTrial("Lists, all at once") { Covers=new[] { "ApiLists.GetIfOn" },Operations=new[] { ApiOperations.GetReferenceData },
+			yield return new ReadTrial("Lists, all at once") { IsMeasuredCold=true,Covers=new[] { "ApiLists.GetIfOn" },Operations=new[] { ApiOperations.GetReferenceData },
 				Cases=x => new[] { new ReadCase("the caches filled",() => FillAll(),() => {
 					ApiLists.GetIfOn()!.Load(Lists.Select(y => y.Name),isAgain:true,isBackground:false);//one call, as at the start of the program
 					return FillAll();
+				}) } };
+			//What the program asks at its start (ApiLists.LoadForUserSoon), and after an event (ReferenceDataFollower): one call each. Its rows are read from the answer when a list is first used.
+			yield return MakeTimed("Time only: Lists, the program's start with nothing held",Lists,isCold:true);
+			yield return MakeTimed("Time only: Lists, the program's start with every list held and unchanged",Lists,isCold:false);
+			yield return MakeTimed("Time only: Lists, after an event of the definitions",GetTogether(nameof(Defs)),isCold:false);
+			yield return MakeTimed("Time only: Lists, after an event of the preferences",GetTogether(nameof(Prefs)),isCold:false);
+		}
+
+		///<summary>The lists that an event concerns when it concerns this one.</summary>
+		private static IEnumerable<ApiReferenceList> GetTogether(string name) {
+			return Lists.Where(x => x.Events.Intersect(ApiReferenceLists.Get(name).Events).Any());
+		}
+
+		///<summary>isCold: nothing is held; else the versions of all these lists are sent. The program's own way reads their tables.</summary>
+		private static ReadTrial MakeTimed(string name,IEnumerable<ApiReferenceList> enumerableLists,bool isCold) {
+			ApiReferenceList[] arrayLists=enumerableLists.ToArray();
+			return new ReadTrial(name) { IsOnlyTimed=true,IsMeasuredCold=isCold,Operations=new[] { ApiOperations.GetReferenceData },
+				Cases=x => new[] { new ReadCase(arrayLists.Length+" lists",() => arrayLists.Count(y => ReadRows(y,isAnew:true)!=null)>0,() => {
+					ApiLists.GetIfOn()!.Load(arrayLists.Select(y => y.Name),isAgain:false,isBackground:false);
+					return true;
 				}) } };
 		}
 
@@ -41,8 +61,8 @@ namespace ApiTrialTests.Reads {
 			ReadRules readRules=new ReadRules { ColumnsLeftOut=apiReferenceList.Table.NotServed.Keys.ToList(),RowsLeftOut=listRowsLeftOut,
 				OrderColumns={ [ReadResult.NAME]=string.Join(",",apiReferenceList.Order) },
 				ColumnsLeftOutBy=apiReferenceList.Name==nameof(ProgramProperties) ? new Dictionary<string,string> { [nameof(ProgramProperty.PropertyValue)]=nameof(ProgramProperty.IsMasked)+","+nameof(ProgramProperty.IsHighSecurity) } : new Dictionary<string,string>(),
-				//No order named: neither the program's question nor the API's has one. The permissions are looked up by group and kind, and their key in the API is no column.
-				TablesWithoutOrder=apiReferenceList.Order.Count==0 || apiReferenceList.Name==nameof(GroupPermissions) ? new[] { ReadResult.NAME } : Array.Empty<string>(),
+				//No order named: neither the program's question nor the API's has one. The permissions are looked up by group and kind, and their key in the API is no column; the settings are looked up by their key.
+				TablesWithoutOrder=apiReferenceList.Order.Count==0 || apiReferenceList.Name==nameof(GroupPermissions) || apiReferenceList.Name==nameof(ForkSettings) ? new[] { ReadResult.NAME } : Array.Empty<string>(),
 				ColumnOfRowsLeftOut=apiReferenceList.Name==nameof(Prefs) || apiReferenceList.Name==nameof(ClinicPrefs) ? nameof(Pref.PrefName) : apiReferenceList.Name==nameof(ForkSettings) ? nameof(ForkSetting.SettingKey) : "" };
 			if(apiReferenceList.Name==nameof(ForkSettings)) {//these two come without their numbers
 				readRules.Keys[ReadResult.NAME]=nameof(ForkSetting.SettingKey);
@@ -61,6 +81,11 @@ namespace ApiTrialTests.Reads {
 					if(!Security.IsAuthorized(EnumPermType.SecurityAdmin,suppressMessage:true)) {
 						HashSet<string> hashSetGroups=new HashSet<string>(UserGroupAttaches.GetForUser(readShown.User.UserNum).Select(x => ReadResult.ToText(x.UserGroupNum)!));
 						readTable.RemoveWhere(x => !hashSetGroups.Contains(readTable.Get(x,nameof(GroupPermission.UserGroupNum))!));
+					}
+					break;
+				case nameof(ProgramProperties)://a credential's value is left out, and IsMasked says so
+					foreach(string?[] row in readTable.Rows.Where(x => readTable.Get(x,nameof(ProgramProperty.IsHighSecurity))==ReadResult.ToText(true))) {
+						row[readTable.GetPosition(nameof(ProgramProperty.IsMasked))]=ReadResult.ToText(true);
 					}
 					break;
 				case nameof(UserOdPrefs):

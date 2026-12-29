@@ -344,3 +344,12 @@ All of it is switched off (`TaskReads.IsOn`): a practice reads as before.
 - **B9**: `ApiRouting.GetReadOperationIds` names what these screens read, for the tasks and for the mailbox. Five screens are in `ReadScreen.All` (`TasksScreens`): a tab, Edit Task, a search, a mailbox, a message; each has its budget in the [design](../specs/api-reads.md#11-load-fast), and a test holds its calls. The times are goals: none of them was measured.
 
 **While building,** each piece runs `OpenPmsApiTests` for its own classes and `BTASKTests`, which hold the code of today; `ProjectFileTests` for the two lists. The window's look does not change, but for "and 35 more" and the notice that nothing came: these two get pictures.
+
+## D. Differences that stay
+
+Found by [ReadTrial](READS-G10.md), each allowed there by a line that names this section.
+
+| What | Today | Through the API |
+|---|---|---|
+| The text before a task (`Before`) | the patient without the middle initial | with it, as Edit Task and the choice of a patient have it: it helps to tell patients apart (decided 2026-12-28) |
+| The number on the tab Patient (`Patient`) for a user limited to clinics | also tasks of other clinics while the task filters are disabled | never these (decided 2026-12-28). The program counts the same way since `0788883ab`; the line goes when that commit is in |
