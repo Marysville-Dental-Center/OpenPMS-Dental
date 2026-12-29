@@ -1493,6 +1493,16 @@ namespace OpenPmsDentalBusiness {
 			return retVal;
 		}
 
+		///<summary>A limit takes a procedure away from another one only when both are a family's or both a person's: a family limit says nothing about what is left of the person's, and the other way round.
+		///One exception: orthodontics and whatever else the category General doesn't have never counts toward a maximum without a category, so a limit of either level may say that it has its own.</summary>
+		private static bool IsOfOtherLevel(Benefit benefit,bool isFamily,bool isWithoutCategory,string strProcCode) {
+			Meth.NoCheckMiddleTierRole();
+			if((benefit.CoverageLevel==BenefitCoverageLevel.Family)==isFamily) {
+				return false;
+			}
+			return !isWithoutCategory || IsCodeInGeneralSpan(strProcCode);
+		}
+
 		private static bool TighterLimitExists(List<Benefit> listBenefitsShort,Benefit benefit,ClaimProcHist claimProcHist) 
 		{
 			Meth.NoCheckMiddleTierRole();
@@ -1510,6 +1520,9 @@ namespace OpenPmsDentalBusiness {
 				}
 				if(listBenefitsShort[b].QuantityQualifier!=BenefitQuantity.None) {
 					continue;//it must be some other kind of limitation other than an amount limit.  For example, BW frequency.
+				}
+				if(IsOfOtherLevel(listBenefitsShort[b],isFamily:benefit.CoverageLevel==BenefitCoverageLevel.Family,isWithoutCategory:benefit.CovCatNum==0 && benefit.CodeGroupNum==0,claimProcHist.StrProcCode)) {
+					continue;
 				}
 				if(listBenefitsShort[b].CodeNum != 0) {
 					long codeNum=0;
@@ -1578,7 +1591,8 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>Only used from InsPlans.GetInsUsedDisplay.  If a procedure is handled by some limitation other than a general annual max, then we don't want it to count towards the annual max.</summary>
-		public static bool LimitationExistsNotGeneral(List<Benefit> listBenefits,long planNum,long patPlanNum,string strProcCode) {
+		///<param name="isFamily">Which annual max: the family's, or the person's.</param>
+		public static bool LimitationExistsNotGeneral(List<Benefit> listBenefits,long planNum,long patPlanNum,string strProcCode,bool isFamily=false) {
 			EbenefitCategory ebenefitCategory;
 			List<CovSpan> listCovSpans;
 			Meth.NoCheckMiddleTierRole();
@@ -1601,7 +1615,9 @@ namespace OpenPmsDentalBusiness {
 				{
 					continue;
 				}
-				//coverage level?
+				if(IsOfOtherLevel(listBenefits[i],isFamily,isWithoutCategory:true,strProcCode)) {
+					continue;
+				}
 				if(listBenefits[i].CodeNum != 0) {
 					if(listBenefits[i].CodeNum==ProcedureCodes.GetCodeNum(strProcCode)) {
 						return true;//a limitation benefit exists for this specific procedure code.

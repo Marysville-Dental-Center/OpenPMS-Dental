@@ -262,7 +262,8 @@ namespace OpenPmsDentalBusiness {
 			using(DataTable tableByCode=Db.GetTable(command)) {
 				foreach(DataRow row in tableByCode.Rows) {
 					if(!isProcsGeneral
-						&& planLimits.HasLimitOfItsOwn(PIn.Long(row["PlanNum"].ToString()),PIn.Long(row["PatPlanNum"].ToString()),row["ProcCode"].ToString()))
+						&& planLimits.HasLimitOfItsOwn(PIn.Long(row["PlanNum"].ToString()),PIn.Long(row["PatPlanNum"].ToString()),row["ProcCode"].ToString(),
+							isFamily:columnKey!="PatPlanNum"))
 					{
 						continue;
 					}
@@ -315,7 +316,7 @@ namespace OpenPmsDentalBusiness {
 		private class PlanLimits {
 			private readonly Dictionary<long,List<Benefit>> _dictByPlan;
 			private readonly Dictionary<long,List<Benefit>> _dictByPatPlan;
-			private readonly Dictionary<(long PlanNum,long PatPlanNum,string ProcCode),bool> _dictAnswers=new Dictionary<(long PlanNum,long PatPlanNum,string ProcCode),bool>();
+			private readonly Dictionary<(long PlanNum,long PatPlanNum,string ProcCode,bool IsFamily),bool> _dictAnswers=new Dictionary<(long PlanNum,long PatPlanNum,string ProcCode,bool IsFamily),bool>();
 
 			///<summary>For the patients of patNumStr and everybody else with the same subscribers' insurance.</summary>
 			public PlanLimits(string patNumStr) {
@@ -344,11 +345,11 @@ namespace OpenPmsDentalBusiness {
 				return Benefits.GetAnnualMaxDisplay(GetBenefits(planNum,patPlanNum),planNum,patPlanNum,isFam);
 			}
 
-			public bool HasLimitOfItsOwn(long planNum,long patPlanNum,string procCode) {
+			public bool HasLimitOfItsOwn(long planNum,long patPlanNum,string procCode,bool isFamily) {
 				long patPlanNumKey=_dictByPatPlan.ContainsKey(patPlanNum) ? patPlanNum : 0;//without benefits of their own the answer is the plan's
-				if(!_dictAnswers.TryGetValue((planNum,patPlanNumKey,procCode),out bool hasLimit)) {
-					hasLimit=Benefits.LimitationExistsNotGeneral(GetBenefits(planNum,patPlanNum),planNum,patPlanNum,procCode);
-					_dictAnswers.Add((planNum,patPlanNumKey,procCode),hasLimit);
+				if(!_dictAnswers.TryGetValue((planNum,patPlanNumKey,procCode,isFamily),out bool hasLimit)) {
+					hasLimit=Benefits.LimitationExistsNotGeneral(GetBenefits(planNum,patPlanNum),planNum,patPlanNum,procCode,isFamily);
+					_dictAnswers.Add((planNum,patPlanNumKey,procCode,isFamily),hasLimit);
 				}
 				return hasLimit;
 			}

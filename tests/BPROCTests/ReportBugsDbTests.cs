@@ -575,6 +575,27 @@ namespace BPROCTests {
 			Assert.AreEqual(expected,(row["annualMaxInd"]+"/"+row["amountRemainingInd"]+" "+row["annualMaxFam"]+"/"+row["amountRemainingFam"]).Replace(",",""));
 		}
 
+		///<summary>400 paid for crowns. A family limit for crowns keeps them out of the family's maximum only, a person's limit out of the person's only.</summary>
+		[TestMethod]
+		[DataRow(BenefitCoverageLevel.Family,"400 0")]
+		[DataRow(BenefitCoverageLevel.Individual,"0 400")]
+		public void TreatmentFinder_ALimitOfItsOwn_IsOfTheFamilyOrOfThePerson(BenefitCoverageLevel benefitCoverageLevel,string expected) {
+			InsPlan insPlan=InsPlanT.CreateInsPlan(CarrierT.CreateCarrier(Unique("Carrier ")).CarrierNum);
+			BenefitT.CreateAnnualMax(insPlan.PlanNum,1000);
+			BenefitT.CreateAnnualMaxFamily(insPlan.PlanNum,3000);
+			Benefits.Insert(new Benefit { PlanNum=insPlan.PlanNum,BenefitType=InsBenefitType.Limitations,CoverageLevel=benefitCoverageLevel,MonetaryAmt=2000,TimePeriod=BenefitTimePeriod.CalendarYear,
+				CovCatNum=CovCats.GetForEbenCat(EbenefitCategory.Crowns).CovCatNum });
+			Patient patient=PatientT.CreatePatient();
+			InsSub insSub=InsSubT.CreateInsSub(patient.PatNum,insPlan.PlanNum);
+			PatPlanT.CreatePatPlan(1,patient.PatNum,insSub.InsSubNum);
+			ProcedureT.CreateProcedure(patient,"D2140",ProcStat.TP,"5",100);
+			Procedure procedure=ProcedureT.CreateProcedure(patient,"D2740",ProcStat.C,"3",900,DateTime.Today);
+			ClaimProcT.CreateClaimProc(patient.PatNum,procedure.ProcNum,insPlan.PlanNum,insSub.InsSubNum,DateTime.Today,cps:ClaimProcStatus.Received,insPayAmt:400);
+			DataRow row=RpTreatmentFinder.GetTreatmentFinderList(true,true,0,DateTime.MinValue,DateTime.MinValue,0,new List<long> { 0 },new List<long> { 0 },"","",new List<long>(),false,false)
+				.Select("PatNum='"+patient.PatNum+"'").Single();
+			Assert.AreEqual(expected,PIn.Double(row["amountUsedInd"].ToString())+" "+PIn.Double(row["amountUsedFam"].ToString()));
+		}
+
 		///<summary>The maximum of the plan may stand without a category or on the one that is General. A limit for a code, for a code group, for a category or for life is one of its own.</summary>
 		[TestMethod]
 		public void TreatmentFinder_MaximumUsedAndPending_AreThoseOfTheTreatmentPlan() {

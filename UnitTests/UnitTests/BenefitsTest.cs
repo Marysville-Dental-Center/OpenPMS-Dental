@@ -2009,6 +2009,71 @@ namespace UnitTests.Benefits_Test {
 			Assert.AreEqual(0,GetDeductibleLeft(scope,isFamily,amtGeneral:0,amt:50,used:75,codeUsed:"D1110"));
 		}
 
+		///<summary>What is left of the limits for the next crown, D2740, and its note. Each limit: level, scope ("" without a category, "general", "crowns", "ortho", or a code), period and amount. Each payment: whose, for
+		///which code, how many years ago, and how much. The next procedure is procCode, estimated at 900.</summary>
+		private static double GetLimitLeft(List<(BenefitCoverageLevel Level,string Scope,BenefitTimePeriod Period,double Amount)> listLimits,List<(bool IsOther,string Code,int YearsAgo,double Amount)> listPaid,
+			out string note,out double usedInTheBoxes,string procCode="D2740",bool isLoop=false)
+		{
+			string suffix=MethodBase.GetCurrentMethod().Name;
+			ProcedureCodeT.AddIfNotPresent(procCode);
+			Patient patient=PatientT.CreatePatient(suffix);
+			InsPlan insPlan=InsPlanT.CreateInsPlan(CarrierT.CreateCarrier(suffix).CarrierNum);
+			InsSub insSub=InsSubT.CreateInsSub(patient.PatNum,insPlan.PlanNum);
+			PatPlan patPlan=PatPlanT.CreatePatPlan(1,patient.PatNum,insSub.InsSubNum);
+			foreach((BenefitCoverageLevel level,string scope,BenefitTimePeriod period,double amount) in listLimits) {
+				Benefit benefit=new Benefit { PlanNum=insPlan.PlanNum,BenefitType=InsBenefitType.Limitations,CoverageLevel=level,TimePeriod=period,MonetaryAmt=amount,Percent=-1 };
+				if(scope.StartsWith("D")) {
+					ProcedureCodeT.AddIfNotPresent(scope);
+					benefit.CodeNum=ProcedureCodeT.GetCodeNum(scope);
+				}
+				else if(scope!="") {
+					benefit.CovCatNum=CovCats.GetForEbenCat(scope=="general" ? EbenefitCategory.General : scope=="crowns" ? EbenefitCategory.Crowns : EbenefitCategory.Orthodontics).CovCatNum;
+				}
+				Benefits.Insert(benefit);
+			}
+			List<Benefit> listBenefits=Benefits.GetForPlanOrPatPlan(insPlan.PlanNum,patPlan.PatPlanNum);
+			List<ClaimProcHist> listClaimProcHists=listPaid.Select(x => new ClaimProcHist { ProcDate=DateTime.Today.AddYears(-x.YearsAgo),Status=ClaimProcStatus.Received,PatNum=x.IsOther ? patient.PatNum+1 : patient.PatNum,
+				Amount=x.Amount,InsSubNum=insSub.InsSubNum,PlanNum=insPlan.PlanNum,StrProcCode=x.Code,IsDateAsOf=isLoop }).ToList();
+			listPaid.ForEach(x => ProcedureCodeT.AddIfNotPresent(x.Code));
+			usedInTheBoxes=InsPlans.GetInsUsedDisplay(listClaimProcHists,DateTime.Today,insPlan.PlanNum,patPlan.PatPlanNum,-1,new List<InsPlan> { insPlan },listBenefits,patient.PatNum,insSub.InsSubNum);
+			return Benefits.GetLimitationByCode(listBenefits,insPlan.PlanNum,patPlan.PatPlanNum,DateTime.Today,procCode,isLoop ? new List<ClaimProcHist>() : listClaimProcHists,
+				isLoop ? listClaimProcHists : new List<ClaimProcHist>(),insPlan,patient.PatNum,out note,900,30,insSub.InsSubNum,-1,out LimitationTypeMet limitationTypeMet);
+		}
+
+		private static List<T> ListOf<T>(params T[] array) {
+			return array.ToList();
+		}
+
+		///<summary>1000 a year for the person, 3000 for the family on the category General. 700 were paid: 300 are left. What was paid never came off the person's maximum, because of the family's.</summary>
+		[TestMethod]
+		public void BenefitsTest_Limitation_APersonsIsUsedUp_AlsoWithAFamilyLimit() {
+			const BenefitTimePeriod YEAR=BenefitTimePeriod.CalendarYear;
+			foreach(bool isLoop in new[] { false,true }) {
+				foreach((string scope,string scopeFam) in new[] { ("","general"),("general","general"),("general","crowns"),("crowns","crowns"),("general","D2740"),("","") }) {
+					double left=GetLimitLeft(ListOf((BenefitCoverageLevel.Individual,scope,YEAR,1000d),(BenefitCoverageLevel.Family,scopeFam,YEAR,3000d)),ListOf((false,"D2740",0,700d)),
+						out string note,out double usedInTheBoxes,isLoop:isLoop);
+					Assert.AreEqual(300,left,scope+" / "+scopeFam);
+					Assert.AreEqual("Over annual max",note);
+					Assert.AreEqual(scope=="crowns" ? 0 : 700,usedInTheBoxes,"as the insurance boxes show it: "+scope+" / "+scopeFam);
+				}
+			}
+			//Another one of the family used the family's.
+			Assert.AreEqual(100,GetLimitLeft(ListOf((BenefitCoverageLevel.Individual,"",YEAR,1000d),(BenefitCoverageLevel.Family,"general",YEAR,3000d)),ListOf((true,"D2740",0,2900d)),out string noteFam,out double _));
+			Assert.AreEqual("Over family annual max",noteFam);
+			//The person's own tighter limit still has what was paid for its codes.
+			Assert.AreEqual(900,GetLimitLeft(ListOf((BenefitCoverageLevel.Individual,"general",YEAR,1000d),(BenefitCoverageLevel.Individual,"D2750",YEAR,800d)),ListOf((false,"D2750",0,700d)),out string _,out double used));
+			Assert.AreEqual(0,used);
+		}
+
+		///<summary>Orthodontics has nothing to do with a maximum without a category: a family limit of its own keeps it out, as before.</summary>
+		[TestMethod]
+		public void BenefitsTest_Limitation_OrthoWithAFamilyLimit_StaysOutOfThePersonsMaximum() {
+			List<(BenefitCoverageLevel,string,BenefitTimePeriod,double)> listLimits=ListOf((BenefitCoverageLevel.Individual,"",BenefitTimePeriod.CalendarYear,1000d),
+				(BenefitCoverageLevel.Family,"ortho",BenefitTimePeriod.Lifetime,4000d));
+			Assert.AreEqual(900,GetLimitLeft(listLimits,ListOf((false,"D8080",0,1500d)),out string _,out double used));
+			Assert.AreEqual(0,used);
+		}
+
 		/// <summary>Asserts that a CodeGroup max still counts against total max.</summary>
 		[TestMethod]
 		public void BenefitsTest_CodeGroupBenefits_Limitation_PriorityVsGeneral() {
