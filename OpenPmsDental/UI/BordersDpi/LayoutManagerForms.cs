@@ -1311,7 +1311,49 @@ Scrollable Control: For example, a panel that's set to AutoScroll=true.  These c
 				control96Info.BoundsLast=listControlsDocked[i].Bounds;
 				LayoutChildren(listControlsDocked[i]);
 			}
+			GrowLabelsOfSeveralLines(control);
 			//control.ResumeLayout();
+		}
+
+		///<summary>LABEL-LINES (docs/port-notes/SCALED-SCREEN.md): a label of several lines whose last one does not fit at this scale gets the pixels it lacks, down to the next control or the edge of its container (the lowest pixels of a line are empty, so its text touches nothing). A line of text
+		///is a whole number of pixels: 15 at 100% and 20 at 125%, where the window planned 18.75. Windows leaves a line out that does not fit whole. Nothing else moves, and at 100% nothing changes.</summary>
+		private void GrowLabelsOfSeveralLines(Control control){
+			if(ScaleMy()==1f){
+				return;
+			}
+			foreach(Control controlChild in control.Controls){
+				if(!(controlChild is System.Windows.Forms.Label label) || label.AutoSize || label.Dock!=DockStyle.None || label.Text=="" || label.Width<=0){
+					continue;
+				}
+				Control96Info control96Info=_listControl96Infos.Find(x => x.ControlRef==label);
+				if(control96Info==null){
+					continue;
+				}
+				(int heightNeeded,int heightLine)=GetHeightOfLines(label);
+				if(heightNeeded<=label.Height || heightNeeded<2*heightLine){
+					continue;
+				}
+				int bottomFree=control.ClientSize.Height;
+				foreach(Control controlOther in control.Controls){
+					if(controlOther==label || controlOther.Top<label.Bottom || controlOther.Left>=label.Right || controlOther.Right<=label.Left){
+						continue;
+					}
+					bottomFree=Math.Min(bottomFree,controlOther.Top);
+				}
+				if(label.Top+heightNeeded>bottomFree){
+					continue;//no room: LabelLinesTests names it
+				}
+				label.Height=heightNeeded;
+				control96Info.BoundsLast=label.Bounds;
+			}
+		}
+
+		///<summary>The height of the label's text in its width, and of one line, as Windows paints them at this scale: the label's own font, unless the window's scale is not that of the main screen.</summary>
+		private (int heightNeeded,int heightLine) GetHeightOfLines(System.Windows.Forms.Label label){
+			using Font font=new Font(label.Font.FontFamily,label.Font.SizeInPoints*_scaleMS*96f/UiPixels.DpiOfWindows,label.Font.Style);
+			TextFormatFlags textFormatFlags=TextFormatFlags.WordBreak|TextFormatFlags.TextBoxControl|(label.UseMnemonic ? 0 : TextFormatFlags.NoPrefix);
+			int height=TextRenderer.MeasureText(label.Text,font,new Size(label.Width-label.Padding.Horizontal,int.MaxValue),textFormatFlags).Height;
+			return (height+label.Padding.Vertical,TextRenderer.MeasureText("Ag",font,Size.Empty,TextFormatFlags.SingleLine).Height);
 		}
 
 		///<summary>If a programmer added, moved, or resized a control, this will identify it and throw an exception.</summary>
