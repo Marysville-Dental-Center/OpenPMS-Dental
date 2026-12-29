@@ -4,6 +4,7 @@
 # Added on purpose since: adjustment, claimproc, claimsnapshot, payplanlink, procedurecode and procedurelog, eight SQL reads (BUGS-REPORTS-3): subqueries in reports that read the database already, for the first snapshot of a claim line, the codes of a claim that is not sent, and the first procedure or adjustment of a payment plan. They go with their reports.
 # Added on purpose since: appointment, benefit, inssub, patient, patplan, procedurelog and task, ten reads (BUGS-REPORTS and READS-TASKS): corrections in lists and reports that read the database already, as the family and the benefits in Treatment Finder and what a user may see in a search for tasks. They go with their windows.
 # Added on purpose since: carrier, cdcrec, county, insplan, payment, payplan, payplanlink, paysplit, provider, providerclinic and site (BUGS-REPORTS-2): subqueries in reports that read the database already, for the NOAH payments and the effective date of the Eligibility File, the licence for the clinic of the visit, the race in words and one site and county for each name; and Database Maintenance's check of links to a payment plan that is gone. They go with their reports and with the maintenance operation.
+# Added on purpose since: claim and patient, one SQL read (READS-RECALLS, section 8): which of the accounts chosen in the A/R Manager have outstanding claims, in one question in place of one for each patient. It goes with the window.
 (name at run time)	0	68
 account	1	15
 accountingautopay	1	1
@@ -48,7 +49,7 @@ childparent	4	0
 childparentlink	5	0
 childroom	4	0
 childroomlog	10	0
-claim	14	85
+claim	14	86
 claimattach	2	2
 claimattachkind	0	1
 claimcondcodelog	1	1
@@ -261,7 +262,7 @@ orthoschedule	3	2
 patfield	9	18
 patfielddef	3	3
 patfieldpickitem	2	1
-patient	32	542
+patient	32	543
 patientlink	3	11
 patientnote	1	7
 patientrace	2	9

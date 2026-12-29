@@ -367,6 +367,11 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - **Claims:** a claim sent from the list gets its first date of sending, which the Outstanding Insurance Claims report shows and filters by. Until now only saving it in Edit Claim filled it in.
 - **ERAs:** a preauthorization is found for the ERA that answers it.
 - **Recall List:** a recall without an appointment is listed. It was missing when Recall Setup says "Exclude from list if recall scheduled", though the Family module showed it as not scheduled.
+- **Recall List and Reactivation list: rows that are alike keep their places.** Recalls with the same due date and name, and patients last seen on the same day, could change places at each refresh. Grouped by family, two families whose guarantors have the same name are no longer mixed.
+- **Recall List:** the primary insurance is named first in the column Carrier Name. "Show conflicting types" no longer shows patients only because no procedures are set up for the other recall type.
+- **Reactivation list:** the days between two contacts (Reactivation Setup) are whole days. A patient contacted in the morning came back to the list a day later than one contacted at midnight. The last contact is shown as Windows is set to show dates and times.
+- **A/R Manager:** when several of the accounts sent to collection have outstanding claims, and you choose to restrict them from scheduling, all of them are restricted. Before, it was only the first.
+- **Billing List by billing type:** statements of patients with the same name stand in the order in which they were made, not by what is due on payment plans.
 - **Popups:** a popup that is on pops up. Its window showed it as on, but it never did.
 - **Tasks:** a done task without a finish date is listed with Show Done, and Database Maintenance finds and corrects it.
 - **Referred Procedure Tracking** lists every procedure that isn't complete.
