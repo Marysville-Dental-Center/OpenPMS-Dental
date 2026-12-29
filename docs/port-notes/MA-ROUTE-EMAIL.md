@@ -10,7 +10,7 @@ A difference that stays. `tests/ApiTrialTests/Allowed/Email.tsv` names these row
 
 | # | Save, and its operation | What the program did, and the row it left | Routed | Verdict |
 |---|---|---|---|---|
-| 1 | A message is refused by the mail service (`sendEmailMessage`) | `emailmessage.FailReason` was the whole exception, with its stack and the paths of the program's source | One sentence with the reason's kind | To close: no stack in the record is a DECISION (lead); the mail server's own sentence is to be added to it |
+| 1 | A message is refused by the mail service (`sendEmailMessage`) | `emailmessage.FailReason` was the whole exception, with its stack and the paths of the program's source | One sentence with the reason's kind and the mail server's own sentence | DECISION (lead) |
 | 2 | One of several recipients of a message that a person writes is refused (`sendEmailMessage`) | When the first one was refused, the others got the message all the same, though it stood there as failed, and a second Send sent it to them again | Nobody gets it when one is refused | BUG |
 | 3 | A message in HTML (`sendEmailMessage`) | The source of the HTML went along as the text for who cannot read HTML | The HTML alone | BUG |
 | 4 | A message that no window sends fails (`sendEmailMessage`) | `emailmessage.UserNum` was 0 | Who sent it, as with a message that was taken | BUG |
@@ -24,6 +24,7 @@ A difference that stays. `tests/ApiTrialTests/Allowed/Email.tsv` names these row
 | 12 | The connection ends after the whole message and before the mail server's answer (`sendEmailMessage`) | `emailmessage.FailReason` was the exception with its stack | "The mail service did not confirm the message; it may have been sent." | DECISION (lead) |
 | 13 | An old message without a type is saved (`updateEmailMessage`) | `emailmessage.MsgType`, which was empty, became "Undefined" | It stays empty. Both are read alike | DECISION (lead) |
 | 14 | The mail server may have taken a message: the end of the sending isn't known, or one recipient was refused after another was taken (`sendEmailMessage`) | It stood there as failed, and could be changed and sent again, so that it could go twice | It "May have been sent" (`IsSendInDoubt`). Its text is closed, New Message takes the text along, and Send Again asks first | BUG |
+| 15 | A message that may have gone (rows 12 and 14) gets another address or text and is sent again (`sendEmailMessage`) | It went to the other address, and nothing was left of the first one | It is refused, and stays as it was: something else is a new message | DECISION (lead) |
 
 A message whose sending failed without such a doubt can be changed and saved, as before; it stays one that failed until it is sent.
 

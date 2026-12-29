@@ -127,7 +127,25 @@ namespace ApiTrialTests.Actions {
 			//The window asks for no right of its own, so this user can open it here, though not from the main window.
 			new TrialAction("Delete of a message of nobody by who may not",ArrangeMixed,x => InInbox(x,form => Press(form,"butDelete_Click"),"nobodys"))
 				{ User=TrialUser.NoPermission,ChangesNothing="the window refuses it" },
-		}).ToArray();
+		}).Concat(ServiceSwitch.IsThere ? new[] {
+			//Marking says that nothing was saved while the service does not answer, the window stays and shows what is stored, and the same click works when it answers again.
+			new TrialAction("The service stops while the inbox is open, and is there again",ArrangeUnread,x => {
+				InInbox(x,form => {
+					ServiceSwitch.Turn("stop");
+					try {
+						Press(form,"butMarkRead_Click");
+						SayRows(x,form);
+					}
+					finally {
+						ServiceSwitch.Turn("start");
+					}
+					SelectMessages(x,form,"first","second");
+					Press(form,"butMarkRead_Click");
+				},"first","second");
+				SayStored(x,"first");
+				SayStored(x,"second");
+			}) { Permission=EnumPermType.ManageModule },
+		} : new TrialAction[0]).ToArray();
 
 		public static readonly TrialRace[] Races=new[] {
 			new TrialRace("Two give one message to different patients",x => {

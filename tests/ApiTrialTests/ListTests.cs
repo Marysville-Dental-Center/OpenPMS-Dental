@@ -286,6 +286,7 @@ namespace ApiTrialTests {
 				new TableShape("procnote",new[] { "ProcNoteNum","ProcNum","EntryDateTime","Note" },new[] { "ProcNoteNum" },true),new TableShape("appointment",new[] { "AptNum","PatNum" },new[] { "AptNum" },true),
 				new TableShape("histappointment",new[] { "HistApptNum","PatNum","AptNum" },new[] { "HistApptNum" },true),
 				new TableShape("disease",new[] { "DiseaseNum","ProbStatus" },new[] { "DiseaseNum" },true),new TableShape("icd9",new[] { "ICD9Num" },new[] { "ICD9Num" },true),
+				new TableShape("procmultivisit",new[] { "ProcMultiVisitNum","SecDateTEntry","PatNum" },new[] { "ProcMultiVisitNum" },true),
 				new TableShape("providererx",new[] { "ProviderErxNum","PatNum","NationalProviderID" },new[] { "ProviderErxNum" },true) };
 			ColumnRules columnRules=new ColumnRules();
 			columnRules.AddFromClasses(RepoFile.Find("OpenPmsDentalBusiness","TableTypes"),arrayShapes.ToDictionary(x => x.Name));
@@ -304,6 +305,9 @@ namespace ApiTrialTests {
 			Assert.AreEqual("Reference patient",Tell("providererx","PatNum"),"A property with its field behind it.");
 			Assert.AreEqual("Plain",Tell("providererx","NationalProviderID"));
 			Assert.AreEqual("Plain",Tell("disease","ProbStatus"),"The column before it, taken out as a comment, named another table.");
+			Assert.AreEqual("Reference patient",Tell("procmultivisit","PatNum"),"The class holds it as a property.");
+			Assert.AreEqual("Time",Tell("procmultivisit","SecDateTEntry"),"The same.");
+			Assert.AreEqual("Plain",Tell("providererx","NationalProviderID"),"What is said of the property before it is not said of this one.");
 		}
 
 		///<summary>A run would stop at its start.</summary>

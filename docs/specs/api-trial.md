@@ -143,6 +143,9 @@ One pair is one chance, so the pairs are also run in rounds (`OPMS_API_TRIAL_ROU
 before or after the other (`OPMS_API_TRIAL_APART` names other distances). The second person must be refused and told, or both saves must fit together; a mixture of the two is a difference, with the number of its round. What stands afterwards is said when both are through, never while
 one is still at it.
 
+An action can also stop the service and start it again while a window is open (`OPMS_API_TRIAL_SERVICE`, a command that takes `stop` or `start`; without it such an action is not in the lists): the window says that nothing was saved, shows what is stored, and the same
+click works when the service is there again.
+
 Beside the result, `handles-*.tsv` has a line for each action that kept drawing handles (GDI) or window handles (USER) of its process: before, after, and after a full collection. A process may have 10,000, so the two sides start again
 after 40 rounds, of one pair or of several, or as soon as one has more than 6,000.
 

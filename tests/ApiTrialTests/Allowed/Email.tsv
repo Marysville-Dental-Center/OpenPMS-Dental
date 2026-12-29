@@ -52,3 +52,13 @@ One hides a message while another deletes it	Said	said	1	*Not possible: The inbo
 One hides a message while another deletes it	Said	said	1	*Not possible: The inbox does not show the message first any more; Stored as first: nothing;*	*Permanently delete or hide selected email(s)? -> OK; Message [OK]: Not found -> OK*Stored as first: nothing;*	EMAIL 11
 One hides a message while another deletes it	Said	said	1	*Not possible: The inbox does not show the message first any more; Stored as first: nothing;*	*Permanently delete or hide selected email(s)? -> OK; Messages sent: 0; Stored as first: nothing;*	EMAIL 11
 *	Value	emailmessage	MsgType	Undefined		EMAIL 13
+*	Value	emailmessage	FailReason	Sent failed with error: *5.1.1 there is no such mailbox*	Sent failed with error: The mail service refused the message (smtp_550). The mail server said: "550 5.1.1 there is no such mailbox"	EMAIL 1
+A message in doubt is sent again to another address	Value	emailmessage	ToAddress	taken@example.com	doubt@example.com	EMAIL 15
+A message in doubt is sent again to another address	Value	emailmessage	SentOrReceived	1	17	EMAIL 15
+A message in doubt is sent again to another address	Added	securitylog		PermType=85,*LogText=Email Sent,*		EMAIL 15
+A message in doubt is sent again to another address	Said	said	4	Message [OK]: Sent -> OK	Window: FrmFriendlyException	EMAIL 15
+A message in doubt is sent again to another address	Said	said	5	Closed with: OK	Failure: Failed to send email.	EMAIL 15
+A message in doubt is sent again to another address	Said	said	6	Changed: True	Closed with: Cancel	EMAIL 15
+A message in doubt is sent again to another address	Said	said	7	Messages of the patient: Sent: 1	Changed: True	EMAIL 15
+A message in doubt is sent again to another address	Said	said	8		Messages of the patient: SendFailed: 1	EMAIL 15
+A message in doubt is sent again to another address	File	mail		*Delivery.Outcome: taken; Delivery.To: taken@example.com;*	no message	EMAIL 15
