@@ -228,6 +228,10 @@ namespace OpenPmsDental {
 			}
 			catch(Exception ex) when(ex is MySqlException || ex is ApiException) {
 				Logger.WriteLine("Edit Claim lock for claim "+_claim.ClaimNum+" not taken on Edit now: "+ex.Message,"ClaimEditLock");
+				if(IsLockRefused(ex)) {
+					_butLockEditNow!.Visible=false;
+					return;
+				}
 				MsgBox.Show(this,"The claim could not be opened for editing. Try again.");
 				return;
 			}

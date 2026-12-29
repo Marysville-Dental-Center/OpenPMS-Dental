@@ -19,8 +19,12 @@ namespace OpenPmsDental {
 
 		private async void LockReads_Take() {
 			long claimNum=_claim.ClaimNum;
-			ClaimEditLockState? claimEditLockState=await LockReads_Ask("taken",() => ClaimEditLockCalls.Take(claimNum));
+			bool isRefused=false;
+			ClaimEditLockState? claimEditLockState=await LockReads_Ask("taken",() => ClaimEditLockCalls.Take(claimNum),ex => isRefused=IsLockRefused(ex));
 			if(claimEditLockState==null) {
+				if(isRefused && !_isLockClosed && !IsDisposed) {
+					Lock_MakeReadOnly();
+				}
 				return;
 			}
 			if(_isLockClosed || IsDisposed) {
@@ -49,13 +53,19 @@ namespace OpenPmsDental {
 			_apiScreenLock.Ask(new ClaimEditLockQuestion(claimNum));
 		}
 
+		///<summary>The user may see the claim and not change it, which the window did not know when it opened: it is shown only, as one that is so from the start, without a word.</summary>
+		private static bool IsLockRefused(Exception ex) {
+			return ex is ApiException apiException && apiException.Status==403;
+		}
+
 		///<summary>Off the window's thread. Null: no answer, which the log says.</summary>
-		private async System.Threading.Tasks.Task<ClaimEditLockState?> LockReads_Ask(string what,Func<ClaimEditLockState> func) {
+		private async System.Threading.Tasks.Task<ClaimEditLockState?> LockReads_Ask(string what,Func<ClaimEditLockState> func,Action<ApiException>? actionFailed=null) {
 			try {
 				return await System.Threading.Tasks.Task.Run(func);
 			}
 			catch(ApiException ex) {
 				ApiLog.Write("Edit Claim lock for claim "+_claim.ClaimNum+" not "+what+": "+ex.ToLogLine());
+				actionFailed?.Invoke(ex);
 			}
 			catch(Exception ex) when(!(ex is OutOfMemoryException)) {
 				ApiLog.Write("Edit Claim lock for claim "+_claim.ClaimNum+" not "+what+": "+ex.GetType().Name);

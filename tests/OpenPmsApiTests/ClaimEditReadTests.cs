@@ -315,6 +315,109 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(0,listMessages.Count,string.Join(" | ",listMessages));
 		}
 
+		private static void AssertShownOnly(ClaimRig claimRig,long claimNum) {
+			claimRig.Open(claimNum);
+			claimRig.WaitUntil(() => WindowRig.Get<bool>(claimRig.Window,"_isFilled"),"the claim");
+			claimRig.Pump(500);
+			Assert.IsFalse(GetLock(claimRig,"butSave").Enabled);
+			Assert.IsNull(typeof(FormClaimEdit).GetField("_panelLockBand",BindingFlags.Instance|BindingFlags.NonPublic)!.GetValue(claimRig.Window),"Nobody has the claim.");
+		}
+
+		///<summary>A window that only shows the claim holds up nobody else.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void WithoutTheRight_TheClaimIsNotTaken() {
+			ScratchDb.Connect(_dbName);
+			string where=" WHERE PermType="+POut.Enum(EnumPermType.ClaimSentEdit);
+			DataCore.NonQ("UPDATE grouppermission SET NewerDate='2999-01-01'"+where);//only claims that are sent after that day
+			try {
+				WindowRig.Run(() => {
+					using ClaimRig claimRig=new ClaimRig(isApi:true);
+					AssertShownOnly(claimRig,_claimEditDb.ClaimNumSent);
+					Assert.IsTrue(WindowRig.Get<bool>(claimRig.Window,"_isNotAuthorized"));
+					claimRig.CloseWindow();
+					Assert.AreEqual(0,claimRig.Practice!.ListLockCalls.Count,string.Join(" | ",claimRig.Practice.ListLockCalls));
+				});
+			}
+			finally {
+				DataCore.NonQ("UPDATE grouppermission SET NewerDate='0001-01-01'"+where);
+				Cache.Refresh(InvalidType.Security);
+			}
+		}
+
+		[TestMethod]
+		[Timeout(180000)]
+		[DataRow(false)]
+		[DataRow(true)]
+		public void AClaimOfAHiddenOrAnotherClinic_IsNotTaken(bool isHidden) {
+			ScratchDb.Connect(_dbName);
+			long clinicNum=OpenPmsDentalBusiness.Crud.ClinicCrud.Insert(new OpenPmsDentalBusiness.Clinic { Abbr="West",Description="West",IsHidden=isHidden });
+			long clinicNumOwn=OpenPmsDentalBusiness.Crud.ClinicCrud.Insert(new OpenPmsDentalBusiness.Clinic { Abbr="East",Description="East" });
+			Prefs.UpdateBoolNoCache(PrefName.EasyNoClinics,false);
+			Cache.Refresh(InvalidType.Prefs,InvalidType.Providers);
+			try {
+				WindowRig.Run(() => {
+					using ClaimRig claimRig=new ClaimRig(isApi:true);
+					if(!isHidden) {
+						OpenPmsDentalBusiness.Userod userod=Security.CurUser.Copy();
+						userod.ClinicIsRestricted=true;
+						userod.ClinicNum=clinicNumOwn;
+						Security.CurUser=userod;
+						Assert.IsFalse(Clinics.GetForUserod(userod).Exists(x => x.ClinicNum==clinicNum));
+					}
+					claimRig.FactsOf(_claimEditDb.ClaimNumSent).Claim.ClinicNum=clinicNum;
+					AssertShownOnly(claimRig,_claimEditDb.ClaimNumSent);
+					Assert.IsTrue(WindowRig.Get<bool>(claimRig.Window,"_isClinicHidden"));
+					claimRig.CloseWindow();
+					Assert.AreEqual(0,claimRig.Practice!.ListLockCalls.Count,string.Join(" | ",claimRig.Practice.ListLockCalls));
+				});
+			}
+			finally {
+				Prefs.UpdateBoolNoCache(PrefName.EasyNoClinics,true);
+				DataCore.NonQ("DELETE FROM clinic WHERE ClinicNum IN("+POut.Long(clinicNum)+","+POut.Long(clinicNumOwn)+")");
+				Cache.Refresh(InvalidType.Prefs,InvalidType.Providers);
+			}
+		}
+
+		///<summary>The API knows it better than the window did: the claim is shown only, and nothing is said.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void TheHoldIsRefused_TheClaimIsShownOnly_WithoutAMessage() {
+			List<string> listMessages=WindowRig.Run(() => {
+				using ClaimRig claimRig=new ClaimRig(isApi:true);
+				claimRig.Practice!.IsLockRefused=true;
+				claimRig.Show(_claimEditDb.ClaimNumSent);
+				claimRig.WaitUntil(() => WindowRig.Get<bool>(claimRig.Window,"_isLockReadOnly"),"shown only");
+				Assert.IsFalse(GetLock(claimRig,"butSave").Enabled);
+				Assert.IsTrue(GetLock(claimRig,"butPrint").Enabled);
+				Assert.IsNull(typeof(FormClaimEdit).GetField("_panelLockBand",BindingFlags.Instance|BindingFlags.NonPublic)!.GetValue(claimRig.Window),"Nobody has the claim.");
+				claimRig.CloseWindow();
+				CollectionAssert.AreEqual(new[] { "Take "+ODEnvironment.MachineName },claimRig.Practice.ListLockCalls);
+			});
+			Assert.AreEqual(0,listMessages.Count,string.Join(" | ",listMessages));
+		}
+
+		[TestMethod]
+		[Timeout(180000)]
+		public void TheHoldIsRefusedOnEditNow_TheClaimStaysShownOnly_WithoutAMessage() {
+			List<string> listMessages=WindowRig.Run(() => {
+				using ClaimRig claimRig=new ClaimRig(isApi:true);
+				claimRig.Practice!.Holder=new ClaimEditPractice.ClaimLockHolder { LockNum=7,UserNum=claimRig.Practice.UserNumMe,ComputerName="FRONT-2" };
+				claimRig.Show(_claimEditDb.ClaimNumSent);
+				claimRig.WaitUntil(() => WindowRig.Get<bool>(claimRig.Window,"_isLockReadOnly"),"shown only");
+				claimRig.Practice.Holder=null;
+				WindowRig.Call(claimRig.Window,"Lock_TimerTick");
+				claimRig.WaitUntil(() => GetLock(claimRig,"_butLockEditNow").Visible,"free");
+				claimRig.Practice.IsLockRefused=true;
+				typeof(FormClaimEdit).GetMethod("butLockEditNow_Click",BindingFlags.Instance|BindingFlags.NonPublic)!.Invoke(claimRig.Window,new object?[] { null,EventArgs.Empty });
+				Assert.IsFalse(GetLock(claimRig,"_butLockEditNow").Visible);
+				Assert.IsTrue(claimRig.Window.Visible);
+				Assert.IsFalse(GetLock(claimRig,"butSave").Enabled);
+				claimRig.CloseWindow();
+			});
+			Assert.AreEqual(0,listMessages.Count,string.Join(" | ",listMessages));
+		}
+
 		[TestMethod]
 		[Timeout(180000)]
 		public void ClosedBeforeTheAnswer_TheClaimIsGivenBack() {

@@ -109,6 +109,8 @@ namespace OpenPmsApi.Tests {
 		///<summary>The caller.</summary>
 		public long UserNumMe;
 		public volatile bool IsLockDown;
+		///<summary>The user may see the claim and not change it.</summary>
+		public volatile bool IsLockRefused;
 		///<summary>While set, taking a claim waits for it.</summary>
 		public volatile System.Threading.ManualResetEventSlim? HoldTake;
 		///<summary>"Take MACHINE" and so on.</summary>
@@ -144,6 +146,9 @@ namespace OpenPmsApi.Tests {
 			}
 			if(IsLockDown) {
 				return new FakeRawAnswer { Status=503,ContentType="application/problem+json",Body=System.Text.Encoding.UTF8.GetBytes("{\"type\":\"about:blank\",\"title\":\"Not now.\",\"status\":503}") };
+			}
+			if(IsLockRefused) {
+				return new FakeRawAnswer { Status=403,ContentType="application/problem+json",Body=System.Text.Encoding.UTF8.GetBytes("{\"type\":\"about:blank\",\"title\":\"Not allowed.\",\"status\":403,\"code\":\"permission_denied\"}") };
 			}
 			bool isMine=Holder!=null && Holder.UserNum==UserNumMe && Holder.ComputerName==computerName;
 			JsonObject jsonObject;
