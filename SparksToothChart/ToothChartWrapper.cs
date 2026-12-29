@@ -927,14 +927,21 @@ namespace SparksToothChart {
 			}
 		}
 
+		///<summary>For ToothChart2D.GetBitmap. A chart in a window that is not shown was made for a picture of a fixed number of pixels (sheets, treatment plans, letters): its numbers are as large as on a
+		///screen at 100%, from every computer. One that is shown is as large as the screen's scale makes it, and so are its numbers.</summary>
+		private float GetDpiImage() {
+			return FindForm()?.Visible==true ? 0 : 96;
+		}
+
 		///<summary>The 2D chart's image of TcData at the wrapper's size, in the WPF chart's pixel format (Format24bppRgb).</summary>
 		private Bitmap GetSimple2DBitmap() {
 			using(ToothChart2D toothChart2DFallback=new ToothChart2D()) {
 				toothChart2DFallback.Size=Size;
 				toothChart2DFallback.TcData=tcData;
 				toothChart2DFallback.InitializeGraphics();
-				using(Bitmap bitmap2D=toothChart2DFallback.GetBitmap()) {
+				using(Bitmap bitmap2D=toothChart2DFallback.GetBitmap(GetDpiImage())) {
 					Bitmap bitmap=new Bitmap(bitmap2D.Width,bitmap2D.Height,System.Drawing.Imaging.PixelFormat.Format24bppRgb);
+					bitmap.SetResolution(bitmap2D.HorizontalResolution,bitmap2D.VerticalResolution);//DrawImageUnscaled goes by it
 					using(Graphics g=Graphics.FromImage(bitmap)) {
 						g.DrawImageUnscaled(bitmap2D,0,0);
 					}
@@ -1655,7 +1662,7 @@ namespace SparksToothChart {
 				return GetWpf3DBitmap();
 			}
 			if(drawMode==DrawingMode.Simple2D) {
-				return toothChart2D.GetBitmap();
+				return toothChart2D.GetBitmap(GetDpiImage());
 			}
 			return null;
 		}

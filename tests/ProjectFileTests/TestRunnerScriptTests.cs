@@ -143,12 +143,12 @@ namespace ProjectFileTests {
 			//The environment the runner sets before its first vstest, whatever this process had (here an opted-in vstest telemetry).
 			List<string> listOutput=RunPowerShell(Harness(RunTestsPath(),Path.GetTempPath(),
 				"$env:VSTEST_TELEMETRY_OPTEDIN='1'\r\n$env:TESTINGPLATFORM_TELEMETRY_OPTOUT=$null\r\n$env:DOTNET_CLI_TELEMETRY_OPTOUT='0'\r\n"
-				+"$env:OPMS_TEST_RUNNER=$null\r\n$env:OPMS_REQUIRE_BUILD_OUTPUT=$null\r\n"
+				+"$env:OPMS_TEST_RUNNER=$null\r\n$env:OPMS_REQUIRE_BUILD_OUTPUT=$null\r\n$env:__COMPAT_LAYER=$null\r\n"
 				+"Set-TestRunEnvironment\r\n"
 				+"'T='+$env:TESTINGPLATFORM_TELEMETRY_OPTOUT\r\n'D='+$env:DOTNET_CLI_TELEMETRY_OPTOUT\r\n"
-				+"'V='+[string]$env:VSTEST_TELEMETRY_OPTEDIN\r\n'R='+$env:OPMS_TEST_RUNNER\r\n'B='+[string]$env:OPMS_REQUIRE_BUILD_OUTPUT\r\n"
-				+"$RequireBuildOutput=$true\r\nSet-TestRunEnvironment\r\n'B2='+[string]$env:OPMS_REQUIRE_BUILD_OUTPUT"));
-			CollectionAssert.AreEqual(new[] { "T=1","D=1","V=","R=run-tests.ps1","B=","B2=1" },listOutput,string.Join(" | ",listOutput));
+				+"'V='+[string]$env:VSTEST_TELEMETRY_OPTEDIN\r\n'R='+$env:OPMS_TEST_RUNNER\r\n'B='+[string]$env:OPMS_REQUIRE_BUILD_OUTPUT\r\n'S='+$env:__COMPAT_LAYER\r\n"
+				+"$RequireBuildOutput=$true\r\n$ScreenDpi=$true\r\nSet-TestRunEnvironment\r\n'B2='+[string]$env:OPMS_REQUIRE_BUILD_OUTPUT\r\n'S2='+[string]$env:__COMPAT_LAYER"));
+			CollectionAssert.AreEqual(new[] { "T=1","D=1","V=","R=run-tests.ps1","B=","S=DPIUNAWARE","B2=1","S2=" },listOutput,string.Join(" | ",listOutput));
 			//The script sets it before it starts the first vstest: a statement of the script itself, not of a function, above the one Start-Process.
 			string text=File.ReadAllText(RunTestsPath()).Replace("\r\n","\n");
 			int indexSet=text.IndexOf("\nSet-TestRunEnvironment\n",StringComparison.Ordinal);

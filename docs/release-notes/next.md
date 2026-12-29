@@ -396,6 +396,7 @@ An old database can hold an empty date in another form than Open PMS writes toda
   - What the other insurance paid is stated for the code that was sent. In medical and institutional claims it is marked as a medical code, and institutional ones have the revenue code there too.
   - Medical claims with an outside laboratory name it as the purchased service's provider, not as a second treating provider.
   - A clinic's pay-to address longer than 55 characters is cut, as the format asks. In the Dutch file, the prefix of a last name has no space before it.
+- **Sheets, treatment plans and letters with the 2D tooth chart:** the numbers of the teeth are of the same size from every computer. They were larger where Windows enlarges the screen (125%, 150%).
 - **Automatic ortho claims:** the list takes the provider and the clinic of the first completed banding, as it does the date. With a second banding by another provider or in another clinic, the claim could be made for the wrong one. Rows of the Ortho Chart with the same date and time keep their order.
 - **Reports are as long on every computer:** on a screen scaled to 125% or 150% the rows were too high, and a report had more pages, on the screen and on paper. The last line of a cell with several lines is no longer cut.
 - **Popups:** a popup that is on pops up. Its window showed it as on, but it never did.

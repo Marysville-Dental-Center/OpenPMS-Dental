@@ -31,8 +31,16 @@ Counts are `[TestMethod]`/`[DataTestMethod]` attributes in the repository on 202
   connects to another server.
 - **No vendor or Open Dental servers.** `NoHqTests` runs in every mode and fails if any code path would call Open Dental Software's
   servers.
+- **As on a screen at 100%, on every computer.** `run-tests.ps1` starts the tests with `__COMPAT_LAYER=DPIUNAWARE`, so that Windows gives them
+  96 dots per inch whatever the screen's scale is; the tests of 125%, 150% and more make their scale themselves. A test started another way
+  (Visual Studio, `vstest.console`) on a scaled screen can fail where it measures a text or compares a picture: set the variable first.
+- **Once for each release as the screen is.** The Full run before a release is repeated with `-ScreenDpi` on a computer whose screen is scaled
+  (125% or 150%). It finds what the program itself does wrong there, as rows of reports that were too high. Look at each red test: either the
+  program is wrong, or the test measures or compares with a picture of 100%.
 - **Pictures compared, not just code.** The tooth chart and the windows are drawn and compared with pictures the owner approved
   (`tests/WindowChecksTests/UiApproved/`).
+- **Claim files, byte for byte.** What the program's own claim connections make of a made-up practice's claims stands in
+  `tests/M2CLAIMFORMTests/ClaimFiles` ([port note](../port-notes/CLAIM-GOLDEN.md)).
 - **The program itself, started on a synthetic database.** `WindowChecksTests` starts the program (opt-in: `OPMS_WINDOW_CHECKS=1` and
   `OPMS_WINDOW_CHECKS_DUMP`, the synthetic dump) and checks windows and modules as a person sees them; `OPMS_WINDOW_CHECKS_GROUPS` picks
   groups, e.g. `FB4` (Account through every way a module moves, each module on the right side, the Delete key in a group note and in Tx Plan;

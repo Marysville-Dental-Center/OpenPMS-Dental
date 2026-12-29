@@ -37,6 +37,9 @@ COMPARE line per assembly says whether its total, passed, failed and skipped cou
 also gives each assembly of the earlier file that it lacks a 'missing' line (a test project dropped from OpenDental.Local.slnf);
 the last COMPARE line counts same=, differs=, new= and missing=, and a stage gate wants differs=0 new=0 missing=0 against its
 record. It changes no result.
+The tests run as on a screen at 100%, whatever this computer's screen is set to (__COMPAT_LAYER=DPIUNAWARE for vstest and its
+test hosts). -ScreenDpi leaves them the screen as it is: on a screen at 125% or 150% that finds what the program does wrong
+there, and tests that measure texts or compare pictures fail (docs/develop/testing.md, "How they run").
 -RequireBuildOutput sets OPMS_REQUIRE_BUILD_OUTPUT=1, so a test that checks a built file fails when the file is not built (the
 stage gates' Full runs use it).
 
@@ -63,6 +66,7 @@ param(
 	[ValidateSet('2026', '2022')][string]$Toolset = '2026',
 	[string]$VsTestPath = '',
 	[switch]$RequireBuildOutput,
+	[switch]$ScreenDpi,
 	[string]$CompareWith = '',
 	# The test host's platform: x86 (testhost.x86.exe) for the .NET Framework 4.8 build, x64 (testhost.exe) for the .NET 10 build of stage 3b.
 	[ValidateSet('x86', 'x64')][string]$Platform = 'x86'
@@ -104,6 +108,10 @@ function Set-TestRunEnvironment {
 	$env:DOTNET_CLI_TELEMETRY_OPTOUT = '1'
 	Remove-Item Env:VSTEST_TELEMETRY_OPTEDIN -ErrorAction SilentlyContinue
 	$env:OPMS_TEST_RUNNER = 'run-tests.ps1'
+	# As on a screen at 100%, whatever this computer's is set to: the tests that measure texts and compare pictures give the
+	# same result everywhere. The tests of other scales make theirs themselves.
+	if ($ScreenDpi) { Remove-Item Env:__COMPAT_LAYER -ErrorAction SilentlyContinue }
+	else { $env:__COMPAT_LAYER = 'DPIUNAWARE' }
 	if ($RequireBuildOutput) { $env:OPMS_REQUIRE_BUILD_OUTPUT = '1' }
 }
 

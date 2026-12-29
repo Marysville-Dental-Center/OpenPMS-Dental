@@ -18,6 +18,8 @@ namespace SparksToothChart {
 		///<summary>SCRIBE-2b: the chart with what was dictated and waits, mixed half and half with the chart on screen; null for none. Never in GetBitmap.</summary>
 		public ToothChartData TcDataPending;
 		private bool _isForImage;
+		///<summary>Of the picture being made, 0 for the screen's.</summary>
+		private float _dpiImage;
 		private bool MouseIsDown;
 		///<summary>Mouse move causes this variable to be updated with the current tooth that the mouse is hovering over.</summary>
 		private string hotTooth;
@@ -90,10 +92,18 @@ namespace SparksToothChart {
 			}
 		}
 
+		///<summary>As Font.Height, which is that on the screen, at the resolution of g.</summary>
+		private float GetFontHeight(Graphics g) {
+			return (float)Math.Ceiling(Font.GetHeight(g));
+		}
+
 		///<summary>TcData on a new bitmap.</summary>
 		private Bitmap DrawData() {
 			//our strategy here will be to draw on a new bitmap.
 			Bitmap bitmap=new Bitmap(Width,Height);
+			if(_isForImage && _dpiImage>0) {
+				bitmap.SetResolution(_dpiImage,_dpiImage);
+			}
 			Graphics g=Graphics.FromImage(bitmap);
 			g.Clear(TcData.ColorBackground);
 			//draw a copy of the tooth chart background
@@ -402,8 +412,8 @@ namespace SparksToothChart {
 			string displayNum=Tooth.DisplayGraphic(tooth_id,TcData.ToothNumberingNomenclature);
 			float toMm=1f/TcData.ScaleMmToPix;
 			float labelWidthMm=g.MeasureString(displayNum,Font).Width/TcData.ScaleMmToPix;
-			float labelHeightMm=((float)Font.Height-.5f)/TcData.ScaleMmToPix;
-			SizeF labelSizeF=new SizeF(labelWidthMm,(float)Font.Height/TcData.ScaleMmToPix);
+			float labelHeightMm=(GetFontHeight(g)-.5f)/TcData.ScaleMmToPix;
+			SizeF labelSizeF=new SizeF(labelWidthMm,GetFontHeight(g)/TcData.ScaleMmToPix);
 			Rectangle rec=TcData.GetNumberRecPix(tooth_id,labelSizeF);
 			//Rectangle recPix=TcData.ConvertRecToPix(recMm);
 			if(isSelected) {
@@ -511,10 +521,10 @@ namespace SparksToothChart {
 				bool hasWatch=listWatchPositions.Contains(toothIdPerm);
 				float y;
 				if(ToothGraphic.IsMaxillary(toothGraphic.ToothID)) {
-					y=hasWatch ? Font.Height : 0;
+					y=hasWatch ? GetFontHeight(g) : 0;
 				}
 				else {
-					y=Height-Font.Size-8f-(hasWatch ? Font.Height : 0);
+					y=Height-Font.Size-8f-(hasWatch ? GetFontHeight(g) : 0);
 				}
 				using(SolidBrush brush=new SolidBrush(Color.FromArgb(255,toothGraphic.colorPaintText))) {
 					g.DrawString(toothGraphic.PaintText,Font,brush,x,y,format);
@@ -552,8 +562,14 @@ namespace SparksToothChart {
 		}
 
 		///<summary>Returns a bitmap of what is showing in the control.  Used for printing.</summary>
-		public Bitmap GetBitmap() {
+		///<param name="dpi">The size of the numbers and texts, which are in points: 96 for a picture of a fixed number of pixels, which must be the same from every computer. 0: that of the screen, for a chart
+		///that is as large as the screen's scale makes it.</param>
+		public Bitmap GetBitmap(float dpi=0) {
 			Bitmap bmp=new Bitmap(this.Width,this.Height);
+			if(dpi>0) {
+				bmp.SetResolution(dpi,dpi);
+			}
+			_dpiImage=dpi;
 			Graphics gfx=Graphics.FromImage(bmp);
 			PaintEventArgs e=new PaintEventArgs(gfx,new Rectangle(0,0,bmp.Width,bmp.Height));
 			_isForImage=true;//what waits is never printed or saved (SCRIBE-2b)

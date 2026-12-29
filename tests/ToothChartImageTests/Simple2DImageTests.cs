@@ -47,6 +47,25 @@ namespace ToothChartImageTests {
 			return Baselines2D;
 		}
 
+		///<summary>The numbers are in points: on a computer with a scaled screen a sheet, a treatment plan or a letter had larger ones, in a chart of the same size.</summary>
+		[TestMethod]
+		public void APicturesNumbers_AreAsLarge_FromEveryScreen() {
+			StaRunner.Run(() => {
+				ChartScene scene=ChartScenes.Get(ArrayScenes[0]);
+				ChartSize chartSize=ChartScenes.GetSizes(scene).First();
+				using ToothChartWrapper wrapper=new ToothChartWrapper();
+				wrapper.Size=chartSize.Size;
+				ToothChartRelay relay=WpfCharts.CreateRelay(wrapper);
+				using Bitmap bitmap=WpfCharts.Draw(relay,scene,chartSize.ColorSet);
+				Assert.AreEqual(96f,bitmap.HorizontalResolution);
+				ToothChart2D toothChart2D=wrapper.Controls.OfType<ToothChart2D>().Single();
+				using Bitmap bitmap96=toothChart2D.GetBitmap(96);
+				Assert.IsTrue(ChartImageCompare.Compare(bitmap96,bitmap).IsPass,"A picture that no window shows is that of a screen at 100%.");
+				using Bitmap bitmap144=toothChart2D.GetBitmap(144);
+				Assert.IsFalse(ChartImageCompare.Compare(bitmap96,bitmap144).IsPass,"Its resolution is what makes the numbers larger.");
+			});
+		}
+
 		[TestMethod]
 		public void Tc5Scenes_MatchTheSimple2DBaselines() {
 			bool isRecording=Environment.GetEnvironmentVariable(EnvRecord)=="1";
