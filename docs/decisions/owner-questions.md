@@ -2855,6 +2855,8 @@ OS-BILLING.
 
 ## Desk card charges stay in the program; Open Dental's name no longer sent (2026-12-12)
 
+Changed on 2026-12-28 for the calls that need no workstation: [the server calls the connected programs](#the-server-calls-the-connected-programs-itself-where-it-can-2026-12-28).
+
 - **Card data and the API.** Asked whether card numbers should pass through the API (PCI scope) for PaySimple's desk charges, the
   owner: "One time transactions still stay with the client. Are we storing cc numbers? Do we have periodic charges?" The answers: no
   full card or bank number is stored (masked numbers and processor tokens only; Open Dental's `StoreCCnumbers` is forced off), and the
@@ -4015,3 +4017,15 @@ Asked as cards.
 - **The X-Charge token check of Database Maintenance** stays: the OpenPMS API gives the token of one saved card at a time, and writes each into the Audit Trail before it gives it: "Yes, one at a time".
 - **Several database tests at once.** Until now one run at a time had the test database (2026-12-07). "Okay you can run more at once, but watch for system resources": up to three runs at once, never the same test project twice, each extra one only while the computer has room; a gate or full run has the database to itself, and a test that fails beside others is repeated alone before it counts.
 - **More looks,** each "Approve (Recommended)": the schedule copy's window, its buttons in the schedule and in the log-on window, and its settings; the column of an operatory that is not open to the user, "Not shown to you".
+
+## The server calls the connected programs itself where it can (2026-12-28)
+
+Asked in the OpenPMS API's session whether the server may make the calls that need a connected program's stored password itself, desk card payments that don't need the workstation included, the owner: "You can do both of those"
+(the other point was a restart of that session). This changes "Desk card charges stay in the program" (2026-12-12).
+
+- **By the server,** as each is built: PayConnect, Global Payments V2, X-Web, EdgeExpress's web page, PaySimple's voids, refunds and removals, QuickBooks Online, postcards, the address check, PDMP and XVWeb. Until a program's calls
+  are served, the program makes them as before.
+- **On the workstation,** because the device, the installed program or a typed number is there: X-Charge, EdgeExpress's terminal, PaySimple with a typed number, PreXion, DentalStudio and Clerri. The API gives the workstation one
+  password for one call and writes it into the Audit Trail; the program keeps it nowhere.
+- **Unchanged:** card and bank numbers never reach the API. They are typed into the processor's own page or terminal, or go from the workstation to the processor.
+- Divvy postcards stay in the program (2026-11-08); their connection is still to be rebuilt, and the button says so.

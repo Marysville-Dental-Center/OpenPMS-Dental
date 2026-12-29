@@ -1,6 +1,7 @@
 # Card payments at the front desk: fixes in the shared card code (CARD-DESK)
 
-Front-desk card payments (the desk) stay in the program: card data never reaches the OpenPMS API. While building the billing runs
+Front-desk card payments (the desk) stay in the program: card data never reaches the OpenPMS API. (Since 2026-12-28 the calls that need no
+workstation may move to the API; [the decision](../decisions/owner-questions.md#the-server-calls-the-connected-programs-itself-where-it-can-2026-12-28).) While building the billing runs
 ([OS-BILLING](../port-notes/OS-BILLING.md)), the API's service found four bugs in the card code the program and the service share, and the
 owner chose a fix for each ("fix", given in the service session on 2026-12-13;
 [owner-questions.md](../decisions/owner-questions.md#card-desk-four-card-code-bugs-fixed-2026-12-13)). Three of them are reached by the
