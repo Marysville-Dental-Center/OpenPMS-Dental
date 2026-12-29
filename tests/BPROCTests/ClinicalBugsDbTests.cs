@@ -2209,6 +2209,31 @@ namespace BPROCTests {
 				listEhrTriggerNums.ForEach(x => DataCore.NonQ("DELETE FROM ehrtrigger WHERE EhrTriggerNum="+x));
 			}
 		}
+
+		///<summary>Medical read the whole list of medications again at each filling, which hid that a medication made for an intervention was told to nobody.</summary>
+		[TestMethod]
+		public void AMedicationMadeForAnIntervention_IsToldToTheOtherComputers_Once() {
+			const string RXCUI="999000444";
+			List<InvalidType> listInvalidTypes=new List<InvalidType>();
+			void Handler(object? sender,ValidEventArgs validEventArgs) {
+				if(!validEventArgs.OnlyLocal && !validEventArgs.IsSignalSent) {
+					listInvalidTypes.AddRange(validEventArgs.ITypes);
+				}
+			}
+			DataValid.EventInvalid+=Handler;
+			try {
+				Medication medication=ClinicalL.GetOrMakeMedication(RXCUI)!;
+				Assert.AreEqual(medication.MedicationNum,medication.GenericNum);
+				Assert.AreEqual(medication.MedicationNum,Medications.GetMedication(medication.MedicationNum).MedicationNum,"In this computer's list.");
+				Assert.AreEqual(medication.MedicationNum,ClinicalL.GetOrMakeMedication(RXCUI)!.MedicationNum);
+				CollectionAssert.AreEqual(new[] { InvalidType.Medications },listInvalidTypes);
+			}
+			finally {
+				DataValid.EventInvalid-=Handler;
+				DataCore.NonQ("DELETE FROM medication WHERE RxCui="+RXCUI);
+				Medications.RefreshCache();
+			}
+		}
 		#endregion The smoking status and the rules (READS-CLINICAL, C3 and C4)
 	}
 }

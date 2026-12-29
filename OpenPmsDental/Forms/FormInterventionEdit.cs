@@ -209,22 +209,10 @@ namespace OpenPmsDental {
 			//save--------------------------------------
 			//Intervention grid may contain medications, have to insert a new med if necessary and load FormMedPat for user to input data
 			if(codeSys=="RXNORM" && !checkPatientDeclined.Checked) {
-				//codeVal will be RxCui of medication, see if it already exists in Medication table
-				Medication medication=Medications.GetMedicationFromDbByRxCui(PIn.Long(codeVal));
-				if(medication==null && ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: found or made by the API, which signals the other computers
-					if(!ClinicalL.TrySave(() => medication=HealthSaves.FindOrCreateMedication(PIn.Long(codeVal)))) {
-						return;
-					}
-					Medications.RefreshCache();//refresh cache to include new medication
-				}
-				if(medication==null) {//no med with this RxCui, create one
-					medication=new Medication();
-					Medications.Insert(medication);//so that we will have the primary key
-					medication.GenericNum=medication.MedicationNum;
-					medication.RxCui=PIn.Long(codeVal);
-					medication.MedName=RxNorms.GetDescByRxCui(codeVal);
-					Medications.Update(medication);
-					Medications.RefreshCache();//refresh cache to include new medication
+				//the code is the RxCui of a medication
+				Medication medication=ClinicalL.GetOrMakeMedication(codeVal);
+				if(medication==null) {
+					return;
 				}
 				MedicationPat medicationPat=new MedicationPat();
 				medicationPat.PatNum=InterventionCur.PatNum;

@@ -378,6 +378,7 @@ namespace OpenPmsDental {
 				MedicationPats.ResetTimeStamps(_patient.PatNum,true);
 			}
 			Medication medication;
+			bool isMedicationMade=false;
 			int index;
 			for(int i=0;i<_listMedicationPatsReconcile.Count;i++) {
 				index=ListMedicationPatsNew.IndexOf(_listMedicationPatsReconcile[i]);
@@ -400,12 +401,16 @@ namespace OpenPmsDental {
 					ListMedicationPatsNew[index].MedicationNum=Medications.Insert(medication);
 					medication.GenericNum=medication.MedicationNum;
 					Medications.Update(medication);
+					isMedicationMade=true;
 				}
 				else {
 					ListMedicationPatsNew[index].MedicationNum=medication.MedicationNum;
 				}
 				ListMedicationPatsNew[index].ProvNum=0;//Since imported, set provnum to 0 so it does not affect CPOE.
 				MedicationPats.Insert(ListMedicationPatsNew[index]);
+			}
+			if(isMedicationMade) {
+				DataValid.SetInvalid(InvalidType.Medications);
 			}
 			EhrMeasureEvent ehrMeasureEvent=new EhrMeasureEvent();
 			ehrMeasureEvent.DateTEvent=DateTime.Now;

@@ -95,6 +95,7 @@ namespace OpenPmsDental {
 			textMedical.Text=_patientNote.Medical;
 			textMedicalComp.Text=_patientNote.MedicalComp;
 			textService.Text=_patientNote.Service;
+			Medications.RefreshCache();//once; later changes to the list come with the signal
 			FillMeds();
 			FillProblems();
 			FillAllergies();
@@ -150,7 +151,6 @@ namespace OpenPmsDental {
 			if(isForPrinting) {
 				gridToFill=gridMedsPrint;
 			}
-			Medications.RefreshCache();
 			_listMedicationPats=MedicationPats.Refresh(_patient.PatNum,checkDiscontinued.Checked);
 			gridToFill.BeginUpdate();
 			gridToFill.Columns.Clear();
@@ -1325,22 +1325,10 @@ namespace OpenPmsDental {
 				return;
 			}
 			if(ehrCode.CodeSystem=="RXNORM" && !checkPatientDeclined.Checked) {//if patient declines the medication, enter as a declined intervention
-				//codeVal will be RxCui of medication, see if it already exists in Medication table
-				Medication medication=Medications.GetMedicationFromDbByRxCui(PIn.Long(ehrCode.CodeValue));
-				if(medication==null && ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: found or made by the API, which signals the other computers
-					if(!ClinicalL.TrySave(() => medication=HealthSaves.FindOrCreateMedication(PIn.Long(ehrCode.CodeValue)))) {
-						return;
-					}
-					Medications.RefreshCache();//refresh cache to include new medication
-				}
-				if(medication==null) {//no med with this RxCui, create one
-					medication=new Medication();
-					Medications.Insert(medication);//so that we will have the primary key
-					medication.GenericNum=medication.MedicationNum;
-					medication.RxCui=PIn.Long(ehrCode.CodeValue);
-					medication.MedName=RxNorms.GetDescByRxCui(ehrCode.CodeValue);
-					Medications.Update(medication);
-					Medications.RefreshCache();//refresh cache to include new medication
+				//the code is the RxCui of a medication
+				Medication medication=ClinicalL.GetOrMakeMedication(ehrCode.CodeValue);
+				if(medication==null) {
+					return;
 				}
 				MedicationPat medicationPat=new MedicationPat();
 				medicationPat.PatNum=_patient.PatNum;

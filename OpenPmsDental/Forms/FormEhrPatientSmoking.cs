@@ -469,22 +469,10 @@ namespace OpenPmsDental {
 				return;
 			}
 			if(iCodeCur.CodeSystem=="RXNORM" && !checkPatientDeclined.Checked) {//if patient declines the medication, enter as a declined intervention
-				//codeVal will be RxCui of medication, see if it already exists in Medication table
-				Medication medCur=Medications.GetMedicationFromDbByRxCui(PIn.Long(iCodeCur.CodeValue));
-				if(medCur==null && ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: found or made by the API, which signals the other computers
-					if(!ClinicalL.TrySave(() => medCur=HealthSaves.FindOrCreateMedication(PIn.Long(iCodeCur.CodeValue)))) {
-						return;
-					}
-					Medications.RefreshCache();//refresh cache to include new medication
-				}
-				if(medCur==null) {//no med with this RxCui, create one
-					medCur=new Medication();
-					Medications.Insert(medCur);//so that we will have the primary key
-					medCur.GenericNum=medCur.MedicationNum;
-					medCur.RxCui=PIn.Long(iCodeCur.CodeValue);
-					medCur.MedName=RxNorms.GetDescByRxCui(iCodeCur.CodeValue);
-					Medications.Update(medCur);
-					Medications.RefreshCache();//refresh cache to include new medication
+				//the code is the RxCui of a medication
+				Medication medCur=ClinicalL.GetOrMakeMedication(iCodeCur.CodeValue);
+				if(medCur==null) {
+					return;
 				}
 				MedicationPat medPatCur=new MedicationPat();
 				medPatCur.PatNum=PatCur.PatNum;

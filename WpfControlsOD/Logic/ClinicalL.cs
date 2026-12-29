@@ -40,5 +40,30 @@ namespace OpenPmsDental {
 			}
 			DataValid.SetInvalid(arrayInvalidTypes);
 		}
+
+		///<summary>The practice's medication with this RxNorm code, made when it has none, with the code's description as its name. Made, it is told to the other computers. Null: the OpenPMS API refused, which was shown.</summary>
+		public static Medication? GetOrMakeMedication(string rxCui) {
+			long rxCuiNum=PIn.Long(rxCui);
+			Medication? medication=Medications.GetMedicationFromDbByRxCui(rxCuiNum);
+			if(medication!=null) {
+				return medication;
+			}
+			if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: found or made by the API, which signals the other computers
+				if(!TrySave(() => medication=HealthSaves.FindOrCreateMedication(rxCuiNum))) {
+					return null;
+				}
+				Medications.RefreshCache();
+				return medication;
+			}
+			medication=new Medication();
+			Medications.Insert(medication);//so that we will have the primary key
+			medication.GenericNum=medication.MedicationNum;
+			medication.RxCui=rxCuiNum;
+			medication.MedName=RxNorms.GetDescByRxCui(rxCui);
+			Medications.Update(medication);
+			Medications.RefreshCache();
+			DataValid.SetInvalid(InvalidType.Medications);
+			return medication;
+		}
 	}
 }
