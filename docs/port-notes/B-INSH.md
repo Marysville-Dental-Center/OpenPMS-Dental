@@ -123,3 +123,10 @@ Untested (no test project drives the WinForms windows, and the GUI is not launch
 1. Insurance History: when both dates of a category are completed procedures, should the window still allow a newer EO date (25.1's "a newer date creates a new EO"), for example through a third "Add date" action? The fork follows 25.2 (completed dates are read-only) and allows nothing in that case.
 2. Blue Book: does an Open Dental 25.3.48 database still have the preference row `InsBlueBookUcrFeePercent`, or a renamed row? The fork reads `InsBlueBookUcrFeePercent`. **Answered (2026-11-07, owner question Adoption 1):** the setting names of an Open Dental 25.3.48 database include `InsBlueBookUcrFeePercent`, so Open Dental 25.3.48 did not rename it and a database's percentage carries over as it is. Nothing changed in the code ([SWMAP.md](SWMAP.md)).
 3. Edit Benefit: confirm the inputs per type in practice, especially quantity and qualifier on copayments (per visit), and amount on copayments. The fork allows both, because 24.3's checks did.
+
+## Edit Benefits: two benefits of one kind (2026-12-29)
+
+- The simplified view has one box for each kind of benefit, such as the annual maximum or the percentage of crowns. With two different ones of a kind it showed the last, and Save deleted the other.
+- `Benefits.GetTwoForOneBox` finds them. The window then opens with the full list; a click on Simplified View names the two and says what to do. Two equal rows are no conflict.
+- A waiting period entered in years is shown in months; Save now stores months, not twelve times the years.
+- Tests: `BenefitsWindowDbTests` (`tests/BPROCTests`). Pictures: `BenefitsTwoGallery` (`tests/UiRefreshTests`), opt-in.
