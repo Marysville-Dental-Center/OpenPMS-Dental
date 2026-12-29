@@ -62,7 +62,13 @@ namespace OpenPmsDentalBusiness {
 			Meth.NoCheckMiddleTierRole();
 			string surf=procedure.Surf??"";
 			bool isLingualClassV=surf.Contains("L") && procedure.ProcNum>0 && GetProcNumsForProcs(new List<long> { procedure.ProcNum }).Count>0;
-			return Tooth.SurfTidyFromDbToDisplay(Tooth.SurfMarkLingualClassV(surf,isLingualClassV),procedure.ToothNum);
+			return SurfToDisplay(procedure,isLingualClassV);
+		}
+
+		///<summary>The same, when it is known whether the procedure is a lingual Class V.</summary>
+		public static string SurfToDisplay(Procedure procedure,bool isLingualClassV) {
+			Meth.NoCheckMiddleTierRole();
+			return Tooth.SurfTidyFromDbToDisplay(Tooth.SurfMarkLingualClassV(procedure.Surf??"",isLingualClassV),procedure.ToothNum);
 		}
 
 		///<summary>Marks the procedure as a lingual Class V, or clears its mark. A procedure is marked only when its surfaces have L; the caller
