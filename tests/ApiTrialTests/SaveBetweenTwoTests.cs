@@ -8,6 +8,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace ApiTrialTests {
 	[TestClass]
+	[DoNotParallelize]
 	public class SaveBetweenTwoTests {
 		private readonly List<string> _listDone=new List<string>();
 
