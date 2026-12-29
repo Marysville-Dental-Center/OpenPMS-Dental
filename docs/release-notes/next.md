@@ -1049,6 +1049,8 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - **A void or refund never changes a saved card.** In PaySimple's window it wrote the card or bank account of the payment that was given back onto the saved card that was selected; when they were not the same, the
   next charge on the saved card went to the other one. X-Charge's void did it for a saved card without a token of its own. Open the saved cards of a patient whose PaySimple payment was voided or refunded this way
   and compare the card's number with the payment if you are in doubt.
+- **A saved card's new expiration date is saved only when the card processor has taken it.** When Global Payments V1 refused it, Open PMS showed a message and saved the new date all the same, and the next charge on the
+  card was refused. Now the card stays as it was, and the message says so. X-Charge's refusal has a message too, and any other change of the card is saved without asking the processor.
 - **A void or return in PaySimple's window needs only the Ref Number.** Before, it asked for a card number, an expiration date and a name too, and with a saved bank account selected it could not be made at all.
 - **The receipt of a PaySimple payment with a saved card or bank account shows the last four digits of that card or account.** Before, it showed four digits of the number that PaySimple uses for it.
 - **A saved card belongs to the clinic whose PaySimple account knows it.** A card that one clinic wrote down and another clinic charged first stayed with the first clinic: deleting it asked the wrong PaySimple account.

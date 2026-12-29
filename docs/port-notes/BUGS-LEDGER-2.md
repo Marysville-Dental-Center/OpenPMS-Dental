@@ -517,3 +517,16 @@ a token of X-Charge or Global Payments V1 too keeps its clinic: their calls go b
 While the ledger is saved through the OpenPMS API, the card is stored with the transaction's result: the API sets the clinic.
 
 Test: `tests/BPAYTests/GiveBackTests`: `PayConnect_ATerminalSaleOnASavedCard_GivesItTheClinicThatChargedIt`.
+
+## Afterwards: a new expiration date that the processor refuses
+
+2026-12-29. No schema change, no layout change; one text is new: "There was a problem updating the credit card.  The card stays as it was.  Please try again." `FormCreditCardEdit` tells Global Payments V1 or X-Charge a new
+expiration date of a saved card.
+
+- **Global Payments V1:** after a refusal the window showed its message and saved the new date all the same. The processor kept the old one, so the next charge was refused, and nothing here said why. Nothing is saved now, and
+  the window stays open.
+- **X-Charge:** a refusal took the typed changes back without a word, and without a result file the window ended with an error. Both have the message now, and what was typed stays in the window.
+- **The processor is asked only when the month or the year changes.** It was also asked when only the masked number or the day changed (a card added at a terminal can have the last day of the month, the window writes the first), so that
+  with a refusal an address could not have been saved.
+
+Test: `tests/BPAYTests/CardChargeWindowTests`: `AnExpirationThatTheProcessorRefuses_IsNotSaved`.

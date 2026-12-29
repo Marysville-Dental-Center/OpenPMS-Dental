@@ -756,8 +756,9 @@ namespace OpenPmsDental {
 			}
 			else {
 				#region EdgeExpress
-				if(_isEdgeExpressEnabled && CreditCardCur.XChargeToken!="" && !CreditCardCur.IsGlobalPaymentsV2()
-					&& (!CardNumberMask.IsSameNumber(_creditCard.CCNumberMasked,CreditCardCur.CCNumberMasked) || _creditCard.CCExpiration!=CreditCardCur.CCExpiration)) 
+				//Only the month and the year are told, so the processor is asked only when one of them changes (the day kept here differs by where the card came from). After a refusal nothing is saved here.
+				bool isExpirationChanged=_creditCard.CCExpiration.Year!=CreditCardCur.CCExpiration.Year || _creditCard.CCExpiration.Month!=CreditCardCur.CCExpiration.Month;
+				if(_isEdgeExpressEnabled && CreditCardCur.XChargeToken!="" && !CreditCardCur.IsGlobalPaymentsV2() && isExpirationChanged)
 				{
 					Cursor=Cursors.WaitCursor;
 					try {
@@ -782,15 +783,16 @@ namespace OpenPmsDental {
 						}
 						catch(Exception exe) {
 							Cursor=Cursors.Default;
-							FriendlyException.Show(Lans.g(this,"There was a problem updating the credit card.  Please try again."),exe);
+							//The next charge would be refused if only the card here had the new expiration.
+							FriendlyException.Show(Lans.g(this,"There was a problem updating the credit card.  The card stays as it was.  Please try again."),exe);
+							return;
 						}
 					}
 				}
 				#endregion EdgeExpress
 				#region X-Charge
-				//Special logic for had a token and changed number or expiration date X-Charge
-				else if(_isXChargeEnabled && CreditCardCur.XChargeToken!="" && !CreditCardCur.IsGlobalPaymentsV2()
-					&& (!CardNumberMask.IsSameNumber(_creditCard.CCNumberMasked,CreditCardCur.CCNumberMasked) || _creditCard.CCExpiration!=CreditCardCur.CCExpiration)) 
+				//Special logic for had a token and changed expiration date X-Charge
+				else if(_isXChargeEnabled && CreditCardCur.XChargeToken!="" && !CreditCardCur.IsGlobalPaymentsV2() && isExpirationChanged)
 				{ 
 					Program program=Programs.GetCur(ProgramName.Xcharge);
 					string path=Programs.GetProgramPath(program);
@@ -813,7 +815,6 @@ namespace OpenPmsDental {
 						}
 						return;
 					}
-					//Either update the exp date or update credit card number by deleting archive so new token can be created next time it's used.
 					ProcessStartInfo processStartInfo=new ProcessStartInfo(path);
 					processStartInfo.UseShellExecute=true;//Through the shell, the .NET Framework default (the .NET default is false).
 					string resultFile=PrefC.GetRandomTempFile("txt");
@@ -845,29 +846,16 @@ namespace OpenPmsDental {
 					process.WaitForExit();
 					Thread.Sleep(200);//Wait 2/10 second to give time for file to be created.
 					Cursor=Cursors.Default;
-					string resultTxt="";
-					string line="";
-					using TextReader textReader = new StreamReader(resultFile);
+					string[] stringArrayLines=new string[0];
 					try {
-						line=textReader.ReadLine();
+						stringArrayLines=File.ReadAllLines(resultFile);
 					}
-					catch {
-						MsgBox.Show(this,"There was a problem creating or editing this card with X-Charge.  Please try again.");
+					catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException) {
+						ex.DoNothing();//no file, or it can't be read: no clear answer, as below
+					}
+					if(!stringArrayLines.Contains("RESULT=SUCCESS")) {
+						MsgBox.Show(this,"There was a problem updating the credit card.  The card stays as it was.  Please try again.");
 						return;
-					}
-					while(line!=null) {
-						if(resultTxt!="") {
-							resultTxt+="\r\n";
-						}
-						resultTxt+=line;
-						if(line.StartsWith("RESULT=")) {
-							if(line!="RESULT=SUCCESS") {
-								CreditCardCur=CreditCards.GetOne(CreditCardCur.CreditCardNum);
-								FillData();
-								return;
-							}
-						}
-						line=textReader.ReadLine(); //We've already read the file once, so subsequent ReadLines shouldn't cause issues.
 					}
 				}//End of special token logic
 				#endregion

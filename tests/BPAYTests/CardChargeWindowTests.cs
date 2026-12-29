@@ -465,6 +465,66 @@ namespace BPAYTests {
 			}
 		}
 
+		///<summary>A new expiration that the processor refused was saved here all the same, so that the next charge was refused and nobody knew why; X-Charge without a result file ended the program's window
+		///with an error. The card stays as it was, and staff are told. What the processor isn't told of, such as a note, is saved without asking it.</summary>
+		[TestMethod]
+		public void AnExpirationThatTheProcessorRefuses_IsNotSaved() {
+			int countAsked=0;
+			EdgeExpress.RCM.FuncDownloadForTests=x => {
+				countAsked++;
+				return RcmJson("'RESULT':'1','RESULTMSG':'Refused'");
+			};
+			string code="001";
+			XWebs.Mock=new XWebs.MockXWebs { ResponseForRequest=(input,url) => EdgeExpressXml(code,"Test","0.00") };
+			try {
+				foreach(string processor in new[] { "X-Charge refuses","X-Charge without a file","X-Charge","V1 refuses","V1" }) {
+					DataCore.NonQ("UPDATE program SET Enabled=0");
+					bool isDone=processor=="X-Charge" || processor=="V1";
+					code=isDone ? "005" : "001";
+					if(processor.StartsWith("V1")) {
+						SetUpGlobalPaymentsV1();
+					}
+					else {
+						SetUpXCharge(processor=="X-Charge without a file" ? new string[0] : new[] { isDone ? "RESULT=SUCCESS" : "RESULT=FAILURE" });
+					}
+					Patient patient=BPayDb.CreatePatient("Expires");
+					CreditCard creditCard=CreateCard(patient,processor.StartsWith("V1") ? CreditCardSource.EdgeExpressRCM : CreditCardSource.XServer,xChargeToken:"XAW5");
+					creditCard.CCExpiration=new DateTime(2030,12,31);
+					CreditCards.Update(creditCard);
+					countAsked=0;
+					List<string> listErrors=new List<string>();
+					List<string> save(string control,string text) => LedgerWindowRig.Run(() => {
+						FormCreditCardEdit formCreditCardEdit=new FormCreditCardEdit(patient) { CreditCardCur=CreditCards.GetOne(creditCard.CreditCardNum) };
+						LedgerWindowRig.WithOpen(formCreditCardEdit,() => {
+							LedgerWindowRig.Get<Control>(formCreditCardEdit,control).Text=text;
+							LedgerWindowRig.Call(formCreditCardEdit,"butSave_Click");
+						});
+					},funcDialog:form => {
+						if(form.GetType().Name=="FormFrame") {//A WPF window. An error with its details is one, no message box.
+							object frmHosted=LedgerWindowRig.Get<object>(LedgerWindowRig.Get<object>(form,"UIManager_"),"FrmODBaseHosted");
+							if(frmHosted.GetType().Name=="FrmFriendlyException") {
+								listErrors.Add(LedgerWindowRig.Get<string>(frmHosted,"_friendlyMessage"));
+							}
+						}
+						return false;
+					}).Concat(listErrors).ToList();
+					List<string> listMessages=save("textAddress","1 Example St");
+					CreditCard creditCardStored=CreditCards.GetOne(creditCard.CreditCardNum);
+					Assert.AreEqual("1 Example St|0",creditCardStored.Address+"|"+countAsked,processor+"\n"+string.Join("\n",listMessages));
+					Assert.IsFalse(listMessages.Any(x => x.Contains("problem")),processor+"\n"+string.Join("\n",listMessages));
+					listMessages=save("textExpDate","1131");
+					string textAll=processor+"\n"+string.Join("\n",listMessages);
+					creditCardStored=CreditCards.GetOne(creditCard.CreditCardNum);
+					Assert.AreEqual(isDone ? 2031 : 2030,creditCardStored.CCExpiration.Year,textAll);
+					Assert.AreEqual(!isDone,listMessages.Any(x => x.Contains("The card stays as it was.")),textAll);
+				}
+			}
+			finally {
+				EdgeExpress.RCM.FuncDownloadForTests=null;
+				XWebs.Mock=null;
+			}
+		}
+
 		[TestMethod]
 		public void XCharge_AddingACard_IsLoggedOnce() {
 			SetUpXCharge("RESULT=SUCCESS","XCACCOUNTID=XAW3","ACCOUNT=************1111","EXPIRATION=1230");
