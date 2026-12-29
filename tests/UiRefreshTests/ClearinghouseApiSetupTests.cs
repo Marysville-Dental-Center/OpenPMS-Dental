@@ -1,11 +1,15 @@
 // CH-AUTO (docs/specs/clearinghouse-automation-program.md, part B): Edit Clearinghouse for the OpenPMS API connection shows only what it uses.
 // ISA02, ISA04, the delimiters with ISA16, Modem Port, Payors and the ERA list are hidden; the fixed values (ISA07, ISA08, GS03, ISA15, the
 // format) are read-only; a clinic's edit of the connection is read-only as a whole and says one connection serves every clinic. Another
-// clearinghouse keeps them all. The window is built, never shown; no database.
+// clearinghouse keeps them all. The window is built, never shown; no database. With OPMS_CLEARINGHOUSE_GALLERY the window with a stored password is
+// drawn into its folders before (read from the database) and after (read through the OpenPMS API). Synthetic data only.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.Drawing;
+using System.Drawing.Imaging;
+using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Windows.Forms;
@@ -124,6 +128,59 @@ namespace UiRefreshTests {
 				Assert.AreEqual(("Cleared when you save.",false),(label.Text,but.Enabled));
 				form.GetType().GetMethod("ShowOpenPmsApi",FLAGS)!.Invoke(form,new object[] { true,"" });
 				Assert.IsFalse(IsVisibleSet(label) || IsVisibleSet(but),"The OpenPMS API connection has no password.");
+			});
+		}
+
+		[TestMethod]
+		[DataRow(1f,false)]
+		[DataRow(1f,true)]
+		[DataRow(1.5f,false)]
+		[DataRow(1.5f,true)]
+		public void TheLineBesideThePassword_IsReadWhole(float scale,bool isRead) {
+			StaRunner.Run(() => {
+				NoDatabaseGuard.Install();
+				FitGallery.SetGalleryFont("program");
+				using BuiltWindow builtWindow=WindowBuilder.Build(WindowBuilder.GetScanTypes().First(x => x.WindowKey==ChApiGallery.WINDOW));
+				Control root=builtWindow.Root;
+				if(scale!=1f) {
+					builtWindow.LayOutAt(scale);
+				}
+				FormClearinghouseEdit form=(FormClearinghouseEdit)(root as Form ?? root.FindForm()!);
+				form.ClearinghouseHq=new Clearinghouse { HqClearinghouseNum=14,Password=isRead ? ClearinghouseCalls.PasswordNotTold : "Synthetic-1" };
+				form.ClearinghouseHqOld=form.ClearinghouseHq.Copy();
+				form.ListClearinghousesClin=new List<Clearinghouse>();
+				form.ListClearinghousesClinOld=new List<Clearinghouse>();
+				foreach((string name,string text) in new[] { ("textDescription","Example Clearinghouse"),("textISA02",""),("textISA04",""),("textISA05","ZZ"),("textISA07","ZZ"),("textISA08","EXAMPLE"),
+					("textGS03","EXAMPLE"),("textISA15","P"),("textLoginID","example-office"),("textPassword",ClearinghouseCalls.GetPasswordShown(form.ClearinghouseHq.Password)),("textLocationID",""),
+					("textExportPath",@"C:\Claims\Export\"),("textResponsePath",@"C:\Claims\Reports\"),("textClientProgram",""),("textModemPort","0"),("textPayors","") })
+				{
+					Get(form,name).Text=text;
+				}
+				if(isRead) {
+					form.GetType().GetMethod("MakePasswordStored",FLAGS)!.Invoke(form,null);
+					form.GetType().GetMethod("FillPasswordStored",FLAGS)!.Invoke(form,null);
+				}
+				FitGallery.SettleAfterHandles(builtWindow);
+				if(scale!=1f) {
+					GridStyleGallery.ScaleFontsAsWindowsDoes(root,scale);
+				}
+				DesignSheetWindows.CreateHandles(root);
+				if(isRead) {
+					Control label=Get(form,"_labelPasswordStored");
+					Control but=Get(form,"_butClearPassword");
+					Assert.AreEqual("Saved. Blank keeps it.",label.Text);
+					Assert.AreEqual("",Get(form,"textPassword").Text);
+					Assert.IsTrue(TextRenderer.MeasureText(label.Text,label.Font).Width<=label.Width,"\""+label.Text+"\" in "+label.Bounds);
+					Assert.IsTrue(TextRenderer.MeasureText(but.Text,but.Font).Width<=but.Width && but.Left>=Get(form,"textPassword").Right && label.Left>=but.Right && label.Right<=Get(form,"label2").Left);
+				}
+				string? folder=Environment.GetEnvironmentVariable("OPMS_CLEARINGHOUSE_GALLERY");
+				if(string.IsNullOrEmpty(folder)) {
+					return;
+				}
+				folder=Path.Combine(folder,isRead ? "after" : "before");
+				Directory.CreateDirectory(folder);
+				using Bitmap bitmap=DesignSheetWindows.Capture(root,Rectangle.Empty);
+				bitmap.Save(Path.Combine(folder,"edit-clearinghouse-"+(int)Math.Round(scale*100)+".png"),ImageFormat.Png);
 			});
 		}
 	}

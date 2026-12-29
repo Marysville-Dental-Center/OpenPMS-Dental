@@ -243,6 +243,43 @@ namespace OpenPmsApi.Tests {
 				return Task.CompletedTask;
 			});
 		}
+
+		///<summary>READS-SETUP: Predeterminations' setup offers the lists of one answer, and names the archived one that is set. No database exists here.</summary>
+		[TestMethod]
+		public void PredeterminationsSetup_OffersTheListsOfOneAnswer_AndNamesTheArchivedOneThatIsSet() {
+			ServeTree();
+			string job="{\"JobNum\":5,\"JobType\":\"PredeterminationFollowUp\",\"Name\":\"Predeterminations\",\"Enabled\":true,\"State\":\"Idle\",\"StartAt\":\""+TIME+"\",\"Trigger\":{\"Kind\":\"Interval\"},"
+				+"\"Settings\":{\"DaysBeforeAppointment\":4,\"Task\":{\"TaskListNum\":14}}}";
+			_api.DictAnswers["/workflow/jobs"]=new JsonObject { ["Items"]=new JsonArray(JsonNode.Parse(job)),["Next"]=null,["ServerDateTime"]=TIME };
+			_api.DictAnswers["/workflow/jobs/5"]=JsonNode.Parse(job)!.AsObject();
+			FieldInfo fieldInfoAddress=typeof(ApiConnection).GetField("_apiAddress",FLAGS)!;
+			FieldInfo fieldInfoIsRead=typeof(ApiConnection).GetField("_isAddressRead",FLAGS)!;
+			(object? address,object? isRead)=(fieldInfoAddress.GetValue(null),fieldInfoIsRead.GetValue(null));
+			using ApiTransport apiTransport=ApiTestKit.CreateTransport(_kit.Server.Address,new List<string>());
+			try {
+				fieldInfoAddress.SetValue(null,ApiAddress.Parse(_kit.Server.Address));
+				fieldInfoIsRead.SetValue(null,true);
+				ApiConnection.TransportOverride=apiTransport;
+				Run(() => new FormPredeterminationSetup(),async form => {
+					OpenPmsDental.UI.ComboBox comboBox=Get<OpenPmsDental.UI.ComboBox>(form,"comboTaskList");
+					for(int i=0;i<20 && !comboBox.Enabled;i++) {
+						await Task.Delay(250);
+					}
+					Assert.IsTrue(comboBox.Enabled,Get<Control>(form,"labelFollowUpStatus").Text);
+					CollectionAssert.AreEqual(new[] { "GET /tasklists/Tree" },TakeAsked().Select(x => x.request).Where(x => x.Contains("tasklists",StringComparison.Ordinal)).ToList());
+					Assert.AreEqual("The front desk's (the API's default), Front desk, Inbox of Example, Office, Recalls, Old",
+						string.Join(", ",Enumerable.Range(0,comboBox.Items.Count).Select(x => comboBox.Items.GetTextShowingAt(x))));
+					Assert.AreEqual(5,comboBox.SelectedIndex);
+					Assert.AreEqual("4",Get<Control>(form,"textDaysBefore").Text);
+				});
+			}
+			finally {
+				ApiConnection.TransportOverride=null;
+				ApiConnection.EndSession();
+				fieldInfoAddress.SetValue(null,address);
+				fieldInfoIsRead.SetValue(null,isRead);
+			}
+		}
 		#endregion The three windows of the lists
 	}
 }
