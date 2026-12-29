@@ -24,7 +24,7 @@ namespace ApiTrialTests.Reads {
 		private const string MARK="reads-stand-in";
 		private static readonly ApiRowTable[] _arrayTables=new[] { ApiRowTables.Get<PatField>(),ApiRowTables.Get<VaccinePat>(),ApiRowTables.Get<VaccineObs>(),
 			ApiRowTables.Get<OpenPmsDentalBusiness.InsPlan>(),ApiRowTables.Get<OpenPmsDentalBusiness.Benefit>(),ApiRowTables.Get<OpenPmsDentalBusiness.InsSub>(),ApiRowTables.Get<OpenPmsDentalBusiness.PatPlan>(),
-			ApiRowTables.Get<OpenPmsDentalBusiness.ClaimProc>(),ApiRowTables.Get<OpenPmsDentalBusiness.Procedure>(),ApiRowTables.Get<OpenPmsDentalBusiness.InsPending>() };
+			ApiRowTables.Get<OpenPmsDentalBusiness.ClaimProc>(),ApiRowTables.Get<OpenPmsDentalBusiness.InsPending>() };
 		private readonly FakeApiServer _fakeApiServer=ApiTestKit.StartServer();
 		private readonly FakeReferenceDataApi _fakeReferenceDataApi=new FakeReferenceDataApi();
 		private readonly TrialDatabaseAddress _trialDatabaseAddress;
@@ -388,17 +388,22 @@ namespace ApiTrialTests.Reads {
 		}
 
 		///<summary>By the filters that the reads use: a column, or many values of one (PatNums).</summary>
+		///<summary>PatNum and PatNums are the same column, as are Status and Statuses.</summary>
+		private static string GetColumn(ApiRowTable apiRowTable,string filter) {
+			return new[] { filter,filter.Substring(0,filter.Length-1),filter.Substring(0,filter.Length-2) }.First(x => apiRowTable.Columns.Any(y => y.Name==x));
+		}
+
 		///<summary>A number, or a choice by its name (Status=Received).</summary>
 		private static long ToNumber(ApiRowTable apiRowTable,string filter,string value) {
 			if(long.TryParse(value,NumberStyles.AllowLeadingSign,CultureInfo.InvariantCulture,out long number)) {
 				return number;
 			}
-			Type type=TableColumns.GetField(apiRowTable.TypeRow,apiRowTable.Columns.Any(x => x.Name==filter) ? filter : filter.Substring(0,filter.Length-1))!.FieldType;
+			Type type=TableColumns.GetField(apiRowTable.TypeRow,GetColumn(apiRowTable,filter))!.FieldType;
 			return type==typeof(bool) ? (bool.Parse(value) ? 1 : 0) : Convert.ToInt64(Enum.Parse(type,value),CultureInfo.InvariantCulture);
 		}
 
 		private static JsonObject MakePage(MySqlConnection mySqlConnection,ApiRowTable apiRowTable,Dictionary<string,string> dictQuery) {
-			string where=string.Concat(dictQuery.Where(x => x.Key!="Limit" && x.Key!="Offset").Select(x => " AND "+(apiRowTable.Columns.Any(y => y.Name==x.Key) ? x.Key : x.Key.Substring(0,x.Key.Length-1))
+			string where=string.Concat(dictQuery.Where(x => x.Key!="Limit" && x.Key!="Offset").Select(x => " AND "+GetColumn(apiRowTable,x.Key)
 				+" IN ("+string.Join(",",x.Value.Split(',').Select(y => ToNumber(apiRowTable,x.Key,y)))+")"));
 			int limit=dictQuery.TryGetValue("Limit",out string? textLimit) ? int.Parse(textLimit,CultureInfo.InvariantCulture) : 1000;
 			int offset=dictQuery.TryGetValue("Offset",out string? textOffset) ? int.Parse(textOffset,CultureInfo.InvariantCulture) : 0;
