@@ -43,6 +43,20 @@ Switched off, with [AdjustmentEditTests](../../tests/OpenPmsApiTests/AdjustmentE
 - **Shared:** `ApiDialog` is the class for a dialog of the ledger (cover, reason, later answers, saves in its scope).
 - **Still read from the database:** after Attach, whether the procedure is of an ortho case, and the date that its permission is checked for. Select Procedure brings both with P4.
 
+### P2, built
+
+Switched off, with [LedgerListsTests](../../tests/OpenPmsApiTests/LedgerListsTests.cs). `LedgerLists` has the questions and makes the answers into the rows that the windows' own code works with.
+
+- **Recurring Charges History, Online Payments and the three lists of CareCredit Transactions** are read in the background with `ApiListWindow`, as the lists of the Appointments: covered while the answer is on its way, a word when there is none, and in the title that something changed. All pages of an answer are read, each row once. What is chosen within the days that are there is looked at here and asks nothing.
+- **A row of these lists is no whole row** and is never saved. Online Payments reads the payment when it is opened; the other windows save by number.
+- **The entries for an invoice of a super family** come in the background, in the columns that the Account takes them back in.
+- **Card Transactions** takes the names, the payments and the adjustments from the answer, and the portal's payments from `listPortalPayments`. It still waits for the API when it reads, as before this piece.
+- **X-Charge Reconcile** asks for one part of `listXChargeDifferences` for each button.
+- **Recurring Charges** takes the names from the list of what is due.
+- **Still read from the database:** in Card Transactions, the day and amount of a portal payment's own payment and of a payment of an unfinished save, and the patient of an answer that only this computer has; the token of a portal payment when it is given back; the payment that is opened from a list (P6).
+- **Patient Portal Transactions** is not changed: with the ledger saved through the API it is not in the menu, and Card Transactions has its rows.
+- **Missing in the specification:** the payment's day and amount in `listPortalPayments`, and the payments of the saves in `listLedgerSaves`.
+
 ## Published since
 
 The parts below say what was needed when both were compared. This is what the specification says since (main at `915ce6c`, 2026-12-27), compared with them; where the two differ, this section holds.

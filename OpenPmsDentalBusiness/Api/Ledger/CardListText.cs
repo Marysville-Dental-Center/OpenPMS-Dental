@@ -26,21 +26,40 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		///<summary>This computer, as the API has it.</summary>
 		public string ComputerName { get; set; }="";
 
-		public static CardListNames Read(IReadOnlyCollection<CardRow> listRows) {
+		///<param name="cardListRead">With the names that the API gave with the rows (READS-PAYMENTS); null to read them all from the database. What the API did not give, of an answer that only this computer
+		///has for example, comes from the database still.</param>
+		public static CardListNames Read(IReadOnlyCollection<CardRow> listRows,CardListRead? cardListRead=null) {
 			CardListNames cardListNames=new CardListNames { FuncGetUser=x => Userods.GetName(x),FuncGetClinic=x => x==0 ? Lans.g(CardListText.LAN,"Unassigned") : Clinics.GetAbbr(x),
 				ComputerName=CodeBase.ODEnvironment.MachineName,FuncGetDef=(x,y) => Defs.GetName(x,y),FuncGetEntered=x => EnteredSinceQuestion.DescribeStored(x) };
-			foreach(Patient patient in Patients.GetLimForPats(listRows.SelectMany(x => (x.Transaction?.UnallocatedSplits??new List<UnallocatedSplit>()).Select(y => y.PatNum)
-				.Concat(x.Save?.PatNums??new List<long>()).Append(x.PatNum)).Where(x => x>0).Distinct().ToList())) {
+			foreach(PatientNames patientNames in cardListRead?.ListPatients??new List<PatientNames>()) {
+				cardListNames.DictPatients[patientNames.PatNum]=Patients.GetNameLF(patientNames.LName,patientNames.FName,patientNames.Preferred,patientNames.MiddleI);
+			}
+			foreach(CardTransactionListPaymentsItem payment in cardListRead?.ListPayments??new List<CardTransactionListPaymentsItem>()) {
+				cardListNames.DictPayments[payment.PayNum]=(payment.PayDate?.ToDateTime(TimeOnly.MinValue)??DateTime.MinValue,(double)payment.PayAmt);
+			}
+			foreach(CardTransactionListAdjustmentsItem adjustment in cardListRead?.ListAdjustments??new List<CardTransactionListAdjustmentsItem>()) {
+				cardListNames.DictAdjustments[adjustment.AdjNum]=GetAdjustment(adjustment.AdjDate?.ToDateTime(TimeOnly.MinValue)??DateTime.MinValue,adjustment.AdjType??0,(double)adjustment.AdjAmt);
+			}
+			//The transactions' own are all in the API's answer: a payment that isn't there was deleted.
+			List<CardRow> listRowsLeft=cardListRead==null ? listRows.ToList() : listRows.Where(x => x.Kind!=CardRowKind.Transaction && x.Kind!=CardRowKind.Recurring).ToList();
+			List<long> listPatNums=listRowsLeft.SelectMany(x => (x.Transaction?.UnallocatedSplits??new List<UnallocatedSplit>()).Select(y => y.PatNum)
+				.Concat(x.Save?.PatNums??new List<long>()).Append(x.PatNum)).Where(x => x>0 && !cardListNames.DictPatients.ContainsKey(x)).Distinct().ToList();
+			foreach(Patient patient in listPatNums.Count==0 ? new List<Patient>() : Patients.GetLimForPats(listPatNums)) {
 				cardListNames.DictPatients[patient.PatNum]=patient.GetNameLF();
 			}
-			foreach(Payment payment in Payments.GetPayments(listRows.SelectMany(x => new[] { x.PayNum,x.Transaction?.PossiblePayNum??0 }).Where(x => x>0).Distinct().ToList())) {
+			List<long> listPayNums=listRowsLeft.SelectMany(x => new[] { x.PayNum,x.Transaction?.PossiblePayNum??0 }).Where(x => x>0 && !cardListNames.DictPayments.ContainsKey(x)).Distinct().ToList();
+			foreach(Payment payment in listPayNums.Count==0 ? new List<Payment>() : Payments.GetPayments(listPayNums)) {
 				cardListNames.DictPayments[payment.PayNum]=(payment.PayDate,payment.PayAmt);
 			}
-			List<long> listAdjNums=listRows.SelectMany(x => x.Transaction?.KeptAdjNums??new List<long>()).Distinct().ToList();
+			List<long> listAdjNums=listRowsLeft.SelectMany(x => x.Transaction?.KeptAdjNums??new List<long>()).Distinct().ToList();
 			foreach(Adjustment adjustment in listAdjNums.Count==0 ? new List<Adjustment>() : Adjustments.GetMany(listAdjNums)) {
-				cardListNames.DictAdjustments[adjustment.AdjNum]=adjustment.AdjDate.ToShortDateString()+", "+Defs.GetName(DefCat.AdjTypes,adjustment.AdjType)+", "+adjustment.AdjAmt.ToStringNetFx("c");
+				cardListNames.DictAdjustments[adjustment.AdjNum]=GetAdjustment(adjustment.AdjDate,adjustment.AdjType,adjustment.AdjAmt);
 			}
 			return cardListNames;
+		}
+
+		private static string GetAdjustment(DateTime adjDate,long adjType,double adjAmt) {
+			return adjDate.ToShortDateString()+", "+Defs.GetName(DefCat.AdjTypes,adjType)+", "+adjAmt.ToStringNetFx("c");
 		}
 	}
 

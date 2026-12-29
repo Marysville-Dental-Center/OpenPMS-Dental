@@ -53,7 +53,7 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Current Charge Amount and New Charge Amount cannot be the same.");
 				return;
 			}
-			if(ApiRouting.IsReadInThisBuild(ApiArea.Ledger)) {//READS-PAYMENTS: it looks for the charges and refuses a wrong number
+			if(LedgerL.IsReadThroughApi) {//READS-PAYMENTS: it looks for the charges and refuses a wrong number
 				RunRouted();
 				return;
 			}

@@ -1018,9 +1018,16 @@ namespace OpenPmsDental{
 
 		///<summary>When used as a report, this is called externally. Used instead of SubmitQuery().
 		///Column names can be handled manually by the external form calling this report.</summary>
-		public void SubmitReportQuery() {
+		///<param name="table">What was read already, in place of the query's answer; null to run the query.</param>
+		public void SubmitReportQuery(DataTable table=null) {
 			Cursor=Cursors.WaitCursor;
-			_reportSimpleGrid.SubmitQuery();
+			if(table==null) {
+				_reportSimpleGrid.SubmitQuery();
+			}
+			else {
+				_reportSimpleGrid.TableQ=table;
+				_reportSimpleGrid.InitializeColumns();
+			}
 			Cursor=Cursors.Default;
 			_tableHuman=MakeReadable(_reportSimpleGrid.TableQ,_reportSimpleGrid);
 			BindGrid(_tableHuman);

@@ -7,13 +7,16 @@ using System.Text;
 using System.Windows.Forms;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Ledger;
 using CodeBase;
 
 namespace OpenPmsDental {
 	public partial class FormOnlinePayments:FormODBase {
 		private List<Payment> _listPayments;
 		private List<Clinic> _listClinics;
-		private Patient[] _arrayPats;
+		private Dictionary<long,string> _dictPatientNames;
+		///<summary>READS-PAYMENTS: null while the list is read from the database.</summary>
+		private ApiListWindow<List<LedgerListItem<Payment>>> _apiList;
 
 		public FormOnlinePayments() {
 			InitializeComponent();
@@ -36,15 +39,37 @@ namespace OpenPmsDental {
 		}
 
 		private void butRefresh_Click(object sender,EventArgs e) {
+			_apiList?.Forget();
 			RefreshPayments();
 		}
 
 		private void RefreshPayments() {
 			List<ProcessStat> listProcessStatuses = comboProcessStatus.GetListSelected<ProcessStat>();
 			List<CreditCardSource> listCreditCardSources = comboPaymentSource.GetListSelected<CreditCardSource>();
+			if(LedgerL.IsReadThroughApi) {
+				if(_apiList==null) {
+					_apiList=new ApiListWindow<List<LedgerListItem<Payment>>>(gridMain,LayoutManager,"Online Payments",LedgerLists.ReadOnlinePayments,ShowList,
+						() => ShowList(new List<LedgerListItem<Payment>>()),x => ((Payment)gridMain.ListGridRows[x].Tag).PayNum);
+				}
+				_apiList.Ask(LedgerLists.AskOnlinePayments(dateStart.Value,dateEnd.Value,listProcessStatuses,listCreditCardSources));
+				if(_apiList.State==ScreenLoadState.Shown) {
+					_apiList.Redraw();//for the clinic, which is chosen here
+				}
+				return;
+			}
 			_listPayments=Payments.GetPaymentsUsingFilters(Clinics.GetClinicNumsOfAll(Security.CurUser),dateStart.Value,dateEnd.Value,listProcessStatuses,listCreditCardSources);
-			_arrayPats=Patients.GetMultPats(_listPayments.Select(x => x.PatNum).ToList());
+			_dictPatientNames=Patients.GetMultPats(_listPayments.Select(x => x.PatNum).ToList()).GroupBy(x => x.PatNum).ToDictionary(x => x.Key,x => x.First().GetNameLFnoPref());
 			FillGrid();
+		}
+
+		private void ShowList(List<LedgerListItem<Payment>> listItems) {
+			_listPayments=listItems.Select(x => x.Row).ToList();
+			_dictPatientNames=listItems.Where(x => x.PatientName!=null).GroupBy(x => x.Row.PatNum).ToDictionary(x => x.Key,x => x.First().PatientName);
+			FillGrid();
+		}
+
+		private string GetPatientName(long patNum) {
+			return _dictPatientNames.TryGetValue(patNum,out string patientName) ? patientName : Lan.g(this,"UNKNOWN");
 		}
 
 		private void FillGrid() {
@@ -69,7 +94,7 @@ namespace OpenPmsDental {
 			}
 			listPaymentsClinic=listPaymentsClinic.OrderBy(x => Clinics.GetAbbr(x.ClinicNum))
 				.ThenBy(x => x.PayDate)
-				.ThenBy(x => Patients.GetOnePat(_arrayPats,x.PatNum).GetNameLFnoPref()).ToList();
+				.ThenBy(x => GetPatientName(x.PatNum)).ToList();
 			gridMain.BeginUpdate();
 			gridMain.Columns.Clear();
 			GridColumn col;
@@ -93,7 +118,7 @@ namespace OpenPmsDental {
 					string clinicAbbr=Clinics.GetAbbr(pay.ClinicNum);
 					row.Cells.Add(clinicAbbr=="" ? Lan.g(this,"Unassigned") : clinicAbbr);
 				}
-				row.Cells.Add(Patients.GetOnePat(_arrayPats,pay.PatNum).GetNameLFnoPref());
+				row.Cells.Add(GetPatientName(pay.PatNum));
 				row.Cells.Add(pay.PayDate.ToShortDateString());
 				row.Cells.Add(pay.PayAmt.ToStringNetFx("F"));
 				row.Cells.Add(pay.PayNote);
@@ -141,11 +166,22 @@ namespace OpenPmsDental {
 
 		private void gridMain_CellDoubleClick(object sender,ODGridClickEventArgs e) {
 			Payment pay=(Payment)gridMain.ListGridRows[e.Row].Tag;
-			Patient pat=Patients.GetOnePat(_arrayPats,pay.PatNum);
+			if(_apiList!=null) {
+				pay=Payments.GetPayment(pay.PayNum);//the list has only what it shows
+				if(pay==null) {
+					MsgBox.Show(this,"This payment no longer exists.");
+					return;
+				}
+			}
+			Patient pat=Patients.GetPat(pay.PatNum);
 			Family fam=Patients.GetFamily(pat.PatNum);
 			using FormPayment FormP=new FormPayment(pat,fam,pay,false);
-			FormP.ShowDialog();
-			RefreshPayments();
+			using(_apiList?.Saves()) {//its answer brings the list
+				FormP.ShowDialog();
+			}
+			if(_apiList==null) {
+				RefreshPayments();
+			}
 		}
 
 		private void menuItemGoTo_Click(object sender,EventArgs e) {

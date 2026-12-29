@@ -13,7 +13,7 @@ using OpenPmsDentalBusiness.WebTypes.Shared.XWeb;
 using PayConnectService=OpenPmsDentalBusiness.PayConnectService;
 
 namespace OpenPmsDental {
-	///<summary>dataRow: a row of XWebResponses.GetApprovedTransactions.</summary>
+	///<summary>dataRow: a row of XWebResponses.GetApprovedTransactions or of LedgerLists.ReadPortalPayments.</summary>
 	public static class PortalPaymentL {
 		public static bool IsXWeb(DataRow dataRow) {
 			return PIn.Int(dataRow["isXWeb"].ToString())==1;
@@ -183,6 +183,9 @@ namespace OpenPmsDental {
 			if(IsXWeb(dataRow)) {
 				long patNum=PIn.Long(dataRow["PatNum"].ToString());
 				string alias=dataRow["Alias"].ToString();
+				if(alias=="") {//the API's list has no token
+					alias=XWebResponses.GetOne(PIn.Long(dataRow["ResponseNum"].ToString()))?.Alias??"";
+				}
 				List<CreditCard> listCreditCards=CreditCards.GetCardsByToken(alias,
 					new List<CreditCardSource> { CreditCardSource.XWeb, CreditCardSource.XWebPortalLogin, CreditCardSource.XWebPaymentPortal, CreditCardSource.XWebPaymentPortalGuest });
 				if(listCreditCards.Count==0) {

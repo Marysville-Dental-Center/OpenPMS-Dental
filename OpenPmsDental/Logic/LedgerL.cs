@@ -44,6 +44,9 @@ namespace OpenPmsDental {
 			}
 		}
 
+		///<summary>The windows of payments, payment plans, adjustments and cards are read through the OpenPMS API (READS-PAYMENTS). False in this build.</summary>
+		public static bool IsReadThroughApi => ApiRouting.IsReadInThisBuild(ApiArea.Ledger);
+
 		///<summary>Reads through the API off the window's thread. Null when it could not be read, with the reason in words for the user.</summary>
 		public static async System.Threading.Tasks.Task<(T? value,string textFailed)> TryReadAsync<T>(Func<T> funcRead) where T:class {
 			try {

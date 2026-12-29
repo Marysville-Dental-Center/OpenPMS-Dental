@@ -17,7 +17,7 @@ namespace OpenPmsDental {
 	public partial class FormAdjustmentPicker {
 		///<summary>False: not read this way.</summary>
 		private bool Reads_Open() {
-			if(!ApiRouting.IsReadInThisBuild(ApiArea.Ledger) || _listAdjustments!=null) {
+			if(!LedgerL.IsReadThroughApi || _listAdjustments!=null) {
 				return false;
 			}
 			Reads_Load();

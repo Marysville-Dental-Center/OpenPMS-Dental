@@ -7,12 +7,13 @@ using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Ledger;
 using OpenPmsDentalBusiness.Bridges;
 
 namespace OpenPmsDental {
 	public partial class FormCareCreditTransactions:FormODBase {
-		/// <summary>A list of Patient.PatientNames, filled with _listCareCreditWebResponses. Gets refulled every time FillGrid() is invoked.</summary>
-		private List<Patients.PatientName> _listPatientNames;
+		///<summary>READS-PAYMENTS: the list of each grid; none while they are read from the database.</summary>
+		private readonly Dictionary<GridOD,ApiListWindow<List<CareCreditListItem>>> _dictApiLists=new Dictionary<GridOD,ApiListWindow<List<CareCreditListItem>>>();
 		///<summary>If null, we will get transactions for all patients. If set, we will only show transactions for the patient passed in.</summary>
 		private Patient _patient;
 
@@ -107,7 +108,9 @@ namespace OpenPmsDental {
 			Patient patient=Patients.GetPat(payment.PatNum);
 			Family family=Patients.GetFamily(patient.PatNum);
 			using FormPayment formPayment=new FormPayment(patient,family,payment,false);
-			formPayment.ShowDialog();
+			using(HoldSaves()) {
+				formPayment.ShowDialog();
+			}
 			FillGrids();
 		}
 
@@ -128,6 +131,7 @@ namespace OpenPmsDental {
 			}
 			CareCreditWebResponse careCreditWebResponseSelected=getGrid().SelectedTag<CareCreditWebResponse>();
 			CareCreditL.RefundTransaction(careCreditWebResponseSelected,OpenPmsDentalBusiness.Api.ProgramLinks.CareCreditPageSource.TransactionList);
+			ForgetLists();
 			FillGrids();
 		}
 
@@ -164,6 +168,7 @@ namespace OpenPmsDental {
 		}
 
 		private void butRefresh_Click(object sender,EventArgs e) {
+			ForgetLists();
 			RefreshData();
 		}
 
@@ -202,6 +207,7 @@ namespace OpenPmsDental {
 			{
 				return;
 			}
+			ForgetLists();
 			FillGrids();
 			MsgBox.Show(this,"Expired batches reprocessed.");
 		}
@@ -233,6 +239,7 @@ namespace OpenPmsDental {
 				merchantClosedError=$" {countMerchantClosed} {Lan.g(this,"transactions not allowed to retry due to merchant closed")}.";
 			}
 			MessageBox.Show(this,$"{Lan.g(this,"Errors acknowledged")}.{merchantClosedError}");
+			ForgetLists();
 			FillGrids();
 		}
 
@@ -242,13 +249,52 @@ namespace OpenPmsDental {
 			FillGridError();
 		}
 
+		#region READS-PAYMENTS
+		///<summary>The next FillGrids reads again: what was changed here is no save of the ledger, whose answer brings a list.</summary>
+		private void ForgetLists() {
+			foreach(ApiListWindow<List<CareCreditListItem>> apiList in _dictApiLists.Values) {
+				apiList.Forget();
+			}
+		}
+
+		///<summary>For a window that saves: null while the lists are read from the database.</summary>
+		private IDisposable HoldSaves() {
+			return _dictApiLists.Count==0 ? null : _dictApiLists[getGrid()].Saves();
+		}
+
+		///<summary>False: not read this way.</summary>
+		private bool TryAsk(GridOD grid,string view,Action<List<CareCreditListItem>> actionShow,List<CareCreditWebStatus> listStatuses=null,bool isWithAcknowledged=false) {
+			if(!LedgerL.IsReadThroughApi) {
+				return false;
+			}
+			if(!_dictApiLists.TryGetValue(grid,out ApiListWindow<List<CareCreditListItem>> apiList)) {
+				apiList=new ApiListWindow<List<CareCreditListItem>>(grid,LayoutManager,"CareCredit Transactions",LedgerLists.ReadCareCredit,actionShow,() => actionShow(new List<CareCreditListItem>()),
+					x => ((CareCreditWebResponse)grid.ListGridRows[x].Tag).CareCreditWebResponseNum);
+				_dictApiLists[grid]=apiList;
+			}
+			apiList.Ask(LedgerLists.AskCareCredit(view,dateRangePicker.GetDateTimeFrom(),dateRangePicker.GetDateTimeTo(),comboClinic.ListClinicNumsToShow,_patient?.PatNum??0,listStatuses,isWithAcknowledged));
+			return true;
+		}
+
+		private static List<CareCreditListItem> GetItems(List<CareCreditWebResponse> listCareCreditWebResponses) {
+			Dictionary<long,string> dictNames=Patients.GetPatientNameList(listCareCreditWebResponses.Select(x => x.PatNum).ToList()).GroupBy(x => x.PatNum).ToDictionary(x => x.Key,x => x.First().Name);
+			return listCareCreditWebResponses.Select(x => new CareCreditListItem { Row=x,PatientName=dictNames.TryGetValue(x.PatNum,out string name) ? name : "" }).ToList();
+		}
+		#endregion READS-PAYMENTS
+
 		private void FillGridMain() {
+			if(TryAsk(gridMain,"Approved",ShowMain)) {
+				return;
+			}
 			long patNum=_patient?.PatNum??0;
 			List<CareCreditWebResponse> listCareCreditWebResponses=CareCreditWebResponses.GetApprovedTransactions(comboClinic.ListClinicNumsToShow,
 				dateRangePicker.GetDateTimeFrom(),dateRangePicker.GetDateTimeTo(),patNum);
-			List<long> listPatNums=listCareCreditWebResponses.Select(x => x.PatNum).ToList();
-			_listPatientNames=Patients.GetPatientNameList(listPatNums).Distinct().ToList();
-			listCareCreditWebResponses=listCareCreditWebResponses.OrderBy(x => _listPatientNames.Find(y => y.PatNum == x.PatNum).Name).ToList();
+			ShowMain(GetItems(listCareCreditWebResponses));
+		}
+
+		private void ShowMain(List<CareCreditListItem> listItems) {
+			listItems=listItems.OrderBy(x => x.PatientName).ToList();
+			List<CareCreditWebResponse> listCareCreditWebResponses=listItems.Select(x => x.Row).ToList();
 			gridMain.BeginUpdate();
 			gridMain.Columns.Clear();
 			gridMain.Columns.Add(new GridColumn(Lan.g(this,"Patient"),150));
@@ -262,7 +308,7 @@ namespace OpenPmsDental {
 			gridMain.ListGridRows.Clear();
 			for(int i = 0;i<listCareCreditWebResponses.Count;++i) {
 				GridRow row=new GridRow();
-				row.Cells.Add(_listPatientNames.Find(x => x.PatNum == listCareCreditWebResponses[i].PatNum).Name);
+				row.Cells.Add(listItems[i].PatientName);
 				row.Cells.Add(listCareCreditWebResponses[i].Amount.ToStringNetFx("f"));
 				row.Cells.Add(listCareCreditWebResponses[i].DateTimeCompleted.ToShortDateString());
 				row.Cells.Add(listCareCreditWebResponses[i].TransType.GetDescription());
@@ -278,15 +324,18 @@ namespace OpenPmsDental {
 		}
 
 		private void FillGridQSBatchTrans() {
+			if(TryAsk(gridQSBatchTrans,"BatchScreens",ShowQSBatchTrans,comboStatuses.GetListSelected<CareCreditWebStatus>())) {
+				return;
+			}
 			long patNum=_patient?.PatNum??0;
 			List<CareCreditWebResponse> listCareCreditWebResponseQsBatchTrans=CareCreditWebResponses.GetBatchQSTransactions(comboClinic.ListClinicNumsToShow,
 				comboStatuses.GetListSelected<CareCreditWebStatus>(),dateRangePicker.GetDateTimeFrom(),dateRangePicker.GetDateTimeTo(),patNum);
-			List<long> listPatNums=listCareCreditWebResponseQsBatchTrans.Select(x => x.PatNum).ToList();
-			_listPatientNames=Patients.GetPatientNameList(listPatNums).Distinct().ToList();
-			listCareCreditWebResponseQsBatchTrans=listCareCreditWebResponseQsBatchTrans
-				.OrderBy(x => x.DateTimeEntry)
-				.ThenBy(x => _listPatientNames.Find(y => y.PatNum == x.PatNum).Name)
-				.ThenBy(x => x.ProcessingStatus).ToList();
+			ShowQSBatchTrans(GetItems(listCareCreditWebResponseQsBatchTrans));
+		}
+
+		private void ShowQSBatchTrans(List<CareCreditListItem> listItems) {
+			listItems=listItems.OrderBy(x => x.Row.DateTimeEntry).ThenBy(x => x.PatientName).ThenBy(x => x.Row.ProcessingStatus).ToList();
+			List<CareCreditWebResponse> listCareCreditWebResponseQsBatchTrans=listItems.Select(x => x.Row).ToList();
 			gridQSBatchTrans.BeginUpdate();
 			gridQSBatchTrans.Columns.Clear();
 			gridQSBatchTrans.Columns.Add(new GridColumn(Lan.g(this,"Date"),90,HorizontalAlignment.Right));
@@ -301,7 +350,7 @@ namespace OpenPmsDental {
 			for(int i = 0;i<listCareCreditWebResponseQsBatchTrans.Count;++i) {
 				GridRow row=new GridRow();
 				row.Cells.Add(listCareCreditWebResponseQsBatchTrans[i].DateTimeEntry.ToShortDateString());
-				row.Cells.Add(_listPatientNames.Find(x => x.PatNum == listCareCreditWebResponseQsBatchTrans[i].PatNum).Name);
+				row.Cells.Add(listItems[i].PatientName);
 				DateTime dateProcessed=listCareCreditWebResponseQsBatchTrans[i].GetDateTimeForProcessingStatus();
 				string dateProcessedStr=dateProcessed.ToShortDateString();
 				if(dateProcessed.Year<1880) {
@@ -321,13 +370,24 @@ namespace OpenPmsDental {
 		}
 
 		private void FillGridError() {
+			if(TryAsk(gridError,"BatchErrors",ShowErrors,isWithAcknowledged:checkIncludeAck.Checked)) {
+				return;
+			}
 			long patNum=_patient?.PatNum??0;
 			List<CareCreditWebResponse> listCareCreditWebResponsesErrors=CareCreditWebResponses.GetBatchErrors(comboClinic.ListClinicNumsToShow,
 				dateRangePicker.GetDateTimeFrom(),dateRangePicker.GetDateTimeTo(),checkIncludeAck.Checked,patNum);
-			tabErrors.Text=$"Errors({listCareCreditWebResponsesErrors.Count})";
-			List<long> listPatNumsSelected=listCareCreditWebResponsesErrors.Select(x => x.PatNum).ToList();
-			_listPatientNames=Patients.GetPatientNameList(listPatNumsSelected).Distinct().ToList();
-			listCareCreditWebResponsesErrors=listCareCreditWebResponsesErrors.OrderBy(x => _listPatientNames.Find(y => y.PatNum == x.PatNum).Name).ToList();
+			List<CareCreditListItem> listItems=GetItems(listCareCreditWebResponsesErrors);
+			for(int i=0;i<listItems.Count;i++) {
+				listItems[i].Error=CareCredit.GetBatchResponse(listItems[i].Row)?.ResponseDesc??"";
+				listItems[i].IsMerchantClosed=listItems[i].Row.LastResponseStr.ToLower().Contains("merchant closed");
+			}
+			ShowErrors(listItems);
+		}
+
+		private void ShowErrors(List<CareCreditListItem> listItems) {
+			tabErrors.Text=$"Errors({listItems.Count})";
+			listItems=listItems.OrderBy(x => x.PatientName).ToList();
+			List<CareCreditWebResponse> listCareCreditWebResponsesErrors=listItems.Select(x => x.Row).ToList();
 			gridError.BeginUpdate();
 			gridError.Columns.Clear();
 			gridError.Columns.Add(new GridColumn(Lan.g(this,"Patient"),120));
@@ -345,7 +405,7 @@ namespace OpenPmsDental {
 			gridError.ListGridRows.Clear();
 			for(int i = 0;i<listCareCreditWebResponsesErrors.Count;++i) {
 				GridRow row=new GridRow();
-				row.Cells.Add(_listPatientNames.Find(x => x.PatNum == listCareCreditWebResponsesErrors[i].PatNum).Name);
+				row.Cells.Add(listItems[i].PatientName);
 				row.Cells.Add(listCareCreditWebResponsesErrors[i].DateTimeLastError.ToShortDateString());
 				if(checkIncludeAck.Checked) {
 					row.Cells.Add(listCareCreditWebResponsesErrors[i].DateTimeCompleted.ToShortDateString());
@@ -354,17 +414,11 @@ namespace OpenPmsDental {
 					string clinicAbbr=Clinics.GetAbbr(listCareCreditWebResponsesErrors[i].ClinicNum);
 					row.Cells.Add(string.IsNullOrEmpty(clinicAbbr) ? Lan.g(this,"Unassigned") : clinicAbbr);
 				}
-				CareCreditQSBatchResponse careCreditQSBatchResponse=CareCredit.GetBatchResponse(listCareCreditWebResponsesErrors[i]);
-				string descript="";
 				string detail="";
-				if(careCreditQSBatchResponse!=null) {
-					descript=careCreditQSBatchResponse.ResponseDesc;
-				}
 				row.Cells.Add(listCareCreditWebResponsesErrors[i].ProcessingStatus.GetDescription());
-				row.Cells.Add(descript);
+				row.Cells.Add(listItems[i].Error);
 				row.Cells.Add(detail);
-				bool isMerchantClosed=listCareCreditWebResponsesErrors[i].LastResponseStr.ToLower().Contains("merchant closed");
-				row.Cells.Add(isMerchantClosed ? "X" : "");
+				row.Cells.Add(listItems[i].IsMerchantClosed ? "X" : "");
 				row.Tag=listCareCreditWebResponsesErrors[i];
 				gridError.ListGridRows.Add(row);
 			}

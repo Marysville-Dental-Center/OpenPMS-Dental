@@ -6,6 +6,7 @@ using System.Text;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
 using OpenPmsDental.UI;
+using OpenPmsDentalBusiness.Api.Ledger;
 using CodeBase;
 
 namespace OpenPmsDental {
@@ -23,11 +24,42 @@ namespace OpenPmsDental {
 		}
 
 		private void FormInvoiceItemSelect_Load(object sender, System.EventArgs e) {
+			if(LedgerL.IsReadThroughApi) {
+				LoadRouted();
+				return;
+			}
 			_tableSuperFamAcct=Patients.GetSuperFamProcAdjustsPPCharges(_patNum);
 			FillGrid();
 		}
 
+		///<summary>READS-PAYMENTS: in the background; the window can be used when the entries are there.</summary>
+		private async void LoadRouted() {
+			try {
+				ScreenNoticePanel screenNoticePanel=new ScreenNoticePanel(LayoutManager,_ => _gridMain.Bounds) { Anchor=_gridMain.Anchor };
+				LayoutManager.Add(screenNoticePanel,_gridMain.Parent);
+				using ScreenLoadNotice screenLoadNotice=new ScreenLoadNotice(TimeProvider.System,x => BeginInvoke(x),screenNoticePanel.SetNotice,Lan.g(this,"Loading..."));
+				screenLoadNotice.Tell(ScreenLoadState.Loading);
+				(DataTable table,string textFailed)=await LedgerL.TryReadAsync(() => LedgerLists.ReadInvoiceChoices(_patNum));
+				if(IsDisposed || DialogResult!=DialogResult.None) {
+					return;
+				}
+				if(table==null) {
+					screenLoadNotice.Tell(ScreenLoadState.Failed,Lan.g(this,"The entries cannot be shown now.")+"\r\n"+textFailed+"\r\n\r\n"+Lan.g(this,"Close this window and try again in a moment."));
+					return;
+				}
+				_tableSuperFamAcct=table;
+				FillGrid();
+				screenLoadNotice.Tell(ScreenLoadState.Shown);
+			}
+			catch(Exception ex) {
+				FriendlyException.Show(Lan.g(this,"The entries cannot be shown now."),ex);
+			}
+		}
+
 		private void FillGrid(){
+			if(_tableSuperFamAcct==null) {
+				return;//on their way
+			}
 			_gridMain.BeginUpdate();
 			_gridMain.Columns.Clear();
 			GridColumn col=new GridColumn(Lan.g("TableInvoiceItems","Date"),70);

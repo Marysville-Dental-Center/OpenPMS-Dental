@@ -198,7 +198,8 @@ namespace OpenPmsDental {
 			Cursor=Cursors.WaitCursor;
 			try {
 				CardListFilter cardListFilter=GetFilter();
-				cardListRead=CardListReader.Read(cardListFilter,() => XWebResponses.GetApprovedTransactions(GetClinicNumsOfPortal(cardListFilter),cardListFilter.DateFrom,cardListFilter.DateTo));
+				cardListRead=CardListReader.Read(cardListFilter,() => LedgerL.IsReadThroughApi ? LedgerLists.ReadPortalPayments(cardListFilter)
+					: XWebResponses.GetApprovedTransactions(GetClinicNumsOfPortal(cardListFilter),cardListFilter.DateFrom,cardListFilter.DateTo));
 			}
 			catch(ApiException ex) {
 				ApiLog.Write("MA-ROUTE-LEDGER: Card Transactions could not be read: "+ex.ToLogLine());
@@ -208,7 +209,7 @@ namespace OpenPmsDental {
 			finally {
 				Cursor=Cursors.Default;
 			}
-			ShowRead(cardListRead,CardListNames.Read(cardListRead.ListRows),problem,key,CardResultsKept.GetKept().Exists(x => !x.IsRefused));
+			ShowRead(cardListRead,CardListNames.Read(cardListRead.ListRows,LedgerL.IsReadThroughApi && problem=="" ? cardListRead : null),problem,key,CardResultsKept.GetKept().Exists(x => !x.IsRefused));
 		}
 
 		///<summary>The names for one transaction that is asked about elsewhere: CardApprovalL, before another card is run.</summary>

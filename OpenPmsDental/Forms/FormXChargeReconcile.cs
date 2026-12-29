@@ -4,9 +4,11 @@ using System.Data;
 using System.Drawing;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using OpenPmsDental.ReportingComplex;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.Ledger;
 using CodeBase;
 
@@ -115,7 +117,50 @@ namespace OpenPmsDental {
 			MsgBox.Show(this,"Done.");
 		}
 
+		///<summary>READS-PAYMENTS: a part of the comparison through the OpenPMS API. Null, with the reason told, when there is none.</summary>
+		private async Task<XChargeDifferences> ReadRoutedAsync(string part) {
+			DateTime dateFrom=date1.SelectionStart;
+			DateTime dateTo=date2.SelectionStart;
+			Enabled=false;
+			Cursor=Cursors.WaitCursor;
+			try {
+				(XChargeDifferences xChargeDifferences,string textFailed)=await LedgerL.TryReadAsync(() => LedgerLists.ReadXCharge(part,dateFrom,dateTo));
+				if(xChargeDifferences==null && !IsDisposed) {
+					MessageBox.Show(this,textFailed);
+				}
+				return IsDisposed ? null : xChargeDifferences;
+			}
+			finally {
+				if(!IsDisposed) {
+					Cursor=Cursors.Default;
+					Enabled=true;
+				}
+			}
+		}
+
+		///<summary>Reads the part and runs the report with its table; from the database when the area is not read through the API.</summary>
+		private async void RunReport(string part,Func<XChargeDifferences,DataTable> funcMakeTable,Action<DataTable> actionRun) {
+			try {
+				if(!LedgerL.IsReadThroughApi) {
+					actionRun(null);
+					return;
+				}
+				XChargeDifferences xChargeDifferences=await ReadRoutedAsync(part);
+				if(xChargeDifferences!=null) {
+					actionRun(funcMakeTable(xChargeDifferences));
+				}
+			}
+			catch(Exception ex) {
+				FriendlyException.Show(Lan.g(this,"The report cannot be shown."),ex);
+			}
+		}
+
 		private void butViewImported_Click(object sender,EventArgs e) {
+			RunReport("Rows",x => LedgerLists.MakeXChargeRows(x.Rows),ShowImported);
+		}
+
+		///<summary>table: null to read it from the database, as for each of the reports.</summary>
+		private void ShowImported(DataTable table) {
 			Cursor=Cursors.WaitCursor;
 			ReportSimpleGrid reportSimpleGrid=new ReportSimpleGrid();
 			reportSimpleGrid.Query="SELECT TransactionDateTime,TransType,ClerkID,ItemNum,PatNum,CreditCardNum,Expiration,Result,"
@@ -124,7 +169,7 @@ namespace OpenPmsDental {
 				+"WHERE "+DbHelper.DtimeToDate("TransactionDateTime")+" BETWEEN "+POut.Date(date1.SelectionStart)+" AND "+POut.Date(date2.SelectionStart);
 			using FormQuery formQuery2=new FormQuery(reportSimpleGrid);
 			formQuery2.IsReport=true;
-			formQuery2.SubmitReportQuery();
+			formQuery2.SubmitReportQuery(table);
 			formQuery2.PrintedTitle="XCharge Transactions";
 			reportSimpleGrid.Title="XCharge Transactions From "+date1.SelectionStart.ToShortDateString()+" To "+date2.SelectionStart.ToShortDateString();
 			reportSimpleGrid.SubTitle.Add(PrefC.GetString(PrefName.PracticeTitle));
@@ -142,6 +187,10 @@ namespace OpenPmsDental {
 		}
 
 		private void butPayments_Click(object sender,EventArgs e) {
+			RunReport("Payments",x => LedgerLists.MakeXChargePayments(x.Payments,x.Patients,isCounted:true),ShowPayments);
+		}
+
+		private void ShowPayments(DataTable table) {
 			Cursor=Cursors.WaitCursor;
 			ReportSimpleGrid reportSimpleGrid=new ReportSimpleGrid();
 			reportSimpleGrid.Query="SET @pos=0; "
@@ -156,7 +205,7 @@ namespace OpenPmsDental {
 				+"ORDER BY Count ASC";
 			using FormQuery formQuery2=new FormQuery(reportSimpleGrid);
 			formQuery2.IsReport=true;
-			formQuery2.SubmitReportQuery();
+			formQuery2.SubmitReportQuery(table);
 			formQuery2.PrintedTitle="XCharge Payments";
 			reportSimpleGrid.Title="Payments From "+date1.SelectionStart.ToShortDateString()+" To "+date2.SelectionStart.ToShortDateString();
 			reportSimpleGrid.SubTitle.Add(PrefC.GetString(PrefName.PracticeTitle));
@@ -173,6 +222,10 @@ namespace OpenPmsDental {
 		}
 
 		private void butMissing_Click(object sender,EventArgs e) {
+			RunReport("RowsWithoutPayment",x => LedgerLists.MakeXChargeRows(x.RowsWithoutPayment),ShowMissing);
+		}
+
+		private void ShowMissing(DataTable table) {
 			Cursor=Cursors.WaitCursor;
 			Font font=new Font("Tahoma",9);
 			Font fontTitle=new Font("Tahoma",17,FontStyle.Bold);
@@ -183,7 +236,7 @@ namespace OpenPmsDental {
 			reportComplex.GetTitle("Title").IsUnderlined=true;
 			reportComplex.AddSubTitle("SubTitle","No Matching Transaction Found in Open PMS - Dental",fontSubTitle);
 			QueryObject queryObject;
-			DataTable table=XChargeTransactions.GetMissingPaymentsTable(date1.SelectionStart,date2.SelectionStart);
+			table??=XChargeTransactions.GetMissingPaymentsTable(date1.SelectionStart,date2.SelectionStart);
 			queryObject=reportComplex.AddQuery(table,"Missing Payments","",SplitByKind.None,1,true);//Valid entries to count have result code 0
 			queryObject.AddColumn("Transaction Date/Time",170,FieldValueType.String,font);
 			queryObject.AddColumn("Transaction Type",120,FieldValueType.String,font);
@@ -206,6 +259,10 @@ namespace OpenPmsDental {
 		}
 
 		private void butExtra_Click(object sender,EventArgs e) {
+			RunReport("PaymentsWithoutRow",x => LedgerLists.MakeXChargePayments(x.PaymentsWithoutRow,x.Patients,isCounted:false),ShowExtra);
+		}
+
+		private void ShowExtra(DataTable table) {
 			Cursor=Cursors.WaitCursor;
 			Font font=new Font("Tahoma",9);
 			Font fontTitle=new Font("Tahoma",17,FontStyle.Bold);
@@ -216,7 +273,7 @@ namespace OpenPmsDental {
 			reportComplex.GetTitle("Title").IsUnderlined=true;
 			reportComplex.AddSubTitle("SubTitle","No Matching X-Charge Transactions for these Payments",fontSubTitle);
 			QueryObject queryObject;
-			DataTable table=XChargeTransactions.GetMissingXTransTable(date1.SelectionStart,date2.SelectionStart);
+			table??=XChargeTransactions.GetMissingXTransTable(date1.SelectionStart,date2.SelectionStart);
 			queryObject=reportComplex.AddQuery(table,"Extra Payments","",SplitByKind.None,1,true);
 			queryObject.AddColumn("Pat",50,FieldValueType.String,font);
 			queryObject.AddColumn("LName",100,FieldValueType.String,font);
@@ -238,12 +295,25 @@ namespace OpenPmsDental {
 		}
 
 		private void butValidate_Click(object sender,EventArgs e) {
-			validateBatch();
+			RunReport("Batches",MakeBatches,validateBatch);
 		}
 
-		private void validateBatch() {
+		///<summary>Those that differ, as GetXChargeTransactionValidateBatchData has them.</summary>
+		private static DataTable MakeBatches(XChargeDifferences xChargeDifferences) {
+			DataTable table=new DataTable();
+			foreach(string name in new[] { "BatchNum","Total","Summed","Difference" }) {
+				table.Columns.Add(name);
+			}
+			foreach(XChargeDifferencesBatchesItem xChargeDifferencesBatchesItem in xChargeDifferences.Batches??new List<XChargeDifferencesBatchesItem>()) {
+				table.Rows.Add(xChargeDifferencesBatchesItem.BatchNum,((double)xChargeDifferencesBatchesItem.Total).ToStringNetFx(),((double)xChargeDifferencesBatchesItem.Sum).ToStringNetFx(),
+					((double)xChargeDifferencesBatchesItem.Difference).ToStringNetFx());
+			}
+			return table;
+		}
+
+		private void validateBatch(DataTable table) {
 			string message="";
-			DataTable table = XChargeTransactions.GetXChargeTransactionValidateBatchData(date1.SelectionStart, date2.SelectionStart);
+			table ??= XChargeTransactions.GetXChargeTransactionValidateBatchData(date1.SelectionStart, date2.SelectionStart);
 			for(int i = 0;i<table.Rows.Count;++i) {
 				if(table.Rows[i]["Difference"].ToString() != "0") {
 					message+=$"Batch:{table.Rows[i]["BatchNum"]} | XC:{table.Rows[i]["Total"]} | Summed:{table.Rows[i]["Summed"]} | Diff:{table.Rows[i]["Difference"]}\n";

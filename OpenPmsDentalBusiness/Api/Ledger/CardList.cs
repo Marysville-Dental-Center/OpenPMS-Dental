@@ -189,6 +189,10 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		public List<CardRow> ListRows { get; }=new List<CardRow>();
 		///<summary>How many somebody has to act on, among those of the patient, the clinics and the card company, with the answers that only this computer has: as many as To settle has rows.</summary>
 		public int CountToSettle { get; set; }
+		///<summary>The names that the API gave with the rows.</summary>
+		public List<PatientNames> ListPatients { get; }=new List<PatientNames>();
+		public List<CardTransactionListPaymentsItem> ListPayments { get; }=new List<CardTransactionListPaymentsItem>();
+		public List<CardTransactionListAdjustmentsItem> ListAdjustments { get; }=new List<CardTransactionListAdjustmentsItem>();
 		///<summary>More than were read: fewer days show the others.</summary>
 		public bool HasMore { get; set; }
 	}
@@ -214,6 +218,9 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 					listRecurring=page.RecurringChargesInDoubt??new List<RecurringChargeInDoubt>();
 				}
 				listCardTransactions.AddRange(page.Items);
+				cardListRead.ListPatients.AddRange(page.Patients??new List<PatientNames>());
+				cardListRead.ListPayments.AddRange(page.Payments??new List<CardTransactionListPaymentsItem>());
+				cardListRead.ListAdjustments.AddRange(page.Adjustments??new List<CardTransactionListAdjustmentsItem>());
 				cardListRead.HasMore=page.Items.Count==LIMIT;
 				if(!cardListRead.HasMore) {
 					break;
@@ -229,7 +236,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			if(cardListFilter.Status==CardStatusFilter.All || cardListFilter.Status==CardStatusFilter.NotKnown || cardListFilter.IsToSettle) {
 				cardListRead.ListRows.AddRange(listRecurring.Select(x => new CardRow(x)));
 			}
-			List<LedgerSave> listLedgerSaves=ReadUnfinished(cardListFilter,countUnfinished,listCardTransactions);
+			List<LedgerSave> listLedgerSaves=ReadUnfinished(cardListFilter,countUnfinished,listCardTransactions,cardListRead.ListPatients);
 			cardListRead.CountToSettle+=listLedgerSaves.Count;
 			if(cardListFilter.IsToSettle) {
 				cardListRead.ListRows.AddRange(listLedgerSaves.Select(x => new CardRow(x)));
@@ -258,11 +265,15 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 
 		///<summary>The saves of the ledger that stopped, of the filter's patient and clinics. Not one that a card transaction has: it is that transaction's row, or the server still finishes it by itself.
 		///countUnfinished: how many the API has; with none, nothing is asked. A save has no card company.</summary>
-		private static List<LedgerSave> ReadUnfinished(CardListFilter cardListFilter,int countUnfinished,List<CardTransaction> listCardTransactions) {
+		private static List<LedgerSave> ReadUnfinished(CardListFilter cardListFilter,int countUnfinished,List<CardTransaction> listCardTransactions,
+			List<PatientNames>? listPatients=null)
+		{
 			if(countUnfinished<=0 || cardListFilter.Company!=null) {
 				return new List<LedgerSave>();
 			}
-			return LedgerCalls.Read<LedgerSaveList>(ApiOperations.ListLedgerSaves).Value!.Items.FindAll(x => x.State==UnfinishedSaveText.StateStopped
+			LedgerSaveList ledgerSaveList=LedgerCalls.Read<LedgerSaveList>(ApiOperations.ListLedgerSaves).Value!;
+			listPatients?.AddRange(ledgerSaveList.Patients??new List<PatientNames>());
+			return ledgerSaveList.Items.FindAll(x => x.State==UnfinishedSaveText.StateStopped
 				&& !x.Operation.Contains("CardTransaction",StringComparison.Ordinal) && !listCardTransactions.Exists(y => y.LedgerSaveNum==x.LedgerSaveNum)
 				&& (cardListFilter.PatNum==0 || x.PatNum==cardListFilter.PatNum || x.PatNums.Contains(cardListFilter.PatNum))
 				&& (cardListFilter.ListClinicNums==null || x.ClinicNum==null || cardListFilter.ListClinicNums.Contains(x.ClinicNum.Value)));//one whose clinic nobody knows is not overlooked
