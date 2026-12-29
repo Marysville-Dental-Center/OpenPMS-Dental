@@ -117,8 +117,9 @@ namespace OpenPmsDental {
 					_listReferrals.RemoveAll(x => listReferralNums.Contains(x.ReferralNum));
 				}
 				else {//If on a selected clinic, filter out any referrals not attached to the selected clinic number.
-					List<ReferralClinicLink> listReferralClinicLink=_listReferralClinicLinks?.FindAll(x => x.ClinicNum==comboClinicPicker.ClinicNumSelected)
-						??ReferralClinicLinks.GetAllForClinic(comboClinicPicker.ClinicNumSelected);
+					long clinicNum=comboClinicPicker.ClinicNumSelected;
+					List<ReferralClinicLink> listReferralClinicLink=_listReferralClinicLinks?.FindAll(x => x.ClinicNum==clinicNum)
+						??ReferralClinicLinks.GetAllForClinic(clinicNum);
 					_listReferrals.RemoveAll(x => !listReferralClinicLink.Select(y => y.ReferralNum).Contains(x.ReferralNum));
 				}
 ;			}
