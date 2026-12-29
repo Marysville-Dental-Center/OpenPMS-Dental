@@ -175,7 +175,7 @@ namespace OpenPmsDentalBusiness {
 		///<summary>API-READS: the same result from the report of the service. The rows of the file are in it only when the visits were asked for.</summary>
 		public static UdsPlusResult FromAnswer(ReportAnswer reportAnswer) {
 			Meth.NoCheckMiddleTierRole();
-			UdsPlusResult udsPlusResult=new UdsPlusResult();
+			UdsPlusResult udsPlusResult=new UdsPlusResult { AsOfText=reportAnswer.GetAsOfText() };
 			foreach(ReportAnswerRow reportAnswerRow in reportAnswer.GetTable("Lines").Rows) {
 				udsPlusResult.ListLineCounts.Add(new UdsPlusLineCount { Line=reportAnswerRow.GetText("Line"),Description=reportAnswerRow.GetText("Service"),Visits=(int)reportAnswerRow.GetNum("Visits"),
 					Patients=(int)reportAnswerRow.GetNum("Patients") });
@@ -516,6 +516,8 @@ namespace OpenPmsDentalBusiness {
 		public int TotalPatients;
 		///<summary>The patient-level rows: one per patient, visit and line.</summary>
 		public List<UdsPlusVisitRow> ListVisitRows=new List<UdsPlusVisitRow>();
+		///<summary>RD-8: when the rows were read, for the title of the window. Blank for those from the database.</summary>
+		public string AsOfText="";
 	}
 
 	///<summary>The counts of one UDS line.</summary>

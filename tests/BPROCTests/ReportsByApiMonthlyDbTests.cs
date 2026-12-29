@@ -588,6 +588,7 @@ namespace BPROCTests {
 					Check(form,"checkLineItemShowProv",hasProvider);
 				},"LineItems");
 			}
+			DataCore.NonQ("UPDATE procedurelog SET ProcStatus="+POut.Int((int)ProcStat.D)+" WHERE PatNum IN ("+string.Join(",",_listPatients.Select(x => x.PatNum))+")");//this view leaves out who has something to pay
 			Compare4("butNetUnearnedOK_Click",form => {
 				Check(form,"checkNetUnearnedAllTypes");
 				Check(form,"checkNetUnearnedAllProvs");
@@ -779,6 +780,7 @@ namespace BPROCTests {
 				TreatPlan treatPlan=new TreatPlan { PatNum=patient.PatNum,DateTP=DATE.AddDays(2),Heading="Example plan",Note="",TPStatus=TreatPlanStatus.Saved,
 					UserNumPresenter=patient==_listPatients[0] ? 0 : _userodOwn.UserNum,SecUserNumEntry=_userodLimited.UserNum };
 				TreatPlans.Insert(treatPlan);
+				DataCore.NonQ("UPDATE treatplan SET SecUserNumEntry="+POut.Long(_userodLimited.UserNum)+" WHERE TreatPlanNum="+POut.Long(treatPlan.TreatPlanNum));//the one who is signed in, when it was inserted
 				foreach(Procedure procedurePresented in new[] { procedure,procedurePlanned }) {
 					ProcTPs.Insert(new ProcTP { TreatPlanNum=treatPlan.TreatPlanNum,PatNum=patient.PatNum,ProcNumOrig=procedurePresented.ProcNum,Descript="Example",ProcCode="D2740",FeeAmt=procedurePresented.ProcFee });
 				}

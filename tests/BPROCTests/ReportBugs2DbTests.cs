@@ -177,6 +177,7 @@ namespace BPROCTests {
 
 		[TestMethod]
 		public void TheTwoFiles_LastDay_Payments_EffectiveDate_Race_Licence_Address() {
+			DataCore.NonQ("DELETE FROM patplan");//those of the tests before are in the program no longer
 			AddRaceCodeOfHawaii();
 			long payTypeNum=NewDef(DefCat.PaymentTypes,"NOAH");
 			long provNum=ProviderT.CreateProvider(NewName("p"),"Pat",NewName("Sample"));
@@ -213,6 +214,7 @@ namespace BPROCTests {
 		///<summary>A completed appointment can still have a procedure that was not done.</summary>
 		[TestMethod]
 		public void EncounterFile_HasOnlyFinishedProcedures() {
+			DataCore.NonQ("DELETE FROM patplan");//those of the tests before are in the program no longer
 			long payTypeNum=NewDef(DefCat.PaymentTypes,"NOAH");
 			long provNum=ProviderT.CreateProvider(NewName("p"),"Pat",NewName("Sample"));
 			long clinicNum=ClinicT.CreateClinic("Synthetic_12345").ClinicNum;

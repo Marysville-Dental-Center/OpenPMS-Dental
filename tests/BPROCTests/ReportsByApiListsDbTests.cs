@@ -103,7 +103,7 @@ namespace BPROCTests {
 		}
 
 		private static object? NumOf(DefCat defCat,string name) {
-			long defNum=Defs.GetByExactName(defCat,name);
+			long defNum=name=="" ? 0 : Defs.GetByExactName(defCat,name);//"" would give the first
 			return defNum==0 ? null : (object)defNum;
 		}
 
@@ -317,7 +317,9 @@ namespace BPROCTests {
 			List<(ReportRunRequest reportRunRequest,string file)> listAnswers=CompareForEach("ActivePatients",() => new FormRpActivePatients(),"FormRpActivePatients_Load",form => {
 				SetDay(form,"dateStart",DATE);
 				SetDay(form,"dateEnd",DATE.AddDays(9));
+				Check(form,"checkAllProv",false);
 				WindowRig.Get<OpenPmsDental.UI.ListBox>(form,"listProv").SetAll(true);
+				Check(form,"checkAllBilling",false);
 				WindowRig.Get<OpenPmsDental.UI.ListBox>(form,"listBillingTypes").SetAll(true);
 				Check(form,"checkAllClin",false);
 				WindowRig.Get<OpenPmsDental.UI.ListBox>(form,"listClin").ClearSelected();
@@ -450,6 +452,7 @@ namespace BPROCTests {
 					Picker("datePickerEnd").SetDateTime(DATE.AddDays(9));
 					Check(form,"checkIncludeNoIns",isWithAllCoverages);
 					Check(form,"checkIncludePatsWithApts");
+					WindowRig.Get<ComboBoxClinicPicker>(form,"comboClinics").IsAllSelected=true;
 					_listAsked.Clear();
 					WindowRig.Call(form,"butRefresh_Click");
 				},form => string.Join("\t",WindowRig.Get<List<string>>(form,"_listHeaders"))+"\r\n"+string.Join("\r\n",WindowRig.Get<GridOD>(form,"gridMain").ListGridRows
@@ -486,6 +489,7 @@ namespace BPROCTests {
 				Procedure procedure=ProcedureT.CreateProcedure(_listPatients[0],"D0150",ProcStat.C,"",10,DATE);
 				SupplyLedgers.InsertMany(new List<SupplyLedger> { new SupplyLedger { SupplyNum=supply.SupplyNum,ProcNum=procedure.ProcNum,Quantity=quantity,UnitCost=1.25,LedgerType=SupplyLedgerType.Use,
 					DateTimeEntry=DATE.AddHours(9) } });
+				DataCore.NonQ("UPDATE supplyledger SET DateTimeEntry="+POut.DateT(DATE.AddHours(9))+" WHERE SupplyNum="+POut.Long(supply.SupplyNum));//Now, when it was inserted
 			}
 			foreach(string radio in new[] { "radioByItem","radioByCode" }) {
 				List<string> listShown=CompareGrids(() => new FormSupplyUsageReport(),"FormSupplyUsageReport_Load",form => {

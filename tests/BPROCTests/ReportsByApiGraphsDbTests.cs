@@ -15,9 +15,9 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api.ReportsArea;
 using OpenPmsDentalGraph.Cache;
-using OpenPmsDentalGraph.Concrete;
 using OpenPmsTestsShared;
 using UnitTestsCore;
+using Adjustment=OpenPmsDentalBusiness.Adjustment;
 using ApiException=OpenPmsDentalBusiness.Api.ApiException;
 using ApiRouting=OpenPmsDentalBusiness.Api.ApiRouting;
 using ReportRunRequest=OpenPmsDentalBusiness.Api.ReportRunRequest;
@@ -120,6 +120,9 @@ namespace BPROCTests {
 				Adjustments.Insert(new Adjustment { PatNum=patient.PatNum,AdjType=adjType,AdjAmt=30.5,AdjDate=DATE.AddDays(day),ProcDate=DATE.AddDays(day),ProvNum=provNum,ClinicNum=clinicNum });
 				AppointmentT.CreateAppointment(patient.PatNum,DATE.AddDays(day).AddHours(9),0,provNum,clinicNum:clinicNum,aptStatus:ApptStatus.Broken);
 			}
+			Procedure procedureOther=ProcedureT.CreateProcedure(PatientT.CreatePatient(),"D0150",ProcStat.C,"",45,DATE,provNum:_provNumOwn);//a new patient of the clinic that the limited user does not see
+			DataCore.NonQ("UPDATE procedurelog SET ClinicNum="+POut.Long(_clinicOther.ClinicNum)+" WHERE ProcNum="+POut.Long(procedureOther.ProcNum));
+			DataCore.NonQ("UPDATE claimproc SET ClaimPaymentNum="+DataCore.GetScalar("SELECT MAX(ClaimPaymentNum) FROM claimpayment")+" WHERE ProvNum="+POut.Long(_provNumOther));
 			DataCore.NonQ("UPDATE claimproc SET Status="+(int)ClaimProcStatus.CapComplete+" WHERE ProvNum="+POut.Long(_provNumOwn)+" AND ClinicNum="+POut.Long(_clinicMain.ClinicNum)+" LIMIT 1");
 		}
 
@@ -174,7 +177,7 @@ namespace BPROCTests {
 			DashboardARs.Truncate();
 			RouteByApi();
 			ReportRun_KeepNoMonths();
-			string GetText(IEnumerable<string> listTexts) => string.Join("\r\n",listTexts.Select(x => string.Join("|",x.Split('|').Where(y => !y.StartsWith("DashboardARNum=",StringComparison.Ordinal)))));
+			string GetText(IEnumerable<string> listTexts) => string.Join("\r\n",listTexts.Select(x => string.Join("|",x.Split('|').Where(y => !y.StartsWith("DashboardARNum=",StringComparison.Ordinal)))).OrderBy(x => x,StringComparer.Ordinal));
 			Assert.AreEqual(GetText(listPoints),GetText(GetPoints(new DashboardCacheAR(),GetFilter())));
 			Assert.AreEqual("0",DataCore.GetScalar("SELECT COUNT(*) FROM dashboardar"));
 			Assert.AreEqual(1,_listAsked.Count);

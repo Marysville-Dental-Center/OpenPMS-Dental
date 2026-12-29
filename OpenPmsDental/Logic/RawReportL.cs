@@ -127,6 +127,9 @@ namespace OpenPmsDental {
 					long provNum=reportAnswerRow.GetNum("ProvNum");
 					Provider? provider=Providers.GetFirstOrDefault(x => x.ProvNum==provNum);
 					table.Rows[i]["ProvName"]=provider==null ? "" : provider.LName+", "+provider.FName;
+					if(reportAnswerRow.GetNum("BrokenCount")==0) {
+						table.Rows[i]["NumberBroken"]=DBNull.Value;//empty, as in the query
+					}
 					table.Rows[i]["Race"]=string.Join(", ",GetRaces(reportAnswerRow).Distinct());
 				}
 				return table;

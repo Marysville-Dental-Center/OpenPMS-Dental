@@ -12,6 +12,7 @@ using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Windows.Forms;
+using CodeBase;
 using DataConnectionBase;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDental;
@@ -59,7 +60,7 @@ namespace BPROCTests {
 				_listPatients.Add(Patients.GetPat(patient.PatNum));
 				ProcedureT.CreateProcedure(patient,"D0120",ProcStat.C,"",50,date,provNum:_provNumOwn);
 				ProcedureT.CreateProcedure(patient,"D1110",count==4 ? ProcStat.TP : ProcStat.C,"",80,date.AddDays(20),provNum:_provNumOther);
-				long recallNum=Recalls.Insert(new Recall { PatNum=patient.PatNum,DateDue=date,DateDueCalc=date,RecallInterval=new Interval(3,2,6,count%2),RecallStatus=count==1 ? _recallStatus : 0,Note="" });
+				long recallNum=RecallT.CreateRecall(patient.PatNum,0,date,new Interval(3,2,6,count%2),count==1 ? _recallStatus : 0,dateDueCalc:date).RecallNum;
 				_listRecallNums.Add(recallNum);
 				Operatory operatory=OperatoryT.CreateOperatory(Unique("op"),Unique("op"),_provNumOwn,0,clinicNum);
 				_listAptNums.Add(AppointmentT.CreateAppointment(patient.PatNum,date.AddHours(8+count),operatory.OperatoryNum,_provNumOwn,clinicNum:clinicNum).AptNum);
@@ -163,6 +164,9 @@ namespace BPROCTests {
 				string value="'"+POut.String(listValues[0])+"'";
 				Assert.IsTrue(listValues.Count==1 || rawReportCondition.Compare=="Equals" || rawReportCondition.Compare=="NotEquals",rawReportCondition.Compare);
 				string all=string.Join(",",listValues.Select(x => "'"+POut.String(x)+"'"));
+				if(rawReportCondition.Field=="PatientBirthdate") {
+					where+=" AND patient.Birthdate>'1880-01-01'";//who has none is never in it
+				}
 				where+=" AND "+sql+(rawReportCondition.Compare switch { "Contains" => " LIKE '%"+POut.String(listValues[0])+"%'","Equals" => " IN("+all+")","NotEquals" => " NOT IN("+all+")","After" => ">"+value,
 					"Before" => "<"+value,"From" => ">="+value,"To" => "<="+value,_ => throw new AssertFailedException(rawReportCondition.Compare) });
 			}
@@ -729,7 +733,7 @@ namespace BPROCTests {
 					ApiRouting.FuncIsReadRoutedOverride=x => x==ApiArea.Reports;
 					ReportRuns.FuncAnswerOverride=(report,reportRunRequest) => {
 						JsonObject jsonObject=ReportStandIn.MakeRun(report,new ReportStandInTable[0]);
-						jsonObject["Notes"]=new JsonArray(new JsonObject { ["Code"]="SetupMissing" });
+						jsonObject["Notes"]=new JsonArray("SetupMissing");
 						return ReportStandIn.ToRun(jsonObject);
 					};
 					StringAssert.Contains(Run(),"You must define exactly one payment type with the name 'NOAH'");

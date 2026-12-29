@@ -96,7 +96,7 @@ namespace OpenPmsDental{
 					("amountPendingInd",x => GetAmountText(x,"AmountPending")),("amountPendingFam",x => GetAmountText(x,"AmountPendingFamily")),
 					("amountRemainingInd",x => GetAmountText(x,"AmountRemaining")),("amountRemainingFam",x => GetAmountText(x,"AmountRemainingFamily")),
 					("treatmentPlan",x => GetAmountText(x,"TreatmentPlanned")),("carrierName",x => x.GetText("Carrier")),
-					("clinicAbbr",x => PrefC.HasClinicsEnabled ? Clinics.GetAbbr(x.GetNum("ClinicNum")) : ""));
+					("clinicAbbr",x => PrefC.HasClinicsEnabled ? ReportAnswerL.GetClinicAbbr(x.GetNum("ClinicNum"),"") : ""));
 			}
 			catch(ApiException ex) {//an answer without a column
 				ReportRunL.Tell("TreatmentFinder",ex);

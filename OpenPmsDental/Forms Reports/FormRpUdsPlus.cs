@@ -202,6 +202,7 @@ namespace OpenPmsDental {
 			Font fontTitle=new Font("Tahoma",17,FontStyle.Bold);
 			Font fontSubTitle=new Font("Tahoma",10,FontStyle.Bold);
 			report.ReportName=Lan.g(this,"UDS+ Dental Services");
+			report.AsOfText=udsPlusResult.AsOfText;
 			report.AddTitle("Title",Lan.g(this,"UDS+ Dental Services"),fontTitle);
 			report.AddSubTitle("Practice Title",PrefC.GetString(PrefName.PracticeTitle),fontSubTitle);
 			report.AddSubTitle("Dates",GetDateRangeText(dateFrom,dateTo),fontSubTitle);

@@ -347,7 +347,7 @@ namespace OpenPmsDental {
 					ReportAnswerL.AddColumn(queryObject,reportAnswerTable,Lan.g(this,"AptDate"),85,"AptDateTime",FieldValueType.Date,font);
 					ReportAnswerL.AddColumn(queryObject,reportAnswerTable,Lan.g(this,"Patient"),220,"Patient",FieldValueType.String,font);
 					ReportAnswerL.AddColumn(queryObject,reportAnswerTable,Lan.g(this,"Doctor"),165,x => ReportAnswerL.GetProviderAbbrOrUnassigned(x.GetNum("ProvNum")),font);
-					ReportAnswerL.AddColumn(queryObject,reportAnswerTable,Lan.g(this,"Hygienist"),165,x => ReportAnswerL.GetProviderAbbrOrUnassigned(x.GetNum("ProvHyg")),font);
+					ReportAnswerL.AddColumn(queryObject,reportAnswerTable,Lan.g(this,"Hygienist"),165,x => Providers.GetAbbr(x.GetNum("ProvHyg")),font);
 					ReportAnswerL.AddColumn(queryObject,reportAnswerTable,Lan.g(this,"IsHyg"),50,"IsHygiene",FieldValueType.Boolean,font);
 					queryObject.GetColumnDetail(Lan.g(this,"IsHyg")).ContentAlignment = ContentAlignment.MiddleCenter;
 					queryObject.AddGroupSummaryField(Lan.g(this,"Total Broken Appointments")+":",Lan.g(this,"IsHyg"),"AptDateTime",SummaryOperation.Count,

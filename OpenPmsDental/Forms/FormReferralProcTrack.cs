@@ -12,6 +12,7 @@ using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api.SetupLists;
 using OpenPmsDentalBusiness.Api.ReportsArea;
 using ApiException=OpenPmsDentalBusiness.Api.ApiException;
+using PracticeClock=OpenPmsDentalBusiness.Api.PracticeClock;
 using ProcedureReferred=OpenPmsDentalBusiness.Api.ProcedureReferred;
 
 namespace OpenPmsDental {
@@ -132,7 +133,7 @@ namespace OpenPmsDental {
 				ProcNum=procedureReferred.ProcNum??0,
 				DateProcComplete=procedureReferred.DateProcComplete?.ToDateTime(TimeOnly.MinValue)??DateTime.MinValue,
 				ProvNum=procedureReferred.ProvNum??0,
-				DateTStamp=procedureReferred.DateTStamp?.LocalDateTime??DateTime.MinValue
+				DateTStamp=PracticeClock.FromApi(procedureReferred.DateTStamp)
 			};
 		}
 
