@@ -660,6 +660,9 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - A claim with an old tooth range that is no plain list of teeth goes out with the teeth it names: "1-4" was sent as one tooth of that name. A tooth named twice in a range counts once. A range with an entry that names no tooth ("33", "112") is shown in Send Claims with the procedure and the entry, as a blank range is, and
   the claim is not sent: choose the teeth in Edit Procedure. DentalXChange's claim check gets the numbers of the teeth of a range; it got none.
 - DentalXChange's claim check gets the tooth of a filling, with its surface when it has only one, and the teeth of a quadrant or arch code that has teeth too; it got none of them. A filling with several surfaces is checked without them.
+- A claim form leaves a birth date and a date of service empty when they are not known. It printed 01/01/0001.
+- The UB04 counts what another coverage paid once for each procedure. After a supplemental payment on the claim it counted the payment twice, and after a payment in total on the claim it added payments
+  in total of the patient's other claims, so the amount due was too low.
 - Printing a 1500 claim form no longer breaks at a range of primary teeth (A-D), or, in an international tooth numbering, at a range of upper right teeth (18-16).
 - Edit Claim: OK no longer undoes what the program did to the claim while the window was open, such as marking it Sent or Received or filing the payer's claim number.
   When you changed the same field, it says so and saves nothing.

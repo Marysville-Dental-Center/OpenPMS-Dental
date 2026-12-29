@@ -95,6 +95,35 @@ namespace M2CLAIMFORMTests {
 			return dict;
 		}
 
+		///<summary>The form that was filled: the one given, or the claim's or its plan's.</summary>
+		public ClaimForm ClaimFormUsed {
+			get { return _form.ClaimFormCur; }
+		}
+
+		///<summary>What each item of each page prints, in the order of the form's items, the way pd2_PrintPage fills them.</summary>
+		public List<string[]> FillAllPages() {
+			List<string[]> listPages=new List<string[]>();
+			int pages=1;
+			for(int page=0;page<pages;page++) {
+				if(!FillDisplayStrings()) {
+					throw new ApplicationException("The claim could not be filled.");
+				}
+				pages=PageCount(GetField<List<ClaimProc>>("_listClaimProcs").Count);
+				Invoke("FillProcStrings",page*ProcLimit(),ProcLimit());
+				if(GetField<List<InsPlan>>("_listInsPlans").Any(x => x.IsMedical)) {
+					Invoke("FillMedInsStrings");
+					Invoke("FillMedValueCodes");
+					Invoke("FillMedCondCodes");
+				}
+				listPages.Add(GetField<string[]>("_stringArrayDisplay"));
+			}
+			return listPages;
+		}
+
+		private T GetField<T>(string name) {
+			return (T)typeof(FormClaimPrint).GetField(name,BindingFlags.Instance|BindingFlags.NonPublic).GetValue(_form);
+		}
+
 		///<summary>Pages the printout makes for this many procedures, as pd2_PrintPage counts them.</summary>
 		public int PageCount(int procCount) {
 			return procCount==0 ? 1 : (int)Math.Ceiling((double)procCount/ProcLimit());

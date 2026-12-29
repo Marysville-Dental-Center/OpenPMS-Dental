@@ -91,6 +91,40 @@ namespace M2CLAIMFORMTests {
 			Assert.AreEqual(syntheticClaim.ListLines[0].Code,dict["P1Code"]);
 		}
 
+		[TestMethod]
+		public void AnUnknownDate_StaysEmpty() {
+			//It was printed as 01/01/0001: a patient without a birth date, and a claim without a date of service.
+			SyntheticClaim syntheticClaim=SyntheticClaim.Create("P",1);
+			DataCore.NonQ("UPDATE patient SET Birthdate='0001-01-01' WHERE PatNum="+syntheticClaim.PatNum);
+			DataCore.NonQ("UPDATE claim SET DateService='0001-01-01' WHERE ClaimNum="+syntheticClaim.ClaimNum);
+			ClaimForm claimForm=new ClaimForm { Items=new[] { "PatientDOB","SubscrDOB","DateService","P1Fee" }.Select(x => new ClaimFormItem { FieldName=x,FormatString="",ImageFileName="" }).ToList() };
+			claimForm.Items.Add(new ClaimFormItem { FieldName="PatientDOB",FormatString="MM    dd     yy",ImageFileName="" });
+			string[] arrayTexts=new ClaimPrintHarness(claimForm,syntheticClaim.ClaimNum,syntheticClaim.PatNum).FillAllPages().Single();
+			CollectionAssert.AreEqual(new[] { "","","","101.25","" },arrayTexts);
+		}
+
+		[TestMethod]
+		public void WhatAnotherCoveragePaid_CountsOnce() {
+			//A supplemental payment on the claim repeats its procedure, and a payment in total has none: both added the other coverage's payments again.
+			SyntheticClaim syntheticClaim=SyntheticClaim.Create("P",1,0,EnumClaimMedType.Institutional);
+			Claim claim=Claims.GetClaim(syntheticClaim.ClaimNum);
+			DataCore.NonQ("UPDATE insplan SET IsMedical=1 WHERE PlanNum="+claim.PlanNum);
+			DataCore.NonQ("UPDATE patplan SET Ordinal=2 WHERE PatNum="+claim.PatNum);
+			InsSub insSub=new InsSub { PlanNum=claim.PlanNum,Subscriber=claim.PatNum,SubscriberID="FIRST" };
+			OpenPmsDentalBusiness.Crud.InsSubCrud.Insert(insSub);
+			OpenPmsDentalBusiness.Crud.PatPlanCrud.Insert(new PatPlan { PatNum=claim.PatNum,InsSubNum=insSub.InsSubNum,Ordinal=1 });
+			long procNum=ClaimProcs.RefreshForClaim(claim.ClaimNum).Single().ProcNum;
+			void Pay(long claimNum,long insSubNum,long procNumPaid,ClaimProcStatus claimProcStatus,double amount) {
+				OpenPmsDentalBusiness.Crud.ClaimProcCrud.Insert(new ClaimProc { PatNum=claim.PatNum,ClaimNum=claimNum,PlanNum=claim.PlanNum,InsSubNum=insSubNum,ProcNum=procNumPaid,Status=claimProcStatus,InsPayAmt=amount });
+			}
+			Pay(0,insSub.InsSubNum,procNum,ClaimProcStatus.Received,50);
+			Pay(0,insSub.InsSubNum,0,ClaimProcStatus.Received,7);
+			Pay(claim.ClaimNum,claim.InsSubNum,procNum,ClaimProcStatus.Supplemental,3);
+			Pay(claim.ClaimNum,claim.InsSubNum,0,ClaimProcStatus.Received,4);
+			ClaimForm claimForm=new ClaimForm { Items=new[] { "MedInsAPriorPmt","MedInsBAmtDue" }.Select(x => new ClaimFormItem { FieldName=x,FormatString="",ImageFileName="" }).ToList() };
+			CollectionAssert.AreEqual(new[] { "50.00","51.25" },new ClaimPrintHarness(claimForm,claim.ClaimNum,claim.PatNum).FillAllPages().Single());
+		}
+
 		private static void AssertLine(Dictionary<string,string> dict,int line,SyntheticLine syntheticLine) {
 			string p="P"+line;
 			Assert.AreEqual(syntheticLine.Code,dict[p+"Code"],p+"Code");

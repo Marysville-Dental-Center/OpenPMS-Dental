@@ -91,6 +91,9 @@ folder with `patients.sql`, `layouts.sql` (fictional patients, sheets and eForms
 loads the data again after a case that wrote something. `report.tsv` beside the results names the cases that ended with an error and the
 tables that a filler wrote to.
 
+`FillClaimCasesTests` (M2CLAIMFORMTests) does the same for claim forms, as the printout fills them, page by page: `OPMS_CLAIM_FILL_CASES` names a folder with
+`claims.sql`, `forms.sql` (fictional claims, and claim forms besides the program's own) and `cases.json`, `OPMS_CLAIM_FILL_RESULTS` the folder for the results.
+
 ## Documentation links
 
 `python -I tools/check_doc_links.py` checks every link of the Markdown files and of the project site (`site/index.html`): a relative link

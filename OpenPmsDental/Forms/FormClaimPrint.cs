@@ -604,12 +604,7 @@ namespace OpenPmsDental{
 						break;
 					case "OtherInsSubscrDOB":
 						if(insPlan2.PlanNum!=0) {
-							if(ClaimFormCur.Items[i].FormatString=="") {
-								_stringArrayDisplay[i]=patientOtherSubscriber.Birthdate.ToShortDateString();
-							}
-							else {
-								_stringArrayDisplay[i]=patientOtherSubscriber.Birthdate.ToString(ClaimFormCur.Items[i].FormatString);
-							}
+							_stringArrayDisplay[i]=GetDateString(patientOtherSubscriber.Birthdate,ClaimFormCur.Items[i].FormatString);
 						}
 						break;
 					case "OtherInsSubscrIsMale":
@@ -757,12 +752,7 @@ namespace OpenPmsDental{
 						}
 						break;
 					case "SubscrDOB":
-						if(ClaimFormCur.Items[i].FormatString=="") {
-							_stringArrayDisplay[i]=patientSubscriber.Birthdate.ToShortDateString();//MM/dd/yyyy
-						}
-						else {
-							_stringArrayDisplay[i]=patientSubscriber.Birthdate.ToString(ClaimFormCur.Items[i].FormatString);
-						}
+						_stringArrayDisplay[i]=GetDateString(patientSubscriber.Birthdate,ClaimFormCur.Items[i].FormatString);
 						break;
 					case "SubscrIsMale":
 						if(patientSubscriber.Gender==PatientGender.Male) {
@@ -963,13 +953,7 @@ namespace OpenPmsDental{
 						}
 						break;
 					case "PatientDOB":
-						if(ClaimFormCur.Items[i].FormatString=="") {
-							_stringArrayDisplay[i]=patient.Birthdate.ToShortDateString();//MM/dd/yyyy
-						}
-						else {
-							_stringArrayDisplay[i]=patient.Birthdate.ToString
-								(ClaimFormCur.Items[i].FormatString);
-						}
+						_stringArrayDisplay[i]=GetDateString(patient.Birthdate,ClaimFormCur.Items[i].FormatString);
 						break;
 					case "PatientIsMale":
 						if(patient.Gender==PatientGender.Male) {
@@ -4078,12 +4062,7 @@ namespace OpenPmsDental{
 						}
 						break;
 					case "DateService":
-						if(ClaimFormCur.Items[i].FormatString=="") {
-							_stringArrayDisplay[i]=_claim.DateService.ToShortDateString();
-						}
-						else {
-							_stringArrayDisplay[i]=_claim.DateService.ToString(ClaimFormCur.Items[i].FormatString);
-						}
+						_stringArrayDisplay[i]=GetDateString(_claim.DateService,ClaimFormCur.Items[i].FormatString);
 						break;
 				}//switch
 				if(CultureInfo.CurrentCulture.Name=="nl-BE" && _stringArrayDisplay[i]==""){//Dutch Belgium
@@ -4368,9 +4347,10 @@ namespace OpenPmsDental{
 			//Determine the prior payments or total payments from other insurance companies.
 			decimal priorPaymentsA=0;
 			decimal priorPaymentsB=0;
-			for(int i=0;i<_listClaimProcsForClaim.Count;i++) {
+			//Each procedure of the claim once: _listClaimProcsForClaim has it again for a supplemental payment, and has payments in total, which belong to no procedure.
+			for(int i=0;i<_listClaimProcs.Count;i++) {
 				for(int j=0;j<_listClaimProcsForPat.Count;j++) {
-					if(!ClaimProcs.IsValidClaimAdj(_listClaimProcsForPat[j],_listClaimProcsForClaim[i].ProcNum,_listClaimProcsForClaim[i].InsSubNum)) {
+					if(!ClaimProcs.IsValidClaimAdj(_listClaimProcsForPat[j],_listClaimProcs[i].ProcNum,_listClaimProcs[i].InsSubNum)) {
 						continue;
 					}
 					if(strInsFilingCode=="MC") { //Medicaid
@@ -4519,6 +4499,14 @@ namespace OpenPmsDental{
 					_stringArrayDisplay[i]=Employers.GetName(_insPlan.EmployerNum);
 				}
 			}
+		}
+
+		///<summary>A date in the item's format. Empty when it is not known: a patient without a birth date, a claim without a date of service.</summary>
+		private static string GetDateString(DateTime date,string stringFormat) {
+			if(date.Year<1880) {
+				return "";
+			}
+			return string.IsNullOrEmpty(stringFormat) ? date.ToShortDateString() : date.ToString(stringFormat);
 		}
 
 		/// <summary>Uses the fee field to determine how many procedures this claim will print.</summary>
