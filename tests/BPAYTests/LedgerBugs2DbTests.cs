@@ -61,6 +61,27 @@ namespace BPAYTests {
 			});
 		}
 
+		///<summary>Edit Adjustment enabled Detach again after it had found the split: the adjustment could be taken off its procedure with a payment on it.</summary>
+		[TestMethod]
+		public void AnAdjustmentThatAPaymentIsOn_CannotBeDetached() {
+			Patient patient=BPayDb.CreatePatient("Detach");
+			Procedure procedure=ProcedureT.CreateProcedure(patient,"D1110",ProcStat.C,"",50,DateTime.Today);
+			foreach(bool isPaid in new[] { false,true }) {
+				Adjustment adjustment=AdjustmentT.MakeAdjustment(patient.PatNum,40,procNum:procedure.ProcNum,adjType:Defs.GetPositiveAdjTypes()[0].DefNum,provNum:patient.PriProv);
+				if(isPaid) {
+					Payment payment=PaymentT.MakePaymentNoSplits(patient.PatNum,20,DateTime.Today,payType:Defs.GetDefsForCategory(DefCat.PaymentTypes,true).First().DefNum);
+					PaySplits.Insert(new PaySplit { PatNum=patient.PatNum,PayNum=payment.PayNum,AdjNum=adjustment.AdjNum,ProvNum=patient.PriProv,SplitAmt=20,DatePay=payment.PayDate });
+				}
+				LedgerWindowRig.Run(() => {
+					FormAdjust formAdjust=new FormAdjust(patient,Adjustments.GetOne(adjustment.AdjNum));
+					LedgerWindowRig.WithOpen(formAdjust,() => {
+						Assert.AreEqual(!isPaid,LedgerWindowRig.Get<Control>(formAdjust,"butAttachProc").Enabled);
+						Assert.AreEqual(!isPaid,LedgerWindowRig.Get<Control>(formAdjust,"butDetachProc").Enabled);
+					});
+				});
+			}
+		}
+
 		///<summary>Apply Sales Tax pressed twice, the second time with one more procedure: each is taxed once, and staff are told which one has it.</summary>
 		[TestMethod]
 		public void ApplySalesTax_Twice_TaxesOnce_AndNamesTheProcedure() {
