@@ -1324,6 +1324,7 @@ An old database can hold an empty date in another form than Open PMS writes toda
 ([port note](../port-notes/BUGS-TASKS.md))
 
 - **A Tasks window that is closed is gone.** Each one opened from the Manage module stayed in memory until the program was closed, and went on reading the patient's tasks at every change of patient.
+- A closed Commlog, Sign Image or letter's Properties window gives back everything it took from Windows. Each one opened kept a little until the program was closed; after some thousands Windows refuses the program its next window.
 - A finished task about an appointment says "Done:" with its date in the task list and in the reminders of the Appointments module, and one whose appointment was deleted says "(appointment deleted)". The tab for the patient's tasks shows the
   patient's name in each row; it began with a dash.
 - Changing a task's description marks it unread and pops up for the people who follow it, as a new note does. The short description does not.

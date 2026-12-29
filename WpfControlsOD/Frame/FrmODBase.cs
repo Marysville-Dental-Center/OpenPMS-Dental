@@ -430,6 +430,7 @@ How to:
 			_formFrame.FormClosed+=FormFrame_FormClosed;
 			_formFrame.FormClosing+=FormFrame_FormClosing;
 			_formFrame.CloseXClicked+=_formFrame_CloseXClicked;
+			_formFrame.Disposed+=FormFrame_Disposed;
 			_formFrame.InitializeFormMaker(this);
 			_formFrame.Show();
 		}
@@ -445,6 +446,7 @@ How to:
 			_formFrame.FormClosed+=FormFrame_FormClosed;
 			_formFrame.FormClosing+=FormFrame_FormClosing;
 			_formFrame.CloseXClicked+=_formFrame_CloseXClicked;
+			_formFrame.Disposed+=FormFrame_Disposed;
 			_formFrame.InitializeFormMaker(this);
 			_formFrame.ShowDialog();
 			_formFrame.Dispose();
@@ -772,6 +774,20 @@ How to:
 			FormClosed?.Invoke(sender,new EventArgs());
 			//_formFrame?.Dispose();//No. This would cause the main OD form to end up behind other program windows.
 			//When Close is called, Win32 Dispose automatically gets called. Maybe we're calling it too soon or something.
+		}
+
+		///<summary>WPF only hides the native window of a WindowsFormsHost (a signature box) when its own window goes: undisposed, each closed window would leave its handles behind until the program ends.</summary>
+		private void FormFrame_Disposed(object sender,EventArgs e) {
+			foreach(System.Windows.Forms.Integration.WindowsFormsHost windowsFormsHost in GetWindowsFormsHosts(this).ToList()) {
+				windowsFormsHost.Dispose();
+			}
+		}
+
+		private static IEnumerable<System.Windows.Forms.Integration.WindowsFormsHost> GetWindowsFormsHosts(DependencyObject dependencyObject) {
+			if(dependencyObject is System.Windows.Forms.Integration.WindowsFormsHost windowsFormsHost) {
+				return new[] { windowsFormsHost };
+			}
+			return LogicalTreeHelper.GetChildren(dependencyObject).OfType<DependencyObject>().SelectMany(GetWindowsFormsHosts);
 		}
 
 		private void FormFrame_FormClosing(object sender,System.Windows.Forms.FormClosingEventArgs e) {
