@@ -586,6 +586,52 @@ namespace BPAYTests {
 			Assert.AreEqual("aging 0.00 0.00 0.00, other family "+balancePayer+"; account 0.00 0.00 0.00 0.00, other family "+string.Join(" ",Enumerable.Repeat(balancePayer,4)),actual);
 		}
 
+		///<summary>Planned work of 100.00 with a discount of 10.00 on a plan charges 97.00 with its tax of 7.00. When it is completed, the discount and the tax become adjustments. A plan counts those of the
+		///work's own provider: the tax is of the provider that the settings name for it, so it stays on the plan only when that is who did the work. Otherwise it is on the account beside the plan.</summary>
+		[DataTestMethod]
+		[DataRow(false,90)]
+		[DataRow(true,97)]
+		public void PaymentPlansReport_WorkCompleted_HasTheTaxOfTheWorksProviderOnly(bool isTaxOfWorksProvider,double principal) {
+			SetVersion(PayPlanVersions.AgeCreditsAndDebits);
+			string taxPercentOld=PrefC.GetString(PrefName.SalesTaxPercentage);
+			bool isAutomaticOld=PrefC.GetBool(PrefName.SalesTaxDoAutomate);
+			long provNumTaxOld=PrefC.GetLong(PrefName.SalesTaxDefaultProvider);
+			Patient patient=BPayDb.CreatePatient("TaxDone"+(++_counter));
+			Procedure procedure=BPayDb.CreateProcedure(patient,ProcStat.TP,100);
+			long provNumOther=ProviderT.CreateProvider("TaxDone"+_counter);
+			DataCore.NonQ("UPDATE procedurelog SET Discount=10 WHERE ProcNum="+POut.Long(procedure.ProcNum));
+			bool isTaxedOld=ProcedureCodes.GetProcCode(procedure.CodeNum).IsTaxed;
+			try {
+				Prefs.UpdateDouble(PrefName.SalesTaxPercentage,7);
+				Prefs.UpdateBool(PrefName.SalesTaxDoAutomate,true);
+				Prefs.UpdateLong(PrefName.SalesTaxDefaultProvider,isTaxOfWorksProvider ? procedure.ProvNum : provNumOther);
+				DataCore.NonQ("UPDATE procedurecode SET IsTaxed=1 WHERE CodeNum="+POut.Long(procedure.CodeNum));
+				Cache.Refresh(InvalidType.ProcCodes);
+				PayPlanT.CreateDynamicPaymentPlan(patient.PatNum,patient.PatNum,DateTime.Today,0,0,30,new List<Procedure> { procedure },new List<Adjustment>(),PayPlanFrequency.Monthly,runService:false);
+				double GetPrincipal() {
+					DataTable table=RpPayPlan.GetPayPlanTable(DateTime.Today,DateTime.Today,new List<long>(),new List<long>(),true,DisplayPayPlanType.Both,false,false,false,true).Tables["Clinic"]!;
+					return PIn.Double(table.Select().Single(x => x["guarantor"].ToString()==patient.GetNameLF())["princ"].ToString());
+				}
+				Assert.AreEqual(97,GetPrincipal(),0.001,"Planned.");
+				Procedure procedureOld=Procedures.GetOneProc(procedure.ProcNum,false);
+				Procedure procedureDone=procedureOld.Copy();
+				procedureDone.ProcStatus=ProcStat.C;
+				Procedures.Update(procedureDone,procedureOld);
+				Procedures.AfterProcsSetComplete(new List<Procedure> { procedureDone });
+				Assert.AreEqual("-10 7",string.Join(" ",Adjustments.GetForProcs(new List<long> { procedure.ProcNum }).Select(x => x.AdjAmt).OrderBy(x => x)));
+				Assert.AreEqual(principal,GetPrincipal(),0.001,"Completed.");
+				Ledgers.ComputeAging(patient.PatNum,DateTime.Today);
+				Assert.AreEqual(30+97-principal,Patients.GetPat(patient.PatNum).BalTotal,0.001,"The charge of 30.00 that is due, and what the account has beside the plan.");
+			}
+			finally {
+				DataCore.NonQ("UPDATE procedurecode SET IsTaxed="+POut.Bool(isTaxedOld)+" WHERE CodeNum="+POut.Long(procedure.CodeNum));
+				Cache.Refresh(InvalidType.ProcCodes);
+				Prefs.UpdateString(PrefName.SalesTaxPercentage,taxPercentOld);
+				Prefs.UpdateBool(PrefName.SalesTaxDoAutomate,isAutomaticOld);
+				Prefs.UpdateLong(PrefName.SalesTaxDefaultProvider,provNumTaxOld);
+			}
+		}
+
 		#region A plan with stored credits
 		///<summary>The child's work of 100.00 on a plan that is not dynamic and that somebody of the other family answers for; 30.00 is due. isCreditOfPayer: the credit names that person as the charges do; the
 		///program writes the plan's patient there, other programs and old databases may not.</summary>

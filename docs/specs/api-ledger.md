@@ -1127,6 +1127,7 @@ them, and these had drifted apart. All of them use one query now, `PayPlanProduc
     - **e. The Payment Plans report** (`RpPayPlan`) added a procedure up once for each adjustment that its payments name, and counted other providers' adjustments on it. Example: 100.00 with one payment of 10.00 and another of 10.00 that
       also names an adjustment: a principal of 180.00 instead of 80.00. Its
       principal for planned work didn't have the sales tax that the plan adds when it is calculated automatically: 140.00 instead of 147.00 for 100.00 with a discount of 10.00 and 7 % tax, and other work with an amount of 50.00 on the plan.
+      Once the work is completed, the tax is an adjustment of the provider that the settings name for it, and a plan counts the adjustments of the work's own provider: 147.00 still when that is the same provider, else 140.00, and the 7.00 is on the account beside the plan.
     - **f. The service date view of a family** looked only at the payments, insurance and adjustments of the family's head, and had a credit for work that is not completed yet. Example: 100.00 of a child, of which the child's own account paid
       40.00: a credit of 100.00 instead of 60.00.
     - **g. A plan that is gone** from the database (damaged data) charges nothing, but an adjustment that was on it was still credited in the aging, not in the Account. Example: 100.00: the aging said 0.00, the Account 100.00. Both say 100.00.
