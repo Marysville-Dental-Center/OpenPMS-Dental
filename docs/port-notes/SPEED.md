@@ -57,6 +57,9 @@ Design: [speed.md](../specs/speed.md). The owner chose all three steps on 2026-1
 - Only a good answer is kept: a printer that does not answer is asked again each time. It is asked anew to print, and after Printer Setup. A change of the paper made in Windows itself is seen when something is
   printed or when the program starts again.
 - The page breaks do not depend on it: a report has pages of 850 by 1100, whatever the printer has.
+- In a page view of a report .NET asked the driver for the paper again at each page. Each page now names the paper that was answered before (`ODprintout.KeepPaperInPreview`); printing itself asks as before.
+  With Microsoft Print to PDF, in milliseconds, before and after: 1 page 540 and 340, 4 pages 1,320 and 640, 18 pages 4,930 and 1,920, 100 pages 25,530 and 8,590. `BPRINTTests/PreviewPaperTests.cs` compares the
+  pages of both ways point by point, at 100% and 150%, upright and sideways, with two sets of margins.
 - Tests: `BPRINTTests/PrinterReadingsTests.cs`, with a reader of their own: no printer, one that does not answer, another default printer, one without a printable area; and one with the computer's own printer.
 
 Until the pages of a report are there, on a computer whose default printer makes PDFs:

@@ -40,6 +40,8 @@ namespace CodeBase {
 		
 		///<summary>What the printer answered when this printout was made. Null when it cannot be used.</summary>
 		private PrinterReading _printerReading;
+		///<summary>The document has a paper of its own, not the printer's.</summary>
+		private bool _isPaperNamed;
 
 		///<summary>Returns true if printer can be validated: for printing, so the printer is asked again.
 		///If false then SettingsErrorCode will contain more detailed information.</summary>
@@ -65,6 +67,22 @@ namespace CodeBase {
 
 		///<summary>The size of the paper, not turned: that of the printout, or the printer's own. For the zoom of a page view.</summary>
 		public Size SizePaper { get; private set; }=new Size(850,1100);
+
+		///<summary>For a page view of many pages: .NET asks the printer's driver for the paper of each page of a document that names none, a fifth of a second a page. In the page view each page names the paper that the
+		///printer answered already. Printing asks as before. Only for a printout whose paper nobody sets later.</summary>
+		public void KeepPaperInPreview() {
+			if(_isPaperNamed || _printerReading==null || _printerReading.Paper==null) {
+				return;
+			}
+			PaperSize paperSize=_printerReading.Paper;
+			bool isPreview=false;
+			_printDoc.BeginPrint+=(sender,e) => isPreview=e.PrintAction==PrintAction.PrintToPreview;
+			_printDoc.QueryPageSettings+=(sender,e) => {
+				if(isPreview) {
+					e.PageSettings.PaperSize=paperSize;
+				}
+			};
+		}
 
 		///<summary></summary>
 		public PrintDocument PrintDoc {
@@ -139,6 +157,7 @@ namespace CodeBase {
 					|| (InvalidMinDefaultPageHeight!=-1 && sizePrintable.Height<=InvalidMinDefaultPageHeight))
 				{
 					_printDoc.DefaultPageSettings.PaperSize=new PaperSize("default",850,1100);
+					_isPaperNamed=true;
 					SizePaper=new Size(850,1100);
 				}
 				InvalidMinDefaultPageHeight=0;
@@ -146,6 +165,7 @@ namespace CodeBase {
 			}
 			else {
 				_printDoc.DefaultPageSettings.PaperSize=paperSize;
+				_isPaperNamed=true;
 				SizePaper=new Size(paperSize.Width,paperSize.Height);
 			}
 			_printDoc.PrinterSettings.Copies=copies;

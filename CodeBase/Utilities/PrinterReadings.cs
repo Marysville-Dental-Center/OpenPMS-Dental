@@ -13,15 +13,18 @@ using System.Text;
 namespace CodeBase {
 	///<summary>What a printer answered. .NET gives both sizes for the upright page, also for a document that is printed sideways, so one answer is good for every document that names no paper of its own.</summary>
 	public sealed class PrinterReading {
-		public PrinterReading(SizeF sizePrintable,Size sizePaper) {
+		public PrinterReading(SizeF sizePrintable,Size sizePaper,PaperSize? paper=null) {
 			SizePrintable=sizePrintable;
 			SizePaper=sizePaper;
+			Paper=paper;
 		}
 
 		///<summary>PageSettings.PrintableArea.</summary>
 		public SizeF SizePrintable { get; }
 		///<summary>PageSettings.PaperSize.</summary>
 		public Size SizePaper { get; }
+		///<summary>The paper itself, as the driver names it. Null when it is not known.</summary>
+		public PaperSize? Paper { get; }
 	}
 
 	///<summary>Asks Windows and the driver. Replaced in tests.</summary>
@@ -69,7 +72,7 @@ namespace CodeBase {
 			PageSettings pageSettings=printerSettings.DefaultPageSettings;
 			RectangleF rectangleF=pageSettings.PrintableArea;//throws InvalidPrinterException without a printer
 			PaperSize paperSize=pageSettings.PaperSize;
-			reading=new PrinterReading(rectangleF.Size,new Size(paperSize.Width,paperSize.Height));
+			reading=new PrinterReading(rectangleF.Size,new Size(paperSize.Width,paperSize.Height),paperSize);
 			return PrintoutErrorCode.Success;
 		}
 

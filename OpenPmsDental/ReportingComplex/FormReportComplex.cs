@@ -132,6 +132,7 @@ namespace OpenPmsDental.ReportingComplex {
 				this.Close();//Close form because print preview would only show a gray box otherwise.
 				return false;
 			}
+			_printout.KeepPaperInPreview();
 			_printout.PrintDoc.EndPrint += new PrintEventHandler(this.pd2_EndPrint);
 			_lastSectionPrinted=AreaSectionType.None;
 			_rowsPrinted=0;
