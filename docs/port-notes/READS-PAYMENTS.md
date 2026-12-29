@@ -128,6 +128,11 @@ The specification has it since its commit `3f60cff3` ([card transactions](https:
 - **PaySimple's window** checks neither the card's number nor its expiration for a void or a return, and keeps its question that the whole payment goes back, with the amount where the payment is known.
 - **Edit Payment around it.** PaySimple's button checks that the payment's clinic has its settings (`HasPaySimple`) before a card is chosen: for a transaction that the server sends, only the payment type is checked, and nobody is
   sent to the setup for the account of another clinic. The void that the window sends by itself when a payment with a charged card is cancelled goes the same way as any other void: started with `CanRun`, and sent by whoever `RunBy` names.
+- **A sale on a card or bank account saved at PaySimple** goes the same way (specification `cf897298`). The start asks PaySimple which account of the practice knows the card, so it runs behind the progress too, and
+  `AccountClinicNum` is right before staff go on. A sale that is not found afterwards stays in doubt: `ResultText` says what the look saw, and a person decides. When an approval is found after a person had said "not charged",
+  an alert names it (`card_transaction_found`); it is shown like the other alerts about cards. The window sends no token and none is read for it.
+- **Removing a card saved at PaySimple.** With the server's way the window first removes the token of another card company, as today, then calls the delete with `AtProcessor`. `processor_refused`: the card stays, and staff read PaySimple's words.
+  `processor_unclear`: the question of today, "Do you still want to delete the card", with `detail` as the reason; on Yes the delete is sent again without `AtProcessor`.
 - **Tests:** the table of `RunBy`; each state and code in each window; a window that is closed while it runs, and one that stops after four minutes; no call to a processor and no token asked for in any test of the server's way.
 
 ## Published since
