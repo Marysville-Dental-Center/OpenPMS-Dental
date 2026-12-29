@@ -96,7 +96,11 @@ The whole runs were not all quiet at once. What became of the rest:
 - Every other operation took one. The timing decides that, so it proves nothing.
 - Giving up a new claim failed inside the service in one round for two of four at once, and not in the next. The cause is not known.
 
-**Ready, not run yet:** the list Email ([api-trial.md](../specs/api-trial.md), 4.13), which needs a kit with the stand-in for the mail server; and six pairs of two people, a person's save against work that is not a person's save of the same window: an estimate that is overridden while a change of the plan makes the estimates again; a claim's note while its payment is entered
+**E-mail** ([api-trial.md](../specs/api-trial.md), 4.13), with the stand-in for the mail server, against 5b0aa0ed: what differs is in [MA-ROUTE-EMAIL](MA-ROUTE-EMAIL.md).
+
+- **To repeat** when the message's window can change a message that failed: "After a refusal the changed message is saved", and Send of a message in doubt, which that window then asks about.
+
+**Ready:** six pairs of two people, a person's save against work that is not a person's save of the same window: an estimate that is overridden while a change of the plan makes the estimates again; a claim's note while its payment is entered
 from an ERA; Database Maintenance's fix of a claim's write-off, and of a patient's missing provider; and a merge of patients, while the patient or their claim is saved.
 
 What the harness itself learnt from them:

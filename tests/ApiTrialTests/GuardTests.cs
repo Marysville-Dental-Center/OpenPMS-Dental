@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
@@ -91,6 +92,7 @@ namespace ApiTrialTests {
 			///<summary>Whether the last request named somebody else who signs.</summary>
 			public bool HasSigner;
 			public bool IsReplayed;
+			public bool IsGzip;
 			///<summary>What the service still has to do, by the number of the request.</summary>
 			public Func<int,string> Waiting=x => "0";
 
@@ -114,6 +116,11 @@ namespace ApiTrialTests {
 					+GetHeader(httpRequestMessage,"If-Match")+" "+body);
 				(HttpStatusCode status,string answer)=Answer(Requests.Count);
 				HttpResponseMessage httpResponseMessage=new HttpResponseMessage(status) { Content=new StringContent(answer,Encoding.UTF8,"application/json") };
+				if(IsGzip) {
+					httpResponseMessage.Content=new ByteArrayContent(Pack(answer));
+					httpResponseMessage.Content.Headers.TryAddWithoutValidation("Content-Type","application/json");
+					httpResponseMessage.Content.Headers.ContentEncoding.Add("gzip");
+				}
 				httpResponseMessage.Headers.Add("X-Request-Id","req-"+Requests.Count);
 				if(Mark!="") {
 					httpResponseMessage.Headers.Add(RequestRecorder.HEADER_MARK,Mark);
@@ -130,6 +137,15 @@ namespace ApiTrialTests {
 
 			protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage httpRequestMessage,CancellationToken cancellationToken) {
 				return Task.FromResult(Send(httpRequestMessage,cancellationToken));
+			}
+
+			///<summary>With the number of the request in it, so that no two are the same bytes.</summary>
+			private byte[] Pack(string answer) {
+				using MemoryStream memoryStream=new MemoryStream();
+				using(GZipStream gZipStream=new GZipStream(memoryStream,CompressionLevel.Fastest,leaveOpen:true)) {
+					gZipStream.Write(Encoding.UTF8.GetBytes(answer+new string(' ',Requests.Count%2)));
+				}
+				return memoryStream.ToArray();
 			}
 
 			private static string GetHeader(HttpRequestMessage httpRequestMessage,string name) {
@@ -194,6 +210,23 @@ namespace ApiTrialTests {
 			Assert.AreEqual("PUT /api/v1/patients/5 key-1 \"e1\" {\"City\":\"Salem\"}",stubHandler.Requests[2]);
 			Assert.AreEqual(stubHandler.Requests[1],stubHandler.Requests[2]);
 			stubHandler.Answer=x => (HttpStatusCode.OK,"{\"Second\":true}");
+			StringAssert.Contains(requestRecorder.SendAgain()[0],"gave another answer");
+		}
+
+		///<summary>A long answer comes compressed. It is compared by what it says, and the program gets it as it came.</summary>
+		[TestMethod]
+		public void SentAgain_ACompressedAnswer_IsReadAsText() {
+			StubHandler stubHandler=new StubHandler { IsGzip=true,Answer=x => (HttpStatusCode.OK,"{\"ClaimNum\":5,\"Note\":\"x\"}") };
+			RequestRecorder requestRecorder=new RequestRecorder("mark 1","/api/v1",stubHandler);
+			using HttpClient httpClient=new HttpClient(requestRecorder);
+			using(HttpRequestMessage httpRequestMessage=new HttpRequestMessage(HttpMethod.Post,"https://localhost/api/v1/claims/5/ReceivePayment") { Content=new StringContent("{}",Encoding.UTF8,"application/json") }) {
+				httpRequestMessage.Headers.TryAddWithoutValidation("Idempotency-Key","key-1");
+				using HttpResponseMessage httpResponseMessage=httpClient.Send(httpRequestMessage);
+				Assert.AreEqual("gzip",httpResponseMessage.Content.Headers.ContentEncoding.Single());
+			}
+			stubHandler.IsReplayed=true;
+			Assert.AreEqual(0,requestRecorder.SendAgain().Count);
+			stubHandler.Answer=x => (HttpStatusCode.OK,"{\"ClaimNum\":6}");
 			StringAssert.Contains(requestRecorder.SendAgain()[0],"gave another answer");
 		}
 
