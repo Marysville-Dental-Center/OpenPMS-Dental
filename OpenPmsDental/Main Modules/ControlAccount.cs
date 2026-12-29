@@ -842,16 +842,18 @@ namespace OpenPmsDental {
 			if(!Security.IsAuthorized(EnumPermType.PatientEdit)) {
 				return;
 			}
+			bool isReadByWindow=OpenPmsDentalBusiness.Api.PatientsArea.PatientEditReads.IsOn();//READS-EDITPAT: it needs to know only who it is
+			Patient patientToEdit=isReadByWindow ? _patient : GetPatientWhole(_patient);
+			Family familyToEdit=isReadByWindow ? _family : GetFamilyWhole();
 			if(PatientWindowsOpen!=null) {//FB-2d-2: beside the program
 				long patNumShown=_patient.PatNum;
-				BesideProgramWindows.ShowPatientEdit(PatientWindowsOpen,FindForm(),GetPatientWhole(_patient),GetFamilyWhole(),
+				BesideProgramWindows.ShowPatientEdit(PatientWindowsOpen,FindForm(),patientToEdit,familyToEdit,
 					patientSaved => BesideProgramWindows.AfterPatientEdit(this,patNumShown,patientSaved,() => RefreshIfShowing(patNumShown)));
 				return;
 			}
 			using FormPatientEdit formPatientEdit=new FormPatientEdit();
-			Patient patientWhole=GetPatientWhole(_patient);
-			formPatientEdit.Patient=patientWhole;
-			formPatientEdit.Family=GetFamilyWhole();
+			formPatientEdit.Patient=patientToEdit;
+			formPatientEdit.Family=familyToEdit;
 			formPatientEdit.IsNew=false;
 			formPatientEdit.ShowDialog();
 			if(formPatientEdit.DialogResult==DialogResult.OK) {
