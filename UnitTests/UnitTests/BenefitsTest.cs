@@ -2041,7 +2041,7 @@ namespace UnitTests.Benefits_Test {
 		///<summary>What is left of the limits for the next crown, D2740, and its note. Each limit: level, scope ("" without a category, "general", "crowns", "ortho", or a code), period and amount. Each payment: whose, for
 		///which code, how many years ago, and how much. The next procedure is procCode, estimated at 900.</summary>
 		private static double GetLimitLeft(List<(BenefitCoverageLevel Level,string Scope,BenefitTimePeriod Period,double Amount)> listLimits,List<(bool IsOther,string Code,int YearsAgo,double Amount)> listPaid,
-			out string note,out double usedInTheBoxes,string procCode="D2740",bool isLoop=false)
+			out string note,out double usedInTheBoxes,string procCode="D2740",bool isLoop=false,double insEstTotalOverride=-1)
 		{
 			string suffix=MethodBase.GetCurrentMethod().Name;
 			ProcedureCodeT.AddIfNotPresent(procCode);
@@ -2069,7 +2069,7 @@ namespace UnitTests.Benefits_Test {
 			listPaid.Where(x => x.Code!="").ToList().ForEach(x => ProcedureCodeT.AddIfNotPresent(x.Code));
 			usedInTheBoxes=InsPlans.GetInsUsedDisplay(listClaimProcHists,DateTime.Today,insPlan.PlanNum,patPlan.PatPlanNum,-1,new List<InsPlan> { insPlan },listBenefits,patient.PatNum,insSub.InsSubNum);
 			return Benefits.GetLimitationByCode(listBenefits,insPlan.PlanNum,patPlan.PatPlanNum,DateTime.Today,procCode,isLoop ? new List<ClaimProcHist>() : listClaimProcHists,
-				isLoop ? listClaimProcHists : new List<ClaimProcHist>(),insPlan,patient.PatNum,out note,900,30,insSub.InsSubNum,-1,out LimitationTypeMet limitationTypeMet);
+				isLoop ? listClaimProcHists : new List<ClaimProcHist>(),insPlan,patient.PatNum,out note,900,30,insSub.InsSubNum,insEstTotalOverride,out LimitationTypeMet limitationTypeMet);
 		}
 
 		private static List<T> ListOf<T>(params T[] array) {
@@ -2121,14 +2121,20 @@ namespace UnitTests.Benefits_Test {
 							Assert.AreEqual(300,getLeft(700,4000,out note),text+": 800 of the year, 300 for life");
 							Assert.AreEqual(isFam ? "Over family max" : "Over lifetime max",note,text);
 							Assert.AreEqual(500,getLeft(1000,3500,out note),text+": 500 of each");
-							Assert.AreEqual(isFam ? "Over family max" : "Over annual max",note,text+": as much is left of both, and the year's is named");
+							Assert.AreEqual(isFam ? "Over family max" : "Over lifetime max",note,text+": as much is left of both, and next year has nothing either");
 							Assert.AreEqual(0,getLeft(1500,3500,out note),text+": both used up");
-							Assert.AreEqual(isFam ? "Over family max" : "Over annual max",note,text);
+							Assert.AreEqual(isFam ? "Over family max" : "Over lifetime max",note,text);
 							Assert.AreEqual(900,getLeft(100,2000,out note),text+": enough of both");
 							Assert.AreEqual("",note,text);
 						}
 					}
 				}
+			}
+			//An amount that staff entered, 1200, is over both limits, and the estimate is over none: the note is that of the limit with less left.
+			foreach((double paidNow,double paidBefore,string noteExpected) in new[] { (500d,3400d,"Over annual max"),(100d,4000d,"Over lifetime max"),(500d,3500d,"Over lifetime max") }) {
+				Assert.AreEqual(900,GetLimitLeft(ListOf((BenefitCoverageLevel.Individual,"general",YEAR,1500d),(BenefitCoverageLevel.Individual,"general",LIFE,5000d)),
+					ListOf((false,"D2740",0,paidNow),(false,"D2740",2,paidBefore)),out string noteOverride,out double _,insEstTotalOverride:1200));
+				Assert.AreEqual(noteExpected,noteOverride,paidNow+" "+paidBefore);
 			}
 			//One of the two is met, and a limit of the other level has the least left.
 			List<(BenefitCoverageLevel,string,BenefitTimePeriod,double)> listLimitsBoth=ListOf((BenefitCoverageLevel.Individual,"general",YEAR,1500d),(BenefitCoverageLevel.Individual,"general",LIFE,5000d),

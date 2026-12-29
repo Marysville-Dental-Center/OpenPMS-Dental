@@ -247,6 +247,7 @@ the program sends, and when, in the [privacy statement](../privacy.md).
   The estimate's note now says "Over family lifetime max" or "Over family annual max" by the family limit's period.
 - **Insurance estimates: a yearly and a lifetime limit on the same procedures both count.** What the insurance had paid came off neither of them, and only one was looked at. Example: $1,500 a year and $5,000 for life on the
   category General; $700 were paid this year and $4,000 before; the estimate went up to $1,500, and now up to the $300 that are left for life.
+  With as much left of both, the note says "Over lifetime max", since the next year has nothing left either.
 - Family, insurance: a deductible for a code group or a single code names it; it looked like the plan's general deductible. The sheet fields insPercentages and ins2Percentages name the code group or the code too; there was only
   a percentage.
 - Import Ins Plans 834: when the file has another group number, filing code or employer than the patient's plan, nothing is changed, and the result lists the patients and what differs.

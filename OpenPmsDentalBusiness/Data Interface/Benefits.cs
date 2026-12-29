@@ -1055,18 +1055,35 @@ namespace OpenPmsDentalBusiness {
 					benefitFam=listBenefitsShort[i];
 				}
 			}
-			//Two limits of one level on the same codes, such as one for the year and one for life: each counts over its own period, and the one with less left decides.
+			//Two limits of one level on the same codes, such as one for the year and one for life: each counts over its own period, and the one with less left decides. With as much left of both the one for life is
+			//named: the next year would have nothing left either.
 			foreach(Benefit benefit in new[] { benefitInd,benefitFam }) {
 				List<Benefit> listBenefitsSameScope=benefit==null ? new List<Benefit>() : listBenefitsShort.FindAll(x => IsLimitOfSameScope(x,benefit));
 				if(listBenefitsSameScope.Count<2) {
 					continue;
 				}
+				double getEstimate(Benefit benefitOne,double insEstTotalOne,double insEstTotalOverrideOne,out string noteOne,out LimitationTypeMet limitationTypeMetOne) {
+					return GetLimitationByCode(listBenefitsShort.FindAll(x => x==benefitOne || !listBenefitsSameScope.Contains(x)),planNum,patPlanNum,procDate,procCodeStr,listClaimProcHists,
+						listClaimProcHistsLoop,insPlan,patNum,out noteOne,insEstTotalOne,patientAge,insSubNum,insEstTotalOverrideOne,out limitationTypeMetOne,toothNum,toothRange);
+				}
+				double getLeft(Benefit benefitOne) => getEstimate(benefitOne,1000000000,-1,out string _,out LimitationTypeMet _);//an amount that no limit has
+				Benefit benefitLeast=null;
 				double insEstTotalLeast=0;
 				for(int i=0;i<listBenefitsSameScope.Count;i++) {
 					Benefit benefitOne=listBenefitsSameScope[i];
-					double insEstTotalOne=GetLimitationByCode(listBenefitsShort.FindAll(x => x==benefitOne || !listBenefitsSameScope.Contains(x)),planNum,patPlanNum,procDate,procCodeStr,listClaimProcHists,
-						listClaimProcHistsLoop,insPlan,patNum,out string noteOne,insEstTotal,patientAge,insSubNum,insEstTotalOverride,out LimitationTypeMet limitationTypeMetOne,toothNum,toothRange);
-					if(i==0 || insEstTotalOne<insEstTotalLeast || (insEstTotalOne==insEstTotalLeast && limitationTypeMet==LimitationTypeMet.None)) {
+					double insEstTotalOne=getEstimate(benefitOne,insEstTotal,insEstTotalOverride,out string noteOne,out LimitationTypeMet limitationTypeMetOne);
+					bool isLess=benefitLeast==null || CompareDouble.IsLessThan(insEstTotalOne,insEstTotalLeast);
+					if(!isLess && CompareDouble.IsEqual(insEstTotalOne,insEstTotalLeast) && limitationTypeMetOne!=LimitationTypeMet.None) {
+						isLess=limitationTypeMet==LimitationTypeMet.None;
+						if(!isLess) {//Both are met. An amount that staff entered may be more than what is left, and the estimate less.
+							double left=getLeft(benefitOne);
+							double leftLeast=getLeft(benefitLeast);
+							isLess=CompareDouble.IsLessThan(left,leftLeast) || (CompareDouble.IsEqual(left,leftLeast)
+								&& benefitOne.TimePeriod==BenefitTimePeriod.Lifetime && benefitLeast.TimePeriod!=BenefitTimePeriod.Lifetime);
+						}
+					}
+					if(isLess) {
+						benefitLeast=benefitOne;
 						insEstTotalLeast=insEstTotalOne;
 						note=noteOne;
 						limitationTypeMet=limitationTypeMetOne;
