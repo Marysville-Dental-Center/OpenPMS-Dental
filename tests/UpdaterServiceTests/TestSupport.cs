@@ -76,6 +76,10 @@ namespace UpdaterServiceTests {
 			return DictSegments.TryGetValue(partType,out List<string>? list) ? list.ToList() : new List<string>();
 		}
 
+		public bool IsStillPublished(string manifestBase64) {
+			return GetPartBase64(ForkReleasePartTypeNumber.ProgramManifest)==manifestBase64;
+		}
+
 		public string GetPref(string prefName) {
 			return DictPrefs.TryGetValue(prefName,out string? value) ? value : "";
 		}

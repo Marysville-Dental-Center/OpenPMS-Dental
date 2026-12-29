@@ -84,5 +84,6 @@ git -C ..\OpenPMS-Dental-2 submodule update --init
 - **A screen at 125% or 150%** is a good thing to have: some faults show only there. The tests themselves run as at 100% ([testing.md](testing.md#how-they-run)); one that is started another way can fail where it measures a text.
 - **16 GB of memory** are enough for the program. With the API's service in WSL beside it they are tight: WSL takes up to half of them. Build one thing at a time, and don't build while a large test run is going.
 - **Tests that watch the time** (the schedule's in `OpenPmsApiTests`) can fail while the computer is busy. Repeat such a test alone before it counts.
+- **One test is red on a new computer:** `SourceArchive_CarriesTheSourceOfTheSetupsTwainDsm` (`ReleaseFlowTests`) wants the source of the setup's TWAIN DSM, `twain-dsm-2.5.1.zip`, which only a release needs. Its message says where it belongs.
 - **Line ends:** most C# files are CRLF with a byte order mark, a few have both kinds. `sed -i` of Git Bash takes the CR away, without a word. Change such files with an editor or a script that works on bytes, and look at `git diff --stat` before a commit.
 - **Windows and MariaDB's names:** a database server on Linux tells upper and lower case of table names apart, the one on Windows doesn't. A query that works here can fail there; `SqlTableCaseTests` finds it.

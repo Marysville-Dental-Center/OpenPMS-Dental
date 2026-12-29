@@ -49,6 +49,9 @@ namespace OpenPmsDentalBusiness {
 		///<summary>The updater service: a program file in use is renamed (RENAMED_SUFFIX) and replaced instead of refusing the install. The copier
 		///leaves this false and refuses, as before.</summary>
 		public bool DoReplaceFilesInUse;
+		///<summary>The updater service (UPDATE-API, docs/specs/update-through-api.md, section 4): the file that says, while the program folder is being changed, where the files from before are kept.
+		///A computer that went off in the middle is put right from them when the service starts (PutBackInterrupted). "": none is written.</summary>
+		public string PathMarker="";
 
 		///<param name="folderTemp">A folder of the installer's own; its sub folders "local" (the backup) and "source" (the local copy) are made
 		///again for each run.</param>
@@ -95,12 +98,27 @@ namespace OpenPmsDentalBusiness {
 				releaseInstallResult.Outcome=ReleaseInstallOutcome.VerifyFailed;
 				return releaseInstallResult;
 			}
+			if(PathMarker!="") {
+				try {
+					InterruptedInstall.Write(PathMarker,_folderDest,TempPathDest,listDestFiles.Select(x => Path.Combine(x.SubDir,x.FileInfo.Name)),
+						listSourceFiles.Select(x => Path.Combine(x.SubDir,x.FileInfo.Name)));
+				}
+				catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException) {
+					releaseInstallResult.Outcome=ReleaseInstallOutcome.CopyFailed;
+					releaseInstallResult.Error="Nothing was copied, as the way back could not be written down: "+ex.Message;
+					return releaseInstallResult;
+				}
+			}
 			ReleaseInstallOutcome? outcomeMove=MoveFilesToDestDir(listSourceFiles,releaseInstallResult);
 			if(outcomeMove==null) {
-				RevertDestFiles(listDestFiles);//Back to the way the folder was before the copy.
+				bool isPutBack=RevertDestFiles(listDestFiles);//Back to the way the folder was before the copy.
 				releaseInstallResult.Outcome=ReleaseInstallOutcome.CopyFailed;
+				if(isPutBack) {
+					InterruptedInstall.Delete(PathMarker);//else the next start, or the next update, tries again
+				}
 				return releaseInstallResult;
 			}
+			InterruptedInstall.Delete(PathMarker);//before the kept files go
 			releaseInstallResult.Outcome=outcomeMove.Value;
 			CleanUp();
 			return releaseInstallResult;
@@ -278,6 +296,17 @@ namespace OpenPmsDentalBusiness {
 			return ReleaseInstallOutcome.Installed;
 		}
 
+		///<summary>As CopyOver with DoReplaceFilesInUse.</summary>
+		internal static void CopyOverInUse(string pathSource,string pathDest) {
+			try {
+				File.Copy(pathSource,pathDest,true);
+			}
+			catch(IOException) when(File.Exists(pathDest)) {
+				File.Move(pathDest,pathDest+"."+Guid.NewGuid().ToString("N")+RENAMED_SUFFIX);
+				File.Copy(pathSource,pathDest,false);
+			}
+		}
+
 		///<summary>Copies over the file; with DoReplaceFilesInUse, a file that cannot be overwritten because it is in use is renamed first (Windows
 		///lets a running program's file be renamed) and the copy goes in its place. DeleteRenamedLeftovers removes the renamed file later.</summary>
 		private void CopyOver(string pathSource,string pathDest) {
@@ -291,7 +320,9 @@ namespace OpenPmsDentalBusiness {
 			}
 		}
 
-		private void RevertDestFiles(List<FileEntry> listDestFiles) {
+		///<summary>False when a file could not be put back.</summary>
+		private bool RevertDestFiles(List<FileEntry> listDestFiles) {
+			bool isPutBack=true;
 			foreach(FileEntry fileEntry in listDestFiles) {
 				_actionProgress("Reverting: "+fileEntry.FileInfo.Name);
 				string folderDest=Path.Combine(_folderDest,fileEntry.SubDir);
@@ -301,8 +332,10 @@ namespace OpenPmsDentalBusiness {
 				}
 				catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException) {
 					//A file that cannot be put back stays as the copy left it; the next update or the setup repairs it.
+					isPutBack=false;
 				}
 			}
+			return isPutBack;
 		}
 
 		///<summary>Deletes the files DoReplaceFilesInUse renamed in the folder and its special sub folders, once nothing holds them. Returns how
@@ -333,6 +366,120 @@ namespace OpenPmsDentalBusiness {
 			public FileEntry(FileInfo fileInfo,string subDir) {
 				FileInfo=fileInfo;
 				SubDir=subDir;
+			}
+		}
+	}
+
+	public enum InterruptedInstallState {
+		///<summary>There was nothing to put back.</summary>
+		None,
+		///<summary>The program folder is as it was before the update that was cut off.</summary>
+		PutBack,
+		///<summary>It could not be put back. The marker and the kept files stay, for the next try.</summary>
+		Failed,
+	}
+
+	///<summary>An installation that was cut off while it changed the program folder: the computer went off, or the service was ended (UPDATE-API, docs/specs/update-through-api.md, section 4). The
+	///marker is written and on the disk before the first file is changed, and deleted once the folder is whole again, new or old. Putting back can be cut off too, and begins again.</summary>
+	public static class InterruptedInstall {
+		private const string HEAD="Open PMS - Dental: an update is changing the program folder 1";
+		private const string END="End";
+
+		///<summary>Throws when it cannot be written: then nothing may be changed. listOld: the folder's files, all of which are in folderKept; listNew: those of the release.</summary>
+		public static void Write(string pathMarker,string folderDest,string folderKept,IEnumerable<string> listOld,IEnumerable<string> listNew) {
+			List<string> listLines=new List<string> { HEAD,"Folder\t"+Path.GetFullPath(folderDest),"Kept\t"+Path.GetFullPath(folderKept) };
+			HashSet<string> hashSetOld=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+			foreach(string relative in listOld) {
+				string pathKept=Path.Combine(folderKept,relative);
+				using(FileStream fileStream=new FileStream(pathKept,FileMode.Open,FileAccess.ReadWrite)) {
+					fileStream.Flush(true);//the copy was made a moment ago and may stand in the computer's memory only
+				}
+				listLines.Add("Old\t"+relative+"\t"+ComputeSha256(pathKept));
+				hashSetOld.Add(relative);
+			}
+			listLines.AddRange(listNew.Where(x => !hashSetOld.Contains(x)).Select(x => "New\t"+x));
+			listLines.Add(END);
+			string pathWriting=pathMarker+".writing";
+			using(FileStream fileStream=new FileStream(pathWriting,FileMode.Create,FileAccess.Write)) {
+				byte[] arrayBytes=new System.Text.UTF8Encoding(false).GetBytes(string.Join("\r\n",listLines));
+				fileStream.Write(arrayBytes,0,arrayBytes.Length);
+				fileStream.Flush(true);
+			}
+			File.Move(pathWriting,pathMarker,true);
+		}
+
+		public static void Delete(string pathMarker) {
+			if(pathMarker=="") {
+				return;
+			}
+			try {
+				File.Delete(pathMarker);
+			}
+			catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException) {
+				//PutBack would put the old files back. The kept ones are deleted next, so it finds none and changes nothing.
+			}
+		}
+
+		///<summary>Puts the program folder back when a marker is there. folderKeptAllowed: the only folder that the marker may name, and only the caller knows whether nobody else can write there.
+		///Every kept file is checked before the first is copied: with one missing or changed nothing is touched.</summary>
+		public static InterruptedInstallState PutBack(string pathMarker,string folderDest,string folderKeptAllowed,Action<string> actionLog) {
+			if(!File.Exists(pathMarker)) {
+				return InterruptedInstallState.None;
+			}
+			try {
+				string[] arrayLines=File.ReadAllLines(pathMarker);
+				List<string[]> listRows=arrayLines.Select(x => x.Split('\t')).ToList();
+				if(arrayLines.Length<4 || arrayLines[0]!=HEAD || arrayLines[arrayLines.Length-1]!=END || listRows[1].Length!=2 || !IsSame(listRows[1][1],folderDest)
+					|| listRows[2].Length!=2 || !IsSame(listRows[2][1],folderKeptAllowed))
+				{
+					actionLog("put back: refused, the marker is not one of an update of this folder");
+					return InterruptedInstallState.Failed;
+				}
+				List<string[]> listOld=listRows.FindAll(x => x[0]=="Old");
+				List<string[]> listNew=listRows.FindAll(x => x[0]=="New");
+				if(listOld.Count==0 || listOld.Exists(x => x.Length!=3) || listNew.Exists(x => x.Length!=2) || listOld.Concat(listNew).Any(x => !ReleaseManifest.IsSafeRelativePath(x[1].Replace('\\','/'))
+					|| ProgramFolderRules.IsUnderUpdaterFolder(x[1])))
+				{
+					actionLog("put back: refused, the marker names a file that no update changes");
+					return InterruptedInstallState.Failed;
+				}
+				string[]? rowBad=listOld.Find(x => !File.Exists(Path.Combine(folderKeptAllowed,x[1])) || ComputeSha256(Path.Combine(folderKeptAllowed,x[1]))!=x[2]);
+				if(rowBad!=null) {
+					actionLog("put back: refused, the kept file "+rowBad[1]+" is missing or changed. The setup puts the program right.");
+					return InterruptedInstallState.Failed;
+				}
+				int count=0;
+				//The release manifest last, as when installing: the folder names a release only when it is whole.
+				foreach(string[] row in listOld.OrderBy(x => x[1]==ReleaseManifest.FILE_NAME)) {
+					string pathDest=Path.Combine(folderDest,row[1]);
+					if(File.Exists(pathDest) && ComputeSha256(pathDest)==row[2]) {
+						continue;
+					}
+					Directory.CreateDirectory(Path.GetDirectoryName(pathDest)!);
+					ReleaseInstaller.CopyOverInUse(Path.Combine(folderKeptAllowed,row[1]),pathDest);
+					count++;
+				}
+				foreach(string[] row in listNew) {
+					File.Delete(Path.Combine(folderDest,row[1]));
+				}
+				File.Delete(pathMarker);
+				actionLog("put back: an update was cut off; "+count+" files of the release before are back");
+				return InterruptedInstallState.PutBack;
+			}
+			catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException) {
+				actionLog("put back: "+ex.GetType().Name+"; tried again at the next start");
+				return InterruptedInstallState.Failed;
+			}
+		}
+
+		private static bool IsSame(string path1,string path2) {
+			return string.Equals(Path.GetFullPath(path1).TrimEnd('\\'),Path.GetFullPath(path2).TrimEnd('\\'),StringComparison.OrdinalIgnoreCase);
+		}
+
+		private static string ComputeSha256(string path) {
+			using(System.Security.Cryptography.SHA256 sha256=System.Security.Cryptography.SHA256.Create())
+			using(FileStream fileStream=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete)) {
+				return Convert.ToHexString(sha256.ComputeHash(fileStream));
 			}
 		}
 	}

@@ -66,11 +66,14 @@ namespace OpenPmsDentalUpdater {
 		}
 
 		private static int RunTrust(string folderProgram,UpdaterLog updaterLog,bool isAfterInstall) {
-			MySqlUpdaterDatabase? mySqlUpdaterDatabase=MySqlUpdaterDatabase.FromProgramFolder(folderProgram,out string error);
-			if(mySqlUpdaterDatabase==null) {
-				updaterLog.Write("trust: no database ("+error+")");
+			IUpdaterDatabase? updaterDatabase=null;
+			try {
+				updaterDatabase=UpdaterReleaseSources.Open(folderProgram,x => updaterLog.Write("trust: "+x));
 			}
-			int exitCode=UpdaterSetup.Trust(mySqlUpdaterDatabase,new RegistryTrustedKeyStore(),
+			catch(ReleaseBusyException ex) {
+				updaterLog.Write("trust: the OpenPMS API asked to wait ("+ex.Message+")");
+			}
+			int exitCode=UpdaterSetup.Trust(updaterDatabase,new RegistryTrustedKeyStore(),
 				question => MessageBox.Show(question,"Open PMS - Dental",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)
 					==DialogResult.Yes,
 				updaterLog.Write,
@@ -84,8 +87,8 @@ namespace OpenPmsDentalUpdater {
 		}
 	}
 
-	///<summary>The service: the pipe on a thread of its own. At its start it deletes files an earlier update renamed and its own leftover
-	///downloads, and opens the pipe first (a squatter on the name makes it stop).</summary>
+	///<summary>The service: the pipe on a thread of its own. At its start it puts an update back that was cut off, deletes files an earlier update renamed and its own leftover
+	///downloads (WorkFolder.Begin), and opens the pipe first (a squatter on the name makes it stop).</summary>
 	public class UpdaterService:ServiceBase {
 		private readonly string _folderProgram;
 		private readonly string _folderUpdater;
@@ -102,22 +105,13 @@ namespace OpenPmsDentalUpdater {
 		}
 
 		protected override void OnStart(string[] args) {
-			ReleaseInstaller.DeleteRenamedLeftovers(_folderProgram);
 			//GetTempPath2: C:\Windows\SystemTemp for SYSTEM, not readable by users.
 			string folderTemp=Path.Combine(Path.GetTempPath(),ProgramNames.UpdaterServiceName);
-			try {
-				if(Directory.Exists(folderTemp)) {
-					Directory.Delete(folderTemp,true);
-				}
-				Directory.CreateDirectory(folderTemp);
-			}
-			catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException) {
-				_updaterLog.Write("start: the temporary folder could not be emptied ("+ex.GetType().Name+")");
-			}
+			bool isFolderReady=WorkFolder.Begin(_folderProgram,folderTemp,WorkFolder.EnsureNew,WorkFolder.GetProblem,_updaterLog.Write);
 			UpdateRunner updateRunner=new UpdateRunner(_folderProgram,folderTemp,
-				() => MySqlUpdaterDatabase.FromProgramFolder(_folderProgram,out string error),
+				() => UpdaterReleaseSources.Open(_folderProgram,_updaterLog.Write),
 				new OfficeKeyTrust(new RegistryTrustedKeyStore()),new ProcessInspector(_folderUpdater),new UserProcessLauncher(),
-				x => ODEnvironment.IdIsThisComputer(x.Trim().ToLower()),_updaterLog.Write);
+				x => ODEnvironment.IdIsThisComputer(x.Trim().ToLower()),_updaterLog.Write) { IsFolderReady=isFolderReady };
 			_pipeServer=new PipeServer(ProgramNames.UpdaterPipeName,updateRunner,_updaterLog.Write,doTakeToken:true);
 			try {
 				_pipeServer.Open();

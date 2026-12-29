@@ -358,7 +358,7 @@ restores the backup on `copy-failed`, and starts the program again (6.6).
 
 Only the files the signed manifest lists (program part, and runtime part when its key differs), only inside the program folder (the parent
 of its own folder), never under `Updater\`. A file in use is replaced by rename-and-replace; leftovers are deleted at the next start. Its
-downloads go to a new folder under its own temporary folder (`GetTempPath2`: `C:\Windows\SystemTemp` for SYSTEM, not readable by users).
+downloads go to a new folder under its own temporary folder (`GetTempPath2`: `C:\Windows\SystemTemp` for SYSTEM, not readable by users). An update that was cut off is put back from there at the next start ([UPDATE-API](../port-notes/UPDATE-API.md)).
 
 ### 6.5 The pipe
 

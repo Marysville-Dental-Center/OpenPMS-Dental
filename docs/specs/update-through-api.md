@@ -1,7 +1,7 @@
 # UPDATE-API: the update without the database
 
 How a computer gets a release, and how the practice publishes one, once the program reads through the OpenPMS API only. Piece 3 of [RD-9](../port-notes/READS-RD9.md#7-the-order-in-the-program); it changes where [the updater service](update-service.md) reads, not what it trusts.
-Reviewed 2026-12-29. Not built yet.
+Reviewed 2026-12-29. Being built: [port note UPDATE-API](../port-notes/UPDATE-API.md).
 
 ## 1. Address and certificate
 

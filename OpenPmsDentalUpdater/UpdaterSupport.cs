@@ -89,6 +89,99 @@ namespace OpenPmsDentalUpdater {
 		}
 	}
 
+	///<summary>The folder the service works in: downloads, the files kept while the program folder is changed, and the marker that names them (UPDATE-API, docs/specs/update-through-api.md, section 4).
+	///What lies there is copied with the system's rights, so only the system and the administrators may write to it. The rights are set and looked at at each start.</summary>
+	public static class WorkFolder {
+		public const string MARKER_FILE_NAME="update-in-progress.txt";
+		///<summary>ReleaseInstaller's folder in it, and that of the kept files.</summary>
+		public const string INSTALL_FOLDER_NAME="install";
+
+		public static string GetPathMarker(string folderWork) {
+			return Path.Combine(folderWork,MARKER_FILE_NAME);
+		}
+
+		public static string GetFolderKept(string folderWork) {
+			return Path.Combine(folderWork,INSTALL_FOLDER_NAME,"local");
+		}
+
+		///<summary>Makes the folder when it is missing, with its rights: the system and the administrators full, nobody else, nothing inherited. One that is there is not taken over: IsPrivate judges it.</summary>
+		public static void EnsureNew(string folder) {
+			DirectoryInfo directoryInfo=new DirectoryInfo(folder);
+			if(directoryInfo.Exists) {
+				return;
+			}
+			DirectorySecurity directorySecurity=new DirectorySecurity();
+			directorySecurity.SetAccessRuleProtection(isProtected:true,preserveInheritance:false);
+			directorySecurity.SetOwner(new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid,null));
+			foreach(WellKnownSidType wellKnownSidType in new[] { WellKnownSidType.LocalSystemSid,WellKnownSidType.BuiltinAdministratorsSid }) {
+				directorySecurity.AddAccessRule(new FileSystemAccessRule(new SecurityIdentifier(wellKnownSidType,null),FileSystemRights.FullControl,
+					InheritanceFlags.ContainerInherit|InheritanceFlags.ObjectInherit,PropagationFlags.None,AccessControlType.Allow));
+			}
+			directoryInfo.Create(directorySecurity);
+		}
+
+		///<summary>"" when only the system and the administrators can write to the folder and no part of its path is a link or a junction; else what is wrong.</summary>
+		public static string GetProblem(string folder) {
+			for(DirectoryInfo? directoryInfo=new DirectoryInfo(Path.GetFullPath(folder));directoryInfo!=null;directoryInfo=directoryInfo.Parent) {
+				if(!directoryInfo.Exists) {
+					return "missing";
+				}
+				if(directoryInfo.Attributes.HasFlag(FileAttributes.ReparsePoint)) {
+					return "a link in its path";
+				}
+			}
+			return GetProblem(new DirectoryInfo(folder).GetAccessControl(AccessControlSections.Owner|AccessControlSections.Access));
+		}
+
+		///<summary>By its owner and its rights alone.</summary>
+		public static string GetProblem(DirectorySecurity directorySecurity) {
+			if(!IsTrusted(directorySecurity.GetOwner(typeof(SecurityIdentifier)))) {
+				return "another owner";
+			}
+			const FileSystemRights WRITES=FileSystemRights.WriteData|FileSystemRights.AppendData|FileSystemRights.WriteAttributes|FileSystemRights.WriteExtendedAttributes
+				|FileSystemRights.Delete|FileSystemRights.DeleteSubdirectoriesAndFiles|FileSystemRights.ChangePermissions|FileSystemRights.TakeOwnership;
+			const int GENERIC_WRITE_OR_ALL=0x40000000|0x10000000;
+			foreach(FileSystemAccessRule fileSystemAccessRule in directorySecurity.GetAccessRules(true,true,typeof(SecurityIdentifier))) {
+				if(fileSystemAccessRule.AccessControlType==AccessControlType.Allow && !IsTrusted(fileSystemAccessRule.IdentityReference)
+					&& ((fileSystemAccessRule.FileSystemRights&WRITES)!=0 || ((int)fileSystemAccessRule.FileSystemRights&GENERIC_WRITE_OR_ALL)!=0))
+				{
+					return "others may write";
+				}
+			}
+			return "";
+		}
+
+		private static bool IsTrusted(IdentityReference? identityReference) {
+			return identityReference is SecurityIdentifier securityIdentifier
+				&& (securityIdentifier.IsWellKnown(WellKnownSidType.LocalSystemSid) || securityIdentifier.IsWellKnown(WellKnownSidType.BuiltinAdministratorsSid)
+				|| securityIdentifier.IsWellKnown(WellKnownSidType.CreatorOwnerSid));
+		}
+
+		///<summary>What the service does with the folder when it starts, before anything else. First an update that was cut off is put back from it; only then it is emptied. False when it can't be used: a
+		///folder that others may write to is left as it is, and so is one whose update could not be put back. Then no update is made. actionMake, funcGetProblem: EnsureNew and GetProblem, or the tests' own.</summary>
+		public static bool Begin(string folderProgram,string folderWork,Action<string> actionMake,Func<string,string> funcGetProblem,Action<string> actionLog) {
+			try {
+				actionMake(folderWork);
+				string problem=funcGetProblem(folderWork);
+				if(problem!="") {
+					actionLog("start: the service's folder is not used, and nothing in it is touched: "+problem);
+					return false;
+				}
+				if(InterruptedInstall.PutBack(GetPathMarker(folderWork),folderProgram,GetFolderKept(folderWork),actionLog)==InterruptedInstallState.Failed) {
+					return false;
+				}
+				ReleaseInstaller.DeleteRenamedLeftovers(folderProgram);
+				Directory.Delete(folderWork,true);
+				actionMake(folderWork);
+				return true;
+			}
+			catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException || ex is InvalidOperationException) {
+				actionLog("start: the service's folder could not be made ready ("+ex.GetType().Name+")");
+				return false;
+			}
+		}
+	}
+
 	///<summary>The rows and preferences the updater reads: the program's own database, MySqlUpdaterDatabase; memory in the tests.</summary>
 	public interface IUpdaterDatabase {
 		///<summary>The newest row of the part type (a manifest, the signature, the key), its RawBase64; null when there is none.</summary>
@@ -97,6 +190,8 @@ namespace OpenPmsDentalUpdater {
 		List<string> GetSegmentsBase64(ForkReleasePartTypeNumber partType);
 		///<summary>A preference's value, "" when it has none.</summary>
 		string GetPref(string prefName);
+		///<summary>Whether the release of this manifest is still the published one, asked again. False, or ReleaseReplacedException from a source that is read anew at once.</summary>
+		bool IsStillPublished(string manifestBase64);
 	}
 
 	///<summary>The values of ForkReleasePartType (OpenPmsDentalBusiness\TableTypes\ForkReleasePart.cs), which the updater does not reference.
@@ -164,6 +259,10 @@ namespace OpenPmsDentalUpdater {
 				listSegments.Add(mySqlDataReader.IsDBNull(0) ? "" : mySqlDataReader.GetString(0));
 			}
 			return listSegments;
+		}
+
+		public bool IsStillPublished(string manifestBase64) {
+			return GetPartBase64(ForkReleasePartTypeNumber.ProgramManifest)==manifestBase64;
 		}
 
 		public string GetPref(string prefName) {

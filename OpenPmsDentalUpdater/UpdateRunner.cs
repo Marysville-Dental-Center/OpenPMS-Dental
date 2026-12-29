@@ -59,6 +59,10 @@ namespace OpenPmsDentalUpdater {
 		private readonly Action<string> _actionLog;
 		private readonly Func<string,ReleaseIdentity> _funcReadInstalled;
 		private readonly object _lock=new object();
+		///<summary>How often an update begins again because another release was published while it was read.</summary>
+		private const int TRIES_WHEN_REPLACED=3;
+		///<summary>WorkFolder.Begin: false when the service's own folder can't be used, or an update that was cut off could not be put back. Then no update is made.</summary>
+		public bool IsFolderReady=true;
 		private bool _isBusy;
 		private string _lastFailedCode="";
 
@@ -98,7 +102,21 @@ namespace OpenPmsDentalUpdater {
 				_isBusy=true;
 			}
 			try {
-				UpdaterAnswer updaterAnswer=PrepareCore(updateCaller,out preparedUpdate);
+				UpdaterAnswer? updaterAnswer=null;
+				for(int i=1;updaterAnswer==null;i++) {
+					try {
+						updaterAnswer=PrepareCore(updateCaller,out preparedUpdate);
+					}
+					catch(ReleaseReplacedException) when(i<TRIES_WHEN_REPLACED) {
+						_actionLog("update: another release was published meanwhile; beginning again");
+					}
+					catch(ReleaseReplacedException) {
+						updaterAnswer=Refuse(UpdaterCodes.BUSY,"another release was published each time");
+					}
+					catch(ReleaseBusyException ex) {
+						updaterAnswer=Refuse(UpdaterCodes.BUSY,"the OpenPMS API asked to wait ("+ex.Message+")");
+					}
+				}
 				if(!updaterAnswer.IsOk) {
 					lock(_lock) {
 						_isBusy=false;
@@ -108,7 +126,7 @@ namespace OpenPmsDentalUpdater {
 				return updaterAnswer;
 			}
 			catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException || ex is MySqlConnector.MySqlException
-				|| ex is InvalidOperationException)
+				|| ex is InvalidOperationException || ex is System.Text.Json.JsonException || ex is System.Net.Http.HttpRequestException || ex is OperationCanceledException)
 			{
 				lock(_lock) {
 					_isBusy=false;
@@ -124,10 +142,18 @@ namespace OpenPmsDentalUpdater {
 			if(updateCaller.SessionId<=0) {
 				return Refuse(UpdaterCodes.OTHER_SESSION,"session 0");
 			}
+			if(!IsFolderReady) {
+				return Refuse(UpdaterCodes.COPY_FAILED,"the service's folder can't be used, see its start");
+			}
+			//An update of this run whose files could not be put back: the kept ones must not be overwritten by the next.
+			if(InterruptedInstall.PutBack(WorkFolder.GetPathMarker(_folderTemp),_folderProgram,WorkFolder.GetFolderKept(_folderTemp),_actionLog)==InterruptedInstallState.Failed) {
+				return Refuse(UpdaterCodes.COPY_FAILED,"the update before could not be put back");
+			}
 			IUpdaterDatabase? updaterDatabase=_funcDatabase();
 			if(updaterDatabase==null) {
 				return Refuse(UpdaterCodes.NO_DATABASE,"no database");
 			}
+			using IDisposable? disposable=updaterDatabase as IDisposable;//the connection to the API; everything is read before the answer
 			//1. Busy: a publish is writing the rows.
 			if(updaterDatabase.GetPref(PREF_UPDATE_IN_PROGRESS).Trim()!="") {
 				return Refuse(UpdaterCodes.BUSY,"a publish is in progress");
@@ -193,8 +219,14 @@ namespace OpenPmsDentalUpdater {
 			}
 			//5. The files: downloaded into a new folder of the service's own temporary folder and checked in full.
 			string folderDownload=Path.Combine(_folderTemp,"download-"+Guid.NewGuid().ToString("N"));
-			ReleaseDownloadResult releaseDownloadResult=ForkReleases.DownloadAndVerify(new UpdaterRowSource(updaterDatabase,manifestBase64),folderDownload,
-				releaseIdentityInstalled,_folderProgram);
+			ReleaseDownloadResult releaseDownloadResult;
+			try {
+				releaseDownloadResult=ForkReleases.DownloadAndVerify(new UpdaterRowSource(updaterDatabase,manifestBase64),folderDownload,releaseIdentityInstalled,_folderProgram);
+			}
+			catch {
+				DeleteFolder(folderDownload);
+				throw;
+			}
 			if(!releaseDownloadResult.IsOk) {
 				DeleteFolder(folderDownload);
 				return Refuse(UpdaterCodes.CHECK_FAILED,string.Join(" | ",releaseDownloadResult.ListProblems.Take(3)));
@@ -205,9 +237,15 @@ namespace OpenPmsDentalUpdater {
 				return Refuse(releaseTrustResultFiles.RefusalCode,releaseTrustResultFiles.Detail);
 			}
 			//The manifest row must still be the one whose signature was checked.
-			if(updaterDatabase.GetPartBase64(ForkReleasePartTypeNumber.ProgramManifest)!=manifestBase64) {
+			try {
+				if(!updaterDatabase.IsStillPublished(manifestBase64)) {
+					DeleteFolder(folderDownload);
+					return Refuse(UpdaterCodes.BUSY,"the manifest changed during the download");
+				}
+			}
+			catch {
 				DeleteFolder(folderDownload);
-				return Refuse(UpdaterCodes.BUSY,"the manifest changed during the download");
+				throw;
 			}
 			//7 and 8. Nobody else's work is cut off.
 			if(_processInspector.IsOtherServiceRunningFrom(_folderProgram)) {
@@ -232,8 +270,9 @@ namespace OpenPmsDentalUpdater {
 			try {
 				_processInspector.WaitForExitOrEnd(updateCaller.ProcessId,_timeSpanCallerExit);
 				_processInspector.EndProcessesInSession(_folderProgram,updateCaller.SessionId);
-				ReleaseInstaller releaseInstaller=new ReleaseInstaller(preparedUpdate.FolderDownload,_folderProgram,Path.Combine(_folderTemp,"install"));
+				ReleaseInstaller releaseInstaller=new ReleaseInstaller(preparedUpdate.FolderDownload,_folderProgram,Path.Combine(_folderTemp,WorkFolder.INSTALL_FOLDER_NAME));
 				releaseInstaller.DoReplaceFilesInUse=true;
+				releaseInstaller.PathMarker=WorkFolder.GetPathMarker(_folderTemp);
 				ReleaseInstallResult releaseInstallResult=releaseInstaller.Install();
 				releaseInstallOutcome=releaseInstallResult.Outcome;
 				_actionLog("update: release "+preparedUpdate.Manifest.ReleaseVersion+" build "+Short(preparedUpdate.Manifest.BuildId)+": "+releaseInstallOutcome);
