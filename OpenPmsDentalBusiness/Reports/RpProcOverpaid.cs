@@ -20,10 +20,10 @@ namespace OpenPmsDentalBusiness {
 			#region Completed Procs
 			string command="SELECT ";
 			if(PrefC.GetBool(PrefName.ReportsShowPatNum)) {
-				command+=DbHelper.Concat("CAST(patient.PatNum AS CHAR)","'-'","patient.LName","', '","patient.FName","' '","patient.MiddleI");
+				command+=DbHelper.Concat("CAST(patient.PatNum AS CHAR)","'-'",DbHelper.NameLFM("patient"));
 			}
 			else {
-				command+=DbHelper.Concat("patient.LName","', '","patient.FName","' '","patient.MiddleI");
+				command+=DbHelper.NameLFM("patient");
 			}
 			command+=@" AS 'patientName',
 				procedurelog.ProcDate,

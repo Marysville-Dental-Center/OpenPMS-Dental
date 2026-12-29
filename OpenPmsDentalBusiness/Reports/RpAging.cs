@@ -36,10 +36,10 @@ namespace OpenPmsDentalBusiness {
 				queryAg+="patient.PatNum, ";
 			}
 			if(ReportsComplex.RunFuncOnReportServer(() => (Prefs.GetBoolNoCache(PrefName.ReportsShowPatNum)))) {
-				queryAg+=DbHelper.Concat("patient.PatNum","' - '","patient.LName","', '","patient.FName","' '","patient.MiddleI");
+				queryAg+=DbHelper.Concat("patient.PatNum","' - '",DbHelper.NameLFM("patient"));
 			}
 			else {
-				queryAg+=DbHelper.Concat("patient.LName","', '","patient.FName","' '","patient.MiddleI");
+				queryAg+=DbHelper.NameLFM("patient");
 			}
 			queryAg+=" patName,guarAging.Bal_0_30,guarAging.Bal_31_60,guarAging.Bal_61_90,guarAging.BalOver90,guarAging.BalTotal,"
 				+"guarAging.InsWoEst,guarAging.InsPayEst,guarAging.BalTotal-guarAging.InsPayEst-guarAging.InsWoEst AS ";

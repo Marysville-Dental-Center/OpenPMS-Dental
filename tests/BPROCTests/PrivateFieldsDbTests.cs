@@ -764,7 +764,7 @@ namespace BPROCTests {
 			CollectionAssert.AreEqual(new[] { "Patients Birthdate","Patients SSN","Patients SSN","Referrals SSN","Confirm Birthdate","Confirm SSN","Recall Birthdate","Recall SSN" },Offered());
 			foreach(string file in new[] { "FormRpPatients.cs","FormRpReferrals.cs","FormRpConfirm.cs","FormRpRecall.cs" }) {
 				string source=File.ReadAllText(TestDb.FindRepoFile(Path.Combine("OpenPmsDental","Forms Reports",file)));
-				Assert.IsTrue(Regex.IsMatch(source,@"if\(!RawReportFields\.IsAllowed\([^{]*\{[^}]*return;\s*\}\s*(ReportSimpleGrid report=|FormUserQuery2=)"),file);
+				Assert.IsTrue(Regex.IsMatch(source,@"if\(!RawReportFields\.IsAllowed\([^{]*\{[^}]*return;\s*\}\s*(ReportSimpleGrid report=|FormUserQuery2=|if\(ReportRuns\.IsByApi\()"),file);
 			}
 		}
 		#endregion Raw reports

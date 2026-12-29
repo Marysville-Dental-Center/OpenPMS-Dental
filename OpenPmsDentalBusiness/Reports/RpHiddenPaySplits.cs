@@ -16,7 +16,7 @@ namespace OpenPmsDentalBusiness {
 				return Meth.GetTable(MethodBase.GetCurrentMethod(),listProvNums,listUnearnedTypeDefNums,listClinicNums,hasClinicsEnabled,dateFrom,dateTo);
 			}
 			string command=$@"SELECT paysplit.DatePay,
-												CONCAT(patient.LName,', ',patient.FName),COALESCE(provider.Abbr,'') Abbr,";
+												{DbHelper.NameLF("patient")},COALESCE(provider.Abbr,'') Abbr,";
 			if(hasClinicsEnabled) {
 				//If clinic is not hidden, get clinic.Abbr. Else, concatenate clinic.Abbr with "(hidden)".
 				command+=$"IF(clinic.IsHidden=0,clinic.Abbr,CONCAT(clinic.Abbr,'{Lans.g("FormRpHiddenPaySplits","(hidden)")}')) Clinic,";

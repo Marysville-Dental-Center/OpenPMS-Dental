@@ -68,6 +68,8 @@ namespace BPROCTests {
 				Set("procedurelog","ProcNum",_dictProcedures[name].ProcNum,name);
 				DataCore.NonQ("UPDATE procedurelog SET DateComplete="+POut.Date(DateTime.Today)+" WHERE ProcNum="+POut.Long(_dictProcedures[name].ProcNum));
 			}
+			//As in old rows: a part of the name that was never filled in is NULL. The patient is found by their name in every report all the same.
+			DataCore.NonQ("UPDATE patient SET MiddleI=NULL,Preferred=NULL WHERE PatNum="+POut.Long(_dictPatients["Non"].PatNum));
 			long userGroupNum=UserGroupT.CreateUserGroup(Unique("Reports "));
 			foreach(EnumPermType permType in new[] { EnumPermType.ReportProdIncAllProviders,EnumPermType.ReportDailyAllProviders,EnumPermType.PatientDOBView }) {
 				GroupPermissions.Insert(new GroupPermission { UserGroupNum=userGroupNum,PermType=permType });

@@ -221,8 +221,8 @@ namespace OpenPmsDental {
 			whereStudents+=")";
 			ReportSimpleGrid reportSimpleGrid=new ReportSimpleGrid();
 			//Evaluations------------------------------------------------------------------------------
-			reportSimpleGrid.Query="SELECT "+DbHelper.Concat("students.LName","', '","students.FName")+" StudentName,evaluation.DateEval,"
-				+SchoolCourses.GetSqlCourseID("courses")+","+DbHelper.Concat("instructors.LName","', '","instructors.FName")+" InstructorName,"
+			reportSimpleGrid.Query="SELECT "+DbHelper.NameLF("students","ProvNum")+" StudentName,evaluation.DateEval,"
+				+SchoolCourses.GetSqlCourseID("courses")+","+DbHelper.NameLF("instructors","ProvNum")+" InstructorName,"
 			  +"evaluation.EvalTitle,gradeScales.ScaleType,evaluation.OverallGradeShowing,evaluation.OverallGradeNumber";
 			reportSimpleGrid.Query+=" FROM evaluation"
 			  +" INNER JOIN provider students ON evaluation.StudentNum=students.ProvNum"

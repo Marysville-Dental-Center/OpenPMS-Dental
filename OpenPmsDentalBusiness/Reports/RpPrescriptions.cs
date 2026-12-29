@@ -10,8 +10,7 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetTable(MethodBase.GetCurrentMethod(),isRadioPatient,inputText,listClinicNums);
 			}
-			string query="SELECT CONCAT(CONCAT(CONCAT(CONCAT(patient.LName,', '),patient.FName),"+
-				"' '),patient.MiddleI),rxpat.rxdate,"
+			string query="SELECT "+DbHelper.NameLFM("patient")+",rxpat.rxdate,"
 				+"rxpat.drug,rxpat.sig,rxpat.disp,provider.abbr FROM rxpat "
 				+"INNER JOIN patient ON patient.patnum=rxpat.patnum "
 				+"LEFT JOIN provider ON provider.provnum=rxpat.provnum "//a prescription whose provider is not in the database is shown too

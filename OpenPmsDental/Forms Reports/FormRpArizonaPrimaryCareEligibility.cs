@@ -107,7 +107,7 @@ namespace OpenPmsDental {
 					//"CASE p.Race WHEN "+((int)PatientRaceOld.Asian)+" THEN 'A' WHEN "+((int)PatientRaceOld.HispanicLatino)+" THEN 'H' "+
 					//  "WHEN "+((int)PatientRaceOld.HawaiiOrPacIsland)+" THEN 'P' WHEN "+((int)PatientRaceOld.AfricanAmerican)+" THEN 'B' "+
 					//  "WHEN "+((int)PatientRaceOld.AmericanIndian)+" THEN 'I' WHEN "+((int)PatientRaceOld.White)+" THEN 'W' ELSE 'O' END PatRace,"+
-					"CONCAT(CONCAT(TRIM(p.Address),' '),TRIM(p.Address2)) HouseholdAddress,"+//Patient address
+					"CONCAT(CONCAT(TRIM(COALESCE(p.Address,'')),' '),TRIM(COALESCE(p.Address2,''))) HouseholdAddress,"+//Patient address
 					"p.City HouseholdCity,"+//Household residence city
 					"p.State HouseholdState,"+//Household residence state
 					"p.Zip HouseholdZip,"+//Household residence zip code

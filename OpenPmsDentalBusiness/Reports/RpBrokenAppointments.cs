@@ -59,7 +59,7 @@ namespace OpenPmsDentalBusiness {
 				if(brokenApptOption==BrokenApptProcedure.Both) {//Show code when running for both.
 					queryBrokenApts+="procedurecode.ProcCode,";
 				}
-				queryBrokenApts+=DbHelper.Concat("patient.LName","', '","patient.FName")+" Patient, "
+				queryBrokenApts+=DbHelper.NameLF("patient")+" Patient, "
 				+"procedurelog.ProcFee ProcFee ";
 				if(hasClinicsEnabled) {
 					queryBrokenApts+=",COALESCE(clinic.Description,'"+POut.String(Lans.g("FormRpBrokenAppointments","Unassigned"))+"') ClinicDesc ";
@@ -97,7 +97,7 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		private static string ByAdjustmentsQuery(bool hasClinicsEnabled,DateTime dateStart,DateTime dateEnd,string whereProv,string whereClin,List<long> listAdj) {
-			string queryBrokenApts="SELECT adjustment.AdjDate AdjDate,provider.Abbr Provider,"+DbHelper.Concat("patient.LName","', '","patient.FName")+" Patient,"
+			string queryBrokenApts="SELECT adjustment.AdjDate AdjDate,provider.Abbr Provider,"+DbHelper.NameLF("patient")+" Patient,"
 					+"adjustment.AdjAmt AdjAmt,adjustment.AdjNote AdjNote ";
 				if(hasClinicsEnabled) {
 					queryBrokenApts+=",COALESCE(clinic.Description,'"+POut.String(Lans.g("FormRpBrokenAppointments","Unassigned"))+"') ClinicDesc ";
@@ -126,7 +126,7 @@ namespace OpenPmsDentalBusiness {
 
 		private static string ByApptStatusQuery(bool hasClinicsEnabled,DateTime dateStart,DateTime dateEnd,string whereProv,string whereClin) {
 			string queryBrokenApts="SELECT "+DbHelper.DateTFormatColumn("appointment.AptDateTime","%m/%d/%Y %H:%i:%s")+" AptDateTime, "
-					+""+DbHelper.Concat("patient.LName","', '","patient.FName")+" Patient,doctor.Abbr Doctor,hygienist.Abbr Hygienist, "
+					+DbHelper.NameLF("patient")+" Patient,doctor.Abbr Doctor,hygienist.Abbr Hygienist, "
 					+"appointment.IsHygiene IsHygieneApt ";
 				if(hasClinicsEnabled) {
 					queryBrokenApts+=",COALESCE(clinic.Description,'"+POut.String(Lans.g("FormRpBrokenAppointments","Unassigned"))+"') ClinicDesc ";//Coalesce is Oracle compatible

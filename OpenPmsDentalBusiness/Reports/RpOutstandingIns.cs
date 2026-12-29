@@ -32,7 +32,7 @@ namespace OpenPmsDentalBusiness {
 				insplan.GroupNum, 
 				insplan.GroupName,
 				inssub.SubscriberID SubID,"
-				+DbHelper.Concat("sub.LName","', '","sub.FName")+@" SubName, 
+				+DbHelper.NameLF("sub")+@" SubName, 
 				sub.Birthdate SubDOB,				
 				patient.FName PatFName, 
 				patient.LName PatLName, 

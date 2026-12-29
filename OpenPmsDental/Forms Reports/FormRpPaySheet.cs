@@ -412,7 +412,7 @@ namespace OpenPmsDental{
 			queryObject.GetColumnDetail("Date").StringFormat="d";
 			if(isInsurance) {
 				AddColumn("Carrier",150,"Carrier");
-				AddColumnOfWords("Patient Name",lengthName,x => x.GetText("Patient")+(x.GetNum("PatientCount")>1 ? "*" : ""));
+				AddColumnOfWords("Patient Name",lengthName,x => x.GetNum("PatientCount")>1 ? x.GetText("Patient").TrimEnd()+"*" : x.GetText("Patient"));
 			}
 			else {
 				AddColumn("Paying Patient",lengthName,"Patient");

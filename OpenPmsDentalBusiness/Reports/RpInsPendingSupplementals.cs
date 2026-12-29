@@ -49,7 +49,7 @@ namespace OpenPmsDentalBusiness {
 		public static string GetQuery(List<long> listClinicNums,PendingSupplementalFilter filter,DateTime dateFrom,DateTime dateTo) {
 			Meth.NoCheckMiddleTierRole();
 			string query="SELECT claimproc.ClaimProcNum,claimproc.ClaimNum,claimproc.PatNum,claimproc.ProcNum,claimproc.ProcDate,"
-				+"CONCAT(patient.LName,', ',patient.FName) PatName,COALESCE(carrier.CarrierName,'') CarrierName,claimproc.ClinicNum,"
+				+DbHelper.NameLF("patient")+" PatName,COALESCE(carrier.CarrierName,'') CarrierName,claimproc.ClinicNum,"
 				+"claimproc.InsEstTotalOverride Amount,COALESCE(claim.DateSent,"+POut.Date(DateTime.MinValue)+") DateSent "
 				+"FROM claimproc "
 				+"INNER JOIN patient ON patient.PatNum=claimproc.PatNum "

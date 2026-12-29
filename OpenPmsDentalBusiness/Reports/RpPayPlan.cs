@@ -67,8 +67,9 @@ namespace OpenPmsDentalBusiness {
 			List<long> listHiddenUnearnedDefNums=ReportsComplex.RunFuncOnReportServer(() => 
 				Defs.GetDefsNoCache(DefCat.PaySplitUnearnedType).FindAll(x => !string.IsNullOrEmpty(x.ItemValue)).Select(x => x.DefNum).ToList()
 			);
-			string command="SELECT COALESCE(guar.FName,pat.FName) FName,COALESCE(guar.LName,pat.LName) LName,COALESCE(guar.MiddleI,pat.MiddleI) MiddleI," 
-				+"PlanNum,COALESCE(guar.Preferred,pat.Preferred) Preferred,PlanNum,payplan.PayPlanNum,payplan.IsDynamic,COALESCE((SELECT SUM(Principal+Interest) FROM payplancharge " 
+			//The guarantor's name whole, or the patient's whole when there is no guarantor: a part that the guarantor does not have is not the patient's.
+			string command="SELECT IF(guar.PatNum IS NULL,pat.FName,guar.FName) FName,IF(guar.PatNum IS NULL,pat.LName,guar.LName) LName,IF(guar.PatNum IS NULL,pat.MiddleI,guar.MiddleI) MiddleI,"
+				+"PlanNum,IF(guar.PatNum IS NULL,pat.Preferred,guar.Preferred) Preferred,PlanNum,payplan.PayPlanNum,payplan.IsDynamic,COALESCE((SELECT SUM(Principal+Interest) FROM payplancharge " 
 				+"WHERE payplancharge.PayPlanNum=payplan.PayPlanNum AND payplancharge.ChargeType="
 				+POut.Int((int)PayPlanChargeType.Debit)+" "//for v1, debits are the only ChargeType.
 				+"AND ChargeDate <= "+datesql+@"),0) '_accumDue', ";

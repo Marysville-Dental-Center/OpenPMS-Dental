@@ -126,17 +126,17 @@ namespace OpenPmsDental {
 					command = SetPatientBaseSelect();
 					if(checkGroupByFamily.Checked) {
 						command+=" INNER JOIN patient familymembers on familymembers.Guarantor=patient.Guarantor AND "+patStat.Replace("patient.","familymembers.");
-						command+=" WHERE CONCAT(CONCAT(CONCAT(CONCAT(familymembers.LName,', '),familymembers.FName),' '),familymembers.MiddleI) >= ";
+						command+=" WHERE "+DbHelper.NameLFM("familymembers")+" >= ";
 					}
 					else {
-						command+=" WHERE CONCAT(CONCAT(CONCAT(CONCAT(patient.LName,', '),patient.FName),' '),patient.MiddleI) >= ";
+						command+=" WHERE "+DbHelper.NameLFM("patient")+" >= ";
 					}
 					command+="'"+POut.String(textStartName.Text)+"'";
 					if(checkGroupByFamily.Checked) {
-						command+=" AND CONCAT(CONCAT(CONCAT(CONCAT(familymembers.LName,', '),familymembers.FName),' '),familymembers.MiddleI) <= ";
+						command+=" AND "+DbHelper.NameLFM("familymembers")+" <= ";
 					}
 					else {
-						command+=" AND CONCAT(CONCAT(CONCAT(CONCAT(patient.LName,', '),patient.FName),' '),patient.MiddleI) <= ";
+						command+=" AND "+DbHelper.NameLFM("patient")+" <= ";
 					}
 					command+="'"+POut.String(textEndName.Text)+"'";
 					if(checkGroupByFamily.Checked) {
@@ -151,7 +151,7 @@ namespace OpenPmsDental {
 					if(checkGroupByFamily.Checked) {
 						command+=" GROUP BY patient.Guarantor ";
 					}
-					command+=" ORDER BY CONCAT(CONCAT(CONCAT(CONCAT(patient.LName,', '),patient.FName),' '),patient.MiddleI)";
+					command+=" ORDER BY "+DbHelper.NameLFM("patient");
 					buildLabelTable(command);
 					break;
 				//
@@ -249,7 +249,7 @@ namespace OpenPmsDental {
 
 		///<summary>The carriers from one name with its address to another, both included, or those with one name and address when there is no end.</summary>
 		public static string GetQueryCarriers(string nameAddrStart,string nameAddrEnd=null) {
-			string nameAddr=DbHelper.Concat("carrier.CarrierName","carrier.Address");
+			string nameAddr=DbHelper.Concat("carrier.CarrierName",DbHelper.NamePart("carrier","Address"));
 			string command="SELECT carrier.CarrierName,carrier.Address,carrier.Address2,carrier.City,carrier.State,carrier.Zip FROM carrier WHERE "+nameAddr;
 			if(nameAddrEnd==null) {
 				return command+"='"+POut.String(nameAddrStart)+"'";

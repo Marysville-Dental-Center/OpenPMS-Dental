@@ -20,7 +20,7 @@ namespace OpenPmsDentalBusiness {
 				+", @CarrierName='%"+POut.String(carrierText)+"%';";
 				if(writeoffType==PPOWriteoffDateCalc.InsPayDate) {
 					queryText+=@"SELECT MIN(claimproc.DateCP),
-					CONCAT(CONCAT(CONCAT(CONCAT(patient.LName,', '),patient.FName),' '),patient.MiddleI),
+					"+DbHelper.NameLFM("patient")+@",
 					carrier.CarrierName,
 					COALESCE(GROUP_CONCAT(DISTINCT provider.Abbr ORDER BY provider.Abbr SEPARATOR ', '),''),
 					SUM(claimproc.FeeBilled),
@@ -42,7 +42,7 @@ namespace OpenPmsDentalBusiness {
 				}
 				else if(writeoffType==PPOWriteoffDateCalc.ProcDate){//use procedure date
 					queryText+=@"SELECT MIN(claimproc.ProcDate),
-					CONCAT(CONCAT(CONCAT(CONCAT(patient.LName,', '),patient.FName),' '),patient.MiddleI),
+					"+DbHelper.NameLFM("patient")+@",
 					carrier.CarrierName,
 					COALESCE(GROUP_CONCAT(DISTINCT provider.Abbr ORDER BY provider.Abbr SEPARATOR ', '),''),
 					SUM(claimproc.FeeBilled),
@@ -64,7 +64,7 @@ namespace OpenPmsDentalBusiness {
 				}
 				else  {//writeoffType==PPOWriteoffDateCalc.ClaimPayDate
 					queryText+=@"SELECT MIN(claimsnapshot.DateTEntry),
-					CONCAT(CONCAT(CONCAT(CONCAT(patient.LName,', '),patient.FName),' '),patient.MiddleI),
+					"+DbHelper.NameLFM("patient")+@",
 					carrier.CarrierName,
 					COALESCE(GROUP_CONCAT(DISTINCT provider.Abbr ORDER BY provider.Abbr SEPARATOR ', '),''),
 					SUM(claimproc.FeeBilled),

@@ -39,7 +39,7 @@ namespace OpenPmsDentalBusiness {
 			}
 			string queryIns=
 				@"SELECT claimproc.DateCP,carrier.CarrierName,MAX("
-					+DbHelper.Concat("patient.LName","', '","patient.FName","' '","patient.MiddleI")+@") lfname,GROUP_CONCAT(DISTINCT provider.Abbr) Provider, ";
+					+DbHelper.NameLFM("patient")+@") lfname,GROUP_CONCAT(DISTINCT provider.Abbr) Provider, ";
 			if(hasClinicsEnabled) {
 				queryIns+="clinic.Abbr Clinic, ";
 			}
@@ -117,7 +117,7 @@ namespace OpenPmsDentalBusiness {
 			//patient payments-----------------------------------------------------------------------------------------
 			//the selected columns have to remain in this order due to the way the report complex populates the returned sheet
 			string queryPat="SELECT payment.PayDate DatePay,"
-				+"MAX("+DbHelper.Concat("patient.LName","', '","patient.FName","' '","patient.MiddleI")+") lfname,GROUP_CONCAT(DISTINCT provider.Abbr),";
+				+"MAX("+DbHelper.NameLFM("patient")+") lfname,GROUP_CONCAT(DISTINCT provider.Abbr),";
 			if(hasClinicsEnabled) {
 				queryPat+="IF(clinic.IsHidden,CONCAT(clinic.Abbr,'("+POut.String(Lans.g("FormRpPaySheet","hidden"))+")'),clinic.Abbr) clinicAbbr,";
 			}

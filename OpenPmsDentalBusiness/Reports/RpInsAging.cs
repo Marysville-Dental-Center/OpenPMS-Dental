@@ -21,10 +21,10 @@ namespace OpenPmsDentalBusiness {
 			string patOrGuar=(rpo.IsGroupByFam?"guar":"patient");
 			string command="SELECT guarAging.PatNum,";
 			if(ReportsComplex.RunFuncOnReportServer(() => Prefs.GetBoolNoCache(PrefName.ReportsShowPatNum))) {
-				command+=DbHelper.Concat("guarAging.PatNum","' - '","guarAging.LName","', '","guarAging.FName","' '","guarAging.MiddleI");
+				command+=DbHelper.Concat("guarAging.PatNum","' - '",DbHelper.NameLFM("guarAging"));
 			}
 			else {
-				command+=DbHelper.Concat("guarAging.LName","', '","guarAging.FName","' '","guarAging.MiddleI");
+				command+=DbHelper.NameLFM("guarAging");
 			}
 			command+=@" PatName,"+(rpo.IsDetailedBreakdown ? "guarAging.CarrierName,guarAging.CarrierNum,guarAging.GroupName,guarAging.PlanNum," : "")
 				+@"guarAging.InsPayEst_0_30,guarAging.InsPayEst_31_60,guarAging.InsPayEst_61_90,guarAging.InsPayEst_90,guarAging.InsPayEst_Total

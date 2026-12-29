@@ -139,7 +139,7 @@ namespace OpenPmsDentalBusiness {
 			}
 			//COUNT(DISTINCT ...): the note joins can return a procedure more than once (the same-day join once per noted procedure of that day), which
 			//made 24.3 show a single procedure as "Multiple procedures" with no code.
-			string command=@"SELECT MAX(procedurelog.ProcDate) ProcDate,MAX(CONCAT(CONCAT(patient.LName, ', '),patient.FName)) PatName,procedurelog.PatNum,
+			string command=@"SELECT MAX(procedurelog.ProcDate) ProcDate,MAX("+DbHelper.NameLF("patient")+@") PatName,procedurelog.PatNum,
 				(CASE WHEN COUNT(DISTINCT procedurelog.ProcNum)=1 THEN MAX(procedurecode.ProcCode) ELSE '' END) ProcCode,
 				(CASE WHEN COUNT(DISTINCT procedurelog.ProcNum)=1 THEN MAX(procedurecode.Descript) ELSE '"+Lans.g("FormRpProcNote","Multiple procedures")+@"' END) Descript,
 				(CASE WHEN COUNT(DISTINCT procedurelog.ProcNum)=1 THEN MAX(procedurelog.ToothNum) ELSE '' END) ToothNum,

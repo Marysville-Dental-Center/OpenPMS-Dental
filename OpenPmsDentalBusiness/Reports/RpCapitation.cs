@@ -11,8 +11,8 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetTable(MethodBase.GetCurrentMethod(),dateStart,dateEnd,textCarrier,isMedicalOrClinic,listClinicNums);
 			}			
-			string queryString=@"SELECT carrier.CarrierName,CONCAT(CONCAT(patSub.LName,', '),patSub.FName) 
-				,patSub.SSN,CONCAT(CONCAT(patPat.LName,', '),patPat.FName)
+			string queryString=@"SELECT carrier.CarrierName,"+DbHelper.NameLF("patSub")+@" 
+				,patSub.SSN,"+DbHelper.NameLF("patPat")+@"
 				,patPat.Birthdate,procedurecode.ProcCode,procedurecode.Descript";
 			if(!isMedicalOrClinic) {
 				queryString+=",procedurelog.ToothNum,procedurelog.Surf";

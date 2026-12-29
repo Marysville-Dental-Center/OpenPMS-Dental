@@ -25,7 +25,7 @@ namespace OpenPmsDentalBusiness {
 			string query="SET @FromDate="+POut.Date(dateStart)+", @ToDate="+POut.Date(dateEnd)+";";
 			if(writeoffPayType==PPOWriteoffDateCalc.InsPayDate) {
 				query+="SELECT "+DbHelper.DtimeToDate("claimproc.DateCP")+" date,"
-					+DbHelper.Concat("patient.LName","', '","patient.FName","' '","patient.MiddleI")+","
+					+DbHelper.NameLFM("patient")+","
 					+DbHelper.GroupConcat("carrier.CarrierName",distinct:true,orderby:true,separator:", ")+" CarrierName,"
 					+"provider.Abbr,";
 				if(hasClinicsEnabled) {
@@ -50,7 +50,7 @@ namespace OpenPmsDentalBusiness {
 			}
 			else if(writeoffPayType==PPOWriteoffDateCalc.ProcDate) {	//Means PPOWiteoffDateCalc==ProcDate, so we use the procedure date.
 				query+="SELECT "+DbHelper.DtimeToDate("claimproc.ProcDate")+" date, "
-					+DbHelper.Concat("patient.LName","', '","patient.FName","' '","patient.MiddleI")+", "
+					+DbHelper.NameLFM("patient")+", "
 					+DbHelper.GroupConcat("carrier.CarrierName",distinct:true,orderby:true,separator:", ")+" CarrierName, "
 					+"provider.Abbr,";
 				if(hasClinicsEnabled) {
@@ -85,7 +85,7 @@ namespace OpenPmsDentalBusiness {
 									FROM(
 										SELECT -- estimates
 											DATE(claimsnapshot.DateTEntry) 'date',
-											CONCAT(patient.LName,', ',patient.FName,' ',patient.MiddleI) patient,
+											{DbHelper.NameLFM("patient")} patient,
 											GROUP_CONCAT(DISTINCT carrier.CarrierName ORDER BY carrier.CarrierName SEPARATOR ', ') CarrierName,
 											provider.Abbr,
 											IF(clinic.IsHidden,CONCAT(clinic.Abbr,'({POut.String(Lans.g("FormRpWriteoffSheet","hidden"))})'),clinic.Abbr) Clinic,		
@@ -112,7 +112,7 @@ namespace OpenPmsDentalBusiness {
 									
 										SELECT -- adjustments
 											claimproc.DateCP as 'date',
-											CONCAT(patient.LName,', ',patient.FName,' ',patient.MiddleI) patient,
+											{DbHelper.NameLFM("patient")} patient,
 											GROUP_CONCAT(DISTINCT carrier.CarrierName ORDER BY carrier.CarrierName SEPARATOR ', ') CarrierName,
 											provider.Abbr,
 											IF(clinic.IsHidden,CONCAT(clinic.Abbr,'({POut.String(Lans.g("FormRpWriteoffSheet","hidden"))})'),clinic.Abbr) Clinic,

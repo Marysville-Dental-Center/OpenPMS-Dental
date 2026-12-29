@@ -56,7 +56,7 @@ namespace OpenPmsDentalBusiness {
 			}
 			command+="(CASE WHEN claim.ClaimStatus='U' THEN 'Unsent' WHEN "
 				+"claim.ClaimStatus='H' THEN 'Hold' WHEN claim.ClaimStatus='I' THEN 'InProc' WHEN claim.ClaimStatus='W' THEN 'WaitQ' ELSE claim.ClaimStatus END) AS ClaimStatus, "
-				+"CONCAT(CONCAT(CONCAT(CONCAT(patient.LName,', '),patient.FName),' '),patient.MiddleI) as 'Patient Name',carrier.CarrierName"
+				+DbHelper.NameLFM("patient")+" as 'Patient Name',carrier.CarrierName"
 				+",claim.ClaimFee,"
 				//One code for each procedure: a procedure can have several claimprocs on a claim (a supplemental payment, for example).
 				+"(SELECT GROUP_CONCAT(proccode.ProcCode ORDER BY proc.ProcDate,proccode.ProcCode,proc.ProcNum SEPARATOR ', ') "

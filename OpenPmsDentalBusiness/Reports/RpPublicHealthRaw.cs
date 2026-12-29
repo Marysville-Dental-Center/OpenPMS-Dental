@@ -14,7 +14,7 @@ namespace OpenPmsDentalBusiness {
 			Meth.NoCheckMiddleTierRole();
 			string adjTypes=string.Join(",",listAdjTypes.Select(x => POut.Long(x)));
 			return @"SELECT patient.PatNum,COALESCE(done.ProcDate,broken.AdjDate) AS ProcDate,
-				COALESCE(CONCAT(CONCAT(provider.LName,', '),provider.FName),'') AS ProvName,
+				COALESCE("+DbHelper.NameLF("provider","ProvNum")+@",'') AS ProvName,
 				patient.County,county.CountyCode,
 				site.Description AS gradeschool,site.Note AS schoolCode,patient.GradeLevel,patient.Birthdate,
 				COALESCE((SELECT GROUP_CONCAT(DISTINCT CASE

@@ -830,7 +830,7 @@ namespace OpenPmsDentalBusiness {
 			}
 			string command="SELECT "
 				+"procedurelog.ProcDate Date, "
-				+"CONCAT(CONCAT(CONCAT(CONCAT(patient.LName, ', '),patient.FName),' '),patient.MiddleI) namelf, "
+				+DbHelper.NameLFM("patient")+" namelf, "
 				+"procedurecode.Descript Description, "
 				+"provider.Abbr, "
 				+"procedurelog.ClinicNum Clinic, "
@@ -868,7 +868,7 @@ namespace OpenPmsDentalBusiness {
 			}
 			command="SELECT "
 				+"adjustment.AdjDate Date, "
-				+"CONCAT(CONCAT(CONCAT(CONCAT(patient.LName, ', '),patient.FName),' '),patient.MiddleI) namelf, "
+				+DbHelper.NameLFM("patient")+" namelf, "
 				+"definition.ItemName Description, "
 				+"provider.Abbr, "
 				+"adjustment.ClinicNum Clinic, "
@@ -904,7 +904,7 @@ namespace OpenPmsDentalBusiness {
 			//PPO Insurance Pay Date
 			if(writeoffType==PPOWriteoffDateCalc.InsPayDate) {
 				command="SELECT claimproc.DateCP Date, "
-					+"CONCAT(CONCAT(CONCAT(CONCAT(patient.LName,', '),patient.FName),' '),patient.MiddleI) namelf, "
+					+DbHelper.NameLFM("patient")+" namelf, "
 					+"CONCAT(CONCAT(procedurecode.AbbrDesc,' '),carrier.CarrierName) Description, "//AbbrDesc might be null, which is ok.
 					+"provider.Abbr, "
 					+"claimproc.ClinicNum Clinic, "
@@ -931,7 +931,7 @@ namespace OpenPmsDentalBusiness {
 			//Procedure Date
 			else if(writeoffType==PPOWriteoffDateCalc.ProcDate) {
 				command="SELECT claimproc.ProcDate Date,"
-					+"CONCAT(CONCAT(CONCAT(CONCAT(patient.LName,', '),patient.FName),' '),patient.MiddleI) namelf,"
+					+DbHelper.NameLFM("patient")+" namelf,"
 					+"CONCAT(CONCAT(procedurecode.AbbrDesc,' '),carrier.CarrierName) Description,"
 					+"provider.Abbr,"
 					+"claimproc.ClinicNum Clinic,"
@@ -960,7 +960,7 @@ namespace OpenPmsDentalBusiness {
 				//Every line of a claim counts, also an amount "by total" that belongs to no procedure, by its own clinic and provider.
 				command="SELECT provider.Abbr, claimsnapshot.DateTEntry Date, "
 					+"-("+DbHelper.IfNull("NULLIF(claimsnapshot.WriteOff, -1)","0",false)+") WriteOffEst, "
-					+"CONCAT(CONCAT(CONCAT(CONCAT(patient.LName,', '),patient.FName),' '),patient.MiddleI) namelf, "
+					+DbHelper.NameLFM("patient")+" namelf, "
 					+"CONCAT(COALESCE(CONCAT(procedurecode.AbbrDesc,' '),''),COALESCE(carrier.CarrierName,'')) Description, "//both might be null, which is ok.
 					+"claimproc.ClinicNum Clinic, "
 					+"claimproc.ClaimProcNum, "
@@ -1003,7 +1003,7 @@ namespace OpenPmsDentalBusiness {
 			}
 			command="SELECT "
 				+"paysplit.DatePay Date, "
-				+"CONCAT(CONCAT(CONCAT(CONCAT(patient.LName,', '),patient.FName),' '),patient.MiddleI) namelf, "
+				+DbHelper.NameLFM("patient")+" namelf, "
 				+"definition.ItemName Description, "
 				+"IFNULL(provider.Abbr,'Unearned') Abbr, "
 				+"paysplit.ClinicNum Clinic, "
@@ -1044,7 +1044,7 @@ namespace OpenPmsDentalBusiness {
 			}
 			command="SELECT "
 				+"claimpayment.CheckDate Date, "
-				+"CONCAT(CONCAT(CONCAT(CONCAT(patient.LName,', '),patient.FName),' '),patient.MiddleI) namelf, "
+				+DbHelper.NameLFM("patient")+" namelf, "
 				+"carrier.CarrierName Description, "
 				+"provider.Abbr, "
 				+"claimproc.ClinicNum Clinic, "
@@ -1085,7 +1085,7 @@ namespace OpenPmsDentalBusiness {
 					whereClin=Clinics.GetAndInClinics("claimproc.ClinicNum",listClinicNums);
 				}
 				command="SELECT claimproc.DateCP Date, "
-					+"CONCAT(CONCAT(CONCAT(CONCAT(patient.LName,', '),patient.FName),' '),patient.MiddleI) namelf, "
+					+DbHelper.NameLFM("patient")+" namelf, "
 					+"CONCAT(COALESCE(CONCAT(procedurecode.AbbrDesc,' '),''),COALESCE(carrier.CarrierName,'')) Description, "//AbbrDesc might be null, which is ok.
 					+"provider.Abbr, "
 					+"claimproc.ClinicNum Clinic, "
@@ -1376,9 +1376,9 @@ namespace OpenPmsDentalBusiness {
 				CalendarDate, 
 				IF(clinic.IsHidden,CONCAT(clinic.Abbr,'("+POut.String(Lans.g("FormRpProdInc","hidden"))+@")'),clinic.Abbr) AS ClinicName, 
 				details.PatNum, 
-				CONCAT(patient.Lname, ', ', patient.FName) AS PatName, 
+				"+DbHelper.NameLF("patient")+@" AS PatName, 
 				procedurecode.ProcCode, 
-				CONCAT(provider.Lname, ', ', provider.FName) AS ProvName, 
+				"+DbHelper.NameLF("provider","ProvNum")+@" AS ProvName, 
 				UCR, 
 				OrigEstWO, 
 				EstVsActualWO, 

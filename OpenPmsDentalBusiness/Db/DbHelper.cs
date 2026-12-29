@@ -97,6 +97,26 @@ namespace OpenPmsDentalBusiness {
 			}
 		}
 
+		///<summary>"LName, FName MiddleI" of the patient that the query calls so. A part that was never filled in counts as empty: old rows can have NULL there, and CONCAT gives nothing at all then. Without
+		///a middle initial the space stays at the end, as it always did. NULL when the join found no patient.</summary>
+		public static string NameLFM(string table) {
+			return GetNameSql(table,"PatNum",",' ',"+NamePart(table,"MiddleI"));
+		}
+
+		///<summary>"LName, FName" of the patient that the query calls so, or of a provider with columnKey "ProvNum". See NameLFM for a part that was never filled in.</summary>
+		public static string NameLF(string table,string columnKey="PatNum") {
+			return GetNameSql(table,columnKey,"");
+		}
+
+		private static string GetNameSql(string table,string columnKey,string more) {
+			return "(CASE WHEN "+table+"."+columnKey+" IS NULL THEN NULL ELSE CONCAT("+NamePart(table,"LName")+",', ',"+NamePart(table,"FName")+more+") END)";
+		}
+
+		///<summary>A column of text, empty where it was never filled in.</summary>
+		public static string NamePart(string table,string column) {
+			return "COALESCE("+table+"."+column+",'')";
+		}
+
 		///<summary>Specify column for equivalent of "GROUP_CONCAT(column)" in MySQL. Adds DISTINCT (MySQL only) and ORDERBY and SEPARATOR as specified.
 		///SEPARATOR not used for Oracle.
 		///Call using parameters by name, example: GroupConcat(column,distinct:true,separator:" | ").</summary>

@@ -42,7 +42,7 @@ namespace OpenPmsDentalBusiness {
 		{
 			Meth.NoCheckMiddleTierRole();
 			string query="SELECT procedurelog.ProcDate,"
-			  +DbHelper.Concat("patient.LName","', '","patient.FName","' '","patient.MiddleI")+" "
+			  +DbHelper.NameLFM("patient")+" "
 			  +"AS plfname, procedurecode.ProcCode,";
 			if(!isAnyClinicMedical) {
 				query+="procedurelog.ToothNum,";

@@ -35,7 +35,7 @@ namespace OpenPmsDentalBusiness {
 			string command=@"SET @ReportingDateStart = CONCAT("+year+@",'-','01','-','01'), @ReportingDateEnd = CONCAT("+year+@",'-','12','-','31');
 				SET @PatientDOBStart = @ReportingDateStart - INTERVAL 9 YEAR, @PatientDOBEnd = @ReportingDateEnd - INTERVAL 6 YEAR;
 				SELECT (CASE WHEN (SELECT COUNT(*) FROM provider provider2 WHERE provider2.LName=provider.LName)>1 #two of the same name: with the first name
-					THEN CONCAT(provider.LName,', ',provider.FName) ELSE provider.LName END) AS 'Provider', 
+					THEN "+DbHelper.NameLF("provider","ProvNum")+@" ELSE provider.LName END) AS 'Provider', 
 				COUNT(ColC.NumeratorPat) AS 'Numerator',
 				COUNT(ColA.DenominatorPat) AS 'Denominator',
 				FORMAT(ROUND((COALESCE(COUNT(ColC.NumeratorPat)/COUNT(ColA.DenominatorPat),0))*100,2),2) AS 'Percentage Met'

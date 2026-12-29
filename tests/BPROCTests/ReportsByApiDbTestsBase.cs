@@ -104,7 +104,8 @@ namespace BPROCTests {
 			UserClinics.RefreshCache();
 			string lName=Unique("Sampleton");
 			Patient patientA=PatientT.CreatePatient(lName:lName,fName:"Alex",middleI:"Q");
-			Patient patientB=PatientT.CreatePatient(lName:lName,fName:"Blake",middleI:"R");
+			Patient patientB=PatientT.CreatePatient(lName:lName,fName:"Blake");
+			DataCore.NonQ("UPDATE patient SET MiddleI=NULL WHERE PatNum="+POut.Long(patientB.PatNum));//as in old rows
 			InsPlan insPlan=InsPlanT.CreateInsPlan(CarrierT.CreateCarrier(Unique("Example Mutual ")).CarrierNum);
 			long adjType=DefT.CreateDefinition(DefCat.AdjTypes,Unique("Discount ")).DefNum;
 			long payType=DefT.CreateDefinition(DefCat.PaymentTypes,Unique("Check ")).DefNum;

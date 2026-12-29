@@ -353,6 +353,8 @@ namespace BPROCTests {
 				.Select(x => x["Provider"].ToString()!.Substring(lName.Length)+" "+x["Numerator"]+" of "+x["Denominator"]));
 			Assert.AreEqual(", Ann 1 of 1 / , Bob 1 of 1",rows);
 			Assert.AreEqual(1,table.Select().Count(x => x["Provider"].ToString()==lNameOther),"A name of its own is shown as before.");
+			DataCore.NonQ("UPDATE provider SET FName=NULL WHERE ProvNum="+POut.Long(provNumB));//as in old rows
+			Assert.AreEqual(1,RpDentalSealantMeasure.GetDentalSealantMeasureTable("2019").Select().Count(x => x["Provider"].ToString()==lName+", "),"A provider whose first name was never filled in has their name.");
 		}
 		#endregion Public Health
 

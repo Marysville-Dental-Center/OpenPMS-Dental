@@ -29,7 +29,7 @@ namespace OpenPmsDentalBusiness {
 				whereClin=Clinics.GetAndInClinics("paysplit.ClinicNum",listClinics);
 			}
 			//Outer Select
-			command="SELECT results.DatePay,"+DbHelper.Concat("patient.LName","', '","patient.FName","' '","patient.MiddleI")+" Patient,"
+			command="SELECT results.DatePay,"+DbHelper.NameLFM("patient")+" Patient,"
 				+"definition.ItemName,";
 			if(hasClinicsEnabled) {
 				command+="clinic.Abbr Clinic,";
@@ -266,7 +266,7 @@ namespace OpenPmsDentalBusiness {
 			if(listClinics.Count>0) {
 				whereClin="WHERE "+Clinics.GetInClinics("guar.ClinicNum",listClinics)+" ";
 			}
-			command="SELECT "+DbHelper.Concat("guar.LName","', '","guar.FName","' '","guar.MiddleI")+",";
+			command="SELECT "+DbHelper.NameLFM("guar")+",";
 			command+=DbHelper.GroupConcat("definition.ItemName",true,true,",");
 			if(hasClinicsEnabled) {
 				command+=",clinic.Abbr";
@@ -289,7 +289,7 @@ namespace OpenPmsDentalBusiness {
 			}
 			command+=whereClin;
 			command+="GROUP BY guar.PatNum HAVING ABS(Amount) > 0.005 ";//still won't work for oracle
-			command+="ORDER BY guar.LName, guar.FName, guar.MiddleI, Amount";
+			command+="ORDER BY guar.LName, guar.FName, "+DbHelper.NamePart("guar","MiddleI")+", Amount";
 			DataTable raw = ReportsComplex.RunFuncOnReportServer(() => ReportsComplex.GetTable(command));
 			return raw;
 		}

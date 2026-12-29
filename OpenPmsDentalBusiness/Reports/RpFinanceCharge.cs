@@ -13,7 +13,7 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetTable(MethodBase.GetCurrentMethod(),dateStart,dateEnd,finChargeAdjType,listProvNums,listBillingDefNums,listClinicNums);
 			}
-			string query="SELECT patient.PatNum,"+DbHelper.Concat("patient.LName","', '","patient.FName","' '","patient.MiddleI")+" PatName,patient.Preferred"
+			string query="SELECT patient.PatNum,"+DbHelper.NameLFM("patient")+" PatName,patient.Preferred"
 				+",adjustment.AdjAmt "
 				+"FROM patient "
 				+"INNER JOIN adjustment ON patient.PatNum=adjustment.PatNum "

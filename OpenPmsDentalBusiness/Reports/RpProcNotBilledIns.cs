@@ -19,10 +19,10 @@ namespace OpenPmsDentalBusiness {
 			}
 			string query="SELECT ";
 			if(PrefC.GetBool(PrefName.ReportsShowPatNum)) {
-				query+=DbHelper.Concat("CAST(patient.PatNum AS CHAR)","'-'","patient.LName","', '","patient.FName","' '","patient.MiddleI");
+				query+=DbHelper.Concat("CAST(patient.PatNum AS CHAR)","'-'",DbHelper.NameLFM("patient"));
 			}
 			else {
-				query+=DbHelper.Concat("patient.LName","', '","patient.FName","' '","patient.MiddleI");
+				query+=DbHelper.NameLFM("patient");
 			}
 			query+=@" PatientName,
 				CASE WHEN procmultivisit.ProcMultiVisitNum IS NULL THEN '"+Lans.g("enumProcStat",ProcStat.C.ToString())+@"' 

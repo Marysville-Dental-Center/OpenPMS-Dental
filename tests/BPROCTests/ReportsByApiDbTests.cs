@@ -113,9 +113,10 @@ namespace BPROCTests {
 			long payGroup=DefT.CreateDefinition(DefCat.ClaimPaymentGroups,Unique("Group ")).DefNum;
 			string lName=Unique("Sampleton");
 			Patient patientA=PatientT.CreatePatient(lName:lName,fName:"Alex",middleI:"Q");
-			Patient patientB=PatientT.CreatePatient(lName:lName,fName:"Blake",middleI:"R");
+			Patient patientB=PatientT.CreatePatient(lName:lName,fName:"Blake");
+			DataCore.NonQ("UPDATE patient SET MiddleI=NULL WHERE PatNum="+POut.Long(patientB.PatNum));//as in old rows
 			string nameA=lName+", Alex Q";
-			string nameB=lName+", Blake R";
+			string nameB=lName+", Blake ";
 			long Pay(Patient patient,long payType,DateTime date,double amount,long provNumSplit,long clinicNum,string checkNum="",bool isOnline=false,double merchantFee=0) {
 				Payment payment=PaymentT.MakePaymentNoSplits(patient.PatNum,amount,date,payType:payType);
 				if(amount!=0) {
@@ -152,7 +153,7 @@ namespace BPROCTests {
 				}
 			}
 			(string file,string pages,string title) printedDb=RunReport(() => new FormRpPaySheet(),"FormPaymentSheet_Load",Choose);
-			StringAssert.Contains(printedDb.file,nameB+"*\t");
+			StringAssert.Contains(printedDb.file,nameB.TrimEnd()+"*\t");
 			Assert.AreEqual(3,printedDb.file.Split("\r\n").Count(x => x==Defs.GetName(DefCat.PaymentTypes,payTypeCard) || x==Defs.GetName(DefCat.PaymentTypes,payTypeCheck)),
 				"Checks at the office, checks online and cards online: each type once in a table.\r\n"+printedDb.file);
 			ReportStandInTable tableIns=new ReportStandInTable("InsurancePayments","PayType","Date:Date","Carrier:Text","PatNum:Patient","Patient:Text","PatientCount:Count","ProvNums:Provider:List","ClinicNum:Clinic",

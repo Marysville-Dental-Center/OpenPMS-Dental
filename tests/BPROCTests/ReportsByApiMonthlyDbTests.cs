@@ -39,6 +39,9 @@ namespace BPROCTests {
 				count++;
 				_listPatients.Add(PatientT.CreatePatient(lName:_lName,fName:"Person"+count,middleI:"M",preferredName:count==1 ? "Kit" : "",birthDate:new DateTime(1970+count,3,1),clinicNum:clinicNum,
 					priProvNum:count%2==0 ? _provNumOther : _provNumOwn,ssn:count==1 ? "000-12-3456" : "0001234"+count));
+				if(count==2) {//as in old rows
+					DataCore.NonQ("UPDATE patient SET MiddleI=NULL WHERE PatNum="+POut.Long(_listPatients[1].PatNum));
+				}
 			}
 		}
 

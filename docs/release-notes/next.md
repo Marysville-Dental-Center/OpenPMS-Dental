@@ -1033,6 +1033,12 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - **Audit Trail:** card tokens and patients' names are no longer written in payment and card lines; offsets of overcharged plans and voids of stored payments are.
 - **Overcharged Payment Plans report:** one plan whose procedure is no longer in the database doesn't stop it any more.
 - **Adjustment of $0:** no "Not authorized" message for users who may create adjustments.
+- **Names in reports:** a patient whose middle initial or first name was never filled in, as in some old records, has their name in every report. It was blank in Adjustments, Aging of A/R, Insurance Aging,
+  Appointments, Claims Not Sent, Payments, Production and Income of a day, Procedures, Write-offs and others; the same holds for a provider or a referral source without a first name.
+  Insurance Aging stopped with an error when one of its patients had no middle initial filled in.
+- **Laser Labels:** the patients whose middle initial was never filled in have their labels. They were left out.
+- **Payment Plans** report: a guarantor without a middle initial or a preferred name had those of the patient in their name.
+- **Eligibility File and Encounter File** (Arizona Primary Care): the address of a patient whose second line was never filled in, as in some old records, is written. It was empty.
 - **Aging of A/R and Insurance Aging** open for a user who is limited to clinics and has none yet. The windows stopped with an error.
 - **Aging of A/R and Insurance Aging:** for a user who is limited to several clinics, "All" now has all of these clinics and the patients without one. Before, it had only the one they were working in, so the totals were too low.
 
@@ -1148,7 +1154,6 @@ An old database can hold an empty date in another form than Open PMS writes toda
 
 ([port note](../port-notes/BUGS-REPORTS.md))
 
-- **Adjustments report:** a patient whose middle initial was never filled in, as in some old records, has their name in the list. It was blank.
 - **A search text with an apostrophe works** (can't, O'Test) in Patient Notes, Patients - Raw, Referrals - Raw, Insurance Aging, the laser labels for insurance companies and the EHR patient list. % and _ stand for any text and any
   character, as before.
 - **Production and Income, daily,** has the clinics in the order of their numbers, what has no clinic first. Clinic 10 came before clinic 2.

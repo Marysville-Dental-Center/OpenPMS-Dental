@@ -14,7 +14,7 @@ namespace OpenPmsDentalBusiness {
 				return Meth.GetTable(MethodBase.GetCurrentMethod(),dateStart,dateEnd,listClinicNums,listProvNums,patNum);
 			}
 			string query="SELECT payplan.DatePayPlanStart,"
-				+"CONCAT(pat.LName,', ',pat.FName) AS 'patientName',CONCAT(guar.LName,', ',guar.FName) AS 'guarName',provider.Abbr AS 'provAbbr',";
+				+DbHelper.NameLF("pat")+" AS 'patientName',"+DbHelper.NameLF("guar")+" AS 'guarName',provider.Abbr AS 'provAbbr',";
 				if(PrefC.HasClinicsEnabled) {
 					//If the clinic is not hidden: get clinic.Abbr if it's not null, else use "unassigned".
 					//If hidden: get clinic.Abbr and add "(hidden)" to it. Concatenating a null w/ a non-null still produces null, so if clinic.Abbr is null, use "unassigned".

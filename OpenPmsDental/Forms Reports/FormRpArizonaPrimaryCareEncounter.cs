@@ -121,7 +121,7 @@ namespace OpenPmsDental {
 							"LOWER(f.FieldName)=LOWER('"+patientsIdNumberStr+"') "+DbHelper.LimitAnd(1)+")) PCIN, "+//Patient's Care ID Number
 						"p.BirthDate,"+//birthdate
 						"(CASE p.Gender WHEN 0 THEN 'M' WHEN 1 THEN 'F' ELSE '' END) Gender,"+//Gender
-						"CONCAT(CONCAT(p.Address,' '),p.Address2) Address,"+//address
+						"CONCAT(CONCAT(COALESCE(p.Address,''),' '),COALESCE(p.Address2,'')) Address,"+//address
 						"p.City,"+//city
 						"p.State,"+//state
 						"p.Zip,"+//zipcode
@@ -180,7 +180,7 @@ namespace OpenPmsDental {
 						"(SELECT COALESCE((SELECT pc.StateLicense FROM providerclinic pc WHERE pc.ProvNum=ap.ProvNum AND (pc.ClinicNum=0 OR pc.ClinicNum=ap.ClinicNum) "
 							+"ORDER BY pc.ClinicNum=ap.ClinicNum DESC LIMIT 1),pr.StateLicense) "
 							+"FROM appointment ap,provider pr WHERE ap.AptNum="+aptNum+" AND pr.ProvNum=ap.ProvNum LIMIT 1) PhysicianID,"+
-						"(SELECT CONCAT(CONCAT(pr.FName,' '),pr.MI) FROM provider pr,appointment ap "+
+						"(SELECT CONCAT(CONCAT(COALESCE(pr.FName,''),' '),COALESCE(pr.MI,'')) FROM provider pr,appointment ap "+
 							"WHERE ap.AptNum="+aptNum+" AND pr.ProvNum=ap.ProvNum "+DbHelper.LimitAnd(1)+") PhysicianFAndMNames,"+//Physician's first name and middle initial
 						"(SELECT pr.LName FROM provider pr,appointment ap "+
 							"WHERE ap.AptNum="+aptNum+" AND pr.ProvNum=ap.ProvNum "+DbHelper.LimitAnd(1)+") PhysicianLName "+//Physician's last name

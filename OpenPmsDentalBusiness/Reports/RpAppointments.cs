@@ -46,7 +46,7 @@ namespace OpenPmsDentalBusiness {
 			command += 
 				@"appointment.AptDateTime,
 				patient.PatNum,
-				TRIM(CONCAT(CONCAT(CONCAT(CONCAT(CONCAT(patient.LName,', '),CASE WHEN LENGTH(patient.Preferred) > 0 THEN CONCAT(CONCAT('(',patient.Preferred),') ') ELSE '' END),patient.FName), ' '),patient.MiddleI)) PatName,
+				TRIM(CONCAT(CONCAT(CONCAT(CONCAT(CONCAT("+DbHelper.NamePart("patient","LName")+@",', '),CASE WHEN LENGTH(patient.Preferred) > 0 THEN CONCAT(CONCAT('(',patient.Preferred),') ') ELSE '' END),"+DbHelper.NamePart("patient","FName")+@"), ' '),"+DbHelper.NamePart("patient","MiddleI")+@")) PatName,
 				patient.Birthdate,
 				appointment.AptDateTime,
 				LENGTH(appointment.Pattern)*5 AptLength,

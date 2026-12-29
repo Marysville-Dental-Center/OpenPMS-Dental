@@ -67,6 +67,9 @@ namespace BPROCTests {
 				DataCore.NonQ("UPDATE patient SET Preferred='"+(count==1 ? "Kit" : "")+"',Birthdate="+POut.Date(count==4 ? DateTime.MinValue : new DateTime(1970+count,3,1+count))+",Address='"+count
 					+" Example Ave',Address2='"+(count==2 ? "Unit 5" : "")+"',City='Example City',State='CA',Zip='90000',HmPhone='555-010"+count+"',WkPhone='555-011"+count+"',WirelessPhone='555-012"+count
 					+"',Email='person"+count+_lName+"@example.com',PreferRecallMethod="+(count==1 ? 0 : count)+" WHERE PatNum="+POut.Long(patient.PatNum));
+				if(count==2) {//as in old rows
+					DataCore.NonQ("UPDATE patient SET MiddleI=NULL WHERE PatNum="+POut.Long(patient.PatNum));
+				}
 				_listPatients.Add(Patients.GetPat(patient.PatNum));
 				InsSub insSub=InsSubT.CreateInsSub(patient.PatNum,insPlan.PlanNum);
 				PatPlanT.CreatePatPlan(1,patient.PatNum,insSub.InsSubNum);

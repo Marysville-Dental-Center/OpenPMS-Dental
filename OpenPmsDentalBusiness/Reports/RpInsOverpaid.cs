@@ -12,7 +12,7 @@ namespace OpenPmsDentalBusiness {
 			}
 			string query=$@"
 					SELECT 
-						CONCAT(patient.LName,', ',patient.FName) patname
+						{DbHelper.NameLF("patient")} patname
 						,procedurelog.ProcDate
 						,SUM(procedurelog.ProcFee*(procedurelog.UnitQty+procedurelog.BaseUnits)) $sumfee
 						,cp.PayAmt $PaidAndWriteoff

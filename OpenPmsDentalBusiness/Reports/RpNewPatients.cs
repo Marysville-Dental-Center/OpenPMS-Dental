@@ -19,6 +19,8 @@ namespace OpenPmsDentalBusiness {
 			string missApptProcs = String.Join(",",ProcedureCodes.GetWhere(x => new List<string>{ "D9986","D9987"}.Contains(x.ProcCode)).Select(x => x.CodeNum));
 			string addressFields = ",patient.Preferred,patient.Address,patient.Address2,patient.City,patient.State,patient.Zip ";
 			string provWhere = $" AND patient.PriProv IN({String.Join(",",listProvNums)}) ";
+			string referralFName=DbHelper.NamePart("referral","FName");
+			string referralName=$"IF(referral.ReferralNum IS NULL,NULL,CONCAT({DbHelper.NamePart("referral","LName")},IF({referralFName}='','',', '),{referralFName}))";
 			string query = $@"SET @pos=0;
 				SELECT
 				    @pos:=@pos+1 patCount,
@@ -28,7 +30,7 @@ namespace OpenPmsDentalBusiness {
 				        dateFirstProc,
 				        patient.LName,
 				        patient.FName,
-				        CONCAT(referral.LName,IF(referral.FName='','',', '),referral.FName) refname,
+				        {referralName} refname,
 				        (SELECT
 				            SUM(procedurelog.ProcFee*(procedurelog.UnitQty+procedurelog.BaseUnits))
 				        FROM procedurelog
@@ -61,7 +63,7 @@ namespace OpenPmsDentalBusiness {
 				        ON referral.ReferralNum=refattach.ReferralNum
 				    WHERE DATE(table1.dateFirstProc) BETWEEN DATE({POut.Date(dateFrom)}) AND DATE({POut.Date(dateTo)})
 						{(!hasAllProvs? provWhere : "")}{Clinics.GetAndInClinics("patient.ClinicNum",listClinicNums)}
-				    GROUP BY patient.LName,patient.FName,patient.PatNum,CONCAT(referral.LName,IF(referral.FName='','',','),referral.FName){(includeAddress? addressFields : "")}
+				    GROUP BY patient.LName,patient.FName,patient.PatNum,{referralName}{(includeAddress? addressFields : "")}
 				    ORDER BY dateFirstProc,patient.LName,patient.FName
 				) result
 				{(excludeNoProd? "HAVING $HowMuch > 0" : "")}";

@@ -57,6 +57,9 @@ namespace BPROCTests {
 					+POut.Long(count==1 ? _provNumOther : 0)+",FeeSched="+POut.Long(count==2 ? _feeSchedNum : 0)+",DateFirstVisit="+POut.Date(count==3 ? DateTime.MinValue : date)+",AddrNote='Beside the "+(count==4 ? "lake"
 					: "park")+"',MedUrgNote='"+(count==4 ? "" : "None")+"',CreditType='"+(count==1 ? "A" : "")+"',PatStatus="+(count==2 ? 2 : 0)+",Guarantor="+POut.Long(count==2 ? _listPatients[0].PatNum : patient.PatNum)
 					+",StudentStatus='"+(count==1 ? "f" : "N")+"',SSN='00012345"+count+"' WHERE PatNum="+POut.Long(patient.PatNum));
+				if(count==2) {//as in old rows
+					DataCore.NonQ("UPDATE patient SET MiddleI=NULL WHERE PatNum="+POut.Long(patient.PatNum));
+				}
 				_listPatients.Add(Patients.GetPat(patient.PatNum));
 				ProcedureT.CreateProcedure(patient,"D0120",ProcStat.C,"",50,date,provNum:_provNumOwn);
 				ProcedureT.CreateProcedure(patient,"D1110",count==4 ? ProcStat.TP : ProcStat.C,"",80,date.AddDays(20),provNum:_provNumOther);
@@ -115,7 +118,7 @@ namespace BPROCTests {
 
 		///<summary>As Patients.GetNameLF writes a name.</summary>
 		private static string GetSqlName(string table) {
-			return "(SELECT CONCAT(p.LName,',',IF(p.Preferred='','',CONCAT(' \\'',p.Preferred,'\\'')),IF(p.FName='','',CONCAT(' ',p.FName)),IF(p.MiddleI='','',CONCAT(' ',p.MiddleI))) FROM patient p WHERE p.PatNum="+table+")";
+			return "(SELECT CONCAT(p.LName,',',IF(p.Preferred='','',CONCAT(' \\'',p.Preferred,'\\'')),IF(p.FName='','',CONCAT(' ',p.FName)),IF(COALESCE(p.MiddleI,'')='','',CONCAT(' ',p.MiddleI))) FROM patient p WHERE p.PatNum="+table+")";
 		}
 
 		private const string SQL_CARRIER="(SELECT CarrierName FROM patplan,inssub,insplan,carrier WHERE patplan.PatNum=patient.PatNum AND patplan.InsSubNum=inssub.InsSubNum AND inssub.PlanNum=insplan.PlanNum"
@@ -290,11 +293,12 @@ namespace BPROCTests {
 
 		private Patient _patientOfProgram=new Patient();
 		private long _clinicNumOfProgram;
+		private string _address2OfProgram="";
 
 		private JsonObject StandInEligibility() {
 			return ReportStandIn.MakeRun("EligibilityFile",new[] { new ReportStandInTable("Patients","","PatNum:Patient","ProgramId:Text","ClinicNum:Clinic","SiteId:Text","PatientBirthdate:Date","Position:Text",
 				"Race:Text","Address:Text","Address2:Text","City:Text","State:Text","Zip:Text","HouseholdIncome:Text","PercentOfPoverty:Text","Copay:Money","DateEffective:Date","EligibilityStatus:Text")
-				.Add(_patientOfProgram.PatNum,"123456789",_clinicNumOfProgram,"12345",new DateTime(1980,2,3),"Married","HawaiiOrPacIsland","12 O'Hara St","Unit 5","Testville","AZ","85001","$12,345.60","90%",20.4m,
+				.Add(_patientOfProgram.PatNum,"123456789",_clinicNumOfProgram,"12345",new DateTime(1980,2,3),"Married","HawaiiOrPacIsland","12 O'Hara St",_address2OfProgram,"Testville","AZ","85001","$12,345.60","90%",20.4m,
 					new DateTime(2003,7,15),"A") });
 		}
 
@@ -302,7 +306,7 @@ namespace BPROCTests {
 			return ReportStandIn.MakeRun("EncounterFile",new[] { new ReportStandInTable("Visits","","AptNum:Appointment","Date:Date","PatNum:Patient","ProgramId:Text","PatientBirthdate:Date","Gender:Text","Address:Text",
 				"Address2:Text","City:Text","State:Text","Zip:Text","IsSubscriber:YesNo","Position:Text","Employment:Text","StudentStatus:Text","ProcCode:Text","Fee:Money","TotalFee:Money","AmountPaid:Money",
 				"ClinicNum:Clinic","SiteId:Text","ProvNum:Provider","StateLicense:Text","ProvFName:Text","ProvMI:Text","ProvLName:Text")
-				.Add(1L,DATE,_patientOfProgram.PatNum,"123456789",new DateTime(1980,2,3),"Male","12 O'Hara St","Unit 5","Testville","AZ","85001",true,"Married","NotEmployed","f","D0120",50m,130m,50.4m,
+				.Add(1L,DATE,_patientOfProgram.PatNum,"123456789",new DateTime(1980,2,3),"Male","12 O'Hara St",_address2OfProgram,"Testville","AZ","85001",true,"Married","NotEmployed","f","D0120",50m,130m,50.4m,
 					_clinicNumOfProgram,"12345",_provNumOwn,"LIC7","Pat","",Providers.GetFirstOrDefault(x => x.ProvNum==_provNumOwn)!.LName) });
 		}
 		#endregion The stand-in
@@ -706,8 +710,11 @@ namespace BPROCTests {
 			WindowRig.Get<ComboBoxClinicPicker>(form,"comboClinics").IsAllSelected=true;
 		}
 
-		[TestMethod]
-		public void TheTwoFilesOfAProgram_AreTheSame() {
+		[DataTestMethod]
+		[DataRow("'Unit 5'","Unit 5")]
+		[DataRow("NULL","")]//as in old rows: the first line of the address is in the files all the same
+		public void TheTwoFilesOfAProgram_AreTheSame(string address2,string address2InFile) {
+			_address2OfProgram=address2InFile;
 			Def defNoah=DefT.CreateDefinition(DefCat.PaymentTypes,"NOAH");
 			string folder=Path.Combine(Path.GetTempPath(),Unique("ReportsByApi"));
 			Directory.CreateDirectory(folder);
@@ -717,7 +724,7 @@ namespace BPROCTests {
 				DataCore.NonQ("UPDATE provider SET StateLicense='LIC7' WHERE ProvNum="+POut.Long(_provNumOwn));
 				Providers.RefreshCache();
 				_patientOfProgram=PatientT.CreatePatient("ReportFile",birthDate:new DateTime(1980,2,3),address:"12 O'Hara St",city:"Testville",zip:"85001",state:"AZ");
-				DataCore.NonQ("UPDATE patient SET Address2='Unit 5',Position=1,StudentStatus='f' WHERE PatNum="+POut.Long(_patientOfProgram.PatNum));
+				DataCore.NonQ("UPDATE patient SET Address2="+address2+",Position=1,StudentStatus='f' WHERE PatNum="+POut.Long(_patientOfProgram.PatNum));
 				foreach((string name,string value) in new[] { ("SPID#","123456789"),("Eligibility Status","A"),("Household Gross Income","$12,345.60"),("Household % of Poverty","90%") }) {
 					PatFields.Insert(new PatField { PatNum=_patientOfProgram.PatNum,FieldName=name,FieldValue=value });
 				}
@@ -754,6 +761,7 @@ namespace BPROCTests {
 					ApiRouting.FuncIsReadRoutedOverride=null;
 					string written=Run();
 					Assert.IsTrue(written.Contains("Testville"),written);
+					Assert.IsTrue(written.Contains("Hara St "+address2InFile),written);
 					RouteByApi();
 					Assert.AreEqual(written,Run());
 					Assert.AreEqual(1,_listAsked.Count,"Not one question for each patient.");
