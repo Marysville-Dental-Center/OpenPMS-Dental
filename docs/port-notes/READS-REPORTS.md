@@ -120,6 +120,9 @@ Aging of A/R has no line for a balance without a patient; a patient whose clinic
 Production and Income and Monthly Production Goal have a table "Unassigned" for each clinic that is gone (`ReportsComplex.AddClinicsGone`); the title of such a table is the same from an answer (`ReportAnswerL.GetClinicNames`).
 Tests: `ReportGoneRowsDbTests`.
 
+**Sums that end in half a cent** (old amounts can have half cents): the database adds binary numbers, so such a sum could come just below the half and be a cent less than the service's, which adds decimals. The production reports take that away before they
+add (`ReportsComplex.RoundSums`). **Net Production Detail** has its column of clinics only in a practice with clinics, as the answer has.
+
 **Tests:** `OpenPmsApiTests/ReportRunsTests.cs`, against the stand-in; `tests/Shared/ReportStandIn.cs` makes an answer from rows, `tests/Shared/ReportPages.cs` gives what a page prints and exports.
 
 ## Built: the first three reports

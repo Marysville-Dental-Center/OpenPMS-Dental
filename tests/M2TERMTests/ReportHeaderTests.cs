@@ -192,6 +192,9 @@ namespace M2TERMTests {
 		public void NetProdDetail_StandardFeeHeader_OverTheFeeColumn() {
 			DataTable table=RpProdInc.GetNetProductionDetailDataSet(_dateReport,_dateReport,GetTestProvider(),new List<Clinic>(),false,true);
 			List<string> listHeaders=TermSources.GetAddColumnHeaders(TestPaths.ReadRepoFile(TermSources.RP_NET_PROD_DETAIL));
+			if(!PrefC.HasClinicsEnabled) {
+				listHeaders.Remove("Clinic");//the window has it only with clinics
+			}
 			Assert.AreEqual(listHeaders.Count,table.Columns.Count);
 			int index=listHeaders.IndexOf("Standard Fee");
 			Assert.AreEqual("UCR",table.Columns[index].ColumnName,"The query's own column name (not shown) stays, for anything that reads it by name.");

@@ -1061,6 +1061,8 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - **Production and Income** and **Monthly Production Goal** by clinic, with all clinics chosen: what was done in a clinic that no longer exists has a table "Unassigned" of its own, after the other clinics. It was in
   the totals only, and in the daily report nowhere. In the daily report the clinic of what has none reads "Unassigned" also when a hidden clinic has no description (it read "(hidden)"), and rows of the same
   patient and day are always in the same order.
+- **Production and Income** and **Monthly Production Goal:** a total of old amounts with half a cent is no longer a cent less than its parts add up to.
+- **Net Production Detail** has no column "Clinic" in a practice without clinics; it showed the names of old clinics there.
 - **Laser Labels:** the patients whose middle initial was never filled in have their labels. They were left out.
 - **Payment Plans** report: a guarantor without a middle initial or a preferred name had those of the patient in their name.
 - **Eligibility File and Encounter File** (Arizona Primary Care): the address of a patient whose second line was never filled in, as in some old records, is written. It was empty.

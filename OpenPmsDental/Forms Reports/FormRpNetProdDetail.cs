@@ -298,7 +298,9 @@ namespace OpenPmsDental{
 				Font font=new Font("Tahoma",8,FontStyle.Regular);
 				ReportAnswerL.AddColumn(query,reportAnswerTable,"Type",80,x => GetTypeText(x.GetText("Type")),font);
 				ReportAnswerL.AddColumn(query,reportAnswerTable,"Date",70,"Date",FieldValueType.Date,font);
-				ReportAnswerL.AddColumn(query,reportAnswerTable,"Clinic",70,x => PrefC.HasClinicsEnabled ? ReportAnswerL.GetClinicAbbr(x.GetNum("ClinicNum"),"("+Lans.g("FormRpProdInc","hidden")+")") : "",font);
+				if(PrefC.HasClinicsEnabled) {
+					ReportAnswerL.AddColumn(query,reportAnswerTable,"Clinic",70,x => ReportAnswerL.GetClinicAbbr(x.GetNum("ClinicNum"),"("+Lans.g("FormRpProdInc","hidden")+")"),font);
+				}
 				ReportAnswerL.AddColumn(query,reportAnswerTable,"PatNum",70,"PatNum",FieldValueType.String,font);
 				ReportAnswerL.AddColumn(query,reportAnswerTable,"Patient",70,"Patient",FieldValueType.String,font);
 				ReportAnswerL.AddColumn(query,reportAnswerTable,"ProcCode",90,"ProcCode",FieldValueType.String,font);

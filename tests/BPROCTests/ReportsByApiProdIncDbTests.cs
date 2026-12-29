@@ -133,7 +133,7 @@ namespace BPROCTests {
 					foreach(DataRow row in RpProdInc.GetNetProductionDetailDataSet(dateFrom,dateTo,listProvs,
 						isAllClinics ? new List<Clinic>() : listClinics,isAllProvs,PrefC.GetBool(PrefName.NetProdDetailUseSnapshotToday)).Rows) {
 						string type=row["TranType"].ToString() switch { "Claim Received" => "ClaimReceived","Procedure Completed" => "ProcedureCompleted",_ => "ProductionAdjustment" };
-						string clinicName=row["ClinicName"].ToString()!;
+						string clinicName=PrefC.HasClinicsEnabled ? row["ClinicName"].ToString()! : "";
 						Clinic? clinic=listClinics.Find(x => x.ClinicNum!=0 && clinicName==x.Abbr+(x.IsHidden ? "(hidden)" : ""));
 						Provider? provider=Providers.GetFirstOrDefault(x => row["ProvName"].ToString()==x.LName+", "+x.FName);
 						List<object?> listValues=new List<object?> { type,PIn.Date(row["CalendarDate"].ToString()) };
@@ -347,6 +347,29 @@ namespace BPROCTests {
 			CollectionAssert.AreEqual(new[] { "First Unassigned Unassigned","Second Unassigned Unassigned" },
 				table.Select().Where(x => x["Name"].ToString()!.StartsWith("Tie,",StringComparison.Ordinal)).Select(x => x["Description"]+" "+x["Clinic"]+" "+x["ClinicSplit"]).ToArray());
 		}
+
+		///<summary>10.005 and 16.06 added in the database are 26.064999999999998: the report said 26.06.</summary>
+		[TestMethod]
+		public void AnAmountThatEndsInHalfACent_IsNotRoundedDownInASum() {
+			DateTime date=DATE.AddYears(-1);
+			Patient patient=PatientT.CreatePatient(lName:"Half");
+			foreach(string fee in new[] { "10.005","16.06" }) {
+				Procedure procedure=ProcedureT.CreateProcedure(patient,"Z7614",ProcStat.C,"",1,date,provNum:PrefC.GetLong(PrefName.PracticeDefaultProv));
+				DataCore.NonQ("UPDATE procedurelog SET ProcFee="+fee+",ClinicNum=0 WHERE ProcNum="+POut.Long(procedure.ProcNum));
+			}
+			List<Clinic> listClinics=Clinics.GetClinicsOfAll(Security.CurUser,"Unassigned");
+			List<Provider> listProvs=Providers.GetListReports();
+			foreach((string view,DataSet dataSet) in new[] {
+				("Monthly",RpProdInc.GetMonthlyData(date,date,listProvs,listClinics,true,true,true,false,true)),
+				("Annual",RpProdInc.GetAnnualData(date,date,listProvs,listClinics,true,true,true,false,true)),
+				("Provider",RpProdInc.GetProviderDataForClinics(date,date,listProvs,listClinics,true,true,true,PPOWriteoffDateCalc.InsPayDate)),
+				("Goal",RpProdGoal.GetData(date,date,listProvs,listClinics,true,true,PPOWriteoffDateCalc.InsPayDate)) })
+			{
+				foreach(string table in new[] { "Total","Clinic" }) {
+					Assert.AreEqual(26.07m,dataSet.Tables[table]!.Select().Sum(x => Money(x,"Production")),view+", "+table);
+				}
+			}
+		}
 		#endregion Production and Income
 
 		#region Payroll and net production
@@ -376,11 +399,11 @@ namespace BPROCTests {
 			foreach(string text in new[] { "Claim Received\t","Procedure Completed\t","Prod Adjustment\t","\tUnassigned\t","\t"+_clinicHidden.Abbr+"(hidden)\t","\tUCR\t" }) {
 				StringAssert.Contains(listAnswers[0].file,text);
 			}
+			StringAssert.Contains(listAnswers[0].file,"\tClinic\t");
+			//Without clinics no column of them, also where the rows still have their old clinic
 			Prefs.UpdateBool(PrefName.EasyNoClinics,true);
-			foreach(string table in new[] { "procedurelog","claimproc","adjustment" }) {
-				DataCore.NonQ("UPDATE "+table+" SET ClinicNum=0");
-			}
-			CompareAsEachUser("NetProductionDetail",() => new FormRpNetProdDetail(),ChooseDays("radioTransactionalHistorical"));
+			string file=CompareAsEachUser("NetProductionDetail",() => new FormRpNetProdDetail(),ChooseDays("radioTransactionalHistorical"))[0].file;
+			Assert.IsFalse(file.Contains("Clinic") || file.Contains(_clinicHidden.Abbr),file);
 		}
 
 		///<summary>With all clinics it was left out, and its production with it.</summary>

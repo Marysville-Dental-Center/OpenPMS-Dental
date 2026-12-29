@@ -49,6 +49,21 @@ namespace OpenPmsDentalBusiness {
 			return dataSet;
 		}
 
+		///<summary>The database adds amounts as binary numbers, so a sum that ends in half a cent (old amounts can have half cents) may come just below it, and a total is then a cent less than its own
+		///parts. Takes that away, in place.</summary>
+		public static void RoundSums(DataSet dataSet) {
+			Meth.NoCheckMiddleTierRole();
+			foreach(DataTable table in dataSet.Tables) {
+				foreach(DataColumn column in table.Columns.Cast<DataColumn>().Where(x => x.DataType==typeof(double))) {
+					foreach(DataRow row in table.Rows) {
+						if(row[column]!=DBNull.Value) {
+							row[column]=Math.Round((double)row[column],4);
+						}
+					}
+				}
+			}
+		}
+
 		///<summary>With all clinics: the list, then each clinic that has rows but is not in it (one that is gone), by its number, without a name. So the tables by clinic have every amount that the
 		///totals have. column: the number of the clinic in the tables of dataSet.</summary>
 		public static List<Clinic> AddClinicsGone(List<Clinic> listClinics,bool hasAllClinics,DataSet dataSet,string column) {

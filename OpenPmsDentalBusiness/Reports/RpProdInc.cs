@@ -26,6 +26,7 @@ namespace OpenPmsDentalBusiness {
 			Meth.NoCheckMiddleTierRole();
 			_hasClinics=hasClinicInfo && listClinics.Count>0;
 			DataSet dataSet=GetDailyProdIncDataSet(dateFrom,dateTo,listProvs,listClinics,hasAllProvs,hasAllClinics,isUnearnedIncluded,writeoffType,isCEMT);
+			ReportsComplex.RoundSums(dataSet);
 			listClinics=ReportsComplex.AddClinicsGone(listClinics,hasAllClinics,dataSet,"Clinic");
 			DataTable tableProduction=dataSet.Tables["tableProduction"];
 			DataTable tableAdj=dataSet.Tables["tableAdj"];
@@ -284,6 +285,7 @@ namespace OpenPmsDentalBusiness {
 				_hasClinics=true;
 			}
 			DataSet dataSet=GetDailyProdIncDataSet(dateFrom,dateTo,listProvs,listClinics,hasAllProvs,hasAllClinics,isUnearnedIncluded,writeoffType,isCEMT);
+			ReportsComplex.RoundSums(dataSet);
 			listClinics=ReportsComplex.AddClinicsGone(listClinics,hasAllClinics,dataSet,"Clinic");
 			if(hasAllProvs) {
 				listProvs=GetProvsWithRows(listProvs,dataSet);
@@ -1541,6 +1543,9 @@ namespace OpenPmsDentalBusiness {
 			if(ReportsComplex.RunFuncOnReportServer(() => Prefs.HasClinicsEnabledNoCache)) {
 				ReportsComplex.SetUnassigned(retVal,"ClinicName");
 			}
+			else {
+				retVal.Columns.Remove("ClinicName");
+			}
 			return retVal;
 		}
 
@@ -1553,6 +1558,7 @@ namespace OpenPmsDentalBusiness {
 				_hasClinics=true;
 			}
 			DataSet dataSet=GetMonthlyProdIncDataSet(dateFrom,dateTo,listProvs,listClinics,writeOffPay,hasAllProvs,hasAllClinics,hasChangeInWriteoff,isUnearnedIncluded,isCEMT);
+			ReportsComplex.RoundSums(dataSet);
 			listClinics=ReportsComplex.AddClinicsGone(listClinics,hasAllClinics,dataSet,"ClinicNum");
 			DataTable tableProduction=dataSet.Tables["tableProduction"];
 			DataTable tableAdj=dataSet.Tables["tableAdj"];
@@ -2198,6 +2204,7 @@ namespace OpenPmsDentalBusiness {
 				_hasClinics=true;
 			}
 			DataSet dataSet=GetAnnualProdIncDataSet(dateFrom,dateTo,listProvs,listClinics,writeOffPay,hasAllProvs,hasAllClinics,hasChangeInWriteoff,isUnearnedIncluded,isCEMT);
+			ReportsComplex.RoundSums(dataSet);
 			listClinics=ReportsComplex.AddClinicsGone(listClinics,hasAllClinics,dataSet,"ClinicNum");
 			DataTable tableProduction=dataSet.Tables["tableProduction"];
 			DataTable tableAdj=dataSet.Tables["tableAdj"];

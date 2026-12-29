@@ -19,6 +19,7 @@ namespace OpenPmsDentalBusiness {
 		{
 			Meth.NoCheckMiddleTierRole();
 			DataSet dataSet=GetMonthlyGoalDataSet(dateFrom,dateTo,listProvs,listClinics,hasAllProvs,hasAllClinics,writeoffPayType,isCEMT);
+			ReportsComplex.RoundSums(dataSet);
 			listClinics=ReportsComplex.AddClinicsGone(listClinics,hasAllClinics,dataSet,"ClinicNum");
 			DataTable tableProduction=dataSet.Tables["tableProduction"];
 			DataTable tableAdj=dataSet.Tables["tableAdj"];
