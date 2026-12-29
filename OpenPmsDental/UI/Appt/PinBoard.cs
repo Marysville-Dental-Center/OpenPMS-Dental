@@ -194,7 +194,7 @@ namespace OpenPmsDental.UI {
 			if(_bitmapTempPinAppt==null){
 				return;
 			}
-			e.Graphics.DrawImage(_bitmapTempPinAppt,0,0);
+			UiPixels.Draw(e.Graphics,_bitmapTempPinAppt,0,0);
 			using(Pen pen=new Pen(Color.Black,1f)){
 				e.Graphics.DrawLine(pen,0,contrTempPinAppt.Height-1,contrTempPinAppt.Width,contrTempPinAppt.Height-1);
 			}

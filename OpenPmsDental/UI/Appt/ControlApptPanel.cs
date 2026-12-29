@@ -1402,7 +1402,7 @@ namespace OpenPmsDental.UI{
 			if(_showProvBars && _bitmapProvBarsHeader!=null){
 				rectangleOnControl=new Rectangle(Round(_widthTime),0,Round(widthProvs),Round(_heightProvOpHeaders));
 				if(rectangleOnControl.IntersectsWith(e.ClipRectangle)){
-					graphics.DrawImage(_bitmapProvBarsHeader,_widthTime,0);
+					UiPixels.Draw(graphics,_bitmapProvBarsHeader,_widthTime,0);
 				}
 			}
 			//ops header-------------------------------------------------------------------------------------------------------
@@ -1410,7 +1410,7 @@ namespace OpenPmsDental.UI{
 				rectangleOnControl=new Rectangle(Round(_widthTime+widthProvs),0,_widthMainVisible,Round(_heightProvOpHeaders));
 				if(rectangleOnControl.IntersectsWith(e.ClipRectangle)){
 					rectangleSource=new Rectangle(hScrollBar1.Value,0,_widthMainVisible,Round(_heightProvOpHeaders));
-					graphics.DrawImage(_bitmapOpsHeader,_widthTime+widthProvs,0,rectangleSource,GraphicsUnit.Pixel);
+					UiPixels.Draw(graphics,_bitmapOpsHeader,_widthTime+widthProvs,0,rectangleSource);
 				}
 			}
 			//Prov bars--------------------------------------------------------------------------------------------------------
@@ -1418,7 +1418,7 @@ namespace OpenPmsDental.UI{
 				rectangleOnControl=new Rectangle(Round(_widthTime),Round(_heightProvOpHeaders),Round(widthProvs),_heightMainVisible);
 				if(rectangleOnControl.IntersectsWith(e.ClipRectangle)){
 					rectangleSource=new Rectangle(0,vScrollBar1.Value,Round(widthProvs),_heightMainVisible);
-					graphics.DrawImage(_bitmapProvBars,_widthTime,_heightProvOpHeaders,rectangleSource,GraphicsUnit.Pixel);
+					UiPixels.Draw(graphics,_bitmapProvBars,_widthTime,_heightProvOpHeaders,rectangleSource);
 				}
 			}
 			//timebars---------------------------------------------------------------------------------------------------------
@@ -1426,13 +1426,13 @@ namespace OpenPmsDental.UI{
 			rectangleOnControl=new Rectangle(0,Round(_heightProvOpHeaders),Round(_widthTime),_heightMainVisible);
 			if(_bitmapTimebarLeft!=null){ 
 				if(rectangleOnControl.IntersectsWith(e.ClipRectangle)){
-					graphics.DrawImage(_bitmapTimebarLeft,0,_heightProvOpHeaders,rectangleSource,GraphicsUnit.Pixel);
+					UiPixels.Draw(graphics,_bitmapTimebarLeft,0,_heightProvOpHeaders,rectangleSource);
 				}
 			}
 			rectangleOnControl=new Rectangle(this.Width-vScrollBar1.Width-Round(_widthTime)-1,Round(_heightProvOpHeaders),Round(_widthTime),_heightMainVisible);
 			if(_bitmapTimebarRight!=null){ 
 				if(rectangleOnControl.IntersectsWith(e.ClipRectangle)){
-					graphics.DrawImage(_bitmapTimebarRight,this.Width-vScrollBar1.Width-_widthTime-1,_heightProvOpHeaders,rectangleSource,GraphicsUnit.Pixel);
+					UiPixels.Draw(graphics,_bitmapTimebarRight,this.Width-vScrollBar1.Width-_widthTime-1,_heightProvOpHeaders,rectangleSource);
 				}
 			}
 			//practice and clinic notes in the upper left corner (Open Dental 26.2)---------------------------------------------
@@ -1467,7 +1467,7 @@ namespace OpenPmsDental.UI{
 		///<summary></summary>
 		private void TempApptSingle_Paint(object sender,PaintEventArgs e) {
 			if(_isResizingAppt){
-				e.Graphics.DrawImage(_bitmapTempApptSingle,0,0);
+				UiPixels.Draw(e.Graphics,_bitmapTempApptSingle,0,0);
 				using(Pen pen=new Pen(Color.Black,1f)){
 					//broken X
 					if(_dataRowTempAppt["AptStatus"].ToString()==((int)ApptStatus.Broken).ToString()) {
@@ -1480,7 +1480,7 @@ namespace OpenPmsDental.UI{
 				}
 			}
 			else{
-				e.Graphics.DrawImage(_bitmapTempApptSingle,0,0);
+				UiPixels.Draw(e.Graphics,_bitmapTempApptSingle,0,0);
 			}
 		}
 		#endregion Methods - Event Handlers OnPaint

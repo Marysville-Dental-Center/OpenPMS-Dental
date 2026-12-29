@@ -73,7 +73,7 @@ namespace SparksToothChart {
 				return;
 			}
 			using(Bitmap bitmap=DrawData()) {
-				e.Graphics.DrawImage(bitmap,0,0);
+				e.Graphics.DrawImage(bitmap,0,0,bitmap.Width,bitmap.Height);//pixel for pixel, whatever resolution the bitmap says (SCALED-SCREEN)
 			}
 			if(TcDataPending==null || _isForImage) {
 				return;

@@ -1187,6 +1187,9 @@ Scrollable Control: For example, a panel that's set to AutoScroll=true.  These c
 					//But most controls only get zoomed by us, and then MS automatically does their own MS scaling.
 					scaledFont=ScaleFontODZoom(control96Info.FontSize96);
 					//Bad info: This group also includes RichTextBoxes, which adapt their own font to the current dpi, except OD zoom portion which we set.
+					if(control.Controls[i] is UpDownBase || control.Controls[i] is DateTimePicker){
+						scaledFont*=UiPixels.FontFactorOfWindows;//SCALED-SCREEN: stock boxes that make their font with GDI+, for 96 dpi in this program
+					}
 				}
 				if(control.Controls[i] is System.Windows.Forms.Label
 					|| control.Controls[i] is System.Windows.Forms.RadioButton)

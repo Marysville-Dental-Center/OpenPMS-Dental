@@ -599,7 +599,7 @@ namespace CodeBase {
 					}
 					using(Graphics g=Graphics.FromHdc(hdc)) {
 						g.Clip=regionCopy;
-						g.DrawImageUnscaled(bitmap,0,0);
+						UiPixels.Draw(g,bitmap,0,0);
 					}
 				}
 			}

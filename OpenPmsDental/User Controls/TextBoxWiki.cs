@@ -83,7 +83,7 @@ namespace OpenPmsDental {
 		protected override void OnPaint(PaintEventArgs pe) {
 			base.OnPaint(pe);
 			if(paintIsBlocked) {
-				pe.Graphics.DrawImage(BitmapWhileDragging,new Point(0,0));
+				CodeBase.UiPixels.Draw(pe.Graphics,BitmapWhileDragging,0,0);
 			}
 		}
 

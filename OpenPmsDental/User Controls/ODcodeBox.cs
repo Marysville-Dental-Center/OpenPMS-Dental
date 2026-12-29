@@ -166,7 +166,7 @@ namespace OpenPmsDental {
 					gDoubleBuffer.DrawString(firstLineNumber.ToString(),_lineNumberFont,_brushOlive,rectDraw,_stringFormatForDrawingNumbers);
 					firstLineNumber++;
 				}
-				g.DrawImage(doubleBufferer,new Point(0,0));
+				UiPixels.Draw(g,doubleBufferer,0,0);
 			}
 		}
 

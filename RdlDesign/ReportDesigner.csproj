@@ -114,6 +114,9 @@
     <Compile Include="..\CodeBase\UI\UiRadioLook.cs">
       <Link>CodeBase\UI\UiRadioLook.cs</Link>
     </Compile>
+    <Compile Include="..\CodeBase\UI\UiPixels.cs">
+      <Link>CodeBase\UI\UiPixels.cs</Link>
+    </Compile>
     <Compile Include="..\CodeBase\UI\UiScrollLook.cs">
       <Link>CodeBase\UI\UiScrollLook.cs</Link>
     </Compile>

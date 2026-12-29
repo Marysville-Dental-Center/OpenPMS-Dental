@@ -333,7 +333,7 @@ namespace CodeBase {
 					}
 					using(Graphics g=Graphics.FromHdc(hdc)) {
 						g.Clip=regionCopy;
-						g.DrawImageUnscaled(bitmap,rectangleBounds.X,rectangleBounds.Y);
+						UiPixels.Draw(g,bitmap,rectangleBounds.X,rectangleBounds.Y);
 					}
 				}
 			}

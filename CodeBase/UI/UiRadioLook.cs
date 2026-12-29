@@ -62,8 +62,8 @@ namespace CodeBase {
 			return control!=null && _table.TryGetValue(control,out _);
 		}
 
-		///<summary>Paints the radio button over its whole client area (rectangle in g's coordinates): its background, the circle and the text.</summary>
-		public static void PaintRadio(Graphics g,Rectangle rectangle,RadioButton radioButton,float scale,bool isHovering) {
+		///<summary>Paints the radio button over its whole client area (rectangle in g's coordinates): its background, the circle and the text. fontFactor: see UiPixels.GetFontFactor.</summary>
+		public static void PaintRadio(Graphics g,Rectangle rectangle,RadioButton radioButton,float scale,bool isHovering,float fontFactor=1f) {
 			Color colorBack=radioButton.BackColor;
 			if(colorBack.A<255) {
 				colorBack=radioButton.Parent?.BackColor ?? SystemColors.Control;
@@ -105,16 +105,20 @@ namespace CodeBase {
 			UiControlPaint.DrawRadioCircle(g,rectangleCircle,radioButton.Checked,isHovering,radioButton.Enabled,scale,Color.Empty);
 			//A token brush: cached per thread by UiTheme, never disposed here.
 			SolidBrush solidBrushText=UiTheme.GetBrush(radioButton.Enabled ? EnumUiColor.Text : EnumUiColor.TextDisabled);
-			g.DrawString(radioButton.Text,radioButton.Font,solidBrushText,rectangleText,stringFormat);
+			Font fontText=fontFactor==1f ? radioButton.Font : new Font(radioButton.Font.FontFamily,radioButton.Font.SizeInPoints*fontFactor,radioButton.Font.Style);
+			g.DrawString(radioButton.Text,fontText,solidBrushText,rectangleText,stringFormat);
 			if(radioButton.Focused) {
 				Rectangle rectangleTextUsed=rectangleCircle;
 				if(!string.IsNullOrEmpty(radioButton.Text)) {
-					SizeF sizeFText=g.MeasureString(radioButton.Text,radioButton.Font,rectangleText.Width,stringFormat);
+					SizeF sizeFText=g.MeasureString(radioButton.Text,fontText,rectangleText.Width,stringFormat);
 					int widthText=Math.Min(rectangleText.Width,(int)Math.Ceiling(sizeFText.Width));
 					rectangleTextUsed=new Rectangle(rectangleText.X,rectangleCircle.Y,widthText,rectangleCircle.Height);
 				}
 				Rectangle rectangleRing=UiControlPaint.GetCheckFocusRectangle(rectangleCircle,rectangleTextUsed,rectangle,scale);
 				UiControlPaint.FocusRing(g,rectangleRing,UiTheme.CORNER_CONTROL,scale);
+			}
+			if(fontFactor!=1f) {
+				fontText.Dispose();
 			}
 			stringFormat.Dispose();
 		}
@@ -130,13 +134,13 @@ namespace CodeBase {
 				switch(m.Msg) {
 					case WM_PAINT:
 						using(Graphics g=_radioButton.CreateGraphics()) {
-							PaintRadio(g,_radioButton.ClientRectangle,_radioButton,UiLooks.GetScale(_radioButton),_isHovering);
+							PaintRadio(g,_radioButton.ClientRectangle,_radioButton,UiLooks.GetScale(_radioButton),_isHovering,UiPixels.GetFontFactor(g));
 						}
 						break;
 					case WM_PRINT:
 					case WM_PRINTCLIENT:
 						using(Graphics g=Graphics.FromHdc(m.WParam)) {
-							PaintRadio(g,_radioButton.ClientRectangle,_radioButton,UiLooks.GetScale(_radioButton),false);
+							PaintRadio(g,_radioButton.ClientRectangle,_radioButton,UiLooks.GetScale(_radioButton),false,UiPixels.GetFontFactor(g));
 						}
 						break;
 				}

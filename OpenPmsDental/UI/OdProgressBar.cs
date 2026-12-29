@@ -54,7 +54,7 @@ namespace OpenPmsDental.UI {
 				using(Graphics g=Graphics.FromImage(bitmap)) {
 					DrawBar(g);
 				}
-				e.Graphics.DrawImage(bitmap,0,0);
+				CodeBase.UiPixels.Draw(e.Graphics,bitmap,0,0);
 			}
 		}
 

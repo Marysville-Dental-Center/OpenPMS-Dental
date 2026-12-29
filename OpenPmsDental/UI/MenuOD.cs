@@ -232,15 +232,16 @@ Boilerplate for the new WpfControls.UI.Menu is over in Menu.xaml.cs
 				//"Microsoft Sans Serif",Dpi.ScaleF(this,8.25f));//
 			int xpos=0;
 			Graphics g=this.CreateGraphics();
+			float fontFactor=UiPixels.GetFontFactor(g);//SCALED-SCREEN: g may be of 96 dpi on a scaled screen; the items' texts were cut then
 			//The MS control is incapable of figuring out where its buttons belong after a resize, so we do it for them.
 			for(int i=0;i<Items.Count;i++){
 				if(!Items[i].Available){
 					((MenuItemOD)Items[i]).SetRectBounds(new Rectangle(xpos,0,0,0));
 					continue;
 				}
-				//g is this strip's graphics at the screen's dpi, so the measured width is already in screen pixels: not scaled again (it was multiplied by
-				//the Windows scale a second time, spreading the bar at 150%).
-				int width=(int)g.MeasureString(Items[i].Text,Font).Width+LayoutManager.Scale(10);
+				//With the factor the measured width is in screen pixels: not scaled again (it was multiplied by the Windows scale a second time, spreading
+				//the bar at 150%).
+				int width=(int)(g.MeasureString(Items[i].Text,Font).Width*fontFactor)+LayoutManager.Scale(10);
 				int height=LayoutManager.Scale(19);//this number does not affect dropdowns, which is handled below.
 				//also, the space this gives us on the screen for text is smaller, so this seems to include padding and border.
 				((MenuItemOD)Items[i]).SetRectBounds(new Rectangle(xpos,0,width,height));
