@@ -12,6 +12,9 @@ namespace OpenPmsDental {
 		///<summary>The discount plan for the patient. Can be an newly instantiated plan with no valid values if the patient does not have a discount plan.</summary>
 		private DiscountPlan _discountPlan;
 		private Patient _pat;
+		///<summary>What the discount plan used was told with the module's data (_used); else it is worked out.</summary>
+		private bool _isUsedTold;
+		private double? _used;
 		public LayoutManagerForms LayoutManager;
 
 		public DashIndividualDiscount() {
@@ -23,6 +26,7 @@ namespace OpenPmsDental {
 		}
 
 		public void RefreshData(Patient pat,SheetField sheetField) {
+			_isUsedTold=false;
 			_pat=pat;
 			if(_pat!=null) {
 				_discountPlanSub=DiscountPlanSubs.GetSubForPat(pat.PatNum);
@@ -35,6 +39,10 @@ namespace OpenPmsDental {
 		}
 
 		public void RefreshView() {
+			if(_isUsedTold) {
+				ShowDiscountPlan(_discountPlan,_used);
+				return;
+			}
 			RefreshDiscountPlan(_pat,_discountPlanSub,_discountPlan);
 		}
 
@@ -73,6 +81,8 @@ namespace OpenPmsDental {
 		}
 
 		private void ExtractData(PatientDashboardDataEventArgs data) {
+			_isUsedTold=data.ListCoverages!=null;
+			_used=data.DiscountPlanUsed;
 			_pat=data.Pat;
 			_discountPlan=data.DiscountPlan;
 			_discountPlanSub=data.DiscountPlanSub;

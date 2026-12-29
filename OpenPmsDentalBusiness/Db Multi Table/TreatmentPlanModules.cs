@@ -16,6 +16,32 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {//Remoting role check here to reduce round-trips to the server.
 				return Meth.GetObject<TPModuleData>(MethodBase.GetCurrentMethod(),patNum,doMakeSecLog);
 			}
+			TPModuleData tpData=GetPatientAndCoverage(patNum,DateTime.Today);
+			tpData.ClaimList=Claims.Refresh(tpData.Pat.PatNum);
+			tpData.DiscountPlanSub=DiscountPlanSubs.GetSubForPat(patNum);
+			tpData.DiscountPlan=DiscountPlans.GetForPats(new List<long>{ patNum }).FirstOrDefault();
+			TreatPlanType tpTypeCur=(tpData.DiscountPlanSub==null?TreatPlanType.Insurance:TreatPlanType.Discount);
+			tpData.TextPlansNotInStep=TreatPlans.AuditPlans(patNum,tpTypeCur);
+			tpData.ListProcedures=Procedures.Refresh(patNum);
+			tpData.ListTreatPlans=TreatPlans.GetAllForPat(patNum);
+			tpData.ListProcTPs=ProcTPs.Refresh(patNum);
+			if(doMakeSecLog) {
+				SecurityLogs.MakeLogEntry(EnumPermType.TPModule,patNum,"");
+			}
+			return tpData;
+		}
+
+		///<summary>READS-TP: when this practice's program was updated to version 17.1. The API keeps the list of the updates in memory.</summary>
+		public static DateTime GetDateOfVersion17_1() {
+			Meth.NoCheckMiddleTierRole();
+			Version version=new Version(17,1,0,0);
+			return Api.ApiRouting.IsReadInThisBuild(Api.ApiArea.TreatmentPlans) ? UpdateHistories.GetDateForVersion(version,UpdateHistories.GetDeepCopy()) : UpdateHistories.GetDateForVersion(version);
+		}
+
+		///<summary>READS-TP: the patient with the family and the coverage, every column of them, for a window or a save that works with them. The module's plans, procedures and claims are not in it.</summary>
+		///<param name="dateHist">As of when the insurance history is.</param>
+		public static TPModuleData GetPatientAndCoverage(long patNum,DateTime dateHist) {
+			Meth.NoCheckMiddleTierRole();
 			TPModuleData tpData=new TPModuleData();
 			tpData.Fam=Patients.GetFamily(patNum);
 			tpData.Pat=tpData.Fam.GetPatient(patNum);
@@ -27,20 +53,8 @@ namespace OpenPmsDentalBusiness {
 			tpData.SubList=InsSubs.RefreshForFam(tpData.Fam);
 			tpData.InsPlanList=InsPlans.RefreshForSubList(tpData.SubList);
 			tpData.BenefitList=Benefits.Refresh(tpData.PatPlanList,tpData.SubList);
-			tpData.ClaimList=Claims.Refresh(tpData.Pat.PatNum);
-			tpData.HistList=ClaimProcs.GetHistList(tpData.Pat.PatNum,tpData.BenefitList,tpData.PatPlanList,tpData.InsPlanList,DateTime.Today,
-				tpData.SubList);
+			tpData.HistList=ClaimProcs.GetHistList(patNum,tpData.BenefitList,tpData.PatPlanList,tpData.InsPlanList,dateHist,tpData.SubList);
 			tpData.ListSubstLinks=SubstitutionLinks.GetAllForPlans(tpData.InsPlanList);
-			tpData.DiscountPlanSub=DiscountPlanSubs.GetSubForPat(patNum);
-			tpData.DiscountPlan=DiscountPlans.GetForPats(new List<long>{ patNum }).FirstOrDefault();
-			TreatPlanType tpTypeCur=(tpData.DiscountPlanSub==null?TreatPlanType.Insurance:TreatPlanType.Discount);
-			tpData.TextPlansNotInStep=TreatPlans.AuditPlans(patNum,tpTypeCur);
-			tpData.ListProcedures=Procedures.Refresh(patNum);
-			tpData.ListTreatPlans=TreatPlans.GetAllForPat(patNum);
-			tpData.ListProcTPs=ProcTPs.Refresh(patNum);
-			if(doMakeSecLog) {
-				SecurityLogs.MakeLogEntry(EnumPermType.TPModule,patNum,"");
-			}
 			return tpData;
 		}
 
@@ -726,6 +740,10 @@ namespace OpenPmsDentalBusiness {
 		public DiscountPlanSub DiscountPlanSub;
 		///<summary>Why the plans may not be up to date, for the title of the plan list (TreatPlans.AuditPlans), or "".</summary>
 		public string TextPlansNotInStep="";
+		///<summary>READS-TP: the figures of the insurance boxes as of today, told with the answer of the OpenPMS API. Null when they were not: a box then works them out.</summary>
+		public List<CoverageLeft> ListCoverages;
+		///<summary>With ListCoverages: what the discount plan used, null on a day without one.</summary>
+		public double? DiscountPlanUsed;
 	}
 
 	[Serializable]

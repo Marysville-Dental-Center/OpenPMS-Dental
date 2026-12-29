@@ -14,6 +14,8 @@ namespace OpenPmsDental {
 		private List<Benefit> _listBenefits;
 		private List<ClaimProcHist> _histList;
 		private Patient _pat;
+		///<summary>Told with the module's data; null: worked out from the lists.</summary>
+		private List<CoverageLeft> _listCoverages;
 		public LayoutManagerForms LayoutManager=new LayoutManagerForms();
 		private string _strPriMax="";
 		private string _strPriDed="";
@@ -194,6 +196,11 @@ namespace OpenPmsDental {
 		}
 
 		public void SetData(PatientDashboardDataEventArgs data,SheetField sheetField) {
+			if(data.Pat!=null && data.ListCoverages!=null) {
+				_pat=data.Pat;
+				_listCoverages=data.ListCoverages;
+				return;
+			}
 			if(!IsNecessaryDataAvailable(data)) {
 				return;
 			}
@@ -208,6 +215,7 @@ namespace OpenPmsDental {
 		}
 
 		private void ExtractData(PatientDashboardDataEventArgs data) {
+			_listCoverages=null;
 			_listInsPlans=data.ListInsPlans;
 			_listInsSubs=data.ListInsSubs;
 			_listPatPlans=data.ListPatPlans;
@@ -217,6 +225,7 @@ namespace OpenPmsDental {
 		}
 
 		public void RefreshData(Patient pat,SheetField sheetField) {
+			_listCoverages=null;
 			_listInsPlans=new List<InsPlan>();
 			_listInsSubs=new List<InsSub>();
 			_listPatPlans=new List<PatPlan>();
@@ -234,6 +243,10 @@ namespace OpenPmsDental {
 		}
 
 		public void RefreshView() {
+			if(_listCoverages!=null) {
+				ShowCoverages(_listCoverages);
+				return;
+			}
 			RefreshInsurance(_pat,_listInsPlans,_listInsSubs,_listPatPlans,_listBenefits,_histList);
 		}
 

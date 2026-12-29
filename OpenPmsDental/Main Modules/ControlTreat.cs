@@ -11,6 +11,7 @@ using OpenPmsDental.UI;
 using OpenPmsDentalBusiness.HL7;
 using SparksToothChart;
 using OpenPmsDentalBusiness;
+using ApiSaveScope=OpenPmsDentalBusiness.Api.ApiSaveScope;
 using OpenPmsDentalBusiness.Api.InsuranceSetup;
 using OpenPmsDentalBusiness.Api.Procs;
 using OpenPmsDentalBusiness.Api.TreatPlansArea;
@@ -214,6 +215,10 @@ namespace OpenPmsDental{
 			if(hasDefaultDate) {
 				dateTimeTP.Value=DateTime.Today;
 			}
+			if(IsReadThroughApi) {
+				TreatAsk(patNum);
+				return;
+			}
 			RefreshModuleData(patNum);
 			if(PatientCur!=null && PatientCur.PatStatus==PatientStatus.Deleted) {
 				MsgBox.Show("Selected patient has been deleted by another workstation.");
@@ -226,7 +231,11 @@ namespace OpenPmsDental{
 				RefreshModuleData(0);
 			}
 			RefreshModuleScreen(false);
-			ODEvent.Fire(ODEventType.ModuleSelected,_tpModuleData);
+			ModuleSelectedEnd(patNum);
+		}
+
+		private void ModuleSelectedEnd(long patNum) {
+			ODEvent.Fire(ODEventType.ModuleSelected,IsReadThroughApi ? _treatPlanModuleData?.MakeDashboardData() : _tpModuleData);
 			Plugins.HookAddCode(this,"ContrTreat.ModuleSelected_end",patNum);
 			ModuleRefreshed?.Invoke(this,PatientCur?.PatNum??0);//FB-2c
 		}
@@ -235,6 +244,9 @@ namespace OpenPmsDental{
 		public void ModuleUnselected(){
 			PredetModuleUnselected();//PREDET-2: makes the decided predeterminations now, in ControlTreat.Predet.cs
 			UpdateTPNoteIfNeeded();//Handle this here because this happens before textNote_Leave() and we dont want anything nulled before saving;
+			if(IsReadThroughApi && _apiScreenTreat!=null) {//READS-TP: the next time is an opening again, of whomever, and nothing of this patient shows until then
+				TreatClear();
+			}
 			_family=null;
 			PatientCur=null;
 			_listInsPlans=null;
@@ -266,6 +278,7 @@ namespace OpenPmsDental{
 				_listProcedures=null;
 				_listTreatPlans=null;
 				_listProcTPs=null;
+				_treatPlanModuleData=null;
 				return;
 			}
 			//patNum is not zero.
@@ -305,6 +318,7 @@ namespace OpenPmsDental{
 			//ParentForm.Text=Patients.GetMainTitle(PatCur);
 			FillPlans(doRefreshData);
 			UpdateToolbarButtons();
+			KeepBoxes();//READS-TP
 			if(PatientCur==null) {
 				butNewTP.Enabled=false;
 			}
@@ -428,7 +442,7 @@ namespace OpenPmsDental{
 				}
 			}
 			else if(e.Button.Tag.GetType()==typeof(Program)) {
-				WpfControls.ProgramL.Execute(((Program)e.Button.Tag).ProgramNum,PatientCur,
+				WpfControls.ProgramL.Execute(((Program)e.Button.Tag).ProgramNum,PatientCur==null ? null : GetPatientWhole(),
 					ProgramLinkSelectedProcs.FromTreatPlanTags(gridMain.SelectedIndices.Select(x => gridMain.ListGridRows[x].Tag)));
 			}
 			Plugins.HookAddCode(this,"ContrTreat.ToolBarMain_ButtonClick_end",PatientCur,e);
@@ -443,6 +457,7 @@ namespace OpenPmsDental{
 			if(_tpModuleData.DiscountPlanSub!=null) {
 				treatPlanType=TreatPlanType.Discount;
 			}
+			using ApiSaveScope apiSaveScope=SavesOfTreat();
 			using FormTreatPlanCurEdit formTreatPlanCurEdit=new FormTreatPlanCurEdit();
 			formTreatPlanCurEdit.TreatPlanCur=new TreatPlan() {
 				Heading=TreatPlans.GetHeading(TreatPlans.HEADING_INACTIVE),
@@ -456,13 +471,7 @@ namespace OpenPmsDental{
 				return;
 			}
 			long tpNum=formTreatPlanCurEdit.TreatPlanCur.TreatPlanNum;
-			ModuleSelected(PatientCur.PatNum);//refreshes TPs
-			for(int i=0;i<_listTreatPlans.Count;i++) {
-				if(_listTreatPlans[i].TreatPlanNum==tpNum) {
-					gridPlans.SetSelected(i,true);
-				}
-			}
-			FillMain();
+			SelectPlanAnew(tpNum);
 		}
 
 		private void butSaveTP_Click(object sender,EventArgs e) {
@@ -505,12 +514,12 @@ namespace OpenPmsDental{
 			for(int i=0;i<_listTreatPlans.Count;i++){
 				TreatPlan treatPlan=_listTreatPlans[i];
 				GridRow row=new GridRow(TreatPlanListGrid.GetCells(treatPlan,_listTreatPlans,_dictTreatPlanDeclines,
-					x => Patients.GetLim(x).GetNameLF()).ToArray());
+					x => IsReadThroughApi ? _treatPlanModuleData.DictResponsPartyNames.GetValueOrDefault(x,"") : Patients.GetLim(x).GetNameLF()).ToArray());
 				row.Tag=treatPlan;
 				gridPlans.ListGridRows.Add(row);
 			}
 			gridPlans.EndUpdate();
-			gridPlans.SetSelected(0,true);
+			gridPlans.SetSelected(GetIndexPlanToSelect(),true);
 		}
 
 		///<summary>The plan list's columns for these plans; the list scrolls sideways when they are more than Open Dental's.</summary>
@@ -1061,6 +1070,9 @@ namespace OpenPmsDental{
 		}
 
 		private bool HasSubstCodeForTpRow(TpRow row) {
+			if(row.HasSubstCode!=null) {
+				return row.HasSubstCode.Value;
+			}
 			//If any patient insplan allows subst codes (if !plan.CodeSubstNone) and the code has a valid substitution code, then indicate the substitution.
 			ProcedureCode procedureCode=ProcedureCodes.GetProcCode(row.Code);
 			if(!ProcedureCodes.IsValidCode(procedureCode.ProcCode)) {
@@ -1088,6 +1100,10 @@ namespace OpenPmsDental{
 			userControlIndIns.Visible=false;
 			userControlIndDis.Visible=false;
 			if(PatientCur==null) {
+				return;
+			}
+			if(IsReadThroughApi) {
+				TreatFillSummary();
 				return;
 			}
 			if(_tpModuleData.DiscountPlanSub!=null) {
@@ -1187,6 +1203,8 @@ namespace OpenPmsDental{
 			{//current plan
 				TreatPlan treatPlan=_listTreatPlans[gridPlans.SelectedIndices[0]];
 				Procedure procedure=Procedures.GetOneProc(((ProcTP)gridMain.ListGridRows[e.Row].Tag).ProcNumOrig,true); 
+				ReadWhole();
+				using ApiSaveScope apiSaveScopeProc=SavesOfTreat();
 				//generate a new loop list containing only the procs before this one in it
 				List<ClaimProcHist> listClaimProcHistsLoops=new List<ClaimProcHist>();
 				for(int i=0;i<_listProceduresTP.Count;i++) {
@@ -1216,21 +1234,23 @@ namespace OpenPmsDental{
 				formProcEdit.ListClaimProcHists=_listClaimProcHists;
 				formProcEdit.ShowDialog();
 				long treatPlanNum=_listTreatPlans[gridPlans.SelectedIndices[0]].TreatPlanNum;
-				ModuleSelected(PatientCur.PatNum);
-				gridPlans.SetSelected(_listTreatPlans.IndexOf(_listTreatPlans.FirstOrDefault(x=>x.TreatPlanNum==treatPlanNum)),true);
-				//This only updates the grid of procedures, in case any changes were made.
-				FillMain();
-				for(int i=0;i<gridMain.ListGridRows.Count;i++){
-					if(gridMain.ListGridRows[i].Tag !=null && ((ProcTP)gridMain.ListGridRows[i].Tag).ProcNumOrig==procedure.ProcNum){
-						gridMain.SetSelected(i,true);
+				ModuleSelectedThen(() => {
+					gridPlans.SetSelected(_listTreatPlans.IndexOf(_listTreatPlans.FirstOrDefault(x=>x.TreatPlanNum==treatPlanNum)),true);
+					//This only updates the grid of procedures, in case any changes were made.
+					FillMain();
+					for(int i=0;i<gridMain.ListGridRows.Count;i++){
+						if(gridMain.ListGridRows[i].Tag !=null && ((ProcTP)gridMain.ListGridRows[i].Tag).ProcNumOrig==procedure.ProcNum){
+							gridMain.SetSelected(i,true);
+						}
 					}
-				}
+				});
 				return;
 			}
 			//any other TP
 			ProcTP procTP=(ProcTP)gridMain.ListGridRows[e.Row].Tag;
 			DateTime dateTP=_listTreatPlans[gridPlans.SelectedIndices[0]].DateTP;
 			bool isSigned=TreatPlanSigning.IsSigned(_listTreatPlans[gridPlans.SelectedIndices[0]]);
+			using ApiSaveScope apiSaveScope=SavesOfTreat();
 			using FormProcTPEdit formProcTPEdit=new FormProcTPEdit(procTP,dateTP,isSigned);
 			formProcTPEdit.ShowDialog();
 			if(formProcTPEdit.DialogResult==DialogResult.Cancel){
@@ -1239,21 +1259,28 @@ namespace OpenPmsDental{
 			int selectedPlanI=gridPlans.SelectedIndices[0];
 			long procNumSelected=procTP.ProcTPNum;
 			bool isDiscountChecked=checkShowDiscount.Checked;
-			ModuleSelected(PatientCur.PatNum);
-			gridPlans.SetSelected(selectedPlanI,true);
-			checkShowDiscount.Checked=isDiscountChecked;
-			if(formProcTPEdit.ProcTPCur!=null && formProcTPEdit.ProcTPCur.Discount>0) {
-				checkShowDiscount.Checked=true;
-			}
-			FillMain();
-			for(int i=0;i<gridMain.ListGridRows.Count;i++){
-				if(gridMain.ListGridRows[i].Tag !=null && ((ProcTP)gridMain.ListGridRows[i].Tag).ProcTPNum==procNumSelected){ 
-					gridMain.SetSelected(i,true);
+			bool hasDiscount=formProcTPEdit.ProcTPCur!=null && formProcTPEdit.ProcTPCur.Discount>0;
+			long treatPlanNumSaved=_listTreatPlans[selectedPlanI].TreatPlanNum;
+			ModuleSelectedThen(() => {
+				gridPlans.SetSelected(Math.Max(0,_listTreatPlans.FindIndex(x => x.TreatPlanNum==treatPlanNumSaved)),true);
+				checkShowDiscount.Checked=isDiscountChecked;
+				if(hasDiscount) {
+					checkShowDiscount.Checked=true;
 				}
-			}
+				FillMain();
+				for(int i=0;i<gridMain.ListGridRows.Count;i++){
+					if(gridMain.ListGridRows[i].Tag !=null && ((ProcTP)gridMain.ListGridRows[i].Tag).ProcTPNum==procNumSelected){ 
+						gridMain.SetSelected(i,true);
+					}
+				}
+			});
 		}
 
 		private void gridPlans_CellClick(object sender, OpenPmsDental.UI.ODGridClickEventArgs e) {
+			PlanClicked();
+		}
+
+		private void PlanClicked() {
 			TreatPlan treatPlan=null;
 			if(gridPlans.SelectedIndices.Length > 0) {
 				treatPlan=_listTreatPlans[gridPlans.SelectedIndices[0]];
@@ -1278,7 +1305,7 @@ namespace OpenPmsDental{
 			if(gridPlans.SelectedIndices.Length <= 0) {
 				return;
 			}
-			if(treatPlan.TPStatus==TreatPlanStatus.Saved && treatPlan.DateTP < UpdateHistories.GetDateForVersion(new Version(17,1,0,0))) {
+			if(treatPlan.TPStatus==TreatPlanStatus.Saved && treatPlan.DateTP < TreatmentPlanModules.GetDateOfVersion17_1()) {
 				//In 17.1 we forced everyone to switch to using sheets for TPs. In order to avoid making it appear that historical data has changed,
 				//we give the option to print using the classic view for treatment plans that were saved before updating to 17.1.
 				if(!tabControlShowSort.TabPages.Contains(tabPagePrint)) {
@@ -1296,7 +1323,8 @@ namespace OpenPmsDental{
 			//	return;//there is nothing to edit if user clicks on current.
 			//}
 			long tpNum=_listTreatPlans[e.Row].TreatPlanNum;
-			TreatPlan treatPlanSelected=_listTreatPlans[e.Row];
+			TreatPlan treatPlanSelected=GetPlanWhole(_listTreatPlans[e.Row]);
+			using ApiSaveScope apiSaveScope=SavesOfTreat();
 			if(treatPlanSelected.TPStatus==TreatPlanStatus.Saved) {
 				using FormTreatPlanEdit formTreatPlanEdit=new FormTreatPlanEdit(treatPlanSelected);
 				formTreatPlanEdit.ShowDialog();
@@ -1306,13 +1334,7 @@ namespace OpenPmsDental{
 				formTreatPlanCurEdit.TreatPlanCur=treatPlanSelected;
 				formTreatPlanCurEdit.ShowDialog();
 			}
-			ModuleSelected(PatientCur.PatNum);
-			for(int i=0;i<_listTreatPlans.Count;i++){
-				if(_listTreatPlans[i].TreatPlanNum==tpNum){
-					gridPlans.SetSelected(i,true);
-				}
-			}
-			FillMain();
+			SelectPlanAnew(tpNum);
 		}
 		
 		private void listSetPr_MouseDown(object sender,System.Windows.Forms.MouseEventArgs e) {
@@ -1339,20 +1361,23 @@ namespace OpenPmsDental{
 				.Where(x => x!=null)
 				.Select(x => x.ProcNumOrig)
 				.ToList();
-			TreatPlansL.TrySave(this,() => TreatPlans.SetPriorityForProcs(treatPlanSelected,defSelected.DefNum,listProcNumsSelected,_listTreatPlans.Count));
-			ModuleSelected(PatientCur.PatNum);//Refresh the entire module in order to get the new priorities from the database.
-			//Reselect the treatment plan that the user was just looking at.
-			gridPlans.SetSelected(_listTreatPlans.IndexOf(_listTreatPlans.FirstOrDefault(x => x.TreatPlanNum==treatPlanSelected.TreatPlanNum)),true);
-			//Refresh the main grid if a saved TP is selected.
-			if(gridPlans.GetSelectedIndex() > 0) {
-				FillMain();//Refresh the Procedures grid with the newly selected treatment plan.
+			using(SavesOfTreat()) {
+				TreatPlansL.TrySave(this,() => TreatPlans.SetPriorityForProcs(treatPlanSelected,defSelected.DefNum,listProcNumsSelected,_listTreatPlans.Count));
 			}
-			//Reselect any procedures that were selected prior to setting the priority.
-			for(int i=0;i<gridMain.ListGridRows.Count;i++) {
-				if(gridMain.ListGridRows[i].Tag!=null && listProcNumsSelected.Contains(((ProcTP)gridMain.ListGridRows[i].Tag).ProcNumOrig)) {
-					gridMain.SetSelected(i,true);
+			ModuleSelectedThen(() => {//Refresh the entire module in order to get the new priorities from the database.
+				//Reselect the treatment plan that the user was just looking at.
+				gridPlans.SetSelected(_listTreatPlans.IndexOf(_listTreatPlans.FirstOrDefault(x => x.TreatPlanNum==treatPlanSelected.TreatPlanNum)),true);
+				//Refresh the main grid if a saved TP is selected.
+				if(gridPlans.GetSelectedIndex() > 0) {
+					FillMain();//Refresh the Procedures grid with the newly selected treatment plan.
 				}
-			}
+				//Reselect any procedures that were selected prior to setting the priority.
+				for(int i=0;i<gridMain.ListGridRows.Count;i++) {
+					if(gridMain.ListGridRows[i].Tag!=null && listProcNumsSelected.Contains(((ProcTP)gridMain.ListGridRows[i].Tag).ProcNumOrig)) {
+						gridMain.SetSelected(i,true);
+					}
+				}
+			});
 		}
 
 		private void checkShowMaxDed_Click(object sender,EventArgs e) {
@@ -1420,6 +1445,7 @@ namespace OpenPmsDental{
 				MsgBox.Show(this,"Select a Treatment Plan to print.");
 				return;
 			}
+			_listTreatPlans[gridPlans.SelectedIndices[0]]=GetPlanWhole(_listTreatPlans[gridPlans.SelectedIndices[0]]);
 			if(_listTreatPlans[gridPlans.SelectedIndices[0]].TPStatus==TreatPlanStatus.Saved
 				&& PrefC.GetBool(PrefName.TreatPlanSaveSignedToPdf)
 				&& _listTreatPlans[gridPlans.SelectedIndices[0]].Signature!=""
@@ -1477,6 +1503,7 @@ namespace OpenPmsDental{
 			if(!Security.IsAuthorized(EnumPermType.EmailSend)) {
 				return;
 			}
+			_listTreatPlans[gridPlans.SelectedIndices[0]]=GetPlanWhole(_listTreatPlans[gridPlans.SelectedIndices[0]]);
 			PrepImageForPrinting();
 			string attachPath=EmailAttaches.GetAttachPath();
 			Random random=new Random();
@@ -1620,21 +1647,23 @@ namespace OpenPmsDental{
 			if(IsDisposed || !Visible || PatientCur==null || PatientCur.PatNum!=patNum) {
 				return;
 			}
-			ModuleSelected(patNum);
-			int indexPlan=_listTreatPlans.IndexOf(_listTreatPlans.FirstOrDefault(x => x.TreatPlanNum==treatPlanNum));
-			if(indexPlan<0) {
-				return;
-			}
-			gridPlans.SetSelected(indexPlan,true);
-			FillMain();
-			for(int i=0;i<gridMain.ListGridRows.Count;i++) {
-				if(gridMain.ListGridRows[i].Tag!=null && ((ProcTP)gridMain.ListGridRows[i].Tag).ProcNumOrig==procNum) {
-					gridMain.SetSelected(i,true);
+			ModuleSelectedThen(() => {
+				int indexPlan=_listTreatPlans.IndexOf(_listTreatPlans.FirstOrDefault(x => x.TreatPlanNum==treatPlanNum));
+				if(indexPlan<0) {
+					return;
 				}
-			}
+				gridPlans.SetSelected(indexPlan,true);
+				FillMain();
+				for(int i=0;i<gridMain.ListGridRows.Count;i++) {
+					if(gridMain.ListGridRows[i].Tag!=null && ((ProcTP)gridMain.ListGridRows[i].Tag).ProcNumOrig==procNum) {
+						gridMain.SetSelected(i,true);
+					}
+				}
+			});
 		}
 
 		private void PrepImageForPrinting(){
+			ReadWhole();//the paper has the birth date, whoever prints it
 			if(Clinics.IsMedicalPracticeOrClinic(Clinics.ClinicNum)){
 				return;
 			}
@@ -1666,6 +1695,10 @@ namespace OpenPmsDental{
 		}
 
 		private List<ProcTP> LoadTP(TreatPlan treatPlan) {
+			if(IsReadThroughApi) {
+				TakeCurrentRows(treatPlan);
+				return FinishTP();
+			}
 			_loadActiveTPData=TreatmentPlanModules.GetLoadActiveTpData(PatientCur,treatPlan.TreatPlanNum,_listBenefits,_listPatPlans,
 				_listInsPlans,dateTimeTP.Value,_listInsSubs,PrefC.GetBool(PrefName.InsChecksFrequency),PrefC.IsTreatPlanSortByTooth,_listSubstitutionLinks);
 			if(_loadActiveTPData.listProcForTP.Any(x => ProcedureCodes.GetWhereFromList(y => y.CodeNum==x.CodeNum).Count==0)) {
@@ -1681,6 +1714,11 @@ namespace OpenPmsDental{
 			_listTpRowsMain.Clear();
 			_listTpRowsMain=TreatmentPlanModules.GetActiveTpPlanTpRows(checkShowMaxDed.Checked,checkShowDiscount.Checked,checkShowSubtotals.Checked,checkShowTotals.Checked,treatPlan,PatientCur,dateTimeTP.Value,_loadActiveTPData,_listInsPlans,_listBenefits,
 				_listPatPlans,_listSubstitutionLinks,_listInsSubs,_tpModuleData.DiscountPlanSub,_tpModuleData.DiscountPlan,_listProcedures,ref _listClaimProcs,_listClaimProcHists);
+			return FinishTP();
+		}
+
+		///<summary>What goes with the rows of an active or inactive plan, however they were read.</summary>
+		private List<ProcTP> FinishTP() {
 			//Disable the discount check box if there is no discount
 			if(checkShowDiscount.Checked && CompareDecimal.IsZero(_listTpRowsMain.Sum(x=>x.Discount))) {
 				checkShowDiscount.Checked=false;
@@ -1702,7 +1740,12 @@ namespace OpenPmsDental{
 
 		private void LoadArchivedTP(TreatPlan treatPlan) {
 			_listProcTPsSelect=_listProcTPs.FindAll(x => x.TreatPlanNum==_listTreatPlans[gridPlans.SelectedIndices[0]].TreatPlanNum);
-			_listTpRowsMain=TreatmentPlanModules.GetArchivedTpRows(checkShowSubtotals.Checked,checkShowTotals.Checked,treatPlan,_listProcTPsSelect,_listProcedures);
+			if(IsReadThroughApi) {
+				TakeSavedRows(treatPlan);
+			}
+			else {
+				_listTpRowsMain=TreatmentPlanModules.GetArchivedTpRows(checkShowSubtotals.Checked,checkShowTotals.Checked,treatPlan,_listProcTPsSelect,_listProcedures);
+			}
             if(checkShowDiscount.Checked && CompareDecimal.IsZero(_listTpRowsMain.Sum(x=>x.Discount))) { //mimics Active/Inactive TP logic
                     checkShowDiscount.Checked=false;
             }
@@ -2151,15 +2194,17 @@ namespace OpenPmsDental{
 				long treatPlanNum=_listTreatPlans[gridPlans.SelectedIndices[0]].TreatPlanNum;
 				try {
 					ProceduresArea.IsRouted();
+					using ApiSaveScope apiSaveScope=SavesOfTreat();
 					ProcedureSaves.UpdateTreatPlanFees(PatientCur.PatNum,treatPlanNum);
 				}
 				catch(OpenPmsDentalBusiness.Api.ApiException ex) {
 					ProceduresQuestionL.ShowRefusal(this,ex);
 					return;
 				}
-				SelectPlanAfterFees(treatPlanNum);
+				SelectPlanAnew(treatPlanNum);
 				return;
 			}
+			ReadWhole();
 			Procedure procedure;
 			List<ClaimProc> listClaimProcs=ClaimProcs.RefreshForTP(PatientCur.PatNum);
 			List<ProcedureCode> listProcedureCodes=new List<ProcedureCode>();
@@ -2226,17 +2271,19 @@ namespace OpenPmsDental{
 				}
 				//no recall synch required 
 			}
-			SelectPlanAfterFees(_listTreatPlans[gridPlans.SelectedIndices[0]].TreatPlanNum);
+			SelectPlanAnew(_listTreatPlans[gridPlans.SelectedIndices[0]].TreatPlanNum);
 		}
 
-		private void SelectPlanAfterFees(long tpNum) {
-			ModuleSelected(PatientCur.PatNum);//refreshes TPs
-			for(int i=0;i<_listTreatPlans.Count;i++) {
-				if(_listTreatPlans[i].TreatPlanNum==tpNum) {
-					gridPlans.SetSelected(i,true);
+		///<summary>Shows the module as it is now, with this plan selected.</summary>
+		private void SelectPlanAnew(long tpNum) {
+			ModuleSelectedThen(() => {//refreshes TPs
+				for(int i=0;i<_listTreatPlans.Count;i++) {
+					if(_listTreatPlans[i].TreatPlanNum==tpNum) {
+						gridPlans.SetSelected(i,true);
+					}
 				}
-			}
-			FillMain();
+				FillMain();
+			});
 		}
 
 		private void ToolBarMainCreate_Click(){//Save TP
@@ -2296,13 +2343,18 @@ namespace OpenPmsDental{
 			List<ProcTP> listProcTPsSelected=gridMain.SelectedIndices.Where(x => x>-1 && x<gridMain.ListGridRows.Count)
 				.Select(x => (ProcTP)gridMain.ListGridRows[x].Tag).ToList();
 			long treatPlanNum=0;
+			using ApiSaveScope apiSaveScope=SavesOfTreat();
 			if(!TreatPlansL.TrySave(this,() => treatPlanNum=TreatPlans.CreateArchivedTreatPlan(treatPlan,PatientCur,listProcTPsSelected,listTreatPlanAttaches,
 				_listTreatPlans[gridPlans.SelectedIndices[0]].TreatPlanNum)))
 			{
 				ModuleSelected(PatientCur.PatNum);//MA-ROUTE-TP: shows whether it was saved, when only the answer was lost
 				return;
 			}
-			ModuleSelected(PatientCur.PatNum);
+			ModuleSelectedThen(() => FinishSavedTP(treatPlanNum));
+		}
+
+		///<summary>After Save TP, with the module as it is now: selects the new plan and sends it to eCW.</summary>
+		private void FinishSavedTP(long treatPlanNum) {
 			for(int i=0;i<_listTreatPlans.Count;i++){
 				if(_listTreatPlans[i].TreatPlanNum==treatPlanNum){
 					gridPlans.SetSelected(i,true);
@@ -2414,14 +2466,9 @@ namespace OpenPmsDental{
 			formTPsign.FuncMakePdf=MakeTreatPlanPdf;
 			formTPsign.TreatPlanCur=_listTreatPlans[gridPlans.SelectedIndices[0]];
 			formTPsign.DoPrintUsingSheets=DoPrintUsingSheets();
+			using ApiSaveScope apiSaveScope=SavesOfTreat();
 			formTPsign.ShowDialog();
-			ModuleSelected(PatientCur.PatNum);//refreshes TPs
-			for(int i=0;i<_listTreatPlans.Count;i++) {
-				if(_listTreatPlans[i].TreatPlanNum==tpNum) {
-					gridPlans.SetSelected(i,true);
-				}
-			}
-			FillMain();
+			SelectPlanAnew(tpNum);
 		}
 
 		///<summary>Saves TP as PDF in each image category defined as TP category. 
@@ -2560,6 +2607,8 @@ namespace OpenPmsDental{
 				}
 			}
 			Claim claim=new Claim();
+			ReadWhole();
+			using ApiSaveScope apiSaveScope=SavesOfTreat();
 			using FormInsPlanSelectFam formInsPlanSelect=new FormInsPlanSelectFam(PatientCur.PatNum); 
 			formInsPlanSelect.ViewRelat=true;
 			if(formInsPlanSelect.InsPlanChoiceSelected==null) {//Won't be null if there is only one PatPlan
@@ -2797,17 +2846,11 @@ namespace OpenPmsDental{
 				MsgBox.Show(this,"There are no procedures selected in the treatment plan. Please add to, or select from, procedures attached to the treatment plan before applying a discount");
 				return;
 			}
+			using ApiSaveScope apiSaveScope=SavesOfTreat();
 			using FormTreatmentPlanDiscount formTreatmentPlanDiscount=new FormTreatmentPlanDiscount(listProcedures);
 			formTreatmentPlanDiscount.ShowDialog();
 			if(formTreatmentPlanDiscount.DialogResult==DialogResult.OK) {
-				long tpNum=_listTreatPlans[gridPlans.SelectedIndices[0]].TreatPlanNum;
-				ModuleSelected(PatientCur.PatNum);//refreshes TPs
-				for(int i=0;i<_listTreatPlans.Count;i++) {
-					if(_listTreatPlans[i].TreatPlanNum==tpNum) {
-						gridPlans.SetSelected(i,true);
-					}
-				}
-				FillMain();
+				SelectPlanAnew(_listTreatPlans[gridPlans.SelectedIndices[0]].TreatPlanNum);
 			}
 		}
 
@@ -2821,6 +2864,8 @@ namespace OpenPmsDental{
 				ModuleSelected(PatientCur.PatNum);
 				return;
 			}
+			ReadWhole();
+			using ApiSaveScope apiSaveScope=SavesOfTreat();
 			using FormClaimEdit formClaimEdit=new FormClaimEdit(claim,PatientCur,_family);
 			//FormClaimEdit2.IsPreAuth=true;
 			formClaimEdit.ShowDialog();
@@ -2840,19 +2885,16 @@ namespace OpenPmsDental{
 			}
 			gridMain.SetAll(false);
 			Claim claim=(Claim)_arrayListPreAuth[e.Row];
-			List<ClaimProc> listClaimProcsForClaims=ClaimProcs.RefreshForClaim(claim.ClaimNum);
+			List<long> listProcNums=IsReadThroughApi ? _treatPlanModuleData.GetPreAuthProcNums(claim.ClaimNum) : ClaimProcs.RefreshForClaim(claim.ClaimNum).Select(x => x.ProcNum).ToList();
 			for(int i=0;i<gridMain.ListGridRows.Count;i++){//ProcListTP.Length;i++){
 				if(gridMain.ListGridRows[i].Tag==null){
 					continue;//must be a subtotal row
 				}
 				ProcTP procTP=(ProcTP)gridMain.ListGridRows[i].Tag;
 				//proc=(Procedure)gridMain.Rows[i].Tag;
-				for(int j=0;j<listClaimProcsForClaims.Count;j++){
-					if(procTP.ProcNumOrig==listClaimProcsForClaims[j].ProcNum){
-						gridMain.SetSelected(i,true);
-						CanadianSelectedRowHelper(procTP);
-						break;
-					}
+				if(listProcNums.Contains(procTP.ProcNumOrig)) {
+					gridMain.SetSelected(i,true);
+					CanadianSelectedRowHelper(procTP);
 				}
 			}
 		}
@@ -2904,25 +2946,31 @@ namespace OpenPmsDental{
 			if(!MsgBox.Show(MsgBoxButtons.YesNo,TreatPlanProcDelete.GetQuestion(listProcedures))) {
 				return;
 			}
+			using ApiSaveScope apiSaveScope=SavesOfTreat();
 			TpDeleteResult result=TreatPlanProcDelete.Delete(PatientCur.PatNum,listProcNums,listProcedures);
 			if(result.Refusal!="") {
 				MsgBox.Show(result.Refusal);
 				return;
 			}
 			long treatPlanNum=treatPlan.TreatPlanNum;
-			ModuleSelected(PatientCur.PatNum);
-			int indexPlan=_listTreatPlans.FindIndex(x => x.TreatPlanNum==treatPlanNum);
-			if(indexPlan>=0) {
-				gridPlans.SetSelected(indexPlan,true);
-				FillMain();
-			}
-			string skipped=TreatPlanProcDelete.GetSkippedMessage(result);
-			if(skipped!="") {
-				MsgBox.Show(skipped);
-			}
+			ModuleSelectedThen(() => {
+				int indexPlan=_listTreatPlans.FindIndex(x => x.TreatPlanNum==treatPlanNum);
+				if(indexPlan>=0) {
+					gridPlans.SetSelected(indexPlan,true);
+					FillMain();
+				}
+				string skipped=TreatPlanProcDelete.GetSkippedMessage(result);
+				if(skipped!="") {
+					MsgBox.Show(skipped);
+				}
+			});
 		}
 
 		private void butRefresh_Click(object sender,EventArgs e) {
+			if(IsReadThroughApi) {
+				RefreshTreatAnew();
+				return;
+			}
 			//Update all unscheduled procs and claimprocs on the active TP to use the currently selected date as the ProcDate
 			RefreshModuleScreen();
 		}
@@ -2962,6 +3010,10 @@ namespace OpenPmsDental{
 		}
 
 		private void dateTimeTP_OnLeave(object sender,EventArgs e) {
+			if(IsReadThroughApi) {
+				TreatDateLeave();
+				return;
+			}
 			//Update all unscheduled procs and claimprocs on the active TP to use the currently selected date as the ProcDate
 			RefreshModuleScreen();
 		}
@@ -2979,6 +3031,7 @@ namespace OpenPmsDental{
 			if(textNote.ReadOnly
 				|| !HasNoteChanged
 				|| gridPlans.SelectedIndices.Length==0
+				|| _listTreatPlans==null//READS-TP: another patient is on the way
 				|| _listTreatPlans.Count<=gridPlans.SelectedIndices[0]) 
 			{
 				return;
@@ -2987,6 +3040,7 @@ namespace OpenPmsDental{
 			TreatPlan treatPlan=_listTreatPlans[gridPlans.SelectedIndices[0]];
 			string note=PIn.String(textNote.Text);
 			string messageProblem;
+			using ApiSaveScope apiSaveScope=SavesOfTreat();
 			try {
 				messageProblem=TreatPlans.UpdateNote(treatPlan.TreatPlanNum,note);
 			}
@@ -3008,6 +3062,32 @@ namespace OpenPmsDental{
 			FillMainDisplay();
 		}
 
+		///<summary>The boxes for the insurance and the discount, by the coverage of the patient that is shown.</summary>
+		private void CheckBoxesByRule() {
+			if(_listPatPlans.Count==0) {//patient doesn't have insurance
+				checkShowMaxDed.Visible=false;
+				if(_tpModuleData.DiscountPlanSub==null) {
+					checkShowIns.Checked=false;
+				} 
+				else if(!_checkShowInsNotAutomatic) {
+					checkShowIns.Checked=true;
+				}
+			}
+			else {//patient has insurance
+				if(!PrefC.GetBool(PrefName.EasyHideInsurance)) {//if insurance isn't hidden
+					checkShowMaxDed.Visible=true;
+					if(checkShowFees.Checked) {//if fees are showing
+						if(!_checkShowInsNotAutomatic) {
+							checkShowIns.Checked=true;
+						}
+					}
+				}
+			}
+			if(!_checkShowDiscountNotAutomatic) {
+				checkShowDiscount.Checked=true;
+			}
+		}
+
 		///<summary>Enables toolbar buttons if a patient is selected, otherwise disables them.</summary>
 		private void UpdateToolbarButtons() {
 			if(PatientCur!=null && _listTreatPlans.Count>0) {
@@ -3025,28 +3105,7 @@ namespace OpenPmsDental{
 				ToolBarMain.Buttons["AddProcs"].Enabled=true;
 				butSaveTP.Enabled=true;
 				ToolBarMain.Invalidate();
-				if(_listPatPlans.Count==0) {//patient doesn't have insurance
-					checkShowMaxDed.Visible=false;
-					if(_tpModuleData.DiscountPlanSub==null) {
-						checkShowIns.Checked=false;
-					} 
-					else if(!_checkShowInsNotAutomatic) {
-						checkShowIns.Checked=true;
-					}
-				}
-				else {//patient has insurance
-					if(!PrefC.GetBool(PrefName.EasyHideInsurance)) {//if insurance isn't hidden
-						checkShowMaxDed.Visible=true;
-						if(checkShowFees.Checked) {//if fees are showing
-							if(!_checkShowInsNotAutomatic) {
-								checkShowIns.Checked=true;
-							}
-						}
-					}
-				}
-				if(!_checkShowDiscountNotAutomatic) {
-					checkShowDiscount.Checked=true;
-				}
+				CheckBoxesByRule();
 				return;
 			}
 			gridMain.Enabled=false;

@@ -79,9 +79,23 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		public static TpFrequencyReason Get(ClaimProc? claimProcPri,ClaimProc? claimProcSec,Func<string,string>? translate=null) {
+			return Make(GetPlanReason(claimProcPri),GetPlanReason(claimProcSec),translate);
+		}
+
+		///<summary>READS-TP: the same from the notes that the OpenPMS API gives with an estimate that a limit made $0; null for another.</summary>
+		public static TpFrequencyReason GetFromNotes(string? notePri,string? noteSec,Func<string,string>? translate=null) {
+			static (string Short,string Note)? GetReason(string? note) {
+				if(note==null) {
+					return null;
+				}
+				int indexStart=Math.Max(0,note.IndexOf(NoteApiStart,StringComparison.Ordinal));
+				return (note.Contains(NoteProgram) ? NoteProgram : GetShort(note.Substring(indexStart)),note.Trim());
+			}
+			return Make(GetReason(notePri),GetReason(noteSec),translate);
+		}
+
+		private static TpFrequencyReason Make((string Short,string Note)? reasonPri,(string Short,string Note)? reasonSec,Func<string,string>? translate) {
 			translate??=(x => x);
-			(string Short,string Note)? reasonPri=GetPlanReason(claimProcPri);
-			(string Short,string Note)? reasonSec=GetPlanReason(claimProcSec);
 			(string Short,string Note)? reasonRow=reasonPri??reasonSec;
 			if(reasonRow==null) {
 				return None;

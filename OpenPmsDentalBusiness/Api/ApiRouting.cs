@@ -221,6 +221,9 @@ namespace OpenPmsDentalBusiness.Api {
 				case ApiArea.Reports:
 					arrayOperationIds=new[] { "runReport","getReportRun","listReportRunRows","cancelReportRun" };//RD-8
 					break;
+				case ApiArea.TreatmentPlans:
+					arrayOperationIds=new[] { "getTreatPlanModule" };//READS-TP
+					break;
 				default:
 					return Array.Empty<string>();
 			}

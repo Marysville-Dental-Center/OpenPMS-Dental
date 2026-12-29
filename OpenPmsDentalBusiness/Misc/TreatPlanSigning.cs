@@ -44,7 +44,11 @@ namespace OpenPmsDentalBusiness {
 		///<summary>True when the patient or the practice signed the plan: then it is locked until the signature is cleared (RULES-B, B5,
 		///docs/specs/inventory-answers.md).</summary>
 		public static bool IsSigned(TreatPlan treatPlan) {
-			return !string.IsNullOrEmpty(treatPlan.Signature) || !string.IsNullOrEmpty(treatPlan.SignaturePractice);
+			return IsSignedByPatient(treatPlan) || treatPlan.HasSignaturePracticeUnread || !string.IsNullOrEmpty(treatPlan.SignaturePractice);
+		}
+
+		public static bool IsSignedByPatient(TreatPlan treatPlan) {
+			return treatPlan.HasSignatureUnread || !string.IsNullOrEmpty(treatPlan.Signature);
 		}
 
 		///<summary>Shows a stored signature of the plan in the box, valid or not. The signature is bound to each row's amount as text. Signatures made by the OpenPMS API

@@ -70,6 +70,14 @@ namespace OpenPmsDentalBusiness{
 		[CrudColumn(IsNotDbColumn=true)]
 		[XmlIgnore]
 		public List<ProcTP> ListProcTPs;
+		///<summary>READS-TP: the patient signed, and the signature was not read with the plan. Such a plan is only shown: a window that signs, prints or saves it reads it whole.</summary>
+		[CrudColumn(IsNotDbColumn=true)]
+		[XmlIgnore]
+		public bool HasSignatureUnread;
+		///<summary>The same of the practice's signature.</summary>
+		[CrudColumn(IsNotDbColumn=true)]
+		[XmlIgnore]
+		public bool HasSignaturePracticeUnread;
 
 		public TreatPlan() {
 			ListProcTPs=new List<ProcTP>();

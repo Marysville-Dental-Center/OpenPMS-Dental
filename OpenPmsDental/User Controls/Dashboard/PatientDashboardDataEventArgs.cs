@@ -18,6 +18,9 @@ namespace OpenPmsDental {
 		public List<Benefit> ListBenefits;
 		public DiscountPlan DiscountPlan;
 		public DiscountPlanSub DiscountPlanSub;
+		///<summary>TPModuleData.ListCoverages.</summary>
+		public List<CoverageLeft> ListCoverages;
+		public double? DiscountPlanUsed;
 		public List<Claim> ListClaims;
 		public List<ClaimProcHist> HistList;
 		public List<Procedure> ListProcedures;
@@ -150,6 +153,8 @@ namespace OpenPmsDental {
 			HistList=data.HistList;
 			ListProcedures=data.ListProcedures;
 			ListTreatPlans=data.ListTreatPlans;
+			ListCoverages=data.ListCoverages;
+			DiscountPlanUsed=data.DiscountPlanUsed;
 		}
 
 		public List<Appointment> ExtractPlannedAppts(Patient pat,DataTable tablePlannedAppts) {

@@ -44,7 +44,7 @@ namespace OpenPmsDentalBusiness {
 				treatPlan.TPStatus==TreatPlanStatus.Saved ? treatPlan.DateTP.ToShortDateString() : "",
 				treatPlan.TPStatus.ToString(),
 				treatPlan.Heading,
-				string.IsNullOrEmpty(treatPlan.Signature) ? "" : "X",
+				TreatPlanSigning.IsSignedByPatient(treatPlan) ? "X" : "",
 			};
 			if(HasDeclines(listTreatPlans,dictDeclines)) {
 				if(dictDeclines.TryGetValue(treatPlan.TreatPlanNum,out TreatPlanDecline? treatPlanDecline)) {

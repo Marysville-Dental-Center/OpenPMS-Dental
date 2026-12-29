@@ -45,13 +45,7 @@ namespace OpenPmsDental {
 			if(idxColumn<0) {
 				return;
 			}
-			List<Procedure> listProcedures=(_listProcedures??new List<Procedure>()).FindAll(x => listProcNums.Contains(x.ProcNum));
-			List<long> listProcNumsMissing=listProcNums.FindAll(x => !listProcedures.Any(y => y.ProcNum==x));
-			if(listProcNumsMissing.Count>0) {
-				listProcedures.AddRange(Procedures.GetManyProc(listProcNumsMissing,false));
-			}
-			List<PreAuthNeed> listCandidates=CarrierPreAuths.GetNeeds(listProcedures,_listPatPlans,_listInsSubs,_listInsPlans,
-				CarrierPreAuths.GetClaimProcsForNeeds(listProcNums),practiceCodes);
+			List<PreAuthNeed> listCandidates=IsReadThroughApi ? _treatPlanModuleData.ListPreAuthNeeds : GetPreAuthCandidates(listProcNums,practiceCodes);
 			//PREDET-2: the provider's decisions (the API's states, when read): a declined procedure needs none, a ticked one is on its way.
 			List<PreAuthNeed> listPreAuthNeeds=PredetLogic.GetNeeds(listCandidates,predetRead,isOnItsWayKept:true);
 			if(listPreAuthNeeds.Count==0) {
@@ -75,6 +69,15 @@ namespace OpenPmsDental {
 				gridCell.Text=marker+gridCell.Text;
 				gridCell.ColorText=Color.Red;
 			}
+		}
+
+		private List<PreAuthNeed> GetPreAuthCandidates(List<long> listProcNums,string practiceCodes) {
+			List<Procedure> listProcedures=(_listProcedures??new List<Procedure>()).FindAll(x => listProcNums.Contains(x.ProcNum));
+			List<long> listProcNumsMissing=listProcNums.FindAll(x => !listProcedures.Any(y => y.ProcNum==x));
+			if(listProcNumsMissing.Count>0) {
+				listProcedures.AddRange(Procedures.GetManyProc(listProcNumsMissing,false));
+			}
+			return CarrierPreAuths.GetNeeds(listProcedures,_listPatPlans,_listInsSubs,_listInsPlans,CarrierPreAuths.GetClaimProcsForNeeds(listProcNums),practiceCodes);
 		}
 
 		///<summary>The index of the grid column that carries the flag: Description, or Code when Description is not shown. -1 when neither is.</summary>

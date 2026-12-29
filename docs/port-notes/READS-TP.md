@@ -1,7 +1,7 @@
 # READS-TP: the Treatment Plan and the windows opened from it, read through the API
 
 What the Treatment Plan module and its plan windows (saved plans, signing, discounts) show today, and what the service's answers must carry for them, for the package of the clinical screens (RD-5) of [reading through the OpenPMS API](../specs/api-reads.md).
-Nothing is switched on by this note, and no code came with it. The saves of the same area are in [api-treatment-plans.md](../specs/api-treatment-plans.md).
+Nothing is switched on: what is built is in [the package](#the-package-what-is-built-in-which-order). The saves of the same area are in [api-treatment-plans.md](../specs/api-treatment-plans.md).
 
 **Compared:** the program (`TreatmentPlanModules`, `ControlTreat` with its parts, `FormTreatPlanEdit`, `FormTreatPlanCurEdit`, `FormProcTPEdit`, `FormTPsign`, `FormTreatPlanDiscount`, `FormTreatPlanAddProcs`, the discount plan windows and the data methods they call) with the
 [API's specification](https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API) of 2026-12-27. By reading only: nothing was run, the service's code was not read, the sizes are estimates.
@@ -16,10 +16,11 @@ All of it switched off (`ApiRouting.AreasReadInThisBuild` is empty): with it off
 
 | Step | What | State |
 |---|---|---|
-| 0 | [A typed estimate over a frequency limit](#deviations) counts for the second coverage as for the first; the insurance box of the dashboard and the module takes the history of its own patient | in work |
-| 1 | The module from `getTreatPlanModule`: the plans, the rows of active, inactive and saved plans, the summary with the coverage or the discount plan, the pre-authorizations; the module as the screen of a save | in work |
+| 0 | [A typed estimate over a frequency limit](#deviations) counts for the second coverage as for the first; the insurance box of the dashboard and the module takes the history of its own patient | built |
+| 1 | The module from `getTreatPlanModule`: the plans, the rows of active, inactive and saved plans, the summary with the coverage or the discount plan, the pre-authorizations; the module as the screen of a save | built, switched off |
 | 2 | The plan windows: a saved plan, a current plan, a procedure of a plan, signing, discounts, Add Procedures | next |
 | 3 | The discount plan windows | next |
+| 4 | Deleting the marked procedures uses the `ETag` of each row, in place of reading every procedure once more. A row without one (the service does not take it from here, or it is locked) is read as today, or its refusal is said | when the API client has the `ETag` of `TreatPlanModuleRow` |
 
 **What the specification lacked,** asked for on 2026-12-28 and taken since: the histories of the updates (`UpdateHistories` in `getReferenceData`), the pop-ups as a part of this answer (`PopUps`), `ClinicNum` and `MedType` of a preauthorization, `ProcDate` of a row, which the Sort tab orders by after the priority,
 and a typed estimate over a limit in `BaseEst`.
@@ -44,6 +45,20 @@ Where the program shows something else than before, whichever way it reads.
 | The note, when no patient is selected any more | the text of the last plan stayed in the box | empty | a fault. The same test |
 
 The figures of the three boxes are worked out in one place, `BenefitsLeft`, for the module, the Account, the dashboard and the Insurance Remaining window, which had a copy of its own with the same amounts; the boxes only show them.
+
+**With the module read through the API,** and only then:
+
+| What | Before | Now | Why |
+|---|---|---|---|
+| Something is saved, or a colleague changes something, while the plan is on the screen | the first plan was selected again, the boxes were as at the start, and a note being typed was stored or lost with the refresh | the selected plan and rows, the boxes and the note that is being typed stay | the module is brought again by itself, at a moment the user does not choose |
+| Another patient, and the day beside "Estimated as of" | the window stands still until all is read | the former content goes, "Loading..." stands in its place after a moment, and nothing works on the patient before | [5.3](../specs/api-reads.md) |
+| The plans are behind the procedures | brought in step before they are shown | shown, then brought in step by one save, and shown again. With the saves of the area switched off nothing is stored: both are switched on together | 1.2 as built, above |
+
+**What still reads the database** when the module is read through the API, each until its own area moves:
+
+- **The sheet** of a printed, e-mailed or signed plan: `SheetFiller` fills the practice's fields, until `fillSheet` ([READS-IMAGES](READS-IMAGES.md)). The classic printout reads the whole patient for the birth date, which the answer masks.
+- **Windows and saves that need whole rows:** Save TP, the preauthorization, Discount, Edit Procedure and the current plan's window read the patient, the procedures and the coverage when they are opened, not before.
+- **Update Fees.**
 
 ## Published since
 
@@ -267,13 +282,16 @@ patient, the benefits (`TreatPlanBenefitsFamily`, `TreatPlanBenefitsIndividual`:
 
 ## 2.3 Edit Treatment Plan, a current one (`FormTreatPlanCurEdit`)
 
+**Corrected on 2026-12-28:** the module's answer does not serve this window. It lacks the attachments of the plans whose rows it leaves out, and it can be older than the plan. An operation of its own, `getTreatPlanEdit` (`GET /patients/{PatNum}/TreatPlanEdit`), comes with the specification: the plan whole with its ETag, the number of the unassigned plan, whether the patient has a discount plan (a new
+plan's type), and every planned procedure with its appointments and the plans it is on. One call when the window opens. The rest below holds but the save.
+
 **Today 5 trips:** the plan, the unassigned plan, all attachments of the patient, all planned procedures, their appointments. The module's answer has all of it when every current plan has its rows: **0 calls**, drawn from the module when it is up to date ([4.1](../specs/api-reads.md)), else the module's GET.
 
 - **Two lists:** the plan's procedures; and every other planned procedure of the patient. Each row: status, tooth, surface, code, words, **how many plans it is on**, and the appointment's letter. For that the answer needs the planned procedures that are on **no** plan too; after `synchronizeTreatPlans` there are none (they are on "Unassigned").
 - **Order:** `ProcedureLogic.SortProcedures`, not the plan's.
 - **For the active plan** a procedure on an appointment or a planned one always belongs to it, whether attached or not.
 - **A new plan** (New TP) has the heading, the practice's note and the type from memory and the discount plan: 0 calls.
-- **OK reads the planned procedures again today,** so that one completed meanwhile is not put back. `saveTreatPlanEdit` leaves out what is no longer planned by itself: nothing is read.
+- **OK reads the planned procedures again today,** so that one completed meanwhile is not put back. `saveTreatPlanEdit` refuses what is no longer planned (422 `not_planned`), so the window asks `getTreatPlanEdit` once more at OK and takes it off itself. The same answer has the plan and its ETag: the save reads nothing else.
 - **Go To appointment** opens Edit Appointment ([READS-APPT](READS-APPT.md)); on closing, the lists are not filled again today ("consider refreshing data"). **CLOSE (program):** with the event they are, except while procedures were moved and not saved.
 
 ## 2.4 Sign Treatment Plan (`FormTPsign`)

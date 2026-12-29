@@ -8,6 +8,7 @@
 # Added on purpose since (schedule copy): UserControlApptGeneral shows the settings of the copy of the schedule, which are answered from the lists in memory.
 # Added on purpose since (READS-RECALLS, "The windows"): FormBilling and FormRecallList name the method that makes a table of an answer (BillingReads.ReadBilling, AppointmentLists.ReadRecalls), which came in the background: nothing waits for it.
 # Added on purpose since (PII-MASK): FormMedLabPatSelect and FormEhrLabOrderImport ask how a message's birth date is shown to this user (MedLabPatientCheck.GetBirthdateShown, MessageTextShown.GetBirthdateShown), which is answered from the rights in memory, as FormMedLabHL7MsgText does.
+# Added on purpose since (READS-TP): with the Treatment Plan read through the OpenPMS API, ControlTreat reads the patient, the family and the coverage whole (TreatmentPlanModules.GetPatientAndCoverage) when a button works with them, and no longer with every patient; it goes with those windows.
 AboutBoxInfo	1
 AccountChargeRunL	2
 AiDental	1
@@ -45,7 +46,7 @@ ControlImageDisplay	32
 ControlImageEnhance	4
 ControlImages	27
 ControlManage	8
-ControlTreat	53
+ControlTreat	54
 ControlVideoPlayer	3
 CrmHost	3
 CrmTextPictureSave	2

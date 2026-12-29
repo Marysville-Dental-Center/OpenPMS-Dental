@@ -37,7 +37,7 @@ namespace BTPTests {
 			int idxAdd=source.IndexOf("ProcAddHelper.AddToActivePlan(");
 			int idxRefresh=source.IndexOf("RefreshAfterAddProcs(procAddResult);",idxAdd);
 			Assert.IsTrue(idxAdd>0 && idxRefresh>idxAdd,"The module refreshes after adding.");
-			StringAssert.Contains(source,"ModuleSelected(PatientCur.PatNum);");
+			StringAssert.Contains(source,"ModuleSelectedThen(() => {");
 		}
 
 		[TestMethod]

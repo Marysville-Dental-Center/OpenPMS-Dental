@@ -22,11 +22,15 @@ namespace OpenPmsDentalBusiness.Api.TreatPlansArea {
 
 		#region The audit
 		///<summary>TreatPlans.AuditPlans through the API. Runs at every reading of a module, so a failure never throws: it is logged, the module shows the plans as
-		///they are stored, and the text returned, for the list's title, says so. "" when they are in step.</summary>
-		public static string Synchronize(long patNum) {
+		///they are stored, and the text returned, for the list's title, says so. "" when they are in step. isStoringEstimates (READS-TP): also those of the active plan's estimates that are behind.</summary>
+		public static string Synchronize(long patNum,bool isStoringEstimates=false) {
+			JsonObject body=new JsonObject { ["PatNum"]=patNum };
+			if(isStoringEstimates) {
+				body["StoreEstimates"]=true;
+			}
 			TreatPlansInStep treatPlansInStep;
 			try {
-				treatPlansInStep=TreatPlanCalls.Save<TreatPlansInStep>(new object(),ApiOperations.SynchronizeTreatPlans,new JsonObject { ["PatNum"]=patNum }).Value!;
+				treatPlansInStep=TreatPlanCalls.Save<TreatPlansInStep>(new object(),ApiOperations.SynchronizeTreatPlans,body).Value!;
 			}
 			catch(ApiException ex) {
 				ApiLog.Write("MA-ROUTE-TP: the plans of patient "+ProcedureCalls.ToText(patNum)+" were not put in step: "+ex.ToLogLine());
@@ -34,6 +38,9 @@ namespace OpenPmsDentalBusiness.Api.TreatPlansArea {
 			}
 			if(treatPlansInStep.Changed) {
 				ProcedureSaves.RefreshMultiVisits();
+			}
+			if(!string.IsNullOrEmpty(treatPlansInStep.EstimatesProblem)) {
+				return Lans.g(LAN,"the estimates are not stored:")+" "+treatPlansInStep.EstimatesProblem;
 			}
 			return "";
 		}

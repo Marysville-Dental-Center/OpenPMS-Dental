@@ -156,6 +156,10 @@ namespace OpenPmsDentalBusiness {
 			if(dateAsOf==_dateDefault) {
 				return "";
 			}
+			return GetEstimateDateNote(dateAsOf);
+		}
+
+		public static string GetEstimateDateNote(DateTime dateAsOf) {
 			return Lans.g("TableTP","Estimated as of")+" "+dateAsOf.ToShortDateString();
 		}
 	}

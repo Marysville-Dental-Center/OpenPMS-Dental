@@ -29,12 +29,13 @@ namespace OpenPmsDental {
 				return;
 			}
 			UpdateTPNoteIfNeeded();
-			using FormTreatPlanAddProcs formTreatPlanAddProcs=new FormTreatPlanAddProcs(PatientCur,treatPlanTarget);
+			using FormTreatPlanAddProcs formTreatPlanAddProcs=new FormTreatPlanAddProcs(GetPatientWhole(),treatPlanTarget);
 			formTreatPlanAddProcs.ShowDialog();
 			if(formTreatPlanAddProcs.DialogResult!=DialogResult.OK) {
 				return;
 			}
 			ProcAddResult procAddResult;
+			using OpenPmsDentalBusiness.Api.ApiSaveScope apiSaveScope=SavesOfTreat();
 			Cursor=Cursors.WaitCursor;
 			try {
 				procAddResult=ProcAddHelper.AddToActivePlan(PatientCur.PatNum,treatPlanTarget?.TreatPlanNum??0,formTreatPlanAddProcs.ListProcAddEntries,
@@ -116,20 +117,21 @@ namespace OpenPmsDental {
 
 		///<summary>Refreshes the module (which audits the plans and recomputes the estimates shown), selects the Active plan and the new rows.</summary>
 		private void RefreshAfterAddProcs(ProcAddResult procAddResult) {
-			ModuleSelected(PatientCur.PatNum);
-			int idxPlan=_listTreatPlans.FindIndex(x => x.TreatPlanNum==procAddResult.TreatPlanActive.TreatPlanNum);
-			if(idxPlan<0) {
-				return;
-			}
-			gridPlans.SetAll(false);
-			gridPlans.SetSelected(idxPlan,true);
-			FillMain();
-			List<long> listProcNums=procAddResult.ListProcedures.Select(x => x.ProcNum).ToList();
-			for(int i=0;i<gridMain.ListGridRows.Count;i++) {
-				if(gridMain.ListGridRows[i].Tag is ProcTP procTP && listProcNums.Contains(procTP.ProcNumOrig)) {
-					gridMain.SetSelected(i,true);
+			ModuleSelectedThen(() => {
+				int idxPlan=_listTreatPlans.FindIndex(x => x.TreatPlanNum==procAddResult.TreatPlanActive.TreatPlanNum);
+				if(idxPlan<0) {
+					return;
 				}
-			}
+				gridPlans.SetAll(false);
+				gridPlans.SetSelected(idxPlan,true);
+				FillMain();
+				List<long> listProcNums=procAddResult.ListProcedures.Select(x => x.ProcNum).ToList();
+				for(int i=0;i<gridMain.ListGridRows.Count;i++) {
+					if(gridMain.ListGridRows[i].Tag is ProcTP procTP && listProcNums.Contains(procTP.ProcNumOrig)) {
+						gridMain.SetSelected(i,true);
+					}
+				}
+			});
 		}
 	}
 }

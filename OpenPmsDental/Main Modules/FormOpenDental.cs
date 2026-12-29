@@ -2317,6 +2317,10 @@ namespace OpenPmsDental{
 				controlAccount.WhenPopupsHere(ShowPopups);
 				return;
 			}
+			if(controlTreat.IsBringingPopups(patient.PatNum)) {//READS-TP
+				controlTreat.WhenPopupsHere(ShowPopups);
+				return;
+			}
 			ShowPopups(Popups.GetForPatient(patient));//get all possible 
 		}
 
