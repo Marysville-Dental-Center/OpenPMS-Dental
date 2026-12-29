@@ -1191,6 +1191,7 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - **Treatment Finder, exported file:** where a plan has no maximum for one person, or none for the family, that maximum and what remains of it are empty. They were 0.00, as if nothing were left.
 - **Treatment Finder and Procedures Not Billed:** an end date before the start date is said in the window. Treatment Finder left the end date out, and Procedures Not Billed showed an empty list.
 - **Treatment Presentation Statistics, net:** the write-off of a completed capitation procedure is taken off once, not twice.
+- **Presented Treatment Production, "All" clinics,** has procedures without a clinic too, and those of a clinic that is no longer in the database, as Treatment Presentation Statistics does. The total was too low.
 - **Presented Treatment Production, "All" users,** has hidden users and treatment plans without a user too, as Treatment Presentation Statistics does. The total was too low. A procedure whose treatment plan is not in the database no longer ends the report with an error.
 - **Incomplete Procedure Notes:** with "Include procedures with no notes", a broken or cancelled appointment whose note has a prompt with a space in its name is listed.
 - **Prescriptions:** a prescription whose provider is no longer in the database is shown, with no provider. It was left out.

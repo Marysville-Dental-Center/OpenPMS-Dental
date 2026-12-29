@@ -185,6 +185,26 @@ namespace BPROCTests {
 		}
 
 		[TestMethod]
+		public void PresentedTreatmentProduction() {
+			foreach(string name in ALL.Split(' ')) {//the report names the user who presented the plan, not the patient
+				Userod userod=UserodT.CreateUser();
+				DataCore.NonQ("UPDATE userod SET UserName='"+POut.String(_lName+name)+"' WHERE UserNum="+POut.Long(userod.UserNum));
+				TreatPlan treatPlan=TreatPlanT.CreateTreatPlan(_dictPatients[name].PatNum,"Saved",new List<Procedure> { _dictProcedures[name] },TreatPlanStatus.Saved);
+				DataCore.NonQ("UPDATE treatplan SET UserNumPresenter="+POut.Long(userod.UserNum)+" WHERE TreatPlanNum="+POut.Long(treatPlan.TreatPlanNum));
+			}
+			Userods.RefreshCache();
+			foreach(string radio in new[] { "radioDetailed","radioTotals" }) {
+				Check(0,() => new FormRpPresentedTreatmentProduction(),"FormRpTreatPlanPresenter_Load",form => {
+					SetToday(form,"date1");
+					SetToday(form,"date2");
+					WindowRig.Get<OpenPmsDental.UI.CheckBox>(form,"checkAllUsers").Checked=true;
+					WindowRig.Get<RadioButton>(form,"radioPresenter").Checked=true;
+					WindowRig.Get<RadioButton>(form,radio).Checked=true;
+				});
+			}
+		}
+
+		[TestMethod]
 		public void WriteOffs_AndInsuranceOverpaid() {
 			foreach(string name in ALL.Split(' ')) {
 				ClaimProc claimProc=ClaimProcT.CreateClaimProc(_dictPatients[name].PatNum,_dictProcedures[name].ProcNum,0,0,DateTime.Today,cps:ClaimProcStatus.Received,insPayAmt:200);

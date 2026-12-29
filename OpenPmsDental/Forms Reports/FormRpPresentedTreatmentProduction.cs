@@ -234,9 +234,6 @@ namespace OpenPmsDental {
 				if(!Security.CurUser.ClinicIsRestricted && !checkAllClinics.Checked && listClin.SelectedIndices.Contains(0)) {
 					listClinicNums.Add(0);
 				}
-				if(checkAllClinics.Checked) {//All Clinics selected; add all visible or hidden unrestricted clinics to the list
-					listClinicNums=listClinicNums.Union(Clinics.GetAllForUserod(Security.CurUser).Select(x => x.ClinicNum)).ToList();
-				}
 			}
 			if(radioDetailed.Checked) {
 				RunDetailed(listUserNums,listClinicNums);
