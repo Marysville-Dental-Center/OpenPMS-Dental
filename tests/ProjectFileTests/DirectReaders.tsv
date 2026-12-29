@@ -5,6 +5,7 @@
 # Added on purpose since: appointment, benefit, inssub, patient, patplan, procedurelog and task, ten reads (BUGS-REPORTS and READS-TASKS): corrections in lists and reports that read the database already, as the family and the benefits in Treatment Finder and what a user may see in a search for tasks. They go with their windows.
 # Added on purpose since: carrier, cdcrec, county, insplan, payment, payplan, payplanlink, paysplit, provider, providerclinic and site (BUGS-REPORTS-2): subqueries in reports that read the database already, for the NOAH payments and the effective date of the Eligibility File, the licence for the clinic of the visit, the race in words and one site and county for each name; and Database Maintenance's check of links to a payment plan that is gone. They go with their reports and with the maintenance operation.
 # Added on purpose since: apptfield, definition, discountplan, discountplansub and securitylog, five SQL reads (READS-APPT, parts 4 and 5): joins and one count in reads that ask the database already, for the first of two stored values of a field, the first entry of an appointment, the name of an unscheduled status and one question for the amounts of all procedures.
+# Added on purpose since: procedurelog, one SQL read (READS-ORTHO, OB1): the first completed banding in the list of automatic ortho claims, by its own number. It goes with the window.
 (name at run time)	0	68
 account	1	15
 accountingautopay	1	1
@@ -297,7 +298,7 @@ procbuttonitemvisit	0	2
 procbuttonquick	4	2
 proccodenote	2	2
 procedurecode	9	165
-procedurelog	44	336
+procedurelog	44	337
 procgroupitem	5	6
 proclingualclassv	0	2
 procmultivisit	3	5
