@@ -47,6 +47,7 @@ namespace OpenPmsDental{
 		private void butDelete_Click(object sender, System.EventArgs e) {
 			if(IsNew){
 				DialogResult=DialogResult.Cancel;
+				return;
 			}
 			else{
 				string inuseby=ReqStudents.InUseBy(ReqNeededCur.ReqNeededNum);

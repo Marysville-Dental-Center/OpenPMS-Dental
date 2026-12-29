@@ -24,6 +24,17 @@ namespace ODOPTSTests {
 			Cache.Refresh(InvalidType.Programs,InvalidType.ProcCodes);
 		}
 
+		///<summary>Add, then Delete, in Requirements Needed: the new requirement is given up. The window said OK without a requirement, and the list stopped with an error.</summary>
+		[TestMethod]
+		public void ANewRequirement_Deleted_IsACancel() {
+			SetupBugKit.RunSta(() => {
+				using FormReqNeededEdit formReqNeededEdit=new FormReqNeededEdit { ReqNeededCur=new ReqNeeded { Descript="" },IsNew=true };
+				SetupBugKit.Call(formReqNeededEdit,"butDelete_Click");
+				Assert.AreEqual(DialogResult.Cancel,formReqNeededEdit.DialogResult);
+				Assert.IsNotNull(formReqNeededEdit.ReqNeededCur);
+			});
+		}
+
 		#region Program links (1, 6, 12, 13)
 		private static ProgramProperty InsertProperty(string propertyDesc,string value,bool isMasked,bool isHighSecurity) {
 			ProgramProperty programProperty=new ProgramProperty { ProgramNum=Programs.GetProgramNum(ProgramName.XDR),PropertyDesc=propertyDesc,PropertyValue=value,

@@ -533,6 +533,7 @@ An old database can hold an empty date in another form than Open PMS writes toda
   their rows could be twice as high as they need to be for the first patient looked at; they are one line now.
 - Cancel in a progress window no longer freezes it for a second when the work was just reporting its progress.
 - XDR setup opens on your own clinic.
+- Requirements Needed: Delete in the window of a requirement that was just added gives it up. Before, the list stopped with an error.
 - The default procedure buttons and auto codes had three wrong codes and, in Canada, no Amalgam button; a reset now gives the right ones.
 
 ### Setup, Preferences
