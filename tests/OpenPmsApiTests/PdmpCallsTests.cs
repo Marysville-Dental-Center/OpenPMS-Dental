@@ -156,6 +156,33 @@ namespace OpenPmsApi.Tests {
 			Assert.IsFalse(Assert.Throws<B.PdmpException>(() => PdmpCalls.CheckSetup("PDMP",3)).Message.Contains("on its record"),"Nobody was asked about.");
 		}
 
+		///<summary>The setup's line, in the program's words, for a clinic of its own and for one that has the practice's.</summary>
+		[TestMethod]
+		public void TheCertificatesLine_ComesFromTheServer() {
+			DateTime dateTimeNow=new DateTime(2026,6,1,12,0,0,DateTimeKind.Utc);
+			JsonObject Make(long clinicNum,string? problem,string? notAfter) => new JsonObject { ["ClinicNum"]=clinicNum,["Source"]=problem=="not_set" ? "None" : problem=="on_computer" ? "Computer" : "Imported",
+				["Subject"]=notAfter==null ? null : "Sample Practice",["Issuer"]=notAfter==null ? null : "Sample Issuer",["NotBefore"]=notAfter==null ? null : "2025-01-15T12:00:00Z",["NotAfter"]=notAfter,
+				["Thumbprint"]=notAfter==null ? null : "AB12",["Problem"]=problem };
+			JsonArray jsonArray=new JsonArray();
+			_kit.Api.Serve(ApiOperations.GetProgramWhole,call => new JsonObject { ["ClientCertificates"]=jsonArray.DeepClone() });
+			string? Get(long clinicNum) => PdmpCalls.GetCertificateText(1,clinicNum,dateTimeNow);
+			Assert.IsNull(Get(0),"nothing is told");
+			jsonArray.Add(Make(0,null,"2027-05-15T12:00:00Z"));
+			jsonArray.Add(Make(3,"expired","2026-05-15T12:00:00Z"));
+			jsonArray.Add(Make(4,"not_set",null));
+			jsonArray.Add(Make(5,"on_computer",null));
+			jsonArray.Add(Make(6,null,"2026-06-10T12:00:00Z"));
+			jsonArray.Add(Make(7,"something_new","2027-05-15T12:00:00Z"));
+			string practice="Sample Practice; issued by Sample Issuer; expires "+new DateTime(2027,5,15).ToShortDateString()+"; AB12";
+			Assert.AreEqual(practice,Get(0));
+			Assert.AreEqual(practice,Get(2),"a clinic without settings of its own");
+			StringAssert.EndsWith(Get(3),"The certificate expired on "+new DateTime(2026,5,15).ToShortDateString()+".");
+			Assert.AreEqual(B.PdmpCertificate.MessageNotSet,Get(4));
+			StringAssert.Contains(Get(5),"where the server can't use it");
+			StringAssert.EndsWith(Get(6),"(expires soon)");
+			StringAssert.EndsWith(Get(7),"The server can't use this certificate.");
+		}
+
 		///<summary>A certificate of this computer's store goes to the server with its key; one whose key stays in the computer does not.</summary>
 		[TestMethod]
 		public void ACertificateOfTheComputer_IsExportedInMemory() {

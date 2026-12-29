@@ -179,7 +179,12 @@ namespace OpenPmsDental{
 			if(_isPdmp && ProgramCur.ProgName==ProgramName.Bamboo.ToString()) {
 				row=new GridRow();
 				row.Cells.Add(Lan.g(this,"Client certificate"));
-				row.Cells.Add(PdmpProperty.GetCertificateStatusText(PdmpProperty.LoadBambooForSetup(ProgramCur,clinicNumPdmp),DateTime.UtcNow));
+				GridRow rowCertificate=row;
+				row.Cells.Add(PdmpCertificateL.Get(this,ProgramCur,clinicNumPdmp,() => gridMain.ListGridRows.Contains(rowCertificate),text => {
+					gridMain.BeginUpdate();
+					rowCertificate.Cells[1].Text=text;
+					gridMain.EndUpdate();//not Invalidate: a longer text takes more lines
+				}));
 				row.Tag=PDMP_CERTIFICATE_ROW_TAG;
 				gridMain.ListGridRows.Add(row);
 			}

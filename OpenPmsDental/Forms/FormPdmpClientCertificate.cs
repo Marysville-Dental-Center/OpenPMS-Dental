@@ -19,6 +19,8 @@ namespace OpenPmsDental {
 		private readonly Program _program;
 		private readonly long _clinicNum;
 		private byte[] _arrayFileBytes;
+		///<summary>Counts the fills: an answer to an earlier one is not shown any more.</summary>
+		private int _numFill;
 
 		///<summary>For the designer only.</summary>
 		public FormPdmpClientCertificate() : this(null,0) {
@@ -52,8 +54,8 @@ namespace OpenPmsDental {
 
 		private void FillCurrent() {
 			ProgramProperties.RefreshCache();
-			PdmpProperty pdmpProperty=PdmpProperty.LoadBambooForSetup(_program,_clinicNum);
-			textCurrent.Text=PdmpProperty.GetCertificateStatusText(pdmpProperty,DateTime.UtcNow);
+			int numFill=++_numFill;
+			textCurrent.Text=PdmpCertificateL.Get(this,_program,_clinicNum,() => numFill==_numFill,x => textCurrent.Text=x);
 		}
 
 		private bool IsAuthorized() {

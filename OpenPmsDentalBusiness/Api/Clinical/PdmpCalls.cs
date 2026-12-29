@@ -18,7 +18,8 @@ namespace OpenPmsDentalBusiness.Api.Clinical {
 		///<summary>The server waits 30 seconds for the service. The two questions to it are never repeated by the program (ApiOperation.IsNeverRepeated): each stays on the state's record.</summary>
 		public static readonly TimeSpan Timeout=TimeSpan.FromSeconds(60);
 
-		public static IReadOnlyList<ApiOperation> Operations { get; }=new[] { ApiOperations.RequestPdmpReport,ApiOperations.OpenPdmpReport,ApiOperations.TestPdmpSetup,ApiOperations.ImportPdmpCertificate };
+		public static IReadOnlyList<ApiOperation> Operations { get; }=new[] { ApiOperations.RequestPdmpReport,ApiOperations.OpenPdmpReport,ApiOperations.TestPdmpSetup,ApiOperations.ImportPdmpCertificate,
+			ApiOperations.GetProgramWhole };
 
 		///<summary>Whether the server is asked first. Sends nothing.</summary>
 		public static bool IsOn() {
@@ -99,6 +100,48 @@ namespace OpenPmsDentalBusiness.Api.Clinical {
 				(string.IsNullOrEmpty(x.StateAbbr) ? "" : (PdmpProperty.DictLogicoyStates.TryGetValue(x.StateAbbr!,out string? state) ? state : Clean(x.StateAbbr))+": ")+Clean(x.Message))).ToList();
 		}
 
+		///<summary>The setup's line about the client certificate of a clinic, in the words of PdmpProperty.GetCertificateStatusText: the server reads it, so this computer needs none of it. Null when the
+		///server tells nothing about it. Throws ApiException.</summary>
+		public static string? GetCertificateText(long programNum,long clinicNum,DateTime dateTimeUtcNow) {
+			List<ProgramClientCertificate>? listCertificates=ClinicalCalls.GetSession().Send<ProgramWhole>(new ApiCall(ApiOperations.GetProgramWhole) {
+				PathValues=SetupListCalls.Path("ProgramNum",programNum) }).Value!.ClientCertificates;
+			//A clinic without settings of its own has the practice's.
+			ProgramClientCertificate? certificate=listCertificates?.FirstOrDefault(x => x.ClinicNum==clinicNum)??listCertificates?.FirstOrDefault(x => x.ClinicNum==0);
+			if(certificate==null) {
+				return null;
+			}
+			switch(certificate.Problem) {
+				case "not_set": return PdmpCertificate.MessageNotSet;
+				case "on_computer": return GetTextOnComputer();
+				case "unreadable": return Lans.g("PDMP","The client certificate in Setup could not be opened. Import it again.");
+			}
+			DateTime? dateEnds=certificate.NotAfter?.LocalDateTime;
+			string text=Clean(certificate.Subject);
+			if(!string.IsNullOrWhiteSpace(certificate.Issuer)) {
+				text+="; "+Lans.g("PDMP","issued by")+" "+Clean(certificate.Issuer);
+			}
+			if(dateEnds!=null) {
+				text+="; "+Lans.g("PDMP","expires")+" "+dateEnds.Value.ToShortDateString();
+			}
+			text+="; "+certificate.Thumbprint;
+			if(string.IsNullOrEmpty(certificate.Problem) && certificate.NotAfter?.UtcDateTime<dateTimeUtcNow.AddDays(PdmpCertificate.DaysWarnBeforeExpiry)) {
+				text+=" ("+Lans.g("PDMP","expires soon")+")";
+			}
+			switch(certificate.Problem) {
+				case null:
+				case "": return text;
+				case "no_private_key": return text+" - "+Lans.g("PDMP","The certificate has no private key. Use the .pfx or .p12 file that includes the key.");
+				case "not_yet_valid": return text+" - "+Lans.g("PDMP","The certificate is not valid until")+" "+certificate.NotBefore?.LocalDateTime.ToShortDateString()+".";
+				case "expired": return text+" - "+Lans.g("PDMP","The certificate expired on")+" "+dateEnds?.ToShortDateString()+".";
+				case "not_for_client_sign_in": return text+" - "+Lans.g("PDMP","The certificate is not issued for client authentication.");
+				default: return text+" - "+Lans.g("PDMP","The server can't use this certificate.");
+			}
+		}
+
+		private static string GetTextOnComputer() {
+			return Lans.g("PDMP","The client certificate is in a computer's own certificate store, where the server can't use it. Import it in Setup > Program Links > Bamboo, Client Certificate.");
+		}
+
 		///<summary>Stores the client certificate in the link, checked by the server, which writes the line in the audit trail. Nothing of it is kept here, so a press after a lost answer imports it again,
 		///which changes nothing. Throws ApiException.</summary>
 		public static ProgramClientCertificate ImportCertificate(long clinicNum,byte[] arrayPkcs12,string password) {
@@ -146,7 +189,7 @@ namespace OpenPmsDentalBusiness.Api.Clinical {
 				case "certificate_refused":
 					return PdmpHttp.MessageCertificateRejected;
 				case "certificate_on_computer":
-					return Lans.g("PDMP","The client certificate is in a computer's own certificate store, where the server can't use it. Import it in Setup > Program Links > Bamboo, Client Certificate.");
+					return GetTextOnComputer();
 				case "pdmp_query_ended":
 					return Lans.g("PDMP","The time to open this report is over. Start again from the patient's chart.");
 				case "audit_unavailable":
