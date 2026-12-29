@@ -65,13 +65,68 @@ namespace M2HISTTests {
 			Benefits.Insert(new Benefit { PlanNum=insuranceInfo.PriInsPlan.PlanNum,CovCatNum=covCat.CovCatNum,BenefitType=InsBenefitType.Limitations,Percent=-1,MonetaryAmt=-1,
 				TimePeriod=BenefitTimePeriod.ServiceYear,QuantityQualifier=BenefitQuantity.NumberOfServices,Quantity=2,CoverageLevel=BenefitCoverageLevel.Individual });
 			Assert.AreEqual(0,InsPlans.RefreshOne(insuranceInfo.PriInsPlan.PlanNum).MonthRenew);
-			string rows=OnWindow(patient,(formInsRemain,flags) => {
+			Assert.AreEqual(covCat.Description+"|2|0.00|2.00",GetLimits(patient));
+		}
+
+		///<summary>A limit of the patient's own (a benefit by PatPlanNum, without a plan) by service year: the year is that of the coverage's plan. The window broke off.</summary>
+		[TestMethod]
+		public void ServiceYearOfTheOwnLimitOfAPatient_IsThatOfTheCoveragesPlan() {
+			Patient patient=NewPatient();
+			InsuranceInfo insuranceInfo=InsuranceT.AddInsurance(patient,"Remaining own limit");
+			DateTime dateRenew=DateTime.Today.AddMonths(-1);
+			InsPlan insPlan=InsPlans.RefreshOne(insuranceInfo.PriInsPlan.PlanNum);
+			insPlan.MonthRenew=(byte)dateRenew.Month;
+			InsPlans.Update(insPlan);
+			AddDone(patient,insuranceInfo,1,DateTime.Today);
+			AddDone(patient,insuranceInfo,0.5,DateTime.Today);
+			AddDone(patient,insuranceInfo,4,new DateTime(dateRenew.Year,dateRenew.Month,1).AddDays(-1));//the year before
+			AddLimit(0,PatPlans.Refresh(patient.PatNum).Single().PatPlanNum,BenefitTimePeriod.ServiceYear,3);
+			Assert.AreEqual(GetCategory().Description+"|3|1.50|1.50",GetLimits(patient));
+		}
+
+		///<summary>Two coverages with the same kinds of limits, and nothing done: everything is left, and the window says so. It listed nothing. Then what is done counts for the coverage that has it, and never
+		///leaves less than nothing.</summary>
+		[TestMethod]
+		public void LimitsThatNothingWasUsedOf_AreListed() {
+			Patient patient=NewPatient();
+			InsuranceInfo insuranceInfo=InsuranceT.AddInsurance(patient,"Remaining unused");
+			insuranceInfo.AddInsurance(patient,"Remaining unused second",ordinal:2);
+			AddLimit(insuranceInfo.PriInsPlan.PlanNum,0,BenefitTimePeriod.CalendarYear,8);
+			AddLimit(insuranceInfo.SecInsPlan.PlanNum,0,BenefitTimePeriod.NumberInLast12Months,1);
+			string category=GetCategory().Description+"|";
+			Assert.AreEqual(category+"8|0.00|8.00;"+category+"1|0.00|1.00",GetLimits(patient));
+			AddDone(patient,insuranceInfo,2,DateTime.Today);
+			Assert.AreEqual(category+"8|2.00|6.00;"+category+"1|0.00|1.00",GetLimits(patient));
+			AddDone(patient,insuranceInfo,0.5,DateTime.Today.AddYears(-1).AddDays(1),isSecond:true);
+			AddDone(patient,insuranceInfo,1.5,DateTime.Today,isSecond:true);
+			AddDone(patient,insuranceInfo,7,DateTime.Today.AddYears(-1),isSecond:true);//a day exactly a year ago is out
+			Assert.AreEqual(category+"8|2.00|6.00;"+category+"1|2.00|0",GetLimits(patient));
+		}
+
+		private static CovCat GetCategory() => CovCats.GetForEbenCat(EbenefitCategory.General);
+
+		private static void AddLimit(long planNum,long patPlanNum,BenefitTimePeriod benefitTimePeriod,byte quantity) {
+			Benefits.Insert(new Benefit { PlanNum=planNum,PatPlanNum=patPlanNum,CovCatNum=GetCategory().CovCatNum,BenefitType=InsBenefitType.Limitations,Percent=-1,MonetaryAmt=-1,
+				TimePeriod=benefitTimePeriod,QuantityQualifier=BenefitQuantity.NumberOfServices,Quantity=quantity,CoverageLevel=BenefitCoverageLevel.Individual });
+		}
+
+		///<summary>A completed procedure of so many units, with a claim procedure for one of the coverages. Its code falls into the general category.</summary>
+		private static void AddDone(Patient patient,InsuranceInfo insuranceInfo,double units,DateTime date,bool isSecond=false) {
+			string code="D39X"+(++_counter).ToString("000");//no code that a practice has, with units of its own
+			ProcedureCodeT.CreateProcCode(code,canadaTimeUnits:units);
+			Assert.IsTrue(CovSpans.GetCats(code).Contains(GetCategory().CovCatNum),"The code is of the category.");
+			Procedure procedure=ProcedureT.CreateProcedure(patient,code,ProcStat.C,"",100,procDate:date);
+			ClaimProcT.CreateClaimProc(patient.PatNum,procedure.ProcNum,(isSecond ? insuranceInfo.SecInsPlan : insuranceInfo.PriInsPlan).PlanNum,(isSecond ? insuranceInfo.SecInsSub : insuranceInfo.PriInsSub).InsSubNum);
+		}
+
+		///<summary>The category, the quantity, what is used and what remains.</summary>
+		private static string GetLimits(Patient patient) {
+			return OnWindow(patient,(formInsRemain,flags) => {
 				typeof(FormInsRemain).GetMethod("SetGridCols",flags)!.Invoke(formInsRemain,null);
 				typeof(FormInsRemain).GetMethod("FillGrid",flags)!.Invoke(formInsRemain,null);
 				OpenPmsDental.UI.GridOD gridOD=(OpenPmsDental.UI.GridOD)typeof(FormInsRemain).GetField("gridRemainTimeUnits",flags)!.GetValue(formInsRemain)!;
-				return string.Join(";",gridOD.ListGridRows.Select(x => x.Cells[2].Text+"|"+x.Cells[3].Text));
+				return string.Join(";",gridOD.ListGridRows.Select(x => string.Join("|",x.Cells.Skip(2).Select(y => y.Text))));
 			});
-			Assert.AreEqual(covCat.Description+"|2",rows);
 		}
 
 		private static void AddCoverage(Patient patient,Procedure procedure,long planNum,long insSubNum,double annualMax,double paid,double expected,double deductibleApplied) {

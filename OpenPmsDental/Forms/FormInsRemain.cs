@@ -49,92 +49,20 @@ namespace OpenPmsDental {
 		}
 
 		private void FillGrid() {
+			ShowServiceLimits(Benefits.GetServiceLimitsLeft(_patient.PatNum));
+		}
+
+		private void ShowServiceLimits(List<ServiceLimitLeft> listServiceLimitLefts) {
 			gridRemainTimeUnits.BeginUpdate();
 			gridRemainTimeUnits.ListGridRows.Clear();
-			List<PatPlan> listPatPlans=PatPlans.Refresh(_patient.PatNum);
-			List<InsSub> listInsSubs=InsSubs.GetMany(listPatPlans.Select(x => x.InsSubNum).ToList());
-			List<Benefit> listBenefits=Benefits.Refresh(listPatPlans,listInsSubs);
-			if(listBenefits.IsNullOrEmpty()) {
-				gridRemainTimeUnits.EndUpdate();
-				return;
-			}
-			List<InsPlan> listInsPlans=InsPlans.GetByInsSubs(listInsSubs.Select(x => x.InsSubNum).ToList());
-			List<Carrier> listCarriers=Carriers.GetCarriers(listInsPlans.Select( x => x.CarrierNum).ToList());
-			//Get the LIM information for all potential subscribers.
-			List<Patient> listPatientsSubscribers=Patients.GetLimForPats(listInsSubs.Select(x => x.Subscriber).ToList());
-			GridRow gridRow;
-			//Get the last year of completed procedures because there is no current TimePeriod for benefits that will care about older procedures.
-			//A subset of these procedures will be used for each specific benefit in order to correctly represent the time units remaining.
-			List<Procedure> listProceduresCompleted=Procedures.GetCompletedForDateRange(
-				DateTime.Today.AddYears(-1),
-				DateTime.Today,
-				listPatNums:new List<long> { _patient.PatNum });
-			//Get all of the claimprocs associated to the completed procedures in order to link procedures to insurance plans.
-			List<ClaimProc> listClaimProcs=ClaimProcs.GetForProcs(listProceduresCompleted.Select(x => x.ProcNum).ToList());
-			for(int i=0;i<listBenefits.Count;i++) {
-				if(listBenefits[i].CovCatNum==0 //no category
-					|| listBenefits[i].BenefitType != InsBenefitType.Limitations //benefit type is not limitations
-					|| (listBenefits[i].TimePeriod != BenefitTimePeriod.CalendarYear //neither calendar year, serviceyear, or 12 months
-						&& listBenefits[i].TimePeriod != BenefitTimePeriod.ServiceYear
-						&& listBenefits[i].TimePeriod != BenefitTimePeriod.NumberInLast12Months)
-					|| listBenefits[i].Quantity < 0//quantity is negative (negatives are allowed in FormBenefitEdit)
-					|| listBenefits[i].QuantityQualifier != BenefitQuantity.NumberOfServices//qualifier us not the number of services
-					|| (listBenefits[i].CoverageLevel != BenefitCoverageLevel.Family //neither individual nor family coverage level
-						&& listBenefits[i].CoverageLevel != BenefitCoverageLevel.Individual)) 
-				{
-					continue;
-				}
-				List<Procedure> listProcedures;
-				//for calendar year, get completed procs from January.01.CurYear ~ Curdate
-				if(listBenefits[i].TimePeriod==BenefitTimePeriod.CalendarYear) {
-					//01/01/CurYear. is there a better way?
-					listProcedures=listProceduresCompleted.FindAll(x => x.ProcDate>=new DateTime(DateTime.Today.Year,1,1));
-				}
-				else if(listBenefits[i].TimePeriod==BenefitTimePeriod.NumberInLast12Months) {
-					//today - 12 months - 1 day. Procedures exactly 1 year ago are not counted in the range
-					listProcedures=listProceduresCompleted.FindAll(x => x.ProcDate>=DateTime.Today.AddYears(-1).AddDays(1));
-				}
-				else { //if not calendar year, then it must be service year
-					int monthRenew=InsPlans.RefreshOne(listBenefits[i].PlanNum).MonthRenew; //monthrenew only stores the month as an int.
-					DateTime dateRenew=BenefitLogic.ComputeRenewDate(DateTime.Today,monthRenew);//a plan without a renewal month (0) begins its year in January
-					listProcedures=listProceduresCompleted.FindAll(x => x.ProcDate>=dateRenew);
-				}
-				Dictionary<long,List<ClaimProc>> dictionaryListClaimProcsPerSub;
-				if(listBenefits[i].PatPlanNum!=0) {
-					//The list of benefits that we are looping through was filled via listPatPlans so this will never fail.
-					//If this line fails then it means that there was a valid PlanNum AND a valid PatPlanNum set on the benefit which is invalid ATM.
-					dictionaryListClaimProcsPerSub=listClaimProcs.FindAll(x => x.InsSubNum==listPatPlans.First(y => y.PatPlanNum==listBenefits[i].PatPlanNum).InsSubNum)
-						.GroupBy(x => x.InsSubNum)
-						.ToDictionary(x => x.Key,x => x.ToList());
-				}
-				else {//benefit.PatPlanNum was not set so benefit.PlanNum must be set.
-					dictionaryListClaimProcsPerSub=listClaimProcs.FindAll(x => x.PlanNum==listBenefits[i].PlanNum)
-						.GroupBy(x => x.InsSubNum)
-						.ToDictionary(x => x.Key,x => x.ToList());
-				}
-				foreach(long insSubNum in dictionaryListClaimProcsPerSub.Keys) {
-					//The insSubNum should have a corresponding entry within listInsSubs.
-					InsSub insSub=listInsSubs.FirstOrDefault(x => x.InsSubNum==insSubNum);
-					if(insSub==null) {
-						continue;//If not found then there are claimprocs associated to an inssub that is associated to a dropped or missing plan.
-					}
-					InsPlan insPlan=listInsPlans.FirstOrDefault(x => x.PlanNum==insSub.PlanNum);
-					Carrier carrier=listCarriers.FirstOrDefault(x => x.CarrierNum==insPlan.CarrierNum);
-					Patient patientSubscriber=listPatientsSubscribers.FirstOrDefault(x => x.PatNum==insSub.Subscriber);
-					CovCat covCat=CovCats.GetCovCat(listBenefits[i].CovCatNum);
-					//Filter out any procedures that are not associated to the insurance plan of the current benefit.
-					List <Procedure> listProceduresFilter=listProcedures.FindAll(x => dictionaryListClaimProcsPerSub[insSubNum].Select(y => y.ProcNum).Contains(x.ProcNum));
-					//Calculate the amount used for one benefit.
-					double amtUsed=CovCats.GetAmtUsedForCat(listProceduresFilter,covCat);
-					double amtRemain=listBenefits[i].Quantity-amtUsed;
-					gridRow=new GridRow((carrier==null) ? "Unknown" : carrier.CarrierName,
-						(patientSubscriber==null) ? "Unknown" : patientSubscriber.GetNameFL(),
-						covCat.Description.ToString(),
-						listBenefits[i].Quantity.ToString(),
-						amtUsed.ToStringNetFx("F"),
-						(amtRemain > 0) ? amtRemain.ToStringNetFx("F") : "0");
-					gridRemainTimeUnits.ListGridRows.Add(gridRow);
-				}
+			for(int i=0;i<listServiceLimitLefts.Count;i++) {
+				ServiceLimitLeft serviceLimitLeft=listServiceLimitLefts[i];
+				gridRemainTimeUnits.ListGridRows.Add(new GridRow(serviceLimitLeft.CarrierName??"Unknown",
+					serviceLimitLeft.SubscriberName??"Unknown",
+					serviceLimitLeft.CategoryDescription,
+					serviceLimitLeft.Quantity.ToString(),
+					serviceLimitLeft.Used.ToStringNetFx("F"),
+					(serviceLimitLeft.Remaining > 0) ? serviceLimitLeft.Remaining.ToStringNetFx("F") : "0"));
 			}
 			gridRemainTimeUnits.EndUpdate();
 		}

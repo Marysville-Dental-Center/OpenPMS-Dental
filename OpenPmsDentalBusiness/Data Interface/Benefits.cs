@@ -37,6 +37,84 @@ namespace OpenPmsDentalBusiness {
 			return listBenefits;
 		}
 
+		///<summary>Each limit by a number of services of a category that a coverage of the patient has for a calendar year, a service year or the last 12 months, and how much of it the patient's
+		///own completed procedures used until today. One that nothing was used of is there too. In the order of the benefits.</summary>
+		public static List<ServiceLimitLeft> GetServiceLimitsLeft(long patNum) {
+			Meth.NoCheckMiddleTierRole();
+			List<ServiceLimitLeft> listServiceLimitLefts=new List<ServiceLimitLeft>();
+			List<PatPlan> listPatPlans=PatPlans.Refresh(patNum);
+			List<InsSub> listInsSubs=InsSubs.GetMany(listPatPlans.Select(x => x.InsSubNum).ToList());
+			List<Benefit> listBenefits=Refresh(listPatPlans,listInsSubs);
+			if(listBenefits.IsNullOrEmpty()) {
+				return listServiceLimitLefts;
+			}
+			List<InsPlan> listInsPlans=InsPlans.GetByInsSubs(listInsSubs.Select(x => x.InsSubNum).ToList());
+			List<Carrier> listCarriers=Carriers.GetCarriers(listInsPlans.Select( x => x.CarrierNum).ToList());
+			//Get the LIM information for all potential subscribers.
+			List<Patient> listPatientsSubscribers=Patients.GetLimForPats(listInsSubs.Select(x => x.Subscriber).ToList());
+			//Get the last year of completed procedures because there is no current TimePeriod for benefits that will care about older procedures.
+			//A subset of these procedures will be used for each specific benefit in order to correctly represent the time units remaining.
+			List<Procedure> listProceduresCompleted=Procedures.GetCompletedForDateRange(
+				DateTime.Today.AddYears(-1),
+				DateTime.Today,
+				listPatNums:new List<long> { patNum });
+			//Get all of the claimprocs associated to the completed procedures in order to link procedures to insurance plans.
+			List<ClaimProc> listClaimProcs=ClaimProcs.GetForProcs(listProceduresCompleted.Select(x => x.ProcNum).ToList());
+			for(int i=0;i<listBenefits.Count;i++) {
+				Benefit benefit=listBenefits[i];
+				if(benefit.CovCatNum==0 //no category
+					|| benefit.BenefitType != InsBenefitType.Limitations //benefit type is not limitations
+					|| (benefit.TimePeriod != BenefitTimePeriod.CalendarYear //neither calendar year, serviceyear, or 12 months
+						&& benefit.TimePeriod != BenefitTimePeriod.ServiceYear
+						&& benefit.TimePeriod != BenefitTimePeriod.NumberInLast12Months)
+					|| benefit.QuantityQualifier != BenefitQuantity.NumberOfServices//qualifier us not the number of services
+					|| (benefit.CoverageLevel != BenefitCoverageLevel.Family //neither individual nor family coverage level
+						&& benefit.CoverageLevel != BenefitCoverageLevel.Individual)) 
+				{
+					continue;
+				}
+				CovCat covCat=CovCats.GetCovCat(benefit.CovCatNum);
+				if(covCat==null) {
+					continue;
+				}
+				for(int j=0;j<listPatPlans.Count;j++) {
+					InsSub insSub=listInsSubs.FirstOrDefault(x => x.InsSubNum==listPatPlans[j].InsSubNum);
+					if(insSub==null) {
+						continue;//The subscription is missing.
+					}
+					//A benefit is of one coverage of the patient (PatPlanNum), or of every coverage by its plan (PlanNum).
+					if(benefit.PatPlanNum!=0 ? benefit.PatPlanNum!=listPatPlans[j].PatPlanNum : benefit.PlanNum!=insSub.PlanNum) {
+						continue;
+					}
+					InsPlan insPlan=listInsPlans.FirstOrDefault(x => x.PlanNum==insSub.PlanNum);
+					Carrier carrier=listCarriers.FirstOrDefault(x => x.CarrierNum==insPlan?.CarrierNum);
+					Patient patientSubscriber=listPatientsSubscribers.FirstOrDefault(x => x.PatNum==insSub.Subscriber);
+					DateTime dateStart;
+					if(benefit.TimePeriod==BenefitTimePeriod.CalendarYear) {
+						dateStart=new DateTime(DateTime.Today.Year,1,1);
+					}
+					else if(benefit.TimePeriod==BenefitTimePeriod.NumberInLast12Months) {
+						//today - 12 months - 1 day. Procedures exactly 1 year ago are not counted in the range
+						dateStart=DateTime.Today.AddYears(-1).AddDays(1);
+					}
+					else {//Service year of the coverage's plan: a benefit of the patient's own has no PlanNum. A plan without a renewal month (0) begins its year in January.
+						dateStart=BenefitLogic.ComputeRenewDate(DateTime.Today,insPlan?.MonthRenew??0);
+					}
+					//Only the procedures that this coverage has a claimproc for.
+					List<long> listProcNums=listClaimProcs.FindAll(x => x.InsSubNum==insSub.InsSubNum && (benefit.PatPlanNum!=0 || x.PlanNum==benefit.PlanNum)).Select(x => x.ProcNum).ToList();
+					List<Procedure> listProcedures=listProceduresCompleted.FindAll(x => x.ProcDate>=dateStart && listProcNums.Contains(x.ProcNum));
+					listServiceLimitLefts.Add(new ServiceLimitLeft {
+						CarrierName=carrier?.CarrierName,
+						SubscriberName=patientSubscriber?.GetNameFL(),
+						CategoryDescription=covCat.Description,
+						Quantity=benefit.Quantity,
+						Used=CovCats.GetAmtUsedForCat(listProcedures,covCat),
+					});
+				}
+			}
+			return listServiceLimitLefts;
+		}
+
 		///<summary>Gets a list of all benefits for a given list of patplans where the benefit has a PatPlanNum that matches a PatPlan.PatPlanNum in
 		///listPatPlans or the benefit has a PlanNum that matches the inssub.PlanNum for the inssubs linked to the PatPlans in listPatPlans.</summary>
 		public static List<Benefit> GetAllForPatPlans(List<PatPlan> listPatPlans,List<InsSub> listInsSubs) {

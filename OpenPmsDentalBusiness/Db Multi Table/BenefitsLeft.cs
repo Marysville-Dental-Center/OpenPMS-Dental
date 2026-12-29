@@ -22,6 +22,19 @@ namespace OpenPmsDentalBusiness {
 		public double Used { get; set; }
 	}
 
+	///<summary>A limit by a number of services of a category, for one coverage of a patient, and how much of it is used. Of the Insurance Remaining window.</summary>
+	public sealed class ServiceLimitLeft {
+		///<summary>Null when the carrier is gone.</summary>
+		public string? CarrierName { get; set; }
+		///<summary>First name, then last name. Null when the subscriber is gone.</summary>
+		public string? SubscriberName { get; set; }
+		public string CategoryDescription { get; set; }="";
+		public int Quantity { get; set; }
+		///<summary>In units of the codes (CanadaTimeUnits), which can be a part of one.</summary>
+		public double Used { get; set; }
+		public double Remaining => Math.Max(0,Quantity-Used);
+	}
+
 	public static class BenefitsLeft {
 		///<summary>Of the first and the second coverage, in this order. histList null: only the family's amounts, which need no history.</summary>
 		public static List<CoverageLeft> GetCoverages(Patient? patient,List<PatPlan> listPatPlans,List<InsSub> listInsSubs,List<InsPlan> listInsPlans,List<Benefit> listBenefits,
