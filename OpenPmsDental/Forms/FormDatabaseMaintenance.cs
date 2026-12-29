@@ -13,6 +13,7 @@ using DataConnectionBase;
 using OpenPmsDental.Misc;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.InsuranceSetup;
 
 namespace OpenPmsDental {
@@ -66,9 +67,15 @@ namespace OpenPmsDental {
 
 		private void FormDatabaseMaintenance_Load(object sender,System.EventArgs e) {
 			_listMethodInfosAll=DatabaseMaintenances.GetMethodsForDisplay(Clinics.ClinicNum);
-			DatabaseMaintenances.InsertMissingDBMs(_listMethodInfosAll.Select(x => x.Name).ToList());
-			_listDatabaseMaintenances=DatabaseMaintenances.GetAll();
-			if(PrefC.GetBool(PrefName.DatabaseMaintenanceSkipCheckTable)) {
+			if(!InsuranceL.TrySave(() => _listDatabaseMaintenances=GetListDatabaseMaintenances())) {
+				_isReadFailed=true;
+				DialogResult=DialogResult.Cancel;
+				return;
+			}
+			if(MaintenanceChecks.IsOn()) {//READS-SETUP
+				Reading_MakeControls();
+			}
+			else if(PrefC.GetBool(PrefName.DatabaseMaintenanceSkipCheckTable)) {
 				labelSkipCheckTable.Visible=true;
 			}
 			FillGrid();
@@ -79,12 +86,19 @@ namespace OpenPmsDental {
 			if(string.IsNullOrWhiteSpace(textBoxUpdateInProg.Text)) {
 				butClearUpdateInProgress.Enabled=false;
 			}
+			if(MaintenanceChecks.IsOn()) {//READS-SETUP: the server writes, whatever the database is copied to
+				return;
+			}
 			try {
 				_isUsingReplication=PrefC.GetBool(PrefName.DatabaseGlobalVariablesDontSet) || ReplicationServers.IsUsingReplication();
 			}
 			catch {
 				_hasReplicationPermission=false;
 			}
+		}
+
+		private List<DatabaseMaintenance> GetListDatabaseMaintenances() {
+			return DatabaseMaintenances.GetForDisplay(_listMethodInfosAll.Select(x => x.Name).ToList());
 		}
 
 		private void FillGrid() {
@@ -208,10 +222,13 @@ namespace OpenPmsDental {
 				row.Tag=new Action(EtransFix);
 				gridTools.ListGridRows.Add(row);
 			}
+			bool isToolOfDatabaseShown=!MaintenanceChecks.IsOn();//READS-SETUP: what is done to the tables themselves is done on the server
 			//If the office converted their db to MyISAM, their backups would stop working.
-			row=new GridRow(Lan.g(this,"InnoDB"),Lan.g(this,"Converts database storage engine to/from InnoDb."));
-			row.Tag=new Action(InnoDBFix);
-			gridTools.ListGridRows.Add(row);
+			if(isToolOfDatabaseShown) {
+				row=new GridRow(Lan.g(this,"InnoDB"),Lan.g(this,"Converts database storage engine to/from InnoDb."));
+				row.Tag=new Action(InnoDBFix);
+				gridTools.ListGridRows.Add(row);
+			}
 			row=new GridRow(Lan.g(this,"Ins Pay Fix"),Lan.g(this,"Creates checks for insurance payments that are not attached to a check."));
 			row.Tag=new Action(InsPayFix);
 			gridTools.ListGridRows.Add(row);
@@ -229,7 +246,7 @@ namespace OpenPmsDental {
 			row=new GridRow(Lan.g(this,"Notes White Space"),Lan.g(this,"Trims excessive blank lines and spaces from notes."));
 			row.Tag=new Action(NotesWhiteSpaceFix);
 			gridTools.ListGridRows.Add(row);
-			if(!PrefC.GetBool(PrefName.DatabaseMaintenanceDisableOptimize)) {
+			if(isToolOfDatabaseShown && !PrefC.GetBool(PrefName.DatabaseMaintenanceDisableOptimize)) {
 				row=new GridRow(Lan.g(this,"Optimize"),Lan.g(this,"Back up, optimize, and repair tables."));
 				row.Tag=new Action(OptimizeFix);
 				gridTools.ListGridRows.Add(row);
@@ -250,9 +267,11 @@ namespace OpenPmsDental {
 			row=new GridRow(Lan.g(this,"Recalc Estimates"),Lan.g(this,"Recalc estimates that are associated to non active coverage for the patient."));
 			row.Tag=new Action(RecalcEstFix);
 			gridTools.ListGridRows.Add(row);
-			row=new GridRow(Lan.g(this,"Redundant Indexes"),Lan.g(this,"Removes redundant/unnecessary indexes from all tables in the database."));
-			row.Tag=new Action(RedundantIndexesFix);
-			gridTools.ListGridRows.Add(row);
+			if(isToolOfDatabaseShown) {
+				row=new GridRow(Lan.g(this,"Redundant Indexes"),Lan.g(this,"Removes redundant/unnecessary indexes from all tables in the database."));
+				row.Tag=new Action(RedundantIndexesFix);
+				gridTools.ListGridRows.Add(row);
+			}
 			if(DataConnection.DBtype!=DatabaseType.Oracle) {
 				row=new GridRow(Lan.g(this,"Remove Nulls"),Lan.g(this,"Replace all null strings with empty strings."));
 				row.Tag=new Action(RemoveNullsFix);
@@ -269,9 +288,11 @@ namespace OpenPmsDental {
 			row=new GridRow(Lan.g(this,"Tokens"),Lan.g(this,"Validates tokens on file with the X-Charge server."));
 			row.Tag=new Action(TokensFix);
 			gridTools.ListGridRows.Add(row);
-			row=new GridRow(Lan.g(this,"Wiki Search"),Lan.g(this,"Fixes wiki pages that don't show up when their terms are searched for."));
-			row.Tag=new Action(WikiSearchFix);
-			gridTools.ListGridRows.Add(row);
+			if(isToolOfDatabaseShown) {
+				row=new GridRow(Lan.g(this,"Wiki Search"),Lan.g(this,"Fixes wiki pages that don't show up when their terms are searched for."));
+				row.Tag=new Action(WikiSearchFix);
+				gridTools.ListGridRows.Add(row);
+			}
 			gridTools.EndUpdate();
 		}
 
@@ -343,16 +364,22 @@ namespace OpenPmsDental {
 		}
 
 		private void UpdateDbmIsHiddenForGrid(GridOD grid,bool isHidden) {
+			List<DatabaseMaintenance> listDatabaseMaintenances=new List<DatabaseMaintenance>();
 			for(int i=0;i<grid.SelectedIndices.Length;i++) {
 				MethodInfo methodInfo=(MethodInfo)grid.ListGridRows[grid.SelectedIndices[i]].Tag;
 				DatabaseMaintenance databaseMaintenance=_listDatabaseMaintenances.FirstOrDefault(x => x.MethodName==methodInfo.Name);
 				if(databaseMaintenance==null) {
 					continue;
 				}
-				databaseMaintenance.IsHidden=isHidden;
-				DatabaseMaintenances.Update(databaseMaintenance);
+				listDatabaseMaintenances.Add(databaseMaintenance);
 			}
-			_listDatabaseMaintenances=DatabaseMaintenances.GetAll();
+			bool isSet=InsuranceL.TrySave(() => {
+				DatabaseMaintenances.SetHidden(listDatabaseMaintenances,isHidden);
+				_listDatabaseMaintenances=GetListDatabaseMaintenances();
+			});
+			if(!isSet) {
+				return;
+			}
 			FillGrid();
 			FillGridHidden();
 			FillGridOld();
@@ -487,12 +514,20 @@ namespace OpenPmsDental {
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"This will replace ALL null strings in your database with empty strings.  This cannot be undone.  Do you wish to continue?")) {
 				return;
 			}
+			if(MaintenanceChecks.IsOn()) {//READS-SETUP
+				Reading_RemoveNullsFix();
+				return;
+			}
 			long countStringsReplaced=DatabaseMaintenances.MySqlRemoveNullStrings();
 			MessageBox.Show(Lan.g(this,"Number of null strings replaced with empty strings")+": "+countStringsReplaced);
 			_isCacheInvalid=true;//The above DBM could have potentially changed cached tables. 
 		}
 
 		private void EtransFix() {
+			if(MaintenanceChecks.IsOn()) {//READS-SETUP
+				Reading_EtransFix();
+				return;
+			}
 			if(DataConnection.DBtype==DatabaseType.Oracle) {
 				MsgBox.Show(this,"Tool does not currently support Oracle.  Please call support to see if you need this fix.");
 				return;
@@ -514,6 +549,10 @@ namespace OpenPmsDental {
 		}
 
 		private void ActiveTPsFix() {
+			if(MaintenanceChecks.IsOn()) {//READS-SETUP
+				Reading_ActiveTPsFix();
+				return;
+			}
 			Cursor=Cursors.WaitCursor;
 			List<Procedure> listProceduresMissingActiveTPs=DatabaseMaintenances.GetProcsNoActiveTp();
 			Cursor=Cursors.Default;
@@ -616,6 +655,10 @@ namespace OpenPmsDental {
 				+"for plans which have been dropped, estimates associated to the dropped plans will be deleted.\r\n"
 				+"This tool could take a long time to finish, do you wish to continue?"))
 			{
+				return;
+			}
+			if(MaintenanceChecks.IsOn()) {//READS-SETUP
+				Reading_RecalcEstFix();
 				return;
 			}
 			ProgressWin progressOD=new ProgressWin();
@@ -774,30 +817,12 @@ namespace OpenPmsDental {
 			formDatabaseMaintTemp.ShowDialog();
 		}
 
-		private void Run(GridOD grid,DbmMode dbmModeCur) {
-			if(grid.ListGridRows.Count > 0 && grid.Columns.Count < 3) {//Enforce the requirement of having the Results column as the third column.
-				MsgBox.Show(this,"Must have at least three columns in the grid.");
-				return;
-			}
-			ToggleUI(true);//Turn off all UI buttons except the Stop DBM button
-			_isCancelled=false;
-			Cursor=Cursors.WaitCursor;
-			int colResultsIndex=3;
-			if(grid==gridOld && checkShowHidden.Checked) {
-				colResultsIndex=4;//There is an extra "Hidden" column to account for when setting the "Results" column.
-			}
-			//Clear out the result column for all rows before every "run"
-			for(int i=0;i<grid.ListGridRows.Count;i++) {
-				//Don't use UpdateResultTextForRow here because users will see the rows clearing out one by one.
-				grid.ListGridRows[i].Cells[colResultsIndex].Text="";
-			}
-			bool isVerbose=checkShow.Checked;
+		///<summary>CHECK TABLE of every table, before the checks. False when the user stopped it or a table is damaged, which was shown: nothing is run then.</summary>
+		private bool TryCheckTables(bool isVerbose,DbmMode dbmModeCur,StringBuilder stringBuilderLogText) {
 			if(PrefC.GetBool(PrefName.DatabaseMaintenanceSkipCheckTable)) {//Display informative message that table checks will not be run.
 				string message="Table checks will not be run because the 'DBM Skip Check Table' preference is enabled.";
 				if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,message)) {
-					Cursor=Cursors.Default;
-					ToggleUI(false);
-					return;
+					return false;
 				}
 			}
 			else {//Display warning message if table checks are estimated to take a long time
@@ -816,21 +841,16 @@ namespace OpenPmsDental {
 				//A typical small office might take two minutes.
 				//Not sure where we should set this cutoff. If it limits access to OD, we should warn them more. But warnings are annoying.
 			if((totalTime.TotalMinutes>4) && !MsgBox.Show(this,MsgBoxButtons.YesNo,warningMessage,"Warning")) {
-					Cursor=Cursors.Default;
-					ToggleUI(false);
-					return;
+					return false;
 				}
 			}
-			StringBuilder stringBuilderLogText=new StringBuilder();
 			Result result=new Result();
 			ProgressWin progressOD=new ProgressWin();
 			//We always run CHECK TABLES
 			progressOD.ActionMain=() => result=DatabaseMaintenances.MySQLTables(isVerbose,dbmModeCur);
 			progressOD.ShowDialog();
 			if(progressOD.IsCancelled){
-				Cursor=Cursors.Default;
-				ToggleUI(false);
-				return;
+				return false;
 			}
 			stringBuilderLogText.Append(result.Msg);
 			//No database maintenance methods should be run unless this passes.
@@ -838,6 +858,33 @@ namespace OpenPmsDental {
 				Cursor=Cursors.Default;
 				MsgBoxCopyPaste msgBoxCopyPaste=new MsgBoxCopyPaste(result.Msg);//result is already translated.
 				msgBoxCopyPaste.Show();//Let this window be non-modal so that they can keep it open while they fix their problems.
+				return false;
+			}
+			return true;
+		}
+
+		private void Run(GridOD grid,DbmMode dbmModeCur) {
+			if(grid.ListGridRows.Count > 0 && grid.Columns.Count < 3) {//Enforce the requirement of having the Results column as the third column.
+				MsgBox.Show(this,"Must have at least three columns in the grid.");
+				return;
+			}
+			ToggleUI(true);//Turn off all UI buttons except the Stop DBM button
+			_isCancelled=false;
+			Cursor=Cursors.WaitCursor;
+			int colResultsIndex=3;
+			if(grid==gridOld && checkShowHidden.Checked) {
+				colResultsIndex=4;//There is an extra "Hidden" column to account for when setting the "Results" column.
+			}
+			//Clear out the result column for all rows before every "run"
+			for(int i=0;i<grid.ListGridRows.Count;i++) {
+				//Don't use UpdateResultTextForRow here because users will see the rows clearing out one by one.
+				grid.ListGridRows[i].Cells[colResultsIndex].Text="";
+			}
+			bool isVerbose=checkShow.Checked;
+			StringBuilder stringBuilderLogText=new StringBuilder();
+			//READS-SETUP: through the OpenPMS API the server looks after its tables itself
+			if(!MaintenanceChecks.IsOn() && !TryCheckTables(isVerbose,dbmModeCur,stringBuilderLogText)) {
+				Cursor=Cursors.Default;
 				ToggleUI(false);
 				return;
 			}
@@ -892,6 +939,9 @@ namespace OpenPmsDental {
 
 		///<summary>Runs a single DBM method.  Updates the DateLastRun column in the database for the method passed in if modeCur is set to Fix.</summary>
 		private string RunMethod(MethodInfo methodInfo,DbmMode dbmModeCur) {
+			if(MaintenanceChecks.IsOn()) {//READS-SETUP: the service also keeps that it was run, and moves a check that is run once to Old
+				return MaintenanceChecks.Run(methodInfo.Name,dbmModeCur,checkShow.Checked);
+			}
 			if(dbmModeCur==DbmMode.Fix) {
 				DbmMethodAttr dbmMethodAttr=(DbmMethodAttr)Attribute.GetCustomAttribute(methodInfo,typeof(DbmMethodAttr));
 				if(dbmMethodAttr!=null && dbmMethodAttr.IsReplicationUnsafe) {
@@ -984,8 +1034,12 @@ namespace OpenPmsDental {
 				return;
 			}
 			Cursor=Cursors.WaitCursor;
-			string strResult=RunMethod(methodInfo,DbmMode.Breakdown);
+			string strResult="";
+			bool isRun=InsuranceL.TrySave(() => strResult=RunMethod(methodInfo,DbmMode.Breakdown));
 			Cursor=Cursors.Default;
+			if(!isRun) {
+				return;
+			}
 			if(strResult=="") {
 				strResult=Lan.g("FormDatabaseMaintenance","Done.  No maintenance needed.");
 			}
@@ -1052,6 +1106,12 @@ namespace OpenPmsDental {
 		}
 
 		private void butPrint_Click(object sender,EventArgs e) {
+			_logTextPrint=GetResultsText();
+			PrinterL.TryPrintOrDebugClassicPreview(pd2_PrintPage,PrintedItem.Of(PrintedKind.DatabaseMaintenance),new Margins(40,50,50,60),0);
+		}
+
+		///<summary>The results of the selected checks, or of all when none is selected: what Print prints.</summary>
+		private string GetResultsText() {
 			if(_dateTimeLastRun==DateTime.MinValue) {
 				_dateTimeLastRun=DateTime.Now;
 			}
@@ -1074,8 +1134,7 @@ namespace OpenPmsDental {
 				}
 			}
 			stringBuilder.AppendLine(Lan.g("FormDatabaseMaintenance","Done"));
-			_logTextPrint=stringBuilder.ToString();
-			PrinterL.TryPrintOrDebugClassicPreview(pd2_PrintPage,PrintedItem.Of(PrintedKind.DatabaseMaintenance),new Margins(40,50,50,60),0);
+			return stringBuilder.ToString();
 		}
 
 		///<summary>Turn certain UI elements on or off depending on if DBM is running.</summary>
@@ -1090,6 +1149,9 @@ namespace OpenPmsDental {
 				butFix.Enabled=false;
 				butFixOld.Enabled=false;
 				butPrint.Enabled=false;
+				if(_butSaveResults!=null) {
+					_butSaveResults.Enabled=false;
+				}
 				butNoneChecks.Enabled=false;
 				butStopDBM.Enabled=true;
 				butStopDBMOld.Enabled=true;
@@ -1104,6 +1166,9 @@ namespace OpenPmsDental {
 				butFix.Enabled=true;
 				butFixOld.Enabled=true;
 				butPrint.Enabled=true;
+				if(_butSaveResults!=null) {
+					_butSaveResults.Enabled=true;
+				}
 				butNoneChecks.Enabled=true;
 				butStopDBM.Enabled=false;
 				butStopDBMOld.Enabled=false;
@@ -1163,8 +1228,8 @@ namespace OpenPmsDental {
 		}
 
 		private void Fix(bool isOld=false) {
-			List<Computer> listComputersRunning=Computers.GetRunningComputers();
-			if(listComputersRunning.Count>50) {
+			//READS-SETUP: through the OpenPMS API the checks run on the server, whatever the number of workstations
+			if(!MaintenanceChecks.IsOn() && Computers.GetRunningComputers().Count>50) {
 				if(!MsgBox.Show(this,MsgBoxButtons.YesNo,"WARNING!\r\nMore than 50 workstations are connected to this database. "
 					+"Running DBM may cause severe network slowness. "
 					+"We recommend running this tool when fewer users are connected (possibly after working hours). \r\n\r\n"
@@ -1210,7 +1275,7 @@ namespace OpenPmsDental {
 		}
 
 		private void FormDatabaseMaintenance_FormClosing(object sender,FormClosingEventArgs e) {
-			if(!_isCacheInvalid) {
+			if(!_isCacheInvalid || _isReadFailed) {
 				return;
 			}
 			//Invalidate all cached tables.  DBM could have touched anything so blast them all.

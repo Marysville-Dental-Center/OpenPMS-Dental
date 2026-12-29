@@ -7,6 +7,7 @@ using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.ImagesArea;
 
 namespace OpenPmsDental {
@@ -54,25 +55,33 @@ namespace OpenPmsDental {
 		///<summary>Counts the documents whose file is still stored as base64 text in the note, asks to continue, creates their files and shows what
 		///was done and what was skipped.</summary>
 		private void Base64DocumentsFix() {
-			List<long> listDocNums;
-			long countDownloadNotes;
-			Cursor=Cursors.WaitCursor;
-			try {
-				listDocNums=DatabaseMaintenances.GetDocNumsWithBase64Notes();
-				countDownloadNotes=DatabaseMaintenances.CountDocumentsWithDownloadNotes();
-			}
-			finally {
-				Cursor=Cursors.Default;
-			}
+			long countDocuments=0;
+			long countDownloadNotes=0;
 			string downloadText="";
+			if(MaintenanceChecks.IsOn()) {//READS-SETUP: the service's text also says how many have an address
+				if(!TryAsk(() => (countDocuments,downloadText)=MaintenanceChecks.CountBase64Documents())) {
+					return;
+				}
+				downloadText=downloadText=="" ? "" : "\r\n"+downloadText.TrimEnd();
+			}
+			else {
+				Cursor=Cursors.WaitCursor;
+				try {
+					countDocuments=DatabaseMaintenances.GetDocNumsWithBase64Notes().Count;
+					countDownloadNotes=DatabaseMaintenances.CountDocumentsWithDownloadNotes();
+				}
+				finally {
+					Cursor=Cursors.Default;
+				}
+			}
 			if(countDownloadNotes>0) {
 				downloadText="\r\n"+Lan.g(this,"Documents with a download link in the note are left unchanged:")+" "+countDownloadNotes;
 			}
-			if(listDocNums.Count==0) {
+			if(countDocuments==0) {
 				MessageBox.Show(Lan.g(this,"No documents with base64 notes were found.")+downloadText);
 				return;
 			}
-			string msg=Lan.g(this,"Documents whose file is stored as base64 text in the note:")+" "+listDocNums.Count+downloadText+"\r\n\r\n"
+			string msg=Lan.g(this,"Documents whose file is stored as base64 text in the note:")+" "+countDocuments+downloadText+"\r\n\r\n"
 				+Lan.g(this,"Each one gets a real file in the patient's image folder (or in the database, for in-database storage), and the placeholder "
 					+"is replaced by the new document. Existing files are never overwritten.")+"\r\n"
 				+Lan.g(this,"Continue?");

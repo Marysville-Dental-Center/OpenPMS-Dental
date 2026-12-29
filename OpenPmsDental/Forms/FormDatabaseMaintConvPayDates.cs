@@ -106,11 +106,15 @@ namespace OpenPmsDental {
 
 		private void Find(DateTime dateConversion) {
 			Cursor=Cursors.WaitCursor;
+			bool isRead;
 			try {
-				_listRows=DatabaseMaintenances.GetConversionPaymentDateRows(dateConversion);
+				isRead=InsuranceL.TrySave(() => _listRows=DatabaseMaintenances.GetConversionPaymentDateRows(dateConversion));
 			}
 			finally {
 				Cursor=Cursors.Default;
+			}
+			if(!isRead) {
+				return;
 			}
 			_dateListed=dateConversion;
 			FillGrid();

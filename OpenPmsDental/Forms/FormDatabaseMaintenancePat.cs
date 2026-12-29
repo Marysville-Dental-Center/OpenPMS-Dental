@@ -6,6 +6,8 @@ using System.Reflection;
 using System.Text;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.PatientsArea;
 using System.Text.RegularExpressions;
 using OpenPmsDental.UI;
 using CodeBase;
@@ -49,14 +51,19 @@ namespace OpenPmsDental {
 			_listMethodInfosDbm=DatabaseMaintenances.GetMethodsForDisplay(Clinics.ClinicNum,true);
 			List<string> listPatDbmMethodNames=_listMethodInfosDbm.Select(x => x.Name).ToList();
 			//Add any missing patient specific DBM methods to the database that are not currently present.
-			DatabaseMaintenances.InsertMissingDBMs(listPatDbmMethodNames);
 			//Get the DatabaseMaintenance objects from the db for all patient specific methods.  Need this for hidden and old grids.
 			//Filtering on the method names list removes any non-patient specific DBM methods
-			_listDatabaseMaintenances=DatabaseMaintenances.GetAll().FindAll(x => listPatDbmMethodNames.Contains(x.MethodName));
+			if(!InsuranceL.TrySave(() => _listDatabaseMaintenances=DatabaseMaintenances.GetForDisplay(listPatDbmMethodNames).FindAll(x => listPatDbmMethodNames.Contains(x.MethodName)))) {
+				DialogResult=DialogResult.Cancel;
+				return;
+			}
 			UpdateTextPatient();
 			FillGrid();
 			FillGridOld();
 			FillGridHidden();
+			if(MaintenanceChecks.IsOn()) {//READS-SETUP: the server writes, whatever the database is copied to
+				return;
+			}
 			try {
 				_isUsingReplication=PrefC.GetBool(PrefName.DatabaseGlobalVariablesDontSet) || ReplicationServers.IsUsingReplication();
 			}
@@ -170,8 +177,12 @@ namespace OpenPmsDental {
 				gridCur.ScrollToIndexBottom(gridCur.SelectedIndices[i]);
 				UpdateResultTextForRow(gridCur.SelectedIndices[i],Lan.g("FormDatabaseMaintenance","Running")+"...",gridCur);
 				gridCur.SetSelected(selectedIndices,true);//Reselect all rows that were originally selected.
-				strResult=RunMethod(methodInfo,dbmModeCur,listObjectsParameters);
-				if(dbmModeCur==DbmMode.Fix) {
+				strResult="";
+				if(!InsuranceL.TrySave(() => strResult=RunMethod(methodInfo,dbmModeCur,listObjectsParameters))) {//only when the OpenPMS API can't be reached at all
+					UpdateResultTextForRow(gridCur.SelectedIndices[i],Lan.g("FormDatabaseMaintenance","Not run."),gridCur);
+					break;
+				}
+				if(dbmModeCur==DbmMode.Fix && !MaintenanceChecks.IsOn()) {
 					DatabaseMaintenances.UpdateDateLastRun(methodInfo.Name);
 				}
 				string strStatus="";
@@ -190,6 +201,9 @@ namespace OpenPmsDental {
 		}
 
 		private string RunMethod(MethodInfo methodInfo,DbmMode dbmModeCur,List<object> listObjectsParameters) {
+			if(MaintenanceChecks.IsOn()) {//READS-SETUP
+				return MaintenanceChecks.Run(methodInfo.Name,dbmModeCur,(bool)listObjectsParameters[0],_patNum);
+			}
 			if(dbmModeCur==DbmMode.Fix) {
 				DbmMethodAttr dbmMethodAttr=(DbmMethodAttr)Attribute.GetCustomAttribute(methodInfo,typeof(DbmMethodAttr));
 				if(dbmMethodAttr!=null && dbmMethodAttr.IsReplicationUnsafe) {
@@ -265,6 +279,13 @@ namespace OpenPmsDental {
 		}
 
 		private void UpdateTextPatient() {
+			if(MaintenanceChecks.IsOn()) {//READS-SETUP: of the patient chosen here, or of the one that the main window shows
+				textPatient.Text="";
+				if(_patNum>0 && !InsuranceL.TrySave(() => textPatient.Text=PatientForMerge.GetShown(_patNum).PatientCur.GetNameFL())) {
+					textPatient.Text=RecordReferenceText.Capitalize(RecordReferenceText.Of(RecordKind.Patient,_patNum));
+				}
+				return;
+			}
 			//For whatever reason GetLim() never returns null.
 			textPatient.Text=Patients.GetLim(_patNum).GetNameFL();
 		}
@@ -288,7 +309,11 @@ namespace OpenPmsDental {
 				listObjParameters.Add(_patNum);
 			}
 			Cursor=Cursors.WaitCursor;
-			string strResult=(string)methodInfo.Invoke(null,listObjParameters.ToArray());
+			string strResult="";
+			if(!InsuranceL.TrySave(() => strResult=RunMethod(methodInfo,DbmMode.Breakdown,listObjParameters))) {
+				Cursor=Cursors.Default;
+				return;
+			}
 			if(strResult=="") {//Only possible if running a check / fix in non-verbose mode and nothing happened or needs to happen.
 				strResult=Lan.g("FormDatabaseMaintenance","Done.  No maintenance needed.");
 			}
@@ -368,7 +393,11 @@ namespace OpenPmsDental {
 				listObjectsParameters.Add(_patNum);
 			}
 			Cursor=Cursors.WaitCursor;
-			string strResult=(string)_listMethodInfosOld[e.Row].Invoke(null,listObjectsParameters.ToArray());
+			string strResult="";
+			if(!InsuranceL.TrySave(() => strResult=RunMethod(_listMethodInfosOld[e.Row],DbmMode.Breakdown,listObjectsParameters))) {
+				Cursor=Cursors.Default;
+				return;
+			}
 			if(strResult=="") {//Only possible if running a check / fix in non-verbose mode and nothing happened or needs to happen.
 				strResult=Lan.g("FormDatabaseMaintenance","Done.  No maintenance needed.");
 			}

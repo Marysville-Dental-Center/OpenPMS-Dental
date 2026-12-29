@@ -788,6 +788,9 @@
     <Compile Update="Forms\FormDatabaseMaintenance.Tools25.cs">
       <DependentUpon>FormDatabaseMaintenance.cs</DependentUpon>
     </Compile>
+    <Compile Update="Forms\FormDatabaseMaintenance.Reading.cs">
+      <DependentUpon>FormDatabaseMaintenance.cs</DependentUpon>
+    </Compile>
     <Compile Update="Forms\FormDatabaseMaintenance.Tools262.cs">
       <DependentUpon>FormDatabaseMaintenance.cs</DependentUpon>
     </Compile>

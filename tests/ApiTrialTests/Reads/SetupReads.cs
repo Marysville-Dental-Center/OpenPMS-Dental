@@ -202,6 +202,19 @@ namespace ApiTrialTests.Reads {
 			yield return Make("Edit Clearinghouse",ApiOperations.GetClearinghouseEdit,Array.Empty<string>(),x => GetNums(x,"clearinghouse","HqClearinghouseNum").Take(COUNT).Select(y => Ask("ClearinghouseNum "+y,() => ShowClearinghouse(y))));
 			yield return Make("Patients to merge",ApiOperations.GetFamilyModule,new[] { "PatientForMerge.Get" },x => Each(x,"patient","PatNum",y => y==NONE ? null : Show(PatientForMerge.Get(y))));
 			yield return Make("Patients to merge, who they are",ApiOperations.GetPatientsToMerge,new[] { "PatientForMerge.GetShown" },x => Each(x,"patient","PatNum",y => y==NONE ? null : ShowWho(PatientForMerge.GetShown(y).PatientCur)));
+			yield return Make("Database Maintenance, the checks",ApiOperations.ListMaintenanceChecks,new[] { "DatabaseMaintenances.GetForDisplay" },x => After(() => DatabaseMaintenances.GetForDisplay(GetCheckNames()),
+				Ask("hidden, old and last run",() => DatabaseMaintenances.GetForDisplay(GetCheckNames()).FindAll(y => GetCheckNames().Contains(y.MethodName)).OrderBy(y => y.MethodName,StringComparer.Ordinal)
+					.Select(y => y.MethodName+" "+y.IsHidden+" "+y.IsOld+" "+y.DateLastRun.ToString("yyyy-MM-dd HH:mm",CultureInfo.InvariantCulture)).ToList())));
+			foreach((ApiOperation apiOperation,List<string> listChecks) in MaintenanceChecks.GetAll().Where(x => x.apiOperation.OperationId.StartsWith("run",StringComparison.Ordinal))) {//what each check says, by one of the areas alone
+				yield return Make("Database Maintenance, "+apiOperation.OperationId,apiOperation,Array.Empty<string>(),x => listChecks.Where(y => MaintenanceChecks.GetOperations(y,DbmMode.Check).Count==1)
+					.Select(y => Ask(y,() => RunCheck(y))));
+			}
+			yield return Make("Database Maintenance, invalid characters",ApiOperations.CleanInvalidCharacters,new[] { "DatabaseMaintenances.InvalidCharsGdiScan" },x => new[] { Ask("every column but the wiki's",
+				() => DatabaseMaintenances.InvalidCharsGdiScan(DatabaseMaintenances.GetInvalidCharTargets().Select(y => y.Label).Where(y => !y.StartsWith("wikipage.",StringComparison.Ordinal)).ToList())
+					.Select(y => y.Label+" "+y.CountRows+" "+y.CountChars+" "+y.CountRowsSigned+" "+y.ListPreviews.Count).ToList()) });
+			yield return Make("Database Maintenance, conversion payment dates",ApiOperations.ListConversionIncomeTransfers,new[] { "DatabaseMaintenances.GetConversionPaymentDateRows" },x => new[] {
+				Ask("since 2000",() => DatabaseMaintenances.GetConversionPaymentDateRows(new DateTime(2000,1,1)).Select(y => string.Join("|",y.PayNum,y.PatNum,y.PayDate.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture),
+					y.DateEntry.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture),y.CountSplits,y.CountSplitsConverted,y.CountSplitsAfterConversion,y.CountSplitsPayPlan,y.CountSplitsUnattached)).ToList()) });//without the name (the port note)
 			yield return Make("CareCredit's numbers",ApiOperations.ListCareCreditMerchants,new[] { "CareCredit.GetMerchantStateByProv","ProviderClinics.GetProvNumsWithCareCreditMerchantNums" },x =>
 				Each(x,"providerclinic","ProvNum",y => CareCredit.GetMerchantStateByProv(y,0).ToString()).Concat(EachClinic(x,y => ProviderClinics.GetProvNumsWithCareCreditMerchantNums(y).OrderBy(z => z).ToList())));
 			#endregion Counts, uses and lists of their own
@@ -268,6 +281,20 @@ namespace ApiTrialTests.Reads {
 		///<summary>A user who is limited to clinics gets the numbers of those clinics and those of no clinic (the port note).</summary>
 		private static List<ProviderClinic> Seen(ReadData readData,List<ProviderClinic> listProviderClinics) {
 			return readData.User.ClinicIsRestricted ? listProviderClinics.FindAll(x => x.ClinicNum==0 || readData.GetClinicNums().Contains(x.ClinicNum)) : listProviderClinics;
+		}
+
+		private static List<string> GetCheckNames() {
+			return DatabaseMaintenances.GetMethodsForDisplay(0).Select(x => x.Name).ToList();
+		}
+
+		///<summary>The text of a check that only looks: the program's own, or the service's.</summary>
+		private static string RunCheck(string checkName) {
+			if(MaintenanceChecks.IsOn()) {
+				return MaintenanceChecks.Run(checkName,DbmMode.Check,verbose:true);
+			}
+			System.Reflection.MethodInfo methodInfo=typeof(DatabaseMaintenances).GetMethod(checkName)!;
+			object[] arrayParameters=new object[] { true,DbmMode.Check };
+			return (string)methodInfo.Invoke(null,methodInfo.GetParameters().Length>2 ? arrayParameters.Append(0L).ToArray() : arrayParameters)!;
 		}
 
 		private static string ShowWho(Patient patient) {

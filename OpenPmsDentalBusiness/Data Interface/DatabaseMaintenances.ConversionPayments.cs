@@ -18,6 +18,9 @@ namespace OpenPmsDentalBusiness {
 		///splits that total $0, dated after the conversion date or with no valid date (before 1880). Each row says what its splits are attached to;
 		///IsConversionTransfer marks the ones that only move money of the converted history (the tool selects them). Oldest first.</summary>
 		public static List<DbmConvPaymentDateRow> GetConversionPaymentDateRows(DateTime dateConversion) {
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.SetupLists)) {//READS-SETUP
+				return Api.MaintenanceChecks.GetConversionTransfers(dateConversion.Date);
+			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<DbmConvPaymentDateRow>>(MethodBase.GetCurrentMethod(),dateConversion);
 			}

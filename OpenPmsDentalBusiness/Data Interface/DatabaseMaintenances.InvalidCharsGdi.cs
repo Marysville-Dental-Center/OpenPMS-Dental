@@ -36,7 +36,9 @@ namespace OpenPmsDentalBusiness {
 			listTargets.Add(new DbmInvalidCharTarget("sheetfield","FieldValue","SheetFieldNum","sheetfield.FieldType IN("+sigTypes+") "
 				+"OR sheetfield.SheetNum IN(SELECT sheetfieldsig.SheetNum FROM sheetfield sheetfieldsig "
 				+"WHERE sheetfieldsig.FieldType IN("+sigTypes+") AND sheetfieldsig.FieldValue!='')"));
-			listTargets.Add(new DbmInvalidCharTarget("wikipage","PageContent","WikiPageNum",""));
+			if(!Api.MaintenanceChecks.IsOn()) {//READS-SETUP: the wiki ends with the direct database
+				listTargets.Add(new DbmInvalidCharTarget("wikipage","PageContent","WikiPageNum",""));
+			}
 			return listTargets;
 		}
 
@@ -44,6 +46,10 @@ namespace OpenPmsDentalBusiness {
 		///signed, and returns up to maxPreviews affected values in total, with the bad characters shown as [U+XXXX]. Changes nothing. Unknown labels
 		///are ignored.</summary>
 		public static List<DbmInvalidCharResult> InvalidCharsGdiScan(List<string> listLabels,int maxPreviews=50) {
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.SetupLists)) {//READS-SETUP
+				List<string> listColumns=GetInvalidCharTargets().Select(x => x.Label).Where(x => listLabels.Contains(x)).ToList();
+				return listColumns.Count==0 ? new List<DbmInvalidCharResult>() : Api.MaintenanceChecks.ScanInvalidCharacters(listColumns,maxPreviews);
+			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<DbmInvalidCharResult>>(MethodBase.GetCurrentMethod(),listLabels,maxPreviews);
 			}

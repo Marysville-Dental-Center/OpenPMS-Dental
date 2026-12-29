@@ -33,6 +33,17 @@ namespace OpenPmsDentalBusiness {
 			string command="SELECT * FROM databasemaintenance";
 			return Crud.DatabaseMaintenanceCrud.SelectMany(command);
 		}
+
+		///<summary>READS-SETUP: a row for each of these checks, and those of others that were stored once. Through the OpenPMS API nothing is stored by looking: a check that was never run nor hidden
+		///has a row of its own making.</summary>
+		public static List<DatabaseMaintenance> GetForDisplay(List<string> listDbmMethods) {
+			Meth.NoCheckMiddleTierRole();
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.SetupLists)) {
+				return Api.MaintenanceChecks.AddMissing(Api.MaintenanceChecks.GetRows(),listDbmMethods);
+			}
+			InsertMissingDBMs(listDbmMethods);
+			return GetAll();
+		}
 		#endregion
 
 		#region Insert
@@ -63,6 +74,22 @@ namespace OpenPmsDentalBusiness {
 			Crud.DatabaseMaintenanceCrud.Update(databaseMaintenance);
 		}
 
+		///<summary>Hides these checks, or shows them again.</summary>
+		public static void SetHidden(List<DatabaseMaintenance> listDatabaseMaintenances,bool isHidden) {
+			Meth.NoCheckMiddleTierRole();
+			if(listDatabaseMaintenances.Count==0) {
+				return;
+			}
+			if(Api.MaintenanceChecks.IsOn()) {//READS-SETUP: these rows have no key
+				Api.MaintenanceChecks.SetHidden(listDatabaseMaintenances.Select(x => x.MethodName).ToList(),isHidden);
+				return;
+			}
+			for(int i=0;i<listDatabaseMaintenances.Count;i++) {
+				listDatabaseMaintenances[i].IsHidden=isHidden;
+				Update(listDatabaseMaintenances[i]);
+			}
+		}
+
 		///<summary>Moves a DBM from the 'Checks' to the 'Old' tab by updating DatabaseMaintenance.IsOld=true</summary>
 		public static void MoveToOld(string methodName) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
@@ -91,6 +118,9 @@ namespace OpenPmsDentalBusiness {
 		///Throws exceptions to be displayed to the user.</summary>
 		public static void SaveLogToFile(string logText) {
 			Meth.NoCheckMiddleTierRole();
+			if(Api.MaintenanceChecks.IsOn()) {//READS-SETUP: the service keeps what was run (the Runs tab), and Save writes a file where the user wants it
+				return;
+			}
 			if(PrefC.AtoZfolderUsed!=DataStorageType.LocalAtoZ) {
 				//If docs are stored in DB, we don't want to create a file because the user has no way to access it.
 				//We also skip any cloud storage at this time, could enhance later to include.
@@ -788,6 +818,9 @@ namespace OpenPmsDentalBusiness {
 			tableColKey.Col="SubscNote";
 			tableColKey.Key="InsSubNum";
 			listTableColKeys.Add(tableColKey);
+			if(Api.MaintenanceChecks.IsOn()) {//READS-SETUP
+				return Api.MaintenanceChecks.CleanWhiteSpace(listTableColKeys.ConvertAll(x => x.Table+"."+x.Col),verbose,dbmMode);
+			}
 			//MA-ROUTE-TASKS: the columns of the routed areas in one call; the program trims the rest.
 			List<string> listColumnsRouted=dbmMode!=DbmMode.Fix ? new List<string>()
 				: listTableColKeys.FindAll(x => Api.WideMaintenance.IsColumnRouted(x.Table)).Select(x => x.Table+"."+x.Col).ToList();
@@ -12176,6 +12209,9 @@ HAVING cnt>1";
 			string log="";
 			foreach(Api.WideArea wideArea in Api.WideMaintenance.GetAreas(DbmMode.Fix).FindAll(x => x.HasNotesCheck)) {//MA-ROUTE-TASKS: the routed areas' columns, with these characters and the character 0
 				log+=Api.WideMaintenance.RunFix(wideArea,nameof(SpecialCharactersInNotes)).Log;
+			}
+			if(Api.MaintenanceChecks.IsOn()) {//READS-SETUP: every column is one of an area
+				return log;
 			}
 			if(!Api.WideMaintenance.IsColumnRouted("appointment")) {
 				findAndReplace<Appointment>("[^[:alnum:]^[:space:]^[:punct:]]+",nameof(Appointment.ProcDescript),nameof(Appointment.Note));

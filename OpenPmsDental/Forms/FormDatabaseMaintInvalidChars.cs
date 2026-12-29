@@ -109,11 +109,15 @@ namespace OpenPmsDental {
 
 		private void Scan(List<string> listLabels) {
 			Cursor=Cursors.WaitCursor;
+			bool isScanned;
 			try {
-				_listResults=DatabaseMaintenances.InvalidCharsGdiScan(listLabels);
+				isScanned=InsuranceL.TrySave(() => _listResults=DatabaseMaintenances.InvalidCharsGdiScan(listLabels));
 			}
 			finally {
 				Cursor=Cursors.Default;
+			}
+			if(!isScanned) {
+				return;
 			}
 			FillGridColumns();
 			FillGridPreview();
