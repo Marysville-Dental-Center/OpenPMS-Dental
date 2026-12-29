@@ -11,12 +11,10 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using OpenPmsDentalBusiness;
-using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.PatientsArea;
 using WpfControls;
 using WpfControls.UI;
 using OpenPmsDentalBusiness.Softphone;
-using PatientFieldShown=OpenPmsDentalBusiness.PatientFieldShown;
 
 namespace OpenPmsDental {
 ///<summary></summary>
@@ -32,15 +30,17 @@ namespace OpenPmsDental {
 		///<summary>The referral as the window got it; the save writes only what differs.</summary>
 		private Referral _referralOld;
 		private List<SheetDef> _listSheetDefs;
-		///<summary>Tracks the list of clinics that the referral is associated with.</summary>
-		private List<ReferralClinicLink> _listReferralClinicLinks;
-		///<summary>READS-SETUP: what the window opened with; null once it is shown, and while the database is read.</summary>
-		private ReferralRead _referralRead;
+		///<summary>The clinics that the referral was in when the window opened.</summary>
+		private List<long> _listClinicNums;
+		///<summary>Those of a referral that is saved, as they were read last.</summary>
+		private List<Commlog> _listCommlogs;
 		///<summary>Used to keep an in memory list of referral type commlogs. Only used when the referral IsNew.</summary>
 		private List<Commlog> _listCommlogIsNews=new List<Commlog>();
 		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		///<summary>PII-MASK: a patient's number as the window shows it; null for a referral that is not a patient. What is saved is ReferralCur's, never the mask.</summary>
 		private PatientFieldShown _patientFieldShownSsn;
+		///<summary>READS-EDITPAT: null while the window reads the database, and for a new referral.</summary>
+		private FrmLoad<List<Commlog>> _frmLoadCommlogs;
 
 		///<summary></summary>
 		public FrmReferralEdit(Referral referral){
@@ -90,20 +90,41 @@ namespace OpenPmsDental {
 			if(Plugins.HookMethod(this,"FormReferralEdit.Load",ReferralCur,IsNew)) {
 				return;
 			}
-			if(!IsNew && ApiRouting.IsReadInThisBuild(ApiArea.Patients)) {//READS-SETUP: the source as it is now, with its clinics and entries, in one call
-				_referralRead=ReferralRead.Get(ReferralCur.ReferralNum);
-				ReferralCur=_referralRead.Referral;
-				_referralOld=ReferralCur.Copy();
-			}
 			comboSpecialty.Items.Clear();
 			comboSpecialty.Items.AddNone<Def>(); //Add "None" onto the list
 			List<Def> listDefs=Defs.GetDefsForCategory(DefCat.ProviderSpecialties,true);
 			comboSpecialty.Items.AddList(listDefs,x=>x.ItemName);
+			if(!ReferralReads.IsOn()) {
+				FillWindow(ReferralEditParts.FromDatabase(ReferralCur,IsNew,IsCommAuthorized(true)));
+				return;
+			}
+			if(IsNew && !_isPatient) {
+				FillWindow(ReferralEditParts.OfNew(null));//there is nothing to read
+				return;
+			}
+			//READS-EDITPAT: through the OpenPMS API, while the window stands and says that it is loading.
+			FrmLoad<ReferralEditParts> frmLoad=new FrmLoad<ReferralEditParts>(this,"This referral has been deleted by another workstation.");
+			long referralNum=ReferralCur.ReferralNum;
+			long patNum=ReferralCur.PatNum;
+			if(IsNew) {
+				frmLoad.Open(x => ReferralReads.ReadNewAsync(patNum,x),FillWindow);
+				return;
+			}
+			_frmLoadCommlogs=new FrmLoad<List<Commlog>>(this);
+			frmLoad.Open(x => ReferralReads.ReadAsync(referralNum,x),FillWindow);
+		}
+
+		///<summary>The same whether what the window shows was read from the database or through the OpenPMS API.</summary>
+		private void FillWindow(ReferralEditParts referralEditParts) {
+			if(referralEditParts.Referral!=null) {
+				ReferralCur=referralEditParts.Referral;//as it is stored now; the opener's is of a list
+				_referralOld=ReferralCur.Copy();
+				_isPatient=ReferralCur.PatNum>0;
+			}
 			if(_isPatient){
 				if(IsNew){
 					Text=Lang.g(this,"Add Referral"); 
-					Family family=Patients.GetFamily(ReferralCur.PatNum);
-					Patient patient=family.GetPatient(ReferralCur.PatNum);
+					Patient patient=referralEditParts.PatientOfNew;
 					ReferralCur.Address=patient.Address;
 					ReferralCur.Address2=patient.Address2;	
 					ReferralCur.City=patient.City;	
@@ -122,7 +143,7 @@ namespace OpenPmsDental {
 					}
 					ReferralCur.ST=patient.State;	
 					ReferralCur.Zip=patient.Zip;
-					Referrals.FitFromPatient(ReferralCur);
+					Referrals.FitFromPatient(ReferralCur);//a number that the OpenPMS API masked is shown so, and the save takes it from the patient (ReferralSaves.Insert)
 				}
 				labelPatient.Visible=true;
 				textLName.ReadOnly=true;
@@ -170,7 +191,7 @@ namespace OpenPmsDental {
 			textPhone.Text=ReferralPhones.GetDisplay(ReferralCur.Telephone);
 			textSSN.Text=ReferralCur.SSN;
 			if(_isPatient) {
-				_patientFieldShownSsn=PatientFieldShown.Ssn(ReferralCur.PatNum,ReferralCur.SSN,OpenPmsDentalBusiness.Api.PatientsArea.PatientImports.FieldViewPlace.ReferralEdit);
+				_patientFieldShownSsn=PatientFieldShown.Ssn(ReferralCur.PatNum,ReferralCur.SSN,PatientImports.FieldViewPlace.ReferralEdit,ReferralCur.ReferralNum);
 				textSSN.Text=_patientFieldShownSsn.Text;
 				butViewSSN.Visible=_patientFieldShownSsn.CanView;
 			}
@@ -188,41 +209,26 @@ namespace OpenPmsDental {
 			textBusinessName.Text=ReferralCur.BusinessName;
 			textNotes.Text=ReferralCur.Note;
 			textDisplayNote.Text=ReferralCur.DisplayNote;
-			_listReferralClinicLinks=_referralRead?.ClinicNums.ConvertAll(x => new ReferralClinicLink { ReferralNum=ReferralCur.ReferralNum,ClinicNum=x })
-				??ReferralClinicLinks.GetAllForReferral(ReferralCur.ReferralNum);
-			if(_listReferralClinicLinks.Count==0) {
+			_listClinicNums=referralEditParts.ListClinicNums;
+			if(_listClinicNums.Count==0) {
 				comboClinicPicker.ClinicNumSelected=0;
 			}
 			else {
-				comboClinicPicker.ListClinicNumsSelected=_listReferralClinicLinks.Select(x=>x.ClinicNum).ToList();
+				comboClinicPicker.ListClinicNumsSelected=_listClinicNums.ToList();
 			}
 			//Patients using:
-			(List<string> listPatsTo,List<string> listPatsFrom)=RefAttaches.GetPatsToAndFrom(ReferralCur.ReferralNum);
+			List<string> listPatsTo=referralEditParts.ListPatientsTo;
+			List<string> listPatsFrom=referralEditParts.ListPatientsFrom;
 			comboPatientsTo.Items.Clear();
 			comboPatientsFrom.Items.Clear();
-			List<string> listNamesUnique=listPatsTo.Distinct().ToList();
-			for(int i = 0;i<listNamesUnique.Count;i++) {
-				int count=listPatsTo.Count(x => x==listNamesUnique[i]);
-				//Add each patient referral once with the count of how many times they've been referred.
-				if(count==1) {//if unique
-					comboPatientsTo.Items.Add(listNamesUnique[i]);
-				}
-				else {//multiple
-					comboPatientsTo.Items.Add(listNamesUnique[i]+" ("+count.ToString()+")");
-				}
+			for(int i=0;i<listPatsTo.Count;i++) {
+				comboPatientsTo.Items.Add(listPatsTo[i]);
 			}
-			textPatientsNumTo.Text=listNamesUnique.Count.ToString();
-			listNamesUnique=listPatsFrom.Distinct().ToList();
-			for(int i=0;i<listNamesUnique.Count;i++) {
-				int count=listPatsFrom.Count(x => x==listNamesUnique[i]);
-				if(count==1) {
-					comboPatientsFrom.Items.Add(listNamesUnique[i]);
-				}
-				else {
-					comboPatientsFrom.Items.Add(listNamesUnique[i]+" ("+count.ToString()+")");
-				}
+			textPatientsNumTo.Text=listPatsTo.Count.ToString();
+			for(int i=0;i<listPatsFrom.Count;i++) {
+				comboPatientsFrom.Items.Add(listPatsFrom[i]);
 			}
-			textPatientsNumFrom.Text=listNamesUnique.Count.ToString();
+			textPatientsNumFrom.Text=listPatsFrom.Count.ToString();
 			if(listPatsTo.Count>0){
 				comboPatientsTo.SelectedIndex=0;
 			}
@@ -245,6 +251,7 @@ namespace OpenPmsDental {
 			if(!IsCommAuthorized(true)) {
 				gridComm.Title+=" - "+Lang.g(this,"Not authorized");//else an empty list would say that there are none
 			}
+			_listCommlogs=referralEditParts.ListCommlogs;
 			FillCommlogGrid();
 		}
 
@@ -269,6 +276,24 @@ namespace OpenPmsDental {
 			return (IsNew && Security.IsAuthorized(EnumPermType.ReferralAdd,true)) || Security.IsAuthorized(EnumPermType.ReferralEdit,suppressMessage);
 		}
 
+		///<summary>After one was added or changed.</summary>
+		private void RefreshCommlogs() {
+			if(IsNew) {
+				FillCommlogGrid();
+				return;
+			}
+			long referralNum=ReferralCur.ReferralNum;
+			if(_frmLoadCommlogs==null) {
+				_listCommlogs=Commlogs.GetForReferral(referralNum);
+				FillCommlogGrid();
+				return;
+			}
+			_frmLoadCommlogs.Again(x => ReferralReads.ReadCommlogsAsync(referralNum,x),listCommlogs => {
+				_listCommlogs=listCommlogs;
+				FillCommlogGrid();
+			});
+		}
+
 		private void FillCommlogGrid() {
 			List<Commlog> listCommlogs=new List<Commlog>();
 			if(!IsCommAuthorized(true)) {
@@ -278,8 +303,7 @@ namespace OpenPmsDental {
 				listCommlogs=new List<Commlog>(_listCommlogIsNews);
 			}
 			else {
-				listCommlogs=_referralRead?.Commlogs??Commlogs.GetForReferral(ReferralCur.ReferralNum);
-				_referralRead=null;//later: read again
+				listCommlogs=new List<Commlog>(_listCommlogs);
 			}
 			//Handle unique grid sorting:
 			List<Commlog> listCommlogsAnchored=listCommlogs.FindAll(x => x.CommReferralBehavior==EnumCommReferralBehavior.TopAnchored);
@@ -362,7 +386,7 @@ namespace OpenPmsDental {
 			frmCommReferral.CommlogCur.IsNew=false;
 			frmCommReferral.ShowDialog();
 			if(frmCommReferral.IsDialogOK) {
-				FillCommlogGrid();
+				RefreshCommlogs();
 			}
 		}
 
@@ -383,7 +407,7 @@ namespace OpenPmsDental {
 				if(IsNew) {
 					_listCommlogIsNews.Add(frmCommReferral.CommlogCur);
 				}
-				FillCommlogGrid();
+				RefreshCommlogs();
 			}
 		}
 
@@ -492,10 +516,10 @@ namespace OpenPmsDental {
 			if(!IsNew) {//Without clinics the picker is not shown and gives back none: the links stay as they are.
 				listClinicNums=!PrefC.HasClinicsEnabled ? null : ReferralClinicLinks.GetClinicNumsToSave(
 					comboClinicPicker.ListClinicNumsSelected,comboClinicPicker.ListClinics.Select(x => x.ClinicNum).ToList(),
-					_listReferralClinicLinks.Select(x => x.ClinicNum).ToList());
+					_listClinicNums);
 			}
 			try {
-				Referrals.Save(ReferralCur,IsNew ? null : _referralOld,listClinicNums,IsNew ? new List<long>() : _listReferralClinicLinks.Select(x => x.ClinicNum).ToList(),
+				Referrals.Save(ReferralCur,IsNew ? null : _referralOld,listClinicNums,IsNew ? new List<long>() : _listClinicNums,
 					_listCommlogIsNews,isDuplicate,AskDuplicate);
 			}
 			catch(OpenPmsDentalBusiness.Api.SetupLists.ApiConfirmDeclinedException) {

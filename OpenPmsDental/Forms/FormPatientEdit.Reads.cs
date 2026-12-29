@@ -19,7 +19,8 @@ namespace OpenPmsDental {
 		///<summary>What the window was filled from. Null while the answer is on its way.</summary>
 		private PatientEditParts? _patientEditParts;
 		private ScreenLoader<PatientEditParts>? _screenLoader;
-		private ScreenLoader<List<RefAttach>>? _screenLoaderReferrals;
+		private ScreenLoader<PatientReferralsParts>? _screenLoaderReferrals;
+		private ScreenLoader<string>? _screenLoaderChartNumber;
 		private bool _isWatchWanted;
 
 		///<summary>Filled from an answer of the API, whose save asks what the window asked of the database before.</summary>
@@ -72,14 +73,38 @@ namespace OpenPmsDental {
 				return;
 			}
 			long patNum=Patient.PatNum;
-			_screenLoaderReferrals??=TaskSideWindows.CreateLoader<List<RefAttach>>(this);
-			_screenLoaderReferrals.Start(x => PatientEditReads.ReadRefAttachesAsync(patNum,x),listRefAttaches => {
-				_listRefAttaches=listRefAttaches;
+			_screenLoaderReferrals??=TaskSideWindows.CreateLoader<PatientReferralsParts>(this);
+			_screenLoaderReferrals.Start(x => ReferralReads.ReadOfPatientAsync(patNum,isBackground:true,x),patientReferralsParts => {
+				_listRefAttaches=patientReferralsParts.ListRefAttaches;
 				FillReferrals();
 				actionShown?.Invoke();
 			},x => TaskSideWindows.TellNoAnswer(this,x));
 		}
 		#endregion Referrals
+
+		#region The chart number
+		///<summary>Auto. One that was typed while the answer was on its way stays.</summary>
+		private void AskForChartNumber() {
+			string typed=textChartNumber.Text;
+			_screenLoaderChartNumber??=TaskSideWindows.CreateLoader<string>(this);
+			_screenLoaderChartNumber.Start(PatientEditReads.ReadNextChartNumberAsync,chartNumber => {
+				if(textChartNumber.Text==typed) {
+					ShowChartNumber(chartNumber);
+				}
+			},x => {
+				if(x is ApiException apiException && apiException.Code==PatientEditRouted.CodeChartNumberTooLarge) {
+					SetupListsL.ShowRefusal(apiException);
+					return;
+				}
+				TaskSideWindows.TellNoAnswer(this,x);
+			});
+		}
+
+		private void ShowChartNumber(string chartNumber) {
+			textChartNumber.Text=chartNumber;
+			_errorProvider.SetError(textChartNumber,"");
+		}
+		#endregion The chart number
 
 		#region What the user may not see
 		///<summary>There is a birth date, and it is not on this computer.</summary>

@@ -529,11 +529,12 @@ namespace OpenPmsDentalBusiness{
 			referral.Phone2=TextFit.Start(referral.Phone2,ColumnWidths.Get<Referral>(nameof(Referral.Phone2)));
 		}
 
-		///<summary>An SSN or tax number typed with its dashes (123-45-6789, 12-3456789) without them: the column holds nine characters. Anything else as it was typed.</summary>
+		///<summary>An SSN or tax number without what was typed between its digits (123-45-6789, 12-3456789, 123.45.6789): exactly nine digits are left, which is what the column holds. Anything else as it was typed.
+		///</summary>
 		public static string GetSsnToStore(string ssn) {
 			Meth.NoCheckMiddleTierRole();
-			string digits=(ssn??"").Trim().Replace("-","").Replace(" ","");
-			return digits.Length==9 && digits.All(char.IsAsciiDigit) ? digits : (ssn??"").Trim();
+			string digits=new string((ssn??"").Where(char.IsAsciiDigit).ToArray());
+			return digits.Length==9 ? digits : (ssn??"").Trim();
 		}
 
 		///<summary>When importing referrals from forms, we attach them to a referral with LName=Other and FName empty. This single referral gets reused by any import. This method gets that referral, inserting it if it does not yet exist.</summary>

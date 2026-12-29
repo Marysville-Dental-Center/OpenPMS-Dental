@@ -83,6 +83,8 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 				Stored=new PatientEditStored(jsonObject,eTag),
 				Family=FamilyAnswers.ReadFamily(jsonObject,listFacts,operationId),
 			};
+			patientEditParts.Family.SetPatientsOther(FamilyAnswers.ReadPart<List<PatientNames>>(jsonObject["OtherPatients"],operationId,"OtherPatients")
+				.Select(x => new DbPatient { PatNum=x.PatNum,LName=x.LName,FName=x.FName,MiddleI=x.MiddleI,Preferred=x.Preferred }).ToList());
 			DbPatient patient=ReadPatient(patNum,jsonObject,operationId);
 			DbPatient patientOfFamily=patientEditParts.Family.GetPatient(patNum)??throw ApiRowValues.MakeInvalidAnswer(operationId,"the patient");
 			patient.Specialty=patientOfFamily.Specialty;
@@ -120,19 +122,13 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 			patientEditParts.CommOptOutEdit=CommOptOutEdit.Of(patNum,IsAll("Text"),IsAll("Email"));
 			patientEditParts.SameForFamily=ReadSameForFamily(GetPart("SameForFamily").AsObject());
 			if(patient.ResponsParty!=0) {
-				DbPatient? patientResponsible=patientEditParts.Family.GetPatient(patient.ResponsParty);
-				if(patientResponsible==null) {
-					PatientNames? patientNames=FamilyAnswers.ReadPart<List<PatientNames>>(jsonObject["OtherPatients"],operationId,"OtherPatients").Find(x => x.PatNum==patient.ResponsParty);
-					patientResponsible=patientNames==null ? new DbPatient()//the patient is gone: as Patients.GetLim answers
-						: new DbPatient { LName=patientNames.LName,FName=patientNames.FName,MiddleI=patientNames.MiddleI,Preferred=patientNames.Preferred };
-				}
-				patientEditParts.ResponsPartyName=patientResponsible.GetNameLF();
+				patientEditParts.ResponsPartyName=patientEditParts.Family.GetNameInFamLF(patient.ResponsParty);
 			}
 			patientEditParts.ListRefAttaches=ReadRefAttaches(jsonObject,operationId);
 			return patientEditParts;
 		}
 
-		public static List<RefAttach> ReadRefAttaches(JsonObject jsonObject,string operationId) {
+		private static List<RefAttach> ReadRefAttaches(JsonObject jsonObject,string operationId) {
 			return FamilyAnswers.ReadRows<RefAttach>(jsonObject["RefAttaches"]??throw ApiRowValues.MakeInvalidAnswer(operationId,"RefAttaches"),operationId);
 		}
 
@@ -183,7 +179,7 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 		}
 
 		private static DbSameForFamily ReadSameForFamily(JsonObject jsonObject) {
-			PatientEditBoxes patientEditBoxes=FamilyAnswers.ReadPart<PatientEditBoxes>(jsonObject,ApiOperations.GetPatientEdit.OperationId,"SameForFamily");
+			PatientEditWindowSameForFamily patientEditBoxes=FamilyAnswers.ReadPart<PatientEditWindowSameForFamily>(jsonObject,ApiOperations.GetPatientEdit.OperationId,"SameForFamily");
 			bool Get(bool? isChecked,string box) {
 				return isChecked??throw ApiRowValues.MakeInvalidAnswer(ApiOperations.GetPatientEdit.OperationId,box);
 			}
@@ -219,19 +215,23 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 
 		///<summary>Throws ApiException.</summary>
 		public static async Task<PatientEditParts> ReadAsync(long patNum,CancellationToken cancellationToken) {
-			ApiResponse<JsonObject> apiResponse=await SendAsync(patNum,isBackground:false,cancellationToken).ConfigureAwait(false);
+			ApiResponse<JsonObject> apiResponse=await SetupListCalls.GetSession().SendAsync<JsonObject>(new ApiCall(ApiOperations.GetPatientEdit) { PathValues=SetupListCalls.Path("PatNum",patNum),
+				CancellationToken=cancellationToken }).ConfigureAwait(false);
 			return PatientEditParts.FromAnswer(patNum,apiResponse.Value!,apiResponse.ETag);
 		}
 
-		///<summary>The referral attachments alone, after the windows that change them.</summary>
-		public static async Task<List<RefAttach>> ReadRefAttachesAsync(long patNum,CancellationToken cancellationToken) {
-			ApiResponse<JsonObject> apiResponse=await SendAsync(patNum,isBackground:true,cancellationToken).ConfigureAwait(false);
-			return PatientEditParts.ReadRefAttaches(apiResponse.Value!,ApiOperations.GetPatientEdit.OperationId);
+		///<summary>One more than the highest that has digits only. Nothing is kept for this window: the save refuses one that somebody else has by then. ApiException chart_number_too_large when the highest
+		///is too large for another one.</summary>
+		public static async Task<string> ReadNextChartNumberAsync(CancellationToken cancellationToken) {
+			ApiResponse<JsonObject> apiResponse=await SetupListCalls.GetSession().SendAsync<JsonObject>(new ApiCall(ApiOperations.GetNextChartNumber) { CancellationToken=cancellationToken })
+				.ConfigureAwait(false);
+			return (string?)apiResponse.Value![nameof(DbPatient.ChartNumber)]??throw ApiRowValues.MakeInvalidAnswer(ApiOperations.GetNextChartNumber.OperationId,nameof(DbPatient.ChartNumber));
 		}
 
-		private static Task<ApiResponse<JsonObject>> SendAsync(long patNum,bool isBackground,CancellationToken cancellationToken) {
-			return SetupListCalls.GetSession().SendAsync<JsonObject>(new ApiCall(ApiOperations.GetPatientEdit) { PathValues=SetupListCalls.Path("PatNum",patNum),IsBackground=isBackground,
-				CancellationToken=cancellationToken });
+		///<summary>As Appointments.GetFutureSchedApts, for the appointments of a patient who died that are deleted after the save.</summary>
+		public static List<Appointment> GetFutureSchedApts(long patNum) {
+			DateTime dateTimeNow=PracticeClock.FromApi(DateTimeOffset.Now);
+			return ApiRows.List<Appointment>(new AppointmentFilter { PatNum=patNum,AptStatus=ApptStatus.Scheduled,DateStart=dateTimeNow }).FindAll(x => x.AptDateTime>dateTimeNow);
 		}
 
 		///<summary>The patient's birth date came by itself, for a user who asked to see it.</summary>

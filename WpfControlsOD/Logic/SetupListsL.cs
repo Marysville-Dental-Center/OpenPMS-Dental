@@ -68,7 +68,11 @@ namespace OpenPmsDental {
 		}
 
 		public static void ShowRefusal(ApiException apiException) {
-			string text=GetText(apiException);
+			Tell(GetText(apiException));
+		}
+
+		///<summary>text: translated.</summary>
+		public static void Tell(string text) {
 			if(ActionShowOverride!=null) {
 				ActionShowOverride(text);
 				return;

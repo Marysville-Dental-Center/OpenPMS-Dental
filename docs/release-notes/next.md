@@ -408,6 +408,8 @@ If all your computers have the practice's time zone in Windows, nothing changes.
 - Family: the row Guardians no longer begins with a comma when the first relationship is no guardian.
 - Family: the screen also opens when a patient field in the super family's list has no definition any more, or when the chart of the super family's head is gone.
 - Marking a patient "OK to text" from the text button needs the Patient Edit permission.
+- **A patient's Referrals, opened for one procedure,** could select and use another referral of the patient than the row that was shown. It now takes the row itself.
+- **Edit Referral Attachment** still listed the slips of the former referral after Change Referral. It now lists those of the referral that is shown.
 
 ### Old rows without a date
 
@@ -1577,7 +1579,7 @@ too long at Save (an auto note, for example), the window names the box and stays
 - **Insurance from an 834 file, Trojan or an imported form with a very long group number or name** finds its plan again. Before, each import took it for another plan.
 - **Lists that got too long** (procedures of a recall type, clinics of a fee schedule group, accounts of automatic payment entries, an appointment type's lists, a tooth range): the window says so. The last code or number was cut, and
   meant another one.
-- **An SSN with dashes in Edit Referral** keeps all its digits.
+- **An SSN with dashes in Edit Referral** keeps all its digits, also with points or anything else between them. So does the number that a referral source takes from its patient.
 - **Remarks of an insurance payment** (By Procedure, Finalize ERA) that are longer than 255 characters are not saved without their end: the window says so.
 - **Trojan's benefits** in Edit Insurance Plan: after many fetches the newest were lost. Now the oldest go.
 - **Files with long names, or with a character such as an emoji:** an attachment or image could not be opened again, or could not be saved. Its name is shortened now, and keeps its ending. Such a file put into a patient's folder by

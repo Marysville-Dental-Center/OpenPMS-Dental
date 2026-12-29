@@ -24,7 +24,7 @@ using Patient=OpenPmsDentalBusiness.Patient;
 
 namespace OpenPmsApi.Tests {
 	[TestClass]
-	public class PatientEditScreenTests {
+	public partial class PatientEditScreenTests {
 		private static readonly string _dbName=ScratchDb.NewName();
 		private static string? _skipReason;
 		private static FamilyDb _familyDb=null!;
@@ -44,6 +44,7 @@ namespace OpenPmsApi.Tests {
 			foreach(string code in new[] { "2106-3","2186-5" }) {
 				OpenPmsDentalBusiness.Crud.PatientRaceCrud.Insert(new PatientRace(_familyDb.Anna.PatNum,code));
 			}
+			FillReferrals();
 		}
 
 		[ClassCleanup]
@@ -283,7 +284,7 @@ namespace OpenPmsApi.Tests {
 				using EditRig editRig=new EditRig(true,_familyDb.Anna).WaitForAnswer();
 				editRig.Get<Control>("textAddress").Text="2 Test St";
 				Assert.IsTrue(editRig.Save(),string.Join(" ",editRig.ListTold));
-				Assert.AreEqual("{\"Patient\":{\"Address\":\"2 Test St\"}}",editRig.ListSaves.Single().ToJsonString());
+				Assert.AreEqual("{\"Address\":\"2 Test St\"}",editRig.ListSaves.Single()["Patient"]!.ToJsonString());
 				Assert.AreEqual(1,editRig.Kit!.TakeRequests().Count(x => x.Contains("/Save")));
 			});
 			Assert.AreEqual("",string.Join("|",listMessages));
@@ -299,7 +300,7 @@ namespace OpenPmsApi.Tests {
 				jsonObjectPatient["Zip"]="98000";
 				editRig.Get<Control>("textCity").Text="Newtown";
 				Assert.IsTrue(editRig.Save(),string.Join(" ",editRig.ListTold));
-				Assert.AreEqual("{\"Patient\":{\"City\":\"Newtown\"}}",editRig.ListSaves.Single().ToJsonString());
+				Assert.AreEqual("{\"City\":\"Newtown\"}",editRig.ListSaves.Single()["Patient"]!.ToJsonString());
 			});
 			WindowRig.Run(() => {
 				using EditRig editRig=new EditRig(true,_familyDb.Anna).WaitForAnswer();
@@ -336,7 +337,7 @@ namespace OpenPmsApi.Tests {
 				Assert.AreEqual(age,editRig.Get<Control>("textAge").Text,"The age is told.");
 				editRig.Get<Control>("textAddress").Text="2 Test St";
 				Assert.IsTrue(editRig.Save(),string.Join(" ",editRig.ListTold));
-				Assert.AreEqual("{\"Patient\":{\"Address\":\"2 Test St\"}}",editRig.ListSaves.Single().ToJsonString());
+				Assert.AreEqual("{\"Address\":\"2 Test St\"}",editRig.ListSaves.Single()["Patient"]!.ToJsonString());
 			});
 		}
 
@@ -351,7 +352,7 @@ namespace OpenPmsApi.Tests {
 				Assert.AreEqual(new DateTime(1984,10,12),editRig.Get<ODDatePicker>("odDatePickerBirthDate").GetDateTime());
 				editRig.Get<Control>("textAddress").Text="2 Test St";
 				Assert.IsTrue(editRig.Save(),string.Join(" ",editRig.ListTold));
-				Assert.AreEqual("{\"Patient\":{\"Address\":\"2 Test St\"}}",editRig.ListSaves.Single().ToJsonString());
+				Assert.AreEqual("{\"Address\":\"2 Test St\"}",editRig.ListSaves.Single()["Patient"]!.ToJsonString());
 			});
 			WindowRig.Run(() => {
 				using EditRig editRig=new EditRig(true,_familyDb.Anna,Mask).WaitForAnswer();
@@ -360,7 +361,7 @@ namespace OpenPmsApi.Tests {
 				editRig.Get<Control>("textSSN").Text="";
 				editRig.Get<ODDatePicker>("odDatePickerBirthDate").SetDateTime(DateTime.MinValue);
 				Assert.IsTrue(editRig.Save(),string.Join(" ",editRig.ListTold));
-				Assert.AreEqual("{\"Patient\":{\"Birthdate\":null,\"SSN\":\"\"}}",editRig.ListSaves.Single().ToJsonString());
+				Assert.AreEqual("{\"Birthdate\":null,\"SSN\":\"\"}",editRig.ListSaves.Single()["Patient"]!.ToJsonString());
 			});
 		}
 		#endregion What the user may not see
@@ -421,11 +422,11 @@ namespace OpenPmsApi.Tests {
 				using EditRig editRig=new EditRig(true,_familyDb.Anna).WaitForAnswer();
 				StringAssert.StartsWith(editRig.Get<Control>("textReferredFrom").Text,"Referrer");
 				editRig.Get<Control>("textAddress").Text="2 Test St";
-				editRig.Kit!.Lists.Documents[editRig.Path]["RefAttaches"]=new JsonArray();
+				editRig.Kit!.Lists.Documents[PathReferrals(_familyDb.Anna.PatNum)]=new JsonObject { ["RefAttaches"]=new JsonArray(),["Procedures"]=new JsonArray(),["Slips"]=new JsonArray(),["PriProv"]=null,["LastVisitProvNum"]=null };
 				typeof(FormPatientEdit).GetMethod("RefreshReferrals",BindingFlags.Instance|BindingFlags.NonPublic)!.Invoke(editRig.Form,new object?[] { null });
 				editRig.WaitUntil(() => editRig.Get<Control>("textReferredFrom").Text=="","the attachments");
 				Assert.AreEqual("2 Test St",editRig.Get<Control>("textAddress").Text);
-				Assert.AreEqual(1,editRig.Kit.TakeRequests().Count);
+				CollectionAssert.AreEqual(new[] { "GET "+PathReferrals(_familyDb.Anna.PatNum) },editRig.Kit.TakeRequests());
 			});
 		}
 		#endregion Questions and referrals

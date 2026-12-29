@@ -35,6 +35,10 @@ namespace OpenPmsDentalBusiness.Api {
 		public string CompanyName { get; internal set; }="";
 		///<summary>With ConfirmReason sent_before, the accounts that were sent to Transworld before; empty otherwise. For the question alone, never logged.</summary>
 		public IReadOnlyList<ProblemAccountsItem> AccountsSentBefore { get; internal set; }=Array.Empty<ProblemAccountsItem>();
+		///<summary>savePatientEdit's future_appointments: the scheduled appointments of a patient who died; empty otherwise.</summary>
+		public IReadOnlyList<ProblemAppointmentsItem> FutureAppointments { get; internal set; }=Array.Empty<ProblemAppointmentsItem>();
+		///<summary>With chart_number_taken, the name of the patient who has the number; "" otherwise. For the message shown, never logged.</summary>
+		public string TakenBy { get; internal set; }="";
 		///<summary>CLAIMS-MOVE-4: the problem's detail, kept only for the codes whose detail the specification says is the program's words for staff
 		///(ApiTransport.CodesWithUserDetail: claim_not_made), cleaned and bounded; for the message shown, never logged. "" otherwise.</summary>
 		public string UserDetail { get; internal set; }="";

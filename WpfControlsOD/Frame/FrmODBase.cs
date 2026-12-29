@@ -664,7 +664,7 @@ How to:
 		}
 
 		///<summary>Keyboard and logical focus. If it can't find anything, then it sets focus on the FrmODBase itself.</summary>
-		private void SetFocusToFirst(){
+		internal void SetFocusToFirst(){
 			if(IsFocusAlreadySet()){
 				return;
 			}

@@ -903,6 +903,9 @@ Found while routing (2026-12-22):
 51. `WPF/Bridges/PaperlessTechnology.cs`: a file's birth date in the form yyyyMMdd was not read, so the import erased the patient's; a mask or anything else that is no date did too. **Fixed** (`ReadBirthdate`): both forms are
     read; a mask leaves the stored date, and so does what is no date, which is named in the commlog.
 52. The same: a file that says F made the patient male. **Fixed** (`ReadGender`).
+53. `DI/Referrals.cs`, `GetSsnToStore`: a referral source's number is cut to the column's nine characters. Only dashes and spaces were taken out first, so nine digits with anything else between them (`000.12.3456`) lost their last ones.
+    **Fixed**: when exactly nine digits remain once everything else is taken out, those nine; otherwise as typed, the first nine characters of a patient's. The same rule for a new source made of a patient, for one that follows its patient
+    (Edit Patient, Merge Patients), and, in the API, for `SSNFromPatient`.
 
 **A named difference** of the merge: the API refuses a deleted chart, on either side ("A deleted patient cannot be merged"), where the program merged it. Select Patient never offers a deleted chart, and nothing else opens the merge, so this
 meets only somebody whose chart is deleted while the window is open.

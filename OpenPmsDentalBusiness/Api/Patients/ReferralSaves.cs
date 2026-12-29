@@ -27,6 +27,10 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 				if(isDuplicateOk) {
 					jsonObjectBody["DuplicateOk"]=true;
 				}
+				if(referral.PatNum>0 && PatientCalls.IsSsnMask(referral.SSN)) {//READS-EDITPAT: this computer has not the patient's number, only its mask
+					jsonObjectBody.Remove(nameof(Referral.SSN));
+					jsonObjectBody["SSNFromPatient"]=true;
+				}
 				//The key of an earlier try that got no answer goes with the referral, as in ApiRows.Insert.
 				ApiKeptSave apiKeptSave=apiSession.KeptSaves.Get(referral)??new ApiKeptSave("","",jsonObjectBody);
 				try {

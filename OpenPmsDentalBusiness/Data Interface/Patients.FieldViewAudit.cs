@@ -31,10 +31,11 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>READS-S3: writes the line and answers the number as it is stored. ssn: what this computer has, which is all while the patients are read from the database; through the OpenPMS API it
 		///has a mask, and the API answers the number with the line. Throws as LogSsnView.</summary>
-		public static string ViewSsn(long patNum,string ssn,PatientImports.FieldViewPlace fieldViewPlace) {
+		///<param name="referralNum">For a place of Edit Referral, whose source has a number of its own.</param>
+		public static string ViewSsn(long patNum,string ssn,PatientImports.FieldViewPlace fieldViewPlace,long referralNum=0) {
 			Meth.NoCheckMiddleTierRole();
 			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Patients)) {
-				return PatientImports.ShowField(patNum,isSsn:true,fieldViewPlace).SSN??"";
+				return PatientImports.ShowField(patNum,isSsn:true,fieldViewPlace,referralNum).SSN??"";
 			}
 			LogSsnView(patNum,fieldViewPlace);
 			return ssn;

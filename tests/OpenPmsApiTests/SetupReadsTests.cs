@@ -780,7 +780,7 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("901:1",string.Join(",",InsPlans.GetBigList(false,"","","","","","",false,true,codeNum:911).Rows.Cast<DataRow>().Where(x => x["NoBillIns"].ToString()!="").Select(x => x["PlanNum"]+":"+x["NoBillIns"])));
 		}
 
-		///<summary>Edit Provider, Edit Clinic and Edit Referral open with one call, which has the columns that the lists in memory leave out.</summary>
+		///<summary>Edit Provider and Edit Clinic open with one call, which has the columns that the lists in memory leave out. Edit Referral: PatientEditScreenTests.</summary>
 		[TestMethod]
 		public void EditWindows_OpenWithOneCall() {
 			AreaKit areaKit=MakeKit();
@@ -796,12 +796,7 @@ namespace OpenPmsApi.Tests {
 				["DefaultBillingType"]=null,["IsBenefitToPatient"]=false,["AutoReceiveNoAssign"]=null,["MedLabAccountNum"]="ML1" };
 			(Clinic clinic,List<long> listSpecialtyDefNums)=OpenPmsDentalBusiness.Api.SecurityArea.ClinicEdit.Read(801);
 			Assert.AreEqual("N 0101 ML1 5,6",clinic.Abbr+" "+clinic.BankNumber+" "+clinic.MedLabAccountNum+" "+string.Join(",",listSpecialtyDefNums));
-			areaKit.Api.Documents["/referrals/901/Whole"]=new JsonObject { ["Referral"]=ClinicalKit.ToJson(new Referral { ReferralNum=901,LName="Sample source",SSN="555010101" }),["ClinicNums"]=new JsonArray(801),
-				["Commlogs"]=new JsonArray(OpenPmsDentalBusiness.Crud.CommlogCrud.SelectMany("SELECT * FROM commlog WHERE ReferralNum=901").Select(x => (JsonNode?)ClinicalKit.ToJson(x)).ToArray()) };
-			ReferralRead referralRead=ReferralRead.Get(901);
-			Assert.AreEqual("Sample source 555010101 801 earlier,later",referralRead.Referral.LName+" "+referralRead.Referral.SSN+" "+string.Join(",",referralRead.ClinicNums)+" "
-				+string.Join(",",referralRead.Commlogs.Select(x => x.Note)));
-			Assert.AreEqual("GET /providers/901/Whole|GET /clinics/801/Whole|GET /referrals/901/Whole",string.Join("|",areaKit.TakeRequests()));
+			Assert.AreEqual("GET /providers/901/Whole|GET /clinics/801/Whole",string.Join("|",areaKit.TakeRequests()));
 		}
 
 		[TestMethod]

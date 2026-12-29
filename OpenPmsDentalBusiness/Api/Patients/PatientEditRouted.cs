@@ -54,6 +54,8 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 	public static class PatientEditRouted {
 		public const string CodeDuplicate="duplicate_patient";
 		public const string CodeFutureAppointments="future_appointments";
+		public const string CodeChartNumberTaken="chart_number_taken";
+		public const string CodeChartNumberTooLarge="chart_number_too_large";
 		private const string PATIENT="patient";
 		private const int READS_MAX=3;
 		private static readonly string[] _arrayNoteColumns=new[] { nameof(PatientNote.ICEName),nameof(PatientNote.ICEPhone),nameof(PatientNote.Pronoun),nameof(PatientNote.Consent) };
@@ -62,7 +64,7 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 		///changed what this window changed, or ApiException. funcAsk is asked the two questions of the API (CodeDuplicate, CodeFutureAppointments) that this request does
 		///not answer yet, since something changed after the window asked; false saves nothing (ApiConfirmDeclinedException). Afterwards request.Patient has
 		///the employer's number as stored. Returns the other patients whom a "same for family" box changed.</summary>
-		public static List<long> Save(PatientEditRequest request,Func<string,bool> funcAsk) {
+		public static List<long> Save(PatientEditRequest request,Func<ApiException,bool> funcAsk) {
 			ApiSession apiSession=SetupListCalls.GetSession();
 			Dictionary<string,long> dictPath=SetupListCalls.Path("PatNum",request.Patient.PatNum);
 			for(int i=1;true;i++) {
@@ -93,7 +95,7 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 					//Changed since it was read: read again, which tells whether it was something this window changed.
 				}
 				catch(ApiException ex) when((ex.Code==CodeDuplicate && !request.IsDuplicateOk) || (ex.Code==CodeFutureAppointments && !request.IsDeletingFutureAppts)) {
-					if(!funcAsk(ex.Code)) {
+					if(!funcAsk(ex)) {
 						throw new ApiConfirmDeclinedException(ex);
 					}
 					request.IsDuplicateOk|=ex.Code==CodeDuplicate;

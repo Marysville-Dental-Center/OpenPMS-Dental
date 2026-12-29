@@ -112,7 +112,7 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>MA-ROUTE-PAT: Edit Patient's save through the OpenPMS API, and after it what is still the program's own: the appointments staff agreed to delete, the
 		///HL7 message, and this computer's list of referrals. funcAsk: PatientEditRouted.Save. Returns the text of the HL7 message ("" for none).</summary>
-		public static string SavePatientEditRouted(PatientEditRequest patientEditRequest,Func<string,bool> funcAsk,Func<List<long>?> funcGetAptNumsToDelete) {
+		public static string SavePatientEditRouted(PatientEditRequest patientEditRequest,Func<Api.ApiException,bool> funcAsk,Func<List<long>?> funcGetAptNumsToDelete) {
 			Meth.NoCheckMiddleTierRole();
 			PatientEditRouted.Save(patientEditRequest,funcAsk);
 			Patient patient=patientEditRequest.Patient;
@@ -127,6 +127,16 @@ namespace OpenPmsDentalBusiness {
 			return messageHL7;
 		}
 
+		///<summary>The future scheduled appointments that a refused save of Edit Patient asks about (future_appointments), by their time: as the answer has them. From the database for an OpenPMS API that
+		///does not say them yet.</summary>
+		public static List<(long AptNum,DateTime AptDateTime)> GetFutureAppts(long patNum,Api.ApiException apiException) {
+			Meth.NoCheckMiddleTierRole();
+			if(apiException.FutureAppointments.Count>0) {
+				return apiException.FutureAppointments.Select(x => (x.AptNum,Api.PracticeClock.FromApi(x.AptDateTime))).OrderBy(x => x.Item2).ToList();
+			}
+			return Appointments.GetFutureSchedApts(patNum).Select(x => (x.AptNum,x.AptDateTime)).ToList();
+		}
+
 		///<summary>Deletes the future scheduled appointments staff agreed to delete, after the patient was saved as Deceased. One that was completed,
 		///moved to the past, unscheduled or deleted since the question is left as it is. Null or empty: nothing.</summary>
 		public static void DeleteConfirmedFutureAppts(long patNum,List<long>? listAptNums) {
@@ -134,7 +144,7 @@ namespace OpenPmsDentalBusiness {
 			if(listAptNums==null || listAptNums.Count==0) {
 				return;
 			}
-			List<Appointment> listAppointments=Appointments.GetFutureSchedApts(patNum).FindAll(x => listAptNums.Contains(x.AptNum));
+			List<Appointment> listAppointments=(PatientEditReads.IsOn() ? PatientEditReads.GetFutureSchedApts(patNum) : Appointments.GetFutureSchedApts(patNum)).FindAll(x => listAptNums.Contains(x.AptNum));
 			if(Api.AppointmentsArea.AppointmentCalls.IsRouted()) {//MA-ROUTE-APPT
 				Api.AppointmentsArea.AppointmentSaves.Delete(listAppointments.Select(x => x.AptNum).ToList(),Api.AppointmentsArea.AppointmentDeletePlace.PatientDeceased);
 				return;

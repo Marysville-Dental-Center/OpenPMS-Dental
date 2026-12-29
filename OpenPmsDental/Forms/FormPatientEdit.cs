@@ -1613,14 +1613,16 @@ End of Checklist================================================================
 		}
 
 		private void butAuto_Click(object sender, System.EventArgs e) {
+			if(IsReadThroughApi) {
+				AskForChartNumber();
+				return;
+			}
 			try {
-				textChartNumber.Text=Patients.GetNextChartNum();
+				ShowChartNumber(Patients.GetNextChartNum());
 			}
 			catch(ApplicationException ex) {
 				MessageBox.Show(ex.Message);
-				return;
 			}
-			_errorProvider.SetError(textChartNumber,"");
 		}
 
 		private void textCity_TextChanged(object sender, System.EventArgs e) {
@@ -2654,7 +2656,7 @@ End of Checklist================================================================
 			List<long> listAptNumsToDelete=null;//deleted with the save, once it went through (Patients.SavePatientEdit)
 			Patient.PatStatus=_listPatientStatuses[listStatus.SelectedIndex];//1:1
 			if(!IsReadThroughApi && Patient.PatStatus==PatientStatus.Deceased && _patientOld.PatStatus!=PatientStatus.Deceased) {//else the save asks
-				if(!AskToDeleteFutureAppts(out listAptNumsToDelete)) {
+				if(!AskToDeleteFutureAppts(Appointments.GetFutureSchedApts(Patient.PatNum).Select(x => (x.AptNum,x.AptDateTime)).ToList(),out listAptNumsToDelete)) {
 					Patient.PatStatus=_patientOld.PatStatus;
 					return;
 				}
@@ -3025,9 +3027,8 @@ End of Checklist================================================================
 		}
 
 		///<summary>Whether to delete the scheduled appointments of a patient who is set to Deceased. False for No. listAptNumsToDelete is null when there are none.</summary>
-		private bool AskToDeleteFutureAppts(out List<long> listAptNumsToDelete) {
+		private bool AskToDeleteFutureAppts(List<(long AptNum,DateTime AptDateTime)> listAppointmentsFuture,out List<long> listAptNumsToDelete) {
 			listAptNumsToDelete=null;
-			List<Appointment> listAppointmentsFuture=Appointments.GetFutureSchedApts(Patient.PatNum);
 			if(listAppointmentsFuture.Count==0) {
 				return true;
 			}
@@ -3069,8 +3070,9 @@ End of Checklist================================================================
 			patientEditRequest.SameForFamily.Notes=checkNotesSame.Checked;
 			patientEditRequest.SameForFamily.Phones=checkEmailPhoneSame.Checked;
 			//Asked by the API only for what was added on another computer since the window asked.
-			bool Ask(string code) {
-				return code==PatientEditRouted.CodeDuplicate ? AskIfDuplicate() : AskToDeleteFutureAppts(out listAptNumsToDelete);
+			bool Ask(OpenPmsDentalBusiness.Api.ApiException apiException) {
+				return apiException.Code==PatientEditRouted.CodeDuplicate ? AskIfDuplicate()
+					: AskToDeleteFutureAppts(Patients.GetFutureAppts(Patient.PatNum,apiException),out listAptNumsToDelete);
 			}
 			try {
 				Cursor=Cursors.WaitCursor;
@@ -3083,6 +3085,10 @@ End of Checklist================================================================
 				return true;
 			}
 			catch(OpenPmsDentalBusiness.Api.SetupLists.ApiConfirmDeclinedException) {
+				return false;
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) when(ex.Code==PatientEditRouted.CodeChartNumberTaken && ex.TakenBy!="") {
+				SetupListsL.Tell(Lan.g(this,"This chart number is already in use by:")+" "+ex.TakenBy);
 				return false;
 			}
 			catch(OpenPmsDentalBusiness.Api.ApiException ex) {

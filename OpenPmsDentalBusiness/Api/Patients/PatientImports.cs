@@ -176,8 +176,9 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 		}
 
 		///<summary>READS-S3: the same where this computer does not have the value: the API writes the line and then answers it. Only the member asked for is there.</summary>
-		public static PatientFieldShown ShowField(long patNum,bool isSsn,FieldViewPlace fieldViewPlace) {
-			return PatientCalls.PostPat<PatientFieldShown>(ApiOperations.ShowPatientField,patNum,new ShowPatientFieldRequest { Field=isSsn ? "SSN" : "Birthdate",Place=fieldViewPlace.ToString() });
+		public static PatientFieldShown ShowField(long patNum,bool isSsn,FieldViewPlace fieldViewPlace,long referralNum=0) {
+			return PatientCalls.PostPat<PatientFieldShown>(ApiOperations.ShowPatientField,patNum,new ShowPatientFieldRequest { Field=isSsn ? "SSN" : "Birthdate",Place=fieldViewPlace.ToString(),
+				ReferralNum=referralNum==0 ? (long?)null : referralNum });
 		}
 		#endregion A masked number shown
 

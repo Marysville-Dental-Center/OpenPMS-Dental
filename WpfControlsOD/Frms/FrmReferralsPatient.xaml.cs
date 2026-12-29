@@ -10,6 +10,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using CodeBase;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.PatientsArea;
 using WpfControls;
 using WpfControls.UI;
 
@@ -18,6 +19,10 @@ namespace OpenPmsDental {
 	public partial class FrmReferralsPatient : FrmODBase {
 		public long PatNum;
 		private List<RefAttach> _listRefAttaches;
+		///<summary>What the list shows beside the attachments, and what a new one takes from the patient.</summary>
+		private PatientReferralsParts _patientReferralsParts;
+		///<summary>READS-EDITPAT: null while the window reads the database.</summary>
+		private FrmLoad<PatientReferralsParts> _frmLoad;
 		///<summary>This number is normally zero.  If this number is set externally before opening this form, then this will behave differently.</summary>
 		public long ProcNum;
 		///<summary>Selection mode is currently only used for transitions of care.  Changes text of butClose to Cancel and shows OK and None buttons.</summary>
@@ -61,8 +66,54 @@ namespace OpenPmsDental {
 				checkShowAll.Visible=false;//we will always show all
 			}
 			butLetter.Visible=!IsSelectionMode && (DocumentDesk.Find()?.AreDocumentsShown??false);//SCRIBE-7
+			if(!ReferralReads.IsOn()) {
+				ShowParts(PatientReferralsParts.FromDatabase(PatNum));
+				Opened();
+				return;
+			}
+			_frmLoad=new FrmLoad<PatientReferralsParts>(this);
+			_frmLoad.Open(x => ReferralReads.ReadOfPatientAsync(PatNum,isBackground:false,x),x => {
+				ShowParts(x);
+				Opened();
+			});
+		}
+
+		private void ShowParts(PatientReferralsParts patientReferralsParts) {
+			_patientReferralsParts=patientReferralsParts;
+			_listRefAttaches=patientReferralsParts.ListRefAttaches;
 			FillGrid();
-			if(_listRefAttaches.Count>0 && !IsSelectionMode) {
+		}
+
+		///<summary>After a change. refAttachNumSelected: the row to select once the list is there.</summary>
+		private void RefreshGrid(long refAttachNumSelected) {
+			if(_frmLoad==null) {
+				ShowParts(PatientReferralsParts.FromDatabase(PatNum));
+				SelectRow(refAttachNumSelected);
+				return;
+			}
+			_frmLoad.Again(x => ReferralReads.ReadOfPatientAsync(PatNum,isBackground:true,x),x => {
+				ShowParts(x);
+				SelectRow(refAttachNumSelected);
+			});
+		}
+
+		///<summary>By what the row is: the list can show fewer rows than the patient has, those of one procedure.</summary>
+		private void SelectRow(long refAttachNum) {
+			for(int i=0;i<gridMain.ListGridRows.Count;i++) {
+				if(((RefAttach)gridMain.ListGridRows[i].Tag).RefAttachNum==refAttachNum) {
+					gridMain.SetSelected(i,true);
+					return;
+				}
+			}
+		}
+
+		private RefAttach GetSelectedRefAttach() {
+			return (RefAttach)gridMain.ListGridRows[gridMain.GetSelectedIndex()].Tag;
+		}
+
+		///<summary>Once the list is there for the first time.</summary>
+		private void Opened() {
+			if(gridMain.ListGridRows.Count>0 && !IsSelectionMode) {
 				gridMain.SetSelected(0,true);
 			}
 			Plugins.HookAddCode(this,"FormReferralsPatient.Load_end");
@@ -81,7 +132,6 @@ namespace OpenPmsDental {
 		}
 
 		private void FillGrid() {
-			_listRefAttaches=RefAttaches.RefreshFiltered(PatNum,true,0);
 			string referralDescript=DisplayFields.GetForCategory(DisplayFieldCategory.PatientInformation)
 				.FirstOrDefault(x => x.InternalName=="Referrals")?.Description; 
 			if(string.IsNullOrWhiteSpace(referralDescript)) {//either not displaying the Referral field or no description entered, default to 'Referral'
@@ -122,9 +172,7 @@ namespace OpenPmsDental {
 					row.Cells.Add("");
 				}
 				else {
-					Procedure procedure=Procedures.GetOneProc(refAttach.ProcNum,false);
-					string str=Procedures.GetDescription(procedure);
-					row.Cells.Add(str);
+					row.Cells.Add(_patientReferralsParts.GetProcDescription(refAttach.ProcNum));
 				}
 				row.Cells.Add(refAttach.Note);
 				Referral referral=ReferralL.GetReferral(refAttach.ReferralNum,false);
@@ -140,12 +188,7 @@ namespace OpenPmsDental {
 				MsgBox.Show("Referrals","Could not retrieve referral. Please run Database Maintenance or call support.");
 			}
 			gridMain.EndUpdate();
-			for(int i=0;i<_listRefAttaches.Count;i++) {
-				if(_listRefAttaches[i].RefAttachNum==DefaultRefAttachNum) {
-					gridMain.SetSelected(i,true);
-					break;
-				}
-			}
+			SelectRow(DefaultRefAttachNum);
 		}
 
 		private void gridMain_CellDoubleClick(object sender,GridClickEventArgs e) {
@@ -154,14 +197,7 @@ namespace OpenPmsDental {
 			RefAttach refattach=((RefAttach)gridMain.ListGridRows[e.Row].Tag).Copy();
 			frmRefAttachEdit.RefAttachCur=refattach;
 			frmRefAttachEdit.ShowDialog();
-			FillGrid();
-			//reselect
-			for(int i=0;i<_listRefAttaches.Count;i++){
-				if(_listRefAttaches[i].RefAttachNum==refattach.RefAttachNum) {
-					gridMain.SetSelected(i,true);
-					break;
-				}
-			}
+			RefreshGrid(refattach.RefAttachNum);
 		}
 
 		private void butAddFrom_Click(object sender,System.EventArgs e) {
@@ -185,13 +221,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			RefAttaches.MakeAddLogEntry(PatNum,"Referred From "+Referrals.GetNameFL(refattach.ReferralNum));
-			FillGrid();
-			for(int i=0;i<_listRefAttaches.Count;i++){
-				if(_listRefAttaches[i].RefAttachNum==refattach.RefAttachNum) {
-					gridMain.SetSelected(i,true);
-					break;
-				}
-			}
+			RefreshGrid(refattach.RefAttachNum);
 		}
 
 		private void sendSummaryOfCare(Referral referral, long refAttachNum) {
@@ -305,14 +335,7 @@ namespace OpenPmsDental {
 				}
 			}
 			Cursor=Cursors.Arrow; //Cursors.Default doesn't exist in WPF
-			FillGrid();
-			int index=-1;
-			for(int i=0;i<_listRefAttaches.Count;i++) {
-				if(_listRefAttaches[i].ReferralNum==refattach.ReferralNum) {
-					index=i;
-				}
-			}
-			gridMain.SetSelected(index,true);
+			RefreshGrid(refattach.RefAttachNum);
 		}
 
 		///<summary>A new "referred to" as Refer To makes it, not saved.</summary>
@@ -327,16 +350,7 @@ namespace OpenPmsDental {
 			refattach.ProcNum=ProcNum;
 			//We want to help EHR users meet their measures.  Therefore, we are going to make an educated guess as to who is making this referral.
 			//We are doing this for non-EHR users as well because we think it might be nice automation.
-			long provNumLastAppt=Appointments.GetProvNumFromLastApptForPat(PatNum);
-			if(Security.CurUser.ProvNum!=0) {
-				refattach.ProvNum=Security.CurUser.ProvNum;
-			}
-			else if(provNumLastAppt!=0) {
-				refattach.ProvNum=provNumLastAppt;
-			}
-			else {
-				refattach.ProvNum=Patients.GetProvNum(PatNum);
-			}
+			refattach.ProvNum=_patientReferralsParts.GetProvNumReferring();
 			return refattach;
 		}
 
@@ -365,14 +379,12 @@ namespace OpenPmsDental {
 			frmRefAttachEdit.IsNew=true;
 			frmRefAttachEdit.RefAttachCur=refattach;
 			frmRefAttachEdit.ShowDialog();
-			FillGrid();
-			int index=_listRefAttaches.FindIndex(x => x.RefAttachNum==refattach.RefAttachNum);
-			if(!frmRefAttachEdit.IsDialogOK || refattach.RefAttachNum==0 || index==-1) {
+			RefreshGrid(refattach.RefAttachNum);
+			if(!frmRefAttachEdit.IsDialogOK || refattach.RefAttachNum==0) {
 				return;//cancelled, or detached in its window
 			}
 			RefAttachNumNew=refattach.RefAttachNum;
 			RefAttaches.MakeAddLogEntry(PatNum,"Referred To "+Referrals.GetNameFL(refattach.ReferralNum));
-			gridMain.SetSelected(index,true);
 			if(PrefC.GetBool(PrefName.AutomaticSummaryOfCareWebmail) && refattach.RefType==ReferralType.RefTo && refattach.IsTransitionOfCare) {//as Refer To does after that window
 				sendSummaryOfCare(Referrals.GetReferral(refattach.ReferralNum)??referral,refattach.RefAttachNum);
 			}
@@ -399,13 +411,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			RefAttaches.MakeAddLogEntry(PatNum,"Referred (custom) "+Referrals.GetNameFL(refattach.ReferralNum));
-			FillGrid();
-			for(int i=0;i<_listRefAttaches.Count;i++){
-				if(_listRefAttaches[i].RefAttachNum==refattach.RefAttachNum) {
-					gridMain.SetSelected(i,true);
-					break;
-				}
-			}
+			RefreshGrid(refattach.RefAttachNum);
 		}
 
 		private void butSlip_Click(object sender,EventArgs e) {
@@ -522,16 +528,16 @@ namespace OpenPmsDental {
 			}
 			if(IsSelectionMode && PrefC.GetBool(PrefName.ShowFeatureEhr)) {
 				string warning="";
-				if(_listRefAttaches[gridMain.GetSelectedIndex()].ProvNum==0) {
+				if(GetSelectedRefAttach().ProvNum==0) {
 					warning+=Lans.g(this,"Selected patient referral does not have a referring provider set.");
 				}
-				if(_listRefAttaches[gridMain.GetSelectedIndex()].RefType!=ReferralType.RefTo) {
+				if(GetSelectedRefAttach().RefType!=ReferralType.RefTo) {
 					if(warning!="") {
 						warning+="\r\n";
 					}
 					warning+=Lans.g(this,"Selected patient referral is not an outgoing referral.");
 				}
-				if(!_listRefAttaches[gridMain.GetSelectedIndex()].IsTransitionOfCare) {
+				if(!GetSelectedRefAttach().IsTransitionOfCare) {
 					if(warning!="") {
 						warning+="\r\n";
 					}
@@ -544,7 +550,7 @@ namespace OpenPmsDental {
 					}
 				}
 			}
-			RefAttachNum=_listRefAttaches[gridMain.GetSelectedIndex()].RefAttachNum;
+			RefAttachNum=GetSelectedRefAttach().RefAttachNum;
 			IsDialogOK=true;
 		}
 

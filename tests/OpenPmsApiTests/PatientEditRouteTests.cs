@@ -67,7 +67,7 @@ namespace OpenPmsApi.Tests {
 		}
 
 		private List<long> Save(PatientEditRequest patientEditRequest,params string[] arrayYes) {
-			return PatientEditRouted.Save(patientEditRequest,x => { _listAsked.Add(x); return arrayYes.Contains(x); });
+			return PatientEditRouted.Save(patientEditRequest,x => { _listAsked.Add(x.Code); return arrayYes.Contains(x.Code); });
 		}
 
 		[TestMethod]

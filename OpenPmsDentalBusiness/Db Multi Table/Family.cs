@@ -22,6 +22,19 @@ namespace OpenPmsDentalBusiness
 		///<summary>List of patients in the family.</summary>
 		public Patient[] ListPats;
 
+		///<summary>READS-EDITPAT: the names of those who aren't of the family and stand beside it (somebody's guardian, a responsible party), as the answer of the OpenPMS API told them. Null: the database is
+		///asked for them.</summary>
+		private List<Patient> _listPatientsOther;
+
+		///<summary>From then on the names of others come from here, and one who is not here has none, as one whose chart is gone.</summary>
+		public void SetPatientsOther(List<Patient> listPatientsOther) {
+			_listPatientsOther=listPatientsOther;
+		}
+
+		private Patient GetOther(long patNum) {
+			return _listPatientsOther==null ? GetLim(patNum) : _listPatientsOther.Find(x => x.PatNum==patNum)??new Patient();
+		}
+
 		///<summary>The guarantor of the family.</summary>
 		public Patient Guarantor {
 			get {
@@ -37,7 +50,7 @@ namespace OpenPmsDentalBusiness
 					return ListPats[i].GetNameLF();
 				}
 			}
-			return GetLim(myPatNum).GetNameLF();
+			return GetOther(myPatNum).GetNameLF();
 		}
 
 		///<summary>Gets last, (preferred) first middle</summary>
@@ -54,7 +67,7 @@ namespace OpenPmsDentalBusiness
 					return ListPats[i].GetNameFL();
 				}
 			}
-			return GetLim(myPatNum).GetNameFL();
+			return GetOther(myPatNum).GetNameFL();
 		}
 
 		///<summary>Gets a formatted name from the family list.  If the patient is not in the family list, then it gets that info from the database.</summary>
@@ -65,7 +78,7 @@ namespace OpenPmsDentalBusiness
 					return ListPats[i].GetNameFLnoPref();
 				}
 			}
-			return GetLim(myPatNum).GetNameFLnoPref();
+			return GetOther(myPatNum).GetNameFLnoPref();
 		}
 
 		///<summary>Gets (preferred)first middle last</summary>
@@ -87,7 +100,7 @@ namespace OpenPmsDentalBusiness
 					return ListPats[i].GetNameFirst();
 				}
 			}
-			return GetLim(myPatNum).GetNameFirst();
+			return GetOther(myPatNum).GetNameFirst();
 		}
 
 		///<summary>Gets first name from the family list.  If the patient is not in the family list, then it gets that info from the database.  Includes preferred and last name.</summary>
@@ -98,7 +111,7 @@ namespace OpenPmsDentalBusiness
 					return ListPats[i].GetNameFirstOrPreferredOrLast();
 				}
 			}
-			return GetLim(myPatNum).GetNameFirstOrPreferredOrLast();
+			return GetOther(myPatNum).GetNameFirstOrPreferredOrLast();
 		}
 
 		///<summary>Returns a list of all PatNums for the family.</summary>

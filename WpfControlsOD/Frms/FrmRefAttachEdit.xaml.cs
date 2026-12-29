@@ -9,6 +9,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.PatientsArea;
 using WpfControls.UI;
 
 namespace OpenPmsDental {
@@ -21,6 +22,10 @@ namespace OpenPmsDental {
 		public RefAttach RefAttachCur;
 		///<summary>List of referral slips for this pat/ref combo.</summary>
 		private List<Sheet> _listSheets; 
+		///<summary>What the window shows beside the attachment: its procedure and the slips.</summary>
+		private PatientReferralsParts _patientReferralsParts;
+		///<summary>READS-EDITPAT: null while the window reads the database.</summary>
+		private FrmLoad<PatientReferralsParts> _frmLoad;
 		///<summary>Select a referring provider for referals to other providers.</summary>
 		private RefAttach _refAttachOld;
 		private List<Provider> _listProviders;
@@ -56,6 +61,17 @@ namespace OpenPmsDental {
 			listRefType.Items.Add(Lang.g(this,"To"));
 			listRefType.Items.Add(Lang.g(this,"From"));
 			listRefType.Items.Add(referralDescript);
+			if(!ReferralReads.IsOn()) {
+				FillWindow(PatientReferralsParts.OfDatabase(RefAttachCur.PatNum));
+				return;
+			}
+			_frmLoad=new FrmLoad<PatientReferralsParts>(this);
+			_frmLoad.Open(x => ReferralReads.ReadOfPatientAsync(RefAttachCur.PatNum,isBackground:false,x),FillWindow);
+		}
+
+		///<summary>The same whether what the window shows was read from the database or through the OpenPMS API.</summary>
+		private void FillWindow(PatientReferralsParts patientReferralsParts) {
+			_patientReferralsParts=patientReferralsParts;
 			FillData();
 			FillSheets();
 			comboProvNum.Items.Clear();
@@ -104,8 +120,7 @@ namespace OpenPmsDental {
 			checkIsTransitionOfCare.Checked=RefAttachCur.IsTransitionOfCare;
 			textProc.Text="";
 			if(RefAttachCur.ProcNum!=0) {
-				Procedure procedure=Procedures.GetOneProc(RefAttachCur.ProcNum,false);
-				textProc.Text=Procedures.GetDescription(procedure);
+				textProc.Text=_patientReferralsParts.GetProcDescription(RefAttachCur.ProcNum);
 			}
 			if(RefAttachCur.DateProcComplete.Year<1880) {
 				textDateProcCompleted.Text="";
@@ -115,7 +130,7 @@ namespace OpenPmsDental {
 		}
 
 		private void FillSheets(){
-			_listSheets=Sheets.GetReferralSlips(RefAttachCur.PatNum,RefAttachCur.ReferralNum);
+			_listSheets=_patientReferralsParts.GetSlips(RefAttachCur.ReferralNum);
 			listSheets.Items.Clear();
 			listSheets.Items.AddList(_listSheets,x => x.DateTimeSheet.ToShortDateString());
 		}
@@ -143,7 +158,9 @@ namespace OpenPmsDental {
 			}
 			FrmReferralEdit frmReferralEdit=new FrmReferralEdit(referral);
 			frmReferralEdit.ShowDialog();
-			Referrals.RefreshCache();
+			if(!ReferralReads.IsOn()) {
+				Referrals.RefreshCache();
+			}
 			FillData();
 		}
 
@@ -157,8 +174,13 @@ namespace OpenPmsDental {
 			if(frmReferralSelect.IsDialogCancel) {
 				return;
 			}
-			RefAttachCur.ReferralNum=frmReferralSelect.ReferralSelected.ReferralNum;
+			ShowReferral(frmReferralSelect.ReferralSelected.ReferralNum);
+		}
+
+		private void ShowReferral(long referralNum) {
+			RefAttachCur.ReferralNum=referralNum;
 			FillData();
+			FillSheets();//those of the referral that is shown now
 		}
 
 		private void listSheets_DoubleClick(object sender,EventArgs e) {
@@ -166,11 +188,32 @@ namespace OpenPmsDental {
 				return;
 			}
 			Sheet sheet=_listSheets[listSheets.SelectedIndex];
-			SheetFields.GetFieldsAndParameters(sheet);
+			if(_frmLoad==null) {
+				SheetFields.GetFieldsAndParameters(sheet);
+			}
+			else {
+				sheet=Sheets.GetSheet(sheet.SheetNum);//sheets are not read through the API yet; the list has only their numbers and dates
+				if(sheet==null) {
+					MsgBox.Show(this,"This referral slip has been deleted.");
+					RefreshSheets();
+					return;
+				}
+			}
 			FormLauncher formLauncher=new FormLauncher(EnumFormName.FormSheetFillEdit);
 			formLauncher.SetField("SheetCur",sheet);
 			formLauncher.ShowDialog();
-			FillSheets();
+			RefreshSheets();
+		}
+
+		private void RefreshSheets() {
+			if(_frmLoad==null) {
+				FillSheets();
+				return;
+			}
+			_frmLoad.Again(x => ReferralReads.ReadOfPatientAsync(RefAttachCur.PatNum,isBackground:true,x),x => {
+				_patientReferralsParts=x;
+				FillSheets();
+			});
 		}
 
 		private void butPickProv_Click(object sender,EventArgs e) {

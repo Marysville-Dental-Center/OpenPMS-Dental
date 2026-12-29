@@ -10,6 +10,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using CodeBase;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.PatientsArea;
 using WpfControls.UI;
 
 namespace OpenPmsDental {
@@ -20,6 +21,9 @@ namespace OpenPmsDental {
 		///<summary>Used when coming from FormEHR if a Transition of Care is needed for a reconcile.</summary>
 		public bool IsDoctorSelectionMode;
 		private List<Referral> _listReferrals;
+		///<summary>READS-EDITPAT: the clinics of all referrals, for a window that reads through the OpenPMS API; null while it asks the database for those of the clinic that is chosen.</summary>
+		private List<ReferralClinicLink> _listReferralClinicLinks;
+		private FrmLoad<List<ReferralClinicLink>> _frmLoadLinks;
 		///<summary>This will contain the referral that was selected.</summary>
 		public Referral ReferralSelected;
 		///<summary>True by default.  Set to false if the results should exclude patient referral sources.
@@ -54,12 +58,43 @@ namespace OpenPmsDental {
 			else {
 				comboClinicPicker.ClinicNumSelected=Clinics.ClinicNum;
 			}
+			if(ReferralReads.IsOn() && PrefC.HasClinicsEnabled) {
+				_frmLoadLinks=new FrmLoad<List<ReferralClinicLink>>(this);
+				_frmLoadLinks.Open(ReferralReads.ReadClinicLinksAsync,ShowLinks);
+				return;
+			}
 			FillTable();
 			//labelResultCount.Text="";
 		}
 
+		private void ShowLinks(List<ReferralClinicLink> listReferralClinicLinks) {
+			_listReferralClinicLinks=listReferralClinicLinks;
+			FillTable();
+		}
+
+		///<summary>After Edit Referral, which can have changed the clinics too. actionShown: once the list is there.</summary>
+		private void RefreshTable(Action actionShown=null) {
+			if(_frmLoadLinks==null) {
+				FillTable();
+				actionShown?.Invoke();
+				return;
+			}
+			_frmLoadLinks.Again(ReferralReads.ReadClinicLinksAsync,x => {
+				ShowLinks(x);
+				actionShown?.Invoke();
+			});
+		}
+
+		///<summary>The referrals that are linked to clinics, but to none of these.</summary>
+		private List<long> GetReferralNumsOfOtherClinics(List<long> listClinicNums) {
+			return _listReferralClinicLinks==null ? ReferralClinicLinks.GetReferralNumsOfOtherClinics(listClinicNums)
+				: _listReferralClinicLinks.GroupBy(x => x.ReferralNum).Where(x => !x.Any(y => listClinicNums.Contains(y.ClinicNum))).Select(x => x.Key).ToList();
+		}
+
 		private void FillTable() {
-			Referrals.RefreshCache();
+			if(!ReferralReads.IsOn()) {
+				Referrals.RefreshCache();
+			}
 			_listReferrals=Referrals.GetDeepCopy();
 			if(checkHidden.Checked==false) {
 				_listReferrals.RemoveAll(x => x.IsHidden);
@@ -78,16 +113,17 @@ namespace OpenPmsDental {
 			}
 			if(!comboClinicPicker.IsAllSelected) {		
 				if(comboClinicPicker.IsUnassignedSelected) {//If unassigned is selected, filter out any referrals attached to a clinic.
-					List<long> listReferralNums=ReferralClinicLinks.GetReferralNumsOfOtherClinics(new List<long>());
+					List<long> listReferralNums=GetReferralNumsOfOtherClinics(new List<long>());
 					_listReferrals.RemoveAll(x => listReferralNums.Contains(x.ReferralNum));
 				}
 				else {//If on a selected clinic, filter out any referrals not attached to the selected clinic number.
-					List<ReferralClinicLink> listReferralClinicLink=ReferralClinicLinks.GetAllForClinic(comboClinicPicker.ClinicNumSelected);
+					List<ReferralClinicLink> listReferralClinicLink=_listReferralClinicLinks?.FindAll(x => x.ClinicNum==comboClinicPicker.ClinicNumSelected)
+						??ReferralClinicLinks.GetAllForClinic(comboClinicPicker.ClinicNumSelected);
 					_listReferrals.RemoveAll(x => !listReferralClinicLink.Select(y => y.ReferralNum).Contains(x.ReferralNum));
 				}
 ;			}
 			else if(comboClinicPicker.ListClinicNumsLimit.Count>0) {//All, for a user who is limited to clinics: theirs, and those of no clinic
-				List<long> listReferralNumsOther=ReferralClinicLinks.GetReferralNumsOfOtherClinics(comboClinicPicker.ListClinicNumsLimit);
+				List<long> listReferralNumsOther=GetReferralNumsOfOtherClinics(comboClinicPicker.ListClinicNumsLimit);
 				_listReferrals.RemoveAll(x => listReferralNumsOther.Contains(x.ReferralNum));
 			}
 			if(!string.IsNullOrWhiteSpace(textSearch.Text)) {
@@ -156,7 +192,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			//int selectedIndex=gridMain.GetSelectedIndex();
-			FillTable();
+			RefreshTable();
 			//gridMain.SetSelected(selectedIndex,true);
 		}
 
@@ -198,7 +234,7 @@ namespace OpenPmsDental {
 				if(IsDoctorSelectionMode && !frmReferralEdit.ReferralCur.IsDoctor) {
 					MsgBox.Show(this,"Please select a doctor referral.");
 					gridMain.SetAll(false);//Remove selection to prevent caching issue on OK click.  This line is an attempted fix.
-					FillTable();
+					RefreshTable();
 					return;
 				}
 				ReferralSelected=frmReferralEdit.ReferralCur;
@@ -206,12 +242,13 @@ namespace OpenPmsDental {
 				return;
 			}
 			else {
-				FillTable();
-				for(int i=0;i<_listReferrals.Count;i++) {
-					if(_listReferrals[i].ReferralNum==frmReferralEdit.ReferralCur.ReferralNum) {
-						gridMain.SetSelected(i,true);
+				RefreshTable(() => {
+					for(int i=0;i<_listReferrals.Count;i++) {
+						if(_listReferrals[i].ReferralNum==frmReferralEdit.ReferralCur.ReferralNum) {
+							gridMain.SetSelected(i,true);
+						}
 					}
-				}
+				});
 			}
 		}
 

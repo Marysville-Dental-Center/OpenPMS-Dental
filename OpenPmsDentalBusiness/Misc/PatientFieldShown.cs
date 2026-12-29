@@ -13,16 +13,21 @@ namespace OpenPmsDentalBusiness {
 		///<summary>The value is not on this computer: View brings it.</summary>
 		private bool _isLeftOut;
 
-		private PatientFieldShown(long patNum,bool isSsn,string textFull,string textMasked,bool isHidden,PatientImports.FieldViewPlace fieldViewPlace) {
+		///<summary>For Edit Referral, whose source has a number of its own; 0 for every other place.</summary>
+		private readonly long _referralNum;
+
+		private PatientFieldShown(long patNum,bool isSsn,string textFull,string textMasked,bool isHidden,PatientImports.FieldViewPlace fieldViewPlace,long referralNum=0) {
 			_patNum=patNum;
+			_referralNum=referralNum;
 			_fieldViewPlace=fieldViewPlace;
 			_textMasked=textMasked;
 			IsSsn=isSsn;
 			TextFull=textFull;
-			IsHidden=isHidden && textMasked!=textFull;//nothing to hide when there is no value
+			IsHidden=(isHidden && textMasked!=textFull) || (isSsn && PatientCalls.IsSsnMask(textFull));//nothing to hide when there is no value; a mask of the OpenPMS API is one already
 		}
 
 		public bool IsSsn { get; }
+		///<summary>READS-EDITPAT: read through the OpenPMS API it is a mask until View.</summary>
 		public string TextFull { get; private set; }
 		public bool IsHidden { get; private set; }
 		public string Text => IsHidden ? _textMasked : TextFull;
@@ -39,8 +44,8 @@ namespace OpenPmsDentalBusiness {
 			return new PatientFieldShown(patNum,isSsn:false,"",Patients.GetBirthdateMask(),isHidden:true,fieldViewPlace) { _isLeftOut=true };
 		}
 
-		public static PatientFieldShown Ssn(long patNum,string? ssn,PatientImports.FieldViewPlace fieldViewPlace) {
-			return new PatientFieldShown(patNum,isSsn:true,ssn??"",Patients.SSNFormatHelper(ssn??"",true),Patients.IsSsnHidden(),fieldViewPlace);
+		public static PatientFieldShown Ssn(long patNum,string? ssn,PatientImports.FieldViewPlace fieldViewPlace,long referralNum=0) {
+			return new PatientFieldShown(patNum,isSsn:true,ssn??"",Patients.SSNFormatHelper(ssn??"",true),Patients.IsSsnHidden(),fieldViewPlace,referralNum);
 		}
 
 		///<summary>Writes the line in the Audit Trail, then shows the value. Throws ApiException when the line cannot be written: the value stays masked.</summary>
@@ -53,7 +58,7 @@ namespace OpenPmsDentalBusiness {
 				_isLeftOut=false;
 			}
 			else if(IsSsn) {
-				Patients.LogSsnView(_patNum,_fieldViewPlace);
+				TextFull=Patients.ViewSsn(_patNum,TextFull,_fieldViewPlace,_referralNum);
 			}
 			else {
 				Patients.LogBirthdateView(_patNum,_fieldViewPlace);

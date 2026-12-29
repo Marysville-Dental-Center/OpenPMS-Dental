@@ -240,10 +240,16 @@ namespace OpenPmsApi.Tests {
 		public void ReferralSsn_WithDashes_KeepsItsNineDigits() {
 			Assert.AreEqual("123456789",Referrals.GetSsnToStore("123-45-6789"));
 			Assert.AreEqual("123456789",Referrals.GetSsnToStore(" 12-3456789 "));
+			Assert.AreEqual("900126789",Referrals.GetSsnToStore("900.12.6789"));
 			Assert.AreEqual("12-345",Referrals.GetSsnToStore("12-345"),"not nine digits: as it was typed");
 			Referral referral=new Referral { ST="Texas",Zip="12345-6789-1",SSN="123-45-6789",Phone2=new string('5',40) };
 			Referrals.FitFromPatient(referral);
 			Assert.AreEqual("Te|12345-6789|123456789|"+new string('5',30),referral.ST+"|"+referral.Zip+"|"+referral.SSN+"|"+referral.Phone2);
+			foreach((string ssn,string ssnReferral) in new[] { ("000-12-3456","000123456"),("000.12.3456","000123456"),(" SSN 000 12 3456","000123456"),("12345678901","123456789"),("12-34","12-34"),("",""),("AB12345678","AB1234567") }) {
+				referral=new Referral { SSN=ssn };
+				Referrals.FitFromPatient(referral);
+				Assert.AreEqual(ssnReferral,referral.SSN,ssn);
+			}
 			RunDb(() => {
 				FrmReferralEdit frmReferralEdit=new FrmReferralEdit(new Referral()) { IsNew=true };
 				Assert.AreEqual(11,Get<WpfControls.UI.TextBox>(frmReferralEdit,"textSSN").MaxLength);
