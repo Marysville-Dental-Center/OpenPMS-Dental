@@ -139,6 +139,12 @@ A comparison of two results can't show this, so `ListsFollowed` runs the program
 
 Run it alone with `-Areas Reads -Action stream`.
 
+## Rows that point at something gone
+
+A report with money keeps a row whose type, plan, provider, clinic or patient is no longer in the database, with the name empty or "Unassigned", so that nothing is missing from its totals (decided 2026-12-29).
+
+Incomplete Procedure Notes has no money: it lists notes that staff still have to write. Both sides leave out a procedure whose patient or code is gone. One case of these could still be finished, and neither side lists it: the patient is there and only the procedure's code is gone.
+
 ## Tests
 
 - `ReadComparerTests`: each kind of difference by itself, the lines written, medians, and the reads' permissions against the specification. No database.

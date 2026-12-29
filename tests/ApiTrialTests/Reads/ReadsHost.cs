@@ -334,7 +334,8 @@ namespace ApiTrialTests.Reads {
 			HashSet<Difference> hashSetUnknown=new HashSet<Difference>(knownFaults.GetNotAllowed(readTrial.Name,listNotAllowed),ReferenceEqualityComparer.Instance);
 			readAnswer.KnownSeen.UnionWith(Enumerable.Range(0,knownFaults.Entries.Count).Where(x => knownFaults.Entries[x].HasHappened));
 			readAnswer.CountKnown+=listNotAllowed.Count-hashSetUnknown.Count;
-			listNotAllowed=listNotAllowed.OrderBy(x => hashSetUnknown.Contains(x) ? 0 : 1).ToList();//what is new first
+			//what is new first, and of that a table, a column or a row that only one way has: it often explains the values
+			listNotAllowed=listNotAllowed.OrderBy(x => hashSetUnknown.Contains(x) ? 0 : 1).ThenBy(x => x.Kind==DifferenceKind.Column || x.Kind==DifferenceKind.Missing || x.Kind==DifferenceKind.Added ? 0 : 1).ToList();
 			readAnswer.Differences.AddRange(listNotAllowed.Take(COUNT_TOLD).Select(x => (hashSetUnknown.Contains(x) ? "" : "KNOWN ("+knownFaults.Entries.First(y => y.Allows(readTrial.Name,x)).ParityRow+") ")
 				+readCase.Name+": "+x));
 			if(listNotAllowed.Count>COUNT_TOLD) {

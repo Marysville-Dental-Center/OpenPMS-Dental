@@ -7,6 +7,7 @@ using System.Collections.Generic;
 using System.Data;
 using System.Globalization;
 using System.Linq;
+using System.Text.RegularExpressions;
 using System.Windows.Forms;
 using OpenPmsDental;
 using OpenPmsDental.ReportingComplex;
@@ -226,12 +227,22 @@ namespace ApiTrialTests.Reads {
 
 		#region What it shows
 		///<param name="funcPatNum">Of a row: for a list whose names are allowed to differ, so that a row is still held against that of the same patient.</param>
-		private static DataTable MakeGridTable(Form form,string grid="gridMain",Func<GridRow,string>? funcPatNum=null) {
+		///<param name="reportWithInitial">Incomplete Procedure Notes and Patient Portion Uncollected name a patient without the middle initial, and through the API with it (READS-REPORTS, "Built: group 2").
+		///Their second column is compared as it is then: the program's own name, exactly as it is stored, gets the initial. So the initial has to be the right one.</param>
+		private static DataTable MakeGridTable(Form form,string grid="gridMain",Func<GridRow,string>? funcPatNum=null,string reportWithInitial="") {
 			GridOD gridOD=WindowParts.Get<GridOD>(form,grid);
 			DataTable table=new DataTable("List");
 			AddColumns(table,gridOD.Columns.Select(x => x.Heading).Concat(funcPatNum==null ? Array.Empty<string>() : new[] { "PatNum" }));
 			foreach(GridRow gridRow in gridOD.ListGridRows) {
 				table.Rows.Add(gridRow.Cells.Select(x => (object)TrimBlank(x.Text)).Concat(funcPatNum==null ? Array.Empty<object>() : new object[] { funcPatNum(gridRow) }).ToArray());
+			}
+			if(reportWithInitial!="" && !ReportRuns.IsByApi(reportWithInitial)) {
+				Dictionary<string,Patient> dictPatients=Patients.GetMultPats(table.Rows.Cast<DataRow>().Select(x => PIn.Long((string)x[table.Columns.Count-1])).Distinct().ToList()).ToDictionary(x => x.PatNum.ToString(CultureInfo.InvariantCulture));
+				foreach(DataRow dataRow in table.Rows) {
+					if(dictPatients.TryGetValue((string)dataRow[table.Columns.Count-1],out Patient? patient) && (string)dataRow[1]==TrimBlank(patient.LName+", "+patient.FName)) {
+						dataRow[1]=TrimBlank(patient.LName+", "+patient.FName+" "+patient.MiddleI);//a blank at the end of the first name counts now
+					}
+				}
 			}
 			return table;
 		}
@@ -258,7 +269,8 @@ namespace ApiTrialTests.Reads {
 			return (text??"").TrimEnd(' ');
 		}
 
-		///<summary>The page's texts, and each of its tables as its Export writes it, which is as the page shows it.</summary>
+		///<summary>The page's texts, and each of its tables as its Export writes it, which is as the page shows it. A table goes by its title, so that one more (the clinic of an old row,
+		///for example) is told as that table and does not set all that follow against their neighbours.</summary>
 		private static void AddPage(DataSet dataSet,Form form) {
 			ReportComplex reportComplex=WindowParts.Get<ReportComplex>(form,"_myReport");
 			(string file,string pages)=ReportPages.PrintSubmitted(reportComplex);//printing it works out the sums below the tables
@@ -272,7 +284,8 @@ namespace ApiTrialTests.Reads {
 			AddText("Pages",pages.Split("\r\n").Length);
 			string[] arrayLines=file.Split("\r\n");
 			int line=0;
-			int count=0;
+			int count=0;//of the tables without a title
+			List<string> listPlaces=new List<string>();
 			foreach(ReportObject reportObject in reportComplex.ReportObjects) {
 				if(!(reportObject is QueryObject queryObject)) {
 					if(!string.IsNullOrWhiteSpace(reportObject.StaticText)) {
@@ -280,12 +293,18 @@ namespace ApiTrialTests.Reads {
 					}
 					continue;
 				}
-				count++;
-				string place="Table "+count.ToString(CultureInfo.InvariantCulture);
 				string titleTable=queryObject.GetGroupTitle().StaticText;
-				AddText(place+", title",titleTable);
+				string place=titleTable.Trim().Replace("\r\n"," ");
+				if(place=="") {
+					count++;
+					place="Table"+count.ToString(CultureInfo.InvariantCulture);
+				}
+				for(int i=2;dataSet.Tables.Contains(place);i++) {//two with the same title
+					place=Regex.Replace(place,@" \(no\. \d+\)$","")+" (no. "+i.ToString(CultureInfo.InvariantCulture)+")";
+				}
+				listPlaces.Add(place);
 				line+=titleTable.Split("\r\n").Length;
-				DataTable table=new DataTable(place.Replace(" ",""));
+				DataTable table=new DataTable(place);
 				AddColumns(table,arrayLines[line++].Split('\t'));
 				for(int i=0;i<queryObject.ExportTable.Rows.Count;i++) {
 					string[] arrayCells=arrayLines[line++].Split('\t');
@@ -305,6 +324,7 @@ namespace ApiTrialTests.Reads {
 			if(line!=arrayLines.Length-1) {//the last one is blank
 				throw new InvalidOperationException("The file has "+(arrayLines.Length-1)+" lines, and the page's tables "+line+".");
 			}
+			AddText("Tables",string.Join(" | ",listPlaces));
 			dataSet.Tables.Add(tableTexts);
 		}
 		#endregion What it shows

@@ -174,17 +174,19 @@ namespace ApiTrialTests.Reads {
 				AskAgain(listsInMemory);
 				apiSessionOther=ApiSession.Open(ApiConnection.GetSession().Transport,TimeProvider.System,Security.CurUser.UserNum,ApiAuthMethod.Password,"TRIAL-COMPUTER-2");
 				Get(() => _eventNumDefinition=0);
+				int countCalls=Get(() => _listCalls.Count);//before the change: the lists are often asked for before the other session has its answer
 				defNum=AddDefinition(apiSessionOther);
-				CheckChange(listsInMemory,"added",() => Defs.GetDef(DefCat.SupplyCats,defNum)!=null);
+				CheckChange(listsInMemory,countCalls,"added",() => Defs.GetDef(DefCat.SupplyCats,defNum)!=null);
 				CheckReset(listsInMemory,apiEventStream);
 				if(Defs.GetDef(DefCat.SupplyCats,defNum)==null) {
 					AddProblem("After the reset the definition that had been added is gone from the list, although it is there: newer rows were taken away.");
 				}
 				long defNumDeleted=defNum;
 				Get(() => _eventNumDefinition=0);
+				countCalls=Get(() => _listCalls.Count);
 				DeleteDefinition(apiSessionOther,defNum);
 				defNum=0;
-				CheckChange(listsInMemory,"deleted",() => Defs.GetDef(DefCat.SupplyCats,defNumDeleted)==null);
+				CheckChange(listsInMemory,countCalls,"deleted",() => Defs.GetDef(DefCat.SupplyCats,defNumDeleted)==null);
 			}
 			finally {
 				apiEventStream.Dispose();
@@ -223,8 +225,7 @@ namespace ApiTrialTests.Reads {
 		}
 
 		///<summary>Nobody here asks: only the event can bring it.</summary>
-		private void CheckChange(ListsInMemory listsInMemory,string what,Func<bool> funcIsHere) {
-			int countCalls=Get(() => _listCalls.Count);
+		private void CheckChange(ListsInMemory listsInMemory,int countCalls,string what,Func<bool> funcIsHere) {
 			TimeSpan? timeSpan=WaitUntil(funcIsHere);
 			if(timeSpan==null) {
 				AddProblem("A definition that somebody else "+what+" did not reach the list within "+_timeSpanLimit.TotalSeconds+" seconds"+(Get(() => _eventNumDefinition)==0 ? "; no event told of it" : "")+".");

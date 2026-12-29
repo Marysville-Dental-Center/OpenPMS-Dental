@@ -278,7 +278,7 @@ namespace ApiTrialTests.Reads {
 					Check(form,"checkNoNotes",true);
 					Check(form,"checkUnsignedNote",true);
 					WindowParts.Press(form,"butRefresh_Click");
-					dataSet.Tables.Add(MakeGridTable(form,"gridMain",x => x.Tag?.ToString()??""));
+					dataSet.Tables.Add(MakeGridTable(form,"gridMain",x => x.Tag?.ToString()??"","IncompleteProcNotes"));
 				});
 			}
 			foreach((DateTime from,DateTime to) period in GetMonths(readData,"procedurelog","ProcDate","ProcStatus="+(int)ProcStat.C).Take(1)) {
@@ -296,7 +296,7 @@ namespace ApiTrialTests.Reads {
 					ChooseAllClinics(form,"comboBoxClinicPicker");
 					Check(form,"checkShowPrior",isWithPrior);
 					WindowParts.Press(form,"butRefresh_Click");
-					dataSet.Tables.Add(MakeGridTable(form,"gridOD",x => ((DataRow)x.Tag)["PatNum"].ToString()!));
+					dataSet.Tables.Add(MakeGridTable(form,"gridOD",x => ((DataRow)x.Tag)["PatNum"].ToString()!,"PatPortionUncollected"));
 				});
 			}
 			foreach((DateTime from,DateTime to) period in GetMonths(readData,"procedurelog","ProcDate","ProcStatus="+(int)ProcStat.C)) {

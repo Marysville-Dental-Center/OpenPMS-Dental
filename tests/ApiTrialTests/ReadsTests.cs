@@ -708,7 +708,7 @@ INSERT INTO deposit (DepositNum,DateDeposit,BankAccountInfo,Amount,Memo,Batch,De
 				if(jsonNodeRow!=null) {//the month without any has none
 					jsonNodeRow[6]=0.01m;
 				}
-			},"DIFFERENT",@"result\.Table1\..*Amount");
+			},"DIFFERENT",@"result\.Date: [^:]*Amount");//a table by its title, which is the day here
 			AssertFound(ReportReads.ADJUSTMENTS,TrialUser.Administrator,x => x.ActionOnAnswer=(operationId,jsonObject) => jsonObject["Tables"]![0]!["Sums"]!["Amount"]=0.01m,"DIFFERENT",@"result\.Texts\.Text.*sums");
 		}
 
@@ -726,7 +726,7 @@ INSERT INTO deposit (DepositNum,DateDeposit,BankAccountInfo,Amount,Memo,Batch,De
 		///<summary>A run that fails is told in a message, and no page opens.</summary>
 		[TestMethod]
 		public void AReportThatFails_IsFound() {
-			AssertFound(ReportReads.ADJUSTMENTS,TrialUser.Administrator,x => x.ActionOnAnswer=(operationId,jsonObject) => jsonObject["State"]="Failed","DIFFERENT",@"result\.Said",@"result\.Table1");
+			AssertFound(ReportReads.ADJUSTMENTS,TrialUser.Administrator,x => x.ActionOnAnswer=(operationId,jsonObject) => jsonObject["State"]="Failed","DIFFERENT",@"result\.Said",@"Column result\.Date: .*not there");
 		}
 
 		[TestMethod]
