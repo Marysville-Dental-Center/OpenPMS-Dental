@@ -72,7 +72,7 @@ ENUM_NUMBERS = {"SheetFieldDef.TextAlign": {"Left": 0, "Center": 2, "Right": 1}}
 CLASS_NAMES = {"Patient": "ApiPatient", "PayPlanCharge": "ApiPayPlanCharge", "RecordReference": "ApiRecordReference",
                # API-READS: tables inside the answer of a whole screen.
                 "Account": "ApiAccount", "DocumentAdjust": "ApiDocumentAdjust", "Equipment": "ApiEquipment", "InsBlueBookLog": "ApiInsBlueBookLog", "MountItemGuide": "ApiMountItemGuide",
-                "Supplier": "ApiSupplier", "SupplyLot": "ApiSupplyLot",
+                "Supplier": "ApiSupplier", "SupplyLot": "ApiSupplyLot", "Clearinghouse": "ApiClearinghouse",
                 # MA-ROUTE: the setup lists' tables.
                 "AutoNote": "ApiAutoNote", "AutomationCondition": "ApiAutomationCondition", "Cert": "ApiCert", "Computer": "ApiComputer",
                 "ComputerPref": "ApiComputerPref", "County": "ApiCounty", "DashboardCell": "ApiDashboardCell", "Def": "ApiDef",

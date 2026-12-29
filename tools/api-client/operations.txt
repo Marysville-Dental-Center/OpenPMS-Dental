@@ -1619,3 +1619,5 @@ recalculateDroppedPlanEstimates
 replaceNullTexts
 # What is left of a patient's insurance, for Insurance Remaining and the Treatment Plan.
 getPatientInsuranceSummary
+# The connections to the clearinghouses, for the list of Setup > Clearinghouses.
+listClearinghouses
