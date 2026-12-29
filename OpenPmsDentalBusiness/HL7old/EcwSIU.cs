@@ -50,7 +50,7 @@ namespace OpenPmsDentalBusiness.HL7 {
 				aptOld=apt.Copy();
 			}
 			if(apt.PatNum != pat.PatNum) {
-				EventLog.WriteEntry(CodeBase.ProgramNames.EventLogSourceHL7,"Appointment does not match patient: "+pat.FName+" "+pat.LName
+				Hl7EventLog.Write("Appointment does not match patient of the message"
 					+", apt.PatNum:"+apt.PatNum.ToString()+", pat.PatNum:"+pat.PatNum.ToString()
 					,EventLogEntryType.Error);
 				return;//we can't process this message because wrong patnum.
@@ -68,11 +68,11 @@ namespace OpenPmsDentalBusiness.HL7 {
 				}
 			}
 			catch(ApplicationException ex) {
-				EventLog.WriteEntry(CodeBase.ProgramNames.EventLogSourceHL7,"Appointment not processed. "+ex.Message+" AptNum:"+aptNum.ToString(),EventLogEntryType.Error);
+				Hl7EventLog.Write("Appointment not processed. "+ex.Message+" AptNum:"+aptNum.ToString(),EventLogEntryType.Error);
 				return;//Nothing was written yet: the message is refused as a whole.
 			}
 			if(!hasTime && isNewApt) {
-				EventLog.WriteEntry(CodeBase.ProgramNames.EventLogSourceHL7,"Appointment not processed. The message has no time for a new appointment. AptNum:"+aptNum.ToString()
+				Hl7EventLog.Write("Appointment not processed. The message has no time for a new appointment. AptNum:"+aptNum.ToString()
 					,EventLogEntryType.Error);
 				return;
 			}
@@ -97,13 +97,13 @@ namespace OpenPmsDentalBusiness.HL7 {
 			}
 			//AIL,AIP seem to be optional, and I'm going to ignore them for now.
 			if(pat.FName=="" || pat.LName=="") {
-				EventLog.WriteEntry(CodeBase.ProgramNames.EventLogSourceHL7,"Appointment not processed due to missing patient first or last name. PatNum:"+pat.PatNum.ToString()
+				Hl7EventLog.Write("Appointment not processed due to missing patient first or last name. PatNum:"+pat.PatNum.ToString()
 					,EventLogEntryType.Information);
 				return;//this will also skip the appt insert.
 			}
 			if(isNewPat) {
 				if(isVerboseLogging) {
-					EventLog.WriteEntry(CodeBase.ProgramNames.EventLogSourceHL7,"Inserted patient: "+pat.FName+" "+pat.LName+", PatNum:"+pat.PatNum.ToString()
+					Hl7EventLog.Write("Inserted patient with PatNum="+pat.PatNum
 						,EventLogEntryType.Information);
 				}
 				Patients.Insert(pat,true);
@@ -111,7 +111,7 @@ namespace OpenPmsDentalBusiness.HL7 {
 			}
 			else {
 				if(isVerboseLogging) {
-					EventLog.WriteEntry(CodeBase.ProgramNames.EventLogSourceHL7,"Updated patient: "+pat.FName+" "+pat.LName,EventLogEntryType.Information);
+					Hl7EventLog.Write("Updated patient with PatNum="+pat.PatNum,EventLogEntryType.Information);
 				}
 				Patients.Update(pat,patOld);
 			}
@@ -119,14 +119,14 @@ namespace OpenPmsDentalBusiness.HL7 {
 			PatientRaces.Reconcile(pat.PatNum,listPatRaces);
 			if(isNewApt) {
 				if(isVerboseLogging) {
-					EventLog.WriteEntry(CodeBase.ProgramNames.EventLogSourceHL7,"Inserted appointment for: "+pat.FName+" "+pat.LName,EventLogEntryType.Information);
+					Hl7EventLog.Write("Inserted appointment for patient with PatNum="+pat.PatNum,EventLogEntryType.Information);
 				}
 				Appointments.InsertIncludeAptNum(apt,true);
 				Appointments.TryAddPerVisitProcCodesToAppt(apt,ApptStatus.None);
 			}
 			else {
 				if(isVerboseLogging) {
-					EventLog.WriteEntry(CodeBase.ProgramNames.EventLogSourceHL7,"Updated appointment for: "+pat.FName+" "+pat.LName,EventLogEntryType.Information);
+					Hl7EventLog.Write("Updated appointment for patient with PatNum="+pat.PatNum,EventLogEntryType.Information);
 				}
 				Appointments.Update(apt,aptOld);
 				Appointments.TryAddPerVisitProcCodesToAppt(apt,aptOld.AptStatus);

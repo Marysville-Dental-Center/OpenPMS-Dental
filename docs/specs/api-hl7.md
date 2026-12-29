@@ -47,6 +47,9 @@ Each segment saves by itself.
 | ORU, lab results | `Lab parser.Process` | `medlab`, `medlabresult`, `medlabspecimen`, `medlabfacility`, `medlabfacattach`, `oidexternal`, `document` with its PDF; the message's file in the image folder |
 | Older eClinicalWorks ADT and SIU | `B/HL7old/EcwADT.cs`, `EcwSIU.cs`, `EcwSegmentPID.cs` | `patient`, `patientrace`, `provider`, `appointment`, `securitylog` |
 
+**Windows' event log** (`B/HL7/Hl7EventLog.cs`, the one writer, also for the service): numbers, codes and identifiers, never a name or a text of the message, and an entry that the log refuses goes to the program's own log without stopping the message. The path of a file that can't be read, filed or deleted is
+written as it is, whatever the sender called it, as staff must find the file.
+
 Insurance (IN1) is read by none, no commlog is written, and nobody's permission is asked. The Audit Trail has the source HL7 and no user (`S/ServiceHL7.cs:114` signs in a user without a number).
 
 ### 2.3 Outgoing messages

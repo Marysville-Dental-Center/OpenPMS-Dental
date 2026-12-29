@@ -68,7 +68,7 @@ namespace OpenPmsDentalBusiness.HL7 {
 			if(seg.GetFieldComponent(3,0)==""//lname
 				|| seg.GetFieldComponent(3,1)=="")//fname
 			{
-				EventLog.WriteEntry(CodeBase.ProgramNames.EventLogSourceHL7,"Guarantor not processed due to missing first or last name. PatNum of patient:"+pat.PatNum.ToString()
+				Hl7EventLog.Write("Guarantor not processed due to missing first or last name. PatNum of patient:"+pat.PatNum.ToString()
 					,EventLogEntryType.Information);
 				return;
 			}

@@ -282,12 +282,7 @@ namespace OpenPmsDentalBusiness.HL7 {
 
 		///<summary>Does not stop the message: the event log's source can be missing on a computer that is not the HL7 service's, and making it needs an administrator.  IDs only, never a name.</summary>
 		private static void WriteLog(string text,EventLogEntryType eventLogEntryType) {
-			try {
-				EventLog.WriteEntry("MedLabHL7",text,eventLogEntryType);
-			}
-			catch(Exception ex) when(ex is System.Security.SecurityException || ex is InvalidOperationException || ex is System.ComponentModel.Win32Exception) {
-				ex.DoNothing();//the caller still gets the number of files not stored
-			}
+			Hl7EventLog.Write(text,eventLogEntryType,"MedLabHL7");
 		}
 
 		private static void SetFileNotStored(string reason) {

@@ -93,6 +93,7 @@ namespace UnitTests {
 			//UI-2a-1: the body token's font, which every Main's literal equals (NoHqTests' DefaultFontTests).
 			System.Windows.Forms.Application.SetDefaultFont(new System.Drawing.Font(CodeBase.UiTheme.FontBody.FontFamily,CodeBase.UiTheme.FontBody.SizeInPoints));
 			ODBuild.IsUnitTest=true;//Causes FormFriendlyException to throw rather than displaying a MessageBox.
+			OpenPmsDentalBusiness.HL7.Hl7EventLog.ActionWriteOverride=(source,text,eventLogEntryType) => { };//no test writes into the computer's event log
 			ODInitialize.Initialize();
 			PdfSharpSetup.Init();//The PDF library's licence and font fallback, as OpenPmsDental sets them at start.
 			if(!UnitTestsCore.DatabaseTools.SetDbConnection(UnitTestDbName,TestServer,"3306","root","",false)) {//Put this in a config file in the future.

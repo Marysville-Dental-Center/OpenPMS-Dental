@@ -54,7 +54,7 @@ namespace OpenPmsDentalHL7 {
 			InitializeComponent();
 			CanStop = true;
 			IsSendTCPConnected=true;//bool to keep track of whether connection attempts have failed in the past. At startup, the 'previous' attempt is assumed successful.
-			EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,DateTime.Now.ToLongTimeString()+" - Initialized.");
+			Hl7EventLog.Write(DateTime.Now.ToLongTimeString()+" - Initialized.");
 		}
 
 		protected override void OnStart(string[] args) {
@@ -66,7 +66,7 @@ namespace OpenPmsDentalHL7 {
 			//folders and the connections are touched, so every message stays where it is.
 			string reasonStops=OpenPmsDentalBusiness.Api.Hl7InterfaceGuard.GetReasonServiceStops();
 			if(reasonStops!="") {
-				EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,reasonStops,EventLogEntryType.Error);
+				Hl7EventLog.Write(reasonStops,EventLogEntryType.Error);
 				throw new ApplicationException(reasonStops);
 			}
 			//connect to OD db.
@@ -76,7 +76,7 @@ namespace OpenPmsDentalHL7 {
 				document.Load(pathXml);
 			}
 			catch {
-				EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,DateTime.Now.ToLongTimeString()+" - Could not find "+pathXml,EventLogEntryType.Error);
+				Hl7EventLog.Write(DateTime.Now.ToLongTimeString()+" - Could not find "+pathXml,EventLogEntryType.Error);
 				throw new ApplicationException("Could not find "+pathXml);
 			}
 			XPathNavigator Navigator=document.CreateNavigator();
@@ -95,7 +95,7 @@ namespace OpenPmsDentalHL7 {
 			XPathNavigator verboseNav=Navigator.SelectSingleNode("//HL7verbose");
 			if(verboseNav!=null && verboseNav.Value=="True") {
 				IsVerboseLogging=true;
-				EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"Verbose mode.",EventLogEntryType.Information);
+				Hl7EventLog.Write("Verbose mode.",EventLogEntryType.Information);
 			}
 			DataConnection dcon=new DataConnection();
 			//Try to connect to the database directly
@@ -113,7 +113,7 @@ namespace OpenPmsDentalHL7 {
 			//shipped assembly carries SharedAssemblyInfo.cs.
 			string versionProgram=ForkVersions.CompatVersion.ToString(4);
 			if(versionProgram != dbVersion) {
-				EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"Versions do not match.  Db version:"+dbVersion+".  Application version:"+versionProgram,EventLogEntryType.Error);
+				Hl7EventLog.Write("Versions do not match.  Db version:"+dbVersion+".  Application version:"+versionProgram,EventLogEntryType.Error);
 				throw new ApplicationException("Versions do not match.  Db version:"+dbVersion+".  Application version:"+versionProgram);
 			}
 			//connected to the database, set the current user
@@ -131,13 +131,13 @@ namespace OpenPmsDentalHL7 {
 					HL7Defs.Update(_medLabHL7DefEnabled);
 				}
 				if(_medLabHL7DefEnabled.HL7Server.ToLower()!=System.Environment.MachineName.ToLower()) {
-					EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"The HL7 Server name does not match the name in the enabled MedLab HL7Def Setup.  Server name: "
+					Hl7EventLog.Write("The HL7 Server name does not match the name in the enabled MedLab HL7Def Setup.  Server name: "
 						+System.Environment.MachineName+", Server name in MedLab HL7Def: "+_medLabHL7DefEnabled.HL7Server,EventLogEntryType.Error);
 					throw new ApplicationException("The HL7 Server name does not match the name in the enabled MedLab HL7Def Setup.  Server name: "
 						+System.Environment.MachineName+", Server name in MedLab HL7Def: "+_medLabHL7DefEnabled.HL7Server);
 				}
 				if(_medLabHL7DefEnabled.HL7ServiceName.ToLower()!=this.ServiceName.ToLower()) {
-					EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"The MedLab HL7 Service Name does not match the name in the enabled MedLab HL7Def Setup.  Service name: "
+					Hl7EventLog.Write("The MedLab HL7 Service Name does not match the name in the enabled MedLab HL7Def Setup.  Service name: "
 						+this.ServiceName+", Service name in MedLab HL7Def: "+_medLabHL7DefEnabled.HL7ServiceName,EventLogEntryType.Error);
 					throw new ApplicationException("The MedLab HL7 Service Name does not match the name in the enabled MedLab HL7Def Setup.  Service name: "
 						+this.ServiceName+", Service name in MedLab HL7Def: "+_medLabHL7DefEnabled.HL7ServiceName);
@@ -162,13 +162,13 @@ namespace OpenPmsDentalHL7 {
 					hl7ServiceName=this.ServiceName;
 				}
 				if(hl7Server.ToLower()!=System.Environment.MachineName.ToLower()) {
-					EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"The HL7 Server name does not match the name set in Program Links eClinicalWorks Setup.  Server name: "+System.Environment.MachineName
+					Hl7EventLog.Write("The HL7 Server name does not match the name set in Program Links eClinicalWorks Setup.  Server name: "+System.Environment.MachineName
 						+", Server name in Program Links: "+hl7Server,EventLogEntryType.Error);
 					throw new ApplicationException("The HL7 Server name does not match the name set in Program Links eClinicalWorks Setup.  Server name: "+System.Environment.MachineName
 						+", Server name in Program Links: "+hl7Server);
 				}
 				if(hl7ServiceName.ToLower()!=this.ServiceName.ToLower()) {
-					EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"The HL7 Service Name does not match the name set in Program Links eClinicalWorks Setup.  Service name: "+this.ServiceName+", Service name in Program Links: "
+					Hl7EventLog.Write("The HL7 Service Name does not match the name set in Program Links eClinicalWorks Setup.  Service name: "+this.ServiceName+", Service name in Program Links: "
 						+hl7ServiceName,EventLogEntryType.Error);
 					throw new ApplicationException("The HL7 Service Name does not match the name set in Program Links eClinicalWorks Setup.  Service name: "+this.ServiceName+", Service name in Program Links: "
 						+hl7ServiceName);
@@ -191,12 +191,12 @@ namespace OpenPmsDentalHL7 {
 				HL7Defs.Update(hL7Def);
 			}
 			if(hL7Def.HL7Server.ToLower()!=System.Environment.MachineName.ToLower()) {
-				EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"The HL7 Server name does not match the name in the enabled HL7Def Setup.  Server name: "+System.Environment.MachineName+", Server name in HL7Def: "+hL7Def.HL7Server,
+				Hl7EventLog.Write("The HL7 Server name does not match the name in the enabled HL7Def Setup.  Server name: "+System.Environment.MachineName+", Server name in HL7Def: "+hL7Def.HL7Server,
 					EventLogEntryType.Error);
 				throw new ApplicationException("The HL7 Server name does not match the name in the enabled HL7Def Setup.  Server name: "+System.Environment.MachineName+", Server name in HL7Def: "+hL7Def.HL7Server);
 			}
 			if(hL7Def.HL7ServiceName.ToLower()!=this.ServiceName.ToLower()) {
-				EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"The HL7 Service Name does not match the name in the enabled HL7Def Setup.  Service name: "+this.ServiceName+", Service name in HL7Def: "+hL7Def.HL7ServiceName,
+				Hl7EventLog.Write("The HL7 Service Name does not match the name in the enabled HL7Def Setup.  Service name: "+this.ServiceName+", Service name in HL7Def: "+hL7Def.HL7ServiceName,
 					EventLogEntryType.Error);
 				throw new ApplicationException("The HL7 Service Name does not match the name in the enabled HL7Def Setup.  Service name: "+this.ServiceName+", Service name in HL7Def: "+hL7Def.HL7ServiceName);
 			}
@@ -206,11 +206,11 @@ namespace OpenPmsDentalHL7 {
 				hl7FolderOut=HL7DefEnabled.OutgoingFolder;
 				hl7FolderIn=HL7DefEnabled.IncomingFolder;
 				if(!Directory.Exists(hl7FolderOut)) {
-					EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"The outgoing HL7 folder does not exist.  Path is set to: "+hl7FolderOut,EventLogEntryType.Error);
+					Hl7EventLog.Write("The outgoing HL7 folder does not exist.  Path is set to: "+hl7FolderOut,EventLogEntryType.Error);
 					throw new ApplicationException("The outgoing HL7 folder does not exist.  Path is set to: "+hl7FolderOut);
 				}
 				if(!Directory.Exists(hl7FolderIn)) {
-					EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"The incoming HL7 folder does not exist.  Path is set to: "+hl7FolderIn,EventLogEntryType.Error);
+					Hl7EventLog.Write("The incoming HL7 folder does not exist.  Path is set to: "+hl7FolderIn,EventLogEntryType.Error);
 					throw new ApplicationException("The incoming HL7 folder does not exist.  Path is set to: "+hl7FolderIn);
 				}
 				_ecwDateTimeOldMsgsDeleted=DateTime.MinValue;
@@ -252,7 +252,7 @@ namespace OpenPmsDentalHL7 {
 		private void TimerCallbackSftpGetFiles(Object stateInfo) {
 			bool isMedLab=(bool)stateInfo;
 			if(IsVerboseLogging) {
-				EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"A new thread is spawned once per minute to connect to the SFTP server.  "
+				Hl7EventLog.Write("A new thread is spawned once per minute to connect to the SFTP server.  "
 						+"If a connection has already been established, this thread will return.",EventLogEntryType.Information);
 			}
 			if(isMedLab) {
@@ -288,7 +288,7 @@ namespace OpenPmsDentalHL7 {
 				//if the above fails, clear out the paths, the messages will not be archived
 				msgArchivePath="";
 				msgArchiveProcessedPath="";
-				EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"The SFTP HL7 message archive directory is not accessible or could not be created.  "
+				Hl7EventLog.Write("The SFTP HL7 message archive directory is not accessible or could not be created.  "
 					+"The inbound HL7 messages will not be archived.  Once processed, the original message text will be deleted.",EventLogEntryType.Warning);
 			}
 			SftpSession sftpSession=null;
@@ -316,7 +316,7 @@ namespace OpenPmsDentalHL7 {
 				//Keys.
 				sftpSession=new SftpSession(serverHostPort[0],port,sftpUsername,sftpPassword,SshHostKeys.Store,TimeSpan.FromSeconds(15));
 				if(IsVerboseLogging) {
-					EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"Connecting to the SFTP server to retrieve HL7 message files.",EventLogEntryType.Information);
+					Hl7EventLog.Write("Connecting to the SFTP server to retrieve HL7 message files.",EventLogEntryType.Information);
 				}
 				sftpSession.Connect();
 				//this is the only place this flag is set to true.  If anything above here fails, whether an exception or not, the next line will not run
@@ -324,7 +324,7 @@ namespace OpenPmsDentalHL7 {
 				isConnected=true;
 			}
 			catch(Exception ex) {
-				EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"Could not connect to the SFTP server using the values in the enabled HL7 definition.  "
+				Hl7EventLog.Write("Could not connect to the SFTP server using the values in the enabled HL7 definition.  "
 					+"Another connection attempt will occur in 1 minute.\r\n"+ex.Message,EventLogEntryType.Information);
 				if(isMedLab) {
 					_medLabSftpModeIsReceiving=false;
@@ -375,7 +375,7 @@ namespace OpenPmsDentalHL7 {
 			}
 			catch(Exception ex) {
 				ex.DoNothing();
-				EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"Could not locate the results directory specified in the enabled SFTP HL7 definition.  "
+				Hl7EventLog.Write("Could not locate the results directory specified in the enabled SFTP HL7 definition.  "
 					+"Retrieving files from the root directory instead.",EventLogEntryType.Information);
 				resultsPath=".";
 			}
@@ -384,13 +384,13 @@ namespace OpenPmsDentalHL7 {
 			try {
 				//At this point we are connected to the LabCorp SFTP server.
 				if(IsVerboseLogging) {
-					EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"Getting list of file names to retrieve from the SFTP server.",EventLogEntryType.Information);
+					Hl7EventLog.Write("Getting list of file names to retrieve from the SFTP server.",EventLogEntryType.Information);
 				}
 				if(fileList==null) {//fileList will be initialized if the path specified in the def was valid, otherwise default to root dir and fill here
 					fileList=sftpSession.ListDirectory(resultsPath);//every entry of the folder, "." and ".." included
 				}
 				if(IsVerboseLogging) {
-					EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"Processing SFTP HL7 message files.",EventLogEntryType.Information);
+					Hl7EventLog.Write("Processing SFTP HL7 message files.",EventLogEntryType.Information);
 				}
 				if(fileList.Count==0) {
 					return;//no files to process, return to try again in 60 seconds
@@ -404,7 +404,7 @@ namespace OpenPmsDentalHL7 {
 					string filePath=resultsPath+"/"+fileList[i].Name;
 					try {
 						if(IsVerboseLogging) {
-							EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"Begin reading in the next SFTP HL7 file.",EventLogEntryType.Information);
+							Hl7EventLog.Write("Begin reading in the next SFTP HL7 file.",EventLogEntryType.Information);
 						}
 						//350 KB file size, average time to retrieve file 3.2 seconds. The whole file is decoded at once, so a UTF-8 character is never
 						//split between two reads.
@@ -414,7 +414,7 @@ namespace OpenPmsDentalHL7 {
 						string fileName="";
 						if(isMedLab && msgArchivePath!="") {
 							if(IsVerboseLogging) {
-								EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"Create the archive of the SFTP HL7 message "+msgArchivePath,EventLogEntryType.Information);
+								Hl7EventLog.Write("Create the archive of the SFTP HL7 message "+msgArchivePath,EventLogEntryType.Information);
 							}
 							try {
 								if(PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ) {
@@ -438,11 +438,11 @@ namespace OpenPmsDentalHL7 {
 							}
 						}
 						if(IsVerboseLogging) {
-							EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"Create the SFTP HL7 Message Object from the file text.",EventLogEntryType.Information);
+							Hl7EventLog.Write("Create the SFTP HL7 Message Object from the file text.",EventLogEntryType.Information);
 						}
 						MessageHL7 messageHl7Object=new MessageHL7(sb.ToString());//this creates an entire heirarchy of objects.
 						if(IsVerboseLogging) {
-							EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"Process the SFTP HL7 message.",EventLogEntryType.Information);
+							Hl7EventLog.Write("Process the SFTP HL7 message.",EventLogEntryType.Information);
 						}
 						List<long> medLabNumList=new List<long>();
 						if(isMedLab) {
@@ -469,20 +469,20 @@ namespace OpenPmsDentalHL7 {
 						//sftpSession.DeleteFile(filePath);//not necessary to remove the file for MedLab, once it is read it is deleted.
 					}
 					catch(Exception ex) {
-						EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"Error retrieving or processing a SFTP HL7 message.  If the file was not processed, it will remain "
-							+"on the server and another attempt will be made later.\r\n"+ex.Message,EventLogEntryType.Information);
+						Hl7EventLog.Write("Error retrieving or processing a SFTP HL7 message.  If the file was not processed, it will remain "
+							+"on the server and another attempt will be made later.\r\n"+Hl7EventLog.GetText(ex),EventLogEntryType.Information);
 						continue;
 					}
 				}
 			}
 			catch(Exception ex) {
-				EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"Error retrieving or processing a SFTP HL7 message.  Will retry in 1 minute.\r\n"
-					+ex.Message,EventLogEntryType.Information);
+				Hl7EventLog.Write("Error retrieving or processing a SFTP HL7 message.  Will retry in 1 minute.\r\n"
+					+Hl7EventLog.GetText(ex),EventLogEntryType.Information);
 				return;
 			}
 			finally {
 				if(IsVerboseLogging) {
-					EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"Files found: "+countFilesFound.ToString()+", Files Processed: "
+					Hl7EventLog.Write("Files found: "+countFilesFound.ToString()+", Files Processed: "
 						+countFilesProcessed.ToString()+"\r\nDisconnecting from the SFTP server.",EventLogEntryType.Information);
 				}
 				//Disconnect from the SFTP server.
@@ -526,7 +526,7 @@ namespace OpenPmsDentalHL7 {
 				Thread.Sleep(200);
 				i++;
 				if(i==5) {
-					EventLog.WriteEntry("Could not read text from file due to file locking issues.",EventLogEntryType.Error);
+					Hl7EventLog.Write("Could not read text from file due to file locking issues.",EventLogEntryType.Error);
 					return;
 				}
 			}
@@ -534,18 +534,18 @@ namespace OpenPmsDentalHL7 {
 				MessageHL7 msg=new MessageHL7(msgtext);//this creates an entire heirarchy of objects.
 				MessageParser.Process(msg,IsVerboseLogging);
 				if(IsVerboseLogging) {
-					EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"Processed message "+msg.MsgType.ToString(),EventLogEntryType.Information);
+					Hl7EventLog.Write("Processed message "+msg.MsgType.ToString(),EventLogEntryType.Information);
 				}
 			}
 			catch(Exception ex) {
-				EventLog.WriteEntry(ex.Message+"\r\n"+ex.StackTrace,EventLogEntryType.Error);
+				Hl7EventLog.Write(Hl7EventLog.GetText(ex),EventLogEntryType.Error);
 				return;
 			}
 			try {
 				File.Delete(fullPath);
 			}
 			catch(Exception ex) {
-				EventLog.WriteEntry("Delete failed for "+fullPath+"\r\n"+ex.Message,EventLogEntryType.Error);
+				Hl7EventLog.Write("Delete failed for "+fullPath+"\r\n"+ex.Message,EventLogEntryType.Error);
 			}
 		}
 
@@ -564,11 +564,11 @@ namespace OpenPmsDentalHL7 {
 			try {
 				_ecwFileModeIsSending=true;
 				if(IsVerboseLogging) {
-					EventLog.WriteEntry("GetOnePending Start");
+					Hl7EventLog.Write("GetOnePending Start");
 				}
 				List<HL7Msg> list=HL7Msgs.GetOnePending();
 				if(IsVerboseLogging) {
-					EventLog.WriteEntry("GetOnePending Finished");
+					Hl7EventLog.Write("GetOnePending Finished");
 				}
 				string filename;
 				for(int i=0;i<list.Count;i++) {//Right now, there will only be 0 or 1 item in the list.
@@ -579,17 +579,17 @@ namespace OpenPmsDentalHL7 {
 				}
 				if(_ecwDateTimeOldMsgsDeleted.Date<DateTime.Now.Date) {
 					if(IsVerboseLogging) {
-						EventLog.WriteEntry("DeleteOldMsgText Starting");
+						Hl7EventLog.Write("DeleteOldMsgText Starting");
 					}
 					_ecwDateTimeOldMsgsDeleted=DateTime.Now;//If DeleteOldMsgText fails for any reason.  This will cause it to not get called until the next day instead of with every msg.
 					HL7Msgs.DeleteOldMsgText();//this function deletes if DateTStamp is less than CURDATE-INTERVAL 4 MONTH.  That means it will delete message text only once a day, not time based.
 					if(IsVerboseLogging) {
-						EventLog.WriteEntry("DeleteOldMsgText Finished");
+						Hl7EventLog.Write("DeleteOldMsgText Finished");
 					}
 				}
 			}
 			catch(Exception ex) {
-				EventLog.WriteEntry("OpenPmsDentalHL7 error when sending HL7 message: "+ex.Message,EventLogEntryType.Warning);//Warning because the service will spawn a new thread in 1.8 seconds
+				Hl7EventLog.Write("OpenPmsDentalHL7 error when sending HL7 message: "+Hl7EventLog.GetText(ex),EventLogEntryType.Warning);//Warning because the service will spawn a new thread in 1.8 seconds
 			}
 			finally {
 				_ecwFileModeIsSending=false;
@@ -611,13 +611,13 @@ namespace OpenPmsDentalHL7 {
 				_socketIncomingMain.Bind(endpointLocal);
 				_socketIncomingMain.Listen(1);//Listen for and queue incoming connection requests.  There should only be one.
 				if(IsVerboseLogging) {
-					EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"Listening",EventLogEntryType.Information);
+					Hl7EventLog.Write("Listening",EventLogEntryType.Information);
 				}
 				//Asynchronously process incoming connection attempts:
 				_socketIncomingMain.BeginAccept(new AsyncCallback(OnConnectionAccepted),_socketIncomingMain);
 			}
 			catch(Exception ex) {
-				EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"Error creating incoming TCP listener\r\n"+ex.Message+"\r\n"+ex.StackTrace,EventLogEntryType.Error);
+				Hl7EventLog.Write("Error creating incoming TCP listener\r\n"+ex.Message+"\r\n"+ex.StackTrace,EventLogEntryType.Error);
 				throw ex;
 				//service will stop working at this point.
 			}
@@ -626,7 +626,7 @@ namespace OpenPmsDentalHL7 {
 		///<summary>Runs in a separate thread.  Considered the main thread for receiving messages.</summary>
 		private void OnConnectionAccepted(IAsyncResult asyncResult) {
 			if(IsVerboseLogging) {
-				EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"Connection Accepted",EventLogEntryType.Information);
+				Hl7EventLog.Write("Connection Accepted",EventLogEntryType.Information);
 			}
 			try {
 				receiveDone.Reset();//manual reset event to tell the main thread to accept an incoming connection
@@ -635,18 +635,18 @@ namespace OpenPmsDentalHL7 {
 				//We will keep reusing the same workerSocket instead of maintaining a list of worker sockets
 				//because this program is guaranteed to only have one incoming connection at a time.
 				if(IsVerboseLogging) {
-					EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"BeginReceive",EventLogEntryType.Information);
+					Hl7EventLog.Write("BeginReceive",EventLogEntryType.Information);
 				}
 				StateObject state=new StateObject();
 				state.workSocket=socketIncomingHandler;
 				_ecwTCPModeIsReceiving=true;
 				socketIncomingHandler.BeginReceive(state.buffer,0,StateObject.BufferSize,SocketFlags.None,new AsyncCallback(OnDataReceived),state);
 				if(IsVerboseLogging) {
-					EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"The main receive thread is waiting for the manual reset event to be set before accepting any new connections.",EventLogEntryType.Information);
+					Hl7EventLog.Write("The main receive thread is waiting for the manual reset event to be set before accepting any new connections.",EventLogEntryType.Information);
 				}
 				if(!receiveDone.WaitOne(new TimeSpan(0,20,0))) {
 					if(IsVerboseLogging) {
-						EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"The main receive thread timed out waiting for the manual reset event to be set.  A new connection will be accepted.",EventLogEntryType.Information);
+						Hl7EventLog.Write("The main receive thread timed out waiting for the manual reset event to be set.  A new connection will be accepted.",EventLogEntryType.Information);
 					}
 					//the main receive thread will wait for OnDataReceived to set the manual reset event receiveDone before accepting any new connections
 					//if the receiveDone waits for 20 minutes and there is no reset event set, shutdown the socket and accept a new connection
@@ -659,21 +659,21 @@ namespace OpenPmsDentalHL7 {
 					socketIncomingHandler.Close();
 				}
 				if(IsVerboseLogging) {
-					EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"The manual reset event has been set.  The main receive thread is now accepting new connections.",EventLogEntryType.Information);
+					Hl7EventLog.Write("The manual reset event has been set.  The main receive thread is now accepting new connections.",EventLogEntryType.Information);
 				}
 				//the main socket is now free to wait for another connection.
 				_ecwTCPModeIsReceiving=false;
 				_socketIncomingMain.BeginAccept(new AsyncCallback(OnConnectionAccepted),_socketIncomingMain);
 			}
 			catch(ObjectDisposedException ex) {
-				EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"Error in OnConnectionAccepted.  Attempting to call CreateIncomingTcpListener again.\r\nException: "+ex.Message+"\r\n"+ex.StackTrace,EventLogEntryType.Warning);
+				Hl7EventLog.Write("Error in OnConnectionAccepted.  Attempting to call CreateIncomingTcpListener again.\r\nException: "+ex.Message+"\r\n"+ex.StackTrace,EventLogEntryType.Warning);
 				//Socket has been closed.  Try to start over.
 				_socketIncomingMain.Close();
 				_ecwTCPModeIsReceiving=false;
 				CreateIncomingTcpListener();//If this fails, service stops running
 			}
 			catch(Exception ex) {
-				EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"Error in OnConnectionAccpeted:\r\n"+ex.Message+"\r\n"+ex.StackTrace,EventLogEntryType.Warning);
+				Hl7EventLog.Write("Error in OnConnectionAccpeted:\r\n"+ex.Message+"\r\n"+ex.StackTrace,EventLogEntryType.Warning);
 				_socketIncomingMain.Close();
 				_ecwTCPModeIsReceiving=false;
 				CreateIncomingTcpListener();//If this fails, service stops running
@@ -694,7 +694,7 @@ namespace OpenPmsDentalHL7 {
 				int byteCountReceived=0;
 				try {
 					if(IsVerboseLogging) {
-						EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"EndReceive is starting.",EventLogEntryType.Information);
+						Hl7EventLog.Write("EndReceive is starting.",EventLogEntryType.Information);
 					}
 					byteCountReceived=socketIncomingHandler.EndReceive(asyncResult);//blocks until data is received.
 				}
@@ -747,7 +747,7 @@ namespace OpenPmsDentalHL7 {
 				if(!isFullMsg) {
 					try {
 						if(IsVerboseLogging) {
-							EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"Not a full message, BeginReceive called again.",EventLogEntryType.Information);
+							Hl7EventLog.Write("Not a full message, BeginReceive called again.",EventLogEntryType.Information);
 						}
 						//the buffer was cleared after appending the chars to the string builder
 						_ecwTCPModeIsReceiving=true;
@@ -756,7 +756,7 @@ namespace OpenPmsDentalHL7 {
 							//if we have received part of a message and 30 seconds goes by with no additional data received
 							//close the socket and set the receiveDone manual reset event.  A new socket connection will be accepted.
 							if(IsVerboseLogging) {
-								EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"Setting manual reset event so the main receive thread will accept a new incoming connection.",EventLogEntryType.Information);
+								Hl7EventLog.Write("Setting manual reset event so the main receive thread will accept a new incoming connection.",EventLogEntryType.Information);
 							}
 							inResultIncomplMsg.AsyncWaitHandle.Close();
 							_ecwTCPModeIsReceiving=false;
@@ -789,19 +789,19 @@ namespace OpenPmsDentalHL7 {
 				}
 				else {
 					if(IsVerboseLogging) {
-						EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"Create the HL7 Message Object from the message text.",EventLogEntryType.Information);
+						Hl7EventLog.Write("Create the HL7 Message Object from the message text.",EventLogEntryType.Information);
 					}
 					MessageHL7 messageHl7Object=new MessageHL7(hl7Msg.MsgText);//this creates an entire heirarchy of objects.
 					try {
 						if(IsVerboseLogging) {
-							EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"Process the HL7 message.",EventLogEntryType.Information);
+							Hl7EventLog.Write("Process the HL7 message.",EventLogEntryType.Information);
 						}
 						ackEvent=messageHl7Object.AckEvent;
 						MessageParser.Process(messageHl7Object,IsVerboseLogging);//also saves the message to the db and retrieves the control ID from the MSH segment
 						messageControlId=messageHl7Object.ControlId;
 					}
 					catch(Exception ex) {
-						EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"Error in OnDataReceived when processing message:\r\n"+ex.Message+"\r\n"+ex.StackTrace,EventLogEntryType.Information);
+						Hl7EventLog.Write("Error in OnDataReceived when processing message:\r\n"+Hl7EventLog.GetText(ex),EventLogEntryType.Information);
 						isProcessed=false;
 					}
 				}
@@ -813,7 +813,7 @@ namespace OpenPmsDentalHL7 {
 				}
 				byte[] ackByteOutgoing=Encoding.ASCII.GetBytes(MLLP_START_CHAR+hl7Ack.ToString()+MLLP_END_CHAR+MLLP_ENDMSG_CHAR);
 				if(IsVerboseLogging) {
-					EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"Beginning to send ACK.\r\n"+MLLP_START_CHAR+hl7Ack.ToString()+MLLP_END_CHAR+MLLP_ENDMSG_CHAR,EventLogEntryType.Information);
+					Hl7EventLog.Write("Beginning to send ACK.\r\n"+MLLP_START_CHAR+hl7Ack.ToString()+MLLP_END_CHAR+MLLP_ENDMSG_CHAR,EventLogEntryType.Information);
 				}
 				socketIncomingHandler.SendTimeout=5000;//timeout after 5 seconds of trying to send an acknowledgment
 				try {
@@ -831,14 +831,14 @@ namespace OpenPmsDentalHL7 {
 				//the buffer was cleared after appending the chars to the string builder
 				//the string builder was cleared after setting the message text in the table
 				if(IsVerboseLogging) {
-					EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"Message was received and acknowledgment was sent.  BeginReceive called again.",EventLogEntryType.Information);
+					Hl7EventLog.Write("Message was received and acknowledgment was sent.  BeginReceive called again.",EventLogEntryType.Information);
 				}
 				_ecwTCPModeIsReceiving=true;
 				IAsyncResult inSocketResult=socketIncomingHandler.BeginReceive(state.buffer,0,StateObject.BufferSize,SocketFlags.None,new AsyncCallback(OnDataReceived),state);
 				if(!inSocketResult.AsyncWaitHandle.WaitOne(new TimeSpan(0,5,0))) {//WaitOne will return true if data was received, false if the timeout is reached with no data received
 					//if 5 minutes goes by with no received data, close the socket and set the receiveDone manual reset event.  A new socket connection will be accepted.
 					if(IsVerboseLogging) {
-						EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"Setting manual reset event due to inactive timeout.  The main receive thread will accept a new incoming connection.",EventLogEntryType.Information);
+						Hl7EventLog.Write("Setting manual reset event due to inactive timeout.  The main receive thread will accept a new incoming connection.",EventLogEntryType.Information);
 					}
 					inSocketResult.AsyncWaitHandle.Close();
 					_ecwTCPModeIsReceiving=false;
@@ -850,9 +850,9 @@ namespace OpenPmsDentalHL7 {
 				}
 			}
 			catch(Exception ex) {
-				EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"Error in OnDataReceived.  Setting receiveDone manual reset event for main thread to accept new incoming connections.\r\n"+ex.Message+"\r\n"+ex.StackTrace,EventLogEntryType.Warning);
+				Hl7EventLog.Write("Error in OnDataReceived.  Setting receiveDone manual reset event for main thread to accept new incoming connections.\r\n"+Hl7EventLog.GetText(ex),EventLogEntryType.Warning);
 				if(IsVerboseLogging) {
-					EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"Setting manual reset event so the main receive thread will accept a new incoming connection.",EventLogEntryType.Information);
+					Hl7EventLog.Write("Setting manual reset event so the main receive thread will accept a new incoming connection.",EventLogEntryType.Information);
 				}
 				_ecwTCPModeIsReceiving=false;
 				((StateObject)asyncResult.AsyncState).workSocket.Close();
@@ -874,7 +874,7 @@ namespace OpenPmsDentalHL7 {
 				endpoint=new IPEndPoint(ipaddress,port);
 			}
 			catch(Exception ex) {//not likely, but want to make sure to reset the bool that the send socket is connected
-				EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"The HL7 send TCP/IP socket connection failed during IPEndPoint creation.\r\nException message: "+ex.Message,EventLogEntryType.Warning);
+				Hl7EventLog.Write("The HL7 send TCP/IP socket connection failed during IPEndPoint creation.\r\nException message: "+ex.Message,EventLogEntryType.Warning);
 				socketMain.Close();
 				_ecwTCPSendSocketIsConnected=false;
 				return;//will try to create a socket again in 20 seconds
@@ -882,32 +882,32 @@ namespace OpenPmsDentalHL7 {
 			try {
 				connectDone.Reset();
 				if(IsVerboseLogging) {
-					EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"The send socket is beginning to connect.",EventLogEntryType.Information);
+					Hl7EventLog.Write("The send socket is beginning to connect.",EventLogEntryType.Information);
 				}
 				socketMain.BeginConnect(endpoint,new AsyncCallback(ConnectCallback),socketMain);
 				if(IsVerboseLogging) {
-					EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"The main send thread is waiting for the manual reset event to be set in the connect callback function before sending messages.",EventLogEntryType.Information);
+					Hl7EventLog.Write("The main send thread is waiting for the manual reset event to be set in the connect callback function before sending messages.",EventLogEntryType.Information);
 				}
 				connectDone.WaitOne();//connection attempt will timeout and set the manual reset event
 				if(IsVerboseLogging) {
-					EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"The main send thread is now able to check the socket and if connected start sending.",EventLogEntryType.Information);
+					Hl7EventLog.Write("The main send thread is now able to check the socket and if connected start sending.",EventLogEntryType.Information);
 				}
 				if(!socketMain.Connected) {
 					if(IsVerboseLogging) {
-						EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"The send socket was not connected.  Disposing of the socket object and signaling for a new socket to be connected.",EventLogEntryType.Information);
+						Hl7EventLog.Write("The send socket was not connected.  Disposing of the socket object and signaling for a new socket to be connected.",EventLogEntryType.Information);
 					}
 					socketMain.Close();
 					_ecwTCPSendSocketIsConnected=false;
 					return;//will try to connect again in 20 seconds
 				}
 				if(!IsSendTCPConnected) {//Previous run failed to connect. This time connected so make log entry that connection was successful
-					EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"The HL7 send TCP/IP socket connection failed to connect previously and was successful this time.",EventLogEntryType.Information);
+					Hl7EventLog.Write("The HL7 send TCP/IP socket connection failed to connect previously and was successful this time.",EventLogEntryType.Information);
 					IsSendTCPConnected=true;
 				}
 			}
 			catch(SocketException ex) {
 				if(IsSendTCPConnected) {//Previous run connected fine, make log entry and set bool to false
-					EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"The HL7 send TCP/IP socket connection failed to connect.\r\nSocket Exception: "+ex.Message,EventLogEntryType.Warning);
+					Hl7EventLog.Write("The HL7 send TCP/IP socket connection failed to connect.\r\nSocket Exception: "+ex.Message,EventLogEntryType.Warning);
 					IsSendTCPConnected=false;
 				}
 				socketMain.Close();
@@ -916,7 +916,7 @@ namespace OpenPmsDentalHL7 {
 			}
 			catch(Exception ex) {
 				if(IsSendTCPConnected) {//Previous run connected fine, make log entry and set bool to false
-					EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"The HL7 send TCP/IP socket connection failed to connect.\r\nException: "+ex.Message,EventLogEntryType.Warning);
+					Hl7EventLog.Write("The HL7 send TCP/IP socket connection failed to connect.\r\nException: "+ex.Message,EventLogEntryType.Warning);
 					IsSendTCPConnected=false;
 				}
 				socketMain.Close();
@@ -936,7 +936,7 @@ namespace OpenPmsDentalHL7 {
 				client.EndConnect(ar);
 			}
 			catch(Exception ex) {
-				EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"The TCP send socket encountered an issue attempting to connect.\r\nException: "+ex.Message,EventLogEntryType.Warning);
+				Hl7EventLog.Write("The TCP send socket encountered an issue attempting to connect.\r\nException: "+ex.Message,EventLogEntryType.Warning);
 			}
 			connectDone.Set();
 		}
@@ -955,7 +955,7 @@ namespace OpenPmsDentalHL7 {
 				//the connect timer will initiate a new connection with a new socket every 20 seconds if _ecwTCPSendSocketIsConnected=false;
 				timerSendTCP.Dispose();
 				socketWorker.Close();
-				EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"The TCP send socket has been closed.  A new socket connection attempt will occur within 20 seconds.",EventLogEntryType.Warning);
+				Hl7EventLog.Write("The TCP send socket has been closed.  A new socket connection attempt will occur within 20 seconds.",EventLogEntryType.Warning);
 				_ecwTCPModeIsSending=false;
 				_ecwTCPSendSocketIsConnected=false;
 				return;
@@ -964,7 +964,7 @@ namespace OpenPmsDentalHL7 {
 				Send(socketWorker);
 			}
 			catch(Exception ex) {
-				EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"The TCP HL7 outgoing message socket encountered a problem during a send.  Another attempt to send will occur within 6 seconds.\r\nException message: "+ex.Message,EventLogEntryType.Warning);
+				Hl7EventLog.Write("The TCP HL7 outgoing message socket encountered a problem during a send.  Another attempt to send will occur within 6 seconds.\r\nException message: "+ex.Message,EventLogEntryType.Warning);
 			}
 			_ecwTCPModeIsSending=false;
 		}
@@ -1064,12 +1064,12 @@ namespace OpenPmsDentalHL7 {
 				HL7Msgs.Update(list[0]);//set the status to sent and save ack message in Note field.
 				if(_ecwDateTimeOldMsgsDeleted.Date<DateTime.Now.Date) {
 					if(IsVerboseLogging) {
-						EventLog.WriteEntry("DeleteOldMsgText Starting");
+						Hl7EventLog.Write("DeleteOldMsgText Starting");
 					}
 					_ecwDateTimeOldMsgsDeleted=DateTime.Now;//If DeleteOldMsgText fails for any reason.  This will cause it to not get called until the next day instead of with every msg.
 					HL7Msgs.DeleteOldMsgText();//this function deletes if DateTStamp is less than CURDATE-INTERVAL 4 MONTH.  That means it will delete message text only once a day, not time based.
 					if(IsVerboseLogging) {
-						EventLog.WriteEntry("DeleteOldMsgText Finished");
+						Hl7EventLog.Write("DeleteOldMsgText Finished");
 					}
 				}
 				list=HL7Msgs.GetOnePending();//returns 0 or 1 pending message

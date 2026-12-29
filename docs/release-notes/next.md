@@ -399,6 +399,7 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - **Sheets, treatment plans and letters with the 2D tooth chart:** the numbers of the teeth are of the same size from every computer. They were larger where Windows enlarges the screen (125%, 150%).
 - **Automatic ortho claims:** the list takes the provider and the clinic of the first completed banding, as it does the date. With a second banding by another provider or in another clinic, the claim could be made for the wrong one. Rows of the Ortho Chart with the same date and time keep their order.
 - **Reports are as long on every computer:** on a screen scaled to 125% or 150% the rows were too high, and a report had more pages, on the screen and on paper. The last line of a cell with several lines is no longer cut.
+- **HL7:** a message is processed also when Windows' event log takes no entries, as on a computer without the HL7 service. Before, some messages stopped there. The entries name a patient by number, no longer by name.
 - **Popups:** a popup that is on pops up. Its window showed it as on, but it never did.
 - **Audit Trail:** lines written in the same second stand in the order in which they were written, also behind the audit buttons. Before, the last one mostly stood first.
 - **Task Search:** tasks made in the same second always stand in one order, the newest number first.

@@ -21,6 +21,7 @@ namespace BPROCTests {
 
 		[AssemblyInitialize]
 		public static void AssemblyInitialize(TestContext testContext) {
+			OpenPmsDentalBusiness.HL7.Hl7EventLog.ActionWriteOverride??=(source,text,eventLogEntryType) => { };//no test writes into the computer's event log
 			OpenPmsDentalTests.TestCodePages.Register();//the code pages first, as the program registers them (tests\Shared\TestCodePages.cs)
 			Thread.CurrentThread.CurrentCulture=new CultureInfo("en-US");
 			SkipReason=TestDb.GetSkipReason();

@@ -82,7 +82,7 @@ namespace OpenPmsDentalHL7 {
 				Thread.Sleep(200);
 				i++;
 				if(i==5) {
-					EventLog.WriteEntry("Could not read text from file due to file locking issues.",EventLogEntryType.Error);
+					Hl7EventLog.Write("Could not read text from file due to file locking issues.",EventLogEntryType.Error);
 					return;
 				}
 			}
@@ -90,19 +90,19 @@ namespace OpenPmsDentalHL7 {
 				MessageHL7 msg=new MessageHL7(msgtext);//this creates an entire heirarchy of objects.
 				if(msg.MsgType==MessageTypeHL7.ADT) {
 					if(IsVerboseLogging) {
-						EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"Processed ADT message",EventLogEntryType.Information);
+						Hl7EventLog.Write("Processed ADT message",EventLogEntryType.Information);
 					}
 					EcwADT.ProcessMessage(msg,ecwOldIsStandalone,IsVerboseLogging);
 				}
 				else if(msg.MsgType==MessageTypeHL7.SIU && !ecwOldIsStandalone) {//appointments don't get imported if standalone mode.
 					if(IsVerboseLogging) {
-						EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"Processed SUI message",EventLogEntryType.Information);
+						Hl7EventLog.Write("Processed SUI message",EventLogEntryType.Information);
 					}
 					EcwSIU.ProcessMessage(msg,IsVerboseLogging);
 				}
 			}
 			catch(Exception ex) {
-				EventLog.WriteEntry(ex.Message+"\r\n"+ex.StackTrace,EventLogEntryType.Error);
+				Hl7EventLog.Write(Hl7EventLog.GetText(ex),EventLogEntryType.Error);
 				return;
 			}
 			//we won't be processing DFT messages.
@@ -113,7 +113,7 @@ namespace OpenPmsDentalHL7 {
 				File.Delete(fullPath);
 			}
 			catch(Exception ex) {
-				EventLog.WriteEntry("Delete failed for "+fullPath+"\r\n"+ex.Message,EventLogEntryType.Error);
+				Hl7EventLog.Write("Delete failed for "+fullPath+"\r\n"+ex.Message,EventLogEntryType.Error);
 			}
 		}
 
@@ -125,11 +125,11 @@ namespace OpenPmsDentalHL7 {
 			try {
 				_ecwOldIsSending=true;
 				if(IsVerboseLogging) {
-					EventLog.WriteEntry("GetOnePending Start");
+					Hl7EventLog.Write("GetOnePending Start");
 				}
 				List<HL7Msg> list=HL7Msgs.GetOnePending();
 				if(IsVerboseLogging) {
-					EventLog.WriteEntry("GetOnePending Finished");
+					Hl7EventLog.Write("GetOnePending Finished");
 				}
 				string filename;
 				for(int i=0;i<list.Count;i++) {//Right now, there will only be 0 or 1 item in the list.
@@ -146,17 +146,17 @@ namespace OpenPmsDentalHL7 {
 				}
 				if(_ecwOldDateTimeOldMsgsDeleted.Date<DateTime.Now.Date) {
 					if(IsVerboseLogging) {
-						EventLog.WriteEntry("DeleteOldMsgText Starting");
+						Hl7EventLog.Write("DeleteOldMsgText Starting");
 					}
 					_ecwOldDateTimeOldMsgsDeleted=DateTime.Now;
 					HL7Msgs.DeleteOldMsgText();//this function deletes if DateTStamp is less than CURDATE-INTERVAL 4 MONTH.  That means it will delete message text only once a day, not time based.
 					if(IsVerboseLogging) {
-						EventLog.WriteEntry("DeleteOldMsgText Finished");
+						Hl7EventLog.Write("DeleteOldMsgText Finished");
 					}
 				}
 			}
 			catch(Exception ex) {
-				EventLog.WriteEntry("OpenPmsDentalHL7 error when sending HL7 message: "+ex.Message,EventLogEntryType.Warning);//Warning because the service will spawn a new thread in 1.8 seconds
+				Hl7EventLog.Write("OpenPmsDentalHL7 error when sending HL7 message: "+Hl7EventLog.GetText(ex),EventLogEntryType.Warning);//Warning because the service will spawn a new thread in 1.8 seconds
 			}
 			finally {
 				_ecwOldIsSending=false;

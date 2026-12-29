@@ -75,6 +75,7 @@ namespace M2APPTTests {
 		}
 
 		public static void Connect(string name) {
+			OpenPmsDentalBusiness.HL7.Hl7EventLog.ActionWriteOverride??=(source,text,eventLogEntryType) => { };//no test writes into the computer's event log
 			RemotingClient.MiddleTierRole=MiddleTierRole.ClientDirect;
 			new DataConnection().SetDb(SERVER,name,USER,PASSWORD,"","",DatabaseType.MySql,true,DevDbTls.GetSslCa(SERVER));
 		}

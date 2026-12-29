@@ -7,6 +7,7 @@ using System.Windows.Forms;
 using System.IO;
 using Microsoft.Win32;
 using CodeBase;
+using OpenPmsDentalBusiness.HL7;
 
 namespace OpenPmsDentalHL7 {
 	static class Program {
@@ -30,7 +31,7 @@ namespace OpenPmsDentalHL7 {
 				Application.Run(new FormDebug(ProgramNames.HL7ServiceName));
 			}
 			else {
-				EventLog.WriteEntry(ProgramNames.EventLogSourceHL7Main, DateTime.Now.ToLongTimeString() +" - Service main method starting...");
+				Hl7EventLog.Write(DateTime.Now.ToLongTimeString() +" - Service main method starting...",source:ProgramNames.EventLogSourceHL7Main);
 				ServiceHL7 serviceHL7=new ServiceHL7();
 				serviceHL7.ServiceName=ProgramNames.HL7ServiceFallbackName;//default when no installed service matches this folder (not the installer's name)
 				//Get the executing assembly location directory (location of this OpenPmsDentalHL7.exe)
@@ -60,7 +61,7 @@ namespace OpenPmsDentalHL7 {
 					}
 				}
 				ServiceBase.Run(serviceHL7);
-				EventLog.WriteEntry(ProgramNames.EventLogSourceHL7Main,DateTime.Now.ToLongTimeString() +" - Service main method exiting...");
+				Hl7EventLog.Write(DateTime.Now.ToLongTimeString() +" - Service main method exiting...",source:ProgramNames.EventLogSourceHL7Main);
 			}
 		}
 	}

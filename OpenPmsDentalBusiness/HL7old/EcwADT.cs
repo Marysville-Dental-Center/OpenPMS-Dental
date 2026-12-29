@@ -107,13 +107,13 @@ namespace OpenPmsDentalBusiness.HL7 {
 			//	ProcessIN1(pat,seg);
 			//}
 			if(pat.FName=="" || pat.LName=="") {
-				EventLog.WriteEntry(CodeBase.ProgramNames.EventLogSourceHL7,"Patient demographics not processed due to missing first or last name. PatNum:"+pat.PatNum.ToString()
+				Hl7EventLog.Write("Patient demographics not processed due to missing first or last name. PatNum:"+pat.PatNum.ToString()
 					,EventLogEntryType.Information);
 				return;
 			}
 			if(isNewPat) {
 				if(isVerboseLogging) {
-					EventLog.WriteEntry(CodeBase.ProgramNames.EventLogSourceHL7,"Inserted patient: "+pat.FName+" "+pat.LName,EventLogEntryType.Information);
+					Hl7EventLog.Write("Inserted patient with PatNum="+pat.PatNum,EventLogEntryType.Information);
 				}
 				pat.PatNum=Patients.Insert(pat,!isStandalone);//use existing PK if not standalone, standalone will have PatNum=0, so set PatNum here
 				SecurityLogs.MakeLogEntry(EnumPermType.PatientCreate,pat.PatNum,"Created from HL7 for eCW.",LogSources.HL7);
@@ -131,7 +131,7 @@ namespace OpenPmsDentalBusiness.HL7 {
 			}
 			else {
 				if(isVerboseLogging) {
-					EventLog.WriteEntry(CodeBase.ProgramNames.EventLogSourceHL7,"Updated patient: "+pat.FName+" "+pat.LName,EventLogEntryType.Information);
+					Hl7EventLog.Write("Updated patient with PatNum="+pat.PatNum,EventLogEntryType.Information);
 				}
 				Patients.Update(pat,patOld);
 			}

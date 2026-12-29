@@ -225,7 +225,7 @@ namespace OpenPmsDentalBusiness.HL7 {
 				#endregion patientIdList
 			}
 			if(_isEcwHL7Def &&  (string.IsNullOrEmpty(patLName) || string.IsNullOrEmpty(patFName))) {
-				EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"Message not processed due to missing first or last name. PatNum:"+patNum.ToString()
+				Hl7EventLog.Write("Message not processed due to missing first or last name. PatNum:"+patNum.ToString()
 					,EventLogEntryType.Information);
 				_hl7MsgCur.Note="Message not processed due to missing first or last name. PatNum:"+patNum.ToString();
 				HL7Msgs.Update(_hl7MsgCur);
@@ -405,7 +405,7 @@ namespace OpenPmsDentalBusiness.HL7 {
 			}
 			#endregion SRM Segment for OD as Filler Application
 			if(aptCur!=null && pat.PatNum!=aptCur.PatNum) {
-				throw new Exception("Appointment does not match patient "+pat.GetNameFLnoPref()+", apt.PatNum: "+aptCur.PatNum.ToString()+", pat.PatNum: "+pat.PatNum.ToString());
+				throw new Exception("Appointment does not match patient of the message, apt.PatNum: "+aptCur.PatNum.ToString()+", pat.PatNum: "+pat.PatNum.ToString());
 			}
 			#region Check Appointment Time
 			//Before anything is written: a message whose appointment has no time, or one that is not a time, is refused as a whole.
@@ -455,7 +455,7 @@ namespace OpenPmsDentalBusiness.HL7 {
 				pat.ChartNumber=chartNum;//from now on, we will be able to find pat by chartNumber
 				Patients.Update(pat,patOld);
 				if(_isVerboseLogging) {
-					EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"Updated patient "+pat.GetNameFLnoPref()+" to include ChartNumber.",EventLogEntryType.Information);
+					Hl7EventLog.Write("Updated patient with PatNum="+pat.PatNum+" to include ChartNumber.",EventLogEntryType.Information);
 				}
 				patOld=pat.Copy();
 			}
@@ -472,14 +472,14 @@ namespace OpenPmsDentalBusiness.HL7 {
 					SecurityLogs.MakeLogEntry(EnumPermType.PatientCreate,pat.PatNum,"Created from HL7.",LogSources.HL7);
 				}
 				if(_isVerboseLogging) {
-					EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"Inserted patient with PatNum="+pat.PatNum,EventLogEntryType.Information);
+					Hl7EventLog.Write("Inserted patient with PatNum="+pat.PatNum,EventLogEntryType.Information);
 				}
 				patOld=pat.Copy();
 				if(pat.Guarantor==0) {
 					pat.Guarantor=pat.PatNum;
 					Patients.Update(pat,patOld);
 					if(_isVerboseLogging) {
-						EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"Updated patient with PatNum="+pat.PatNum+", updated Guarantor from 0 to "+pat.Guarantor+".",
+						Hl7EventLog.Write("Updated patient with PatNum="+pat.PatNum+", updated Guarantor from 0 to "+pat.Guarantor+".",
 							EventLogEntryType.Information);
 					}
 					patOld=pat.Copy();
@@ -505,7 +505,7 @@ namespace OpenPmsDentalBusiness.HL7 {
 					}
 					for(int j=0;j<listSegments.Count;j++) {//normally only 1 or 0 in the list, but if it is a repeatable segment the list may contain multiple segments to process
 						if(_isVerboseLogging) {
-							EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"Process segment "+hl7defmsg.ListHL7DefSegments[i].SegmentName.ToString(),EventLogEntryType.Information);
+							Hl7EventLog.Write("Process segment "+hl7defmsg.ListHL7DefSegments[i].SegmentName.ToString(),EventLogEntryType.Information);
 						}
 						ProcessSeg(pat,aptCur,hl7defmsg.ListHL7DefSegments[i],listSegments[j],msg);
 						if(hl7defmsg.ListHL7DefSegments[i].SegmentName==SegmentNameHL7.SCH) {
@@ -532,7 +532,7 @@ namespace OpenPmsDentalBusiness.HL7 {
 			#endregion Process Segments
 			//We have processed the message so now update the patient
 			if(pat.FName=="" || pat.LName=="") {
-				EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"Patient demographics not processed due to missing first or last name. PatNum:"+pat.PatNum.ToString()
+				Hl7EventLog.Write("Patient demographics not processed due to missing first or last name. PatNum:"+pat.PatNum.ToString()
 					,EventLogEntryType.Information);
 				_hl7MsgCur.Note="Patient demographics not processed due to missing first or last name. PatNum:"+pat.PatNum.ToString();
 				AddNoteEmails();
@@ -541,7 +541,7 @@ namespace OpenPmsDentalBusiness.HL7 {
 			else {
 				Patients.Update(pat,patOld);
 				if(_isVerboseLogging) {
-					EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"Updated patient "+pat.GetNameFLnoPref(),EventLogEntryType.Information);
+					Hl7EventLog.Write("Updated patient with PatNum="+pat.PatNum,EventLogEntryType.Information);
 				}
 				_hl7MsgCur.HL7Status=HL7MessageStatus.InProcessed;
 				AddNoteEmails();
@@ -560,7 +560,7 @@ namespace OpenPmsDentalBusiness.HL7 {
 					aptCur.AptStatus=ApptStatus.Broken;
 					Appointments.Update(aptCur,aptOld);
 					if(_isVerboseLogging) {
-						EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"Appointment broken due to inbound SRM message with event type S04 for patient "+pat.GetNameFLnoPref(),EventLogEntryType.Information);
+						Hl7EventLog.Write("Appointment broken due to inbound SRM message with event type S04 for patient with PatNum="+pat.PatNum,EventLogEntryType.Information);
 					}
 				}
 				MessageHL7 hl7Srr=MessageConstructor.GenerateSRR(pat,aptCur,msg.EventType,msg.ControlId,true,msg.AckEvent);
@@ -745,7 +745,7 @@ namespace OpenPmsDentalBusiness.HL7 {
 			}
 			_aptProcessed=apt;
 			if(_isVerboseLogging) {
-				EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"Updated appointment for patient "+pat.GetNameFLnoPref()+" due to an incoming AIG or AIP segment.",EventLogEntryType.Information);
+				Hl7EventLog.Write("Updated appointment for patient with PatNum="+pat.PatNum+" due to an incoming AIG or AIP segment.",EventLogEntryType.Information);
 			}
 			return;
 		}
@@ -795,7 +795,7 @@ namespace OpenPmsDentalBusiness.HL7 {
 			}
 			_aptProcessed=apt;
 			if(_isVerboseLogging) {
-				EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"Updated appointment for patient "+pat.GetNameFLnoPref()+" due to an incoming AIL segment.",EventLogEntryType.Information);
+				Hl7EventLog.Write("Updated appointment for patient with PatNum="+pat.PatNum+" due to an incoming AIL segment.",EventLogEntryType.Information);
 			}
 			return;
 		}
@@ -815,9 +815,9 @@ namespace OpenPmsDentalBusiness.HL7 {
 					case "allergenRxNorm":
 						if(seg.GetFieldComponent(intItemOrder,2).ToLower()!="rxnorm") {
 							//if not an RXNORM code, do nothing.  Only RXNORM codes are currently supported
-							EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"A drug allergy was not added for patient "+pat.GetNameFLnoPref()
+							Hl7EventLog.Write("A drug allergy was not added for patient with PatNum="+pat.PatNum
 								+".  Only RxNorm codes are currently allowed in the AL1 segment.  The code system name provided was "
-								+seg.GetFieldComponent(intItemOrder,2)+".",EventLogEntryType.Information);
+								+Hl7EventLog.GetCode(seg.GetFieldComponent(intItemOrder,2))+".",EventLogEntryType.Information);
 							return;
 						}
 						try {
@@ -833,14 +833,14 @@ namespace OpenPmsDentalBusiness.HL7 {
 				}
 			}
 			if(rxnorm==0 || strAllergenType!="da") {
-				EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"A drug allergy was not added for patient "+pat.GetNameFLnoPref()
+				Hl7EventLog.Write("A drug allergy was not added for patient with PatNum="+pat.PatNum
 					+".  Only drug allergies, identified by type 'DA', are currently allowed in the AL1 segment.  The allergen type received was '"
-					+strAllergenType+"'.",EventLogEntryType.Information);
+					+Hl7EventLog.GetCode(strAllergenType)+"'.",EventLogEntryType.Information);
 				return;//not able to assign drug allergy if not given a valid rxnorm or allergen type is not a drug allergy
 			}
 			AllergyDef allergyDefCur=AllergyDefs.GetAllergyDefFromRxnorm(rxnorm);
 			if(allergyDefCur==null) {
-				EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"A drug allergy was not added for patient "+pat.GetNameFLnoPref()+
+				Hl7EventLog.Write("A drug allergy was not added for patient with PatNum="+pat.PatNum+
 					".  There is not a drug allergy in the database with an RxNorm code of "+rxnorm.ToString()+".",EventLogEntryType.Information);
 				return;//no allergydef for this rxnorm exists
 			}
@@ -865,7 +865,7 @@ namespace OpenPmsDentalBusiness.HL7 {
 				Allergies.Insert(allergyCur);
 			}
 			if(_isVerboseLogging) {
-				EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"Inserted a new allergy for patient "+pat.GetNameFLnoPref()+" due to an incoming AL1 segment.",EventLogEntryType.Information);
+				Hl7EventLog.Write("Inserted a new allergy for patient with PatNum="+pat.PatNum+" due to an incoming AL1 segment.",EventLogEntryType.Information);
 			}
 			return;
 		}
@@ -907,14 +907,14 @@ namespace OpenPmsDentalBusiness.HL7 {
 				oidExtCur.rootExternal=externRoot;
 				OIDExternals.Insert(oidExtCur);
 				if(_isVerboseLogging) {
-					EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"Added an external appointment ID to the oidexternals table due to an incoming ARQ segment.\r\n"
-						+"AptNum: "+apt.AptNum.ToString()+", External AptID: "+externAptId+", External root: "+externRoot+".",EventLogEntryType.Information);
+					Hl7EventLog.Write("Added an external appointment ID to the oidexternals table due to an incoming ARQ segment.\r\n"
+						+"AptNum: "+apt.AptNum.ToString()+", External AptID: "+Hl7EventLog.GetCode(externAptId)+", External root: "+Hl7EventLog.GetCode(externRoot)+".",EventLogEntryType.Information);
 				}
 			}
 			_hl7MsgCur.AptNum=apt.AptNum;
 			HL7Msgs.Update(_hl7MsgCur);
 			if(_isVerboseLogging) {
-				EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"Updated hl7msg to include AptNum for "+pat.GetNameFLnoPref()+" due to an incoming SCH segment.",EventLogEntryType.Information);
+				Hl7EventLog.Write("Updated hl7msg to include AptNum for patient with PatNum="+pat.PatNum+" due to an incoming SCH segment.",EventLogEntryType.Information);
 			}
 			_aptProcessed=apt;
 			return;
@@ -931,7 +931,7 @@ namespace OpenPmsDentalBusiness.HL7 {
 			}
 			_hl7MsgCur.Note=note;
 			HL7Msgs.Update(_hl7MsgCur);
-			EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,note,EventLogEntryType.Information);
+			Hl7EventLog.Write(note,EventLogEntryType.Information);
 		}
 
 		///<summary>With isCheck nothing is written: it only refuses the message when it is not known who the guarantor is, or their chart was deleted.</summary>
@@ -1325,13 +1325,13 @@ namespace OpenPmsDentalBusiness.HL7 {
 					SecurityLogs.MakeLogEntry(EnumPermType.PatientCreate,guar.PatNum,"Created from HL7.",LogSources.HL7);
 				}
 				if(_isVerboseLogging) {
-					EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"Inserted patient "+guar.GetNameFLnoPref()+" when processing a GT1 segment.",EventLogEntryType.Information);
+					Hl7EventLog.Write("Inserted patient with PatNum="+guar.PatNum+" when processing a GT1 segment.",EventLogEntryType.Information);
 				}
 			}
 			else {
 				Patients.Update(guar,guarOld);
 				if(_isVerboseLogging) {
-					EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"Updated patient "+guar.GetNameFLnoPref()+" when processing a GT1 segment.",EventLogEntryType.Information);
+					Hl7EventLog.Write("Updated patient with PatNum="+guar.PatNum+" when processing a GT1 segment.",EventLogEntryType.Information);
 				}
 			}
 			#endregion Update Guarantor Data
@@ -1347,10 +1347,10 @@ namespace OpenPmsDentalBusiness.HL7 {
 				}
 				listOids[i].IDInternal=guar.PatNum;
 				OIDExternals.Insert(listOids[i]);
-				strVerboseMsg+="\r\nExternal patient ID: "+listOids[i].IDExternal+", External root: "+listOids[i].rootExternal;
+				strVerboseMsg+="\r\nExternal patient ID: "+Hl7EventLog.GetCode(listOids[i].IDExternal)+", External root: "+Hl7EventLog.GetCode(listOids[i].rootExternal);
 			}
 			if(_isVerboseLogging && strVerboseMsg.Length>0) {
-				EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"Added the following external patient ID(s) to the oidexternals table due to an incoming GT1 segment for PatNum: "+guar.PatNum+"."
+				Hl7EventLog.Write("Added the following external patient ID(s) to the oidexternals table due to an incoming GT1 segment for PatNum: "+guar.PatNum+"."
 					+strVerboseMsg+".",EventLogEntryType.Information);
 			}
 			return;
@@ -1408,7 +1408,7 @@ namespace OpenPmsDentalBusiness.HL7 {
 				return;
 			}
 			if(apt.PatNum!=pat.PatNum) {
-				throw new Exception("Appointment does not match patient "+pat.GetNameFLnoPref()+", apt.PatNum: "+apt.PatNum.ToString()+", pat.PatNum: "+pat.PatNum.ToString());
+				throw new Exception("Appointment does not match patient of the message, apt.PatNum: "+apt.PatNum.ToString()+", pat.PatNum: "+pat.PatNum.ToString());
 			}
 			string strAptNote="";
 			for(int i=0;i<segDef.hl7DefFields.Count;i++) {
@@ -1437,7 +1437,7 @@ namespace OpenPmsDentalBusiness.HL7 {
 			Appointments.Update(apt,aptOld);
 			_aptProcessed=apt;
 			if(_isVerboseLogging) {
-				EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"Updated appointment for patient "+pat.GetNameFLnoPref()+" due to an incoming NTE segment.",EventLogEntryType.Information);
+				Hl7EventLog.Write("Updated appointment for patient with PatNum="+pat.PatNum+" due to an incoming NTE segment.",EventLogEntryType.Information);
 			}
 			return;
 		}
@@ -1450,9 +1450,9 @@ namespace OpenPmsDentalBusiness.HL7 {
 					case "medicationRxNorm":
 						if(seg.GetFieldComponent(intItemOrder,2).ToLower()!="rxnorm") {
 							//if not an RXNORM code, do nothing.  Only RXNORM codes are currently supported
-							EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"A medication was not added for patient "+pat.GetNameFLnoPref()
+							Hl7EventLog.Write("A medication was not added for patient with PatNum="+pat.PatNum
 								+".  Only RxNorm codes are currently allowed in the OBX segment.  The code system name provided was "
-								+seg.GetFieldComponent(intItemOrder,2)+".",EventLogEntryType.Information);
+								+Hl7EventLog.GetCode(seg.GetFieldComponent(intItemOrder,2))+".",EventLogEntryType.Information);
 							return;
 						}
 						try {
@@ -1468,13 +1468,12 @@ namespace OpenPmsDentalBusiness.HL7 {
 				}
 			}
 			if(rxnorm==0) {
-				EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"A medication was not added for patient "
-					+pat.GetNameFLnoPref()+".  The RxNorm code supplied in the OBX segment was invalid.",EventLogEntryType.Information);
+				Hl7EventLog.Write("A medication was not added for patient with PatNum="+pat.PatNum+".  The RxNorm code supplied in the OBX segment was invalid.",EventLogEntryType.Information);
 				return;//not able to enter this medication if not given a valid rxnorm
 			}
 			Medication medCur=Medications.GetMedicationFromDbByRxCui(rxnorm);//an RxNorm could be attached to multiple medications, we will just add the first one we come to
 			if(medCur==null) {
-				EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"A medication was not added for patient "+pat.GetNameFLnoPref()
+				Hl7EventLog.Write("A medication was not added for patient with PatNum="+pat.PatNum
 					+".  There is not a medication in the database with the RxNorm code of "+rxnorm.ToString()+".",EventLogEntryType.Information);
 				return;
 			}
@@ -1496,7 +1495,7 @@ namespace OpenPmsDentalBusiness.HL7 {
 				MedicationPats.Insert(medpatCur);
 			}
 			if(_isVerboseLogging) {
-				EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"Inserted a new medication for patient "+pat.GetNameFLnoPref()+" due to an incoming OBX segment.",EventLogEntryType.Information);
+				Hl7EventLog.Write("Inserted a new medication for patient with PatNum="+pat.PatNum+" due to an incoming OBX segment.",EventLogEntryType.Information);
 			}
 			return;
 		}
@@ -1692,7 +1691,7 @@ namespace OpenPmsDentalBusiness.HL7 {
 						string strPatOIDRoot=OIDInternals.GetForType(IdentifierType.Patient).IDRoot;
 						if(strPatOIDRoot=="") {
 							//if they have not set their internal OID root, we cannot identify which repetition in this field contains the OD PatNum
-							EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"Could not process the patientIdList field due to the internal OID for the patient object missing.",EventLogEntryType.Information);
+							Hl7EventLog.Write("Could not process the patientIdList field due to the internal OID for the patient object missing.",EventLogEntryType.Information);
 							continue;
 						}
 						string strPatIdCur="";
@@ -1733,7 +1732,7 @@ namespace OpenPmsDentalBusiness.HL7 {
 							oidExtCur.IDExternal=strPatIdCur;
 							oidExtCur.rootExternal=strPatIdRootCur;
 							OIDExternals.Insert(oidExtCur);
-							verboseMsg+="\r\nExternal patient ID: "+oidExtCur.IDExternal+", External root: "+oidExtCur.rootExternal;
+							verboseMsg+="\r\nExternal patient ID: "+Hl7EventLog.GetCode(oidExtCur.IDExternal)+", External root: "+Hl7EventLog.GetCode(oidExtCur.rootExternal);
 						}
 						for(int r=0;r<fieldCur.ListRepeatFields.Count;r++) {
 							arrayPatIdSubComps=fieldCur.ListRepeatFields[r].GetComponentVal(3).Split(new char[] { subcompChar },StringSplitOptions.None);
@@ -1773,11 +1772,11 @@ namespace OpenPmsDentalBusiness.HL7 {
 								oidExtCur.IDExternal=strPatIdCur;
 								oidExtCur.rootExternal=strPatIdRootCur;
 								OIDExternals.Insert(oidExtCur);
-								verboseMsg+="\r\nExternal patient ID: "+oidExtCur.IDExternal+", External root: "+oidExtCur.rootExternal;
+								verboseMsg+="\r\nExternal patient ID: "+Hl7EventLog.GetCode(oidExtCur.IDExternal)+", External root: "+Hl7EventLog.GetCode(oidExtCur.rootExternal);
 							}
 						}
 						if(_isVerboseLogging && verboseMsg.Length>0) {
-							EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"Added the following external patient ID(s) to the oidexternals table due to an incoming PID segment for PatNum: "
+							Hl7EventLog.Write("Added the following external patient ID(s) to the oidexternals table due to an incoming PID segment for PatNum: "
 								+pat.PatNum+"."+verboseMsg+".",EventLogEntryType.Information);
 						}
 						continue;
@@ -1788,7 +1787,7 @@ namespace OpenPmsDentalBusiness.HL7 {
 			LeaveOutTakenEmail(pat,patOld.Email);
 			Patients.Update(pat,patOld);
 			if(_isVerboseLogging) {
-				EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"Updated patient "+pat.GetNameFLnoPref()+" due to an incoming PID segment.",EventLogEntryType.Information);
+				Hl7EventLog.Write("Updated patient with PatNum="+pat.PatNum+" due to an incoming PID segment.",EventLogEntryType.Information);
 			}
 			return;
 		}
@@ -1835,15 +1834,15 @@ namespace OpenPmsDentalBusiness.HL7 {
 						//Example: D1351^^CD2^^^^2014
 						//must be CDT code (CD2 is code system abbr according to HL7 documentation) and must be version 2014
 						if(seg.GetFieldComponent(itemOrder,2).ToLower()!="cd2" || seg.GetFieldComponent(itemOrder,6)!="2014") {
-							EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"A procedure was not added for patient "+pat.GetNameFLnoPref()
+							Hl7EventLog.Write("A procedure was not added for patient with PatNum="+pat.PatNum
 								+".  Only CDT codes from code system version 2014 are currently allowed in the PR1 segment.  The code system name provided was "
-								+seg.GetFieldComponent(itemOrder,2)+" and the code system version provided was "+seg.GetFieldComponent(itemOrder,6)+".",EventLogEntryType.Information);
+								+Hl7EventLog.GetCode(seg.GetFieldComponent(itemOrder,2))+" and the code system version provided was "+Hl7EventLog.GetCode(seg.GetFieldComponent(itemOrder,6))+".",EventLogEntryType.Information);
 							return;
 						}
 						string strProcCode=seg.GetFieldComponent(itemOrder,0);
 						if(!ProcedureCodes.GetContainsKey(strProcCode)) {//code does not exist in proc code list, write entry in event log an return
-							EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"A procedure was not added for patient "+pat.GetNameFLnoPref()
-								+".  The code supplied in the PR1 segment does not exist in the database.  The code provided was "+strProcCode+".",EventLogEntryType.Information);
+							Hl7EventLog.Write("A procedure was not added for patient with PatNum="+pat.PatNum
+								+".  The code supplied in the PR1 segment does not exist in the database.  The code provided was "+Hl7EventLog.GetCode(strProcCode)+".",EventLogEntryType.Information);
 							return;
 						}
 						procCode=ProcedureCodes.GetOne(strProcCode);
@@ -1876,10 +1875,10 @@ namespace OpenPmsDentalBusiness.HL7 {
 						strOidExtRoot=seg.GetFieldComponent(itemOrder,2);
 						if(strOidExt!="" && strOidExtRoot!="" && OIDExternals.GetByRootAndExtension(strOidExtRoot,strOidExt)!=null) {
 							//the universal ID and root are already in the oidexternals table, do not insert another procedure, must be a duplicate
-							EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"A procedure was not added for patient "+pat.GetNameFLnoPref()
+							Hl7EventLog.Write("A procedure was not added for patient with PatNum="+pat.PatNum
 								+".  The universal ID and root supplied in the PR1 segment refers to an existing procedure."
 								+"  Inserting another would result in a duplicate procedure.  The ID provided was "
-								+strOidExt+", the root was "+strOidExtRoot+".",EventLogEntryType.Information);
+								+Hl7EventLog.GetCode(strOidExt)+", the root was "+Hl7EventLog.GetCode(strOidExtRoot)+".",EventLogEntryType.Information);
 							return;
 						}
 						continue;
@@ -1888,7 +1887,7 @@ namespace OpenPmsDentalBusiness.HL7 {
 				}
 			}
 			if(procCode==null) {
-				EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"A procedure was not added for patient "+pat.GetNameFLnoPref()
+				Hl7EventLog.Write("A procedure was not added for patient with PatNum="+pat.PatNum
 					+".  No procedure code was defined for a PR1 segment or was missing.",EventLogEntryType.Information);
 				return;
 			}
@@ -1897,16 +1896,16 @@ namespace OpenPmsDentalBusiness.HL7 {
 			switch(procCode.TreatArea) {
 				case TreatmentArea.Arch:
 					if(strSurf!="L" && strSurf!="U") {
-						EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"A procedure was not added for patient "+pat.GetNameFLnoPref()+".  The treatment area for the code "
-							+procCode.ProcCode+" is arch but the arch of "+strSurf+" is invalid.",EventLogEntryType.Information);
+						Hl7EventLog.Write("A procedure was not added for patient with PatNum="+pat.PatNum+".  The treatment area for the code "
+							+procCode.ProcCode+" is arch but the arch of "+Hl7EventLog.GetCode(strSurf)+" is invalid.",EventLogEntryType.Information);
 						return;
 					}
 					procCur.Surf=strSurf;
 					break;
 				case TreatmentArea.Quad:
 					if(strSurf!="UL" && strSurf!="UR" && strSurf!="LL" && strSurf!="LR") {
-						EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"A procedure was not added for patient "+pat.GetNameFLnoPref()+".  The treatment area for the code "
-							+procCode.ProcCode+" is quadrant but the quadrant of "+strSurf+" is invalid.",EventLogEntryType.Information);
+						Hl7EventLog.Write("A procedure was not added for patient with PatNum="+pat.PatNum+".  The treatment area for the code "
+							+procCode.ProcCode+" is quadrant but the quadrant of "+Hl7EventLog.GetCode(strSurf)+" is invalid.",EventLogEntryType.Information);
 						return;
 					}
 					procCur.Surf=strSurf;
@@ -1922,31 +1921,31 @@ namespace OpenPmsDentalBusiness.HL7 {
 						}
 					}
 					if(!isValidSextant) {
-						EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"A procedure was not added for patient "+pat.GetNameFLnoPref()+".  The treatment area for the code "
-							+procCode.ProcCode+" is sextant but the sextant of "+strSurf+" is invalid.",EventLogEntryType.Information);
+						Hl7EventLog.Write("A procedure was not added for patient with PatNum="+pat.PatNum+".  The treatment area for the code "
+							+procCode.ProcCode+" is sextant but the sextant of "+Hl7EventLog.GetCode(strSurf)+" is invalid.",EventLogEntryType.Information);
 						return;
 					}
 					procCur.Surf=strSurf;
 					break;
 				case TreatmentArea.Surf:
 					if(!Tooth.IsValidEntry(strToothNum)) {
-						EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"A procedure was not added for patient "+pat.GetNameFLnoPref()+".  The treatment area for the code "
-							+procCode.ProcCode+" is surface but the tooth number of "+strToothNum+" is invalid.",EventLogEntryType.Information);
+						Hl7EventLog.Write("A procedure was not added for patient with PatNum="+pat.PatNum+".  The treatment area for the code "
+							+procCode.ProcCode+" is surface but the tooth number of "+Hl7EventLog.GetCode(strToothNum)+" is invalid.",EventLogEntryType.Information);
 						return;
 					}
 					procCur.ToothNum=Tooth.Parse(strToothNum);
 					string strSurfTidy=Tooth.SurfTidyFromDisplayToDb(strSurf,procCur.ToothNum);
 					if(strSurfTidy=="" || strSurf=="") {
-						EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"A procedure was not added for patient "+pat.GetNameFLnoPref()+".  The treatment area for the code "
-							+procCode.ProcCode+" is surface but the surface of "+strSurf+" is invalid.",EventLogEntryType.Information);
+						Hl7EventLog.Write("A procedure was not added for patient with PatNum="+pat.PatNum+".  The treatment area for the code "
+							+procCode.ProcCode+" is surface but the surface of "+Hl7EventLog.GetCode(strSurf)+" is invalid.",EventLogEntryType.Information);
 						return;
 					}
 					procCur.Surf=strSurfTidy;
 					break;
 				case TreatmentArea.Tooth:
 					if(!Tooth.IsValidEntry(strToothNum)) {
-						EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"A procedure was not added for patient "+pat.GetNameFLnoPref()+".  The treatment area for the code "
-							+procCode.ProcCode+" is tooth but the tooth number of "+strToothNum+" is invalid.",EventLogEntryType.Information);
+						Hl7EventLog.Write("A procedure was not added for patient with PatNum="+pat.PatNum+".  The treatment area for the code "
+							+procCode.ProcCode+" is tooth but the tooth number of "+Hl7EventLog.GetCode(strToothNum)+" is invalid.",EventLogEntryType.Information);
 						return;
 					}
 					procCur.ToothNum=Tooth.Parse(strToothNum);
@@ -1954,7 +1953,7 @@ namespace OpenPmsDentalBusiness.HL7 {
 				case TreatmentArea.ToothRange:
 					string problem=TryParseToothRange(strToothNum,out string toothRange);
 					if(problem!="") {
-						EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"A procedure was not added for patient "+pat.GetNameFLnoPref()+".  The treatment area for the code "
+						Hl7EventLog.Write("A procedure was not added for patient with PatNum="+pat.PatNum+".  The treatment area for the code "
 							+procCode.ProcCode+" is tooth range but the tooth number of "+problem+".",EventLogEntryType.Information);
 						return;
 					}
@@ -1967,7 +1966,7 @@ namespace OpenPmsDentalBusiness.HL7 {
 					break;
 			}
 			if(procStatus==ProcStat.C && dateProc.Date > DateTime.Today.Date && !PrefC.GetBool(PrefName.FutureTransDatesAllowed)) {
-				EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"A procedure was not added for patient "+pat.GetNameFLnoPref()+". Procedures are not allowed for future dates.",EventLogEntryType.Information);
+				Hl7EventLog.Write("A procedure was not added for patient with PatNum="+pat.PatNum+". Procedures are not allowed for future dates.",EventLogEntryType.Information);
 				return;
 			}
 			#endregion Validate/Convert/Set Treatment Area
@@ -2002,7 +2001,7 @@ namespace OpenPmsDentalBusiness.HL7 {
 			procCur.ProcFee=Procedures.GetProcFee(pat,listPatPlan,listSubs,insPlanList,procCur);
 			procCur.ProcNum=Procedures.Insert(procCur);
 			if(_isVerboseLogging) {
-				EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"Inserted a new procedure for patient "+pat.GetNameFLnoPref()+" due to an incoming PR1 segment.",EventLogEntryType.Information);
+				Hl7EventLog.Write("Inserted a new procedure for patient with PatNum="+pat.PatNum+" due to an incoming PR1 segment.",EventLogEntryType.Information);
 			}
 			if(procStatus==ProcStat.C) {
 				//Auto-insert default encounter -------------------------------------------------------------------------------------------------------------
@@ -2029,8 +2028,8 @@ namespace OpenPmsDentalBusiness.HL7 {
 				procOidExt.rootExternal=strOidExtRoot;
 				OIDExternals.Insert(procOidExt);
 				if(_isVerboseLogging) {
-					EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"Added an external procedure ID to the oidexternals table due to an incoming PR1 segment.\r\nProcNum: "
-						+procCur.ProcNum.ToString()+", External problem ID: "+procOidExt.IDExternal+", External root: "+procOidExt.rootExternal+".",EventLogEntryType.Information);
+					Hl7EventLog.Write("Added an external procedure ID to the oidexternals table due to an incoming PR1 segment.\r\nProcNum: "
+						+procCur.ProcNum.ToString()+", External problem ID: "+Hl7EventLog.GetCode(procOidExt.IDExternal)+", External root: "+Hl7EventLog.GetCode(procOidExt.rootExternal)+".",EventLogEntryType.Information);
 				}
 			}
 			return;
@@ -2043,10 +2042,10 @@ namespace OpenPmsDentalBusiness.HL7 {
 			string[] arrayToothNums=toothNums.Split(new char[] { ',' },StringSplitOptions.RemoveEmptyEntries);
 			for(int i=0;i<arrayToothNums.Length;i++) {
 				if(!Tooth.IsValidEntry(arrayToothNums[i])) {
-					return arrayToothNums[i]+" is invalid";
+					return Hl7EventLog.GetCode(arrayToothNums[i])+" is invalid";
 				}
 				if(Tooth.IsPrimary(Tooth.Parse(arrayToothNums[i]))) {
-					return arrayToothNums[i]+" is a primary tooth number and therefore not allowed";
+					return Hl7EventLog.GetCode(arrayToothNums[i])+" is a primary tooth number and therefore not allowed";
 				}
 				arrayToothNums[i]=Tooth.Parse(arrayToothNums[i]);
 			}
@@ -2084,34 +2083,34 @@ namespace OpenPmsDentalBusiness.HL7 {
 			}
 			//we need these 3 items defined in order to process the problem
 			if(probActionOrder<0 || probCodeOrder<0 || probUniqueIdOrder<0) {
-				EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"The PRB segment was not processed.  The segment must have an action, code, and unique ID defined.",EventLogEntryType.Information);
+				Hl7EventLog.Write("The PRB segment was not processed.  The segment must have an action, code, and unique ID defined.",EventLogEntryType.Information);
 				return;
 			}
 			//get values from defined locations within the segment and validate info
 			//We only add or update problems.  Other actions like delete or correct are not yet supported
 			if(seg.GetFieldComponent(probActionOrder).ToLower()!="ad" && seg.GetFieldComponent(probActionOrder).ToLower()!="up") {
-				EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"The PRB segment was not processed.  The action codes supported are 'AD' for add or 'UP' for update.",EventLogEntryType.Information);
+				Hl7EventLog.Write("The PRB segment was not processed.  The action codes supported are 'AD' for add or 'UP' for update.",EventLogEntryType.Information);
 				return;
 			}
 			long probDefNum=DiseaseDefs.GetNumFromSnomed(PIn.String(seg.GetFieldComponent(probCodeOrder,0)));
 			//The problem must be a SNOMEDCT code, identified by the coding system table 0396 value "SNM" in component 3 of the CWE problem code field
 			//There must be a disease def setup with the SNOMEDCT code in the problem list or we will ignore this problem
 			if(seg.GetFieldComponent(probCodeOrder,2).ToLower()!="snm" || probDefNum==0) {
-				EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"The PRB segment was not processed.  "
+				Hl7EventLog.Write("The PRB segment was not processed.  "
 					+"The code is not attached to an existing problem definition or is not a SNOMEDCT code.",EventLogEntryType.Information);
 				return;
 			}
 			string probIdExternal=seg.GetFieldComponent(probUniqueIdOrder,0);
 			string probRootExternal=seg.GetFieldComponent(probUniqueIdOrder,2);
 			if(probIdExternal=="" || probRootExternal=="") {
-				EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"The PRB segment was not processed. "
+				Hl7EventLog.Write("The PRB segment was not processed. "
 					+" The problem does not have a unique ID with assigning authority root.",EventLogEntryType.Information);
 				return;
 			}
 			//If problem external ID and root is in the database, but is used to identify an object other than a problem, do not process the segment
 			OIDExternal probOidExt=OIDExternals.GetByRootAndExtension(probRootExternal,probIdExternal);
 			if(probOidExt!=null && probOidExt.IDType!=IdentifierType.Problem) {
-				EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"The PRB segment was not processed.  "
+				Hl7EventLog.Write("The PRB segment was not processed.  "
 					+"The problem has a unique ID with assigning authority root that has already been used to identify an object of type "
 					+probOidExt.IDType.ToString()+".",EventLogEntryType.Information);
 				return;
@@ -2127,7 +2126,7 @@ namespace OpenPmsDentalBusiness.HL7 {
 			if(diseaseNum!=0) {
 				probCur=Diseases.GetOne(diseaseNum);
 				if(probCur==null || probCur.PatNum!=pat.PatNum) {//should never be null if in the oidexternal table
-					EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"The PRB segment was not processed.  "
+					Hl7EventLog.Write("The PRB segment was not processed.  "
 						+"The problem referenced and the patient in the PID segment do not match.",EventLogEntryType.Information);
 					return;
 				}
@@ -2152,7 +2151,7 @@ namespace OpenPmsDentalBusiness.HL7 {
 				string result=Api.Clinical.HealthImports.ImportMessageProblem(pat.PatNum,PIn.String(seg.GetFieldComponent(probCodeOrder,0)),dateProbStart,dateProbStop,
 					probRootExternal,probIdExternal);
 				if(_isVerboseLogging) {
-					EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,(result=="Updated" ? "Updated an existing" : "Inserted a new")+" problem for patient "+pat.GetNameFLnoPref()
+					Hl7EventLog.Write((result=="Updated" ? "Updated an existing" : "Inserted a new")+" problem for patient with PatNum="+pat.PatNum
 						+" due to an incoming PRB segment.",EventLogEntryType.Information);
 				}
 				return;
@@ -2171,7 +2170,7 @@ namespace OpenPmsDentalBusiness.HL7 {
 				markedInactiveCount++;
 			}
 			if(_isVerboseLogging && markedInactiveCount>0) {
-				EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"Updated "+markedInactiveCount.ToString()+" problems to a status of inactive due to an incoming PRB segment.",EventLogEntryType.Information);
+				Hl7EventLog.Write("Updated "+markedInactiveCount.ToString()+" problems to a status of inactive due to an incoming PRB segment.",EventLogEntryType.Information);
 			}
 			Disease probOld=probCur.Copy();
 			probCur.PatNum=pat.PatNum;
@@ -2183,7 +2182,7 @@ namespace OpenPmsDentalBusiness.HL7 {
 				//insert new problem
 				probCur.DiseaseNum=Diseases.Insert(probCur);
 				if(_isVerboseLogging) {
-					EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"Inserted a new problem for patient "+pat.GetNameFLnoPref()+" due to an incoming PRB segment.",EventLogEntryType.Information);
+					Hl7EventLog.Write("Inserted a new problem for patient with PatNum="+pat.PatNum+" due to an incoming PRB segment.",EventLogEntryType.Information);
 				}
 				//using DiseaseNum from newly inserted problem, link to the external GUID and root in the oidexternals table
 				probOidExt=new OIDExternal();
@@ -2193,14 +2192,14 @@ namespace OpenPmsDentalBusiness.HL7 {
 				probOidExt.rootExternal=probRootExternal;
 				OIDExternals.Insert(probOidExt);
 				if(_isVerboseLogging) {
-					EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"Added an external problem ID to the oidexternals table due to an incoming PRB segment.\r\nDiseaesNum: "
-						+probCur.DiseaseNum.ToString()+", External problem ID: "+probOidExt.IDExternal+", External root: "+probOidExt.rootExternal+".",EventLogEntryType.Information);
+					Hl7EventLog.Write("Added an external problem ID to the oidexternals table due to an incoming PRB segment.\r\nDiseaesNum: "
+						+probCur.DiseaseNum.ToString()+", External problem ID: "+Hl7EventLog.GetCode(probOidExt.IDExternal)+", External root: "+Hl7EventLog.GetCode(probOidExt.rootExternal)+".",EventLogEntryType.Information);
 				}
 			}
 			else {//the segment is for an existing problem, update fields if necessary
 				Diseases.Update(probCur,probOld);
 				if(_isVerboseLogging) {
-					EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"Updated an existing problem for patient "+pat.GetNameFLnoPref()+" due to an incoming PRB segment.",EventLogEntryType.Information);
+					Hl7EventLog.Write("Updated an existing problem for patient with PatNum="+pat.PatNum+" due to an incoming PRB segment.",EventLogEntryType.Information);
 				}
 			}
 			return;
@@ -2303,13 +2302,13 @@ namespace OpenPmsDentalBusiness.HL7 {
 				SecurityLogs.MakeLogEntry(EnumPermType.PatPriProvEdit,pat.PatNum,securitylogText);
 			}
 			if(_isVerboseLogging) {
-				EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"Updated patient "+pat.GetNameFLnoPref()+" due to an incoming PV1 segment.",EventLogEntryType.Information);
+				Hl7EventLog.Write("Updated patient with PatNum="+pat.PatNum+" due to an incoming PV1 segment.",EventLogEntryType.Information);
 			}
 			if(apt!=null) {
 				Appointments.Update(apt,aptOld);
 				_aptProcessed=apt;
 				if(_isVerboseLogging) {
-					EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"Updated appointment for patient "+pat.GetNameFLnoPref()+" due to an incoming PV1 segment.",
+					Hl7EventLog.Write("Updated appointment for patient with PatNum="+pat.PatNum+" due to an incoming PV1 segment.",
 						EventLogEntryType.Information);
 				}
 			}
@@ -2369,7 +2368,7 @@ namespace OpenPmsDentalBusiness.HL7 {
 				aptOld=apt.Copy();
 			}
 			if(apt.PatNum!=pat.PatNum) {//we can't process this message because wrong patnum.
-				throw new Exception("Appointment does not match patient "+pat.GetNameFLnoPref()+", apt.PatNum: "+apt.PatNum.ToString()+", pat.PatNum: "+pat.PatNum.ToString());
+				throw new Exception("Appointment does not match patient of the message, apt.PatNum: "+apt.PatNum.ToString()+", pat.PatNum: "+pat.PatNum.ToString());
 			}
 			bool isBreakApt=false;
 			if(msg.EventType==EventTypeHL7.S15) { //insert with broken status, this is an appointment cancellation message
@@ -2395,7 +2394,7 @@ namespace OpenPmsDentalBusiness.HL7 {
 			apt.ProvNum=pat.PriProv;//Set apt.ProvNum to the patient's primary provider.  This may change after processing the AIG or PV1 segments, but set here in case those segs are missing.
 			if(isNewApt) {
 				if(_isVerboseLogging) {
-					EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"Inserted appointment "+(isBreakApt?"with broken status ":"")+"for "+pat.GetNameFLnoPref()+" due to an incoming SCH segment.",EventLogEntryType.Information);
+					Hl7EventLog.Write("Inserted appointment "+(isBreakApt?"with broken status ":"")+"for patient with PatNum="+pat.PatNum+" due to an incoming SCH segment.",EventLogEntryType.Information);
 				}
 				Appointments.InsertIncludeAptNum(apt,true);
 				Appointments.TryAddPerVisitProcCodesToAppt(apt,ApptStatus.None);
@@ -2403,7 +2402,7 @@ namespace OpenPmsDentalBusiness.HL7 {
 			}
 			else {
 				if(_isVerboseLogging) {
-					EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"Updated appointment for "+pat.GetNameFLnoPref()+" due to an incoming SCH segment.",EventLogEntryType.Information);
+					Hl7EventLog.Write("Updated appointment for patient with PatNum="+pat.PatNum+" due to an incoming SCH segment.",EventLogEntryType.Information);
 				}
 				Appointments.Update(apt,aptOld);
 				Appointments.TryAddPerVisitProcCodesToAppt(apt,aptOld.AptStatus);
@@ -2411,7 +2410,7 @@ namespace OpenPmsDentalBusiness.HL7 {
 			_hl7MsgCur.AptNum=apt.AptNum;
 			HL7Msgs.Update(_hl7MsgCur);
 			if(_isVerboseLogging) {
-				EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"Updated hl7msg to include AptNum for "+pat.GetNameFLnoPref()+" due to an incoming SCH segment.",EventLogEntryType.Information);
+				Hl7EventLog.Write("Updated hl7msg to include AptNum for patient with PatNum="+pat.PatNum+" due to an incoming SCH segment.",EventLogEntryType.Information);
 			}
 			_aptProcessed=apt;
 			return aptNum;

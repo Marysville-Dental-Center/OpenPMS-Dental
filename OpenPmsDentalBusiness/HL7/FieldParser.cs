@@ -334,10 +334,10 @@ namespace OpenPmsDentalBusiness.HL7 {
 				for(int i=0;i<listOidExt.Count;i++) {
 					listOidExt[i].IDInternal=provNum;
 					OIDExternals.Insert(listOidExt[i]);
-					verboseMsg+="\r\nProvNum: "+provNum.ToString()+", External root: "+strProvIdRoot+", External Provider ID: "+strProvId;
+					verboseMsg+="\r\nProvNum: "+provNum.ToString()+", External root: "+Hl7EventLog.GetCode(strProvIdRoot)+", External Provider ID: "+Hl7EventLog.GetCode(strProvId);
 				}
 				if(isVerbose) {
-					EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"Added an external provider ID to the oidexternals table due to an incoming "
+					Hl7EventLog.Write("Added an external provider ID to the oidexternals table due to an incoming "
 						+segName.ToString()+" segment."+verboseMsg+".",EventLogEntryType.Information);
 				}
 				return provNum;
@@ -413,10 +413,10 @@ namespace OpenPmsDentalBusiness.HL7 {
 				for(int i=0;i<listOidExt.Count;i++) {
 					listOidExt[i].IDInternal=provNum;
 					OIDExternals.Insert(listOidExt[i]);
-					verboseMsg+="\r\nProvNum: "+provNum.ToString()+", External root: "+strProvIdRoot+", External Provider ID: "+strProvId;
+					verboseMsg+="\r\nProvNum: "+provNum.ToString()+", External root: "+Hl7EventLog.GetCode(strProvIdRoot)+", External Provider ID: "+Hl7EventLog.GetCode(strProvId);
 				}
 				if(isVerbose) {
-					EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"Added an external provider ID to the oidexternals table due to an incoming "
+					Hl7EventLog.Write("Added an external provider ID to the oidexternals table due to an incoming "
 						+segName.ToString()+" segment."+verboseMsg+".",EventLogEntryType.Information);
 				}
 			}

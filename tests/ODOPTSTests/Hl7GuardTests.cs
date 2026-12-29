@@ -205,7 +205,7 @@ namespace ODOPTSTests {
 		public void Service_AsksBeforeTheDatabaseTheFoldersAndTheConnections() {
 			string source=ScratchDb.ReadRepoFile("OpenPmsDentalHL7","ServiceHL7.cs");
 			source=source.Substring(source.IndexOf("public void StartManually()",StringComparison.Ordinal));
-			AssertBefore(source,"Hl7InterfaceGuard.GetReasonServiceStops()","EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,reasonStops");
+			AssertBefore(source,"Hl7InterfaceGuard.GetReasonServiceStops()","Hl7EventLog.Write(reasonStops");
 			AssertBefore(source,"throw new ApplicationException(reasonStops);","document.Load(pathXml);");
 			AssertBefore(source,"throw new ApplicationException(reasonStops);","SetDb(");
 		}
