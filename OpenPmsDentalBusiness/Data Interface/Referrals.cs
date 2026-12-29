@@ -395,8 +395,12 @@ namespace OpenPmsDentalBusiness{
 		///set to false, and possibly with an error message as well. If successful, then we return the result object with the 'IsSuccess' flag set to true, and with the 
 		///full string in Result.Msg and the abbreviated string in Result.Msg2.</summary>
 		public static Result GetReferralText(long patNum,TextBox textBox=null) {
+			return GetReferralText(RefAttaches.Refresh(patNum),textBox);
+		}
+
+		///<summary>listRefAttaches: all of the patient's, in their order.</summary>
+		public static Result GetReferralText(List<RefAttach> listRefAttaches,TextBox textBox) {
 			Result result=new Result() { IsSuccess=false };
-			List<RefAttach> listRefAttaches=RefAttaches.Refresh(patNum);
 			string firstRefNameTypeAbbr="";
 			string firstRefType="";
 			string firstRefFullName="";

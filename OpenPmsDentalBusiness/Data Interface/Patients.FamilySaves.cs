@@ -120,7 +120,7 @@ namespace OpenPmsDentalBusiness {
 			if(Referrals.GetExists(x => x.PatNum==patient.PatNum)) {
 				Referrals.RefreshCache();//The patient's referral source follows them.
 			}
-			string messageHL7=SendAdtHL7(patient,patientEditRequest.IsNew);
+			string messageHL7=SendAdtHL7(patient,patientEditRequest.IsNew,isHiddenFilled:true);
 			if(!patientEditRequest.IsNew) {
 				ODEvent.Fire(ODEventType.Patient,patient);
 			}

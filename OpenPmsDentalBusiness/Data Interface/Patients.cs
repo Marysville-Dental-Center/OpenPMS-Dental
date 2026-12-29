@@ -5011,7 +5011,8 @@ namespace OpenPmsDentalBusiness {
 			return patient.EmployerNum;//no change
 		}
 
-		public static Result ValidatePatientEdit(Patient patient,EhrPatient ehrPatient,Patient patientOld,bool isNew,string site) {
+		///<summary>isCheckedBySave: READS-EDITPAT: the save refuses a chart number or an e-mail address that somebody else has, and the status of a merged patient, so nothing is asked here.</summary>
+		public static Result ValidatePatientEdit(Patient patient,EhrPatient ehrPatient,Patient patientOld,bool isNew,string site,bool isCheckedBySave=false) {
 			Result result=new Result() { IsSuccess=false };
 			DateTime dateTimeDeceased=DateTime.MinValue;
 			if(string.IsNullOrEmpty(patient.LName)){
@@ -5019,7 +5020,7 @@ namespace OpenPmsDentalBusiness {
 				return result;
 			}
 			//see if chartNum is a duplicate
-			if(!PrefC.GetBool(PrefName.OmhNy) && !string.IsNullOrEmpty(patient.ChartNumber)){
+			if(!isCheckedBySave && !PrefC.GetBool(PrefName.OmhNy) && !string.IsNullOrEmpty(patient.ChartNumber)){
 				//the patNum will be 0 for new
 				string usedBy=Patients.ChartNumUsedBy(patient.ChartNumber,patient.PatNum);
 				if(!string.IsNullOrEmpty(usedBy)){
@@ -5030,7 +5031,7 @@ namespace OpenPmsDentalBusiness {
 			}
 			//UNIQUE-EMAIL (owner, 2026-12-05): each patient has a different e-mail address, or none; Non-patient, Archived and Deleted charts are
 			//exempt. The message is already translated and names the patient who has the address, so it goes in Msg2.
-			string emailProblem=PatientEmailRule.GetSaveProblem(patient.Email,patient.PatNum,patient.PatStatus);
+			string emailProblem=isCheckedBySave ? "" : PatientEmailRule.GetSaveProblem(patient.Email,patient.PatNum,patient.PatStatus);
 			if(emailProblem!="") {
 				result.Msg="";
 				result.Msg2=emailProblem;
@@ -5058,14 +5059,14 @@ namespace OpenPmsDentalBusiness {
 			}
 			if(CultureInfo.CurrentCulture.Name.EndsWith("CA")) {//Canadian. en-CA or fr-CA
 				if(patient.CanadianEligibilityCode==1//FT student
-					&& string.IsNullOrEmpty(patient.SchoolName) && patient.Birthdate.AddYears(18)<=DateTime.Today)
+					&& string.IsNullOrEmpty(patient.SchoolName) && (patient.AgeTold==null || patient.Birthdate.Year>=1880 ? patient.Birthdate.AddYears(18)<=DateTime.Today : patient.AgeTold>=18))
 				{
 					result.Msg="School should be entered if full-time student and patient is 18 or older.";
 					return result;
 				}
 			}
 			//Don't allow changing status from Archived if this is a merged patient.
-			if(patientOld.PatStatus!=patient.PatStatus && patientOld.PatStatus==PatientStatus.Archived && 
+			if(!isCheckedBySave && patientOld.PatStatus!=patient.PatStatus && patientOld.PatStatus==PatientStatus.Archived && 
 				PatientLinks.WasPatientMerged(patientOld.PatNum)) 
 			{
 				result.Msg="Not allowed to change the status of a merged patient.";
@@ -5199,9 +5200,12 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>If there is an existing HL7 def enabled, sends an ADT message if there is an outbound ADT message defined; returns its text, else "". The program
 		///sends it after Edit Patient's save also when the OpenPMS API saved the patient: the definitions are the practice's own.</summary>
-		public static string SendAdtHL7(Patient patient,bool isNew) {
+		public static string SendAdtHL7(Patient patient,bool isNew,bool isHiddenFilled=false) {
 			if(!HL7Defs.IsExistingHL7Enabled()) {
 				return "";
+			}
+			if(isHiddenFilled) {//READS-EDITPAT: the other system never gets a mask
+				patient=Api.PatientsArea.PatientEditReads.WithHiddenValues(patient);
 			}
 			//new patients get the A04 ADT, updating existing patients we send an A08
 			MessageHL7 messageHL7=MessageConstructor.GenerateADT(patient,GetPat(patient.Guarantor),isNew ? EventTypeHL7.A04 : EventTypeHL7.A08);
@@ -5334,6 +5338,10 @@ namespace OpenPmsDentalBusiness {
 		public bool AddressSameForSuperFamilyVisible;
 		///<summary></summary>
 		public bool AddressSameForSuperFamily;
+
+		///<summary>For boxes that somebody else worked out.</summary>
+		public PatientEditSameForFamily() {
+		}
 
 		public PatientEditSameForFamily(Patient patient, Family family) {
 			AddressSameForFamily=true;

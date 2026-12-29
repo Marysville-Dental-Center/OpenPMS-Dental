@@ -327,6 +327,17 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 			return row;
 		}
 
+		///<summary>READS-EDITPAT: puts the named columns of a part of an answer into a row of which the answer has no more. Texts and numbers are the answer's own, as in FromRead.
+		///Throws ApiException (invalid_answer) for one that is missing.</summary>
+		public static void Fill(TableBase row,JsonObject jsonObject,string operationId,params string[] arrayColumns) {
+			ApiRowTable apiRowTable=ApiRowTables.Get(row.GetType());
+			foreach(string column in arrayColumns) {
+				ApiRowField apiRowField=apiRowTable.Fields.First(x => x.Column.Name==column);
+				object? value=FromAnswer(apiRowField,jsonObject,operationId);
+				apiRowField.FieldInfo.SetValue(row,apiRowField.Column.Kind==ApiRowKind.Text ? jsonObject[column]?.GetValue<string>()??"" : ToFieldValue(apiRowField,value));
+			}
+		}
+
 		private static object ToFieldValue(ApiRowField apiRowField,object? value) {
 			Type type=apiRowField.FieldInfo.FieldType;
 			switch(apiRowField.Column.Kind) {

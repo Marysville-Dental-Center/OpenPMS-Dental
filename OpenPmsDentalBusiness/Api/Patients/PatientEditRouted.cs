@@ -45,6 +45,8 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 		///<summary>Staff said to delete the future appointments of a patient set to Deceased; the caller deletes them once the patient is saved.</summary>
 		public bool IsDeletingFutureAppts;
 		public bool IsSavedWithRequiredFieldsMissing;
+		///<summary>READS-EDITPAT: the answer the window was filled from, which the first try is compared with and goes with. Null: the patient is read before the save.</summary>
+		public PatientEditStored? Stored;
 		///<summary>Set by the save: what became of the text that confirms that the patient's texts are off. Null when the API does not say.</summary>
 		public PatientEditOptOutText? OptOutText;
 	}
@@ -66,7 +68,10 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 			for(int i=1;true;i++) {
 				ApiKeptSave? apiKeptSave=apiSession.KeptSaves.Get(request.Patient);
 				string signature=MakeBody(request,null).ToJsonString();
-				if(apiKeptSave==null || apiKeptSave.Signature!=signature) {
+				if((apiKeptSave==null || apiKeptSave.Signature!=signature) && request.Stored!=null) {
+					apiKeptSave=new ApiKeptSave(signature,request.Stored.ETag,MakeBody(request,request.Stored.Body));
+				}
+				else if(apiKeptSave==null || apiKeptSave.Signature!=signature) {
 					ApiResponse<JsonObject> apiResponseRead=PatientCalls.Read(ApiOperations.GetPatientEdit,dictPath);
 					apiKeptSave=new ApiKeptSave(signature,apiResponseRead.ETag,MakeBody(request,apiResponseRead.Value!));
 				}
@@ -84,6 +89,7 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 					if(i>=READS_MAX) {
 						throw new ApiPreconditionFailedException(ex.OperationId,ex.Code,ex.RequestId,PATIENT);
 					}
+					request.Stored=null;
 					//Changed since it was read: read again, which tells whether it was something this window changed.
 				}
 				catch(ApiException ex) when((ex.Code==CodeDuplicate && !request.IsDuplicateOk) || (ex.Code==CodeFutureAppointments && !request.IsDeletingFutureAppts)) {

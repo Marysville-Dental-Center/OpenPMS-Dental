@@ -194,7 +194,12 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 		///<summary>A column that is left out of the answer, or a Social Security number that is masked in it.</summary>
 		private static bool IsWithheld(ApiRowField apiRowField,JsonObject jsonObjectStored) {
 			return ApiLeftOut.IsLeftOut(apiRowField,jsonObjectStored) || (apiRowField.Column.Name==nameof(Patient.SSN) && jsonObjectStored[nameof(Patient.SSN)] is JsonValue jsonValue
-				&& jsonValue.TryGetValue(out string? ssn) && _regexMaskedSsn.IsMatch(ssn));
+				&& jsonValue.TryGetValue(out string? ssn) && IsSsnMask(ssn));
+		}
+
+		///<summary>Whether this is a number as the API masks it (xxxxx1234), for a user who may not see it.</summary>
+		public static bool IsSsnMask(string? ssn) {
+			return !string.IsNullOrEmpty(ssn) && _regexMaskedSsn.IsMatch(ssn);
 		}
 
 		public static JsonObject ToBody(ApiRowTable apiRowTable,TableBase row,IEnumerable<ApiRowField> enumerableFields) {

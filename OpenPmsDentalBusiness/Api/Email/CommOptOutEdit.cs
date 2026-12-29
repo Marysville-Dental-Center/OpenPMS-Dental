@@ -66,6 +66,11 @@ namespace OpenPmsDentalBusiness.Api.Email {
 			return commOptOutEdit;
 		}
 
+		///<summary>READS-EDITPAT: the box of a window whose one answer has the opt-outs too. They are saved with the patient (savePatientEdit), not by Save.</summary>
+		public static CommOptOutEdit Of(long patNum,bool isTextAll,bool isEmailAll) {
+			return new CommOptOutEdit { PatNum=patNum,IsTextAll=isTextAll,IsEmailAll=isEmailAll };
+		}
+
 		private void SetFromApi(PatientCommOptOutsState state) {
 			StateApi=state;
 			IsTextAll=state.IsTextAll;

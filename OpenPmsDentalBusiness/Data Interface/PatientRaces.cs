@@ -24,27 +24,32 @@ namespace OpenPmsDentalBusiness{
 			DataTable table=Db.GetTable(command);
 			List<PatientRace> listPatientRaces=Crud.PatientRaceCrud.TableToList(table);
 			for(int i=0;i<table.Rows.Count;i++) {
-				switch(listPatientRaces[i].CdcrecCode) {
-					case PatientRace.DECLINE_SPECIFY_RACE_CODE:
-						listPatientRaces[i].Description=Lans.g("PatientRaces","DECLINED TO SPECIFY");
-						listPatientRaces[i].IsEthnicity=false;
-						break;
-					case PatientRace.DECLINE_SPECIFY_ETHNICITY_CODE:
-						listPatientRaces[i].Description=Lans.g("PatientRaces","DECLINED TO SPECIFY");
-						listPatientRaces[i].IsEthnicity=true;
-						break;
-					case PatientRace.MULTI_RACE_CODE:
-						listPatientRaces[i].Description=Lans.g("PatientRaces","MULTIRACIAL");
-						listPatientRaces[i].IsEthnicity=false;
-						break;
-					default:
-						listPatientRaces[i].Description=PIn.String(table.Rows[i]["Description"].ToString());
-						listPatientRaces[i].IsEthnicity=(table.Rows[i]["IsEthnicity"].ToString()=="1");
-						listPatientRaces[i].HeirarchicalCode=PIn.String(table.Rows[i]["HeirarchicalCode"].ToString());
-						break;
-				}
+				SetNames(listPatientRaces[i],PIn.String(table.Rows[i]["Description"].ToString()),table.Rows[i]["IsEthnicity"].ToString()=="1",PIn.String(table.Rows[i]["HeirarchicalCode"].ToString()));
 			}
 			return listPatientRaces;
+		}
+
+		///<summary>What the list of codes says of the race's code; the codes that are not in it have names of the program.</summary>
+		internal static void SetNames(PatientRace patientRace,string description,bool isEthnicity,string heirarchicalCode) {
+			switch(patientRace.CdcrecCode) {
+				case PatientRace.DECLINE_SPECIFY_RACE_CODE:
+					patientRace.Description=Lans.g("PatientRaces","DECLINED TO SPECIFY");
+					patientRace.IsEthnicity=false;
+					break;
+				case PatientRace.DECLINE_SPECIFY_ETHNICITY_CODE:
+					patientRace.Description=Lans.g("PatientRaces","DECLINED TO SPECIFY");
+					patientRace.IsEthnicity=true;
+					break;
+				case PatientRace.MULTI_RACE_CODE:
+					patientRace.Description=Lans.g("PatientRaces","MULTIRACIAL");
+					patientRace.IsEthnicity=false;
+					break;
+				default:
+					patientRace.Description=description;
+					patientRace.IsEthnicity=isEthnicity;
+					patientRace.HeirarchicalCode=heirarchicalCode;
+					break;
+			}
 		}
 		
 		///<summary>Returns the PatientRaceOld enum based on the PatientRace entries for the patient passed in.  Calls GetPatRaceList to get the list of races.</summary>

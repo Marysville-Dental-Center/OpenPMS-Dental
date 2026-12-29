@@ -67,7 +67,7 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 			catch(JsonException) {
 				throw ApiRowValues.MakeInvalidAnswer(_operationId,"a part");//the reason could quote a value
 			}
-			Family=new DbFamily(FamilyModuleData.ReadMembers(jsonObject["Family"]?["Members"],imagesModule.MemberFacts,_operationId));
+			Family=FamilyAnswers.ReadFamily(jsonObject,imagesModule.MemberFacts,_operationId);
 			Patient=Family.GetPatient(imagesModuleQuestion.PatNum)??throw ApiRowValues.MakeInvalidAnswer(_operationId,"the patient");
 			TableImages=ImagesTable.Make(imagesModule.Images??throw ApiRowValues.MakeInvalidAnswer(_operationId,nameof(ImagesModule.Images)),PrefC.GetBool(PrefName.ImagingOrderDescending));
 		}
