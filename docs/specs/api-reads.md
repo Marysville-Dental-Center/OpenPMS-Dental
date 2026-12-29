@@ -756,7 +756,7 @@ A difference found is a bug of the program that the move fixes, a decision of th
 | **RD-5** Chart, Treatment Plan, Images. Compared: [the Chart](../port-notes/READS-CHART.md), [the Treatment Plan](../port-notes/READS-TP.md), [Images and forms](../port-notes/READS-IMAGES.md) | the three modules with their windows, perio, prescriptions, sheets | RD-1 |
 | **RD-6** Account, claims, insurance. Compared: [the Account and the claim windows](../port-notes/READS-RD6.md), [deposits and ERAs](../port-notes/READS-DEPOSITS.md), [payments, payment plans, adjustments, charges and cards](../port-notes/READS-PAYMENTS.md) | the Account, payments, payment plans, Edit Claim, claim payments, carriers, fees | RD-1 |
 | **RD-7** Office. Compared: [setup windows](../port-notes/READS-SETUP.md), [accounting and supplies](../port-notes/READS-ACCT.md) | accounting, time clock, supplies, setup windows, users, audit trail | RD-1 |
-| **RD-8** Reports. [Compared](../port-notes/READS-REPORTS.md) | the built-in reports, the raw reports with their fixed lists of fields, letter merge | the figures of RD-5 and RD-6 |
+| **RD-8** Reports. [Compared, and what is built](../port-notes/READS-REPORTS.md) | the built-in reports, the raw reports with their fixed lists of fields, letter merge | the figures of RD-5 and RD-6 |
 | **RD-9** Without the database | signing in, the update, backup, plug-ins, the day sheet, the settings; User Query and report files end (9.1) | all others; for signing in, every user linked to a Windows account (8.5) |
 | **Later, by itself** InnoDB | the tables' engine (5.4) | RD-9, and the owner's own yes, which is not among the answers here |
 

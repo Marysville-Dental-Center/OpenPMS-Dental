@@ -464,7 +464,7 @@ namespace OpenPmsDental {
 						formRpProdInc.DateEnd=DateTime.Today;
 						formRpProdInc.ShowDialog();
 					}
-					SecurityLogs.MakeLogEntry(EnumPermType.Reports,0,"Production and Income report run for today.");
+					ReportRunL.LogOpened(displayReport.InternalName,"Production and Income report run for today.");
 					break;
 				case "ODYesterday"://Yesterday
 					using(FormRpProdInc formRpProdInc = new FormRpProdInc()) {
@@ -479,7 +479,7 @@ namespace OpenPmsDental {
 						}
 						formRpProdInc.ShowDialog();
 					}
-					SecurityLogs.MakeLogEntry(EnumPermType.Reports,0,"Production and Income report run for yesterday.");
+					ReportRunL.LogOpened(displayReport.InternalName,"Production and Income report run for yesterday.");
 					break;
 				case "ODThisMonth"://This Month
 					using(FormRpProdInc formRpProdInc = new FormRpProdInc()) {
@@ -488,7 +488,7 @@ namespace OpenPmsDental {
 						formRpProdInc.DateEnd=new DateTime(DateTime.Today.AddMonths(1).Year,DateTime.Today.AddMonths(1).Month,1).AddDays(-1);
 						formRpProdInc.ShowDialog();
 					}
-					SecurityLogs.MakeLogEntry(EnumPermType.Reports,0,"Production and Income report run for this month.");
+					ReportRunL.LogOpened(displayReport.InternalName,"Production and Income report run for this month.");
 					break;
 				case "ODLastMonth"://Last Month
 					using(FormRpProdInc formRpProdInc = new FormRpProdInc()) {
@@ -497,7 +497,7 @@ namespace OpenPmsDental {
 						formRpProdInc.DateEnd=new DateTime(DateTime.Today.Year,DateTime.Today.Month,1).AddDays(-1);
 						formRpProdInc.ShowDialog();
 					}
-					SecurityLogs.MakeLogEntry(EnumPermType.Reports,0,"Production and Income report run for last month.");
+					ReportRunL.LogOpened(displayReport.InternalName,"Production and Income report run for last month.");
 					break;
 				case "ODThisYear"://This Year
 					using(FormRpProdInc formRpProdInc = new FormRpProdInc()) {
@@ -506,25 +506,25 @@ namespace OpenPmsDental {
 						formRpProdInc.DateEnd=new DateTime(DateTime.Today.Year,12,31);
 						formRpProdInc.ShowDialog();
 					}
-					SecurityLogs.MakeLogEntry(EnumPermType.Reports,0,"Production and Income report run for this year.");
+					ReportRunL.LogOpened(displayReport.InternalName,"Production and Income report run for this year.");
 					break;
 				case "ODMoreOptions"://More Options
 					using(FormRpProdInc formRpProdInc = new FormRpProdInc()) {
 						formRpProdInc.ShowDialog();
 					}
-					SecurityLogs.MakeLogEntry(EnumPermType.Reports,0,"Production and Income report 'more options' accessed.");
+					ReportRunL.LogOpened(displayReport.InternalName,"Production and Income report 'more options' accessed.");
 					break;
 				case "ODProviderPayrollSummary":
 					using(FormRpProviderPayroll formRpProviderPayroll=new FormRpProviderPayroll()) {
 						formRpProviderPayroll.ShowDialog();
 					}
-					SecurityLogs.MakeLogEntry(EnumPermType.Reports,0,"Provider Payroll Summary report run.");
+					ReportRunL.LogOpened(displayReport.InternalName,"Provider Payroll Summary report run.");
 					break;
 				case "ODProviderPayrollDetailed":
 					using(FormRpProviderPayroll formRpProviderPayroll=new FormRpProviderPayroll(true)) {
 						formRpProviderPayroll.ShowDialog();
 					}
-					SecurityLogs.MakeLogEntry(EnumPermType.Reports,0,"Provider Payroll Detailed report run.");
+					ReportRunL.LogOpened(displayReport.InternalName,"Provider Payroll Detailed report run.");
 					break;
 				case "ODAdjustments"://Adjustments
 					if(!HasProviders(EnumPermType.ReportDailyAllProviders)) {
@@ -534,7 +534,7 @@ namespace OpenPmsDental {
 					using(FormRpAdjSheet formRpAdjSheet=new FormRpAdjSheet()) {
 						formRpAdjSheet.ShowDialog();
 					}
-					SecurityLogs.MakeLogEntry(EnumPermType.Reports,0,"Adjustments report run.");
+					ReportRunL.LogOpened(displayReport.InternalName,"Adjustments report run.");
 					break;
 				case "ODPayments"://Payments
 					if(!HasProviders(EnumPermType.ReportDailyAllProviders)) {
@@ -544,7 +544,7 @@ namespace OpenPmsDental {
 					using(FormRpPaySheet formRpPaySheet=new FormRpPaySheet()) {
 						formRpPaySheet.ShowDialog();
 					}
-					SecurityLogs.MakeLogEntry(EnumPermType.Reports,0,"Daily Payments report run.");
+					ReportRunL.LogOpened(displayReport.InternalName,"Daily Payments report run.");
 					break;
 				case DisplayReports.ReportNames.Procedures://Daily Procedures before 24.4: its row is the itemized Procedures report now.
 				case DisplayReports.ReportNames.ProceduresIndividual://Procedures (itemized, non-modal)
@@ -552,7 +552,7 @@ namespace OpenPmsDental {
 						MsgBox.Show("FormReportsMore","The current user needs to be a provider or have the 'All Providers' permission for Daily reports");
 						break;
 					}
-					SecurityLogs.MakeLogEntry(EnumPermType.Reports,0,"Procedures report run.");
+					ReportRunL.LogOpened(displayReport.InternalName,"Procedures report run.");
 					ShowNonModalReport(new FormRpProcedures());
 					return ReportNonModalSelection.Shown;
 				case DisplayReports.ReportNames.ProductionByProcedure://Production by Procedure
@@ -563,10 +563,10 @@ namespace OpenPmsDental {
 					using(FormRpProcSheet formRpProcSheet=new FormRpProcSheet()) {
 						formRpProcSheet.ShowDialog();
 					}
-					SecurityLogs.MakeLogEntry(EnumPermType.Reports,0,"Production by Procedure report run.");
+					ReportRunL.LogOpened(displayReport.InternalName,"Production by Procedure report run.");
 					break;
 				case DisplayReports.ReportNames.ODProcOverpaid:
-					SecurityLogs.MakeLogEntry(EnumPermType.Reports,0,"Procedures overpaid report run.");
+					ReportRunL.LogOpened(displayReport.InternalName,"Procedures overpaid report run.");
 					return ReportNonModalSelection.ODProcsOverpaid;
 				case "ODWriteoffs"://Writeoffs
 					if(!HasProviders(EnumPermType.ReportDailyAllProviders)) {
@@ -576,17 +576,17 @@ namespace OpenPmsDental {
 					using(FormRpWriteoffSheet formRpWriteoffSheet=new FormRpWriteoffSheet()) {
 						formRpWriteoffSheet.ShowDialog();
 					}
-					SecurityLogs.MakeLogEntry(EnumPermType.Reports,0,"Daily Writeoffs report run.");
+					ReportRunL.LogOpened(displayReport.InternalName,"Daily Writeoffs report run.");
 					break;
 				case DisplayReports.ReportNames.IncompleteProcNotes://Incomplete Procedure Notes
-					SecurityLogs.MakeLogEntry(EnumPermType.Reports,0,"Daily Procedure Notes report run.");
+					ReportRunL.LogOpened(displayReport.InternalName,"Daily Procedure Notes report run.");
 					return ReportNonModalSelection.IncompleteProcNotes;
 				case "ODRoutingSlips"://Routing Slips
 					using(FormRpRouting formRpRouting=new FormRpRouting()) {
 						formRpRouting.DateSelected=dateSelected;
 						formRpRouting.ShowDialog();
 					}
-					SecurityLogs.MakeLogEntry(EnumPermType.Reports,0,"Routing Slips report run.");
+					ReportRunL.LogOpened(displayReport.InternalName,"Routing Slips report run.");
 					break;
 				case "ODNetProdDetailDaily":
 					if(!HasProviders(EnumPermType.ReportProdIncAllProviders)) {
@@ -596,133 +596,133 @@ namespace OpenPmsDental {
 					using(FormRpNetProdDetail formRpNetProdDetail=new FormRpNetProdDetail(true)) {
 						formRpNetProdDetail.ShowDialog();
 					}
-					SecurityLogs.MakeLogEntry(EnumPermType.Reports,0,"Daily Net Prod report run.");
+					ReportRunL.LogOpened(displayReport.InternalName,"Daily Net Prod report run.");
 					break;
 				case DisplayReports.ReportNames.UnfinalizedInsPay:
-					SecurityLogs.MakeLogEntry(EnumPermType.Reports,0,"Unfinalized Insurance Payment report run.");
+					ReportRunL.LogOpened(displayReport.InternalName,"Unfinalized Insurance Payment report run.");
 					return ReportNonModalSelection.UnfinalizedInsPay;
 				case DisplayReports.ReportNames.PatPortionUncollected:
-					SecurityLogs.MakeLogEntry(EnumPermType.Reports,0,"Patient Portion Uncollected report run.");
+					ReportRunL.LogOpened(displayReport.InternalName,"Patient Portion Uncollected report run.");
 					return ReportNonModalSelection.PatPortionUncollected;
 				case "ODAgingAR"://Aging of Accounts Receivable Report
 					using(FormRpAging formRpAging=new FormRpAging()) {
 						formRpAging.ShowDialog();
 					}
-					SecurityLogs.MakeLogEntry(EnumPermType.Reports,0,"Aging of A/R report run.");
+					ReportRunL.LogOpened(displayReport.InternalName,"Aging of A/R report run.");
 					break;
 				case DisplayReports.ReportNames.ClaimsNotSent://Claims Not Sent
-					SecurityLogs.MakeLogEntry(EnumPermType.Reports,0,"Claims Not Sent report run.");
+					ReportRunL.LogOpened(displayReport.InternalName,"Claims Not Sent report run.");
 					return ReportNonModalSelection.UnsentClaim;
 				case "ODCapitation"://Capitation Utilization
 					using(FormRpCapitation formRpCapitation=new FormRpCapitation()) {
 						formRpCapitation.ShowDialog();
 					}
-					SecurityLogs.MakeLogEntry(EnumPermType.Reports,0,"Capitation report run.");
+					ReportRunL.LogOpened(displayReport.InternalName,"Capitation report run.");
 					break;
 				case "ODFinanceCharge"://Finance Charge Report
 					using(FormRpFinanceCharge formRpFinanceCharge=new FormRpFinanceCharge()) {
 						formRpFinanceCharge.ShowDialog();
 					}
-					SecurityLogs.MakeLogEntry(EnumPermType.Reports,0,"Finance Charges report run.");
+					ReportRunL.LogOpened(displayReport.InternalName,"Finance Charges report run.");
 					break;
 				case DisplayReports.ReportNames.OutstandingInsClaims://Outstanding Insurance Claims
-					SecurityLogs.MakeLogEntry(EnumPermType.Reports,0,"Outstanding Insurance Claims report run.");
+					ReportRunL.LogOpened(displayReport.InternalName,"Outstanding Insurance Claims report run.");
 					return ReportNonModalSelection.OutstandingIns;
 				case DisplayReports.ReportNames.ProcNotBilledIns://Procedures Not Billed to Insurance
-					SecurityLogs.MakeLogEntry(EnumPermType.Reports,0,"Procedures not billed to insurance report run.");
+					ReportRunL.LogOpened(displayReport.InternalName,"Procedures not billed to insurance report run.");
 					return ReportNonModalSelection.ProcNotBilledIns;
 				case "ODPPOWriteoffs"://PPO Writeoffs
 					using(FormRpPPOwriteoffs formRpPPOwriteoffs=new FormRpPPOwriteoffs()) {
 						formRpPPOwriteoffs.ShowDialog();
 					}
-					SecurityLogs.MakeLogEntry(EnumPermType.Reports,0,"PPO Writeoffs report run.");
+					ReportRunL.LogOpened(displayReport.InternalName,"PPO Writeoffs report run.");
 					break;
 				case "ODPaymentPlans"://Payment Plans
 					using(FormRpPayPlans formRpPayPlans=new FormRpPayPlans()) {
 						formRpPayPlans.ShowDialog();
 					}
-					SecurityLogs.MakeLogEntry(EnumPermType.Reports,0,"Payment Plans report run.");
+					ReportRunL.LogOpened(displayReport.InternalName,"Payment Plans report run.");
 					break;
 				case "ODReceivablesBreakdown"://Receivable Breakdown
 					using(FormRpReceivablesBreakdown formRpReceivablesBreakdown = new FormRpReceivablesBreakdown()) {
 						formRpReceivablesBreakdown.ShowDialog();
 					}
-					SecurityLogs.MakeLogEntry(EnumPermType.Reports,0,"Receivable Breakdown report run.");
+					ReportRunL.LogOpened(displayReport.InternalName,"Receivable Breakdown report run.");
 					break;
 				case "ODUnearnedIncome"://Unearned Income
 					using(FormRpUnearnedIncome formRpUnearnedIncome=new FormRpUnearnedIncome()) {
 						formRpUnearnedIncome.ShowDialog();
 					}
-					SecurityLogs.MakeLogEntry(EnumPermType.Reports,0,"Unearned Income report run.");
+					ReportRunL.LogOpened(displayReport.InternalName,"Unearned Income report run.");
 					break;
 				case "ODInsuranceOverpaid"://Insurance Overpaid
 					using(FormRpInsOverpaid formRpInsOverpaid=new FormRpInsOverpaid()) {
 						formRpInsOverpaid.ShowDialog();
 					}
-					SecurityLogs.MakeLogEntry(EnumPermType.Reports,0,"Insurance Overpaid report run.");
+					ReportRunL.LogOpened(displayReport.InternalName,"Insurance Overpaid report run.");
 					break;
 				case "ODPresentedTreatmentProd"://Treatment Planned Presenter
 					using(FormRpPresentedTreatmentProduction formRpPresentedTreatmentProduction=new FormRpPresentedTreatmentProduction()) {
 						formRpPresentedTreatmentProduction.ShowDialog();
 					}
-					SecurityLogs.MakeLogEntry(EnumPermType.Reports,0,"Treatment Plan Presenter report run.");
+					ReportRunL.LogOpened(displayReport.InternalName,"Treatment Plan Presenter report run.");
 					break;
 				case "ODTreatmentPresentationStats"://Treatment Planned Presenter
 					using(FormRpTreatPlanPresentationStatistics formRpTreatPlanPresentationStatistics = new FormRpTreatPlanPresentationStatistics()) {
 						formRpTreatPlanPresentationStatistics.ShowDialog();
 					}
-					SecurityLogs.MakeLogEntry(EnumPermType.Reports,0,"Treatment Plan Presented Procedures report run.");
+					ReportRunL.LogOpened(displayReport.InternalName,"Treatment Plan Presented Procedures report run.");
 					break;
 				case "ODInsurancePayPlansPastDue"://Insurance Payment Plans
 					using(FormRpInsPayPlansPastDue formRpInsPayPlansPastDue = new FormRpInsPayPlansPastDue()) {
 						formRpInsPayPlansPastDue.ShowDialog();
 					}
-					SecurityLogs.MakeLogEntry(EnumPermType.Reports,0,"Insurance Payment Plan report run.");
+					ReportRunL.LogOpened(displayReport.InternalName,"Insurance Payment Plan report run.");
 					break;
 				case DisplayReports.ReportNames.InsAging://Insurance Aging Report
 					using(FormRpInsAging formRpInsAging=new FormRpInsAging()) {
 						formRpInsAging.ShowDialog();
 					}
-					SecurityLogs.MakeLogEntry(EnumPermType.Reports,0,"Insurance Aging report run");
+					ReportRunL.LogOpened(displayReport.InternalName,"Insurance Aging report run");
 					break;
 				case DisplayReports.ReportNames.CustomAging://Insurance Aging Report
-					SecurityLogs.MakeLogEntry(EnumPermType.Reports,0,"Custom Aging report run");
+					ReportRunL.LogOpened(displayReport.InternalName,"Custom Aging report run");
 					return ReportNonModalSelection.CustomAging;
 				case "ODActivePatients"://Active Patients
 					using(FormRpActivePatients formRpActivePatients=new FormRpActivePatients()) {
 						formRpActivePatients.ShowDialog();
 					}
-					SecurityLogs.MakeLogEntry(EnumPermType.Reports,0,"Active Patients report run.");
+					ReportRunL.LogOpened(displayReport.InternalName,"Active Patients report run.");
 					break;
 				case "ODAppointments"://Appointments
 					using(FormRpAppointments formRpAppointments=new FormRpAppointments()) {
 						formRpAppointments.ShowDialog();
 					}
-					SecurityLogs.MakeLogEntry(EnumPermType.Reports,0,"Appointments report run.");
+					ReportRunL.LogOpened(displayReport.InternalName,"Appointments report run.");
 					break;
 				case "ODBirthdays"://Birthdays
 					using(FormRpBirthday formRpBirthday=new FormRpBirthday()) {
 						formRpBirthday.ShowDialog();
 					}
-					SecurityLogs.MakeLogEntry(EnumPermType.Reports,0,"Birthdays report run.");
+					ReportRunL.LogOpened(displayReport.InternalName,"Birthdays report run.");
 					break;
 				case "ODBrokenAppointments"://Broken Appointments
 					using(FormRpBrokenAppointments formRpBrokenAppointments=new FormRpBrokenAppointments()) {
 						formRpBrokenAppointments.ShowDialog();
 					}
-					SecurityLogs.MakeLogEntry(EnumPermType.Reports,0,"Broken Appointments report run.");
+					ReportRunL.LogOpened(displayReport.InternalName,"Broken Appointments report run.");
 					break;
 				case "ODInsurancePlans"://Insurance Plans
 					using(FormRpInsCo formRpInsCo=new FormRpInsCo()) {
 						formRpInsCo.ShowDialog();
 					}
-					SecurityLogs.MakeLogEntry(EnumPermType.Reports,0,"Insurance Plans report run.");
+					ReportRunL.LogOpened(displayReport.InternalName,"Insurance Plans report run.");
 					break;
 				case "ODNewPatients"://New Patients
 					using(FormRpNewPatients formRpNewPatients=new FormRpNewPatients()) {
 						formRpNewPatients.ShowDialog();
 					}
-					SecurityLogs.MakeLogEntry(EnumPermType.Reports,0,"New Patients report run.");
+					ReportRunL.LogOpened(displayReport.InternalName,"New Patients report run.");
 					break;
 				case "ODPatientsRaw"://Patients - Raw
 					if(!Security.IsAuthorized(EnumPermType.UserQuery)) {
@@ -731,7 +731,7 @@ namespace OpenPmsDental {
 					using(FormRpPatients formRpPatients=new FormRpPatients()) {
 						formRpPatients.ShowDialog();
 					}
-					SecurityLogs.MakeLogEntry(EnumPermType.Reports,0,"Patients - Raw report run.");
+					ReportRunL.LogOpened(displayReport.InternalName,"Patients - Raw report run.");
 					break;
 				case "ODPatientNotes"://Patient Notes
 					if(!Security.IsAuthorized(EnumPermType.UserQuery)) {
@@ -740,19 +740,19 @@ namespace OpenPmsDental {
 					using(FormSearchPatNotes formSearchPatNotes=new FormSearchPatNotes()) {
 						formSearchPatNotes.ShowDialog();
 					}
-					SecurityLogs.MakeLogEntry(EnumPermType.Reports,0,"Patient Notes report run.");
+					ReportRunL.LogOpened(displayReport.InternalName,"Patient Notes report run.");
 					break;
 				case "ODPrescriptions"://Prescriptions
 					using(FormRpPrescriptions formRpPrescriptions=new FormRpPrescriptions()) {
 						formRpPrescriptions.ShowDialog();
 					}
-					SecurityLogs.MakeLogEntry(EnumPermType.Reports,0,"Rx report run.");
+					ReportRunL.LogOpened(displayReport.InternalName,"Rx report run.");
 					break;
 				case "ODProcedureCodes"://Procedure Codes - Fee Schedules
 					using(FormRpProcCodes formRpProcCodes=new FormRpProcCodes()) {
 						formRpProcCodes.ShowDialog();
 					}
-					SecurityLogs.MakeLogEntry(EnumPermType.Reports,0,"Procedure Codes - Fee Schedules report run.");
+					ReportRunL.LogOpened(displayReport.InternalName,"Procedure Codes - Fee Schedules report run.");
 					break;
 				case "ODReferralsRaw"://Referrals - Raw
 					if(!Security.IsAuthorized(EnumPermType.UserQuery)) {
@@ -761,22 +761,22 @@ namespace OpenPmsDental {
 					using(FormRpReferrals formRpReferrals=new FormRpReferrals()) {
 						formRpReferrals.ShowDialog();
 					}
-					SecurityLogs.MakeLogEntry(EnumPermType.Reports,0,"Referrals - Raw report run.");
+					ReportRunL.LogOpened(displayReport.InternalName,"Referrals - Raw report run.");
 					break;
 				case "ODReferralAnalysis"://Referral Analysis
 					using(FormRpReferralAnalysis formRpReferralAnalysis=new FormRpReferralAnalysis()) {
 						formRpReferralAnalysis.ShowDialog();
 					}
-					SecurityLogs.MakeLogEntry(EnumPermType.Reports,0,"Referral Analysis report run.");
+					ReportRunL.LogOpened(displayReport.InternalName,"Referral Analysis report run.");
 					break;
 				case DisplayReports.ReportNames.ReferredProcTracking://Referred Proc Tracking
 					using(FormReferralProcTrack formReferralProcTrack=new FormReferralProcTrack()) {
 						formReferralProcTrack.ShowDialog();
 					}
-					SecurityLogs.MakeLogEntry(EnumPermType.Reports,0,"ReferredProcTracking report run.");
+					ReportRunL.LogOpened(displayReport.InternalName,"ReferredProcTracking report run.");
 					break;
 				case DisplayReports.ReportNames.TreatmentFinder://Treatment Finder
-					SecurityLogs.MakeLogEntry(EnumPermType.Reports,0,"Treatment Finder report run.");
+					ReportRunL.LogOpened(displayReport.InternalName,"Treatment Finder report run.");
 					return ReportNonModalSelection.TreatmentFinder;
 				case "ODRawScreeningData"://Raw Screening Data
 					if(!Security.IsAuthorized(EnumPermType.UserQuery)) {
@@ -785,7 +785,7 @@ namespace OpenPmsDental {
 					using(FormRpPHRawScreen formRpPHRawScreen=new FormRpPHRawScreen()) {
 						formRpPHRawScreen.ShowDialog();
 					}
-					SecurityLogs.MakeLogEntry(EnumPermType.Reports,0,"PH Raw Screening");
+					ReportRunL.LogOpened(displayReport.InternalName,"PH Raw Screening");
 					break;
 				case "ODRawPopulationData"://Raw Population Data
 					if(!Security.IsAuthorized(EnumPermType.UserQuery)) {
@@ -794,7 +794,7 @@ namespace OpenPmsDental {
 					using(FormRpPHRawPop formRpPHRawPop=new FormRpPHRawPop()) {
 						formRpPHRawPop.ShowDialog();
 					}
-					SecurityLogs.MakeLogEntry(EnumPermType.Reports,0,"PH Raw population");
+					ReportRunL.LogOpened(displayReport.InternalName,"PH Raw population");
 					break;
 				case "ODDentalSealantMeasure"://FQHC Dental Sealant Measure
 					if(Clinics.GetClinicNumsOfAll(Security.CurUser).Count>0) {
@@ -804,7 +804,7 @@ namespace OpenPmsDental {
 					using(FormRpDentalSealantMeasure formRpDentalSealantMeasure=new FormRpDentalSealantMeasure()) {
 						formRpDentalSealantMeasure.ShowDialog();
 					}
-					SecurityLogs.MakeLogEntry(EnumPermType.Reports,0,"FQHC Dental Sealant Measure report run.");
+					ReportRunL.LogOpened(displayReport.InternalName,"FQHC Dental Sealant Measure report run.");
 					break;
 				case DisplayReports.ReportNames.UdsPlus://UDS+ Report for FQHC Dental Services (25.4). The window logs each run and each saved file.
 					using(FormRpUdsPlus formRpUdsPlus=new FormRpUdsPlus()) {
@@ -815,40 +815,40 @@ namespace OpenPmsDental {
 					using(FormRpArizonaPrimaryCareEligibility formRpArizonaPrimaryCareEligibility=new FormRpArizonaPrimaryCareEligibility()) {
 						formRpArizonaPrimaryCareEligibility.ShowDialog();
 					}
-					SecurityLogs.MakeLogEntry(EnumPermType.Reports,0,"Arizona Primary Care Eligibility");
+					ReportRunL.LogOpened(displayReport.InternalName,"Arizona Primary Care Eligibility");
 					break;
 				case "ODEncounterFile"://Encounter File
 					using(FormRpArizonaPrimaryCareEncounter formRpArizonaPrimaryCareEncounter=new FormRpArizonaPrimaryCareEncounter()) {
 						formRpArizonaPrimaryCareEncounter.ShowDialog();
 					}
-					SecurityLogs.MakeLogEntry(EnumPermType.Reports,0,"Arizona Primary Care Encounter");
+					ReportRunL.LogOpened(displayReport.InternalName,"Arizona Primary Care Encounter");
 					break;
 				case "ODDiscountPlan"://Discount Plans
 					using(FormRpDiscountPlan formRpDiscountPlan=new FormRpDiscountPlan()) {
 						formRpDiscountPlan.ShowDialog();
 					}
-					SecurityLogs.MakeLogEntry(EnumPermType.Reports,0,"Discount Plans report run.");
+					ReportRunL.LogOpened(displayReport.InternalName,"Discount Plans report run.");
 					break;
 				case "ODMonthlyProductionGoal"://Monthly Production Goal
 					using(FormRpProdGoal formRpProdGoal=new FormRpProdGoal()) {
 						formRpProdGoal.ShowDialog();
 					}
-					SecurityLogs.MakeLogEntry(EnumPermType.Reports,0,"Monthly Production Goal report run.");
+					ReportRunL.LogOpened(displayReport.InternalName,"Monthly Production Goal report run.");
 					break;
 				case "ODHiddenPaySplits":
 					using(FormRpHiddenPaySplits formRpHiddenPaySplits=new FormRpHiddenPaySplits()) {
 						formRpHiddenPaySplits.ShowDialog();
 					}
-					SecurityLogs.MakeLogEntry(EnumPermType.Reports,0,"Hidden PaySplits report run.");
+					ReportRunL.LogOpened(displayReport.InternalName,"Hidden PaySplits report run.");
 					break;
 				case "ODDynamicPayPlanOvercharged":
-					SecurityLogs.MakeLogEntry(EnumPermType.Reports,0,"Payment Plans Overcharged report run.");
+					ReportRunL.LogOpened(displayReport.InternalName,"Payment Plans Overcharged report run.");
 					return ReportNonModalSelection.DPPOvercharged;
 				case DisplayReports.ReportNames.EraAutoProcessed:
-					SecurityLogs.MakeLogEntry(EnumPermType.Reports,0,"ERAs Automatically Processed report run.");
+					ReportRunL.LogOpened(displayReport.InternalName,"ERAs Automatically Processed report run.");
 					return ReportNonModalSelection.EraAutoProcessed;
 				case DisplayReports.ReportNames.InsPendingSupplementals://Insurance Pending Supplementals (non-modal)
-					SecurityLogs.MakeLogEntry(EnumPermType.Reports,0,"Insurance Pending Supplementals report run.");
+					ReportRunL.LogOpened(displayReport.InternalName,"Insurance Pending Supplementals report run.");
 					ShowNonModalReport(new FormRpInsPendingSupplementals());
 					return ReportNonModalSelection.Shown;
 				default:

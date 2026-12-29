@@ -6,6 +6,7 @@ using System.Drawing.Printing;
 using System.Text.RegularExpressions;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ReportsArea;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
@@ -32,6 +33,9 @@ namespace OpenPmsDental.ReportingComplex {
 		public Margins PrintMargins=new Margins(30,0,50,50);
 
 		#region Properties
+
+		///<summary>RD-8: when the rows were read, as the window says it (ReportAnswer.GetAsOfText); not on paper. Blank for a report that is not from an answer.</summary>
+		public string AsOfText { get; set; }="";
 
 		///<summary>Collection of Sections.</summary>
 		public SectionCollection Sections{
@@ -346,6 +350,13 @@ namespace OpenPmsDental.ReportingComplex {
 
 		public QueryObject AddQuery(DataTable query,string title,string columnNameToSplitOn,SplitByKind splitByKind,int queryGroup,bool isCentered,Dictionary<long,string> dictDefNames,Font font) {
 			QueryObject queryObj=new QueryObject(title,query,font:font,isCentered:isCentered,queryGroupValue:queryGroup,columnNameToSplitOn:columnNameToSplitOn,splitByKind:splitByKind,listEnumNames:null,dictDefNames:dictDefNames);
+			_reportObjects.Add(queryObj);
+			return queryObj;
+		}
+
+		///<summary>RD-8: a table of a report's answer, in place of a query's (QueryObject). Its columns are then added by their keys.</summary>
+		public QueryObject AddQuery(ReportAnswerTable reportAnswerTable,string title,SplitByKind splitByKind=SplitByKind.None,int queryGroup=0,bool isCentered=true,Dictionary<long,string> dictDefNames=null,Font font=null) {
+			QueryObject queryObj=new QueryObject(title,reportAnswerTable,splitByKind,queryGroup,isCentered,dictDefNames,font);
 			_reportObjects.Add(queryObj);
 			return queryObj;
 		}

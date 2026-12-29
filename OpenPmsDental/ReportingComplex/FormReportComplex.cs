@@ -55,6 +55,9 @@ namespace OpenPmsDental.ReportingComplex {
 
 		private void FormReport_Load(object sender, System.EventArgs e) {
 		_isWrappingText=PrefC.GetBoolSilent(PrefName.ReportsWrapColumns,false);//because we use this from other projects.
+		if(!string.IsNullOrEmpty(_myReport.AsOfText)) {
+			Text+=" - "+Lan.g(this,"as of")+" "+_myReport.AsOfText;
+		}
 		RefreshWindow();
 		}
 
@@ -699,13 +702,9 @@ namespace OpenPmsDental.ReportingComplex {
 						}
 						if(reportObject.Name.Contains("GroupSummaryText")) {
 							if(reportObject.SummaryOperation==SummaryOperation.Sum) {
-								if(reportObject.StringFormat=="") {
-									reportObject.StaticText=GetGroupSummaryValue(reportObject.DataField,reportObject.SummaryGroups,reportObject.SummaryOperation).ToStringNetFx("c");
-								}
-								else{ 
-									reportObject.StaticText=GetGroupSummaryValue(reportObject.DataField,reportObject.SummaryGroups,reportObject.SummaryOperation)
-									.ToStringNetFx(reportObject.StringFormat);
-								}
+								double sum=reportObject.SummaryValue!=null ? (double)reportObject.SummaryValue.Value
+									: GetGroupSummaryValue(reportObject.DataField,reportObject.SummaryGroups,reportObject.SummaryOperation);
+								reportObject.StaticText=sum.ToStringNetFx(reportObject.StringFormat=="" ? "c" : reportObject.StringFormat);
 							}
 							else if(reportObject.SummaryOperation==SummaryOperation.Count) {
 								reportObject.StaticText=GetGroupSummaryValue(reportObject.DataField,reportObject.SummaryGroups,reportObject.SummaryOperation).ToStringNetFx();
@@ -849,7 +848,7 @@ namespace OpenPmsDental.ReportingComplex {
 							}
 						}
 						else {
-							displayText=fieldObject.GetSummaryValue(queryObj.ReportTable,queryObj.ArrDataFields.IndexOf(fieldObject.SummarizedField)).ToStringNetFx(fieldObject.StringFormat);
+							displayText=queryObj.GetFooterValue(fieldObject,queryObj.ReportTable).ToStringNetFx(fieldObject.StringFormat);
 							using(Font fontBold=new Font(fieldObject.Font.FontFamily,fieldObject.Font.Size,FontStyle.Bold)) {
 								layoutRect=new RectangleF(xPos+fieldObject.Location.X,yPos+fieldObject.Location.Y,fieldObject.Size.Width,
 									g.MeasureString(displayText,fontBold,fieldObject.Size.Width).Height);
@@ -1077,79 +1076,84 @@ namespace OpenPmsDental.ReportingComplex {
 			}
 			try {
 				using(StreamWriter sw=new StreamWriter(filePath,false)) {
-					String line="";
-					foreach(ReportObject reportObject in _myReport.ReportObjects) {
-						if(reportObject.ObjectType==ReportObjectType.QueryObject) {
-							QueryObject query=(QueryObject)reportObject;
-							line=query.GetGroupTitle().StaticText;
-							sw.WriteLine(line);
-							line="";
-							for(int i=0;i<query.ExportTable.Columns.Count;i++) {
-								DataColumn col=query.ExportTable.Columns[i];
-								if(Regex.IsMatch(col.Caption,@"^[@\-+=']{1}")) {
-									line+="'";//start with ' to escape one of the special characters @, -, +, =, or '
-								}
-								line+=col.Caption;
-								if(i<query.ExportTable.Columns.Count-1) {
-									line+="\t";
-								}
-							}
-							//To preserve forms with multi line headers, we are just stripping any carriage returns and newlines on exporting a report
-							line=line.Replace("\r\n"," ");
-							sw.WriteLine(line);
-							string cell;
-							for(int i=0;i<query.ExportTable.Rows.Count;i++) {
-								line="";
-								string displayText="";
-								foreach(ReportObject reportObj in query.ReportObjects) {
-									if(reportObj.SectionType!=AreaSectionType.Detail) {
-										continue;
-									}
-									string rawText="";
-									if(reportObj.ObjectType==ReportObjectType.FieldObject) {
-										rawText=ODNumberText.ToStringNetFxIfNumber(query.ExportTable.Rows[i][query.ArrDataFields.IndexOf(reportObj.DataField)]);
-										if(String.IsNullOrWhiteSpace(rawText)) {
-											line+="\t";
-											continue;
-										}
-										List<string> listString=GetDisplayString(rawText,"",reportObj,i,query,true);
-										displayText=listString[0];
-									}
-									cell=displayText;
-									cell=cell.Replace("\r","");
-									cell=cell.Replace("\n","");
-									cell=cell.Replace("\t","");
-									cell=cell.Replace("\"","");
-									line+=cell;
-									if(query.ArrDataFields.IndexOf(reportObj.DataField)<query.ArrDataFields.Count-1) {
-										line+="\t";
-									}
-								}
-								sw.WriteLine(line);
-							}
-							int columnValue=-1;
-							line="";
-							foreach(ReportObject reportObjQuery in query.ReportObjects) {
-								if(reportObjQuery.SectionType==AreaSectionType.GroupFooter && reportObjQuery.Name.Contains("Footer")) {
-									if(columnValue==-1) {
-										columnValue=query.ArrDataFields.IndexOf(reportObjQuery.SummarizedField);
-										for(int i=0;i<columnValue;i++) {
-											line+=" \t";
-										}
-									}
-									line+=reportObjQuery.GetSummaryValue(query.ExportTable,query.ArrDataFields.IndexOf(reportObjQuery.SummarizedField)).ToStringNetFx(reportObjQuery.StringFormat)+"\t";
-								}
-							}
-							sw.WriteLine(line);
-						}
-					}
-				}//using
+					WriteExport(sw);
+				}
 			}
 			catch {
 				MessageBox.Show(Lan.g(this,"File in use by another program.  Close and try again."));
 				return;
 			}
 			MessageBox.Show(Lan.g(this,"File created successfully"));
+		}
+
+		///<summary>What Export writes into the file.</summary>
+		public void WriteExport(TextWriter sw) {
+			String line="";
+			foreach(ReportObject reportObject in _myReport.ReportObjects) {
+				if(reportObject.ObjectType==ReportObjectType.QueryObject) {
+					QueryObject query=(QueryObject)reportObject;
+					line=query.GetGroupTitle().StaticText;
+					sw.WriteLine(line);
+					line="";
+					for(int i=0;i<query.ExportTable.Columns.Count;i++) {
+						DataColumn col=query.ExportTable.Columns[i];
+						if(Regex.IsMatch(col.Caption,@"^[@\-+=']{1}")) {
+							line+="'";//start with ' to escape one of the special characters @, -, +, =, or '
+						}
+						line+=col.Caption;
+						if(i<query.ExportTable.Columns.Count-1) {
+							line+="\t";
+						}
+					}
+					//To preserve forms with multi line headers, we are just stripping any carriage returns and newlines on exporting a report
+					line=line.Replace("\r\n"," ");
+					sw.WriteLine(line);
+					string cell;
+					for(int i=0;i<query.ExportTable.Rows.Count;i++) {
+						line="";
+						string displayText="";
+						foreach(ReportObject reportObj in query.ReportObjects) {
+							if(reportObj.SectionType!=AreaSectionType.Detail) {
+								continue;
+							}
+							string rawText="";
+							if(reportObj.ObjectType==ReportObjectType.FieldObject) {
+								rawText=ODNumberText.ToStringNetFxIfNumber(query.ExportTable.Rows[i][query.ArrDataFields.IndexOf(reportObj.DataField)]);
+								if(String.IsNullOrWhiteSpace(rawText)) {
+									line+="\t";
+									continue;
+								}
+								List<string> listString=GetDisplayString(rawText,"",reportObj,i,query,true);
+								displayText=listString[0];
+							}
+							cell=displayText;
+							cell=cell.Replace("\r","");
+							cell=cell.Replace("\n","");
+							cell=cell.Replace("\t","");
+							cell=cell.Replace("\"","");
+							line+=cell;
+							if(query.ArrDataFields.IndexOf(reportObj.DataField)<query.ArrDataFields.Count-1) {
+								line+="\t";
+							}
+						}
+						sw.WriteLine(line);
+					}
+					int columnValue=-1;
+					line="";
+					foreach(ReportObject reportObjQuery in query.ReportObjects) {
+						if(reportObjQuery.SectionType==AreaSectionType.GroupFooter && reportObjQuery.Name.Contains("Footer")) {
+							if(columnValue==-1) {
+								columnValue=query.ArrDataFields.IndexOf(reportObjQuery.SummarizedField);
+								for(int i=0;i<columnValue;i++) {
+									line+=" \t";
+								}
+							}
+							line+=query.GetFooterValue(reportObjQuery,query.ExportTable).ToStringNetFx(reportObjQuery.StringFormat)+"\t";
+						}
+					}
+					sw.WriteLine(line);
+				}
+			}
 		}
 
     private void OnWrapText_Click() {

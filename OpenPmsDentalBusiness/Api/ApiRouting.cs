@@ -86,6 +86,9 @@ namespace OpenPmsDentalBusiness.Api {
 		Security,
 		///<summary>RD-1 (docs/specs/api-reads.md, section 3.3): the lists the program keeps in memory. An area for reading only (IsReadRouted): each list is saved by the area it belongs to.</summary>
 		ReferenceData,
+		///<summary>RD-8 (docs/specs/api-reads.md, section 3.4; docs/port-notes/READS-REPORTS.md): the standard reports, by runReport. An area for reading only (IsReadRouted): nothing is saved by it.
+		///Which reports are read this way so far: ReportsArea.ReportRuns.ReportsInThisBuild.</summary>
+		Reports,
 	}
 
 	///<summary>Whether a business method's area goes to the API (3.1): every area this build has does, on every computer, from the release that
@@ -208,6 +211,9 @@ namespace OpenPmsDentalBusiness.Api {
 				case ApiArea.Patients:
 					arrayOperationIds=new[] { "searchPatients","showPatientField","getFamilyModule" };//READS-S1 and S3
 					break;
+				case ApiArea.Reports:
+					arrayOperationIds=new[] { "runReport","getReportRun","listReportRunRows","cancelReportRun" };//RD-8
+					break;
 				default:
 					return Array.Empty<string>();
 			}
@@ -277,6 +283,7 @@ namespace OpenPmsDentalBusiness.Api {
 				case ApiArea.Ledger:
 				case ApiArea.Security:
 				case ApiArea.ReferenceData://nothing is saved by it
+				case ApiArea.Reports:
 					return "";
 				default:
 					throw new ArgumentOutOfRangeException(nameof(apiArea),apiArea,"An area without its step.");
@@ -331,6 +338,8 @@ namespace OpenPmsDentalBusiness.Api {
 					return "saving users, user groups and permissions";
 				case ApiArea.ReferenceData:
 					return "the program's lists";
+				case ApiArea.Reports:
+					return "reports";
 				default:
 					return apiArea.ToString();
 			}

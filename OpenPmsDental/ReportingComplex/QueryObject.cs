@@ -5,6 +5,7 @@ using System.Data;
 using System.Drawing;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ReportsArea;
 using CodeBase;
 
 namespace OpenPmsDental.ReportingComplex {
@@ -30,6 +31,8 @@ namespace OpenPmsDental.ReportingComplex {
 		private bool _isLastSplit;
 		private bool _isNegativeSummary;
 		public bool IsPrinted;
+		///<summary>RD-8: the table of a report's answer that the columns are filled from, in place of a query's; null for every other report. Its sums are printed, and nothing is added up.</summary>
+		private ReportAnswerTable _reportAnswerTable;
 		# endregion Fields
 
 		#region Constructors
@@ -76,6 +79,18 @@ namespace OpenPmsDental.ReportingComplex {
 			_isLastSplit=true;
 			_exportTable=new DataTable();
 			grfx.Dispose();
+		}
+
+		///<summary>RD-8 (docs/port-notes/READS-REPORTS.md): for a table of a report's answer. The columns are those that AddColumn names by their keys. splitByKind: how the group's title is written; None leaves
+		///the table whole, else it is cut by the column that the answer is grouped by.</summary>
+		public QueryObject(string title,ReportAnswerTable reportAnswerTable,SplitByKind splitByKind=SplitByKind.None,int queryGroupValue=0,bool isCentered=true,Dictionary<long,string> dictDefNames=null,Font font=null)
+			:this(title,new DataTable(),font:font,isCentered:isCentered,queryGroupValue:queryGroupValue,
+				columnNameToSplitOn:splitByKind==SplitByKind.None ? "" : "GroupBy "+reportAnswerTable.GroupBy,splitByKind:splitByKind,dictDefNames:dictDefNames)
+		{
+			_reportAnswerTable=reportAnswerTable;
+			for(int i=0;i<reportAnswerTable.Rows.Count;i++) {
+				_reportTable.Rows.Add(_reportTable.NewRow());
+			}
 		}
 		#endregion Constructors
 
@@ -275,6 +290,61 @@ namespace OpenPmsDental.ReportingComplex {
 			return;
 		}
 
+		///<summary>Of a report's answer: a column with the values of its column keyColumn there. A column of numbers gets its sum from the answer. Values that are hidden from the user are shown as hidden.
+		///Throws ApiException when the answer has no such column or sum.</summary>
+		public void AddColumn(string dataField,int width,string keyColumn,FieldValueType fieldValueType=FieldValueType.String,Font font=null,string formatString="") {
+			OpenPmsDentalBusiness.Api.ReportColumn reportColumn=_reportAnswerTable.GetColumn(keyColumn);
+			if(fieldValueType==FieldValueType.Number) {
+				_reportAnswerTable.GetSum(keyColumn);
+			}
+			string mask=ReportAnswerRow.GetMask(reportColumn);
+			//No date is the first day of the year 1, as the database has it: the page shows nothing for it, and the exported line has no tab more.
+			object objectNone=fieldValueType==FieldValueType.Date ? (object)DateTime.MinValue : null;
+			AddColumn(dataField,width,x => reportColumn.IsMasked && x.IsNull(keyColumn) ? mask : ToCell(x.GetValue(keyColumn))??objectNone,reportColumn.IsMasked ? FieldValueType.String : fieldValueType,font,formatString);
+			if(fieldValueType==FieldValueType.Number) {
+				GetColumnFooter(dataField).AnswerKey=keyColumn;
+			}
+		}
+
+		///<summary>Of a report's answer: a column of words that the program writes, from what the row says (a provider's abbreviation, "Unassigned").</summary>
+		public void AddColumn(string dataField,int width,Func<ReportAnswerRow,string> funcGetText,Font font=null) {
+			AddColumn(dataField,width,x => (object)funcGetText(x),FieldValueType.String,font,"");
+		}
+
+		private void AddColumn(string dataField,int width,Func<ReportAnswerRow,object> funcGetValue,FieldValueType fieldValueType,Font font,string formatString) {
+			AddColumn(dataField,width,fieldValueType,font,formatString);
+			FillColumn(dataField,funcGetValue);
+		}
+
+		private void FillColumn(string columnName,Func<ReportAnswerRow,object> funcGetValue) {
+			DataColumn dataColumn=_reportTable.Columns.Add(columnName,typeof(object));
+			for(int i=0;i<_reportTable.Rows.Count;i++) {
+				_reportTable.Rows[i][dataColumn]=funcGetValue(_reportAnswerTable.Rows[i])??DBNull.Value;
+			}
+		}
+
+		///<summary>As a query gives it: a yes is 1.</summary>
+		private static object ToCell(object value) {
+			return value is bool isYes ? (isYes ? "1" : "0") : value;
+		}
+
+		///<summary>The sum under a column of this table: of the answer when it is from one, else added up from dataTable (ReportTable, or ExportTable for a file).</summary>
+		public double GetFooterValue(ReportObject reportObject,DataTable dataTable) {
+			if(_reportAnswerTable==null || reportObject.AnswerKey==null) {
+				return reportObject.GetSummaryValue(dataTable,_arrDataFields.IndexOf(reportObject.SummarizedField));
+			}
+			if(string.IsNullOrEmpty(_columnNameToSplitOn)) {
+				return (double)_reportAnswerTable.GetSum(reportObject.AnswerKey);
+			}
+			return (double)_reportAnswerTable.GetSumOfGroup(_reportTable.Rows[0][_columnNameToSplitOn].ToString(),reportObject.AnswerKey);
+		}
+
+		///<summary>As the other one, with a value that the report's answer has already. Under the column columnName.</summary>
+		public void AddGroupSummaryField(string staticText,string columnName,decimal value,Color color,Font font,int offSetX,int offSetY,string formatString="") {
+			AddGroupSummaryField(staticText,columnName,"",SummaryOperation.Sum,null,color,font,offSetX,offSetY,formatString);
+			_reportObjects[_reportObjects.Count-1].SummaryValue=value;
+		}
+
 		///<summary>Adds a summary object, of the specified color, for the specified group of queries, giving it a label with the given text and font.  The summary is placed under the specified column and summarizes the specified datafield.  Choosing a summaryOperation will change the displayed value calculation.  The summary will be offset of its position in pixels according to the given X/Y values.</summary>
 		public void AddGroupSummaryField(string staticText,string columnName,string dataFieldName,SummaryOperation summaryOperation,List<int> queryGroupValues=null,Color color=default(Color),Font font=null,int offSetX=0,int offSetY=0,string formatString="") {
 			ODEvent.Fire(ODEventType.ReportComplex,Lan.g("ReportComplex","Adding Group Summary To Tables..."));
@@ -417,6 +487,7 @@ namespace OpenPmsDental.ReportingComplex {
 
 		public QueryObject DeepCopyQueryObject() {
 			QueryObject queryObj=new QueryObject();
+			queryObj._reportAnswerTable=this._reportAnswerTable;//Doesn't need to be a deep copy.
 			queryObj.Name=this.Name;//Doesn't need to be a deep copy.
 			queryObj.SectionType=this.SectionType;//Doesn't need to be a deep copy.
 			queryObj.ObjectType=this.ObjectType;//Doesn't need to be a deep copy.
@@ -562,6 +633,9 @@ namespace OpenPmsDental.ReportingComplex {
 		public bool SubmitQuery() {
 			if(String.IsNullOrWhiteSpace(_stringQuery)) {
 				//The programmer must have prefilled the data table already, so no reason to try and run a query.
+				if(_reportAnswerTable!=null && !string.IsNullOrEmpty(_columnNameToSplitOn) && !_reportTable.Columns.Contains(_columnNameToSplitOn)) {
+					FillColumn(_columnNameToSplitOn,x => x.GetGroupText());//after the columns that are shown, whose places count
+				}
 			}
 			else {
 				try {

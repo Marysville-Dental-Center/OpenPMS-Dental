@@ -68,6 +68,34 @@ The defaults of the window that go with them:
 
 **The lines of the Audit Trail.** Today each report that is opened from the menu writes one, when its window closes; a report that is opened from another window writes none (Outstanding Insurance Claims and Procedures Not Billed from Insurance Claims, Unfinalized Payments in the menu bar). The raw ones write a line of `UserQuery` with each run, also from the recall and confirmation lists, but without a word of what was asked. For the graphs none is written. A work list is read again with each filter and each Refresh, so one line for each run would be many in place of one.
 
+## Built: the common part
+
+Switched off, as every read: `ApiArea.Reports` is not in `ApiRouting.AreasReadInThisBuild`. Which reports are read this way when it is on stands in `ReportRuns.ReportsInThisBuild`; each comes with its window.
+
+| | |
+|---|---|
+| `Api/ReportsArea/ReportRuns.cs` | the run of section 4: asks, waits, fetches the pages, ends the run on Cancel |
+| `Api/ReportsArea/ReportAnswer.cs` | the answer as typed tables, checked when it is read |
+| `OpenPmsDental/Logic/ReportRunL.cs` | the progress window with Cancel, what is said when it fails, and the line of the Audit Trail |
+| `QueryObject`, `ReportComplex.AddQuery` | a page filled from a table of the answer: `AddColumn` with a key, or with the words that the program writes for a row |
+
+What the note left open, and how it was settled:
+
+- **Not by `ApiScreen`.** That one keeps a screen new and needs `Openpms-As-Of`, which a run has not. A report's own way is `ReportRuns`; the session, the errors and the progress window are the common ones.
+- **The wait is short:** each question holds two seconds at most, so that the first answer brings the number of the run and Cancel can end it. Cancel sends `cancelReportRun` in the background; when that fails the service ends the run by itself after two minutes.
+- **`run_gone`, also between two pages, and a run that another window cancelled:** a new run with all its rows from there, three runs at most. Rows of two runs are never put together.
+- **`too_many_runs`:** waits as long as `Retry-After` says (1 to 30 seconds) and asks again until the user cancels.
+- **An answer that does not hold together is not shown:** a row or a value that does not fit its columns, fewer rows than counted, groups that are not those of the rows, a sum that is missing. What it says quotes no value.
+- **Nothing is added up.** The sum under a column, of a group and over several tables is the answer's, also in the exported file. A column of numbers without a sum is an error.
+- **`AsOf`** stands in the title bar of the page, with a note when a copy of the database was read. Paper and file are as before.
+- **The titles stay the window's**, from what was chosen, in its order and words. They say what is asked, so they agree with `Used`.
+- **The Audit Trail:** the program writes no line for a report by the form. So there is none when a window was only opened, and there is one when Outstanding Insurance Claims is opened from Insurance Claims, where the program wrote none.
+
+**Birth dates** (owner, 2026-12-28): Birthdays, Appointments, Outstanding Insurance Claims (also on the screen), Capitation Utilization, Patient Notes, Raw Population Data and Raw Screening Data keep them for everyone who may run them; no mask is built there. A column that the service marks `IsMasked` is shown as
+masked all the same. The raw reports with fields to choose keep [their rule](../specs/private-fields-on-screens.md#3a-fields-that-staff-choose).
+
+**Tests:** `OpenPmsApiTests/ReportRunsTests.cs`, against the stand-in; `tests/Shared/ReportStandIn.cs` makes an answer from rows, `tests/Shared/ReportPages.cs` gives what a page prints and exports.
+
 # Part 1. What all of them have in common
 
 ## 1. What a report is today

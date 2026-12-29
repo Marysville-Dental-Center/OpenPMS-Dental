@@ -38,6 +38,12 @@ namespace OpenPmsDental.ReportingComplex {
 		
 
 		#region Properties
+		///<summary>Of a sum under a column that is filled from a report's answer (QueryObject.AddColumn with a key): the column's key there. Null for every other object.</summary>
+		public string AnswerKey { get; set; }
+
+		///<summary>Of a summary over a group of queries: its value, when the report's answer has it already. Null: it is added up from the tables.</summary>
+		public decimal? SummaryValue { get; set; }
+
 		///<summary>The section to which this object is attached.  For lines and boxes that span multiple sections, this is the section in which the upper part of the object resides.</summary>
 		public AreaSectionType SectionType {
 			get{
@@ -525,6 +531,8 @@ namespace OpenPmsDental.ReportingComplex {
 				}
 			}
 			reportObj._summaryGroupValues=summaryGroupsNew;
+			reportObj.AnswerKey=this.AnswerKey;
+			reportObj.SummaryValue=this.SummaryValue;
 			return reportObj;
 		}
 
