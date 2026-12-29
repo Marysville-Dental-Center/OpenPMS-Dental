@@ -486,8 +486,8 @@ INSERT INTO forkgrouppermission (ForkGroupPermNum,NewerDate,UserGroupNum,PermTyp
   (7107101,'0000-00-00',7000001,10001);
 
 -- forkreleasepart
-INSERT INTO forkreleasepart (ForkReleasePartNum,FileName,DateCreated) VALUES
-  (7107201,'old7107201','0000-00-00');
+INSERT INTO forkreleasepart (ForkReleasePartNum,PartType,FileName,DateCreated) VALUES
+  (7107201,1,'old7107201','0000-00-00');
 
 -- forksetting
 INSERT INTO forksetting (ForkSettingNum,SettingKey,DateTEdit) VALUES

@@ -84,7 +84,7 @@ fee: FeeSched=7000002 | CodeNum=7000007 | Amount=10 | ProvNum=0
 feesched: Description='Old fees' | ItemOrder=990
 feeschednote: FeeSchedNum=7000002 | Note='Old note'
 forkgrouppermission: UserGroupNum=7000001 | PermType=10001
-forkreleasepart: FileName='old{key}'
+forkreleasepart: PartType=1 | FileName='old{key}'
 forksetting: SettingKey='OldRow{key}'
 glidewellacct: AccountNumber='OLD{key}'
 grouppermission: UserGroupNum=7000001 | PermType=16
