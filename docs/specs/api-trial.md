@@ -143,6 +143,9 @@ One pair is one chance, so the pairs are also run in rounds (`OPMS_API_TRIAL_ROU
 before or after the other (`OPMS_API_TRIAL_APART` names other distances). The second person must be refused and told, or both saves must fit together; a mixture of the two is a difference, with the number of its round. What stands afterwards is said when both are through, never while
 one is still at it.
 
+Some gaps are too small for chance: what a window has read, and the version its save goes with a moment later. For these a pair names the second person's request before which the first one's save must be answered (`SavedBefore`,
+`TimesAsked`, `Trial/SaveBetweenTwo.cs`): the second person's program waits at exactly that request, so every round meets the gap, a single run too. When the two do not meet there, the pair fails and says why.
+
 An action can also stop the service and start it again while a window is open (`OPMS_API_TRIAL_SERVICE`, a command that takes `stop` or `start`; without it such an action is not in the lists): the window says that nothing was saved, shows what is stored, and the same
 click works when the service is there again.
 

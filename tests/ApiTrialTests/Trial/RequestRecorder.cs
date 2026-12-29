@@ -146,6 +146,7 @@ namespace ApiTrialTests {
 			SendRefused(exchange);
 			SendSignedAgain(exchange);
 			WaitForTheOther(exchange);
+			WaitBetween(exchange);
 			return Keep(exchange,GetKept(exchange)??SendTogether(exchange)??base.Send(httpRequestMessage,cancellationToken));
 		}
 
@@ -157,6 +158,7 @@ namespace ApiTrialTests {
 			SendRefused(exchange);
 			SendSignedAgain(exchange);
 			WaitForTheOther(exchange);
+			WaitBetween(exchange);
 			return Keep(exchange,GetKept(exchange)??SendTogether(exchange)??await base.SendAsync(httpRequestMessage,cancellationToken).ConfigureAwait(false));
 		}
 
@@ -188,6 +190,27 @@ namespace ApiTrialTests {
 			if(HasMet) {
 				Thread.Sleep(20+_waitAfterMeetingMs);//the other one has not left its own wait yet, and closes the last handle with it
 			}
+		}
+
+		private SaveBetweenTwo? _between;
+
+		///<summary>TrialRace.SavedBefore. name: the same for both; "" for a side without a service, where nobody waits.</summary>
+		public void SaveBetween(string name,bool isFirst,string operationIdSave,string operationIdBefore,int timesAsked) {
+			_nameMeeting="";
+			_between?.Dispose();
+			_between=name=="" ? null : new SaveBetweenTwo(name,isFirst,operationIdSave,operationIdBefore,timesAsked);
+		}
+
+		private void WaitBetween(Exchange exchange) {
+			_between?.Wait(FindOperationId(exchange.Method.Method,exchange.Uri.AbsolutePath));
+		}
+
+		///<summary>"" when the first one's save stood where the pair wants it, else why it did not; also "" for every other action.</summary>
+		public string EndBetween() {
+			string notMet=_between?.NotMet??"";
+			_between?.Dispose();
+			_between=null;
+			return notMet;
 		}
 
 		///<summary>Whether both sent their first save at the same moment.</summary>
@@ -232,6 +255,7 @@ namespace ApiTrialTests {
 			CheckMark(exchange,httpResponseMessage);
 			exchange.OperationId=FindOperationId(exchange.Method.Method,exchange.Uri.AbsolutePath);
 			SetAnswer(exchange,httpResponseMessage);
+			_between?.SetAnswered(exchange.OperationId,exchange.IsSuccess);
 			lock(_lock) {
 				if(IsRecording) {
 					_listExchanges.Add(exchange);

@@ -136,6 +136,10 @@ namespace ApiTrialTests {
 		public bool IsSaidAfterOnly { get; set; }
 		///<summary>The operations at which the two wait for each other, one of the first person and one of the second; none for the first save of each, whatever it is.</summary>
 		public string[] MeetAt { get; set; }=new string[0];
+		///<summary>With MeetAt: the first person's save goes out when the second one asks for this operation for the TimesAsked-th time, and the second one goes on when the save is answered. So the save
+		///stands between what the second one's program has read already and what it reads now, in every round. The second one's next request must be the one of MeetAt, or the pair did not meet.</summary>
+		public string SavedBefore { get; set; }="";
+		public int TimesAsked { get; set; }=1;
 
 		public TrialRace(string name,Action<TrialContext> arrange,Action<TrialContext> first,Action<TrialContext> second,Action<TrialContext> sayAfter) {
 			Name=name;

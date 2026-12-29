@@ -143,8 +143,14 @@ namespace ApiTrialTests {
 				case RACE_SECOND:
 				case RACE_SAY:
 					_nameRunning=args[1]+" ("+command+")";
-					_requestRecorder?.MeetTheOther(args.Length>3 ? args[3] : "",command==RACE_FIRST,
-						Actions.ActionLists.FindRace(args[0],args[1]).MeetAt.Skip(command==RACE_FIRST ? 0 : 1).Take(command==RACE_SAY ? 0 : 1).ToArray());
+					TrialRace trialRaceRun=Actions.ActionLists.FindRace(args[0],args[1]);
+					string[] arrayMeetAt=trialRaceRun.MeetAt.Skip(command==RACE_FIRST ? 0 : 1).Take(command==RACE_SAY ? 0 : 1).ToArray();
+					if(trialRaceRun.SavedBefore!="" && command!=RACE_SAY) {
+						_requestRecorder?.SaveBetween(args.Length>3 ? args[3] : "",command==RACE_FIRST,arrayMeetAt[0],trialRaceRun.SavedBefore,trialRaceRun.TimesAsked);
+					}
+					else {
+						_requestRecorder?.MeetTheOther(args.Length>3 ? args[3] : "",command==RACE_FIRST,arrayMeetAt);
+					}
 					return JsonSerializer.Serialize(Race(command,Actions.ActionLists.FindRace(args[0],args[1]),args[2]));
 				case READS_NOT_SERVED:
 					SignIn(TrialUser.Administrator);
@@ -434,6 +440,10 @@ namespace ApiTrialTests {
 			}
 			WaitUntilQuiet();
 			if(_requestRecorder!=null) {
+				string notMet=_requestRecorder.EndBetween();
+				if(notMet!="") {
+					trialContext.Said.Add(FAILED+"two who did not meet: "+notMet);
+				}
 				_requestRecorder.IsRecording=false;
 				_requestRecorder.ThrowIfRefused();
 				_requestRecorder.WaitUntilIdle(_trialSettings!.Address.BaseUri);

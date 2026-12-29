@@ -44,7 +44,7 @@ namespace ApiTrialTests.Actions {
 			new TrialAction("A procedure is split off in the ERA's window, which is closed, and the ERA is opened again",ArrangeEra,x => {
 				On(x,nameof(FormEtrans835ClaimPay),form => Split(form,1),"");
 				Open(x,form => DoubleClick(form,"gridClaimDetails"));
-				On(x,nameof(FormEtrans835ClaimPay),form => ClearTotal(x,form));
+				On(x,nameof(FormEtrans835ClaimPay),form => SayPayments(x,form,"Opened again"));//the split off procedure's line has no row, and no total payment stands for it
 				Open(x,form => DoubleClick(form,"gridClaimDetails"));
 			}) { Permission=EnumPermType.InsPayCreate },
 			new TrialAction("A procedure of an ERA's claim is split off, with total payments not allowed",x => {
@@ -207,13 +207,36 @@ namespace ApiTrialTests.Actions {
 			},x => {
 				x.Say("The claim's note",Claims.GetClaim(x.Keys["claim"]).ClaimNote);
 				ClaimsActions.SayAfter(x);
+				OpenAgain(x);
 				DataCore.NonQ("UPDATE claim SET ClaimIdentifier='' WHERE ClaimNum="+POut.Long(x.Keys["claim"]));//or the next round would do it, to a claim that belongs to this one
 			}) { Permission=EnumPermType.InsPayCreate,MeetAt=new[] { "saveClaimEdit","receiveEraClaim" } },
 			new TrialRace("A claim's note is saved while its payment is entered",x => ArrangeSent(x),x => Edit(x,form => Type(form,"textNote","First")),ClaimsPaymentsActions.PayByProcedure,x => {
 				x.Say("The claim's note",Claims.GetClaim(x.Keys["claim"]).ClaimNote);
 				ClaimsActions.SayAfter(x);
+				OpenAgain(x);
 			}) { Permission=EnumPermType.InsPayCreate,MeetAt=new[] { "saveClaimEdit","receiveClaimPayment" } },
+			//The second time Edit Claim asks for the claim is for the version that its payment goes with; it has read the claim's row before.
+			new TrialRace("A claim's note is saved between what Edit Claim read and its payment",x => ArrangeSent(x),x => Edit(x,form => Type(form,"textNote","First")),ClaimsPaymentsActions.PayByProcedure,x => {
+				x.Say("The claim's note",Claims.GetClaim(x.Keys["claim"]).ClaimNote);
+				ClaimsActions.SayAfter(x);
+				OpenAgain(x);
+			}) { Permission=EnumPermType.InsPayCreate,MeetAt=new[] { "saveClaimEdit","receiveClaimPayment" },SavedBefore="getClaim",TimesAsked=2 },
 		};
+
+		///<summary>Edit Claim as whoever was refused opens it again: it must show what is stored now. Closed without a save.</summary>
+		private static void OpenAgain(TrialContext trialContext) {
+			Claim claim=Claims.GetClaim(trialContext.Keys["claim"]);
+			string stored=ClaimReceiveRelated.GetClaimStatusText(Claims.GetClaimStatusEnumFromCurClaim(claim))+", paid "+Text(claim.InsPayAmt)+", note "+claim.ClaimNote;
+			using FormClaimEdit formClaimEdit=new FormClaimEdit(claim,Patients.GetPat(claim.PatNum),Patients.GetFamily(claim.PatNum));
+			Show(trialContext,formClaimEdit,form => {
+				string shown=Get<OpenPmsDental.UI.ComboBox>(form,"comboClaimStatus").GetStringSelectedItems()+", paid "+Text(PIn.Double(Get<Control>(form,"textInsPayAmt").Text))
+					+", note "+Get<Control>(form,"textNote").Text;
+				if(shown!=stored) {
+					throw new InvalidOperationException("Edit Claim opened again shows \""+shown+"\", and \""+stored+"\" is stored.");
+				}
+				trialContext.Say("Opened again",shown);
+			},"");
+		}
 
 		#region Rows
 		///<summary>A claim that was sent, and an ERA that pays 100.00 for the filling and 500.00 for the crown.</summary>

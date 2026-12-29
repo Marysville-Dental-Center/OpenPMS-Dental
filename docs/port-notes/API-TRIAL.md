@@ -100,8 +100,8 @@ The whole runs were not all quiet at once. What became of the rest:
 
 - **To repeat** when the message's window can change a message that failed: "After a refusal the changed message is saved", and Send of a message in doubt, which that window then asks about.
 
-**Ready:** six pairs of two people, a person's save against work that is not a person's save of the same window: an estimate that is overridden while a change of the plan makes the estimates again; a claim's note while its payment is entered
-from an ERA; Database Maintenance's fix of a claim's write-off, and of a patient's missing provider; and a merge of patients, while the patient or their claim is saved.
+**Ready:** seven pairs of two people, a person's save against work that is not a person's save of the same window: an estimate that is overridden while a change of the plan makes the estimates again; a claim's note while its payment is entered
+from an ERA, and between what Edit Claim read and the payment it sends; Database Maintenance's fix of a claim's write-off, and of a patient's missing provider; and a merge of patients, while the patient or their claim is saved.
 
 What the harness itself learnt from them:
 

@@ -715,8 +715,8 @@ namespace ApiTrialTests {
 		private SideResult RunAtOnce(TrialRace trialRace) {
 			_sideProcessOther??=MakeSideProcessB();
 			_sideProcessOther.Call(SideHost.SIGN_IN,UserAsked!="" ? UserAsked : trialRace.User);
-			string meeting=Rounds>1 && (_round%2==0 || trialRace.MeetAt.Length>0) ? "ApiTrial-"+Guid.NewGuid().ToString("N") : "";
-			if(meeting!="" && trialRace.MeetAt.Length>0) {
+			string meeting=trialRace.SavedBefore!="" || (Rounds>1 && (_round%2==0 || trialRace.MeetAt.Length>0)) ? "ApiTrial-"+Guid.NewGuid().ToString("N") : "";
+			if(meeting!="" && trialRace.MeetAt.Length>0 && trialRace.SavedBefore=="") {
 				meeting+="~"+(ApartMs.Length>0 ? ApartMs[(_round-1)%ApartMs.Length] : (_round%9-4)*15).ToString(CultureInfo.InvariantCulture);
 			}
 			int waitMs=Rounds==1 || meeting!="" ? 0 : ((_round/2)%7-3)*120;//below 0: the second one is the first to start
