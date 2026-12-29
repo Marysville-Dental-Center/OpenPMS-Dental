@@ -179,6 +179,8 @@ the program sends, and when, in the [privacy statement](../privacy.md).
   site for up to half a day.
 - **Less waiting for the database:** each question the program asks the database takes one trip over the network, not two. Staff notice it most over Wi-Fi or
   between buildings: opening Edit Appointment waited for 78 trips, now for 39 ([SPEED](../specs/speed.md)).
+- **Reports open faster:** a printer is asked for its paper and its settings once, not four times for each report. That saves the better part of a second for every report after the first, more with a slow printer. It is asked
+  again to print, when the default printer is another one and after Printer Setup ([SPEED](../port-notes/SPEED.md)).
 - **Edit Appointment opens and closes faster:** closed without saving, it no longer loads the whole schedule again when nothing was changed; changes of other computers show in the
   schedule at once, also behind the open window. The program also starts with fewer questions, and another patient in Images reads the list of images once, not twice.
 - **X-rays load in the background,** several at once: a mount or a large image opens at once, its pictures appear in their places as they are ready, and another patient or image can be

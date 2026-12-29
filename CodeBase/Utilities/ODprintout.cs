@@ -1,8 +1,8 @@
 ﻿using System;
 using System.ComponentModel;
+using System.Drawing;
 using System.Drawing.Printing;
 using System.Linq;
-using System.ServiceProcess;
 using System.Windows.Forms;
 
 namespace CodeBase {
@@ -40,55 +40,33 @@ namespace CodeBase {
 		///<summary>Is set to the last instantiated ODprintout for reference purposes.</summary>
 		public static ODprintout CurPrintout=null;
 		
-		///<summary>Returns true if printer can be validated.
+		///<summary>What the printer answered when this printout was made. Null when it cannot be used.</summary>
+		private PrinterReading _printerReading;
+
+		///<summary>Returns true if printer can be validated: for printing, so the printer is asked again.
 		///If false then SettingsErrorCode will contain more detailed information.</summary>
 		public bool HasValidSettings() {
-			ServiceController [] serviceControllerArray= ServiceController.GetServices();
-			ServiceController serviceControllerPrintSpooler=serviceControllerArray.FirstOrDefault(x => x.ServiceName=="Spooler");
-			if(serviceControllerPrintSpooler==null || serviceControllerPrintSpooler.Status!=ServiceControllerStatus.Running) {
-				SettingsErrorCode=PrintoutErrorCode.InactivePrintSpoolerService;
-				return false;
-			}
+			return HasValidSettings(isAskedAgain:true);
+		}
+
+		///<summary>isAskedAgain false: what the printer answered before is good enough (PrinterReadings).</summary>
+		private bool HasValidSettings(bool isAskedAgain) {
 			try {
-				SettingsErrorCode=PrintoutErrorCode.Success;
-				if(PrinterSettings.InstalledPrinters.Count==0) {
-					SettingsErrorCode=PrintoutErrorCode.NoInstalledPrinter;
-					return false;
-				}
-				if(_printDoc.PrinterSettings==null) {//Should not happen
-					SettingsErrorCode=PrintoutErrorCode.PrinterSettingsNotFound;
-					return false;
-				}
-				if(_printDoc.PrinterSettings.PrinterName==null) {
-					SettingsErrorCode=PrintoutErrorCode.PrinterNameNotFound;
-					return false;
-				}
-				if(!_printDoc.PrinterSettings.IsValid) {
-					SettingsErrorCode=PrintoutErrorCode.InvalidPrinterSettings;
-					return false;
-				}
-				//Try to find the printable area.  If there are no printers, it will throw an InvalidPrinterException.
-				//We use the following pattern to determine which page size to use.
-				//The values are not used here, we simply are accessing them the same way to see if an exception is thrown.
-				//Therefore we will know when we check later the code will not fail.
-				if(_printDoc.DefaultPageSettings.PrintableArea.Width==0 || _printDoc.DefaultPageSettings.PrintableArea.Height==0) {
-					//At least one valid printer is installed.
-				}
+				SettingsErrorCode=PrinterReadings.Get(_printDoc.PrinterSettings,isAskedAgain,out _printerReading);
 			}
 			catch(InvalidPrinterException ex) {//No printers installed.
-				ex.DoNothing();
 				SettingsErrorCode=PrintoutErrorCode.InvalidPrinterSettings;
 				ErrorEx=ex;
-				return false;
 			}
 			catch(Win32Exception wex) {
-				wex.DoNothing();
 				SettingsErrorCode=PrintoutErrorCode.PrinterConnectionError;
 				ErrorEx=wex;
-				return false;
 			}
-			return true; 
+			return SettingsErrorCode==PrintoutErrorCode.Success;
 		}
+
+		///<summary>The size of the paper, not turned: that of the printout, or the printer's own. For the zoom of a page view.</summary>
+		public Size SizePaper { get; private set; }=new Size(850,1100);
 
 		///<summary></summary>
 		public PrintDocument PrintDoc {
@@ -97,16 +75,21 @@ namespace CodeBase {
 			}
 		}
 
-		///<summary>Creates an empty ODPrintDocuement to get the printiners default PaperSize.
-		///If not printer is installed this will return a PaperSize with width of 850 and height of 1100.</summary>
-		public static PaperSize GetDefaultPaperSize() {
+		///<summary>The paper of Windows' default printer, for the zoom of a page view. Without a printer, 850 by 1100.</summary>
+		public static Size GetDefaultPaperSize() {
 			try {
-				return (new PrintDocument().DefaultPageSettings.PaperSize);
+				PrinterReadings.Get(new PrinterSettings(),false,out PrinterReading printerReading);
+				if(printerReading!=null && printerReading.SizePaper.Width>0 && printerReading.SizePaper.Height>0) {
+					return printerReading.SizePaper;
+				}
 			}
-			catch(Exception ex) {
+			catch(InvalidPrinterException ex) {
 				ex.DoNothing();
-				return new PaperSize("default",850,1100);
 			}
+			catch(Win32Exception ex) {
+				ex.DoNothing();
+			}
+			return new Size(850,1100);
 		}
 
 		///<summary>Gets a PrintDocument that has some added functionality.  All printing in Open Dental should use this method (or an ODprintout object) for printing.</summary>
@@ -140,7 +123,7 @@ namespace CodeBase {
 			AuditPatNum=auditPatNum;
 			AuditDescription=auditDescription;
 			TotalPages=totalPages;
-			if(!HasValidSettings()) {
+			if(!HasValidSettings(isAskedAgain:false)) {
 				return;
 			}
 			_printDoc.PrintPage+=printPageEventHandler;
@@ -151,19 +134,23 @@ namespace CodeBase {
 				_printDoc.OriginAtMargins=(printoutOrigin==PrintoutOrigin.AtMargin)?true:false;
 			}
 			_printDoc.DefaultPageSettings.Margins=(margins??new Margins(25,25,40,40));
+			SizePaper=_printerReading.SizePaper;
 			if(paperSize==null) {
 				//This prevents a bug caused by some printer drivers not reporting their papersize.
 				//But remember that other countries use A4 paper instead of 8 1/2 x 11.
-				if((InvalidMinDefaultPageWidth!=-1 && _printDoc.DefaultPageSettings.PrintableArea.Width<=InvalidMinDefaultPageWidth)
-					|| (InvalidMinDefaultPageHeight!=-1 && _printDoc.DefaultPageSettings.PrintableArea.Height<=InvalidMinDefaultPageHeight))
+				SizeF sizePrintable=_printerReading.SizePrintable;
+				if((InvalidMinDefaultPageWidth!=-1 && sizePrintable.Width<=InvalidMinDefaultPageWidth)
+					|| (InvalidMinDefaultPageHeight!=-1 && sizePrintable.Height<=InvalidMinDefaultPageHeight))
 				{
 					_printDoc.DefaultPageSettings.PaperSize=new PaperSize("default",850,1100);
+					SizePaper=new Size(850,1100);
 				}
 				InvalidMinDefaultPageHeight=0;
 				InvalidMinDefaultPageWidth=-1;
 			}
 			else {
 				_printDoc.DefaultPageSettings.PaperSize=paperSize;
+				SizePaper=new Size(paperSize.Width,paperSize.Height);
 			}
 			_printDoc.PrinterSettings.Copies=copies;
 			if(duplex!=Duplex.Default) {

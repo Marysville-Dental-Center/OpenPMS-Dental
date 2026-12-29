@@ -40,6 +40,7 @@ namespace OpenPmsDentalBusiness{
 
 		///<summary>Refreshes the cache and returns it as a DataTable. This will refresh the ClientWeb's cache and the ServerWeb's cache.</summary>
 		public static DataTable RefreshCache() {
+			PrinterReadings.Forget();//after a change in Printer Setup; what a printer answered is asked again
 			return GetTableFromCache(true);
 		}
 

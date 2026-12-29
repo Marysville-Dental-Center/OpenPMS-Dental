@@ -48,6 +48,27 @@ Design: [speed.md](../specs/speed.md). The owner chose all three steps on 2026-1
 - Known limit: leaving a mount before its last picture is there keeps the mount's previous small picture until the mount is opened next.
 - Tests: `ImagingTests/PictureLoaderTests.cs`, `BPROCTests/PicturesInBackgroundDbTests.cs`.
 
+## A page view asks the printer once: built
+
+- A report's window asked the printer four times before it drew anything: three times for the printable area, once for the paper, each about 0.2 s with a printer of this computer. Every page view and every printout
+  asked at least three times.
+- `CodeBase/Utilities/PrinterReadings.cs` keeps what a printer answered, by its name, while the program runs. `ODprintout` and the zoom of the page views read it there. Whether printing works on the computer
+  and has a printer, and which one is the default, are asked of Windows each time; that takes a few milliseconds.
+- Only a good answer is kept: a printer that does not answer is asked again each time. It is asked anew to print, and after Printer Setup. A change of the paper made in Windows itself is seen when something is
+  printed or when the program starts again.
+- The page breaks do not depend on it: a report has pages of 850 by 1100, whatever the printer has.
+- Tests: `BPRINTTests/PrinterReadingsTests.cs`, with a reader of their own: no printer, one that does not answer, another default printer, one without a printable area; and one with the computer's own printer.
+
+Until the pages of a report are there, on a computer whose default printer makes PDFs:
+
+| Pages | The printer's settings | Drawing | Together, before |
+|---|---|---|---|
+| 1 | 0.9 s | 0.6 s | 1.6 s |
+| 4 | 0.9 s | 1.3 s | 2.2 s |
+| 18 | 0.9 s | 3.6 s | 4.4 s |
+
+The settings' part is now there for the first page view after the start alone. The drawing is as before.
+
 ## Before
 
 `PerfTests` ([testing.md](../develop/testing.md)) with synthetic data: a practice of ordinary size, the program (Debug build) and the database on one computer, a relay

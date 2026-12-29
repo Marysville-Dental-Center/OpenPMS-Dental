@@ -97,11 +97,11 @@ namespace OpenPmsDental.ReportingComplex {
 		private void SetDefaultZoom() {
 			if(_myReport.IsLandscape) {
 				printPreviewControl2.Zoom=((double)printPreviewControl2.ClientSize.Height
-					/(double)_printout.PrintDoc.DefaultPageSettings.PaperSize.Width);
+					/(double)_printout.SizePaper.Width);
 			}
 			else {
 				printPreviewControl2.Zoom=((double)printPreviewControl2.ClientSize.Height
-					/(double)_printout.PrintDoc.DefaultPageSettings.PaperSize.Height);
+					/(double)_printout.SizePaper.Height);
 			}
 		}
 
@@ -991,6 +991,7 @@ namespace OpenPmsDental.ReportingComplex {
 			if(IsRetailStorePAndI || IsRetailStoreInventory){
 				PrinterL.HasComputerTable=false;
 			}
+			PrinterReadings.Forget();//to print, the printer is asked again
 			if(ResetODprintout() && PrinterL.TryPrint(_printout) && _totalNumberPagesPrinted!=totalPages) {
 				//We must refresh the window here or it will display the printout as missing any pages beyond ex.PageSettings.PrinterSettings.ToPage.
 				RefreshWindow();
