@@ -819,6 +819,9 @@ namespace BPROCTests {
 				account.AccountNum=Accounts.Insert(account);
 				listAccounts.Add(account);
 			}
+			if(DataCore.GetScalar("SELECT COUNT(*) FROM account WHERE IsRetainedEarnings=1")=="0") {//every practice has it; another test's clean-up can have removed it here
+				Accounts.Insert(new Account { Description="Retained Earnings",AcctType=AccountType.Equity,IsRetainedEarnings=true,BankNumber="" });
+			}
 			Accounts.RefreshCache();
 			int count=0;
 			foreach(DateTime date in new[] { DATE.AddYears(-1),DATE,DATE.AddDays(3) }) {

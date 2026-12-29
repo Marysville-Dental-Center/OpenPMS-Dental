@@ -493,7 +493,7 @@ namespace BPROCTests {
 				ReportRunL.LogOpened("OD"+report,text);
 			}
 			Assert.AreEqual(0,Count(),"The service writes it with the run.");
-			ReportRunL.LogOpened("ODBirthdays",text);
+			ReportRunL.LogOpened("ODEraAutoProcessed",text);//not one of the form
 			Assert.AreEqual(1,Count());
 			ApiRouting.FuncIsReadRoutedOverride=null;
 			ReportRunL.LogOpened("ODPayments",text);
