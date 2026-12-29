@@ -244,9 +244,9 @@ namespace BPAYTests {
 				foreach((string code,bool isUnknown) in new[] { ("007",true),("102",true),("001",false) }) {
 					XWebs.Mock.ResponseForRequest=(input,url) => EdgeExpressXml(code,"Test","20.00");
 					Func<XWebResponse>[] arrayFuncs=new Func<XWebResponse>[] {
-						() => EdgeExpress.CNP.VoidTransaction(patient.PatNum,"T1000",50,false),
-						() => EdgeExpress.CNP.ReturnTransaction(patient.PatNum,"T1000",50,false),
-						() => EdgeExpress.CNP.ForceTransaction(patient.PatNum,"T1000",50,false),
+						() => EdgeExpress.CNP.VoidTransaction(patient.PatNum,0,"T1000",50,false),
+						() => EdgeExpress.CNP.ReturnTransaction(patient.PatNum,0,"T1000",50,false),
+						() => EdgeExpress.CNP.ForceTransaction(patient.PatNum,0,"T1000",50,false),
 						() => EdgeExpress.CNP.ProcessPaymentDirect(patient.PatNum,"note",50,CreditCardSource.EdgeExpressCNP,false,"alias-1",false,
 							new List<CreditCardSource> { CreditCardSource.EdgeExpressCNP }) };
 					foreach(Func<XWebResponse> func in arrayFuncs) {

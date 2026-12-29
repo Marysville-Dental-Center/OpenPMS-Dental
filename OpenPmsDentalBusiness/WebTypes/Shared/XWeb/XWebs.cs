@@ -153,6 +153,8 @@ namespace OpenPmsDentalBusiness.WebTypes.Shared.XWeb {
 			protected long _provNum;
 			///<summary>ClinicNum which this transaction is linked to. 0 if not using clinics.</summary>
 			protected long _clinicNum;
+			///<summary>A void or a return: the clinic that charged the card. X-Web knows the transaction only by that clinic's account. Null: the patient's clinic.</summary>
+			protected long? _clinicNumOfCharge;
 			///<summary>Defines the type of transaction which is being created.</summary>
 			protected XWebTransactionType _transactionType=XWebTransactionType.CreditSaleTransaction;
 			///<summary>The application initiating this transaction.</summary>
@@ -224,7 +226,7 @@ namespace OpenPmsDentalBusiness.WebTypes.Shared.XWeb {
 				//disabled clinics because we use the ClinicNum to determine which PayConnect or XCharge/XWeb credentials to use for payments.
 				_clinicNum=0;
 				if(PrefC.HasClinicsEnabled) {
-					_clinicNum=pat.ClinicNum;
+					_clinicNum=_clinicNumOfCharge==null ? pat.ClinicNum : Math.Max(_clinicNumOfCharge.Value,0);//rows of earlier versions have -1 for none
 				}
 				if(!OpenPmsDentalBusiness.PrefC.HasClinicsEnabled) { //Patient.ClinicNum is unreliable if clinics have been turned off.
 					_clinicNum=0;
@@ -587,6 +589,7 @@ namespace OpenPmsDentalBusiness.WebTypes.Shared.XWeb {
 						throw new ODException("Voiding invalid transaction type: "+xwr.TransactionType,ODException.ErrorCodes.OtkArgsInvalid);
 				}
 				_payNumOriginal=xwr.PaymentNum;
+				_clinicNumOfCharge=xwr.ClinicNum;
 				_transactionID=xwr.TransactionID;
 				if(string.IsNullOrEmpty(_transactionID)) {
 					throw new ODException("Invalid TransactionID",ODException.ErrorCodes.OtkArgsInvalid);
@@ -628,6 +631,9 @@ namespace OpenPmsDentalBusiness.WebTypes.Shared.XWeb {
 			{
 				InsertPaymentOnApproval=createPayment;
 				_payNumOriginal=payNumOriginal;
+				if(payNumOriginal!=0) {
+					_clinicNumOfCharge=XWebResponses.GetOneByPaymentNum(payNumOriginal)?.ClinicNum??OpenPmsDentalBusiness.Payments.GetPayment(payNumOriginal)?.ClinicNum;
+				}
 			}
 
 			protected override CardApproval MakeApproval(XWebResponse response) {

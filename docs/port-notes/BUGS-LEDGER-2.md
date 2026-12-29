@@ -414,3 +414,14 @@ Tests: `tests/BPAYTests/CardAnswerTests`: the table of the rule, every company w
 
 PayConnect's payment form that was left without its message is the same: only "no such transaction" (HTTP 404 by the company's document) says that the card was not charged. Any other answer without a status makes a
 charge in doubt with the order ID, and the payment window goes on with it. Test: `APaymentFormThatIsLeft_IsNotChargedOnlyWhenPayConnectSaysSo`.
+
+## Afterwards: the clinic of a card transaction
+
+2026-12-28. No schema change, no layout change, no new text.
+
+With clinics, each may have its own account at the card company, and a transaction is known only to the account that made it. A refund, a void and a capture through Global Payments V1's web service, and a void and a return through
+X-Web, were sent with the account of the patient's clinic; so was a sale on Global Payments V1's page. **Fixed:** a sale is the payment's clinic's, as at the terminal; what follows a charge goes to the clinic on the charge's own
+row (`XWebResponses.GetFirstOfTransaction`), else to the payment's. A payment without a clinic uses the practice's own account (clinic 0), which its card button asks for already. A saved card is charged, changed and deleted on the
+account that saved it (`EdgeExpress.CNP.GetClinicNumOfAlias`: the row of the page's answer, else the card's own clinic); an old card without a clinic is charged on the payment's account, and changed and deleted as before.
+
+Tests: `tests/BPAYTests/ClinicOfChargeTests` (4).

@@ -1031,6 +1031,8 @@ An old database can hold an empty date in another form than Open PMS writes toda
   check. Before, any error of PayConnect's was taken for "not charged".
 - **A card company that approves only a part of the amount:** the program names the approved amount, in the payment window, in Credit Card Transactions and in the alert about a payment page that was closed. Before,
   it was taken for a decline, although that part had been charged.
+- **With several clinics, a card transaction is sent with the right clinic's account.** Global Payments V1's web page charges the card on the account of the payment's clinic, and its refunds and voids, as X-Web's,
+  go to the account that made the charge. Before, they went to the account of the patient's clinic: a refund or void of another clinic's charge was refused, or the money went to the wrong clinic's account.
 - **A void is recorded** also when the payment it belongs to can't be saved yet, for example because its splits don't add up.
 - **A PaySimple payment is recorded as PaySimple's** also when the saved card has a token of another card company.
 - **A payment on a deposit keeps its accounting transaction** when someone tries to delete it.

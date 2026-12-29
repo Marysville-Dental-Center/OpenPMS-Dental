@@ -422,7 +422,7 @@ namespace OpenPmsDental{
 			SetInsurersCard(formPayment);
 			string tranDetail=null;
 			try {
-				tranDetail=formPayment.MakeEdgeExpressTransaction(PIn.Double(textAmount.Text),payment.ClinicNum);
+				tranDetail=formPayment.MakeEdgeExpressTransaction(PIn.Double(textAmount.Text));
 			}
 			catch(Exception ex) {
 				FriendlyException.Show(Lan.g(this,"Error processing transaction.\r\n\r\nPlease contact support with the details of this error:")+"\r\n"+ex.Message,ex);

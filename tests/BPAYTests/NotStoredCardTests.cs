@@ -506,9 +506,9 @@ namespace BPAYTests {
 			(Patient patient,Payment payment)=NewPayment();
 			XWebs.Mock=new XWebs.MockXWebs { ResponseForRequest=(input,url) => throw new WebException("lost",WebExceptionStatus.ReceiveFailure) };
 			try {
-				Assert.IsTrue(EdgeExpress.CNP.IsAnswerLost(Assert.Throws<Exception>(() => EdgeExpress.CNP.ReturnTransaction(patient.PatNum,"T1000",50,false))));
+				Assert.IsTrue(EdgeExpress.CNP.IsAnswerLost(Assert.Throws<Exception>(() => EdgeExpress.CNP.ReturnTransaction(patient.PatNum,0,"T1000",50,false))));
 				XWebs.Mock.ResponseForRequest=(input,url) => throw new WebException("no connection",WebExceptionStatus.ConnectFailure);
-				Assert.IsFalse(EdgeExpress.CNP.IsAnswerLost(Assert.Throws<Exception>(() => EdgeExpress.CNP.ReturnTransaction(patient.PatNum,"T1000",50,false))),"It was not sent.");
+				Assert.IsFalse(EdgeExpress.CNP.IsAnswerLost(Assert.Throws<Exception>(() => EdgeExpress.CNP.ReturnTransaction(patient.PatNum,0,"T1000",50,false))),"It was not sent.");
 			}
 			finally {
 				XWebs.Mock=null;
@@ -523,7 +523,7 @@ namespace BPAYTests {
 				+"<TRANSACTIONID>T3013</TRANSACTIONID><APPROVEDAMOUNT>50.00</APPROVEDAMOUNT><TRANSACTIONTYPE>CREDITRETURN</TRANSACTIONTYPE></RESULT>" };
 			try {
 				using DatabaseFault databaseFault=new DatabaseFault("INSERT ON xwebresponse");
-				Assert.AreEqual("T3013",EdgeExpress.CNP.ReturnTransaction(patient.PatNum,"T1000",50,false).TransactionID);
+				Assert.AreEqual("T3013",EdgeExpress.CNP.ReturnTransaction(patient.PatNum,0,"T1000",50,false).TransactionID);
 			}
 			finally {
 				XWebs.Mock=null;

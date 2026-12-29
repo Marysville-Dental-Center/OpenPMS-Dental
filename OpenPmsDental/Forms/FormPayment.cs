@@ -2750,14 +2750,22 @@ namespace OpenPmsDental {
 				EdgeExpress.CNP.GetUserMessage(xWebResponse)+" "+Lan.g(this,"If you save this payment, change its amount to that.")));
 		}
 
+		///<summary>The clinic whose account at the card company this payment's card is charged on: the payment's, 0 for a payment without a clinic.</summary>
+		private long GetClinicNumOfCharge() {
+			return PrefC.HasClinicsEnabled ? Math.Max(_payment.ClinicNum,0) : 0;
+		}
+
 		private string MakeEdgeExpressTransactionCNP(EdgeExpressTransType edgeExpressTransType,double amt,bool doCreateToken,
-			string aliasToken,string transactionId,double prepaidAmount = 0,long clinicNum = -1,CreditCard creditCard = null) {
+			string aliasToken,string transactionId,double prepaidAmount = 0,CreditCard creditCard = null) {
 			XWebResponse xWebResponse;
 			XWebResponse xWebResponseProcessed;
 			string payNote="";
-			//The pay-page session and the query after it use one clinic's credentials and return settings: clinicNum when given (the claim payment
-			//window passes its clinic), otherwise the patient's clinic.
-			long clinicNumSession=EdgeExpress.CNP.ResolveClinicNum(_patient.PatNum,clinicNum);
+			//The pay-page session, the query after it and the payment are one clinic's: the payment's, also when it has none (0). The patient's clinic may be another one, with another account at
+			//the card company. A saved card is charged on the account it was saved with, which alone knows it.
+			long clinicNumSession=GetClinicNumOfCharge();
+			if(edgeExpressTransType==EdgeExpressTransType.CreditSale && !string.IsNullOrEmpty(aliasToken)) {
+				clinicNumSession=EdgeExpress.CNP.GetClinicNumOfAlias(_patient.PatNum,aliasToken,clinicNumSession);
+			}
 			if(!StartCard(GetEdgeExpressKind(edgeExpressTransType),CreditCardSource.EdgeExpressCNP,(decimal)amt,creditCard:creditCard,numberOriginal:transactionId)) {
 				return null;
 			}
@@ -2767,7 +2775,7 @@ namespace OpenPmsDental {
 				case EdgeExpressTransType.CreditSale:
 					xWebResponseProcessed=EdgeExpressL.RunPayPage(this,clinicNumSession,
 						returnUrl => TakePayPage(EdgeExpress.CNP.GetUrlForPaymentPage(_patient.PatNum,textNote.Text,amt,doCreateToken,CreditCardSource.EdgeExpressCNP,false,
-							aliasToken,paymentNum:_payment.PayNum,clinicNum:clinicNumSession,returnUrl:returnUrl,invoiceNo:GetReferenceOfRun())),
+							aliasToken,paymentNum:_payment.PayNum,clinicNum:clinicNumSession,isClinicNumExact:true,returnUrl:returnUrl,invoiceNo:GetReferenceOfRun())),
 						_payment);
 					if(xWebResponseProcessed!=null && xWebResponseProcessed.XWebResponseCode==XWebResponseCodes.PartialApproval) {
 						return TakePartialApproval(xWebResponseProcessed,edgeExpressTransType);
@@ -2803,7 +2811,7 @@ namespace OpenPmsDental {
 				case EdgeExpressTransType.CreditAuth:
 					xWebResponseProcessed=EdgeExpressL.RunPayPage(this,clinicNumSession,
 						returnUrl => TakePayPage(EdgeExpress.CNP.GetUrlForCreditCardAlias(_patient.PatNum,CreditCardSource.EdgeExpressCNP,false,amt,doCreateToken,
-							clinicNum:clinicNumSession,returnUrl:returnUrl,invoiceNo:GetReferenceOfRun())),
+							clinicNum:clinicNumSession,isClinicNumExact:true,returnUrl:returnUrl,invoiceNo:GetReferenceOfRun())),
 						_payment);
 					if(xWebResponseProcessed!=null && xWebResponseProcessed.XWebResponseCode==XWebResponseCodes.PartialApproval) {
 						return TakePartialApproval(xWebResponseProcessed,edgeExpressTransType);
@@ -2830,7 +2838,7 @@ namespace OpenPmsDental {
 					AddProcessorNote(payNote);
 					break;
 				case EdgeExpressTransType.CreditReturn:
-					xWebResponse=EdgeExpress.CNP.ReturnTransaction(_patient.PatNum,transactionId,amt,false,GetReferenceOfRun());
+					xWebResponse=EdgeExpress.CNP.ReturnTransaction(_patient.PatNum,clinicNumSession,transactionId,amt,false,GetReferenceOfRun());
 					TakeApprovalOfWeb(xWebResponse,edgeExpressTransType,amt,transactionId);
 					xWebResponseProcessed=EdgeExpress.CNP.ProcessTransaction(xWebResponse,_payment);
 					payNote=xWebResponseProcessed.GetFormattedNote(false,false);
@@ -2856,7 +2864,7 @@ namespace OpenPmsDental {
 					}
 					break;
 				case EdgeExpressTransType.CreditVoid:
-					xWebResponse=EdgeExpress.CNP.VoidTransaction(_patient.PatNum,transactionId,amt,false,GetReferenceOfRun());
+					xWebResponse=EdgeExpress.CNP.VoidTransaction(_patient.PatNum,clinicNumSession,transactionId,amt,false,GetReferenceOfRun());
 					bool isVoidingRefund=PIn.Double(textAmount.Text)>0;
 					TakeApprovalOfWeb(xWebResponse,edgeExpressTransType,amt,transactionId,isVoidingRefund);
 					payNote=xWebResponse.GetFormattedNote(isVoidingRefund);
@@ -2882,7 +2890,7 @@ namespace OpenPmsDental {
 					}
 					break;
 				case EdgeExpressTransType.CreditOnlineCapture://Force
-					xWebResponse=EdgeExpress.CNP.ForceTransaction(_patient.PatNum,transactionId,amt,false,GetReferenceOfRun());
+					xWebResponse=EdgeExpress.CNP.ForceTransaction(_patient.PatNum,clinicNumSession,transactionId,amt,false,GetReferenceOfRun());
 					TakeApprovalOfWeb(xWebResponse,edgeExpressTransType,amt);
 					xWebResponseProcessed=EdgeExpress.CNP.ProcessTransaction(xWebResponse,_payment);
 					payNote=xWebResponseProcessed.GetFormattedNote(false,false);
@@ -3542,7 +3550,7 @@ namespace OpenPmsDental {
 				XWebResponse xWebResponseVoid;
 				XWebResponse xWebResponseProcessed;
 				try {
-					xWebResponseVoid=EdgeExpress.CNP.VoidTransaction(_patient.PatNum,transactionId,amount,false,GetReferenceOfRun());
+					xWebResponseVoid=EdgeExpress.CNP.VoidTransaction(_patient.PatNum,GetClinicNumOfCharge(),transactionId,amount,false,GetReferenceOfRun());
 					TakeApprovalOfWeb(xWebResponseVoid,EdgeExpressTransType.CreditVoid,amount,transactionId);
 					xWebResponseProcessed=EdgeExpress.CNP.ProcessTransaction(xWebResponseVoid,_payment);
 				}
@@ -4823,11 +4831,11 @@ namespace OpenPmsDental {
 		}
 
 		///<summary>Returns null upon failure, otherwise returns the transaction detail as a string.</summary>
-		public string MakeEdgeExpressTransaction(double prepaidAmt = 0,long clinicNum = -1) {
-			return RunCardTransaction(prepaidAmt,() => RunEdgeExpressTransaction(prepaidAmt,clinicNum));
+		public string MakeEdgeExpressTransaction(double prepaidAmt = 0) {
+			return RunCardTransaction(prepaidAmt,() => RunEdgeExpressTransaction(prepaidAmt));
 		}
 
-		private string RunEdgeExpressTransaction(double prepaidAmt,long clinicNum) {
+		private string RunEdgeExpressTransaction(double prepaidAmt) {
 			if(!HasEdgeExpress()) {
 				return null;
 			}
@@ -4881,7 +4889,7 @@ namespace OpenPmsDental {
 			//Web entry - CNP
 			if(edgeExpressApiTypeSelection==EdgeExpressApiType.Web) {
 				try {
-					note=MakeEdgeExpressTransactionCNP(edgeExpressTransType,amt,doCreateToken,aliasToken,transactionId,prepaidAmt,clinicNum,cc);
+					note=MakeEdgeExpressTransactionCNP(edgeExpressTransType,amt,doCreateToken,aliasToken,transactionId,prepaidAmt,cc);
 				}
 				catch(Exception ex) when(_openApproval==null) {//an approval is stored by RunCardGuarded
 					CardAnswerKind? cardAnswerKind=CardAnswer.OfException(ex);

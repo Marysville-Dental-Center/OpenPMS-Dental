@@ -451,6 +451,28 @@ namespace OpenPmsDentalBusiness {
 				return Patients.GetLim(patNum).ClinicNum;
 			}
 
+			///<summary>The clinic whose account at the card company made the transaction. clinicNum (the payment's, 0 for none) when no row of ours has it: it was made at a terminal.</summary>
+			private static long GetClinicNumOfOriginal(long patNum,string transactionID,long clinicNum) {
+				if(!PrefC.HasClinicsEnabled) {
+					return 0;
+				}
+				return Math.Max(XWebResponses.GetFirstOfTransaction(patNum,transactionID)?.ClinicNum??clinicNum,0);//rows of earlier versions have -1 for none
+			}
+
+			///<summary>The clinic whose account at the card company knows this saved card: a card can be charged only by the account it was saved with. The row of the web page's
+			///answer tells it, else the card's own clinic (creditcard.ClinicNum; cards of old versions have none), else clinicNum, 0 for none.</summary>
+			public static long GetClinicNumOfAlias(long patNum,string alias,long clinicNum) {
+				if(!PrefC.HasClinicsEnabled) {
+					return 0;
+				}
+				XWebResponse xWebResponse=XWebResponses.GetFirstOfAlias(patNum,alias);
+				if(xWebResponse!=null) {
+					return Math.Max(xWebResponse.ClinicNum,0);
+				}
+				CreditCard creditCard=string.IsNullOrEmpty(alias) ? null : CreditCards.Refresh(patNum).Find(x => x.XChargeToken==alias && x.ClinicNum>0);
+				return creditCard?.ClinicNum??Math.Max(clinicNum,0);
+			}
+
 			///<summary>Starts the one-shot loopback listener for Loopback mode on 127.0.0.1 (or [::1] if IPv4 can't bind), port chosen by the
 			///operating system, path ReturnPathPrefix plus a 128-bit random nonce. It also accepts a POST return and answers with ReturnPageHtml.
 			///Put its RedirectUri in the session request as the return URL. Returns null if it can't bind; the caller then uses Embedded mode.</summary>
@@ -907,7 +929,7 @@ namespace OpenPmsDentalBusiness {
 			///</summary>
 			public static XWebResponse GetUrlForPaymentPage(long patNum,string payNote,double amount,bool createAlias,
 				CreditCardSource creditCardSource,bool isWebPayment,string alias="",bool allowDuplicates=false,string email="",string logGuid="",
-				long paymentNum=0,long clinicNum=-1,string returnUrl="",string invoiceNo="")
+				long paymentNum=0,long clinicNum=-1,string returnUrl="",string invoiceNo="",bool isClinicNumExact=false)
 			{
 				Meth.NoCheckMiddleTierRole();
 				if(!creditCardSource.In(CreditCardSource.XWeb, CreditCardSource.XWebPortalLogin, CreditCardSource.XWebPaymentPortal, CreditCardSource.XWebPaymentPortalGuest, CreditCardSource.EdgeExpressCNP, CreditCardSource.EdgeExpressPaymentPortal, CreditCardSource.EdgeExpressPaymentPortalGuest, CreditCardSource.XWebPaymentPortal, CreditCardSource.XWebPaymentPortalGuest))
@@ -930,6 +952,7 @@ namespace OpenPmsDentalBusiness {
 						allowDuplicates:allowDuplicates,
 						clinicNum:clinicNum,
 						returnUrl:returnUrl,
+						isClinicNumExact:isClinicNumExact,
 						invoiceNo:invoiceNo
 					);
 					response.Amount=amount;
@@ -984,12 +1007,12 @@ namespace OpenPmsDentalBusiness {
 			///clinicNum picks the clinic whose credentials are used (see ResolveClinicNum). returnUrl is the session's return URL (the loopback
 			///listener's address in Loopback mode); blank uses the clinic's GetReturnUrl.</summary>
 			public static XWebResponse GetUrlForCreditCardAlias(long patNum,CreditCardSource ccSource,bool isWebPayment,double amount=0,
-				bool doCreateAlias=true,bool doUseCurrentClinicNum=false,long clinicNum=-1,string returnUrl="",string invoiceNo="")
+				bool doCreateAlias=true,bool doUseCurrentClinicNum=false,long clinicNum=-1,string returnUrl="",string invoiceNo="",bool isClinicNumExact=false)
 			{
 				Meth.NoCheckMiddleTierRole();
 				try {
 					XWebResponse response=SendEdgeExpressRequest(patNum,EdgeExpressTransType.CreditAuth,isHostPay:true,isWebPayment,amount,doCreateAlias:doCreateAlias,
-						doUseCurrentClinicNum:doUseCurrentClinicNum,clinicNum:clinicNum,returnUrl:returnUrl,invoiceNo:invoiceNo);
+						doUseCurrentClinicNum:doUseCurrentClinicNum,clinicNum:clinicNum,returnUrl:returnUrl,isClinicNumExact:isClinicNumExact,invoiceNo:invoiceNo);
 					response.CCSource=ccSource;
 					FinishEdgeExpressUrlRequest(response);
 					return response;
@@ -1003,7 +1026,8 @@ namespace OpenPmsDentalBusiness {
 			public static XWebResponse UpdateAlias(long patNum,string alias,DateTime expDate) {
 				Meth.NoCheckMiddleTierRole();
 				try {
-					XWebResponse response=SendEdgeExpressRequest(patNum,EdgeExpressTransType.AliasUpdate,isHostPay:false,false,alias:alias,expDate:expDate.ToString("MMyy"));
+					XWebResponse response=SendEdgeExpressRequest(patNum,EdgeExpressTransType.AliasUpdate,isHostPay:false,false,alias:alias,expDate:expDate.ToString("MMyy"),
+						clinicNum:GetClinicNumOfAlias(patNum,alias,ResolveClinicNum(patNum)),isClinicNumExact:true);
 					FinishEdgeExpressUrlRequest(response);
 					return response;
 				}
@@ -1016,7 +1040,8 @@ namespace OpenPmsDentalBusiness {
 			public static XWebResponse DeleteAlias(long patNum,string alias) {
 				Meth.NoCheckMiddleTierRole();
 				try {
-					XWebResponse response=SendEdgeExpressRequest(patNum,EdgeExpressTransType.AliasDelete,isHostPay:false,false,alias:alias);
+					XWebResponse response=SendEdgeExpressRequest(patNum,EdgeExpressTransType.AliasDelete,isHostPay:false,false,alias:alias,
+						clinicNum:GetClinicNumOfAlias(patNum,alias,ResolveClinicNum(patNum)),isClinicNumExact:true);
 					FinishEdgeExpressUrlRequest(response);
 					return response;
 				}
@@ -1025,11 +1050,13 @@ namespace OpenPmsDentalBusiness {
 				}
 			}
 
-			public static XWebResponse VoidTransaction(long patNum,string transactionID,double amount,bool isWebPayment,string invoiceNo="") {
+			///<summary>Voids a transaction. It is sent with the account of the clinic that made the original transaction (its row); clinicNum, the payment's, when no row of ours has it, 0 for a payment without a
+			///clinic. Throws, with a CardAnswerUnknownException inside, for an answer that doesn't say what became of it.</summary>
+			public static XWebResponse VoidTransaction(long patNum,long clinicNum,string transactionID,double amount,bool isWebPayment,string invoiceNo="") {
 				Meth.NoCheckMiddleTierRole();
 				try {
 					XWebResponse response=SendEdgeExpressRequest(patNum,EdgeExpressTransType.CreditVoid,isHostPay:false,isWebPayment,amount:amount,
-						doCreateAlias:false,transactionID:transactionID,invoiceNo:invoiceNo);
+						doCreateAlias:false,transactionID:transactionID,clinicNum:GetClinicNumOfOriginal(patNum,transactionID,clinicNum),isClinicNumExact:true,invoiceNo:invoiceNo);
 					FinishEdgeExpressTransaction(response);
 					CardAnswer.ThrowIfUnknown(response);
 					return response;
@@ -1039,11 +1066,13 @@ namespace OpenPmsDentalBusiness {
 				}
 			}
 
-			public static XWebResponse ReturnTransaction(long patNum,string transactionID,double amount,bool isWebPayment,string invoiceNo="") {
+			///<summary>Gives money back. It is sent with the account of the clinic that made the original transaction (its row); clinicNum, the payment's, when no row of ours has it, 0 for a payment without a
+			///clinic. Throws, with a CardAnswerUnknownException inside, for an answer that doesn't say what became of it.</summary>
+			public static XWebResponse ReturnTransaction(long patNum,long clinicNum,string transactionID,double amount,bool isWebPayment,string invoiceNo="") {
 				Meth.NoCheckMiddleTierRole();
 				try {
 					XWebResponse response=SendEdgeExpressRequest(patNum,EdgeExpressTransType.CreditReturn,isHostPay:false,isWebPayment,amount:amount,
-						doCreateAlias:false,transactionID:transactionID,invoiceNo:invoiceNo);
+						doCreateAlias:false,transactionID:transactionID,clinicNum:GetClinicNumOfOriginal(patNum,transactionID,clinicNum),isClinicNumExact:true,invoiceNo:invoiceNo);
 					FinishEdgeExpressTransaction(response);
 					CardAnswer.ThrowIfUnknown(response);
 					return response;
@@ -1053,11 +1082,13 @@ namespace OpenPmsDentalBusiness {
 				}
 			}
 
-			public static XWebResponse ForceTransaction(long patNum,string transactionID,double amount,bool isWebPayment,string invoiceNo="") {
+			///<summary>Charges an amount that was authorized. It is sent with the account of the clinic that made the original transaction (its row); clinicNum, the payment's, when no row of ours has it, 0 for a payment without a
+			///clinic. Throws, with a CardAnswerUnknownException inside, for an answer that doesn't say what became of it.</summary>
+			public static XWebResponse ForceTransaction(long patNum,long clinicNum,string transactionID,double amount,bool isWebPayment,string invoiceNo="") {
 				Meth.NoCheckMiddleTierRole();
 				try {
 					XWebResponse response=SendEdgeExpressRequest(patNum,EdgeExpressTransType.CreditOnlineCapture,isHostPay:false,isWebPayment,amount:amount,
-						doCreateAlias:false,transactionID:transactionID,invoiceNo:invoiceNo);
+						doCreateAlias:false,transactionID:transactionID,clinicNum:GetClinicNumOfOriginal(patNum,transactionID,clinicNum),isClinicNumExact:true,invoiceNo:invoiceNo);
 					FinishEdgeExpressTransaction(response);
 					CardAnswer.ThrowIfUnknown(response);
 					return response;

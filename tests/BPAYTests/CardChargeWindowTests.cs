@@ -505,7 +505,7 @@ namespace BPAYTests {
 				LedgerWindowRig.Run(() => {
 					FormPayment formPayment=Open(patient,payment);
 					LedgerWindowRig.WithOpen(formPayment,() => {
-						LedgerWindowRig.Call(formPayment,"MakeEdgeExpressTransactionCNP",EdgeExpressTransType.CreditReturn,50d,false,"","T1000",0d,0L);
+						LedgerWindowRig.Call(formPayment,"MakeEdgeExpressTransactionCNP",EdgeExpressTransType.CreditReturn,50d,false,"","T1000",0d);
 						Assert.AreEqual("-50.00",LedgerWindowRig.Get<Control>(formPayment,"textAmount").Text,"Money went back to the card.");
 						Assert.IsTrue(LedgerWindowRig.Get<bool>(formPayment,"_wasCreditCardSuccessful"),"Closing the window asks about it.");
 					});

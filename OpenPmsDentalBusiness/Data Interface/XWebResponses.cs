@@ -79,8 +79,35 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<XWebResponse>(MethodBase.GetCurrentMethod(),paymentNum);
 			}
-			string command="SELECT * FROM xwebresponse WHERE PaymentNum="+POut.Long(paymentNum);
-			return Crud.XWebResponseCrud.SelectOne(command);
+			return SelectOneWhere("PaymentNum="+POut.Long(paymentNum));
+		}
+
+		private static XWebResponse SelectOneWhere(string where) {
+			Meth.NoCheckMiddleTierRole();
+			return Crud.XWebResponseCrud.SelectOne("SELECT * FROM xwebresponse WHERE "+where);
+		}
+
+		///<summary>The row of the transaction itself: the first one, because a void's or a return's answer may repeat the number. Null when there is none.</summary>
+		public static XWebResponse GetFirstOfTransaction(long patNum,string transactionID) {
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				return Meth.GetObject<XWebResponse>(MethodBase.GetCurrentMethod(),patNum,transactionID);
+			}
+			if(string.IsNullOrEmpty(transactionID)) {
+				return null;
+			}
+			return SelectOneWhere("PatNum="+POut.Long(patNum)+" AND TransactionID='"+POut.String(transactionID)+"' ORDER BY XWebResponseNum LIMIT 1");
+		}
+
+		///<summary>The first row in which the card company accepted this saved card: where it was saved, for one saved on the web page. Null for a card that was saved at a terminal, which writes no row.</summary>
+		public static XWebResponse GetFirstOfAlias(long patNum,string alias) {
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				return Meth.GetObject<XWebResponse>(MethodBase.GetCurrentMethod(),patNum,alias);
+			}
+			if(string.IsNullOrEmpty(alias)) {
+				return null;
+			}
+			return SelectOneWhere("PatNum="+POut.Long(patNum)+" AND Alias='"+POut.String(alias)+"' AND XWebResponseCode IN('"+POut.String(XWebResponseCodes.Approval.ToString())+"','"
+				+POut.String(XWebResponseCodes.AliasSuccess.ToString())+"') ORDER BY XWebResponseNum LIMIT 1");
 		}
 
 		///<summary>Gets all XWebResponses where TransactionStatus==XWebTransactionStatus.HpfPending or EdgeExpressPending from the db.</summary>
