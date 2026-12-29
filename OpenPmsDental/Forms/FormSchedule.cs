@@ -765,7 +765,9 @@ namespace OpenPmsDental{
 				listSchedulesToInsert.Add(schedule);
 			}
 			if(listSchedulesHolidays.Count>0){
+				actionCloseScheduleProgress?.Invoke();//as for the questions above: the message isn't shown over "Please Wait..."
 				MessageBox.Show(Lan.g(this,listSchedulesHolidays.Count+" holidays exist in the destination date range. Holidays will not be replaced and must be done manually."));
+				actionCloseScheduleProgress=ODProgress.Show();
 			}
 			Schedules.Insert(false,true,listSchedulesToInsert);
 			DateTime rememberDateStart=_dateCopyStart;
@@ -970,7 +972,9 @@ namespace OpenPmsDental{
 				dayCount+=CalculateNextDay(dateSelectedStart.AddDays(dayCount));
 			}
 			if(listSchedulesHoliday.Count>0) {
+				actionCloseScheduleProgress?.Invoke();
 				MessageBox.Show(Lan.g(this,listSchedulesHoliday.Count+" holidays exist in the destination date range. Holidays will not be replaced and must be done manually."));
+				actionCloseScheduleProgress=ODProgress.Show();
 			}
 			Schedules.DeleteMany(listSchedNumsToDelete);
 			Schedules.Insert(false,true,listSchedulesToInsert);
@@ -1119,23 +1123,9 @@ namespace OpenPmsDental{
 			return 1;
 		}
 
-		///<summary>Retrieves all holiday schedules within the selected paste date range and selected Clinic.</summary>
+		///<summary>The holidays of the practice, which hold in every clinic, and of the selected clinic within the paste date range, as the calendar shows them.</summary>
 		private List<Schedule> GetHolidaySchedules(DateTime dateTimeStart,DateTime dateTimeEnd) {
-			if(!checkPracticeNotes.Checked && !checkClinicNotes.Checked) {//No holidays should be showing
-				return new List<Schedule>();
-			}
-			List<long> listClinicNums=new List<long>();
-			listClinicNums.AddRange(comboClinic.ListClinics.Select(x=>x.ClinicNum).ToList());//Retrieve all clinicNums from the combobox
-			if(!checkPracticeNotes.Checked) {
-				listClinicNums.Remove(0);
-			}
-			if(!checkClinicNotes.Checked) {
-				listClinicNums.RemoveAll(x => x!=0);
-			}
-			else if(comboClinic.ClinicNumSelected!=0) {//A clinic is selected
-				listClinicNums.RemoveAll(x => x!=0 && x!=comboClinic.ClinicNumSelected);
-			}
-			List<Schedule> listSchedulesHoliday=Schedules.GetAllHolidaysForDateRange(dateTimeStart,dateTimeEnd,listClinicNums);
+			List<Schedule> listSchedulesHoliday=Schedules.GetAllHolidaysForDateRange(dateTimeStart,dateTimeEnd,checkPracticeNotes.Checked,checkClinicNotes.Checked,comboClinic.ClinicNumSelected);
 			listSchedulesHoliday=FilterScheduleList(listSchedulesHoliday,false);
 			return listSchedulesHoliday;
 		}

@@ -25,6 +25,7 @@
 1 OpenPmsApi.Tests.PatientSearchTests
 1 OpenPmsApi.Tests.RecallListWindowTests
 1 OpenPmsApi.Tests.ScheduleCopyTests
+1 OpenPmsApi.Tests.ScheduleHolidayTests
 1 OpenPmsApi.Tests.ScheduleRulesTests
 1 OpenPmsApi.Tests.SelectPatientWindowTests
 1 OpenPmsApi.Tests.SheetsRouteTests

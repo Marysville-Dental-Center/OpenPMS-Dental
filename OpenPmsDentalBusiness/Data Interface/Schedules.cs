@@ -1408,17 +1408,25 @@ namespace OpenPmsDentalBusiness{
 			return string.Join("\r\n",listLines);
 		}
 
-		///<summary>Gets all scheduled holidays for the given date range based on the ClinicNum.</summary>
-		public static List<Schedule> GetAllHolidaysForDateRange(DateTime dateSelectedStart,DateTime dateSelectedEnd,List<long> listClinicNums) {
+		///<summary>The holidays of the date range. includePNotes: those of the practice, whichever clinic is chosen and whoever is signed in. includeCNotes: those of clinicNum, or of every clinic when that is 0. As GetSchedulesToDelete and RefreshPeriod have them.</summary>
+		public static List<Schedule> GetAllHolidaysForDateRange(DateTime dateSelectedStart,DateTime dateSelectedEnd,bool includePNotes,bool includeCNotes,long clinicNum) {
+			if(!includePNotes && !includeCNotes) {
+				return new List<Schedule>();
+			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				return Meth.GetObject<List<Schedule>>(MethodBase.GetCurrentMethod(),dateSelectedStart,dateSelectedEnd,listClinicNums);
+				return Meth.GetObject<List<Schedule>>(MethodBase.GetCurrentMethod(),dateSelectedStart,dateSelectedEnd,includePNotes,includeCNotes,clinicNum);
+			}
+			List<string> listOrClauses=new List<string>();
+			if(includePNotes) {
+				listOrClauses.Add("ClinicNum=0");
+			}
+			if(includeCNotes) {
+				listOrClauses.Add("ClinicNum"+(clinicNum==0 ? ">0" : "="+POut.Long(clinicNum)));
 			}
 			string command="SELECT schedule.* FROM schedule "
 				+"WHERE SchedDate BETWEEN "+POut.Date(dateSelectedStart)+" AND "+POut.Date(dateSelectedEnd)+" "
-				+"AND Status="+POut.Int((int)SchedStatus.Holiday)+" ";
-			if(listClinicNums.Count>0) {
-				command+="AND schedule.ClinicNum IN ("+string.Join(",",listClinicNums.Select(x => POut.Long(x)))+") ";
-			}
+				+"AND Status="+POut.Int((int)SchedStatus.Holiday)+" "
+				+"AND ("+string.Join(" OR ",listOrClauses)+")";
 			return Crud.ScheduleCrud.SelectMany(command);
 		}
 

@@ -477,6 +477,8 @@ An old database can hold an empty date in another form than Open PMS writes toda
   deletes blockouts in the operatories of your view.
 - **Delete Blockout and Cut Blockout ask first when the blockout is also in operatories that your view does not show,** and name them. It is taken out of those too. The question before a blockout is replaced by dragging
   names them as well. Paste Blockout does not replace such a blockout: it says where else the blockout is, and nothing is pasted.
+- **Schedule, for a user limited to clinics:** Paste and Repeat leave a holiday of the practice alone and say so, as for everybody else. They put the hours on the holiday without a word. The message about holidays no longer
+  comes over "Please Wait...".
 - Confirmation List: an appointment is marked as e-mailed or texted only when its own message was sent.
 - Combining operatories moves completed patient notes too.
 - The automation Set Appointment Type no longer adds procedures the appointment already has.
