@@ -724,7 +724,8 @@ namespace OpenPmsDental {
 			if(radioWriteoffBoth.Checked) {
 				listKeyColumns=new List<string> { "Production","Adjustment","WriteOffEstimate","WriteOffAdjustment","PatientIncome","InsuranceIncome" };
 			}
-			foreach(string clinicNum in (reportAnswerTable?.Rows.Select(x => x.GetGroupText()).Distinct()??new List<string>())) {
+			List<string> listClinicNumsAnswer=reportAnswerTable?.Rows.Select(x => x.GetGroupText()).Distinct().ToList()??new List<string>();
+			foreach(string clinicNum in listClinicNumsAnswer) {
 				List<string> listCells=listKeyColumns.Select(x => reportAnswerTable.GetSumOfGroup(clinicNum,x).ToString()).ToList();
 				listCells.Insert(0,dictClinicNames.GetValueOrDefault(PIn.Long(clinicNum),""));
 				tableClinicTotals.Rows.Add(listCells.ToArray());
