@@ -184,7 +184,8 @@ namespace BPERIOTests {
 			Assert.IsTrue(indexExamDate>indexBirthdate,"The birthdate line comes before the exam date.");
 			StringAssert.Contains(code,"if(birthdateStr!=\"\") {","The line is skipped when there is no birthdate.");
 			//RenderPerioPrintout serves the printout, print preview and the saved image alike.
-			Assert.AreEqual(2,Regex.Matches(code,@"RenderPerioPrintout\(g,_patient,").Count);
+			Assert.AreEqual(2,Regex.Matches(code,@"\tRenderPerioPrintout\(g,_?patient,").Count);
+			StringAssert.Contains(code,"MakeBitmapToSave(_patient)");
 		}
 		#endregion Birthdate on the Graphical Perio Chart (v25_2-chart-perio-print-birthdate)
 	}
