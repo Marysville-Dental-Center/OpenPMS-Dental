@@ -337,13 +337,16 @@ namespace OpenPmsDentalBusiness{
 			return Crud.PatPlanCrud.SelectMany(command).ToArray();
 		}
 
-		///<summary></summary>
-		public static int GetCountBySubNum(long insSubNum) {
-			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				return Meth.GetInt(MethodBase.GetCurrentMethod(),insSubNum);
+		///<summary>How many coverages use each of these subscriptions. One that no coverage uses is not in it.</summary>
+		public static SerializableDictionary<long,int> GetCountsBySubNum(List<long> listInsSubNums) {
+			if(listInsSubNums.IsNullOrEmpty()) {
+				return new SerializableDictionary<long,int>();
 			}
-			string command="SELECT COUNT(*) FROM patplan WHERE InsSubNum='"+POut.Long(insSubNum)+"'";
-			return PIn.Int(Db.GetCount(command));
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				return Meth.GetObject<SerializableDictionary<long,int>>(MethodBase.GetCurrentMethod(),listInsSubNums);
+			}
+			string command="SELECT InsSubNum,COUNT(*) CountPatPlans FROM patplan WHERE InsSubNum IN("+string.Join(",",listInsSubNums.Select(x => POut.Long(x)))+") GROUP BY InsSubNum";
+			return Db.GetTable(command).Select().ToSerializableDictionary(x => PIn.Long(x["InsSubNum"].ToString()),x => PIn.Int(x["CountPatPlans"].ToString()));
 		}
 
 		public static int GetCountForPatAndInsSub(long insSubNum, long patNum) {

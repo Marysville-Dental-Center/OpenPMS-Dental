@@ -430,8 +430,8 @@ namespace OpenPmsDental{
 			if(formInsPlanSelect.DialogResult==DialogResult.Cancel) {
 				return;
 			}
-			_payPlan.PlanNum=formInsPlanSelect.InsPlanSelected.PlanNum;
-			_payPlan.InsSubNum=formInsPlanSelect.InsSubSelected.InsSubNum;
+			_payPlan.PlanNum=formInsPlanSelect.InsPlanChoiceSelected.PlanNum;
+			_payPlan.InsSubNum=formInsPlanSelect.InsPlanChoiceSelected.InsSubNum;
 			textInsPlan.Text=InsPlans.GetDescript(_payPlan.PlanNum,Patients.GetFamily(_payPlan.PatNum),_listInsPlans,_payPlan.InsSubNum,_listInsSubs);
 		}
 

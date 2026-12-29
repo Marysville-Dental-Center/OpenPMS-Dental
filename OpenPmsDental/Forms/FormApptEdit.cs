@@ -734,12 +734,12 @@ namespace OpenPmsDental{
 			if(formInsPlanSelect.DialogResult!=DialogResult.OK) {
 				return;
 			}
-			if(formInsPlanSelect.InsPlanSelected==null) {
+			if(formInsPlanSelect.InsPlanChoiceSelected==null) {
 				_appointment.InsPlan1=0;
 				textInsPlan1.Text="";
 				return;
 			}
-			_appointment.InsPlan1=formInsPlanSelect.InsPlanSelected.PlanNum;
+			_appointment.InsPlan1=formInsPlanSelect.InsPlanChoiceSelected.PlanNum;
 			textInsPlan1.Text=InsPlans.GetCarrierName(_appointment.InsPlan1,_listInsPlans);
 		}
 
@@ -751,12 +751,12 @@ namespace OpenPmsDental{
 			if(formInsPlanSelect.DialogResult!=DialogResult.OK) {
 				return;
 			}
-			if(formInsPlanSelect.InsPlanSelected==null) {
+			if(formInsPlanSelect.InsPlanChoiceSelected==null) {
 				_appointment.InsPlan2=0;
 				textInsPlan2.Text="";
 				return;
 			}
-			_appointment.InsPlan2=formInsPlanSelect.InsPlanSelected.PlanNum;
+			_appointment.InsPlan2=formInsPlanSelect.InsPlanChoiceSelected.PlanNum;
 			textInsPlan2.Text=InsPlans.GetCarrierName(_appointment.InsPlan2,_listInsPlans);
 		}
 

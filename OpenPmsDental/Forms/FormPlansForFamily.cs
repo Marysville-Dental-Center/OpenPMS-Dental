@@ -54,6 +54,7 @@ namespace OpenPmsDental{
 			GridRow row;
 			//PatPlan[] patPlanArray;
 			InsPlan insPlan;
+			Dictionary<long,int> dictCounts=PatPlans.GetCountsBySubNum(_listInsSubs.Select(x => x.InsSubNum).ToList());
 			for(int i=0;i<_listInsSubs.Count;i++){
 				insPlan=InsPlans.GetPlan(_listInsSubs[i].PlanNum,_listInsPlans);
 				row=new GridRow();
@@ -69,7 +70,7 @@ namespace OpenPmsDental{
 				else {
 					row.Cells.Add(_listInsSubs[i].DateTerm.ToString("d"));
 				}
-				int countPatPlans=PatPlans.GetCountBySubNum(_listInsSubs[i].InsSubNum);
+				dictCounts.TryGetValue(_listInsSubs[i].InsSubNum,out int countPatPlans);//0 for none
 				row.Cells.Add(countPatPlans.ToString());
 				gridMain.ListGridRows.Add(row);
 			}

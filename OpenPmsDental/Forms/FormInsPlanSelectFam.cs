@@ -1,62 +1,46 @@
 using System;
-using System.Drawing;
-using System.Collections;
-using System.Collections.Generic;
-using System.ComponentModel;
 using System.Windows.Forms;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
-using System.Linq;
+using OpenPmsDentalBusiness.Api.InsuranceSetup;
+using ApiException=OpenPmsDentalBusiness.Api.ApiException;
 
 namespace OpenPmsDental{
-///<summary>Lists all insurance plans for which the supplied patient is the subscriber. Lets you select an insurance plan based on a patNum. SelectedPlan will contain the plan selected.</summary>
+	///<summary>Lists the insurance plans of a patient's family, to choose one for the patient. InsPlanChoiceSelected will contain the one chosen.</summary>
 	public partial class FormInsPlanSelectFam : FormODBase {
-		//private OpenPmsDental.TableInsPlans tbPlans;
 		///<summary></summary>
 		public Relat Relat;
 		///<summary>Set to true to view the relationship selection</summary>
 		public bool ViewRelat;
-		private Patient _patient;
-		private Family _family;
-		///<summary>After closing this form, this will contain the selected plan.  May be null to indicate none.</summary>
-		public InsPlan InsPlanSelected;
-		private List <InsPlan> _listInsPlans;
-		private long _patNum;
 		public bool ShowNoneButton;
-		private List<InsSub> _listInsSubs;
-		public InsSub InsSubSelected;
-		//List of PatPlans for PatCur.
-		private List<PatPlan> _listPatPlans;
+		///<summary>After closing this form, this will contain the selected plan with its subscription.  May be null to indicate none. Set before the form is shown when the patient has exactly one coverage.</summary>
+		public InsPlanChoice InsPlanChoiceSelected;
+		private InsPlanChoices _insPlanChoices;
+		///<summary>Why there is nothing to choose from, null when the plans could be read.</summary>
+		private ApiException _apiException;
 
 		///<summary></summary>
 		public FormInsPlanSelectFam(long patNum) {
 			InitializeComponent();
 			InitializeLayoutManager();
-			_patNum=patNum;
-			//usage: eg. from coverage.  Since can be totally new subscriber, get all plans for them.
-			_family=Patients.GetFamily(_patNum);
-			_patient=_family.GetPatient(_patNum);
-			_listInsSubs=InsSubs.RefreshForFam(_family);
-			_listInsPlans=InsPlans.RefreshForSubList(_listInsSubs);
-			_listPatPlans=PatPlans.Refresh(_patNum);
 			Lan.F(this);
-			if(_listPatPlans.Count!=1){
+			try {
+				_insPlanChoices=InsPlanChoices.Read(patNum);
+			}
+			catch(ApiException ex) {
+				_apiException=ex;//said when the form is shown, which every caller does while nothing is chosen
 				return;
 			}
-			Relat=_listPatPlans[0].Relationship;
-			InsSubSelected=_listInsSubs.FirstOrDefault(x => x.InsSubNum==_listPatPlans[0].InsSubNum);
-			if(InsSubSelected!=null){
-				InsPlanSelected=InsPlans.GetPlan(InsSubSelected.PlanNum,_listInsPlans);
-			}
-			if(InsSubSelected==null || InsPlanSelected==null) {
-				Relat=0;
-				InsSubSelected=null;
-				InsPlanSelected=null;
-			}
-			//tbPlans.CellDoubleClicked += new OpenPmsDental.ContrTable.CellEventHandler(tbPlans_CellDoubleClicked);
+			InsPlanChoiceSelected=_insPlanChoices.Only;
+			Relat=_insPlanChoices.RelatOfOnly;
 		}
 
 		private void FormInsPlansSelect_Load(object sender, System.EventArgs e) {
+			if(_apiException!=null) {
+				TaskSideWindows.TellNoAnswer(this,_apiException);
+				DialogResult=DialogResult.Cancel;
+				return;
+			}
 			if(!ViewRelat){
 				labelRelat.Visible=false;
 				listRelat.Visible=false;
@@ -65,14 +49,12 @@ namespace OpenPmsDental{
 			if(!ShowNoneButton) {
 				butNone.Visible=false;
 			}
-    }
+		}
 
 		private void FillPlanData(){
 			gridMain.BeginUpdate();
 			gridMain.Columns.Clear();
 			GridColumn col;
-			//col=new ODGridColumn(Lan.g("TableInsPlans","#"),20);
-			//gridMain.Columns.Add(col);
 			col=new GridColumn(Lan.g("TableInsPlans","Subscriber"),140);
 			gridMain.Columns.Add(col);
 			col=new GridColumn(Lan.g("TableInsPlans","Ins Carrier"),100);
@@ -84,33 +66,17 @@ namespace OpenPmsDental{
 			col=new GridColumn(Lan.g("TableInsPlans","Used By"),90);
 			gridMain.Columns.Add(col);
 			gridMain.ListGridRows.Clear();
-			GridRow row;
-			//PatPlan[] patPlanArray;
-			InsPlan insPlan;
-			for(int i=0;i<_listInsSubs.Count;i++) {
-				if(!checkShowPlansNotInUse.Checked && //Only show insurance plans for PatCur.
-					!_listPatPlans.Exists(x => x.InsSubNum==_listInsSubs[i].InsSubNum))
-				{
+			foreach(InsPlanChoice insPlanChoice in _insPlanChoices.Items) {
+				if(!checkShowPlansNotInUse.Checked && !insPlanChoice.IsOfPatient) {//Only show insurance plans of the patient.
 					continue;
 				}
-				row=new GridRow();
-				row.Tag=_listInsSubs[i];
-				//row.Cells.Add((gridMain.Rows.Count+1).ToString());
-				row.Cells.Add(_family.GetNameInFamLF(_listInsSubs[i].Subscriber));
-				insPlan=InsPlans.GetPlan(_listInsSubs[i].PlanNum,_listInsPlans);
-				row.Cells.Add(Carriers.GetName(insPlan.CarrierNum));
-				if(_listInsSubs[i].DateEffective.Year<1880)
-					row.Cells.Add("");
-				else
-					row.Cells.Add(_listInsSubs[i].DateEffective.ToString("d"));
-				if(_listInsSubs[i].DateTerm.Year<1880) {
-					row.Cells.Add("");
-				}
-				else {
-					row.Cells.Add(_listInsSubs[i].DateTerm.ToString("d"));
-				}
-				int countPatPlans=PatPlans.GetCountBySubNum(_listInsSubs[i].InsSubNum);
-				row.Cells.Add(countPatPlans.ToString());
+				GridRow row=new GridRow();
+				row.Tag=insPlanChoice;
+				row.Cells.Add(insPlanChoice.SubscriberName);
+				row.Cells.Add(insPlanChoice.CarrierName);
+				row.Cells.Add(insPlanChoice.DateEffective.Year<1880 ? "" : insPlanChoice.DateEffective.ToString("d"));
+				row.Cells.Add(insPlanChoice.DateTerm.Year<1880 ? "" : insPlanChoice.DateTerm.ToString("d"));
+				row.Cells.Add(insPlanChoice.PatPlanCount.ToString());
 				gridMain.ListGridRows.Add(row);
 			}
 			gridMain.EndUpdate();
@@ -123,38 +89,37 @@ namespace OpenPmsDental{
 		}
 
 		private void gridMain_CellDoubleClick(object sender,OpenPmsDental.UI.ODGridClickEventArgs e) {
+			Choose(e.Row);
+		}
+
+		private void Choose(int idxRow) {
 			if(ViewRelat && listRelat.SelectedIndex==-1) {
-				MessageBox.Show(Lan.g(this,"Please select a relationship first."));
+				MsgBox.Show(this,"Please select a relationship first.");
+				return;
+			}
+			InsPlanChoice insPlanChoice=(InsPlanChoice)gridMain.ListGridRows[idxRow].Tag;
+			if(insPlanChoice.IsPlanGone) {
+				TaskSideWindows.Tell(this,"The insurance plan of this subscriber no longer exists. Please select another one.");
 				return;
 			}
 			if(ViewRelat) {
 				Relat=listRelat.GetSelected<Relat>();
 			}
-			InsSubSelected=(InsSub)gridMain.ListGridRows[e.Row].Tag;
-			InsPlanSelected=InsPlans.GetPlan(InsSubSelected.PlanNum,_listInsPlans);
+			InsPlanChoiceSelected=insPlanChoice;
 			DialogResult=DialogResult.OK;
 		}
 
 		private void butNone_Click(object sender,EventArgs e) {
-			InsPlanSelected=null;
+			InsPlanChoiceSelected=null;
 			DialogResult=DialogResult.OK;
 		}
 
 		private void butOK_Click(object sender, System.EventArgs e) {
 			if(gridMain.GetSelectedIndex()==-1){
-				MessageBox.Show(Lan.g(this,"Please select a plan first."));
+				MsgBox.Show(this,"Please select a plan first.");
 				return;
 			}
-			if(ViewRelat && listRelat.SelectedIndex==-1){
-				MessageBox.Show(Lan.g(this,"Please select a relationship first."));
-				return;
-			}
-			if(ViewRelat){
-				Relat=listRelat.GetSelected<Relat>();
-			}
-			InsSubSelected=(InsSub)gridMain.ListGridRows[gridMain.GetSelectedIndex()].Tag;
-			InsPlanSelected=InsPlans.GetPlan(InsSubSelected.PlanNum,_listInsPlans);
-			DialogResult=DialogResult.OK;
+			Choose(gridMain.GetSelectedIndex());
 		}
 
 	}

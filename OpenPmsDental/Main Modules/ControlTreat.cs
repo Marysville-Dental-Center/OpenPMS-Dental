@@ -11,6 +11,7 @@ using OpenPmsDental.UI;
 using OpenPmsDentalBusiness.HL7;
 using SparksToothChart;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.InsuranceSetup;
 using OpenPmsDentalBusiness.Api.Procs;
 using OpenPmsDentalBusiness.Api.TreatPlansArea;
 using CodeBase;
@@ -2560,23 +2561,24 @@ namespace OpenPmsDental{
 			Claim claim=new Claim();
 			using FormInsPlanSelectFam formInsPlanSelect=new FormInsPlanSelectFam(PatientCur.PatNum); 
 			formInsPlanSelect.ViewRelat=true;
-			if(formInsPlanSelect.InsPlanSelected==null) {//Won't be null if there is only one PatPlan
+			if(formInsPlanSelect.InsPlanChoiceSelected==null) {//Won't be null if there is only one PatPlan
 				formInsPlanSelect.ShowDialog();
 				if(formInsPlanSelect.DialogResult!=DialogResult.OK) {
 					return;
 				}
 			}
+			InsPlanChoice insPlanChoice=formInsPlanSelect.InsPlanChoiceSelected;
 			claim.PatNum=PatientCur.PatNum;
 			claim.ClaimNote="";
 			claim.ClaimStatus="W";
 			claim.DateSent=DateTime.Today;
 			claim.DateSentOrig=DateTime.MinValue;
-			claim.PlanNum=formInsPlanSelect.InsPlanSelected.PlanNum;
-			claim.InsSubNum=formInsPlanSelect.InsSubSelected.InsSubNum;
+			claim.PlanNum=insPlanChoice.PlanNum;
+			claim.InsSubNum=insPlanChoice.InsSubNum;
 			claim.ProvTreat=0;
-			claim.ClaimForm=formInsPlanSelect.InsPlanSelected.ClaimFormNum;
+			claim.ClaimForm=insPlanChoice.ClaimFormNum;
 			claim.MedType=EnumClaimMedType.Dental;
-			if(formInsPlanSelect.InsPlanSelected.IsMedical) {
+			if(insPlanChoice.IsMedical) {
 				claim.MedType=PrefC.GetBool(PrefName.ClaimMedTypeIsInstWhenInsPlanIsMedical) ? EnumClaimMedType.Institutional : EnumClaimMedType.Medical;
 			}
 			List<Procedure> listProceduresSelected=new List<Procedure>();
@@ -2640,7 +2642,7 @@ namespace OpenPmsDental{
 				return;
 			}
 			if(isClaimsAreaServed) {
-				ToolBarMainPreAuthRouted(listProceduresSelected,formInsPlanSelect.InsPlanSelected,formInsPlanSelect.InsSubSelected,formInsPlanSelect.Relat);
+				ToolBarMainPreAuthRouted(listProceduresSelected,insPlanChoice,formInsPlanSelect.Relat);
 				return;
 			}
 			switch(PIn.Enum<ClaimZeroDollarProcBehavior>(PrefC.GetInt(PrefName.ClaimZeroDollarProcBehavior))) {
@@ -2673,7 +2675,7 @@ namespace OpenPmsDental{
 				claim.ProvBill=provider.ProvNumBillingOverride;
 			}
 			//26.2: the billing provider's default claim form, else the treating provider's, when set, takes priority over the plan's.
-			claim.ClaimForm=ClaimFormDefaults.GetClaimFormNumForNewClaim(claim.ProvBill,claim.ProvTreat,formInsPlanSelect.InsPlanSelected.ClaimFormNum);
+			claim.ClaimForm=ClaimFormDefaults.GetClaimFormNumForNewClaim(claim.ProvBill,claim.ProvTreat,insPlanChoice.ClaimFormNum);
 			claim.EmployRelated=YN.No;
 			claim.ClaimType="PreAuth";
 			claim.AttachedFlags="Mail";
@@ -2682,19 +2684,21 @@ namespace OpenPmsDental{
 			claim.PatRelat=formInsPlanSelect.Relat;
 			claim.PlaceService=placeOfService;
 			claim=Claims.GetClaim(Claims.Insert(claim));
+			InsPlan insPlan=InsPlans.GetPlan(insPlanChoice.PlanNum,_listInsPlans);
+			InsSub insSub=InsSubs.GetSub(insPlanChoice.InsSubNum,_listInsSubs);
 			ClaimProc claimProc;
 			ClaimProc claimProcExisting;
 			List<ClaimProc> listClaimProcs=new List<ClaimProc>();
 			List<long> listCodeNums=new List<long>();//List of codeNums that have had their default note added to the claim.
 			for(int i=0;i<listProceduresSelected.Count;i++) {
-				claimProcExisting=ClaimProcs.GetEstimate(_listClaimProcs,listProceduresSelected[i].ProcNum,formInsPlanSelect.InsPlanSelected.PlanNum,formInsPlanSelect.InsSubSelected.InsSubNum);
+				claimProcExisting=ClaimProcs.GetEstimate(_listClaimProcs,listProceduresSelected[i].ProcNum,insPlanChoice.PlanNum,insPlanChoice.InsSubNum);
 				double insPayEst=0;
 				if(claimProcExisting!=null) {
 					insPayEst=claimProcExisting.InsPayEst;
 				}
 				ProcedureCode procedureCode=ProcedureCodes.GetProcCode(listProceduresSelected[i].CodeNum);
 				claimProc=new ClaimProc();
-				ClaimProcs.CreateEst(claimProc,listProceduresSelected[i],formInsPlanSelect.InsPlanSelected,formInsPlanSelect.InsSubSelected,0,insPayEst,false,true);//preauth est
+				ClaimProcs.CreateEst(claimProc,listProceduresSelected[i],insPlan,insSub,0,insPayEst,false,true);//preauth est
 				claimProc.ClaimNum=claim.ClaimNum;
 				claimProc.NoBillIns=(claimProcExisting!=null) ? claimProcExisting.NoBillIns : false;
 				if(CultureInfo.CurrentCulture.Name.EndsWith("CA") && claimProcExisting!=null) {
@@ -2702,10 +2706,10 @@ namespace OpenPmsDental{
 					claimProc.Percentage=claimProcExisting.Percentage;//Used for Canadian preauths with lab procedures.
 				}
 				claimProc.FeeBilled=listProceduresSelected[i].ProcFee;
-				if(formInsPlanSelect.InsPlanSelected.UseAltCode && (procedureCode.AlternateCode1!="")){
+				if(insPlan.UseAltCode && (procedureCode.AlternateCode1!="")){
 					claimProc.CodeSent=procedureCode.AlternateCode1;
 				}
-				else if(formInsPlanSelect.InsPlanSelected.IsMedical && listProceduresSelected[i].MedicalCode!=""){
+				else if(insPlan.IsMedical && listProceduresSelected[i].MedicalCode!=""){
 					claimProc.CodeSent=listProceduresSelected[i].MedicalCode;
 				}
 				else{
@@ -2748,9 +2752,9 @@ namespace OpenPmsDental{
 
 		///<summary>CLAIMS-MOVE-4: the PreAuthorization button's claim through createClaimsFromProcedures (ClaimType PreAuth, the plan, subscriber and
 		///relationship chosen, Source TreatPlan), then Edit Claim on it as a new claim, as the program's code does.</summary>
-		private void ToolBarMainPreAuthRouted(List<Procedure> listProceduresSelected,InsPlan insPlan,InsSub insSub,Relat relat) {
+		private void ToolBarMainPreAuthRouted(List<Procedure> listProceduresSelected,InsPlanChoice insPlanChoice,Relat relat) {
 			OpenPmsDentalBusiness.Api.CreateClaimsFromProceduresRequest createClaimsFromProceduresRequest=OpenPmsDentalBusiness.Api.ApiClaims.MakeCreateRequest(
-				PatientCur.PatNum,listProceduresSelected.Select(x => x.ProcNum),"PreAuth",insPlan.PlanNum,insSub.InsSubNum,relat.ToString(),
+				PatientCur.PatNum,listProceduresSelected.Select(x => x.ProcNum),"PreAuth",insPlanChoice.PlanNum,insPlanChoice.InsSubNum,relat.ToString(),
 				OpenPmsDentalBusiness.Api.ApiClaims.SourceTreatPlan);
 			ClaimsRoutedCreate claimsRoutedCreate=ClaimsAreaRouted.CreateClaims(createClaimsFromProceduresRequest,ClaimsApiQuestionL.Ask);
 			if(claimsRoutedCreate.IsCancelled) {

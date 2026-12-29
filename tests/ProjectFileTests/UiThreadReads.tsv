@@ -323,7 +323,7 @@ FormInsEditPatLog	1
 FormInsHistSetup	3
 FormInsPayFix	4
 FormInsPlan	35
-FormInsPlanSelectFam	6
+FormInsPlanSelectFam	1
 FormInsPlanSubstitution	2
 FormInsPlans	5
 FormInsPlansMerge	2

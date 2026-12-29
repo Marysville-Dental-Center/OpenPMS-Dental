@@ -40,13 +40,14 @@ namespace OpenPmsDental {
 			if(!InsSubs.ValidatePlanNumForList(_listInsSubs.Select(x => x.InsSubNum).ToList())) {//If !isValid, any links should have been fixed and we now need to update our list.
 				_listInsSubs=InsSubs.GetListForSubscriber(_subscriber);
 			}
+			Dictionary<long,int> dictCounts=PatPlans.GetCountsBySubNum(_listInsSubs.Select(x => x.InsSubNum).ToList());
 			for(int i=0;i<_listInsSubs.Count;i++) {
 				insPlan=InsPlans.GetPlan(_listInsSubs[i].PlanNum,listInsPlans);
 				str=InsPlans.GetCarrierName(_listInsSubs[i].PlanNum,listInsPlans);
 				if(insPlan.GroupNum!="") {
 					str+=Lans.g(this," group:")+insPlan.GroupNum;
 				}
-				int countPatPlans=PatPlans.GetCountBySubNum(_listInsSubs[i].InsSubNum);
+				dictCounts.TryGetValue(_listInsSubs[i].InsSubNum,out int countPatPlans);//0 for none
 				if(countPatPlans==0) {
 					str+=" "+Lans.g(this,"(not in use)");
 				}

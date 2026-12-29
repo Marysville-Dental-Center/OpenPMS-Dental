@@ -110,7 +110,7 @@ a scheduler without them sees the patient's portion today).
 `ProcMultiVisits` ("in process"). `ShowAutomatedCommlog` is a preference of the user (`UserOdPrefs`).
 
 **Not in the answer, because only Edit Procedure needs it:** subscribers, plans, benefits and the history of claim lines (steps 4 to 8 of AE's list, 6 to 9 trips). They are loaded at every opening and used only when somebody adds a procedure or opens one.
-Adding goes through `createProcedures`, which works out fees and estimates itself; opening one uses `getProcedureEditData` and `getProcedure`. The windows for choosing a plan ask for `getFamilyModuleInsurance`.
+Adding goes through `createProcedures`, which works out fees and estimates itself; opening one uses `getProcedureEditData` and `getProcedure`. Select Insurance Plan asks for `getInsPlansToChoose` ([READS-INS](READS-INS.md)).
 
 ### A3. `x-changed-by`
 
@@ -144,7 +144,7 @@ Two are answered by the window's answer at no cost and may stay on the spot, bef
 | Double click on a log entry, an e-mail | the row | the row's own GET; then the window as the save's screen |
 | Custom field | the value again, then all | nothing: the answer has it |
 | Lab: choose another case | the patient's cases without an appointment | `listLabCases` by `PatNum` |
-| Insurance: choose a plan | the family's subscribers and plans | `getFamilyModuleInsurance` |
+| Insurance: choose a plan | the family's subscribers and plans | `getInsPlansToChoose`, built ([READS-INS](READS-INS.md)) |
 | Tasks | tasks of this appointment | `listTasks` with `KeyNum` and `ObjectType` (it has both) |
 | Audit trail | security log of five types by `AptNum` | the audit trail's own operation, `ViewAppointmentAuditTrail` |
 | Remove: which appointments would be left empty | 2 to 3 trips | `OtherAppointments` has the numbers; `deleteProcedures` asks |

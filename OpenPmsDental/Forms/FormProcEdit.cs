@@ -13,6 +13,7 @@ using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.InsuranceSetup;
 using OpenPmsDentalBusiness.Api.Procs;
 using OpenPmsDentalBusiness.Api.Speech;
 
@@ -1200,14 +1201,13 @@ namespace OpenPmsDental {
 				return;
 			}
 			using FormInsPlanSelectFam formInsPlanSelect=new FormInsPlanSelectFam(_patient.PatNum);
-			if(formInsPlanSelect.InsPlanSelected==null) {
+			if(formInsPlanSelect.InsPlanChoiceSelected==null) {
 				formInsPlanSelect.ShowDialog();
 				if(formInsPlanSelect.DialogResult==DialogResult.Cancel){
 					return;
 				}
 			}
-			InsPlan insPlan=formInsPlanSelect.InsPlanSelected;
-			InsSub insSub=formInsPlanSelect.InsSubSelected;
+			InsPlanChoice insPlanChoice=formInsPlanSelect.InsPlanChoiceSelected;
 			if(!Routed_TryStoreFirst()) {//MA-ROUTE-PROC, FormProcEdit.Routed.cs
 				return;
 			}
@@ -1216,7 +1216,7 @@ namespace OpenPmsDental {
 			bool isServed=IsClaimsAreaServedNow();
 			ClaimProc claimProcServed=null;
 			if(isServed) {
-				claimProcServed=ClaimsLeftoversRouted.AddEstimate(_procedure,PIn.Double(textProcFee.Text),insPlan.PlanNum,insSub.InsSubNum,
+				claimProcServed=ClaimsLeftoversRouted.AddEstimate(_procedure,PIn.Double(textProcFee.Text),insPlanChoice.PlanNum,insPlanChoice.InsSubNum,
 					ListClaimProcHists!=null,ClaimProcs.GetOneClaimProc,out string errorText);
 				if(claimProcServed==null) {
 					MessageBox.Show(this,errorText);
@@ -1225,7 +1225,7 @@ namespace OpenPmsDental {
 			}
 			_listClaimProcs=ClaimProcs.RefreshForProc(_procedure.ProcNum);
 			ClaimProc claimProcForProcInsPlan=_listClaimProcs
-				.Where(x => x.PlanNum == insPlan.PlanNum && x.Status != ClaimProcStatus.Preauth && !x.IsOverpay)
+				.Where(x => x.PlanNum == insPlanChoice.PlanNum && x.Status != ClaimProcStatus.Preauth && !x.IsOverpay)
 				.FirstOrDefault();
 			ClaimProc claimProc = new ClaimProc();
 			BlueBookEstimateData blueBookEstimateData=new BlueBookEstimateData(_listInsPlans,_listInsSubs,_listPatPlans,new List<Procedure>{_procedure},_listSubstitutionLinks);
@@ -1239,8 +1239,9 @@ namespace OpenPmsDental {
 				claimProc.IsNew=false;
 			}
 			else {
+				InsPlan insPlan=InsPlans.GetPlan(insPlanChoice.PlanNum,_listInsPlans);
 				List<Benefit> listBenefits = Benefits.Refresh(_listPatPlans,_listInsSubs);
-				ClaimProcs.CreateEst(claimProc,_procedure,insPlan,insSub);
+				ClaimProcs.CreateEst(claimProc,_procedure,insPlan,new InsSub { InsSubNum=insPlanChoice.InsSubNum,PlanNum=insPlanChoice.PlanNum });//only its number is used
 				if(insPlan.PlanType=="c") {//capitation
 					double procFee = PIn.Double(textProcFee.Text);
 					claimProc.BaseEst=procFee;
@@ -1261,7 +1262,7 @@ namespace OpenPmsDental {
 					claimProc.WriteOff=claimProc.WriteOffEst;
 					ClaimProcs.Update(claimProc);
 				}
-				long patPlanNum = PatPlans.GetPatPlanNum(insSub.InsSubNum,_listPatPlans);
+				long patPlanNum = PatPlans.GetPatPlanNum(insPlanChoice.InsSubNum,_listPatPlans);
 				if(patPlanNum > 0) {
 					double paidOtherInsTotal = ClaimProcs.GetPaidOtherInsTotal(claimProc,_listPatPlans);
 					double writeOffOtherIns = ClaimProcs.GetWriteOffOtherIns(claimProc,_listPatPlans);

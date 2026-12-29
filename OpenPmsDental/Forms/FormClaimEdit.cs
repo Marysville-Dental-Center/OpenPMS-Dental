@@ -1702,8 +1702,8 @@ namespace OpenPmsDental{
 			if(formInsPlanSelect.DialogResult!=DialogResult.OK){
 				return;
 			}
-			_claim.PlanNum2=formInsPlanSelect.InsPlanSelected.PlanNum;
-			_claim.InsSubNum2=formInsPlanSelect.InsSubSelected.InsSubNum;
+			_claim.PlanNum2=formInsPlanSelect.InsPlanChoiceSelected.PlanNum;
+			_claim.InsSubNum2=formInsPlanSelect.InsPlanChoiceSelected.InsSubNum;
 			textPlan2.Text=InsPlans.GetDescript(_claim.PlanNum2,_family,_listInsPlans,_claim.InsSubNum2,_listInsSubs);
 			if(textPlan2.Text==""){
 				comboPatRelat2.Visible=false;
