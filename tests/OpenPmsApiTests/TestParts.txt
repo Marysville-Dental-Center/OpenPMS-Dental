@@ -12,9 +12,11 @@
 1 OpenPmsApi.Tests.ClaimsToSendClinicsWindowTests
 1 OpenPmsApi.Tests.ClinicalEhrTests
 1 OpenPmsApi.Tests.CommClientTests
+1 OpenPmsApi.Tests.DepositReadTests
 1 OpenPmsApi.Tests.DictationKeptTests
 1 OpenPmsApi.Tests.DictationNoteWindowTests
 1 OpenPmsApi.Tests.FamilyModuleTests
+1 OpenPmsApi.Tests.InsurancePaymentReadTests
 1 OpenPmsApi.Tests.LedgerPaymentTests
 1 OpenPmsApi.Tests.PatientListWindowTests
 1 OpenPmsApi.Tests.PatientSearchTests
@@ -25,6 +27,7 @@
 1 OpenPmsApi.Tests.SheetsRouteTests
 1 OpenPmsApi.Tests.TasksMailWindowTests
 1 OpenPmsApi.Tests.TextLimitWindowTests
+1 OpenPmsApi.Tests.TreatModuleTests
 2 OpenPmsApi.Tests.ApiEventsTests
 2 OpenPmsApi.Tests.ApiReconnectTests
 2 OpenPmsApi.Tests.ApiScreenRefreshTests

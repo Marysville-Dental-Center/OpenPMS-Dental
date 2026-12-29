@@ -50,7 +50,7 @@ namespace OpenPmsApi.Tests {
 					_arrayPatNums=new[] { treatDb.Tina.PatNum,treatDb.Dave.PatNum };
 					Dictionary<long,JsonObject?> dictAnswers=_arrayPatNums.ToDictionary(x => x,x => TreatDb.GetAnswer(x,DateTime.Today));
 					funcGetAnswer=x => dictAnswers[x];
-					new DataConnection().SetDb(readRig.Database,dbName,"root","","","",DatabaseType.MySql,true,DevDbTls.GetSslCa("127.0.0.1"));
+					new DataConnection().SetDb(readRig.Database,ScratchDb.GetDatabase(dbName),"root","","","",DatabaseType.MySql,true,DevDbTls.GetSslCa("127.0.0.1"));
 				}
 				B.Security.CurUser=new B.Userod { UserNum=7,UserName="Example" };
 				PracticeClock.FuncGetPracticeTimeOverride=() => new ApiPracticeTime(TimeZoneInfo.Local,true);
