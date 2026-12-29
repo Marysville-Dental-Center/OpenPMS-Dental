@@ -28,6 +28,9 @@ namespace OpenPmsDental {
 			if(speechDevice==null || action=="") {
 				return;
 			}
+			if(PressWhilePerioOpens(action,speechDevice.ProvNum)) {
+				return;
+			}
 			long patNum=_desk.PatNumSelected;
 			string modeBefore=GetButtonMode();
 			DictationButtonContext dictationButtonContext=new DictationButtonContext { Devices=_listDevices,ModeUnderWay=modeBefore,
@@ -214,6 +217,7 @@ namespace OpenPmsDental {
 		///<summary>Another mode's button: the mode under way ends as its own button ends it. A note's recording is sent, and what was said to the Perio Chart or the
 		///Chart is still entered.</summary>
 		private void EndMode() {
+			EndPerioOpening();
 			if(IsPerioUnderWay()) {
 				StopPerio(_perioPlace!);
 			}

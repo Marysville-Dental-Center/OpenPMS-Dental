@@ -88,6 +88,7 @@ namespace OpenPmsApi.Tests {
 		public Form Window => throw new NotSupportedException();
 		public long PatNum { get; set; }=DictationRig.PatNum;
 		public PerioVoiceSession Session => _session!;
+		public bool IsOpening => _session==null;
 		public string GetQuestion(bool canAddExam) {
 			IsExamToAdd=canAddExam && !HasExamToday;
 			return IsExamToAdd ? "" : Question;
@@ -308,6 +309,127 @@ namespace OpenPmsApi.Tests {
 		#endregion On the screen
 
 		#region The worn microphone
+		///<summary>READS-CHART: the worn Perio button opened a window whose exams are still coming.</summary>
+		private static FakePerioPlace PressForAnOpeningWindow(DictationHostRig rig) {
+			rig.WearDevices();
+			rig.Host.Start();
+			FakePerioPlace place=new FakePerioPlace();
+			rig.Desk.PerioOpened=place;
+			rig.Press(DictationHostRig.ButtonPerio);//comes back at once: nothing waits on this thread
+			Assert.AreEqual(1,rig.Desk.ListOpened.Count);
+			Assert.AreEqual(0,rig.ListTones.Count,"Neither started nor refused yet.");
+			return place;
+		}
+
+		[TestMethod]
+		public void PerioOpening_StartsOnceTheExamsAreThere() {
+			using DictationHostRig rig=new DictationHostRig();
+			FakePerioPlace place=PressForAnOpeningWindow(rig);
+			rig.Rig.Clock.Advance(TimeSpan.FromSeconds(19));
+			place.Open(rig.Host);
+			rig.Pump();
+			Assert.AreEqual(PerioVoiceState.Listening,place.Session.State);
+			CollectionAssert.AreEqual(new[] { Tone.Started },rig.ListTones);
+			rig.Rig.Clock.Advance(TimeSpan.FromSeconds(60));
+			Assert.AreEqual(PerioVoiceState.Listening,place.Session.State,"The time of the wait is over with the wait.");
+		}
+
+		///<summary>No microphone opens long after the press; it is said, once, when the time is up and not when the exams come.</summary>
+		[TestMethod]
+		public void PerioOpening_ThatTakesTooLong_IsRefusedWithItsReason() {
+			using DictationHostRig rig=new DictationHostRig();
+			FakePerioPlace place=PressForAnOpeningWindow(rig);
+			rig.Rig.Clock.Advance(TimeSpan.FromSeconds(20));
+			rig.Pump();
+			CollectionAssert.AreEqual(new[] { Tone.NotStarted },rig.ListTones);
+			Assert.AreEqual(DictationHost.TextPerioTooLong,rig.Desk.Window.Flow.StatusText);
+			place.Open(rig.Host);
+			rig.Pump();
+			Assert.IsFalse(place.Session.IsOn);
+			Assert.AreEqual(1,rig.ListTones.Count);
+		}
+
+		///<summary>The window closes, by the user or because another patient was selected.</summary>
+		[TestMethod]
+		public void PerioOpening_EndsAtOnce_WhenTheWindowCloses() {
+			using DictationHostRig rig=new DictationHostRig();
+			FakePerioPlace place=PressForAnOpeningWindow(rig);
+			rig.Host.PerioOpeningClosed(new FakePerioPlace());
+			Assert.AreEqual(0,rig.ListTones.Count,"Another window.");
+			rig.Host.PerioOpeningClosed(place);
+			CollectionAssert.AreEqual(new[] { Tone.NotStarted },rig.ListTones);
+			rig.Rig.Clock.Advance(TimeSpan.FromSeconds(60));
+			rig.Pump();
+			Assert.AreEqual(1,rig.ListTones.Count,"Said once.");
+		}
+
+		[TestMethod]
+		public void PerioOpening_NeverStartsForAnotherPatient() {
+			using DictationHostRig rig=new DictationHostRig();
+			FakePerioPlace place=PressForAnOpeningWindow(rig);
+			rig.Desk.PatNumSelected=DictationRig.PatNum+1;
+			place.Open(rig.Host);
+			rig.Pump();
+			Assert.IsFalse(place.Session.IsOn);
+			CollectionAssert.AreEqual(new[] { Tone.NotStarted },rig.ListTones);
+			Assert.AreEqual(DictationTexts.PressAgain,rig.Desk.Window.Flow.StatusText);
+		}
+
+		[TestMethod]
+		public void PerioOpening_ButtonsPressedMeanwhile_AreHeard() {
+			using DictationHostRig rig=new DictationHostRig();
+			FakePerioPlace place=PressForAnOpeningWindow(rig);
+			rig.Press(DictationHostRig.ButtonUndo);
+			rig.Press(DictationHostRig.ButtonPause);
+			CollectionAssert.AreEqual(new[] { Tone.NotStarted,Tone.NotStarted },rig.ListTones,"Nothing to act on yet.");
+			rig.Press(DictationHostRig.ButtonPerio);
+			Assert.AreEqual(Tone.Ended,rig.ListTones.Last(),"The same button ends the start.");
+			place.Open(rig.Host);
+			rig.Pump();
+			Assert.IsFalse(place.Session.IsOn);
+			Assert.AreEqual(3,rig.ListTones.Count);
+		}
+
+		[TestMethod]
+		public void PerioOpening_AnotherProvidersButton_IsRefused_AndTheStartGoesOn() {
+			using DictationHostRig rig=new DictationHostRig();
+			SpeechDevice speechDevice=new SpeechDevice { DeviceKey="usb:other",Name="Other buttons",Kind=DictationDevices.KindButtons,ProvNum=5 };
+			speechDevice.Buttons.Add(new SpeechDeviceButton { Button=DictationHostRig.ButtonPerio,Action=SpeechButtonActions.Perio });
+			rig.Rig.Fake.ListDevices.Add(speechDevice);
+			FakePerioPlace place=PressForAnOpeningWindow(rig);
+			rig.Buttons.Press("usb:other",DictationHostRig.ButtonPerio);
+			CollectionAssert.AreEqual(new[] { Tone.NotStarted },rig.ListTones);
+			Assert.AreEqual(DictationButtons.TextOtherProvider,rig.Desk.Window.Flow.StatusText);
+			place.Open(rig.Host);
+			rig.Pump();
+			Assert.AreEqual(PerioVoiceState.Listening,place.Session.State);
+		}
+
+		///<summary>The last mode asked for is the one that starts.</summary>
+		[TestMethod]
+		public void PerioOpening_AnotherModesButton_StartsThatOne() {
+			using DictationHostRig rig=new DictationHostRig();
+			FakePerioPlace place=PressForAnOpeningWindow(rig);
+			rig.Records.VisitNote=DictationHostRig.GroupNote(777);
+			rig.Desk.PlaceOpened=new FakeNotePlace(DictationHostRig.GroupNote(777));
+			rig.Press(DictationHostRig.ButtonNote);
+			place.Open(rig.Host);
+			rig.Pump();
+			Assert.IsFalse(place.Session.IsOn);
+			Assert.IsTrue(rig.Desk.Window.Flow.MustAskOnClose,"The note is recorded.");
+		}
+
+		[TestMethod]
+		public void PerioOpening_EndsWithTheSignIn() {
+			using DictationHostRig rig=new DictationHostRig();
+			FakePerioPlace place=PressForAnOpeningWindow(rig);
+			rig.Host.Stop();
+			rig.Rig.Clock.Advance(TimeSpan.FromSeconds(60));
+			rig.Pump();
+			Assert.AreEqual(0,rig.ListTones.Count);
+			Assert.IsFalse(rig.Host.IsPerioOn(place));
+		}
+
 		[TestMethod]
 		public void Perio_OpensTheSelectedPatientsChart_AndEndsWithTheSameButton() {
 			using DictationHostRig rig=new DictationHostRig();

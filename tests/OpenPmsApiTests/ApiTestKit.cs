@@ -2,6 +2,7 @@
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
+using System.Threading;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net.Http;
@@ -119,8 +120,59 @@ namespace OpenPmsApi.Tests {
 		}
 
 		public void Advance(TimeSpan timeSpan) {
+			List<ManualTimer> listTimersDue;
 			lock(_lock) {
 				_dateTimeNow+=timeSpan;
+				listTimersDue=_listTimers.FindAll(x => x.Due<=_dateTimeNow);
+				listTimersDue.ForEach(x => _listTimers.Remove(x));
+			}
+			listTimersDue.ForEach(x => x.Callback(x.State));
+		}
+
+		private readonly List<ManualTimer> _listTimers=new List<ManualTimer>();
+
+		///<summary>Runs once, on the thread that advances the time past it.</summary>
+		public override ITimer CreateTimer(TimerCallback callback,object? state,TimeSpan dueTime,TimeSpan period) {
+			if(period!=Timeout.InfiniteTimeSpan) {
+				throw new NotSupportedException("One time only; TimersClock has the others.");
+			}
+			ManualTimer manualTimer=new ManualTimer(this,callback,state);
+			manualTimer.Change(dueTime,period);
+			return manualTimer;
+		}
+
+		private sealed class ManualTimer:ITimer {
+			private readonly ManualTimeProvider _manualTimeProvider;
+			public readonly TimerCallback Callback;
+			public readonly object? State;
+			public DateTimeOffset Due;
+
+			public ManualTimer(ManualTimeProvider manualTimeProvider,TimerCallback callback,object? state) {
+				_manualTimeProvider=manualTimeProvider;
+				Callback=callback;
+				State=state;
+			}
+
+			public bool Change(TimeSpan dueTime,TimeSpan period) {
+				lock(_manualTimeProvider._lock) {
+					_manualTimeProvider._listTimers.Remove(this);
+					if(dueTime!=Timeout.InfiniteTimeSpan) {
+						Due=_manualTimeProvider._dateTimeNow+dueTime;
+						_manualTimeProvider._listTimers.Add(this);
+					}
+				}
+				return true;
+			}
+
+			public void Dispose() {
+				lock(_manualTimeProvider._lock) {
+					_manualTimeProvider._listTimers.Remove(this);
+				}
+			}
+
+			public System.Threading.Tasks.ValueTask DisposeAsync() {
+				Dispose();
+				return default;
 			}
 		}
 

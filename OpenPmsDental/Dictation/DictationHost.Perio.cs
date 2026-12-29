@@ -64,6 +64,21 @@ namespace OpenPmsDental {
 				_isPerioExamAdded=false;
 			};
 			perioVoicePlace.Session.Ended+=() => PerioEnded(perioVoicePlace);
+			PerioOpening? perioOpening=_perioOpening;
+			if(perioOpening==null || !ReferenceEquals(perioOpening.Place,perioVoicePlace)) {
+				return;
+			}
+			_parts.ActionInvoke(() => {//once the window is done with its own part
+				if(!ReferenceEquals(_perioOpening,perioOpening)) {
+					return;//ended meanwhile, which was heard then
+				}
+				EndPerioOpening();
+				if(_desk.PatNumSelected!=perioVoicePlace.PatNum) {
+					Refuse(DictationTexts.PressAgain);
+					return;
+				}
+				StartPerioFromButton(perioVoicePlace,perioOpening.ProvNumPressed);
+			});
 		}
 
 		///<summary>The window closes. isLastWordsLost: something said last is not on the chart, and nobody sees the window any more: it is said once the program
@@ -210,13 +225,86 @@ namespace OpenPmsDental {
 			}
 		}
 
+		///<summary>READS-CHART: how long a press of the worn Perio button holds for a window whose exams are still coming. Our own value: long enough for a slow answer, and short enough that the
+		///microphone never opens when whoever pressed has gone on to something else.</summary>
+		private static readonly TimeSpan _timeSpanPerioOpening=TimeSpan.FromSeconds(20);
+		public const string TextPerioTooLong="The Perio Chart took too long to open. Please press the button again once its exams are shown.";
+
+		///<summary>A press of the worn Perio button that goes on once the window has its exams. Nothing waits for it: it is kept here until AddPerio, or until it ends.</summary>
+		private sealed class PerioOpening {
+			public readonly IPerioVoicePlace Place;
+			public readonly long ProvNumPressed;
+			public System.Threading.ITimer? Timer;
+
+			public PerioOpening(IPerioVoicePlace perioVoicePlace,long provNumPressed) {
+				Place=perioVoicePlace;
+				ProvNumPressed=provNumPressed;
+			}
+		}
+
+		private PerioOpening? _perioOpening;
+
+		private void BeginPerioOpening(IPerioVoicePlace perioVoicePlace,long provNumPressed) {
+			EndPerioOpening();
+			PerioOpening perioOpening=new PerioOpening(perioVoicePlace,provNumPressed);
+			_perioOpening=perioOpening;
+			perioOpening.Timer=_parts.TimeProvider.CreateTimer(_ => _parts.ActionInvoke(() => {
+				if(ReferenceEquals(_perioOpening,perioOpening)) {
+					EndPerioOpening();
+					Refuse(TextPerioTooLong);
+				}
+			}),null,_timeSpanPerioOpening,System.Threading.Timeout.InfiniteTimeSpan);
+		}
+
+		///<summary>Without a word: whoever ends it says why.</summary>
+		private void EndPerioOpening() {
+			_perioOpening?.Timer?.Dispose();
+			_perioOpening=null;
+		}
+
+		///<summary>A worn button pressed while the exams are coming. Perio again ends the start, as while its microphone is looked for; Undo, Back, Next Tooth and Pause have nothing to act on yet and are
+		///refused with the tone, over the window that says that it is loading. True: done with. Another mode's button goes on as always, and its start ends this one (EndMode).</summary>
+		private bool PressWhilePerioOpens(string action,long provNumPressed) {
+			if(_perioOpening==null || (SpeechButtonActions.IsMode(action) && action!=SpeechButtonActions.Perio)) {
+				return false;
+			}
+			if(provNumPressed!=0 && _perioOpening.ProvNumPressed!=0 && provNumPressed!=_perioOpening.ProvNumPressed) {
+				Refuse(DictationButtons.TextOtherProvider);
+				return true;
+			}
+			NoteActivity();
+			if(action==SpeechButtonActions.Perio) {
+				EndPerioOpening();
+				PlayTone(DictationTone.Ended);
+				return true;
+			}
+			PlayTone(DictationTone.NotStarted);
+			return true;
+		}
+
+		///<summary>The window closed before its exams came: by the user, or by the program for another patient.</summary>
+		public void PerioOpeningClosed(IPerioVoicePlace perioVoicePlace) {
+			if(_perioOpening!=null && ReferenceEquals(_perioOpening.Place,perioVoicePlace)) {
+				EndPerioOpening();
+				PlayTone(DictationTone.NotStarted);
+			}
+		}
+
 		///<summary>The worn microphone's Perio: the Perio Chart of the selected patient, opened where it is not open yet, and voice charting in it.</summary>
 		private void StartPerioWithButton(long patNum,long provNumPressed) {
 			IPerioVoicePlace? perioVoicePlace=_desk.OpenPerioChart(patNum);
+			if(perioVoicePlace!=null && perioVoicePlace.PatNum==patNum && perioVoicePlace.IsOpening) {
+				BeginPerioOpening(perioVoicePlace,provNumPressed);
+				return;//it goes on as soon as the exams are there (AddPerio)
+			}
 			if(perioVoicePlace==null || perioVoicePlace.PatNum!=patNum || !_listPerioPlaces.Contains(perioVoicePlace)) {
 				Refuse(TextPerioNotOpened);
 				return;
 			}
+			StartPerioFromButton(perioVoicePlace,provNumPressed);
+		}
+
+		private void StartPerioFromButton(IPerioVoicePlace perioVoicePlace,long provNumPressed) {
 			string problem=StartPerio(perioVoicePlace,provNumPressed,canAddExam:true);
 			if(problem!="") {
 				PlayTone(DictationTone.NotStarted);
@@ -226,6 +314,7 @@ namespace OpenPmsDental {
 
 		///<summary>Log off, or a window the program closes by force: no answer is applied after this.</summary>
 		private void StopPerioNow() {
+			EndPerioOpening();
 			IPerioVoicePlace? perioVoicePlace=_perioPlace;
 			_perioPlace=null;
 			if(perioVoicePlace==null) {

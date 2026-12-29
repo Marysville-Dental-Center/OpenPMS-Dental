@@ -38,6 +38,8 @@ namespace OpenPmsDental {
 		Form Window { get; }
 		long PatNum { get; }
 		PerioVoiceSession Session { get; }
+		///<summary>READS-CHART: the window is open and its exams are still coming; there is no Session yet. It is added to the host (AddPerio) once they are there.</summary>
+		bool IsOpening => false;
 		///<summary>What stands in the way of starting now, shown in the window with its choices (the exam selected is not today's): "" when nothing does.
 		///canAddExam: the worn Perio button was pressed, so that no exam of today is no question while the user may add one (IsExamToAdd).</summary>
 		string GetQuestion(bool canAddExam);
