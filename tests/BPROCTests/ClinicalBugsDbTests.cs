@@ -2074,5 +2074,39 @@ namespace BPROCTests {
 				+")+(SELECT COUNT(*) FROM drugmanufacturer WHERE DrugManufacturerNum="+drugManufacturer.DrugManufacturerNum+")"));
 		}
 		#endregion Lists of the setup (bug 127)
+
+		#region Tobacco cessation (READS-CLINICAL, C1)
+		///<summary>The note of a cessation medication stood in the column Declined, and the row was sorted as one that was declined.</summary>
+		[TestMethod]
+		public void CessationMedication_ItsNoteIsInDocumentation_AndNotUnderDeclined() {
+			Patient patient=Patients.GetPat(NewPatient());
+			const long RXCUI=999000111;
+			DataCore.NonQ("INSERT INTO rxnorm (RxCui,MmslCode,Description) VALUES ('"+RXCUI+"','','Samplenicotine 14 mg patch')");
+			long ehrCodeNum=OpenPmsDentalBusiness.Crud.EhrCodeCrud.Insert(new EhrCode { MeasureIds="",ValueSetName="Synthetic",ValueSetOID=CqmCatalog.OID_TOBACCO_PHARMACOTHERAPY,QDMCategory="",CodeValue=RXCUI.ToString(),
+				Description="Samplenicotine 14 mg patch",CodeSystem="RXNORM",CodeSystemOID="" });
+			OpenPmsDentalBusiness.Crud.MedicationPatCrud.Insert(new MedicationPat { PatNum=patient.PatNum,RxCui=RXCUI,MedDescript="Samplenicotine",PatNote="One patch a day",DateStart=new DateTime(2026,3,4) });
+			EhrCodes.UpdateList();
+			try {
+				WindowRig.Run(() => {
+					using FormMedical formMedical=new FormMedical(PatientNotes.Refresh(patient.PatNum,patient.Guarantor),patient);
+					using FormEhrPatientSmoking formEhrPatientSmoking=new FormEhrPatientSmoking { PatCur=patient };
+					foreach(Form form in new Form[] { formMedical,formEhrPatientSmoking }) {
+						WindowRig.Call(form,"FillGridInterventions");
+						GridOD gridOD=WindowRig.Get<GridOD>(form,"gridInterventions");
+						Assert.AreEqual(1,gridOD.ListGridRows.Count,form.Name);
+						Dictionary<string,string> dictCells=Enumerable.Range(0,gridOD.Columns.Count).ToDictionary(x => gridOD.Columns[x].Heading,x => gridOD.ListGridRows[0].Cells[x].Text);
+						Assert.AreEqual("Samplenicotine 14 mg patch",dictCells["Description"],form.Name);
+						Assert.AreEqual("",dictCells["Declined"],form.Name);
+						Assert.AreEqual("One patch a day",dictCells["Documentation"],form.Name);
+					}
+				});
+			}
+			finally {
+				DataCore.NonQ("DELETE FROM rxnorm WHERE RxCui='"+RXCUI+"'");
+				DataCore.NonQ("DELETE FROM ehrcode WHERE EhrCodeNum="+ehrCodeNum);
+				EhrCodes.UpdateList();
+			}
+		}
+		#endregion Tobacco cessation (READS-CLINICAL, C1)
 	}
 }

@@ -1414,6 +1414,7 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - Lab Orders, Import: when a provider imports, the imported order is marked as entered by the provider, not another one of the list.
 - Lab import: a message with the number of an order in another patient's chart moves that order to the patient you chose, as before. Now a message says from whose chart it was taken and how many of its images stayed there (look at
   them, and move them in Images or detach them), and the Audit Trail of both patients has a line.
+- Medical and EHR, Tobacco Use: the note of a medication to stop smoking stands under Documentation. It stood under Declined, as if the patient had declined the medication.
 - Medical Labs: the one-time reading of old messages keeps the labs whose message cannot be read; it deleted them.
 - Medical Labs: a lab without results can be deleted; it ended with an error.
 - Medical Labs: a lab or a result that came without a status is shown without one. It showed as Corrected, and choosing another ordering provider stored that.

@@ -1100,6 +1100,7 @@ namespace OpenPmsDental {
 				row.Cells.Add(listMedDates.Count==0?"":string.Join(" - ",listMedDates));
 				row.Cells.Add(InterventionCodeSet.TobaccoCessation.ToString()+" Medication");
 				row.Cells.Add(RxNorms.GetDescByRxCui(listMedicationPats[i].RxCui.ToString()));
+				row.Cells.Add("");//a medication in the list was not declined
 				row.Cells.Add(listMedicationPats[i].PatNote);
 				row.Tag=listMedicationPats[i];
 				listRows.Add(row);
