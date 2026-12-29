@@ -2,7 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ReportsArea;
 using System.Linq;
+using ApiException=OpenPmsDentalBusiness.Api.ApiException;
+using ReportRunRequest=OpenPmsDentalBusiness.Api.ReportRunRequest;
 
 namespace OpenPmsDental {
 	/// <summary></summary>
@@ -49,7 +52,11 @@ namespace OpenPmsDental {
 					listClinicNums.Add(Clinics.ClinicNum);
 				}
 				//Run for all providers and the currently selected day
-				List<long> aptNums=RpRouting.GetRouting(DateSelected,emptyProvNumList,listClinicNums);
+				List<long> aptNums=GetAptNums(DateSelected,emptyProvNumList,listClinicNums,PrefC.HasClinicsEnabled ? listClinicNums : null);
+				if(aptNums==null) {
+					DialogResult=DialogResult.Cancel;
+					return;
+				}
 				PrintRoutingSlipsForAppts(aptNums);
 				DialogResult=DialogResult.OK;
 				return;
@@ -142,6 +149,28 @@ namespace OpenPmsDental {
 			}
 		}
 
+		///<summary>The day's appointments, from the database or through the OpenPMS API. listClinicNumsAsked: for the API, null for all that the user may see. Null when the user cancelled or was told why not.</summary>
+		private static List<long> GetAptNums(DateTime dateDay,List<long> listProvNums,List<long> listClinicNums,List<long> listClinicNumsAsked) {
+			if(!ReportRuns.IsByApi("RoutingSlips")) {
+				return RpRouting.GetRouting(dateDay,listProvNums,listClinicNums);
+			}
+			ReportAnswer reportAnswer=ReportRunL.Run("RoutingSlips",new ReportRunRequest {
+				AsOf=DateOnly.FromDateTime(dateDay),
+				ProvNums=listProvNums.Count==0 ? null : listProvNums,
+				ClinicNums=listClinicNumsAsked
+			});
+			if(reportAnswer==null) {
+				return null;
+			}
+			try {
+				return reportAnswer.GetTable("Appointments").Rows.Select(x => x.GetNum("AptNum")).ToList();
+			}
+			catch(ApiException ex) {//an answer without a column
+				ReportRunL.Tell("RoutingSlips",ex);
+				return null;
+			}
+		}
+
 		private void PrintRoutingSlipsForAppts(List<long> listAptNums) {
 			SheetDef sheetDef;
 			List<SheetDef> customSheetDefs=SheetDefs.GetCustomForType(SheetTypeEnum.RoutingSlip);
@@ -187,7 +216,10 @@ namespace OpenPmsDental {
 					listClinicNums=listClin.SelectedIndices.Select(x => _listClinics[x].ClinicNum).ToList();
 				}
 			}
-			List<long> aptNums=RpRouting.GetRouting(date,listProvNums,listClinicNums);
+			List<long> aptNums=GetAptNums(date,listProvNums,listClinicNums,!PrefC.HasClinicsEnabled || checkClinAll.Checked ? null : listClinicNums);
+			if(aptNums==null) {
+				return;
+			}
 			PrintRoutingSlipsForAppts(aptNums);
 			DialogResult=DialogResult.OK;
 		}

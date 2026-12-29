@@ -2,12 +2,16 @@ using System;
 using System.Collections.Generic;
 using System.Data;
 using System.Drawing;
+using System.Globalization;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ReportsArea;
 using OpenPmsDental.ReportingComplex;
 using CodeBase;
 using System.Linq;
 using OpenPmsDental.UI;
+using ApiException=OpenPmsDentalBusiness.Api.ApiException;
+using ReportRunRequest=OpenPmsDentalBusiness.Api.ReportRunRequest;
 
 namespace OpenPmsDental{
 ///<summary></summary>
@@ -136,7 +140,24 @@ namespace OpenPmsDental{
 
 		private void CreateGrouped() {
 			ReportComplex report=new ReportComplex(true,false);
-			DataTable table=RpProcSheet.GetGroupedTable(date1.SelectionStart,date2.SelectionStart,_listProvNums,_listClinicNums,textCode.Text,checkAllProv.Checked);
+			ReportAnswer reportAnswer=null;//null: read from the database
+			DataTable table=new DataTable();
+			if(ReportRuns.IsByApi("ProductionByProcedure")) {
+				reportAnswer=ReportRunL.Run("ProductionByProcedure",new ReportRunRequest {
+					DateFrom=DateOnly.FromDateTime(date1.SelectionStart),
+					DateTo=DateOnly.FromDateTime(date2.SelectionStart),
+					ProvNums=checkAllProv.Checked ? null : _listProvNums,
+					ClinicNums=!PrefC.HasClinicsEnabled || checkAllClin.Checked ? null : _listClinicNums,
+					Text=textCode.Text=="" ? null : textCode.Text
+				});
+				if(reportAnswer==null) {
+					return;
+				}
+				report.AsOfText=reportAnswer.GetAsOfText();
+			}
+			else {
+				table=RpProcSheet.GetGroupedTable(date1.SelectionStart,date2.SelectionStart,_listProvNums,_listClinicNums,textCode.Text,checkAllProv.Checked);
+			}
 			string subtitleProvs=ConstructProviderSubtitle();
 			string subtitleClinics=ConstructClinicSubtitle();
 			Font font=new Font("Tahoma",9);
@@ -151,15 +172,23 @@ namespace OpenPmsDental{
 			if(PrefC.HasClinicsEnabled) {
 				report.AddSubTitle("Clinics",subtitleClinics,fontSubTitle);
 			}
-			QueryObject query=report.AddQuery(table,Lan.g(this,"Date")+": "+DateTime.Today.ToString("d"));
-			query.AddColumn(Lan.g(this,"Category"),150,FieldValueType.String,font);
-			query.AddColumn(Lan.g(this,"Code"),130,FieldValueType.String,font);
-			query.AddColumn(Lan.g(this,"Description"),140,FieldValueType.String,font);
-			query.AddColumn(Lan.g(this,"Quantity"),60,FieldValueType.Integer,font);
-			query.GetColumnDetail(Lan.g(this,"Quantity")).ContentAlignment=ContentAlignment.MiddleRight;
-			query.AddColumn(Lan.g(this,"Average Fee"),110,FieldValueType.String,font);
-			query.GetColumnDetail(Lan.g(this,"Average Fee")).ContentAlignment=ContentAlignment.MiddleRight;
-			query.AddColumn(Lan.g(this,"Total Fees"),110,FieldValueType.Number,font);
+			try {
+				string title=Lan.g(this,"Date")+": "+DateTime.Today.ToString("d");
+				ReportAnswerTable reportAnswerTable=reportAnswer?.GetTable("Codes");
+				QueryObject query=reportAnswer==null ? report.AddQuery(table,title) : report.AddQuery(reportAnswerTable,title);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,Lan.g(this,"Category"),150,x => Defs.GetDef(DefCat.ProcCodeCats,x.GetNum("CategoryDefNum"))?.ItemName??Lans.g("FormRpProcSheet","Unassigned"),font);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,Lan.g(this,"Code"),130,"ProcCode",FieldValueType.String,font);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,Lan.g(this,"Description"),140,"Descript",FieldValueType.String,font);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,Lan.g(this,"Quantity"),60,"ProcCount",FieldValueType.Integer,font);
+				query.GetColumnDetail(Lan.g(this,"Quantity")).ContentAlignment=ContentAlignment.MiddleRight;
+				ReportAnswerL.AddColumn(query,reportAnswerTable,Lan.g(this,"Average Fee"),110,x => x.GetMoney("AverageFee").ToString("#,##0.00",CultureInfo.InvariantCulture),font);//as the database writes it
+				query.GetColumnDetail(Lan.g(this,"Average Fee")).ContentAlignment=ContentAlignment.MiddleRight;
+				ReportAnswerL.AddColumn(query,reportAnswerTable,Lan.g(this,"Total Fees"),110,"Fee",FieldValueType.Number,font);
+			}
+			catch(ApiException ex) {//an answer without a column or a sum
+				ReportRunL.Tell("ProductionByProcedure",ex);
+				return;
+			}
 			report.AddPageNum(font);
 			if(!report.SubmitQueries()) {
 				return;

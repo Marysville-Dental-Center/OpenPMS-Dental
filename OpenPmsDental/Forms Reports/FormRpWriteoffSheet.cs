@@ -5,11 +5,14 @@ using System.Collections;
 using System.ComponentModel;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ReportsArea;
 using System.Collections.Generic;
 using OpenPmsDental.ReportingComplex;
 using CodeBase;
 using System.Linq;
 using OpenPmsDental.UI;
+using ApiException=OpenPmsDentalBusiness.Api.ApiException;
+using ReportRunRequest=OpenPmsDentalBusiness.Api.ReportRunRequest;
 
 namespace OpenPmsDental{
 ///<summary></summary>
@@ -155,8 +158,25 @@ namespace OpenPmsDental{
 			}
 			ReportComplex report=new ReportComplex(true,false);
 			PPOWriteoffDateCalc writeoffType=GetWriteoffType();
-			DataTable table=RpWriteoffSheet.GetWriteoffTable(date1.SelectionStart,date2.SelectionStart,listProvNums,listClinicNums
-				,checkAllClin.Checked,_hasClinicsEnabled,writeoffType);
+			ReportAnswer reportAnswer=null;//null: read from the database
+			DataTable table=new DataTable();
+			if(ReportRuns.IsByApi("Writeoffs")) {
+				reportAnswer=ReportRunL.Run("Writeoffs",new ReportRunRequest {
+					DateFrom=DateOnly.FromDateTime(date1.SelectionStart),
+					DateTo=DateOnly.FromDateTime(date2.SelectionStart),
+					ProvNums=checkAllProv.Checked ? null : listProvNums,
+					ClinicNums=!_hasClinicsEnabled || checkAllClin.Checked ? null : listClinicNums,
+					Options=ReportRunL.ToOptions(("WriteOffsBy",writeoffType.ToString()))
+				});
+				if(reportAnswer==null) {
+					return;
+				}
+				report.AsOfText=reportAnswer.GetAsOfText();
+			}
+			else {
+				table=RpWriteoffSheet.GetWriteoffTable(date1.SelectionStart,date2.SelectionStart,listProvNums,listClinicNums
+					,checkAllClin.Checked,_hasClinicsEnabled,writeoffType);
+			}
 			Font font=new Font("Tahoma",9);
 			Font fontTitle=new Font("Tahoma",17,FontStyle.Bold);
 			Font fontSubTitle=new Font("Tahoma",10,FontStyle.Bold);
@@ -195,23 +215,30 @@ namespace OpenPmsDental{
 					report.AddSubTitle("Clinics",clinNames);
 				}
 			}
-			QueryObject query=report.AddQuery(table,Lan.g(this,"Date")+": "+DateTime.Today.ToString("d"));
-			query.AddColumn("Date",90,FieldValueType.Date);
-			query.AddColumn("Patient Name",150);
-			query.AddColumn("Carrier",150);
-			query.AddColumn("Provider",60);
-			if(_hasClinicsEnabled) {
-				query.AddColumn("Clinic",80);
-				
+			try {
+				string title=Lan.g(this,"Date")+": "+DateTime.Today.ToString("d");
+				ReportAnswerTable reportAnswerTable=reportAnswer?.GetTable("Writeoffs");
+				QueryObject query=reportAnswer==null ? report.AddQuery(table,title) : report.AddQuery(reportAnswerTable,title);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"Date",90,"Date",FieldValueType.Date);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"Patient Name",150,"Patient",FieldValueType.String);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"Carrier",150,x => ReportAnswerL.JoinTexts(x,"Carriers"));
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"Provider",60,x => ReportAnswerL.GetProviderAbbrOrUnassigned(x.GetNum("ProvNum")));
+				if(_hasClinicsEnabled) {
+					ReportAnswerL.AddColumn(query,reportAnswerTable,"Clinic",80,x => ReportAnswerL.GetClinicAbbr(x.GetNum("ClinicNum"),"("+Lans.g("FormRpWriteoffSheet","hidden")+")"));
+				}
+				if(writeoffType==PPOWriteoffDateCalc.ClaimPayDate) {
+					ReportAnswerL.AddColumn(query,reportAnswerTable,"Write-off Estimate",70,"WriteOffEstimate",FieldValueType.Number,font);
+					ReportAnswerL.AddColumn(query,reportAnswerTable,"Write-off Adjustment",80,"WriteOffAdjustment",FieldValueType.Number,font);
+				}
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"Write-off",70,"WriteOff",FieldValueType.Number);
+				query.GetColumnDetail("Write-off").ContentAlignment=ContentAlignment.MiddleRight;
+				if(writeoffType==PPOWriteoffDateCalc.ClaimPayDate) {
+					ReportAnswerL.AddSum(query,reportAnswerTable,"Write-off (Write-off Estimate + Write-off Adjustment)","Provider","$writeoff","WriteOff",0,new Font("Tahoma",9,FontStyle.Bold),0,50);
+				}
 			}
-			if(writeoffType==PPOWriteoffDateCalc.ClaimPayDate) {
-				query.AddColumn("Write-off Estimate",70,FieldValueType.Number,font);
-				query.AddColumn("Write-off Adjustment",80,FieldValueType.Number,font);
-			}
-			query.AddColumn("Write-off",70,FieldValueType.Number);
-			query.GetColumnDetail("Write-off").ContentAlignment=ContentAlignment.MiddleRight;
-			if(writeoffType==PPOWriteoffDateCalc.ClaimPayDate) {
-				query.AddGroupSummaryField("Write-off (Write-off Estimate + Write-off Adjustment)","Provider","$writeoff",SummaryOperation.Sum,new List<int>(){0},Color.Black,new Font("Tahoma",9,FontStyle.Bold),0,50);
+			catch(ApiException ex) {//an answer without a column or a sum
+				ReportRunL.Tell("Writeoffs",ex);
+				return;
 			}
 			report.AddPageNum(font);
 			if(!report.SubmitQueries()) {

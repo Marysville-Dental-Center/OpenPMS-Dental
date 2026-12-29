@@ -6,6 +6,7 @@ using System.Data;
 using System.Linq;
 using System.Reflection;
 using System.Text;
+using OpenPmsDentalBusiness.Api.ReportsArea;
 
 namespace OpenPmsDentalBusiness {
 	public class RpUnfinalizedInsPay {
@@ -76,6 +77,10 @@ namespace OpenPmsDentalBusiness {
 			public DateTime DateOfService;
 			public double Amount;
 			public int CountPats;
+			///<summary>As the list shows it: last name, first name, middle initial.</summary>
+			public string PatientName;
+			///<summary>True for a row of the OpenPMS API's answer, until ReadRecords: the patient, the claim and the payment have only their numbers.</summary>
+			private bool _hasNumbersOnly;
 
 			public UnfinalizedInsPay() {
 				//Need for serialization
@@ -110,6 +115,47 @@ namespace OpenPmsDentalBusiness {
 				DateOfService=dateOfService;
 				Amount=amt;
 				CountPats=countPats;
+				PatientName=PatientCur.GetNameLFnoPref();
+			}
+
+			///<summary>RD-8: a row of the table Payments of the report UnfinalizedInsPay. Throws ApiException for one without a column.</summary>
+			public UnfinalizedInsPay(ReportAnswerRow reportAnswerRow)
+				:this(GetPaymentType(reportAnswerRow.GetText("Type")).ToString(),null,PrefC.HasClinicsEnabled ? reportAnswerRow.GetNum("ClinicNum") : 0,reportAnswerRow.GetText("Carrier"),
+					reportAnswerRow.GetDate("Date"),reportAnswerRow.GetDate("DateService"),(double)reportAnswerRow.GetMoney("Amount"),null,null,(int)reportAnswerRow.GetNum("PatCount"))
+			{
+				_hasNumbersOnly=true;
+				PatientCur.PatNum=reportAnswerRow.GetNum("PatNum");
+				if(!reportAnswerRow.IsNull("Patient")) {
+					PatientName=reportAnswerRow.GetText("Patient");
+				}
+				if(!reportAnswerRow.IsNull("ClaimNum")) {
+					ClaimCur=new Claim { ClaimNum=reportAnswerRow.GetNum("ClaimNum") };
+				}
+				if(!reportAnswerRow.IsNull("ClaimPaymentNum")) {
+					ClaimPaymentCur=new ClaimPayment { ClaimPaymentNum=reportAnswerRow.GetNum("ClaimPaymentNum") };
+				}
+			}
+
+			private static UnfinalizedPaymentType GetPaymentType(string type) {
+				switch(type) {
+					case "PartialPayment":
+						return UnfinalizedPaymentType.PartialPayment;
+					case "UnfinalizedPayment":
+						return UnfinalizedPaymentType.UnfinalizedPayment;
+					default:
+						throw ReportAnswer.MakeInvalid("a payment of a type that is not known");
+				}
+			}
+
+			///<summary>Before something is done with the row: the patient, the claim and the payment as they are now, when only their numbers were read. A claim or a payment that is gone is null.</summary>
+			public void ReadRecords() {
+				if(!_hasNumbersOnly) {
+					return;
+				}
+				PatientCur=Patients.GetPat(PatientCur.PatNum)??PatientCur;
+				ClaimCur=ClaimCur==null ? null : Claims.GetClaim(ClaimCur.ClaimNum);
+				ClaimPaymentCur=ClaimPaymentCur==null ? null : ClaimPayments.GetOne(ClaimPaymentCur.ClaimPaymentNum);
+				_hasNumbersOnly=false;
 			}
 
 			public enum UnfinalizedPaymentType {

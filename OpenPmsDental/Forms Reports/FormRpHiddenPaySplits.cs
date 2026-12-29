@@ -7,7 +7,10 @@ using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDental.ReportingComplex;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ReportsArea;
 using OpenPmsDental.UI;
+using ApiException=OpenPmsDentalBusiness.Api.ApiException;
+using ReportRunRequest=OpenPmsDentalBusiness.Api.ReportRunRequest;
 
 namespace OpenPmsDental{
 ///<summary></summary>
@@ -138,8 +141,24 @@ namespace OpenPmsDental{
 				listClinicNums=listBoxClinic.GetListSelected<Clinic>().Select(x => x.ClinicNum).ToList();
 			}
 			DataTable table=new DataTable();
-			table=RpHiddenPaySplits.GetReportData(listProvNums,listUnearnedTypeDefNums,listClinicNums,PrefC.HasClinicsEnabled
-				,odDateRangePicker.GetDateTimeFrom(),odDateRangePicker.GetDateTimeTo());
+			ReportAnswer reportAnswer=null;//null: read from the database
+			if(ReportRuns.IsByApi("HiddenPaySplits")) {
+				reportAnswer=ReportRunL.Run("HiddenPaySplits",new ReportRunRequest {
+					DateFrom=DateOnly.FromDateTime(odDateRangePicker.GetDateTimeFrom()),
+					DateTo=DateOnly.FromDateTime(odDateRangePicker.GetDateTimeTo()),
+					ProvNums=checkAllProv.Checked ? null : listProvNums,
+					ClinicNums=!PrefC.HasClinicsEnabled || checkAllClinics.Checked ? null : listClinicNums,
+					Options=ReportRunL.ToOptions(("UnearnedTypes",checkAllUnearnedTypes.Checked ? null : listUnearnedTypeDefNums))
+				});
+				if(reportAnswer==null) {
+					return;
+				}
+				report.AsOfText=reportAnswer.GetAsOfText();
+			}
+			else {
+				table=RpHiddenPaySplits.GetReportData(listProvNums,listUnearnedTypeDefNums,listClinicNums,PrefC.HasClinicsEnabled
+					,odDateRangePicker.GetDateTimeFrom(),odDateRangePicker.GetDateTimeTo());
+			}
 			Font font=new Font("Tahoma",9);
 			Font fontBold=new Font("Tahoma",9,FontStyle.Bold);
 			Font fontTitle=new Font("Tahoma",17,FontStyle.Bold);
@@ -152,16 +171,23 @@ namespace OpenPmsDental{
 			if(PrefC.HasClinicsEnabled) {
 				report.AddSubTitle("Clinics",subtitleClinics,fontSubTitle);
 			}
-			QueryObject query=report.AddQuery(table,"Hidden PaySplits");
-			query.AddColumn("Date",90,FieldValueType.Date,font);
-			query.AddColumn("Patient",140,FieldValueType.String,font);
-			query.AddColumn("Provider",90,FieldValueType.String,font);
-			if(PrefC.HasClinicsEnabled) {
-				query.AddColumn("Clinic",50,FieldValueType.String,font);
+			try {
+				ReportAnswerTable reportAnswerTable=reportAnswer?.GetTable("Splits");
+				QueryObject query=reportAnswer==null ? report.AddQuery(table,"Hidden PaySplits") : report.AddQuery(reportAnswerTable,"Hidden PaySplits");
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"Date",90,"Date",FieldValueType.Date,font);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"Patient",140,"Patient",FieldValueType.String,font);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"Provider",90,x => ReportAnswerL.GetProviderAbbrOrUnassigned(x.GetNum("ProvNum")),font);
+				if(PrefC.HasClinicsEnabled) {
+					ReportAnswerL.AddColumn(query,reportAnswerTable,"Clinic",50,x => ReportAnswerL.GetClinicAbbr(x.GetNum("ClinicNum"),Lans.g("FormRpHiddenPaySplits","(hidden)")),font);
+				}
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"Code",65,"ProcCode",FieldValueType.String,font);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"Description",220,"Descript",FieldValueType.String,font);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"Amount",80,"Amount",FieldValueType.Number,font);
 			}
-			query.AddColumn("Code",65,FieldValueType.String,font);
-			query.AddColumn("Description",220,FieldValueType.String,font);
-			query.AddColumn("Amount",80,FieldValueType.Number,font);
+			catch(ApiException ex) {//an answer without a column or a sum
+				ReportRunL.Tell("HiddenPaySplits",ex);
+				return;
+			}
 			report.AddPageNum(font);
 			if(!report.SubmitQueries()) {
 				return;

@@ -5,11 +5,14 @@ using System.Drawing;
 using System.Text;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ReportsArea;
 using System.Linq;
 using OpenPmsDental.UI;
 using System.Drawing.Printing;
 using System.IO;
 using CodeBase;
+using ApiException=OpenPmsDentalBusiness.Api.ApiException;
+using ReportRunRequest=OpenPmsDentalBusiness.Api.ReportRunRequest;
 
 namespace OpenPmsDental {
 	public partial class FormRpUnfinalizedInsPay:FormODBase {
@@ -42,8 +45,28 @@ namespace OpenPmsDental {
 		///<summary>Retrieves data and uses them to create new UnfinalizedInsPay objects.
 		///Heavy lifting done here once upon load.  This also gets called if the user clicks "Refresh Data".</summary>
 		private bool LoadData() {
+			if(ReportRuns.IsByApi("UnfinalizedInsPay")) {
+				return TryReadPayments();
+			}
 			_listUnfinalizedInsPay=RpUnfinalizedInsPay.GetUnfinalizedInsPay(textCarrier.Text);
       return true;
+		}
+
+		///<summary>RD-8: reads the payments through the OpenPMS API, of all clinics that the user may see: FillGrid filters. False when the user cancelled or was told why not; the list stays then.</summary>
+		private bool TryReadPayments() {
+			string carrierName=textCarrier.Text.Trim();
+			ReportAnswer reportAnswer=ReportRunL.Run("UnfinalizedInsPay",new ReportRunRequest { Text=carrierName=="" ? null : carrierName });
+			if(reportAnswer==null) {
+				return false;
+			}
+			try {
+				_listUnfinalizedInsPay=reportAnswer.GetTable("Payments").Rows.Select(x => new RpUnfinalizedInsPay.UnfinalizedInsPay(x)).ToList();
+			}
+			catch(ApiException ex) {//an answer without a column
+				ReportRunL.Tell("UnfinalizedInsPay",ex);
+				return false;
+			}
+			return true;
 		}
 
 		///<summary>Actually fill the grid with the data. Filtering based on the user-defined criteria gets done here.</summary>
@@ -87,7 +110,7 @@ namespace OpenPmsDental {
 					continue;
 				}
 				row=new GridRow();
-				string patName=unfinalCur.PatientCur.GetNameLFnoPref();
+				string patName=unfinalCur.PatientName;
 				if(unfinalCur.CountPats > 1) {
 					patName+=" "+Lan.g(this,"(one of {0} patients)").Replace("{0}",unfinalCur.CountPats.ToString());
 				}
@@ -166,6 +189,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			RpUnfinalizedInsPay.UnfinalizedInsPay unfinalPay=(RpUnfinalizedInsPay.UnfinalizedInsPay)gridMain.ListGridRows[gridMain.SelectedIndices[0]].Tag;
+			unfinalPay.ReadRecords();
 			if(unfinalPay.ClaimCur==null) {
 				MsgBox.Show(this,"Unable to find claim for this partial payment.");
 				return;
@@ -231,6 +255,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			RpUnfinalizedInsPay.UnfinalizedInsPay unfinalPay=(RpUnfinalizedInsPay.UnfinalizedInsPay)gridMain.ListGridRows[gridMain.SelectedIndices[0]].Tag;
+			unfinalPay.ReadRecords();
 			//Refresh claim from database.  Will return null if not in db, or unfinalPay.ClaimCur already null.
 			unfinalPay.ClaimCur=Claims.GetClaim(unfinalPay.ClaimCur?.ClaimNum??0);
 			if(unfinalPay.ClaimCur==null) {
@@ -267,6 +292,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			RpUnfinalizedInsPay.UnfinalizedInsPay unfinalPay=(RpUnfinalizedInsPay.UnfinalizedInsPay)gridMain.ListGridRows[gridMain.SelectedIndices[0]].Tag;
+			unfinalPay.ReadRecords();
 			if(unfinalPay.ClaimPaymentCur==null) {
 				MsgBox.Show(this,"This claim payment has been deleted.");
 				return;
@@ -280,6 +306,7 @@ namespace OpenPmsDental {
 		/// <summary>Deletes the selected insurance payment selected.</summary>
 		private void deleteEOBToolStripMenuItem_Click(object sender,EventArgs e) {
 			RpUnfinalizedInsPay.UnfinalizedInsPay unfinalPay=(RpUnfinalizedInsPay.UnfinalizedInsPay)gridMain.ListGridRows[gridMain.SelectedIndices[0]].Tag;
+			unfinalPay.ReadRecords();
 			//As it is now: somebody may have finished it, changed its date or deleted it since the list was filled.
 			ClaimPayment claimPayment=unfinalPay.ClaimPaymentCur==null ? null : ClaimPayments.GetOne(unfinalPay.ClaimPaymentCur.ClaimPaymentNum);
 			if(claimPayment==null) {

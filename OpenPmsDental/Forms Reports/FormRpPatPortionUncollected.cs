@@ -6,8 +6,11 @@ using System.Linq;
 using System.Windows.Forms;
 using OpenPmsDental.ReportingComplex;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ReportsArea;
 using CodeBase;
 using OpenPmsDental.UI;
+using ApiException=OpenPmsDentalBusiness.Api.ApiException;
+using ReportRunRequest=OpenPmsDentalBusiness.Api.ReportRunRequest;
 
 namespace OpenPmsDental{
 ///<summary></summary>
@@ -20,6 +23,8 @@ namespace OpenPmsDental{
 		private bool _isAllSelected;
 		///<summary>The "Show prior uncollected balances" option as of the last refresh (Open Dental 26.2 item 33).</summary>
 		private bool _doShowPrior;
+		///<summary>When the rows of _table were read, for the page's title bar. Blank when they are from the database.</summary>
+		private string _asOfText="";
 		///<summary>The background of a prior procedure's row.</summary>
 		private static readonly Color _colorPrior=Color.FromArgb(235,235,235);
 
@@ -38,6 +43,10 @@ namespace OpenPmsDental{
 		}
 
 		private void FillGrid() {
+			bool isByApi=ReportRuns.IsByApi("PatPortionUncollected");
+			if(isByApi && odDateRangePicker.IsValid() && !TryReadProcedures()) {
+				return;//cancelled, or the user was told; the list stays
+			}
 			_fromDate = odDateRangePicker.GetDateTimeFrom();
 			_toDate = odDateRangePicker.GetDateTimeTo();
 			_listClinicNums = comboBoxClinicPicker.ListClinicNumsToShow;
@@ -58,7 +67,7 @@ namespace OpenPmsDental{
 			gridOD.Columns.Add(new UI.GridColumn(Lan.g(this,"Uncollected"),80,HorizontalAlignment.Right,UI.GridSortingStrategy.AmountParse));
 			//26.2 item 34: what of the procedure is on a payment plan. It does not change the Uncollected column.
 			gridOD.Columns.Add(new UI.GridColumn(Lan.g(this,"Pay Plan"),75,HorizontalAlignment.Right,UI.GridSortingStrategy.AmountParse));
-			if(odDateRangePicker.IsValid()) {
+			if(!isByApi && odDateRangePicker.IsValid()) {
 				_table = RpPatPortionUncollected.GetPatUncollected(_fromDate, _toDate, _listClinicNums, _doShowPrior);
 			}
 			UI.GridRow row;
@@ -82,6 +91,52 @@ namespace OpenPmsDental{
 			}
 			gridOD.EndUpdate();
 			labelPrior.Visible=_doShowPrior;
+		}
+
+		///<summary>RD-8: reads the procedures through the OpenPMS API into _table, with the columns of the query and the prior ones first.</summary>
+		private bool TryReadProcedures() {
+			DateTime dateFrom=odDateRangePicker.GetDateTimeFrom();
+			DateTime dateTo=odDateRangePicker.GetDateTimeTo();
+			if(dateTo<dateFrom) {//no day, no rows
+				_table=new DataTable();
+				return true;
+			}
+			ReportAnswer reportAnswer=ReportRunL.Run("PatPortionUncollected",new ReportRunRequest {
+				DateFrom=DateOnly.FromDateTime(dateFrom),
+				DateTo=DateOnly.FromDateTime(dateTo),
+				ClinicNums=ReportAnswerL.GetClinicNums(comboBoxClinicPicker),
+				Options=ReportRunL.ToOptions(("IncludePrior",checkShowPrior.Checked))
+			});
+			if(reportAnswer==null) {
+				return false;
+			}
+			DataTable ToTable(string key,int isPrior) => ReportAnswerL.ToDataTable(reportAnswer.GetTable(key).Rows,
+				("PatNum",x => x.GetNum("PatNum")),
+				("ProcDate",x => x.GetDate("Date")),
+				("Patient",x => x.GetText("Patient")),
+				("AbbrDesc",x => x.GetText("AbbrDesc")),
+				("Fee",x => x.GetMoney("Fee")),
+				("PatPortion",x => x.GetMoney("PatPortion")),
+				("Adjustment",x => x.GetMoney("Adjustment")),
+				("Payment",x => x.GetMoney("PatPaid")),
+				("Uncollected",x => x.GetMoney("Uncollected")),
+				(RpPatPortionUncollected.ColumnPayPlan,x => x.GetMoney("PayPlanAmount")),
+				(RpPatPortionUncollected.ColumnIsPrior,x => isPrior));
+			try {
+				DataTable table=ToTable("Procedures",0);
+				if(checkShowPrior.Checked) {
+					DataTable tableAll=ToTable("PriorProcedures",1);
+					tableAll.Merge(table);
+					table=tableAll;
+				}
+				_table=table;
+			}
+			catch(ApiException ex) {//an answer without a table or a column
+				ReportRunL.Tell("PatPortionUncollected",ex);
+				return false;
+			}
+			_asOfText=reportAnswer.GetAsOfText();
+			return true;
 		}
 
 		private static bool IsPriorRow(DataRow row) {
@@ -134,6 +189,7 @@ namespace OpenPmsDental{
 				return;
 			}
 			ReportComplex report=new ReportComplex(true,false);
+			report.AsOfText=_asOfText;
 			string subtitleClinics="";
 			if(PrefC.HasClinicsEnabled) {
 				if(_isAllSelected) {//all clinics selected.

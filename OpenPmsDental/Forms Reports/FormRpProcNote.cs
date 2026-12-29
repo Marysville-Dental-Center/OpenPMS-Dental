@@ -6,12 +6,15 @@ using System.ComponentModel;
 using System.Windows.Forms;
 using OpenPmsDental.ReportingComplex;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ReportsArea;
 using System.Collections.Generic;
 using System.Data;
 using System.IO;
 using OpenPmsDental.UI;
 using CodeBase;
 using System.Linq;
+using ApiException=OpenPmsDentalBusiness.Api.ApiException;
+using ReportRunRequest=OpenPmsDentalBusiness.Api.ReportRunRequest;
 
 namespace OpenPmsDental{
 	public partial class FormRpProcNote:FormODBase {
@@ -72,7 +75,10 @@ namespace OpenPmsDental{
 		}
 
 		private void FillGrid() {
-			DataTable table=GetIncompleteProcNotes();
+			DataTable table=ReportRuns.IsByApi("IncompleteProcNotes") ? ReadProcNotes() : GetIncompleteProcNotes();
+			if(table==null) {
+				return;//cancelled, or the user was told; the list stays
+			}
 			bool includeNoNotes=checkNoNotes.Checked || checkAllNoNotes.Checked;
 			bool includeUnsignedNotes=checkUnsignedNote.Checked;
 			gridMain.BeginUpdate();
@@ -140,6 +146,54 @@ namespace OpenPmsDental{
 				gridMain.ListGridRows.Add(newRow);
 			}
 			gridMain.EndUpdate();
+		}
+
+		///<summary>RD-8: reads the rows through the OpenPMS API, into a table with the columns of the query. Null when the user cancelled or was told why not.</summary>
+		private DataTable ReadProcNotes() {
+			DateTime dateFrom=dateRangePicker.GetDateTimeFrom();
+			DateTime dateTo=dateRangePicker.GetDateTimeTo();
+			if(dateTo<dateFrom) {
+				return new DataTable();//no day, no rows
+			}
+			ReportAnswer reportAnswer=ReportRunL.Run("IncompleteProcNotes",new ReportRunRequest {
+				DateFrom=DateOnly.FromDateTime(dateFrom),
+				DateTo=DateOnly.FromDateTime(dateTo),
+				ProvNums=comboProvs.IsAllSelected ? null : GetListSelectedProvNums(),
+				ClinicNums=ReportAnswerL.GetClinicNums(comboClinics),
+				Options=ReportRunL.ToOptions(
+					("RowFor",radioPatient.Checked ? "Patient" : radioProcDate.Checked ? "PatientAndDay" : "Procedure"),
+					("IncludeDaysWithoutNotes",checkNoNotes.Checked),
+					("IncludeWithoutNote",checkAllNoNotes.Checked),
+					("IncludeUnsigned",checkUnsignedNote.Checked),
+					("IncludeExcludedCodes",checkShowExcludedCodes.Checked))
+			});
+			if(reportAnswer==null) {
+				return null;
+			}
+			ToothNumberingNomenclature toothNumberingNomenclature=(ToothNumberingNomenclature)PrefC.GetInt(PrefName.UseInternationalToothNumbers);
+			List<(string,Func<ReportAnswerRow,object>)> listColumns=new List<(string,Func<ReportAnswerRow,object>)> {
+				("ProcDate",x => x.GetDate("Date")),
+				("PatName",x => x.GetText("Patient")),
+				("PatNum",x => x.GetNum("PatNum")),
+				("ProcCode",x => x.GetText("ProcCode")),
+				("Descript",x => x.IsNull("ProcCode") ? Lans.g("FormRpProcNote","Multiple procedures") : x.GetText("Descript")),
+				("ToothNum",x => Tooth.Display(x.GetText("ToothNum"),toothNumberingNomenclature)),
+				("Surf",x => x.GetText("Surf")),
+				("Incomplete",x => x.GetYesNo("IsIncomplete") ? "X" : "")
+			};
+			if(checkNoNotes.Checked || checkAllNoNotes.Checked) {
+				listColumns.Add(("HasNoNote",x => x.GetYesNo("HasNoNote") ? "X" : ""));
+			}
+			if(checkUnsignedNote.Checked) {
+				listColumns.Add(("HasUnsignedNote",x => x.GetYesNo("IsUnsigned") ? "X" : ""));
+			}
+			try {
+				return ReportAnswerL.ToDataTable(reportAnswer.GetTable("Procedures").Rows,listColumns.ToArray());
+			}
+			catch(ApiException ex) {//an answer without a column
+				ReportRunL.Tell("IncompleteProcNotes",ex);
+				return null;
+			}
 		}
 
 		private DataTable GetIncompleteProcNotes() {

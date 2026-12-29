@@ -5,11 +5,14 @@ using System.Collections;
 using System.ComponentModel;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ReportsArea;
 using System.Collections.Generic;
 using OpenPmsDental.ReportingComplex;
 using CodeBase;
 using System.Linq;
 using OpenPmsDental.UI;
+using ApiException=OpenPmsDentalBusiness.Api.ApiException;
+using ReportRunRequest=OpenPmsDentalBusiness.Api.ReportRunRequest;
 
 namespace OpenPmsDental{
 ///<summary></summary>
@@ -164,8 +167,25 @@ namespace OpenPmsDental{
 				}
 			}
 			ReportComplex report=new ReportComplex(true,false);	 
-			DataTable table=RpAdjSheet.GetAdjTable(date1.SelectionStart,date2.SelectionStart,listProvNums,
-				listClinicNums,listAdjType,checkAllClin.Checked,_hasClinicsEnabled);
+			ReportAnswer reportAnswer=null;//null: read from the database
+			DataTable table=new DataTable();
+			if(ReportRuns.IsByApi("Adjustments")) {
+				reportAnswer=ReportRunL.Run("Adjustments",new ReportRunRequest {
+					DateFrom=DateOnly.FromDateTime(date1.SelectionStart),
+					DateTo=DateOnly.FromDateTime(date2.SelectionStart),
+					ProvNums=checkAllProv.Checked ? null : listProvNums,
+					ClinicNums=!_hasClinicsEnabled || checkAllClin.Checked ? null : listClinicNums,
+					Options=ReportRunL.ToOptions(("AdjTypes",checkAllAdjs.Checked ? null : listType.SelectedIndices.Select(x => _listAdjTypeDefs[x].DefNum).ToList()))
+				});
+				if(reportAnswer==null) {
+					return;
+				}
+				report.AsOfText=reportAnswer.GetAsOfText();
+			}
+			else {
+				table=RpAdjSheet.GetAdjTable(date1.SelectionStart,date2.SelectionStart,listProvNums,
+					listClinicNums,listAdjType,checkAllClin.Checked,_hasClinicsEnabled);
+			}
 			Font font=new Font("Tahoma",9);
 			Font fontTitle=new Font("Tahoma",17,FontStyle.Bold);
 			Font fontSubTitle=new Font("Tahoma",10,FontStyle.Bold);
@@ -211,17 +231,25 @@ namespace OpenPmsDental{
 					report.AddSubTitle("Clinic SubTitle",clinNames);
 				}
 			}
-			QueryObject query=report.AddQuery(table,Lan.g(this,"Date")+": "+DateTime.Today.ToString("d"));
-			query.AddColumn("Date",90,FieldValueType.Date);
-			query.AddColumn("Patient Name",130,FieldValueType.String);
-			query.AddColumn("Prov",60,FieldValueType.String);
-			if(_hasClinicsEnabled) {
-				query.AddColumn("Clinic",70,FieldValueType.String);
+			try {
+				string title=Lan.g(this,"Date")+": "+DateTime.Today.ToString("d");
+				ReportAnswerTable reportAnswerTable=reportAnswer?.GetTable("Adjustments");
+				QueryObject query=reportAnswer==null ? report.AddQuery(table,title) : report.AddQuery(reportAnswerTable,title);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"Date",90,"Date",FieldValueType.Date);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"Patient Name",130,"Patient",FieldValueType.String);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"Prov",60,x => ReportAnswerL.GetProviderAbbrOrUnassigned(x.GetNum("ProvNum")));
+				if(_hasClinicsEnabled) {
+					ReportAnswerL.AddColumn(query,reportAnswerTable,"Clinic",70,x => ReportAnswerL.GetClinicAbbr(x.GetNum("ClinicNum"),"("+Lans.g("FormRpAdjSheet","hidden")+")"));
+				}
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"AdjustmentType",150,x => Defs.GetName(DefCat.AdjTypes,x.GetNum("AdjType")));
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"Note",180,"AdjNote",FieldValueType.String);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"Amount",75,"Amount",FieldValueType.Number);
+				query.GetColumnDetail("Amount").ContentAlignment=ContentAlignment.MiddleRight;
 			}
-			query.AddColumn("AdjustmentType",150,FieldValueType.String);
-			query.AddColumn("Note",180,FieldValueType.String);
-			query.AddColumn("Amount",75,FieldValueType.Number);
-			query.GetColumnDetail("Amount").ContentAlignment=ContentAlignment.MiddleRight;
+			catch(ApiException ex) {//an answer without a column or a sum
+				ReportRunL.Tell("Adjustments",ex);
+				return;
+			}
 			report.AddPageNum(font);
 			if(!report.SubmitQueries()) {
 				return;

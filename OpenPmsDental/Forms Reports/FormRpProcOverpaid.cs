@@ -8,6 +8,9 @@ using CodeBase;
 using OpenPmsDental.ReportingComplex;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ReportsArea;
+using ApiException=OpenPmsDentalBusiness.Api.ApiException;
+using ReportRunRequest=OpenPmsDentalBusiness.Api.ReportRunRequest;
 
 namespace OpenPmsDental {
 	///<summary></summary>
@@ -56,7 +59,9 @@ namespace OpenPmsDental {
 		}
 
 		private void FillGrid() {
-			RefreshReport();
+			if(!TryRefreshReport()) {
+				return;//cancelled, or the user was told; the list stays
+			}
 			gridMain.BeginUpdate();
 			if(gridMain.Columns.Count==0) {
 				gridMain.Columns.Add(new GridColumn(Lan.g(this,"Patient"),_colWidthPatName,GridSortingStrategy.StringCompare));
@@ -106,11 +111,64 @@ namespace OpenPmsDental {
 			comboBoxMultiProv.IsAllSelected=true;
 		}
 
-		private void RefreshReport() {
+		///<summary>RD-8: reads the procedures through the OpenPMS API, into a table with the columns of the query. Null when the user cancelled or was told why not.</summary>
+		private DataTable ReadProcedures(out string asOfText) {
+			asOfText="";
+			ReportAnswer reportAnswer=ReportRunL.Run("ProcOverpaid",new ReportRunRequest {
+				DateFrom=DateOnly.FromDateTime(_myReportDateFrom),
+				DateTo=DateOnly.FromDateTime(_myReportDateTo),
+				PatNums=_patNum>0 ? new List<long> { _patNum } : null,
+				ProvNums=comboBoxMultiProv.IsAllSelected ? null : comboBoxMultiProv.GetSelectedProvNums(),
+				ClinicNums=ReportAnswerL.GetClinicNums(comboBoxMultiClinics),
+				Options=ReportRunL.ToOptions(("ExcludeWithoutInsurance",checkExcludeOverpaidWithIns.Checked))
+			});
+			if(reportAnswer==null) {
+				return null;
+			}
+			try {
+				IEnumerable<ReportAnswerRow> rows=reportAnswer.GetTable("Procedures").Rows;
+				bool isPatNumShown=PrefC.GetBool(PrefName.ReportsShowPatNum);
+				string GetPatientText(ReportAnswerRow row) => (isPatNumShown ? row.GetNum("PatNum")+"-" : "")+row.GetText("Patient");
+				if(isPatNumShown) {//within a day in the order of what is shown, which begins with the number then
+					rows=rows.OrderBy(x => x.GetDate("Date")).ThenBy(GetPatientText,StringComparer.CurrentCultureIgnoreCase);
+				}
+				DataTable table=ReportAnswerL.ToDataTable(rows,
+					("patientName",GetPatientText),
+					("ProcDate",x => x.GetDate("Date")),
+					("ProcCode",x => x.GetText("ProcCode")),
+					("ToothNum",x => x.GetText("ToothNum")),
+					("Abbr",x => ReportAnswerL.GetProviderAbbrOrUnassigned(x.GetNum("ProvNum"))),
+					("fee",x => x.GetMoney("Fee")),
+					("insPaid",x => x.GetMoney("InsPaid")),
+					("wo",x => x.GetMoney("WriteOff")),
+					("ptPaid",x => x.GetMoney("PatPaid")),
+					("adjAmt",x => x.GetMoney("Adjustment")),
+					("overPay",x => x.GetMoney("Overpaid")),
+					("PatNum",x => x.GetNum("PatNum")));
+				asOfText=reportAnswer.GetAsOfText();
+				return table;
+			}
+			catch(ApiException ex) {//an answer without a column
+				ReportRunL.Tell("ProcOverpaid",ex);
+				return null;
+			}
+		}
+
+		private bool TryRefreshReport() {
 			bool hasValidationPassed=ValidateFields();
 			DataTable tableOverpaidProcs=new DataTable();
 			List<long> listSelectedProvNums=comboBoxMultiProv.IsAllSelected ? new List<long>() : comboBoxMultiProv.GetSelectedProvNums();
-			if(hasValidationPassed) {
+			string asOfText="";
+			if(hasValidationPassed && ReportRuns.IsByApi("ProcOverpaid")) {
+				tableOverpaidProcs=ReadProcedures(out asOfText);
+				if(tableOverpaidProcs==null) {
+					if(_myReport!=null) {
+						return false;
+					}
+					tableOverpaidProcs=new DataTable();//when the window opens: an empty list
+				}
+			}
+			else if(hasValidationPassed) {
 				tableOverpaidProcs=RpProcOverpaid.GetOverPaidProcs(_patNum,listSelectedProvNums,comboBoxMultiClinics.ListClinicNumsToShow,_myReportDateFrom,_myReportDateTo,
 					checkExcludeOverpaidWithIns.Checked);
 			}
@@ -120,6 +178,7 @@ namespace OpenPmsDental {
 			}
 			string subtitleClinics=comboBoxMultiClinics.GetStringSelectedClinics();
 			_myReport=new ReportComplex(true,false);
+			_myReport.AsOfText=asOfText;
 			_myReport.ReportName=Lan.g(this,"Overpaid Procedures");
 			_myReport.AddTitle("Title",Lan.g(this,"Overpaid Procedures"));
 			_myReport.AddSubTitle("Practice Name",PrefC.GetString(PrefName.PracticeTitle));
@@ -151,6 +210,7 @@ namespace OpenPmsDental {
 			query.AddColumn("Overpayment",_colWidthOverpay,FieldValueType.Number);
 			_myReport.AddPageNum();
 			_myReport.SubmitQueries();
+			return true;
 		}
 
 		private bool ValidateFields() {

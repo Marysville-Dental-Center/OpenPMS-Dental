@@ -8,6 +8,9 @@ using CodeBase;
 using OpenPmsDental.ReportingComplex;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ReportsArea;
+using ApiException=OpenPmsDentalBusiness.Api.ApiException;
+using ReportRunRequest=OpenPmsDentalBusiness.Api.ReportRunRequest;
 
 namespace OpenPmsDental {
 	///<summary>The itemized Procedures report (Standard Reports > Daily), non-modal. Open Dental 24.4 split the Daily Procedures report: this window
@@ -21,6 +24,8 @@ namespace OpenPmsDental {
 		private DateTime _dateFrom;
 		private DateTime _dateTo;
 		private List<Provider> _listProviders;
+		///<summary>When the rows of _table were read, for the page's title bar. Blank when they are from the database.</summary>
+		private string _asOfText="";
 
 		///<summary></summary>
 		public FormRpProcedures() {
@@ -96,6 +101,15 @@ namespace OpenPmsDental {
 					return;
 				}
 			}
+			if(ReportRuns.IsByApi("Procedures")) {
+				if(!TryReadProcedures(dateFrom,dateTo,hasAllProvs ? null : listProvNums,AnyClinicSelectedIsMedical(listClinicNums))) {
+					return;//cancelled, or the user was told; the list stays
+				}
+				_dateFrom=dateFrom;
+				_dateTo=dateTo;
+				FillGrid();
+				return;
+			}
 			_isAnyClinicMedical=AnyClinicSelectedIsMedical(listClinicNums);
 			Cursor=Cursors.WaitCursor;
 			try {
@@ -113,6 +127,46 @@ namespace OpenPmsDental {
 			_dateFrom=dateFrom;
 			_dateTo=dateTo;
 			FillGrid();
+		}
+
+		///<summary>RD-8: reads the procedures through the OpenPMS API into _table, with the columns of the query.</summary>
+		private bool TryReadProcedures(DateTime dateFrom,DateTime dateTo,List<long> listProvNums,bool isAnyClinicMedical) {
+			ReportAnswer reportAnswer=ReportRunL.Run("Procedures",new ReportRunRequest {
+				DateFrom=DateOnly.FromDateTime(dateFrom),
+				DateTo=DateOnly.FromDateTime(dateTo),
+				ProvNums=listProvNums,
+				ClinicNums=ReportAnswerL.GetClinicNums(comboClinics),
+				Text=textCode.Text=="" ? null : textCode.Text
+			});
+			if(reportAnswer==null) {
+				return false;
+			}
+			List<(string,Func<ReportAnswerRow,object>)> listColumns=new List<(string,Func<ReportAnswerRow,object>)> {
+				("ProcDate",x => x.GetDate("Date")),
+				("plfname",x => x.GetText("Patient")),
+				("ProcCode",x => x.GetText("ProcCode"))
+			};
+			if(!isAnyClinicMedical) {
+				listColumns.Add(("ToothNum",x => x.GetText("ToothNum")));
+			}
+			listColumns.Add(("Area",x => x.GetText("Surf")));
+			listColumns.Add(("Descript",x => x.GetText("Descript")));
+			listColumns.Add(("Abbr",x => ReportAnswerL.GetProviderAbbrOrUnassigned(x.GetNum("ProvNum"))));
+			if(PrefC.HasClinicsEnabled) {
+				listColumns.Add(("Clinic",x => ReportAnswerL.GetClinicAbbr(x.GetNum("ClinicNum"),"("+Lans.g("FormRpProcSheet","hidden")+")")));
+			}
+			listColumns.Add(("$fee",x => x.GetMoney("Fee")));
+			listColumns.Add(("PatNum",x => x.GetNum("PatNum")));
+			try {
+				_table=ReportAnswerL.ToDataTable(reportAnswer.GetTable("Procedures").Rows,listColumns.ToArray());
+			}
+			catch(ApiException ex) {//an answer without a column
+				ReportRunL.Tell("Procedures",ex);
+				return false;
+			}
+			_isAnyClinicMedical=isAnyClinicMedical;
+			_asOfText=reportAnswer.GetAsOfText();
+			return true;
 		}
 
 		private void FillGridColumns() {
@@ -218,6 +272,7 @@ namespace OpenPmsDental {
 				}
 			}
 			ReportComplex report=new ReportComplex(true,false);
+			report.AsOfText=_asOfText;
 			Font font=new Font("Tahoma",9);
 			Font fontTitle=new Font("Tahoma",17,FontStyle.Bold);
 			Font fontSubTitle=new Font("Tahoma",10,FontStyle.Bold);

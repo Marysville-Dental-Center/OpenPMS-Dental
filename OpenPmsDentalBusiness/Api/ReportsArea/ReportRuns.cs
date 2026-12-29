@@ -55,7 +55,8 @@ namespace OpenPmsDentalBusiness.Api.ReportsArea {
 		///<summary>The reports that the program reads this way while ApiRouting has ApiArea.Reports on, by their names there: that of the menu (DisplayReport.InternalName) without OD, but for
 		///_dictReportsOfEntries. Each is added with its window.</summary>
 		public static IReadOnlyCollection<string> ReportsInThisBuild { get; }=new[] { "Payments","AgingAR","OutstandingInsClaims","ProductionIncome","ProviderPayroll","NetProductionDetail",
-			"MonthlyProductionGoal" };
+			"MonthlyProductionGoal","Adjustments","Writeoffs","ProductionByProcedure","Procedures","HiddenPaySplits","ProcOverpaid","IncompleteProcNotes","PatPortionUncollected","UnfinalizedInsPay",
+			"RoutingSlips" };
 
 		///<summary>The entries of the menu that open a report of another name: several may open the same one, each with its own choices.</summary>
 		private static readonly Dictionary<string,string> _dictReportsOfEntries=new Dictionary<string,string>(StringComparer.Ordinal) {
@@ -68,6 +69,7 @@ namespace OpenPmsDentalBusiness.Api.ReportsArea {
 			["ProviderPayrollSummary"]="ProviderPayroll",
 			["ProviderPayrollDetailed"]="ProviderPayroll",
 			["NetProdDetailDaily"]="NetProductionDetail",
+			["ProceduresIndividual"]="Procedures",
 		};
 
 		///<summary>Whether the report is read through the API. Asks nothing, so it is for the window's thread. report: with or without OD.</summary>
