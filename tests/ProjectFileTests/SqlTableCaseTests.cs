@@ -33,6 +33,9 @@ namespace ProjectFileTests {
 		private static readonly Regex _regexTableAfterSelect=new Regex(@"\)\s*(?:AS\s+)?`?\w+`?\s*,\s*`?([A-Za-z_]\w*)`?(?:\s+(?:AS\s+)?\w+)?\s+(?:WHERE|INNER|LEFT|JOIN|GROUP|ORDER)\b",
 			RegexOptions.IgnoreCase);
 		private static readonly Regex _regexPrefix=new Regex("(?<![\\w.'@/\\\\`])`?([A-Za-z_]\\w*)`?\\.(?=[`A-Za-z_*\\x01])");
+		///<summary>An alias that ends in a number of its own, medicationpat"+i: where it is given, and before a column.</summary>
+		private static readonly Regex _regexAliasNumbered=new Regex("\\bAS\\s+`?([A-Za-z_]\\w*)\\x01",RegexOptions.IgnoreCase);
+		private static readonly Regex _regexPrefixNumbered=new Regex("(?<![\\w.'@/\\\\`\\x01])`?([A-Za-z_]\\w*)\\x01`?\\.(?=[`A-Za-z_*])");
 		private static readonly Regex _regexSql=new Regex(@"\b(SELECT|FROM|JOIN|WHERE|SET|INTO|UPDATE|DELETE|AND|OR|ORDER BY|GROUP BY)\b|\w\.`?\w+`?\s*(?:=|!=|<|>)");
 		private static readonly Regex _regexQuery=new Regex(@"\b(SELECT|WHERE)\b");
 		private static readonly Regex _regexCreateTable=new Regex(@"CREATE TABLE (?:IF NOT EXISTS )?`?([A-Za-z_]\w*)",RegexOptions.IgnoreCase);
@@ -78,6 +81,7 @@ namespace ProjectFileTests {
 			Assert.AreEqual("Lab is lab",Problems("s=\"SELECT Lab.PatNum FROM (SELECT PatNum FROM claim) lab\";"));
 			Assert.AreEqual("Patient is patient",Problems("s=\"SELECT 1 FROM (SELECT PatNum FROM claim) as tbl1, Patient \\nWHERE 1=1\";"));
 			Assert.AreEqual("Patient is patient",Problems("s+=\"Patient.PatNum = \"+patNum;"));
+			Assert.AreEqual("Pay is pay",Problems("from+=\",payment AS pay\"+i; where+=\"AND pay\"+i+\".PatNum=1 AND Pay\"+i+\".PayNum=2\";"));
 			Assert.AreEqual("",Problems("//s=\"SELECT * FROM Cvx\";\r\n/* s=\"SELECT * FROM Cvx\"; */ char c='\"'; s=\"SELECT * FROM cvx Cvx WHERE Cvx.CvxNum=1\";"));
 			Assert.AreEqual("",Problems("s=\"Claim printed from Claim Edit window. In use by Patient.\"; s=\"Patient.ini\"; Patient.PatNum=1; s=\"SELECT CONCAT(patient.LName) Patient FROM patient\";"));
 		}
@@ -164,6 +168,15 @@ namespace ProjectFileTests {
 					}
 					else if(listNear.Count>0) {
 						dictProblems[index]=name+" is "+listNear[0];
+					}
+				}
+			}
+			List<string> listNumbered=_regexAliasNumbered.Matches(text).Cast<Match>().Select(x => x.Groups[1].Value).ToList();
+			foreach(Tuple<int,string> part in listParts) {
+				foreach(Group group in _regexPrefixNumbered.Matches(part.Item2).Cast<Match>().Select(x => x.Groups[1])) {
+					string right=listNumbered.Contains(group.Value) ? null : listNumbered.Find(x => string.Equals(x,group.Value,StringComparison.OrdinalIgnoreCase));
+					if(right!=null) {
+						dictProblems[part.Item1+group.Index]=group.Value+" is "+right;
 					}
 				}
 			}

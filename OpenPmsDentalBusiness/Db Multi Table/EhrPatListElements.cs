@@ -104,7 +104,7 @@ namespace OpenPmsDentalBusiness {
 						from+=",medication AS medication"+i+", medicationpat AS medicationpat"+i;
 						where+="AND medicationpat"+i+".PatNum=patient.PatNum ";//join
 						//This is unusual.  Part of the join logic is in the code below because medicationPat.MedicationNum might be 0 if it came from newcrop.
-						where+="AND ((medication"+i+".MedicationNum=MedicationPat"+i+".MedicationNum AND medication"+i+".MedName LIKE '%"+POut.String(elementList[i].CompareString)+"%') "
+						where+="AND ((medication"+i+".MedicationNum=medicationpat"+i+".MedicationNum AND medication"+i+".MedName LIKE '%"+POut.String(elementList[i].CompareString)+"%') "
 						      +"  OR (medication"+i+".MedicationNum=0 AND medicationpat"+i+".MedDescript LIKE '%"+POut.String(elementList[i].CompareString)+"%')) ";
 						if(elementList[i].StartDate!=null && elementList[i].StartDate.Year>1880) {
 							where+="AND medicationpat"+i+".DateStart>"+POut.Date(elementList[i].StartDate)+" ";//after this date
@@ -182,7 +182,7 @@ namespace OpenPmsDentalBusiness {
 						from+=",medication AS medication"+i+", medicationpat AS medicationpat"+i;
 						where+="AND medicationpat"+i+".PatNum=patient.PatNum ";//join
 						//This is unusual.  Part of the join logic is in the code below because medicationPat.MedicationNum might be 0 if it came from newcrop.
-						where+="AND ((medication"+i+".MedicationNum=MedicationPat"+i+".MedicationNum AND medication"+i+".MedName LIKE '%"+POut.String(elementList[i].CompareString)+"%') "
+						where+="AND ((medication"+i+".MedicationNum=medicationpat"+i+".MedicationNum AND medication"+i+".MedName LIKE '%"+POut.String(elementList[i].CompareString)+"%') "
 						      +"  OR (medication"+i+".MedicationNum=0 AND medicationpat"+i+".MedDescript LIKE '%"+POut.String(elementList[i].CompareString)+"%')) ";
 						break;
 					case EhrRestrictionType.Problem://-----------------------------------------------------------------------------------------------------------------------------
