@@ -15,6 +15,7 @@ using OpenPmsDentalBusiness.Api.InsuranceSetup;
 using OpenPmsDentalBusiness.Api.Procs;
 using OpenPmsDentalBusiness.Api.TreatPlansArea;
 using Claim=OpenPmsDentalBusiness.Claim;
+using ClaimProc=OpenPmsDentalBusiness.ClaimProc;
 
 namespace OpenPmsDental {
 	public partial class ControlTreat {

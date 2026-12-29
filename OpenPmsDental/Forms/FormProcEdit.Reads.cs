@@ -14,6 +14,7 @@ using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.InsuranceSetup;
 using OpenPmsDentalBusiness.Api.Procs;
 using ApiSaveScope=OpenPmsDentalBusiness.Api.ApiSaveScope;
+using ClaimProc=OpenPmsDentalBusiness.ClaimProc;
 using ProcedureEditData=OpenPmsDentalBusiness.Api.Procs.ProcedureEditData;
 
 namespace OpenPmsDental {
