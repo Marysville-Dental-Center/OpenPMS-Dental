@@ -32,6 +32,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 		public static List<T> List<T>(ApiRowFilter<T>? apiRowFilter=null) where T:TableBase {
 			return ReaderFor<T>().List(apiRowFilter);
 		}
+
+		///<summary>READS-SETUP: whether the filter lets any row through. One row is asked for.</summary>
+		public static bool Any<T>(ApiRowFilter<T> apiRowFilter) where T:TableBase {
+			return ReaderFor<T>().Any(apiRowFilter);
+		}
 	}
 
 	///<summary>The filters of a table's list: a class for each table is generated from the specification, so a filter that is not declared there does not compile.</summary>
@@ -228,6 +233,14 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 			ApiRowQuery apiRowQuery=new ApiRowQuery(apiOperation.OperationId);
 			apiRowFilter?.Fill(apiRowQuery);
 			return Read(apiOperation,apiRowQuery);
+		}
+
+		public bool Any(ApiRowFilter<T> apiRowFilter) {
+			ApiOperation apiOperation=Require(_apiRowTable.List,"list");
+			ApiRowQuery apiRowQuery=new ApiRowQuery(apiOperation.OperationId);
+			apiRowFilter.Fill(apiRowQuery);
+			return apiRowQuery.GetQueries().Any(x => GetItems(_funcGetSession().Send<JsonObject>(new ApiCall(apiOperation) {
+				Query=x.Append(new KeyValuePair<string,string>("Limit","1")).ToList() }).Value!,apiOperation.OperationId).Count>0);
 		}
 
 		private List<T> Read(ApiOperation apiOperation,ApiRowQuery apiRowQuery) {
