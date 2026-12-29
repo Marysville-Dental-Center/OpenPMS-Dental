@@ -132,7 +132,7 @@ namespace M2TERMTests {
 			new Regex(@"\.Text\s*=\s*""((?:[^""\\\r\n]|\\.)*)"""),
 			new Regex(@"MsgBox\.Show\(\s*this\s*,\s*(?:MsgBoxButtons\.\w+\s*,\s*)?""((?:[^""\\\r\n]|\\.)*)"""),
 			new Regex(@"Lans?\.g\(\s*(?:this|""\w+"")\s*,\s*""((?:[^""\\\r\n]|\\.)*)"""),
-			new Regex(@"AddColumn\(\s*""((?:[^""\\\r\n]|\\.)*)"""),
+			new Regex(@"AddColumn\((?:query,reportAnswerTable,)?\s*""((?:[^""\\\r\n]|\\.)*)"""),
 			new Regex(@"new\s+DataColumn\(\s*""((?:[^""\\\r\n]|\\.)*)"""),
 			new Regex(@"new\s+GridColumn\(\s*""((?:[^""\\\r\n]|\\.)*)"""),
 			new Regex(@"Cells\.Add\(\s*""((?:[^""\\\r\n]|\\.)*)"""),
@@ -152,15 +152,16 @@ namespace M2TERMTests {
 			return listFound.OrderBy(x => x.Index).Select(x => x.Text).Distinct().ToList();
 		}
 
-		///<summary>The headers of the report columns added in the source, in order, from query.AddColumn("header",...).</summary>
+		///<summary>The headers of the report columns added in the source, in order, from query.AddColumn("header",...), or from ReportAnswerL.AddColumn(query,reportAnswerTable,"header",...) of a report that the OpenPMS API
+		///can answer too.</summary>
 		public static List<string> GetAddColumnHeaders(string source) {
-			return Regex.Matches(source,@"AddColumn\(\s*""((?:[^""\\\r\n]|\\.)*)""").Cast<Match>().Select(x => x.Groups[1].Value).ToList();
+			return Regex.Matches(source,@"AddColumn\((?:query,reportAnswerTable,)?\s*""((?:[^""\\\r\n]|\\.)*)""").Cast<Match>().Select(x => x.Groups[1].Value).ToList();
 		}
 
 		///<summary>query.AddColumn("header",width,FieldValueType.Type,...); optionally followed, as the very next statement, by the one that renames
 		///the export column it just added: query.ExportTable.Columns[query.ExportTable.Columns.Count-1].ColumnName="key";</summary>
 		private static readonly Regex _regexReportColumn=new Regex(
-			@"AddColumn\(\s*""(?<header>(?:[^""\\\r\n]|\\.)*)""\s*,\s*(?<width>\d+)\s*,\s*FieldValueType\.(?<type>\w+)[^;]*;"
+			@"AddColumn\((?:query,reportAnswerTable,)?\s*""(?<header>(?:[^""\\\r\n]|\\.)*)""\s*,\s*(?<width>\d+)\s*,\s*(?:""\w+"",)?(?:FieldValueType\.(?<type>\w+)|x => )[^;]*;"
 			+@"(?:[ \t]*(?://[^\r\n]*)?\s*query\.ExportTable\.Columns\[\s*query\.ExportTable\.Columns\.Count\s*-\s*1\s*\]\.ColumnName\s*=\s*"
 			+@"""(?<key>(?:[^""\\\r\n]|\\.)*)""\s*;)?");
 
@@ -172,7 +173,7 @@ namespace M2TERMTests {
 			return _regexReportColumn.Matches(source).Cast<Match>().Select(x => new ReportColumn {
 				Header=x.Groups["header"].Value,
 				Width=int.Parse(x.Groups["width"].Value),
-				TypeName=x.Groups["type"].Value,
+				TypeName=x.Groups["type"].Success ? x.Groups["type"].Value : "String",//a function that writes a text
 				HasExportKeyStatement=x.Groups["key"].Success,
 				ExportKey=x.Groups["key"].Success ? x.Groups["key"].Value : x.Groups["header"].Value,
 			}).ToList();
