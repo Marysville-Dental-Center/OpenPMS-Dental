@@ -109,7 +109,7 @@ Examples:
 			bool isDicom=ImageHelper.IsDicomPath(document?.FileName);
 			if(bitmap==null) {
 				try {
-					bitmap=isDicom ? CreateBitmapForSending(document,System.IO.File.ReadAllBytes(filePath)) : new Bitmap(filePath);
+					bitmap=isDicom ? CreateBitmapForSending(document,System.IO.File.ReadAllBytes(filePath)) : ImageHelper.OpenBitmap(filePath);
 				}
 				catch {
 					return null;//File couldn't be converted to bitmap

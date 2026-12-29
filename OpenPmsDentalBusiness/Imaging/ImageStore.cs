@@ -395,7 +395,7 @@ namespace OpenPmsDentalBusiness {
 				if(srcFileName!=null && HasImageExtension(srcFileName)) {
 					//if(File.Exists(srcFileName) && HasImageExtension(srcFileName)) {
 					try {
-						return new Bitmap(srcFileName);
+						return ImageHelper.OpenBitmap(srcFileName);
 					}
 					catch {
 						return null;
@@ -447,7 +447,7 @@ namespace OpenPmsDentalBusiness {
 				if(HasImageExtension(srcFileName)) {
 					if(File.Exists(srcFileName)) {
 						try {
-							values[0]=new Bitmap(srcFileName);
+							values[0]=ImageHelper.OpenBitmap(srcFileName);
 						}
 						catch(Exception ex) {
 							throw new ApplicationException(Lans.g("ImageStore","File found but could not be opened:")+" "+srcFileName,ex);
@@ -505,7 +505,7 @@ namespace OpenPmsDentalBusiness {
 				if(HasImageExtension(srcFileName)) {
 					if(File.Exists(srcFileName)) {
 						try {
-							values[0]=new Bitmap(srcFileName);
+							values[0]=ImageHelper.OpenBitmap(srcFileName);
 						}
 						catch(Exception ex) {
 							throw new ApplicationException(Lans.g("ImageStore","File found but could not be opened:")+" "+srcFileName,ex);

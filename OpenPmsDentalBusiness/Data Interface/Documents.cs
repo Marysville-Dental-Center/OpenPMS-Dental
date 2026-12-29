@@ -482,7 +482,7 @@ namespace OpenPmsDentalBusiness {
 					if(dateTimeThumbMod>document.DateTStamp //thumbnail file is old
 						&& !document.IsCropOld) //Prevents using the existing thumbnail file if the crop data has not yet been converted to the new style. New thumbnail will be created below.
 					{	
-						Bitmap bitmap = (Bitmap)Bitmap.FromFile(fileNameThumb);
+						Bitmap bitmap = ImageHelper.OpenBitmap(fileNameThumb);
 						Bitmap bitmap2 = new Bitmap(bitmap);
 						bitmap?.Dispose();//releases the file lock
 						return bitmap2;
@@ -522,7 +522,7 @@ namespace OpenPmsDentalBusiness {
 			}
 			if(PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ) {//Only save thumbnail to local directory if using local AtoZ
 				try {
-					bitmapThumb.Save(fileNameThumb);
+					ImageHelper.SaveBitmap(bitmapThumb,fileNameThumb);
 				}
 				catch(Exception ex) {
 					ex.DoNothing();

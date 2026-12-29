@@ -1541,6 +1541,7 @@ too long at Save (an auto note, for example), the window names the box and stays
 
 ([port note](../port-notes/BUGS-IMAGES.md))
 
+- An image whose path is 260 characters or longer is shown. Before, it was in the list and could be exported, but its picture stayed empty. Its preview is kept too, instead of being made anew each time.
 - A patient whose image folder cannot be used no longer shows the last patient's picture and list behind the message.
 - Move to Patient keeps everything on the image: teeth, provider, date, note, signature, filters, drawings. It is refused, with the reason, for an image attached to a task or lab order, shown on a
   sheet, or belonging to a statement or a signed treatment plan.

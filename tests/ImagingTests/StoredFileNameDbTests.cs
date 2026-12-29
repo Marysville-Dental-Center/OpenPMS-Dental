@@ -103,6 +103,27 @@ namespace ImagingTests {
 		#endregion Records
 
 		#region Names that work
+		///<summary>Windows' image library opens no path of 260 characters or more; whether the names below reach it depends on the computer's temp folder.</summary>
+		[TestMethod]
+		public void APathOf260CharactersAndMore_IsShown() {
+			string folder=Folder();
+			foreach(int length in new[] { 259,260,300 }) {
+				string path=folder;
+				while(path.Length<length-230) {
+					path=Path.Combine(path,"sub");
+				}
+				Directory.CreateDirectory(path);
+				path=Path.Combine(path,new string('n',length-path.Length-5)+".png");
+				Assert.AreEqual(length,path.Length);
+				File.WriteAllBytes(path,Png());
+				using Bitmap bitmap=ImageHelper.OpenBitmap(path);
+				Assert.IsTrue(bitmap.Width>0);
+				ImageHelper.SaveBitmap(bitmap,path+".copy.png");
+				using Bitmap bitmapSaved=ImageHelper.OpenBitmap(path+".copy.png");
+				Assert.AreEqual(bitmap.Size,bitmapSaved.Size);
+			}
+		}
+
 		///<summary>What the program, Open Dental and the files people put into the folder have made: all of them are opened, exported and deleted as before.</summary>
 		[TestMethod]
 		public void NamesOfFilesInTheFolder_OpenExportAndDelete() {
