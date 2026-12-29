@@ -96,9 +96,11 @@ namespace ApiTrialTests {
 			return true;
 		}
 
-		///<summary>The entries whose actions ran without the difference: the API or the parity table is out of date. isPart: only some actions ran, so an entry of every action need not happen.</summary>
+		///<summary>The entries whose actions ran without the difference: the API or the parity table is out of date. isPart: only some actions ran, so an entry of every action need not happen.
+		///A row's own time beside a change of the row that did happen is not missed: whether the change moved the time depends on what the row had before, so on the day's practice.</summary>
 		public List<AllowedDifference> GetNotSeen(ICollection<string> collectionActionsRun,bool isPart=false) {
-			return Entries.Where(x => !x.HasHappened && !(isPart && x.Action=="*") && collectionActionsRun.Any(x.IsFor)).ToList();
+			return Entries.Where(x => !x.HasHappened && !(isPart && x.Action=="*") && collectionActionsRun.Any(x.IsFor)
+				&& !(x.Column=="DateTStamp" && Entries.Exists(y => y.HasHappened && y.Action==x.Action && y.Table==x.Table && y.ParityRow==x.ParityRow))).ToList();
 		}
 	}
 }

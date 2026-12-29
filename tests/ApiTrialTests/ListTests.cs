@@ -59,6 +59,16 @@ namespace ApiTrialTests {
 			CollectionAssert.AreEqual(new[] { "Delete" },allowedList.GetNotSeen(new[] { "Delete" },isPart:true).Select(x => x.Action).ToArray(),"a run of single actions: perhaps another action has it");
 		}
 
+		///<summary>The row was the same already in one practice, and in another it was not.</summary>
+		[TestMethod]
+		public void ARowsTimeThatDidNotMove_IsNotMissed_BesideAChangeOfTheRow() {
+			AllowedDifference MakeEntry(string table,string column,bool hasHappened) {
+				return new AllowedDifference { Action="Fix",Kind=DifferenceKind.Value,Table=table,Column=column,ValueA="*",ValueB="*",ParityRow="PAT 33",HasHappened=hasHappened };
+			}
+			AllowedList allowedList=new AllowedList { Entries={ MakeEntry("patient","EstBalance",true),MakeEntry("patient","DateTStamp",false),MakeEntry("patient","BalTotal",false),MakeEntry("claim","DateTStamp",false) } };
+			CollectionAssert.AreEqual(new[] { "patient.BalTotal","claim.DateTStamp" },allowedList.GetNotSeen(new[] { "Fix" }).Select(x => x.Table+"."+x.Column).ToArray());
+		}
+
 		///<summary>A row of the parity tables that is still to be closed allows nothing.</summary>
 		[TestMethod]
 		public void OnlyABugOrTheOwner_IsAReason() {
