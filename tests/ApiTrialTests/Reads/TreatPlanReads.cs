@@ -27,6 +27,7 @@ namespace ApiTrialTests.Reads {
 		private static List<long> GetPatNums(ReadData readData) {
 			List<long> listPatNums=new List<long>();
 			void Add(string command) => listPatNums.AddRange(readData.GetNums(command));
+			HashSet<long> hashSetThere=new HashSet<long>(readData.GetNums("SELECT PatNum FROM patient"));//an old row can be of a patient who is gone
 			Add("SELECT PatNum FROM procedurelog WHERE ProcStatus="+(int)ProcStat.TP+" GROUP BY PatNum ORDER BY COUNT(*) DESC,PatNum LIMIT 8");
 			Add("SELECT PatNum FROM treatplan WHERE TPStatus="+(int)TreatPlanStatus.Saved+" GROUP BY PatNum ORDER BY COUNT(*) DESC,PatNum LIMIT 4");
 			Add("SELECT PatNum FROM treatplan WHERE TPStatus="+(int)TreatPlanStatus.Inactive+" GROUP BY PatNum ORDER BY COUNT(*) DESC,PatNum LIMIT 4");
@@ -40,16 +41,17 @@ namespace ApiTrialTests.Reads {
 			//A subscription without its plan is repaired by the program while it reads, with a line each time. The API only names it.
 			HashSet<long> hashSetWithoutPlan=new HashSet<long>(readData.GetNums("SELECT DISTINCT patplan.PatNum FROM patplan LEFT JOIN inssub ON inssub.InsSubNum=patplan.InsSubNum "
 				+"LEFT JOIN insplan ON insplan.PlanNum=inssub.PlanNum WHERE insplan.PlanNum IS NULL"));
-			listPatNums=listPatNums.Distinct().Where(x => (isArchivedAllowed || !hashSetArchived.Contains(x)) && !hashSetWithoutPlan.Contains(x)).ToList();
-			//The program puts the plans in step with the procedures when it opens the module; the API is asked for that by a save of its own. That is none of the reading that is compared.
-			listPatNums.ForEach(x => TreatPlans.AuditPlans(x,DiscountPlanSubs.HasDiscountPlan(x) ? TreatPlanType.Discount : TreatPlanType.Insurance));
+			listPatNums=listPatNums.Distinct().Where(x => hashSetThere.Contains(x) && (isArchivedAllowed || !hashSetArchived.Contains(x)) && !hashSetWithoutPlan.Contains(x)).ToList();
+			//The program puts the plans in step with the procedures when it opens the module, and stores the estimates that a procedure lacks; the API is asked for both by a save of its own
+			//(synchronizeTreatPlans). That is none of the reading that is compared, so it is done before.
+			listPatNums.ForEach(x => ShowDirect(x,doMakeSecLog:false));
 			return listPatNums;
 		}
 
 		#region What the module shows
 		///<summary>As ControlTreat makes it from the database.</summary>
-		private static DataSet ShowDirect(long patNum) {
-			TPModuleData tpModuleData=TreatmentPlanModules.GetModuleData(patNum,doMakeSecLog:true);
+		private static DataSet ShowDirect(long patNum,bool doMakeSecLog=true) {
+			TPModuleData tpModuleData=TreatmentPlanModules.GetModuleData(patNum,doMakeSecLog);
 			List<CoverageLeft> listCoverages=tpModuleData.DiscountPlanSub!=null ? new List<CoverageLeft>() : BenefitsLeft.GetCoverages(tpModuleData.Pat,tpModuleData.PatPlanList,tpModuleData.SubList,tpModuleData.InsPlanList,
 				tpModuleData.BenefitList,tpModuleData.HistList,DateTime.Today);
 			return Show(tpModuleData,listCoverages,BenefitsLeft.GetDiscountPlanUsed(tpModuleData.DiscountPlanSub,tpModuleData.DiscountPlan,DateTime.Today),TreatPlanDeclines.GetForPat(patNum).Keys,treatPlan => {

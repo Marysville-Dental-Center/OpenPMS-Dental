@@ -21,6 +21,10 @@ All of it switched off (`ApiRouting.AreasReadInThisBuild` is empty): with it off
 | 2 | The plan windows: a saved plan (`getTreatPlan`), a current or a new one (`getTreatPlanEdit`), and what is printed, e-mailed or signed (`getTreatPlanModule` for the one plan, with its signatures and the tooth chart), each one call. A row of a saved plan, Discount and Add Procedures ask nothing: they work with what the module has | built, switched off |
 | 3 | A patient's discount plan (`getDiscountPlanSub`). The list of the discount plans and Edit Discount Plan are of the [setup windows](READS-SETUP.md) | built, switched off |
 | 4 | Deleting the marked procedures uses the `ETag` of each row, in place of reading every procedure once more. A row without one (the service does not take it from here, or it is locked) is read as today, or its refusal is said | when the API client has the `ETag` of `TreatPlanModuleRow` |
+| 5 | The Insurance Remaining window from `getPatientInsuranceSummary` | when the API client has the members below |
+
+**Insurance Remaining waits for `getPatientInsuranceSummary`.** The service adds `FamilyAnnualMax`, `FamilyDeductible` and `ServiceLimits` (`BenefitNum`, `CovCatNum`, `CoverageLevel`, `TimePeriod`, `Quantity`, `Used`). `Used` is counted as `FormInsRemain` does: the sum of the codes' `CanadaTimeUnits`, which can be a fraction, 0 for codes without units,
+and only the patient's own procedures, for a Family limit too. `AsOf` is followed from that version on. Until the client has it the window reads the database.
 
 **What the specification lacked,** asked for on 2026-12-28 and taken since: the histories of the updates (`UpdateHistories` in `getReferenceData`), the pop-ups as a part of this answer (`PopUps`), `ClinicNum` and `MedType` of a preauthorization, `ProcDate` of a row, which the Sort tab orders by after the priority,
 and a typed estimate over a limit in `BaseEst`.
@@ -196,7 +200,7 @@ The program loads the rows of all saved plans with every patient. **Proposed:** 
 3. **Decided. The stored estimates depend on the computer that showed the plan last.** The Sort tab changes the order in which the procedures use up the maximum, and the estimates are stored in that order. Near the maximum two computers store different amounts for the same procedures, and the schedule's patient portion follows.
    *The amounts, shown and stored, go by the practice's preference `TreatPlanSortByTooth`; the Sort tab only moves the rows* (owner, [2026-12-27](../decisions/owner-questions.md#privacy-on-screens-clinics-blockouts-forms-and-lists-2026-12-27-second-round)). So it is no parameter, and changing it asks nothing. Done in the program too (`TreatmentPlanModules.GetActiveTpPlanTpRows`): the rows keep their own order, and every estimate and discount plan amount is worked out in the preference's, also when a plan is printed, which lists the procedures as entered.
 4. **CLOSE (program). A row's estimate is shown even where storing failed.** Kept: the module shows the figures with the reason.
-5. **CLOSE (API). `getPatientInsuranceSummary` is not the box:** it has no family amounts, no family deductible, and by its description "paid on received claims" without the claims of the family where the maximum is the family's. The box's figures come by the program's rule (1.7).
+5. **CLOSE (API). `getPatientInsuranceSummary` is not the box:** it has no family amounts, no family deductible, and by its description "paid on received claims" without the claims of the family where the maximum is the family's. The box's figures come by the program's rule (1.7). For the Insurance Remaining window the service adds what is missing ([the package](#the-package-what-is-built-in-which-order)).
 
 ## 1.7 `Summary`: coverage or discount plan
 
@@ -263,7 +267,7 @@ Today most of these are followed by the module twice over: `ModuleSelected`, the
 | Lab case, Consent | codes of the selected procedures | the rows have `CodeNum` |
 | Add Procs | the target plan again, quick buttons | the list; `createProcedures` checks the target |
 | E-mail | the patient, the clinic's e-mail address | the patient's `Email` and `ClinicNum` in the answer |
-| Insurance Remaining (Canada) | its own window | later, with the claims' windows |
+| Insurance Remaining (Canada) | its own window | `getPatientInsuranceSummary`, with the family amounts and `ServiceLimits` ([step 5](#the-package-what-is-built-in-which-order)) |
 
 **Print, e-mail and sign draw the tooth chart:** all procedures of the patient with their status (completed ones when "Show Completed" is checked), tooth marks and ortho hardware. That is the part `ToothChart`, the same shape as in `getChartModule`, asked for **only then** with one call. The sheet's other fields are of the
 patient, the benefits (`TreatPlanBenefitsFamily`, `TreatPlanBenefitsIndividual`: `Summary`) and the practice.
