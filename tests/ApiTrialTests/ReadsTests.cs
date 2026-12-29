@@ -119,7 +119,13 @@ INSERT INTO adjustment (AdjNum,AdjDate,AdjAmt,PatNum,AdjType,ProvNum,AdjNote,Pro
   (8000004,@month + INTERVAL 1 DAY,4.1,8000009,@adjtype,1,'',@month,@month,-1),
   (8000005,@month + INTERVAL 2 DAY,-1,8000002,@adjtype+1,1,'',@month,@month,6000001),
   (8000006,@month + INTERVAL 2 DAY,-2,8000001,@adjtype,1,'',@month,@month,6000003);
-INSERT INTO userodapptview (UserNum,ClinicNum,ApptViewNum) VALUES (6000001,0,2),(6000001,6000001,3),(6000005,6000001,4);";
+INSERT INTO userodapptview (UserNum,ClinicNum,ApptViewNum) VALUES (6000001,0,2),(6000001,6000001,3),(6000005,6000001,4);
+UPDATE program SET Enabled=1 WHERE ProgName IN ('DentalStudio','PreXionViewer');
+UPDATE programproperty SET PropertyValue='sample-1' WHERE PropertyDesc='UserPassword' AND ProgramNum=(SELECT ProgramNum FROM program WHERE ProgName='DentalStudio');
+INSERT INTO creditcard (CreditCardNum,PatNum,Address,Zip,XChargeToken,CCNumberMasked,CCExpiration,ItemOrder,ChargeAmt,Note,PayPlanNum,PayConnectToken,Procedures,CCSource,ClinicNum,ExcludeProcSync,PaySimpleToken,
+  ChargeFrequency,CanChargeWhenNoBal,PaymentType,IsRecurringActive,Nickname,CardHolderName) VALUES
+  (8000001,8000001,'','','sample-token-1','XXXXXXXXXXXX1111','2029-05-31',0,0,'',0,'','',1,0,0,'','',0,0,0,'',''),
+  (8000002,8000002,'','','','XXXXXXXXXXXX2222','2029-06-30',0,0,'',0,'sample-token-2','',4,0,0,'','',0,0,0,'','');";
 
 		internal static string FolderAllowed => RepoFile.Find("tests","ApiTrialTests","Allowed","Reads");
 		///<summary>What only the service answers differently, or only the rows of its kit: with the stand-in and its data it does not happen.</summary>

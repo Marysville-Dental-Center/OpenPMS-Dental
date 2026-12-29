@@ -139,5 +139,61 @@ namespace OpenPmsApi.Tests {
 			Assert.IsFalse(ClerriProgram.IsClientKeyToAskFor(program.ProgramNum,0));
 		}
 		#endregion The credentials
+
+		#region The check of X-Charge's saved cards
+		private static JsonObject MakeCard(long creditCardNum,string lastFour) {
+			return new JsonObject { ["CreditCardNum"]=creditCardNum,["PatNum"]=creditCardNum+100,["LName"]="Example",["FName"]="Pat",["CCNumberMasked"]="XXXXXXXXXXXX"+lastFour,["CCExpiration"]="2029-05-31",
+				["CCSource"]="XServer" };
+		}
+
+		private void ServeCards() {
+			_kit.Api.Serve(ApiOperations.ListCreditCardsStoredAtXCharge,call => new JsonObject { ["Items"]=new JsonArray(MakeCard(1,"1111"),MakeCard(2,"2222"),MakeCard(3,"3333"),MakeCard(4,"4444")),["Count"]=4,
+				["ServerDateTime"]="2026-12-29T12:00:00Z" });
+			_kit.Api.Serve(ApiOperations.ShowCreditCardXChargeToken,call => call.Values[0]=="3" ? throw new FakeSetupListsApi.Refusal(409,"no_token","None") : new JsonObject { ["Token"]=TOKEN+call.Values[0] });
+		}
+
+		private static string[] MakeLines(string lastFour,string expiration="0529") {
+			return new[] { "RESULT=SUCCESS","ACCOUNT=XXXXXXXXXXXX"+lastFour,"EXPIRATION="+expiration };
+		}
+
+		[TestMethod]
+		public void TheCheck_AsksForEachTokenWhenItIsNeeded_AndKeepsNone() {
+			ServeCards();
+			List<XChargeCheckCard> listCards=XChargeTokenCheck.GetCards();
+			CollectionAssert.AreEqual(new[] { "GET /creditcards/XChargeStored?Offset=0&Limit=1000" },_kit.TakeRequests());
+			Assert.IsTrue(listCards.All(x => x.Token==null),"The list has no token, and the window no column for one.");
+			List<string> listAsked=new List<string>();
+			XChargeCheckResult xChargeCheckResult=new XChargeCheckResult();
+			XChargeTokenCheck.Run(listCards,(xChargeCheckCard,token) => {
+				listAsked.Add(token);
+				return MakeLines(xChargeCheckCard.CreditCardNum==4 ? "9999" : xChargeCheckCard.CCNumberMasked.Substring(12));
+			},xChargeCheckResult);
+			CollectionAssert.AreEqual(new[] { TOKEN+"1",TOKEN+"2",TOKEN+"4" },listAsked,"X-Charge is not asked for a card that it holds under no token.");
+			Assert.AreEqual(2,xChargeCheckResult.CountVerified);
+			CollectionAssert.AreEqual(new[] { 3L,4L },xChargeCheckResult.ListInvalid.Select(x => x.CreditCardNum).ToArray());
+			Assert.IsTrue(listCards.All(x => x.Token==null));
+			Assert.AreEqual(4,_kit.TakeRequests().Count);
+		}
+
+		///<summary>A check that stops says nothing of the cards that it did not reach: they were shown as invalid.</summary>
+		[TestMethod]
+		public void ACheckThatStops_CallsNoCardInvalidThatItDidNotReach() {
+			ServeCards();
+			XChargeCheckResult xChargeCheckResult=new XChargeCheckResult();
+			Assert.ThrowsExactly<System.IO.IOException>(() => XChargeTokenCheck.Run(XChargeTokenCheck.GetCards(),(xChargeCheckCard,token) => xChargeCheckCard.CreditCardNum==1 ? MakeLines("0000")
+				: throw new System.IO.IOException("The result file can't be read."),xChargeCheckResult));
+			Assert.AreEqual(0,xChargeCheckResult.CountVerified);
+			CollectionAssert.AreEqual(new[] { 1L },xChargeCheckResult.ListInvalid.Select(x => x.CreditCardNum).ToArray());
+		}
+
+		[TestMethod]
+		public void ACard_IsTheSame_ByItsLastFourDigitsAndItsMonth() {
+			XChargeCheckCard xChargeCheckCard=new XChargeCheckCard { CCNumberMasked="XXXXXXXXXXXX1111",CCExpiration=new DateTime(2029,5,31) };
+			Assert.IsTrue(XChargeTokenCheck.IsSameCard(xChargeCheckCard,MakeLines("1111")));
+			Assert.IsFalse(XChargeTokenCheck.IsSameCard(xChargeCheckCard,MakeLines("1111","0530")));
+			Assert.IsFalse(XChargeTokenCheck.IsSameCard(xChargeCheckCard,MakeLines("1112")));
+			Assert.IsFalse(XChargeTokenCheck.IsSameCard(xChargeCheckCard,new[] { "RESULT=ERROR" }));
+		}
+		#endregion The check of X-Charge's saved cards
 	}
 }

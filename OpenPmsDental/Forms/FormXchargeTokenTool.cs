@@ -5,18 +5,18 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Windows.Forms;
+using CodeBase;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.Ledger;
+using OpenPmsDentalBusiness.Api.SetupLists;
 using OpenPmsDentalBusiness.VendorDirect;
-using System.Text.RegularExpressions;
 
 namespace OpenPmsDental {
 	public partial class FormXchargeTokenTool:FormODBase {
-		private List<CreditCard> _listCreditCards;
-		///<summary>The X-Charge Username for the FormOpenDental.ClinicNum clinic.  Validated on load.</summary>
-		private string _xUsername;
-		///<summary>The X-Charge Password for the FormOpenDental.ClinicNum clinic.  Validated on load.</summary>
-		private string _xPassword;
+		///<summary>The invalid cards of the last check, as in the grid.</summary>
+		private List<XChargeCheckCard> _listCreditCards=new List<XChargeCheckCard>();
 
 		public FormXchargeTokenTool() {
 			InitializeComponent();
@@ -42,32 +42,51 @@ namespace OpenPmsDental {
 			//Therefore, we will validate the credentials and payment type using FormOpenDental.ClinicNum
 			string paymentType=ProgramProperties.GetPropVal(program.ProgramNum,"PaymentType",Clinics.ClinicNum);
 			List<Def> _listDefsPayTypes=Defs.GetDefsForCategory(DefCat.PaymentTypes,true).FindAll(x => x.DefNum.ToString()==paymentType);//should be a list of 0 or 1
-			_xUsername=ProgramProperties.GetPropVal(program.ProgramNum,"Username",Clinics.ClinicNum);
-			_xPassword=ProgramProperties.GetPropVal(program.ProgramNum,"Password",Clinics.ClinicNum);
-			if(string.IsNullOrEmpty(_xUsername) || string.IsNullOrEmpty(_xPassword) || _listDefsPayTypes.Count<1) {
+			string userName=ProgramProperties.GetPropVal(program.ProgramNum,"Username",Clinics.ClinicNum);
+			bool hasPassword=ProgramLinkCredentialCalls.IsNotTold(program.ProgramNum,"Password",Clinics.ClinicNum)
+				|| !string.IsNullOrEmpty(ProgramProperties.GetPropVal(program.ProgramNum,"Password",Clinics.ClinicNum));
+			if(string.IsNullOrEmpty(userName) || !hasPassword || _listDefsPayTypes.Count<1) {
 				MsgBox.Show(this,"X-Charge username, password, or payment type for this clinic is invalid.");
 				DialogResult=DialogResult.Cancel;
 				return;
 			}
-			_listCreditCards=CreditCards.GetCardsWithTokenBySource(
-				new List<CreditCardSource> { CreditCardSource.XServer,CreditCardSource.XServerPayConnect });
-			textTotal.Text= _listCreditCards.Count.ToString();
-			textVerified.Text="0";
-			textInvalid.Text="0";
-			if(_listCreditCards.Count==0) {
-				MsgBox.Show(this,"There are no credit cards with stored X-Charge tokens in the database.");
-				return;
+			if(!TryGetCards(out _)) {
+				DialogResult=DialogResult.Cancel;
 			}
 		}
 
-		private void FillGrid() {
-			Cursor=Cursors.WaitCursor;
-			FilterCardList();
-			Cursor=Cursors.Default;
-			if(_listCreditCards.Count==0) {
-				MsgBox.Show(this,"There are no invalid tokens in the database.");
-				return;
+		///<summary>The cards that X-Charge holds, with their count on the window. False: the user was told why there is no list.</summary>
+		private bool TryGetCards(out List<XChargeCheckCard> listCards) {
+			List<XChargeCheckCard> listCardsRead=null;
+			ApiException apiException=null;
+			ProgressWin progressWin=new ProgressWin();
+			progressWin.ShowCancelButton=false;//seconds at most
+			progressWin.StartingMessage=Lan.g(this,"Reading the saved cards...");
+			progressWin.ActionMain=() => {
+				try {
+					listCardsRead=XChargeTokenCheck.GetCards();
+				}
+				catch(ApiException ex) {//caught here: ProgressWin throws the inner exception in its place
+					apiException=ex;
+				}
+			};
+			progressWin.ShowDialog();
+			listCards=listCardsRead;
+			if(apiException!=null) {
+				ApiLog.Write("X-Charge token tool: the cards were not read: "+apiException.ToLogLine());
+				MsgBox.Show(Lan.g(this,"The saved cards could not be read:")+" "+SetupListRefusal.GetText(apiException));
+				return false;
 			}
+			textTotal.Text=listCards.Count.ToString();
+			textVerified.Text="0";
+			textInvalid.Text="0";
+			if(listCards.Count==0) {
+				MsgBox.Show(this,"There are no credit cards with stored X-Charge tokens in the database.");
+			}
+			return true;
+		}
+
+		private void FillGrid() {
 			gridMain.BeginUpdate();
 			gridMain.Columns.Clear();
 			GridColumn col=new GridColumn(Lan.g("FormXChargeTest","PatNum"),80);
@@ -80,105 +99,109 @@ namespace OpenPmsDental {
 			gridMain.Columns.Add(col);
 			col=new GridColumn(Lan.g("FormXChargeTest","Exp"),50);
 			gridMain.Columns.Add(col);
-			col=new GridColumn(Lan.g("FormXChargeTest","Token"),100);
-			gridMain.Columns.Add(col);
+			bool isTokenShown=_listCreditCards.Any(x => x.Token!=null);//the OpenPMS API's list has none: a token is for the question to X-Charge only
+			if(isTokenShown) {
+				col=new GridColumn(Lan.g("FormXChargeTest","Token"),100);
+				gridMain.Columns.Add(col);
+			}
 			gridMain.ListGridRows.Clear();
 			GridRow row;
 			for(int i=0;i<_listCreditCards.Count;i++) {
 				row=new GridRow();
-				Patient patient=Patients.GetLim(_listCreditCards[i].PatNum);
 				row.Cells.Add(_listCreditCards[i].PatNum.ToString());
-				row.Cells.Add(patient.FName);
-				row.Cells.Add(patient.LName);
+				row.Cells.Add(_listCreditCards[i].FName);
+				row.Cells.Add(_listCreditCards[i].LName);
 				string ccNum=CardNumberMask.Mask(_listCreditCards[i].CCNumberMasked);
 				row.Cells.Add(ccNum);
 				row.Cells.Add(_listCreditCards[i].CCExpiration.ToString("MMyy"));
-				row.Cells.Add(_listCreditCards[i].XChargeToken);
+				if(isTokenShown) {
+					row.Cells.Add(_listCreditCards[i].Token);
+				}
 				row.Tag=_listCreditCards[i];
 				gridMain.ListGridRows.Add(row);
 			}
 			gridMain.EndUpdate();
 		}
 
-		private void FilterCardList() {
-			int verified=0;
-			int invalid=0;
-			textVerified.Text="0";
-			textInvalid.Text="0";
-			for(int i=_listCreditCards.Count-1;i>=0;i--) {//looping backwards to remove cards that are valid
-				Program program=Programs.GetCur(ProgramName.Xcharge);
-				string path=Programs.GetProgramPath(program);
-				ProcessStartInfo processStartInfo=new ProcessStartInfo(path);
-				processStartInfo.UseShellExecute=true;//Through the shell, the .NET Framework default (the .NET default is false).
-				string resultFile=PrefC.GetRandomTempFile("txt");
+		///<summary>Asks X-Charge for each card, off this window's thread, and shows the invalid ones. A check that stops shows those it found until then, and never one that it did not reach.</summary>
+		private void CheckCards(List<XChargeCheckCard> listCards) {
+			Program program=Programs.GetCur(ProgramName.Xcharge);
+			string path=Programs.GetProgramPath(program);
+			long clinicNum=Clinics.ClinicNum;
+			bool isPasswordToAskFor=ProgramLinkCredentialCalls.IsNotTold(program.ProgramNum,"Password",clinicNum);
+			XChargeCheckResult xChargeCheckResult=new XChargeCheckResult();
+			Exception exceptionStopped=null;
+			ProgressWin progressWin=new ProgressWin();
+			progressWin.StartingMessage=Lan.g(this,"Asking X-Charge for each card...");
+			progressWin.ActionMain=() => {
 				try {
-					File.Delete(resultFile);//delete the old result file.
+					XChargeTokenCheck.Run(listCards,(xChargeCheckCard,token) => {
+						if(isPasswordToAskFor) {//for each card anew: the OpenPMS API's answer is for this one start of X-Charge
+							ProgramLinkCredentials programLinkCredentials=ProgramLinkCredentialCalls.Show(program.ProgramNum,clinicNum,creditCardNum:xChargeCheckCard.CreditCardNum);
+							return AskXCharge(path,programLinkCredentials.UserName,programLinkCredentials.Password,token);
+						}
+						return AskXCharge(path,ProgramProperties.GetPropVal(program.ProgramNum,"Username",clinicNum),
+							CodeBase.MiscUtils.Decrypt(ProgramProperties.GetPropVal(program.ProgramNum,"Password",clinicNum)),token);
+					},xChargeCheckResult,progressWin.CancellationToken,
+						countDone => ODEvent.Fire(ODEventType.ProgressBar,Lans.g(nameof(FormXchargeTokenTool),"Cards checked:")+" "+countDone+" / "+listCards.Count));
 				}
-				catch {
-					MsgBox.Show(this,"Could not delete XResult.txt file.  It may be in use by another program, flagged as read-only, or you might not have sufficient permissions.");
-					break;
+				catch(OperationCanceledException) {
+					return;//the user knows
 				}
-				processStartInfo.Arguments+="/TRANSACTIONTYPE:ARCHIVEVAULTQUERY ";
-				processStartInfo.Arguments+="/XCACCOUNTID:"+_listCreditCards[i].XChargeToken+" ";
-				processStartInfo.Arguments+="/RESULTFILE:\""+resultFile+"\" ";
-				processStartInfo.Arguments+="/USERID:"+ProgramProperties.GetPropVal(program.ProgramNum,"Username",Clinics.ClinicNum)+" ";
-				processStartInfo.Arguments+="/PASSWORD:"+CodeBase.MiscUtils.Decrypt(ProgramProperties.GetPropVal(program.ProgramNum,"Password",Clinics.ClinicNum))+" ";
-				processStartInfo.Arguments+="/AUTOPROCESS ";
-				processStartInfo.Arguments+="/AUTOCLOSE ";
-				processStartInfo.Arguments+="/NORESULTDIALOG ";
-				Process process=new Process();
-				process.StartInfo=processStartInfo;
-				process.EnableRaisingEvents=true;
-				process.Start();
-				while(!process.HasExited) {
-					Application.DoEvents();
+				catch(Exception ex) when(ex is ApiException || ex is IOException || ex is UnauthorizedAccessException || ex is System.ComponentModel.Win32Exception) {
+					exceptionStopped=ex;
+				}
+			};
+			progressWin.ShowDialog();
+			if(progressWin.IsCancelled) {//X-Charge may still be at the last card, so nothing of this check is taken
+				return;
+			}
+			_listCreditCards=xChargeCheckResult.ListInvalid;
+			textVerified.Text=xChargeCheckResult.CountVerified.ToString();
+			textInvalid.Text=_listCreditCards.Count.ToString();
+			FillGrid();
+			if(exceptionStopped!=null) {
+				int countChecked=xChargeCheckResult.CountVerified+_listCreditCards.Count;
+				ApiLog.Write("X-Charge token tool: stopped after "+countChecked+" of "+listCards.Count+" cards: "+((exceptionStopped as ApiException)?.ToLogLine()??exceptionStopped.GetType().Name));
+				string reason=exceptionStopped is ApiException apiException ? SetupListRefusal.GetText(apiException) : exceptionStopped.Message;
+				MsgBox.Show(Lan.g(this,"The check stopped. Cards checked:")+" "+countChecked+" / "+listCards.Count+".\r\n"+reason);
+				return;
+			}
+			if(_listCreditCards.Count==0) {
+				MsgBox.Show(this,"There are no invalid tokens in the database.");
+			}
+		}
+
+		///<summary>What X-Charge writes about the card that it holds under the token. Not on the window's thread: waits until X-Charge has closed.</summary>
+		private static List<string> AskXCharge(string path,string userName,string password,string token) {
+			string resultFile=PrefC.GetRandomTempFile("txt");
+			File.Delete(resultFile);//delete the old result file.
+			ProcessStartInfo processStartInfo=new ProcessStartInfo(path);
+			processStartInfo.UseShellExecute=true;//Through the shell, the .NET Framework default (the .NET default is false).
+			processStartInfo.Arguments+="/TRANSACTIONTYPE:ARCHIVEVAULTQUERY ";
+			processStartInfo.Arguments+="/XCACCOUNTID:"+token+" ";
+			processStartInfo.Arguments+="/RESULTFILE:\""+resultFile+"\" ";
+			processStartInfo.Arguments+="/USERID:"+userName+" ";
+			processStartInfo.Arguments+="/PASSWORD:"+password+" ";
+			processStartInfo.Arguments+="/AUTOPROCESS ";
+			processStartInfo.Arguments+="/AUTOCLOSE ";
+			processStartInfo.Arguments+="/NORESULTDIALOG ";
+			try {
+				using(Process process=new Process()) {
+					process.StartInfo=processStartInfo;
+					process.Start();
+					process.WaitForExit();
 				}
 				Thread.Sleep(200);//Wait 2/10 second to give time for file to be created.
-				string resulttext="";
-				string account="";
-				string exp="";
-				using TextReader textReader=new StreamReader(resultFile);
-				while(true) {
-					string line=null;
-					try {
-						line=textReader.ReadLine();
-					}
-					catch {
-						MsgBox.Show(this,"Something went wrong validating X-Charge tokens.  Please try again.");
-						break;
-					}
-					if(line is null) {
-						break;
-					}
-					if(resulttext!="") {
-						resulttext+="\r\n";
-					}
-					resulttext+=line;
-					if(line.StartsWith("ACCOUNT=") && line.Length>8) {
-						account=line.Substring(8);
-					}
-					else if(line.StartsWith("EXPIRATION=") && line.Length>11) {
-						exp=line.Substring(11);
-					}
-				}
-				if(_listCreditCards[i].CCNumberMasked.Length>4 && account.Length>4
-					&& _listCreditCards[i].CCNumberMasked.Substring(_listCreditCards[i].CCNumberMasked.Length-4)==account.Substring(account.Length-4)
-					&& _listCreditCards[i].CCExpiration.ToString("MMyy")==exp) 
-				{
-					//The credit card on file matches the one in X-Charge, so remove from the list.
-					_listCreditCards.RemoveAt(i);
-					verified++;
-				}
-				else {
-					invalid++;
-				}
-				textVerified.Text=verified.ToString();
-				textInvalid.Text=invalid.ToString();
+				return File.ReadAllLines(resultFile).ToList();
+			}
+			finally {
+				ODException.SwallowAnyException(() => File.Delete(resultFile));//it has the last digits of the card
 			}
 		}
 
 		private void gridMain_CellDoubleClick(object sender,ODGridClickEventArgs e) {
-			CreditCard creditCard=(CreditCard)gridMain.ListGridRows[e.Row].Tag;
+			XChargeCheckCard creditCard=(XChargeCheckCard)gridMain.ListGridRows[e.Row].Tag;
 			using FormCreditCardManage formCreditCardManage=new FormCreditCardManage(Patients.GetPat(creditCard.PatNum));
 			formCreditCardManage.ShowDialog();
 			int totalCCs=PIn.Int(textTotal.Text);
@@ -186,7 +209,7 @@ namespace OpenPmsDental {
 			List<CreditCard> listCreditCardsPatNums=CreditCards.Refresh(creditCard.PatNum);
 			gridMain.BeginUpdate();
 			for(int i=gridMain.ListGridRows.Count-1;i>-1;i--) {//loop through backwards and remove any cards that are no longer in the list
-				CreditCard creditCardGrid=(CreditCard)gridMain.ListGridRows[i].Tag;
+				XChargeCheckCard creditCardGrid=(XChargeCheckCard)gridMain.ListGridRows[i].Tag;
 				if(creditCard.PatNum!=creditCardGrid.PatNum) {
 					continue;
 				}
@@ -209,18 +232,10 @@ namespace OpenPmsDental {
 			gridMain.BeginUpdate();
 			gridMain.ListGridRows.Clear();
 			gridMain.EndUpdate();
-			List<CreditCardSource> listCreditCardSources=new List<CreditCardSource>();
-			listCreditCardSources.Add(CreditCardSource.XServer);
-			listCreditCardSources.Add(CreditCardSource.XServerPayConnect);
-			_listCreditCards=CreditCards.GetCardsWithTokenBySource(listCreditCardSources);
-			textTotal.Text=_listCreditCards.Count.ToString();
-			textVerified.Text="0";
-			textInvalid.Text="0";
-			if(_listCreditCards.Count==0) {
-				MsgBox.Show(this,"There are no credit cards with stored X-Charge tokens in the database.");
-				return;
+			_listCreditCards=new List<XChargeCheckCard>();
+			if(TryGetCards(out List<XChargeCheckCard> listCards) && listCards.Count>0) {
+				CheckCards(listCards);
 			}
-			FillGrid();
 		}
 	}
 }

@@ -113,7 +113,7 @@ namespace ApiTrialTests.Reads {
 					if(path.StartsWith("/definitions",StringComparison.Ordinal)) {
 						return AnswerDefinition(recordedRequest,path);
 					}
-					ApiOperation? apiOperation=ReadLists.All.SelectMany(x => x.Operations).FirstOrDefault(x => x.Method==recordedRequest.Method && System.Text.RegularExpressions.Regex.IsMatch(path,"^"+x.PathTemplate.Replace("{PatNum}","[0-9]+").Replace("{Report}","[A-Za-z]+")+"$"));
+					ApiOperation? apiOperation=ReadLists.All.SelectMany(x => x.Operations).FirstOrDefault(x => x.Method==recordedRequest.Method && System.Text.RegularExpressions.Regex.IsMatch(path,"^"+System.Text.RegularExpressions.Regex.Replace(x.PathTemplate,@"\{(PatNum|ProgramNum|CreditCardNum)\}","[0-9]+").Replace("{Report}","[A-Za-z]+")+"$"));
 					if(apiOperation==null) {
 						return null;
 					}
@@ -137,8 +137,14 @@ namespace ApiTrialTests.Reads {
 						: apiOperation==ApiOperations.ShowPatientField ? ShowField(mySqlConnection,recordedRequest,long.Parse(path.Split('/')[2],CultureInfo.InvariantCulture))
 						: apiOperation==ApiOperations.GetInsPlansToChoose ? MakePlansToChoose(mySqlConnection,long.Parse(path.Split('/')[2],CultureInfo.InvariantCulture))
 						: apiOperation==ApiOperations.RunReport ? RunAdjustments(mySqlConnection,recordedRequest,path)
+						: apiOperation==ApiOperations.ShowProgramLinkCredentials ? ShowCredentials(mySqlConnection,recordedRequest,long.Parse(path.Split('/')[2],CultureInfo.InvariantCulture))
+						: apiOperation==ApiOperations.ListCreditCardsStoredAtXCharge ? ListXChargeCards(mySqlConnection)
+						: apiOperation==ApiOperations.ShowCreditCardXChargeToken ? ShowXChargeToken(mySqlConnection,long.Parse(path.Split('/')[2],CultureInfo.InvariantCulture))
 						: apiOperation==ApiOperations.ListUserodApptViews ? MakeUserViews(mySqlConnection,dictQuery)
 						: MakePage(mySqlConnection,_arrayTables.Single(x => x.List!.OperationId==apiOperation.OperationId),dictQuery);
+					if(jsonObject["code"]!=null) {
+						return MakeAnswer((int)jsonObject["status"]!,jsonObject,"application/problem+json");
+					}
 					ActionOnAnswer?.Invoke(apiOperation.OperationId,jsonObject);
 					return MakeAnswer(200,jsonObject,"application/json");
 				}
@@ -220,6 +226,43 @@ namespace ApiTrialTests.Reads {
 					Convert.ToDecimal(dataRow["AdjAmt"],CultureInfo.InvariantCulture));
 			}
 			return ReportStandIn.MakeRun("Adjustments",new[] { reportStandInTable });
+		}
+
+		///<summary>The line first, then the credentials. The settings of the scratch database are stored as they were typed.</summary>
+		private JsonObject ShowCredentials(MySqlConnection mySqlConnection,RecordedRequest recordedRequest,long programNum) {
+			long clinicNum=(long)JsonNode.Parse(recordedRequest.Body)!["ClinicNum"]!;
+			string progName=(string)GetTable(mySqlConnection,"SELECT ProgName FROM program WHERE ProgramNum="+programNum).Rows[0][0];
+			WriteLine(mySqlConnection,EnumPermType.Setup,0,"Program link credentials read: "+progName+", for "+(clinicNum==0 ? "the practice" : (string)GetTable(mySqlConnection,"SELECT Description FROM clinic WHERE ClinicNum="+clinicNum).Rows[0][0])+".");
+			string password=(string)GetTable(mySqlConnection,"SELECT PropertyValue FROM programproperty WHERE PropertyDesc IN ('Password','UserPassword') AND ProgramNum="+programNum).Rows[0][0];
+			return new JsonObject { ["ProgName"]=progName,["ClinicNum"]=clinicNum,["Password"]=password };
+		}
+
+		private JsonObject ListXChargeCards(MySqlConnection mySqlConnection) {
+			JsonArray jsonArray=new JsonArray();
+			foreach(DataRow dataRow in GetTable(mySqlConnection,"SELECT CreditCardNum,creditcard.PatNum,LName,FName,CCNumberMasked,CCExpiration,CCSource FROM creditcard INNER JOIN patient ON patient.PatNum=creditcard.PatNum "
+				+"WHERE CCSource IN ("+(int)CreditCardSource.XServer+","+(int)CreditCardSource.XServerPayConnect+") AND (XChargeToken!='' OR PayConnectToken!='') ORDER BY CreditCardNum").Rows)
+			{
+				jsonArray.Add(new JsonObject { ["CreditCardNum"]=Convert.ToInt64(dataRow["CreditCardNum"]),["PatNum"]=Convert.ToInt64(dataRow["PatNum"]),["LName"]=(string)dataRow["LName"],["FName"]=(string)dataRow["FName"],
+					["CCNumberMasked"]=(string)dataRow["CCNumberMasked"],["CCExpiration"]=ToDate((DateTime)dataRow["CCExpiration"]),
+					["CCSource"]=((CreditCardSource)Convert.ToInt32(dataRow["CCSource"])).ToString() });
+			}
+			return new JsonObject { ["Items"]=jsonArray,["Count"]=jsonArray.Count,["ServerDateTime"]="2026-12-29T12:00:00Z" };
+		}
+
+		private JsonObject ShowXChargeToken(MySqlConnection mySqlConnection,long creditCardNum) {
+			DataRow dataRow=GetTable(mySqlConnection,"SELECT PatNum,CCNumberMasked,XChargeToken FROM creditcard WHERE CreditCardNum="+creditCardNum).Rows[0];
+			string token=(string)dataRow["XChargeToken"];
+			if(token=="") {
+				return new JsonObject { ["type"]="https://api.example.com/problems/no_token",["title"]="X-Charge holds no token.",["status"]=409,["code"]="no_token",["instance"]="req-reads-2" };
+			}
+			WriteLine(mySqlConnection,EnumPermType.Setup,Convert.ToInt64(dataRow["PatNum"]),"X-Charge token shown: "+(string)dataRow["CCNumberMasked"]+".");
+			return new JsonObject { ["Token"]=token };
+		}
+
+		private void WriteLine(MySqlConnection mySqlConnection,EnumPermType permType,long patNum,string logText) {
+			using MySqlCommand mySqlCommand=new MySqlCommand("INSERT INTO securitylog (PermType,UserNum,LogDateTime,LogText,PatNum) VALUES ("+(int)permType+","+_userNum+",NOW(),@LogText,"+patNum+")",mySqlConnection);
+			mySqlCommand.Parameters.AddWithValue("@LogText",logText);
+			mySqlCommand.ExecuteNonQuery();
 		}
 
 		///<summary>Adds one, reads it or deletes it, and tells of it.</summary>

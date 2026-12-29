@@ -116,7 +116,7 @@ namespace ApiTrialTests.Reads {
 
 	///<summary>Every read of the trial.</summary>
 	public static class ReadLists {
-		private static readonly Lazy<ReadTrial[]> _lazyAll=new Lazy<ReadTrial[]>(() => ScheduleReads.Get().Concat(FamilyReads.Get()).Concat(SearchReads.Get()).Concat(AuditReads.Get()).Concat(TaskAreaReads.Get()).Concat(TimeReads.Get()).Concat(VaccineReads.Get()).Concat(ListReads.Get()).Concat(ReportReads.Get()).Concat(InsuranceReads.Get()).ToArray());
+		private static readonly Lazy<ReadTrial[]> _lazyAll=new Lazy<ReadTrial[]>(() => ScheduleReads.Get().Concat(FamilyReads.Get()).Concat(SearchReads.Get()).Concat(AuditReads.Get()).Concat(TaskAreaReads.Get()).Concat(TimeReads.Get()).Concat(VaccineReads.Get()).Concat(ListReads.Get()).Concat(ReportReads.Get()).Concat(InsuranceReads.Get()).Concat(ProgramLinkReads.Get()).ToArray());
 
 		public static IReadOnlyList<ReadTrial> All => _lazyAll.Value;
 
