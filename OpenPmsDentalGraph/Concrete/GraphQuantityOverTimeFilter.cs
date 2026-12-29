@@ -224,15 +224,19 @@ namespace OpenPmsDentalGraph {
 			BorderStyle=BorderStyle.None;
 			graph.BorderStyle=BorderStyle.None;
 			if(CellType==DashboardCellType.AccountsReceivableGraph && !DashboardCache.IsAccountsReceivableShown) {
-				AddLabelNotShown();
+				ShowLabelNotShown("Accounts receivable is one sum for the whole practice. It is shown only to users with the permission for all providers and all clinics.");
 			}
 		}
 
-		///<summary>Says above the empty accounts receivable graph why it is empty.</summary>
-		private void AddLabelNotShown() {
+		///<summary>Says above the graph why it is empty. With an empty text it goes.</summary>
+		private void ShowLabelNotShown(string text) {
+			Controls.RemoveByKey("labelNotShown");
+			if(text=="") {
+				return;
+			}
 			Label labelNotShown=new Label();
 			labelNotShown.Name="labelNotShown";
-			labelNotShown.Text="Accounts receivable is one sum for the whole practice. It is shown only to users with the permission for all providers and all clinics.";
+			labelNotShown.Text=text;
 			labelNotShown.Font=UiTheme.FontBody;
 			labelNotShown.ForeColor=UiTheme.GetColor(EnumUiColor.TextSecondary);
 			labelNotShown.TextAlign=ContentAlignment.MiddleCenter;
@@ -323,6 +327,9 @@ namespace OpenPmsDentalGraph {
 					}
 					//Alert graph.
 					graph.IsLoading=false;
+					if(CellType!=DashboardCellType.AccountsReceivableGraph || DashboardCache.IsAccountsReceivableShown) {
+						ShowLabelNotShown(DashboardCache.GetTextError(CellType));
+					}
 					//Alert inheriting class.
 					OnInitDone(this,new EventArgs());
 				});

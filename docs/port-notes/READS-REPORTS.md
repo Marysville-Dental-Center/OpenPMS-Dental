@@ -13,7 +13,7 @@ So one operation, **`runReport`**, is enough, with a catalogue that says for eac
 ## The reports after the first three: definitions, and the order
 
 Every report of the menu has its definition in the specification now, or an operation of its own. None is missing.
-A definition's columns are held against its window when the window is built; groups 1 to 4 are done so far. "Built" is switched off, as everything here.
+A definition's columns are held against its window when the window is built; that is done for all of them but the ERAs. "Built" is switched off, as everything here.
 
 | Group | Reports | Definition | What differs from the window | State |
 |---|---|---|---|---|
@@ -25,7 +25,7 @@ A definition's columns are held against its window when the window is built; gro
 | | Referred Procedure Tracking, Laser Labels, Supply Usage | own operations | names, and small things ([group 3](#built-group-3-monthly-lists-and-accounting)) | built |
 | | Patients who share an e-mail address | there | the menu entry asks what the report asks | built |
 | 4. Public health, raw | Raw Screening Data, Raw Population Data, Dental Sealant Measure, UDS+, Eligibility File, Encounter File; Patient Notes; Patients, Referrals, Recalls and Confirmations - Raw | there | the order, conditions of the raw ones ([group 4](#built-group-4-public-health-and-the-raw-reports)) | built |
-| 5. Graphs | the ten sources of the graphic reports | there | when built | |
+| 5. Graphs | the ten sources of the graphic reports | there | a short period says so ([group 5](#built-group-5-the-graphic-reports)) | built |
 
 **The order** is that of the groups: first what a practice looks at every day, and what the first group has in common helps the next ones.
 
@@ -202,6 +202,16 @@ What the user would see differently:
 **Fixed on the way, in the old way of reading too:** in the query windows a patient without insurance had the relationship "Self" in the readable form; it is empty.
 
 **Tests:** `ReportsByApiRawDbTests`: what the query windows show, readable and raw, both ways, for every field and every kind of condition; the pages of Dental Sealant Measure and UDS+; and the two files, letter by letter.
+
+## Built: group 5, the graphic reports
+
+The ten sources of the graphs, switched off. The caches of the graphs (`DashboardCacheWithQuery`, `DashboardCacheAR`) take their rows from the answer (`DashboardCacheReport`); grouping and drawing are untouched.
+
+- **What is asked:** the days, or everything when a graph is edited, as today; the provider when the user sees only their own. The clinics are the user's.
+- **When a report fails,** the graph says why above it, and shows what was read before. The other graphs are not touched.
+- **A/R:** a month before the practice's first entry is not in the answer and is shown as 0, as it is now. Opening the graph writes nothing any more. "Refresh A/R" in Setup still empties `dashboardar` in the database; that is a save, and moves with them.
+
+**Tests:** `ReportsByApiGraphsDbTests`: the points of each of the ten are the same both ways, with and without a period, for the three users.
 
 # Part 1. What all of them have in common
 

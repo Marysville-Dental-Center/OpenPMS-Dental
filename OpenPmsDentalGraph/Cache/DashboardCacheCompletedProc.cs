@@ -1,5 +1,6 @@
 using System;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ReportsArea;
 using System.Data;
 
 namespace OpenPmsDentalGraph.Cache {
@@ -20,6 +21,12 @@ namespace OpenPmsDentalGraph.Cache {
 				+"FROM procedurelog "
 				+where
 				+"GROUP BY procedurelog.ProcDate,procedurelog.ProvNum,procedurelog.ClinicNum ";
+		}
+
+		protected override string Report { get { return "Graph.CompletedProcs"; } }
+
+		protected override CompletedProc GetInstanceFromAnswer(ReportAnswerRow x) {
+			return new CompletedProc { Val=(double)x.GetMoney("Amount"),Count=x.GetNum("Count") };
 		}
 
 		protected override CompletedProc GetInstanceFromDataRow(DataRow x) {

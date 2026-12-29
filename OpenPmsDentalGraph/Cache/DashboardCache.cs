@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ReportsArea;
 using System.Data;
 using CodeBase;
 using Newtonsoft.Json;
@@ -183,13 +184,41 @@ namespace OpenPmsDentalGraph.Cache {
 			}
 		}
 
+		///<summary>For the user: why what the graph shows could not be read through the OpenPMS API. Empty when it was.</summary>
+		public static string GetTextError(DashboardCellType cellType) {
+			switch(cellType) {
+				case DashboardCellType.ProductionGraph:
+					return GetFirstText(CompletedProcs.TextError,Writeoffs.TextError,Adjustments.TextError);
+				case DashboardCellType.IncomeGraph:
+					return GetFirstText(PaySplits.TextError,ClaimPayments.TextError);
+				case DashboardCellType.AccountsReceivableGraph:
+					return AR.TextError;
+				case DashboardCellType.NewPatientsGraph:
+					return Patients.TextError;
+				case DashboardCellType.BrokenApptGraph:
+					return GetFirstText(BrokenAppts.TextError,BrokenProcs.TextError,BrokenAdjs.TextError);
+				default:
+					return "";
+			}
+		}
+
+		private static string GetFirstText(params string[] arrayTexts) {
+			return arrayTexts.FirstOrDefault(x => x!="")??"";
+		}
+
 		///<summary>Start a thread dedicated to filling the given cache.</summary>
 		private static void FillCacheThreaded<T>(DashboardCacheBase<T> cache,DashboardFilter filter,string groupName,bool invalidateFirst) {
 			ODThread thread=new ODThread(new ODThread.WorkerDelegate((ODThread th) => {
 				if(OnSetDb!=null) {
 					OnSetDb(cache,new EventArgs());
 				}
-				cache.Run(filter,invalidateFirst);
+				try {
+					cache.Run(filter,invalidateFirst);
+				}
+				catch(OpenPmsDentalBusiness.Api.ApiException ex) {//caught here: nobody else has the thread, and the graph says it in its place
+					OpenPmsDentalBusiness.Api.ApiLog.Write("A graph was not read: "+ex.ToLogLine());
+					cache.TextError=ex.Message;
+				}
 			}));
 			thread.GroupName=groupName;
 			thread.Start(false);
@@ -206,6 +235,8 @@ namespace OpenPmsDentalGraph.Cache {
 		private List<T> _cache=new List<T>();
 		///<summary>Gets the instance cache. This will be a copy of the cache for this type (T).</summary>
 		public List<T> Cache { get { return _cache; } }
+		///<summary>For the user: why the last reading through the OpenPMS API failed. Empty when it did not.</summary>
+		public string TextError { get; set; }="";
 		///<summary>Concrete implementers must override this and provide the cache given the input criteria.</summary>
 		protected abstract List<T> GetCache(DashboardFilter filter);
 		///<summary>Give implementers one last chance to remove any bad data from the cache before it is stored.</summary>
@@ -248,6 +279,7 @@ namespace OpenPmsDentalGraph.Cache {
 					//This is a simple shallow copy so it is safe enough to set _cache inside of this lock. It makes _cache available even when _cacheS is unavailable due to slow query.
 					_cache=new List<T>(_cacheS);
 				}
+				TextError="";
 			}
 		}
 
@@ -308,10 +340,17 @@ namespace OpenPmsDentalGraph.Cache {
 		protected virtual bool UseReportServer { get { return true; } }
 		protected abstract string GetCommand(DashboardFilter filter);
 		protected abstract T GetInstanceFromDataRow(DataRow x);
+		///<summary>The report of the OpenPMS API that has the same rows, a row for each day, provider and clinic.</summary>
+		protected abstract string Report { get; }
+		///<summary>What the graph takes from a row of that report, but for the day, the provider and the clinic.</summary>
+		protected abstract T GetInstanceFromAnswer(ReportAnswerRow x);
 
 		protected override List<T> GetCache(DashboardFilter filter) {
 			if(filter.UseProvFilter && filter.ProvNum==0) {
 				return new List<T>();
+			}
+			if(ReportRuns.IsByApi(Report)) {
+				return DashboardCacheReport.ReadDays(Report,filter,GetInstanceFromAnswer);
 			}
 			return DashboardQueries.GetTable(GetCommand(filter),UseReportServer)
 				.AsEnumerable()

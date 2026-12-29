@@ -1,5 +1,6 @@
 using System;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ReportsArea;
 using System.Data;
 
 namespace OpenPmsDentalGraph.Cache {
@@ -18,6 +19,12 @@ namespace OpenPmsDentalGraph.Cache {
 				+"WHERE "+where+"ClaimPaymentNum<>0 AND InsPayAmt<>0 "+Clinics.GetAndInClinics("ClinicNum",filter.ListClinicNums)
 				+"AND "+RpProdInc.GetWhereOnCheck()//as in Production and Income
 				+"GROUP BY ProvNum,DateCP,ClinicNum ";
+		}
+
+		protected override string Report { get { return "Graph.InsurancePayments"; } }
+
+		protected override ClaimPayment GetInstanceFromAnswer(ReportAnswerRow x) {
+			return new ClaimPayment { Val=(double)x.GetMoney("Amount"),Count=0 };
 		}
 
 		protected override ClaimPayment GetInstanceFromDataRow(DataRow x) {

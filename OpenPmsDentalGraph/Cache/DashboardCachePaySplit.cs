@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ReportsArea;
 using System.Data;
 
 namespace OpenPmsDentalGraph.Cache {
@@ -22,6 +23,12 @@ namespace OpenPmsDentalGraph.Cache {
 				+"FROM paysplit "
 				+"WHERE "+where+"IsDiscount=0 "+Clinics.GetAndInClinics("ClinicNum",filter.ListClinicNums)
 				+"GROUP BY ProvNum,DatePay,ClinicNum ";
+		}
+
+		protected override string Report { get { return "Graph.PatientPayments"; } }
+
+		protected override PaySplit GetInstanceFromAnswer(ReportAnswerRow x) {
+			return new PaySplit { Val=(double)x.GetMoney("Amount"),Count=0 };
 		}
 
 		protected override PaySplit GetInstanceFromDataRow(DataRow x) {

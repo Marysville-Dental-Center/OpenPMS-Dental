@@ -4,6 +4,7 @@ using System.Data;
 using System.Linq;
 using System.Text;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ReportsArea;
 
 namespace OpenPmsDentalGraph.Cache {
 	public class DashboardCacheBrokenAppt:DashboardCacheWithQuery<BrokenAppt> {
@@ -21,6 +22,12 @@ namespace OpenPmsDentalGraph.Cache {
 				+"FROM appointment "
 				+where
 				+"GROUP BY ApptDate,ProvNum,ClinicNum ";
+		}
+
+		protected override string Report { get { return "Graph.BrokenAppointments"; } }
+
+		protected override BrokenAppt GetInstanceFromAnswer(ReportAnswerRow x) {
+			return new BrokenAppt { Val=0,Count=x.GetNum("Count") };
 		}
 
 		protected override BrokenAppt GetInstanceFromDataRow(DataRow x) {

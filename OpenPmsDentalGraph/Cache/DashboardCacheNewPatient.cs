@@ -1,5 +1,6 @@
 using System;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ReportsArea;
 using System.Data;
 
 namespace OpenPmsDentalGraph.Cache {
@@ -22,6 +23,12 @@ namespace OpenPmsDentalGraph.Cache {
 				cmd="SELECT * FROM ("+cmd+") firstproc WHERE "+(filter.UseProvFilter ? "firstproc.ProvNum="+POut.Long(filter.ProvNum) : "TRUE")+sqlClinics;
 			}
 			return cmd;
+		}
+
+		protected override string Report { get { return "Graph.NewPatients"; } }
+
+		protected override NewPatient GetInstanceFromAnswer(ReportAnswerRow x) {
+			return new NewPatient { Val=0,Count=x.GetNum("Count"),SeriesName="All" };
 		}
 
 		protected override NewPatient GetInstanceFromDataRow(DataRow x) {

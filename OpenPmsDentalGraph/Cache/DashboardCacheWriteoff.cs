@@ -1,5 +1,6 @@
 using System;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ReportsArea;
 using System.Data;
 
 namespace OpenPmsDentalGraph.Cache {
@@ -25,6 +26,12 @@ namespace OpenPmsDentalGraph.Cache {
 				+POut.Int((int)ClaimProcStatus.CapComplete)+") "
 				+"GROUP BY ProcDate,ProvNum,(claimproc.Status="+(int)ClaimProcStatus.CapComplete+"),ClinicNum "
 				+"HAVING WriteOffs<>0 ";
+		}
+
+		protected override string Report { get { return "Graph.WriteOffs"; } }
+
+		protected override Writeoff GetInstanceFromAnswer(ReportAnswerRow x) {
+			return new Writeoff { Val=(double)x.GetMoney("Amount"),Count=0,IsCap=x.GetYesNo("IsCapitation") };
 		}
 
 		protected override Writeoff GetInstanceFromDataRow(DataRow x) {

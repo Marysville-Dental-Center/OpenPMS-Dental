@@ -1,5 +1,6 @@
 using System;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ReportsArea;
 using System.Data;
 using System.Collections.Generic;
 
@@ -24,6 +25,12 @@ namespace OpenPmsDentalGraph.Cache {
 				+where
 				+"GROUP BY AdjDate,ProvNum,ClinicNum,AdjType "
 				+"ORDER BY AdjDate,ProvNum,ClinicNum ";
+		}
+
+		protected override string Report { get { return "Graph.BrokenAdjustments"; } }
+
+		protected override BrokenAdj GetInstanceFromAnswer(ReportAnswerRow x) {
+			return new BrokenAdj { Val=(double)x.GetMoney("Amount"),Count=x.GetNum("Count"),AdjType=x.GetNum("AdjType") };
 		}
 
 		protected override BrokenAdj GetInstanceFromDataRow(DataRow x) {

@@ -59,7 +59,9 @@ namespace OpenPmsDentalBusiness.Api.ReportsArea {
 			"RoutingSlips","Capitation","FinanceCharge","PPOWriteoffs","InsuranceOverpaid","PaymentPlans","ReceivablesBreakdown","UnearnedIncome","ClaimsNotSent","ProcsNotBilled","DynamicPayPlanOvercharged",
 			"InsPendingSupplementals","InsuranceAging","InsurancePayPlansPastDue","CustomAging","PresentedTreatmentProd","TreatmentPresentationStats","BalanceSheet","ProfitLoss","GeneralLedger","ActivePatients",
 			"Appointments","Birthdays","BrokenAppointments","InsurancePlans","NewPatients","Prescriptions","DiscountPlan","ProcedureCodes","ReferralAnalysis","TreatmentFinder","PatientsSharingEmail",
-			"PatientNotes","RawPopulationData","RawScreeningData","DentalSealantMeasure","UdsPlus","PatientsRaw","ReferralsRaw","RecallsRaw","ConfirmationsRaw","EligibilityFile","EncounterFile" };
+			"PatientNotes","RawPopulationData","RawScreeningData","DentalSealantMeasure","UdsPlus","PatientsRaw","ReferralsRaw","RecallsRaw","ConfirmationsRaw","EligibilityFile","EncounterFile",
+			"Graph.Adjustments","Graph.BrokenAdjustments","Graph.BrokenAppointments","Graph.BrokenProcs","Graph.InsurancePayments","Graph.CompletedProcs","Graph.NewPatients","Graph.PatientPayments","Graph.WriteOffs",
+			"Graph.AccountsReceivable" };
 
 		///<summary>The entries of the menu that open a report of another name: several may open the same one, each with its own choices.</summary>
 		private static readonly Dictionary<string,string> _dictReportsOfEntries=new Dictionary<string,string>(StringComparer.Ordinal) {

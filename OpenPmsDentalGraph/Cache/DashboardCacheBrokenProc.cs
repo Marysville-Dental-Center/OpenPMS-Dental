@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ReportsArea;
 using System.Data;
 using System.Linq;
 using System.Text;
@@ -23,6 +24,12 @@ namespace OpenPmsDentalGraph.Cache {
 				+"AND procedurecode.ProcCode IN('D9986','D9987') "
 				+where
 				+"GROUP BY ProcDate,ProvNum,ClinicNum,ProcCode ";
+		}
+
+		protected override string Report { get { return "Graph.BrokenProcs"; } }
+
+		protected override BrokenProc GetInstanceFromAnswer(ReportAnswerRow x) {
+			return new BrokenProc { Val=(double)x.GetMoney("Amount"),Count=x.GetNum("Count"),ProcCode=x.GetText("ProcCode") };
 		}
 
 		protected override BrokenProc GetInstanceFromDataRow(DataRow x) {
