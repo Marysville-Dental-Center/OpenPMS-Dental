@@ -852,7 +852,7 @@ namespace OpenPmsDental{
 				return;
 			}
 			PrinterL.TryPrint(pd2_PrintPage,
-				Lan.g(this,"Claim form")+" "+_claimForm.Description+" "+Lan.g(this,"printed"),
+				PrintedItem.OfRecord(PrintedKind.ClaimForm,_claimForm.ClaimFormNum,name:_claimForm.Description),
 				margins:new Margins(0,0,0,0),
 				printoutOrigin:PrintoutOrigin.AtMargin
 			);

@@ -1026,9 +1026,8 @@ namespace OpenPmsDental {
 				formClaimPrint.PatNum=claim.PatNum;
 				formClaimPrint.ClaimNum=claim.ClaimNum;
 				formClaimPrint.ClaimFormCur=null;//so it will pull from the individual claim or plan.
-				string stringAuditDescription=Lan.g("FormClaimPrint","Claim from ")+claim.DateService.ToShortDateString();
 				bool doUseLastPrinterSettingsIfAvailable=(doUsePrinterSettingsForAll && i>0);
-				if(!formClaimPrint.PrintImmediate(stringAuditDescription,PrintSituation.Claim,0,doUseLastPrinterSettingsIfAvailable)) {
+				if(!formClaimPrint.PrintImmediate(PrintedItem.OfClaim(PrintedKind.Claim,claim),PrintSituation.Claim,doUseLastPrinterSettingsIfAvailable)) {
 					if(MsgBox.Show(MsgBoxButtons.OKCancel,Lan.g("FormClaimPrint","Check the printer. Click OK to try printing again or Cancel to stop."))) {
 						i--;
 						continue;
@@ -1063,9 +1062,8 @@ namespace OpenPmsDental {
 				formClaimPrint.PatNum=claim.PatNum;
 				formClaimPrint.ClaimNum=claim.ClaimNum;
 				formClaimPrint.ClaimFormCur=null;//so it will pull from the individual claim or plan.
-				string stringAuditDescription=Lan.g("FormClaimPrint","Claim from ")+claim.DateService.ToShortDateString();
 				bool doUseLastPrinterSettingsIfAvailable=(doUsePrinterSettingsForAll && i>0);
-				if(!formClaimPrint.PrintImmediate(stringAuditDescription,PrintSituation.Claim,0,doUseLastPrinterSettingsIfAvailable)) {
+				if(!formClaimPrint.PrintImmediate(PrintedItem.OfClaim(PrintedKind.Claim,claim),PrintSituation.Claim,doUseLastPrinterSettingsIfAvailable)) {
 					if(MsgBox.Show(MsgBoxButtons.OKCancel,Lan.g("FormClaimPrint","Check the printer. Click OK to try printing again or Cancel to stop."))) {
 						i--;
 						continue;

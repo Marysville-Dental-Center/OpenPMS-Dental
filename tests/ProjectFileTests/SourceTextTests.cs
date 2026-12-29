@@ -1,4 +1,4 @@
-﻿// What no source of the program may have: the name of somebody's server in a path, a search text that goes into a query as it was typed, and another window's text for the audit trail.
+﻿// What no source of the program may have: the name of somebody's server in a path, and a search text that goes into a query as it was typed.
 // Source scan only: no database, no build output.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
@@ -46,21 +46,6 @@ namespace ProjectFileTests {
 			Assert.IsFalse(IsProblem("text=@\"\\xEF\\xBF\";"));
 			Assert.IsTrue(IsProblem("+\"WHERE Name LIKE '%\"+name.ToUpper()+\"%'\";"));
 			Assert.IsFalse(IsProblem("+\"WHERE Name LIKE '%\"+POut.String(name.ToUpper())+\"%'\";"));
-		}
-
-		///<summary>A window made from another one's copy also copied its line for the audit trail: a text that names what was printed belongs to one window.</summary>
-		[TestMethod]
-		public void WhatThePrintingLineSays_BelongsToOneWindow() {
-			string folder=Path.Combine(FixtureFolder.RepoRoot(),"OpenPmsDental");
-			var listPrints=Directory.EnumerateFiles(folder,"*.cs",SearchOption.AllDirectories).Where(x => !Regex.IsMatch(x,@"[\\/](obj|bin)[\\/]"))
-				.SelectMany(x => Regex.Matches(File.ReadAllText(x),@"(?:TryPrintOrDebug\w+\(\s*\w+,\s*Lan\.g\(this,|SetPrinter\(\w+,[^,]+,[^,]+,)""([^""]*printed)""").Select(y => new { File=Path.GetFileName(x),Text=y.Groups[1].Value })).ToList();
-			Assert.IsTrue(listPrints.Count>30,"The windows that print were not found: "+listPrints.Count);
-			Assert.AreEqual("",string.Join(Environment.NewLine,listPrints.GroupBy(x => x.Text).Where(x => x.Select(y => y.File).Distinct().Count()>1).Select(x => x.Key+": "+string.Join(", ",x.Select(y => y.File).Distinct()))));
-			foreach((string file,string text) in new[] { ("FormPayPlanCredits.cs","Payment plan credits printed"),("FormRpInsPayPlansPastDue.cs","Past due insurance payment plans report printed"),
-				("ControlTreat.cs","Treatment plan printed") })
-			{
-				Assert.IsTrue(listPrints.Any(x => x.File==file && x.Text==text),file+": "+string.Join(", ",listPrints.Where(x => x.File==file).Select(x => x.Text)));
-			}
 		}
 
 		private static bool IsProblem(string line) {

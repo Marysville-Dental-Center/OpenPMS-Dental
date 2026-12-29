@@ -323,7 +323,7 @@ namespace UnitTests{
 		}
 
 		private void butPrint_Click(object sender, EventArgs e){
-			PrinterL.TryPrintOrDebugRpPreview(pd_PrintPage,"");
+			PrinterL.TryPrintOrDebugRpPreview(pd_PrintPage,null);
 		}
 
 		private void pd_PrintPage(object sender,PrintPageEventArgs e) {

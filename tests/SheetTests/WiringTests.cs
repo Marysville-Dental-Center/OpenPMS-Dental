@@ -16,7 +16,7 @@ namespace SheetTests {
 			string source=Read(@"OpenPmsDental\Forms\FormTransactionEdit.cs");
 			StringAssert.Contains(source,"butPrintCheck.Visible=CheckSheets.CanPrintFrom(_accountOfOrigin);");
 			StringAssert.Contains(source,"CheckSheets.GetPrintError(_accountOfOrigin,GetEntriesOnScreen())");
-			StringAssert.Contains(source,"SheetPrinting.PrintCheck(sheet,CheckSheets.GetAuditDescription(journalEntryCheck));");
+			StringAssert.Contains(source,"SheetPrinting.PrintCheck(sheet,PrintedItem.OfRecord(PrintedKind.Check,journalEntryCheck.JournalEntryNum,date:sheet.DateTimeSheet,name:CheckSheets.GetAuditName(journalEntryCheck)));");
 			StringAssert.Contains(source,"\"Did the check print correctly?\"");
 			StringAssert.Contains(Read(@"OpenPmsDental\Forms\FormTransactionEdit.designer.cs"),"this.butPrintCheck.Click += new System.EventHandler(this.butPrintCheck_Click);");
 		}

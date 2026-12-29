@@ -608,8 +608,8 @@ namespace OpenPmsDental {
 			_tableAddress=GetAddrTable();
 			pagesPrinted=0;
 			patientsPrinted=0;
-			string listLabelsPrinted=Lan.g(this,(commItemTypeAuto==CommItemTypeAuto.RECALL?"Recall":"Reactivation")+" list labels printed");
-			PrinterL.TryPreview(pdLabels_PrintPage,listLabelsPrinted,PrintSituation.LabelSheet,new Margins(0,0,0,0),PrintoutOrigin.AtMargin,
+			PrintedItem printedItemLabels=PrintedItem.Of(commItemTypeAuto==CommItemTypeAuto.RECALL ? PrintedKind.RecallLabels : PrintedKind.ReactivationLabels);
+			PrinterL.TryPreview(pdLabels_PrintPage,printedItemLabels,PrintSituation.LabelSheet,new Margins(0,0,0,0),PrintoutOrigin.AtMargin,
 				totalPages:(int)Math.Ceiling((double)_tableAddress.Rows.Count/30)
 			);
 			if(MsgBox.Show(this,MsgBoxButtons.YesNo,"Change statuses and make commlog entries for all of the selected patients?")) {
@@ -690,8 +690,8 @@ namespace OpenPmsDental {
 				orient=PrintoutOrientation.Landscape;
 			}
 			int totalPages=(int)Math.Ceiling((double)_tableAddress.Rows.Count/(double)postcardsPerSheet);
-			string listPostCardsPrinted=Lan.g(this,(commItemTypeAuto==CommItemTypeAuto.RECALL?"Recall":"Reactivation")+" list postcards printed");
-			PrinterL.TryPreview(pdCards_PrintPage,listPostCardsPrinted,PrintSituation.Postcard, new Margins(0,0,0,0), PrintoutOrigin.AtMargin, paperSize,orient,
+			PrintedItem printedItemPostcards=PrintedItem.Of(commItemTypeAuto==CommItemTypeAuto.RECALL ? PrintedKind.RecallPostcards : PrintedKind.ReactivationPostcards);
+			PrinterL.TryPreview(pdCards_PrintPage,printedItemPostcards,PrintSituation.Postcard, new Margins(0,0,0,0), PrintoutOrigin.AtMargin, paperSize,orient,
 				totalPages
 			);
 			if(MsgBox.Show(this,MsgBoxButtons.YesNo,"Did all the postcards finish printing correctly?  Statuses will be changed and commlog entries made for all of the selected patients.  Click Yes only if postcards printed successfully.")) {
@@ -1452,7 +1452,7 @@ namespace OpenPmsDental {
 		private void butPrint_Click(object sender,EventArgs e) {
 			pagesPrinted=0;
 			_isHeadingPrinted=false;
-			PrinterL.TryPrintOrDebugRpPreview(pd_PrintPage,Lan.g(this,$"{(IsRecallGridSelected()?"Recall":"Reactivation")} list printed"),PrintoutOrientation.Landscape);
+			PrinterL.TryPrintOrDebugRpPreview(pd_PrintPage,PrintedItem.Of(IsRecallGridSelected() ? PrintedKind.RecallList : PrintedKind.ReactivationList),PrintoutOrientation.Landscape);
 		}
 
 		///<summary>Shared functionality with Recalls and Reactivations, be careful when making changes.</summary>

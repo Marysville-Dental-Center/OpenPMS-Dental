@@ -341,7 +341,7 @@ namespace OpenPmsDental {
 		private void butPrint_Click(object sender,EventArgs e) {
 			_pagesPrinted=0;
 			_headingPrinted=false;
-			PrinterL.TryPrintOrDebugRpPreview(pd_PrintPage,Lan.g(this,"Payment plan credits printed"),PrintoutOrientation.Landscape,auditPatNum:_patient.PatNum);
+			PrinterL.TryPrintOrDebugRpPreview(pd_PrintPage,PrintedItem.OfPatient(PrintedKind.PayPlanCredits,_patient.PatNum),PrintoutOrientation.Landscape);
 		}
 
 		private void pd_PrintPage(object sender,PrintPageEventArgs e) {

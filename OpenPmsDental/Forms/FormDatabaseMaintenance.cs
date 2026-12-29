@@ -1075,7 +1075,7 @@ namespace OpenPmsDental {
 			}
 			stringBuilder.AppendLine(Lan.g("FormDatabaseMaintenance","Done"));
 			_logTextPrint=stringBuilder.ToString();
-			PrinterL.TryPrintOrDebugClassicPreview(pd2_PrintPage,Lan.g(this,"Database Maintenance log printed"),new Margins(40,50,50,60),0);
+			PrinterL.TryPrintOrDebugClassicPreview(pd2_PrintPage,PrintedItem.Of(PrintedKind.DatabaseMaintenance),new Margins(40,50,50,60),0);
 		}
 
 		///<summary>Turn certain UI elements on or off depending on if DBM is running.</summary>

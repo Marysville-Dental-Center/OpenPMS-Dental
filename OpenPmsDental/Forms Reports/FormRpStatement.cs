@@ -95,9 +95,8 @@ namespace OpenPmsDental{
 				margins=new Margins(40,40,40,440);//4.4" from bottom
 			}
 			PrinterL.CreateODprintout(
-				auditDescription:Lan.g(this,"Statement from")+" "+stmt.DateTStamp.ToShortDateString()+" "+Lans.g(this,"printed"),
+				printedItem:PrintedItem.OfRecord(PrintedKind.Statement,stmt.StatementNum,pat.PatNum,stmt.DateTStamp),
 				printSituation:PrintSituation.Statement,
-				auditPatNum:pat.PatNum,
 				margins:margins
 			);
 			if(ODprintout.CurPrintout.SettingsErrorCode!=PrintoutErrorCode.Success) {

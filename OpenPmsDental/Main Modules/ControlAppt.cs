@@ -931,7 +931,7 @@ namespace OpenPmsDental {
 				printoutOrientation=PrintoutOrientation.Landscape;
 			}
 			PrinterL.TryPrintOrDebugClassicPreview(contrApptPanel.PrintPage,
-				Lan.g(this,"Daily appointment view for ")+dateTimePrintStart.ToShortDateString()+Lan.g(this," printed"),
+				PrintedItem.OfDay(dateTimePrintStart),
 				totalPages:0,
 				printSituation:PrintSituation.Appointments,
 				isForcedPreview:contrApptPanel.IsPrintPreview,
@@ -4705,10 +4705,9 @@ namespace OpenPmsDental {
 		///<summary></summary>
 		private void PrintApptCard() {
 			PrinterL.TryPrintOrDebugRpPreview(pd2_PrintApptCard,
-				Lan.g(this,"Appointment reminder postcard printed"),
+				PrintedItem.OfPatient(PrintedKind.AppointmentCard,_patient.PatNum),
 				printoutOrientation:PrintoutOrientation.Default,
 				printSituation:PrintSituation.Postcard,
-				auditPatNum:_patient.PatNum,
 				margins:new Margins(0,0,0,0),
 				printoutOrigin:PrintoutOrigin.AtMargin
 			);

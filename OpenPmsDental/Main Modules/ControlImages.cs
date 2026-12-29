@@ -2626,13 +2626,14 @@ namespace OpenPmsDental{
 					return;
 				}
 			}
-			PrinterL.TryPrintOrDebugClassicPreview(printDocument_PrintPage,Lan.g(this,"Image printed."));
-			if(IsDocumentShowing()){
-				SecurityLogs.MakeLogEntry(EnumPermType.Printing,_patient.PatNum,"Patient image "+GetDocumentShowing(0).FileName+" "+GetDocumentShowing(0).Description+" printed");
-			}
+			PrintedItem printedItem;
 			if(IsMountShowing()){
-				SecurityLogs.MakeLogEntry(EnumPermType.Printing,_patient.PatNum,"Patient mount "+GetMountShowing().Description+" printed");
+				printedItem=PrintedItem.OfRecord(PrintedKind.Mount,GetMountShowing().MountNum,_patient.PatNum,GetMountShowing().DateCreated,GetMountShowing().Description);
 			}
+			else{
+				printedItem=PrintedItem.OfImage(PrintedKind.Image,GetDocumentShowing(0));
+			}
+			PrinterL.TryPrintOrDebugClassicPreview(printDocument_PrintPage,printedItem);
 		}
 
 		private void ToolBarPrintCategory(object sender, EventArgs e){

@@ -1047,7 +1047,7 @@ namespace OpenPmsDental{
 		private void butPrint_Click(object sender,EventArgs e) {
 			_pagesPrinted=0;
 			_isHeadPrinted=false;
-			PrinterL.TryPrintOrDebugRpPreview(pd_PrintPage,Lan.g(this,"Staff schedule printed"));
+			PrinterL.TryPrintOrDebugRpPreview(pd_PrintPage,PrintedItem.Of(PrintedKind.StaffSchedule));
 		}
 
 		private void pd_PrintPage(object sender,PrintPageEventArgs e) {

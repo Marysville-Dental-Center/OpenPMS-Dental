@@ -98,8 +98,7 @@ namespace OpenPmsDental{
 		private void butPrint_Click(object sender,EventArgs e) {
 			_linesPrinted=0;
 			bool isPrinted=PrinterL.TryPrintOrDebugRpPreview(pd2_PrintPage,
-				Lan.g(this,"Etrans message text from")+" "+EtransCur.DateTimeTrans.ToShortDateString()+" "+Lan.g(this,"printed"),
-				auditPatNum:EtransCur.PatNum,
+				PrintedItem.OfRecord(PrintedKind.EtransMessage,EtransCur.EtransNum,EtransCur.PatNum,EtransCur.DateTimeTrans),
 				margins:new Margins(75,75,50,100)
 			);
 			if(!isPrinted){

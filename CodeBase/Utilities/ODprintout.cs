@@ -15,10 +15,8 @@ namespace CodeBase {
 		public PrintSituation Situation=PrintSituation.Default;
 		///<summary>If this is set to zero, then it won't show the second number in #/# pages.</summary>
 		public int TotalPages=1;
-		///<summary>The description that is shown on the audit trails. If blank nothing will be entered.</summary>
-		public string AuditDescription="";
-		///<summary>Used when making audit trails.</summary>
-		public long AuditPatNum=0;
+		///<summary>PRINT-LOG: what is printed, for the audit trail: a PrintedItem of OpenPmsDentalBusiness, which this project doesn't know. If null nothing will be entered.</summary>
+		public object PrintedItem=null;
 		///<summary>Is set when an error occurs during loading and printing.</summary>
 		public PrintoutErrorCode SettingsErrorCode=PrintoutErrorCode.Success;
 		///<summary>Is set when an error occurs during loading and printing.</summary>
@@ -95,8 +93,7 @@ namespace CodeBase {
 		///<summary>Gets a PrintDocument that has some added functionality.  All printing in Open Dental should use this method (or an ODprintout object) for printing.</summary>
 		///<param name="printPageEventHandler">The handler that will get invoked when printing.  This defines how to draw each page.</param>
 		///<param name="printSit">ODprintout does not do anything with this field. But when ValidationDelegate is invoked we will provide the information if needed.</param>
-		///<param name="auditPatNum">ODprintout does not do anything with this field. But when ValidationDelegate is invoked we will provide the information if needed.</param>
-		///<param name="auditDescription">ODprintout does not do anything with this field. But when ValidationDelegate is invoked we will provide the information if needed.</param>
+		///<param name="printedItem">ODprintout does not do anything with this field. PrinterL enters it in the audit trail.</param>
 		///<param name="margins">When set, this will override the default margins of "new Margins(25,25,40,40)".</param>
 		///<param name="printoutOrigin">Defaults to printer default.  Set to AtMargin if the graphics origin starts at the page margins; AtZero if the graphics origin is at the top-left corner of the printable page.</param>
 		///<param name="paperSize">When set, this will override the default paperSize of "new PaperSize("default",850,1100)".</param>
@@ -109,7 +106,7 @@ namespace CodeBase {
 		///<param name="tryPreviewDelegate">Required to be implemented if the calling method needs the ability to preview.</param>
 		///<param name="tryPrintOrDebugPreviewDelegate">Same as tryPreviewDelegate, but defines isPreview based on if program is in DEBUG mode.</param>
 		///<returns>A new ODprintout with the given args that serves as a conduit safe printing and previewing methods.</returns>
-		public ODprintout(PrintPageEventHandler printPageEventHandler=null,PrintSituation printSit=PrintSituation.Default,long auditPatNum=0,string auditDescription=""
+		public ODprintout(PrintPageEventHandler printPageEventHandler=null,PrintSituation printSit=PrintSituation.Default,object printedItem=null
 			,Margins margins=null,PrintoutOrigin printoutOrigin=PrintoutOrigin.Default,PaperSize paperSize=null,PrintoutOrientation printoutOrientation=PrintoutOrientation.Default
 			,Duplex duplex=Duplex.Default,short copies=1,int totalPages=1) : base()
 		{
@@ -120,8 +117,7 @@ namespace CodeBase {
 			//	InitPrintSettings=null;
 			//}
 			Situation=printSit;
-			AuditPatNum=auditPatNum;
-			AuditDescription=auditDescription;
+			PrintedItem=printedItem;
 			TotalPages=totalPages;
 			if(!HasValidSettings(isAskedAgain:false)) {
 				return;

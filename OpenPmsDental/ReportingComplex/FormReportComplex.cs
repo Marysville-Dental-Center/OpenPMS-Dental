@@ -120,7 +120,7 @@ namespace OpenPmsDental.ReportingComplex {
 			ODEvent.Fire(ODEventType.ReportComplex,Lan.g("ReportComplex","Retrieving Printer Settings")+"...");
 			_printout=PrinterL.CreateODprintout(
 				pd2_PrintPage,
-				auditDescription:Lan.g(this,"Report printed ")+_myReport.ReportName,
+				printedItem:PrintedItem.OfReport(string.IsNullOrEmpty(_myReport.ReportName) ? _myReport.ReportObjects["Title"]?.StaticText : _myReport.ReportName),
 				printoutOrientation:(_myReport.IsLandscape?PrintoutOrientation.Landscape:PrintoutOrientation.Default),
 				margins:new Margins(0,0,0,0),
 				printoutOrigin:PrintoutOrigin.AtMargin,

@@ -364,7 +364,7 @@ namespace OpenPmsDental{
 
 		private void OnPrint_Click() {
 			//TODO: Implement ODprintout pattern
-			if(!PrinterL.SetPrinter(PrintDocumentCur,PrintSituation.TPPerio,TreatPlanCur.PatNum,"Signed treatment plan from "+TreatPlanCur.DateTP.ToShortDateString()+" printed")){
+			if(!PrinterL.SetPrinter(PrintDocumentCur,PrintSituation.TPPerio,PrintedItem.OfRecord(PrintedKind.SignedTreatPlan,TreatPlanCur.TreatPlanNum,TreatPlanCur.PatNum,TreatPlanCur.DateTP))){
 				return;
 			}
 			if(PrintDocumentCur.OriginAtMargins){

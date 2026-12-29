@@ -1463,7 +1463,8 @@ namespace OpenPmsDental{
 					formRpPrintPreview.ShowDialog();
 				}
 				else {
-					if(PrinterL.SetPrinter(pd2,PrintSituation.TPPerio,PatientCur.PatNum,"Treatment plan printed")){
+					if(PrinterL.SetPrinter(pd2,PrintSituation.TPPerio,PrintedItem.OfRecord(PrintedKind.TreatPlan,treatPlan.TreatPlanNum,PatientCur.PatNum,treatPlan.TPStatus==TreatPlanStatus.Saved ? treatPlan.DateTP : DateTime.MinValue,
+						treatPlan.Heading))){
 						migraDocPrintDocument.PrinterSettings=pd2.PrinterSettings;
 						migraDocPrintDocument.Print();
 					}

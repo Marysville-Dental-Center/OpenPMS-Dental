@@ -133,7 +133,7 @@ namespace OpenPmsDental{
 				pd.DefaultPageSettings.PaperSize=new PaperSize("default",850,1100);
 			}
 			try{
-				if(PrinterL.SetPrinter(pd,PrintSituation.Default,0,"Report printed "+pd.DocumentName)){
+				if(PrinterL.SetPrinter(pd,PrintSituation.Default,PrintedItem.OfReport(System.IO.Path.GetFileNameWithoutExtension(pd.DocumentName)))){
 					if(pd.PrinterSettings.PrintRange==PrintRange.Selection) {
 						pd.PrinterSettings.FromPage=viewer.PageCurrent;
 					}

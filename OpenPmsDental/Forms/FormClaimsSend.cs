@@ -626,7 +626,7 @@ namespace OpenPmsDental{
 		private void toolBarButBlank_Click(){
 			FormClaimPrint formClaimPrint=new FormClaimPrint();
 			formClaimPrint.DoPrintBlank=true;
-			formClaimPrint.PrintImmediate(Lan.g(this,"Blank claim printed"),PrintSituation.Claim,0);
+			formClaimPrint.PrintImmediate(PrintedItem.Of(PrintedKind.BlankClaim),PrintSituation.Claim);
 		}
 
 		private void SelectClaims(List<long> listClaimNums) {
@@ -669,7 +669,8 @@ namespace OpenPmsDental{
 				if(isFirstIteration && gridMain.SelectedGridRows.Count>1) {
 					doUsePrinterSettingsForAll=MsgBox.Show(MsgBoxButtons.YesNo,"Use the same printer settings for all selected claims?");
 				}
-				if(!formClaimPrint.PrintImmediate(Lan.g(this,"Multiple claims printed"),PrintSituation.Claim,0,(doUsePrinterSettingsForAll && !isFirstIteration))) {
+				if(!formClaimPrint.PrintImmediate(PrintedItem.OfRecord(PrintedKind.MultipleClaims,claimSendQueueItem.ClaimNum,claimSendQueueItem.PatNum),PrintSituation.Claim,
+					(doUsePrinterSettingsForAll && !isFirstIteration))) {
 					return;
 				}
 				//CLAIMS-MOVE-12 (F12): with the claims area served, a refused markClaimsPrinted is shown in the API's words (the paper is already out)
@@ -1386,7 +1387,7 @@ namespace OpenPmsDental{
 			_pagesPrinted=0;
 			_isHeadingPrinted=false;
 			PrinterL.TryPrintOrDebugRpPreview(pd2_PrintPage,
-				Lan.g(this,"Claim history list printed"),
+				PrintedItem.Of(PrintedKind.ClaimHistory),
 				margins:new Margins(0,0,0,100),
 				printoutOrigin:PrintoutOrigin.AtMargin,
 				printoutOrientation:PrintoutOrientation.Landscape

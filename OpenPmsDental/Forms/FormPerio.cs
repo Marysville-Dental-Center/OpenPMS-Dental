@@ -1279,8 +1279,7 @@ namespace OpenPmsDental{
 			Size sizeContrOriginal=contrPerio.Size;
 			SetUpForPrint(contrPerio,LayoutManager);
 			PrinterL.TryPrint(pd2_PrintPage,
-				Lan.g(this,"Perio chart from")+" "+_perioExam.ExamDate+" "+Lan.g(this,"printed"),
-				_patient.PatNum,
+				PrintedItem.OfRecord(PrintedKind.PerioChart,_perioExam.PerioExamNum,_patient.PatNum,_perioExam.ExamDate),
 				PrintSituation.TPPerio,
 				new Margins(0,0,0,0),
 				PrintoutOrigin.AtMargin

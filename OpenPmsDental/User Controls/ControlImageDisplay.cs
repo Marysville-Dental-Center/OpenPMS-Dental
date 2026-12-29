@@ -188,6 +188,8 @@ Here is the desired behavior:
 		private ToolStripMenuItem _menuItemSplit;
 		///<summary>The browser that prints PDFs (PrintPDF), in no window. Disposed with this control. Null until the first print.</summary>
 		private ODWebView2 _odWebView2Print=null;
+		///<summary>PRINT-LOG: what the file of CreatePDF holds, for the lines of the audit trail once it is printed.</summary>
+		private readonly List<PrintedItem> _listPrintedItems=new List<PrintedItem>();
 		///<summary>The location of the file that <see cref="_odWebView2" /> has navigated to.</summary>
 		private string _odWebView2FilePath=null;
 		///<summary>This is needed as we switch betwen windows, in order to set the zoomSlider.</summary>
@@ -862,7 +864,8 @@ Here is the desired behavior:
 
 		public void PdfPrintPreview(){
 			//WebView2 has its own built-in pdf preview that is shown when clicking 'Print'.
-			SecurityLogs.MakeLogEntry(EnumPermType.Printing,PatientCur.PatNum,"Patient PDF "+GetDocumentShowing(0).FileName+" "+GetDocumentShowing(0).Description+" printed");
+			//It prints by itself and does not tell whether it did, so the audit trail says previewed.
+			PrintLog.Write(PrintedItem.OfImage(PrintedKind.ImagePdf,GetDocumentShowing(0),isPreviewed:true));
 		}
 
 		///<summary>If a mount is showing, and if no item is selected, then this will select the first open item. If one is already selected, but it's occupied, this does not check that.  There is also no guarantee that one will be selected after this because all positions could be full.</summary>
@@ -1181,6 +1184,10 @@ Here is the desired behavior:
 			CoreWebView2PrintSettings printerSettings=_odWebView2Print.CoreWebView2.Environment.CreatePrintSettings();
 			//Print the current document
 			CoreWebView2PrintStatus printStatus=await _odWebView2Print.CoreWebView2.PrintAsync(printerSettings);
+			if(printStatus==CoreWebView2PrintStatus.Succeeded) {
+				_listPrintedItems.ForEach(PrintLog.Write);
+			}
+			_listPrintedItems.Clear();
 			IsPrinting=false;
 			try {
 				File.Delete(_odWebView2Print.Source.AbsolutePath);//delete the temp file so printing doesn't cause their AtoZ folder to bloat.
@@ -1193,6 +1200,7 @@ Here is the desired behavior:
 
 		/// <summary>Creates one PDF with pages for all the documents passed in. Saves the PDF as a temp file and returns that full path to that temp file. Accepted file types are PDF and images. Mounts are not supported at this time.</summary>
 		public string CreatePDF(List<Document> listDocumentsCategory) {
+			_listPrintedItems.Clear();
 			string filePath=ImageStore.GetPatientFolder(PatientCur,ImageStore.GetPreferredAtoZpath());
 			//Create the pdf
 			//Assume 8.5 x 11 sheet with Margins(25,40,800,1020). This mirrors default printing logic for single images.
@@ -1211,6 +1219,7 @@ Here is the desired behavior:
 				for(int j=0;j<pdfDocumentPage.PageCount;j++) {
 					pdfDocument.AddPage(pdfDocumentPage.Pages[j]);
 				}
+				_listPrintedItems.Add(PrintedItem.OfImage(PrintedKind.ImagePdf,listDocumentsPDF[i]));
 			}
 			pdfDocumentPage.Dispose();
 			#endregion
@@ -1256,6 +1265,7 @@ Here is the desired behavior:
 				}
 				_documentArrayShowing[0]=listDocuments[i];
 				DrawHeaderAndImageToPDF(listDocuments[i],rectangle,xg,xFontTitle,xFontSubTitle);
+				_listPrintedItems.Add(PrintedItem.OfImage(PrintedKind.Image,listDocuments[i]));
 				if(memoryStream!=null) {
 					memoryStream.Dispose();
 					memoryStream=null;

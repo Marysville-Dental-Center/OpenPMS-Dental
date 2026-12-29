@@ -47,8 +47,7 @@ namespace OpenPmsDental {
 				try {
 					ODprintout printout=PrinterL.CreateODprintout(
 						printSituation:PrintSituation.Receipt,
-						auditPatNum:patient.PatNum,
-						auditDescription:Lans.g("PayConnectL","PayConnect receipt printed")
+						printedItem:PrintedItem.OfPatient(PrintedKind.PayConnectReceipt,patient.PatNum)
 					);
 					if(PrinterL.TrySetPrinter(printout)) {
 						migraDocPrintDocument.PrinterSettings=printout.PrintDoc.PrinterSettings;

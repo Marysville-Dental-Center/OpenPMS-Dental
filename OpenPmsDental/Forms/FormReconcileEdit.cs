@@ -358,7 +358,7 @@ namespace OpenPmsDental {
 
 		private void butPrint_Click(object sender,EventArgs e) {
 			PrintDocument printDocument=new PrintDocument();//TODO: Implement ODprintout pattern - MigraDoc
-			if(!PrinterL.SetPrinter(printDocument,PrintSituation.Default,0,"Reconcile list printed")) {
+			if(!PrinterL.SetPrinter(printDocument,PrintSituation.Default,PrintedItem.Of(PrintedKind.Reconcile))) {
 				return;//User cancelled.
 			}
 			printDocument.DefaultPageSettings.Margins=new Margins(25,25,40,40);

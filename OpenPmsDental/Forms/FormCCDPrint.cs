@@ -304,39 +304,39 @@ namespace OpenPmsDental {
 					}
 					else {
 						//Print to the printer in Release mode.
-						string strAuditDesc="";
+						PrintedKind printedKind=PrintedKind.CcdDefaultForm;
 						switch(_formId) {
 							default:
-								strAuditDesc="Default form printed";
+								printedKind=PrintedKind.CcdDefaultForm;
 								break;
 							case "01"://CDA EOB Form
-								strAuditDesc="EOB form printed";
+								printedKind=PrintedKind.CcdEob;
 								break;
 							case "02"://Dentaide Form
-								strAuditDesc="Dentaide form printed";
+								printedKind=PrintedKind.CcdDentaideForm;
 								break;
 							case "03"://Claim Acknowledgement Form
-								strAuditDesc="Claim acknowledgement form printed";
+								printedKind=PrintedKind.CcdClaimAcknowledgement;
 								break;
 							case "04"://Employer Certified Form
-								strAuditDesc="Employer certified form printed";
+								printedKind=PrintedKind.CcdEmployerCertifiedForm;
 								break;
 							case "05"://Plan Paper Claim Form (CDA form)
 								//Printed in an earlier step. This line should never be hit.
-								strAuditDesc="CDA claim form printed";
+								printedKind=PrintedKind.CcdDefaultForm;
 								break;
 							case "06"://Predetermination Acknowledgement Form
-								strAuditDesc="Predetermination acknowledgement form printed";
+								printedKind=PrintedKind.CcdPredeterminationAcknowledgement;
 								break;
 							case "07"://Predetermination EOB Form
-								strAuditDesc="Predetermination EOB form printed";
+								printedKind=PrintedKind.CcdPredeterminationEob;
 								break;
 							case "08"://Eligibility Form
-								strAuditDesc="Eligibility form printed";
+								printedKind=PrintedKind.CcdEligibility;
 								break;
 						}
 						//Tries to print to the printer chosen by the user in File | Printers | Claim.
-						PrinterL.TryPrint(pd_PrintPage,strAuditDesc,_etrans.PatNum,PrintSituation.Claim,new Margins(50,50,50,50)/*Half-inch all around*/,
+						PrinterL.TryPrint(pd_PrintPage,PrintedItem.OfRecord(printedKind,_etrans.EtransNum,_etrans.PatNum),PrintSituation.Claim,new Margins(50,50,50,50)/*Half-inch all around*/,
 							duplex: Duplex.Horizontal/*Print double sided when possible, since forms are usually 1-2 pages.*/);
 					}
 				}

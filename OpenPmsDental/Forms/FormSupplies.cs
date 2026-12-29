@@ -465,7 +465,7 @@ namespace OpenPmsDental {
 			}
 			_pagesPrinted=0;
 			_isHeadingPrinted=false;
-			PrinterL.TryPrintOrDebugRpPreview(pd2_PrintPage,Lan.g(this,"Supplies list printed"),margins:new Margins(50,50,40,30));
+			PrinterL.TryPrintOrDebugRpPreview(pd2_PrintPage,PrintedItem.Of(PrintedKind.SupplyList),margins:new Margins(50,50,40,30));
 		}
 
 		/// <summary>Creates a new order with all the items currently highlighted as a new pending order.</summary>

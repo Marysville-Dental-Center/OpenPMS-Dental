@@ -345,7 +345,7 @@ namespace OpenPmsDental {
 		private void butPrintList_Click(object sender,EventArgs e) {
 			_pagesPrinted=0;
 			_isHeadingPrinted=false;
-			PrinterL.TryPrintOrDebugRpPreview(pd_PrintPage,Lan.g(this,"CreditCard recurring charges list printed"),PrintoutOrientation.Landscape);
+			PrinterL.TryPrintOrDebugRpPreview(pd_PrintPage,PrintedItem.Of(PrintedKind.RecurringCharges),PrintoutOrientation.Landscape);
 		}
 
 		private void pd_PrintPage(object sender,System.Drawing.Printing.PrintPageEventArgs e) {

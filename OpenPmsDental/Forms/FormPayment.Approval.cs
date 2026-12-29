@@ -159,7 +159,7 @@ namespace OpenPmsDental {
 				butEmailReceipt.Visible=true;
 			}
 			if(_doPrintReceipt) {//X-Charge and Global Payments V1; the other companies' windows print it themselves
-				PrintReceipt(cardApproval.Receipt,Lan.g(this,cardApproval.Source==CreditCardSource.XServer ? "X-Charge receipt printed" : "Global Payments V1 receipt printed"));
+				PrintReceipt(cardApproval.Receipt,cardApproval.Source==CreditCardSource.XServer ? PrintedKind.XChargeReceipt : PrintedKind.GlobalPaymentsV1Receipt);
 			}
 		}
 

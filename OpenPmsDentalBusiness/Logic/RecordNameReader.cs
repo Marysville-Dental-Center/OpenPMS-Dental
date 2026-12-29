@@ -153,8 +153,8 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>NAMES-2 (record-names-2.md, section 6.1): procedures by what they are and their date ("D2391 #30 O, 06/30/2026"), for a window that
 		///shows one claim's procedures (an ERA); a procedure that is gone, "a deleted procedure"; none when they cannot be read (the window shows the
-		///number).</summary>
-		public static Dictionary<long,string>? ReadProcedureTexts(IEnumerable<long> enumerableProcNums) {
+		///number). dictPatNums takes the patient of each one that is there.</summary>
+		public static Dictionary<long,string>? ReadProcedureTexts(IEnumerable<long> enumerableProcNums,Dictionary<long,long>? dictPatNums=null) {
 			List<long> listProcNums=enumerableProcNums.Where(x => x>0).Distinct().Take(MaxRecords).ToList();
 			Dictionary<long,string> dictTexts=new Dictionary<long,string>();
 			if(listProcNums.Count==0) {
@@ -169,6 +169,9 @@ namespace OpenPmsDentalBusiness {
 				dictTexts[procNum]=procedure==null ? Lans.g("RecordNames","a deleted procedure")
 					: RecordNames.GetProcedureWhat(ProcedureCodes.GetStringProcCode(procedure.CodeNum,doThrowIfMissing:false),Tooth.Display(procedure.ToothNum),
 						Tooth.SurfTidyForDisplay(procedure.Surf,procedure.ToothNum),procedure.ProcDate);
+				if(procedure!=null && dictPatNums!=null) {
+					dictPatNums[procNum]=procedure.PatNum;
+				}
 			}
 			return dictTexts;
 		}

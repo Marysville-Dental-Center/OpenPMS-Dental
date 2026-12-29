@@ -41,6 +41,8 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>PERF-FIX (docs/specs/performance-fixes.md, 2.4): the recall syncs that follow the program's writes, run in the background in the
 		///sign-in they were asked in; EndSession lets them finish first.</summary>
 		public static RecallSyncQueue RecallSyncs { get; }=new RecallSyncQueue(ApiRecalls.RunQueuedSync,GetGenerationSignIn);
+		///<summary>PRINT-LOG (docs/port-notes/PRINT-LOG.md): the lines of what was printed that are not sent yet.</summary>
+		public static SecurityArea.PrintLogQueue PrintLogs { get; }=new SecurityArea.PrintLogQueue(SecurityArea.PrintLogQueue.Send,GetGenerationSignIn,TimeProvider.System);
 
 		///<summary>Which sign-in this is: changes at each EndSession. A job that carries it (RecallSyncs) uses this sign-in's session only.</summary>
 		public static long GetGenerationSignIn() {
@@ -315,6 +317,7 @@ namespace OpenPmsDentalBusiness.Api {
 			catch(Exception ex) when(!(ex is OutOfMemoryException)) {
 				ApiLog.Write("The queued recall syncs could not be finished before the sign-in ended: "+ex.GetType().Name);
 			}
+			PrintLogs.EndSignIn(SecurityArea.PrintLogQueue.EndSignInLimit);
 			ApiSession? apiSession=_apiSignInSession.EndSignIn(out ApiEventStream? apiEventStream);
 			apiEventStream?.Dispose();//API-EVENTS: the stream ends before its session (never waits)
 			ETags.Clear();

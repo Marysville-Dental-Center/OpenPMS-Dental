@@ -716,7 +716,7 @@ namespace OpenPmsDental {
 		}
 
 		private void butPrintReceipt_Click(object sender,EventArgs e) {
-			PrintReceipt(_payment.Receipt,Lan.g(this,"Receipt printed"));
+			PrintReceipt(_payment.Receipt,PrintedKind.Receipt);
 		}
 
 		private void butReturn_Click(object sender,EventArgs e) {
@@ -2372,8 +2372,8 @@ namespace OpenPmsDental {
 				_payment.Receipt=receipt;
 				RecordVoid(payNote,creditCardSource);
 				if(_doPrintReceipt && receipt!="") {
-					PrintReceipt(receipt,Lan.g(this,creditCardSource.In(CreditCardSource.EdgeExpressRCM,CreditCardSource.EdgeExpressCNP)
-						? "Global Payments V1 receipt printed" : "X-Charge receipt printed"));
+					PrintReceipt(receipt,creditCardSource.In(CreditCardSource.EdgeExpressRCM,CreditCardSource.EdgeExpressCNP)
+						? PrintedKind.GlobalPaymentsV1Receipt : PrintedKind.XChargeReceipt);
 					_doPrintReceipt=false;
 				}
 				if(SavePaymentToDb()) {
@@ -2392,7 +2392,7 @@ namespace OpenPmsDental {
 			_payment.IsSplit=_listPaySplits.Count>1;
 			LogVoidPayment(InsertVoidPayment(GetPaymentToVoid(),_listPaySplits,receipt,payNote,creditCardSource));
 			if(_doPrintReceipt && receipt!="") {
-				PrintReceipt(receipt,Lan.g(this,creditCardSource==CreditCardSource.EdgeExpressRCM ? "Global Payments V1 receipt printed" : "X-Charge receipt printed"));
+				PrintReceipt(receipt,creditCardSource==CreditCardSource.EdgeExpressRCM ? PrintedKind.GlobalPaymentsV1Receipt : PrintedKind.XChargeReceipt);
 			}
 			string strErrorMsg=Ledgers.ComputeAgingForPaysplitsAllocatedToDiffPats(_patient.PatNum,_listPaySplits);
 			if(!string.IsNullOrEmpty(strErrorMsg)) {
@@ -2413,7 +2413,7 @@ namespace OpenPmsDental {
 					+"amount charged."),"Alert",MessageBoxButtons.OK,MessageBoxIcon.Exclamation);
 			}
 			if(_doPrintReceipt && receipt!="") {
-				PrintReceipt(receipt,Lan.g(this,creditCardSource==CreditCardSource.EdgeExpressRCM ? "Global Payments V1 receipt printed" : "X-Charge receipt printed"));
+				PrintReceipt(receipt,creditCardSource==CreditCardSource.EdgeExpressRCM ? PrintedKind.GlobalPaymentsV1Receipt : PrintedKind.XChargeReceipt);
 			}
 			LogVoidPayment(paymentVoid);
 		}
@@ -2682,7 +2682,7 @@ namespace OpenPmsDental {
 					butEmailReceipt.Visible=true;
 				}
 				if(_doPrintReceipt) {
-					PrintReceipt(receipt,Lan.g(this,"Global Payments V1 receipt printed"));
+					PrintReceipt(receipt,PrintedKind.GlobalPaymentsV1Receipt);
 				}
 			}
 			if(creditCard!=null && !string.IsNullOrEmpty(creditCard.XChargeToken) && creditCard.CCExpiration!=null) {
@@ -2765,7 +2765,7 @@ namespace OpenPmsDental {
 						SetAmountOfPayPage(xWebResponseProcessed,amt);
 						RecordCardCharge();
 						if(_doPrintReceipt) {
-							PrintReceipt(_payment.Receipt,Lan.g(this,"Global Payments V1 receipt printed"));
+							PrintReceipt(_payment.Receipt,PrintedKind.GlobalPaymentsV1Receipt);
 						}
 					}
 					else{
@@ -2789,7 +2789,7 @@ namespace OpenPmsDental {
 						_creditCardToSave=GetCardOfPayPage(xWebResponseProcessed);
 						RecordAuthorization(payNote);
 						if(_doPrintReceipt) {
-							PrintReceipt(_payment.Receipt,Lan.g(this,"Global Payments V1 receipt printed"));
+							PrintReceipt(_payment.Receipt,PrintedKind.GlobalPaymentsV1Receipt);
 						}
 					}
 					else{
@@ -2815,7 +2815,7 @@ namespace OpenPmsDental {
 						_payment.PaymentSource=CreditCardSource.EdgeExpressCNP;
 						RecordCardCharge();
 						if(_doPrintReceipt) {
-							PrintReceipt(_payment.Receipt,Lan.g(this,"Global Payments V1 receipt printed"));
+							PrintReceipt(_payment.Receipt,PrintedKind.GlobalPaymentsV1Receipt);
 						}
 					}
 					else {
@@ -2868,7 +2868,7 @@ namespace OpenPmsDental {
 						_payment.IsCcCompleted=true;
 						RecordCardCharge();
 						if(_doPrintReceipt) {
-							PrintReceipt(_payment.Receipt,Lan.g(this,"Global Payments V1 receipt printed"));
+							PrintReceipt(_payment.Receipt,PrintedKind.GlobalPaymentsV1Receipt);
 						}
 					}
 					else{
@@ -2965,7 +2965,7 @@ namespace OpenPmsDental {
 			MsgBox.Show(this,"Void successful.");
 		}
 
-		private void PrintReceipt(string receiptStr,string strAuditDescription) {//TODO: Implement ODprintout pattern - MigraDoc
+		private void PrintReceipt(string receiptStr,PrintedKind printedKind) {//TODO: Implement ODprintout pattern - MigraDoc
 			MigraDocPrintDocument migraDocPrintDocument=new MigraDocPrintDocument(new DocumentRenderer(CreatePDFDoc(receiptStr)));
 			migraDocPrintDocument.Renderer.PrepareDocument();
 			if(ODBuild.IsDebug()) {
@@ -2973,7 +2973,7 @@ namespace OpenPmsDental {
 				formRpPrintPreview.ShowDialog();
 				return;
 			}
-			if(!PrinterL.SetPrinter(_pd2,PrintSituation.Receipt,_patient.PatNum,strAuditDescription)) {
+			if(!PrinterL.SetPrinter(_pd2,PrintSituation.Receipt,PrintedItem.OfPatient(printedKind,_patient.PatNum))) {
 				return;
 			}
 			migraDocPrintDocument.PrinterSettings=_pd2.PrinterSettings;
@@ -4773,7 +4773,7 @@ namespace OpenPmsDental {
 					butEmailReceipt.Visible=true;
 				}
 				if(_doPrintReceipt && prepaidAmt==0) {
-					PrintReceipt(receipt,Lan.g(this,"X-Charge receipt printed"));
+					PrintReceipt(receipt,PrintedKind.XChargeReceipt);
 				}
 			}
 			XchargeMilestone="Reselect Credit Card in Combo";

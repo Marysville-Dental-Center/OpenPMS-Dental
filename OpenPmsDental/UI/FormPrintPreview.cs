@@ -10,7 +10,7 @@ namespace OpenPmsDental.UI{
 		public static readonly EnumIcons[] ArrayIconsImageList=new EnumIcons[] { EnumIcons.Print,EnumIcons.ArrowLeft,EnumIcons.ArrowRight };
 		private ODprintout _printout;
 
-		///<summary>Uses the following ODprintout fields: Situation, TotalPages, AuditPatNum, AuditDescription.</summary>
+		///<summary>Uses the following ODprintout fields: Situation, TotalPages, PrintedItem.</summary>
 		public FormPrintPreview(ODprintout printout) {
 			InitializeComponent();// Required for Windows Form Designer support
 			ToolBarMain.SetImageListIcons(ArrayIconsImageList);//UI-9b-4: the list of icons

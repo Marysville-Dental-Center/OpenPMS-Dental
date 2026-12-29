@@ -409,9 +409,8 @@ namespace OpenPmsDental {
 			_pagesPrinted=0;
 			_isHeadingPrinted=false;
 			PrinterL.TryPrintOrDebugRpPreview(pd_PrintPage,
-				Lan.g(this,"Electronic benefit request from")+" "+EtransCur.DateTimeTrans.ToShortDateString()+" "+Lan.g(this,"printed"),
+				PrintedItem.OfRecord(PrintedKind.BenefitRequest,EtransCur.EtransNum,EtransCur.PatNum,EtransCur.DateTimeTrans),
 				printoutOrientation:printoutOrientation,
-				auditPatNum:EtransCur.PatNum,
 				margins:new Margins(25,25,40,80)
 			);
 		}

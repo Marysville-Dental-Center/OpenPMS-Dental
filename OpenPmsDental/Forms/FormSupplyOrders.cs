@@ -310,7 +310,7 @@ namespace OpenPmsDental {
 			_wasHeadingPrinted=false;
 			PrinterL.TryPrintOrDebugRpPreview(
 				pd2_PrintPage,
-				Lan.g(this,"Supplies order from")+" "+_listSupplyOrders[gridOrders.GetSelectedIndex()].DatePlaced.ToShortDateString()+" "+Lan.g(this,"printed"),
+				PrintedItem.OfRecord(PrintedKind.SupplyOrder,_listSupplyOrders[gridOrders.GetSelectedIndex()].SupplyOrderNum,date:_listSupplyOrders[gridOrders.GetSelectedIndex()].DatePlaced),
 				margins:new Margins(50,50,40,30)
 			);
 		}

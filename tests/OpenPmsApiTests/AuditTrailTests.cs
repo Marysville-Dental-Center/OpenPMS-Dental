@@ -10,6 +10,7 @@ using System.Text.Json.Nodes;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.SecurityArea;
 using B=OpenPmsDentalBusiness;
 
 namespace OpenPmsApi.Tests {
@@ -128,6 +129,31 @@ namespace OpenPmsApi.Tests {
 			Assert.IsTrue(_areaKit.TakeRequests().All(x => x.StartsWith("GET /audit/trail?",StringComparison.Ordinal)));
 			ApiRouting.FuncIsReadRoutedOverride=null;
 			Assert.AreEqual(ApiRouting.AreasReadInThisBuild.Contains(ApiArea.Security),B.AuditTrails.IsOpeningRecordedByApi());
+		}
+
+		[TestMethod]
+		public void APrint_IsEnteredByTheApi_WhenTheTrailGoesThroughIt() {
+			List<ApiCall> listApiCalls=new List<ApiCall>();
+			SecurityCalls.FuncAnswerOverride=x => {
+				lock(listApiCalls) {
+					listApiCalls.Add(x);
+				}
+				return null;
+			};
+			try {
+				B.PrintLog.Write(B.PrintedItem.OfRecord(B.PrintedKind.Statement,12,34,new DateTime(2026,1,5)));
+				B.PrintLog.Write(B.PrintedItem.OfRecord(B.PrintedKind.Statement,0,34));//a fault of the caller: nothing is sent, and nobody is stopped
+				B.PrintLog.Write(B.PrintedItem.NotInApi("User Query printed"));
+				B.PrintLog.Write(null);
+				Assert.IsTrue(System.Threading.SpinWait.SpinUntil(() => ApiConnection.PrintLogs.CountQueued()==0,TimeSpan.FromSeconds(30)));
+			}
+			finally {
+				SecurityCalls.FuncAnswerOverride=null;
+			}
+			ApiCall apiCall=listApiCalls.Single();
+			Assert.AreEqual("POST /audit/trail/Printing",apiCall.Operation.Method+" "+apiCall.Operation.PathTemplate);
+			Assert.AreEqual("{\"Kind\":\"Statement\",\"Action\":\"Printed\",\"StatementNum\":12}",((System.Text.Json.Nodes.JsonObject)apiCall.Body!).ToJsonString());
+			Assert.AreNotEqual("",apiCall.IdempotencyKey??"");
 		}
 		#endregion The Audit Trail
 

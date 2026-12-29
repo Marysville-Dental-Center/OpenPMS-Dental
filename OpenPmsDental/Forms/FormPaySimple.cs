@@ -509,7 +509,7 @@ namespace OpenPmsDental {
 				formRpPrintPreview.ShowDialog();
 				return;
 			}
-			if(PrinterL.SetPrinter(pd2,PrintSituation.Receipt,_patient.PatNum,"PaySimple receipt printed")) {
+			if(PrinterL.SetPrinter(pd2,PrintSituation.Receipt,PrintedItem.OfPatient(PrintedKind.PaySimpleReceipt,_patient.PatNum))) {
 				migraDocPrintDocument.PrinterSettings=pd2.PrinterSettings;
 				try {
 					migraDocPrintDocument.Print();

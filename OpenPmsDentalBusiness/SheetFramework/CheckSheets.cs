@@ -172,9 +172,9 @@ namespace OpenPmsDentalBusiness {
 			return string.Join("\r\n",listLines);
 		}
 
-		///<summary>The text of the Printing audit entry: "Check #1001, $1,250.00, Payee".</summary>
-		public static string GetAuditDescription(JournalEntry journalEntryCheck) {
-			return Lans.g("CheckSheets","Check")+" #"+journalEntryCheck.CheckNumber.Trim()+", "+GetAmount(journalEntryCheck).ToString("c")
+		///<summary>What the check is called in its line of the audit trail: "#1001, $1,250.00, Payee".</summary>
+		public static string GetAuditName(JournalEntry journalEntryCheck) {
+			return "#"+journalEntryCheck.CheckNumber.Trim()+", "+GetAmount(journalEntryCheck).ToString("c")
 				+", "+journalEntryCheck.Payee.Trim();
 		}
 

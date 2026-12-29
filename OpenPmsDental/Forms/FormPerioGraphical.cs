@@ -230,8 +230,7 @@ namespace OpenPmsDental {
 
 		private void butPrint_Click(object sender,EventArgs e) {
 			PrinterL.TryPrintOrDebugClassicPreview(pd2_PrintPage,
-				Lan.g(this,"Graphical perio chart printed"),
-				auditPatNum:_patient.PatNum,
+				PrintedItem.OfPatient(PrintedKind.GraphicalPerioChart,_patient.PatNum),
 				printSituation:PrintSituation.TPPerio,
 				margins:new Margins(50,50,50,50),
 				printoutOrigin:PrintoutOrigin.AtMargin);

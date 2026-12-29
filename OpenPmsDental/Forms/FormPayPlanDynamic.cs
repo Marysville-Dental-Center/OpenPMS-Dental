@@ -1158,7 +1158,7 @@ namespace OpenPmsDental {
 		private void ButPrintProduction_Click(object sender,EventArgs e) {
 			_pagesPrinted=0;
 			_isHeadingPrinted=false;
-			PrinterL.TryPrintOrDebugRpPreview(pd_PrintPage,Lan.g(this,"Attached PayPlan Production printed"),PrintoutOrientation.Landscape);
+			PrinterL.TryPrintOrDebugRpPreview(pd_PrintPage,PrintedItem.OfPatient(PrintedKind.PayPlanProduction,_dynamicPaymentPlanData.PayPlan.PatNum),PrintoutOrientation.Landscape);
 		}
 
 		private void pd_PrintPage(object sender,PrintPageEventArgs e) {

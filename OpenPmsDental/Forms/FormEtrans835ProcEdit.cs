@@ -12,6 +12,8 @@ namespace OpenPmsDental {
 	public partial class FormEtrans835ProcEdit:FormODBase {
 
 		private Hx835_Proc _hx835_Proc;
+		///<summary>The procedure's patient, once its text was read.</summary>
+		private readonly Dictionary<long,long> _dictPatNums=new Dictionary<long,long>();
 		#region Printing variables
 		private int _pageNumber;
 		private int _yPos;
@@ -163,7 +165,7 @@ namespace OpenPmsDental {
 
 		///<summary>NAMES-2: the ERA's procedure by what it is and its date ("D2391 #30 O, 06/30/2026"); its reference when it cannot be read.</summary>
 		private string GetProcedureText() {
-			Dictionary<long,string> dictProcTexts=RecordNameReader.ReadProcedureTexts(new[] { _hx835_Proc.ProcNum });
+			Dictionary<long,string> dictProcTexts=RecordNameReader.ReadProcedureTexts(new[] { _hx835_Proc.ProcNum },_dictPatNums);
 			if(dictProcTexts!=null && dictProcTexts.TryGetValue(_hx835_Proc.ProcNum,out string procText)) {
 				return procText;
 			}
@@ -173,7 +175,10 @@ namespace OpenPmsDental {
 		private void butPrint_Click(object sender,EventArgs e) {
 			_pageNumber=0;
 			_eraProcPrintingProgress=EraProcPrintingProgress.DocumentHeader;
-			PrinterL.TryPrintOrDebugRpPreview(pd_PrintPage,Lan.g(this,"Printed 835 Procedure")+((_hx835_Proc.ProcNum==0)?"":(" "+GetProcedureText())),
+			string procText=_hx835_Proc.ProcNum==0 ? "" : GetProcedureText();
+			_dictPatNums.TryGetValue(_hx835_Proc.ProcNum,out long patNum);
+			PrintedItem printedItem=PrintedItem.OfRecord(PrintedKind.EraProcedure,_hx835_Proc.ProcNum,patNum,name:procText);
+			PrinterL.TryPrintOrDebugRpPreview(pd_PrintPage,printedItem,
 				printoutOrientation:PrintoutOrientation.Landscape);
 		}
 

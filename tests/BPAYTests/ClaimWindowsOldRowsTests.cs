@@ -119,7 +119,7 @@ namespace BPAYTests {
 					Assert.AreEqual(DialogResult.Cancel,formClaimPrint.ShowDialog());
 				}
 				using FormClaimPrint formClaimPrintNow=new FormClaimPrint { PatNum=claim.PatNum,ClaimNum=claim.ClaimNum };
-				isPrinted=formClaimPrintNow.PrintImmediate("Example",PrintSituation.Claim,0);
+				isPrinted=formClaimPrintNow.PrintImmediate(null,PrintSituation.Claim);
 			});
 			Assert.IsFalse(isPrinted);
 			Assert.AreEqual(2,listMessages.Count(x => x.Contains("The patient of this claim no longer exists.")),string.Join(" | ",listMessages));

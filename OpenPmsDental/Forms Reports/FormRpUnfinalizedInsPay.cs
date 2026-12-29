@@ -342,7 +342,7 @@ namespace OpenPmsDental {
 		private void butPrint_Click(object sender,EventArgs e) {
 			_pagesPrinted=0;	
 			_headingPrinted=false;
-			PrinterL.TryPrintOrDebugRpPreview(pd_PrintPage,Lan.g(this,"Unfinalized Payment report printed"),PrintoutOrientation.Landscape);
+			PrinterL.TryPrintOrDebugRpPreview(pd_PrintPage,PrintedItem.Of(PrintedKind.UnfinalizedInsPayments),PrintoutOrientation.Landscape);
 		}
 
 		//Copied from FormRpOutstandingIns.cs

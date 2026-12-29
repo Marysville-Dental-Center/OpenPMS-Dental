@@ -127,7 +127,7 @@ then change:
 			return frmPrintPreview.IsDialogOK;
 		}
 
-		private static bool SetPrinter(PrinterSettings printerSettings,PrintSituation printSituation,long patNum,string auditDescription) {
+		private static bool SetPrinter(PrinterSettings printerSettings,PrintSituation printSituation,PrintedItem printedItem) {
 			//checking spooler service prevents this method from crashing.
 			//But there are also additional more rigorous checks over in printout.HasValidSettings that will happen later.
 			ServiceController [] serviceControllerArray=ServiceController.GetServices();
@@ -187,10 +187,7 @@ then change:
 			#endregion 3
 						#region 4
 			#endregion 4
-			//Create audit log entry for printing.  PatNum can be 0.
-			if(!string.IsNullOrEmpty(auditDescription)){
-				SecurityLogs.MakeLogEntry(EnumPermType.Printing,patNum,auditDescription);
-			}
+			PrintLog.Write(printedItem);
 			return true;
 		}
 		
@@ -242,7 +239,7 @@ then change:
 
 		///<summary>This method is designed to be called every single time we print.  It helps figure out which printer to use, handles displaying dialogs if necessary,
 		///and tests to see if the selected printer is valid, and if not then it gives user the option to print to an available printer.  
-		///Also creates an audit trail entry with the AuditDescription text that is set within printDocument.
+		///Also creates an audit trail entry of the PrintedItem that is set within printout.
 		///Debug mode will not display the print dialog but will instead prefer the default printer.</summary>
 		public static bool TrySetPrinter(Printout printout) {
 			if(printout.SettingsErrorCode!=PrintoutErrorCode.Success) {
@@ -251,7 +248,7 @@ then change:
 			}
 			return true;
 //todo:
-			//return SetPrinter(printout.PrintDoc.PrinterSettings,printout.Situation,printout.AuditPatNum,printout.AuditDescription);
+			//return SetPrinter(printout.PrintDoc.PrinterSettings,printout.Situation,printout.PrintedItem);
 		}
 
 		///<summary> Call whenever checking printDocument.DefaultPageSettings.PrintableArea.

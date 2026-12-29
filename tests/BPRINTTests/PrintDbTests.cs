@@ -68,6 +68,22 @@ namespace BPRINTTests {
 			Assert.IsFalse(StatementInserterBarcode.IsEnabled());
 		}
 
+		///<summary>PRINT-LOG (docs/port-notes/PRINT-LOG.md).</summary>
+		[TestMethod]
+		public void APrint_HasOneLineOfItsPatient() {
+			DataCore.NonQ("DELETE FROM securitylog WHERE PermType="+(int)EnumPermType.Printing);
+			long procNum=Procedures.Insert(new Procedure { PatNum=34,ProcDate=new DateTime(2026,1,5) });
+			Dictionary<long,long> dictPatNums=new Dictionary<long,long>();
+			RecordNameReader.ReadProcedureTexts(new[] { procNum },dictPatNums);//as the window of an electronic EOB finds its patient
+			PrintLog.Write(PrintedItem.OfRecord(PrintedKind.Statement,12,34,new DateTime(2026,1,5)));
+			PrintLog.Write(PrintedItem.OfRecord(PrintedKind.EraProcedure,procNum,dictPatNums[procNum],name:"D2391 #30 O"));
+			PrintLog.Write(PrintedItem.NotInApi("User Query printed"));
+			PrintLog.Write(null);
+			DataTable table=DataCore.GetTable("SELECT PatNum,LogText FROM securitylog WHERE PermType="+(int)EnumPermType.Printing+" ORDER BY SecurityLogNum");
+			CollectionAssert.AreEqual(new[] { "34 Statement from 1/5/2026 printed","34 Printed 835 Procedure D2391 #30 O","0 User Query printed" },
+				table.Rows.Cast<DataRow>().Select(x => x["PatNum"]+" "+x["LogText"]).ToList());
+		}
+
 		private static int CountBlack(Bitmap bitmap,Rectangle rectangle) {
 			int count=0;
 			for(int x=rectangle.Left;x<rectangle.Right;x++) {

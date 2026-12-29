@@ -115,7 +115,7 @@ namespace OpenPmsDental{
 				return;
 			}
 			try {
-				if(PrinterL.SetPrinter(pd2,PrintSituation.Default,0,"Print screen printed")){
+				if(PrinterL.SetPrinter(pd2,PrintSituation.Default,PrintedItem.Of(PrintedKind.PrintScreen))){
 					pd2.Print();
 				}
 			}

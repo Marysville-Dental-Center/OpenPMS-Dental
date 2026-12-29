@@ -289,7 +289,7 @@ namespace OpenPmsDental{
 				return;
 			}
 			PrintDocument printDocument=new PrintDocument();
-			if(!PrinterL.SetPrinter(printDocument,PrintSituation.Default,_patient.PatNum,"Letter merge "+letterMerge.Description+" printed")) {
+			if(!PrinterL.SetPrinter(printDocument,PrintSituation.Default,PrintedItem.OfRecord(PrintedKind.LetterMerge,letterMerge.LetterMergeNum,_patient.PatNum,name:letterMerge.Description))) {
 				return;
 			}
 			if(!IsDataFileNameUsable(dataFile) || !CreateDataFile(dataFile,letterMerge)){

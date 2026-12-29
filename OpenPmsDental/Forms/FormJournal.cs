@@ -253,7 +253,7 @@ namespace OpenPmsDental{
 				orient=PrintoutOrientation.Landscape;
 			}
 			PrinterL.TryPrintOrDebugRpPreview(pd2_PrintPage,
-				Lan.g(this,"Accounting transaction history for")+" "+_account.Description+" "+Lan.g(this,"printed"),
+				PrintedItem.OfRecord(PrintedKind.AccountHistory,_account.AccountNum,name:_account.Description),
 				printoutOrientation:orient
 			);
 		}

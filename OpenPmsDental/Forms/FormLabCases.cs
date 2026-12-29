@@ -231,7 +231,7 @@ namespace OpenPmsDental{
 			}
 			PagesPrinted=0;
 			IsHeadingPrinted=false;
-			PrinterL.TryPrintOrDebugRpPreview(pd_PrintPage,Lan.g(this,"Lab case list printed"),PrintoutOrientation.Landscape);
+			PrinterL.TryPrintOrDebugRpPreview(pd_PrintPage,PrintedItem.Of(PrintedKind.LabCases),PrintoutOrientation.Landscape);
 		}
 
 	}

@@ -94,7 +94,7 @@ namespace OpenPmsDental {
 			}
 			_pagesPrinted=0;
 			_isHeadingPrinted=false;
-			PrinterL.TryPrintOrDebugRpPreview(pd_PrintPage,Lan.g(this,"Supply usage report printed"),margins:new Margins(50,50,40,30));
+			PrinterL.TryPrintOrDebugRpPreview(pd_PrintPage,PrintedItem.Of(PrintedKind.SupplyUsage),margins:new Margins(50,50,40,30));
 		}
 
 		private void pd_PrintPage(object sender,PrintPageEventArgs e) {

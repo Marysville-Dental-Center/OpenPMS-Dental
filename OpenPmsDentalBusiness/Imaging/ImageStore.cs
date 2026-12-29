@@ -1919,6 +1919,8 @@ namespace OpenPmsDentalBusiness {
 			public string FileName="";
 			///<summary>The amendment's description, which its print log entry names. Empty for an EOB.</summary>
 			public string Description="";
+			///<summary>The day the amendment was asked for. MinValue for an EOB.</summary>
+			public DateTime DateRequested;
 			///<summary>The amendment's patient. 0 for an EOB.</summary>
 			public long PatNum;
 
@@ -2051,6 +2053,7 @@ namespace OpenPmsDentalBusiness {
 			fileEntry.EhrAmendmentNum=ehrAmendment.EhrAmendmentNum;
 			fileEntry.FileName=ehrAmendment.FileName??"";
 			fileEntry.Description=ehrAmendment.Description??"";
+			fileEntry.DateRequested=ehrAmendment.DateTRequest;
 			fileEntry.PatNum=ehrAmendment.PatNum;
 			return fileEntry;
 		}
@@ -2320,25 +2323,14 @@ namespace OpenPmsDentalBusiness {
 		#endregion Methods - Reading and exporting
 
 		#region Methods - Log entries
-		///<summary>The text of the Printing log entry of a print (PrinterL makes it, once per print): "EOB printed" for an EOB, as the old window
-		///logged it; "Patient image", the amendment's description (its file name when it has none) and "printed" for an amendment's file.</summary>
-		public static string GetPrintAuditDescription(FileEntry fileEntry) {
+		///<summary>PRINT-LOG: the print for its line in the audit trail: an EOB, which has no patient there, or an amendment's file by the amendment. One without a description is
+		///told by the day it was asked for.</summary>
+		public static PrintedItem GetPrintedItem(FileEntry fileEntry) {
 			if(fileEntry.IsEob) {
-				return "EOB printed";
+				return PrintedItem.Of(PrintedKind.Eob);
 			}
-			if(string.IsNullOrEmpty(fileEntry.Description)) {
-				return "Patient image "+fileEntry.FileName+" printed";
-			}
-			return "Patient image "+fileEntry.Description+" printed";
-		}
-
-		///<summary>The patient of the Printing log entry: none for an EOB, as the old window logged it; the amendment's patient for an amendment's
-		///file (the old window had no patient and showed an error after printing).</summary>
-		public static long GetPrintAuditPatNum(FileEntry fileEntry) {
-			if(fileEntry.IsEob) {
-				return 0;
-			}
-			return fileEntry.PatNum;
+			return PrintedItem.OfRecord(PrintedKind.AmendmentFile,fileEntry.EhrAmendmentNum,fileEntry.PatNum,
+				string.IsNullOrWhiteSpace(fileEntry.Description) ? fileEntry.DateRequested : DateTime.MinValue,fileEntry.Description);
 		}
 
 		///<summary>The text of the Copy log entry: the file's own name (the old window read a document row with the EOB's key instead).</summary>

@@ -180,7 +180,7 @@ namespace UnitTests{
 			//PrintDocument printDocument=new PrintDocument();
 			//printDocument.PrintPage+=printDocument_PrintPage;
 			//printDocument.Print();
-			PrinterL.TryPrintOrDebugClassicPreview(printDocument_PrintPage,Lan.g(this,"Image printed."));
+			PrinterL.TryPrintOrDebugClassicPreview(printDocument_PrintPage,null);
 		}
 
 		private bool pd_PrintPage2(OpenPmsDental.Drawing.Graphics g) {

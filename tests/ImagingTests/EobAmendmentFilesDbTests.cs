@@ -860,13 +860,13 @@ namespace ImagingTests {
 		[TestMethod]
 		public void PrintLog_EobPrintedWithNoPatient_AmendmentWithItsPatient() {
 			FileEntry fileEntryEob=new FileEntry { EobAttachNum=3,FileName="20261101_101010_3.jpg" };
-			Assert.AreEqual("EOB printed",EobAmendmentFiles.GetPrintAuditDescription(fileEntryEob),"As the old window logged it.");
-			Assert.AreEqual(0,EobAmendmentFiles.GetPrintAuditPatNum(fileEntryEob));
-			FileEntry fileEntryAmd=new FileEntry { EhrAmendmentNum=4,FileName="20261101_101010_4.jpg",Description="Allergy list corrected",PatNum=77 };
-			Assert.AreEqual("Patient image Allergy list corrected printed",EobAmendmentFiles.GetPrintAuditDescription(fileEntryAmd));
-			Assert.AreEqual(77,EobAmendmentFiles.GetPrintAuditPatNum(fileEntryAmd),"S0-6: the amendment's patient (the old window had none).");
+			Assert.AreEqual("EOB printed",EobAmendmentFiles.GetPrintedItem(fileEntryEob).GetWords(),"As the old window logged it.");
+			Assert.AreEqual(0,EobAmendmentFiles.GetPrintedItem(fileEntryEob).PatNum);
+			FileEntry fileEntryAmd=new FileEntry { EhrAmendmentNum=4,FileName="20261101_101010_4.jpg",Description="Allergy list corrected",PatNum=77,DateRequested=new DateTime(2026,11,1) };
+			Assert.AreEqual("Patient image Allergy list corrected printed",EobAmendmentFiles.GetPrintedItem(fileEntryAmd).GetWords());
+			Assert.AreEqual(77,EobAmendmentFiles.GetPrintedItem(fileEntryAmd).PatNum,"S0-6: the amendment's patient (the old window had none).");
 			fileEntryAmd.Description="";
-			Assert.AreEqual("Patient image 20261101_101010_4.jpg printed",EobAmendmentFiles.GetPrintAuditDescription(fileEntryAmd));
+			Assert.AreEqual("Patient image from "+new DateTime(2026,11,1).ToShortDateString()+" printed",EobAmendmentFiles.GetPrintedItem(fileEntryAmd).GetWords());
 			Assert.AreEqual("Patient image 20261101_101010_3.jpg copied to clipboard",EobAmendmentFiles.GetCopyLogText(fileEntryEob));
 		}
 	}
@@ -1059,10 +1059,9 @@ namespace ImagingTests {
 			StringAssert.Contains(MethodBody(source,"private void LayoutListMenu()"),"EobAmendmentFiles.GetListMenuCommands(_mode)");
 			//Printing as ControlImages.ToolBarPrint_Click does, with today's half-inch margins and origin; PrinterL makes the one log entry.
 			string print=MethodBody(source,"private void ToolBarPrint_Click(object sender,EventArgs e)");
-			StringAssert.Contains(print,"PrinterL.TryPrintOrDebugClassicPreview(printDocument_PrintPage,EobAmendmentFiles.GetPrintAuditDescription(fileEntry),");
+			StringAssert.Contains(print,"PrinterL.TryPrintOrDebugClassicPreview(printDocument_PrintPage,EobAmendmentFiles.GetPrintedItem(fileEntry),");
 			StringAssert.Contains(print,"margins:new Margins(50,50,50,50)");
 			StringAssert.Contains(print,"printoutOrigin:PrintoutOrigin.AtMargin");
-			StringAssert.Contains(print,"auditPatNum:EobAmendmentFiles.GetPrintAuditPatNum(fileEntry)");
 			Assert.AreEqual(0,Count(source,"EnumPermType.Printing"),"One Printing entry per print, made by PrinterL.");
 			Assert.AreEqual(0,Count(source,"new PrintDialog"),"The program's Print Options window, not the Windows print dialog.");
 			//Scanning with the module's EZTwain calls and this computer's scan settings.

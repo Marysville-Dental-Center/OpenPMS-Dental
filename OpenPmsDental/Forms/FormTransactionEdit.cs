@@ -801,7 +801,7 @@ namespace OpenPmsDental{
 			SheetParameter.SetParameter(sheet,CheckSheets.PARAM_ACCOUNT_NUM,_accountOfOrigin.AccountNum);
 			SheetFiller.FillFields(sheet);
 			SheetUtil.CalculateHeights(sheet);
-			SheetPrinting.PrintCheck(sheet,CheckSheets.GetAuditDescription(journalEntryCheck));
+			SheetPrinting.PrintCheck(sheet,PrintedItem.OfRecord(PrintedKind.Check,journalEntryCheck.JournalEntryNum,date:sheet.DateTimeSheet,name:CheckSheets.GetAuditName(journalEntryCheck)));
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e) {

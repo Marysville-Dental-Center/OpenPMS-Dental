@@ -136,7 +136,7 @@ namespace OpenPmsDental {
 						+paymentVoid.PayAmt.ToStringNetFx("c")+", "+GlobalPaymentsV2.DisplayName+" "+Lan.g(this,"void"));
 				}
 				if(config.PrintReceipt && receipt!="") {
-					PrintReceipt(receipt,Lan.g(this,"Global Payments V2 receipt printed"));
+					PrintReceipt(receipt,PrintedKind.GlobalPaymentsV2Receipt);
 				}
 				string strErrorMsg=Ledgers.ComputeAgingForPaysplitsAllocatedToDiffPats(_patient.PatNum,_listPaySplits);
 				if(!string.IsNullOrEmpty(strErrorMsg)) {
@@ -177,7 +177,7 @@ namespace OpenPmsDental {
 					butEmailReceipt.Visible=true;
 				}
 				if(config.PrintReceipt) {
-					PrintReceipt(receipt,Lan.g(this,"Global Payments V2 receipt printed"));
+					PrintReceipt(receipt,PrintedKind.GlobalPaymentsV2Receipt);
 				}
 			}
 			if(doSaveCard && result.TransType==GpV2TransType.Sale) {
@@ -274,7 +274,7 @@ namespace OpenPmsDental {
 				CreditCardSource.MeetInTheCloudTerminal);
 			LogVoidPayment(paymentVoid);
 			if(config.PrintReceipt) {
-				PrintReceipt(receipt,Lan.g(this,"Global Payments V2 receipt printed"));
+				PrintReceipt(receipt,PrintedKind.GlobalPaymentsV2Receipt);
 			}
 			return true;
 		}

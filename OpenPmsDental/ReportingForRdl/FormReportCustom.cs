@@ -126,7 +126,7 @@ namespace OpenPmsDental{
 			pd.PrinterSettings.MinimumPage=1;
 			pd.DefaultPageSettings.Landscape=viewer.PageWidth>viewer.PageHeight;
 			try{
-				if(PrinterL.SetPrinter(pd,PrintSituation.Default,0,"Report printed "+pd.DocumentName)){
+				if(PrinterL.SetPrinter(pd,PrintSituation.Default,PrintedItem.OfReport(System.IO.Path.GetFileNameWithoutExtension(pd.DocumentName)))){
 					if(pd.PrinterSettings.PrintRange==PrintRange.Selection) {
 						pd.PrinterSettings.FromPage=viewer.PageCurrent;
 					}

@@ -524,7 +524,7 @@ namespace OpenPmsDental {
 		private void butPrint_Click(object sender,EventArgs e) {
 			pagesPrinted=0;	
 			headingPrinted=false;
-			PrinterL.TryPrintOrDebugRpPreview(pd_PrintPage,Lan.g(this,"Outstanding insurance report printed"),PrintoutOrientation.Landscape);
+			PrinterL.TryPrintOrDebugRpPreview(pd_PrintPage,PrintedItem.Of(PrintedKind.OutstandingInsClaims),PrintoutOrientation.Landscape);
 		}
 
 		private void butAssignUser_Click(object sender,EventArgs e) {

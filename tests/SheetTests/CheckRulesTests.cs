@@ -119,9 +119,9 @@ namespace SheetTests {
 		}
 
 		[TestMethod]
-		public void AuditDescription_NamesNumberAmountAndPayee() {
+		public void AuditName_NamesNumberAmountAndPayee() {
 			JournalEntry journalEntry=Je(_accountChecking,credit:1250.5,payee:" Dental Supply Co (synthetic) ",checkNumber:" 1042 ");
-			Assert.AreEqual("Check #1042, $1,250.50, Dental Supply Co (synthetic)",CheckSheets.GetAuditDescription(journalEntry));
+			Assert.AreEqual("#1042, $1,250.50, Dental Supply Co (synthetic)",CheckSheets.GetAuditName(journalEntry));
 		}
 
 		[TestMethod]

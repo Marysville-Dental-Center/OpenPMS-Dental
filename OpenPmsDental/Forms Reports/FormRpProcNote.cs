@@ -270,7 +270,7 @@ namespace OpenPmsDental{
 		private void butPrint_Click(object sender,EventArgs e) {
 			_pagesPrinted=0;
 			_headingPrinted=false;
-			PrinterL.TryPrintOrDebugRpPreview(pd_PrintPage,Lan.g(this,"Incomplete Procedure Notes report printed"),PrintoutOrientation.Landscape);
+			PrinterL.TryPrintOrDebugRpPreview(pd_PrintPage,PrintedItem.Of(PrintedKind.IncompleteProcNotes),PrintoutOrientation.Landscape);
 		}  
 		
 		private void pd_PrintPage(object sender,PrintPageEventArgs e) {

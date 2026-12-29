@@ -179,7 +179,7 @@ namespace BPRINTTests {
 			Assert.IsFalse(printerL.Contains("new PrintDialog()"),"No Windows print dialog.");
 			StringAssert.Contains(printerL,"if((showPrompt || isPromptForced) && !isRemotePrint) {");
 			StringAssert.Contains(printerL,"if(!ShowPrintOptions(printerSettings,printSituation,printerForSit)) {");
-			StringAssert.Contains(printerL,"SecurityLogs.MakeLogEntry(EnumPermType.Printing,patNum,auditDescription);");
+			StringAssert.Contains(printerL,"PrintLog.Write(printedItem);");
 			StringAssert.Contains(printerL,"ApplyPageRange(printout.PrintDoc);");
 			string printOptions=Read(@"OpenPmsDental\Logic\PrinterL.PrintOptions.cs");
 			StringAssert.Contains(printOptions,"FrmPrintOptions frmPrintOptions=new FrmPrintOptions();");
@@ -204,8 +204,8 @@ namespace BPRINTTests {
 			string query=Read(@"OpenPmsDental\Forms Reports\FormQuery.cs");
 			StringAssert.Contains(query,"ev.PageSettings.PrinterSettings.FromPage>=_currentPage");
 			StringAssert.Contains(query,"PrinterL.TryPrint(ODprintout.CurPrintout)");
-			StringAssert.Contains(Read(@"OpenPmsDental\ReportingForRdl\FormReportForRdl.cs"),"PrinterL.SetPrinter(pd,PrintSituation.Default,0,");
-			StringAssert.Contains(Read(@"OpenPmsDental\ReportingForRdl\FormReportCustom.cs"),"PrinterL.SetPrinter(pd,PrintSituation.Default,0,");
+			StringAssert.Contains(Read(@"OpenPmsDental\ReportingForRdl\FormReportForRdl.cs"),"PrinterL.SetPrinter(pd,PrintSituation.Default,");
+			StringAssert.Contains(Read(@"OpenPmsDental\ReportingForRdl\FormReportCustom.cs"),"PrinterL.SetPrinter(pd,PrintSituation.Default,");
 			StringAssert.Contains(Read(@"RdlViewer\RdlViewer.cs"),"case PrintRange.SomePages:");
 		}
 

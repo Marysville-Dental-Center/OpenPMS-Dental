@@ -1284,7 +1284,7 @@ namespace OpenPmsDental {
 					formRpPrintPreview.ShowDialog();
 				}
 				else {
-					if(PrinterL.SetPrinter(printDocument,PrintSituation.Default,0,"Ortho chart printed")) {
+					if(PrinterL.SetPrinter(printDocument,PrintSituation.Default,PrintedItem.OfPatient(PrintedKind.OrthoChart,_patient.PatNum))) {
 						printDocument.Print();
 					}
 				}

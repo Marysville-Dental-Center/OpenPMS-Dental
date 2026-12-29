@@ -100,7 +100,7 @@ namespace OpenPmsDental{
 				DialogResult=DialogResult.Cancel;
 				return;
 			}
-			CreateODprintout("",PrintSituation.Default,0);
+			CreateODprintout(null,PrintSituation.Default);
 			if(ODprintout.CurPrintout.SettingsErrorCode==PrintoutErrorCode.Success) {
 				Preview2.Document=ODprintout.CurPrintout.PrintDoc;
 				Preview2.InvalidatePreview();
@@ -114,7 +114,7 @@ namespace OpenPmsDental{
 		///<summary>Only called from external forms without ever loading this form.  Prints without showing any print preview.  Returns true if printed 
 		///successfully.  Set doUseLastPrinterSettingsIfAvailable=true to skip any printing prompts and use the last used printer settings if exists.
 		///</summary>
-		public bool PrintImmediate(string auditDescription,PrintSituation printSituation,long auditPatNum,bool doUseLastPrinterSettingsIfAvailable=false) {
+		public bool PrintImmediate(PrintedItem printedItem,PrintSituation printSituation,bool doUseLastPrinterSettingsIfAvailable=false) {
 			if(DoPrintBlank) {
 				//Get the default claim form for the practice.
 				ClaimFormCur=ClaimForms.GetClaimForm(PrefC.GetLong(PrefName.DefaultClaimForm));
@@ -129,7 +129,7 @@ namespace OpenPmsDental{
 			PrinterSettings printerSettings=(PrinterSettings)ODprintout.CurPrintout?.PrintDoc?.PrinterSettings?.Clone();
 			PageSettings pageSettings=(PageSettings)ODprintout.CurPrintout?.PrintDoc?.DefaultPageSettings?.Clone();
 			bool? isOriginAtMargins=ODprintout.CurPrintout?.PrintDoc?.OriginAtMargins;
-			CreateODprintout(auditDescription,printSituation,auditPatNum);
+			CreateODprintout(printedItem,printSituation);
 			if(ODprintout.CurPrintout.SettingsErrorCode!=PrintoutErrorCode.Success) {
 				return false;
 			}
@@ -146,20 +146,20 @@ namespace OpenPmsDental{
 					string printFileName=PrinterL.GetFilePrinterPath(printer);
 					ODprintout.CurPrintout.PrintDoc.PrinterSettings.PrintFileName=printFileName;
 				}
+				PrintLog.Write(printedItem);//the printer is chosen already
 				return ODprintout.CurPrintout.TryPrint();
 			}
 			return PrinterL.TryPrint(ODprintout.CurPrintout);
 		}
 
 		///<summary>Constructs a new ODprintout and sets it to ODprintout.CurPrintout.</summary>
-		private void CreateODprintout(string auditDescription,PrintSituation printSituation,long auditPatNum) {
+		private void CreateODprintout(PrintedItem printedItem,PrintSituation printSituation) {
 			_pagesPrinted=0;
 			ODprintout.InvalidMinDefaultPageHeight=400;//some printers report page size of 0.
 			ODprintout.InvalidMinDefaultPageWidth=0;
 			PrinterL.CreateODprintout(pd2_PrintPage,
-				auditDescription,
+				printedItem,
 				printSituation,
-				auditPatNum,
 				margins:new Margins(0,0,0,0),
 				printoutOrigin:PrintoutOrigin.AtMargin
 			);
@@ -282,8 +282,7 @@ namespace OpenPmsDental{
 		public bool PrintClaim(){
 			_pagesPrinted=0;
 			return PrinterL.TryPrint(pd2_PrintPage,
-				Lan.g(this,"Claim from")+" "+_claim.DateService.ToShortDateString()+" "+Lan.g(this,"printed"),
-				PatNum,
+				PrintedItem.OfClaim(PrintedKind.Claim,_claim),
 				PrintSituation.Claim,
 				new Margins(0,0,0,0),
 				PrintoutOrigin.AtMargin
@@ -4864,7 +4863,7 @@ namespace OpenPmsDental{
 				formClaimPrint.PatNum=claim.PatNum;
 				formClaimPrint.ClaimNum=claim.ClaimNum;
 				formClaimPrint.ClaimFormCur=null;//so that it will pull from the individual claim or plan.
-				if(formClaimPrint.PrintImmediate(Lan.g(nameof(PrinterL),"CDA claim form printed"),PrintSituation.Claim,claim.PatNum)) {
+				if(formClaimPrint.PrintImmediate(PrintedItem.OfClaim(PrintedKind.CdaClaimForm,claim),PrintSituation.Claim)) {
 					//CLAIMS-MOVE-12 (F12): with the claims area served, a refused markClaimsPrinted is shown in the API's words (the paper is out).
 					ClaimsSendRouted.SetClaimPrintedShown(() => Etranss.SetClaimSentOrPrinted(claim.ClaimNum,claim.ClaimStatus,claim.PatNum,0,EtransType.ClaimPrinted,0,Security.CurUser.UserNum),
 						claim.ClaimNum,text => MessageBox.Show(text));

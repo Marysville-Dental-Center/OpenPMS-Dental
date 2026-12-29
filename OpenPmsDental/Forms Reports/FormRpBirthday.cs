@@ -148,7 +148,7 @@ namespace OpenPmsDental
 			}
 			int totalPages=(int)Math.Ceiling((double)BirthdayTable.Rows.Count/(double)PrefC.GetLong(PrefName.RecallPostcardsPerSheet));
 			PrinterL.TryPreview(pdCards_PrintPage,
-				Lan.g(this,"Birthday report postcards printed"),
+				PrintedItem.Of(PrintedKind.BirthdayPostcards),
 				PrintSituation.Postcard,
 				new Margins(0,0,0,0),
 				PrintoutOrigin.AtMargin,

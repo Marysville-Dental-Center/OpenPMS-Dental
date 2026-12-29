@@ -320,7 +320,7 @@ namespace OpenPmsDental {
 				pagesPrinted = 0;
 				labelsPrinted = 0;
 				PrinterL.TryPreview(pdLabels_PrintPage,
-					Lan.g(this,"Laser labels printed"),
+					PrintedItem.Of(PrintedKind.LaserLabels),
 					PrintSituation.LabelSheet,
 					new Margins(0,0,0,0),
 					PrintoutOrigin.AtMargin,

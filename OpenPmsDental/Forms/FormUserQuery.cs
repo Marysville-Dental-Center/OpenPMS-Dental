@@ -250,7 +250,7 @@ namespace OpenPmsDental {
 			_isHeadingPrinted=false;
 			PrinterL.TryPrintOrDebugRpPreview(
 				pd_PrintPage,
-				Lan.g(this,$"{(String.IsNullOrEmpty(textTitle.Text) ? "User Query" : textTitle.Text)} printed"),
+				PrintedItem.NotInApi((String.IsNullOrEmpty(textTitle.Text) ? "User Query" : textTitle.Text)+" printed"),
 				printoutOrientation
 			);
 		}
@@ -268,7 +268,7 @@ namespace OpenPmsDental {
 			_isHeadingPrinted=false;
 			PrinterL.TryPrintOrDebugRpPreview(
 				pd_PrintPage,
-				Lan.g(this,$"{(String.IsNullOrEmpty(textTitle.Text) ? "User Query" : textTitle.Text)} previewed"),
+				PrintedItem.NotInApi((String.IsNullOrEmpty(textTitle.Text) ? "User Query" : textTitle.Text)+" previewed"),
 				printoutOrientation,
 				isForcedPreview:true
 			);

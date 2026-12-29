@@ -839,7 +839,7 @@ namespace OpenPmsDental{
 			}
 			_pagesPrinted=0;
 			_linesPrinted=0;
-			ODprintout printout=PrinterL.CreateODprintout(pd2_PrintPage,Lan.g(this,"Query printed"),margins:margins,printoutOrientation:orient);
+			ODprintout printout=PrinterL.CreateODprintout(pd2_PrintPage,PrintedItem.NotInApi("Query printed"),margins:margins,printoutOrientation:orient);
 			if(printout!=null && printout.PrintDoc!=null) {
 				//Make sure FormQuery is brought to the foreground when printing is complete, if FormQuery is still open.
 				printout.PrintDoc.EndPrint+=(o,e) => {

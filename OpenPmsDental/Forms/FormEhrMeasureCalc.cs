@@ -283,7 +283,7 @@ namespace OpenPmsDental {
 			}
 			_isHeadingPrinted=false;
 			_pagesPrinted=0;
-			PrinterL.TryPrintOrDebugRpPreview(pd_PrintPage,Lan.g(this,"Meaningful Use measures printed"),PrintoutOrientation.Landscape,
+			PrinterL.TryPrintOrDebugRpPreview(pd_PrintPage,PrintedItem.Of(PrintedKind.EhrMeasures),PrintoutOrientation.Landscape,
 				isForcedPreview:true);
 		}
 

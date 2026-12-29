@@ -523,10 +523,9 @@ namespace OpenPmsDental {
 				return;//a PDF or another file type: the button is not enabled
 			}
 			try {
-				PrinterL.TryPrintOrDebugClassicPreview(printDocument_PrintPage,EobAmendmentFiles.GetPrintAuditDescription(fileEntry),
+				PrinterL.TryPrintOrDebugClassicPreview(printDocument_PrintPage,EobAmendmentFiles.GetPrintedItem(fileEntry),
 					margins:new Margins(50,50,50,50),//Half-inch all around
-					printoutOrigin:PrintoutOrigin.AtMargin,
-					auditPatNum:EobAmendmentFiles.GetPrintAuditPatNum(fileEntry));
+					printoutOrigin:PrintoutOrigin.AtMargin);
 			}
 			catch(Exception ex) {
 				MessageBox.Show(Lan.g(this,"An error occurred while printing")+"\r\n"+ex.ToString());

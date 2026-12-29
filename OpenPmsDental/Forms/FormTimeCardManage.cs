@@ -568,7 +568,7 @@ namespace OpenPmsDental {
 			_pagesPrinted=0;
 			PrintoutOrientation printoutOrientation=PrintoutOrientation.Portrait;
 			PrinterL.TryPreview(pd2_PrintPage,
-				Lan.g(this,Lans.g(this,"Employee time cards printed")),
+				PrintedItem.Of(PrintedKind.TimeCards),
 				printoutOrientation:printoutOrientation,
 				totalPages:gridMain.ListGridRows.Count
 			);
@@ -593,7 +593,7 @@ namespace OpenPmsDental {
 			_pagesPrinted=0;
 			PrintoutOrientation printoutOrientation=PrintoutOrientation.Portrait;
 			PrinterL.TryPreview(pd2_PrintPageSelective,
-				Lan.g(this,"Employee time cards printed"),
+				PrintedItem.Of(PrintedKind.TimeCards),
 				printoutOrientation:printoutOrientation,
 				totalPages:gridMain.SelectedIndices.Length
 			);
@@ -928,7 +928,7 @@ namespace OpenPmsDental {
 			_pagesPrinted=0;
 			_isHeadingPrinted=false;
 			gridPrint=FillMain(true);
-			PrinterL.TryPrintOrDebugRpPreview(pd_PrintPage,Lan.g(this,"Printed employee time card grid."));
+			PrinterL.TryPrintOrDebugRpPreview(pd_PrintPage,PrintedItem.Of(PrintedKind.TimeCardGrid));
 		}
 
 		private void pd_PrintPage(object sender,PrintPageEventArgs e) {

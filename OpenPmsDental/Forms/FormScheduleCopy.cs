@@ -143,7 +143,7 @@ namespace OpenPmsDental {
 		private void butPrint_Click(object sender,EventArgs e) {
 			_pagesPrinted=0;
 			//No entry of its own in the audit trail: that needs the API, which has the line from the use when it is back.
-			if(PrinterL.TryPrintOrDebugRpPreview(pd_PrintPage,"",PrintoutOrientation.Landscape)) {
+			if(PrinterL.TryPrintOrDebugRpPreview(pd_PrintPage,null,PrintoutOrientation.Landscape)) {
 				_actionUse(ScheduleCopyUseKind.Printed,GetDay().Date);
 			}
 		}

@@ -245,7 +245,7 @@ namespace OpenPmsDental{
 			pagesPrinted=0;
 			patientsPrinted=0;
 			PrinterL.TryPreview(pdLabels_PrintPage,
-				Lan.g(this,"Treatment finder labels printed"),
+				PrintedItem.Of(PrintedKind.TreatmentFinderLabels),
 				PrintSituation.LabelSheet,
 				new Margins(0,0,0,0),
 				PrintoutOrigin.AtMargin,
@@ -388,7 +388,7 @@ namespace OpenPmsDental{
 		private void butPrint_Click(object sender,EventArgs e) {
 			pagesPrinted=0;
 			headingPrinted=false;
-			PrinterL.TryPrintOrDebugRpPreview(pd_PrintPage,Lan.g(this,"Treatment finder list printed"),PrintoutOrientation.Landscape);
+			PrinterL.TryPrintOrDebugRpPreview(pd_PrintPage,PrintedItem.Of(PrintedKind.TreatmentFinderList),PrintoutOrientation.Landscape);
 		}
 		
 		private void pd_PrintPage(object sender,System.Drawing.Printing.PrintPageEventArgs e) {

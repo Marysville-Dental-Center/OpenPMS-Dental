@@ -3202,9 +3202,7 @@ namespace OpenPmsDental{
 			FormClaimPrint formClaimPrint=new FormClaimPrint();
 			formClaimPrint.PatNum=_claim.PatNum;
 			formClaimPrint.ClaimNum=_claim.ClaimNum;
-			if(!formClaimPrint.PrintImmediate(Lan.g(this,"Claim from")+" "+_claim.DateService.ToShortDateString()+" "+Lan.g(this,"printed"),
-				PrintSituation.Claim,_patient.PatNum))
-			{
+			if(!formClaimPrint.PrintImmediate(PrintedItem.OfClaim(PrintedKind.Claim,_claim),PrintSituation.Claim)) {
 				return;
 			}
 			if(!_isNotAuthorized) {//if already sent, we want to block users from changing sent date without permission.

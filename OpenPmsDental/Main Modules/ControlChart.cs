@@ -1220,8 +1220,7 @@ namespace OpenPmsDental {
 				_isHeadingPrinted=false;
 				try {
 					PrinterL.TryPrintOrDebugRpPreview(pd2_PrintPageDay,
-						Lan.g(this,"Day report for hospital printed"),
-						auditPatNum:Pd.PatNum,
+						PrintedItem.OfPatient(PrintedKind.HospitalDayReport,Pd.PatNum),
 						margins:new Margins(0,0,0,0),
 						printoutOrigin:PrintoutOrigin.AtMargin
 					);
@@ -8228,7 +8227,6 @@ namespace OpenPmsDental {
 			_isHeadingPrinted=false;
 			ODprintout printoutCounting=new ODprintout(
 				printPageEventHandler:pd2_PrintPage,
-				auditDescription:Lan.g(this,"Progress notes printed"),
 				totalPages:0
 			);
 			_countPages=0;
@@ -8259,9 +8257,8 @@ namespace OpenPmsDental {
 			_countPagesPrinted=0;
 			_isHeadingPrinted=false;
 			PrinterL.TryPrintOrDebugClassicPreview(pd2_PrintPage,
-				Lan.g(this,"Progress notes printed"),
+				PrintedItem.OfPatient(PrintedKind.ProgressNotes,Pd.PatNum),
 				totalPages:_countPages,
-				auditPatNum:Pd.PatNum,
 				isForcedPreview:true
 			);
 		}

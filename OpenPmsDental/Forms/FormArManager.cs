@@ -1231,7 +1231,7 @@ namespace OpenPmsDental {
 		private void butUnsentPrint_Click(object sender,EventArgs e) {
 			_pagesPrinted=0;
 			_headingPrinted=false;
-			PrinterL.TryPrintOrDebugRpPreview(pd_PrintPage,Lan.g(this,"TSI collections unsent printed"), PrintoutOrientation.Landscape);
+			PrinterL.TryPrintOrDebugRpPreview(pd_PrintPage,PrintedItem.Of(PrintedKind.CollectionsUnsent), PrintoutOrientation.Landscape);
 		}
 
 		//Copied from FormRpOutstandingIns.cs and edited
@@ -1808,13 +1808,13 @@ namespace OpenPmsDental {
 		private void butSentPrint_Click(object sender,EventArgs e) {
 			_pagesPrinted=0;
 			_headingPrinted=false;
-			PrinterL.TryPrintOrDebugRpPreview(pd_PrintPage,Lan.g(this,"TSI collections sent printed"), PrintoutOrientation.Landscape);
+			PrinterL.TryPrintOrDebugRpPreview(pd_PrintPage,PrintedItem.Of(PrintedKind.CollectionsSent), PrintoutOrientation.Landscape);
 		}
 
 		private void butExcludedPrint_Click(object sender,EventArgs e) {
 			_pagesPrinted=0;
 			_headingPrinted=false;
-			PrinterL.TryPrintOrDebugRpPreview(pd_PrintPage,Lan.g(this,"TSI collections Excluded printed"), PrintoutOrientation.Landscape);
+			PrinterL.TryPrintOrDebugRpPreview(pd_PrintPage,PrintedItem.Of(PrintedKind.CollectionsExcluded), PrintoutOrientation.Landscape);
 		}
 
 		private void butUpdateStatus_Click(object sender,EventArgs e) {

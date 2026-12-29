@@ -213,7 +213,7 @@ namespace OpenPmsDental{
 		private void butPrint_Click(object sender,EventArgs e) {
 			_pagesPrinted=0;
 			_hasHeadingPrinted=false;
-			PrinterL.TryPrintOrDebugClassicPreview(pd_PrintPage,Lan.g(this,"Audit trail printed"),printoutOrientation:PrintoutOrientation.Landscape);
+			PrinterL.TryPrintOrDebugClassicPreview(pd_PrintPage,PrintedItem.Of(PrintedKind.AuditTrail),printoutOrientation:PrintoutOrientation.Landscape);
 		}
 
 		///<summary>Raised for each page to be printed.</summary>

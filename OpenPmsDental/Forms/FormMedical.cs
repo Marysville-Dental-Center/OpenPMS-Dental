@@ -318,7 +318,7 @@ namespace OpenPmsDental {
 			FillMeds(isForPrinting:true);//not nessecary to explicity name parameter but makes code easier to read.
 			_pagesPrinted=0;
 			_isHeadingPrinted=false;
-			PrinterL.TryPrintOrDebugRpPreview(pd_PrintPage,Lan.g(this,"Medications printed"),auditPatNum:_patient.PatNum);
+			PrinterL.TryPrintOrDebugRpPreview(pd_PrintPage,PrintedItem.OfPatient(PrintedKind.MedicationList,_patient.PatNum));
 			Cursor=Cursors.Default;
 		}
 
@@ -364,8 +364,7 @@ namespace OpenPmsDental {
 		/// <summary>This report is a brute force, one page medical history report. It is not designed to handle more than one page. It does not print service notes or medications.</summary>
 		private void butPrintMedical_Click(object sender,EventArgs e) {
 			PrinterL.TryPrintOrDebugRpPreview(pd_PrintPageMedical,
-				Lan.g(this,"Medications information printed"),
-				auditPatNum:_patient.PatNum,
+				PrintedItem.OfPatient(PrintedKind.MedicalInformation,_patient.PatNum),
 				printoutOrigin:PrintoutOrigin.AtMargin
 			);
 		}

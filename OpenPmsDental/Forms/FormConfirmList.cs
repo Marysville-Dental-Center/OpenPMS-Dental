@@ -432,7 +432,7 @@ namespace OpenPmsDental{
 			_patientsPrinted=0;
 			Margins margins = new Margins(0,0,0,0);
 			PrinterL.TryPreview(pdLabels_PrintPage,
-				Lan.g(this,"Confirmation list labels printed"),
+				PrintedItem.Of(PrintedKind.ConfirmationLabels),
 				PrintSituation.LabelSheet,
 				margins,
 				PrintoutOrigin.AtMargin,
@@ -524,7 +524,7 @@ namespace OpenPmsDental{
 			int totalPages=((int)Math.Ceiling((double)_tableAddresses.Rows.Count/(double)PrefC.GetLong(PrefName.RecallPostcardsPerSheet)));
 			Margins margins = new Margins(0,0,0,0);
 			bool isDialogOk=PrinterL.TryPreview(pdCards_PrintPage,
-				Lan.g(this,"Confirmation list postcards printed"),
+				PrintedItem.Of(PrintedKind.ConfirmationPostcards),
 				PrintSituation.Postcard,
 				margins,
 				PrintoutOrigin.AtMargin,
@@ -1182,7 +1182,7 @@ namespace OpenPmsDental{
 		private void butPrint_Click(object sender,EventArgs e) {
 			_pagesPrinted=0;
 			_isHeadingPrinted=false;
-			PrinterL.TryPrintOrDebugRpPreview(pd_PrintPage,Lan.g(this,"Confirmation list printed"),PrintoutOrientation.Landscape);
+			PrinterL.TryPrintOrDebugRpPreview(pd_PrintPage,PrintedItem.Of(PrintedKind.ConfirmationList),PrintoutOrientation.Landscape);
 		}
 
 		private void pd_PrintPage(object sender,System.Drawing.Printing.PrintPageEventArgs e) {

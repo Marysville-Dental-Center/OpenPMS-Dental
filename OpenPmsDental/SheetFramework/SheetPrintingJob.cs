@@ -46,6 +46,8 @@ namespace OpenPmsDental {
 		public bool IsRemotePrintingJob=false;
 		///<summary>Set this to the PK of a printer to override the higherarchy call to printers for print situations.</summary>
 		public long PrinterNumOverride=0;
+		///<summary>PRINT-LOG: what the audit trail says of the print. Null: the sheet itself (PrintedItem.OfSheet).</summary>
+		public PrintedItem PrintedItemOverride=null;
 		#endregion Fields
 
 		#region Properties
@@ -133,7 +135,7 @@ namespace OpenPmsDental {
 				margins=new Margins(0,0,0,0);
 			}
 			PrinterL.TryPrintOrDebugClassicPreview(pd_PrintPage,
-				Lan.g(nameof(PrinterL),"Batch of")+" "+sheetBatch[0].Description+" "+Lan.g(nameof(PrinterL),"printed"),
+				PrintedItem.OfRecord(PrintedKind.SheetBatch,sheetBatch[0].SheetDefNum,name:sheetBatch[0].Description),
 				margins,
 				pageCount,
 				sit,
@@ -280,14 +282,13 @@ namespace OpenPmsDental {
 			ODprintout.InvalidMinDefaultPageWidth=0;
 			ODprintout.InvalidMinDefaultPageHeight=-1;//Disable page height test.
 			PrinterL.TryPrintOrDebugClassicPreview(pd_PrintPage,
-				sheet.Description+" "+Lans.g(nameof(PrinterL),"sheet from")+" "+sheet.DateTimeSheet.ToShortDateString()+" "+Lans.g(nameof(PrinterL),"printed"),
+				PrintedItemOverride??PrintedItem.OfSheet(sheet),
 				printSituation:sit,
 				margins:new Margins(0,0,0,0),
 				printoutOrigin:PrintoutOrigin.AtMargin,
 				printoutOrientation:(sheet.IsLandscape?PrintoutOrientation.Landscape:PrintoutOrientation.Portrait),
 				totalPages:pageCount,
 				isForcedPreview:isPreviewMode,//Ignored when running in DEBUG, will show preview.
-				auditPatNum:sheet.PatNum,
 				paperSize:paperSize,
 				isRemotePrint:IsRemotePrintingJob,
 				printerNumOverride:PrinterNumOverride

@@ -770,7 +770,7 @@ namespace OpenPmsDental{
 			_linesPrinted=0;
 			PrintoutOrientation printoutOrientation=PrintoutOrientation.Portrait;
 			PrinterL.TryPrintOrDebugClassicPreview(pd_PrintPage,
-				Lan.g(this,"Time card for")+" "+EmployeeCur.LName+","+EmployeeCur.FName+" "+Lan.g(this,"printed"),
+				PrintedItem.OfRecord(PrintedKind.TimeCard,EmployeeCur.EmployeeNum,name:EmployeeCur.LName+","+EmployeeCur.FName),
 				new Margins(0,0,0,0),
 				printoutOrigin:PrintoutOrigin.AtMargin,
 				printoutOrientation:printoutOrientation

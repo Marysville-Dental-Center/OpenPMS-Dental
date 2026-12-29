@@ -38,8 +38,7 @@ namespace OpenPmsDental {
 		///<summary>Gets a PrintDocument that has some added functionality.  All printing in Open Dental should use this method (or an ODprintout object) for printing.</summary>
 		///<param name="printPageEventHandler">The handler that will get invoked when printing.  This defines how to draw each page.</param>
 		///<param name="printSituation">ODprintout does not do anything with this field.  But when PrinterL.TrySetPrinter() is invoked we will provide the information if needed.</param>
-		///<param name="auditPatNum">ODprintout does not do anything with this field.  But when PrinterL.TrySetPrinter() is invoked we will provide the information if needed.</param>
-		///<param name="auditDescription">ODprintout does not do anything with this field.  But when PrinterL.TrySetPrinter() is invoked we will provide the information if needed.</param>
+		///<param name="printedItem">What is printed, for its line in the audit trail (PrintLog). Null for no line.</param>
 		///<param name="margins">When set, this will override the default margins of "new Margins(25,25,40,40)".</param>
 		///<param name="printoutOrigin">Defaults to printer default.  Set to AtMargin if the graphics origin starts at the page margins; AtZero if the graphics origin is at the top-left corner of the printable page.</param>
 		///<param name="paperSize">When set, this will override the default paperSize of "new PaperSize("default",850,1100)".</param>
@@ -48,16 +47,15 @@ namespace OpenPmsDental {
 		///<param name="duplex">Use default unless double-sided printing is required.</param>
 		///<param name="copies">Gets or sets the number of copies of the document to print.</param>
 		///<returns>A new ODprintout with the given args that serves as a conduit for centralized printing and previewing methods with nice error messages.</returns>
-		public static ODprintout CreateODprintout(PrintPageEventHandler printPageEventHandler=null,string auditDescription=""
-			,PrintSituation printSituation=PrintSituation.Default,long auditPatNum=0,Margins margins=null,PrintoutOrigin printoutOrigin=PrintoutOrigin.Default
+		public static ODprintout CreateODprintout(PrintPageEventHandler printPageEventHandler=null,PrintedItem printedItem=null
+			,PrintSituation printSituation=PrintSituation.Default,Margins margins=null,PrintoutOrigin printoutOrigin=PrintoutOrigin.Default
 			,PaperSize paperSize=null,int totalPages=1,PrintoutOrientation printoutOrientation=PrintoutOrientation.Default,Duplex duplex=Duplex.Default,short copies=1
 			,bool isErrorSuppressed=false)
 		{
 			ODprintout printout=new ODprintout(
 				printPageEventHandler,
 				printSituation,
-				auditPatNum,
-				auditDescription,
+				printedItem,
 				margins,
 				printoutOrigin,
 				paperSize,
@@ -74,22 +72,20 @@ namespace OpenPmsDental {
 
 		///<summary>Attempts to print if in RELEASE mode or if in DEBUG mode will open ODprintout in FormRpPrintPreview.</summary>
 		///<param name="printPageEventHandler">The handler that will get invoked when printing.  This defines how to draw each page.</param>
-		///<param name="auditDescription">ODprintout does not do anything with this field.  But when PrinterL.TrySetPrinter() is invoked we will provide the information if needed.</param>
+		///<param name="printedItem">What is printed, for its line in the audit trail (PrintLog). Null for no line.</param>
 		///<param name="printSituation">ODprintout does not do anything with this field.  But when PrinterL.TrySetPrinter() is invoked we will provide the information if needed.</param>
-		///<param name="auditPatNum">ODprintout does not do anything with this field.  But when PrinterL.TrySetPrinter() is invoked we will provide the information if needed.</param>
 		///<param name="margins">When set, this will override the default margins of "new Margins(25,25,40,40)".</param>
 		///<param name="printoutOrigin">Defaults to printer default.  Set to AtMargin if the graphics origin starts at the page margins; AtZero if the graphics origin is at the top-left corner of the printable page.</param>
 		///<param name="printoutOrientation">Defaults to printers default value.  Otherwise specify a value for either landscape or portrait.</param>
 		///<returns>Returns true if succesfully printed, or if preview is shown and OK is clicked.</returns>
-		public static bool TryPrintOrDebugRpPreview(PrintPageEventHandler printPageEventHandler,string auditDescription
+		public static bool TryPrintOrDebugRpPreview(PrintPageEventHandler printPageEventHandler,PrintedItem printedItem
 			,PrintoutOrientation printoutOrientation=PrintoutOrientation.Portrait,PrintSituation printSituation=PrintSituation.Default,
-			long auditPatNum=0,Margins margins=null,PrintoutOrigin printoutOrigin=PrintoutOrigin.Default,bool isForcedPreview=false)
+			Margins margins=null,PrintoutOrigin printoutOrigin=PrintoutOrigin.Default,bool isForcedPreview=false)
 		{
 			ODprintout printout=new ODprintout(
 				printPageEventHandler,
 				printSituation,
-				auditPatNum,
-				auditDescription,
+				printedItem,
 				margins,
 				printoutOrigin,
 				printoutOrientation:printoutOrientation,
@@ -103,21 +99,20 @@ namespace OpenPmsDental {
 
 		///<summary>Attempts to print if in RELEASE mode or if in DEBUG mode will open ODprintout in FormPrintPreview.</summary>
 		///<param name="printPageEventHandler">The handler that will get invoked when printing.  This defines how to draw each page.</param>
-		///<param name="auditDescription">ODprintout does not do anything with this field.  But when PrinterL.TrySetPrinter() is invoked we will provide the information if needed.</param>
+		///<param name="printedItem">What is printed, for its line in the audit trail (PrintLog). Null for no line.</param>
 		///<param name="printSituation">ODprintout does not do anything with this field.  But when PrinterL.TrySetPrinter() is invoked we will provide the information if needed.</param>
 		///<param name="margins">When set, this will override the default margins of "new Margins(25,25,40,40)".</param>
 		///<param name="printoutOrigin">Defaults to printer default.  Set to AtMargin if the graphics origin starts at the page margins; AtZero if the graphics origin is at the top-left corner of the printable page.</param>
 		///<param name="printoutOrientation">Defaults to printers default value.  Otherwise specify a value for either landscape or portrait.</param>
 		///<returns>Returns true if succesfully printed, or if preview is shown and OK is clicked.</returns>
-		public static bool TryPrintOrDebugClassicPreview(PrintPageEventHandler printPageEventHandler,string auditDescription,Margins margins=null
+		public static bool TryPrintOrDebugClassicPreview(PrintPageEventHandler printPageEventHandler,PrintedItem printedItem,Margins margins=null
 			,int totalPages=1,PrintSituation printSituation=PrintSituation.Default,PrintoutOrigin printoutOrigin=PrintoutOrigin.Default
-			,PrintoutOrientation printoutOrientation=PrintoutOrientation.Default,bool isForcedPreview=false,long auditPatNum=0,PaperSize paperSize=null,bool isRemotePrint=false,long printerNumOverride=0)
+			,PrintoutOrientation printoutOrientation=PrintoutOrientation.Default,bool isForcedPreview=false,PaperSize paperSize=null,bool isRemotePrint=false,long printerNumOverride=0)
 		{
 			ODprintout printout=new ODprintout(
 				printPageEventHandler,
 				printSituation,
-				auditPatNum,
-				auditDescription,
+				printedItem,
 				margins,
 				printoutOrigin,
 				paperSize,
@@ -133,22 +128,20 @@ namespace OpenPmsDental {
 		///<summary>Attempts to print a PrintDocument that has some added functionality.  All printing in Open Dental should use this method (or an ODprintout object) for printing.</summary>
 		///<param name="printPageEventHandler">The handler that will get invoked when printing.  This defines how to draw each page.</param>
 		///<param name="printSituation">ODprintout does not do anything with this field.  But when PrinterL.TrySetPrinter() is invoked we will provide the information if needed.</param>
-		///<param name="auditPatNum">ODprintout does not do anything with this field.  But when PrinterL.TrySetPrinter() is invoked we will provide the information if needed.</param>
-		///<param name="auditDescription">ODprintout does not do anything with this field.  But when PrinterL.TrySetPrinter() is invoked we will provide the information if needed.</param>
+		///<param name="printedItem">What is printed, for its line in the audit trail (PrintLog). Null for no line.</param>
 		///<param name="margins">When set, this will override the default margins of "new Margins(25,25,40,40)".</param>
 		///<param name="printoutOrigin">Defaults to printer default.  Set to AtMargin if the graphics origin starts at the page margins; AtZero if the graphics origin is at the top-left corner of the printable page.</param>
 		///<param name="printoutOrientation">Defaults to printers default value.  Otherwise specify a value for either landscape or portrait.</param>
 		///<param name="duplex">Use default unless double-sided printing is required.</param>
 		///<returns>Returns true if succesfully printed.</returns>
-		public static bool TryPrint(PrintPageEventHandler printPageEventHandler,string auditDescription="",long auditPatNum=0
+		public static bool TryPrint(PrintPageEventHandler printPageEventHandler,PrintedItem printedItem=null
 			,PrintSituation printSituation=PrintSituation.Default,Margins margins=null,PrintoutOrigin printoutOrigin=PrintoutOrigin.Default
 			,PrintoutOrientation printoutOrientation=PrintoutOrientation.Default,Duplex duplex=Duplex.Default)
 		{
 			ODprintout printout=new ODprintout(
 				printPageEventHandler,
 				printSituation,
-				auditPatNum,
-				auditDescription,
+				printedItem,
 				margins,
 				printoutOrigin,
 				printoutOrientation:printoutOrientation,
@@ -175,7 +168,7 @@ namespace OpenPmsDental {
 		
 		///<summary>Attempts to preview (FormPrintPreview) a PrintDocument that has some added functionality.  All printing in Open Dental should use this method (or an ODprintout object) for printing.</summary>
 		///<param name="printPageEventHandler">The handler that will get invoked when printing.  This defines how to draw each page.</param>
-		///<param name="auditDescription">ODprintout does not do anything with this field.  But when PrinterL.TrySetPrinter() is invoked we will provide the information if needed.</param>
+		///<param name="printedItem">What is printed, for its line in the audit trail (PrintLog). Null for no line.</param>
 		///<param name="printSituation">ODprintout does not do anything with this field.  But when PrinterL.TrySetPrinter() is invoked we will provide the information if needed.</param>
 		///<param name="margins">When set, this will override the default margins of "new Margins(25,25,40,40)".</param>
 		///<param name="printoutOrigin">Defaults to printer default.  Set to AtMargin if the graphics origin starts at the page margins; AtZero if the graphics origin is at the top-left corner of the printable page.</param>
@@ -183,14 +176,14 @@ namespace OpenPmsDental {
 		///<param name="totalPages">When creating an ODprintout for print previewing, this defines the total number of pages.</param>
 		///<param name="printoutOrientation">Defaults to printers default value.  Otherwise specify a value for either landscape or portrait.</param>
 		///<returns>Returns true if preview is shown and OK is clicked.</returns>
-		public static bool TryPreview(PrintPageEventHandler printPageEventHandler,string auditDescription,PrintSituation printSituation=PrintSituation.Default
+		public static bool TryPreview(PrintPageEventHandler printPageEventHandler,PrintedItem printedItem,PrintSituation printSituation=PrintSituation.Default
 			,Margins margins=null,PrintoutOrigin printoutOrigin=PrintoutOrigin.Default,PaperSize paperSize=null,PrintoutOrientation printoutOrientation=PrintoutOrientation.Default
 			,int totalPages=1,bool doCalculateTotalPages=false)
 		{
 			ODprintout printout=new ODprintout(
 				printPageEventHandler,
 				printSituation,
-				auditDescription:auditDescription,
+				printedItem:printedItem,
 				margins:margins,
 				printoutOrigin:printoutOrigin,
 				paperSize:paperSize,
@@ -206,14 +199,14 @@ namespace OpenPmsDental {
 
 		///<summary>This method is designed to be called every single time we print.  It helps figure out which printer to use, handles displaying dialogs if necessary,
 		///and tests to see if the selected printer is valid, and if not then it gives user the option to print to an available printer.  
-		///Also creates an audit trail entry with the AuditDescription text that is set within printDocument.
+		///Also creates an audit trail entry of the PrintedItem that is set within printout.
 		///Debug mode will not display the print dialog but will instead prefer the default printer.</summary>
 		public static bool TrySetPrinter(ODprintout printout,bool isRemotePrint=false,long printerNumOverride=0,bool isPromptForced=false) {
 			if(printout.SettingsErrorCode!=PrintoutErrorCode.Success && !isRemotePrint) {
 				ShowError(printout);
 				return false;
 			}
-			bool isPrinterSet=SetPrinter(printout.PrintDoc.PrinterSettings,printout.Situation,printout.AuditPatNum,printout.AuditDescription,isRemotePrint,printerNumOverride:printerNumOverride,isPromptForced:isPromptForced);
+			bool isPrinterSet=SetPrinter(printout.PrintDoc.PrinterSettings,printout.Situation,(PrintedItem)printout.PrintedItem,isRemotePrint,printerNumOverride:printerNumOverride,isPromptForced:isPromptForced);
 			if(isPrinterSet) {
 				ApplyPageRange(printout.PrintDoc);
 			}
@@ -221,8 +214,8 @@ namespace OpenPmsDental {
 		}
 
 		///<summary>DEPRECATED.</summary>
-		public static bool SetPrinter(PrintDocument printDocument,PrintSituation printSituation,long patNum,string auditDescription) {
-			bool isPrinterSet=SetPrinter(printDocument.PrinterSettings,printSituation,patNum,auditDescription,false);
+		public static bool SetPrinter(PrintDocument printDocument,PrintSituation printSituation,PrintedItem printedItem) {
+			bool isPrinterSet=SetPrinter(printDocument.PrinterSettings,printSituation,printedItem,false);
 			if(isPrinterSet) {
 				ApplyPageRange(printDocument);
 			}
@@ -231,7 +224,7 @@ namespace OpenPmsDental {
 
 		///<summary>Attempts to set the printer settings to circumvent showing UI. If no settings exist will result in windows default settings.
 		///Can throw exceptions when isRemotePrint is true, this is done to display messages on the remote source.</summary>
-		private static bool SetPrinter(PrinterSettings printerSettings,PrintSituation printSituation,long patNum,string auditDescription,bool isRemotePrint,long printerNumOverride=0,bool isPromptForced=false) {
+		private static bool SetPrinter(PrinterSettings printerSettings,PrintSituation printSituation,PrintedItem printedItem,bool isRemotePrint,long printerNumOverride=0,bool isPromptForced=false) {
 			//checking spooler service prevents this method from crashing.
 			//But there are also additional more rigorous checks over in ODprintout.HasValidSettings that will happen later.
 			ServiceController [] serviceControllerArray=ServiceController.GetServices();
@@ -257,6 +250,9 @@ namespace OpenPmsDental {
 				if(isRemotePrint && !isValidPrintConfiguration){
 					//Remote print request calls should be wrapped in a try catch.
 					throw new ApplicationException("Invalid printer configuration.");
+				}
+				if(isValidPrintConfiguration) {
+					PrintLog.Write(printedItem);
 				}
 				return isValidPrintConfiguration;
 			}
@@ -296,10 +292,7 @@ namespace OpenPmsDental {
 			#endregion 3
 			#region 4
 			#endregion 4
-			//Create audit log entry for printing.  PatNum can be 0.
-			if(!string.IsNullOrEmpty(auditDescription)){
-				SecurityLogs.MakeLogEntry(EnumPermType.Printing,patNum,auditDescription);
-			}
+			PrintLog.Write(printedItem);
 			return true;
 		}
 
