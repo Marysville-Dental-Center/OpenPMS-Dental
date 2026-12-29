@@ -4029,3 +4029,11 @@ Asked in the OpenPMS API's session whether the server may make the calls that ne
   password for one call and writes it into the Audit Trail; the program keeps it nowhere.
 - **Unchanged:** card and bank numbers never reach the API. They are typed into the processor's own page or terminal, or go from the workstation to the processor.
 - Divvy postcards stay in the program (2026-11-08); their connection is still to be rebuilt, and the button says so.
+
+## The claim format 4010 ends with the release that moves claims to the server (2026-12-28)
+
+Asked in the OpenPMS API's session whether Open PMS may drop the old electronic claim format 4010 in that release, the owner: "Yes, drop it (Recommended)". Payers take 5010.
+
+- The server builds 5010 claims only. For a connection still set to 4010 a send is refused, and the message says to choose 5010 in Setup, Clearinghouses.
+- Setup, Clearinghouses no longer offers 4010. A connection that is still set to it shows that the format is no longer supported, and is saved only with another.
+- Claims sent as 4010 earlier stay readable in the claim history. Only claims are meant: a connection's own eligibility request keeps its format.
