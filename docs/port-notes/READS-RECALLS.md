@@ -152,7 +152,7 @@ The service starts from the recalls due in the range, over the index that begins
 
 **The balances** are those of the family's aging, one source with the Account (READS-RD6, A4).
 
-**Order:** by the place of the billing type in its definitions, then name, then key; or by name, then key.
+**Order:** by the place of the billing type in its definitions, then name, then key; or by name, then key. The program put what is due on payment plans before the key; it orders as the service does now.
 
 **How much.** A billing run makes several thousand statements. Selecting is what the window is for, and everything is selected at first. So the program needs all keys before staff press Send: pages of 1,000, the rest fetched at once in the background, Send waits. Unsent ones by the index of `IsSent`. Sent ones must have a date range, and need an index of the date (S2). The window's own note says that reading the last statement for each row apart from the rest makes it many times quicker; so the service does. The super families are asked for one by one today.
 
@@ -237,18 +237,19 @@ The verdicts: **BUG** the program is wrong; **OWNER** a choice for the owner, wi
 
 # Part 5. The program's own bugs
 
-All are in code that the move replaces. Those marked **Fixed** are fixed in the program already, each with its test (`ListBugsDbTests`); the others with the move.
+All are in code that the move replaces. Those marked **Fixed** are fixed in the program already, each with its test (`ListBugsDbTests`, `RecallListRulesDbTests`); the others with the move.
 
 | | Bug | Place |
 |---|---|---|
 | LB1 | With no limit for the number of contacts (the box in Reactivation Setup left empty, stored as -1) and "All" chosen, the reactivation list shows only patients never contacted: the query asks for fewer than -1 contacts. **Fixed** | RE `GetReactivationList`, the branch for `All` |
 | LB2 | The reactivation list looks for the rows that were selected by the number of the reactivation record, which is 0 for most patients. Without effect today: `EndUpdate` of the grid clears the selection, so after every refresh no row is selected, in the recall list too. A screen that keeps the selection finds the rows by patient | FRL `FillReactivationGrid`, the last lines of the loop |
 | LB3 | The number of reminders in the list and the one that chooses the first, second or third letter differ: the list counts every entry, the letters count days for each source; both also count an entry on the very day of the previous recall. The rule is each day and source after the day of the previous recall. **Fixed** | R `GetRecallList`, `GetAddrTableRaw` |
-| LB4 | Rows that are equal in the order chosen change places; grouped by name, two families whose guarantors have the same name are mixed | R `RecallComparer`; RE `GetReactivationList` |
-| LB5 | Two insurances are named in chance order in the carrier column | R `GetRecallList` |
-| LB6 | The last contact in the reactivation list is shown as the database writes it, not as the computer's settings say | FRL `FillReactivationGrid`; RE `GetReactivationList` |
-| LB7 | "Show conflicting types" shows every patient with a fitting appointment when the other type has no procedures set up | R `GetConflictingPatNums` |
+| LB4 | Rows that are equal in the order chosen change places; grouped by name, two families whose guarantors have the same name are mixed. **Fixed:** in the end by guarantor, due date and `RecallNum`, or by name and `PatNum`, as the service does | R `RecallComparer`; RE `GetReactivationList` |
+| LB5 | Two insurances are named in chance order in the carrier column. **Fixed:** the primary first | R `GetRecallList` |
+| LB6 | The last contact in the reactivation list is shown as the database writes it, not as the computer's settings say. **Fixed** | FRL `FillReactivationGrid`; RE `GetReactivationList` |
+| LB7 | "Show conflicting types" shows every patient with a fitting appointment when the other type has no procedures set up. **Fixed** | R `GetConflictingPatNums` |
 | LB8 | The recalls of the ASAP list have no cell for the column Carrier Name: when a practice shows it, it is empty and the columns after it move one to the left. **Fixed** | `Forms/FormASAP.cs` `FillGridRecalls` |
+| LB9 | The days between two contacts (`ReactivationContactInterval`) are counted from the hour of the contact: a patient contacted in the morning came back to the reactivation list a day later than one contacted at midnight, and than the service says. **Fixed:** whole calendar days | RE `GetReactivationList` |
 | MB1 | After Clear the date boxes of the inbox are empty, and the next refresh, also one that comes by itself with new mail, asks for messages of the year 1: the mailbox is empty. **Fixed:** an empty box is no limit | FEI `butClear_Click`, `RefreshInboxEmailList`, `RefreshSentEmailList`, `RefreshLists` |
 | MB2 | A search without words finds nothing older than what is loaded, without saying so. **Fixed** | FEI `FillSearch` |
 | MB3 | A message that somebody else deleted stays in the inbox after the program said that it is gone: only the Sent box is read again. **Fixed** | FEI `FillInboxOrSent` |
@@ -277,7 +278,7 @@ FAR is `Forms/FormArManager.cs`, FPS `Forms/FormPatientStatusTool.cs`, FPL `Form
 | Restricting appointments after Send | | `restrictFamilySchedules` takes the guarantors; the family is not read |
 | Another computer's change | not noticed until Refresh | the same: no event names the list |
 
-**A fault of the window:** the search for outstanding claims ends at the first family that has some. When staff then say that the patients with outstanding claims shall be restricted from scheduling, only this one family is (FAR, Send, `listFamiliesOutstanding`). Fixed with the move, with its test: every selected account that has them.
+**A fault of the window:** the search for outstanding claims ends at the first family that has some. When staff then say that the patients with outstanding claims shall be restricted from scheduling, only this one family is (FAR, Send, `listFamiliesOutstanding`). **Fixed:** every selected account that has them (`Claims.GetGuarantorsWithOutstanding`, capitation claims included), with its test.
 
 ## 9. Patient Status Setter: `listPatientsForStatus`
 
@@ -293,12 +294,12 @@ FAR is `Forms/FormArManager.cs`, FPS `Forms/FormPatientStatusTool.cs`, FPL `Form
 |---|---|---|
 | Birth date | shown to everybody; "1/1/0001" for a patient without one | left out as in 9; empty for a patient without one |
 | Own query | chooses the receivers | goes with the user queries (owner) |
-| **One card for each household** | the card is addressed to the guarantor: `AdvertisingPostcards.GetGuarantorsByPatNum` reads the patients chosen, then their guarantors | **the row does not have the guarantor.** Needed: their number, first name, last name and preferred name. Without them it is two more calls of `listPatients` for each page of patients chosen, with whole patients, and another right than `Advertising` |
+| **One card for each household** | the card is addressed to the guarantor: `AdvertisingPostcards.GetGuarantorsByPatNum` reads the patients chosen, then their guarantors | **the row does not have the guarantor.** Needed: their number, first name, last name and preferred name. Without them it is two more calls of `listPatients` for each page of patients chosen, with whole patients, and another right than `Advertising`. **Asked for:** `Guarantor`, `GuarantorLName`, `GuarantorFName` and `GuarantorPreferred` in the row; the card for each household waits for them |
 | Addresses that the vendor calls wrong | the names are read | they are in the rows |
 
 ## 11. Exporting patients: `listPatientsForExport`
 
-`POST /patients/ForExport`, which only reads: names are never in an address. The columns, filters and the order are the window's; provider, clinic and site come from the lists in memory. `HasMore` says whether to ask on, there is no `Count`. What the export of one patient reads is not part of this comparison.
+`POST /patients/ForExport`, which only reads: names are never in an address. The columns, filters and the order are the window's; provider, clinic and site come from the lists in memory. `HasMore` says whether to ask on, there is no `Count`. The operation leaves out patients without a primary provider, whom the window lists: the service will list them, with `PriProv` 0, unless a provider is asked for. What the export of one patient reads is not part of this comparison.
 
 ## 12. Billing, finance and late charges
 

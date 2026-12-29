@@ -70,7 +70,8 @@ namespace OpenPmsDentalBusiness {
 				List<long> listCodeNumsOppositeRecallType=listOppositeRecallProcs.Select(x=>x.CodeNum).ToList();
 				List<long> listCodeNumsOnFutureApt=pat.Value.Select(x=>x.CodeNum).ToList();
 				//Recall confliction exists when the patient's future scheduled TP procedures contain all of the procedures of the conflicting recall type.
-				if(listCodeNumsOppositeRecallType.All(x => listCodeNumsOnFutureApt.Contains(x))) {
+				//LB7: a type without procedures is on no appointment.
+				if(listCodeNumsOppositeRecallType.Count>0 && listCodeNumsOppositeRecallType.All(x => listCodeNumsOnFutureApt.Contains(x))) {
 					//PatNum has conflicting recall type. 
 					retVal.Add(pat.Key);
 				}
@@ -299,7 +300,7 @@ namespace OpenPmsDentalBusiness {
 				//Guarantor.
 				+"patient.Guarantor,patguar.LName guarLName,patguar.FName guarFName,patguar.Email guarEmail,patguar.InsEst,patguar.BalTotal,"
 				//Insurance Carrier.
-				+"GROUP_CONCAT(carrier.CarrierName SEPARATOR ',\r\n') AS CarrierName ";
+				+"GROUP_CONCAT(carrier.CarrierName ORDER BY patplan.Ordinal,patplan.PatPlanNum SEPARATOR ',\r\n') AS CarrierName ";//LB5: the primary first
 			if(isAsap) {
 				#region ASAP Query String
 				command+=
@@ -1202,7 +1203,7 @@ namespace OpenPmsDentalBusiness {
 	}
 
 	///<summary>The supplied DataRows must include the following columns: 
-	///Guarantor, PatNum, guarLName, guarFName, LName, FName, DateDue, maxDateDue, billingType.  
+	///Guarantor, PatNum, RecallNum, guarLName, guarFName, LName, FName, DateDue, maxDateDue, billingType.  
 	///maxDateDue is the most recent DateDue for all family members in the list and needs to be the same for all family members.  
 	///This date will be used for better grouping.</summary>
 	class RecallComparer:IComparer<DataRow> {
@@ -1210,84 +1211,44 @@ namespace OpenPmsDentalBusiness {
 		///<summary>rather than by the ordinary DueDate.</summary>
 		public RecallListSort SortBy;
 
-		///<summary></summary>
+		///<summary>LB4 (docs/port-notes/READS-RECALLS.md): never 0 for two recalls, so that rows alike in what is sorted by keep one order, and two families whose guarantors have the same name stand apart.
+		///As the OpenPMS API orders its answer.</summary>
 		public int Compare(DataRow x,DataRow y) {
 			//NOTE: Even if grouping by families, each family is not necessarily going to have a guarantor.
-			if(GroupByFamilies) {
-				if(SortBy==RecallListSort.Alphabetical) {
-					//if guarantors are different, sort by guarantor name
-					if(x["Guarantor"].ToString() != y["Guarantor"].ToString()) {
-						if(x["guarLName"].ToString() != y["guarLName"].ToString()) {
-							return x["guarLName"].ToString().CompareTo(y["guarLName"].ToString());
-						}
-						return x["guarFName"].ToString().CompareTo(y["guarFName"].ToString());
-					}
-					return 0;//order within family does not matter
-				}
-				else if(SortBy==RecallListSort.DueDate) {
-					DateTime xD=PIn.Date(x["maxDateDue"].ToString());
-					DateTime yD=PIn.Date(y["maxDateDue"].ToString());
-					if(xD != yD) {
-						return (xD.CompareTo(yD));
-					}
-					//if dates are same, sort/group by guarantor
-					if(x["Guarantor"].ToString() != y["Guarantor"].ToString()) {
-						return (x["Guarantor"].ToString().CompareTo(y["Guarantor"].ToString()));
-					}
-					//within the same family, sort by actual DueDate
-					xD=PIn.Date(x["DateDue"].ToString());
-					yD=PIn.Date(y["DateDue"].ToString());
-					return (xD.CompareTo(yD));
-					//return 0;
-				}
-				else if(SortBy==RecallListSort.BillingType){
-					if(x["billingType"].ToString()!=y["billingType"].ToString()){
-						return x["billingType"].ToString().CompareTo(y["billingType"].ToString());
-					}
-					//if billing types are the same, sort by dueDate
-					DateTime xD=PIn.Date(x["maxDateDue"].ToString());
-					DateTime yD=PIn.Date(y["maxDateDue"].ToString());
-					if(xD != yD) {
-						return (xD.CompareTo(yD));
-					}
-					//if dates are same, sort/group by guarantor
-					if(x["Guarantor"].ToString() != y["Guarantor"].ToString()) {
-						return (x["Guarantor"].ToString().CompareTo(y["Guarantor"].ToString()));
-					}
-				}
+			string columnLName=GroupByFamilies ? "guarLName" : "LName";
+			int result=0;
+			if(SortBy==RecallListSort.BillingType) {
+				result=CompareText(x,y,"billingType");
 			}
-			else {//individual patients
-				if(SortBy==RecallListSort.Alphabetical) {
-					if(x["LName"].ToString() != y["LName"].ToString()) {
-						return x["LName"].ToString().CompareTo(y["LName"].ToString());
-					}
-					return x["FName"].ToString().CompareTo(y["FName"].ToString());
-				}
-				else if(SortBy==RecallListSort.DueDate) {
-					if((DateTime)x["DateDue"] != (DateTime)y["DateDue"]) {
-						return ((DateTime)x["DateDue"]).CompareTo(((DateTime)y["DateDue"]));
-					}
-					//if duedates are the same, sort by LName
-					return x["LName"].ToString().CompareTo(y["LName"].ToString());
-				}
-				else if(SortBy==RecallListSort.BillingType){
-					if(x["billingType"].ToString()!=y["billingType"].ToString()){
-						return x["billingType"].ToString().CompareTo(y["billingType"].ToString());
-					}
-					//if billing types are the same, sort by dueDate
-					if((DateTime)x["DateDue"] != (DateTime)y["DateDue"]) {
-						return ((DateTime)x["DateDue"]).CompareTo(((DateTime)y["DateDue"]));
-					}
-					//if duedates are the same, sort by LName
-					return x["LName"].ToString().CompareTo(y["LName"].ToString());
-				}
+			if(result==0 && SortBy!=RecallListSort.Alphabetical) {
+				result=CompareDate(x,y,GroupByFamilies ? "maxDateDue" : "DateDue");
 			}
-			return 0;
+			if(result==0) {
+				result=CompareText(x,y,columnLName);
+			}
+			if(result==0 && SortBy==RecallListSort.Alphabetical) {
+				result=CompareText(x,y,GroupByFamilies ? "guarFName" : "FName");
+			}
+			if(result==0) {
+				result=CompareKey(x,y,"Guarantor");
+			}
+			if(result==0) {
+				result=CompareDate(x,y,"DateDue");
+			}
+			return result==0 ? CompareKey(x,y,"RecallNum") : result;
 		}
 
+		private static int CompareText(DataRow x,DataRow y,string column) {
+			return x[column].ToString().CompareTo(y[column].ToString());
+		}
 
+		private static int CompareDate(DataRow x,DataRow y,string column) {
+			return ((DateTime)x[column]).CompareTo((DateTime)y[column]);
+		}
 
-
+		private static int CompareKey(DataRow x,DataRow y,string column) {
+			return PIn.Long(x[column].ToString()).CompareTo(PIn.Long(y[column].ToString()));
+		}
 	}
 
 	public enum RecallListShowNumberReminders {

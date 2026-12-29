@@ -239,7 +239,7 @@ namespace OpenPmsDentalBusiness{
 			cmd+=siteNum>0?" AND pat.SiteNum="+POut.Long(siteNum):"";
 			cmd+=billingType>0?" AND pat.BillingType="+POut.Long(billingType):"";
 			cmd+=showDoNotContact?"":" AND (react.DoNotContact IS NULL OR react.DoNotContact=0)"; 
-			cmd+=contactInterval>-1?" AND (comm.DateLastContacted IS NULL OR comm.DateLastContacted <= "+POut.DateT(DateTime.Today.AddDays(-contactInterval))+") ":"";
+			cmd+=contactInterval>-1?" AND (comm.DateLastContacted IS NULL OR comm.DateLastContacted < "+POut.DateT(DateTime.Today.AddDays(1-contactInterval))+") ":"";//LB9 (docs/port-notes/READS-RECALLS.md): whole days, whatever the hour of the contact
 			//set number of contact attempts
 			int maxReminds=PrefC.GetInt(PrefName.ReactivationCountContactMax);
 			if(showReactivations==RecallListShowNumberReminders.SixPlus) {
@@ -262,7 +262,7 @@ namespace OpenPmsDentalBusiness{
 			//set the sort by
 			switch(sortBy) {
 				case ReactivationListSort.Alphabetical:
-					cmd+=" ORDER BY "+(groupFamilies?"guarantor.LName,guarantor.FName,pat.FName":"pat.LName,pat.FName");
+					cmd+=" ORDER BY "+(groupFamilies?"guarantor.LName,guarantor.FName,pat.Guarantor":"pat.LName,pat.FName");
 					break;
 				case ReactivationListSort.BillingType:
 					cmd+=" ORDER BY billingtype.ItemName,DateLastContacted"+(groupFamilies?",guarantor.LName,guarantor.FName":"");
@@ -271,17 +271,27 @@ namespace OpenPmsDentalBusiness{
 					cmd+=" ORDER BY IF(comm.DateLastContacted='' OR comm.DateLastContacted IS NULL,1,0),comm.DateLastContacted"+(groupFamilies?",guarantor.LName,guarantor.FName":"");
 					break;
 				case ReactivationListSort.LastSeen:
-					cmd+=" ORDER BY MAX(proc.ProcDate)";
+					cmd+=" ORDER BY MAX(proc.ProcDate)"+(groupFamilies?",guarantor.LName,guarantor.FName":"");
 					break;
 			}
+			cmd+=(groupFamilies?",pat.Guarantor":"")+",pat.LName,pat.FName,pat.PatNum";//LB4 (docs/port-notes/READS-RECALLS.md): rows alike in what is sorted by keep one order
 			DataTable dtReturn=Db.GetTable(cmd);
+			dtReturn.Columns.Add("Age");
 			foreach(DataRow row in dtReturn.Rows) {
+				row["Age"]=Patients.DateToAge(PIn.Date(row["Birthdate"].ToString())).ToString();
+				row["DateLastContacted"]=GetLastContactText(PIn.DateT(row["DateLastContacted"].ToString()));
 				//FOR REVIEW: currently, we are displaying PreferRecallMethod, which is what RecallList also does.  Just want to make sure we don't want to use PreferContactMethod
 				row["ContactMethod"]=Recalls.GetContactFromMethod(PIn.Enum<ContactMethod>(row["PreferRecallMethod"].ToString()),groupFamilies
 						,row["HmPhone"].ToString(),row["WkPhone"].ToString(),row["WirelessPhone"].ToString(),row["Email"].ToString()//guarEmail queried as Email
 						,row["Email"].ToString());//Pat.Email is also "Email"
 			}
 			return dtReturn;
+		}
+
+		///<summary>LB6 (docs/port-notes/READS-RECALLS.md): the last contact as this computer writes dates and times; "" for none.</summary>
+		public static string GetLastContactText(DateTime dateTime) {
+			Meth.NoCheckMiddleTierRole();
+			return dateTime.Year<1880 ? "" : dateTime.ToString();
 		}
 
 		///<summary>Follows the format of the Recall addrTable, used in the RecallList to duplicate functionality for mailing/emailing patients.
