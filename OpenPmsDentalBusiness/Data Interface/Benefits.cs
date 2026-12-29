@@ -133,7 +133,7 @@ namespace OpenPmsDentalBusiness {
 			if(benefitNoCategory==null || benefitLowest.CovCatNum==0) {
 				return listBenefits;
 			}
-			List<Benefit> listBenefitsNoCategory=listBenefits.FindAll(x => x==benefitNoCategory || !listBenefitsGeneral.Contains(x));
+			List<Benefit> listBenefitsNoCategory=listBenefits.FindAll(x => x==benefitNoCategory || !listBenefitsGeneral.Exists(y => y==x));//not Contains: Benefit.Equals takes one without a category for one of any category
 			if(CompareDouble.IsLessThan(benefitNoCategory.MonetaryAmt-getTaken(listBenefitsNoCategory),benefitLowest.MonetaryAmt-getTaken(listBenefits))) {
 				return listBenefitsNoCategory;
 			}
@@ -1164,7 +1164,7 @@ namespace OpenPmsDentalBusiness {
 					continue;
 				}
 				EstimateWithLimits getEstimate(Benefit benefitOne) {
-					bool isKept(Benefit x) => x==benefitOne || !listBenefitsSameScope.Contains(x);
+					bool isKept(Benefit x) => x==benefitOne || !IsLimitOfSameScope(x,benefit);
 					return (double insEstTotalOne,double insEstTotalOverrideOne,out string noteOne,out LimitationTypeMet limitationTypeMetOne) =>
 						GetLimitationByBenefits(listBenefitsShort.FindAll(isKept),listBenefitsAll.FindAll(isKept),isCountsToward,planNum,patPlanNum,procDate,procCodeStr,listClaimProcHists,listClaimProcHistsLoop,insPlan,patNum,
 							out noteOne,insEstTotalOne,patientAge,insSubNum,insEstTotalOverrideOne,out limitationTypeMetOne,toothNum,toothRange);
