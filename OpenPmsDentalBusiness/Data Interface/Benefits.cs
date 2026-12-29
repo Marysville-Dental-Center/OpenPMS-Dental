@@ -1042,6 +1042,25 @@ namespace OpenPmsDentalBusiness {
 					benefitFam=listBenefitsShort[i];
 				}
 			}
+			//Two limits of one level on the same codes, such as one for the year and one for life: each counts over its own period, and the one with less left decides.
+			foreach(Benefit benefit in new[] { benefitInd,benefitFam }) {
+				List<Benefit> listBenefitsSameScope=benefit==null ? new List<Benefit>() : listBenefitsShort.FindAll(x => IsLimitOfSameScope(x,benefit));
+				if(listBenefitsSameScope.Count<2) {
+					continue;
+				}
+				double insEstTotalLeast=0;
+				for(int i=0;i<listBenefitsSameScope.Count;i++) {
+					Benefit benefitOne=listBenefitsSameScope[i];
+					double insEstTotalOne=GetLimitationByCode(listBenefitsShort.FindAll(x => x==benefitOne || !listBenefitsSameScope.Contains(x)),planNum,patPlanNum,procDate,procCodeStr,listClaimProcHists,
+						listClaimProcHistsLoop,insPlan,patNum,out string noteOne,insEstTotal,patientAge,insSubNum,insEstTotalOverride,out LimitationTypeMet limitationTypeMetOne,toothNum,toothRange);
+					if(i==0 || insEstTotalOne<insEstTotalLeast || (insEstTotalOne==insEstTotalLeast && limitationTypeMet==LimitationTypeMet.None)) {
+						insEstTotalLeast=insEstTotalOne;
+						note=noteOne;
+						limitationTypeMet=limitationTypeMetOne;
+					}
+				}
+				return insEstTotalLeast;
+			}
 			//example. $1000 individual max, $3000 family max.
 			//Only individual max makes sense as the starting point.								Only family max is now being considered as well.
 			//Family max just limits the sum of individual maxes.										Family max may be the only cap being used.
@@ -1487,6 +1506,15 @@ namespace OpenPmsDentalBusiness {
 			return !isWithoutCategory || IsCodeInGeneralSpan(strProcCode);
 		}
 
+		///<summary>Amount limits of the same plan (or both of the same patient's own), level and codes, benefit itself too. A patient's own beside the plan's is not one of them: only one of those is used.</summary>
+		private static bool IsLimitOfSameScope(Benefit benefitOther,Benefit benefit) {
+			Meth.NoCheckMiddleTierRole();
+			return benefitOther.QuantityQualifier==BenefitQuantity.None && benefit.QuantityQualifier==BenefitQuantity.None && benefitOther.MonetaryAmt>0 && benefit.MonetaryAmt>0
+				&& benefitOther.PlanNum==benefit.PlanNum && benefitOther.PatPlanNum==benefit.PatPlanNum
+				&& (benefitOther.CoverageLevel==BenefitCoverageLevel.Family)==(benefit.CoverageLevel==BenefitCoverageLevel.Family)
+				&& benefitOther.CodeNum==benefit.CodeNum && benefitOther.CodeGroupNum==benefit.CodeGroupNum && benefitOther.CovCatNum==benefit.CovCatNum;
+		}
+
 		private static bool TighterLimitExists(List<Benefit> listBenefitsShort,Benefit benefit,ClaimProcHist claimProcHist) 
 		{
 			Meth.NoCheckMiddleTierRole();
@@ -1507,6 +1535,9 @@ namespace OpenPmsDentalBusiness {
 				}
 				if(IsOfOtherLevel(listBenefitsShort[b],isFamily:benefit.CoverageLevel==BenefitCoverageLevel.Family,isWithoutCategory:benefit.CovCatNum==0 && benefit.CodeGroupNum==0,claimProcHist.StrProcCode)) {
 					continue;
+				}
+				if(listBenefitsShort[b].CodeNum==0 && (benefit.CodeGroupNum!=0 || benefit.CovCatNum!=0) && listBenefitsShort[b].CodeGroupNum==benefit.CodeGroupNum && listBenefitsShort[b].CovCatNum==benefit.CovCatNum) {
+					continue;//On the same codes neither is tighter: each would take away what was paid from the other, and nothing would ever count.
 				}
 				if(listBenefitsShort[b].CodeNum != 0) {
 					long codeNum=0;

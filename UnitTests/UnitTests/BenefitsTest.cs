@@ -2026,6 +2026,9 @@ namespace UnitTests.Benefits_Test {
 					ProcedureCodeT.AddIfNotPresent(scope);
 					benefit.CodeNum=ProcedureCodeT.GetCodeNum(scope);
 				}
+				else if(scope=="group") {
+					benefit.CodeGroupNum=CodeGroupT.Upsert("TestCodeGroup","D2740").CodeGroupNum;
+				}
 				else if(scope!="") {
 					benefit.CovCatNum=CovCats.GetForEbenCat(scope=="general" ? EbenefitCategory.General : scope=="crowns" ? EbenefitCategory.Crowns : EbenefitCategory.Orthodontics).CovCatNum;
 				}
@@ -2063,6 +2066,48 @@ namespace UnitTests.Benefits_Test {
 			//The person's own tighter limit still has what was paid for its codes.
 			Assert.AreEqual(900,GetLimitLeft(ListOf((BenefitCoverageLevel.Individual,"general",YEAR,1000d),(BenefitCoverageLevel.Individual,"D2750",YEAR,800d)),ListOf((false,"D2750",0,700d)),out string _,out double used));
 			Assert.AreEqual(0,used);
+		}
+
+		///<summary>1500 a year and 5000 for life, both the person's or both the family's and on the same codes. Each took what was paid from the other, so that nothing ever came off, and the lifetime one was never looked
+		///at. Now each counts over its own period, and the one with less left decides.</summary>
+		[TestMethod]
+		public void BenefitsTest_Limitation_TwoOnTheSameCodes_EachOverItsOwnPeriod() {
+			const BenefitTimePeriod YEAR=BenefitTimePeriod.CalendarYear;
+			const BenefitTimePeriod LIFE=BenefitTimePeriod.Lifetime;
+			foreach(BenefitCoverageLevel level in new[] { BenefitCoverageLevel.Individual,BenefitCoverageLevel.Family }) {
+				foreach(string scope in new[] { "general","crowns","group","D2740","" }) {
+					foreach(bool isLifeFirst in new[] { false,true }) {
+						foreach(bool isLoop in new[] { false,true }) {
+							double getLeft(double paidNow,double paidBefore,out string noteLeft) {
+								List<(BenefitCoverageLevel,string,BenefitTimePeriod,double)> listLimits=ListOf((level,scope,YEAR,1500d),(level,scope,LIFE,5000d));
+								if(isLifeFirst) {
+									listLimits.Reverse();
+								}
+								return GetLimitLeft(listLimits,ListOf((false,"D2740",0,paidNow),(false,"D2740",2,paidBefore)),out noteLeft,out double _,isLoop:isLoop);
+							}
+							string text=level+" "+scope+" "+isLifeFirst+" "+isLoop;
+							bool isFam=level==BenefitCoverageLevel.Family;
+							Assert.AreEqual(500,getLeft(1000,0,out string note),text+": 500 of the year, 4000 for life");
+							Assert.AreEqual(isFam ? "Over family max" : "Over annual max",note,text);
+							Assert.AreEqual(300,getLeft(700,4000,out note),text+": 800 of the year, 300 for life");
+							Assert.AreEqual(isFam ? "Over family max" : "Over lifetime max",note,text);
+							Assert.AreEqual(500,getLeft(1000,3500,out note),text+": 500 of each");
+							Assert.AreEqual(isFam ? "Over family max" : "Over annual max",note,text+": as much is left of both, and the year's is named");
+							Assert.AreEqual(0,getLeft(1500,3500,out note),text+": both used up");
+							Assert.AreEqual(isFam ? "Over family max" : "Over annual max",note,text);
+							Assert.AreEqual(900,getLeft(100,2000,out note),text+": enough of both");
+							Assert.AreEqual("",note,text);
+						}
+					}
+				}
+			}
+			//One of the two is met, and a limit of the other level has the least left.
+			List<(BenefitCoverageLevel,string,BenefitTimePeriod,double)> listLimitsBoth=ListOf((BenefitCoverageLevel.Individual,"general",YEAR,1500d),(BenefitCoverageLevel.Individual,"general",LIFE,5000d),
+				(BenefitCoverageLevel.Family,"general",YEAR,3000d),(BenefitCoverageLevel.Family,"general",LIFE,9000d));
+			Assert.AreEqual(200,GetLimitLeft(listLimitsBoth,ListOf((false,"D2740",0,700d),(false,"D2740",2,4000d),(true,"D2740",0,2100d)),out string noteFam,out double _));
+			Assert.AreEqual("Over family annual max",noteFam);
+			Assert.AreEqual(100,GetLimitLeft(listLimitsBoth,ListOf((false,"D2740",2,4000d),(true,"D2740",2,4900d)),out noteFam,out double _));
+			Assert.AreEqual("Over family lifetime max",noteFam);
 		}
 
 		///<summary>Orthodontics has nothing to do with a maximum without a category: a family limit of its own keeps it out, as before.</summary>

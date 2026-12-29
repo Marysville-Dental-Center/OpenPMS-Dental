@@ -241,6 +241,8 @@ the program sends, and when, in the [privacy statement](../privacy.md).
 - **Insurance estimates: a family limit is counted over its own period.** It took the period of the person's limit. Example: orthodontics, $5,000 a year for the person and $2,000 for life for the family, $1,500 of which
   were paid two years ago; the estimate went up to $2,000, and now up to the $500 that are left. The other way round, a yearly family limit beside a lifetime one for the person was reduced by the payments of all years.
   The estimate's note now says "Over family lifetime max" or "Over family annual max" by the family limit's period.
+- **Insurance estimates: a yearly and a lifetime limit on the same procedures both count.** What the insurance had paid came off neither of them, and only one was looked at. Example: $1,500 a year and $5,000 for life on the
+  category General; $700 were paid this year and $4,000 before; the estimate went up to $1,500, and now up to the $300 that are left for life.
 - Family, insurance: a deductible for a code group or a single code names it; it looked like the plan's general deductible. The sheet fields insPercentages and ins2Percentages name the code group or the code too; there was only
   a percentage.
 - Import Ins Plans 834: when the file has another group number, filing code or employer than the patient's plan, nothing is changed, and the result lists the patients and what differs.
