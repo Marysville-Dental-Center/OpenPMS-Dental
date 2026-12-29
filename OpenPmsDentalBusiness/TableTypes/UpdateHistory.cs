@@ -17,7 +17,12 @@ namespace OpenPmsDentalBusiness{
 		public string ProgramVersion;
 		///<summary>Obfuscated string containing when and who accepted the license agreement.</summary>
 		[CrudColumn(SpecialType=CrudSpecialColType.IsText)]
-		public string Signature;
+		public string Signature {
+			get { return GetIfKnown(_signature,nameof(Signature)); }
+			set { _signature=value; }
+		}
+		[ColumnField(nameof(Signature))]
+		private string _signature;
 
 		public UpdateHistory() { }
 

@@ -57,13 +57,11 @@ CHANGED_BY = ("All", "PatNum", "Day", "ClinicNum", "TaskListNum", "UserNum", "Ke
 RX_EVENT = re.compile(r"^[a-z0-9_]+(\.[a-z0-9_]+)*(\.\*)?$")
 
 # A row of getReferenceData whose schema has not the name of the program's class, with its table and key (none: no key is answered).
-LIST_CLASSES = {"ReferenceProgramSetting": ("ForkSetting", "forksetting"), "GroupPermission": ("GroupPermission", "grouppermission")}
+LIST_CLASSES = {"ReferenceProgramSetting": ("ForkSetting", "forksetting"), "ReferenceUpdateHistory": ("UpdateHistory", "updatehistory"), "GroupPermission": ("GroupPermission", "grouppermission")}
 # Columns whose text is the name of an enum's member in the class, with the enum. The API answers what is stored, also a name that this version does not know: the first member then, as from the database.
 ENUM_TEXTS = {"ClinicPref.PrefName": "PrefName"}
 # The numbers of an enum that is Windows' own (System.Windows.Forms.HorizontalAlignment), which the specification names only.
 ENUM_NUMBERS = {"SheetFieldDef.TextAlign": {"Left": 0, "Center": 2, "Right": 1}}
-# The numbers of members that the specification names without one: the class writes them with a 0 before them (090). The line goes when the specification has them.
-ENUM_NUMBERS_LACKING = {"DateOtherQualifier": {"ReportStart": 90, "ReportEnd": 91}}
 
 # The C# name of a schema whose own name is a table class of the program that most files use beside OpenPmsDentalBusiness.Api: the same
 # name there would make every such use ambiguous (SP-STMT: mergePatients answers with the Patient schema; PAYPLAN-PROJ:
@@ -579,11 +577,6 @@ class RowTables:
 
     def enum(self, name, schema, where):
         values = schema.get("x-enum-values")
-        lacking = ENUM_NUMBERS_LACKING.get(name)
-        if lacking and isinstance(values, dict):
-            if any(x in values for x in lacking):
-                sys.exit(where + ": the specification has the numbers of " + name + "; take its line out of ENUM_NUMBERS_LACKING.")
-            values = {x: values.get(x, lacking.get(x)) for x in schema.get("enum", []) if x in values or x in lacking}
         if not isinstance(values, dict) or list(values) != list(schema.get("enum", [])):
             sys.exit(where + ": the enum's names have no numbers (x-enum-values).")
         members = [(str(k), int(v)) for k, v in values.items()]

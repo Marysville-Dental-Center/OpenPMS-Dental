@@ -133,6 +133,41 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(1,listAsked.Count,"Made there since the window counted them.");
 		}
 
+		///<summary>The refusal has the appointments that would overlap, and how many there are when it doesn't name all.</summary>
+		[TestMethod]
+		public void CombineOperatories_ThatWouldOverlap_SaysWhichAppointments() {
+			ApiException refuse(Action<JsonObject> actionMembers) {
+				_kit.Api.Serve(ApiOperations.MergeOperatories,call => throw new FakeSetupListsApi.Refusal(409,"appointment_conflicts","Appointments would overlap",x => actionMembers(x)));
+				return Assert.Throws<ApiException>(() => B.Operatories.MergeOperatoriesIntoMaster(2,new List<long> { 2,3 },new List<B.Appointment>()));
+			}
+			ApiException apiException=refuse(x => {
+				x["AptNums"]=AppointmentsApiKit.Nums(61,62,62,-1);
+				x["count"]=250;
+			});
+			CollectionAssert.AreEqual(new List<long> { 61,62 },apiException.AptNums.ToList());
+			Assert.AreEqual(250,apiException.CountAppointments);
+			apiException=refuse(x => x["AptNums"]=AppointmentsApiKit.Nums(61));
+			Assert.AreEqual(1,apiException.CountAppointments,"Never fewer than it names.");
+			Assert.AreEqual(0,refuse(x => { }).AptNums.Count);
+		}
+
+		///<summary>A member of a refusal that is not what the specification says is left out; the code, the title and the other members stay, and the program does what the code says.</summary>
+		[TestMethod]
+		public void ARefusal_WithAMemberThatCannotBeRead_KeepsTheRest() {
+			_kit.Api.Serve(ApiOperations.MergeOperatories,call => throw new FakeSetupListsApi.Refusal(409,"appointment_conflicts","Appointments would overlap",x => {
+				x["AptNums"]=AppointmentsApiKit.Nums(61);
+				x["Entry"]="the first";
+				x["Kinds"]=new JsonArray(new JsonObject { ["Kind"]="Payment" });//without its number
+				x["ProcNums"]=new JsonObject { ["no"]="list" };
+				x["Until"]=true;
+			}));
+			ApiException apiException=Assert.Throws<ApiException>(() => B.Operatories.MergeOperatoriesIntoMaster(2,new List<long> { 2,3 },new List<B.Appointment>()));
+			Assert.AreEqual("appointment_conflicts",apiException.Code);
+			Assert.AreEqual("Appointments would overlap",apiException.Message);
+			Assert.AreEqual(61,apiException.AptNums.Single());
+			Assert.AreEqual(-1,apiException.Entry);
+		}
+
 		[TestMethod]
 		public void UpdateProvs_AnswersTheWarningTheWindowGave_AndNamesWhatItSkipped() {
 			_kit.Api.Serve(ApiOperations.UpdateOperatoryAppointmentProviders,call => new JsonObject { ["AptNumsChanged"]=AppointmentsApiKit.Nums(61),["AptNumsSkipped"]=AppointmentsApiKit.Nums(62,63) });

@@ -8,8 +8,8 @@ Piece L1 of the groundwork for [reading through the OpenPMS API](../specs/api-re
 | | |
 |---|---|
 | `Api/ReferenceData.cs` | `getReferenceData`: one call for any number of lists with the versions held, the answer checked as a whole, a list as the program's rows, the rows into the caches |
-| `Api/Generated/ApiReferenceLists.g.cs` | 118 of the 121 lists, written by the generator from the specification (`x-lists`): the class of the rows, their order, the events, what depends on the user, which rows and columns are left out |
-| `tools/api-client/lists.txt` | only the columns of a class that the specification does not serve at all, each with its reason; what the API says of a row in place of a column; and the lists that are not taken: the slots of the mounts' layouts (`MountItemDefs`, `MountItemDefGuides`) and the update history (`UpdateHistories`), which no cache of the program holds |
+| `Api/Generated/ApiReferenceLists.g.cs` | 119 of the 121 lists, written by the generator from the specification (`x-lists`): the class of the rows, their order, the events, what depends on the user, which rows and columns are left out |
+| `tools/api-client/lists.txt` | only the columns of a class that the specification does not serve at all, each with its reason; what the API says of a row in place of a column; and the lists that are not taken: the slots of the mounts' layouts (`MountItemDefs`, `MountItemDefGuides`), which no cache of the program holds |
 | `CacheAbs.PrepareRows` | what a class adds to its rows by itself, from other lists in memory and never from the database (the items of a claim form, the order of providers and clinics, `Operatory.IsInHQView`) |
 | `CrudFramework/TableColumns.cs` | the columns of a class for code that finds them by reflection |
 

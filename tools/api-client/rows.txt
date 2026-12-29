@@ -203,6 +203,7 @@ Deposit
 Deposit+PayNums the payments on it
 Deposit+ClaimPaymentNums the insurance payments on it
 RepeatCharge
+RepeatCharge?ProcCode The charges of one procedure code for many patients (Repeating Charges, several at once); the table is small, and the program's own query has no index for it either
 # Its plain tables.
 InstallmentPlan
 PayPlanTemplate
@@ -239,6 +240,7 @@ SchoolCourse
 ReqNeeded
 ReqNeeded.SchoolCourseDefNum a course definition of a later schema (25.3), which the program does not have
 ReqStudent
+ReqStudent?SchoolCourseNum What the students of one course have to do; the table is small, and the program's own query has no index for it either
 GradingScale
 GradingScaleItem
 EvaluationDef

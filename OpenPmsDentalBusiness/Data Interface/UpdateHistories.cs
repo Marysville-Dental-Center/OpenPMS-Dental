@@ -8,6 +8,56 @@ using CodeBase;
 namespace OpenPmsDentalBusiness {
 	///<summary></summary>
 	public class UpdateHistories{
+		#region CachePattern
+		///<summary>Filled from the lists in memory of the OpenPMS API, which hears of every change. A window that reads from the database reads there (GetAll, GetDateForVersion): no signal renews this.</summary>
+		private class UpdateHistoryCache:CacheListAbs<UpdateHistory> {
+			protected override List<UpdateHistory> GetCacheFromDb() {
+				return GetAll();
+			}
+			protected override List<UpdateHistory> TableToList(DataTable table) {
+				return Crud.UpdateHistoryCrud.TableToList(table);
+			}
+			protected override UpdateHistory Copy(UpdateHistory updateHistory) {
+				return updateHistory.Clone();
+			}
+			protected override DataTable ListToTable(List<UpdateHistory> listUpdateHistories) {
+				return Crud.UpdateHistoryCrud.ListToTable(listUpdateHistories,"UpdateHistory");
+			}
+			protected override void FillCacheIfNeeded() {
+				UpdateHistories.GetTableFromCache(false);
+			}
+		}
+
+		private static UpdateHistoryCache _updateHistoryCache=new UpdateHistoryCache();
+
+		///<summary>By DateTimeUpdated, as GetAll.</summary>
+		public static List<UpdateHistory> GetDeepCopy(bool isShort=false) {
+			return _updateHistoryCache.GetDeepCopy(isShort);
+		}
+
+		public static DataTable RefreshCache() {
+			return GetTableFromCache(true);
+		}
+
+		public static void FillCacheFromTable(DataTable table) {
+			Meth.NoCheckMiddleTierRole();
+			_updateHistoryCache.FillCacheFromTable(table);
+		}
+
+		public static DataTable GetTableFromCache(bool doRefreshCache) {
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				DataTable table=Meth.GetTable(MethodBase.GetCurrentMethod(),doRefreshCache);
+				_updateHistoryCache.FillCacheFromTable(table);
+				return table;
+			}
+			return _updateHistoryCache.GetTableFromCache(doRefreshCache);
+		}
+
+		public static void ClearCache() {
+			_updateHistoryCache.ClearCache();
+		}
+		#endregion CachePattern
+
 		///<summary>Gets one UpdateHistory from the db.</summary>
 		public static UpdateHistory GetOne(long updateNum){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT){
@@ -93,7 +143,12 @@ namespace OpenPmsDentalBusiness {
 				version=new Version(Math.Max(version.Major,0),Math.Max(version.Minor,0),Math.Max(version.Build,0),Math.Max(version.Revision,0));
 				return Meth.GetObject<DateTime>(MethodBase.GetCurrentMethod(),version);
 			}
-			List<UpdateHistory> listUpdateHistories=UpdateHistories.GetAll();
+			return GetDateForVersion(version,GetAll());
+		}
+
+		///<summary>The same from a list that is there already: GetDeepCopy() where a window reads through the OpenPMS API.</summary>
+		public static DateTime GetDateForVersion(Version version,List<UpdateHistory> listUpdateHistories) {
+			Meth.NoCheckMiddleTierRole();
 			for(int i=0;i<listUpdateHistories.Count;i++) {
 				Version versionCompare=new Version();
 				ODException.SwallowAnyException(() => { versionCompare=new Version(listUpdateHistories[i].ProgramVersion); });//Just in case.

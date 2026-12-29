@@ -525,6 +525,22 @@ namespace OpenPmsApi.Tests {
 			Assert.IsTrue(new B.UserGroup { UserGroupNumCEMT=3 }.Copy().IsFromCentralManager);
 		}
 
+		///<summary>When a version came is found in the list in memory as in the database: the first that is as new, compared by its numbers. Who signed the license agreement is not known there.</summary>
+		[TestMethod]
+		public void TheVersionsInstalled_SayWhenOneCame() {
+			Fake.DictRows["UpdateHistories"]=new JsonArray(
+				new JsonObject { ["UpdateHistoryNum"]=1,["DateTimeUpdated"]="2015-03-04T08:00:00-08:00",["ProgramVersion"]="9.2.0.0" },
+				new JsonObject { ["UpdateHistoryNum"]=2,["DateTimeUpdated"]="2017-05-06T08:00:00-07:00",["ProgramVersion"]="17.1.3.0" },
+				new JsonObject { ["UpdateHistoryNum"]=3,["DateTimeUpdated"]="2020-07-08T08:00:00-07:00",["ProgramVersion"]="not a version" });
+			Fill(Read("UpdateHistories"));
+			List<B.UpdateHistory> listUpdateHistories=B.UpdateHistories.GetDeepCopy();
+			Assert.AreEqual(3,listUpdateHistories.Count);
+			Assert.AreEqual(new DateTime(2017,5,6,8,0,0),B.UpdateHistories.GetDateForVersion(new Version(17,1,0,0),listUpdateHistories));
+			Assert.AreEqual(new DateTime(2015,3,4,8,0,0),B.UpdateHistories.GetDateForVersion(new Version(9,1,0,0),listUpdateHistories));
+			Assert.AreEqual(new DateTime(1,1,1),B.UpdateHistories.GetDateForVersion(new Version(99,0,0,0),listUpdateHistories));
+			Assert.ThrowsExactly<B.ColumnNotKnownException>(() => listUpdateHistories[0].Signature);
+		}
+
 		///<summary>What the caches' own code reads of their rows (which of them are hidden) comes with the list.</summary>
 		[TestMethod]
 		public void EveryCache_ItsShortList_NeedsNothingThatIsLeftOut() {

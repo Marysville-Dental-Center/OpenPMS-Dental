@@ -131,7 +131,7 @@ namespace OpenPmsApi.Tests {
 		}
 
 		private static JsonObject ToEdit(InsPlanEditRequest request) {
-			return new JsonObject { ["Plan"]=InsuranceKit.ToJson(request.Plan.Copy()),["InsSub"]=InsuranceKit.ToJson(request.Sub!.Copy()),["PatPlan"]=InsuranceKit.ToJson(request.PatPlan!.Copy()),
+			return new JsonObject { ["Plan"]=InsuranceKit.ToJson(request.Plan.Copy()),["InsSub"]=InsuranceKit.ToJson(request.Sub!.Copy()),["PatPlan"]=request.PatPlan==null ? null : InsuranceKit.ToJson(request.PatPlan.Copy()),
 				["Benefits"]=InsPlanEditCalls.ToJson(request.ListBenefits),["SubstitutionLinks"]=new JsonArray() };
 		}
 
@@ -140,6 +140,36 @@ namespace OpenPmsApi.Tests {
 			JsonObject body=JsonNode.Parse(_kit.GetBody())!.AsObject();
 			_kit.AssertRequests("GET /insplans/5/Edit?PatPlanNum=9","POST /insplans/Save");
 			return body;
+		}
+
+		///<summary>From Plans for Family, a subscription can be opened that covers nobody: the subscription is named, and saved with the plan. It was refused as changed elsewhere.</summary>
+		[TestMethod]
+		public void PlanSave_OfASubscriptionWithoutACoverage_NamesTheSubscription() {
+			InsPlanEditRequest request=MakeEdit();
+			request.PatPlan=null;
+			request.PatPlanOld=null;
+			_kit.Lists.Documents[EDIT]=ToEdit(request);
+			request.Sub!.SubscriberID="B2";
+			InsPlanEditCalls.Save(request,x => throw new AssertFailedException("Nothing was to be asked."));
+			JsonObject body=JsonNode.Parse(_kit.GetBody())!.AsObject();
+			_kit.AssertRequests("GET /insplans/5/Edit?InsSubNum=7","POST /insplans/Save");
+			Assert.AreEqual((5L,7L,"{\"SubscriberID\":\"B2\"}"),((long)body["PlanNum"]!,(long)body["InsSubNum"]!,body["InsSub"]!.ToJsonString()));
+			Assert.IsFalse(body.ContainsKey("PatPlanNum") || body.ContainsKey("PatPlan"),"The API takes one of the two.");
+			//With a coverage, only the coverage.
+			request=MakeEdit();
+			request.Sub!.SubscriberID="B2";
+			Assert.IsFalse(SaveAndTakeBody(request).ContainsKey("InsSubNum"));
+			//From the list of plans: neither.
+			request=MakeEdit();
+			request.Sub=null;
+			request.SubOld=null;
+			request.PatPlan=null;
+			request.PatPlanOld=null;
+			request.Plan.GroupNum="200";
+			InsPlanEditCalls.Save(request,x => true);
+			body=JsonNode.Parse(_kit.GetBody())!.AsObject();
+			_kit.AssertRequests("GET /insplans/5/Edit","POST /insplans/Save");
+			Assert.IsFalse(body.ContainsKey("PatPlanNum") || body.ContainsKey("InsSubNum"));
 		}
 
 		[TestMethod]

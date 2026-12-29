@@ -105,7 +105,7 @@ namespace OpenPmsDentalBusiness.Api {
 			"OrthoChartTabLinks","OrthoChartTabs","OrthoHardwareSpecs","OrthoRxs","PatFieldDefs","PatFieldPickItems","PayPeriods","Pharmacies","Prefs","Printers","ProcApptColors","ProcButtonItems",
 			"ProcButtons","ProcCodeNotes","ProcedureCodes","Programs","ProviderClinicLinks","ProviderErxs","ProviderIdents","QuickPasteCats","QuickPasteNotes","RecallTriggers","RecallTypes",
 			"ReplicationServers","RequiredFieldConditions","RequiredFields","SchoolClasses","SchoolCourses","SheetDefs","SheetFieldDefs","SigButDefs","SigElementDefs","Sites","Sops","StateAbbrs",
-			"TimeCardRules","ToolButItems","UserClinics","UserGroupAttaches","UserGroups","VaccineDefs","WikiListHeaderWidths","WikiPages","ZipCodes",
+			"TimeCardRules","ToolButItems","UpdateHistories","UserClinics","UserGroupAttaches","UserGroups","VaccineDefs","WikiListHeaderWidths","WikiPages","ZipCodes",
 		};
 
 		///<summary>Never in the file, with the reason; those that getReferenceData has are loaded at each start.</summary>

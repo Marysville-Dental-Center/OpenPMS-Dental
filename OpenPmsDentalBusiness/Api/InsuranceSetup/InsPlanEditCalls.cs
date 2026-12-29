@@ -94,7 +94,7 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 				string eTag=apiKeptSave?.ETag??"";
 				JsonObject body=apiKeptSave?.Body??new JsonObject();
 				if(apiKeptSave==null || !apiKeptSave.Signature.EndsWith(" "+signature,StringComparison.Ordinal)) {
-					ApiResponse<JsonObject> apiResponse=Read(request.Plan.PlanNum,request.PatPlan?.PatPlanNum??0);
+					ApiResponse<JsonObject> apiResponse=Read(request);
 					eTag=apiResponse.ETag;
 					body=MakeBody(request,apiResponse.Value!);
 				}
@@ -118,10 +118,16 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 
 		private const string CODE_CHANGED="changed_elsewhere";
 
-		private static ApiResponse<JsonObject> Read(long planNum,long patPlanNum) {
-			ApiCall apiCall=new ApiCall(ApiOperations.GetInsPlanEdit) { PathValues=SetupListCalls.Path(nameof(InsPlan.PlanNum),planNum) };
-			if(patPlanNum!=0) {
-				apiCall.Query=new[] { new KeyValuePair<string,string>(nameof(PatPlan.PatPlanNum),InsuranceCalls.ToText(patPlanNum)) };
+		///<summary>Whose plan it is: the coverage, or the subscription alone when the window has no coverage (Plans for Family), or neither from the list of plans. The API takes one of the two.</summary>
+		private static (string name,long key) GetWhose(InsPlanEditRequest request) {
+			return request.PatPlan!=null ? (nameof(PatPlan.PatPlanNum),request.PatPlan.PatPlanNum) : (nameof(InsSub.InsSubNum),request.Sub?.InsSubNum??0);
+		}
+
+		private static ApiResponse<JsonObject> Read(InsPlanEditRequest request) {
+			ApiCall apiCall=new ApiCall(ApiOperations.GetInsPlanEdit) { PathValues=SetupListCalls.Path(nameof(InsPlan.PlanNum),request.Plan.PlanNum) };
+			(string name,long key)=GetWhose(request);
+			if(key!=0) {
+				apiCall.Query=new[] { new KeyValuePair<string,string>(name,InsuranceCalls.ToText(key)) };
 			}
 			ApiResponse<JsonObject> apiResponse=SetupListCalls.Send<JsonObject>(apiCall);
 			return apiResponse.ETag!="" ? apiResponse : throw ApiRowValues.MakeInvalidAnswer(apiCall.Operation.OperationId,"its ETag");
@@ -130,8 +136,11 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 		///<summary>The parts that changed. jsonObjectStored is what getInsPlanEdit answered: a plan, benefit or substitution that is not as the window loaded it stops
 		///the save, and so does a field of the subscription or coverage that someone else changed too. Null: the request alone, to know the same save again.</summary>
 		private static JsonObject MakeBody(InsPlanEditRequest request,JsonObject? jsonObjectStored) {
-			JsonObject jsonObjectBody=new JsonObject { [nameof(SaveInsPlanEditRequest.PlanNum)]=request.Plan.PlanNum,
-				[nameof(SaveInsPlanEditRequest.PatPlanNum)]=SetupListsApi.Key(request.PatPlan?.PatPlanNum??0) };
+			JsonObject jsonObjectBody=new JsonObject { [nameof(SaveInsPlanEditRequest.PlanNum)]=request.Plan.PlanNum };
+			(string nameWhose,long keyWhose)=GetWhose(request);
+			if(keyWhose!=0) {
+				jsonObjectBody[nameWhose]=keyWhose;
+			}
 			foreach((string name,bool isSet) in new[] { (nameof(SaveInsPlanEditRequest.IsNewPlan),request.IsNewPlan),(nameof(SaveInsPlanEditRequest.IsNewPatPlan),request.IsNewPatPlan),
 				(nameof(SaveInsPlanEditRequest.CoverageLogged),request.IsNewPatPlan && request.IsCoverageLogged),
 				(nameof(SaveInsPlanEditRequest.ForAll),request.IsForAll),(nameof(SaveInsPlanEditRequest.HasInsHist),request.HasInsHist) })

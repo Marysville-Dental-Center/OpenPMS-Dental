@@ -155,15 +155,6 @@ class RowTablesTests(unittest.TestCase):
         for words in ("create:", "update:", "delete:", "replaceAll:"):
             self.assertNotIn(words, text)
 
-    def test_the_numbers_that_an_enum_lacks(self):
-        def with_numbers(numbers):
-            bundle = make_bundle({"Shade": ref("DateOtherQualifier")}, lists=False)
-            bundle["components"]["schemas"]["DateOtherQualifier"] = {"type": "string", "enum": ["None", "ReportStart", "ReportEnd"], "x-enum-values": numbers}
-            return bundle
-        self.assertEqual(describe(with_numbers({"None": 0})).enums["DateOtherQualifier"], [("None", 0), ("ReportStart", 90), ("ReportEnd", 91)])
-        self.assert_stops("take its line out", lambda: describe(with_numbers({"None": 0, "ReportStart": 90, "ReportEnd": 91})))
-        self.assert_stops("have no numbers", lambda: describe(with_numbers({})))
-
     def test_a_field_kept_beside_the_row_is_no_column(self):
         #The answer, the create and the update have it, and the class does not: a save of its own sends it, and it needs no line in the list.
         bundle = make_bundle({"Codes": {"type": "string", "x-beside": True}, "Note": {"type": "string"}}, lists=False)

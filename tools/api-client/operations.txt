@@ -1269,6 +1269,7 @@ deletePendingRecurringCharge
 listCardTransactions
 getCardTransaction
 startCardTransaction
+runCardTransaction
 sendCardTransaction
 recordCardTransactionResult
 settleCardTransaction
@@ -1536,3 +1537,19 @@ logClaimFormOutput
 logPrinting
 # The family's insurance plans to choose from (Select Insurance Plan).
 getInsPlansToChoose
+# Edit Insurance Plan at a click: a subscription's use, the plan's other subscribers and their benefit note (docs/port-notes/READS-INS.md).
+getInsSubUse
+listInsPlanSubscribers
+getInsPlanBenefitNotes
+# The window that edits a current or a new treatment plan.
+getTreatPlanEdit
+# CareCredit's merchant numbers.
+listCareCreditMerchants
+# The credentials of one program link for one call that this computer makes itself (a card terminal, a viewer).
+showProgramLinkCredentials
+# The time clock's screens: every employee's state, one employee's time card, and the time cards of a pay period (docs/specs/api-accounting-time-supplies.md).
+listClockStates
+getClockEventTimecard
+listTimeCardsManaged
+# The suppliers with what their window shows of each.
+listSuppliersShown

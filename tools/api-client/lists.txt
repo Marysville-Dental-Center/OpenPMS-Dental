@@ -6,7 +6,6 @@
 # does not know, and never the first of its enum.
 # "-List reason": a list that no cache of the program holds. It is not asked for.
 -MountItemDefGuides the slots of a mount's layout are read when a window needs them, and are kept in no cache
--UpdateHistories read when a window needs them, and kept in no cache so far; the window that is to have them from memory adds the cache and takes this line out
 -MountItemDefs the slots of a mount's layout are read when a window needs them, and are kept in no cache
 AutoCodeItem
 AutoCodeItem.OldCode no longer used, CodeNum has the code
@@ -48,6 +47,8 @@ ProviderErx.IsSentToHq of the vendor's own office
 ProviderErx.UserId of the prescribing service: its windows ask an operation of their own
 ProviderErx.AccountId of the prescribing service: its windows ask an operation of their own
 ProviderErx.RegistrationKeyNum of the vendor's own office
+UpdateHistory
+UpdateHistory.Signature who accepted the license agreement: only the agreement's own windows ask for it
 UserGroup
 UserGroup.UserGroupNumCEMT the number in the central manager's own database: only that program uses it
 UserGroup+IsFromCentralManager whether there is such a number

@@ -814,12 +814,7 @@ namespace OpenPmsDentalBusiness.Api {
 			if(arrayAnswer.Length>0 && (string.Equals(mediaType,MediaProblem,StringComparison.OrdinalIgnoreCase)
 				|| string.Equals(mediaType,MediaJson,StringComparison.OrdinalIgnoreCase)))
 			{
-				try {
-					problem=JsonSerializer.Deserialize<Problem>(arrayAnswer,ApiJson.Options);
-				}
-				catch(JsonException) {
-					problem=null;//Not problem details: the status alone says what happened.
-				}
+				problem=ReadRefusal<Problem>(arrayAnswer);
 			}
 			string code=Clean(problem?.Code,80,isCode:true);
 			string requestId=Clean(problem?.Instance,100,isCode:false);
@@ -835,7 +830,7 @@ namespace OpenPmsDentalBusiness.Api {
 					ApiPreconditionFailedException apiPreconditionFailedException=IsChangedDetailForUser(detailChanged)
 						? ApiPreconditionFailedException.WithMessage(apiOperation.OperationId,code,requestId,detailChanged)
 						: new ApiPreconditionFailedException(apiOperation.OperationId,code,requestId);
-					apiPreconditionFailedException.ProcNums=GetProcNums(arrayAnswer);
+					apiPreconditionFailedException.ProcNums=GetNums(problem?.ProcNums);
 					apiPreconditionFailedException.References=GetShownReferences(problem,apiPreconditionFailedException.Message,"");
 					throw Fail(apiPreconditionFailedException);
 				case 403:
@@ -843,7 +838,7 @@ namespace OpenPmsDentalBusiness.Api {
 					isDateLimit|=code==CodeDateLimit;
 					throw Fail(new ApiForbiddenException(apiOperation.OperationId,code,requestId,
 						GetForbiddenMessage(apiOperation,code,title,CleanLines(problem?.Detail,1000),listPermissions,isDateLimit)) {
-						IsPermissionNamed=listPermissions.Count>0,UserDetail=AddPermissions(GetUserDetail(apiOperation,status,code,problem),listPermissions,isDateLimit),Entry=GetEntry(arrayAnswer),FieldErrors=GetFieldErrors(problem) });//MA-ROUTE-PREFS: which settings, and the permission of each
+						IsPermissionNamed=listPermissions.Count>0,UserDetail=AddPermissions(GetUserDetail(apiOperation,status,code,problem),listPermissions,isDateLimit),Entry=GetEntry(problem),FieldErrors=GetFieldErrors(problem) });//MA-ROUTE-PREFS: which settings, and the permission of each
 			}
 			if(status==409 && code=="save_in_doubt") {//no refusal: the message, which every window shows, says so and where to look
 				throw Fail(new ApiException(apiOperation.OperationId,status,code,requestId,ApiException.GetInDoubtText(apiOperation.OperationId),retryAfterSeconds));
@@ -859,29 +854,33 @@ namespace OpenPmsDentalBusiness.Api {
 			}
 			ApiException apiException=new ApiException(apiOperation.OperationId,status,code,requestId,message,retryAfterSeconds);
 			apiException.FieldErrors=GetFieldErrors(problem);
-			apiException.Question=GetQuestion(problem,arrayAnswer);
+			apiException.Question=GetQuestion(problem);
 			apiException.MayBeWithPayer=GetMayBeWithPayer(problem);
-			apiException.Entry=GetEntry(arrayAnswer);
+			apiException.Entry=GetEntry(problem);
 			if(status==409 && code==SetupLists.SetupListCalls.CodeConfirmRequired) {
-				apiException.ConfirmReason=GetConfirmReason(arrayAnswer);
-				apiException.Clients=GetTextsMember(arrayAnswer,"Clients",20,200);
+				apiException.ConfirmReason=GetConfirmReason(problem);
+				apiException.Clients=GetTexts(problem?.Clients,20,200);
 				apiException.AccountsSentBefore=(problem?.Accounts??new List<ProblemAccountsItem>()).Where(x => x!=null && x.PatNum>0).Take(5000).ToList();//as many as one request takes
 			}
 			apiException.UserDetail=GetUserDetail(apiOperation,status,code,problem);
+			if(status==409 && code==ApiException.CodeAppointmentConflicts) {
+				apiException.AptNums=GetNums(problem?.AptNums);
+				apiException.CountAppointments=Math.Max(problem?.Count??0,apiException.AptNums.Count);
+			}
 			if(code==ImagesArea.ImagesCalls.CodeFileTooLarge) {
 				apiException.MaxFileMegabytes=GetMaxFileMegabytes(problem);
 			}
 			if(apiOperation==ApiOperations.CreatePatientClone) {
-				apiException.PatNumClone=GetMember(arrayAnswer,"PatNumClone",0);
+				apiException.PatNumClone=GetNum(problem?.PatNumClone);
 			}
 			apiException.References=GetShownReferences(problem,message,apiException.UserDetail);
 			apiException.CardTransactionNum=problem?.References?.FirstOrDefault(x => (string?)x.Kind=="CardTransaction" && x.Num>0)?.Num??0;
 			apiException.RunNum=problem?.References?.FirstOrDefault(x => (string?)x.Kind=="WorkflowRun" && x.Num>0)?.Num??0;
 			if((status==422 && code==Eclaims.LegacyFinish.CodeIdempotencyMismatch) || (status==409 && code==ApiClaims.CodeSendSettled)) {
-				apiException.LegacySendNum=GetMember(arrayAnswer,"LegacySendNum",0);
+				apiException.LegacySendNum=GetNum(problem?.LegacySendNum);
 			}
 			if(status==409 && code==Ledger.LedgerCalls.CodeEnteredSince) {
-				apiException.EnteredSince=Ledger.EnteredSince.Parse(GetTextMember(arrayAnswer,"Resource"),GetMember(arrayAnswer,"LedgerSaveNum",0));
+				apiException.EnteredSince=Ledger.EnteredSince.Parse(problem?.Resource,GetNum(problem?.LedgerSaveNum));
 			}
 			if(status==401 && apiOperation.OperationId==ApiOperations.RefreshAuthSession.OperationId && problem!=null) {
 				apiException.EndedReason=GetEndedReason(arrayAnswer);
@@ -973,7 +972,7 @@ namespace OpenPmsDentalBusiness.Api {
 
 		///<summary>CLAIMS-MOVE (docs/specs/claims-move-program.md, section 3): the problem's question (409 question: a prompt of the program the API asks
 		///back), bounded: its code as a code, its text and at most ApiQuestion.ChoicesMax choices; null when it has none, or no code or choice.</summary>
-		internal static ApiQuestion? GetQuestion(Problem? problem,byte[]? arrayAnswer=null) {
+		internal static ApiQuestion? GetQuestion(Problem? problem) {
 			ProblemQuestion? problemQuestion=problem?.Question;
 			if(problemQuestion==null) {
 				return null;
@@ -995,8 +994,8 @@ namespace OpenPmsDentalBusiness.Api {
 			//G15: the claims it names, positive, each once, bounded.
 			List<long> listClaimNums=(problemQuestion.ClaimNums??new List<long>()).Where(x => x>0).Distinct().Take(ApiQuestion.ClaimNumsMax).ToList();
 			return new ApiQuestion(code,CleanLines(problemQuestion.Text,1000),listChoices,listClaimNums) {
-				CodeNum=GetMember(arrayAnswer,"CodeNum",0),Entry=GetEntry(arrayAnswer),
-				ProcNoteNum=GetMember(arrayAnswer,"ProcNoteNum",0),
+				CodeNum=GetNum(problem!.CodeNum),Entry=GetEntry(problem),
+				ProcNoteNum=GetNum(problem!.ProcNoteNum),
 			};
 		}
 
@@ -1010,70 +1009,55 @@ namespace OpenPmsDentalBusiness.Api {
 					LookedForUntil=x.LookedForUntil }).ToList();
 		}
 
+		///<summary>A refusal's answer. A member that is not what the specification says (an untrusted server, a later one) is left out and the rest stays: the code decides what the program does. Null when it is no JSON object:
+		///the status alone says what happened.</summary>
+		internal static T? ReadRefusal<T>(byte[] arrayAnswer) where T : class {
+			JsonObject? jsonObject=null;
+			for(int i=0;i<=REFUSAL_MEMBERS_LEFT_OUT_MAX;i++) {
+				try {
+					return jsonObject==null ? JsonSerializer.Deserialize<T>(arrayAnswer,ApiJson.Options) : jsonObject.Deserialize<T>(ApiJson.Options);
+				}
+				catch(JsonException ex) {
+					System.Text.RegularExpressions.Match match=_regexMember.Match(ex.Path??"");
+					if(!match.Success) {
+						return null;
+					}
+					try {
+						jsonObject??=JsonNode.Parse(arrayAnswer) as JsonObject;
+						if(jsonObject==null || !jsonObject.Remove(match.Groups[1].Value)) {
+							return null;
+						}
+					}
+					catch(Exception exParse) when(exParse is JsonException || exParse is ArgumentException) {//no JSON, or a member that is there twice
+						return null;
+					}
+				}
+			}
+			return null;
+		}
+
+		private const int REFUSAL_MEMBERS_LEFT_OUT_MAX=20;
+		///<summary>The object's own member that a JsonException's path begins with ("$.Entry", "$.Kinds[0].Count").</summary>
+		private static readonly System.Text.RegularExpressions.Regex _regexMember=new System.Text.RegularExpressions.Regex(@"\A\$\.([A-Za-z_]+)",System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
 		///<summary>The place of the entry that a problem names, from 0; -1 for none.</summary>
-		private static int GetEntry(byte[]? arrayAnswer) {
-			return (int)Math.Min(GetMember(arrayAnswer,"Entry",-1),int.MaxValue);
+		private static int GetEntry(Problem? problem) {
+			return problem?.Entry>=0 ? problem.Entry.Value : -1;
 		}
 
-		///<summary>MA-ROUTE-PROC: a whole number, 0 or more, beside a problem's question, which the operations describe and the specification's Problem does
-		///not list; valueNone when there is none.</summary>
-		private static long GetMember(byte[]? arrayAnswer,string name,long valueNone) {
-			if(arrayAnswer==null) {
-				return valueNone;
-			}
-			try {
-				using JsonDocument jsonDocument=JsonDocument.Parse(arrayAnswer);
-				return jsonDocument.RootElement.ValueKind==JsonValueKind.Object && jsonDocument.RootElement.TryGetProperty(name,out JsonElement jsonElement)
-					&& jsonElement.ValueKind==JsonValueKind.Number && jsonElement.TryGetInt64(out long value) && value>=0 ? value : valueNone;
-			}
-			catch(JsonException) {
-				return valueNone;
-			}
+		///<summary>A record's number; 0 for none.</summary>
+		private static long GetNum(long? num) {
+			return Math.Max(num??0,0);
 		}
 
-		///<summary>MA-ROUTE-SECURITY: texts beside the problem's own members, cleaned, at most countMax of at most lengthMax; empty when there are none.</summary>
-		private static IReadOnlyList<string> GetTextsMember(byte[]? arrayAnswer,string name,int countMax,int lengthMax) {
-			try {
-				using JsonDocument jsonDocument=JsonDocument.Parse(arrayAnswer??Array.Empty<byte>());
-				if(jsonDocument.RootElement.ValueKind!=JsonValueKind.Object || !jsonDocument.RootElement.TryGetProperty(name,out JsonElement jsonElement)
-					|| jsonElement.ValueKind!=JsonValueKind.Array)
-				{
-					return Array.Empty<string>();
-				}
-				return jsonElement.EnumerateArray().Where(x => x.ValueKind==JsonValueKind.String).Take(countMax).Select(x => CleanText(x.GetString(),lengthMax)).Where(x => x!="").ToList();
-			}
-			catch(JsonException) {
-				return Array.Empty<string>();
-			}
+		///<summary>The numbers of several records: positive, each once, bounded.</summary>
+		private static IReadOnlyList<long> GetNums(List<long>? listNums) {
+			return (listNums??new List<long>()).Take(1000).Where(x => x>0).Distinct().ToList();
 		}
 
-		///<summary>A text beside the problem's own members; "" when there is none. Untrusted: whoever takes it checks it.</summary>
-		private static string GetTextMember(byte[]? arrayAnswer,string name) {
-			try {
-				using JsonDocument jsonDocument=JsonDocument.Parse(arrayAnswer??Array.Empty<byte>());
-				return jsonDocument.RootElement.ValueKind==JsonValueKind.Object && jsonDocument.RootElement.TryGetProperty(name,out JsonElement jsonElement)
-					&& jsonElement.ValueKind==JsonValueKind.String ? jsonElement.GetString()??"" : "";
-			}
-			catch(JsonException) {
-				return "";
-			}
-		}
-
-		///<summary>The ProcNums beside a 412 of an operation on several procedures: positive, each once, bounded.</summary>
-		private static IReadOnlyList<long> GetProcNums(byte[] arrayAnswer) {
-			try {
-				using JsonDocument jsonDocument=JsonDocument.Parse(arrayAnswer);
-				if(jsonDocument.RootElement.ValueKind!=JsonValueKind.Object || !jsonDocument.RootElement.TryGetProperty("ProcNums",out JsonElement jsonElement)
-					|| jsonElement.ValueKind!=JsonValueKind.Array)
-				{
-					return Array.Empty<long>();
-				}
-				return jsonElement.EnumerateArray().Take(1000).Select(x => x.ValueKind==JsonValueKind.Number && x.TryGetInt64(out long value) ? value : 0)
-					.Where(x => x>0).Distinct().ToList();
-			}
-			catch(JsonException) {
-				return Array.Empty<long>();
-			}
+		///<summary>MA-ROUTE-SECURITY: texts for a question, cleaned, at most countMax of at most lengthMax.</summary>
+		private static IReadOnlyList<string> GetTexts(List<string>? listTexts,int countMax,int lengthMax) {
+			return (listTexts??new List<string>()).Take(countMax).Select(x => CleanText(x,lengthMax)).Where(x => x!="").ToList();
 		}
 
 		///<summary>A question's code, kept only when short and of a code's characters (letters, 0 to 9, _) and dots: G26's medical EOB questions are
@@ -1088,34 +1072,15 @@ namespace OpenPmsDentalBusiness.Api {
 			return Clean(code.Replace('.','_').ToLowerInvariant(),80,isCode:true)=="" ? "" : code;
 		}
 
-		///<summary>MA-ROUTE-1 (docs/specs/api-setup-lists-1.md, 5.2): the Reason of a 409 confirm_required, which the operations describe and the
-		///specification's Problem does not list; kept only when it is a code. "" otherwise: the refusal is then shown as any other.</summary>
-		internal static string GetConfirmReason(byte[] arrayAnswer) {
-			try {
-				using JsonDocument jsonDocument=JsonDocument.Parse(arrayAnswer);
-				if(jsonDocument.RootElement.ValueKind==JsonValueKind.Object && jsonDocument.RootElement.TryGetProperty("Reason",out JsonElement jsonElement)
-					&& jsonElement.ValueKind==JsonValueKind.String)
-				{
-					return Clean(jsonElement.GetString(),80,isCode:true);
-				}
-			}
-			catch(JsonException) {
-				return "";
-			}
-			return "";
+		///<summary>MA-ROUTE-1 (docs/specs/api-setup-lists-1.md, 5.2): the Reason of a 409 confirm_required, kept only when it is a code. "" otherwise: the refusal is then shown as any other.</summary>
+		internal static string GetConfirmReason(Problem? problem) {
+			return Clean(problem?.Reason,80,isCode:true);
 		}
 
 		///<summary>API-SESSION-END (3.14): the EndedReason of a refused refresh (AuthRefreshRefused), kept only when short and of safe characters
 		///(letters, digits, _ - . :, as a request ID: it goes to the log); "" when it has none or the answer cannot be read as one.</summary>
 		internal static string GetEndedReason(byte[] arrayAnswer) {
-			AuthRefreshRefused? authRefreshRefused;
-			try {
-				authRefreshRefused=JsonSerializer.Deserialize<AuthRefreshRefused>(arrayAnswer,ApiJson.Options);
-			}
-			catch(JsonException) {
-				return "";//Read as a Problem already: the code alone says what happened.
-			}
-			return Clean(authRefreshRefused?.EndedReason,40,isCode:false);
+			return Clean(ReadRefusal<AuthRefreshRefused>(arrayAnswer)?.EndedReason,40,isCode:false);
 		}
 
 		///<summary>API-ROWS (docs/specs/api-rows.md, section 3): what a 409 in_use says refers to the row, as untrusted input: a kind of letters only, a
