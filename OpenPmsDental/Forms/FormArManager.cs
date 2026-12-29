@@ -1320,27 +1320,15 @@ namespace OpenPmsDental {
 				return;
 			}
 			//Warn of any outstanding claims
-			List<Family> listFamiliesOutstanding=new List<Family>();
-			bool outstandingFound=false;
-			Dictionary<long,Family> dictFams=Patients.GetFamilies(listPatAging.Select(x => x.PatNum).ToList()).ToDictionary(x => x.Guarantor.PatNum);
-			foreach(long guarCur in listPatAging.Select(x => x.PatNum)) {//for each guarantor selected, get the family
-				if(!dictFams.TryGetValue(guarCur,out Family famCur)) {
-					continue;
-				}
-				foreach(long patCur in famCur.ListPats.Select(x => x.PatNum)) {//for each patient in the family, check for oustanding claims
-					List<Claim> claimsForPat=Claims.GetForPat(patCur);
-					if(!outstandingFound && claimsForPat.Any(x => x.ClaimStatus!="R" && !Claims.IsClaimPreAuth(x))) {//true if outstanding claim found
-						string message=Lan.g(this,"There are outstanding claims on one or more of the selected accounts. Send this patient"
-							+" to Transworld for account collection services anyway?");
-						if(!MsgBox.Show(MsgBoxButtons.YesNo,message)) {
-							return;
-						}
-						listFamiliesOutstanding.Add(famCur);
-						outstandingFound=true;
-					}
-					if(outstandingFound) {
-						break;
-					}
+			//Every selected account that has them, not only the first (docs/port-notes/READS-RECALLS.md, section 8): each is restricted below when staff say so.
+			List<long> listGuarNumsOutstanding=Claims.GetGuarantorsWithOutstanding(listPatAging.Select(x => x.PatNum).ToList());
+			List<Family> listFamiliesOutstanding=listGuarNumsOutstanding.Count==0 ? new List<Family>() : Patients.GetFamilies(listGuarNumsOutstanding);
+			bool outstandingFound=listFamiliesOutstanding.Count>0;
+			if(outstandingFound) {
+				string message=Lan.g(this,"There are outstanding claims on one or more of the selected accounts. Send this patient"
+					+" to Transworld for account collection services anyway?");
+				if(!MsgBox.Show(MsgBoxButtons.YesNo,message)) {
+					return;
 				}
 			}
 			Cursor=Cursors.WaitCursor;

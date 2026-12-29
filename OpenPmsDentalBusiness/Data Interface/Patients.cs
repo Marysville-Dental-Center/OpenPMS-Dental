@@ -5775,6 +5775,21 @@ namespace OpenPmsDentalBusiness {
 		public bool HasInsPending;
 		///<summary>Only used for Transworld AR Manager.  All trans sent to TSI for this guarantor, ordered by TransDateTime descending.</summary>
 		public List<TsiTransLog> ListTsiLogs;
+		///<summary>What the OpenPMS API says of the birth date, which it does not tell; null for an account read from the database.</summary>
+		public bool? IsAdultSaid;
+		///<summary>As IsAdultSaid, of the address.</summary>
+		public bool? HasAddressSaid;
+
+		///<summary>The birth date is known and the guarantor is 18 or older, as the collection agency needs it.</summary>
+		public bool IsAdult() {
+			return IsAdultSaid??(Birthdate.Year>=1880 && Birthdate<=DateTime.Today.AddYears(-18));
+		}
+
+		///<summary>Address, city, state and zip are all filled in, as the collection agency needs them.</summary>
+		public bool HasAddress() {
+			return HasAddressSaid??new[] { Address,City,State,Zip }.All(x => !string.IsNullOrWhiteSpace(x));
+		}
+
 
 		///<summary></summary>
 		public PatAging Copy() {

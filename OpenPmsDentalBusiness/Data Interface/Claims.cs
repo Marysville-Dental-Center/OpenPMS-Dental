@@ -599,6 +599,19 @@ namespace OpenPmsDentalBusiness{
 			return claim!=null && claim.ClaimType=="PreAuth";
 		}
 
+		///<summary>Of these guarantors, those with a claim in the family that is not received yet, pre-authorizations aside. Capitation claims count.</summary>
+		public static List<long> GetGuarantorsWithOutstanding(List<long> listGuarNums) {
+			if(listGuarNums.IsNullOrEmpty()) {
+				return new List<long>();
+			}
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				return Meth.GetObject<List<long>>(MethodBase.GetCurrentMethod(),listGuarNums);
+			}
+			string command="SELECT DISTINCT patient.Guarantor FROM patient INNER JOIN claim ON claim.PatNum=patient.PatNum "
+				+"WHERE patient.Guarantor IN ("+string.Join(",",listGuarNums.Select(x => POut.Long(x)))+") AND claim.ClaimStatus!='R' AND claim.ClaimType!='PreAuth'";
+			return Db.GetListLong(command);
+		}
+
 		public static bool IsReferralAttached(long referralNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),referralNum);
