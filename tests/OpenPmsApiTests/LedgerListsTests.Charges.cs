@@ -131,6 +131,7 @@ namespace OpenPmsApi.Tests {
 				JsonObject jsonObject=ListsPractice.MakePage(dictQuery,Payments.GetTransfers(dictQuery["PatNums"].Split(',').Select(long.Parse).ToList())
 					.Select(x => OpenPmsDentalBusiness.Api.Rows.ApiRowValues.ToJson(OpenPmsDentalBusiness.Api.Rows.ApiRowTables.Get<Payment>(),x)).ToList());
 				jsonObject.Remove("Count");//this list only says whether there are more
+				jsonObject["Covers"]=new JsonObject { ["PatNums"]=new JsonArray(dictQuery["PatNums"].Split(',').Select(x => (JsonNode?)long.Parse(x)).ToArray()) };
 				return jsonObject;
 			};
 		}
