@@ -1666,28 +1666,21 @@ namespace OpenPmsDental {
 
 		private void Filter_Clicked() {
 
-			long keyNum;
 			FrmTaskFilter frmTaskFilter=new FrmTaskFilter();
 			Task task = gridMain.SelectedTag<Task>();
-			if(task==null) {
-				keyNum=0;
-			}
-			else {
-				keyNum=task.KeyNum;
-				if(task.ObjectType==TaskObjectType.Patient) {
-					frmTaskFilter.PatientTask=Patients.GetPat(keyNum);
+			if(!TaskSideWindows.TryRead(FindForm(),() => {
+				if(task!=null) {
+					//The appointment could get deleted after clicking on the task.
+					frmTaskFilter.PatientTask=TaskClickReads.GetPatient(task.ObjectType==TaskObjectType.Patient ? task.KeyNum
+						: task.ObjectType!=TaskObjectType.Appointment ? 0 : TaskReads.IsOn() ? Reads_GetPatNum(task) : Appointments.GetOneApt(task.KeyNum)?.PatNum??0);
 				}
-				else if(task.ObjectType==TaskObjectType.Appointment) {
-					Appointment appointment=Appointments.GetOneApt(keyNum);
-					if(appointment!=null) {//Appointment could get deleted after clicking on task, so check for null
-						frmTaskFilter.PatientTask=Patients.GetPat(appointment.PatNum);
-					}
-				}
+				frmTaskFilter.PatientMain=TaskClickReads.GetPatient(FormOpenDental.PatNumCur);
+			})) {
+				return;
 			}
 			if(_patientFilter!=null) {
 				frmTaskFilter.PatientSelected=_patientFilter;
 			}
-			frmTaskFilter.PatientMain=Patients.GetPat(FormOpenDental.PatNumCur);
 			frmTaskFilter.EnumTaskPatientFilterType_=_enumTaskPatientFilterType;
 			frmTaskFilter.DateStart=_dateFilterStart;
 			frmTaskFilter.DateEnd=_dateFilterEnd;
@@ -1855,7 +1848,10 @@ namespace OpenPmsDental {
 				// if the tasknum was the same as last time then we have already tried this search once
 				if (taskNum!=_taskNumOld) { // if #'s differ then we are doing a fresh search and should just look for the tasknum
 					_taskNumOld=taskNum;
-					Task task=Tasks.GetOne(taskNum);
+					Task task=null;
+					if(!TaskSideWindows.TryRead(FindForm(),() => task=TaskReads.IsOn() ? TaskClickReads.AskTask(taskNum)?.Task : Tasks.GetOne(taskNum))) {
+						return;
+					}
 					if (task!=null) { //don't show the task search form and just open up the task that has been found
 						FormTaskEdit formTaskEdit=new FormTaskEdit(task);
 						formTaskEdit.Show();
@@ -2054,12 +2050,21 @@ namespace OpenPmsDental {
 					MsgBox.Show(this,"Cannot cut and paste a task list into itself.  Please move it into a different task list.");
 					return;
 				}
-				if(TaskLists.IsAncestor(_taskListClip.TaskListNum,taskListNew.Parent) && TaskCalls.IsOn()) {//MA-ROUTE-TASKS: the lists directly in it stay where it was
+				bool isIntoItself=false;
+				List<TaskList> listTaskListsAll=null;
+				if(!TaskSideWindows.TryRead(FindForm(),() => {
+					TaskListTreeAnswer taskListTreeAnswer=TaskReads.IsOn() ? TaskClickReads.AskTree() : null;
+					isIntoItself=taskListTreeAnswer?.IsAncestor(_taskListClip.TaskListNum,taskListNew.Parent)??TaskLists.IsAncestor(_taskListClip.TaskListNum,taskListNew.Parent);
+					listTaskListsAll=taskListTreeAnswer?.Rows.Select(x => x.TaskList).ToList();//null: read when it is needed
+				})) {
+					return;
+				}
+				if(isIntoItself && TaskCalls.IsOn()) {//MA-ROUTE-TASKS: the lists directly in it stay where it was
 					if(!Routed_MoveList(taskListNew,isInMainOrUser:true)) {
 						return;
 					}
 				}
-				else if(TaskLists.IsAncestor(_taskListClip.TaskListNum,taskListNew.Parent)) {
+				else if(isIntoItself) {
 					//The user is attempting to cut or copy a TaskList into one of its ancestors.  We don't want to do normal movement logic for this case.
 					//We move the TaskList desired to have its parent to the list they desire.  
 					//We change the TaskList's direct children to have the parent of the TaskList being moved.
@@ -2068,7 +2073,7 @@ namespace OpenPmsDental {
 				else {
 					//If the user has task filters on this TaskList or one of its children, prompt the user they may be moving tasks that are filtered.
 					if((EnumTaskFilterType)PrefC.GetInt(PrefName.TasksGlobalFilterType)!=EnumTaskFilterType.Disabled &&
-						(_enumTaskFilterTypeForList!=EnumTaskFilterType.None || TaskLists.HasGlobalFilterTypeInTree(taskListNew)) && !ODBuild.IsUnitTest)
+						(_enumTaskFilterTypeForList!=EnumTaskFilterType.None || TaskLists.HasGlobalFilterTypeInTree(taskListNew,listTaskListsAll)) && !ODBuild.IsUnitTest)
 					{
 						if(!MsgBox.Show(this,MsgBoxButtons.OKCancel
 							,"Task filters are turned on in this task list or one of its sub lists.  Pasting will cause filtered tasks to move as "
@@ -2398,13 +2403,17 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Could not open attachment.");
 				return;
 			}
-			Task task=Tasks.GetOne(taskAttachment.TaskNum);
+			TaskEditAnswer taskEditAnswer=null;
+			if(TaskReads.IsOn() && !TaskSideWindows.TryRead(FindForm(),() => taskEditAnswer=TaskClickReads.AskTask(taskAttachment.TaskNum))) {
+				return;
+			}
+			Task task=TaskReads.IsOn() ? taskEditAnswer?.Task : Tasks.GetOne(taskAttachment.TaskNum);
 			if(task==null) {
 				MsgBox.Show(this,"Please select a valid task.");
 				return;
 			}
 			if(TaskReads.IsOn()) {//READS-TASKS B3: the menu has only its description
-				taskAttachment=TaskAttachments.GetManyByTaskNum(task.TaskNum).Find(x => x.TaskAttachmentNum==taskAttachment.TaskAttachmentNum);
+				taskAttachment=taskEditAnswer.Attachments.Select(x => x.TaskAttachment).FirstOrDefault(x => x.TaskAttachmentNum==taskAttachment.TaskAttachmentNum);
 				if(taskAttachment==null) {
 					MsgBox.Show(this,"Could not open attachment.");
 					return;
@@ -2526,8 +2535,12 @@ namespace OpenPmsDental {
 			Task task = gridMain.SelectedTag<Task>();
 			if(taskList!=null) {//is list
 				//check to make sure the list is empty.  Do not filter tasks so we don't try to delete a list that still has tasks.
-				List<Task> listTasks=Tasks.RefreshChildren(taskList.TaskListNum,true,DateTime.MinValue,Security.CurUser.UserNum,0,TaskType.All);
-				List<TaskList> listTaskLists=TaskLists.RefreshChildren(taskList.TaskListNum,Security.CurUser.UserNum,0,TaskType.All);
+				TaskListContents taskListContents=null;
+				if(!TaskSideWindows.TryRead(FindForm(),() => taskListContents=TaskClickReads.GetContents(taskList.TaskListNum))) {
+					return;
+				}
+				List<Task> listTasks=taskListContents.ListTasks;
+				List<TaskList> listTaskLists=taskListContents.ListTaskLists;
 				int countHiddenTasks=listTaskLists.Sum(x => x.NewTaskCount)+listTasks.Count-taskList.NewTaskCount;
 				if(listTasks.Count>0 || listTaskLists.Count>0){
 					MessageBox.Show(Lan.g(this,"Not allowed to delete a list unless it's empty.  This task list contains:")+"\r\n"
@@ -2537,7 +2550,7 @@ namespace OpenPmsDental {
 						+listTaskLists.Count+" "+Lan.g(this,"task lists"));
 					return;
 				}
-				if(TaskLists.GetMailboxUserNum(taskList.TaskListNum)!=0) {
+				if((TaskReads.IsOn() ? Reads_GetInboxUserNum(taskList) : TaskLists.GetMailboxUserNum(taskList.TaskListNum))!=0) {
 					MsgBox.Show(this,"Not allowed to delete task list because it is attached to a user inbox.");
 					return;
 				}
@@ -2556,23 +2569,6 @@ namespace OpenPmsDental {
 				RefillLocalTaskGrids(taskList,SignalParent(taskList),false);//Signal for source tasklist. No db calls.
 			}
 			else if (task!=null) {//Is task
-				//This security logic should match FormTaskEdit for when we enable the delete button.
-				bool isTaskForCurUser = true;
-				if(task.UserNum!=Security.CurUser.UserNum) {//current user didn't write this task, so block them.
-					isTaskForCurUser=false;//Delete will only be enabled if the user has the TaskEdit and TaskNoteEdit permissions.
-				}
-				if(task.TaskListNum!=Security.CurUser.TaskListInBox) {//the task is not in the logged-in user's inbox
-					isTaskForCurUser=false;//Delete will only be enabled if the user has the TaskEdit and TaskNoteEdit permissions.
-				}
-				if(isTaskForCurUser) {
-					List<TaskNote> listTaskNotes=TaskNotes.GetForTask(task.TaskNum);//so we can check so see if other users have added notes
-					for(int i = 0;i<listTaskNotes.Count;i++) {
-						if(Security.CurUser.UserNum!=listTaskNotes[i].UserNum) {
-							isTaskForCurUser=false;
-							break;
-						}
-					}
-				}
 				//Purposefully show a popup if the user is not authorized to delete this task.
 				if(!Security.IsAuthorized(EnumPermType.TaskDelete)) {
 					return;
@@ -2581,7 +2577,11 @@ namespace OpenPmsDental {
 				if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Delete Task?")) {
 					return;
 				}
-				if(Tasks.GetOne(task.TaskNum)==null) {
+				bool isThere=false;
+				if(!TaskSideWindows.TryRead(FindForm(),() => isThere=TaskReads.IsOn() ? TaskClickReads.AskTask(task.TaskNum)!=null : Tasks.GetOne(task.TaskNum)!=null)) {
+					return;
+				}
+				if(!isThere) {
 					MsgBox.Show(this,"Task already deleted.");
 					return;
 				}

@@ -604,7 +604,12 @@ namespace OpenPmsDental {
 					textObjectDesc.Text=Reads_GetObjectText();
 				}
 				else if(TaskCur.KeyNum>0) {
-					TaskCur.PatientName=Patients.GetPat(TaskCur.KeyNum)?.GetNameLF()??Lan.g(this,"(patient deleted)");
+					string name=null;
+					if(!TaskSideWindows.TryRead(this,() => name=TaskClickReads.GetPatient(TaskCur.KeyNum)?.GetNameLF()??Lan.g(this,"(patient deleted)"))) {
+						textObjectDesc.Text=TaskCur.KeyNum.ToString();
+						return;
+					}
+					TaskCur.PatientName=name;
 					textObjectDesc.Text=TaskCur.PatientName+" - "+TaskCur.KeyNum;
 				}
 				else {
@@ -625,12 +630,20 @@ namespace OpenPmsDental {
 				textObjectDesc.Text=Reads_GetObjectText();
 				return;
 			}
-			Appointment appointment=Appointments.GetOneApt(TaskCur.KeyNum);
+			Appointment appointment=null;
+			Patient patient=null;
+			if(!TaskSideWindows.TryRead(this,() => {
+				appointment=TaskClickReads.GetAppointment(TaskCur.KeyNum);
+				patient=appointment==null ? null : TaskClickReads.GetPatient(appointment.PatNum);
+			})) {
+				textObjectDesc.Text="";
+				return;
+			}
 			if(appointment==null) {
 				textObjectDesc.Text=Lan.g(this,"(appointment deleted)");
 				return;
 			}
-			textObjectDesc.Text=(Patients.GetPat(appointment.PatNum)?.GetNameLF()??Lan.g(this,"(patient deleted)"))
+			textObjectDesc.Text=(patient?.GetNameLF()??Lan.g(this,"(patient deleted)"))
 				+"  "+appointment.AptDateTime.ToString()
 				+"  "+appointment.ProcDescript
 				+"  "+appointment.Note;
@@ -1397,7 +1410,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			TaskCur.TaskListNum=formTaskListSelect.ListSelectedLists[0];
-			_taskList=TaskLists.GetOne(TaskCur.TaskListNum);
+			_taskList=formTaskListSelect.GetListSelected()??TaskLists.GetOne(TaskCur.TaskListNum);
 			TaskCur.ParentDesc=_taskList.Descript;
 			textTaskList.Text=_taskList.Descript;
 			_isSending=true;

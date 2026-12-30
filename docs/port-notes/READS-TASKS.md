@@ -335,9 +335,15 @@ The stand-in answers with what a test gives it: new `tests/OpenPmsApiTests/FakeT
 All of it is switched off (`TaskReads.IsOn`): a practice reads as before.
 
 - **B1** and **B2** as planned. When the API is away while somebody signs in, that session follows no tasks by events: the figure and the pop-ups come as before then.
-- **B3** as planned. These still ask the database, and need their own answer before the area is switched on: the questions before a list is deleted, pasted or moved (what is in it), a task's attachments when more than their names are needed, the patient chosen in the filter, and the task kept for Paste.
-- **B4** as planned. These still ask the database: a patient or an appointment chosen in the window, the list and the patient of a new task, and the documents of attachments. The history takes the name of a list that the task was in before from the answer's `References`, and shows its number when it is not among them.
+- **B3** as planned.
+- **B4** as planned. The documents of attachments go by the Images area ([READS-IMAGES.md](READS-IMAGES.md)). The history takes the name of a list that the task was in before from the answer's `References`, and shows its number when it is not among them.
 - **B5** as planned: `TaskSideReads`, each window with one `ScreenLoader`. Search without the limit takes page after page in the background and ends when the window closes. Save in the windows of the inboxes and the blocked lists waits for the lists.
+- **The rest of B3 and B4** (`TaskClickReads`): what a click asks for once, on the window's thread. Without an answer it is said, and nothing happens.
+  - Before a list is deleted: what is in it, by `getTaskView` on the tabs `Main` and `Reminders`, as a reminder that is due later comes on the second alone. A user who is limited to clinics is not told of tasks of others; the API refuses to delete the list then.
+  - Before a list is pasted: `getTaskListTree`, for the lists above it and the filters below it.
+  - An attachment opened from the list of tasks, a task number on the clipboard, and whether a task is still there before it is deleted: `getTaskEdit`.
+  - A patient or an appointment that is picked in Edit Task or in the filter: their row.
+  - A new task: `getTaskListTree`, for its list and whose inbox that is.
 - **B6** as planned: `MyAlertReads`, started with the sign-in's stream. With it, the stream is tried again once a minute when the API was away while somebody signed in, so B2's limit above holds until then only. The question whether the user may see "Unfinalized Payments" is answered from the lists held; a user who may not sees the name without a number.
 - **B7** as planned. "More" is a button beside Delete, there only while the box has more than it shows; it adds 200 up to 1,000, the most that one answer has. An empty date is no limit, as in the reads from the database.
 - **B8** as planned: `MessageReads`. A received message comes with its raw text, as the preview takes its pictures and its HTML from there and a reply quotes it; every other one without. The names of the files of attachments are a second question, only for a message that has some, asked at the same time. A message is marked as read after it is shown. When a mailbox has more than 500 addresses, what is typed is searched for as well. These still ask the database: the patient of a message, their next appointment for a template, and a message that is opened from the Account, the Chart or an appointment.

@@ -1,5 +1,6 @@
 ﻿using OpenPmsDental;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.TasksArea;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -199,7 +200,14 @@ namespace OpenPmsDental {
 			if(frmPatientSelect.IsDialogCancel || frmPatientSelect.PatNumSelected==0) {
 				return;
 			}
-			Patient patient=Patients.GetPat(frmPatientSelect.PatNumSelected);
+			Patient patient;
+			try {
+				patient=TaskClickReads.GetPatient(frmPatientSelect.PatNumSelected);
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException) {
+				SetupListsL.Tell(Lang.g("ScreenLoad","This could not be read. Please try again."));
+				return;
+			}
 			if(patient==null) {
 				return;
 			}

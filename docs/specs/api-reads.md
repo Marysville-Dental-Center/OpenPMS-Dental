@@ -743,6 +743,7 @@ The release notes say it before a practice updates. A report that a practice mis
 4. **Up to date:** the tests of 1.2, with an answer held back, events doubled, turned round and dropped, another series, midnight, and two programs at once. Every save against every screen (4.3) in the final runs.
 5. **No database access.** `DataConnection` gets a guard for the tests that throws for any question on the tables of a routed area, later for any question. The main suites and the window tests run with it. At the end the last test starts the program with no database settings at all, signs in and opens every window of the window tests.
 6. **The list only gets shorter.** `DirectReaders.tsv`, like `DirectWriters.tsv`: each table with its count of direct reads. A new one fails.
+   The five tables of child care (`child`, `childparent`, `childparentlink`, `childroom`, `childroomlog`) stay in it and are no work: only Open Dental's own in-house database has them (`SchemaVerifier.ArrayHqOnlyTables`), and their windows open only with a preference that no window sets.
 
 A difference found is a bug of the program that the move fixes, a decision of the owner, or to close, as for writes ([api-migration.md](api-migration.md#8-checks)). An area with one to close is not switched on.
 

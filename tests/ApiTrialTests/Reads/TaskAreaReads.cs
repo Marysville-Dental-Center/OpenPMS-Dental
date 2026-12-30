@@ -28,6 +28,11 @@ namespace ApiTrialTests.Reads {
 			yield return new ReadTrial("Tasks, a tab or a list") { Operations=new[] { ApiOperations.GetTaskView },Cases=x => GetViews(x).Select(y => new ReadCase(y.name,() => ReadView(y.question),() => AskView(y.question)) {
 				Rules=new ReadRules { Keys={ [PREFIX+"Lists"]="TaskListNum",[PREFIX+"Tasks"]="TaskNum",[PREFIX+"Notes"]="TaskNoteNum",[PREFIX+"Attachments"]="TaskAttachmentNum" },
 					TablesWithoutOrder=new[] { PREFIX+"Attachments" } } }) };
+			//Not for a user who is limited to clinics: the API doesn't tell of others' tasks, and refuses to delete the list then (READS-TASKS.md, 6.4)
+			yield return new ReadTrial("Tasks, what is in a list before it is deleted") { Operations=new[] { ApiOperations.GetTaskView },Cases=x => x.User.ClinicIsRestricted ? Array.Empty<ReadCase>()
+				: x.GetNums("SELECT TaskListNum FROM tasklist ORDER BY (SELECT COUNT(*) FROM task WHERE task.TaskListNum=tasklist.TaskListNum) DESC,TaskListNum LIMIT 5").Select(taskListNum =>
+					new ReadCase("TaskListNum "+taskListNum,() => ShowContents(TaskClickReads.GetContents(taskListNum))) {
+						Rules=new ReadRules { Keys={ [ReadResult.NAME]="Kind,Num" },TablesWithoutOrder=new[] { ReadResult.NAME } } }) };
 			yield return new ReadTrial("Tasks, Search") { Operations=new[] { ApiOperations.SearchTasks },Cases=x => GetSearches(x).Select(y => new ReadCase(y.name,() => ReadSearch(y.make()),() => AskSearch(y.make())) {
 				Rules=new ReadRules { Keys={ [ReadResult.NAME]="TaskNum" } } }) };
 			yield return new ReadTrial("Tasks of an appointment") { Operations=new[] { ApiOperations.GetTaskView },Cases=x => x.GetNums("SELECT KeyNum FROM task WHERE ObjectType=2 AND KeyNum>0 GROUP BY KeyNum "
@@ -53,6 +58,14 @@ namespace ApiTrialTests.Reads {
 		///<summary>These methods have no other way, and no window waits here.</summary>
 		private static T Wait<T>(System.Threading.Tasks.Task<T> task) {
 			return System.Threading.Tasks.Task.Run(() => task).GetAwaiter().GetResult();
+		}
+
+		///<summary>What the message counts.</summary>
+		private static DataTable ShowContents(TaskListContents taskListContents) {
+			DataTable table=MakeTable("Contents","Kind","Num","ReminderGroupId");
+			taskListContents.ListTasks.ForEach(x => table.Rows.Add("Task",x.TaskNum,x.ReminderGroupId));
+			taskListContents.ListTaskLists.ForEach(x => table.Rows.Add("List",x.TaskListNum,""));
+			return table;
 		}
 
 		private static DataTable MakeTable(string name,params string[] arrayColumns) {

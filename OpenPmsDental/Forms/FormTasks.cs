@@ -7,6 +7,7 @@ using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.TasksArea;
 
 namespace OpenPmsDental{
 	/// <summary></summary>
@@ -43,7 +44,14 @@ namespace OpenPmsDental{
 			long gotoKeyNum=userControlTasks1.KeyNumGoTo;
 			if(taskObjectTypeGoto==TaskObjectType.Patient){
 				if(gotoKeyNum!=0){
-					Patient patient=Patients.GetPat(gotoKeyNum);
+					Patient patient=null;
+					if(!TaskSideWindows.TryRead(this,() => patient=TaskClickReads.GetPatient(gotoKeyNum))) {
+						return;
+					}
+					if(patient==null) {
+						MsgBox.Show(this,"The patient no longer exists.");
+						return;
+					}
 					//OnPatientSelected(pat);
 					GlobalFormOpenDental.GoToModule(EnumModuleType.Account,patNum:patient.PatNum);
 				}
@@ -54,7 +62,10 @@ namespace OpenPmsDental{
 			if(gotoKeyNum==0){
 				return;
 			}
-			Appointment appointment=Appointments.GetOneApt(gotoKeyNum);
+			Appointment appointment=null;
+			if(!TaskSideWindows.TryRead(this,() => appointment=TaskClickReads.GetAppointment(gotoKeyNum))) {
+				return;
+			}
 			if(appointment==null){
 				MsgBox.Show(this,"Appointment has been deleted, so it's not available.");
 				return;

@@ -54,6 +54,11 @@ namespace OpenPmsDental {
 			LoadLists();
 		}
 
+		///<summary>The first of the chosen lists, as the OpenPMS API gave it. Null when the lists were read from the database.</summary>
+		public TaskList GetListSelected() {
+			return _taskListTreeAnswer?.Get(ListSelectedLists[0])?.TaskList;
+		}
+
 		private void LoadLists() {
 			_taskListUserInbox=_taskListTreeAnswer==null ? TaskLists.GetOne(Security.CurUser.TaskListInBox) : _taskListTreeAnswer.Get(Security.CurUser.TaskListInBox)?.TaskList.Copy();
 			if(_taskListUserInbox!=null) {

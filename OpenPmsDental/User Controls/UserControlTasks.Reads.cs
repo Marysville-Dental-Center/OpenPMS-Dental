@@ -211,6 +211,16 @@ namespace OpenPmsDental {
 			return _tasksScreen.Answer.Path.FirstOrDefault(x => x.TaskList.TaskListNum==_tasksScreen.Question.TopTaskListNum)?.InboxUserNum??0;
 		}
 
+		///<summary>The patient of a task that is shown, also of its appointment. 0: about nobody, or gone.</summary>
+		private long Reads_GetPatNum(Task task) {
+			return _dictTaskViewRows.TryGetValue(task.TaskNum,out TaskViewRow? taskViewRow) ? taskViewRow.About?.PatNum??0 : 0;
+		}
+
+		///<summary>Whose inbox a list that is shown is, 0 for nobody's.</summary>
+		private long Reads_GetInboxUserNum(TaskList taskList) {
+			return _tasksScreen?.Answer?.Lists.FirstOrDefault(x => x.TaskList.TaskListNum==taskList.TaskListNum)?.InboxUserNum??0;
+		}
+
 		///<summary>Reminders of the user that came due: a tab or list that has one asks again.</summary>
 		public static void RefreshForReminders(IReadOnlyCollection<Task> collectionTasks) {
 			foreach(UserControlTasks control in _listUserControlTaskss.Where(x => !x.IsDisposed)) {

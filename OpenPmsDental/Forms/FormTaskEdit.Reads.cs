@@ -16,6 +16,8 @@ namespace OpenPmsDental {
 	public partial class FormTaskEdit {
 		///<summary>Null: read from the database, or a new task.</summary>
 		private TaskEditScreen? _taskEditScreen;
+		///<summary>The list that a new task was begun in. Null: in none, or read from the database.</summary>
+		private TaskListTreeRow? _taskListTreeRowOfNew;
 		private readonly List<Control> _listControlsWaiting=new List<Control>();
 		private Action? _actionWhenShown;
 		private string _textTaskChanged="";
@@ -117,15 +119,27 @@ namespace OpenPmsDental {
 
 		#region Where the fields come from
 		private TaskList? GetTaskList() {
+			if(_taskEditScreen==null && TaskReads.IsOn()) {//a new task: whose inbox the list is comes with it
+				if(TaskCur.TaskListNum>0) {
+					TaskSideWindows.TryRead(this,() => _taskListTreeRowOfNew=TaskClickReads.AskTree().Get(TaskCur.TaskListNum));
+				}
+				return _taskListTreeRowOfNew?.TaskList;
+			}
 			return _taskEditScreen==null ? TaskLists.GetOne(TaskCur.TaskListNum) : _taskEditScreen.Answer!.TaskList;
 		}
 
 		///<summary>The user whose inbox the task's list is, 0 for none.</summary>
 		private long GetInboxUserNum() {
+			if(_taskEditScreen==null && TaskReads.IsOn()) {
+				return _taskListTreeRowOfNew?.InboxUserNums.FirstOrDefault()??0;
+			}
 			return _taskEditScreen==null ? TaskLists.GetMailboxUserNum(TaskCur.TaskListNum) : _taskEditScreen.Answer!.InboxUserNum;
 		}
 
 		private bool GetIsUnread(long userNum) {
+			if(_taskEditScreen==null && TaskReads.IsOn()) {
+				return false;//a new task: nobody has a mark yet
+			}
 			return _taskEditScreen==null ? TaskUnreads.IsUnread(userNum,TaskCur) : _taskEditScreen.Answer!.Task.IsUnread;
 		}
 

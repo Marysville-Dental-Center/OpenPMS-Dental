@@ -1,0 +1,165 @@
+﻿// READS-TASKS, the rest (docs/port-notes/READS-TASKS.md, 6.4): what a click in the Tasks area or in Edit Task asks the OpenPMS API for once: whom a task is about, a task that may be gone, what is in a list
+// before it is deleted, and the list of a new task. No database exists in this suite, so a read that still goes there fails. Synthetic data only.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using System.Text.Json.Nodes;
+using System.Windows.Forms;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using OpenPmsDental;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.Rows;
+using OpenPmsDentalBusiness.Api.TasksArea;
+using B=OpenPmsDentalBusiness;
+
+namespace OpenPmsApi.Tests {
+	using Task=System.Threading.Tasks.Task;
+
+	///<summary>Closes each message box of this thread that opens, and keeps its text.</summary>
+	internal sealed class MessageBoxesClosed:IDisposable {
+		private readonly Timer _timer=new Timer { Interval=50 };
+		public List<string> ListTexts { get; }=new List<string>();
+
+		public MessageBoxesClosed() {
+			_timer.Tick+=(sender,e) => {
+				foreach(Form form in Application.OpenForms.Cast<Form>().Where(x => x.Modal && x.Visible && x.GetType().Name=="FormUiMessageBox").ToList()) {
+					ListTexts.Add(string.Join(" ",form.Controls.Cast<Control>().Select(x => x.Text)));
+					form.Close();
+				}
+			};
+			_timer.Start();
+		}
+
+		public void Dispose() {
+			_timer.Dispose();
+		}
+	}
+
+	[TestClass]
+	public class TaskClickReadTests {
+		private const BindingFlags FLAGS=BindingFlags.Instance|BindingFlags.NonPublic|BindingFlags.Public;
+		private static readonly DateTime _day=new DateTime(2026,9,1);
+		private TasksKit _kit=null!;
+
+		[TestInitialize]
+		public void TestInitialize() {
+			_kit=new TasksKit();
+			TasksKit.FillDefs(Enumerable.Range(0,21).Select(x => new B.Def { DefNum=100+x,Category=B.DefCat.ProgNoteColors,ItemOrder=x,ItemName="Color "+x }).Append(
+				new B.Def { DefNum=1,Category=B.DefCat.TaskPriorities,ItemName="Urgent" }).ToArray());
+			PracticeClock.FuncGetPracticeTimeOverride=() => new ApiPracticeTime(ApiPracticeTime.FromName("America/Los_Angeles").TimeZone,true);
+			ApiRouting.FuncIsReadRoutedOverride=x => x==ApiArea.TasksCommlog;
+		}
+
+		[TestCleanup]
+		public void TestCleanup() {
+			ApiRouting.FuncIsReadRoutedOverride=null;
+			PracticeClock.FuncGetPracticeTimeOverride=null;
+			_kit.Dispose();
+		}
+
+		private void StorePatient(long patNum,string lName,string fName) {
+			_kit.Api.Documents["/patients/"+patNum]=ApiRowValues.ToJson(ApiRowTables.Get<B.Patient>(),new B.Patient { PatNum=patNum,LName=lName,FName=fName,MiddleI="",Preferred="" });
+		}
+
+		private static B.Task MakeTask(long taskNum,string reminderGroupId="") {
+			return new B.Task { TaskNum=taskNum,TaskListNum=12,Descript="Synthetic "+taskNum,UserNum=TasksKit.UserNumMe,DateTimeEntry=_day,DescriptOverride="",ReminderGroupId=reminderGroupId };
+		}
+
+		private static JsonObject MakeRow(long taskListNum,string descript,long parent=0,long inboxUserNum=0) {
+			return new JsonObject { ["TaskListNum"]=taskListNum,["Descript"]=descript,["Parent"]=parent==0 ? (long?)null : parent,["DateTL"]=null,["DateType"]="None",["IsRepeating"]=false,["ObjectType"]="None",
+				["TaskListStatus"]="Active",["GlobalTaskFilterType"]="Default",["DateTimeEntry"]=null,["InboxUserNums"]=inboxUserNum==0 ? new JsonArray() : new JsonArray(inboxUserNum),["IsArchived"]=false,
+				["IsSubscribed"]=false,["IsBlocked"]=false };
+		}
+
+		private void ServeTree() {
+			_kit.Api.Documents["/tasklists/Tree"]=new JsonObject { ["ServerDateTime"]="2026-09-01T10:00:00-07:00",["Items"]=new JsonArray(MakeRow(3,"Office"),MakeRow(12,"Front desk",3,inboxUserNum:99),
+				MakeRow(15,"Recalls",12),MakeRow(20,"One",21),MakeRow(21,"Other",20)) };
+		}
+
+		[TestMethod]
+		public void WhomATaskIsAbout_IsOneRowEach_AndNullWhenItIsGone() {
+			StorePatient(5,"Sampleton","Alex");
+			Assert.AreEqual("Sampleton, Alex",TaskClickReads.GetPatient(5)!.GetNameLF());
+			Assert.IsNull(TaskClickReads.GetPatient(6));
+			Assert.IsNull(TaskClickReads.GetAppointment(8));
+			Assert.IsNull(TaskClickReads.AskTask(31));
+			Assert.IsNull(TaskClickReads.GetPatient(0));
+			Assert.IsNull(TaskClickReads.GetAppointment(0));
+			_kit.AssertRequests("GET /patients/5","GET /patients/6","GET /appointments/8","GET /tasks/31/Edit");
+		}
+
+		///<summary>A reminder that is due later comes on the tab of the reminders alone. Without it a list that holds nothing else would look empty.</summary>
+		[TestMethod]
+		public void WhatIsInAList_IsAskedOnBothTabs_WithoutAFilter() {
+			_kit.Server.FuncRaw=x => {
+				if(!x.PathAndQuery.StartsWith("/api/v1/tasks/View",StringComparison.Ordinal)) {
+					return null;
+				}
+				bool isReminders=x.PathAndQuery.Contains("Tab=Reminders",StringComparison.Ordinal);
+				JsonObject jsonObject=FakeTasksApi.MakeView(isReminders ? new[] { FakeTasksApi.MakeTask(MakeTask(32,"g1")),FakeTasksApi.MakeTask(MakeTask(33,"g2")) }
+					: new[] { FakeTasksApi.MakeTask(MakeTask(31)),FakeTasksApi.MakeTask(MakeTask(32,"g1")) },new[] { FakeTasksApi.MakeList(new B.TaskList { TaskListNum=15,Descript="Recalls",Parent=12 }) });
+				return new FakeRawAnswer { Body=System.Text.Encoding.UTF8.GetBytes(jsonObject.ToJsonString()),DictHeaders=new Dictionary<string,string> { ["Openpms-As-Of"]="s1.1" } };
+			};
+			TaskListContents taskListContents=TaskClickReads.GetContents(12);
+			Assert.AreEqual("31,32,33 15",string.Join(",",taskListContents.ListTasks.Select(x => x.TaskNum))+" "+string.Join(",",taskListContents.ListTaskLists.Select(x => x.TaskListNum)));
+			_kit.AssertRequests("GET /tasks/View?Tab=Main&TaskListNum=12&FinishedSince=1900-01-01&IncludeArchived=true&Filter=None&Limit=1000",
+				"GET /tasks/View?Tab=Reminders&TaskListNum=12&FinishedSince=1900-01-01&IncludeArchived=true&Filter=None&Limit=1000");
+		}
+
+		///<summary>As TaskLists.IsAncestor, which asks the database for one list after the other: not above itself, and lists that are each other's parent have an end.</summary>
+		[TestMethod]
+		public void AListIsAbove_OnlyThoseBelowIt() {
+			ServeTree();
+			TaskListTreeAnswer taskListTreeAnswer=TaskClickReads.AskTree();
+			Assert.AreEqual("True True False False True False",string.Join(" ",taskListTreeAnswer.IsAncestor(3,15),taskListTreeAnswer.IsAncestor(12,15),taskListTreeAnswer.IsAncestor(15,12),
+				taskListTreeAnswer.IsAncestor(12,12),taskListTreeAnswer.IsAncestor(20,21),taskListTreeAnswer.IsAncestor(3,20)));
+			_kit.AssertRequests("GET /tasklists/Tree");
+		}
+
+		private static T Get<T>(Form form,string name) => (T)form.GetType().GetField(name,FLAGS)!.GetValue(form)!;
+
+		///<summary>The list that it was begun in and whose inbox that is are one question, and a patient who is picked is one more.</summary>
+		[TestMethod]
+		public void ANewTask_ShowsItsList_AndThePatientWhoIsPicked() {
+			ServeTree();
+			StorePatient(6,"Sampleton","Kim");
+			ApiSendAsyncTests.RunInWindow(form => {
+				B.Task task=MakeTask(0);
+				task.IsNew=true;
+				using FormTaskEdit formTaskEdit=new FormTaskEdit(task) { IsNew=true,ShowInTaskbar=false,Opacity=0 };
+				formTaskEdit.Show(form);
+				Assert.AreEqual("Front desk",Get<Control>(formTaskEdit,"textTaskList").Text);
+				_kit.AssertRequests("GET /tasklists/Tree");
+				formTaskEdit.TaskCur.ObjectType=B.TaskObjectType.Patient;
+				formTaskEdit.TaskCur.KeyNum=6;
+				formTaskEdit.GetType().GetMethod("FillObject",FLAGS)!.Invoke(formTaskEdit,null);
+				Assert.AreEqual("Sampleton, Kim - 6",Get<Control>(formTaskEdit,"textObjectDesc").Text);
+				formTaskEdit.TaskCur.KeyNum=7;
+				formTaskEdit.GetType().GetMethod("FillObject",FLAGS)!.Invoke(formTaskEdit,null);
+				Assert.AreEqual("(patient deleted) - 7",Get<Control>(formTaskEdit,"textObjectDesc").Text);
+				_kit.AssertRequests("GET /patients/6","GET /patients/7");
+				formTaskEdit.GetType().GetField("_isAbort",FLAGS)!.SetValue(formTaskEdit,true);
+				return Task.CompletedTask;
+			});
+		}
+
+		///<summary>Go To of a task whose patient is gone ended in an error.</summary>
+		[TestMethod]
+		public void GoTo_APatientWhoIsGone_SaysSo() {
+			ApiSendAsyncTests.RunInWindow(form => {
+				using FormTasks formTasks=new FormTasks();
+				B.Task task=MakeTask(31);
+				UserControlTasks userControlTasks=Get<UserControlTasks>(formTasks,"userControlTasks1");
+				userControlTasks.TaskObjectTypeGoTo=B.TaskObjectType.Patient;
+				userControlTasks.KeyNumGoTo=7;
+				using MessageBoxesClosed messageBoxesClosed=new MessageBoxesClosed();
+				formTasks.GetType().GetMethod("userControlTasks1_GoToChanged",FLAGS)!.Invoke(formTasks,new object?[] { null,EventArgs.Empty });
+				StringAssert.Contains(messageBoxesClosed.ListTexts.Single(),"The patient no longer exists.");
+				return Task.CompletedTask;
+			});
+		}
+	}
+}

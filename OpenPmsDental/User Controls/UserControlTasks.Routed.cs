@@ -30,12 +30,12 @@ namespace OpenPmsDental {
 			else if(!SetupListsL.TrySave(() => taskAnswer=TaskSaves.Copy(_taskClip,taskNew))) {
 				return false;
 			}
-			RefillLocalTaskGrids(taskAnswer!.Task,TaskNotes.GetForTask(taskAnswer.Task.TaskNum),taskAnswer.ListSignalNums);
+			RefillLocalTaskGrids(taskAnswer!.Task,TaskReads.IsOn() ? new List<TaskNote>() : TaskNotes.GetForTask(taskAnswer.Task.TaskNum),taskAnswer.ListSignalNums);//read through the API the open tab brings them
 			return true;
 		}
 
 		private void Routed_DeleteTask(Task task) {
-			int countDocuments=TaskAttachments.GetCountDocumentForTaskNum(task.TaskNum);
+			int countDocuments=TaskReads.IsOn() ? _listTaskAttachments.Count(x => x.TaskNum==task.TaskNum && x.DocNum>0) : TaskAttachments.GetCountDocumentForTaskNum(task.TaskNum);
 			if(!SetupListsL.TrySave(() => TaskSaves.Delete(task.TaskNum))) {
 				return;
 			}

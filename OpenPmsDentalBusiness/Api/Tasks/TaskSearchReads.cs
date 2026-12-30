@@ -125,6 +125,9 @@ namespace OpenPmsDentalBusiness.Api.TasksArea {
 			return listPath;
 		}
 
+		///<summary>Whether taskListNum is above taskListNumChild. As TaskLists.IsAncestor: a list is not above itself.</summary>
+		public bool IsAncestor(long taskListNum,long taskListNumChild) => taskListNum!=taskListNumChild && GetPath(taskListNumChild).Exists(x => x.TaskListNum==taskListNum);
+
 		///<summary>"Office/Front desk/".</summary>
 		public string GetPathText(long taskListNum) => string.Concat(GetPath(taskListNum).Select(x => x.Descript+"/"));
 

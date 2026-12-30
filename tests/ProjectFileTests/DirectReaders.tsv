@@ -8,6 +8,7 @@
 # Added on purpose since: procedurelog, one SQL read (READS-ORTHO, OB1): the first completed banding in the list of automatic ortho claims, by its own number. It goes with the window.
 # Added on purpose since: etrans, one SQL read (Database Maintenance, Etrans): a text whose transaction is still to come is kept. It is the API's maintenance operation when the area is routed.
 # Added on purpose since: benefit and benefityearlymax, six SQL reads (YEARLY-MAX): what staff decided about a limit and the yearly maximum, read with the benefits as long as they are read directly, and Database Maintenance's two checks of it. They go with insurance setup.
+# Not to be moved: child, childparent, childparentlink, childroom and childroomlog. Only Open Dental's own in-house database has them (SchemaVerifier.ArrayHqOnlyTables), so no practice's program asks for them (docs/specs/api-reads.md, 10).
 (name at run time)	0	68
 account	1	15
 accountingautopay	1	1

@@ -359,6 +359,52 @@ namespace OpenPmsApi.Tests {
 			});
 		}
 
+		private static string CallAndRead(UserControlTasks userControlTasks,string method,params object?[] arrayArguments) {
+			using MessageBoxesClosed messageBoxesClosed=new MessageBoxesClosed();
+			Call(userControlTasks,method,arrayArguments);
+			return string.Join(" | ",messageBoxesClosed.ListTexts);
+		}
+
+		[TestMethod]
+		public void DeletingAList_ThatHoldsSomething_SaysWhat_AndOneOfAnInbox_ThatItIs() {
+			JsonObject list=FakeTasksApi.MakeList(MakeList(LIST_FRONT,"Front desk"));
+			Serve(lists:new[] { list });
+			Run(userControlTasks => {
+				GetGrid(userControlTasks).SetSelected(0,true);
+				Serve(new[] { MakeTask(31),MakeTask(32,x => x.ReminderGroupId="g1") },new[] { FakeTasksApi.MakeList(MakeList(15,"Recalls",LIST_FRONT)) });
+				string text=CallAndRead(userControlTasks,"Delete_Clicked");
+				StringAssert.Contains(text,"1 normal tasks\r\n1 reminder tasks\r\n2 filtered tasks\r\n1 task lists");
+				Serve();
+				StringAssert.Contains(CallAndRead(userControlTasks,"Delete_Clicked"),"Delete this empty list?");
+				return Task.CompletedTask;
+			});
+			list=FakeTasksApi.MakeList(MakeList(LIST_FRONT,"Front desk"));
+			list["InboxUserNum"]=99;
+			Serve(lists:new[] { list });
+			Run(userControlTasks => {
+				GetGrid(userControlTasks).SetSelected(0,true);
+				_api.DictAnswers["/tasks/View"]=FakeTasksApi.MakeView();
+				StringAssert.Contains(CallAndRead(userControlTasks,"Delete_Clicked"),"it is attached to a user inbox");
+				return Task.CompletedTask;
+			});
+		}
+
+		[TestMethod]
+		public void AnAttachment_OfATaskThatIsGone_SaysSo_AndWithoutAnAnswerToo() {
+			Serve(new[] { MakeTask(31) });
+			Run(userControlTasks => {
+				B.TaskAttachment taskAttachment=new B.TaskAttachment { TaskAttachmentNum=71,TaskNum=31,Description="Synthetic" };
+				StringAssert.Contains(CallAndRead(userControlTasks,"NavAtt_Clicked",taskAttachment),"Please select a valid task.");
+				_api.DictAnswers["/tasks/31/Edit"]=FakeTasksApi.MakeEdit(new B.Task { TaskNum=31,Descript="Synthetic",UserNum=TasksKit.UserNumMe,DateTimeEntry=_day,DescriptOverride="" });
+				StringAssert.Contains(CallAndRead(userControlTasks,"NavAtt_Clicked",taskAttachment),"Could not open attachment.");
+				_isAway=true;
+				Assert.AreEqual("",CallAndRead(userControlTasks,"NavAtt_Clicked",taskAttachment));
+				Assert.AreEqual("This could not be read. Please try again.",_kit.ListShown.Single());
+				_isAway=false;
+				return Task.CompletedTask;
+			});
+		}
+
 		///<summary>With a text in the filter the row that was selected again was looked up in the lists before the filter, so another list was selected.</summary>
 		[TestMethod]
 		public void WithAFilterText_TheSameListStaysSelected() {
