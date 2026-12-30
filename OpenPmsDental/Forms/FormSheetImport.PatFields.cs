@@ -20,7 +20,7 @@ namespace OpenPmsDental {
 			if(EFormCur==null) {
 				return;
 			}
-			List<EFormPatFieldImport> listImports=EFormPatFields.GetImports(EFormCur);
+			List<EFormPatFieldImport> listImports=_formImportRecords.GetPatFieldImports(EFormCur);
 			if(listImports.Count==0) {
 				return;
 			}

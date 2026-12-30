@@ -76,102 +76,18 @@ namespace OpenPmsDental {
 
 		private void FormSheetImport_Load(object sender,EventArgs e) {
 			if(SheetCur!=null) {
-				_patient=Patients.GetPat(SheetCur.PatNum);
 				if(SheetCur.SheetFields!=null) {
 					_isPatTransferSheet=SheetCur.SheetFields.Any(x => x.FieldName=="isTransfer" && PIn.Bool(x.FieldValue));
 				}
 			}
 			else if(EFormCur!=null){
-				_patient=Patients.GetPat(EFormCur.PatNum);
 				Text="eForm Import";
 				gridMain.Title="eForm Import";
 			}
 			else {
 				throw new NotImplementedException();//js PDF import broke with the move to dot net 4.0.
 			}
-			_patientOld=_patient.Copy();
-			_patientNote=PatientNotes.Refresh(_patient.PatNum,_patient.Guarantor);
-			_patientNoteOld=_patientNote.Copy();
-			//pre-initialize ocrData to blank. Do this even if we dont have ocr docs. Its easier than adding null checks.
-			_ocrResponsePrimaryFront=CreateBlankOcrInsScanResponse();
-			_ocrResponsePrimaryBack=CreateBlankOcrInsScanResponse();
-			_ocrResponseSecondaryFront=CreateBlankOcrInsScanResponse();
-			_ocrResponseSecondaryBack=CreateBlankOcrInsScanResponse();
-			//Get list documents for patient Documents.GetPatientData Order by date descending
-			List<Document> listDocumentsForInsScans=Documents.GetOcrDocumentsForPat(_patient.PatNum);
-			if(!listDocumentsForInsScans.IsNullOrEmpty()) {
-				Document documentPrimaryInsFront=listDocumentsForInsScans.Find(x=>x.ImageCaptureType==EnumOcrCaptureType.PrimaryInsFront);
-				Document documentPrimaryInsBack=listDocumentsForInsScans.Find(x=>x.ImageCaptureType==EnumOcrCaptureType.PrimaryInsBack);
-				Document documentSecondaryInsFront=listDocumentsForInsScans.Find(x=>x.ImageCaptureType==EnumOcrCaptureType.SecondaryInsFront);
-				Document documentSecondaryInsBack=listDocumentsForInsScans.Find(x=>x.ImageCaptureType==EnumOcrCaptureType.SecondaryInsBack);
-				//Get the images for the OcrData. its fine if we fail to get them.
-				if(documentPrimaryInsFront!=null){
-					_ocrResponsePrimaryFront=LoadOcrDataFromDocHelper(documentPrimaryInsFront);
-				}
-				if(documentPrimaryInsBack!=null){
-					_ocrResponsePrimaryBack=LoadOcrDataFromDocHelper(documentPrimaryInsBack);
-				}
-				if(documentSecondaryInsFront!=null){
-					_ocrResponseSecondaryFront=LoadOcrDataFromDocHelper(documentSecondaryInsFront);
-				}
-				if(documentSecondaryInsBack!=null){
-					_ocrResponseSecondaryBack=LoadOcrDataFromDocHelper(documentSecondaryInsBack);
-				}
-			}
-			_family=Patients.GetFamily(_patient.PatNum);
-			_isAddressSameForFam=true;
-			for(int i=0;i<_family.ListPats.Length;i++) {
-				if(_patient.HmPhone!=_family.ListPats[i].HmPhone
-					|| _patient.Address!=_family.ListPats[i].Address
-					|| _patient.Address2!=_family.ListPats[i].Address2
-					|| _patient.City!=_family.ListPats[i].City
-					|| _patient.State!=_family.ListPats[i].State
-					|| _patient.Zip!=_family.ListPats[i].Zip) 
-				{
-					_isAddressSameForFam=false;
-					break;
-				}
-			}
-			_listPatPlans=PatPlans.Refresh(_patient.PatNum);
-			_listInsSubs=InsSubs.RefreshForFam(_family);
-			_listInsPlans=InsPlans.RefreshForSubList(_listInsSubs);
-			if(_listPatPlans.Count==0) {
-				_patPlan1=null;
-				_insPlan1=null;
-				_insSub1=null;
-				_relatIns1=null;
-				_carrier1=null;
-			}
-			else {
-				_patPlan1=_listPatPlans[0];
-				_insSub1=InsSubs.GetSub(_patPlan1.InsSubNum,_listInsSubs);
-				_insPlan1=InsPlans.GetPlan(_insSub1.PlanNum,_listInsPlans);
-				_relatIns1=_patPlan1.Relationship;
-				_carrier1=Carriers.GetCarrier(_insPlan1.CarrierNum);
-			}
-			if(_listPatPlans.Count<2) {
-				_patPlan2=null;
-				_insPlan2=null;
-				_insSub2=null;
-				_relatIns2=null;
-				_carrier2=null;
-			}
-			else {
-				_patPlan2=_listPatPlans[1];
-				_insSub2=InsSubs.GetSub(_patPlan2.InsSubNum,_listInsSubs);
-				_insPlan2=InsPlans.GetPlan(_insSub2.PlanNum,_listInsPlans);
-				_relatIns2=_patPlan2.Relationship;
-				_carrier2=Carriers.GetCarrier(_insPlan2.CarrierNum);
-			}
-			FillRows();
-			FillGrid();
-			//All the fields have been loaded on the sheet at this point.  Set the required insurance boolean if this is a patient form.
-			if(SheetCur!=null && SheetCur.SheetType==SheetTypeEnum.PatientForm) {
-				SetHasRequiredInsFields();
-			}
-			if(EFormCur!=null){
-				SetHasRequiredInsFields();
-			}
+			ReadRecords();
 		}
 
 		///<summary>This can only be run once when the form first opens.  After that, the rows are just edited.</summary>
@@ -452,7 +368,7 @@ namespace OpenPmsDental {
 					}
 					importRow.ImpValObj=importRow.NewValObj;
 					importRow.TypeObj=typeof(DateTime);
-					if(!isBirthdateMasked && importRow.OldValDisplay!=importRow.NewValDisplay) {
+					if(!isBirthdateMasked && (_formImportRecords.BirthdateDiffers??importRow.OldValDisplay!=importRow.NewValDisplay)) {
 						importRow.DoImport=true;
 					}
 					_listImportRows.Add(importRow);
@@ -474,7 +390,7 @@ namespace OpenPmsDental {
 					importRow.ImpValDisplay=isSsnMasked ? importRow.OldValDisplay : importRow.NewValDisplay;
 					importRow.ImpValObj=isSsnMasked ? importRow.OldValObj : importRow.NewValObj;
 					importRow.TypeObj=typeof(string);
-					if(!isSsnMasked && importRow.OldValDisplay!=importRow.NewValDisplay) {
+					if(!isSsnMasked && (_formImportRecords.SSNDiffers??importRow.OldValDisplay!=importRow.NewValDisplay)) {
 						importRow.DoImport=true;
 					}
 					_listImportRows.Add(importRow);
@@ -647,7 +563,7 @@ namespace OpenPmsDental {
 				if(fieldVal!=null) {
 					importRow=new ImportRow();
 					importRow.FieldName="referredFrom";
-					Referral referral=Referrals.GetReferralForPat(_patient.PatNum);
+					Referral referral=_formImportRecords.GetReferral();
 					if(referral==null) {//there was no existing referral
 						importRow.OldValDisplay="";
 						importRow.OldValObj=null;
@@ -1071,8 +987,9 @@ namespace OpenPmsDental {
 						importRow.OldValObj="";
 					}
 					else {
-						importRow.OldValDisplay=Employers.GetName(_insPlan1.EmployerNum);
-						importRow.OldValObj=Employers.GetEmployer(_insPlan1.EmployerNum);
+						Employer employer=_formImportRecords.GetEmployer(_insPlan1);
+						importRow.OldValDisplay=employer.EmpName??"";
+						importRow.OldValObj=employer;
 					}
 					importRow.NewValDisplay=fieldVal;
 					importRow.NewValObj=fieldVal;
@@ -1280,7 +1197,7 @@ namespace OpenPmsDental {
 						importRow.OldValDisplay="";
 					}
 					else {
-						importRow.OldValDisplay=Employers.GetName(_insPlan2.EmployerNum);
+						importRow.OldValDisplay=_formImportRecords.GetEmployer(_insPlan2).EmpName??"";
 					}
 					importRow.OldValObj="";
 					importRow.NewValDisplay=fieldVal;
@@ -1396,8 +1313,8 @@ namespace OpenPmsDental {
 				}
 				#region Allergies (Sheets)
 				if(SheetCur!=null){
-					List<Allergy> listAllergiesPat=Allergies.GetAll(_patient.PatNum,showInactive:true);
-					List<AllergyDef> listAllergyDefsPat=AllergyDefs.GetMultAllergyDefs(listAllergiesPat.ConvertAll(x => x.AllergyDefNum));
+					List<Allergy> listAllergiesPat=_formImportRecords.GetAllergies(showInactive:true);
+					List<AllergyDef> listAllergyDefsPat=_formImportRecords.GetAllergyDefs();
 					//Get list of all the allergy check boxes
 					List<SheetField> listSheetFieldsAllergy=new List<SheetField>();
 					listSheetFieldsAllergy=GetSheetFieldsStartWith("allergy:");
@@ -1483,7 +1400,7 @@ namespace OpenPmsDental {
 						listSheetFieldsNewMed.Add(listSheetFieldsInputMed[i]);
 					}
 				}
-				List<MedicationPat> listMedicationPatsFull=MedicationPats.Refresh(_patient.PatNum,false);
+				List<MedicationPat> listMedicationPatsFull=_formImportRecords.GetMedicationPats(includeDiscontinued:false);
 				for(int i=0;i<listSheetFieldsCurrentMed.Count;i++) {
 					#region existing medications
 					fieldVal="";
@@ -1582,7 +1499,7 @@ namespace OpenPmsDental {
 				for(int i=0;i<listSheetFieldsProblems.Count;i++) {
 					fieldVal="";
 					if(i<1) {
-						listDiseases=Diseases.Refresh(_patient.PatNum,false);
+						listDiseases=_formImportRecords.GetDiseases(showActiveOnly:false);
 					}
 					importRow=new ImportRow();
 					importRow.FieldName=listSheetFieldsProblems[i].FieldName.Remove(0,8);
@@ -1651,8 +1568,8 @@ namespace OpenPmsDental {
 			#region Allergies (eForms)
 			if(EFormCur!=null && _hasSectionAllergies){
 				_listImportRows.Add(CreateSeparator("Allergies"));
-				List<AllergyDef> listAllergyDefs=AllergyDefs.GetAll(includeHidden:true);//from db. AllergyDefs are oddly not cached. Hidden ones too: the patient may have one.
-				List<Allergy> listAllergiesPat=Allergies.GetAll(_patient.PatNum,showInactive:false);//just active allergies
+				List<AllergyDef> listAllergyDefs=_formImportRecords.GetAllergyDefs();//hidden ones too: the patient may have one
+				List<Allergy> listAllergiesPat=_formImportRecords.GetAllergies(showInactive:false);//just active allergies
 				//First, we add a list of all existing allergies
 				for(int i=0;i<listAllergiesPat.Count;i++){
 					string descript=AllergyDefs.GetDescription(listAllergiesPat[i].AllergyDefNum,listAllergyDefs);
@@ -1704,7 +1621,7 @@ namespace OpenPmsDental {
 							//We have decided in that case to depend on the checkbox/radiobutton and ignore whatever happens in this box.
 							continue;
 						}
-						AllergyDef allergyDef=AllergyDefs.GetForName(listStrsInput[a]);//also a hidden one
+						AllergyDef allergyDef=_formImportRecords.GetAllergyDefForName(listStrsInput[a]);//also a hidden one
 						//Without a matching allergyDef we will use "Other".
 						//need to add one
 						importRow=new ImportRow();
@@ -1740,7 +1657,7 @@ namespace OpenPmsDental {
 				//Allergy checkboxes and radiobuttons:
 				for(int i=0;i<listEFormFieldsAllergyCheck.Count;i++){
 					string strAllergyCheck=listEFormFieldsAllergyCheck[i].DbLink.Substring(8);
-					AllergyDef allergyDef=AllergyDefs.GetForName(strAllergyCheck);//also a hidden one: the import uses it, instead of making a second one
+					AllergyDef allergyDef=_formImportRecords.GetAllergyDefForName(strAllergyCheck);//also a hidden one: the import uses it, instead of making a second one
 					if(allergyDef==null){
 						//This shouldn't normally happen, but it certainly is possible because user could change an allergyDef name after adding the checkbox or radiobutton,
 						//or this could be an imported form with no allergyDef in the db representing the value in this checkbox/radiobut.
@@ -1804,7 +1721,7 @@ namespace OpenPmsDental {
 				EFormField eFormFieldMedList=EFormCur.ListEFormFields.Find(x=>x.FieldType==EnumEFormFieldType.MedicationList);
 				//No need to check for null because we already did that when setting _hasSectionMeds
 				EFormMedListLayout eFormMedListLayout=JsonConvert.DeserializeObject<EFormMedListLayout>(eFormFieldMedList.ValueLabel);
-				List<MedicationPat> listMedicationPats=MedicationPats.Refresh(_patient.PatNum,includeDiscontinued:false);
+				List<MedicationPat> listMedicationPats=_formImportRecords.GetMedicationPats(includeDiscontinued:false);
 				List<(string name,string note)> listMedNames=new List<(string name,string note)>();
 				//First, we add a list of all existing meds
 				for(int i=0;i<listMedicationPats.Count;i++){
@@ -1896,7 +1813,7 @@ namespace OpenPmsDental {
 			#region Problems (eForms)
 			if(EFormCur!=null && _hasSectionProblems){
 				_listImportRows.Add(CreateSeparator("Problems"));
-				List<Disease> listDiseasesPat=Diseases.Refresh(_patient.PatNum,showActiveOnly:true);
+				List<Disease> listDiseasesPat=_formImportRecords.GetDiseases(showActiveOnly:true);
 				//First, we add a list of all existing diseases
 				for(int i=0;i<listDiseasesPat.Count;i++){
 					DiseaseDef diseaseDef=DiseaseDefs.GetFirstOrDefault(x=>x.DiseaseDefNum==listDiseasesPat[i].DiseaseDefNum);
@@ -3510,8 +3427,11 @@ namespace OpenPmsDental {
 			DialogResult=DialogResult.OK;
 		}
 
-		/// <summary> Loads the Image and sets it in the appropriate PictureBox in the ui if able, and parses stored OcrInsScanResponse. If image fails to load, returned value will be an empty OcrInsScanResponse.</summary>
-		private OcrInsScanResponse LoadOcrDataFromDocHelper(Document doc) {
+		///<summary>The scan with what was read from it, from the database. Null for one that is no side of a card.</summary>
+		private static FormImportCard LoadCard(Document doc) {
+			if(!doc.ImageCaptureType.In(EnumOcrCaptureType.PrimaryInsFront,EnumOcrCaptureType.PrimaryInsBack,EnumOcrCaptureType.SecondaryInsFront,EnumOcrCaptureType.SecondaryInsBack)) {
+				return null;
+			}
 			Bitmap bitmap=null;
 			try {
 				bitmap=ImageHelper.GetBitmapOfDocumentFromDb(doc.DocNum);
@@ -3520,23 +3440,6 @@ namespace OpenPmsDental {
 				Logger.WriteException(new Exception("FormSheetImport - Could not find Image for document with docNum: "+doc.DocNum, innerException:e), "EClipboard");
 			}
 			OcrInsScanResponse response=null;
-			ODPictureBox pictureBox;
-			switch(doc.ImageCaptureType) {
-				case EnumOcrCaptureType.PrimaryInsFront:
-					pictureBox=pictureBoxPrimaryInsuranceFront;
-					break;
-				case EnumOcrCaptureType.PrimaryInsBack:
-					pictureBox=pictureBoxPrimaryInsuranceBack;
-					break;
-				case EnumOcrCaptureType.SecondaryInsFront:
-					pictureBox=pictureBoxSecondaryInsuranceFront;
-					break;
-				case EnumOcrCaptureType.SecondaryInsBack:
-					pictureBox=pictureBoxSecondaryInsuranceBack;
-					break;
-				default:
-					return CreateBlankOcrInsScanResponse();
-			}
 			if(!doc.OcrResponseData.IsNullOrEmpty()){
 				try {
 					response=JsonConvert.DeserializeObject<OcrInsScanResponse>(doc.OcrResponseData);
@@ -3545,14 +3448,7 @@ namespace OpenPmsDental {
 					Logger.WriteException(new Exception("FormSheetImport - Could not de-serialize OcrInsScanResponse from docNum: "+doc.DocNum, innerException:e), "EClipboard");	
 				}
 			}
-			if(bitmap==null||response==null) {
-				//If the image was not loaded, or the OcrInsScanResponse was not loaded, create and return a blank OcrInsScanResposne.
-				response=CreateBlankOcrInsScanResponse();
-			}
-			else {
-				pictureBox.Image= bitmap;
-			}
-			return response;
+			return new FormImportCard(doc.ImageCaptureType,bitmap,response);
 		}
 
 		///<summary>Returns a string that will be empty if nothing is imported, or if there are no edited fields. Compares 'Current Value' and 'Import Value'
@@ -3589,18 +3485,6 @@ namespace OpenPmsDental {
 			}
 			//Returns all of the imported GridRows where the Import Value != Current Value.
 			return listGridRowsEdited.FindAll(x=>x.Cells[indexImportValue].TextFull!=x.Cells[indexCurrentValue].TextFull);//whole, also where a value is masked
-		}
-
-		private OcrInsScanResponse CreateBlankOcrInsScanResponse() {
-			OcrInsScanResponse result= new OcrInsScanResponse();
-			result.Member=new Member();
-			result.Dependents=new Dependent[0];
-			result.IdNumber=new IdNumber();
-			result.PrescriptionInfo=new PrescriptionInfo();
-			result.Copays=new Copay[0];
-			result.Payer=new Payer();
-			result.Plan=new Plan();
-			return result;
 		}
 
 		private bool DoImport(string fieldName) {
@@ -3662,8 +3546,8 @@ namespace OpenPmsDental {
 			}
 			_listImportRows.Add(CreateSeparator("Pending Insurance"));
 			EFormFields.SetIsHiddenConditFlags(EFormCur.ListEFormFields);
-			List<PatPlan> listPatPlans=PatPlans.Refresh(_patient.PatNum);
-			List<InsPending> listInsPendings=InsPendings.GetForPat(_patient.PatNum);
+			List<PatPlan> listPatPlans=_listPatPlans;
+			List<InsPending> listInsPendings=_formImportRecords.GetInsPendings();
 			for(int i=0;i<listEFormFieldsInsPick.Count;i++) {
 				EFormField eFormField=listEFormFieldsInsPick[i];
 				InsPickImportResult insPickImportResult=EFormImport.GetInsPickImport(EFormCur,eFormField,_family,listPatPlans,listInsPendings);

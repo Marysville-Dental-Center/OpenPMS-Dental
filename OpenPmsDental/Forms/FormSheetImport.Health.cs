@@ -14,9 +14,9 @@ namespace OpenPmsDental {
 
 		private HealthNames GetNames(Type type) {
 			if(!_dictionaryNames.TryGetValue(type,out HealthNames healthNames)) {
-				healthNames=type==typeof(Allergy) ? HealthNames.ForAllergies(Allergies.GetAll(_patient.PatNum,showInactive:true),AllergyDefs.GetAll(includeHidden:true))
-					: type==typeof(Disease) ? HealthNames.ForProblems(Diseases.Refresh(_patient.PatNum,showActiveOnly:false))
-					: HealthNames.ForMedications(MedicationPats.Refresh(_patient.PatNum,includeDiscontinued:true));
+				healthNames=type==typeof(Allergy) ? HealthNames.ForAllergies(_formImportRecords.GetAllergies(showInactive:true),_formImportRecords.GetAllergyDefs())
+					: type==typeof(Disease) ? HealthNames.ForProblems(_formImportRecords.GetDiseases(showActiveOnly:false))
+					: HealthNames.ForMedications(_formImportRecords.GetMedicationPats(includeDiscontinued:true));
 				_dictionaryNames.Add(type,healthNames);
 			}
 			return healthNames;

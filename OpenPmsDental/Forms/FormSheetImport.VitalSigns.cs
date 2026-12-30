@@ -22,7 +22,7 @@ namespace OpenPmsDental {
 			if(EFormCur==null) {
 				return;
 			}
-			List<EFormVitalImport> listImports=EFormVitalSigns.GetImports(EFormCur,Vitalsigns.GetMostRecent(_patient.PatNum));
+			List<EFormVitalImport> listImports=EFormVitalSigns.GetImports(EFormCur,_formImportRecords.GetVitalsign());
 			if(listImports.Count==0) {
 				return;
 			}

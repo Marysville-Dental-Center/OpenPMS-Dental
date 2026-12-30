@@ -21,9 +21,12 @@ namespace OpenPmsDental {
 			PreviewKeyDown+=FrmEFormInsPickExisting_PreviewKeyDown;
 		}
 
+		///<summary>READS-FORMS: set before showing when the choices are read through the OpenPMS API.</summary>
+		public OpenPmsDentalBusiness.Api.ImagesArea.EFormFamily EFormFamily_;
+
 		private void FrmEFormInsPickExisting_Load(object sender,EventArgs e) {
 			Lang.F(this);
-			_listChoices=EFormInsPick.GetExistingChoices(_patNumForm);
+			_listChoices=EFormFamily_==null ? EFormInsPick.GetExistingChoices(_patNumForm) : EFormFamily_.GetExistingChoices();
 			listIns.Items.Clear();
 			listIns.Items.AddList(_listChoices,x => x.Display);
 			int idx=_listChoices.FindIndex(x => x.Value==ValueSelected);

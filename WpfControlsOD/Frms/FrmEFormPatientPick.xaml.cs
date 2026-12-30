@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Windows.Input;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ImagesArea;
 using WpfControls.UI;
 
 namespace OpenPmsDental {
@@ -12,6 +13,8 @@ namespace OpenPmsDental {
 		private long _patNumForm;
 		private long _eFormNum;
 		private List<Patient> _listPatients;
+		///<summary>READS-FORMS: set before showing when the family is read through the OpenPMS API.</summary>
+		public EFormFamily EFormFamily_;
 		///<summary>Set before showing to preselect a person. After OK, the picked PatNum.</summary>
 		public long PatNumSelected;
 
@@ -34,7 +37,10 @@ namespace OpenPmsDental {
 
 		private void FillList() {
 			_listPatients=new List<Patient>();
-			if(_patNumForm!=0) {
+			if(EFormFamily_!=null) {
+				_listPatients=EFormFamily_.GetMembers();
+			}
+			else if(_patNumForm!=0) {
 				Family family=Patients.GetFamily(_patNumForm);
 				_listPatients=family.ListPats.Where(x => x.PatStatus!=PatientStatus.Deleted).ToList();
 			}
@@ -60,6 +66,10 @@ namespace OpenPmsDental {
 				return;
 			}
 			PatNumSelected=frmEFormPatientAdd.PatNumCreated;
+			if(EFormFamily.IsOn && !FormOpenL.TryReadStored(() => EFormFamily_=EFormFamily.Read(_patNumForm))) {
+				IsDialogOK=true;//the person is made and is the one picked; only the list cannot be shown again
+				return;
+			}
 			FillList();
 		}
 

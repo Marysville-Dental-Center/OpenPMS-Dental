@@ -28,7 +28,7 @@ figures belong to their areas; the setup windows of layouts; screening groups wi
 | An eForm (`FrmEFormFillEdit`) | whether somebody changed it, fields; the birth date, for what only a minor's guardian sees | `getEFormWhole`, `getPatient` | nothing |
 | An eForm: insurance, family | coverage of the family and pending insurance to choose, the words for the one chosen; members of the family, and the name of the one chosen | `getInsPlansToChoose` (any module) has the subscriptions; `listInsPendings` needs `FamilyModule` | M2 |
 | Exam Sheets | the patient's exam sheets with all their fields, for the small preview | `listSheets`, then `listSheetFields` with `SheetNums` (Family or Chart) | M7, a wish |
-| Import (`FormSheetImport`) | patient, emergency contact, family's addresses, coverage with plans and carriers, allergies, problems, medications, referral, patient fields, vital signs, pending insurance, scanned insurance cards | none | **M1** |
+| Import (`FormSheetImport`) | patient, emergency contact, family's addresses, coverage with plans and carriers, allergies, problems, medications, referral, patient fields, vital signs, pending insurance, scanned insurance cards | `getPatientFormImport` (M1): section 9 | `DateTStamp` of the medical history |
 | Kiosk (`FormTerminal`) | its own row, the forms in the queue | `getFrontdeskKiosk`, after each `frontdesk.kiosk.updated`; each form with `getSheetWhole` | the kiosk that opens from Patient Forms: M3 |
 | Kiosk Manager | all kiosks, the patient of each, the forms in the queue | `listFrontdeskKiosks` (`Forms`) | the queue of a patient who is on no kiosk yet: M3 |
 | Questionnaire (`FormFormPatEdit`) | the row, its answers, a list of questions that nothing uses | `getFormPat` with `Questions` (Chart or Account, the two that open it) | nothing; the unused question goes |
@@ -134,6 +134,20 @@ to the event themselves.
   appointments and reads for itself. Without an answer no form is made; before, there was always one.
 - **The tooth chart of a referral letter** (`LetterToothCharts`, the toolbar's letter and the automation): `getLetterToothChart` with the layout's number has the work of the day, the marks of the teeth and the ortho
   hardware; the program draws it. The table of the day's work comes with the filling.
+
+## 9. The import, as built
+
+`FormImportRecords` (`OpenPmsDentalBusiness/Api/Patients`) has what the patient's records say, for the window that imports a sheet or an eForm (`FormSheetImport.Reads.cs`): from the database as before, or from one
+answer of `getPatientFormImport`, in the background. The window makes its rows of it by the same code either way. Without an answer it says why and closes.
+
+- **A birth date or a number that the user may not see** isn't in the answer. The API says whether the form has another one (`BirthdateDiffers`, `SSNDiffers`), and that sets the tick. If the form is blank there and
+  the row is imported, the stored value is taken away, as before (`PatientFormSave.HiddenCleared`).
+- **Allergies, medications and problems** are read with their own lists still, in the same background step: whether an eForm had shown an entry goes by the entry's last change, which the answer doesn't have. What the
+  service should add: `DateTStamp` in its `Allergies`, `Problems` and `Medications`. Marked in the code (`FALLBACK until getPatientFormImport.Allergies.DateTStamp`).
+- **What an eForm offers to choose from** (`EFormFamily`, `OpenPmsDentalBusiness/Api/Images`): the persons of the family and its insurance, `getInsPlansToChoose` with `ForForm`. It is asked again each time somebody opens
+  one of the two windows to choose from, and once for the words that a form shows of an earlier choice. What is not of the family any more is asked for by itself through the shared plain readers
+  ([PLAIN-READS](PLAIN-READS.md)); those of pending insurance are routed here (`listInsPendings`, `getInsPending`).
+- **The vital signs** of an eForm go to the API as measures; it finds the codes and the percentile itself, so the birth date isn't asked for.
 
 ## 10. A sheet on paper: the patient's images
 

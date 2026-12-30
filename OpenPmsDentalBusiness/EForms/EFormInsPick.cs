@@ -155,7 +155,7 @@ namespace OpenPmsDentalBusiness {
 				}
 				InsPlan insPlan=InsPlans.GetPlan(insSub.PlanNum,null);
 				string carrierName=insPlan==null ? "" : Carriers.GetName(insPlan.CarrierNum);
-				return carrierName+" ("+Lans.g("EFormInsPick","subscriber")+": "+GetNameFirstLast(insSub.Subscriber)+")";
+				return GetSummary(carrierName,GetNameFirstLast(insSub.Subscriber),isPending:false);
 			}
 			long insPendingNum=GetInsPendingNum(valueString);
 			if(insPendingNum>0) {
@@ -163,10 +163,17 @@ namespace OpenPmsDentalBusiness {
 				if(insPending==null) {
 					return "";
 				}
-				return insPending.CarrierName+" ("+Lans.g("EFormInsPick","subscriber")+": "+GetNameFirstLast(insPending.PatNumSubscriber)+") "
-					+Lans.g("EFormInsPick","(pending)");
+				return GetSummary(insPending.CarrierName,GetNameFirstLast(insPending.PatNumSubscriber),isPending:true);
 			}
 			return "";
+		}
+
+		internal static string GetSummary(string carrierName,string nameSubscriber,bool isPending) {
+			return carrierName+" ("+Lans.g("EFormInsPick","subscriber")+": "+nameSubscriber+")"+(isPending ? " "+Lans.g("EFormInsPick","(pending)") : "");
+		}
+
+		internal static string GetChoiceDisplay(string carrierName,string nameSubscriber,string subscriberID,bool isPending) {
+			return carrierName+" - "+Lans.g("EFormInsPick","subscriber")+": "+nameSubscriber+" - "+Lans.g("EFormInsPick","ID")+": "+subscriberID+(isPending ? " "+Lans.g("EFormInsPick","(pending)") : "");
 		}
 
 		///<summary>The choices for an Existing answer: every subscription of a family member, then the family's pending insurance (one row per distinct
@@ -186,8 +193,7 @@ namespace OpenPmsDentalBusiness {
 				}
 				EFormInsPickChoice choice=new EFormInsPickChoice();
 				choice.Value=ToValueInsSub(listInsSubs[i].InsSubNum);
-				choice.Display=Carriers.GetName(insPlan.CarrierNum)+" - "+Lans.g("EFormInsPick","subscriber")+": "+GetNameFirstLast(listInsSubs[i].Subscriber)
-					+" - "+Lans.g("EFormInsPick","ID")+": "+listInsSubs[i].SubscriberID;
+				choice.Display=GetChoiceDisplay(Carriers.GetName(insPlan.CarrierNum),GetNameFirstLast(listInsSubs[i].Subscriber),listInsSubs[i].SubscriberID,isPending:false);
 				listChoices.Add(choice);
 			}
 			List<InsPending> listInsPendings=InsPendings.GetForPats(family.ListPats.Select(x => x.PatNum).ToList());
@@ -199,8 +205,7 @@ namespace OpenPmsDentalBusiness {
 				listInsPendingsShown.Add(listInsPendings[i]);
 				EFormInsPickChoice choice=new EFormInsPickChoice();
 				choice.Value=ToValueInsPending(listInsPendings[i].InsPendingNum);
-				choice.Display=listInsPendings[i].CarrierName+" - "+Lans.g("EFormInsPick","subscriber")+": "+GetNameFirstLast(listInsPendings[i].PatNumSubscriber)
-					+" - "+Lans.g("EFormInsPick","ID")+": "+listInsPendings[i].SubscriberID+" "+Lans.g("EFormInsPick","(pending)");
+				choice.Display=GetChoiceDisplay(listInsPendings[i].CarrierName,GetNameFirstLast(listInsPendings[i].PatNumSubscriber),listInsPendings[i].SubscriberID,isPending:true);
 				choice.IsPending=true;
 				listChoices.Add(choice);
 			}

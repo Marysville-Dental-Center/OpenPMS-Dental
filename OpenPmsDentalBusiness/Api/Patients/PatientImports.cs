@@ -38,6 +38,8 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 		public List<(string name,string value)> PatFields { get; set; }=new List<(string,string)>();
 		///<summary>The source the patient was referred from, 0 for none.</summary>
 		public long ReferralNum { get; set; }
+		///<summary>READS-FORMS: the birth date or the Social Security number, by its column, which the user may not see and which the form takes away. Without the stored value nobody here can tell that as a change.</summary>
+		public List<string> HiddenCleared { get; set; }=new List<string>();
 		///<summary>The medical history and vital signs of the form, saved last in the same save, once the chart's clinical records are saved through the API too; null when
 		///they are not. Not for EFormAuto.</summary>
 		public ImportHealthHistoryRequest? Health { get; set; }
@@ -107,6 +109,12 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 			JsonObject jsonObjectBody=new JsonObject { ["Source"]=patientFormSave.Source.ToString(),
 				[patientFormSave.Source==PatientFormSource.Sheet ? "SheetNum" : "EFormNum"]=patientFormSave.FormNum };
 			AddRow(jsonObjectBody,"Patient",patientFormSave.Patient,patientFormSave.PatientOld,_hashSetPatientColumns,"patient",isCompared);
+			foreach(string column in patientFormSave.HiddenCleared) {
+				if(!jsonObjectBody.ContainsKey("Patient")) {
+					jsonObjectBody["Patient"]=new JsonObject();
+				}
+				jsonObjectBody["Patient"]![column]=column==nameof(Patient.SSN) ? "" : null;
+			}
 			if(patientFormSave.PatientNote!=null && patientFormSave.PatientNoteOld!=null) {
 				AddRow(jsonObjectBody,"Note",patientFormSave.PatientNote,patientFormSave.PatientNoteOld,_arrayNoteColumns,"patient's note",isCompared);
 			}

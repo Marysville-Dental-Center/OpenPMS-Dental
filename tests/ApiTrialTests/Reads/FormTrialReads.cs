@@ -10,7 +10,14 @@ using CodeBase;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.ImagesArea;
+using OpenPmsDentalBusiness.Api.PatientsArea;
 using OpenPmsDentalBusiness.Api.SetupLists;
+using Carrier=OpenPmsDentalBusiness.Carrier;
+using InsPlan=OpenPmsDentalBusiness.InsPlan;
+using InsSub=OpenPmsDentalBusiness.InsSub;
+using Patient=OpenPmsDentalBusiness.Patient;
+using PatPlan=OpenPmsDentalBusiness.PatPlan;
+using Vitalsign=OpenPmsDentalBusiness.Vitalsign;
 
 namespace ApiTrialTests.Reads {
 	public static class FormTrialReads {
@@ -32,6 +39,7 @@ namespace ApiTrialTests.Reads {
 				Cases=x => MakeSheets(x,"ShowInTerminal=0 AND (IsDeleted=1 OR SheetType="+(int)SheetTypeEnum.Rx+")") };
 			yield return new ReadTrial("A new sheet, filled") { Covers=new[] { "SheetFiller.FillFields" },Operations=new[] { ApiOperations.FillSheet },Rights=_arrayRights,Cases=MakeFilled };
 			yield return new ReadTrial("A new eForm, filled") { Covers=new[] { "EFormFiller.TranslateAndFill" },Operations=new[] { ApiOperations.FillEForm },Rights=_arrayRights,Cases=MakeFilledEForms };
+			yield return new ReadTrial("The import of a form, what the patient's records say") { Operations=new[] { ApiOperations.GetPatientFormImport },Rights=_arrayRights,Cases=MakeImports };
 			yield return new ReadTrial("A whole eForm") { Covers=new[] { "EForms.GetEForm" },Operations=new[] { ApiOperations.GetEFormWhole },Rights=_arrayRights,
 				Cases=x => x.GetNums("SELECT EFormNum FROM eformfield GROUP BY EFormNum ORDER BY COUNT(*) DESC,EFormNum LIMIT 5").Concat(x.GetNums("SELECT EFormNum FROM eform ORDER BY EFormNum DESC LIMIT 5")).Append(NONE).Distinct()
 					.Select(eFormNum => new ReadCase("EFormNum "+eFormNum,() => ShowEForm(EForms.GetEForm(eFormNum))) { Rules=new ReadRules { Keys={ [TABLE+"Fields"]="EFormFieldNum" } } }) };
@@ -61,6 +69,61 @@ namespace ApiTrialTests.Reads {
 				}
 			}
 			return new DataSet { Tables={ ImagesReads.MakeRows("Fields",sheet.SheetFields) } };//the sheet itself has the time at which it was made
+		}
+
+		///<summary>Their newest sheet, or eForm. Where nothing was read of a scanned card, both ways have it blank.</summary>
+		private static IEnumerable<ReadCase> MakeImports(ReadData readData) {
+			foreach(long patNum in GetPatNumsToFill(readData)) {
+				long sheetNum=readData.GetNums("SELECT SheetNum FROM sheet WHERE PatNum="+patNum+" AND IsDeleted=0 ORDER BY SheetNum DESC LIMIT 1").FirstOrDefault();
+				long eFormNum=readData.GetNums("SELECT EFormNum FROM eform WHERE PatNum="+patNum+" ORDER BY EFormNum DESC LIMIT 1").FirstOrDefault();
+				if(sheetNum!=0 || eFormNum!=0) {
+					yield return new ReadCase("PatNum "+patNum,() => ShowImport(FormImportRecords.FromDatabase(patNum,ReadCard),patNum),
+						() => ShowImport(FormImportRecords.Read(patNum,sheetNum,sheetNum==0 ? eFormNum : 0,isHealth:false),patNum));
+				}
+			}
+		}
+
+		///<summary>As the window has it, without the picture.</summary>
+		private static FormImportCard? ReadCard(OpenPmsDentalBusiness.Document document) {
+			return document.ImageCaptureType==EnumOcrCaptureType.Miscellaneous ? null : new FormImportCard(document.ImageCaptureType,null,string.IsNullOrEmpty(document.OcrResponseData) ? null
+				: Newtonsoft.Json.JsonConvert.DeserializeObject<OcrInsScanResponse>(document.OcrResponseData));
+		}
+
+		///<summary>What the window shows of it, by the names of its rows. The birth date and the number are compared by the API itself.</summary>
+		private static DataTable ShowImport(FormImportRecords formImportRecords,long patNum) {
+			DataTable table=new DataTable();
+			table.Columns.Add("What");
+			table.Columns.Add("Value");
+			void Add(string what,object? value) {
+				table.Rows.Add(what,value?.ToString()??"");
+			}
+			Patient patient=formImportRecords.Patient;
+			foreach(string column in new[] { "LName","FName","MiddleI","Preferred","Gender","Position","WkPhone","WirelessPhone","Email","PreferContactMethod","PreferConfirmMethod","PreferRecallMethod","StudentStatus",
+				"Address","Address2","City","State","Zip","HmPhone","PatStatus" })
+			{
+				Add(column,typeof(Patient).GetField(column)!.GetValue(patient));
+			}
+			Add("ICE",formImportRecords.PatientNote.ICEName+" "+formImportRecords.PatientNote.ICEPhone);
+			Add("Same address",formImportRecords.IsAddressSameForFamily);
+			Add("Family",string.Join(";",formImportRecords.Family.ListPats.Select(x => x.PatNum+" "+x.GetNameFL()+" "+x.PatStatus).OrderBy(x => x,StringComparer.Ordinal)));
+			foreach(PatPlan patPlan in formImportRecords.ListPatPlans) {
+				InsSub insSub=InsSubs.GetSub(patPlan.InsSubNum,formImportRecords.ListInsSubs);
+				Add("Coverage "+patPlan.Ordinal,patPlan.PatPlanNum+" "+patPlan.Relationship+" "+insSub.SubscriberID+" "+formImportRecords.Family.GetNameInFamFirst(insSub.Subscriber));
+				if(InsPlans.GetPlan(insSub.PlanNum,formImportRecords.ListInsPlans) is InsPlan insPlan) {
+					Carrier carrier=formImportRecords.GetCarrier(insPlan);
+					Add("Plan "+patPlan.Ordinal,insPlan.GroupName+" "+insPlan.GroupNum+" "+carrier.CarrierNum+" "+carrier.CarrierName+" "+carrier.Phone+" "+formImportRecords.GetEmployer(insPlan).EmpName);
+				}
+			}
+			Add("Pending",string.Join(";",formImportRecords.GetInsPendings().Select(x => x.InsPendingNum+" "+x.Ordinal+" "+x.CarrierName)));
+			Add("Referral",formImportRecords.GetReferral()?.ReferralNum);
+			Vitalsign? vitalsign=formImportRecords.GetVitalsign();
+			Add("Vital signs",vitalsign==null ? "" : vitalsign.VitalsignNum+" "+vitalsign.Height+" "+vitalsign.Weight+" "+vitalsign.BpSystolic+" "+vitalsign.BpDiastolic+" "+vitalsign.Pulse);
+			foreach(FormImportCard formImportCard in formImportRecords.ListCards.OrderBy(x => x.ImageCaptureType)) {
+				OcrInsScanResponse? read=formImportCard.Read;
+				Add(formImportCard.ImageCaptureType.ToString(),read==null ? "" : read.Member?.Name+"|"+read.Member?.Employer+"|"+read.IdNumber?.Prefix+read.IdNumber?.Number+"|"+read.Insurer+"|"+read.Payer?.PhoneNumber
+					+"|"+read.GroupNumber);
+			}
+			return table;
 		}
 
 		private static IEnumerable<ReadCase> MakeFilledEForms(ReadData readData) {

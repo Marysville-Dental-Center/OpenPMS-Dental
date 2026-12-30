@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -18,7 +19,9 @@ using System.Windows.Threading;
 using System.Xml;
 using Newtonsoft.Json;
 using OpenPmsDental.Drawing;
+using OpenPmsDentalBusiness.Api.ImagesArea;
 using CodeBase;
+using Task=System.Threading.Tasks.Task;
 
 namespace OpenPmsDental {
 	/*
@@ -2264,7 +2267,7 @@ namespace OpenPmsDental {
 				textBox.IsUnderline=true;
 			}
 			if(!IsSetupMode){
-				textBox.Text=GetPatientListName(EFormInsPick.GetPatNumPicked(eFormField));
+				ShowPatientListName(textBox,eFormField);
 			}
 			gridRow.Children.Add(textBox);
 			WpfControls.UI.Button button=new WpfControls.UI.Button();
@@ -2280,14 +2283,19 @@ namespace OpenPmsDental {
 				return;
 			}
 			button.Click+=(sender,e)=>{
+				if(!TryReadFamily(GetPatNumForm(eFormField),out EFormFamily eFormFamily)){
+					return;
+				}
 				FrmEFormPatientPick frmEFormPatientPick=new FrmEFormPatientPick(GetPatNumForm(eFormField),eFormField.EFormNum);
+				frmEFormPatientPick.EFormFamily_=eFormFamily;
 				frmEFormPatientPick.PatNumSelected=EFormInsPick.GetPatNumPicked(eFormField);
 				frmEFormPatientPick.ShowDialog();
+				KeepFamily(frmEFormPatientPick.EFormFamily_);//with a person who was added there
 				if(!frmEFormPatientPick.IsDialogOK){
 					return;
 				}
 				eFormField.ValueString=frmEFormPatientPick.PatNumSelected.ToString();
-				textBox.Text=GetPatientListName(frmEFormPatientPick.PatNumSelected);
+				ShowPatientListName(textBox,eFormField);
 				ClearSignatures();
 			};
 		}
@@ -2358,8 +2366,12 @@ namespace OpenPmsDental {
 					else{
 						FrmEFormInsPickExisting frmEFormInsPickExisting=new FrmEFormInsPickExisting(GetPatNumForm(eFormField));
 						frmEFormInsPickExisting.ValueSelected=EFormInsPick.IsExisting(valueOld) ? valueOld : "";
-						frmEFormInsPickExisting.ShowDialog();
-						if(frmEFormInsPickExisting.IsDialogOK){
+						bool isRead=TryReadFamily(GetPatNumForm(eFormField),out EFormFamily eFormFamily);
+						if(isRead){
+							frmEFormInsPickExisting.EFormFamily_=eFormFamily;
+							frmEFormInsPickExisting.ShowDialog();
+						}
+						if(isRead && frmEFormInsPickExisting.IsDialogOK){
 							eFormField.ValueString=frmEFormInsPickExisting.ValueSelected;
 						}
 						else{//put the radio buttons back the way they were
@@ -2380,10 +2392,76 @@ namespace OpenPmsDental {
 
 		///<summary>Shows what an Existing Ins Pick answer refers to: carrier and subscriber name, read live. Hidden for None and New.</summary>
 		private void SetInsPickSummary(WpfControls.UI.Label labelSummary,EFormField eFormField){
-			string summary=EFormInsPick.GetExistingSummary(eFormField.ValueString);
-			labelSummary.Text=summary;
-			labelSummary.Visible=summary!="";
+			ShowOfFamily(eFormField,EFormInsPick.IsExisting(eFormField.ValueString),(eFormFamily,value)=>eFormFamily.GetSummary(value),EFormInsPick.GetExistingSummary,summary=>{
+				labelSummary.Text=summary;
+				labelSummary.Visible=summary!="";
+			});
 		}
+
+		#region The family, through the OpenPMS API
+		///<summary>READS-FORMS: what the last question for the form's family answers, or will answer. Null: nothing asked yet, or no answer.</summary>
+		private Task<EFormFamily> _taskEFormFamily;
+
+		///<summary>Before a window to choose from is opened: as it is now. False when there is no answer, which the user was told. Null in eFormFamily: the window reads the database.</summary>
+		private bool TryReadFamily(long patNumForm,out EFormFamily eFormFamily){
+			eFormFamily=null;
+			if(!EFormFamily.IsOn || patNumForm==0){
+				return true;
+			}
+			EFormFamily eFormFamilyRead=null;
+			if(!FormOpenL.TryReadStored(()=>eFormFamilyRead=EFormFamily.Read(patNumForm))){
+				return false;
+			}
+			eFormFamily=eFormFamilyRead;
+			KeepFamily(eFormFamily);
+			return true;
+		}
+
+		private void KeepFamily(EFormFamily eFormFamily){
+			if(eFormFamily!=null){
+				_taskEFormFamily=Task.FromResult(eFormFamily);
+			}
+		}
+
+		///<summary>Shows the words for a field's answer, a person or an insurance of the family. Through the API they come as soon as it answers; what is not of the family any more is asked for by itself.
+		///Without an answer they stay empty.</summary>
+		private async void ShowOfFamily(EFormField eFormField,bool hasAnswer,Func<EFormFamily,string,string> funcOfFamily,Func<string,string> funcByItself,Action<string> actionShow){
+			string value=eFormField.ValueString??"";
+			if(!EFormFamily.IsOn){
+				actionShow(funcByItself(value));
+				return;
+			}
+			if(!hasAnswer){
+				actionShow("");
+				return;
+			}
+			long patNumForm=GetPatNumForm(eFormField);
+			if(_taskEFormFamily==null && patNumForm!=0){
+				_taskEFormFamily=Task.Run(()=>EFormFamily.Read(patNumForm));
+			}
+			Task<EFormFamily> task=_taskEFormFamily;
+			string text=task!=null && task.Status==TaskStatus.RanToCompletion ? funcOfFamily(task.Result,value) : "";
+			actionShow(text);
+			if(text!=""){
+				return;//at once, also for a page that is drawn to be printed
+			}
+			try{
+				text=await Task.Run(async ()=>{
+					string textOfFamily=task==null ? "" : funcOfFamily(await task,value);
+					return textOfFamily=="" ? funcByItself(value) : textOfFamily;
+				});
+				if((eFormField.ValueString??"")==value){//nobody chose another meanwhile
+					actionShow(text);
+				}
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex){
+				OpenPmsDentalBusiness.Api.ApiLog.Write("eForm: the person or the insurance of a field could not be shown: "+ex.ToLogLine());
+				if(_taskEFormFamily==task){
+					_taskEFormFamily=null;//the next one asks again
+				}
+			}
+		}
+		#endregion The family, through the OpenPMS API
 
 		///<summary>The label of a Patient List or Ins Pick field with the red star for required and, in setup, the conditional markers.</summary>
 		private WpfControls.UI.Label CreateFieldLabel(EFormField eFormField,string strLabel,bool isParentAllowed){
@@ -2444,8 +2522,9 @@ namespace OpenPmsDental {
 		}
 
 		///<summary>First and last name only, since the patient may be filling at a kiosk.</summary>
-		private string GetPatientListName(long patNum){
-			return EFormInsPick.GetNameFirstLast(patNum);
+		private void ShowPatientListName(WpfControls.UI.TextBox textBox,EFormField eFormField){
+			long patNum=EFormInsPick.GetPatNumPicked(eFormField);
+			ShowOfFamily(eFormField,patNum!=0,(eFormFamily,_)=>eFormFamily.GetNameFirstLast(patNum),_=>EFormInsPick.GetNameFirstLast(patNum),x=>textBox.Text=x);
 		}
 
 		private void AddPageBreak(Border borderBox,EFormField eFormField) {

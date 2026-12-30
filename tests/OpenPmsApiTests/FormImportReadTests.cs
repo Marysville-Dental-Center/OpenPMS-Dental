@@ -1,0 +1,330 @@
+// READS-FORMS (docs/port-notes/READS-FORMS.md, section 9): the window that imports a filled form, with the patient's records from a scratch database and from the stand-in of the API: the same rows; a birth date and a
+// number that the user may not see; and no answer. Synthetic data only.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Text.Json.Nodes;
+using System.Windows.Forms;
+using BPROCTests;
+using GroupNoteTests;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using OpenPmsDental;
+using OpenPmsDental.UI;
+using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.PatientsArea;
+using OpenPmsDentalBusiness.Api.Rows;
+using static OpenPmsApi.Tests.ListWindowRig;
+using Allergy=OpenPmsDentalBusiness.Allergy;
+using AllergyDef=OpenPmsDentalBusiness.AllergyDef;
+using Carrier=OpenPmsDentalBusiness.Carrier;
+using Crud=OpenPmsDentalBusiness.Crud;
+using EForm=OpenPmsDentalBusiness.EForm;
+using EFormField=OpenPmsDentalBusiness.EFormField;
+using Employer=OpenPmsDentalBusiness.Employer;
+using InsPending=OpenPmsDentalBusiness.InsPending;
+using InsPlan=OpenPmsDentalBusiness.InsPlan;
+using InsSub=OpenPmsDentalBusiness.InsSub;
+using PatField=OpenPmsDentalBusiness.PatField;
+using PatFieldDef=OpenPmsDentalBusiness.PatFieldDef;
+using Patient=OpenPmsDentalBusiness.Patient;
+using PatientNote=OpenPmsDentalBusiness.PatientNote;
+using PatPlan=OpenPmsDentalBusiness.PatPlan;
+using RefAttach=OpenPmsDentalBusiness.RefAttach;
+using Referral=OpenPmsDentalBusiness.Referral;
+using Sheet=OpenPmsDentalBusiness.Sheet;
+using SheetField=OpenPmsDentalBusiness.SheetField;
+using Vitalsign=OpenPmsDentalBusiness.Vitalsign;
+
+namespace OpenPmsApi.Tests {
+	[TestClass]
+	public class FormImportReadTests {
+		private const BindingFlags MEMBER=BindingFlags.Instance|BindingFlags.Static|BindingFlags.NonPublic|BindingFlags.Public;
+		private const long FORM_NUM=71;
+		private static readonly string _dbName=ScratchDb.NewName();
+		private static string? _skipReason;
+		private static string _folderTemp="";
+		private static Patient _patient=null!;
+		private static Patient _patientMember=null!;
+		private static Patient _patientOutside=null!;
+		private static PatPlan _patPlan=null!;
+		private static InsSub _insSub=null!;
+		private static InsPlan _insPlan=null!;
+		private static Carrier _carrier=null!;
+		private static Referral _referral=null!;
+		private static PatField _patField=null!;
+		private static Vitalsign _vitalsign=null!;
+		private static InsPending _insPending=null!;
+
+		#region The practice
+		[ClassInitialize]
+		public static void ClassInitialize(TestContext testContext) {
+			_skipReason=ScratchDb.GetSkipReason();
+			if(_skipReason!=null) {
+				return;
+			}
+			if(!Prefs.DictIsNull()) {
+				Prefs.ClearCache();
+			}
+			_folderTemp=Directory.CreateTempSubdirectory("OpmsFormImport").FullName;
+			LocalWindowSizes.PathOverride=Path.Combine(_folderTemp,"WindowSizes.txt");//not this computer's own
+			ScratchDb.Create(_dbName);
+			_patient=AddPatient("Alex",0,x => { x.Birthdate=new DateTime(1984,10,12);x.SSN="000001234";x.Address="1 Sample St";x.City="Testville";x.State="CA";x.Zip="90001";x.HmPhone="(555)555-0101";
+				x.Email="alex@example.com";x.WkPhone="(555)555-0102"; });
+			_patientMember=AddPatient("Robin",_patient.PatNum,x => x.Address="2 Other St");
+			_patientOutside=AddPatient("Kim",0,_ => { });
+			PatientNotes.Refresh(_patient.PatNum,_patient.PatNum);
+			DataCore.NonQ("UPDATE patientnote SET ICEName='Robin Sample',ICEPhone='(555)555-0109' WHERE PatNum="+_patient.PatNum);
+			_carrier=new Carrier { CarrierName="Sample Dental",Phone="(555)555-0199" };
+			_carrier.CarrierNum=Crud.CarrierCrud.Insert(_carrier);
+			long employerNum=Crud.EmployerCrud.Insert(new Employer { EmpName="Sample Works" });
+			_insPlan=new InsPlan { CarrierNum=_carrier.CarrierNum,EmployerNum=employerNum,GroupName="Sample group",GroupNum="G-1",PlanType="" };
+			_insPlan.PlanNum=Crud.InsPlanCrud.Insert(_insPlan);
+			_insSub=new InsSub { PlanNum=_insPlan.PlanNum,Subscriber=_patientOutside.PatNum,SubscriberID="ID1" };
+			_insSub.InsSubNum=Crud.InsSubCrud.Insert(_insSub);
+			_patPlan=new PatPlan { PatNum=_patient.PatNum,InsSubNum=_insSub.InsSubNum,Ordinal=1,Relationship=Relat.Child };
+			_patPlan.PatPlanNum=Crud.PatPlanCrud.Insert(_patPlan);
+			_referral=new Referral { LName="Referrer",FName="Pat" };
+			_referral.ReferralNum=Crud.ReferralCrud.Insert(_referral);
+			Crud.RefAttachCrud.Insert(new RefAttach { PatNum=_patient.PatNum,ReferralNum=_referral.ReferralNum,RefType=ReferralType.RefFrom,ItemOrder=1 });
+			Crud.PatFieldDefCrud.Insert(new PatFieldDef { FieldName="Pharmacy",FieldType=PatFieldType.Text });
+			_patField=new PatField { PatNum=_patient.PatNum,FieldName="Pharmacy",FieldValue="Corner" };
+			_patField.PatFieldNum=Crud.PatFieldCrud.Insert(_patField);
+			_vitalsign=new Vitalsign { PatNum=_patient.PatNum,DateTaken=new DateTime(2026,3,4),Height=66,Weight=150.5f,Pulse=70 };
+			_vitalsign.VitalsignNum=Crud.VitalsignCrud.Insert(_vitalsign);
+			_insPending=new InsPending { PatNum=_patient.PatNum,PatNumSubscriber=_patient.PatNum,Ordinal=2,CarrierName="Pending Dental",SubscriberID="P1" };
+			_insPending.InsPendingNum=Crud.InsPendingCrud.Insert(_insPending);
+			long allergyDefNum=Crud.AllergyDefCrud.Insert(new AllergyDef { Description="Sample latex",IsHidden=true });
+			Crud.AllergyCrud.Insert(new Allergy { PatNum=_patient.PatNum,AllergyDefNum=allergyDefNum,StatusIsActive=true });
+			Crud.MedicationPatCrud.Insert(new MedicationPat { PatNum=_patient.PatNum,MedDescript="Samplecillin",PatNote="5 mg" });
+			Cache.Refresh(InvalidType.AllLocal);
+		}
+
+		[ClassCleanup]
+		public static void ClassCleanup() {
+			LocalWindowSizes.PathOverride=null;
+			if(_skipReason==null) {
+				ScratchDb.Drop(_dbName);
+				Directory.Delete(_folderTemp,recursive:true);
+			}
+		}
+
+		[TestInitialize]
+		public void TestInitialize() {
+			if(_skipReason!=null) {
+				Assert.Inconclusive(_skipReason);
+			}
+		}
+
+		private static Patient AddPatient(string fName,long guarantor,Action<Patient> actionSet) {
+			Patient patient=new Patient { LName="Sample",FName=fName,PatStatus=PatientStatus.Patient,Guarantor=guarantor };
+			actionSet(patient);
+			patient.PatNum=Crud.PatientCrud.Insert(patient);
+			if(guarantor==0) {
+				patient.Guarantor=patient.PatNum;
+				Crud.PatientCrud.Update(patient);
+			}
+			return patient;
+		}
+
+		private static JsonObject MakeNames(Patient patient,bool isMember) {
+			JsonObject jsonObject=new JsonObject { ["PatNum"]=patient.PatNum,["LName"]=patient.LName,["FName"]=patient.FName,["MiddleI"]="",["Preferred"]="" };
+			if(isMember) {
+				jsonObject["PatStatus"]=patient.PatStatus.ToString();
+			}
+			return jsonObject;
+		}
+
+		///<summary>getPatientFormImport. isHidden: for a user who may see neither the birth date nor the number.</summary>
+		private static JsonObject MakeAnswer(bool isHidden) {
+			JsonObject jsonObjectWhole=ApiRowValues.ToJson(ApiRowTables.Get<Patient>(),Crud.PatientCrud.SelectOne(_patient.PatNum));
+			JsonObject jsonObjectPatient=new JsonObject();
+			foreach(string column in new[] { "PatStatus","LName","FName","MiddleI","Preferred","Gender","Position","Birthdate","SSN","WkPhone","WirelessPhone","Email","PreferContactMethod","PreferConfirmMethod",
+				"PreferRecallMethod","StudentStatus","Address","Address2","City","State","Zip","HmPhone" })
+			{
+				jsonObjectPatient[column]=jsonObjectWhole[column]?.DeepClone()??(column=="Birthdate" ? null : "");
+			}
+			if(isHidden) {
+				jsonObjectPatient.Remove("Birthdate");
+				jsonObjectPatient["SSN"]="xxxxx1234";
+			}
+			JsonObject jsonObject=new JsonObject { ["PatNum"]=_patient.PatNum,["Patient"]=jsonObjectPatient,["Note"]=new JsonObject { ["ICEName"]="Robin Sample",["ICEPhone"]="(555)555-0109" },
+				["IsAddressSameForFamily"]=false,["Members"]=new JsonArray(MakeNames(_patient,true),MakeNames(_patientMember,true)),["OtherPatients"]=new JsonArray(MakeNames(_patientOutside,false)),
+				["Coverages"]=new JsonArray(new JsonObject { ["PatPlanNum"]=_patPlan.PatPlanNum,["Ordinal"]=1,["Relationship"]="Child",["InsSubNum"]=_insSub.InsSubNum,["Subscriber"]=_patientOutside.PatNum,
+					["SubscriberID"]="ID1",["PlanNum"]=_insPlan.PlanNum,["GroupName"]="Sample group",["GroupNum"]="G-1",["CarrierNum"]=_carrier.CarrierNum,["CarrierName"]="Sample Dental",
+					["CarrierPhone"]="(555)555-0199",["EmployerNum"]=_insPlan.EmployerNum,["EmployerName"]="Sample Works" }),
+				["InsPendings"]=new JsonArray(ApiRowValues.ToJson(ApiRowTables.Get<InsPending>(),_insPending)),["InsuranceCards"]=new JsonArray(),["Allergies"]=new JsonArray(),["Problems"]=new JsonArray(),
+				["Medications"]=new JsonArray(),["ReferredFrom"]=new JsonObject { ["RefAttachNum"]=1,["ReferralNum"]=_referral.ReferralNum },
+				["PatFields"]=new JsonArray(new JsonObject { ["PatFieldNum"]=_patField.PatFieldNum,["FieldName"]="Pharmacy",["FieldValue"]="Corner" }),
+				["Vitalsign"]=new JsonObject { ["VitalsignNum"]=_vitalsign.VitalsignNum,["DateTaken"]="2026-03-04",["Height"]=66,["Weight"]=150.5,["BpSystolic"]=null,["BpDiastolic"]=null,["Pulse"]=70 },
+				["Covers"]=new JsonObject { ["PatNums"]=new JsonArray(_patient.PatNum) } };
+			jsonObject["BirthdateDiffers"]=true;//the forms here have others
+			jsonObject["SSNDiffers"]=true;
+			return jsonObject;
+		}
+		#endregion The practice
+
+		#region The forms
+		private static readonly (string name,string value)[] _arrayTyped=new[] { ("LName","Sample"),("FName","Alexis"),("Birthdate","10/13/1984"),("SSN","000-00-5678"),("WkPhone","(555)555-0102"),
+			("Email","alexis@example.com"),("Address","3 New St"),("City","Testville"),("State","CA"),("Zip","90001"),("HmPhone","(555)555-0101"),("referredFrom","Someone else"),("ICEName","Kim"),
+			("ICEPhone","(555)555-0109"),("ins1SubscriberNameF","Kim"),("ins1SubscriberID","ID2"),("ins1CarrierName","Sample Dental"),("ins1CarrierPhone","(555)555-0199"),("ins1EmployerName","Sample Works"),
+			("ins1GroupName","Other group"),("ins1GroupNum","G-1"),("ins2SubscriberID","ID3") };
+
+		private static Sheet MakeSheet() {
+			return new Sheet { SheetNum=FORM_NUM,SheetType=SheetTypeEnum.PatientForm,PatNum=_patient.PatNum,DateTimeSheet=DateTime.Now,Description="Registration",
+				SheetFields=_arrayTyped.Select((x,i) => new SheetField { SheetFieldNum=i+1,FieldType=SheetFieldType.InputField,FieldName=x.name,FieldValue=x.value }).ToList() };
+		}
+
+		private static EFormField Field(string dbLink,string value,EnumEFormFieldType enumEFormFieldType=EnumEFormFieldType.TextField,string label="") {
+			return new EFormField { FieldType=enumEFormFieldType,DbLink=dbLink,ValueString=value,ValueLabel=label,ConditionalParent="",ConditionalValue="",PickListVis="",PickListVisEnglish="" };
+		}
+
+		private static EForm MakeEForm() {
+			List<EFormField> listEFormFields=_arrayTyped.Where(x => !x.name.StartsWith("ins",StringComparison.Ordinal)).Select(x => Field(x.name,x.value)).ToList();
+			listEFormFields.AddRange(new[] { Field("allergiesOther","Sample dust"),Field("allergy:Sample latex","",EnumEFormFieldType.CheckBox),Field("problemsOther","Sample asthma"),
+				Field("","[{\"MedName\":\"Samplecillin\",\"StrengthFreq\":\"10 mg\"}]",EnumEFormFieldType.MedicationList,Newtonsoft.Json.JsonConvert.SerializeObject(new EFormMedListLayout())),
+				Field(EFormPatFields.PREFIX+"Pharmacy","Main Street"),Field(EFormVitalSigns.DBLINK_WEIGHT,"152"),
+				Field(EFormInsPick.DBLINK_INS2,EFormInsPick.ToValueInsPending(_insPending.InsPendingNum),EnumEFormFieldType.InsPick,"Second insurance") });
+			return new EForm { EFormNum=FORM_NUM,PatNum=_patient.PatNum,Description="Registration",DateTimeShown=DateTime.Now.AddMinutes(1),ListEFormFields=listEFormFields };
+		}
+
+		private static string PathImport => "/api/v1/patients/"+_patient.PatNum+"/FormImport";
+
+		private static FormSheetImport MakeWindow(bool isEForm) {
+			System.Threading.SynchronizationContext.SetSynchronizationContext(new WindowsFormsSynchronizationContext());//what an await comes back to; the thread ends with the window
+			return isEForm ? new FormSheetImport { EFormCur=MakeEForm() } : new FormSheetImport { SheetCur=MakeSheet() };
+		}
+
+		private static string GetText(FormSheetImport form) {
+			GridOD grid=WindowRig.Get<GridOD>(form,"gridMain");
+			WaitUntil(() => grid.ListGridRows.Count>0,"the rows");
+			return string.Join("\n",GetRows(grid));
+		}
+		#endregion The forms
+
+		///<summary>Every row, with what is stored, entered and ticked. The API is asked once for the window.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void TheRows_AreTheSame_BothWays() {
+			foreach(bool isEForm in new[] { false,true }) {
+				string[] arrayTexts=new string[2];
+				for(int i=0;i<2;i++) {
+					using ListWindowRig rig=new ListWindowRig(_dbName,ApiArea.Patients,i==1);
+					string asked="";
+					if(i==1) {
+						rig.Practice.DictLists[PathImport]=x => {
+							asked+=string.Join("&",x.Select(y => y.Key+"="+y.Value));
+							return MakeAnswer(isHidden:false);
+						};
+					}
+					CollectionAssert.AreEqual(Array.Empty<string>(),InWindow(() => MakeWindow(isEForm),"FormSheetImport_Load",form => arrayTexts[i]=GetText(form)));
+					if(i==1) {
+						Assert.AreEqual((isEForm ? "EFormNum=" : "SheetNum=")+FORM_NUM,asked);
+					}
+				}
+				Assert.AreEqual(arrayTexts[0],arrayTexts[1]);
+				foreach(string part in isEForm ? new[] { "Pat Referrer","Corner|Main Street","150.5|152","Sample latex","Samplecillin (5 mg)","Pending Dental","Robin Sample|Kim" }
+					: new[] { "1 Sample St|3 New St|3 New St|X","Pat Referrer","Subscriber|Kim|Kim|","Sample Dental|Sample Dental|","Employer|Sample Works|Sample Works|","Sample group|Other group","ID1|ID2" })
+				{
+					StringAssert.Contains(arrayTexts[1],part);
+				}
+			}
+		}
+
+		///<summary>For a user who may see neither: the API says that they differ, the window has a mask, and a form that is blank there takes them away only when it is imported.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void ABirthDateAndANumberThatTheUserMayNotSee_AreComparedByTheApi() {
+			foreach((string value,bool differs) in new[] { ("",true),("same",false) }) {
+				using ListWindowRig rig=new ListWindowRig(_dbName,ApiArea.Patients,isApi:true);
+				rig.Practice.DictLists[PathImport]=_ => {
+					JsonObject jsonObject=MakeAnswer(isHidden:true);
+					jsonObject["BirthdateDiffers"]=differs;
+					jsonObject["SSNDiffers"]=differs;
+					return jsonObject;
+				};
+				InWindow(() => {
+					FormSheetImport form=MakeWindow(isEForm:false);
+					form.SheetCur.SheetFields.Find(x => x.FieldName=="Birthdate")!.FieldValue=value=="" ? "" : "10/12/1984";
+					form.SheetCur.SheetFields.Find(x => x.FieldName=="SSN")!.FieldValue=value=="" ? "" : "000001234";
+					return form;
+				},"FormSheetImport_Load",form => {
+					GetText(form);
+					List<GridRow> listRows=WindowRig.Get<GridOD>(form,"gridMain").ListGridRows.Where(x => x.Cells[0].Text=="Birthdate" || x.Cells[0].Text=="SSN").ToList();
+					Assert.AreEqual(2,listRows.Count);
+					foreach(GridRow gridRow in listRows) {
+						Assert.AreEqual(differs ? "X" : "",gridRow.Cells[4].Text,gridRow.Cells[0].Text);
+						StringAssert.StartsWith(gridRow.Cells[1].Text,"xx",gridRow.Cells[0].Text);
+					}
+					List<string> listCleared=(List<string>)typeof(FormSheetImport).GetMethod("GetHiddenCleared",MEMBER)!.Invoke(form,null)!;
+					Assert.AreEqual(differs ? "Birthdate,SSN" : "",string.Join(",",listCleared));
+					Patient patientOld=WindowRig.Get<Patient>(form,"_patientOld");
+					PatientFormSave patientFormSave=new PatientFormSave(form,PatientFormSource.Sheet,FORM_NUM,patientOld.Copy(),patientOld) { HiddenCleared=listCleared };
+					JsonObject jsonObjectBody=(JsonObject)typeof(PatientImports).GetMethod("ToBody",MEMBER)!.Invoke(null,new object[] { patientFormSave,false })!;
+					Assert.AreEqual(differs ? "{\"Birthdate\":null,\"SSN\":\"\"}" : null,jsonObjectBody["Patient"]?.ToJsonString());
+				});
+			}
+		}
+
+		///<summary>What an eForm offers to choose from, and what it says of the one chosen: from the database and from one answer.</summary>
+		[TestMethod]
+		public void TheFamilyAndItsInsurance_ThatAnEFormOffers_AreTheSame() {
+			string Show(Func<List<EFormInsPickChoice>> funcChoices,Func<string,string> funcSummary,Func<long,string> funcName) {
+				return string.Join("\n",funcChoices().Select(x => x.Value+" "+x.Display+" "+x.IsPending+" "+funcSummary(x.Value)))+"\n"+funcName(_patientMember.PatNum)+funcSummary("New")+funcSummary("");
+			}
+			long planNumHidden=Crud.InsPlanCrud.Insert(new InsPlan { CarrierNum=_carrier.CarrierNum,IsHidden=true,PlanType="" });
+			long insSubNumHidden=Crud.InsSubCrud.Insert(new InsSub { PlanNum=planNumHidden,Subscriber=_patient.PatNum,SubscriberID="ID9",DateEffective=new DateTime(2026,1,1) });
+			long insPendingNumSame=Crud.InsPendingCrud.Insert(new InsPending { PatNum=_patientMember.PatNum,PatNumSubscriber=_patient.PatNum,Ordinal=1,CarrierName="PENDING dental",SubscriberID="p-1" });
+			try {
+				string textDirect="";
+				string summaryHidden="";
+				using(new ListWindowRig(_dbName,ApiArea.InsuranceSetup,isApi:false)) {
+					textDirect=Show(() => EFormInsPick.GetExistingChoices(_patient.PatNum),EFormInsPick.GetExistingSummary,EFormInsPick.GetNameFirstLast);
+					summaryHidden=EFormInsPick.GetExistingSummary(EFormInsPick.ToValueInsSub(insSubNumHidden));
+				}
+				using ListWindowRig rig=new ListWindowRig(_dbName,ApiArea.InsuranceSetup,isApi:true);
+				string path="/api/v1/patients/"+_patient.PatNum+"/InsPlansToChoose";
+				JsonObject MakeSub(InsSub insSub,Patient patient,bool isHidden) => new JsonObject { ["InsSubNum"]=insSub.InsSubNum,["PlanNum"]=insSub.PlanNum,["Subscriber"]=patient.PatNum,["SubscriberName"]=MakeNames(patient,false),
+					["SubscriberID"]=insSub.SubscriberID,["CarrierNum"]=_carrier.CarrierNum,["CarrierName"]="Sample Dental",["ClaimFormNum"]=null,["DateEffective"]=null,["DateTerm"]=null,["IsMedical"]=false,
+					["IsOfPatient"]=true,["IsPlanGone"]=false,["IsPlanHidden"]=isHidden,["PatPlanCount"]=1 };
+				JsonObject MakePending(InsPending insPending) => new JsonObject { ["InsPendingNum"]=insPending.InsPendingNum,["PatNum"]=insPending.PatNum,["Ordinal"]=insPending.Ordinal,["CarrierName"]=insPending.CarrierName,
+					["SubscriberID"]=insPending.SubscriberID,["PatNumSubscriber"]=insPending.PatNumSubscriber,["SubscriberName"]=MakeNames(_patient,false) };
+				rig.Practice.DictLists[path]=x => {
+					Assert.AreEqual("true",x["ForForm"]);
+					return new JsonObject { ["PatNum"]=_patient.PatNum,["PatPlans"]=new JsonArray(),["InsSubs"]=new JsonArray(MakeSub(_insSub,_patientOutside,false),MakeSub(InsSubsOf(insSubNumHidden),_patient,true)),
+						["InsPendings"]=new JsonArray(MakePending(_insPending),MakePending(Crud.InsPendingCrud.SelectOne(insPendingNumSame))),["Family"]=new JsonArray(MakeNames(_patient,false),MakeNames(_patientMember,false)),
+						["Covers"]=new JsonObject { ["PatNums"]=new JsonArray(_patient.PatNum) },["ServerDateTime"]="2026-12-28T09:00:00Z" };
+				};
+				OpenPmsDentalBusiness.Api.ImagesArea.EFormFamily eFormFamily=OpenPmsDentalBusiness.Api.ImagesArea.EFormFamily.Read(_patient.PatNum);
+				Assert.AreEqual(textDirect,Show(eFormFamily.GetExistingChoices,eFormFamily.GetSummary,eFormFamily.GetNameFirstLast));
+				Assert.AreEqual(summaryHidden,eFormFamily.GetSummary(EFormInsPick.ToValueInsSub(insSubNumHidden)),"It can be the one that was chosen before.");
+				StringAssert.Contains(textDirect,"Sample Dental - subscriber: Kim Sample - ID: ID1");
+				Assert.AreEqual(3,textDirect.Split('\n').Length,"One subscription, one pending insurance and the name.");
+			}
+			finally {
+				DataCore.NonQ("DELETE FROM inspending WHERE InsPendingNum="+insPendingNumSame);
+				DataCore.NonQ("DELETE FROM inssub WHERE InsSubNum="+insSubNumHidden);
+				DataCore.NonQ("DELETE FROM insplan WHERE PlanNum="+planNumHidden);
+			}
+		}
+
+		private static InsSub InsSubsOf(long insSubNum) => Crud.InsSubCrud.SelectOne(insSubNum);
+
+		[TestMethod]
+		[Timeout(180000)]
+		public void WithoutAnAnswer_ItSaysSo_AndCloses() {
+			using ListWindowRig rig=new ListWindowRig(_dbName,ApiArea.Patients,isApi:true);
+			rig.Practice.DictLists[PathImport]=_ => MakeAnswer(isHidden:false);
+			rig.Practice.IsDown=true;
+			List<string> listShown=InWindow(() => MakeWindow(isEForm:true),"FormSheetImport_Load",form => {
+				WaitUntil(() => form.DialogResult==DialogResult.Cancel,"the window's end");
+				Assert.AreEqual(0,WindowRig.Get<GridOD>(form,"gridMain").ListGridRows.Count);
+			});
+			Assert.AreEqual(1,listShown.Count);
+		}
+	}
+}

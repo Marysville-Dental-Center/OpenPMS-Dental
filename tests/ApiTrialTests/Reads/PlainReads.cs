@@ -125,6 +125,8 @@ namespace ApiTrialTests.Reads {
 				x => InsPlans.RefreshForSubList(x.ConvertAll(y => new OpenPmsDentalBusiness.InsSub { PlanNum=y })));
 			yield return MakeByKeys("PatPlans.GetPatPlans","patplan","PatPlanNum",ApiRowTables.Get<PatPlan>().List!,_arrayRightsInsPlan,PatPlans.GetPatPlans);
 			yield return MakeByPatient("PatPlans.Refresh","PatPlanNum",new[] { ApiRowTables.Get<PatPlan>().List! },_arrayRightsInsPlan,PatPlans.Refresh);
+			yield return MakeByKey("InsPendings.GetOne","inspending","InsPendingNum",ApiRowTables.Get<InsPending>().Get!,new[] { EnumPermType.FamilyModule },InsPendings.GetOne);
+			yield return MakeByPatient("InsPendings.GetForPat","InsPendingNum",new[] { ApiRowTables.Get<InsPending>().List! },new[] { EnumPermType.FamilyModule },InsPendings.GetForPat);
 			yield return MakeByPatient("PatPlans.GetPatPlansForPat","PatPlanNum",new[] { ApiRowTables.Get<PatPlan>().List! },_arrayRightsInsPlan,PatPlans.GetPatPlansForPat);
 			yield return MakeByPatient("InsSubs.GetListForSubscriber","InsSubNum",new[] { ApiRowTables.Get<InsSub>().List! },_arrayRightsInsSub,InsSubs.GetListForSubscriber);
 			//Asked with the patient's coverage and its subscriptions: the rights are those that all three lists have.

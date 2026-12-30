@@ -38,15 +38,16 @@ namespace OpenPmsDental {
 				IsAddressSameForFamily=isPatientForm && _isAddressSameForFam,
 				PatFields=listEFormPatFieldImports.Where(x => x.IsChange()).Select(x => (x.PatFieldDef.FieldName,x.ValueNew??"")).ToList(),
 				ReferralNum=referralNum,
+				HiddenCleared=GetHiddenCleared(),
 			};
 			bool isHealthWithForm=ClinicalCalls.IsOn();
 			List<EFormVitalImport> listEFormVitalImports=new List<EFormVitalImport>();
 			if(isHealthWithForm) {
 				patientFormSave.Health=MakeHealthRequest();
 				listEFormVitalImports=GetVitalImports();
-				Vitalsign vitalsign=EFormVitalSigns.GetVitalsignToImport(_patient.PatNum,_dateVitalsTaken,listEFormVitalImports);
-				if(vitalsign!=null) {
-					patientFormSave.Health.Vitals=HealthImports.MakeVitals(vitalsign);
+				List<EFormVitalImport> listEFormVitalImportsOk=listEFormVitalImports.FindAll(x => x.Error=="");
+				if(listEFormVitalImportsOk.Count>0) {//the measures alone go; the API finds the codes and the percentile itself
+					patientFormSave.Health.Vitals=HealthImports.MakeVitals(EFormVitalSigns.CreateVitalsign(new Patient { PatNum=_patient.PatNum },_dateVitalsTaken,listEFormVitalImportsOk,null,null));
 				}
 			}
 			//Without the chart area, the medical history and the vital signs are saved after this, and the program writes their line then.

@@ -54,6 +54,7 @@ namespace ApiTrialTests.Reads {
 			["ReportLists.IsByApi"]="Report, Referred Procedure Tracking",//Supply Usage and Laser Labels are open still
 			["ControlTreat.IsReadThroughApi"]="Treatment Plan, a patient as the module shows them",
 			["FormInsRemain.IsReadThroughApi"]="Insurance Remaining",
+			["FormImportRecords.IsOn"]="The import of a form, what the patient's records say",
 			["ClaimReads.IsOn"]="Edit Claim",
 			["ClearinghouseCalls.IsReadOn"]="Setup, Edit Clearinghouse",
 			["MaintenanceChecks.IsOn"]="Setup, Database Maintenance, the checks",

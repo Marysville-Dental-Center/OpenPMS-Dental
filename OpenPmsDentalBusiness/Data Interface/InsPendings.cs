@@ -4,6 +4,7 @@ using System.Linq;
 using System.Reflection;
 using CodeBase;
 using OpenPmsDentalBusiness.Api.InsuranceSetup;
+using OpenPmsDentalBusiness.Api.Rows;
 
 namespace OpenPmsDentalBusiness {
 	///<summary>Pending insurance (table inspending, Open Dental 25.2): insurance details a patient entered, held until staff turn them into real insplan,
@@ -14,6 +15,9 @@ namespace OpenPmsDentalBusiness {
 		public static InsPending GetOne(long insPendingNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<InsPending>(MethodBase.GetCurrentMethod(),insPendingNum);
+			}
+			if(InsuranceRows.IsOn()) {//READS-FORMS
+				return insPendingNum<=0 ? null : ApiRows.Get<InsPending>(insPendingNum);
 			}
 			return Crud.InsPendingCrud.SelectOne(insPendingNum);
 		}
