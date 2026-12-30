@@ -28,6 +28,8 @@ namespace ApiTrialTests.Windows {
 		public long PatNum { get; set; }
 		///<summary>An appointment of theirs, and its day. 0 for none.</summary>
 		public long AptNum { get; set; }
+		///<summary>Null for a run that goes through the program by itself.</summary>
+		public DirectOrder? Direct { get; set; }
 		public long ApptViewNum { get; set; }
 		public DateTime AptDate { get; set; }
 		public string PathNotPressed { get; set; }="";
@@ -225,6 +227,9 @@ namespace ApiTrialTests.Windows {
 			try {
 				WindowCrawl windowCrawl=new WindowCrawl(_programDriver.UiCur,crawlJournal,_requestRecorder,NotPressed.ReadFile(_windowCrawlOrder.PathNotPressed),_windowCrawlOrder.Words,_windowCrawlOrder.Limit,
 					_windowCrawlOrder.PatNum);
+				if(_windowCrawlOrder.Direct!=null) {
+					return windowCrawl.RunDirect(_programDriver.UiCur.Invoke(() => DirectOpen.Find(_windowCrawlOrder.Direct,_windowCrawlOrder.PatNum),60000)) ? ANSWER_DONE : ANSWER_TIME;
+				}
 				if(_windowCrawlOrder.Clicks==null) {
 					return windowCrawl.Run() ? ANSWER_DONE : ANSWER_TIME;
 				}

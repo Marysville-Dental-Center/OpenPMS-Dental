@@ -3,6 +3,7 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -44,6 +45,10 @@ namespace ApiTrialTests.Windows {
 		public string Opened { get; set; }="";
 		///<summary>Until the window was shown and its thread answered, and until nothing was asked any more; of a press that opened none, both until it was done.</summary>
 		public int MsShown { get; set; }
+		///<summary>Of an opening that took longer than a second and was therefore done twice: both times until it was shown, and both until it was filled. MsShown and MsQuiet have the faster of each.</summary>
+		public List<int> MsTwice { get; set; }=new List<int>();
+		///<summary>The computer's clock when the line was written.</summary>
+		public string At { get; set; }="";
 		public int MsQuiet { get; set; }
 		public bool IsClosed { get; set; }
 		public List<string> Requests { get; set; }=new List<string>();
@@ -74,6 +79,7 @@ namespace ApiTrialTests.Windows {
 
 		public void Add(CrawlLine crawlLine) {
 			lock(_lock) {
+				crawlLine.At=DateTime.Now.ToString("HH:mm:ss",CultureInfo.InvariantCulture);
 				Lines.Add(crawlLine);
 				File.AppendAllText(_path,JsonSerializer.Serialize(crawlLine)+"\n",new UTF8Encoding(false));
 			}

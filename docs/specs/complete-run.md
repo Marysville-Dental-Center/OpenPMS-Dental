@@ -24,6 +24,8 @@ Build `tests/ApiTrialTests` and `tools/NoDatabaseWatch`, then `tools/ApiTrial/Ru
 - `-User trial.frontdesk`: as another user of the start, instead of the administrator. `OPMS_API_TRIAL_PATIENT` with a patient's number: with that patient.
 - `-WithoutDatabase`: as the release that has no connection to a database. The program starts without one, somebody signs in with a made-up Windows account (the directory is a stand-in, `NoDirectory`), and the tests' guard (`DatabaseGuard`) refuses whatever
   still asks a database, before a connection, and notes who asked, even where the program says nothing about it. One question is asked on purpose at the start: if it isn't refused, the run ends there. So the run proves, for the state it is made with, that no workstation needs a database.
+- `OPMS_API_TRIAL_DIRECT` with a file of window names, one in each line: instead of going through the program, the run makes and shows these windows directly, with the kit's made-up rows for what each one needs (`DirectOpen`). For
+  windows that no run reaches. In them nothing is saved, and an error is only a hint: what such a window holds may not belong together.
 - `-Unserved <file>`: the operations that this service does not have yet, with a word about each. The table marks them, so that they aren't taken for faults.
 
 Without a service, `WindowRunTests` runs the same against a scratch database, for one window. `OPMS_API_TRIAL_WINDOWS` names others.
@@ -38,6 +40,8 @@ appointment and an empty time, by a double click and by a right click. Where eve
 - **Message boxes** get No, else Cancel, else OK, and their words are kept. One that says that something has to be chosen first is answered as staff do: the first row of each grid and list is chosen (the second too when it asks for several), and the button pressed again. A file dialog is cancelled.
 - **Nothing leaves the process:** a window with a browser in it therefore can't fill it. What the program sends to the outside goes to a proxy that isn't there, and the windows stand on a desktop of their own,
   where nobody sees them. The directory of Windows accounts is a stand-in that knows nobody, or the one made-up account. Windows itself refuses the process the clipboard, the computer's settings, and any other program.
+
+An opening that takes longer than a second is done once more, and the faster time counts; the journal keeps both, with the clock's time of each press. Once may only say that the computer was busy.
 
 A window that doesn't answer within a minute, or a press that ends the program, costs one line: the process is ended, and the run goes on in a new one.
 

@@ -38,6 +38,8 @@ namespace ApiTrialTests.Windows {
 		///<summary>WindowCrawlOrder.IsWithoutDatabase. Whatever still asks the database is refused, and stands in the table.</summary>
 		public bool IsWithoutDatabase;
 		private const string VARIABLE_WATCH_STOP="OPMS_NO_DATABASE_STOP";
+		///<summary>A file with the names of windows, one in each line: these are opened directly, and nothing else (DirectOpen).</summary>
+		public const string VARIABLE_DIRECT="OPMS_API_TRIAL_DIRECT";
 		public string UserName=TrialUser.Administrator;
 		///<summary>"" when everything was tried; else why the run ended before.</summary>
 		public string Ended { get; private set; }="";
@@ -99,6 +101,10 @@ namespace ApiTrialTests.Windows {
 				PathEveryRow=RepoFile.Find("tests","ApiTrialTests","Windows","everyrow.tsv"),Folder=_folder,Words=Words,Limit=_dateTimeLimit };
 			GiveRows(windowCrawlOrder.PatNum);
 			(windowCrawlOrder.AptNum,windowCrawlOrder.AptDate,windowCrawlOrder.ApptViewNum)=FindAppointment(windowCrawlOrder.PatNum);
+			string pathDirect=Environment.GetEnvironmentVariable(VARIABLE_DIRECT)??"";
+			if(pathDirect!="") {
+				windowCrawlOrder.Direct=DirectOpen.Read(_trialDatabaseAddress,pathDirect,windowCrawlOrder.PatNum);
+			}
 			return windowCrawlOrder;
 		}
 

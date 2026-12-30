@@ -144,6 +144,37 @@ namespace ApiTrialTests {
 		}
 
 		[TestMethod]
+		public void WindowsThatNothingOpens_AreMadeAndShownWithTheRowsTheyNeed() {
+			if(ScratchPair.GetSkipReason() is string reason) {
+				Assert.Inconclusive("API trial, Windows: NOT RUN. "+reason);
+			}
+			string folder=Path.Combine(Path.GetTempPath(),"opms-api-trial-windows-"+Guid.NewGuid().ToString("N"));
+			Directory.CreateDirectory(folder);
+			string pathDirect=Path.Combine(folder,"direct.txt");
+			File.WriteAllLines(pathDirect,new[] { "FormTaskHist","FormPatFieldDateEdit","FrmCrmAddContact","FormOfNobody" });
+			string? before=Environment.GetEnvironmentVariable(WindowRun.VARIABLE_DIRECT);
+			try {
+				Environment.SetEnvironmentVariable(WindowRun.VARIABLE_DIRECT,pathDirect);
+				using ScratchPair scratchPair=new ScratchPair();
+				WindowRun windowRun=new WindowRun(scratchPair.AddressB,"",folder,DateTime.Now.AddMinutes(4));
+				windowRun.Run();
+				TestContext.WriteLine(windowRun.ToString());
+				Assert.AreEqual("",windowRun.Ended);
+				System.Collections.Generic.List<CrawlLine> listLines=new CrawlJournal(folder).Lines.Where(x => x.Window==DirectOpen.WINDOW).ToList();
+				foreach(string name in new[] { "FormTaskHist","FormPatFieldDateEdit" }) {
+					Assert.AreEqual(name,listLines.Single(x => x.Key==name && x.Kind==CrawlLineKind.PressEnds).Opened);
+				}
+				StringAssert.Contains(listLines.Single(x => x.Key=="FrmCrmAddContact").Why,"CrmUi");
+				Assert.AreEqual("there is no such window",listLines.Single(x => x.Key=="FormOfNobody").Why);
+				Assert.IsFalse(new CrawlJournal(folder).Lines.Any(x => x.IsSave),"nothing is saved in them");
+			}
+			finally {
+				Environment.SetEnvironmentVariable(WindowRun.VARIABLE_DIRECT,before);
+				Directory.Delete(folder,recursive:true);
+			}
+		}
+
+		[TestMethod]
 		public void WhatIsNotPressed_IsKnownByItsWords() {
 			System.Collections.Generic.List<NotPressed> listNotPressed=NotPressed.ReadFile(RepoFile.Find("tests","ApiTrialTests","Windows","notpressed.tsv"));
 			string GetWhy(string key,string text) => NotPressed.GetWhy(listNotPressed,"FormMadeUp",new Clickable { Key=key,Text=text });

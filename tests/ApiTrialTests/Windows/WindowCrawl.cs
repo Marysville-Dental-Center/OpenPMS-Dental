@@ -90,6 +90,23 @@ namespace ApiTrialTests.Windows {
 			}
 		}
 
+		///<summary>Instead of Run: the windows that no run reached, one after the other (DirectOpen). True when nothing is left.</summary>
+		public bool RunDirect(List<Clickable> listClickables) {
+			foreach(Clickable clickable in listClickables.Where(x => !_hashSetDone.Contains(CrawlJournal.GetName(DirectOpen.WINDOW,x.Key)))) {
+				if(IsTimeUp) {
+					return false;
+				}
+				if(clickable.Text!="") {
+					_crawlJournal.Add(new CrawlLine { Kind=CrawlLineKind.NotPressed,Window=DirectOpen.WINDOW,Key=clickable.Key,Why=clickable.Text });
+					continue;
+				}
+				ChoosePatient();
+				PressOnce(GetMain(),DirectOpen.WINDOW,clickable,new List<CrawlStep>(),GetWindows());
+				CloseAll();
+			}
+			return true;
+		}
+
 		///<summary>Opens a window again that a process before was in, by the same way.</summary>
 		private void GoOnWith(CrawlLine crawlLine) {
 			for(int i=0;i<REOPENED && !IsTimeUp;i++) {
@@ -141,7 +158,8 @@ namespace ApiTrialTests.Windows {
 				foreach(Clickable clickable in listClickables) {
 					string name=CrawlJournal.GetName(window,clickable.Key);
 					_dictTabs.TryAdd(name,listTabs.ToList());
-					string why=_hashSetDone.Contains(name) ? "" : NotPressed.GetWhy(_listNotPressed,window,clickable);
+					string why=_hashSetDone.Contains(name) ? "" : clickable.Kind==ClickKind.Save && listWay.Count>0 && listWay[0].Window==DirectOpen.WINDOW ? "opened directly: what it holds may not belong together"
+						: NotPressed.GetWhy(_listNotPressed,window,clickable);
 					if(why!="") {
 						_hashSetDone.Add(name);
 						_crawlJournal.Add(new CrawlLine { Kind=CrawlLineKind.NotPressed,Window=window,Key=clickable.Key,Text=clickable.Text,Why=why });
@@ -255,6 +273,7 @@ namespace ApiTrialTests.Windows {
 			_crawlJournal.Add(new CrawlLine { Kind=CrawlLineKind.PressBegins,Window=window,Key=clickable.Key,Text=clickable.Text,Way=listWay });
 			CrawlLine crawlLine=new CrawlLine { Kind=CrawlLineKind.PressEnds,Window=window,Key=clickable.Key,Text=clickable.Text,IsSave=clickable.Kind==ClickKind.Save };
 			IntPtr hwndOpened=PressChosen(hwnd,window,clickable,crawlLine);
+			hwndOpened=PressAgainWhenSlow(hwnd,window,clickable,crawlLine,hwndOpened,listKeep);
 			_crawlJournal.Add(crawlLine);
 			List<CrawlStep> listWayOpened=listWay.Append(new CrawlStep { Window=window,Key=clickable.Key }).ToList();
 			for(int i=0;i<REOPENED && hwndOpened!=IntPtr.Zero && listWayOpened.Count<=DEPTH && !IsTimeUp;i++) {
@@ -280,6 +299,35 @@ namespace ApiTrialTests.Windows {
 				hwndOpened=PressChosen(hwnd,window,clickableAgain,new CrawlLine());
 			}
 			CloseBut(listKeep);
+		}
+
+		///<summary>An opening above this many milliseconds is done a second time: once may only say that the computer was busy.</summary>
+		private const int SLOW=1000;
+
+		///<summary>Returns the window that is open then.</summary>
+		private IntPtr PressAgainWhenSlow(IntPtr hwnd,string window,Clickable clickable,CrawlLine crawlLine,IntPtr hwndOpened,List<IntPtr> listKeep) {
+			if(hwndOpened==IntPtr.Zero || crawlLine.MsShown<=SLOW || crawlLine.IsClosed) {
+				return hwndOpened;
+			}
+			CloseBut(listKeep);
+			if(!Native.IsWindowVisible(hwnd)) {
+				return IntPtr.Zero;
+			}
+			Clickable? clickableAgain=window==DirectOpen.WINDOW ? clickable : FindAgain(hwnd,window,clickable.Key);
+			if(clickableAgain==null) {
+				return IntPtr.Zero;
+			}
+			CrawlLine crawlLineAgain=new CrawlLine();
+			hwndOpened=PressChosen(hwnd,window,clickableAgain,crawlLineAgain);
+			if(crawlLineAgain.Opened==crawlLine.Opened) {
+				crawlLine.MsTwice=new List<int> { crawlLine.MsShown,crawlLineAgain.MsShown,crawlLine.MsQuiet,crawlLineAgain.MsQuiet };
+				crawlLine.Times=crawlLineAgain.MsShown<crawlLine.MsShown ? crawlLineAgain.Times : crawlLine.Times;
+				crawlLine.MsShown=Math.Min(crawlLine.MsShown,crawlLineAgain.MsShown);
+				crawlLine.MsQuiet=Math.Min(crawlLine.MsQuiet,crawlLineAgain.MsQuiet);
+			}
+			crawlLine.Exceptions.AddRange(crawlLineAgain.Exceptions.Except(crawlLine.Exceptions).ToList());
+			crawlLine.Database.AddRange(crawlLineAgain.Database.Except(crawlLine.Database).ToList());
+			return hwndOpened;
 		}
 
 		///<summary>Whether a window that was gone through before has something now that it did not have then. Not one that is on the way itself.</summary>
