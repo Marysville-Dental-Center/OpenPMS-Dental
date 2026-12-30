@@ -103,9 +103,6 @@ Database Maintenance fixes MedicationPatWithInvalidMedNum	Signal	signalod			FKey
 Database Maintenance fixes MedicationWithInvalidGenericNum	Signal	signalod			FKeyType=Undefined, IType=59	CHART 50
 Database Maintenance fixes DiseaseWithInvalidDiseaseDef	Signal	signalod			FKeyType=Undefined, IType=40	CHART 50
 A new generic medication is given up	Signal	signalod		FKeyType=Undefined, IType=59		CHART 51
-A medication is found by its code or made	Signal	signalod			FKeyType=Undefined, IType=59	CHART 51
-The medications are reconciled	Signal	signalod			FKeyType=Undefined, IType=59	CHART 51
-Two give a patient the same medication that the practice's list does not have	Signal	signalod			FKeyType=Undefined, IType=59	CHART 51
 An old given vaccine gets a note	Added	vaccineobs		*		CHART 52
 An old given vaccine gets a note	Deleted	vaccineobs		*		CHART 52
 A given vaccine gets another lot and a note	Added	vaccineobs		*		CHART 52
