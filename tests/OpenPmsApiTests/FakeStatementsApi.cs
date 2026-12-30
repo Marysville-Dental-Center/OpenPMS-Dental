@@ -56,6 +56,8 @@ namespace OpenPmsApi.Tests {
 		public List<long> ListMailingsPrinted { get; }=new List<long>();
 		///<summary>Operations answered 403 (the user lacks their permission).</summary>
 		public HashSet<string> HashSetForbidden { get; }=new HashSet<string>(StringComparer.Ordinal);
+		///<summary>By operation: that many of its next requests are carried out, and the connection is cut instead of an answer.</summary>
+		public Dictionary<string,int> DictNoAnswers { get; }=new Dictionary<string,int>(StringComparer.Ordinal);
 		///<summary>getStatementPdf answers 422 layout_unusable.</summary>
 		public bool IsLayoutUnusable { get; set; }
 		///<summary>The accounts that changed since the statement was made: the balance and the insurance estimate that the aging before a statement's document brings, by StatementNum.</summary>
@@ -123,14 +125,20 @@ namespace OpenPmsApi.Tests {
 		public (int,string,string,string,bool,bool) Answer(RecordedRequest recordedRequest,string method,string path) {
 			string query=recordedRequest.PathAndQuery.Contains('?') ? recordedRequest.PathAndQuery.Substring(recordedRequest.PathAndQuery.IndexOf('?')) : "";
 			FakeAnswer fakeAnswer;
+			bool isAbort=false;
 			lock(_lock) {
 				ListRequests.Add(method+" "+path+query);
 				if(recordedRequest.Body!="") {
 					ListBodies.Add(Tuple.Create(method+" "+path,recordedRequest.Body));
 				}
 				fakeAnswer=AnswerLocked(method,path,ParseQuery(query),recordedRequest.Body,recordedRequest.GetHeader("If-Match"));
+				string operation=GetOperation(method,path.Trim('/').Split('/'));
+				if(DictNoAnswers.TryGetValue(operation,out int count) && count>0) {
+					DictNoAnswers[operation]=count-1;
+					isAbort=true;
+				}
 			}
-			return (fakeAnswer.Status,fakeAnswer.Body,fakeAnswer.ETag,fakeAnswer.ContentType,false,false);
+			return (fakeAnswer.Status,fakeAnswer.Body,fakeAnswer.ETag,fakeAnswer.ContentType,false,isAbort);
 		}
 
 		///<summary>Whether the path is the area's.</summary>

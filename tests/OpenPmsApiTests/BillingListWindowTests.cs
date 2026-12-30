@@ -155,6 +155,22 @@ namespace OpenPmsApi.Tests {
 			});
 		}
 
+		///<summary>One that waits in a print batch is unsent until staff say that it printed: Yes deleted it with the others, and the question did not say so.</summary>
+		[TestMethod]
+		public void Closing_SaysHowManyOfTheUnsentWaitToBePrinted() {
+			using Rig rig=new Rig(isApi:true);
+			rig.Practice.DictLists[BILLING]=x => MakeBilling(x,"Birch","Cedar","Alder");
+			rig.Practice.DictLists["/api/v1/workflow/statementmailings"]=x => ScreenPractice.ToNode(new WorkflowStatementMailingList { Items=new List<WorkflowStatementMailing> {
+				new WorkflowStatementMailing { MailingNum=1,RunNum=1,State="Waiting",StatementNums=new List<long> { _dictStatements["Birch"].StatementNum,_dictStatements["Cedar"].StatementNum,987654 } },
+				new WorkflowStatementMailing { MailingNum=2,RunNum=1,State="Printed",StatementNums=new List<long> { _dictStatements["Alder"].StatementNum } } } });
+			List<string> listMessages=InWindow(() => new FormBilling(),"FormBilling_Load",form => {
+				WaitUntil(() => WindowRig.Get<GridOD>(form,"gridBill").ListGridRows.Count==3,"the list");
+				WindowRig.CallWith(form,"FormBilling_FormClosing",new FormClosingEventArgs(CloseReason.UserClosing,false));
+			});
+			StringAssert.Contains(listMessages.Single(),"delete all unsent bills?");
+			StringAssert.Contains(listMessages.Single(),"Waiting in Print Batches to be printed: 2.");
+		}
+
 		///<summary>A statement can outlive its patient's row: Go To says so, whichever way the list was read. It stopped with an error.</summary>
 		[TestMethod]
 		public void GoTo_SomebodyWhoIsGone_IsSaid_AndNobodyIsChosen() {

@@ -4886,43 +4886,43 @@ namespace OpenPmsDental {
 
 		///<summary>SP-STMT: the toolbar's Statement, Receipt and E-mail Statement through the OpenPMS API: the statement is saved (createStatement), drawn
 		///and filed in the patient's documents with its statement products (createStatementDocument), then e-mailed (the document's file attached,
-		///as before) or shown in the program's print preview (getStatementPdf). A dropped e-mail deletes the statement and its document again.</summary>
+		///as before) or shown in the program's print preview (getStatementPdf). A dropped e-mail deletes the statement and its document again, and so does a step that fails or is cancelled
+		///(StatementMaker): it is stored as sent from the start.</summary>
 		private void PrintStatementThroughApi(Statement statement,bool isSinceBalZero=false) {
 			if(!StatementRunL.CanWrite(FindForm(),out _)) {
 				return;
 			}
-			byte[] pdf=null;
+			bool isEmail=statement.Mode_==StatementMode.Email;
+			if(isEmail && !Security.IsAuthorized(EnumPermType.EmailSend)) {//before there is a statement that counts as sent
+				return;
+			}
+			OpenPmsDentalBusiness.Api.StatementsArea.StatementMaker statementMaker=new OpenPmsDentalBusiness.Api.StatementsArea.StatementMaker(statement,isSinceBalZero,isPdfNeeded:!isEmail);
 			UI.ProgressWin progressWin=new UI.ProgressWin();
 			progressWin.StartingMessage=Lan.g(this,"Drawing the statement...");
-			bool isEmail=statement.Mode_==StatementMode.Email;
-			progressWin.ActionMain=() => {
-				statement.StatementNum=isSinceBalZero ? OpenPmsDentalBusiness.Api.ApiStatements.Create(statement,isSinceBalZero:true) : Statements.Insert(statement);
-				Statement statementFiled=OpenPmsDentalBusiness.Api.ApiStatements.CreateDocument(statement.StatementNum,false,false);
-				OpenPmsDentalBusiness.Api.ApiStatements.CopyFiled(statementFiled,statement);
-				if(!isEmail) {
-					pdf=OpenPmsDentalBusiness.Api.ApiStatements.GetPdf(statement.StatementNum,false,false,false);
-				}
-			};
+			progressWin.ActionMain=() => statementMaker.Make(progressWin.CancellationToken);
 			try {
 				progressWin.ShowDialog();
 			}
 			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
-				MessageBox.Show(this,ex.Message);
+				MessageBox.Show(this,ex.Message+StoredTextNamer.ForMessage(statementMaker.GetLeftText(ex)));
 				return;
 			}
 			if(progressWin.IsCancelled) {
-				return;
-			}
-			if(!isEmail) {
-				if(pdf!=null) {
-					using FormPdfPreview formPdfPreview=new FormPdfPreview();
-					formPdfPreview.Pdf=pdf;
-					formPdfPreview.Text=statement.IsReceipt ? Lan.g(this,"Receipt") : Lan.g(this,"Statement");
-					formPdfPreview.ShowDialog(FindForm());
+				if(!progressWin.IsWorkerStillRunning) {//else it takes back what it made when it comes to its end
+					statementMaker.TakeBack();//only when the cancel came just after the last step
+					if(statementMaker.GetLeftText()!="") {
+						MessageBox.Show(this,StoredTextNamer.ForMessage(statementMaker.GetLeftText().Trim()));
+					}
 				}
 				return;
 			}
-			if(!Security.IsAuthorized(EnumPermType.EmailSend)) {
+			if(!isEmail) {
+				if(statementMaker.Pdf!=null) {
+					using FormPdfPreview formPdfPreview=new FormPdfPreview();
+					formPdfPreview.Pdf=statementMaker.Pdf;
+					formPdfPreview.Text=statement.IsReceipt ? Lan.g(this,"Receipt") : Lan.g(this,"Statement");
+					formPdfPreview.ShowDialog(FindForm());
+				}
 				return;
 			}
 			Patient patientGuarantor=Patients.GetPat(statement.PatNum);

@@ -619,22 +619,68 @@ namespace OpenPmsDentalBusiness.Api {
 			return workflowStatementRun.State!="Queued" && workflowStatementRun.State!="Running";
 		}
 
+		///<summary>A run that cannot be read this many times one after the other is no longer watched; it goes on in the API.</summary>
+		private const int COUNT_READS_FAILED_MAX=20;
+
 		///<summary>Polls getStatementRun every pollInterval until the run ends, telling actionProgress each answer; on a background thread only. A
 		///cancelled token asks the API to cancel the run (cancelWorkflowRun: it stops between statements, what it did stays done) and returns the run
-		///as it is then, without telling actionProgress.</summary>
+		///as it is then (it may still be at its last statement), without telling actionProgress. An OperationCanceledException of actionProgress is the same: the progress window stops its action
+		///that way, and without this the run went on. A read or a cancel without an answer is tried again; throws ApiException when none comes for a while.</summary>
 		public static WorkflowStatementRun WaitForRun(WorkflowStatementRun workflowStatementRun,Action<WorkflowStatementRun>? actionProgress,
 			TimeSpan pollInterval,System.Threading.CancellationToken cancellationToken)
 		{
-			actionProgress?.Invoke(workflowStatementRun);
-			while(!IsRunEnded(workflowStatementRun)) {
-				if(cancellationToken.IsCancellationRequested || cancellationToken.WaitHandle.WaitOne(pollInterval)) {
-					CancelRun(workflowStatementRun.RunNum);
-					return GetStatementRun(workflowStatementRun.RunNum);
+			int countReadsFailed=0;
+			while(true) {
+				bool isCancelled=cancellationToken.IsCancellationRequested;
+				if(!isCancelled) {
+					try {
+						actionProgress?.Invoke(workflowStatementRun);
+					}
+					catch(OperationCanceledException) {
+						isCancelled=true;
+					}
 				}
-				workflowStatementRun=GetStatementRun(workflowStatementRun.RunNum);
-				actionProgress?.Invoke(workflowStatementRun);
+				if(IsRunEnded(workflowStatementRun)) {
+					return workflowStatementRun;
+				}
+				if(isCancelled || cancellationToken.WaitHandle.WaitOne(pollInterval)) {
+					return CancelAndRead(workflowStatementRun.RunNum,pollInterval);
+				}
+				try {
+					workflowStatementRun=GetStatementRun(workflowStatementRun.RunNum);
+					countReadsFailed=0;
+				}
+				catch(ApiException ex) when(IsServerAway(ex) && ++countReadsFailed<COUNT_READS_FAILED_MAX) {
+					//asked again: the run goes on in the API
+				}
 			}
-			return workflowStatementRun;
+		}
+
+		private static bool IsServerAway(ApiException apiException) {
+			return apiException is ApiUnavailableException || apiException.Status>=500;
+		}
+
+		///<summary>Nobody else stops a run whose window is closed, so the cancel is tried until it is answered.</summary>
+		private static WorkflowStatementRun CancelAndRead(long runNum,TimeSpan pollInterval) {
+			int countFailed=0;
+			bool isAsked=false;
+			while(true) {
+				try {
+					if(!isAsked) {
+						CancelRun(runNum);
+						isAsked=true;
+					}
+					WorkflowStatementRun workflowStatementRun=GetStatementRun(runNum);
+					if(IsRunEnded(workflowStatementRun)) {
+						return workflowStatementRun;
+					}
+					System.Threading.Thread.Sleep(pollInterval);//it ends the statement it is at
+					return GetStatementRun(runNum);
+				}
+				catch(ApiException ex) when(IsServerAway(ex) && ++countFailed<COUNT_READS_FAILED_MAX) {
+					System.Threading.Thread.Sleep(pollInterval);
+				}
+			}
 		}
 
 		///<summary>cancelWorkflowRun: the run stops between statements; what it did stays done.</summary>

@@ -11,6 +11,7 @@ using System.Text;
 using System.Threading;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.StatementsArea;
 using B=OpenPmsDentalBusiness;
 
 namespace OpenPmsApi.Tests {
@@ -436,6 +437,83 @@ namespace OpenPmsApi.Tests {
 		}
 		#endregion Aging
 
+		#region The Account's statement, receipt and walkout (StatementMaker)
+		private static StatementMaker MakeReceipt(bool isPdfNeeded=true) {
+			B.Statement statement=NewStatement(5041);
+			statement.IsSent=true;
+			statement.IsReceipt=true;
+			return new StatementMaker(statement,isSinceBalZero:false,isPdfNeeded);
+		}
+
+		private void AssertTakenBack() {
+			Assert.AreEqual(0,Fake.DictStatements.Count,"Nobody got it: it does not stay in the account as sent.");
+			(List<long> statementNums,string documents,string from)=Fake.ListDeletes.Single();
+			Assert.AreEqual((1,ApiStatements.DocumentsCancelled,ApiStatements.FromAccountModule),(statementNums.Count,documents,from));
+		}
+
+		[TestMethod]
+		public void Receipt_IsMadeAndDrawn() {
+			StatementMaker statementMaker=MakeReceipt();
+			statementMaker.Make(CancellationToken.None);
+			Assert.IsTrue(ApiStatements.IsPdf(statementMaker.Pdf!));
+			Assert.AreEqual("",statementMaker.GetLeftText());
+			Assert.IsTrue(Fake.DictStatements.Single().Value.DocNum>0);
+			Assert.AreEqual(0,Fake.ListDeletes.Count);
+			statementMaker=MakeReceipt(isPdfNeeded:false);
+			statementMaker.Make(CancellationToken.None);
+			Assert.IsNull(statementMaker.Pdf);
+		}
+
+		[TestMethod]
+		public void Receipt_ThatCannotBeDrawn_IsDeletedAgain() {
+			foreach(bool isPdf in new[] { false,true }) {
+				Fake.ListDeletes.Clear();
+				Fake.HashSetForbidden.Clear();
+				Fake.IsLayoutUnusable=isPdf;
+				if(!isPdf) {
+					Fake.HashSetForbidden.Add("createStatementDocument");
+				}
+				StatementMaker statementMaker=MakeReceipt();
+				ApiException apiException=Assert.Throws<ApiException>(() => statementMaker.Make(CancellationToken.None));
+				Assert.AreEqual(isPdf ? 422 : 403,apiException.Status);
+				Assert.AreEqual("",statementMaker.GetLeftText(apiException));
+				AssertTakenBack();
+			}
+		}
+
+		[TestMethod]
+		public void Receipt_ThatIsCancelled_IsDeletedAgain_AlsoAfterItsLastStep() {
+			using CancellationTokenSource cancellationTokenSource=new CancellationTokenSource();
+			cancellationTokenSource.Cancel();
+			StatementMaker statementMaker=MakeReceipt();
+			Assert.ThrowsExactly<OperationCanceledException>(() => statementMaker.Make(cancellationTokenSource.Token));
+			AssertTakenBack();
+			Fake.ListDeletes.Clear();
+			statementMaker=MakeReceipt();
+			statementMaker.Make(CancellationToken.None);
+			statementMaker.TakeBack();
+			statementMaker.TakeBack();
+			AssertTakenBack();
+			Assert.AreEqual("",statementMaker.GetLeftText());
+		}
+
+		[TestMethod]
+		public void Receipt_ThatCannotBeDeletedAgain_IsSaid_AndSoIsOneThatNobodyAnswered() {
+			Fake.HashSetForbidden.Add("createStatementDocument");
+			Fake.HashSetForbidden.Add("deleteStatements");
+			StatementMaker statementMaker=MakeReceipt();
+			ApiException apiException=Assert.Throws<ApiException>(() => statementMaker.Make(CancellationToken.None));
+			StringAssert.Contains(statementMaker.GetLeftText(apiException),"could not be deleted again");
+			Assert.AreEqual(1,Fake.DictStatements.Count);
+			Fake.HashSetForbidden.Clear();
+			Fake.DictNoAnswers["createStatement"]=100;
+			statementMaker=MakeReceipt();
+			apiException=Assert.ThrowsExactly<ApiUnavailableException>(() => statementMaker.Make(CancellationToken.None));
+			StringAssert.Contains(statementMaker.GetLeftText(apiException),"Look there before you make it again.");
+			Assert.AreEqual(0,Fake.ListDeletes.Count);
+		}
+		#endregion The Account's statement, receipt and walkout (StatementMaker)
+
 		#region Statement runs and print batches
 		[TestMethod]
 		public void SendRun_PollsToTheEnd_MailInAPrintBatch_SkippedListed() {
@@ -474,6 +552,47 @@ namespace OpenPmsApi.Tests {
 			run=ApiStatements.WaitForRun(run,null,TimeSpan.FromMilliseconds(1),cancellationTokenSource.Token);
 			Assert.AreEqual("Cancelled",run.State);
 			CollectionAssert.AreEqual(new[] { run.RunNum },Fake.ListRunsCancelled);
+		}
+
+		///<summary>What the progress window does when staff press Cancel as it shows a new count: the report stops the action with this exception. The run went on, and the program said that it had not started.</summary>
+		[TestMethod]
+		public void SendRun_CancelledInItsProgressReport_IsCancelledInTheApiToo() {
+			Fake.RunPollsToEnd=100;
+			WorkflowStatementRun run=ApiStatements.SendStatements(new List<long> { Fake.Add(5031,"Email").StatementNum!.Value });
+			int countReports=0;
+			run=ApiStatements.WaitForRun(run,x => {
+				if(++countReports==2) {
+					throw new OperationCanceledException();
+				}
+			},TimeSpan.FromMilliseconds(1),CancellationToken.None);
+			Assert.AreEqual("Cancelled",run.State);
+			Assert.AreEqual(2,countReports);
+			CollectionAssert.AreEqual(new[] { run.RunNum },Fake.ListRunsCancelled);
+		}
+
+		[TestMethod]
+		public void SendRun_ACancelWithoutAnAnswer_IsAskedAgain() {
+			Fake.RunPollsToEnd=100;
+			WorkflowStatementRun run=ApiStatements.SendStatements(new List<long> { Fake.Add(5032,"Email").StatementNum!.Value });
+			Fake.DictNoAnswers["cancelWorkflowRun"]=6;
+			using CancellationTokenSource cancellationTokenSource=new CancellationTokenSource();
+			cancellationTokenSource.Cancel();
+			run=ApiStatements.WaitForRun(run,null,TimeSpan.FromMilliseconds(1),cancellationTokenSource.Token);
+			Assert.AreEqual("Cancelled",run.State);
+			Assert.AreEqual(0,Fake.DictNoAnswers["cancelWorkflowRun"]);
+		}
+
+		///<summary>One read without an answer ended the watching, and nobody was told of the statements to print.</summary>
+		[TestMethod]
+		public void SendRun_ReadsWithoutAnAnswer_AreAskedAgain_ToTheEnd() {
+			WorkflowStatementRun run=ApiStatements.SendStatements(new List<long> { Fake.Add(5033,"Mail").StatementNum!.Value });
+			Fake.RunPollsToEnd=12;
+			Fake.DictNoAnswers["getStatementRun"]=8;
+			run=ApiStatements.WaitForRun(run,null,TimeSpan.FromMilliseconds(1),CancellationToken.None);
+			Assert.AreEqual("Succeeded",run.State);
+			Assert.IsNotNull(run.MailingNum);
+			Assert.AreEqual(0,Fake.DictNoAnswers["getStatementRun"]);
+			Assert.AreEqual(0,Fake.ListRunsCancelled.Count);
 		}
 
 		[TestMethod]

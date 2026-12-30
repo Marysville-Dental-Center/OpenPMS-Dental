@@ -690,6 +690,25 @@ namespace OpenPmsDental {
 			FillGrid();
 		}
 		
+		///<summary>A statement that waits in a print batch is unsent until staff say that it printed, so the question says how many would go with the others. "" when none.</summary>
+		private string GetWaitingToPrintText() {
+			if(!StatementRunL.IsApiWay()) {
+				return "";
+			}
+			List<long> listStatementNumsUnsent=gridBill.ListGridRows.Select(x => (DataRow)x.Tag).Where(x => x["IsSent"].ToString()=="0").Select(x => PIn.Long(x["StatementNum"].ToString())).ToList();
+			if(listStatementNumsUnsent.Count==0) {
+				return "";
+			}
+			int? countWaiting;
+			try {
+				countWaiting=OpenPmsDentalBusiness.Api.StatementRunText.CountWaitingToPrint(OpenPmsDentalBusiness.Api.ApiStatements.ListMailingsWaiting(),listStatementNumsUnsent);
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException) {
+				countWaiting=null;//said in the question
+			}
+			return OpenPmsDentalBusiness.Api.StatementRunText.GetWaitingToPrintText(countWaiting);
+		}
+
 		private void FormBilling_FormClosing(object sender,FormClosingEventArgs e) {
 			if(radioSent.Checked || gridBill.ListGridRows.Count==0){
 				return;
@@ -697,8 +716,8 @@ namespace OpenPmsDental {
 			//this MessageBox will activate every time the window is closed.
 			//If the OD shutdown signal causes this window to close, the msgbox will show for a second or two and then forcefully close anyway.
 			//In that case, it will not delete unsent bills.
-			DialogResult result=MessageBox.Show(Lan.g(this,"You may leave this window open while you work.  If you do close it, do you want to delete all unsent bills?"),
-				"",MessageBoxButtons.YesNoCancel);
+			DialogResult result=MessageBox.Show(Lan.g(this,"You may leave this window open while you work.  If you do close it, do you want to delete all unsent bills?")
+				+GetWaitingToPrintText(),"",MessageBoxButtons.YesNoCancel);
 			if(result==DialogResult.No){
 				return;
 			}

@@ -837,6 +837,45 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(1,listMessages.Count,string.Join(" | ",listMessages));
 			StringAssert.Contains(listMessages[0],"Done");
 		}
+
+		///<summary>A member with something typed but no whole name was left out without a word. The window fills in the last name, which alone is nobody.</summary>
+		[TestMethod]
+		[Timeout(240000)]
+		public void AddFamily_AMemberWithoutAWholeName_IsSaid_AndNothingIsSaved() {
+			List<JsonObject> listFamilies=new List<JsonObject>();
+			List<string> listMessages=WindowRig.Run(() => {
+				ScratchDb.Connect(_dbName);
+				Cache.Refresh(InvalidType.AllLocal);
+				using PatientsKit patientsKit=new PatientsKit();
+				Security.CurUser=null;
+				Cache.Refresh(InvalidType.Security);
+				Security.CurUser=Userods.GetFirstOrDefault(x => !x.IsHidden);
+				listFamilies=patientsKit.Serve(ApiOperations.AddFamily,new JsonObject());
+				FrmPatientAddAll frmPatientAddAll=new FrmPatientAddAll();
+				T Get<T>(string name) => (T)frmPatientAddAll.FindName(name);
+				WpfGalleryKit.RaiseLoad(frmPatientAddAll);
+				Get<WpfControls.UI.TextBox>("textLName1").Text="Example";
+				Get<WpfControls.UI.TextBox>("textFName1").Text="Robin";
+				Get<WpfControls.UI.TextBox>("textLName2").Text="Example";
+				Get<WpfControls.UI.TextVDate>("textBirthdate3").Text=new DateTime(2018,5,6).ToShortDateString();
+				typeof(FrmPatientAddAll).GetMethod("butSave_Click",BindingFlags.Instance|BindingFlags.NonPublic)!.Invoke(frmPatientAddAll,new object[] { frmPatientAddAll,EventArgs.Empty });
+				Assert.IsFalse(frmPatientAddAll.IsDialogOK);
+			});
+			StringAssert.Contains(listMessages.Single(),"Patient 3 would not be added");
+			Assert.AreEqual(0,listFamilies.Count);
+		}
+
+		///<summary>What has to be read is read before the family is saved: a read without an answer afterwards left the window open, and Save added the family a second time.</summary>
+		[TestMethod]
+		public void AddFamily_ReadsThePickedPlans_BeforeItSaves() {
+			string text=System.IO.File.ReadAllText(System.IO.Path.Combine(ApiAreaTests.FindRepoRoot(),"WpfControlsOD","Frms","FrmPatientAddAll.xaml.cs"));
+			int indexSave=text.IndexOf("Patients.AddFamily(",StringComparison.Ordinal);
+			int indexRead=text.IndexOf("isPlanAsTyped1=IsPlanAsTyped(",StringComparison.Ordinal);
+			Assert.IsTrue(indexRead>0 && indexRead<indexSave);
+			foreach(string read in new[] { "Carriers.GetName(","Employers.GetName(" }) {
+				Assert.AreEqual(-1,text.IndexOf(read,indexSave,StringComparison.Ordinal),read);
+			}
+		}
 		#endregion Add Family
 
 		#region The module's own faults (port note, part D), with the database

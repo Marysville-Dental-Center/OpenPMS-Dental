@@ -2539,6 +2539,30 @@ namespace OpenPmsDental {
 		}
 		#endregion InsPlanPick
 		
+		///<summary>The first patient (2 to 5) who would not be added although something was typed, because a name is missing; 0 for none. The last name alone is no patient: the window fills it in.</summary>
+		private int GetNumWithoutName() {
+			List<TextBox> listTextLNames=new List<TextBox> { textLName2,textLName3,textLName4,textLName5 };
+			List<TextBox> listTextFNames=new List<TextBox> { textFName2,textFName3,textFName4,textFName5 };
+			List<TextVDate> listTextBirthdates=new List<TextVDate> { textBirthdate2,textBirthdate3,textBirthdate4,textBirthdate5 };
+			List<TextBox> listTextSSNs=new List<TextBox> { textSSN2,textSSN3,textSSN4,textSSN5 };
+			for(int i=0;i<listTextLNames.Count;i++) {
+				bool isAdded=listTextLNames[i].Text!="" && listTextFNames[i].Text!="";
+				if(!isAdded && (listTextFNames[i].Text!="" || listTextBirthdates[i].Text!="" || listTextSSNs[i].Text!="")) {
+					return i+2;
+				}
+			}
+			return 0;
+		}
+
+		///<summary>Whether the plan that was picked still says what stands in the window. It may have to read, and throws ApiException then.</summary>
+		private static bool IsPlanAsTyped(InsPlan insPlan,string employerName,string carrierName,string groupName,string groupNum) {
+			return insPlan!=null
+				&& Employers.GetName(insPlan.EmployerNum)==employerName
+				&& Carriers.GetName(insPlan.CarrierNum)==carrierName
+				&& insPlan.GroupName==groupName
+				&& insPlan.GroupNum==groupNum;
+		}
+
 		///<summary>Adds a new patient to the passed-in list based on passed-in strings.</summary>
 		private void AddPatToList(string lname, string fname,string birthday,long clinicNum,List<Patient> listPatients) {
 			if(lname=="" && fname=="") { //validation should prevent this from happening, but just in case.
@@ -2653,6 +2677,11 @@ namespace OpenPmsDental {
 			//no validation on birthdate reasonableness.
 			if(textLName1.Text=="" || textFName1.Text==""){
 				MsgBox.Show(this,"Guarantor name must be entered.");
+				return;
+			}
+			int numWithoutName=GetNumWithoutName();
+			if(numWithoutName>0) {
+				MsgBox.Show(Lang.g(this,"Patient")+" "+numWithoutName+" "+Lang.g(this,"would not be added, because the first or the last name is missing. Enter it, or clear what was typed for this patient."));
 				return;
 			}
 			if(PrefC.HasClinicsEnabled
@@ -2845,6 +2874,15 @@ namespace OpenPmsDental {
 				}
 			}
 			#endregion Validation
+			//Read before anything is saved: without an answer afterwards the window stayed open with the family saved, and Save added it a second time.
+			bool isPlanAsTyped1=false;
+			bool isPlanAsTyped2=false;
+			if(!SetupListsL.TrySave(() => {
+				isPlanAsTyped1=IsPlanAsTyped(_insPlanSelected1,textEmployer1.Text,textCarrier1.Text,textGroupName1.Text,textGroupNum1.Text);
+				isPlanAsTyped2=IsPlanAsTyped(_insPlanSelected2,textEmployer2.Text,textCarrier2.Text,textGroupName2.Text,textGroupNum2.Text);
+			})) {
+				return;//nothing is saved, and why was shown
+			}
 			#region Create Family
 			Patient[] patientArrayInFam=new Patient[5];
 			Patient patient=new Patient();
@@ -3038,8 +3076,14 @@ namespace OpenPmsDental {
 				}
 				patientArrayInFam=patientArrayAdded;
 				for(int i=0;i<patientArrayInFam.Length;i++) {
-					if(patientArrayInFam[i]!=null) {
+					if(patientArrayInFam[i]==null) {
+						continue;
+					}
+					try {
 						ImageStore.GetPatientFolder(patientArrayInFam[i],ImageStore.GetPreferredAtoZpath());
+					}
+					catch(ApplicationException ex) {//the family is saved; the folder is made with the first image
+						OpenPmsDentalBusiness.Api.ApiLog.Write("Add Family: no image folder was made for PatNum "+patientArrayInFam[i].PatNum+" ("+ex.GetType().Name+").");
 					}
 				}
 			}
@@ -3084,23 +3128,11 @@ namespace OpenPmsDental {
 			List<CovCat> listCovCats=CovCats.GetWhere(x => x.DefaultPercent!=-1,true);
 			#region Validate Plans
 			//validate the ins fields.  If they don't match perfectly, then set the selected plan to null
-			if(_insPlanSelected1!=null) {
-				if(Employers.GetName(_insPlanSelected1.EmployerNum)!=textEmployer1.Text
-					|| Carriers.GetName(_insPlanSelected1.CarrierNum)!=textCarrier1.Text
-					|| _insPlanSelected1.GroupName!=textGroupName1.Text
-					|| _insPlanSelected1.GroupNum!=textGroupNum1.Text)
-				{
-					_insPlanSelected1=null;
-				}
+			if(!isPlanAsTyped1) {
+				_insPlanSelected1=null;
 			}
-			if(_insPlanSelected2!=null) {
-				if(Employers.GetName(_insPlanSelected2.EmployerNum)!=textEmployer2.Text
-					|| Carriers.GetName(_insPlanSelected2.CarrierNum)!=textCarrier2.Text
-					|| _insPlanSelected2.GroupName!=textGroupName2.Text
-					|| _insPlanSelected2.GroupNum!=textGroupNum2.Text)
-				{
-					_insPlanSelected2=null;
-				}
+			if(!isPlanAsTyped2) {
+				_insPlanSelected2=null;
 			}
 			//validate the carrier fields.  If they don't match perfectly, then set the selected plan to null
 			if(_carrierSelected1!=null) {

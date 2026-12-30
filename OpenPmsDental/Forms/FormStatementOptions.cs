@@ -510,7 +510,9 @@ namespace OpenPmsDental{
 			if(listMode.GetSelected<StatementMode>()==StatementMode.Email) {
 				listMode.SetSelectedEnum(StatementMode.InPerson);
 			}
-			checkIsSent.Checked=true;
+			if(!StatementRunL.IsApiWay()) {//else once it is drawn (PrintThroughApi): one that could not be drawn stayed marked sent, and nobody got it
+				checkIsSent.Checked=true;
+			}
 			Cursor=Cursors.WaitCursor;
 			SetBalancesAged();
 			if(!SaveToDb()) {
@@ -869,8 +871,8 @@ namespace OpenPmsDental{
 			}
 		}
 
-		///<summary>SP-STMT: Print through the OpenPMS API. The statement (already saved as sent) is filed in the patient's documents when it has no
-		///document yet (createStatementDocument); an invoice that has one is drawn again (getStatementPdf, Fresh) so "Copy" shows. The PDF opens in
+		///<summary>SP-STMT: Print through the OpenPMS API. The statement (already saved) is filed in the patient's documents when it has no
+		///document yet (createStatementDocument); an invoice that has one is drawn again (getStatementPdf, Fresh) so "Copy" shows. Once it is drawn it is marked sent, and the PDF opens in
 		///the program's print preview. Returns false when the API refused.</summary>
 		private bool PrintThroughApi() {
 			bool isFresh=StatementCur.IsInvoice && StatementCur.DocNum!=0;
@@ -880,6 +882,14 @@ namespace OpenPmsDental{
 			byte[] pdf=GetPdfThroughApi(isFresh);
 			if(pdf==null) {
 				return false;
+			}
+			if(!StatementCur.IsSent) {
+				StatementCur.IsSent=true;
+				if(!SaveThroughApi()) {
+					StatementCur.IsSent=false;
+					return false;
+				}
+				checkIsSent.Checked=true;
 			}
 			bool isPrinted=ShowPdf(pdf);
 			if(isPrinted && StatementCur.IsInvoice && checkIsInvoiceCopy.Visible) {//for foreign countries

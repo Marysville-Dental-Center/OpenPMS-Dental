@@ -959,7 +959,8 @@ namespace OpenPmsDental{
 				if(listClaimSendQueueItems[i].ClaimStatus=="S") {
 					//Find the claim in the unfiltered list that was just sent and remove it.
 					//(Find the index of listTempQueueItem c where c.ClaimNum is the same as the ClaimNum of the item just sent.)
-					listClaimSendQueueItemsTemps.RemoveAt(listClaimSendQueueItemsTemps.FindIndex(c => c.ClaimNum==listClaimSendQueueItems[i].ClaimNum));
+					//It may be gone already: the list can have been read again meanwhile, as an answer or a question was open.
+					listClaimSendQueueItemsTemps.RemoveAll(c => c.ClaimNum==listClaimSendQueueItems[i].ClaimNum);
 					if(!isSentByProgram) {//LEGACY-SEND: the OpenPMS API wrote the same line as it sent the claim; each send was logged twice
 						continue;
 					}

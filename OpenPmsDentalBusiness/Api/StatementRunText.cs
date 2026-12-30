@@ -113,7 +113,7 @@ namespace OpenPmsDentalBusiness.Api {
 
 		///<summary>The words for why a statement of this mode was not sent. ChannelUnavailable says which service is not set up (spec cd92d6b: an
 		///e-mail statement while the API has no e-mail area or the clinic's sending address is not set; an electronic one while the statement service
-		///has no credentials); every other reason, or an unknown mode, reads as GetReasonText.</summary>
+		///has no credentials), and AlreadySent that one to be printed may wait in Print Batches; every other reason, or an unknown mode, reads as GetReasonText.</summary>
 		public static string GetReasonText(string reason,StatementMode? statementMode) {
 			if(reason=="ChannelUnavailable") {
 				switch(statementMode) {
@@ -122,6 +122,9 @@ namespace OpenPmsDentalBusiness.Api {
 					case StatementMode.Electronic:
 						return Lans.g("Billing","not sent electronically: the statement service is not set up in the OpenPMS API");
 				}
+			}
+			if(reason=="AlreadySent" && (statementMode==StatementMode.Mail || statementMode==StatementMode.InPerson)) {//one in a print batch that nobody printed yet has this reason too
+				return Lans.g("Billing","waits in Print Batches, or was sent already");
 			}
 			return GetReasonText(reason);
 		}
@@ -163,6 +166,45 @@ namespace OpenPmsDentalBusiness.Api {
 				return Lans.g("Billing","The run was cancelled. What it did before stays done.")+message;
 			}
 			return Lans.g("Billing","The run failed.")+message;
+		}
+
+		///<summary>Staff pressed Cancel, and the run has not ended yet, or nobody knows. apiException: why the API did not cancel it, null when it did or has not answered yet.</summary>
+		public static string GetCancelledText(ApiException? apiException) {
+			if(apiException!=null) {
+				return Lans.g("StatementRun","The run could not be cancelled, and may go on. Look in the Billing List and in Print Batches.")+"\r\n"+apiException.Message;
+			}
+			return Lans.g("StatementRun","Cancelled. Some statements may have been made or sent already: look in the Billing List.");
+		}
+
+		///<summary>The run could not be started, or (isStarted) no longer be watched. It is not the end of a run that the API has started.</summary>
+		public static string GetLostText(ApiException apiException,bool isStarted) {
+			if(isStarted) {
+				return apiException.Message+"\r\n\r\n"+Lans.g("StatementRun","The run goes on. Look in the Billing List and in Print Batches.");
+			}
+			if(apiException is ApiUnavailableException apiUnavailableException && apiUnavailableException.MayHaveReachedApi) {
+				return apiException.Message+"\r\n\r\n"+Lans.g("StatementRun","The run may have started all the same. Look in the Billing List before you try again.");
+			}
+			return apiException.Message;
+		}
+
+		///<summary>Of these statements, how many stand in a print batch that nobody has printed.</summary>
+		public static int CountWaitingToPrint(IEnumerable<WorkflowStatementMailing> enumerableMailings,IEnumerable<long> enumerableStatementNums) {
+			HashSet<long> hashSetStatementNums=enumerableStatementNums.ToHashSet();
+			hashSetStatementNums.IntersectWith(enumerableMailings.Where(x => x.State=="Waiting").SelectMany(x => x.StatementNums));
+			return hashSetStatementNums.Count;
+		}
+
+		///<summary>For the question whether to delete the unsent statements: those that wait to be printed are unsent too. countWaiting: null when the API did not say.</summary>
+		public static string GetWaitingToPrintText(int? countWaiting) {
+			switch(countWaiting) {
+				case null:
+					return "\r\n\r\n"+Lans.g("Billing","Some of them may wait in Print Batches to be printed: that could not be read now. They would be deleted too.");
+				case 0:
+					return "";
+				default:
+					return "\r\n\r\n"+Lans.g("Billing","Waiting in Print Batches to be printed:")+" "+countWaiting.Value.ToString(CultureInfo.CurrentCulture)+". "
+						+Lans.g("Billing","They would be deleted too, and could not be printed any more.");
+			}
 		}
 
 		///<summary>A print batch as the Print Batches list shows it: when it was made, its clinic when it has one, its statements and pages.</summary>

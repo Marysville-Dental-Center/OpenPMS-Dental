@@ -30,18 +30,22 @@ Patients (all 2026-12-12, [decisions](../decisions/owner-questions.md)).
   skipped with the reason, the files to save for Output to File, ClaimX and EDS, offered with a Save dialog or saved to the folder the
   preference names). A statement skipped `ChannelUnavailable` (specification `cd92d6b`) says which service is not set up, by the
   statement's mode: "not e-mailed: e-mail is not set up in the OpenPMS API" (the API has no e-mail area, or the clinic's sending address is
-  not set) or "not sent electronically: the statement service is not set up in the OpenPMS API" (`StatementRunText.GetReasonText`). **Cancel** in the progress window cancels the run (`cancelWorkflowRun`); there is no Pause. The mail and in-person
+  not set) or "not sent electronically: the statement service is not set up in the OpenPMS API" (`StatementRunText.GetReasonText`). **Cancel** in the progress window cancels the run (`cancelWorkflowRun`), also when it comes
+  as the window shows a new count, or before the start was answered; there is no Pause. A read or a cancel without an answer is tried again, 20 times, before the program says that the run goes on.
+  Before "delete all unsent bills?" the window reads the print batches, and the question says how many of the statements still wait there to be printed. The API's reason `AlreadySent` of a mail or
+  in-person statement reads "waits in Print Batches, or was sent already". The mail and in-person
   statements of a run come back as a print batch, shown in a print preview (`FormPdfPreview`, with the inserter barcode stamped when it is
   on); printed, it is marked printed (`markStatementMailingPrinted`). A new **Print Batches** button opens the batches still waiting.
   **E-mail From** is fixed: the API sends from the clinic's or practice's statement address. Delete is `deleteStatements` (Documents
   Never, From BillingList); the bulk edits are one `updateStatement` each.
 - **Statement window** (`FormStatementOptions`): save and new are `updateStatement` / `createStatement`; unchecking Sent is
-  `deleteStatementDocument`; Print and Preview show the API's PDF (`getStatementPdf`, Fresh for Preview) and mark the statement sent once
+  `deleteStatementDocument`; Print and Preview show the API's PDF (`getStatementPdf`, Fresh for Preview); Print marks the statement sent once it is drawn, Preview once it is
   printed; E-mail files the PDF (`createStatementDocument`) and opens the e-mail window as before; delete and cancel are
   `deleteStatements`.
 - **Account module** (`ControlAccount`): invoices (`createStatementInvoice`, cancel deletes it), Limited and Limited Custom
   (`createLimitedStatement`), and the receipt, walkout, statement, e-mail and print paths (`createStatement`, `createStatementDocument`,
-  `getStatementPdf`). Deleting an image that a statement points to takes it off the statement afterwards (`detachStatementDocument`, only for statement
+  `getStatementPdf`). They are stored as sent from the start, so one that cannot be drawn, or is cancelled, is deleted again (`StatementMaker`); when that fails too, the program says where it
+  stands. Deleting an image that a statement points to takes it off the statement afterwards (`detachStatementDocument`, only for statement
   documents): the API refuses it (409 `document_exists`) while the document is there. Until this fix the program asked first, so no statement's document could be deleted in Imaging.
   A camera session deletes its photos in the same order (`OdPhotoStore.DeleteDocument`). `BillingL.PrintBatch` detaches a document that stays, for an electronic statement without a PDF, which the API would refuse;
   no way leads there with statements routed: `BillingL.SendStatements` has one caller, the Billing List's Send, which goes to `sendStatements` before it.

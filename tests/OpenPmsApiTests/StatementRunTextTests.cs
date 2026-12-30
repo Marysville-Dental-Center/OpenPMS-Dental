@@ -169,6 +169,38 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("not e-mailed: e-mail is not set up in the OpenPMS API",StatementRunText.GetReasonText("ChannelUnavailable",B.StatementMode.Email));
 		}
 
+		///<summary>The API answers AlreadySent for one that stands in a print batch too: staff read "already sent" of a statement that nobody had printed.</summary>
+		[TestMethod]
+		public void GetReasonText_AlreadySent_OfOneToBePrinted_NamesThePrintBatches() {
+			Assert.AreEqual("waits in Print Batches, or was sent already",StatementRunText.GetReasonText("AlreadySent",B.StatementMode.Mail));
+			Assert.AreEqual("waits in Print Batches, or was sent already",StatementRunText.GetReasonText("AlreadySent",B.StatementMode.InPerson));
+			Assert.AreEqual("already sent",StatementRunText.GetReasonText("AlreadySent",B.StatementMode.Email));
+			Assert.AreEqual("already sent",StatementRunText.GetReasonText("AlreadySent",null));
+		}
+
+		[TestMethod]
+		public void CancelledAndLostRuns_AreNotCalledEnded() {
+			ApiException apiException=new ApiException("cancelWorkflowRun",403,"forbidden","","No permission.",null);
+			StringAssert.Contains(StatementRunText.GetCancelledText(null),"Some statements may have been made or sent already");
+			StringAssert.Contains(StatementRunText.GetCancelledText(apiException),"could not be cancelled");
+			StringAssert.Contains(StatementRunText.GetCancelledText(apiException),"No permission.");
+			Assert.AreEqual("No permission.",StatementRunText.GetLostText(apiException,isStarted:false));
+			StringAssert.Contains(StatementRunText.GetLostText(apiException,isStarted:true),"The run goes on.");
+			Assert.AreEqual("No answer.",StatementRunText.GetLostText(new ApiUnavailableException("sendStatements","No answer."),isStarted:false),"It never reached the API.");
+		}
+
+		[TestMethod]
+		public void WaitingToPrint_CountsEachUnsentStatementOnce_InBatchesThatWait() {
+			List<WorkflowStatementMailing> listMailings=new List<WorkflowStatementMailing> {
+				new WorkflowStatementMailing { MailingNum=1,State="Waiting",StatementNums=new List<long> { 11,12,99 } },
+				new WorkflowStatementMailing { MailingNum=2,State="Waiting",StatementNums=new List<long> { 12 } },
+				new WorkflowStatementMailing { MailingNum=3,State="Printed",StatementNums=new List<long> { 13 } } };
+			Assert.AreEqual(2,StatementRunText.CountWaitingToPrint(listMailings,new List<long> { 11,12,13,14 }));
+			Assert.AreEqual("",StatementRunText.GetWaitingToPrintText(0));
+			StringAssert.Contains(StatementRunText.GetWaitingToPrintText(2),"Waiting in Print Batches to be printed: 2.");
+			StringAssert.Contains(StatementRunText.GetWaitingToPrintText(null),"could not be read");
+		}
+
 		[TestMethod]
 		public void GetFailureText_CancelledAndFailed() {
 			WorkflowStatementRun run=MakeRun("Cancelled");

@@ -362,6 +362,7 @@ Most of these were in Open Dental, too. What an administrator or staff should lo
 - **Reactivation List:** contacts since the last visit count, days between contacts are whole days, a broken appointment no longer keeps a patient off, and "All" shows patients who were contacted before too.
 - **Merge Providers** no longer changes the referral on claims. **Merge Referrals** also moves claims, procedures and commlogs, and counts each patient once.
 - A new family member no longer gets the patient's e-mail address, or in Add Family the member's before secondary provider.
+- Add Family says when a patient would be left out because the first or the last name is missing. Such a patient was not added, without a word.
 - Clones can be made and synchronized for a patient who has an e-mail address. Imports no longer stop halfway at an address that another patient has.
 - Moving a guarantor to their own family, Set as Guarantor and combining two families keep the family's notes.
 - Saving a note no longer puts back an older copy of the patient's other notes.
@@ -463,6 +464,7 @@ Most of these were in Open Dental, too. What an administrator or staff should lo
 - **A payment that is marked for a recurring charge later** counts for the card you choose. The card was charged again for the month.
 - **Voids stay out of old deposits.** An insurance payment that is refused leaves no stray deposit, and a deposit is no longer made twice.
 - **Statements:** dunning messages set up for "All" clinics are on them again. The balance and the amount in the e-mail are those of the statement. End dates stay when several are changed at once.
+- **Cancel** while statements are made or sent stops the run on the server too. A receipt or walkout that could not be made is not left in the account as sent, and closing the Billing List says how many unsent statements still wait to be printed.
 - **Export as CSV:** a quotation mark no longer breaks the row, and each export is an entry of its own in Images.
 - An amount typed with a comma counts, in Billing Options and in finance and late charges.
 - The Account lists a completed lab fee whose procedure was deleted. "(split)" stands only where a part went elsewhere.

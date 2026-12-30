@@ -60,30 +60,44 @@ namespace OpenPmsDental {
 			}
 		}
 
+		///<summary>How long Cancel waits for the run to have ended, so that what it did is shown.</summary>
+		private const int CANCEL_WAIT_MS=4000;
+
 		///<summary>Starts a run (funcStart: createBillingStatements or sendStatements) and follows it in a progress window over owner until it ends.
-		///Returns the ended run, or null when the API could not be used (the reason shown). A cancelled run is returned too: what it did stays done.</summary>
+		///Returns the ended run, or null when nobody knows its end (the reason shown). A cancelled run is returned too, once it has ended: what it did stays done. After a Cancel that is not answered
+		///yet the action goes on behind the closed window until the run is cancelled, also when the start itself was not answered yet.</summary>
 		public static WorkflowStatementRun? StartAndWait(Form owner,Func<WorkflowStatementRun> funcStart,string startingText) {
 			WorkflowStatementRun? workflowStatementRun=null;
+			ApiException? apiExceptionCancel=null;
+			bool isStarted=false;
 			ProgressWin progressWin=new ProgressWin();
 			progressWin.StartingMessage=startingText;
+			progressWin.WorkerStopWaitMS=CANCEL_WAIT_MS;
 			progressWin.ActionMain=() => {
 				WorkflowStatementRun workflowStatementRunStarted=funcStart();
-				workflowStatementRun=ApiStatements.WaitForRun(workflowStatementRunStarted,
-					x => ODEvent.Fire(ODEventType.ProgressBar,StatementRunText.GetProgressText(x)),_pollInterval,progressWin.CancellationToken);
+				isStarted=true;
+				try {
+					workflowStatementRun=ApiStatements.WaitForRun(workflowStatementRunStarted,
+						x => ODEvent.Fire(ODEventType.ProgressBar,StatementRunText.GetProgressText(x)),_pollInterval,progressWin.CancellationToken);
+				}
+				catch(ApiException ex) when(progressWin.CancellationToken.IsCancellationRequested) {
+					apiExceptionCancel=ex;
+					throw;//the progress window logs what comes after a cancel
+				}
 			};
 			try {
 				progressWin.ShowDialog();
 			}
 			catch(ApiException ex) {
-				MessageBox.Show(owner,ex.Message);
+				MessageBox.Show(owner,StatementRunText.GetLostText(ex,isStarted));
 				return null;
 			}
-			if(workflowStatementRun==null) {
-				//Cancelled before the API answered the start: nothing was started that the program knows of.
-				MessageBox.Show(owner,Lan.g("StatementRun","Cancelled before the run started."));
+			WorkflowStatementRun? workflowStatementRunEnded=workflowStatementRun;//after a cancel the action may still be at work
+			if(workflowStatementRunEnded==null || !ApiStatements.IsRunEnded(workflowStatementRunEnded)) {
+				MessageBox.Show(owner,StatementRunText.GetCancelledText(apiExceptionCancel));
 				return null;
 			}
-			return workflowStatementRun;
+			return workflowStatementRunEnded;
 		}
 
 		///<summary>The patients whose statements were not sent, by their numbers. It waits for the answer. Throws ApiException.</summary>

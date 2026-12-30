@@ -16,14 +16,16 @@ e-mails them, sends the electronic ones, and keeps every account's aging. Staff 
 ## Make and send statements
 
 1. **Reports** > **Billing** (or the Account module's **Billing** button). In **Billing Options**, choose as before, then **Create List**.
-   A progress window shows the API making the statements; **Cancel** stops it, and what it made stays.
+   A progress window shows the API making the statements; **Cancel** stops it, and what it made stays: look in the
+   Billing List. If the API stops answering for a while, the run goes on without the window.
 2. In the **Billing List**, select the statements and click **Send**. The API e-mails the e-mail statements from the clinic's or the
    practice's statement address, and sends the electronic ones to the practice's vendor.
 3. When it is done, the results list what was printed, e-mailed and sent; **Would you like to see skipped patnums?** lists each statement
    not sent with the reason (no e-mail address, the vendor refused it). Files for Output to File, ClaimX or EDS are saved to their folder,
    or a Save window asks where.
 4. The mail and in-person statements open as one PDF. **Print** it, then answer **Did every statement print?** with **Yes**: they are
-   marked sent. With **No**, the batch waits.
+   marked sent. With **No**, the batch waits. Until then they are unsent: when you close the Billing List and it asks whether to delete
+   all unsent bills, it says how many of them still wait to be printed, and **Yes** deletes those too.
 5. A batch that waits: **Print Batches** in the Billing List, choose the batch (date, clinic, statements and pages), print it again.
 
 ## One statement
