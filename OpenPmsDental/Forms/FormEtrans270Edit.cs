@@ -400,7 +400,7 @@ namespace OpenPmsDental {
 				string html=null;
 				try {
 					ClaimL.RunWaiting(Lan.g(this,"Asking ClaimConnect for the benefits page..."),true,null,
-						() => ClaimConnect.Benefits270(clearinghouse,requestToSend,out html,OpenPmsDentalBusiness.Dentalxchange2016.Format.HTML));
+						() => html=x270Controller.GetBenefitsPage(clearinghouse,requestToSend));
 					_htmlResponse=html;
 				}
 				catch(Exception ex) {

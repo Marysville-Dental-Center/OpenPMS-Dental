@@ -139,6 +139,8 @@ namespace OpenPmsDentalBusiness{
 		}
 		[ColumnField(nameof(EnableXConnect))]
 		private bool _enableXConnect;
+		///<summary>Not a column: the partner identity that came with this row's sign-in (Eclaims.LegacyRequests.WithSignIn); null for a row that is as stored: then the program's setting counts.</summary>
+		internal VendorDirect.DentalXChange.DxcPartnerIdentity PartnerOfSignIn;
 
 		public Clearinghouse() {
 

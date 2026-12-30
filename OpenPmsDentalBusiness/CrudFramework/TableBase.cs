@@ -103,6 +103,13 @@ namespace OpenPmsDentalBusiness {
 			}
 		}
 
+		///<summary>These came by another way since, also those that are empty. The array of the others stays as it is: the row this one is a copy of has the same one.</summary>
+		internal void SetColumnsKnown(params string[] arrayColumns) {
+			if(_arrayColumnsNotKnown!=null) {
+				SetColumnsNotKnown(Array.FindAll(_arrayColumnsNotKnown,x => Array.IndexOf(arrayColumns,x)<0));
+			}
+		}
+
 		private static int _maxAllowedPacket=0;
 		///<summary>We cannot make the returned value too large, because we want to allow the server to process information from the previous packet while
 		///downloading the next packet in parallel.</summary>

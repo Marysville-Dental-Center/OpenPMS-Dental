@@ -53,6 +53,7 @@ namespace BCLAIMTests {
 			ClaimsNextInsurance.ActionPrintProgram=null;
 			ClaimsNextInsurance.ActionSendProgram=null;
 			LegacySender.FuncReadNamesForTests=null;
+			LegacyRequests.FuncIsWithSignInForTests=null;
 			_kit?.Dispose();
 		}
 
@@ -70,6 +71,13 @@ namespace BCLAIMTests {
 			public StandInBatch(LegacySendKit legacySendKit,EclaimsCommBridge eclaimsCommBridge) {
 				_kit=legacySendKit;
 				_eclaimsCommBridge=eclaimsCommBridge;
+			}
+
+			public Clearinghouse? ClearinghouseSignedIn;
+
+			public void SignIn(Clearinghouse clearinghouseSignedIn) {
+				ActionAt?.Invoke("sign-in");
+				ClearinghouseSignedIn=clearinghouseSignedIn;
 			}
 
 			public string MakeFile(int batchNum,List<LegacyClaimFile>? listLegacyClaimFiles,ClaimLaunchReport claimLaunchReport,Action<string> actionMessage,out string error) {
@@ -203,6 +211,33 @@ namespace BCLAIMTests {
 			string note=File.ReadAllText(Path.Combine(JournalPath,GetNotes().Single()));
 			StringAssert.Contains(note,"WithFiles");
 			Assert.IsFalse(note.Contains("OF THE API"));
+		}
+
+		///<summary>The sign-in comes with the begin, goes to the connection before the file is made, and is in no note. An answer without it: nothing is made or handed over.</summary>
+		[TestMethod]
+		public void TheSignInOfTheApi_GoesToTheConnection() {
+			LegacyRequests.FuncIsWithSignInForTests=() => true;
+			_api.FuncMakeFiles=x => new List<LegacyClaimFile> { File_(null) };
+			_api.SignIn=LegacySignInTests.MakeSignIn();
+			_api.Connection=LegacySignInTests.MakeConnection();
+			_api.Connection.ExportPath=_kit.ExportPath;
+			StandInBatch standInBatch=MakeBatch();
+			string points="";
+			standInBatch.ActionAt=x => points+=x+" ";
+			Assert.IsTrue(Send(standInBatch,null,EclaimsCommBridge.ClaimConnect,ElectronicClaimFormat.x837D_5010_dental,501));
+			StringAssert.StartsWith(points,"sign-in make ");
+			Assert.AreEqual((bool?)true,_api.ListSends.Single().Request.WithSignIn);
+			Assert.AreEqual(("sample-user","sample-word",3L),(standInBatch.ClearinghouseSignedIn!.LoginID,standInBatch.ClearinghouseSignedIn!.Password,standInBatch.ClearinghouseSignedIn!.HqClearinghouseNum));
+			standInBatch=MakeBatch();
+			StopAt(standInBatch,"hand-over");
+			Assert.ThrowsExactly<ProgramStopsException>(() => Send(standInBatch,null,EclaimsCommBridge.ClaimConnect,ElectronicClaimFormat.x837D_5010_dental,504));
+			Assert.IsFalse(File.ReadAllText(Path.Combine(JournalPath,GetNotes().Single())).Contains("sample-"));
+			_api.SignIn=null;
+			standInBatch=MakeBatch();
+			Assert.IsFalse(Send(standInBatch,null,EclaimsCommBridge.ClaimConnect,ElectronicClaimFormat.x837D_5010_dental,505));
+			Assert.AreEqual((0,(Clearinghouse?)null),(standInBatch.CountReceived,standInBatch.ClearinghouseSignedIn));
+			Assert.AreEqual("NotSent",_api.ListSends.Last().ListFinishes.Single().Result);
+			Assert.IsTrue(_listShown.Any(x => x.Contains(LegacyRequests.TextNoSignIn)));
 		}
 
 		///<summary>An answer without the files of every claim of the batch, or with another claim's: nothing is made or handed over, and the program does not make them itself.</summary>

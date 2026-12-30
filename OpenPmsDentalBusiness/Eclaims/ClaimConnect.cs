@@ -54,7 +54,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			string filePath=ODFileUtils.CombinePaths(clearinghouseClin.ExportPath??"",ODEnvironment.MachineName);//this computer's upload folder
 			try {
 				//The uploader name is the office's own DentalXChange partner name. Nothing is sent until the office has entered it.
-				DxcPartnerIdentity dxcPartnerIdentity=DxcPartnerIdentity.GetConfiguredOrThrow();
+				DxcPartnerIdentity dxcPartnerIdentity=DxcPartnerIdentity.GetConfiguredOrThrow(clearinghouseClin);
 				//Step 1: Post authentication request:
 				//The version DentalXChange sees is the Open Dental compatibility version (24.3.63), not the release version ("0.0").
 				Version myVersion=ForkVersions.CompatVersion;
@@ -279,7 +279,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		///<summary>LEGACY-SEND, slice LS-5: writes nothing: htmlResponse is the benefits page when it was asked for (outputFormat HTML), null for none.</summary>
 		public static string Benefits270(Clearinghouse clearinghouseClin,string x12message,out string htmlResponse,Dentalxchange2016.Format outputFormat=Dentalxchange2016.Format.EDI) {
 			htmlResponse=null;
-			if(!DxcPartnerIdentity.GetCur().IsConfigured) {
+			if(!DxcPartnerIdentity.GetFor(clearinghouseClin).IsConfigured) {
 				return DxcPartnerIdentity.GetNotConfiguredMessage();
 			}
 			Dentalxchange2016.Credentials cred=DxcCredentials.GetDentalxchangeCredentials(null,clearinghouseClin);//Null claim because we have a clearinghouse
@@ -391,11 +391,16 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			textRequest.validateForAttachment=doValidateForAttachment;
 			//Generate X12 message text. The sender check comes first (X12-SENDER, lead fix at the merge), so a refused validation takes no batch
 			//number, as in Eclaims.SendBatch and X270.GenerateMessageText.
-			X12Sender.GetSender(clearingHouse,claim.ClinicNum);
-			//LEGACY-SEND: while the OpenPMS API keeps the claims, the number is the API's to give, and the answer's row its to write.
+			//LEGACY-SEND: while the OpenPMS API keeps the claims, the number is the API's to give, and the answer's row its to write. A file of the API's has its sender checked there.
 			bool isFileOfApi=LegacyRequests.IsFileOfApi();
+			if(!isFileOfApi) {
+				X12Sender.GetSender(clearingHouse,claim.ClinicNum);
+			}
 			Api.LegacyRequest legacyRequest=LegacyRequests.IsUsed() ? LegacyRequests.BeginValidation(clearingHouse.HqClearinghouseNum,claim.ClaimNum,isNumberNeeded:true,isWithFile:isFileOfApi) : null;
 			int batchNum=legacyRequest==null ? Clearinghouses.GetNextBatchNumber(clearingHouse) : legacyRequest.BatchNumber??0;
+			if(legacyRequest!=null) {
+				clearingHouse=LegacyRequests.WithSignIn(clearingHouse,legacyRequest);
+			}
 			textRequest.Content=isFileOfApi ? legacyRequest.Files[0].Text
 				: x837Controller.GenerateBatch(clearingHouse,Claims.GetQueueList(claim.ClaimNum,claim.ClinicNum,0).ToList(),batchNum,claim.MedType);
 			service.Url=Introspection.GetOverride(Introspection.IntrospectionEntity.DentalXChangeDwsURL,"https://webservices.dentalxchange.com/dws/DwsService");
@@ -505,18 +510,19 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		}
 
 		///<summary>The first step in DXC's manual attachment workflow. Creates a DXC attachment for the claim and returns the AttachmentID. Is capable of taking a narrative. Can throw exceptions.</summary>
-		public static string OpenAttachment(Claim claim,string narrative) {
-			Clearinghouse clearinghouse=GetClearingHouseForClaim(claim);
+		///legacySignedIn: of the run that this call is one of (SendAttachmentImages); null: with the claim's clearinghouse as it is stored.
+		public static string OpenAttachment(Claim claim,string narrative,LegacySignedIn legacySignedIn=null) {
+			Clearinghouse clearinghouse=legacySignedIn?.ClearinghouseClin??GetClearingHouseForClaim(claim);
 			if(XConnect.IsEnabled(clearinghouse)) {
-				return XConnect.AttachmentCreate(claim,narrative);
+				return XConnect.AttachmentCreate(claim,narrative,legacySignedIn);
 			}
 			DeaSoapClient deaPartnerService=new DeaSoapClient();
 			deaPartnerService.Url=Introspection.GetOverride(Introspection.IntrospectionEntity.DentalXChangeDeaURL,"https://webservices.dentalxchange.com/dea/DeaPartnerService");
 			if(ODBuild.IsDebug()) {
 				deaPartnerService.Url="https://prelive2.dentalxchange.com/dea/DeaPartnerService";
 			}
-			DentalxchangePartnerService.Attachment attachment=BuildAttachmentRequest(claim,narrative);
-			DentalxchangePartnerService.AttachmentReferenceResponse attachmentReferenceResponse=deaPartnerService.openAttachment(DxcCredentials.GetDentalxchangeCredentials(claim),attachment);
+			DentalxchangePartnerService.Attachment attachment=legacySignedIn?.Text==null ? BuildAttachmentRequest(claim,narrative) : ReadAttachmentRequest(legacySignedIn.Text);
+			DentalxchangePartnerService.AttachmentReferenceResponse attachmentReferenceResponse=deaPartnerService.openAttachment(DxcCredentials.GetDentalxchangeCredentials(claim,clearinghouse),attachment);
 			if(attachmentReferenceResponse==null) {
 				throw new ODException(Lans.g("ClaimConnect","No response from ClaimConnect was received."));
 			}
@@ -531,10 +537,10 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		}
 
 		///<summary>The last step in DXC's manual attachment workflow, although we are still allowed to add more images later. Can throw exceptions.</summary>
-		public static void SubmitAttachment(Claim claim) {
-			Clearinghouse clearinghouse=GetClearingHouseForClaim(claim);
+		public static void SubmitAttachment(Claim claim,LegacySignedIn legacySignedIn=null) {
+			Clearinghouse clearinghouse=legacySignedIn?.ClearinghouseClin??GetClearingHouseForClaim(claim);
 			if(XConnect.IsEnabled(clearinghouse)) {
-				XConnect.AttachmentSubmit(claim);
+				XConnect.AttachmentSubmit(claim,clearinghouse);
 				return;
 			}
 			DeaSoapClient deaPartnerService=new DeaSoapClient();
@@ -544,7 +550,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			}
 			DentalxchangePartnerService.AttachmentReference attachmentReference=new DentalxchangePartnerService.AttachmentReference();
 			attachmentReference.AttachmentID=claim.AttachmentID;
-			DentalxchangePartnerService.DeaResponse deaResponse=deaPartnerService.submitAttachment(DxcCredentials.GetDentalxchangeCredentials(claim),attachmentReference);
+			DentalxchangePartnerService.DeaResponse deaResponse=deaPartnerService.submitAttachment(DxcCredentials.GetDentalxchangeCredentials(claim,clearinghouse),attachmentReference);
 			if(deaResponse==null) {
 				throw new ODException(Lans.g("ClaimConnect","No response from ClaimConnect was received."));
 			}
@@ -554,11 +560,11 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		}
 
 		///<summary>This method is used to add attachments to claims that already have an existing attachmentID. Can throw an exception. If this method is not used then validation will fail. Returns ImageReferenceIds assigned by DXC.</summary>
-		public static List<int> AddAttachmentImage(Claim claim,List<ImageAttachment> listImages) {
+		public static List<int> AddAttachmentImage(Claim claim,List<ImageAttachment> listImages,LegacySignedIn legacySignedIn=null) {
 			ClaimAttachDicom.ThrowIfAnyIsDicom(listImages);//CLAIM-DCM: never a DICOM file itself
-			Clearinghouse clearinghouse=GetClearingHouseForClaim(claim);
+			Clearinghouse clearinghouse=legacySignedIn?.ClearinghouseClin??GetClearingHouseForClaim(claim);
 			if(XConnect.IsEnabled(clearinghouse)) {
-				return XConnect.AttachmentAddImage(claim,listImages);
+				return XConnect.AttachmentAddImage(claim,listImages,clearinghouse);
 			}
 			DeaSoapClient deaPartnerService=new DeaSoapClient();
 			deaPartnerService.Url=Introspection.GetOverride(Introspection.IntrospectionEntity.DentalXChangeDeaURL,"https://webservices.dentalxchange.com/dea/DeaPartnerService");
@@ -571,7 +577,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			//Can only send one image at a time. Loop through all the images the user is adding.
 			foreach(ImageAttachment image in listImages) {
 				DentalxchangePartnerService.ImageReferenceResponses imageResponse=deaPartnerService.addImage
-					(DxcCredentials.GetDentalxchangeCredentials(claim), attachmentRef, image.ConvertToAttachmentImage());
+					(DxcCredentials.GetDentalxchangeCredentials(claim,clearinghouse), attachmentRef, image.ConvertToAttachmentImage());
 				if(!imageResponse.MsgSuccess || imageResponse.Status.code!=0) {
 					throw new ODException(imageResponse.Status.description);
 				}
@@ -582,9 +588,15 @@ namespace OpenPmsDentalBusiness.Eclaims {
 
 		///<summary>Add a narrative to a claim that has an existing attachmentID. Will overwrite any narrative sent to DXC. Narrative has a 2000 char limit. Can throw an exception.</summary>
 		public static void AddNarrative(Claim claim,string narrative) {
-			Clearinghouse clearinghouse=GetClearingHouseForClaim(claim);
+			LegacyRequests.RunSignedIn(LegacyRequests.KindClaimAttachments,GetClearingHouseForClaim(claim),claim.ClaimNum,x => {
+				AddNarrative(claim,narrative,x.ClearinghouseClin);
+				return true;
+			});
+		}
+
+		private static void AddNarrative(Claim claim,string narrative,Clearinghouse clearinghouse) {
 			if(XConnect.IsEnabled(clearinghouse)) {
-				XConnect.AttachmentAddNarrative(claim,narrative);
+				XConnect.AttachmentAddNarrative(claim,narrative,clearinghouse);
 				return;
 			}
 			DeaSoapClient deaPartnerService=new DeaSoapClient();
@@ -594,7 +606,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			}
 			DentalxchangePartnerService.AttachmentReference attachmentReference=new DentalxchangePartnerService.AttachmentReference();
 			attachmentReference.AttachmentID=claim.AttachmentID;
-			DentalxchangePartnerService.AttachmentReferenceResponse attachmentReferenceResponse=deaPartnerService.addNarrative(DxcCredentials.GetDentalxchangeCredentials(claim),attachmentReference,narrative);
+			DentalxchangePartnerService.AttachmentReferenceResponse attachmentReferenceResponse=deaPartnerService.addNarrative(DxcCredentials.GetDentalxchangeCredentials(claim,clearinghouse),attachmentReference,narrative);
 			if(!attachmentReferenceResponse.MsgSuccess || attachmentReferenceResponse.Status.code!=0) {
 				throw new ODException(attachmentReferenceResponse.Status.description);
 			}
@@ -602,9 +614,15 @@ namespace OpenPmsDentalBusiness.Eclaims {
 
 		///<summary>Deletes the selected attachment images from DXC. Caller should handle images that do not have a valid ImageReferenceId. Can throw exceptions.</summary>
 		public static void DeleteImages(Claim claim,List<ClaimAttach> listClaimAttaches) {
-			Clearinghouse clearinghouse=GetClearingHouseForClaim(claim);
+			LegacyRequests.RunSignedIn(LegacyRequests.KindClaimAttachments,GetClearingHouseForClaim(claim),claim.ClaimNum,x => {
+				DeleteImages(claim,listClaimAttaches,x.ClearinghouseClin);
+				return true;
+			});
+		}
+
+		private static void DeleteImages(Claim claim,List<ClaimAttach> listClaimAttaches,Clearinghouse clearinghouse) {
 			if(XConnect.IsEnabled(clearinghouse)) {
-				XConnect.AttachmentRemoveImage(claim,listClaimAttaches);
+				XConnect.AttachmentRemoveImage(claim,listClaimAttaches,clearinghouse);
 				return;
 			}
 			DeaSoapClient deaPartnerService=new DeaSoapClient();
@@ -616,7 +634,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				DentalxchangePartnerService.ImageReference imageReference=new DentalxchangePartnerService.ImageReference();
 				imageReference.ImageReferenceId=listClaimAttaches[i].ImageReferenceId;
 				imageReference.ImageReferenceIdSpecified=true;
-				DentalxchangePartnerService.DeaResponse deaResponse=deaPartnerService.deleteImage(DxcCredentials.GetDentalxchangeCredentials(claim),imageReference);
+				DentalxchangePartnerService.DeaResponse deaResponse=deaPartnerService.deleteImage(DxcCredentials.GetDentalxchangeCredentials(claim,clearinghouse),imageReference);
 				if(!deaResponse.MsgSuccess || deaResponse.Status.code!=0) {
 					throw new ODException(deaResponse.Status.description);
 				}
@@ -634,27 +652,52 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			DxcPdfAttachment.ThrowIfAnyCannotBeSent(listImages);
 			//CLAIM-DCM: a DICOM file itself is never sent; the windows send an 8-bit JPEG copy of a DICOM image.
 			ClaimAttachDicom.ThrowIfAnyIsDicom(listImages);
+			//LEGACY-SEND: one begin for the whole run, and the claim's text with it when an attachment is to be opened.
+			return LegacyRequests.RunSignedIn(LegacyRequests.KindClaimAttachments,GetClearingHouseForClaim(claim),claim.ClaimNum,x => SendAttachmentImages(claim,listImages,narrative,x),
+				isWithFile:string.IsNullOrWhiteSpace(claim.AttachmentID),narrative:narrative);
+		}
+
+		private static List<int> SendAttachmentImages(Claim claim,List<ImageAttachment> listImages,string narrative,LegacySignedIn legacySignedIn) {
 			string attachedFlagsOld=claim.AttachedFlags;
 			//New images are not sent yet. Cleared in memory only, so a failure below leaves the saved claim as it was.
 			claim.AttachedFlags=ClaimAttaches.ClearDxcAttachmentSubmitted(attachedFlagsOld);
 			List<int> listImageReferenceIds;
 			if(string.IsNullOrWhiteSpace(claim.AttachmentID)) {
 				//If an attachment has not already been created, create one.
-				string attachmentId=OpenAttachment(claim,narrative);
+				string attachmentId=OpenAttachment(claim,narrative,legacySignedIn);
 				//Must be set here so that the following calls and the validation use the new attachment ID.
 				claim.AttachmentID=attachmentId;
-				listImageReferenceIds=AddAttachmentImage(claim,listImages);
-				SubmitAttachment(claim);
+				listImageReferenceIds=AddAttachmentImage(claim,listImages,legacySignedIn);
+				SubmitAttachment(claim,legacySignedIn);
 			}
 			else {//An attachment already exists for this claim. Images added to it go to DentalXChange with it.
-				listImageReferenceIds=AddAttachmentImage(claim,listImages);
+				listImageReferenceIds=AddAttachmentImage(claim,listImages,legacySignedIn);
 				if(claim.Narrative!=narrative) {
-					AddNarrative(claim,narrative);
+					AddNarrative(claim,narrative,legacySignedIn.ClearinghouseClin);
 				}
 			}
 			claim.Narrative=narrative;
 			claim.AttachedFlags=ClaimAttaches.MarkDxcAttachmentSubmitted(claim.AttachedFlags);
 			return listImageReferenceIds;
+		}
+
+		///<summary>Made once: each one made with a root of its own stays in memory.</summary>
+		private static readonly Lazy<System.Xml.Serialization.XmlSerializer> _lazySerializerAttachment=new Lazy<System.Xml.Serialization.XmlSerializer>(
+			() => new System.Xml.Serialization.XmlSerializer(typeof(DentalxchangePartnerService.Attachment),new System.Xml.Serialization.XmlRootAttribute("attachment")));
+
+		///<summary>The attachment of openAttachment's envelope as the OpenPMS API writes it, without the sign-in: the credentials go beside it. Throws ODException for a text that is none.</summary>
+		internal static DentalxchangePartnerService.Attachment ReadAttachmentRequest(string envelope) {
+			try {
+				using StringReader stringReader=new StringReader(envelope);
+				using System.Xml.XmlReader xmlReader=System.Xml.XmlReader.Create(stringReader,new System.Xml.XmlReaderSettings { DtdProcessing=System.Xml.DtdProcessing.Prohibit,XmlResolver=null });
+				if(xmlReader.ReadToFollowing("attachment")) {
+					return (DentalxchangePartnerService.Attachment)_lazySerializerAttachment.Value.Deserialize(xmlReader);
+				}
+			}
+			catch(Exception ex) when(ex is System.Xml.XmlException || ex is InvalidOperationException) {
+				Api.ApiLog.Write("LEGACY-SEND: the API's text for an attachment could not be read: "+ex.GetType().Name);
+			}
+			throw new ODException(Lans.g("Eclaims",LegacyRequests.TextNoText));
 		}
 
 		///<summary>Helper method to construct the attachment request object.
@@ -882,7 +925,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					progress.UpdateProgress(Lans.g(progress.LanThis,"Canceled by user."));
 					return false;
 			}
-			if(!DxcPartnerIdentity.GetCur().IsConfigured) {
+			if(!DxcPartnerIdentity.GetFor(clearinghouse).IsConfigured) {
 				ErrorMessage=DxcPartnerIdentity.GetNotConfiguredMessage();
 				return false;
 			}
@@ -1212,7 +1255,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			///Client and ServiceID are the office's own DentalXChange partner identity (DxcPartnerIdentity); nothing is compiled in. Throws an
 			///ODException, before any network call, while the office has not entered it.</summary>
 			public static DxcCredentials GetDentalxchangeCredentials(Claim claim,Clearinghouse clearHouse=null) {
-				DxcPartnerIdentity dxcPartnerIdentity=DxcPartnerIdentity.GetConfiguredOrThrow();
+				DxcPartnerIdentity dxcPartnerIdentity=DxcPartnerIdentity.GetConfiguredOrThrow(clearHouse);
 				Clearinghouse clearingHouse=clearHouse;
 				if(clearingHouse==null) {//No clearing house provided.
 					clearingHouse=GetClearingHouseForClaim(claim);
@@ -1342,19 +1385,24 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		}
 
 		////<summary>Throws exceptions. Generic API call to XConnect. Give a payload object structured the same as the JSON definition of the API call. Returns an object of the type specified, which must also be structured the same as the JSON definition of the response for the API call. The endpointURL given must be a relative URL. The endpointURL is automatically modified to point to the sandbox in Debug mode.</summary>
-		private static T CallAPI<T>(Clearinghouse clearinghouseClinic,string endpointURL,object payload,HttpMethod httpMethod,List<string> queryParameters=null) {
+		private static T CallAPI<T>(Clearinghouse clearinghouseClinic,string endpointURL,object payload,HttpMethod httpMethod,List<string> queryParameters=null,string textOfApi=null) {
 			//if(ODBuild.IsDebug()) {//Testing
 			//	endpointURL="/sandbox"+endpointURL;
 			//}
-			_httpClient.DefaultRequestHeaders.Clear();
-			_httpClient.DefaultRequestHeaders.Add("username",clearinghouseClinic.LoginID);
-			_httpClient.DefaultRequestHeaders.Add("password",clearinghouseClinic.Password);
-			_httpClient.DefaultRequestHeaders.Add("API-Key",clearinghouseClinic.LocationID);
 			JsonSerializerSettings jsonSerializerSettings=new JsonSerializerSettings{NullValueHandling=NullValueHandling.Ignore};
 			jsonSerializerSettings.Converters.Add(new StringEnumConverter());
-			string bodyJSON=JsonConvert.SerializeObject(payload,Newtonsoft.Json.Formatting.None,jsonSerializerSettings);
+			string bodyJSON=textOfApi??JsonConvert.SerializeObject(payload,Newtonsoft.Json.Formatting.None,jsonSerializerSettings);
 			JsonSerializerSettings deserializationSettings=new JsonSerializerSettings { MissingMemberHandling=MissingMemberHandling.Error };
-			return APIRequest.Inst.SendRequest<T>(endpointURL,httpMethod,null,bodyJSON,HttpContentType.Json,_httpClient,queryParameters,deserializationSettings);
+			try {
+				_httpClient.DefaultRequestHeaders.Clear();
+				_httpClient.DefaultRequestHeaders.Add("username",clearinghouseClinic.LoginID);
+				_httpClient.DefaultRequestHeaders.Add("password",clearinghouseClinic.Password);
+				_httpClient.DefaultRequestHeaders.Add("API-Key",clearinghouseClinic.LocationID);
+				return APIRequest.Inst.SendRequest<T>(endpointURL,httpMethod,null,bodyJSON,HttpContentType.Json,_httpClient,queryParameters,deserializationSettings);
+			}
+			finally {
+				_httpClient.DefaultRequestHeaders.Clear();//the client is for every call of the program: nothing of this one stays with it
+			}
 		}
 
 		///<summary>Throws Exceptions. Validates the claim with XConnect and returns DentalXChange's response. Every call is logged as etrans rows
@@ -1402,7 +1450,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			Api.LegacyRequest legacyRequest=LegacyRequests.BeginValidation(hqClearinghouseNum,claimNum,isNumberNeeded:false,isWithFile:true);
 			XConnectValidationCall xConnectValidationCall=null;
 			try {
-				xConnectValidationCall=PostValidation(clearinghouseClin,legacyRequest.Files[0].Text,timeout);
+				xConnectValidationCall=PostValidation(LegacyRequests.WithSignIn(clearinghouseClin,legacyRequest),legacyRequest.Files[0].Text,timeout);
 			}
 			finally {//without a text the API keeps its own; an answer that did not come is said
 				LegacyRequests.FinishValidation(legacyRequest.LegacyRequestNum,LegacyRequests.TypeXConnect,null,xConnectValidationCall?.ResponseJson);
@@ -1632,12 +1680,13 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		}
 
 		///<summary>Creates a new attachment. Returns a dxcAttachmentId. Can throw exceptions.</summary>
-		public static string AttachmentCreate(Claim claim,string narrative) {
-			XConnectAttachmentCreate xConnectAttachmentCreate=MakeAttachmentCreate(claim,narrative);
+		public static string AttachmentCreate(Claim claim,string narrative,LegacySignedIn legacySignedIn=null) {
+			XConnectAttachmentCreate xConnectAttachmentCreate=legacySignedIn?.Text==null ? MakeAttachmentCreate(claim,narrative) : null;
 			//Call API and handle response
-			Clearinghouse clearinghouse=ClaimConnect.GetClearingHouseForClaim(claim);
+			Clearinghouse clearinghouse=legacySignedIn?.ClearinghouseClin??ClaimConnect.GetClearingHouseForClaim(claim);
 			_httpMethod=HttpMethod.Post;
-			XConnectAttachmentCreateResponse xConnectAttachmentCreateResponse=CallAPI<XConnectAttachmentCreateResponse>(clearinghouse,"/attachments/create",xConnectAttachmentCreate,_httpMethod);
+			XConnectAttachmentCreateResponse xConnectAttachmentCreateResponse=CallAPI<XConnectAttachmentCreateResponse>(clearinghouse,"/attachments/create",xConnectAttachmentCreate,_httpMethod,
+				textOfApi:legacySignedIn?.Text);
 			if(xConnectAttachmentCreateResponse==null) {
 				throw new ODException(Lans.g("ClaimConnect","No response from XConnect was received."));
 			}
@@ -1806,7 +1855,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		}
 
 		///<summary>Add image(s) to a claim attachment. Returns a list of dxcAttachmentImageIds. Can throw exceptions.</summary>
-		public static List<int> AttachmentAddImage(Claim claim,List<ClaimConnect.ImageAttachment> listImages) {
+		public static List<int> AttachmentAddImage(Claim claim,List<ClaimConnect.ImageAttachment> listImages,Clearinghouse clearinghouse) {
 			//Convert ClaimConnect ImageAttachments to XConnect ImageAttachment
 			List<XConnectAttachmentAddImage> listXConnectAttachmentAddImages=new List<XConnectAttachmentAddImage>();
 			for(int i=0;i<listImages.Count;i++) {
@@ -1860,7 +1909,6 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				xConnectAttachmentAddImage.imageDate=listImages[i].ImageDate.ToString("yyyy-MM-dd");
 				listXConnectAttachmentAddImages.Add(xConnectAttachmentAddImage);
 			}
-			Clearinghouse clearinghouse=ClaimConnect.GetClearingHouseForClaim(claim);
 			List<int> listImageReferenceIds=new List<int>();
 			//Create query parameters
 			List<string> listQueryParameters=new List<string>();
@@ -1892,10 +1940,9 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		}
 
 		///<summary>Add a narrative to a claim attachment. This will overwrite any narrative that was already in place. Can throw exceptions.</summary>
-		public static void AttachmentAddNarrative(Claim claim,string narrative) {
+		public static void AttachmentAddNarrative(Claim claim,string narrative,Clearinghouse clearinghouse) {
 			XConnectAttachmentAddNarrative xConnectAttachmentAddNarrative=new XConnectAttachmentAddNarrative();
 			xConnectAttachmentAddNarrative.narrative=narrative;
-			Clearinghouse clearinghouse=ClaimConnect.GetClearingHouseForClaim(claim);
 			//Create query parameters
 			List<string> listQueryParameters=new List<string>();
 			listQueryParameters.Add("dxcAttachmentId="+claim.AttachmentID);
@@ -1919,8 +1966,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		}
 
 		///<summary>Remove image(s) from a claim attachment. The API call for this has no body and instead relies on query parameters to determine which images to remove. Can throw exceptions.</summary>
-		public static void AttachmentRemoveImage(Claim claim,List<ClaimAttach> listClaimAttaches) {
-			Clearinghouse clearinghouse=ClaimConnect.GetClearingHouseForClaim(claim);
+		public static void AttachmentRemoveImage(Claim claim,List<ClaimAttach> listClaimAttaches,Clearinghouse clearinghouse) {
 			_httpMethod=HttpMethod.Delete;
 			//No payload with this call
 			//Iterate through list since endpoint does not support multi delete
@@ -1947,8 +1993,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		}
 
 		///<summary>Adds a preexisting existing attachment to a preexisting claim. This is the last step in the DXC attachment workflow, but additional images can still be added after calling this. Can throw exceptions.</summary>
-		public static void AttachmentSubmit(Claim claim) {
-			Clearinghouse clearinghouse=ClaimConnect.GetClearingHouseForClaim(claim);
+		public static void AttachmentSubmit(Claim claim,Clearinghouse clearinghouse) {
 			_httpMethod=HttpMethod.Put;
 			//No payload with this call
 			//Create query parameters

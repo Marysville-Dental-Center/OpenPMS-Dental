@@ -62,7 +62,7 @@ namespace VendorDirectTests.DentalXChange {
 				Assert.IsFalse(source.Contains("UploaderName=OpenDental"),relativePath);
 			}
 			string claimConnect=DxcTestFiles.ReadRepoFile(@"OpenPmsDentalBusiness\Eclaims\ClaimConnect.cs");
-			StringAssert.Contains(claimConnect,"DxcPartnerIdentity.GetConfiguredOrThrow()");
+			StringAssert.Contains(claimConnect,"DxcPartnerIdentity.GetConfiguredOrThrow(clearinghouseClin)");
 		}
 
 		[TestMethod]

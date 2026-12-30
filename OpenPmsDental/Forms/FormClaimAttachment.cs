@@ -705,21 +705,22 @@ namespace OpenPmsDental {
 				//refused attachment never leaves the claim with an AttachmentID and nothing sent (EDS.SaveAttachments checks again).
 				ClaimAttachDicom.ThrowIfAnyIsDicom(listImageAttachments);
 				//Create/Retrieve the attachment id for this claim.
-				EDS.AttachmentIDResponse attachmentIdResponse;
-				attachmentIdResponse=EDS.GetAttachmentID(_claim);
-				_claim.AttachmentID=attachmentIdResponse.AttachmentID;
-				//Set the claims attached flag to 'Misc' so that the attachmentID will write to the PWK segment
-				//when the claim is generated as an 837.
-				_claim.AttachedFlags="Misc";
-				try {
-					_claimAttachmentSave.Save(isAtClearinghouse:false);//before the images go
-				}
-				catch(ODException) {//nothing is sent, so Edit Claim must not save the new ID either
-					_claimAttachmentSave.Revert();
-					throw;
-				}
-				//Save the images in the grid to said attachment id. This works like a directory in EDS and will be used to keep track of attachments on their side.
-				EDS.SaveAttachments(attachmentIdResponse.AttachmentID,listImageAttachments,_claim.ClinicNum);
+				EDS.RunAttachments(_claim,legacySignedIn => {
+					EDS.AttachmentIDResponse attachmentIdResponse=EDS.GetAttachmentID(_claim,legacySignedIn);
+					_claim.AttachmentID=attachmentIdResponse.AttachmentID;
+					//Set the claims attached flag to 'Misc' so that the attachmentID will write to the PWK segment
+					//when the claim is generated as an 837.
+					_claim.AttachedFlags="Misc";
+					try {
+						_claimAttachmentSave.Save(isAtClearinghouse:false);//before the images go
+					}
+					catch(ODException) {//nothing is sent, so Edit Claim must not save the new ID either
+						_claimAttachmentSave.Revert();
+						throw;
+					}
+					//Save the images in the grid to said attachment id. This works like a directory in EDS and will be used to keep track of attachments on their side.
+					EDS.SaveAttachments(attachmentIdResponse.AttachmentID,listImageAttachments,legacySignedIn);
+				});
 			}
 		}
 

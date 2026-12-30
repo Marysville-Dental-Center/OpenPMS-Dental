@@ -34,6 +34,15 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				//CLAIMS-MOVE-12 (F28): with the window's Cancel, as the OpenPMS API connection's transport below takes it.
 				return ClaimsLeftoversRouted.RequestBenefits(patNum,plan,insSub,carrier,clearinghouseClin?.ClinicNum??0,out error,cancellationToken);
 			}
+			(string response,string html) AskSignedIn(Clearinghouse clearinghouseSignedIn,string x12) {
+				string response=Ask270(clearinghouseSignedIn,x12,out string html);
+				object[] parametersAsked={clearinghouseSignedIn,x12,response};
+				Plugins.HookAddCode(null,"x270Controller.RequestBenefits_benefits270",parametersAsked);
+				return ((string)parametersAsked[2],html);
+			}
+			if(isAskingApi && LegacyRequests.IsWithSignIn()) {//the API checks and writes the 270: nothing of the patient or the plan is read here
+				return LegacyRequests.RequestBenefits(clearinghouseClin,plan,insSub,carrier,patNum,null,AskSignedIn,out error);
+			}
 			Patient pat=Patients.GetPat(patNum);
 			Patient subsc=Patients.GetPat(insSub.Subscriber);
 			Clinic clinic=Clinics.GetClinic(pat.ClinicNum);
@@ -44,13 +53,8 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				throw new Exception(Lans.g("FormInsPlan","Please fix the following errors first:")+"\r\n"+validationResult);
 			}
 			if(isAskingApi) {
-				return LegacyRequests.RequestBenefits(clearinghouseClin,plan,insSub,patNum,x => X270.GenerateMessageText(clearinghouseClin,carrier,billProv,clinic,plan,subsc,insSub,pat,x),
-					x => {
-						string response=Ask270(clearinghouseClin,x,out string html);
-						object[] parametersAsked={clearinghouseClin,x,response};
-						Plugins.HookAddCode(null,"x270Controller.RequestBenefits_benefits270",parametersAsked);
-						return ((string)parametersAsked[2],html);
-					},out error);
+				return LegacyRequests.RequestBenefits(clearinghouseClin,plan,insSub,carrier,patNum,x => X270.GenerateMessageText(clearinghouseClin,carrier,billProv,clinic,plan,subsc,insSub,pat,x),
+					AskSignedIn,out error);
 			}
 			//create a 270 message---------------------------------------------------------------
 			string x12message=X270.GenerateMessageText(clearinghouseClin,carrier,billProv,clinic,plan,subsc,insSub,pat);
@@ -102,6 +106,15 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				throw new ApplicationException(Lans.g("FormInsPlan","Connection Error:")+"\r\n"+ex.GetType().Name+"\r\n"+ex.Message);
 			}
 			return ProcessResponse(etrans,clearinghouseClin,x12response,etransHtml,out error);
+		}
+
+		///<summary>The benefits page of a ClaimConnect request that was sent before, while the OpenPMS API keeps the claims: asked for with the same 270, and written nowhere. Null for none. Throws ODException
+		///in words for staff.</summary>
+		public static string GetBenefitsPage(Clearinghouse clearinghouseClin,string x12message) {
+			return LegacyRequests.RunSignedIn(LegacyRequests.KindBenefitsPage,clearinghouseClin,0,x => {
+				ClaimConnect.Benefits270(x.ClearinghouseClin,x12message,out string html,Dentalxchange2016.Format.HTML);
+				return html;
+			},x => x==null ? "No page came." : "");
 		}
 
 		///<summary>The answer of one of the program's own connections; "" for one that has no eligibility. html: the benefits page that came with it, null for none. Writes nothing.</summary>

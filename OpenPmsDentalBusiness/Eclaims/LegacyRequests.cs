@@ -8,7 +8,7 @@ using CodeBase;
 using OpenPmsDentalBusiness.Api;
 
 namespace OpenPmsDentalBusiness.Eclaims {
-	public static class LegacyRequests {
+	public static partial class LegacyRequests {
 		public const string KindClaimValidation="ClaimValidation";
 		public const string KindEligibility="Eligibility270";
 		public const string TypeClaimConnect="ClaimConnect";
@@ -39,16 +39,20 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		}
 
 		///<summary>Before a claim's validation goes to its clearinghouse. Throws ODException with the API's words: without it there is no number, and the claim could not be sent either.
-		///isWithFile: the answer has the claim's file as the API makes it (ApiClaims.IsMakingTheFiles).</summary>
+		///isWithFile: the answer has the claim's file as the API makes it (ApiClaims.IsMakingTheFiles). The sign-in comes with it when IsWithSignIn (WithSignIn).</summary>
 		public static LegacyRequest BeginValidation(long hqClearinghouseNum,long claimNum,bool isNumberNeeded,bool isWithFile=false) {
 			LegacyRequest legacyRequest;
+			bool isWithSignIn=IsWithSignIn();
 			try {
-				legacyRequest=LegacySender.MakeApi(isBackground:false).BeginRequest(new BeginLegacyRequestRequest { Kind=KindClaimValidation,ClearinghouseNum=hqClearinghouseNum,
+				legacyRequest=LegacySender.MakeApi(isBackground:false).BeginRequest(new BeginLegacyRequestRequest { Kind=KindClaimValidation,WithSignIn=isWithSignIn ? (bool?)true : null,ClearinghouseNum=hqClearinghouseNum,
 					ComputerName=ODEnvironment.MachineName,ClaimNum=claimNum,NeedsBatchNumber=isNumberNeeded ? (bool?)null : false,WithFiles=isWithFile ? (bool?)true : null });
 			}
 			catch(ApiException ex) {
 				ApiLog.Write("LEGACY-SEND: beginLegacyRequest for claim "+claimNum.ToString(System.Globalization.CultureInfo.InvariantCulture)+" failed: "+ex.ToLogLine());
-				throw new ODException(ClaimsAreaRouted.GetPlainText(ex),ex);
+				throw new ODException(GetRefusalText(ex),ex);
+			}
+			if(isWithSignIn) {
+				ThrowIfNoSignIn(legacyRequest);
 			}
 			if(isWithFile && (legacyRequest.Files==null || legacyRequest.Files.Count!=1 || string.IsNullOrWhiteSpace(legacyRequest.Files[0].Text))) {
 				ApiLog.Write("LEGACY-SEND: request "+legacyRequest.LegacyRequestNum.ToString(System.Globalization.CultureInfo.InvariantCulture)+" came without the claim's file.");
@@ -75,25 +79,46 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		public const string TextNotRecorded="The payer answered, but the answer could not be recorded. Ask again. That does no harm.";
 
 		///<summary>A 270 through one of the program's own connections (docs/specs/legacy-claims-sending.md, section 6.6): the API gives the number and writes the request's row, the answer's and the
-		///note, as x270Controller.RequestBenefits writes them when the program owns the claims. funcMakeText: the 270 with that number. funcAsk: what the connection answers, and its benefits page.
+		///note, as x270Controller.RequestBenefits writes them when the program owns the claims. funcMakeText: the 270 with that number; not asked when the API gives the sign-in (IsWithSignIn), for then it
+		///writes the 270 too, of the plan as it stands in the window. funcAsk: what the connection answers to a 270 with this row, and its benefits page.
 		///Returns the 270 read back with its answer, or null with error (an answer that is an error). Throws ApplicationException as RequestBenefits does.</summary>
-		internal static Etrans? RequestBenefits(Clearinghouse clearinghouseClin,InsPlan insPlan,InsSub insSub,long patNum,Func<Func<int>,string> funcMakeText,
-			Func<string,(string response,string? html)> funcAsk,out string error)
+		internal static Etrans? RequestBenefits(Clearinghouse clearinghouseClin,InsPlan insPlan,InsSub insSub,Carrier? carrier,long patNum,Func<Func<int>,string> funcMakeText,
+			Func<Clearinghouse,string,(string response,string? html)> funcAsk,out string error)
 		{
 			error="";
 			ILegacySendApi legacySendApi=LegacySender.MakeApi(isBackground:false);
 			LegacyRequest? legacyRequest=null;
-			string x12message=funcMakeText(() => {
+			BeginLegacyRequestRequest beginLegacyRequestRequest=new BeginLegacyRequestRequest { Kind=KindEligibility,ClearinghouseNum=clearinghouseClin.HqClearinghouseNum,
+				ComputerName=ODEnvironment.MachineName,PatNum=patNum,PlanNum=insPlan.PlanNum,InsSubNum=insSub.InsSubNum };
+			Clearinghouse clearinghouseSignedIn=clearinghouseClin;
+			string x12message;
+			if(IsWithSignIn()) {
+				beginLegacyRequestRequest.WithFiles=true;
+				beginLegacyRequestRequest.ClinicNum=clearinghouseClin.ClinicNum;
+				beginLegacyRequestRequest.GroupNum=insPlan.GroupNum;
+				beginLegacyRequestRequest.SubscriberID=insSub.SubscriberID;
+				beginLegacyRequestRequest.CarrierNum=carrier?.CarrierNum;
 				try {
-					legacyRequest=legacySendApi.BeginRequest(new BeginLegacyRequestRequest { Kind=KindEligibility,ClearinghouseNum=clearinghouseClin.HqClearinghouseNum,
-						ComputerName=ODEnvironment.MachineName,PatNum=patNum,PlanNum=insPlan.PlanNum,InsSubNum=insSub.InsSubNum });
+					legacyRequest=BeginSignedIn(legacySendApi,clearinghouseClin,beginLegacyRequestRequest);
+					x12message=GetText(legacyRequest);
 				}
-				catch(ApiException ex) {
-					ApiLog.Write("LEGACY-SEND: beginLegacyRequest for an eligibility request failed: "+ex.ToLogLine());
-					throw new ApplicationException(ClaimsAreaRouted.GetPlainText(ex),ex);
+				catch(ODException ex) {
+					throw new ApplicationException(ex.Message,ex);
 				}
-				return legacyRequest.BatchNumber??0;
-			});
+				clearinghouseSignedIn=WithSignIn(clearinghouseClin,legacyRequest);
+			}
+			else {
+				x12message=funcMakeText(() => {
+					try {
+						legacyRequest=legacySendApi.BeginRequest(beginLegacyRequestRequest);
+					}
+					catch(ApiException ex) {
+						ApiLog.Write("LEGACY-SEND: beginLegacyRequest for an eligibility request failed: "+ex.ToLogLine());
+						throw new ApplicationException(ClaimsAreaRouted.GetPlainText(ex),ex);
+					}
+					return legacyRequest.BatchNumber??0;
+				});
+			}
 			void Fail(string reason) {
 				try {
 					legacySendApi.FinishRequest(legacyRequest!.LegacyRequestNum,new FinishLegacyRequestRequest { Result=ResultFailed,Reason=LegacyFinish.GetReason(reason) });
@@ -105,7 +130,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			string x12response;
 			string? html;
 			try {
-				(x12response,html)=funcAsk(x12message);
+				(x12response,html)=funcAsk(clearinghouseSignedIn,x12message);
 			}
 			catch(Exception ex) {
 				Fail(ex.GetType().Name);

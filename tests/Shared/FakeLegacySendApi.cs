@@ -64,6 +64,12 @@ namespace Shared.Tests {
 		///<summary>The files that a begin with WithFiles is answered with.</summary>
 		public Func<BeginLegacyClaimSendRequest,List<LegacyClaimFile>?>? FuncMakeFiles;
 
+		///<summary>What a begin with WithSignIn is answered with.</summary>
+		public LegacySignIn? SignIn;
+		public LegacyConnection? Connection;
+		///<summary>The text that a request's begin with WithFiles is answered with.</summary>
+		public Func<BeginLegacyRequestRequest,string?>? FuncMakeText;
+
 		public FakeLegacySendApi(TimeProvider timeProvider) {
 			_timeProvider=timeProvider;
 		}
@@ -131,7 +137,8 @@ namespace Shared.Tests {
 					ComputerName=beginLegacyClaimSendRequest.ComputerName,Context=beginLegacyClaimSendRequest.Context,UserNum=UserNum,DateTimeBegun=_timeProvider.GetUtcNow(),
 					DateTimeExpected=_timeProvider.GetUtcNow()+TimeSpanExpected,IsResend=beginLegacyClaimSendRequest.IsResend==true,
 					Claims=beginLegacyClaimSendRequest.ClaimNums.Select(x => new LegacyClaimSendClaimsItem { ClaimNum=x,State="Sending" }).ToList(),
-					Files=beginLegacyClaimSendRequest.WithFiles==true ? FuncMakeFiles?.Invoke(beginLegacyClaimSendRequest) : null };
+					Files=beginLegacyClaimSendRequest.WithFiles==true ? FuncMakeFiles?.Invoke(beginLegacyClaimSendRequest) : null,
+					SignIn=beginLegacyClaimSendRequest.WithSignIn==true ? SignIn : null,Connection=beginLegacyClaimSendRequest.WithSignIn==true ? Connection : null };
 				ListSends.Add(send);
 				return send.Answer;
 			});
@@ -232,7 +239,10 @@ namespace Shared.Tests {
 		public LegacyRequest BeginRequest(BeginLegacyRequestRequest beginLegacyRequestRequest) {
 			return Do("beginLegacyRequest",() => {
 				ListRequests.Add(new Request { Begin=beginLegacyRequestRequest });
+				string? text=beginLegacyRequestRequest.WithFiles==true ? FuncMakeText?.Invoke(beginLegacyRequestRequest) : null;
 				return new LegacyRequest { LegacyRequestNum=ListRequests.Count,Kind=beginLegacyRequestRequest.Kind,State="Waiting",
+					SignIn=beginLegacyRequestRequest.WithSignIn==true ? SignIn : null,Connection=beginLegacyRequestRequest.WithSignIn==true ? Connection : null,
+					Files=text==null ? null : new List<LegacyClaimFile> { new LegacyClaimFile { ClaimNum=beginLegacyRequestRequest.ClaimNum,Text=text } },
 					BatchNumber=beginLegacyRequestRequest.NeedsBatchNumber==false ? (int?)null : ++BatchNumLast };
 			});
 		}

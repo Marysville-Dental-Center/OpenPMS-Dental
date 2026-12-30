@@ -52,6 +52,7 @@ namespace BCLAIMTests {
 			LegacySender.FuncMakeApiForTests=null;
 			SoapCaller.HttpHandlerForTests=null;
 			x270Controller.FakeResponseOverride271="";
+			LegacyRequests.FuncIsWithSignInForTests=null;
 			_kit?.Dispose();
 		}
 
@@ -289,6 +290,27 @@ namespace BCLAIMTests {
 				};
 				StringAssert.StartsWith(Assert.ThrowsExactly<ApplicationException>(() => Ask(out error)).Message,LegacyRequests.TextNotRecorded);
 				_api.ActionBefore=null;
+				//The API gives the sign-in and writes the 270: of the plan as it stands in the window; the program reads nothing for it.
+				LegacyRequests.FuncIsWithSignInForTests=() => true;
+				_api.SignIn=LegacySignInTests.MakeSignIn();
+				_api.Connection=LegacySignInTests.MakeConnection();
+				_api.FuncMakeText=x => "ISA*OF THE API~ST*270*0001~";
+				_api.ActionFinished=x => {
+					x.EtransNum=900001;
+					x.AckEtransNum=900002;
+					x.AckEtype="BenefitResponse271";
+				};
+				Assert.AreEqual(900001L,Ask(out error)!.EtransNum);
+				OpenPmsDentalBusiness.Api.BeginLegacyRequestRequest begin=_api.ListRequests.Last().Begin;
+				Assert.AreEqual(((bool?)true,(bool?)true,(long?)0,"SYN-G1",insSub.SubscriberID,(long?)carrier.CarrierNum),(begin.WithFiles,begin.WithSignIn,begin.ClinicNum,begin.GroupNum,begin.SubscriberID,begin.CarrierNum));
+				StringAssert.Contains(eligibilityHandler.Asked,"ISA*OF THE API~");
+				StringAssert.Contains(eligibilityHandler.Asked,"sample-word");
+				StringAssert.Contains(eligibilityHandler.Asked,"SAMPLE-1");
+				eligibilityHandler.Asked="";
+				_api.FuncMakeText=null;
+				Assert.AreEqual(LegacyRequests.TextNoText,Assert.ThrowsExactly<ApplicationException>(() => Ask(out error)).Message);
+				Assert.AreEqual("",eligibilityHandler.Asked);
+				LegacyRequests.FuncIsWithSignInForTests=null;
 			});
 			//As released: the program writes its rows itself.
 			int count=_api.CountCalls;

@@ -42,11 +42,16 @@ namespace OpenPmsDentalBusiness.VendorDirect.DentalXChange {
 			return new DxcPartnerIdentity(ForkSettings.GetCachedOrDefault(KEY_CLIENT,""),ForkSettings.GetCachedOrDefault(KEY_SERVICE_ID,""));
 		}
 
-		///<summary>The identity, or an ODException with GetNotConfiguredMessage() when it is not set up. Call before any DentalXChange call that sends
+		///<summary>The identity that came with the row's sign-in, else the one of the program's settings. clearinghouse may be null.</summary>
+		public static DxcPartnerIdentity GetFor(Clearinghouse clearinghouse) {
+			return clearinghouse?.PartnerOfSignIn??GetCur();
+		}
+
+		///<summary>The identity (GetFor), or an ODException with GetNotConfiguredMessage() when it is not set up. Call before any DentalXChange call that sends
 		///it, so an office without its own identity never sends a blank or borrowed one.</summary>
-		public static DxcPartnerIdentity GetConfiguredOrThrow() {
+		public static DxcPartnerIdentity GetConfiguredOrThrow(Clearinghouse clearinghouse=null) {
 			Meth.NoCheckMiddleTierRole();
-			DxcPartnerIdentity identity=GetCur();
+			DxcPartnerIdentity identity=GetFor(clearinghouse);
 			if(!identity.IsConfigured) {
 				throw new ODException(GetNotConfiguredMessage());
 			}

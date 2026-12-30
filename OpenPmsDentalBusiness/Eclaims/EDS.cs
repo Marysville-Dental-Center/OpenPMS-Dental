@@ -368,18 +368,28 @@ namespace OpenPmsDentalBusiness.Eclaims {
 
 		///<summary>Throws exceptions. Returns a list of responses indicating whether or not EDS requires allows attachments for the carrier(s)/proccode(s) associated with this claim. This method is the first step of a three step process to add attachments to an EDS claim. Only if attachments are required for this claim are we allowed to proceed to step 2.</summary>
 		public static ListPayerResponses ValidateClaim(Claim claim) {
-			string strJson=CreateValidateAttachmentJSON(claim);
-			string jsonReturn=MakeWebRequest(VALIDATE_ATTACHMENT_URL,strJson,claim.ClinicNum);
-			return JsonConvert.DeserializeObject<ListPayerResponses>(jsonReturn);
+			return AskAboutAttachments(claim,(clearinghouse,strJson) => MakeWebRequest(VALIDATE_ATTACHMENT_URL,strJson,clearinghouse));
 		}
 
 		///<summary>Open Dental 26.1 claim validation (VendorDirect/Eds/EdsClaimValidation): the same attachment validation as ValidateClaim(claim),
 		///with a time limit, for the checks run when a claim is saved or sent. Throws exceptions: TimeoutException when EDS does not answer in time,
 		///ODException when EDS answers with an error status.</summary>
 		public static ListPayerResponses ValidateClaim(Claim claim,TimeSpan timeout) {
-			string strJson=CreateValidateAttachmentJSON(claim);
-			string jsonReturn=PostJsonWithTimeout(VALIDATE_ATTACHMENT_URL,strJson,claim.ClinicNum,timeout);
-			return JsonConvert.DeserializeObject<ListPayerResponses>(jsonReturn);
+			return AskAboutAttachments(claim,(clearinghouse,strJson) => PostJsonWithTimeout(VALIDATE_ATTACHMENT_URL,strJson,clearinghouse,timeout));
+		}
+
+		///<summary>LEGACY-SEND: with what the OpenPMS API gives for it, when it does (LegacyRequests.RunSignedIn).</summary>
+		private static ListPayerResponses AskAboutAttachments(Claim claim,Func<Clearinghouse,string,string> funcPost) {
+			return LegacyRequests.RunSignedIn(LegacyRequests.KindAttachmentCheck,GetClearinghouse(claim.ClinicNum),claim.ClaimNum,
+				x => JsonConvert.DeserializeObject<ListPayerResponses>(funcPost(x.ClearinghouseClin,x.Text??CreateValidateAttachmentJSON(claim))),isWithFile:true);
+		}
+
+		///<summary>The steps that send a claim's attachments, as one run with one sign-in: action asks for the ID (GetAttachmentID) and sends the pictures (SaveAttachments) with what it is given.</summary>
+		public static void RunAttachments(Claim claim,Action<LegacySignedIn> action) {
+			LegacyRequests.RunSignedIn(LegacyRequests.KindClaimAttachments,GetClearinghouse(claim.ClinicNum),claim.ClaimNum,x => {
+				action(x);
+				return true;
+			},isWithFile:true);
 		}
 
 		///<summary>Tests only: answers the calls made by PostJsonWithTimeout instead of the network. Null in the program.</summary>
@@ -391,8 +401,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 
 		///<summary>Throws exceptions. Posts JSON to EDS with the clinic's EDS login (HTTP Basic), as MakeWebRequest does, but with a time limit.
 		///Returns the response body.</summary>
-		private static string PostJsonWithTimeout(string url,string strJson,long clinicNum,TimeSpan timeout) {
-			Clearinghouse clearinghouse=GetClearinghouse(clinicNum);
+		private static string PostJsonWithTimeout(string url,string strJson,Clearinghouse clearinghouse,TimeSpan timeout) {
 			string authenticationString=Convert.ToBase64String(Encoding.UTF8.GetBytes($"{clearinghouse.LoginID}:{clearinghouse.Password}"));
 			HttpMessageHandler httpMessageHandler=HttpHandlerForTests;
 			using HttpClient httpClient=httpMessageHandler==null ? new HttpClient() : new HttpClient(httpMessageHandler,false);
@@ -427,8 +436,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		}
 
 		/// <summary>Throws exceptions. Helper method that will make a call to EDS' API using the passed in endpoint and the JSON content. Returns the JSON response from the API on success.</summary>
-		private static string MakeWebRequest(string url,string strJson, long clinicNum) {
-			Clearinghouse clearinghouse=GetClearinghouse(clinicNum);
+		private static string MakeWebRequest(string url,string strJson,Clearinghouse clearinghouse) {
 			string authenticationString=Convert.ToBase64String(Encoding.UTF8.GetBytes($"{clearinghouse.LoginID}:{clearinghouse.Password}"));
 			using WebClient webClient=new WebClient();
 			webClient.Headers.Add("Authorization", $"Basic {authenticationString}");
@@ -497,9 +505,9 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		}
 
 		/// <summary>Throws exceptions. The second part of EDS' three part system for sending attachments. Returns the unique AttachmentID on EDS' side that will be used as a 'folder' to store attachments for the given claim. AttachmentIDs are only available if EDS requires attachments for this claim (see ValidateClaim).</summary>
-		public static AttachmentIDResponse GetAttachmentID(Claim claim) {
-			string strJson=CreateGetAttachmentIdJSON(claim);
-			string jsonReturn=MakeWebRequest(ATTACHMENTS_URL,strJson,claim.ClinicNum);
+		public static AttachmentIDResponse GetAttachmentID(Claim claim,LegacySignedIn legacySignedIn) {
+			string strJson=legacySignedIn.Text??CreateGetAttachmentIdJSON(claim);
+			string jsonReturn=MakeWebRequest(ATTACHMENTS_URL,strJson,legacySignedIn.ClearinghouseClin);
 			return JsonConvert.DeserializeObject<AttachmentIDResponse>(jsonReturn);
 		}
 
@@ -647,11 +655,11 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		}
 
 		///<summary>Throws exceptions. Saves the provided list of attachments to EDS and returns the response from EDS. This is the third and final step for sending attachments to EDS and can only be done when steps 1 & 2 are complete (ValidateClaim and GetAttachmentID).</summary>
-		public static EDS.SaveAttachmentsResponse SaveAttachments(string attachmentId,List<ImageAttachment> listImageAttachments,long clinicNum) {
+		public static EDS.SaveAttachmentsResponse SaveAttachments(string attachmentId,List<ImageAttachment> listImageAttachments,LegacySignedIn legacySignedIn) {
 			//CLAIM-DCM: a DICOM file itself is never sent; the attachment window sends an 8-bit JPEG copy of a DICOM image.
 			ClaimAttachDicom.ThrowIfAnyIsDicom(listImageAttachments);
 			string strJson=CreateSaveAttachmentsJSON(listImageAttachments);
-			string jsonResponse=MakeWebRequest(ATTACHMENTS_URL+@$"/{attachmentId}/images",strJson,clinicNum);
+			string jsonResponse=MakeWebRequest(ATTACHMENTS_URL+@$"/{attachmentId}/images",strJson,legacySignedIn.ClearinghouseClin);
 			return JsonConvert.DeserializeObject<EDS.SaveAttachmentsResponse>(jsonResponse);
 		}
 

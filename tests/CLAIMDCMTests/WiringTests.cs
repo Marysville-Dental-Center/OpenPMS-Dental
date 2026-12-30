@@ -96,9 +96,9 @@ namespace CLAIMDCMTests {
 		public void Sends_RefuseDicomBytesBeforeTheFirstCall() {
 			string claimConnect=TestSupport.ReadSource("OpenPmsDentalBusiness","Eclaims","ClaimConnect.cs").Replace("\r\n","\n");
 			string send=MethodBody(claimConnect,"public static List<int> SendAttachmentImages(Claim claim,List<ImageAttachment> listImages,string narrative) {");
-			AssertBefore(send,"ClaimAttachDicom.ThrowIfAnyIsDicom(listImages);","OpenAttachment(claim,narrative)","DentalXChange: refused before the first call.");
-			string add=MethodBody(claimConnect,"public static List<int> AddAttachmentImage(Claim claim,List<ImageAttachment> listImages) {");
-			AssertBefore(add,"ClaimAttachDicom.ThrowIfAnyIsDicom(listImages);","XConnect.AttachmentAddImage(claim,listImages)","Every image call checks too.");
+			AssertBefore(send,"ClaimAttachDicom.ThrowIfAnyIsDicom(listImages);","SendAttachmentImages(claim,listImages,narrative,x)","DentalXChange: refused before the first call.");
+			string add=MethodBody(claimConnect,"public static List<int> AddAttachmentImage(Claim claim,List<ImageAttachment> listImages,LegacySignedIn legacySignedIn=null) {");
+			AssertBefore(add,"ClaimAttachDicom.ThrowIfAnyIsDicom(listImages);","XConnect.AttachmentAddImage(claim,listImages,clearinghouse)","Every image call checks too.");
 			string eds=TestSupport.ReadSource("OpenPmsDentalBusiness","Eclaims","EDS.cs").Replace("\r\n","\n");
 			string save=MethodBody(eds,"public static EDS.SaveAttachmentsResponse SaveAttachments(");
 			AssertBefore(save,"ClaimAttachDicom.ThrowIfAnyIsDicom(listImageAttachments);","MakeWebRequest(","EDS: refused before the call.");
@@ -129,7 +129,7 @@ namespace CLAIMDCMTests {
 			int idxEds=send.IndexOf("else if(_eclaimsCommBridge==EclaimsCommBridge.EDS) {",StringComparison.Ordinal);
 			Assert.IsTrue(idxEds>=0,"the EDS branch");
 			string eds=send.Substring(idxEds);
-			AssertBefore(eds,"ClaimAttachDicom.ThrowIfAnyIsDicom(listImageAttachments);","EDS.GetAttachmentID(_claim)",
+			AssertBefore(eds,"ClaimAttachDicom.ThrowIfAnyIsDicom(listImageAttachments);","EDS.GetAttachmentID(_claim,",
 				"The guard runs before EDS is asked for an attachment id.");
 			AssertBefore(eds,"ClaimAttachDicom.ThrowIfAnyIsDicom(listImageAttachments);","_claimAttachmentSave.Save(isAtClearinghouse:false);",
 				"The guard runs before the claim is saved with the attachment id.");

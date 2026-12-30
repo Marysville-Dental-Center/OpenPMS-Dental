@@ -17,6 +17,8 @@ using OpenPmsDentalBusiness.Api;
 namespace OpenPmsDentalBusiness.Eclaims {
 	///<summary>The part of a send that knows the connection: makes the batch's file and hands it over.</summary>
 	public interface ILegacyBatch {
+		///<summary>Before the file: the clearinghouse's row with what the API gave the send to sign in with, from here on in place of the row it was made with.</summary>
+		void SignIn(Clearinghouse clearinghouseSignedIn);
 		///<summary>The text of what goes out; "" when it could not be made, with the reason in error or among the messages. listLegacyClaimFiles: the files as the API made them, to be
 		///written as they are (LegacyClaimFiles.AreWhole); null: the program makes them.</summary>
 		string MakeFile(int batchNum,List<LegacyClaimFile>? listLegacyClaimFiles,ClaimLaunchReport claimLaunchReport,Action<string> actionMessage,out string error);
@@ -25,7 +27,8 @@ namespace OpenPmsDentalBusiness.Eclaims {
 
 	///<summary>A batch through a clearinghouse's connection, by the code every send of the program uses (Eclaims).</summary>
 	public sealed class LegacyConnectionBatch:ILegacyBatch {
-		private readonly Clearinghouse _clearinghouseClin;
+		///<summary>Gone with the batch, which is made for one send.</summary>
+		private Clearinghouse _clearinghouseClin;
 		private readonly List<ClaimSendQueueItem> _listClaimSendQueueItems;
 		private readonly EnumClaimMedType _enumClaimMedType;
 		private readonly IFormClaimFormItemEdit? _formClaimFormItemEdit;
@@ -41,6 +44,10 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			_formClaimFormItemEdit=formClaimFormItemEdit;
 			_fillRenaissance=fillRenaissance;
 			_isAutomatic=isAutomatic;
+		}
+
+		public void SignIn(Clearinghouse clearinghouseSignedIn) {
+			_clearinghouseClin=clearinghouseSignedIn;
 		}
 
 		public string MakeFile(int batchNum,List<LegacyClaimFile>? listLegacyClaimFiles,ClaimLaunchReport claimLaunchReport,Action<string> actionMessage,out string error) {
@@ -133,6 +140,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		private readonly string _computerName;
 		private readonly long _userNum;
 		private readonly bool _isWithFiles;
+		private readonly bool _isWithSignIn;
 		///<summary>When the begin that was answered was asked, by both clocks: the wall clock may be set meanwhile.</summary>
 		private DateTimeOffset _dateTimeAsked;
 		private long _timestampAsked;
@@ -154,6 +162,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			_computerName=computerName;
 			_userNum=userNum;
 			_isWithFiles=isWithFiles;
+			_isWithSignIn=isWithFiles && LegacyRequests.IsWithSignIn();
 		}
 
 		#region The program's sends
@@ -324,7 +333,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					IsResend=_claimLaunchReport.IsResendReplacement!=null ? (bool?)true : null,AsReplacement=_claimLaunchReport.IsResendReplacement==true ? (bool?)true : null,
 					Answers=dictAnswers.Count==0 ? null : new Dictionary<string,string>(dictAnswers,StringComparer.Ordinal),
 					SendAnyway=listSendAnyway.Count==0 ? null : listSendAnyway.ToList(),
-					WithFiles=_isWithFiles ? (bool?)true : null,
+					WithFiles=_isWithFiles ? (bool?)true : null,WithSignIn=_isWithSignIn ? (bool?)true : null,
 				};
 				string idempotencyKey=Guid.NewGuid().ToString("N");//another request than the one before it, which began nothing
 				if(!_legacySendJournal.AddAsking(legacySendNote,_userNum,_computerName,beginLegacyClaimSendRequest,idempotencyKey)) {
@@ -401,7 +410,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 
 		///<summary>A refusal in the API's words. Its detail names each claim with its reason; without one, the reasons are listed.</summary>
 		internal static string GetRefusalText(ApiException apiException) {
-			return apiException.UserDetail!="" ? ClaimsAreaRouted.GetUserTextFieldErrorsApart(apiException) : ClaimsSendRouted.GetRefusalText(apiException);
+			return apiException.Code==LegacyRequests.CodeClientNotTrusted ? LegacyRequests.GetRefusalText(apiException) : apiException.UserDetail!="" ? ClaimsAreaRouted.GetUserTextFieldErrorsApart(apiException) : ClaimsSendRouted.GetRefusalText(apiException);
 		}
 		#endregion Begin
 
@@ -475,6 +484,13 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			if(_isWithFiles && !LegacyClaimFiles.AreWhole(_clearinghouseClin.Eformat,listLegacyClaimFiles,_listClaimSendQueueItems.ConvertAll(x => x.ClaimNum))) {
 				ApiLog.Write("LEGACY-SEND: send "+legacyClaimSend.LegacySendNum.ToString(CultureInfo.InvariantCulture)+" came without the files of all its claims.");
 				return ClaimLaunchResult.NotSent(Lans.g("Eclaims",LegacyClaimFiles.TextNotGiven));
+			}
+			if(_isWithSignIn) {
+				if(legacyClaimSend.SignIn==null || legacyClaimSend.Connection==null) {
+					ApiLog.Write("LEGACY-SEND: send "+legacyClaimSend.LegacySendNum.ToString(CultureInfo.InvariantCulture)+" came without its sign-in.");
+					return ClaimLaunchResult.NotSent(Lans.g("Eclaims",LegacyRequests.TextNoSignIn));
+				}
+				_legacyBatch.SignIn(LegacyRequests.WithSignIn(_clearinghouseClin,legacyClaimSend));
 			}
 			LegacySendStep legacySendStepFile=LegacyBatchFiles.IsHandedOverByFile(_clearinghouseClin.CommBridge) ? LegacySendStep.HandingOver : LegacySendStep.FileNamed;
 			bool isHandingOver=false;

@@ -65,23 +65,40 @@ namespace M2CLAIMFORMTests {
 
 		///<summary>The envelope as DeaSoapClient sends it, without its element Credentials.</summary>
 		private static string MakeSoapAttachment(ClaimFileCase claimFileCase,string narrative) {
-			return Attempt(claimFileCase,claim => {
-				Dea.Attachment attachment=(Dea.Attachment)typeof(ClaimConnect).GetMethod("BuildAttachmentRequest",BindingFlags.Static|BindingFlags.NonPublic)!.Invoke(null,new object[] { claim,narrative })!;
-				XConnectHandler xConnectHandler=new XConnectHandler();
-				SoapCaller.HttpHandlerForTests=xConnectHandler;
-				try {
-					new DeaSoapClient { Url="https://example.com/" }.openAttachment(new Dea.Credentials { Client="",ServiceID="",Username="",Password="" },attachment);
-				}
-				catch(InvalidOperationException) {//the stand-in's answer is no envelope
-				}
-				finally {
-					SoapCaller.HttpHandlerForTests=null;
-				}
-				string envelope=xConnectHandler.ListBodies.Single();
-				string without=Regex.Replace(envelope,"<Credentials.*?</Credentials>","",RegexOptions.Singleline);
-				Assert.AreNotEqual(envelope,without);
-				return without;
-			});
+			return Attempt(claimFileCase,claim => SendSoapAttachment(
+				(Dea.Attachment)typeof(ClaimConnect).GetMethod("BuildAttachmentRequest",BindingFlags.Static|BindingFlags.NonPublic)!.Invoke(null,new object[] { claim,narrative })!));
+		}
+
+		private static string SendSoapAttachment(Dea.Attachment attachment) {
+			XConnectHandler xConnectHandler=new XConnectHandler();
+			SoapCaller.HttpHandlerForTests=xConnectHandler;
+			try {
+				new DeaSoapClient { Url="https://example.com/" }.openAttachment(new Dea.Credentials { Client="",ServiceID="",Username="",Password="" },attachment);
+			}
+			catch(InvalidOperationException) {//the stand-in's answer is no envelope
+			}
+			finally {
+				SoapCaller.HttpHandlerForTests=null;
+			}
+			string envelope=xConnectHandler.ListBodies.Single();
+			string without=Regex.Replace(envelope,"<Credentials.*?</Credentials>","",RegexOptions.Singleline);
+			Assert.AreNotEqual(envelope,without);
+			return without;
+		}
+
+		///<summary>The envelope as the OpenPMS API writes it goes on with the sign-in beside it, and is otherwise the same byte for byte.</summary>
+		[TestMethod]
+		public void AnEnvelopeOfTheApi_GoesOnAsItCame() {
+			string[] arrayPaths=System.IO.Directory.GetFiles(Folder,"Attachment-*.ClaimConnect.txt");
+			int count=0;
+			foreach(string envelope in arrayPaths.Select(x => System.IO.File.ReadAllText(x)).Where(x => !x.StartsWith("REFUSED",StringComparison.Ordinal))) {
+				Assert.AreEqual(envelope,SendSoapAttachment(ClaimConnect.ReadAttachmentRequest(envelope)));
+				count++;
+			}
+			Assert.IsTrue(count>=10,count+" envelopes");
+			foreach(string text in new[] { "","{}","<a/>","<!DOCTYPE a [<!ENTITY b \"c\">]><attachment>&b;</attachment>" }) {
+				Assert.AreEqual(LegacyRequests.TextNoText,Assert.ThrowsExactly<ODException>(() => ClaimConnect.ReadAttachmentRequest(text)).Message);
+			}
 		}
 
 		private static string MakeXConnectAttachment(ClaimFileCase claimFileCase,string narrative) {

@@ -657,6 +657,20 @@ namespace OpenPmsDentalBusiness {
 			}
 		}
 
+		///<summary>LEGACY-SEND: RetrieveReports, with what the connection signs in with, for the whole fetch (LegacyRequests.RunSignedIn). The others take their files from a folder, or start the vendor's program.</summary>
+		private static string RetrieveReportsSignedIn(Clearinghouse clearinghouseClin,bool isAutomaticMode,IODProgressExtended odProgressExtended,ClaimLaunchReport claimLaunchReportAll) {
+			if(!clearinghouseClin.CommBridge.In(EclaimsCommBridge.ClaimConnect,EclaimsCommBridge.EDS,EclaimsCommBridge.EmdeonMedical,EclaimsCommBridge.DentiCal,EclaimsCommBridge.MercuryDE,EclaimsCommBridge.WebMD)) {
+				return RetrieveReports(clearinghouseClin,isAutomaticMode,odProgressExtended,claimLaunchReportAll);
+			}
+			try {
+				return LegacyRequests.RunSignedIn(LegacyRequests.KindReportFetch,clearinghouseClin,0,x => RetrieveReports(x.ClearinghouseClin,isAutomaticMode,odProgressExtended,claimLaunchReportAll),
+					x => x,isBackground:isAutomaticMode);
+			}
+			catch(ODException ex) when(LegacyRequests.IsWithSignIn()) {//most of all: it was not begun
+				return Lans.g("FormClaimReports","Error retrieving.")+"\r\n"+ex.Message;
+			}
+		}
+
 		private static string RetrieveReports(Clearinghouse clearinghouseClin,bool isAutomaticMode,IODProgressExtended odProgressExtended=null,ClaimLaunchReport claimLaunchReportAll=null) {
 			odProgressExtended=odProgressExtended??new ODProgressExtendedNull();
 			odProgressExtended.UpdateProgress(Lans.g(odProgressExtended.LanThis,"Beginning report retrieval..."),"reports","0%");
@@ -892,7 +906,7 @@ namespace OpenPmsDentalBusiness {
 				if(!isAutomaticMode) {
 					Prefs.UpdateDateT(PrefName.ClaimReportReceiveLastDateTime,DateTime.Now);
 				}
-				errorMessage=RetrieveReports(clearinghouse,isAutomaticMode,odProgressExtended,claimLaunchReport);
+				errorMessage=RetrieveReportsSignedIn(clearinghouse,isAutomaticMode,odProgressExtended,claimLaunchReport);
 				if(errorMessage!="") {
 					odProgressExtended.UpdateProgress(Lans.g(odProgressExtended.LanThis,"Error getting reports, attempting to import manually downloaded reports."));
 				}

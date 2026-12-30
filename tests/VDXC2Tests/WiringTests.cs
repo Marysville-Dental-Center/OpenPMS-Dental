@@ -67,7 +67,7 @@ namespace VDXC2Tests {
 			int idxSend=source.IndexOf("public static List<int> SendAttachmentImages(");
 			Assert.IsTrue(idxSend>0);
 			int idxCheck=source.IndexOf("DxcPdfAttachment.ThrowIfAnyCannotBeSent(listImages);",idxSend);
-			int idxOpen=source.IndexOf("OpenAttachment(claim,narrative)",idxSend);
+			int idxOpen=source.IndexOf("OpenAttachment(claim,narrative,legacySignedIn)",idxSend);
 			Assert.IsTrue(idxCheck>0 && idxCheck<idxOpen,"PDFs are checked before the first call.");
 			//Both services get the .pdf file name.
 			StringAssert.Contains(source,"attachImage.ImageFileName=GetFileNameToSend();");
