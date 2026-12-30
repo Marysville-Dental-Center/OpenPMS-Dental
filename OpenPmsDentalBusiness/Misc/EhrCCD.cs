@@ -500,7 +500,12 @@ Body
 				End("ClinicalDocument");
 				#endregion ClinicalDocument
 			}
-			SecurityLogs.MakeLogEntry(EnumPermType.Copy,pat.PatNum,"CCD generated");			//Create audit log entry.
+			if(Api.SecurityArea.AuditTrailLines.IsOn()) {//READS-SETUP: without the line nothing leaves the program
+				Api.SecurityArea.AuditTrailLines.EnterBefore(new Api.ApiAuditLine { Kind="CcdCreated",PatNum=pat.PatNum });
+			}
+			else {
+				SecurityLogs.MakeLogEntry(EnumPermType.Copy,pat.PatNum,"CCD generated");			//Create audit log entry.
+			}
 			return strBuilder.ToString();
 		}
 

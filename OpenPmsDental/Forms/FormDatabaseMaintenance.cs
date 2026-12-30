@@ -496,7 +496,7 @@ namespace OpenPmsDental {
 			else {
 				MsgBox.Show(this,"Done.");
 			}
-			RiskyStepL.Log("Database Maintenance: Spec Char removed the special characters from the database.");
+			RiskyStepL.LogMaintenance("SpecialCharactersRemoved","Spec Char removed the special characters from the database.");
 			_isCacheInvalid=true;//Definitions are cached and could have been changed from above DBM.
 		}
 

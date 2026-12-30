@@ -121,6 +121,9 @@ namespace OpenPmsDentalBusiness{
 		///<summary>28 - Reserved. eClipboard, an Open Dental hosted service this program does not have.</summary>
 		[Description("eClipboard"),ReservedEnumValue("eClipboard is an Open Dental hosted service.")]
 		eClipboard,
+		///<summary>100 - This program's own: the OpenPMS API entered it because a workstation said so (logAuditLines), not because of something it did itself.</summary>
+		[Description("Told by a workstation")]
+		ToldByClient=100,
 	}
 
 	

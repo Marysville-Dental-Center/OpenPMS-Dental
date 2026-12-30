@@ -99,7 +99,10 @@ namespace OpenPmsDental{
 					}
 					string logText=strPlanType+Lan.g(this,"Payment Plan Charge with amount due of")
 						+" " + PayPlanChargeCur.Principal.ToStringNetFx("C") + " "+ Lan.g(this,"was viewed.");
-					SecurityLogs.MakeLogEntry(EnumPermType.PayPlanChargeDateEdit,_payPlan.PatNum,logText,_payPlan.PayPlanNum,DateTime.MinValue);
+					if(PayPlanChargeCur.PayPlanChargeNum!=0 || !OpenPmsDentalBusiness.Api.SecurityArea.AuditTrailLines.IsOn()) {//a charge that is not stored yet can't be named to the OpenPMS API
+						OpenPmsDentalBusiness.Api.SecurityArea.AuditTrailLines.Enter(new OpenPmsDentalBusiness.Api.ApiAuditLine { Kind="PayPlanChargeOpened",PayPlanChargeNum=PayPlanChargeCur.PayPlanChargeNum },
+							() => SecurityLogs.MakeLogEntry(EnumPermType.PayPlanChargeDateEdit,_payPlan.PatNum,logText,_payPlan.PayPlanNum,DateTime.MinValue));
+					}
 				}
 				else {//User does not have the PayPlanChargeDateEdit permission
 					//There is no need to make a security log entry, but the user should not be allowed to edit the Date field.

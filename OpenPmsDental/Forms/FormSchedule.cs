@@ -601,7 +601,12 @@ namespace OpenPmsDental{
 			_dateCopyStart=Schedules.GetDateCal(_dateFromDate,gridMain.SelectedCell.Y,selectedCol);
 			_dateCopyEnd=_dateCopyStart;
 			textClipboard.Text=_dateCopyStart.ToShortDateString();
-			SecurityLogs.MakeLogEntry(EnumPermType.Schedules,0,textClipboard.Text+" was copied.");
+			LogCopied();
+		}
+
+		private void LogCopied() {
+			OpenPmsDentalBusiness.Api.SecurityArea.AuditTrailLines.Enter(new OpenPmsDentalBusiness.Api.ApiAuditLine { Kind="ScheduleCopied",DateFrom=DateOnly.FromDateTime(_dateCopyStart),DateTo=DateOnly.FromDateTime(_dateCopyEnd) },
+				() => SecurityLogs.MakeLogEntry(EnumPermType.Schedules,0,textClipboard.Text+" was copied."));
 		}
 
 		private void butCopyWeek_Click(object sender,EventArgs e) {
@@ -645,7 +650,7 @@ namespace OpenPmsDental{
 			_dateCopyStart=Schedules.GetDateCal(_dateFromDate,gridMain.SelectedCell.Y,startI);
 			_dateCopyEnd=_dateCopyStart.AddDays(dateSpan);
 			textClipboard.Text=_dateCopyStart.ToShortDateString()+seperator+_dateCopyEnd.ToShortDateString();
-			SecurityLogs.MakeLogEntry(EnumPermType.Schedules,0,textClipboard.Text+" was copied.");
+			LogCopied();
 		}
 
 		private void butPaste_Click(object sender,EventArgs e) {

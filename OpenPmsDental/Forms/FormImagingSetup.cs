@@ -129,10 +129,10 @@ namespace OpenPmsDental{
 			ComputerPrefs.Update(ComputerPrefs.LocalComputer);
 			DataValid.SetInvalid(InvalidType.Prefs);
 			if(_showScanDocSelectSourceOld!=checkScanDocSelectSource.Checked) {
-				SecurityLogs.MakeLogEntry(EnumPermType.Setup,0
+				OpenPmsDentalBusiness.Api.SecurityArea.AuditTrailLines.Enter(new OpenPmsDentalBusiness.Api.ApiAuditLine { Kind="ScannerChoiceChanged",IsOn=checkScanDocSelectSource.Checked },() => SecurityLogs.MakeLogEntry(EnumPermType.Setup,0
 					,Lan.g(this,"Show Select Scanner Window option changed from")+" "
 					+(_showScanDocSelectSourceOld?Lan.g(this,"true"):Lan.g(this,"false"))+" "
-					+Lan.g(this,"to")+" "+(checkScanDocSelectSource.Checked?Lan.g(this,"true"):Lan.g(this,"false")));
+					+Lan.g(this,"to")+" "+(checkScanDocSelectSource.Checked?Lan.g(this,"true"):Lan.g(this,"false"))));
 			}
 			DialogResult=DialogResult.OK;
 		}

@@ -258,9 +258,12 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			if(keptResult==null) {
 				return;
 			}
-			SecurityLogs.MakeLogEntry(EnumPermType.PaymentCreate,keptResult.PatNum??0,RecordReferenceText.Of(RecordKind.CardTransaction,cardTransactionNum)+": the card company's answer was taken off computer "
-				+ODEnvironment.MachineName+" as entered by hand. "+keptResult.Source+", number "+(keptResult.TransactionID=="" ? keptResult.Reference : keptResult.TransactionID)
-				+(keptResult.Amount==null ? "" : ", "+keptResult.Amount.Value.ToString("0.00",CultureInfo.InvariantCulture))+".");
+			string number=keptResult.TransactionID=="" ? keptResult.Reference : keptResult.TransactionID;
+			SecurityArea.AuditTrailLines.Enter(new ApiAuditLine { Kind="CardResultRemoved",CardTransactionNum=cardTransactionNum,
+				Reference=System.Text.RegularExpressions.Regex.IsMatch(number,@"\A[A-Za-z0-9._-]{1,64}\z") ? number : null,Amount=(decimal?)keptResult.Amount },
+				() => SecurityLogs.MakeLogEntry(EnumPermType.PaymentCreate,keptResult.PatNum??0,RecordReferenceText.Of(RecordKind.CardTransaction,cardTransactionNum)+": the card company's answer was taken off computer "
+					+ODEnvironment.MachineName+" as entered by hand. "+keptResult.Source+", number "+number
+					+(keptResult.Amount==null ? "" : ", "+keptResult.Amount.Value.ToString("0.00",CultureInfo.InvariantCulture))+"."));
 			Delete(keptResult);
 		}
 

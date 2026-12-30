@@ -22,6 +22,11 @@ namespace OpenPmsDental {
 			SecurityLogs.MakeLogEntry(EnumPermType.SecurityAdmin,0,text);
 		}
 
+		///<summary>A step of Database Maintenance. step: its name for the OpenPMS API, which writes the sentence; text: the program's own.</summary>
+		public static void LogMaintenance(string step,string text,int? count=null) {
+			OpenPmsDentalBusiness.Api.SecurityArea.AuditTrailLines.Enter(new OpenPmsDentalBusiness.Api.ApiAuditLine { Kind="MaintenanceStep",Step=step,Count=count },() => Log("Database Maintenance: "+text));
+		}
+
 		#region Clinics, in Show Features and in the Setup Wizard
 		public static bool ConfirmClinics(bool isOn) {
 			if(isOn) {
@@ -49,7 +54,7 @@ namespace OpenPmsDental {
 			{
 				return false;
 			}
-			Log("Database Maintenance: fixes that are not safe with replication were allowed.");
+			LogMaintenance("ReplicationUnsafeFixesAllowed","fixes that are not safe with replication were allowed.");
 			return true;
 		}
 	}

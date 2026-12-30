@@ -46,7 +46,10 @@ namespace OpenPmsDental{
 				}
 				MsgBox.Show(this,"Warning, editing another computers graphical settings should be done from that computer to ensure the selected settings work."
 					+" We do not recommend editing this way. If you make changes for another computer you should still verifiy that they work on that machine.");
-					SecurityLogs.MakeLogEntry(EnumPermType.GraphicsRemoteEdit,0,"Edited graphical settings for "+ComputerPrefCur.ComputerName);
+				if(_isRemoteEdit || !OpenPmsDentalBusiness.Api.SecurityArea.AuditTrailLines.IsOn()) {
+					OpenPmsDentalBusiness.Api.SecurityArea.AuditTrailLines.Enter(new OpenPmsDentalBusiness.Api.ApiAuditLine { Kind="ComputerGraphicsOpened",ComputerPrefNum=ComputerPrefCur.ComputerPrefNum },
+						() => SecurityLogs.MakeLogEntry(EnumPermType.GraphicsRemoteEdit,0,"Edited graphical settings for "+ComputerPrefCur.ComputerName));
+				}
 			}
 			Text+=" - "+ComputerPrefCur.ComputerName;
 			if(ComputerPrefCur.ComputerOS==PlatformOD.Undefined){//Remote computer has not updated yet.

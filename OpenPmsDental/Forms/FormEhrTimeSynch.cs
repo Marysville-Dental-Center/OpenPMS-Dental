@@ -123,8 +123,10 @@ namespace OpenPmsDental {
 				MsgBox.Show(error);
 				return;
 			}
-			SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,
-				TimeSyncCheck.GetManualSetLogText(timeSyncManualSet.TimeSyncMeasurement.NtpResult.Server,dateTimeOldUtc,dateTimeNewUtc));
+			DateTimeOffset ToUtc(DateTime dateTimeUtc) => new DateTimeOffset(DateTime.SpecifyKind(dateTimeUtc,DateTimeKind.Utc));
+			OpenPmsDentalBusiness.Api.SecurityArea.AuditTrailLines.Enter(new OpenPmsDentalBusiness.Api.ApiAuditLine { Kind="ClockSet",DateTimeFrom=ToUtc(dateTimeOldUtc),DateTimeTo=ToUtc(dateTimeNewUtc) },
+				() => SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,
+					TimeSyncCheck.GetManualSetLogText(timeSyncManualSet.TimeSyncMeasurement.NtpResult.Server,dateTimeOldUtc,dateTimeNewUtc)));
 			_ntpResultLast=null;//The measurement no longer describes the clock.
 			_timeLocal=DateTime.Now;
 			_timeNist=DateTime.MinValue;

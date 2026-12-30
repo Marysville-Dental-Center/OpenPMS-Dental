@@ -576,7 +576,8 @@ namespace OpenPmsDental {
 			formSheetFillEdit.ShowDialog();
 			//If they press ok, the form is inserted, so refresh the grid, make a security log, and select the new entry.
 			if(formSheetFillEdit.DialogResult==DialogResult.OK) {
-				SecurityLogs.MakeLogEntry(EnumPermType.Copy,PatNum,"Patient form "+sheet.Description+" from "+sheet.DateTimeSheet.ToString()+" copied via Pre-Fill");
+				OpenPmsDentalBusiness.Api.SecurityArea.AuditTrailLines.Enter(new OpenPmsDentalBusiness.Api.ApiAuditLine { Kind="SheetCopied",SheetNum=sheet.SheetNum,IsPreFill=true },
+					() => SecurityLogs.MakeLogEntry(EnumPermType.Copy,PatNum,"Patient form "+sheet.Description+" from "+sheet.DateTimeSheet.ToString()+" copied via Pre-Fill"));
 				_sheetNumToSelect=sheetNew.SheetNum;
 				FillGrid(refreshFromDb:true);
 			}
@@ -615,7 +616,8 @@ namespace OpenPmsDental {
 			if(formSheetFillEdit.DialogResult==DialogResult.OK || formSheetFillEdit.DidChangeSheet) {
 				_sheetNumToSelect=sheet2.SheetNum;
 				FillGrid(refreshFromDb:true);
-				SecurityLogs.MakeLogEntry(EnumPermType.Copy,PatNum,"Patient form "+sheet.Description+" from "+sheet.DateTimeSheet.ToString()+" copied");
+				OpenPmsDentalBusiness.Api.SecurityArea.AuditTrailLines.Enter(new OpenPmsDentalBusiness.Api.ApiAuditLine { Kind="SheetCopied",SheetNum=sheet.SheetNum },
+					() => SecurityLogs.MakeLogEntry(EnumPermType.Copy,PatNum,"Patient form "+sheet.Description+" from "+sheet.DateTimeSheet.ToString()+" copied"));
 			}
 		}
 

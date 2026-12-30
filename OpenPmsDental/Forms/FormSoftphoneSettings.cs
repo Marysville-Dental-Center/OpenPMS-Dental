@@ -397,7 +397,8 @@ namespace OpenPmsDental {
 				MessageBox.Show(this,Lan.g(this,"The softphone settings could not be saved: ")+ex.Message);
 				return;
 			}
-			SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,"Softphone settings of this workstation changed (softphone "+(settings.IsEnabled ? "on" : "off")+").");
+			OpenPmsDentalBusiness.Api.SecurityArea.AuditTrailLines.Enter(new OpenPmsDentalBusiness.Api.ApiAuditLine { Kind="SoftphoneSettingsChanged",IsOn=settings.IsEnabled },
+				() => SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,"Softphone settings of this workstation changed (softphone "+(settings.IsEnabled ? "on" : "off")+")."));
 			_isRestartNeeded=true;
 			DialogResult=DialogResult.OK;
 		}

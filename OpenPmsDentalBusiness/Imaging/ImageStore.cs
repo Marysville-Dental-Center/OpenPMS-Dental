@@ -2435,7 +2435,16 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>The Copy log entry of a copy to the clipboard, with no patient, as the old window made it.</summary>
 		public static void LogCopied(FileEntry fileEntry) {
+			if(Api.SecurityArea.AuditTrailLines.IsOn()) {
+				return;//told before (EnterBeforeCopy)
+			}
 			SecurityLogs.MakeLogEntry(EnumPermType.Copy,0,GetCopyLogText(fileEntry));
+		}
+
+		///<summary>READS-SETUP: before the file is on the clipboard. Throws ApiException when the OpenPMS API could not enter it. Nothing while the program writes its own line.</summary>
+		public static void EnterBeforeCopy(FileEntry fileEntry) {
+			Api.SecurityArea.AuditTrailLines.EnterBefore(new Api.ApiAuditLine { Kind="ImageCopied",EobAttachNum=fileEntry.IsEob ? fileEntry.EobAttachNum : (long?)null,
+				EhrAmendmentNum=fileEntry.IsEob ? (long?)null : fileEntry.EhrAmendmentNum });
 		}
 		#endregion Methods - Log entries
 	}

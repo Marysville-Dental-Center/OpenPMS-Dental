@@ -292,6 +292,9 @@ namespace OpenPmsDental {
 			if(_bitmapShowing==null) {
 				return;
 			}
+			if(!SecurityAreaL.TrySave(() => EobAmendmentFiles.EnterBeforeCopy(fileEntry))) {
+				return;
+			}
 			Cursor=Cursors.WaitCursor;
 			try {
 				Clipboard.SetImage((Bitmap)_bitmapShowing.Clone());

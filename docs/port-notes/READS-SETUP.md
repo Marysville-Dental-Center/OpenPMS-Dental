@@ -113,6 +113,19 @@ The parts below say what was needed when both were compared. This is what the sp
 
 Edit Maintenance Item needs nothing more.
 
+## The lines of the Audit Trail
+
+What is saved through the API has its line from the save, and what is printed from `logPrinting` ([PRINT-LOG](PRINT-LOG.md)). What is left, a window or a module that was opened, data that leave the program, a tool, a setting of this
+computer, goes to `logAuditLines` once the Audit Trail is read through the API, as what is printed does (`AuditTrailLines`). The API writes the sentence; no text is sent.
+
+- **Windows and modules by one table:** `SecurityLogs.MakeLogEntry` looks up the permission and the text, so the places that open a window stay as they are. A module is told when it shows another patient, not at a refresh. A line that the
+  table does not know is written as before, and the watch over the database names it.
+- **Everything else says its kind** (`AuditTrailLines.Enter`), beside what was done: in the background, and again while the API can't store it.
+- **Before data leave** (a copied or exported image, exported auto notes and medications, a CCD) the line must be there: `EnterBefore`, and without it nothing is copied or written. When the copy then fails, the line stays.
+- What staff see: these lines have the source "Told by a workstation" (`LogSources.ToldByClient`, 100), in the Audit Trail's list of sources too. No file name and no folder is in a line, a change of the camera's settings says what was
+  changed and not to what, and a program link that failed has a reason out of a short list, not the error's own words.
+- Not told yet: a card's void that was not clear, a card's outcome that is unknown, and a changed folder for the images of this computer. The next API client has their kinds.
+
 ## 1. In short
 
 - **About half of these windows read only lists in memory.** They need nothing.

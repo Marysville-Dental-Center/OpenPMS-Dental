@@ -992,11 +992,13 @@ namespace OpenPmsDental{
 				}
 				using MsgBoxCopyPaste msgBoxCopyPaste=new MsgBoxCopyPaste(StoredTextNamer.ForMessage(errors));//NAMES-2
 				msgBoxCopyPaste.ShowDialog();
-				SecurityLogs.MakeLogEntry(EnumPermType.EmailSend,0,"Confirmation Emails Sent: "+(listPatNumsSelected.Count-listPatNumsFailed.Count));
+				OpenPmsDentalBusiness.Api.SecurityArea.AuditTrailLines.Enter(new OpenPmsDentalBusiness.Api.ApiAuditLine { Kind="EmailsSent",List="Confirmation",Count=listPatNumsSelected.Count-listPatNumsFailed.Count },
+					() => SecurityLogs.MakeLogEntry(EnumPermType.EmailSend,0,"Confirmation Emails Sent: "+(listPatNumsSelected.Count-listPatNumsFailed.Count)));
 				return;
 			}
 			//none failed
-			SecurityLogs.MakeLogEntry(EnumPermType.EmailSend,0,"Confirmation Emails Sent: "+listPatNumsSelected.Count);
+			OpenPmsDentalBusiness.Api.SecurityArea.AuditTrailLines.Enter(new OpenPmsDentalBusiness.Api.ApiAuditLine { Kind="EmailsSent",List="Confirmation",Count=listPatNumsSelected.Count },
+				() => SecurityLogs.MakeLogEntry(EnumPermType.EmailSend,0,"Confirmation Emails Sent: "+listPatNumsSelected.Count));
 			FillMain();
 			gridMain.SetAll(false);
 			//reselect the original list 

@@ -40,7 +40,11 @@ namespace OpenPmsDental.Bridges {
 			}
 			catch (Exception e) {
 				MessageBox.Show(e.Message);
-				SecurityLogs.MakeLogEntry(EnumPermType.ChartModule,ODMethodsT.Coalesce(pat).PatNum,e.Message);
+				if(pat!=null || !OpenPmsDentalBusiness.Api.SecurityArea.AuditTrailLines.IsOn()) {//the OpenPMS API's line is about a patient, and has none of the error's words
+					OpenPmsDentalBusiness.Api.SecurityArea.AuditTrailLines.Enter(new OpenPmsDentalBusiness.Api.ApiAuditLine { Kind="ProgramLinkFailed",ProgramNum=ProgramCur.ProgramNum,PatNum=pat?.PatNum,
+						Reason=e is System.Runtime.InteropServices.COMException && e.HResult==unchecked((int)0x80040154) ? "NotInstalled" : "Other" },//REGDB_E_CLASSNOTREG
+						() => SecurityLogs.MakeLogEntry(EnumPermType.ChartModule,ODMethodsT.Coalesce(pat).PatNum,e.Message));
+				}
 			}
 		}
 

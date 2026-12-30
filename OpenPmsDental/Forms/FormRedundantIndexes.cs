@@ -94,7 +94,7 @@ namespace OpenPmsDental {
 			if(progressOD.IsCancelled){
 				return;
 			}
-			RiskyStepL.Log("Database Maintenance: redundant indexes dropped: "+indexes+".");
+			RiskyStepL.LogMaintenance("RedundantIndexesDropped","redundant indexes dropped: "+indexes+".",gridMain.SelectedTags<DataRow>().Count);
 			if(checkLogAddStatements.Checked) {
 				try {
 					SaveLogToFile(logText);

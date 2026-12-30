@@ -1085,7 +1085,8 @@ namespace OpenPmsDental {
 			}
 			FillCurGrid();
 			if(sentEmailCount>0) {
-				SecurityLogs.MakeLogEntry(EnumPermType.EmailSend,0,$"{(isRecallGridSelected? "Recall":"Reactivation")} Emails Sent: "+sentEmailCount);
+				OpenPmsDentalBusiness.Api.SecurityArea.AuditTrailLines.Enter(new OpenPmsDentalBusiness.Api.ApiAuditLine { Kind="EmailsSent",List=isRecallGridSelected ? "Recall" : "Reactivation",Count=sentEmailCount },
+					() => SecurityLogs.MakeLogEntry(EnumPermType.EmailSend,0,$"{(isRecallGridSelected? "Recall":"Reactivation")} Emails Sent: "+sentEmailCount));
 			}
 			Cursor=Cursors.Default;
 			if(listSkippedSending.Count>0) {

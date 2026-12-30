@@ -109,11 +109,14 @@ namespace OpenPmsDental {
 			for(int i=0;i < listMedications.Count;i++) {
 				listMedicationExports.Add(new MedicationExport(listMedications[i]));
 			}
+			OpenPmsDentalBusiness.Api.SecurityArea.AuditTrailLines.EnterBefore(new OpenPmsDentalBusiness.Api.ApiAuditLine { Kind="MedicationsExported",Count=listMedications.Count });
 			string json=JsonConvert.SerializeObject(listMedicationExports,Formatting.Indented);
 			File.WriteAllText(filename,json);//Allow Exception to trickle up.
-			SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,
-				Lans.g("Medications","Exported")+" "+POut.Int(listMedications.Count)+" "+Lans.g("Medications","medications to:")+" "+filename
-			);
+			if(!OpenPmsDentalBusiness.Api.SecurityArea.AuditTrailLines.IsOn()) {
+				SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,
+					Lans.g("Medications","Exported")+" "+POut.Int(listMedications.Count)+" "+Lans.g("Medications","medications to:")+" "+filename
+				);
+			}
 			return listMedications.Count;
 		}
 

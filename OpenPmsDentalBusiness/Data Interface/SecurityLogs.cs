@@ -332,6 +332,9 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),securityLog);
 				return;
 			}
+			if(Api.ApiConnection.AuditLines.TryTell(securityLog)) {
+				return;//READS-SETUP: the OpenPMS API writes it
+			}
 			securityLog.SecurityLogNum=SecurityLogs.Insert(securityLog);
 			if(securityLog.PermType==EnumPermType.AppointmentCreate) {
 				EntryLog entryLog=new EntryLog();

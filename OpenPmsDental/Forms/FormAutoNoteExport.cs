@@ -105,6 +105,9 @@ namespace OpenPmsDental {
 				}
 				fileName=saveDialog.FileName;
 			}
+			if(!SecurityAreaL.TrySave(() => OpenPmsDentalBusiness.Api.SecurityArea.AuditTrailLines.EnterBefore(new OpenPmsDentalBusiness.Api.ApiAuditLine { Kind="AutoNotesExported" }))) {
+				return;
+			}
 			List<SerializableAutoNote> listSerializableAutoNotes=AutoNotes.GetSerializableAutoNotes(listAutoNotesChecked);
 			List<AutoNoteControl> listAutoNoteControls=AutoNoteControls.GetListByParsingAutoNoteText(listSerializableAutoNotes);
 			List<SerializableAutoNoteControl> listSerializableAutoNoteControls=AutoNoteControls.GetSerializableAutoNoteControls(listAutoNoteControls);
@@ -115,7 +118,9 @@ namespace OpenPmsDental {
 				FriendlyException.Show("AutoNote(s) failed to export.",err);
 				return;
 			}
-			SecurityLogs.MakeLogEntry(EnumPermType.AutoNoteQuickNoteEdit,0,"Auto Note Export");
+			if(!OpenPmsDentalBusiness.Api.SecurityArea.AuditTrailLines.IsOn()) {
+				SecurityLogs.MakeLogEntry(EnumPermType.AutoNoteQuickNoteEdit,0,"Auto Note Export");
+			}
 			MsgBox.Show(this,"Auto Note(s) successfully exported.");
 		}
 

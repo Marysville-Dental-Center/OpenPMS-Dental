@@ -10,7 +10,7 @@ using System.Text.Json.Nodes;
 using System.Threading;
 
 namespace OpenPmsDentalBusiness.Api.SecurityArea {
-	///<summary>The process's queue (one instance, ApiConnection.PrintLogs). Each line carries the sign-in it was printed in, and EndSignIn lets the sign-in's lines go before its
+	///<summary>The process's queue (one instance, ApiConnection.PrintLogs, and one for the other lines of the audit trail, AuditTrailLines). Each line carries the sign-in it was printed in, and EndSignIn lets the sign-in's lines go before its
 	///session ends. Thread-safe.</summary>
 	public sealed class PrintLogQueue {
 		///<summary>How long the API is asked again for one line. Not a setting: the API keeps an Idempotency-Key 24 hours, and staff have nothing to decide here.</summary>
@@ -37,13 +37,15 @@ namespace OpenPmsDentalBusiness.Api.SecurityArea {
 		private readonly Func<long> _funcGetGenerationSignIn;
 		private readonly TimeProvider _timeProvider;
 		private readonly Action<string> _actionLog;
+		private readonly string _name;
 
 		///<summary>actionSend sends one line (body, Idempotency-Key, the sign-in it was printed in) and throws ApiException when it is not stored.</summary>
-		public PrintLogQueue(Action<JsonObject,string,long> actionSend,Func<long> funcGetGenerationSignIn,TimeProvider timeProvider,Action<string>? actionLog=null) {
+		public PrintLogQueue(Action<JsonObject,string,long> actionSend,Func<long> funcGetGenerationSignIn,TimeProvider timeProvider,Action<string>? actionLog=null,string name="PRINT-LOG") {
 			_actionSend=actionSend;
 			_funcGetGenerationSignIn=funcGetGenerationSignIn;
 			_timeProvider=timeProvider;
 			_actionLog=actionLog??ApiLog.Write;
+			_name=name;
 		}
 
 		///<summary>actionSend of the program's own queue.</summary>
@@ -136,7 +138,7 @@ namespace OpenPmsDentalBusiness.Api.SecurityArea {
 		}
 
 		private void LogLost(Line line,string reason) {
-			_actionLog("PRINT-LOG: "+string.Join(" ",line.Body.Where(x => x.Key!="Name").Select(x => x.Key+"="+x.Value))+" is not in the audit trail: "+reason);
+			_actionLog(_name+": "+string.Join(" ",line.Body.Where(x => x.Key!="Name").Select(x => x.Key+"="+x.Value))+" is not in the audit trail: "+reason);
 		}
 
 		///<summary>Log off, user switch, exit: before the sign-in's session ends. Each line that waits is tried once more, for limit at most. Never throws.</summary>

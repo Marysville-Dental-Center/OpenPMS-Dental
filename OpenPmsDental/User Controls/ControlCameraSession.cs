@@ -671,6 +671,7 @@ namespace OpenPmsDental {
 		private void ApplySettings(FormCameraSettings formCameraSettings,PhotoSessionConfig photoSessionConfigOld,long categoryDefNumOld) {
 			VideoCaptureSession videoCaptureSession=_videoCaptureSession;
 			List<string> listChanges=new List<string>();
+			List<string> listChanged=new List<string>();//the same for the OpenPMS API, which is told what was changed and not to what
 			List<string> listErrors=new List<string>();
 			string error;
 			string warning;
@@ -685,6 +686,7 @@ namespace OpenPmsDental {
 				}
 				else {
 					listChanges.Add("Camera: "+formCameraSettings.DeviceSelected.FriendlyName);
+					listChanged.Add("Camera");
 				}
 				if(warning!="") {
 					listErrors.Add(warning);
@@ -712,12 +714,15 @@ namespace OpenPmsDental {
 					}
 					if(isModeChanged) {
 						listChanges.Add("Picture size: "+(modeSelected==null ? "Automatic" : modeSelected.ToString()));
+						listChanged.Add("PictureSize");
 					}
 					if(cameraConfigOld.PhotoSource!=formCameraSettings.PhotoSource) {
 						listChanges.Add("Photos from: "+formCameraSettings.PhotoSource);
+						listChanged.Add("PhotoSource");
 					}
 					if(cameraConfigOld.MainWindowSpace!=formCameraSettings.IsMainWindowSpace) {
 						listChanges.Add("Space in the main window: "+(formCameraSettings.IsMainWindowSpace ? "on" : "off"));
+						listChanged.Add("MainWindowSpace");
 					}
 					Cursor=Cursors.WaitCursor;
 					try {
@@ -735,6 +740,7 @@ namespace OpenPmsDental {
 				if(formCameraSettings.PhotoSessionConfigNew.Write(videoCaptureSession.LocalCaptureConfig,out error)) {
 					ApplySessionConfig(formCameraSettings.PhotoSessionConfigNew);
 					listChanges.Add(changesSession);
+					listChanged.Add("PhotoSession");
 				}
 				else {
 					listErrors.Add(error);
@@ -763,7 +769,8 @@ namespace OpenPmsDental {
 			}
 			if(listChanges.Count>0) {
 				try {
-					SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,"Camera settings changed on "+Environment.MachineName+": "+string.Join("; ",listChanges));
+					OpenPmsDentalBusiness.Api.SecurityArea.AuditTrailLines.Enter(new OpenPmsDentalBusiness.Api.ApiAuditLine { Kind="CameraSettingsChanged",Changed=listChanged },
+						() => SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,"Camera settings changed on "+Environment.MachineName+": "+string.Join("; ",listChanges)));
 				}
 				catch(Exception ex) {
 					ex.DoNothing();//the settings are saved; the log entry is missing
@@ -833,8 +840,9 @@ namespace OpenPmsDental {
 			}
 			if(isSaved) {
 				try {
-					SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,"Camera button learned on "+Environment.MachineName+": "
-						+string.Join(" ",_videoCaptureSession?.GetTriggerNotes()??new List<string>()));
+					OpenPmsDentalBusiness.Api.SecurityArea.AuditTrailLines.Enter(new OpenPmsDentalBusiness.Api.ApiAuditLine { Kind="CameraButtonLearned" },
+						() => SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,"Camera button learned on "+Environment.MachineName+": "
+							+string.Join(" ",_videoCaptureSession?.GetTriggerNotes()??new List<string>())));
 				}
 				catch(Exception ex) {
 					ex.DoNothing();

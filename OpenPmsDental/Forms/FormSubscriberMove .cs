@@ -120,7 +120,8 @@ namespace OpenPmsDental {
 				return;
 			}
 			//probably don't need this log entry, but here to maintain old behavior
-			SecurityLogs.MakeLogEntry(EnumPermType.InsPlanChangeSubsc,0,Lan.g(this,"Subscriber Move Cancel"));
+			OpenPmsDentalBusiness.Api.SecurityArea.AuditTrailLines.Enter(new OpenPmsDentalBusiness.Api.ApiAuditLine { Kind="SubscriberMoveCanceled" },
+				() => SecurityLogs.MakeLogEntry(EnumPermType.InsPlanChangeSubsc,0,Lan.g(this,"Subscriber Move Cancel")));
 		}
 
 	}

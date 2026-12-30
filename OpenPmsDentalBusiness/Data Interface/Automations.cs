@@ -341,7 +341,8 @@ namespace OpenPmsDentalBusiness{
 					case AutomationAction.PatRestrictApptSchedTrue:
 						#region PatRestrictApptSchedTrue
 						if(!Security.IsAuthorized(EnumPermType.PatientApptRestrict,true)) {
-							SecurityLogs.MakeLogEntry(EnumPermType.PatientApptRestrict,patNum,"Attempt to restrict patient scheduling was blocked due to lack of user permission.");
+							Api.SecurityArea.AuditTrailLines.Enter(new Api.ApiAuditLine { Kind="PatientSchedulingBlocked",PatNum=patNum,Change="Restrict" },
+								() => SecurityLogs.MakeLogEntry(EnumPermType.PatientApptRestrict,patNum,"Attempt to restrict patient scheduling was blocked due to lack of user permission."));
 							continue;
 						}
 						SetSchedulingRestricted(patNum,() => PatRestrictions.Upsert(patNum,PatRestrict.ApptSchedule));
@@ -349,7 +350,8 @@ namespace OpenPmsDentalBusiness{
 						continue;
 					case AutomationAction.PatRestrictApptSchedFalse:
 						if(!Security.IsAuthorized(EnumPermType.PatientApptRestrict,true)) {
-							SecurityLogs.MakeLogEntry(EnumPermType.PatientApptRestrict,patNum,"Attempt to allow patient scheduling was blocked due to lack of user permission.");
+							Api.SecurityArea.AuditTrailLines.Enter(new Api.ApiAuditLine { Kind="PatientSchedulingBlocked",PatNum=patNum,Change="Allow" },
+								() => SecurityLogs.MakeLogEntry(EnumPermType.PatientApptRestrict,patNum,"Attempt to allow patient scheduling was blocked due to lack of user permission."));
 							continue;
 						}
 						SetSchedulingRestricted(patNum,() => PatRestrictions.RemovePatRestriction(patNum,PatRestrict.ApptSchedule));

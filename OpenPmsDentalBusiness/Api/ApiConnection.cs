@@ -47,6 +47,9 @@ namespace OpenPmsDentalBusiness.Api {
 		public static RecallSyncQueue RecallSyncs { get; }=new RecallSyncQueue(ApiRecalls.RunQueuedSync,GetGenerationSignIn);
 		///<summary>PRINT-LOG (docs/port-notes/PRINT-LOG.md): the lines of what was printed that are not sent yet.</summary>
 		public static SecurityArea.PrintLogQueue PrintLogs { get; }=new SecurityArea.PrintLogQueue(SecurityArea.PrintLogQueue.Send,GetGenerationSignIn,TimeProvider.System);
+		///<summary>READS-SETUP: the other lines of the audit trail that no save has. Nothing in this build.</summary>
+		public static SecurityArea.AuditTrailLines AuditLines { get; }=new SecurityArea.AuditTrailLines(new SecurityArea.PrintLogQueue(SecurityArea.AuditTrailLines.Send,GetGenerationSignIn,TimeProvider.System,
+			name:"AUDIT-LINES"));
 
 		///<summary>Which sign-in this is: changes at each EndSession. A job that carries it (RecallSyncs) uses this sign-in's session only.</summary>
 		public static long GetGenerationSignIn() {
@@ -328,6 +331,7 @@ namespace OpenPmsDentalBusiness.Api {
 				ApiLog.Write("The queued recall syncs could not be finished before the sign-in ended: "+ex.GetType().Name);
 			}
 			PrintLogs.EndSignIn(SecurityArea.PrintLogQueue.EndSignInLimit);
+			AuditLines.EndSignIn(SecurityArea.PrintLogQueue.EndSignInLimit);
 			ApiSession? apiSession=_apiSignInSession.EndSignIn(out ApiEventStream? apiEventStream);
 			apiEventStream?.Dispose();//API-EVENTS: the stream ends before its session (never waits)
 			ETags.Clear();

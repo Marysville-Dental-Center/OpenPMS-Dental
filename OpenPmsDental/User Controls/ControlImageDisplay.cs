@@ -11,6 +11,7 @@ using System.Threading;
 using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.SecurityArea;
 using OpenPmsDentalBusiness.Api.ImagesArea;
 using OpenPmsDental.UI;
 using System.Drawing.Imaging;
@@ -2663,6 +2664,21 @@ Here is the desired behavior:
 				stringArray[0]=fileName;
 				dataObject.SetData(DataFormats.FileDrop,stringArray);
 			}
+			OpenPmsDentalBusiness.Api.ApiAuditLine apiAuditLine=new OpenPmsDentalBusiness.Api.ApiAuditLine { Kind="ImageCopied",IsWithoutDrawings=includeDrawings ? (bool?)null : true };
+			if(IsMountItemSelected()) {
+				apiAuditLine.DocNum=_documentArrayShowing[_idxSelectedInMount].DocNum;
+			}
+			else if(IsMountShowing()) {
+				apiAuditLine.MountNum=_mountShowing.MountNum;
+			}
+			else {
+				apiAuditLine.DocNum=GetDocumentShowing(0).DocNum;
+			}
+			if(!SecurityAreaL.TrySave(() => AuditTrailLines.EnterBefore(apiAuditLine))) {//READS-SETUP: without the line nothing is copied
+				Cursor=Cursors.Default;
+				bitmapCopy?.Dispose();
+				return;
+			}
 			try {
 				_actionSetClipboard(dataObject);
 			}
@@ -2680,6 +2696,9 @@ Here is the desired behavior:
 				patNum=PatientCur.PatNum;
 			}
 			Cursor=Cursors.Default;
+			if(AuditTrailLines.IsOn()) {
+				return;//told before
+			}
 			if(IsMountItemSelected()){
 				SecurityLogs.MakeLogEntry(EnumPermType.Copy,patNum,ImageCopyRules.GetLogText("Patient image "+_documentArrayShowing[_idxSelectedInMount].FileName+" copied to clipboard",includeDrawings));
 			}
@@ -2827,6 +2846,9 @@ Here is the desired behavior:
 				if(_funcShowSaveDialog(saveFileDialog)!=DialogResult.OK) {
 					return;
 				}
+				if(!SecurityAreaL.TrySave(() => AuditTrailLines.EnterBefore(new OpenPmsDentalBusiness.Api.ApiAuditLine { Kind="ImageExported",DocNum=GetDocumentShowing(0).DocNum }))) {
+					return;
+				}
 				string trimNote="";
 				if(ImageExportRules.IsPicture(GetDocumentShowing(0).FileName,saveFileDialog.FileName)){
 					using Bitmap bitmapCopy=ImageHelper.CopyWithCropRotate(GetDocumentShowing(0),GetBitmapShowing(0));
@@ -2853,7 +2875,9 @@ Here is the desired behavior:
 				Def defDocCategory=Defs.GetDef(DefCat.ImageCats,GetDocumentShowing(0).DocCategory);
 				string logText="Document Exported: "+GetDocumentShowing(0).FileName+trimNote+" with category "
 					+defDocCategory.ItemName+" to "+Path.GetDirectoryName(saveFileDialog.FileName);
-				SecurityLogs.MakeLogEntry(EnumPermType.ImageExport,PatientCur.PatNum,logText,GetDocumentShowing(0).DocNum,GetDocumentShowing(0).DateTStamp);
+				if(!AuditTrailLines.IsOn()) {//else told before the file was written
+					SecurityLogs.MakeLogEntry(EnumPermType.ImageExport,PatientCur.PatNum,logText,GetDocumentShowing(0).DocNum,GetDocumentShowing(0).DateTStamp);
+				}
 				return;
 			}
 			if(IsMountItemSelected()){
@@ -2893,6 +2917,9 @@ Here is the desired behavior:
 				if(_funcShowSaveDialog(saveFileDialog)!=DialogResult.OK) {
 					return;
 				}
+				if(!SecurityAreaL.TrySave(() => AuditTrailLines.EnterBefore(new OpenPmsDentalBusiness.Api.ApiAuditLine { Kind="ImageExported",DocNum=_documentArrayShowing[_idxSelectedInMount].DocNum,MountNum=_mountShowing.MountNum }))) {
+					return;
+				}
 				string trimNote="";
 				if(ImageExportRules.IsPicture(GetDocumentShowing(_idxSelectedInMount).FileName,saveFileDialog.FileName))
 				{
@@ -2927,8 +2954,10 @@ Here is the desired behavior:
 				Def defDocCategory=Defs.GetDef(DefCat.ImageCats,_documentArrayShowing[_idxSelectedInMount].DocCategory);
 				string logText="Document Exported: "+_documentArrayShowing[_idxSelectedInMount].FileName+trimNote+" within mount "
 					+_mountShowing.Description+" with category "+defDocCategory.ItemName+" to "+Path.GetDirectoryName(saveFileDialog.FileName);
-				SecurityLogs.MakeLogEntry(EnumPermType.ImageExport,PatientCur.PatNum,logText,_documentArrayShowing[_idxSelectedInMount].DocNum,
-					_documentArrayShowing[_idxSelectedInMount].DateTStamp);
+				if(!AuditTrailLines.IsOn()) {//else told before the file was written
+					SecurityLogs.MakeLogEntry(EnumPermType.ImageExport,PatientCur.PatNum,logText,_documentArrayShowing[_idxSelectedInMount].DocNum,
+						_documentArrayShowing[_idxSelectedInMount].DateTStamp);
+				}
 				return;
 			}
 			if(IsMountShowing()){
@@ -2944,6 +2973,9 @@ Here is the desired behavior:
 				saveFileDialog.FileName= Documents.GenerateUniqueFileName(".jpg",PatientCur);//_documentShowing.FileName;
 				saveFileDialog.DefaultExt=".jpg";
 				if(_funcShowSaveDialog(saveFileDialog)!=DialogResult.OK) {
+					return;
+				}
+				if(!SecurityAreaL.TrySave(() => AuditTrailLines.EnterBefore(new OpenPmsDentalBusiness.Api.ApiAuditLine { Kind="ImageExported",MountNum=_mountShowing.MountNum }))) {
 					return;
 				}
 				Bitmap bitmapExport=new Bitmap(_mountShowing.Width,_mountShowing.Height);
@@ -2963,7 +2995,9 @@ Here is the desired behavior:
 				Def defDocCategory=Defs.GetDef(DefCat.ImageCats,_mountShowing.DocCategory);
 				string logText="Mount Exported: "+_mountShowing.Description+" with category "
 					+defDocCategory.ItemName+" to "+Path.GetDirectoryName(saveFileDialog.FileName);
-				SecurityLogs.MakeLogEntry(EnumPermType.ImageExport,PatientCur.PatNum,logText);
+				if(!AuditTrailLines.IsOn()) {//else told before the file was written
+					SecurityLogs.MakeLogEntry(EnumPermType.ImageExport,PatientCur.PatNum,logText);
+				}
 				return;
 			}
 		}

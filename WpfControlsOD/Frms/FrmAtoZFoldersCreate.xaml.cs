@@ -90,7 +90,7 @@ namespace OpenPmsDental {
 			catch(Exception ex) {
 				Logger.openlog.LogMB("Failed to create A to Z folders: "+ex.ToString(),Logger.Severity.ERROR);
 			}
-			SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,"Created AtoZ Folder");
+			OpenPmsDentalBusiness.Api.SecurityArea.AuditTrailLines.Enter(new OpenPmsDentalBusiness.Api.ApiAuditLine { Kind="ImageFolderCreated" },() => SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,"Created AtoZ Folder"));
 			IsDialogOK=true;
 		}
 
