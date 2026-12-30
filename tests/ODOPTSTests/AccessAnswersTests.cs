@@ -188,6 +188,84 @@ namespace ODOPTSTests {
 				AccessRig.Call(formProvEdit,"butSave_Click");
 			}));
 		}
+
+		private static bool IsShownItself(Control control) {//also while its window is not shown
+			MethodInfo methodInfo=typeof(Control).GetMethod("GetState",BindingFlags.Instance|BindingFlags.NonPublic)!;
+			return (bool)methodInfo.Invoke(control,new[] { Enum.ToObject(methodInfo.GetParameters()[0].ParameterType,2) })!;
+		}
+
+		///<summary>The user can be saved and has a password that nobody was told, asks for none, and has to change none.</summary>
+		private static void AssertNoPassword(string userName,List<string> listTexts) {
+			Assert.AreEqual(0,listTexts.Count,"No start password is shown.");
+			Userod userod=Userods.GetUserByNameNoCache(userName);
+			Assert.IsFalse(userod.IsPasswordResetRequired);
+			Assert.IsFalse(CanLogOn(userName,""));
+			Assert.IsFalse(CanLogOn(userName,userName));
+		}
+
+		///<summary>docs/specs/api-reads.md, 8.6: with Windows accounts only no window asks for a password or shows one: Edit User, Copy User, Create Users, Edit Provider, Student Edit.</summary>
+		[TestMethod]
+		public void WindowsAccountsOnly_NoWindowHasAPassword() {
+			using PrefsFor prefsFor=new PrefsFor((PrefName.EasyHideDentalSchools,"0"),(PrefName.SecurityGroupForStudents,POut.Long(AccessRig.NewGroup())),
+				(PrefName.SecurityGroupForInstructors,POut.Long(AccessRig.NewGroup())),(PrefName.DomainLoginEnabled,"0"));
+			SchoolClasses.Insert(new SchoolClass { GradYear=2032,Descript=AccessRig.NewName("Class ") });
+			SchoolClasses.RefreshCache();
+			string lName=AccessRig.NewName("L");
+			ProviderT.CreateProvider(AccessRig.NewName("P"),"",lName);
+			Providers.RefreshCache();
+			Userod userodToCopy=AccessRig.NewUser("Synthetic-1");
+			string userName=AccessRig.NewName("new");
+			string userNameStudent=AccessRig.NewName("student");
+			string userNameInstructor=AccessRig.NewName("instructor");
+			DomainLogin.FuncIsWindowsAccountsOnlyOverride=() => true;
+			try {
+				AssertNoPassword(userName,RunAndRead(() => {
+					using FormUserEdit formUserEdit=new FormUserEdit(new Userod()) { IsNew=true };
+					AccessRig.Call(formUserEdit,"FormUserEdit_Load");
+					Assert.IsFalse(IsShownItself(AccessRig.Get<Control>(formUserEdit,"butPassword")));
+					Assert.IsFalse(IsShownItself(AccessRig.Get<Control>(formUserEdit,"checkRequireReset")));
+					Assert.IsTrue(IsShownItself(AccessRig.Get<Control>(formUserEdit,"textDomainUser")),"The account is the way in.");
+					Assert.AreEqual(AccessRig.Get<Control>(formUserEdit,"butPassword").Location,AccessRig.Get<Control>(formUserEdit,"butUnlock").Location,"No gap is left.");
+					AccessRig.Get<Control>(formUserEdit,"textUserName").Text=userName;
+					AccessRig.Call(formUserEdit,"butSave_Click");
+					Assert.AreEqual(DialogResult.OK,formUserEdit.DialogResult);
+				}));
+				AssertNoPassword(userodToCopy.UserName+"(Copy)",RunAndRead(() => {
+					using FormSecurity formSecurity=new FormSecurity();
+					AccessRig.Call(formSecurity,"UserControlSecurityTabs_CopyUserClick",null,new SecurityEventArgs(userodToCopy));
+				}));
+				AssertNoPassword(lName,RunAndRead(() => {
+					using FormProviderSetup formProviderSetup=new FormProviderSetup();
+					AccessRig.Call(formProviderSetup,"FormProviderSetup_Load");
+					AccessRig.Call(formProviderSetup,"RefreshTable",0);
+					AccessRig.Call(formProviderSetup,"FillGrid",false);
+					OpenPmsDental.UI.GridOD gridMain=AccessRig.Get<OpenPmsDental.UI.GridOD>(formProviderSetup,"gridMain");
+					gridMain.SetAll(false);
+					gridMain.SetSelected(Enumerable.Range(0,gridMain.ListGridRows.Count).Single(x => ((Provider)gridMain.ListGridRows[x].Tag).LName==lName),true);
+					AccessRig.Call(formProviderSetup,"butCreateUsers_Click");
+				}));
+				AssertNoPassword(userNameStudent,RunAndRead(() => {
+					using FormProvStudentEdit formProvStudentEdit=new FormProvStudentEdit { ProviderStudent=new Provider { IsNew=true,FName="Sam",LName="Student" } };
+					AccessRig.Call(formProvStudentEdit,"FormProvStudentEdit_Load");
+					Assert.IsFalse(IsShownItself(AccessRig.Get<Control>(formProvStudentEdit,"textPassword")));
+					AccessRig.Get<Control>(formProvStudentEdit,"textAbbr").Text=AccessRig.NewName("S");
+					AccessRig.Get<Control>(formProvStudentEdit,"textUserName").Text=userNameStudent;
+					AccessRig.Call(formProvStudentEdit,"butSave_Click");
+					Assert.AreEqual(DialogResult.OK,formProvStudentEdit.DialogResult);
+				}));
+				AssertNoPassword(userNameInstructor,RunAndRead(() => {
+					using FormProvEdit formProvEdit=new FormProvEdit { ProviderCur=new Provider { IsNew=true,IsInstructor=true,FName="Ira",LName="Instructor" },IsNew=true };
+					AccessRig.Call(formProvEdit,"FormProvEdit_Load");
+					Assert.IsFalse(IsShownItself(AccessRig.Get<Control>(formProvEdit,"textPassword")));
+					AccessRig.Get<Control>(formProvEdit,"textAbbr").Text=AccessRig.NewName("I");
+					AccessRig.Get<Control>(formProvEdit,"textUserName").Text=userNameInstructor;
+					AccessRig.Call(formProvEdit,"butSave_Click");
+				}));
+			}
+			finally {
+				DomainLogin.FuncIsWindowsAccountsOnlyOverride=null;
+			}
+		}
 		#endregion Start passwords (1)
 
 		#region Blank passwords (2)
@@ -292,6 +370,8 @@ namespace ODOPTSTests {
 				using FormOpenDental formOpenDental=new FormOpenDental(new[] { "PatNum=0" });//an argument: no splash window
 				try {
 					AccessRig.Call(formOpenDental,"LayoutMenu");
+					ToolStripMenuItem menuItemFile=AccessRig.Get<OpenPmsDental.UI.MenuOD>(formOpenDental,"menuMain").GetMenuItems().OfType<ToolStripMenuItem>().Single(x => x.Text=="&File");
+					Assert.IsTrue(menuItemFile.DropDownItems.OfType<ToolStripMenuItem>().Any(x => x.Text=="User Password"));
 					listFieldInfos.Single(x => x.Name=="EventInvalid").SetValue(null,null);//its modules are not loaded, so there is nothing to refresh
 					AccessRig.Call(formOpenDental,"LogOnOpenDentalUser","","","");
 				}

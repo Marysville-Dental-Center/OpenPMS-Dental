@@ -51,6 +51,11 @@ namespace OpenPmsDental {
 				ProviderStudent=new Provider();
 			}
 			IsSavedByApi=SecurityCalls.IsOnForPasswords();
+			if(DomainLogin.IsWindowsAccountsOnly) {//nobody has a password here (docs/specs/api-reads.md, 8.6)
+				label2.Visible=false;
+				textPassword.Visible=false;
+				labelPassDescription.Visible=false;
+			}
 			if(IsSavedByApi) {
 				ProviderStudent=ProviderStudent.Copy();//a Save that is refused leaves the caller's as it is
 			}

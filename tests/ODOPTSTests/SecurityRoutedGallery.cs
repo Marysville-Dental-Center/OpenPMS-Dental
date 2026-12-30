@@ -99,6 +99,58 @@ namespace ODOPTSTests {
 			Assert.IsTrue(File.Exists(Path.Combine(folder,"5-own-password-in-edit-user-150.png")));
 		}
 
+		///<summary>G-NO-PASSWORDS: Edit User, Edit Provider and Student Edit as they are and with Windows accounts only.</summary>
+		[TestMethod]
+		public void NoPasswords() {
+			string folder=Environment.GetEnvironmentVariable(VARIABLE_FOLDER)??"";
+			if(folder=="") {
+				Assert.Inconclusive("Opt-in: "+VARIABLE_FOLDER+" names the folder for the pictures.");
+			}
+			ScratchDb.Begin();
+			using PrefsFor prefsFor=new PrefsFor((PrefName.EasyHideDentalSchools,"0"),(PrefName.DomainLoginEnabled,"1"));
+			SchoolClasses.Insert(new SchoolClass { GradYear=2032,Descript="Example Class" });
+			SchoolClasses.RefreshCache();
+			Security.CurUser=AccessRig.NewUser("Synthetic-9",null,AccessRig.NewGroup(EnumPermType.SecurityAdmin,EnumPermType.Setup));
+			Userod userod=AccessRig.NewUser("Synthetic-1");
+			try {
+				foreach(bool isAfter in new[] { false,true }) {
+					DomainLogin.FuncIsWindowsAccountsOnlyOverride=() => isAfter;
+					string folderNow=Path.Combine(folder,isAfter ? "after" : "before");
+					Directory.CreateDirectory(folderNow);
+					foreach(int percent in new[] { 100,150 }) {
+						void Draw(Func<FormODBase> funcMake,string name,Action<Form>? action=null) {
+							string path=Path.Combine(folderNow,name+"-"+percent+".png");
+							AccessRig.Run(() => {
+								using FormODBase formODBase=funcMake();
+								formODBase.StartPosition=FormStartPosition.Manual;
+								formODBase.Location=new Point(-6000,0);
+								formODBase.ShowInTaskbar=false;
+								formODBase.GetLayoutManager().ZoomTest=percent;
+								formODBase.ShowDialog();
+							},actionWindow:form => {
+								action?.Invoke(form);
+								Application.DoEvents();
+								Control panelClient=((FormODBase)form).PanelClient;
+								using Bitmap bitmap=new Bitmap(panelClient.Width,panelClient.Height);
+								panelClient.DrawToBitmap(bitmap,new Rectangle(Point.Empty,panelClient.Size));
+								bitmap.Save(path,ImageFormat.Png);
+							});
+							Assert.IsTrue(File.Exists(path),path);
+						}
+						Draw(() => new FormUserEdit(userod),"6-edit-user");
+						Draw(() => new FormProvStudentEdit { ProviderStudent=new Provider { IsNew=true,FName="Sam",LName="Student" } },"7-student-edit");
+						Draw(() => new FormProvEdit { ProviderCur=new Provider { IsNew=true,IsInstructor=true,FName="Ira",LName="Instructor" },IsNew=true },"8-edit-provider-dental-schools",form => {
+							OpenPmsDental.UI.TabControl tabControl=AccessRig.Get<OpenPmsDental.UI.TabControl>(form,"tabControlProvider");
+							tabControl.SelectedTab=AccessRig.Get<OpenPmsDental.UI.TabPage>(form,"tabDentalSchools");
+						});
+					}
+				}
+			}
+			finally {
+				DomainLogin.FuncIsWindowsAccountsOnlyOverride=null;
+			}
+		}
+
 		[TestMethod]
 		public void OryxUserSettings() {
 			string folder=Environment.GetEnvironmentVariable(VARIABLE_FOLDER)??"";

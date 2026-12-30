@@ -120,7 +120,8 @@ namespace OpenPmsDentalBusiness.Api.SecurityArea {
 				userodSaved=Send(saved,userodChanged,sentNew.Userod,rows,sentNew.Rows,isPasswordSame ? null : passwordContainer,funcClinicIsShown,listConfirmed,funcConfirm);
 			}
 			catch(ApiException ex) when(SecurityCalls.IsRefusedForGood(ex)) {
-				throw new ApiException(ex.OperationId,ex.Status,ex.Code,ex.RequestId,Lans.g("SecurityAreaL","The user was added with what you entered first, the password too. What you changed since is not saved:")
+				throw new ApiException(ex.OperationId,ex.Status,ex.Code,ex.RequestId,(DomainLogin.IsWindowsAccountsOnly ? Lans.g("SecurityAreaL","The user was added with what you entered first. What you changed since is not saved:")
+					: Lans.g("SecurityAreaL","The user was added with what you entered first, the password too. What you changed since is not saved:"))
 					+" "+(ex.UserDetail!="" ? ex.UserDetail : ex.Message),ex.RetryAfterSeconds,ex);
 			}
 			userod.UserNum=sentNew.Userod.UserNum;
@@ -219,6 +220,11 @@ namespace OpenPmsDentalBusiness.Api.SecurityArea {
 		///<summary>READS-SETUP: whether the number of the badge is known. The OpenPMS API tells it to nobody.</summary>
 		public static bool IsBadgeKnown(Userod userod) {
 			return !ApiLeftOut.IsNotKnown(userod,nameof(Userod.BadgeId));
+		}
+
+		///<summary>Whether a password is stored. One that is not known, as the OpenPMS API tells it to nobody, counts as stored.</summary>
+		public static bool HasPassword(Userod userod) {
+			return ApiLeftOut.IsNotKnown(userod,nameof(Userod.Password)) || !string.IsNullOrEmpty(userod.PasswordHash);
 		}
 
 		///<summary>READS-SETUP: the user as Edit User opens with them, by one question: the list in memory is without the Windows account and whether the password must be changed. userodShown: from that

@@ -83,23 +83,40 @@ namespace OpenPmsDental {
 				return;
 			}
 			//New username format; user.UserName(copy)(X)
-			using FormUserPassword formUserPassword=new FormUserPassword(false,newUserName,isCopiedUser:true);
-			formUserPassword.IsInSecurityWindow=true;//Do not show or validate current password UI since this is a new user.
-			if(formUserPassword.ShowDialog()!=DialogResult.OK) {
+			if(!TryGetPasswordOfCopy(newUserName,out string startPassword,out PasswordContainer passwordContainer,out bool isPasswordStrong)) {
 				return;
 			}
-			string startPassword=null;
-			if(formUserPassword.IsStartPassword) {
-				startPassword=StartPasswords.Create();
-			}
 			Userod userodNew=null;
-			if(!SecurityAreaL.TrySave(() => userodNew=Userods.CopyUser(userod,startPassword==null ? formUserPassword.PasswordContainer_ : StartPasswords.GetContainer(startPassword),
-				formUserPassword.IsPasswordStrong || startPassword!=null,newUserName,isPasswordResetRequired:startPassword!=null)))//the alert subscriptions can be the API's (MA-ROUTE-TASKS)
+			if(!SecurityAreaL.TrySave(() => userodNew=Userods.CopyUser(userod,passwordContainer,isPasswordStrong,newUserName,
+				isPasswordResetRequired:startPassword!=null && !DomainLogin.IsWindowsAccountsOnly)))//the alert subscriptions can be the API's (MA-ROUTE-TASKS)
 			{
 				userControlSecurityUserGroup.FillGridUsers();
 				return;
 			}
 			ShowCopiedUser(userod,userodNew,startPassword);
+		}
+
+		///<summary>The password of the copied user as it is typed, or a start password. Once people sign in with Windows accounts only nothing is asked, and the start password is told to nobody. False: Cancel.
+		///</summary>
+		private static bool TryGetPasswordOfCopy(string userName,out string startPassword,out PasswordContainer passwordContainer,out bool isPasswordStrong) {
+			startPassword=null;
+			passwordContainer=default;
+			isPasswordStrong=true;
+			if(!DomainLogin.IsWindowsAccountsOnly) {
+				using FormUserPassword formUserPassword=new FormUserPassword(false,userName,isCopiedUser:true);
+				formUserPassword.IsInSecurityWindow=true;//Do not show or validate current password UI since this is a new user.
+				if(formUserPassword.ShowDialog()!=DialogResult.OK) {
+					return false;
+				}
+				if(!formUserPassword.IsStartPassword) {
+					passwordContainer=formUserPassword.PasswordContainer_;
+					isPasswordStrong=formUserPassword.IsPasswordStrong;
+					return true;
+				}
+			}
+			startPassword=StartPasswords.Create();
+			passwordContainer=StartPasswords.GetContainer(startPassword);
+			return true;
 		}
 
 		///<summary>MA-ROUTE-SECURITY: the same through the OpenPMS API, in one save.</summary>
@@ -109,14 +126,12 @@ namespace OpenPmsDental {
 					MsgBox.Show(this,"Could not generate a unique username.");
 					return;
 				}
-				using FormUserPassword formUserPassword=new FormUserPassword(false,newUserName,isCopiedUser:true);
-				formUserPassword.IsInSecurityWindow=true;
-				if(formUserPassword.ShowDialog()!=DialogResult.OK) {
+				if(!TryGetPasswordOfCopy(newUserName,out string startPasswordNew,out PasswordContainer passwordContainer,out bool isPasswordStrong)) {
 					return;
 				}
-				_startPasswordKept=formUserPassword.IsStartPassword ? StartPasswords.Create() : null;
-				_userCopyKept=new OpenPmsDentalBusiness.Api.SecurityArea.UserCopy(userod,_startPasswordKept==null ? formUserPassword.PasswordContainer_ : StartPasswords.GetContainer(_startPasswordKept),
-					formUserPassword.IsPasswordStrong || _startPasswordKept!=null,newUserName,isPasswordResetRequired:_startPasswordKept!=null);
+				_startPasswordKept=startPasswordNew;
+				_userCopyKept=new OpenPmsDentalBusiness.Api.SecurityArea.UserCopy(userod,passwordContainer,isPasswordStrong,newUserName,
+					isPasswordResetRequired:_startPasswordKept!=null && !DomainLogin.IsWindowsAccountsOnly);
 			}
 			Userod userodNew=null;
 			bool isKept=false;
@@ -128,7 +143,8 @@ namespace OpenPmsDental {
 					isKept=!OpenPmsDentalBusiness.Api.SecurityArea.SecurityCalls.IsRefusedForGood(ex);
 					throw;
 				}
-			},textAgain:Lan.g(this,"It is not known whether the user was copied. Click Copy User again for the same user to be sure: it makes no second one, and the password stays the same."));
+			},textAgain:DomainLogin.IsWindowsAccountsOnly ? Lan.g(this,"It is not known whether the user was copied. Click Copy User again for the same user to be sure: it makes no second one.")
+				: Lan.g(this,"It is not known whether the user was copied. Click Copy User again for the same user to be sure: it makes no second one, and the password stays the same."));
 			string startPassword=_startPasswordKept;
 			if(!isKept) {
 				_userCopyKept=null;

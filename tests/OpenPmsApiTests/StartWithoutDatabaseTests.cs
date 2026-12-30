@@ -261,6 +261,10 @@ namespace OpenPmsApi.Tests {
 				using FormOpenDental formOpenDental=new FormOpenDental(new[] { "PatNum=0" });//an argument: no splash window
 				try {
 					Call(formOpenDental,"LayoutMenu");//as when the window loads
+					ToolStripMenuItem menuItemFile=((OpenPmsDental.UI.MenuOD)typeof(FormOpenDental).GetField("menuMain",BindingFlags.Instance|BindingFlags.NonPublic)!.GetValue(formOpenDental)!).GetMenuItems()
+						.OfType<ToolStripMenuItem>().Single(x => x.Text=="&File");
+					Assert.IsTrue(menuItemFile.DropDownItems.OfType<ToolStripMenuItem>().Any(x => x.Text=="User Settings"));
+					Assert.AreEqual(!DomainLogin.IsWindowsAccountsOnly,menuItemFile.DropDownItems.OfType<ToolStripMenuItem>().Any(x => x.Text=="User Password"),"With Windows accounts only nobody has a password here.");
 					listFieldInfos.Single(y => y.Name=="EventInvalid").SetValue(null,null);//its modules are not loaded, so there is nothing to refresh
 					Assert.IsTrue((bool)Call(formOpenDental,"PrepareWithoutDatabase",new object?[] { null })!);
 					Call(formOpenDental,"LogOnOpenDentalUser","","","");

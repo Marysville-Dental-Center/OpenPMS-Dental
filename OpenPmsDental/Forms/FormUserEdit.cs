@@ -108,7 +108,7 @@ namespace OpenPmsDental{
 			}
 			textUserName.Text=UserodCur.UserName;
 			textDomainUser.Text=DomainLogin.GetAccountName(UserodCur.DomainUser);
-			if(!PrefC.GetBool(PrefName.DomainLoginEnabled)) {
+			if(!PrefC.GetBool(PrefName.DomainLoginEnabled) && !DomainLogin.IsWindowsAccountsOnly) {
 				labelDomainUser.Visible=false;
 				textDomainUser.Visible=false;
 				butPickDomainUser.Visible=false;
@@ -246,7 +246,13 @@ namespace OpenPmsDental{
 					}
 				}
 			}
-			if(string.IsNullOrEmpty(UserodCur.PasswordHash)){
+			if(DomainLogin.IsWindowsAccountsOnly) {//nobody has a password here (docs/specs/api-reads.md, 8.6)
+				butPassword.Visible=false;
+				LayoutManager.MoveLocation(butUnlock,butPassword.Location);
+				checkRequireReset.Visible=false;
+				LayoutManager.MoveLocation(checkIsHidden,checkRequireReset.Location);
+			}
+			else if(!UserEdit.HasPassword(UserodCur)) {
 				butPassword.Text=Lan.g(this,"Create Password");
 			}
 			if(IsNew) {
@@ -267,7 +273,7 @@ namespace OpenPmsDental{
 			textDoseSpotUserID.Text=_userOdPrefDoseSpotDefault.ValueString;
 			if(_isFromAddUser && !Security.IsAuthorized(EnumPermType.SecurityAdmin,true)) {
 				butPassword.Visible=false;
-				checkRequireReset.Checked=true;
+				checkRequireReset.Checked=!DomainLogin.IsWindowsAccountsOnly;
 				checkRequireReset.Enabled=false;
 				butUnlock.Visible=false;
 				}
@@ -349,7 +355,7 @@ namespace OpenPmsDental{
 		}
 
 		private void butPassword_Click(object sender, System.EventArgs e) {
-			bool isCreate=string.IsNullOrEmpty(UserodCur.PasswordHash);
+			bool isCreate=!UserEdit.HasPassword(UserodCur);
 			using FormUserPassword formUserPassword=new FormUserPassword(isCreate,UserodCur.UserName);
 			//One's own password is changed only by somebody who knows it (owner, 2026-12-25); one without a stored password has nothing to show.
 			formUserPassword.IsInSecurityWindow=UserodCur.UserNum==0 || UserodCur.UserNum!=Security.CurUser.UserNum || Authentication.IsNoPassword(Security.CurUser.Password);

@@ -6,9 +6,9 @@ using OpenPmsDentalBusiness;
 
 namespace OpenPmsDental {
 	public static class StartPasswordL {
-		///<summary>Nothing for an empty list.</summary>
+		///<summary>Nothing for an empty list, nor once people sign in with Windows accounts only: nobody could use one.</summary>
 		public static void Show(List<(string userName,string password)> listPasswords) {
-			if(listPasswords.Count==0) {
+			if(listPasswords.Count==0 || DomainLogin.IsWindowsAccountsOnly) {
 				return;
 			}
 			using MsgBoxCopyPaste msgBoxCopyPaste=new MsgBoxCopyPaste(StartPasswords.GetText(listPasswords));

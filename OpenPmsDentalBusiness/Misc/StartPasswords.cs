@@ -8,6 +8,8 @@ using System.Security.Cryptography;
 using System.Text;
 
 namespace OpenPmsDentalBusiness {
+	///<summary>Once people sign in with Windows accounts only (docs/specs/api-reads.md, 8.6) no new user has a password that anybody knows: the random one is stored, never shown, and nobody has to change it.
+	///FALLBACK until saveUserod.PasswordHash, and the same of copyUserod, createProviderUsers and saveProvider, may be left out for a new user: then nothing is made and nothing is sent.</summary>
 	public static class StartPasswords {
 		///<summary>Letters and digits that are not taken for one another, on paper or read aloud: no vowels (so no words either), no b, g, l, m, q, s, v, y or z, no
 		///0 or 1.</summary>
@@ -49,13 +51,13 @@ namespace OpenPmsDentalBusiness {
 			Meth.NoCheckMiddleTierRole();
 			userod.SetPassword(passwordContainer);
 			userod.PasswordIsStrong=true;
-			userod.IsPasswordResetRequired=true;
+			userod.IsPasswordResetRequired=!DomainLogin.IsWindowsAccountsOnly;
 		}
 
 		///<summary>As the log on window checks it: eClinicalWorks has a hash of its own.</summary>
 		public static PasswordContainer GetContainer(string password) {
 			Meth.NoCheckMiddleTierRole();
-			return Authentication.GenerateLoginDetails(password,Programs.UsingEcwTightOrFullMode() ? HashTypes.MD5_ECW : HashTypes.SHA3_512);
+			return Authentication.GenerateLoginDetails(password,!DomainLogin.IsWindowsAccountsOnly && Programs.UsingEcwTightOrFullMode() ? HashTypes.MD5_ECW : HashTypes.SHA3_512);
 		}
 
 		///<summary>For the window that shows them once: what to do with them, then a line for each user.</summary>

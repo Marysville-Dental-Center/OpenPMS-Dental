@@ -44,9 +44,9 @@ namespace OpenPmsDentalBusiness.Api.SecurityArea {
 		}
 
 		///<summary>IsOn for what gives a user a password: false also while eClinicalWorks keeps the passwords (SecurityDirect.EClinicalWorks), and the caller writes as before,
-		///inside KeepDirect.</summary>
+		///inside KeepDirect. Once people sign in with Windows accounts only nobody keeps passwords, and it is as IsOn.</summary>
 		public static bool IsOnForPasswords() {
-			return IsOn() && !Programs.UsingEcwTightOrFullMode();
+			return IsOn() && (DomainLogin.IsWindowsAccountsOnly || !Programs.UsingEcwTightOrFullMode());
 		}
 
 		private static bool IsAreaOn() {

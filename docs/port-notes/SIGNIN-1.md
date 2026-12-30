@@ -62,6 +62,20 @@ Security's menu, [the design](../specs/windows-accounts-window.md). `WindowsAcco
 
 Before that release every badge's user has to be linked ([Windows Accounts](../how-to/link-users-to-windows-accounts.md)).
 
+## No password in any window
+
+With Windows accounts only (`DomainLogin.IsWindowsAccountsOnly`, off in this build) nobody has a password of Open PMS, so no window asks for one or shows one ([api-reads.md, 8.6](../specs/api-reads.md#86-what-goes)):
+
+| Window | Then |
+|---|---|
+| File | without User Password |
+| Edit User, Add User | without Create or Change Password and Require Password Reset. The Windows account is always there |
+| Copy User | makes the copy at once. It has no Windows account until one is entered, so nobody can sign in with it |
+| Provider Setup, Create Users | shows no list of start passwords |
+| Edit Provider (dental school), Student Edit | without the password and what is said about it |
+
+**A new user still gets a random password that is told to nobody** and need not be changed, as the OpenPMS API takes no new user without one. Once it does, none is made (`StartPasswords`, marked "FALLBACK until").
+
 ## Not proven yet
 
 No real domain was asked for this, by a test or otherwise. What has to be tried on a test domain, first of all how often the domain counts one wrong password: [windows-sign-in-test.md](../develop/windows-sign-in-test.md).
@@ -72,6 +86,7 @@ No real domain was asked for this, by a test or otherwise. What has to be tried 
 - `tests/ODOPTSTests/AccessLogOnTests.cs`: `Startup_OnlyAnActiveAccount_IsSignedInWithoutAsking`.
 - `tests/SignatureTests/WindowsAccountListTests.cs`: what is said of each user, what is marked, what is proposed, the line at the top. `tests/ODOPTSTests/WindowsAccountsWindowTests.cs`: each click with its question, its save and its line; a change on
   another computer; the same through the OpenPMS API. `tests/UiRefreshTests/WindowsAccountsGallery.cs` draws the window.
+- `tests/ODOPTSTests/AccessAnswersTests.cs`: `WindowsAccountsOnly_NoWindowHasAPassword`; the File menu in `StartWithoutDatabaseTests` (`tests/OpenPmsApiTests`).
 - `tests/ODOPTSTests/AccessBadgeTests.cs`: each answer of the domain, silence, a user without a link, another domain, the window while it asks, and a number that two users would share.
 - An identifier without a name: `AnIdentifierWithoutAName_IsNoLink`, and lines in `AccessAnswersRulesTests` (an administrator's way in, a new database) and `AccessUserRulesTests` (a badge).
 

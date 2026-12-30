@@ -94,7 +94,7 @@ namespace OpenPmsDentalBusiness.Api.SecurityArea {
 					providerSavedChange=Send(saved,providerChanged,sentNew.Provider,rows,sentNew.Rows,userodPassword?.Password==sentNew.PasswordHash ? null : userodPassword,0,listConfirmed,funcConfirm);
 				}
 				catch(ApiException ex) when(SecurityCalls.IsRefusedForGood(ex)) {//the provider is there all the same
-					throw new ApiException(ex.OperationId,ex.Status,ex.Code,ex.RequestId,(sentNew.PasswordHash==""
+					throw new ApiException(ex.OperationId,ex.Status,ex.Code,ex.RequestId,(sentNew.PasswordHash=="" || DomainLogin.IsWindowsAccountsOnly
 						? Lans.g("SecurityAreaL","The provider was added with what you entered first. What you changed since is not saved:")
 						: Lans.g("SecurityAreaL","The provider was added with what you entered first, the password too. What you changed since is not saved:"))
 						+" "+(ex.UserDetail!="" ? ex.UserDetail : ex.Message),ex.RetryAfterSeconds,ex);

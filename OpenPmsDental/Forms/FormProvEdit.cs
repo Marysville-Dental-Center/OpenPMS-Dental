@@ -135,6 +135,15 @@ namespace OpenPmsDental{
 					labelSchoolClass.Visible=true;
 					comboSchoolClass.Visible=true;
 				}
+				if(DomainLogin.IsWindowsAccountsOnly) {//nobody has a password here (docs/specs/api-reads.md, 8.6): the rows below move up
+					label18.Visible=false;
+					textPassword.Visible=false;
+					labelPassDescription.Visible=false;
+					int pixelsUp=checkIsInstructor.Top-textPassword.Top;
+					foreach(Control control in new Control[] { checkIsInstructor,labelSchoolClass,comboSchoolClass }) {
+						LayoutManager.MoveLocation(control,new Point(control.Left,control.Top-pixelsUp));
+					}
+				}
 			}
 			else {
 				tabControlProvider.TabPages.Remove(tabDentalSchools);
