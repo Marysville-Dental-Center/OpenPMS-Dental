@@ -997,8 +997,15 @@ namespace OpenPmsDental{
 			FrmPatientSelect frmPatientSelect = new FrmPatientSelect();
 			frmPatientSelect.CanAddPatients=true;
 			frmPatientSelect.ShowDialog(); //if there is no match, open the form as it normally would
-			if(frmPatientSelect.IsDialogOK) {
+			if(!frmPatientSelect.IsDialogOK) {
+				return;
+			}
+			if(!OpenPmsDentalBusiness.Api.PatientsArea.PatientRows.IsOn()) {
 				TrySetPatient(frmPatientSelect.PatNumSelected);
+			}
+			else if(frmPatientSelect.PatNumSelected!=0 && PatientWindows_TryLeave(frmPatientSelect.PatNumSelected)) {//CLICKS
+				SetPatientOfList(frmPatientSelect.PatNumSelected);
+				Plugins.HookAddCode(this,"FormOpenDental.OnPatient_Click_end"); //historical name
 			}
 		}
 
@@ -2373,6 +2380,10 @@ namespace OpenPmsDental{
 				controlChart.WhenPopupsHere(ShowPopups);
 				return;
 			}
+			if(OpenPmsDentalBusiness.Api.PatientsArea.FamilyPopupList.IsOn) {//CLICKS
+				_=ShowPopupsLater(patient);
+				return;
+			}
 			ShowPopups(Popups.GetForPatient(patient));//get all possible 
 		}
 
@@ -2438,9 +2449,13 @@ namespace OpenPmsDental{
 		}
 
 		private void menuPatient_Click(object sender,System.EventArgs e) {
-			Family family=Patients.GetFamily(PatNumCur);
+			Family family=_familyOfMenu??Patients.GetFamily(PatNumCur);//CLICKS: the one that the menu lists
 			long patNumNew=PatientL.ButtonSelect(menuPatient,sender,family);
 			if(!PatientWindows_TryLeave(patNumNew)) {//FB-2d: Cancel in a window's question keeps this patient.
+				return;
+			}
+			if(OpenPmsDentalBusiness.Api.PatientsArea.PatientRows.IsOn() && patNumNew!=0) {//CLICKS
+				SetPatientOfList(patNumNew);
 				return;
 			}
 			PatNumCur=patNumNew;
@@ -2455,6 +2470,7 @@ namespace OpenPmsDental{
 			if(PatNumCur!=0) {
 				family=Patients.GetFamily(PatNumCur);
 			}
+			_familyOfMenu=family;
 			//Always refresh the patient menu to reflect any patient status changes.
 			PatientL.AddFamilyToMenu(menuPatient,new EventHandler(menuPatient_Click),PatNumCur,family);
 			//The menu is filled here, so it opens when it has items (a ContextMenuStrip without items starts its Opening cancelled).

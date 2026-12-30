@@ -2851,7 +2851,7 @@ namespace OpenPmsDental{
 			if(!Security.IsAuthorized(EnumPermType.ClaimView)) {
 				return;
 			}
-			Claim claim=Claims.GetClaim(((Claim)_arrayListPreAuth[e.Row]).ClaimNum);//gets attached images.
+			Claim claim=FormClaimEdit.GetToOpen(((Claim)_arrayListPreAuth[e.Row]).ClaimNum,PatientCur.PatNum);//gets attached images.
 			if(claim==null) {
 				MsgBox.Show(this,"The pre authorization has been deleted.");
 				ModuleSelected(PatientCur.PatNum);

@@ -231,7 +231,7 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 			}
 			JsonObject jsonObject;
 			try {
-				jsonObject=_funcGetSession().Send<JsonObject>(new ApiCall(apiOperation) { PathValues=new Dictionary<string,long> { [_apiRowTable.Key]=key } }).Value!;
+				jsonObject=ApiClickMemory.Send(_funcGetSession(),new ApiCall(apiOperation) { PathValues=new Dictionary<string,long> { [_apiRowTable.Key]=key } });
 			}
 			catch(ApiException ex) when(ex.Status==404 && ex.Code=="not_found") {
 				return null;
@@ -263,8 +263,8 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 			ApiOperation apiOperation=Require(_apiRowTable.List,"list");
 			ApiRowQuery apiRowQuery=new ApiRowQuery(apiOperation.OperationId);
 			apiRowFilter.Fill(apiRowQuery);
-			return apiRowQuery.GetQueries().Any(x => GetItems(_funcGetSession().Send<JsonObject>(new ApiCall(apiOperation) {
-				Query=x.Append(new KeyValuePair<string,string>("Limit","1")).ToList() }).Value!,apiOperation.OperationId).Count>0);
+			return apiRowQuery.GetQueries().Any(x => GetItems(ApiClickMemory.Send(_funcGetSession(),new ApiCall(apiOperation) {
+				Query=x.Append(new KeyValuePair<string,string>("Limit","1")).ToList() }),apiOperation.OperationId).Count>0);
 		}
 
 		private List<T> Read(ApiOperation apiOperation,ApiRowQuery apiRowQuery,int rowsMax=int.MaxValue) {
@@ -301,7 +301,7 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 				if(offset>0) {
 					listQueryPage.Add(new KeyValuePair<string,string>("Offset",offset.ToString(CultureInfo.InvariantCulture)));
 				}
-				JsonObject jsonObject=apiSession.Send<JsonObject>(new ApiCall(apiOperation) { Query=listQueryPage }).Value!;
+				JsonObject jsonObject=ApiClickMemory.Send(apiSession,new ApiCall(apiOperation) { Query=listQueryPage });
 				List<(long key,JsonObject row)> listPage=GetItems(jsonObject,apiOperation.OperationId);
 				bool isNext=HasNext(jsonObject,listPage.Count,apiOperation.OperationId);
 				int countBefore=listRows.Count;

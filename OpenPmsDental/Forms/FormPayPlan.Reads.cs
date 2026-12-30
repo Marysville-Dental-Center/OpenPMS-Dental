@@ -115,9 +115,9 @@ namespace OpenPmsDental {
 			return patientGuarantor==null ? "" : PayPlans.GetHashStringForSignature(PayPlans.GetKeyDataStringForSignature(_payPlan,_patient,patientGuarantor));
 		}
 
-		///<summary>With every column, for the window of a payment or a claim.</summary>
+		///<summary>With every column, for the window of a payment or a claim. Out of the family, which the same click nearly always needs too: one question (CLICKS).</summary>
 		private Patient GetPatientWhole() {
-			return _apiDialog==null ? _patient : Patients.GetPat(_payPlan.PatNum)??_patient;
+			return _apiDialog==null ? _patient : GetFamilyWhole().GetPatient(_payPlan.PatNum)??_patient;
 		}
 
 		private Family GetFamilyWhole() {

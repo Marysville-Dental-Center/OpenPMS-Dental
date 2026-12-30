@@ -198,9 +198,9 @@ namespace OpenPmsDental {
 		}
 
 		///<summary>With every column, for a window or a command that shows, changes, prints or sends the patient: what the module shows can be without the birth date, and with a masked Social Security
-		///number.</summary>
+		///number. Out of the family, which the same click nearly always needs too: one question (CLICKS).</summary>
 		private Patient GetPatientWhole() {
-			return IsReadThroughApi && Pd.Patient!=null ? Patients.GetPat(Pd.PatNum)??Pd.Patient : Pd.Patient!;
+			return IsReadThroughApi && Pd.Patient!=null ? GetFamilyWhole().GetPatient(Pd.PatNum)??Pd.Patient : Pd.Patient!;
 		}
 
 		private Family GetFamilyWhole() {

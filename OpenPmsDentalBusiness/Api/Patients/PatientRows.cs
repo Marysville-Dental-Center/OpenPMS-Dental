@@ -151,7 +151,7 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 			string operationId=ApiOperations.GetPatientFamily.OperationId;
 			JsonObject jsonObject;
 			try {
-				jsonObject=SetupListCalls.GetSession().Send<JsonObject>(new ApiCall(ApiOperations.GetPatientFamily) { PathValues=SetupListCalls.Path("PatNum",patNum) }).Value!;
+				jsonObject=ApiClickMemory.Send(SetupListCalls.GetSession(),new ApiCall(ApiOperations.GetPatientFamily) { PathValues=SetupListCalls.Path("PatNum",patNum) });
 			}
 			catch(ApiException ex) when(ex.Status==404 && ex.Code=="not_found") {
 				return null;

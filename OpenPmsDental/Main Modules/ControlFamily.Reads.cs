@@ -130,9 +130,9 @@ namespace OpenPmsDental {
 			GlobalFormOpenDental.PatientSelected(_patient,false);
 		}
 
-		///<summary>With every column, for a window that shows, changes or compares the patient: what the module shows can be without the birth date, and with a masked Social Security number.</summary>
+		///<summary>With every column, for a window that shows, changes or compares the patient: what the module shows can be without the birth date, and with a masked Social Security number. Out of the family, which the same click nearly always needs too: one question (CLICKS).</summary>
 		private Patient GetPatientWhole() {
-			return IsReadThroughApi ? Patients.GetPat(_patient.PatNum)??_patient : _patient;
+			return IsReadThroughApi ? GetFamilyWhole().GetPatient(_patient.PatNum)??_patient : _patient;
 		}
 
 		private Family GetFamilyWhole() {

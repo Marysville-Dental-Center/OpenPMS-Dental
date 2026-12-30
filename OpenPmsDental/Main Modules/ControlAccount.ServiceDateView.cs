@@ -339,7 +339,7 @@ namespace OpenPmsDental {
 				if(!Security.IsAuthorized(EnumPermType.ClaimView)) {
 					return;
 				}
-				Claim claim=Claims.GetClaim(row.ParentNum);
+				Claim claim=FormClaimEdit.GetToOpen(row.ParentNum,row.PatNum);
 				if(claim==null) {
 					MsgBox.Show(this,"The claim has been deleted.");
 					return;

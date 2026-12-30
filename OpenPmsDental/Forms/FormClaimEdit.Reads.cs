@@ -41,6 +41,11 @@ namespace OpenPmsDental {
 		private bool IsReadsWaiting => _claimEditScreen!=null && !_isFilled;
 
 		#region What is asked
+		///<summary>CLICKS: what a caller gives the window for a stored claim: read through the API only its number, as the window reads it itself and says when it is gone. Null: it does not exist any more.</summary>
+		public static Claim? GetToOpen(long claimNum,long patNum) {
+			return ClaimReads.IsOn() ? new Claim { ClaimNum=claimNum,PatNum=patNum } : Claims.GetClaim(claimNum);
+		}
+
 		///<summary>False: not read this way. Else the rest of Load and what comes after it is done when the claim is there.</summary>
 		private bool Reads_Open() {
 			if(!ClaimReads.IsOn()) {

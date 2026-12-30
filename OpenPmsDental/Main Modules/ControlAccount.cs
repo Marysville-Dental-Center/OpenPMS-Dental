@@ -668,7 +668,7 @@ namespace OpenPmsDental {
 				if(!Security.IsAuthorized(EnumPermType.ClaimView)) {
 					return;
 				}
-				Claim claim=Claims.GetClaim(PIn.Long(table.Rows[e.Row]["ClaimNum"].ToString()));
+				Claim claim=FormClaimEdit.GetToOpen(PIn.Long(table.Rows[e.Row]["ClaimNum"].ToString()),PIn.Long(table.Rows[e.Row]["PatNum"].ToString()));
 				if(claim==null) {
 					MsgBox.Show(this,"The claim has been deleted.");
 				}
