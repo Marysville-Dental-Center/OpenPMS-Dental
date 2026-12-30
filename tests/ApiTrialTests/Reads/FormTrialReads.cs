@@ -55,6 +55,11 @@ namespace ApiTrialTests.Reads {
 			Sheet sheet=SheetUtil.CreateSheet(sheetDef,sheetDef.SheetType==SheetTypeEnum.LabelPatient ? 0 : patNum);
 			SheetParameter.SetParameter(sheet,"PatNum",patNum);
 			SheetFiller.FillFields(sheet);
+			foreach(SheetField sheetField in sheet.SheetFields.Where(x => x.FieldName=="sheet.DateTimeSheet")) {//to the second, and the two fillings are not of the same one
+				if(DateTime.TryParse(sheetField.FieldValue,out DateTime dateTime) && Math.Abs((DateTime.Now-dateTime).TotalMinutes)<5) {
+					sheetField.FieldValue="now";
+				}
+			}
 			return new DataSet { Tables={ ImagesReads.MakeRows("Fields",sheet.SheetFields) } };//the sheet itself has the time at which it was made
 		}
 

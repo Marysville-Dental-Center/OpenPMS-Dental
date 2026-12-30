@@ -52,6 +52,8 @@ namespace ApiTrialTests.Reads {
 			["ControlTreat.IsReadThroughApi"]="Treatment Plan, a patient as the module shows them",
 			["FormInsRemain.IsReadThroughApi"]="Insurance Remaining",
 			["ClaimReads.IsOn"]="Edit Claim",
+			["ComputerPrefs.TryGetForLocalComputer"]="Setup, ComputerPrefs",
+			["FormComputers.listComputer_MouseDoubleClick"]="Setup, ComputerPrefs",
 			["ClearinghouseCalls.IsReadOn"]="Setup, Edit Clearinghouse",
 			["MaintenanceChecks.IsOn"]="Setup, Database Maintenance, the checks",
 			["TreatmentPlanModules.GetDateOfVersion17_1"]="Lists, all at once",//from the list of the updates
