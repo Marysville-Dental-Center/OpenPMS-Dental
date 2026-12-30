@@ -374,12 +374,12 @@ namespace StatementTests {
 			return Path.Combine(Path.GetDirectoryName(marker),"Golden");
 		}
 
-		///<summary>The tables and their columns and row counts: what the program's statement code makes, without the values.</summary>
+		///<summary>The tables and their columns and row counts: what the program's statement code makes, without the values. The account's table is named by its patient, whose number depends on the tests before.</summary>
 		private static string GetShape(string json) {
 			using JsonDocument jsonDocument=JsonDocument.Parse(json);
 			StringBuilder stringBuilder=new StringBuilder();
 			foreach(JsonElement jsonElementTable in jsonDocument.RootElement.GetProperty("tables").EnumerateArray()) {
-				stringBuilder.Append(jsonElementTable.GetProperty("name").GetString()).Append(": ")
+				stringBuilder.Append(jsonElementTable.GetProperty("name").GetString().TrimEnd("0123456789".ToCharArray())).Append(": ")
 					.Append(string.Join(",",jsonElementTable.GetProperty("columns").EnumerateArray().Select(x => x.GetString())))
 					.Append(" (").Append(jsonElementTable.GetProperty("rows").GetArrayLength()).Append(" rows)\n");
 			}
