@@ -1106,6 +1106,26 @@ namespace OpenPmsDental {
 			}
 		}
 
+		///<summary>What is to be known of claims before they are sent or printed again. Where it comes from the OpenPMS API it is read behind the progress window. Null: staff stopped it, or it could not be read, which was said: nothing is
+		///sent or printed then.</summary>
+		private static T ReadBehind<T>(Func<T> func) where T:class {
+			if(!ClaimReads.IsOn()) {
+				return func();
+			}
+			T result=null;
+			try {
+				if(!RunWaiting(Lan.g("ClaimL","Checking the claims..."),true,null,() => result=func())) {
+					return null;
+				}
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+				ApiLog.Write(ex.ToLogLine());
+				MessageBox.Show(Lan.g("ClaimL","The claims could not be checked, so they are not sent or printed now.")+"\r\n"+ClaimsAreaRouted.GetUserText(ex));
+				return null;
+			}
+			return result;
+		}
+
 		///<summary>LEGACY-SEND: asks before claims are sent again of which nobody knows whether they went (UnconfirmedSends). Confirmed when there are none, or the
 		///user looked and wants to send them. Nothing is asked while the OpenPMS API sends: it has its own rules. While the program sends and the API keeps the claims, only those are
 		///asked about whose doubt is older than that (LS-4): the API refuses its own. Of claims that went to the OpenPMS API as the connection, it is asked instead of staff: those it has are marked
@@ -1115,11 +1135,22 @@ namespace OpenPmsDental {
 			if(OpenPmsApiClearinghouse.IsSendingTheApis()) {
 				return unconfirmedAnswer;
 			}
+			SerializableDictionary<long,DateTime> dictUnconfirmed=ReadBehind(() => UnconfirmedSends.ReadUnconfirmed(listClaimSendQueueItems));
+			if(dictUnconfirmed==null) {
+				unconfirmedAnswer.IsConfirmed=false;
+				return unconfirmedAnswer;
+			}
+			bool isNotRead=false;
 			List<long> listClaimNumsLeft=new List<long>();
 			HashSet<long> GetClaimNumsSettled(List<long> listClaimNums) {
 				bool isProgramSendingForApi=OpenPmsDentalBusiness.Api.ApiClaims.IsProgramSendingForApi();
-				List<Etrans> listEtransDoubts=UnconfirmedSendsAtApi.GetDoubts(OpenPmsApiClaimDelivery.GetHistoryForClaims(listClaimNums),OpenPmsApiClaimDelivery.GetCommBridgeFromCache);
 				listClaimNumsLeft=listClaimNums;
+				List<Etrans> listEtransHistory=ReadBehind(() => OpenPmsApiClaimDelivery.GetHistoryForClaims(listClaimNums));
+				if(listEtransHistory==null) {
+					isNotRead=true;
+					return new HashSet<long>();
+				}
+				List<Etrans> listEtransDoubts=UnconfirmedSendsAtApi.GetDoubts(listEtransHistory,OpenPmsApiClaimDelivery.GetCommBridgeFromCache);
 				if(!isProgramSendingForApi && listEtransDoubts.Count==0) {
 					return new HashSet<long>();
 				}
@@ -1143,7 +1174,11 @@ namespace OpenPmsDental {
 				listClaimNumsLeft=listClaimNums.FindAll(x => !hashSetClaimNumsSettled.Contains(x));
 				return hashSetClaimNumsSettled;
 			}
-			string question=UnconfirmedSends.GetQuestion(listClaimSendQueueItems,GetClaimNumsSettled);
+			string question=UnconfirmedSends.GetQuestion(listClaimSendQueueItems,GetClaimNumsSettled,dictUnconfirmed);
+			if(isNotRead) {
+				unconfirmedAnswer.IsConfirmed=false;
+				return unconfirmedAnswer;
+			}
 			unconfirmedAnswer.ListClaimNumsAsked=listClaimNumsLeft;
 			if(unconfirmedAnswer.ListClaimNumsSent.Count>0) {
 				MessageBox.Show(Lan.g("ClaimL",UnconfirmedSendsAtApi.MessageTaken)+"\r\n"+LegacySender.GetClaimNames(unconfirmedAnswer.ListClaimNumsSent));
@@ -1172,9 +1207,14 @@ namespace OpenPmsDental {
 			if(listClaimNums.Count==0 || !OpenPmsApiClaimsToSend.IsShown()) {
 				return true;
 			}
-			List<long> listClaimNumsOpen=Claims.GetClaimsFromClaimNums(listClaimNums).FindAll(x => x.ClaimStatus!=ClaimStatus.Received.GetDescription(true)).Select(x => x.ClaimNum).ToList();
-			listClaimNumsOpen.RemoveAll(x => listClaimNumsAsked!=null && listClaimNumsAsked.Contains(x));
-			List<Etrans> listEtrans=OpenPmsApiClaimDelivery.GetHistoryForClaims(listClaimNumsOpen);
+			List<Etrans> listEtrans=ReadBehind(() => {
+				List<long> listClaimNumsOpen=Claims.GetClaimsFromClaimNums(listClaimNums).FindAll(x => x.ClaimStatus!=ClaimStatus.Received.GetDescription(true)).Select(x => x.ClaimNum).ToList();
+				listClaimNumsOpen.RemoveAll(x => listClaimNumsAsked!=null && listClaimNumsAsked.Contains(x));
+				return OpenPmsApiClaimDelivery.GetHistoryForClaims(listClaimNumsOpen);
+			});
+			if(listEtrans==null) {
+				return false;
+			}
 			if(OpenPmsApiClaimDelivery.GetClaimNumsSentThroughApi(listEtrans,OpenPmsApiClaimDelivery.GetCommBridgeFromCache).Count==0) {
 				return true;
 			}

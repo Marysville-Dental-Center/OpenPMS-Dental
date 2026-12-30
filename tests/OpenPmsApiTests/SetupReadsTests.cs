@@ -81,7 +81,8 @@ namespace OpenPmsApi.Tests {
 				"INSERT INTO claimpayment (ClaimPaymentNum,CheckDate,CheckAmt,CheckNum,BankBranch,Note,ClinicNum,DepositNum,CarrierName,DateIssued,IsPartial,PayType,SecUserNumEntry,SecDateEntry,PayGroup) VALUES "
 					+"(901,'2031-03-02',120.5,'77','12-34','Sample note',0,0,'Sample Mutual','0001-01-01',1,0,0,'2031-03-02',0)",
 				"INSERT INTO etrans (EtransNum,DateTimeTrans,ClearingHouseNum,Etype,ClaimNum,PatNum,Note) VALUES (901,'2031-03-02 09:00:00',0,"+(int)EtransType.ClaimSent+",901,901,''),"
-					+"(902,'2031-03-02 09:05:00',0,"+(int)EtransType.ClaimPrinted+",902,902,'n'),(903,'2031-03-02 09:06:00',0,"+(int)EtransType.TextReport+",901,901,''),(904,'2031-03-02 09:07:00',0,"+(int)EtransType.ClaimSent+",903,901,'')",
+					+"(902,'2031-03-02 09:05:00',0,"+(int)EtransType.ClaimPrinted+",902,902,'n'),(903,'2031-03-02 09:06:00',0,"+(int)EtransType.TextReport+",901,901,''),(904,'2031-03-02 09:07:00',0,"+(int)EtransType.ClaimSent+",903,901,''),"
+					+"(905,'2031-03-02 09:08:00',0,"+(int)EtransType.ClaimSent+",902,902,'"+POut.String(OpenPmsDentalBusiness.Eclaims.UnconfirmedSends.NoteStart)+"'),(906,'2031-03-02 09:09:00',0,"+(int)EtransType.ClaimSent+",901,901,'')",
 				"INSERT INTO sigmessage (SigMessageNum,ButtonText,ButtonIndex,SynchIcon,FromUser,ToUser,MessageDateTime,AckDateTime,SigText,SigElementDefNumUser,SigElementDefNumExtra,SigElementDefNumMsg) VALUES "
 					+"(901,'Exam',2,0,'','','2031-03-02 09:00:00','0001-01-01','',0,0,0),(902,'',0,0,'Ann','Bob','2031-03-02 08:00:00','2031-03-03 10:00:00','Sample text',901,0,902),"
 					+"(903,'Exam',2,0,'','','2031-03-03 07:30:00','0001-01-01','',0,0,0),(904,'',0,0,'Ann','','2031-03-01 08:00:00','2031-03-01 09:00:00','Old text',0,0,0),"
@@ -373,6 +374,9 @@ namespace OpenPmsApi.Tests {
 				.Select(x => string.Join("\n",x.Select(y => string.Join("|",y.DashboardLayoutNum,y.UserNum,y.UserGroupNum,y.DashboardTabName,y.DashboardTabOrder,y.DashboardRows,y.DashboardColumns,y.DashboardGroupName)
 					+string.Concat(y.Cells.Select(z => "\n  "+string.Join("|",z.DashboardCellNum,z.DashboardLayoutNum,z.CellRow,z.CellColumn,z.CellType,z.CellSettings,z.LastQueryTime.ToString("s",CultureInfo.InvariantCulture),
 						z.LastQueryData,z.RefreshRateSeconds)))))))),
+			("claims sent just now, and those of which nobody knows",() => string.Join(",",OpenPmsDentalBusiness.Etranss.GetClaimNumsSentWithin(new List<long> { 901,902,999 },60).OrderBy(x => x))+"/"
+				+string.Join(",",OpenPmsDentalBusiness.Etranss.GetClaimNumsSentWithin(new List<long> { 901,902,999 },60,EtransType.ClaimPrinted))+"/"
+				+string.Join(",",OpenPmsDentalBusiness.Eclaims.UnconfirmedSends.GetForClaims(new List<long> { 901,902,999 }).Select(x => x.Key+" "+x.Value.ToString("s",CultureInfo.InvariantCulture)))),
 			("a claim's custom tracking",() => Show(ClaimTrackings.RefreshForClaim(ClaimTrackingType.StatusHistory,901).OrderBy(x => x.ClaimTrackingNum))+"/"+Show(ClaimTrackings.GetForClaim(901).OrderBy(x => x.ClaimTrackingNum))
 				+ClaimTrackings.GetForClaim(999).Count+ClaimTrackings.GetForClaim(0).Count),
 			("insurance payments, and how claims were sent",() => Show(new[] { ClaimPayments.GetOne(901),ClaimPayments.GetOne(999),ClaimPayments.GetOne(0) })

@@ -73,18 +73,26 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			if(listClaimNums.Count==0) {
 				return new SerializableDictionary<long,DateTime>();
 			}
+			SerializableDictionary<long,DateTime> dictUnconfirmed=new SerializableDictionary<long,DateTime>();
+			void Add(long claimNum,string? note,DateTime dateTimeTrans) {
+				dictUnconfirmed.Remove(claimNum);//a newer transaction ends an older one's doubt
+				if((note??"").StartsWith(NoteStart,StringComparison.Ordinal)) {
+					dictUnconfirmed[claimNum]=dateTimeTrans;
+				}
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Claims)) {//API-READS: throws when the API does not answer, since a claim is sent again by it
+				foreach(Etrans etrans in Api.Rows.ApiRows.List(new Api.Rows.EtransFilter { ClaimNums=listClaimNums.Distinct().ToList() }).Where(x => _arrayEtransTypes.Contains(x.Etype)).OrderBy(x => x.DateTimeTrans).ThenBy(x => x.EtransNum)) {
+					Add(etrans.ClaimNum,etrans.Note,etrans.DateTimeTrans);
+				}
+				return dictUnconfirmed;
+			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<SerializableDictionary<long,DateTime>>(MethodBase.GetCurrentMethod()!,listClaimNums);
 			}
 			string command="SELECT EtransNum,ClaimNum,DateTimeTrans,Note FROM etrans WHERE ClaimNum IN ("+string.Join(",",listClaimNums.Select(x => POut.Long(x)))+") "
 				+"AND Etype IN ("+string.Join(",",_arrayEtransTypes.Select(x => POut.Int((int)x)))+") ORDER BY DateTimeTrans,EtransNum";
-			SerializableDictionary<long,DateTime> dictUnconfirmed=new SerializableDictionary<long,DateTime>();
 			foreach(DataRow dataRow in Db.GetTable(command).Rows) {
-				long claimNum=PIn.Long(dataRow["ClaimNum"].ToString());
-				dictUnconfirmed.Remove(claimNum);//a newer transaction ends an older one's doubt
-				if((dataRow["Note"].ToString()??"").StartsWith(NoteStart,StringComparison.Ordinal)) {
-					dictUnconfirmed[claimNum]=PIn.DateT(dataRow["DateTimeTrans"].ToString());
-				}
+				Add(PIn.Long(dataRow["ClaimNum"].ToString()),dataRow["Note"].ToString(),PIn.DateT(dataRow["DateTimeTrans"].ToString()));
 			}
 			return dictUnconfirmed;
 		}
@@ -126,14 +134,20 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			}
 		}
 
+		///<summary>Of the claims that wait to be sent.</summary>
+		public static SerializableDictionary<long,DateTime> ReadUnconfirmed(List<ClaimSendQueueItem> listClaimSendQueueItems) {
+			return GetForClaims(listClaimSendQueueItems.Where(x => IsWaiting(x.ClaimStatus)).Select(x => x.ClaimNum).ToList());
+		}
+
 		private static bool IsWaiting(string claimStatus) {
 			return claimStatus=="W" || claimStatus=="P";
 		}
 
 		///<summary>What a person is asked before claims of this kind are sent again: which ones, and what to look at first. "" when none is. funcGetOpen (LEGACY-SEND, slice LS-4): those of
-		///the claims whose doubt the OpenPMS API keeps itself: it refuses them until a person settled it, so they are not asked about. Asked only when a claim is in doubt.</summary>
-		public static string GetQuestion(List<ClaimSendQueueItem> listClaimSendQueueItems,Func<List<long>,HashSet<long>>? funcGetOpen=null) {
-			SerializableDictionary<long,DateTime> dictUnconfirmed=GetForClaims(listClaimSendQueueItems.Where(x => IsWaiting(x.ClaimStatus)).Select(x => x.ClaimNum).ToList());
+		///the claims whose doubt the OpenPMS API keeps itself: it refuses them until a person settled it, so they are not asked about. Asked only when a claim is in doubt.
+		///dictUnconfirmed: what ReadUnconfirmed gave. Null: it is read here.</summary>
+		public static string GetQuestion(List<ClaimSendQueueItem> listClaimSendQueueItems,Func<List<long>,HashSet<long>>? funcGetOpen=null,SerializableDictionary<long,DateTime>? dictUnconfirmed=null) {
+			dictUnconfirmed??=ReadUnconfirmed(listClaimSendQueueItems);
 			List<ClaimSendQueueItem> listUnconfirmed=listClaimSendQueueItems.FindAll(x => dictUnconfirmed.ContainsKey(x.ClaimNum));
 			if(listUnconfirmed.Count>0 && funcGetOpen!=null) {
 				HashSet<long> hashSetOpen=funcGetOpen(listUnconfirmed.Select(x => x.ClaimNum).ToList());
