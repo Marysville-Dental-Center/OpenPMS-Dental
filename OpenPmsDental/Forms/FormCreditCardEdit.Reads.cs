@@ -130,7 +130,7 @@ namespace OpenPmsDental {
 			if(SavedCardsRead==null || !SavedCardsRead.HasToken(CreditCardCur)) {
 				return true;
 			}
-			CreditCard? creditCard=CreditCards.GetOne(CreditCardCur.CreditCardNum);//FALLBACK until showCreditCardXChargeToken is for whoever may change a card, and AtProcessor is said for the cards of every company
+			CreditCard? creditCard=CreditCards.GetOne(CreditCardCur.CreditCardNum);
 			if(creditCard==null) {
 				MsgBox.Show(this,"This card no longer exists.");
 				return false;
