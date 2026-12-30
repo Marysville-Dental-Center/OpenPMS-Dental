@@ -199,8 +199,14 @@ namespace OpenPmsDentalBusiness.Api {
 				return false;
 			}
 			IReadOnlyList<string> listOperationIds=(funcGetReadOperationIds??GetReadOperationIds)(apiArea);
-			ThrowIfUnavailable(apiArea,hasAddress,funcGetCapabilities,x => IsServed(x,listOperationIds),apiFailFast,addressText);
+			ThrowIfUnavailable(apiArea,hasAddress,funcGetCapabilities,x => IsServed(x,listOperationIds) && GetReadFeatures(apiArea).All(y => IsFeatureServed(x,y.path,y.feature)),apiFailFast,addressText);
 			return true;
+		}
+
+		///<summary>What a server has to list beside the operations before the area is read through it. The lists: their program links come without the card companies' logins, so the server has to make those
+		///calls itself (CardCompanyCheck).</summary>
+		public static IReadOnlyList<(string path,string feature)> GetReadFeatures(ApiArea apiArea) {
+			return apiArea==ApiArea.ReferenceData ? Ledger.CardCompanyCheck.FeaturesOfLists : Array.Empty<(string path,string feature)>();
 		}
 
 		///<summary>READS-G6: the operations that the area's reads use; the server must list them all. Each screen adds its own with the piece that builds it. Empty is "not served", so an

@@ -68,20 +68,78 @@ namespace OpenPmsApi.Tests {
 		}
 
 		#region The rule for switching on
-		///<summary>Once the lists are read through the API, no computer has the credentials of these links: each of their calls has to be the server's by then.</summary>
-		[TestMethod]
-		public void TheProgramLinks_AreNotReadThroughTheApi_WhileACallIsNotServed() {
-			Assert.AreEqual("",ProgramLinkCredentialCalls.GetReasonNotToRead(ApiRouting.AreasReadOfRelease,ProgramLinkCredentialCalls.NotServed));
-			StringAssert.Contains(ProgramLinkCredentialCalls.GetReasonNotToRead(new[] { ApiArea.Patients,ApiArea.ReferenceData },new[] { "One","Two" }),"One; Two");
-			Assert.AreEqual("",ProgramLinkCredentialCalls.GetReasonNotToRead(new[] { ApiArea.ReferenceData },Array.Empty<string>()));
-			Assert.AreEqual("",ProgramLinkCredentialCalls.GetReasonNotToRead(new[] { ApiArea.Patients },new[] { "One" }));
+		private static B.Api.SystemCapabilities MakeCapabilities(IEnumerable<(string path,string feature)> enumerableFeatures) {
+			SystemPart systemPart=new SystemPart { Name="cards",Enabled=true };
+			systemPart.Resources.AddRange(enumerableFeatures.GroupBy(x => x.path).Select(x => new SystemPartResourcesItem { Path=x.Key,Since="1.0",Features=x.Select(y => y.feature).ToList() }));
+			return new SystemCapabilities { Parts=new List<SystemPart> { systemPart } };
 		}
 
+		///<summary>Once the lists are read through the API, no computer has the logins of the card companies: whatever a server lacks of their calls, the lists are not read through it.</summary>
 		[TestMethod]
-		public void TheNote_SaysOfTheSameLinks_ThatTheirCallsHaveNoOperationYet() {
-			string[] arrayLinks=System.IO.File.ReadAllLines(System.IO.Path.Combine(ApiAreaTests.FindRepoRoot(),"docs","port-notes","READS-L1.md")).Where(x => x.StartsWith("| ") && x.Contains("**No operation yet:**"))
-				.Select(x => x.Split('|')[1].Trim()).ToArray();
-			CollectionAssert.AreEquivalent(ProgramLinkCredentialCalls.NotServed.ToArray(),arrayLinks);
+		public void TheProgramLinks_AreNotReadThroughAServer_ThatDoesNotMakeTheCardCompaniesCalls() {
+			CollectionAssert.AreEquivalent(new[] { "/cardtransactions CardCallsByServer","/cardtransactions CardWaitsByServer","/cardtransactions SignedByServer","/creditcards RemovedAtProcessor",
+				"/creditcards ChangedAtProcessor" },ApiRouting.GetReadFeatures(ApiArea.ReferenceData).Select(x => x.path+" "+x.feature).ToArray());
+			ApiFailFast apiFailFast=new ApiFailFast(new ManualTimeProvider());
+			bool IsOn(IEnumerable<(string path,string feature)> enumerableFeatures) {
+				SystemCapabilities systemCapabilities=MakeCapabilities(enumerableFeatures);
+				systemCapabilities.ApiVersion=FakeApiServer.MakeCapabilities().ApiVersion;
+				systemCapabilities.Parts[0].Resources.Add(new SystemPartResourcesItem { Path="/all",Since="1.0",Operations=ApiRouting.GetReadOperationIds(ApiArea.ReferenceData).ToList() });
+				return ApiRouting.IsReadRouted(ApiArea.ReferenceData,new[] { ApiArea.ReferenceData },true,() => systemCapabilities,apiFailFast,"https://api.example.com");
+			}
+			IReadOnlyList<(string path,string feature)> listFeatures=ApiRouting.GetReadFeatures(ApiArea.ReferenceData);
+			Assert.IsTrue(IsOn(listFeatures));
+			foreach((string path,string feature) featureMissing in listFeatures) {
+				Assert.AreEqual(ApiAreaUnavailableException.CODE_NOT_SERVED,Assert.ThrowsExactly<ApiAreaUnavailableException>(() => IsOn(listFeatures.Where(x => x!=featureMissing))).Code,featureMissing.feature);
+			}
+			foreach(ApiArea apiArea in Enum.GetValues<ApiArea>().Where(x => x!=ApiArea.ReferenceData)) {
+				Assert.AreEqual(0,ApiRouting.GetReadFeatures(apiArea).Count,apiArea.ToString());
+			}
+		}
+
+		///<summary>For each company alone: ready only with everything that it needs and once the practice has switched it over. Staff read which one it is.</summary>
+		[TestMethod]
+		public void ACompanyThatIsNotSwitchedOver_IsNamedBeforeTheFirstSale() {
+			IReadOnlyList<(string path,string feature)> listFeatures=ApiRouting.GetReadFeatures(ApiArea.ReferenceData);
+			foreach((CardCompany cardCompany,string name,string feature) in new[] { (CardCompany.GlobalPaymentsV1,"Global Payments V1","EdgeExpressCNP"),
+				(CardCompany.GlobalPaymentsV2,"Global Payments V2","MeetInTheCloudTerminal"),(CardCompany.PayConnect,"PayConnect","PayConnect"),(CardCompany.PaySimple,"PaySimple","PaySimple"),(CardCompany.XWeb,"X-Web","XWeb") })
+			{
+				(string path,string feature) switchedOver=("/cardtransactions","CardCallsByServer."+feature);
+				string Read(IEnumerable<(string path,string feature)> enumerableFeatures) => CardCompanyCheck.GetReasonNotToPublish(new[] { cardCompany },() => MakeCapabilities(enumerableFeatures));
+				Assert.AreEqual("",Read(listFeatures.Append(switchedOver)),name);
+				Assert.AreEqual("Card payments through "+name+" are not switched over to the OpenPMS API yet. Ask the administrator to switch them over in its settings."
+					+" Until then this version can't charge, void or refund cards there.",Read(listFeatures));
+				StringAssert.StartsWith(Read(new[] { switchedOver }),"The OpenPMS API of this practice can't run all card payments through "+name+" yet.","An older server.");
+			}
+			string both=CardCompanyCheck.GetReasonNotToPublish(new[] { CardCompany.PayConnect,CardCompany.PaySimple,CardCompany.XWeb },
+				() => MakeCapabilities(listFeatures.Where(x => x.feature!="SignedByServer").Append(("/cardtransactions","CardCallsByServer.XWeb"))));
+			StringAssert.StartsWith(both,"The OpenPMS API of this practice can't run all card payments through PayConnect yet.");
+			StringAssert.Contains(both,"Card payments through PaySimple are not switched over");
+			Assert.IsFalse(both.Contains("X-Web"));
+		}
+
+		///<summary>What can't be asked is no yes; a practice without these companies has nobody asked.</summary>
+		[TestMethod]
+		public void AnApiThatDoesNotAnswer_IsNoYes_AndWithoutACardCompanyNobodyIsAsked() {
+			Assert.AreEqual("",CardCompanyCheck.GetReasonNotToPublish(Array.Empty<CardCompany>(),() => throw new InvalidOperationException("Not asked")));
+			StringAssert.StartsWith(CardCompanyCheck.GetReasonNotToPublish(new[] { CardCompany.PayConnect,CardCompany.PaySimple },() => null),
+				"The OpenPMS API could not be asked whether it can run card payments through PayConnect and PaySimple.");
+			StringAssert.Contains(CardCompanyCheck.GetReasonNotToPublish(new[] { CardCompany.PaySimple },() => throw ApiAreaUnavailableException.MakeNoAddress(ApiArea.Ledger)),"could not be asked");
+		}
+
+		///<summary>By the program links: X-Web is part of X-Charge's, and X-Charge alone needs nothing of the server.</summary>
+		[TestMethod]
+		public void TheCompaniesInUse_AreThoseOfTheProgramLinks() {
+			FillCaches();
+			Assert.AreEqual("",string.Join(" ",CardCompanyCheck.GetInUse()));
+			AddLink(B.ProgramName.Xcharge,"Password",("XWebID",""));
+			AddLink(B.ProgramName.PaySimple,B.PaySimple.PropertyDescs.PaySimpleApiKey);
+			AddLink(B.ProgramName.PayConnect,"API Secret").Enabled=false;
+			FillCaches();
+			Assert.AreEqual("PaySimple",string.Join(" ",CardCompanyCheck.GetInUse()));
+			_listProperties.Find(x => x.PropertyDesc=="XWebID")!.PropertyValue="800000000001";
+			AddLink(B.ProgramName.MeetInTheCloud,"AppKey");
+			AddLink(B.ProgramName.EdgeExpress,"AuthKey");
+			Assert.AreEqual("GlobalPaymentsV1 GlobalPaymentsV2 PaySimple XWeb",string.Join(" ",CardCompanyCheck.GetInUse()));
 		}
 		#endregion The rule for switching on
 

@@ -46,6 +46,9 @@ namespace OpenPmsApi.Tests {
 			SystemCapabilities systemCapabilities=FakeApiServer.MakeCapabilities();
 			SystemPart systemPart=new SystemPart { Name="reads",Enabled=true };
 			systemPart.Resources.Add(new SystemPartResourcesItem { Path="/maintitems",Since="1.1",Operations=arrayOperationIds.ToList() });
+			foreach(IGrouping<string,(string path,string feature)> grouping in ApiRouting.GetReadFeatures(ApiArea.ReferenceData).GroupBy(x => x.path)) {//ProgramLinkCredentialTests has what is without them
+				systemPart.Resources.Add(new SystemPartResourcesItem { Path=grouping.Key,Since="1.1",Features=grouping.Select(x => x.feature).ToList() });
+			}
 			systemCapabilities.Parts.Add(systemPart);
 			return systemCapabilities;
 		}

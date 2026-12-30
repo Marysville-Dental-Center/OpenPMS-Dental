@@ -94,9 +94,11 @@ No computer gets the password of the SFTP server for images: files go through th
 
 **The other links.** The last column names the server's operation, or says that there is no operation yet. "Program" is work here, with operations that exist.
 
-**The rule for switching on:** the program links are read through the API only once each of these calls is served, or the owner has decided otherwise: a workstation gets no credentials for them, so their windows would stop with the setting's name. The server's own switches for these calls have to be on by then, too: while one is off (409 `not_by_server`), the program makes the call itself, which it can only with the stored credentials. The calls without an operation
-are listed once in the code, `ProgramLinkCredentialCalls.NotServed` (none is left); while that list isn't empty, a test fails as soon as `ApiRouting.AreasReadInThisBuild` has the lists (`ReferenceData`). A row goes from the list and from this table together, when its call is served and the window
-uses it.
+**The rule for switching on:** the program links are read through the API only once each of these calls is served, or the owner has decided otherwise: a workstation gets no credentials for them, so their windows would stop with the setting's name. The server's own switches for these calls have to be on by then, too: while one is off (409 `not_by_server`), the program makes the call itself, which it can only with the stored credentials. The program asks for both, so that nothing is found out at the first sale (`CardCompanyCheck`):
+
+- **The server's version:** the lists are not read through a server that doesn't list the card features (`ApiRouting.GetReadFeatures`): `CardCallsByServer`, `CardWaitsByServer` and `SignedByServer` on `/cardtransactions`, `RemovedAtProcessor` and `ChangedAtProcessor` on `/creditcards`.
+- **The practice:** for each card company whose program link is enabled, the server says that the practice has switched it over: one more feature on `/cardtransactions`, `CardCallsByServer.` with the name of the source (`XWeb`, `EdgeExpressCNP`, `PayConnect`, `PaySimple`, `MeetInTheCloudTerminal`). `GetReasonNotToPublish` names the companies that aren't, in words for staff. No server lists these five yet: until one does, the check says no.
+- **X-Charge alone** needs nothing of this: its program on this computer gets its login for each start.
 
 | Stops when the list is switched on | Credential | What it does with it | At the server |
 |---|---|---|---|

@@ -8,15 +8,6 @@ using System.Linq;
 
 namespace OpenPmsDentalBusiness.Api.SetupLists {
 	public static class ProgramLinkCredentialCalls {
-		///<summary>The links with calls that only the server may make and has no operation for yet: this computer gets no credentials for them. While there is one, the lists with the program links'
-		///settings (ApiArea.ReferenceData) are not read through the API, unless the owner decides otherwise (ProgramLinkCredentialTests holds it, and the table of READS-L1.md to this list).</summary>
-		public static IReadOnlyList<string> NotServed { get; }=Array.Empty<string>();
-
-		///<summary>Why the program links can't be read through the API with these areas; "" when they can, or are not.</summary>
-		public static string GetReasonNotToRead(IReadOnlyList<ApiArea> listAreasRead,IReadOnlyList<string> listNotServed) {
-			return listAreasRead.Contains(ApiArea.ReferenceData) && listNotServed.Count>0 ? "The server has no operation yet for the calls of: "+string.Join("; ",listNotServed) : "";
-		}
-
 		///<summary>Whether the setting of exactly this clinic (0 for the practice) came without its value, so that whoever needs it asks for it with Show. False for one that is known here, also when it is
 		///empty, and for one that is not there.</summary>
 		public static bool IsNotTold(long programNum,string propertyDesc,long clinicNum) {

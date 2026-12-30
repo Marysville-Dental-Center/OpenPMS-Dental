@@ -209,6 +209,7 @@ Built, switched off, with [ProgramLinkCredentialTests](../../tests/OpenPmsApiTes
 - **Refused:** staff read why, nothing is sent, and the transaction ends as not sent.
 - **It belongs to the run** (`CardRun.Login`) and is gone with its result, as the card's token is. The calls to the company take it only while they are made (`CardLogins.Use`). It is in no log.
 - **X-Charge's command line** is made ready before the start and gets the password after it (`CardLogins.Fill`).
+- **Before it is switched on** the program asks whether the server makes all the other calls, and whether the practice has switched its card companies over (`CardCompanyCheck`; [READS-L1](READS-L1.md), "The rule for switching on").
 - **The void when a new payment is cancelled** goes the same way at X-Charge and at the terminal. Everything else that needs a login is the server's call.
 
 ## Published since
