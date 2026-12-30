@@ -574,6 +574,31 @@ namespace OpenPmsApi.Tests {
 			});
 		}
 
+		///<summary>READS-APPT, 7: it stopped with an error. The window stays open, and the list is read again.</summary>
+		[TestMethod]
+		public void LabCases_GoToAnAppointmentThatIsGone_SaysSo() {
+			using Rig rig=new Rig(isApi:false);
+			long aptNum=0;
+			try {
+				List<string> listMessages=InWindow(() => new FormLabCases(),"FormLabCases_Load",form => {
+					SetDays(form);
+					WindowRig.Call(form,"FillGrid");
+					GridOD grid=WindowRig.Get<GridOD>(form,"gridMain");
+					int row=grid.ListGridRows.ToList().FindIndex(x => ((System.Data.DataRow)x.Tag)["AptNum"].ToString()!="0");
+					aptNum=long.Parse(((System.Data.DataRow)grid.ListGridRows[row].Tag)["AptNum"].ToString()!);
+					B.DataCore.NonQ("UPDATE appointment SET AptNum=AptNum+900000 WHERE AptNum="+aptNum);
+					grid.SetSelected(row,true);
+					WindowRig.Call(form,"menuItemGoTo_Click");
+					Assert.AreEqual(0L,form.GoToAptNum);
+					Assert.IsFalse(grid.ListGridRows.Any(x => ((System.Data.DataRow)x.Tag)["AptNum"].ToString()==aptNum.ToString()));
+				});
+				StringAssert.Contains(string.Join("\n",listMessages),"Appointment no longer exists.");
+			}
+			finally {
+				B.DataCore.NonQ("UPDATE appointment SET AptNum=AptNum-900000 WHERE AptNum="+(aptNum+900000));
+			}
+		}
+
 		///<summary>G7: the program's word for a patient who is gone, and no blank.</summary>
 		[TestMethod]
 		public void UnscheduledList_APatientWhoIsGone_IsUnknown() {

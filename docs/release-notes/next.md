@@ -511,6 +511,7 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - **Schedule:** two people with the same first name, abbreviation or place in the list no longer share a line in the calendar, and their hours are no longer mixed. The day you chose stays chosen, also when today is not
   among the days shown; opening the window chooses none by itself. Resizing the window no longer forgets the day or week you copied. A day saved with Back or Forward in Edit Day is in the calendar at once
   ([port note](../port-notes/READS-APPT.md#y-faults-of-schedule-fixed-in-both-ways-to-read)).
+- Lab Cases: going to an appointment that was deleted meanwhile says so; it stopped with an error.
 - **Edit Schedule shows and keeps the clinic of a note or holiday.** It showed the clinic chosen in the main window, and OK stored that one.
 - Confirmation List: an appointment is marked as e-mailed or texted only when its own message was sent.
 - Combining operatories moves completed patient notes too.

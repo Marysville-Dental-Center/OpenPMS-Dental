@@ -7,7 +7,7 @@ Two screens of [reading through the OpenPMS API](../specs/api-reads.md) (RD-3), 
 the communications, the balances or the requirements. The service had to add **one GET for the window** (A). With it the window opens with 1 call, and its OK needs none before and none after the save.
 
 Lab Cases and the calendar of Schedule were compared later: [part 3](#part-3-lab-cases-and-the-calendar-of-schedule). How the lists are built is [part 4](#part-4-how-the-lists-are-built), how Edit Appointment is built [part 5](#part-5-how-edit-appointment-is-built), how Schedule is built
-[part 6](#part-6-how-schedule-is-built).
+[part 6](#part-6-how-schedule-is-built). [Part 7](#part-7-the-windows-that-are-left) has the windows that are left.
 
 FAE is `Forms/FormApptEdit.cs`, AE `Db Multi Table/ApptEdit.cs`, AP `Data Interface/Appointments.cs`.
 
@@ -471,3 +471,81 @@ The trial has a read for each of them (`tests/ApiTrialTests/Reads/AppointmentWin
 window: what it shows, not the rows as they are stored.
 
 `ScheduleWindowTests` opens the three windows twice over the same rows, from a scratch database and from the stand-in of the API, and compares them; it holds what is asked and when, both notices, the saves, and the faults of Y.
+
+# Part 7. The windows that are left
+
+Compared on 2026-12-29 with the specification of the eighth client. What each window reads today, and what it needs so that it opens with **one call**, as the others do.
+
+**Not by rows.** Each of these windows could be put together from `getAppointment`, `listAppointments`, `getPatient` and others. That would be 4 to 9 trips one after the other, and refusals: `listAppointments` needs AppointmentsModule, and Edit Task and the letters open Other Appointments
+for people who do not have it.
+
+## a. Edit Lab Case
+
+Opened from Lab Cases, Edit Appointment, the Chart, the active treatment plan and a dictated order.
+
+| Read today | In `getLabCaseWhole` | Missing |
+|---|---|---|
+| the lab case, by whoever opens the window | yes, with its `ETag` | |
+| its products (Glidewell) | yes | the product's name of the vendor's list, which the API leaves as it is |
+| the patient's name | | `Patient`: `PatNum`, `LName`, `FName`, `MiddleI`, `Preferred`; null when the patient is gone: then the window only shows and deletes |
+| its appointment and its planned one | | `Appointment` and `PlannedAppointment`: `AptNum`, `AptStatus`, `AptDateTime`, `ProcDescript`; null when it is gone |
+| whether there is a lab slip (`Sheets.GetLabSlip`) | | `LabSlipSheetNum`: the sheet of type LabSlip of this patient, not deleted, whose parameter `LabCaseNum` is this one; of several the lowest number |
+| what was sent to Glidewell (`GlidewellMsgs.GetForLabCase`), the accounts | | with the operations for Glidewell, which the setup windows wait for too; until then the group of Glidewell needs the database |
+| laboratories, turnaround times | | no: `listLaboratories`, `listLabTurnarounds`, read already ([READS-SETUP](READS-SETUP.md)) |
+
+**Asked for: `getLabCaseEdit`, `GET /labcases/{LabCaseNum}/Edit`**, with the lab case as `getLabCaseWhole` has it and the four parts above. `saveLabCase` and `deleteLabCase` take its `ETag`: the read before each goes. Rights as `getLabCaseWhole`. A new lab case is a draft of the program:
+its patient is the one shown, so nothing is asked. `saveLabCase`'s answer needs no more than today; `deleteLabCase` refuses one with a slip, as now.
+
+## b. Lab Cases, after the list
+
+| What | Today | With the API |
+|---|---|---|
+| Double click | reads the lab case (`LabCases.GetOne`), then the window reads the rest | the window asks by number (a) |
+| After the edit | the list | the save brings it, built ([part 4](#part-4-how-the-lists-are-built)) |
+| "Go to Appointment" | the appointment, once here and once more by the main window, then the patient | the row has the number, the status and the time; `PatNum` is in the answer too. The main window needs `PatNum` and the day, both from the row: no question |
+
+A fault, fixed in both ways to read: **going to an appointment that was deleted meanwhile stopped with an error.** It is said, and the list is read again (`LabCases_GoToAnAppointmentThatIsGone_SaysSo`).
+
+## c. Lab Cases of an appointment, and the choice of one (FormLabCaseSelect)
+
+`listLabCases` has all three questions: by `AptNum`, by `PlannedAptNum`, and by `PatNum`, of which the program shows those without an appointment, and for a planned appointment those without a planned one either. **Missing only in the program's client:** the filter for lab cases has `AptNum` alone. Asked for: `PatNum` and `PlannedAptNum`.
+The patient's provider for a new lab case: Edit Appointment and the Chart have it.
+
+## d. Other Appointments (FormApptsOther), and the patient's appointments on the dashboard (DashApptGrid)
+
+| Read today | How often |
+|---|---|
+| the family, its recalls, which of them were merged into another patient | at opening, and after each change |
+| every appointment of the patient (`GetApptOthersForPat`), the planned ones again (`GetRefreshedPlannedAppts`), the procedures of the planned ones | at opening, for each box, after each change |
+| the tasks that are open for these appointments (only from Edit Task) | at opening |
+| before each button: whether the appointment is still there; restrictions; whether the patient was merged; any completed procedure; unscheduled appointments | 1 to 4 for each click |
+
+**Asked for: `getPatientAppointments`, `GET /patients/{PatNum}/AppointmentsShown`:**
+
+- `Items`, every appointment of the patient but an unscheduled one without a date that was never given one (the program's rule: `AptDateTime` before 1880 and status UnschedList), by `AptDateTime`, then `AptNum`: `AptNum`, `ETag`, `AptStatus`, `AptDateTime`, `Pattern`, `ProvNum`, `ProvHyg`, `ClinicNum`, `Op`,
+  `NextAptNum`, `ItemOrderPlanned`, `ProcDescript`, `Note`, `IsHygiene`, `HasOpenTask`; of a planned one `ProcNums` with the status of each, for the word that says it is done.
+- `Patient`: names, `PatStatus`, `ApptModNote`, `PlannedIsDone`, `AskToArriveEarly`, `PriProv`, `ClinicNum`, `DateFirstVisit`, `HasCompletedProcedures`, `IsScheduleRestricted`, `MergedIntoPatNums` with the name and status of each.
+- `Family`, without those merged into another: `PatNum`, names, `Position`, age, `Gender`, and of the recall for prophylaxis or perio `DateDue`, `DateScheduled`, `IsDisabled`; `FamFinUrgNote` of the guarantor.
+- Right: any module, as `getAppointmentEdit`: the window shows less than that one.
+- Changed by: `appointment.*`, `procedure.*`, `recall.*`, `patient.*`, `patrestriction.*` by patient, `task.*` when `HasOpenTask` was asked for.
+
+Every save from this window names it as its screen. With it no button asks first: the refusals are the saves' own, and the unscheduled ones are in the list. The same answer fills the dashboard's grid.
+
+## e. The search for an opening (FormApptSearchAdvanced, and the search beside the schedule)
+
+`ApptSearch` brings the hours, blockouts and appointments of the whole range at once, two years by default, and goes through them day by day until it has enough. That is the server's work. **Asked for: `searchAppointmentOpenings`**, a read by POST: `AptNum` (its length and pattern), `DateFrom`, `DateTo`, `ProvNums`, `BlockoutTypes`, `ClinicNums` or `ApptViewNum`, `StartsBefore`, `StartsAfter`, `MaxResults`.
+Answer: `DateTimeAvail`, `ProvNum`, `OperatoryNum`, `BlockoutType`. It follows the program's own rules ([the note on it](P262-APPT.md) has those for several blockout types), the preference `AppointmentSearchBehavior` among them. Until it is compared rule by rule this is the one piece that must not be guessed.
+
+## f. What needs nothing new
+
+- **Edit Blockout** asks for the blockout's operatories again (`ScheduleOps.GetForSched`): `getScheduleBlock` has them, and the schedule holds each blockout with all of its operatories since [BUGS-APPTS](BUGS-APPTS.md) 39.
+- **FormApptProcs** is opened from nowhere, and its own comment says so. It is kept as it is; nothing is routed for it.
+- **AppointmentL:** breaking, unscheduling, the pinboard and planned appointments go through the API's saves, which ask what the program asks. Left are reads before a save: the procedures and prepayments of an appointment for the broken procedure's window (`getAppointmentEdit` has the procedures; the prepayments are not in
+  the specification), the specialty (the save asks `specialty`, or refuses with `specialty_conflict`: with the API the question before it can go), and whether the patient was merged (d has it). "Prevent changes to completed appointments" looks for completed procedures: the save refuses it too (`completed_procedures`).
+
+## The order
+
+1. The filter of c, and with it FormLabCaseSelect; Edit Blockout (f). No new operation.
+2. `getLabCaseEdit`: a and b.
+3. `getPatientAppointments`: d, and the merged patients of AppointmentL.
+4. `searchAppointmentOpenings`: e.

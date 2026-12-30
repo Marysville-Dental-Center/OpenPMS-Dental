@@ -189,6 +189,12 @@ namespace OpenPmsDental{
 				return;
 			}
 			Appointment appointment=Appointments.GetOneApt(PIn.Long(row["AptNum"].ToString()));
+			if(appointment==null) {//deleted since the list was read
+				MsgBox.Show(this,"Appointment no longer exists.");
+				_apiList?.Forget();
+				FillGrid();
+				return;
+			}
 			if(appointment.AptStatus==ApptStatus.UnschedList){
 				MsgBox.Show(this,"Cannot go to an unscheduled appointment");
 				return;

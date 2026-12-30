@@ -57,5 +57,8 @@ The same 83 pictures at 100%, before and after, compared pixel by pixel: 64 are 
 
 ## Not looked at
 
+**Two things in the pictures of the appointment windows at 150%** (`ReadsApptGallery`, 2026-12-29; drawn by the gallery at that scale, not seen on such a screen, and the cause is not known): the notice in place of a window or list ("Loading...", "... cannot be shown now.") has its text about as
+large as at 100%, and the rows of Schedule's calendar and of Edit Day are higher than their text needs.
+
 125% on one screen only: not 150% and more, not a second screen with another scale, nor a change of the scale while the program runs. The windows that need records which the made-up practice doesn't have: Edit Claim, Edit Payment Plan, a prescription,
 a lab case, a task, a recall, a referral, an allergy, a statement.
