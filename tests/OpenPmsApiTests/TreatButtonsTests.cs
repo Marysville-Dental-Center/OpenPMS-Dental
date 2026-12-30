@@ -16,6 +16,8 @@ using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.Rows;
 using OpenPmsDentalBusiness.Api.TreatPlansArea;
+using OpenPmsDentalBusiness.Speech.Charting;
+using OpenPmsDentalBusiness.Speech.Readers;
 using DbClaimProc=OpenPmsDentalBusiness.ClaimProc;
 using Procedure=OpenPmsDentalBusiness.Procedure;
 using TreatPlan=OpenPmsDentalBusiness.TreatPlan;
@@ -56,6 +58,44 @@ namespace OpenPmsApi.Tests {
 					Assert.AreEqual(treatPlanNum,procAddResult.TreatPlanActive.TreatPlanNum);
 					CollectionAssert.AreEqual(new[] { 7L,7L },procAddResult.ListProcedures.Select(x => x.ProvNum).ToArray(),"What the API stored.");
 				}
+			});
+		}
+
+		///<summary>Dictation: the provider who speaks goes with what was said, and no fee is read.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void Dictation_SendsWhatWasSaid_AndTheProviderSpeaking() {
+			WindowRig.Run(() => {
+				using ModuleRig moduleRig=new ModuleRig(isApi:true);
+				moduleRig.SwitchSavesOn();
+				ApiRouting.FuncIsReadRoutedOverride=x => false;
+				ProcButtonQuicks.Insert(new ProcButtonQuick { Description="Crown",CodeValue=TreatDb.CROWN,Surf="" });
+				Cache.Refresh(InvalidType.AllLocal);
+				ObservationItems observationItems=new ObservationItems(_treatDb.Dave.PatNum,new ConditionCodes(PracticeCodes.Load(),new WorkCodeChoices(),""),ChartFacts.Load(_treatDb.Dave.PatNum));
+				ConditionsReader conditionsReader=new ConditionsReader(ToothNumberingNomenclature.Universal);
+				observationItems.Apply(conditionsReader.Read("Crown on 14."));
+				observationItems.Apply(conditionsReader.Finish());
+				Assert.AreEqual(1,observationItems.ListItems.Count(x => x.IsTicked));
+				moduleRig.Kit!.Lists.Serve(ApiOperations.CreateProcedures,call => {
+					JsonObject jsonObject=ApiRowValues.ToJson(ApiRowTables.Get<Procedure>(),new Procedure { ProcNum=9100,PatNum=_treatDb.Dave.PatNum,ToothNum="14",Surf="",ToothRange="",MedicalCode="",DiagnosticCode="",BillingNote="",
+						ClaimNote="",RevCode="" });
+					jsonObject["CodeNum"]=call.Body["Entries"]![0]!["CodeNum"]!.DeepClone();
+					return new JsonObject { ["Warnings"]=new JsonArray(),["Items"]=new JsonArray(jsonObject) };
+				});
+				long provNum=Providers.GetFirst(true).ProvNum;
+				ApiRouting.FuncIsReadRoutedOverride=x => x==ApiArea.Clinical;
+				ObservationSaveResult? observationSaveResult=null;
+				List<string> listCommands=Watch(() => observationSaveResult=new ObservationSaver(provNum,DateTime.Today,ToothNumberingNomenclature.Universal).Save(observationItems));
+				Assert.AreEqual("",string.Join("\n",observationItems.ListItems.Select(x => x.SaveError))+observationSaveResult!.Error);
+				Assert.AreEqual(1,observationSaveResult.CountSaved);
+				Assert.AreEqual("",string.Join("\n",listCommands.Where(x => x.Contains("FROM fee",StringComparison.OrdinalIgnoreCase) || x.Contains("substitutionlink",StringComparison.OrdinalIgnoreCase))));
+				JsonObject body=moduleRig.Kit.GetBody();
+				Assert.AreEqual("Dictation",(string)body["Source"]!);
+				JsonObject entry=body["Entries"]![0]!.AsObject();
+				Assert.AreEqual(provNum,(long)entry["ProvNum"]!);
+				Assert.AreEqual("EO",(string)entry["ProcStatus"]!);
+				Assert.AreEqual("14",(string)entry["ToothNum"]!);
+				Assert.IsFalse(entry.ContainsKey("ProcFee") || entry.ContainsKey("PlaceService") || entry.ContainsKey("ClinicNum"));
 			});
 		}
 

@@ -51,6 +51,7 @@ With reading on a button asks for what the module does not have, and for no more
 - **Classic print, e-mail and Edit Claim of a preauthorization** read the patient and the family; the drawing comes with the paper's answer.
 - **PreAuthorization** reads the chosen procedures at once, and the estimates of planned work as a plain list (`listClaimProcs` with `Statuses`).
 
+- **Dictation** sends the provider who speaks with what was said, and reads no fee and no substitution for it.
 - **The Predet column** has the date of a decline from the module's answer; the state itself is the service's. When the answer leaves out the rows of a saved plan, the date is missing.
 
 What makes the predeterminations, and the check before an attachment is added to a preauthorization, is of the claims and goes with them.

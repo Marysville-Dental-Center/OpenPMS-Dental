@@ -272,11 +272,16 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 		///<summary>Enters procedures as the Chart does without its edit window (ControlChart.AddQuick), with what is read once for all of them.</summary>
 		private sealed class ProcedureEntry {
 			private readonly PatientData _patientData;
-			private readonly List<Fee> _listFees;
-			private readonly List<SubstitutionLink> _listSubstitutionLinks;
+			private readonly List<Fee> _listFees=new List<Fee>();
+			private readonly List<SubstitutionLink> _listSubstitutionLinks=new List<SubstitutionLink>();
+			///<summary>READS-TP: the fee and what else nobody said are the OpenPMS API's to fill in, so nothing is read for them.</summary>
+			private readonly bool _isLeftToApi=ProcedureSaves.IsLeftToApi(Api.ApiArea.Clinical);
 
 			public ProcedureEntry(PatientData patientData,IEnumerable<long> codeNums,long provNum) {
 				_patientData=patientData;
+				if(_isLeftToApi) {
+					return;
+				}
 				List<ProcedureCode> listProcedureCodes=codeNums.Distinct().Select(x => ProcedureCodes.GetProcCode(x)).ToList();
 				_listSubstitutionLinks=SubstitutionLinks.GetAllForPlans(patientData.ListInsPlans);
 				long discountPlanNum=DiscountPlanSubs.GetDiscountPlanNumForPat(patientData.PatNum);
@@ -316,13 +321,27 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 			///<summary>MA-ROUTE-PROC: one item through the OpenPMS API, by itself, so that each line is saved or refused alone. An auto code's suggestion is not taken: the
 			///code is what was said, as in the program.</summary>
 			private void AddRouted(Procedure procedure,ProcStat procStat,long provNum,string note,long priorityNum,long prognosisNum,IReadOnlyList<long> listTreatPlanNums) {
-				if(!ChartModules.SetFieldsForEntry(procedure,_listFees,_patientData,procStat,priorityNum,diagnosisNum:0,prognosisNum:prognosisNum,provNum:provNum,note:note)) {
+				if(_isLeftToApi) {
+					procedure.PatNum=_patientData.PatNum;
+					procedure.ProcStatus=procStat;
+					if(procStat!=ProcStat.EO) {
+						procedure.ProcDate=procedure.DateTP;
+					}
+					procedure.Priority=priorityNum;
+					procedure.Prognosis=prognosisNum;
+					procedure.ProvNum=provNum;
+					if(procStat!=ProcStat.C && procStat!=ProcStat.TP) {
+						procedure.Note=note;
+					}
+				}
+				else if(!ChartModules.SetFieldsForEntry(procedure,_listFees,_patientData,procStat,priorityNum,diagnosisNum:0,prognosisNum:prognosisNum,provNum:provNum,note:note)) {
 					throw new ODException(Lans.g("Dictation","It could not be saved. Try again."));
 				}
 				try {
 					ProceduresArea.IsRouted();//throws when the API cannot be used
 					ProcedureSaves.Add(_patientData.PatNum,new List<Procedure> { procedure },listTreatPlanNums.ToList(),null,ProcedureSources.Dictation,
-						x => x.Code==ProcedureCalls.CodeAutoCode ? ProcedureCalls.No : null);
+						x => x.Code==ProcedureCalls.CodeAutoCode ? ProcedureCalls.No : null,
+						arrayColumnsTyped:_isLeftToApi ? ProcedureSaves.GetColumnsTyped(nameof(Procedure.ProvNum),nameof(Procedure.Prognosis)) : null);
 				}
 				catch(Api.ApiException ex) {
 					throw new ODException(ProcedureCalls.GetPlainText(ex),ex);
