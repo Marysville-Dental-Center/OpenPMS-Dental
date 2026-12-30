@@ -17,6 +17,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<OrthoChart>>(MethodBase.GetCurrentMethod(),patNum);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//PLAIN-READS
+				return patNum<=0 ? new List<OrthoChart>() : Api.Rows.ApiRows.List(new Api.Rows.OrthoChartFilter { PatNum=patNum }).FindAll(x => x.FieldValue!="");
+			}
 			string command="SELECT * FROM orthochart WHERE PatNum ="+POut.Long(patNum)
 				//FieldValue='' were stored as a result of a bug. DBM now removes those rows from the DB. This prevents them from being seen until DBM is run.
 				+" AND FieldValue!=''";

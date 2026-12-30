@@ -768,6 +768,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<ClaimProc>>(MethodBase.GetCurrentMethod(),patNum);
 			}
+			if(Api.ClaimsArea.ClaimProcRows.IsOn()) {//PLAIN-READS
+				return Refresh(patNum);
+			}
 			string command=
 				"SELECT * FROM claimproc "
 				+"WHERE PatNum = '"+POut.Long(patNum)+"' ORDER BY LineNumber";
@@ -3128,26 +3131,8 @@ namespace OpenPmsDentalBusiness{
 						}
 					}
 				}
-				string command="SELECT claimproc.ProcDate,CodeNum,InsPayEst,InsPayAmt,DedApplied,claimproc.PatNum,Status,ClaimNum,claimproc.InsSubNum,claimproc.ProcNum, "
-					+"claimproc.NoBillIns,procedurelog.Surf, procedurelog.ToothRange, procedurelog.ToothNum "
-					+"FROM claimproc "
-					+"LEFT JOIN procedurelog on claimproc.ProcNum=procedurelog.ProcNum "//to get the codenum
-					+"WHERE claimproc.InsSubNum="+POut.Long(listPatPlans[p].InsSubNum)
-					+" AND claimproc.ProcDate >= "+POut.Date(dateStart)//no upper limit on date.
-					+" AND claimproc.Status IN("
-						+POut.Long((int)ClaimProcStatus.NotReceived)+","
-						+POut.Long((int)ClaimProcStatus.Adjustment)+","//insPayAmt and DedApplied
-						+POut.Long((int)ClaimProcStatus.Received)+","
-						+POut.Long((int)ClaimProcStatus.InsHist)+","
-						+POut.Long((int)ClaimProcStatus.Supplemental)+")";
-				if(!isFam) {
-					//we include patnum because this one query can get results for multiple patients that all have this one subsriber.
-					command+=" AND claimproc.PatNum="+POut.Long(patNum);
-				}
-				if(excludeClaimNum != -1) {
-					command+=" AND claimproc.ClaimNum != "+POut.Long(excludeClaimNum);
-				}
-				table=Db.GetTable(command);
+				table=Api.ClaimsArea.ClaimProcRows.IsOn() ? Api.ClaimsArea.ClaimProcRows.GetHistory(listPatPlans[p].InsSubNum,isFam ? 0 : patNum,dateStart,excludeClaimNum)//PLAIN-READS
+					: GetHistoryFromDb(listPatPlans[p].InsSubNum,isFam ? 0 : patNum,dateStart,excludeClaimNum);
 				List<long> listCodeNumsLimitations=ProcedureCodes.GetCodeNumsForAllLimitations(listBenefitsLimitations,insPlan,listPatPlans[p].PatPlanNum);
 				for(int i=0;i<table.Rows.Count;i++) {
 					long codeNum=PIn.Long(table.Rows[i]["CodeNum"].ToString());
@@ -3179,6 +3164,31 @@ namespace OpenPmsDentalBusiness{
 				}
 			}
 			return listClaimProcHists;
+		}
+
+		///<summary>What GetHistList counts of one subscription from this day on. patNum: 0 for the whole family. excludeClaimNum: -1 for none.</summary>
+		private static DataTable GetHistoryFromDb(long insSubNum,long patNum,DateTime dateStart,long excludeClaimNum) {
+			Meth.NoCheckMiddleTierRole();
+			string command="SELECT claimproc.ProcDate,CodeNum,InsPayEst,InsPayAmt,DedApplied,claimproc.PatNum,Status,ClaimNum,claimproc.InsSubNum,claimproc.ProcNum, "
+				+"claimproc.NoBillIns,procedurelog.Surf, procedurelog.ToothRange, procedurelog.ToothNum "
+				+"FROM claimproc "
+				+"LEFT JOIN procedurelog on claimproc.ProcNum=procedurelog.ProcNum "//to get the codenum
+				+"WHERE claimproc.InsSubNum="+POut.Long(insSubNum)
+				+" AND claimproc.ProcDate >= "+POut.Date(dateStart)//no upper limit on date.
+				+" AND claimproc.Status IN("
+					+POut.Long((int)ClaimProcStatus.NotReceived)+","
+					+POut.Long((int)ClaimProcStatus.Adjustment)+","//insPayAmt and DedApplied
+					+POut.Long((int)ClaimProcStatus.Received)+","
+					+POut.Long((int)ClaimProcStatus.InsHist)+","
+					+POut.Long((int)ClaimProcStatus.Supplemental)+")";
+			if(patNum!=0) {
+				//we include patnum because this one query can get results for multiple patients that all have this one subsriber.
+				command+=" AND claimproc.PatNum="+POut.Long(patNum);
+			}
+			if(excludeClaimNum != -1) {
+				command+=" AND claimproc.ClaimNum != "+POut.Long(excludeClaimNum);
+			}
+			return Db.GetTable(command);
 		}
 
 		/// <summary>Used in creation of the loopList.  Used in TP list estimation and in claim creation.  Some of the items in the claimProcList passed in will not have been saved to the database yet.  The codeNum can be different than Proc.CodeNum.</summary>

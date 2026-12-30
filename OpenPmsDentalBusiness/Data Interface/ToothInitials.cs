@@ -17,6 +17,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<ToothInitial>>(MethodBase.GetCurrentMethod(),patNum);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//PLAIN-READS
+				return patNum<=0 ? new List<ToothInitial>() : Api.Rows.ApiRows.List(new Api.Rows.ToothInitialFilter { PatNum=patNum });
+			}
 			string command=
 				"SELECT * FROM toothinitial"
 				+" WHERE PatNum = "+POut.Long(patNum);

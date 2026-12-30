@@ -22,6 +22,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<RefAttach>>(MethodBase.GetCurrentMethod(),patNum);
 			}
+			if(PatientRows.IsOn()) {//PLAIN-READS
+				return patNum<=0 ? new List<RefAttach>() : Api.Rows.ApiRows.List(new Api.Rows.RefAttachFilter { PatNum=patNum }).OrderBy(x => x.ItemOrder).ThenBy(x => x.RefAttachNum).ToList();
+			}
 			string command="SELECT * FROM refattach "
 				+"WHERE PatNum = "+POut.Long(patNum)+" "
 				+"ORDER BY ItemOrder";

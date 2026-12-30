@@ -27,6 +27,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<OrthoCase>>(MethodBase.GetCurrentMethod(),patNum);
 			}
+			if(Api.Procs.ProcedureRows.IsOn()) {//PLAIN-READS
+				return patNum<=0 ? new List<OrthoCase>() : Api.Rows.ApiRows.List(new Api.Rows.OrthoCaseFilter { PatNum=patNum });
+			}
 			string command="SELECT * FROM orthocase WHERE orthocase.PatNum = "+POut.Long(patNum);
 			return Crud.OrthoCaseCrud.SelectMany(command);
 		}

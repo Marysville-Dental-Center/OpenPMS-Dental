@@ -42,6 +42,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<ProcGroupItem>>(MethodBase.GetCurrentMethod(),patNum);
 			}
+			if(Api.Clinical.PatientDataReads.IsOn()) {//PLAIN-READS
+				return patNum<=0 ? new List<ProcGroupItem>() : Api.Clinical.PatientDataReads.GetProcGroupItems(patNum);
+			}
 			string command="SELECT procgroupitem.* FROM procgroupitem "
 					+"INNER JOIN procedurelog ON procedurelog.ProcNum=procgroupitem.GroupNum AND procedurelog.PatNum="+POut.Long(patNum);
 			return Crud.ProcGroupItemCrud.SelectMany(command);

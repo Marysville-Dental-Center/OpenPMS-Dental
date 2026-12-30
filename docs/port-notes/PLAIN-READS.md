@@ -81,15 +81,18 @@ The API's list has no deleted patients unless they are asked for. Whoever is mis
 |---|---|---|
 | `Procedures.GetOneProc` | `getProcedure`, with the note `listProcNotes` | an empty procedure when there is none. The newest note, and of several in one second the last one; its second signature is not brought along, as before |
 | `Procedures.GetManyProc`, `GetProcsFromClaimProcs` | `listProcedures` by numbers, with the notes `listProcNotes` for all of them | by number, each once; the second signature, too |
-| `Procedures.Refresh` | `listProcedures` by patient | by date, without deleted ones |
+| `Procedures.Refresh`, `GetPatientData` | `listProcedures` by patient | by date, without deleted ones |
 | `Procedures.GetCompletedForDateRange` | `listProcedures` by patient and days, with the notes `listProcNotes` | the status is looked at here; by number |
 | `ProcNotes.GetNewestForProc`, `GetProcNotesForProc` | `listProcNotes` by procedure | whole, with both signatures |
 | `Procedures.GetProcsForSingle` | `listProcedures` by appointment, or by planned appointment | in the order in which they were entered |
-| `ClaimProcs.Refresh`, `GetForProcs`, `RefreshForProcs`, `RefreshForClaims` | `listClaimProcs` by patients, by procedures and statuses, by claims | a patient's by the claim's lines, the others by number |
+| `Procedures.GetProcsMultApts`, and with it `Appointments.GetApptsGoingToBeEmpty` and `CheckRequiredProcForApptType` | `listProcedures` by appointments, and once for each as a planned appointment, which the list takes one at a time | in the order in which they were entered |
+| `ClaimProcs.GetHistList` | `listClaimProcs` by subscription and statuses, for the patient or, with a benefit of the family, for everybody; then `listProcedures` by numbers for codes and teeth | the renewal day and the claim that is left out are looked at here |
+| `ClaimProcs.Refresh`, `GetPatientData`, `GetForProcs`, `RefreshForProcs`, `RefreshForClaims` | `listClaimProcs` by patients, by procedures and statuses, by claims | a patient's by the claim's lines, the others by number |
 | `Appointments.GetOneApt`, `GetMultApts`, `GetForPat`, `GetPatientData` | `getAppointment`, `listAppointments` | a patient's by time, without one on the unscheduled list that never had a time |
 | `Appointments.GetFutureSchedApts`, `GetTodaysApptsForPat`, `GetUnschedApptsForPat`, `GetAppointmentsForProcs`, `HasOutstandingAppts` | `listAppointments` by patients, status and days, or by numbers | by time; now and today are the server's |
 | `Claims.GetClaimsFromClaimNums`, `Claims.Refresh`, `Etranss.GetMany`, `GetEtrans` | `listClaims`, `listEtrans` | a patient's claims by the date of service; without attachments, as before |
 | `RefAttaches.Refresh`, `RefreshFiltered` | `listRefAttachs` by patient | in the window's order, without one whose referral source is gone |
+| `Allergies`, `Diseases`, `MedicationPats`, `ToothInitials`, `OrthoCharts`, `OrthoChartRows`, `OrthoHardwares`, `PatFields`, `RefAttaches`: `GetPatientData`; `OrthoCases.Refresh` | the table's list by patient | in the order that each had |
 
 The API's list has no deleted procedures. One that is missing in the answer is asked for by its number, because an old claim or note can still name it.
 
@@ -136,6 +139,18 @@ The number 0 is what a row has that belongs to none. It is never asked for.
 
 Links of clones have no list of their own: the Family module's answer has them. Which other patient has an e-mail address that a save refused (`email_taken`) is what the API names, or the message stays general.
 
+## PatientData
+
+`PatientData` is one patient's data for the Chart and what opens from it. A list is null until somebody asks for it (`FillIfNeeded`, `ClearAndFill`). With the Chart read through the API the module's answer fills most of it at once
+([READS-CHART.md](READS-CHART.md)); what is asked for later comes by `Api/Clinical/PatientDataReads.cs`, table by table, when it is first asked for:
+
+- **A table's rows** by its plain reader above.
+- **What is only asked about a procedure** (is there a payment, an adjustment, a claim, an ortho case, a treatment of several visits, a group note) by `getChartModule`, which says it of all the patient's procedures. The six lists come
+  with one question and need the Chart module's right alone; the rows themselves would need the Account module's, and somebody who only has the Chart could no longer change a status. They are no whole rows: never shown, never saved.
+- **Pictures and planned appointments** by the same operation. None of it is a second opening of the record.
+- **The history of the benefits** is worked out from the coverage that is there. Before, a fill of the history alone was worked out from an empty object and stopped with an error; from the database it was always filled together with the coverage.
+- **Set Complete, Set EO, Set EC for several procedures** read once what they are checked with, not once for each procedure. The API checks every one again when it saves.
+
 ## Rights
 
 The operations ask these rights, any one of which is enough. A user without them is refused, where the database gave every user every row:
@@ -163,6 +178,10 @@ The operations ask these rights, any one of which is enough. A user without them
 | `listPatRestrictions` | Family or Appointments module |
 | `getPatField` | Family, Appointments or Chart module |
 | `listInsPendings` | Family module |
+| `listAllergies`, `listDiseases`, `listMedicationPats` | Chart or Family module |
+| `listToothInitials`, `listOrthoCharts`, `listOrthoChartRows`, `listOrthoHardwares`, `getChartModule` | Chart module |
+| `listOrthoCases` | Account or Chart module |
+| `listPatFields` | Family, Appointments or Chart module |
 
 ## Tests
 
@@ -175,4 +194,5 @@ The operations ask these rights, any one of which is enough. A user without them
 | Payments, their splits, payment plans and adjustments: the order of each list, the questions counted, 0 never asked for | `tests/OpenPmsApiTests/LedgerRowsTests.cs` |
 | Benefits of a subscription whose plan is gone, from the database | `tests/InsuranceTests/YearlyMaximumDbTests.cs` |
 | The newest note, many notes in one question, deleted procedures, the order of each list | `tests/OpenPmsApiTests/ProcedureRowsTests.cs` |
+| `PatientData`: the questions counted, what stands on procedures in one, the history of the benefits, appointments that would be empty | `tests/OpenPmsApiTests/PatientDataTests.cs` |
 | Guardians, a super family, who was merged into whom, what stops a delete, a taken e-mail address | `tests/OpenPmsApiTests/FamilyRowsTests.cs`; the Family module's buttons `tests/OpenPmsApiTests/FamilyModuleTests.cs` |

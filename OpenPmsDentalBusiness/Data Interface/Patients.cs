@@ -1542,6 +1542,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Patient>>(MethodBase.GetCurrentMethod(),patNum);
 			}
+			if(PatientRows.IsOn()) {//PLAIN-READS
+				return GetFamily(patNum).ListPats?.ToList()??new List<Patient>();
+			}
 			string command=@"SELECT DISTINCT f.*,CASE WHEN f.Guarantor != f.PatNum THEN 1 ELSE 0 END AS IsNotGuar 
 				FROM patient p
 				INNER JOIN patient f ON f.Guarantor=p.Guarantor

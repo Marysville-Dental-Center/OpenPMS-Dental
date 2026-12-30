@@ -166,6 +166,18 @@ namespace ApiTrialTests.Reads {
 			yield return MakeOfClaimProcs("ClaimProcs.RefreshForClaims","ClaimNum",ClaimProcs.RefreshForClaims);
 			yield return MakeByKey("Appointments.GetOneApt","appointment","AptNum",ApiRowTables.Get<Appointment>().Get!,new[] { EnumPermType.AppointmentsModule,EnumPermType.ChartModule },Appointments.GetOneApt,
 				"AppointmentCalls.IsPlainReadOn");
+			yield return MakeByPatient("Allergies.GetPatientData","AllergyNum",new[] { ApiRowTables.Get<OpenPmsDentalBusiness.Allergy>().List! },new[] { EnumPermType.ChartModule,EnumPermType.FamilyModule },Allergies.GetPatientData);
+			yield return MakeByPatient("Diseases.GetPatientData","DiseaseNum",new[] { ApiRowTables.Get<OpenPmsDentalBusiness.Disease>().List! },new[] { EnumPermType.ChartModule,EnumPermType.FamilyModule },Diseases.GetPatientData);
+			yield return MakeByPatient("MedicationPats.GetPatientData","MedicationPatNum",new[] { ApiRowTables.Get<OpenPmsDentalBusiness.MedicationPat>().List! },new[] { EnumPermType.ChartModule,EnumPermType.FamilyModule },MedicationPats.GetPatientData);
+			yield return MakeByPatient("ToothInitials.GetPatientData","ToothInitialNum",new[] { ApiRowTables.Get<OpenPmsDentalBusiness.ToothInitial>().List! },new[] { EnumPermType.ChartModule },ToothInitials.GetPatientData);
+			yield return MakeByPatient("OrthoCharts.GetPatientData","OrthoChartNum",new[] { ApiRowTables.Get<OpenPmsDentalBusiness.OrthoChart>().List! },new[] { EnumPermType.ChartModule },OrthoCharts.GetPatientData);
+			yield return MakeByPatient("OrthoChartRows.GetPatientData","OrthoChartRowNum",new[] { ApiRowTables.Get<OpenPmsDentalBusiness.OrthoChartRow>().List! },new[] { EnumPermType.ChartModule },OrthoChartRows.GetPatientData);
+			yield return MakeByPatient("OrthoHardwares.GetPatientData","OrthoHardwareNum",new[] { ApiRowTables.Get<OpenPmsDentalBusiness.OrthoHardware>().List! },new[] { EnumPermType.ChartModule },OrthoHardwares.GetPatientData);
+			yield return MakeByPatient("OrthoCases.Refresh","OrthoCaseNum",new[] { ApiRowTables.Get<OpenPmsDentalBusiness.OrthoCase>().List! },new[] { EnumPermType.AccountModule,EnumPermType.ChartModule },OrthoCases.Refresh);
+			yield return MakeByPatient("PatFields.GetPatientData","PatFieldNum",new[] { ApiRowTables.Get<OpenPmsDentalBusiness.PatField>().List! },new[] { EnumPermType.FamilyModule,EnumPermType.AppointmentsModule,EnumPermType.ChartModule },PatFields.GetPatientData);
+			yield return MakeByPatient("RefAttaches.GetPatientData","RefAttachNum",new[] { ApiRowTables.Get<RefAttach>().List! },new[] { EnumPermType.ChartModule,EnumPermType.FamilyModule },RefAttaches.GetPatientData);
+			yield return new ReadTrial("Procedures.GetProcsMultApts") { Operations=new[] { ApiRowTables.Get<Procedure>().List! },Rights=_arrayRightsProcedure,Cases=x => new[] { MakeRowsCase("several, planned ones too","ProcNum",() => Procedures.GetProcsMultApts(
+				x.GetNums("(SELECT DISTINCT AptNum FROM procedurelog WHERE AptNum>0 ORDER BY AptNum DESC LIMIT 5) UNION (SELECT DISTINCT PlannedAptNum FROM procedurelog WHERE PlannedAptNum>0 ORDER BY PlannedAptNum DESC LIMIT 3)").ToList())) } };
 			yield return MakeByPatient("Appointments.GetForPat","AptNum",new[] { ApiRowTables.Get<Appointment>().List! },new[] { EnumPermType.AppointmentsModule },Appointments.GetForPat);
 			yield return MakeByPatient("Appointments.GetPatientData","AptNum",new[] { ApiRowTables.Get<Appointment>().List! },new[] { EnumPermType.AppointmentsModule },Appointments.GetPatientData);
 			yield return MakeByPatient("Appointments.GetFutureSchedApts","AptNum",new[] { ApiRowTables.Get<Appointment>().List! },new[] { EnumPermType.AppointmentsModule },x => Appointments.GetFutureSchedApts(x));

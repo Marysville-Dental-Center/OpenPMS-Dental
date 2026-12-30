@@ -1307,6 +1307,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetTable(MethodBase.GetCurrentMethod(),patNum);
 			}
+			if(Api.Clinical.PatientDataReads.IsOn()) {//PLAIN-READS
+				return Api.Clinical.PatientDataReads.GetPlannedAppts(patNum);
+			}
 			return MakePlannedApt(PlannedAptRaw.FromDatabase(patNum));
 		}
 

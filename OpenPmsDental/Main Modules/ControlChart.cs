@@ -7071,7 +7071,7 @@ namespace OpenPmsDental {
 			using ApiSaveScope apiSaveScope=SavesOfChart();//READS-CHART
 			List<DataRow> listDataRowsSelected=gridProg.SelectedIndices.Where(x => x>-1 && x<gridProg.ListGridRows.Count)
 				.Select(x => (DataRow)gridProg.ListGridRows[x].Tag).ToList();
-			if(!listDataRowsSelected.All(x => CanChangeProcsStatus(procStatNew,x,isCheckDb:true,isSilent:false))) {
+			if(!listDataRowsSelected.All(x => CanChangeProcsStatus(procStatNew,x,isCheckDb:!IsReadThroughApi || x==listDataRowsSelected[0],isSilent:false))) {//through the API what they are checked with is read once for all; it checks each again
 				return;
 			}
 			//SCRIBE-4: the change is in ProcStatusChange, unchanged.

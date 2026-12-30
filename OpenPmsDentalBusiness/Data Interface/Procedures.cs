@@ -139,6 +139,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Procedure>>(MethodBase.GetCurrentMethod(),patNum);
 			}
+			if(Api.Procs.ProcedureRows.IsOn()) {//PLAIN-READS
+				return patNum<=0 ? new List<Procedure>() : Api.Procs.ProcedureRows.GetOfPatient(patNum);
+			}
 			string command="SELECT * FROM procedurelog WHERE PatNum="+POut.Long(patNum)
 				+" AND ProcStatus !="+POut.Int((int)ProcStat.D)//don't include deleted
 				+" ORDER BY ProcDate";
@@ -769,6 +772,9 @@ namespace OpenPmsDentalBusiness {
 			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Procedure>>(MethodBase.GetCurrentMethod(),listAptNums);
+			}
+			if(Api.Procs.ProcedureRows.IsOn()) {//PLAIN-READS
+				return Api.Procs.ProcedureRows.GetOfAppointments(listAptNums);
 			}
 			string strAptNums="";
 			for(int i=0;i<listAptNums.Count;i++) {

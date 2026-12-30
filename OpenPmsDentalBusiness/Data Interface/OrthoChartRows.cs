@@ -42,6 +42,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<OrthoChartRow>>(MethodBase.GetCurrentMethod(),patNum);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//PLAIN-READS
+				return patNum<=0 ? new List<OrthoChartRow>() : Api.Rows.ApiRows.List(new Api.Rows.OrthoChartRowFilter { PatNum=patNum });
+			}
 			string command="SELECT * FROM orthochartrow WHERE PatNum = "+POut.Long(patNum);
 			List<OrthoChartRow> listOrthoChartRows=Crud.OrthoChartRowCrud.SelectMany(command);
 			return listOrthoChartRows;

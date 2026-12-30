@@ -169,12 +169,13 @@ namespace OpenPmsDentalBusiness {
 				//this is fairly unlikely to happen. It would be more common to forget to change the PatNum, so it would still be using an old one.
 				throw new ApplicationException(""Set PatNum first."");
 			}
-			List<EnumPdTable> listPdTablesFiltered=FilterPdTables(pdTableArray);
 ";
 			if(complexGetter==EnumPdComplexGetter.None){
-				str+="			PatientData patientData=GetFromDb(PatNum,listPdTablesFiltered);\r\n";
+				str+="			List<EnumPdTable> listPdTablesFiltered=FilterPdTables(Api.Clinical.PatientDataReads.WithSameQuestion(pdTableArray));\r\n"
+					+"			PatientData patientData=Api.Clinical.PatientDataReads.IsOn() ? Api.Clinical.PatientDataReads.Read(this,listPdTablesFiltered) : GetFromDb(PatNum,listPdTablesFiltered);\r\n";
 			}
 			if(complexGetter==EnumPdComplexGetter.ChartProgressNotes){
+				str+="			List<EnumPdTable> listPdTablesFiltered=FilterPdTables(pdTableArray);\r\n";
 				str+="			PatientData patientData=GetFromDbChartProgNotes(PatNum,listPdTablesFiltered,isAuditMode,chartModuleFilters);\r\n";
 			}
 			str+=@"			CopyDataToOurPd(patientData,listPdTablesFiltered);

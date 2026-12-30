@@ -253,10 +253,10 @@ namespace OpenPmsDentalBusiness.Api {
 						"listRxNorms","listIcd10s","listCpts","listHcpcses","listMedicationPats","listClassRequirements","getEvaluation","listEvaluations","getEvaluationWhole","getGradingScaleWhole",
 						"listAllergies","listRxPats","listInterventions","listEncounters","listFamilyHealths","listRadiologyOrders","getMedicalHistory","listRxAlertMatches","matchEhrTriggers",
 						"getRxPatEdit","getNewRxPatEdit",
-						"listVitalsigns","getVitalsign","getEhrNotPerformed","getDisease","getRxPat","listEhrMeasureEvents","listCvxs" };
+						"listToothInitials","listOrthoCharts","listOrthoChartRows","listOrthoHardwares","listVitalsigns","getVitalsign","getEhrNotPerformed","getDisease","getRxPat","listEhrMeasureEvents","listCvxs" };
 					break;
 				case ApiArea.Procedures://READS-CHART
-					arrayOperationIds=new[] { "getProcedureEditData","getProcedureGroupNote","listProcNotes","listClaimProcs","listPaySplits","listProcedures","listProcedureGroupNotes","listAppointments" };
+					arrayOperationIds=new[] { "getProcedureEditData","getProcedureGroupNote","listProcNotes","listClaimProcs","listPaySplits","listProcedures","listProcedureGroupNotes","listAppointments","listOrthoCases" };
 					break;
 				case ApiArea.SetupLists://READS-SETUP; listEquipments RD-7
 					arrayOperationIds=new[] { "listEquipments","listContacts","listCounties","listPharmClinics","listProcButtonQuicks","listQuestionDefs","listScheduledProcesses","getServerInfo",
