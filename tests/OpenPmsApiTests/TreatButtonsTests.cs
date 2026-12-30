@@ -168,7 +168,7 @@ namespace OpenPmsApi.Tests {
 					Assert.IsTrue(dictByDatabase.Count>1);
 					CollectionAssert.AreEquivalent(dictByDatabase.ToList(),GetByApi(_ => { }).ToList());
 					Assert.AreEqual(0,GetByApi(jsonObject => {
-						JsonObject jsonObjectPlan=jsonObject["TreatPlans"]!.AsArray().Select(x => x!.AsObject()).First(x => (long)x["TreatPlanNum"]!==_treatDb.TreatPlanNumSigned);
+						JsonObject jsonObjectPlan=jsonObject["TreatPlans"]!.AsArray().Select(x => x!.AsObject()).First(x => (long)x["TreatPlanNum"]! ==_treatDb.TreatPlanNumSigned);
 						jsonObjectPlan["IsRowsLeftOut"]=true;
 						jsonObjectPlan.Remove("SavedRows");
 					}).Count);
