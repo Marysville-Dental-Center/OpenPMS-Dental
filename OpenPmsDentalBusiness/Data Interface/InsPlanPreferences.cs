@@ -24,6 +24,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT){
 				return Meth.GetObject<InsPlanPreference>(MethodBase.GetCurrentMethod(),fKey,insPlanPrefFKeyType,planNum);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.InsuranceSetup)) {//PLAIN-READS
+				return planNum<=0 ? null : Api.Rows.ApiRows.List(new Api.Rows.InsPlanPreferenceFilter { PlanNum=planNum,FKey=fKey }).Find(x => x.FKeyType==insPlanPrefFKeyType);
+			}
 			string command=$@"SELECT * FROM insplanpreference 
 				WHERE FKey={POut.Long(fKey)}
 				AND FKeyType={POut.Int((int)insPlanPrefFKeyType)}

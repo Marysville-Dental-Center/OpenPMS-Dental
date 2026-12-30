@@ -2730,6 +2730,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),patNum);
 			}
+			if(Api.Procs.ProcedureRows.IsOn()) {//PLAIN-READS
+				return Api.Procs.ProcedureRows.HasCompleted(patNum);
+			}
 			string command="SELECT COUNT(*) FROM procedurelog "
 				+"INNER JOIN procedurecode on procedurecode.CodeNum = procedurelog.CodeNum "
 					+"AND procedurecode.ProcCode NOT IN ('D9986','D9987') "

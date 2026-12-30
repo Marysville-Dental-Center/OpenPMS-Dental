@@ -223,6 +223,11 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<ProcedureCode>>(MethodBase.GetCurrentMethod(),claimNum);
 			}
+			if(Api.ClaimsArea.ClaimProcRows.IsOn()) {//PLAIN-READS: one for each claim procedure, as before
+				List<long> listProcNums=ClaimProcs.RefreshForClaims(new List<long> { claimNum }).Select(x => x.ProcNum).Where(x => x>0).ToList();
+				Dictionary<long,long> dictCodeNums=Procedures.GetManyProc(listProcNums.Distinct().ToList(),includeNote:false).ToDictionary(x => x.ProcNum,x => x.CodeNum);
+				return listProcNums.Where(x => dictCodeNums.ContainsKey(x)).Select(x => GetProcCode(dictCodeNums[x])).Where(x => x.CodeNum!=0).ToList();
+			}
 			string command="SELECT pc.* " +
 				"FROM claimproc c " +
 				"INNER JOIN procedurelog p ON c.ProcNum=p.ProcNum " +

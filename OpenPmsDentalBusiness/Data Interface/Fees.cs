@@ -398,6 +398,11 @@ namespace OpenPmsDentalBusiness{
 				clinicNum=0;
 				provNum=0;
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.InsuranceSetup)) {//PLAIN-READS: the same rows
+				List<Fee> listFeesOfApi=codeNum<=0 || feeSchedNum<=0 ? new List<Fee>() : Api.Rows.ApiRows.List(new Api.Rows.FeeFilter { FeeSched=feeSchedNum,CodeNum=codeNum })
+					.FindAll(x => (x.ClinicNum==0 || x.ClinicNum==clinicNum) && (x.ProvNum==0 || x.ProvNum==provNum) && x.DateEffective.Date<=dateAsOf.Date);
+				return GetFeeFromList(listFeesOfApi,codeNum,feeSchedNum,clinicNum,provNum,isGlobal,dateAsOf,doGetExactMatch);
+			}
 			//All rows of every override level that could apply, then the same date-aware rules as for a list.
 			string command="SELECT * FROM fee "
 				+"WHERE CodeNum="+POut.Long(codeNum)+" "

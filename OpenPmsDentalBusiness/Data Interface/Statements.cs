@@ -22,6 +22,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<Statement>(MethodBase.GetCurrentMethod(),statementNum);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Statements)) {//PLAIN-READS
+				return Api.ApiStatements.GetOrNull(statementNum);
+			}
 			return Crud.StatementCrud.SelectOne(statementNum);
 		}
 

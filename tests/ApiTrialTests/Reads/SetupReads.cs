@@ -69,6 +69,14 @@ namespace ApiTrialTests.Reads {
 				.Concat(Each(x,"evaluationcriteriondef","EvaluationCriterionDefNum",y => EvaluationCriterionDefs.GetOne(y),"one")));
 			yield return MakeRows<EvaluationDef>("EvaluationDefs",new[] { "EvaluationDefs.GetAllByCourse","EvaluationDefs.GetOne" },"",x => Each(x,"evaluationdef","SchoolCourseNum",y => EvaluationDefs.GetAllByCourse(y))
 				.Append(Ask("all",() => EvaluationDefs.GetAllByCourse(0))).Concat(Each(x,"evaluationdef","EvaluationDefNum",y => EvaluationDefs.GetOne(y),"one")));
+			yield return MakeRows<InsPlanPreference>("InsPlanPreferences",new[] { "InsPlanPreferences.GetOne" },"",x => x.GetNums("SELECT DISTINCT PlanNum FROM insplanpreference ORDER BY PlanNum DESC LIMIT 5").SelectMany(planNum =>
+				x.GetNums("SELECT FKey FROM insplanpreference WHERE PlanNum="+planNum+" ORDER BY InsPlanPrefNum LIMIT 3").Append(NONE)
+					.Select(codeNum => new ReadCase("PlanNum "+planNum+", FKey "+codeNum,() => InsPlanPreferences.GetOne(codeNum,InsPlanPrefFKeyType.ProcCodeNoBillIns,planNum)))));
+			yield return MakeRows<Fee>("Fee of a code",new[] { "Fees.GetFeeFromDb" },"",x => x.GetNums("SELECT DISTINCT FeeSched FROM fee WHERE FeeSched>0 ORDER BY FeeSched DESC LIMIT 5").SelectMany(feeSchedNum => {
+				long clinicNum=x.GetClinicNums().LastOrDefault();
+				return x.GetNums("SELECT DISTINCT CodeNum FROM fee WHERE FeeSched="+feeSchedNum+" ORDER BY CodeNum LIMIT 3").Append(NONE)
+					.Select(codeNum => new ReadCase("FeeSched "+feeSchedNum+", CodeNum "+codeNum,() => Fees.GetFeeFromDb(codeNum,feeSchedNum,clinicNum)));
+			}));
 			yield return MakeRows<Fee>("Fees",new[] { "Fees.GetListForSchedsAndClinics","Fees.GetCountByFeeSchedNum","Fees.GetListExactAllDates" },"",x => Each(x,"fee","FeeSched",y => Fees.GetListForSchedsAndClinics(y))
 				.Concat(Each(x,"fee","FeeSched",y => Fees.GetCountByFeeSchedNum(y),"count")).Concat(Each(x,"fee","FeeSched",y => Fees.GetListExactAllDates(y,0,0),"without a clinic")));
 			yield return MakeRows<FeeSchedGroup>("FeeSchedGroups",new[] { "FeeSchedGroups.GetAll","FeeSchedGroups.GetAllForFeeSched","FeeSchedGroups.GetListFeeSchedGroups","FeeSchedGroups.GetOneForFeeSchedAndClinic" },"",x => new[] { Ask("all",() => FeeSchedGroups.GetAll()),

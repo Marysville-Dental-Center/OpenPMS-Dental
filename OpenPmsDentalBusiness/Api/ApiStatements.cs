@@ -162,6 +162,19 @@ namespace OpenPmsDentalBusiness.Api {
 			return ToDb(Send<Statement>(new ApiCall(ApiOperations.GetStatement) { PathValues=PathStatement(statementNum) }).Value!);
 		}
 
+		///<summary>Null when there is none, or none any more.</summary>
+		public static DbStatement? GetOrNull(long statementNum) {
+			if(statementNum<=0) {
+				return null;
+			}
+			try {
+				return Get(statementNum);
+			}
+			catch(ApiException ex) when(ex.Status==404) {
+				return null;
+			}
+		}
+
 		///<summary>updateStatement with every field the program edits (never DocNum: a document is filed or removed by its own operations). Read first
 		///for its ETag. The values the API computes come back into statement; with isSinceBalZero the first day too.</summary>
 		public static void Update(DbStatement statement,bool isSinceBalZero=false) {

@@ -182,13 +182,37 @@ namespace ApiTrialTests.Reads {
 				x.GetNums("(SELECT DISTINCT AptNum FROM procedurelog WHERE AptNum>0 ORDER BY AptNum DESC LIMIT 5) UNION (SELECT DISTINCT PlannedAptNum FROM procedurelog WHERE PlannedAptNum>0 ORDER BY PlannedAptNum DESC LIMIT 3)").ToList())) } };
 			yield return MakeByPatient("Appointments.GetForPat","AptNum",new[] { ApiRowTables.Get<Appointment>().List! },new[] { EnumPermType.AppointmentsModule },Appointments.GetForPat);
 			yield return MakeByPatient("Appointments.GetPatientData","AptNum",new[] { ApiRowTables.Get<Appointment>().List! },new[] { EnumPermType.AppointmentsModule },Appointments.GetPatientData);
+			yield return new ReadTrial("ProcGroupItems.Refresh") { Operations=new[] { ApiOperations.ListProcedureGroupNotes },Rights=new[] { EnumPermType.ChartModule },Cases=x => FamilyReads.GetPatNums(x).Append(NOBODY)
+				.Concat(x.GetNums("SELECT DISTINCT procedurelog.PatNum FROM procgroupitem INNER JOIN procedurelog ON procedurelog.ProcNum=procgroupitem.GroupNum ORDER BY procedurelog.PatNum DESC LIMIT 5")).Distinct()
+				.Select(y => MakeValueCase("PatNum "+y,() => string.Join(",",ProcGroupItems.Refresh(y).Select(z => z.GroupNum+" "+z.ProcNum).OrderBy(z => z,StringComparer.Ordinal)))) };
+			yield return new ReadTrial("Procedures.AreAnyComplete") { Operations=new[] { ApiRowTables.Get<Procedure>().List! },Rights=_arrayRightsProcedure,Cases=x => FamilyReads.GetPatNums(x).Append(NOBODY)
+				.Select(y => MakeValueCase("PatNum "+y,() => Procedures.AreAnyComplete(y).ToString())) };
+			yield return new ReadTrial("What a claim's carriers, codes and patient's part are") { Covers=new[] { "Carriers.GetForClaim","ProcedureCodes.GetForClaim","ClaimProcs.GetPatPortionForClaim" },
+				Operations=new[] { ApiRowTables.Get<ClaimProc>().List!,ApiRowTables.Get<Procedure>().List!,ApiRowTables.Get<InsPlan>().List!,ApiRowTables.Get<OpenPmsDentalBusiness.Adjustment>().List! },
+				Rights=new[] { EnumPermType.AccountModule },Cases=x => x.GetNums("SELECT ClaimNum FROM claim ORDER BY ClaimNum DESC LIMIT 6").Select(y => new { ClaimNum=y,PatNum=x.GetNums("SELECT PatNum FROM claim WHERE ClaimNum="+y).First() })
+					.Select(y => MakeValueCase("ClaimNum "+y.ClaimNum,() => {
+						Claim claim=new Claim { ClaimNum=y.ClaimNum,PatNum=y.PatNum };
+						return string.Join(",",Carriers.GetForClaim(claim).Select(z => z.CarrierNum).OrderBy(z => z))+" | "+string.Join(",",ProcedureCodes.GetForClaim(y.ClaimNum).Select(z => z.ProcCode).OrderBy(z => z,StringComparer.Ordinal))
+							+" | "+ClaimProcs.GetPatPortionForClaim(claim).ToString(System.Globalization.CultureInfo.InvariantCulture);
+					})) };
+			yield return new ReadTrial("What the providers of a new visit are") { Covers=new[] { "Appointments.AssignFieldsForOperatory" },Operations=new[] { ApiOperations.GetScheduleDay },
+				Rights=new[] { EnumPermType.AppointmentsModule,EnumPermType.Schedules },Cases=x => x.GetNums("SELECT OperatoryNum FROM scheduleop ORDER BY ScheduleOpNum DESC LIMIT 5").Distinct().Select(op => {
+					long scheduleNum=x.GetNums("SELECT MAX(ScheduleNum) FROM scheduleop WHERE OperatoryNum="+op).First();
+					long days=x.GetNums("SELECT TO_DAYS(SchedDate) FROM schedule WHERE ScheduleNum="+scheduleNum).FirstOrDefault();
+					return MakeValueCase("OperatoryNum "+op,() => {
+						Appointment appointment=Appointments.AssignFieldsForOperatory(new Appointment { Op=op,AptDateTime=new DateTime(1,1,1).AddDays(Math.Max(days-366,0)).AddHours(10) });//TO_DAYS counts from the year 0
+						return appointment.ProvNum+" "+appointment.ProvHyg+" "+appointment.IsHygiene+" "+appointment.ClinicNum;
+					});
+				}) };
 			yield return MakeByPatient("Appointments.GetAppointmentsForPat","AptNum",new[] { ApiRowTables.Get<Appointment>().List! },new[] { EnumPermType.AppointmentsModule },x => Appointments.GetAppointmentsForPat(x));
 			EnumPermType[] arrayRightsRecall={ EnumPermType.AppointmentsModule,EnumPermType.FamilyModule };
 			yield return MakeByKey("Recalls.GetRecall","recall","RecallNum",ApiRowTables.Get<OpenPmsDentalBusiness.Recall>().Get!,arrayRightsRecall,Recalls.GetRecall);
 			yield return MakeByKeys("Recalls.GetMultRecalls","recall","RecallNum",ApiRowTables.Get<OpenPmsDentalBusiness.Recall>().List!,arrayRightsRecall,Recalls.GetMultRecalls);
 			yield return new ReadTrial("Recalls of several patients") { Covers=new[] { "Recalls.GetList" },Operations=new[] { ApiRowTables.Get<OpenPmsDentalBusiness.Recall>().List! },Rights=arrayRightsRecall,
-				Cases=x => new[] { MakeRowsCase("some with recalls and nobody","RecallNum",() => Recalls.GetList(x.GetNums("SELECT DISTINCT PatNum FROM recall ORDER BY PatNum DESC LIMIT 40").Append(NOBODY).ToList())
-					.OrderBy(y => y.RecallNum)) } };
+				Cases=x => {
+					List<long> listPatNums=x.GetNums("SELECT DISTINCT PatNum FROM recall ORDER BY PatNum DESC LIMIT 40").Append(NOBODY).ToList();
+					return new[] { MakeRowsCase("some with recalls and nobody","RecallNum",() => Recalls.GetList(listPatNums.ToList()).OrderBy(y => y.RecallNum)) };
+				} };
 			yield return MakeByRow("Diseases.GetDiseasesForPatient","disease","PatNum",ApiRowTables.Get<OpenPmsDentalBusiness.Disease>().List!,new[] { EnumPermType.ChartModule,EnumPermType.FamilyModule },
 				x => Diseases.Refresh(x).Select(y => y.DiseaseDefNum).Distinct().OrderBy(y => y).SelectMany(y => Diseases.GetDiseasesForPatient(x,y,showActiveOnly:true).Concat(Diseases.GetDiseasesForPatient(x,y,showActiveOnly:false)))
 					.OrderBy(y => y.DiseaseNum).DistinctBy(y => y.DiseaseNum),"DiseaseNum");
@@ -272,6 +296,20 @@ namespace ApiTrialTests.Reads {
 			yield return MakeByKeys("PayPlanLinks.GetForFKeysAndLinkType","procedurelog","ProcNum",ApiRowTables.Get<PayPlanLink>().List!,arrayRights,
 				x => PayPlanLinks.GetForFKeysAndLinkType(x,PayPlanLinkType.Procedure).OrderBy(y => y.PayPlanLinkNum),"PayPlanLinkNum");
 			yield return MakeByKey("InstallmentPlans.GetOne","installmentplan","InstallmentPlanNum",ApiRowTables.Get<InstallmentPlan>().Get!,arrayRights,InstallmentPlans.GetOne);
+			yield return MakeByPatient("PaySplits.GetUnearnedForPats","SplitNum",new[] { ApiRowTables.Get<PaySplit>().List! },arrayRights,x => PaySplits.GetUnearnedForPats(new List<long> { x }).OrderBy(y => y.SplitNum));
+			yield return new ReadTrial("Payments.HasSameCardPaymentOnDate") { Operations=new[] { ApiRowTables.Get<Payment>().List! },Rights=arrayRights,Cases=x =>
+				x.GetNums("(SELECT PayNum FROM payment WHERE PaymentSource!=0 ORDER BY PayNum DESC LIMIT 5) UNION (SELECT PayNum FROM payment ORDER BY PayNum DESC LIMIT 3)").SelectMany(payNum => {
+					Payment? payment=null;
+					string Describe(bool isExcluded) {
+						payment??=Payments.GetPayment(payNum);
+						return payment==null ? "" : Payments.HasSameCardPaymentOnDate(payment.PatNum,payment.PayAmt,payment.PayDate,isExcluded ? payNum : 0).ToString();
+					}
+					return new[] { MakeValueCase("PayNum "+payNum,() => Describe(false)),MakeValueCase("PayNum "+payNum+", itself aside",() => Describe(true)) };
+				}) };
+			yield return new ReadTrial("Statements.GetStatement") { Operations=new[] { ApiOperations.GetStatement },Rights=new[] { EnumPermType.AccountModule,EnumPermType.Billing },Cases=x =>
+				x.GetNums("SELECT StatementNum FROM statement ORDER BY StatementNum DESC LIMIT 8").Append(NOBODY).Select(y => new ReadCase("StatementNum "+y,() =>
+					FamilyReads.MakeRows("Statement",new[] { Statements.GetStatement(y) },"StatementNum","PatNum","DateSent","DateRangeFrom","DateRangeTo","Note","NoteBold","Mode_","HidePayment","SinglePatient","Intermingled","IsSent",
+						"IsReceipt","IsInvoice","SuperFamily","StatementType","IsBalValid","BalTotal","InsEst"))) };
 			yield return MakeByRow("InstallmentPlans.GetForFams","installmentplan","PatNum",ApiRowTables.Get<InstallmentPlan>().List!,arrayRights,x => InstallmentPlans.GetForFams(new List<long> { x }).Values,"InstallmentPlanNum");
 		}
 		#endregion Ledger

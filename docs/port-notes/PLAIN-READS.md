@@ -90,6 +90,13 @@ The API's list has no deleted patients unless they are asked for. Whoever is mis
 | `ClaimProcs.Refresh`, `GetPatientData`, `GetForProcs`, `RefreshForProcs`, `RefreshForClaims` | `listClaimProcs` by patients, by procedures and statuses, by claims | a patient's by the claim's lines, the others by number |
 | `Appointments.GetOneApt`, `GetMultApts`, `GetForPat`, `GetPatientData` | `getAppointment`, `listAppointments` | a patient's by time, without one on the unscheduled list that never had a time |
 | `Appointments.GetAppointmentsForPat`, `GetFutureSchedApts`, `GetTodaysApptsForPat`, `GetUnschedApptsForPat`, `GetAppointmentsForProcs`, `HasOutstandingAppts` | `listAppointments` by patients, status and days, or by numbers | by time; now and today are the server's |
+| `Procedures.AreAnyComplete` | `listProcedures` by patient | a broken or canceled visit does not count |
+| `ProcGroupItems.Refresh` | `listProcedureGroupNotes` by patient | the links have no number of their own in the answer, and nobody asks for it |
+| `PaySplits.GetUnearnedForPats`, `Payments.HasSameCardPaymentOnDate` | `listPaySplits` and `listPayments` by patients | unearned types that are hidden don't count |
+| `Statements.GetStatement` | `getStatement` | without one that is gone |
+| `Fees.GetFeeFromDb`, `InsPlanPreferences.GetOne` | `listFees` by schedule and code, `listInsPlanPreferences` by plan and code | the rules for overrides and dates are the program's |
+| `Carriers.GetForClaim`, `ProcedureCodes.GetForClaim`, `ClaimProcs.GetPatPortionForClaim` | the claim's `listClaimProcs`, then its plans or its procedures | carriers and codes from the lists in memory |
+| `Appointments.AssignFieldsForOperatory` | `getScheduleDay` with every provider | the providers of the place at that time |
 | `Recalls.GetRecall`, `GetMultRecalls`, `GetList` of several patients | `getRecall`, `listRecalls` by numbers or by patients | by number |
 | `Diseases.GetDiseasesForPatient` | `listDiseases` by patient and problem | by number |
 | `Claims.GetClaimsFromClaimNums`, `Claims.Refresh`, `Etranss.GetMany`, `GetEtrans` | `listClaims`, `listEtrans` | a patient's claims by the date of service; without attachments, as before |

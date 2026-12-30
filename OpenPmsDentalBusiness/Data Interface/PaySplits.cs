@@ -362,6 +362,9 @@ namespace OpenPmsDentalBusiness{
 				return Meth.GetObject<List<PaySplit>>(MethodBase.GetCurrentMethod(),listPatNums);
 			}
 			List<long> listHiddenUnearnedTypes=GetHiddenUnearnedDefNums();
+			if(Api.Ledger.LedgerRows.IsOn()) {//PLAIN-READS
+				return Api.Ledger.LedgerRows.GetPaySplitsOfPatients(listPatNums).Where(x => x.UnearnedType!=0 && x.ProcNum==0 && !listHiddenUnearnedTypes.Contains(x.UnearnedType)).OrderBy(x => x.DatePay).ToList();
+			}
 			string strHiddenUnearned="";
 			if(listHiddenUnearnedTypes.Count > 0) {
 				strHiddenUnearned=$"AND UnearnedType NOT IN({string.Join(",",listHiddenUnearnedTypes)})";

@@ -376,6 +376,10 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),patNum,amount,date,payNumExclude);
 			}
+			if(Api.Ledger.LedgerRows.IsOn()) {//PLAIN-READS
+				return Api.Ledger.LedgerRows.GetPaymentsOfPatients(new[] { patNum }).Exists(x => x.PayNum!=payNumExclude && x.PaymentSource!=CreditCardSource.None && x.IsCcCompleted && x.PayDate.Date==date.Date
+					&& Math.Round((decimal)x.PayAmt,2,MidpointRounding.AwayFromZero)==Math.Round((decimal)amount,2,MidpointRounding.AwayFromZero));
+			}
 			string command="SELECT COUNT(*) FROM payment "
 				+"WHERE PatNum="+POut.Long(patNum)+" "
 				+"AND PayNum!="+POut.Long(payNumExclude)+" "

@@ -884,6 +884,10 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Carrier>>(MethodBase.GetCurrentMethod(),claim);
 			}
+			if(Api.ClaimsArea.ClaimProcRows.IsOn()) {//PLAIN-READS
+				List<long> listPlanNums=ClaimProcs.RefreshForClaims(new List<long> { claim.ClaimNum }).Select(x => x.PlanNum).Where(x => x>0).Distinct().ToList();
+				return InsPlans.GetPlans(listPlanNums).Select(x => x.CarrierNum).Distinct().OrderBy(x => x).Select(x => GetCarrier(x)).Where(x => x!=null && x.CarrierNum!=0).ToList();
+			}
 			string command="SELECT c.* " +
 				"FROM claimproc cp " +
 				"INNER JOIN insplan p ON cp.PlanNum=p.PlanNum " +

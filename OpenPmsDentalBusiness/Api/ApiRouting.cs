@@ -213,7 +213,7 @@ namespace OpenPmsDentalBusiness.Api {
 					arrayOperationIds=new[] { "searchEmailMessages","getEmailMessage","listEmailAttaches","listEmailContacts" };
 					break;
 				case ApiArea.Statements://READS-RECALLS, sections 4 and 5
-					arrayOperationIds=new[] { "getBillingList","getStatementEdit","listStatementMailings","previewStatementEmail","getStatementCsv" };
+					arrayOperationIds=new[] { "getStatement","getBillingList","getStatementEdit","listStatementMailings","previewStatementEmail","getStatementCsv" };
 					break;
 				case ApiArea.Recalls://READS-RECALLS, sections 1 to 3; READS-SETUP
 					arrayOperationIds=new[] { "getRecall","listRecallList","listRecallReminders","listReactivationList","getRecallUndoCount","listCommlogs","listRecordUses","listRecalls" };

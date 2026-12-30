@@ -5512,7 +5512,13 @@ namespace OpenPmsDentalBusiness{
 		public static Appointment AssignFieldsForOperatory(Appointment appointmentNow) {
 			Appointment appointment=appointmentNow.Copy();
 			Operatory operatory=Operatories.GetOperatory(appointment.Op);
-			List<Schedule> listSchedulesPeriod=Schedules.RefreshDayEdit(appointment.AptDateTime);
+			List<Schedule> listSchedulesPeriod;
+			if(Api.AppointmentsArea.AppointmentCalls.IsPlainReadOn()) {//PLAIN-READS: only the providers' hours count here
+				listSchedulesPeriod=Api.AppointmentsArea.ScheduleReads.ReadDay(appointment.AptDateTime.Date,new Api.AppointmentsArea.ScheduleScope(Providers.GetDeepCopy().Select(x => x.ProvNum),new long[0],0)).ListSchedules;
+			}
+			else {
+				listSchedulesPeriod=Schedules.RefreshDayEdit(appointment.AptDateTime);
+			}
 			long provNumDentAssigned=Schedules.GetAssignedProvNumForSpot(listSchedulesPeriod,operatory,false,appointment.AptDateTime);
 			long provNumHygAssigned=Schedules.GetAssignedProvNumForSpot(listSchedulesPeriod,operatory,true,appointment.AptDateTime);
 			//the section below regarding providers is overly wordy because it's copied from ContrAppt.pinBoard_MouseUp to make maint easier.

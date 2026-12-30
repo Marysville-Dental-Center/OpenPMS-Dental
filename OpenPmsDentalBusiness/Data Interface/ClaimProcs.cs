@@ -67,7 +67,13 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<decimal>(MethodBase.GetCurrentMethod(),claim);
 			}
-			List<Procedure> listProcedures=Procedures.GetCompleteForPats(new List<long> { claim.PatNum });
+			List<Procedure> listProcedures;
+			if(Api.Procs.ProcedureRows.IsOn()) {//PLAIN-READS: only the claim's are asked for, as no other counts
+				listProcedures=Procedures.GetManyProc(RefreshForClaims(new List<long> { claim.ClaimNum }).Select(x => x.ProcNum).Where(x => x>0).Distinct().ToList(),includeNote:false).FindAll(x => x.ProcStatus==ProcStat.C);
+			}
+			else {
+				listProcedures=Procedures.GetCompleteForPats(new List<long> { claim.PatNum });
+			}
 			List<ClaimProc> listClaimProcs=RefreshForClaim(claim.ClaimNum,listProcedures);
 			List<Adjustment> listAdjustments=Adjustments.GetForProcs(listProcedures.Select(x => x.ProcNum).ToList());
 			decimal totalPatPort=0;

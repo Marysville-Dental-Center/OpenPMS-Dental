@@ -17,6 +17,27 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 			return ApiRouting.IsReadRouted(ApiArea.Procedures);
 		}
 
+		///<summary>The patient's group notes that are not deleted, each with the numbers of what is attached to it.</summary>
+		public static List<ProcedureGroupNote> GetGroupNotes(long patNum) {
+			return patNum<=0 ? new List<ProcedureGroupNote>() : ProcedureCalls.Send<ProcedureGroupNoteList>(new ApiCall(ApiOperations.ListProcedureGroupNotes) {
+				Query=new[] { KeyValuePair.Create("PatNum",ProcedureCalls.ToText(patNum)) } }).Value!.Items;
+		}
+
+		///<summary>What is attached to them. The rows have no number of their own: the answer names the procedures only.</summary>
+		public static List<ProcGroupItem> GetGroupItems(long patNum) {
+			return ToGroupItems(GetGroupNotes(patNum));
+		}
+
+		public static List<ProcGroupItem> ToGroupItems(IEnumerable<ProcedureGroupNote> enumerableGroupNotes) {
+			return enumerableGroupNotes.SelectMany(x => x.ProcNums.Select(y => new ProcGroupItem { GroupNum=x.ProcNum,ProcNum=y })).ToList();
+		}
+
+		///<summary>Whether something of the patient's was completed, a broken or canceled visit aside.</summary>
+		public static bool HasCompleted(long patNum) {
+			List<long> listCodeNumsBroken=new[] { "D9986","D9987" }.Select(x => ProcedureCodes.GetCodeNum(x)).Where(x => x!=0).ToList();
+			return patNum>0 && ApiRows.List(new ProcedureFilter { PatNum=patNum }).Exists(x => x.ProcStatus==ProcStat.C && x.CodeNum!=0 && !listCodeNumsBroken.Contains(x.CodeNum));
+		}
+
 		///<summary>Null when there is none.</summary>
 		public static DbProcedure? Get(long procNum,bool hasNote) {
 			DbProcedure? procedure=ApiRows.Get<DbProcedure>(procNum);
