@@ -1029,6 +1029,107 @@ namespace OpenPmsApi.Tests {
 			Assert.IsTrue(listMessages.Any(x => x.Contains("What you entered is saved",StringComparison.Ordinal)),string.Join(" | ",listMessages));
 		}
 
+		///<summary>CLICKS: Save of a claim that waits to be sent brings its row and what the check found. Nothing else is waited for, neither the claim again nor the clearinghouses: every read is held back here, and the window
+		///closes all the same. What is missing is asked about as before.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void SaveOfAClaimThatWaits_WaitsForNothingButTheSave() {
+			bool isWaitedFor=false;
+			bool isClosed=false;
+			string screens="";
+			string asked="";
+			List<string> listMessages=WindowRig.Run(() => {
+				using ClaimRig claimRig=new ClaimRig(isApi:true);
+				claimRig.FactsOf(_claimEditDb.ClaimNumSent).Claim.ClaimStatus="W";
+				claimRig.FactsOf(_claimEditDb.ClaimNumSent).ClaimProcs.ForEach(x => x.Status=ClaimProcStatus.NotReceived);//else Save asks about them first
+				claimRig.Kit!.Server.Claims=new FakeClaimsApi();
+				claimRig.Kit.Server.Claims.Answer("saveClaimEdit",call => FakeClaimsApi.Json(200,new OpenPmsDentalBusiness.Api.Claim { ClaimNum=_claimEditDb.ClaimNumSent }));
+				ApiClaims.FuncGetSessionOverride=OpenPmsDentalBusiness.Api.Rows.ApiRows.FuncGetSessionOverride;
+				Func<ApiArea,bool>? funcIsRoutedBefore=ApiRouting.FuncIsRoutedOverride;
+				ApiRouting.FuncIsRoutedOverride=x => x==ApiArea.Claims;//its saves too
+				ApiClaims.FuncIsSendingTheApisOverride=() => true;
+				ApiClaims.FuncIsToSendValidationServedOverride=() => true;
+				try {
+					claimRig.Show(_claimEditDb.ClaimNumSent);
+					claimRig.Kit.Server.FuncScreen=(header,recordedRequest,answer) => {
+						screens+=header.Split('?')[0]+" ";
+						return new JsonObject { ["Operation"]="getClaimsToSend",["Result"]="There",["AsOf"]="s1.500",["Body"]=new JsonObject { ["Items"]=new JsonArray(ScreenPractice.ToNode(
+							new OpenPmsDentalBusiness.Api.ClaimToSend { ClaimNum=_claimEditDb.ClaimNumSent,ClaimStatus="W",MedType="Dental",NoSendElect="SendElect",CanSendElect=true,Ordinal=1,
+								ClearinghouseNum=claimRig.FactsOf(_claimEditDb.ClaimNumSent).HqClearinghouseNum,ClinicNum=claimRig.FactsOf(_claimEditDb.ClaimNumSent).Claim.ClinicNum,
+								Validation=new OpenPmsDentalBusiness.Api.ClaimValidation { ClaimNum=_claimEditDb.ClaimNumSent,CanSend=true } })) } }.ToJsonString();
+					};
+					claimRig.TakeCalls();
+					using ManualResetEventSlim manualResetEventSlim=new ManualResetEventSlim();
+					claimRig.Practice!.HoldReads=manualResetEventSlim;
+					bool isReleased=false;
+					using System.Threading.Timer timer=new System.Threading.Timer(_ => {
+						isReleased=true;
+						manualResetEventSlim.Set();
+					},null,10000,Timeout.Infinite);
+					WindowRig.Call(claimRig.Window,"butSave_Click");
+					isWaitedFor=Volatile.Read(ref isReleased);
+					asked=string.Join(", ",claimRig.TakeCalls());
+					manualResetEventSlim.Set();
+					claimRig.Practice.HoldReads=null;
+					isClosed=!claimRig.Window.Visible;
+				}
+				finally {
+					ApiClaims.FuncGetSessionOverride=null;
+					ApiRouting.FuncIsRoutedOverride=funcIsRoutedBefore;
+					ApiClaims.FuncIsSendingTheApisOverride=null;
+					ApiClaims.FuncIsToSendValidationServedOverride=null;
+				}
+			});
+			Assert.AreEqual("",string.Join(" | ",listMessages),"Asked: "+asked);
+			Assert.AreEqual("getClaimsToSend ",screens);
+			Assert.IsFalse(isWaitedFor,"The window waited for a read. Asked: "+asked);
+			Assert.IsTrue(isClosed);
+			Assert.IsTrue(asked.Split(", ").Count(x => x.StartsWith(CallOf(_claimEditDb.ClaimNumSent),StringComparison.Ordinal))<=1,"The claim once at most, behind the window. Asked: "+asked);
+			Assert.IsFalse(asked.Contains("learinghouse",StringComparison.Ordinal),asked);
+		}
+
+		///<summary>An import stores the payer's claim number while the window is open and shows none. Save goes with the claim as it was shown, is refused by its version, reads the claim once, and keeps the number.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void SaveAfterAnImportStoredThePayersNumber_KeepsIt_ThoughTheWindowDidNotReadFirst() {
+			const string NUMBER="SYN26123400001X";
+			string asked="";
+			List<string> listSaves=new List<string>();
+			List<string> listMessages=WindowRig.Run(() => {
+				using ClaimRig claimRig=new ClaimRig(isApi:true);
+				ClaimEditFacts claimEditFacts=claimRig.FactsOf(_claimEditDb.ClaimNumSent);
+				claimEditFacts.Claim.OrigRefNum="";
+				claimEditFacts.ClaimProcs.ForEach(x => x.Status=ClaimProcStatus.NotReceived);
+				claimRig.Kit!.Server.Claims=new FakeClaimsApi();
+				claimRig.Kit.Server.Claims.Answer("saveClaimEdit",call => {
+					listSaves.Add(call.IfMatch+" "+call.Body);
+					return call.IfMatch==claimEditFacts.ETag ? FakeClaimsApi.Json(200,new OpenPmsDentalBusiness.Api.Claim { ClaimNum=_claimEditDb.ClaimNumSent })
+						: FakeClaimsApi.Problem(412,"precondition_failed","The claim was changed",null,null,null);
+				});
+				ApiClaims.FuncGetSessionOverride=OpenPmsDentalBusiness.Api.Rows.ApiRows.FuncGetSessionOverride;
+				Func<ApiArea,bool>? funcIsRoutedBefore=ApiRouting.FuncIsRoutedOverride;
+				ApiRouting.FuncIsRoutedOverride=x => x==ApiArea.Claims;
+				try {
+					claimRig.Show(_claimEditDb.ClaimNumSent);
+					claimEditFacts.Claim=claimEditFacts.Claim.Copy();
+					claimEditFacts.Claim.OrigRefNum=NUMBER;//and nobody tells the window
+					claimEditFacts.ETag="\"imported\"";
+					claimRig.TakeCalls();
+					WindowRig.Call(claimRig.Window,"butSave_Click");
+					asked=string.Join(", ",claimRig.TakeCalls());
+				}
+				finally {
+					ApiClaims.FuncGetSessionOverride=null;
+					ApiRouting.FuncIsRoutedOverride=funcIsRoutedBefore;
+				}
+			});
+			Assert.AreEqual("",string.Join(" | ",listMessages),"Asked: "+asked);
+			Assert.AreEqual(2,listSaves.Count,"Refused, and sent again. "+string.Join(" / ",listSaves));
+			Assert.IsFalse(listSaves[0].Contains(NUMBER,StringComparison.Ordinal),"The window did not know it.");
+			StringAssert.StartsWith(listSaves[1],"\"imported\"");
+			StringAssert.Contains(listSaves[1],NUMBER);
+		}
+
 		///<summary>CLICKS: Save closes the window. The claim before it is the one shown, with its version; nothing is asked until a save goes out.</summary>
 		[TestMethod]
 		[Timeout(180000)]

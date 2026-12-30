@@ -94,8 +94,26 @@ namespace OpenPmsDental {
 		}
 		#endregion What is asked
 
-		///<summary>The claim as it is stored now: what the window's last save brought, the first time after it (CLICKS); else it is read.</summary>
+		///<summary>The payer's number as it is stored now. CLICKS: for Save through the API as it is shown, and nothing is asked: a claim that was changed since is refused by its version, and read then, and the save keeps the number
+		///that an import stored meanwhile (ClaimSeen.Merge).</summary>
+		private string GetOrigRefNumStored() {
+			Claim? claim=_isOkSave && IsReadThroughApi && IsClaimsAreaServedNow() && _claimEditScreen?.Shown!=null ? _claimEditScreen.Shown.Claim : Claims.GetClaim(_claim.ClaimNum);
+			return claim?.OrigRefNum??"";
+		}
+
+		///<summary>CLICKS: Save of a claim that waits to be sent brought its row of the claims to send in place of the claim: its status as it was stored then, and how much this program had written. Null: nothing came.</summary>
+		private (string claimStatus,long countWrites)? _claimStatusOfSave;
+
+		///<summary>The claim as it is stored now, for its status: what the window's last save brought, the first time after it (CLICKS); else it is read. The status that came with a save holds only while this program has
+		///written nothing since, a send for example. When another computer sends the claim meanwhile, what follows a send is done there.</summary>
 		private Claim? GetClaimAfterSave() {
+			(string claimStatus,long countWrites)? claimStatusOfSave=_claimStatusOfSave;
+			_claimStatusOfSave=null;
+			if(claimStatusOfSave!=null && claimStatusOfSave.Value.countWrites==DataConnectionBase.ProgramWrites.Count) {
+				Claim claim=_claim.Copy();
+				claim.ClaimStatus=claimStatusOfSave.Value.claimStatus;
+				return claim;
+			}
 			return IsReadThroughApi && _claimEditScreen!=null ? _claimEditScreen.GetNow()?.Claim.Copy() : Claims.GetClaim(_claim.ClaimNum);
 		}
 

@@ -4249,7 +4249,7 @@ namespace OpenPmsDental{
 			_claim.OrigRefNum=textOrigRefNum.Text;
 			if(_claim.OrigRefNum=="" && _origRefNumShown=="" && _claim.ClaimNum!=0) {
 				//Open PMS (CH-PAYERNUM): keep the payer's number a 277 or ERA import saved while the window was open (the save writes the whole row).
-				_claim.OrigRefNum=PayerClaimNumbers.GetForEditClaimSave(_claim.OrigRefNum,_origRefNumShown,Claims.GetClaim(_claim.ClaimNum)?.OrigRefNum??"");
+				_claim.OrigRefNum=PayerClaimNumbers.GetForEditClaimSave(_claim.OrigRefNum,_origRefNumShown,GetOrigRefNumStored());
 				_origRefNumShown=_claim.OrigRefNum;
 				textOrigRefNum.Text=_claim.OrigRefNum;
 			}
@@ -4781,7 +4781,8 @@ namespace OpenPmsDental{
 				//string warnings;
 				//string missingData=
 				Clearinghouse clearinghouseHq=ClearinghouseL.GetClearinghouseHq(claimSendQueueItemsArray[0].ClearinghouseNum);
-				Clearinghouse clearinghouseClin=ClaimL.GetClearinghouseForClinic(clearinghouseHq,_claim.ClinicNum);
+				bool isCheckedBySave=claimSendQueueItemsArray[0].ClaimValidationOfRow!=null;//CLICKS: GetMissingData takes what the API found with the save, and needs no clearinghouse for it
+				Clearinghouse clearinghouseClin=isCheckedBySave ? null : ClaimL.GetClearinghouseForClinic(clearinghouseHq,_claim.ClinicNum);
 				claimSendQueueItemsArray[0]=Eclaims.GetMissingData(clearinghouseClin,claimSendQueueItemsArray[0]);
 				if(!string.IsNullOrEmpty(claimSendQueueItemsArray[0].ErrorsPreventingSave)) {
 					MessageBox.Show(claimSendQueueItemsArray[0].ErrorsPreventingSave);
@@ -4799,6 +4800,9 @@ namespace OpenPmsDental{
 					return;
 				}
 				bool isAskedByProgram=!OpenPmsApiClearinghouse.IsSendingTheApis();//as in SendClaim
+				if(isCheckedBySave && (isAskedByProgram || IsNew)) {//only what follows here looks at it, and only then
+					clearinghouseClin=ClaimL.GetClearinghouseForClinic(clearinghouseHq,_claim.ClinicNum);
+				}
 				if(isAskedByProgram && XConnect.IsEnabled(clearinghouseClin)) {
 					//Open Dental 25.2: validation on save never blocks saving. A failed call gives a note; problems open the Claim Validation window.
 					ClaimL.ValidateXConnectAfterSave(_claim,clearinghouseClin);

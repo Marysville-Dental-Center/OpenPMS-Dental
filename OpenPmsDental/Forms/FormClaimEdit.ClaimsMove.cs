@@ -233,6 +233,7 @@ namespace OpenPmsDental {
 				dictClaimProcs[claimProc.ClaimProcNum].ClinicNum=_claim.ClinicNum;//ClaimProcs.UpdateClinicNumForClaim
 			}
 			string errorTextSave="";
+			_claimStatusOfSave=null;
 			bool isWaitingToSend=comboClaimStatus.SelectedIndex==_listClaimStatuses.IndexOf(ClaimStatus.WaitingToSend);
 			OpenPmsDentalBusiness.Api.ClaimsArea.ClaimToSendOfSave? claimToSendOfSave=_isOkSave && isWaitingToSend ? new OpenPmsDentalBusiness.Api.ClaimsArea.ClaimToSendOfSave() : null;
 			bool SaveClaim(System.Action? actionSaved) {
@@ -265,6 +266,7 @@ namespace OpenPmsDental {
 			ClaimSendQueueItem? claimSendQueueItem=claimToSendOfSave?.Item;
 			if(claimSendQueueItem!=null && (_claim.ClinicNum<=0 || claimSendQueueItem.ClinicNum==_claim.ClinicNum)) {//as Claims.GetQueueList
 				updateData.ListSendQueueItems=new[] { claimSendQueueItem };
+				_claimStatusOfSave=(claimSendQueueItem.ClaimStatus,DataConnectionBase.ProgramWrites.Count);
 				return updateData;
 			}
 			updateData.ListSendQueueItems=Claims.GetQueueList(_claim.ClaimNum,_claim.ClinicNum,0);
