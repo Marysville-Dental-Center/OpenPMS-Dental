@@ -158,7 +158,7 @@ namespace OpenPmsDentalBusiness {
 				}
 				//The family's procedures, once below all of its rows: those since its first prepayment, whichever provider that was for.
 				DateTime dateFirstOfFamily = groupFamily.Min(x => PIn.Date(x["DatePay"].ToString()));
-				listUnearnedProcsForGuar = listUnearnedProcsForGuar.Where(x => x.Proc.ProcDate >= dateFirstOfFamily).OrderBy(x => x.Proc.ProcDate).ToList();
+				listUnearnedProcsForGuar = listUnearnedProcsForGuar.Where(x => x.Proc.ProcDate >= dateFirstOfFamily).OrderBy(x => x.Proc.ProcDate).ThenBy(x => x.Proc.ProcNum).ToList();
 				foreach(UnearnedProc unearnedProc in listUnearnedProcsForGuar) {
 					DataRow newRow = retVal.NewRow();
 					string patName;

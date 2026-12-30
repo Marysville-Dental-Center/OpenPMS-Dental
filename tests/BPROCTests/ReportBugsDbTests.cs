@@ -810,6 +810,23 @@ namespace BPROCTests {
 			Assert.AreEqual("",Read(Unique("Another ")));
 		}
 
+		///<summary>The database gave them patient by patient, and otherwise for a user of some clinics.</summary>
+		[TestMethod]
+		public void UnearnedAllocation_ProceduresOfOneDay_StandInTheOrderInWhichTheyWereEntered() {
+			string lName="Alloc"+Guid.NewGuid().ToString("N").Substring(0,8);
+			Clinic clinic=ClinicT.CreateClinic(lName);
+			Patient guarantor=PatientT.CreatePatient(lName:lName,fName:"Ann",clinicNum:clinic.ClinicNum);
+			Patient child=PatientT.CreatePatient(lName:lName,fName:"Bob",clinicNum:clinic.ClinicNum,guarantor:guarantor.PatNum);
+			PaySplitT.CreatePrepayment(guarantor.PatNum,10,DATE);
+			foreach((Patient patient,double fee) in new[] { (child,11d),(guarantor,12),(child,13),(guarantor,14) }) {
+				ProcedureT.CreateProcedure(patient,"D0220",ProcStat.C,"",fee,DATE);
+			}
+			foreach(List<long> listClinicNums in new[] { new List<long>(),new List<long> { clinic.ClinicNum } }) {
+				DataTable table=RpUnearnedIncome.GetUnearnedAllocationData(listClinicNums,new List<long>(),new List<long>(),true,false);
+				Assert.AreEqual("11.00,12.00,13.00,14.00",string.Join(",",table.Select().Where(x => x["Patient"].ToString()!.Contains(lName)).Select(x => x["Fee"])));
+			}
+		}
+
 		[TestMethod]
 		public void UnearnedAllocation_WithProviders_ListsTheFamilysProceduresOnce_SinceItsFirstPrepayment() {
 			long provNumFirst=ProviderT.CreateProvider(Unique("z"));
