@@ -70,14 +70,14 @@ namespace OpenPmsApi.Tests {
 		public void ASave_BringsTheAccount() {
 			_rig.Practice.Add(5,10);
 			_rig.Open(5);
-			_rig.Kit.Api.Serve(ApiOperations.ClosePayPlan,_ => {
+			_rig.Kit.Api.Serve(ApiOperations.IssueNextPayPlanCharge,_ => {
 				_rig.Practice.Add(5,7);
 				_rig.Practice.Change();
 				return new JsonObject();
 			},_ => null!);//its version is in no document of the stand-in
 			int countAtFollower=0;
 			using(ApiSaveScope.For(_rig.Screen.Saved)) {
-				AppointmentCalls.Send<JsonObject>(new ApiCall(ApiOperations.ClosePayPlan) { PathValues=new Dictionary<string,long> { ["PayPlanNum"]=3 },IfMatch="\"1\"" });
+				AppointmentCalls.Send<JsonObject>(new ApiCall(ApiOperations.IssueNextPayPlanCharge) { PathValues=new Dictionary<string,long> { ["PayPlanNum"]=3 },IfMatch="\"1\"",Body=new JsonObject() });
 			}
 			_rig.Screen.WhenAllHere(() => countAtFollower=_rig.GetCharges().Length);//the handler's next line, before its thread can draw
 			Assert.AreEqual(0,_rig.ListDrawn.Count,"Drawn by the window's own thread only.");

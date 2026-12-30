@@ -370,3 +370,27 @@ SigMessage
 SigMessage?Acknowledged The buttons that are lit; the table holds little, and the program asks the same of the database
 SigMessage?OpenOrSince Lit, or sent or acknowledged since the last question
 SigMessage!save sent and acknowledged by operations of their own (createSigMessage, ackSigMessage, ackSigMessages, ackSigMessageButton)
+# Billing Options and Dunning Setup, and the sheets that an image stands on.
+Dunning
+Dunning!save saved by operations of its own
+Sheet
+Sheet?ImageDocNum The sheets that an image of the patient stands on
+Sheet?ImageMountNum The sheets that a mount stands on
+Sheet!save a sheet is saved with its fields by an operation of its own
+# The recalls of a patient, or some by their numbers.
+Recall
+Recall!save saved by operations of its own (docs/port-notes/SP-RECALL.md)
+# The EHR's lab orders with their results and images, and the codes that its windows look up.
+EhrLab
+EhrLab!save saved as a whole with its results
+EhrLab?OrderNumber The orders with this number of the placer or the filler
+EhrLab?OrderUniversalID With OrderNumber: of whose numbers it is
+EhrLabImage
+EhrLabImage!save saved with its lab order
+EhrLabResult
+EhrLabResult!save saved with its lab order
+EhrLabResult?PatNum The results of all of a patient's lab orders
+EhrCode
+EhrCode!save the codes come with the program; nobody changes them
+Ucum
+Ucum!save the units come with the code sets (Code System Importer)

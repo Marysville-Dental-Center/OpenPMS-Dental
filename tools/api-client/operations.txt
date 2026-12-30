@@ -386,7 +386,6 @@ createSupplementalClaimProc
 setPendingSupplementalClaimProc
 updateClaimProc
 deleteClaimProc
-createClaimTracking
 updateClaimTracking
 adjustInsuranceBenefits
 markClaimSent
@@ -420,13 +419,10 @@ listClaimPayments
 listClaimProcs
 listClaims
 createClaim
-updateClaim
-deleteClaim
 listClaimSnapshots
 getClaimSnapshot
 listClaimTrackings
 getClaimTracking
-deleteClaimTracking
 listClaimValCodeLogs
 createClaimValCodeLog
 getClaimValCodeLog
@@ -576,7 +572,6 @@ mergePatFieldPickItems
 getHL7DefWhole
 saveHL7Def
 deleteHL7Def
-updateHL7Msg
 setHL7MsgNote
 getImagingDeviceSettings
 saveImagingDeviceSettings
@@ -613,19 +608,14 @@ arriveAppointment
 changeProcedureStatuses
 clearTCodes
 completeAppointment
-completeProcedure
 confirmAppointment
 createCodeGroup
-createOrthoCase
-createOrthoPlanLink
-createOrthoProcLink
 createProcCodeNote
 createProcedure
 createProcedureCode
 createProcedureGroupNote
 createProcedures
 deleteOrthoCase
-deleteOrthoProcLink
 deleteProcCodeNote
 deleteProcMultiVisit
 deleteProcedure
@@ -642,8 +632,6 @@ saveProcedureNote
 setProceduresCpoe
 signProcedureNotes
 ungroupProcMultiVisits
-updateOrthoCase
-updateOrthoSchedule
 updateProcCodeNote
 updateProcedure
 updateProcedureCode
@@ -875,7 +863,6 @@ getLabCase
 getLaboratory
 getSchedule
 listAppointments
-listAsapAppointments
 listHistAppointments
 listScheduleBlocks
 lockAllAppointmentTimes
@@ -920,10 +907,8 @@ ensurePatientImageFolder
 # Treatment plans (docs/specs/api-treatment-plans.md, section 5).
 createProcTP
 createTreatPlan
-createTreatPlanAttach
 deleteProcTP
 deleteTreatPlan
-deleteTreatPlanAttach
 getProcTP
 getTreatPlan
 getTreatPlanAttach
@@ -938,7 +923,6 @@ signTreatPlan
 synchronizeTreatPlans
 updateProcTP
 updateTreatPlan
-updateTreatPlanAttach
 # Legacy Open Dental claims, sending (docs/specs/legacy-claims-sending.md, section 6); described, served with the feature ClaimsLegacySending.
 beginLegacyClaimSend
 finishLegacyClaimSend
@@ -1051,7 +1035,6 @@ updateCommlog
 deleteCommlog
 undoRecallCommlogs
 createAlertItem
-deleteAlertItem
 deleteAlertItems
 getMyAlertItems
 markAlertItemsRead
@@ -1091,8 +1074,6 @@ deleteImageDraw
 createImageAdjustPreset
 updateImageAdjustPreset
 deleteImageAdjustPreset
-createEhrLabImage
-deleteEhrLabImage
 adoptPatientFiles
 convertDocumentNote
 copyImages
@@ -1139,9 +1120,6 @@ createScreen
 updateScreen
 deleteScreen
 deleteEobAttach
-createEFormImportRule
-updateEFormImportRule
-deleteEFormImportRule
 addCaptureOriginal
 attachEob
 getEobAttach
@@ -1246,7 +1224,6 @@ getPayPlanWhole
 saveStaticPayPlan
 saveDynamicPayPlan
 deletePayPlan
-closePayPlan
 closePaidPayPlans
 removePayPlanProduction
 issueNextPayPlanCharge
@@ -1381,7 +1358,6 @@ closeFrontdeskKiosk
 checkFrontdeskKioskPassword
 # API-READS (docs/specs/api-reads.md, section 5): the account, the statements and the lists that staff work down, as whole screens; the addresses a mailbox knows, as a read by POST; several recalls' status in one save.
 getAccountModule
-getAccountServiceDateView
 listAppointmentWorklist
 listConfirmations
 listRecallList
@@ -1666,3 +1642,11 @@ listTrophyFoldersInUse
 getPatientDashboard
 # The payments of a patient or of some days.
 listPayments
+# The names of the records that stored texts name by number, and the lines of the audit trail that no save has.
+getRecordNames
+logAuditLines
+# One fee as the program looks it up.
+lookupFee
+# A patient's lab orders with how many results each has, and the reminder rules that apply to a patient.
+listEhrLabs
+listReminderRulesForPatient

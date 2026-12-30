@@ -202,6 +202,7 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 		public ApiRowField(Type typeRow,ApiRowColumn apiRowColumn) {
 			Column=apiRowColumn;
 			FieldInfo=TableColumns.GetField(typeRow,apiRowColumn.Name)
+				??TableColumns.GetFields(typeRow).SingleOrDefault(x => string.Equals(x.Name,apiRowColumn.Name,StringComparison.OrdinalIgnoreCase))//EhrLabResult.referenceRange: to the database it is one name too
 				??throw new InvalidOperationException(typeRow.Name+" has no field "+apiRowColumn.Name+".");
 			CrudColumnAttribute? crudColumnAttribute=FieldInfo.GetCustomAttribute<CrudColumnAttribute>();
 			_crudSpecialColType=crudColumnAttribute?.SpecialType??CrudSpecialColType.None;

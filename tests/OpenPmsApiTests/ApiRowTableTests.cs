@@ -66,8 +66,8 @@ namespace OpenPmsApi.Tests {
 			if(tableName!=apiRowTable.TableName) {
 				listProblems.Add(name+": the class is table "+tableName+", the specification's "+apiRowTable.TableName+".");
 			}
-			Dictionary<string,FieldInfo> dictFields=ApiRowTable.GetDbFields(apiRowTable.TypeRow).ToDictionary(x => x.Name,StringComparer.Ordinal);
-			foreach(string column in dictFields.Keys.Where(x => !apiRowTable.NotServed.ContainsKey(x) && !apiRowTable.Columns.Any(y => y.Name==x))) {
+			Dictionary<string,FieldInfo> dictFields=ApiRowTable.GetDbFields(apiRowTable.TypeRow).ToDictionary(x => x.Name,StringComparer.OrdinalIgnoreCase);//as the database: EhrLabResult.referenceRange
+			foreach(string column in dictFields.Keys.Where(x => !apiRowTable.NotServed.ContainsKey(x) && !apiRowTable.Columns.Any(y => string.Equals(y.Name,x,StringComparison.OrdinalIgnoreCase)))) {
 				listProblems.Add(name+"."+column+": a database column of the class ("+dictFields[column].FieldType.Name+") the specification does not have.");
 			}
 			foreach(string column in apiRowTable.NotServed.Keys.Where(x => !dictFields.ContainsKey(x))) {
@@ -136,6 +136,8 @@ namespace OpenPmsApi.Tests {
 					return type.IsEnum && type.GetCustomAttribute<FlagsAttribute>()!=null;
 				case ApiRowKind.Colour:
 					return type==typeof(Color);
+				case ApiRowKind.Interval:
+					return type==typeof(B.Interval);
 				default:
 					return false;
 			}

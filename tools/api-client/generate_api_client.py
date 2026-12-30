@@ -69,7 +69,7 @@ ENUM_NUMBERS = {"SheetFieldDef.TextAlign": {"Left": 0, "Center": 2, "Right": 1}}
 # The C# name of a schema whose own name is a table class of the program that most files use beside OpenPmsDentalBusiness.Api: the same
 # name there would make every such use ambiguous (SP-STMT: mergePatients answers with the Patient schema; PAYPLAN-PROJ:
 # listProjectedPayPlanCharges answers with PayPlanCharge; NAMES: RecordReference, the program's own in OpenPmsDentalBusiness).
-CLASS_NAMES = {"Patient": "ApiPatient", "PayPlanCharge": "ApiPayPlanCharge", "RecordReference": "ApiRecordReference",
+CLASS_NAMES = {"Patient": "ApiPatient", "PayPlanCharge": "ApiPayPlanCharge", "RecordReference": "ApiRecordReference", "AuditLine": "ApiAuditLine", "EhrLab": "ApiEhrLab",
                # API-READS: tables inside the answer of a whole screen.
                 "Account": "ApiAccount", "DocumentAdjust": "ApiDocumentAdjust", "Equipment": "ApiEquipment", "InsBlueBookLog": "ApiInsBlueBookLog", "MountItemGuide": "ApiMountItemGuide",
                 "Supplier": "ApiSupplier", "SupplyLot": "ApiSupplyLot", "Clearinghouse": "ApiClearinghouse",
@@ -832,6 +832,7 @@ class RowTables:
     def plain(self, schema, where):
         """The schema itself, with its one type and the enum's name (x-name)."""
         g = self.generator
+        schema = g.null_branch(schema) or schema  # a filter that may be null is the same filter
         node = g.resolve(schema)
         name = g.ref_name(schema)
         parts = node.get("allOf")

@@ -198,6 +198,10 @@ class RowTablesTests(unittest.TestCase):
         self.assertEqual([x[0] for x in row_tables.tables[0]["filters"]], ["Name", "ItemOrder"])
         self.assertIn("///<summary>the name or the shade begins with this text.</summary>", gen.render_filters(PIN, row_tables))
 
+    def test_a_filter_that_may_be_null_is_the_filter_itself(self):
+        filters = {"ItemOrder": ({"oneOf": [{"type": "integer"}, {"type": "null"}]}, says("ItemOrder", key="IdxItemOrder"))}
+        self.assertEqual([x[:2] for x in describe(with_filters(filters)).tables[0]["filters"]], [("ItemOrder", "long")])
+
     def test_a_filter_that_no_index_serves_is_not_made_unless_it_is_named(self):
         filters = {"Name": ({"type": "string"}, says("Name", key="none")), "ItemOrder": ({"type": "integer"}, says("ItemOrder", key="IdxItemOrder"))}
         row_tables = describe(with_filters(filters))

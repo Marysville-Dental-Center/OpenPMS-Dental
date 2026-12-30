@@ -71,6 +71,7 @@ OpenPmsDental/Resources/PrefInfos.xml	reports are received using the Open Dental
 OpenPmsDental/Resources/PrefInfos.xml	Note: Open Dental Cloud is Open Dental's hosted service and belongs to Open Dental	Names Open Dental Cloud, Open Dental's hosted offering, and says that it belongs to Open Dental and that this program does not ship it (the owner's answer, docs/port-notes/UI-BRAND.md section 10); not a self-reference
 OpenPmsDental/UIManagement/WpfConverter.cs	C:\\Development\\Versioned\\OpenDental\\	Developer-only text (log, exception for developers, designer property description, development path)
 OpenPmsDental/UIManagement/WpfConverter.cs	E:\\Documents\\GIT REPOS\\Versioned\\OpenDental\\	Developer-only text (log, exception for developers, designer property description, development path)
+OpenPmsDentalBusiness/Api/Generated/ApiRowTables.g.cs	OD	HL7 codes of the EHR lab orders: a discontinued order (table 0119) and a doctor of optometry (table 0203)
 OpenPmsDentalBusiness/Api/ReportsArea/ReportRuns.cs	OD	Start of the stored internal names of the standard reports (displayreport.InternalName), taken off to find the report; never shown as text
 OpenPmsDentalBusiness/Api/ProgramLinks/ProgramLinkRules.cs	opendental	Open Dental's own Podium integration name, refused as the practice's (OS-VENDOR; owner, 2026-12-12: the practice's own identifiers); not a self-reference
 OpenPmsDentalBusiness/Bridges/EHG_statements.cs	&UploaderName=OpenDental	Third-party bridge field or identifier that the vendor program expects
