@@ -58,15 +58,15 @@ namespace OpenPmsApi.Tests {
 
 		public JsonObject? ToChoose(long patNum,string chosenFor,Func<string,string> funcGetSmallVersion) {
 			return new JsonObject { ["PatNum"]=patNum,["Covers"]=new JsonObject { ["PatNums"]=new JsonArray(patNum) },
-				["Images"]=ScreenPractice.ToArray(ToRows(patNum,funcGetSmallVersion,isAllDocuments:chosenFor=="Medications").Select(ScreenPractice.ToNode)) };
+				["Images"]=ScreenPractice.ToArray(ToRows(patNum,funcGetSmallVersion,isAllDocuments:chosenFor=="Medications" || chosenFor=="Claim",isForClaim:chosenFor=="Claim").Select(ScreenPractice.ToNode)) };
 		}
 
-		private List<ImagesModuleRow> ToRows(long patNum,Func<string,string> funcGetSmallVersion,bool isAllDocuments=false) {
+		private List<ImagesModuleRow> ToRows(long patNum,Func<string,string> funcGetSmallVersion,bool isAllDocuments=false,bool isForClaim=false) {
 			List<ImagesModuleRow> listRows=Documents.FindAll(x => x.PatNum==patNum && (isAllDocuments || (x.MountItemNum==0 && x.ChartLetterStatus==0))).Select(x => new ImagesModuleRow {
 				DocNum=x.DocNum,DocCategory=x.DocCategory,DateCreated=ToTime(x.DateCreated),Description=x.Description,FileName=x.FileName,ImgType=x.ImgType.ToString(),IsSigned=x.Signature!="",
-				MountItemNum=x.MountItemNum==0 ? (long?)null : x.MountItemNum,ToothNumbers=x.ToothNumbers,HasSmallPicture=funcGetSmallVersion("D"+x.DocNum)!="",SmallPictureVersion=funcGetSmallVersion("D"+x.DocNum),
+				MountItemNum=x.MountItemNum==0 ? (long?)null : x.MountItemNum,ToothNumbers=isForClaim && x.ToothNumbers=="" ? MountItems.Find(y => y.MountItemNum==x.MountItemNum)?.ToothNumbers??"" : x.ToothNumbers,HasSmallPicture=funcGetSmallVersion("D"+x.DocNum)!="",SmallPictureVersion=funcGetSmallVersion("D"+x.DocNum),
 			}).ToList();
-			if(!isAllDocuments) {
+			if(!isAllDocuments || isForClaim) {
 				listRows.AddRange(Mounts.FindAll(x => x.PatNum==patNum).Select(x => new ImagesModuleRow { MountNum=x.MountNum,DocCategory=x.DocCategory,DateCreated=ToTime(x.DateCreated),
 					Description=x.Description,HasSmallPicture=funcGetSmallVersion("M"+x.MountNum)!="",SmallPictureVersion=funcGetSmallVersion("M"+x.MountNum) }));
 			}

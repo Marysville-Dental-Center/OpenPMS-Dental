@@ -755,10 +755,12 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		public static List<FileInfo> GetInfoForAttachments(List<ClaimAttach> listAttachments) {
 			List<FileInfo> listFileInfos=new List<FileInfo>();
 			for(int i=0;i<listAttachments.Count;i++) {
-				string attachmentPath=StoredFiles.GetAttachPath(listAttachments[i]);
+				string attachmentPath=Api.ClaimsArea.ClaimAttachStore.IsOn ? Api.ClaimsArea.ClaimAttachStore.MakeCopy(listAttachments[i].ClaimNum,listAttachments[i])//READS-RD6
+						??throw new ODException($"The file {listAttachments[i].DisplayedFileName} could not be found.")
+					: StoredFiles.GetAttachPath(listAttachments[i]);
 				//Mimics WebFormL.LoadImagesToSheetDef()
-				if((PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ && !File.Exists(attachmentPath)) ||
-					(CloudStorage.IsCloudStorage && !CloudStorage.FileExists(attachmentPath)))
+				if(!Api.ClaimsArea.ClaimAttachStore.IsOn && (PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ && !File.Exists(attachmentPath)) ||
+					(!Api.ClaimsArea.ClaimAttachStore.IsOn && CloudStorage.IsCloudStorage && !CloudStorage.FileExists(attachmentPath)))
 				{
 					throw new ODException($"The file {listAttachments[i].DisplayedFileName} could not be found in {attachmentPath}");
 				}

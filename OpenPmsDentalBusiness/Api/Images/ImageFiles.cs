@@ -222,7 +222,7 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 		}
 
 		///<summary>Of a stored name only a plain ending is used.</summary>
-		private static string GetExtension(string? fileName) {
+		internal static string GetExtension(string? fileName) {
 			int idx=fileName?.LastIndexOf('.')??-1;
 			string extension=idx<0 ? "" : fileName!.Substring(idx+1);
 			return extension.Length>0 && extension.Length<=10 && extension.All(char.IsAsciiLetterOrDigit) ? "."+extension.ToLowerInvariant() : ".bin";

@@ -260,7 +260,7 @@ Insurance Payment Fix (Database Maintenance) has its save (`fixInsurancePayments
 - The window opens with its frame and fills; Save, Send and Enter Payment are grey until the answer and the lock are there.
 - The openers' reads of claim, patient and family end, and the sentences for "claim deleted" and "patient gone" are said in one place.
 - The incomplete procedures that stop a new claim are in the rows; the read after the window is shown ends.
-- A claim's form is filled by the service and drawn by the program ([16](#16-a-claims-form-as-built)). The attachments' files come with their own piece.
+- A claim's form is filled by the service and drawn by the program ([16](#16-a-claims-form-as-built)). The attachments' files: [19](#19-the-files-of-a-claims-attachments-as-built).
 
 ## 11. The program's own bugs in these windows
 
@@ -353,16 +353,7 @@ Where the two ways differ on purpose:
 
 ## 17. The files of the program's own connections, recorded
 
-Whoever makes these files elsewhere compares them byte for byte with the program's: `tests/M2CLAIMFORMTests/Fixtures/LegacyClaims`, recorded by `LegacyClaimFilesTests` from the made-up claims of `LegacyClaimData`
-(`OPMS_LEGACY_CLAIMS_RECORD=1` writes them anew). Batch number 7; the date and time of the interchange, group and transaction are tokens, and today's date in Renaissance's files.
-
-- **X12 5010**, for each of the 16 receivers that get something of their own: a dental claim of the subscriber's, and one of a child's for the second plan after the first paid. Medical and institutional claims; a carrier
-  without an electronic ID; what the first plan paid at the claim's or the procedures' level only; a batch of two; the words for what a claim lacks.
-- **Renaissance:** a claim, one with eleven procedures (two files), a preauthorization, a batch of two.
-- **The Dutch format**, whose amounts follow the computer's region: under en-US and nl-NL.
-- **Bug fixed:** the prefix of a Dutch last name ("van der") went out with a space before it. And no file for Renaissance could be made at all: its form has places without an item, which the program took for items.
-
-X12 4010 has its record in `tests/GoldenOutputTests`.
+[CLAIM-GOLDEN](CLAIM-GOLDEN.md) has them: X12 5010, Renaissance and the Dutch format, each beside what it was made of, and the faults that were corrected. X12 4010 has its record in `tests/GoldenOutputTests`.
 
 ## 18. Insurance Claims as built
 
@@ -379,6 +370,22 @@ What staff will see differently once it is switched on: the lists come a moment 
 Still read from the database: what the checks need of the claims themselves (the providers' last days, attachments, XConnect), for the program's own connections; the carriers of the labels; a transaction that is opened from the history.
 
 The window does not use the lists of [READS-APPT](READS-APPT.md) that only say that something changed: today it already fills itself when an open send is settled, and what it does with claims goes by the claim and reads them again first.
+
+## 19. The files of a claim's attachments, as built
+
+`Api/Claims/ClaimAttachStore.cs` gives the API a file (`uploadClaimAttach`) and gets one (`getClaimAttachFile`, `getEobFile`); `Api/Claims/ClaimAttachPictureReads.cs` has the images to choose from; the windows use both through
+`ClaimAttachL`. Off in this build, where the attachments folder and the images folder are used as before. The files follow the claims' reading, the images to choose from follow the images'.
+
+- **A new attachment** is given to the API at once, before the claim is saved, and the claim gets the name that the API answers: Attach Images (images, a DICOM file's 8-bit copy, a text as a PDF, pages as pictures, the first
+  insurance's EOB pages), the perio chart, the narrative, a medical EOB. When the claim is not saved, the API takes the file away after some days; in the folder it stays for ever.
+- **Until the claim is saved** the window opens and exports a new file from its own memory: no claim names it yet. A claim's attachments have new numbers after each save, so one that is not found under its number is looked for by its stored name.
+- **Attach Images** reads its list for this claim (`getImagesToChoose` with `Claim`): the permission to see the claim is enough, no right to the Images module is needed. It shows "Loading..." or why there is no list. An image is
+  read whole when it is previewed or attached, with its crop, rotation, brightness and filters, as the Images module shows it.
+- **Open, Export, and the attachments of a Canadian claim** read the file into the program's temporary folder. What was sent to a clearinghouse and kept with the patient's images is found there by its name.
+
+What staff will see differently once it is switched on: "Storing the file..." and "Reading the file..." for a moment; Attach Images works on a computer that cannot reach the images folder, and where images are kept in the database.
+
+Still read from the database: which insurance payments of the first claim have EOB scans (`PrimaryEobs.GetPayments`), and the attachments that procedures carry onto a new claim while the claims area is the database's.
 
 ## Not read
 

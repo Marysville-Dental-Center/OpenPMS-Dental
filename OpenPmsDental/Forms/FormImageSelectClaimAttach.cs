@@ -10,6 +10,7 @@ using System.Threading;
 using System.Windows.Forms;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ClaimsArea;
 using OpenPmsDentalBusiness.Eclaims;
 using CodeBase;
 
@@ -78,6 +79,10 @@ namespace OpenPmsDental{
 			thumbnailPicker.FuncScaleF=x => LayoutManager.ScaleF(x);
 			thumbnailPicker.TextEmpty=Lan.g(this,"This patient has no pictures in the folders chosen for claims (Setup, Definitions, Image Categories).");
 			pictureBoxPreview.BackColor=UiTheme.SurfaceSubtle;
+			if(ClaimAttachPictureReads.IsOn) {//READS-RD6: no folder
+				_=Reads_FillAsync();//its own catch
+				return;
+			}
 			if(PrefC.AtoZfolderUsed!=DataStorageType.InDatabase) {
 				try {
 					_patFolder=ImageStore.GetPatientFolder(_patient,ImageStore.GetPreferredAtoZpath());
@@ -157,10 +162,10 @@ namespace OpenPmsDental{
 
 		///<summary>The patient's pictures under their folders (ClaimAttachPictures), as tiles without their thumbnails.</summary>
 		private List<UI.ThumbnailPicker.Group> BuildPictureGroups() {
-			List<Document> listDocuments=Documents.GetAllWithPat(PatNum).ToList();
-			//The mount positions of pictures in mounts, for their tooth numbers: the patient's mounts' items (read only when a picture is in one).
+			List<Document> listDocuments=_dictPictureRows==null ? Documents.GetAllWithPat(PatNum).ToList() : _dictPictureRows.Values.Select(x => x.Document).ToList();
+			//The mount positions of pictures in mounts, for their tooth numbers: the patient's mounts' items (read only when a picture is in one). The API's list has the numbers already.
 			Dictionary<long,MountItem> dictMountItems=new Dictionary<long,MountItem>();
-			if(listDocuments.Any(x => x.MountItemNum>0)) {
+			if(_dictPictureRows==null && listDocuments.Any(x => x.MountItemNum>0)) {
 				foreach(Mount mount in Mounts.GetPatientData(PatNum)) {
 					foreach(MountItem mountItem in MountItems.GetItemsForMount(mount.MountNum)) {
 						dictMountItems[mountItem.MountItemNum]=mountItem;
@@ -206,7 +211,8 @@ namespace OpenPmsDental{
 						return;
 					}
 					Document document=(Document)tile.Tag;
-					Bitmap bitmapFitted=await System.Threading.Tasks.Task.Run(() => MakeThumbnail(document,patFolder,sizePicture,colorBack),cancellationToken);
+					Bitmap bitmapFitted=_dictPictureRows==null ? await System.Threading.Tasks.Task.Run(() => MakeThumbnail(document,patFolder,sizePicture,colorBack),cancellationToken)
+						: await System.Threading.Tasks.Task.Run(() => Reads_MakeThumbnail(_dictPictureRows[document.DocNum],ClaimNum,sizePicture,colorBack),cancellationToken);
 					if(cancellationToken.IsCancellationRequested || IsDisposed) {
 						bitmapFitted?.Dispose();
 						return;
@@ -304,13 +310,14 @@ namespace OpenPmsDental{
 		private async System.Threading.Tasks.Task ShowPreviewAsync(Document document) {
 			int countPreview=++_countPreviews;
 			SetPreview(null);
-			if(document==null || _patFolder=="") {
+			if(document==null || (_patFolder=="" && _dictPictureRows==null)) {
 				return;
 			}
 			try {
 				string patFolder=_patFolder;
 				CancellationToken cancellationToken=_cancellationTokenSource.Token;
-				Bitmap bitmap=await System.Threading.Tasks.Task.Run(() => MakePreview(document,patFolder),cancellationToken);
+				Bitmap bitmap=_dictPictureRows==null ? await System.Threading.Tasks.Task.Run(() => MakePreview(document,patFolder),cancellationToken)
+					: await System.Threading.Tasks.Task.Run(() => Reads_MakePreview(PatNum,ClaimNum,document.DocNum),cancellationToken);
 				if(countPreview!=_countPreviews || IsDisposed || cancellationToken.IsCancellationRequested) {
 					bitmap?.Dispose();
 					return;
@@ -478,11 +485,15 @@ namespace OpenPmsDental{
 		///message and return if there are any errors with trying to save the passed in document.</summary>
 		private void SaveAttachment(Document document){
 			ImgTypeAttached=ClaimAttachKinds.GetKindOfDocument(document.ImgType,document.FileName);//CLAIM-ENCLOSURES-2
-			if(PrefC.AtoZfolderUsed==DataStorageType.InDatabase) {
+			if(ClaimAttachPictureReads.IsOn && IsAttachable(document.FileName)) {//READS-RD6. What isn't attachable is refused below, in the same words.
+				Reads_SaveAttachment(document);
+				return;
+			}
+			if(!ClaimAttachPictureReads.IsOn && PrefC.AtoZfolderUsed==DataStorageType.InDatabase) {
 				MsgBox.Show(this,"Error. Not using AtoZ images folder.");
 				return;
 			}
-			string patientfolder=ImageStore.GetPatientFolder(_patient,ImageStore.GetPreferredAtoZpath());
+			string patientfolder=ClaimAttachPictureReads.IsOn ? "" : ImageStore.GetPatientFolder(_patient,ImageStore.GetPreferredAtoZpath());
 			if(ClaimAttachDicom.IsDicomFileName(document.FileName)) {//CLAIM-DCM: an 8-bit JPEG copy is attached, never the DICOM file.
 				SaveAttachmentDicom(document,patientfolder);
 				return;
@@ -554,7 +565,11 @@ namespace OpenPmsDental{
 				return;
 			}
 			string extensionAttach=ClaimAttachImage.GetAttachExtension(document);
-			string displayedFileName=document.FileName;
+			AttachFile(document,arrayBytesAttach,extensionAttach,document.FileName);
+		}
+
+		///<summary>The image as the claim gets it: a text as a PDF and pages as pictures, where the claim wants that, then stored.</summary>
+		private void AttachFile(Document document,byte[] arrayBytesAttach,string extensionAttach,string displayedFileName) {
 			if(IsTextAsPdf && ClaimAttachFiles.IsText(document.FileName)) {
 				//CLAIM-FILES: a text file in the patient's images is attached as a PDF made from it
 				try {
@@ -590,6 +605,9 @@ namespace OpenPmsDental{
 		///<summary>Writes the attachment's bytes under a new name in the claim attachments folder (or cloud storage), sets ClaimAttachNew and adds
 		///it to ListAttached. False, after saying why, when it could not be written.</summary>
 		private bool WriteAttachment(byte[] arrayBytesAttach,string extensionAttach,string displayedFileName) {
+			if(ClaimAttachStore.IsOn) {//READS-RD6
+				return Reads_WriteAttachment(arrayBytesAttach,extensionAttach,displayedFileName,ImgTypeAttached,isPrimaryEob:false);
+			}
 			Random random=new Random();
 			string newName=DateTime.Now.ToString("yyyyMMdd")+"_"+DateTime.Now.TimeOfDay.Ticks.ToString()+random.Next(1000).ToString()
 				+extensionAttach;
@@ -629,7 +647,7 @@ namespace OpenPmsDental{
 		///PDF), saved in the claim attachments folder (or cloud storage) under a new name and shown as PrimaryEOB_&lt;date&gt;_&lt;pages&gt;p, which names no
 		///patient; added to ListAttached as a primary EOB. A failure shows a message and nothing of that payment is attached.</summary>
 		private void SaveEobAttachment(PrimaryEobPayment payment,List<PrimaryEobTag> listTags) {
-			if(PrefC.AtoZfolderUsed==DataStorageType.InDatabase) {
+			if(!ClaimAttachStore.IsOn && PrefC.AtoZfolderUsed==DataStorageType.InDatabase) {
 				MsgBox.Show(this,"Error. Not using AtoZ images folder.");
 				return;
 			}
@@ -647,6 +665,10 @@ namespace OpenPmsDental{
 				Logger.WriteLine("PRIMARY-EOB: the EOB pages of claim payment "+payment.ClaimPayment.ClaimPaymentNum+" were not joined: "+ex.GetType().Name,
 					"ClaimAttach");
 				MessageBox.Show(this,Lan.g(this,"The EOB pages could not be joined, so they were not attached.")+"\r\n"+ex.Message);
+				return;
+			}
+			if(ClaimAttachStore.IsOn) {//READS-RD6
+				Reads_WriteAttachment(primaryEobFile.FileBytes,primaryEobFile.Extension,primaryEobFile.DisplayedFileName,ImageType.Document,isPrimaryEob:true);
 				return;
 			}
 			Random random=new Random();
@@ -712,6 +734,10 @@ namespace OpenPmsDental{
 				return;
 			}
 			if(claimAttachDicomFile==null) {
+				return;
+			}
+			if(ClaimAttachStore.IsOn) {//READS-RD6
+				Reads_WriteAttachment(claimAttachDicomFile.FileBytes,ClaimAttachDicom.JpegExtension,claimAttachDicomFile.DisplayedFileName,ImgTypeAttached,isPrimaryEob:false);
 				return;
 			}
 			Random random=new Random();
@@ -1045,6 +1071,8 @@ namespace OpenPmsDental{
 			///<summary>PRIMARY-EOB: the attachment is a secondary claim's primary EOB, made from picked pages: Edit Claim ticks the EoB box and does not
 			///count it as a radiograph.</summary>
 			public bool IsPrimaryEob;
+			///<summary>READS-RD6: the file, when it was given to the OpenPMS API: the claim does not name it before it is saved. Null in the attachments folder.</summary>
+			public byte[] FileBytes;
 		}
 	}
 }

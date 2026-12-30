@@ -174,6 +174,10 @@ namespace OpenPmsDental {
 			}
 			ClaimAttach claimAttach=new ClaimAttach();
 			claimAttach=(ClaimAttach)gridMain.ListGridRows[e.Row].Tag;
+			if(OpenPmsDentalBusiness.Api.ClaimsArea.ClaimAttachPictureReads.IsOn) {//READS-RD6
+				ClaimAttachL.OpenSent(this,ClaimCur.PatNum,ClaimCur.ClaimNum,claimAttach);
+				return;
+			}
 			string patFolder=ImageStore.GetPatientFolder(PatientCur,ImageStore.GetPreferredAtoZpath());
 			string pathAndFileName=StoredFiles.TryGetPath(patFolder,claimAttach);
 			if(pathAndFileName==null) {

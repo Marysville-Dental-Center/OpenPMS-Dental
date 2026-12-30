@@ -13,6 +13,7 @@ using System.IO;
 using System.Linq;
 using CodeBase;
 using OpenPmsDentalBusiness.Api;
+using ClaimAttachStore=OpenPmsDentalBusiness.Api.ClaimsArea.ClaimAttachStore;
 
 namespace OpenPmsDentalBusiness {
 	///<summary>The question loop's asker for one request that may ask the medical EOB questions: the two codes asked as MedicalEobL asks them (the
@@ -131,6 +132,14 @@ namespace OpenPmsDentalBusiness {
 		///the program does. Throws ODException with the program's words, or the API's when it refuses (the copied file is removed again then).
 		///</summary>
 		public static void AttachFileRouted(long claimNum,string sourceFilePath,string displayedFileName) {
+			if(ClaimAttachStore.IsOn) {//READS-RD6
+				if(string.IsNullOrWhiteSpace(sourceFilePath) || !File.Exists(sourceFilePath)) {
+					throw new ODException(Lans.g("ClaimAttaches","File not found:")+" "+sourceFilePath);
+				}
+				AttachBytesRouted(claimNum,() => File.ReadAllBytes(sourceFilePath),Path.GetExtension(sourceFilePath),
+					string.IsNullOrWhiteSpace(displayedFileName) ? Path.GetFileName(sourceFilePath) : displayedFileName);
+				return;
+			}
 			if(FuncGetAttachPathOverride==null && PrefC.AtoZfolderUsed!=DataStorageType.LocalAtoZ) {
 				throw new ODException(Lans.g("ClaimAttaches","Claim attachments need the A to Z images folder."));
 			}
@@ -166,8 +175,25 @@ namespace OpenPmsDentalBusiness {
 			if(eobAttach==null) {
 				throw new ODException(Lans.g("ClaimAttaches","No EOB file."));
 			}
+			if(ClaimAttachStore.IsOn) {//READS-RD6
+				AttachBytesRouted(claimNumDental,() => ClaimAttachStore.ReadEobFile(eobAttach.EobAttachNum,int.MaxValue)??throw new ODException(Lans.g("ClaimAttaches","No EOB file.")),
+					Path.GetExtension(eobAttach.FileName),ClaimAttaches.MEDICAL_EOB_DISPLAY_PREFIX+Path.GetFileName(eobAttach.FileName));
+				return;
+			}
 			AttachFileRouted(claimNumDental,EobAttaches.GetPath(eobAttach.EobAttachNum),
 				ClaimAttaches.MEDICAL_EOB_DISPLAY_PREFIX+Path.GetFileName(eobAttach.FileName));
+		}
+
+		///<summary>The file given to the OpenPMS API, then its row on the claim. A file whose row was refused is taken away by the API after some days.</summary>
+		private static void AttachBytesRouted(long claimNum,Func<byte[]> funcRead,string extension,string displayedFileName) {
+			try {
+				string actualFileName=ClaimAttachStore.Give(claimNum,displayedFileName,extension,funcRead(),Guid.NewGuid());
+				ApiClaims.CreateClaimAttach(claimNum,actualFileName,displayedFileName,isMedicalEob:true);
+			}
+			catch(ApiException ex) {
+				ApiLog.Write("READS-RD6: an EOB was not attached to claim "+claimNum.ToString(CultureInfo.InvariantCulture)+": "+ex.ToLogLine());
+				throw new ODException(ClaimsAreaRouted.GetPlainText(ex),ex);
+			}
 		}
 
 		///<summary>The files picked during a request's questions, attached after it succeeded (AttachFileRouted, the displayed name "MedicalEOB_"

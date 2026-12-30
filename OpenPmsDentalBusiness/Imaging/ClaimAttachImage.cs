@@ -29,6 +29,16 @@ namespace OpenPmsDentalBusiness {
 			if(document==null) {
 				return false;
 			}
+			return HasOwnSettings(document)
+				|| HasAdjustFilters(document);
+		}
+
+		///<summary>For a caller that has the document's saved adjust filters, or null for none.</summary>
+		public static bool HasImageSettings(Document document,ImageAdjustSettings imageAdjustSettings) {
+			return document!=null && (HasOwnSettings(document) || (imageAdjustSettings!=null && !imageAdjustSettings.IsNeutral()));
+		}
+
+		private static bool HasOwnSettings(Document document) {
 			return document.CropH!=0
 				|| document.CropW!=0
 				|| document.CropX!=0
@@ -36,8 +46,7 @@ namespace OpenPmsDentalBusiness {
 				|| document.DegreesRotated!=0
 				|| document.IsFlipped
 				|| document.WindowingMax!=0
-				|| document.WindowingMin!=0
-				|| HasAdjustFilters(document);
+				|| document.WindowingMin!=0;
 		}
 
 		///<summary>True when the document has saved adjust filters (IMG-P3), so its attachment is the filtered copy, as the module shows it.</summary>
@@ -71,9 +80,18 @@ namespace OpenPmsDentalBusiness {
 		///<summary>The extension of the attached file for the document: its own, except for an edited image whose format cannot be written, which is
 		///attached as PNG (PngExtension), so the extension always says what the file holds.</summary>
 		public static string GetAttachExtension(Document document) {
+			return GetAttachExtension(document,HasImageSettings(document));
+		}
+
+		///<summary>For a caller that has the document's saved adjust filters, or null for none.</summary>
+		public static string GetAttachExtension(Document document,ImageAdjustSettings imageAdjustSettings) {
+			return GetAttachExtension(document,HasImageSettings(document,imageAdjustSettings));
+		}
+
+		private static string GetAttachExtension(Document document,bool hasImageSettings) {
 			string fileName=document?.FileName??"";
 			string extension=Path.GetExtension(fileName);
-			if(!HasImageSettings(document) || !ImageHelper.HasImageExtension(fileName)) {
+			if(!hasImageSettings || !ImageHelper.HasImageExtension(fileName)) {
 				return extension;
 			}
 			if(GetImageFormat(fileName).Guid==ImageFormat.Png.Guid && GetExtensionLower(fileName)!=".png") {

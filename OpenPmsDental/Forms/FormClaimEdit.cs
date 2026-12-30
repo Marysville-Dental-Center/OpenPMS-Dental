@@ -14,6 +14,8 @@ using OpenPmsDentalStorage.Core;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Crud;
 using OpenPmsDentalBusiness.Eclaims;
+using ClaimAttachPictureReads=OpenPmsDentalBusiness.Api.ClaimsArea.ClaimAttachPictureReads;
+using ClaimAttachStore=OpenPmsDentalBusiness.Api.ClaimsArea.ClaimAttachStore;
 
 namespace OpenPmsDental{
 	///<summary></summary>
@@ -1313,6 +1315,10 @@ namespace OpenPmsDental{
 			}
 			if(!doSaveToImagingModule) {
 				MsgBox.Show(this,$"Not allowed to view attachment. Attachments can only be viewed when the 'Save Attachments to Imaging Module' preference is set.\r\n\r\nThis preference can be found by going to Setup > Family / Insurance > Clearinghouses and then selecting a clearinghouse.");
+				return;
+			}
+			if(ClaimAttachPictureReads.IsOn) {//READS-RD6
+				ClaimAttachL.OpenSent(this,_claim.PatNum,_claim.ClaimNum,claimAttach);
 				return;
 			}
 			string patFolder=ImageStore.GetPatientFolder(_patient,ImageStore.GetPreferredAtoZpath());
@@ -2895,6 +2901,10 @@ namespace OpenPmsDental{
 		}
 
 		private void butAttachPerioHelper() {
+			if(ClaimAttachStore.IsOn) {//READS-RD6
+				Reads_AttachPerio();
+				return;
+			}
 			//Patient PatCur=Patients.GetPat(PatNum);
 			if(PrefC.AtoZfolderUsed==DataStorageType.InDatabase) {
 				MsgBox.Show(this,"Error. Not using AtoZ images folder.");
@@ -2960,14 +2970,21 @@ namespace OpenPmsDental{
 				}
 			}
 			for(int i=0;i<_claim.Attachments.Count;i++){
-				string curAttachPath=StoredFiles.TryGetAttachPath(_claim.Attachments[i]);
+				string curAttachPath=ClaimAttachStore.IsOn ? Reads_MakeAttachCopy(_claim.Attachments[i]) : StoredFiles.TryGetAttachPath(_claim.Attachments[i]);
+				if(ClaimAttachStore.IsOn && curAttachPath==null) {
+					return;//it was said
+				}
 				string newFilePath=ODFileUtils.CombinePaths(claimAttachExportPath,
 					_patient.FName+_patient.LName+_patient.PatNum+"_"+i+Path.GetExtension(_claim.Attachments[i].ActualFileName));
-				if(curAttachPath==null || !FileAtoZ.Exists(curAttachPath)) {
+				if(!ClaimAttachStore.IsOn && (curAttachPath==null || !FileAtoZ.Exists(curAttachPath))) {
 					MessageBox.Show(Lan.g(this,"The attachment file")+" "+(curAttachPath??_claim.Attachments[i].DisplayedFileName)+" "+Lan.g(this,"has been moved, deleted or is inaccessible."));
 					return;
 				}
 				try {
+					if(ClaimAttachStore.IsOn) {
+						File.Copy(curAttachPath,newFilePath);
+						continue;
+					}
 					FileAtoZ.Copy(curAttachPath,newFilePath,FileAtoZSourceDestination.AtoZToLocal,"Downloading file...");
 				}
 				catch {
@@ -3005,6 +3022,7 @@ namespace OpenPmsDental{
 		private void AttachImages(List<PrimaryEobPayment> listPrimaryEobPayments) {
 			using FormImageSelectClaimAttach formImageSelectClaimAttach=new FormImageSelectClaimAttach();
 			formImageSelectClaimAttach.PatNum=_claim.PatNum;
+			formImageSelectClaimAttach.ClaimNum=_claim.ClaimNum;
 			formImageSelectClaimAttach.ListPrimaryEobPayments=listPrimaryEobPayments;
 			//CLAIM-FILES (owner, 2026-12-20): PDF, Word and text files for every claim, as Canadian attachments allowed; text as a PDF
 			formImageSelectClaimAttach.CanAttachTxt=true;
@@ -3033,6 +3051,7 @@ namespace OpenPmsDental{
 					}
 				}
 				_claim.Attachments.Add(attachedPicture.ClaimAttach);
+				Reads_KeepAttachFile(attachedPicture.ClaimAttach,attachedPicture.FileBytes);
 				if(attachedPicture.IsPrimaryEob) {
 					//PRIMARY-EOB: the EoB box is ticked; an EOB is no radiograph, and the API takes it by its name, so no image type is recorded.
 					checkAttachEoB.Checked=true;
@@ -3062,6 +3081,7 @@ namespace OpenPmsDental{
 		private void butCanadianAttachAdd_Click(object sender,EventArgs e) {
 			using FormImageSelectClaimAttach formImageSelectClaimAttach=new FormImageSelectClaimAttach();
 			formImageSelectClaimAttach.PatNum=_claim.PatNum;
+			formImageSelectClaimAttach.ClaimNum=_claim.ClaimNum;
 			formImageSelectClaimAttach.CanAttachTxt=true;
 			formImageSelectClaimAttach.CanAttachDoc=true;
 			formImageSelectClaimAttach.CanAttachPdf=true;
@@ -3071,6 +3091,7 @@ namespace OpenPmsDental{
 			}
 			foreach(FormImageSelectClaimAttach.AttachedPicture attachedPicture in formImageSelectClaimAttach.ListAttached) {//FB-4c: one or several
 				_claim.Attachments.Add(attachedPicture.ClaimAttach);
+				Reads_KeepAttachFile(attachedPicture.ClaimAttach,attachedPicture.FileBytes);
 			}
 			FillAttachments();
 		}
@@ -3109,6 +3130,10 @@ namespace OpenPmsDental{
 		}
 
 		private void OpenAttachment(ClaimAttach claimAttach) {
+			if(ClaimAttachStore.IsOn) {//READS-RD6
+				ClaimAttachL.Open(this,_claim.ClaimNum,claimAttach,Reads_GetAttachFileNew(claimAttach));
+				return;
+			}
 			string path=StoredFiles.TryGetAttachPath(claimAttach);
 			if(path==null) {
 				MessageBox.Show(this,StoredFiles.TextNotUsed);

@@ -239,7 +239,7 @@ namespace OpenPmsDentalBusiness.Api {
 						"listInsSubs","listPatPlans","getProcedureInsuranceHistoryEdit","listInsPendings","listPatients","listInsVerifyWorklist" };
 					break;
 				case ApiArea.Claims://READS-RD6, part 2; READS-INSPAY
-					arrayOperationIds=new[] { "getClaimEdit","getClaimsToSend","getClaimHistory","getClaimPaymentEdit","listInsurancePayments","listOutstandingClaims" };
+					arrayOperationIds=new[] { "getClaimEdit","getClaimsToSend","getClaimHistory","getClaimAttachFile","uploadClaimAttach","getEobFile","getClaimPaymentEdit","listInsurancePayments","listOutstandingClaims" };
 					break;
 				case ApiArea.Ledger://READS-ACCOUNT and READS-INSPAY; READS-SETUP
 					arrayOperationIds=new[] { "getAccountModule","getDepositList","getDepositWhole","getNewDepositEdit","listPayPlanTemplates","listPayTerminals","listRepeatCharges","listCreditCards" };

@@ -129,6 +129,11 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 			return ImagesTable.Make(Read(imageAccess),PrefC.GetBool(PrefName.ImagingOrderDescending));
 		}
 
+		///<summary>The patient's documents for a claim's attachments, those in mounts too, each with its teeth, or those of its place in the mount.</summary>
+		public static List<ImagesModuleRow> GetForClaim(ImageAccess imageAccess) {
+			return Read(imageAccess).Where(x => x.DocNum>0).ToList();
+		}
+
 		///<summary>The patient's documents for a list of medications, those in mounts and the chart letters too, as Documents.GetAllWithPat gives them: by date.</summary>
 		public static List<ImagesModuleRow> GetForMedications(long patNum) {
 			return Read(new ImageAccess(ImageChosenFor.Medications,patNum)).Where(x => x.DocNum>0).ToList();

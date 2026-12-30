@@ -220,7 +220,16 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		public static byte[]? ReadScanBytes(EobAttach eobAttach,out string refusal) {
 			refusal="";
 			byte[]? arrayBytes;
-			if(PrefC.AtoZfolderUsed==DataStorageType.InDatabase) {
+			if(Api.ClaimsArea.ClaimAttachStore.IsOn) {//READS-RD6
+				try {
+					arrayBytes=Api.ClaimsArea.ClaimAttachStore.ReadEobFile(eobAttach.EobAttachNum,MAX_SCAN_BYTES);
+				}
+				catch(Api.ApiException ex) {
+					refusal="the OpenPMS API did not give it: "+ex.ToLogLine();
+					return null;
+				}
+			}
+			else if(PrefC.AtoZfolderUsed==DataStorageType.InDatabase) {
 				string rawBase64=eobAttach.RawBase64??"";
 				if((long)rawBase64.Length/4*3>MAX_SCAN_BYTES) {
 					refusal="larger than "+MAX_SCAN_BYTES.ToString(CultureInfo.InvariantCulture)+" bytes";

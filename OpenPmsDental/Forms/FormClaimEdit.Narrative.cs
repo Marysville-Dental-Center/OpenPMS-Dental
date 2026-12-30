@@ -19,6 +19,7 @@ using OpenPmsDentalBusiness.Api.Speech;
 using OpenPmsDentalBusiness.Eclaims;
 using Claim=OpenPmsDentalBusiness.Claim;
 using ClaimAttach=OpenPmsDentalBusiness.ClaimAttach;
+using ClaimAttachStore=OpenPmsDentalBusiness.Api.ClaimsArea.ClaimAttachStore;
 
 namespace OpenPmsDental {
 	public partial class FormClaimEdit {
@@ -123,6 +124,9 @@ namespace OpenPmsDental {
 
 		///<summary>Writes the file where every claim attachment is kept and adds it to the claim's list. False when the user cancelled an upload.</summary>
 		private bool Narrative_AddAttachment(byte[] arrayBytes,string extension,string displayedFileName) {
+			if(ClaimAttachStore.IsOn) {//READS-RD6
+				return Reads_AddAttachment(arrayBytes,extension,displayedFileName);
+			}
 			string fileName=DateTime.Now.ToString("yyyyMMdd",CultureInfo.InvariantCulture)+"_"+Guid.NewGuid().ToString("N")+extension;
 			string attachPath=EmailAttaches.GetAttachPath();
 			if(CloudStorage.IsCloudStorage) {
