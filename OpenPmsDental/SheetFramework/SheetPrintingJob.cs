@@ -48,6 +48,8 @@ namespace OpenPmsDental {
 		public long PrinterNumOverride=0;
 		///<summary>PRINT-LOG: what the audit trail says of the print. Null: the sheet itself (PrintedItem.OfSheet).</summary>
 		public PrintedItem PrintedItemOverride=null;
+		///<summary>The print is in the audit trail already: no line is written here.</summary>
+		public bool IsPrintEntered=false;
 		#endregion Fields
 
 		#region Properties
@@ -286,7 +288,7 @@ namespace OpenPmsDental {
 			ODprintout.InvalidMinDefaultPageWidth=0;
 			ODprintout.InvalidMinDefaultPageHeight=-1;//Disable page height test.
 			PrinterL.TryPrintOrDebugClassicPreview(pd_PrintPage,
-				PrintedItemOverride??PrintedItem.OfSheet(sheet),
+				IsPrintEntered ? null : PrintedItemOverride??PrintedItem.OfSheet(sheet),
 				printSituation:sit,
 				margins:new Margins(0,0,0,0),
 				printoutOrigin:PrintoutOrigin.AtMargin,

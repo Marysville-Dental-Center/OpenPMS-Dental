@@ -550,6 +550,33 @@ namespace BPROCTests {
 			Assert.AreEqual(shown,MessageTextShown.GetShown(text,etransSameMessage),"One 837 holds all claims of its batch.");
 		}
 
+		///<summary>Raw Message of an ERA: the patients and the subscribers of the claims that its payments were matched with, those of another payment of the same message too. One taken off its claim names nobody.</summary>
+		[TestMethod]
+		public void AnEra_IsMaskedByThePersonsOfItsMatchedClaims() {
+			SignInWithoutTheRights();
+			Patient patientOther=PatientT.CreatePatient(lName:"Sample",fName:"Lee",birthDate:new DateTime(1950,11,2));
+			InsSub insSub=new InsSub { Subscriber=_patient.PatNum,SubscriberID="W1",PlanNum=0,BenefitNotes="",SubscNote="" };
+			InsSubs.Insert(insSub);
+			Claim claim=new Claim { PatNum=patientOther.PatNum,InsSubNum=insSub.InsSubNum,ClaimStatus="S",ClaimType="P",DateService=new DateTime(2026,12,1) };
+			Claims.Insert(claim);
+			string text="ISA*SYNTHETIC~NM1*QC*1*SAMPLE*JANE****MI*000451234~DTM*232*19840317~DTM*233*20261201~NM1*QC*1*SAMPLE*LEE****MI*W19501102~";
+			EtransMessageText etransMessageText=new EtransMessageText { MessageText=text };
+			EtransMessageTexts.Insert(etransMessageText);
+			Etrans[] arrayEtranss=Enumerable.Range(0,2).Select(x => new Etrans { Etype=EtransType.ERA_835,EtransMessageTextNum=etransMessageText.EtransMessageTextNum,DateTimeTrans=DateTime.Now,Note="",AckCode="" }).ToArray();
+			foreach(Etrans etrans in arrayEtranss) {
+				Etranss.Insert(etrans);
+			}
+			Etrans835Attaches.Insert(new Etrans835Attach { EtransNum=arrayEtranss[0].EtransNum,ClaimNum=0,ClpSegmentIndex=3,DateTimeEntry=DateTime.Now });
+			Assert.AreEqual(0,Etranss.GetPersons(arrayEtranss[0]).Count);
+			Etrans835Attaches.Insert(new Etrans835Attach { EtransNum=arrayEtranss[1].EtransNum,ClaimNum=claim.ClaimNum,ClpSegmentIndex=9,DateTimeEntry=DateTime.Now });
+			foreach(Etrans etrans in arrayEtranss) {
+				CollectionAssert.AreEquivalent(new[] { _patient.PatNum,patientOther.PatNum },Etranss.GetPersons(etrans).Select(x => x.PatNum).ToArray());
+				string shown=MessageTextShown.GetShown(text,etrans);
+				Assert.IsFalse(shown.Contains("000451234") || shown.Contains("19840317"),shown);
+				StringAssert.Contains(shown,"20261201");
+			}
+		}
+
 		///<summary>Masked away from the window's thread and once, however often it is opened; at once for a user with both rights.</summary>
 		[TestMethod]
 		public void AMessage_IsMaskedOnce_AwayFromTheWindow() {
@@ -672,7 +699,7 @@ namespace BPROCTests {
 			});
 			foreach((string file,int count) in new[] { ("FormEtrans835Edit.cs",1),("FormEtrans277Edit.cs",1),("FormEtrans270Edit.cs",2) }) {
 				string source=File.ReadAllText(TestDb.FindRepoFile(Path.Combine("OpenPmsDental","Forms",file)));
-				Assert.AreEqual(count,Regex.Matches(source,@"new MessageShown\((MessageText835,null|_msgText(Ack)?,EtransCur)[,)]").Count,file);
+				Assert.AreEqual(count,Regex.Matches(source,@"new MessageShown\((MessageText835,IsReadThroughApi \? null : EtransCur|_msgText(Ack)?,EtransCur)[,)]").Count,file);
 				Assert.IsFalse(source.Contains("new MsgBoxCopyPaste(_") || source.Contains("new MsgBoxCopyPaste(MessageText"),file);
 			}
 		}

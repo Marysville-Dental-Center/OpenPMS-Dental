@@ -46,6 +46,12 @@ namespace OpenPmsDental {
 			sheetPrintingJob.Print(sheet);
 		}
 
+		///<summary>An electronic EOB, or one claim of it. x835: as it was read for the print (EraL.GetForPaper): the OpenPMS API may have entered the print with the reading.</summary>
+		public static void PrintEra(Sheet sheet,X835 x835,bool isPreviewMode) {
+			SheetPrintingJob sheetPrintingJob=new SheetPrintingJob { IsPrintEntered=x835.IsPrintEntered };
+			sheetPrintingJob.Print(sheet,isPreviewMode:isPreviewMode);
+		}
+
 		///<Summary>DataSet should be prefilled with AccountModules.GetAccount() before calling this method if printing a statement.  Returns null if document failed to print.</Summary>
 		public static void Print(Sheet sheet,DataSet dataSet,int copies=1,bool isRxControlled=false,Statement stmt=null,MedLab medLab=null,
 			bool isPrintDocument=true,bool isPreviewMode=false,bool isPrintRemote=false,long printerNumOverride=0)

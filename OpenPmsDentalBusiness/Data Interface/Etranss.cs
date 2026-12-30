@@ -213,7 +213,7 @@ namespace OpenPmsDentalBusiness{
 		}
 
 		///<summary>PII-MASK: the persons whose values the texts of this transaction may hold, with their Social Security numbers and birth dates only: the patients and the subscribers of its claim, of every claim that was sent with it in one message or was
-		///answered by the same acknowledgment, and of the claims that it answers when it is itself an acknowledgment, a claim status response or a report. By the indexes of etrans.</summary>
+		///answered by the same acknowledgment, of the claims that it answers when it is itself an acknowledgment, a claim status response or a report, and of the claims an ERA's payments were matched with. By the indexes of etrans and etrans835attach.</summary>
 		public static List<Patient> GetPersons(Etrans etrans) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Patient>>(MethodBase.GetCurrentMethod(),etrans);
@@ -229,9 +229,17 @@ namespace OpenPmsDentalBusiness{
 			if(etrans.EtransMessageTextNum!=0) {
 				listConditions.Add("etrans.EtransMessageTextNum="+POut.Long(etrans.EtransMessageTextNum));
 			}
+			List<string> listConditionsEra=new List<string>();//a message with several payments has a transaction for each
+			if(etrans.EtransNum!=0) {
+				listConditionsEra.Add("etrans835attach.EtransNum="+POut.Long(etrans.EtransNum));
+			}
+			if(etrans.EtransMessageTextNum!=0) {
+				listConditionsEra.Add("etrans835attach.EtransNum IN (SELECT etrans.EtransNum FROM etrans WHERE etrans.EtransMessageTextNum="+POut.Long(etrans.EtransMessageTextNum)+")");
+			}
 			//The transaction's own values as they are given: a new one is in no table yet.
 			string transactions="SELECT "+POut.Long(etrans.PatNum)+" PatNum,"+POut.Long(etrans.ClaimNum)+" ClaimNum,"+POut.Long(etrans.InsSubNum)+" InsSubNum"
-				+string.Concat(listConditions.Select(x => " UNION SELECT etrans.PatNum,etrans.ClaimNum,etrans.InsSubNum FROM etrans WHERE "+x));
+				+string.Concat(listConditions.Select(x => " UNION SELECT etrans.PatNum,etrans.ClaimNum,etrans.InsSubNum FROM etrans WHERE "+x))
+				+string.Concat(listConditionsEra.Select(x => " UNION SELECT 0,etrans835attach.ClaimNum,0 FROM etrans835attach WHERE "+x));
 			string command="SELECT DISTINCT patient.PatNum,patient.SSN,patient.Birthdate FROM ("
 				+"SELECT trans.PatNum FROM ("+transactions+") trans"
 				+" UNION SELECT claim.PatNum FROM ("+transactions+") trans INNER JOIN claim ON claim.ClaimNum=trans.ClaimNum"

@@ -309,7 +309,8 @@ namespace OpenPmsDental {
 				}
 			}
 			long etransMessageTextNum=EtransCur.EtransMessageTextNum;
-			_messageShown??=new MessageShown(MessageText835,null,funcReadForPrint:IsReadThroughApi ? () => OpenPmsDentalBusiness.Api.ClaimsArea.EraReads.ReadMessageText(etransMessageTextNum,isForPrint:true) : (Func<string>)null);
+			//The persons of its claims (Etranss.GetPersons), also of the message's other payments; the API masks their values itself.
+			_messageShown??=new MessageShown(MessageText835,IsReadThroughApi ? null : EtransCur,funcReadForPrint:IsReadThroughApi ? () => OpenPmsDentalBusiness.Api.ClaimsArea.EraReads.ReadMessageText(etransMessageTextNum,isForPrint:true) : (Func<string>)null);
 			_messageShown.Open(this,isModal:false);//This window is just used to display information.
 		}
 
@@ -609,7 +610,7 @@ namespace OpenPmsDental {
 			Sheet sheet=SheetUtil.CreateSheet(SheetDefs.GetInternalOrCustom(SheetInternalType.ERA));
 			SheetParameter.GetParamByName(sheet.Parameters,"ERA").ParamValue=x835;//Required param
 			SheetFiller.FillFields(sheet);
-			SheetPrinting.Print(sheet,isPreviewMode:isPreviewMode);
+			SheetPrinting.PrintEra(sheet,x835,isPreviewMode);
 		}
 
 		private void butPreview_Click(object sender,EventArgs e) {

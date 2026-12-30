@@ -234,7 +234,7 @@ namespace OpenPmsDental {
 			SheetParameter.GetParamByName(sheet.Parameters,"ERA").ParamValue=x835;//Required param
 			SheetParameter.GetParamByName(sheet.Parameters,"IsSingleClaimPaid").ParamValue=true;//Value is null if not set
 			SheetFiller.FillFields(sheet);
-			SheetPrinting.Print(sheet,isPreviewMode:true);
+			SheetPrinting.PrintEra(sheet,x835,isPreviewMode:true);
 		}
 		
 	}

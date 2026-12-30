@@ -52,7 +52,7 @@ namespace OpenPmsDentalBusiness.Api.ClaimsArea {
 		}
 
 		public ApiNamedScreen? ToNamed() {
-			return ApiNamedScreen.Of(MakeCall(),typeof(JsonObject));
+			return IsForPrint ? null : ApiNamedScreen.Of(MakeCall(),typeof(JsonObject));//never beside a save: it would enter a print
 		}
 
 		///<summary>Whose claims they are the answer says (Covers).</summary>
@@ -108,6 +108,8 @@ namespace OpenPmsDentalBusiness.Api.ClaimsArea {
 			EraMessage eraMessage=ReadFacts<EraMessage>(jsonObjectMessage,"Message");
 			X835=OpenPmsDentalBusiness.X835.FromApi(Etrans,eraMessage,eraMessage.Claims.ConvertAll(MakeState));
 			X835.QuestionOfApi=eraQuestion;
+			//STAND-IN until getEraEdit.PrintEntered is in the client: an API without it writes no line, so the program does.
+			X835.IsPrintEntered=eraQuestion.IsForPrint && jsonObject["PrintEntered"] is JsonValue jsonValueEntered && jsonValueEntered.TryGetValue(out bool isPrintEntered) && isPrintEntered;
 		}
 
 		private EraClaimState MakeState(EraClaim eraClaim) {

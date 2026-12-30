@@ -151,6 +151,25 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(("0002 (2)","Synthetic words."),(eraRead.ListChoices.Single().TransactionSet,eraRead.ChoicesWords));
 		}
 
+		///<summary>One print, one line: the API's when it says so, else the program's. Never asked for beside a save.</summary>
+		[TestMethod]
+		public void APrint_IsEnteredOnce() {
+			JsonObject jsonObject=EraRig.MakeAnswer(EraRig.Read(EraRig.MESSAGE));
+			EraQuestion eraQuestionPrint=new EraQuestion(31,isForPrint:true);
+			Assert.IsFalse(new EraRead(eraQuestionPrint,jsonObject).X835!.IsPrintEntered,"An API that does not say it.");
+			jsonObject["PrintEntered"]=false;
+			Assert.IsFalse(new EraRead(eraQuestionPrint,jsonObject).X835!.IsPrintEntered);
+			jsonObject["PrintEntered"]=true;
+			X835 x835=new EraRead(eraQuestionPrint,jsonObject).X835!;
+			Assert.IsTrue(x835.IsPrintEntered && x835.Copy().IsPrintEntered);
+			Assert.IsFalse(new EraRead(_question,jsonObject).X835!.IsPrintEntered,"Not read for a print.");
+			Assert.IsNull(eraQuestionPrint.ToNamed());
+			foreach((string folder,string file) in new[] { ("Forms","FormEtrans835Edit.cs"),("Forms","FormEtrans835ClaimEdit.cs"),("Logic","EtransL.cs") }) {
+				string source=ClaimsReviewFailureTests.ReadSource("OpenPmsDental",folder,file);
+				Assert.IsTrue(source.Contains("SheetPrinting.PrintEra(sheet,x835") && !source.Contains("SheetPrinting.Print(sheet"),file);
+			}
+		}
+
 		[TestMethod]
 		public void TheQuestion_AndWhatIsMissing() {
 			string Ask(EraQuestion eraQuestion) => eraQuestion.MakeCall().PathValues!["EtransNum"]+"?"+string.Join("&",eraQuestion.MakeCall().Query!.Select(x => x.Key+"="+x.Value));

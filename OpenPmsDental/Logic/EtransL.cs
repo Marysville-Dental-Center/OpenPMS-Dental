@@ -27,7 +27,7 @@ namespace OpenPmsDental {
 			SheetParameter.GetParamByName(sheet.Parameters,"ERA").ParamValue=x835Copy;//Required param
 			SheetParameter.GetParamByName(sheet.Parameters,"IsSingleClaimPaid").ParamValue=true;//Value is null if not set
 			SheetFiller.FillFields(sheet);
-			SheetPrinting.Print(sheet,isPreviewMode:true);
+			SheetPrinting.PrintEra(sheet,x835Copy,isPreviewMode:true);
 		}
 
 		///<summary>Either shows a single ERA if all claimNums share a single ERA.

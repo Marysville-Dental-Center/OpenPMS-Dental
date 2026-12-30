@@ -42,6 +42,10 @@ namespace OpenPmsDentalBusiness {
 		[System.Xml.Serialization.XmlIgnore,Newtonsoft.Json.JsonIgnore]
 		public Api.ClaimsArea.EraQuestion? QuestionOfApi { get; internal set; }
 
+		///<summary>Read for a print that the API has entered in the Audit Trail with it (getEraEdit.PrintEntered): the program writes no line of its own.</summary>
+		[System.Xml.Serialization.XmlIgnore,Newtonsoft.Json.JsonIgnore]
+		public bool IsPrintEntered { get; internal set; }
+
 		///<summary>The payment as the API read it. listEraClaimStates: one for each claim of the message, in its order.</summary>
 		internal static X835 FromApi(Etrans etrans,EraMessage eraMessage,List<EraClaimState> listEraClaimStates) {
 			X835 x835=new X835 { EtransSource=etrans,_tranSetId=eraMessage.TransactionSet,_controlId=eraMessage.TransactionSet.Split(' ')[0],

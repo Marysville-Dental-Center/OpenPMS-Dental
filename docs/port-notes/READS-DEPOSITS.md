@@ -214,7 +214,7 @@ Off in this build (`InsurancePaymentReads.IsOn`), where the database is read and
 | ERA | `getEraEdit` | there at once, with "Loading..."; a claim that a colleague enters is marked by itself; the note that somebody types stays. Which payment it is, when a message has several, is asked in the window |
 | Find Claim Match | `getEraEdit` with `FindFor` | |
 | Raw message | `getEtransMessageText`, when somebody asks for it | masked on the screen, whole on paper |
-| Print and preview, of the ERA, a claim or a procedure | `getEraEdit` with `Print` | the numbers of the persons whole, for the paper only |
+| Print and preview, of the ERA, a claim or a procedure | `getEraEdit` with `Print` | the numbers of the persons whole, for the paper only. An answer with `PrintEntered` true has the print in the Audit Trail already, and the program writes no line; else it writes its own, as before |
 | Claim and procedure of an ERA (EOB) | nothing more | the names of the procedures are in the answer |
 | View ERA in Edit Claim and in the insurance payment | `getErasOfClaims` | |
 | The claims that a claim can be matched with | `getEraClaimChoices` | one question for a patient; the API looks for the patient by the name in the ERA |
