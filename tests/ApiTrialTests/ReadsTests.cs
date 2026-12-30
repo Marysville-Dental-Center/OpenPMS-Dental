@@ -180,11 +180,11 @@ INSERT INTO document (DocNum,Description,DateCreated,DocCategory,PatNum,FileName
   (8000004,'Without a category',@month,0,8000021,'sample4.png',2,0,'',0,'',0,0,0,0,0,0,0,'','','','None',0,0,'',0,0,0,'');
 INSERT INTO patient (PatNum,LName,FName,Guarantor,PriProv,ClinicNum) VALUES (8000031,'Example','Hal',8000031,1,6000001);
 INSERT INTO procedurelog (ProcNum,PatNum,ProcDate,DateEntryC,ProcFee,ProcStatus,ProvNum,ClinicNum,CodeNum,ToothNum,Surf) VALUES
-  (8000031,8000031,@month,@month,50,2,1,6000001,(SELECT MIN(CodeNum) FROM procedurecode WHERE LaymanTerm<>''),'3','MO'),(8000032,8000031,@month,@month,60,2,2,6000001,(SELECT MAX(CodeNum) FROM procedurecode),'',''),
-  (8000033,8000031,@month,@month,0,3,1,6000001,(SELECT CodeNum FROM procedurecode WHERE ProcCode='~GRP~'),'',''),(8000034,8000031,@month,@month,70,1,1,6000001,(SELECT MIN(CodeNum) FROM procedurecode WHERE LaymanTerm<>''),'14','B');
-INSERT INTO procgroupitem (ProcGroupItemNum,ProcNum,GroupNum) VALUES (8000001,8000032,8000033),(8000002,8000031,8000033);
-INSERT INTO procnote (ProcNoteNum,PatNum,ProcNum,EntryDateTime,UserNum,Note,SigIsTopaz,Signature,Signature2) VALUES (8000001,8000031,8000033,@month,1,'Sample note of both',0,'',''),
-  (8000002,8000031,8000031,@month,1,'Sample note',0,'',''),(8000003,8000031,8000031,@month + INTERVAL 1 HOUR,1,'Sample note, later',0,'','');
+  (8000041,8000031,@month,@month,50,2,1,6000001,(SELECT MIN(CodeNum) FROM procedurecode WHERE LaymanTerm<>''),'3','MO'),(8000042,8000031,@month,@month,60,2,2,6000001,(SELECT MAX(CodeNum) FROM procedurecode),'',''),
+  (8000043,8000031,@month,@month,0,3,1,6000001,(SELECT CodeNum FROM procedurecode WHERE ProcCode='~GRP~'),'',''),(8000044,8000031,@month,@month,70,1,1,6000001,(SELECT MIN(CodeNum) FROM procedurecode WHERE LaymanTerm<>''),'14','B');
+INSERT INTO procgroupitem (ProcGroupItemNum,ProcNum,GroupNum) VALUES (8000001,8000042,8000043),(8000002,8000041,8000043);
+INSERT INTO procnote (ProcNoteNum,PatNum,ProcNum,EntryDateTime,UserNum,Note,SigIsTopaz,Signature,Signature2) VALUES (8000001,8000031,8000043,@month,1,'Sample note of both',0,'',''),
+  (8000002,8000031,8000041,@month,1,'Sample note',0,'',''),(8000003,8000031,8000041,@month + INTERVAL 1 HOUR,1,'Sample note, later',0,'','');
 INSERT INTO perioexam (PerioExamNum,PatNum,ExamDate,ProvNum,DateTMeasureEdit,Note) VALUES (8000001,8000031,@month - INTERVAL 1 YEAR,1,@month,''),(8000002,8000031,@month,1,@month,'Sample exam');
 INSERT INTO periomeasure (PerioExamNum,SequenceType,IntTooth,ToothValue,MBvalue,Bvalue,DBvalue,MLvalue,Lvalue,DLvalue) VALUES (8000001,4,3,-1,3,2,3,4,3,4),(8000002,4,3,-1,3,3,3,5,3,4),(8000002,0,3,1,-1,-1,-1,-1,-1,-1),
   (8000002,5,1,1,-1,-1,-1,-1,-1,-1);
