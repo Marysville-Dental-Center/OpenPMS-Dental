@@ -243,6 +243,9 @@ namespace OpenPmsDentalBusiness{
 				return Meth.GetObject<List<Cvx>>(MethodBase.GetCurrentMethod(),searchText);
 			}
 			List<string> listSearchTokens=searchText.Split(' ').ToList();
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-CLINICAL: listCvxs has no search; the list is short
+				return ListApi(null).FindAll(x => listSearchTokens.All(y => DatabaseText.Contains(x.CvxCode,y) || DatabaseText.Contains(x.Description,y)));
+			}
 			string command=@"SELECT * FROM cvx WHERE ";
 			for(int i=0;i<listSearchTokens.Count;i++) {
 				if(i>0){

@@ -235,7 +235,7 @@ nothing but lists and answers that are routed already.
 
 - **Codes.** SNOMED CT, LOINC and ICD-10 codes of a section are asked for in one call before they are looked up, and a code that several places name is asked for once in a document (`CodeSystemReads.Remember`, `Prepare`). CPT and HCPCS have no question for several codes.
 - **Laboratory results** take their orders from one list, and the list of units is read once instead of for each number.
-- **Vaccine codes** come from `listCvxs`, which has no question for several codes: for a document the list is read whole, once, however many vaccines there are.
+- **Vaccine codes** come from `listCvxs`, which has no question for several codes: for a document the list is read whole, once, however many vaccines there are. The window CVX Codes searches in the same list (`Cvxs.GetBySearchText`): every word in the code or the description, whatever the capitals.
 - **Rows without an order** (allergies, problems, laboratory results) stand in the document by their numbers. The database gave them as they were stored, which is the same unless rows were deleted before.
 - **The patient of a received document** is found by `searchPatients`, with the program's own rule afterwards: the whole last and first name and the birthday; capitals, accents and the kind of apostrophe do not count, and an archived patient is not taken. The names stand in the body of
   the question, never in an address.

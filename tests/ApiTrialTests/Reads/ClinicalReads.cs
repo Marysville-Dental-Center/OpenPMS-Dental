@@ -37,11 +37,12 @@ namespace ApiTrialTests.Reads {
 							DashboardQuestion dashboardQuestion=new DashboardQuestion(patNum,sheetDefNum,Clinics.ClinicNum);//as the dashboard beside the module asks
 							return ShowDashboard(DashboardReads.Read(dashboardQuestion,ClinicalCalls.GetSession().Send<JsonObject>(dashboardQuestion.MakeCall()).Value!),sheetDefNum);
 						}))) };
-			yield return new ReadTrial(NAME+"vaccine codes one by one") { Covers=new[] { "Cvxs.GetByCode","Cvxs.GetOneFromDb","Cvxs.CodeExists","Cvxs.HasCodes","Cvxs.GetAll" },Operations=new[] { ApiOperations.ListCvxs },
+			yield return new ReadTrial(NAME+"vaccine codes one by one") { Covers=new[] { "Cvxs.GetByCode","Cvxs.GetOneFromDb","Cvxs.CodeExists","Cvxs.HasCodes","Cvxs.GetAll","Cvxs.GetBySearchText" },Operations=new[] { ApiOperations.ListCvxs },
 				Cases=x => {
 					using DataTable table=new DataConnection().GetTable("SELECT CvxCode FROM cvx WHERE CvxCode!='' ORDER BY CvxCode LIMIT 2");
 					string[] arrayCodes=table.Rows.Cast<DataRow>().Select(y => y[0].ToString()!).Append("NOCODE").ToArray();
-					return new[] { new ReadCase("all",() => string.Join(",",Cvxs.GetAll().Select(y => y.CvxNum).Order())+" "+Cvxs.HasCodes()) }.Concat(arrayCodes.Select(code => new ReadCase(code,
+					return new[] { new ReadCase("all",() => string.Join(",",Cvxs.GetAll().Select(y => y.CvxNum).Order())+" "+Cvxs.HasCodes()),
+						new ReadCase("by words",() => string.Join(" | ",new[] { "","vaccine","a 1" }.Select(y => string.Join(",",Cvxs.GetBySearchText(y).Select(z => z.CvxNum).Order())))) }.Concat(arrayCodes.Select(code => new ReadCase(code,
 						() => Cvxs.GetByCode(code)?.Description+" "+Cvxs.GetOneFromDb(code)?.CvxNum+" "+Cvxs.CodeExists(code))));
 				} };
 			yield return new ReadTrial(NAME+"races and ethnicities") { Covers=new[] { "PatientRaces.GetForPatient" },Operations=new[] { ApiOperations.ListPatientRaces },Rights=new[] { EnumPermType.FamilyModule },

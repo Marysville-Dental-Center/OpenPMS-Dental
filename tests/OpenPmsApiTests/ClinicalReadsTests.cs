@@ -477,8 +477,10 @@ namespace OpenPmsApi.Tests {
 				string expected=Describe();
 				Assert.AreEqual("T01=Sample vaccine; T01=Sample vaccine,T02=Other vaccine; ; ",expected);
 				string DescribeOne() => Cvxs.GetByCode("T02").Description+", "+Cvxs.GetOneFromDb("t01").Description+", "+(Cvxs.GetByCode("T99")==null)+", "+Cvxs.CodeExists("T01")+Cvxs.CodeExists("T99")+", "+Cvxs.HasCodes()+", "
-					+string.Join(",",Cvxs.GetAll().Where(x => x.CvxCode.StartsWith("T0",StringComparison.Ordinal)).Select(x => x.CvxCode).Order(StringComparer.Ordinal));
-				Assert.AreEqual("Other vaccine, Sample vaccine, True, TrueFalse, True, T01,T02",DescribeOne());
+					+string.Join(",",Cvxs.GetAll().Where(x => x.CvxCode.StartsWith("T0",StringComparison.Ordinal)).Select(x => x.CvxCode).Order(StringComparer.Ordinal))+"; "
+					+string.Join("; ",new[] { "sample","vaccine T0","T02 VACC","sample other","T0  other" }.Select(x => string.Join(",",Cvxs.GetBySearchText(x).Select(y => y.CvxCode).Order(StringComparer.Ordinal))));//the window CVX Codes: every word, in either column
+				const string EXPECTED="Other vaccine, Sample vaccine, True, TrueFalse, True, T01,T02; T01; T01,T02; T02; ; T02";
+				Assert.AreEqual(EXPECTED,DescribeOne());
 				AreaKit areaKit=MakeKit();
 				areaKit.Api.Serve(ApiOperations.ListCvxs,call => new JsonObject { ["Items"]=new JsonArray(new[] { ("T01","Sample vaccine"),("T02","Other vaccine") }.Where(x => string.Equals(call.Query.GetValueOrDefault("CvxCode",x.Item1),x.Item1,StringComparison.OrdinalIgnoreCase))
 					.Select((x,i) => (JsonNode)new JsonObject { ["CvxNum"]=i+1,["CvxCode"]=x.Item1,["Description"]=x.Item2,["IsActive"]="" }).ToArray()),["Next"]=null,["ServerDateTime"]="2026-03-04T10:00:00-08:00" });
@@ -489,7 +491,7 @@ namespace OpenPmsApi.Tests {
 				}
 				Assert.AreEqual(3,areaKit.TakeRequests().Count);
 				using(DatabaseGuard.On()) {
-					Assert.AreEqual("Other vaccine, Sample vaccine, True, TrueFalse, True, T01,T02",DescribeOne());
+					Assert.AreEqual(EXPECTED,DescribeOne());
 				}
 			}
 			finally {

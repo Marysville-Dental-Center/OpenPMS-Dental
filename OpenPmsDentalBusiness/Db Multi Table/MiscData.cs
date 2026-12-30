@@ -33,7 +33,7 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>Gets the current date/Time with milliseconds directly from server.  In Mysql we must query the server until the second rolls over, which may take up to one second.  Used to confirm synchronization in time for EHR.</summary>
 		public static DateTime GetNowDateTimeWithMilli() {
-			if(Api.ServerNow.IsOn()) {//READS-RD9
+			if(Api.ServerNow.IsOn() || Api.ApiRouting.IsReadOn()) {//READS-RD9. In a Debug build too: this one compares clocks, so this computer's time is no answer.
 				return Api.ServerNow.GetNowWithMilli();
 			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {

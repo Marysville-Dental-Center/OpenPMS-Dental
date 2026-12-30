@@ -196,5 +196,5 @@ The vital signs, the measure events by their kind and one row of `EhrNotPerforme
 
 The order is that of the program's question, and the row's number where that leaves it open: the database gives rows of the same day in any order. Compared by `EhrReads` in `tests/ApiTrialTests` (READS-G10).
 
-**Still open before the access to the database ends:** the vaccine codes (`Cvxs`) and the alerts of a prescription's definition (`RxAlerts.Refresh`), whose lists the program's client doesn't have yet; the patient's documents in the window of an order's images
+**Still open before the access to the database ends:** the patient's documents in the window of an order's images
 (`Documents.GetAllWithPat`), which belong with the Images module; and the measures (Measure Calc, and the grid of the EHR window): their calculation moves as a whole, later; nothing of it is given up.
