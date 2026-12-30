@@ -490,12 +490,13 @@ Opened from Lab Cases, Edit Appointment, the Chart, the active treatment plan an
 | the patient's name | | `Patient`: `PatNum`, `LName`, `FName`, `MiddleI`, `Preferred`; null when the patient is gone: then the window only shows and deletes |
 | its appointment and its planned one | | `Appointment` and `PlannedAppointment`: `AptNum`, `AptStatus`, `AptDateTime`, `ProcDescript`; null when it is gone |
 | whether there is a lab slip (`Sheets.GetLabSlip`) | | `LabSlipSheetNum`: the sheet of type LabSlip of this patient, not deleted, whose parameter `LabCaseNum` is this one; of several the lowest number |
-| what was sent to Glidewell (`GlidewellMsgs.GetForLabCase`), the accounts | | with the operations for Glidewell, which the setup windows wait for too; until then the group of Glidewell needs the database |
+| what was sent to Glidewell (`GlidewellMsgs.GetForLabCase`), the accounts | | a part of `getLabCaseEdit`, only when the program link is on: the lab case's row, and the accounts without their keys. Until it is there, these two are read from the database; with the link off nothing of Glidewell is read |
 | laboratories, turnaround times | | no: `listLaboratories`, `listLabTurnarounds`, read already ([READS-SETUP](READS-SETUP.md)) |
 
 **Built on `getLabCaseEdit`, `GET /labcases/{LabCaseNum}/Edit`**, with the lab case as `getLabCaseWhole` has it and the four parts above. `saveLabCase` and `deleteLabCase` take its `ETag`: the read before each goes. Rights as `getLabCaseWhole`. A new lab case is a draft of the program:
 its patient is the one shown, so nothing is asked. The window reads by the number (`LabCaseNumToRead`), the laboratories in the same wait, and a laboratory's turnaround times when it is chosen. The version that was shown goes with the save; only when it is no longer the stored one is the lab case read and compared, as before.
-A lab slip that was deleted meanwhile is said, and no longer opened. `saveLabCase`'s answer needs no more than today; `deleteLabCase` refuses one with a slip, as now.
+A lab slip that was deleted meanwhile is said, and no longer opened. `saveLabCase`'s answer needs no more than today; `deleteLabCase` refuses one with a slip or one that was sent to Glidewell, as now. Delete and the
+Cancel of a new lab case both use it, and neither reads `glidewellmsg` before: a new one that was sent stays after Cancel, without a message, as in the database's way.
 
 ## b. Lab Cases, after the list
 
@@ -560,4 +561,4 @@ row for a day, the first in any of these types.
 1. The filter of c, and with it FormLabCaseSelect; Edit Blockout (f). No new operation. Built.
 2. `getLabCaseEdit`: a and b. Built.
 3. `getPatientAppointments`: d, and the merged patients of AppointmentL. Built.
-4. `searchAppointmentOpenings`: e.
+4. `searchAppointmentOpenings`: e. Built in both windows (`AppointmentOpeningFinder`, `ApptSearchL`): a long search goes on by itself from the day after the last one that was looked at, under a window that says so; Cancel keeps what was found.

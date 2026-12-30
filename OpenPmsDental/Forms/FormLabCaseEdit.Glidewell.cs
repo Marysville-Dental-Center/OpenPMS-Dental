@@ -121,7 +121,8 @@ namespace OpenPmsDental {
 			}
 		}
 
-		///<summary>True when the lab case has a row in glidewellmsg (read from the database, so it is right even when the group is hidden).</summary>
+		///<summary>True when the lab case has a row in glidewellmsg (read from the database, so it is right even when the group is hidden). Where the OpenPMS API saves, only what the window knows: the delete itself
+		///refuses one that was sent (FormLabCaseEdit_FormClosing).</summary>
 		private bool IsSentToGlidewell() {
 			if(_glidewellMsg!=null) {
 				return true;
@@ -129,7 +130,7 @@ namespace OpenPmsDental {
 			if(LabCaseCur==null || LabCaseCur.LabCaseNum==0) {
 				return false;
 			}
-			if(IsReadThroughApi && AppointmentCalls.IsOn()) {//the delete itself refuses one that was sent
+			if(AppointmentCalls.IsOn()) {
 				return false;
 			}
 			return GlidewellMsgs.GetForLabCase(LabCaseCur.LabCaseNum)!=null;

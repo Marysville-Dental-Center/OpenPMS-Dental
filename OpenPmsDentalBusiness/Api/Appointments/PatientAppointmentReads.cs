@@ -69,9 +69,7 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 			if(ListFamily.Count>0) {
 				ListFamily[0].FamFinUrgNote=Reader.Text(jsonObject,"FamFinUrgNote");
 			}
-			if(jsonObject["Undated"]!=null) {//required with the tenth client, and then without this question
-				ListUnscheduled.AddRange(reader.List(jsonObject,"Undated").Select(x => ToAppointment(reader,Patient.PatNum,x)));
-			}
+			ListUnscheduled.AddRange(reader.List(jsonObject,"Undated").Select(x => ToAppointment(reader,Patient.PatNum,x)));
 			foreach(JsonObject jsonObjectAppointment in reader.List(jsonObject,"Items")) {
 				Appointment appointment=ToAppointment(reader,Patient.PatNum,jsonObjectAppointment);
 				ApptOther apptOther=new ApptOther(appointment);

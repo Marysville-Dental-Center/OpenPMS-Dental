@@ -7,6 +7,7 @@ using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.AppointmentsArea;
 using System.Linq;
 
 namespace OpenPmsDental {
@@ -32,7 +33,8 @@ namespace OpenPmsDental {
 			InitializeComponent();
 			InitializeLayoutManager();
 			Lan.F(this);
-			_appointment=Appointments.GetOneApt(apptNum);
+			//READS-APPT: through the API only its number is needed; the search itself says when it is gone.
+			_appointment=ApiListWindow.IsReadThroughApi && apptNum>0 ? new Appointment { AptNum=apptNum } : Appointments.GetOneApt(apptNum);
 			if(_appointment==null) {
 				MsgBox.Show(this,"Invalid appointment on the Pinboard.");
 				DialogResult=DialogResult.Abort;
@@ -236,6 +238,11 @@ namespace OpenPmsDental {
 				return;
 			}
 			#endregion
+			if(ApiListWindow.IsReadThroughApi) {
+				Cursor=Cursors.Default;
+				SearchThroughApi(beforeTime,afterTime,listBlockoutDefNums);
+				return;
+			}
 			//get lists of info to do the search
 			List<long> listOpNums=new List<long>();
 			List<long> listClinicNums=new List<long>();
@@ -283,6 +290,25 @@ namespace OpenPmsDental {
 					,beforeTime,afterTime,new List<long>(){0},resultCount:15);
 			}
 			Cursor=Cursors.Default;
+			FillGrid();
+		}
+
+		///<summary>READS-APPT, part 7 e: the API looks for the operatories and providers by itself.</summary>
+		private void SearchThroughApi(TimeSpan beforeTime,TimeSpan afterTime,List<long> listBlockoutDefNums) {
+			AppointmentOpeningFinder appointmentOpeningFinder=new AppointmentOpeningFinder(_appointment.AptNum,dateSearchFrom.Value,dateSearchTo.Value) {
+				ListProvNums=comboBoxMultiProv.GetSelectedProvNums().FindAll(x => x!=0),ListBlockoutTypes=listBlockoutDefNums,StartsBefore=beforeTime,StartsAfter=afterTime };
+			if(PrefC.HasClinicsEnabled && comboBoxClinic.ClinicNumSelected==0) {
+				ApptView apptView=comboApptView.GetSelected<ApptView>();
+				if(apptView==null) {//there is none that the user may pick
+					MsgBox.Show(this,"Must have a view selected to search for appointment.");
+					return;
+				}
+				appointmentOpeningFinder.ApptViewNum=apptView.ApptViewNum;
+			}
+			else if(PrefC.HasClinicsEnabled) {
+				appointmentOpeningFinder.ListClinicNums=new List<long> { comboBoxClinic.ClinicNumSelected };
+			}
+			_listScheduleOpenings=ApptSearchL.Search(this,appointmentOpeningFinder);
 			FillGrid();
 		}
 

@@ -203,7 +203,7 @@ namespace OpenPmsDentalBusiness.Api {
 					break;
 				case ApiArea.Appointments://READS-APPT: the schedule, Edit Appointment with the patient's commlogs, the lists beside the schedule, Lab Cases, and Schedule with Edit Day; from listAppointments on READS-SETUP. ReadAreaTests compares it with the code
 					arrayOperationIds=new[] { "getAppointmentPeriod","getPatientAppointments","getWaitingRoom","listUserodApptViews","listPatFields","getAppointmentEdit","getNewAppointmentEdit","getAppointment","listCommlogs","listAppointmentWorklist",
-						"listConfirmations","listRecallList","getLabCase","getLabCaseEdit","listLabCases","listLabCasesShown","getScheduleMonth","getScheduleDay","listAppointments","getLaboratory","listLaboratories","listLabTurnarounds" };
+						"listConfirmations","listRecallList","getLabCase","getLabCaseEdit","listLabCases","listLabCasesShown","getScheduleMonth","getScheduleDay","listAppointments","getLaboratory","listLaboratories","listLabTurnarounds","searchAppointmentOpenings" };
 					break;
 				case ApiArea.TasksCommlog:
 					arrayOperationIds=new[] { "getTaskView","getTaskEdit","getTaskListTree","getMyTasks","searchTasks","refreshDatedTasks","getMyAlertItems","countUnfinalizedInsPayments",

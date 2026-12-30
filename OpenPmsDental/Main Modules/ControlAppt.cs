@@ -3927,9 +3927,18 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Please select an item on the pinboard.");//shouldn't happen
 				return;
 			}
+			long aptNum=pinBoard.ListPinBoardItems[pinBoard.SelectedIndex].AptNum;
+			if(IsPeriodReadThroughApi) {
+				Cursor=Cursors.Default;
+				_listScheduleOpenings=ApptSearchL.Search(FindForm(),new AppointmentOpeningFinder(aptNum,dateAfter.AddDays(1),dateAfter.AddDays(730)) {
+					ListProvNums=listProvNums,IsByAppointmentType=true,IsForRecall=isForMakeRecall,StartsBefore=timeSpanBefore,StartsAfter=timeSpanAfter,DaysWanted=10,
+					ApptViewNum=PrefC.HasClinicsEnabled && Clinics.IsHeadquarters() ? GetApptViewCur().ApptViewNum : 0,
+					ListClinicNums=PrefC.HasClinicsEnabled && !Clinics.IsHeadquarters() ? new List<long> { Clinics.ClinicNum } : null });
+				ShowSearchResults();
+				return;
+			}
 			List<long> listDefNumsBlockoutTypes=null;
 			AppointmentType appointmentType=null;
-			long aptNum=pinBoard.ListPinBoardItems[pinBoard.SelectedIndex].AptNum;
 			Appointment appointment=Appointments.GetOneApt(aptNum);
 			if(appointment!=null) {
 				appointmentType=AppointmentTypes.GetOne(appointment.AppointmentTypeNum);
@@ -3943,6 +3952,13 @@ namespace OpenPmsDental {
 			//The times of Advanced Appointment Search, with these types or, without any, for the providers alone; one row for each day.
 			_listScheduleOpenings=ApptSearch.GetSearchResultsForBlockouts(aptNum,dateAfter,dateAfter.AddDays(731),listProvNums,listOperatoryNums,listClinicNums,timeSpanBefore,timeSpanAfter,
 				listDefNumsBlockoutTypes,dateCount:10,isForMakeRecall:isForMakeRecall,isAnyOfTypes:true);
+			ShowSearchResults();
+			Cursor=Cursors.Default;
+			//scroll to make visible?
+			//highlight anything?
+		}
+
+		private void ShowSearchResults() {
 			listSearchResults.Items.Clear();
 			for(int i=0;i<_listScheduleOpenings.Count;i++) {
 				listSearchResults.Items.Add(
@@ -3953,10 +3969,7 @@ namespace OpenPmsDental {
 				listSearchResults.SetSelected(0);
 				ModuleSelected(_listScheduleOpenings[0].DateTimeAvail);
 			}
-			Cursor=Cursors.Default;
-			//scroll to make visible?
-			//highlight anything?
-		}		
+		}
 		
 		///<summary>Positions the search box, fills it with initial data except date, and makes it visible.</summary>
 		private void ShowSearch() {

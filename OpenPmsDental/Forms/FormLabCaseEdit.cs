@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.AppointmentsArea;
 using System.Linq;
 using CodeBase;
@@ -556,7 +557,14 @@ namespace OpenPmsDental{
 				return;//through the OpenPMS API: never stored
 			}
 			if(AppointmentCalls.IsOn() && _sheetNumSlip==0) {
-				AppointmentL.TrySave(this,() => LabCases.Delete(LabCaseCur.LabCaseNum,_labCaseStored));
+				AppointmentL.TrySave(this,() => {
+					try {
+						LabCases.Delete(LabCaseCur.LabCaseNum,_labCaseStored);
+					}
+					catch(ApiInUseException) {
+						//It was sent to Glidewell, or has a slip by now: it stays, as above and below.
+					}
+				});
 				return;
 			}
 			if(_sheetNumSlip==0) {

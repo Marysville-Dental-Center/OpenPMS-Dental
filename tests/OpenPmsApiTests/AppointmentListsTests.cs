@@ -714,6 +714,29 @@ namespace OpenPmsApi.Tests {
 				B.DataCore.NonQ("DELETE FROM sheet WHERE SheetNum="+sheetNum);
 			}
 		}
+
+		///<summary>A new lab case that was stored for its slip or for Glidewell goes again with Cancel. Whether it was sent to Glidewell, the delete says: it stays then, without a word and without a read of glidewellmsg.</summary>
+		[TestMethod]
+		public void EditLabCase_CancelOfANewOne_ThatWasSent_LeavesIt() {
+			foreach(bool isSent in new[] { false,true }) {
+				using Rig rig=new Rig(isApi:true);
+				LabCase labCase=Crud.LabCaseCrud.SelectOne(_dictLabCases["K1"].LabCaseNum);
+				StoreLabCase(rig,labCase);
+				int countDeletes=0;
+				rig.Kit!.Api.Serve(ApiOperations.DeleteLabCase,call => {
+					countDeletes++;
+					return isSent ? throw new FakeSetupListsApi.Refusal(409,"in_use","Sent.") : (JsonNode?)null;
+				},call => PathOfLabCase(labCase)+"/Whole");
+				List<string> listCommands=new List<string>();
+				List<string> listMessages=InLabCase(labCase,form => {
+					form.IsNew=true;
+					listCommands=ClaimWindowRig.Listen(() => WindowRig.CallWith(form,"FormLabCaseEdit_FormClosing",new FormClosingEventArgs(CloseReason.UserClosing,false)));
+					form.IsNew=false;
+				});
+				Assert.AreEqual("1 0",countDeletes+" "+listMessages.Count,string.Join("\n",listMessages));
+				Assert.IsFalse(listCommands.Any(x => x.Contains("glidewellmsg",StringComparison.OrdinalIgnoreCase)));
+			}
+		}
 		#endregion Edit Lab Case
 
 		///<summary>READS-APPT, 7 b: the row has the patient, the status and the time, so nothing is asked.</summary>
@@ -997,6 +1020,33 @@ namespace OpenPmsApi.Tests {
 			StringAssert.Contains(listMessages.Single(),"Selected patient has been deleted by another workstation.");
 		}
 		#endregion Other Appointments
+
+		///<summary>READS-APPT, 7 e: Advanced Appointment Search asks the API and no database, shows what comes, and without an answer keeps what was found and says why.</summary>
+		[TestMethod]
+		public void AdvancedSearch_AsksTheApi_AndSaysWhenThereIsNoAnswer() {
+			using Rig rig=new Rig(isApi:true);
+			List<JsonObject> listBodies=new List<JsonObject>();
+			rig.Kit!.Api.Serve(ApiOperations.SearchAppointmentOpenings,call => {
+				listBodies.Add((JsonObject)call.Body.DeepClone());
+				if(listBodies.Count==2) {
+					throw new FakeSetupListsApi.Refusal(404,"not_found","No such item.");//somebody deleted it meanwhile
+				}
+				return new JsonObject { ["Items"]=new JsonArray(new JsonObject { ["DateTimeAvail"]=new DateTimeOffset(_date.AddHours(9)),["ProvNum"]=_provNumDentist,["OperatoryNum"]=1,["BlockoutType"]=null }),
+					["DateSearchedTo"]=_date.ToString("yyyy-MM-dd"),["HasMore"]=true };
+			});
+			List<string> listMessages=WindowRig.Run(() => {
+				using FormApptSearchAdvanced form=new FormApptSearchAdvanced(_dictAppts["U1"].AptNum);
+				WindowRig.CallThis(form,"SetSearchArgs",_dictAppts["U1"].AptNum,new List<long> { _provNumDentist },"","8:30",_date.AddDays(-3));
+				Assert.AreNotEqual(IntPtr.Zero,form.Handle);
+				WindowRig.Call(form,"FormApptSearchAdvanced_Load");
+				WindowRig.Call(form,"DoSearch");
+				Assert.AreEqual(_date.ToShortDateString(),WindowRig.Get<GridOD>(form,"gridMain").ListGridRows.Single().Cells[1].Text);
+			});
+			Assert.AreEqual(1,listMessages.Count,string.Join("\n",listMessages));
+			Assert.AreEqual(_dictAppts["U1"].AptNum,(long)listBodies[0]["AptNum"]!);
+			Assert.AreEqual(_date.AddDays(-3).ToString("yyyy-MM-dd")+" 15 ["+_provNumDentist+"] 08:30",listBodies[0]["DateFrom"]+" "+listBodies[0]["MaxResults"]+" "+listBodies[0]["ProvNums"]!.ToJsonString()+" "+listBodies[0]["StartsAfter"]);
+			Assert.AreEqual(_date.AddDays(1).ToString("yyyy-MM-dd")+" 14",listBodies[1]["DateFrom"]+" "+listBodies[1]["MaxResults"]);
+		}
 
 		///<summary>READS-APPT, 7: it stopped with an error. The window stays open, and the list is read again.</summary>
 		[TestMethod]

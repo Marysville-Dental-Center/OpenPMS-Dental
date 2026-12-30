@@ -342,6 +342,60 @@ namespace OpenPmsApi.Tests {
 		}
 		#endregion Lists
 
+		#region The search for an opening
+		///<summary>The service ends a long search after ten days: each question goes on from the day after, for the days that are still wanted.</summary>
+		private List<string> ServeSearch(Func<DateTime,bool> funcHasOpening,Action<int>? actionAsked=null) {
+			List<string> listAsked=new List<string>();
+			_kit.Api.Serve(ApiOperations.SearchAppointmentOpenings,call => {
+				DateTime dateFrom=DateTime.Parse((string)call.Body["DateFrom"]!);
+				DateTime dateTo=DateTime.Parse((string)call.Body["DateTo"]!);
+				listAsked.Add(dateFrom.ToString("MM-dd")+" "+(int)call.Body["MaxResults"]!);
+				JsonArray jsonArray=new JsonArray();
+				DateTime date=dateFrom;
+				for(;date<=dateTo && date<dateFrom.AddDays(10) && jsonArray.Count<(int)call.Body["MaxResults"]!;date=date.AddDays(1)) {
+					if(funcHasOpening(date)) {
+						jsonArray.Add(new JsonObject { ["DateTimeAvail"]=new DateTimeOffset(date.AddHours(9)),["ProvNum"]=3,["OperatoryNum"]=2,["BlockoutType"]=null });
+					}
+				}
+				actionAsked?.Invoke(listAsked.Count);
+				return new JsonObject { ["Items"]=jsonArray,["DateSearchedTo"]=date.AddDays(-1).ToString("yyyy-MM-dd"),["HasMore"]=date<=dateTo };
+			});
+			return listAsked;
+		}
+
+		[TestMethod]
+		public void SearchOpenings_GoesOnUntilThereAreEnoughDays_OrTheLastDay() {
+			List<string> listAsked=ServeSearch(x => x.Day==3 || x.Day==24 || x.Day==25);
+			AppointmentOpeningFinder Make(int daysWanted) => new AppointmentOpeningFinder(61,new DateTime(2031,3,1),new DateTime(2031,4,5)) { ListProvNums=new List<long> { 4,3 },IsByAppointmentType=true,DaysWanted=daysWanted,
+				ListClinicNums=new List<long> { 7 },StartsAfter=new TimeSpan(8,30,0) };
+			AppointmentOpeningFinder appointmentOpeningFinder=Make(2);
+			appointmentOpeningFinder.Run(default);
+			CollectionAssert.AreEqual(new[] { "03-01 2","03-11 1","03-21 1" },listAsked);
+			CollectionAssert.AreEqual(new[] { "03-03 09:00 3 2","03-24 09:00 3 2" },appointmentOpeningFinder.GetFound().Select(x => x.DateTimeAvail.ToString("MM-dd HH:mm")+" "+x.ProvNum+" "+x.OpNum).ToArray());
+			AssertJson("{'AptNum':61,'DateFrom':'2031-03-21','DateTo':'2031-04-05','MaxResults':1,'ProvNums':[4,3],'ByAppointmentType':true,'ClinicNums':[7],'StartsAfter':'08:30'}",_kit.GetBody());
+			listAsked.Clear();
+			appointmentOpeningFinder=Make(15);
+			appointmentOpeningFinder.Run(default);
+			CollectionAssert.AreEqual(new[] { "03-01 15","03-11 14","03-21 14","03-31 12" },listAsked,"until the last day");
+			Assert.AreEqual(4,appointmentOpeningFinder.GetFound().Count);
+		}
+
+		///<summary>Cancel: no further question, and what was found stays.</summary>
+		[TestMethod]
+		public void SearchOpenings_Stopped_KeepsWhatWasFound() {
+			using System.Threading.CancellationTokenSource cancellationTokenSource=new System.Threading.CancellationTokenSource();
+			List<string> listAsked=ServeSearch(x => x.Day==3,count => {
+				if(count==2) {
+					cancellationTokenSource.Cancel();
+				}
+			});
+			AppointmentOpeningFinder appointmentOpeningFinder=new AppointmentOpeningFinder(61,new DateTime(2031,3,1),new DateTime(2033,3,1));
+			appointmentOpeningFinder.Run(cancellationTokenSource.Token);
+			Assert.AreEqual(2,listAsked.Count);
+			Assert.AreEqual(new DateTime(2031,3,3,9,0,0),appointmentOpeningFinder.GetFound().Single().DateTimeAvail);
+		}
+		#endregion The search for an opening
+
 		#region Laboratories
 		private static B.LabCase MakeLabCase(long labCaseNum) {
 			return new B.LabCase { LabCaseNum=labCaseNum,PatNum=5,LaboratoryNum=6,ProvNum=3,DateTimeCreated=new DateTime(2026,12,22,9,0,0),Instructions="Shade A2",InvoiceNum="" };
