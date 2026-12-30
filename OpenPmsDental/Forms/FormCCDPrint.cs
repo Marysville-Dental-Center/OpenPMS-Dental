@@ -375,6 +375,16 @@ namespace OpenPmsDental {
 			if(!Security.IsAuthorized(EnumPermType.InsPayCreate)) {
 				return;
 			}
+			try {
+				if(OpenPmsDentalBusiness.Api.ApiClaims.IsClaimsAreaServed()) {//CLAIMS-MOVE: what follows writes the claim and its procedures itself
+					MsgBox.Show(this,"The claim's amounts can't be overwritten from this form through the OpenPMS API yet. Enter them in the claim.");
+					return;
+				}
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+				MessageBox.Show(this,ex.Message);
+				return;
+			}
 			//The following 2 checks mimic logic found in Canadian.EOBImportHelper(...)
 			if(!_transactionCode.In("21","23")) {
 				MsgBox.Show(this,"You can only write claim amounts with either EOBs or Predetermination EOBs.");

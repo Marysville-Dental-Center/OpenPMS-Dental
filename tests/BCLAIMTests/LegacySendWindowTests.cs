@@ -130,6 +130,13 @@ namespace BCLAIMTests {
 			AssertOrder(validate,"Eclaims.GetMissingData(","UnconfirmedSends.AddWarnings(","FillGrid(true,isRefreshRequired:!IsReadThroughApi);");
 		}
 
+		///<summary>A Canadian payer's form overwrites a claim's amounts itself: not while the claims are the OpenPMS API's.</summary>
+		[TestMethod]
+		public void TheCanadianForm_WritesNothing_WhileTheClaimsAreTheApis() {
+			string overwrite=GetMethod(@"OpenPmsDental\Forms\FormCCDPrint.cs","private void butOverride_Click(","\n\t\t}\n");
+			AssertOrder(overwrite,"ApiClaims.IsClaimsAreaServed()","return;","catch(OpenPmsDentalBusiness.Api.ApiException ex)","return;","Canadian.EOBImportHelper(");
+		}
+
 		///<summary>LS-4: what may wait long for the OpenPMS API or a receiver runs beside a progress window, in both windows that send; and what the API did not take reaches the screen.</summary>
 		[TestMethod]
 		public void TheWindows_NeverFreeze_AndShowWhatWasLeft() {

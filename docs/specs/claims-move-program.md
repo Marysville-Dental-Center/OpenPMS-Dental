@@ -182,6 +182,7 @@ Attachments, value codes and condition codes are written whole, as before. With 
 | Send Claims' Undo (`Etranss.Undo`) | **undoClaimSends** (G3); built (CLAIMS-MOVE-5) |
 | Resend (Edit Claim's, Claims to Send's), Retry and Retry by Fax (`OpenPmsApiClaimsToSend.Retry`: `SetClaimSent`) | **resendClaim** (If-Match: **getClaim**), **retryClaim**; built (CLAIMS-MOVE-5) |
 | Canadian (CDAnet: `Canadian`, `CanadianOutput`, `ItransNCpl`), RAMQ, the X12 writers' fee correction for other clearinghouses | not reached: those connections are not offered with the switch true; a practice that needs them keeps Legacy Open Dental claims on |
+| The button of a Canadian payer's form (`FormCCDPrint`) that overwrites the claim's amounts with the form's (`Canadian.EOBImportHelper`) | none yet: with the claims area served it says so and writes nothing. An operation that enters a Canadian answer, as **receiveEraClaim** enters an ERA's claim, comes with Canada's sending |
 
 ### 4.5 Insurance payments
 
