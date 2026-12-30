@@ -25,7 +25,7 @@ namespace OpenPmsDentalBusiness {
 			if(!isAdminSignedIn && userod.UserNum!=0 && IsAdmin(userod)) {
 				return Lans.g("UserRules","This user has Security Admin. Only a user with Security Admin can change their badge.");
 			}
-			if(isAdminSignedIn && SecurityCalls.IsOn()) {
+			if(SecurityCalls.IsOn()) {
 				return "";//MA-ROUTE-SECURITY: the OpenPMS API refuses a number that another shown user has (409 badge_in_use)
 			}
 			List<Userod> listUserodsOther=UserLogOn.GetBadgeCompared(badgeId)=="" ? new List<Userod>() : Userods.GetUsersByBadgeId(badgeId).FindAll(x => x.UserNum!=userod.UserNum);

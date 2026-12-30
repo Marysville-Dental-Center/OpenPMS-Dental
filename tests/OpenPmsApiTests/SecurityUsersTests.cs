@@ -8,6 +8,7 @@ using System.IO;
 using System.Linq;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
+using BPROCTests;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
@@ -464,6 +465,43 @@ namespace OpenPmsApi.Tests {
 			_kit.AssertBody("{'BadgeId':null}");
 			_kit.AssertRequests("POST /userods/20/Unlock","POST /userods/20/SetBadgeId","POST /userods/20/SetBadgeId");
 			Assert.IsFalse(_kit.GetLog().Contains("4720"));
+		}
+
+		///<summary>Setup, Security Badges: the list in memory is without the numbers. An empty box says nothing about the badge, so it is not taken away without a question.</summary>
+		[TestMethod]
+		public void ABadgeWhoseNumberIsNotTold_IsTakenAwayOnlyAfterAQuestion() {
+			_kit.Api.Serve(ApiOperations.SetUserodBadgeId,call => new JsonObject { ["UserNum"]=20 });
+			typeof(TableBase).GetMethod("SetColumnsNotKnown",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!.Invoke(_userod,new object[] { new[] { nameof(Userod.BadgeId) } });
+			List<string> listQuestions=new List<string>();
+			bool isYes=false;
+			WindowRig.Run(() => {
+				OpenPmsDental.SecurityAreaL.FuncAskOverride=x => {
+					listQuestions.Add(x);
+					return isYes;
+				};
+				try {
+					void save(string typed) {
+						OpenPmsDental.FrmBadgeEdit frmBadgeEdit=new OpenPmsDental.FrmBadgeEdit { UserodCur=_userod };
+						WindowRig.Call(frmBadgeEdit,"FrmBadgeEdit_Load");
+						Assert.AreEqual("",WindowRig.Get<WpfControls.UI.TextBox>(frmBadgeEdit,"textBadgeID").Text);
+						WindowRig.Get<WpfControls.UI.TextBox>(frmBadgeEdit,"textBadgeID").Text=typed;
+						WindowRig.Call(frmBadgeEdit,"butSave_Click");
+					}
+					save("");
+					_kit.AssertRequests();
+					isYes=true;
+					save("");
+					_kit.AssertBody("{'BadgeId':null}");
+					Assert.AreEqual(2,listQuestions.Count);
+					StringAssert.EndsWith(listQuestions[0]," Sam?");
+					save("4720");
+					_kit.AssertBody("{'BadgeId':'4720'}");
+					Assert.AreEqual(2,listQuestions.Count);
+				}
+				finally {
+					OpenPmsDental.SecurityAreaL.FuncAskOverride=null;
+				}
+			});
 		}
 
 		[TestMethod]

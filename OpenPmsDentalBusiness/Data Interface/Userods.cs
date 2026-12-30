@@ -283,6 +283,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Userod>>(MethodBase.GetCurrentMethod());
 			}
+			if(Api.ApiRouting.IsReadInThisBuild(Api.ApiArea.ReferenceData)) {//READS-SIGNALS: the list in memory follows every change
+				return GetDeepCopy();
+			}
 			string command="SELECT * FROM userod ORDER BY UserName";
 			return Crud.UserodCrud.TableToList(Db.GetTable(command));
 		}
@@ -927,6 +930,15 @@ namespace OpenPmsDentalBusiness {
 			}
 			SecurityCalls.CheckDirect("Userods.UpdateBadgeId");
 			UpdateColumns(userod.UserNum,x => x.BadgeId=userod.BadgeId);
+		}
+
+		///<summary>READS-SIGNALS: the same for a user of the list in memory, whose number the OpenPMS API never tells. "" takes the badge away.</summary>
+		public static void UpdateBadgeId(Userod userod,string badgeId) {
+			Meth.NoCheckMiddleTierRole();
+			Userod userodChanged=userod.Copy();
+			userodChanged.SetColumnsNotKnown(Array.Empty<string>());
+			userodChanged.BadgeId=badgeId;
+			UpdateBadgeId(userodChanged);
 		}
 
 		///<summary>Stores the user's task inbox, and nothing else of the user.</summary>

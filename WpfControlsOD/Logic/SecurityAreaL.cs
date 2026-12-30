@@ -83,7 +83,7 @@ namespace OpenPmsDental {
 			return Ask(GetText(apiException));
 		}
 
-		private static bool Ask(string question) {
+		public static bool Ask(string question) {
 			if(FuncAskOverride!=null) {
 				return FuncAskOverride(question);
 			}
