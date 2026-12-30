@@ -311,7 +311,8 @@ namespace OpenPmsDentalBusiness {
 				,listProvNums,listBlockoutTypes,isForMakeRecall: isForMakeRecall);
 			//Get all appointments that exist in the operaotries we will be searching to find an opening, not just for provider we're looking for
 			//so we can get conflicts when multiple provs work in a single operaotry.  
-			data.ListAppointments=Appointments.GetForPeriodList(data.DateEvaluating,dateBefore,listOpNums,listClinicNums);
+			//Of these operatories whatever clinic the appointment itself names: an old one can have none, or one from before clinics were turned off, and its time is taken all the same.
+			data.ListAppointments=Appointments.GetForPeriodList(data.DateEvaluating,dateBefore,listOpNums,new List<long>());
 			data.ListSchedOps=ScheduleOps.GetForSchedList(data.ListSchedules,listOpNums);//ops filter for case when a prov is scheduled in multiple ops
 			return data;
 		}
@@ -364,6 +365,8 @@ namespace OpenPmsDentalBusiness {
 		{
 			Meth.NoCheckMiddleTierRole();
 			List<ScheduleOpening> listScheduleOpenings=new List<ScheduleOpening>();//create or clear 
+			//When each provider has hours in each operatory (0: when it has a blockout), once for the day.
+			Dictionary<(long provNum,long opNum),bool[]> dictHoursInOp=new Dictionary<(long provNum,long opNum),bool[]>();
 			for(int i=0;i<288;i++) {//search every 5 minute increment per day
 				if(i+appointmentToAdd.Pattern.Length>288) {//skip if appointment would span across midnight
 					break;
@@ -388,39 +391,22 @@ namespace OpenPmsDentalBusiness {
 						}
 						isProvAvailable=true;
 						provNumAvail=listApptSearchProviderSchedules[k].ProviderNum;
+						if(!dictHoursInOp.TryGetValue((provNumAvail,apptSearchOperatorySchedule.OperatoryNum),out bool[] arrayHoursInOp)) {
+							arrayHoursInOp=GetHoursInOp(provNumAvail,apptSearchOperatorySchedule.OperatoryNum,dateEvaluating,listSchedules,listScheduleOps);
+							dictHoursInOp.Add((provNumAvail,apptSearchOperatorySchedule.OperatoryNum),arrayHoursInOp);
+						}
 						for(int m=0;m<appointmentToAdd.Pattern.Length;m++) {
 							//If provider is not available, and the appointment has an "X" for provider time at this spot in the pattern
 							//OR provider is not scheduled to work
 							//OR current schedule is a blockout, while we're not considering blockouts
+							//OR the provider's hours, or the blockout, are in another operatory at this time: looked at for the whole appointment, not only for its start
 							if((listApptSearchProviderSchedules[k].IsProvAvailable[i+m]==false && appointmentToAdd.Pattern[m]=='X') 
 								|| listApptSearchProviderSchedules[k].IsProvScheduled[i+m]==false
-								|| listApptSearchProviderSchedules[k].ProviderNum==0 && listBlockoutTypes[0]==0)
+								|| listApptSearchProviderSchedules[k].ProviderNum==0 && listBlockoutTypes[0]==0
+								|| !arrayHoursInOp[i+m])
 							{
 								isProvAvailable=false;
 								break;
-							}
-							else if(provNumAvail==0) { //This is a blockout schedule, which we want to consider since we got to this point (provNumAvail is 0 and listBlockoutTypes contains non-zero elements). We only want to return times where blockout types are scheduled.
-								//Get a list of any blockouts that are scheduled within this 5 minute timeframe. 
-								//If none of those blockouts cover our current ApptSearchOperatorySchedule's operatory at this time, then we do not want to consider this time as available.
-								List<Schedule> listSchedulesBlockouts=listSchedules.FindAll(x => x.ProvNum==0 
-									&& x.SchedDate.Date==dateEvaluating.Date
-									&& x.StartTime<=dateEvaluating.AddMinutes(i*5).TimeOfDay 
-									&& x.StopTime>=dateEvaluating.AddMinutes(i*5).TimeOfDay).ToList();
-								List<long> listOpNumsForSchedule=listScheduleOps.FindAll(x => listSchedulesBlockouts.Any(y => x.ScheduleNum==y.ScheduleNum))
-									.Select(x => x.OperatoryNum).Distinct().ToList();
-								if(!listOpNumsForSchedule.Contains(apptSearchOperatorySchedule.OperatoryNum)) {
-									isProvAvailable=false;
-								}
-							}
-							else { //This is an open provider schedule, but they may not be scheduled at this time for this operatory. Verify the provider is open at this time, and if applicable, for this operatory.
-								List<Schedule> listSchedulesForProviderAndOp=listSchedules.FindAll(x => x.ProvNum==provNumAvail 
-								&& (x.Ops.Count==0 || x.Ops.Contains(apptSearchOperatorySchedule.OperatoryNum))
-								&& x.SchedDate.Date==dateEvaluating.Date
-								&& x.StartTime<=dateEvaluating.AddMinutes(i*5).TimeOfDay 
-								&& x.StopTime>=dateEvaluating.AddMinutes(i*5).TimeOfDay).ToList();
-								if(listSchedulesForProviderAndOp.Count==0) {
-									isProvAvailable=false;
-								}
 							}
 						}
 						if(isProvAvailable) {//found a provider with an available time and operatory
@@ -435,6 +421,22 @@ namespace OpenPmsDentalBusiness {
 				}
 			}
 			return listScheduleOpenings;
+		}
+
+		///<summary>For each 5 minutes of the day, whether the provider has hours that count in this operatory: those that name it, or none. provNum 0: whether a blockout is in it.
+		///The end of the hours is not part of them.</summary>
+		private static bool[] GetHoursInOp(long provNum,long opNum,DateTime date,List<Schedule> listSchedules,List<ScheduleOp> listScheduleOps) {
+			Meth.NoCheckMiddleTierRole();
+			bool[] arrayHours=new bool[288];
+			foreach(Schedule schedule in listSchedules.FindAll(x => x.ProvNum==provNum && x.SchedDate.Date==date.Date)) {
+				if(provNum==0 ? !listScheduleOps.Exists(x => x.ScheduleNum==schedule.ScheduleNum && x.OperatoryNum==opNum) : schedule.Ops.Count>0 && !schedule.Ops.Contains(opNum)) {
+					continue;
+				}
+				for(int i=0;i<arrayHours.Length;i++) {
+					arrayHours[i]=arrayHours[i] || (schedule.StartTime<=TimeSpan.FromMinutes(i*5) && schedule.StopTime>TimeSpan.FromMinutes(i*5));
+				}
+			}
+			return arrayHours;
 		}
 
 		///<summary>Get all provider operatory availabilities for passed in data.</summary>
@@ -511,7 +513,7 @@ namespace OpenPmsDentalBusiness {
 					continue;
 				}
 				int apptStartIndex=(int)appt.AptDateTime.TimeOfDay.TotalMinutes/5;
-				for(int j=0;j<appt.Pattern.Length;j++) {//make unavailable all blocks of time during this appointment
+				for(int j=0;j<appt.Pattern.Length && apptStartIndex+j<apptSearchOperatorySchedule.IsOpAvailable.Length;j++) {//make unavailable all blocks of time during this appointment, until midnight
 					apptSearchOperatorySchedule.IsOpAvailable[apptStartIndex+j]=false;//set time block to false, meaning something is scheduled here
 				}
 			}

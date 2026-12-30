@@ -20,4 +20,8 @@
     <ProjectReference Include="..\..\OpenPmsDentalBusiness\OpenPmsDentalBusiness.csproj" />
     <ProjectReference Include="..\..\UnitTestsCore\UnitTestsCore.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- The made-up cases of OpeningCasesTests. -->
+    <EmbeddedResource Include="OpeningCases.json" LogicalName="OpeningCases.json" />
+  </ItemGroup>
 </Project>

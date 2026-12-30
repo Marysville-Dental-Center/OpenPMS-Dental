@@ -534,7 +534,9 @@ Every save from this window names it as its screen. With it no button asks first
 ## e. The search for an opening (FormApptSearchAdvanced, and the search beside the schedule)
 
 `ApptSearch` brings the hours, blockouts and appointments of the whole range at once, two years by default, and goes through them day by day until it has enough. That is the server's work. **Asked for: `searchAppointmentOpenings`**, a read by POST: `AptNum` (its length and pattern), `DateFrom`, `DateTo`, `ProvNums`, `BlockoutTypes`, `ClinicNums` or `ApptViewNum`, `StartsBefore`, `StartsAfter`, `MaxResults`.
-Answer: `DateTimeAvail`, `ProvNum`, `OperatoryNum`, `BlockoutType`. It follows the program's own rules ([the note on it](P262-APPT.md) has those for several blockout types), the preference `AppointmentSearchBehavior` among them. Until it is compared rule by rule this is the one piece that must not be guessed.
+Answer: `DateTimeAvail`, `ProvNum`, `OperatoryNum`, `BlockoutType`. It follows the program's own rules ([the note on it](P262-APPT.md) has those for several blockout types), the preference `AppointmentSearchBehavior` among them. They are not to be guessed: `tests/P262ApptTests/OpeningCases.json` has 180 made-up cases with their openings in order, 90 questions by both values of the preference, and
+`OpeningCasesTests` runs them against the program. The service can run the same file. **Open questions** are marked in it: a holiday does not close a day on which hours stand; a provider who is busy in an operatory that is not searched is offered; the appointment to be placed takes its own present
+time; and beside the schedule, an appointment type of a blockout type also gets hours outside the blockouts.
 
 ## f. What needs nothing new
 
