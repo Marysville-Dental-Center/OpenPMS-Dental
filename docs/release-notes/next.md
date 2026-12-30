@@ -34,6 +34,8 @@ Releases are not code-signed yet: how to check this release's files is in the [c
 ### Two people, one record
 
 - **When somebody else changed the same thing meanwhile, you are told,** and nothing is written over. Before, the later save won without a word.
+- **Statements, recalls, reactivations, the note under a treatment plan, a patient's Auto Ortho setup and fee schedule groups:** the window shows what is stored now and asks whether to replace it with yours. What the other person changed beside it stays:
+  a statement that was sent while its window was open stays sent.
 - When another computer is saving the same record, the program says `Someone else is saving this right now. Nothing was saved. Please try again.` What you typed stays.
 - **What somebody else has deleted meanwhile** is said to be gone when you open it, and the list is read again. In many windows this was an error.
 

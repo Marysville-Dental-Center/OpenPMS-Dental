@@ -236,6 +236,12 @@ namespace OpenPmsDentalBusiness.Api.Clinical {
 			}
 		}
 
+		///<summary>After the window of what was not performed, whose Delete takes the link off the exam: vitalsignOld, the exam as the window loaded it, gets the link as it is stored now, and nothing else. What
+		///somebody else changed of the exam since still stops its save.</summary>
+		public static void TakeNotPerformedLink(Vitalsign vitalsignOld,Vitalsign? vitalsignStored) {
+			vitalsignOld.EhrNotPerformedNum=vitalsignStored?.EhrNotPerformedNum??vitalsignOld.EhrNotPerformedNum;
+		}
+
 		///<summary>Deletes what was recorded as not performed; a vital signs exam that names it loses the link, and nothing else of it changes.</summary>
 		public static void DeleteNotPerformed(long ehrNotPerformedNum) {
 			Dictionary<string,long> dictPath=ClinicalCalls.Path("EhrNotPerformedNum",ehrNotPerformedNum);

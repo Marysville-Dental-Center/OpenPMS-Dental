@@ -162,8 +162,12 @@ namespace OpenPmsDental {
 
 		///<summary>False, having said why, when the statements were not saved.</summary>
 		private bool SaveManyThroughApi() {
+			StatementsChange statementsChange=GetChanges(out List<string> listNullFields);
+			if(!Saves_LeaveOutUnchanged(statementsChange,listNullFields)) {
+				return true;
+			}
 			try {
-				int countNotUpdated=BillingReads.UpdateMany(ListStatements.Select(x => x.StatementNum).ToList(),GetChanges(out List<string> listNullFields),listNullFields);
+				int countNotUpdated=BillingReads.UpdateMany(ListStatements.Select(x => x.StatementNum).ToList(),statementsChange,listNullFields);
 				if(countNotUpdated>0) {
 					MessageBox.Show(this,Lan.g(this,"Statements that were not changed, as they are gone or cannot be changed this way:")+" "+countNotUpdated);
 				}

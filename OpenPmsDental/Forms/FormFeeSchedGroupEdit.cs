@@ -47,6 +47,18 @@ namespace OpenPmsDental {
 			}
 		}
 
+		///<summary>What somebody else changed of the group, in words.</summary>
+		private static string GetTextOfStored(string name,System.Text.Json.Nodes.JsonNode value) {
+			switch(name) {
+				case nameof(FeeSchedGroup.FeeSchedNum):
+					return FeeScheds.GetDescription((long?)value??0);
+				case nameof(FeeSchedGroup.ClinicNums):
+					return string.Join(", ",((string)value??"").Split(new[] { ',' },StringSplitOptions.RemoveEmptyEntries).Select(x => Clinics.GetAbbr(PIn.Long(x))));
+				default:
+					return null;
+			}
+		}
+
 		private void FormFeeSchedGroupEdit_Load(object sender,EventArgs e) {
 			FillComboFeeScheds();
 			RefreshAvailableClinics();
@@ -317,7 +329,8 @@ namespace OpenPmsDental {
 			}
 			if(InsuranceCalls.IsOn()) {//MA-ROUTE-INS: the fees and the group, one request
 				Cursor=Cursors.WaitCursor;
-				bool isSaved=InsuranceL.TrySave(() => FeeCalls.SaveGroup(_feeSchedGroup,textDescription.Text,feeSched.FeeSchedNum,listClinicNumsNew,clinicNumFrom));
+				bool isSaved=InsuranceL.TrySave(() => ChangedElsewhereL.Save(this,() => FeeCalls.SaveGroup(_feeSchedGroup,textDescription.Text,feeSched.FeeSchedNum,listClinicNumsNew,clinicNumFrom),
+					GetTextOfStored));
 				Cursor=Cursors.Default;
 				if(isSaved) {
 					DialogResult=DialogResult.OK;

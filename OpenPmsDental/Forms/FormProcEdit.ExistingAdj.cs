@@ -10,12 +10,15 @@ namespace OpenPmsDental {
 		private readonly List<Adjustment> _listAdjustmentsBefore=new List<Adjustment>();
 
 		private void ExistingAdj_Attach(Adjustment adjustment) {
-			if(IsNew) {
-				_listAdjustmentsBefore.Add(adjustment.Clone());
-			}
+			Adjustment adjustmentBefore=adjustment.Clone();
 			adjustment.ProcNum=_procedure.ProcNum;
 			adjustment.ProcDate=_procedure.ProcDate;
-			Adjustments.Update(adjustment);
+			if(!LedgerL.TrySave(this,() => Adjustments.UpdateChanged(adjustment,adjustmentBefore))) {//somebody else has put it on a procedure since, among others
+				return;
+			}
+			if(IsNew) {
+				_listAdjustmentsBefore.Add(adjustmentBefore);
+			}
 		}
 
 		///<summary>Cancel of a new procedure: they are of no procedure again, with whatever else was changed in them. One deleted meanwhile, or moved elsewhere, stays so.</summary>
@@ -25,9 +28,10 @@ namespace OpenPmsDental {
 				if(adjustment==null || adjustment.ProcNum!=_procedure.ProcNum) {
 					continue;
 				}
+				Adjustment adjustmentStored=adjustment.Clone();
 				adjustment.ProcNum=adjustmentBefore.ProcNum;
 				adjustment.ProcDate=adjustmentBefore.ProcDate;
-				Adjustments.Update(adjustment);
+				LedgerL.TrySave(this,() => Adjustments.UpdateChanged(adjustment,adjustmentStored));
 			}
 		}
 	}

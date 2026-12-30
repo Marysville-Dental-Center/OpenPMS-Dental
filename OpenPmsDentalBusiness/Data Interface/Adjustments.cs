@@ -528,6 +528,16 @@ namespace OpenPmsDentalBusiness{
 			CreateOrUpdateSalesTaxIfNeeded(adjustment);
 		}
 
+		///<summary>Saves what the caller changed since adjustmentOld. Through the OpenPMS API nothing else of it is written; else as Update.</summary>
+		public static void UpdateChanged(Adjustment adjustment,Adjustment adjustmentOld) {
+			Meth.NoCheckMiddleTierRole();
+			if(Api.Ledger.LedgerCalls.IsOn()) {
+				Api.Ledger.AdjustmentSaves.UpdateChanged(adjustment,adjustmentOld);
+				return;
+			}
+			Update(adjustment);
+		}
+
 		public static void DetachFromInvoice(long statementNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),statementNum);

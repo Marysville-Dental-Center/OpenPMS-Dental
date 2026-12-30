@@ -555,8 +555,9 @@ namespace OpenPmsDental {
 			List<Recall> listRecallsSelected=GetRecallsWhole(gridRecalls.SelectedIndices.Select(x => (Recall)gridRecalls.ListGridRows[x].Tag).ToList());
 			try {
 				for(int i=0;i<listRecallsSelected.Count;i++) {
+					Recall recallOld=listRecallsSelected[i].Copy();
 					listRecallsSelected[i].Priority=RecallPriority.Normal;
-					Recalls.Update(listRecallsSelected[i]);//SP-RECALL: the OpenPMS API's updateRecall, which writes the security log entry
+					Recalls.Update(listRecallsSelected[i],recallOld);//SP-RECALL: the OpenPMS API's updateRecall, which writes the security log entry
 				}
 			}
 			catch(ApiException ex) {

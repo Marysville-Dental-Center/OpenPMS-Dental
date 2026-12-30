@@ -7,6 +7,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json.Nodes;
+using OpenPmsDentalBusiness.Api.Rows;
 using OpenPmsDentalBusiness.Api.SetupLists;
 
 namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
@@ -38,9 +39,14 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 			InsuranceCalls.Delete<PatPlan>(patPlanNum);
 		}
 
-		///<summary>Saves the changed columns of a coverage, whatever else changed in it: the orthodontic fee and next claim date.</summary>
+		///<summary>Saves what differs from the coverage as it is stored: only for one that was read just before.</summary>
 		public static void Update(PatPlan patPlan) {
 			InsuranceCalls.Rows<PatPlan>().Update(patPlan);
+		}
+
+		///<summary>Saves what a window changed since it read the coverage, whatever else was changed in it since: the orthodontic fee and next claim date (ChangedFields.Save).</summary>
+		public static void Update(PatPlan patPlan,PatPlan patPlanOld) {
+			ChangedFields.SaveRow(patPlan,patPlanOld,"coverage");
 		}
 
 		///<summary>Deletes a subscription with every coverage of it. patNum: whose window it was, for the audit trail; 0 for none. Throws ApplicationException when something

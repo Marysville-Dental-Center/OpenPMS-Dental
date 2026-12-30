@@ -674,7 +674,7 @@ Do you want to remove the pregnancy diagnosis?"))
 			}
 			formEhrNotPerformedEdit.ShowDialog();
 			if(ClinicalCalls.IsOn() && !VitalsignCur.IsNew) {//MA-ROUTE-CHART: Delete there saves the exam without it
-				_vitalsignOld=Vitalsigns.GetOne(VitalsignCur.VitalsignNum)??_vitalsignOld;
+				HealthSaves.TakeNotPerformedLink(_vitalsignOld,Vitalsigns.GetOne(VitalsignCur.VitalsignNum));
 			}
 			if(formEhrNotPerformedEdit.DialogResult!=DialogResult.OK) {
 				checkNotPerf.Checked=false;

@@ -180,7 +180,7 @@ namespace OpenPmsApi.Tests {
 					if(body.Contains("\"DocNum\"",StringComparison.Ordinal)) {
 						return Problem(422,"validation_failed","DocNum is set by the document operations.");
 					}
-					CopyUpdate(statementChange,statement);
+					CopyUpdate(statementChange,body,statement);
 					DictVersions[statementNum]++;
 					return Json(200,statement,ETag(DictVersions[statementNum]));
 				}
@@ -619,29 +619,11 @@ namespace OpenPmsApi.Tests {
 			statement.IsServiceDateView=statementNew.IsServiceDateView;
 		}
 
-		private static void CopyUpdate(StatementChange statementChange,Statement statement) {
-			statement.PatNum=statementChange.PatNum??statement.PatNum;
-			statement.SuperFamily=statementChange.SuperFamily??statement.SuperFamily;
-			statement.DateSent=statementChange.DateSent;
-			statement.DateRangeFrom=statementChange.DateRangeFrom;
-			statement.DateRangeTo=statementChange.DateRangeTo;
-			statement.Note=statementChange.Note;
-			statement.NoteBold=statementChange.NoteBold;
-			statement.Mode=statementChange.Mode;
-			statement.HidePayment=statementChange.HidePayment;
-			statement.SinglePatient=statementChange.SinglePatient;
-			statement.Intermingled=statementChange.Intermingled;
-			statement.IsSent=statementChange.IsSent;
-			statement.IsReceipt=statementChange.IsReceipt;
-			statement.IsInvoice=statementChange.IsInvoice;
-			statement.IsInvoiceCopy=statementChange.IsInvoiceCopy;
-			statement.EmailSubject=statementChange.EmailSubject;
-			statement.EmailBody=statementChange.EmailBody;
-			statement.StatementType=statementChange.StatementType;
-			statement.SmsSendStatus=statementChange.SmsSendStatus;
-			statement.LimitedCustomFamily=statementChange.LimitedCustomFamily;
-			statement.ShowTransSinceBalZero=statementChange.ShowTransSinceBalZero;
-			statement.IsServiceDateView=statementChange.IsServiceDateView;
+		///<summary>Only the fields sent change, as the operation says.</summary>
+		private static void CopyUpdate(StatementChange statementChange,string body,Statement statement) {
+			foreach(string name in System.Text.Json.Nodes.JsonNode.Parse(body)!.AsObject().Select(x => x.Key.TrimEnd('_')).Where(x => x!="IsSinceBalZero")) {
+				typeof(Statement).GetProperty(name)!.SetValue(statement,typeof(StatementChange).GetProperty(name)!.GetValue(statementChange));
+			}
 		}
 		#endregion Answer
 

@@ -396,11 +396,7 @@ namespace OpenPmsDentalBusiness {
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),statement,statementOld);
 			}
 			if(Api.ApiRouting.IsRouted(Api.ApiArea.Statements)) {
-				if(!Crud.StatementCrud.UpdateComparison(statement,statementOld)) {
-					return false;
-				}
-				Api.ApiStatements.Update(statement);
-				return true;
+				return Api.ApiStatements.Update(statement,statementOld);//only what changed
 			}
 			SetInvoiceAdjustmentTotal(statement);
 			return Crud.StatementCrud.Update(statement,statementOld);
@@ -413,9 +409,10 @@ namespace OpenPmsDentalBusiness {
 			}
 			if(Api.ApiRouting.IsRouted(Api.ApiArea.Statements)) {
 				Statement statement=Api.ApiStatements.Get(statementNum);
+				Statement statementOld=Api.SetupLists.SetupListRefusal.CopyOf(statement);//Copy would read the statement's lists
 				statement.DateSent=dateSent;
 				statement.IsSent=true;
-				Api.ApiStatements.Update(statement);
+				Api.ApiStatements.Update(statement,statementOld);
 				return;
 			}
 			string command="UPDATE statement SET DateSent="+POut.Date(dateSent)+", "

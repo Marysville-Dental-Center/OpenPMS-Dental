@@ -393,6 +393,16 @@ namespace OpenPmsDentalBusiness{
 			Crud.ReactivationCrud.Update(reactivation);
 		}
 
+		///<summary>Through the OpenPMS API saves what differs from reactivationOld, the window's last reading, and nothing else: ApiFieldsChangedException when somebody else changed the same since.</summary>
+		public static void Update(Reactivation reactivation,Reactivation reactivationOld){
+			Meth.NoCheckMiddleTierRole();
+			if(Api.PatientsArea.PatientCalls.IsRouted()) {//MA-ROUTE-PAT
+				Api.Rows.ChangedFields.SaveRow(reactivation,reactivationOld,"reactivation");
+				return;
+			}
+			Update(reactivation);
+		}
+
 		public static void UpdateStatus(long reactivationNum,long statusDefNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT){
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),reactivationNum,statusDefNum);

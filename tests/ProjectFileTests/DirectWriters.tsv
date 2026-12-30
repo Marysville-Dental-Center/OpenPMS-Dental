@@ -405,9 +405,9 @@ routed	maintitem	3	0
 routed	maintrecord	2	0
 routed	maintrecordvalue	2	0
 routed	maintstep	3	1
-routed	recall	4	0
+routed	recall	3	0
 routed	recalltrigger	2	1
 routed	recalltype	2	0
-routed	statement	5	7
+routed	statement	4	7
 routed	statementprod	4	2
 routed	stmtlink	3	2

@@ -16,6 +16,8 @@ namespace OpenPmsDental{
 		///<summary></summary>
 		public bool IsNew;
 		private List<RecallType> _listRecallTypes;
+		///<summary>As the window read it: its save sends what was changed since, and nothing else.</summary>
+		private Recall _recallOld;
 
 		//private Patient PatCur;
 
@@ -32,6 +34,7 @@ namespace OpenPmsDental{
 		}
 
 		private void FormRecallEdit_Load(object sender, System.EventArgs e) {
+			_recallOld=RecallCur.Copy();
 			_listRecallTypes=RecallTypes.GetDeepCopy();
 			for(int i=0;i<_listRecallTypes.Count;i++){
 				comboType.Items.Add(_listRecallTypes[i].Description);
@@ -208,9 +211,14 @@ namespace OpenPmsDental{
 			}
 			else{*/
 			try {
-				Recalls.Update(RecallCur);//SP-RECALL: through the OpenPMS API, which writes the security log entry
+				//SP-RECALL: through the OpenPMS API, which writes the security log entry. What somebody else changed since is only replaced when the user says so.
+				if(!ChangedElsewhereL.TrySave(this,() => Recalls.Update(RecallCur,_recallOld),
+					(name,value) => name=="RecallStatus" ? Defs.GetName(DefCat.RecallUnschedStatus,(long?)value??0) : null))
+				{
+					return;
+				}
 			}
-			catch(OpenPmsDentalBusiness.Api.ApiException ex) {//the API cannot be used now, or the recall changed on another computer (412)
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {//the API cannot be used now
 				MessageBox.Show(this,ex.Message);
 				return;
 			}

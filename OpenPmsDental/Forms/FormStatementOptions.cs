@@ -61,6 +61,7 @@ namespace OpenPmsDental{
 
 		private void FormStatementOptions_Load(object sender, System.EventArgs e) {
 			if(ListStatements==null){
+				Saves_KeepLoaded();
 				if(StatementCur.StatementType==StmtType.LimitedStatement) {//Must be called before SetEnabled below
 					checkExcludeTxfr.Visible=true;
 				}
@@ -316,6 +317,7 @@ namespace OpenPmsDental{
 				//checkIsSent.Enabled=false; NO this is the only way to unsend in bulk and must stay enabled
 			}
 			#endregion Bulk Edit
+			Saves_KeepOpened();
 			_listDefsImageCat=Defs.GetDefsForCategory(DefCat.ImageCats,true);
 			Plugins.HookAddCode(this,"FormStatementOptions_Load_end");
 			if(Security.IsAuthorized(EnumPermType.StatementCSV,true)) {
@@ -610,7 +612,10 @@ namespace OpenPmsDental{
 			}
 			//Email was sent. Update the statement.
 			StatementCur.IsSent=checkIsSent.Checked;
-			Statements.Update(StatementCur);
+			if(!Saves_TryUpdate()) {
+				Cursor=Cursors.Default;
+				return;
+			}
 			Cursor=Cursors.Default;
 			Signalods.SetInvalid(InvalidType.BillingList);
 			DialogResult=DialogResult.OK;
@@ -908,6 +913,7 @@ namespace OpenPmsDental{
 				Statement statement=OpenPmsDentalBusiness.Api.ApiStatements.CreateDocument(StatementCur.StatementNum,checkShowLName.Checked,
 					checkExcludeTxfr.Checked);
 				OpenPmsDentalBusiness.Api.ApiStatements.CopyFiled(statement,StatementCur);
+				Saves_TakeFiled(statement);
 				return true;
 			}
 			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
@@ -951,8 +957,7 @@ namespace OpenPmsDental{
 		///</summary>
 		private bool SaveThroughApi() {
 			try {
-				Statements.Update(StatementCur);
-				return true;
+				return Saves_TryUpdate();
 			}
 			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
 				MessageBox.Show(this,ex.Message);
@@ -1468,11 +1473,9 @@ namespace OpenPmsDental{
 				}
 				try {
 					if(StatementCur.IsInvoice || !StatementCur.IsNew) {
-						if(isSinceBalZero) {
-							OpenPmsDentalBusiness.Api.ApiStatements.Update(StatementCur,isSinceBalZero:true);
-						}
-						else {
-							Statements.Update(StatementCur);
+						if(!Saves_TryUpdate(isSinceBalZero)) {
+							Cursor=Cursors.Default;
+							return false;
 						}
 						StatementCur.IsNew=false;
 					}

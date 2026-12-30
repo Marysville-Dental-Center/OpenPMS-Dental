@@ -77,7 +77,9 @@ namespace OpenPmsDental {
 				}
 			}
 			else {
-				if(!SetupListsL.TrySave(() => Reactivations.Update(ReactivationCur),ReactivationCur,reactivationOld)) {
+				if(!SetupListsL.TrySave(() => ChangedElsewhereL.Save(this,() => Reactivations.Update(ReactivationCur,reactivationOld),
+					(name,value) => name=="ReactivationStatus" ? Defs.GetName(DefCat.RecallUnschedStatus,(long?)value??0) : null),ReactivationCur,reactivationOld))
+				{
 					return;
 				}
 			}

@@ -152,8 +152,9 @@ namespace OpenPmsDentalBusiness.Api.TreatPlansArea {
 
 		#region The note
 		///<summary>TreatPlans.UpdateNote through the API: the note alone. funcGetProblem: why the note of the plan as it is stored may not change, or "". Returns why
-		///nothing was written, or "". Throws ApiException when the API cannot be used or refuses for another reason.</summary>
-		public static string SaveNote(long treatPlanNum,string note,Func<TreatPlan,string> funcGetProblem) {
+		///nothing was written, or "". Throws ApiException when the API cannot be used or refuses for another reason. treatPlanShown: the plan as the module shows it; when somebody else changed its note since,
+		///ApiFieldsChangedException.</summary>
+		public static string SaveNote(long treatPlanNum,string note,Func<TreatPlan,string> funcGetProblem,TreatPlan? treatPlanShown=null) {
 			for(int i=0;;i++) {
 				try {
 					(TreatPlan treatPlan,string eTag)=TreatPlanCalls.Read(treatPlanNum);
@@ -164,13 +165,17 @@ namespace OpenPmsDentalBusiness.Api.TreatPlansArea {
 					if(problem!="") {
 						return problem;
 					}
+					if(treatPlanShown!=null && !ChangedFields.IsSame(treatPlan.Note,treatPlanShown.Note??"") && !ChangedFields.IsSame(treatPlan.Note,note)) {
+						throw new ApiFieldsChangedException(ApiOperations.UpdateTreatPlan,TreatPlanCalls.What,new[] { KeyValuePair.Create(nameof(TreatPlan.Note),(JsonNode?)treatPlan.Note) },
+							() => treatPlanShown.Note=treatPlan.Note);
+					}
 					TreatPlanCalls.Save<JsonObject>(new object(),ApiOperations.UpdateTreatPlan,new JsonObject { ["Note"]=note },treatPlanNum,() => eTag);
 					return "";
 				}
 				catch(ApiException ex) when(ex.Status==404) {
 					return "";//deleted meanwhile, for example the audit's "Unassigned" plan: no note to keep
 				}
-				catch(ApiPreconditionFailedException) when(i==0) {
+				catch(ApiPreconditionFailedException ex) when(i==0 && !(ex is ApiFieldsChangedException)) {
 					//Changed between the read and the save, perhaps signed: read once more, which says so.
 				}
 			}

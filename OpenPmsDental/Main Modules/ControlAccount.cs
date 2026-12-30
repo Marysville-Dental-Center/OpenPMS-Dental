@@ -754,12 +754,18 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"To view this setup window, the insurance plan must be set to have an Ortho Claim Type of Initial Plus Periodic.");
 				return;
 			}
-			using FormOrthoPat formOrthoPat=new FormOrthoPat(autoOrthoPat.PatPlan_,autoOrthoPat.InsPlan_,autoOrthoPat.CarrierName,autoOrthoPat.SubID,autoOrthoPat.DefaultFee,_patient);
-			formOrthoPat.ShowDialog();
-			if(formOrthoPat.DialogResult==DialogResult.OK) {
-				InsuranceL.TrySave(() => PatPlans.Update(autoOrthoPat.PatPlan_));
-				FillAutoOrtho();
-			}
+			PatPlan patPlan=autoOrthoPat.PatPlan_.Copy();
+			PatPlan patPlanOld=autoOrthoPat.PatPlan_.Copy();//as the module read it, perhaps some time ago: only what is changed now is saved
+			do {//refused: the window comes again with what was entered
+				using FormOrthoPat formOrthoPat=new FormOrthoPat(patPlan,autoOrthoPat.InsPlan_,autoOrthoPat.CarrierName,autoOrthoPat.SubID,autoOrthoPat.DefaultFee,_patient);
+				formOrthoPat.ShowDialog();
+				if(formOrthoPat.DialogResult!=DialogResult.OK) {
+					return;
+				}
+			} while(!InsuranceL.TrySave(() => ChangedElsewhereL.Save(this,() => PatPlans.UpdateAutoOrtho(patPlan,patPlanOld))));
+			autoOrthoPat.PatPlan_.OrthoAutoFeeBilledOverride=patPlan.OrthoAutoFeeBilledOverride;
+			autoOrthoPat.PatPlan_.OrthoAutoNextClaimDate=patPlan.OrthoAutoNextClaimDate;
+			FillAutoOrtho();
 		}
 
 		private void gridComm_CellDoubleClick(object sender,ODGridClickEventArgs e) {

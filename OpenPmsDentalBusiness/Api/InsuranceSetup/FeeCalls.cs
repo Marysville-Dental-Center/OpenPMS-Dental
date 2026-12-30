@@ -9,6 +9,7 @@ using System.Globalization;
 using System.Linq;
 using System.Text.Json.Nodes;
 using OpenPmsDentalBusiness.Api.Email;
+using OpenPmsDentalBusiness.Api.Rows;
 using CodeBase;
 using OpenPmsDentalBusiness.Api.SetupLists;
 
@@ -109,18 +110,44 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 		}
 
 		///<summary>Saves a fee schedule group; clinics new to it get the group's fees, and a new group's those of clinicNumFrom (0: the schedule's default
-		///fees).</summary>
+		///fees). feeSchedGroup is as the window loaded it: ApiFieldsChangedException when somebody else changed its name, schedule or clinics since, for all three are sent.</summary>
 		public static void SaveGroup(FeeSchedGroup feeSchedGroup,string description,long feeSchedNum,List<long> listClinicNums,long clinicNumFrom) {
 			long key=feeSchedGroup.FeeSchedGroupNum;
 			FeeSchedGroup feeSchedGroupSaved=InsuranceCalls.FromJson<FeeSchedGroup>(InsuranceCalls.Save<JsonObject>(feeSchedGroup,ApiOperations.SaveFeeSchedGroup,
 				new SaveFeeSchedGroupRequest { FeeSchedGroupNum=SetupListCalls.ToKey(key),Description=description,FeeSchedNum=feeSchedNum,ClinicNums=listClinicNums,
-					CopyFromClinicNum=SetupListCalls.ToKey(clinicNumFrom) },"fee schedule group",funcReadETag:() => key==0 ? "" : InsuranceCalls.ReadETag<FeeSchedGroup>(key),
+					CopyFromClinicNum=SetupListCalls.ToKey(clinicNumFrom) },"fee schedule group",funcReadETag:() => key==0 ? "" : ReadGroupETag(feeSchedGroup,description,feeSchedNum,listClinicNums),
 				isCreating:key==0,timeout:InsuranceCalls.TimeoutMany),ApiOperations.SaveFeeSchedGroup);
 			feeSchedGroup.FeeSchedGroupNum=feeSchedGroupSaved.FeeSchedGroupNum;
 			feeSchedGroup.Description=feeSchedGroupSaved.Description;
 			feeSchedGroup.FeeSchedNum=feeSchedGroupSaved.FeeSchedNum;
 			feeSchedGroup.ListClinicNumsAll=listClinicNums;
 			feeSchedGroup.IsNew=false;
+		}
+
+		private static string ReadGroupETag(FeeSchedGroup feeSchedGroup,string description,long feeSchedNum,List<long> listClinicNums) {
+			ApiRowTable apiRowTable=ApiRowTables.Get<FeeSchedGroup>();
+			ApiResponse<JsonObject> apiResponse=PatientsArea.PatientCalls.Read(apiRowTable.Get!,SetupListCalls.Path(apiRowTable.Key,feeSchedGroup.FeeSchedGroupNum));
+			FeeSchedGroup feeSchedGroupStored=InsuranceCalls.FromJson<FeeSchedGroup>(apiResponse.Value,apiRowTable.Get!);
+			feeSchedGroupStored.ClinicNums??="";
+			HashSet<long> hashSetStored=feeSchedGroupStored.ListClinicNumsAll.ToHashSet();
+			List<KeyValuePair<string,JsonNode?>> listStored=new List<KeyValuePair<string,JsonNode?>>();
+			if((feeSchedGroupStored.Description??"")!=(feeSchedGroup.Description??"") && (feeSchedGroupStored.Description??"")!=description) {
+				listStored.Add(KeyValuePair.Create(nameof(FeeSchedGroup.Description),(JsonNode?)feeSchedGroupStored.Description));
+			}
+			if(feeSchedGroupStored.FeeSchedNum!=feeSchedGroup.FeeSchedNum && feeSchedGroupStored.FeeSchedNum!=feeSchedNum) {
+				listStored.Add(KeyValuePair.Create(nameof(FeeSchedGroup.FeeSchedNum),(JsonNode?)feeSchedGroupStored.FeeSchedNum));
+			}
+			if(!hashSetStored.SetEquals(string.IsNullOrEmpty(feeSchedGroup.ClinicNums) ? new List<long>() : feeSchedGroup.ListClinicNumsAll) && !hashSetStored.SetEquals(listClinicNums)) {
+				listStored.Add(KeyValuePair.Create(nameof(FeeSchedGroup.ClinicNums),(JsonNode?)feeSchedGroupStored.ClinicNums));
+			}
+			if(listStored.Count>0) {
+				throw new ApiFieldsChangedException(ApiOperations.SaveFeeSchedGroup,"fee schedule group",listStored,() => {
+					feeSchedGroup.Description=feeSchedGroupStored.Description;
+					feeSchedGroup.FeeSchedNum=feeSchedGroupStored.FeeSchedNum;
+					feeSchedGroup.ClinicNums=feeSchedGroupStored.ClinicNums;
+				});
+			}
+			return apiResponse.ETag;
 		}
 		#endregion Fee schedules
 	}

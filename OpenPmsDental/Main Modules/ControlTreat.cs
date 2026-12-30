@@ -3058,7 +3058,11 @@ namespace OpenPmsDental{
 			string messageProblem;
 			using ApiSaveScope apiSaveScope=SavesOfTreat();
 			try {
-				messageProblem=TreatPlans.UpdateNote(treatPlan.TreatPlanNum,note);
+				messageProblem="";
+				if(!ChangedElsewhereL.TrySave(this,() => messageProblem=TreatPlans.UpdateNote(treatPlan,note),entered:note)) {//somebody else's note stays, and is shown
+					ShowStoredNote(treatPlan,note);
+					return;
+				}
 			}
 			catch(OpenPmsDentalBusiness.Api.ApiException ex) {//MA-ROUTE-TP: the text stays in the box, and leaving it tries again; shown too, since another patient empties the box
 				MessageBox.Show(this,TreatPlanCalls.GetUserText(ex)+"\r\n\r\n"+(ex.IsMaybeSaved ? Lan.g(this,"The note:") : Lan.g(this,"The note was not saved:"))+"\r\n"+note);
@@ -3070,6 +3074,18 @@ namespace OpenPmsDental{
 				return;
 			}
 			treatPlan.Note=note;
+		}
+
+		///<summary>The user keeps the note that somebody else entered: read once more, it takes the place of what was typed, if the plan is still the one that is shown.</summary>
+		private void ShowStoredNote(TreatPlan treatPlan,string noteTyped) {
+			TreatPlan treatPlanStored=TreatPlanCalls.Read(treatPlan.TreatPlanNum).treatPlan;
+			treatPlan.Note=treatPlanStored.Note;
+			if(_listTreatPlans!=null && gridPlans.SelectedIndices.Length>0 && gridPlans.SelectedIndices[0]<_listTreatPlans.Count && _listTreatPlans[gridPlans.SelectedIndices[0]]==treatPlan
+				&& PIn.String(textNote.Text)==noteTyped)
+			{
+				textNote.Text=treatPlan.Note;
+			}
+			HasNoteChanged=false;
 		}
 
 		private void radioTreatPlanSortTooth_MouseClick(object sender,MouseEventArgs e) {

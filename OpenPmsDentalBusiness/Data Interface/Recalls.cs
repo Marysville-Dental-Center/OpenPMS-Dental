@@ -739,17 +739,14 @@ namespace OpenPmsDentalBusiness {
 			Crud.RecallCrud.Update(recall);
 		}
 
-		///<summary>Returns true if it was updated. SP-RECALL: through the OpenPMS API when anything changed.</summary>
+		///<summary>Returns true if it was updated. SP-RECALL: through the OpenPMS API when anything changed, and only what changed; ApiFieldsChangedException when somebody else changed the same since recallOld was
+		///read.</summary>
 		public static bool Update(Recall recall,Recall recallOld) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),recall,recallOld);
 			}
 			if(Api.ApiRouting.IsRouted(Api.ApiArea.Recalls)) {
-				if(!Crud.RecallCrud.UpdateComparison(recall,recallOld)) {
-					return false;
-				}
-				Api.ApiRecalls.Update(recall);
-				return true;
+				return Api.ApiRecalls.Update(recall,recallOld);
 			}
 			return Crud.RecallCrud.Update(recall,recallOld);
 		}

@@ -210,6 +210,12 @@ namespace OpenPmsDentalBusiness{
 			return "";
 		}
 
+		///<summary>The same for the plan as it is shown, treatPlanShown: through the OpenPMS API another note that somebody else entered since is not overwritten (ApiFieldsChangedException).</summary>
+		public static string UpdateNote(TreatPlan treatPlanShown,string note) {
+			Meth.NoCheckMiddleTierRole();
+			return TreatPlanCalls.IsRouted() ? TreatPlanSaves.SaveNote(treatPlanShown.TreatPlanNum,note,GetNoteProblem,treatPlanShown) : UpdateNote(treatPlanShown.TreatPlanNum,note);
+		}
+
 		///<summary>Why the note of this plan, as it is stored now, may not be changed, or "": a saved plan that is signed, or that the user may not edit.</summary>
 		internal static string GetNoteProblem(TreatPlan treatPlan) {
 			Meth.NoCheckMiddleTierRole();

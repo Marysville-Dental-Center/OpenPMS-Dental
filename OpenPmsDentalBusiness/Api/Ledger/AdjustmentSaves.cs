@@ -51,9 +51,23 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			return true;
 		}
 
-		///<summary>Adjustments.Update for a caller without the row as it was read (Procedure Info puts an existing adjustment on its procedure): what differs from what is stored now.</summary>
+		///<summary>Adjustments.Update for a caller without the row as it was read: what differs from what is stored now.</summary>
 		public static void Update(Adjustment adjustment) {
 			Update(adjustment,GetStored(adjustment.AdjNum),null,Array.Empty<string>(),null);
+		}
+
+		///<summary>Only what the caller changed since adjustmentOld (Procedure Info puts an existing adjustment on its procedure); its amount, type and note stay as they are stored. Refused when somebody else
+		///changed the same since. adjustment is then as it is stored.</summary>
+		public static void UpdateChanged(Adjustment adjustment,Adjustment adjustmentOld) {
+			ApiOperation apiOperation=ApiOperations.UpdateAdjustment;
+			List<ApiRowField> listChanged=LedgerCalls.GetChanged(adjustment,adjustmentOld);
+			if(listChanged.Count==0) {
+				return;
+			}
+			Dictionary<string,long> pathValues=LedgerCalls.Path("AdjNum",adjustmentOld.AdjNum);
+			JsonObject jsonObject=LedgerCalls.Save<JsonObject>(adjustment,apiOperation,LedgerCalls.ToBody(adjustment,listChanged),null,pathValues,
+				() => LedgerCalls.CheckUnchanged(apiOperation,ApiOperations.GetAdjustment,pathValues,adjustment,adjustmentOld,What,listChanged.ConvertAll(x => x.Column.Name)),what:What).Value!;
+			LedgerCalls.TakeStored(adjustment,LedgerCalls.ToRow<Adjustment>(jsonObject,apiOperation));
 		}
 
 		///<summary>Throws ApiException, also when it does not exist (404).</summary>

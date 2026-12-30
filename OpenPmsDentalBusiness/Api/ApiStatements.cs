@@ -9,6 +9,8 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using DbDocument=OpenPmsDentalBusiness.Document;
 using DbDunning=OpenPmsDentalBusiness.Dunning;
 using DbEbill=OpenPmsDentalBusiness.Ebill;
@@ -193,6 +195,43 @@ namespace OpenPmsDentalBusiness.Api {
 			catch(ApiPreconditionFailedException ex) {
 				throw new ApiPreconditionFailedException(ex.OperationId,ex.Code,ex.RequestId,"statement");
 			}
+		}
+
+		///<summary>updateStatement with what was changed since statementOld, the window's last reading; whatever else was changed in it since stays: one that was sent meanwhile stays sent (ChangedFields.Save).
+		///isSinceBalZero: the API works out the first day, which goes for a change by itself. The values the API computes come back into statement. False when nothing was changed.</summary>
+		public static bool Update(DbStatement statement,DbStatement statementOld,bool isSinceBalZero=false) {
+			Dictionary<string,long> dictPath=PathStatement(statementOld.StatementNum);
+			JsonObject ToCompared(DbStatement statementCompared) {
+				JsonObject jsonObject=ToBody(statementCompared);
+				if(statementCompared.DateRangeTo.Year>=2100) {//no last day, as none is
+					jsonObject["DateRangeTo"]=null;
+				}
+				if(isSinceBalZero) {
+					jsonObject.Remove("DateRangeFrom");
+				}
+				return jsonObject;
+			}
+			Statement? statementSaved=null;
+			DbStatement? statementStored=Rows.ChangedFields.Save(statement,statementOld,"statement",ApiOperations.UpdateStatement,ToBody,() => {
+				ApiResponse<Statement> apiResponse=Send<Statement>(new ApiCall(ApiOperations.GetStatement) { PathValues=dictPath });
+				return (ToDb(apiResponse.Value!),apiResponse.ETag);
+			},(body,eTag) => {
+				statementSaved=Send<Statement>(new ApiCall(ApiOperations.UpdateStatement) { PathValues=dictPath,Body=body,IfMatch=eTag }).Value!;
+				return ToDb(statementSaved);
+			},ToCompared,isSinceBalZero ? new JsonObject { ["IsSinceBalZero"]=true } : null);
+			if(statementSaved!=null) {
+				CopyComputed(statementSaved,statement,isSinceBalZero);
+				if(isSinceBalZero) {
+					statementOld.DateRangeFrom=statement.DateRangeFrom;
+				}
+			}
+			return statementStored!=null;
+		}
+
+		private static JsonObject ToBody(DbStatement statement) {
+			JsonObject jsonObject=JsonSerializer.SerializeToNode(ToUpdate(statement,out List<string> listNullFields),ApiJson.Options)!.AsObject();
+			listNullFields.ForEach(x => jsonObject[x]=null);
+			return jsonObject;
 		}
 
 		///<summary>The update body of a statement: the fields the program's windows edit, with the names of those sent as null (no date).</summary>

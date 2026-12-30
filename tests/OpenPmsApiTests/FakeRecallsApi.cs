@@ -166,7 +166,11 @@ namespace OpenPmsApi.Tests {
 					if(ifMatch!=ETag(DictRecallVersions[num])) {
 						return Problem(412,"precondition_failed","The recall changed.");
 					}
-					Recall recallNew=JsonSerializer.Deserialize<Recall>(body,ApiJson.Options)!;
+					System.Text.Json.Nodes.JsonObject jsonObjectNew=JsonSerializer.SerializeToNode(recallStored,ApiJson.Options)!.AsObject();//only the fields sent change
+					foreach(KeyValuePair<string,System.Text.Json.Nodes.JsonNode?> keyValuePair in System.Text.Json.Nodes.JsonNode.Parse(body)!.AsObject()) {
+						jsonObjectNew[keyValuePair.Key]=keyValuePair.Value?.DeepClone();
+					}
+					Recall recallNew=jsonObjectNew.Deserialize<Recall>(ApiJson.Options)!;
 					recallNew.RecallNum=num;
 					recallNew.PatNum=recallStored.PatNum;
 					DictRecalls[num]=recallNew;

@@ -214,6 +214,21 @@ namespace OpenPmsDentalBusiness.Api {
 			}
 		}
 
+		///<summary>updateRecall with what was changed since recallOld, the window's last reading; whatever else was changed in it since stays (ChangedFields.Save). False when nothing was.</summary>
+		public static bool Update(DbRecall recall,DbRecall recallOld) {
+			Dictionary<string,long> dictPath=PathRecall(recallOld.RecallNum);
+			return Rows.ChangedFields.Save(recall,recallOld,"recall",ApiOperations.UpdateRecall,ToBody,() => {
+				ApiResponse<Recall> apiResponse=Send<Recall>(new ApiCall(ApiOperations.GetRecall) { PathValues=dictPath });
+				return (ToDb(apiResponse.Value!),apiResponse.ETag);
+			},(body,eTag) => ToDb(Send<Recall>(new ApiCall(ApiOperations.UpdateRecall) { PathValues=dictPath,Body=body,IfMatch=eTag }).Value!))!=null;
+		}
+
+		private static JsonObject ToBody(DbRecall recall) {
+			JsonObject jsonObject=JsonSerializer.SerializeToNode(ToUpdate(recall,out List<string> listNullFields),ApiJson.Options)!.AsObject();
+			listNullFields.ForEach(x => jsonObject[x]=null);
+			return jsonObject;
+		}
+
 		///<summary>The update body of a recall: the fields the program's windows edit, with the names of those sent as null (no date, no status).
 		///</summary>
 		public static RecallUpdate ToUpdate(DbRecall recall,out List<string> listNullFields) {

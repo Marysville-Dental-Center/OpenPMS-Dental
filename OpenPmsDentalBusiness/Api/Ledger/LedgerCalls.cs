@@ -303,7 +303,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 
 		///<summary>The ETag of the stored row, for a save of what the window read as rowOld and has as rowNew. Throws when someone else changed one of the columns since: the program would have
 		///written over that change. compared: the columns looked at, null for all that the operation takes.</summary>
-		public static string CheckUnchanged<T>(ApiOperation apiOperation,ApiOperation apiOperationRead,IReadOnlyDictionary<string,long> pathValues,T rowNew,T rowOld,string what) where T:TableBase {
+		public static string CheckUnchanged<T>(ApiOperation apiOperation,ApiOperation apiOperationRead,IReadOnlyDictionary<string,long> pathValues,T rowNew,T rowOld,string what,IReadOnlyCollection<string>? compared=null) where T:TableBase {
 			ApiResponse<JsonObject> apiResponse=Read<JsonObject>(apiOperationRead,pathValues);
 			if(apiResponse.ETag=="") {
 				throw ApiRowValues.MakeInvalidAnswer(apiOperationRead.OperationId,"its ETag");
@@ -311,6 +311,9 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			T rowStored=ToRow<T>(apiResponse.Value,apiOperationRead);
 			HashSet<string> hashSetElsewhere=new HashSet<string>(GetChanged(rowStored,rowOld).Select(x => x.Column.Name),StringComparer.Ordinal);
 			hashSetElsewhere.IntersectWith(GetChanged(rowStored,rowNew).Select(x => x.Column.Name));//stored as this save would have it: no conflict
+			if(compared!=null) {
+				hashSetElsewhere.IntersectWith(compared);
+			}
 			if(hashSetElsewhere.Count>0) {
 				throw SetupListCalls.MakeChangedElsewhere(apiOperation,what);
 			}

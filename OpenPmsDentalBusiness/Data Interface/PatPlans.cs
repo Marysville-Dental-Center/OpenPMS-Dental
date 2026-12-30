@@ -45,6 +45,17 @@ namespace OpenPmsDentalBusiness{
 			Crud.PatPlanCrud.Update(patPlan);
 		}
 		
+		///<summary>The Account's Auto Ortho setup: the fee and the next claim date. patPlanOld: the coverage as the module read it, perhaps some time ago; through the OpenPMS API only what differs from it is
+		///saved, and ApiFieldsChangedException when somebody else changed the same since.</summary>
+		public static void UpdateAutoOrtho(PatPlan patPlanNew,PatPlan patPlanOld) {
+			Meth.NoCheckMiddleTierRole();
+			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
+				CoverageCalls.Update(patPlanNew,patPlanOld);
+				return;
+			}
+			Update(patPlanNew);
+		}
+
 		public static void Update(PatPlan patPlanNew,PatPlan patPlanOld) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),patPlanNew,patPlanOld);

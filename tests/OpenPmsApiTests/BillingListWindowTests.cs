@@ -263,6 +263,11 @@ namespace OpenPmsApi.Tests {
 			Assert.IsFalse(jsonObjectChanges.ContainsKey("Mode_"),"Mail and electronic: each keeps its own.");
 			Assert.IsTrue(jsonObjectChanges.ContainsKey("DateRangeFrom") && jsonObjectChanges["DateRangeFrom"]==null,"Emptied: no first date.");
 			Assert.IsFalse(jsonObjectChanges.ContainsKey("IsSinceBalZero"));
+			//What the window showed for both and was left so is not sent: one that was sent meanwhile stays sent.
+			Assert.AreEqual("DateRangeFrom,Note",string.Join(",",jsonObjectChanges.Select(x => x.Key).OrderBy(x => x,StringComparer.Ordinal)));
+			jsonObjectSent=null;
+			InWindow(() => new FormStatementOptions(true) { ListStatements=listStatements },"FormStatementOptions_Load",form => WindowRig.Call(form,"SaveToDb"));
+			Assert.IsNull(jsonObjectSent,"Nothing was changed.");
 		}
 	}
 }

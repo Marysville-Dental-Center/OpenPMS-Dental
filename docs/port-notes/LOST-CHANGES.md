@@ -1,0 +1,31 @@
+# Port note: LOST-CHANGES, two people change one record
+
+Two people open the same record, and both save. A save that sends the whole record, or that reads its version just before it writes, puts back what the other person changed, and nobody is told. The windows below did that. Now each
+sends what was changed in it since it read the record, and nothing else.
+
+| Somebody else changed meanwhile | What happens at Save |
+|---|---|
+| Another field | It stays, and nothing is asked: a statement that was sent while its window was open stays sent |
+| The same field, to the same value | Nothing is asked |
+| The same field, to another value | The window says what is stored now and asks whether to replace it. No: nothing is saved, and the window stays open with what was typed |
+
+| Window | What is new |
+|---|---|
+| Statement, for one | `ApiStatements.Update` with the statement as the window read it. A new statement is still saved whole: nobody else has it |
+| Statement, for many | What the window showed for all of them and was left so is not sent |
+| Edit Recall, and "Remove" in the ASAP list | `ApiRecalls.Update` with the recall as it was read; the due date that the server works out stays |
+| Account, Auto Ortho setup | `PatPlans.UpdateAutoOrtho`: the fee and the next claim date alone, not the position of the coverage as the module read it. Refused, the window comes again with what was entered |
+| Treatment Plan module, the note under the plan | `TreatPlans.UpdateNote` with the plan as it is shown. No: the other person's note takes the place of the typed one, which the message has shown |
+| Procedure Info, Add Existing Adjustment | `Adjustments.UpdateChanged`: the procedure and its date alone. One that is on another procedure by now is refused |
+| Edit Reactivation | `Reactivations.Update` with both rows |
+| Vital signs, after the window of what was not performed | Only the link to it is taken over (`HealthSaves.TakeNotPerformedLink`) |
+| Fee schedule group | Name, schedule and clinics are compared with those that the window loaded |
+
+`ChangedFields.Save` ([ChangedFields.cs](../../OpenPmsDentalBusiness/Api/Rows/ChangedFields.cs)) does it for all but the note, the adjustment and the group, and `ChangedElsewhereL` asks. After each save the row to compare with has what was
+stored, so the window's next save is not taken for somebody else's change. Line ends that a text box writes in its own way are no change.
+
+**Not yet:** the procedures of Edit Appointment and Edit Treatment Plan, the amounts of a dynamic payment plan, the products of a lab case, skipped teeth and some setup windows still save their whole list or record, as before the API.
+
+A plain row that is saved without the row as it was read has the same fault. `ChangedElsewhereTests.NoNewSave_WithoutTheRowAsItWasRead` lists those that there are, so that none is added.
+
+Tests: `ChangedElsewhereTests` (each save against the stand-in of the API) and `ChangedElsewhereWindowTests` (the windows, with their own steps one after the other), in `tests/OpenPmsApiTests`.
