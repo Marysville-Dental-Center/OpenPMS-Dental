@@ -24,6 +24,8 @@ sends what was changed in it since it read the record, and nothing else.
 `ChangedFields.Save` ([ChangedFields.cs](../../OpenPmsDentalBusiness/Api/Rows/ChangedFields.cs)) does it for all but the note, the adjustment and the group, and `ChangedElsewhereL` asks. After each save the row to compare with has what was
 stored, so the window's next save is not taken for somebody else's change. Line ends that a text box writes in its own way are no change.
 
+The question shows texts, dates and amounts of money. Of the number of a record it shows the field's name alone, unless the window gives its words.
+
 **Not yet:** the procedures of Edit Appointment and Edit Treatment Plan, the amounts of a dynamic payment plan, the products of a lab case, skipped teeth and some setup windows still save their whole list or record, as before the API.
 
 A plain row that is saved without the row as it was read has the same fault. `ChangedElsewhereTests.NoNewSave_WithoutTheRowAsItWasRead` lists those that there are, so that none is added.

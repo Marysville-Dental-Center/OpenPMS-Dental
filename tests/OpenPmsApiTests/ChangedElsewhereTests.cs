@@ -170,6 +170,45 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(("Mine",7L,new DateTime(2027,3,1)),(ReadRecall(kit).Note,ReadRecall(kit).RecallStatus,ReadRecall(kit).DateDue));
 			Assert.IsFalse(string.Join("\n",kit.ListLog).Contains("Theirs"),"No value goes into the log.");
 		}
+
+		///<summary>The question about one field, as the user reads it.</summary>
+		private static string Ask(string name,JsonNode? stored,Func<string,JsonNode?,string?>? funcGetText=null) {
+			string asked="";
+			ChangedElsewhereL.FuncAskOverride=text => {
+				asked=text;
+				return false;
+			};
+			Assert.IsFalse(ChangedElsewhereL.TrySave(null,() => throw new ApiFieldsChangedException(ApiOperations.UpdateRecall,"test",new[] { KeyValuePair.Create(name,stored) },() => { }),funcGetText));
+			return asked;
+		}
+
+		///<summary>An amount of money is what the user needs to answer. Every double column of these tables is one; the number of a record is not.</summary>
+		[TestMethod]
+		public void TheQuestion_ShowsAmountsOfMoney_AndNoNumbersOfRecords() {
+			System.Globalization.CultureInfo cultureInfo=System.Globalization.CultureInfo.CurrentCulture;
+			try {
+				System.Globalization.CultureInfo.CurrentCulture=System.Globalization.CultureInfo.GetCultureInfo("en-US");
+				List<string> listAmounts=new[] { typeof(B.PatPlan),typeof(B.Recall),typeof(B.Statement),typeof(B.Reactivation),typeof(B.FeeSchedGroup),typeof(B.TreatPlan) }.SelectMany(x => x.GetFields())
+					.Where(x => x.FieldType==typeof(double)).Select(x => x.Name).ToList();
+				Assert.AreEqual("BalTotal,DisableUntilBalance,InsEst,OrthoAutoFeeBilledOverride",string.Join(",",listAmounts.OrderBy(x => x,StringComparer.Ordinal)));
+				foreach(string name in listAmounts) {
+					StringAssert.Contains(Ask(name,JsonNode.Parse("1234.5")),": $1,234.50\r\n",name);
+				}
+				StringAssert.Contains(Ask("OrthoAutoFeeBilledOverride",JsonValue.Create(125m)),"\r\nFee: $125.00\r\n");
+				StringAssert.Contains(Ask("OrthoAutoFeeBilledOverride",JsonNode.Parse("0")),"\r\nFee: $0.00\r\n");
+				StringAssert.Contains(Ask("DisableUntilBalance",JsonNode.Parse("0")),"\r\nDisable until balance: (none)\r\n");
+				string asked=Ask("FeeSchedNum",JsonNode.Parse("4711"));
+				StringAssert.Contains(asked,"\r\nFee schedule\r\n");
+				Assert.IsFalse(asked.Contains("4711"));
+				//Auto Ortho: -1 stands for the plan's own fee
+				string AskFee(string json) => Ask("OrthoAutoFeeBilledOverride",JsonNode.Parse(json),(name,value) => ChangedElsewhereL.GetTextOfOrthoFee(name,value,150));
+				StringAssert.Contains(AskFee("-1"),"\r\nFee: Use Default Fee ($150.00)\r\n");
+				StringAssert.Contains(AskFee("99"),"\r\nFee: $99.00\r\n");
+			}
+			finally {
+				System.Globalization.CultureInfo.CurrentCulture=cultureInfo;
+			}
+		}
 		#endregion The question
 
 		#region Statement

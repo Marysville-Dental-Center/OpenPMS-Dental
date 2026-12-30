@@ -762,7 +762,8 @@ namespace OpenPmsDental {
 				if(formOrthoPat.DialogResult!=DialogResult.OK) {
 					return;
 				}
-			} while(!InsuranceL.TrySave(() => ChangedElsewhereL.Save(this,() => PatPlans.UpdateAutoOrtho(patPlan,patPlanOld))));
+			} while(!InsuranceL.TrySave(() => ChangedElsewhereL.Save(this,() => PatPlans.UpdateAutoOrtho(patPlan,patPlanOld),
+				(name,value) => ChangedElsewhereL.GetTextOfOrthoFee(name,value,autoOrthoPat.DefaultFee))));
 			autoOrthoPat.PatPlan_.OrthoAutoFeeBilledOverride=patPlan.OrthoAutoFeeBilledOverride;
 			autoOrthoPat.PatPlan_.OrthoAutoNextClaimDate=patPlan.OrthoAutoNextClaimDate;
 			FillAutoOrtho();

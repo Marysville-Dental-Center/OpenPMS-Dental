@@ -8,9 +8,11 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using System.Windows.Forms;
+using CodeBase;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.Rows;
 using OpenPmsDentalBusiness.Api.SetupLists;
+using B=OpenPmsDentalBusiness;
 
 namespace OpenPmsDental {
 	public static class ChangedElsewhereL {
@@ -25,9 +27,11 @@ namespace OpenPmsDental {
 			["RecallStatus"]="Status",["RecallTypeNum"]="Type",["DateRangeFrom"]="Start date",["DateRangeTo"]="End date",["DisableUntilBalance"]="Disable until balance",
 			["DisableUntilDate"]="Disable until date",["TimePatternOverride"]="Time pattern",
 		};
+		///<summary>The columns that are amounts of money: shown as such. Any other number says nothing without its name.</summary>
+		private static readonly string[] _arrayAmounts={ nameof(B.Statement.BalTotal),nameof(B.Recall.DisableUntilBalance),nameof(B.Statement.InsEst),nameof(B.PatPlan.OrthoAutoFeeBilledOverride) };
 
 		///<summary>Runs a save. When somebody else changed the same (ApiFieldsChangedException), the user is told what is stored now. Yes: saved over it. No: ApiConfirmDeclinedException, nothing is saved, and
-		///what was typed stays in the window. Any other exception is the caller's. funcGetText: a value in words, null for as it is; for a field that has a number: without words only its name is shown.
+		///what was typed stays in the window. Any other exception is the caller's. funcGetText: a value in words, null for as it is; for a number that is no amount of money: without words only its name is shown.
 		///entered: what the user typed, for a box that can lose it.</summary>
 		public static void Save(IWin32Window? owner,Action actionSave,Func<string,JsonNode?,string?>? funcGetText=null,string? entered=null) {
 			while(true) {
@@ -65,7 +69,7 @@ namespace OpenPmsDental {
 
 		private static string GetText(ApiFieldsChangedException ex,Func<string,JsonNode?,string?>? funcGetText,string? entered) {
 			string text=Lan.g(LAN,"Somebody else changed this while it was open here. Stored now:")+"\r\n\r\n"
-				+string.Join("\r\n",ex.Stored.Select(x => GetLine(x.Key,funcGetText?.Invoke(x.Key,x.Value)??GetValue(x.Value))));
+				+string.Join("\r\n",ex.Stored.Select(x => GetLine(x.Key,funcGetText?.Invoke(x.Key,x.Value)??GetValue(x.Key,x.Value))));
 			if(entered!=null) {
 				text+="\r\n\r\n"+Lan.g(LAN,"You entered:")+"\r\n\r\n"+entered;
 			}
@@ -83,8 +87,20 @@ namespace OpenPmsDental {
 			return char.ToUpperInvariant(words[0])+words.Substring(1);
 		}
 
+		///<summary>The Auto Ortho setup's fee when the plan's own is used, which is stored as -1: "Use Default Fee ($150.00)". Null for anything else.</summary>
+		public static string? GetTextOfOrthoFee(string name,JsonNode? jsonNode,double feeDefault) {
+			if(name!=nameof(B.PatPlan.OrthoAutoFeeBilledOverride) || jsonNode?.GetValueKind()!=JsonValueKind.Number || GetNumber(jsonNode)!=-1) {
+				return null;
+			}
+			return Lan.g("FormOrthoPat","Use Default Fee")+" ("+feeDefault.ToStringNetFx("c")+")";
+		}
+
+		private static double GetNumber(JsonNode jsonNode) {
+			return JsonSerializer.Deserialize<double>(jsonNode.ToJsonString());
+		}
+
 		///<summary>"" for a value that says nothing without its name, such as the number of a record.</summary>
-		private static string GetValue(JsonNode? jsonNode) {
+		private static string GetValue(string name,JsonNode? jsonNode) {
 			switch(jsonNode?.GetValueKind()??JsonValueKind.Null) {
 				case JsonValueKind.Null:
 					return Lan.g(LAN,"(none)");
@@ -98,6 +114,9 @@ namespace OpenPmsDental {
 						return date.ToShortDateString();
 					}
 					return text=="" ? Lan.g(LAN,"(none)") : text.Length>LENGTH_VALUE_MAX ? text.Substring(0,LENGTH_VALUE_MAX)+"..." : text;
+				case JsonValueKind.Number when _arrayAmounts.Contains(name):
+					double amount=GetNumber(jsonNode!);
+					return name==nameof(B.Recall.DisableUntilBalance) && amount==0 ? Lan.g(LAN,"(none)") : amount.ToStringNetFx("c");//Edit Recall shows no balance as an empty box
 				default:
 					return "";
 			}
