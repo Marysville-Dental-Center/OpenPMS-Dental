@@ -37,17 +37,43 @@ namespace OpenPmsDental {
 		}
 
 		#region What is asked
+		private bool IsReadHere => !IsNew && TaskReads.IsOn();
+
+		private bool _isShownBefore;
+
+		///<summary>Before the controls have handles: later each one, and each one in it, tells Windows by itself that it is disabled, and draws itself again (as Edit Claim). The window itself may have its
+		///handle already: Show with an owner makes it first.</summary>
+		protected override void SetVisibleCore(bool value) {
+			if(value && !_isShownBefore) {
+				_isShownBefore=true;
+				if(IsReadHere) {
+					Reads_Disable(this);
+				}
+			}
+			base.SetVisibleCore(value);
+		}
+
+		///<summary>Those that are enabled, until the task is there; not what says that it could not be read, and Refresh. Until Load the controls are the window's own, then they are in PanelClient.</summary>
+		private void Reads_Disable(Control controlParent) {
+			foreach(Control control in controlParent.Controls.Cast<Control>().ToList()) {
+				if(control==PanelClient) {
+					Reads_Disable(control);
+				}
+				else if(control.Enabled && control!=labelTaskChanged && control!=butRefresh && control!=PanelBorders) {
+					control.Enabled=false;
+					_listControlsWaiting.Add(control);
+				}
+			}
+		}
+
 		///<summary>False: not read this way.</summary>
 		private bool Reads_Open() {
-			if(IsNew || !TaskReads.IsOn()) {
+			if(!IsReadHere) {
 				return false;
 			}
 			_textTaskChanged=labelTaskChanged.Text;
 			textTaskNum.Text=TaskCur.TaskNum.ToString();
-			foreach(Control control in PanelClient.Controls.Cast<Control>().Where(x => x.Enabled && x!=labelTaskChanged && x!=butRefresh)) {
-				_listControlsWaiting.Add(control);
-			}
-			_listControlsWaiting.ForEach(x => x.Enabled=false);
+			Reads_Disable(PanelClient);//what is not disabled yet
 			_taskEditScreen=new TaskEditScreen(TaskCur.TaskNum,Security.CurUser.UserNum,Reads_Draw,Reads_TellNoAnswer,x => BeginInvoke(x),TimeProvider.System);
 			_taskEditScreen.Start();
 			return true;
@@ -64,11 +90,16 @@ namespace OpenPmsDental {
 				return;
 			}
 			if(_listControlsWaiting.Count>0) {
-				_listControlsWaiting.ForEach(x => x.Enabled=true);
-				_listControlsWaiting.Clear();
-				labelTaskChanged.Text=_textTaskChanged;
-				Reads_Fill();
-				gridMain.ScrollToEnd();
+				using(new DrawPause(PanelClient)) {
+					_listControlsWaiting.ForEach(x => x.Enabled=true);
+					_listControlsWaiting.Clear();
+					labelTaskChanged.Text=_textTaskChanged;
+					Reads_Fill();
+					gridMain.ScrollToEnd();
+				}
+				if(IsDisposed || DialogResult!=DialogResult.None) {
+					return;//it said why, and closes
+				}
 				_actionWhenShown?.Invoke();
 				_actionWhenShown=null;
 				return;

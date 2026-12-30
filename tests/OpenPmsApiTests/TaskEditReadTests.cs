@@ -148,6 +148,42 @@ namespace OpenPmsApi.Tests {
 			});
 		}
 
+		[System.Runtime.InteropServices.DllImport("user32.dll",EntryPoint="GetWindowLongW")]
+		private static extern int GetWindowLong(IntPtr hWnd,int index);
+
+		///<summary>CLICKS: disabled when it has its handle already, or enabled and filled while the window is drawn, each control draws itself again: 55 ms of a click whose answer takes 6.</summary>
+		[TestMethod]
+		public void Opening_FieldsAreDisabledBeforeTheyHaveHandles_AndFilledInOneDrawing() {
+			Serve("Call","First");
+			ApiSendAsyncTests.RunInWindow(async form => {
+				FormTaskEdit formTaskEdit=FormTaskEdit.CreateFor(TASK)!;
+				formTaskEdit.ShowInTaskbar=false;
+				formTaskEdit.Opacity=0;
+				Control textDescript=Get<Control>(formTaskEdit,"textDescript");
+				List<string> listSeen=new List<string>();
+				textDescript.HandleCreated+=(sender,e) => listSeen.Add(textDescript.Enabled ? "a handle while enabled" : "a handle while disabled");
+				textDescript.EnabledChanged+=(sender,e) => {
+					if(textDescript.IsHandleCreated) {//WS_VISIBLE, which WM_SETREDRAW takes away and gives back
+						listSeen.Add((textDescript.Enabled ? "enabled" : "disabled")+((GetWindowLong(formTaskEdit.PanelClient.Handle,-16)&0x10000000)!=0 ? " while the window is drawn" : " while nothing is drawn"));
+					}
+				};
+				formTaskEdit.Show(form);
+				Assert.IsTrue(Get<Control>(formTaskEdit,"butRefresh").Enabled && Get<Control>(formTaskEdit,"labelTaskChanged").Enabled,"What says that the task could not be read, and Refresh, stay usable.");
+				Assert.IsFalse(Get<Control>(formTaskEdit,"butSave").Enabled);
+				await SettleAsync();
+				try {
+					Assert.AreEqual("a handle while disabled, enabled while nothing is drawn",string.Join(", ",listSeen.Distinct()));
+					Assert.AreNotEqual(0,GetWindowLong(formTaskEdit.PanelClient.Handle,-16)&0x10000000,"It is drawn again.");
+					Assert.AreEqual("Call",GetText(formTaskEdit,"textDescript"));
+					Assert.IsTrue(Get<Control>(formTaskEdit,"butSave").Enabled);
+				}
+				finally {
+					typeof(FormTaskEdit).GetField("_isAbort",FLAGS)!.SetValue(formTaskEdit,true);
+					formTaskEdit.Dispose();
+				}
+			});
+		}
+
 		[TestMethod]
 		public void ChangedElsewhere_WhatIsTypedStays_AndRefreshNeedsNoQuestion() {
 			Serve("Synthetic","First");
