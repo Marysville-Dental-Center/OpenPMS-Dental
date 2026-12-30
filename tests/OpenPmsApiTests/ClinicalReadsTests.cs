@@ -274,7 +274,8 @@ namespace OpenPmsApi.Tests {
 		public void TeethThatWillBeMissing_AndLingualClassV_AreTheSame_BothWays() {
 			string[] arrayDeletes={ "DELETE FROM toothinitial WHERE PatNum=903","DELETE FROM procedurelog WHERE PatNum=903","DELETE FROM proclingualclassv" };
 			string Get() => string.Join(",",new[] { "3","14","15","16","19","" }.Select(x => Procedures.WillBeMissing(x,903) ? "missing" : "there"))
-				+" "+string.Join(",",ProcLingualClassVs.GetProcNumsForProcs(new List<long> { 921,924,925,0 }));
+				+" "+string.Join(",",ProcLingualClassVs.GetProcNumsForProcs(new List<long> { 921,924,925,0 }))
+				+" "+string.Join(",",Procedures.GetCanadianLabFees(924).Concat(Procedures.GetCanadianLabFees(new List<long> { 921,924 })).Select(x => x.ProcNum))+" "+Procedures.GetCanadianLabFees(921).Count;
 			try {
 				foreach(string command in new[] {
 					"UPDATE procedurecode SET PaintType="+(int)ToothPaintingType.Extraction+" WHERE ProcCode='D7140'",
@@ -289,8 +290,9 @@ namespace OpenPmsApi.Tests {
 					DataCore.NonQ(command);
 				}
 				Cache.Refresh(InvalidType.ProcCodes);
+				DataCore.NonQ("UPDATE procedurelog SET ProcNumLab=924 WHERE ProcNum IN(923,925)");//923 is deleted
 				string expected=Get();
-				Assert.AreEqual("missing,missing,there,there,there,there 924",expected);
+				Assert.AreEqual("missing,missing,there,there,there,there 924 925,925 0",expected);
 				MakeKit();
 				ApiRouting.FuncIsReadRoutedOverride=x => true;
 				using(DatabaseGuard.On()) {

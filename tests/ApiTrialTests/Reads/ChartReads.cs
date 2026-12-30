@@ -48,6 +48,13 @@ namespace ApiTrialTests.Reads {
 				Cases=x => new[] { false,true }.Select(withNotes => new ReadCase(withNotes ? "with their notes" : "without notes",() => FamilyReads.MakeRows("Procedures",Procedures.GetManyProc(GetProcNumsThere(x),withNotes).OrderBy(y => y.ProcNum)))) };
 			yield return new ReadTrial("The links of a group note") { Covers=new[] { "ProcGroupItems.GetForGroup" },Operations=new[] { ApiOperations.GetProcedureGroupNote },Rights=new[] { EnumPermType.ChartModule },
 				Cases=x => GetGroupNums(x).Select(groupNum => new ReadCase("ProcNum "+groupNum,() => string.Join(",",ProcGroupItems.GetForGroup(groupNum).Select(y => y.ProcGroupItemNum+" "+y.ProcNum)))) };
+			yield return new ReadTrial("The laboratory procedures of procedures") { Covers=new[] { "Procedures.GetCanadianLabFees" },Operations=new[] { ApiRowTables.Get<DbProcedure>().List! },
+				Rights=new[] { EnumPermType.ChartModule,EnumPermType.TPModule,EnumPermType.AppointmentsModule,EnumPermType.AccountModule },
+				Cases=x => {
+					List<long> listProcNums=x.GetNums("SELECT DISTINCT ProcNumLab FROM procedurelog WHERE ProcNumLab>0 ORDER BY ProcNumLab DESC LIMIT 5").Concat(GetProcNumsThere(x).Take(2)).ToList();
+					return new[] { new ReadCase("of several",() => FamilyReads.MakeRows("Procedures",Procedures.GetCanadianLabFees(listProcNums).OrderBy(y => y.ProcNum))) }
+						.Concat(listProcNums.Take(3).Select(procNum => new ReadCase("of ProcNum "+procNum,() => FamilyReads.MakeRows("Procedures",Procedures.GetCanadianLabFees(procNum).OrderBy(y => y.ProcNum)))));
+				} };
 			yield return new ReadTrial("A questionnaire") { Covers=new[] { "FormPats.GetOne" },Operations=new[] { ApiRowTables.Get<FormPat>().Get!,ApiRowTables.Get<Question>().List! },
 				Rights=new[] { EnumPermType.ChartModule,EnumPermType.AccountModule },
 				Cases=x => x.GetNums("SELECT FormPatNum FROM formpat WHERE PatNum>0 ORDER BY FormPatNum DESC LIMIT 2").Select(formPatNum => new ReadCase("FormPatNum "+formPatNum,() => {

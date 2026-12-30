@@ -219,7 +219,14 @@ namespace OpenPmsDental {
 			return () => {
 				List<ClaimProcHist> listClaimProcHistsLoop=new List<ClaimProcHist>();
 				if(procNum>0) {//a new one comes after none
-					List<Procedure> listProcedures=isByPriority ? Procedures.GetListTPandTPi(Procedures.Refresh(patNum)).ToList() : Procedures.GetTpForPats(new List<long> { patNum });
+					List<Procedure> listProcedures=Procedures.Refresh(patNum);
+					if(isByPriority) {
+						listProcedures=Procedures.GetListTPandTPi(listProcedures).ToList();
+					}
+					else {//GetTpForPats without what payment plans have of other patients: their estimates are not in the list below
+						listProcedures=listProcedures.FindAll(x => x.ProcStatus==ProcStat.TP);
+						listProcedures.Sort(ProcedureLogic.CompareProcedures);
+					}
 					List<ClaimProc> listClaimProcs=ClaimProcs.RefreshForTP(patNum);
 					listClaimProcHistsLoop=FormProcEdit.GetHistsLoop(procNum,listProcedures,listClaimProcs);
 				}

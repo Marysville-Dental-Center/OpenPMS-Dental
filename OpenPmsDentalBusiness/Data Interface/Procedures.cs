@@ -1089,6 +1089,9 @@ namespace OpenPmsDentalBusiness {
 			if(listProcNums.Count==0) {
 				return new List<Procedure>();
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Procedures)) {//READS-CLINICAL: the list has no deleted ones
+				return ApiRows.List(new ProcedureFilter { ProcNumLabs=listProcNums.Where(x => x>0).Distinct().ToList() });
+			}
 			return Crud.ProcedureCrud.SelectMany("SELECT * FROM procedurelog WHERE ProcStatus<>"+POut.Int((int)ProcStat.D)+" AND ProcNumLab IN ("+string.Join(",",listProcNums)+")");
 		}
 
@@ -1099,6 +1102,9 @@ namespace OpenPmsDentalBusiness {
 			}
 			if(procNum==0) {//By Total payment rows do not have labs.
 				return new List<Procedure>();
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Procedures)) {
+				return GetCanadianLabFees(new List<long> { procNum });
 			}
 			string command="SELECT * FROM procedurelog WHERE ProcStatus<>"+POut.Int((int)ProcStat.D)+" AND ProcNumLab="+POut.Long(procNum);
 			return Crud.ProcedureCrud.SelectMany(command);

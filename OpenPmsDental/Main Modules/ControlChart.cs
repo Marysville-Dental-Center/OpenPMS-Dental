@@ -1011,7 +1011,7 @@ namespace OpenPmsDental {
 			List<Procedure> listProcedures=new List<Procedure>();
 			for(int i=0;i<gridProg.SelectedIndices.Length;i++) {
 				dataRow=(DataRow)gridProg.ListGridRows[gridProg.SelectedIndices[i]].Tag;
-				if(!CanEditRow(dataRow,isCheckDb:true,isSilent:false,listProcedures)) {
+				if(!CanEditRow(dataRow,isCheckDb:i==0,isSilent:false,listProcedures)) {//READS-CLINICAL: read once for all of them
 					return;
 				}
 			}
@@ -1044,7 +1044,7 @@ namespace OpenPmsDental {
 			List<Procedure> listProcedures=new List<Procedure>();
 			for(int i=0;i<gridProg.SelectedIndices.Count();i++) {
 				DataRow dataRow=(DataRow)gridProg.ListGridRows[gridProg.SelectedIndices[i]].Tag;
-				if(!CanGroupMultiVisit(dataRow,isCheckDb:true,isSilent:false)) {
+				if(!CanGroupMultiVisit(dataRow,isCheckDb:i==0,isSilent:false)) {//READS-CLINICAL: read once for all of them
 					return;
 				}
 				Procedure procedure=new Procedure();
@@ -1060,7 +1060,9 @@ namespace OpenPmsDental {
 				ProceduresQuestionL.ShowRefusal(this,ex);
 				return;
 			}
-			Pd.ClearAndFill(EnumPdTable.ProcMultiVisit);
+			if(!IsReadThroughApi) {//else the answer of the save brings the module
+				Pd.ClearAndFill(EnumPdTable.ProcMultiVisit);
+			}
 			FillProgNotes(retainToothSelection:true,isRefreshData:false);//Refresh to show potential status change.
 			MsgBox.Show(this,"Done.");
 		}
@@ -1292,10 +1294,9 @@ namespace OpenPmsDental {
 			if(!CanPrintRoutingSlip(isSilent: false)) {
 				return;
 			}
-			Appointment appointment=Appointments.GetOneApt(PIn.Long(((DataRow)gridProg.ListGridRows[gridProg.SelectedIndices[0]].Tag)["AptNum"].ToString()));
 			//for now, this only allows one type of routing slip.  But it could be easily changed.
 			using FormRpRouting formRpRouting=new FormRpRouting();
-			formRpRouting.AptNum=appointment.AptNum;
+			formRpRouting.AptNum=PIn.Long(((DataRow)gridProg.ListGridRows[gridProg.SelectedIndices[0]].Tag)["AptNum"].ToString());
 			List<SheetDef> listSheetDefsCustom=SheetDefs.GetCustomForType(SheetTypeEnum.RoutingSlip);
 			if(listSheetDefsCustom.Count==0) {
 				formRpRouting.SheetDefNum=0;
@@ -1466,7 +1467,9 @@ namespace OpenPmsDental {
 			FormMultiVisitGroup formMultiVisitGroup=(FormMultiVisitGroup)sender;
 			if(formMultiVisitGroup.Changed) {
 				FillProgNotes(retainToothSelection:true,isRefreshData:true);
-				Pd.ClearAndFill(EnumPdTable.ProcMultiVisit);
+				if(!IsReadThroughApi) {
+					Pd.ClearAndFill(EnumPdTable.ProcMultiVisit);
+				}
 			}
 		}
 
@@ -1549,7 +1552,7 @@ namespace OpenPmsDental {
 				menuItemGroupSelected.Visible=!IsPatientNull();
 			}
 			else {
-				ShowMenuItemHelper(menuItemGroupSelected,x => CanGroupRow(x.DataRow,isGetProcNote:false,isSilent:true,new List<Procedure> { },isCheckDb:false));
+				ShowMenuItemHelper(menuItemGroupSelected,x => CanGroupRow(x.DataRow,isSilent:true,new List<Procedure> { },isCheckDb:false));
 			}
 			ShowMenuItemHelper(menuItemPrintDay,x => CanPrintDay(x.DataRow,x.Index));
 			ShowMenuItemHelper(menuItemLabFeeDetach,x => CanDetachLabFee(x.DataRow,isSilent:true));
@@ -5434,9 +5437,11 @@ namespace OpenPmsDental {
 			if(IsPatientNull()) {
 				return false;
 			}
+			List<Procedure> listProceduresWithNote=!doGetProcNote ? null
+				: Procedures.GetManyProc(gridProg.SelectedTags<DataRow>().Select(x => PIn.Long(x["ProcNum"].ToString())).Where(x => x!=0).Distinct().ToList(),includeNote:true);
 			for(int i=0;i<gridProg.SelectedIndices.Length;i++) {
 				dataRow=(DataRow)gridProg.ListGridRows[gridProg.SelectedIndices[i]].Tag;
-				if(!CanGroupRow(dataRow,doGetProcNote,isSilent,listProcedures,isCheckDb)) {
+				if(!CanGroupRow(dataRow,isSilent,listProcedures,isCheckDb,listProceduresWithNote)) {
 					return false;
 				}
 			}
@@ -5862,8 +5867,8 @@ namespace OpenPmsDental {
 			return true;
 		}		
 		
-		///<summary>Returns true if the row can be put into a group note. Adds procedure to listProcsToGroup if it can be.</summary>
-		private bool CanGroupRow(DataRow dataRow,bool isGetProcNote,bool isSilent,List<Procedure> listProceduresToGroup,bool isCheckDb) {
+		///<summary>Returns true if the row can be put into a group note. Adds procedure to listProcsToGroup if it can be. listProceduresWithNote: the selected ones, when their notes are needed.</summary>
+		private bool CanGroupRow(DataRow dataRow,bool isSilent,List<Procedure> listProceduresToGroup,bool isCheckDb,List<Procedure> listProceduresWithNote=null) {
 			PatientData pd=GetPdForMenu(isCheckDb,isSilent);
 			long procNum=PIn.Long(dataRow["ProcNum"].ToString());
 			if(procNum==0) { //This is not a procedure.
@@ -5873,8 +5878,8 @@ namespace OpenPmsDental {
 				return false;
 			}
 			Procedure procedure=new Procedure();
-			if(isGetProcNote) {//When true, we need to get the most recent procNote for the proc row.  The main list pd.ListProcedures does not include procNotes.
-				procedure=Procedures.GetOneProc(procNum,true);
+			if(listProceduresWithNote!=null) {//The most recent procNote for the proc row is needed.  The main list pd.ListProcedures does not include procNotes.
+				procedure=listProceduresWithNote.Find(x => x.ProcNum==procNum);
 			}
 			else {
 				if(isCheckDb) {
