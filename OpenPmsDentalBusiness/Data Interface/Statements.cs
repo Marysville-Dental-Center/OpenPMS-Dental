@@ -52,6 +52,9 @@ namespace OpenPmsDentalBusiness {
 			if(listStatementNums==null || listStatementNums.Count < 1) {
 				return new List<Statement>();
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Statements)) {//PLAIN-READS: what the Billing List has of them: not whole, never to be saved by Update. In the order that was asked for
+				return Api.StatementsArea.BillingReads.GetChosen(listStatementNums).OrderBy(x => listStatementNums.IndexOf(x.StatementNum)).ToList();
+			}
 			//Sort by patient num pref only valid when clinics turned on.
 			bool sortByPatientName=(PrefC.HasClinicsEnabled && PrefC.GetBool(PrefName.PrintStatementsAlphabetically));
 			string command="SELECT * FROM statement ";

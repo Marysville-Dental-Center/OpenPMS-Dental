@@ -322,14 +322,18 @@ namespace OpenPmsDentalBusiness {
 				TakeOver(claimSendQueueItem,claimValidation);
 				return true;
 			}
-			return CheckAll(new List<ClaimSendQueueItem> { claimSendQueueItem });
+			return Check(new List<ClaimSendQueueItem> { claimSendQueueItem });
 		}
 
 		///<summary>CheckOne for claims that are checked together, in one question.</summary>
 		public static bool CheckAll(List<ClaimSendQueueItem> listClaimSendQueueItems) {
+			return listClaimSendQueueItems.Count>0 && Check(listClaimSendQueueItems);
+		}
+
+		private static bool Check(List<ClaimSendQueueItem> listClaimSendQueueItems) {
 			List<ClaimValidation> listClaimValidations;
 			try {
-				if(listClaimSendQueueItems.Count==0 || !ApiClaims.IsCheckingTheClaims()) {
+				if(!ApiClaims.IsCheckingTheClaims()) {
 					return false;
 				}
 				listClaimValidations=ApiClaims.ValidateClaims(listClaimSendQueueItems.Select(x => x.ClaimNum).ToList());

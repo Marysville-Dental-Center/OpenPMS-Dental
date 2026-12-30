@@ -219,6 +219,8 @@ namespace OpenPmsApi.Tests {
 			Assert.IsFalse(BillingReads.HasUnsent(4));
 			Assert.AreEqual("/statements/BillingList?Limit=0&ClinicNums=4",rig.TakeAsked());
 			List<long> listStatementNums=new[] { "Cedar","Alder" }.Select(x => _dictStatements[x].StatementNum).ToList();
+			Assert.AreEqual(string.Join(",",listStatementNums),string.Join(",",Statements.GetStatements(listStatementNums).Select(x => x.StatementNum)),"by their numbers, in the order that was asked for");
+			rig.TakeAsked();
 			List<Statement> listStatements=BillingReads.GetChosen(listStatementNums);
 			Assert.AreEqual("Electronic,Email",string.Join(",",listStatements.Select(x => x.Mode_)));
 			Assert.AreEqual(DateTime.Today.AddDays(-45),listStatements[0].DateRangeFrom);

@@ -86,6 +86,11 @@ namespace OpenPmsDental {
 			return workflowStatementRun;
 		}
 
+		///<summary>The patients whose statements were not sent, by their numbers. It waits for the answer. Throws ApiException.</summary>
+		public static Dictionary<long,string> GetNamesSkipped(WorkflowStatementRun workflowStatementRun) {
+			return Patients.GetLimForPats(workflowStatementRun.Skipped.Select(x => x.PatNum).Where(x => x>0).Distinct().ToList()).ToDictionary(x => x.PatNum,x => Patients.GetNameLF(x));
+		}
+
 		///<summary>The Billing List's results after Send: the counts and skipped statements as the old results message said them, then the run's
 		///electronic statement files to save and its print batch to print. funcGetMode: a statement's mode, for the words of a skip reason that depend
 		///on it (ChannelUnavailable).</summary>
@@ -98,15 +103,11 @@ namespace OpenPmsDental {
 			text+=Lan.g("FormBilling","Printed:")+" "+printed+"\r\n"
 				+Lan.g("FormBilling","Emailed:")+" "+emailed+"\r\n"
 				+Lan.g("FormBilling","SentElect:")+" "+sentElectronically;
-			//NAMES: a skipped patient by name, not by number
+			//NAMES: a skipped patient by name, not by number; read for all of them at once
 			Dictionary<long,string> dictNames=new Dictionary<long,string>();
-			string skipped=StatementRunText.GetSkippedText(workflowStatementRun,patNum => {
-				if(!dictNames.TryGetValue(patNum,out string? name)) {
-					name=Patients.GetNameLF(patNum);
-					dictNames[patNum]=name;
-				}
-				return name=="" ? Lan.g("FormBilling","a deleted patient") : name;
-			},funcGetMode);
+			bool isRead=workflowStatementRun.Skipped.Count==0 || ApiListWindow.TryRead(owner,() => dictNames=GetNamesSkipped(workflowStatementRun));
+			string skipped=StatementRunText.GetSkippedText(workflowStatementRun,patNum => dictNames.TryGetValue(patNum,out string? name) && name!="" ? name
+				: isRead ? Lan.g("FormBilling","a deleted patient") : Lan.g("FormBilling","a patient whose name could not be read"),funcGetMode);
 			if(skipped=="") {
 				MessageBox.Show(owner,text);
 			}

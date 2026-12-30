@@ -98,6 +98,8 @@ The API's list has no deleted patients unless they are asked for. Whoever is mis
 | `Procedures.AreAnyComplete` | `listProcedures` by patient | a broken or canceled visit does not count |
 | `ProcGroupItems.Refresh` | `listProcedureGroupNotes` by patient | the links have no number of their own in the answer, and nobody asks for it |
 | `PaySplits.GetUnearnedForPats`, `Payments.HasSameCardPaymentOnDate` | `listPaySplits` and `listPayments` by patients | unearned types that are hidden don't count |
+| `Statements.GetStatements` | `getBillingList` with `StatementNums` and `Parts=Options` | what the Billing List has of them: not whole, never to be saved |
+| `Patients.GetGuarForPat` | `getPatient`, twice when somebody else is the guarantor | |
 | `Statements.GetStatement` | `getStatement` | without one that is gone |
 | `Fees.GetFeeFromDb`, `InsPlanPreferences.GetOne` | `listFees` by schedule and code, `listInsPlanPreferences` by plan and code | the rules for overrides and dates are the program's |
 | `Carriers.GetForClaim`, `ProcedureCodes.GetForClaim`, `ClaimProcs.GetPatPortionForClaim` | the claim's `listClaimProcs`, then its plans or its procedures | carriers and codes from the lists in memory |

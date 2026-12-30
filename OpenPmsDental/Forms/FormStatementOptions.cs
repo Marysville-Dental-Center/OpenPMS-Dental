@@ -1448,7 +1448,7 @@ namespace OpenPmsDental{
 				StatementCur.ShowTransSinceBalZero=checkBoxBillShowTransSinceZero.Checked;//Remembered per statement since Open Dental 25.2.
 				//Only when the statement's own setting is on.
 				bool isSinceBalZero=IsReadThroughApi && StatementCur.ShowTransSinceBalZero;//the API works out the first day, with the save
-				if(!isSinceBalZero) {
+				if(!IsReadThroughApi) {//it does nothing for a statement without that setting
 					Statements.ApplyShowTransSinceBalZero(StatementCur,checkSuperStatement.Checked);
 				}
 				if(textDateEnd.Text==""){

@@ -748,7 +748,12 @@ namespace OpenPmsDental{
 			//ODOPTS: the statements the run made, for Statement Send Setup's sending as the Billing List opens.
 			if(StatementAutoSend.IsAnyOn()) {
 				ListStatementNumsCreated=(workflowStatementRun.StatementNumsCreated??new List<long>()).ToList();
-				ListStatementNumsEmailCreated=OpenPmsDentalBusiness.Api.StatementRunText.GetStatementNumsForEmail(workflowStatementRun,Statements.GetStatements);
+				if(workflowStatementRun.StatementNumsForEmail==null) {//an older API: their modes are read
+					ApiListWindow.TryRead(this,() => ListStatementNumsEmailCreated=OpenPmsDentalBusiness.Api.StatementRunText.GetStatementNumsForEmail(workflowStatementRun,Statements.GetStatements));
+				}
+				else {
+					ListStatementNumsEmailCreated=workflowStatementRun.StatementNumsForEmail.ToList();
+				}
 			}
 			ListClinicNumsSelected=comboClinic.ListClinicNumsSelected;
 			IsAllSelected=comboClinic.IsAllSelected;

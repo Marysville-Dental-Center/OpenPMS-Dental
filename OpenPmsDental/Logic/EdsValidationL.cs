@@ -12,16 +12,17 @@ using OpenPmsDentalBusiness.VendorDirect.Eds;
 
 namespace OpenPmsDental {
 	public static class EdsValidationL {
-		///<summary>True when clearinghouseClin sends claims to EDS.</summary>
+		///<summary>True when this program sends claims to EDS through clearinghouseClin. Not while the OpenPMS API sends them (READS-RD6, section 18): they don't go through this program's connection, and the API
+		///checks them.</summary>
 		public static bool IsEds(Clearinghouse clearinghouseClin) {
-			return EdsClaimValidation.IsEds(clearinghouseClin);
+			return EdsClaimValidation.IsEds(clearinghouseClin) && !OpenPmsApiClearinghouse.IsSendingTheApis();
 		}
 
 		///<summary>Before Edit Claim sends one claim. queueItem is the claim's queue item after Eclaims.GetMissingData. Returns true when the claim may be
 		///sent: it does not go to EDS, it has no problems, or the user chose Send Anyway for warnings or an unreachable EDS. Errors, including what
 		///the format validators found, show in the validation window and keep the claim unsent.</summary>
 		public static bool ValidateBeforeSend(Claim claim,Clearinghouse clearinghouseClin,ClaimSendQueueItem queueItem) {
-			if(!EdsClaimValidation.IsEds(clearinghouseClin) || !EdsClaimValidation.ShouldValidate(claim)) {
+			if(!IsEds(clearinghouseClin) || !EdsClaimValidation.ShouldValidate(claim)) {
 				return true;
 			}
 			EdsValidationResult result=EdsClaimValidation.ValidateLocal(claim,clearinghouseClin,queueItem);
@@ -71,7 +72,7 @@ namespace OpenPmsDental {
 		///<summary>After Edit Claim saved a new claim that is waiting to be sent and has no missing data. Never blocks saving: the claim is saved
 		///already. Waits at most EDS.TimeoutValidateOnSave for EDS. Problems, or an unreachable EDS, open the validation window without blocking.</summary>
 		public static void ValidateAfterSave(Claim claim,Clearinghouse clearinghouseClin,ClaimSendQueueItem queueItem) {
-			if(!EdsClaimValidation.IsEds(clearinghouseClin) || !EdsClaimValidation.ShouldValidate(claim)) {
+			if(!IsEds(clearinghouseClin) || !EdsClaimValidation.ShouldValidate(claim)) {
 				return;
 			}
 			EdsValidationResult result=EdsClaimValidation.ValidateLocal(claim,clearinghouseClin,queueItem);
@@ -118,7 +119,7 @@ namespace OpenPmsDental {
 				}
 				long hqClearinghouseNumForClaim=hqClearinghouseNum!=0 ? hqClearinghouseNum : claimSendQueueItem.ClearinghouseNum;
 				Clearinghouse clearinghouseHq=Clearinghouses.GetClearinghouse(hqClearinghouseNumForClaim);
-				if(!EdsClaimValidation.IsEds(clearinghouseHq)) {
+				if(!IsEds(clearinghouseHq)) {
 					continue;
 				}
 				Claim claim=Claims.GetClaim(claimSendQueueItem.ClaimNum);
@@ -224,7 +225,7 @@ namespace OpenPmsDental {
 		///<summary>The text for the claim's EDS tab in Edit Claim: the claim's last validation on this workstation. Blank for a claim that does not
 		///go to EDS.</summary>
 		public static string GetEdsTabText(Claim claim,Clearinghouse clearinghouseClin) {
-			if(claim==null || !EdsClaimValidation.IsEds(clearinghouseClin)) {
+			if(claim==null || !IsEds(clearinghouseClin)) {
 				return "";
 			}
 			string text=EdsClaimValidation.GetLastValidationText(claim.ClaimNum);

@@ -601,6 +601,10 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<Patient>(MethodBase.GetCurrentMethod(),patNum);
 			}
+			if(PatientRows.IsOn()) {//PLAIN-READS
+				Patient patient=PatientRows.Get(patNum);
+				return patient==null || patient.PatNum==patient.Guarantor ? patient : PatientRows.Get(patient.Guarantor);
+			}
 			string command=$@"SELECT * FROM patient guar
 				WHERE guar.PatNum=(SELECT patient.Guarantor FROM patient WHERE patient.PatNum={POut.Long(patNum)})";
 			return Crud.PatientCrud.SelectOne(command);

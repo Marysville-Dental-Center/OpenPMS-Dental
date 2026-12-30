@@ -358,6 +358,20 @@ namespace OpenPmsApi.Tests {
 			}
 		}
 
+		///<summary>While the API sends the claims they don't go through the program's own connection to EDS, so EDS is not asked about them.</summary>
+		[TestMethod]
+		public void Eds_IsNotAsked_WhileTheApiSends() {
+			B.Clearinghouse clearinghouse=new B.Clearinghouse { CommBridge=B.EclaimsCommBridge.EDS,IsAttachmentSendAllowed=true,LoginID="sample",Password="Sample" };
+			B.Claim claim=new B.Claim { ClaimNum=81,ClaimType="P",ClaimStatus="W" };
+			Assert.IsTrue(OpenPmsDental.EdsValidationL.IsEds(clearinghouse));
+			Assert.AreNotEqual("",OpenPmsDental.EdsValidationL.GetEdsTabText(claim,clearinghouse));
+			_isSendingTheApis=true;
+			Assert.IsFalse(OpenPmsDental.EdsValidationL.IsEds(clearinghouse));
+			Assert.AreEqual("",OpenPmsDental.EdsValidationL.GetEdsTabText(claim,clearinghouse));
+			Assert.IsTrue(OpenPmsDental.EdsValidationL.ValidateBeforeSend(claim,clearinghouse,new B.ClaimSendQueueItem { ClaimNum=81 }));
+			Assert.AreEqual(0,Fake.Calls.Count);
+		}
+
 		///<summary>The claims that an answered question sends: one question for all of them, and each its own findings.</summary>
 		[TestMethod]
 		public void SeveralClaims_AreCheckedInOneQuestion() {

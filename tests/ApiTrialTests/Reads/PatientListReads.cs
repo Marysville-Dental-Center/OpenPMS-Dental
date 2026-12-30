@@ -30,7 +30,7 @@ namespace ApiTrialTests.Reads {
 
 		public static IEnumerable<ReadTrial> Get() {
 			yield return new ReadTrial(BILLING) { Operations=new[] { ApiOperations.GetBillingList },Rights=new[] { EnumPermType.Billing },Cases=GetBillingCases };
-			yield return new ReadTrial("Billing List, the statements chosen") { Operations=new[] { ApiOperations.GetBillingList },Rights=new[] { EnumPermType.Billing },Cases=GetChosenCases };
+			yield return new ReadTrial("Billing List, the statements chosen") { Covers=new[] { "Statements.GetStatements" },Operations=new[] { ApiOperations.GetBillingList },Rights=new[] { EnumPermType.Billing },Cases=GetChosenCases };
 			yield return new ReadTrial(STATEMENT) { Operations=new[] { ApiOperations.GetStatementEdit },Rights=new[] { EnumPermType.AccountModule,EnumPermType.Billing },Cases=GetStatementCases };
 			yield return new ReadTrial(RECALLS) { Operations=new[] { ApiOperations.ListRecallList },Rights=new[] { EnumPermType.AppointmentsModule },Cases=GetRecallCases };
 			yield return new ReadTrial("Recall List, reminders") { Operations=new[] { ApiOperations.ListRecallReminders },Rights=new[] { EnumPermType.AppointmentsModule },Cases=GetReminderCases };

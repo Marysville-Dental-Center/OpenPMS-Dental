@@ -16,6 +16,7 @@ These windows are read through [the OpenPMS API](../specs/api-reads.md) once the
 | Statement: the text of the e-mail | `previewStatementEmail`, with `ExcludeTransfers` as the document was drawn and without the autograph, which the e-mail window adds | 1 |
 | Statement: Export CSV | `getStatementCsv`, with `ExcludeTransfers` as the document was drawn; then `uploadDocumentFile` and `createDocument` (`Origin` `StatementCsv`). The e-mail attaches the same bytes | 3 |
 | Accounts for collection (`FormArManager`): the question about outstanding claims before accounts are sent | `HasUnreceivedClaim` of `listReceivableAccounts`: every claim that is not received but pre-authorizations, so capitation claims too, as from the database. The filter boxes keep `HasInsPending`, which leaves them out | none |
+| Billing List, after Send: the names of the patients whose statements did not go | `listPatients` by their numbers, for all of them at once, no longer one by one | 1 |
 | Billing Options: the new statements that go by e-mail (Statement Send Setup) | `StatementNumsForEmail` of the run | none more |
 | Billing Options, Dunning Setup: the dunning messages | `listDunnings`, all of them. Billing Options reads them when it opens and after they were changed from there, no longer at each choice of clinics | 1 |
 | Statement: Sent unticked while a sheet shows its document | the API refuses to delete the document (`on_a_sheet`); the dates of the sheets come from `listSheets` with `ImageDocNum` ([PLAIN-READS](PLAIN-READS.md)) | 1 more |

@@ -100,6 +100,28 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("Sample, Cal",Patients.GetNameLF(_patNumChild).Trim());
 		}
 
+		[TestMethod]
+		public void TheGuarantorOfAPatient_IsReadByTheirNumbers() {
+			Assert.AreEqual(_patNumGuarantor,Patients.GetGuarForPat(_patNumChild).PatNum);
+			Assert.AreEqual(2,TakeRequests().Count);
+			Assert.AreEqual(_patNumGuarantor,Patients.GetGuarForPat(_patNumGuarantor).PatNum);
+			Assert.AreEqual(1,TakeRequests().Count,"their own guarantor is there already");
+			Assert.IsNull(Patients.GetGuarForPat(999999));
+			TakeRequests();
+			Assert.IsNull(Patients.GetGuarForPat(0));
+			Assert.AreEqual(0,TakeRequests().Count);
+		}
+
+		///<summary>Billing, after Send: the patients whose statements did not go, in one question, however many statements each has.</summary>
+		[TestMethod]
+		public void TheNamesOfSkippedStatements_AreReadAtOnce() {
+			WorkflowStatementRun workflowStatementRun=new WorkflowStatementRun { Skipped=new[] { _patNumChild,_patNumGuarantor,_patNumChild }.Select(x => new WorkflowStatementRunSkippedItem { PatNum=x,Reason="NoAddress" }).ToList() };
+			Dictionary<long,string> dictNames=OpenPmsDental.StatementRunL.GetNamesSkipped(workflowStatementRun);
+			Assert.AreEqual(1,TakeRequests().Count);
+			Assert.AreEqual(2,dictNames.Count);
+			Assert.AreEqual("Sample, Cal",dictNames[_patNumChild].Trim());
+		}
+
 		///<summary>For the aging of the families of a payment's patients: each guarantor once.</summary>
 		[TestMethod]
 		public void Guarantors_EachOnce() {

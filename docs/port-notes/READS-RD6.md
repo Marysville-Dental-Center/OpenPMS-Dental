@@ -396,7 +396,7 @@ The files are in no log and not in the note that this computer keeps of a send. 
 **The warnings about attachments** of a batch through the connection to the OpenPMS API (what the payer requires for a code, attachments set to By Mail for a payer that takes them electronically) are made of the claims as Edit Claim
 reads them (`getClaimEdit`): one call for each claim that passed the checks, four at once. When they cannot be read, there is no warning, as when the payers cannot be read.
 
-What stays the program's to ask: whether to send without the ICD-9 codes, TesiaLink not started, Use Claim Export Path off, and the online checks of XConnect and EDS. **Still read from the database:** the program's own note of sends whose end is not known from before the API kept the claims.
+What stays the program's to ask: whether to send without the ICD-9 codes, TesiaLink not started, Use Claim Export Path off, and the online checks of XConnect and EDS. EDS is asked only while this program sends the claims (Legacy Open Dental claims): the ones that the API sends don't go through its connection (`EdsValidationL.IsEds`). **Still read from the database:** the program's own note of sends whose end is not known from before the API kept the claims.
 
 The window does not use the lists of [READS-APPT](READS-APPT.md) that only say that something changed: today it already fills itself when an open send is settled, and what it does with claims goes by the claim and reads them again first.
 

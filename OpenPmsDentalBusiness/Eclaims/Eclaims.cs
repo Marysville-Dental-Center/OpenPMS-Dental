@@ -445,8 +445,21 @@ namespace OpenPmsDentalBusiness.Eclaims
 			return ClaimLaunchResult.Sent(ClaimHandedOver.FileWritten);
 		}
 
-		///<summary>Fills the missing data field on the queueItem that was passed in.  This contains all missing data on this claim.  Claim will not be allowed to be sent electronically unless this string comes back empty.  Set skipUB04 true to skip validating fields within the UB04 group box in the Claim Edit window.</summary>
-		public static ClaimSendQueueItem GetMissingData(Clearinghouse clearinghouseClin,ClaimSendQueueItem queueItem,bool skipUB04=false,bool isNewClaim=false) {
+		///<summary>What a stored claim is missing, before it is sent: the OpenPMS API checks it where the claims are read through it (READS-RD6, section 18), else the program, as below.</summary>
+		public static ClaimSendQueueItem GetMissingData(Clearinghouse clearinghouseClin,ClaimSendQueueItem queueItem) {
+			Meth.NoCheckMiddleTierRole();
+			if(queueItem==null) {
+				return new ClaimSendQueueItem() { MissingData=Lans.g("Eclaims","Unable to fill claim data. Please recreate claim.") };
+			}
+			queueItem.Warnings="";
+			queueItem.MissingData="";
+			queueItem.ErrorsPreventingSave="";
+			queueItem.ListFindings=null;
+			return ClaimsSendRouted.CheckOne(queueItem) ? queueItem : GetMissingData(clearinghouseClin,queueItem,false,false);
+		}
+
+		///<summary>Fills the missing data field on the queueItem that was passed in.  This contains all missing data on this claim.  Claim will not be allowed to be sent electronically unless this string comes back empty.  Set skipUB04 true to skip validating fields within the UB04 group box in the Claim Edit window. The program's own check: a new claim is checked by the API as it makes it.</summary>
+		public static ClaimSendQueueItem GetMissingData(Clearinghouse clearinghouseClin,ClaimSendQueueItem queueItem,bool skipUB04,bool isNewClaim) {
 			using System.IDisposable keptWhole=OpenPmsDentalBusiness.Api.ClaimsArea.ClaimReads.IsOn() ? null : OpenPmsDentalBusiness.Api.PatientsArea.PatientRows.KeepWhole(OpenPmsDentalBusiness.Api.PatientsArea.HiddenValuesFor.Claim);
 			//Middle Tier check is a necessary part of speed enhancements implemented in job E3915. 
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
@@ -459,9 +472,6 @@ namespace OpenPmsDentalBusiness.Eclaims
 			queueItem.MissingData="";
 			queueItem.ErrorsPreventingSave="";
 			queueItem.ListFindings=null;
-			if(!isNewClaim && !skipUB04 && ClaimsSendRouted.CheckOne(queueItem)) {//READS-RD6, section 18; a new claim is checked by the API as it makes it
-				return queueItem;
-			}
 			//this is usually just the default clearinghouse or the clearinghouse for the PayorID.
 			if(clearinghouseClin==null) {
 				if(queueItem.MedType==EnumClaimMedType.Dental) {

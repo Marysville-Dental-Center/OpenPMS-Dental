@@ -60,6 +60,8 @@ namespace ApiTrialTests.Reads {
 					+(int)PatientLinkType.Merge+" ORDER BY PatNumTo DESC LIMIT 3) UNION (SELECT MIN(PatNum) FROM patient)").Select(y => new ReadCase("PatNum "+y,() => ShowMerges(y))) };
 			yield return new ReadTrial("Patients.GetMultPats") { Operations=new[] { ApiRowTables.Get<Patient>().List! },Rights=_arrayRightsPatient,
 				Cases=x => MakeForMany(x,true,y => Patients.GetMultPats(y)) };
+			yield return new ReadTrial("Patients.GetGuarForPat") { Operations=new[] { ApiRowTables.Get<Patient>().Get! },Rights=_arrayRightsPatient,
+				Cases=x => FamilyReads.GetPatNums(x).Append(NOBODY).Select(y => MakeCase("PatNum "+y,() => ToList(Patients.GetGuarForPat(y)))) };
 			yield return new ReadTrial("Patients.GetGuarantorsForPatNums") { Operations=new[] { ApiRowTables.Get<Patient>().List! },Rights=_arrayRightsPatient,Cases=x => {
 				List<long> listPatNums=x.GetNums("SELECT PatNum FROM patient ORDER BY PatNum DESC LIMIT 700").Append(NOBODY).ToList();
 				return new[] { MakeValueCase("the last ones",() => string.Join(",",Patients.GetGuarantorsForPatNums(listPatNums).OrderBy(y => y))) };

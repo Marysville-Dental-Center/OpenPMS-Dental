@@ -272,6 +272,9 @@ namespace OpenPmsApi.Tests {
 				Assert.AreEqual("GET /claims/ToSend?ClaimNums=5,6",Uri.UnescapeDataString(patientsKit.TakeRequests().Single()));
 				Assert.AreEqual(1,Claims.GetQueueList(5,2,0).Length);
 				Assert.AreEqual(0,Claims.GetQueueList(5,3,0).Length,"of another clinic");
+				patientsKit.TakeRequests();
+				Assert.AreEqual(1,Claims.GetQueueList(0,0,0).Length);
+				Assert.AreEqual("GET /claims/ToSend",patientsKit.TakeRequests().Single(),"without numbers all that wait");
 				patientsKit.Lists.RefusalNextRead=new FakeSetupListsApi.Refusal(403,"forbidden","");
 				Assert.ThrowsExactly<ApiForbiddenException>(() => Claims.GetQueueList(5,0,0));
 			}
