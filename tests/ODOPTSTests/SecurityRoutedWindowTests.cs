@@ -39,6 +39,7 @@ namespace ODOPTSTests {
 		[TestCleanup]
 		public void TestCleanup() {
 			ApiRouting.FuncIsRoutedOverride=x => false;
+			ApiRouting.FuncIsReadRoutedOverride=null;
 			SecurityCalls.FuncAnswerOverride=null;
 			UserSettings.EndSignIn();
 			UserSettings.ActionScheduleOverride=null;
@@ -146,6 +147,41 @@ namespace ODOPTSTests {
 				Assert.AreEqual(DialogResult.OK,formUserEdit.DialogResult);
 			});
 			Assert.AreEqual("",string.Join(" | ",_listCalls.Select(x => x.operationId+" "+x.body?.ToJsonString())));
+		}
+
+		///<summary>READS-SETUP: the window opens from a list that has neither the Windows account nor the number of the badge. It asks once, and what it doesn't know is neither shown nor saved.</summary>
+		[TestMethod]
+		public void EditUser_OfTheListInMemory_AsksForTheUser_AndKeepsTheBadgeItDoesNotKnow() {
+			Userod userod=AccessRig.NewUser("Synthetic-1",x => { x.BadgeId="4711"; x.IsPasswordResetRequired=true; x.DomainUser="{00000000-0000-0000-0000-000000000001}\\synthetic"; });
+			Userod userodOfList=Userods.GetUserNoCache(userod.UserNum);
+			foreach(string column in new[] { nameof(Userod.BadgeId),nameof(Userod.DomainUser),nameof(Userod.IsPasswordResetRequired),nameof(Userod.Password),nameof(Userod.PasswordIsStrong) }) {
+				userodOfList.GetType().GetProperty(column)!.SetValue(userodOfList,column.StartsWith("Is",StringComparison.Ordinal) || column.EndsWith("Strong",StringComparison.Ordinal) ? (object)false : "");
+			}
+			typeof(TableBase).GetMethod("SetColumnsNotKnown",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!.Invoke(userodOfList,new object[] { new[] { nameof(Userod.BadgeId),
+				nameof(Userod.DomainUser),nameof(Userod.IsPasswordResetRequired),nameof(Userod.Password),nameof(Userod.PasswordIsStrong) } });
+			SwitchOn();
+			ApiRouting.FuncIsReadRoutedOverride=x => x==ApiArea.Security;
+			AccessRig.Run(() => {
+				using FormUserEdit formUserEdit=OpenUserEdit(userodOfList);
+				Assert.AreEqual("getUserodWhole",string.Join(",",_listCalls.Select(x => x.operationId)));
+				Assert.IsTrue(formUserEdit.UserodCur.IsPasswordResetRequired);
+				Assert.AreEqual(userod.DomainUser,formUserEdit.UserodCur.DomainUser);
+				TextBox textBadgeId=AccessRig.Get<TextBox>(formUserEdit,"textBadgeId");
+				Assert.AreEqual("|(set)",textBadgeId.Text+"|"+textBadgeId.PlaceholderText);
+				AccessRig.Get<Control>(formUserEdit,"textUserName").Text=userod.UserName+" B";
+				AccessRig.Call(formUserEdit,"butSave_Click");
+				Assert.AreEqual(DialogResult.OK,formUserEdit.DialogResult);
+			});
+			CollectionAssert.AreEquivalent(new[] { "UserNum","UserName" },_listCalls.Last().body!.Select(x => x.Key).ToList());
+			_listCalls.Clear();
+			AccessRig.Run(() => {
+				using FormUserEdit formUserEdit=OpenUserEdit(userodOfList);
+				AccessRig.Get<Control>(formUserEdit,"textBadgeId").Text="4720";
+				AccessRig.Call(formUserEdit,"butSave_Click");
+				Assert.AreEqual(DialogResult.OK,formUserEdit.DialogResult);
+			});
+			CollectionAssert.AreEquivalent(new[] { "UserNum","BadgeId" },_listCalls.Last().body!.Select(x => x.Key).ToList());
+			Assert.AreEqual("4720",_listCalls.Last().body!["BadgeId"]!.GetValue<string>());
 		}
 
 		[TestMethod]

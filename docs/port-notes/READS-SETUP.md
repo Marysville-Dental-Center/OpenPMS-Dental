@@ -62,6 +62,8 @@ Switched off (`ApiRouting.AreasReadInThisBuild` stays empty). The menus reach 27
 | Windows Accounts, a user whom somebody else has changed meanwhile | said in the words of every other window, and only when the same part was changed | the save compares (`saveUserod`) |
 | Procedure Code Tools, Appt Procs Quick Add | the entries that are there become the default ones, one after the other, and what is left over is hidden, not deleted | the service deletes no definition of this category |
 | About, Diagnostics | no lines about the storage engine and the replication; the server's time is the practice's | the program no longer knows the server |
+| Security, the users | no column "Strong Pwd" for now | the list in memory does not say it; `listUserods` does, and is still to be read here and in Windows Accounts, which shows each user's Windows account |
+| Edit User, the badge | the number is not shown: "(set)" stands in the box of a user who has one, a blank box keeps it, and Security Badges takes it away. The user is asked for when the window opens (`getUserodWhole`) | the service tells nobody the number of a badge |
 | Edit Grading Scale | a scale in use opens for changes, and its Save is refused | the same |
 | Combine Operatories | the service asks and refuses; the window's other changes are saved before the question | the same |
 | Providers of a school | the numbers of patients are counted only when their box is ticked | no count that nobody sees |

@@ -21,6 +21,7 @@ namespace OpenPmsDental{
 		public Userod UserodCur;
 		///<summary>The user as the window opened. Save writes only what differs from it.</summary>
 		private Userod _userodOld;
+		private readonly ToolTip _toolTipBadge=new ToolTip();
 		private List<AlertSub> _listAlertSubsUserTypesOld;
 		private List<UserGroup> _listUserGroups;
 		private List<Clinic> _listClinics;
@@ -72,6 +73,7 @@ namespace OpenPmsDental{
 			_isFromAddUser=isFromAddUser;
 			_isFromCentralUserEdit=isFromCentralUserEdit;
 			textBadgeId.KeyPress+=textBadgeId_KeyPress;
+			Disposed+=(sender,e) => _toolTipBadge.Dispose();
 		}
 
 		private void textBadgeId_KeyPress(object sender,KeyPressEventArgs e) {
@@ -85,6 +87,18 @@ namespace OpenPmsDental{
 		}
 
 		private void FormUserEdit_Load(object sender, System.EventArgs e) {
+			if(UserodCur.UserNum!=0 && SecurityCalls.IsOnForPasswords() && OpenPmsDentalBusiness.Api.ApiRouting.IsReadInThisBuild(OpenPmsDentalBusiness.Api.ApiArea.Security)) {//READS-SETUP
+				Userod userod=null;
+				bool hasBadge=false;
+				if(!SecurityAreaL.TrySave(() => userod=UserEdit.GetForWindow(UserodCur,out hasBadge))) {
+					DialogResult=DialogResult.Cancel;
+					return;
+				}
+				UserodCur=userod;
+				_userodOld=userod.Copy();
+				textBadgeId.PlaceholderText=hasBadge ? Lan.g(this,"(set)") : "";
+				_toolTipBadge.SetToolTip(textBadgeId,Lan.g(this,"The number of a badge is not shown. Blank keeps it as it is. Setup, Security Badges takes a badge away."));
+			}
 			_userOdPrefLogOffAfterMinutes=UserOdPrefs.GetByUserAndFkeyType(UserodCur.UserNum,UserOdFkeyType.LogOffTimerOverride).FirstOrDefault();
 			_logOffAfterMinutesInitialValue=_userOdPrefLogOffAfterMinutes?.ValueString??"";
 			textLogOffAfterMinutes.Text=_logOffAfterMinutesInitialValue;
@@ -273,7 +287,7 @@ namespace OpenPmsDental{
 				butPassword.Enabled=false;
 				butUnlock.Enabled=false;
 			}
-			textBadgeId.Text=UserodCur.BadgeId;
+			textBadgeId.Text=UserEdit.IsBadgeKnown(UserodCur) ? UserodCur.BadgeId : "";
 		}
 
 		private bool IsClinicShown(long clinicNum) {
@@ -637,7 +651,7 @@ namespace OpenPmsDental{
 				UserodCur.ProvNum=_listProviders[listProv.SelectedIndex-1].ProvNum;
 			}
 			bool isShownAgain=_userodOld.IsHidden && !UserodCur.IsHidden;//somebody else can have got the number meanwhile
-			string refusalBadge=textBadgeId.Text==(_userodOld.BadgeId??"") && !isShownAgain ? "" : UserRules.GetRefusalOfBadge(UserodCur,textBadgeId.Text);
+			string refusalBadge=textBadgeId.Text==(UserEdit.IsBadgeKnown(_userodOld) ? _userodOld.BadgeId??"" : "") && !isShownAgain ? "" : UserRules.GetRefusalOfBadge(UserodCur,textBadgeId.Text);
 			if(refusalBadge!="") {
 				MessageBox.Show(refusalBadge);
 				return;

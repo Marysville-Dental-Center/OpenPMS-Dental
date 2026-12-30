@@ -205,14 +205,51 @@ namespace OpenPmsDentalBusiness.Api.SecurityArea {
 					jsonObject[nameof(UserodSaveRequest.AlertClinicNums)]=ToArray(rows.AlertClinicNums);
 				}
 			}
-			if((userod.BadgeId??"")!=(userodOld.BadgeId??"")) {
-				jsonObject[nameof(UserodSaveRequest.BadgeId)]=string.IsNullOrEmpty(userod.BadgeId) ? null : userod.BadgeId;
+			string badgeId=IsBadgeKnown(userod) ? userod.BadgeId??"" : "";//not known and nothing typed: it stays as it is
+			if(badgeId!=(IsBadgeKnown(userodOld) ? userodOld.BadgeId??"" : "")) {
+				jsonObject[nameof(UserodSaveRequest.BadgeId)]=badgeId=="" ? null : badgeId;
 			}
 			if(passwordContainer!=null) {
 				jsonObject[nameof(UserodSaveRequest.PasswordHash)]=passwordContainer.ToString();
 				jsonObject[nameof(UserodSaveRequest.IsStrong)]=userod.PasswordIsStrong;
 			}
 			return jsonObject;
+		}
+
+		///<summary>READS-SETUP: whether the number of the badge is known. The OpenPMS API tells it to nobody.</summary>
+		public static bool IsBadgeKnown(Userod userod) {
+			return !ApiLeftOut.IsNotKnown(userod,nameof(Userod.BadgeId));
+		}
+
+		///<summary>READS-SETUP: the user as Edit User opens with them, by one question: the list in memory is without the Windows account and whether the password must be changed. userodShown: from that
+		///list. The password and the number of the badge are not known; hasBadge says whether there is one.</summary>
+		public static Userod GetForWindow(Userod userodShown,out bool hasBadge) {
+			UserodWhole userodWhole=SecurityCalls.Read<UserodWhole>(ApiOperations.GetUserodWhole,SetupListCalls.Path("UserNum",userodShown.UserNum)).Value!;
+			ApiUserod apiUserod=userodWhole.Userod;
+			Userod userod=userodShown.Copy();
+			userod.UserName=apiUserod.UserName??"";
+			userod.EmployeeNum=apiUserod.EmployeeNum??0;
+			userod.ClinicNum=apiUserod.ClinicNum??0;
+			userod.ProvNum=apiUserod.ProvNum??0;
+			userod.IsHidden=apiUserod.IsHidden??false;
+			userod.ClinicIsRestricted=userodWhole.ClinicIsRestricted;
+			userod.TaskListInBox=apiUserod.TaskListInBox??0;
+			userod.DomainUser=apiUserod.DomainUser??"";
+			userod.IsPasswordResetRequired=apiUserod.IsPasswordResetRequired??false;
+			userod.PasswordIsStrong=apiUserod.PasswordIsStrong??false;
+			userod.DateTFail=PracticeClock.FromApi(apiUserod.DateTFail);
+			userod.FailedAttempts=(byte)(apiUserod.FailedAttempts??0);
+			userod.DateTLastLogin=PracticeClock.FromApi(apiUserod.DateTLastLogin);
+			userod.Password="";
+			userod.BadgeId="";
+			List<string> listNotKnown=new List<string> { nameof(Userod.Password),nameof(Userod.UserNumCEMT),nameof(Userod.MobileWebPin),nameof(Userod.MobileWebPinFailedAttempts),
+				nameof(Userod.EClipboardClinicalPin),nameof(Userod.BadgeId) };
+			//Left out for somebody who may not see it: a window that shows it all the same must not open with nothing in its place.
+			listNotKnown.AddRange(new[] { (nameof(Userod.DomainUser),apiUserod.DomainUser==null),(nameof(Userod.IsPasswordResetRequired),apiUserod.IsPasswordResetRequired==null),
+				(nameof(Userod.PasswordIsStrong),apiUserod.PasswordIsStrong==null),(nameof(Userod.FailedAttempts),apiUserod.FailedAttempts==null) }.Where(x => x.Item2).Select(x => x.Item1));
+			userod.SetColumnsNotKnown(listNotKnown.ToArray());
+			hasBadge=userodWhole.HasBadge;
+			return userod;
 		}
 
 		///<summary>The ETag of the user as they are now. Throws when somebody else changed, since the window opened, a part that this save changes.</summary>
@@ -244,7 +281,7 @@ namespace OpenPmsDentalBusiness.Api.SecurityArea {
 				(nameof(UserodSaveRequest.ErxUserIds),IsSame(dictErxIds,rowsOld.DictErxIds)),
 				(nameof(UserodSaveRequest.AlertCategoryNums),IsSame(userodWhole.AlertCategoryNums,rowsOld.AlertCategoryNums)
 					&& (!PrefC.HasClinicsEnabled || IsSame(listAlertClinicNums,rowsOld.AlertClinicNums))),
-				(nameof(UserodSaveRequest.BadgeId),userodWhole.HasBadge==(UserLogOn.GetBadgeCompared(userodOld.BadgeId)!="")),//the number itself is never answered
+				(nameof(UserodSaveRequest.BadgeId),!IsBadgeKnown(userodOld) || userodWhole.HasBadge==(UserLogOn.GetBadgeCompared(userodOld.BadgeId)!="")),//the number itself is never answered
 			};
 			string? nameChanged=arrayParts.Where(x => !x.isAsLoaded && jsonObjectBody.ContainsKey(x.name)).Select(x => x.name).FirstOrDefault();
 			if(nameChanged!=null) {

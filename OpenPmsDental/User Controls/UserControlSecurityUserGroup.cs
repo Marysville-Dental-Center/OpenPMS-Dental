@@ -306,9 +306,13 @@ namespace OpenPmsDental {
 				gridUsers.Columns.Add(new GridColumn(Lan.g(tableName,"Clinic"),80));
 				gridUsers.Columns.Add(new GridColumn(Lan.g(tableName,"Clinic\r\nRestr"),38,HorizontalAlignment.Center));
 			}
-			gridUsers.Columns.Add(new GridColumn(Lan.g(tableName,"Strong\r\nPwd"),45,HorizontalAlignment.Center));
-			gridUsers.ListGridRows.Clear();
 			List<Userod> listFilteredUsers=GetFilteredUsersHelper();
+			//READS-SETUP: the list in memory doesn't say it (OpenPMS API). An empty cell would say that every password is weak, so there is no column until listUserods is read here.
+			bool isStrengthKnown=!listFilteredUsers.Exists(x => OpenPmsDentalBusiness.Api.Rows.ApiLeftOut.IsNotKnown(x,nameof(Userod.PasswordIsStrong)));
+			if(isStrengthKnown) {
+				gridUsers.Columns.Add(new GridColumn(Lan.g(tableName,"Strong\r\nPwd"),45,HorizontalAlignment.Center));
+			}
+			gridUsers.ListGridRows.Clear();
 			foreach(Userod user in listFilteredUsers) {
 				GridRow row=new GridRow();
 				row.Cells.Add(user.UserName);
@@ -318,7 +322,9 @@ namespace OpenPmsDental {
 					row.Cells.Add(Clinics.GetAbbr(user.ClinicNum));
 					row.Cells.Add(user.ClinicIsRestricted?"X":"");
 				}
-				row.Cells.Add(user.PasswordIsStrong?"X":"");
+				if(isStrengthKnown) {
+					row.Cells.Add(user.PasswordIsStrong?"X":"");
+				}
 				row.Tag=user;
 				gridUsers.ListGridRows.Add(row);
 			}
