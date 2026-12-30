@@ -409,8 +409,18 @@ someone used Set All).
 not begin while there are any**. `migration-preview` counts them and lists their PatNums:
 
 - `E-mail addresses: no two patients share one.`: nothing to do.
-- `E-mail addresses: N patient(s) have an address that another patient has too (PatNum ...)`: in Open Dental, leave the address with one patient of each family, usually the one who reads the mail, and take it off the others (Edit Patient). It can take some days: begin early.
-  Then run `migration-preview` again.
+- `E-mail addresses: N patient(s) have an address that another patient has too (PatNum ...)`: correct them in Open Dental, as below. It can take some days, so begin early. Then run `migration-preview` again.
+
+**To correct them in Open Dental:** in each group of patients with one address, one keeps it: usually the guarantor.
+
+1. Choose the patient: type the number from the list into **PatNum** in Select Patient.
+2. In the Family module, open Edit Patient (double-click the patient's information).
+3. **Take the tick off "Same for entire family" beside the e-mail and the phones.** With the tick, saving copies the address to every member, and all of them share it again.
+4. Empty the e-mail box, or type the patient's own address. Save.
+
+**Not counted, so nothing to do:** charts whose status is Non-patient, Archived or Deleted. They may have an address that somebody else has. Two charts of the same person can be merged (Merge Patients): the one merged from is archived.
+
+A patient without an address gets no e-mail of their own any more. Recall e-mails that are grouped by family go to the guarantor, so the guarantor is the best one to keep a family's address.
 
 New ones can come until the day. Run `migration-preview` once more after everybody is out (step 1.1), before the folder copy.
 
