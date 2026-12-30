@@ -20,7 +20,7 @@ namespace M2PAYWTests {
 			string source=Read("OpenPmsDental","Forms","FormPayment.cs");
 			int indexSave=source.IndexOf("private bool SavePaymentToDb()");
 			int indexBranch=source.IndexOf("paymentTypeParam=\"\";",indexSave);
-			int indexCheck=source.IndexOf("if(!IncomeTransferLimit_IsValid()) {",indexSave);
+			int indexCheck=source.IndexOf("if(!Reads_IsCheckedByApi() && !IncomeTransferLimit_IsValid()) {",indexSave);
 			int indexElse=source.IndexOf("else {//Not an income transfer",indexSave);
 			Assert.IsTrue(indexSave>0 && indexBranch>indexSave,"SavePaymentToDb's income transfer branch was not found.");
 			Assert.IsTrue(indexCheck>indexBranch && indexCheck<indexElse,"The limit is checked inside the income transfer branch.");

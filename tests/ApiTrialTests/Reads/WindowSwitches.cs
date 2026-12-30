@@ -40,6 +40,9 @@ namespace ApiTrialTests.Reads {
 			["PostcardCalls.IsOn"]="Postcards, the state of a clinic's account",
 			["PatientEditReads.IsOn"]="Edit Patient, everything it opens with",//and the referrals, by their own names
 			["FormProvEdit.ShowOutstandingClaims"]="Setup, Claims.GetOutstandingClaimsByProvider",
+			["ComputerPrefs.TryGetForLocalComputer"]="Setup, ComputerPrefs",
+			["FormComputers.listComputer_MouseDoubleClick"]="Setup, ComputerPrefs",
+			["FormMaintBoard.butEdit_Click"]="Setup, MaintItems.GetForWindow",//the window reads the item with the rest
 			["MailboxReads.IsOn"]="Email Inbox, a box",
 			["ReportRuns.IsByApi"]="Report, Payments",//and each other report by its own name
 			["ReportLists.IsByApi"]="Report, Referred Procedure Tracking",//Supply Usage and Laser Labels are open still
@@ -91,6 +94,7 @@ namespace ApiTrialTests.Reads {
 			["FormPerio.FormPerio_Load"]=OPEN+"getPerioChart",
 			["FormPerio.Reads_Open"]=OPEN+"getPerioChart",
 			["FormMaintBoard.RefreshData"]=OPEN+"getMaintBoard",
+			["FormMaintBoard.GiveFromBoard"]=OPEN+"getMaintBoard",//hands on the day and the work days of that answer
 			["FormOperatoryEdit.ButUpdateProvs_Click"]=OPEN+"appointments by their numbers (AppointmentConflicts.Get)",
 			["FormReqStudentEdit.FormReqStudentEdit_Load"]=OPEN+"appointments by their numbers (AppointmentConflicts.Get)",
 		};

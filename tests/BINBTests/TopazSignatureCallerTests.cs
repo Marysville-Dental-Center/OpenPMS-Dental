@@ -108,9 +108,14 @@ namespace BINBTests {
 			//S3a-14g: SendSignature runs after the card was charged; a lost Topaz signature ended the program before the payment was recorded.
 			string source=Read("OpenPmsDental","Forms","FormPayConnect2.cs");
 			string textSend=GetMethodText(source,"private PayConnect2Response SendSignature() {");
-			AssertInHelperTry(textSend,"sigBoxWrapper.GetSignature(\"\")","return null;","FormPayConnect2.SendSignature");
-			AssertInHelperTry(textSend,"sigBoxWrapper.GetSigImage()","return null;","FormPayConnect2.SendSignature");
-			Assert.AreEqual(1,Regex.Matches(textSend,@"\.GetSignature\(").Count);
+			AssertInHelperTry(textSend,"IsSigned()","return null;","FormPayConnect2.SendSignature");
+			AssertInHelperTry(textSend,"GetSignatureJpeg()","return null;","FormPayConnect2.SendSignature");
+			//The two that ask the signature box, each called in that try alone.
+			StringAssert.Contains(GetMethodText(source,"private bool IsSigned() {"),"sigBoxWrapper.GetSignature(\"\")");
+			StringAssert.Contains(GetMethodText(source,"private byte[] GetSignatureJpeg() {"),"sigBoxWrapper.GetSigImage()");
+			Assert.AreEqual(2,Regex.Matches(source,@"\bIsSigned\(\)").Count,"The method and its one call.");
+			Assert.AreEqual(2,Regex.Matches(source,@"\bGetSignatureJpeg\(\)").Count,"The method and its one call.");
+			Assert.AreEqual(1,Regex.Matches(source,@"\.GetSignature\(").Count);
 		}
 
 		[TestMethod]

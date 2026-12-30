@@ -67,7 +67,7 @@ namespace BTASKTests {
 			string select=GetMethod(code,"private void SelectSpecificPatient(");
 			StringAssert.Contains(select,"new FrmPatientSelect()");
 			StringAssert.Contains(select,"frmPatientSelect.IsDialogCancel");
-			StringAssert.Contains(select,"Patients.GetPat(frmPatientSelect.PatNumSelected)");
+			StringAssert.Contains(select,"TaskClickReads.GetPatient(frmPatientSelect.PatNumSelected)");
 			StringAssert.Contains(select,"radioSpecificPatient.Checked=true;");
 			StringAssert.Contains(select,"textPatientSelected.Text=TaskFilters.GetPatientText(_patientSpecific);","Shown as Last, First - PatNum.");
 			string radio=GetMethod(code,"private void RadioSpecificPatient_Click(");

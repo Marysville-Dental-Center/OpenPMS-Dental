@@ -318,17 +318,17 @@ OpenPmsDental/Forms/FormCreditCardEdit.designer.cs	label3	8,8	144,23
 OpenPmsDental/Forms/FormCreditCardEdit.designer.cs	labelCardHolderName	290,89	84,23	
 OpenPmsDental/Forms/FormCreditCardEdit.designer.cs	textCardHolderName	380,89	136,23	
 OpenPmsDental/Forms/FormCreditCardEdit.designer.cs	.			524,696
-OpenPmsDental/Forms/FormDatabaseMaintenance.designer.cs	textChecks	8,8	798,59	
+OpenPmsDental/Forms/FormDatabaseMaintenance.designer.cs	textChecks	8,8	798,68	
 OpenPmsDental/Forms/FormDatabaseMaintenance.designer.cs	butCheck	488,600	75,24	
 OpenPmsDental/Forms/FormDatabaseMaintenance.designer.cs	checkShow	8,566	329,20	
 OpenPmsDental/Forms/FormDatabaseMaintenance.designer.cs	butPrint	8,600	87,24	
 OpenPmsDental/Forms/FormDatabaseMaintenance.designer.cs	butFix	569,600	75,24	
-OpenPmsDental/Forms/FormDatabaseMaintenance.designer.cs	gridMain	8,75	798,477	
+OpenPmsDental/Forms/FormDatabaseMaintenance.designer.cs	gridMain	8,84	798,468	
 OpenPmsDental/Forms/FormDatabaseMaintenance.designer.cs	contextMenuStrip1		113,48	
 OpenPmsDental/Forms/FormDatabaseMaintenance.designer.cs	hideToolStripMenuItem		112,22	
 OpenPmsDental/Forms/FormDatabaseMaintenance.designer.cs	unhideToolStripMenuItem		112,22	
 OpenPmsDental/Forms/FormDatabaseMaintenance.designer.cs	butNoneChecks	731,560	75,24	
-OpenPmsDental/Forms/FormDatabaseMaintenance.designer.cs	textNoneChecks	360,560	365,32	
+OpenPmsDental/Forms/FormDatabaseMaintenance.designer.cs	textNoneChecks	360,560	365,36	
 OpenPmsDental/Forms/FormDatabaseMaintenance.designer.cs	tabControlDBM	8,8	818,655	
 OpenPmsDental/Forms/FormDatabaseMaintenance.designer.cs	tabChecks	2,21	814,632	
 OpenPmsDental/Forms/FormDatabaseMaintenance.designer.cs	butExplainChecks	731,600	75,24	

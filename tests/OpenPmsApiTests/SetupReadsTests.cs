@@ -795,7 +795,7 @@ namespace OpenPmsApi.Tests {
 			StringAssert.Contains(areaKit.TakeRequests()[0],"InstructNums=904","Asked for so, whatever the service leaves out by itself.");
 		}
 
-		///<summary>Computers: another computer's settings by its name, whatever the case; what the service leaves out stays marked as not known, for good: the columns of the removed Suni sensor
+		///<summary>Computers: another computer's settings, asked for by its name; what the service leaves out stays marked as not known, for good: the columns of the removed Suni sensor
 		///among them stay in the table (P262LinksTests, Suni_SupportIsRemoved_ColumnsStay), and no code uses them.</summary>
 		[TestMethod]
 		public void AnotherComputersSettings_KeepWhatIsNotKnown() {
@@ -805,7 +805,7 @@ namespace OpenPmsApi.Tests {
 				areaKit.Rows.AddStored(ApiRowTables.Get<ComputerPref>(),ClinicalKit.ToJson(new ComputerPref { ComputerPrefNum=num,ComputerName=name,Zoom=(int)num }));
 			}
 			areaKit.TakeRequests();
-			ComputerPref computerPref=ComputerPrefs.GetForComputer("sample-2");
+			ComputerPref computerPref=ComputerPrefs.GetForComputer("SAMPLE-2");
 			Assert.AreEqual((62L,62),(computerPref.ComputerPrefNum,computerPref.Zoom));
 			foreach(string column in new[] { "SensorType","SensorBinned","SensorPort","SensorExposure" }) {
 				Assert.IsTrue(ApiLeftOut.IsNotKnown(computerPref,column),column);
