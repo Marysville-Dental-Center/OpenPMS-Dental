@@ -119,7 +119,7 @@ namespace ApiTrialTests.Windows {
 					Ui.Call(gridOD,"OnMouseUp",new MouseEventArgs(MouseButtons.Left,1,10,y,0));
 					isChosen=true;
 				}
-				else if(control is OpenPmsDental.UI.ListBox listBox && listBox.Items.Count>0 && listBox.SelectedIndex==-1) {
+				else if(control is OpenPmsDental.UI.ListBox listBox && listBox.Items.Count>0 && listBox.SelectionMode!=OpenPmsDental.UI.SelectionMode.None && listBox.SelectedIndices.Count==0) {
 					listBox.SetSelected(0,true);
 					isChosen=true;
 				}
@@ -143,7 +143,7 @@ namespace ApiTrialTests.Windows {
 				return true;
 			}
 			if(dependencyObject is WpfControls.UI.ListBox listBox) {
-				if(listBox.Items.Count==0 || listBox.SelectedIndex!=-1) {
+				if(listBox.Items.Count==0 || listBox.SelectionMode==WpfControls.UI.SelectionMode.None || listBox.SelectedIndices.Count!=0) {
 					return false;
 				}
 				listBox.SetSelected(0,true);

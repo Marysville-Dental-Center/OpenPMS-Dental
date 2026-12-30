@@ -268,11 +268,22 @@ namespace ApiTrialTests.Windows {
 
 		private static readonly Regex _regexChooseFirst=new Regex(@"\b(select|choose|pick|highlight)(ed)?\b",RegexOptions.CultureInvariant|RegexOptions.IgnoreCase);
 
+		///<summary>What the window itself does wrong when a row is chosen is a finding, and not the end of the run.</summary>
+		private static bool ChooseFirst(IntPtr hwnd,CrawlLine crawlLine) {
+			try {
+				return Control.FromHandle(hwnd) is Control control && Clickables.ChooseFirst(control);
+			}
+			catch(Exception ex) when(!(ex is OutOfMemoryException)) {
+				crawlLine.Exceptions.Add(Shorten("Choosing the first row: "+ex.GetType().Name+": "+ex.Message+" "+Ui.Frames(ex)));
+				return false;
+			}
+		}
+
 		///<summary>Press; and when the window says that something has to be chosen first, once more with the first row chosen.</summary>
 		private IntPtr PressChosen(IntPtr hwnd,string window,Clickable clickable,CrawlLine crawlLine) {
 			IntPtr hwndOpened=Press(hwnd,window,clickable,crawlLine,out _);
 			if(hwndOpened!=IntPtr.Zero || window==MAIN || crawlLine.IsClosed || !crawlLine.Messages.Any(_regexChooseFirst.IsMatch)
-				|| !Ask(() => Control.FromHandle(hwnd) is Control control && Clickables.ChooseFirst(control)))
+				|| !Ask(() => ChooseFirst(hwnd,crawlLine)))
 			{
 				return hwndOpened;
 			}
