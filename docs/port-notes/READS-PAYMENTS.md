@@ -73,7 +73,7 @@ Switched off, with [LedgerListsTests.Cards](../../tests/OpenPmsApiTests/LedgerLi
 - **Edit Credit Card** opened from the list has the list's answer and asks nothing. Opened by itself it asks once, and is covered until the answer is there.
 - **After a save** the list comes in the save's answer. The new card is selected, else the same one, and the first when the card was deleted.
 - **The present payment plan** of a card is always in the box, closed or not (YB1).
-- **A token** never comes from the API. Before a card company is told of a change or a deletion, the card's own row is read for it.
+- **A token** comes from the API only with the start of a card transaction (P10). Before a card company is told of a change or a deletion, the card's own row is read for it.
 - **Approved cards that are on no payment** were read from `listOpenCardApprovals` already, before a card is run. The payment that may be such an approval is named by its day and amount from `listPayments`; when it does not come, the question is asked without them. The Settle window opened from that question takes its names from the API too.
 - **Still read from the database:** that row, whether another card has the same token, and the card after X-Charge refused a change.
 - **Missing in the specification:** nothing.
@@ -122,9 +122,9 @@ Switched off, with [LedgerListsTests.Payment](../../tests/OpenPmsApiTests/Ledger
 - **Transfer** is made from the family's charges. When the API says why none can be made, that is said before the splits are cleared.
 - **The save** takes the version that is shown and reads nothing before; what somebody else changed is said. What the API checks at the save (unearned money below 0, a plan that is paid too much, the accounting lock, the limit of a transfer) the window no longer looks up.
 - **Edit Payment Split** shows what the payment's window has. Only a patient who is not in it, a plan or an adjustment that is chosen, is asked for, once for each patient.
-- **Saved cards** come without tokens. Before a card is run, the cards' own rows are read for them.
+- **Saved cards** come without tokens. The token comes with the start of the transaction (P10).
 - **Different from the database:** a stored split whose amount was changed on the screen counts with the new amount at once; the adjustments that are on nothing are set against the charges before the splits of the screen; a procedure that is neither planned nor completed shows its fee only.
-- **Still read from the database:** the cards' rows with their tokens and the online payment's row when it is voided or returned; whether a payment must be allocated, and what was given back of it; the check before a card is charged.
+- **Still read from the database:** the rows of PaySimple's cards, and the online payment's row when it is voided or returned; whether a payment must be allocated, and what was given back of it; the check before a card is charged.
 - **Who of `Patients` is in the super family** is in the answer (`IsInSuperFamily`).
 - **The order of charges of one day** decides which one the automatic split pays first, and it is the same as before (compared with the service for new payments). Splits of one day, which only a transfer lists, can come in another order: the program's own sorting leaves them in any, and no split is made by it.
 
@@ -180,6 +180,23 @@ Built, switched off (area `Images`), with [EobWindowTests](../../tests/OpenPmsAp
 - **The files are copies**, wherever the practice keeps them: for the viewer one that is deleted with the window, for another Windows program (double-click) one that is read-only. Today that program opens the stored file itself in a practice with a document folder, and what somebody saves there changes the EOB; with the API it has to be imported as a new one.
 - **Delete** reads the EOB and the date of its payment first, for the right Insurance Payment Edit; the server checks it again.
 - **The same rows and files elsewhere:** the EOB scans of a claim's attachments, and the question before a preauthorization is deleted. Whether a payment or a claim has an EOB comes with the answer of its own window ([READS-INSPAY](READS-INSPAY.md)).
+
+### P10: a saved card is run without its row
+
+Built, switched off, with three tests in [LedgerListsTests.Cards](../../tests/OpenPmsApiTests/LedgerListsTests.Cards.cs). No new operation: `startCardTransaction` answers with the card's token for the company that is asked (`Card`) where the program sends the transaction, and with none where the server does.
+
+- **Until the start a card has a mark** (`CardTokens.ON_FILE`) for each company that has a token for it. So every place that asks whether there is a token goes on as it did, in Edit Payment and in the windows of the card companies.
+- **`FormPayment.StartCard` is the one place** that puts the token where the mark is. An answer without a token ends the transaction as not sent, and staff are told; a void needs none. The mark itself is sent to nobody and recorded nowhere.
+- **The card that is run is a copy.** Its token is gone with the run and never in the list of the window.
+- **After the run** the cards are read once (`listCreditCards`), and the one that was run or saved is chosen by its number, not by its token. When they can't be read then, the window keeps those it has: the run is over, and nothing of it depends on them.
+- **"This card shares a token with another card"** (X-Charge) is `IsTokenShared` of the list.
+- **Global Payments V1's page, run by the program,** goes to the account of the card's clinic. The database's way looks for the first answer of the card company with that token before that. Only an API that doesn't run the page itself (`CardWaitsByServer`) comes there.
+- **One saved card by its number** (`getCreditCard`): the card that a question names as entered since.
+- **Not part of it:**
+  - PaySimple's button reads the cards' rows as before.
+  - Edit Credit Card reads the card's row before a company is told of a change or a deletion: `showCreditCardXChargeToken` is for the right Setup alone, and the window is for everybody with the Account module.
+  - X-Web's return that the program sends, and a card saved on Global Payments V1's page, look in the database whether the card or the token is there.
+  - Where only the reads go through the API, as in their trial, nothing is started there, and the rows are read.
 
 ## Published since
 

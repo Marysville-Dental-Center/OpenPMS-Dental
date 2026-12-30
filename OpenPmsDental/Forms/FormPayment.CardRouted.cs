@@ -93,6 +93,11 @@ namespace OpenPmsDental {
 			}
 			_creditCardToSave=null;
 			_cardRun=CardRunL.Start(this,cardStart);
+			if(_cardRun!=null && !_cardRun.IsByServer && creditCard!=null && cardStart.CreditCardNum!=0 && !CardTokens.TryTake(creditCard,_cardRun)) {
+				EndCard(CardOutcome.NotSent);
+				MsgBox.Show(this,"The OpenPMS API has no token for this card, so the card was not charged. Choose another card, or save this one again.");
+				return false;
+			}
 			if(kind==CardKinds.Void) {
 				AddNumberOriginal(_cardRunApproved?.Outcome?.TransactionID);
 			}

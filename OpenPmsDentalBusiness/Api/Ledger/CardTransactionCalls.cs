@@ -121,6 +121,8 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		public string OriginalTransactionID { get; }
 		///<summary>As the start answered it: whose account is asked, and whether it is a test.</summary>
 		public CardTransaction? Started { get; internal set; }
+		///<summary>The saved card's token for the company, when the program sends the transaction; null for none. Only here and only for this run: never stored or logged.</summary>
+		public CardTransactionStartedCard? Card { get; internal set; }
 		///<summary>The server asks the card company, and the program must not.</summary>
 		public bool IsByServer => Started?.RunBy==CardServerCalls.RunByServer;
 		///<summary>Whether the program reports the result. For one of the server's only a card that was stored on PayConnect's page, whose token the page tells nobody else.</summary>
@@ -212,7 +214,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			}
 			CardTransactionStarted cardTransactionStarted=LedgerCalls.Save<CardTransactionStarted>(cardStart,ApiOperations.StartCardTransaction,body,funcAsk,isCreating:true,what:What).Value!;
 			CardRun cardRun=new CardRun(cardStart,cardTransactionStarted.CardTransaction.CardTransactionNum,cardTransactionStarted.CardTransaction.Reference,
-				cardTransactionStarted.OriginalTransactionID??"") { Started=cardTransactionStarted.CardTransaction };
+				cardTransactionStarted.OriginalTransactionID??"") { Started=cardTransactionStarted.CardTransaction,Card=cardTransactionStarted.Card };
 			if(!string.IsNullOrEmpty(cardRun.Started.RunBy) && cardRun.Started.RunBy!=CardServerCalls.RunByWorkstation) {
 				return cardRun;//the server's, which ends it by itself; or a word of a newer API: then nobody here sends it (CardRunL.Start)
 			}
@@ -388,7 +390,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 				body["PaymentStatus"]=cardOutcome.PaymentStatus.ToString();
 			}
 			CreditCard? creditCard=cardOutcome.CardToSave;
-			string token=creditCard==null ? "" : GetToken(creditCard);
+			string token=creditCard==null ? "" : CardTokens.GetForResult(creditCard);
 			//With a decline only Global Payments V1's terminal gives a token that is good; the API takes no other's.
 			if(creditCard!=null && token!="" && (cardOutcome.Result==CardOutcome.Approved || cardOutcome.Result==CardOutcome.Declined)) {
 				body["SavedCard"]=new JsonObject { ["Token"]=token,["TokenExpiration"]=ToDateOrNull(creditCard.PayConnectTokenExp),
@@ -400,10 +402,6 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 
 		private static JsonNode? ToDateOrNull(DateTime date) {
 			return date.Year<1880 ? null : PaymentSaves.ToDate(date);
-		}
-
-		private static string GetToken(CreditCard creditCard) {
-			return new[] { creditCard.XChargeToken,creditCard.PayConnectToken,creditCard.PaySimpleToken }.FirstOrDefault(x => !string.IsNullOrEmpty(x))??"";
 		}
 
 		///<summary>The card transaction that a void of this stored payment undoes, 0 when it has none: it is from before there were card transactions, or was not made by card. number: the company's number

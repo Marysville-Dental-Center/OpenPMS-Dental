@@ -2640,6 +2640,9 @@ namespace OpenPmsDental {
 			if(!StartCard(GetEdgeExpressKind(edgeExpressTransType),CreditCardSource.EdgeExpressRCM,(decimal)amt,creditCard:creditCard,numberOriginal:transactionId)) {
 				return null;
 			}
+			if(CardTokens.IsOnFile(aliasToken)) {
+				aliasToken=CardTokens.Fill(aliasToken,creditCard.XChargeToken);
+			}
 			AddNumberOriginal(transactionId);
 			try {
 				rcmResponse=EdgeExpress.RCM.SendEdgeExpressRequest(_patient,_payment.ClinicNum,edgeExpressTransType,false,amt,
@@ -2739,10 +2742,9 @@ namespace OpenPmsDental {
 			}
 			if(creditCard!=null && !string.IsNullOrEmpty(creditCard.XChargeToken) && creditCard.CCExpiration!=null) {
 				//Refresh comboCreditCards and select the index of the card used for this payment if the token was saved
-				List<CreditCard> listCreditCards=CreditCards.Refresh(_patient.PatNum);
-				AddCreditCardsToCombo(listCreditCards,x => x.XChargeToken==creditCard.XChargeToken
+				ShowCardsAfterRun(x => x.XChargeToken==creditCard.XChargeToken
 					&& x.CCExpiration.Year==creditCard.CCExpiration.Year
-					&& x.CCExpiration.Month==creditCard.CCExpiration.Month);
+					&& x.CCExpiration.Month==creditCard.CCExpiration.Month,creditCard.CreditCardNum);
 			}
 			return payNote;
 		}
@@ -2807,7 +2809,8 @@ namespace OpenPmsDental {
 			//the card company. A saved card is charged on the account it was saved with, which alone knows it.
 			long clinicNumSession=GetClinicNumOfCharge();
 			if(edgeExpressTransType==EdgeExpressTransType.CreditSale && !string.IsNullOrEmpty(aliasToken)) {
-				clinicNumSession=EdgeExpress.CNP.GetClinicNumOfAlias(_patient.PatNum,aliasToken,clinicNumSession);
+				clinicNumSession=CardTokens.IsOnFile(aliasToken) ? (creditCard.ClinicNum>0 && PrefC.HasClinicsEnabled ? creditCard.ClinicNum : clinicNumSession)
+					: EdgeExpress.CNP.GetClinicNumOfAlias(_patient.PatNum,aliasToken,clinicNumSession);
 			}
 			if(!StartCard(GetEdgeExpressKind(edgeExpressTransType),CreditCardSource.EdgeExpressCNP,(decimal)amt,creditCard:creditCard,numberOriginal:transactionId,
 				numberForServer:CardWait.IsOffered() ? transactionId??"" : null,canWait:true,isCardToSave:doCreateToken))
@@ -2816,6 +2819,9 @@ namespace OpenPmsDental {
 			}
 			if(TryRunEdgeExpressByServer(edgeExpressTransType,amt,prepaidAmount,transactionId,clinicNumSession,out string payNoteOfServer)) {
 				return payNoteOfServer;
+			}
+			if(CardTokens.IsOnFile(aliasToken)) {
+				aliasToken=CardTokens.Fill(aliasToken,creditCard.XChargeToken);
 			}
 			AddNumberOriginal(transactionId);
 			_isPayPageWaiting=edgeExpressTransType==EdgeExpressTransType.CreditSale || edgeExpressTransType==EdgeExpressTransType.CreditAuth;
@@ -3542,10 +3548,7 @@ namespace OpenPmsDental {
 					textAmount.Focus();
 					return false;
 				}
-				List<CreditCard> listCreditCards=CreditCards.Refresh(_patient.PatNum);
-				if(comboCreditCards.SelectedIndex < listCreditCards.Count && comboCreditCards.SelectedIndex >-1) {
-					creditCardSelected=listCreditCards[comboCreditCards.SelectedIndex];
-				}
+				creditCardSelected=GetCardToRun();
 				if(_listPaySplits.Count>0 && PIn.Double(textAmount.Text)!=PIn.Double(textSplitTotal.Text)) {
 					MsgBox.Show(this,"Split totals must equal payment amount before running a credit card transaction.");
 					return false;
@@ -3896,11 +3899,7 @@ namespace OpenPmsDental {
 		}
 
 		private void XWebReturn() {
-			CreditCard creditCard=null;
-			List<CreditCard> listCreditCards=CreditCards.Refresh(_patient.PatNum);
-			if(comboCreditCards.SelectedIndex < listCreditCards.Count && comboCreditCards.SelectedIndex >-1) {
-				creditCard=listCreditCards[comboCreditCards.SelectedIndex];
-			}
+			CreditCard creditCard=GetCardToRun();
 			if(creditCard==null) {
 				MsgBox.Show(this,"Card no longer available. Return cannot be processed.");
 				return;
@@ -3998,13 +3997,9 @@ namespace OpenPmsDental {
 				return null;
 			}
 			CreditCard creditCard=null;
-			List<CreditCard> listCreditCards=null;
 			decimal amount=Math.Abs(PIn.Decimal(textAmount.Text));//PayConnect always wants a positive number even for voids and returns.
 			if(prepaidAmt==0) {
-				listCreditCards=CreditCards.Refresh(_patient.PatNum);
-				if(comboCreditCards.SelectedIndex < listCreditCards.Count) {
-					creditCard=listCreditCards[comboCreditCards.SelectedIndex];
-				}
+				creditCard=GetCardToRun();
 			}
 			else {//Prepaid card
 				amount=(decimal)prepaidAmt;
@@ -4111,10 +4106,9 @@ namespace OpenPmsDental {
 			}
 				if(prepaidAmt==0 && payConnectResponse!=null) {//Regular credit cards (not prepaid cards).
 					//If PayConnect response is not null, refresh comboCreditCards and select the index of the card used for this payment if the token was saved
-					listCreditCards=CreditCards.Refresh(_patient.PatNum);
-					AddCreditCardsToCombo(listCreditCards,x => x.PayConnectToken==payConnectResponse.PaymentToken
+					ShowCardsAfterRun(x => x.PayConnectToken==payConnectResponse.PaymentToken
 						&&x.PayConnectTokenExp.Year==payConnectResponse.TokenExpiration.Year
-						&&x.PayConnectTokenExp.Month==payConnectResponse.TokenExpiration.Month);			
+						&&x.PayConnectTokenExp.Month==payConnectResponse.TokenExpiration.Month,creditCard?.CreditCardNum??0);
 					//still need to add functionality for accountingAutoPay
 					string paytype=ProgramProperties.GetPropVal(program.ProgramNum,"PaymentType",_payment.ClinicNum);//paytype could be an empty string
 					if(!PrefC.GetBool(PrefName.PaymentsPromptForPayType)) { 
@@ -4276,10 +4270,9 @@ namespace OpenPmsDental {
 				return null;
 			}
 			CreditCard creditCard=null;
-			List<CreditCard> listCreditCards=null;
 			decimal amount=Math.Abs(PIn.Decimal(textAmount.Text));//PaySimple always wants a positive number even for voids and returns.
 			if(prepaidAmt==0) {
-				listCreditCards=CreditCards.Refresh(_patient.PatNum);
+				List<CreditCard> listCreditCards=CreditCards.Refresh(_patient.PatNum);//PaySimple's cards keep their rows for now (READS-PAYMENTS P10)
 				if(comboCreditCards.SelectedIndex < listCreditCards.Count) {
 					creditCard=listCreditCards[comboCreditCards.SelectedIndex];
 				}
@@ -4316,7 +4309,7 @@ namespace OpenPmsDental {
 			Program program=Programs.GetCur(ProgramName.PaySimple);
 			if(prepaidAmt==0) {//Regular credit cards (not prepaid cards).
 				//If PaySimple response is not null, refresh comboCreditCards and select the index of the card used for this payment if the token was saved
-				listCreditCards=CreditCards.Refresh(_patient.PatNum);
+				List<CreditCard> listCreditCards=CreditCards.Refresh(_patient.PatNum);
 				string paySimpleToken=creditCard==null ? "" : creditCard.PaySimpleToken;
 				if(formPaySimple.ApiResponseOut!=null && !formPaySimple.ApiResponseOut.TransType.In(PaySimple.TransType.RETURN,PaySimple.TransType.VOID)) {//which name the card of the payment they undo
 					paySimpleToken=formPaySimple.ApiResponseOut.PaySimpleToken;
@@ -4473,7 +4466,6 @@ namespace OpenPmsDental {
 			_listDefsPaymentType=_listDefsPaymentType??Defs.GetDefsForCategory(DefCat.PaymentTypes,true);
 			XchargeMilestone="Validation";
 			CreditCard creditCard=null;
-			List<CreditCard> listCreditCards=null;
 			if(prepaidAmt!=0) {
 				CheckUIState();//To ensure that _xProg is set and _xPath is set.  Normally this would happen when loading.  Needed for HasXCharge().
 			}
@@ -4576,7 +4568,7 @@ namespace OpenPmsDental {
 			XchargeMilestone="Check Duplicate Cards";
 			if(creditCard!=null && !string.IsNullOrEmpty(creditCard.XChargeToken)) {//Have CC on file with an XChargeToken
 				hasXToken=true;
-				if(CreditCards.GetXChargeTokenCount(creditCard.XChargeToken,false)!=1) {
+				if(IsXChargeTokenShared(creditCard)) {
 					MsgBox.Show(this,"This card shares a token with another card. Delete it from the Credit Card Manage window and re-add it.");
 					return null;
 				}
@@ -4646,6 +4638,9 @@ namespace OpenPmsDental {
 			processStartInfo.Arguments+="/NORESULTDIALOG ";
 			if(!StartCard(GetXChargeKind(tranType),CreditCardSource.XServer,(decimal)amt,creditCard:tranType==6 || tranType==7 ? null : creditCard)) {
 				return null;
+			}
+			if(hasXToken) {
+				processStartInfo.Arguments=CardTokens.Fill(processStartInfo.Arguments,creditCard.XChargeToken);
 			}
 			XchargeMilestone="X-Charge Launch";
 			Cursor=Cursors.WaitCursor;
@@ -4908,10 +4903,9 @@ namespace OpenPmsDental {
 			XchargeMilestone="Reselect Credit Card in Combo";
 			if(creditCard!=null && !string.IsNullOrEmpty(creditCard.XChargeToken) && creditCard.CCExpiration!=null) {
 				//Refresh comboCreditCards and select the index of the card used for this payment if the token was saved
-				listCreditCards=CreditCards.Refresh(_patient.PatNum);
-				AddCreditCardsToCombo(listCreditCards,x => x.XChargeToken==creditCard.XChargeToken
+				ShowCardsAfterRun(x => x.XChargeToken==creditCard.XChargeToken
 					&& x.CCExpiration.Year==creditCard.CCExpiration.Year
-					&& x.CCExpiration.Month==creditCard.CCExpiration.Month);
+					&& x.CCExpiration.Month==creditCard.CCExpiration.Month,creditCard.CreditCardNum);
 			}
 			textReader.Dispose();
 			return resultText;

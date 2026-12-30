@@ -84,7 +84,7 @@ namespace OpenPmsDental {
 				PrintReceipt(receipt,PrintedKind.GlobalPaymentsV1Receipt);
 			}
 			if(cardTransaction.IsCardSaved==true) {
-				AddCreditCardsToCombo(CreditCards.Refresh(_patient.PatNum),x => x.CreditCardNum==cardTransaction.CreditCardNum);
+				ShowCardsAfterRun(x => x.CreditCardNum==cardTransaction.CreditCardNum,cardTransaction.CreditCardNum??0);
 			}
 			return true;
 		}

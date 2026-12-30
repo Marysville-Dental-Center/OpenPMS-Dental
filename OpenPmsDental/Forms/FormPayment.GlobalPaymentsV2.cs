@@ -66,7 +66,7 @@ namespace OpenPmsDental {
 			}
 			GlobalPaymentsV2Config config=GlobalPaymentsV2.GetConfig(_payment.ClinicNum);
 			CreditCard creditCardSelected=comboCreditCards.GetSelected<CreditCard>();
-			CreditCard creditCardV2=GlobalPaymentsV2.IsGlobalPaymentsV2Card(creditCardSelected) ? creditCardSelected : null;
+			CreditCard creditCardV2=GlobalPaymentsV2.IsGlobalPaymentsV2Card(creditCardSelected) ? creditCardSelected.Copy() : null;//a copy: the token of a run stays out of the list (CardTokens)
 			//An existing Global Payments V2 payment can be voided from here.
 			string transactionIdVoid="";
 			if(!IsNew && _payment.PaymentSource==CreditCardSource.MeetInTheCloudTerminal && _paymentOld.PayAmt>0) {
@@ -198,8 +198,7 @@ namespace OpenPmsDental {
 			if(!LedgerCalls.IsOn() && GlobalPaymentsV2.SaveCard(_patient.PatNum,_payment.ClinicNum,result)==null) {
 				return;
 			}
-			List<CreditCard> listCreditCards=CreditCards.Refresh(_patient.PatNum);
-			AddCreditCardsToCombo(listCreditCards,x => x.XChargeToken==result.PaymentMethodId);
+			ShowCardsAfterRun(x => x.XChargeToken==result.PaymentMethodId);
 		}
 
 		///<summary>The number of the payment's transaction: the payment's own, else the one its note names, "" for none. With the ledger through the API its card transaction and the web pages' rows come

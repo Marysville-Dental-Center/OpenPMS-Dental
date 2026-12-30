@@ -311,5 +311,96 @@ namespace OpenPmsApi.Tests {
 			}
 		}
 		#endregion Edit Credit Card
+
+		#region The token of a run
+		private static SavedCards ReadCards(LedgerApiKit ledgerApiKit) {
+			return SavedCards.Read(SavedCards.Ask(_patientDora.PatNum),MakeCards(ledgerApiKit,ScreenPractice.ReadQuery(AskedForCards().Split('?')[1])));
+		}
+
+		private static CardRun StartOnCard(CreditCard creditCard,CreditCardSource creditCardSource,string kind) {
+			return CardTransactionCalls.Start(new CardStart(kind,creditCardSource,0,25) { PatNum=_patientDora.PatNum,CreditCardNum=creditCard.CreditCardNum },null);
+		}
+
+		///<summary>Until its start a card has a mark for each token that there is, so that it is told apart from one without. The start brings the token of the company that is asked; without it the card can't be
+		///run, and a void needs none.</summary>
+		[TestMethod]
+		public void ASavedCard_GetsItsTokenWithTheStart() {
+			using Cards cards=new Cards();
+			using Rig rig=new Rig(isApi:true);
+			cards.Store(rig.Kit!);
+			SavedCards savedCards=ReadCards(rig.Kit!);
+			List<CreditCard> listMarked=savedCards.ListAll.ConvertAll(x => CardTokens.Mark(x,savedCards));
+			CollectionAssert.AreEqual(savedCards.ListAll.ConvertAll(x => cards.ListCreditCards.Find(y => y.CreditCardNum==x.CreditCardNum)!.GetTokenString()),listMarked.ConvertAll(x => x.GetTokenString()));
+			CreditCard creditCardXCharge=listMarked.Find(x => x.CreditCardNum==cards.ListCreditCards[0].CreditCardNum)!;
+			CreditCard creditCardPayConnect=listMarked.Find(x => x.CreditCardNum==cards.ListCreditCards[1].CreditCardNum)!;
+			Assert.AreEqual(CardTokens.ON_FILE,creditCardXCharge.XChargeToken);
+			Assert.IsTrue(CardTokens.TryTake(creditCardXCharge.Copy(),StartOnCard(creditCardXCharge,CreditCardSource.XServer,CardKinds.Void)),"A void needs no token.");
+			Assert.IsFalse(CardTokens.TryTake(creditCardXCharge,StartOnCard(creditCardXCharge,CreditCardSource.XServer,CardKinds.Refund)),"The answer has no card.");
+			Assert.AreEqual("/XCACCOUNTID: ",CardTokens.Fill("/XCACCOUNTID:"+creditCardXCharge.XChargeToken+" ",creditCardXCharge.XChargeToken),"The mark goes to nobody.");
+			Assert.AreEqual("",CardTokens.GetForResult(creditCardXCharge));
+			rig.Kit!.CardOfStart=new JsonObject { ["Token"]=TOKEN,["TokenExpiration"]="2030-05-31" };
+			Assert.IsTrue(CardTokens.TryTake(creditCardXCharge,StartOnCard(creditCardXCharge,CreditCardSource.XServer,CardKinds.Authorize)));
+			Assert.AreEqual("/XCACCOUNTID:"+TOKEN+" ",CardTokens.Fill("/XCACCOUNTID:"+CardTokens.ON_FILE+" ",creditCardXCharge.XChargeToken));
+			//A card with the tokens of two companies: only that of the one that is asked
+			creditCardPayConnect.XChargeToken=CardTokens.ON_FILE;
+			Assert.IsTrue(CardTokens.TryTake(creditCardPayConnect,StartOnCard(creditCardPayConnect,CreditCardSource.PayConnect,CardKinds.Refund)));
+			Assert.AreEqual(CardTokens.ON_FILE+" "+TOKEN+" 2030-05-31",creditCardPayConnect.XChargeToken+" "+creditCardPayConnect.PayConnectToken+" "+creditCardPayConnect.PayConnectTokenExp.ToString("yyyy-MM-dd"));
+			Assert.AreEqual(TOKEN,CardTokens.GetForResult(creditCardPayConnect));
+			Assert.IsTrue(CardTokens.TryTake(savedCards.ListAll.Find(x => x.CreditCardNum==cards.ListCreditCards[2].CreditCardNum)!,StartOnCard(cards.ListCreditCards[2],CreditCardSource.XServer,CardKinds.Sale)),
+				"One without a token is typed or read by the company.");
+		}
+
+		///<summary>Edit Payment: the chosen card is a copy, so that its token stays out of the list; after the run the cards are read once, and the one that was run or saved is chosen.</summary>
+		[TestMethod]
+		public void EditPayment_RunsACard_WithoutItsRow() {
+			using Cards cards=new Cards();
+			using Owed owed=new Owed();
+			using Rig rig=new Rig(isApi:true);
+			cards.ListCreditCards.ForEach(x => x.PatNum=owed.PatientCur.PatNum);//in the API only: the database has them with Dora
+			cards.Store(rig.Kit!);
+			rig.Kit!.Api.Documents["/creditcards/"+cards.ListCreditCards[1].CreditCardNum]["IsTokenShared"]=true;
+			ServePayment(rig,owed,0);
+			Func<Dictionary<string,string>,JsonObject> funcWindow=rig.Practice.DictLists["/api/v1/payments/NewEdit"];
+			rig.Practice.DictLists["/api/v1/payments/NewEdit"]=dictQuery => {
+				JsonObject jsonObject=funcWindow(dictQuery);
+				jsonObject["CreditCards"]=MakeCards(rig.Kit!,dictQuery)["Items"]!.DeepClone();
+				return jsonObject;
+			};
+			InWindow(() => MakePayment(owed,0),"FormPayment_Load",form => {
+				WaitUntil(() => GetDialog(form).IsFilled,"the window");
+				rig.TakeAsked();
+				OpenPmsDental.UI.ComboBox comboCreditCards=WindowRig.Get<OpenPmsDental.UI.ComboBox>(form,"comboCreditCards");
+				comboCreditCards.SelectedIndex=0;
+				CreditCard creditCard=(CreditCard)Invoke(form,"GetCardToRun")!;
+				Assert.AreEqual(cards.ListCreditCards[0].CreditCardNum+" "+CardTokens.ON_FILE,creditCard.CreditCardNum+" "+creditCard.XChargeToken);
+				Assert.AreNotSame(comboCreditCards.GetSelected<CreditCard>(),creditCard);
+				Assert.IsFalse((bool)Invoke(form,"IsXChargeTokenShared",creditCard)!);
+				Assert.IsTrue((bool)Invoke(form,"IsXChargeTokenShared",new CreditCard { CreditCardNum=cards.ListCreditCards[1].CreditCardNum,XChargeToken=CardTokens.ON_FILE })!);
+				comboCreditCards.SelectedIndex=comboCreditCards.Items.Count-1;
+				Assert.IsNull(Invoke(form,"GetCardToRun"),"New Card");
+				Assert.AreEqual("",rig.TakeAsked(),"The window's answer has the cards.");
+				Func<CreditCard,bool> funcIsCard=x => throw new InvalidOperationException("No token to compare");
+				Invoke(form,"ShowCardsAfterRun",funcIsCard,cards.ListCreditCards[1].CreditCardNum);
+				Assert.AreEqual("/creditcards?PatNum="+owed.PatientCur.PatNum+"&WithPayPlans=true",rig.TakeAsked());
+				Assert.AreEqual(cards.ListCreditCards[1].CreditCardNum,comboCreditCards.GetSelected<CreditCard>().CreditCardNum);
+				rig.Practice.IsDown=true;//the run is over all the same
+				Invoke(form,"ShowCardsAfterRun",funcIsCard,cards.ListCreditCards[0].CreditCardNum);
+				rig.Practice.IsDown=false;
+				Assert.AreEqual(cards.ListCreditCards[1].CreditCardNum,comboCreditCards.GetSelected<CreditCard>().CreditCardNum);
+			});
+		}
+
+		///<summary>The card that a question names as entered since.</summary>
+		[TestMethod]
+		public void OneSavedCard_IsReadByItsNumber() {
+			using Cards cards=new Cards();
+			using Rig rig=new Rig(isApi:true);
+			cards.Store(rig.Kit!);
+			CreditCard creditCard=SavedCards.ReadOne(cards.ListCreditCards[0].CreditCardNum)!;
+			Assert.AreEqual("XXXXXXXXXXXX1111 25.5 XServer ",creditCard.CCNumberMasked+" "+creditCard.ChargeAmt.ToString("0.0")+" "+creditCard.CCSource+" "+creditCard.XChargeToken);
+			Assert.AreEqual("/creditcards/"+creditCard.CreditCardNum,rig.TakeAsked());
+			Assert.IsNull(SavedCards.ReadOne(999999));
+		}
+		#endregion The token of a run
 	}
 }

@@ -301,6 +301,8 @@ namespace OpenPmsApi.Tests {
 		public string? RunBy { get; set; }
 		///<summary>With RunBy Server: changes the start's answer (IsTest, AccountClinicNum).</summary>
 		public Action<JsonObject>? ActionStarted { get; set; }
+		///<summary>The card in the answer of a start with a saved card that the program sends: its token, and what goes with it.</summary>
+		public JsonObject? CardOfStart { get; set; }
 		///<summary>What the server's call ends as: a State. Sent: it doesn't end.</summary>
 		public string EndOfRun { get; set; }="Approved";
 		public string ResultCode { get; set; }="";
@@ -333,8 +335,12 @@ namespace OpenPmsApi.Tests {
 				}
 				Api.Documents[PathOf("cardtransactions",cardTransactionNum)]=jsonObject;
 				long numOriginal=(long?)call.Body["OriginalTransactionNum"]??0;
-				return new JsonObject { ["CardTransaction"]=jsonObject.DeepClone(),
+				JsonObject jsonObjectStarted=new JsonObject { ["CardTransaction"]=jsonObject.DeepClone(),
 					["OriginalTransactionID"]=numOriginal==0 ? "" : (string?)Api.Documents[PathOf("cardtransactions",numOriginal)]["TransactionID"] };
+				if(CardOfStart!=null && call.Body["CreditCardNum"]!=null && (string?)jsonObject["RunBy"]!="Server") {
+					jsonObjectStarted["Card"]=CardOfStart.DeepClone();
+				}
+				return jsonObjectStarted;
 			});
 			Api.Serve(ApiOperations.SendCardTransaction,call => {
 				actionSend?.Invoke();

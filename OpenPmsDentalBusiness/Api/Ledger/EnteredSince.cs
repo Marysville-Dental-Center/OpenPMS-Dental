@@ -119,10 +119,10 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 
 		private static object? GetStored(EnteredSince enteredSince) {
 			return enteredSince.Kind==EnteredKind.Payment ? Payments.GetPayment(enteredSince.Num)
-				: enteredSince.Kind==EnteredKind.Adjustment ? (object?)Adjustments.GetOne(enteredSince.Num) : CreditCards.GetOne(enteredSince.Num);
+				: enteredSince.Kind==EnteredKind.Adjustment ? (object?)Adjustments.GetOne(enteredSince.Num) : LedgerRows.IsOn() ? SavedCards.ReadOne(enteredSince.Num) : CreditCards.GetOne(enteredSince.Num);
 		}
 
-		///<summary>The one entered since, read from the database: "" when it is gone.</summary>
+		///<summary>The one entered since, as it is stored: "" when it is gone.</summary>
 		public static string DescribeStored(EnteredSince enteredSince) {
 			return Describe(GetStored(enteredSince));
 		}

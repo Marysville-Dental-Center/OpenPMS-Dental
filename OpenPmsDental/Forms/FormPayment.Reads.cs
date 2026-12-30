@@ -24,7 +24,7 @@ namespace OpenPmsDental {
 		///<summary>Staff clicked the box of the super family: until then the API decides by the payment's splits.</summary>
 		private bool _isGroupChosen;
 		private bool _isWatchAsked;
-		///<summary>The combo has the cards' own rows, with their tokens.</summary>
+		///<summary>The combo has cards that can be run: with their tokens, or with a mark for each (CardTokens).</summary>
 		private bool _areCardsTaken;
 		private PaySplitEditFacts? _paySplitEditFacts;
 		private AccountChargeRows? _accountChargeRowsOfFacts;
@@ -233,15 +233,62 @@ namespace OpenPmsDental {
 			_careCreditWebResponse=_careCreditWebResponse==null ? null : CareCreditWebResponses.GetOneByPayNum(_payment.PayNum);
 		}
 
-		///<summary>Before a card is charged: the cards' own rows with their tokens, which the API gives to nobody. The one that is chosen stays chosen.</summary>
+		///<summary>A saved card's token comes with the start of its transaction (CardTokens). Where only the reads go through the API, as in their trial, nothing is started there: the cards' own rows are read.
+		///</summary>
+		private bool Reads_IsTokenWithStart => _apiDialog!=null && LedgerCalls.IsOn();
+
+		private static List<CreditCard> MarkCards(SavedCards savedCards) {
+			return savedCards.ListCreditCards.ConvertAll(x => CardTokens.Mark(x,savedCards));
+		}
+
+		///<summary>Before a card is charged. The one that is chosen stays chosen.</summary>
 		private void Reads_TakeCards() {
 			if(_apiDialog==null || _areCardsTaken) {
 				return;
 			}
 			_areCardsTaken=true;
 			long creditCardNum=comboCreditCards.GetSelected<CreditCard>()?.CreditCardNum??0;
-			_listCreditCards=CreditCards.Refresh(_patient.PatNum);
+			_listCreditCards=Reads_IsTokenWithStart ? MarkCards(_apiDialog.Data!.SavedCards) : CreditCards.Refresh(_patient.PatNum);
 			AddCreditCardsToCombo(_listCreditCards,x => x.CreditCardNum==creditCardNum);
+		}
+
+		///<summary>The saved card that is chosen, to be run; null for a new one. The combo's own row stays without what the run brings.</summary>
+		private CreditCard? GetCardToRun() {
+			if(!Reads_IsTokenWithStart) {
+				List<CreditCard> listCreditCards=CreditCards.Refresh(_patient.PatNum);
+				return comboCreditCards.SelectedIndex>-1 && comboCreditCards.SelectedIndex<listCreditCards.Count ? listCreditCards[comboCreditCards.SelectedIndex] : null;
+			}
+			Reads_TakeCards();
+			CreditCard? creditCard=comboCreditCards.GetSelected<CreditCard>();
+			return creditCard==null || creditCard.CreditCardNum==0 ? null : creditCard.Copy();
+		}
+
+		///<summary>X-Charge takes no card whose token another saved card has too.</summary>
+		private bool IsXChargeTokenShared(CreditCard creditCard) {
+			return CardTokens.IsOnFile(creditCard.XChargeToken) ? _apiDialog!.Data!.SavedCards.IsTokenShared(creditCard) : CreditCards.GetXChargeTokenCount(creditCard.XChargeToken,false)!=1;
+		}
+
+		///<summary>After a card was run: the patient's cards as they are now, the one that was run or saved chosen. funcIsCard: which one that is, by its token. creditCardNum: its number, 0 when it was saved
+		///with this run. The API gives no token to compare. When the cards can't be read now, those that are shown stay: the run itself is over.</summary>
+		private void ShowCardsAfterRun(Func<CreditCard,bool> funcIsCard,long creditCardNum=0) {
+			if(!Reads_IsTokenWithStart) {
+				AddCreditCardsToCombo(CreditCards.Refresh(_patient.PatNum),funcIsCard);
+				return;
+			}
+			if(creditCardNum==0) {
+				creditCardNum=_cardRunApproved?.Recorded?.CreditCardNum??0;
+			}
+			List<CreditCard> listCreditCards;
+			try {
+				listCreditCards=MarkCards(SavedCards.ReadNow(_patient.PatNum));
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+				OpenPmsDentalBusiness.Api.ApiLog.Write("READS-PAYMENTS: the patient's cards were not read again after a card was run: status "+ex.Status+", code "+ex.Code+".");
+				return;
+			}
+			_areCardsTaken=true;
+			_listCreditCards=listCreditCards;
+			AddCreditCardsToCombo(_listCreditCards,x => creditCardNum!=0 && x.CreditCardNum==creditCardNum);
 		}
 
 		private string GetTokenText(CreditCard creditCard) {

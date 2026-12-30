@@ -12,7 +12,7 @@ using OpenPmsDentalBusiness.Api.Procs;
 using OpenPmsDentalBusiness.Api.Rows;
 
 namespace OpenPmsDentalBusiness.Api.Ledger {
-	///<summary>Immutable. The rows have no tokens: whoever talks to the card company reads the card's own row for it.</summary>
+	///<summary>Immutable. The rows have no tokens (CardTokens).</summary>
 	public sealed class SavedCards {
 		private readonly Dictionary<long,SavedCard> _dictSavedCards;
 		///<summary>As CreditCards.Refresh has them: without those of the portal's web pages, the default one first.</summary>
@@ -23,21 +23,38 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		public List<(long payPlanNum,string text)> ListPayPlans { get; }
 
 		public SavedCards(SavedCardList savedCardList) {
-			ApiOperation apiOperation=ApiOperations.ListCreditCards;
 			_dictSavedCards=savedCardList.Items.GroupBy(x => x.CreditCardNum).ToDictionary(x => x.Key,x => x.First());
-			ListAll=savedCardList.Items.Select(x => {
-				CreditCard creditCard=CreditCardSaves.ToCreditCard(x);
-				creditCard.ClinicNum=x.ClinicNum??0;
-				creditCard.ItemOrder=x.ItemOrder;
-				creditCard.CCSource=Enum.TryParse(x.CCSource,out CreditCardSource creditCardSource) && Enum.IsDefined(creditCardSource) ? creditCardSource
-					: throw ApiRowValues.MakeInvalidAnswer(apiOperation.OperationId,nameof(x.CCSource));
-				return creditCard;
-			}).ToList();
+			ListAll=savedCardList.Items.Select(x => ToRow(x,ApiOperations.ListCreditCards)).ToList();
 			List<CreditCardSource> listSourcesOfPortal=CreditCards.GetCreditCardSourcesForOnlinePayments();
 			ListCreditCards=ListAll.FindAll(x => x.CCSource==CreditCardSource.EdgeExpressCNP || !listSourcesOfPortal.Contains(x.CCSource));
 			Dictionary<long,PatientNames> dictNames=(savedCardList.Patients??new List<PatientNames>()).GroupBy(x => x.PatNum).ToDictionary(x => x.Key,x => x.First());
 			ListPayPlans=(savedCardList.PayPlans??new List<AccountPayPlan>()).Where(x => x.PayPlanNum>0).Select(x => (x.PayPlanNum!.Value,((double)(x.TotalCost??0)).ToStringNetFx("F")+"  "
 				+(dictNames.TryGetValue(x.PatNum,out PatientNames? patientNames) ? Patients.GetNameFL(patientNames.LName,patientNames.FName,patientNames.Preferred,patientNames.MiddleI) : ""))).ToList();
+		}
+
+		private static CreditCard ToRow(SavedCard savedCard,ApiOperation apiOperation) {
+			CreditCard creditCard=CreditCardSaves.ToCreditCard(savedCard);
+			creditCard.ClinicNum=savedCard.ClinicNum??0;
+			creditCard.ItemOrder=savedCard.ItemOrder;
+			creditCard.CCSource=Enum.TryParse(savedCard.CCSource,out CreditCardSource creditCardSource) && Enum.IsDefined(creditCardSource) ? creditCardSource
+				: throw ApiRowValues.MakeInvalidAnswer(apiOperation.OperationId,nameof(savedCard.CCSource));
+			return creditCard;
+		}
+
+		///<summary>One card by its number, without its tokens; null when it is gone. Waits for the API; throws ApiException.</summary>
+		public static CreditCard? ReadOne(long creditCardNum) {
+			try {
+				return ToRow(LedgerCalls.Read<SavedCard>(ApiOperations.GetCreditCard,LedgerCalls.Path("CreditCardNum",creditCardNum)).Value!,ApiOperations.GetCreditCard);
+			}
+			catch(ApiException ex) when(ex.Status==404) {
+				return null;
+			}
+		}
+
+		///<summary>The patient's cards now, for a window that needs them at once. Waits for the API; throws ApiException.</summary>
+		public static SavedCards ReadNow(long patNum) {
+			ApiListQuestion apiListQuestion=Ask(patNum);
+			return Read(apiListQuestion,LedgerCalls.ReadNow(apiListQuestion.MakeCall()));
 		}
 
 		public static ApiListQuestion Ask(long patNum) {
@@ -55,6 +72,11 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 
 		public bool HasToken(CreditCard creditCard) {
 			return _dictSavedCards.TryGetValue(creditCard.CreditCardNum,out SavedCard? savedCard) && savedCard.HasToken;
+		}
+
+		///<summary>Another saved card has the same token.</summary>
+		public bool IsTokenShared(CreditCard creditCard) {
+			return _dictSavedCards.TryGetValue(creditCard.CreditCardNum,out SavedCard? savedCard) && savedCard.IsTokenShared==true;
 		}
 
 		///<summary>For X-Charge, Global Payments or X-Web, which share a column.</summary>

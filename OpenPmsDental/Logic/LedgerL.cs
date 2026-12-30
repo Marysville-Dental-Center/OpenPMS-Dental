@@ -103,7 +103,10 @@ namespace OpenPmsDental {
 					}
 					return;
 				default:
-					CreditCard? creditCard=CreditCards.GetOne(enteredSince.Num);
+					CreditCard? creditCard=null;
+					if(!TrySave(owner,() => creditCard=IsReadThroughApi ? SavedCards.ReadOne(enteredSince.Num) : CreditCards.GetOne(enteredSince.Num))) {
+						return;
+					}
 					if(creditCard==null) {
 						MsgBox.Show(owner,"This card no longer exists.");
 						return;
