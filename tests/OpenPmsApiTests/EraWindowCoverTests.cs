@@ -317,6 +317,35 @@ namespace OpenPmsApi.Tests {
 			});
 		}
 
+		///<summary>Batch: the payment is made, and none of the ERA's claims is known here to open it with. Nothing was said, and a second Batch was tried.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void Batch_WhosePaymentCannotBeOpened_SaysThatItIsMade() {
+			List<string> listMessages=WindowRig.Run(() => {
+				using Rig rig=new Rig("_readsNotice");
+				long claimPaymentNum=OpenPmsDentalBusiness.Crud.ClaimPaymentCrud.Insert(new ClaimPayment { CheckAmt=1234.5,CheckDate=DateTime.Today,CarrierName="Sample Dental Plan",IsPartial=true });
+				FakeClaimsApi fakeClaimsApi=rig.Kit!.Server.Claims=new FakeClaimsApi();
+				fakeClaimsApi.AnswerJson("finalizeEraPayment",new OpenPmsDentalBusiness.Api.FinalizeEraPaymentResponse { ClaimPaymentNum=claimPaymentNum });
+				OpenPmsDentalBusiness.Api.ApiClaims.FuncGetSessionOverride=OpenPmsDentalBusiness.Api.Rows.ApiRows.FuncGetSessionOverride;
+				Func<OpenPmsDentalBusiness.Api.ApiArea,bool>? funcIsRoutedBefore=OpenPmsDentalBusiness.Api.ApiRouting.FuncIsRoutedOverride;
+				try {
+					rig.OpenEra();
+					rig.AssertFree("gridClaimDetails","the ERA");
+					OpenPmsDentalBusiness.Api.ApiRouting.FuncIsRoutedOverride=x => x==OpenPmsDentalBusiness.Api.ApiArea.Claims;
+					WindowRig.Get<X835>(rig.WindowShown!,"_x835").ListClaimsPaid.ForEach(x => x.StateOfApi=null);
+					WindowRig.CallWith(rig.WindowShown!,"butBatch_Click",EventArgs.Empty);
+					Assert.IsFalse(rig.WindowShown!.IsDisposed);
+					Assert.AreEqual(1,fakeClaimsApi.Calls.Count(x => x.OperationId=="finalizeEraPayment"));
+				}
+				finally {
+					OpenPmsDentalBusiness.Api.ApiRouting.FuncIsRoutedOverride=funcIsRoutedBefore;
+					OpenPmsDentalBusiness.Api.ApiClaims.FuncGetSessionOverride=null;
+				}
+			});
+			StringAssert.Contains(listMessages.Single(),"The insurance payment of 1,234.50 was made");
+			StringAssert.Contains(listMessages.Single(),"Batch Ins");
+		}
+
 		///<summary>The window is free for the question which payment it is, covered while that one is read, and free with it.</summary>
 		[TestMethod]
 		[Timeout(180000)]

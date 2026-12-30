@@ -129,7 +129,9 @@ namespace OpenPmsDental {
 			//CLAIMS-MOVE-12 (F27): finalizeEraPayment detached the skipped preauthorizations; the claim is found without detaching them again.
 			Claim? claim=IsReadThroughApi ? _x835.ListClaimsPaid.Where(x => !x.IsPreauth && x.IsAttachedToClaim).Select(x => x.StateOfApi?.Claim).FirstOrDefault(x => x!=null)
 				: _x835.GetClaimsForFinalization(isDetachingSkippedPreauths:false).FirstOrDefault(x => x.ClaimNum!=0);
-			if(claim==null) {
+			if(claim==null) {//matched just now, and not read since
+				MessageBox.Show(this,ClaimsEraRouted.GetTextPaymentMade(claimPayment));
+				FillClaimDetailsFromDb();
 				return false;
 			}
 			Patient patient=Patients.GetPat(claim.PatNum);

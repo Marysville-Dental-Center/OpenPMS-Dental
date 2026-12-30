@@ -6,6 +6,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using CodeBase;
 using OpenPmsDentalBusiness.Api;
 
 namespace OpenPmsDentalBusiness {
@@ -116,9 +117,15 @@ namespace OpenPmsDentalBusiness {
 			}
 			ClaimPayment? claimPayment=funcReadClaimPayment(finalizeEraPaymentResponse.ClaimPaymentNum);
 			if(claimPayment==null) {
-				errorText=Lans.g("ClaimsEraRouted","The OpenPMS API made the insurance payment, but it could not be read.");
+				errorText=GetTextPaymentMade(null);
 			}
 			return claimPayment;
+		}
+
+		///<summary>Batch has made the payment, and its windows cannot be opened from the ERA: where it is finished. claimPayment: null when it could not be read.</summary>
+		public static string GetTextPaymentMade(ClaimPayment? claimPayment) {
+			return string.Format(Lans.g("ClaimsEraRouted","The insurance payment{0} was made and is marked as partial. Finish it in the Manage Module, Batch Ins: it is in the list of insurance payments."),
+				claimPayment==null ? "" : " "+Lans.g("ClaimsEraRouted","of")+" "+claimPayment.CheckAmt.ToStringNetFx("n",CultureInfo.CurrentCulture));
 		}
 
 		///<summary>The problem code of a question answered No where No makes nothing (previewEraClaim, finalizeEraPayment's detach_era_preauths).</summary>
