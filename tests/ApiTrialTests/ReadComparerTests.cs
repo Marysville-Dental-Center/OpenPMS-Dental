@@ -365,6 +365,18 @@ namespace ApiTrialTests {
 		#endregion Times
 
 		#region The table of the reads
+		///<summary>What OPMS_TRIAL_READS says.</summary>
+		[TestMethod]
+		public void Choose_ByPartsOfTheNames_AndAPartThatNoReadHasIsAnError() {
+			Assert.AreEqual(ReadLists.All.Count,ReadLists.Choose(ReadLists.All,null).Count);
+			Assert.AreEqual(ReadLists.All.Count,ReadLists.Choose(ReadLists.All," | ").Count);
+			List<ReadTrial> listChosen=ReadLists.Choose(ReadLists.All,"report, payments|SELECT PATIENT");
+			CollectionAssert.IsSubsetOf(new[] { "Report, Payments","Select Patient, the list of a search" },listChosen.Select(x => x.Name).ToList());
+			Assert.AreEqual("",string.Join(", ",listChosen.Select(x => x.Name).Where(x => !x.Contains("Report, Payments") && !x.Contains("Select Patient"))));
+			Assert.AreEqual(0,ReadLists.Choose(ReportReads.Get(),"Select Patient").Count);
+			StringAssert.Contains(Assert.ThrowsExactly<ArgumentException>(() => ReadLists.Choose(ReadLists.All,"Report, |Xylophone")).Message,"Xylophone");
+		}
+
 		[TestMethod]
 		public void Table_NamesOnce_MethodsThere_RightsAsTheSpecificationHasThem() {
 			List<string> listProblems=new List<string>();

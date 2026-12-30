@@ -313,12 +313,32 @@ INSERT INTO patfield (PatNum,FieldName,FieldValue) VALUES (8000401,'Sample field
 		///<summary>What only the service answers differently, or only the rows of its kit: with the stand-in and its data it does not happen.</summary>
 		internal static string FolderAllowedService => Path.Combine(FolderAllowed,"Service");
 
+		///<summary>Parts of the reads' names, separated by |, for whoever works on a few of them: the three tests of every read compare only these. Empty: all of them.</summary>
+		private const string VARIABLE_READS="OPMS_TRIAL_READS";
+
+		private static bool AreSomeChosen => (Environment.GetEnvironmentVariable(VARIABLE_READS)??"").Trim(' ','|')!="";
+
+		///<summary>The reads of this test that OPMS_TRIAL_READS chooses. When it chooses none of them, but others, this test has nothing to do.</summary>
+		private static List<ReadTrial> Choose(IEnumerable<ReadTrial> listReadTrials) {
+			List<ReadTrial> listChosen=ReadLists.Choose(listReadTrials,Environment.GetEnvironmentVariable(VARIABLE_READS));
+			if(listChosen.Count==0) {
+				Assert.Inconclusive(VARIABLE_READS+" chooses none of the reads that this test compares.");
+			}
+			return listChosen;
+		}
+
+		private static string ToWords(IEnumerable<ReadTrial> listReadTrials) {
+			return string.Join(";;",listReadTrials.Select(x => x.Name));
+		}
+
 		private ReadRun Run(ReadsStandIn readsStandIn,string words="",string user="",string pathKnown="") {
 			return Run(new[] { (readsStandIn.Address,readsStandIn.PathSettings) },isRouted:true,words,user,pathKnown:pathKnown);
 		}
 
-		private ReadRun Run(IReadOnlyList<(TrialDatabaseAddress address,string pathSettings)> listDatabases,bool isRouted,string words="",string user="",bool isMeasured=false,string pathKnown="") {
-			ReadRun readRun=new ReadRun(listDatabases[0].address,isRouted,isRouted ? FolderAllowed : "",pathKnown,listDatabases[0].pathSettings) { Words=words,UserAsked=user,IsMeasured=isMeasured,Pairs=3,
+		private ReadRun Run(IReadOnlyList<(TrialDatabaseAddress address,string pathSettings)> listDatabases,bool isRouted,string words="",string user="",bool isMeasured=false,string pathKnown="",
+			bool areWholeNames=false)
+		{
+			ReadRun readRun=new ReadRun(listDatabases[0].address,isRouted,isRouted ? FolderAllowed : "",pathKnown,listDatabases[0].pathSettings) { Words=words,AreWholeNames=areWholeNames,UserAsked=user,IsMeasured=isMeasured,Pairs=3,
 				Beside=listDatabases.Skip(1).ToList() };
 			try {
 				readRun.Run();
@@ -333,9 +353,10 @@ INSERT INTO patfield (PatNum,FieldName,FieldValue) VALUES (8000401,'Sample field
 		[TestMethod]
 		[DoNotParallelize]//it uses all databases
 		public void DirectAgainstDirect_EveryReadAndUser_NoDifference() {
+			string words=AreSomeChosen ? ToWords(Choose(ReadLists.All)) : "";
 			using Databases databases=new Databases(COUNT_DATABASES);
 			using Visit visit=new Visit(databases);
-			ReadRun readRun=Run(databases.Addresses.Select(x => (x,"")).ToList(),isRouted:false);
+			ReadRun readRun=Run(databases.Addresses.Select(x => (x,"")).ToList(),isRouted:false,words,areWholeNames:true);
 			Assert.IsTrue(readRun.IsGood,readRun.ToString());
 			AssertReportsHaveRows(readRun);
 		}
@@ -343,9 +364,10 @@ INSERT INTO patfield (PatNum,FieldName,FieldValue) VALUES (8000401,'Sample field
 		[TestMethod]
 		[DoNotParallelize]//it uses all databases
 		public void DirectAgainstDirect_EveryReport_WithoutClinics() {
+			string words=ToWords(Choose(ReportReads.Get()));
 			using Databases databases=new Databases(COUNT_DATABASES);
 			using Visit visit=new Visit(databases);
-			ReadRun readRun=new ReadRun(databases.Addresses[0],isRouted:false,"") { Words=string.Join(";;",ReportReads.Get().Select(x => x.Name)),UserAsked=TrialUser.Administrator,IsMeasured=false,
+			ReadRun readRun=new ReadRun(databases.Addresses[0],isRouted:false,"") { Words=words,AreWholeNames=true,UserAsked=TrialUser.Administrator,IsMeasured=false,
 				IsWithoutClinics=true,//the other users in a run against the service: with the program against itself they would only take their time
 				Beside=databases.Addresses.Skip(1).Select(x => (x,"")).ToList() };
 			using(readRun) {
@@ -365,10 +387,11 @@ INSERT INTO patfield (PatNum,FieldName,FieldValue) VALUES (8000401,'Sample field
 		[TestMethod]
 		[DoNotParallelize]//it uses all databases
 		public void ThroughTheStandIn_EveryReadAndUser_NoDifference_AndTimes() {
+			List<ReadTrial> listReadTrials=Choose(GetReadsOfTheStandIn());
 			using Databases databases=new Databases(COUNT_DATABASES);
 			List<ReadsStandIn> listReadsStandIns=databases.Addresses.Select(x => new ReadsStandIn(x)).ToList();
 			try {
-				CompareThrough(listReadsStandIns);
+				CompareThrough(listReadsStandIns,listReadTrials);
 			}
 			catch(AggregateException ex) when(listReadsStandIns.Exists(x => x.Problems.Count>0)) {//the program's side only says that nothing more is asked
 				Assert.Fail(string.Join("\r\n",listReadsStandIns.SelectMany(x => x.Problems))+"\r\n"+ex.Message);
@@ -378,7 +401,7 @@ INSERT INTO patfield (PatNum,FieldName,FieldValue) VALUES (8000401,'Sample field
 			}
 		}
 
-		private void CompareThrough(List<ReadsStandIn> listReadsStandIns) {
+		private static List<ReadTrial> GetReadsOfTheStandIn() {
 			//The answers for these are tried by OpenPmsApiTests (FamilyModuleTests, PatientSearchTests, AuditTrailTests, TaskViewReadsTests, TaskSideReadTests, MyAlertReadTests, MailboxReadTests, PatientEditRouteTests, PatientEditScreenTests, InsPlanEditDataTests, DciEligibilityValuesTests, ImagesModuleTests, TreatModuleTests, ClaimEditReadTests, ClaimFormFillTests, ClaimsToSendReadTests, InsuranceListsTests, ProceduresRoundThreeTests); here their reads run direct against direct
 			ApiOperation[] arrayOperationsElsewhere=new[] { ApiOperations.GetFamilyModule,ApiOperations.SearchPatients,ApiOperations.GetAuditTrail,ApiOperations.GetRecordAuditTrail,
 				ApiOperations.GetTaskView,ApiOperations.SearchTasks,ApiOperations.GetTaskListTree,ApiOperations.GetMyTasks,ApiOperations.GetMyAlertItems,ApiOperations.CountUnfinalizedInsPayments,
@@ -388,13 +411,20 @@ INSERT INTO patfield (PatNum,FieldName,FieldValue) VALUES (8000401,'Sample field
 				ApiOperations.SearchEmailMessages,ApiOperations.GetImagesModule,ApiOperations.GetDocumentView,ApiOperations.GetMountView,ApiOperations.GetImagesToChoose,ApiOperations.GetClaimEdit,ApiOperations.FillClaimForms,ApiOperations.GetClaimsToSend,ApiOperations.GetClaimHistory,ApiOperations.GetAccountModule };//the last is only timed
 			//The reports' answers: BPROCTests, ReportsByApi*DbTests; that the windows ask the service and show its answer is tried here with Adjustments and Referred Procedure Tracking
 			string[] arrayReportsElsewhere=ReportReads.Get().Select(x => x.Name).Where(x => x!=ReportReads.ADJUSTMENTS && x!=ReportReads.REFERRED).ToArray();
-			List<ReadTrial> listReadTrials=ReadLists.All.Where(x => !x.Operations.Intersect(arrayOperationsElsewhere).Any() && !arrayReportsElsewhere.Contains(x.Name)
+			return ReadLists.All.Where(x => !x.Operations.Intersect(arrayOperationsElsewhere).Any() && !arrayReportsElsewhere.Contains(x.Name)
 				&& !x.Name.StartsWith("Setup, ",StringComparison.Ordinal)).ToList();//the answers for the setup windows and lists: SetupReadsTests and ListReadsTests
-			ReadRun readRun=Run(listReadsStandIns.Select(x => (x.Address,x.PathSettings)).ToList(),isRouted:true,string.Join(";;",listReadTrials.Select(x => x.Name)),isMeasured:true,
-				pathKnown:RepoFile.Find("tests","ApiTrialTests","KnownFaults","Reads","stand-in.tsv"));
+		}
+
+		private void CompareThrough(List<ReadsStandIn> listReadsStandIns,List<ReadTrial> listReadTrials) {
+			ReadRun readRun=Run(listReadsStandIns.Select(x => (x.Address,x.PathSettings)).ToList(),isRouted:true,ToWords(listReadTrials),isMeasured:true,
+				pathKnown:RepoFile.Find("tests","ApiTrialTests","KnownFaults","Reads","stand-in.tsv"),areWholeNames:true);
 			Assert.AreEqual("",string.Join("\r\n",listReadsStandIns.SelectMany(x => x.Problems)));
 			Assert.IsTrue(readRun.IsAsKnown,readRun.ToString());
 			Assert.AreEqual(listReadTrials.Count,readRun.Times.Count);
+			if(AreSomeChosen) {
+				AssertWritten(readRun,readRun.IsGood);
+				return;//the budget of a day, and a run of one read alone, belong to the whole
+			}
 			ReadTime readTime=readRun.Times[DAY];
 			Assert.AreEqual(1,readTime.RoutedCalls,"the budget of a day of the schedule (docs/specs/api-reads.md, section 1.1)");
 			Assert.AreEqual(0,readTime.RoutedCommands,"the routed way still asks the database");

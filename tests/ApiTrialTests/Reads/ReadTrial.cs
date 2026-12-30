@@ -130,5 +130,15 @@ namespace ApiTrialTests.Reads {
 		public static ReadTrial Find(string name) {
 			return All.Single(x => x.Name==name);
 		}
+
+		///<summary>Those of listReadTrials whose name has one of the parts, which | separates; all when there is no part. A part that no read at all has is most likely a slip, so it is an error.</summary>
+		public static List<ReadTrial> Choose(IEnumerable<ReadTrial> listReadTrials,string? parts) {
+			string[] arrayParts=(parts??"").Split('|').Select(x => x.Trim()).Where(x => x!="").ToArray();
+			List<string> listNowhere=arrayParts.Where(x => !All.Any(y => y.Name.Contains(x,StringComparison.OrdinalIgnoreCase))).ToList();
+			if(listNowhere.Count>0) {
+				throw new ArgumentException("No read has this in its name: "+string.Join(", ",listNowhere)+".");
+			}
+			return listReadTrials.Where(x => arrayParts.Length==0 || arrayParts.Any(y => x.Name.Contains(y,StringComparison.OrdinalIgnoreCase))).ToList();
+		}
 	}
 }

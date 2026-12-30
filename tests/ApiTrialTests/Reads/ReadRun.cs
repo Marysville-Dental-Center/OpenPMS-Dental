@@ -37,6 +37,8 @@ namespace ApiTrialTests.Reads {
 		public DateTime Limit { get; set; }=DateTime.MaxValue;
 		///<summary>Only the reads with these words in their names, separated by ";;"; "": all.</summary>
 		public string Words { get; set; }="";
+		///<summary>Words has whole names: "Edit Claim" does not bring "Edit Claim Procedure" along.</summary>
+		public bool AreWholeNames { get; set; }
 		///<summary>"": all of them.</summary>
 		public string UserAsked { get; set; }="";
 		public bool IsMeasured { get; set; }=true;
@@ -136,7 +138,7 @@ namespace ApiTrialTests.Reads {
 
 		private void RunAll() {
 			HashSet<string> hashSetNotServed=new HashSet<string>(JsonSerializer.Deserialize<List<string>>(_sideProcess.Call(SideHost.READS_NOT_SERVED))!,StringComparer.Ordinal);
-			List<ReadTrial> listReadTrials=ReadLists.All.Where(x => Words=="" || Words.Split(";;").Any(y => x.Name.Contains(y,StringComparison.OrdinalIgnoreCase))).ToList();
+			List<ReadTrial> listReadTrials=ReadLists.All.Where(x => Words=="" || Words.Split(";;").Any(y => AreWholeNames ? x.Name==y : x.Name.Contains(y,StringComparison.OrdinalIgnoreCase))).ToList();
 			foreach(ReadTrial readTrial in listReadTrials.Where(x => x.Operations.Any(y => hashSetNotServed.Contains(y.OperationId))).ToList()) {
 				_listProblems.Add("NOT SERVED "+readTrial.Name+": the service does not list "+string.Join(", ",readTrial.Operations.Select(x => x.OperationId).Where(hashSetNotServed.Contains)));
 				listReadTrials.Remove(readTrial);

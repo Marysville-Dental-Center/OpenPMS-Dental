@@ -166,6 +166,7 @@ A report is a line in `Reads/ReportReads.cs`, `ReportReadsMore.cs`, `ReportReads
    Give the stand-in its answer in `Reads/ReadsStandIn.cs` (`Answer` chooses by the operation), made with its own SQL and not with the program's method: else both ways are the same by themselves.
    Only when another suite tries the answer already, name the operation in `arrayOperationsElsewhere` (`ReadsTests`), with that suite.
    A test that changes the answer shows that the read finds it (`AssertFound`). Then run `ReadsTests`, `ReadComparerTests` and `ReadTrialTests`; they need the tests' MariaDB and no service.
+   The three tests of `ReadsTests` that compare every read take minutes. While you work on a few, `$env:OPMS_TRIAL_READS='Chart|Perio'` limits them to the reads with one of these parts in their names; a part that no read has is an error. Before the work is handed over they run without it.
    Add a line to the note's table, [The reads so far](../../docs/port-notes/READS-G10.md#the-reads-so-far).
 3. What still differs against the service is a fault, or a row in `Allowed/Reads/<port note>.tsv` (in `Allowed/Reads/Service/` when it does not happen with the stand-in and its data): read, kind, table, column, the two values, and the port note with the letter of its section, which names the column.
 
