@@ -14,6 +14,14 @@ namespace OpenPmsDental {
 		private bool SaveNoteRouted(Etrans etrans,Etrans? etransAck,out bool isSaved) {
 			isSaved=false;
 			try {
+				if(_noteStored!=null && ApiClaims.IsClaimsAreaServed()) {//READS-RD6
+					Reads_SaveNote(etrans,_noteStored);
+					if(etransAck!=null) {
+						Reads_SaveNote(etransAck,_noteStoredAck!);
+					}
+					isSaved=true;
+					return true;
+				}
 				if(!ClaimsEraRouted.SaveNote(etrans,isEraWindowClosed:false)) {
 					return false;
 				}

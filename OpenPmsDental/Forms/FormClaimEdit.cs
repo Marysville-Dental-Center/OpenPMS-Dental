@@ -3687,7 +3687,17 @@ namespace OpenPmsDental{
 		}
 
 		private void butHistory_Click(object sender,EventArgs e) {
-			List<Etrans> listETrans=Etranss.GetHistoryOneClaim(_claim.ClaimNum);
+			List<Etrans> listETrans;
+			if(OpenPmsDentalBusiness.Api.ClaimsArea.ClaimReads.IsOn()) {//READS-RD6: the window reads the transaction
+				long etransNum=0;
+				if(!InsuranceL.TryRead(() => etransNum=OpenPmsDentalBusiness.Api.ClaimsArea.EtransEditReads.FindNewestSent(_claim.ClaimNum))) {
+					return;
+				}
+				listETrans=etransNum==0 ? new List<Etrans>() : new List<Etrans> { new Etrans { EtransNum=etransNum } };
+			}
+			else {
+				listETrans=Etranss.GetHistoryOneClaim(_claim.ClaimNum);
+			}
 			if(listETrans.Count==0) {
 				MsgBox.Show(this,"No history found of sent e-claim.");
 				return;

@@ -72,6 +72,7 @@ namespace OpenPmsDentalBusiness.Api.ClaimsArea {
 				ClaimStatus=claimToSend.ClaimStatus,
 				DateService=ToDateTime(claimToSend.DateService),
 				Carrier=claimToSend.CarrierName,
+				CarrierNum=claimToSend.CarrierNum??0,
 				ClinicNum=claimToSend.ClinicNum??0,
 				ProvTreat=claimToSend.ProvTreat??0,
 				MedType=(EnumClaimMedType)(ApiRowTables._enumEnumClaimMedType.GetValue(claimToSend.MedType)??throw MakeInvalid("MedType")),

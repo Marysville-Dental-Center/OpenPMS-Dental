@@ -740,9 +740,19 @@ namespace OpenPmsDental{
 			List<long> listCarrierNums=new List<long>();
 			for(int i=0;i<gridMain.SelectedGridRows.Count;i++) {
 				ClaimSendQueueItem claimSendQueueItem=(ClaimSendQueueItem)gridMain.SelectedGridRows[i].Tag;
+				if(IsReadThroughApi) {
+					if(claimSendQueueItem.CarrierNum!=0) {
+						listCarrierNums.Add(claimSendQueueItem.CarrierNum);
+					}
+					continue;
+				}
 				claim=Claims.GetClaim(claimSendQueueItem.ClaimNum);
 				insPlan=InsPlans.GetPlan(claim.PlanNum,new List <InsPlan> ());
 				listCarrierNums.Add(insPlan.CarrierNum);
+			}
+			if(listCarrierNums.Count==0) {
+				MsgBox.Show(this,"The insurance company of the selected claims no longer exists.");
+				return;
 			}
 			//carrier=Carriers.GetCarrier(plan.CarrierNum);
 			//LabelSingle label=new LabelSingle();
@@ -1490,7 +1500,7 @@ namespace OpenPmsDental{
 				Cursor=Cursors.Default;
 				return;
 			}
-			Etrans etrans=Etranss.GetEtrans(etransNum);
+			Etrans etrans=IsReadThroughApi ? new Etrans { EtransNum=etransNum,Etype=(EtransType)PIn.Int(_tableHistory.Rows[e.Row]["Etype"].ToString()) } : Etranss.GetEtrans(etransNum);//or the window reads it
 			if(etrans.Etype==EtransType.StatusNotify_277) {
 				using FormEtrans277Edit formEtrans277Edit=new FormEtrans277Edit();
 				formEtrans277Edit.EtransCur=etrans;

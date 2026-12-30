@@ -7,6 +7,7 @@ using System.Drawing.Printing;
 using System.Text;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ClaimsArea;
 using OpenPmsDental.UI;
 using CodeBase;
 
@@ -24,7 +25,22 @@ namespace OpenPmsDental {
 		}
 
 		private void FormEtrans277Edit_Load(object sender,EventArgs e) {
+			if(ClaimReads.IsOn()) {//READS-RD6
+				long etransNum=EtransCur.EtransNum;
+				ApiWindowRead.Open(this,LayoutManager,() => EtransEditReads.Read(etransNum)??throw EtransEditReads.MakeGone(),etransEditRead => {
+					_msgText=etransEditRead.Etrans.MessageText;
+					FillWindow();
+				},apiException => {
+					TaskSideWindows.TellNoAnswer(this,apiException,EtransEditReads.TextGone);
+					DialogResult=DialogResult.Cancel;
+				});
+				return;
+			}
 			_msgText=EtransMessageTexts.GetMessageText(EtransCur.EtransMessageTextNum);
+			FillWindow();
+		}
+
+		private void FillWindow() {
 			try {
 				_x277=new X277(_msgText);
 			}

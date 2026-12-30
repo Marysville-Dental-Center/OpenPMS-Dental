@@ -453,7 +453,7 @@ namespace OpenPmsDentalBusiness{
 			}
 			//Removed subselect query for HasIcd9 because we're grabbing all of the claims and claimprocs in the code anyway.
 			//Much less punishing to offices that don't have medical procedures.
-			string command=$@"SELECT claim.ClaimNum,carrier.NoSendElect,claim.ClaimStatus,carrier.CarrierName,patient.PatNum,carrier.ElectID,claim.MedType,
+			string command=$@"SELECT claim.ClaimNum,carrier.NoSendElect,claim.ClaimStatus,carrier.CarrierName,carrier.CarrierNum,patient.PatNum,carrier.ElectID,claim.MedType,
 				claim.DateService,claim.ClinicNum,claim.CustomTracking,claim.ProvTreat,claim.SecDateTEdit,
 				{DbHelper.Concat(DbHelper.NameLF("patient"),"IF("+DbHelper.NamePart("patient","MiddleI")+"='','',CONCAT(' ',patient.MiddleI))")} patName,
 				(SELECT MIN(patplan.Ordinal) FROM patplan WHERE patplan.PatNum=claim.PatNum AND patplan.InsSubNum=claim.InsSubNum) Ordinal
@@ -485,6 +485,7 @@ namespace OpenPmsDentalBusiness{
 				claimSendQueueItem.PatName            =PIn.String(x.Value["patName"].ToString());
 				claimSendQueueItem.ClaimStatus        =PIn.String(x.Value["ClaimStatus"].ToString());
 				claimSendQueueItem.Carrier            =PIn.String(x.Value["CarrierName"].ToString());
+				claimSendQueueItem.CarrierNum         =PIn.Long(x.Value["CarrierNum"].ToString());
 				claimSendQueueItem.PatNum             =PIn.Long(x.Value["PatNum"].ToString());
 				claimSendQueueItem.MedType            =PIn.Enum<EnumClaimMedType>(x.Value["MedType"].ToString());
 				claimSendQueueItem.ClearinghouseNum   =Clearinghouses.AutomateClearinghouseHqSelection(PIn.String(x.Value["ElectID"].ToString()), 
@@ -2073,6 +2074,8 @@ namespace OpenPmsDentalBusiness{
 		public string ClaimStatus;
 		///<summary></summary>
 		public string Carrier;
+		///<summary>0: the claim's plan or its insurance company is gone.</summary>
+		public long CarrierNum;
 		///<summary></summary>
 		public long PatNum;
 		///<summary>ClearinghouseNum of HQ.</summary>

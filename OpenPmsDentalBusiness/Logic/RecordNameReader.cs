@@ -192,22 +192,30 @@ namespace OpenPmsDentalBusiness {
 			if(listClaims==null) {
 				return null;
 			}
-			string reference=RecordReferenceText.Of(RecordKind.Claim,claimNum);
 			Claim? claim=listClaims.FirstOrDefault(x => x.ClaimNum==claimNum);
 			if(claim==null) {
-				return RecordNames.GetGone(RecordKind.Claim,claimNum).Full+" ("+reference+")";
-			}
-			List<string> listParts=new List<string>();
-			if(claim.DateService.Year>1880) {
-				listParts.Add(claim.DateService.ToShortDateString());
+				return GetClaimWhatGone(claimNum);
 			}
 			List<InsPlan> listInsPlans=Try(RecordKind.InsPlan,() => InsPlans.GetPlans(new List<long> { claim.PlanNum }))??new List<InsPlan>();
 			InsPlan? insPlan=listInsPlans.FirstOrDefault(x => x.PlanNum==claim.PlanNum);
-			string carrierName=insPlan==null ? "" : (Try(RecordKind.Carrier,() => Carriers.GetName(insPlan.CarrierNum))??"").Trim();
-			if(carrierName!="") {
-				listParts.Add(carrierName);
+			return GetClaimWhat(claimNum,claim.DateService,insPlan==null ? "" : Try(RecordKind.Carrier,() => Carriers.GetName(insPlan.CarrierNum))??"");
+		}
+
+		///<summary>ReadClaimWhat, of what the OpenPMS API says of the claim (getEtransEdit).</summary>
+		public static string GetClaimWhat(long claimNum,DateTime dateService,string carrierName) {
+			string reference=RecordReferenceText.Of(RecordKind.Claim,claimNum);
+			List<string> listParts=new List<string>();
+			if(dateService.Year>1880) {
+				listParts.Add(dateService.ToShortDateString());
+			}
+			if(carrierName.Trim()!="") {
+				listParts.Add(carrierName.Trim());
 			}
 			return listParts.Count==0 ? reference : string.Join(", ",listParts)+" ("+reference+")";
+		}
+
+		public static string GetClaimWhatGone(long claimNum) {
+			return RecordNames.GetGone(RecordKind.Claim,claimNum).Full+" ("+RecordReferenceText.Of(RecordKind.Claim,claimNum)+")";
 		}
 
 		///<summary>NAMES-WITHHELD: the clinics whose records the user sees by name (RecordNames.GetClinicNumsSeen); null, no restriction (clinics off,

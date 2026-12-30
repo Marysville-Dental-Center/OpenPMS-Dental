@@ -24,6 +24,7 @@
 1 OpenPmsApi.Tests.DepositReadTests
 1 OpenPmsApi.Tests.DictationKeptTests
 1 OpenPmsApi.Tests.DictationNoteWindowTests
+1 OpenPmsApi.Tests.EtransEditReadTests
 1 OpenPmsApi.Tests.FamilyModuleTests
 1 OpenPmsApi.Tests.InsurancePaymentReadTests
 1 OpenPmsApi.Tests.InsuranceCoverageTests

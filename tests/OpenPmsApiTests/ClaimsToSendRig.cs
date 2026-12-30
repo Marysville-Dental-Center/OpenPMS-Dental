@@ -72,7 +72,7 @@ namespace OpenPmsApi.Tests {
 			B.PatPlan? patPlan=Crud.PatPlanCrud.SelectMany("SELECT * FROM patplan WHERE PatNum="+claim.PatNum+" AND InsSubNum="+claim.InsSubNum+" ORDER BY Ordinal").FirstOrDefault();
 			long clearinghouseNum=B.Clearinghouses.AutomateClearinghouseHqSelection(carrier.ElectID,claim.MedType);
 			return new ClaimToSend { ClaimNum=claim.ClaimNum,PatNum=claim.PatNum,PatName=patient.LName+", "+patient.FName+(patient.MiddleI=="" ? "" : " "+patient.MiddleI),ClaimStatus=claim.ClaimStatus,
-				DateService=DateOnly.FromDateTime(claim.DateService),CarrierName=carrier.CarrierName,ClinicNum=claim.ClinicNum==0 ? (long?)null : claim.ClinicNum,ProvTreat=claim.ProvTreat==0 ? (long?)null : claim.ProvTreat,
+				DateService=DateOnly.FromDateTime(claim.DateService),CarrierName=carrier.CarrierName,CarrierNum=carrier.CarrierNum,ClinicNum=claim.ClinicNum==0 ? (long?)null : claim.ClinicNum,ProvTreat=claim.ProvTreat==0 ? (long?)null : claim.ProvTreat,
 				MedType=claim.MedType.ToString(),NoSendElect=carrier.NoSendElect.ToString(),ClearinghouseNum=clearinghouseNum==0 ? (long?)null : clearinghouseNum,Ordinal=patPlan?.Ordinal??0,
 				CanSendElect=carrier.NoSendElect==B.NoSendElectType.SendElect || (carrier.NoSendElect==B.NoSendElectType.NoSendSecondaryElect && patPlan?.Ordinal==1),
 				ProcCodes=listCodeNums.Select(x => Crud.ProcedureCodeCrud.SelectOne(x).ProcCode).ToList(),CustomTracking=claim.CustomTracking==0 ? (long?)null : claim.CustomTracking,

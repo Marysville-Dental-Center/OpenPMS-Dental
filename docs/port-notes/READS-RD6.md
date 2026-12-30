@@ -368,7 +368,9 @@ What staff will see differently once it is switched on: the lists come a moment 
 
 **The clinics of both lists** (owner, 2026-12-27): "All" is the clinics that the user may use, and what has no clinic is everybody's. The trial compares both lists for a user limited to clinics with the direct answer cut to that.
 
-Still read from the database: the carriers of the labels (`getClaimsToSend` has no carrier's number yet) and what follows.
+The labels are printed for the insurance companies that the list has (`CarrierNum`); a claim whose plan or insurance company is gone gets none.
+
+Still read from the database: what follows.
 
 **The program's own connections** (Legacy Open Dental claims on). The API has the one maker of the claims' files and checks the claims for it (owner, 2026-12-28), with the feature `ClaimsLegacyFiles`. The program then
 reads no claim to check it or to write its file ([legacy-claims-sending.md](../specs/legacy-claims-sending.md)). Built and switched off; an API without the feature gets the program's own road: read, check and write, as today.
@@ -413,6 +415,16 @@ The window does not use the lists of [READS-APPT](READS-APPT.md) that only say t
 What staff will see differently once it is switched on: "Storing the file..." and "Reading the file..." for a moment; Attach Images works on a computer that cannot reach the images folder, and where images are kept in the database.
 
 Still read from the database: which insurance payments of the first claim have EOB scans (`PrimaryEobs.GetPayments`), and the attachments that procedures carry onto a new claim while the claims area is the database's.
+
+## 20. A transaction, as built
+
+`Api/Claims/EtransEditReads.cs` reads one transaction with its acknowledgement, both messages, what names the claim, and whether a report holds ERAs that are not listed: one call, `getEtransEdit`. It is the same for every window that a
+history opens: Edit Transaction (`FormEtransEdit`), the claim status response (`FormEtrans277Edit`), and the benefit requests with their own piece. Each window opens with "Loading..." and says when the transaction is gone, or why it
+cannot be read, and closes.
+
+- **The messages** come as they are stored: the window masks what the user may not see, and prints them whole, as before.
+- **A note** is saved only when it was changed, with the version it was read with. When somebody else saved it meanwhile, that is said and nothing is written over; until now the last one to save won.
+- **History in Edit Claim** finds the newest time the claim was sent or printed (`listEtrans` of the claim) and opens it.
 
 ## Not read
 

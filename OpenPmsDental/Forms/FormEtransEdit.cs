@@ -6,6 +6,7 @@ using System.ComponentModel;
 using System.Globalization;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ClaimsArea;
 using CodeBase;
 
 namespace OpenPmsDental{
@@ -36,12 +37,26 @@ namespace OpenPmsDental{
 		}
 
 		private void FormEtransEdit_Load(object sender,EventArgs e) {
+			if(ClaimReads.IsOn()) {//READS-RD6
+				Reads_Open();
+				return;
+			}
 			_msgText=EtransMessageTexts.GetMessageText(EtransCur.EtransMessageTextNum);
-			textMessageText.Text=MessageTextShown.GetShown(_msgText,EtransCur);
 			_=ShowErasNotListedAsync(EtransCur.Copy(),_msgText);
-			textDateTimeTrans.Text=EtransCur.DateTimeTrans.ToString();
+			if(EtransCur.AckEtransNum>0) {
+				_etransAck=Etranss.GetEtrans(EtransCur.AckEtransNum);
+				if(_etransAck!=null) {
+					_msgTextAck=EtransMessageTexts.GetMessageText(_etransAck.EtransMessageTextNum);
+				}
+			}
 			//NAMES-2 (record-names-2.md, section 6.1): the claim by its date of service and carrier, its number kept.
-			textClaimNum.Text=EtransCur.ClaimNum==0 ? "" : RecordNameReader.ReadClaimWhat(EtransCur.ClaimNum)??EtransCur.ClaimNum.ToString();
+			FillWindow(EtransCur.ClaimNum==0 ? "" : RecordNameReader.ReadClaimWhat(EtransCur.ClaimNum)??EtransCur.ClaimNum.ToString());
+		}
+
+		private void FillWindow(string textClaim) {
+			textMessageText.Text=MessageTextShown.GetShown(_msgText,EtransCur);
+			textDateTimeTrans.Text=EtransCur.DateTimeTrans.ToString();
+			textClaimNum.Text=textClaim;
 			textBatchNumber.Text=EtransCur.BatchNumber.ToString();
 			textTransSetNum.Text=EtransCur.TransSetNum.ToString();
 			textAckCode.Text=EtransCur.AckCode;
@@ -60,9 +75,7 @@ namespace OpenPmsDental{
 				}
 			}
 			if(EtransCur.AckEtransNum>0){
-				_etransAck=Etranss.GetEtrans(EtransCur.AckEtransNum);
 				if(_etransAck!=null){
-					_msgTextAck=EtransMessageTexts.GetMessageText(_etransAck.EtransMessageTextNum);
 					textAckMessage.Text=MessageTextShown.GetShown(_msgTextAck,EtransCur);
 					textAckDateTime.Text=_etransAck.DateTimeTrans.ToString();
 					textAckNote.Text=_etransAck.Note;
@@ -87,12 +100,16 @@ namespace OpenPmsDental{
 			try {
 				bool hasErasNotListed=await System.Threading.Tasks.Task.Run(() => Etranss.HasErasNotListed(etrans,msgText));
 				if(hasErasNotListed && !IsDisposed) {
-					UI.NoticeStrip.Show(LayoutManager,textMessageText,"labelErasNotListed",Lan.g(this,"This file holds insurance payments (ERAs) that were not listed."));
+					ShowErasNotListed();
 				}
 			}
 			catch(Exception ex) when(!(ex is OutOfMemoryException)) {
 				Logger.WriteLine("Whether the report "+etrans.EtransNum+" holds payments could not be read: "+ex.GetType().Name,"FormEtransEdit");
 			}
+		}
+
+		private void ShowErasNotListed() {
+			UI.NoticeStrip.Show(LayoutManager,textMessageText,"labelErasNotListed",Lan.g(this,"This file holds insurance payments (ERAs) that were not listed."));
 		}
 
 		private void butPrint_Click(object sender,EventArgs e) {

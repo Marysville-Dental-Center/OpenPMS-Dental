@@ -108,10 +108,10 @@ namespace OpenPmsDentalBusiness.Api {
 		}
 
 		///<summary>updateEtransNote with the transaction's ETag: its whole note; with isEraWindowClosed, also what the ERA window's close writes (the
-		///acknowledgement code, the ERA's summary, the security log).</summary>
-		public static void UpdateEtransNote(long etransNum,string note,bool isEraWindowClosed) {
-			Send<Etrans>(new ApiCall(ApiOperations.UpdateEtransNote) { PathValues=PathEtrans(etransNum),IfMatch=GetEtransETag(etransNum),
-				Body=new UpdateEtransNoteRequest { Note=note??"",EraWindowClosed=isEraWindowClosed ? (bool?)true : null } });
+		///acknowledgement code, the ERA's summary, the security log). eTag: what the note was read with; null: it is asked for now. Returns the new one.</summary>
+		public static string UpdateEtransNote(long etransNum,string note,bool isEraWindowClosed,string? eTag=null) {
+			return Send<Etrans>(new ApiCall(ApiOperations.UpdateEtransNote) { PathValues=PathEtrans(etransNum),IfMatch=eTag??GetEtransETag(etransNum),
+				Body=new UpdateEtransNoteRequest { Note=note??"",EraWindowClosed=isEraWindowClosed ? (bool?)true : null } }).ETag;
 		}
 
 		///<summary>deleteEra with the transaction's ETag: the ERA, its message text unless shared, and its matches. Throws ApiException (409
