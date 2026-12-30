@@ -49,6 +49,9 @@ namespace OpenPmsDental {
 
 		private static bool IsReadThroughApi => ApiRouting.IsReadInThisBuild(ApiArea.Ledger);
 
+		///<summary>READS-BILLING: what a new statement needs beside itself (its first day, its e-mail) comes from the API.</summary>
+		private static bool IsStatementReadThroughApi => ApiRouting.IsReadInThisBuild(ApiArea.Statements) && StatementRunL.IsApiWay();
+
 		///<summary>Whether changes made on other computers come by themselves, so that a signal of them says nothing new.</summary>
 		public bool IsFollowingApi => IsReadThroughApi && !AccountModuleReads.IsSavedPastApi();
 

@@ -3127,8 +3127,9 @@ namespace OpenPmsDental {
 			if(textDateStart.IsValid() && textDateStart.Text!="") {//textDateStart has ultimate precedence. User may have intentionally set the date range for statement.
 				dateStart=PIn.Date(textDateStart.Text);
 			}
-			Statement statement=Statements.GenerateStatement(_patient,dateStart,dateStop,StatementMode.InPerson);
-			PrintStatement(statement);
+			bool isFirstDayByApi=IsStatementReadThroughApi;
+			Statement statement=Statements.GenerateStatement(_patient,dateStart,dateStop,StatementMode.InPerson,isFirstDayByApi:isFirstDayByApi);
+			PrintStatement(statement,isSinceBalZero:isFirstDayByApi && Statements.IsFirstDaySinceBalZero(statement,dateStart));
 			ModuleSelected(_patient.PatNum);
 		}
 		#endregion Methods - Private ToolBar
@@ -4688,10 +4689,11 @@ namespace OpenPmsDental {
 		}
 
 		/// <summary>Saves the statement.  Attaches a pdf to it by creating a doc object.  Prints it or emails it.  </summary>
-		private void PrintStatement(Statement statement) {
+		///<param name="isSinceBalZero">READS-BILLING: the OpenPMS API works out the first day.</param>
+		private void PrintStatement(Statement statement,bool isSinceBalZero=false) {
 			ApplyServiceDateViewToNewStatement(statement);//M2-SDV
 			if(StatementRunL.IsApiWay()) {
-				PrintStatementThroughApi(statement);
+				PrintStatementThroughApi(statement,isSinceBalZero);
 				return;
 			}
 			Cursor=Cursors.WaitCursor;
@@ -4815,7 +4817,7 @@ namespace OpenPmsDental {
 		///<summary>SP-STMT: the toolbar's Statement, Receipt and E-mail Statement through the OpenPMS API: the statement is saved (createStatement), drawn
 		///and filed in the patient's documents with its statement products (createStatementDocument), then e-mailed (the document's file attached,
 		///as before) or shown in the program's print preview (getStatementPdf). A dropped e-mail deletes the statement and its document again.</summary>
-		private void PrintStatementThroughApi(Statement statement) {
+		private void PrintStatementThroughApi(Statement statement,bool isSinceBalZero=false) {
 			if(!StatementRunL.CanWrite(FindForm(),out _)) {
 				return;
 			}
@@ -4824,7 +4826,7 @@ namespace OpenPmsDental {
 			progressWin.StartingMessage=Lan.g(this,"Drawing the statement...");
 			bool isEmail=statement.Mode_==StatementMode.Email;
 			progressWin.ActionMain=() => {
-				statement.StatementNum=Statements.Insert(statement);
+				statement.StatementNum=isSinceBalZero ? OpenPmsDentalBusiness.Api.ApiStatements.Create(statement,isSinceBalZero:true) : Statements.Insert(statement);
 				Statement statementFiled=OpenPmsDentalBusiness.Api.ApiStatements.CreateDocument(statement.StatementNum,false,false);
 				OpenPmsDentalBusiness.Api.ApiStatements.CopyFiled(statementFiled,statement);
 				if(!isEmail) {
@@ -4854,12 +4856,22 @@ namespace OpenPmsDental {
 				return;
 			}
 			Patient patientGuarantor=Patients.GetPat(statement.PatNum);
-			string guarFolder=ImageStore.GetPatientFolder(patientGuarantor,ImageStore.GetPreferredAtoZpath());
-			EmailMessage emailMessage=EmailMessages.CreateEmailMessageForStatement(statement,patientGuarantor,guarFolder);
-			using FormEmailMessageEdit formEmailMessageEdit=new FormEmailMessageEdit(emailMessage,EmailAddresses.GetByClinic(patientGuarantor.ClinicNum));
-			formEmailMessageEdit.IsNew=true;
-			formEmailMessageEdit.ShowDialog();
-			if(formEmailMessageEdit.DialogResult==DialogResult.Cancel) {
+			EmailMessage emailMessage;
+			if(IsStatementReadThroughApi) {
+				emailMessage=StatementEmailL.Make(FindForm(),statement.StatementNum,patientGuarantor,isExcludeTransfers:false);
+			}
+			else {
+				string guarFolder=ImageStore.GetPatientFolder(patientGuarantor,ImageStore.GetPreferredAtoZpath());
+				emailMessage=EmailMessages.CreateEmailMessageForStatement(statement,patientGuarantor,guarFolder);
+			}
+			bool isEmailDropped=true;//without an answer there is no e-mail to send either
+			if(emailMessage!=null) {
+				using FormEmailMessageEdit formEmailMessageEdit=new FormEmailMessageEdit(emailMessage,EmailAddresses.GetByClinic(patientGuarantor.ClinicNum));
+				formEmailMessageEdit.IsNew=true;
+				formEmailMessageEdit.ShowDialog();
+				isEmailDropped=formEmailMessageEdit.DialogResult==DialogResult.Cancel;
+			}
+			if(isEmailDropped) {
 				try {
 					//The user just made it: its document goes with it.
 					Statements.DeleteStatements(new List<Statement> { statement },forceImageDelete:true,from:OpenPmsDentalBusiness.Api.ApiStatements.FromAccountModule);

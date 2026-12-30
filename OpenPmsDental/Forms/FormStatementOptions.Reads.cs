@@ -80,23 +80,10 @@ namespace OpenPmsDental {
 				return false;
 			}
 			byte[]? pdf=GetPdfThroughApi(isFresh:false);
-			if(pdf==null || !StoreAttachment(attachPath,fileName,pdf)) {
+			if(pdf==null || !StatementEmailL.StoreAttachment(attachPath,fileName,pdf)) {
 				return false;
 			}
 			return ShowEmailMessage(patient,attachPath,fileName);
-		}
-
-		///<summary>Puts a file into the folder of attachments. False when the upload was cancelled.</summary>
-		private static bool StoreAttachment(string attachPath,string fileName,byte[] arrayBytes) {
-			if(PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ) {
-				System.IO.File.WriteAllBytes(CodeBase.ODFileUtils.CombinePaths(attachPath,fileName),arrayBytes);
-				return true;
-			}
-			UI.ProgressWin progressWin=new UI.ProgressWin();
-			progressWin.StartingMessage="Uploading patient email...";
-			progressWin.ActionMain=() => CloudStorage.Upload(attachPath,fileName,arrayBytes);
-			progressWin.ShowDialog();
-			return !progressWin.IsCancelled;
 		}
 
 		///<summary>The e-mail's text, by the statement as it was saved. Null, having said why, when there is no answer.</summary>

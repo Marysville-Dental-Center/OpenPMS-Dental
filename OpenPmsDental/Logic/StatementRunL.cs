@@ -231,7 +231,7 @@ namespace OpenPmsDental {
 		///<summary>The statement's layout fields for the inserter barcode, or null (default spot) when they cannot be read.</summary>
 		private static IEnumerable<SheetFieldDef>? GetLayout(long statementNum) {
 			try {
-				OpenPmsDentalBusiness.Statement? statement=Statements.GetStatement(statementNum);
+				OpenPmsDentalBusiness.Statement? statement=ApiRouting.IsReadInThisBuild(ApiArea.Statements) ? ApiStatements.Get(statementNum) : Statements.GetStatement(statementNum);
 				if(statement==null) {
 					return null;
 				}

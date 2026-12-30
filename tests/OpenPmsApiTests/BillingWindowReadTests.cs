@@ -271,6 +271,50 @@ namespace OpenPmsApi.Tests {
 			StringAssert.Contains(listMessages[1],"The CSV file was not saved.");
 		}
 
+		///<summary>The Account's E-mail Statement: the document and the text of the API, and nothing of the images folder or the database.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void TheEmailOfTheAccount_HasTheApisDocument() {
+			string pathPdf="/api/v1/workflow/statements/"+_statement.StatementNum+"/pdf";
+			byte[] pdf=System.Text.Encoding.ASCII.GetBytes("%PDF-1.7 sample");
+			B.Pref pref=B.Prefs.GetOne(B.PrefName.AtoZfolderUsed);
+			string pathFile="";
+			List<string> listMessages=WindowRig.Run(() => {
+				using Rig rig=new Rig(isApi:true);
+				B.Prefs.UpdateValueForKey(new B.Pref { PrefNum=pref.PrefNum,PrefName=pref.PrefName,ValueString=((int)B.DataStorageType.InDatabase).ToString() });//the attachments then go into the temporary folder
+				try {
+					string folder=B.EmailAttaches.GetAttachPath();
+					Directory.CreateDirectory(folder);
+					Func<RecordedRequest,FakeRawAnswer?> funcRaw=rig.Kit!.Server.FuncRaw!;
+					bool isRefused=false;
+					rig.Kit.Server.FuncRaw=recordedRequest => {
+						if(recordedRequest.PathAndQuery.Split('?')[0]!=pathPdf) {
+							return funcRaw(recordedRequest);
+						}
+						return isRefused ? new FakeRawAnswer { Status=503,ContentType="application/problem+json",Body=System.Text.Encoding.UTF8.GetBytes("{\"title\":\"Not now.\",\"status\":503}") }
+							: new FakeRawAnswer { ContentType="application/pdf",Body=pdf };
+					};
+					B.EmailMessage? emailMessage=null;
+					List<string> listAsked=ClaimWindowRig.Listen(() => emailMessage=StatementEmailL.Make(null,_statement.StatementNum,_patient,isExcludeTransfers:false));
+					Assert.AreEqual("",string.Join("\n",listAsked));
+					Assert.AreEqual("Your statement Sample text",emailMessage!.Subject+" "+emailMessage.BodyText);
+					B.EmailAttach emailAttach=emailMessage.Attachments.Single();
+					Assert.AreEqual(B.Statements.GetEmailPdfDisplayName(_patient),emailAttach.DisplayedFileName);
+					pathFile=Path.Combine(folder,emailAttach.ActualFileName);
+					CollectionAssert.AreEqual(pdf,File.ReadAllBytes(pathFile));
+					isRefused=true;
+					Assert.IsNull(StatementEmailL.Make(null,_statement.StatementNum,_patient,isExcludeTransfers:false));
+				}
+				finally {
+					B.Prefs.UpdateValueForKey(pref);
+					if(pathFile!="") {
+						File.Delete(pathFile);
+					}
+				}
+			});
+			Assert.AreEqual(1,listMessages.Count,string.Join(" | ",listMessages));
+		}
+
 		///<summary>From a list that is older than its deletion.</summary>
 		[TestMethod]
 		[Timeout(180000)]

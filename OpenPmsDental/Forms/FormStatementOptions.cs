@@ -757,7 +757,7 @@ namespace OpenPmsDental{
 				string csvPathAndName=ODFileUtils.CombinePaths(attachPath,csvFileName);
 				if(IsReadThroughApi) {
 					byte[] csv=ExportCsvThroughApi();
-					if(csv==null || !StoreAttachment(attachPath,csvFileName,csv)) {
+					if(csv==null || !StatementEmailL.StoreAttachment(attachPath,csvFileName,csv)) {
 						return false;
 					}
 				}

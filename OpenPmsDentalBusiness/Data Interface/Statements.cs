@@ -1211,7 +1211,8 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>Takes the passed in patient to create a statement for the guarantor. This logic used to just exist behind the toolBarButStatement_Click in the account controller</summary>
-		public static Statement GenerateStatement(Patient patient,DateTime dateStart,DateTime dateEnd,StatementMode statementMode,bool isSinglePatient=false) {
+		///<param name="isFirstDayByApi">READS-BILLING: "since the balance was zero" is worked out by the OpenPMS API as it stores the statement, where IsFirstDaySinceBalZero says so.</param>
+		public static Statement GenerateStatement(Patient patient,DateTime dateStart,DateTime dateEnd,StatementMode statementMode,bool isSinglePatient=false,bool isFirstDayByApi=false) {
 			Statement statement=new Statement();
 			statement.PatNum=patient.Guarantor;
 			if(isSinglePatient) {
@@ -1238,7 +1239,7 @@ namespace OpenPmsDentalBusiness {
 				if(billingDefaultsLastDaysPref>0) {//0 days means ignore preference and show everything.
 					statement.DateRangeFrom=DateTime.Today.AddDays(-billingDefaultsLastDaysPref);
 				}
-				if(statement.ShowTransSinceBalZero) {
+				if(statement.ShowTransSinceBalZero && !isFirstDayByApi) {
 					Patient patientForAging=Patients.GetPat(statement.PatNum);
 					List<PatAging> listPatAgings=Patients.GetAgingListSimple(new List<long> {}, new List<long> { patientForAging.Guarantor },true);
 					DataTable tableBals=Ledgers.GetDateBalanceBegan(listPatAgings,isSuperBills:false);//More Options selection has a super family option. We would need new checkbox here.
@@ -1262,6 +1263,13 @@ namespace OpenPmsDentalBusiness {
 				statement.InsEst=patientGuarantor.InsEst;
 			}
 			return statement;
+		}
+
+		///<summary>Whether a statement of GenerateStatement begins when the balance was last zero: the statement is made that way, nobody typed a first day, and the account owes something. One that owes
+		///nothing begins as if the setting were off.</summary>
+		public static bool IsFirstDaySinceBalZero(Statement statement,DateTime dateStart) {
+			Meth.NoCheckMiddleTierRole();
+			return statement.ShowTransSinceBalZero && dateStart==DateTime.MinValue && statement.BalTotal>0.005;
 		}
 
 		///<summary>Returns the PatNum of the patient that this statement is responsible for. Typically returns StatementCur.PatNum.

@@ -119,6 +119,8 @@ namespace ApiTrialTests.Reads {
 			["PredetPreAuths.GetDeclinedOnly"]=OPEN+"the states of a patient's procedures are the API's in both ways",
 			["CanadaL.IsRequestAvailable"]=OPEN+"nothing is read: the window says that these requests are not available yet",
 			["FormBillingOptions.ReadDunnings"]="Dunnings",
+			["ControlAccount.IsStatementReadThroughApi"]=OPEN+"a new statement's first day comes with its save, its e-mail from previewStatementEmail",
+			["StatementRunL.GetLayout"]=OPEN+"getStatement",
 			["PredetL.ReadAsync"]=OPEN+"the states of a patient's procedures are the API's in both ways",
 			["PredetPreAuths.ClearAlerts"]="Alerts of the user",
 		};

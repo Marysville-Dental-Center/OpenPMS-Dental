@@ -275,6 +275,17 @@ namespace StatementTests {
 			statementGenerated=Statements.GenerateStatement(patient,DateTime.MinValue,DateTime.MinValue,StatementMode.InPerson);
 			Assert.IsTrue(statementGenerated.ShowTransSinceBalZero);
 			Assert.AreEqual(dateZeroBal,statementGenerated.DateRangeFrom);
+			//READS-BILLING: where the OpenPMS API works out that day as it stores the statement, it isn't looked for here; whether it is to be worked out is said by the same rule.
+			statementGenerated=Statements.GenerateStatement(patient,DateTime.MinValue,DateTime.MinValue,StatementMode.InPerson,isFirstDayByApi:true);
+			Assert.AreNotEqual(dateZeroBal,statementGenerated.DateRangeFrom);
+			statementGenerated.BalTotal=80;
+			Assert.IsTrue(Statements.IsFirstDaySinceBalZero(statementGenerated,DateTime.MinValue));
+			Assert.IsFalse(Statements.IsFirstDaySinceBalZero(statementGenerated,DateTime.Today),"a day that staff typed");
+			statementGenerated.BalTotal=0;
+			Assert.IsFalse(Statements.IsFirstDaySinceBalZero(statementGenerated,DateTime.MinValue),"an account that owes nothing");
+			statementGenerated.BalTotal=80;
+			statementGenerated.ShowTransSinceBalZero=false;
+			Assert.IsFalse(Statements.IsFirstDaySinceBalZero(statementGenerated,DateTime.MinValue));
 		}
 
 		///<summary>Billing stores its Billing Options setting on each statement it makes, overriding the preference.</summary>
