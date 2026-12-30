@@ -46,6 +46,7 @@ namespace OpenPmsApi.Tests {
 				if(readRig.Database=="") {
 					B.Defs.FillCacheFromTable(B.Crud.DefCrud.ListToTable(new List<B.Def>(),"Def"));
 					B.Prefs.FillCacheFromTable(B.Crud.PrefCrud.ListToTable(Enum.GetNames(typeof(B.PrefName)).Select(x => new B.Pref { PrefName=x,ValueString="0" }).ToList()));
+					B.Userods.FillCacheFromTable(B.Crud.UserodCrud.ListToTable(new List<B.Userod> { new B.Userod { UserNum=7,UserName="Example" } },"Userod"));//the notes' lines name who wrote them
 					foreach(long patNum in _arrayPatNums) {
 						chartPractice.DictAnswers[(patNum,false,false)]=ChartPractice.MakeEmpty(patNum);
 					}

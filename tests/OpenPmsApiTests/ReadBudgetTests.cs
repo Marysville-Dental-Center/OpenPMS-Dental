@@ -108,10 +108,19 @@ namespace OpenPmsApi.Tests {
 			dictBudgets.Add(readBudgetMadeUp.Screen,readBudgetMadeUp);
 			StringBuilder stringBuilder=new StringBuilder("latencyMs\tscreen\tapiMs\tdirectMs\tproblem\r\n");
 			List<string> listProblems=new List<string>();
+			//One that is to ask nothing has no time to measure, and a 0 would read as one. Before the rig below: each has the program's connection to itself.
+			List<ReadScreen> listAskingNothing=ReadScreen.All.Where(x => dictBudgets[x.Screen].Calls==0 && x.IsSave==null).ToList();
+			foreach(ReadScreen readScreen in listAskingNothing) {
+				string asked=readScreen.CheckCalls(dictBudgets[readScreen.Screen]);
+				stringBuilder.Append("\t"+readScreen.Screen+"\t\t\t"+(asked=="" ? "asks nothing, so there is no time to measure" : asked)+"\r\n");
+				if(asked!="") {
+					listProblems.Add(asked);
+				}
+			}
 			using ReadRig readRig=new ReadRig(isWithDatabase:true);
 			using MySqlConnection mySqlConnection=new MySqlConnection(DevDbTls.Apply("Server=127.0.0.1;Port="+readRig.Database.Split(':')[1]+";User ID=root;Password=;Connection Timeout=15"));
 			mySqlConnection.Open();
-			foreach(ReadScreen readScreen in ReadScreen.All.Count>0 ? ReadScreen.All : new[] { MakeScreen(1,null,_ => Ask(mySqlConnection,5)) }) {
+			foreach(ReadScreen readScreen in ReadScreen.All.Count>0 ? ReadScreen.All.Except(listAskingNothing) : new[] { MakeScreen(1,null,_ => Ask(mySqlConnection,5)) }) {
 				foreach(double latency in new[] { 0,ReadBudget.LATENCY_CABLE,ReadBudget.LATENCY_WIFI,10 }) {
 					double msApi;
 					double msDirect;
