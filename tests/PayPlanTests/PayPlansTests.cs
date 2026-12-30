@@ -44,6 +44,22 @@ namespace PayPlanTests {
 				+" AND FKey="+POut.Long(payPlan.PayPlanNum)));
 		}
 
+		///<summary>A procedure whose code is no longer in the list of codes: its plan could not be opened, nor the credits of an older one.</summary>
+		[TestMethod]
+		public void AProcedureWithoutItsCode_IsOnThePlanWithoutACode() {
+			Patient patient=PayPlanDb.CreatePatient("NoCode");
+			Procedure procedure=ProcedureT.CreateProcedure(patient,"D0120",ProcStat.C,"",60);
+			procedure.CodeNum=987654321;
+			Procedures.Update(procedure,Procedures.GetOneProc(procedure.ProcNum,false));
+			PayPlan payPlan=PayPlanT.CreateDynamicPaymentPlan(patient.PatNum,patient.PatNum,DateTime.Today,0,0,20,new List<Procedure> { procedure },
+				new List<Adjustment>(),PayPlanFrequency.Monthly,runService:false,doInsertChargeForToday:false);
+			PayPlanProductionEntry payPlanProductionEntry=PayPlanEdit.GetDynamicPaymentPlanModuleData(payPlan).ListPayPlanProductionEntries.Single();
+			Assert.AreEqual(procedure.ProcNum,payPlanProductionEntry.PriKey);
+			Assert.AreEqual(60m,payPlanProductionEntry.AmountOriginal);
+			List<PayPlanEdit.PayPlanEntry> listPayPlanEntries=PayPlanEdit.CreatePayPlanEntriesForAccountCharges(new List<AccountEntry> { new AccountEntry(procedure) },patient,new PayPlan());
+			Assert.AreEqual("",listPayPlanEntries.Single().ProcStr);
+		}
+
 		[TestMethod]
 		public void PermissionNumber_Is267() {
 			Assert.AreEqual(267,(int)EnumPermType.PayPlanUnlock);

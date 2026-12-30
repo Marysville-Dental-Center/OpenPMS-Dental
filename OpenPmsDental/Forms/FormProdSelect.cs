@@ -69,7 +69,7 @@ namespace OpenPmsDental {
 					else {
 						row.Cells.Add("");//shouldn't happen, but since we're not sure...
 					}
-					row.Cells.Add($"{ProcedureCodes.GetStringProcCode(procedure.CodeNum)}: {Procedures.GetDescription(procedure)}");
+					row.Cells.Add($"{ProcedureCodes.GetStringProcCode(procedure.CodeNum,doThrowIfMissing:false)}: {Procedures.GetDescription(procedure)}");
 				}
 				else if(_listAccountEntries[i].GetType()==typeof(Adjustment)) {
 					Adjustment adjustment=(Adjustment)_listAccountEntries[i].Tag;

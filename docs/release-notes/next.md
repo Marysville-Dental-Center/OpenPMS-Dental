@@ -1043,6 +1043,7 @@ An old database can hold an empty date in another form than Open PMS writes toda
 
 ([port note](../port-notes/BUGS-LEDGER.md))
 
+- **A payment plan with a procedure whose code is no longer in the list of codes** opens again, without the code; the dynamic payment plan, what can be put on it and the credits of an older plan stopped with "Missing codenum".
 - **A card charge without an answer is no longer taken for a decline:** when PayConnect, PaySimple, X-Charge or Global Payments V1 gives no result, the amount stays on the payment, the note and the Audit
   Trail say the processor, the amount and the reference number, and the program asks before the card is run again in that window. An approved PayConnect charge is stored on the payment at once.
 - **Closing a payment window after a card charge** voids the charge itself, whatever the note says; a void X-Charge refuses no longer makes a void payment, a void of another amount is stored with that

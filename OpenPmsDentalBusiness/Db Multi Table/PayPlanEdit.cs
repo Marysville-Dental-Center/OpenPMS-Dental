@@ -811,7 +811,7 @@ namespace OpenPmsDentalBusiness {
 					DateStr=procCur.ProcDate.ToShortDateString(),
 					PatStr=patCur.FName,
 					StatStr=procCur.ProcStatus.ToString(),
-					ProcStr=ProcedureCodes.GetStringProcCode(procCur.CodeNum),
+					ProcStr=ProcedureCodes.GetStringProcCode(procCur.CodeNum,doThrowIfMissing:false),
 					FeeStr=procCur.ProcFeeTotal.ToStringNetFx("f"),
 					RemBefStr=remBefore.ToString("f"),
 					Proc=procCur,
@@ -960,7 +960,7 @@ namespace OpenPmsDentalBusiness {
 				}
 				addCharge.ChargeType=PayPlanChargeType.Credit;
 				addCharge.Guarantor=patNum;//credits should always appear on the patient of the payment plan.
-				addCharge.Note=ProcedureCodes.GetStringProcCode(entryProcCur.Proc.CodeNum)+": "+Procedures.GetDescription(entryProcCur.Proc);
+				addCharge.Note=ProcedureCodes.GetStringProcCode(entryProcCur.Proc.CodeNum,doThrowIfMissing:false)+": "+Procedures.GetDescription(entryProcCur.Proc);
 				addCharge.PatNum=patNum;
 				addCharge.PayPlanNum=payPlanNum;
 				addCharge.Principal=PIn.Double(entryProcCur.RemBefStr);

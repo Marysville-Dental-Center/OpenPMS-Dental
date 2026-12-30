@@ -180,7 +180,7 @@ namespace OpenPmsDental {
 						textCode.Text=Lan.g(this,"Unattached");
 					}
 					else {
-						textCode.Text=ProcedureCodes.GetStringProcCode(payPlanEntrySelected.Proc.CodeNum);
+						textCode.Text=ProcedureCodes.GetStringProcCode(payPlanEntrySelected.Proc.CodeNum,doThrowIfMissing:false);
 					}
 				}
 				else {// selected line item is a procedure (or the "Unattached" entry)
@@ -203,8 +203,8 @@ namespace OpenPmsDental {
 							textAmt.Text=listPayPlanEntriesForProc.Min(x => PIn.Double(x.RemAftStr)).ToStringNetFx("f");
 						}
 						textDate.Text=DateTime.Today.ToShortDateString();
-						textNote.Text=ProcedureCodes.GetStringProcCode(payPlanEntrySelected.Proc.CodeNum)+": "+Procedures.GetDescription(payPlanEntrySelected.Proc);
-						textCode.Text=ProcedureCodes.GetStringProcCode(payPlanEntrySelected.Proc.CodeNum);
+						textNote.Text=ProcedureCodes.GetStringProcCode(payPlanEntrySelected.Proc.CodeNum,doThrowIfMissing:false)+": "+Procedures.GetDescription(payPlanEntrySelected.Proc);
+						textCode.Text=ProcedureCodes.GetStringProcCode(payPlanEntrySelected.Proc.CodeNum,doThrowIfMissing:false);
 					}
 				}
 			}
