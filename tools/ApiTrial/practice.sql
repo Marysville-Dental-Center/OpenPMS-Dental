@@ -41,13 +41,18 @@ UPDATE sheet x INNER JOIN patient p ON p.PatNum=x.PatNum SET x.ClinicNum=p.Clini
    trial.frontdesk   the trial's own group of a front desk: the seven modules and the everyday rights, no setup and no security
    trial.nopermission a group without a permission
    trial.dayslimit   as the front desk, but where a permission takes a limit it is 7 days
-   trial.oneclinic   as the front desk, restricted to the Harbor Clinic */
+   trial.oneclinic   as the front desk, restricted to the Harbor Clinic
+   trial.instructor  an instructor of the dental school: the modules but the Account, completed procedures, and the instructors' own right; no Admin Evaluation Edit
+   trial.student     a student: the same without the instructors' right. Who is one of the two decides what the school's windows show, not a right: the user's provider.
+                     Both providers are hidden in the made-up practice, so that no list of the other windows has them */
 SET @regulars=(SELECT MIN(UserGroupNum) FROM usergroup WHERE Description='Regular Users');
 INSERT INTO usergroup (UserGroupNum,Description,UserGroupNumCEMT) VALUES
   (6000001,'Trial, without permissions',0),
   (6000002,'Trial, front desk with a limit in days',0),
   (6000003,'Trial, front desk',0),
-  (6000004,'Trial, every permission',0);
+  (6000004,'Trial, every permission',0),
+  (6000005,'Trial, instructors',0),
+  (6000006,'Trial, students',0);
 /* Every permission: one row for each type, without a date or days and for every record. The administrators' group of a new database lacks about a hundred, and what it lacks
    both sides would refuse without trying it; that group stays as it is. Not here: AdjustmentTypeDeny (222), which takes types of adjustment away. A test compares the
    rows with EnumPermType: a new type goes on in @last_type, or in the second list. */
@@ -74,6 +79,10 @@ INSERT INTO grouppermission (GroupPermNum,NewerDate,NewerDays,UserGroupNum,PermT
     6000002,PermType,FKey FROM grouppermission WHERE UserGroupNum=6000003;
 INSERT INTO forkgrouppermission (ForkGroupPermNum,NewerDate,NewerDays,UserGroupNum,PermType,FKey)
   SELECT 6030000+PermType,'0001-01-01',0,6000002,PermType,FKey FROM forkgrouppermission WHERE UserGroupNum=6000003;
+/* The school: the modules 1 2 4 5 6 7, prescriptions 9, completed procedures 23, treatment plans 38; the instructors also 78. */
+INSERT INTO grouppermission (GroupPermNum,NewerDate,NewerDays,UserGroupNum,PermType,FKey)
+  WITH types AS (SELECT 1 AS n UNION VALUES (2),(4),(5),(6),(7),(9),(23),(38))
+  SELECT 6004000+n,'0001-01-01',0,6000005,n,0 FROM types UNION ALL SELECT 6005000+n,'0001-01-01',0,6000006,n,0 FROM types UNION ALL SELECT 6004078,'0001-01-01',0,6000005,78,0;
 INSERT INTO employee (EmployeeNum,LName,FName,MiddleI,ClockStatus,PayrollID) VALUES
   (6000001,'Brindleworth','Ansa','','Home','TRIAL1'),
   (6000002,'Quorndale','Belio','','Home','TRIAL2'),
@@ -84,12 +93,17 @@ INSERT INTO userod (UserNum,UserName,Password,EmployeeNum,ClinicNum,ClinicIsRest
   (6000003,'trial.nopermission','',0,0,0),
   (6000004,'trial.dayslimit','',6000002,0,0),
   (6000005,'trial.oneclinic','',6000003,6000001,1);
+INSERT INTO userod (UserNum,UserName,Password,ProvNum) VALUES
+  (6000006,'trial.instructor','',COALESCE((SELECT MIN(ProvNum) FROM provider WHERE IsInstructor=1),0)),
+  (6000007,'trial.student','',COALESCE((SELECT MIN(ProvNum) FROM provider WHERE IsInstructor=0 AND SchoolClassNum>0),0));
 INSERT INTO usergroupattach (UserGroupAttachNum,UserNum,UserGroupNum) VALUES
   (6000001,6000001,6000004),
   (6000002,6000002,6000003),
   (6000003,6000003,6000001),
   (6000004,6000004,6000002),
-  (6000005,6000005,6000003);
+  (6000005,6000005,6000003),
+  (6000006,6000006,6000005),
+  (6000007,6000007,6000006);
 INSERT INTO userclinic (UserClinicNum,UserNum,ClinicNum) VALUES
   (6000001,6000005,6000001);
 /* Who belongs to a clinic (Employees.GetEmpsForClinic), an employee for each case: without a user; the user's own clinic is none, with a given clinic; there is an own one and none given; the own one is among

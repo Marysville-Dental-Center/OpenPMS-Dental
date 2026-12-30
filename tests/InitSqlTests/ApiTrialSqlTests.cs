@@ -190,10 +190,10 @@ namespace InitSqlTests {
 			Assert.IsTrue(IsValid(listFields.Single(x => x["FieldType"].ToString()=="9")["FieldValue"].ToString()!.Substring(1),SigBox.GetSignatureKeySheets(listFields)));
 		}
 
-		///<summary>The trial's kit signs in by these five names.</summary>
+		///<summary>The trial's kit signs in by the first five names; the last two are for the reads of the dental school.</summary>
 		[TestMethod]
-		public void TheTrialsUsers_AreTheseFive() {
-			Assert.AreEqual("trial.admin,trial.frontdesk,trial.nopermission,trial.dayslimit,trial.oneclinic",
+		public void TheTrialsUsers_AreTheseSeven() {
+			Assert.AreEqual("trial.admin,trial.frontdesk,trial.nopermission,trial.dayslimit,trial.oneclinic,trial.instructor,trial.student",
 				DataCore.GetScalar("SELECT GROUP_CONCAT(UserName ORDER BY UserNum) FROM userod WHERE UserName LIKE 'trial.%' AND IsHidden=0"));
 		}
 
@@ -225,6 +225,11 @@ namespace InitSqlTests {
 			CollectionAssert.AreEqual(listFrontDesk.Where(x => GroupPermissions.PermTakesDates((EnumPermType)int.Parse(x))).ToList(),GetGrants("trial.dayslimit","p.NewerDays=7"));
 			Assert.AreEqual("1 HARBOR",DataCore.GetScalar("SELECT CONCAT(u.ClinicIsRestricted,' ',GROUP_CONCAT(c.Abbr)) FROM userod u INNER JOIN userclinic x ON x.UserNum=u.UserNum "
 				+"INNER JOIN clinic c ON c.ClinicNum=x.ClinicNum WHERE u.UserName='trial.oneclinic'"));
+			//This database has no made-up practice, so nobody is an instructor or a student here: New-TrialStart.ps1 stops when one of the two has no provider.
+			CollectionAssert.AreEqual(GetGrants("trial.instructor","p.PermType<>"+(int)EnumPermType.AdminDentalInstructors),GetGrants("trial.student"));
+			CollectionAssert.Contains(GetGrants("trial.instructor"),((int)EnumPermType.AdminDentalInstructors).ToString());
+			CollectionAssert.Contains(GetGrants("trial.student"),((int)EnumPermType.ManageModule).ToString());
+			CollectionAssert.DoesNotContain(GetGrants("trial.student"),((int)EnumPermType.AccountModule).ToString());
 			Assert.AreEqual("0",DataCore.GetScalar("SELECT COUNT(*) FROM userod WHERE Password<>''"),"No password, not even a made-up one.");
 		}
 

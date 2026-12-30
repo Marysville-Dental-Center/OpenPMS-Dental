@@ -7,7 +7,7 @@ Makes the start of the API trial: a dump of a small, made-up practice with old k
 Everything comes from this checkout; there is no way to give the script a database or a dump to start from. It
 
   1. makes a scratch database of its own on the local MariaDB (synth_trial_<time>_<process>_<random>);
-  2. loads db\init\new-database.sql, fills it with tools\SyntheticData (the fill command), then runs practice.sql, old-rows.sql, read-rows.sql and column-rows.sql;
+  2. loads db\init\new-database.sql, fills it with tools\SyntheticData (the fill command), then runs practice.sql, old-rows.sql, column-rows.sql and read-rows.sql;
   3. with -WithHl7, switches on one HL7 interface, with its folders inside -TrialFolder;
   4. checks that every outside connection is off, and stops here when one is not;
   5. writes the mark openpms_trial_start (SchemaCommit, Seed, MadeOn) and the dump;
@@ -156,10 +156,12 @@ try{
 	Invoke-SqlFile $initSql
 	& $syntheticData fill --server $server --port $Port --user root --database $database --seed $Seed --as-of $day --families $Families | Out-Host
 	if($LASTEXITCODE -ne 0){ throw "SyntheticData failed (exit code $LASTEXITCODE)." }
-	foreach($name in 'practice.sql','old-rows.sql','read-rows.sql','column-rows.sql'){
+	foreach($name in 'practice.sql','old-rows.sql','column-rows.sql','read-rows.sql'){
 		Write-Host $name
 		Invoke-SqlFile (Join-Path $PSScriptRoot $name)
 	}
+	$school=(Invoke-Sql "SELECT CONCAT(SUM(p.IsInstructor=1),' ',SUM(p.IsInstructor=0 AND p.SchoolClassNum>0)) FROM userod u INNER JOIN provider p ON p.ProvNum=u.ProvNum WHERE u.UserName IN ('trial.instructor','trial.student');").Trim()
+	if($school -ne '1 1'){ throw "No dump: trial.instructor and trial.student do not have an instructor and a student as their providers ($school)." }
 	if($WithHl7){
 		$folder=$TrialFolder.Replace('\','\\')
 		$null=Invoke-Sql (@"

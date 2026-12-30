@@ -1,5 +1,6 @@
-/* Rows for the reads of the trial (tests/ApiTrialTests/Reads): Edit Patient, its referral windows and the Images module, of patients that no action uses.
-Every key is 8,000,000 or higher. Runs after practice.sql, whose clinics and users it names, and after old-rows.sql. The same rows stand in ReadsTests.SQL_START. */
+/* Rows for the reads of the trial (tests/ApiTrialTests/Reads): Edit Patient, its referral windows and the Images module, of patients that no action uses; and
+the dental school's evaluations, one of today's instructor and student and the old one: a category name, a row with the evaluation's scale, one with a scale of its own.
+Every key is 8,000,000 or higher. Runs after practice.sql, whose clinics and users it names, and after column-rows.sql, which has the old evaluation. The patients' rows stand in ReadsTests.SQL_START too. */
 SET @month=DATE_FORMAT(COALESCE(@trial_day,CURDATE()),'%Y-%m-01');
 INSERT INTO patient (PatNum,LName,FName,Guarantor,PriProv,ClinicNum) VALUES (8000021,'Example','Gil',8000021,1,6000001);
 SET @imagecat=(SELECT MIN(DefNum) FROM definition WHERE Category=18 AND IsHidden=0);
@@ -26,3 +27,13 @@ INSERT INTO refattach (RefAttachNum,ReferralNum,PatNum,ItemOrder,RefDate,RefType
   (8000013,8000011,8000013,2,'2026-02-03',0,'');
 INSERT INTO referralcliniclink (ReferralClinicLinkNum,ReferralNum,ClinicNum) VALUES (8000001,8000011,6000001),(8000002,8000011,6000002);
 INSERT INTO commlog (CommlogNum,PatNum,CommDateTime,Note,ReferralNum,UserNum) VALUES (8000001,0,'2026-02-04 10:00:00','Sample note',8000011,6000001);
+SET @instructor=COALESCE((SELECT MIN(ProvNum) FROM provider WHERE IsInstructor=1),0);
+SET @student=COALESCE((SELECT MIN(ProvNum) FROM provider WHERE IsInstructor=0 AND SchoolClassNum>0),0);
+INSERT INTO gradingscale (GradingScaleNum,Description,ScaleType) VALUES (8000001,'Sample letters',0),(8000002,'Sample points',2);
+INSERT INTO gradingscaleitem (GradingScaleItemNum,GradingScaleNum,GradeShowing,GradeNumber,Description) VALUES (8000001,8000001,'A',4,'Very good'),(8000002,8000001,'B',3,'Good'),(8000003,8000001,'C',2,'');
+INSERT INTO evaluation (EvaluationNum,InstructNum,StudentNum,SchoolCourseNum,EvalTitle,DateEval,GradingScaleNum,OverallGradeShowing,OverallGradeNumber,Notes,GradeOverride) VALUES
+  (8000001,@instructor,@student,COALESCE((SELECT MIN(SchoolCourseNum) FROM schoolcourse WHERE SchoolClassNum>0),0),'Sample evaluation','2026-11-12',8000001,'B',3.5,'Sample note',-1);
+SET @old_evaluation=(SELECT MIN(EvaluationNum) FROM evaluation WHERE EvaluationNum<8000000);
+INSERT INTO evaluationcriterion (EvaluationCriterionNum,EvaluationNum,CriterionDescript,IsCategoryName,GradingScaleNum,GradeShowing,GradeNumber,Notes,ItemOrder,MaxPointsPoss) VALUES
+  (8000001,8000001,'Preparation',1,0,'',0,'',0,0),(8000002,8000001,'Outline form',0,8000001,'A',4,'Sample note',1,0),(8000003,8000001,'Time taken',0,8000002,'8',8,'',2,10),
+  (8000004,@old_evaluation,'Old category',1,0,'',0,'',0,0),(8000005,@old_evaluation,'Old row',0,8000001,'C',2,'',1,0);
