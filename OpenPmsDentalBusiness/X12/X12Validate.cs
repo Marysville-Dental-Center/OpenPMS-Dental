@@ -128,7 +128,7 @@ namespace OpenPmsDentalBusiness {
 				Comma(strb);
 				strb.Append("Practice Phone");
 			}
-			if(PrefC.GetString(PrefName.PracticeAddress).Trim()=="") {
+			if(!HasText(PrefC.GetString(PrefName.PracticeAddress))) {
 				Comma(strb);
 				strb.Append("Practice Address");
 			}
@@ -152,7 +152,7 @@ namespace OpenPmsDentalBusiness {
 				Comma(strb);
 				strb.Append("Practice Phone");
 			}
-			if(PrefC.GetString(PrefName.PracticeBillingAddress).Trim()=="") {
+			if(!HasText(PrefC.GetString(PrefName.PracticeBillingAddress))) {
 				Comma(strb);
 				strb.Append("Practice Billing Address");
 			}
@@ -189,7 +189,7 @@ namespace OpenPmsDentalBusiness {
 				}
 			}
 			else { //If we're not using billing address, check the clinic's regular info for validity.
-				if(clinic.Address.Trim()=="") {
+				if(!HasText(clinic.Address)) {
 					Comma(strb);
 					strb.Append("Clinic Address");
 				}

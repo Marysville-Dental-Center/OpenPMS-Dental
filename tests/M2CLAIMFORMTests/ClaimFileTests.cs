@@ -472,6 +472,7 @@ namespace M2CLAIMFORMTests {
 		[DataRow("B","otherSubscriber","LName","*","Other Insurance Subscriber Last Name")]
 		[DataRow("B","patient","LName","","Patient Last Name")]
 		[DataRow("A","claimproc","CodeSent","","Z0001 code sent to insurance")]
+		[DataRow("A","billProv","LName","*","Billing Prov LName")]
 		[DataRow("C","claimproc","CodeSent","  ","10001 code sent to insurance")]
 		[DataRow("A","inssub","SubscriberID","-*-","Subscriber ID of Ava Q Sampleton at Sample Mutual Dental has no letter or digit")]
 		[DataRow("B","otherInssub","SubscriberID","**","Subscriber ID of Ben T Sampleton at Sample Mutual Dental has no letter or digit")]
@@ -486,6 +487,7 @@ namespace M2CLAIMFORMTests {
 				"subscriber" => ("patient",InsSubs.GetOne(claim.InsSubNum).Subscriber),
 				"otherSubscriber" => ("patient",InsSubs.GetOne(claim.InsSubNum2).Subscriber),
 				"patient" => ("patient",claim.PatNum),
+				"billProv" => ("provider",claim.ProvBill),
 				"inssub" => ("inssub",claim.InsSubNum),
 				"otherInssub" => ("inssub",claim.InsSubNum2),
 				"claimproc" => ("claimproc",ClaimProcs.RefreshForClaim(claim.ClaimNum).Single(x => x.ProcNum==ProcNum(name)).ClaimProcNum),
@@ -577,7 +579,17 @@ namespace M2CLAIMFORMTests {
 		}
 
 		[TestMethod]
+		public void ThePracticesAddress_OfSignsOnly_HoldsTheClaim() {
+			foreach(string address in new[] { "**"," ~ ","" }) {
+				Assert.AreEqual("Practice Address",GetMissing(new ClaimFileCase("","A") { Settings=new Dictionary<PrefName,string> { { PrefName.PracticeAddress,address } } }),address);
+				Assert.AreEqual("Practice Billing Address",GetMissing(new ClaimFileCase("","A") { Settings=new Dictionary<PrefName,string> { { PrefName.UseBillingAddressOnClaims,"1" },
+					{ PrefName.PracticeBillingAddress,address },{ PrefName.PracticeBillingCity,"Billton" },{ PrefName.PracticeBillingST,"OR" },{ PrefName.PracticeBillingZip,"97014-0014" } } }),address);
+			}
+		}
+
+		[TestMethod]
 		public void AClinicsAddresses_HoldTheClaim() {
+			InClinic(clinic => clinic.Address="**",claimFileCase => Assert.AreEqual("Clinic Address",GetMissing(claimFileCase)));
 			InClinic(clinic => { clinic.PayToZip="";clinic.PayToAddress="1 Pay Way"; },claimFileCase => {
 				Assert.AreEqual(("","Clinic Pay To zip is missing and is left out"),Validate(claimFileCase));
 				InCase(claimFileCase,() => StringAssert.Contains(MakeBatch(claimFileCase),"\r\nN4*PAYTON*OR~\r\n"));
