@@ -335,6 +335,34 @@ namespace OpenPmsApi.Tests {
 			});
 		}
 
+		///<summary>A mistyped override counted as 0, which takes the override away: the total and the charges changed without a word. An empty one still takes it away.</summary>
+		[TestMethod]
+		public void AMistypedOverride_IsSaid_AndChangesNothing() {
+			using Owed owed=new Owed();
+			PayPlan payPlan=owed.AddDynamicPlan();
+			using Rig rig=new Rig(isApi:true);
+			List<string> listMessages=InDynamicSaying(owed,payPlan,rig,form => {
+				GridOD grid=WindowRig.Get<GridOD>(form,"gridLinkedProduction");
+				int col=grid.Columns.Count-1;
+				PayPlanProductionEntry GetEntry() => GetModule(form).ListPayPlanProductionEntries.Single(x => x.PriKey==owed.ProcedurePlanned.ProcNum);
+				void Type(string text) {
+					int row=grid.ListGridRows.FindIndex(x => x.Tag is PayPlanProductionEntry payPlanProductionEntry && payPlanProductionEntry.PriKey==owed.ProcedurePlanned.ProcNum);
+					grid.ListGridRows[row].Cells[col].Text=text;
+					Invoke(form,"gridLinkedProduction_CellLeave",grid,new ODGridClickEventArgs(col,row,MouseButtons.None));
+					Pump();
+				}
+				string total=WindowRig.Get<Control>(form,"textTotalPrincipal").Text;
+				Assert.AreEqual(150m,GetEntry().AmountOverride);
+				Type("2O0");
+				Assert.AreEqual(150m,GetEntry().AmountOverride);
+				Assert.AreEqual(total,WindowRig.Get<Control>(form,"textTotalPrincipal").Text);
+				Assert.IsFalse(grid.ListGridRows.Exists(x => x.Cells[col].Text=="2O0"),"The stored one is shown again.");
+				Type("");
+				Assert.AreEqual(0m,GetEntry().AmountOverride);
+			});
+			Assert.AreEqual(1,listMessages.Count(x => x.Contains("The amount override is not a number, so it was not changed.")),string.Join("\n",listMessages));
+		}
+
 		///<summary>A charge that was paid since the window read it is not deleted, and the window says so.</summary>
 		[TestMethod]
 		public void AChargePaidMeanwhile_IsNotDeleted_AndTheWindowSaysSo() {

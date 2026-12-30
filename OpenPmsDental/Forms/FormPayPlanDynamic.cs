@@ -1088,7 +1088,13 @@ namespace OpenPmsDental {
 				return;
 			}
 			PayPlanProductionEntry payPlanProductionEntry=(PayPlanProductionEntry)gridLinkedProduction.ListGridRows[e.Row].Tag;
-			decimal overrideVal=PIn.Decimal(gridLinkedProduction.ListGridRows[e.Row].Cells[e.Col].Text);//if zero, attempting to remove override if set.
+			string textOverride=gridLinkedProduction.ListGridRows[e.Row].Cells[e.Col].Text;
+			if(textOverride.Trim()!="" && !decimal.TryParse(textOverride,out decimal _)) {//it would count as 0, which takes the override away
+				FillProduction();//the stored one again
+				BeginInvoke(() => MsgBox.Show(this,"The amount override is not a number, so it was not changed."));//after the cell has let go of the keyboard
+				return;
+			}
+			decimal overrideVal=PIn.Decimal(textOverride);//if zero, attempting to remove override if set.
 			SetOverride(payPlanProductionEntry,overrideVal);
 		}
 
