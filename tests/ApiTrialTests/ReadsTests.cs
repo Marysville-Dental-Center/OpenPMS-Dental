@@ -622,7 +622,7 @@ INSERT INTO deposit (DepositNum,DateDeposit,BankAccountInfo,Amount,Memo,Batch,De
 				&& !x.Name.StartsWith("Setup, ",StringComparison.Ordinal)//the answers for the setup windows and lists: SetupReadsTests and ListReadsTests
 				&& !x.Name.StartsWith("Clinical, ",StringComparison.Ordinal)//ClinicalReadsTests
 				&& (x.Name==PaymentTrialReads.EOBS || !PaymentTrialReads.Get().Any(y => y.Name==x.Name))//LedgerListsTests, EobWindowTests
-				&& !PatientListReads.Get().Concat(WindowReads.Get()).Concat(OpeningReads.Get()).Concat(RestReads.Get()).Any(y => y.Name==x.Name)//each list and window has its own tests in OpenPmsApiTests
+				&& !PatientListReads.Get().Concat(WindowReads.Get()).Concat(OpeningReads.Get()).Concat(LedgerRestReads.Get()).Concat(RestReads.Get()).Any(y => y.Name==x.Name)//each list and window has its own tests in OpenPmsApiTests
 				&& !AppointmentWindowReads.Get().Any(y => y.Name==x.Name)).ToList();//those for the windows of appointments: AppointmentEditTests, AppointmentListsTests and ScheduleWindowTests
 		}
 
