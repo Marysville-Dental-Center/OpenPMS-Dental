@@ -4048,3 +4048,16 @@ Asked in the OpenPMS API's session whether Open PMS may drop the old electronic 
   Those with a yearly deductible have one per person, shared by the classes it applies to, so what was paid for one category goes on counting for another; none has two amounts, and none has a yearly maximum for a family.
 - **A limit of its own for one kind of service** (implants, jaw joint treatment) counts toward the yearly maximum in some plans and is separate from it in others. A tick box on the limit, "Separate from the yearly maximum", says which: "Add it". A new limit starts
   without the tick, so it counts toward the yearly maximum; a limit entered before keeps its calculation until somebody changes the tick. It comes with the release that moves claims to the server, after a design.
+
+## The search for an opening, saved cards, e-mail, statements and the server's repository (2026-12-29)
+
+- **Search for an opening: a practice holiday** closes the day, even when working hours are still entered on it: "Yes, close the day (Recommended)".
+- **Search for an opening: a provider who is busy elsewhere** is not offered. All of the provider's appointments count, also in operatories and clinics that are not searched: "Yes, all of them (Recommended)".
+- **Search for an opening: the appointment that is moved** does not stand in its own way; its present time counts as free, so a move by a few minutes is offered: "Yes, count it as free (Recommended)".
+- **Appointment types that belong to blockouts:** the search beside the schedule is as strict as Advanced Appointment Search. It offers only times inside a blockout of those types, and none inside "Do Not Schedule": "Yes, both strict (Recommended)".
+- **A payment on a saved card,** where clinics have accounts of their own with the card company, goes through the account of the clinic where the card was saved: "Yes, the card's clinic (Recommended)".
+- **An e-mail to several addresses, one of which is refused,** goes to nobody; the address is corrected and it is sent once: "Yes, send to nobody (Recommended)".
+- **A statement for a guarantor whose own guarantor is somebody else** is not made; an alert names the accounts to correct: "Yes, alert instead (Recommended)".
+- **Before Remove Old Data and the big database repairs** the program shows the time of the last good backup and asks; it makes no copy of its own once the server makes the backups: "Yes, show and ask (Recommended)".
+- **The repository of the OpenPMS API server** stays private with the release that needs the server, and the public pages say that the server is not available yet. The owner is asked again before it is published, after its code and history were checked:
+  "Private now, public later (Recommended)".
