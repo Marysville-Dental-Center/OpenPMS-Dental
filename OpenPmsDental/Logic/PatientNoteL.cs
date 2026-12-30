@@ -47,6 +47,7 @@ namespace OpenPmsDental {
 		private static readonly List<NoteUnderWay> _listUnderWay=new List<NoteUnderWay>();
 
 		private sealed class NoteUnderWay {
+			public long UserNum;
 			public string Text="";
 			public string NoteOf="";
 		}
@@ -96,7 +97,7 @@ namespace OpenPmsDental {
 			long userNum=Security.CurUser?.UserNum??0;
 			long generationSignIn=ApiConnection.GetGenerationSignIn();
 			ApiException? apiException=null;
-			NoteUnderWay noteUnderWay=new NoteUnderWay { Text=text,NoteOf=noteOf };
+			NoteUnderWay noteUnderWay=new NoteUnderWay { UserNum=userNum,Text=text,NoteOf=noteOf };
 			lock(_listUnderWay) {
 				_listUnderWay.Add(noteUnderWay);
 			}
@@ -162,16 +163,16 @@ namespace OpenPmsDental {
 			}
 		}
 
-		///<summary>The program closes, after it has waited: what still has no answer is shown, since nobody would hear of it any more. Of one note only what was typed last.</summary>
+		///<summary>The program closes, after it has waited: what still has no answer is shown to the user who typed it, since nobody would hear of it any more. Of one note only what was typed last.</summary>
 		public static void TellUnderWay() {
 			List<NoteUnderWay> listNotes;
 			lock(_listUnderWay) {
-				listNotes=_listUnderWay.GroupBy(x => x.NoteOf).Select(x => x.Last()).ToList();
+				listNotes=_listUnderWay.GroupBy(x => (x.UserNum,x.NoteOf)).Select(x => x.Last()).ToList();
 				_listUnderWay.Clear();
 			}
-			if(listNotes.Count>0) {
-				Tell(Lan.g("PatientNoteL","It is not known whether this was saved. Look at it when Open PMS is open again.")
-					+string.Concat(listNotes.Select(x => "\r\n\r\n"+(x.NoteOf=="" ? "" : x.NoteOf+":\r\n\r\n")+x.Text)));
+			foreach(IGrouping<long,NoteUnderWay> grouping in listNotes.GroupBy(x => x.UserNum)) {
+				Tell(grouping.Key,Lan.g("PatientNoteL","It is not known whether this was saved. Look at it when Open PMS is open again.")
+					+string.Concat(grouping.Select(x => "\r\n\r\n"+(x.NoteOf=="" ? "" : x.NoteOf+":\r\n\r\n")+x.Text)));
 			}
 		}
 

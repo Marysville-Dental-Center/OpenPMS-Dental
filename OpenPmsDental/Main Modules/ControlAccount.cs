@@ -2916,12 +2916,8 @@ namespace OpenPmsDental {
 				return;
 			}
 			Invoke((Action)(() => { }));//runs what was sent to this module
-			if(canUpdateUrgFinNote()) {
-				UpdateUrgFinNote(EnumNoteSave.BoxReplaced);
-			}
-			if(canUpdateFinNote()) {
-				UpdateFinNote(EnumNoteSave.BoxReplaced);
-			}
+			UpdateUrgFinNote(EnumNoteSave.BoxReplaced);//as when the module is left. An emptied box too: nothing has been taken down yet, so the user emptied it
+			UpdateFinNote(EnumNoteSave.BoxReplaced);
 		}
 
 		/// <summary>Only for use in FormOpenDental.cs form deactivate event handler. Used to prevent a bug that would clear out the FamUrgFinNote when closing the program sometimes.

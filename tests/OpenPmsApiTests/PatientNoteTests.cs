@@ -212,6 +212,20 @@ namespace OpenPmsApi.Tests {
 			});
 		}
 
+		///<summary>Another user is signed in when the program closes, and the note of the one before still waits for its answer.</summary>
+		[TestMethod]
+		public void WithoutAnAnswer_WhenAnotherUserClosesTheProgram_TheNoteIsNotShownToThem() {
+			WithBox(control => {
+				BackgroundSaves.Shared.Run(() => _manualResetEventSlim.Wait(TimeSpan.FromSeconds(30)));
+				PatientNoteL.Save(control,EnumNoteSave.Unasked,NOTE,() => { },() => false,NOTE_OF);
+				SignIn(78);
+				PatientNoteL.TellUnderWay();
+				Assert.AreEqual(0,_listShown.Count);
+				SignIn(77);
+				StringAssert.EndsWith(_listShown[0],NOTE);
+			});
+		}
+
 		[TestMethod]
 		public void ATextThatALogOffCloses_IsShownAgain() {
 			PatientNoteL.ActionShowOverride=null;

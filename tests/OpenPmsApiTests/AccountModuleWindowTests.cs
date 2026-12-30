@@ -659,6 +659,30 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(0,listMessages.Count,string.Join(" | ",listMessages));
 		}
 
+		///<summary>The user empties the note and closes the program: before, the old text was there again the next day.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void AnEmptiedNote_IsSaved_WhenTheProgramCloses() {
+			List<string> listMessages=WindowRig.Run(() => {
+				using ModuleRig moduleRig=new ModuleRig(isApi:true);
+				SaveThroughApi();
+				B.PatientNote patientNote=moduleRig.FactsOf(_accountDb.Anna).PatientNote;
+				System.Text.Json.Nodes.JsonObject stored=moduleRig.Kit!.AddDocument(OpenPmsDentalBusiness.Api.Rows.ApiRowTables.Get<B.PatientNote>(),ApiOperations.UpdatePatientNote,patientNote);
+				moduleRig.Kit.Lists.Serve(ApiOperations.SetPatientNoteFamilyFinancial,call => {
+					stored["FamFinancial"]=call.Body["FamFinancial"]!.DeepClone();
+					return stored.DeepClone();
+				},call => "/patientnotes/"+patientNote.PatNum);
+				moduleRig.Show(_accountDb.Anna);
+				Assert.AreNotEqual("",moduleRig.Note.Text);
+				moduleRig.Module.ProgramCloses();
+				Assert.AreNotEqual("",(string?)stored["FamFinancial"],"nothing typed, nothing saved");
+				moduleRig.Note.Text="";
+				moduleRig.Module.ProgramCloses();
+				Assert.AreEqual("",(string?)stored["FamFinancial"]);
+			});
+			Assert.AreEqual(0,listMessages.Count,string.Join(" | ",listMessages));
+		}
+
 		///<summary>TYPED-TEXT: nobody waits for a note that is saved in the background. Refused, it comes back into its box when the account was drawn anew meanwhile, and is shown when the box is another family's.</summary>
 		[TestMethod]
 		[Timeout(180000)]
