@@ -145,6 +145,7 @@ namespace OpenPmsDental
 			List<ClaimProcHist> listClaimProcHistsLoop=null;
 			using FormClaimProc formClaimProc=new FormClaimProc(ListClaimProcs[e.Row],procedure:null,_family,_patient,_listInsPlans,listClaimProcHists,ref listClaimProcHistsLoop,_listPatPlans,doSaveToDb:false,_listInsSubs);
 			formClaimProc.IsInClaim=true;
+			formClaimProc.AreInsPlansOfClaim=true;
 			formClaimProc.IsLogTheApis=IsServed;//CLAIMS-MOVE-13 (S5)
 			//no need to worry about permissions here
 			formClaimProc.ShowDialog();

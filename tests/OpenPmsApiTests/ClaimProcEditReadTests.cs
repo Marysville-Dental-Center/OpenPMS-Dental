@@ -110,7 +110,7 @@ namespace OpenPmsApi.Tests {
 			ClaimEditFacts? claimEditFacts=claimProc.ClaimNum==0 ? null : _claimEditDb.GetFacts(claimProc.ClaimNum);
 			Patient anna=Patients.GetPat(claimProc.PatNum);
 			List<PatPlan> listPatPlans=PatPlans.Refresh(anna.PatNum);
-			List<InsSub> listInsSubs=listPatPlans.Select(x => InsSubs.GetOne(x.InsSubNum)).ToList();
+			List<InsSub> listInsSubs=listPatPlans.Select(x => x.InsSubNum).Append(claimProc.InsSubNum).Distinct().Select(x => InsSubs.GetOne(x)).ToList();
 			List<InsPlan> listInsPlans=listInsSubs.Select(x => Crud.InsPlanCrud.SelectOne(x.PlanNum)).ToList();
 			Procedure? procedure=claimProc.ProcNum==0 ? null : Procedures.GetOneProc(claimProc.ProcNum,false);
 			JsonObject? jsonObjectFees=null;
@@ -177,13 +177,14 @@ namespace OpenPmsApi.Tests {
 					.ToJsonString()) };
 			}
 
-			public void Open(bool doSaveToDb=false) {
+			///<summary>listInsSubsOpener: what the window gets of the one that opens it; null: those of the patient's coverages.</summary>
+			public void Open(bool doSaveToDb=false,List<InsSub>? listInsSubsOpener=null,bool areInsPlansOfClaim=false) {
 				Patient anna=Patients.GetPat(Row.PatNum);
 				List<PatPlan> listPatPlans=PatPlans.Refresh(anna.PatNum);
-				List<InsSub> listInsSubs=listPatPlans.Select(x => InsSubs.GetOne(x.InsSubNum)).ToList();
+				List<InsSub> listInsSubs=listInsSubsOpener??listPatPlans.Select(x => InsSubs.GetOne(x.InsSubNum)).ToList();
 				List<ClaimProcHist> listLoop=new List<ClaimProcHist>();
 				Window=new FormClaimProc(Row,null,Patients.GetFamily(anna.PatNum),anna,listInsSubs.Select(x => Crud.InsPlanCrud.SelectOne(x.PlanNum)).ToList(),null,ref listLoop,listPatPlans,doSaveToDb,listInsSubs) {
-					IsInClaim=Row.ClaimNum>0,IsLogTheApis=IsApi,IsOpenedFromProcEdit=Row.ClaimNum==0 };
+					IsInClaim=Row.ClaimNum>0,IsLogTheApis=IsApi,IsOpenedFromProcEdit=Row.ClaimNum==0,AreInsPlansOfClaim=areInsPlansOfClaim };
 				ShowAway(Window);
 			}
 
@@ -224,6 +225,47 @@ namespace OpenPmsApi.Tests {
 		#endregion The rig
 
 		#region Both ways
+		///<summary>The subscriber is of another family. The claim's answer has the plan in any case; Edit Procedure's has those of the family. "(other fam):" stands when nobody of the family is covered by it.</summary>
+		[TestMethod]
+		[Timeout(240000)]
+		public void APlanOfAnotherFamily_IsNamedAsThat_WhicheverWindowOpensTheRow() {
+			ScratchDb.Connect(_dbName);
+			ClaimProc claimProc=GetNotReceived();
+			PatPlan patPlan=PatPlans.Refresh(claimProc.PatNum).Single(x => x.InsSubNum==claimProc.InsSubNum);
+			string ReadText(bool isApi,bool isFromClaim) {
+				string text="";
+				WindowRig.Run(() => {
+					ScratchDb.Connect(_dbName);
+					List<InsSub> listInsSubs=InsSubs.RefreshForFam(Patients.GetFamily(claimProc.PatNum));
+					if(isApi && isFromClaim) {
+						listInsSubs=PatPlans.Refresh(claimProc.PatNum).Select(x => x.InsSubNum).Append(claimProc.InsSubNum).Distinct().Select(x => InsSubs.GetOne(x)).ToList();
+					}
+					using RowRig rowRig=new RowRig(GetNotReceived(),isApi);
+					rowRig.Open(listInsSubsOpener:listInsSubs,areInsPlansOfClaim:isFromClaim);
+					rowRig.WaitShown();
+					text=rowRig.TextOf("textInsPlan");
+				});
+				return text;
+			}
+			string textCovered=ReadText(isApi:false,isFromClaim:true);
+			Assert.IsFalse(textCovered.Contains("(other fam):",StringComparison.Ordinal),textCovered);
+			DataCore.NonQ("DELETE FROM patplan WHERE PatPlanNum="+POut.Long(patPlan.PatPlanNum));
+			try {
+				foreach((bool isApi,bool isFromClaim) in new[] { (false,true),(true,true),(false,false),(true,false) }) {
+					Assert.AreEqual("(other fam):"+textCovered,ReadText(isApi,isFromClaim),"Nobody is covered. API "+isApi+", from the claim "+isFromClaim);
+				}
+				Crud.PatPlanCrud.Insert(new PatPlan { PatNum=_claimEditDb.Family.Ben.PatNum,Ordinal=1,InsSubNum=patPlan.InsSubNum,PatID="" });
+				foreach(bool isApi in new[] { false,true }) {
+					Assert.AreEqual(textCovered,ReadText(isApi,isFromClaim:false),"The brother is covered. API "+isApi);
+				}
+			}
+			finally {
+				ScratchDb.Connect(_dbName);
+				DataCore.NonQ("DELETE FROM patplan WHERE PatNum="+POut.Long(_claimEditDb.Family.Ben.PatNum));
+				Crud.PatPlanCrud.Insert(patPlan,true);
+			}
+		}
+
 		///<summary>Paid with a check, not received, by total, of a preauthorization, an estimate from Edit Procedure.</summary>
 		[TestMethod]
 		[Timeout(240000)]

@@ -64,6 +64,8 @@ namespace OpenPmsDental {
 		public bool IsOpenedFromProcEdit;
 		///<summary>Set when opened from an ERA's payment: with the claims area served, the delete sends Opener EraClaimPay.</summary>
 		public bool IsOpenedFromEraClaimPay;
+		///<summary>Set when opened from Edit Claim or one of its payment windows: read through the API, the plans and subscriptions are those of the claim and of the patient. Else they are all of the family's.</summary>
+		public bool AreInsPlansOfClaim;
 
 		private List<SubstitutionLink> GetListSubLinks() {
 			if(_listSubstitutionLinks==null) {

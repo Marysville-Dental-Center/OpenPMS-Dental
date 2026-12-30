@@ -221,7 +221,7 @@ namespace OpenPmsDental {
 				return InsPlans.GetDescript(_claimProc.PlanNum,_family,_listInsPlans,_claimProc.InsSubNum,InsSubs.RefreshForFam(_family));
 			}
 			return InsPlans.GetDescript(_claimProc.PlanNum,_family,_listInsPlans,_claimProc.InsSubNum,_listInsSub,x => _claimProcEditData!.ListPeople.FirstOrDefault(y => y.PatNum==x)??new Patient(),
-				InsPlans.IsOfFamily(_claimProc.PlanNum,_family,_listInsSub,_listPatPlans));
+				AreInsPlansOfClaim ? InsPlans.IsOfFamily(_claimProc.PlanNum,_family,_listInsSub,_listPatPlans) : (bool?)null);
 		}
 
 		///<summary>The schedules that the procedure's fees are from, and the code that the plan pays in its place.</summary>

@@ -457,6 +457,37 @@ namespace OpenPmsApi.Tests {
 			listShown.ForEach(x => x.bitmap.Dispose());
 		}
 
+		///<summary>Change Plan offers what somebody of the family has or is covered by. The subscriber can be of another family: the plan is the family's all the same.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void ThePlanThatWasJustChosen_IsNamedAsFromTheDatabase() {
+			ScratchDb.Connect(_dbName);
+			B.PayPlan payPlanOther=B.PayPlans.GetOne(_payPlanNumInsOther);
+			B.PatPlan patPlan=new B.PatPlan { PatNum=_patient.PatNum,Ordinal=9,InsSubNum=payPlanOther.InsSubNum,PatID="" };
+			patPlan.PatPlanNum=Crud.PatPlanCrud.Insert(patPlan);
+			try {
+				OpenPmsDentalBusiness.Api.InsuranceSetup.InsPlanChoice insPlanChoice=OpenPmsDentalBusiness.Api.InsuranceSetup.InsPlanChoices.Read(_patient.PatNum).Items.Single(x => x.InsSubNum==payPlanOther.InsSubNum);
+				List<string> listTexts=new List<string>();
+				WindowRig.Run(() => {
+					foreach(bool isApi in new[] { false,true }) {
+						using Rig rig=new Rig(isApi);
+						rig.Show(_payPlanNumIns);
+						B.PayPlan payPlan=WindowRig.Get<B.PayPlan>(rig.WindowShown!,"_payPlan");
+						payPlan.PlanNum=insPlanChoice.PlanNum;
+						payPlan.InsSubNum=insPlanChoice.InsSubNum;
+						listTexts.Add((string)typeof(FormPayPlan).GetMethod("GetInsuranceText",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic,new[] { insPlanChoice.GetType() })!
+							.Invoke(rig.WindowShown,new object[] { insPlanChoice })!);
+					}
+				});
+				Assert.AreEqual("Sample Dental Insura... (Carl Fictional)",listTexts[0]);
+				Assert.AreEqual(listTexts[0],listTexts[1]);
+			}
+			finally {
+				ScratchDb.Connect(_dbName);
+				Crud.PatPlanCrud.Delete(patPlan.PatPlanNum);
+			}
+		}
+
 		[TestMethod]
 		[Timeout(300000)]
 		public void EachKindOfPlan_LooksTheSame() {

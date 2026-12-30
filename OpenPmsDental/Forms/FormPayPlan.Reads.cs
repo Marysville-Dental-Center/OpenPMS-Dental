@@ -94,8 +94,8 @@ namespace OpenPmsDental {
 
 		///<summary>Of the plan that was just chosen.</summary>
 		private string GetInsuranceText(InsPlanChoice insPlanChoice) {
-			return _apiDialog==null ? GetInsuranceText() : PayPlanEditData.GetInsuranceText(insPlanChoice.CarrierName,insPlanChoice.SubscriberNameFL,
-				isOfOtherFamily:!_family.ListPats.Any(x => x.GetNameFL()==insPlanChoice.SubscriberNameFL));//the choice has the name, no number
+			//The family has each plan that can be chosen, as subscriber or covered.
+			return _apiDialog==null ? GetInsuranceText() : PayPlanEditData.GetInsuranceText(insPlanChoice.CarrierName,insPlanChoice.SubscriberNameFL,isOfOtherFamily:false);
 		}
 
 		///<summary>Somebody who is not in the answer was just chosen, and is read. Null when that failed, which is said.</summary>

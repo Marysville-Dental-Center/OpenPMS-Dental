@@ -562,6 +562,49 @@ namespace OpenPmsApi.Tests {
 			}
 		}
 
+		///<summary>The answer has all plans of the family: "(other fam):" stands in the list of estimates as from the database, for a plan whose subscriber is of another family and that covers nobody of this one.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void ThePlanOfAnEstimate_IsNamedAsOfAnotherFamily_AsFromTheDatabase() {
+			ScratchDb.Connect(_dbName);
+			B.PatPlan patPlan=B.PatPlans.Refresh(_chartDb.Anna.PatNum)[0];
+			B.InsSub insSub=Crud.InsSubCrud.SelectOne(patPlan.InsSubNum);
+			long patNumSubscriber=insSub.Subscriber;
+			Assert.AreEqual(-1,B.Patients.GetFamily(_chartDb.Anna.PatNum).GetIndex(_chartDb.Dora.PatNum),"Of another family.");
+			insSub.Subscriber=_chartDb.Dora.PatNum;
+			Crud.InsSubCrud.Update(insSub);
+			List<string> ReadTexts() {
+				List<string> listTexts=new List<string>();
+				WindowRig.Run(() => {
+					foreach(bool isApi in new[] { false,true }) {
+						using Rig rig=new Rig(isApi);
+						using FormProcEdit formProcEdit=rig.OpenEdit(_procNumClaimed);
+						listTexts.Add(string.Join(" | ",Get<GridOD>(formProcEdit,"gridIns").ListGridRows.Select(x => x.Cells[0].Text)));
+					}
+				});
+				return listTexts;
+			}
+			bool isDropped=false;
+			try {
+				List<string> listCovered=ReadTexts();
+				Assert.AreEqual(listCovered[0],listCovered[1]);
+				Assert.IsFalse(listCovered[1].Contains("(other fam):",StringComparison.Ordinal),listCovered[1]);
+				Crud.PatPlanCrud.Delete(patPlan.PatPlanNum);
+				isDropped=true;
+				List<string> listDropped=ReadTexts();
+				StringAssert.StartsWith(listDropped[0],"(other fam):");
+				Assert.AreEqual(listDropped[0],listDropped[1]);
+			}
+			finally {
+				ScratchDb.Connect(_dbName);
+				insSub.Subscriber=patNumSubscriber;
+				Crud.InsSubCrud.Update(insSub);
+				if(isDropped) {
+					Crud.PatPlanCrud.Insert(patPlan,true);
+				}
+			}
+		}
+
 		[TestMethod]
 		[Timeout(180000)]
 		public void OpeningAProcedure_IsOneCall_AndNoQuestionToTheDatabase() {

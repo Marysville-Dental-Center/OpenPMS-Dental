@@ -1641,6 +1641,7 @@ namespace OpenPmsDental{
 			List<ClaimProcHist> listClaimProcHists=null;
 			List<ClaimProcHist> listClaimProcHistsLoop=null;
 			using FormClaimProc formClaimProc=new FormClaimProc(claimProc,null,_family,_patient,_listInsPlans,listClaimProcHists,ref listClaimProcHistsLoop,_listPatPlans,true,_listInsSubs);
+			formClaimProc.AreInsPlansOfClaim=true;
 			formClaimProc.IsInClaim=true;
 			using(Reads_BeginSaves()) {
 				formClaimProc.ShowDialog();
@@ -1959,6 +1960,7 @@ namespace OpenPmsDental{
 			}
 			List<ClaimProcHist> listClaimProcHistsLoop=null;
 			using FormClaimProc formClaimProc=new FormClaimProc(claimProc,null,_family,_patient,_listInsPlans,null,ref listClaimProcHistsLoop,_listPatPlans,!isServed,_listInsSubs);
+			formClaimProc.AreInsPlansOfClaim=true;
 			formClaimProc.IsInClaim=true;
 			formClaimProc.IsCalledFromClaimEdit=true;
 			formClaimProc.IsLogTheApis=isServed;//CLAIMS-MOVE-13 (S5): receiveClaimPayment writes the window's logs for the row
