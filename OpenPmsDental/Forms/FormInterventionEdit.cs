@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Windows.Forms;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
@@ -103,12 +104,13 @@ namespace OpenPmsDental {
 			gridMain.ListGridRows.Clear();
 			GridRow row;
 			int idxSelected=-1;
+			//Retrieve the descriptions from the associated tables, of each code system at once. Empty when a table does not hold the code.
+			Dictionary<string,Dictionary<string,string>> dictionaryNames=_listEhrCodes.GroupBy(x => x.CodeSystem??"").ToDictionary(x => x.Key,x => CodedRows.GetNames(x.Key,x.Select(y => y.CodeValue)));
 			for(int i=0;i<_listEhrCodes.Count;i++) {
 				row=new GridRow();
 				row.Cells.Add(_listEhrCodes[i].CodeValue);
 				row.Cells.Add(_listEhrCodes[i].CodeSystem);
-				//Retrieve description from the associated table
-				string descript=GetDescription(_listEhrCodes[i]);
+				string descript=dictionaryNames[_listEhrCodes[i].CodeSystem??""].GetValueOrDefault(_listEhrCodes[i].CodeValue??"","");
 				if(i==idxSavedCode) {
 					descript=Lan.g(this,"(saved code, not in this list)")+" "+descript;
 				}
@@ -123,45 +125,6 @@ namespace OpenPmsDental {
 				gridMain.SetSelected(idxSelected,true);
 				gridMain.ScrollToIndex(idxSelected);
 			}
-		}
-
-		///<summary>The code's description from the table of its code system, or "" when the table does not hold it.</summary>
-		private string GetDescription(EhrCode ehrCode) {
-			switch(ehrCode.CodeSystem) {
-				case "CPT":
-					Cpt cpt=Cpts.GetByCode(ehrCode.CodeValue);
-					if(cpt!=null) {
-						return cpt.Description;
-					}
-					break;
-				case "HCPCS":
-					Hcpcs hcpcs=Hcpcses.GetByCode(ehrCode.CodeValue);
-					if(hcpcs!=null) {
-						return hcpcs.DescriptionShort;
-					}
-					break;
-				case "ICD9CM":
-					ICD9 iCD9=ICD9s.GetByCode(ehrCode.CodeValue);
-					if(iCD9!=null) {
-						return iCD9.Description;
-					}
-					break;
-				case "ICD10CM":
-					Icd10 icd10=Icd10s.GetByCode(ehrCode.CodeValue);
-					if(icd10!=null) {
-						return icd10.Description;
-					}
-					break;
-				case "RXNORM":
-					return RxNorms.GetDescByRxCui(ehrCode.CodeValue);
-				case "SNOMEDCT":
-					Snomed snomed=Snomeds.GetByCode(ehrCode.CodeValue);
-					if(snomed!=null) {
-						return snomed.Description;
-					}
-					break;
-			}
-			return "";
 		}
 
 		private void comboCodeSet_SelectionChangeCommitted(object sender,EventArgs e) {

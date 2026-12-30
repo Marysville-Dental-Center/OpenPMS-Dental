@@ -72,7 +72,6 @@ namespace OpenPmsDental {
 			if(formCdsTriggerEdit.DialogResult!=DialogResult.OK) {
 				return;
 			}
-			ListEhrTriggers=EhrTriggers.GetAll();
 			FillGrid();
 		}
 
@@ -83,7 +82,6 @@ namespace OpenPmsDental {
 			if(formCdsTriggerEdit.DialogResult!=DialogResult.OK) {
 				return;
 			}
-			ListEhrTriggers=EhrTriggers.GetAll();
 			FillGrid();
 		}
 

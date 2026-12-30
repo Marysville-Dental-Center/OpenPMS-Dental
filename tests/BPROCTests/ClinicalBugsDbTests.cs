@@ -259,6 +259,60 @@ namespace BPROCTests {
 			return System.IO.File.ReadAllText(System.IO.Path.Combine(folder!,"OpenPmsDental","Forms",file)).Replace("\r\n","\n");
 		}
 
+		///<summary>READS-TP: whoever opens Edit Encounter has the patient, so the window does not read one for its title; opened without the name it still has it. The list of the rules asks for them once each time it is
+		///filled.</summary>
+		[TestMethod]
+		public void WhatIsKnownAlready_IsNotAskedForAgain() {
+			Patient patient=Patients.GetPat(NewPatient());
+			Encounter encounter=new Encounter { IsNew=true,PatNum=patient.PatNum,ProvNum=NewProvider("ClinDates"),DateEncounter=DateTime.Today,CodeValue="D0120",CodeSystem="CDT",Note="" };
+			WindowRig.Run(() => {
+				List<DbQueryObj> listQueries=new List<DbQueryObj>();
+				QueryMonitor queryMonitor=new QueryMonitor { IsMonitoring=true };
+				queryMonitor.Fired+=e => {
+					if(e.Tag is DbQueryObj dbQueryObj && !listQueries.Contains(dbQueryObj)) {//told when it begins and when it ends
+						listQueries.Add(dbQueryObj);
+					}
+				};
+				void AssertAsked(int countExpected,string words) {
+					Assert.AreEqual(countExpected,listQueries.Count(x => x.Command.Contains(words)),string.Join("\n",listQueries.Select(x => x.Command)));
+					listQueries.Clear();
+				}
+				QueryMonitor.Monitor=queryMonitor;
+				try {
+					foreach(string? name in new[] { null,patient.GetNameLF() }) {
+						using FormEncounterEdit formEncounterEdit=new FormEncounterEdit(encounter) { PatientNameLF=name! };
+						listQueries.Clear();
+						Load(formEncounterEdit,"FormEncounters_Load");
+						StringAssert.EndsWith(formEncounterEdit.Text," - "+patient.GetNameLF());
+						AssertAsked(name==null ? 1 : 0,"FROM patient ");
+					}
+					using FormCdsTriggers formCdsTriggers=new FormCdsTriggers();
+					listQueries.Clear();
+					Load(formCdsTriggers,"FormEhrTriggers_Load");
+					AssertAsked(1,"FROM ehrtrigger");
+				}
+				finally {
+					QueryMonitor.Monitor=null;//this thread's own
+				}
+			});
+		}
+
+		///<summary>READS-TP: the names of the codes come once for each code system. A stored intervention whose code is in none of the lists has its name all the same.</summary>
+		[TestMethod]
+		public void AnIntervention_ShowsTheNameOfItsCode() {
+			string code="9"+DateTime.Now.Ticks.ToString().Substring(6);
+			OpenPmsDentalBusiness.Crud.SnomedCrud.Insert(new Snomed { SnomedCode=code,Description="Synthetic counseling" });
+			WindowRig.Run(() => {
+				foreach((string codeValue,string name) in new[] { (code,"Synthetic counseling"),(code+"1","") }) {
+					using FormInterventionEdit formInterventionEdit=new FormInterventionEdit { InterventionCur=new Intervention { InterventionNum=1,PatNum=1,DateEntry=DateTime.Today,CodeValue=codeValue,CodeSystem="SNOMEDCT",
+						CodeSet=InterventionCodeSet.Dialysis,Note="" } };
+					Load(formInterventionEdit,"FormInterventionEdit_Load");
+					GridOD gridOD=WindowRig.Get<GridOD>(formInterventionEdit,"gridMain");
+					Assert.AreEqual(codeValue+"|SNOMEDCT|(saved code, not in this list) "+name,string.Join("|",gridOD.ListGridRows[gridOD.SelectedIndices.Single()].Cells.Select(x => x.Text)));
+				}
+			});
+		}
+
 		///<summary>Bug 87: an empty box was stored as the year 1.</summary>
 		[TestMethod]
 		public void AnEmptyDate_IsAskedFor() {

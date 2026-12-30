@@ -15,7 +15,8 @@ namespace OpenPmsDental {
 		private Encounter _encounter;
 		///<summary>As it was opened: the code buttons change _encounter at once.</summary>
 		private Encounter _encounterOld;
-		private Patient _patient;
+		///<summary>Last name, first name, for the title: from whoever opens the window and has the patient already. Null: read here.</summary>
+		public string PatientNameLF;
 		private long _provNum;
 		private List<Provider> _listProviders;
 
@@ -28,8 +29,7 @@ namespace OpenPmsDental {
 		}
 
 		public void FormEncounters_Load(object sender,EventArgs e) {
-			_patient=Patients.GetPat(_encounter.PatNum);
-			this.Text+=" - "+_patient.GetNameLF();
+			this.Text+=" - "+(PatientNameLF??Patients.GetPat(_encounter.PatNum).GetNameLF());
 			textDateEnc.Text=_encounter.DateEncounter.Year<1880 ? "" : _encounter.DateEncounter.ToShortDateString();
 			_provNum=_encounter.ProvNum;
 			comboProv.Items.Clear();
