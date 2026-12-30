@@ -105,7 +105,7 @@ namespace OpenPmsApi.Tests {
 				List<string> listMessages=BPROCTests.WindowRig.Run(() => {
 					OpenPmsDental.FrmPopupAudit frmPopupAudit=new OpenPmsDental.FrmPopupAudit { PopupCur=popup };
 					BPROCTests.WindowRig.Call(frmPopupAudit,"FrmPopupAudit_Load");
-					texts=string.Join(",",BPROCTests.WindowRig.Get<WpfControls.UI.GridOD>(frmPopupAudit,"gridPopupAudit").ListGridRows.Select(x => ((OpenPmsDentalBusiness.Popup)x.Tag).Description));
+					texts=string.Join(",",BPROCTests.WindowRig.Get<WpfControls.UI.Grid>(frmPopupAudit,"gridPopupAudit").ListGridRows.Select(x => ((OpenPmsDentalBusiness.Popup)x.Tag).Description));
 				});
 				Assert.AreEqual("",string.Join(" | ",listMessages));
 				return texts;
