@@ -184,8 +184,11 @@ namespace OpenPmsApi.Tests {
 			Run(async formTaskEdit => {
 				_status=404;
 				Happens(formTaskEdit,"task.deleted");
-				await Task.Delay(1500);
-				Assert.IsTrue((bool)typeof(FormTaskEdit).GetField("_isTaskDeleted",FLAGS)!.GetValue(formTaskEdit)!);
+				bool IsDeletedShown() => (bool)typeof(FormTaskEdit).GetField("_isTaskDeleted",FLAGS)!.GetValue(formTaskEdit)!;
+				for(int i=0;i<200 && !IsDeletedShown();i++) {//a second at least, and longer on a busy computer
+					await Task.Delay(50);
+				}
+				Assert.IsTrue(IsDeletedShown());
 				Assert.IsFalse(Get<Control>(formTaskEdit,"butSave").Enabled);
 				Assert.AreEqual("Synthetic|First",GetText(formTaskEdit,"textDescript")+"|"+GetNotes(formTaskEdit));
 			});

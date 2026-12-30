@@ -82,6 +82,8 @@ namespace OpenPmsApi.Tests {
 		[TestMethod]
 		public void WhomATaskIsAbout_IsOneRowEach_AndNullWhenItIsGone() {
 			StorePatient(5,"Sampleton","Alex");
+			_kit.Api.Delete("/patients/6");//else the stand-in looks for them in the database that a class before this one may have left
+			_kit.Api.Delete("/appointments/8");
 			Assert.AreEqual("Sampleton, Alex",TaskClickReads.GetPatient(5)!.GetNameLF());
 			Assert.IsNull(TaskClickReads.GetPatient(6));
 			Assert.IsNull(TaskClickReads.GetAppointment(8));
@@ -100,6 +102,7 @@ namespace OpenPmsApi.Tests {
 			_kit.Server.FuncRaw=x => x.PathAndQuery!="/api/v1/tasks/31/Edit" ? null
 				: new FakeRawAnswer { Body=System.Text.Encoding.UTF8.GetBytes(FakeTasksApi.MakeEdit(task,null,5,new B.TaskNote { TaskNoteNum=51,TaskNum=31,UserNum=TasksKit.UserNumMe,DateTimeNote=_day,Note="First" }).ToJsonString()),DictHeaders=new Dictionary<string,string> { ["Openpms-As-Of"]="s1.1" } };
 			_kit.Store(new B.Commlog { CommlogNum=41,PatNum=5,CommDateTime=_day,Note="Synthetic",Signature="" });
+			_kit.Api.Delete("/commlogs/42");
 			Assert.AreEqual("Synthetic 31",B.Tasks.GetOne(31).Descript);
 			Assert.IsTrue(B.Tasks.IsStoredForPatient(31,5));
 			Assert.IsFalse(B.Tasks.IsTaskDeleted(31));
