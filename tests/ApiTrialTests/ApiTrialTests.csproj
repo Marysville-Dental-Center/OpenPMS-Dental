@@ -21,6 +21,8 @@
     <!-- The windows: many saves are decided in them, so an action presses the window's own button. Nothing is started but the window. -->
     <ProjectReference Include="..\..\OpenPmsDental\OpenPmsDental.csproj" />
     <ProjectReference Include="..\..\WpfControlsOD\WpfControlsOD.csproj" />
+    <!-- READS-G10: the points of the graphic reports (Reads\ReportReadsRaw.cs). -->
+    <ProjectReference Include="..\..\OpenPmsDentalGraph\OpenPmsDentalGraph.csproj" />
     <!-- An X-ray is filed as the capture session files it. -->
     <ProjectReference Include="..\..\ImagingCapture\xImagingCapture.csproj" />
     <ProjectReference Include="..\..\ImagingDeviceManager\xImagingDeviceManager.csproj" />

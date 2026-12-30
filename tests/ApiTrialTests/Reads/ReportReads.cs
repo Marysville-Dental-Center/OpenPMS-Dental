@@ -30,7 +30,7 @@ namespace ApiTrialTests.Reads {
 			yield return Make(ADJUSTMENTS,GetAdjustmentsCases);
 			//A list of what is open, without a period
 			yield return Make(UNFINALIZED,GetUnfinalizedCases);
-			foreach(ReadTrial readTrial in GetMore()) {
+			foreach(ReadTrial readTrial in GetMore().Concat(GetLists()).Concat(GetRaw())) {
 				yield return readTrial;
 			}
 			//A list with an operation of its own, page by page
@@ -199,6 +199,11 @@ namespace ApiTrialTests.Reads {
 					ReportNonModalSelection.IncompleteProcNotes => new FormRpProcNote(controlMain),
 					ReportNonModalSelection.ODProcsOverpaid => new FormRpProcOverpaid(),
 					ReportNonModalSelection.PatPortionUncollected => new FormRpPatPortionUncollected(),
+					ReportNonModalSelection.UnsentClaim => new FormRpClaimNotSent(),
+					ReportNonModalSelection.ProcNotBilledIns => new FormRpProcNotBilledIns(controlMain),
+					ReportNonModalSelection.DPPOvercharged => new FormRpDPPOvercharged(),
+					ReportNonModalSelection.CustomAging => new FormRpCustomAging(),
+					ReportNonModalSelection.TreatmentFinder => new FormRpTreatmentFinder(),
 					ReportNonModalSelection.Shown => Application.OpenForms.Cast<Form>().Last(x => x.GetType().Name==window),//open already
 					_ => null,
 				};
