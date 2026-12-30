@@ -50,6 +50,9 @@ namespace ImagingDeviceManager.Tests {
 			if(type==typeof(List<TwainCustomCapabilityInfo>)) return new List<TwainCustomCapabilityInfo> {
 				new TwainCustomCapabilityInfo { Key="SafeDisableCap",Number=0x8100,QuerySupport=3,ConditionCode=null },
 				new TwainCustomCapabilityInfo { Key="RedeliverCap",Number=0x8101,QuerySupport=null,ConditionCode=0x0006 } };
+			if(type==typeof(List<TwainCapabilityLabel>)) return new List<TwainCapabilityLabel> {
+				new TwainCapabilityLabel { Number=0x8001,Label="Continuous mode "+n,Help="Keeps the source open." },
+				new TwainCapabilityLabel { Number=0x8002,Label="Filter",Help="" } };
 			if(type==typeof(TwainCaptureSourceInfo)) return Fill(new TwainCaptureSourceInfo());
 			throw new AssertInconclusiveException("No test value for "+type.FullName+": add one, and write the property in TwainHelperWire.");
 		}
