@@ -9,6 +9,9 @@ using ImagingCapture.Settings;
 using ImagingDeviceManager.Capture;
 using ImagingDeviceManager.Config;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.ImagesArea;
+using OpenPmsDentalBusiness.Api.SetupLists;
 
 namespace ImagingCapture.Recovery {
 	///<summary>The database reads and writes of the quarantine window and Recover recent captures apart from saving an image (RadiographImport
@@ -50,8 +53,42 @@ namespace ImagingCapture.Recovery {
 		string GetUserName();
 	}
 
+	///<summary>READS-IMAGES: a store that can say itself which captures are filed already (findCaptures), without the patient's documents and their lines in the security log.</summary>
+	public interface ICaptureFinder {
+		bool IsFinding { get; }
+		///<summary>Those of the captures that this patient has a document of: the document's number, and "captureId" or "time" (CaptureJournalMatch). Throws when it cannot be told.</summary>
+		Dictionary<CaptureFileEntry,(long docNum,string how)> FindFiled(IReadOnlyList<CaptureFileEntry> listEntries,long patNum);
+	}
+
 	///<summary>ICaptureRecoveryStore through OpenPmsDentalBusiness. Not exercised by the unit tests, which have no database.</summary>
-	public sealed class OdCaptureRecoveryStore:ICaptureRecoveryStore {
+	public sealed class OdCaptureRecoveryStore:ICaptureRecoveryStore,ICaptureFinder {
+		///<summary>The most captures that one question may name.</summary>
+		private const int CAPTURES_MAX=500;
+
+		public bool IsFinding => ImageFiles.IsOn;
+
+		public Dictionary<CaptureFileEntry,(long docNum,string how)> FindFiled(IReadOnlyList<CaptureFileEntry> listEntries,long patNum) {
+			Dictionary<CaptureFileEntry,(long docNum,string how)> dictFiled=new Dictionary<CaptureFileEntry,(long docNum,string how)>();
+			for(int i=0;i<listEntries.Count;i+=CAPTURES_MAX) {
+				List<CaptureFileEntry> listAsked=listEntries.Skip(i).Take(CAPTURES_MAX).ToList();
+				CapturesFound capturesFound=SetupListCalls.Send<CapturesFound>(new ApiCall(ApiOperations.FindCaptures) { Body=new FindCapturesRequest { Items=listAsked.Select(x => {
+					DateTime dateTimeExpected=CaptureJournalMatch.GetExpectedDateCreated(x);
+					return new FindCapturesRequestItemsItem { CaptureKey=CaptureKeys.Of(x).ToString("D"),PatNum=patNum,CaptureId=string.IsNullOrEmpty(x.CaptureId) ? null : x.CaptureId,
+						DateCreated=dateTimeExpected.Year<1880 ? null : PracticeClock.ToApi(dateTimeExpected) };
+				}).ToList() } }).Value;
+				if(capturesFound.Items.Count!=listAsked.Count) {//one for each, in the same order
+					throw OpenPmsDentalBusiness.Api.Rows.ApiRowValues.MakeInvalidAnswer(ApiOperations.FindCaptures.OperationId,"Items");
+				}
+				for(int j=0;j<listAsked.Count;j++) {
+					CapturesFoundItemsItem item=capturesFound.Items[j];
+					if(item.State=="Filed" && item.PatNum==patNum && item.DocNum>0) {
+						dictFiled[listAsked[j]]=(item.DocNum.Value,item.FoundBy=="DateCreated" ? "time" : "captureId");
+					}
+				}
+			}
+			return dictFiled;
+		}
+
 		public bool IsAuthorized(EnumPermType permType,DateTime date,out string message) {
 			string messageRefused="";
 			bool isAuthorized=Security.IsAuthorized(permType,date,actionNotAuthorized:text => messageRefused=text);
@@ -115,7 +152,7 @@ namespace ImagingCapture.Recovery {
 		}
 
 		public List<SecurityLog> GetSetupLogEntries(long imagingDeviceNum) {
-			return SecurityLogs.Refresh(0,new List<EnumPermType> { EnumPermType.Setup },imagingDeviceNum).ToList();
+			return ImagingCapture.Settings.CaptureChecksRouted.GetSetupLogEntries(imagingDeviceNum);
 		}
 
 		public void MakeLogEntry(EnumPermType permType,long patNum,string logText,long fKey) {

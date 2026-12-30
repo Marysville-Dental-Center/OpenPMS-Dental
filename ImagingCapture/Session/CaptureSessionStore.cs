@@ -72,7 +72,7 @@ namespace ImagingCapture.Session {
 		}
 
 		public List<SecurityLog> GetSetupLogEntries(long imagingDeviceNum) {
-			return SecurityLogs.Refresh(0,new List<EnumPermType> { EnumPermType.Setup },imagingDeviceNum).ToList();
+			return ImagingCapture.Settings.CaptureChecksRouted.GetSetupLogEntries(imagingDeviceNum);
 		}
 
 		public void MakeLogEntry(EnumPermType permType,long patNum,string logText,long fKey) {

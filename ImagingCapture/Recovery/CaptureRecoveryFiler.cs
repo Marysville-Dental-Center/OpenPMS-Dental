@@ -556,6 +556,13 @@ namespace ImagingCapture.Recovery {
 			how="";
 			error="";
 			try {
+				if(Store is ICaptureFinder captureFinder && captureFinder.IsFinding) {//READS-IMAGES
+					if(captureFinder.FindFiled(new[] { entry },patient.PatNum).TryGetValue(entry,out (long docNum,string how) filed)) {
+						document=new Document { DocNum=filed.docNum,PatNum=patient.PatNum };
+						how=filed.how;
+					}
+					return true;
+				}
 				List<Document> listDocuments=Store.GetPatientDocuments(patient.PatNum)??new List<Document>();
 				List<SecurityLog> listSecurityLogs=Store.GetImageCreateLogEntries(patient.PatNum,
 					CaptureJournalMatch.GetDocNumsToCheck(new[] { entry },listDocuments))??new List<SecurityLog>();

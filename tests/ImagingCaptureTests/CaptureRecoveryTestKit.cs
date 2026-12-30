@@ -15,7 +15,11 @@ using OpenPmsDentalBusiness;
 namespace ImagingCapture.Tests {
 	///<summary>ICaptureRecoveryStore for the quarantine tests: patients, mounts, slots and documents in memory, denied permissions, and every
 	///security-log entry written.</summary>
-	internal sealed class FakeCaptureRecoveryStore:ICaptureRecoveryStore {
+	internal sealed class FakeCaptureRecoveryStore:ICaptureRecoveryStore,ICaptureFinder {
+		///<summary>READS-IMAGES: as with the OpenPMS API, which says itself what is filed. Null: from the patient's documents.</summary>
+		public Func<IReadOnlyList<CaptureFileEntry>,long,Dictionary<CaptureFileEntry,(long docNum,string how)>> FuncFind;
+		public bool IsFinding => FuncFind!=null;
+		public Dictionary<CaptureFileEntry,(long docNum,string how)> FindFiled(IReadOnlyList<CaptureFileEntry> listEntries,long patNum) => FuncFind(listEntries,patNum);
 		public readonly Dictionary<long,Patient> DictPatients=new Dictionary<long,Patient>();
 		public readonly Dictionary<long,Mount> DictMounts=new Dictionary<long,Mount>();
 		public readonly Dictionary<long,List<MountItem>> DictMountItems=new Dictionary<long,List<MountItem>>();

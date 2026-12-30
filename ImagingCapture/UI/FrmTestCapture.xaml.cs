@@ -147,7 +147,7 @@ namespace ImagingCapture.UI {
 			try {
 				//Setup, with FKey=ImagingDeviceNum: the capture session looks up the latest record for the device made on any computer, and matches
 				//its driver version and image settings (design 9.3, owner decision 2026-11-01).
-				SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,record.ToLogText(),record.ImagingDeviceNum,DateTime.MinValue);
+				Settings.CaptureChecksRouted.MakeSetupLogEntry(record.ToLogText(),record.ImagingDeviceNum);
 			}
 			catch(Exception ex) {
 				MsgBox.Show(Lang.g(this,"The verification record could not be written:")+" "+ex.Message);

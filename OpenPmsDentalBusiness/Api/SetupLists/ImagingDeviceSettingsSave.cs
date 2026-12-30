@@ -8,8 +8,18 @@ using System.Linq;
 using DbImagingDeviceSettings=OpenPmsDentalBusiness.ImagingDeviceSettings;
 
 namespace OpenPmsDentalBusiness.Api.SetupLists {
-	///<summary>ImagingDeviceSettings.Save, once routed.</summary>
+	///<summary>ImagingDeviceSettings.Save and GetForDevice, once routed.</summary>
 	public static class ImagingDeviceSettingsSave {
+		///<summary>The rows of the device, in the order they were added. Throws ApiException when they cannot be read.</summary>
+		public static List<ImagingDeviceSetting> GetForDevice(long imagingDeviceNum) {
+			if(imagingDeviceNum<=0) {
+				return new List<ImagingDeviceSetting>();
+			}
+			return SetupListCalls.Send<ApiImagingDeviceSettings>(new ApiCall(ApiOperations.GetImagingDeviceSettings) { PathValues=SetupListCalls.Path(nameof(ImagingDevice.ImagingDeviceNum),imagingDeviceNum) }).Value!
+				.Items.Select(x => new ImagingDeviceSetting { ImagingDeviceSettingNum=x.ImagingDeviceSettingNum,ImagingDeviceNum=imagingDeviceNum,SettingKey=x.SettingKey,SettingValue=x.SettingValue,
+					DateTEdit=x.DateTEdit==null ? DateTime.MinValue : PracticeClock.FromApi(x.DateTEdit.Value) }).ToList();
+		}
+
 		///<summary>Replaces the device's settings. signatureLoaded, the signature of the rows the window loaded, is the API's ETag. Throws an
 		///ApplicationException with the words Capture settings knows (TEXT_CHANGED), and with the API's own for any other refusal, as that
 		///window shows an ApplicationException and stays open.</summary>

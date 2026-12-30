@@ -265,7 +265,16 @@ namespace ImagingCapture.Recovery {
 			}
 			long patNum=SessionPatient.PatNum;
 			List<CaptureFileEntry> listOwn=listEntries.Where(x => x.PatNum==patNum).ToList();
-			if(listOwn.Count>0) {
+			if(listOwn.Count>0 && _services.Store is ICaptureFinder captureFinder && captureFinder.IsFinding) {//READS-IMAGES
+				try {
+					Dictionary<CaptureFileEntry,(long docNum,string how)> dictFiled=captureFinder.FindFiled(listOwn,patNum);
+					listOwn.Where(x => !dictFiled.ContainsKey(x)).ToList().ForEach(x => Items.Add(CreateItem(x,SessionPatient.GetNameLF(),true)));
+				}
+				catch(Exception ex) {//as below: nothing of the patient is offered for Assign
+					ErrorText="The patient's documents could not be read, so the missing captures cannot be found: "+ex.Message;
+				}
+			}
+			else if(listOwn.Count>0) {
 				List<Document> listDocuments;
 				List<SecurityLog> listSecurityLogs;
 				try {

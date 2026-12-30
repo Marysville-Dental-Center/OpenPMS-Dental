@@ -367,6 +367,24 @@ namespace ImagingCapture.Tests {
 			StringAssert.Contains(model.ErrorText,"cannot be found");
 		}
 
+		///<summary>READS-IMAGES: the OpenPMS API says which copies have their image; the patient's documents and the security log are not read.</summary>
+		[TestMethod]
+		public void Recover_WhatIsFiledIsAskedFor_AndWithoutAnAnswerNothingIsOffered() {
+			CaptureFileEntry entryMissing=_harness.Files.Journal(RecoveryFiles.SessionFields(captureId:"cap-1"),_receivedAt);
+			_harness.Files.Journal(RecoveryFiles.SessionFields(captureId:"cap-2"),_receivedAt.AddMinutes(1));
+			_harness.Store.FuncFind=(listEntries,patNum) => {
+				Assert.AreEqual(42L,patNum);
+				return listEntries.Where(x => x.CaptureId=="cap-2").ToDictionary(x => x,x => (900L,"captureId"));
+			};
+			CaptureRecoveryModel model=Model(CaptureRecoveryView.Journal,_harness.PatientJane);
+			Assert.AreEqual(entryMissing.ImagePath,model.Items.Single().Entry.ImagePath);
+			Assert.IsTrue(model.Items.Single().IsAssignOffered);
+			_harness.Store.FuncFind=(listEntries,patNum) => throw new InvalidOperationException("no answer");
+			model=Model(CaptureRecoveryView.Journal,_harness.PatientJane);
+			Assert.AreEqual(0,model.Items.Count);
+			StringAssert.Contains(model.ErrorText,"cannot be found");
+		}
+
 		[TestMethod]
 		public void Journal_OutsideASession_EveryCopyReassignOnly() {
 			_harness.Files.Journal(RecoveryFiles.SessionFields(),_receivedAt);

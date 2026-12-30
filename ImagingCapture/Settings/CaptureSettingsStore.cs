@@ -29,10 +29,14 @@ namespace ImagingCapture.Settings {
 		}
 
 		public List<SecurityLog> GetSetupLogEntries(long imagingDeviceNum) {
-			return SecurityLogs.Refresh(0,new List<EnumPermType> { EnumPermType.Setup },imagingDeviceNum).ToList();
+			return CaptureChecksRouted.GetSetupLogEntries(imagingDeviceNum);
 		}
 
 		public void MakeLogEntry(EnumPermType permType,long patNum,string logText,long fKey) {
+			if(permType==EnumPermType.Setup && patNum==0) {
+				CaptureChecksRouted.MakeSetupLogEntry(logText,fKey);
+				return;
+			}
 			SecurityLogs.MakeLogEntry(permType,patNum,logText,fKey,DateTime.MinValue);
 		}
 

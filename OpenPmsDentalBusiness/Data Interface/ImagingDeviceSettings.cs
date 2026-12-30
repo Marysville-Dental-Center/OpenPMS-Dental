@@ -42,6 +42,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<ImagingDeviceSetting>>(MethodBase.GetCurrentMethod(),imagingDeviceNum);
 			}
+			if(Api.ImagesArea.ImageFiles.IsOn) {//READS-IMAGES
+				return Api.SetupLists.ImagingDeviceSettingsSave.GetForDevice(imagingDeviceNum);
+			}
 			using(MySqlConnection mySqlConnection=OpenConnection()) {
 				return SelectForDevice(mySqlConnection,imagingDeviceNum);
 			}
