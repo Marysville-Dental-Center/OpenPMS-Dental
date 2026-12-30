@@ -1,7 +1,9 @@
 // READS-INS, piece 7 (docs/port-notes/READS-INS.md): what the window of a request for benefits (270) and its answer (271) shows, from the OpenPMS API or from the database.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
+using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using OpenPmsDentalBusiness.Api.ClaimsArea;
 using OpenPmsDentalBusiness.Api.PatientsArea;
@@ -22,6 +24,10 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 		public string AnswerText { get; private set; }="";
 		///<summary>The clearinghouse's own page with the benefits. Empty: none.</summary>
 		public string Page { get; private set; }="";
+		///<summary>The dates of the coverage that the answer names, as the API reads them. Null: read from the database, or no answer that can be read; the window takes them out of the message then.</summary>
+		public List<DTP271>? SubscriberDates { get; private set; }
+		///<summary>Whether the answer has the plan's own group number, as the API compares them. Null: not said, so the window compares.</summary>
+		public bool? IsGroupNumMatch { get; private set; }
 		public string GroupNum { get; private set; }="";
 		public string CarrierName { get; private set; }="";
 		///<summary>Whom the request is about. An old one names nobody and was for the subscriber.</summary>
@@ -43,6 +49,8 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 				benefitRequestData.ETag=etransEditRead.Etrans.ETag;
 				benefitRequestData.Answer=etransEditRead.Ack?.Row;
 				benefitRequestData.AnswerText=etransEditRead.Ack?.MessageText??"";
+				benefitRequestData.SubscriberDates=etransEditRead.BenefitAnswer?.SubscriberDates.Select(ToSegment).ToList();
+				benefitRequestData.IsGroupNumMatch=etransEditRead.BenefitAnswer?.IsGroupNumMatch;
 				if(benefitRequestData.HasPage()) {
 					benefitRequestData.Page=ReadPage(benefitRequestData.Answer!.AckEtransNum);
 				}
@@ -59,6 +67,12 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 			}
 			benefitRequestData.ReadNames(planNum,patNumSubscriber);
 			return benefitRequestData;
+		}
+
+		///<summary>As the message has it. One without a date has none here either.</summary>
+		private static DTP271 ToSegment(EtransBenefitAnswerSubscriberDatesItem item) {
+			string ToText(DateOnly? date) => date?.ToString("yyyyMMdd",CultureInfo.InvariantCulture)??"";
+			return new DTP271(new X12Segment("DTP*"+item.Qualifier+"*"+(item.DateTo==null ? "D8*"+ToText(item.DateFrom) : "RD8*"+ToText(item.DateFrom)+"-"+ToText(item.DateTo)),new X12Separators()));
 		}
 
 		private void ReadNames(long planNum,long patNumSubscriber) {

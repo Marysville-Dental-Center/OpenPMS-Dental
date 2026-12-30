@@ -109,7 +109,7 @@ namespace OpenPmsApi.Tests {
 		}
 
 		private static JsonObject MakeEdit(Etrans etrans,string text,Etrans? etransAck,string textAck) {
-			return new JsonObject { ["Etrans"]=ToText(etrans,text),["Ack"]=etransAck==null ? null : ToText(etransAck,textAck),["Claim"]=null,["IsClaimGone"]=false,["HasErasNotListed"]=false,
+			return new JsonObject { ["Etrans"]=ToText(etrans,text),["Ack"]=etransAck==null ? null : ToText(etransAck,textAck),["Claim"]=null,["BenefitAnswer"]=null,["IsClaimGone"]=false,["HasErasNotListed"]=false,
 				["Covers"]=new JsonObject { ["PatNums"]=new JsonArray(_patNumChild) } };
 		}
 
@@ -157,6 +157,23 @@ namespace OpenPmsApi.Tests {
 			StringAssert.Contains(arrayTexts[0],": Sampleton, Kim|Sample note|GRP7|GRP100|"+PAGE+"|The request|ISA*");
 			Assert.IsTrue(arrayTexts[0].Split('\n').Length>4,"the lists: "+arrayTexts[0]);
 			Assert.AreEqual(arrayTexts[0],arrayTexts[1]);
+		}
+
+		///<summary>What the API has read out of the answer goes before the window's own reading of the message.</summary>
+		[TestMethod]
+		public void TheDatesAndTheGroupNumber_AreTheApis_WhenItSaysThem() {
+			foreach(bool isMatch in new[] { true,false }) {
+				using ListWindowRig rig=MakeRig(isApi:true);
+				JsonObject jsonObjectEdit=MakeEdit(_etransRequest,"The request",_etransAnswer,Get271());
+				jsonObjectEdit["BenefitAnswer"]=new JsonObject { ["IsGroupNumMatch"]=isMatch,["SubscriberDates"]=new JsonArray(new JsonObject { ["Qualifier"]="347",["DateFrom"]="2026-12-31",["DateTo"]=null },
+					new JsonObject { ["Qualifier"]="291",["DateFrom"]="2026-01-01",["DateTo"]="2026-12-31" },new JsonObject { ["Qualifier"]="346",["DateFrom"]=null,["DateTo"]=null }) };
+				rig.Kit!.Api.Documents["/etranss/"+_etransRequest.EtransNum+"/Edit"]=jsonObjectEdit;
+				string end=new DateTime(2026,12,31).ToShortDateString();
+				InWindow(MakeWindow,LOAD,form => {
+					CollectionAssert.AreEqual(new[] { end+"|Plan End",new DateTime(2026,1,1).ToShortDateString()+"-"+end+"|Plan","|Plan Begin" },GetRows(WindowRig.Get<GridOD>(form,"gridDates")));
+					Assert.AreEqual(isMatch ? "" : "Mismatched group number.",WindowRig.Get<ErrorProvider>(form,"errorProviderGroupNum").GetError(WindowRig.Get<Control>(form,"textCurrentGroupNum")));
+				});
+			}
 		}
 
 		private static List<DTP271> MakeDates(params string[] arrayDates) {

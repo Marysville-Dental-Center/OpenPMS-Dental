@@ -11,6 +11,7 @@ using OpenPmsDental.UI;
 using CodeBase;
 using System.Linq;
 using OpenPmsDentalBusiness.Eclaims;
+using OpenPmsDentalBusiness.Api.ClaimsArea;
 using OpenPmsDentalBusiness.Api.InsuranceSetup;
 
 namespace OpenPmsDental {
@@ -88,10 +89,10 @@ namespace OpenPmsDental {
 			}
 			ListDTP271s=new List<DTP271>();
 			if(_x271 != null) {
-				ListDTP271s=_x271.GetListDtpSubscriber();
+				ListDTP271s=_benefitRequestData.SubscriberDates??_x271.GetListDtpSubscriber();
 				textResponseGroupNum.Text=_x271.GetGroupNum();
 			}
-			if(textCurrentGroupNum.Text!=textResponseGroupNum.Text) {
+			if(!(_benefitRequestData.IsGroupNumMatch??(textCurrentGroupNum.Text==textResponseGroupNum.Text))) {
 				errorProviderGroupNum.SetError(textCurrentGroupNum,Lan.g(this,"Mismatched group number."));
 			}
 			radioBenefitSendsPat.Checked=(!_isConinsuranceInverted);
@@ -347,17 +348,35 @@ namespace OpenPmsDental {
 		}
 
 		private void butShowRequest_Click(object sender,EventArgs e) {
-			_messageShown??=new MessageShown(_msgText,EtransCur);
+			_messageShown??=new MessageShown(_msgText,EtransCur,funcReadForPrint:GetReaderForPrint(isAnswer:false));
 			_messageShown.Open(this);
 		}
 
 		private void butShowResponse_Click(object sender,EventArgs e) {
-			_messageShownAck??=new MessageShown(_msgTextAck,EtransCur);
+			_messageShownAck??=new MessageShown(_msgTextAck,EtransCur,funcReadForPrint:GetReaderForPrint(isAnswer:true));
 			_messageShownAck.Open(this);
 		}
 
-		///<summary>The request as it was sent, read at the click. Still from the database, also when the window is read through the OpenPMS API.</summary>
+		///<summary>Null: read from the database, so what the window has is what is printed.</summary>
+		private Func<string> GetReaderForPrint(bool isAnswer) {
+			if(_benefitRequestData.ETag==null) {
+				return null;
+			}
+			long etransNum=EtransCur.EtransNum;
+			return () => {
+				EtransEditRead etransEditRead=EtransEditReads.ReadForPrint(etransNum);
+				return (isAnswer ? etransEditRead.Ack??throw EtransEditReads.MakeGone() : etransEditRead.Etrans).MessageText;
+			};
+		}
+
+		///<summary>The request as it was sent, read at the click. Null: it could not be read, which was said.</summary>
 		private string GetRequestToSend() {
+			Func<string> funcRead=GetReaderForPrint(isAnswer:false);
+			if(funcRead!=null) {
+				string request=null;
+				InsuranceReadsL.TryRead(this,() => request=funcRead());
+				return request;
+			}
 			return EtransMessageTexts.GetMessageText(EtransCur.EtransMessageTextNum);
 		}
 
@@ -375,6 +394,9 @@ namespace OpenPmsDental {
 			}
 			if(isClaimConnect && isClaimsAreaTheApis && string.IsNullOrEmpty(_htmlResponse)) {
 				string requestToSend=GetRequestToSend();
+				if(requestToSend==null) {
+					return;
+				}
 				string html=null;
 				try {
 					ClaimL.RunWaiting(Lan.g(this,"Asking ClaimConnect for the benefits page..."),true,null,
