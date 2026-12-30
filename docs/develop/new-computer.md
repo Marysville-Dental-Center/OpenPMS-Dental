@@ -38,7 +38,11 @@ port=3306
 sql_mode=
 default-storage-engine=MyISAM
 max_allowed_packet=40M
+table_open_cache=12000
+table_definition_cache=20000
 ```
+
+The last two are for the tests: each has databases of its own with some 400 tables, and with MariaDB's default of 2,000 open tables two or three runs at once open the same tables again and again, five to twenty times slower. `SHOW GLOBAL STATUS LIKE 'Opened_tables'` tells: it should hardly rise during a run. Not higher than half of `SELECT @@open_files_limit` less some thousands: the tables are MyISAM, each open one is two files, and at the limit tests fail with "Too many open files".
 
 The installer also makes a rule in the Windows firewall that lets others in. It isn't needed; switch it off, so that it does no harm if `bind-address` is ever lost:
 
