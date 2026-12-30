@@ -38,8 +38,8 @@ every window, message box, grid, printout and stored text where staff meet an in
 
 ## 3. Record kinds: the new ones
 
-NAMES' kinds and names stay (record-names.md section 4). NAMES-2 adds these kinds to the program's `RecordKind` (the program's only; the
-OpenPMS API's `RecordReference.Kind` is not changed, and a reference from the API with one of these kinds is read as any other):
+NAMES' kinds and names stay (record-names.md section 4). NAMES-2 adds these kinds to the program's `RecordKind`. The
+OpenPMS API's `RecordKind` has them too (an image is its `Document`), and a reference from the API with one of these kinds is read as any other:
 
 | Kind | Reference word | Named as | Seen by (`GetPermissionsToSee`) |
 |---|---|---|---|

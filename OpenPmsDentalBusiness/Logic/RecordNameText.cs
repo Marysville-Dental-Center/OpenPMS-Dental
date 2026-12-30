@@ -124,9 +124,7 @@ namespace OpenPmsDentalBusiness {
 			}
 			string text=textSearched??"";
 			foreach((string? kind,long num,string? words,string? name,bool? withheld) in enumerableApi.Take(ApiReferencesMax)) {
-				if(num<=0 || string.IsNullOrEmpty(kind) || !Enum.TryParse(kind,ignoreCase:false,out RecordKind recordKind) || !Enum.IsDefined(typeof(RecordKind),recordKind)
-					|| kind!.Any(x => !char.IsLetter(x)))
-				{
+				if(num<=0 || !RecordNames.TryGetKindOfApi(kind,out RecordKind recordKind)) {
 					continue;
 				}
 				bool isWithheld=withheld==true;

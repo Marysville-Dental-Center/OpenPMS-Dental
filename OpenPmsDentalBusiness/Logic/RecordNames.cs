@@ -62,12 +62,25 @@ namespace OpenPmsDentalBusiness {
 		///no name of its own. Name is then null.</summary>
 		public bool IsWithheld { get; }
 
-		public RecordReference(RecordKind recordKind,long num,string text="",string? name=null,bool isWithheld=false) {
+		///<summary>READS-SIGNALS: beside Name, where the API says them: for a narrow place, without its leading words, its patient (0: none was said), and that it isn't there any more.</summary>
+		public string? NameShort { get; }
+		public string? Subject { get; }
+		public long PatNum { get; }
+		public bool IsGone { get; }
+
+		public RecordReference(RecordKind recordKind,long num,string text="",string? name=null,bool isWithheld=false,string? nameShort=null,string? subject=null,long patNum=0,bool isGone=false) {
 			Kind=recordKind;
 			Num=num;
 			Text=text??"";
 			IsWithheld=isWithheld;
 			Name=isWithheld || string.IsNullOrEmpty(name) ? null : name;
+			if(Name==null) {
+				return;
+			}
+			NameShort=string.IsNullOrEmpty(nameShort) ? null : nameShort;
+			Subject=string.IsNullOrEmpty(subject) ? null : subject;
+			PatNum=patNum;
+			IsGone=isGone;
 		}
 	}
 
@@ -84,7 +97,7 @@ namespace OpenPmsDentalBusiness {
 		///<summary>For a list's row after its title ("An unpaid claim needs a follow-up: Sampleton, Alex, 06/10/2026, Example Dental Benefits"): the
 		///short name without its leading words.</summary>
 		public string Subject { get; }
-		///<summary>NAMES-API: named by the OpenPMS API (RecordReference.Name), not read from the practice database; its PatNum is then 0.</summary>
+		///<summary>NAMES-API: named by the OpenPMS API (RecordReference.Name), not read from the practice database; its PatNum is then 0 unless the answer says it.</summary>
 		public bool IsNamedByApi { get; }
 		///<summary>NAMES-WITHHELD: the clinic of the record the program read (a claim's, a patient's, a procedure's, an appointment's, a payment's; a
 		///delivery's or a mailing's that of its claim), for the clinic rule (RecordNames.HideUnseen); null for a kind without one or a name the API
@@ -195,8 +208,18 @@ namespace OpenPmsDentalBusiness {
 			if(string.IsNullOrEmpty(name)) {
 				return null;
 			}
-			bool isFound=!name.StartsWith("a deleted ",StringComparison.OrdinalIgnoreCase);
-			return new RecordName(recordReference.Kind,recordReference.Num,name,name,isFound,patNum:0,subject:GetApiSubject(name),isNamedByApi:true);
+			bool isFound=!recordReference.IsGone && !name.StartsWith("a deleted ",StringComparison.OrdinalIgnoreCase);
+			string nameShort=recordReference.NameShort??name;
+			return new RecordName(recordReference.Kind,recordReference.Num,nameShort,name,isFound,isFound ? recordReference.PatNum : 0,recordReference.Subject??GetApiSubject(nameShort),isNamedByApi:true);
+		}
+
+		///<summary>The word of the OpenPMS API's RecordKind: the program's own, but for an image, which is a document there.</summary>
+		public static string GetApiKind(RecordKind recordKind) => recordKind==RecordKind.Image ? "Document" : recordKind.ToString();
+
+		///<summary>False for a kind that the program does not know, whose words stay as they are.</summary>
+		public static bool TryGetKindOfApi(string? kind,out RecordKind recordKind) {
+			recordKind=RecordKind.Image;
+			return kind=="Document" || (!string.IsNullOrEmpty(kind) && kind!.All(x => char.IsAsciiLetter(x)) && Enum.TryParse(kind,ignoreCase:false,out recordKind) && Enum.IsDefined(typeof(RecordKind),recordKind));
 		}
 
 		///<summary>An API name without its leading words, for a list's row after its title, as the program's own names have it: "the claim of

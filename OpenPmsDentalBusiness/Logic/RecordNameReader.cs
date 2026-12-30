@@ -12,12 +12,19 @@ namespace OpenPmsDentalBusiness {
 		///<summary>The most records named on one screen; more are left with their numbers (an alert list is at most a few hundred rows).</summary>
 		public const int MaxRecords=500;
 
-		///<summary>READS-MAIN: asks the OpenPMS API for the names of all the records of a screen at once. It names each as this user may see it and says which names it withholds, so nothing is hidden here once
-		///more. Null, and the names are read here, until the program's client has the operation (docs/port-notes/READS-SIGNALS.md).</summary>
+		///<summary>Tests only: answers in place of the OpenPMS API.</summary>
 		public static Func<IReadOnlyList<(RecordKind kind,long num)>,IEnumerable<Api.ApiRecordReference>>? FuncAskApi { get; set; }
 
+		///<summary>READS-SIGNALS: getRecordNames, one question for all the records of a screen. The API names each as this user may see it and says which names it withholds, so nothing is hidden here once more.
+		///</summary>
+		private static IEnumerable<Api.ApiRecordReference> AskApi(List<(RecordKind kind,long num)> listRecords) {
+			return Api.SetupLists.SetupListCalls.Send<Api.ReferenceRecordNames>(new Api.ApiCall(Api.ApiOperations.GetRecordNames) {
+				Body=new Api.ReferenceRecordNameRequest { Records=listRecords.ConvertAll(x => new Api.ReferenceRecordNameRequestRecordsItem { Kind=RecordNames.GetApiKind(x.kind),Num=x.num }) } }).Value!.References;
+		}
+
+		///<summary>Null: the names are read from the database.</summary>
 		private static RecordNameBook? ReadFromApi(IEnumerable<(RecordKind kind,long num)> enumerableRecords) {
-			if(FuncAskApi==null || !Api.ApiRouting.IsReadOn()) {
+			if(!Api.ApiRouting.IsReadOn()) {
 				return null;
 			}
 			List<(RecordKind kind,long num)> listRecords=enumerableRecords.Where(x => x.num>0).Distinct().Take(MaxRecords).ToList();
@@ -25,7 +32,7 @@ namespace OpenPmsDentalBusiness {
 				return new RecordNameBook();
 			}
 			try {
-				return Api.TasksArea.TaskReferenceNames.GetBook(FuncAskApi(listRecords));
+				return Api.TasksArea.TaskReferenceNames.GetBook(FuncAskApi?.Invoke(listRecords)??AskApi(listRecords));
 			}
 			catch(Exception ex) when(!(ex is OutOfMemoryException)) {//as Try: the numbers stay
 				Logger.WriteLine("NAMES: the names could not be asked for: "+ex.GetType().Name,"RecordNames");

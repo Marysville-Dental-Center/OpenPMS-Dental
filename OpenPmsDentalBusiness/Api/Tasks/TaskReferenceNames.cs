@@ -18,11 +18,12 @@ namespace OpenPmsDentalBusiness.Api.TasksArea {
 		public static RecordNameBook GetBook(IEnumerable<ApiRecordReference>? references) {
 			RecordNameBook recordNameBook=new RecordNameBook();
 			foreach(ApiRecordReference apiRecordReference in (references??Enumerable.Empty<ApiRecordReference>()).Where(x => x!=null && x.Num>0)) {
-				if(string.IsNullOrEmpty(apiRecordReference.Kind) || !apiRecordReference.Kind.All(x => char.IsAsciiLetter(x)) || !Enum.TryParse(apiRecordReference.Kind,ignoreCase:false,out RecordKind recordKind)) {
+				if(!RecordNames.TryGetKindOfApi(apiRecordReference.Kind,out RecordKind recordKind)) {
 					continue;
 				}
 				bool isWithheld=apiRecordReference.Withheld==true;
-				RecordName? recordName=RecordNames.GetFromApi(new RecordReference(recordKind,apiRecordReference.Num,"",isWithheld ? null : RecordNameText.GetApiName(apiRecordReference.Name),isWithheld));
+				RecordName? recordName=RecordNames.GetFromApi(new RecordReference(recordKind,apiRecordReference.Num,"",isWithheld ? null : RecordNameText.GetApiName(apiRecordReference.Name),isWithheld,
+					RecordNameText.GetApiName(apiRecordReference.Short),RecordNameText.GetApiName(apiRecordReference.Subject),Math.Max(0,apiRecordReference.PatNum??0),apiRecordReference.IsGone==true));
 				if(recordName!=null && (isWithheld || recordNameBook.Get(recordKind,apiRecordReference.Num)==null)) {//withheld wins
 					recordNameBook.Add(recordName);
 				}

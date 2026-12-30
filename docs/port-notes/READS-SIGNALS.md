@@ -50,9 +50,13 @@ A refresh signal is a row in `signalod` that says what changed; every program as
 
 A task or an alert whose patient or appointment is gone says so; going there ended in an error.
 
-## Still to come
+## The names of records
 
-- **The names of records** in refusals, alerts and texts ("claim #456"): `RecordNameReader` asks once for all names of a screen (`FuncAskApi`) as soon as the client has `getRecordNames`; what an answer names itself (alerts, runs, refusals, tasks) is used first. It is shown as it comes: a name that is withheld as "the claim", one that is gone as "a deleted claim". Until then its readers ask the database.
+In refusals, alerts and texts ("claim #456") what the answer itself names is used first (alerts, runs, refusals, tasks). For the rest of a screen `RecordNameReader` asks once, by `getRecordNames`, up to 500 records.
+
+- A name is shown as it comes, short in a list and whole elsewhere: one that is withheld as "the claim", one that is gone as "a deleted claim". The API leaves names out by the user's rights and clinics, so nothing is hidden here once more.
+- Without an answer the numbers stay.
+- An image is a `Document` there.
 
 ## Tests
 

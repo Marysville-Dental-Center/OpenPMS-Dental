@@ -93,6 +93,27 @@ namespace OpenPmsApi.Tests {
 			}
 		}
 
+		///<summary>getRecordNames: the kinds in the API's words, the short name for a list, whose record it is, and one that is gone.</summary>
+		[TestMethod]
+		public void TheNamesOfAScreen_ComeWithTheirShortForm_AndAnImageIsADocument() {
+			_kit.Server.FuncRaw=x => !x.PathAndQuery.EndsWith("/records/Names",StringComparison.Ordinal) ? null : new FakeRawAnswer { Body=Encoding.UTF8.GetBytes(new JsonObject { ["References"]=new JsonArray(
+				new JsonObject { ["Kind"]="Claim",["Num"]=6,["Text"]="claim #6",["Name"]="the claim of Sampleton, Alex, 06/10/2026, Example Dental Benefits (primary), $412.00, Sent 06/12/2026",
+					["Short"]="the claim of Sampleton, Alex, 06/10/2026, Example Dental Benefits",["Subject"]="Sampleton, Alex, 06/10/2026, Example Dental Benefits",["PatNum"]=5 },
+				new JsonObject { ["Kind"]="Document",["Num"]=40,["Text"]="image #40",["Name"]="Bitewing, 12/01/2026",["Short"]="Bitewing, 12/01/2026",["Subject"]="Bitewing, 12/01/2026",["PatNum"]=5 },
+				new JsonObject { ["Kind"]="Task",["Num"]=88,["Text"]="task #88",["Name"]="a deleted task",["Short"]="a deleted task",["Subject"]="a deleted task",["IsGone"]=true }) }.ToJsonString()) };
+			B.RecordNameBook recordNameBook=B.RecordNameReader.ReadAsSeen(new[] { (B.RecordKind.Claim,6L),(B.RecordKind.Image,40L),(B.RecordKind.Task,88L) });
+			CollectionAssert.AreEqual(new[] { "POST /records/Names" },_kit.TakeRequests());
+			B.RecordName recordName=recordNameBook.Get(B.RecordKind.Claim,6)!;
+			StringAssert.EndsWith(recordName.Full,"Sent 06/12/2026");
+			StringAssert.EndsWith(recordName.Short,"Example Dental Benefits");
+			Assert.AreEqual("Sampleton, Alex, 06/10/2026, Example Dental Benefits",recordName.Subject);
+			Assert.AreEqual((5L,true),(recordName.PatNum,recordName.IsFound));
+			Assert.AreEqual("Bitewing, 12/01/2026",recordNameBook.Get(B.RecordKind.Image,40)!.Full);
+			Assert.IsFalse(recordNameBook.Get(B.RecordKind.Task,88)!.IsFound);
+			Assert.AreEqual("Document,Mount",B.RecordNames.GetApiKind(B.RecordKind.Image)+","+B.RecordNames.GetApiKind(B.RecordKind.Mount));
+			Assert.IsFalse(B.RecordNames.TryGetKindOfApi("Spaceship",out _));
+		}
+
 		///<summary>The lights at the start, one that an event named, and the Manage module's list.</summary>
 		[TestMethod]
 		public void TheMessagesOfTheLights_AreAskedForAsEachPlaceNeedsThem() {
