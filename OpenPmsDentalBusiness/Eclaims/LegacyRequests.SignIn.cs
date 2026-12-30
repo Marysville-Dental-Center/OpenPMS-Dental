@@ -39,9 +39,9 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		public static Func<bool>? FuncIsWithSignInForTests { get; set; }
 
 		///<summary>Whether a connection signs in with what the API answers to its begin; false: with the clearinghouse's row, as before.
-		///STAND-IN until beginLegacyRequest.WithSignIn is in the client (Api/LegacySignInStandIn.cs): then IsFileOfApi(), for whoever gives the sign-in makes the texts too. Throws ODException as IsUsed does.</summary>
+		///As IsFileOfApi, for whoever gives the sign-in makes the texts too. Throws ODException as IsUsed does.</summary>
 		public static bool IsWithSignIn() {
-			return FuncIsWithSignInForTests?.Invoke()??false;
+			return FuncIsWithSignInForTests?.Invoke()??IsFileOfApi();
 		}
 
 		///<summary>A new row: the clearinghouse for the clinic with the begin's connection and sign-in over it. The one that is given stays as it is: it may be the list in memory's. An answer without
