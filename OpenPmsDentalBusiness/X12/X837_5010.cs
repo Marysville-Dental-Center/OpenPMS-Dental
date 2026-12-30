@@ -3079,6 +3079,10 @@ namespace OpenPmsDentalBusiness
 				}
 				Carrier otherCarrier=Carriers.GetCarrier(insPlan2.CarrierNum);
 				X12Validate.Carrier(otherCarrier,strb,"Other Insurance ");//Carrier 2 validation
+				if(subsOrPatID.Length>1 && !X12Validate.HasText(subsOrPatID)) {
+					Comma(strb);
+					strb.Append(GetTextSubscriberID(patient,otherCarrier,subsOrPatID!=sub2.SubscriberID));
+				}
 				if(!IsDentiCal(clearinghouseClin) && !X12Validate.HasText(otherCarrier.CarrierName)) {
 					Warn("Other Insurance Carrier Name is missing: its payer ID is sent as the name");
 				}
@@ -3115,6 +3119,10 @@ namespace OpenPmsDentalBusiness
 			if(subsOrPatID.Length<2) {
 				Comma(strb);
 				strb.Append("SubscriberID");
+			}
+			else if(!X12Validate.HasText(subsOrPatID.Replace("-",""))) {//The dash is taken out when X12 is generated.
+				Comma(strb);
+				strb.Append(GetTextSubscriberID(patient,carrier,subsOrPatID!=sub.SubscriberID));
 			}
 			Patient subscriber=Patients.GetPat(sub.Subscriber);
 			if(subscriber.PatNum!=patient.PatNum) {//Patient address is validated below, so we only need to check if subscriber is not the patient.
@@ -3521,6 +3529,11 @@ namespace OpenPmsDentalBusiness
 			}
 			queueItem.Warnings=warning;
 			queueItem.MissingData=strb.ToString();
+		}
+
+		///<summary>What Send Claims says of a subscriber ID that is only of characters that are not allowed: it would go out as spaces.</summary>
+		private static string GetTextSubscriberID(Patient patient,Carrier carrier,bool isPatID) {
+			return (isPatID ? "Optional Patient ID" : "Subscriber ID")+" of "+patient.GetNameFL()+" at "+carrier.CarrierName+" has no letter or digit";
 		}
 
 		public static bool HasPOBox(string address) {

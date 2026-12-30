@@ -473,6 +473,8 @@ namespace M2CLAIMFORMTests {
 		[DataRow("B","patient","LName","","Patient Last Name")]
 		[DataRow("A","claimproc","CodeSent","","Z0001 code sent to insurance")]
 		[DataRow("C","claimproc","CodeSent","  ","10001 code sent to insurance")]
+		[DataRow("A","inssub","SubscriberID","-*-","Subscriber ID of Ava Q Sampleton at Sample Mutual Dental has no letter or digit")]
+		[DataRow("B","otherInssub","SubscriberID","**","Subscriber ID of Ben T Sampleton at Sample Mutual Dental has no letter or digit")]
 		[DataRow("D","procedurelog","RevCode","  ","proc1-RevenueCode")]
 		[DataRow("A","claim","ClaimIdentifier","**","Claim identifier missing open Edit Claim window and save to fix")]
 		[DataRow("Prosthesis","procedurelog","DateOriginalProsth","0001-01-01",
@@ -484,6 +486,8 @@ namespace M2CLAIMFORMTests {
 				"subscriber" => ("patient",InsSubs.GetOne(claim.InsSubNum).Subscriber),
 				"otherSubscriber" => ("patient",InsSubs.GetOne(claim.InsSubNum2).Subscriber),
 				"patient" => ("patient",claim.PatNum),
+				"inssub" => ("inssub",claim.InsSubNum),
+				"otherInssub" => ("inssub",claim.InsSubNum2),
 				"claimproc" => ("claimproc",ClaimProcs.RefreshForClaim(claim.ClaimNum).Single(x => x.ProcNum==ProcNum(name)).ClaimProcNum),
 				"procedurelog" => ("procedurelog",ProcNum(name)),
 				_ => ("claim",claim.ClaimNum)
@@ -492,6 +496,42 @@ namespace M2CLAIMFORMTests {
 			Assert.AreEqual("",GetMissing(claimFileCase));
 			claimFileCase.FuncChanged=() => new (string,long,string,object)[] { (table,key,column,value) };
 			Assert.AreEqual(missing,GetMissing(claimFileCase));
+		}
+
+		///<summary>The preference that sends the patient's own ID in the plan: that one is looked at, for the claim's insurance and for the other one.</summary>
+		[TestMethod]
+		public void ThePatientsOwnIdWithoutALetterOrDigit_HoldsTheClaim() {
+			foreach((string name,bool isOther) in new[] { ("A",false),("B",false),("B",true) }) {
+				Claim claim=ClaimFileData.DictClaims[name];
+				PatPlan patPlan=PatPlans.Refresh(claim.PatNum).Single(x => x.InsSubNum==(isOther ? claim.InsSubNum2 : claim.InsSubNum));
+				ClaimFileCase MakeCase(string patID) => new ClaimFileCase("",name) { Settings=new Dictionary<PrefName,string> { { PrefName.EclaimsSubscIDUsesPatID,"1" } },
+					FuncChanged=() => new (string,long,string,object)[] { ("patplan",patPlan.PatPlanNum,"PatID",patID) } };
+				Assert.AreEqual("",GetMissing(MakeCase("PAT-1")));
+				Assert.AreEqual("Optional Patient ID of "+(name=="A" ? "Ava Q Sampleton at Sample Mutual Dental" : "Ben T Sampleton at "+(isOther ? "Sample Mutual Dental" : "Example Benefit Trust"))
+					+" has no letter or digit",GetMissing(MakeCase("**")));
+			}
+		}
+
+		///<summary>On the procedure or the claim, a provider of the practice or a referral.</summary>
+		[TestMethod]
+		public void AnOrderingProviderWithoutALastName_HoldsAMedicalClaim() {
+			string GetWith(string table,long key,string column,long value,params (string,long,string,object)[] arrayMore) {
+				return GetMissing(new ClaimFileCase("","C") { FuncChanged=() => arrayMore.Prepend((table,key,column,value)).ToArray() });
+			}
+			(string,long,string,object)[] arrayProvider=new (string,long,string,object)[] { ("provider",ClaimFileData.ProvNumOther,"IsNotPerson",0),("provider",ClaimFileData.ProvNumOther,"FName","Pat"),
+				("provider",ClaimFileData.ProvNumOther,"LName","*") };
+			Assert.AreEqual("Ordering prov OTHER LName for proc 10001",GetWith("procedurelog",ProcNum("C"),"ProvOrderOverride",ClaimFileData.ProvNumOther,arrayProvider));
+			Assert.AreEqual("Ordering prov OTHER LName for proc 10001, Ordering prov OTHER LName for proc ZZ901, Ordering prov OTHER LName for proc ZZ901",
+				GetWith("claim",Num("C"),"ProvOrderOverride",ClaimFileData.ProvNumOther,arrayProvider));
+			long referralNum=OpenPmsDentalBusiness.Crud.ReferralCrud.Insert(new Referral { LName="**",FName="Rae",MName="",NationalProvID="1000000061",IsDoctor=true });
+			try {
+				StringAssert.Matches(GetWith("procedurelog",ProcNum("C"),"OrderingReferralNum",referralNum),new System.Text.RegularExpressions.Regex("^Ordering prov Referral: Rae.* LName for proc 10001$"));
+				StringAssert.Matches(GetWith("claim",Num("C"),"OrderingReferralNum",referralNum),new System.Text.RegularExpressions.Regex("^(Ordering prov Referral: Rae[^,]* LName for proc [^,]*(, |$)){3}$"));
+			}
+			finally {
+				DataCore.NonQ("DELETE FROM referral WHERE ReferralNum="+POut.Long(referralNum));
+				Cache.Refresh(InvalidType.AllLocal);
+			}
 		}
 
 		private static string GetMissing(ClaimFileCase claimFileCase) => Validate(claimFileCase).missing;
