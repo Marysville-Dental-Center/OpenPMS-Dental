@@ -106,6 +106,8 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(PATH_SESSIONS,recordedRequest.PathAndQuery);
 			StringAssert.Contains(recordedRequest.Body,"\"AuthMethod\":\"OperatingSystem\"");
 			StringAssert.Contains(recordedRequest.Body,"\"WithCapabilities\":true");
+			Assert.AreEqual(CodeBase.ODEnvironment.MachineName,(string?)System.Text.Json.Nodes.JsonNode.Parse(recordedRequest.Body)!["SessionName"],
+				"The computer's name: by it the service knows a publish that this computer began before.");
 		}
 
 		///<summary>What is read to open the session may not wait for the session: its thread would wait for itself, a minute and more.</summary>

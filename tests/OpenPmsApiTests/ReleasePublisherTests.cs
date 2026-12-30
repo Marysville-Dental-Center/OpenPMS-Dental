@@ -136,6 +136,27 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(releaseManifest.ArchiveSha256,Convert.ToHexString(SHA256.HashData(Received(_listFinished.Single(),"Program"))).ToLowerInvariant());
 		}
 
+		///<summary>The words are the service's, as only it knows whose publish is in the way; the seconds are named only where it knows them.</summary>
+		[TestMethod]
+		public void APublishThatIsInTheWay_IsNamedInTheServicesWords_WithTheTimeToWait() {
+			const string more=" It can take up to ten minutes. Look in Help > Update which release is published before you try again.";
+			ReleasePublisher releasePublisher=Publisher();
+			_kit.Api.Serve(ApiOperations.PublishReleasePart,call => throw new FakeSetupListsApi.Refusal(409,"publish_running","Another publish is under way",x => x["detail"]="Another computer is sending a release."));
+			ApiException apiException=Assert.Throws<ApiException>(() => releasePublisher.Publish());
+			Assert.AreEqual("Another computer is sending a release."+more,ReleasePublisher.GetMessage(apiException));
+			Assert.IsFalse(apiException.ToLogLine().Contains("computer"),"The log has the code alone.");
+			string Say(int? seconds,string detail) {
+				ApiException ex=new ApiException("publishReleasePart",409,"publish_running","","Another publish is under way",seconds);
+				typeof(ApiException).GetProperty(nameof(ApiException.UserDetail))!.SetValue(ex,detail);
+				return ReleasePublisher.GetMessage(ex);
+			}
+			Assert.AreEqual("This computer is just sending a release. Try again in 12 seconds.",Say(12,"This computer is just sending a release."));
+			Assert.AreEqual("This computer is just sending a release. Try again in a second.",Say(1,"This computer is just sending a release."));
+			Assert.AreEqual("The server is finishing a release that was sent before."+more,Say(30,"The server is finishing a release that was sent before."));
+			Assert.AreEqual("Another publish is under way."+more,Say(30,""),"without a detail the title");
+			Assert.AreEqual("Another publish is under way."+more,Say(null,""));
+		}
+
 		///<summary>A refusal of the release itself: the next try asks what is published now and builds anew.</summary>
 		[TestMethod]
 		public void ARefusedRelease_IsBuiltAnewForTheNextTry() {

@@ -53,6 +53,8 @@ namespace OpenPmsDentalBusiness.Api {
 	public sealed class ReleasePublisher {
 		///<summary>The specification's: every part but an archive's last.</summary>
 		public const int PART_BYTES=8*1024*1024;
+		///<summary>The service's Retry-After of a publish_running whose end it doesn't know.</summary>
+		private const int SECONDS_UNKNOWN=30;
 		private const string MEDIA_FILE="application/octet-stream";
 		private static readonly TimeSpan _timeSpanPart=TimeSpan.FromMinutes(5);
 		///<summary>The service writes all rows and makes its copy meanwhile.</summary>
@@ -197,11 +199,21 @@ namespace OpenPmsDentalBusiness.Api {
 			}
 		}
 
+		///<summary>The service's words say what is in the way: this computer's own publish from before, which gives way seconds after its last part, another computer's, or one that the server finishes.
+		///Of the last ones nobody knows how long they take; Retry-After is then SECONDS_UNKNOWN.</summary>
+		private static string GetRunningMessage(ApiException ex) {
+			string message=(ex.UserDetail=="" ? ex.Message : ex.UserDetail).TrimEnd('.')+".";
+			if(ex.RetryAfterSeconds>0 && ex.RetryAfterSeconds<SECONDS_UNKNOWN) {
+				return message+" Try again in "+(ex.RetryAfterSeconds==1 ? "a second" : ex.RetryAfterSeconds.Value.ToString(System.Globalization.CultureInfo.CurrentCulture)+" seconds")+".";
+			}
+			return message+" It can take up to ten minutes. Look in Help > Update which release is published before you try again.";
+		}
+
 		///<summary>What the person publishing is told. The other computers keep the release they have, whatever it was.</summary>
 		public static string GetMessage(ApiException ex) {
 			switch(ex.Code) {
 				case "publish_running":
-					return "Another release is being published at the moment. Try again in ten minutes.";
+					return GetRunningMessage(ex);
 				case "release_not_newer":
 					return "The published release is newer than this one, so it was not replaced.";
 				case "release_not_signed":

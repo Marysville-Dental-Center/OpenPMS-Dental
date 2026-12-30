@@ -1011,9 +1011,9 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>CLAIMS-MOVE-4: the problem codes whose detail is the program's words for staff (the specification: claim_not_made, "the program's
 		///words in the problem's detail"). Every other detail never reaches the log, and the user only with a 403 that no permission would have changed (GetForbiddenMessage). PAYER-FREQ: payer_history_off and nothing_to_read
 		///(readWorkflowFrequencyCheck; docs/specs/payer-history-frequencies.md 1.3: Edit Appointment shows the problem's detail). file_in_use: a file that is open
-		///somewhere; its title only says that it was not deleted. not_set_up (a 503 of deleteOldSecurityLogs): whoever runs the server has to prepare it once. Shown at any status.</summary>
+		///somewhere; its title only says that it was not deleted. publish_running (publishReleasePart): whose publish of a release is in the way. not_set_up (a 503 of deleteOldSecurityLogs): whoever runs the server has to prepare it once. Shown at any status.</summary>
 		internal static readonly HashSet<string> CodesWithUserDetail=new HashSet<string>(StringComparer.Ordinal) { "claim_not_made",
-			"payer_history_off","nothing_to_read","file_in_use","not_set_up","eligibility_refused" };
+			"payer_history_off","nothing_to_read","file_in_use","not_set_up","eligibility_refused","publish_running" };
 
 		///<summary>The sends whose refusals say why, or what to do, in their detail (IsSendDetailForUser).</summary>
 		private static readonly HashSet<string> _hashSetClaimSends=new HashSet<string>(StringComparer.Ordinal) { ApiOperations.SendClaims.OperationId,ApiOperations.ResendClaim.OperationId,

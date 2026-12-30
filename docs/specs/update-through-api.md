@@ -46,6 +46,8 @@ Today the files that are replaced are kept, and put back when a copy fails. When
 | No signature, or a wrong one | it ends there. The copier isn't offered, the service enters it in the audit trail (`logReleaseRefusal`), and the window says what happened, that the program goes on in its present release, and who can help |
 | Signed as it should be, but refused for another reason: files here were changed, so it can't be told to be newer; another service or session; the updater itself changes | the copier with an administrator, as today. **The elevated copier checks the signature against the trusted key itself** |
 
+While another publish is in the way (`publish_running`), the program says so in the service's words, with the seconds to wait where the service knows them. A publish that this computer broke off gives way seconds after its last part: the service knows the computer by its certificate and by the session's name, which is the computer's.
+
 At publishing, `release_not_signed` is final, and the question whether to publish all the same goes. A practice without a key goes on as today: an administrator installs, until there is one.
 
 **The question whether to trust a key** shows its fingerprint and says where to compare it. No is the answer that is preselected.
