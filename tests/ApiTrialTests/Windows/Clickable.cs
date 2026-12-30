@@ -258,6 +258,11 @@ namespace ApiTrialTests.Windows {
 			return found.get==null ? null : CleanText(found.get());
 		}
 
+		///<summary>What stands in the window's other boxes, by which one record is told from another.</summary>
+		public static string ReadOtherTexts(Control root,string name) {
+			return string.Join("|",FindTexts(root).Where(x => x.name!=name).OrderBy(x => x.name,StringComparer.Ordinal).Select(x => x.name+"="+CleanText(x.get())));
+		}
+
 		private static string CleanText(string? text) {
 			return Regex.Replace(text??"",@"\s+"," ").Trim();
 		}

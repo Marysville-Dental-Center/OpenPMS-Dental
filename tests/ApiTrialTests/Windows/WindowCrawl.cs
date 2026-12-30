@@ -277,6 +277,7 @@ namespace ApiTrialTests.Windows {
 			(string name,string before,string after) changed=("","","");
 			if(crawlLine.IsSave && window!=MAIN) {
 				changed=Ask(() => ChangeText(hwnd,crawlLine));
+				_othersAtSave=Ask(() => Control.FromHandle(hwnd) is Control control ? Clickables.ReadOtherTexts(control,changed.name) : "");
 			}
 			IntPtr hwndOpened=PressChosen(hwnd,window,clickable,crawlLine);
 			bool isNamed=false;
@@ -337,6 +338,7 @@ namespace ApiTrialTests.Windows {
 
 		///<summary>A window whose Save closed it with a changed text, until whatever opened it has opened it again.</summary>
 		private (string window,string name,string before,string after) _saveToCheck=("","","","");
+		private string _othersAtSave="";
 
 		///<summary>A Save that only said something: nothing was sent but questions, and the window is open as before.</summary>
 		private static bool IsTurnedDown(CrawlLine crawlLine) {
@@ -381,10 +383,14 @@ namespace ApiTrialTests.Windows {
 			if(clickableAgain==null) {
 				return;
 			}
-			IntPtr hwndOpened=PressChosen(hwnd,window,clickableAgain,new CrawlLine());
+			CrawlLine crawlLineAgain=new CrawlLine();
+			IntPtr hwndOpened=PressChosen(hwnd,window,clickableAgain,crawlLineAgain);
 			string? shown=hwndOpened==IntPtr.Zero || GetTypeName(hwndOpened)!=saved ? null : Ask(() => Control.FromHandle(hwndOpened) is Control control ? Clickables.ReadText(control,name) : null);
-			_crawlJournal.Add(new CrawlLine { Kind=CrawlLineKind.SaveChecked,Window=saved,Key=name,Text=after,
-				Why=shown==after ? CrawlJournal.KEPT : shown==null ? "did not open again" : shown==before ? "NOT KEPT, it shows what was there before" : "another text, so perhaps another record: "+Shorten(shown) });
+			string others=shown==null ? "" : Ask(() => Control.FromHandle(hwndOpened) is Control control ? Clickables.ReadOtherTexts(control,name) : "");
+			_crawlJournal.Add(new CrawlLine { Kind=CrawlLineKind.SaveChecked,Window=saved,Key=name,Text=after,Requests=crawlLineAgain.Requests,Messages=crawlLineAgain.Messages,
+				Way=new List<CrawlStep> { new CrawlStep { Window=window,Key=clickableAgain.ToString() } },
+				Why=shown==after ? CrawlJournal.KEPT : shown==null ? "did not open again" : crawlLineAgain.Requests.Any(x => x.StartsWith("getNew",StringComparison.Ordinal) || x.StartsWith("fill",StringComparison.Ordinal))
+					? "a new one opened, not the saved one" : shown==before ? (others==_othersAtSave ? "NOT KEPT, it shows what was there before" : "other fields are different too, so perhaps another record") : "another text, so perhaps another record: "+Shorten(shown) });
 			CloseBut(listKeep);
 		}
 
