@@ -185,6 +185,36 @@ namespace BPAYTests {
 			return new Adjustment { PatNum=patient.PatNum,ProvNum=patient.PriProv,AdjAmt=amount,AdjDate=date,AdjType=adjType,AdjNote="" };
 		}
 
+		///<summary>Update in Add Multiple Adjustments: a mistyped amount became 0.00 in the selected adjustments, and an empty date 01/01/0001, without a word.</summary>
+		[TestMethod]
+		public void AddMultiple_Update_TakesNoMistypedAmountOrDate() {
+			Patient patient=BPayDb.CreatePatient("MultiTyped");
+			long adjType=Defs.GetPositiveAdjTypes()[0].DefNum;
+			string today=DateTime.Today.ToShortDateString();
+			foreach((string amount,string date,string message) in new[] { ("2O",today,"valid amount"),("",today,"valid amount"),("20","13/45/2026","valid date"),("20","","valid date"),("20",today,"") }) {
+				Adjustment adjustment=NewAdjustment(patient,35,DateTime.Today.AddDays(-1),adjType);
+				string messages=string.Join(" | ",LedgerWindowRig.Run(() => {
+					FormAdjMulti formAdjMulti=new FormAdjMulti(patient,listAdjustments:new List<Adjustment> { adjustment });
+					LedgerWindowRig.WithOpen(formAdjMulti,() => {
+						GridOD gridOD=LedgerWindowRig.Get<GridOD>(formAdjMulti,"gridMain");
+						gridOD.SetAll(false);
+						gridOD.SetSelected(gridOD.ListGridRows.FindIndex(x => x.Tag is Adjustment),true);
+						OpenPmsDental.UI.ListBox listBox=LedgerWindowRig.Get<OpenPmsDental.UI.ListBox>(formAdjMulti,"listTypePos");
+						listBox.SetSelected(0);
+						LedgerWindowRig.Get<Control>(formAdjMulti,"dateAdjustment").Text=date;
+						LedgerWindowRig.Get<Control>(formAdjMulti,"textAmt").Text=amount;
+						LedgerWindowRig.Call(formAdjMulti,"butUpdate_Click");
+					});
+				}));
+				string name="\""+amount+"\" \""+date+"\": "+messages;
+				if(message!="") {
+					StringAssert.Contains(messages,message,name);
+				}
+				Assert.AreEqual(message=="" ? 20 : 35,adjustment.AdjAmt,0.001,name);
+				Assert.AreEqual(message=="" ? DateTime.Today : DateTime.Today.AddDays(-1),adjustment.AdjDate,name);
+			}
+		}
+
 		///<summary>One type that Transworld is not told of and one that it is, for a guarantor in collections: both questions are asked, and a No to either saves nothing.</summary>
 		[TestMethod]
 		public void AddMultiple_ExcludedAndNotExcluded_AsksBothQuestions() {

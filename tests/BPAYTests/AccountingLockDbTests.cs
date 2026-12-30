@@ -151,6 +151,25 @@ namespace BPAYTests {
 			Assert.AreEqual(0,DepositNumOf(payment));
 			Assert.AreEqual("",Entries());
 		}
+
+		///<summary>Send QB went on with a date that is none, as 01/01/0001.</summary>
+		[TestMethod]
+		public void ADeposit_WithoutAValidDate_IsNotSentToQuickBooks() {
+			Payment payment=PaymentT.MakePayment(BPayDb.CreatePatient("SendNoDate").PatNum,80,payType:_payType);
+			SaveDeposit(payment,_dateOpen);
+			long depositNum=DepositNumOf(payment);
+			foreach(string date in new[] { "13/45/2026","" }) {
+				List<string> listMessages=LedgerWindowRig.Run(() => {
+					FormDepositEdit formDepositEdit=new FormDepositEdit(Deposits.GetOne(depositNum));
+					LedgerWindowRig.WithOpen(formDepositEdit,() => {
+						LedgerWindowRig.Get<Control>(formDepositEdit,"textDate").Text=date;
+						LedgerWindowRig.Call(formDepositEdit,"butSendQB_Click");
+						Assert.AreEqual(_dateOpen.Date,LedgerWindowRig.Get<Deposit>(formDepositEdit,"_depositCur").DateDeposit.Date);
+					});
+				});
+				Assert.IsTrue(listMessages.Any(x => x.Contains("Please enter a valid date.",StringComparison.Ordinal)),string.Join(" | ",listMessages));
+			}
+		}
 		#endregion Deposits
 
 		#region Payments

@@ -125,6 +125,31 @@ namespace M2INSPLANTests {
 			}
 		}
 
+		///<summary>A mistyped Ortho Auto Fee was stored as 0.00, and the next ortho claims went out with it.</summary>
+		[TestMethod]
+		public void AMistypedOrthoAutoFee_IsNotSavedAsZero() {
+			InsPlan plan=NewPlan(x => {
+				x.ClaimFormNum=PrefC.GetLong(PrefName.DefaultClaimForm);
+				x.OrthoAutoFeeBilled=150;
+			});
+			foreach((string typed,bool isRight) in new[] { ("15O",false),("175.50",true),("",true) }) {
+				double feeOfWindow=-1;
+				bool isFilled=false;
+				List<string> listMessages=BPROCTests.WindowRig.Run(() => {
+					using FormInsPlan formInsPlan=new FormInsPlan(InsPlans.GetPlan(plan.PlanNum,new List<InsPlan>()),null!,null!);
+					typeof(Form).GetMethod("OnLoad",INSTANCE)!.Invoke(formInsPlan,new object[] { EventArgs.Empty });
+					typeof(FormInsPlan).GetMethod("TryReadNow",INSTANCE)!.Invoke(formInsPlan,null);
+					GetField<Control>(formInsPlan,"textOrthoAutoFee").Text=typed;
+					isFilled=(bool)typeof(FormInsPlan).GetMethod("FillPlanCurFromForm",INSTANCE)!.Invoke(formInsPlan,new object[] { false })!;
+					feeOfWindow=GetField<InsPlan>(formInsPlan,"_insPlan").OrthoAutoFeeBilled;
+				});
+				string messages=string.Join(" | ",listMessages);
+				Assert.AreEqual(isRight,isFilled,typed+": "+messages);
+				Assert.AreEqual(!isRight,messages.Contains("Ortho Auto Fee",StringComparison.Ordinal),typed+": "+messages);
+				Assert.AreEqual(typed=="15O" ? 150 : typed=="" ? 0 : 175.5,feeOfWindow,typed);
+			}
+		}
+
 		///<summary>The same from the list of insurance plans, where the window has no patient. Its message for this was never reached.</summary>
 		[TestMethod]
 		public void APlanOfTheListDeletedMeanwhile_IsSaid() {

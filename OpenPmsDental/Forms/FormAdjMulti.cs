@@ -493,6 +493,15 @@ namespace OpenPmsDental {
 			if(listAdjustments.IsNullOrEmpty()) {
 				return;//No adjustments to update.
 			}
+			//As Add asks. Else a mistyped amount is 0.00 in every selected adjustment, and an empty date is 01/01/0001.
+			if(string.IsNullOrWhiteSpace(dateAdjustment.Text) || !dateAdjustment.IsValid()) {
+				MsgBox.Show(this,"Please enter a valid date.");
+				return;
+			}
+			if(string.IsNullOrWhiteSpace(textAmt.Text) || !textAmt.IsValid()) {
+				MsgBox.Show(this,"Please enter a valid amount.");
+				return;
+			}
 			bool hasSkipped=false;
 			for(int i=0;i<listAdjustments.Count;i++) {
 				Procedure procedure=null;

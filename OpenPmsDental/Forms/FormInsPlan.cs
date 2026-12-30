@@ -2680,6 +2680,10 @@ namespace OpenPmsDental {
 			if(_patPlan!=null && !IsCarrierValid()) {
 				return false;
 			}
+			if(!textOrthoAutoFee.IsValid()) {//else it is stored as 0
+				MsgBox.Show(this,"Please enter a valid amount for 'Ortho Auto Fee'.");
+				return false;
+			}
 			if(!textPerVisitPatAmount.IsValid()) {
 				MsgBox.Show(this,"Please enter a valid amount for 'Patient Copay' in the 'Other Ins Info' tab.");
 				return false;
@@ -3080,6 +3084,10 @@ namespace OpenPmsDental {
 		private void butPatOrtho_Click(object sender,EventArgs e) {
 			if(comboOrthoClaimType.SelectedIndex != (int)OrthoClaimType.InitialPlusPeriodic) {
 				MsgBox.Show(this,"To view this setup window, the insurance plan must be set to have an Ortho Claim Type of Initial Plus Periodic.");
+				return;
+			}
+			if(!textOrthoAutoFee.IsValid()) {
+				MsgBox.Show(this,"Please enter a valid amount for 'Ortho Auto Fee'.");
 				return;
 			}
 			double defaultFee=PIn.Double(textOrthoAutoFee.Text);

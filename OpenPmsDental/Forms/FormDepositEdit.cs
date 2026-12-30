@@ -786,6 +786,10 @@ namespace OpenPmsDental{
 		}
 
 		private void butSendQB_Click(object sender,EventArgs e) {
+			if(textDate.Text=="" || !textDate.IsValid()) {//else the deposit goes to QuickBooks with the date 01/01/0001
+				MsgBox.Show(this,"Please enter a valid date.");
+				return;
+			}
 			DateTime dateTime=PIn.Date(textDate.Text);//We use security on the date showing.
 			if(!Security.IsAuthorized(EnumPermType.DepositSlips,dateTime)) {
 				return;

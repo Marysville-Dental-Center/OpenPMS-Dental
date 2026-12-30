@@ -198,6 +198,28 @@ namespace BPAYTests {
 			Assert.AreEqual(((int)CreditCardSource.PayConnect).ToString(),row["PaymentSource"].ToString());
 		}
 
+		///<summary>A mistyped amount was 0.00 for the card's company, and Save refused it only afterwards.</summary>
+		[TestMethod]
+		public void AMistypedAmount_RunsNoCard() {
+			SetUpPayConnect();
+			(Patient patient,Payment payment)=NewPayment(0);
+			CreateCard(patient,CreditCardSource.PayConnect,payConnectToken:"tok-1");
+			int countSent=0;
+			_fakeHttpHandler.SetDefault((request,ct) => {
+				countSent++;
+				return System.Threading.Tasks.Task.FromResult(FakeHttpHandler.MakeResponse(HttpStatusCode.OK,PayConnectJson(REF_NUM)));
+			});
+			List<string> listMessages=LedgerWindowRig.Run(() => {
+				FormPayment formPayment=Open(patient,payment);
+				LedgerWindowRig.WithOpen(formPayment,() => {
+					LedgerWindowRig.Get<Control>(formPayment,"textAmount").Text="5O.00";
+					Assert.IsNull(formPayment.MakePayConnectTransaction());
+				});
+			},funcDialog:PressSaveOn<FormPayConnect2>);
+			Assert.AreEqual(0,countSent);
+			Assert.IsTrue(listMessages.Any(x => x.Contains("Please enter a valid amount.",StringComparison.Ordinal)),string.Join(" | ",listMessages));
+		}
+
 		[TestMethod]
 		public void PayConnect_ChargedButItsStatusCannotBeRead_IsAPaymentNotADecline() {
 			SetUpPayConnect();

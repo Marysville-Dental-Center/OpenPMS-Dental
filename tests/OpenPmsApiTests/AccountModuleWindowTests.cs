@@ -629,6 +629,22 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(1,listMessages.Count,string.Join(" | ",listMessages));
 		}
 
+		///<summary>A date that is none took the override of the ortho placement date away, without a word.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void AMistypedOrthoPlacementDate_IsNotSaved() {
+			List<string> listMessages=WindowRig.Run(() => {
+				using ModuleRig moduleRig=new ModuleRig(isApi:true);
+				moduleRig.Show(_accountDb.Olga);
+				B.PatientNote patientNote=(B.PatientNote)moduleRig.GetField("_patientNote")!;
+				DateTime dateBefore=patientNote.DateOrthoPlacementOverride=new DateTime(2026,3,2);
+				((Control)moduleRig.GetField("textDateAutoOrthoPlacement")!).Text="13/45/2026";
+				moduleRig.Call("butEditAutoOrthoPlacement_Click",null,EventArgs.Empty);
+				Assert.AreEqual(dateBefore,((B.PatientNote)moduleRig.GetField("_patientNote")!).DateOrthoPlacementOverride);
+			});
+			StringAssert.Contains(listMessages.Single(),"Invalid date.");
+		}
+
 		///<summary>The user's own save is no change of somebody else: what is typed after it begins from what it saved, also when the account is drawn anew in between.</summary>
 		[TestMethod]
 		[Timeout(180000)]

@@ -411,6 +411,8 @@ Most of these were in Open Dental, too. What an administrator or staff should lo
 - A claim form leaves an unknown date empty. It printed 01/01/0001. Its background prints whatever the ending of the file's name is.
 - DentalXChange's check gets the teeth, surfaces, diagnoses and marital status, and each claim is checked with its own clearinghouse and clinic.
 - Automatic ortho claims take the provider and clinic of the first banding. A refused one names the patient and takes back its procedure, and each procedure has one estimate.
+- **A mistyped amount or date is refused** where it counted as 0.00 or as no date: Update in Add Multiple Adjustments, a card run from the payment window, Ortho Auto Fee in Edit Insurance Plan, Send QB in a deposit, and the ortho placement date
+  in the Account.
 - Edit Insurance Payment asks before it closes without Save when a card was run in it. What the card company answered was gone with the note.
 - Insurance Payment (EOB): several claims moved up or down together keep their order, and an order that can't be saved is said.
 - Splitting a claim keeps the totals of both claims right, and asks you to save a payment first that you typed into one of the selected procedures. The perio chart attached to a claim marks the implants of the claim's patient.

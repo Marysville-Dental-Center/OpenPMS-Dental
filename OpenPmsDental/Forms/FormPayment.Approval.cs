@@ -240,6 +240,11 @@ namespace OpenPmsDental {
 			if(IsInsurersCard()) {
 				return true;
 			}
+			if(!textAmount.IsValid()) {//else it counts as 0.00 for the card, and Save refuses it only after the card was charged
+				MsgBox.Show(this,"Please enter a valid amount.");
+				textAmount.Focus();
+				return false;
+			}
 			if(LedgerCalls.IsOn()) {//an approval of this window that the API does not have yet: StartCard
 				return CardApprovalL.AskOpenRouted(this,_payment.PatNum,TakeSaved);
 			}

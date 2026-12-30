@@ -210,14 +210,11 @@ namespace OpenPmsDental {
 
 		private void butEditAutoOrthoPlacement_Click(object sender,EventArgs e) {
 			using ApiSaveScope apiSaveScope=SavesOfAccount();//READS-RD6
-			DateTime dateOrthoPlacement;
-			try {
-				dateOrthoPlacement=PIn.Date(textDateAutoOrthoPlacement.Text);
-			}
-			catch {
+			if(!textDateAutoOrthoPlacement.IsValid()) {//PIn.Date makes no date of it, which would take the override away
 				MsgBox.Show(this,"Invalid date.");
 				return;
 			}
+			DateTime dateOrthoPlacement=PIn.Date(textDateAutoOrthoPlacement.Text);
 			PatientNote patientNoteOld=_patientNote.Copy();
 			_patientNote.DateOrthoPlacementOverride=dateOrthoPlacement;
 			SetupListsL.TrySave(() => PatientNotes.Update(_patientNote,patientNoteOld,_patient.Guarantor),_patientNote,patientNoteOld);
