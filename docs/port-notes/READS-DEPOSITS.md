@@ -184,6 +184,8 @@ It has the rows with their amounts already. The window reads beside them, in eig
 | the procedures' fees less what is credited to them already | the check that credits are not larger than the fee, before a row's window opens and before saving |
 | the patient's name, claim's date, carrier and order of the coverage | the heading |
 
+The remarks and reason codes come whole. The program makes them fit their columns when it takes the rows over, as it does with its own (`TextFit`), so Save refuses only a remark that somebody typed.
+
 What the payer wrote comes from `getEraEdit`, which the window was opened from. The program's rights over write-offs and for the payment's date stay with it; the service checks them when saving.
 
 Opening one row (Edit Claim Procedure) is that window's own answer; it works on the unsaved row, as from Edit Claim (READS-RD6).

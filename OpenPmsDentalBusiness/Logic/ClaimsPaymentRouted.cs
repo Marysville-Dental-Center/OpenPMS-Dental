@@ -362,9 +362,10 @@ namespace OpenPmsDentalBusiness {
 				claimProc.InsPayEst=claimProc.InsPayAmt;//The preview's paid amount is a preauthorization's estimate.
 			}
 			claimProc.WriteOff=(double)(eraClaimPreviewRowsItem.WriteOffIfKnown??0);
-			claimProc.Remarks=eraClaimPreviewRowsItem.Remarks??"";
+			//The preview has the payer's texts whole. They are made to fit as Etranss.TryImportEraClaimData does it: nobody typed them, so nobody is asked to shorten them when the payment is saved.
+			claimProc.Remarks=TextFit.AtWord(eraClaimPreviewRowsItem.Remarks,ColumnWidths.Get<ClaimProc>(nameof(ClaimProc.Remarks)));
 			if(eraClaimPreviewRowsItem.ClaimAdjReasonCodes!=null) {
-				claimProc.ClaimAdjReasonCodes=eraClaimPreviewRowsItem.ClaimAdjReasonCodes;
+				claimProc.ClaimAdjReasonCodes=TextFit.WholeItems(eraClaimPreviewRowsItem.ClaimAdjReasonCodes.Split(','),",",ColumnWidths.Get<ClaimProc>(nameof(ClaimProc.ClaimAdjReasonCodes)));
 			}
 			claimProc.IsNew=eraClaimPreviewRowsItem.IsNew ?? claimProc.ClaimProcNum==0;
 			claimProc.TagOD=claimProc.ClaimProcNum==0 ? eraClaimPreviewRowsItem.RowKey : null;

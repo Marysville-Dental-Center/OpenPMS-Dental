@@ -185,6 +185,38 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual((12.5,12L),(listClaimProcsOld[1].InsPayAmt,listClaimProcsOld[0].InsSubNum),"What the rows are compared with is whole too, and not what was typed.");
 		}
 
+		///<summary>The preview has the payer's texts whole. Nobody typed them, so they are made to fit, as when the program reads the message itself, and Save does not refuse them.</summary>
+		[TestMethod]
+		public void PreviewEraClaim_ThePayersLongTexts_AreMadeToFit() {
+			using PrefsFilled prefsFilled=new PrefsFilled();
+			string words=string.Concat(Enumerable.Repeat("Synthetic remark. ",17)).Substring(0,298);
+			string codes=string.Join(",",Enumerable.Range(100,80));
+			Assert.AreEqual((298,319),(words.Length,codes.Length));
+			foreach(bool isRead in new[] { false,true }) {
+				ApiRouting.FuncIsReadRoutedOverride=x => isRead && x==ApiArea.Claims;
+				foreach((string remarks,string expected) in new[] { (words,words.Substring(0,251)+"..."),(words.Substring(0,255),words.Substring(0,255)),(new string('x',298),new string('x',252)+"...") }) {
+					EraClaimPreview eraClaimPreview=MakePreview();
+					eraClaimPreview.HasAllowedFeeSched=true;
+					eraClaimPreview.CanLeaveOutWriteOffs=true;
+					eraClaimPreview.IncludeWriteOffs=false;
+					foreach(EraClaimPreviewRowsItem row in eraClaimPreview.Rows) {//the total row, a supplemental one and a stored one
+						row.Remarks=remarks;
+						row.ClaimAdjReasonCodes=codes;
+						row.MayEditWriteOff=true;
+					}
+					Fake.AnswerJson("previewEraClaim",eraClaimPreview);
+					B.EraClaimPayRouted eraClaimPayRouted=B.ClaimsPaymentRouted.PreviewEraClaim(41,7,MakeClaim(),MakeClaimProcs(),x => null,out _)!;
+					Assert.AreEqual(isRead,eraClaimPayRouted.Facts!=null);
+					eraClaimPayRouted.Facts?.Complete(MakeClaim(),MakeClaimProcs(),33,eraClaimPayRouted.ListClaimProcs);
+					foreach(B.ClaimProc claimProc in eraClaimPayRouted.ListClaimProcs) {
+						Assert.AreEqual(expected,claimProc.Remarks,isRead+" "+claimProc.ProcNum);
+						Assert.AreEqual(codes.Substring(0,255),claimProc.ClaimAdjReasonCodes,"Whole codes: 64 of three digits.");
+					}
+					Assert.IsTrue(B.ClaimsPaymentRouted.MakeEraPaymentEntry(eraClaimPayRouted,eraClaimPayRouted.ListClaimProcs).Procedures!.All(x => x.Remarks==expected));
+				}
+			}
+		}
+
 		[TestMethod]
 		public void PreviewEraClaim_NoIsCancelled_NothingShown_ARefusalInTheApisWords() {
 			Fake.AnswerProblem("previewEraClaim",409,B.ClaimsEraRouted.CodeCancelled,"Cancelled.");

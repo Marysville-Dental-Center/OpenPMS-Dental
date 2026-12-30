@@ -617,7 +617,7 @@ Most of these were in Open Dental, too. What an administrator or staff should lo
 - Printing: claims printed before a printer failed no longer show as waiting, all mailings are recorded, and the Audit Trail names the print first.
 - A claim that could not be checked is not sent, and neither is a DICOM picture whose crop can't be read put on one. A narrative that could not be changed at DentalXChange is said.
 - ERAs: a preauthorization is found for its ERA, Auto split leaves what is unclear to staff, a missing payer's address stays empty, each provider adjustment has its own reference, and Auto Process names whose claims were not entered.
-- An ERA's long check number is whole in the payment's note. Remarks longer than 255 characters are not saved without their end.
+- An ERA's long check number is whole in the payment's note. Remarks longer than 255 characters are not saved without their end; those that the payer sent are shortened at a word.
 - Medical claims name an outside laboratory as the purchased service's provider. Trojan's newest benefits are kept.
 
 **Account, payments and accounting**

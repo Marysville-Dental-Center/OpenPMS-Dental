@@ -205,6 +205,45 @@ namespace ODOPTSTests {
 			InReport(form => AssertStrip(form,"labelErasNotListed","textMessageText","This file holds insurance payments (ERAs) that were not listed."));
 		}
 
+		///<summary>The payer's remarks are longer than the column: Save takes them, shortened, whether the program read the message or the OpenPMS API did. What somebody types is refused, and stays.</summary>
+		[DataTestMethod]
+		[DataRow(false)]
+		[DataRow(true)]
+		public void ThePayersLongRemark_IsTakenShortened_AndATypedOneIsRefused(bool isOfApi) {
+			Create(isPaymentToo:false,isReadable:true);
+			int idx=_text.LastIndexOf("CAS*CO*45*20~",StringComparison.Ordinal);
+			_text=_text.Insert(idx,"CAS*CO*97*1~CAS*CO*253*1~CAS*OA*23*1~CAS*PR*1*1~CAS*PR*2*1~CAS*PI*45*1~");
+			_x835=new X835(_etrans,_text,_etrans.TranSetId835,Etrans835Attaches.GetForEtrans(_etrans.EtransNum));
+			Hx835_Claim hx835_Claim=_x835.ListClaimsPaid[0];
+			string remarks=string.Join("\r\n",hx835_Claim.ListProcs[1].GetRemarks().Split(new[] { "\r\n" },StringSplitOptions.None).Distinct());
+			Assert.IsTrue(remarks.Length>255,"The payer's: "+remarks.Length);
+			List<ClaimProc> listClaimProcs=ClaimProcs.RefreshForClaim(_claim.ClaimNum);
+			if(isOfApi) {
+				listClaimProcs=listClaimProcs.ConvertAll(x => ClaimsPaymentRouted.MakeClaimProc(new OpenPmsDentalBusiness.Api.EraClaimPreviewRowsItem { ClaimProcNum=x.ClaimProcNum,ProcNum=x.ProcNum,Status="Received",
+					InsPayAmt=40,Remarks=remarks },_claim,listClaimProcs,0));
+			}
+			else {
+				Etranss.TryImportEraClaimData(_x835,hx835_Claim,_claim,_patient,isAutomatic:false,listClaimProcs,0);
+			}
+			Family family=Patients.GetFamily(_patient.PatNum);
+			List<InsSub> listInsSubs=InsSubs.RefreshForFam(family);
+			AccessRig.Run(() => {
+				using FormEtrans835ClaimPay formEtrans835ClaimPay=new FormEtrans835ClaimPay(_x835,hx835_Claim,_claim,_patient,family,InsPlans.RefreshForSubList(listInsSubs),PatPlans.Refresh(_patient.PatNum),listInsSubs,
+					isSupplementalPay:false) { ListClaimProcs=listClaimProcs };
+				formEtrans835ClaimPay.ShowDialog();
+			},null,form => {
+				void Save() => form.GetType().GetMethod("SaveGridChanges",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!.Invoke(form,null);
+				Save();
+				string stored=listClaimProcs.Single(x => x.ProcNum==hx835_Claim.ListProcs[1].ProcNum).Remarks;
+				Assert.IsTrue(stored.Length<=255 && stored.EndsWith("...") && remarks.StartsWith(stored.Substring(0,stored.Length-3)),stored);
+				GridOD gridOD=AccessRig.Get<GridOD>(form,"gridPayments");
+				gridOD.ListGridRows[0].Cells[AccessRig.Get<int>(form,"_idxRemarks")].Text=new string('x',298);
+				Exception exception=Assert.ThrowsExactly<System.Reflection.TargetInvocationException>(Save).InnerException!;
+				Assert.AreEqual("\"Remarks\" is too long to save: it can have 255 characters and has 298. Please shorten it.",exception.Message);
+				Assert.AreEqual(298,gridOD.ListGridRows[0].Cells[AccessRig.Get<int>(form,"_idxRemarks")].Text.Length);
+			});
+		}
+
 		[TestMethod]
 		public void NothingIsSaid_WhenAllCanBeRead() {
 			Create(isPaymentToo:false,isReadable:true);
