@@ -3012,6 +3012,9 @@ namespace OpenPmsDental {
 
 		///<summary>Gets called whenever the patient changes a field. Clears existing signatures unless they just signed it in this session.</summary>
 		private void ClearSignatures() {
+			if(IsSetupMode){
+				return;//a layout has a drawn frame instead of a signature box
+			}
 			for(int i=0;i<ListEFormFields.Count;i++){
 				if(ListEFormFields[i].FieldType!=EnumEFormFieldType.SigBox){
 					continue;

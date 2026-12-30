@@ -35,8 +35,8 @@ namespace EFormPrintTests {
 				Field(EnumEFormFieldType.TextField,"","Some words","Notes"),Field(EnumEFormFieldType.SigBox,"","","Signature") };
 		}
 
-		private static CtrlEFormFill MakeFill(List<EFormField> listEFormFields) {
-			CtrlEFormFill ctrlEFormFill=new CtrlEFormFill { ListEFormFields=listEFormFields,PatNum=EFormPrintDb.PatNum,Zoom=1,Width=500,Height=650 };
+		private static CtrlEFormFill MakeFill(List<EFormField> listEFormFields,bool isSetupMode=false) {
+			CtrlEFormFill ctrlEFormFill=new CtrlEFormFill { ListEFormFields=listEFormFields,PatNum=EFormPrintDb.PatNum,Zoom=1,Width=500,Height=650,IsSetupMode=isSetupMode };
 			ctrlEFormFill.Measure(new Size(500,650));
 			ctrlEFormFill.Arrange(new Rect(new Size(500,650)));
 			ctrlEFormFill.UpdateLayout();
@@ -176,6 +176,24 @@ namespace EFormPrintTests {
 				Save(ctrlEFormFill);
 				Assert.AreEqual("[{\"MedName\":\"Tamberlite\",\"StrengthFreq\":\"\"}]",listEFormFields[2].ValueString);
 				Assert.AreEqual("0",listEFormFields[3].ValueString);
+				return true;
+			});
+		}
+
+		///<summary>In the eForm's layout, a medication list's Add ended with an error where the layout has a signature too: there is no signature box to clear.</summary>
+		[TestMethod]
+		public void AddInAMedicationListOfALayout_WithASignature_AddsARow() {
+			StaRunner.Run(() => {
+				List<EFormField> listEFormFields=MakeFields("","");
+				EFormField eFormField=Field(EnumEFormFieldType.MedicationList,"","",Newtonsoft.Json.JsonConvert.SerializeObject(new EFormMedListLayout()));
+				listEFormFields.Insert(0,eFormField);
+				CtrlEFormFill ctrlEFormFill=MakeFill(listEFormFields,isSetupMode:true);
+				Assert.IsNull(Child<WpfControls.UI.SignatureBoxWrapper>(listEFormFields[4]));
+				Grid gridMeds=Child<Grid>(eFormField);
+				int countRows=gridMeds.RowDefinitions.Count;
+				StackPanel stackPanelFooter=(StackPanel)((StackPanel)gridMeds.Parent).Children[2];
+				typeof(CtrlEFormFill).GetMethod("ButtonAdd_Click",BindingFlags.Instance|BindingFlags.NonPublic)!.Invoke(ctrlEFormFill,new object[] { stackPanelFooter.Children[0],EventArgs.Empty });
+				Assert.AreEqual(countRows+1,gridMeds.RowDefinitions.Count);
 				return true;
 			});
 		}
