@@ -3708,7 +3708,8 @@ namespace OpenPmsDental {
 							patName=$"{table.Rows[i]["LName"]}, {table.Rows[i]["FName"]}";
 						break;
 						case EnumWaitingRmName.FirstLastI: 
-							patName=$"{table.Rows[i]["FName"]}, {table.Rows[i]["LName"].ToString().Substring(0,1)}";
+							string lName=table.Rows[i]["LName"].ToString();
+							patName=$"{table.Rows[i]["FName"]}, {lName.Substring(0,Math.Min(1,lName.Length))}";//a patient may have no last name
 						break;
 						case EnumWaitingRmName.First: 
 							patName=$"{table.Rows[i]["FName"]}";
