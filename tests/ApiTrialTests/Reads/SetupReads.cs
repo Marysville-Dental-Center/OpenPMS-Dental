@@ -84,6 +84,10 @@ namespace ApiTrialTests.Reads {
 			yield return MakeRows<Laboratory>("Laboratories",new[] { "Laboratories.Refresh","Laboratories.GetOne","Laboratories.GetMany" },nameof(Laboratory.Description),x => new[] { Ask("all",() => Laboratories.Refresh()),
 				Ask("some",() => Laboratories.GetMany(GetNums(x,"laboratory","LaboratoryNum"))) }.Concat(Each(x,"laboratory","LaboratoryNum",y => Laboratories.GetOne(y))));
 			yield return MakeRows<LabTurnaround>("LabTurnarounds",new[] { "LabTurnarounds.GetForLab" },"",x => Each(x,"labturnaround","LaboratoryNum",y => LabTurnarounds.GetForLab(y)));
+			//READS-APPT, part 7 c
+			yield return MakeRows<LabCase>("LabCases",new[] { "LabCases.GetForApt","LabCases.GetForPlanned","LabCases.GetForPat","LabCases.GetOne" },"",x => Each(x,"labcase","AptNum",y => LabCases.GetForApt(y))
+				.Concat(Each(x,"labcase","PlannedAptNum",y => LabCases.GetForPlanned(y))).Concat(Each(x,"labcase","PatNum",y => LabCases.GetForPat(y,isPlanned:false)))
+				.Concat(Each(x,"labcase","PatNum",y => LabCases.GetForPat(y,isPlanned:true),"planned")).Concat(Each(x,"labcase","LabCaseNum",y => LabCases.GetOne(y))));
 			yield return MakeRows<MedicationPat>("MedicationPats",new[] { "MedicationPats.GetForRxCuis" },"",x => new[] { Ask("codes",() => MedicationPats.GetForRxCuis(GetNums(x,"medicationpat","RxCui").Where(y => y>0).Select(y => y.ToString()).ToList())) });
 			yield return MakeRows<OIDInternal>("OIDInternals",new[] { "OIDInternals.GetAll","OIDInternals.GetForType" },"",x => After(() => OIDInternals.GetAll(),Ask("all",() => OIDInternals.GetAll()))
 				.Concat(Enum.GetValues<IdentifierType>().Select(y => Ask("type "+(int)y,() => OIDInternals.GetForType(y)))));

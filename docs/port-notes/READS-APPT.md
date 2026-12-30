@@ -493,8 +493,9 @@ Opened from Lab Cases, Edit Appointment, the Chart, the active treatment plan an
 | what was sent to Glidewell (`GlidewellMsgs.GetForLabCase`), the accounts | | with the operations for Glidewell, which the setup windows wait for too; until then the group of Glidewell needs the database |
 | laboratories, turnaround times | | no: `listLaboratories`, `listLabTurnarounds`, read already ([READS-SETUP](READS-SETUP.md)) |
 
-**Asked for: `getLabCaseEdit`, `GET /labcases/{LabCaseNum}/Edit`**, with the lab case as `getLabCaseWhole` has it and the four parts above. `saveLabCase` and `deleteLabCase` take its `ETag`: the read before each goes. Rights as `getLabCaseWhole`. A new lab case is a draft of the program:
-its patient is the one shown, so nothing is asked. `saveLabCase`'s answer needs no more than today; `deleteLabCase` refuses one with a slip, as now.
+**Built on `getLabCaseEdit`, `GET /labcases/{LabCaseNum}/Edit`**, with the lab case as `getLabCaseWhole` has it and the four parts above. `saveLabCase` and `deleteLabCase` take its `ETag`: the read before each goes. Rights as `getLabCaseWhole`. A new lab case is a draft of the program:
+its patient is the one shown, so nothing is asked. The window reads by the number (`LabCaseNumToRead`), the laboratories in the same wait, and a laboratory's turnaround times when it is chosen. The version that was shown goes with the save; only when it is no longer the stored one is the lab case read and compared, as before.
+A lab slip that was deleted meanwhile is said, and no longer opened. `saveLabCase`'s answer needs no more than today; `deleteLabCase` refuses one with a slip, as now.
 
 ## b. Lab Cases, after the list
 
@@ -504,12 +505,15 @@ its patient is the one shown, so nothing is asked. `saveLabCase`'s answer needs 
 | After the edit | the list | the save brings it, built ([part 4](#part-4-how-the-lists-are-built)) |
 | "Go to Appointment" | the appointment, once here and once more by the main window, then the patient | the row has the number, the status and the time; `PatNum` is in the answer too. The main window needs `PatNum` and the day, both from the row: no question |
 
+**Built.** The table of Lab Cases has the patient (`PatNum`) in both ways to read.
+
 A fault, fixed in both ways to read: **going to an appointment that was deleted meanwhile stopped with an error.** It is said, and the list is read again (`LabCases_GoToAnAppointmentThatIsGone_SaysSo`).
 
 ## c. Lab Cases of an appointment, and the choice of one (FormLabCaseSelect)
 
-`listLabCases` has all three questions: by `AptNum`, by `PlannedAptNum`, and by `PatNum`, of which the program shows those without an appointment, and for a planned appointment those without a planned one either. **Missing only in the program's client:** the filter for lab cases has `AptNum` alone. Asked for: `PatNum` and `PlannedAptNum`.
-The patient's provider for a new lab case: Edit Appointment and the Chart have it.
+**Built.** `listLabCases` has all three questions: by `AptNum`, by `PlannedAptNum`, and by `PatNum`, of which the program shows those without an appointment, and for a planned appointment those without a planned one either. The generated filter has `AptNum` alone, since no index serves the others; a patient has few lab
+cases, so `LabCaseReads` has a filter of its own. The laboratories' names come with the same wait. Without an answer the window says why and closes: empty, it would say that there is no lab case. Edit Appointment gives the window the patient it has read, whose provider a new lab case gets. The rights of the list are
+the Appointments, Chart and Treatment Plan modules'; Edit Appointment opens with any module.
 
 ## d. Other Appointments (FormApptsOther), and the patient's appointments on the dashboard (DashApptGrid)
 
@@ -529,6 +533,11 @@ The patient's provider for a new lab case: Edit Appointment and the Chart have i
 - Right: any module, as `getAppointmentEdit`: the window shows less than that one.
 - Changed by: `appointment.*`, `procedure.*`, `recall.*`, `patient.*`, `patrestriction.*` by patient, `task.*` when `HasOpenTask` was asked for.
 
+**Built for the window** and for what asks before it: Make Appt, Make Recall, Family Recall and a double click on the schedule (`ControlAppt.Reads.cs`) take the restriction, the merged patients, the unscheduled appointments and whether any is outstanding from the one answer and hand it to the window (`FormApptsOther.Reads.cs`). It needs three members
+more, asked for: `SecProv` of the patient, `UnschedStatus` of an appointment, and `Undated`, the unscheduled ones that never had a date, which the program does not list but asks about. A family's recalls go by `createFamilyRecallAppointments` in one save. Two faults, fixed in both ways to read: the box in which one of several unscheduled
+appointments is picked showed the number of the status, and the appointment chosen in the list was not chosen any more after it was drawn again. Left: the whole patient is read when the main window changes to the patient into whom this one was merged. The dashboard's grid is built with the dashboard; `AppointmentsOfPatient` has the question and
+the answer for it.
+
 Every save from this window names it as its screen. With it no button asks first: the refusals are the saves' own, and the unscheduled ones are in the list. The same answer fills the dashboard's grid.
 
 ## e. The search for an opening (FormApptSearchAdvanced, and the search beside the schedule)
@@ -540,14 +549,15 @@ row for a day, the first in any of these types.
 
 ## f. What needs nothing new
 
-- **Edit Blockout** asks for the blockout's operatories again (`ScheduleOps.GetForSched`): `getScheduleBlock` has them, and the schedule holds each blockout with all of its operatories since [BUGS-APPTS](BUGS-APPTS.md) 39.
+- **Edit Blockout. Built.** The operatories are those of the schedule, which holds each blockout with all of them since [BUGS-APPTS](BUGS-APPTS.md) 39; the save is refused when they were changed elsewhere. The day's blockouts are no longer read before the save: it refuses an overlap, or asks `BlockoutReplace`, and the
+  window asks it in its own words. Paste and a blockout that is dragged still look for those in the way themselves.
 - **FormApptProcs** is opened from nowhere, and its own comment says so. It is kept as it is; nothing is routed for it.
-- **AppointmentL:** breaking, unscheduling, the pinboard and planned appointments go through the API's saves, which ask what the program asks. Left are reads before a save: the procedures and prepayments of an appointment for the broken procedure's window (`getAppointmentEdit` has the procedures; the prepayments are not in
-  the specification), the specialty (the save asks `specialty`, or refuses with `specialty_conflict`: with the API the question before it can go), and whether the patient was merged (d has it). "Prevent changes to completed appointments" looks for completed procedures: the save refuses it too (`completed_procedures`).
+- **AppointmentL:** breaking, unscheduling, the pinboard and planned appointments go through the API's saves, which ask what the program asks. **Built:** what was prepaid for an appointment, for the broken procedure's window: `getAppointmentEdit` with `Parts=Prepaid`, asked only where it is not given back; without an answer nothing is broken. "Prevent changes to completed appointments" is not looked up before a save: the save refuses it (`completed_procedures`). The specialty is asked for by the save (`specialty`, or `specialty_conflict`); the question before it is left where the program saves by itself. Whether the patient is restricted or was
+  merged, when a planned appointment is made from the Chart or a treatment plan, is in the answer of d, asked once. Left: the restriction alone (`PatRestrictions.IsRestricted`), which the lists and the schedule look up before something is moved.
 
 ## The order
 
-1. The filter of c, and with it FormLabCaseSelect; Edit Blockout (f). No new operation.
-2. `getLabCaseEdit`: a and b.
-3. `getPatientAppointments`: d, and the merged patients of AppointmentL.
+1. The filter of c, and with it FormLabCaseSelect; Edit Blockout (f). No new operation. Built.
+2. `getLabCaseEdit`: a and b. Built.
+3. `getPatientAppointments`: d, and the merged patients of AppointmentL. Built.
 4. `searchAppointmentOpenings`: e.

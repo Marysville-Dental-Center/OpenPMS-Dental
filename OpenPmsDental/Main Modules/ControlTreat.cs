@@ -1596,11 +1596,12 @@ namespace OpenPmsDental{
 					if(!IsDisposed && PatientCur!=null && PatientCur.PatNum==patNum) {
 						ModuleSelected(patNum);
 					}
-				},listProcNums);
+				},listProcNums,patient:PatientCur);
 				return;
 			}
 			using FormLabCaseEdit formLabCaseEdit=new FormLabCaseEdit();
 			formLabCaseEdit.LabCaseCur=labCase;
+			formLabCaseEdit.PatientCur=PatientCur;
 			formLabCaseEdit.ListProcNums=listProcNums;
 			formLabCaseEdit.IsNew=true;
 			formLabCaseEdit.ShowDialog();

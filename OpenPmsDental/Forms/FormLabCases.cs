@@ -18,6 +18,9 @@ namespace OpenPmsDental{
 		//public DateTime DateViewing;
 		///<summary>If this is zero, then it's an ordinary close.</summary>
 		public long GoToAptNum;
+		///<summary>The patient and the time of GoToAptNum.</summary>
+		public long GoToPatNum;
+		public DateTime GoToDateTime;
 		public bool IsHeadingPrinted;
 		public int HeadingPrintH;
 		public int PagesPrinted;
@@ -141,7 +144,7 @@ namespace OpenPmsDental{
 			DataRow row=(DataRow)gridMain.ListGridRows[e.Row].Tag;
 			long selectedLabCase=PIn.Long(row["LabCaseNum"].ToString());
 			using FormLabCaseEdit formLabCaseEdit=new FormLabCaseEdit();
-			formLabCaseEdit.LabCaseCur=LabCases.GetOne(selectedLabCase);
+			formLabCaseEdit.LabCaseNumToRead=selectedLabCase;
 			using IDisposable saves=_apiList?.Saves();
 			formLabCaseEdit.ShowDialog();
 			switch(formLabCaseEdit.DialogResult) {
@@ -188,7 +191,14 @@ namespace OpenPmsDental{
 				MsgBox.Show(this,"There are no appointments for unattached lab cases.");
 				return;
 			}
-			Appointment appointment=Appointments.GetOneApt(PIn.Long(row["AptNum"].ToString()));
+			Appointment appointment;
+			if(ApiListWindow.IsReadThroughApi) {//READS-APPT: the row has it, and the list says when it was changed since
+				appointment=new Appointment { AptNum=PIn.Long(row["AptNum"].ToString()),PatNum=PIn.Long(row["PatNum"].ToString()),AptDateTime=(DateTime)row["AptDateTime"],
+					AptStatus=Enum.Parse<ApptStatus>(row["aptStatus"].ToString()) };
+			}
+			else {
+				appointment=Appointments.GetOneApt(PIn.Long(row["AptNum"].ToString()));
+			}
 			if(appointment==null) {//deleted since the list was read
 				MsgBox.Show(this,"Appointment no longer exists.");
 				_apiList?.Forget();
@@ -200,6 +210,8 @@ namespace OpenPmsDental{
 				return;
 			}
 			GoToAptNum=appointment.AptNum;
+			GoToPatNum=appointment.PatNum;
+			GoToDateTime=appointment.AptDateTime;
 			Close();
 		}
 

@@ -5,6 +5,7 @@ using CodeBase;
 using System.Data;
 using System.Linq;
 using System.Reflection;
+using OpenPmsDentalBusiness.Api.Rows;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -20,7 +21,7 @@ namespace OpenPmsDentalBusiness{
 			//the first query only gets labcases that are attached to scheduled or planned appointments
 			string command="SELECT COALESCE(appointment.AptStatus,ap1.AptStatus) AptStatus, COALESCE(appointment.AptDateTime, ap1.AptDateTime) AS AptDateTime,"
 				+"COALESCE(appointment.AptNum, ap1.AptNum) AS AptNum, COALESCE(appointment.ClinicNum, ap1.ClinicNum) as ClinicNum, COALESCE(appointment.Op, ap1.Op) AS Op, DateTimeChecked,"
-				+"DateTimeRecd,DateTimeSent, LabCaseNum, laboratory.Description, LName, FName, Preferred, MiddleI, Phone,"
+				+"DateTimeRecd,DateTimeSent, LabCaseNum, laboratory.Description, LName, FName, Preferred, MiddleI, Phone, labcase.PatNum,"
 				+"COALESCE(appointment.ProcDescript,ap1.ProcDescript) AS ProcDescript, Instructions "
 				+"FROM labcase "
 				+"LEFT JOIN appointment ap1 ON labcase.AptNum=0 AND labcase.PlannedAptNum=ap1.AptNum "
@@ -54,6 +55,7 @@ namespace OpenPmsDentalBusiness{
 				dataRow["patient"]=PatientLogic.GetNameLF(tableRaw.Rows[i]["LName"].ToString(),tableRaw.Rows[i]["FName"].ToString(),
 					tableRaw.Rows[i]["Preferred"].ToString(),tableRaw.Rows[i]["MiddleI"].ToString());
 				dataRow["phone"]=tableRaw.Rows[i]["Phone"].ToString();
+				dataRow["PatNum"]=tableRaw.Rows[i]["PatNum"].ToString();
 				dataRow["ProcDescript"]=tableRaw.Rows[i]["ProcDescript"].ToString();
 				dataRow["Instructions"]=tableRaw.Rows[i]["Instructions"].ToString();
 				dataRow["status"]=GetStatusShown(PIn.DateT(tableRaw.Rows[i]["DateTimeChecked"].ToString()),PIn.DateT(tableRaw.Rows[i]["DateTimeRecd"].ToString()),PIn.DateT(tableRaw.Rows[i]["DateTimeSent"].ToString()));
@@ -62,7 +64,7 @@ namespace OpenPmsDentalBusiness{
 			if(showUnattached) {
 				//Then, this second query gets labcases not attached to appointments.  No date filter.  No date displayed.
 				command="SELECT DateTimeChecked,DateTimeRecd,DateTimeSent,"
-					+"LabCaseNum,laboratory.Description,LName,FName,Preferred,MiddleI,Phone,Instructions "
+					+"LabCaseNum,laboratory.Description,LName,FName,Preferred,MiddleI,Phone,Instructions,labcase.PatNum "
 					+"FROM labcase "
 					+"LEFT JOIN patient ON labcase.PatNum=patient.PatNum "
 					+"LEFT JOIN laboratory ON labcase.LaboratoryNum=laboratory.LaboratoryNum "
@@ -79,6 +81,7 @@ namespace OpenPmsDentalBusiness{
 					dataRow["patient"]=PatientLogic.GetNameLF(tableRaw.Rows[i]["LName"].ToString(),tableRaw.Rows[i]["FName"].ToString(),
 						tableRaw.Rows[i]["Preferred"].ToString(),tableRaw.Rows[i]["MiddleI"].ToString());
 					dataRow["phone"]=tableRaw.Rows[i]["Phone"].ToString();
+					dataRow["PatNum"]=tableRaw.Rows[i]["PatNum"].ToString();
 					dataRow["ProcDescript"]="";
 					dataRow["status"]="";
 					dataRow["Instructions"]=tableRaw.Rows[i]["Instructions"].ToString();
@@ -112,6 +115,7 @@ namespace OpenPmsDentalBusiness{
 			table.Columns.Add("ProcDescript");
 			table.Columns.Add("status");
 			table.Columns.Add("Instructions");
+			table.Columns.Add("PatNum");
 			return table;
 		}
 
@@ -145,6 +149,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<LabCase>>(MethodBase.GetCurrentMethod(),aptNum);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Appointments)) {//READS-APPT
+				return Api.AppointmentsArea.LabCaseReads.GetForPlanned(aptNum);
+			}
 			string command="SELECT * FROM labcase "
 				+"WHERE labcase.PlannedAptNum="+POut.Long(aptNum);
 			return Crud.LabCaseCrud.SelectMany(command);
@@ -155,6 +162,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<LabCase>(MethodBase.GetCurrentMethod(),labCaseNum);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Appointments)) {//READS-APPT
+				return ApiRows.Get<LabCase>(labCaseNum);
+			}
 			string command="SELECT * FROM labcase WHERE LabCaseNum="+POut.Long(labCaseNum);
 			return Crud.LabCaseCrud.SelectOne(command);
 		}
@@ -163,6 +173,9 @@ namespace OpenPmsDentalBusiness{
 		public static List<LabCase> GetForPat(long patNum,bool isPlanned) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<LabCase>>(MethodBase.GetCurrentMethod(),patNum,isPlanned);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Appointments)) {//READS-APPT
+				return Api.AppointmentsArea.LabCaseReads.GetForPat(patNum,isPlanned);
 			}
 			string command="SELECT * FROM labcase WHERE PatNum="+POut.Long(patNum)+" AND ";
 			if(isPlanned){
@@ -218,6 +231,16 @@ namespace OpenPmsDentalBusiness{
 			}
 			Api.AppointmentsArea.AppointmentCalls.CheckDirect("LabCases.Update");
 			Crud.LabCaseCrud.Update(labCase);
+		}
+
+		///<summary>As Delete(labCaseNum). labCaseStored: its version as the window has it, for the OpenPMS API.</summary>
+		public static void Delete(long labCaseNum,Api.AppointmentsArea.LabCaseStored labCaseStored) {
+			Meth.NoCheckMiddleTierRole();
+			if(Api.AppointmentsArea.AppointmentCalls.IsRouted()) {
+				Api.AppointmentsArea.LabSaves.DeleteCase(labCaseNum,labCaseStored);
+				return;
+			}
+			Delete(labCaseNum);
 		}
 
 		///<summary>Surround with try/catch.  Checks dependencies first.  Throws exception if can't delete.</summary>
@@ -305,6 +328,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<LabCase>>(MethodBase.GetCurrentMethod(),aptNum);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Appointments)) {//READS-APPT
+				return Api.AppointmentsArea.LabCaseReads.GetForApt(aptNum);
+			}
 			string command="SELECT * FROM labcase "
 				+"WHERE AptNum="+POut.Long(aptNum);
 			return Crud.LabCaseCrud.SelectMany(command);
@@ -318,6 +344,9 @@ namespace OpenPmsDentalBusiness{
 			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<LabCase>>(MethodBase.GetCurrentMethod(),appointment);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Appointments)) {//READS-APPT
+				return Api.AppointmentsArea.LabCaseReads.GetForAppointment(appointment);
 			}
 			string command="SELECT * FROM labcase ";
 			if(appointment.AptStatus==ApptStatus.Planned) {

@@ -8,6 +8,7 @@ using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.AppointmentsArea;
 using OpenPmsDentalBusiness.VendorDirect.Glidewell;
 
 namespace OpenPmsDental {
@@ -31,7 +32,7 @@ namespace OpenPmsDental {
 			groupGlidewell.Visible=true;
 			_listGlidewellAccts=GlidewellAccts.GetAll();
 			_glidewellMsg=GlidewellMsgs.GetForLabCase(LabCaseCur.LabCaseNum);
-			_listLabCaseProducts=LabCaseProducts.GetForLabCase(LabCaseCur.LabCaseNum);
+			_listLabCaseProducts=_labCaseWindow?.ListLabCaseProducts??LabCaseProducts.GetForLabCase(LabCaseCur.LabCaseNum);
 			comboGwScanner.Items.Clear();
 			comboGwScanner.Items.Add(GlidewellLabCases.VENDOR_NAME_ITERO,GlidewellScanner.ITero);
 			comboGwScanner.Items.Add(GlidewellLabCases.VENDOR_NAME_MEDIT,GlidewellScanner.Medit);
@@ -126,6 +127,9 @@ namespace OpenPmsDental {
 				return true;
 			}
 			if(LabCaseCur==null || LabCaseCur.LabCaseNum==0) {
+				return false;
+			}
+			if(IsReadThroughApi && AppointmentCalls.IsOn()) {//the delete itself refuses one that was sent
 				return false;
 			}
 			return GlidewellMsgs.GetForLabCase(LabCaseCur.LabCaseNum)!=null;

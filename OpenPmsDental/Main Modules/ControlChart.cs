@@ -2312,12 +2312,13 @@ namespace OpenPmsDental {
 					}
 					break;
 				case ProgNotesRowType.LabCase:
-					LabCase labCase=LabCases.GetOne(rowPk);
+					//READS-APPT: through the API the window reads it by its number, in one question with all else, and says when it is gone
+					LabCase labCase=ApiListWindow.IsReadThroughApi ? new LabCase { LabCaseNum=rowPk,PatNum=Pd.PatNum } : LabCases.GetOne(rowPk);
 					if(labCase==null) {
 						MsgBox.Show(this,"This LabCase has been deleted by another user.");
 					}
 					else if(PatientWindowsOpen!=null) {//FB-2d-1: beside the program
-						BesideProgramWindows.ShowLabCase(PatientWindowsOpen,FindForm(),labCase,false,() => RefreshIfShowing(labCase.PatNum));
+						BesideProgramWindows.ShowLabCase(PatientWindowsOpen,FindForm(),labCase,false,() => RefreshIfShowing(labCase.PatNum),patient:Pd.Patient);
 					}
 					else {
 						using FormLabCaseEdit formLabCaseEdit=new FormLabCaseEdit();
@@ -8273,11 +8274,12 @@ namespace OpenPmsDental {
 			}
 			//We need the primary key in order to attach lab slip.
 			if(PatientWindowsOpen!=null) {//FB-2d-1: beside the program
-				BesideProgramWindows.ShowLabCase(PatientWindowsOpen,FindForm(),labCase,true,() => RefreshIfShowing(labCase.PatNum));
+				BesideProgramWindows.ShowLabCase(PatientWindowsOpen,FindForm(),labCase,true,() => RefreshIfShowing(labCase.PatNum),patient:Pd.Patient);
 				return;
 			}
 			using FormLabCaseEdit formLabCaseEdit=new FormLabCaseEdit();
 			formLabCaseEdit.LabCaseCur=labCase;
+			formLabCaseEdit.PatientCur=Pd.Patient;
 			formLabCaseEdit.IsNew=true;
 			formLabCaseEdit.ShowDialog();
 			//needs to always refresh due to complex ok/cancel

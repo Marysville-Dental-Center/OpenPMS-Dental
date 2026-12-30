@@ -94,7 +94,10 @@ namespace OpenPmsDental {
 		private bool Routed_Move(Appointment appointment,Appointment appointmentOld,Patient patient,Appointment appointmentToBreak,ProcedureCode procedureCodeBroken,
 			bool isBrokenMissed)
 		{
-			AppointmentBreak appointmentBreak=appointmentToBreak==null ? null : AppointmentL.GatherBreak(appointmentToBreak,patient,procedureCodeBroken,isBrokenMissed);
+			AppointmentBreak appointmentBreak=null;
+			if(appointmentToBreak!=null && !AppointmentL.TryGatherBreak(appointmentToBreak,patient,procedureCodeBroken,out appointmentBreak,isBrokenMissed)) {
+				return false;
+			}
 			AppointmentPlacedResult appointmentPlacedResult=null;
 			if(!AppointmentL.TrySaveBreak(this,appointmentBreak,() => {
 				AppointmentCalls.IsRouted();//throws when the API cannot be used

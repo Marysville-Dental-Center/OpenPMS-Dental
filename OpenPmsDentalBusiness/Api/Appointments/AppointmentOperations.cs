@@ -20,7 +20,7 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 			//One appointment
 			ApiOperations.GetAppointment,ApiOperations.SaveAppointmentEdit,ApiOperations.CancelNewAppointment,ApiOperations.CancelUnsavedAppointment,
 			ApiOperations.MoveAppointment,
-			ApiOperations.SchedulePlannedAppointment,ApiOperations.CreateRecallAppointment,ApiOperations.BreakAppointment,ApiOperations.UnscheduleAppointment,
+			ApiOperations.SchedulePlannedAppointment,ApiOperations.CreateRecallAppointment,ApiOperations.CreateFamilyRecallAppointments,ApiOperations.BreakAppointment,ApiOperations.UnscheduleAppointment,
 			ApiOperations.ResizeAppointment,ApiOperations.ChangeAppointmentProvider,ApiOperations.SetAppointmentType,ApiOperations.SetAppointmentField,
 			ApiOperations.ConfirmAppointment,ApiOperations.CompleteAppointment,
 			//Several

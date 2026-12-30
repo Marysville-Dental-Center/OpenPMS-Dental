@@ -129,8 +129,8 @@ namespace OpenPmsDental{
 						HistAppointments.CreateHistoryEntry(appointment.AptNum,HistAppointmentAction.Cancelled);
 					break;
 				}
-				(List<InsSub> listInsSubs,List<InsPlan> listInsPlans,List<PatPlan> listPatPlans)=FillBrokenProcedure(procedureBroken,appointment,patient,procedureCode,listProcedures,
-					listPaySplitsForApptProcs,ref isNonRefundable);
+				(List<InsSub> listInsSubs,List<InsPlan> listInsPlans,List<PatPlan> listPatPlans)=FillBrokenProcedure(procedureBroken,appointment,patient,procedureCode,
+					BrokenApptPrepayments.GetTotal(listProcedures,listPaySplitsForApptProcs),ref isNonRefundable);
 				Procedures.Insert(procedureBroken);
 				//Now make a claimproc if the patient has insurance.  We do this now for consistency because a claimproc could get created in the future.
 				List<Benefit> listBenefits=Benefits.Refresh(listPatPlans,listInsSubs);
@@ -192,10 +192,15 @@ namespace OpenPmsDental{
 			Recalls.SynchScheduledApptFull(appointment.PatNum);
 		}
 
+		///<summary>Whether what was prepaid for the appointment is not given back when it is broken with this code: a missed one, where the practice has it so.</summary>
+		private static bool IsPrepaidKept(ProcedureCode procedureCode) {
+			return PrefC.GetBool(PrefName.TpPrePayIsNonRefundable) && procedureCode.ProcCode=="D9986";
+		}
+
 		///<summary>The broken procedure as the program enters it, before it is stored: completed today by the appointment's provider at the patient's fee, or at the
-		///prepayments that are not given back (isNonRefundable). Returns the patient's insurance, which its estimates need.</summary>
+		///prepayments that are not given back (amtPrepaid, isNonRefundable). Returns the patient's insurance, which its estimates need.</summary>
 		private static (List<InsSub> listInsSubs,List<InsPlan> listInsPlans,List<PatPlan> listPatPlans) FillBrokenProcedure(Procedure procedureBroken,Appointment appointment,
-			Patient patient,ProcedureCode procedureCode,List<Procedure> listProcedures,List<PaySplit> listPaySplitsForApptProcs,ref bool isNonRefundable)
+			Patient patient,ProcedureCode procedureCode,double amtPrepaid,ref bool isNonRefundable)
 		{
 			procedureBroken.PatNum=patient.PatNum;
 			procedureBroken.ProvNum=(appointment.ProvNum);
@@ -239,12 +244,10 @@ namespace OpenPmsDental{
 				procedureBroken.ProvNum);
 				procedureBroken.ProcFee=Math.Max(provFee,procFee);
 			}
-			else if(PrefC.GetBool(PrefName.TpPrePayIsNonRefundable) && procedureCode.ProcCode=="D9986"
-				&& BrokenApptPrepayments.GetTotal(listProcedures,listPaySplitsForApptProcs)>0)
-			{
+			else if(IsPrepaidKept(procedureCode) && amtPrepaid>0) {
 				//if there are pre-payments, non-refundable pre-payments is turned on, and the broken appointment is a missed code then auto-fill 
 				//the window with the sum of the procs for the appointment. Transfer money below after broken procedure is confirmed by the user.
-				procedureBroken.ProcFee=BrokenApptPrepayments.GetTotal(listProcedures,listPaySplitsForApptProcs);
+				procedureBroken.ProcFee=amtPrepaid;
 				isNonRefundable=true;
 			}
 			else {
@@ -354,7 +357,8 @@ namespace OpenPmsDental{
 		///Set useApptDrawingSettings to true if the user double clicked on the appointment schedule in order to make a new appointment.
 		///It will utilize the global static properties to help set required fields for "Scheduled" appointments.
 		///Otherwise, simply sets the corresponding PatNum and then the status to "Unscheduled".</summary>
-		public static Appointment MakeNewAppointment(Patient patient,bool useApptDrawingSettings,DateTime? dateTNew=null,long? opNumNew=null) {
+		///<param name="hasCompletedProcedures">Null: looked up when it is needed.</param>
+		public static Appointment MakeNewAppointment(Patient patient,bool useApptDrawingSettings,DateTime? dateTNew=null,long? opNumNew=null,bool? hasCompletedProcedures=null) {
 			//Appointments.MakeNewAppointment may or may not use apptDateTime depending on useApptDrawingSettings,
 			//however it's safer to just pass in the appropriate datetime verses DateTime.MinVal.
 			DateTime apptDateTime=DateTime.MinValue;
@@ -366,7 +370,7 @@ namespace OpenPmsDental{
 				opNum=opNumNew.Value;
 			}
 			//Make the appointment in memory
-			Appointment appointment=Appointments.MakeNewAppointment(patient,apptDateTime,opNum,useApptDrawingSettings);
+			Appointment appointment=Appointments.MakeNewAppointment(patient,apptDateTime,opNum,useApptDrawingSettings,hasCompletedProcedures);
 			if(patient.AskToArriveEarly>0 && useApptDrawingSettings) {
 				MessageBox.Show(Lan.g("FormApptsOther","Ask patient to arrive")+" "+patient.AskToArriveEarly
 					+" "+Lan.g("FormApptsOther","minutes early at")+" "+appointment.DateTimeAskedToArrive.ToShortTimeString()+".");
@@ -381,7 +385,11 @@ namespace OpenPmsDental{
 				return null;
 			}
 			//This patient has been merged before.  Get a list of all patients that this patient has been merged into.
-			List<Patient> listPatients=Patients.GetMultPats(listPatientLinks.Where(x => x.PatNumTo!=patNum).Select(x => x.PatNumTo).ToList()).ToList();
+			return GetPatientMergePrompt(Patients.GetMultPats(listPatientLinks.Where(x => x.PatNumTo!=patNum).Select(x => x.PatNumTo).ToList()).ToList());
+		}
+
+		///<summary>listPatients: those into whom the selected patient was merged; empty for none.</summary>
+		public static Patient GetPatientMergePrompt(List<Patient> listPatients) {
 			//Notify the user that the currently selected patient has been merged before and then ask them if they want to switch to the correct patient.
 			for(int i=0;i<listPatients.Count;i++) {
 				if(!listPatients[i].PatStatus.In(PatientStatus.Patient,PatientStatus.Inactive)) {
@@ -411,10 +419,21 @@ namespace OpenPmsDental{
 			if(!Security.IsAuthorized(EnumPermType.AppointmentCreate)) {
 				return PlannedApptStatus.Failure;
 			}
-			if(PatRestrictionL.IsRestricted(patient.PatNum,PatRestrict.ApptSchedule)) {
-				return PlannedApptStatus.Failure;
+			Patient patientMerged;
+			if(PatientAppointmentsL.IsReadThroughApi) {//READS-APPT, part 7 d: both in one question
+				AppointmentsOfPatient appointmentsOfPatient=PatientAppointmentsL.Read(Form.ActiveForm,patient.PatNum);
+				if(appointmentsOfPatient==null || PatRestrictionL.Tell(appointmentsOfPatient.IsScheduleRestricted,PatRestrict.ApptSchedule)) {
+					return PlannedApptStatus.Failure;
+				}
+				patientMerged=AppointmentL.GetPatientMergePrompt(appointmentsOfPatient.ListMergedInto);
+				patientMerged=patientMerged==null ? null : Patients.GetPat(patientMerged.PatNum)??patientMerged;//with every column, for the new appointment
 			}
-			Patient patientMerged=AppointmentL.GetPatientMergePrompt(patient.PatNum);
+			else {
+				if(PatRestrictionL.IsRestricted(patient.PatNum,PatRestrict.ApptSchedule)) {
+					return PlannedApptStatus.Failure;
+				}
+				patientMerged=AppointmentL.GetPatientMergePrompt(patient.PatNum);
+			}
 			if(patientMerged!=null) {
 				patient=patientMerged;
 				GlobalFormOpenDental.PatientSelected(patient,isRefreshCurModule: true,isApptRefreshDataPat: false);
@@ -543,6 +562,7 @@ namespace OpenPmsDental{
 			}
 			if(!PrefC.GetBool(PrefName.ApptPreventChangesToCompleted) //The preference is turned off.
 				|| (appointment.AptStatus!=ApptStatus.Complete)//The appointment status is not complete. Allow changes.
+				|| (listProceduresAttached==null && PatientAppointmentsL.IsReadThroughApi)//READS-APPT: the save looks at its procedures, and refuses
 				|| !Appointments.HasCompletedProcsAttached(appointment.AptNum,listProceduresAttached))//Apt does not have completed procedures attached
 			{
 				return false;

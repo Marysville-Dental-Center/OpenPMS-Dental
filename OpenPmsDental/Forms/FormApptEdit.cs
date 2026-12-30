@@ -729,6 +729,7 @@ namespace OpenPmsDental{
 				//so let user pick one to add
 				using FormLabCaseSelect formLabCaseSelect=new FormLabCaseSelect();
 				formLabCaseSelect.PatNum=_appointment.PatNum;
+				formLabCaseSelect.PatientCur=_patient;
 				formLabCaseSelect.IsPlanned=_isPlanned;
 				formLabCaseSelect.IsSelectingUnattached=true;
 				formLabCaseSelect.ShowDialog();
@@ -747,6 +748,7 @@ namespace OpenPmsDental{
 			else {
 				using FormLabCaseSelect formLabCaseSelect=new FormLabCaseSelect();
 				formLabCaseSelect.PatNum=_appointment.PatNum;
+				formLabCaseSelect.PatientCur=_patient;
 				formLabCaseSelect.IsPlanned=_isPlanned;
 				formLabCaseSelect.IsSelectingUnattached=false;
 				formLabCaseSelect.AptNum=_appointment.AptNum;

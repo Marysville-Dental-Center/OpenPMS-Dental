@@ -191,7 +191,8 @@ namespace M2APPTTests {
 		[TestMethod]
 		public void EditBlockout_ChecksTheTimesFirst_AndKeepsOperatoriesItDoesNotShow() {
 			string method=Method("Forms","FormScheduleBlockEdit.cs","butSave_Click");
-			AssertInOrder(method,"_schedule.Ops.AddRange(_listOpNumsNotShown)","Schedules.Validate(_schedule)","Schedules.Overlaps(","Schedules.SaveBlockout(");
+			AssertInOrder(method,"_schedule.Ops.AddRange(_listOpNumsNotShown)","Schedules.Validate(_schedule)","Schedules.Overlaps(","Schedules.SaveBlockout(_schedule,listOverlapSchedules");
+			AssertInOrder(method,"Schedules.Validate(_schedule)","if(IsReadThroughApi)","Schedules.SaveBlockout(_schedule,new List<Schedule>()","AskToReplace)","Schedules.Overlaps(");//the API looks for them itself
 			Assert.IsFalse(method.Contains("DeleteMany("));
 			StringAssert.Contains(ControlAppt("menuBlockPaste_Click"),"Schedules.SaveBlockout(schedule,listSchedulesOverlap,BlockoutAction.Paste)");
 		}

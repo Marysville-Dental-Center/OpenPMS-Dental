@@ -10,11 +10,23 @@ using OpenPmsDentalBusiness.Api.Rows;
 using OpenPmsDentalBusiness.Api.SetupLists;
 
 namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
+	///<summary>READS-APPT: a lab case with its products as the API has them, and their version: of the window's read, then of each of its saves.</summary>
+	public sealed class LabCaseStored {
+		public JsonObject? Whole { get; private set; }
+		public string ETag { get; private set; }="";
+
+		internal void Take(JsonObject whole,string eTag) {
+			Whole=whole;
+			ETag=eTag;
+		}
+	}
+
 	public static class LabSaves {
 		#region Lab cases
 		///<summary>Saves the lab case. labCaseOld: as the window loaded it, or last saved it; null for one that is not stored. listLabCaseProducts: null when the window does
-		///not show the products, which then stay as they are. The number is put into labCase. Returns the products as stored.</summary>
-		public static List<LabCaseProduct> SaveCase(LabCase labCase,LabCase? labCaseOld,List<LabCaseProduct>? listLabCaseProducts) {
+		///not show the products, which then stay as they are. labCaseStored: its version, as the window read or last saved it, for a save without a read before; it gets the new one.
+		///The number is put into labCase. Returns the products as stored.</summary>
+		public static List<LabCaseProduct> SaveCase(LabCase labCase,LabCase? labCaseOld,List<LabCaseProduct>? listLabCaseProducts,LabCaseStored? labCaseStored=null) {
 			SetupListSave<JsonObject> setupListSave=new SetupListSave<JsonObject>(labCase,
 				ToRow(ApiRowTables.Get<LabCase>(),labCase,false).ToJsonString()+ToProducts(listLabCaseProducts??new List<LabCaseProduct>()).ToJsonString(),"lab case",
 				ApiOperations.SaveLabCase,jsonObjectStored => {
@@ -28,10 +40,13 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 				setupListSave.PathValues=AppointmentCalls.Path("LabCaseNum",labCaseOld.LabCaseNum);
 				setupListSave.IsPathOfReadOnly=true;
 				setupListSave.FuncIsAsLoaded=x => IsSame(ApiRowTables.Get<LabCase>(),labCaseOld,x,setupListSave.OperationRead.OperationId);
+				setupListSave.ETagShown=labCaseStored?.ETag??"";
+				setupListSave.WholeShown=labCaseStored?.Whole;
 			}
 			ApiResponse<JsonObject> apiResponse=SetupListCalls.Save(setupListSave)!;//never null: it is always sent
 			string operationId=ApiOperations.SaveLabCase.OperationId;
 			labCase.LabCaseNum=GetKey(apiResponse.Value!,"LabCaseNum",operationId);
+			labCaseStored?.Take(apiResponse.Value!,apiResponse.ETag);
 			List<LabCaseProduct> listStored=GetRows(apiResponse.Value!,"Products",operationId)
 				.Select(x => (LabCaseProduct)ApiRowValues.FromJson(ApiRowTables.Get<LabCaseProduct>(),x,operationId)).ToList();
 			foreach(LabCaseProduct labCaseProduct in (listLabCaseProducts??new List<LabCaseProduct>()).Where(x => x.LabCaseProductNum>0)) {
@@ -43,9 +58,9 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 			return listStored;
 		}
 
-		///<summary>Deletes the lab case with its products. Throws ApiInUseException while a lab slip is attached, or when it was sent electronically.</summary>
-		public static void DeleteCase(long labCaseNum) {
-			SetupListCalls.Delete(ApiOperations.GetLabCaseWhole,ApiOperations.DeleteLabCase,"LabCaseNum",labCaseNum);
+		///<summary>Deletes the lab case with its products. Throws ApiInUseException while a lab slip is attached, or when it was sent electronically. labCaseStored: as in SaveCase.</summary>
+		public static void DeleteCase(long labCaseNum,LabCaseStored? labCaseStored=null) {
+			SetupListCalls.Delete(ApiOperations.GetLabCaseWhole,ApiOperations.DeleteLabCase,"LabCaseNum",labCaseNum,eTagShown:labCaseStored?.ETag??"");
 		}
 
 		///<summary>Attaches lab cases to an appointment, or to a planned one.</summary>

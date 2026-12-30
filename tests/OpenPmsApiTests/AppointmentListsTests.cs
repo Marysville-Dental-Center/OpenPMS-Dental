@@ -20,6 +20,7 @@ using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.AppointmentsArea;
+using OpenPmsDentalBusiness.Api.Rows;
 using static OpenPmsApi.Tests.ListWindowRig;
 using B=OpenPmsDentalBusiness;
 using Crud=OpenPmsDentalBusiness.Crud;
@@ -573,6 +574,429 @@ namespace OpenPmsApi.Tests {
 				return true;
 			});
 		}
+
+		#region Edit Lab Case
+		private static string PathOfLabCase(LabCase labCase) {
+			return "/labcases/"+labCase.LabCaseNum;
+		}
+
+		///<summary>The stand-in has the lab case, stored as in the scratch database, and its window's answer.</summary>
+		private static void StoreLabCase(Rig rig,LabCase labCase) {
+			JsonObject jsonObjectWhole=ApiRowValues.ToJson(ApiRowTables.Get<LabCase>(),labCase);
+			jsonObjectWhole["Products"]=new JsonArray();
+			rig.Kit!.Api.Documents[PathOfLabCase(labCase)+"/Whole"]=jsonObjectWhole;
+			JsonObject jsonObjectCase=(JsonObject)jsonObjectWhole.DeepClone();
+			jsonObjectCase["ETag"]=FakeSetupListsApi.ETagOf(jsonObjectWhole);
+			JsonObject? ToAppointment(long aptNum) {
+				Appointment? appointment=_dictAppts.Values.FirstOrDefault(x => x.AptNum==aptNum);
+				return appointment==null ? null : new JsonObject { ["AptNum"]=aptNum,["AptStatus"]=appointment.AptStatus.ToString(),["AptDateTime"]=ToApi(appointment.AptDateTime),["ProcDescript"]=appointment.ProcDescript };
+			}
+			Patient patient=GetPatient(labCase.PatNum);
+			rig.Kit.Api.Documents[PathOfLabCase(labCase)+"/Edit"]=new JsonObject { ["LabCase"]=jsonObjectCase,["Appointment"]=ToAppointment(labCase.AptNum),["PlannedAppointment"]=ToAppointment(labCase.PlannedAptNum),
+				["Patient"]=new JsonObject { ["PatNum"]=patient.PatNum,["LName"]=patient.LName,["FName"]=patient.FName,["MiddleI"]=patient.MiddleI,["Preferred"]=patient.Preferred },["LabSlipSheetNum"]=null,
+				["Covers"]=new JsonObject { ["PatNums"]=new JsonArray(patient.PatNum) } };
+			rig.Kit.Server.Rows=new FakeRowsApi(ApiRowTables.Get<Laboratory>(),ApiRowTables.Get<LabTurnaround>());
+			foreach(Laboratory laboratory in Crud.LaboratoryCrud.SelectMany("SELECT * FROM laboratory")) {
+				rig.Kit.Server.Rows.AddStored(ApiRowTables.Get<Laboratory>(),ApiRowValues.ToJson(ApiRowTables.Get<Laboratory>(),laboratory));
+			}
+			rig.Kit.Api.Serve(ApiOperations.SaveLabCase,call => {
+				JsonObject jsonObjectStored=(JsonObject)rig.Kit.Api.Documents[PathOfLabCase(labCase)+"/Whole"].DeepClone();
+				foreach(KeyValuePair<string,JsonNode?> keyValuePair in call.Body.Where(x => x.Key!="Products")) {
+					jsonObjectStored[keyValuePair.Key]=keyValuePair.Value?.DeepClone();
+				}
+				rig.Kit.Api.Documents[PathOfLabCase(labCase)+"/Whole"]=jsonObjectStored;
+				return jsonObjectStored;
+			},call => PathOfLabCase(labCase)+"/Whole");
+		}
+
+		private static string TakePaths(Rig rig) {
+			return string.Join(" ",rig.TakeAsked().Split('\n').Select(x => x.Split('?')[0]));
+		}
+
+		private static List<string> InLabCase(LabCase labCase,Action<FormLabCaseEdit> action) {
+			return InWindow(() => new FormLabCaseEdit { LabCaseNumToRead=labCase.LabCaseNum,FuncDictationHost=() => null },"FormLabCaseEdit_Load",action);
+		}
+
+		///<summary>READS-APPT, 7 a: the same in both ways to read; through the API with one question beside those for the laboratories, and nothing from the database.</summary>
+		[TestMethod]
+		public void EditLabCase_ShowsTheSame_InBothWaysToRead() {
+			foreach(string name in new[] { "K1","K3","K4" }) {
+				List<string> listShown=new List<string>();
+				foreach(bool isApi in new[] { false,true }) {
+					using Rig rig=new Rig(isApi);
+					LabCase labCase=Crud.LabCaseCrud.SelectOne(_dictLabCases[name].LabCaseNum);
+					if(isApi) {
+						StoreLabCase(rig,labCase);
+						rig.TakeAsked();
+					}
+					List<string> listCommands=new List<string>();
+					List<string> listMessages=WindowRig.Run(() => listCommands=ClaimWindowRig.Listen(() => {
+						using FormLabCaseEdit form=new FormLabCaseEdit { LabCaseNumToRead=labCase.LabCaseNum,FuncDictationHost=() => null };
+						Assert.AreNotEqual(IntPtr.Zero,form.Handle);
+						WindowRig.Call(form,"FormLabCaseEdit_Load");
+						listShown.Add(string.Join("|",new[] { "textPatient","textAppointment","textPlanned","textDateCreated","textDateSent","textDateRecd","textDateChecked","textDateDue","textInstructions","textLabFee",
+							"textInvoiceNumber","butSlip" }.Select(x => WindowRig.Get<Control>(form,x).Text))+"|"+WindowRig.Get<OpenPmsDental.UI.ListBox>(form,"listLab").SelectedIndex);
+						Assert.IsFalse(form.HasUnsavedChanges());
+					}));
+					Assert.AreEqual(0,listMessages.Count,string.Join("\n",listMessages));
+					if(isApi) {
+						Assert.AreEqual("/laboratories "+PathOfLabCase(labCase)+"/Edit /labturnarounds",TakePaths(rig));
+						Assert.AreEqual("",string.Join("\n",listCommands.Where(x => System.Text.RegularExpressions.Regex.IsMatch(x,@"FROM (labcase|appointment|patient|sheet|laborator|labturn)",
+							System.Text.RegularExpressions.RegexOptions.IgnoreCase))));
+					}
+				}
+				Assert.AreEqual(listShown[0],listShown[1],name);
+			}
+		}
+
+		///<summary>The version that was shown goes with the save. One that is no longer the stored one is refused when the lab case itself was changed, and sent again when only its products were.</summary>
+		[TestMethod]
+		public void EditLabCase_IsSavedWithoutAReadBefore_AndNotOverAnothersChange() {
+			using Rig rig=new Rig(isApi:true);
+			LabCase labCase=Crud.LabCaseCrud.SelectOne(_dictLabCases["K1"].LabCaseNum);
+			StoreLabCase(rig,labCase);
+			string path=PathOfLabCase(labCase);
+			List<string> listMessages=InLabCase(labCase,form => {
+				bool Save(string instructions) {
+					WindowRig.Get<Control>(form,"textInstructions").Text=instructions;
+					rig.TakeAsked();
+					return (bool)typeof(FormLabCaseEdit).GetMethod("SaveToDb",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!.Invoke(form,null)!;
+				}
+				Assert.IsTrue(Save("Shade A2"));
+				Assert.AreEqual("POST /labcases/Save",TakePaths(rig));
+				Assert.IsTrue(Save("Shade A3"),"With the version of the save before.");
+				Assert.AreEqual("POST /labcases/Save",TakePaths(rig));
+				rig.Kit!.Api.Documents[path+"/Whole"]["Products"]=new JsonArray(ApiRowValues.ToJson(ApiRowTables.Get<LabCaseProduct>(),new LabCaseProduct { LabCaseProductNum=52,LabCaseNum=labCase.LabCaseNum,PatNum=labCase.PatNum,
+					Material="Zirconia",Shade="",ToothRange="",Notes="" }));
+				Assert.IsTrue(Save("Shade A4"));
+				string body=rig.Kit.Server.GetRequests().Last().Body;
+				StringAssert.Contains(body,"[{\"LabCaseProductNum\":52}]");
+				Assert.AreEqual("POST /labcases/Save "+path+"/Whole POST /labcases/Save",TakePaths(rig));
+				rig.Kit.ChangeElsewhere(path+"/Whole","InvoiceNum","77");
+				Assert.IsFalse(Save("Shade B1"));
+				Assert.AreEqual("77",(string?)rig.Kit.Api.Documents[path+"/Whole"]["InvoiceNum"]);
+				Assert.AreEqual("Shade A4",(string?)rig.Kit.Api.Documents[path+"/Whole"]["Instructions"]);
+			});
+			Assert.AreEqual(1,listMessages.Count,string.Join("\n",listMessages));
+		}
+
+		[TestMethod]
+		public void EditLabCase_ThatIsGone_OrWithoutAnAnswer_SaysSo() {
+			using Rig rig=new Rig(isApi:true);
+			LabCase labCase=Crud.LabCaseCrud.SelectOne(_dictLabCases["K1"].LabCaseNum);
+			StoreLabCase(rig,labCase);
+			rig.Kit!.Api.Documents.Remove(PathOfLabCase(labCase)+"/Edit");
+			StringAssert.Contains(InLabCase(labCase,form => Assert.AreEqual(DialogResult.Abort,form.DialogResult)).Single(),"Lab case no longer exists.");
+			Func<RecordedRequest,FakeRawAnswer?>? funcRaw=rig.Kit.Server.FuncRaw;
+			rig.Kit.Server.FuncRaw=x => new FakeRawAnswer { Status=503,ContentType="application/problem+json",Body=System.Text.Encoding.UTF8.GetBytes("{\"title\":\"Not now.\",\"status\":503}") };
+			Assert.AreEqual(1,InLabCase(labCase,form => Assert.AreEqual(DialogResult.Cancel,form.DialogResult)).Count);
+			rig.Kit.Server.FuncRaw=funcRaw;
+		}
+
+		///<summary>It opened a slip that another computer had deleted meanwhile, as if it were there.</summary>
+		[TestMethod]
+		public void EditLabCase_ASlipDeletedMeanwhile_IsNotOpened() {
+			using Rig rig=new Rig(isApi:false);
+			LabCase labCase=Crud.LabCaseCrud.SelectOne(_dictLabCases["K1"].LabCaseNum);
+			long sheetNum=Crud.SheetCrud.Insert(new Sheet { SheetType=SheetTypeEnum.LabSlip,PatNum=labCase.PatNum,Description="Lab Slip",InternalNote="",DateTimeSheet=DateTime.Today });
+			Crud.SheetFieldCrud.Insert(new SheetField { SheetNum=sheetNum,FieldType=SheetFieldType.Parameter,FieldName="LabCaseNum",FieldValue=labCase.LabCaseNum.ToString() });
+			try {
+				List<string> listMessages=InLabCase(labCase,form => {
+					Assert.AreEqual("Edit Slip",WindowRig.Get<Control>(form,"butSlip").Text);
+					B.DataCore.NonQ("UPDATE sheet SET IsDeleted=1 WHERE SheetNum="+sheetNum);
+					WindowRig.Call(form,"butSlip_Click");
+					Assert.AreEqual("New Slip",WindowRig.Get<Control>(form,"butSlip").Text);
+				});
+				StringAssert.Contains(listMessages.Single(),"The lab slip was deleted.");
+			}
+			finally {
+				B.DataCore.NonQ("DELETE FROM sheetfield WHERE SheetNum="+sheetNum);
+				B.DataCore.NonQ("DELETE FROM sheet WHERE SheetNum="+sheetNum);
+			}
+		}
+		#endregion Edit Lab Case
+
+		///<summary>READS-APPT, 7 b: the row has the patient, the status and the time, so nothing is asked.</summary>
+		[TestMethod]
+		public void LabCases_GoToAppointment_TakesItFromTheRow() {
+			foreach(bool isApi in new[] { false,true }) {
+				using Rig rig=new Rig(isApi);
+				if(isApi) {
+					rig.Practice.DictLists[ListsPractice.LABCASES]=x => MakeLabCases(x,"K1","K2");
+				}
+				InWindow(() => new FormLabCases(),"FormLabCases_Load",form => {
+					SetDays(form);
+					WindowRig.Call(form,"FillGrid");
+					GridOD grid=WindowRig.Get<GridOD>(form,"gridMain");
+					WaitUntil(() => GetRows(grid).Exists(x => x.Contains("Ben")),"the list");
+					grid.SetSelected(GetRows(grid).FindIndex(x => x.Contains("Ben")),true);
+					if(isApi) {
+						rig.TakeAsked();
+					}
+					WindowRig.Call(form,"menuItemGoTo_Click");
+					Assert.AreEqual((_dictAppts["C2"].AptNum,_dictPatients["Ben"].PatNum,_dictAppts["C2"].AptDateTime),(form.GoToAptNum,form.GoToPatNum,form.GoToDateTime));
+					if(isApi) {
+						Assert.AreEqual("",rig.TakeAsked());
+					}
+				});
+			}
+		}
+
+		///<summary>An unscheduled appointment that never had a date is in the list when no first day is asked for, also as old databases have it: 0000-00-00. It was missing there, and nobody called the patient.</summary>
+		[TestMethod]
+		public void UnscheduledAndPlanned_WithoutAFirstDay_HaveThoseThatNeverHadADate() {
+			using Rig rig=new Rig(isApi:false);
+			List<long> listAptNums=new List<long>();
+			try {
+				foreach(string date in new[] { "0000-00-00","0001-01-01" }) {
+					long aptNum=Crud.AppointmentCrud.Insert(new Appointment { PatNum=_dictPatients["Cleo"].PatNum,AptStatus=ApptStatus.UnschedList,Pattern="/X/",ProvNum=_provNumDentist });
+					listAptNums.Add(aptNum);
+					B.DataCore.NonQ("UPDATE appointment SET AptDateTime='"+date+"' WHERE AptNum="+aptNum);
+				}
+				int Count(DateTime dateStart,DateTime dateEnd) => Appointments.RefreshUnsched("date",0,0,false,new List<long>(),"","",dateStart,dateEnd).Count(x => listAptNums.Contains(x.AptNum));
+				foreach(DateTime dateEnd in new[] { DateTime.MinValue,DateTime.Today }) {
+					B.DataCore.NonQ("UPDATE appointment SET AptStatus="+(int)ApptStatus.Planned+" WHERE AptNum IN("+string.Join(",",listAptNums)+")");
+					Assert.AreEqual(2,Appointments.RefreshPlannedTracker("date",0,0,new List<long>(),"","",DateTime.MinValue,dateEnd).Count(x => listAptNums.Contains(x.AptNum)),"planned");
+					B.DataCore.NonQ("UPDATE appointment SET AptStatus="+(int)ApptStatus.UnschedList+" WHERE AptNum IN("+string.Join(",",listAptNums)+")");
+				}
+				Assert.AreEqual(2,Count(DateTime.MinValue,DateTime.MinValue));
+				Assert.AreEqual(2,Count(DateTime.MinValue,DateTime.Today));
+				Assert.AreEqual(0,Count(DateTime.Today.AddYears(-1),DateTime.MinValue));
+				Assert.AreEqual(0,Count(DateTime.Today.AddYears(-1),DateTime.Today));
+			}
+			finally {
+				B.DataCore.NonQ("DELETE FROM appointment WHERE AptNum IN("+string.Join(",",listAptNums.Append(0))+")");
+			}
+		}
+
+		///<summary>READS-APPT, 7 f: a missed appointment, where prepayments are not given back: its procedure opens with what was prepaid. Through the API with one question; without an answer nothing is broken.</summary>
+		[TestMethod]
+		public void AMissedAppointment_OpensWithWhatWasPrepaid_InBothWaysToRead() {
+			Appointment appointment=_dictAppts["C2"];
+			long codeNum=ProcedureCodes.GetProcCode(CODE).CodeNum;
+			ProcedureCode procedureCode=new ProcedureCode { CodeNum=codeNum,ProcCode="D9986",Descript="missed appointment" };
+			long procNum=0;
+			long splitNum=0;
+			List<double> listFees=new List<double>();
+			try {
+				foreach(bool isApi in new[] { false,true }) {
+					using Rig rig=new Rig(isApi);
+					if(procNum==0) {
+						Prefs.UpdateBoolNoCache(PrefName.TpPrePayIsNonRefundable,true);
+						B.DataCore.NonQ("UPDATE preference SET ValueString='1' WHERE PrefName='PrePayAllowedForTpProcs'");
+						Prefs.RefreshCache();
+						procNum=Crud.ProcedureCrud.Insert(new Procedure { PatNum=appointment.PatNum,ProcStatus=ProcStat.TP,CodeNum=codeNum,ProcDate=DateTime.Today,ProvNum=_provNumDentist,AptNum=appointment.AptNum,ProcFee=90 });
+						splitNum=Crud.PaySplitCrud.Insert(new PaySplit { PatNum=appointment.PatNum,ProcNum=procNum,SplitAmt=40.5,ProvNum=_provNumDentist,DatePay=DateTime.Today });
+					}
+					if(isApi) {
+						rig.Kit!.Api.Documents["/appointments/"+appointment.AptNum+"/Edit"]=new JsonObject { ["PrepaidAmount"]=40.5 };
+						rig.TakeAsked();
+					}
+					AppointmentL.FuncShowBrokenOverride=x => {
+						listFees.Add(x.ProcFee);
+						return true;
+					};
+					List<string> listMessages=WindowRig.Run(() => {
+						Assert.IsTrue(AppointmentL.TryGatherBreak(appointment,Patients.GetPat(appointment.PatNum),procedureCode,out AppointmentBreak? appointmentBreak));
+						Assert.IsTrue(appointmentBreak!.IsNonRefundable);
+					});
+					Assert.AreEqual(0,listMessages.Count,string.Join("\n",listMessages));
+					if(isApi) {
+						Assert.AreEqual("/appointments/"+appointment.AptNum+"/Edit?Parts=Prepaid",rig.TakeAsked());
+						rig.Kit!.Api.Documents.Clear();
+						Assert.AreEqual(1,WindowRig.Run(() => Assert.IsFalse(AppointmentL.TryGatherBreak(appointment,Patients.GetPat(appointment.PatNum),procedureCode,out AppointmentBreak? _))).Count);
+					}
+				}
+				CollectionAssert.AreEqual(new[] { 40.5,40.5 },listFees);
+			}
+			finally {
+				AppointmentL.FuncShowBrokenOverride=null;
+				B.DataCore.NonQ("DELETE FROM paysplit WHERE SplitNum="+splitNum);
+				B.DataCore.NonQ("DELETE FROM procedurelog WHERE ProcNum="+procNum);
+				B.DataCore.NonQ("UPDATE preference SET ValueString='0' WHERE PrefName IN('PrePayAllowedForTpProcs','TpPrePayIsNonRefundable')");
+				Prefs.RefreshCache();
+			}
+		}
+
+		#region Other Appointments
+		private static JsonObject ToNames(Patient patient) {
+			return new JsonObject { ["PatNum"]=patient.PatNum,["LName"]=patient.LName,["FName"]=patient.FName,["MiddleI"]=patient.MiddleI,["Preferred"]=patient.Preferred };
+		}
+
+		private static JsonNode? ToKey(long num) {
+			return num==0 ? null : JsonValue.Create(num);
+		}
+
+		private static JsonNode? ToDay(DateTime date) {
+			return date.Year<1880 ? null : JsonValue.Create(date.ToString("yyyy-MM-dd"));
+		}
+
+		private static JsonObject ToShown(Appointment appointment) {
+			JsonObject jsonObject=new JsonObject { ["AptNum"]=appointment.AptNum,["ETag"]="\"e"+appointment.AptNum+"\"",["AptStatus"]=appointment.AptStatus.ToString(),["AptDateTime"]=ToApi(appointment.AptDateTime),
+				["Pattern"]=appointment.Pattern,["ProvNum"]=ToKey(appointment.ProvNum),["ProvHyg"]=ToKey(appointment.ProvHyg),["IsHygiene"]=appointment.IsHygiene,["ClinicNum"]=null,["Op"]=null,
+				["NextAptNum"]=ToKey(appointment.NextAptNum),["ItemOrderPlanned"]=appointment.ItemOrderPlanned,["ProcDescript"]=appointment.ProcDescript,["Note"]=appointment.Note,
+				["UnschedStatus"]=ToKey(appointment.UnschedStatus) };
+			if(appointment.AptStatus==ApptStatus.Planned) {
+				jsonObject["Procedures"]=new JsonArray(Procedures.GetProcsMultApts(new List<long> { appointment.AptNum }).Where(x => x.PlannedAptNum==appointment.AptNum)
+					.Select(x => (JsonNode?)new JsonObject { ["ProcNum"]=x.ProcNum,["ProcStatus"]=x.ProcStatus.ToString() }).ToArray());
+			}
+			return jsonObject;
+		}
+
+		///<summary>getPatientAppointments, from the scratch database as it is now.</summary>
+		private static JsonObject MakePatientAppointments(long patNum) {
+			Family family=Patients.GetFamily(patNum);
+			Patient patient=family.GetPatient(patNum);
+			JsonObject jsonObjectPatient=ToNames(patient);
+			foreach((string name,JsonNode? value) in new (string,JsonNode?)[] { ("PatStatus",patient.PatStatus.ToString()),("ApptModNote",patient.ApptModNote),("PlannedIsDone",patient.PlannedIsDone),
+				("AskToArriveEarly",patient.AskToArriveEarly),("PriProv",patient.PriProv),("SecProv",null),("ClinicNum",null),("DateFirstVisit",null),("HasCompletedProcedures",false),("IsScheduleRestricted",false),
+				("MergedInto",new JsonArray()) })
+			{
+				jsonObjectPatient[name]=value;
+			}
+			List<Recall> listRecalls=Recalls.GetList(family.ListPats.ToList()).FindAll(x => x.RecallTypeNum==RecallTypes.ProphyType || x.RecallTypeNum==RecallTypes.PerioType);
+			return new JsonObject { ["Patient"]=jsonObjectPatient,["FamFinUrgNote"]=family.ListPats[0].FamFinUrgNote,["Covers"]=new JsonObject { ["PatNums"]=new JsonArray(patNum) },
+				["Items"]=new JsonArray(Appointments.GetForPat(patNum).Select(x => (JsonNode?)ToShown(x)).ToArray()),
+				["Undated"]=new JsonArray(Appointments.GetUnschedApptsForPat(patNum).Where(x => x.AptDateTime.Year<1880).Select(x => (JsonNode?)ToShown(x)).ToArray()),
+				["Family"]=new JsonArray(family.ListPats.Select(x => {
+					JsonObject jsonObject=ToNames(x);
+					jsonObject["Position"]=x.Position.ToString();
+					jsonObject["Gender"]=x.Gender.ToString();
+					jsonObject["AgeYears"]=x.Age;
+					Recall? recall=listRecalls.LastOrDefault(y => y.PatNum==x.PatNum);
+					jsonObject["Recall"]=recall==null ? null : new JsonObject { ["RecallNum"]=recall.RecallNum,["DateDue"]=ToDay(recall.DateDue),["DateScheduled"]=ToDay(recall.DateScheduled),
+						["IsDisabled"]=recall.IsDisabled };
+					return (JsonNode?)jsonObject;
+				}).ToArray()) };
+		}
+
+		private static string PathOfAppointments(long patNum) {
+			return "/patients/"+patNum+"/AppointmentsShown";
+		}
+
+		///<summary>The same in both ways to read, through the API with one question for all of it. A row that was chosen stays chosen when the list is drawn again.</summary>
+		[TestMethod]
+		public void OtherAppointments_ShowTheSame_InBothWaysToRead() {
+			foreach(string fName in new[] { "Anna","Ben","Cleo" }) {
+				long patNum=_dictPatients[fName].PatNum;
+				List<string> listShown=new List<string>();
+				foreach(bool isApi in new[] { false,true }) {
+					using Rig rig=new Rig(isApi);
+					if(isApi) {
+						rig.Kit!.Api.Documents[PathOfAppointments(patNum)]=MakePatientAppointments(patNum);
+						rig.TakeAsked();
+					}
+					List<string> listCommands=new List<string>();
+					List<string> listMessages=WindowRig.Run(() => listCommands=ClaimWindowRig.Listen(() => {
+						using FormApptsOther form=new FormApptsOther(patNum,null);
+						Assert.AreNotEqual(IntPtr.Zero,form.Handle);
+						WindowRig.Call(form,"FormApptsOther_Load");
+						GridOD grid=WindowRig.Get<GridOD>(form,"gridMain");
+						string shown=form.Text+"\n"+string.Join("\n",GetRows(grid))+"\n"+string.Join("\n",WindowRig.Get<ListView>(form,"listViewFamily").Items.Cast<ListViewItem>().Select(x => x.ForeColor+" "+x.BackColor+" "
+							+string.Join("|",x.SubItems.Cast<ListViewItem.ListViewSubItem>().Select(y => y.Text))))+"\n"+WindowRig.Get<Control>(form,"textApptModNote").Text+"\n"+WindowRig.Get<Control>(form,"textFinUrg").Text;
+						Assert.IsTrue(grid.ListGridRows.Count>0,fName);
+						grid.SetSelected(grid.ListGridRows.Count-1,true);
+						form.RefreshView();
+						Assert.AreEqual(grid.ListGridRows.Count-1,grid.GetSelectedIndex(),"chosen");
+						form.IsShowCompletePlanned=true;
+						form.RefreshView();
+						listShown.Add(shown+"\n"+string.Join("\n",GetRows(grid)));
+					}));
+					Assert.AreEqual(0,listMessages.Count,string.Join("\n",listMessages));
+					if(isApi) {
+						Assert.AreEqual(PathOfAppointments(patNum),TakePaths(rig));
+						Assert.AreEqual("",string.Join("\n",listCommands.Where(x => System.Text.RegularExpressions.Regex.IsMatch(x,@"FROM (appointment|patient|patientlink|patrestriction|recall|procedurelog)\b",
+							System.Text.RegularExpressions.RegexOptions.IgnoreCase))));
+					}
+				}
+				Assert.AreEqual(listShown[0],listShown[1],fName);
+			}
+		}
+
+		///<summary>What Make Appt asks before it opens the list first: also of an appointment that never had a date, which the list does not show.</summary>
+		[TestMethod]
+		public void PatientAppointments_HasOutstanding_AsTheDatabaseSays() {
+			using Rig rig=new Rig(isApi:false);
+			long aptNum=0;
+			try {
+				foreach(bool isWithUndated in new[] { false,true }) {
+					if(isWithUndated) {
+						aptNum=Crud.AppointmentCrud.Insert(new Appointment { PatNum=_dictPatients["Cleo"].PatNum,AptStatus=ApptStatus.UnschedList,Pattern="/X/",ProvNum=_provNumDentist });
+					}
+					foreach(Patient patient in _dictPatients.Values) {
+						AppointmentsOfPatient patientAppointments=AppointmentsOfPatient.FromAnswer(MakePatientAppointments(patient.PatNum));
+						foreach(bool isWithoutPlanned in new[] { false,true }) {
+							Assert.AreEqual(Appointments.HasOutstandingAppts(patient.PatNum,isWithoutPlanned),patientAppointments.HasOutstanding(DateTime.Today,isWithoutPlanned),
+								patient.FName+" "+isWithoutPlanned+" "+isWithUndated);
+						}
+						CollectionAssert.AreEqual(Appointments.GetUnschedApptsForPat(patient.PatNum).Select(x => x.AptNum).ToArray(),patientAppointments.ListUnscheduled.Select(x => x.AptNum).ToArray(),patient.FName);
+					}
+				}
+			}
+			finally {
+				B.DataCore.NonQ("DELETE FROM appointment WHERE AptNum="+aptNum);
+			}
+		}
+
+		///<summary>It showed the number of the status.</summary>
+		[TestMethod]
+		public void UnscheduledAppointmentsOfAPatient_NameTheirStatus() {
+			using Rig rig=new Rig(isApi:false);
+			InWindow(() => new FormUnschedListPatient(_dictPatients["Anna"]),"FormPatientUnschedList_Load",form => {
+				string row=GetRows(WindowRig.Get<GridOD>(form,"gridMain")).Single();
+				StringAssert.Contains(row,"Zulu");
+				Assert.IsFalse(row.Contains(_defNumZulu.ToString()),row);
+			});
+		}
+
+		[TestMethod]
+		public void OtherAppointments_ARestrictedPatient_IsTold_WithoutAnotherQuestion() {
+			using Rig rig=new Rig(isApi:true);
+			long patNum=_dictPatients["Anna"].PatNum;
+			JsonObject jsonObject=MakePatientAppointments(patNum);
+			jsonObject["Patient"]!["IsScheduleRestricted"]=true;
+			rig.Kit!.Api.Documents[PathOfAppointments(patNum)]=jsonObject;
+			List<string> listMessages=InWindow(() => new FormApptsOther(patNum,null),"FormApptsOther_Load",form => {
+				rig.TakeAsked();
+				WindowRig.Call(form,"butNew_Click");
+				WindowRig.Call(form,"butRecall_Click");
+				WindowRig.Call(form,"butNote_Click");
+				Assert.AreEqual("",rig.TakeAsked());
+			});
+			Assert.AreEqual(3,listMessages.Count,string.Join("\n",listMessages));
+			listMessages.ForEach(x => StringAssert.Contains(x,"Not allowed due to patient restriction"));
+		}
+
+		///<summary>One save for the family, which says who gets none and why; the schedule goes to the day when the last one is due.</summary>
+		[TestMethod]
+		public void OtherAppointments_RecallsOfTheFamily_InOneSave() {
+			using Rig rig=new Rig(isApi:true);
+			long patNum=_dictPatients["Anna"].PatNum;
+			rig.Kit!.Api.Documents[PathOfAppointments(patNum)]=MakePatientAppointments(patNum);
+			DateTime dateDue=DateTime.Today.AddDays(20);
+			rig.Kit.Api.Serve(ApiOperations.CreateFamilyRecallAppointments,call => new JsonObject {
+				["Items"]=new JsonArray(new JsonObject { ["Appointment"]=new JsonObject { ["AptNum"]=701 },["RecallNum"]=5,["DateDue"]=ToDay(dateDue) }),
+				["Skipped"]=new JsonArray(new JsonObject { ["PatNum"]=_dictPatients["Ben"].PatNum,["Reason"]="no_recall_due" }) });
+			rig.TakeAsked();
+			List<string> listMessages=WindowRig.Run(() => {
+				using FormApptsOther form=new FormApptsOther(patNum,null);//not shown
+				form.MakeRecallFamily();
+				Assert.AreEqual(DialogResult.OK,form.DialogResult);
+				CollectionAssert.AreEqual(new[] { 701L },form.ListAptNumsSelected);
+				Assert.AreEqual(dateDue.ToShortDateString(),form.StringDateJumpTo);
+				Assert.AreEqual(OtherResult.PinboardAndSearch,form.GetOtherResult());
+			});
+			StringAssert.Contains(listMessages.Single(),"Family members skipped because recall disabled: 1.");
+			Assert.AreEqual(PathOfAppointments(patNum)+" POST /appointments/RecallFamily",TakePaths(rig));
+		}
+
+		[TestMethod]
+		public void OtherAppointments_WithoutAnAnswer_SaysSo_AndCloses() {
+			using Rig rig=new Rig(isApi:true);//the stand-in has nothing for the patient
+			List<string> listMessages=InWindow(() => new FormApptsOther(_dictPatients["Anna"].PatNum,null),"FormApptsOther_Load",form => Assert.AreEqual(DialogResult.Cancel,form.DialogResult));
+			StringAssert.Contains(listMessages.Single(),"Selected patient has been deleted by another workstation.");
+		}
+		#endregion Other Appointments
 
 		///<summary>READS-APPT, 7: it stopped with an error. The window stays open, and the list is read again.</summary>
 		[TestMethod]

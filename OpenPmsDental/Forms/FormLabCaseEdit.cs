@@ -17,11 +17,18 @@ namespace OpenPmsDental{
 		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		///<summary></summary>
 		public bool IsNew;
+		///<summary>The lab case, or LabCaseNumToRead for one that the window reads by itself.</summary>
 		public LabCase LabCaseCur;
+		///<summary>The number of a stored lab case, in place of LabCaseCur.</summary>
+		public long LabCaseNumToRead;
+		///<summary>Whether Delete deleted it, with DialogResult OK as Save.</summary>
+		public bool IsDeleted { get; private set; }
+		///<summary>The patient of a new lab case, from the window that has read them. Null: read when it opens.</summary>
+		public Patient PatientCur;
 		private List<Laboratory> _listLaboratories;
 		private List<LabTurnaround> _listLabTurnarounds;
-		///<summary>The lab slip, if one exists.</summary>
-		private Sheet _sheet;
+		///<summary>The lab slip, 0 for none.</summary>
+		private long _sheetNumSlip;
 		private List<Provider> _listProviders;
 		///<summary>The procedures chosen in the treatment plan, which the lab slip names. Null when opened elsewhere.</summary>
 		public List<long> ListProcNums;
@@ -50,6 +57,13 @@ namespace OpenPmsDental{
 		}
 
 		private void FormLabCaseEdit_Load(object sender, System.EventArgs e) {
+			if(!ReadLabCase()) {
+				DialogResult=DialogResult.Cancel;
+				if(!Modal) {
+					BeginInvoke((System.Action)Close);
+				}
+				return;
+			}
 			if(Plugins.HookMethod(this,"FormLabCaseEdit.Load_start",LabCaseCur,IsNew)) {
 				return;
 			}
@@ -61,7 +75,7 @@ namespace OpenPmsDental{
 				}
 				return;
 			}
-			Patient patient=Patients.GetPat(LabCaseCur.PatNum);
+			Patient patient=IsReadThroughApi && LabCaseCur.LabCaseNum!=0 ? _labCaseWindow.Patient : PatientCur??Patients.GetPat(LabCaseCur.PatNum);
 			//If pat is null, this can trickle down and allow the user to create a lab sheet with a FK to an invalid Patient. Only allow user to delete or view lab case.
 			if(patient==null) {
 				MsgBox.Show(this,"There is no valid Patient attached to this Labcase. Labcase can only be viewed or deleted.");
@@ -73,7 +87,7 @@ namespace OpenPmsDental{
 			}
 			LoadDictated();//SCRIBE-6: before the fields are filled from the lab case
 			_labCaseOld=LabCaseCur.LabCaseNum==0 ? null : LabCaseCur.Copy();
-			_listLaboratories=Laboratories.Refresh();
+			_listLaboratories=_listLaboratoriesAll;
 			//Include the current lab, even if it is hidden.
 			_listLaboratories=_listLaboratories.Where(x => x.LaboratoryNum==LabCaseCur.LaboratoryNum || !x.IsHidden).ToList();
 			for(int i=0;i<_listLaboratories.Count;i++){
@@ -86,7 +100,7 @@ namespace OpenPmsDental{
 			_listProviders=Providers.GetWhere(x => x.ProvNum==LabCaseCur.ProvNum || !x.IsHidden);
 			comboProv.Items.AddProvsAbbr(_listProviders);
 			comboProv.SetSelectedProvNum(LabCaseCur.ProvNum);
-			Appointment appointment=Appointments.GetOneApt(LabCaseCur.AptNum);
+			Appointment appointment=GetAppointment(LabCaseCur.AptNum);
 			if(appointment!=null){
 				if(appointment.AptStatus==ApptStatus.UnschedList){
 					textAppointment.Text=Lan.g(this,"Unscheduled");
@@ -96,7 +110,7 @@ namespace OpenPmsDental{
 				}
 				textAppointment.Text+=", "+appointment.ProcDescript;
 			}
-			appointment=Appointments.GetOneApt(LabCaseCur.PlannedAptNum);
+			appointment=GetAppointment(LabCaseCur.PlannedAptNum);
 			if(appointment!=null){
 				textPlanned.Text=appointment.ProcDescript;
 				if(textPlanned.Text==""){
@@ -120,18 +134,95 @@ namespace OpenPmsDental{
 			}
 			textInstructions.Text=LabCaseCur.Instructions;
 			textLabFee.Text=LabCaseCur.LabFee.ToStringNetFx("n");
-			_sheet=Sheets.GetLabSlip(LabCaseCur.PatNum,LabCaseCur.LabCaseNum);
-			if(_sheet==null) {
-				butSlip.Text=Lan.g(this,"New Slip");
-			}
-			else {
-				butSlip.Text=Lan.g(this,"Edit Slip");
-			}
+			_sheetNumSlip=IsReadThroughApi ? _labCaseWindow?.LabSlipSheetNum??0 : Sheets.GetLabSlip(LabCaseCur.PatNum,LabCaseCur.LabCaseNum)?.SheetNum??0;
+			SetTextOfSlip();
 			textInvoiceNumber.Text=LabCaseCur.InvoiceNum;
 			LoadGlidewell(patient);
 			_snapshotAtLoad=GetSnapshot();
 			Plugins.HookAddCode(this,"FormLabCaseEdit.Load_end",LabCaseCur,IsNew);
 		}
+
+		private void SetTextOfSlip() {
+			butSlip.Text=_sheetNumSlip==0 ? Lan.g(this,"New Slip") : Lan.g(this,"Edit Slip");
+		}
+
+		#region READS-APPT: through the OpenPMS API
+		private static bool IsReadThroughApi {
+			get { return ApiListWindow.IsReadThroughApi; }
+		}
+
+		///<summary>The API's answer; null for a new lab case.</summary>
+		private LabCaseWindow _labCaseWindow;
+		private List<Laboratory> _listLaboratoriesAll;
+		///<summary>The appointment that a dictated new lab case is for.</summary>
+		private Appointment _appointmentOfNew;
+		private readonly Dictionary<long,List<LabTurnaround>> _dictLabTurnarounds=new Dictionary<long,List<LabTurnaround>>();
+
+		///<summary>What the window shows, in one wait. LabCaseCur is null after it when the lab case is gone. False, having said why, when there is no answer.</summary>
+		private bool ReadLabCase() {
+			long labCaseNum=LabCaseCur?.LabCaseNum??LabCaseNumToRead;
+			if(!IsReadThroughApi) {
+				if(LabCaseCur==null && labCaseNum!=0) {
+					LabCaseCur=LabCases.GetOne(labCaseNum);
+				}
+				_listLaboratoriesAll=Laboratories.Refresh();
+				return true;
+			}
+			bool isRead=ApiListWindow.TryRead(this,() => {
+				_listLaboratoriesAll=Laboratories.Refresh();
+				if(labCaseNum==0) {
+					_appointmentOfNew=LabCaseReads.GetAppointment(_aptNumDictated);
+					return;
+				}
+				_labCaseWindow=LabCaseReads.GetWindow(labCaseNum);
+				if(_labCaseWindow!=null && _labCaseWindow.LabCase.LaboratoryNum!=0) {
+					_dictLabTurnarounds[_labCaseWindow.LabCase.LaboratoryNum]=LabTurnarounds.GetForLab(_labCaseWindow.LabCase.LaboratoryNum);//choosing it asks for them
+				}
+			});
+			if(!isRead) {
+				return false;
+			}
+			if(labCaseNum!=0) {
+				LabCaseCur=_labCaseWindow?.LabCase;
+				_labCaseStored=_labCaseWindow?.Stored;
+			}
+			return true;
+		}
+
+		private Appointment GetAppointment(long aptNum) {
+			if(!IsReadThroughApi) {
+				return Appointments.GetOneApt(aptNum);
+			}
+			return new[] { _labCaseWindow?.Appointment,_labCaseWindow?.AppointmentPlanned,_appointmentOfNew }.FirstOrDefault(x => x!=null && x.AptNum==aptNum);
+		}
+
+		///<summary>The turnaround times of a laboratory, each read once; none, having said why, when there is no answer.</summary>
+		private List<LabTurnaround> GetLabTurnarounds(long laboratoryNum) {
+			if(!IsReadThroughApi) {
+				return LabTurnarounds.GetForLab(laboratoryNum);
+			}
+			if(!_dictLabTurnarounds.ContainsKey(laboratoryNum)) {
+				List<LabTurnaround> listLabTurnarounds=null;
+				if(!ApiListWindow.TryRead(this,() => listLabTurnarounds=LabTurnarounds.GetForLab(laboratoryNum))) {
+					return new List<LabTurnaround>();
+				}
+				_dictLabTurnarounds[laboratoryNum]=listLabTurnarounds;
+			}
+			return _dictLabTurnarounds[laboratoryNum];
+		}
+
+		///<summary>Whether there is a slip now, after its window.</summary>
+		private void ReadSlip() {
+			if(!IsReadThroughApi) {
+				_sheetNumSlip=Sheets.GetLabSlip(LabCaseCur.PatNum,LabCaseCur.LabCaseNum)?.SheetNum??0;
+				return;
+			}
+			LabCaseWindow labCaseWindow=null;
+			if(ApiListWindow.TryRead(this,() => labCaseWindow=LabCaseReads.GetWindow(LabCaseCur.LabCaseNum))) {
+				_sheetNumSlip=labCaseWindow?.LabSlipSheetNum??0;
+			}
+		}
+		#endregion READS-APPT: through the OpenPMS API
 
 		#region FB-2d: beside the program
 		///<summary>FB-2d: the fields as loaded, to tell whether closing now would lose edits.</summary>
@@ -191,7 +282,7 @@ namespace OpenPmsDental{
 			if(listLab.SelectedIndex==-1){
 				return;
 			}
-			_listLabTurnarounds=LabTurnarounds.GetForLab(_listLaboratories[listLab.SelectedIndex].LaboratoryNum);
+			_listLabTurnarounds=GetLabTurnarounds(_listLaboratories[listLab.SelectedIndex].LaboratoryNum);
 			listTurnaround.Items.Clear();
 			for(int i=0;i<_listLabTurnarounds.Count;i++){
 				listTurnaround.Items.Add(_listLabTurnarounds[i].Description+", "+_listLabTurnarounds[i].DaysActual.ToString());
@@ -239,7 +330,8 @@ namespace OpenPmsDental{
 		}*/
 
 		private void butSlip_Click(object sender,EventArgs e) {
-			if(_sheet==null) {//create new
+			Sheet sheet;
+			if(_sheetNumSlip==0) {//create new
 				if(!SaveToDb()) {
 					return;
 				}
@@ -251,31 +343,28 @@ namespace OpenPmsDental{
 				else{
 					sheetDef=SheetDefs.GetSheetDef(laboratory.Slip);
 				}
-				_sheet=SheetUtil.CreateSheet(sheetDef,LabCaseCur.PatNum);
-				SheetParameter.SetParameter(_sheet,"PatNum",LabCaseCur.PatNum);
-				SheetParameter.SetParameter(_sheet,"LabCaseNum",LabCaseCur.LabCaseNum);
-				if(!FormOpenL.TryFill(_sheet,staticTextData:StaticTextData.GetForChosenProcs(ListProcNums))) {
-					_sheet=null;//there is none yet
-					return;
+				sheet=SheetUtil.CreateSheet(sheetDef,LabCaseCur.PatNum);
+				SheetParameter.SetParameter(sheet,"PatNum",LabCaseCur.PatNum);
+				SheetParameter.SetParameter(sheet,"LabCaseNum",LabCaseCur.LabCaseNum);
+				if(!FormOpenL.TryFill(sheet,staticTextData:StaticTextData.GetForChosenProcs(ListProcNums))) {
+					return;//there is none yet
 				}
-				SheetUtil.CalculateHeights(_sheet);
-				using FormSheetFillEdit formSheetFillEdit=new FormSheetFillEdit();
-				formSheetFillEdit.SheetCur=_sheet;
-				formSheetFillEdit.ShowDialog();
+				SheetUtil.CalculateHeights(sheet);
 			}
 			else {//edit existing
-				SheetFields.GetFieldsAndParameters(_sheet);
+				sheet=Sheets.GetSheet(_sheetNumSlip);
+			}
+			if(sheet==null || sheet.IsDeleted) {
+				MsgBox.Show(this,"The lab slip was deleted.");
+			}
+			else {
 				using FormSheetFillEdit formSheetFillEdit=new FormSheetFillEdit();
-				formSheetFillEdit.SheetCur=_sheet;
+				formSheetFillEdit.SheetCur=sheet;
 				formSheetFillEdit.ShowDialog();
 			}
 			//refresh
-			_sheet=Sheets.GetLabSlip(LabCaseCur.PatNum,LabCaseCur.LabCaseNum);
-			if(_sheet==null) {
-				butSlip.Text=Lan.g(this,"New Slip");
-				return;
-			}
-			butSlip.Text=Lan.g(this,"Edit Slip");
+			ReadSlip();
+			SetTextOfSlip();
 		}
 
 		private void butDelete_Click(object sender, System.EventArgs e) {
@@ -285,8 +374,9 @@ namespace OpenPmsDental{
 			}
 			try{
 				if(LabCaseCur.LabCaseNum!=0) {//0: a new one, which the OpenPMS API stores with Save
-					LabCases.Delete(LabCaseCur.LabCaseNum);
+					LabCases.Delete(LabCaseCur.LabCaseNum,_labCaseStored);
 				}
+				IsDeleted=true;
 				DialogResult=DialogResult.OK;
 				CloseIfBesideProgram();
 			}
@@ -416,13 +506,16 @@ namespace OpenPmsDental{
 
 		///<summary>MA-ROUTE-APPT: the lab case as it is stored; null for one that is not.</summary>
 		private LabCase _labCaseOld;
+		///<summary>READS-APPT: its version, for its saves without a read before each. Null when the window did not read it through the API.</summary>
+		private LabCaseStored _labCaseStored;
 
 		///<summary>MA-ROUTE-APPT: the lab case with its products in one request. A new one gets its number here.</summary>
 		private bool Routed_SaveToDb() {
 			List<LabCaseProduct> listLabCaseProducts=null;
 			bool isSaved=AppointmentL.TrySave(this,() => {
 				AppointmentCalls.IsRouted();//throws when the API cannot be used
-				listLabCaseProducts=LabSaves.SaveCase(LabCaseCur,_labCaseOld,_isGlidewellShown ? _listLabCaseProducts : null);
+				_labCaseStored??=IsReadThroughApi ? new LabCaseStored() : null;//a new one, from this save on
+				listLabCaseProducts=LabSaves.SaveCase(LabCaseCur,_labCaseOld,_isGlidewellShown ? _listLabCaseProducts : null,_labCaseStored);
 			});
 			if(!isSaved) {
 				return false;
@@ -462,11 +555,11 @@ namespace OpenPmsDental{
 			if(LabCaseCur.LabCaseNum==0) {
 				return;//through the OpenPMS API: never stored
 			}
-			if(AppointmentCalls.IsOn() && _sheet==null) {
-				AppointmentL.TrySave(this,() => LabCases.Delete(LabCaseCur.LabCaseNum));
+			if(AppointmentCalls.IsOn() && _sheetNumSlip==0) {
+				AppointmentL.TrySave(this,() => LabCases.Delete(LabCaseCur.LabCaseNum,_labCaseStored));
 				return;
 			}
-			if(_sheet==null) {
+			if(_sheetNumSlip==0) {
 				LabCases.Delete(LabCaseCur.LabCaseNum);
 			}
 			else {//user created and possibly printed a lab slip.  We can't let them delete this lab case

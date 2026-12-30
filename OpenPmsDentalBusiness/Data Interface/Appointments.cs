@@ -43,7 +43,7 @@ namespace OpenPmsDentalBusiness{
 				dataRow=table.NewRow();
 				dataRow["commDateTime"]=PIn.DateT(tableRawComm.Rows[i]["commDateTime"].ToString());//READS-APPT: with its time, by which two entries of one day are put in order
 				dataRow["CommlogNum"]=tableRawComm.Rows[i]["CommlogNum"].ToString();
-				dataRow["CommSource"]=tableRawComm.Rows[i]["CommSource"].ToString();
+				dataRow["CommSource"]=POut.Int((int)PIn.Enum<CommItemSource>(tableRawComm.Rows[i]["CommSource"].ToString()));//an old row can have none, which is 0
 				dataRow["CommType"]=tableRawComm.Rows[i]["CommType"].ToString();
 				dataRow["Note"]=tableRawComm.Rows[i]["Note"].ToString();
 				dataRow["EmailMessageNum"]=0;
@@ -2925,7 +2925,10 @@ namespace OpenPmsDentalBusiness{
 				command+="AND p.SiteNum="+POut.Long(siteNum)+" ";
 			}
 			command+=Clinics.GetAndInClinics("a.ClinicNum",listClinicNums);
-			command+="AND "+DbHelper.DtimeToDate("a.AptDateTime")+" BETWEEN "+POut.Date(dateStart)+" AND "+POut.Date(dateEnd)+" "
+			if(dateStart.Year>=1880) {//else also those that never had a date, as in RefreshUnsched
+				command+="AND "+DbHelper.DtimeToDate("a.AptDateTime")+">="+POut.Date(dateStart)+" ";
+			}
+			command+="AND "+DbHelper.DtimeToDate("a.AptDateTime")+"<="+POut.Date(dateEnd)+" "
 				+"AND tregular.NextAptNum IS NULL ";
 			if(orderBy=="status") {
 				command+="ORDER BY d.ItemName,a.AptDateTime";
@@ -2979,11 +2982,12 @@ namespace OpenPmsDentalBusiness{
 				command+="AND patient.SiteNum="+POut.Long(siteNum)+" ";
 			}
 			command+=Clinics.GetAndInClinics("appointment.ClinicNum",listClinicNums);
-			if(dateEnd.Year<1880) {
+			//Without a first day also those that never had a date, which old databases have as 0000-00-00: smaller than any day, 0001-01-01 too.
+			if(dateStart.Year>=1880) {
 				command+=$"AND appointment.AptDateTime>={POut.Date(dateStart)} ";
 			}
-			else {
-				command+=$"AND {DbHelper.BetweenDates("appointment.AptDateTime",dateStart,dateEnd)} ";
+			if(dateEnd.Year>=1880) {
+				command+=$"AND appointment.AptDateTime<{POut.Date(dateEnd.AddDays(1))} ";
 			}
 			command+="AND patient.PatStatus IN("+POut.Long((int)PatientStatus.Patient)+","+POut.Long((int)PatientStatus.Prospective)+") ";	
 			if(orderBy=="status") {
@@ -4906,14 +4910,14 @@ namespace OpenPmsDentalBusiness{
 		///Set useApptDrawingSettings to true if the user double clicked on the appointment schedule in order to make a new appointment.
 		///It will utilize the global static properties to help set required fields for "Scheduled" appointments.
 		///Otherwise, simply sets the corresponding PatNum and then the status to "Unscheduled".</summary>
-		public static Appointment MakeNewAppointment(Patient patient,DateTime aptDateTime,long opNum,bool useApptDrawingSettings) {
+		public static Appointment MakeNewAppointment(Patient patient,DateTime aptDateTime,long opNum,bool useApptDrawingSettings,bool? hasCompletedProcedures=null) {
 			Appointment appointment=new Appointment();
 			appointment.IsMirrored=GetIsMirroredDefault();//25.3: new appointments take the ApptMirrorSecondary default.
 			if(patient!=null) {
 				//Anything referencing PatCur must be in here.
 				appointment.PatNum=patient.PatNum;
 				if(patient.DateFirstVisit.Year<1880
-					&& !Procedures.AreAnyComplete(patient.PatNum))//this only runs if firstVisit blank
+					&& !(hasCompletedProcedures??Procedures.AreAnyComplete(patient.PatNum)))//this only runs if firstVisit blank
 				{
 					appointment.IsNewPatient=true;
 				}

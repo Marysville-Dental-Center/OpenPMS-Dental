@@ -196,6 +196,11 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 			}
 			return SavePlaced(new object(),ApiOperations.CreateRecallAppointment,body,funcAsk,null,null,null,isCreating:true);
 		}
+
+		///<summary>The recalls' appointments of a whole family, on the unscheduled list. saved: what the window holds for it, so that the same save after a lost answer is known.</summary>
+		public static FamilyRecallAppointments CreateFamilyRecalls(long patNum,object saved) {
+			return AppointmentCalls.Save<FamilyRecallAppointments>(saved,ApiOperations.CreateFamilyRecallAppointments,new JsonObject { ["PatNum"]=patNum },isCreating:true).Value!;
+		}
 		#endregion A place on the schedule
 
 		#region Off the schedule

@@ -143,6 +143,7 @@ namespace OpenPmsApi.Tests {
 			_provNumHygienist=Crud.ProviderCrud.Insert(new Provider { Abbr="HygS",LName="Sample",FName="Harper",IsSecondary=true,ItemOrder=itemOrder });//the same place
 			_employeeNumFirst=Crud.EmployeeCrud.Insert(new Employee { FName="Robin",LName="Example" });
 			_employeeNumSecond=Crud.EmployeeCrud.Insert(new Employee { FName="Robin",LName="Sampleton" });
+			Crud.DefCrud.Insert(new Def { Category=DefCat.BlockoutTypes,ItemName="Sample blockout",ItemValue="",ItemOrder=0 });
 			_opNumNorth=Crud.OperatoryCrud.Insert(new Operatory { OpName="North 1",Abbrev="N1",ClinicNum=_clinicNumNorth });
 			_opNumSouth=Crud.OperatoryCrud.Insert(new Operatory { OpName="South 1",Abbrev="S1",ClinicNum=_clinicNumSouth,ProvHygienist=_provNumHygienist });
 			Cache.Refresh(InvalidType.AllLocal);
@@ -701,5 +702,47 @@ namespace OpenPmsApi.Tests {
 			}
 		}
 		#endregion Edit Schedule
+
+		#region Edit Blockout
+		///<summary>READS-APPT, part 7 f: the operatories come with the schedule and the save looks for the blockouts in the way, so nothing is read from the database. The question is this window's: with
+		///Cancel nothing is saved, with OK the blockout is, and it stays in the operatory that the window does not list.</summary>
+		[TestMethod]
+		public void EditBlockout_ThroughTheApi_ReadsNothingBefore_AndAsksInItsOwnWords() {
+			using Rig rig=new Rig(isApi:true);
+			Def def=Defs.GetDefsForCategory(DefCat.BlockoutTypes,true)[0];
+			Schedule schedule=new Schedule { ScheduleNum=25,SchedDate=_monday,StartTime=TimeSpan.FromHours(10),StopTime=TimeSpan.FromHours(11),SchedType=ScheduleType.Blockout,BlockoutType=def.DefNum,Note="",
+				Ops=new List<long> { _opNumNorth,_opNumSouth } };
+			JsonObject jsonObjectStored=ApiRowValues.ToJson(ApiRowTables.Get<Schedule>(),schedule);
+			jsonObjectStored["OperatoryNums"]=new JsonArray(_opNumNorth,_opNumSouth);
+			rig.Kit!.Api.Documents["/schedules/25/Block"]=jsonObjectStored;
+			rig.Kit.Api.Serve(ApiOperations.UpdateBlockout,call => call.Body["Answers"]?["BlockoutReplace"]==null ? throw ProceduresApiKit.Question("BlockoutReplace","Replace 1 blockout?")
+				: new JsonObject { ["ScheduleNum"]=25 },call => "/schedules/25/Block");
+			string buttonText="Cancel";
+			List<string> listCommands=new List<string>();
+			List<string> listMessages=WindowRig.Run(() => listCommands=ClaimWindowRig.Listen(() => {
+				using FormScheduleBlockEdit formScheduleBlockEdit=new FormScheduleBlockEdit(schedule,0,new List<Def> { def }) { FuncIsOpOffered=x => x==_opNumNorth };
+				Assert.AreNotEqual(IntPtr.Zero,formScheduleBlockEdit.Handle);
+				WindowRig.Call(formScheduleBlockEdit,"FormScheduleBlockEdit_Load");
+				Assert.AreEqual(1,WindowRig.Get<OpenPmsDental.UI.ListBox>(formScheduleBlockEdit,"listOp").SelectedIndices.Count);
+				WindowRig.Get<Control>(formScheduleBlockEdit,"textNote").Text="Team meeting";
+				WindowRig.Call(formScheduleBlockEdit,"butSave_Click");
+				Assert.AreNotEqual(DialogResult.OK,formScheduleBlockEdit.DialogResult,"Cancel saves nothing");
+				buttonText="OK";
+				WindowRig.Call(formScheduleBlockEdit,"butSave_Click");
+				Assert.AreEqual(DialogResult.OK,formScheduleBlockEdit.DialogResult);
+			}),form => {
+				Control? control=form.Controls.Cast<Control>().FirstOrDefault(x => x is IButtonControl && x.Text.Replace("&","")==buttonText);
+				if(control==null) {
+					return false;
+				}
+				form.BeginInvoke(new Action(() => ((IButtonControl)control).PerformClick()));
+				return true;
+			});
+			Assert.AreEqual(2,listMessages.Count,string.Join(" | ",listMessages));
+			listMessages.ForEach(x => StringAssert.Contains(x,"Creating this blockout will cause blockouts to overlap"));
+			ProceduresApiKit.AssertJson("{'Note':'Team meeting','Answers':{'BlockoutReplace':'Yes'}}",rig.Kit.GetBody());
+			Assert.AreEqual("",string.Join("\n",listCommands.Where(x => x.Contains("FROM schedule",StringComparison.OrdinalIgnoreCase))));
+		}
+		#endregion Edit Blockout
 	}
 }

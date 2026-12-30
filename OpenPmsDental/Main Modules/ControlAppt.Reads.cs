@@ -27,6 +27,49 @@ namespace OpenPmsDental {
 			return ApiSaveScope.For(_appointmentPeriodScreen?.Saved);
 		}
 
+		#region Before an appointment is made (READS-APPT, part 7 d)
+		///<summary>What Other Appointments shows, for the buttons that ask about the patient first: one question for all of them. patientAppointments is null while the database is read. False, having said
+		///why, when there is no answer.</summary>
+		private bool ReadPatientAppointments(out AppointmentsOfPatient? patientAppointments) {
+			patientAppointments=null;
+			if(!PatientAppointmentsL.IsReadThroughApi) {
+				return true;
+			}
+			patientAppointments=PatientAppointmentsL.Read(FindForm(),_patient.PatNum);
+			return patientAppointments!=null;
+		}
+
+		///<summary>Restricted, merged into another patient (who is selected when the user wants so), archived or deceased. False, having said why, when no appointment can be made.</summary>
+		private bool CanMakeAppt(out AppointmentsOfPatient? patientAppointments) {
+			if(!ReadPatientAppointments(out patientAppointments)) {
+				return false;
+			}
+			if(patientAppointments==null ? PatRestrictionL.IsRestricted(_patient.PatNum,PatRestrict.ApptSchedule)
+				: PatRestrictionL.Tell(patientAppointments.IsScheduleRestricted,PatRestrict.ApptSchedule))
+			{
+				return false;
+			}
+			Patient? patient=patientAppointments==null ? AppointmentL.GetPatientMergePrompt(_patient.PatNum) : AppointmentL.GetPatientMergePrompt(patientAppointments.ListMergedInto);
+			if(patient!=null) {
+				_patient=patient;
+				RefreshModuleDataPatient(_patient.PatNum);
+				GlobalFormOpenDental.PatientSelected(_patient,isRefreshCurModule:true,isApptRefreshDataPat:false);
+				if(!ReadPatientAppointments(out patientAppointments)) {
+					return false;
+				}
+			}
+			if(_patient.PatStatus==PatientStatus.Archived || _patient.PatStatus==PatientStatus.Deceased) {
+				MsgBox.Show(Lans.g(this,"Appointments cannot be scheduled for")+" "+_patient.PatStatus.ToString().ToLower()+" "+Lans.g(this,"patients."));
+				return false;
+			}
+			return true;
+		}
+
+		private bool HasOutstandingAppts(AppointmentsOfPatient? patientAppointments,bool isWithoutPlanned=false) {
+			return patientAppointments?.HasOutstanding(DateTime.Today,isWithoutPlanned)??Appointments.HasOutstandingAppts(_patient.PatNum,isWithoutPlanned);
+		}
+		#endregion Before an appointment is made (READS-APPT, part 7 d)
+
 		#region Asking
 		///<summary>In place of RefreshModuleDataPeriod and RefreshModuleScreenPeriod: the days, the view and the pinboard as they are now. listAptNumsPin: about to be put on the pinboard. isAnew: asks also
 		///when nothing is known to have changed.</summary>

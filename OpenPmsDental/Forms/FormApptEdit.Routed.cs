@@ -70,7 +70,14 @@ namespace OpenPmsDental {
 			bool isBrokenFirst=PrefC.GetBool(PrefName.BrokenApptRequiredOnMove) && _appointment.AptStatus==ApptStatus.UnschedList
 				&& _appointmentOld.AptStatus==ApptStatus.Scheduled;
 			//A Save that was refused left the values of the broken procedure's window here: it opens with them again.
-			_appointmentBreak=isNewlyBroken || isBrokenFirst ? AppointmentL.GatherBreak(_appointment,Reads_GetWholePatient(),_procedureCodeBroken,appointmentBreakAgain:_appointmentBreak) : null;
+			AppointmentBreak? appointmentBreakAgain=_appointmentBreak;
+			_appointmentBreak=null;
+			if((isNewlyBroken || isBrokenFirst)
+				&& !AppointmentL.TryGatherBreak(_appointment,Reads_GetWholePatient(),_procedureCodeBroken,out _appointmentBreak,appointmentBreakAgain:appointmentBreakAgain))
+			{
+				AppointmentSaves.CopyInto(_appointment,appointmentBefore);
+				return null;
+			}
 			if(_appointment.AptStatus==ApptStatus.Complete && !IsReadThroughApi) {//else the API asks when it matters
 				_dictAnswers[AppointmentAnswer.CompletedProvider]=AppointmentAnswer.Of(!removeCompletedProcs);
 			}
@@ -229,6 +236,7 @@ namespace OpenPmsDental {
 			}
 			using FormLabCaseSelect formLabCaseSelect=new FormLabCaseSelect();
 			formLabCaseSelect.PatNum=_appointment.PatNum;
+			formLabCaseSelect.PatientCur=_patient;
 			formLabCaseSelect.IsPlanned=_isPlanned;
 			formLabCaseSelect.IsSelectingUnattached=true;
 			if(formLabCaseSelect.ShowDialog()!=DialogResult.OK) {

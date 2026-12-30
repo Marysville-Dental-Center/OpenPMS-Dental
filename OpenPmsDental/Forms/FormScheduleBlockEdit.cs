@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.AppointmentsArea;
 
 namespace OpenPmsDental{
@@ -66,7 +67,8 @@ namespace OpenPmsDental{
 			List<Operatory> listOperatories=Operatories.GetDeepCopy(true);
 			_listOperatories=new List<Operatory>();
 			//Get all op nums for this schedule, as _schedCur.Ops may not actually contain all of them.
-			List<long> listSchedOpNums=ScheduleOps.GetForSched(_schedule.ScheduleNum).Select(x=>x.OperatoryNum).ToList();
+			//READS-APPT: the schedule read through the API holds each blockout with all of its operatories, also those it does not show, and the save is refused when they were changed since.
+			List<long> listSchedOpNums=IsReadThroughApi && _schedule.ScheduleNum!=0 ? _schedule.Ops.ToList() : ScheduleOps.GetForSched(_schedule.ScheduleNum).Select(x=>x.OperatoryNum).ToList();
 			for(int i=0;i<listOperatories.Count;i++) {
 				if(PrefC.HasClinicsEnabled && _clinicNum!=0) {//Using clinics and a clinic filter was passed in.
 					if(listOperatories[i].ClinicNum!=_clinicNum) {
@@ -112,6 +114,24 @@ namespace OpenPmsDental{
 			DialogResult=DialogResult.Cancel;
 		}
 
+		///<summary>READS-APPT: the operatories and the blockouts in the way are not read before the save.</summary>
+		private static bool IsReadThroughApi {
+			get { return ApiRouting.IsReadInThisBuild(ApiArea.Appointments) && AppointmentCalls.IsOn(); }
+		}
+
+		private bool IsReplacingAgreed() {
+			return MsgBox.Show(this,MsgBoxButtons.OKCancel,"Creating this blockout will cause blockouts to overlap. Continuing will delete the existing "
+				+"blockout(s). Continue?");
+		}
+
+		///<summary>What the API asks at the save: about the blockouts in the way in the words of this window.</summary>
+		private string AskToReplace(ApiQuestion apiQuestion) {
+			if(apiQuestion.Code==ScheduleSaves.AnswerBlockoutReplace) {
+				return AppointmentAnswer.Of(IsReplacingAgreed());
+			}
+			return AppointmentL.Ask(apiQuestion);
+		}
+
 		private void butSave_Click(object sender, System.EventArgs e) { 
 			if(_textLimits.IsTooLong()) {
 				return;
@@ -152,6 +172,12 @@ namespace OpenPmsDental{
 				MessageBox.Show(ex.Message);
 				return;
 			}
+			if(IsReadThroughApi) {//the save itself looks for those in the way, and asks or refuses
+				if(AppointmentL.TrySave(this,() => Schedules.SaveBlockout(_schedule,new List<Schedule>(),IsNew ? BlockoutAction.Create : BlockoutAction.Edit,_scheduleOld,AskToReplace))) {
+					DialogResult=DialogResult.OK;
+				}
+				return;
+			}
 			List<Schedule> listOverlapSchedules;
 			if(Schedules.Overlaps(_schedule,out listOverlapSchedules)) {
 				if(!PrefC.GetBool(PrefName.ReplaceExistingBlockout) || !Schedules.IsAppointmentBlocking(_schedule.BlockoutType)) {
@@ -162,9 +188,7 @@ namespace OpenPmsDental{
 				if(!BlockoutPerms.GetPermTypesToDelete(listOverlapSchedules).All(x => Security.IsAuthorized(x))) {
 					return;
 				}
-				if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Creating this blockout will cause blockouts to overlap. Continuing will delete the existing "
-					+"blockout(s). Continue?")) 
-				{
+				if(!IsReplacingAgreed()) {
 					return;
 				}
 			}

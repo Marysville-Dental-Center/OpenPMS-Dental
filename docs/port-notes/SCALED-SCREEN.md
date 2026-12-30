@@ -61,7 +61,7 @@ The same 83 pictures at 100%, before and after, compared pixel by pixel: 64 are 
 
 ## Not looked at
 
-**The notice in place of a window or list** ("Loading...", "... cannot be shown now.") has its text about as large as at 100% in the pictures of the appointment windows at 150% (`ReadsApptGallery`, 2026-12-29; drawn by the gallery at that scale, not seen on such a screen, and the cause is not known).
+**The notice in place of a window or list** ("Loading...", "... cannot be shown now.") and a window's menu ("Setup") have their text about as large as at 100% in the pictures of the appointment windows at 150% (`ReadsApptGallery`, 2026-12-29; drawn by the gallery at that scale, not seen on such a screen). That is the gallery's: these texts are drawn in points (`TextRenderer` in `ScreenNoticePanel`, `UiPixels.GetFontFactor` in `MenuOD`), which grow with the screen's own dpi, and the gallery's screen has 96 whatever scale it draws; it enlarges the fonts of labels and buttons by hand, and not these. The menu was seen right at 125%.
 
 The rows of Schedule's calendar and of Edit Day, higher than their text in the same pictures, were a matter of the pictures only: a test or gallery on a scaled screen can measure at that screen's dpi, which the program never does. `GridOD` leaves the process's dpi out of its measuring now, and the pictures drawn anew are right.
 

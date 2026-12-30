@@ -5698,11 +5698,10 @@ namespace OpenPmsDental{
 			using FormLabCases formLabCases=new FormLabCases();
 			formLabCases.ShowDialog();
 			if(formLabCases.GoToAptNum!=0) {
-				Appointment appointment=Appointments.GetOneApt(formLabCases.GoToAptNum);
-				Patient patient=Patients.GetPat(appointment.PatNum);
+				Patient patient=Patients.GetPat(formLabCases.GoToPatNum);
 				GlobalFormOpenDental.PatientSelected(patient,false);
 				//OnPatientSelected(pat.PatNum,pat.GetNameLF(),pat.Email!="",pat.ChartNumber);
-				GlobalFormOpenDental.GoToModule(EnumModuleType.Appointments, dateSelected:appointment.AptDateTime,selectedAptNum:appointment.AptNum);
+				GlobalFormOpenDental.GoToModule(EnumModuleType.Appointments, dateSelected:formLabCases.GoToDateTime,selectedAptNum:formLabCases.GoToAptNum);
 			}
 		}
 

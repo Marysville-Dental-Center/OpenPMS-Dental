@@ -64,8 +64,11 @@ namespace OpenPmsDental {
 			_textLimits.Set<Patient>(textApptModNote,nameof(Patient.ApptModNote));
 			//CRM-3c (docs/specs/click-to-call.md): the row's menu offers a Call item for each of the patient's numbers (owner, 2026-11-30: all numbers).
 			ClickToCall.AddToGrid(gridMain,x => x>=0 && x<gridMain.ListGridRows.Count ? ClickToCall.GetPatientTargets(_patient?.PatNum??0) : null);//the window's patient's appointments
-			_family=Patients.GetFamily(patNum);
-			_patient=_family.GetPatient(patNum);
+			_patNumOpened=patNum;
+			if(!IsReadThroughApi) {//else Reads_Ensure: when the window is shown, or makes an appointment without being shown
+				_family=Patients.GetFamily(patNum);
+				_patient=_family.GetPatient(patNum);
+			}
 			Lan.F(this);
 			for(int i=0;i<listViewFamily.Columns.Count;i++) {
 				listViewFamily.Columns[i].Text=Lan.g(this,listViewFamily.Columns[i].Text);
@@ -81,6 +84,10 @@ namespace OpenPmsDental {
 		}
 
 		private void FormApptsOther_Load(object sender, System.EventArgs e) {
+			if(!Reads_Ensure()) {
+				DialogResult=DialogResult.Cancel;
+				return;
+			}
 			Text=Lan.g(this,"Appointments for")+" "+_patient.GetNameLF();
 			textApptModNote.Text=_patient.ApptModNote;
 			if(AllowSelectOnly) {
@@ -115,9 +122,10 @@ namespace OpenPmsDental {
 
 		private void FillFamily() {
 			PatNumSelected=_patient.PatNum;//just in case user has selected a different family member
-			_listRecalls=Recalls.GetList(_family.ListPats.ToList());
+			_listRecalls=_patientAppointments?.ListRecalls??Recalls.GetList(_family.ListPats.ToList());
 			//Appointment[] aptsOnePat;
-			List<PatientLink> listPatientLinks=PatientLinks.GetLinks(_family.ListPats.Select(x => x.PatNum).ToList(),PatientLinkType.Merge);
+			List<PatientLink> listPatientLinks=_patientAppointments!=null ? new List<PatientLink>()//the API leaves those who were merged out
+				: PatientLinks.GetLinks(_family.ListPats.Select(x => x.PatNum).ToList(),PatientLinkType.Merge);
 			listViewFamily.Items.Clear();
 			ListViewItem listViewItem;
 			DateTime dateDue;
@@ -138,7 +146,9 @@ namespace OpenPmsDental {
 				bool isdisabled=false;
 				for(int j=0;j<_listRecalls.Count;j++) {
 					if(_listRecalls[j].PatNum==_family.ListPats[i].PatNum) {
-						if(_listRecalls[j].RecallTypeNum==RecallTypes.PerioType || _listRecalls[j].RecallTypeNum==RecallTypes.ProphyType) {
+						if(_patientAppointments!=null//of one of these two types
+							|| _listRecalls[j].RecallTypeNum==RecallTypes.PerioType || _listRecalls[j].RecallTypeNum==RecallTypes.ProphyType)
+						{
 							dateDue=_listRecalls[j].DateDue;
 							dateSched=_listRecalls[j].DateScheduled;
 							isdisabled=_listRecalls[j].IsDisabled;
@@ -166,7 +176,7 @@ namespace OpenPmsDental {
 				listViewFamily.Items.Add(listViewItem);
 			}
 			checkDone.Checked=_patient.PlannedIsDone;
-			textFinUrg.Text=_family.ListPats[0].FamFinUrgNote;
+			textFinUrg.Text=_family.ListPats.FirstOrDefault()?.FamFinUrgNote??"";
 		}
 
 		private void listFamily_DoubleClick(object sender, System.EventArgs e) {
@@ -180,6 +190,10 @@ namespace OpenPmsDental {
 
 		private void checkShowCompletePlanned_CheckedChanged(object sender,EventArgs e) {
 			IsShowCompletePlanned=checkShowCompletePlanned.Checked;
+			if(_patientAppointments!=null) {
+				RefreshView();//they are all here
+				return;
+			}
 			RefreshAppts();
 		}
 
@@ -187,15 +201,15 @@ namespace OpenPmsDental {
 			if(!Security.IsAuthorized(EnumPermType.AppointmentCreate)) {
 				return;
 			}
-			if(PatRestrictionL.IsRestricted(_patient.PatNum,PatRestrict.ApptSchedule)) {
+			if(IsRestricted()) {
 				return;
 			}
-			Patient patientMerged=AppointmentL.GetPatientMergePrompt(_patient.PatNum);
+			Patient patientMerged=GetPatientMergePrompt();
 			if(patientMerged!=null) {
 				_patient=patientMerged;
 				FillFamily();
 				RefreshAppts();
-				GlobalFormOpenDental.PatientSelected(_patient,isRefreshCurModule: true,isApptRefreshDataPat: false);
+				GlobalFormOpenDental.PatientSelected(GetPatientWhole(),isRefreshCurModule: true,isApptRefreshDataPat: false);
 			}
 			if(_patient!=null && _patient.PatStatus.In(PatientStatus.Archived,PatientStatus.Deceased)) {
 				MsgBox.Show(this,"Appointments cannot be scheduled for "+_patient.PatStatus.ToString().ToLower()+" patients.");
@@ -206,6 +220,13 @@ namespace OpenPmsDental {
 
 		///<summary>Creates a single recall appointment. If it's from a double click, then it will end up on that spot in the Appts module.  If not, it will end up on the pinboard with StringDateJumpTo as due date to jump to.  ListAptNumsSelected will contain the AptNum of the new appointment.</summary>
 		public void MakeRecallAppointment() {
+			if(!Reads_Ensure()) {
+				return;
+			}
+			if(_patientAppointments!=null) {
+				Reads_MakeRecallAppointment();
+				return;
+			}
 			List<InsSub> listInsSubs=InsSubs.RefreshForFam(_family);
 			List<InsPlan> listInsPlans=InsPlans.RefreshForSubList(listInsSubs);
 			Appointment appointment=null;
@@ -292,6 +313,13 @@ namespace OpenPmsDental {
 
 		///<summary>Creates appointments for each patient in _famCur.  MsgBox informs user of anyone skipped.  StringDateJumpTo will contain the due date (of the last family member) to jump to.  ListAptNumsSelected will contain the AptNums of the new appointments on the pinboard.</summary>
 		public void MakeRecallFamily() {
+			if(!Reads_Ensure()) {
+				return;
+			}
+			if(_patientAppointments!=null) {
+				Reads_MakeRecallFamily();
+				return;
+			}
 			List<Recall> listRecallsPat;
 			List <InsPlan> listInsPlans;
 			List<InsSub> listInsSubs;
@@ -374,13 +402,13 @@ namespace OpenPmsDental {
 			if(!Security.IsAuthorized(EnumPermType.AppointmentCreate)) {
 				return;
 			}
-			if(PatRestrictionL.IsRestricted(_patient.PatNum,PatRestrict.ApptSchedule)) {
+			if(IsRestricted()) {
 				return;
 			}
 			Appointment appointment=new Appointment();
 			appointment.PatNum=_patient.PatNum;
 			if(_patient.DateFirstVisit.Year < 1880
-				&& !Procedures.AreAnyComplete(_patient.PatNum))//this only runs if firstVisit blank
+				&& !(_patientAppointments?.HasCompletedProcedures??Procedures.AreAnyComplete(_patient.PatNum)))//this only runs if firstVisit blank
 			{
 				appointment.IsNewPatient=true;
 			}
@@ -403,7 +431,9 @@ namespace OpenPmsDental {
 				//new appt will be placed on pinboard instead of specific time
 			}
 			try {
-				if(!AppointmentL.IsSpecialtyMismatchAllowed(_patient.PatNum,appointment.ClinicNum)) {
+				if(_patientAppointments==null//else the window's Save asks it
+					&& !AppointmentL.IsSpecialtyMismatchAllowed(_patient.PatNum,appointment.ClinicNum))
+				{
 					return;
 				}
 				if(!AppointmentCalls.IsOn()) {
@@ -443,16 +473,16 @@ namespace OpenPmsDental {
 			if(!Security.IsAuthorized(EnumPermType.AppointmentCreate)) {
 				return;
 			}
-			if(PatRestrictionL.IsRestricted(_patient.PatNum,PatRestrict.ApptSchedule)) {
+			if(IsRestricted()) {
 				return;
 			}
-			Patient patientMerged=AppointmentL.GetPatientMergePrompt(_patient.PatNum);
+			Patient patientMerged=GetPatientMergePrompt();
 			if(patientMerged!=null) {
 				_patient=patientMerged;
 				Text=Lan.g(this,"Appointments for")+" "+_patient.GetNameLF();
 				FillFamily();
 				RefreshAppts();
-				GlobalFormOpenDental.PatientSelected(_patient,
+				GlobalFormOpenDental.PatientSelected(GetPatientWhole(),
 					isRefreshCurModule: true,
 					isApptRefreshDataPat: true);//isApptRefreshDataPat: true because of a scenario where the user does switch from a merged patient but does not end up making an appointment. 
 			}
@@ -465,8 +495,11 @@ namespace OpenPmsDental {
 
 		///<summary>Offers to use unscheduled appt.  Shows ApptEdit window. Sets Prospective, if necessary.  Fires Automation triggers.  ListAptNumsSelected will contain the AptNum of the new appointment.</summary>
 		public void MakeAppointment() {
+			if(!Reads_Ensure()) {
+				return;
+			}
 			//Check to see if the patient has any unscheduled appointments and inform the user.
-			List<Appointment> listAppointmentsUnsched=Appointments.GetUnschedApptsForPat(_patient.PatNum);
+			List<Appointment> listAppointmentsUnsched=_patientAppointments?.ListUnscheduled.ToList()??Appointments.GetUnschedApptsForPat(_patient.PatNum);
 			//Per Nathan, pinboard appointments will not be considered unscheduled for this logic.
 			listAppointmentsUnsched.RemoveAll(x => _listPinboardApptNums.Contains(x.AptNum));
 			long aptNum=0;
@@ -478,7 +511,7 @@ namespace OpenPmsDental {
 					aptNum=listAppointmentsUnsched[0].AptNum;
 				}
 				else {//Multiple unscheduled appointments, let the user pick which one to use.
-					using FormUnschedListPatient formUnschedListPatient=new FormUnschedListPatient(_patient);
+					using FormUnschedListPatient formUnschedListPatient=new FormUnschedListPatient(_patient,_patientAppointments?.ListUnscheduled);
 					if(formUnschedListPatient.ShowDialog()!=DialogResult.OK) {
 						return;
 					}
@@ -487,7 +520,10 @@ namespace OpenPmsDental {
 				}
 				isSchedulingUnscheduled=true;
 			}
-			using FormApptEdit formApptEdit=new FormApptEdit(aptNum,patNum:_patient.PatNum,useApptDrawingSettings:IsInitialDoubleClick,patient:_patient,dateTNew:DateTNew,opNumNew:OpNumNew);
+			Appointment appointmentNew=aptNum!=0 || _patientAppointments==null ? null
+				: AppointmentL.MakeNewAppointment(_patient,IsInitialDoubleClick,DateTNew,OpNumNew,_patientAppointments.HasCompletedProcedures);
+			using FormApptEdit formApptEdit=new FormApptEdit(aptNum,patNum:_patient.PatNum,useApptDrawingSettings:IsInitialDoubleClick,patient:_patient,dateTNew:DateTNew,opNumNew:OpNumNew,
+				appointmentNew:appointmentNew);
 			formApptEdit.IsNew=(aptNum==0);
 			formApptEdit.IsSchedulingUnscheduledAppt(isSchedulingUnscheduled);
 			if(IsInitialDoubleClick && !isSchedulingUnscheduled && AppointmentCalls.IsOn()) {
@@ -562,7 +598,7 @@ namespace OpenPmsDental {
 			if(ApptPermissionRules.IsMoveNeededToPin(apptOther.AptStatus) && !Security.IsAuthorized(EnumPermType.AppointmentMove)) {
 				return;
 			}
-			if(PatRestrictionL.IsRestricted(_patient.PatNum,PatRestrict.ApptSchedule)) {
+			if(IsRestricted()) {
 				return;
 			}
 			if(!AppointmentL.OKtoSendToPinboard(apptOther,ListApptOthers,this)) {//Tag is AptNum
@@ -583,7 +619,14 @@ namespace OpenPmsDental {
 			if(patNumNew==patNumOld) {
 				return;
 			}
-			_patient=_family.GetPatient(patNumNew);
+			if(_patientAppointments!=null) {
+				if(!Reads_Read(patNumNew)) {
+					return;
+				}
+			}
+			else {
+				_patient=_family.GetPatient(patNumNew);
+			}
 			Text=Lan.g(this,"Appointments for")+" "+_patient.GetNameLF();
 			textApptModNote.Text=_patient.ApptModNote;
 			FillFamily();
@@ -592,7 +635,7 @@ namespace OpenPmsDental {
 		}
 
 		private void UpdateTextApptModNote() {
-			if(_textLimits.IsTooLong()) {
+			if(_patient==null || _textLimits.IsTooLong()) {
 				return;
 			}
 			if(textApptModNote.Text!=_patient.ApptModNote) {
@@ -655,7 +698,7 @@ namespace OpenPmsDental {
 
 		private void FillGrid() {
 			gridMain.SetScaleAndZoom(LayoutManager.GetScaleMS(),LayoutManager.GetZoomLocal());
-			long selectedApptOtherNum=gridMain.GetSelectedIndex();
+			long selectedApptOtherNum=gridMain.GetSelectedIndex()==-1 ? 0 : gridMain.SelectedTag<long>();
 			int selectedIndex=-1;
 			gridMain.BeginUpdate();
 			gridMain.Columns.Clear();
@@ -683,7 +726,7 @@ namespace OpenPmsDental {
 			if(!PrefC.HasClinicsEnabled) {
 				idxDate=2;
 			}
-			List<Procedure> listProceduresForPlannedAppts=Procedures.GetProcsMultApts(ListApptOthers
+			List<Procedure> listProceduresForPlannedAppts=_patientAppointments?.ListProceduresPlanned??Procedures.GetProcsMultApts(ListApptOthers
 				.Where(x => x.AptStatus==ApptStatus.Planned)
 				.Select(x => x.AptNum)
 				.ToList());
@@ -805,14 +848,17 @@ namespace OpenPmsDental {
 			if(_patient==null) {
 				return;
 			}
-			ListApptOthers=Appointments.GetApptOthersForPat(_patient.PatNum);
+			if(_patientAppointments!=null && !Reads_RefreshAnswer()) {
+				return;//said; what is there stays
+			}
+			ListApptOthers=_patientAppointments?.ListApptOthers.ToList()??Appointments.GetApptOthersForPat(_patient.PatNum);
 			//If is for task and pref is set, clear out appointments that are already attached to a task.
 			if(IsForTask && !PrefC.GetBool(PrefName.TasksForApptAllowMultiple)) {
 				//25.1: only open tasks count toward the one-task limit; completed tasks never block attaching.
-				List<long> listAttached=ApptTasks.GetApptNumsWithOpenTask(ListApptOthers.Select(x=>x.AptNum).ToList());
+				List<long> listAttached=_patientAppointments?.ListAptNumsWithOpenTask??ApptTasks.GetApptNumsWithOpenTask(ListApptOthers.Select(x=>x.AptNum).ToList());
 				ListApptOthers.RemoveAll(x=>x.AptNum.In(listAttached.ToArray()));
 			}
-			_listPlannedAppts=Appointments.GetRefreshedPlannedAppts(_patient.PatNum);
+			_listPlannedAppts=_patientAppointments?.ListPlanned??Appointments.GetRefreshedPlannedAppts(_patient.PatNum);
 			//Same ordering as gridMain in DashApptGrid.cs.
 			ListApptOthers=ListApptOthers.OrderBy(appt => {
 				var plannedAppt=_listPlannedAppts.FirstOrDefault(x => x.AptNum==appt.AptNum);
@@ -869,6 +915,9 @@ namespace OpenPmsDental {
 			int idxSelected=gridMain.GetSelectedIndex();
 			Appointment appointment=null;
 			if(idxSelected!=-1) {
+				if(_patientAppointments!=null) {
+					return false;//what is done with it says when it is gone
+				}
 				ApptOther apptOther=ListApptOthers.FirstOrDefault(x => x.AptNum==gridMain.SelectedTag<long>());
 				appointment=Appointments.GetOneApt(apptOther.AptNum);
 			}

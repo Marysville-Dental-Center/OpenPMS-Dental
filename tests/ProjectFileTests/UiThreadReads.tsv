@@ -108,7 +108,7 @@ FormApptProcs	8
 FormApptSearchAdvanced	3
 FormApptTypeEdit	1
 FormApptViewEdit	1
-FormApptsOther	18
+FormApptsOther	19
 FormArManager	8
 FormAudit	2
 FormAutoNoteEdit	1
@@ -341,9 +341,9 @@ FormInventorySetup	2
 FormInvoiceItemSelect	1
 FormJournal	2
 FormJournalEntryEdit	2
-FormLabCaseEdit	14
+FormLabCaseEdit	16
 FormLabCaseSelect	7
-FormLabCases	3
+FormLabCases	2
 FormLaboratories	1
 FormLaboratoryEdit	1
 FormLanguageAndRegion	2

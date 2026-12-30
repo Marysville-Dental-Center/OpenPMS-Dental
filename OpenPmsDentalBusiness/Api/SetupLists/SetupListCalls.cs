@@ -27,6 +27,10 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 		public IReadOnlyDictionary<string,string>? PathTexts { get; set; }
 		///<summary>The path's values are of the read alone (a record is read by its key and saved without it).</summary>
 		public bool IsPathOfReadOnly { get; set; }
+		///<summary>READS-APPT: the version that the window showed, with what it showed ("" and null: none). It is sent without a read before; only when it is no longer the stored one, what is stored is
+		///read as without it, so a change that does not matter to this save does not stop it.</summary>
+		public string ETagShown { get; set; }="";
+		public TWhole? WholeShown { get; set; }
 		///<summary>Whether the API has it as the window loaded it; when not, someone else changed it.</summary>
 		public Func<TWhole,bool> FuncIsAsLoaded { get; set; }=x => true;
 		///<summary>Whether the API has it as it is to be: nothing is sent.</summary>
@@ -138,28 +142,46 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 				apiKeptSave=new ApiKeptSave(setupListSave.Signature,"",jsonObjectBody,apiKeptSave?.IdempotencyKey,apiKeptSave?.Confirm??"");
 			}
 			else if(apiKeptSave==null || apiKeptSave.Signature!=setupListSave.Signature) {
-				ApiResponse<TWhole> apiResponseRead=apiSession.Send<TWhole>(new ApiCall(setupListSave.OperationRead) { PathValues=setupListSave.PathValues,
-					PathTexts=setupListSave.PathTexts });
-				if(apiResponseRead.ETag=="") {
-					throw ApiRowValues.MakeInvalidAnswer(setupListSave.OperationRead.OperationId,"its ETag");
-				}
-				if(setupListSave.FuncIsAsWanted(apiResponseRead.Value!)) {
+				apiKeptSave=setupListSave.ETagShown!="" && setupListSave.WholeShown!=null
+					? new ApiKeptSave(setupListSave.Signature,setupListSave.ETagShown,ToBody(setupListSave.FuncMakeBody(setupListSave.WholeShown))) : ReadForSave(apiSession,setupListSave);
+				if(apiKeptSave==null) {
 					return null;
 				}
-				if(!setupListSave.FuncIsAsLoaded(apiResponseRead.Value!)) {
-					throw MakeChangedElsewhere(setupListSave.OperationSave,setupListSave.What);
-				}
-				apiKeptSave=new ApiKeptSave(setupListSave.Signature,apiResponseRead.ETag,ToBody(setupListSave.FuncMakeBody(apiResponseRead.Value!)));
 			}
 			//Else the same save again after a lost answer, word for word and with its key, as ApiRows.Sync.
-			try {
-				return SendAsking<TWhole>(apiSession,setupListSave.Saved,apiKeptSave,() => new ApiCall(setupListSave.OperationSave) {
+			ApiResponse<TWhole> Send(ApiKeptSave apiKeptSaveNow) {
+				return SendAsking<TWhole>(apiSession,setupListSave.Saved,apiKeptSaveNow,() => new ApiCall(setupListSave.OperationSave) {
 					PathValues=setupListSave.IsPathOfReadOnly ? null : setupListSave.PathValues,PathTexts=setupListSave.IsPathOfReadOnly ? null : setupListSave.PathTexts },
 					setupListSave.FuncConfirm);
+			}
+			try {
+				try {
+					return Send(apiKeptSave);
+				}
+				catch(ApiPreconditionFailedException) when(setupListSave.OperationRead!=null && setupListSave.ETagShown!="" && apiKeptSave.ETag==setupListSave.ETagShown) {
+					apiKeptSave=ReadForSave(apiSession,setupListSave);//another request, with a key of its own; throws when what this save is about was changed
+					return apiKeptSave==null ? null : Send(apiKeptSave);
+				}
 			}
 			catch(ApiPreconditionFailedException ex) {
 				throw new ApiPreconditionFailedException(ex.OperationId,ex.Code,ex.RequestId,setupListSave.What);
 			}
+		}
+
+		///<summary>What is stored is read, compared with what the window loaded, and the save made from it. Null: it is stored as it is to be.</summary>
+		private static ApiKeptSave? ReadForSave<TWhole>(ApiSession apiSession,SetupListSave<TWhole> setupListSave) where TWhole:class {
+			ApiResponse<TWhole> apiResponseRead=apiSession.Send<TWhole>(new ApiCall(setupListSave.OperationRead!) { PathValues=setupListSave.PathValues,
+				PathTexts=setupListSave.PathTexts });
+			if(apiResponseRead.ETag=="") {
+				throw ApiRowValues.MakeInvalidAnswer(setupListSave.OperationRead!.OperationId,"its ETag");
+			}
+			if(setupListSave.FuncIsAsWanted(apiResponseRead.Value!)) {
+				return null;
+			}
+			if(!setupListSave.FuncIsAsLoaded(apiResponseRead.Value!)) {
+				throw MakeChangedElsewhere(setupListSave.OperationSave,setupListSave.What);
+			}
+			return new ApiKeptSave(setupListSave.Signature,apiResponseRead.ETag,ToBody(setupListSave.FuncMakeBody(apiResponseRead.Value!)));
 		}
 
 		///<summary>Sends a request that may be answered with a question (409 confirm_required): the user is asked, and the same request goes again with
@@ -222,9 +244,19 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 			return apiPreconditionFailedException;
 		}
 
-		///<summary>Reads the ETag of one item, then deletes it, with the answers to the API's questions.</summary>
-		public static void Delete(ApiOperation apiOperationGet,ApiOperation apiOperationDelete,string nameKey,long key,Func<string,bool>? funcConfirm=null) {
+		///<summary>Reads the ETag of one item, then deletes it, with the answers to the API's questions. eTagShown: the version that the window showed; it is sent without the read, which comes only
+		///when it is no longer the stored one.</summary>
+		public static void Delete(ApiOperation apiOperationGet,ApiOperation apiOperationDelete,string nameKey,long key,Func<string,bool>? funcConfirm=null,string eTagShown="") {
 			ApiSession apiSession=GetSession();
+			if(eTagShown!="") {
+				try {
+					SendAsking<ApiEmpty>(apiSession,new object(),new ApiKeptSave("",eTagShown,new JsonObject()),() => new ApiCall(apiOperationDelete) { PathValues=Path(nameKey,key) },funcConfirm,
+						hasBody:false);
+					return;
+				}
+				catch(ApiPreconditionFailedException) {//changed since it was shown: deleted all the same, as without eTagShown
+				}
+			}
 			ApiResponse<JsonObject> apiResponse=apiSession.Send<JsonObject>(new ApiCall(apiOperationGet) { PathValues=Path(nameKey,key) });
 			if(apiResponse.ETag=="") {
 				throw ApiRowValues.MakeInvalidAnswer(apiOperationGet.OperationId,"its ETag");

@@ -263,17 +263,7 @@ namespace OpenPmsDental {
 				RefreshModuleDataPatient(frmPatientSelect.PatNumSelected);
 				GlobalFormOpenDental.PatientSelected(_patient,true,false);
 			}
-			if(_patient!=null && PatRestrictionL.IsRestricted(_patient.PatNum,PatRestrict.ApptSchedule)) {
-				return;
-			}
-			Patient patientMerged = AppointmentL.GetPatientMergePrompt(_patient.PatNum);
-			if(patientMerged!=null) {
-				_patient=patientMerged;
-				RefreshModuleDataPatient(_patient.PatNum);
-				GlobalFormOpenDental.PatientSelected(_patient,isRefreshCurModule: true,isApptRefreshDataPat: false);
-			}
-			if(_patient!=null && _patient.PatStatus.In(PatientStatus.Archived,PatientStatus.Deceased)) {
-				MsgBox.Show(Lan.g(this,"Appointments cannot be scheduled for ")+_patient.PatStatus.ToString().ToLower()+Lan.g(this," patients."));
+			if(!CanMakeAppt(out AppointmentsOfPatient patientAppointments)) {
 				return;
 			}
 			Appointment appointment=null;
@@ -329,12 +319,13 @@ namespace OpenPmsDental {
 				}
 			}
 			else {//new patient not added
-				if(Appointments.HasOutstandingAppts(_patient.PatNum) | (Plugins.HookMethod(this,"ContrAppt.ContrApptSheet2_DoubleClick_apptOtherShow"))) {
-					DisplayOtherDlg(true,e.DateT,e.OpNum);
+				if(HasOutstandingAppts(patientAppointments) | (Plugins.HookMethod(this,"ContrAppt.ContrApptSheet2_DoubleClick_apptOtherShow"))) {
+					DisplayOtherDlg(true,e.DateT,e.OpNum,patientAppointments);
 					RefreshModuleScreenButtonsRight();
 				}
 				else {
 					using FormApptsOther formApptsOther=new FormApptsOther(_patient.PatNum,pinBoard.ListPinBoardItems.Select(x => x.AptNum).ToList());//not shown
+					formApptsOther.SetPatientAppointments(patientAppointments);
 					CheckStatus();
 					formApptsOther.IsInitialDoubleClick=true;
 					formApptsOther.DateTimeClicked=contrApptPanel.DateTimeClicked;
@@ -1401,11 +1392,15 @@ namespace OpenPmsDental {
 			if(!Security.IsAuthorized(EnumPermType.AppointmentCreate)) {
 				return;
 			}
-			if(Appointments.HasOutstandingAppts(_patient.PatNum)) {
-				DisplayOtherDlg(false);
+			if(!ReadPatientAppointments(out AppointmentsOfPatient patientAppointments)) {
+				return;
+			}
+			if(HasOutstandingAppts(patientAppointments)) {
+				DisplayOtherDlg(false,patientAppointments);
 				return;
 			}
 			using FormApptsOther formApptsOther=new FormApptsOther(_patient.PatNum,pinBoard.ListPinBoardItems.Select(x => x.AptNum).ToList());//not shown
+			formApptsOther.SetPatientAppointments(patientAppointments);
 			formApptsOther.IsInitialDoubleClick=false;
 			formApptsOther.MakeRecallFamily();
 			if(formApptsOther.DialogResult!=DialogResult.OK) {
@@ -1434,24 +1429,15 @@ namespace OpenPmsDental {
 			if(!Security.IsAuthorized(EnumPermType.AppointmentCreate)) {
 				return;
 			}
-			if(PatRestrictionL.IsRestricted(_patient.PatNum,PatRestrict.ApptSchedule)) {
+			if(!CanMakeAppt(out AppointmentsOfPatient patientAppointments)) {
 				return;
 			}
-			Patient patient=AppointmentL.GetPatientMergePrompt(_patient.PatNum);
-			if(patient!=null) {
-				_patient=patient;
-				RefreshModuleDataPatient(_patient.PatNum);
-				GlobalFormOpenDental.PatientSelected(_patient,isRefreshCurModule: true,isApptRefreshDataPat: false);
-			}
-			if(_patient!=null && _patient.PatStatus.In(PatientStatus.Archived,PatientStatus.Deceased)) {
-				MsgBox.Show(Lans.g(this,"Appointments cannot be scheduled for")+" "+_patient.PatStatus.ToString().ToLower()+" "+Lans.g(this,"patients."));
-				return;
-			}
-			if(Appointments.HasOutstandingAppts(_patient.PatNum)) {
-				DisplayOtherDlg(false);
+			if(HasOutstandingAppts(patientAppointments)) {
+				DisplayOtherDlg(false,patientAppointments);
 				return;
 			}
 			using FormApptsOther formApptsOther=new FormApptsOther(_patient.PatNum,pinBoard.ListPinBoardItems.Select(x => x.AptNum).ToList());//not shown
+			formApptsOther.SetPatientAppointments(patientAppointments);
 			CheckStatus();
 			formApptsOther.IsInitialDoubleClick=false;
 			formApptsOther.MakeAppointment();
@@ -1468,24 +1454,15 @@ namespace OpenPmsDental {
 			if(!Security.IsAuthorized(EnumPermType.AppointmentCreate)) {
 				return;
 			}
-			if(PatRestrictionL.IsRestricted(_patient.PatNum,PatRestrict.ApptSchedule)) {
+			if(!CanMakeAppt(out AppointmentsOfPatient patientAppointments)) {
 				return;
 			}
-			Patient patient=AppointmentL.GetPatientMergePrompt(_patient.PatNum);
-			if(patient!=null) {
-				_patient=patient;
-				RefreshModuleDataPatient(_patient.PatNum);
-				GlobalFormOpenDental.PatientSelected(_patient,isRefreshCurModule: true,isApptRefreshDataPat: false);
-			}
-			if(_patient!=null && _patient.PatStatus.In(PatientStatus.Archived,PatientStatus.Deceased)) {
-				MsgBox.Show(Lans.g(this,"Appointments cannot be scheduled for")+" "+_patient.PatStatus.ToString().ToLower()+" "+Lans.g(this,"patients."));
-				return;
-			}
-			if(Appointments.HasOutstandingAppts(_patient.PatNum,true)) {
-				DisplayOtherDlg(false);
+			if(HasOutstandingAppts(patientAppointments,isWithoutPlanned:true)) {
+				DisplayOtherDlg(false,patientAppointments);
 				return;
 			}
 			using FormApptsOther formApptsOther=new FormApptsOther(_patient.PatNum,pinBoard.ListPinBoardItems.Select(x => x.AptNum).ToList());//not shown
+			formApptsOther.SetPatientAppointments(patientAppointments);
 			formApptsOther.IsInitialDoubleClick=false;
 			formApptsOther.MakeRecallAppointment();
 			if(formApptsOther.DialogResult!=DialogResult.OK) {
@@ -2329,7 +2306,7 @@ namespace OpenPmsDental {
 				case MenuItemNames.Delete: // Menu: Delete
 					butDelete_Click(showPrompt:true);
 					break;
-				case MenuItemNames.PatientAppointments: // Menu: Patient Appointments
+				case MenuItemNames.AppointmentsOfPatient: // Menu: Patient Appointments
 					DisplayOtherDlg(false);
 					break;
 				//8: divider
@@ -2806,8 +2783,7 @@ namespace OpenPmsDental {
 			using FormLabCases formLabCases=new FormLabCases();
 			formLabCases.ShowDialog();
 			if(formLabCases.GoToAptNum!=0) {
-				Appointment appointment=Appointments.GetOneApt(formLabCases.GoToAptNum);
-				Patient patient=Patients.GetPat(appointment.PatNum);
+				Patient patient=Patients.GetPat(formLabCases.GoToPatNum);
 				//PatientSelectedEventArgs eArgs=new OpenPmsDental.PatientSelectedEventArgs(pat.PatNum,pat.GetNameLF(),pat.Email!="",pat.ChartNumber);
 				//if(PatientSelected!=null){
 				//	PatientSelected(this,eArgs);
@@ -2815,7 +2791,7 @@ namespace OpenPmsDental {
 				//Contr_PatientSelected(this,eArgs);
 				RefreshModuleDataPatient(patient.PatNum);
 				GlobalFormOpenDental.PatientSelected(patient,false,false);
-				GlobalFormOpenDental.GoToModule(EnumModuleType.Appointments, dateSelected:appointment.AptDateTime,selectedAptNum:appointment.AptNum);
+				GlobalFormOpenDental.GoToModule(EnumModuleType.Appointments, dateSelected:formLabCases.GoToDateTime,selectedAptNum:formLabCases.GoToAptNum);
 			}
 		}
 
@@ -2956,7 +2932,7 @@ namespace OpenPmsDental {
 			menuApt.Items.Add(new ToolStripMenuItem(Lan.g(this,"Mark as ASAP"),null,menuApt_Click,MenuItemNames.MarkAsAsap));
 			menuApt.Items.Add(new ToolStripMenuItem(Lan.g(this,"Set Complete"),null,menuApt_Click,MenuItemNames.SetComplete));
 			menuApt.Items.Add(new ToolStripMenuItem(Lan.g(this,"Delete"),null,menuApt_Click,MenuItemNames.Delete));
-			menuApt.Items.Add(new ToolStripMenuItem(Lan.g(this,"Patient Appointments"),null,menuApt_Click,MenuItemNames.PatientAppointments));
+			menuApt.Items.Add(new ToolStripMenuItem(Lan.g(this,"Patient Appointments"),null,menuApt_Click,MenuItemNames.AppointmentsOfPatient));
 			menuApt.Items.Add(new ToolStripSeparator());
 			menuApt.Items.Add(new ToolStripMenuItem(Lan.g(this,"Print Label"),null,menuApt_Click,MenuItemNames.PrintLabel));
 			menuApt.Items.Add(new ToolStripMenuItem(Lan.g(this,"Print Card"),null,menuApt_Click,MenuItemNames.PrintCard));
@@ -3255,12 +3231,13 @@ namespace OpenPmsDental {
 		#region Methods - Public Other
 		///<summary>Displays the Other Appointments for the current patient, then refreshes screen as needed.  initialClick specifies whether the user 
 		///doubleclicked on a blank time to get to this dialog.</summary>
-		public void DisplayOtherDlg(bool didInitialClick,DateTime dateTime,long opNum) {
+		public void DisplayOtherDlg(bool didInitialClick,DateTime dateTime,long opNum,AppointmentsOfPatient patientAppointments=null) {
 			using IDisposable savesOfPeriod=SavesOfPeriod();//READS-S2: what is saved here brings the schedule with its answer
 			if(_patient==null) {
 				return;
 			}
 			using FormApptsOther formApptsOther=new FormApptsOther(_patient.PatNum,pinBoard.ListPinBoardItems.Select(x => x.AptNum).ToList());
+			formApptsOther.SetPatientAppointments(patientAppointments);
 			formApptsOther.IsInitialDoubleClick=didInitialClick;
 			formApptsOther.DateTimeClicked=contrApptPanel.DateTimeClicked;
 			formApptsOther.OpNumClicked=contrApptPanel.OpNumClicked;
@@ -3272,13 +3249,14 @@ namespace OpenPmsDental {
 		}
 
 		///<summary>Displays the Other Appointments for the current patient, then refreshes screen as needed.  initialClick specifies whether the user doubleclicked on a blank time to get to this dialog.</summary>
-		public void DisplayOtherDlg(bool didInitialClick) {
+		public void DisplayOtherDlg(bool didInitialClick,AppointmentsOfPatient patientAppointments=null) {
 			using IDisposable savesOfPeriod=SavesOfPeriod();//READS-S2: what is saved here brings the schedule with its answer
 			if(_patient==null) {
 				MsgBox.Show(this,"Please select a patient first.");
 				return;
 			}
 			using FormApptsOther formApptsOther=new FormApptsOther(_patient.PatNum,pinBoard.ListPinBoardItems.Select(x => x.AptNum).ToList());
+			formApptsOther.SetPatientAppointments(patientAppointments);
 			formApptsOther.IsInitialDoubleClick=didInitialClick;
 			formApptsOther.DateTimeClicked=contrApptPanel.DateTimeClicked;
 			formApptsOther.OpNumClicked=contrApptPanel.OpNumClicked;
@@ -5217,7 +5195,7 @@ namespace OpenPmsDental {
 		public const string MarkAsAsap="Mark as ASAP";
 		public const string SetComplete="Set Complete";
 		public const string Delete="Delete";
-		public const string PatientAppointments="Patient Appointments";
+		public const string AppointmentsOfPatient="Patient Appointments";
 		public const string PrintLabel="Print Label";
 		public const string PrintCard="Print Card";
 		public const string PrintCardEntireFamily="Print Card for Entire Family";

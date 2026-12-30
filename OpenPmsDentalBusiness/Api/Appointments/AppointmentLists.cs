@@ -330,6 +330,7 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 				dataRow["phone"]=labCaseShown.LaboratoryPhone;
 				dataRow["ProcDescript"]=labCaseShown.ProcDescript;
 				dataRow["Instructions"]=labCaseShown.Instructions;
+				dataRow["PatNum"]=ToText(labCaseShown.PatNum);
 				dataRow["status"]=LabCases.GetStatusShown(PracticeClock.FromApi(labCaseShown.DateTimeChecked),PracticeClock.FromApi(labCaseShown.DateTimeRecd),PracticeClock.FromApi(labCaseShown.DateTimeSent));
 				table.Rows.Add(dataRow);
 			}

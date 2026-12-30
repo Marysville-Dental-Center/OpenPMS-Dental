@@ -23,8 +23,8 @@ namespace OpenPmsDental.UI {
 			return clinicNum<0 ? (long?)null : clinicNum;
 		}
 
-		///<summary>Runs a read that staff wait for under the progress window. False, having said why, when there is no answer, or when it was cancelled.</summary>
-		public static bool TryRead(Form owner,Action action,string startingMessage="") {
+		///<summary>Runs a read that staff wait for under the progress window. False, having said why, when there is no answer, or when it was cancelled. owner: null when no window of the program is in front.</summary>
+		public static bool TryRead(Form? owner,Action action,string startingMessage="") {
 			string? error=null;
 			ProgressWin progressWin=new ProgressWin();
 			if(startingMessage!="") {
@@ -40,7 +40,9 @@ namespace OpenPmsDental.UI {
 			};
 			progressWin.ShowDialog();
 			if(error!=null) {
-				owner.Cursor=Cursors.Default;
+				if(owner!=null) {
+					owner.Cursor=Cursors.Default;
+				}
 				MessageBox.Show(owner,error);
 			}
 			return error==null && !progressWin.IsCancelled;

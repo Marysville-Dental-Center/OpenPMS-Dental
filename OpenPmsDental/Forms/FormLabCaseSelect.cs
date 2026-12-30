@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.AppointmentsArea;
 using OpenPmsDental.UI;
 using System.Linq;
@@ -13,12 +14,15 @@ namespace OpenPmsDental{
 	/// <summary></summary>
 	public partial class FormLabCaseSelect : FormODBase {
 		public long PatNum;
+		///<summary>The patient with PatNum, from the window that has read them: the provider of a new lab case. Null: read when it is needed.</summary>
+		public Patient PatientCur;
 		///<summary>This only has a value when DialogResult=OK.</summary>
 		public List<long> ListLabCaseNumsSelected;
 		public bool IsPlanned;
 		public bool IsSelectingUnattached;
 		public long AptNum;
-		private List<LabCase> _listLabCases;
+		private List<LabCase> _listLabCases=new List<LabCase>();
+		private List<Laboratory> _listLaboratories=new List<Laboratory>();
 
 		///<summary></summary>
 		public FormLabCaseSelect(){
@@ -38,21 +42,22 @@ namespace OpenPmsDental{
 				Text="Lab Cases for Appointment";
 				labelInfo.Text="";
 			}
-			FillGrid();
+			if(!FillGrid()) {
+				DialogResult=DialogResult.Cancel;//without the list there is nothing to choose from
+				return;
+			}
 			if(_listLabCases.Count>0){
 				gridMain.SetSelected(0,true);
 			}
 		}
 
-		private void FillGrid(){
-			if(IsSelectingUnattached) {
-				_listLabCases=LabCases.GetForPat(PatNum,IsPlanned);
+		///<summary>READS-APPT: false, having said why, when the API gave no answer; the list then stays as it was.</summary>
+		private bool FillGrid(){
+			if(!ApiRouting.IsReadInThisBuild(ApiArea.Appointments)) {
+				ReadLists();
 			}
-			else if(IsPlanned) {
-				_listLabCases=LabCases.GetForPlanned(AptNum);
-			}
-			else {
-				_listLabCases=LabCases.GetForApt(AptNum);
+			else if(!ApiListWindow.TryRead(this,ReadLists)) {
+				return false;
 			}
 			gridMain.BeginUpdate();
 			gridMain.Columns.Clear();
@@ -67,13 +72,12 @@ namespace OpenPmsDental{
 			gridMain.ListGridRows.Clear();
 			GridRow row;
 			DateTime dateCreated;
-			List<Laboratory> listLaboratories=Laboratories.GetMany(_listLabCases.Select(x => x.LaboratoryNum).Distinct().ToList());
 			Laboratory laboratory;
 			for(int i=0;i<_listLabCases.Count;i++){
 				row=new GridRow();
 				dateCreated=_listLabCases[i].DateTimeCreated;
 				row.Cells.Add(dateCreated.ToString("ddd")+" "+dateCreated.ToShortDateString()+" "+dateCreated.ToShortTimeString());
-				laboratory=listLaboratories.Find(x => x.LaboratoryNum==_listLabCases[i].LaboratoryNum);
+				laboratory=_listLaboratories.Find(x => x.LaboratoryNum==_listLabCases[i].LaboratoryNum);
 				if(laboratory==null) {//Lab wasn't found in the db, but we only require the LabCaseNum later.
 					row.Cells.Add(Lan.g(this,"Lab Not Found"));
 					row.Cells.Add("");
@@ -87,20 +91,37 @@ namespace OpenPmsDental{
 				gridMain.ListGridRows.Add(row);
 			}
 			gridMain.EndUpdate();
+			return true;
+		}
+
+		private void ReadLists() {
+			List<LabCase> listLabCases;
+			if(IsSelectingUnattached) {
+				listLabCases=LabCases.GetForPat(PatNum,IsPlanned);
+			}
+			else if(IsPlanned) {
+				listLabCases=LabCases.GetForPlanned(AptNum);
+			}
+			else {
+				listLabCases=LabCases.GetForApt(AptNum);
+			}
+			_listLaboratories=Laboratories.GetMany(listLabCases.Select(x => x.LaboratoryNum).Distinct().ToList());
+			_listLabCases=listLabCases;
 		}
 
 		private void butAdd_Click(object sender,EventArgs e) {
 			if(IsSelectingUnattached) {
 				LabCase labCase=new LabCase();
 				labCase.PatNum=PatNum;
-				Patient patient=Patients.GetPat(PatNum);
-				labCase.ProvNum=Patients.GetProvNum(patient);
+				PatientCur??=Patients.GetPat(PatNum);
+				labCase.ProvNum=Patients.GetProvNum(PatientCur);
 				labCase.DateTimeCreated=MiscData.GetNowDateTime();
 				if(!AppointmentCalls.IsOn()) {//else its window's Save stores it
 					LabCases.Insert(labCase);
 				}
 				using FormLabCaseEdit formLabCaseEdit=new FormLabCaseEdit();
 				formLabCaseEdit.LabCaseCur=labCase;
+				formLabCaseEdit.PatientCur=PatientCur;
 				formLabCaseEdit.IsNew=true;
 				formLabCaseEdit.ShowDialog();
 				if(formLabCaseEdit.DialogResult!=DialogResult.OK){
@@ -113,6 +134,7 @@ namespace OpenPmsDental{
 				//so let user pick one to add
 				using FormLabCaseSelect formLabCaseSelect=new FormLabCaseSelect();
 				formLabCaseSelect.PatNum=PatNum;
+				formLabCaseSelect.PatientCur=PatientCur;
 				formLabCaseSelect.IsPlanned=IsPlanned;
 				formLabCaseSelect.IsSelectingUnattached=true;
 				formLabCaseSelect.ShowDialog();

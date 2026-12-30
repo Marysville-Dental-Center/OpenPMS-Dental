@@ -756,17 +756,19 @@ namespace OpenPmsDentalBusiness{
 
 		///<summary>Saves a new or changed blockout in place of the blockouts it overlaps, which are deleted. Throws an exception with the reason when its
 		///times are not valid, before anything is deleted. blockoutAction and scheduleOld (a changed one, as it was loaded): for the OpenPMS API, which also writes the
-		///Audit Trail.</summary>
-		public static void SaveBlockout(Schedule schedule,List<Schedule> listSchedulesReplaced,BlockoutAction blockoutAction=BlockoutAction.Create,Schedule scheduleOld=null) {
+		///Audit Trail. funcAsk: asks the user what the API asks: whether it takes the place of those in the way, when they were not looked for before.</summary>
+		public static void SaveBlockout(Schedule schedule,List<Schedule> listSchedulesReplaced,BlockoutAction blockoutAction=BlockoutAction.Create,Schedule scheduleOld=null,
+			Func<Api.ApiQuestion,string> funcAsk=null)
+		{
 			Meth.NoCheckMiddleTierRole();//composes remoted methods
 			Validate(schedule);
 			if(Api.AppointmentsArea.AppointmentCalls.IsRouted()) {
 				bool isReplacing=listSchedulesReplaced.Count>0;//as the user agreed
 				if(schedule.ScheduleNum==0) {
-					Api.AppointmentsArea.ScheduleSaves.CreateBlockout(schedule,blockoutAction==BlockoutAction.Paste,isReplacing,null);
+					Api.AppointmentsArea.ScheduleSaves.CreateBlockout(schedule,blockoutAction==BlockoutAction.Paste,isReplacing,funcAsk);
 				}
 				else {
-					Api.AppointmentsArea.ScheduleSaves.UpdateBlockout(schedule,scheduleOld,isReplacing,null);
+					Api.AppointmentsArea.ScheduleSaves.UpdateBlockout(schedule,scheduleOld,isReplacing,funcAsk);
 				}
 				return;
 			}

@@ -6,20 +6,22 @@ using OpenPmsDentalBusiness;
 
 namespace OpenPmsDental {
 	public partial class FormUnschedListPatient:FormODBase {
+		///<summary>Null: read when the window opens.</summary>
 		private List<Appointment> _listAppointmentsForPatUnsched;
 		private Patient _patient;
 		///<summary>Holds the selected appointment from the grid. Only one selection is allowed.</summary>
 		public Appointment Appointment;
 
-		public FormUnschedListPatient(Patient patient) {
+		public FormUnschedListPatient(Patient patient,List<Appointment> listAppointmentsUnsched=null) {
 			InitializeComponent();
 			InitializeLayoutManager();
 			_patient=patient;
+			_listAppointmentsForPatUnsched=listAppointmentsUnsched;
 		}
 
 		private void FormPatientUnschedList_Load(object sender,EventArgs e) {
 			this.Text=" "+_patient.GetNameLF();
-			_listAppointmentsForPatUnsched=Appointments.GetUnschedApptsForPat(_patient.PatNum);
+			_listAppointmentsForPatUnsched??=Appointments.GetUnschedApptsForPat(_patient.PatNum);
 			FillGrid();
 		}
 
@@ -43,9 +45,9 @@ namespace OpenPmsDental {
 			GridRow row;
 			for(int i = 0;i<_listAppointmentsForPatUnsched.Count;i++) {
 				row=new GridRow();
-				row.Cells.Add(_listAppointmentsForPatUnsched[i].AptDateTime.ToShortDateString());
+				row.Cells.Add(_listAppointmentsForPatUnsched[i].AptDateTime.Year<1880 ? "" : _listAppointmentsForPatUnsched[i].AptDateTime.ToShortDateString());//never had a date
 				row.Cells.Add(Lan.g(this,_listAppointmentsForPatUnsched[i].AptStatus.ToString()));
-				row.Cells.Add(Lan.g(this,_listAppointmentsForPatUnsched[i].UnschedStatus.ToString()));
+				row.Cells.Add(Defs.GetName(DefCat.RecallUnschedStatus,_listAppointmentsForPatUnsched[i].UnschedStatus));
 				row.Cells.Add(Providers.GetAbbr(_listAppointmentsForPatUnsched[i].ProvNum));
 				row.Cells.Add(_listAppointmentsForPatUnsched[i].ProcDescript);
 				row.Cells.Add(_listAppointmentsForPatUnsched[i].Note);

@@ -169,48 +169,55 @@ namespace OpenPmsDental {
 			if(!frmApptBreakRequired.IsDialogOK) {
 				return false;
 			}
-			appointmentBreak=GatherBreak(appointment,patient??Patients.GetPat(appointment.PatNum),frmApptBreakRequired.ProcedureCodeBrokenSelected,
-				frmApptBreakRequired.IsMissed);
-			return true;
+			return TryGatherBreak(appointment,patient??Patients.GetPat(appointment.PatNum),frmApptBreakRequired.ProcedureCodeBrokenSelected,out appointmentBreak,frmApptBreakRequired.IsMissed);
 		}
 
 		///<summary>The values of the break: with a code, the broken procedure's window is shown on a procedure that is not stored; Cancel there breaks the appointment
 		///without it, as before. isMissed: null when the practice charts neither and nothing was asked.</summary>
 		///<param name="appointmentBreakAgain">The break a refused save was made with: its window opens with what was typed.</param>
-		public static AppointmentBreak? GatherBreak(Appointment appointment,Patient patient,ProcedureCode? procedureCode,bool? isMissed=null,
+		///<returns>False, having said why, when what was prepaid cannot be read: nothing is broken then.</returns>
+		public static bool TryGatherBreak(Appointment appointment,Patient patient,ProcedureCode? procedureCode,out AppointmentBreak? appointmentBreakGathered,bool? isMissed=null,
 			AppointmentBreak? appointmentBreakAgain=null)
 		{
+			appointmentBreakGathered=null;
 			if(isMissed==null && procedureCode!=null) {
 				isMissed=procedureCode.ProcCode=="D9986";
 			}
 			if(isMissed==null) {
-				return null;
+				return true;
 			}
 			AppointmentBreak appointmentBreak=new AppointmentBreak(new AppointmentBroken { BreakType=isMissed.Value ? "Missed" : "Cancelled" });
 			if(procedureCode==null || procedureCode.CodeNum==0) {
-				return appointmentBreak;//the practice does not have the code
+				appointmentBreakGathered=appointmentBreak;//the practice does not have the code
+				return true;
 			}
 			if(appointmentBreakAgain?.ProcedureBroken!=null && appointmentBreakAgain.CodeNum==procedureCode.CodeNum) {
 				ShowBrokenProcedure(appointmentBreakAgain);
-				return appointmentBreakAgain;
+				appointmentBreakGathered=appointmentBreakAgain;
+				return true;
 			}
-			List<Procedure> listProcedures=new List<Procedure>();
-			List<PaySplit> listPaySplits=new List<PaySplit>();
-			if(PrefC.GetYN(PrefName.PrePayAllowedForTpProcs) && appointment.AptNum>0) {
-				listProcedures=Procedures.GetProcsForSingle(appointment.AptNum,false);
-				if(listProcedures.Count>0) {
-					listPaySplits=BrokenApptPrepayments.GetForProcs(listProcedures);
+			double amtPrepaid=0;
+			if(PrefC.GetYN(PrefName.PrePayAllowedForTpProcs) && appointment.AptNum>0 && IsPrepaidKept(procedureCode)) {
+				if(UI.ApiListWindow.IsReadThroughApi) {//READS-APPT, part 7 f
+					if(!UI.ApiListWindow.TryRead(Form.ActiveForm,() => amtPrepaid=AppointmentPrepaid.Read(appointment.AptNum))) {
+						return false;
+					}
+				}
+				else {
+					List<Procedure> listProcedures=Procedures.GetProcsForSingle(appointment.AptNum,false);
+					amtPrepaid=listProcedures.Count==0 ? 0 : BrokenApptPrepayments.GetTotal(listProcedures,BrokenApptPrepayments.GetForProcs(listProcedures));
 				}
 			}
 			bool isNonRefundable=false;
 			Procedure procedureBroken=new Procedure();
-			FillBrokenProcedure(procedureBroken,appointment,patient,procedureCode,listProcedures,listPaySplits,ref isNonRefundable);
+			FillBrokenProcedure(procedureBroken,appointment,patient,procedureCode,amtPrepaid,ref isNonRefundable);
 			ChartEntry.MakeUnsaved(procedureBroken);
 			appointmentBreak.CodeNum=procedureCode.CodeNum;
 			appointmentBreak.ProcedureBroken=procedureBroken;
 			appointmentBreak.IsNonRefundable=isNonRefundable;
 			ShowBrokenProcedure(appointmentBreak);
-			return appointmentBreak;
+			appointmentBreakGathered=appointmentBreak;
+			return true;
 		}
 
 		///<summary>Tests only: instead of the broken procedure's window; false for its Cancel.</summary>
@@ -285,7 +292,9 @@ namespace OpenPmsDental {
 		///<summary>Breaks the appointment through the API, with its windows before and after. then: "Stay", "Unscheduled" or "Pinboard". False when it was refused, which
 		///the user has been told; appointment then is as it was. appointment else has the columns as stored.</summary>
 		public static bool BreakRouted(Appointment appointment,Patient patient,ProcedureCode? procedureCode,string then,AppointmentBreak? appointmentBreak=null) {
-			appointmentBreak??=GatherBreak(appointment,patient,procedureCode);
+			if(appointmentBreak==null && !TryGatherBreak(appointment,patient,procedureCode,out appointmentBreak)) {
+				return false;
+			}
 			Appointment appointmentOld=appointment.Copy();
 			AppointmentPlacedResult? appointmentPlacedResult=null;
 			if(!TrySaveBreak(null,appointmentBreak,() => {

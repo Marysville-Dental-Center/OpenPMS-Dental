@@ -45,6 +45,8 @@ namespace OpenPmsApi.Tests {
 				"INSERT INTO laboratory (LaboratoryNum,Description,Phone) VALUES (901,'Sample lab','555-0104'),(902,'Other lab','555-0105')",
 				"INSERT INTO labcase (PatNum,LaboratoryNum,DateTimeCreated) VALUES (901,901,'2031-01-01'),(902,901,'2031-01-01'),(902,902,'2031-01-02'),(902,999,'2031-01-03')",
 				"INSERT INTO labcase (PatNum,LaboratoryNum,AptNum,DateTimeCreated) VALUES (901,999,977,'2031-01-01')",
+				"INSERT INTO labcase (PatNum,LaboratoryNum,AptNum,PlannedAptNum,DateTimeCreated,Instructions) VALUES (903,901,981,0,'2031-01-01','sent'),(903,901,0,982,'2031-01-01','planned'),(903,902,981,982,'2031-01-01','both'),"
+					+"(903,902,0,0,'2031-01-01','free')",
 				"INSERT INTO reminderrule (ReminderCriterion,CriterionFK,CriterionValue,Message) VALUES (2,901,'','a'),(2,903,'','b'),(2,904,'','c'),(2,999,'','d')",
 				"INSERT INTO rxdef (RxDefNum,Drug) VALUES (901,'Sample one'),(902,'Sample many')",
 				"INSERT INTO rxalert (RxDefNum,AllergyDefNum,NotificationMsg) VALUES (901,901,''),(902,901,''),(902,903,''),(902,999,'')",
@@ -83,6 +85,7 @@ namespace OpenPmsApi.Tests {
 			Store(OpenPmsDentalBusiness.Crud.AllergyDefCrud.SelectMany("SELECT * FROM allergydef"));
 			Store(OpenPmsDentalBusiness.Crud.CDSPermissionCrud.SelectMany("SELECT * FROM cdspermission"));
 			Store(OpenPmsDentalBusiness.Crud.LaboratoryCrud.SelectMany("SELECT * FROM laboratory"));
+			Store(OpenPmsDentalBusiness.Crud.LabCaseCrud.SelectMany("SELECT * FROM labcase"));
 			Store(OpenPmsDentalBusiness.Crud.ReminderRuleCrud.SelectMany("SELECT * FROM reminderrule"));
 			Store(OpenPmsDentalBusiness.Crud.GradingScaleCrud.SelectMany("SELECT * FROM gradingscale"));
 			Store(OpenPmsDentalBusiness.Crud.GradingScaleItemCrud.SelectMany("SELECT * FROM gradingscaleitem"));
@@ -188,7 +191,40 @@ namespace OpenPmsApi.Tests {
 				using FormLabCaseSelect formLabCaseSelect=new FormLabCaseSelect { PatNum=patNum,IsSelectingUnattached=true };
 				WindowRig.Call(formLabCaseSelect,"FillGrid");
 				return string.Join(",",(ShowGrid(formLabCaseSelect,"gridMain",1)+"|"+ShowGrid(formLabCaseSelect,"gridMain",2)).Split('|').OrderBy(x => x,StringComparer.Ordinal));
-			},typeof(Laboratory)),"555-0104,Sample lab",",555-0104,555-0105,Lab Not Found,Other lab,Sample lab","Laboratory 1");
+			},typeof(Laboratory),typeof(LabCase)),"555-0104,Sample lab",",555-0104,555-0105,Lab Not Found,Other lab,Sample lab","Laboratory 1","LabCase 1");
+		}
+
+		///<summary>READS-APPT, part 7 c: of the appointment, of the planned one, and what of the patient's can be attached to each.</summary>
+		[TestMethod]
+		public void LabCasesToChoose_AreThoseOfTheAppointment_OrThoseThatCanBeAttached() {
+			foreach((bool isSelectingUnattached,bool isPlanned,string expected) in new[] { (false,false,"sent|both"),(false,true,"planned|both"),(true,false,"planned|free"),(true,true,"free") }) {
+				(string shown,string[] counts)[] arrayAnswers=AskBothWays(patNum => {
+					using FormLabCaseSelect formLabCaseSelect=new FormLabCaseSelect { PatNum=903,AptNum=isPlanned ? 982 : 981,IsPlanned=isPlanned,IsSelectingUnattached=isSelectingUnattached };
+					WindowRig.Call(formLabCaseSelect,"FormLabCaseSelect_Load");
+					return ShowGrid(formLabCaseSelect,"gridMain",3);
+				},typeof(LabCase));
+				AssertOnce(arrayAnswers,expected,expected,"LabCase 1");
+			}
+		}
+
+		///<summary>Without an answer the window says why and doesn't open empty, as if the patient had no lab case.</summary>
+		[TestMethod]
+		public void LabCasesToChoose_WithoutAnAnswer_SaysSo_AndCloses() {
+			using AreaKit areaKit=new AreaKit(ApiArea.SetupLists);
+			try {
+				ApiRouting.FuncIsReadRoutedOverride=x => x==ApiArea.Appointments;
+				areaKit.Server.FuncRaw=x => !x.PathAndQuery.StartsWith("/api/v1/labcases",StringComparison.Ordinal) ? null : new FakeRawAnswer { Status=503,ContentType="application/problem+json",
+					Body=System.Text.Encoding.UTF8.GetBytes(new JsonObject { ["type"]="about:blank",["title"]="Not now.",["status"]=503 }.ToJsonString()) };
+				List<string> listMessages=WindowRig.Run(() => {
+					using FormLabCaseSelect formLabCaseSelect=new FormLabCaseSelect { PatNum=903,IsSelectingUnattached=true };
+					WindowRig.Call(formLabCaseSelect,"FormLabCaseSelect_Load");
+					Assert.AreEqual(System.Windows.Forms.DialogResult.Cancel,formLabCaseSelect.DialogResult);
+				});
+				Assert.AreEqual(1,listMessages.Count,string.Join(" | ",listMessages));
+			}
+			finally {
+				ApiRouting.FuncIsReadRoutedOverride=null;
+			}
 		}
 
 		[TestMethod]

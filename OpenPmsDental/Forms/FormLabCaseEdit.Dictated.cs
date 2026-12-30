@@ -48,7 +48,7 @@ namespace OpenPmsDental {
 				LabCaseCur.AptNum=_aptNumDictated;
 				LabCaseCur.Instructions=_orderItemDictated.GetNote();
 				LabCaseCur.DateTimeDue=_orderItemDictated.DateDue??DateTime.MinValue;
-				List<Laboratory> listLaboratories=Laboratories.Refresh().FindAll(x => !x.IsHidden);
+				List<Laboratory> listLaboratories=_listLaboratoriesAll.FindAll(x => !x.IsHidden);
 				if(listLaboratories.Count==1) {
 					LabCaseCur.LaboratoryNum=listLaboratories[0].LaboratoryNum;
 				}

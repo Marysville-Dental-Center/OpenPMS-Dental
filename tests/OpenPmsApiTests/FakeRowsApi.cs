@@ -63,6 +63,8 @@ namespace OpenPmsApi.Tests {
 		///<summary>The tables whose lists have the filter Search.</summary>
 		private static readonly HashSet<Type> HashSetSearched=new HashSet<Type> { typeof(OpenPmsDentalBusiness.Snomed),typeof(OpenPmsDentalBusiness.Loinc),typeof(OpenPmsDentalBusiness.RxNorm),
 			typeof(OpenPmsDentalBusiness.Icd10),typeof(OpenPmsDentalBusiness.Cpt),typeof(OpenPmsDentalBusiness.Hcpcs) };
+		///<summary>What a list takes beside its generated filter, which leaves out what no index serves: the program asks for these with a filter of its own.</summary>
+		private static readonly Dictionary<Type,string[]> DictFiltersOfProgram=new Dictionary<Type,string[]> { [typeof(OpenPmsDentalBusiness.LabCase)]=new[] { "PatNum","PlannedAptNum" } };
 		///<summary>Writes carried out, not counting replays and refusals.</summary>
 		public int CountWrites { get; private set; }
 
@@ -316,7 +318,8 @@ namespace OpenPmsApi.Tests {
 					enumerableRows=enumerableRows.Where(x => apiRowTable.Columns.Any(y => x[y.Name]?.GetValueKind()==JsonValueKind.String && OpenPmsDentalBusiness.DatabaseText.Contains(x[y.Name]!.GetValue<string>(),value)));
 					continue;
 				}
-				if(typeFilter.GetProperty(name)==null && name!=apiRowTable.KeysFilter) {
+				bool isOfProgram=DictFiltersOfProgram.TryGetValue(apiRowTable.TypeRow,out string[]? arrayOfProgram) && arrayOfProgram.Contains(name);
+				if(typeFilter.GetProperty(name)==null && name!=apiRowTable.KeysFilter && !isOfProgram) {
 					throw new Refusal(400,"validation_failed","Unknown parameter.",name,"unknown_field");
 				}
 				if(name==apiRowTable.KeysFilter) {
@@ -339,7 +342,7 @@ namespace OpenPmsApi.Tests {
 					enumerableRows=enumerableRows.Where(x => arrayColumns.Any(y => hashSetValues.Contains(x[y]?.ToJsonString()??"0")));
 					continue;
 				}
-				if(typeFilter.GetProperty(name)!.PropertyType==typeof(IReadOnlyCollection<string>)) {//SnomedCodes: SnomedCode is one of them
+				if(typeFilter.GetProperty(name)?.PropertyType==typeof(IReadOnlyCollection<string>)) {//SnomedCodes: SnomedCode is one of them
 					HashSet<string> hashSetTexts=value.Split(',').ToHashSet(StringComparer.OrdinalIgnoreCase);
 					enumerableRows=enumerableRows.Where(x => hashSetTexts.Contains(x[name.Substring(0,name.Length-1)]?.GetValue<string>()??""));
 					continue;

@@ -294,16 +294,16 @@ namespace OpenPmsDental {
 				_dictOrdersOpen[orderItem]=formLabCaseEdit;
 				formLabCaseEdit.FormClosed+=(sender,e) => {
 					_dictOrdersOpen.Remove(orderItem);
-					if(formLabCaseEdit.DialogResult==DialogResult.OK && LabCases.GetOne(labCase.LabCaseNum)!=null) {//its Delete closes it as Save does
+					if(formLabCaseEdit.DialogResult==DialogResult.OK && !formLabCaseEdit.IsDeleted) {//its Delete closes it as Save does
 						actionDone();
 					}
 				};
 			}
 			if(PatientWindowsOpen!=null && FuncShowOrderWindow==null) {//FB-2d-1: beside the program
-				BesideProgramWindows.ShowLabCase(PatientWindowsOpen,FindForm(),labCase,true,() => RefreshIfShowing(patNum),actionPrepare:Fill);
+				BesideProgramWindows.ShowLabCase(PatientWindowsOpen,FindForm(),labCase,true,() => RefreshIfShowing(patNum),actionPrepare:Fill,patient:Pd.Patient);
 				return;
 			}
-			using FormLabCaseEdit formLabCaseEdit=new FormLabCaseEdit { LabCaseCur=labCase,IsNew=true };
+			using FormLabCaseEdit formLabCaseEdit=new FormLabCaseEdit { LabCaseCur=labCase,PatientCur=Pd.Patient,IsNew=true };
 			Fill(formLabCaseEdit);
 			ShowOrderWindow(formLabCaseEdit);
 			ModuleSelected(patNum);
