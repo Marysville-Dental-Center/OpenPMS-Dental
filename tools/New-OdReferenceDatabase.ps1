@@ -9,6 +9,10 @@ Creates the database on the local MariaDB/MySQL server and runs the reference DD
   26.1.70  OpenPmsDentalBusiness\Misc\ForkMigrations\Reference\OdSchema-26.1.70.sql  ->  od_261_schema  (427 tables)
   25.3.48  OpenPmsDentalBusiness\Misc\ForkMigrations\Reference\OdSchema-25.3.48.sql  ->  od_253_schema  (422 tables)
 
+od_253_schema also gets the one column and key that an Open Dental 25.3.48 database of a practice with a patient portal has and the
+reference has not: patient._portal_active_email and portal_active_email_uniq, as SchemaVerifier.cs defines them before fork step 2026120501.
+The tests and tools of the adoption (SyntheticData, AdoptionValidation) expect both.
+
 The 26.2.0 and 26.1.70 references are built from Open Dental's published database documents only; the NULL/NOT NULL, defaults and keys that the documents
 do not publish are marked INFERRED in the file. The database has tables and no rows. Tests and tools that compare a database with the
 reference use it when it is there (for example ForkMigrationTests and M201Tests).
@@ -128,6 +132,25 @@ function Invoke-Sql([string]$sql, [string]$database = '') {
 	return $output
 }
 
+# A text constant of SchemaVerifier.cs, so that the definition stands in one place: quoted parts and names of other constants, joined with +.
+function Get-VerifierText([string]$constant) {
+	$found = [regex]::Match($verifierSource, 'public const string ' + $constant + '=((?:\s*\+?\s*(?:"[^"]*"|\w+))+);')
+	if (-not $found.Success) {
+		throw "SchemaVerifier.cs has no text constant $constant as this script reads it."
+	}
+	$parts = foreach ($part in [regex]::Matches($found.Groups[1].Value, '"([^"]*)"|(\w+)')) {
+		if ($part.Groups[2].Success) { Get-VerifierText $part.Groups[2].Value } else { $part.Groups[1].Value }
+	}
+	return -join $parts
+}
+
+$portalDdl = ''
+if ($Version -eq '25.3.48') {
+	$verifierSource = [IO.File]::ReadAllText((Join-Path $repoRoot 'OpenPmsDentalBusiness\Misc\ForkMigrations\SchemaVerifier.cs'))
+	$definition = Get-VerifierText 'PortalActiveEmailColumnDefinition'
+	$portalDdl = (Get-VerifierText 'PortalActiveEmailAddDdl').Replace($definition, (Get-VerifierText 'PortalActiveEmailColumnDefinitionBeforeStep'))
+}
+
 try {
 	$exists = Invoke-Sql "SELECT COUNT(*) FROM information_schema.SCHEMATA WHERE SCHEMA_NAME='$Name'"
 	if ("$exists".Trim() -ne '0') {
@@ -147,6 +170,9 @@ try {
 	$count = "$(Invoke-Sql "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA='$Name'")".Trim()
 	if ($count -ne "$($reference.Tables)") {
 		throw "$Name has $count tables after loading $($reference.File); expected $($reference.Tables)."
+	}
+	if ($portalDdl) {
+		Invoke-Sql "ALTER TABLE patient $portalDdl" $Name | Out-Null
 	}
 	Write-Host "Loaded Open Dental $Version reference schema into $Name on ${Server}:$Port ($count tables, no rows)."
 }
