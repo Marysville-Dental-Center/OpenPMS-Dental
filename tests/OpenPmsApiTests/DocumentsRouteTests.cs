@@ -256,7 +256,7 @@ namespace OpenPmsApi.Tests {
 		[TestMethod]
 		public void EveryWindowThatKeepsADocument_SaysWhereItComesFrom_OrAsksImageCreate() {
 			string root=FrontDeskTests.FindRoot();
-			string[] arrayAsking={ "DocumentWindows.cs","ChartLetterL.cs","ControlImages.cs","ControlImages.Routed.cs","CrmTextPictureSave.cs","ControlImageDisplay.cs","ControlVideoPlayer.cs" };
+			string[] arrayAsking={ "DocumentWindows.cs","ChartLetterL.cs","ControlImages.cs","ControlImages.Routed.cs","ControlImages.Reads.cs","CrmTextPictureSave.cs","ControlImageDisplay.cs","ControlVideoPlayer.cs" };
 			string[] arrayStatements={ "FormStatementOptions.cs","ControlAccount.cs" };//createStatementDocument's; this code is behind it
 			List<string> listSilent=new List<string>();
 			int countNamed=0;
