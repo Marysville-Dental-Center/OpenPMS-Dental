@@ -231,7 +231,7 @@ namespace OpenPmsApi.Tests {
 				(new[] { "OpenPmsDental","Forms","FormClaimPayBatch.cs" },"IsNew ? EnumPermType.InsPayCreate : EnumPermType.InsPayEdit"),
 				(new[] { "OpenPmsDental","Forms","FormClaimAttachHistory.cs" },"$\"Removed attachment {"),
 				(new[] { "OpenPmsDental","Forms","FormClaimAttachment.cs" },"$\"Removed attachment {"),
-				(new[] { "OpenPmsDental","Forms","FormEtrans835Edit.cs" },"\"ERA EOB window opened for \"),
+				(new[] { "OpenPmsDental","Forms","FormEtrans835Edit.cs" },"\"ERA EOB window opened for \""),
 				(new[] { "OpenPmsDental","Forms","FormHL7DefEdit.cs" },": patients can be added in this program."),
 				(new[] { "OpenPmsDental","Forms","FormMedLabEdit.cs" }," pdf was created"),
 				(new[] { "OpenPmsDental","Forms","FormOrthoAutoClaims.cs" },"\"Automatic ortho procedure and claim generated for\""),

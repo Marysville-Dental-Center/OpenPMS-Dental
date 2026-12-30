@@ -124,7 +124,7 @@ namespace BPROCTests {
 			if(value is DateTime date) {
 				return date.Year<1880 ? null : (object)date;
 			}
-			return column.EndsWith(":Text",StringComparison.Ordinal) ? (value.ToString()=="" ? null : Convert.ToString(value,CultureInfo.InvariantCulture)) : Convert.ToInt64(value);
+			return column.EndsWith(":Text",StringComparison.Ordinal) ? (value.ToString()=="" ? null : Convert.ToString(value,CultureInfo.InvariantCulture)) : (object)Convert.ToInt64(value);
 		}
 
 		///<summary>The names that the window shows to the administrator; the other two users are compared as well.</summary>
