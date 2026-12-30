@@ -224,3 +224,23 @@ INSERT INTO insbluebook (InsBlueBookNum,ProcCodeNum,CarrierNum,PlanNum,GroupNum,
   (8000901,(SELECT MIN(CodeNum) FROM procedurecode WHERE ProcCode='D0120'),@readcarrier,8000901,'',80,-1,@readday-INTERVAL 8 DAY,8000901,@readday-INTERVAL 22 DAY,'P',8000901);
 /* A plan that pays for a code though the practice bills it to nobody. */
 INSERT INTO insplanpreference (InsPlanPrefNum,PlanNum,FKey,FKeyType,ValueString) VALUES (8000901,8000901,(SELECT MIN(CodeNum) FROM procedurecode WHERE ProcCode='D0120'),0,'0');
+/* A request for benefits with its answer and the clearinghouse's page, one without the page, and an old one that names nobody and has no answer. They were never sent. */
+SET @readclaimconnect=(SELECT MIN(ClearinghouseNum) FROM clearinghouse WHERE CommBridge=4);
+INSERT INTO etransmessagetext (EtransMessageTextNum,MessageText) VALUES (8000921,'ISA*00*          *00*          *ZZ*SAMPLEOFFICE   *ZZ*SAMPLEPAYER    *261210*0930*^*00501*000000041*0*T*:~GS*HS*SAMPLEOFFICE*SAMPLEPAYER*20261210*0930*41*X*005010X279A1~ST*270*0001*005010X279A1~BHT*0022*13*0001*20261210*093005~SE*3*0001~GE*1*41~IEA*1*000000041~'),
+  (8000922,'ISA*00*          *00*          *ZZ*SAMPLEPAYER    *ZZ*SAMPLEOFFICE   *261210*0931*^*00501*000000042*0*T*:~GS*HB*SAMPLEPAYER*SAMPLEOFFICE*20261210*0931*42*X*005010X279A1~ST*271*0001*005010X279A1~BHT*0022*11*0001*20261210*093105~HL*1**20*1~NM1*PR*2*SAMPLE DENTAL PLAN*****PI*ZZ123~HL*2*1*21*1~NM1*1P*1*SAMPLE*GRACE****XX*1234567893~HL*3*2*22*0~NM1*IL*1*REMITSON*UNA****MI*R801~REF*6P*GRP100*SAMPLE EMPLOYERS GROUP~DMG*D8*19800502*F~DTP*346*D8*20260101~EB*1*IND*30^35~EB*C*IND*35***23*50~SE*14*0001~GE*1*42~IEA*1*000000042~'),
+  (8000923,'<html><body>Sample benefits</body></html>');
+INSERT INTO etrans (EtransNum,DateTimeTrans,ClearingHouseNum,Etype,PatNum,PlanNum,InsSubNum,Note,AckCode,EtransMessageTextNum,AckEtransNum) VALUES
+  (8000921,@readday-INTERVAL 3 DAY+INTERVAL 570 MINUTE,@readclaimconnect,24,8000801,@eraplan,8000801,'Sample note','',8000921,8000922),
+  (8000922,@readday-INTERVAL 3 DAY+INTERVAL 571 MINUTE,@readclaimconnect,25,8000801,@eraplan,8000801,'','',8000922,8000923),
+  (8000923,@readday-INTERVAL 3 DAY+INTERVAL 571 MINUTE,@readclaimconnect,32,8000801,@eraplan,8000801,'','',8000923,0),
+  (8000924,@readday-INTERVAL 2 DAY+INTERVAL 570 MINUTE,0,24,8000901,8000901,8000901,'','',8000921,8000925),
+  (8000925,@readday-INTERVAL 2 DAY+INTERVAL 571 MINUTE,0,25,8000901,8000901,8000901,'','',8000922,0),
+  (8000926,@readday-INTERVAL 1 DAY+INTERVAL 570 MINUTE,0,24,0,8000901,8000901,'Old note','',8000921,0);
+/* What was used of the benefits elsewhere: of this year and of the last, for a coverage whose own benefits nothing else counts. */
+INSERT INTO claimproc (ClaimProcNum,ProcNum,ClaimNum,PatNum,ProvNum,FeeBilled,InsPayEst,InsPayAmt,DedApplied,WriteOff,Status,ClaimPaymentNum,PaymentRow,PlanNum,InsSubNum,DateCP,ProcDate,DateEntry,SecDateEntry,CodeSent,Percentage,
+  BaseEst,InsEstTotal,PercentOverride,CopayAmt,CopayOverride,AllowedOverride,DedEst,DedEstOverride,InsEstTotalOverride,PaidOtherIns,PaidOtherInsOverride,WriteOffEst,WriteOffEstOverride,ClinicNum,LineNumber,Etrans835AttachNum) VALUES
+  (8000921,0,0,8000901,0,0,0,120.5,50,0,3,0,0,8000901,8000901,'0001-01-01',@readday-INTERVAL 5 DAY,'0001-01-01',@readday-INTERVAL 5 DAY,'',-1,0,0,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,0,0,0),
+  (8000922,0,0,8000901,0,0,0,300,0,0,3,0,0,8000901,8000901,'0001-01-01',@readday-INTERVAL 1 YEAR,'0001-01-01',@readday-INTERVAL 1 YEAR,'',-1,0,0,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,0,0,0);
+/* Substitution codes of the newest plans: always, for molars, and never. */
+INSERT INTO substitutionlink (SubstitutionLinkNum,PlanNum,CodeNum,SubstitutionCode,SubstOnlyIf) VALUES (8000921,8000901,(SELECT MIN(CodeNum) FROM procedurecode WHERE ProcCode='D2740'),'D2750',0),
+  (8000922,8000901,(SELECT MIN(CodeNum) FROM procedurecode WHERE ProcCode='D2392'),'D2150',1),(8000923,8000401,(SELECT MIN(CodeNum) FROM procedurecode WHERE ProcCode='D2740'),'',3);
