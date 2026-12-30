@@ -3,6 +3,7 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Windows.Forms;
 using CodeBase;
@@ -90,6 +91,56 @@ namespace ApiTrialTests.Actions {
 			new TrialAction("The note of a paid claim is changed, and the plan's group number is NULL",x => ArrangeWithoutGroup(x,ArrangePaid),x => Edit(x,form => Type(form,"textNote","Example note"))) {
 				Permission=EnumPermType.ClaimSentEdit },
 			#endregion A plan whose group number is not known to the database (NULL): what insurance paid goes into the blue book with it
+			#region A claim whose total payment was spread over its procedures: a corrected payment keeps the transfers, a received one removes them
+			new TrialAction("The transfers of a total payment stay when a received payment is corrected in the row of Edit Claim",x => ArrangeSpread(x,60,400,240),x => {
+				CorrectCrown(x,"350");
+				SayShares(x,"Corrected");
+			}) { Permission=EnumPermType.InsPayEdit },
+			new TrialAction("The transfers of a total payment, a received payment corrected downwards, and the total payments spread once more",x => ArrangeSpread(x,60,400,240),x => {
+				CorrectCrown(x,"350");
+				SpreadAgain(x);
+			}) { Permission=EnumPermType.InsPayEdit },
+			new TrialAction("The transfers of a total payment, a received payment corrected upwards, and the total payments spread once more",x => ArrangeSpread(x,60,400,240),x => {
+				CorrectCrown(x,"500");
+				SpreadAgain(x);
+			}) { Permission=EnumPermType.InsPayEdit },
+			new TrialAction("The transfers of a total payment are removed when a row that waits is received in Edit Claim",x => ArrangeSpread(x,60,null,240),x => {
+				Edit(x,form => {
+					TypeInRow(x,form,"crown",("Ins Pay","500"));
+					Press(form,"butSavePayment_Click");
+				});
+				SayShares(x,"Received");
+			}) { Permission=EnumPermType.InsPayCreate },
+			new TrialAction("The transfers of a total payment, and By Procedure for a row that waits",x => ArrangeSpread(x,60,null,240),x => {
+				On(x,nameof(FormClaimPayTotal),form => TypePaid(form,0,"500"));
+				Edit(x,form => {
+					SelectRow(x,form,"crown");
+					Press(form,"butPayProc_Click");
+				});
+				SayShares(x,"Received");
+			}) { Permission=EnumPermType.InsPayCreate },
+			new TrialAction("The transfers of a total payment, and a supplemental payment",x => ArrangeSpread(x,60,400,240),x => {
+				On(x,nameof(FormClaimPayTotal),form => TypePaid(form,0,"25"));
+				Edit(x,form => {
+					SelectRow(x,form,"crown");
+					Press(form,"butPaySupp_Click");
+				});
+				SayShares(x,"Supplemental");
+			}) { Permission=EnumPermType.InsPayCreate },
+			new TrialAction("The transfers of a total payment, and a payment that is changed in Edit Claim Procedure",x => ArrangeSpread(x,60,400,240),x => {
+				On(x,nameof(FormClaimProc),form => {
+					Type(form,"textInsPayAmt","350");
+					Press(form,"textInsPayAmt_Leave");
+				});
+				Edit(x,form => DoubleClick(form,"gridProc",FindRow(x,form,"crown")));
+				SayShares(x,"Changed");
+			}) { Permission=EnumPermType.InsPayEdit },
+			new TrialAction("The transfers of a total payment, and Edit Claim Procedure is saved without a change",x => ArrangeSpread(x,60,400,240),x => {
+				On(x,nameof(FormClaimProc),form => { });
+				Edit(x,form => DoubleClick(form,"gridProc",FindRow(x,form,"crown")));
+				SayShares(x,"Not changed");
+			}) { Permission=EnumPermType.InsPayEdit },
+			#endregion A claim whose total payment was spread over its procedures: a corrected payment keeps the transfers, a received one removes them
 			new TrialAction("A payment as a total",ArrangeSent,x => {
 				On(x,nameof(FormClaimProc),form => {
 					Type(form,"textInsPayAmt","600");
@@ -211,6 +262,73 @@ namespace ApiTrialTests.Actions {
 			});
 		}
 
+		#region Transfers of a total payment
+		///<summary>The filling and the crown have these payments (null: the row waits), and the total payment beside them was spread over both as the income transfer does it.</summary>
+		private static void ArrangeSpread(TrialContext trialContext,double paidFilling,double? paidCrown,double paidAsTotal) {
+			ArrangeSent(trialContext);
+			Claim claim=Claims.GetClaim(trialContext.Keys["claim"]);
+			foreach(ClaimProc claimProc in GetRows(claim.ClaimNum)) {
+				double? paid=claimProc.ProcNum==trialContext.Keys["crown"] ? paidCrown : paidFilling;
+				if(paid==null) {
+					continue;
+				}
+				claimProc.Status=ClaimProcStatus.Received;
+				claimProc.InsPayAmt=paid.Value;
+				claimProc.DateCP=DateTime.Today;
+				claimProc.DateEntry=DateTime.Today;
+				ClaimProcs.Update(claimProc);
+			}
+			ClaimProcs.Insert(new ClaimProc { ClaimNum=claim.ClaimNum,PatNum=claim.PatNum,PlanNum=claim.PlanNum,InsSubNum=claim.InsSubNum,ProvNum=claim.ProvTreat,ClinicNum=claim.ClinicNum,
+				Status=ClaimProcStatus.Received,InsPayAmt=paidAsTotal,ProcDate=claim.DateService,DateCP=DateTime.Today,DateEntry=DateTime.Today });
+			DataCore.NonQ("UPDATE claim SET ClaimStatus='R',DateReceived=CURDATE(),InsPayAmt="+POut.Double(paidFilling+(paidCrown??0)+paidAsTotal)+" WHERE ClaimNum="+POut.Long(claim.ClaimNum));
+			ClaimProcs.TransferClaimsAsTotalToProcedures(Patients.GetFamily(claim.PatNum).GetPatNums());
+			if(!ClaimProcs.RefreshForClaim(claim.ClaimNum).Exists(x => x.IsTransfer)) {
+				throw new InvalidOperationException("The total payment was not spread.");
+			}
+		}
+
+		private static void CorrectCrown(TrialContext trialContext,string paid) {
+			SayShares(trialContext,"Before");
+			Edit(trialContext,form => {
+				TypeInRow(trialContext,form,"crown",("Ins Pay",paid));
+				Press(form,"butSavePayment_Click");
+			});
+		}
+
+		///<summary>As Income Transfer Manager does when it opens.</summary>
+		private static void SpreadAgain(TrialContext trialContext) {
+			SayShares(trialContext,"Corrected");
+			ClaimTransferResult claimTransferResult=PaymentEdit.TransferClaimsPayAsTotal(trialContext.Keys["patient"],Patients.GetFamily(trialContext.Keys["patient"]).GetPatNums(),
+				"Automatic transfer of claims pay as total from income transfer.");
+			trialContext.Say("Rows made",claimTransferResult?.ListClaimProcsInserted.Count);
+			SayShares(trialContext,"Spread once more");
+		}
+
+		///<summary>The claim's rows, and what is left of each procedure's fee.</summary>
+		private static void SayShares(TrialContext trialContext,string when) {
+			List<ClaimProc> listClaimProcs=GetRows(trialContext.Keys["claim"]);
+			foreach(ClaimProc claimProc in listClaimProcs.OrderBy(x => x.ProcNum).ThenBy(x => x.IsTransfer).ThenBy(x => x.InsPayAmt)) {
+				trialContext.Say(when,(claimProc.ProcNum==trialContext.Keys["filling"] ? "filling" : claimProc.ProcNum==trialContext.Keys["crown"] ? "crown" : "total")+(claimProc.IsTransfer ? ", transfer" : "")+", "
+					+claimProc.Status+" "+claimProc.InsPayAmt.ToString("F2",CultureInfo.InvariantCulture));
+			}
+			foreach(string procedure in new[] { "filling","crown" }) {
+				double left=Procedures.GetOneProc(trialContext.Keys[procedure],false).ProcFee-listClaimProcs.Where(x => x.ProcNum==trialContext.Keys[procedure]).Sum(x => x.InsPayAmt+x.WriteOff);
+				trialContext.Say(when,"left of the "+procedure+" "+left.ToString("F2",CultureInfo.InvariantCulture));
+			}
+		}
+
+		///<summary>The procedure's own row on the claim, not a transfer to it.</summary>
+		private static int FindRow(TrialContext trialContext,Form formClaimEdit,string procedure) {
+			return Get<GridOD>(formClaimEdit,"gridProc").ListGridRows.FindIndex(x => x.Tag is ClaimProc claimProc && claimProc.ProcNum==trialContext.Keys[procedure] && !claimProc.IsTransfer);
+		}
+
+		private static void SelectRow(TrialContext trialContext,Form formClaimEdit,string procedure) {
+			GridOD gridOD=Get<GridOD>(formClaimEdit,"gridProc");
+			gridOD.SetAll(false);
+			gridOD.SetSelected(FindRow(trialContext,formClaimEdit,procedure),true);
+		}
+		#endregion Transfers of a total payment
+
 		private static void ArrangeWithoutGroup(TrialContext trialContext,Action<TrialContext> arrange) {
 			arrange(trialContext);
 			DataCore.NonQ("UPDATE insplan INNER JOIN claim ON claim.PlanNum=insplan.PlanNum SET insplan.GroupNum=NULL,insplan.PlanType='',insplan.IsBlueBookEnabled=1 WHERE claim.ClaimNum="+POut.Long(trialContext.Keys["claim"]));
@@ -258,7 +376,7 @@ namespace ApiTrialTests.Actions {
 		///<summary>Typed where the claim's procedures stand in Edit Claim (FormClaimEdit.PayInPlace.cs). procedure: its name in Keys. arrayCells: the headings of the columns, and what is typed.</summary>
 		private static void TypeInRow(TrialContext trialContext,Form formClaimEdit,string procedure,params (string column,string text)[] arrayCells) {
 			GridOD gridOD=Get<GridOD>(formClaimEdit,"gridProc");
-			int row=gridOD.ListGridRows.FindIndex(x => x.Tag is ClaimProc claimProc && claimProc.ProcNum==trialContext.Keys[procedure]);
+			int row=FindRow(trialContext,formClaimEdit,procedure);
 			foreach((string column,string text) in arrayCells) {
 				int col=gridOD.Columns.GetIndex(column);
 				string refusal=(string)formClaimEdit.GetType().GetMethod("PayInPlace_GetRefusal",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!.Invoke(formClaimEdit,new object[] { col,row })!;
