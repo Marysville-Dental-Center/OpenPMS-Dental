@@ -954,7 +954,8 @@ namespace OpenPmsDentalBusiness
 			}
 			List<Procedure> listProceduresEoAndC=Procedures.GetProcsByStatusForPat(patNum,new [] { ProcStat.EO,ProcStat.C });
 			List<long> listProcNums=listProceduresEoAndC.Select(x=>x.ProcNum).ToList();
-			List<ClaimProc> listClaimProcsForInsHistProcs=ClaimProcs.GetForProcs(listProcNums)
+			//The API moves the history rows with the procedure's date and is not told of them.
+			List<ClaimProc> listClaimProcsForInsHistProcs=Api.Procs.ProceduresArea.IsOn() ? new List<ClaimProc>() : ClaimProcs.GetForProcs(listProcNums)
 				.FindAll(y => y.InsSubNum==insSub.InsSubNum && y.Status.In(ClaimProcStatus.InsHist,ClaimProcStatus.Received));
 			int countValidInsHist=0;
 			Patient patient=Patients.GetLim(patNum);

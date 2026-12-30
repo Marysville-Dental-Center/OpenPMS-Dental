@@ -62,7 +62,7 @@ namespace OpenPmsDentalBusiness {
 			if(!isRouted) {
 				Procedures.SetDateFirstVisit(appointment.AptDateTime.Date,1,patient);
 			}
-			List<ClaimProc> listClaimProcs=ClaimProcs.Refresh(appointment.PatNum);
+			List<ClaimProc> listClaimProcs=isRouted ? new List<ClaimProc>() : ClaimProcs.Refresh(appointment.PatNum);//for the estimates, which the API computes
 			List<string> listStringProcCodes=new List<string>();
 			//Examples: D0220#7,D0220#10,D0220#25
 			//D0220,D0220,D0220  

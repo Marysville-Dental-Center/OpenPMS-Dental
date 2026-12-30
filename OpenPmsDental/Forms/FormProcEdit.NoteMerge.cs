@@ -45,15 +45,22 @@ namespace OpenPmsDental {
 			}
 			//Exactly when Procedures.Update will write a note row (the text compared exactly, as it does).
 			bool isNoteRowWritten=ProcNoteMerges.IsNoteRowWritten(_procedure,_procedureOld,textNotes.Text,_signatureChanged);
-			ProcNote procNoteNow=ProcNotes.GetNewestForProc(_procedure.ProcNum);
+			ProcNote procNoteNow;
+			bool isTheirsSigned;
+			try {
+				procNoteNow=ProcedureReads.GetNoteNewest(_procedure.ProcNum,_procedure.PatNum,out isTheirsSigned);
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+				ProceduresQuestionL.ShowRefusal(this,ex);
+				return false;//the window stays open with everything typed
+			}
 			if(!ProcNoteMerges.IsMergeNeeded(_procNoteNewestAtLoad,procNoteNow,isNoteRowWritten)) {
 				return true;
 			}
 			bool isSigDrawn=_signatureChanged && !signatureBoxWrapper.SigIsBlank;
-			bool isTheirsSigned=!procNoteNow.Signature.IsNullOrEmpty();
 			//The note's permissions apply to the newer note too: without them only Keep Theirs and Cancel are offered.
 			bool canEditTheirs=ProcNoteMerges.CanEditProcNote(Security.IsAuthorized(EnumPermType.ProcedureNoteFull,true),
-				Security.IsAuthorized(EnumPermType.ProcedureNoteUser,true),Security.CurUser.UserNum,procNoteNow.UserNum,procNoteNow.Signature.IsNullOrEmpty());
+				Security.IsAuthorized(EnumPermType.ProcedureNoteUser,true),Security.CurUser.UserNum,procNoteNow.UserNum,!isTheirsSigned);
 			bool canChangeText=ProcNoteMerges.CanChangeText(!textNotes.ReadOnly,canEditTheirs);
 			string noteMine=textNotes.Text;
 			FrmProcNoteMerge frmProcNoteMerge=new FrmProcNoteMerge(procNoteNow.Note,Userods.GetName(procNoteNow.UserNum),procNoteNow.EntryDateTime,isTheirsSigned,

@@ -70,7 +70,7 @@ namespace OpenPmsDental {
 				butSave.Enabled=false;
 				butEditAnyway.Enabled=false;
 			}
-			List<ClaimProc> listClaimProcs=ListClaimProcsKnown??ClaimProcs.Refresh(ListProcedures[0].PatNum);
+			List<ClaimProc> listClaimProcs=ListClaimProcsKnown??ClaimProcs.RefreshForProcs(ListProcedures.Select(x => x.ProcNum).ToList());
 			if(Procedures.IsAttachedToClaim(ListProcedures,listClaimProcs)){
 				//StartedAttachedToClaim=true;
 				//however, this doesn't stop someone from creating a claim while this window is open,
@@ -243,7 +243,10 @@ namespace OpenPmsDental {
 					#endregion
 				}
 			}
-			List<ClaimProc> listClaimProcsForPat=ClaimProcs.RefreshForProcs(ListProcedures.Select(x => x.ProcNum).ToList());
+			long provNumSelected=comboProv.GetSelected<Provider>()?.ProvNum??0;
+			//Only a change of the provider looks at the claims.
+			List<ClaimProc> listClaimProcsForPat=provNumSelected==0 || ListProcedures.All(x => x.ProvNum==provNumSelected) ? new List<ClaimProc>()
+				: ClaimProcs.RefreshForProcs(ListProcedures.Select(x => x.ProcNum).ToList());
 			for(int i=0;i<ListProcedures.Count;i++) {
 				if(ListProcedures[i].IsLocked) {
 					MsgBox.Show(this,"Locked procedures cannot be edited.");

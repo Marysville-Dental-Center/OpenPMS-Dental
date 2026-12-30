@@ -80,12 +80,25 @@ The API's list has no deleted patients unless they are asked for. Whoever is mis
 | `Procedures.GetOneProc` | `getProcedure`, with the note `listProcNotes` | an empty procedure when there is none. The newest note, and of several in one second the last one; its second signature is not brought along, as before |
 | `Procedures.GetManyProc`, `GetProcsFromClaimProcs` | `listProcedures` by numbers, with the notes `listProcNotes` for all of them | by number, each once; the second signature, too |
 | `Procedures.Refresh` | `listProcedures` by patient | by date, without deleted ones |
+| `Procedures.GetCompletedForDateRange` | `listProcedures` by patient and days, with the notes `listProcNotes` | the status is looked at here; by number |
+| `ProcNotes.GetNewestForProc`, `GetProcNotesForProc` | `listProcNotes` by procedure | whole, with both signatures |
 | `Procedures.GetProcsForSingle` | `listProcedures` by appointment, or by planned appointment | in the order in which they were entered |
 | `ClaimProcs.Refresh`, `GetForProcs`, `RefreshForProcs`, `RefreshForClaims` | `listClaimProcs` by patients, by procedures and statuses, by claims | a patient's by the claim's lines, the others by number |
 | `Appointments.GetOneApt`, `GetMultApts`, `GetForPat` | `getAppointment`, `listAppointments` | a patient's by time, without one on the unscheduled list that never had a time |
 | `RefAttaches.Refresh`, `RefreshFiltered` | `listRefAttachs` by patient | in the window's order, without one whose referral source is gone |
 
 The API's list has no deleted procedures. One that is missing in the answer is asked for by its number, because an old claim or note can still name it.
+
+### What is not asked for any more
+
+Some places read rows for a yes or no that the program or the save has already. They ask for nothing once the area's saves go through the API, so they need no right either:
+
+| Place | Before | Now |
+|---|---|---|
+| Edit Procedure, Save, with another provider | the patient's claim procedures | those that the window shows. The save checks the provider once more and is told which claims the window knew of |
+| Edit Procedure, Save, when somebody else may have saved the note | the notes, which are the Chart's | without the Chart module's right the window's own answer, `getProcedureEditData`, asked once more: the text, the user, and whether it is signed |
+| Edit Procedures, for several at once | the patient's claim procedures | those of the chosen procedures, and on Save only when the provider changes |
+| Edit Appointment, quick add; the insurance history of an eligibility answer | the claim procedures | nothing: the API works out the estimates and moves the history rows |
 
 ## Rights
 
@@ -111,4 +124,5 @@ The operations ask these rights, any one of which is enough. A user without them
 | Each reader both ways, every column, for every user of the trial: patients of each status, large families, without a birth date, deleted, nobody, 2,500 at once; the insurance tables' first and last rows, and more than one question takes | `tests/ApiTrialTests/Reads/PlainReads.cs` |
 | The questions counted; what is hidden, typed, stored as a mask; the class by reflection, in XML and as a copy; deleted and missing patients; `KeepDirect` and `KeepWhole` | `tests/OpenPmsApiTests/PatientRowsTests.cs` |
 | The questions counted; a family's own subscriptions and those that cover it; what is in the caller's list is not asked for | `tests/OpenPmsApiTests/InsuranceRowsTests.cs` |
+| Windows that ask for rows while a test of theirs runs on a scratch database: the fake server answers a table that the test gave no rows from that database | `tests/OpenPmsApiTests/FakeDatabaseRows.cs`; the trial's stand-in answers with it, too |
 | The newest note, many notes in one question, deleted procedures, the order of each list | `tests/OpenPmsApiTests/ProcedureRowsTests.cs` |

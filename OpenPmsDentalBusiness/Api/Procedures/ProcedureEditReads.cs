@@ -153,6 +153,20 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 
 	///<summary>Whether this build reads the windows of a procedure through the API, answered without the API.</summary>
 	public static class ProcedureReads {
+		///<summary>The newest note as it is now. The notes themselves are the Chart's: whoever may not see it, and has the procedure open from another module, gets the note as Edit Procedure has it,
+		///without the signature. Throws ApiException.</summary>
+		public static ProcNote? GetNoteNewest(long procNum,long patNum,out bool isSigned) {
+			if(!IsOn() || Security.IsAuthorized(EnumPermType.ChartModule,suppressMessage:true)) {
+				ProcNote? procNote=ProcNotes.GetNewestForProc(procNum);
+				isSigned=!string.IsNullOrEmpty(procNote?.Signature);
+				return procNote;
+			}
+			ProcedureEditQuestion procedureEditQuestion=new ProcedureEditQuestion(procNum,patNum);
+			ProcedureEditData procedureEditData=new ProcedureEditData(procedureEditQuestion,ProcedureCalls.Send<JsonObject>(procedureEditQuestion.MakeCall()).Value!);
+			isSigned=procedureEditData.IsNoteSigned;
+			return procedureEditData.NoteNewest;
+		}
+
 		public static bool IsOn() {
 			return ApiRouting.IsReadInThisBuild(ApiArea.Procedures);
 		}

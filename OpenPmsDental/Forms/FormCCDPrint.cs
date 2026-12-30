@@ -1684,7 +1684,7 @@ namespace OpenPmsDental {
 							break;
 						}
 					}
-					Procedure procedure=Procedures.GetOneProc(claimProc.ProcNum,true);
+					Procedure procedure=Procedures.GetOneProc(claimProc.ProcNum,false);
 					_text=claimProc.CodeSent.PadLeft(6,' ');//Field F08
 					_documentGenerator.DrawString(g,_text,procedureColumn,0);
 					_text=Tooth.Display(procedure.ToothNum);//Field F10
@@ -2105,7 +2105,7 @@ namespace OpenPmsDental {
 			decimal totalSubmitted=0;
 			for(int i=0;i<listClaimProcsOrdered.Count;i++) {
 				ClaimProc claimProc=listClaimProcsOrdered[i];
-				procedure=Procedures.GetOneProc(claimProc.ProcNum,true);
+				procedure=Procedures.GetOneProc(claimProc.ProcNum,false);
 				_text=claimProc.CodeSent.PadLeft(6,' ');
 				_documentGenerator.DrawString(g,_text,_x,0);
 				_text=ProcedureCodes.GetProcCode(procedure.CodeNum).Descript;
@@ -2328,7 +2328,7 @@ namespace OpenPmsDental {
 				//List the current procedure.
 				ClaimProc claimproc=_listClaimProcs[i];
 				_x=_documentGenerator.StartElement();
-				procedure=Procedures.GetOneProc(claimproc.ProcNum,true);
+				procedure=Procedures.GetOneProc(claimproc.ProcNum,false);
 				_text=claimproc.CodeSent.PadLeft(6,' ');
 				_documentGenerator.DrawString(g,_text,_x,0);//procedure code
 				_text=ProcedureCodes.GetProcCode(procedure.CodeNum).Descript;
