@@ -13,7 +13,7 @@
 - **Windows:** the box and the line below it in Edit Benefit, the column Yearly Max in Edit Benefits, the words in the lists of Edit Insurance Plan and the Family module. The rules are in `BenefitYearlyMaxRules`, without a window. To
   make room for the column, Pat, Time Period, Qty and Teeth are a few pixels narrower; the windows' lists keep their size, and Edit Benefit is 75 pixels taller.
 - **Copies and deletes:** a plan of its own for one subscriber takes the mark along; every delete of benefits deletes the rows; Trojan's benefits take it over by content (`CarryOver`).
-- **Plans that are combined** and exact duplicates in Database Maintenance: a different mark is a difference. A new check, `BenefitYearlyMaxesWithoutBenefit`, removes rows without their benefit.
+- **Plans that are combined** and exact duplicates in Database Maintenance: a different mark is a difference. A new check, `BenefitYearlyMaxWithInvalidBenefit`, removes rows without their benefit.
 - **The OpenPMS API:** `YearlyMaximum` is sent when the server lists the feature `BenefitYearlyMaximum` on `/insplans`. Without it the box is grey, and a decision that is there is still shown and used as long as
   insurance setup is read from the database.
 

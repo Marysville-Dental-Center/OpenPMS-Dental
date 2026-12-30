@@ -136,9 +136,9 @@ namespace InsuranceTests {
 			Benefit benefitDecided=Insert(EbenefitCategory.Endodontics,500,EnumYearlyMaximum.Counts);
 			DataCore.NonQ("INSERT INTO benefityearlymax (BenefitNum,BenefitDateTEntry,IsSeparate) VALUES ("+POut.Long(benefit.BenefitNum)+",'2020-01-02 03:04:05',1),(99999999,'2020-01-02 03:04:05',1)");
 			Assert.AreEqual(EnumYearlyMaximum.Undecided,Read(benefit).YearlyMaximum);
-			StringAssert.EndsWith(DatabaseMaintenances.BenefitYearlyMaxesWithoutBenefit(false,DbmMode.Check),": 2\r\n");
-			StringAssert.EndsWith(DatabaseMaintenances.BenefitYearlyMaxesWithoutBenefit(false,DbmMode.Fix),": 2\r\n");
-			Assert.AreEqual("",DatabaseMaintenances.BenefitYearlyMaxesWithoutBenefit(false,DbmMode.Check));
+			StringAssert.EndsWith(DatabaseMaintenances.BenefitYearlyMaxWithInvalidBenefit(false,DbmMode.Check),": 2\r\n");
+			StringAssert.EndsWith(DatabaseMaintenances.BenefitYearlyMaxWithInvalidBenefit(false,DbmMode.Fix),": 2\r\n");
+			Assert.AreEqual("",DatabaseMaintenances.BenefitYearlyMaxWithInvalidBenefit(false,DbmMode.Check));
 			Assert.AreEqual(EnumYearlyMaximum.Counts,Read(benefitDecided).YearlyMaximum);
 			//Decided now, the row is this benefit's.
 			DataCore.NonQ("INSERT INTO benefityearlymax (BenefitNum,BenefitDateTEntry,IsSeparate) VALUES ("+POut.Long(benefit.BenefitNum)+",'2020-01-02 03:04:05',1)");

@@ -1,4 +1,4 @@
-// Database Maintenance check BenefitYearlyMaxesWithoutBenefit (package YEARLY-MAX, docs/specs/yearly-maximum-mark.md): decisions about the yearly
+// Database Maintenance check BenefitYearlyMaxWithInvalidBenefit (package YEARLY-MAX, docs/specs/yearly-maximum-mark.md): decisions about the yearly
 // maximum whose benefit is gone.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System.Reflection;
@@ -8,12 +8,12 @@ namespace OpenPmsDentalBusiness {
 	public partial class DatabaseMaintenances {
 		///<summary>Rows of benefityearlymax whose benefit was deleted beside the program, or whose number belongs to another benefit now. They mean nothing already; Fix removes them.</summary>
 		[DbmMethodAttr]
-		public static string BenefitYearlyMaxesWithoutBenefit(bool verbose,DbmMode dbmMode) {
+		public static string BenefitYearlyMaxWithInvalidBenefit(bool verbose,DbmMode dbmMode) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
 			}
 			if(InsuranceMaintenance.IsFixRouted(dbmMode)) {
-				return InsuranceMaintenance.RunFix(nameof(BenefitYearlyMaxesWithoutBenefit),verbose);
+				return InsuranceMaintenance.RunFix(nameof(BenefitYearlyMaxWithInvalidBenefit),verbose);
 			}
 			const string FROM="FROM benefityearlymax WHERE NOT EXISTS(SELECT * FROM benefit WHERE benefit.BenefitNum=benefityearlymax.BenefitNum AND benefit.SecDateTEntry=benefityearlymax.BenefitDateTEntry)";
 			string log="";
