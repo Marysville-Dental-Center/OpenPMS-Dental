@@ -248,15 +248,20 @@ namespace OpenPmsDental {
 		}
 
 		///<summary>HL7-GUARD (docs/specs/api-hl7.md, section 5): false, with the reason, when this practice exchanges HL7 messages and this version saves what
-		///they write through the OpenPMS API, which does not exchange them. Asked before the update changes anything: before the steps, and before the release
+		///they write through the OpenPMS API, which does not exchange them; and before that at a practice in Canada, whose rules for claims the API does not know (legacy-claims-sending.md, section 11). Asked before the update changes anything: before the steps, and before the release
 		///is published when the steps ran already.</summary>
 		private static bool CheckHl7Exchange(bool isSilent,bool isAfterSteps) {
-			string reason=OpenPmsDentalBusiness.Api.Hl7InterfaceGuard.GetReasonNotToUpdate(isAfterSteps);
+			string reason=ClaimsLegacySetting.GetCanadaReasonNotToUpdate(isAfterSteps);
+			int exitCode=ClaimsLegacySetting.EXIT_CODE_CANADA;
+			if(reason=="") {
+				reason=OpenPmsDentalBusiness.Api.Hl7InterfaceGuard.GetReasonNotToUpdate(isAfterSteps);
+				exitCode=OpenPmsDentalBusiness.Api.Hl7InterfaceGuard.EXIT_CODE_UPDATE;
+			}
 			if(reason=="") {
 				return true;
 			}
-			FormOpenDental.ExitCode=OpenPmsDentalBusiness.Api.Hl7InterfaceGuard.EXIT_CODE_UPDATE;
-			Logger.WriteLine("HL7-GUARD: the update waits. "+reason,"ForkMigrations");
+			FormOpenDental.ExitCode=exitCode;
+			Logger.WriteLine((exitCode==ClaimsLegacySetting.EXIT_CODE_CANADA ? "LEGACY-SEND" : "HL7-GUARD")+": the update waits. "+reason,"ForkMigrations");
 			if(!isSilent) {
 				MessageBox.Show(reason);
 			}

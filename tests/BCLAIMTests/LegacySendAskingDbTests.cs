@@ -670,11 +670,38 @@ namespace BCLAIMTests {
 				EtransType.RequestPay_CA,EtransType.RequestSumm_CA,EtransType.Claim_Ramq })
 			{
 				Etrans etrans=new Etrans { Etype=etransType,ClaimNum=claim.ClaimNum,PatNum=claim.PatNum };
-				WhileTheApiKeeps(() => Assert.AreEqual(ClaimsLegacySetting.TextCanadaNotSent,Assert.ThrowsExactly<ApplicationException>(() => Etranss.SetCanadianEtransFields(etrans)).Message,
-					etransType.ToString()));
+				foreach(bool isSendingTheApis in new[] { false,true }) {//by who keeps the claims, whoever sends them
+					ApiClaims.FuncIsSendingTheApisOverride=() => isSendingTheApis;
+					WhileTheApiKeeps(() => Assert.AreEqual(ClaimsLegacySetting.TextCanadaNotSent,Assert.ThrowsExactly<ApplicationException>(() => Etranss.SetCanadianEtransFields(etrans)).Message,
+						etransType+" "+isSendingTheApis));
+				}
 				Assert.AreNotEqual(0,Etranss.SetCanadianEtransFields(etrans).OfficeSequenceNumber,"As before otherwise.");
 			}
 			WhileTheApiKeeps(() => Etranss.SetCanadianEtransFields(new Etrans { Etype=EtransType.ClaimSent }));
+		}
+
+		///<summary>With the setting off a claim of Canada's went on to the API, which knows none of its rules, and Edit Claim's send wrote the area itself. Nothing is asked, sent or written.</summary>
+		[TestMethod]
+		public void CanadasClaims_AreRefused_WhenTheApiKeepsAndSends() {
+			Claim claim=InsertClaim();
+			foreach((EclaimsCommBridge eclaimsCommBridge,ElectronicClaimFormat electronicClaimFormat) in new[] { (EclaimsCommBridge.ITRANS,ElectronicClaimFormat.Canadian),
+				(EclaimsCommBridge.Ramq,ElectronicClaimFormat.Ramq) })
+			{
+				Clearinghouse clearinghouse=InsertClearinghouse(eclaimsCommBridge,electronicClaimFormat);
+				Assert.AreEqual("",ClaimsLegacySetting.GetCanadaSendRefusal(clearinghouse),"The program keeps the claims: as before.");
+				ApiClaims.FuncIsSendingTheApisOverride=() => true;
+				_listShown.Clear();
+				WhileTheApiKeeps(() => {
+					Assert.AreEqual(ClaimsLegacySetting.TextCanadaNotSent,ClaimsLegacySetting.GetCanadaSendRefusal(clearinghouse));
+					Assert.IsFalse(Send(clearinghouse,null,claim));
+				});
+				Assert.AreEqual(ClaimsLegacySetting.TextCanadaNotSent,_listShown.Single());
+				ApiClaims.FuncIsSendingTheApisOverride=() => false;
+				WhileTheApiKeeps(() => Assert.AreEqual(ClaimsLegacySetting.TextCanadaNotSent,ClaimsLegacySetting.GetCanadaSendRefusal(clearinghouse)));
+			}
+			Clearinghouse clearinghouseOther=InsertClearinghouse(EclaimsCommBridge.EDS);
+			WhileTheApiKeeps(() => Assert.AreEqual("",ClaimsLegacySetting.GetCanadaSendRefusal(clearinghouseOther)));
+			WhileTheApiKeeps(() => Assert.AreEqual("",ClaimsLegacySetting.GetCanadaSendRefusal(null)));
 		}
 		#endregion Requests
 

@@ -561,7 +561,9 @@ In the API's code this is one more question beside `owner::read(..).api_owns()`:
 
 1. **Canada comes later, as its own step: "Yes, later".** Claims made and paid by the API need Canada's rules there first (labs, the seven procedures, its payment answers),
    a large piece that no other practice needs. Until it is built, this release and those after it do not start with the setting on at a computer set to Canada, and say why;
-   a Canadian practice stays on the release it has.
+   a Canadian practice stays on the release it has. It follows that the same holds with the setting off, since the API's claims code leaves Canada out there too (section 7): as soon as a release takes the
+   claims of every practice to the API, its start, its update and an adoption stop at a Canadian practice in the same words, whatever the setting says, by the region of the computer or, for the update and the
+   adoption, of the practice (`LanguageAndRegion`). Who keeps the claims decides a second time at each send, for a computer whose region was changed later.
 2. **The automatic report fetch keeps running as whoever is signed in: "Yes, anyone".** Also when it posts an ERA's payments. The user is named on each record.
 3. **Eligibility stays on the practice's own connection: "Yes, keep it".** The one chosen for eligibility (ClaimConnect, EDS, WebMD, CDAnet), since the practice's contracts
    are there; the API keeps the requests and answers. It goes through the API's clearinghouse only when that one is chosen.

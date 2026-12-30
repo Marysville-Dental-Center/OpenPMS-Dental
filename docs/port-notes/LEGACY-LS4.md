@@ -85,6 +85,9 @@ answer.
 Refused until LS-7, where their transaction begins (`Etranss.SetCanadianEtransFields`): claims, predeterminations, reversals, eligibility, outstanding transactions, reconciliations. The program does not start on a
 computer set to Canada for such a practice, and says why.
 
+Since 2026-12-30 both hold whenever the API keeps the claims, with the setting off too: the start (`ClaimsLegacySetting.GetCanadaRefusal`), and an update and an adoption beside the question about HL7 messages, once the build takes every
+practice's claims to the API (`ReleaseCombinations.IsClaimsTheApis`; no effect before); and each send by who keeps the claims, in Edit Claim before anything is saved (`GetCanadaSendRefusal`).
+
 ## The version
 
 With the second row there, the heartbeat says the program's version (`ProgramVersion`), through the API even while the workstations' rows are still the program's: the API takes a computer that says none for one

@@ -2,8 +2,10 @@
 // longer use the copy. A fresh development database at 24.3.63, not adopted. Synthetic rows only. Skipped (inconclusive) when the local MariaDB does not answer.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
+using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using DataConnectionBase;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDentalBusiness;
@@ -90,6 +92,47 @@ namespace ForkMigrationTests {
 				Assert.IsTrue(Adoption.Preflight().CanAdopt,Adoption.Preflight().Message);
 			}
 			finally {
+				ApiRouting.FuncIsRoutedOverride=null;
+				TestDb.Drop(database);
+			}
+		}
+
+		///<summary>LEGACY-SEND: the OpenPMS API does not know Canada's rules for claims yet, so a Canadian practice stays with Open Dental, and its copy is not changed.</summary>
+		[TestMethod]
+		public void Canada_StopsTheAdoptionBeforeItBegins() {
+			string skipReason=TestDb.GetSkipReason();
+			if(skipReason!=null) {
+				Assert.Inconclusive(skipReason);
+			}
+			string database=TestDb.ScratchName("adoptcanada");
+			TestDb.CreateFresh24_3(database);
+			var listAreasOld=ApiRouting.AreasInThisBuildOverride;
+			CultureInfo cultureInfoOld=Thread.CurrentThread.CurrentCulture;
+			try {
+				ForkVersions.SetMarker("ProgramVersion",ForkVersions.GetMarker("DataBaseVersion"));
+				ForkVersions.SetMarker("UpdateInProgressOnComputerName","");
+				string version=ForkVersions.GetMarker("DataBaseVersion");
+				DataCore.NonQ("UPDATE patient SET Email=''");
+				ApiRouting.FuncIsRoutedOverride=x => false;//no question about HL7 messages
+				foreach((string cultureName,string region,bool isCanada) in new[] { ("en-US","en-US",false),("fr-CA","",true),("en-US","en-CA",true) }) {
+					Thread.CurrentThread.CurrentCulture=new CultureInfo(cultureName);
+					ForkVersions.SetMarker("LanguageAndRegion",region);
+					ApiRouting.AreasInThisBuildOverride=Array.Empty<ApiArea>();
+					Assert.IsTrue(Adoption.Preflight().CanAdopt,"As today: "+Adoption.Preflight().Message);
+					ApiRouting.AreasInThisBuildOverride=new[] { ApiArea.Procedures };
+					AdoptionPreflight adoptionPreflight=Adoption.Preflight();
+					Assert.AreEqual(!isCanada,adoptionPreflight.CanAdopt,cultureName+" "+region);
+					if(isCanada) {
+						Assert.AreEqual(ClaimsLegacySetting.TextCanadaNotAdopted,adoptionPreflight.Message);
+						Assert.ThrowsExactly<ApplicationException>(() => Adoption.Run());
+						Assert.AreEqual(version,ForkVersions.GetMarker("DataBaseVersion"),"Open Dental can still use the copy.");
+						Assert.IsNull(ForkVersions.ReadState().ForkAdoptedFrom);
+					}
+				}
+			}
+			finally {
+				Thread.CurrentThread.CurrentCulture=cultureInfoOld;
+				ApiRouting.AreasInThisBuildOverride=listAreasOld;
 				ApiRouting.FuncIsRoutedOverride=null;
 				TestDb.Drop(database);
 			}

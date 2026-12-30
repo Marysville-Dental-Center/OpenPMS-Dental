@@ -5,8 +5,10 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Reflection;
+using System.Threading;
 using System.Windows.Forms;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDental;
@@ -135,6 +137,34 @@ namespace ODOPTSTests {
 			EnableDefinition(HL7InternalType.HL7v2_6);
 			Assert.AreEqual((true,1),Update(),"No area the messages write is in this build.");
 			Assert.AreEqual(0,FormOpenDental.ExitCode);
+		}
+
+		///<summary>At a practice in Canada the update stops at the same place, whatever its claims' setting says: by the computer's region, and by the practice's own.</summary>
+		[TestMethod]
+		public void Update_InCanada_StopsBeforeItsFirstStep_OnceTheApiKeepsTheClaims() {
+			IReadOnlyList<ApiArea>? listAreasOld=ApiRouting.AreasInThisBuildOverride;
+			CultureInfo cultureInfoOld=Thread.CurrentThread.CurrentCulture;
+			string? regionOld=ScratchDb.GetPrefRaw(nameof(PrefName.LanguageAndRegion));
+			try {
+				ApiRouting.AreasInThisBuildOverride=Array.Empty<ApiArea>();//as the program is today
+				Thread.CurrentThread.CurrentCulture=new CultureInfo("en-CA");
+				Assert.AreEqual((true,1),Update());
+				ApiRouting.AreasInThisBuildOverride=new[] { ApiArea.Procedures,ApiArea.InsuranceSetup };
+				Assert.AreEqual((false,0),Update());
+				Assert.AreEqual(ClaimsLegacySetting.EXIT_CODE_CANADA,FormOpenDental.ExitCode);
+				Assert.AreEqual(ClaimsLegacySetting.TextCanadaNotInstalled,ClaimsLegacySetting.GetCanadaReasonNotToUpdate(isAfterSteps:false));
+				Assert.AreEqual(ClaimsLegacySetting.TextCanadaNotStarted,ClaimsLegacySetting.GetCanadaReasonNotToUpdate(isAfterSteps:true),"Before the release is published: no way back to the version before.");
+				Thread.CurrentThread.CurrentCulture=new CultureInfo("en-US");
+				ScratchDb.SetPrefRaw(nameof(PrefName.LanguageAndRegion),"fr-CA");
+				Assert.AreEqual((false,0),Update(),"The update server has another region than the practice.");
+				ScratchDb.SetPrefRaw(nameof(PrefName.LanguageAndRegion),"en-US");
+				Assert.AreEqual((true,1),Update());
+			}
+			finally {
+				ScratchDb.SetPrefRaw(nameof(PrefName.LanguageAndRegion),regionOld??"");
+				Thread.CurrentThread.CurrentCulture=cultureInfoOld;
+				ApiRouting.AreasInThisBuildOverride=listAreasOld;
+			}
 		}
 		#endregion Update
 

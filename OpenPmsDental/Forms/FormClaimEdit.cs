@@ -3412,6 +3412,9 @@ namespace OpenPmsDental{
 		}
 
 		private void SendClaim() {
+			if(IsCanadaRefused(_clearinghouse)) {
+				return;
+			}
 			if(!ClaimIsValid()) {
 				return;
 			}
@@ -3457,6 +3460,9 @@ namespace OpenPmsDental{
 			}
 			Clearinghouse clearinghouseHq=ClearinghouseL.GetClearinghouseHq(claimSendQueueItemsArrayCA[0].ClearinghouseNum);
 			Clearinghouse clearinghouseClin=Clearinghouses.OverrideFields(clearinghouseHq,clinicNum);
+			if(IsCanadaRefused(clearinghouseClin)) {//the claim's kind was changed in this window, and with it the connection
+				return;
+			}
 			//string warnings;
 			//string missingData=
 			claimSendQueueItemsArrayCA[0]=Eclaims.GetMissingData(clearinghouseClin,claimSendQueueItemsArrayCA[0]);
@@ -3684,6 +3690,9 @@ namespace OpenPmsDental{
 				return;
 			}
 			if(!Delivery_CanResend()) {//CH-DELIVERY: a claim held, waiting to be mailed or being sent at the OpenPMS API asks first
+				return;
+			}
+			if(IsCanadaRefused(_clearinghouse)) {
 				return;
 			}
 			using FormClaimResend formClaimResend=new FormClaimResend();

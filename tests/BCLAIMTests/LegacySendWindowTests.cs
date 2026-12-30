@@ -117,6 +117,15 @@ namespace BCLAIMTests {
 			AssertOrder(was,"Claims.GetClaim(_claim.ClaimNum)","claimNow.ClaimStatus!=_claim.ClaimStatus","CanadaTransRefNum");
 		}
 
+		///<summary>The API does not know Canada's rules for claims yet: said before the claim is saved, and before Resend asks what kind it is.</summary>
+		[TestMethod]
+		public void EditClaim_Canada_IsRefused_BeforeAnythingIsSavedOrSent() {
+			AssertOrder(GetMethod(EDIT_CLAIM,"private void SendClaim() {","\n\t\t}\n"),"if(IsCanadaRefused(_clearinghouse)) {","return;","ClaimIsValid()","UpdateClaim();","if(IsCanadaRefused(clearinghouseClin)) {",
+				"return;","ClaimL.ConfirmUnconfirmed(","SendClaimCanadian(");
+			AssertOrder(GetMethod(EDIT_CLAIM,"private void butResend_Click(","\n\t\t}\n"),"if(IsCanadaRefused(_clearinghouse)) {","return;","new FormClaimResend()","SendClaim();");
+			AssertOrder(GetMethod(EDIT_CLAIM,"private void butReverse_Click(","\n\t\t}\n"),"if(IsReverseRefusedServed()) {","return;","CanadianOutput.SendClaimReversal(","Claims.Update(_claim);");
+		}
+
 		///<summary>Send Claims and the next insurance's claims: a person is asked before a claim that may have gone out is sent again.</summary>
 		[TestMethod]
 		public void SendClaims_AsksAndWarns() {

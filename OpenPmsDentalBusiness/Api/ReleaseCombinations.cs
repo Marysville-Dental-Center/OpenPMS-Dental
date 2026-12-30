@@ -93,9 +93,18 @@ namespace OpenPmsDentalBusiness.Api {
 			return GetProblemOfClaims(claimsAreaOwner,ApiRouting.AreasInThisBuild);
 		}
 
+		///<summary>Whether this build takes the claims of every practice to the API, whatever the practice's setting: with these areas the API writes their estimates.</summary>
+		public static bool IsClaimsTheApis() {
+			return IsClaimsTheApis(ApiRouting.AreasInThisBuild);
+		}
+
+		private static bool IsClaimsTheApis(IReadOnlyCollection<ApiArea> listAreasSaved) {
+			return _arrayTogether.Any(x => listAreasSaved.Contains(x));
+		}
+
 		///<summary>With the areas, for the tests.</summary>
 		public static string GetProblemOfClaims(ClaimsAreaOwner? claimsAreaOwner,IReadOnlyCollection<ApiArea> listAreasSaved) {
-			if(claimsAreaOwner!=ClaimsAreaOwner.Program || !_arrayTogether.Any(x => listAreasSaved.Contains(x))) {
+			if(claimsAreaOwner!=ClaimsAreaOwner.Program || !IsClaimsTheApis(listAreasSaved)) {
 				return "";
 			}
 			return "The update of this practice's database is not finished, so Open PMS does not start: the setting Legacy Open Dental claims still has the form of an earlier version, in which the program and the OpenPMS "

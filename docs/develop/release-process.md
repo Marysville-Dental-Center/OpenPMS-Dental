@@ -55,9 +55,11 @@ Adoption also sets `DataBaseVersion` and `ProgramVersion` to the **sentinel** `9
 | `ForkAdoptedFrom` says `adopted=`, but `ForkSchemaLevel` (or `ForkSchemaLevel` and `OdSchemaCompat`) was removed | Refused (exit 173). This is not an unfinished adoption: the adoption tool refuses it too, so the schema level is never reset and the fork migration steps never run a second time. Restore a backup. |
 | Adoption started but not finished (`ForkAdoptedFrom` without `adopted=`, no `ForkSchemaLevel`) | Refused. The adoption tool can finish it. |
 
-Two questions come before the pending steps, before the backup and any change, and a "no" ends the program with nothing changed:
+Three questions come before the pending steps, before the backup and any change, and a "no" ends the program with nothing changed:
 
 - **Patients who share an e-mail address** (exit 177), when the step that forbids it is pending ([unique-patient-email.md](../specs/unique-patient-email.md)).
+- **A practice in Canada** (exit 181), when this build takes the claims to the OpenPMS API, which does not know Canada's rules for them yet, whatever the setting Legacy Open Dental claims says
+  ([legacy-claims-sending.md](../specs/legacy-claims-sending.md#11-the-owners-answers-2026-12-22)): by the region of this computer or of the practice. It is asked again before the release is published, and an adoption asks it too.
 - **HL7 messages** (exit 178), when this build saves through the OpenPMS API what the practice's messages write, and the API does not list the feature for them: a definition is enabled, or eClinicalWorks without
   one ([api-hl7.md](../specs/api-hl7.md#5-steps)). It is asked again before the release is published, since the steps may have run already. In a build without such an area nothing is read or asked.
 

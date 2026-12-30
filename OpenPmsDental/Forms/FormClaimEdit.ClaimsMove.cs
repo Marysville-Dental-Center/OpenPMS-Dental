@@ -56,6 +56,16 @@ namespace OpenPmsDental {
 			}
 		}
 
+		///<summary>LEGACY-SEND (slice LS-7): true, having said so, when the claim goes to a Canadian network and the API keeps the claims. Asked before anything is saved or sent.</summary>
+		private bool IsCanadaRefused(Clearinghouse? clearinghouse) {
+			string refusal=ClaimsLegacySetting.GetCanadaSendRefusal(clearinghouse);
+			if(refusal=="") {
+				return false;
+			}
+			MsgBox.Show(this,refusal);
+			return true;
+		}
+
 		///<summary>Why a write of this window's claim was refused, "" for nothing to say (a question cancelled). When somebody deleted the claim while the
 		///window was open, that is said in place of the API's "Not found", and the window closes as after a delete, so that what is behind it is
 		///filled again.</summary>

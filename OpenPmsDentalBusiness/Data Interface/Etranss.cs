@@ -396,7 +396,7 @@ namespace OpenPmsDentalBusiness{
 			if(!EnumTools.GetAttributeOrDefault<EtransTypeAttr>(etrans.Etype).IsCanadaType || !EnumTools.GetAttributeOrDefault<EtransTypeAttr>(etrans.Etype).IsRequestType) {
 				return etrans;
 			}
-			if(Api.ApiClaims.IsProgramSendingForApi()) {
+			if(Api.ApiClaims.IsProgramSendingForApi() || ClaimsLegacySetting.IsKeptByApi()) {//the first throws when the setting could not be read
 				//LEGACY-SEND (slice LS-7): every message to Canada's network begins here, with its row. While the OpenPMS API keeps the claims, none does.
 				throw new ApplicationException(Lans.g("Eclaims",ClaimsLegacySetting.TextCanadaNotSent));
 			}

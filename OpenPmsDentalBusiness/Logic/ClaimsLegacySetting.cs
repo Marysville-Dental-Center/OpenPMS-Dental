@@ -65,9 +65,14 @@ namespace OpenPmsDentalBusiness {
 		public const int DAYS_REPORTS=14;
 		///<summary>What a send, a reversal or a request over Canada's network says while the program sends and the API keeps the claims.</summary>
 		public const string TextCanadaNotSent="This version of Open PMS does not send to Canada's claim network while the OpenPMS API keeps the claims. Nothing was sent.";
-		public const string TextCanadaNotStarted="This version of Open PMS does not start on a computer set to Canada while Legacy Open Dental claims is on: the OpenPMS API keeps the "
-			+"claims now, and it does not know Canada's rules for them yet. The database is updated already, so the version you had does not open it any more: to go on with that version, the backup made before the "
+		private const string TextCanadaReason="This version of Open PMS does not start on a computer set to Canada: the OpenPMS API keeps the claims now, and it does not know Canada's rules for them yet.";
+		public const string TextCanadaNotStarted=TextCanadaReason+" The database is updated already, so the version you had does not open it any more: to go on with that version, the backup made before the "
 			+"update has to be put back. Ask your administrator.";
+		///<summary>Before the steps of an update, and before a copy is adopted: there is a way back.</summary>
+		public const string TextCanadaNotInstalled="This version is not installed yet, and nothing was changed. "+TextCanadaReason+" Keep working with the version you had until then.";
+		public const string TextCanadaNotAdopted="This copy can't be adopted yet, and nothing was changed. "+TextCanadaReason+" Until then the practice stays with Open Dental.";
+		///<summary>The program's exit code when an update stops because of it (after StartWithoutDatabase.EXIT_CODE_CARDS).</summary>
+		public const int EXIT_CODE_CANADA=181;
 		public const string TextLegacyNotChanged="The claims setting was not changed.";
 		public const string TextLegacyChanged="The claims setting was changed. Restart Open PMS on every computer.";
 		///<summary>ClaimCreationTime when it has no row (the specification's default).</summary>
@@ -136,11 +141,56 @@ namespace OpenPmsDentalBusiness {
 			return valueLegacy!=null && IsSendingOnlyFromValue(valueSendingOnly) ? ClaimsAreaOwner.ApiProgramSends : ClaimsAreaOwner.Program;
 		}
 
+		#region Canada
 		///<summary>Canada comes later, as its own step (slice LS-7; owner, 2026-12-22): why the program does not start, on a computer set to Canada, for a practice whose claims the API
-		///keeps and the program sends; "" when it may, also when that could not be read (null): each send is refused then.</summary>
+		///keeps: with the setting on, and with it off as soon as this build takes every practice's claims there (ReleaseCombinations.IsClaimsTheApis). "" when it may, also when the setting could not be
+		///read (null): each send is refused then.</summary>
 		public static string GetCanadaRefusal(ClaimsAreaOwner? claimsAreaOwner,string cultureName) {
-			return claimsAreaOwner==ClaimsAreaOwner.ApiProgramSends && cultureName.EndsWith("CA",StringComparison.Ordinal) ? TextCanadaNotStarted : "";
+			bool isKeptByApi=claimsAreaOwner==ClaimsAreaOwner.ApiProgramSends || (claimsAreaOwner==ClaimsAreaOwner.Api && ReleaseCombinations.IsClaimsTheApis());
+			return isKeptByApi && IsCanada(cultureName) ? TextCanadaNotStarted : "";
 		}
+
+		///<summary>Why this version cannot be installed at this practice, beside the question about HL7 messages (PrefL.CheckHl7Exchange), whatever its setting says: the update's own steps change that. "" when it can;
+		///nothing is read in a build that leaves the claims where they are. isAfterSteps: the database has this release's steps already.</summary>
+		public static string GetCanadaReasonNotToUpdate(bool isAfterSteps) {
+			return IsCanadaRefusedByThisBuild(CultureInfo.CurrentCulture.Name,GetRegionOfDatabase) ? isAfterSteps ? TextCanadaNotStarted : TextCanadaNotInstalled : "";
+		}
+
+		///<summary>Why a copy of this practice's Open Dental database can't be adopted by this version; "" when it can. Asked before the copy is changed (Adoption.Preflight).</summary>
+		public static string GetCanadaReasonNotToAdopt() {
+			return IsCanadaRefusedByThisBuild(CultureInfo.CurrentCulture.Name,GetRegionOfDatabase) ? TextCanadaNotAdopted : "";
+		}
+
+		///<summary>The computer that updates or adopts may have another region than those that the practice works on, so what the database says counts too.</summary>
+		private static bool IsCanadaRefusedByThisBuild(string cultureName,Func<string?> funcGetRegion) {
+			return ReleaseCombinations.IsClaimsTheApis() && (IsCanada(cultureName) || IsCanada(funcGetRegion()??""));
+		}
+
+		private static string? GetRegionOfDatabase() {
+			return ForkVersions.GetMarker(nameof(PrefName.LanguageAndRegion));
+		}
+
+		private static bool IsCanada(string cultureName) {
+			return cultureName.EndsWith("CA",StringComparison.Ordinal);
+		}
+
+		///<summary>The second lock, for a computer whose region was changed later: why a claim is not sent through this connection, before anything is saved or sent; "" when it may be. By who keeps the claims, whoever
+		///sends them.</summary>
+		public static string GetCanadaSendRefusal(Clearinghouse? clearinghouse) {
+			bool isCanadas=clearinghouse!=null && (clearinghouse.Eformat==ElectronicClaimFormat.Canadian || clearinghouse.Eformat==ElectronicClaimFormat.Ramq);
+			return isCanadas && IsKeptByApi() ? TextCanadaNotSent : "";
+		}
+
+		///<summary>Whether the API keeps the claims, also when it does not answer now: nothing is written past it then.</summary>
+		public static bool IsKeptByApi() {
+			try {
+				return ApiClaims.IsClaimsAreaServed();
+			}
+			catch(ApiException) {
+				return true;
+			}
+		}
+		#endregion Canada
 
 		///<summary>Changes Legacy Open Dental claims. Through the API's setClaimsOwner when its capabilities list it (getClaimsOwner first, for the
 		///ETag); by the program (ForkSettings.Save, Setup) when they are read and do not. Throws ApiAreaUnavailableException when they cannot be read

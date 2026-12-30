@@ -163,7 +163,13 @@ namespace OpenPmsDentalBusiness {
 				return adoptionPreflight;
 			}
 			if(!adoptionPreflight.IsResume) {//one that was begun can only be finished
-				string reasonHl7=Api.Hl7InterfaceGuard.GetReasonNotToAdopt();//first: nothing that staff could correct in the database helps
+				string reasonCanada=ClaimsLegacySetting.GetCanadaReasonNotToAdopt();//first: nothing that staff could correct in the database helps
+				if(reasonCanada!="") {
+					adoptionPreflight.CanAdopt=false;
+					adoptionPreflight.Message=reasonCanada;
+					return adoptionPreflight;
+				}
+				string reasonHl7=Api.Hl7InterfaceGuard.GetReasonNotToAdopt();//as Canada's
 				if(reasonHl7!="") {
 					adoptionPreflight.CanAdopt=false;
 					adoptionPreflight.Message=reasonHl7;

@@ -71,6 +71,11 @@ namespace OpenPmsDentalBusiness.Eclaims
 				return false;
 			}
 			if(claimsSender==Api.ClaimsSender.Api) {
+				string refusalCanada=ClaimsLegacySetting.GetCanadaSendRefusal(clearinghouseClin);
+				if(refusalCanada!="") {//LEGACY-SEND (slice LS-7): the API does not know Canada's rules for claims yet
+					actionShow(Lans.g("Eclaims",refusalCanada));
+					return false;
+				}
 				//CLAIMS-MOVE-5: every batch (Send Claims, Edit Claim's Send, the predeterminations the program sends) goes through sendClaims.
 				return ClaimsSendRouted.SendBatch(queueItems,actionShow,claimLaunchReport:claimLaunchReport);
 			}

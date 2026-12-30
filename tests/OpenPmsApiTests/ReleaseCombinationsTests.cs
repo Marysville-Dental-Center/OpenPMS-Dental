@@ -138,6 +138,36 @@ namespace OpenPmsApi.Tests {
 			Assert.IsTrue(index>text.IndexOf("StartApiStreamSoon();",StringComparison.Ordinal) && index<text.IndexOf("PrefL.PublishAfterSignIn();",StringComparison.Ordinal),"Once the lists are here, and before the release is published.");
 		}
 
+		///<summary>Canada comes later: once this build takes every practice's claims to the API, the setting does not matter any more; before, nothing changes with it off.</summary>
+		[TestMethod]
+		public void Canada_DoesNotStart_WheneverTheApiKeepsTheClaims() {
+			IReadOnlyList<ApiArea>? listAreasOld=ApiRouting.AreasInThisBuildOverride;
+			string Ask(ClaimsAreaOwner? claimsAreaOwner,string cultureName) {
+				return ClaimsLegacySetting.GetCanadaRefusal(claimsAreaOwner,cultureName);
+			}
+			try {
+				foreach((ApiArea[] arrayAreas,bool isKept) in new[] { (_arrayNone,false),(_arrayBefore,false),(new[] { ApiArea.InsuranceSetup },true),(_arraySaved,true) }) {
+					ApiRouting.AreasInThisBuildOverride=arrayAreas;
+					Assert.AreEqual(isKept,ReleaseCombinations.IsClaimsTheApis());
+					foreach(string cultureName in new[] { "en-CA","fr-CA" }) {
+						Assert.AreEqual(isKept ? ClaimsLegacySetting.TextCanadaNotStarted : "",Ask(ClaimsAreaOwner.Api,cultureName),"Legacy Open Dental claims off.");
+						Assert.AreEqual(ClaimsLegacySetting.TextCanadaNotStarted,Ask(ClaimsAreaOwner.ApiProgramSends,cultureName),"On, and the API keeps the claims.");
+						Assert.AreEqual("",Ask(ClaimsAreaOwner.Program,cultureName),"An update that is not finished has its own words (GetProblemOfClaims).");
+						Assert.AreEqual("",Ask(null,cultureName),"Not read: each send is refused.");
+					}
+					Assert.AreEqual("",Ask(ClaimsAreaOwner.Api,"en-US"));
+					string problem=StartWithoutDatabase.GetProblemOfPractice(false,"fr-CA",ClaimsAreaOwner.Api,() => "HL7",() => "",out int exitCode);
+					Assert.AreEqual((isKept ? ClaimsLegacySetting.TextCanadaNotStarted : "",0),(problem,exitCode));
+				}
+				foreach(string text in new[] { ClaimsLegacySetting.TextCanadaNotStarted,ClaimsLegacySetting.TextCanadaNotInstalled,ClaimsLegacySetting.TextCanadaNotAdopted }) {
+					StringAssert.Contains(text,"does not start on a computer set to Canada: the OpenPMS API keeps the claims now, and it does not know Canada's rules for them yet.");
+				}
+			}
+			finally {
+				ApiRouting.AreasInThisBuildOverride=listAreasOld;
+			}
+		}
+
 		///<summary>The program starts without a database only when the lists come from the API: any other read alone would leave it without them.</summary>
 		[TestMethod]
 		public void WithoutADatabase_OnlyWithTheLists() {
