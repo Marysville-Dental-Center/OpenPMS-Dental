@@ -330,6 +330,7 @@ namespace OpenPmsApi.Tests {
 			patientsKit.AddDocument(ApiRowTables.Get<Patient>(),ApiOperations.UpdatePatient,Crud.PatientCrud.SelectOne(_patient.PatNum));
 			List<JsonObject> listBodies=patientsKit.Serve(ApiOperations.ImportPatientForm,new JsonObject { ["PatNum"]=_patient.PatNum,["Changed"]=new JsonArray("WirelessPhone"),["IsEmailLeftOut"]=false,["IsReferralAttached"]=false,
 				["MembersChanged"]=new JsonArray() });
+			ApiConnection.AuditLines.EndSignIn(TimeSpan.FromSeconds(10));//as at log off: a line that a class before could not send waits for its next try, up to minutes, and this one would wait behind it
 			EFormField eFormField=Field("WirelessPhone","(555)555-0177");
 			eFormField.AutoImport=true;
 			ApiRouting.FuncIsRoutedOverride=x => true;
