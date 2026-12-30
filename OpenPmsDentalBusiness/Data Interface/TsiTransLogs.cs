@@ -9,6 +9,49 @@ using OpenPmsDentalStorage;
 using OpenPmsDentalStorage.Core;
 
 namespace OpenPmsDentalBusiness{
+	///<summary>What the window with the messages to Transworld is asked to show. An empty list is all.</summary>
+	public class TsiTransLogFilter {
+		public DateTime DateFrom;
+		///<summary>Whole.</summary>
+		public DateTime DateTo;
+		public List<long> ListClinicNums=new List<long>();
+		public List<long> ListPatNums=new List<long>();
+		public List<string> ListClientIds=new List<string>();
+		public List<TsiTransType> ListTsiTransTypes=new List<TsiTransType>();
+		///<summary>Active, Suspended, Inactive: how the account is with the agency now.</summary>
+		public List<string> ListAccountStatuses=new List<string>();
+
+		///<summary>The places of the rows in listTsiTransLogs. funcGetClinicNum: the row's clinic, else its guarantor's.</summary>
+		public List<int> GetIndexes(List<TsiTransLog> listTsiTransLogs,Func<TsiTransLog,long> funcGetClinicNum) {
+			HashSet<long> hashSetSuspended=new HashSet<long>();
+			HashSet<long> hashSetActive=new HashSet<long>();
+			if(ListAccountStatuses.Count>0) {
+				hashSetSuspended=TsiTransLogs.GetSuspendedGuarNums().ToHashSet();
+				hashSetActive=Patients.GetListCollectionGuarNums().ToHashSet();
+			}
+			List<int> listIndexes=new List<int>();
+			for(int i=0;i<listTsiTransLogs.Count;i++) {
+				TsiTransLog tsiTransLog=listTsiTransLogs[i];
+				if(tsiTransLog.TransDateTime.Date>DateTo.Date || tsiTransLog.TransDateTime.Date<DateFrom.Date
+					|| (ListPatNums.Count>0 && !ListPatNums.Contains(tsiTransLog.PatNum))
+					|| (ListClinicNums.Count>0 && !ListClinicNums.Contains(funcGetClinicNum(tsiTransLog)))
+					|| (ListClientIds.Count>0 && !ListClientIds.Contains(tsiTransLog.ClientId))
+					|| (ListTsiTransTypes.Count>0 && !ListTsiTransTypes.Contains(tsiTransLog.TransType)))
+				{
+					continue;
+				}
+				bool isActive=hashSetActive.Contains(tsiTransLog.PatNum);
+				bool isSuspended=hashSetSuspended.Contains(tsiTransLog.PatNum);
+				if(ListAccountStatuses.Count==0 || (isActive && ListAccountStatuses.Contains("Active")) || (isSuspended && ListAccountStatuses.Contains("Suspended"))
+					|| (!isActive && !isSuspended && ListAccountStatuses.Contains("Inactive")))
+				{
+					listIndexes.Add(i);
+				}
+			}
+			return listIndexes;
+		}
+	}
+
 	///<summary></summary>
 	public class TsiTransLogs{
 
@@ -32,7 +75,7 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<TsiTransLog>>(MethodBase.GetCurrentMethod());
 			}
-			string command="SELECT * FROM tsitranslog ORDER BY TransDateTime DESC";
+			string command="SELECT * FROM tsitranslog ORDER BY TransDateTime DESC,TsiTransLogNum";
 			return Crud.TsiTransLogCrud.SelectMany(command);
 		}
 
@@ -160,7 +203,7 @@ namespace OpenPmsDentalBusiness{
 			if(patientGuar==null || !IsTransworldEnabled(patientGuar.ClinicNum) || !Patients.IsGuarCollections(patientGuar.PatNum)) {
 				return;
 			}
-			string msgText="This was not a message sent to Transworld.  This adjustment was entered due to a payment received from Transworld.";
+			string msgText=GetTextNotSent(TsiTransType.None,TsiFKeyType.Adjustment);
 			TsiTransType tsiTransType=TsiTransType.None;
 			List<ProgramProperty> listProgramProperties=ProgramProperties
 				.GetWhere(x => x.ProgramNum==program.ProgramNum 
@@ -182,7 +225,7 @@ namespace OpenPmsDentalBusiness{
 				//This means if an adjustment is created for a Collections patient using the "No - this adjustment is the result
 				//of a payment received from TSI" option and the adjustment is marked as an excluded type then the previous
 				//decision will be effectively overridden to to behave as though the adjustment was applied by the office.
-				msgText="Adjustment type is set to excluded type from transworld program properties.";
+				msgText=GetTextNotSent(TsiTransType.Excluded,TsiFKeyType.Adjustment);
 				tsiTransType=TsiTransType.Excluded;
 			}
 			else if(!isFromTsi) {
@@ -225,6 +268,22 @@ namespace OpenPmsDentalBusiness{
 		#endregion Delete
 
 		#region Misc Methods
+		///<summary>What stands in place of the message of a row that was kept from being sent.</summary>
+		public static string GetTextNotSent(TsiTransType tsiTransType,TsiFKeyType tsiFKeyType) {
+			Meth.NoCheckMiddleTierRole();
+			if(tsiTransType==TsiTransType.Excluded) {
+				return "Adjustment type is set to excluded type from transworld program properties.";
+			}
+			if(tsiTransType!=TsiTransType.None) {
+				return "";
+			}
+			string text="This was not a message sent to Transworld.";
+			if(tsiFKeyType==TsiFKeyType.Adjustment) {
+				return text+"  This adjustment was entered due to a payment received from Transworld.";
+			}
+			return tsiFKeyType==TsiFKeyType.PaySplit ? text+"  This paysplit was entered due to a payment received from Transworld." : text;
+		}
+
 		
 		/// <summary>Getting the balance from the messages from the patAging object using logs.</summary>
 		public static double GetBalFromMsgs(PatAging patAging) {

@@ -16,6 +16,8 @@ namespace OpenPmsDental {
 		private List<TsiTransLog> _listTsiTransLogs;
 		private List<Patient> _listPatientsLim;
 		private TsiTransLog _tsiTransLog;
+		///<summary>Those that comboClientIDs has.</summary>
+		private List<string> _listClientIDs;
 
 		public FormTsiHistory() {
 			InitializeComponent();
@@ -59,24 +61,20 @@ namespace OpenPmsDental {
 			comboAcctStatuses.IsAllSelected=true;
 			comboAcctStatuses.Items.AddList(listAcctStatuses,x => x);
 			#endregion Fill Account Statuses
+			_listClientIDs=listClientIDs;
+			if(Reads_Open()) {
+				return;
+			}
 			#region Get Selected Family PatNums
 			_listPatNumsFam=new List<long>();
 			if(FormOpenDental.PatNumCur>0) {
-				Family family=Patients.GetFamily(FormOpenDental.PatNumCur);
-				textPatient.Text=family.GetNameInFamLF(FormOpenDental.PatNumCur);
-				_listPatNumsFam=family.ListPats.Select(x => x.PatNum).ToList();
+				ChooseFamily(FormOpenDental.PatNumCur);
 			}
 			#endregion Get Selected Family PatNums
 			#region Get All TsiTransLogs
 			_listTsiTransLogs=TsiTransLogs.GetAll();
 			#endregion Get All TsiTransLogs
-			#region Add ClientIDs No Longer In Use
-			List<string> listLogClientIDs=_listTsiTransLogs.Select(x => x.ClientId).Distinct().Where(x => !listClientIDs.Contains(x)).ToList();
-			for(int i = 0;i<listLogClientIDs.Count;i++) {
-				listClientIDs.Add(listLogClientIDs[i]);
-				comboClientIDs.Items.Add(listLogClientIDs[i]+" (no longer used)",listLogClientIDs[i]);
-			}
-			#endregion Add ClientIDs No Longer In Use
+			AddClientIDsNoLongerUsed(_listTsiTransLogs.Select(x => x.ClientId));
 			
 			_listPatientsLim=Patients.GetLimForPats(_listTsiTransLogs.Select(x => x.PatNum).Distinct().ToList(), doIncludeClinicNum:true);
 			datePicker.SetDateTimeFrom(DateTime.Today.AddDays(-1));//Set start to yesterday
@@ -85,10 +83,32 @@ namespace OpenPmsDental {
 			FillGrid();
 		}
 
+		private void AddClientIDsNoLongerUsed(IEnumerable<string> enumerableClientIDs) {
+			List<string> listClientIDsAdded=enumerableClientIDs.Distinct().Where(x => !_listClientIDs.Contains(x)).ToList();
+			for(int i=0;i<listClientIDsAdded.Count;i++) {
+				_listClientIDs.Add(listClientIDsAdded[i]);
+				comboClientIDs.Items.Add(listClientIDsAdded[i]+" (no longer used)",listClientIDsAdded[i]);
+			}
+		}
+
+		///<summary>The row's own clinic, else its guarantor's.</summary>
+		private long GetClinicNum(TsiTransLog tsiTransLog) {
+			if(tsiTransLog.ClinicNum>0 || !PrefC.HasClinicsEnabled || _listPatientsLim==null) {//null: read through the OpenPMS API, which answers so already
+				return tsiTransLog.ClinicNum;
+			}
+			return _listPatientsLim.Find(x => x.PatNum==tsiTransLog.PatNum)?.ClinicNum??0;
+		}
+
 		private void FillGrid() {
-			Cursor=Cursors.WaitCursor;
 			datePicker.HideCalendars();
-			List<int> listLogIndexesFiltered=GetListIndexesFiltered();
+			if(Reads_Ask()) {
+				return;
+			}
+			DrawGrid(GetListIndexesFiltered());
+		}
+
+		private void DrawGrid(List<int> listLogIndexesFiltered) {
+			Cursor=Cursors.WaitCursor;
 			#region Set Grid Columns
 			gridMain.BeginUpdate();
 			gridMain.Columns.Clear();
@@ -117,12 +137,11 @@ namespace OpenPmsDental {
 				if (checkShowPatNums.Checked) {
 					patNum=tsiTransLog.PatNum.ToString()+" - ";
 				}
-				string patName = _listPatientsLim.Find(x => x.PatNum==tsiTransLog.PatNum)?.GetNameLF();
-				patName??=Patients.GetNameLF(tsiTransLog.PatNum);
+				string patName=_transworldHistoryData?.GetName(tsiTransLog.PatNum)??_listPatientsLim.Find(x => x.PatNum==tsiTransLog.PatNum)?.GetNameLF()??Patients.GetNameLF(tsiTransLog.PatNum);
 				row.Cells.Add(patNum+patName);
 				if(PrefC.HasClinicsEnabled) {
-					string clinicAbbr=_listClinics.Find(x => x.ClinicNum==tsiTransLog.ClinicNum)?.Abbr;
-					clinicAbbr??=Clinics.GetAbbr(_listPatientsLim.Find(x => x.PatNum==tsiTransLog.PatNum)?.ClinicNum??0);
+					long clinicNum=GetClinicNum(tsiTransLog);
+					string clinicAbbr=_listClinics.Find(x => x.ClinicNum==clinicNum)?.Abbr??Clinics.GetAbbr(clinicNum);
 					row.Cells.Add(clinicAbbr);
 				}
 				row.Cells.Add(Userods.GetName(tsiTransLog.UserNum));
@@ -134,7 +153,7 @@ namespace OpenPmsDental {
 				row.Cells.Add(tsiTransLog.TransAmt.ToStringNetFx("n"));
 				row.Cells.Add(tsiTransLog.AccountBalance.ToStringNetFx("n"));
 				row.Cells.Add(tsiTransLog.FKeyType.GetDescription());
-				row.Tag=i;
+				row.Tag=listLogIndexesFiltered[i];//its place in _listTsiTransLogs, which has the rows that are filtered out too
 				gridMain.ListGridRows.Add(row);
 				if(_tsiTransLog!=null && _tsiTransLog.TsiTransLogNum==tsiTransLog.TsiTransLogNum) {
 					rowToReselect=gridMain.ListGridRows.Count-1;
@@ -151,68 +170,49 @@ namespace OpenPmsDental {
 				Cursor=Cursors.Default;
 				return;
 			}
-			//row was selected but is no longer in the grid
+			ClearSelected();//row was selected but is no longer in the grid
+			Cursor=Cursors.Default;
+		}
+
+		private void ClearSelected() {
 			textSelectedFieldName.Clear();
 			textSelectedFieldDetails.Clear();
 			textRawMsg.SelectionChanged-=textRawMsg_SelectionChanged;
 			textRawMsg.Clear();
 			textRawMsg.SelectionChanged+=textRawMsg_SelectionChanged;
 			_tsiTransLog=null;
-			Cursor=Cursors.Default;
+		}
+
+		private DateTime GetDateEnd() {
+			return datePicker.GetDateTimeTo()==DateTime.MinValue ? DateTime.Today : datePicker.GetDateTimeTo();
+		}
+
+		///<summary>Null for all: "All" are also the rows of a clinic that is hidden by now. For a user who is limited to clinics they are theirs.</summary>
+		private List<long> GetClinicNumsShown() {
+			if(!PrefC.HasClinicsEnabled || (comboClinics.IsAllSelected && !Security.CurUser.ClinicIsRestricted) || comboClinics.ListClinicNumsToShow.Count==0) {
+				return null;
+			}
+			return comboClinics.ListClinicNumsToShow;
 		}
 
 		///<summary>Return a list of filtered indexes relative to the index in _listTsiTransLogs.
 		///We use indexes to conserve memory.</summary>
 		private List<int> GetListIndexesFiltered() {
-			List<int> listRetVals=new List<int>();
-			#region Validate Filters
 			ValidateChildren(ValidationConstraints.Enabled|ValidationConstraints.Visible|ValidationConstraints.Selectable);
 			if(!datePicker.IsValid()) {
 				MsgBox.Show(this,"Please fix data entry errors first.");
-				return listRetVals;//return empty list, filter inputs cannot be applied since there are errors
+				return new List<int>();//return empty list, filter inputs cannot be applied since there are errors
 			}
-			#endregion Validate Filters
-			#region Get Filter Data
-			DateTime dateStart=datePicker.GetDateTimeFrom();
-			DateTime dateEnd=datePicker.GetDateTimeTo();
-			dateEnd=(dateEnd==DateTime.MinValue?DateTime.Today:dateEnd);
-			List<TsiTransType> listSelectedTransTypes=new List<TsiTransType>();
-			if(!comboTransTypes.IsAllSelected) {
-				listSelectedTransTypes=comboTransTypes.GetListSelected<TsiTransType>();
-			}
-			List<string> listSelectedAcctStatuses=new List<string>();
-			if(!comboAcctStatuses.IsAllSelected) {
-				listSelectedAcctStatuses=comboAcctStatuses.GetListSelected<string>();
-			}
-			List<long> listSuspendedGuarNums=TsiTransLogs.GetSuspendedGuarNums();
-			List<long> listActiveCollGuarNums=Patients.GetListCollectionGuarNums(/*false*/);
-			List<string> listClientIDs=new List<string>();
-			if(!comboClientIDs.IsAllSelected) {
-				listClientIDs=comboClientIDs.GetListSelected<string>();
-			}
-			#endregion Get Filter Data
-			#region Apply Filter Data
-			for(int i=0;i<_listTsiTransLogs.Count;i++) {
-				long clinicNum=_listTsiTransLogs[i].ClinicNum;
-				if(PrefC.HasClinicsEnabled && clinicNum<=0) {
-					clinicNum = _listPatientsLim.Find(y=>y.PatNum==_listTsiTransLogs[i].PatNum)?.ClinicNum??0;
-				}
-				if(_listTsiTransLogs[i].TransDateTime.Date<=dateEnd
-					&& _listTsiTransLogs[i].TransDateTime.Date>=dateStart
-					&& (_listPatNumsFam.Count==0 || _listPatNumsFam.Contains(_listTsiTransLogs[i].PatNum))
-					&& (comboClinics.ListClinicNumsToShow.Count==0 || comboClinics.ListClinicNumsToShow.Contains(clinicNum))
-					&& (listClientIDs.Count==0 || listClientIDs.Contains(_listTsiTransLogs[i].ClientId))
-					&& (listSelectedTransTypes.Count==0 || listSelectedTransTypes.Contains(_listTsiTransLogs[i].TransType))
-					&& (listSelectedAcctStatuses.Count==0
-						|| (listSelectedAcctStatuses.Contains("Active") && listActiveCollGuarNums.Contains(_listTsiTransLogs[i].PatNum))
-						|| (listSelectedAcctStatuses.Contains("Suspended") && listSuspendedGuarNums.Contains(_listTsiTransLogs[i].PatNum))
-						|| (listSelectedAcctStatuses.Contains("Inactive") && !listActiveCollGuarNums.Concat(listSuspendedGuarNums).Contains(_listTsiTransLogs[i].PatNum))))
-				{
-					listRetVals.Add(i);
-				}
-			}
-			#endregion Apply Filter Data
-			return listRetVals;
+			TsiTransLogFilter tsiTransLogFilter=new TsiTransLogFilter {
+				DateFrom=datePicker.GetDateTimeFrom(),
+				DateTo=GetDateEnd(),
+				ListClinicNums=GetClinicNumsShown()??new List<long>(),
+				ListPatNums=_listPatNumsFam,
+				ListClientIds=comboClientIDs.IsAllSelected ? new List<string>() : comboClientIDs.GetListSelected<string>(),
+				ListTsiTransTypes=comboTransTypes.IsAllSelected ? new List<TsiTransType>() : comboTransTypes.GetListSelected<TsiTransType>(),
+				ListAccountStatuses=comboAcctStatuses.IsAllSelected ? new List<string>() : comboAcctStatuses.GetListSelected<string>(),
+			};
+			return tsiTransLogFilter.GetIndexes(_listTsiTransLogs,GetClinicNum);
 		}
 
 		private void gridMain_ColumnSorted(object sender,EventArgs e) {
@@ -242,7 +242,12 @@ namespace OpenPmsDental {
 			textSelectedFieldDetails.Clear();
 			textRawMsg.SelectionChanged-=textRawMsg_SelectionChanged;
 			textRawMsg.Clear();
-			textRawMsg.Text=MessageTextShown.GetPlacementShown(_tsiTransLog.RawMsgText);//PII-MASK
+			if(_transworldHistoryData==null) {
+				textRawMsg.Text=MessageTextShown.GetPlacementShown(_tsiTransLog.RawMsgText);//PII-MASK
+			}
+			else {
+				textRawMsg.Text=Reads_GetMessage(_tsiTransLog);//the server masks it
+			}
 			if(_tsiTransLog.TransType!=TsiTransType.None) {
 				textRawMsg.SelectionChanged+=textRawMsg_SelectionChanged;
 			}
@@ -423,17 +428,26 @@ namespace OpenPmsDental {
 		}
 
 		private void butRefresh_Click(object sender,EventArgs e) {
-			_listTsiTransLogs=TsiTransLogs.GetAll();
+			if(!Reads_Forget()) {
+				_listTsiTransLogs=TsiTransLogs.GetAll();
+			}
 			FillGrid();
+		}
+
+		private void ChooseFamily(long patNum) {
+			if(Reads_ChooseFamily(patNum)) {
+				return;
+			}
+			Family family=Patients.GetFamily(patNum);
+			textPatient.Text=family.GetNameInFamLF(patNum);
+			_listPatNumsFam=family.ListPats.Select(x => x.PatNum).ToList();
 		}
 
 		private void butCurrent_Click(object sender,EventArgs e) {
 			if(FormOpenDental.PatNumCur==0) {
 				return;
 			}
-			Family family=Patients.GetFamily(FormOpenDental.PatNumCur);
-			textPatient.Text=family.GetNameInFamLF(FormOpenDental.PatNumCur);
-			_listPatNumsFam=family.ListPats.Select(x => x.PatNum).ToList();
+			ChooseFamily(FormOpenDental.PatNumCur);
 			FillGrid();
 		}
 
@@ -443,9 +457,7 @@ namespace OpenPmsDental {
 			if(frmPatientSelect.IsDialogCancel) {
 				return;
 			}
-			Family family=Patients.GetFamily(frmPatientSelect.PatNumSelected);
-			textPatient.Text=family.GetNameInFamLF(frmPatientSelect.PatNumSelected);
-			_listPatNumsFam=family.ListPats.Select(x => x.PatNum).ToList();
+			ChooseFamily(frmPatientSelect.PatNumSelected);
 			FillGrid();
 		}
 

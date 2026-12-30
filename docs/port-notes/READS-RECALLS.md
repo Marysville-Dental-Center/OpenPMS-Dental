@@ -296,6 +296,23 @@ FAR is `Forms/FormArManager.cs`, FPS `Forms/FormPatientStatusTool.cs`, FPL `Form
 
 **A fault of the window:** the search for outstanding claims ends at the first family that has some. When staff then say that the patients with outstanding claims shall be restricted from scheduling, only this one family is (FAR, Send, `listFamiliesOutstanding`). **Fixed:** every selected account that has them (`Claims.GetGuarantorsWithOutstanding`, capitation claims included), with its test.
 
+### The messages to the agency: `listTransworldHistory`
+
+The A/R Manager's button History (`FormTsiHistory`, built, switched off). `TransworldHistoryReads` asks for the days and filters chosen; the program reads every message ever sent and filters them itself. The message of a row is asked for when the row is clicked (`getTransworldMessage`).
+
+| | From the database | With the answer |
+|---|---|---|
+| A number or birth date that the user may not see, in a message | masked but for its last four digits | masked whole |
+| The family beside Patient | its members are read | the server finds the family by the patient; the name is asked for |
+| Another computer's change | not noticed until Refresh | the same for new messages; a name that changed is told in the list's title |
+
+**Corrected on the way,** both ways, each with its test:
+
+- With a filter that leaves rows out, a click showed the message of another row, and Go to Account opened another account.
+- A message without a clinic of its own was shown as unassigned, while the clinic filter took it as its guarantor's. It shows the guarantor's.
+- "All" clinics left out the messages of a clinic that is hidden by now.
+- Messages of the same second stand in a fixed order, by their number.
+
 ## 9. Patient Status Setter: `listPatientsForStatus`
 
 `GET /patients/ForStatus`. The three options are `Without`, the day is `Since` with the same limits (a procedure from the day after, an appointment from that day on), merged patients are left out by the service. `setPatientStatuses` says who was refused; then the list is asked for again.

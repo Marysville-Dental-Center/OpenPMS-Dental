@@ -1,6 +1,6 @@
 // READS-G10: the trial of the reads by itself (docs/port-notes/READS-G10.md): on two scratch databases of the tests' MariaDB, the program's own way against itself, and through what stands in for the service
 // (Reads/ReadsStandIn.cs), without a fault and with one of each kind. Synthetic data only.
-// Numbers of the made-up rows, by area; within a table each is given once (Reads/MadeUpRows.cs says at the start which is not). A new area takes the next free hundred, from 80006xx.
+// Numbers of the made-up rows, by area; within a table each is given once (Reads/MadeUpRows.cs says at the start which is not). A new area takes the next free hundred, from 80007xx.
 //   SQL_START     80000xx, shared by several areas: appointments 8000001 to 8000016, their procedures and log entries 8000031 to 8000034; Family 8000009 to 8000013; Images 8000021;
 //                 Chart and Medical: patient 8000031, procedures 8000041 to 8000044
 //   SQL_PAYMENTS  80003xx, insurance payments and deposits: 8000321 to 8000330; its claims' procedures 8000123 to 8000129 are meant to be missing
@@ -9,6 +9,7 @@
 //   SQL_ORTHO     80004xx
 //   SQL_OFFICE    80000xx, in tables of its own: supplies, time cards, accounting
 //   ReportReadsRows.cs  80005xx, the reports
+//   InsuranceReadsRows.cs  80006xx, requests for benefits and messages to the collection agency
 //   8000099, 8000997, 8000998 and 8000999 are never given: rows point at them whose record is gone.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
@@ -38,7 +39,7 @@ namespace ApiTrialTests {
 		private static readonly BlockingCollection<TrialDatabaseAddress> _blockingCollectionFree=new BlockingCollection<TrialDatabaseAddress>();
 		///<summary>The made-up rows, in the order in which they are written.</summary>
 		private static readonly (string Name,string Sql)[] _arrayRows=new[] { ("ReadsTests.SQL_START",SQL_START),("ReadsTests.SQL_PAYMENTS",SQL_PAYMENTS),("ReadsTests.SQL_ACCOUNT",SQL_ACCOUNT),
-			("ReadsTests.SQL_PLANS",SQL_PLANS),("ReadsTests.SQL_ORTHO",SQL_ORTHO),("ReadsTests.SQL_OFFICE",SQL_OFFICE),("ReportReadsRows.SQL",ReportReadsRows.SQL) };
+			("ReadsTests.SQL_PLANS",SQL_PLANS),("ReadsTests.SQL_ORTHO",SQL_ORTHO),("ReadsTests.SQL_OFFICE",SQL_OFFICE),("ReportReadsRows.SQL",ReportReadsRows.SQL),("InsuranceReadsRows",InsuranceReadsRows.GetSql()) };
 		public TestContext TestContext { get; set; }=null!;
 
 		///<summary>For the class's [ClassInitialize].</summary>
@@ -532,12 +533,12 @@ INSERT INTO deposit (DepositNum,DateDeposit,BankAccountInfo,Amount,Memo,Batch,De
 		}
 
 		private static List<ReadTrial> GetReadsOfTheStandIn() {
-			//The answers for these are tried by OpenPmsApiTests (FamilyModuleTests, PatientSearchTests, AuditTrailTests, TaskViewReadsTests, TaskSideReadTests, MyAlertReadTests, MailboxReadTests, SupplyReadsTests, AccountingReadsTests, TimeClockReadsTests, PatientEditRouteTests, PatientEditScreenTests, InsPlanEditDataTests, DciEligibilityValuesTests, ImagesModuleTests, PatientFormsReadTests, TreatModuleTests, ClaimEditReadTests, ClaimFormFillTests, ClaimsToSendReadTests, EraListReadTests, EraEditReadTests, EtransEditReadTests, InsuranceListsTests, InsuranceCoverageTests, InsuranceVerificationListTests, ProceduresRoundThreeTests); here their reads run direct against direct
+			//The answers for these are tried by OpenPmsApiTests (FamilyModuleTests, PatientSearchTests, AuditTrailTests, TaskViewReadsTests, TaskSideReadTests, MyAlertReadTests, MailboxReadTests, SupplyReadsTests, AccountingReadsTests, TimeClockReadsTests, PatientEditRouteTests, PatientEditScreenTests, InsPlanEditDataTests, DciEligibilityValuesTests, ImagesModuleTests, PatientFormsReadTests, TreatModuleTests, ClaimEditReadTests, ClaimFormFillTests, ClaimsToSendReadTests, EraListReadTests, EraEditReadTests, EtransEditReadTests, InsuranceListsTests, InsuranceCoverageTests, InsuranceVerificationListTests, TransworldHistoryTests, ProceduresRoundThreeTests); here their reads run direct against direct
 			ApiOperation[] arrayOperationsElsewhere=new[] { ApiOperations.GetFamilyModule,ApiOperations.GetChartModule,ApiOperations.GetProcedureEditData,ApiOperations.GetProcedureGroupNote,ApiOperations.GetPerioChart,ApiOperations.SearchPatients,ApiOperations.GetAuditTrail,ApiOperations.GetRecordAuditTrail,
 				ApiOperations.GetTaskView,ApiOperations.SearchTasks,ApiOperations.GetTaskListTree,ApiOperations.GetMyTasks,ApiOperations.GetMyAlertItems,ApiOperations.CountUnfinalizedInsPayments,
 				ApiOperations.GetPatientEdit,ApiOperations.GetNextChartNumber,ApiOperations.GetPatientReferrals,ApiOperations.GetReferralWhole,ApiOperations.ListRecordUses,
 				ApiOperations.GetInsPlanEdit,ApiOperations.ListInsPlanSubscribers,ApiOperations.GetInsPlanBenefitNotes,ApiOperations.GetInsSubUse,ApiOperations.GetTreatPlanModule,ApiOperations.GetPatientInsuranceSummary,ApiOperations.GetLetterMergeData,ApiOperations.GetChartLetter,ApiOperations.ListInsPlansShown,ApiOperations.ListCarriersShown,
-				ApiOperations.ListInsPlanChanges,ApiOperations.ListPatPlanChanges,ApiOperations.ListInsVerifyWorklist,ApiOperations.GetProcedureInsuranceHistoryEdit,ApiRowTables.Get<Patient>().Get!,ApiRowTables.Get<Patient>().List!,ApiRowTables.Get<Procedure>().List!,
+				ApiOperations.ListInsPlanChanges,ApiOperations.ListPatPlanChanges,ApiOperations.ListInsVerifyWorklist,ApiOperations.GetProcedureInsuranceHistoryEdit,ApiOperations.ListTransworldHistory,ApiOperations.GetTransworldMessage,ApiRowTables.Get<Patient>().Get!,ApiRowTables.Get<Patient>().List!,ApiRowTables.Get<Procedure>().List!,
 				ApiOperations.SearchEmailMessages,ApiOperations.GetImagesModule,ApiOperations.GetDocumentView,ApiOperations.GetMountView,ApiOperations.GetImagesToChoose,ApiOperations.GetPatientForms,ApiOperations.GetSheetWhole,ApiOperations.GetEFormWhole,ApiOperations.FillSheet,ApiOperations.FillEForm,ApiOperations.GetClaimEdit,ApiOperations.FillClaimForms,ApiOperations.GetClaimsToSend,ApiOperations.GetClaimHistory,ApiOperations.GetEraList,ApiOperations.GetEtransEdit,
 				ApiOperations.ListSuppliesShown,ApiOperations.ListSuppliersShown,ApiRowTables.Get<Supply>().List!,ApiRowTables.Get<Supply>().Get!,ApiRowTables.Get<SupplyOrder>().List!,
 				ApiRowTables.Get<SupplyOrder>().Get!,ApiOperations.GetSupplyOrderWhole,ApiRowTables.Get<SupplyOrderItem>().Get!,ApiOperations.GetSupplyStock,ApiRowTables.Get<SupplyLot>().List!,ApiOperations.GetSupplyCountOpen,

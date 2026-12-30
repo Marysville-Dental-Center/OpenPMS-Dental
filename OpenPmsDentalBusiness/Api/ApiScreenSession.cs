@@ -158,6 +158,8 @@ namespace OpenPmsDentalBusiness.Api {
 	public static class ApiScreenReads {
 		private const string NAME_ITEMS="Items";
 		private const string NAME_NEXT="Next";
+		///<summary>Of a list that says how many rows there are, in place of Next.</summary>
+		private const string NAME_TOTAL="TotalCount";
 		///<summary>More rows than this are no list that somebody works through.</summary>
 		private const int PAGES_MAX=100;
 
@@ -180,15 +182,22 @@ namespace OpenPmsDentalBusiness.Api {
 			}
 			JsonObject jsonObject=apiResponse.Value!;
 			string eTag=apiResponse.ETag;
-			if(funcMakeCall!=null && HasNext(jsonObject)) {
+			if(funcMakeCall!=null && HasNext(jsonObject,0,GetCountRows(jsonObject))) {
 				await ReadPagesAsync(apiSession,jsonObject,funcMakeCall,cancellationToken).ConfigureAwait(false);
 				eTag="";//that of the first page says nothing of the others
 			}
 			return MakeAnswer(apiCall.Operation,jsonObject,apiResponse.AsOf.Value,eTag,funcRead);//the number of the first page: what changed since is told
 		}
 
-		private static bool HasNext(JsonObject jsonObject) {
-			return jsonObject[NAME_NEXT]!=null;
+		///<param name="offset">The rows of the pages before this one.</param>
+		///<param name="countRows">This page's.</param>
+		private static bool HasNext(JsonObject jsonObject,int offset,int countRows) {
+			//With a TotalCount an empty page is the end too: rows can have gone since the first page.
+			return jsonObject[NAME_NEXT]!=null || (jsonObject[NAME_TOTAL] is JsonValue jsonValue && jsonValue.TryGetValue(out int countTotal) && countTotal>offset+countRows && countRows>0);
+		}
+
+		private static int GetCountRows(JsonObject jsonObject) {
+			return (jsonObject[NAME_ITEMS] as JsonArray)?.Count??0;
 		}
 
 		///<summary>Adds the lists of the further pages (rows, patients, covered patients) to those of the first. A row that moved between two pages meanwhile can be there twice.</summary>
@@ -196,7 +205,7 @@ namespace OpenPmsDentalBusiness.Api {
 			JsonObject jsonObjectPage=jsonObject;
 			int countRows=GetCountRows(funcMakeCall,jsonObject);
 			int offset=0;
-			for(int page=2;HasNext(jsonObjectPage);page++) {
+			for(int page=2;HasNext(jsonObjectPage,offset,countRows);page++) {
 				ApiCall apiCall=funcMakeCall();
 				if(countRows==0 || page>PAGES_MAX) {
 					throw ApiRowValues.MakeInvalidAnswer(apiCall.Operation.OperationId,NAME_NEXT);
@@ -232,7 +241,7 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>Null: not to be used.</summary>
 		public static ApiScreenAnswer<TData>? ReadSaved<TData>(ApiNamedScreenAnswer apiNamedScreenAnswer,Func<JsonObject,TData> funcRead) where TData:class {
 			JsonObject jsonObject=apiNamedScreenAnswer.GetValue<JsonObject>();
-			return apiNamedScreenAnswer.AsOf==null || (jsonObject[NAME_ITEMS] is JsonArray && HasNext(jsonObject)) ? null//only the first page of a list
+			return apiNamedScreenAnswer.AsOf==null || (jsonObject[NAME_ITEMS] is JsonArray && HasNext(jsonObject,0,GetCountRows(jsonObject))) ? null//only the first page of a list
 				: MakeAnswer(apiNamedScreenAnswer.Screen.Operation,jsonObject,apiNamedScreenAnswer.AsOf.Value,apiNamedScreenAnswer.ETag,funcRead);
 		}
 

@@ -446,6 +446,10 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - **Recall List:** the primary insurance is named first in the column Carrier Name. "Show conflicting types" no longer shows patients only because no procedures are set up for the other recall type.
 - **Recall List and Reactivation list: the rows you chose stay chosen** after a status, a letter or an edit. Before, nobody was chosen any more. Refresh still clears the choice.
 - **Reactivation list:** the days between two contacts (Reactivation Setup) are whole days. A patient contacted in the morning came back to the list a day later than one contacted at midnight. The last contact is shown as Windows is set to show dates and times.
+- **A/R Manager, History** (messages to Transworld):
+  - With a filter that leaves messages out, a click on a line shows that line's message, and Go to Account opens its account. Before, both could be another one's.
+  - A message without a clinic of its own shows its guarantor's clinic, as the clinic filter takes it.
+  - "All" clinics includes the messages of clinics that are hidden by now.
 - **A/R Manager:** when several of the accounts sent to collection have outstanding claims, and you choose to restrict them from scheduling, all of them are restricted. Before, it was only the first.
 - **Billing List by billing type:** statements of patients with the same name stand in the order in which they were made, not by what is due on payment plans.
 - **Edit Statement for several statements at once:** without an end date the box stays empty, as for one statement. It showed 1/1/2200.

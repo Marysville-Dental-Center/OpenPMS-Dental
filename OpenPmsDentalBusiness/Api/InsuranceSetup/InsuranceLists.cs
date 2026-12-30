@@ -43,7 +43,7 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 			JsonArray jsonArrayItems=GetItems(apiListQuestion,jsonObject);
 			int countRead=jsonArrayItems.Count,countPage=countRead;
 			HashSet<string> setKeys=jsonArrayItems.Select(x => GetKey(x,key)).ToHashSet();
-			for(JsonNode? jsonNodeNext=jsonObject["Next"];jsonNodeNext!=null && countPage>0 && !apiListQuestion.IsFirstPageOnly;) {
+			for(bool isMore=IsMore(jsonObject,countRead);isMore && countPage>0 && !apiListQuestion.IsFirstPageOnly;) {
 				ApiCall apiCall=apiListQuestion.MakeCall();
 				apiCall.Query=apiCall.Query!.Append(KeyValuePair.Create("Offset",ToKey(countRead))).ToList();
 				JsonObject jsonObjectPage=SetupListCalls.Send<JsonObject>(apiCall).Value!;
@@ -55,9 +55,14 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 						jsonArrayItems.Add(jsonNode?.DeepClone());
 					}
 				}
-				jsonNodeNext=jsonObjectPage["Next"];
+				isMore=IsMore(jsonObjectPage,countRead);
 			}
 			return jsonObject;
+		}
+
+		///<summary>A list says it with Next, or with the number of all its rows (TotalCount).</summary>
+		private static bool IsMore(JsonObject jsonObjectPage,int countRead) {
+			return jsonObjectPage["Next"]!=null || (jsonObjectPage["TotalCount"] is JsonValue jsonValue && jsonValue.TryGetValue(out int countTotal) && countTotal>countRead);
 		}
 
 		private static JsonArray GetItems(ApiListQuestion apiListQuestion,JsonObject jsonObject) {

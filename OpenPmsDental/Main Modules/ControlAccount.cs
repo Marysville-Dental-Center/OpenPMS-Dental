@@ -3063,7 +3063,7 @@ namespace OpenPmsDental {
 							AccountBalance=patAging.AmountDue-listPaySplits[i].SplitAmt-logAmt,
 							FKeyType=TsiFKeyType.PaySplit,
 							FKey=listPaySplits[i].SplitNum,
-							RawMsgText="This was not a message sent to Transworld.  This paysplit was entered due to a payment received from Transworld.",
+							RawMsgText=TsiTransLogs.GetTextNotSent(TsiTransType.None,TsiFKeyType.PaySplit),
 							ClinicNum=PrefC.HasClinicsEnabled?patAging.ClinicNum:0
 							//,TransJson=""//only valid for placement msgs
 						});
