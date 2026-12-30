@@ -143,10 +143,10 @@ namespace OpenPmsDental {
 				}
 			}
 			if(hasAllowedFeeSched){//allowed fee sched
-				gridPayments.SetSelected(new Point(7,selectedIndex));//Allowed column of the selected row.
+				gridPayments.SetSelected(new Point(_idxAllowed,selectedIndex));//Allowed column of the selected row.
 			}
 			else{
-				gridPayments.SetSelected(new Point(8,selectedIndex));//InsPay column of the selected row.
+				gridPayments.SetSelected(new Point(_idxInsPayEst,selectedIndex));//InsPay column of the selected row.
 			}
 			HighlightEraProcRow(selectedIndex);
 		}
@@ -721,6 +721,16 @@ namespace OpenPmsDental {
 		}
 
 		private void checkIncludeWOPercCoPay_CheckedChanged(object sender,EventArgs e) {
+			try {
+				SaveGridChanges();//else what was typed is gone when the grid is filled again
+			}
+			catch(ApplicationException ex) {
+				MessageBox.Show(ex.Message);
+				checkIncludeWOPercCoPay.CheckedChanged-=checkIncludeWOPercCoPay_CheckedChanged;
+				checkIncludeWOPercCoPay.Checked=!checkIncludeWOPercCoPay.Checked;
+				checkIncludeWOPercCoPay.CheckedChanged+=checkIncludeWOPercCoPay_CheckedChanged;
+				return;
+			}
 			if(checkIncludeWOPercCoPay.Checked) {
 				//WO's might have been cleared from grid and saved as 0 in claimProc.WriteOff. See SaveGridChanges().
 				//Need to set claimProc.WriteOff back to original value when including writeoffs.

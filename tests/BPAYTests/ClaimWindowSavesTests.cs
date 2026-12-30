@@ -565,6 +565,43 @@ namespace BPAYTests {
 			Assert.AreEqual(480d,PaidOf(_claimProcNumCrown),messages);
 		}
 
+		///<summary>The payment window of an ERA begins in Allowed or InsPay, and what was typed stays when Include Writeoffs is changed; a value that is none is said, and the box stays as it was.</summary>
+		[TestMethod]
+		public void EraPayment_BeginsInTheRightColumn_AndKeepsWhatWasTyped() {
+			Claim claim=Claims.GetClaim(_claimNum);
+			List<Procedure> listProcedures=Procedures.Refresh(_patient.PatNum).FindAll(x => x.ProcFee==1000);
+			string text=Era835Builder.Build(claim.ClaimIdentifier,_patient.LName,_patient.FName,listProcedures[0].ProcDate,
+				listProcedures.Select(x => new Era835Line(ProcedureCodes.GetProcCode(x.CodeNum).ProcCode,1000,500,x.ProcNum,("CO","45",500m))).ToList());
+			Etrans etrans=EtransT.Insert835Etrans(text,DateTime.Now);
+			X835 x835=EtransT.Construct835(etrans,text,new List<ODTuple<Patient,long>> { new ODTuple<Patient,long>(_patient,_claimNum) },out List<Etrans835Attach> _);
+			Family family=Patients.GetFamily(_patient.PatNum);
+			List<InsSub> listInsSubs=InsSubs.RefreshForFam(family);
+			List<InsPlan> listInsPlans=InsPlans.RefreshForSubList(listInsSubs);
+			List<string> listMessages=Rig.Run(() => {
+				foreach(long allowedFeeSched in new long[] { 0,1 }) {
+					listInsPlans.ForEach(x => x.AllowedFeeSched=allowedFeeSched);
+					using FormEtrans835ClaimPay formEtrans835ClaimPay=new FormEtrans835ClaimPay(x835,x835.ListClaimsPaid[0],claim,_patient,family,listInsPlans,PatPlans.Refresh(_patient.PatNum),listInsSubs,
+						isSupplementalPay:false) { ListClaimProcs=ClaimProcs.RefreshForClaim(_claimNum).FindAll(x => x.ClaimProcNum==_claimProcNumCrown) };
+					Assert.AreNotEqual(IntPtr.Zero,formEtrans835ClaimPay.Handle);
+					Rig.Call(formEtrans835ClaimPay,"FormEtrans835ClaimPay_Load");
+					GridOD gridOD=Rig.Get<GridOD>(formEtrans835ClaimPay,"gridPayments");
+					Rig.Call(formEtrans835ClaimPay,"FormEtrans835ClaimPay_Shown");
+					int col=Rig.Get<int>(formEtrans835ClaimPay,"_idxInsPayEst");
+					Assert.AreEqual(allowedFeeSched==0 ? col : Rig.Get<int>(formEtrans835ClaimPay,"_idxAllowed"),gridOD.SelectedCell.X,"Where the typing begins.");
+					OpenPmsDental.UI.CheckBox checkBox=Rig.Get<OpenPmsDental.UI.CheckBox>(formEtrans835ClaimPay,"checkIncludeWOPercCoPay");
+					gridOD.ListGridRows[0].Cells[col].Text="480.00";
+					bool isChecked=checkBox.Checked;
+					checkBox.Checked=!isChecked;
+					Assert.AreEqual("480.00",gridOD.ListGridRows[0].Cells[col].Text);
+					gridOD.ListGridRows[0].Cells[col].Text="48O";
+					checkBox.Checked=isChecked;
+					Assert.AreEqual("48O",gridOD.ListGridRows[0].Cells[col].Text);
+					Assert.AreEqual(!isChecked,checkBox.Checked,"It goes with what the grid shows.");
+				}
+			});
+			Assert.AreEqual(2,listMessages.Count(x => x.Contains("Ins Pay not valid",StringComparison.Ordinal)),string.Join(" | ",listMessages));
+		}
+
 		private static int CountChecks(string checkNum) => PIn.Int(DataCore.GetScalar("SELECT COUNT(*) FROM claimpayment WHERE CheckNum='"+POut.String(checkNum)+"'"));
 
 		///<summary>Edit Insurance Payment has its button still: pressed again, or closed after its question and entered again, the check is there once. Another amount in the open window is said to be another.</summary>

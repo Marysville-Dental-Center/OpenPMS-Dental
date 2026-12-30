@@ -158,6 +158,8 @@ namespace OpenPmsDental {
 
 		///<summary>Reads the X12 835 text in the MessageText variable and displays the information from Table 2 (Detail).</summary>
 		private void FillClaimDetails() {
+			//The claims stay in the order that they are shown in: somebody may have sorted them, and a row that was chosen before stays the same claim.
+			List<int> listClpSegmentIndicesShown=gridClaimDetails.ListGridRows.Select(x => ((Hx835_Claim)x.Tag).ClpSegmentIndex).ToList();
 			gridClaimDetails.BeginUpdate();
 			gridClaimDetails.Columns.Clear();
 			//B-ERA (25.3.78/25.4): the columns come from Setup, Display Fields, category ERA. The default list is the 24.3 set; Recd and Patient are
@@ -180,7 +182,7 @@ namespace OpenPmsDental {
 			gridClaimDetails.HScrollVisible=LayoutManager.Scale(widthSum)>gridClaimDetails.Width;
 			gridClaimDetails.ListGridRows.Clear();
 			List<int> listMatchedRowIndices=new List<int>();
-			List<Hx835_Claim> listHx835_ClaimsPaid=_x835.ListClaimsPaid;
+			List<Hx835_Claim> listHx835_ClaimsPaid=_x835.ListClaimsPaid.OrderBy(x => listClpSegmentIndicesShown.IndexOf(x.ClpSegmentIndex)).ToList();
 			for(int i=0;i<listHx835_ClaimsPaid.Count;i++) {
 				Hx835_Claim hx835_Claim=listHx835_ClaimsPaid[i];
 				GridRow row=new GridRow();
@@ -712,12 +714,24 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			string noteBefore=EtransCur.Note;
 			EtransCur.Note=textNote.Text;//update happens in FormClosing
 			DialogResult=DialogResult.OK;
 			if(PrefC.GetBool(PrefName.AgingCalculateOnBatchClaimReceipt)) {
 				RunAgingForClaims();
 			}
+			CloseWithNote(noteBefore);
+		}
+
+		///<summary>Close, after EtransCur took the note. When the note is another and could not be saved, which was said, the window stays open with it: Save tries again, and the X closes it without the note.</summary>
+		private void CloseWithNote(string noteBefore) {
+			_isNoteToSave=(EtransCur.Note??"")!=(noteBefore??"");
 			Close();
+			if(_isNoteToSave && !IsDisposed && _formEtrans835Edit!=null) {//it stayed open
+				EtransCur.Note=noteBefore;
+				DialogResult=DialogResult.None;
+			}
+			_isNoteToSave=false;
 		}
 
 		private void FormEtrans835Edit_FormClosing(object sender,FormClosingEventArgs e) {
@@ -740,7 +754,11 @@ namespace OpenPmsDental {
 			else {
 				EtransCur.AckCode="";
 			}
-			if(CloseRouted()) {
+			if(CloseRouted(out bool isRefused)) {
+				if(isRefused && _isNoteToSave) {
+					e.Cancel=true;
+					return;
+				}
 				_formEtrans835Edit=null;
 				return;
 			}

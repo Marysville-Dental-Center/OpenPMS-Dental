@@ -260,6 +260,63 @@ namespace OpenPmsApi.Tests {
 			});
 		}
 
+		///<summary>Somebody sorted the claims: an answer that comes later leaves their order, so that a row that was chosen stays the same claim.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void TheClaimsOfTheEra_StayInTheirOrder_WhenItIsReadAgain() {
+			WindowRig.Run(() => {
+				using Rig rig=new Rig("_readsNotice");
+				rig.OpenEra();
+				rig.AssertFree("gridClaimDetails","the ERA");
+				GridOD gridOD=WindowRig.Get<GridOD>(rig.WindowShown!,"gridClaimDetails");
+				string GetOrder() => string.Join(" ",gridOD.ListGridRows.Select(x => ((Hx835_Claim)x.Tag).ClpSegmentIndex));
+				string orderSent=GetOrder();
+				for(int i=0;i<gridOD.Columns.Count*2 && GetOrder()==orderSent;i++) {
+					gridOD.SortForced(i/2,i%2==1);
+				}
+				string orderSorted=GetOrder();
+				Assert.AreNotEqual(orderSent,orderSorted);
+				rig.Practice.IsFirstEntered=true;
+				rig.Practice.Change();
+				WindowRig.Call(rig.WindowShown!,"Reads_AskAnew");
+				rig.WaitUntil(() => gridOD.ListGridRows.Any(x => x.Cells.Any(y => y.Text=="X")),"the claim that was entered meanwhile");
+				Assert.AreEqual(orderSorted,GetOrder());
+			});
+		}
+
+		///<summary>The note of the ERA is saved as the window closes. Refused, or without an answer, it stays open with what was typed, and Save tries again.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void ANoteThatWasNotSaved_StaysInTheWindow() {
+			WindowRig.Run(() => {
+				using Rig rig=new Rig("_readsNotice");
+				FakeClaimsApi fakeClaimsApi=rig.Kit!.Server.Claims=new FakeClaimsApi();
+				fakeClaimsApi.AnswerProblem("updateEtransNote",503,"","Not now.");
+				fakeClaimsApi.AnswerJson("updateEtransNote",new OpenPmsDentalBusiness.Api.ApiEmpty());
+				OpenPmsDentalBusiness.Api.ApiClaims.FuncGetSessionOverride=OpenPmsDentalBusiness.Api.Rows.ApiRows.FuncGetSessionOverride;
+				Func<OpenPmsDentalBusiness.Api.ApiArea,bool>? funcIsRoutedBefore=OpenPmsDentalBusiness.Api.ApiRouting.FuncIsRoutedOverride;
+				try {
+					rig.OpenEra();
+					rig.AssertFree("gridClaimDetails","the ERA");
+					OpenPmsDentalBusiness.Api.ApiRouting.FuncIsRoutedOverride=x => x==OpenPmsDentalBusiness.Api.ApiArea.Claims;
+					Control textNote=WindowRig.Get<Control>(rig.WindowShown!,"textNote");
+					textNote.Text="Called the payer";
+					WindowRig.CallWith(rig.WindowShown!,"butSave_Click",EventArgs.Empty);
+					Assert.IsFalse(rig.WindowShown!.IsDisposed,"It stays open.");
+					Assert.AreEqual("Called the payer",textNote.Text);
+					WindowRig.CallWith(rig.WindowShown!,"butSave_Click",EventArgs.Empty);
+					Assert.IsTrue(rig.WindowShown!.IsDisposed,"Saved, and closed.");
+					List<FakeClaimsApi.Call> listCalls=fakeClaimsApi.Calls.FindAll(x => x.OperationId=="updateEtransNote");
+					Assert.IsTrue(listCalls.Count>=2,listCalls.Count.ToString());
+					StringAssert.Contains(listCalls[listCalls.Count-1].Body,"Called the payer");
+				}
+				finally {
+					OpenPmsDentalBusiness.Api.ApiRouting.FuncIsRoutedOverride=funcIsRoutedBefore;
+					OpenPmsDentalBusiness.Api.ApiClaims.FuncGetSessionOverride=null;
+				}
+			});
+		}
+
 		///<summary>The window is free for the question which payment it is, covered while that one is read, and free with it.</summary>
 		[TestMethod]
 		[Timeout(180000)]

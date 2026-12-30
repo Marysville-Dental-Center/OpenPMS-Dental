@@ -16,16 +16,21 @@ namespace OpenPmsDental {
 	public partial class FormEtrans835Edit {
 		///<summary>False when the claims area is not served (the program's own close writes run). True when served: the close went through
 		///updateEtransNote, or its refusal was shown in the API's words.</summary>
-		private bool CloseRouted() {
+		private bool CloseRouted(out bool isRefused) {
+			isRefused=false;
 			try {
 				return ClaimsEraRouted.SaveNote(EtransCur,isEraWindowClosed:true);
 			}
 			catch(ApiException ex) {
+				isRefused=true;
 				ApiLog.Write("CLAIMS-MOVE: updateEtransNote (ERA window closed) for etrans "+EtransCur.EtransNum+" refused: "+ex.ToLogLine());
 				MessageBox.Show(ClaimsAreaRouted.GetUserText(ex));
 				return true;
 			}
 		}
+
+		///<summary>While the window closes: its note is another than the stored one.</summary>
+		private bool _isNoteToSave;
 
 		///<summary>CLAIMS-MOVE-6 follow-up (G16): the identifier the claim picked by hand takes from the ERA claim (sent with the match).</summary>
 		private static string? GetClaimIdentifierPicked(Hx835_Claim hx835_Claim) {
