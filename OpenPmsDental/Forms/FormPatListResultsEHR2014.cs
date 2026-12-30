@@ -6,12 +6,14 @@ using System.Drawing;
 using System.Text;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ReportsArea;
 using OpenPmsDental.UI;
 using System.Drawing.Printing;
 
 namespace OpenPmsDental {
 	public partial class FormPatListResultsEHR2014:FormODBase {
 		private List<EhrPatListElement2014> _listEhrPatListElement2014s;
+		private EhrPatientList _ehrPatientList;
 		private DataTable _table;
 		private bool _isHeadingPrinted;
 		private int _pagesPrinted;
@@ -27,6 +29,10 @@ namespace OpenPmsDental {
 			if(PrefC.GetString(PrefName.SoftwareName)!="") {
 				this.Text+=" - "+PrefC.GetString(PrefName.SoftwareName);
 			}
+			if(!TryReadList()) {
+				DialogResult=DialogResult.Cancel;
+				return;
+			}
 			EhrMeasureEvent ehrMeasureEvent=new EhrMeasureEvent();
 			ehrMeasureEvent.DateTEvent=DateTime.Now;
 			ehrMeasureEvent.EventType=EhrMeasureEventType.PatientList;
@@ -34,8 +40,42 @@ namespace OpenPmsDental {
 			FillGrid();
 		}
 
+		///<summary>READS-EHR, part 7: from the database, or as a report of the OpenPMS API. False when the user cancelled or was told why there is no list.</summary>
+		private bool TryReadList() {
+			if(!ReportRuns.IsByApi(EhrPatientList.REPORT)) {
+				_ehrPatientList=EhrPatientList.FromDatabase(_listEhrPatListElement2014s);
+				return true;
+			}
+			string problem=EhrPatientList.GetProblem(_listEhrPatListElement2014s);
+			if(problem!="") {
+				MessageBox.Show(problem);
+				return false;
+			}
+			if(EhrPatientList.IsPeriodEmpty(_listEhrPatListElement2014s)) {
+				_ehrPatientList=EhrPatientList.MakeEmpty();
+				return true;
+			}
+			ReportAnswer reportAnswer=ReportRunL.Run(EhrPatientList.REPORT,EhrPatientList.MakeRequest(_listEhrPatListElement2014s));
+			if(reportAnswer==null) {
+				return false;
+			}
+			try {
+				_ehrPatientList=EhrPatientList.FromAnswer(reportAnswer,_listEhrPatListElement2014s);
+				return true;
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {//an answer without a column
+				ReportRunL.Tell(EhrPatientList.REPORT,ex);
+				return false;
+			}
+		}
+
+		///<summary>"" for a problem, a medication or an allergy without a day.</summary>
+		private static string GetDateShown(object value) {
+			return value is DateTime date ? (date.Year<1880 ? "" : date.ToShortDateString()) : value.ToString();
+		}
+
 		private void FillGrid() {
-			_table=EhrPatListElements.GetListOrderBy2014(_listEhrPatListElement2014s,Clinics.GetClinicNumsOfAll(Security.CurUser));
+			_table=_ehrPatientList.Table;
 			int colWidth=0;
 			Graphics g=CreateGraphics();
 			gridMain.BeginUpdate();
@@ -63,9 +103,9 @@ namespace OpenPmsDental {
 						break;
 					case EhrRestrictionType.LabResult:
 						colWidth=System.Convert.ToInt32(g.MeasureString("Lab Value: "+_listEhrPatListElement2014s[i].CompareString,this.Font).Width);
-						col.SortingStrategy=GridSortingStrategy.AmountParse;
 						colWidth=colWidth+(colWidth/10);//Add 10%
 						col=new GridColumn("Lab Value: "+_listEhrPatListElement2014s[i].CompareString,colWidth,HorizontalAlignment.Center);
+						col.SortingStrategy=_listEhrPatListElement2014s[i].LabValueType==EhrLaboratories.HL70125.NM ? GridSortingStrategy.AmountParse : GridSortingStrategy.StringCompare;
 						gridMain.Columns.Add(col);
 						colWidth=System.Convert.ToInt32(g.MeasureString("Lab Date: "+_listEhrPatListElement2014s[i].CompareString,this.Font).Width);
 						colWidth=colWidth+(colWidth/10);//Add 10%
@@ -118,11 +158,13 @@ namespace OpenPmsDental {
 						case EhrRestrictionType.Medication:
 						case EhrRestrictionType.Problem:
 						case EhrRestrictionType.Allergy:
-							row.Cells.Add(_table.Rows[i][j+k+3].ToString().Replace(" 12:00:00 AM",""));//safely remove irrelevant time entries.//dates
+							row.Cells.Add(GetDateShown(_table.Rows[i][j+k+3]));
 							break;
 						case EhrRestrictionType.Birthdate:
-							row.Cells.Add(new GridCellPatientField(PatientFieldShown.Birthdate(PIn.Long(_table.Rows[i]["PatNum"].ToString()),PIn.Date(_table.Rows[i][j+k+3].ToString()),
-								OpenPmsDentalBusiness.Api.PatientsArea.PatientImports.FieldViewPlace.EhrPatientList)));
+							row.Cells.Add(new GridCellPatientField(_ehrPatientList.IsBirthdateLeftOut
+								? PatientFieldShown.BirthdateLeftOut(PIn.Long(_table.Rows[i]["PatNum"].ToString()),OpenPmsDentalBusiness.Api.PatientsArea.PatientImports.FieldViewPlace.EhrPatientList)
+								: PatientFieldShown.Birthdate(PIn.Long(_table.Rows[i]["PatNum"].ToString()),PIn.Date(_table.Rows[i][j+k+3].ToString()),
+									OpenPmsDentalBusiness.Api.PatientsArea.PatientImports.FieldViewPlace.EhrPatientList)));
 							row.Cells.Add(_table.Rows[i][j+k+4].ToString());//age
 							k++;//to keep the count correct.
 							break;

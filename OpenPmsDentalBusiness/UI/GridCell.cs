@@ -55,6 +55,11 @@ namespace OpenPmsDental.UI{
 			get { return Text; }
 		}
 
+		///<summary>For a file or paper: TextFull, but its mask where the whole value is not on this computer. A blank would say that there is none.</summary>
+		public virtual string TextFile {
+			get { return TextFull; }
+		}
+
 		///<summary>If YN.Unknown, then the row state is used for underline.  Otherwise, this overrides the row.</summary>
 		public YN Underline { get; set; } = YN.Unknown;
 

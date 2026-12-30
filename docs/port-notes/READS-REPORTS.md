@@ -25,6 +25,7 @@ A definition's columns are held against its window when the window is built; tha
 | | Referred Procedure Tracking, Laser Labels, Supply Usage | own operations | names, and small things ([group 3](#built-group-3-monthly-lists-and-accounting)) | built |
 | | Patients who share an e-mail address | there | the menu entry asks what the report asks | built |
 | 4. Public health, raw | Raw Screening Data, Raw Population Data, Dental Sealant Measure, UDS+, Eligibility File, Encounter File; Patient Notes; Patients, Referrals, Recalls and Confirmations - Raw | there | the order, conditions of the raw ones ([group 4](#built-group-4-public-health-and-the-raw-reports)) | built |
+| | EHR Patient List, which no menu entry opens | there | the order, what is said ([READS-EHR](READS-EHR.md#part-7-what-the-api-doesnt-have)) | built |
 | 5. Graphs | the ten sources of the graphic reports | there | a short period says so ([group 5](#built-group-5-the-graphic-reports)) | built |
 
 **The order** is that of the groups: first what a practice looks at every day, and what the first group has in common helps the next ones.

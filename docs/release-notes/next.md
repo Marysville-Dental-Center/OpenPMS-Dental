@@ -576,8 +576,9 @@ An old database can hold an empty date in another form than Open PMS writes toda
   - Unscheduled List and ASAP List: after Edit Appointment, the same appointment is selected. It was the row at the same place, which can be another patient's.
   - Lab Cases: a last day that is not a date is refused with a message; the list was empty without a word. A planned appointment of the day after the last day is no longer in it. After Edit Lab Case, the same lab case is selected.
 
-### EHR measure events
+### EHR measure events and patient list
 
+- The EHR patient list shows no day for a problem, a medication or an allergy that has none; it said 1/1/0001. With a lab result as the first condition, a click on Full Name sorts by the name, and one on a numeric Lab Value by the number.
 - The EHR window opens for a patient with a problem that is no longer in the list of problems, or whose provider no longer exists; its summary stopped with an error. Such a problem counts as one without a code.
 - Measure Events, opened from the EHR windows, has the events of the last day chosen too. It left out all of that day but midnight, so a list up to today had nothing of today. The EHR window's summary counts an explanation or a patient list of December 31, likewise.
 

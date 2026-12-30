@@ -1010,7 +1010,7 @@ using OpenPmsDental.UI;
 					for(int i = 0;i<ListGridRows.Count;i++) {
 						line="";
 						for(int j = 0; j < Columns.Count; j++) {
-							line+="\""+ListGridRows[i].Cells[j].TextFull.Replace("\r\n",", ")+"\"";
+							line+="\""+ListGridRows[i].Cells[j].TextFile.Replace("\r\n",", ")+"\"";
 							if(j < Columns.Count-1) {
 								line+="\t";
 							}

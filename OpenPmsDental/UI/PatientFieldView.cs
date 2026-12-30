@@ -21,6 +21,8 @@ namespace OpenPmsDental.UI {
 		}
 
 		public override string TextFull => PatientFieldShown.TextFull;
+
+		public override string TextFile => PatientFieldShown.IsHidden && TextFull=="" ? PatientFieldShown.Text : TextFull;
 	}
 
 	public static class PatientFieldView {
@@ -61,7 +63,7 @@ namespace OpenPmsDental.UI {
 		///<summary>Paper is never masked: the grid's page is drawn with the whole values. The screen does not get them, as nothing else is painted meanwhile.</summary>
 		public static int PrintPage(GridOD gridOD,Func<int> funcPrintPage) {
 			List<GridCellPatientField> listGridCells=gridOD.ListGridRows.SelectMany(x => x.Cells.OfType<GridCellPatientField>()).ToList();
-			listGridCells.ForEach(x => x.Text=x.TextFull);
+			listGridCells.ForEach(x => x.Text=x.TextFile);
 			try {
 				return funcPrintPage();
 			}

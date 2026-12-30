@@ -13,6 +13,7 @@ using System.Reflection;
 using System.Runtime.ExceptionServices;
 using System.Windows.Forms;
 using CodeBase;
+using EhrLaboratories;
 using OpenPmsDental;
 using OpenPmsDental.ReportingComplex;
 using OpenPmsDental.UI;
@@ -40,6 +41,9 @@ namespace ApiTrialTests.Reads {
 			yield return MakePage("Report, UDS+",DisplayReports.ReportNames.UdsPlus,"UdsPlus",nameof(FormRpUdsPlus),GetUdsPlus,"butReport_Click");
 			yield return MakeFile("Report, Eligibility File","ODEligibilityFile","EligibilityFile",nameof(FormRpArizonaPrimaryCareEligibility),"Eligibility");
 			yield return MakeFile("Report, Encounter File","ODEncounterFile","EncounterFile",nameof(FormRpArizonaPrimaryCareEncounter),"Encounter");
+			//No entry of the menu and no line of the Audit Trail, and the Chart's right alone opens it
+			yield return new ReadTrial("Report, EHR Patient List") { Covers=new[] { "ReportRuns.Run" },Rights=new[] { EnumPermType.ChartModule },Cases=GetEhrPatientLists,
+				Operations=new[] { ApiOperations.RunReport,ApiOperations.GetReportRun,ApiOperations.ListReportRunRows } };
 			yield return MakeOther("Report, Balance Sheet",EnumPermType.Accounting,GetBalanceSheet);
 			yield return MakeOther("Report, Profit and Loss",EnumPermType.Accounting,x => GetLedgers(x,"ProfitLoss",nameof(FormRpAccountingProfitLoss),() => new FormRpAccountingProfitLoss()));
 			yield return MakeOther("Report, General Ledger",EnumPermType.Accounting,x => GetLedgers(x,"GeneralLedger",nameof(FormRpAccountingGenLedg),() => new FormRpAccountingGenLedg()));
@@ -50,6 +54,76 @@ namespace ApiTrialTests.Reads {
 				yield return MakeOther("Report, "+graph.Key,EnumPermType.GraphicalReports,x => GetGraph(x,graph.Key,graph.Value));
 			}
 		}
+
+		#region The patient list of the EHR windows
+		///<summary>Each kind of condition by what most rows have, with days and without, each kind of lab value, and several together.</summary>
+		private static IEnumerable<ReadCase> GetEhrPatientLists(ReadData readData) {
+			EhrPatListElement2014 MakeElement(EhrRestrictionType ehrRestrictionType,string compareString,EhrOperand ehrOperand=EhrOperand.Equals,int yearsBack=0) {
+				return new EhrPatListElement2014 { Restriction=ehrRestrictionType,CompareString=compareString,Operand=ehrOperand,StartDate=yearsBack==0 ? DateTime.MinValue : readData.Now.Date.AddYears(-yearsBack),
+					EndDate=yearsBack==0 ? DateTime.MinValue : readData.Now.Date };
+			}
+			ReadCase MakeList(string name,params EhrPatListElement2014[] arrayElements) {
+				List<EhrPatListElement2014> listElements=arrayElements.ToList();
+				return new ReadCase(name,() => ShowEhrPatients(EhrPatientList.FromDatabase(listElements),listElements),
+					() => ShowEhrPatients(EhrPatientList.FromAnswer(new ReportRuns().Run(EhrPatientList.REPORT,EhrPatientList.MakeRequest(listElements)),listElements),listElements));
+			}
+			EhrPatListElement2014 old=MakeElement(EhrRestrictionType.Birthdate,"60",EhrOperand.GreaterThan);
+			EhrPatListElement2014 gender=MakeElement(EhrRestrictionType.Gender,"");
+			yield return MakeList("over 60",old);
+			yield return MakeList("under 6",MakeElement(EhrRestrictionType.Birthdate,"6",EhrOperand.LessThan));
+			yield return MakeList("of 40, with the gender",MakeElement(EhrRestrictionType.Birthdate,"40"),gender);
+			foreach(ContactMethod contactMethod in new[] { ContactMethod.Email,ContactMethod.WirelessPh,ContactMethod.SeeNotes }) {
+				yield return MakeList("over 60, "+contactMethod,old,MakeElement(EhrRestrictionType.CommPref,contactMethod.ToString()));
+			}
+			string problem=GetUsual("SELECT IF(SnomedCode!='',SnomedCode,ICD9Code) FROM diseasedef INNER JOIN disease ON disease.DiseaseDefNum=diseasedef.DiseaseDefNum WHERE SnomedCode!='' OR ICD9Code!='' GROUP BY 1 ORDER BY COUNT(*) DESC,1 LIMIT 1");
+			string medication=GetUsual("SELECT MedName FROM medication INNER JOIN medicationpat ON medicationpat.MedicationNum=medication.MedicationNum WHERE MedName!='' GROUP BY MedName ORDER BY COUNT(*) DESC,MedName LIMIT 1");
+			string allergy=GetUsual("SELECT Description FROM allergydef INNER JOIN allergy ON allergy.AllergyDefNum=allergydef.AllergyDefNum WHERE Description!='' GROUP BY Description ORDER BY COUNT(*) DESC,Description LIMIT 1");
+			foreach((EhrRestrictionType ehrRestrictionType,string text) in new[] { (EhrRestrictionType.Problem,problem),(EhrRestrictionType.Medication,medication),(EhrRestrictionType.Allergy,allergy) }) {
+				if(text=="") {
+					continue;//the practice has none
+				}
+				yield return MakeList("the usual "+ehrRestrictionType,MakeElement(ehrRestrictionType,text));
+				yield return MakeList("the usual "+ehrRestrictionType+" of two years, with age and gender",gender,MakeElement(ehrRestrictionType,text,yearsBack:2),MakeElement(EhrRestrictionType.Birthdate,"0",EhrOperand.GreaterThan));
+			}
+			if(medication!="" && allergy!="") {
+				yield return MakeList("a medication and an allergy",MakeElement(EhrRestrictionType.Medication,medication.Substring(0,Math.Min(4,medication.Length))),MakeElement(EhrRestrictionType.Allergy,allergy),old);
+			}
+			yield return MakeList("a problem that nobody has",MakeElement(EhrRestrictionType.Problem,"NOCODE"));
+			//The value that is compared with is one that a result has.
+			foreach((HL70125 hL70125,string column,EhrOperand ehrOperand) in new[] { (HL70125.NM,"ObservationValueNumeric",EhrOperand.GreaterThan),(HL70125.CWE,"ObservationValueCodedElementID",EhrOperand.Equals),
+				(HL70125.CE,"ObservationValueCodedElementID",EhrOperand.Equals),(HL70125.TS,"ObservationValueDateTime",EhrOperand.LessThan),(HL70125.DT,"DATE(RPAD(ObservationValueDateTime,8,'01'))",EhrOperand.LessThan),
+				(HL70125.TM,"ObservationValueTime",EhrOperand.GreaterThan),(HL70125.SN,"''",EhrOperand.Equals),(HL70125.ST,"''",EhrOperand.Equals) })
+			{
+				string where=" FROM ehrlabresult WHERE ObservationIdentifierID!='' AND ValueType='"+hL70125+"'";
+				string code=GetUsual("SELECT ObservationIdentifierID"+where+" GROUP BY 1 ORDER BY COUNT(*) DESC,1 LIMIT 1");
+				if(code=="") {
+					continue;
+				}
+				foreach(int yearsBack in new[] { 0,20 }) {
+					EhrPatListElement2014 lab=MakeElement(EhrRestrictionType.LabResult,code,ehrOperand,yearsBack);
+					lab.LabValueType=hL70125;
+					lab.LabValue=GetUsual("SELECT CAST("+(ehrOperand==EhrOperand.LessThan ? "MAX" : "MIN")+"("+column+") AS CHAR)"+where+" AND ObservationIdentifierID='"+POut.String(code)+"'");
+					yield return MakeList("a lab result, "+hL70125+(yearsBack==0 ? "" : ", of 20 years"),lab,gender);
+				}
+			}
+		}
+
+		///<summary>By patient, as the program's query has no order of its own and the service sorts by name. The birth date only for a user who may see it: the service leaves it out for the others.</summary>
+		private static string ShowEhrPatients(EhrPatientList ehrPatientList,List<EhrPatListElement2014> listElements) {
+			HashSet<int> hashSetBirthdates=new HashSet<int>();
+			int place=3;
+			foreach(EhrPatListElement2014 ehrPatListElement2014 in listElements) {
+				if(ehrPatListElement2014.Restriction==EhrRestrictionType.Birthdate) {
+					hashSetBirthdates.Add(place);
+				}
+				place+=ehrPatListElement2014.Restriction==EhrRestrictionType.Birthdate || ehrPatListElement2014.Restriction==EhrRestrictionType.LabResult ? 2 : 1;
+			}
+			bool isBirthdateSeen=Security.IsAuthorized(EnumPermType.PatientDOBView,true);
+			string ToText(object value) => value is DateTime date ? (date.Year<1880 ? "" : date.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture)) : Convert.ToString(value,CultureInfo.InvariantCulture)??"";
+			return string.Join("\n",ehrPatientList.Table.Rows.Cast<DataRow>().Select(x => string.Join("|",x.ItemArray.Select((value,i) => hashSetBirthdates.Contains(i) && !isBirthdateSeen ? "" : ToText(value!))))
+				.OrderBy(x => x,StringComparer.Ordinal));
+		}
+		#endregion The patient list of the EHR windows
 
 		#region What a report is made of
 		///<summary>A raw report of the menu, which asks for the permission to make queries.</summary>

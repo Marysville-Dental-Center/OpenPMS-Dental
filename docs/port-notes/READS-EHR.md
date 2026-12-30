@@ -161,10 +161,19 @@ The calculation of the measures has no operation yet; it comes later. Nothing is
 | Measure Calc (`FormEhrMeasureCalc`): the calculation of about 56 measures with the work tables of `EhrMeasures` | opens, with its words where the progress stands; the providers, the stage, the days, Refresh and Print are off; nothing is asked and no work table is made | "The calculation of the measures isn't available through the OpenPMS API yet." |
 | A measure's detail (`FormEhrMeasureCalcDetail`) | can't be opened: Measure Calc has no rows | none |
 
-**The patient list** (`FormPatListResultsEHR2014`, `EhrPatListElements.GetListOrderBy2014`) looks through all patients by any criteria, which no list of one table can answer. It becomes a report of `runReport`, `EhrPatientList`, with the criteria as its conditions; the
-window follows when the specification has it. On the way a fault was found and corrected: the days asked for of a lab result were compared as texts of two forms (`20260621…` with `2026-06-21`), so that only the years counted and the last year's results were left out
+**The patient list** (`FormPatListResultsEHR2014`, `EhrPatListElements.GetListOrderBy2014`) looks through all patients by any criteria, which no list of one table can answer. It is a report of `runReport`, `EhrPatientList`, with the criteria as its conditions
+(`EhrPatientList` in `Api/ReportsArea`); the window goes that way with the other reports (`ReportRuns.IsByApi`). On the way a fault was found and corrected: the days asked for of a lab result were compared as texts of two forms (`20260621…` with `2026-06-21`), so that only the years counted and the last year's results were left out
 (`ReportBugsDbTests`). Both days belong to every range now, and a row without a day to none; a patient without a birth date has no age. A medication without an entry in the list (`MedicationNum` 0, or an entry that is gone) goes by its `MedDescript`; it was looked for with
 an entry of the number 0, and never found.
+
+- **Every condition of the window arrives:** age, gender (which leaves nobody out and adds its column), communication preference, problem, medication, allergy and a lab result of each of its ten kinds, with their days, up to 20 together. The same kind may stand there twice.
+- **What the service can't be asked is said before anything is asked,** and no list is made: more than 20 conditions, and a lab value that is no date, no time of day or no number where its kind is one. The database took such a value for 0, or compared the date as a text.
+  A date may be written as staff write it (12/31/2026), too. A period that ends before it begins has nobody in it, as before, and is not asked for.
+- **As before, not looked at:** the unit of a lab value; its value and comparison where the result is a text or a structured number, and the comparison where it is a code.
+- **Order:** by name. The program's query has no order.
+- **Rights:** the Chart module's permission. The button in the Reports window opens the conditions for everybody who opens that window; a user without the Chart module is told so at Results.
+- **A birth date that the user may not see** is not in the answer: it is a mask on the screen (View asks for it), on paper and in a file (`GridCell.TextFile`). From the database paper and the file have it whole.
+- Compared by "Report, EHR Patient List" in `tests/ApiTrialTests`; the window by `ReportsByApiEhrListDbTests`.
 
 # Part 8. The plain rows
 
