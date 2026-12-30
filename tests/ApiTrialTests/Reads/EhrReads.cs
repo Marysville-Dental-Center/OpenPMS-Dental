@@ -30,6 +30,8 @@ namespace ApiTrialTests.Reads {
 			yield return ByOwner<EhrSummaryCcd>("EhrSummaryCcds.Refresh","PatNum",x => EhrSummaryCcds.Refresh(x),nameof(EhrSummaryCcd.DateSummary));
 			yield return ByNumber<MedicationPat>("MedicationPats.GetOne",x => MedicationPats.GetOne(x));
 			yield return ByNumber<DrugUnit>("DrugUnits.GetOne",x => DrugUnits.GetOne(x));
+			yield return ByOwner<PerioExam>("PerioExams.Refresh","PatNum",x => PerioExams.Refresh(x),nameof(PerioExam.ExamDate));
+			yield return ByNumber<PerioExam>("PerioExams.GetOnePerioExam",x => PerioExams.GetOnePerioExam(x));
 			yield return GetOrderTable();
 			yield return ByOwner<MedicalOrder>("MedicalOrders.GetLabsByDate","PatNum",x => MedicalOrders.GetLabsByDate(x,DateTime.Today.AddYears(-20),DateTime.Today),"");
 			yield return GetMedicationsByPat();

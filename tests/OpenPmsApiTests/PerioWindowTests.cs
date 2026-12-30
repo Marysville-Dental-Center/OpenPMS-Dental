@@ -282,6 +282,24 @@ namespace OpenPmsApi.Tests {
 			});
 		}
 
+		///<summary>READS-EHR, part 8: for claims, the tooth chart and the dictation, which ask without the window.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void ReadingsWithoutTheWindow_AreTheSame_FromTheDatabase_AndFromTheApi() {
+			WindowRig.Run(() => {
+				static string Show(List<B.PerioMeasure> listPerioMeasures) => string.Join("; ",listPerioMeasures.Select(x => string.Join(",",x.PerioExamNum,x.SequenceType,x.IntTooth,x.ToothValue,x.MBvalue,x.Bvalue,x.DBvalue,x.MLvalue,
+					x.Lvalue,x.DLvalue)).OrderBy(x => x,StringComparer.Ordinal));
+				string ShowAll() => string.Join(Environment.NewLine,"patient "+Show(B.PerioMeasures.GetForPatient(_patient.PatNum)),"old "+Show(B.PerioMeasures.GetAllForExam(_perioExamNumOld)),
+					"new "+Show(B.PerioMeasures.GetAllForExam(_perioExamNumNew)),"skipped "+string.Join(",",B.PerioMeasures.GetSkipped(_perioExamNumNew).OrderBy(x => x)),"nobody "+Show(B.PerioMeasures.GetForPatient(0)),
+					"note "+B.PerioExams.GetOnePerioExam(_perioExamNumNew).Note);
+				ScratchDb.Connect(_dbName);
+				string direct=ShowAll();
+				StringAssert.Contains(direct,"skipped 1,16");
+				using Rig rig=new Rig(isApi:true);
+				Assert.AreEqual(direct,ShowAll());
+			});
+		}
+
 		[TestMethod]
 		[Timeout(180000)]
 		public void Opening_IsOneCall_AnotherExamNone_AndNothingAsksTheDatabase() {

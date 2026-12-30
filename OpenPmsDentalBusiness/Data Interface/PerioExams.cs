@@ -19,6 +19,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<PerioExam>>(MethodBase.GetCurrentMethod(),patNum);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-EHR, part 8
+				return PerioChartData.Sort(Api.Rows.ApiRows.List<PerioExam>(new Api.Rows.PerioExamFilter { PatNum=patNum }));
+			}
 			string command=
 				"SELECT * from perioexam"
 				+" WHERE PatNum = "+POut.Long(patNum)
@@ -167,6 +170,9 @@ namespace OpenPmsDentalBusiness{
 		public static PerioExam GetOnePerioExam(long perioExamNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<PerioExam>(MethodBase.GetCurrentMethod(),perioExamNum);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-EHR, part 8
+				return Api.Rows.ApiRows.Get<PerioExam>(perioExamNum);
 			}
 			return Crud.PerioExamCrud.SelectOne(perioExamNum);
 		}

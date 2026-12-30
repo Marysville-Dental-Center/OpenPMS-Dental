@@ -119,6 +119,20 @@ namespace OpenPmsDentalBusiness.Api.Clinical {
 			TeethDrawn=new PerioTeeth(facts.ImplantTeeth,facts.CrownTeeth);
 		}
 
+		///<summary>READS-EHR, part 8: all readings of the patient, for who asks for them without the window. A row that has nothing is not among them, and none has its own number (PerioMeasureNum), which no save through the API
+		///needs. Throws ApiException.</summary>
+		public static List<PerioMeasure> ReadMeasures(long patNum) {
+			if(patNum<=0) {
+				return new List<PerioMeasure>();
+			}
+			return new PerioChartData(new PerioChartQuestion(patNum),ClinicalCalls.Read<JsonObject>(ApiOperations.GetPerioChart,ClinicalCalls.Path("PatNum",patNum)).Value!)._listPerioMeasures;
+		}
+
+		///<summary>The same of one exam; none when it is gone.</summary>
+		public static List<PerioMeasure> ReadMeasuresOfExam(long perioExamNum) {
+			return ReadMeasures(ApiRows.Get<DbPerioExam>(perioExamNum)?.PatNum??0).FindAll(x => x.PerioExamNum==perioExamNum);
+		}
+
 		///<summary>As the window lists them: of several exams of one day the one made last is the last.</summary>
 		public static List<DbPerioExam> Sort(IEnumerable<DbPerioExam> listPerioExams) {
 			return listPerioExams.OrderBy(x => x.ExamDate).ThenBy(x => x.PerioExamNum).ToList();

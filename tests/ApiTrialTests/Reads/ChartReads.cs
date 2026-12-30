@@ -12,6 +12,7 @@ using OpenPmsDental;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.Clinical;
+using OpenPmsDentalBusiness.Api.Rows;
 using OpenPmsDentalBusiness.Api.Procs;
 using OpenPmsDentalBusiness.Api.Rows;
 using DbAllergy=OpenPmsDentalBusiness.Allergy;
@@ -40,6 +41,10 @@ namespace ApiTrialTests.Reads {
 			yield return new ReadTrial("Group Note") { Operations=new[] { ApiOperations.GetProcedureGroupNote },Rights=new[] { EnumPermType.ChartModule },
 				Cases=x => GetGroupNums(x).Select(groupNum => new ReadCase("ProcNum "+groupNum,() => ShowGroupNoteDirect(groupNum),() => ShowGroupNoteRouted(groupNum)) { Rules=new ReadRules {
 					Keys={ [TABLE+"Note"]="ProcNum",[TABLE+"Procedures"]="ProcGroupItemNum" } } }) };//their order is that of the text of the signature
+			yield return new ReadTrial("Perio readings of a patient, of an exam, and its skipped teeth") { Covers=new[] { "PerioMeasures.GetForPatient","PerioMeasures.GetAllForExam","PerioMeasures.GetSkipped" },
+				Operations=new[] { ApiOperations.GetPerioChart,ApiRowTables.Get<DbPerioExam>().Get!,ApiRowTables.Get<DbPerioExam>().List! },Rights=new[] { EnumPermType.ChartModule },
+				Cases=x => GetPatNumsPerio(x).Select(patNum => new ReadCase("PatNum "+patNum,() => ShowReadings(patNum)) { Rules=new ReadRules {
+					Keys={ [TABLE+"Measures"]="PerioExamNum,SequenceType,IntTooth",[TABLE+"OfExams"]="PerioExamNum,SequenceType,IntTooth",[TABLE+"Skipped"]="PerioExamNum" } } }) };
 			yield return new ReadTrial("Perio Chart") { Operations=new[] { ApiOperations.GetPerioChart },Rights=new[] { EnumPermType.ChartModule },
 				Cases=x => GetPatNumsPerio(x).Select(patNum => new ReadCase("PatNum "+patNum,() => ShowPerioDirect(patNum),() => ShowPerioRouted(patNum)) { Rules=new ReadRules {
 					Keys={ [TABLE+"Exams"]="PerioExamNum",[TABLE+"Measures"]="PerioExamNum,SequenceType,IntTooth",[TABLE+"Facts"]="Fact" } } }) };
@@ -491,7 +496,28 @@ namespace ApiTrialTests.Reads {
 		private static DataSet ShowPerio(List<DbPerioExam> listPerioExams,List<PerioMeasure> listPerioMeasures,List<string> listMissingTeeth,PerioTeeth perioTeeth) {
 			DataSet dataSet=new DataSet();
 			dataSet.Tables.Add(FamilyReads.MakeRows<DbPerioExam>("Exams",PerioChartData.Sort(listPerioExams)));
-			DataTable tableMeasures=MakeTable("Measures","PerioExamNum","SequenceType","IntTooth","ToothValue","MBvalue","Bvalue","DBvalue","MLvalue","Lvalue","DLvalue");
+			dataSet.Tables.Add(ShowMeasures("Measures",listPerioMeasures));
+			DataTable tableFacts=MakeTable("Facts","Fact","Value");
+			tableFacts.Rows.Add("missing teeth",string.Join(",",listMissingTeeth.OrderBy(x => x,StringComparer.Ordinal)));
+			tableFacts.Rows.Add("teeth with an implant",string.Join(",",perioTeeth.TeethWithImplant.OrderBy(x => x)));
+			tableFacts.Rows.Add("teeth with a crown",string.Join(",",perioTeeth.TeethWithCrown.OrderBy(x => x)));
+			dataSet.Tables.Add(tableFacts);
+			return dataSet;
+		}
+
+		private static DataSet ShowReadings(long patNum) {
+			DataSet dataSet=new DataSet();
+			dataSet.Tables.Add(ShowMeasures("Measures",PerioMeasures.GetForPatient(patNum)));
+			List<DbPerioExam> listPerioExams=PerioExams.Refresh(patNum);
+			dataSet.Tables.Add(ShowMeasures("OfExams",listPerioExams.SelectMany(x => PerioMeasures.GetAllForExam(x.PerioExamNum)).ToList()));
+			DataTable tableSkipped=MakeTable("Skipped","PerioExamNum","Teeth");
+			listPerioExams.ForEach(x => tableSkipped.Rows.Add(x.PerioExamNum,string.Join(",",PerioMeasures.GetSkipped(x.PerioExamNum).OrderBy(y => y))));
+			dataSet.Tables.Add(tableSkipped);
+			return dataSet;
+		}
+
+		private static DataTable ShowMeasures(string name,List<PerioMeasure> listPerioMeasures) {
+			DataTable tableMeasures=MakeTable(name,"PerioExamNum","SequenceType","IntTooth","ToothValue","MBvalue","Bvalue","DBvalue","MLvalue","Lvalue","DLvalue");
 			//A row that has nothing says as much as none (READS-CHART, section 4)
 			foreach(PerioMeasure perioMeasure in listPerioMeasures.Where(x => x.ToothValue!=-1 || new[] { x.MBvalue,x.Bvalue,x.DBvalue,x.MLvalue,x.Lvalue,x.DLvalue }.Any(y => y!=-1 && (y!=0 || x.SequenceType!=PerioSequenceType.BleedSupPlaqCalc)))
 				.OrderBy(x => x.PerioExamNum).ThenBy(x => x.SequenceType).ThenBy(x => x.IntTooth))
@@ -499,13 +525,7 @@ namespace ApiTrialTests.Reads {
 				tableMeasures.Rows.Add(perioMeasure.PerioExamNum,perioMeasure.SequenceType,perioMeasure.IntTooth,perioMeasure.ToothValue,perioMeasure.MBvalue,perioMeasure.Bvalue,perioMeasure.DBvalue,perioMeasure.MLvalue,
 					perioMeasure.Lvalue,perioMeasure.DLvalue);
 			}
-			dataSet.Tables.Add(tableMeasures);
-			DataTable tableFacts=MakeTable("Facts","Fact","Value");
-			tableFacts.Rows.Add("missing teeth",string.Join(",",listMissingTeeth.OrderBy(x => x,StringComparer.Ordinal)));
-			tableFacts.Rows.Add("teeth with an implant",string.Join(",",perioTeeth.TeethWithImplant.OrderBy(x => x)));
-			tableFacts.Rows.Add("teeth with a crown",string.Join(",",perioTeeth.TeethWithCrown.OrderBy(x => x)));
-			dataSet.Tables.Add(tableFacts);
-			return dataSet;
+			return tableMeasures;
 		}
 		#endregion The Perio Chart
 	}

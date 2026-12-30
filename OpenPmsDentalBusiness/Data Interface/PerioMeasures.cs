@@ -14,6 +14,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<PerioMeasure>>(MethodBase.GetCurrentMethod(),patNum);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-EHR, part 8
+				return Api.Clinical.PerioChartData.ReadMeasures(patNum);
+			}
 			string command =
 				"SELECT periomeasure.*"
 				+" FROM periomeasure,perioexam"
@@ -142,6 +145,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<int>>(MethodBase.GetCurrentMethod(),perioExamNum);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-EHR, part 8
+				return Api.Clinical.PerioChartData.ReadMeasuresOfExam(perioExamNum).Where(x => x.SequenceType==PerioSequenceType.SkipTooth && x.ToothValue==1).Select(x => x.IntTooth).ToList();
+			}
 			string command = "SELECT IntTooth FROM periomeasure WHERE "
 				+"SequenceType = '"+POut.Int((int)PerioSequenceType.SkipTooth)+"' "
 				+"AND PerioExamNum = '"+perioExamNum.ToString()+"' "
@@ -181,6 +187,9 @@ namespace OpenPmsDentalBusiness{
 		public static List<PerioMeasure> GetAllForExam(long perioExamNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<PerioMeasure>>(MethodBase.GetCurrentMethod(),perioExamNum);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-EHR, part 8
+				return Api.Clinical.PerioChartData.ReadMeasuresOfExam(perioExamNum);
 			}
 			string command ="SELECT * FROM periomeasure "
 				+"WHERE PerioExamNum = "+POut.Long(perioExamNum);

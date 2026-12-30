@@ -170,6 +170,7 @@ the area is read through the API (`ApiRouting.IsReadRouted`, `ApiArea.Clinical`)
 | `EhrMeasureEvents.Refresh` | |
 | `EhrAmendments.Refresh`, `EhrCarePlans.Refresh`, `EhrSummaryCcds.Refresh`, `EhrAptObses.Refresh` | `EhrAmendments.GetOne` not: it is asked for the scan of a practice that keeps images in the database, which the row does not have |
 | `MedicalOrders.GetOne`, `GetOrderTable`, `GetLabsByDate`, `LabPanels.Refresh`, `GetOne`, `GetPanelsForOrder`, `LabResults.GetForPanel`, `GetAllForPatient`; `Procedures.GetProcsForFormProcBandingSelect` | |
+| `PerioExams.Refresh`, `GetOnePerioExam`; `PerioMeasures.GetForPatient`, `GetAllForExam`, `GetSkipped` | the readings from the answer of the Perio Chart (`getPerioChart`), which leaves out a row that has nothing |
 | `MedicationPats.GetOne`, `DrugUnits.GetOne`; `Medications.GetMedicationsByPat`, `AllergyDefs.GetByDescription` | the medications of the patient's rows are taken from the program's cache; the allergies are a small list, read whole |
 
 The vital signs, the measure events by their kind and one row of `EhrNotPerformeds` and `Diseases` come with the Chart.
