@@ -350,14 +350,15 @@ namespace OpenPmsDentalBusiness{
 
 		///<summary>Replaces all patient's referral "From" and "IsDoctor" fields in the given message.  Returns the resulting string.
 		///Replaces: [ReferredFromProvInitialReferralNum], [ReferredFromProvInitialNameF],etc.</summary>
-		public static string ReplaceRefProvider(string message,Patient pat,EmailType emailType=EmailType.Regular,bool isLast=true) {
+		public static string ReplaceRefProvider(string message,Patient pat,EmailType emailType=EmailType.Regular,bool isLast=true,MessageFacts messageFacts=null) {
 			if(pat==null) {
 				return message;
 			}
 			if(!message.Contains("[ReferredFromProv")) {//Only ask when a tag is used.
 				return ReplaceTags.Finish(message,isLast);
 			}
-			List<Referral> listRefFrom=Referrals.GetIsDoctorReferralsForPat(pat.PatNum,Api.ProgramLinks.BridgeReads.GetRefAttaches(pat.PatNum));
+			List<Referral> listRefFrom=messageFacts!=null ? messageFacts.ListReferralsFrom.FindAll(x => x.IsDoctor)
+				: Referrals.GetIsDoctorReferralsForPat(pat.PatNum,Api.ProgramLinks.BridgeReads.GetRefAttaches(pat.PatNum));
 			string retVal=message;
 			//The oldest referral 'From". Without one nothing stands in the places of its tags: the tags themselves went to the patient.
 			Referral refOldest=listRefFrom.FirstOrDefault()??new Referral();

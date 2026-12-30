@@ -693,14 +693,13 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>Replaces all recall fields in the given message with the given patient's recall information.  Returns the resulting string.
 		///Replaces: [DueDate],[URL]</summary>
-		public static string ReplaceRecall(string message,Patient pat,EmailType emailType=EmailType.Regular,bool isLast=true) {
+		public static string ReplaceRecall(string message,Patient pat,EmailType emailType=EmailType.Regular,bool isLast=true,MessageFacts messageFacts=null) {
 			if(pat==null) {
 				return message;
 			}
 			string retVal=message;
-			List<Recall> listRecalls=Recalls.GetList(pat.PatNum);
 			//Max selected recall date for the patient. Nothing without a recall, or when none has a date: the tag itself, or a date of the year 1, went to the patient.
-			DateTime dateDue=listRecalls.Select(x => x.DateDue).DefaultIfEmpty(DateTime.MinValue).Max();
+			DateTime dateDue=messageFacts!=null ? messageFacts.DateRecallDue : Recalls.GetList(pat.PatNum).Select(x => x.DateDue).DefaultIfEmpty(DateTime.MinValue).Max();
 			retVal=ReplaceTags.ReplaceExactTag(retVal,"[DueDate]",dateDue.Year>1880 ? dateDue.ToShortDateString() : "",emailType);
 			//The link where a patient can go to schedule a recall from the web.
 			retVal=ReplaceTags.ReplaceExactTag(retVal,"[URL]",PrefC.GetString(PrefName.PatientPortalURL),emailType);

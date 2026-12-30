@@ -5437,7 +5437,7 @@ namespace OpenPmsDentalBusiness{
 		///<summary>Replaces all appointment fields in the given message with the given appointment's information.  Returns the resulting string.
 		///If apt is null, replaces fields with blanks.
 		///Replaces: [ApptDate], [ApptTime], [ApptDayOfWeek], [ApptProcList], [date], [time]. </summary>
-		public static string ReplaceAppointment(string message,Appointment appointment,EmailType emailType=EmailType.Regular,bool isLast=true) {
+		public static string ReplaceAppointment(string message,Appointment appointment,EmailType emailType=EmailType.Regular,bool isLast=true,MessageFacts messageFacts=null) {
 			StringBuilder template=new StringBuilder(message);
 			if(appointment==null) {
 				ReplaceTags.ReplaceOneTag(template,"[ApptDate]","",emailType);
@@ -5461,7 +5461,10 @@ namespace OpenPmsDentalBusiness{
 			ReplaceTags.ReplaceOneTag(template,"[ApptTimeAskedArrive]",
 				appointment.DateTimeAskedToArrive.Year>1880?appointment.DateTimeAskedToArrive.ToShortTimeString():appointment.AptDateTime.ToShortTimeString(),
 				emailType);
-			if(message.Contains("[ApptProcsList]")) {
+			if(messageFacts!=null) {
+				ReplaceTags.ReplaceOneTag(template,"[ApptProcsList]",string.Join("\n",messageFacts.ListProcedureLines),emailType);
+			}
+			else if(message.Contains("[ApptProcsList]")) {
 				bool isPlanned=false;
 				if(appointment.AptStatus==ApptStatus.Planned) {
 					isPlanned=true;

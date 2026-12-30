@@ -49,6 +49,7 @@ namespace ApiTrialTests.Reads {
 			["FormComputers.listComputer_MouseDoubleClick"]="Setup, ComputerPrefs",
 			["FormMaintBoard.butEdit_Click"]="Setup, MaintItems.GetForWindow",//the window reads the item with the rest
 			["MailboxReads.IsOn"]="Email Inbox, a box",
+			["MessageFactReads.IsOn"]="E-mail template, what it says of a patient",
 			["ReportRuns.IsByApi"]="Report, Payments",//and each other report by its own name
 			["ReportLists.IsByApi"]="Report, Referred Procedure Tracking",//Supply Usage and Laser Labels are open still
 			["ControlTreat.IsReadThroughApi"]="Treatment Plan, a patient as the module shows them",

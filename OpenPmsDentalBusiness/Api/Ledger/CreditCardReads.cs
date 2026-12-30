@@ -9,7 +9,7 @@ using OpenPmsDentalBusiness.VendorDirect;
 
 namespace OpenPmsDentalBusiness.Api.Ledger {
 	public static class CreditCardReads {
-		///<summary>FALLBACK until getPatient says what a template needs of a patient (docs/port-notes/READS-APPT-LISTS.md). As CreditCards.GetMonthlyCardsOnFile, in the order in which the cards were entered. Throws ApiException, also for a user without the Account Module: the text must not say that there is no card.</summary>
+		///<summary>For a statement's e-mail and a program link; an e-mail template has MessageFacts. As CreditCards.GetMonthlyCardsOnFile, in the order in which the cards were entered. Throws ApiException, also for a user without the Account Module: the text must not say that there is no card.</summary>
 		public static string GetMonthlyCardsOnFile(long patNum) {
 			SavedCardList savedCardList=LedgerCalls.GetSession().Send<SavedCardList>(new ApiCall(ApiOperations.ListCreditCards) {
 				Query=new[] { KeyValuePair.Create("PatNum",patNum.ToString(CultureInfo.InvariantCulture)) } }).Value!;

@@ -1284,7 +1284,7 @@ namespace OpenPmsDentalBusiness {
 		///<summary>Replaces all patient fields in the given message with the given patient's information.  Returns the resulting string.
 		///Replaces: [FName], [LName], [LNameLetter], [NameF], [NameFL], [PatNum], 
 		///[ChartNumber], [HmPhone], [WkPhone], [WirelessPhone], [ReferredFromProvNameFL], etc.</summary>
-		public static string ReplacePatient(string message,Patient pat,EmailType emailType=EmailType.Regular,bool isLast=true) {
+		public static string ReplacePatient(string message,Patient pat,EmailType emailType=EmailType.Regular,bool isLast=true,MessageFacts messageFacts=null) {
 			if(pat==null) {
 				return message;
 			}
@@ -1324,14 +1324,15 @@ namespace OpenPmsDentalBusiness {
 			ReplaceTags.ReplaceOneTag(template,"[State]",pat.State,emailType);
 			ReplaceTags.ReplaceOneTag(template,"[Zip]",pat.Zip,emailType);
 			if(message.Contains("[MonthlyCardsOnFile]")) {//Only make the db call if the tag is used.
-				ReplaceTags.ReplaceOneTag(template,"[MonthlyCardsOnFile]",CreditCards.GetMonthlyCardsOnFile(pat.PatNum),emailType);
+				ReplaceTags.ReplaceOneTag(template,"[MonthlyCardsOnFile]",messageFacts!=null ? messageFacts.MonthlyCardsOnFile : CreditCards.GetMonthlyCardsOnFile(pat.PatNum),emailType);
 			}
 			ReplaceTags.ReplaceOneTag(template,"[PatientTitle]",pat.Title,emailType);
 			ReplaceTags.ReplaceOneTag(template,"[PatientMiddleInitial]",pat.MiddleI,emailType);
 			ReplaceTags.ReplaceOneTag(template,"[PatientPreferredName]",pat.Preferred,emailType);
 			ReplaceTags.ReplaceOneTag(template,"[PrimaryProviderNameFLSuffix]",Providers.GetFormalName(pat.PriProv),emailType);
 			if(message.Contains("[ReferredFromProvNameFL]")) {
-				Referral patRef = Referrals.GetReferralForPat(pat.PatNum,Api.ProgramLinks.BridgeReads.GetRefAttaches(pat.PatNum));
+				Referral patRef=messageFacts!=null ? messageFacts.ListReferralsFrom.FirstOrDefault()
+					: Referrals.GetReferralForPat(pat.PatNum,Api.ProgramLinks.BridgeReads.GetRefAttaches(pat.PatNum));
 				if(patRef!=null) {
 					ReplaceTags.ReplaceOneTag(template,"[ReferredFromProvNameFL]",Patients.GetNameFL(patRef.LName,patRef.FName,"",""),emailType);
 				}
@@ -1355,14 +1356,14 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>Replaces all patient guarantor fields in the given message with the given patient's guarantor information.  Returns the resulting string.
 		///Replaces: [GuarantorPatnum], [GuarantorTitle], [GuarantorNameF], [GuarantorNameL], [GuarantorMiddleInitial],etc.</summary>
-		public static string ReplaceGuarantor(string message,Patient pat,EmailType emailType=EmailType.Regular,bool isLast=true) {
+		public static string ReplaceGuarantor(string message,Patient pat,EmailType emailType=EmailType.Regular,bool isLast=true,MessageFacts messageFacts=null) {
 			if(pat==null) {
 				return message;
 			}
 			if(!message.Contains("[Guarantor")) {//Only ask when a tag is used.
 				return ReplaceTags.Finish(message,isLast);
 			}
-			Patient guar=Api.ProgramLinks.BridgeReads.GetPatient(pat.Guarantor)??new Patient();//gone: nothing stands in the places of its tags, not the tags themselves
+			Patient guar=(messageFacts!=null ? messageFacts.Guarantor : Api.ProgramLinks.BridgeReads.GetPatient(pat.Guarantor))??new Patient();//gone: nothing stands in the places of its tags, not the tags themselves
 			string retVal=message;
 			retVal=ReplaceTags.ReplaceExactTag(retVal,"[GuarantorPatNum]",(guar.PatNum==0 ? "" : guar.PatNum.ToString()),emailType);
 			retVal=ReplaceTags.ReplaceExactTag(retVal,"[GuarantorTitle]",guar.Title??"",emailType);

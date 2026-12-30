@@ -33,8 +33,29 @@ namespace ApiTrialTests.Reads {
 					.Append(new ReadCase("several patients",() => Recalls.GetList(listPatNums)) { Rules=GetRules<Recall>("") })
 					.Append(new ReadCase("several recalls",() => Recalls.GetMultRecalls(listRecallNums)) { Rules=GetRules<Recall>("") });
 			} };
+			//Needs a service from 01ddcee on (Parts=MessageFacts). Every field of a template that is not of the patient's own record, filled in either way.
+			yield return new ReadTrial("E-mail template, what it says of a patient") { Operations=new[] { ApiOperations.GetPatient },
+				Rights=new[] { EnumPermType.FamilyModule,EnumPermType.AppointmentsModule,EnumPermType.ChartModule,EnumPermType.AccountModule,EnumPermType.TPModule },
+				Cases=x => x.GetNums("(SELECT PatNum FROM appointment WHERE AptStatus="+(int)ApptStatus.Scheduled+" AND AptDateTime>NOW() ORDER BY AptNum DESC LIMIT "+COUNT+") UNION (SELECT PatNum FROM recall ORDER BY RecallNum DESC LIMIT "+COUNT
+					+") UNION (SELECT PatNum FROM creditcard ORDER BY CreditCardNum DESC LIMIT "+COUNT+") UNION (SELECT PatNum FROM refattach WHERE RefType="+(int)ReferralType.RefFrom+" ORDER BY RefAttachNum DESC LIMIT "+COUNT+")")
+					.Select(y => new ReadCase("PatNum "+y,() => FillTemplate(y,null),() => FillTemplate(y,OpenPmsDentalBusiness.Api.PatientsArea.MessageFactReads.Read(y)))) };
 			yield return new ReadTrial("Monthly cards on file") { Covers=new[] { "CreditCards.GetMonthlyCardsOnFile" },Operations=new[] { ApiOperations.ListCreditCards },Rights=new[] { EnumPermType.AccountModule },
 				Cases=x => x.GetNums("SELECT DISTINCT PatNum FROM creditcard ORDER BY PatNum DESC LIMIT "+COUNT).Select(y => new ReadCase("PatNum "+y,() => CreditCards.GetMonthlyCardsOnFile(y))) };
+		}
+
+		private static string FillTemplate(long patNum,MessageFacts? messageFacts) {
+			OpenPmsDentalBusiness.Patient patient=Patients.GetPat(patNum);
+			Appointment? appointmentNext=messageFacts!=null ? messageFacts.AppointmentNext : Appointments.GetFutureSchedApts(patNum).FirstOrDefault();
+			string text=Patients.ReplacePatient("[MonthlyCardsOnFile]|[ReferredFromProvNameFL]|",patient,messageFacts:messageFacts)
+				+Patients.ReplaceGuarantor("[GuarantorPatNum]|[GuarantorTitle]|[GuarantorNameF]|[GuarantorNameL]|[GuarantorMiddleInitial]|[GuarantorHmPhone]|[GuarantorWkPhone]|[GuarantorAddress]|[GuarantorAddress2]|[GuarantorCity]"
+					+"|[GuarantorState]|[GuarantorZip]|",patient,messageFacts:messageFacts)
+				+Family.ReplaceFamily("[FamilyList]|",patient,messageFacts:messageFacts)
+				+Appointments.ReplaceAppointment("[ApptDate]|[ApptTime]|[ApptDayOfWeek]|[ProvName]|[ProvAbbr]|[ApptTimeAskedArrive]|[ApptProcsList]|",appointmentNext,messageFacts:messageFacts)
+				+Recalls.ReplaceRecall("[DueDate]|",patient,messageFacts:messageFacts);
+			foreach(string which in new[] { "Initial","MostRecent" }) {
+				text+=Referrals.ReplaceRefProvider(string.Join("|",new[] { "ReferralNum","NameF","NameL","Phone","Address","Address2","City","State","Zip" }.Select(x => "[ReferredFromProv"+which+x+"]"))+"|",patient,messageFacts:messageFacts);
+			}
+			return text;
 		}
 
 		///<summary>columnsOrder: what the program's question sorts by; "" when it asks for no order.</summary>

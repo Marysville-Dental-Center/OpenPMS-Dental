@@ -730,10 +730,12 @@ namespace OpenPmsDental {
 			string subjectFilled="";
 			string bodyFilled="";
 			bool isFilled=EmailReadsL.TryRead(FindForm(),() => {
-				Appointment aptNext=Appointments.GetFutureSchedApts(_patNum).FirstOrDefault();//next sched appt. If none, null.
+				MessageFacts messageFacts=OpenPmsDentalBusiness.Api.PatientsArea.MessageFactReads.IsOn() && _patNum!=0 ? OpenPmsDentalBusiness.Api.PatientsArea.MessageFactReads.Read(_patNum)
+					: null;//one question for all that follows
+				Appointment aptNext=messageFacts!=null ? messageFacts.AppointmentNext : Appointments.GetFutureSchedApts(_patNum).FirstOrDefault();//next sched appt. If none, null.
 				Clinic clinic=Clinics.GetClinic(_clinicNum);
-				subjectFilled=ReplaceTemplateFields(subject,_patient,aptNext,clinic);
-				bodyFilled=ReplaceTemplateFields(bodyText,_patient,aptNext,clinic,emailType);
+				subjectFilled=ReplaceTemplateFields(subject,_patient,aptNext,clinic,messageFacts:messageFacts);
+				bodyFilled=ReplaceTemplateFields(bodyText,_patient,aptNext,clinic,emailType,messageFacts);
 			});
 			if(!isFilled) {
 				return;//said; the message is as it was
@@ -746,15 +748,15 @@ namespace OpenPmsDental {
 		}
 
 		///<summary></summary>
-		public static string ReplaceTemplateFields(string templateText,Patient pat,Appointment aptNext,Clinic clinic,EmailType emailType=EmailType.Regular) {
+		public static string ReplaceTemplateFields(string templateText,Patient pat,Appointment aptNext,Clinic clinic,EmailType emailType=EmailType.Regular,MessageFacts messageFacts=null) {
 			//patient information
-			templateText=Patients.ReplacePatient(templateText,pat,emailType,isLast:false);
+			templateText=Patients.ReplacePatient(templateText,pat,emailType,isLast:false,messageFacts);
 			//Guarantor Information
-			templateText=Patients.ReplaceGuarantor(templateText,pat,emailType,isLast:false);
+			templateText=Patients.ReplaceGuarantor(templateText,pat,emailType,isLast:false,messageFacts);
 			//Family Information
-			templateText=Family.ReplaceFamily(templateText,pat,emailType,isLast:false);
+			templateText=Family.ReplaceFamily(templateText,pat,emailType,isLast:false,messageFacts);
 			//Next Scheduled Appointment Information
-			templateText=Appointments.ReplaceAppointment(templateText,aptNext,emailType,isLast:false); //handles null nextApts.
+			templateText=Appointments.ReplaceAppointment(templateText,aptNext,emailType,isLast:false,messageFacts); //handles null nextApts.
 			//Currently Logged in User Information
 			templateText=ReplaceTags.ReplaceUser(templateText,Security.CurUser,emailType,isLast:false);
 			//Clinic Information
@@ -762,9 +764,9 @@ namespace OpenPmsDental {
 			//Misc Information
 			templateText=ReplaceTags.ReplaceMisc(templateText,emailType,isLast:false);
 			//Referral Information
-			templateText=Referrals.ReplaceRefProvider(templateText,pat,emailType,isLast:false);
+			templateText=Referrals.ReplaceRefProvider(templateText,pat,emailType,isLast:false,messageFacts);
 			//Recall Information
-			return ReplaceTags.Finish(Recalls.ReplaceRecall(templateText,pat,emailType,isLast:false));
+			return ReplaceTags.Finish(Recalls.ReplaceRecall(templateText,pat,emailType,isLast:false,messageFacts));
 		}
 
 		///<summary>Accepts a list of MIME parts and parses it for paths, htmls and other key factors. It will test that the resulting parts
