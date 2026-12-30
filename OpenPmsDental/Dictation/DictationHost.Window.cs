@@ -233,11 +233,26 @@ namespace OpenPmsDental {
 					return prompt;
 				}
 			}
-			string promptNew=_parts.FuncReadPrompt(provNum);
-			lock(_dictPrompts) {
-				_dictPrompts[provNum]=promptNew;
+			Func<ApiSession>? funcSession=_funcSession;
+			bool hasPracticeTerms=_speechSetup?.HasPracticeTerms??false;
+			if(funcSession==null) {//signed out meanwhile
+				return "";
 			}
-			return promptNew;
+			lock(_lockTerms) {//two dictations that begin together ask once
+				List<string>? listTerms;
+				lock(_dictPrompts) {
+					listTerms=_listTerms;
+				}
+				listTerms??=_parts.FuncReadTerms(funcSession,hasPracticeTerms);
+				string promptNew=_parts.FuncReadPrompt(provNum,listTerms);
+				lock(_dictPrompts) {
+					if(ReferenceEquals(funcSession,_funcSession)) {//else the next sign-in asks for its own
+						_listTerms=listTerms;
+						_dictPrompts[provNum]=promptNew;
+					}
+				}
+				return promptNew;
+			}
 		}
 
 		///<summary>Starts a dictation into a note box. provNumPressed: the provider whose worn button was pressed, 0 for Dictate on the screen.</summary>

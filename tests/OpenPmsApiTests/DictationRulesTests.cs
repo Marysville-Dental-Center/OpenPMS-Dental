@@ -86,6 +86,28 @@ namespace OpenPmsApi.Tests {
 
 		#region The prompt
 		[TestMethod]
+		public void PracticeTerms_AreAskedOfTheApi_OrThereAreNone_NeverOfTheDatabase() {
+			using DictationRig rig=new DictationRig();
+			Set(rig,true,@"\\server\share");
+			Assert.IsTrue(Read(rig).HasPracticeTerms);
+			ApiRouting.FuncIsReadRoutedOverride=x => true;
+			try {
+				rig.Server.ClearRequests();
+				CollectionAssert.AreEqual(new[] { "PFM","Comp" },SpeechPrompt.ReadTerms(() => rig.Session,true));
+				Assert.AreEqual(1,rig.Server.GetRequests().Count);
+				rig.Fake.HasPracticeTerms=false;
+				Assert.IsFalse(Read(rig).HasPracticeTerms);
+				rig.Server.ClearRequests();
+				Assert.AreEqual(0,SpeechPrompt.ReadTerms(() => rig.Session,false).Count);
+				Assert.AreEqual(0,rig.Server.GetRequests().Count);
+				Assert.AreEqual(0,SpeechPrompt.ReadTerms(() => throw new ApiUnavailableException("getSpeechTranscriber","The OpenPMS API did not answer."),true).Count,"A dictation goes on without them.");
+			}
+			finally {
+				ApiRouting.FuncIsReadRoutedOverride=null;
+			}
+		}
+
+		[TestMethod]
 		public void Prompt_Bounded_TheMostUsedLast_NothingOfThePatient() {
 			List<string> listTerms=Enumerable.Range(1,80).Select(x => "Term"+x.ToString("00",CultureInfo.InvariantCulture)).ToList();
 			listTerms.Insert(1,"TERM01");

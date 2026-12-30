@@ -278,6 +278,8 @@ namespace ApiTrialTests.Reads {
 				.Concat(Each(x,"alertsub","UserNum",y => AlertSubs.GetAllForUser(y,0),"headquarters")));
 			yield return Make("CareCredit's numbers",ApiOperations.ListCareCreditMerchants,new[] { "CareCredit.GetMerchantStateByProv","ProviderClinics.GetProvNumsWithCareCreditMerchantNums" },x =>
 				Each(x,"providerclinic","ProvNum",y => CareCredit.GetMerchantStateByProv(y,0).ToString()).Concat(EachClinic(x,y => ProviderClinics.GetProvNumsWithCareCreditMerchantNums(y).OrderBy(z => z).ToList())));
+			yield return Make("the practice's terms for a dictation",ApiOperations.GetSpeechTranscriber,new[] { "SpeechPrompt.ReadTerms" },x => new[] { Ask("the terms, in their order",
+				() => OpenPmsDentalBusiness.Api.Speech.SpeechPrompt.ReadTerms(ApiConnection.GetSession,hasPracticeTerms:true)) });
 			#endregion Counts, uses and lists of their own
 		}
 

@@ -65,10 +65,26 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 			return text.Length<=maxLength ? text : text.Substring(0,maxLength).TrimEnd();
 		}
 
-		///<summary>The prompt of this practice for a provider (0: no name in it), read from the database. Call it on a background thread, once per sign-in
-		///and provider.</summary>
-		public static string ReadForPractice(long provNum) {
-			List<string> listTerms=ProcedureCodes.GetAbbrsMostUsed(DateTime.Today.AddDays(-DaysCounted),CountTerms);
+		///<summary>The practice's own terms, the most used first. Call it on a background thread, once per sign-in. Through the OpenPMS API (API-READS) none when it doesn't answer them (hasPracticeTerms,
+		///SpeechSetup.HasPracticeTerms) or not now: a dictation goes on without them.</summary>
+		public static List<string> ReadTerms(Func<ApiSession> funcSession,bool hasPracticeTerms) {
+			if(!ApiRouting.IsReadRouted(ApiArea.Procedures)) {
+				return ProcedureCodes.GetAbbrsMostUsed(DateTime.Today.AddDays(-DaysCounted),CountTerms);
+			}
+			if(!hasPracticeTerms) {
+				return new List<string>();
+			}
+			try {
+				return new SpeechClient(funcSession).GetPracticeTerms();
+			}
+			catch(ApiException ex) {
+				ApiLog.Write("Dictation: the practice's terms could not be read: "+ex.ToLogLine());
+				return new List<string>();
+			}
+		}
+
+		///<summary>The prompt of this practice for a provider (0: no name in it). listTerms: ReadTerms.</summary>
+		public static string BuildForPractice(long provNum,List<string> listTerms) {
 			string providerName=provNum==0 ? "" : Providers.GetFormalName(provNum);
 			return Build(listTerms,providerName,(ToothNumberingNomenclature)PrefC.GetInt(PrefName.UseInternationalToothNumbers));
 		}

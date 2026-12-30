@@ -51,7 +51,8 @@ namespace OpenPmsDental {
 				//As saved: a procedure attached in the note's window since is in the note's prompt once the note is saved (AUTONOTE-PROCS, section 3).
 				FuncReadProcedures=x => x.ProcNum==0 ? new List<Procedure>() : AutoNoteProcedures.GetProceduresForNote(x.ProcNum),
 				FuncReadAssistants=x => new ApiSettingsClient(x,ApiConnection.ETags).ListReviewAssistants(out _),
-				FuncReadPrompt=SpeechPrompt.ReadForPractice,
+				FuncReadTerms=SpeechPrompt.ReadTerms,
+				FuncReadPrompt=SpeechPrompt.BuildForPractice,
 				Events=new DictationEvents(ApiConnection.GetEvents,DictationInvoke),
 				FuncSubscribeSettings=x => ApiConnection.GetEvents()?.Subscribe(SpeechClient.EventSettings,listEvents => x(),null,DictationInvoke),
 				FuncSoundOutput=() => new NAudioSoundOutput(),

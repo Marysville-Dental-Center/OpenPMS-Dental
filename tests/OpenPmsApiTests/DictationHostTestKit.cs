@@ -341,6 +341,8 @@ namespace OpenPmsApi.Tests {
 				: throw new ApiException(ApiOperations.CreateAuthSession.OperationId,0,"signed_out","","The sign-in ended.");
 		}
 
+		public int CountTermsRead { get; private set; }
+
 		public DictationHostRig(IDictationDesk? dictationDesk=null,IDictationRecords? dictationRecords=null) {
 			Setup=SpeechSetup.ForTests(Rig.MakeFolder());
 			_apiSessionNow=Rig.Session;
@@ -358,7 +360,15 @@ namespace OpenPmsApi.Tests {
 					Assert.IsTrue(Rig.IsInBackground,"The database is asked off the UI thread.");
 					return IsHoldToTalk;
 				},
-				FuncReadPrompt=x => Rig.Prompt,
+				FuncReadTerms=(funcSession,hasPracticeTerms) => {
+					Assert.IsTrue(Rig.IsInBackground,"The database or the API is asked off the UI thread.");
+					CountTermsRead++;
+					return new List<string> { "PFM" };
+				},
+				FuncReadPrompt=(provNum,listTerms) => {
+					Assert.AreEqual("PFM",string.Join(",",listTerms));
+					return Rig.Prompt;
+				},
 				FuncReadDraftChoice=x => {
 					Assert.IsTrue(Rig.IsInBackground,"The database is asked off the UI thread.");
 					return DraftChoice;

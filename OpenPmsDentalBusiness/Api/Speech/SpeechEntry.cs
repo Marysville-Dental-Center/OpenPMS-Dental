@@ -39,6 +39,8 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		public DictationFolder? Folder { get; private set; }
 		public int RetentionDays { get; private set; }=DefaultRetentionDays;
 		public bool HasTranscriber { get; private set; }
+		///<summary>The API answers the practice's own terms for the prompt.</summary>
+		public bool HasPracticeTerms { get; private set; }
 		public bool HasDevices { get; private set; }
 		public bool HasSpeakingProvider { get; private set; }
 		///<summary>SCRIBE-5b: live phrases are served, so the Perio Chart can be charted by voice through the transcription computer.</summary>
@@ -107,6 +109,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 			SpeechSetup speechSetup=new SpeechSetup(SpeechState.TurnedOff);
 			speechSetup.HasTranscriber=ApiRouting.IsServed(systemCapabilities,new[] { ApiOperations.GetSpeechTranscriber.OperationId })
 				&& ApiRouting.IsFeatureServed(systemCapabilities,SpeechClient.ResourceTranscriber,SpeechClient.FeatureTranscriberState);
+			speechSetup.HasPracticeTerms=ApiRouting.IsFeatureServed(systemCapabilities,SpeechClient.ResourceTranscriber,SpeechClient.FeaturePracticeTerms);
 			speechSetup.HasDevices=ApiRouting.IsServed(systemCapabilities,new[] { ApiOperations.ListSpeechDevices.OperationId });
 			speechSetup.HasSpeakingProvider=ApiRouting.IsFeatureServed(systemCapabilities,SpeechClient.ResourceJobs,SpeechClient.FeatureSpeakingProvider);
 			speechSetup.HasPhrases=ApiRouting.IsServed(systemCapabilities,new[] { ApiOperations.TranscribeSpeechPhrase.OperationId });

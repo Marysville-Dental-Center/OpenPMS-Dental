@@ -27,6 +27,7 @@ namespace OpenPmsApi.Tests {
 		private int _devicesVersion=1;
 		public List<SpeechJob> ListJobs { get; }=new List<SpeechJob>();
 		public List<SpeechDevice> ListDevices { get; private set; }=new List<SpeechDevice>();
+		public bool HasPracticeTerms { get; set; }=true;
 		public SpeechTranscriber Transcriber { get; }=new SpeechTranscriber { State="Ready",Device="Gpu",DeviceName="Example GPU",Model="large-v3-q5_0" };
 		///<summary>An API of before 2026-12-21 when false: no transcriber, devices or speaking provider.</summary>
 		public bool IsNewer { get; set; }=true;
@@ -150,7 +151,7 @@ namespace OpenPmsApi.Tests {
 					}
 				}
 				systemPart.Resources.Add(new SystemPartResourcesItem { Path="/speech/transcriber",Since="1.0",Operations=new List<string> { "getSpeechTranscriber" },
-					Features=new List<string> { "TranscriberState" } });
+					Features=HasPracticeTerms ? new List<string> { "TranscriberState","PracticeTerms" } : new List<string> { "TranscriberState" } });
 				systemPart.Resources.Add(new SystemPartResourcesItem { Path="/speech/devices",Since="1.0",
 					Operations=new List<string> { "listSpeechDevices","setSpeechDevices" } });
 				systemPart.Resources.Add(new SystemPartResourcesItem { Path="/speech/phrases",Since="1.0",
@@ -218,6 +219,7 @@ namespace OpenPmsApi.Tests {
 				ListCalls.Add(method+" "+path);
 				if(path=="/speech/transcriber" && IsNewer) {
 					Transcriber.ServerDateTime=DateTimeOffset.UtcNow;
+					Transcriber.PracticeTerms=recordedRequest.PathAndQuery.Contains("PracticeTerms=true",StringComparison.Ordinal) ? new List<string> { "PFM","Comp" } : null;
 					return FakeApiServer.Json(200,Transcriber);
 				}
 				if(path=="/speech/phrases" && method=="POST" && IsNewer) {

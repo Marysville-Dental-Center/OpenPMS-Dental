@@ -42,6 +42,8 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		public const string ResourceTranscriber="/speech/transcriber";
 		public const string FeatureSpeakingProvider="SpeakingProvider";
 		public const string FeatureTranscriberState="TranscriberState";
+		///<summary>On ResourceTranscriber: the practice's own terms are answered when asked for.</summary>
+		public const string FeaturePracticeTerms="PracticeTerms";
 		public const string EventsJobs="speech.job.*";
 		public const string EventTranscriber="speech.transcriber.changed";
 		public const string EventDevices="speech.devices.updated";
@@ -193,6 +195,12 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		#region The transcription computer
 		public SpeechTranscriber GetTranscriber(bool isBackground=false) {
 			return _funcSession().Send<SpeechTranscriber>(new ApiCall(ApiOperations.GetSpeechTranscriber) { IsBackground=isBackground }).Value!;
+		}
+
+		///<summary>The abbreviations of the procedure codes completed most often, the most used first. Only with FeaturePracticeTerms; once per sign-in, as they are counted anew each time.</summary>
+		public List<string> GetPracticeTerms() {
+			return _funcSession().Send<SpeechTranscriber>(new ApiCall(ApiOperations.GetSpeechTranscriber) {
+				Query=new List<KeyValuePair<string,string>> { KeyValuePair.Create(FeaturePracticeTerms,"true") } }).Value!.PracticeTerms??new List<string>();
 		}
 
 		///<summary>The counts of the queue (Items and AudioToDelete are empty for staff).</summary>

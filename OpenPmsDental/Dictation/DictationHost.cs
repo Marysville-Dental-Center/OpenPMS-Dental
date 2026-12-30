@@ -25,6 +25,9 @@ namespace OpenPmsDental {
 		private readonly IDictationDesk _desk;
 		private readonly List<IDictationNotePlace> _listPlaces=new List<IDictationNotePlace>();
 		private readonly Dictionary<long,string> _dictPrompts=new Dictionary<long,string>();
+		///<summary>The practice's own terms, asked for once in a sign-in; null before. Locked with _dictPrompts.</summary>
+		private List<string>? _listTerms;
+		private readonly object _lockTerms=new object();
 		///<summary>The jobs whose note was saved: gone from the counts at once, whatever the API still says of them.</summary>
 		private readonly HashSet<long> _hashSetAccepted=new HashSet<long>();
 		private readonly Queue<DictationUnsent> _queueOffered=new Queue<DictationUnsent>();
@@ -273,6 +276,7 @@ namespace OpenPmsDental {
 			_provNumUser=0;
 			lock(_dictPrompts) {
 				_dictPrompts.Clear();
+				_listTerms=null;
 			}
 			_dictNames.Clear();
 			_dictWheres.Clear();

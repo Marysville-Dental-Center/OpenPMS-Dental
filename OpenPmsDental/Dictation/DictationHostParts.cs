@@ -162,8 +162,10 @@ namespace OpenPmsDental {
 		public Func<DictationTarget,DictationDraftRequest> FuncListRequest { get; set; }=DictationDraftRequest.ForList;
 		///<summary>Who may review for whom, with the sign-in's session. In the background.</summary>
 		public Func<Func<ApiSession>,List<SpeechReviewAssistant>> FuncReadAssistants { get; set; }=x => new List<SpeechReviewAssistant>();
-		///<summary>SpeechPrompt.ReadForPractice of a provider. In the background; kept for the sign-in.</summary>
-		public Func<long,string> FuncReadPrompt { get; set; }=x => "";
+		///<summary>SpeechPrompt.ReadTerms, with the sign-in's session. In the background; kept for the sign-in.</summary>
+		public Func<Func<ApiSession>,bool,List<string>> FuncReadTerms { get; set; }=(funcSession,hasPracticeTerms) => new List<string>();
+		///<summary>SpeechPrompt.BuildForPractice of a provider, with these terms. In the background; kept for the sign-in.</summary>
+		public Func<long,List<string>,string> FuncReadPrompt { get; set; }=(provNum,listTerms) => "";
 		public IDictationEvents? Events { get; set; }
 		///<summary>Calls the action, on the UI thread, when the practice's speech settings changed; null with no event stream.</summary>
 		public Func<Action,IDisposable?> FuncSubscribeSettings { get; set; }=x => null;

@@ -522,6 +522,21 @@ namespace OpenPmsApi.Tests {
 		}
 
 		[TestMethod]
+		public void Prompt_ThePracticesTerms_AreReadOnceInASignIn() {
+			using DictationHostRig rig=new DictationHostRig();
+			rig.WearDevices();
+			for(int signIn=1;signIn<=2;signIn++) {
+				rig.Host.Start();
+				for(int i=0;i<2;i++) {
+					rig.Host.Dictate(new FakeNotePlace(DictationHostRig.GroupNote()));
+					rig.Host.Dictate(new FakeNotePlace(DictationHostRig.GroupNote()));
+				}
+				rig.Host.Stop();
+				Assert.AreEqual(signIn,rig.CountTermsRead);
+			}
+		}
+
+		[TestMethod]
 		public void Privacy_NoPatientOrTextInTheLogOrAFileName() {
 			using DictationHostRig rig=new DictationHostRig();
 			rig.WearDevices();
