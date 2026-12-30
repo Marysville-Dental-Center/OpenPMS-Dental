@@ -137,7 +137,7 @@ A comparison of two results can't show this, so `ListsFollowed` runs the program
 | The stream is opened with another series | no `reset`; a second one; a list held that is not asked for again, or more than once |
 | In every answer | a list left out; an answer older than the one before. Neither may take rows away |
 
-Run it alone with `-Areas Reads -Action stream`.
+Run it alone with `-Areas Reads -Action stream`. It ran against the service without a fault on 2026-12-29.
 
 ## Rows that point at something gone
 
@@ -153,10 +153,9 @@ Incomplete Procedure Notes has no money: it lists notes that staff still have to
 
 ## Open
 
-- **The reports and Select Insurance Plan against the service.** Through the stand-in ran Adjustments and Select Insurance Plan, the other reports direct against direct only; none of them ran against the service yet.
-- **The reports of groups 3 to 5** ran direct against direct only, and nobody shares an e-mail address in the made-up data, as the table's key allows none. **Of the first 17** what needs other users or settings: a user with only their own provider, Net Production Detail by the other dates of the write-offs, Procedures Overpaid of one patient.
+- **One complete run against the service.** The reads of the insurance windows and the 17 reports of groups 1 and 2 agree with it (2026-12-29): the reports with clinics (346 cases) and without (340), by the four users, and for a user with only their own provider (89). That was one run for each report.
+- **The reports of groups 3 to 5** ran direct against direct only, and nobody shares an e-mail address in the made-up data, as the table's key allows none.
 - **The complete run against the service's next build,** with rows for the 39 reads that had none, and for showing a Social Security number, which the data had nothing for.
-- **The lists while the event stream runs,** against a build that names the feature `Position` in its capabilities. 5b0aa0ed does not, so the program does not ask for it, and that run stopped there.
 - The stand-in's appointments have no procedures, insurance or laboratory cases, so its run does not show their columns filled; `FB2Tests/AppointmentPeriodCompareTests` does, and the kit's data have them.
 
 ## D. Differences that stay
@@ -170,3 +169,4 @@ Found by ReadTrial, each allowed there by a line that names this section.
 | A clinic of -1 in an old row (`ClinicNum`), of an appointment or a patient | -1 | 0, no clinic; there is no clinic -1 |
 | Select Patient, the `age` of somebody whose birth date lies in the future | staff see -2 | staff see 0; the birth date itself is the same in both |
 | The practice's own "Location ID" of XDR in the list of program link settings, for a user limited to clinics | in the list | not in it: such a user neither sees nor changes the practice's (decided 2026-12-22) |
+| Treatment Plan, a saved plan whose decline was stored without its day and without the plan chosen instead (`IsDeclined`) | declined | not declined: the answer tells a decline by these two. Only the API stores declines, and always with the day |

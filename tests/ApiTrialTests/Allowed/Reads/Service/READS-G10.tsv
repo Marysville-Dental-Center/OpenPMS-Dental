@@ -6,3 +6,4 @@ Schedule, the day as the module shows it	Value	result.Appointments	contactMethod
 Schedule, the day as the module shows it	Value	result.Appointments	GuarNum		0	READS-G10 D
 Schedule, the day as the module shows it	Value	result.Appointments	ClinicNum	-1	0	READS-G10 D
 List ProgramProperties	Missing	result		*PropertyDesc=Location ID*	*	READS-G10 D
+Treatment Plan, a patient as the module shows them	Value	result.Plans	IsDeclined	true	false	READS-G10 D
