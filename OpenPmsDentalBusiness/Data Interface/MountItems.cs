@@ -49,16 +49,15 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),mountItem);
 				return;
 			}
-			string command="SELECT COUNT(*) FROM document WHERE MountItemNum="+POut.Long(mountItem.MountItemNum);
-			string count=Db.GetCount(command);
-			if(count!="0"){
+			bool isInDraft=GetDraft("MountItems.Delete",out Api.ImagesArea.MountLayoutDraft mountLayoutDraft);
+			if(mountItem.MountItemNum>0 && Documents.GetDocumentsForMountItems(new List<MountItem> { mountItem }).Any(x => x!=null)) {
 				throw new ApplicationException(Lans.g("MountItems","Not allowed to delete a MountItem that has an attached image."));
 			}
-			if(GetDraft("MountItems.Delete",out Api.ImagesArea.MountLayoutDraft mountLayoutDraft)) {
+			if(isInDraft) {
 				mountLayoutDraft.Delete(mountItem);
 				return;
 			}
-			command="DELETE FROM mountitem WHERE MountItemNum='"+POut.Long(mountItem.MountItemNum)+"'";
+			string command="DELETE FROM mountitem WHERE MountItemNum='"+POut.Long(mountItem.MountItemNum)+"'";
 			Db.NonQ(command);
 			MountItemGuides.DeleteForMountItem(mountItem.MountItemNum);//the slot's camera guide
 		}

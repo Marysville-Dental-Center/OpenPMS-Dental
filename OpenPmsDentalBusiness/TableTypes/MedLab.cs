@@ -149,7 +149,8 @@ namespace OpenPmsDentalBusiness {
 				if(this.ResultStatus==ResultStatus.P) {
 					return true;
 				}
-				List<MedLabResult> listResults=MedLabResults.GetForLab(this.MedLabNum);
+				//A report read through the OpenPMS API has its results. A copy: the older ones are taken out.
+				List<MedLabResult> listResults=_listMedLabResults!=null ? new List<MedLabResult>(_listMedLabResults) : MedLabResults.GetForLab(this.MedLabNum);
 				//loop through backward and only keep the most final/most recent result
 				for(int i=listResults.Count-1;i>-1;i--) {
 					if(i==0) {

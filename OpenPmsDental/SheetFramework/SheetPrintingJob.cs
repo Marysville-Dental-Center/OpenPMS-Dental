@@ -71,6 +71,9 @@ namespace OpenPmsDental {
 				//This should never get hit.  This line of code is here just in case I forgot to update a random spot in our code.
 				//Worst case scenario we will end up calling the database a few extra times for the same data set.
 				//It use to call this method many, many times so anything is an improvement at this point.
+				if(OpenPmsDentalBusiness.Api.ApiRouting.IsReadInThisBuild(OpenPmsDentalBusiness.Api.ApiArea.Statements)) {//the OpenPMS API makes them
+					throw new InvalidOperationException("A statement's account comes from who prints it.");
+				}
 				if(stmt.SuperFamily!=0 || stmt.LimitedCustomFamily!=EnumLimitedCustomFamily.None) {
 					_dataSet=AccountModules.GetSuperFamAccount(stmt,doShowHiddenPaySplits:stmt.IsReceipt);
 				}

@@ -19,6 +19,21 @@ namespace BIMGTests {
 			Assert.IsTrue(ImageCopyRules.MustDrawForCopy(document,includeDrawings:false),message+" (Copy without drawings)");
 		}
 
+		///<summary>READS-IMAGES: a display read through the OpenPMS API has the drawings already, and no database is asked.</summary>
+		[TestMethod]
+		public void MustDrawForCopy_WithTheDrawingsOfTheDisplay_AsWithThoseOfTheDatabase() {
+			Document document=MakeDocument("x.jpg");
+			document.DocNum=5;
+			ImageDraw[] arrayOther={ new ImageDraw { DocNum=6 } };
+			ImageDraw[] arrayOwn={ new ImageDraw { DocNum=6 },new ImageDraw { DocNum=5 } };
+			Assert.IsFalse(ImageCopyRules.MustDrawForCopy(document,includeDrawings:false,arrayOther));
+			Assert.IsTrue(ImageCopyRules.MustDrawForCopy(document,includeDrawings:false,arrayOwn));
+			document.DegreesRotated=90;
+			Assert.IsTrue(ImageCopyRules.MustDrawForCopy(document,includeDrawings:true,arrayOther));
+			document.FileName="x.pdf";
+			Assert.IsFalse(ImageCopyRules.MustDrawForCopy(document,includeDrawings:true,arrayOwn),"No image: the file.");
+		}
+
 		[TestMethod]
 		public void MustDrawForCopy_EachViewEdit_BothCommandsDraw() {
 			Document document=MakeDocument("x.jpg");

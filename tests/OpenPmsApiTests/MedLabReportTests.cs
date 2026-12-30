@@ -193,6 +193,25 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("labelMessagePatient= hidden",listApi.Find(x => x.StartsWith("labelMessagePatient",StringComparison.Ordinal)));
 		}
 
+		///<summary>The foot of the printed report says whether it is final. The results are in the report, so nothing more is asked for, and the report keeps all of them.</summary>
+		[TestMethod]
+		public void WhetherAReportIsPreliminary_IsKnownFromItsResults() {
+			using Rig rig=new Rig(isApi:true);
+			rig.Practice.DictLists[PathReport]=x => MakeReport();
+			MedLabReportData medLabReportData=MedLabReportData.Read(_medLabNumFirst)!;
+			foreach(MedLab medLab in medLabReportData.MedLabs) {
+				medLab.ResultStatus=ResultStatus.F;
+				int count=medLab.ListMedLabResults.Count;
+				bool isPreliminary;
+				using(DataConnectionBase.DatabaseGuard.On()) {
+					isPreliminary=medLab.IsPreliminaryResult;
+				}
+				medLab.ListMedLabResults=null!;//read from the database
+				Assert.AreEqual(medLab.IsPreliminaryResult,isPreliminary);
+				Assert.AreEqual(medLab.ListMedLabResults.Count,count);
+			}
+		}
+
 		///<summary>For who has only the patient and the specimen: the patient's list says which report it is.</summary>
 		[TestMethod]
 		public void OneOrder_AndTheOrdersOfASpecimen_AreTheSame() {

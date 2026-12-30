@@ -882,7 +882,7 @@ Only used once in Imaging module.
 			ImageAccess imageAccess=Access;
 			List<(Image image,NodeObjTag nodeObjTag)> listThumbnails=_listThumbnails.FindAll(x => x.nodeObjTag.MountNum>0 || x.nodeObjTag.DocNum>0);
 			List<long> listDocNums=listThumbnails.FindAll(x => x.nodeObjTag.DocNum>0).Select(x => x.nodeObjTag.DocNum).ToList();
-			Lazy<Dictionary<long,Document>> lazyDocuments=new Lazy<Dictionary<long,Document>>(() => Documents.GetByNums(listDocNums).ToDictionary(x => x.DocNum));
+			Lazy<Dictionary<long,Document>> lazyDocuments=isReadThroughApi ? null : new Lazy<Dictionary<long,Document>>(() => Documents.GetByNums(listDocNums).ToDictionary(x => x.DocNum));
 			List<Func<System.Threading.CancellationToken,BitmapImage>> listLoads=new List<Func<System.Threading.CancellationToken,BitmapImage>>();
 			foreach((Image image,NodeObjTag nodeObjTag) in listThumbnails){
 				if(isReadThroughApi){

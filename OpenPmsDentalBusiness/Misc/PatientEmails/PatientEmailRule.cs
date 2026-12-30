@@ -104,6 +104,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod());
 			}
+			if(Api.PatientsArea.FamilyRows.IsOn()) {
+				return true;//the OpenPMS API applies the step when it is installed
+			}
 			string command="SELECT COUNT(*) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='patient' "
 				+"AND INDEX_NAME='"+SchemaVerifier.PortalActiveEmailIndex+"'";
 			return Db.GetLong(command)>0;
@@ -145,6 +148,9 @@ namespace OpenPmsDentalBusiness {
 			}
 			if(string.IsNullOrEmpty(email)) {
 				return null;
+			}
+			if(Api.PatientsArea.FamilyRows.IsOn()) {
+				return Api.PatientsArea.PatientSearches.FindByEmail(email).Where(x => x.PatNum!=patNumExclude && !IsExempt(x.PatStatus) && AreSame(x.Email,email)).OrderBy(x => x.PatNum).FirstOrDefault();
 			}
 			using MySqlConnection mySqlConnection=DbConnectionSecurity.NewMySqlConnection(DataConnection.GetCurrentConnectionString());
 			mySqlConnection.Open();

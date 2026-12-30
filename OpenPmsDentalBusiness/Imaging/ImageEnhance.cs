@@ -106,7 +106,7 @@ namespace OpenPmsDentalBusiness {
 			Document documentNew=documentOld.Copy();
 			documentNew.WindowingMin=document.WindowingMin;
 			documentNew.WindowingMax=document.WindowingMax;
-			ImageAdjustSettings imageAdjustSettings=documentShown!=null && Api.ImagesArea.ImagesCalls.IsOn() ? null : DocumentAdjusts.GetForDoc(document.DocNum)?.ToSettings();//the same before and after: only the window is saved
+			ImageAdjustSettings imageAdjustSettings=Api.ImagesArea.ImagesCalls.IsOn() ? null : DocumentAdjusts.GetForDoc(document.DocNum)?.ToSettings();//the same before and after: only the window is saved
 			return Save(documentNew,documentOld,imageAdjustSettings,imageAdjustSettings,documentOld.PatNum,patFolder);
 		}
 

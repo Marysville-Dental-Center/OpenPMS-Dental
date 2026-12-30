@@ -1,6 +1,7 @@
 // Copy and Copy without drawings in the Imaging module (Open Dental 25.2, backlog package B-IMG). The image window draws the picture; these rules
 // decide whether a single document is copied from its stored file or drawn first. Licensed under the GNU Affero General Public License, version 3 or
 // later. See LICENSE in the repository root.
+using System.Collections.Generic;
 
 namespace OpenPmsDentalBusiness {
 	///<summary>Rules for the Imaging module's two copy commands. Copy puts the image on the clipboard as it is shown, drawings included. Copy without
@@ -16,6 +17,11 @@ namespace OpenPmsDentalBusiness {
 		public static bool MustDrawForCopy(Document document,bool includeDrawings) {
 			//A DICOM file is always drawn: other programs that take a picture from the clipboard do not open the file.
 			return ImageHelper.HasImageBeenEdited(document) || (document!=null && ImageHelper.IsDicomPath(document.FileName));
+		}
+
+		///<summary>READS-IMAGES: the same with the drawings that the display has, so nothing is read.</summary>
+		public static bool MustDrawForCopy(Document document,bool includeDrawings,IEnumerable<ImageDraw> listImageDraws) {
+			return ImageHelper.HasImageBeenEdited(document,listImageDraws) || (document!=null && ImageHelper.IsDicomPath(document.FileName));
 		}
 
 		///<summary>The name of the temporary file a drawn copy puts on the clipboard, by what the file is: a JPG for a single image, a PNG for an image in

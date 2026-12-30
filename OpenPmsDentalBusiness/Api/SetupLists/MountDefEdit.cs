@@ -30,8 +30,15 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 			_mountDef=mountDef;
 			IsInMemory=SetupListsApi.IsOn();
 			if(IsInMemory && mountDef.MountDefNum!=0) {
-				_listMountItemDefs=MountItemDefs.GetForMountDef(mountDef.MountDefNum);
-				_dictGuides=MountItemDefGuides.GetForMountItemDefs(_listMountItemDefs.Select(x => x.MountItemDefNum).ToList()).ToDictionary(x => x.MountItemDefNum);
+				if(ApiRouting.IsReadRouted(ApiArea.SetupLists)) {//slots and guides are one answer
+					List<DbMountItemDefGuide> listMountItemDefGuides;
+					(_listMountItemDefs,listMountItemDefGuides)=MountDefReads.Read(mountDef.MountDefNum);
+					_dictGuides=listMountItemDefGuides.ToDictionary(x => x.MountItemDefNum);
+				}
+				else {
+					_listMountItemDefs=MountItemDefs.GetForMountDef(mountDef.MountDefNum);
+					_dictGuides=MountItemDefGuides.GetForMountItemDefs(_listMountItemDefs.Select(x => x.MountItemDefNum).ToList()).ToDictionary(x => x.MountItemDefNum);
+				}
 				_dictPlacesOld=GetPlaces();
 				_jsonObjectOld=MakeBody(null);
 			}

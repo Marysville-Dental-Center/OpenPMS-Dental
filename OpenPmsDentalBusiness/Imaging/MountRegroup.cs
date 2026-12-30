@@ -513,10 +513,9 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>Save as Single Image: re-reads the document and its mount item and refuses ("" on success, else the reason) when either
 		///changed. funcSizeBitmap gives the image's own pixel size, not turned, asked only when it has AI drawings in the mount.</summary>
-		public static string ApplySingle(Document documentSeen,string slotLabel,Func<Document,Size> funcSizeBitmap) {
+		public static string ApplySingle(Document documentSeen,string slotLabel,Func<Document,Size> funcSizeBitmap,long mountNum=0) {
 			if(ImagesCalls.IsOn()) {//MA-ROUTE-IMAGES: the API names the slot itself
-				MountItem? mountItemSeen=MountItems.GetOne(documentSeen.MountItemNum);
-				return mountItemSeen==null ? TextChangedElsewhere : TryRouted(() => MountSaves.TakeOut(mountItemSeen.MountNum,documentSeen,funcSizeBitmap));
+				return TryRouted(() => MountSaves.TakeOut(mountNum,documentSeen,funcSizeBitmap));
 			}
 			Document? documentNow=Documents.GetByNum(documentSeen.DocNum,doReturnNullIfNotFound:true);
 			if(!IsUnchanged(documentNow,documentSeen) || documentNow!.MountItemNum==0) {

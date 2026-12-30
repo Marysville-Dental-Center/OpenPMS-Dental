@@ -423,6 +423,11 @@ namespace OpenPmsDental {
 			AskViewAgain();
 		}
 
+		private bool MustDrawForCopy(Document document,bool includeDrawings) {
+			return IsReadThroughApi ? ImageCopyRules.MustDrawForCopy(document,includeDrawings,_imageViewDataShown?.ListImageDraws??Array.Empty<ImageDraw>())
+				: ImageCopyRules.MustDrawForCopy(document,includeDrawings);
+		}
+
 		///<summary>Null: no filter and no trim is stored.</summary>
 		private DocumentAdjust? GetAdjustStored(long docNum) {
 			return IsReadThroughApi ? _imageViewDataShown?.GetAdjust(docNum) : DocumentAdjusts.GetForDoc(docNum);

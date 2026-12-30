@@ -85,9 +85,9 @@ namespace BIMGTests {
 			Assert.AreEqual(0,Count(copy,"DrawDocument(g);"));
 			//A single document is copied from its stored file only when plain Copy would do so; otherwise both commands draw it into a bitmap (the
 			//drawn branch, which Copy without drawings also takes for a document whose only change is its drawings).
-			StringAssert.Contains(copy,"if(!ImageCopyRules.MustDrawForCopy(GetDocumentShowing(0),includeDrawings)) {");
+			StringAssert.Contains(copy,"if(!MustDrawForCopy(GetDocumentShowing(0),includeDrawings)) {");
 			Assert.AreEqual(0,Count(copy,"ImageHelper.HasImageBeenEdited("),"Plain Copy reaches HasImageBeenEdited through the rules.");
-			AssertBefore(copy,"if(!ImageCopyRules.MustDrawForCopy(GetDocumentShowing(0),includeDrawings)) {",
+			AssertBefore(copy,"if(!MustDrawForCopy(GetDocumentShowing(0),includeDrawings)) {",
 				"bitmapCopy=ImageHelper.CopyWithCropRotate(GetDocumentShowing(0),GetBitmapShowing(0));");
 			AssertBefore(copy,"bitmapCopy=ImageHelper.CopyWithCropRotate(GetDocumentShowing(0),GetBitmapShowing(0));","DrawDocument(g,includeDrawings);");
 			//PDFs and other files: the stored file, as plain Copy.

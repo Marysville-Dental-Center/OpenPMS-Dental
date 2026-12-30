@@ -71,7 +71,7 @@ namespace OpenPmsDental {
 
 		public Document Document => _document;
 		///<summary>READS-IMAGES: where the stored trim of a video comes from: the display's answer, where images are read through the OpenPMS API.</summary>
-		public Func<long,DocumentAdjust> FuncGetAdjust { get; set; }=DocumentAdjusts.GetForDoc;
+		public Func<long,DocumentAdjust> FuncGetAdjust { get; set; }=x => OpenPmsDentalBusiness.Api.ImagesArea.ImageFiles.IsOn ? null : DocumentAdjusts.GetForDoc(x);
 		///<summary>READS-IMAGES: images are read through the OpenPMS API: whether the video has no picture for the list yet, and where one goes.</summary>
 		public Func<bool> FuncIsThumbnailMissing { get; set; }
 		public Action<Bitmap> ActionKeepThumbnail { get; set; }

@@ -683,16 +683,24 @@ namespace OpenPmsDentalBusiness {
 
 		/// <summary>Returns true if the document is an image that has been cropped, rotated, drawn on, or if the image has any windowing applied (brightness and contrast). Otherwise returns false.</summary>
 		public static bool HasImageBeenEdited(Document document) {
-			if(document==null || (!HasImageExtension(document.FileName) && !IsDicomPath(document.FileName))) {//not an image
-				return false;
-			}
+			return IsPicture(document) && (IsShownChanged(document) || ImageDraws.RefreshForDoc(document.DocNum).Count>0);
+		}
+
+		///<summary>The same for who has the image's drawings already.</summary>
+		public static bool HasImageBeenEdited(Document document,IEnumerable<ImageDraw> listImageDraws) {
+			return IsPicture(document) && (IsShownChanged(document) || listImageDraws.Any(x => x.DocNum==document.DocNum));
+		}
+
+		private static bool IsPicture(Document document) {
+			return document!=null && (HasImageExtension(document.FileName) || IsDicomPath(document.FileName));
+		}
+
+		///<summary>Whether the image is shown cropped, turned or with another window than its file has.</summary>
+		private static bool IsShownChanged(Document document) {
 			if(document.CropH!=0 || document.CropW!=0 || document.CropX!=0 || document.CropY!=0 || document.DegreesRotated!=0 || document.IsFlipped==true) {	
 				return true;
 			}
 			if(document.WindowingMin != 0 || (document.WindowingMax != 255 && document.WindowingMax != 0)) {
-				return true;
-			}
-			if(ImageDraws.RefreshForDoc(document.DocNum).Count>0) {
 				return true;
 			}
 			return false;

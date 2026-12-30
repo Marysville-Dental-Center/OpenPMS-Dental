@@ -124,7 +124,7 @@ namespace OpenPmsDental{
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,question)){
 				return;
 			}
-			string error=MountRegroup.ApplySingle(document,GetSlotLabel(mountItem),funcSize);
+			string error=MountRegroup.ApplySingle(document,GetSlotLabel(mountItem),funcSize,mountNum);
 			FillImageSelector(keepSelection:false);
 			if(error!=""){
 				MsgBox.Show(this,error);

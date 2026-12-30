@@ -278,7 +278,7 @@ namespace OpenPmsDentalBusiness.Api {
 					arrayOperationIds=new[] { "getProcedureEditData","getProcedureGroupNote","listProcNotes","listClaimProcs","listPaySplits","listProcedures","listProcedureGroupNotes","listAppointments","listOrthoCases","listOrthoProcLinks" };
 					break;
 				case ApiArea.SetupLists://READS-SETUP; listEquipments RD-7
-					arrayOperationIds=new[] { "listMountItemDefs","listMountItemDefGuides","getRxDefWhole","getProcButtonWhole","listEquipments","listImageAdjustPresets","listContacts","listCounties","listPharmClinics","listProcButtonQuicks","listQuestionDefs","listScheduledProcesses","getServerInfo",
+					arrayOperationIds=new[] { "getMountDefWhole","listMountItemDefs","listMountItemDefGuides","getRxDefWhole","getProcButtonWhole","listEquipments","listImageAdjustPresets","listContacts","listCounties","listPharmClinics","listProcButtonQuicks","listQuestionDefs","listScheduledProcesses","getServerInfo",
 						"listStudentRequirements","getRxDef","listRxDefs","getDefLink","listDefLinks","getHL7Msg","listHL7Msgs","getDashboardGroup",
 						//Database Maintenance (MaintenanceChecks)
 						"listMaintenanceChecks","listMaintenanceRuns","cleanInvalidCharacters","cleanNotesWhiteSpace","clearOldTransactionTexts","listConversionIncomeTransfers",

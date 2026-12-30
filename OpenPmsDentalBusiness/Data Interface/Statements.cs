@@ -452,6 +452,9 @@ namespace OpenPmsDentalBusiness {
 		///<summary>SP-STMT: those of the documents that are the copy of a statement, to be taken off it once they are deleted (DetachDeletedDocs). Most images are of none, and need no OpenPMS API. Throws an ApiException
 		///when there are some and the API can't be used, so that nothing is deleted.</summary>
 		public static List<long> GetDocNumsToDetach(IEnumerable<long> listDocNums) {
+			if(Api.ImagesArea.ImagesCalls.IsOn()) {//deleteDocument, and deleteMount for the images of a mount, take them off their statements themselves
+				return new List<long>();
+			}
 			List<long> listDocNumsOfStatements=listDocNums.Where(x => HasStatementForDoc(x)).ToList();
 			if(listDocNumsOfStatements.Count>0) {
 				Api.ApiRouting.IsRouted(Api.ApiArea.Statements);

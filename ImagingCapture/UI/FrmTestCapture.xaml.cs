@@ -73,7 +73,7 @@ namespace ImagingCapture.UI {
 			List<SecurityLog> listSetupLogs=null;
 			string errorSetupLogs="the security log could not be read";
 			try {
-				listSetupLogs=SecurityLogs.Refresh(0,new List<EnumPermType> { EnumPermType.Setup },_imagingDevice.ImagingDeviceNum).ToList();
+				listSetupLogs=CaptureChecksRouted.GetSetupLogEntries(_imagingDevice.ImagingDeviceNum);
 			}
 			catch(Exception ex) {
 				errorSetupLogs+=": "+ex.Message;

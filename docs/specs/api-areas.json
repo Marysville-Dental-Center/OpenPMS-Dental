@@ -535,6 +535,7 @@
         "getDashboardGroup",
         "getDefLink",
         "getHL7Msg",
+        "getMountDefWhole",
         "getProcButtonWhole",
         "getProgramStatus",
         "getRxDef",

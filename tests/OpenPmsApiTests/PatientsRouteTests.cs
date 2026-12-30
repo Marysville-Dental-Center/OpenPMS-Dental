@@ -296,6 +296,35 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("free@example.com",_patient.Email);
 			Assert.IsFalse(PatientEmailRule.UpdateOrLeaveEmailOut(_patient,_patientOld));
 		}
+
+		///<summary>READS-FORMS: a form is imported, and the insurance before the patient: who has the address is asked first. Not for a chart that may share one, nor for the patient's own.</summary>
+		[TestMethod]
+		public void TheEmailRule_AsksTheSearch_AndTheAddressIsInNoUrl() {
+			JsonArray jsonArray=new JsonArray(new[] { (_patient.PatNum,"Own","Patient"),(8001,"Archived","Archived"),(8002,"Another","Patient"),(8003,"Nonpatient","NonPatient"),(8004,"Taken","Deceased") }
+				.Select(x => (JsonNode?)new JsonObject { ["PatNum"]=x.Item1,["LName"]=x.Item2,["FName"]="Dora",["PatStatus"]=x.Item3,["Guarantor"]=x.Item1,
+					["Email"]=x.Item1==8002 ? "someone_else@example.com.example" : "Some_One@example.com" }).ToArray());
+			string emailAsked="";
+			_kit.Lists.Serve(ApiOperations.SearchPatients,call => {
+				emailAsked=(string)call.Body["Email"]!;
+				return new JsonObject { ["Items"]=jsonArray.DeepClone(),["HasMore"]=false,["ServerDateTime"]="2026-03-04T10:00:00-08:00" };
+			});
+			_kit.TakeRequests();
+			ApiRouting.FuncIsReadRoutedOverride=x => x==ApiArea.Patients;
+			try {
+				string problem=PatientEmailRule.GetSaveProblem("some_one@example.com ",_patient.PatNum,PatientStatus.Patient);
+				StringAssert.StartsWith(problem,"This e-mail address is already on another patient's chart");
+				StringAssert.Contains(problem,"Taken, Dora");
+				Assert.AreEqual("some\\_one@example.com",emailAsked,"The sign stands for itself.");
+				_kit.AssertRequests("POST /patients/Search");
+				Assert.AreEqual("",PatientEmailRule.GetSaveProblem("some_one@example.com",_patient.PatNum,PatientStatus.NonPatient));
+				Assert.AreEqual("",PatientEmailRule.GetSaveProblem("",_patient.PatNum,PatientStatus.Patient));
+				_kit.AssertRequests();
+				Assert.AreEqual("",PatientEmailRule.GetSaveProblem("free@example.com",_patient.PatNum,PatientStatus.Patient));
+			}
+			finally {
+				ApiRouting.FuncIsReadRoutedOverride=null;
+			}
+		}
 		#endregion The patient's row
 
 		#region Notes and the orthodontic chart's lock

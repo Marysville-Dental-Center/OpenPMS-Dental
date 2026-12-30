@@ -124,10 +124,16 @@ namespace ImagingCapture.Recovery {
 		}
 
 		public List<Document> GetPatientDocuments(long patNum) {
+			if(IsFinding) {
+				throw new InvalidOperationException("The OpenPMS API is asked for the captures themselves (FindFiled).");
+			}
 			return Documents.GetAllWithPat(patNum).ToList();
 		}
 
 		public List<SecurityLog> GetImageCreateLogEntries(long patNum,List<long> listDocNums) {
+			if(IsFinding) {
+				throw new InvalidOperationException("The OpenPMS API is asked for the captures themselves (FindFiled).");
+			}
 			if(listDocNums==null || listDocNums.Count==0) {
 				return new List<SecurityLog>();
 			}

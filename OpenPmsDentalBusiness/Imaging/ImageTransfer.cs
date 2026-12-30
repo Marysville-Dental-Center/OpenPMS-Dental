@@ -96,8 +96,8 @@ namespace OpenPmsDentalBusiness {
 				}
 				catch(Api.ApiException ex) {
 					//Something was attached since the caller asked. The API does not say to what, and the program names it, with the dates of the sheets.
-					string refusal=ex.Status!=409 ? ""
-						: funcGetRefusal?.Invoke()??GetMoveRefusal(listDocumentsSeen.Concat(DocumentPairs.GetPartners(listDocumentsSeen)).ToList(),mountSeen?.MountNum??0);
+					string refusal=ex.Status!=409 ? "" : funcGetRefusal!=null ? funcGetRefusal() : ImageFiles.IsOn ? ""
+						: GetMoveRefusal(listDocumentsSeen.Concat(DocumentPairs.GetPartners(listDocumentsSeen)).ToList(),mountSeen?.MountNum??0);
 					moveResult.Error=refusal!="" ? refusal : Lans.g("ContrImages","The images could not be moved:")+" "+ex.Message;
 				}
 				if(moveResult.Error=="") {//this program made these pictures

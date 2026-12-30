@@ -254,6 +254,7 @@ A picker opened from the module takes the list that the module has. `Mounted` ad
 |---|---|---|
 | Mount and Acquire | layouts, this computer's devices | `getReferenceData`: `MountDefs`, `ImagingDevices` |
 | | the layouts' items and guides, for the picture of the layout | today all items of all layouts in one question. `getMountDefWhole` is one call for each: **the items and guides belong into `getReferenceData`**, beside `MountDefs`. **CLOSE (API)** |
+| Edit Mount, and Always rotate this slot | one layout's items and guides | `getMountDefWhole` (`MountDefReads`), one question for both |
 | Capture session | the mount | `getMountView`, or the answer of `createMountFromDef` when that names it |
 | | the device's settings | `getImagingDeviceSettings`, one call at the start, 304 when known |
 | | the provider the X-ray starts with (`RadiographProvider`): today's appointment, else the patient's own | part `Capture` of `getImagesModule`: `ProvNumRadiograph`, by the program's rule. Today all appointments of the patient are read for it |

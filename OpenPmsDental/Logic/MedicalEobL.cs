@@ -23,9 +23,8 @@ namespace OpenPmsDental {
 				}
 				//CLAIMS-MOVE-6 follow-up (G26): with the claims area served, the same prompts; the files are copied here and their rows made through
 				//createClaimAttach (ClaimsMedicalEob), never written to the claim directly.
-				bool isServed;
 				try {
-					isServed=OpenPmsDentalBusiness.Api.ApiClaims.IsClaimsAreaServed();
+					OpenPmsDentalBusiness.Api.ApiClaims.IsClaimsAreaServed();
 				}
 				catch(OpenPmsDentalBusiness.Api.ApiException ex) {//The API owns the claims area and does not answer: nothing is attached.
 					MsgBox.Show(ex.Message);
@@ -36,7 +35,7 @@ namespace OpenPmsDental {
 					return;
 				}
 				foreach((long claimNum,DateTime dateService,string carrierName) claimDental in claimMedicalEob.ListDentalClaims) {
-					if(!PromptForOneClaim(claimDental.claimNum,claimDental.dateService,claimDental.carrierName,claimMedicalEob.ListEobAttaches,isServed)) {
+					if(!PromptForOneClaim(claimDental.claimNum,claimDental.dateService,claimDental.carrierName,claimMedicalEob.ListEobAttaches)) {
 						return;
 					}
 				}
@@ -57,7 +56,7 @@ namespace OpenPmsDental {
 		}
 
 		///<summary>The question and the attaching for one dental claim. False stops asking about the remaining claims (no A to Z folder).</summary>
-		private static bool PromptForOneClaim(long claimNumDental,DateTime dateService,string carrierName,IReadOnlyList<EobAttach> listEobAttaches,bool isServed) {
+		private static bool PromptForOneClaim(long claimNumDental,DateTime dateService,string carrierName,IReadOnlyList<EobAttach> listEobAttaches) {
 			string question=Lan.g("MedicalEobL","Attach the medical EOB to the primary dental claim?")+"\r\n"
 				+Lan.g("MedicalEobL","Date of service:")+" "+dateService.ToShortDateString()
 				+(string.IsNullOrWhiteSpace(carrierName) ? "" : "\r\n"+Lan.g("MedicalEobL","Carrier:")+" "+carrierName);
@@ -73,7 +72,7 @@ namespace OpenPmsDental {
 					+Lan.g("MedicalEobL","Attach them? Choose No to pick a file instead.");
 				if(MsgBox.Show(MsgBoxButtons.YesNo,questionFiles,Lan.g("MedicalEobL","Medical EOB"))) {
 					for(int i=0;i<listEobAttaches.Count;i++) {
-						if(isServed) {
+						if(OpenPmsDentalBusiness.Api.ApiClaims.IsClaimsAreaServed()) {
 							EobAttach eobAttach=listEobAttaches[i];
 							TryAttach(() => { ClaimsMedicalEob.AttachMedicalEobRouted(claimNumDental,eobAttach); return null; });
 							continue;
@@ -87,7 +86,7 @@ namespace OpenPmsDental {
 			if(filePath==null) {
 				return true;
 			}
-			if(isServed) {
+			if(OpenPmsDentalBusiness.Api.ApiClaims.IsClaimsAreaServed()) {
 				TryAttach(() => { ClaimsMedicalEob.AttachFileRouted(claimNumDental,filePath,
 					ClaimAttaches.MEDICAL_EOB_DISPLAY_PREFIX+Path.GetFileName(filePath)); return null; });
 				return true;

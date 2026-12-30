@@ -15,6 +15,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List <MountItemDef>>(MethodBase.GetCurrentMethod(),mountDefNum);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.SetupLists)) {
+				return Api.SetupLists.MountDefReads.Read(mountDefNum).listMountItemDefs;
+			}
 			string command="SELECT * FROM mountitemdef WHERE MountDefNum='"+POut.Long(mountDefNum)+"' ORDER BY ItemOrder";
 			return Crud.MountItemDefCrud.SelectMany(command);
 		}

@@ -1566,6 +1566,9 @@ namespace OpenPmsDental {
 				return Lang.g(this,"Patients")+" "+(tupleSame.Item1+1)+" "+Lang.g(this,"and")+" "+(tupleSame.Item2+1)+" "
 					+Lang.g(this,"have the same e-mail address. Each patient must have a different e-mail address, or none.");
 			}
+			if(!OpenPmsDentalBusiness.Api.PatientsArea.PatientCalls.IsDirect()) {
+				return "";//the family is one save, the first thing that is stored, and the OpenPMS API names the patient who has an address with its refusal
+			}
 			foreach(string email in listEmails) {
 				string problem=PatientEmailRule.GetSaveProblem(email,0,PatientStatus.Patient);//an exempt member's address is "" above
 				if(problem!="") {
@@ -3018,7 +3021,16 @@ namespace OpenPmsDental {
 			bool isFamilyByApi=!OpenPmsDentalBusiness.Api.PatientsArea.PatientCalls.IsDirect();
 			if(isFamilyByApi) {//MA-ROUTE-PAT: the whole family with its referral, commlog and lines of the Audit Trail in one save
 				Patient[] patientArrayAdded=null;
-				if(!SetupListsL.TrySave(() => patientArrayAdded=Patients.AddFamily(this,patientArrayNew,_referral?.ReferralNum??0,_commlog?.CommlogNum??0,hasSavedMissingFields))) {
+				bool isAdded;
+				try {
+					isAdded=SetupListsL.TrySave(() => patientArrayAdded=OpenPmsDentalBusiness.Api.PatientsArea.PatientCalls.WithEmailRule("",0,
+						() => Patients.AddFamily(this,patientArrayNew,_referral?.ReferralNum??0,_commlog?.CommlogNum??0,hasSavedMissingFields)));
+				}
+				catch(ODException ex) {//UNIQUE-EMAIL: with the name of the patient who has the address
+					MsgBox.Show(ex.Message);
+					return;
+				}
+				if(!isAdded) {
 					return;
 				}
 				patientArrayInFam=patientArrayAdded;

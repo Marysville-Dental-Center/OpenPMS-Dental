@@ -226,6 +226,7 @@ namespace ApiTrialTests.Reads {
 				ShowTabs,"group").Append(Ask("a group that is not there",() => ShowTabs("No such group"))));
 			yield return Make("Codes of a procedure button",ApiOperations.GetProcButtonWhole,new[] { "ProcButtonItemVisits.GetCodeVisitsForButton" },x => EachThere(x,"procbutton","ProcButtonNum",y => ProcButtonItemVisits.GetCodeVisitsForButton(y)
 				.Select(z => z.CodeNum+" "+z.Visit).ToList()));
+			yield return Make("Slots and guides of a mount layout",ApiOperations.GetMountDefWhole,new[] { "MountItemDefs.GetForMountDef" },x => EachThere(x,"mountdef","MountDefNum",ShowSlots));
 			yield return Make("the program's own settings, by their keys",ApiOperations.GetReferenceData,new[] { "ForkSettings.GetRows" },_ => {
 				List<string> listKeys=GetSettingKeys();
 				return new[] { Ask("some, and one that is not there",() => ShowSettings(listKeys)) };
@@ -458,6 +459,17 @@ namespace ApiTrialTests.Reads {
 		}
 
 		///<summary>Without the number that is not there: the service says that it is gone, where the database has nothing (the port note).</summary>
+		private static object ShowSlots(long mountDefNum) {
+			List<MountItemDef> listMountItemDefs=MountItemDefs.GetForMountDef(mountDefNum);
+			List<MountItemDefGuide> listMountItemDefGuides=ApiRouting.IsReadRouted(ApiArea.SetupLists) ? OpenPmsDentalBusiness.Api.SetupLists.MountDefReads.Read(mountDefNum).listMountItemDefGuides
+				: MountItemDefGuides.GetForMountItemDefs(listMountItemDefs.Select(x => x.MountItemDefNum).ToList());
+			return listMountItemDefs.Select(x => {
+				MountItemDefGuide? mountItemDefGuide=listMountItemDefGuides.Find(y => y.MountItemDefNum==x.MountItemDefNum);
+				return string.Join(" | ",new object[] { x.MountItemDefNum,x.MountDefNum,x.Xpos,x.Ypos,x.Width,x.Height,x.ItemOrder,x.RotateOnAcquire,x.ToothNumbers,x.TextShowing,x.FontSize.ToString(CultureInfo.InvariantCulture),
+					mountItemDefGuide==null ? "no guide" : mountItemDefGuide.MountItemDefGuideNum+", "+mountItemDefGuide.GuideLabel+", "+mountItemDefGuide.IsMirror+", "+mountItemDefGuide.SlotKind });
+			}).ToList();
+		}
+
 		private static IEnumerable<ReadCase> EachThere(ReadData readData,string tableName,string column,Func<long,object?> func,string word="") {
 			return Each(readData,tableName,column,func,word).Where(x => !x.Name.EndsWith(" "+NONE,StringComparison.Ordinal));
 		}

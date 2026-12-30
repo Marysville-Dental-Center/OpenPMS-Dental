@@ -129,7 +129,7 @@ Examples:
 				if(isDicom || isBitmapAsShown) {
 					imageSettingFlags&=~ImageSettingFlags.COLORFUNCTION;
 				}
-				pearl.Bitmap_=ImageHelper.ApplyDocumentSettingsToImage(document,bitmap,imageSettingFlags,doApplyAdjust:false);//Creates copy of bitmap
+				pearl.Bitmap_=ImageHelper.ApplyDocumentSettingsToImage(document,bitmap,imageSettingFlags,imageAdjustSettings:null);//Creates copy of bitmap
 			}
 			else {
 				pearl.Bitmap_=(Bitmap)bitmap.Clone();//Creates copy of bitmap
@@ -422,7 +422,9 @@ Examples:
 					return true;
 				}
 				PearlRequests.Update(_pearlRequest);
-				ProcessResultsForOneImage(result);
+				if(!ImagesCalls.IsOn()) {//else there is nothing to draw: findings are saved above
+					ProcessResultsForOneImage(result);
+				}
 				return true;
 			}
 			//May still be processing and we don't have a valid result yet. Try again.

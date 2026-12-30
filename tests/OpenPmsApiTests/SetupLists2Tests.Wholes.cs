@@ -350,6 +350,37 @@ namespace OpenPmsApi.Tests {
 			MountDefs.Delete(mountDef.MountDefNum);
 			Assert.IsNull(Fake.Get("mountdefs",mountDef.MountDefNum));
 		}
+
+		///<summary>READS-IMAGES: opened, slots and guides are one question, and OK with nothing changed saves nothing. No database is there.</summary>
+		[TestMethod]
+		public void MountDef_ReadThroughTheApi_IsOneQuestion_AndUnchangedItIsNotSaved() {
+			B.MountDef mountDef=MakeMountDef();
+			MountDefEdit.SaveNew(mountDef,new List<B.MountItemDef> {
+				new B.MountItemDef { MountItemDefNum=-1,ItemOrder=1,Xpos=10,Ypos=20,Width=160,Height=120,RotateOnAcquire=90,ToothNumbers="3",TextShowing="" },
+				new B.MountItemDef { MountItemDefNum=-2,ItemOrder=2,Xpos=200,Ypos=20,Width=160,Height=120,ToothNumbers="",TextShowing="" } },
+				new List<B.MountItemDefGuide> { new B.MountItemDefGuide { MountItemDefNum=-1,GuideLabel="",SlotKind=MountSlotKind.Intraoral },
+					new B.MountItemDefGuide { MountItemDefNum=-2,GuideLabel="Upper",IsMirror=true,SlotKind=MountSlotKind.Extraoral } },true);
+			TakeRequests();
+			ApiRouting.FuncIsReadRoutedOverride=x => x==ApiArea.SetupLists;
+			try {
+				MountDefEdit mountDefEdit=new MountDefEdit(mountDef);
+				CollectionAssert.AreEqual(new[] { "GET /mountdefs/"+mountDef.MountDefNum+"/Whole" },TakeRequests());
+				List<B.MountItemDef> listItems=mountDefEdit.GetItems();
+				Assert.AreEqual("10,20,160,120,90,3;200,20,160,120,0,",string.Join(";",listItems.Select(x => x.Xpos+","+x.Ypos+","+x.Width+","+x.Height+","+x.RotateOnAcquire+","+x.ToothNumbers)));
+				B.MountItemDefGuide mountItemDefGuide=mountDefEdit.GetGuide(listItems[1].MountItemDefNum)!;
+				Assert.AreEqual("Upper,True,Extraoral",mountItemDefGuide.GuideLabel+","+mountItemDefGuide.IsMirror+","+mountItemDefGuide.SlotKind);
+				Assert.IsTrue(mountDefEdit.IsPhotoMount());
+				Assert.IsFalse(mountDefEdit.IsMixedMount());
+				int countWrites=Fake.CountWrites;
+				mountDefEdit.Save(true);
+				Assert.AreEqual(countWrites,Fake.CountWrites,"As it is stored: not written again.");
+				Assert.AreEqual(2,MountItemDefs.GetForMountDef(mountDef.MountDefNum).Count);
+				Assert.AreEqual(0,MountItemDefs.GetForMountDef(mountDef.MountDefNum+1000).Count,"A layout that is gone has no slots.");
+			}
+			finally {
+				ApiRouting.FuncIsReadRoutedOverride=null;
+			}
+		}
 		#endregion Mount layouts
 
 		#region Patient fields

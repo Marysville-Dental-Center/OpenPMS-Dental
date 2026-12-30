@@ -144,6 +144,10 @@ answer of `getPatientFormImport`, in the background. The window makes its rows o
   the row is imported, the stored value is taken away, as before (`PatientFormSave.HiddenCleared`).
 - **Allergies, medications and problems** come with the answer, each with its last change (`DateTStamp`): whether an eForm had shown an entry goes by that, so an answer without it is refused. The practice's list of
   allergies, in which the names on the form are looked up, is read in the same background step.
+- **An e-mail address that another patient has** is said before anything is saved, as before: the insurance is saved ahead of the patient. `searchPatients` answers it, only when the form changes the address, and the address is in no
+  URL (`PatientEmailRule.GetOtherWithEmail`). Add Family doesn't ask: the family is one save, and the refusal names the patient.
+- **Allergies, medications and problems** are read with their own lists still, in the same background step: whether an eForm had shown an entry goes by the entry's last change, which the answer doesn't have. What the
+  service should add: `DateTStamp` in its `Allergies`, `Problems` and `Medications`. Marked in the code (`FALLBACK until getPatientFormImport.Allergies.DateTStamp`).
 - **What an eForm offers to choose from** (`EFormFamily`, `OpenPmsDentalBusiness/Api/Images`): the persons of the family and its insurance, `getInsPlansToChoose` with `ForForm`. It is asked again each time somebody opens
   one of the two windows to choose from, and once for the words that a form shows of an earlier choice. What is not of the family any more is asked for by itself through the shared plain readers
   ([PLAIN-READS](PLAIN-READS.md)); those of pending insurance are routed here (`listInsPendings`, `getInsPending`).

@@ -377,6 +377,9 @@ namespace OpenPmsDentalBusiness.SheetFramework {
 			if(!stmt.IsInvoice) {
 				return table;
 			}
+			if(Api.ApiRouting.IsReadInThisBuild(Api.ApiArea.Statements)) {
+				throw new InvalidOperationException("The OpenPMS API makes the invoices.");
+			}
 			Family famCur = Patients.GetFamily(stmt.PatNum);
 			Patient patGuar = Patients.GetPat(Patients.GetPat(stmt.PatNum).Guarantor);
 			//the paysplit information we need is not in the dataSet that we have access to.

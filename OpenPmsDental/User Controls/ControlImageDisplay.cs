@@ -2596,7 +2596,7 @@ Here is the desired behavior:
 				nodeTypeAndKey=new NodeTypeAndKey(EnumImageNodeType.Document,GetDocumentShowing(0).DocNum);
 				if(ImageHelper.HasImageExtension(GetDocumentShowing(0).FileName) || ImageHelper.IsDicomPath(GetDocumentShowing(0).FileName)){
 					fileName=Path.GetTempPath()+GetDocumentShowing(0).FileName;
-					if(!ImageCopyRules.MustDrawForCopy(GetDocumentShowing(0),includeDrawings)) {//Do a file copy since no changes were made
+					if(!MustDrawForCopy(GetDocumentShowing(0),includeDrawings)) {//Do a file copy since no changes were made
 						if(IsReadThroughApi) {
 							fileName=GetCopyForClipboard(GetDocumentShowing(0));
 							if(fileName==null) {

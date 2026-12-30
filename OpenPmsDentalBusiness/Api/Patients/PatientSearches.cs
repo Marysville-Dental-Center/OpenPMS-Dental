@@ -198,6 +198,31 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 			}
 		}
 
+		///<summary>READS-FORMS: behind PatientEmailRule.GetOtherWithEmail: every patient but the deleted ones whose address this may be, with name, status, address and, where the user may see it,
+		///birth date. The caller compares the addresses. The address goes in the body, not in the URL, and no permission is needed. Throws ApiException.</summary>
+		public static List<Patient> FindByEmail(string email) {
+			email=email.TrimEnd();//blanks at the end do not count in the rule, and they do in the search
+			PatientSearch patientSearch=new PatientSearch { Email=email.Replace("\\","\\\\").Replace("%","\\%").Replace("_","\\_"),AllClinics=true,
+				IncludeInactive=true,IncludeArchived=true/*the deceased come with them*/,IncludeMerged=true,Limit=ROWS_MANY,Offset=0 };
+			List<Patient> listPatients=new List<Patient>();
+			if(email=="") {
+				return listPatients;
+			}
+			while(true) {
+				PatientSearchResult patientSearchResult=SetupListCalls.Send<PatientSearchResult>(new ApiCall(ApiOperations.SearchPatients) { Body=patientSearch }).Value!;
+				foreach(PatientSearchRow row in patientSearchResult.Items) {
+					if(!Enum.TryParse(row.PatStatus,out PatientStatus patStatus)) {
+						throw ApiRowValues.MakeInvalidAnswer(ApiOperations.SearchPatients.OperationId,nameof(PatientSearchRow.PatStatus));
+					}
+					listPatients.Add(new Patient { PatNum=row.PatNum,LName=row.LName,FName=row.FName,PatStatus=patStatus,Email=row.Email??"",Birthdate=row.Birthdate?.ToDateTime(TimeOnly.MinValue)??DateTime.MinValue });
+				}
+				if(!patientSearchResult.HasMore || patientSearchResult.Items.Count==0) {
+					return listPatients;
+				}
+				patientSearch.Offset+=patientSearchResult.Items.Count;
+			}
+		}
+
 		///<summary>READS-MAIN: for another program that names a patient by the Social Security number. Of several the one with the lowest number; null for none. Throws ApiException.</summary>
 		public static Patient? FindBySsn(string ssn) {
 			PatientSearch patientSearch=new PatientSearch { SSN=ssn,AllClinics=true,IncludeArchived=true,IncludeInactive=true,Limit=ROWS_PAGE };

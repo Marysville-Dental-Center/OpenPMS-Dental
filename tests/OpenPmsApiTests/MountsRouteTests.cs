@@ -537,6 +537,12 @@ namespace OpenPmsApi.Tests {
 			Assert.IsFalse(Assert.Throws<ApiException>(() => Copy(81,0)) is ApiDeletedElsewhereException,"The image is there: it is the patient or the category.");
 		}
 
+		///<summary>The API takes a deleted document off its statements itself, so nobody is asked whether it is one's. No database is there.</summary>
+		[TestMethod]
+		public void AStatementsDocument_IsNotLookedFor_BeforeADelete() {
+			Assert.AreEqual(0,B.Statements.GetDocNumsToDetach(new long[] { 81,82 }).Count);
+		}
+
 		[TestMethod]
 		public void AMountOnASheet_IsRefusedWithTheDates_OfItsImagesFirst() {
 			StoreMount();

@@ -85,6 +85,9 @@ namespace OpenPmsDentalBusiness {
 				//This should never get hit.  This line of code is here just in case I forgot to update a random spot in our code.
 				//Worst case scenario we will end up calling the database a few extra times for the same data set.
 				//It use to call this method many, many times so anything is an improvement at this point. --DevinF
+				if(Api.ApiRouting.IsReadInThisBuild(Api.ApiArea.Statements)) {//the OpenPMS API makes them
+					throw new InvalidOperationException("A statement's account comes from who prints it.");
+				}
 				if(stmt.SuperFamily!=0 || stmt.LimitedCustomFamily!=EnumLimitedCustomFamily.None) {
 					dataSet=AccountModules.GetSuperFamAccount(stmt,doShowHiddenPaySplits:stmt.IsReceipt);
 				}
@@ -736,6 +739,7 @@ namespace OpenPmsDentalBusiness {
 			Bitmap bmpOriginal=null;
 			ImageFormat bmpOriginalFormat=null;
 			Document patDoc=null;
+			ImageAdjustSettings imageAdjustSettings=null;//of patDoc
 			bool isDone=false;//bmpOriginal is as it is shown already: cropped, turned, with its window and filters
 			string filePathAndName="";
 			StoredPracticeFile storedPracticeFile=image==null ? SheetPictures.Find(field) : null;
@@ -798,6 +802,7 @@ namespace OpenPmsDentalBusiness {
 							return;
 						}
 						filePathAndName=paths[0];
+						imageAdjustSettings=DocumentAdjusts.GetForDoc(patDoc.DocNum)?.ToSettings();
 						break;
 					default:
 						//not an image field
@@ -852,7 +857,7 @@ namespace OpenPmsDentalBusiness {
 					return;
 				}
 				if(field.FieldType==SheetFieldType.PatImage && !field.FieldValue.StartsWith("MountNum:") && !isDone && patDoc.DocNum!=0) {
-					Bitmap bmpCopy=ImageHelper.ApplyDocumentSettingsToImage(patDoc,bmpOriginal,ImageSettingFlags.ALL);
+					Bitmap bmpCopy=ImageHelper.ApplyDocumentSettingsToImage(patDoc,bmpOriginal,ImageSettingFlags.ALL,imageAdjustSettings);
 					bmpOriginal.Dispose();
 					bmpOriginal=bmpCopy;
 				}

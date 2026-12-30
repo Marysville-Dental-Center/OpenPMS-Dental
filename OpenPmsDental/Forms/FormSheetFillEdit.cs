@@ -343,7 +343,7 @@ namespace OpenPmsDental {
 			if(IsAutoSaveCopyDue()) {
 				SaveAsDocument('U',"PatientForm");
 			}
-			if(DoExportCSV) {
+			if(DoExportCSV && !StatementRunL.IsApiWay()) {//no statement gets here through the OpenPMS API: FormStatementOptions asks for the finished PDF
 				Statements.SaveStatementAsCSV(StatementCur,IsExcludeTransfers);
 			}
 			DialogResult=DialogResult.OK;
@@ -1554,7 +1554,7 @@ namespace OpenPmsDental {
 			emailMessage.Subject=subject;
 			string shortFileName=Regex.Replace(SheetCur.Description.ToString(), @"[^\w'@-_()&]", "");
 			EmailMessageSource emailMessageSource=EmailMessageSource.Sheet;
-			if(SheetCur.SheetType==SheetTypeEnum.Statement && patient!=null && IsStatement) {
+			if(SheetCur.SheetType==SheetTypeEnum.Statement && patient!=null && IsStatement && !StatementRunL.IsApiWay()) {
 				//Mimics FormStatementOptions.CreateEmailMessage(), we should centralize this in the future.
 				emailMessage=Statements.GetEmailMessageForStatement(StatementCur,patient,isExcludeTransfers:IsExcludeTransfers);
 				shortFileName=Path.GetFileNameWithoutExtension(Statements.GetEmailPdfDisplayName(patient));//25.3: "Statement_LastName"
@@ -1568,7 +1568,7 @@ namespace OpenPmsDental {
 			emailAttach.ActualFileName=fileName;
 			emailMessage.Attachments.Add(emailAttach);
 			emailMessage.MsgType=emailMessageSource;
-			if(DoExportCSV) {
+			if(DoExportCSV && !StatementRunL.IsApiWay()) {
 				rnd=new Random();
 				string csvFileName=DateTime.Now.ToString("yyyyMMdd")+"_"+DateTime.Now.TimeOfDay.Ticks.ToString()+rnd.Next(1000).ToString()+".csv";
 				string csvPathAndName=ODFileUtils.CombinePaths(attachPath,csvFileName);

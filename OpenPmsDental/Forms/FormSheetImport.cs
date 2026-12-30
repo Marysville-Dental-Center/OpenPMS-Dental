@@ -3008,7 +3008,12 @@ namespace OpenPmsDental {
 					}
 				}
 				//UNIQUE-EMAIL: before anything is written. Patients.Update would refuse the address after the insurance and the patient fields were saved.
-				string emailProblem=PatientEmailRule.GetSaveProblem(_patient.Email,_patient.PatNum,_patient.PatStatus);
+				string emailProblem="";
+				if(_patient.Email!=_patientOld.Email
+					&& !SetupListsL.TrySave(() => emailProblem=PatientEmailRule.GetSaveProblem(_patient.Email,_patient.PatNum,_patient.PatStatus)))
+				{
+					return;
+				}
 				if(emailProblem!="") {
 					MsgBox.Show(emailProblem);
 					return;
