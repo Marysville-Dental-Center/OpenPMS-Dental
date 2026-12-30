@@ -946,11 +946,10 @@ namespace OpenPmsDental {
 			}
 			else { //FeeSched isn't global.
 				if(feeAmtNewStr=="") { //They want to delete the fee
-					//NOTE: If they are deleting the HQ fee we insert a blank (-1) for the current settings.
-					if((fee.ClinicNum==0 && fee.ProvNum==0)
-						&& (clinicNum!=0 || provNum!=0))
-					{ 
-						//The best match found was the default fee which should never be deleted when editing a fee schedule for a clinic or provider.
+					//NOTE: If they are deleting the fee of others we insert a blank (-1) for the current settings.
+					if(fee.ClinicNum!=clinicNum || fee.ProvNum!=provNum) {
+						//The best match found was the default fee, or the clinic's fee for all providers or the provider's for all clinics, which should never be deleted when editing a fee schedule for a
+						//clinic or provider.
 						//In this specific scenario, we have to add a fee to the database for the selected clinic and/or provider with an amount of -1.
 						fee=new Fee();
 						fee.FeeSched=feeSched.FeeSchedNum;
@@ -1168,7 +1167,8 @@ namespace OpenPmsDental {
 			using FormFeeScheds formFeeScheds=new FormFeeScheds(false); //The Fee Scheds window can add or hide schedules.  It cannot delete schedules.
 			formFeeScheds.ShowDialog();
 			FillComboBoxes();
-			//I don't think it would highlight a new sched, so refresh fees should not be needed.
+			//A schedule that was hidden there, or is global now, is no longer the one shown: without the fees of what is shown now, its columns were empty and a typed fee was a second one.
+			SynchAndFillListFees(false);
 			FillGrid();
 		}
 

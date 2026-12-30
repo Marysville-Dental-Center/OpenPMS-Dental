@@ -143,6 +143,15 @@ namespace OpenPmsDental {
 			}
 		}
 
+		///<summary>The same employees stay selected, not the same lines: somebody else can have added or hidden an employee meanwhile.</summary>
+		private void RefreshMainKeepSelected() {
+			List<long> listEmployeeNums=GetEmployeeNumsSelected();
+			RefreshMain();
+			for(int i=0;i<_tableMain.Rows.Count;i++) {
+				gridMain.SetSelected(i,listEmployeeNums.Contains(PIn.Long(_tableMain.Rows[i]["EmployeeNum"].ToString())));
+			}
+		}
+
 		///<summary>Fills the grid from _tableMain, or another one to print it.</summary>
 		private GridOD FillMain(bool isForGridPrint=false) {
 			GridOD grid;
@@ -845,15 +854,7 @@ namespace OpenPmsDental {
 				}
 			}
 			Cursor=Cursors.Default;
-			//Cache selected indicies, fill grid, reselect indicies.
-			List<int> listIndicesSelected=new List<int>();
-			for(int i=0;i<gridMain.SelectedIndices.Length;i++) {
-				listIndicesSelected.Add(gridMain.SelectedIndices[i]);
-			}
-			RefreshMain();
-			for(int i=0;i<listIndicesSelected.Count;i++) {
-				gridMain.SetSelected(listIndicesSelected[i],true);
-			}
+			RefreshMainKeepSelected();
 			if(aggregateErrors=="") {
 				MsgBox.Show(this,"Done.");
 			}
@@ -903,15 +904,7 @@ namespace OpenPmsDental {
 				}
 			}
 			Cursor=Cursors.Default;
-			//Cache selected indices, fill grid, reselect indices.
-			List<int> listIndicesSelected=new List<int>();
-			for(int i=0;i<gridMain.SelectedIndices.Length;i++){
-				listIndicesSelected.Add(gridMain.SelectedIndices[i]);
-			}
-			RefreshMain();
-			for(int i=0;i<listIndicesSelected.Count;i++) {
-				gridMain.SetSelected(listIndicesSelected[i],true);
-			}
+			RefreshMainKeepSelected();
 			//Done or Error messages.
 			if(aggregateErrors=="") {
 				MsgBox.Show(this,"Done.");
@@ -941,15 +934,7 @@ namespace OpenPmsDental {
 					}
 				}
 			}
-			//Cach selected indicies, fill grid, reselect indicies.
-			List<int> listIndicesSelected=new List<int>();
-			for(int i=0;i<gridMain.SelectedIndices.Length;i++) {
-				listIndicesSelected.Add(gridMain.SelectedIndices[i]);
-			}
-			RefreshMain();
-			for(int i=0;i<listIndicesSelected.Count;i++) {
-				gridMain.SetSelected(listIndicesSelected[i],true);
-			}
+			RefreshMainKeepSelected();
 		}
 
 		private void butClearAuto_Click(object sender,EventArgs e) {
@@ -971,15 +956,7 @@ namespace OpenPmsDental {
 					}
 				}
 			}
-			//Cach selected indicies, fill grid, reselect indicies.
-			List<int> listIndicesSelected=new List<int>();
-			for(int i=0;i<gridMain.SelectedIndices.Length;i++) {
-				listIndicesSelected.Add(gridMain.SelectedIndices[i]);
-			}
-			RefreshMain();
-			for(int i=0;i<listIndicesSelected.Count;i++) {
-				gridMain.SetSelected(listIndicesSelected[i],true);
-			}
+			RefreshMainKeepSelected();
 		}
 
 		///<summary>Print exactly what is showing in gridMain. (Including rows that do not fit in the UI.)</summary>

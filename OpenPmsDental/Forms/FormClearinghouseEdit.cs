@@ -922,7 +922,7 @@ namespace OpenPmsDental{
 		///<summary>The window's settings that are no part of the clearinghouse.</summary>
 		private void SavePreferences() {
 			//If the DXC attachment saving preferences changed send a signal to have all clients update their preference cache.
-			PrefsL.TrySave(_prefsShown,() => {//MA-ROUTE-PREFS: one request
+			bool isSaved=PrefsL.TrySave(_prefsShown,() => {//MA-ROUTE-PREFS: one request
 				bool hasPrefChanged=Prefs.UpdateBool(PrefName.SaveDXCSOAPAsXML,checkSaveDXCSoap.Checked);//Can't do this in the if check or we risk not running the right side of the OR.
 				//The partner identity is a setting of the program's own: ForkSettings.Save writes its security-log entry (no values) and the signal.
 				if(_isPartnerIdentityLoaded) {
@@ -946,6 +946,10 @@ namespace OpenPmsDental{
 					DataValid.SetInvalid(InvalidType.Prefs);
 				}
 			});
+			if(!isSaved) {//the window closes, for the clearinghouse is saved
+				MsgBox.Show(this,"The clearinghouse was saved, but these settings were not: the DentalXChange partner's Client and Service ID, Save Attachments to Imaging Module, and Save DXC Transmissions. "
+					+"Open the clearinghouse again to change them.");
+			}
 		}
 
 	}

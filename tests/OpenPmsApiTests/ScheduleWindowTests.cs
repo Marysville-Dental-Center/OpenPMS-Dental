@@ -680,6 +680,27 @@ namespace OpenPmsApi.Tests {
 			},form => WriteNote(form,"Staff meeting at noon"));
 			Assert.AreEqual(2,listMessages.Count,string.Join("\n",listMessages));
 		}
+
+		///<summary>Another clinic is chosen and the day of the one before can't be saved: it stays in the window, so its clinic is in the box, the title and what is added next. All of them said the new one.</summary>
+		[TestMethod]
+		public void EditDay_NotSavedWhenAnotherClinicIsChosen_StaysWithItsClinic() {
+			using Rig rig=new Rig(isApi:true);
+			rig.ServeSaveDay();
+			List<string> listMessages=InDay(_clinicNumNorth,(formScheduleDayEdit,grid) => {
+				WaitForDay(formScheduleDayEdit);
+				string title=formScheduleDayEdit.Text;
+				StringAssert.Contains(title,"North");
+				rig.Practice.ListSchedules.Single(x => x.Note=="Staff meeting").Note="Staff meeting at two";
+				WindowRig.Get<List<Schedule>>(formScheduleDayEdit,"_listSchedules").Single(x => x.Note=="Staff meeting").Note="Staff meeting at noon";
+				ComboBoxClinicPicker comboClinic=WindowRig.Get<ComboBoxClinicPicker>(formScheduleDayEdit,"comboClinic");
+				comboClinic.ClinicNumSelected=_clinicNumSouth;
+				WindowRig.Call(formScheduleDayEdit,"ComboClinic_SelectionChangeCommitted");
+				Assert.AreEqual("Staff meeting at two",rig.Practice.ListSchedules.Single(x => x.Note.StartsWith("Staff")).Note);
+				Assert.AreEqual(_clinicNumNorth,comboClinic.ClinicNumSelected);
+				Assert.AreEqual(title,formScheduleDayEdit.Text);
+			});
+			Assert.AreEqual(1,listMessages.Count,string.Join("\n",listMessages));
+		}
 		#endregion Edit Day
 
 		#region Edit Schedule

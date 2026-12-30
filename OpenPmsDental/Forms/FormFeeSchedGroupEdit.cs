@@ -227,8 +227,8 @@ namespace OpenPmsDental {
 
 		private void butDelete_Click(object sender,EventArgs e) {
 			//This button is hidden if the user is adding a new FeeSchedGroup.
-			if(MsgBox.Show(this,MsgBoxButtons.YesNo,"Are you sure you want to delete this Fee Schedule Group?")
-				&& !InsuranceL.TrySave(() => FeeSchedGroups.Delete(_feeSchedGroup.FeeSchedGroupNum)))
+			if(!MsgBox.Show(this,MsgBoxButtons.YesNo,"Are you sure you want to delete this Fee Schedule Group?")
+				|| !InsuranceL.TrySave(() => FeeSchedGroups.Delete(_feeSchedGroup.FeeSchedGroupNum)))
 			{
 				return;
 			}

@@ -87,7 +87,23 @@ namespace OpenPmsDental {
 		}
 
 		private void comboClinicChanged(){
-			long clinicNumOrig=comboClinic.ClinicNumSelected;
+			ShowClinic();
+			if(_listSchedules!=null) {
+				//skips on startup
+				//Sync changes to Db because we are going to change our in memory lists.
+				if(!TrySaveDay()) {
+					comboClinic.ClinicNumSelected=_clinicNumLoaded;//its day stays in the window, and a new note or holiday gets the clinic in the box
+					ShowClinic();
+					return;
+				}
+			}
+			//Fill lists with new information from new clinic
+			FillProvsAndEmps();
+			LoadDay();
+		}
+
+		///<summary>The clinic in the box, in the title and above its buttons.</summary>
+		private void ShowClinic() {
 			this.Text=Lan.g(this,"Edit Day")+" - "+comboClinic.Text;
 			if(comboClinic.ClinicNumSelected==0) {
 				groupPractice.Text=Lan.g(this,"Practice");
@@ -95,16 +111,6 @@ namespace OpenPmsDental {
 			else {
 				groupPractice.Text=Lan.g(this,"Clinic");
 			}
-			if(_listSchedules!=null) {
-				//skips on startup
-				//Sync changes to Db because we are going to change our in memory lists.
-				if(!TrySaveDay()) {
-					return;
-				}
-			}
-			//Fill lists with new information from new clinic
-			FillProvsAndEmps();
-			LoadDay();
 		}
 
 		///<summary>The day of _dateSched for the people in the lists and the clinic in the box.</summary>

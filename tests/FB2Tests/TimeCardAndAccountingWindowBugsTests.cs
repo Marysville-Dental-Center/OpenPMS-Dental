@@ -438,6 +438,31 @@ namespace FB2Tests {
 		}
 		#endregion
 
+		#region The employees that stay selected
+		///<summary>Somebody else adds an employee while the window is open: after Clear the line was the same and the employee another one, whose hours the next click would have taken.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void ManageTimeCards_KeepsTheEmployeeSelected_NotTheLine() {
+			Run(new[] { EnumPermType.TimecardsEditAll },() => {
+				NewPayPeriod(DateTime.Today.AddDays(-6),DateTime.Today.AddDays(7));
+				NewEmployee("Bea");
+				NewEmployee("Cal");
+				FormTimeCardManage formTimeCardManage=new FormTimeCardManage(Employees.GetDeepCopy());
+				Show(formTimeCardManage);
+				OpenPmsDental.UI.GridOD grid=(OpenPmsDental.UI.GridOD)typeof(FormTimeCardManage).GetField("gridMain",FLAGS)!.GetValue(formTimeCardManage)!;
+				string GetSelected() => string.Join("|",grid.SelectedIndices.Select(x => grid.ListGridRows[x].Cells[0].Text));
+				grid.SetSelected(0,true);
+				Assert.AreEqual("Synthetic, Bea",GetSelected());
+				NewEmployee("Ann");
+				foreach(string button in new[] { "butWeekly_Click","butClearManual_Click","butClearAuto_Click" }) {
+					typeof(FormTimeCardManage).GetMethod(button,FLAGS)!.Invoke(formTimeCardManage,new object?[] { null,EventArgs.Empty });
+					Assert.AreEqual("Synthetic, Ann",grid.ListGridRows[0].Cells[0].Text,button);
+					Assert.AreEqual("Synthetic, Bea",GetSelected(),button);
+				}
+			});
+		}
+		#endregion
+
 		#region 14: small ones
 		[TestMethod]
 		[Timeout(180000)]

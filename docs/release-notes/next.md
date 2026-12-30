@@ -449,6 +449,8 @@ Most of these were in Open Dental, too. What an administrator or staff should lo
 - **Global Update Fees** uses each plan's own exclusions, and a procedure completed while it runs keeps its fee. **Fee Tools, Copy** no longer leaves a schedule without fees when it is cancelled.
 - **Allowed fees saved with an insurance payment:** only what was allowed for a procedure is saved. A total payment put $0.00 there, and a payment taken back put amounts below zero. A procedure without a line in the ERA begins blank, not with $0.00; a $0.00 that the ERA tells stays.
 - Procedure Codes: one duplicate fee no longer costs you the others you typed.
+- Procedure Codes: clearing a fee while a provider is chosen no longer deletes the clinic's fee for all providers. When Edit Fee Schedules hides the schedule that is shown, the fees of the next one are there; its column was empty.
+- Edit Fee Schedule Group: No to "Are you sure you want to delete this Fee Schedule Group?" keeps the window open.
 - **History of electronic benefits, Import** takes only the family's benefits from another dependent's answer.
 - **834 import:** nothing is changed when the group number, filing code or employer differs, and the result lists it. A file without a group number no longer empties the plan's, and deleted patients are not taken for a member.
 - **Trojan:** a line without an ID no longer takes patients off their insurance, incomplete lines are skipped and counted, and the report of plans about to be deleted names the patients.
@@ -531,6 +533,7 @@ Most of these were in Open Dental, too. What an administrator or staff should lo
 - **Rate 2 and Rate 3** hours of days with three or more clock events, and of days with long breaks, are right.
 - The last day of a pay period that begins a new work week is no longer counted in the week before.
 - Export ADP: a comma in a name no longer moves the hours by a column.
+- Manage Time Cards: after a calculation or Clear the same employees stay selected, also when somebody else added or hid an employee meanwhile.
 - Editing a rule of a hidden employee no longer makes it a rule for All Employees.
 - Employee: after "Must include either first name or last name", the next Save keeps everything that was typed. The changes were lost without a word.
 - Print All prints every page of a long time card. Clocking in at another place after a break works.
@@ -565,6 +568,8 @@ Most of these were in Open Dental, too. What an administrator or staff should lo
 - A setup list or the Chart that is only opened no longer saves the order of its rows. A setting changed in one window reaches the other computers at once.
 - **Automations:** Insurance Not Effective is met only when the primary coverage has not begun or is over. "Equals" no longer tells capitals apart. A patient without a birth date is no longer 0 years old.
 - Recall Types, Podium Setup, Preferences and Time Card Setup open or close again where something they name is gone.
+- **Nobody can lock everybody out by the domain's path.** Global Security Settings refuses an empty path and one where no domain answers, and asks before another domain. Open PMS also asks before the only administrator with a Windows account loses it.
+- A clearinghouse whose other settings could not be saved names them.
 - Hidden clinics of a user, a provider or an alert subscription stay when the window is saved. A new clinic's own settings are the new clinic's.
 - Program Links: Hide for Clinics works on a link that is only being added, and an empty Location ID stays empty.
 - Quick Paste Notes stay where you put them. A renamed patient field keeps its column. A county's name can be corrected.
@@ -581,6 +586,7 @@ Most of these were in Open Dental, too. What an administrator or staff should lo
 
 **Appointments and lists**
 
+- Edit Day: when the day can't be saved as you choose another clinic, the window stays with the clinic whose day it shows. A note or holiday added then went to the other clinic.
 - Other Appointments and the pick list of unscheduled appointments: the status by its name; the chosen appointment stays chosen. Communications of one day are in the order of their time.
 - Closing Edit Appointment without a change no longer loads the whole schedule again. A custom field that was stored twice shows its first value.
 - Recall List: one recall that somebody else deleted no longer keeps the others from getting their status. Commlog for several patients enters nothing when you delete the entry. The list's report shows a year as 12 months. E-Cards say when they can't be sent.
