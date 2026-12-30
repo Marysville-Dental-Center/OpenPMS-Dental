@@ -186,3 +186,6 @@ Found by ReadTrial, each allowed there by a line that names this section.
 | Images, an image or a mount: the hash of a chart letter (`ChartLetterHash`) | as it is stored | left out: the list of a patient's letters has it, for the one place that compares it |
 | Images, a drawing that no analysis service made: the columns for a finding (`BetterDiagLayer`, `Details`, `ImageAnnotVendor`, `PearlLayer`) | nothing in them | not told; a finding comes as one (`Finding`) |
 | Images, a mount without any places | not listed | listed, so that staff can open and delete it |
+| A payment's name in a list, after the row's title (`Subject`) | "the payment of ..." | without these words, as every other record's |
+| A carrier that is no longer there, by its number | "a carrier with no name" | "a deleted carrier", which it is |
+| The name of a statement, a payment plan, a sheet, an eForm, an image, a mount or an insurance payment of another clinic, for a user limited to clinics | told | withheld, as other records' |

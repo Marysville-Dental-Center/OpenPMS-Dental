@@ -114,7 +114,7 @@ namespace ApiTrialTests.Reads {
 				return Array.Empty<ReadCase>();
 			}
 			//A task has no plain operation of its own (getTaskEdit), so there is no description of its row: all of its columns
-			string[] arrayColumns=ApiRowTables.All.Any(x => x.TypeRow==typeof(T)) ? Array.Empty<string>() : ApiRowTable.GetDbFields(typeof(T)).Select(x => x.Name).ToArray();
+			string[] arrayColumns=ApiRowTables.All.Any(x => x.TypeRow==typeof(T)) ? Array.Empty<string>() : ApiRowTable.GetDbFields(typeof(T)).Select(x => x.Name).Where(x => x!=nameof(Task.TriagePosition)).ToArray();//a vendor's own office alone has places in a queue
 			return new[] { "","DESC" }.SelectMany(x => readData.GetNums("SELECT "+columnName+" FROM "+tableName+" ORDER BY "+columnName+" "+x+" LIMIT 5")).Append(999999999).Distinct()
 				.Select(x => new ReadCase(columnName+" "+x,() => FamilyReads.MakeRows(tableName,new[] { funcRead(x) },arrayColumns)) { Rules=new ReadRules { Keys={ [ReadResult.NAME]=columnName } } });
 		}

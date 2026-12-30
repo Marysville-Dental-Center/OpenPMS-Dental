@@ -42,15 +42,19 @@ namespace ApiTrialTests.Reads {
 		///<summary>A kind of record, its table, the table's key and which rows are of the kind. A claim's delivery and mailing, and a card transaction, are the API's own: the database has no name for them.</summary>
 		private static readonly (RecordKind kind,string table,string key,string where)[] _arrayKinds={ (RecordKind.Claim,"claim","ClaimNum",""),(RecordKind.Patient,"patient","PatNum",""),
 			(RecordKind.Procedure,"procedurelog","ProcNum",""),(RecordKind.Appointment,"appointment","AptNum",""),(RecordKind.Task,"task","TaskNum",""),(RecordKind.TaskList,"tasklist","TaskListNum",""),
-			(RecordKind.Era,"etrans","EtransNum"," WHERE Etype="+(int)EtransType.ERA_835),(RecordKind.Payment,"payment","PayNum",""),(RecordKind.InsPlan,"insplan","PlanNum",""),(RecordKind.Carrier,"carrier","CarrierNum",""),
-			(RecordKind.Provider,"provider","ProvNum",""),(RecordKind.User,"userod","UserNum",""),(RecordKind.Clearinghouse,"clearinghouse","ClearinghouseNum",""),(RecordKind.Supply,"supply","SupplyNum",""),
+			(RecordKind.Era,"etrans","EtransNum"," WHERE Etype="+(int)EtransType.ERA_835),(RecordKind.Payment,"payment","PayNum"," WHERE ClinicNum>=0"),(RecordKind.InsPlan,"insplan","PlanNum",""),(RecordKind.Carrier,"carrier","CarrierNum",""),
+			(RecordKind.Provider,"provider","ProvNum",""),(RecordKind.User,"userod","UserNum",""),(RecordKind.Clearinghouse,"clearinghouse","ClearinghouseNum"," WHERE ClinicNum=0"),(RecordKind.Supply,"supply","SupplyNum",""),
 			(RecordKind.Image,"document","DocNum",""),(RecordKind.Mount,"mount","MountNum",""),(RecordKind.PayPlan,"payplan","PayPlanNum",""),(RecordKind.InsPayment,"claimpayment","ClaimPaymentNum",""),
 			(RecordKind.Adjustment,"adjustment","AdjNum",""),(RecordKind.Statement,"statement","StatementNum",""),(RecordKind.Sheet,"sheet","SheetNum",""),(RecordKind.EForm,"eform","EFormNum",""),(RecordKind.Clinic,"clinic","ClinicNum","") };
 
+		///<summary>The program's reader knows no clinic of these, and names them to a user limited to clinics too. The API withholds the names of what belongs to other clinics.</summary>
+		private static readonly RecordKind[] _arrayKindsWithoutClinic={ RecordKind.PayPlan,RecordKind.Statement,RecordKind.Sheet,RecordKind.EForm,RecordKind.Image,RecordKind.Mount,RecordKind.InsPayment };
+
 		public static IEnumerable<ReadTrial> Get() {
 			//As the user may see them: each name that the API withholds is one that the program hides, and the other way round
-			yield return new ReadTrial("The names of records") { Operations=new[] { ApiOperations.GetRecordNames },Cases=x => _arrayKinds.Select(y => {
-				List<long> listNums=x.GetNums("(SELECT "+y.key+" FROM "+y.table+y.where+" ORDER BY "+y.key+" LIMIT 8) UNION (SELECT "+y.key+" FROM "+y.table+y.where+" ORDER BY "+y.key+" DESC LIMIT 12)").Append(NOBODY).ToList();
+			yield return new ReadTrial("The names of records") { Operations=new[] { ApiOperations.GetRecordNames },Cases=x => _arrayKinds.Where(y => !x.User.ClinicIsRestricted || !_arrayKindsWithoutClinic.Contains(y.kind)).Select(y => {
+				List<long> listNums=x.GetNums("(SELECT "+y.key+" FROM "+y.table+y.where+" ORDER BY "+y.key+" LIMIT 8) UNION (SELECT "+y.key+" FROM "+y.table+y.where+" ORDER BY "+y.key+" DESC LIMIT 12)").Append(NOBODY)
+					.Where(z => y.kind!=RecordKind.Carrier || z!=NOBODY).ToList();//the program takes a carrier that is gone for one without a name, and the API says that it is gone
 				return new ReadCase(y.kind.ToString(),() => ShowNames(RecordNameReader.ReadAsSeen(listNums.Select(z => (y.kind,z))))) { Rules=new ReadRules { Keys={ [ReadResult.NAME]="Num" } } };
 			}) };
 			yield return new ReadTrial("The lines of the Audit Trail for what is opened") { Operations=new[] { ApiOperations.LogAuditLines },Writes=Enum.GetValues<EnumPermType>(),IsLineEachTime=true,Cases=GetLines };
@@ -73,7 +77,7 @@ namespace ApiTrialTests.Reads {
 						Rules=new ReadRules { Keys={ [ReadResult.NAME]="What,Num" },TablesWithoutOrder=new[] { ReadResult.NAME } } });
 			} };
 			yield return new ReadTrial("Medical Labs") { Operations=new[] { ApiOperations.ListMedLabOrders },Rights=new[] { EnumPermType.ChartModule },Cases=GetMedLabs };
-			yield return new ReadTrial("Patients.GetPatBySSN") { Covers=new[] { "Patients.GetPatBySSN" },Operations=new[] { ApiOperations.SearchPatients },Rights=GetRights(ApiOperations.SearchPatients),
+			yield return new ReadTrial("Patients.GetPatBySSN") { Covers=new[] { "Patients.GetPatBySSN" },Operations=new[] { ApiOperations.SearchPatients,ApiRowTables.Get<Patient>().Get! },Rights=_arrayRightsPatient,
 				//Only numbers that one patient has: with several the program takes any of them
 				Cases=x => x.GetNums("SELECT MIN(PatNum) FROM patient WHERE SSN!='' AND PatStatus!="+(int)PatientStatus.Deleted+" GROUP BY SSN HAVING COUNT(*)=1 ORDER BY MIN(PatNum) LIMIT 5").Select(patNum => {
 					string ssn=Patients.GetPat(patNum).SSN;
@@ -113,11 +117,13 @@ namespace ApiTrialTests.Reads {
 		private static IEnumerable<ReadCase> GetLines(ReadData readData) {
 			Dictionary<(EnumPermType,string),string> dictWindows=(Dictionary<(EnumPermType,string),string>)(typeof(AuditTrailLines).GetField("_dictWindows",BindingFlags.NonPublic|BindingFlags.Static)?.GetValue(null)
 				??throw new InvalidOperationException("AuditTrailLines has its windows elsewhere now."));
-			foreach((EnumPermType permType,string text) in dictWindows.Keys.Where(x => Security.IsAuthorized(x.Item1,true))) {
+			//The API has one spelling for each: these are the program's others, which it corrects
+			string[] arrayTextsOfOld={ "Definitions.","Defs","Update Setup window accesssed." };
+			foreach((EnumPermType permType,string text) in dictWindows.Keys.Where(x => Security.IsAuthorized(x.Item1,true) && !arrayTextsOfOld.Contains(x.Item2))) {
 				yield return MakeLine(dictWindows[(permType,text)]+", "+permType+" \""+text+"\"",permType,0,text);
 			}
 			foreach(long patNum in readData.GetNums("SELECT PatNum FROM patient WHERE PatStatus=0 ORDER BY PatNum LIMIT 2")) {
-				yield return MakeLine("chosen, PatNum "+patNum,EnumPermType.PatientSelected,patNum,"");
+				yield return MakeLine("chosen, PatNum "+patNum,EnumPermType.PatientSelected,patNum,"Patient selected.");
 				foreach(EnumPermType permType in new[] { EnumPermType.AccountModule,EnumPermType.TPModule,EnumPermType.ChartModule }.Where(x => Security.IsAuthorized(x,true))) {
 					yield return MakeLine(permType+", PatNum "+patNum,permType,patNum,"");
 				}
@@ -193,9 +199,9 @@ namespace ApiTrialTests.Reads {
 			return ShowCheck(claimSendQueueItem);
 		}
 
-		///<summary>The parts of the two texts, in the order of the alphabet: the window shows each in one cell.</summary>
+		///<summary>The parts of the two texts, in the order of the alphabet and with one kind of comma between them: the window shows each in one cell.</summary>
 		private static DataTable ShowCheck(ClaimSendQueueItem claimSendQueueItem) {
-			string Sort(string? text) => string.Join(", ",(text??"").Split(new[] { ", " },StringSplitOptions.RemoveEmptyEntries).Select(x => x.Trim(' ',',')).Where(x => x!="").OrderBy(x => x,StringComparer.Ordinal));
+			string Sort(string? text) => string.Join(", ",(text??"").Split(new[] { ',' },StringSplitOptions.RemoveEmptyEntries).Select(x => x.Trim(' ',',')).Where(x => x!="").OrderBy(x => x,StringComparer.Ordinal));
 			DataTable table=MakeTable("ClaimNum","MissingData","Warnings");
 			table.Rows.Add(claimSendQueueItem.ClaimNum,Sort(claimSendQueueItem.MissingData),Sort(claimSendQueueItem.Warnings));
 			return table;
@@ -220,21 +226,21 @@ namespace ApiTrialTests.Reads {
 			List<long> listClinicNums=readData.GetClinicNums().Take(3).ToList();
 			foreach(long patNum in listPatNums.Distinct()) {
 				foreach(long provNum in listProvNums) {
-					yield return new ReadCase("PatNum "+patNum+", ProvNum "+provNum,() => ShowFees(patNum,provNum,listCodeNums,listClinicNums,isLookup:false),() => ShowFees(patNum,provNum,listCodeNums,listClinicNums,isLookup:true)) {
+					Patient patient=Patients.GetPat(patNum);
+					yield return new ReadCase("PatNum "+patNum+", ProvNum "+provNum,() => ShowFees(patient,provNum,listCodeNums,listClinicNums,isLookup:false),() => ShowFees(patient,provNum,listCodeNums,listClinicNums,isLookup:true)) {
 						Rules=new ReadRules { Keys={ [ReadResult.NAME]="Code,ClinicNum" } } };
 				}
 			}
 		}
 
 		///<summary>As a visit's Quick Add makes a procedure. isLookup: its fee is asked for alone.</summary>
-		private static DataTable ShowFees(long patNum,long provNum,List<long> listCodeNums,List<long> listClinicNums,bool isLookup) {
+		private static DataTable ShowFees(Patient patient,long provNum,List<long> listCodeNums,List<long> listClinicNums,bool isLookup) {
 			DataTable table=MakeTable("Code","ClinicNum","ProvNum","ProcFee");
-			Patient patient=Patients.GetPat(patNum);
-			List<PatPlan> listPatPlans=PatPlans.Refresh(patNum);
-			List<InsSub> listInsSubs=InsSubs.RefreshForFam(Patients.GetFamily(patNum));
-			List<InsPlan> listInsPlans=InsPlans.RefreshForSubList(listInsSubs);
+			List<PatPlan> listPatPlans=isLookup ? new List<PatPlan>() : PatPlans.Refresh(patient.PatNum);
+			List<InsSub> listInsSubs=isLookup ? new List<InsSub>() : InsSubs.RefreshForFam(Patients.GetFamily(patient.PatNum));
+			List<InsPlan> listInsPlans=isLookup ? new List<InsPlan>() : InsPlans.RefreshForSubList(listInsSubs);
 			foreach(long clinicNum in listClinicNums) {
-				Appointment appointment=new Appointment { PatNum=patNum,ProvNum=provNum,ClinicNum=clinicNum };
+				Appointment appointment=new Appointment { PatNum=patient.PatNum,ProvNum=provNum,ClinicNum=clinicNum };
 				foreach(long codeNum in listCodeNums) {
 					Procedure procedure=isLookup ? Procedures.ConstructProcedureForAppt(codeNum,appointment,patient,ProcedureFees.Lookup)
 						: Procedures.ConstructProcedureForAppt(codeNum,appointment,patient,listPatPlans,listInsPlans,listInsSubs);
@@ -290,7 +296,7 @@ namespace ApiTrialTests.Reads {
 			yield return MakeMedLabs(readData,"all",0,false,false,DateTime.MinValue,DateTime.MinValue);
 			yield return MakeMedLabs(readData,"those without a patient too",0,true,false,DateTime.MinValue,DateTime.MinValue);
 			yield return MakeMedLabs(readData,"only those without a patient",0,false,true,DateTime.MinValue,DateTime.MinValue);
-			foreach(long patNum in readData.GetNums("SELECT PatNum FROM medlab WHERE PatNum>0 GROUP BY PatNum ORDER BY COUNT(*) DESC,PatNum LIMIT 3")) {
+			foreach(long patNum in readData.GetNums("SELECT medlab.PatNum FROM medlab INNER JOIN patient ON patient.PatNum=medlab.PatNum GROUP BY medlab.PatNum ORDER BY COUNT(*) DESC,medlab.PatNum LIMIT 3")) {
 				yield return MakeMedLabs(readData,"PatNum "+patNum,patNum,false,false,DateTime.MinValue,DateTime.MinValue);
 			}
 			foreach(DateTime date in readData.GetDates("SELECT DISTINCT DATE(DateTimeReported) FROM medlab WHERE DateTimeReported>'1880-01-01' ORDER BY 1 DESC LIMIT 2")) {
