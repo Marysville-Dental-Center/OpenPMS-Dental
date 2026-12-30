@@ -5,6 +5,7 @@
 using System;
 using System.Collections.Generic;
 using System.Threading;
+using System.Threading.Tasks;
 using DbStatement=OpenPmsDentalBusiness.Statement;
 
 namespace OpenPmsDentalBusiness.Api.StatementsArea {
@@ -15,6 +16,8 @@ namespace OpenPmsDentalBusiness.Api.StatementsArea {
 		private bool _isCreateAnswered;
 		private bool _isStored;
 		private string _textNotDeleted="";
+		private ApiException? _apiException;
+		private readonly TaskCompletionSource _taskCompletionSourceEnded=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 		///<summary>What is shown to be printed; null for an e-mail.</summary>
 		public byte[]? Pdf { get; private set; }
 
@@ -39,10 +42,20 @@ namespace OpenPmsDentalBusiness.Api.StatementsArea {
 					cancellationToken.ThrowIfCancellationRequested();
 				}
 			}
-			catch(Exception) {
+			catch(Exception ex) {
+				_apiException=ex as ApiException;
 				TakeBack();
 				throw;
 			}
+			finally {
+				_taskCompletionSourceEnded.TrySetResult();
+			}
+		}
+
+		///<summary>After a cancel, which does not wait for Make: ends when it has ended, and nothing is left of what could be taken back.</summary>
+		public async Task EndAfterCancelAsync() {
+			await _taskCompletionSourceEnded.Task.ConfigureAwait(false);
+			TakeBack();//only when the cancel came just after the last step
 		}
 
 		///<summary>Deletes the statement and its document, if they are there. It never throws for the API's answer: GetLeftText says what is left.</summary>
@@ -61,14 +74,14 @@ namespace OpenPmsDentalBusiness.Api.StatementsArea {
 			}
 		}
 
-		///<summary>What staff have to look after, to follow the message of apiException, which ended Make; "" when nothing is left.</summary>
-		public string GetLeftText(ApiException? apiException=null) {
+		///<summary>What staff have to look after once Make has ended, also after a cancel; "" when nothing is left.</summary>
+		public string GetLeftText() {
 			if(_textNotDeleted!="") {
-				return "\r\n\r\n"+Lans.g("StatementRun","It could not be deleted again, and stands in the account as sent. Delete it there.")
-					+(_textNotDeleted==apiException?.Message ? "" : "\r\n"+_textNotDeleted);
+				return Lans.g("StatementRun","The statement could not be deleted again, and stands in the account as sent. Delete it there.")
+					+(_textNotDeleted==_apiException?.Message ? "" : "\r\n"+_textNotDeleted);
 			}
-			if(!_isCreateAnswered && apiException is ApiUnavailableException apiUnavailableException && apiUnavailableException.MayHaveReachedApi) {
-				return "\r\n\r\n"+Lans.g("StatementRun","It may be in the account all the same. Look there before you make it again.");
+			if(!_isCreateAnswered && _apiException?.IsMaybeDone==true) {
+				return Lans.g("StatementRun","The statement may be in the account all the same, as sent. Look there before you make it again.");
 			}
 			return "";
 		}

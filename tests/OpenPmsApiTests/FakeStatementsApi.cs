@@ -58,6 +58,7 @@ namespace OpenPmsApi.Tests {
 		public HashSet<string> HashSetForbidden { get; }=new HashSet<string>(StringComparer.Ordinal);
 		///<summary>By operation: that many of its next requests are carried out, and the connection is cut instead of an answer.</summary>
 		public Dictionary<string,int> DictNoAnswers { get; }=new Dictionary<string,int>(StringComparer.Ordinal);
+		public int MailingsPerPage { get; set; }=100;
 		///<summary>getStatementPdf answers 422 layout_unusable.</summary>
 		public bool IsLayoutUnusable { get; set; }
 		///<summary>The accounts that changed since the statement was made: the balance and the insurance estimate that the aging before a statement's document brings, by StatementNum.</summary>
@@ -406,6 +407,9 @@ namespace OpenPmsApi.Tests {
 				case "cancelWorkflowRun": {
 					long runNum=GetNum(arrayParts,2);
 					ListRunsCancelled.Add(runNum);
+					if(DictRuns.TryGetValue(runNum,out WorkflowStatementRun? workflowStatementRunEnded) && workflowStatementRunEnded.State!="Running" && workflowStatementRunEnded.State!="Queued") {
+						return Problem(409,"run_ended","The run has ended.");
+					}
 					if(DictRuns.TryGetValue(runNum,out WorkflowStatementRun? workflowStatementRun) && (workflowStatementRun.State=="Running"
 						|| workflowStatementRun.State=="Queued"))
 					{
@@ -415,8 +419,10 @@ namespace OpenPmsApi.Tests {
 					return Json(200,new WorkflowRun { RunNum=runNum,JobNum=1,State="Cancelled" },"");
 				}
 				case "listStatementMailings":
-					return List(new WorkflowStatementMailingList { Items=DictMailings.Values.Where(x => x.State=="Waiting" || x.State=="Printed")
-						.OrderByDescending(x => x.MailingNum).ToList() });
+					int offsetMailings=dictQuery.TryGetValue("Offset",out string? valueOffset) ? int.Parse(valueOffset,CultureInfo.InvariantCulture) : 0;
+					List<WorkflowStatementMailing> listMailings=DictMailings.Values.Where(x => x.State=="Waiting" || x.State=="Printed").OrderByDescending(x => x.MailingNum).ToList();
+					return List(new WorkflowStatementMailingList { Items=listMailings.Skip(offsetMailings).Take(MailingsPerPage).ToList(),
+						Next=listMailings.Count>offsetMailings+MailingsPerPage ? "/workflow/statementmailings?Offset="+(offsetMailings+MailingsPerPage).ToString(CultureInfo.InvariantCulture) : null });
 				case "getStatementMailing":
 					return DictMailings.TryGetValue(GetNum(arrayParts,2),out WorkflowStatementMailing? mailingGet) ? Json(200,mailingGet,"")
 						: Problem(404,"not_found","No such print batch.");

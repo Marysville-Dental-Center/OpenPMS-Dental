@@ -677,6 +677,9 @@ namespace OpenPmsDentalBusiness.Api {
 					System.Threading.Thread.Sleep(pollInterval);//it ends the statement it is at
 					return GetStatementRun(runNum);
 				}
+				catch(ApiException ex) when(!isAsked && ex.Status==409) {
+					isAsked=true;//it has ended: just before the cancel, or by an earlier try whose answer was lost
+				}
 				catch(ApiException ex) when(IsServerAway(ex) && ++countFailed<COUNT_READS_FAILED_MAX) {
 					System.Threading.Thread.Sleep(pollInterval);
 				}
@@ -700,9 +703,22 @@ namespace OpenPmsDentalBusiness.Api {
 			return Send<WorkflowStatementMailing>(new ApiCall(ApiOperations.GetStatementMailing) { PathValues=PathMailing(mailingNum) }).Value!;
 		}
 
-		///<summary>listStatementMailings: the print batches waiting to be printed or mailed, newest first.</summary>
-		public static List<WorkflowStatementMailing> ListMailingsWaiting() {
-			return Send<WorkflowStatementMailingList>(new ApiCall(ApiOperations.ListStatementMailings)).Value!.Items.Where(x => x!=null).ToList();
+		///<summary>listStatementMailings: the print batches waiting to be printed or mailed, newest first; every page of them. timeout: of each call.</summary>
+		public static List<WorkflowStatementMailing> ListMailingsWaiting(TimeSpan? timeout=null) {
+			List<WorkflowStatementMailing> listMailings=new List<WorkflowStatementMailing>();
+			int offset=0;
+			while(true) {
+				ApiCall apiCall=new ApiCall(ApiOperations.ListStatementMailings) { Timeout=timeout };
+				if(offset>0) {
+					apiCall.Query=new[] { new KeyValuePair<string,string>("Offset",offset.ToString(CultureInfo.InvariantCulture)) };
+				}
+				WorkflowStatementMailingList workflowStatementMailingList=Send<WorkflowStatementMailingList>(apiCall).Value!;
+				listMailings.AddRange(workflowStatementMailingList.Items.Where(x => x!=null && !listMailings.Exists(y => y.MailingNum==x.MailingNum)).ToList());//one that moved between two pages is there once
+				if(workflowStatementMailingList.Next==null || workflowStatementMailingList.Items.Count==0) {
+					return listMailings;
+				}
+				offset+=workflowStatementMailingList.Items.Count;
+			}
 		}
 
 		///<summary>getStatementMailingDocument: the batch's PDF, every statement on a new sheet; or only those of listStatementNums.</summary>

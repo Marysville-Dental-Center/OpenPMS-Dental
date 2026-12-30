@@ -876,7 +876,7 @@ namespace OpenPmsDental{
 		///the program's print preview. Returns false when the API refused.</summary>
 		private bool PrintThroughApi() {
 			bool isFresh=StatementCur.IsInvoice && StatementCur.DocNum!=0;
-			if(StatementCur.DocNum==0 && !ArchiveThroughApi()) {
+			if(!FileToBeSent()) {
 				return false;
 			}
 			byte[] pdf=GetPdfThroughApi(isFresh);
@@ -906,7 +906,7 @@ namespace OpenPmsDental{
 			if(pdf==null || !ShowPdf(pdf)) {
 				return;
 			}
-			if(StatementCur.DocNum==0 && !ArchiveThroughApi()) {
+			if(!FileToBeSent()) {
 				return;
 			}
 			StatementCur.IsSent=true;
@@ -914,6 +914,24 @@ namespace OpenPmsDental{
 				checkIsSent.Checked=true;
 				_isStatementNew=false;
 			}
+		}
+
+		///<summary>The document of a statement that is about to count as sent is the statement as it is now: one filed before (Save, or a print that was not finished) can be older than what stands in the
+		///window. An invoice keeps its own, and one that was sent too. False, having said why, when it could not be done.</summary>
+		private bool FileToBeSent() {
+			if(StatementCur.DocNum!=0) {
+				if(StatementCur.IsSent || StatementCur.IsInvoice) {
+					return true;
+				}
+				try {
+					StatementCur.DocNum=OpenPmsDentalBusiness.Api.ApiStatements.DeleteDocument(StatementCur.StatementNum,StatementCur.DocNum).DocNum;
+				}
+				catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+					MessageBox.Show(this,ex.Message);
+					return false;
+				}
+			}
+			return ArchiveThroughApi();
 		}
 
 		///<summary>SP-STMT: createStatementDocument, with the window's two boxes. Copies the new DocNum and DateSent, and the balances. Shows the reason and returns false

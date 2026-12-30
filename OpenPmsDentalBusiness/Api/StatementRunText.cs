@@ -181,7 +181,7 @@ namespace OpenPmsDentalBusiness.Api {
 			if(isStarted) {
 				return apiException.Message+"\r\n\r\n"+Lans.g("StatementRun","The run goes on. Look in the Billing List and in Print Batches.");
 			}
-			if(apiException is ApiUnavailableException apiUnavailableException && apiUnavailableException.MayHaveReachedApi) {
+			if(apiException.IsMaybeDone) {
 				return apiException.Message+"\r\n\r\n"+Lans.g("StatementRun","The run may have started all the same. Look in the Billing List before you try again.");
 			}
 			return apiException.Message;

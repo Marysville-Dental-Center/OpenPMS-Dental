@@ -186,6 +186,7 @@ namespace OpenPmsApi.Tests {
 			StringAssert.Contains(StatementRunText.GetCancelledText(apiException),"No permission.");
 			Assert.AreEqual("No permission.",StatementRunText.GetLostText(apiException,isStarted:false));
 			StringAssert.Contains(StatementRunText.GetLostText(apiException,isStarted:true),"The run goes on.");
+			StringAssert.Contains(StatementRunText.GetLostText(new ApiException("sendStatements",503,"","","The server failed.",null),isStarted:false),"may have started all the same");
 			Assert.AreEqual("No answer.",StatementRunText.GetLostText(new ApiUnavailableException("sendStatements","No answer."),isStarted:false),"It never reached the API.");
 		}
 

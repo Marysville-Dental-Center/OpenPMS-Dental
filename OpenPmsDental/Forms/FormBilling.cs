@@ -690,9 +690,10 @@ namespace OpenPmsDental {
 			FillGrid();
 		}
 		
-		///<summary>A statement that waits in a print batch is unsent until staff say that it printed, so the question says how many would go with the others. "" when none.</summary>
-		private string GetWaitingToPrintText() {
-			if(!StatementRunL.IsApiWay()) {
+		///<summary>A statement that waits in a print batch is unsent until staff say that it printed, so the question says how many would go with the others. "" when none, and when it is not the user who
+		///closes the window: the program waits for no answer then.</summary>
+		private string GetWaitingToPrintText(CloseReason closeReason) {
+			if(closeReason!=CloseReason.UserClosing || !StatementRunL.IsApiWay()) {
 				return "";
 			}
 			List<long> listStatementNumsUnsent=gridBill.ListGridRows.Select(x => (DataRow)x.Tag).Where(x => x["IsSent"].ToString()=="0").Select(x => PIn.Long(x["StatementNum"].ToString())).ToList();
@@ -701,7 +702,7 @@ namespace OpenPmsDental {
 			}
 			int? countWaiting;
 			try {
-				countWaiting=OpenPmsDentalBusiness.Api.StatementRunText.CountWaitingToPrint(OpenPmsDentalBusiness.Api.ApiStatements.ListMailingsWaiting(),listStatementNumsUnsent);
+				countWaiting=OpenPmsDentalBusiness.Api.StatementRunText.CountWaitingToPrint(OpenPmsDentalBusiness.Api.ApiStatements.ListMailingsWaiting(TimeSpan.FromSeconds(5)),listStatementNumsUnsent);
 			}
 			catch(OpenPmsDentalBusiness.Api.ApiException) {
 				countWaiting=null;//said in the question
@@ -717,7 +718,7 @@ namespace OpenPmsDental {
 			//If the OD shutdown signal causes this window to close, the msgbox will show for a second or two and then forcefully close anyway.
 			//In that case, it will not delete unsent bills.
 			DialogResult result=MessageBox.Show(Lan.g(this,"You may leave this window open while you work.  If you do close it, do you want to delete all unsent bills?")
-				+GetWaitingToPrintText(),"",MessageBoxButtons.YesNoCancel);
+				+GetWaitingToPrintText(e.CloseReason),"",MessageBoxButtons.YesNoCancel);
 			if(result==DialogResult.No){
 				return;
 			}

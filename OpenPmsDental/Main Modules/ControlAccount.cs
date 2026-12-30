@@ -4900,6 +4900,16 @@ namespace OpenPmsDental {
 			if(isEmail && !Security.IsAuthorized(EnumPermType.EmailSend)) {//before there is a statement that counts as sent
 				return;
 			}
+			Patient patientGuarantor=null;
+			if(isEmail) {
+				try {
+					patientGuarantor=Patients.GetPat(statement.PatNum);
+				}
+				catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+					MessageBox.Show(this,ex.Message);
+					return;
+				}
+			}
 			OpenPmsDentalBusiness.Api.StatementsArea.StatementMaker statementMaker=new OpenPmsDentalBusiness.Api.StatementsArea.StatementMaker(statement,isSinceBalZero,isPdfNeeded:!isEmail);
 			UI.ProgressWin progressWin=new UI.ProgressWin();
 			progressWin.StartingMessage=Lan.g(this,"Drawing the statement...");
@@ -4908,16 +4918,12 @@ namespace OpenPmsDental {
 				progressWin.ShowDialog();
 			}
 			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
-				MessageBox.Show(this,ex.Message+StoredTextNamer.ForMessage(statementMaker.GetLeftText(ex)));
+				string textLeft=statementMaker.GetLeftText();
+				MessageBox.Show(this,ex.Message+(textLeft=="" ? "" : "\r\n\r\n"+StoredTextNamer.ForMessage(textLeft)));
 				return;
 			}
 			if(progressWin.IsCancelled) {
-				if(!progressWin.IsWorkerStillRunning) {//else it takes back what it made when it comes to its end
-					statementMaker.TakeBack();//only when the cancel came just after the last step
-					if(statementMaker.GetLeftText()!="") {
-						MessageBox.Show(this,StoredTextNamer.ForMessage(statementMaker.GetLeftText().Trim()));
-					}
-				}
+				_=ShowLeftAfterCancelAsync(statementMaker);//the step it was at goes on, and then it is taken back
 				return;
 			}
 			if(!isEmail) {
@@ -4929,18 +4935,25 @@ namespace OpenPmsDental {
 				}
 				return;
 			}
-			Patient patientGuarantor=Patients.GetPat(statement.PatNum);
-			EmailMessage emailMessage;
-			if(IsStatementReadThroughApi) {
-				emailMessage=StatementEmailL.Make(FindForm(),statement.StatementNum,patientGuarantor,isExcludeTransfers:false);
-			}
-			else {
-				string guarFolder=ImageStore.GetPatientFolder(patientGuarantor,ImageStore.GetPreferredAtoZpath());
-				emailMessage=EmailMessages.CreateEmailMessageForStatement(statement,patientGuarantor,guarFolder);
-			}
+			EmailMessage emailMessage=null;
+			EmailAddress emailAddress=null;
 			bool isEmailDropped=true;//without an answer there is no e-mail to send either
+			try {
+				if(IsStatementReadThroughApi) {
+					emailMessage=StatementEmailL.Make(FindForm(),statement.StatementNum,patientGuarantor,isExcludeTransfers:false);
+				}
+				else {
+					string guarFolder=ImageStore.GetPatientFolder(patientGuarantor,ImageStore.GetPreferredAtoZpath());
+					emailMessage=EmailMessages.CreateEmailMessageForStatement(statement,patientGuarantor,guarFolder);
+				}
+				emailAddress=EmailAddresses.GetByClinic(patientGuarantor.ClinicNum);
+			}
+			catch(Exception ex) when(ex is OpenPmsDentalBusiness.Api.ApiException || ex is ApplicationException || ex is System.IO.IOException || ex is UnauthorizedAccessException) {
+				emailMessage=null;
+				MessageBox.Show(this,Lan.g(this,"The e-mail could not be made:")+" "+ex.Message);
+			}
 			if(emailMessage!=null) {
-				using FormEmailMessageEdit formEmailMessageEdit=new FormEmailMessageEdit(emailMessage,EmailAddresses.GetByClinic(patientGuarantor.ClinicNum));
+				using FormEmailMessageEdit formEmailMessageEdit=new FormEmailMessageEdit(emailMessage,emailAddress);
 				formEmailMessageEdit.IsNew=true;
 				formEmailMessageEdit.ShowDialog();
 				isEmailDropped=formEmailMessageEdit.DialogResult==DialogResult.Cancel;
@@ -4953,6 +4966,20 @@ namespace OpenPmsDental {
 				catch(Exception ex) when(ex is OpenPmsDentalBusiness.Api.ApiException || ex is ApplicationException) {
 					MessageBox.Show(this,StoredTextNamer.ForMessage(ex.Message));//NAMES-2: the statement by name
 				}
+			}
+		}
+
+		///<summary>Says it, once the cancelled action has ended, when its statement stayed in the account or may have.</summary>
+		private async System.Threading.Tasks.Task ShowLeftAfterCancelAsync(OpenPmsDentalBusiness.Api.StatementsArea.StatementMaker statementMaker) {
+			try {
+				await System.Threading.Tasks.Task.Run(statementMaker.EndAfterCancelAsync);
+				string textLeft=statementMaker.GetLeftText();
+				if(textLeft!="" && !IsDisposed) {
+					MessageBox.Show(this,StoredTextNamer.ForMessage(textLeft));
+				}
+			}
+			catch(Exception ex) {//nobody waits for this
+				OpenPmsDentalBusiness.Api.ApiLog.Write("Account: what a cancelled statement left could not be shown ("+ex.GetType().Name+").");
 			}
 		}
 

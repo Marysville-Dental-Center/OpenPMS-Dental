@@ -40,12 +40,12 @@ Patients (all 2026-12-12, [decisions](../decisions/owner-questions.md)).
   Never, From BillingList); the bulk edits are one `updateStatement` each.
 - **Statement window** (`FormStatementOptions`): save and new are `updateStatement` / `createStatement`; unchecking Sent is
   `deleteStatementDocument`; Print and Preview show the API's PDF (`getStatementPdf`, Fresh for Preview); Print marks the statement sent once it is drawn, Preview once it is
-  printed; E-mail files the PDF (`createStatementDocument`) and opens the e-mail window as before; delete and cancel are
+  printed, and a document that was filed before it counted as sent is replaced by one of the statement as it is now; E-mail files the PDF (`createStatementDocument`) and opens the e-mail window as before; delete and cancel are
   `deleteStatements`.
 - **Account module** (`ControlAccount`): invoices (`createStatementInvoice`, cancel deletes it), Limited and Limited Custom
   (`createLimitedStatement`), and the receipt, walkout, statement, e-mail and print paths (`createStatement`, `createStatementDocument`,
-  `getStatementPdf`). They are stored as sent from the start, so one that cannot be drawn, or is cancelled, is deleted again (`StatementMaker`); when that fails too, the program says where it
-  stands. Deleting an image that a statement points to takes it off the statement afterwards (`detachStatementDocument`, only for statement
+  `getStatementPdf`). They are stored as sent from the start, so one that cannot be drawn, or is cancelled, is deleted again (`StatementMaker`); when that fails too, or nobody knows whether it was
+  made, the program says so, also after a cancel once its last step has ended. Deleting an image that a statement points to takes it off the statement afterwards (`detachStatementDocument`, only for statement
   documents): the API refuses it (409 `document_exists`) while the document is there. Until this fix the program asked first, so no statement's document could be deleted in Imaging.
   A camera session deletes its photos in the same order (`OdPhotoStore.DeleteDocument`). `BillingL.PrintBatch` detaches a document that stays, for an electronic statement without a PDF, which the API would refuse;
   no way leads there with statements routed: `BillingL.SendStatements` has one caller, the Billing List's Send, which goes to `sendStatements` before it.

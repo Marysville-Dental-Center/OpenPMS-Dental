@@ -476,13 +476,13 @@ namespace OpenPmsApi.Tests {
 				StatementMaker statementMaker=MakeReceipt();
 				ApiException apiException=Assert.Throws<ApiException>(() => statementMaker.Make(CancellationToken.None));
 				Assert.AreEqual(isPdf ? 422 : 403,apiException.Status);
-				Assert.AreEqual("",statementMaker.GetLeftText(apiException));
+				Assert.AreEqual("",statementMaker.GetLeftText());
 				AssertTakenBack();
 			}
 		}
 
 		[TestMethod]
-		public void Receipt_ThatIsCancelled_IsDeletedAgain_AlsoAfterItsLastStep() {
+		public async System.Threading.Tasks.Task Receipt_ThatIsCancelled_IsDeletedAgain_AlsoAfterItsLastStep() {
 			using CancellationTokenSource cancellationTokenSource=new CancellationTokenSource();
 			cancellationTokenSource.Cancel();
 			StatementMaker statementMaker=MakeReceipt();
@@ -491,25 +491,27 @@ namespace OpenPmsApi.Tests {
 			Fake.ListDeletes.Clear();
 			statementMaker=MakeReceipt();
 			statementMaker.Make(CancellationToken.None);
-			statementMaker.TakeBack();
+			await statementMaker.EndAfterCancelAsync();
 			statementMaker.TakeBack();
 			AssertTakenBack();
 			Assert.AreEqual("",statementMaker.GetLeftText());
 		}
 
 		[TestMethod]
-		public void Receipt_ThatCannotBeDeletedAgain_IsSaid_AndSoIsOneThatNobodyAnswered() {
+		public async System.Threading.Tasks.Task Receipt_ThatCannotBeDeletedAgain_IsSaid_AndSoIsOneThatNobodyAnswered() {
 			Fake.HashSetForbidden.Add("createStatementDocument");
 			Fake.HashSetForbidden.Add("deleteStatements");
 			StatementMaker statementMaker=MakeReceipt();
 			ApiException apiException=Assert.Throws<ApiException>(() => statementMaker.Make(CancellationToken.None));
-			StringAssert.Contains(statementMaker.GetLeftText(apiException),"could not be deleted again");
+			Assert.AreEqual(403,apiException.Status);
+			StringAssert.Contains(statementMaker.GetLeftText(),"could not be deleted again");
 			Assert.AreEqual(1,Fake.DictStatements.Count);
 			Fake.HashSetForbidden.Clear();
 			Fake.DictNoAnswers["createStatement"]=100;
 			statementMaker=MakeReceipt();
-			apiException=Assert.ThrowsExactly<ApiUnavailableException>(() => statementMaker.Make(CancellationToken.None));
-			StringAssert.Contains(statementMaker.GetLeftText(apiException),"Look there before you make it again.");
+			Assert.ThrowsExactly<ApiUnavailableException>(() => statementMaker.Make(CancellationToken.None));
+			await statementMaker.EndAfterCancelAsync();
+			StringAssert.Contains(statementMaker.GetLeftText(),"Look there before you make it again.");
 			Assert.AreEqual(0,Fake.ListDeletes.Count);
 		}
 		#endregion The Account's statement, receipt and walkout (StatementMaker)
@@ -580,6 +582,29 @@ namespace OpenPmsApi.Tests {
 			run=ApiStatements.WaitForRun(run,null,TimeSpan.FromMilliseconds(1),cancellationTokenSource.Token);
 			Assert.AreEqual("Cancelled",run.State);
 			Assert.AreEqual(0,Fake.DictNoAnswers["cancelWorkflowRun"]);
+		}
+
+		///<summary>The API refuses the cancel then (409). Staff read that the run could not be cancelled, and its results were lost.</summary>
+		[TestMethod]
+		public void SendRun_ThatEndedJustBeforeTheCancel_IsReturnedWithItsResults() {
+			WorkflowStatementRun run=ApiStatements.SendStatements(new List<long> { Fake.Add(5034,"Mail").StatementNum!.Value });
+			Fake.RunPollsToEnd=1;
+			ApiStatements.GetStatementRun(run.RunNum);
+			using CancellationTokenSource cancellationTokenSource=new CancellationTokenSource();
+			cancellationTokenSource.Cancel();
+			run=ApiStatements.WaitForRun(new WorkflowStatementRun { RunNum=run.RunNum,State="Running" },null,TimeSpan.FromMilliseconds(1),cancellationTokenSource.Token);
+			Assert.AreEqual("Succeeded",run.State);
+			Assert.IsNotNull(run.MailingNum);
+		}
+
+		[TestMethod]
+		public void PrintBatches_OfEveryPage() {
+			for(long mailingNum=1;mailingNum<=5;mailingNum++) {
+				Fake.DictMailings[mailingNum]=new WorkflowStatementMailing { MailingNum=mailingNum,State="Waiting" };
+			}
+			Fake.MailingsPerPage=2;
+			CollectionAssert.AreEqual(new long[] { 5,4,3,2,1 },ApiStatements.ListMailingsWaiting().Select(x => x.MailingNum).ToArray());
+			Assert.AreEqual(3,Fake.ListRequests.Count);
 		}
 
 		///<summary>One read without an answer ended the watching, and nobody was told of the statements to print.</summary>
