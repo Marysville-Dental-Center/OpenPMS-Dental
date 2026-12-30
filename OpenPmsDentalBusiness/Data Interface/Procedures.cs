@@ -989,6 +989,10 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<Procedure>(MethodBase.GetCurrentMethod(),patNum,toothNum,surf,procStat);
 			}
+			if(Api.Procs.ProcedureRows.IsOn()) {//PLAIN-READS: the case of the surfaces doesn't count, as in the database
+				string tooth=toothNum.ToString(CultureInfo.InvariantCulture);
+				return Refresh(patNum).Where(x => x.ProcStatus==procStat && x.ToothNum==tooth && string.Equals(x.Surf??"",surf??"",StringComparison.OrdinalIgnoreCase)).OrderBy(x => x.ProcNum).FirstOrDefault();
+			}
 			string command="SELECT * FROM procedurelog "
 				+"WHERE PatNum="+POut.Long(patNum)+" "
 				+"AND Surf='"+POut.String(surf)+"' "

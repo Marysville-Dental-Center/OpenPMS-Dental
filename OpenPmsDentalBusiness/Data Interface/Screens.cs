@@ -275,7 +275,7 @@ namespace OpenPmsDentalBusiness{
 						strProcCode=sheet.SheetFields[i].FieldName.Substring(5);//Drop "Proc:" from FieldName.
 						break;
 				}
-				if(listScreeningProcedures!=null) {
+				if(ProceduresArea.IsOn()) {
 					listScreeningProcedures.Add(new ScreeningProcedure(strProcCode,ProcStat.C));
 					continue;
 				}
@@ -287,7 +287,7 @@ namespace OpenPmsDentalBusiness{
 					SecurityLogs.MakeLogEntry(EnumPermType.ProcComplCreate,sheet.PatNum,strProcCode+" "+Lans.g("Screens","set complete during screening."));
 				}
 			}
-			if(listScreeningProcedures==null) {
+			if(!ProceduresArea.IsOn()) {
 				return ScreeningApi.GetTextRefused(listRefused);
 			}
 			return ScreeningApi.Enter(sheet.PatNum,provNum,Clinics.ClinicNum,listScreeningProcedures,
@@ -425,7 +425,7 @@ namespace OpenPmsDentalBusiness{
 				}
 				#endregion Parse Toothchart FieldValues
 				surf=Tooth.SurfTidyForDisplay(surf,tooth);
-				if(listScreeningProcedures!=null) {
+				if(ProceduresArea.IsOn()) {
 					listScreeningProcedures.Add(new ScreeningProcedure("D1351",screenChartType==ScreenChartType.TP ? ProcStat.TP : ProcStat.C,tooth,surf));
 					continue;
 				}
@@ -461,7 +461,7 @@ namespace OpenPmsDentalBusiness{
 					}
 				}
 			}
-			if(screenChartType==ScreenChartType.C && listScreeningProcedures==null) {//else the API does
+			if(screenChartType==ScreenChartType.C && !ProceduresArea.IsOn()) {//else the API does
 				Recalls.Synch(patNum);
 			}
 		}

@@ -49,6 +49,19 @@ namespace OpenPmsApi.Tests {
 		}
 
 		#region Procedures
+		///<summary>A screening looks for the sealant that is planned already: of this tooth, these surfaces in any case, and this status.</summary>
+		[TestMethod]
+		public void AProcedureByItsToothAndSurfaces() {
+			long Add(string toothNum,string surf,string status,long patNum=PATIENT) => _kit.Add<Procedure>(new JsonObject { ["PatNum"]=patNum,["ProcStatus"]=status,["ToothNum"]=toothNum,["Surf"]=surf });
+			Add("3","O","C");
+			long procNum=Add("3","OL","TP");
+			Add("3","OL","TP");
+			Add("14","OL","TP",patNum:PATIENT+1);
+			Assert.AreEqual(procNum,Procedures.GetProcForPatByToothSurfStat(PATIENT,3,"ol",ProcStat.TP).ProcNum);
+			Assert.IsNull(Procedures.GetProcForPatByToothSurfStat(PATIENT,3,"O",ProcStat.TP));
+			Assert.IsNull(Procedures.GetProcForPatByToothSurfStat(PATIENT,14,"OL",ProcStat.TP));
+		}
+
 		///<summary>The newest note; of two in the same second the one with the higher number. A procedure that is not there is an empty one and no null, as from the database.</summary>
 		[TestMethod]
 		public void OneProcedure_WithItsNewestNote() {

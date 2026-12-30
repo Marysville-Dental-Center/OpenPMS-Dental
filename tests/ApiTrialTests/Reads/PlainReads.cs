@@ -169,6 +169,10 @@ namespace ApiTrialTests.Reads {
 			yield return MakeByKeys("Procedures.GetManyProc","procedurelog","ProcNum",ApiRowTables.Get<Procedure>().List!,_arrayRightsProcedure,x => Procedures.GetManyProc(x,includeNote:false));
 			yield return MakeNotes("Procedures.GetManyProc, with their notes",x => Procedures.GetManyProc(x,includeNote:true),hasSecond:true);
 			yield return MakeByPatient("Procedures.Refresh","ProcNum",new[] { ApiRowTables.Get<Procedure>().List! },_arrayRightsProcedure,Procedures.Refresh);
+			yield return new ReadTrial("Procedures.GetProcForPatByToothSurfStat") { Operations=new[] { ApiRowTables.Get<Procedure>().List! },Rights=_arrayRightsProcedure,Cases=x =>
+				x.GetNums("SELECT ProcNum FROM procedurelog WHERE ProcStatus=1 AND ToothNum REGEXP '^[0-9]+$' ORDER BY ProcNum DESC LIMIT 6").Select(y => new { ProcNum=y,PatNum=x.GetNums("SELECT PatNum FROM procedurelog WHERE ProcNum="+y).First(),
+					ToothNum=(int)x.GetNums("SELECT ToothNum FROM procedurelog WHERE ProcNum="+y).First() }).Select(y => MakeValueCase("ProcNum "+y.ProcNum,() => string.Join(",",new[] { "","O","ol","MOD" }.Select(z =>
+						Procedures.GetProcForPatByToothSurfStat(y.PatNum,y.ToothNum,z,ProcStat.TP)?.ProcNum??0)))) };
 			yield return WithoutOrder(MakeByPatient("Procedures.GetCompletedForDateRange","ProcNum",new[] { ApiRowTables.Get<Procedure>().List! },_arrayRightsProcedure,
 				x => Procedures.GetCompletedForDateRange(DateTime.Today.AddYears(-1),DateTime.Today,listPatNums:new List<long> { x },includeGroupNote:true)));
 			yield return new ReadTrial("ProcNotes.GetNewestForProc, GetProcNotesForProc") { Operations=new[] { ApiRowTables.Get<ProcNote>().List! },Rights=new[] { EnumPermType.ChartModule },Cases=x =>

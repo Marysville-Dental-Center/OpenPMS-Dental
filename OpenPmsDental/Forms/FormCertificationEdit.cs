@@ -37,15 +37,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			//Check to see if Certification has employees assigned to it before we allow deletion
-			List<CertEmployee> listCertEmployees=CertEmployees.GetAll();
-			bool isCertInUse=false;
-			for(int i=0;i<listCertEmployees.Count;i++) {
-				if(listCertEmployees[i].CertNum==CertCur.CertNum) {
-					isCertInUse=true;
-					break;
-					}
-				}
-			if(isCertInUse) {
+			if(CertEmployees.GetAllForCert(CertCur.CertNum).Count>0) {
 				MsgBox.Show(this,"Certificiation is still in use, remove Certification from all applicable employees first.");
 				return;
 			}

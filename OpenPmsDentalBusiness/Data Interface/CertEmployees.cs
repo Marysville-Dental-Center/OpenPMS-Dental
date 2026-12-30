@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Data;
+using System.Linq;
 using System.Reflection;
 using System.Text;
 
@@ -15,6 +16,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<CertEmployee>>(MethodBase.GetCurrentMethod());
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.SetupLists)) {//READS-SETUP
+				return Read(new Api.Rows.CertEmployeeFilter());
+			}
 			string command="SELECT * FROM certemployee";
 			return Crud.CertEmployeeCrud.SelectMany(command);
 		}
@@ -23,6 +27,9 @@ namespace OpenPmsDentalBusiness{
 		public static List<CertEmployee> GetAllForEmployee(long employeeNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<CertEmployee>>(MethodBase.GetCurrentMethod(),employeeNum);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.SetupLists)) {//READS-SETUP
+				return employeeNum<=0 ? new List<CertEmployee>() : Read(new Api.Rows.CertEmployeeFilter { EmployeeNum=employeeNum });
 			}
 			string command="SELECT * FROM certemployee WHERE EmployeeNum = "+POut.Long(employeeNum);
 			return Crud.CertEmployeeCrud.SelectMany(command);
@@ -33,13 +40,24 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<CertEmployee>>(MethodBase.GetCurrentMethod(),certNum);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.SetupLists)) {//READS-SETUP
+				return certNum<=0 ? new List<CertEmployee>() : Read(new Api.Rows.CertEmployeeFilter { CertNum=certNum });
+			}
 			string command="SELECT * FROM certemployee WHERE CertNum = "+POut.Long(certNum);
 			return Crud.CertEmployeeCrud.SelectMany(command);
 		}
 
+		private static List<CertEmployee> Read(Api.Rows.CertEmployeeFilter certEmployeeFilter) {
+			return Api.Rows.ApiRows.List(certEmployeeFilter).OrderBy(x => x.CertEmployeeNum).ToList();
+		}
+
+		///<summary>Null when the employee has none of this certification.</summary>
 		public static CertEmployee GetOne(long certNum,long employeeNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<CertEmployee>(MethodBase.GetCurrentMethod(),certNum,employeeNum);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.SetupLists)) {//READS-SETUP
+				return certNum<=0 || employeeNum<=0 ? null : Read(new Api.Rows.CertEmployeeFilter { CertNum=certNum,EmployeeNum=employeeNum }).FirstOrDefault();
 			}
 			string command="SELECT * FROM certemployee WHERE CertNum = "+POut.Long(certNum)+" AND EmployeeNum = "+POut.Long(employeeNum);
 			return Crud.CertEmployeeCrud.SelectOne(command);
