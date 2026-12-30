@@ -185,6 +185,8 @@ namespace ApiTrialTests.Reads {
 				case DBNull _:
 				case null:
 					return "";
+				case decimal amount:
+					return TreatPlanReads.ToShown(amount);
 				case double amount:
 					return TreatPlanReads.ToShown(amount);
 				case string text:

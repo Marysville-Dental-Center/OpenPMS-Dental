@@ -202,7 +202,7 @@ namespace ApiTrialTests.Reads {
 			yield return new ReadTrial("Procedures.GetProcsMultApts") { Operations=new[] { ApiRowTables.Get<Procedure>().List! },Rights=_arrayRightsProcedure,Cases=x => new[] { MakeRowsCase("several, planned ones too","ProcNum",() => Procedures.GetProcsMultApts(
 				x.GetNums("(SELECT DISTINCT AptNum FROM procedurelog WHERE AptNum>0 ORDER BY AptNum DESC LIMIT 5) UNION (SELECT DISTINCT PlannedAptNum FROM procedurelog WHERE PlannedAptNum>0 ORDER BY PlannedAptNum DESC LIMIT 3)").ToList())) } };
 			//With a benefit of the whole family, what the others used counts, whatever clinic it was in: a user who is limited to clinics must get the same sums as everybody.
-			yield return new ReadTrial("ClaimProcs.GetHistList") { Operations=new[] { ApiRowTables.Get<ClaimProc>().List!,ApiRowTables.Get<Procedure>().List! },Rights=new[] { EnumPermType.TPModule },Cases=x =>
+			yield return new ReadTrial("ClaimProcs.GetHistList") { Operations=new[] { ApiRowTables.Get<ClaimProc>().List!,ApiRowTables.Get<Procedure>().List! },Rights=new[] { EnumPermType.AccountModule,EnumPermType.TPModule },Cases=x =>
 				x.GetNums("(SELECT DISTINCT patplan.PatNum FROM patplan INNER JOIN inssub ON inssub.InsSubNum=patplan.InsSubNum INNER JOIN benefit ON benefit.PlanNum=inssub.PlanNum AND benefit.CoverageLevel="+(int)BenefitCoverageLevel.Family
 					+" INNER JOIN claimproc ON claimproc.InsSubNum=patplan.InsSubNum AND claimproc.PatNum!=patplan.PatNum AND claimproc.Status="+(int)ClaimProcStatus.Received+" ORDER BY patplan.PatNum DESC LIMIT 5)"
 					+" UNION (SELECT MAX(PatNum) FROM claimproc WHERE Status="+(int)ClaimProcStatus.Received+")").Where(y => y>0).Select(y => new ReadCase("PatNum "+y,() => ShowHistory(y,x.Now))) };
