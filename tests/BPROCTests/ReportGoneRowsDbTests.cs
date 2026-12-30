@@ -234,6 +234,21 @@ namespace BPROCTests {
 			Assert.AreEqual(0,RpUnearnedIncome.GetUnearnedAccountData(new List<long> { 1 }).Rows.Count,"Of one clinic");
 		}
 
+		///<summary>One such plan kept the whole list from opening.</summary>
+		[TestMethod]
+		public void PlansOvercharged_AProcedureWhoseCodeIsGone_IsInTheList() {
+			SetClinics(false);
+			long patNum=GetPatNum("A");
+			long payPlanNum=PIn.Long(DataCore.GetScalar("SELECT MIN(PayPlanNum) FROM payplan WHERE PatNum="+POut.Long(patNum)));
+			DataCore.NonQ("UPDATE payplan SET DatePayPlanStart="+POut.Date(TODAY)+" WHERE PayPlanNum="+POut.Long(payPlanNum));
+			DataCore.NonQ("UPDATE payplancharge SET Principal=500 WHERE PayPlanNum="+POut.Long(payPlanNum));
+			DataTable GetTable() => RpDPPOvercharged.GetDPPOvercharged(TODAY,TODAY,_listClinicNums,NONE,patNum);
+			Assert.AreEqual(1,GetTable().Rows.Count);
+			DataCore.NonQ("DELETE FROM procedurecode WHERE ProcCode='"+POut.String(_procCode)+"'");
+			ProcedureCodes.RefreshCache();
+			Assert.AreEqual(1,GetTable().Rows.Count);
+		}
+
 		///<summary>New Claims goes through every row of the list, also those that aren't chosen.</summary>
 		[TestMethod]
 		public void ProceduresNotBilled_NewClaims_LeavesOutWhosePatientIsGone() {

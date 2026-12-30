@@ -1093,6 +1093,7 @@ An old database can hold an empty date in another form than Open PMS writes toda
   patient and day are always in the same order. Patients stand there in the order of every other list: last name, then first name, and O'Brien before Oates.
 - **Production and Income** and **Monthly Production Goal:** a total of old amounts with half a cent is no longer a cent less than its parts add up to.
 - **Net Production Detail** has no column "Clinic" in a practice without clinics; it showed the names of old clinics there.
+- **Payment Plans Overcharged** opens also when the code of a procedure on a dynamic payment plan no longer exists.
 - **Hidden PaySplits:** two splits of one patient and day always stand in the same order.
 - **Laser Labels:** the patients whose middle initial was never filled in have their labels. They were left out.
 - **Payment Plans** report: a guarantor without a middle initial or a preferred name had those of the patient in their name.
