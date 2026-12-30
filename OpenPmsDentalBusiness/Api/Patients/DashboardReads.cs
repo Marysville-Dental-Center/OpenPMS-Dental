@@ -71,6 +71,16 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 			return ApiRouting.IsReadInThisBuild(ApiArea.Patients);
 		}
 
+		///<summary>Whether a dashboard that could not be opened at sign-in stays closed at the next ones too. Not when the OpenPMS API did not answer or refused: that says nothing of the dashboard.</summary>
+		public static bool IsToStayClosed(Exception exception) {
+			for(Exception? ex=exception;ex!=null;ex=ex.InnerException) {
+				if(ex is ApiException) {
+					return false;
+				}
+			}
+			return true;
+		}
+
 		///<summary>Off the window's thread. Throws ApiException for an answer that cannot be used: a part that Parts names and that is not there is not taken for one with nothing in it.</summary>
 		public static DashboardFacts Read(DashboardQuestion dashboardQuestion,JsonObject jsonObject) {
 			ApiException Invalid(string name) => ApiRowValues.MakeInvalidAnswer(_apiOperation.OperationId,name);

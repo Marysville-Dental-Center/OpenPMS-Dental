@@ -594,7 +594,10 @@ namespace OpenPmsDental {
 			});
 			//If the thread that attempts to start Open Dental dashboard fails for any reason, silently fail.
 			odThread.AddExceptionHandler(ex => {
-				ex.DoNothing();
+				if(!OpenPmsDentalBusiness.Api.PatientsArea.DashboardReads.IsToStayClosed(ex)) {
+					OpenPmsDentalBusiness.Api.ApiLog.Write("The Patient Dashboard was not opened at sign-in: "+ex.GetType().Name);
+					return;
+				}
 				if(Security.CurUser!=null && Security.CurUser.UserNum!=0) {//Defensive to ensure all Patient Dashboard userprefs are not deleted.
 					UserOdPrefs.DeleteForValueString(Security.CurUser.UserNum,UserOdFkeyType.Dashboard,string.Empty);//All Dashboard userodprefs for this user.
 					DataValid.SetInvalid(InvalidType.UserOdPrefs);

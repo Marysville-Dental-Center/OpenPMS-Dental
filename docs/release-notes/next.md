@@ -333,6 +333,7 @@ Most of these were in Open Dental, too. What an administrator or staff should lo
 
 ### Appointments and schedule
 
+- When Open PMS stays open overnight, the small calendar beside the schedule marks the new day as today. It went on marking the day before until the mouse moved over it. The schedule itself stays on the day you left it at; click **Today**.
 - A move that is refused or cancelled no longer changes the appointment's procedures, breaks it, or changes the patient's status or first visit date.
 - Edit Appointment asks its questions before it saves; No leaves everything as it was. Deleting asks missed or cancelled first.
 - Saving an appointment that starts under another one keeps its length and place. It was cut to five minutes. Sending one to the Unscheduled List keeps its length too.
@@ -586,6 +587,7 @@ Most of these were in Open Dental, too. What an administrator or staff should lo
 
 ### Setup and the program itself
 
+- A failure of the server while you sign in no longer closes the Patient Dashboard for good.
 - A setup list or the Chart that is only opened no longer saves the order of its rows. A setting changed in one window reaches the other computers at once.
 - **Automations:** Insurance Not Effective is met only when the primary coverage has not begun or is over. "Equals" no longer tells capitals apart. A patient without a birth date is no longer 0 years old.
 - Recall Types, Podium Setup, Preferences and Time Card Setup open or close again where something they name is gone.

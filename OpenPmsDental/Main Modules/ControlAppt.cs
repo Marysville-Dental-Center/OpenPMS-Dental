@@ -3792,6 +3792,7 @@ namespace OpenPmsDental {
 
 		///<summary>Happens once per minute.  It used to just move the red timebar down without querying the database.  If pref.ApptModuleRefreshesEveryMinute is on (it is by default), then this instead queries the database for appt signals so that the waiting room list shows accurately.  The update to the waiting room grid is on a different timer.</summary>
 		public void TickRefresh(){
+			monthCalendarOD.RedrawIfNewDay(DateTime.Today);//the day that is shown stays, and is not marked as today any more
 			//dates already set
 			if(IsPeriodReadThroughApi) {//READS-S2: what changes comes by itself
 				contrApptPanel.RedrawAsNeeded();//just for the red time line

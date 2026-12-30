@@ -58,6 +58,8 @@ namespace OpenPmsDental.UI{
 		private DateTime _dateMonthShowing;
 		///<summary>Identifies the current hot hover cell as the mouse moves around.  Row 0 is never used because that's the days of week. 0,0 indicates no hot.</summary>
 		private Point _pointHotHover;
+		///<summary>The day that was marked as today when the calendar was last drawn; MinValue before.</summary>
+		private DateTime _dateTodayDrawn;
 		///<summary>The footer's today mark, as last drawn (read by the calendar state tests, tests/UiRefreshTests/TextCalendarStates.cs).</summary>
 		private Rectangle _rectangleFooterMark;
 		///<summary>26x33</summary>
@@ -458,6 +460,7 @@ namespace OpenPmsDental.UI{
 		protected override void OnPaint(PaintEventArgs pe){
 			Graphics g=pe.Graphics;
 			base.OnPaint(pe);
+			_dateTodayDrawn=DateTime.Today;
 			//The new look (UI-4b-3, docs/specs/ui-refresh-plan.md section 3.6): drawn from the UiTheme tokens with UiCalendarPaint's shapes. Every
 			//rectangle and text position is as before; only the colours, the corners and the arrows' glyphs changed.
 			float scale=LayoutManager.ScaleMy();
@@ -735,6 +738,15 @@ namespace OpenPmsDental.UI{
 		#endregion Methods - Look
 
 		#region Methods - Public
+		///<summary>For a calendar that stays open: nothing draws it again when a new day begins, and it would go on marking yesterday as today. True when it is drawn again.</summary>
+		public bool RedrawIfNewDay(DateTime dateToday){
+			if(_dateTodayDrawn.Year<1880 || _dateTodayDrawn==dateToday.Date){
+				return false;
+			}
+			Invalidate();
+			return true;
+		}
+
 		///<summary>Use this in place of MonthCalendar.SelectionStart.</summary>
 		public DateTime GetDateSelected(){
 			return _dateSelected;

@@ -132,6 +132,25 @@ namespace UiRefreshTests {
 				Assert.AreEqual(new DateTime(2026,3,20),behaviourCalendar.SelectionStart,"SetDate after MaxDate takes MaxDate");
 			});
 		}
+
+		///<summary>The program stays open overnight: the calendar beside the schedule is drawn again when the day has changed, and keeps the day it shows.</summary>
+		[TestMethod]
+		public void Calendar_IsDrawnAgainOnANewDay() {
+			IconRendererTests.RunSta(() => {
+				using BehaviourCalendar behaviourCalendar=MakeCalendar(1,false);
+				DateTime dateToday=DateTime.Today;
+				Assert.IsFalse(behaviourCalendar.RedrawIfNewDay(dateToday),"It was never drawn.");
+				behaviourCalendar.PaintOnce();
+				if(DateTime.Today!=dateToday) {
+					dateToday=DateTime.Today;//midnight came in between
+					behaviourCalendar.PaintOnce();
+				}
+				Assert.IsFalse(behaviourCalendar.RedrawIfNewDay(dateToday.AddHours(23)));
+				Assert.IsTrue(behaviourCalendar.RedrawIfNewDay(dateToday.AddDays(1)));
+				Assert.AreEqual(_date0310,behaviourCalendar.SelectionStart);
+				Assert.AreEqual(0,behaviourCalendar.ListEvents.Count,string.Join("; ",behaviourCalendar.ListEvents));
+			});
+		}
 		#endregion MonthCalendarOD: the program's changes
 
 		#region MonthCalendarOD: the mouse

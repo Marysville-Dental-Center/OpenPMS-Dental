@@ -351,6 +351,15 @@ namespace OpenPmsApi.Tests {
 			});
 		}
 
+		///<summary>At sign-in: the user's dashboard is forgotten when it cannot be made, and not when the server was away for a moment.</summary>
+		[TestMethod]
+		public void AFailureOfTheServer_DoesNotCloseTheDashboardForGood() {
+			ApiException apiException=new ApiUnavailableException("getPatientDashboard","The OpenPMS API cannot be reached.");
+			Assert.IsFalse(DashboardReads.IsToStayClosed(apiException));
+			Assert.IsFalse(DashboardReads.IsToStayClosed(new Exception("On the window's thread",apiException)));
+			Assert.IsTrue(DashboardReads.IsToStayClosed(new NullReferenceException()));
+		}
+
 		[TestMethod]
 		public void AnAnswerThatIsNotWhole_IsRefused() {
 			JsonObject Make() {
