@@ -1633,7 +1633,7 @@ namespace OpenPmsDental{
 		}
 
 		private void PrepImageForPrinting(){
-			ReadWhole();//the paper has the birth date, whoever prints it
+			ReadWholePatient();//the paper has the birth date, whoever prints it
 			if(Clinics.IsMedicalPracticeOrClinic(Clinics.ClinicNum)){
 				return;
 			}
@@ -1650,7 +1650,7 @@ namespace OpenPmsDental{
 			_toothChartRelay.ColorText=listDefs[15].ItemColor;
 			_toothChartRelay.ResetTeeth();
 			_toothChartRelay.SetOrthoMode(false);
-			ToothChartFacts toothChartFacts=_treatPlanPaper?.ToothChart;
+			ToothChartFacts toothChartFacts=GetToothChartOfPaper();
 			_listToothInitials=toothChartFacts?.ListToothInitials??ToothInitials.GetPatientData(PatientCur.PatNum);
 			//first, primary.  That way, you can still set a primary tooth missing afterwards.
 			ToothChartPainter.PaintPrimaryTeeth(_toothChartRelay,_listToothInitials);
@@ -2063,22 +2063,23 @@ namespace OpenPmsDental{
 
 		///<summary>Just used for printing the 3D chart.</summary>
 		private void ComputeProcListFiltered() {
+			List<Procedure> listProcedures=GetToothChartOfPaper()?.GetProcedures()??_listProcedures;//the paper's answer has all that the chart draws
 			_listProceduresFiltered=new List<Procedure>();
 			//first, add all completed work and conditions. C,EC,EO, and Referred
-			for(int i=0;i<_listProcedures.Count;i++) {
-				if(_listProcedures[i].ProcStatus==ProcStat.C
-					|| _listProcedures[i].ProcStatus==ProcStat.EC
-					|| _listProcedures[i].ProcStatus==ProcStat.EO) 
+			for(int i=0;i<listProcedures.Count;i++) {
+				if(listProcedures[i].ProcStatus==ProcStat.C
+					|| listProcedures[i].ProcStatus==ProcStat.EC
+					|| listProcedures[i].ProcStatus==ProcStat.EO) 
 				{
 					if(checkShowCompleted.Checked) {
-						_listProceduresFiltered.Add(_listProcedures[i]);
+						_listProceduresFiltered.Add(listProcedures[i]);
 					}
 				}
-				if(_listProcedures[i].ProcStatus==ProcStat.R) { //always show all referred
-					_listProceduresFiltered.Add(_listProcedures[i]);
+				if(listProcedures[i].ProcStatus==ProcStat.R) { //always show all referred
+					_listProceduresFiltered.Add(listProcedures[i]);
 				}
-				if(_listProcedures[i].ProcStatus==ProcStat.Cn) { //always show all conditions.
-					_listProceduresFiltered.Add(_listProcedures[i]);
+				if(listProcedures[i].ProcStatus==ProcStat.Cn) { //always show all conditions.
+					_listProceduresFiltered.Add(listProcedures[i]);
 				}
 			}
 			//then add whatever is showing on the selected TP
@@ -2091,10 +2092,10 @@ namespace OpenPmsDental{
 			for(int i=0;i<_listProcTPsSelect.Count;i++) {
 				procedureDummy=new Procedure();
 				//this next loop is a way to get missing fields like tooth range.  Could be improved.
-				for(int j=0;j<_listProcedures.Count;j++) {
-					if(_listProcedures[j].ProcNum==_listProcTPsSelect[i].ProcNumOrig) {
+				for(int j=0;j<listProcedures.Count;j++) {
+					if(listProcedures[j].ProcNum==_listProcTPsSelect[i].ProcNumOrig) {
 						//but remember that even if the procedure is found, Status might have been altered
-						procedureDummy=_listProcedures[j].Copy();
+						procedureDummy=listProcedures[j].Copy();
 					}
 				}
 				if(Tooth.IsValidEntry(_listProcTPsSelect[i].ToothNumTP)) {
@@ -2275,7 +2276,8 @@ namespace OpenPmsDental{
 			if(gridMain.SelectedIndices.Length==0){
 				gridMain.SetAll(true);//Select all if none selected.
 			}
-			List<TreatPlanAttach> listTreatPlanAttaches=TreatPlanAttaches.GetAllForTreatPlan(_listTreatPlans[gridPlans.SelectedIndices[0]].TreatPlanNum);
+			//The OpenPMS API takes the priorities as they are stored
+			List<TreatPlanAttach> listTreatPlanAttaches=TreatPlanCalls.IsOn() ? null : TreatPlanAttaches.GetAllForTreatPlan(_listTreatPlans[gridPlans.SelectedIndices[0]].TreatPlanNum);
 			TreatPlan treatPlan=new TreatPlan();
 			string treatPlanHeading=_listTreatPlans[gridPlans.SelectedIndices[0]].Heading;
 			if(PrefC.GetBool(PrefName.TreatPlanPromptSave)) { 
@@ -2593,7 +2595,10 @@ namespace OpenPmsDental{
 				}
 			}
 			Claim claim=new Claim();
-			ReadWhole();
+			ReadWholePatient();
+			if(IsReadThroughApi) {
+				_listClaimProcs=ClaimProcs.RefreshForTP(PatientCur.PatNum);//which are not to be billed
+			}
 			using ApiSaveScope apiSaveScope=SavesOfTreat();
 			using FormInsPlanSelectFam formInsPlanSelect=new FormInsPlanSelectFam(PatientCur.PatNum); 
 			formInsPlanSelect.ViewRelat=true;
@@ -2618,11 +2623,12 @@ namespace OpenPmsDental{
 				claim.MedType=PrefC.GetBool(PrefName.ClaimMedTypeIsInstWhenInsPlanIsMedical) ? EnumClaimMedType.Institutional : EnumClaimMedType.Medical;
 			}
 			List<Procedure> listProceduresSelected=new List<Procedure>();
+			List<Procedure> listProceduresStored=Procedures.GetManyProc(gridMain.SelectedIndices.Select(x => gridMain.ListGridRows[x].Tag).OfType<ProcTP>().Select(x => x.ProcNumOrig).Distinct().ToList(),false);
 			for(int i=0;i<gridMain.SelectedIndices.Length;i++){
 				if(gridMain.ListGridRows[gridMain.SelectedIndices[i]].Tag==null){
 					continue;//skip any hightlighted subtotal lines
 				}
-				Procedure procedure=Procedures.GetOneProc(((ProcTP)gridMain.ListGridRows[gridMain.SelectedIndices[i]].Tag).ProcNumOrig,false);
+				Procedure procedure=listProceduresStored.Find(x => x.ProcNum==((ProcTP)gridMain.ListGridRows[gridMain.SelectedIndices[i]].Tag).ProcNumOrig)??new Procedure();
 				if(Procedures.NoBillIns(procedure,_listClaimProcs,claim.PlanNum)) {
 					MsgBox.Show(this,"Not allowed to send procedures to insurance that are marked 'Do not bill to ins'.");
 					return;
@@ -2681,6 +2687,7 @@ namespace OpenPmsDental{
 				ToolBarMainPreAuthRouted(listProceduresSelected,insPlanChoice,formInsPlanSelect.Relat);
 				return;
 			}
+			ReadWhole();//the program makes the claim itself
 			switch(PIn.Enum<ClaimZeroDollarProcBehavior>(PrefC.GetInt(PrefName.ClaimZeroDollarProcBehavior))) {
 				case ClaimZeroDollarProcBehavior.Warn:
 					if(listProceduresSelected.FirstOrDefault(x => CompareDouble.IsZero(x.ProcFee))!=null
@@ -2807,7 +2814,6 @@ namespace OpenPmsDental{
 			if(claim==null) {
 				return;
 			}
-			_listProcedures=Procedures.Refresh(PatientCur.PatNum);
 			using FormClaimEdit formClaimEdit=new FormClaimEdit(claim,PatientCur,_family);
 			formClaimEdit.IsNew=true;//this causes it to cancel the claim if cancelling.
 			formClaimEdit.ShowDialog();
@@ -2850,7 +2856,7 @@ namespace OpenPmsDental{
 				ModuleSelected(PatientCur.PatNum);
 				return;
 			}
-			ReadWhole();
+			ReadWholePatient();
 			using ApiSaveScope apiSaveScope=SavesOfTreat();
 			using FormClaimEdit formClaimEdit=new FormClaimEdit(claim,PatientCur,_family);
 			//FormClaimEdit2.IsPreAuth=true;
@@ -2978,12 +2984,13 @@ namespace OpenPmsDental{
 				MsgBox.Show(this,"Please select at least one procedure on an Active treatment plan.");
 				return;
 			}
-			int itemOrder=ChartModules.GetPlannedApt(PatientCur.PatNum).Rows.Count+1;
+			int itemOrder=OpenPmsDentalBusiness.Api.AppointmentsArea.AppointmentCalls.IsOn() ? 1 : ChartModules.GetPlannedApt(PatientCur.PatNum).Rows.Count+1;//the OpenPMS API puts the new one after the others itself
 			List<long> listProcNumsSelected=gridMain.SelectedGridRows
 				.FindAll(x => x.Tag!=null && x.Tag.GetType()==typeof(ProcTP))//ProcTP's only
 				.Select(x => ((ProcTP)(x.Tag)).ProcNumOrig).ToList();//get ProcNums
 			//mimic calls to CreatePlannedAppt in ContrChart, no need for FillPlanned() since no gridPlanned
-			List<Procedure> listProceduresToPlan=Procedures.GetManyProc(listProcNumsSelected,includeNote:false);
+			List<Procedure> listProceduresToPlan=IsReadThroughApi ? _treatPlanModuleData.ModuleData.ListProcedures.FindAll(x => listProcNumsSelected.Contains(x.ProcNum))
+				: Procedures.GetManyProc(listProcNumsSelected,includeNote:false);
 			if(listProceduresToPlan.Any(x => x.PlannedAptNum > 0)) {
 				MsgBox.Show("The selected procedure(s) are already attached to Planned Appointment(s). Procedure(s) must be detached from Planned Appointment(s) before a new Planned Appointment can be created");
 				return;

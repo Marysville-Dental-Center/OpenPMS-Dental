@@ -54,6 +54,11 @@ namespace OpenPmsDental {
 			return true;
 		}
 
+		///<summary>Null while the module is read from the database, and when the last paper was another patient's.</summary>
+		private ToothChartFacts? GetToothChartOfPaper() {
+			return _treatPlanPaper?.Question.PatNum==PatientCur.PatNum ? _treatPlanPaper.ToothChart : null;
+		}
+
 		///<summary>The rows of a saved plan, as they are stored now.</summary>
 		private List<ProcTP> GetRowsForPaper(TreatPlan treatPlan) {
 			return _treatPlanPaper==null ? ProcTPs.RefreshForTP(treatPlan.TreatPlanNum) : _treatPlanPaper.ModuleData.ListProcTPs.FindAll(x => x.TreatPlanNum==treatPlan.TreatPlanNum);

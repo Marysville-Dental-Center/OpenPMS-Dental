@@ -22,6 +22,8 @@ namespace ApiTrialTests.Reads {
 				Rights=new[] { EnumPermType.TPModule },Writes=new[] { EnumPermType.TPModule },IsLineEachTime=true,IsReread=true,
 				Cases=x => GetPatNums(x).Select(y => new ReadCase("PatNum "+y,() => ShowDirect(y),() => ShowRouted(y)) { Rules=new ReadRules {
 					Keys={ [TABLE+"Plans"]="TreatPlanNum",[TABLE+"Coverages"]="PatPlanNum",[TABLE+"PreAuths"]="ClaimNum",[TABLE+"Facts"]="Fact" } } }) };//the rows of a plan are compared by their place
+			yield return new ReadTrial("ClaimProcs.RefreshForTP") { Covers=new[] { "ClaimProcs.RefreshForTP" },Operations=new[] { ApiOperations.ListClaimProcs },Rights=new[] { EnumPermType.ClaimView,EnumPermType.AccountModule,EnumPermType.TPModule },
+				Cases=x => GetPatNums(x).Select(y => new ReadCase("PatNum "+y,() => ClaimProcs.RefreshForTP(y)) { Rules=new ReadRules { TablesWithoutOrder=new[] { ReadResult.NAME } } }) };
 			yield return new ReadTrial("Insurance Remaining") { Operations=new[] { ApiOperations.GetPatientInsuranceSummary },Rights=new[] { EnumPermType.FamilyModule,EnumPermType.TPModule,EnumPermType.ClaimView,EnumPermType.AccountModule },
 				Cases=x => GetPatNumsInsured(x).Select(y => new ReadCase("PatNum "+y,() => ShowRemaining(Benefits.GetCoveragesLeft(y),Benefits.GetServiceLimitsLeft(y)),() => {
 					InsuranceLeftData insuranceLeftData=InsuranceLeftData.Read(y);

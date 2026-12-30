@@ -352,12 +352,32 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 		public static void Add(long patNum,List<Procedure> listProcedures,List<long>? listTreatPlanNums,List<List<int>>? listMultiVisitGroups,string? source,
 			Func<ApiQuestion,string?>? funcAsk,DateTime dateAppt=default(DateTime),List<string>? listTeethSelected=null,List<Procedure>? listLingualClassV=null)
 		{
+			Add(patNum,listProcedures,listTreatPlanNums,listMultiVisitGroups,source,funcAsk,dateAppt,listTeethSelected,listLingualClassV,ToEntry);
+		}
+
+		///<summary>READS-TP: as Add, of rows that have only what was entered (code, tooth, surface, range, dates, priority, status): no other column is sent, so the API fills it in.</summary>
+		public static void AddEntered(long patNum,List<Procedure> listProcedures,List<long>? listTreatPlanNums,string source,Func<ApiQuestion,string?>? funcAsk,List<Procedure> listLingualClassV) {
+			Add(patNum,listProcedures,listTreatPlanNums,null,source,funcAsk,default(DateTime),null,listLingualClassV,procedure => {
+				JsonObject jsonObject=ToEntry(procedure);
+				foreach(string column in jsonObject.Select(x => x.Key).Where(x => !_arrayColumnsEntered.Contains(x)).ToList()) {
+					jsonObject.Remove(column);
+				}
+				return jsonObject;
+			});
+		}
+
+		private static readonly string[] _arrayColumnsEntered=new[] { nameof(Procedure.CodeNum),nameof(Procedure.ToothNum),nameof(Procedure.Surf),nameof(Procedure.ToothRange),nameof(Procedure.DateTP),nameof(Procedure.ProcDate),nameof(Procedure.Priority),
+			nameof(Procedure.ProcStatus) };
+
+		private static void Add(long patNum,List<Procedure> listProcedures,List<long>? listTreatPlanNums,List<List<int>>? listMultiVisitGroups,string? source,Func<ApiQuestion,string?>? funcAsk,DateTime dateAppt,
+			List<string>? listTeethSelected,List<Procedure>? listLingualClassV,Func<Procedure,JsonObject> funcToEntry)
+		{
 			if(listProcedures.Count==0) {
 				return;
 			}
 			JsonArray jsonArrayEntries=new JsonArray();
 			foreach(Procedure procedure in listProcedures) {
-				JsonObject jsonObjectEntry=ToEntry(procedure);
+				JsonObject jsonObjectEntry=funcToEntry(procedure);
 				if(!string.IsNullOrEmpty(procedure.Note)) {
 					jsonObjectEntry["Note"]=procedure.Note;
 				}

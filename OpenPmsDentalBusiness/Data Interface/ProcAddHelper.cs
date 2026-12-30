@@ -429,6 +429,9 @@ namespace OpenPmsDentalBusiness {
 			if(listErrors.Count>0) {
 				throw new ODException(string.Join("\r\n",listErrors));
 			}
+			if(ProceduresArea.IsOn() && Api.ApiRouting.IsReadInThisBuild(Api.ApiArea.TreatmentPlans)) {
+				return AddEntries(patNum,treatPlanNum,listProcAddEntries,priorityNum,dateTP,toothNumberingNomenclature,funcAsk);
+			}
 			TreatPlan treatPlanActive=TreatPlans.GetActiveForPat(patNum);
 			if(treatPlanNum!=0) {
 				string targetError=GetTargetError(TreatPlans.GetOne(treatPlanNum),patNum);
@@ -502,6 +505,34 @@ namespace OpenPmsDentalBusiness {
 					procAddResult.DictClaimProcs[procedure.ProcNum]=listClaimProcs;
 					SecurityLogs.MakeLogEntry(EnumPermType.ProcEdit,patNum,GetLogText(procedure,procedureCode,toothNumberingNomenclature));
 				}
+			}
+			return procAddResult;
+		}
+
+		///<summary>READS-TP: what was entered and nothing else, when nothing is read from the database: the provider, the clinic, the fee and what else a new procedure has are the OpenPMS API's to fill in, by the rule of
+		///ChartModules.SetFieldsForEntry, and it refuses a plan that is no longer the active one. TreatPlanActive has the plan's number only, 0 when the API made it.</summary>
+		private static ProcAddResult AddEntries(long patNum,long treatPlanNum,List<ProcAddEntry> listProcAddEntries,long priorityNum,DateTime dateTP,ToothNumberingNomenclature toothNumberingNomenclature,
+			Func<Api.ApiQuestion,string> funcAsk)
+		{
+			ProcAddResult procAddResult=new ProcAddResult { IsTreatPlanCreated=treatPlanNum==0,TreatPlanActive=new TreatPlan { TreatPlanNum=treatPlanNum,PatNum=patNum,TPStatus=TreatPlanStatus.Active } };
+			List<Procedure> listProceduresLingualClassV=new List<Procedure>();
+			foreach(ProcAddEntry procAddEntry in listProcAddEntries) {
+				ProcedureCode procedureCode=ProcedureCodes.GetProcCode(procAddEntry.CodeNum);
+				foreach(ProcAddPlacement procAddPlacement in GetPlacements(procedureCode,procAddEntry.ToothEntry,procAddEntry.SurfEntry,toothNumberingNomenclature,out string _)) {
+					Procedure procedure=new Procedure { PatNum=patNum,CodeNum=procedureCode.CodeNum,ToothNum=procAddPlacement.ToothNum,Surf=procAddPlacement.Surf,ToothRange=procAddPlacement.ToothRange,DateTP=dateTP,ProcDate=dateTP,
+						Priority=priorityNum,ProcStatus=ProcStat.TP };
+					procAddResult.ListProcedures.Add(procedure);
+					if(procAddPlacement.IsLingualClassV) {
+						listProceduresLingualClassV.Add(procedure);
+					}
+				}
+			}
+			try {
+				ProceduresArea.IsRouted();//throws when the API cannot be used
+				ProcedureSaves.AddEntered(patNum,procAddResult.ListProcedures,treatPlanNum==0 ? null : new List<long> { treatPlanNum },ProcedureSources.TreatmentPlan,funcAsk,listProceduresLingualClassV);
+			}
+			catch(Api.ApiException ex) {
+				throw new ODException(ProcedureCalls.GetPlainText(ex),ex);
 			}
 			return procAddResult;
 		}

@@ -118,7 +118,7 @@ namespace OpenPmsDental {
 		///<summary>Refreshes the module (which audits the plans and recomputes the estimates shown), selects the Active plan and the new rows.</summary>
 		private void RefreshAfterAddProcs(ProcAddResult procAddResult) {
 			ModuleSelectedThen(() => {
-				int idxPlan=_listTreatPlans.FindIndex(x => x.TreatPlanNum==procAddResult.TreatPlanActive.TreatPlanNum);
+				int idxPlan=_listTreatPlans.FindIndex(x => procAddResult.TreatPlanActive.TreatPlanNum==0 ? x.TPStatus==TreatPlanStatus.Active : x.TreatPlanNum==procAddResult.TreatPlanActive.TreatPlanNum);
 				if(idxPlan<0) {
 					return;
 				}

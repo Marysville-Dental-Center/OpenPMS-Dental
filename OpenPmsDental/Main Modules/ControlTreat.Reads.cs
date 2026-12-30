@@ -162,6 +162,15 @@ namespace OpenPmsDental {
 			return IsReadThroughApi ? Patients.GetPat(PatientCur.PatNum)??PatientCur : PatientCur;
 		}
 
+		///<summary>The patient and the family with every column, for a window or a paper that needs no more of them.</summary>
+		private void ReadWholePatient() {
+			if(!IsReadThroughApi) {
+				return;
+			}
+			_family=Patients.GetFamily(PatientCur.PatNum);
+			PatientCur=_family.GetPatient(PatientCur.PatNum)??PatientCur;
+		}
+
 		///<summary>Puts whole rows in the place of those that only show, before a window or a save that works on them. The module is read again afterwards.</summary>
 		private void ReadWhole() {
 			if(!IsReadThroughApi) {

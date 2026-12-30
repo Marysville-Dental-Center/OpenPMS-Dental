@@ -963,6 +963,9 @@ namespace OpenPmsDentalBusiness{
 
 		///<summary>Gets a list of ClaimProcs with status of estimate.</summary>
 		public static List<ClaimProc> RefreshForTP(long patNum) {
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Claims)) {//READS-TP
+				return Api.Rows.ApiRows.List(new Api.Rows.ClaimProcFilter { PatNum=patNum,Statuses=new[] { ClaimProcStatus.Estimate,ClaimProcStatus.CapEstimate } });
+			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<ClaimProc>>(MethodBase.GetCurrentMethod(),patNum);
 			}

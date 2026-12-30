@@ -39,6 +39,20 @@ and a typed estimate over a limit in `BaseEst`.
 **Reading first, saving after.** The module asks with the GET, also at a change of patient, and shows it. When the answer says that the plans or the stored estimates are behind (`IsInStep` false) and the plan is shown as of today, the program sends one `synchronizeTreatPlans` behind the open screen, and its answer
 brings the module again. 1.2 proposed the save first; the figures are the same, since the answer's rows are worked out either way, and a patient whose plans are in step costs one call that writes nothing.
 
+## The buttons
+
+With reading on a button asks for what the module does not have, and for no more:
+
+- **Add Procedures** sends what was entered (code, tooth, surface, range, dates, priority, status). The provider, the clinic, the place of service, the medical code and the fee are the service's to fill in, so the program reads neither the coverage nor the fees for them.
+  **Not to be switched on before the service says yes:** `createProcedures` has to fill them in by the program's rule (`ChartModules.SetFieldsForEntry`): the code's own provider; else that of today's appointment that is not planned, for a hygiene code its hygienist; else the patient's primary provider, for a hygiene code the secondary one; for a hidden primary
+  provider the default of the clinic or the practice; the clinic of that appointment, else the patient's. Its description names other defaults. Asked for on 2026-12-29.
+- **Plan Appt** finds a procedure that is planned already in the module's rows, and does not count the planned appointments: the service puts a new one after the others.
+- **Save TP** no longer reads the attachments, which the service does not need.
+- **Classic print, e-mail and Edit Claim of a preauthorization** read the patient and the family; the drawing comes with the paper's answer.
+- **PreAuthorization** reads the chosen procedures at once, and the estimates of planned work as a plain list (`listClaimProcs` with `Statuses`).
+
+What makes the predeterminations, and the check before an attachment is added to a preauthorization, is of the claims and goes with them.
+
 ## Letters
 
 **What a letter says of a patient.** `LetterMergesQueries.GetLetterMergeInfo` asks `getLetterMergeData` for the letter's fields and makes the same table of it as from the database: the answer has facts (a date, a number, an enumeration by its name), and `FormQuery.MakeReadable` writes them as before. So Letter Merge and the chart letters

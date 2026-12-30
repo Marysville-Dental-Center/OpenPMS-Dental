@@ -1,0 +1,134 @@
+// READS-TP (docs/port-notes/READS-TP.md, "The buttons"): what the buttons of the Treatment Plan ask for before they do their work: nothing that the module has already, and no coverage and history where only the patient
+// is needed. With a scratch database and the stand-in of the API. Synthetic data only.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Globalization;
+using System.Linq;
+using System.Text.Json.Nodes;
+using BPROCTests;
+using GroupNoteTests;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using OpenPmsDental.UI;
+using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.Rows;
+using DbClaimProc=OpenPmsDentalBusiness.ClaimProc;
+using Procedure=OpenPmsDentalBusiness.Procedure;
+
+namespace OpenPmsApi.Tests {
+	public partial class TreatModuleTests {
+		///<summary>Add Procedures sends what was entered and nothing else: the provider, the fee and the rest are the API's to fill in, so neither the patient, the coverage nor the fees are read.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void AddProcedures_SendsWhatWasEntered_AndAsksTheDatabaseNothing() {
+			WindowRig.Run(() => {
+				using ModuleRig moduleRig=new ModuleRig(isApi:true);
+				moduleRig.SwitchSavesOn();
+				moduleRig.Kit!.Lists.Serve(ApiOperations.CreateProcedures,call => new JsonObject { ["Warnings"]=new JsonArray(),["Items"]=ScreenPractice.ToArray(call.Body["Entries"]!.AsArray().Select((x,i) => {
+					JsonObject jsonObject=ApiRowValues.ToJson(ApiRowTables.Get<Procedure>(),new Procedure { ProcNum=9000+i,PatNum=(long)call.Body["PatNum"]!,CodeNum=(long)x!["CodeNum"]!,ProvNum=7,ProcFee=1100,ToothNum="",Surf="",ToothRange="",
+						MedicalCode="",DiagnosticCode="",BillingNote="",ClaimNote="",RevCode="",DrugUnit=EnumProcDrugUnit.None });
+					jsonObject["ToothNum"]=x!["ToothNum"]!.DeepClone();
+					return jsonObject;
+				})) });
+				long codeNum=ProcedureCodes.GetCodeNum(TreatDb.CROWN);
+				List<ProcAddEntry> listProcAddEntries=new List<ProcAddEntry> { new ProcAddEntry { CodeNum=codeNum,ToothEntry="3,5" } };
+				foreach(long treatPlanNum in new[] { _treatDb.TreatPlanNumActive,0L }) {
+					ProcAddResult? procAddResult=null;
+					List<string> listCommands=Watch(() => procAddResult=ProcAddHelper.AddToActivePlan(_treatDb.Tina.PatNum,treatPlanNum,listProcAddEntries,0,DateTime.Today));
+					Assert.AreEqual("",string.Join("\n",listCommands));
+					JsonObject body=moduleRig.Kit.GetBody();
+					Assert.AreEqual("TreatmentPlan",(string)body["Source"]!);
+					Assert.AreEqual(treatPlanNum==0 ? null : "["+treatPlanNum+"]",body["TreatPlanNums"]?.ToJsonString());
+					CollectionAssert.AreEqual(new[] { "3","5" },body["Entries"]!.AsArray().Select(x => (string)x!["ToothNum"]!).ToArray());
+					foreach(JsonNode? jsonNode in body["Entries"]!.AsArray()) {
+						Assert.AreEqual("TP",(string)jsonNode!["ProcStatus"]!);
+						Assert.AreEqual(DateTime.Today.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture),(string)jsonNode["DateTP"]!);
+						foreach(string column in new[] { "ProvNum","ClinicNum","ProcFee","PlaceService","MedicalCode","SiteNum" }) {
+							Assert.IsFalse(jsonNode.AsObject().ContainsKey(column),column+" is the API's to fill in.");
+						}
+					}
+					Assert.AreEqual(treatPlanNum==0,procAddResult!.IsTreatPlanCreated);
+					Assert.AreEqual(treatPlanNum,procAddResult.TreatPlanActive.TreatPlanNum);
+					CollectionAssert.AreEqual(new[] { 7L,7L },procAddResult.ListProcedures.Select(x => x.ProvNum).ToArray(),"What the API stored.");
+				}
+			});
+		}
+
+		///<summary>A procedure that is on a planned appointment is found in the module's rows.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void PlanAppt_OfAProcedureThatIsPlannedAlready_IsRefusedFromTheRows() {
+			List<string> listMessages=WindowRig.Run(() => {
+				using ModuleRig moduleRig=new ModuleRig(isApi:true);
+				moduleRig.SwitchSavesOn();
+				ApiRouting.FuncIsRoutedOverride=x => true;
+				foreach(JsonObject jsonObjectRow in moduleRig.DictAnswers[(_treatDb.Tina.PatNum,DateTime.Today)]["TreatPlans"]!.AsArray().Where(x => x!["Rows"]!=null).SelectMany(x => x!["Rows"]!.AsArray()).Select(x => x!.AsObject())) {
+					jsonObjectRow["PlannedAptNum"]=77;
+				}
+				moduleRig.Show(_treatDb.Tina);
+				moduleRig.ClickPlan(_treatDb.TreatPlanNumActive);
+				moduleRig.Grid("gridMain").SetSelected(0,true);
+				moduleRig.TakeCalls();
+				Assert.AreEqual("",string.Join("\n",Watch(() => moduleRig.Call("CreatePlannedAppt",false))));
+				Assert.AreEqual(0,moduleRig.TakeCalls().Count);
+			});
+			StringAssert.Contains(listMessages.Single(),"already attached to Planned Appointment(s)");
+		}
+
+		///<summary>The classic print: the same drawing, and of the database only the patient and the family, who are on the paper with their birth date.</summary>
+		[TestMethod]
+		[Timeout(240000)]
+		public void ClassicPrint_DrawsTheSame_AndReadsNoCoverage() {
+			WindowRig.Run(() => {
+				List<Bitmap> listBitmaps=new List<Bitmap>();
+				foreach(bool isApi in new[] { false,true }) {
+					using ModuleRig moduleRig=new ModuleRig(isApi:isApi);
+					if(isApi) {
+						moduleRig.SwitchSavesOn();
+					}
+					moduleRig.Show(_treatDb.Tina);
+					foreach(long treatPlanNum in new[] { _treatDb.TreatPlanNumActive,_treatDb.TreatPlanNumSigned }) {
+						moduleRig.ClickPlan(treatPlanNum);
+						Assert.AreEqual(true,moduleRig.Call("TryReadPaper"));
+						List<string> listCommands=Watch(() => moduleRig.Call("PrepImageForPrinting"));
+						listBitmaps.Add(new Bitmap((Bitmap)moduleRig.GetField("_bitmapToothChart")!));
+						if(isApi) {
+							Assert.AreEqual("",string.Join("\n",listCommands.Where(x => !x.Contains("patient",StringComparison.OrdinalIgnoreCase) || x.Contains("claimproc",StringComparison.OrdinalIgnoreCase))));
+						}
+					}
+				}
+				Assert.AreEqual("",Compare(listBitmaps[0],listBitmaps[2]));
+				Assert.AreEqual("",Compare(listBitmaps[1],listBitmaps[3]));
+				listBitmaps.ForEach(x => x.Dispose());
+			});
+		}
+
+		///<summary>The estimates of planned work: those of the database, asked for with their two statuses.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void TheEstimatesOfAPatient_AreAPlainList() {
+			WindowRig.Run(() => {
+				using ModuleRig moduleRig=new ModuleRig(isApi:true);
+				ApiRouting.FuncIsReadRoutedOverride=x => false;
+				List<DbClaimProc> listClaimProcs=ClaimProcs.RefreshForTP(_treatDb.Tina.PatNum);
+				Assert.IsTrue(listClaimProcs.Count>3);
+				Dictionary<string,string>? dictQuery=null;
+				moduleRig.Kit!.Lists.Serve(ApiOperations.ListClaimProcs,call => {
+					dictQuery=call.Query;
+					return new JsonObject { ["Items"]=ScreenPractice.ToArray(listClaimProcs.Select(x => ApiRowValues.ToJson(ApiRowTables.Get<DbClaimProc>(),x))),["Next"]=null,["ServerDateTime"]=JsonValue.Create(DateTimeOffset.Now) };
+				});
+				ApiRouting.FuncIsReadRoutedOverride=x => x==ApiArea.Claims;
+				string ToText(DbClaimProc x) => ApiRowValues.ToJson(ApiRowTables.Get<DbClaimProc>(),x).ToJsonString();
+				List<DbClaimProc> listByApi=new List<DbClaimProc>();
+				Assert.AreEqual("",string.Join("\n",Watch(() => listByApi=ClaimProcs.RefreshForTP(_treatDb.Tina.PatNum))));
+				CollectionAssert.AreEqual(listClaimProcs.Select(ToText).ToList(),listByApi.Select(ToText).ToList());
+				Assert.AreEqual(_treatDb.Tina.PatNum.ToString(CultureInfo.InvariantCulture),dictQuery!["PatNum"]);
+				StringAssert.Contains(dictQuery["Statuses"],"Estimate");
+				StringAssert.Contains(dictQuery["Statuses"],"CapEstimate");
+			});
+		}
+	}
+}
