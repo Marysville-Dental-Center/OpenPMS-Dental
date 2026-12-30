@@ -20,12 +20,12 @@ namespace OpenPmsDentalBusiness {
 			return Crud.DiscountPlanSubCrud.SelectOne(discountSubNum);
 		}
 
-		///<summary></summary>
+		///<summary>Null when the patient has none. An old patient can have two: it is always the first one made, wherever the table keeps it.</summary>
 		public static DiscountPlanSub GetSubForPat(long patNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<DiscountPlanSub>(MethodBase.GetCurrentMethod(),patNum);
 			}
-			string command="SELECT * FROM discountplansub WHERE PatNum = "+POut.Long(patNum);
+			string command="SELECT * FROM discountplansub WHERE PatNum = "+POut.Long(patNum)+" ORDER BY DiscountSubNum";
 			return Crud.DiscountPlanSubCrud.SelectOne(command);
 		}
 

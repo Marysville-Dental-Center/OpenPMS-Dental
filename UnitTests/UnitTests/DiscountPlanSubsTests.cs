@@ -699,6 +699,18 @@ namespace UnitTests.DiscountPlanSubsTests {
 		}
 
 		[TestMethod]
+		///<Summary>Fork fix: an old patient has two. The table keeps the later one first here, as after a row was deleted.</Summary>
+		public void DiscountPlanSubs_GetSubForPat_OfTwo_IsTheFirstOneMade() {
+			Patient pat=PatientT.CreatePatient();
+			long discountSubNum=90000000+pat.PatNum*2;
+			DataCore.NonQ("INSERT INTO discountplansub (DiscountSubNum,DiscountPlanNum,PatNum) VALUES ("+POut.Long(discountSubNum+1)+",1,"+POut.Long(pat.PatNum)+")");
+			DataCore.NonQ("INSERT INTO discountplansub (DiscountSubNum,DiscountPlanNum,PatNum) VALUES ("+POut.Long(discountSubNum)+",1,"+POut.Long(pat.PatNum)+")");
+			Assert.AreEqual(discountSubNum,DiscountPlanSubs.GetSubForPat(pat.PatNum).DiscountSubNum);
+			DiscountPlanSubs.DeleteForPatient(pat.PatNum);
+			Assert.IsNull(DiscountPlanSubs.GetSubForPat(pat.PatNum));
+		}
+
+		[TestMethod]
 		///<Summary>Fork fix (owner, 2026-12-04): a date earlier in its year than the anniversary is in the plan year that began the year before.
 		///The year-by-year loop put it one year too late.</Summary>
 		public void DiscountPlanSubs_GetAnnualDateRangeSegmentForGivenDate_BeforeTheAnniversary_IsInThePreviousPlanYear() {

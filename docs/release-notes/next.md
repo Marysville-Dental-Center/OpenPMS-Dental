@@ -457,6 +457,7 @@ An old database can hold an empty date in another form than Open PMS writes toda
   that happened to be found.
 - **Repeating charges:** a repeating charge without a stop date counts as active when another one is added, so the patient's billing cycle day stays as it is. It was set to today. The charges themselves always ran.
 - **Discount plans:** a subscription without an end counts as current when the program asks for the plan of a certain day. The discount itself was always right, and no fee changes.
+- Discount plans: an old patient with two subscriptions always has the first one that was made; it could be either.
 - **Database Maintenance:** an image without a date that can't be deleted is found and corrected.
 - **Central Manager:** a permission granted long ago can be taken back.
 - **Edit Repeating Charge saves for a patient without a billing cycle day.** The program gives every patient day 1, but a patient added by another program can have 0. Then a repeating charge the patient already had could not be saved: the
