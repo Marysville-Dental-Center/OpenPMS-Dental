@@ -90,8 +90,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Recall>>(MethodBase.GetCurrentMethod(),listPatNums);
 			}
-			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Recalls)) {//READS-APPT-LISTS
-				return Api.Rows.ApiRows.List(new Api.Rows.RecallFilter { PatNums=listPatNums });
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Recalls)) {//PLAIN-READS
+				List<long> listKeys=listPatNums.Where(x => x>0).Distinct().ToList();
+				return listKeys.Count==0 ? new List<Recall>() : Api.Rows.ApiRows.List(new Api.Rows.RecallFilter { PatNums=listKeys });
 			}
 			string command="SELECT * FROM recall WHERE recall.PatNum IN ("+string.Join(",",listPatNums)+")";
 			return Crud.RecallCrud.SelectMany(command);
@@ -134,6 +135,9 @@ namespace OpenPmsDentalBusiness {
 		public static Recall GetRecall(long recallNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<Recall>(MethodBase.GetCurrentMethod(),recallNum);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Recalls)) {//PLAIN-READS
+				return recallNum<=0 ? null : Api.Rows.ApiRows.Get<Recall>(recallNum);
 			}
 			return Crud.RecallCrud.SelectOne(recallNum);
 		}
@@ -1127,8 +1131,8 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Recall>>(MethodBase.GetCurrentMethod(),listRecallNums);
 			}
-			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Recalls)) {//READS-APPT-LISTS
-				return Api.Rows.ApiRows.GetMany<Recall>(listRecallNums);
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Recalls)) {//PLAIN-READS
+				return Api.Rows.ApiRows.GetMany<Recall>(listRecallNums.Where(x => x>0).Distinct().ToList());
 			}
 			string command=$"SELECT * FROM recall WHERE RecallNum IN ({string.Join(",",listRecallNums)})";
 			return Crud.RecallCrud.SelectMany(command);

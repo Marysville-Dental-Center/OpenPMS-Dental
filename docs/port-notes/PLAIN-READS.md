@@ -89,7 +89,9 @@ The API's list has no deleted patients unless they are asked for. Whoever is mis
 | `ClaimProcs.GetHistList` | `listClaimProcs` by subscription and statuses, for the patient or, with a benefit of the family, for everybody; then `listProcedures` by numbers for codes and teeth | the renewal day and the claim that is left out are looked at here |
 | `ClaimProcs.Refresh`, `GetPatientData`, `GetForProcs`, `RefreshForProcs`, `RefreshForClaims` | `listClaimProcs` by patients, by procedures and statuses, by claims | a patient's by the claim's lines, the others by number |
 | `Appointments.GetOneApt`, `GetMultApts`, `GetForPat`, `GetPatientData` | `getAppointment`, `listAppointments` | a patient's by time, without one on the unscheduled list that never had a time |
-| `Appointments.GetFutureSchedApts`, `GetTodaysApptsForPat`, `GetUnschedApptsForPat`, `GetAppointmentsForProcs`, `HasOutstandingAppts` | `listAppointments` by patients, status and days, or by numbers | by time; now and today are the server's |
+| `Appointments.GetAppointmentsForPat`, `GetFutureSchedApts`, `GetTodaysApptsForPat`, `GetUnschedApptsForPat`, `GetAppointmentsForProcs`, `HasOutstandingAppts` | `listAppointments` by patients, status and days, or by numbers | by time; now and today are the server's |
+| `Recalls.GetRecall`, `GetMultRecalls`, `GetList` of several patients | `getRecall`, `listRecalls` by numbers or by patients | by number |
+| `Diseases.GetDiseasesForPatient` | `listDiseases` by patient and problem | by number |
 | `Claims.GetClaimsFromClaimNums`, `Claims.Refresh`, `Etranss.GetMany`, `GetEtrans` | `listClaims`, `listEtrans` | a patient's claims by the date of service; without attachments, as before |
 | `RefAttaches.Refresh`, `RefreshFiltered` | `listRefAttachs` by patient | in the window's order, without one whose referral source is gone |
 | `Allergies`, `Diseases`, `MedicationPats`, `ToothInitials`, `OrthoCharts`, `OrthoChartRows`, `OrthoHardwares`, `PatFields`, `RefAttaches`: `GetPatientData`; `OrthoCases.Refresh` | the table's list by patient | in the order that each had |

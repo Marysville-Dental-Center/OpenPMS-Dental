@@ -162,8 +162,8 @@ database the row gives the name and the last contact, and a reactivation that wa
 ## 3a. The recalls of one patient: `listRecalls`
 
 `Forms/FormRecallsPat.cs`, from the Family module and Other Appointments. `GET /recalls?PatNum=`, a plain list that is specified already. The window lists the recalls, has them synchronized, and lists them again, in the background; until they
-are there Set Perio is off, because it goes by them. `Recalls.GetList` of one patient asks the same for whoever else needs it. The operation is not in the client yet: a stand-in is used, and it is not in the list of what a server must have
-(`ApiRouting.GetReadOperationIds`) until then.
+are there Set Perio is off, because it goes by them. `Recalls.GetList` of one patient asks the same for whoever else needs it. Recalls by number and those of several patients are read the same way
+([PLAIN-READS](PLAIN-READS.md)).
 
 # Part 2. Statements and billing
 

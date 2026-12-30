@@ -25,6 +25,10 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Disease>>(MethodBase.GetCurrentMethod(),patNum,diseaseDefNum,showActiveOnly);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//PLAIN-READS
+				return patNum<=0 ? new List<Disease>() : ApiRows.List(new DiseaseFilter { PatNum=patNum,DiseaseDefNum=diseaseDefNum })
+					.FindAll(x => !showActiveOnly || x.ProbStatus==ProblemStatus.Active);
+			}
 			string command="SELECT * FROM disease WHERE PatNum="+POut.Long(patNum)
 				+" AND DiseaseDefNum="+POut.Long(diseaseDefNum);
 			if(showActiveOnly) {

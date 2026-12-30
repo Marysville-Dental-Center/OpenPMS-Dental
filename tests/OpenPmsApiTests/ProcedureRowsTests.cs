@@ -203,7 +203,8 @@ namespace OpenPmsApi.Tests {
 			CollectionAssert.AreEqual(new[] { unscheduled },Appointments.GetUnschedApptsForPat(PATIENT).Select(x => x.AptNum).ToList());
 			CollectionAssert.AreEqual(new[] { past,next },Appointments.GetAppointmentsForProcs(new List<Procedure> { new Procedure { AptNum=next,PlannedAptNum=past },new Procedure() }).Select(x => x.AptNum).ToList());
 			CollectionAssert.AreEqual(new[] { unscheduled,past,today,next },Appointments.GetPatientData(PATIENT).Select(x => x.AptNum).ToList());
-			Assert.AreEqual(5,_kit.TakeRequests().Count);
+			CollectionAssert.AreEqual(new[] { unscheduled,past,today,next },Appointments.GetAppointmentsForPat(PATIENT).Select(x => x.AptNum).ToList());
+			Assert.AreEqual(6,_kit.TakeRequests().Count);
 		}
 
 		///<summary>One that is broken, unscheduled or still to come; a planned one only while it is not on the schedule.</summary>

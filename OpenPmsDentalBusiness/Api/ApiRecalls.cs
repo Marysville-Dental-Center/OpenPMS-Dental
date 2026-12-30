@@ -169,7 +169,7 @@ namespace OpenPmsDentalBusiness.Api {
 		#endregion The recall rule after the program's own writes
 
 		#region Recalls
-		///<summary>listRecalls is not in the generated client yet: with it this line goes, and "listRecalls" into ApiRouting.GetReadOperationIds.</summary>
+		///<summary>listRecalls with this area's own answer. The plain readers (Recalls.GetRecall, GetMultRecalls, GetList of several patients) take its rows from ApiRows.</summary>
 		private static readonly ApiOperation _apiOperationListRecalls=new ApiOperation("listRecalls","GET","/recalls","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,
 			permission:"AppointmentsModule,FamilyModule",typeRequest:null,typeResponse:typeof(RecallList));
 

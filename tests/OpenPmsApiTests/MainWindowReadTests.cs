@@ -127,6 +127,33 @@ namespace OpenPmsApi.Tests {
 			CollectionAssert.AreEqual(new[] { "GET /payments/61","GET /deposits/71","GET /payments/62","GET /deposits/72" },_kit.TakeRequests());
 		}
 
+		///<summary>READS-TP: what the recall windows and the pinboard ask by number, and a problem of the patient's by its definition.</summary>
+		[TestMethod]
+		public void RecallsByNumber_AndTheProblemsOfOneDefinition_AreAskedForOnce() {
+			AddRow(new B.Recall { RecallNum=81,PatNum=5,DateDue=new DateTime(2026,9,3),RecallInterval=new B.Interval(0,0,6,0),RecallTypeNum=2,Note="Synthetic",TimePatternOverride="" });
+			AddRow(new B.Recall { RecallNum=82,PatNum=6,DateDue=new DateTime(2026,9,4),RecallInterval=new B.Interval(0,0,6,0),RecallTypeNum=2,Note="",TimePatternOverride="" });
+			Assert.AreEqual("Synthetic",B.Recalls.GetRecall(81).Note);
+			Assert.IsNull(B.Recalls.GetRecall(83));
+			Assert.AreEqual(2,_kit.TakeRequests().Count);
+			Assert.IsNull(B.Recalls.GetRecall(0));
+			Assert.AreEqual(0,B.Recalls.GetList(new List<long> { 0 }).Count);
+			Assert.AreEqual(0,_kit.TakeRequests().Count);
+			Assert.AreEqual("81,82",string.Join(",",B.Recalls.GetMultRecalls(new List<long> { 82,81,82 }).Select(x => x.RecallNum)));
+			Assert.AreEqual("82",string.Join(",",B.Recalls.GetList(new List<long> { 6,7 }).Select(x => x.RecallNum)));
+			Assert.AreEqual(2,_kit.TakeRequests().Count);
+			AddRow(new B.Disease { DiseaseNum=91,PatNum=5,DiseaseDefNum=3,ProbStatus=B.ProblemStatus.Active,PatNote="",SnomedProblemType="" });
+			AddRow(new B.Disease { DiseaseNum=92,PatNum=5,DiseaseDefNum=3,ProbStatus=B.ProblemStatus.Resolved,PatNote="",SnomedProblemType="" });
+			AddRow(new B.Disease { DiseaseNum=93,PatNum=5,DiseaseDefNum=4,ProbStatus=B.ProblemStatus.Active,PatNote="",SnomedProblemType="" });
+			Assert.AreEqual("91",string.Join(",",B.Diseases.GetDiseasesForPatient(5,3,showActiveOnly:true).Select(x => x.DiseaseNum)));
+			Assert.AreEqual("91,92",string.Join(",",B.Diseases.GetDiseasesForPatient(5,3,showActiveOnly:false).Select(x => x.DiseaseNum)));
+		}
+
+		///<summary>READS-TP: a program that reads through the API is connected to no server of the database, so it asks for none and has no image folder of one.</summary>
+		[TestMethod]
+		public void TheNumberOfTheDatabasesServer_IsNotAskedFor() {
+			Assert.AreEqual(0,B.ReplicationServers.GetServerId());
+		}
+
 		[TestMethod]
 		public void AppointmentsOfAPatient_AreInTheirOrder() {
 			AddRow(new B.Appointment { AptNum=1,PatNum=5,AptDateTime=new DateTime(2026,9,2,9,0,0),AptStatus=B.ApptStatus.Scheduled });

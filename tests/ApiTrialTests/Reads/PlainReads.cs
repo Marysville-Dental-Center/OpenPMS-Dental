@@ -182,6 +182,16 @@ namespace ApiTrialTests.Reads {
 				x.GetNums("(SELECT DISTINCT AptNum FROM procedurelog WHERE AptNum>0 ORDER BY AptNum DESC LIMIT 5) UNION (SELECT DISTINCT PlannedAptNum FROM procedurelog WHERE PlannedAptNum>0 ORDER BY PlannedAptNum DESC LIMIT 3)").ToList())) } };
 			yield return MakeByPatient("Appointments.GetForPat","AptNum",new[] { ApiRowTables.Get<Appointment>().List! },new[] { EnumPermType.AppointmentsModule },Appointments.GetForPat);
 			yield return MakeByPatient("Appointments.GetPatientData","AptNum",new[] { ApiRowTables.Get<Appointment>().List! },new[] { EnumPermType.AppointmentsModule },Appointments.GetPatientData);
+			yield return MakeByPatient("Appointments.GetAppointmentsForPat","AptNum",new[] { ApiRowTables.Get<Appointment>().List! },new[] { EnumPermType.AppointmentsModule },x => Appointments.GetAppointmentsForPat(x));
+			EnumPermType[] arrayRightsRecall={ EnumPermType.AppointmentsModule,EnumPermType.FamilyModule };
+			yield return MakeByKey("Recalls.GetRecall","recall","RecallNum",ApiRowTables.Get<OpenPmsDentalBusiness.Recall>().Get!,arrayRightsRecall,Recalls.GetRecall);
+			yield return MakeByKeys("Recalls.GetMultRecalls","recall","RecallNum",ApiRowTables.Get<OpenPmsDentalBusiness.Recall>().List!,arrayRightsRecall,Recalls.GetMultRecalls);
+			yield return new ReadTrial("Recalls of several patients") { Covers=new[] { "Recalls.GetList" },Operations=new[] { ApiRowTables.Get<OpenPmsDentalBusiness.Recall>().List! },Rights=arrayRightsRecall,
+				Cases=x => new[] { MakeRowsCase("some with recalls and nobody","RecallNum",() => Recalls.GetList(x.GetNums("SELECT DISTINCT PatNum FROM recall ORDER BY PatNum DESC LIMIT 40").Append(NOBODY).ToList())
+					.OrderBy(y => y.RecallNum)) } };
+			yield return MakeByRow("Diseases.GetDiseasesForPatient","disease","PatNum",ApiRowTables.Get<OpenPmsDentalBusiness.Disease>().List!,new[] { EnumPermType.ChartModule,EnumPermType.FamilyModule },
+				x => Diseases.Refresh(x).Select(y => y.DiseaseDefNum).Distinct().OrderBy(y => y).SelectMany(y => Diseases.GetDiseasesForPatient(x,y,showActiveOnly:true).Concat(Diseases.GetDiseasesForPatient(x,y,showActiveOnly:false)))
+					.OrderBy(y => y.DiseaseNum).DistinctBy(y => y.DiseaseNum),"DiseaseNum");
 			yield return MakeByPatient("Appointments.GetFutureSchedApts","AptNum",new[] { ApiRowTables.Get<Appointment>().List! },new[] { EnumPermType.AppointmentsModule },x => Appointments.GetFutureSchedApts(x));
 			yield return MakeByPatient("Appointments.GetTodaysApptsForPat","AptNum",new[] { ApiRowTables.Get<Appointment>().List! },new[] { EnumPermType.AppointmentsModule },Appointments.GetTodaysApptsForPat);
 			yield return MakeByPatient("Appointments.GetUnschedApptsForPat","AptNum",new[] { ApiRowTables.Get<Appointment>().List! },new[] { EnumPermType.AppointmentsModule },Appointments.GetUnschedApptsForPat);

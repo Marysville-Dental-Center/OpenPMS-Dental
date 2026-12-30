@@ -216,7 +216,7 @@ namespace OpenPmsDentalBusiness.Api {
 					arrayOperationIds=new[] { "getBillingList","getStatementEdit","listStatementMailings","previewStatementEmail","getStatementCsv" };
 					break;
 				case ApiArea.Recalls://READS-RECALLS, sections 1 to 3; READS-SETUP
-					arrayOperationIds=new[] { "listRecallList","listRecallReminders","listReactivationList","getRecallUndoCount","listCommlogs","listRecordUses","listRecalls" };
+					arrayOperationIds=new[] { "getRecall","listRecallList","listRecallReminders","listReactivationList","getRecallUndoCount","listCommlogs","listRecordUses","listRecalls" };
 					break;
 				case ApiArea.Security://READS-SETUP, from countPatientsBy on
 					arrayOperationIds=new[] { "getAuditTrail","getRecordAuditTrail","countPatientsBy","countProviderUses","reassignPrimaryProviders","getProviderWhole","getClinicWhole",
