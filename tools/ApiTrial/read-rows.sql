@@ -1,5 +1,5 @@
 /* Rows for the reads of the trial (tests/ApiTrialTests/Reads): Edit Patient, its referral windows and the Images module, of patients that no action uses; and
-the dental school's evaluations, one of today's instructor and student and the old one: a category name, a row with the evaluation's scale, one with a scale of its own.
+the dental school's evaluations, one of today's instructor and student and the old one: a category name, a row with the evaluation's scale, one with a scale of its own; and what came over the web (portal, CareCredit) and an invoice can have.
 Every key is 8,000,000 or higher. Runs after practice.sql, whose clinics and users it names, and after column-rows.sql, which has the old evaluation. The patients' rows stand in ReadsTests.SQL_START too. */
 SET @month=DATE_FORMAT(COALESCE(@trial_day,CURDATE()),'%Y-%m-01');
 INSERT INTO patient (PatNum,LName,FName,Guarantor,PriProv,ClinicNum) VALUES (8000021,'Example','Gil',8000021,1,6000001);
@@ -50,3 +50,41 @@ INSERT INTO document (DocNum,Description,DateCreated,DocCategory,PatNum,FileName
   ExternalGUID,ExternalSource,ProvNum,IsCropOld,OcrResponseData,PrintHeading,ChartLetterStatus,UserNum,ChartLetterHash) VALUES
   (8000005,'Sample chart letter',@month,0,8000021,'sample5.docx',0,0,'',0,'',0,0,0,0,0,0,0,'','','','None',1,0,'',0,2,1,'00112233445566778899AABBCCDDEEFF'),
   (8000006,'Sample chart letter',@month,0,8000021,'sample6.docx',0,0,'Sample note',0,'',0,0,0,0,0,0,0,'','','','None',0,0,'',0,1,1,'FFEEDDCCBBAA99887766554433221100');
+/* Money that came over the web, for Online Payments, Portal Payments, CareCredit Transactions and what an invoice can have: a family and its super family that no action uses. Nothing is pending at a card company,
+so nobody asks one. The tokens are words, the card numbers have their last four digits only. */
+SET @readday=DATE(COALESCE(@trial_day,CURDATE()));
+SET @paytype=(SELECT MIN(DefNum) FROM definition WHERE Category=10 AND IsHidden=0);
+SET @adjplus=(SELECT MIN(DefNum) FROM definition WHERE Category=1 AND IsHidden=0 AND ItemValue='+');
+SET @readcode=(SELECT MIN(CodeNum) FROM procedurecode WHERE ProcCode='D1110');
+INSERT INTO patient (PatNum,LName,FName,Guarantor,PriProv,ClinicNum,SuperFamily,HasSuperBilling) VALUES (8000081,'Example','Kim',8000081,1,6000001,8000081,1),(8000082,'Example','Lee',8000081,1,6000001,8000081,0),
+  (8000083,'Sample','Mia',8000083,1,6000002,8000081,1),(8000084,'Sample','Ned',8000084,1,6000002,8000081,0);
+INSERT INTO procedurelog (ProcNum,PatNum,ProcDate,ProcFee,ProcStatus,ProvNum,ClinicNum,CodeNum,ToothNum,Surf,UnitQty,StatementNum) VALUES
+  (8000081,8000081,@readday-INTERVAL 40 DAY,85,2,1,6000001,@readcode,'','',1,0),(8000082,8000082,@readday-INTERVAL 39 DAY,60.5,2,1,6000001,@readcode,'3','MO',1,0),
+  (8000083,8000083,@readday-INTERVAL 38 DAY,45,2,1,6000002,@readcode,'','',1,0),(8000084,8000084,@readday-INTERVAL 37 DAY,30,2,1,6000002,@readcode,'','',1,0),
+  (8000085,8000081,@readday-INTERVAL 36 DAY,20,1,1,6000001,@readcode,'','',1,0),(8000086,8000083,@readday-INTERVAL 35 DAY,25,2,1,6000002,@readcode,'','',1,7999999);
+INSERT INTO adjustment (AdjNum,PatNum,AdjDate,ProcDate,DateEntry,AdjAmt,AdjType,ProvNum,ClinicNum,ProcNum,StatementNum) VALUES
+  (8000081,8000082,@readday-INTERVAL 20 DAY,@readday-INTERVAL 20 DAY,@readday-INTERVAL 20 DAY,12.25,@adjplus,1,6000001,0,0),(8000082,8000083,@readday-INTERVAL 19 DAY,@readday-INTERVAL 19 DAY,@readday-INTERVAL 19 DAY,5,@adjplus,1,6000002,0,0);
+INSERT INTO payplan (PayPlanNum,PatNum,Guarantor,PayPlanDate,DatePayPlanStart,CompletedAmt,PayAmt,NumberOfPayments) VALUES (8000081,8000082,8000081,@readday-INTERVAL 60 DAY,@readday-INTERVAL 30 DAY,40,20,2);
+INSERT INTO payplancharge (PayPlanChargeNum,PayPlanNum,Guarantor,PatNum,ChargeDate,Principal,Interest,ProvNum,ClinicNum,ChargeType,ProcNum,StatementNum) VALUES
+  (8000081,8000081,8000081,8000082,@readday-INTERVAL 30 DAY,20,0.5,1,6000001,0,0,0),(8000082,8000081,8000081,8000082,@readday+INTERVAL 1 MONTH,20,0.25,1,6000001,0,0,0),
+  (8000083,8000081,8000081,8000082,@readday+INTERVAL 5 MONTH,20,0,1,6000001,0,0,0),(8000084,8000081,8000081,8000082,@readday-INTERVAL 60 DAY,40,0,1,6000001,1,8000082,0);
+INSERT INTO payment (PayNum,PayType,PayDate,DateEntry,PayAmt,PatNum,ClinicNum,PayNote,PaymentSource,ProcessStatus) VALUES (8000081,@paytype,@readday-INTERVAL 5 DAY,@readday-INTERVAL 5 DAY,25,8000081,6000001,'Sample portal payment',5,2),
+  (8000082,@paytype,@readday-INTERVAL 6 DAY,@readday-INTERVAL 6 DAY,30.75,8000083,6000002,'',9,2),(8000083,@paytype,@readday-INTERVAL 80 DAY,@readday-INTERVAL 80 DAY,10,8000082,0,'Sample old one',8,1),
+  (8000084,@paytype,@readday-INTERVAL 7 DAY,@readday-INTERVAL 7 DAY,50,8000081,6000001,'',10,1),(8000085,@paytype,@readday-INTERVAL 8 DAY,@readday-INTERVAL 8 DAY,15,8000084,6000002,'Taken in the office',0,0);
+INSERT INTO creditcard (CreditCardNum,PatNum,CCNumberMasked,CCExpiration,PayConnectToken,CCSource,ClinicNum,ItemOrder) VALUES (8000081,8000083,'XXXXXXXXXXXX0004','2030-05-01','sample-token-1',8,6000002,1);
+INSERT INTO xwebresponse (XWebResponseNum,PatNum,ProvNum,ClinicNum,PaymentNum,DateTEntry,DateTUpdate,TransactionStatus,ResponseCode,XWebResponseCode,TransactionID,MaskedAcctNum,ExpDate,AccountExpirationDate,Amount,CCSource) VALUES
+  (8000081,8000081,1,6000001,8000081,@readday-INTERVAL 5 DAY,@readday-INTERVAL 5 DAY+INTERVAL 630 MINUTE,3,0,'Approval','sample-1','XXXXXXXXXXXX0001','0530','2030-05-31',25,5),
+  (8000082,8000083,1,6000002,7999999,@readday-INTERVAL 4 DAY,@readday-INTERVAL 4 DAY+INTERVAL 640 MINUTE,13,0,'Approval','sample-2','XXXXXXXXXXXX0002','0631','2031-06-30',12.5,12),
+  (8000083,8000082,1,0,0,@readday-INTERVAL 3 DAY,@readday-INTERVAL 3 DAY+INTERVAL 650 MINUTE,2,1,'Declined','sample-3','XXXXXXXXXXXX0003','','0001-01-01',8,5),
+  (8000084,8000081,1,6000001,8000081,@readday-INTERVAL 2 DAY,@readday-INTERVAL 2 DAY+INTERVAL 660 MINUTE,7,0,'Approval','sample-4','XXXXXXXXXXXX0001','0530','2030-05-31',25,5);
+INSERT INTO payconnectresponseweb (PayConnectResponseWebNum,PatNum,PayNum,PaymentToken,ProcessingStatus,DateTimeEntry,DateTimeCompleted,CCSource,Amount,RefNumber,TransType) VALUES
+  (8000081,8000083,8000082,'sample-token-1','Completed',@readday-INTERVAL 6 DAY,@readday-INTERVAL 6 DAY+INTERVAL 540 MINUTE,9,30.75,'sample-5','SALE'),
+  (8000082,8000082,8000083,'sample-token-2','Completed',@readday-INTERVAL 80 DAY,@readday-INTERVAL 80 DAY+INTERVAL 550 MINUTE,8,10,'sample-6','SALE'),
+  (8000083,8000081,0,'','Cancelled',@readday-INTERVAL 9 DAY,'0001-01-01',9,5,'','');
+INSERT INTO carecreditwebresponse (CareCreditWebResponseNum,PatNum,PayNum,RefNumber,Amount,ProcessingStatus,DateTimeEntry,DateTimeCompleted,DateTimeExpired,DateTimeLastError,ClinicNum,ServiceType,TransType,MerchantNumber,HasLogged) VALUES
+  (8000081,8000081,8000084,'sample-7',50,'Completed',@readday-INTERVAL 7 DAY,@readday-INTERVAL 7 DAY+INTERVAL 600 MINUTE,'0001-01-01','0001-01-01',6000001,'Prefill','Purchase','',1),
+  (8000082,8000083,0,'sample-8',0,'PreApproved',@readday-INTERVAL 6 DAY,@readday-INTERVAL 6 DAY+INTERVAL 600 MINUTE,'0001-01-01','0001-01-01',6000002,'Batch','None','',1),
+  (8000083,8000082,0,'sample-9',0,'Declined',@readday-INTERVAL 5 DAY,@readday-INTERVAL 5 DAY+INTERVAL 600 MINUTE,'0001-01-01','0001-01-01',0,'Batch','None','',1),
+  (8000084,8000081,0,'sample-10',0,'ExpiredBatch',@readday-INTERVAL 90 DAY,'0001-01-01',@readday-INTERVAL 30 DAY,'0001-01-01',6000001,'Batch','None','',1),
+  (8000085,8000084,0,'sample-11',0,'BatchError',@readday-INTERVAL 4 DAY,'0001-01-01','0001-01-01',@readday-INTERVAL 4 DAY+INTERVAL 600 MINUTE,6000002,'Batch','None','',1),
+  (8000086,8000084,0,'sample-12',0,'ErrorAcknowledged',@readday-INTERVAL 20 DAY,@readday-INTERVAL 19 DAY,'0001-01-01',@readday-INTERVAL 20 DAY,6000002,'Batch','None','',1);
