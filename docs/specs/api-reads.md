@@ -800,6 +800,8 @@ A difference found is a bug of the program that the move fixes, a decision of th
 - the claims are the API's to write as soon as one of the first seven is, whoever sends them ([legacy-claims-sending.md](legacy-claims-sending.md), section 9): a practice whose database lacks that step doesn't start either;
 - without a database only with the lists: `StartWithoutDatabase.IsOn` asks for both.
 
+**What a service must have for each area** is in [api-areas.json](api-areas.json), written from the program's own lists: the feature with its path, the jobs, and every operation for the saves and for the reads. One that is missing refuses the whole area.
+
 **The way with a database stays tested** as long as it is in the program: every test project has the areas of before the move, whatever the release does (`tests/Shared/TestAreas.cs`), and a test of the way through the API says so itself.
 **The last change before the release** puts all areas in at once, those of the writes and those of the reads. What must hold on that day:
 
