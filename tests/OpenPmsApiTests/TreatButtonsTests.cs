@@ -14,6 +14,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.Procs;
 using OpenPmsDentalBusiness.Api.Rows;
 using OpenPmsDentalBusiness.Api.TreatPlansArea;
 using OpenPmsDentalBusiness.Speech.Charting;
@@ -58,6 +59,45 @@ namespace OpenPmsApi.Tests {
 					Assert.AreEqual(treatPlanNum,procAddResult.TreatPlanActive.TreatPlanNum);
 					CollectionAssert.AreEqual(new[] { 7L,7L },procAddResult.ListProcedures.Select(x => x.ProvNum).ToArray(),"What the API stored.");
 				}
+			});
+		}
+
+		///<summary>A new procedure that is shown before it is stored: all but its fee is worked out by the one rule from the patient and the appointments, and the fee is asked for once, with the provider and the clinic it got and
+		///the day of a completed one. One that existed before has none, and asks nothing.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void TheFeeOfANewProcedure_IsLookedUp_WithoutCoverageAndFees() {
+			WindowRig.Run(() => {
+				using ModuleRig moduleRig=new ModuleRig(isApi:true);
+				ApiRouting.FuncIsReadRoutedOverride=x => false;
+				List<Dictionary<string,string>> listQueries=new List<Dictionary<string,string>>();
+				moduleRig.Kit!.Lists.Serve(ApiOperations.LookupFee,call => {
+					listQueries.Add(call.Query);
+					return new JsonObject { ["CodeNum"]=long.Parse(call.Query["CodeNum"],CultureInfo.InvariantCulture),["Amount"]=812.5,["FeeSched"]=3 };
+				});
+				PatientData patientData=new PatientData();
+				patientData.SetPatNum(_treatDb.Tina.PatNum);
+				patientData.FillIfNeeded(EnumPdTable.Patient,EnumPdTable.Appointment);
+				long codeNum=ProcedureCodes.GetCodeNum(TreatDb.CROWN);
+				DateTime dateDone=DateTime.Today.AddDays(-9);
+				foreach((ProcStat procStat,DateTime date,double fee) in new[] { (ProcStat.TP,DateTime.Today,812.5),(ProcStat.C,dateDone,812.5),(ProcStat.EO,DateTime.Today,0d) }) {
+					Procedure procedure=new Procedure { CodeNum=codeNum,ToothNum="3",DateTP=date };
+					listQueries.Clear();
+					Assert.AreEqual("",string.Join("\n",Watch(() => Assert.IsTrue(ChartModules.SetFieldsForEntry(procedure,null,patientData,procStat,0,0,0,funcGetFee:ProcedureFees.Lookup)))));
+					Assert.AreEqual(fee,procedure.ProcFee);
+					Assert.AreEqual(_treatDb.Tina.PriProv,procedure.ProvNum);
+					if(procStat==ProcStat.EO) {
+						Assert.AreEqual(0,listQueries.Count);
+						continue;
+					}
+					Dictionary<string,string> dictQuery=listQueries.Single();
+					Assert.AreEqual(codeNum+" "+_treatDb.Tina.PatNum+" "+procedure.ProvNum,dictQuery["CodeNum"]+" "+dictQuery["PatNum"]+" "+dictQuery["ProvNum"]);
+					Assert.AreEqual(procStat==ProcStat.C ? dateDone.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture) : null,dictQuery.GetValueOrDefault("AsOf"));
+				}
+				Appointment appointment=new Appointment { PatNum=_treatDb.Tina.PatNum,ProvNum=_treatDb.Tina.PriProv,AptDateTime=DateTime.Today.AddDays(4) };
+				Procedure procedureForAppt=new Procedure();
+				Assert.AreEqual("",string.Join("\n",Watch(() => procedureForAppt=Procedures.ConstructProcedureForAppt(codeNum,appointment,patientData.Patient,null,null,null,funcGetFee:ProcedureFees.Lookup))));
+				Assert.AreEqual(812.5,procedureForAppt.ProcFee);
 			});
 		}
 

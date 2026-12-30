@@ -2086,8 +2086,10 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>The first part of AddProcHelper (MA-ROUTE-PROC): everything a new procedure is entered with; nothing is stored. False when a completed one may not be
 		///entered, which the user has been told.</summary>
+		///<param name="funcGetFee">READS-TP: ProcedureFees.Lookup, where the OpenPMS API is asked for the fee: listFees may then be null, and of patientData only the patient and the appointments are looked at. Null: from listFees and
+		///the coverage in patientData.</param>
 		public static bool SetFieldsForEntry(Procedure procedure,List<Fee> listFees,PatientData patientData,ProcStat procStatNew,long priorityNum,long diagnosisNum,
-			long prognosisNum,long provNum=0,string note="")
+			long prognosisNum,long provNum=0,string note="",Func<Procedure,double> funcGetFee=null)
 		{
 			procedure.PatNum=patientData.PatNum;
 			procedure.ProcStatus=procStatNew;//before the fee, which for a completed procedure is that of its day
@@ -2141,7 +2143,8 @@ namespace OpenPmsDentalBusiness {
 			}
 			else {
 				procedure.MedicalCode=procedureCode.MedicalCode;
-				procedure.ProcFee=Procedures.GetProcFee(patientData.Patient,patientData.ListPatPlans,patientData.ListInsSubs,patientData.ListInsPlans,procedure,listFees:listFees);
+				procedure.ProcFee=funcGetFee!=null ? funcGetFee(procedure)
+					: Procedures.GetProcFee(patientData.Patient,patientData.ListPatPlans,patientData.ListInsSubs,patientData.ListInsPlans,procedure,listFees:listFees);
 			}
 			if(procStatNew==ProcStat.C 
 				&& !Security.IsAuthorized(EnumPermType.ProcComplCreate,procedure.ProcDate,procedure.CodeNum,procedure.ProcFee)) 
