@@ -193,7 +193,7 @@ OpenPmsDental/Forms/FormBenefitEdit.designer.cs	comboCodeGroup	125,77	200,23
 OpenPmsDental/Forms/FormBenefitEdit.designer.cs	labelTeeth	87,455	40,23	
 OpenPmsDental/Forms/FormBenefitEdit.designer.cs	textTeeth	133,455	143,23	
 OpenPmsDental/Forms/FormBenefitEdit.designer.cs	labelTeethHint	282,380	270,32	
-OpenPmsDental/Forms/FormBenefitEdit.designer.cs	labelPreview	8,491	536,40	
+OpenPmsDental/Forms/FormBenefitEdit.designer.cs	labelPreview	8,491	544,40	
 OpenPmsDental/Forms/FormBenefitEdit.designer.cs	checkYearlyMax	133,233	419,20	
 OpenPmsDental/Forms/FormBenefitEdit.designer.cs	labelYearlyMax	133,255	419,48	
 OpenPmsDental/Forms/FormBenefitEdit.designer.cs	.			560,577

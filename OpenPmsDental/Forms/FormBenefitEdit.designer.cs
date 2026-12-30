@@ -318,7 +318,8 @@ namespace OpenPmsDental {
 			this.labelPreview.BorderStyle = System.Windows.Forms.BorderStyle.FixedSingle;
 			this.labelPreview.Location = new System.Drawing.Point(8, 491);
 			this.labelPreview.Name = "labelPreview";
-			this.labelPreview.Size = new System.Drawing.Size(536, 40);
+			this.labelPreview.Padding = new System.Windows.Forms.Padding(4, 0, 4, 0);
+			this.labelPreview.Size = new System.Drawing.Size(544, 40);
 			this.labelPreview.TabIndex = 41;
 			this.labelPreview.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
 			//
