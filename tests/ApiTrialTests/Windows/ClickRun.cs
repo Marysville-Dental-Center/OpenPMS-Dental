@@ -16,6 +16,8 @@ using System.Windows.Forms;
 using OpenPmsDental;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.Rows;
 using WindowChecksTests.InProc;
 
 namespace ApiTrialTests.Windows {
@@ -191,6 +193,46 @@ namespace ApiTrialTests.Windows {
 			Write(new ClickResult { Click=CLICK_START,MsDone=listSentTimes.Where(x => !x.IsByItself).Select(x => x.MsEnd).Append(Stopwatch.GetElapsedTime(timestampStart,timestampShown).TotalMilliseconds).Max(),
 				MsCompiled=System.Runtime.JitInfo.GetCompilationTime().TotalMilliseconds,CountCompiled=System.Runtime.JitInfo.GetCompiledMethodCount(),
 				Requests=listSentTimes });
+		}
+
+		///<summary>The lists that the program loads at its start and keeps in memory, all together, each asked for alone, and as a computer asks that has a copy of them; and two reads that take the service long, for the
+		///patient with number 2. Lists.tsv.</summary>
+		public void MeasureLists() {
+			ReferenceData referenceData=new ReferenceData(ApiConnection.GetSession);
+			StringBuilder stringBuilder=new StringBuilder("List\tms, median\tms, slowest\tBytes\tRows\tThe service's time\r\n");
+			void Measure(string name,string operationId,Func<int?> funcReadRows) {
+				List<(double ms,SentTime? sentTime)> listTimes=new List<(double ms,SentTime? sentTime)>();
+				int? countRows=null;
+				for(int i=0;i<ROUNDS;i++) {
+					long timestamp=Stopwatch.GetTimestamp();
+					countRows=funcReadRows();
+					listTimes.Add((Stopwatch.GetElapsedTime(timestamp).TotalMilliseconds,_requestRecorder.GetTimes(timestamp).Find(x => x.Operation==operationId)));
+				}
+				(double ms,SentTime? sentTime) median=listTimes.OrderBy(x => x.ms).ElementAt(ROUNDS/2);
+				stringBuilder.Append(string.Join("\t",new[] { name,median.ms.ToString("0",CultureInfo.InvariantCulture),listTimes.Max(x => x.ms).ToString("0",CultureInfo.InvariantCulture),
+					(median.sentTime?.Bytes??-1).ToString(CultureInfo.InvariantCulture),countRows==null ? "" : countRows.Value.ToString(CultureInfo.InvariantCulture),
+					median.sentTime?.ServerTiming??"" })+"\r\n");
+			}
+			ReferenceDataAnswer MeasureOne(string name,IReadOnlyDictionary<string,string> dictVersions) {
+				ReferenceDataAnswer? referenceDataAnswer=null;
+				Measure(name,"getReferenceData",() => (referenceDataAnswer=referenceData.Read(dictVersions,isBackground:false,CancellationToken.None)).Lists.Sum(x => x.Rows?.GetArrayLength()??0));
+				return referenceDataAnswer!;
+			}
+			ReferenceDataAnswer referenceDataAnswerAll=MeasureOne("(all)",ApiReferenceLists.All.ToDictionary(x => x.Name,x => "",StringComparer.Ordinal));
+			MeasureOne("(all, unchanged)",referenceDataAnswerAll.Lists.ToDictionary(x => x.Name,x => x.Version,StringComparer.Ordinal));
+			const long PATNUM=2;
+			Measure("(getTreatPlanModule, patient 2)","getTreatPlanModule",() => {
+				OpenPmsDentalBusiness.Api.TreatPlansArea.TreatPlanModuleData.Read(new OpenPmsDentalBusiness.Api.TreatPlansArea.TreatPlanModuleQuestion(PATNUM,DateTime.Today),isReread:false);
+				return null;
+			});
+			Measure("(Insurance Remaining, patient 2)","getPatientInsuranceSummary",() => {
+				OpenPmsDentalBusiness.Api.TreatPlansArea.InsuranceLeftData.Read(PATNUM);
+				return null;
+			});
+			foreach(ApiReferenceList apiReferenceList in ApiReferenceLists.All) {
+				MeasureOne(apiReferenceList.Name,new Dictionary<string,string>(StringComparer.Ordinal) { [apiReferenceList.Name]="" });
+			}
+			File.WriteAllText(Path.Combine(Path.GetDirectoryName(_path)!,"Lists.tsv"),stringBuilder.ToString(),new UTF8Encoding(true));
 		}
 
 		///<summary>True when every round is done; false when the time is up.</summary>

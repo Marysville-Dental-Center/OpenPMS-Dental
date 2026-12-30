@@ -54,6 +54,8 @@ Appointment, Edit Procedure, New Payment, Edit Claim (one that was sent, one tha
 - **Not as counted:** the numbers counted by code are in `tests/ApiTrialTests/Windows/clicks.tsv`. A measured one that differs is a find: either the code asks for more than it needs, or the count is wrong.
 - Questions are answered with Yes, so that the click is done; their words stand in the table.
 
+- **The lists of the start:** `Lists.tsv` has how long the program's lists take, all together, each asked for alone, and as a computer asks that has them already ("all, unchanged"); and two reads that take long, Treatment Plan and Insurance Remaining. The first start here has no copy of the lists, the others have the one that it kept, as on a practice's computers; the copy is taken away afterwards.
+
 The table is `Clicks.tsv`, each single click a line of `clicks.jsonl`. The code is `ClickRun.cs` and `ClickTable.cs`.
 
 ## The result

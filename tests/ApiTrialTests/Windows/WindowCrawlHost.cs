@@ -166,6 +166,7 @@ namespace ApiTrialTests.Windows {
 				"MySqlPassword="+database.Password,"UserName="+_windowCrawlOrder.UserName,"OdPassword="+_windowCrawlOrder.Password });
 			}
 			if(_requestRecorder!=null && _windowCrawlOrder.Clicks!=null) {
+				TellAddress(TrialSettings.ReadFile(_windowCrawlOrder.PathSettings).Address);
 				_requestRecorder.IsTimesOnly=true;//it adds nothing to the time then
 				_requestRecorder.Clear();
 			}
@@ -177,6 +178,15 @@ namespace ApiTrialTests.Windows {
 			}
 			return problem=="" ? "" : problem+string.Concat(_programDriver.GetExceptionsFrom(0).Select(x => " | "+x))
 				+string.Concat((_requestRecorder?.GetRequests()??new List<string>()).Where(x => !x.Contains(" 200 ")).Take(10).Select(x => " | "+x));
+		}
+
+		///<summary>The program keeps a copy of its lists on the computer only when it knows the service by its address, as at an office; here the address stands in no file. WindowRun takes the copy away.</summary>
+		private static void TellAddress(ApiAddress apiAddress) {
+			void Set(string field,object value) {
+				(typeof(ApiConnection).GetField(field,System.Reflection.BindingFlags.Static|System.Reflection.BindingFlags.NonPublic)??throw new MissingFieldException(nameof(ApiConnection),field)).SetValue(null,value);
+			}
+			Set("_apiAddress",apiAddress);
+			Set("_isAddressRead",true);
 		}
 
 		private static long _timestampStart;
@@ -221,7 +231,13 @@ namespace ApiTrialTests.Windows {
 				ClickRun clickRun=new ClickRun(_programDriver.UiCur,windowCrawl,_requestRecorder??throw new InvalidOperationException("The clicks need the kit's service."),_windowCrawlOrder.Clicks,
 					_windowCrawlOrder.Folder,_windowCrawlOrder.Limit);
 				clickRun.NoteStart(_timestampStart,_timestampShown);
-				return _windowCrawlOrder.IsStartOnly || clickRun.Run() ? ANSWER_DONE : ANSWER_TIME;
+				if(_windowCrawlOrder.IsStartOnly) {
+					if(!System.IO.File.Exists(Path.Combine(_windowCrawlOrder.Folder,"Lists.tsv"))) {
+						clickRun.MeasureLists();
+					}
+					return ANSWER_DONE;
+				}
+				return clickRun.Run() ? ANSWER_DONE : ANSWER_TIME;
 			}
 			catch(WindowLostException ex) {
 				return ANSWER_LOST+ex.Message;

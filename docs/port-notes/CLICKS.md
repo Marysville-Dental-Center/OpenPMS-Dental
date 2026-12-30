@@ -28,26 +28,30 @@ Every area read and saved through the API, each answer after 5 ms. "One after an
 
 | Click | Requests | One after another, before | Now | The window waits, before | Now | |
 |---|---|---|---|---|---|---|
-| Module opened: Family, Account, Treatment Plan, Chart | 1 | 1 | 1 | 0 | 0 | measured |
+| Module opened: Family, Account, Treatment Plan | 1 | 1 | 1 | 0 | 0 | measured |
+| Chart opened | 2 | 1 | 1 | 1 | 1 | measured; the module, and beside it the patient |
+| Manage opened | 1 | 1 | 1 | 1 | 1 | measured; whether the list of employees has changed |
 | Images opened | 2 | 2 | 2 | 0 | 0 | measured; the second looks for files that the folder has and the list has not |
 | Appointments opened | 2 | 2 | 1 | 1 | 1 | the schedule, and the patient beside it |
 | A patient chosen, with Family, Account, Treatment Plan or Chart open | 2 | 2 | 1 | 1 | 1 | module measured, the rest by code |
 | The same with Appointments open | 2 (before 3) | 3 | 2 | 3 | 1 | by code |
-| The same with Images open | 4 | 4 | 2 | 2 | 1 | by code |
+| The same with Images open | 4 | 4 | 2 | 2 | 1 | measured |
+| The same with Manage open | 3 | 3 | 3 | 2 | 2 | measured; the employees, the patient, then the pop-ups in the background |
 | Select Patient: a pause in the typing | 1 | 1 | 1 | 0 | 0 | measured; letters typed without a pause ask nothing |
 | The next day in the schedule | 1 | 1 | 1 | 0 | 0 | measured |
 | An appointment dragged to another time | 1 (before 3) | 3 | 1 | 3 | 1 | measured before; now the move alone, when its patient is on the screen. The schedule comes with the move's answer, and the patient is read again only after a break, or a Yes to the question whether their status follows the operatory |
 | A double click on a free place in the schedule, for the patient shown: until Edit Appointment is there | 2 (before 3) | 3 | 2 | 2 | 1 | by code; the patient's appointments, then the window. The provider's hours are those on the screen |
-| Edit Appointment opened; saved | 1; 1 | 1 | 1 | 0; 1 | 0; 1 | measured |
+| Edit Appointment opened | 1 | 1 | 1 | 0 | 0 | measured |
+| Edit Appointment saved | 2 | 2 | 2 | 2 | 1 | requests measured; the save, then the patient beside the program |
 | Edit Procedure opened | 1 | 1 | 1 | 0 | 0 | measured |
-| Edit Claim opened from Account | 3 (before 5) | 5 | 3 | 3 | 1 | the window's two measured (the claim, then the hold on it), the rest by code |
+| Edit Claim opened from Account | 4 (before 5) | 5 | 4 | 3 | 2 | measured; the family, the claim, the clearinghouses, then the hold on the claim |
 | New Payment opened | 1 | 1 | 1 | 0 | 0 | measured |
 | A task opened | 1 | 1 | 1 | 0 | 0 | measured |
 | Income Transfer Manager opened | 2 (before 3, and one for each row that was moved) | 2 | 1 | 1 | 0 | by code; the save that puts claim payments by total onto procedures brings the charges, the transfers are asked for beside it |
-| Edit Procedure saved | 1 (before 3; 4 with the claims' area) | 3 | 1 | 3 | 1 | by code |
-| Edit Claim: Save, a claim that does not wait to be sent | 1 (before 3) | 3 | 1 | 3 | 1 | by code; the hold on the claim is given back after it |
-| Edit Claim: Save, a claim that waits to be sent | 1 (before 4) | 4 | 1 | 4 | 1 | by code; its row for sending and the check of what is missing come with the save when the server has `ClaimsToSendValidation`, else 3. One more when the window stays open because something is missing |
-| A payment saved, with its splits | 1 | 1 | 1 | 1 | 1 | by code |
+| Edit Procedure saved | 2 (before 3; 4 with the claims' area) | 3 | 1 | 3 | 1 | measured; the save, and Chart anew beside it. Mostly a third in the background, a procedure's own data, which the window does not wait for |
+| Edit Claim: Save, a claim that does not wait to be sent | 3 (before 5) | 4 | 2 | 4 | 1 | 5 measured, 3 by code since: the claim that came with it is taken in place of reading it again. The save; then Account anew, and the hold on the claim given back, both beside the program |
+| Edit Claim: Save, a claim that waits to be sent | 3 (before 8) | 7 | 2 | 7 | 1 | as the one above; its row for sending and the check of what is missing come with the save when the server has `ClaimsToSendValidation`, else 3 more. One more when the window stays open because something is missing |
+| A payment saved, with its splits | 2 | 1 | 1 | 1 | 1 | measured; the save, and Account anew beside it |
 | A task saved | 1 (before 2) | 2 | 1 | 2 | 1 | by code; the user's own mark is taken off in the background |
 | A commlog opened; saved | 1; 1 | 1 | 1 | 1; 1 | 1; 1 | the save measured, the name by code |
 
@@ -68,8 +72,6 @@ More than one request is left where the window has more to do:
 - **Edit Procedure:** another provider for a procedure with payments or adjustments, a completed procedure set back, one set complete that is on an appointment, a changed lab fee (Canada), and a note signed on a pad or with a digital signature, which is signed when it is stored.
 - **Edit Claim:** another place of service (its procedures first), and after a payment on a received claim the next insurance's claims and the transfer of the patient's payments.
 - **A payment without splits:** the family's balances, for the question whether part of it is for the others.
-
-**Not counted:** Manage.
 
 ## Measuring
 

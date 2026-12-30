@@ -60,6 +60,21 @@ namespace ApiTrialTests.Windows {
 
 		///<summary>The clicks that staff do most (ClickRun) instead of every window, and the program's start.</summary>
 		public ClickTable RunClicks() {
+			//The copy of the lists that a computer keeps (ReferenceDataStore.ForThisComputer): made by the first start here, used by the others, and taken away.
+			string folderLists=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),CodeBase.ProgramNames.LocalAppDataFolderName,"Lists");
+			string[] GetFiles() => Directory.Exists(folderLists) ? Directory.GetFiles(folderLists) : Array.Empty<string>();
+			string[] arrayFilesBefore=GetFiles();
+			try {
+				return RunClicksKeepingLists();
+			}
+			finally {
+				foreach(string path in GetFiles().Except(arrayFilesBefore)) {
+					File.Delete(path);
+				}
+			}
+		}
+
+		private ClickTable RunClicksKeepingLists() {
 			WindowCrawlOrder windowCrawlOrder=Prepare();
 			windowCrawlOrder.Clicks=ClickRows.Find(_trialDatabaseAddress,windowCrawlOrder.PatNum,UserName);
 			string answer="";

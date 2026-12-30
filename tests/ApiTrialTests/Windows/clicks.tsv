@@ -4,9 +4,9 @@ Module opened: Appointments	2	1	1
 Module opened: Family	1	1	0
 Module opened: Account	1	1	0
 Module opened: TreatPlan	1	1	0
-Module opened: Chart	1	1	0
+Module opened: Chart	2	1	1
 Module opened: Imaging	2	2	0
-Module opened: Manage			
+Module opened: Manage	1	1	1
 Select Patient: a pause in the typing	1	1	0
 A patient chosen, with Appointments open	2	2	1
 A patient chosen, with Family open	2	1	1
@@ -14,18 +14,18 @@ A patient chosen, with Account open	2	1	1
 A patient chosen, with TreatPlan open	2	1	1
 A patient chosen, with Chart open	2	1	1
 A patient chosen, with Imaging open	4	2	1
-A patient chosen, with Manage open			
+A patient chosen, with Manage open	3	3	2
 The next day in the schedule	1	1	0
 An appointment dragged to another time	1	1	1
 Edit Appointment opened	1	1	0
-Edit Appointment saved	1	1	1
+Edit Appointment saved	2	2	1
 Edit Procedure opened	1	1	0
-Edit Procedure saved	1	1	1
+Edit Procedure saved	2	1	1
 New Payment opened	1	1	0
-New Payment saved	1	1	1
-Edit Claim opened	3	3	1
-Edit Claim saved	1	1	1
-Edit Claim, waiting to be sent opened	3	3	1
-Edit Claim, waiting to be sent saved	1	1	1
+New Payment saved	2	1	1
+Edit Claim opened	4	4	2
+Edit Claim saved	3	2	1
+Edit Claim, waiting to be sent opened	4	4	2
+Edit Claim, waiting to be sent saved	3	2	1
 A task opened	1	1	0
 A task saved	1	1	1
