@@ -4,7 +4,6 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -18,14 +17,8 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 		///<summary>The most members of one question that asks for nothing else.</summary>
 		public const int MEMBERS_MAX=1000;
 
-		///<summary>Tests only: whether the API can be asked.</summary>
-		public static Func<bool>? FuncIsServedOverride { get; set; }
-
-		///<summary>FALLBACK until searchPatients.Members: false, and the import reads every patient (Patients.GetAllPatsFor834Imports).</summary>
-		private static bool IsServed => FuncIsServedOverride?.Invoke()??false;
-
 		public static bool IsOn() {
-			return IsServed && FamilyRows.IsOn();
+			return FamilyRows.IsOn();
 		}
 
 		///<summary>A row for each patient that one of these members can be, sorted, with the member's own name and birth date, so that the import finds it by them. The API's rule is the import's own: the last name, the
@@ -55,12 +48,11 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 
 		///<summary>The patients' numbers of each, in the same order. Names and birth dates stand in the body, never in a URL.</summary>
 		private static List<List<long>> Ask(List<DbPatient> listMembers) {
-			JsonObject body=new JsonObject { ["Members"]=new JsonArray(listMembers.Select(x => (JsonNode?)new JsonObject { ["LName"]=x.LName,["FName"]=x.FName,
-				["Birthdate"]=x.Birthdate.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture) }).ToArray()) };
-			JsonObject jsonObject=SetupListCalls.Send<JsonObject>(new ApiCall(ApiOperations.SearchPatients) { Body=body }).Value!;
+			PatientSearch patientSearch=new PatientSearch { Members=listMembers.Select(x => new PatientSearchMembersItem { LName=x.LName,FName=x.FName,Birthdate=DateOnly.FromDateTime(x.Birthdate) }).ToList() };
+			JsonObject jsonObject=SetupListCalls.Send<JsonObject>(new ApiCall(ApiOperations.SearchPatients) { Body=patientSearch }).Value!;
 			List<List<long>> listMatches;
 			try {
-				listMatches=jsonObject["Matches"]!.AsArray().Select(x => x!["PatNums"]!.AsArray().Select(y => (long)y!).ToList()).ToList();
+				listMatches=jsonObject[nameof(PatientSearchResult.Matches)]!.AsArray().Select(x => x!["PatNums"]!.AsArray().Select(y => (long)y!).ToList()).ToList();
 			}
 			catch(Exception ex) when(ex is NullReferenceException || ex is InvalidOperationException || ex is FormatException || ex is JsonException) {
 				throw ApiRowValues.MakeInvalidAnswer(ApiOperations.SearchPatients.OperationId,"Matches");//an API that does not know the question answers something else, never "nobody"

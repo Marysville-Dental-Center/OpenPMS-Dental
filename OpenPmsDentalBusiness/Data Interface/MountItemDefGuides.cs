@@ -25,6 +25,9 @@ namespace OpenPmsDentalBusiness {
 			if(listMountItemDefNums==null || listMountItemDefNums.Count==0) {
 				return new List<MountItemDefGuide>();
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.SetupLists)) {//READS-SETUP: the whole table is small, and one question
+				return Api.Rows.ApiRows.List<MountItemDefGuide>().FindAll(x => listMountItemDefNums.Contains(x.MountItemDefNum));
+			}
 			return Crud.MountItemDefGuideCrud.SelectMany("SELECT * FROM mountitemdefguide WHERE MountItemDefNum IN("+string.Join(",",listMountItemDefNums.Distinct().Select(x => POut.Long(x)))+")");
 		}
 		#endregion Get Methods

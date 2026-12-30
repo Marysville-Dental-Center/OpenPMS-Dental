@@ -279,7 +279,8 @@ namespace OpenPmsDental {
 		}
 
 		private bool IsRecallAppointmentShown(Appointment appointment) {
-			return GetRowShown(appointment?.AptNum??0)?.IsRecallAppointment??Appointments.IsRecallAppointment(appointment);//FALLBACK until getAppointmentPeriod.IsRecallAppointment
+			AppointmentPeriodRow? appointmentPeriodRow=GetRowShown(appointment?.AptNum??0);
+			return appointmentPeriodRow==null ? Appointments.IsRecallAppointment(appointment) : appointmentPeriodRow.IsRecallAppointment==true;
 		}
 
 		///<summary>For CareCredit: what the patient is expected to pay for the appointment.</summary>

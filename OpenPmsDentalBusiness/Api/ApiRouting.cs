@@ -225,7 +225,7 @@ namespace OpenPmsDentalBusiness.Api {
 						"listConfirmations","listRecallList","getLabCase","getLabCaseEdit","listLabCases","listLabCasesShown","getScheduleMonth","getScheduleDay","listAppointments","getLaboratory","listLaboratories","listLabTurnarounds","searchAppointmentOpenings","listSchedules" };
 					break;
 				case ApiArea.TasksCommlog:
-					arrayOperationIds=new[] { "getTaskView","getTaskEdit","getTaskListTree","getMyTasks","searchTasks","refreshDatedTasks","getMyAlertItems","countUnfinalizedInsPayments","listSigMessages",
+					arrayOperationIds=new[] { "listTaskAttachments","getTaskView","getTaskEdit","getTaskListTree","getMyTasks","searchTasks","refreshDatedTasks","getMyAlertItems","countUnfinalizedInsPayments","listSigMessages",
 						"getPatient","getAppointment","getCommlog" };
 					break;
 				case ApiArea.Email:
@@ -265,7 +265,7 @@ namespace OpenPmsDentalBusiness.Api {
 					arrayOperationIds=new[] { "getPayment","getDeposit","getAccountModule","getDepositList","getDepositWhole","getNewDepositEdit","listPayPlanTemplates","listPayTerminals","listRepeatCharges","listCreditCards" };
 					break;
 				case ApiArea.Clinical://READS-CHART; from getAllergyDef on READS-SETUP; READS-SCHOOL; from listAllergies on READS-CLINICAL
-					arrayOperationIds=new[] { "getChartModule","getPerioChart","getAllergyDef","listAllergyDefs","listCDSPermissions","listDiseases","listEduResources","listEhrProvKeys","listEhrTriggers",
+					arrayOperationIds=new[] { "listAutomationsToRun","getChartModule","getPerioChart","getAllergyDef","listAllergyDefs","listCDSPermissions","listDiseases","listEduResources","listEhrProvKeys","listEhrTriggers",
 						"getEvaluationCriterionDef","listEvaluationCriterionDefs","getEvaluationDef","listEvaluationDefs","getGradingScale","listGradingScales",
 						"getGradingScaleItem","listGradingScaleItems","getHieClinic","listHieClinics","listOIDInternals","listReminderRules","getReqNeeded","listReqNeededs",
 						"getReqStudent","listReqStudents","listRecordUses","listMedicationsInUse","countCodeSystemCodes","listCodeSystems","listSnomeds","listLoincs",
@@ -278,7 +278,7 @@ namespace OpenPmsDentalBusiness.Api {
 					arrayOperationIds=new[] { "getProcedureEditData","getProcedureGroupNote","listProcNotes","listClaimProcs","listPaySplits","listProcedures","listProcedureGroupNotes","listAppointments","listOrthoCases","listOrthoProcLinks" };
 					break;
 				case ApiArea.SetupLists://READS-SETUP; listEquipments RD-7
-					arrayOperationIds=new[] { "getRxDefWhole","getProcButtonWhole","listEquipments","listImageAdjustPresets","listContacts","listCounties","listPharmClinics","listProcButtonQuicks","listQuestionDefs","listScheduledProcesses","getServerInfo",
+					arrayOperationIds=new[] { "listMountItemDefs","listMountItemDefGuides","getRxDefWhole","getProcButtonWhole","listEquipments","listImageAdjustPresets","listContacts","listCounties","listPharmClinics","listProcButtonQuicks","listQuestionDefs","listScheduledProcesses","getServerInfo",
 						"listStudentRequirements","getRxDef","listRxDefs","getDefLink","listDefLinks","getHL7Msg","listHL7Msgs","getDashboardGroup",
 						//Database Maintenance (MaintenanceChecks)
 						"listMaintenanceChecks","listMaintenanceRuns","cleanInvalidCharacters","cleanNotesWhiteSpace","clearOldTransactionTexts","listConversionIncomeTransfers",
@@ -291,7 +291,7 @@ namespace OpenPmsDentalBusiness.Api {
 					arrayOperationIds=new[] { "getMaintBoard","getMaintItemWhole" };
 					break;
 				case ApiArea.Images://READS-IMAGES; the screenings READS-SCHOOL
-					arrayOperationIds=new[] { "getImagesModule","getDocumentView","getMountView","getImagesToChoose","getDocumentFile","getDocumentThumbnail","getMountThumbnail",
+					arrayOperationIds=new[] { "listDocuments","getImagesModule","getDocumentView","getMountView","getImagesToChoose","getDocumentFile","getDocumentThumbnail","getMountThumbnail",
 						"getImagingDeviceSettings","getRecordsForSheet","getLetterToothChart","saveDocumentThumbnail","saveMountThumbnail","listDocumentPairs","listSheets","getScreenGroup","listScreenGroups","getScreen","listScreens","listScreenPats","getScreenGroupEdit","getLetterMergeData","getChartLetter","listChartLetters","getPatientForms","getSheetWhole","getEFormWhole","fillSheet","fillEForm","listFrontdeskKiosks","getFrontdeskKiosk","getPatientKioskForms" };
 					break;
 				case ApiArea.Accounting://RD-7

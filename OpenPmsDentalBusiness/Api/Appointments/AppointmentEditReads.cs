@@ -144,7 +144,7 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 			if(isStored) {
 				Appointment=(Appointment)ApiRowValues.FromRead(ApiRowTables.Get<Appointment>(),jsonObject[nameof(window.Appointment)]!.AsObject(),_operationId);
 				Appointment.ETagShown=window.Appointment!.ETag;
-				IsRecallAppointment=AppointmentPeriodRow.ReadIsRecall(jsonObject[nameof(window.Appointment)]!.AsObject());
+				IsRecallAppointment=window.Appointment.IsRecallAppointment;
 			}
 			Patient=MakePatient(window.Patient);
 			Patient.EstBalance=(double)window.Balances!.EstBalance;

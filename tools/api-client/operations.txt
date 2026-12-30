@@ -1654,3 +1654,5 @@ listReminderRulesForPatient
 listAutomationsToRun
 # The stored months of the graph of accounts receivable, thrown away to be reckoned anew.
 resetAccountsReceivableMonths
+# A patient's races and ethnicities with the names of their codes, which the API works out: no columns of the row.
+listPatientRaces

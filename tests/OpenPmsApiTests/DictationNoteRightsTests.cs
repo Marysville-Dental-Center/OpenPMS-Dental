@@ -49,7 +49,6 @@ namespace OpenPmsApi.Tests {
 						}
 						return (JsonNode)jsonObject;
 					}).ToArray()) });
-				GroupNoteRights.IsServedInTest=true;
 				ApiRouting.FuncIsReadRoutedOverride=x => x==ApiArea.Procedures;
 				try {
 					areaKit.TakeRequests();
@@ -61,7 +60,6 @@ namespace OpenPmsApi.Tests {
 					Assert.ThrowsExactly<ApiException>(() => dictationRecords.GetVisitNote(patNum),"An answer without the right is none: nothing is guessed.");
 				}
 				finally {
-					GroupNoteRights.IsServedInTest=false;
 					ApiRouting.FuncIsReadRoutedOverride=null;
 				}
 			});

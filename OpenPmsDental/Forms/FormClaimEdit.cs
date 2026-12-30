@@ -4852,7 +4852,9 @@ namespace OpenPmsDental{
 				CloseIfBesideProgram();//FB-2d-1 part C: DialogResult alone closes only a blocking window
 				return;
 			}
-			InsBlueBooks.SynchForClaimNums(_claim.ClaimNum);//FALLBACK until saveClaimEdit brings the blue book's rows of the claim up to date
+			if(!IsReadThroughApi) {//else the API's, with every save
+				InsBlueBooks.SynchForClaimNums(_claim.ClaimNum);
+			}
 			if(IsNew) {
 				if(!OpenPmsApiClearinghouse.IsClaimsAreaTheApis()) {//CLAIMS-MOVE-7: saveClaimEdit with IsNew wrote it (G14)
 					SecurityLogs.MakeLogEntry(PermissionClaimEdit,_patient.PatNum,"New claim created for "+RecordReferenceText.Of(RecordKind.Patient,_patient.PatNum),
@@ -4941,7 +4943,9 @@ namespace OpenPmsDental{
 				return;
 			}
 			if(!IsNew) {
-				InsBlueBooks.SynchForClaimNums(_claim.ClaimNum);//FALLBACK until receiveClaimPayment and saveClaimEdit do it for what was saved before the window is closed
+				if(!IsReadThroughApi) {//else the API's, with every save
+					InsBlueBooks.SynchForClaimNums(_claim.ClaimNum);
+				}
 				return;
 			}
 			if(_claim.InsPayAmt>0) {

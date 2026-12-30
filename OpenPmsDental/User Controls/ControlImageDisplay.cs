@@ -3098,8 +3098,10 @@ Here is the desired behavior:
 			if(!IsDocumentShowing()) {
 				return;
 			}
-			//FALLBACK until listTaskAttachments: in the specification with DocNum, and not in this client
-			List<long> listTaskNums=TaskAttachments.GeyManyByDocNum(GetDocumentShowing(0).DocNum).Select(x => x.TaskNum).ToList();
+			List<long> listTaskNums=null;
+			if(!ImageSaveL.TryRead(() => listTaskNums=TaskAttachments.GeyManyByDocNum(GetDocumentShowing(0).DocNum).Select(x => x.TaskNum).ToList())) {
+				return;
+			}
 			if(listTaskNums.IsNullOrEmpty()) {
 				//No TaskNums found for the selected document. Pass null to FormTaskSearch to display no tasks.
 				listTaskNums=null;

@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using System.Data;
 using System.Diagnostics;
 using System.Drawing;
@@ -21,6 +22,9 @@ namespace OpenPmsDentalBusiness {
 		public static List<MountItemDef> GetAll(){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List <MountItemDef>>(MethodBase.GetCurrentMethod());
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.SetupLists)) {//READS-SETUP
+				return Api.Rows.ApiRows.List<MountItemDef>().OrderBy(x => x.ItemOrder).ToList();
 			}
 			string command="SELECT * FROM mountitemdef ORDER BY ItemOrder";
 			return Crud.MountItemDefCrud.SelectMany(command);

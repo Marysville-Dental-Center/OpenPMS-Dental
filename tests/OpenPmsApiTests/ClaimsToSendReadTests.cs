@@ -259,7 +259,6 @@ namespace OpenPmsApi.Tests {
 		public void ClaimsThatAreNamed_AreAskedForByTheirNumbers() {
 			using PatientsKit patientsKit=new PatientsKit();
 			ApiRouting.FuncIsReadRoutedOverride=x => x==ApiArea.Claims;
-			ClaimListReads.IsByNumbersInTest=true;
 			try {
 				patientsKit.Lists.Serve(ApiOperations.GetClaimsToSend,call => {
 					ClaimToSend claimToSend=MakeClaim(1);
@@ -277,7 +276,6 @@ namespace OpenPmsApi.Tests {
 				Assert.ThrowsExactly<ApiForbiddenException>(() => Claims.GetQueueList(5,0,0));
 			}
 			finally {
-				ClaimListReads.IsByNumbersInTest=false;
 				ApiRouting.FuncIsReadRoutedOverride=null;
 			}
 		}

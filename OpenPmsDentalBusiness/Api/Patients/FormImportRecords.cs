@@ -107,13 +107,21 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 			}
 			formImportRecords.ListCards=patientFormImportWindow.InsuranceCards.Select(x => new FormImportCard(ToEnum<EnumOcrCaptureType>(x.ImageCaptureType),TryGetPicture(x.DocNum,patNum),ToOcr(x.Read))).ToList();
 			if(isHealth) {
-				//FALLBACK until getPatientFormImport.Allergies.DateTStamp (and of Problems and Medications): whether an eForm had shown an entry goes by its last change (HealthImportMatch.WasShown). Then the answer's own lists do.
-				formImportRecords._listAllergies=Allergies.GetAll(patNum,showInactive:true);
-				formImportRecords._listAllergyDefs=AllergyDefs.GetAll(includeHidden:true);
-				formImportRecords._listDiseases=Diseases.Refresh(patNum,showActiveOnly:false);
-				formImportRecords._listMedicationPats=MedicationPats.Refresh(patNum,includeDiscontinued:true);
+				formImportRecords._listAllergies=patientFormImportWindow.Allergies.ConvertAll(x => new Allergy { AllergyNum=x.AllergyNum,PatNum=patNum,AllergyDefNum=x.AllergyDefNum??0,Reaction=x.Reaction,
+					StatusIsActive=x.IsActive,DateTStamp=ToChanged(x.DateTStamp,nameof(patientFormImportWindow.Allergies)) });
+				formImportRecords._listAllergyDefs=AllergyDefs.GetAll(includeHidden:true);//the practice's list, which the names on the form are looked up in
+				formImportRecords._listDiseases=patientFormImportWindow.Problems.ConvertAll(x => new Disease { DiseaseNum=x.DiseaseNum,PatNum=patNum,DiseaseDefNum=x.DiseaseDefNum??0,PatNote=x.PatNote,
+					ProbStatus=ToEnum<ProblemStatus>(x.ProbStatus),DateTStamp=ToChanged(x.DateTStamp,nameof(patientFormImportWindow.Problems)) });
+				formImportRecords._listMedicationPats=patientFormImportWindow.Medications.ConvertAll(x => new MedicationPat { MedicationPatNum=x.MedicationPatNum,PatNum=patNum,MedicationNum=x.MedicationNum??0,
+					MedDescript=x.MedName,PatNote=x.PatNote,RxCui=x.RxCui??0,DateStart=x.DateStart?.ToDateTime(TimeOnly.MinValue)??DateTime.MinValue,DateStop=x.DateStop?.ToDateTime(TimeOnly.MinValue)??DateTime.MinValue,
+					DateTStamp=ToChanged(x.DateTStamp,nameof(patientFormImportWindow.Medications)) });
 			}
 			return formImportRecords;
+		}
+
+		///<summary>When the entry was changed last: whether an eForm had shown it goes by that (HealthImportMatch.WasShown), so an answer without it is none.</summary>
+		private static DateTime ToChanged(DateTimeOffset? dateTimeOffset,string part) {
+			return dateTimeOffset==null ? throw ApiRowValues.MakeInvalidAnswer(ApiOperations.GetPatientFormImport.OperationId,part) : PracticeClock.FromApi(dateTimeOffset);
 		}
 
 		private static DbPatient ReadPatient(long patNum,JsonObject jsonObject,string operationId) {

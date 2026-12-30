@@ -161,7 +161,7 @@ The number 0 is what a row has that belongs to none. It is never asked for.
 | `PatRestrictions.GetAllForPat`, `GetPatientData`, `IsRestricted` | `listPatRestrictions` by patient | |
 | `PatFields.GetPatField` | `getPatField` | |
 | `InsPendings.GetForPat`, `GetForPats` | `listInsPendings` by patients | by patient and ordinal |
-| `Patients.GetAllPatsFor834Imports` | `listPatients` for everybody, without deleted ones | an enrollment file's members are found by name and birth date. For a user who may not see birth dates the database is read, or each member would become a new patient |
+| `Patients.GetAllPatsFor834Imports` | `searchPatients` with the members of the file | see [below](#the-members-of-an-enrollment-file) |
 
 Links of clones have no list of their own: the Family module's answer has them. Which other patient has an e-mail address that a save refused (`email_taken`) is what the API names, or the message stays general.
 
@@ -170,7 +170,7 @@ Links of clones have no list of their own: the Family module's answer has them. 
 Import Ins Plans 834 finds each member of the file among the patients by last name, first name and birth date. For that it read every patient of the practice. `MemberMatches` asks `searchPatients` for the whole file at once (`Members`, up
 to 1,000 in one question, names and birth dates in the body); the answer has the numbers of the patients for each member, in the same order. Whom a member is stays as it was: capitals and blanks at the ends ignored, nobody
 without all three, an archived or deceased patient only when nobody else matches, never a deleted one. It is asked for the preview, and at Import once more for those who had no match. A patient that the import itself adds is put into the
-list here. Since the answer has numbers alone, a user who may not see birth dates finds the same patients. Until the API has `Members`, every patient is read as before.
+list here. Since the answer has numbers alone, a user who may not see birth dates finds the same patients. A patient whom the user chose by hand is read alone.
 
 ## PatientData
 
@@ -197,7 +197,6 @@ what a condition looked at. So nobody needs a right for that, and no automation 
   about them and saves again, as Edit Patient does. Nothing is read before.
 - **Restrict Scheduling:** the program read before and after whether it was restricted, for its line in the Audit Trail. The API writes that line itself.
 - **An answer that does not come** does not stop what the user was at: the reason is shown.
-- The operation is not in the API client yet. Its place is marked as a stand-in, and the conditions are looked at in the database until then (`FALLBACK until listAutomationsToRun`).
 
 The rules are in 169 made-up cases, which the API can run too: [AutomationCases.json](../../tests/ODOPTSTests/AutomationCases.json). They found six faults, corrected in the program ([BUGS-SETUP](BUGS-SETUP.md)).
 

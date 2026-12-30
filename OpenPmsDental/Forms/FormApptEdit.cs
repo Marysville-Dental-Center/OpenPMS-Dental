@@ -591,7 +591,7 @@ namespace OpenPmsDental{
 				comboStatus.SelectedIndex=1;//Complete
 				return;
 			}
-			using FormApptBreak formApptBreak=new FormApptBreak(_appointment) { FuncIsRecallAppointment=() => _appointmentEditData?.IsRecallAppointment??Appointments.IsRecallAppointment(_appointment) };//FALLBACK until getAppointmentEdit.IsRecallAppointment
+			using FormApptBreak formApptBreak=new FormApptBreak(_appointment) { FuncIsRecallAppointment=() => _appointmentEditData?.Appointment==null ? Appointments.IsRecallAppointment(_appointment) : _appointmentEditData.IsRecallAppointment==true };
 			if(formApptBreak.ShowDialog()!=DialogResult.OK) {
 				SetAptCurComboStatusSelection();//Sets status back to on load selection.
 				if(formApptBreak.ApptBreakSelection_==ApptBreakSelection.Delete) {

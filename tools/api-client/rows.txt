@@ -429,6 +429,9 @@ Userod.MobileWebPin a credential
 Userod.MobileWebPinFailedAttempts of the sign-in
 Userod.EClipboardClinicalPin a credential
 Userod.BadgeId a credential
-# A patient's races and ethnicities, with the names of their codes.
-PatientRace
-PatientRace!save saved with the patient (PatientEdit)
+# The preferences, by name: read where the ones in memory are not enough. Those with credentials are in no answer.
+Pref
+Pref!save savePreferences saves them, by their names
+# The tasks that a document is attached to.
+TaskAttachment
+TaskAttachment!save saved by operations of their own (TaskCalls)

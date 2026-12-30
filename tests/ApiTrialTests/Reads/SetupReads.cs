@@ -118,6 +118,10 @@ namespace ApiTrialTests.Reads {
 				.Append(Ask("some",() => PharmClinics.GetPharmClinicsForPharmacies(GetNums(x,"pharmclinic","PharmacyNum"))))
 				.Concat(Each(x,"pharmclinic","PharmacyNum",y => PharmClinics.GetOneForPharmacyAndClinic(y,x.GetClinicNums().LastOrDefault()),"clinic")));
 			yield return MakeRows<ProcButtonQuick>("ProcButtonQuicks",new[] { "ProcButtonQuicks.GetAll" },nameof(ProcButtonQuick.YPos)+","+nameof(ProcButtonQuick.ItemOrder),x => new[] { Ask("all",() => ProcButtonQuicks.GetAll()) });
+			yield return MakeRows<MountItemDef>("MountItemDefs, of all mounts",new[] { "MountItemDefs.GetAll" },nameof(MountItemDef.ItemOrder),x => new[] { Ask("all",() => MountItemDefs.GetAll()) });
+			yield return MakeRows<MountItemDefGuide>("MountItemDefGuides",new[] { "MountItemDefGuides.GetForMountItemDefs" },"",x => new[] { Ask("some",() => MountItemDefGuides.GetForMountItemDefs(GetNums(x,"mountitemdefguide","MountItemDefNum"))) });
+			yield return MakeRows<TaskAttachment>("TaskAttachments, of a document",new[] { "TaskAttachments.GeyManyByDocNum" },"",x => Each(x,"taskattachment","DocNum",y => TaskAttachments.GeyManyByDocNum(y)));
+			yield return MakeRows<Document>("Documents, of a patient",new[] { "Documents.GetAllWithPat" },nameof(Document.DateCreated),x => Each(x,"document","PatNum",y => Documents.GetAllWithPat(y).ToList()));
 			yield return MakeRows<ProviderClinic>("ProviderClinics",new[] { "ProviderClinics.GetOne","ProviderClinics.GetByProvNums","ProviderClinics.GetByProvNumsAndClinicNum","ProviderClinics.GetByProvNumsAndClinicNums","ProviderClinics.GetListForProvider" },"",x => new[] {
 				Ask("some",() => Seen(x,ProviderClinics.GetByProvNums(GetNums(x,"providerclinic","ProvNum")))),
 				Ask("some, clinics",() => ProviderClinics.GetByProvNumsAndClinicNums(GetNums(x,"providerclinic","ProvNum"),x.GetClinicNums())) }

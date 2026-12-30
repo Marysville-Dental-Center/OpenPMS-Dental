@@ -32,13 +32,11 @@ namespace OpenPmsApi.Tests {
 			_kit=new PatientsKit();
 			ApiRouting.FuncIsRoutedOverride=x => x==ApiArea.Patients || x==ApiArea.Appointments;
 			ApiRouting.FuncIsReadRoutedOverride=x => x==ApiArea.Clinical || x==ApiArea.Patients || x==ApiArea.ReferenceData;
-			AutomationsAsked.IsOnInTest=true;
-			_kit.Lists.Serve(AutomationsAsked.Operation,call => new JsonObject { ["Items"]=new JsonArray(_listAutomationNumsMet.Select(x => (JsonNode)new JsonObject { ["AutomationNum"]=x,["ReferralNum"]=x*10 }).ToArray()) });
+			_kit.Lists.Serve(ApiOperations.ListAutomationsToRun,call => new JsonObject { ["Items"]=new JsonArray(_listAutomationNumsMet.Select(x => (JsonNode)new JsonObject { ["AutomationNum"]=x,["ReferralNum"]=x*10 }).ToArray()) });
 		}
 
 		[TestCleanup]
 		public void TestCleanup() {
-			AutomationsAsked.IsOnInTest=false;
 			ApiRouting.FuncIsReadRoutedOverride=null;
 			ApiLists.ListsOverride=null;
 			_listAutomations.Clear();

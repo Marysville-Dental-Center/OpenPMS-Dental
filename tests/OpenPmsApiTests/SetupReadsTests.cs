@@ -76,6 +76,10 @@ namespace OpenPmsApi.Tests {
 				"INSERT INTO questiondef (Description,ItemOrder,QuestType) VALUES ('Second?',1,0),('First?',0,1)",
 				"INSERT INTO procbuttonquick (Description,CodeValue,Surf,YPos,ItemOrder,IsLabel) VALUES ('Sample','D0001','MO',1,2,0),('Label','','',0,1,1)",
 				"DELETE FROM sigmessage",
+				"INSERT INTO mountitemdef (MountItemDefNum,MountDefNum,Xpos,Ypos,ItemOrder,Width,Height) VALUES (901,901,0,0,3,100,80),(902,901,100,0,1,100,80),(903,902,0,0,2,50,60)",
+				"INSERT INTO mountitemdefguide (MountItemDefNum,SlotKind) VALUES (901,1),(902,0),(903,1)",
+				"INSERT INTO document (DocNum,PatNum,Description,DateCreated,DocCategory,FileName) VALUES (901,901,'Later','2031-03-02 10:00:00',901,'b.png'),(902,901,'Earlier','2031-03-01 10:00:00',901,'a.png'),(903,902,'Of another','2031-03-01 11:00:00',901,'c.png')",
+				"INSERT INTO taskattachment (TaskAttachmentNum,TaskNum,DocNum,Description) VALUES (901,911,901,'Later'),(902,912,901,'Later'),(903,911,903,'Of another'),(904,911,0,'Text')",
 				"INSERT INTO claimtracking (ClaimTrackingNum,ClaimNum,TrackingType,UserNum,DateTimeEntry,Note,TrackingDefNum,TrackingErrorDefNum) VALUES (901,901,'StatusHistory',0,'2031-03-02 10:00:00','Sample',0,0),"
 					+"(902,901,'ClaimUser',0,'2031-03-02 10:05:00','',0,0),(903,902,'StatusHistory',0,'2031-03-02 10:06:00','n',0,0)",
 				"INSERT INTO claimpayment (ClaimPaymentNum,CheckDate,CheckAmt,CheckNum,BankBranch,Note,ClinicNum,DepositNum,CarrierName,DateIssued,IsPartial,PayType,SecUserNumEntry,SecDateEntry,PayGroup) VALUES "
@@ -361,6 +365,9 @@ namespace OpenPmsApi.Tests {
 			("commlog entries of a referral source",() => Show(Commlogs.GetForReferral(901))),
 			("prescription templates",() => Show(RxDefs.Refresh())+Show(new[] { RxDefs.GetOne(902),RxDefs.GetOne(999) })),
 			("out-of-network estimate rules",() => Show(InsBlueBookRules.GetAll())),
+			("places of the mounts",() => Show(MountItemDefs.GetAll())+"/"+Show(MountItemDefGuides.GetForMountItemDefs(new List<long> { 901,903,999 }).OrderBy(x => x.MountItemDefNum))),
+			("documents of a patient",() => Show(Documents.GetAllWithPat(901))+"/"+Show(Documents.GetAllWithPat(999))+"/"+Show(Documents.GetAllWithPat(0))),
+			("tasks of a document",() => Show(TaskAttachments.GeyManyByDocNum(901).OrderBy(x => x.TaskAttachmentNum))+"/"+Show(TaskAttachments.GeyManyByDocNum(999))+"/"),
 			("SSH host keys",() => Show(SshHostKeys.GetAll())+Show(new[] { SshHostKeys.GetForServer(" A.example.com",2222),SshHostKeys.GetForServer("c.example.com",22) })),
 			("materials of the codes",() => Show(SupplyProcCodes.GetAll())+Show(SupplyProcCodes.GetForCodes(new List<long> { 911 }))+SupplyProcCodes.HasMaterials(912)+SupplyProcCodes.HasMaterials(913)
 				+Show(Supplies.GetMany(new List<long> { 902,901 }).OrderBy(x => x.SupplyNum))),
@@ -493,6 +500,10 @@ namespace OpenPmsApi.Tests {
 			Store(OpenPmsDentalBusiness.Crud.DunningCrud.SelectMany("SELECT * FROM dunning"));
 			Store(OpenPmsDentalBusiness.Crud.SupplySettingCrud.SelectMany("SELECT * FROM supplysetting"));
 			Store(OpenPmsDentalBusiness.Crud.UserodCrud.SelectMany("SELECT * FROM userod"));
+			Store(OpenPmsDentalBusiness.Crud.MountItemDefCrud.SelectMany("SELECT * FROM mountitemdef"));
+			Store(OpenPmsDentalBusiness.Crud.MountItemDefGuideCrud.SelectMany("SELECT * FROM mountitemdefguide"));
+			Store(OpenPmsDentalBusiness.Crud.DocumentCrud.SelectMany("SELECT * FROM document"));
+			Store(OpenPmsDentalBusiness.Crud.TaskAttachmentCrud.SelectMany("SELECT * FROM taskattachment"));
 			ServeSetupOfTheChart(areaKit);
 			ServeInsurance(areaKit);
 			ServeStudentAndClock(areaKit);

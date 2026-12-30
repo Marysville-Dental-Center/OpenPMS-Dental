@@ -396,7 +396,7 @@ namespace OpenPmsApi.Tests {
 				StringAssert.StartsWith(expected,"901 901 T-1 Sample race False R9.01 | 902 901 T-2 Sample ethnicity True E9 | 903 901 ");
 				AreaKit areaKit=MakeKit();
 				bool isNamed=true;
-				areaKit.Api.Serve(PatientRaceReads.ListPatientRaces,call => {
+				areaKit.Api.Serve(ApiOperations.ListPatientRaces,call => {
 					JsonObject MakeRace(long patientRaceNum,string code,string name,string heirarchicalCode) {
 						JsonObject jsonObject=new JsonObject { ["PatientRaceNum"]=patientRaceNum,["PatNum"]=long.Parse(call.Query["PatNum"]),["CdcrecCode"]=code };
 						if(isNamed) {

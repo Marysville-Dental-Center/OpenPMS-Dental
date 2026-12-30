@@ -28,12 +28,10 @@ namespace OpenPmsApi.Tests {
 				return new JsonObject { ["Items"]=new JsonArray(),["HasMore"]=false,["Matches"]=new JsonArray(jsonArray.Select(x => (JsonNode?)new JsonObject { ["PatNums"]=new JsonArray(
 					(_dictPatients.GetValueOrDefault((string?)x!["LName"]+" "+(string?)x["FName"]+" "+(string?)x["Birthdate"])??Array.Empty<long>()).Select(y => (JsonNode?)y).ToArray()) }).ToArray()) };
 			});
-			MemberMatches.FuncIsServedOverride=() => true;
 		}
 
 		[TestCleanup]
 		public void TestCleanup() {
-			MemberMatches.FuncIsServedOverride=null;
 			_kit.Dispose();
 		}
 
@@ -96,10 +94,7 @@ namespace OpenPmsApi.Tests {
 		}
 
 		[TestMethod]
-		public void WithoutTheMember_OrWithPatientsReadFromTheDatabase_ItIsNotAsked() {
-			MemberMatches.FuncIsServedOverride=null;
-			Assert.IsFalse(MemberMatches.IsOn());
-			MemberMatches.FuncIsServedOverride=() => true;
+		public void WithPatientsReadFromTheDatabase_ItIsNotAsked() {
 			ApiRouting.FuncIsReadRoutedOverride=x => false;
 			Assert.IsFalse(MemberMatches.IsOn());
 		}

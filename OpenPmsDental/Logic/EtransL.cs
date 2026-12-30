@@ -589,7 +589,14 @@ namespace OpenPmsDental {
 					}
 					else {//member.Pat.PatNum!=0
 						PatientFor834Import patientFor834ImportDb=listPatientsFor834ImportsLimited.FirstOrDefault(x => x.PatNum==hx834_Member.Pat.PatNum);//Locate by PatNum, in case user selected manually.
-						if(patientFor834ImportDb==null) {
+						if(patientFor834ImportDb==null && OpenPmsDentalBusiness.Api.PatientsArea.MemberMatches.IsOn()) {//PLAIN-READS: only the one whom the user chose
+							Patient patientChosen=Patients.GetPat(hx834_Member.Pat.PatNum);
+							if(patientChosen!=null && patientChosen.PatStatus!=PatientStatus.Deleted) {
+								listPatientsFor834ImportsLimited.Add(new PatientFor834Import(patientChosen));
+								listPatientsFor834ImportsLimited.Sort();
+							}
+						}
+						else if(patientFor834ImportDb==null) {
 							listPatientsFor834ImportsLimited=Patients.GetAllPatsFor834Imports();
 							listPatientsFor834ImportsLimited.Sort();
 						}

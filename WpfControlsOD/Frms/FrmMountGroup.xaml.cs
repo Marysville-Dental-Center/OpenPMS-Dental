@@ -50,7 +50,10 @@ namespace OpenPmsDental {
 			Lang.F(this);
 			_isLoading=true;
 			_listMountDefs=MountDefs.GetDeepCopy();
-			_listMountItemDefsAll=MountItemDefs.GetAll();
+			if(!ImageSaveL.TryRead(() => _listMountItemDefsAll=MountItemDefs.GetAll())) {
+				_listMountDefs.Clear();//the simple grid needs none
+				_listMountItemDefsAll=new List<MountItemDef>();
+			}
 			listLayouts.Items.Add(Lans.g(this,"Simple grid"));
 			for(int i=0;i<_listMountDefs.Count;i++) {
 				int countSlots=_listMountItemDefsAll.Count(x => x.MountDefNum==_listMountDefs[i].MountDefNum && x.ItemOrder>0);

@@ -21,6 +21,8 @@ namespace OpenPmsDental {
 		///<summary>IMG-CAMBUTTON: the Camera button's setting as the page read it, and the photo mount layouts its second list shows.</summary>
 		private CameraButtonChoice _cameraButtonChoiceOld=CameraButtonChoice.Default;
 		private List<MountDef> _listPhotoMountDefs=new List<MountDef>();
+		///<summary>False: the layouts could not be read, and that was shown; the stored choice stays.</summary>
+		private bool _isPhotoMountDefsRead;
 		#endregion Fields - Private
 
 		#region Fields - Public
@@ -88,7 +90,8 @@ namespace OpenPmsDental {
 		///the photo mount layouts, and selects the stored choice. A stored layout that is not a photo layout now is shown as no layout picked.</summary>
 		private void FillCameraButton() {
 			_cameraButtonChoiceOld=CameraButtonSetting.Get();
-			_listPhotoMountDefs=new OdPhotoStore().GetPhotoMountDefs();
+			_isPhotoMountDefsRead=ImageSaveL.TryRead(() => _listPhotoMountDefs=new OdPhotoStore().GetPhotoMountDefs());
+			comboCameraButtonOpens.Enabled=_isPhotoMountDefsRead;
 			comboCameraButtonOpens.Items.Clear();
 			comboCameraButtonOpens.Items.Add(Lan.g(this,"Quick photos"));
 			comboCameraButtonOpens.Items.Add(Lan.g(this,"The last session used"));
@@ -100,11 +103,14 @@ namespace OpenPmsDental {
 			comboCameraButtonMountDef.SelectedIndex=_listPhotoMountDefs.FindIndex(x => x.MountDefNum==_cameraButtonChoiceOld.MountDefNum
 				&& _cameraButtonChoiceOld.Opens==CameraButtonOpens.PhotoMount);
 			comboCameraButtonOpens.SelectedIndex=(int)_cameraButtonChoiceOld.Opens;
-			comboCameraButtonMountDef.Enabled=_cameraButtonChoiceOld.Opens==CameraButtonOpens.PhotoMount;
+			comboCameraButtonMountDef.Enabled=_isPhotoMountDefsRead && _cameraButtonChoiceOld.Opens==CameraButtonOpens.PhotoMount;
 		}
 
 		///<summary>IMG-CAMBUTTON: the choice on the page, or null (with a message) when "A particular photo mount" has no layout picked.</summary>
 		private CameraButtonChoice GetCameraButtonChoice() {
+			if(!_isPhotoMountDefsRead) {
+				return _cameraButtonChoiceOld;
+			}
 			CameraButtonOpens cameraButtonOpens=(CameraButtonOpens)Math.Max(0,comboCameraButtonOpens.SelectedIndex);
 			if(cameraButtonOpens!=CameraButtonOpens.PhotoMount) {
 				return new CameraButtonChoice(cameraButtonOpens);

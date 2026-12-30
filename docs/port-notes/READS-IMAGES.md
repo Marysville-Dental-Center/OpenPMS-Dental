@@ -472,8 +472,8 @@ an answer is on the way; no answer; changes and saves; Image Info, the pickers, 
 
 **By number alone.** Outside the module many places ask for one image or mount by its number: a camera session, a capture and its recovery, statements, chart letters, sheets on paper. Their readers go through the same two
 answers (`getDocumentView`, `getMountView`): `Documents.GetByNum` and `GetDocumentsForMountItems`, `Mounts.GetByNum`, `MountItems.GetItemsForMount`, `ImageHelper.GetBitmapOfDocumentFromDb`,
-`MountHelper.GetBitmapOfMountFromDb`. The patient's picture (`Documents.GetPatPict`) is the small one of the service, the newest of its category from `getImagesModule` where no answer names it. Two readers wait for a
-client that has their lists (`FALLBACK until listMountItemDefs`, `listDocuments`): which mount layouts are for photos, and all documents of a patient for the recovery of captures.
+`MountHelper.GetBitmapOfMountFromDb`. The patient's picture (`Documents.GetPatPict`) is the small one of the service, the newest of its category from `getImagesModule` where no answer names it. Which mount layouts
+are for photos comes from `listMountItemDefs` and `listMountItemDefGuides`, and all documents of a patient, for the recovery of captures and for a laboratory order, from `listDocuments`.
 
 **The patient's folder.** About 60 places outside the module take the patient's folder and join a document's name to it: statements, letters, e-mail attachments, the Chart, Family, results of a medical laboratory, EHR,
 claims. One answer serves them all: with the images read and saved through the API, `ImageStore.GetPatientFolder` is blank (nothing is looked for, made or named), and for a blank folder `StoredFiles.TryGetPath` and `GetPath`
@@ -492,7 +492,7 @@ for "no pictures" (Family, Attach Images, Attachments for the Claim) and the mer
 | Attachments for the Claim: the patient's pictures, their teeth, small pictures and previews | the list of Attach Images (`getImagesToChoose` for a claim). It needs the right to see claims, which a provider in the Chart may lack: a word of its own in `For` is asked for |
 
 Two images copied within the program are told apart by the API's address in place of the database's name. The number of a subscription in a mount's text is asked for once for each mount, not with each drawing.
-Search for the tasks of an image still reads the database (`FALLBACK until listTaskAttachments`).
+Search for the tasks of an image asks `listTaskAttachments` for its document.
 
 ## 16. The measure
 

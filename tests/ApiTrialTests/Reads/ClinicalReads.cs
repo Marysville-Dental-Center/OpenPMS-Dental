@@ -44,7 +44,7 @@ namespace ApiTrialTests.Reads {
 					return new[] { new ReadCase("all",() => string.Join(",",Cvxs.GetAll().Select(y => y.CvxNum).Order())+" "+Cvxs.HasCodes()) }.Concat(arrayCodes.Select(code => new ReadCase(code,
 						() => Cvxs.GetByCode(code)?.Description+" "+Cvxs.GetOneFromDb(code)?.CvxNum+" "+Cvxs.CodeExists(code))));
 				} };
-			yield return new ReadTrial(NAME+"races and ethnicities") { Covers=new[] { "PatientRaces.GetForPatient" },Operations=new[] { PatientRaceReads.ListPatientRaces },Rights=new[] { EnumPermType.FamilyModule,EnumPermType.ChartModule },
+			yield return new ReadTrial(NAME+"races and ethnicities") { Covers=new[] { "PatientRaces.GetForPatient" },Operations=new[] { ApiOperations.ListPatientRaces },Rights=new[] { EnumPermType.FamilyModule },
 				Cases=x => x.GetNums("SELECT DISTINCT PatNum FROM patientrace WHERE PatNum>0 ORDER BY PatNum LIMIT 3").Select(patNum => new ReadCase("PatNum "+patNum,
 					() => string.Join("\n",PatientRaces.GetForPatient(patNum).OrderBy(y => y.PatientRaceNum).Select(y => y.PatientRaceNum+" "+y.CdcrecCode+" "+y.Description+" "+y.IsEthnicity+" "+y.HeirarchicalCode)))) };
 			yield return new ReadTrial(NAME+"the patients of a name and a birthday") { Covers=new[] { "Patients.GetListPatNumsByNameAndBirthday" },Operations=new[] { ApiOperations.SearchPatients },
@@ -54,8 +54,18 @@ namespace ApiTrialTests.Reads {
 					return new ReadCase("as PatNum "+patNum,() => string.Join(" | ",new[] { Patients.GetListPatNumsByNameAndBirthday(lName,fName,birthdate),Patients.GetListPatNumsByNameAndBirthday(lName.ToUpperInvariant(),fName,birthdate,isPreferredMatch:true),
 						Patients.GetListPatNumsByNameAndBirthday(lName,fName.Substring(1),birthdate,isExactMatch:false) }.Select(y => string.Join(",",y.Order()))));
 				}) };
+			yield return new ReadTrial(NAME+"the members of an enrollment file") { Covers=new[] { "Patients.GetAllPatsFor834Imports" },Operations=new[] { ApiOperations.SearchPatients },
+				Cases=x => new[] { new ReadCase("ten patients and nobody",() => {
+					List<Patient> listMembers=x.GetNums("SELECT PatNum FROM patient WHERE LName!='' AND FName!='' AND Birthdate>'1880-01-01' AND PatStatus!="+(int)PatientStatus.Deleted+" ORDER BY PatNum DESC LIMIT 10").Select(patNum => {
+						using DataTable table=new DataConnection().GetTable("SELECT LName,FName,Birthdate FROM patient WHERE PatNum="+patNum);
+						return new Patient { LName=table.Rows[0][0].ToString(),FName=table.Rows[0][1].ToString(),Birthdate=Convert.ToDateTime(table.Rows[0][2],CultureInfo.InvariantCulture) };
+					}).Append(new Patient { LName="Sample-nobody",FName="Nemo",Birthdate=new DateTime(1901,2,3) }).ToList();
+					List<PatientFor834Import> listPatients=MemberMatches.IsOn() ? MemberMatches.Find(listMembers) : Patients.GetAllPatsFor834Imports();
+					listPatients.Sort();
+					return string.Join("\n",listMembers.Select((y,i) => i+": "+string.Join(",",PatientFor834Import.GetPatientLimitedsByNameAndBirthday(y,listPatients).Select(z => z.PatNum).Distinct().Order())));
+				}) } };
 			yield return MakeOfPatient<RefAttach>("referrals with a summary of care","refattach",new[] { "RefAttaches.GetRefAttachesForSummaryOfCareForPat" },("all",x => RefAttaches.GetRefAttachesForSummaryOfCareForPat(x)));
-			yield return new ReadTrial(NAME+"automations to run") { Operations=new[] { AutomationsAsked.Operation },Cases=x => GetPatNumsOfAutomations(x).Select(patNum => new ReadCase("PatNum "+patNum,
+			yield return new ReadTrial(NAME+"automations to run") { Operations=new[] { ApiOperations.ListAutomationsToRun },Cases=x => GetPatNumsOfAutomations(x).Select(patNum => new ReadCase("PatNum "+patNum,
 				() => ShowAutomations(patNum,isRouted:false),() => ShowAutomations(patNum,isRouted:true)) { Rules=new ReadRules { Keys={ [ReadResult.NAME]="AutomationNum" } } }) };
 			yield return new ReadTrial("Clinical, names of vaccine codes") { Covers=new[] { "Cvxs.GetNames" },Operations=new[] { ApiOperations.ListCvxs },Rights=new EnumPermType[0],Cases=x => new[] { 1,3 }.Select(count =>
 				new ReadCase(count+" codes",() => string.Join(",",Cvxs.GetNames(new List<string> { "20","115","999999" }.Take(count).ToList()).OrderBy(y => y.Key,StringComparer.Ordinal).Select(y => y.Key+"="+y.Value)))) };

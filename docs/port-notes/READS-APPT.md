@@ -571,7 +571,7 @@ row for a day, the first in any of these types.
 | a double click, and the end of a resize, in a blockout on which nothing may be scheduled | by the blockouts that are drawn; the save checks again |
 | the patient's picture in the bubble | `PictureDocNum` of the day's answer, then `getDocumentThumbnail` in the background: the bubble is drawn again with it, and the mouse never waits for a picture |
 | CareCredit's amount | `PatientPortion` of the day's answer |
-| whether it is a recall appointment (only with "Do not allow recall appointments on the Unscheduled List") | `IsRecallAppointment` of the day and of the window; not in the client yet, until then it is read from the database |
+| whether it is a recall appointment (only with "Do not allow recall appointments on the Unscheduled List") | `IsRecallAppointment` of the day and of the window |
 | the reminders beside the schedule | whose inbox, whether it is unread and the notes come with the tasks |
 | L5 and B5 in Edit Appointment | `IsLingualClassV` of the window's procedures |
 | the Task button of Edit Appointment | the tasks of the appointment, as Tasks for Appointment reads them; without an answer no second task is started |

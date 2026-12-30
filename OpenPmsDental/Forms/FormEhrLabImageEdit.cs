@@ -31,9 +31,9 @@ namespace OpenPmsDental {
 		private void FormEhrLabeImageEdit_Load(object sender,EventArgs e) {
 			Height=System.Windows.Forms.Screen.GetWorkingArea(this).Height;
 			this.SetDesktopLocation(DesktopLocation.X,0);			
-			_listPatientDocuments=new List<Document>(Documents.GetAllWithPat(_patNum));
 			_patFolder=ImageStore.GetPatientFolder(Patients.GetPat(_patNum),ImageStore.GetPreferredAtoZpath());//This is where the pat folder gets created if it does not yet exist.			
 			if(!ApiListWindow.TryRead(this,() => {
+				_listPatientDocuments=new List<Document>(Documents.GetAllWithPat(_patNum));
 				checkWaitingForImages.Checked=EhrLabImages.IsWaitingForImages(_ehrLabNum);
 				_listAttached=EhrLabImages.Refresh(_ehrLabNum);
 			})) {

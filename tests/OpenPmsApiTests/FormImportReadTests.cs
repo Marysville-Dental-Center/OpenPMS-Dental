@@ -139,6 +139,10 @@ namespace OpenPmsApi.Tests {
 			return jsonObject;
 		}
 
+		private static string ToMoment(DateTime dateTime) {
+			return new DateTimeOffset(DateTime.SpecifyKind(dateTime,DateTimeKind.Local)).ToString("yyyy-MM-ddTHH:mm:sszzz",System.Globalization.CultureInfo.InvariantCulture);
+		}
+
 		///<summary>getPatientFormImport. isHidden: for a user who may see neither the birth date nor the number.</summary>
 		private static JsonObject MakeAnswer(bool isHidden) {
 			JsonObject jsonObjectWhole=ApiRowValues.ToJson(ApiRowTables.Get<Patient>(),Crud.PatientCrud.SelectOne(_patient.PatNum));
@@ -157,8 +161,11 @@ namespace OpenPmsApi.Tests {
 				["Coverages"]=new JsonArray(new JsonObject { ["PatPlanNum"]=_patPlan.PatPlanNum,["Ordinal"]=1,["Relationship"]="Child",["InsSubNum"]=_insSub.InsSubNum,["Subscriber"]=_patientOutside.PatNum,
 					["SubscriberID"]="ID1",["PlanNum"]=_insPlan.PlanNum,["GroupName"]="Sample group",["GroupNum"]="G-1",["CarrierNum"]=_carrier.CarrierNum,["CarrierName"]="Sample Dental",
 					["CarrierPhone"]="(555)555-0199",["EmployerNum"]=_insPlan.EmployerNum,["EmployerName"]="Sample Works" }),
-				["InsPendings"]=new JsonArray(ApiRowValues.ToJson(ApiRowTables.Get<InsPending>(),_insPending)),["InsuranceCards"]=new JsonArray(),["Allergies"]=new JsonArray(),["Problems"]=new JsonArray(),
-				["Medications"]=new JsonArray(),["ReferredFrom"]=new JsonObject { ["RefAttachNum"]=1,["ReferralNum"]=_referral.ReferralNum },
+				["InsPendings"]=new JsonArray(ApiRowValues.ToJson(ApiRowTables.Get<InsPending>(),_insPending)),["InsuranceCards"]=new JsonArray(),["Allergies"]=new JsonArray(Allergies.GetAll(_patient.PatNum,showInactive:true).Select(x => (JsonNode?)new JsonObject {
+					["AllergyNum"]=x.AllergyNum,["AllergyDefNum"]=x.AllergyDefNum,["Description"]="Sample latex",["Reaction"]=x.Reaction,["IsActive"]=x.StatusIsActive,["DateTStamp"]=ToMoment(x.DateTStamp) }).ToArray()),
+				["Problems"]=new JsonArray(),["Medications"]=new JsonArray(MedicationPats.Refresh(_patient.PatNum,includeDiscontinued:true).Select(x => (JsonNode?)new JsonObject { ["MedicationPatNum"]=x.MedicationPatNum,
+					["MedicationNum"]=null,["MedName"]=x.MedDescript,["GenericName"]=null,["RxCui"]=null,["PatNote"]=x.PatNote,["DateStart"]=null,["DateStop"]=null,["IsActive"]=true,["DateTStamp"]=ToMoment(x.DateTStamp) }).ToArray()),
+				["ReferredFrom"]=new JsonObject { ["RefAttachNum"]=1,["ReferralNum"]=_referral.ReferralNum },
 				["PatFields"]=new JsonArray(new JsonObject { ["PatFieldNum"]=_patField.PatFieldNum,["FieldName"]="Pharmacy",["FieldValue"]="Corner" }),
 				["Vitalsign"]=new JsonObject { ["VitalsignNum"]=_vitalsign.VitalsignNum,["DateTaken"]="2026-03-04",["Height"]=66,["Weight"]=150.5,["BpSystolic"]=null,["BpDiastolic"]=null,["Pulse"]=70 },
 				["Covers"]=new JsonObject { ["PatNums"]=new JsonArray(_patient.PatNum) } };

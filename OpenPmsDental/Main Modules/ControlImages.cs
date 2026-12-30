@@ -3338,7 +3338,10 @@ namespace OpenPmsDental{
 					photoMountStateSelected=photoMountState;
 				}
 			}
-			List<MountDef> listMountDefs=photoMountStateSelected==null ? odPhotoStore.GetPhotoMountDefs() : new List<MountDef>();
+			List<MountDef> listMountDefs=new List<MountDef>();
+			if(photoMountStateSelected==null && !ImageSaveL.TryRead(() => listMountDefs=odPhotoStore.GetPhotoMountDefs())){
+				return;
+			}
 			ImagingCapture.Photo.CameraButtonChoice cameraButtonChoice=ImagingCapture.Photo.CameraButtonSetting.Get();
 			ImagingCapture.Photo.CameraButtonStart cameraButtonStart=ImagingCapture.Photo.CameraButtonDecision.Decide(cameraButtonChoice,
 				_mountDefNumCameraLast,listMountDefs.Select(x => x.MountDefNum).ToList(),photoMountStateSelected!=null);

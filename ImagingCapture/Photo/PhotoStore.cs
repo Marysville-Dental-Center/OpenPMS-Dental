@@ -206,7 +206,7 @@ namespace ImagingCapture.Photo {
 			if(listMountDefs.Count==0) {
 				return listMountDefs;
 			}
-			List<MountItemDef> listMountItemDefs=MountItemDefs.GetAll();//FALLBACK until listMountItemDefs and listMountItemDefGuides: in the specification, and not in this client
+			List<MountItemDef> listMountItemDefs=MountItemDefs.GetAll();
 			List<MountItemDefGuide> listGuides=MountItemDefGuides.GetForMountItemDefs(listMountItemDefs.Select(x => x.MountItemDefNum).ToList());
 			HashSet<long> hashSetPhotoItemDefs=new HashSet<long>(listGuides.Where(x => x.SlotKind!=MountSlotKind.Radiograph).Select(x => x.MountItemDefNum));
 			HashSet<long> hashSetPhotoDefs=new HashSet<long>(listMountItemDefs.Where(x => hashSetPhotoItemDefs.Contains(x.MountItemDefNum)).Select(x => x.MountDefNum));

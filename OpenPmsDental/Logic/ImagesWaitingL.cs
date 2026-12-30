@@ -37,7 +37,7 @@ namespace OpenPmsDental {
 		}
 
 		///<summary>For the computer's heartbeat, also while nobody is signed in. Null: nothing is said of them.</summary>
-		public static JsonObject? GetForHeartbeat(ImagesNotTakenCounter imagesNotTakenCounter) {
+		public static RecordComputerHeartbeatRequestImagesNotTaken? GetForHeartbeat(ImagesNotTakenCounter imagesNotTakenCounter) {
 			if(ApiConnection.GetCapabilities() is SystemCapabilities systemCapabilities) {
 				imagesNotTakenCounter.IsServed=ApiWorkstations.IsImagesNotTakenServed(systemCapabilities);
 			}

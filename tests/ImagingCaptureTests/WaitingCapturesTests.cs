@@ -355,13 +355,14 @@ namespace ImagingCapture.Tests {
 			using(RecoveryHarness harness=Kept(new FilingStore { CodeRefused="patient_deleted" })) {
 				ImagesNotTakenCounter imagesNotTakenCounter=new ImagesNotTakenCounter { IsServed=true };
 				string Beat(bool isAnswered=true) {
-					string textBeat=imagesNotTakenCounter.Make(ListNotInChart(harness))?.ToJsonString()??"";
+					string textBeat=imagesNotTakenCounter.Make(ListNotInChart(harness)) is OpenPmsDentalBusiness.Api.RecordComputerHeartbeatRequestImagesNotTaken imagesNotTaken
+						? "Count "+imagesNotTaken.Count+", PatNums "+string.Join(",",imagesNotTaken.PatNums!)+", Oldest "+imagesNotTaken.Oldest?.ToString("yyyy-MM-dd") : "";
 					if(isAnswered) {
 						imagesNotTakenCounter.Answered();
 					}
 					return textBeat;
 				}
-				const string NONE="{\"Count\":0,\"PatNums\":[],\"Oldest\":null}";
+				const string NONE="Count 0, PatNums , Oldest ";
 				Assert.AreEqual(NONE,Beat(isAnswered:false));
 				Assert.AreEqual(NONE,Beat(),"Again, as nobody answered.");
 				Assert.AreEqual("",Beat(),"Said once.");
@@ -369,11 +370,11 @@ namespace ImagingCapture.Tests {
 				Assert.AreEqual("",Beat(isAnswered:false));
 				Assert.AreEqual("",Beat(),"The server was away until now: whoever took it sends it.");
 				string text=Beat();
-				Assert.IsTrue(text.StartsWith("{\"Count\":1,\"PatNums\":[42],\"Oldest\":\"2026-10-31T"),text);
+				Assert.IsTrue(text=="Count 1, PatNums 42, Oldest 2026-10-31",text);
 				Keep(harness,2,slot:2);
-				Assert.IsTrue(Beat().StartsWith("{\"Count\":1,"),"It waits for the first time.");
+				Assert.IsTrue(Beat().StartsWith("Count 1,"),"It waits for the first time.");
 				Send(harness);//the first is refused, the second is filed
-				Assert.IsTrue(Beat().StartsWith("{\"Count\":1,\"PatNums\":[42],"));
+				Assert.IsTrue(Beat().StartsWith("Count 1, PatNums 42,"));
 				harness.Filer.Assign(harness.Files.Store.ListQuarantine().Single(),0,0);
 				Assert.AreEqual(NONE,Beat(),"The alert ends.");
 				Assert.AreEqual("",Beat());

@@ -181,9 +181,9 @@ namespace OpenPmsApi.Tests {
 			Assert.IsFalse((bool)body["IsAutomatic"]!);
 		}
 
-		///<summary>With ListText, which the specification does not have yet: the API keeps the list and says that it was imported last, so nothing is asked of a database, which this suite does not have.</summary>
+		///<summary>Where insurance setup is read through the API: it keeps the list and says that it was imported last, so nothing is asked of a database, which this suite does not have.</summary>
 		[TestMethod]
-		public void CanadianList_IsKeptByTheApi_OnceItTakesItsText() {
+		public void CanadianList_IsKeptByTheApi_WhereItIsReadThroughIt() {
 			const string JSON="{\"Carriers\":[{\"Name\":{\"En\":\"Example Life\"},\"Bin\":\"000001\",\"Versions\":[\"04\"]}]}";
 			bool isSameList=false;
 			int countSkipped=0;
@@ -196,7 +196,7 @@ namespace OpenPmsApi.Tests {
 				return new FakeRawAnswer { Body=System.Text.Encoding.UTF8.GetBytes("{\"Created\":0,\"Updated\":1,\"Skipped\":"+countSkipped+",\"IsSameList\":"+(isSameList ? "true" : "false")+"}") };
 			};
 			PracticeClock.FuncGetPracticeTimeOverride=() => new ApiPracticeTime(ApiPracticeTime.FromName("America/Toronto").TimeZone,true);
-			ImportCalls.FuncIsCanadianListKeptOverride=() => true;
+			ApiRouting.FuncIsReadRoutedOverride=x => x==ApiArea.InsuranceSetup;
 			try {
 				Assert.AreEqual("",ItransNCpl.ImportList(JSON,new DateTime(2026,9,1,8,0,0),7,isAutomatic:true,ItransImportFields.None));
 				Assert.AreEqual((JSON,"2026-09-01T08:00:00-04:00",true),((string)listBodies[0]["ListText"]!,(string)listBodies[0]["ListDateTime"]!,(bool)listBodies[0]["IsAutomatic"]!));
@@ -208,10 +208,16 @@ namespace OpenPmsApi.Tests {
 				StringAssert.Contains(ItransNCpl.ImportList(JSON,new DateTime(2026,9,1,9,0,0),7,isAutomatic:false,ItransImportFields.None),"could not be saved: 2.");
 			}
 			finally {
-				ImportCalls.FuncIsCanadianListKeptOverride=null;
+				ApiRouting.FuncIsReadRoutedOverride=null;
 				PracticeClock.FuncGetPracticeTimeOverride=null;
 			}
-			Assert.IsTrue(ImportCalls.IsCanadianListKept(),"The client has ListText. The way through the database goes with its FALLBACK.");
+			ApiRouting.FuncIsReadRoutedOverride=x => false;
+			try {
+				Assert.IsFalse(ImportCalls.IsCanadianListKept(),"Only saved through the API: it can be older than ListText.");
+			}
+			finally {
+				ApiRouting.FuncIsReadRoutedOverride=null;
+			}
 		}
 		#endregion Trojan and the Canadian list
 

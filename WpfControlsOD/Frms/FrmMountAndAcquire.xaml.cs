@@ -33,7 +33,8 @@ namespace OpenPmsDental {
 		private void FrmMountAndAcquite_Load(object sender, EventArgs e){
 			Lang.F(this);
 			_listMountDefs=MountDefs.GetDeepCopy();
-			List<MountItemDef> listMountItemDefsAll=MountItemDefs.GetAll();
+			List<MountItemDef> listMountItemDefsAll=new List<MountItemDef>();
+			ImageSaveL.TryRead(() => listMountItemDefsAll=MountItemDefs.GetAll());//without them the pictures are empty, and a mount can still be chosen
 			for(int i=0;i<_listMountDefs.Count;i++){
 				CalcRatio(_listMountDefs[i]);
 				List<MountItemDef> listMountItemDefs=listMountItemDefsAll.FindAll(x=>x.MountDefNum==_listMountDefs[i].MountDefNum);

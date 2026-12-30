@@ -26,16 +26,11 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 	}
 
 	public static class GroupNoteRights {
-		///<summary>FALLBACK until listProcedureGroupNotes.MayChange, .MayAppend, ProcDateFrom and ProcDateTo are in the client: the rules are worked out here from the day's procedures (VisitChart), as before.
-		///Only tests switch it on.</summary>
-		public static bool IsServedInTest { get; set; }
-
 		public static bool IsOn() {
-			return IsServedInTest && ProcedureRows.IsOn();
+			return ProcedureRows.IsOn();
 		}
 
-		///<summary>The patient's group notes, those of one day when date is given. One question. Throws ApiException. STAND-IN: the two days and the two rights go by their names until the client has them.
-		///</summary>
+		///<summary>The patient's group notes, those of one day when date is given. One question. Throws ApiException.</summary>
 		public static List<GroupNoteRight> Read(long patNum,DateTime? date=null) {
 			List<KeyValuePair<string,string>> listQuery=new List<KeyValuePair<string,string>> { KeyValuePair.Create("PatNum",patNum.ToString(CultureInfo.InvariantCulture)) };
 			if(date!=null) {
@@ -45,7 +40,7 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 			}
 			JsonObject jsonObject=ProcedureCalls.Send<JsonObject>(new ApiCall(ApiOperations.ListProcedureGroupNotes) { Query=listQuery }).Value!;
 			JsonArray jsonArray=jsonObject["Items"] as JsonArray??throw MakeInvalid("Items");
-			return jsonArray.Select(x => new GroupNoteRight(Get<long>(x,"ProcNum"),Get<bool>(x,"MayChange"),Get<bool>(x,"MayAppend"))).ToList();
+			return jsonArray.Select(x => new GroupNoteRight(Get<long>(x,"ProcNum"),Get<bool>(x,nameof(ProcedureGroupNoteListItemsItem.MayChange)),Get<bool>(x,nameof(ProcedureGroupNoteListItemsItem.MayAppend)))).ToList();
 		}
 
 		private static T Get<T>(JsonNode? jsonNode,string name) where T:struct {

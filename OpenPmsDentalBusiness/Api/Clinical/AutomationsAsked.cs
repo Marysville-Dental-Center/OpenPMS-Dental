@@ -6,20 +6,13 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
-using System.Text.Json.Serialization;
 using DbClaimProc=OpenPmsDentalBusiness.ClaimProc;
 
 namespace OpenPmsDentalBusiness.Api.Clinical {
 	///<summary>One trigger for one patient. Asks when the first automation with something to look at comes, and only then.</summary>
 	public sealed class AutomationsAsked {
-		///<summary>STAND-IN: of our own until the API client has the operation; then ApiOperations' takes its place, and its name goes into ApiRouting.GetReadOperationIds.</summary>
-		public static ApiOperation Operation { get; }=new ApiOperation("listAutomationsToRun","GET","/automations/ToRun","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,
-			permission:"",typeRequest:null,typeResponse:typeof(AutomationsToRun));
-		///<summary>FALLBACK until listAutomationsToRun: the conditions are looked at in the database as before. Only tests switch it on.</summary>
-		public static bool IsOnInTest { get; set; }
-
 		public static bool IsOn() {
-			return IsOnInTest && ClinicalCalls.IsPlainReadOn();
+			return ClinicalCalls.IsPlainReadOn();
 		}
 
 		private readonly long _patNum;
@@ -79,24 +72,8 @@ namespace OpenPmsDentalBusiness.Api.Clinical {
 				listQuery.Add(("ClaimNum",listClaimProcs.First(x => x.ClaimNum>0).ClaimNum.ToString(CultureInfo.InvariantCulture)));
 			}
 			_isSheetNew=false;
-			_automationsToRun=ClinicalCalls.Read<AutomationsToRun>(Operation,null,listQuery.ToArray()).Value!;
+			_automationsToRun=ClinicalCalls.Read<AutomationsToRun>(ApiOperations.ListAutomationsToRun,null,listQuery.ToArray()).Value!;
 			return _automationsToRun;
 		}
-	}
-
-	///<summary>STAND-IN (AutomationsAsked.Operation).</summary>
-	public sealed class AutomationsToRun {
-		[JsonRequired]
-		[JsonPropertyName("Items")]
-		public List<AutomationToRun> Items { get; set; }=new List<AutomationToRun>();
-	}
-
-	///<summary>STAND-IN (AutomationsAsked.Operation).</summary>
-	public sealed class AutomationToRun {
-		[JsonRequired]
-		[JsonPropertyName("AutomationNum")]
-		public long AutomationNum { get; set; }
-		[JsonPropertyName("ReferralNum")]
-		public long? ReferralNum { get; set; }
 	}
 }

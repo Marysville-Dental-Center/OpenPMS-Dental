@@ -1565,7 +1565,9 @@ namespace OpenPmsDental {
 
 		private void FormClaimProc_FormClosing(object sender,FormClosingEventArgs e) {
 			if(DialogResult==DialogResult.OK){
-				InsBlueBooks.SynchForClaimNums(_claimProc.ClaimNum);//FALLBACK until saveClaimProc brings the blue book's rows of the claim up to date
+				if(!IsReadThroughApi) {//else the API's, with the save and the delete
+					InsBlueBooks.SynchForClaimNums(_claimProc.ClaimNum);
+				}
 				return;
 			}
 			_claimProc=_claimProcOld.Copy();//revert back to the old ClaimProc.  Only important if not SaveToDb

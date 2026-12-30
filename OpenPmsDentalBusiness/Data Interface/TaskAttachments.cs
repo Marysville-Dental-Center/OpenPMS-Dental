@@ -119,6 +119,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT){
 				return Meth.GetObject<List<TaskAttachment>>(MethodBase.GetCurrentMethod(),docNum);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.TasksCommlog)) {//READS-TASKS
+				return docNum<=0 ? new List<TaskAttachment>() : Api.Rows.ApiRows.List(new Api.Rows.TaskAttachmentFilter { DocNum=docNum });
+			}
 			string command="SELECT * FROM taskattachment WHERE DocNum = "+POut.Long(docNum);
 			return Crud.TaskAttachmentCrud.SelectMany(command);
 		}

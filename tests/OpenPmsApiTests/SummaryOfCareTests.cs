@@ -133,7 +133,7 @@ namespace OpenPmsApi.Tests {
 			areaKit.Api.Serve(ApiRowTables.Get<EhrLabResult>().List!,call => MakePage(lookupResults[call.Query["PatNum"]]));
 			ILookup<string,JsonObject> lookupRaces=Crud.PatientCrud.SelectMany("SELECT * FROM patient").SelectMany(x => PatientRaces.GetForPatient(x.PatNum)).ToLookup(x => x.PatNum.ToString(CultureInfo.InvariantCulture),
 				x => new JsonObject { ["PatientRaceNum"]=x.PatientRaceNum,["PatNum"]=x.PatNum,["CdcrecCode"]=x.CdcrecCode,["Description"]=x.Description??"",["HeirarchicalCode"]=x.HeirarchicalCode??"",["IsEthnicity"]=x.IsEthnicity });
-			areaKit.Api.Serve(PatientRaceReads.ListPatientRaces,call => MakePage(lookupRaces[call.Query["PatNum"]]));
+			areaKit.Api.Serve(ApiOperations.ListPatientRaces,call => MakePage(lookupRaces[call.Query["PatNum"]]));
 			List<Cvx> listCvxs=Crud.CvxCrud.SelectMany("SELECT * FROM cvx ORDER BY CvxNum");
 			areaKit.Api.Serve(ApiOperations.ListCvxs,call => MakePage(listCvxs.Where(x => string.Equals(call.Query.GetValueOrDefault("CvxCode",x.CvxCode),x.CvxCode,StringComparison.OrdinalIgnoreCase))
 				.Select(x => new JsonObject { ["CvxNum"]=x.CvxNum,["CvxCode"]=x.CvxCode,["Description"]=x.Description,["IsActive"]=x.IsActive })));

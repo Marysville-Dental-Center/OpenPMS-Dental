@@ -2355,17 +2355,12 @@ namespace OpenPmsDentalBusiness {
 			return retVal;
 		}
 
-		///<summary>Gets only PatNum, FName, LName, Birthdate, and PatStatus for use in 834 matching to reduce memory consumption compared to getting the complete patient table.</summary>
+		///<summary>Gets only PatNum, FName, LName, Birthdate, and PatStatus for use in 834 matching to reduce memory consumption compared to getting the complete patient table. With patients read through the API the members alone are asked for (MemberMatches).</summary>
 		public static List<PatientFor834Import> GetAllPatsFor834Imports() {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<PatientFor834Import>>(MethodBase.GetCurrentMethod());
 			}
 			List<PatientFor834Import> retVal=new List<PatientFor834Import>();
-			//FALLBACK until searchPatients.Members (MemberMatches asks it): null for a user who may not see them, and then the database is read.
-			List<Patient> listPatients=Api.PatientsArea.FamilyRows.IsOn() ? Api.PatientsArea.FamilyRows.GetEverybodyForImport() : null;
-			if(listPatients!=null) {//PLAIN-READS
-				return listPatients.ConvertAll(x => new PatientFor834Import(x));
-			}
 			string command="SELECT PatNum,LName,FName,BirthDate,PatStatus FROM patient WHERE PatStatus!="+POut.Int((int)PatientStatus.Deleted);//a deleted patient is nobody's match
 			DataTable table=Db.GetTable(command);
 			foreach(DataRow row in table.Rows) {

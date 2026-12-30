@@ -32,9 +32,12 @@ namespace OpenPmsDentalBusiness {
 		#endregion
 
 		///<summary></summary>
-		public static Document[] GetAllWithPat(long patNum) {//FALLBACK until listDocuments: in the specification, and not in this client. Without the database left: FormEhrLabImageEdit
+		public static Document[] GetAllWithPat(long patNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<Document[]>(MethodBase.GetCurrentMethod(),patNum);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Images)) {//READS-IMAGES
+				return patNum<=0 ? new Document[0] : Api.Rows.ApiRows.List(new Api.Rows.DocumentFilter { PatNum=patNum }).OrderBy(x => x.DateCreated).ToArray();
 			}
 			string command="SELECT * FROM document WHERE PatNum="+POut.Long(patNum)+" ORDER BY DateCreated";
 			DataTable table=Db.GetTable(command);
