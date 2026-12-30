@@ -353,9 +353,6 @@ namespace OpenPmsDental {
 					status=isByServer ? CardTerminals.Check(_clinicNumCur,payTerminal.TerminalID,clinicSettings.AppId,clinicSettings.AppKeyEntered,config.UseSandbox)
 						: VendorHttp.RunSync(() => gpV2Client.PingDeviceAsync(config,payTerminal.TerminalID,CancellationToken.None));
 				}
-				catch(ApiException ex) {
-					exception=new ODException(LedgerCalls.GetUserText(ex),ex);
-				}
 				catch(Exception ex) {
 					exception=ex;
 				}
@@ -367,7 +364,8 @@ namespace OpenPmsDental {
 				exception=ex;
 			}
 			if(exception!=null) {
-				MessageBox.Show(this,Lan.g(this,"The terminal check failed.")+" "+exception.Message,GlobalPaymentsV2.DisplayName);
+				string reason=exception is ApiException apiException ? LedgerCalls.GetUserText(apiException) : exception.Message;
+				MessageBox.Show(this,Lan.g(this,"The terminal check failed.")+" "+reason,GlobalPaymentsV2.DisplayName);
 				return;
 			}
 			MessageBox.Show(this,Lan.g(this,"Global Payments answered for this terminal.")+(status=="" ? "" : " "+Lan.g(this,"Status")+": "+status),
