@@ -9,6 +9,11 @@ INSERT INTO mount (MountNum,PatNum,DocCategory,DateCreated,Description,Note,Widt
 INSERT INTO mountitem (MountItemNum,MountNum,Xpos,Ypos,ItemOrder,Width,Height,RotateOnAcquire,ToothNumbers,TextShowing,FontSize) VALUES
   (8000001,8000001,0,0,1,200,200,0,'3','',0),(8000002,8000001,200,0,2,200,200,90,'','',0),(8000003,8000001,0,180,0,400,20,0,'','Sample text',12);
 INSERT INTO mountitemguide (MountItemGuideNum,MountItemNum,GuideLabel,IsMirror,SlotKind) VALUES (8000001,8000001,'Sample guide',1,0);
+INSERT INTO mountdef (MountDefNum,Description,ItemOrder,Width,Height,ColorBack,ColorFore,ColorTextBack,ScaleValue,DefaultCat,FlipOnAcquire,AdjModeAfterSeries) VALUES
+  (8000001,'Sample layout',901,400,200,-16777216,-1,-16777216,'',0,0,0);
+INSERT INTO mountitemdef (MountItemDefNum,MountDefNum,Xpos,Ypos,Width,Height,ItemOrder,RotateOnAcquire,ToothNumbers,TextShowing,FontSize) VALUES
+  (8000001,8000001,0,0,200,180,1,0,'3','',0),(8000002,8000001,200,0,200,180,2,90,'','',0),(8000003,8000001,0,180,400,20,0,0,'','Sample text',12);
+INSERT INTO mountitemdefguide (MountItemDefGuideNum,MountItemDefNum,GuideLabel,IsMirror,SlotKind) VALUES (8000001,8000001,'Sample guide',1,0);
 INSERT INTO document (DocNum,Description,DateCreated,DocCategory,PatNum,FileName,ImgType,DegreesRotated,Note,SigIsTopaz,Signature,CropX,CropY,CropW,CropH,WindowingMin,WindowingMax,MountItemNum,RawBase64,Thumbnail,
   ExternalGUID,ExternalSource,ProvNum,IsCropOld,OcrResponseData,PrintHeading,ChartLetterStatus,UserNum,ChartLetterHash) VALUES
   (8000001,'Sample photo',@month,@imagecat,8000021,'sample1.jpg',2,90,'Sample note',0,'',10,10,50,40,0,255,0,'','','','None',1,0,'',0,0,0,''),
