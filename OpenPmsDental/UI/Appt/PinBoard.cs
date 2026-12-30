@@ -449,7 +449,7 @@ namespace OpenPmsDental.UI {
 			if(ListPinBoardItems.Count==0){
 				return;
 			}
-			if(idx > ListPinBoardItems.Count-1){
+			if(idx<0 || idx > ListPinBoardItems.Count-1){//-1: none is chosen
 				return;
 			}
 			ListPinBoardItems[idx].BitmapAppt.Dispose();

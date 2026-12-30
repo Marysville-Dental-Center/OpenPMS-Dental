@@ -1218,7 +1218,7 @@ namespace OpenPmsDental.UI{
 								continue;
 							}
 							DateTime dateTimeApptInSameOp=PIn.DateT(TableAppointments.Rows[i]["AptDateTime"].ToString());
-							if(IsWeeklyView && dateTimeApptInSameOp.Date!=dateTimeTempAppt.Date) {
+							if(dateTimeApptInSameOp.Date!=dateTimeTempAppt.Date) {//another day of the week view, or, in either view, an appointment on the pinboard, whatever its day
 								continue;
 							}
 							if(dateTimeApptInSameOp < dateTimeTempAppt) {

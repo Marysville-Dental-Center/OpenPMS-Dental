@@ -428,6 +428,61 @@ namespace OpenPmsApi.Tests {
 			});
 		}
 
+		///<summary>Ben's appointment in Room B, from 10:30, is made longer, to 14:30. Dora's in the same room is at 14:00 of a day a month later, and on the pinboard: it is not in the way, though its row is among
+		///those of the day. Once it is of this day, it is.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void ALongerAppointment_IsStoppedByThoseOfItsDay_NotByOneOnThePinboard() {
+			WindowRig.Run(() => {
+				using ModuleRig moduleRig=new ModuleRig(isApi:true);
+				moduleRig.Kit!.ServeOne(ApiOperations.ResizeAppointment,(call,stored) => moduleRig.Practice!.Change(),hasETag:true);
+				Prefs.UpdateBoolNoCache(PrefName.ApptsAllowOverlap,false);
+				Cache.Refresh(InvalidType.Prefs);
+				try {
+					moduleRig.ShowDay(_date);
+					Appointment appointmentDora=_dictAppointments["Dora"].Copy();
+					WindowRig.CallThis(moduleRig.Module,"SendToPinBoardAptNums",new List<long> { appointmentDora.AptNum });
+					moduleRig.WaitUntil(() => moduleRig.PinBoard_.ListPinBoardItems.Count==1,"the pinboard");
+					moduleRig.Pump(300);
+					int GetLengthSaved() {
+						DataRow dataRow=moduleRig.Panel.TableAppointments.Select("AptNum='"+appointmentDora.AptNum+"'").Single();
+						Assert.AreEqual(appointmentDora.AptDateTime,PIn.DateT(dataRow["AptDateTime"].ToString()));
+						moduleRig.Panel.SetScrollByTime(TimeSpan.FromHours(9));
+						moduleRig.Kit!.Server.ClearRequests();
+						ResizeOnSchedule(moduleRig.Panel,_dictAppointments["Ben"].AptNum,_opNumB,TimeSpan.FromHours(14.5));
+						return moduleRig.Kit.GetBody()["Pattern"]!.ToString().Length;
+					}
+					Assert.AreEqual(48,GetLengthSaved(),"four hours, of five minutes each");
+					moduleRig.Pump(300);
+					appointmentDora.AptDateTime=_date.AddHours(14);
+					moduleRig.Kit!.Api.Documents[AppointmentsApiKit.PathOf(appointmentDora.AptNum)]=ApiRowValues.ToJson(ApiRowTables.Get<Appointment>(),appointmentDora);
+					moduleRig.Practice!.Change();
+					moduleRig.Module.RefreshPeriodAnew();
+					moduleRig.Pump(500);
+					Assert.AreEqual(42,GetLengthSaved(),"until Dora's");
+				}
+				finally {
+					Prefs.UpdateBoolNoCache(PrefName.ApptsAllowOverlap,true);
+					Cache.Refresh(InvalidType.Prefs);
+				}
+			});
+		}
+
+		///<summary>Where none is chosen nothing is taken off: the view "None" of Headquarters asks for that with each refresh, and the program closed.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void ThePinboard_WithNoneChosen_KeepsWhatIsOnIt() {
+			WindowRig.Run(() => {
+				using ModuleRig moduleRig=new ModuleRig(isApi:true);
+				moduleRig.ShowDay(_date);
+				WindowRig.CallThis(moduleRig.Module,"SendToPinBoardAptNums",new List<long> { _dictAppointments["Dora"].AptNum });
+				moduleRig.WaitUntil(() => moduleRig.PinBoard_.ListPinBoardItems.Count==1,"the pinboard");
+				moduleRig.PinBoard_.SelectedIndex=-1;
+				moduleRig.PinBoard_.ClearAt(moduleRig.PinBoard_.SelectedIndex);
+				Assert.AreEqual(1,moduleRig.PinBoard_.ListPinBoardItems.Count);
+			});
+		}
+
 		#region The copy of the schedule
 		///<summary>What an await comes back to, as inside the program's own message loop, also for a handler that the test calls.</summary>
 		private static void KeepWindowContext() {
@@ -824,6 +879,18 @@ namespace OpenPmsApi.Tests {
 			typeof(ControlApptPanel).GetMethod("OnMouseUp",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!.Invoke(controlApptPanel,
 				new object[] { new MouseEventArgs(MouseButtons.Left,1,300,300,0) });
 			Assert.IsFalse(contrTempAppt.Visible,"Nothing hangs on the mouse any more.");
+		}
+
+		///<summary>The end of a drag of an appointment's bottom edge.</summary>
+		private static void ResizeOnSchedule(ControlApptPanel controlApptPanel,long aptNum,long opNum,TimeSpan timeEnd) {
+			int idxAppt=controlApptPanel.TableAppointments.Rows.Cast<DataRow>().ToList().FindIndex(x => x["AptNum"].ToString()==aptNum.ToString());
+			controlApptPanel.SelectedAptNum=aptNum;
+			WindowRig.Set(controlApptPanel,"_isResizingAppt",true);
+			WindowRig.CallThis(controlApptPanel,"ShowDraggableApptSingle",idxAppt);
+			WindowRig.Set(controlApptPanel,"_isLeftMouseDown",true);
+			Control contrTempAppt=WindowRig.Get<Control>(controlApptPanel,"contrTempAppt");
+			contrTempAppt.Height=GetPointOnSchedule(controlApptPanel,opNum,timeEnd).Y-contrTempAppt.Top;
+			WindowRig.CallThis(controlApptPanel,"OnMouseUp",new MouseEventArgs(MouseButtons.Left,1,300,300,0));
 		}
 
 		private static void DoubleClickSchedule(ControlApptPanel controlApptPanel,long opNum,TimeSpan time) {
