@@ -46,7 +46,7 @@ namespace PdfLibraryTests {
 		}
 
 		///<summary>A page with a text field and a check box, with the field's value and the box's state.</summary>
-		private static byte[] MakeForm(string text,bool isTicked,bool hasAppearance=false,bool isAsked=false) {
+		private static byte[] MakeForm(string text,bool isTicked,bool hasAppearance=false,bool isAsked=false,string nameTicked="/Yes") {
 			return MakePdf(1,pdfDocument => {
 				PdfDictionary MakeWidget(string kind,string name,RectangleF rectangle) {
 					PdfDictionary pdfDictionary=new PdfDictionary(pdfDocument);
@@ -62,8 +62,8 @@ namespace PdfLibraryTests {
 				PdfDictionary pdfDictionaryField=MakeWidget("/Tx","Reason",_rectangleField);
 				pdfDictionaryField.Elements.SetString("/V",text);
 				PdfDictionary pdfDictionaryBox=MakeWidget("/Btn","Urgent",_rectangleBox);
-				pdfDictionaryBox.Elements.SetName("/V",isTicked ? "/Yes" : "/Off");
-				pdfDictionaryBox.Elements.SetName("/AS",isTicked ? "/Yes" : "/Off");
+				pdfDictionaryBox.Elements.SetName("/V",isTicked ? nameTicked : "/Off");
+				pdfDictionaryBox.Elements.SetName("/AS",isTicked ? nameTicked : "/Off");
 				if(hasAppearance) {
 					foreach((PdfDictionary pdfDictionary,bool isBox) in new[] { (pdfDictionaryField,false),(pdfDictionaryBox,true) }) {
 						PdfDictionary pdfDictionaryPicture=new PdfDictionary(pdfDocument);
@@ -115,6 +115,29 @@ namespace PdfLibraryTests {
 			bitmap.Save(memoryStream,ImageCodecInfo.GetImageEncoders().First(x => x.FormatID==ImageFormat.Tiff.Guid),encoderParameters);
 			return memoryStream.ToArray();
 		}
+
+		///<summary>The same picture as a fax of group 3 without the marks at the lines' ends (Compression 2), which Windows reads and does not write: its CompressionRle is PackBits (32773).</summary>
+		private static byte[] MakeTiffFaxRle() {
+			byte[] arrayBlack={ 0x35,0x0C,0x91,0x40 };//no white, 192 and 8 black
+			byte[] arrayWhite={ 0x5E,0x60 };//192 and 8 white
+			byte[] arrayPicture=Enumerable.Repeat(arrayBlack,50).Concat(Enumerable.Repeat(arrayWhite,50)).SelectMany(x => x).ToArray();
+			(ushort tag,ushort type,uint value)[] arrayEntries={ (256,3,200),(257,3,100),(258,3,1),(259,3,TiffCompressions.FAX_GROUP_3_RLE),(262,3,0),(273,4,8),(277,3,1),(278,4,100),(279,4,(uint)arrayPicture.Length) };
+			using MemoryStream memoryStream=new MemoryStream();
+			using BinaryWriter binaryWriter=new BinaryWriter(memoryStream);
+			binaryWriter.Write(Encoding.ASCII.GetBytes("II*\0"));
+			binaryWriter.Write((uint)(8+arrayPicture.Length));
+			binaryWriter.Write(arrayPicture);
+			binaryWriter.Write((ushort)arrayEntries.Length);
+			foreach((ushort tag,ushort type,uint value) in arrayEntries) {
+				binaryWriter.Write(tag);
+				binaryWriter.Write(type);
+				binaryWriter.Write(1u);
+				binaryWriter.Write(value);
+			}
+			binaryWriter.Write(0u);
+			binaryWriter.Flush();
+			return memoryStream.ToArray();
+		}
 		#endregion Files
 
 		///<summary>rectangle: in points of the page, from its lower left corner.</summary>
@@ -153,10 +176,9 @@ namespace PdfLibraryTests {
 
 		[TestMethod]
 		public void AFaxOfGroup3_GoesAsAPicture() {
-			foreach((EncoderValue encoderValue,int compression) in new[] { (EncoderValue.CompressionCCITT3,TiffCompressions.FAX_GROUP_3),(EncoderValue.CompressionRle,TiffCompressions.FAX_GROUP_3_RLE) }) {
-				byte[] arrayBytes=MakeTiff(encoderValue);
+			foreach((byte[] arrayBytes,int compression) in new[] { (MakeTiff(EncoderValue.CompressionCCITT3),TiffCompressions.FAX_GROUP_3),(MakeTiffFaxRle(),TiffCompressions.FAX_GROUP_3_RLE) }) {
 				Assert.IsTrue(TiffCompressions.TryRead(arrayBytes,out List<int> listCompressions));
-				CollectionAssert.AreEqual(new[] { compression },listCompressions,encoderValue.ToString());
+				CollectionAssert.AreEqual(new[] { compression },listCompressions);
 				(byte[] fileBytes,string extension,string displayedFileName)=Attach(arrayBytes,".tif").Single();
 				Assert.AreEqual((".png","narrative.png"),(extension,displayedFileName));
 				using Bitmap bitmap=new Bitmap(new MemoryStream(fileBytes));
@@ -236,9 +258,21 @@ namespace PdfLibraryTests {
 			Assert.IsTrue(HasInk(fileBytes,_rectangleBox),"the cross");
 			byte[] arrayBytesTextOnly=Attach(MakeForm("Fractured cusp",isTicked:false),".pdf").Single().FileBytes;
 			Assert.IsTrue(HasInk(arrayBytesTextOnly,_rectangleField) && !HasInk(arrayBytesTextOnly,_rectangleBox));
+			//A program can call the ticked state what it likes; PDFium alone draws nothing then.
+			Assert.IsTrue(HasInk(Attach(MakeForm("",isTicked:true,nameTicked:"/1"),".pdf").Single().FileBytes,_rectangleBox),"another name");
 		}
 
-		///<summary>The form asks whoever shows it for the pictures: PDFium makes them.</summary>
+		///<summary>An ordinary form, whose entries bring their pictures along, while the API prints pictures only. PDFium's page has none of a form's fields: they were missing, and nothing said so.</summary>
+		[TestMethod]
+		public void AForm_WithItsPictures_HasTheEntriesOnItsPagesToo() {
+			byte[] fileBytes=ClaimAttachPages.GetToAttach(MakeForm("Fractured cusp",isTicked:true,hasAppearance:true),".pdf","a.pdf",isPicturesOnly:true,isPagesPrinted:false,"test").Single().FileBytes;
+			Assert.IsTrue(HasInk(fileBytes,_rectangleField),"the text");
+			Assert.IsTrue(HasInk(fileBytes,_rectangleBox),"the box");
+			fileBytes=ClaimAttachPages.GetToAttach(MakeForm("",isTicked:false),".pdf","a.pdf",isPicturesOnly:true,isPagesPrinted:false,"test").Single().FileBytes;
+			Assert.IsFalse(HasInk(fileBytes,_rectangleField) || HasInk(fileBytes,_rectangleBox),"nothing is filled in");
+		}
+
+		///<summary>The form asks whoever shows it for the pictures: PDFium makes them, also without a font in the form.</summary>
 		[TestMethod]
 		public void AForm_ThatAsksForThePictures_GoesAsAPicture_WithTheText() {
 			byte[] arrayBytes=MakeForm("Fractured cusp",isTicked:false,isAsked:true);

@@ -101,7 +101,23 @@ namespace OpenPmsDental {
 			internal static extern void FPDF_ClosePage(IntPtr page);
 			[DllImport(DLL,CallingConvention=CallingConvention.Cdecl)]
 			internal static extern void FPDF_CloseDocument(IntPtr document);
+			//public/fpdf_formfill.h: the fields of a form are drawn by these and by nothing else, FPDF_RenderPageBitmap leaves them out
+			[DllImport(DLL,CallingConvention=CallingConvention.Cdecl)]
+			internal static extern IntPtr FPDFDOC_InitFormFillEnvironment(IntPtr document,IntPtr formInfo);
+			[DllImport(DLL,CallingConvention=CallingConvention.Cdecl)]
+			internal static extern void FPDFDOC_ExitFormFillEnvironment(IntPtr hHandle);
+			[DllImport(DLL,CallingConvention=CallingConvention.Cdecl)]
+			internal static extern void FORM_OnAfterLoadPage(IntPtr page,IntPtr hHandle);
+			[DllImport(DLL,CallingConvention=CallingConvention.Cdecl)]
+			internal static extern void FORM_OnBeforeClosePage(IntPtr page,IntPtr hHandle);
+			[DllImport(DLL,CallingConvention=CallingConvention.Cdecl)]
+			internal static extern void FPDF_FFLDraw(IntPtr hHandle,IntPtr bitmap,IntPtr page,int start_x,int start_y,int size_x,int size_y,int rotate,int flags);
 		}
+
+		///<summary>FPDF_FORMFILLINFO with nothing in it but its version (1): no callback, each of which PDFium leaves out when it is missing, and no JavaScript. Larger than the structure, which has
+		///about 35 members of 8 bytes. PDFium reads it until FPDFDOC_ExitFormFillEnvironment.</summary>
+		private const int SIZE_FORM_INFO=1024;
+		private const int VERSION_FORM_INFO=1;
 		#endregion PDFium
 
 		///<summary>Every page of the PDF (up to MAX_PAGES), each drawn so its long side is sizeLongSide pixels (at most MAX_SIDE_PIXELS), on white.
@@ -209,8 +225,12 @@ namespace OpenPmsDental {
 		private static void DrawLocked(byte[] arrayBytes,int sizeLongSide,int idxPageOnly,PdfPagePicturesResult result) {
 			NativeMethods.FPDF_InitLibrary();//PDFium does nothing when it is already initialised
 			IntPtr pointerData=Marshal.AllocHGlobal(arrayBytes.Length);
+			IntPtr pointerFormInfo=Marshal.AllocHGlobal(SIZE_FORM_INFO);
 			IntPtr document=IntPtr.Zero;
+			IntPtr form=IntPtr.Zero;
 			try {
+				Marshal.Copy(new byte[SIZE_FORM_INFO],0,pointerFormInfo,SIZE_FORM_INFO);
+				Marshal.WriteInt32(pointerFormInfo,VERSION_FORM_INFO);
 				Marshal.Copy(arrayBytes,0,pointerData,arrayBytes.Length);
 				document=NativeMethods.FPDF_LoadMemDocument(pointerData,arrayBytes.Length,IntPtr.Zero);
 				if(document==IntPtr.Zero) {
@@ -224,31 +244,41 @@ namespace OpenPmsDental {
 					result.Failure="it has no pages";
 					return;
 				}
+				form=NativeMethods.FPDFDOC_InitFormFillEnvironment(document,pointerFormInfo);
+				if(form==IntPtr.Zero) {//its pages could be drawn without what is filled in, and nobody would notice
+					result.Failure="its form could not be read";
+					return;
+				}
 				result.CountPages=countPages;
 				if(idxPageOnly>=0) {
 					if(idxPageOnly<countPages) {
-						result.ListBitmaps.Add(DrawPageLocked(document,idxPageOnly,sizeLongSide));
+						result.ListBitmaps.Add(DrawPageLocked(document,form,idxPageOnly,sizeLongSide));
 					}
 					return;
 				}
 				for(int i=0;i<countPages && i<MAX_PAGES;i++) {
-					result.ListBitmaps.Add(DrawPageLocked(document,i,sizeLongSide));
+					result.ListBitmaps.Add(DrawPageLocked(document,form,i,sizeLongSide));
 				}
 			}
 			finally {
+				if(form!=IntPtr.Zero) {
+					NativeMethods.FPDFDOC_ExitFormFillEnvironment(form);
+				}
 				if(document!=IntPtr.Zero) {
 					NativeMethods.FPDF_CloseDocument(document);
 				}
+				Marshal.FreeHGlobal(pointerFormInfo);
 				Marshal.FreeHGlobal(pointerData);
 			}
 		}
 
-		///<summary>One page on white, or null when PDFium cannot load it or its size is not usable.</summary>
-		private static Bitmap? DrawPageLocked(IntPtr document,int idxPage,int sizeLongSide) {
+		///<summary>One page on white, with what is filled in in its form, or null when PDFium cannot load it or its size is not usable.</summary>
+		private static Bitmap? DrawPageLocked(IntPtr document,IntPtr form,int idxPage,int sizeLongSide) {
 			IntPtr page=NativeMethods.FPDF_LoadPage(document,idxPage);
 			if(page==IntPtr.Zero) {
 				return null;
 			}
+			NativeMethods.FORM_OnAfterLoadPage(page,form);
 			try {
 				Size size=GetPictureSize(NativeMethods.FPDF_GetPageWidthF(page),NativeMethods.FPDF_GetPageHeightF(page),sizeLongSide);
 				if(size.IsEmpty) {
@@ -264,6 +294,7 @@ namespace OpenPmsDental {
 							try {
 								NativeMethods.FPDFBitmap_FillRect(bitmapPdfium,0,0,size.Width,size.Height,COLOR_WHITE);
 								NativeMethods.FPDF_RenderPageBitmap(bitmapPdfium,page,0,0,size.Width,size.Height,0,FPDF_ANNOT);
+								NativeMethods.FPDF_FFLDraw(form,bitmapPdfium,page,0,0,size.Width,size.Height,0,0);//the fields; the notes are drawn already
 								isDrawn=true;
 							}
 							finally {
@@ -283,6 +314,7 @@ namespace OpenPmsDental {
 				return isDrawn ? bitmap : null;
 			}
 			finally {
+				NativeMethods.FORM_OnBeforeClosePage(page,form);
 				NativeMethods.FPDF_ClosePage(page);
 			}
 		}

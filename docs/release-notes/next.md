@@ -1871,7 +1871,8 @@ too long at Save (an auto note, for example), the window names the box and stays
 - Insurance Payment (EOB): several outstanding claims of one patient always stand in the same order.
 - **Lists, Insurance Plans, with more than 200 plans:** the list has the first 200 in the order chosen. It had any 200 of them, so a plan could be missing where it belongs ([READS-INS](../port-notes/READS-INS.md#3-the-lists)).
 - Combine Insurance Plans: a plan that is edited from this window shows its new values, and is compared and combined by them.
-- **A PDF form attached to a claim:** what was typed or ticked in it is on the pictures that go to the payer, whatever program filled it in. With some forms it was missing, and nothing said so
+- **A PDF form attached to a claim:** what was typed or ticked in it is on the pictures that go to the payer, whatever program filled it in. It was missing whenever the PDF's pages went as pictures, which is so for claims
+  that the OpenPMS API mails or faxes, and nothing said so: look at those that were sent with a filled-in PDF form since 0.5.3. The small pictures of a scanned EOB in Attach Images have it too
   ([CLAIM-FILES](../port-notes/CLAIM-FILES.md)).
 - **A text file attached to a claim from the patient's images** goes through the OpenPMS API too. It was refused as a PDF.
 - **A PDF that can't be attached** (it needs a password, or has more than 200 pages) says what to do.

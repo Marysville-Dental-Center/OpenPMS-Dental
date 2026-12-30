@@ -70,8 +70,8 @@ window. Edit Claim gets one button to open it on that folder.
   (https://github.com/bblanchon/pdfium-binaries), whose release names the PDFium commit. NOTICE and the release's licence list name both
   sources.
 - **What the program calls:** a small `#nullable enable` P/Invoke class (`PdfPagePictures`, in the program's project): `FPDF_InitLibrary`,
-  `FPDF_LoadMemDocument`, `FPDF_GetPageCount`, `FPDF_LoadPage`, the page size, `FPDFBitmap_CreateEx`, `FPDF_RenderPageBitmap`, and the
-  matching closes. Each call is from one thread at a time (PDFium is not thread-safe), off the UI thread, as the thumbnails are loaded today.
+  `FPDF_LoadMemDocument`, `FPDF_GetPageCount`, `FPDF_LoadPage`, the page size, `FPDFBitmap_CreateEx`, `FPDF_RenderPageBitmap`,
+  `FPDF_FFLDraw` for what is filled in in a form, which the page alone is without, and the matching closes. Each call is from one thread at a time (PDFium is not thread-safe), off the UI thread, as the thumbnails are loaded today.
 - **Untrusted input:** a scan is read whole into memory only up to 50 MB. At most 200 pages are drawn. A page is drawn at no more than
   2000 pixels on its long side. A file PDFium cannot open is one tile saying so, and the log gets the reason, never the file's name. The
   limits protect the program and do not shape how the practice runs, so they are constants, each with its reason, not settings.

@@ -1,6 +1,6 @@
 // CLAIM-FILES (docs/specs/claim-attach-files.md, section 3): what somebody filled in in a PDF's form is drawn from the picture that the field brings along (its appearance). A field without one shows its value only
-// in a program that makes the picture itself; the OpenPMS API refuses such a file, and PDFium draws the field empty unless the form asks for the pictures. This finds such fields and, in a copy that is
-// only drawn and never kept, asks PDFium for the pictures of texts and choices and gives a ticked box a cross. An untrusted file: whatever is wrong with it is an answer, and the log gets no name and
+// in a program that makes the picture itself; the OpenPMS API refuses such a file, and PDFium makes it for texts and choices, not for every ticked box. This finds such fields and, in a copy that is
+// only drawn and never kept, gives a text a font that PDFium has and a ticked box a cross. An untrusted file: whatever is wrong with it is an answer, and the log gets no name and
 // no value. No window, no database.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
@@ -77,7 +77,7 @@ namespace OpenPmsDentalBusiness {
 					}
 					AddCross(pdfDocument,pdfDictionaryWidget);
 				}
-				pdfDictionaryForm.Elements.SetBoolean("/NeedAppearances",true);
+				//Not NeedAppearances: PDFium makes the pictures that are missing anyway, and with it would make those that the other fields have anew.
 				using MemoryStream memoryStreamOut=new MemoryStream();
 				pdfDocument.Save(memoryStreamOut,closeStream:false);
 				return memoryStreamOut.ToArray();
@@ -139,14 +139,20 @@ namespace OpenPmsDentalBusiness {
 					if((flags&FLAG_PUSH_BUTTON)!=0) {
 						return false;
 					}
-					string state=GetText(GetItem(pdfDictionaryWidget,"/AS"));
-					if(state=="" && (flags&FLAG_RADIO)==0) {
-						state=GetText(pdfItem);
-					}
+					string state=GetBoxState(pdfDictionaryWidget);
 					return state!="" && state!=OFF;
 				default:
 					return false;
 			}
+		}
+
+		///<summary>A box's or a radio button's state by its name, "/Yes" for example.</summary>
+		private static string GetBoxState(PdfDictionary pdfDictionaryWidget) {
+			string state=GetText(GetItem(pdfDictionaryWidget,"/AS"));
+			if(state=="" && (GetNumber(GetInherited(pdfDictionaryWidget,"/Ff"))&FLAG_RADIO)==0) {
+				state=GetText(GetInherited(pdfDictionaryWidget,"/V"));
+			}
+			return state;
 		}
 
 		private static bool HasAppearance(PdfDictionary pdfDictionaryWidget) {
@@ -154,7 +160,7 @@ namespace OpenPmsDentalBusiness {
 				return false;
 			}
 			if(pdfDictionary.Stream!=null) {
-				return true;
+				return GetText(GetInherited(pdfDictionaryWidget,"/FT"))!="/Btn";//a box has one picture for each state; PDFium does not draw one that is for all
 			}
 			string state=GetText(GetItem(pdfDictionaryWidget,"/AS"));//one picture for each state
 			return state=="" ? pdfDictionary.Elements.Count>0 : pdfDictionary.Elements.GetObject(state)!=null;
@@ -209,9 +215,13 @@ namespace OpenPmsDentalBusiness {
 			pdfDictionaryCross.CreateStream(Encoding.ASCII.GetBytes("q 0 0 0 RG "+ToText(Math.Max(1,Math.Min(width,height)/10))+" w 0 0 m "+ToText(width)+" "+ToText(height)+" l 0 "+ToText(height)+" m "
 				+ToText(width)+" 0 l S Q"));
 			pdfDocument.Internals.AddObject(pdfDictionaryCross);
+			string state=GetBoxState(pdfDictionaryWidget);
+			PdfDictionary pdfDictionaryStates=new PdfDictionary(pdfDocument);
+			pdfDictionaryStates.Elements.SetReference(state,pdfDictionaryCross);
 			PdfDictionary pdfDictionaryAppearance=new PdfDictionary(pdfDocument);
-			pdfDictionaryAppearance.Elements.SetReference("/N",pdfDictionaryCross);
+			pdfDictionaryAppearance.Elements.SetObject("/N",pdfDictionaryStates);
 			pdfDictionaryWidget.Elements.SetObject("/AP",pdfDictionaryAppearance);
+			pdfDictionaryWidget.Elements.SetName("/AS",state);
 		}
 		#endregion The pictures
 

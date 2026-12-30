@@ -59,7 +59,7 @@ pages; a file over a limit, or one that cannot be read, is refused whole with th
   |---|---|
   | a TIFF in fax group 3 (Compression 2 or 3) | its pages as pictures |
   | a PDF that may not be printed | its pages as pictures: who attaches it can read it |
-  | a form with something filled in that has no picture of its own (no appearance) | its pages as pictures, with what was filled in: PDFium makes the pictures of texts and choices, a ticked box gets a cross (`PdfFormAppearances`, in a copy that is only drawn) |
+  | a form with something filled in that has no picture of its own (no appearance) | its pages as pictures, with what was filled in: PDFium makes the pictures of texts and choices, a ticked box gets a cross under its own state's name (`PdfFormAppearances`, in a copy that is only drawn) |
   | such a form that does not let itself be changed | refused: print it to a PDF, and attach that one |
   | a PDF that needs a password to open | refused, as before: open it, print it to a PDF, and attach that one. The program does not ask for the password |
   | more than 200 pages | refused, as before: divide it, and attach the parts |

@@ -20,6 +20,7 @@ For release 0.5.1. No schema change; the generated API client is unchanged (the 
   PDFsharp, the PDF pages imported unchanged and each picture on a letter page (landscape when it is wider than high), fitted and centred,
   in the order picked. Its shown name is `PrimaryEOB_<yyyy-MM-dd>_<n>p<ext>`, formatted invariantly, naming no patient.
 - **PDFium** (`PdfPagePictures`, program): the P/Invoke class of the design, `#nullable enable`, its functions in a nested `NativeMethods`.
+  A form's fields are drawn after the page, by a call of their own (`FPDF_FFLDraw`): the page alone is without them (corrected 2026-12-30).
   One static lock serialises every call (PDFium is not thread-safe); `FPDF_InitLibrary` is called inside the lock before each use (it
   does nothing after the first call), so there is no static flag. The limits are constants with their reasons: 50 MB read, 200 pages
   drawn, 2000 pixels on a page's long side. A file PDFium cannot open, a missing or wrong `pdfium.dll`, or a page that cannot be drawn

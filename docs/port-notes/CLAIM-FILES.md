@@ -28,6 +28,9 @@ rename it to "Attached files", and allow not just images but also PDF, TIFF, etc
   with the feature listed Edit Claim sets `IsPagesPrinted`, and `ClaimAttachPages.GetToAttach` makes pictures only of a fax of group 3
   (`TiffCompressions`), a PDF that may not be printed (`PdfPagePictures.GetFacts`) and a form whose entries have no pictures of their own
   (`PdfFormAppearances`). `OpenPmsApiClaimAttachments.NameAttachments` puts the file's name after the number in the API's refusal.
+- **Corrected on 2026-12-30: a form's entries were on none of the pictures.** PDFium leaves a form's fields out of the page it draws (`FPDF_RenderPageBitmap`), also those that bring their pictures along; it
+  draws them with a call of its own (`FPDF_FFLDraw`), which `PdfPagePictures` makes now, without any callback and without JavaScript. So a form that somebody had filled in went as an empty form wherever its
+  pages went as pictures, and the small pictures of a scanned EOB that is one were empty too. A box whose ticked state has another name than Yes gets its cross under that name.
 - **Corrected on the way:** a form whose entries have no pictures of their own was attached with the entries missing, and nothing said so; and a
   text file from the patient's images was made a PDF that Edit Claim then refused, while the API prints pictures only.
 
@@ -37,7 +40,7 @@ Nothing in the database changes; no fork step.
 
 - `tests/OpenPmsApiTests/ClaimAttachmentsTests.cs`: 3 new (the feature on and off, without a session, Word refused); the tests before keep
   the feature off.
-- `tests/PdfLibraryTests/ClaimAttachRefusedTests.cs` (new, 10): the files that the API refuses, made in the test.
+- `tests/PdfLibraryTests/ClaimAttachRefusedTests.cs` (new, 11): the files that the API refuses, made in the test.
 - `tests/PdfLibraryTests/ClaimAttachFilesTests.cs` (new, 10): the kinds, the text PDF, the photo JPEG, the PDF's and TIFF's pages, the
   limits and broken files.
 
