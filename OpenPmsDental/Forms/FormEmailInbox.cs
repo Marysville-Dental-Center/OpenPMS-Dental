@@ -1374,7 +1374,9 @@ namespace OpenPmsDental {
 					if(emailMessage.PatNumSubj>0) {
 						logText+=", "+RecordReferenceText.Of(RecordKind.Patient,emailMessage.PatNumSubj);
 					}
-					SecurityLogs.MakeLogEntry(EnumPermType.WebMailDelete,emailMessage.PatNum,logText+".",emailMessage.EmailMessageNum,DateTime.MinValue);
+					if(!OpenPmsDentalBusiness.Api.ApiRouting.IsRouted(OpenPmsDentalBusiness.Api.ApiArea.Email)) {//else the delete has its line
+						SecurityLogs.MakeLogEntry(EnumPermType.WebMailDelete,emailMessage.PatNum,logText+".",emailMessage.EmailMessageNum,DateTime.MinValue);
+					}
 				}
 				else if(!EmailSaveL.TrySave(this,() => EmailMessages.Delete(emailMessage))) {//Not a web mail message.
 					break;

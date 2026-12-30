@@ -289,6 +289,27 @@ namespace ODOPTSTests {
 			AssertNoLines();
 		}
 
+		///<summary>The reports that a group may open are chosen in a window of their own, whose save has a line for each: one more of the tree's own would tell the same twice.</summary>
+		[TestMethod]
+		public void PermissionTree_ReportsChosenInTheirWindow_HaveTheApisLinesAlone() {
+			long userGroupNum=AccessRig.NewGroup(EnumPermType.Backup);
+			int countOpened=0;
+			void ClickReports() => RunTree(userGroupNum,x => {
+				x.ReportPermissionChecked+=(sender,e) => {
+					countOpened++;
+					return DialogResult.OK;
+				};
+				Click(x,EnumPermType.Reports);
+			});
+			_securityLogNum=AccessRig.MaxNum("securitylog","SecurityLogNum");
+			ClickReports();
+			Assert.AreEqual(1,AccessRig.LogTexts(_securityLogNum).Count(x => x.StartsWith("Permission 'Reports' changes made",StringComparison.Ordinal)));
+			SwitchOn();
+			ClickReports();
+			Assert.AreEqual(2,countOpened);
+			AssertNoLines();
+		}
+
 		///<summary>The area is off here: Fee Schedule Edit brings the permission that comes with it only to a group that lacks it, not a second row of it.</summary>
 		[TestMethod]
 		public void PermissionTree_FeeSchedules_AddNoSecondRow() {

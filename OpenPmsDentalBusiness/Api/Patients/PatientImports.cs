@@ -104,6 +104,13 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 			return patientFormImported;
 		}
 
+		///<summary>READS-SETUP: the form counts as imported, with its line in the Audit Trail. After everything that the import saves, also when that was nothing. Throws ApiException.</summary>
+		public static void MarkImported(long patNum,PatientFormSource patientFormSource,long formNum) {
+			PatientCalls.IsRouted();//throws when the API cannot be used
+			SetupListCalls.Send<PatientFormImported>(new ApiCall(ApiOperations.ImportPatientForm) { PathValues=SetupListCalls.Path("PatNum",patNum),
+				Body=new JsonObject { ["Source"]=patientFormSource.ToString(),[patientFormSource==PatientFormSource.Sheet ? "SheetNum" : "EFormNum"]=formNum,["IsImported"]=true } });
+		}
+
 		///<summary>isCompared: without the fields that are stored already, and refused when someone else changed one (each row is read).</summary>
 		private static JsonObject ToBody(PatientFormSave patientFormSave,bool isCompared) {
 			JsonObject jsonObjectBody=new JsonObject { ["Source"]=patientFormSave.Source.ToString(),

@@ -70,6 +70,17 @@ namespace OpenPmsApi.Tests {
 			_kit.AssertRequests("GET /patients/10","GET /patientnotes/10","POST /patients/10/ImportForm");
 		}
 
+		///<summary>READS-SETUP: with the form alone; the API writes the line of the Audit Trail by which the form counts as imported.</summary>
+		[TestMethod]
+		public void Form_CountsAsImported_WithTheFormAlone() {
+			List<JsonObject> listBodies=_kit.Serve(ApiOperations.ImportPatientForm,Imported());
+			PatientImports.MarkImported(10,PatientFormSource.EForm,31);
+			PatientImports.MarkImported(10,PatientFormSource.Sheet,32);
+			ProceduresApiKit.AssertJson("{'Source':'EForm','EFormNum':31,'IsImported':true}",listBodies[0]);
+			ProceduresApiKit.AssertJson("{'Source':'Sheet','SheetNum':32,'IsImported':true}",listBodies[1]);
+			_kit.AssertRequests("POST /patients/10/ImportForm","POST /patients/10/ImportForm");
+		}
+
 		[TestMethod]
 		public void Form_ASheet_SendsItsNumber_AndWhatIsStoredAlreadyIsNoChange() {
 			List<JsonObject> listBodies=_kit.Serve(ApiOperations.ImportPatientForm,Imported());

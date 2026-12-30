@@ -3413,12 +3413,18 @@ namespace OpenPmsDental {
 			if(logText!="") {
 				SecurityLogs.MakeLogEntry(EnumPermType.SheetEdit,_patient.PatNum,logText,0,LogSources.None,DateTime.Now);
 			}
-			if(SheetCur!=null) {
+			bool isMarkedByApi=isRouted && OpenPmsDentalBusiness.Api.SecurityArea.AuditTrailLines.IsOn();
+			if(isMarkedByApi) {//READS-SETUP: last of all; it enters the line below itself. Refused, which is said, the rest is saved all the same.
+				bool isEForm=EFormCur!=null;
+				SetupListsL.TrySave(() => OpenPmsDentalBusiness.Api.PatientsArea.PatientImports.MarkImported(_patient.PatNum,
+					isEForm ? OpenPmsDentalBusiness.Api.PatientsArea.PatientFormSource.EForm : OpenPmsDentalBusiness.Api.PatientsArea.PatientFormSource.Sheet,isEForm ? EFormCur.EFormNum : SheetCur.SheetNum));
+			}
+			if(SheetCur!=null && !isMarkedByApi) {
 				//Recorded with the SheetNum so the Patient Forms window can show the sheet as Imported (PatientFormsList.IsImportLog).
 				SecurityLogs.MakeLogEntry(EnumPermType.SheetEdit,_patient.PatNum,PatientFormsList.GetImportLogTextSheet(SheetCur.SheetNum,SheetCur.Description),
 					SheetCur.SheetNum,DateTime.MinValue);
 			}
-			if(EFormCur!=null) {
+			if(EFormCur!=null && !isMarkedByApi) {
 				//Since Open Dental 25.2 the eForm's status does not record the import (it stays Filled or None). The audit trail does, with the EFormNum.
 				SecurityLogs.MakeLogEntry(EnumPermType.EFormImport,_patient.PatNum,PatientFormsList.GetImportLogTextEForm(EFormCur.EFormNum,EFormCur.Description),
 					EFormCur.EFormNum,DateTime.MinValue);

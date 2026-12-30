@@ -447,11 +447,6 @@ namespace OpenPmsDental {
 				{
 					return;
 				}
-				foreach(long clinicNum in dictPasswords.Keys) {
-					SecurityLogs.MakeLogEntry(EnumPermType.ManageHighSecurityProgProperties,0,_program.ProgDesc+"'s SFTP password"
-						+(PrefC.HasClinicsEnabled ? (clinicNum==0 ? " for Headquarters" : " for clinic "+Clinics.GetDesc(clinicNum)) : "")
-						+" was sent to the OpenPMS API.",_program.ProgramNum,DateTime.Now);
-				}
 				_dictPasswordsTyped.Clear();
 			}
 			string timeDue=accountUpdatesRuntime==DateTime.MinValue ? "" : POut.Time(accountUpdatesRuntime.TimeOfDay,false);

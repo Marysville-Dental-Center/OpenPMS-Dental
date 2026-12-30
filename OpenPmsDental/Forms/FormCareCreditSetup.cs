@@ -672,8 +672,6 @@ namespace OpenPmsDental {
 				}
 				textClientId.Text="";
 				textClientSecret.Text="";
-				SecurityLogs.MakeLogEntry(EnumPermType.ManageHighSecurityProgProperties,0,_program.ProgDesc+"'s credentials were sent to the OpenPMS API: "
-					+string.Join(", ",dictTyped.Keys)+".",_program.ProgramNum,DateTime.Now);
 			}
 			//Set the program property value before saving.
 			UpdatePropertiesInMemory(comboClinics.ClinicNumSelected);

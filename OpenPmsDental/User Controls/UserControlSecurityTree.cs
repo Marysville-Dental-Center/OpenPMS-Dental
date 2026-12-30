@@ -836,7 +836,7 @@ namespace OpenPmsDental {
 		private void CheckFKeyPermissions(GroupPermission perm,SecurityTreeEventHandler securityTreeEventHandler,object sender,SecurityEventArgs securityEventArgs) {
 			//Call an event that bubbles back up to the calling Form. The event returns a dialog result so we know how to continue here.
 			DialogResult result=securityTreeEventHandler?.Invoke(sender,securityEventArgs)??DialogResult.Cancel;
-			if(result==DialogResult.OK && !(perm.PermType==EnumPermType.AdjustmentTypeDeny && SecurityCalls.IsOn())) {//MA-ROUTE-SECURITY: else the API's line, when something changed
+			if(result==DialogResult.OK && !SecurityCalls.IsOn()) {//MA-ROUTE-SECURITY: else the API's lines, one for each that changed
 				SecurityLogs.MakeLogEntry(EnumPermType.SecurityAdmin,0,"Permission '"+_clickedPermNode.Tag+"' changes made for '"+UserGroups.GetGroup(perm.UserGroupNum).Description+"'");
 			}
 			FillTreePerm();

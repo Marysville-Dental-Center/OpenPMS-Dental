@@ -8409,7 +8409,9 @@ namespace OpenPmsDental {
 				return;
 			}
 			ModuleSelected(Pd.PatNum);
-			SecurityLogs.MakeLogEntry(EnumPermType.RxCreate,Pd.PatNum,"Created prescription.");
+			if(!OpenPmsDentalBusiness.Api.Clinical.ClinicalCalls.IsOn()) {//else the prescription's save has its line
+				SecurityLogs.MakeLogEntry(EnumPermType.RxCreate,Pd.PatNum,"Created prescription.");
+			}
 		}
 		
 		private void Tool_ToothChart_Click(ODToolBarButton odToolBarButton) {
