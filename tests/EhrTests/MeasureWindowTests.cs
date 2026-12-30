@@ -271,6 +271,36 @@ namespace EhrTests {
 			check.Finish();
 		}
 
+		///<summary>A chart whose problem is no longer in the list of problems, and whose provider is gone: the problem counts as one without a code, and the summary has all its rows. It stopped with an error.</summary>
+		[TestMethod]
+		public void EhrWindow_AProblemWithoutItsDefinition_AndAProviderWhoIsGone_StopNothing() {
+			MeasureSpecFixture.Begin();
+			Patient patient=Patients.GetPat(MeasureSpecFixture.GetPatient("ClinSum.SameDay").PatNum);
+			const long NUM_GONE=987654321;
+			Assert.IsNull(DiseaseDefs.GetItem(NUM_GONE));
+			Assert.IsNull(Providers.GetProv(NUM_GONE));
+			int countRows=EhrMeasures.GetMu(patient).Count;
+			long diseaseNum=Diseases.Insert(new Disease { PatNum=patient.PatNum,DiseaseDefNum=NUM_GONE,PatNote="Synthetic" });
+			try {
+				Assert.AreEqual(1,Diseases.Refresh(patient.PatNum).Count);
+				List<EhrMu> listEhrMus=EhrMeasures.GetMu(patient);
+				Assert.AreEqual(countRows,listEhrMus.Count);
+				foreach(EhrMu ehrMu in new[] { listEhrMus,EhrMeasures.GetMu2Mod(patient) }.SelectMany(x => x).Where(x => x.MeasureType==EhrMeasureType.ProblemList)) {
+					Assert.AreEqual("False: No problems with ICD-9 or Snomed code entered.",ehrMu.Met+": "+ehrMu.Details);
+				}
+			}
+			finally {
+				Diseases.Delete(Diseases.GetOne(diseaseNum));
+			}
+			Patient patientLab=Patients.GetPat(MeasureSpecFixture.GetPatient("Lab.LastDay2015").PatNum);
+			patientLab.PriProv=NUM_GONE;
+			foreach(List<EhrMu> listEhrMus in new[] { EhrMeasures.GetMu2(patientLab,MeasureSpecFixture.DateStart2015,MeasureSpecFixture.DateEnd2015),
+				EhrMeasures.GetMu2Mod(patientLab,MeasureSpecFixture.DateStart2015,MeasureSpecFixture.DateEnd2015) })
+			{
+				Assert.AreEqual("No Lab order in CPOE.",listEhrMus.First(x => x.MeasureType==EhrMeasureType.CPOE_LabOrdersOnly).Details);
+			}
+		}
+
 		[TestMethod]
 		public void EhrWindow_WithoutAPeriod_TakesTheYearBeforeToday() {
 			MeasureSpecFixture.Begin();

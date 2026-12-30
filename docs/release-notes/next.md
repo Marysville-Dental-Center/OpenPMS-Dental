@@ -578,6 +578,7 @@ An old database can hold an empty date in another form than Open PMS writes toda
 
 ### EHR measure events
 
+- The EHR window opens for a patient with a problem that is no longer in the list of problems, or whose provider no longer exists; its summary stopped with an error. Such a problem counts as one without a code.
 - Measure Events, opened from the EHR windows, has the events of the last day chosen too. It left out all of that day but midnight, so a list up to today had nothing of today. The EHR window's summary counts an explanation or a patient list of December 31, likewise.
 
 ### A database server that tells upper and lower case apart

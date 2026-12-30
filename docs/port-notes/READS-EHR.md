@@ -11,7 +11,7 @@ FV `Forms/FormEhrVaccines.cs`, FVE `Forms/FormEhrVaccinePatEdit.cs`.
 **Verdicts:** *BUG* the program is wrong today; *CLOSE (API)* the service adds something; *CLOSE (program)* the program adapts.
 
 **In short.** The saves of these windows are the API's already, and three of the four lists have their answer. **One answer is missing: the window of a medical lab** (Medical Lab Edit), which is several reports of one specimen with their results and laboratories.
-Two small things are missing beside it: the number of results in the list of lab orders, and one question for the lab orders of a patient with what a rule of the program needs. Four faults were found (MD1 to MD4).
+Two small things are missing beside it: the number of results in the list of lab orders, and one question for the lab orders of a patient with what a rule of the program needs. Five faults were found (MD1 to MD5).
 
 # Part 1. Medical labs (Chart, Medical Labs)
 
@@ -92,6 +92,7 @@ The older windows of lab panels (`FormEhrLabPanels`, `FormEhrLabPanelEdit`, `For
 | MD2 | The results are sorted by report and number, and the sorted list is thrown away: they stand by the code of the observation, not in the laboratory's order. The comment says the opposite | MF `GetFacilityList`, `OrderBy` without its result |
 | MD3 | With clinics, the account numbers of the laboratory stand in the query without quotes: one with a letter ("ABC1") gives an error in place of the list, and one that begins with 0 also finds the same number without it | ML `GetOrdersForPatient`, `PatAccountNum IN` and `NOT IN` |
 | MD4 | A row of the list stands for all reports with one specimen number, but opens only those with the laboratory's own number of one of them, which one is chance. A laboratory uses its own numbers again each year. A specimen number with a comma opens nothing | FML `FillGrid`, `row.Tag`; ML `GetOrdersForPatient`, `GROUP BY` |
+| MD5 | *BUG, corrected* **The EHR window's summary stops with an error** for a patient with a problem that is no longer in the list of problems, and in Stage 2 and Modified Stage 2 for one with a lab order whose provider no longer exists. Such a problem counts as one without a code, and an order of a provider who is gone as nobody's | `EhrMeasures.GetMu`, `GetMu2`, `GetMu2Mod`; `MeasureWindowTests` |
 
 **MD1 and MD2: seen, asked** (2026-12-29). They change what a clinician reads: hide what was replaced, or show it struck out below the one that holds. Until the owner answers, both stay as they are. "History" of a result shows all of them already.
 

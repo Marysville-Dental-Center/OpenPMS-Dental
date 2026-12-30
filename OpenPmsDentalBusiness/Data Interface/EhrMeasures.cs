@@ -2333,7 +2333,7 @@ namespace OpenPmsDentalBusiness{
 							else{
 								for(int m=0;m<listDisease.Count;m++) {
 									DiseaseDef diseaseCur=DiseaseDefs.GetItem(listDisease[m].DiseaseDefNum);
-									if(diseaseCur.ICD9Code=="" && diseaseCur.SnomedCode=="") {
+									if(diseaseCur==null || (diseaseCur.ICD9Code=="" && diseaseCur.SnomedCode=="")) {//null: no longer in the list of problems
 										continue;
 									}
 									validDiseaseCount++;
@@ -4747,7 +4747,7 @@ namespace OpenPmsDentalBusiness{
 								continue;
 							}
 							else if((ehrLabList[m].OrderingProviderID==pat.PriProv.ToString()	
-								|| ehrLabList[m].OrderingProviderID==Providers.GetProv(pat.PriProv).NationalProvID)
+								|| ehrLabList[m].OrderingProviderID==Providers.GetProv(pat.PriProv)?.NationalProvID)
 								&& (loinc==null || !loinc.ClassType.ToUpper().Contains("RAD"))) 
 							{
 								labOrderCount++;
@@ -4785,7 +4785,7 @@ namespace OpenPmsDentalBusiness{
 								continue;
 							}
 							else if((ehrLabList[m].OrderingProviderID==pat.PriProv.ToString() 
-								|| ehrLabList[m].OrderingProviderID==Providers.GetProv(pat.PriProv).NationalProvID)
+								|| ehrLabList[m].OrderingProviderID==Providers.GetProv(pat.PriProv)?.NationalProvID)
 								&& (loinc!=null && loinc.ClassType.ToUpper().Contains("RAD"))) 
 							{
 								radOrderCount++;
@@ -5506,7 +5506,7 @@ namespace OpenPmsDentalBusiness{
 								continue;
 							}
 							else if((ehrLabList[m].OrderingProviderID==pat.PriProv.ToString()	
-								|| ehrLabList[m].OrderingProviderID==Providers.GetProv(pat.PriProv).NationalProvID)
+								|| ehrLabList[m].OrderingProviderID==Providers.GetProv(pat.PriProv)?.NationalProvID)
 								&& (loinc==null || !loinc.ClassType.ToUpper().Contains("RAD"))) 
 							{
 								labOrderCount++;
@@ -5544,7 +5544,7 @@ namespace OpenPmsDentalBusiness{
 								continue;
 							}
 							else if((ehrLabList[m].OrderingProviderID==pat.PriProv.ToString() 
-								|| ehrLabList[m].OrderingProviderID==Providers.GetProv(pat.PriProv).NationalProvID)
+								|| ehrLabList[m].OrderingProviderID==Providers.GetProv(pat.PriProv)?.NationalProvID)
 								&& (loinc!=null && loinc.ClassType.ToUpper().Contains("RAD"))) 
 							{
 								radOrderCount++;
@@ -5887,7 +5887,7 @@ namespace OpenPmsDentalBusiness{
 							else{
 								for(int m=0;m<listDisease.Count;m++) {
 									DiseaseDef diseaseCur=DiseaseDefs.GetItem(listDisease[m].DiseaseDefNum);
-									if(diseaseCur.ICD9Code=="" && diseaseCur.SnomedCode=="") {
+									if(diseaseCur==null || (diseaseCur.ICD9Code=="" && diseaseCur.SnomedCode=="")) {//null: no longer in the list of problems
 										continue;
 									}
 									validDiseaseCount++;
