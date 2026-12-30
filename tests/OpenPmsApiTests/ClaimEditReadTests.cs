@@ -269,6 +269,20 @@ namespace OpenPmsApi.Tests {
 			}
 		}
 
+		///<summary>The blue book's rows of the claim: the API's saves keep them, so the window that is closed writes them only when it read the claim from the database.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void TheBlueBook_IsWrittenByTheWindow_OnlyFromTheDatabase() {
+			WindowRig.Run(() => {
+				foreach(bool isApi in new[] { false,true }) {
+					using ClaimRig claimRig=new ClaimRig(isApi);
+					claimRig.Show(_claimEditDb.ClaimNumSent);
+					List<string> listCommands=ClaimWindowRig.Listen(claimRig.CloseWindow);
+					Assert.AreEqual(!isApi,listCommands.Any(x => x.Contains("insbluebook",StringComparison.OrdinalIgnoreCase)),string.Join("\n",listCommands));
+				}
+			});
+		}
+
 		///<summary>What a batch through the connection to the OpenPMS API is warned about: the kinds of the attachments, the payer and the codes come from the same read.</summary>
 		[TestMethod]
 		[Timeout(180000)]
