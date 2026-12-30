@@ -62,8 +62,8 @@ namespace ApiTrialTests {
 	///<summary>What the table makes of the clicks.</summary>
 	[TestClass]
 	public class ClickTableTests {
-		private static SentTime Sent(double msStart,double msEnd,bool isWaiting=false,bool isBackground=false) {
-			return new SentTime { Operation="getSample",Status=200,MsStart=msStart,MsEnd=msEnd,IsWindowWaiting=isWaiting,IsBackground=isBackground };
+		private static SentTime Sent(double msStart,double msEnd,bool isWaiting=false,bool isByItself=false) {
+			return new SentTime { Operation="getSample",Status=200,MsStart=msStart,MsEnd=msEnd,IsWindowWaiting=isWaiting,IsByItself=isByItself };
 		}
 
 		[TestMethod]
@@ -79,7 +79,7 @@ namespace ApiTrialTests {
 			File.WriteAllText(path,"# Sample\nA click\t1\t1\t0\nAnother\t\t\t\n");
 			try {
 				List<ClickResult> listClickResults=new[] { 900d,20,30,10,50,40 }.Select((x,i) => new ClickResult { Click="A click",Round=i,MsDone=x,
-					Requests={ Sent(0,4),Sent(5,9,isWaiting:true),Sent(0,1,isBackground:true) } }).ToList();
+					Requests={ Sent(0,4),Sent(5,9,isWaiting:true),Sent(0,1,isByItself:true) } }).ToList();
 				ClickTable clickTable=new ClickTable(ClickCounted.ReadFile(path),listClickResults,"");
 				ClickRow clickRow=clickTable.Rows[0];
 				Assert.AreEqual("2 2 1",clickRow.Requests+" "+clickRow.Chain+" "+clickRow.Waited);

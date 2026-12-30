@@ -24,6 +24,7 @@ namespace ApiTrialTests.Windows {
 		public long PatNum { get; set; }
 		///<summary>Of another family.</summary>
 		public long PatNumOther { get; set; }
+		public string LName { get; set; }="";
 		public string LNameOther { get; set; }="";
 		public long AptNum { get; set; }
 		public DateTime AptDate { get; set; }
@@ -45,6 +46,11 @@ namespace ApiTrialTests.Windows {
 		///<summary>Until the last answer is drawn, and how long of it the window took no click.</summary>
 		public double MsDone { get; set; }
 		public double MsBusy { get; set; }
+		///<summary>Of MsDone, what lies outside every request: the program's own work.</summary>
+		public double MsOutside => Math.Max(0,MsDone-GetMsAsked(GetOfClick()));
+		///<summary>Meanwhile, on all threads: .NET compiled the program's methods for so long, and so many. A build that is compiled ahead has less of it.</summary>
+		public double MsCompiled { get; set; }
+		public long CountCompiled { get; set; }
 		public string Opened { get; set; }="";
 		///<summary>Why it could not be done, or BEGINS: a process that ended in it has no other line.</summary>
 		public string Why { get; set; }="";
@@ -54,10 +60,20 @@ namespace ApiTrialTests.Windows {
 
 		///<summary>Without what the program asks for by itself while nobody clicks.</summary>
 		public List<SentTime> GetOfClick() {
-			return Requests.Where(x => !x.IsBackground).OrderBy(x => x.MsStart).ToList();
+			return Requests.Where(x => !x.IsByItself).OrderBy(x => x.MsStart).ToList();
 		}
 
 		public int CountWaited => GetOfClick().Count(x => x.IsWindowWaiting);
+
+		private static double GetMsAsked(List<SentTime> listByStart) {
+			double ms=0;
+			double msEnd=0;
+			foreach(SentTime sentTime in listByStart) {
+				ms+=Math.Max(0,sentTime.MsEnd-Math.Max(msEnd,sentTime.MsStart));
+				msEnd=Math.Max(msEnd,sentTime.MsEnd);
+			}
+			return ms;
+		}
 
 		///<summary>The longest row of requests of which each was sent after the answer to the one before.</summary>
 		public static int CountChain(List<SentTime> listSentTimes) {
@@ -172,7 +188,8 @@ namespace ApiTrialTests.Windows {
 		public void NoteStart(long timestampStart,long timestampShown) {
 			_windowCrawl.WaitUntilQuiet(Stopwatch.StartNew());
 			List<SentTime> listSentTimes=_requestRecorder.GetTimes(timestampStart);
-			Write(new ClickResult { Click=CLICK_START,MsDone=listSentTimes.Where(x => !x.IsBackground).Select(x => x.MsEnd).Append(Stopwatch.GetElapsedTime(timestampStart,timestampShown).TotalMilliseconds).Max(),
+			Write(new ClickResult { Click=CLICK_START,MsDone=listSentTimes.Where(x => !x.IsByItself).Select(x => x.MsEnd).Append(Stopwatch.GetElapsedTime(timestampStart,timestampShown).TotalMilliseconds).Max(),
+				MsCompiled=System.Runtime.JitInfo.GetCompilationTime().TotalMilliseconds,CountCompiled=System.Runtime.JitInfo.GetCompiledMethodCount(),
 				Requests=listSentTimes });
 		}
 
@@ -180,13 +197,15 @@ namespace ApiTrialTests.Windows {
 		public bool Run() {
 			using WindowPulse windowPulse=new WindowPulse(_ui.FormMain);
 			for(;_round<=ROUNDS;_round++) {
-				foreach(Action<WindowPulse> action in new Action<WindowPulse>[] { DoModules,DoPatients,DoSchedule,DoProcedure,DoPayment,
-					x => DoClaim(x,"Edit Claim",_clickKeys.PatNumOfSent,_clickKeys.ClaimNumSent),x => DoClaim(x,"Edit Claim, waiting to be sent",_clickKeys.PatNumOfWaiting,_clickKeys.ClaimNumWaiting),DoTask })
+				foreach((string name,Action<WindowPulse> action) in new (string,Action<WindowPulse>)[] { ("Module opened: Appointments",DoModules),("A patient chosen, with Appointments open",DoPatients),
+					("An appointment dragged to another time",DoSchedule),("Edit Procedure opened",DoProcedure),("New Payment opened",DoPayment),
+					("Edit Claim opened",x => DoClaim(x,"Edit Claim",_clickKeys.PatNumOfSent,_clickKeys.ClaimNumSent)),
+					("Edit Claim, waiting to be sent opened",x => DoClaim(x,"Edit Claim, waiting to be sent",_clickKeys.PatNumOfWaiting,_clickKeys.ClaimNumWaiting)),("A task opened",DoTask) })
 				{
 					if(DateTime.Now>_dateTimeLimit) {
 						return false;
 					}
-					action(windowPulse);
+					Try(name,() => action(windowPulse));//what goes before a click can fail too
 					_windowCrawl.CloseAll();
 				}
 			}
@@ -212,18 +231,23 @@ namespace ApiTrialTests.Windows {
 				string name="A patient chosen, with "+module+" open";
 				GoToModule(module);
 				long patNumChosen=patNum;
+				string lName=patNum==_clickKeys.PatNum ? _clickKeys.LName : _clickKeys.LNameOther;
 				Try(name,() => {
 					IntPtr hwnd=PressBefore(() => FindInMain("Select Patient").Press());
 					if(module==_arrayModules[0]) {
-						Measure(windowPulse,"Select Patient: a pause in the typing",hwnd,() => SetSearch(hwnd,"textLName",_clickKeys.LNameOther.Substring(0,Math.Min(3,_clickKeys.LNameOther.Length))),isAnswerAwaited:true);
-						_ui.Invoke(() => SetSearch(hwnd,"textLName",""));
+						Measure(windowPulse,"Select Patient: a pause in the typing",hwnd,() => SetSearch(hwnd,"textLName",lName.Substring(0,Math.Min(3,lName.Length))),isAnswerAwaited:true);
 					}
-					_ui.Invoke(() => SetSearch(hwnd,"textPatNum",patNumChosen.ToString(CultureInfo.InvariantCulture)));
-					WaitFor(() => GetRowsFound(hwnd) is List<long> listPatNums && listPatNums.Count==1 && listPatNums[0]==patNumChosen,"the patient is not found");
+					_ui.Invoke(() => {
+						if(Ui.GetField(GetFrm(hwnd),"comboClinic") is WpfControls.UI.ComboClinic comboClinic && comboClinic.Visibility==System.Windows.Visibility.Visible) {
+							comboClinic.IsAllSelected=true;
+						}
+						SetSearch(hwnd,"textLName",lName);
+					});
+					WaitFor(() => GetRowsFound(hwnd)?.Contains(patNumChosen)==true,"the patient is not found");
 					_windowCrawl.WaitUntilQuiet(Stopwatch.StartNew());
 					Measure(windowPulse,name,hwnd,() => {
 						object frmPatientSelect=GetFrm(hwnd);
-						((WpfControls.UI.Grid)Ui.GetField(frmPatientSelect,"gridMain")).SetSelected(0,true);
+						((WpfControls.UI.Grid)Ui.GetField(frmPatientSelect,"gridMain")).SetSelected(GetRowsFound(hwnd)!.IndexOf(patNumChosen),true);
 						Ui.Call(frmPatientSelect,"butOK_Click",frmPatientSelect,EventArgs.Empty);
 					},funcWhy:() => FormOpenDental.PatNumCur==patNumChosen ? "" : "somebody else is on the screen");
 				});
@@ -243,12 +267,14 @@ namespace ApiTrialTests.Windows {
 			Measure(windowPulse,"The next day in the schedule",_hwndMain,() => Ui.Call(controlAppt,"butFwd_Click",controlAppt,EventArgs.Empty));
 			GoToAppointment();
 			ControlApptPanel controlApptPanel=(ControlApptPanel)Ui.GetField(controlAppt,"contrApptPanel");
-			long GetPatNum() => controlApptPanel.TableAppointments?.Rows.Cast<DataRow>().Where(x => PIn.Long(x["AptNum"].ToString())==_clickKeys.AptNum).Select(x => PIn.Long(x["PatNum"].ToString())).FirstOrDefault()??0;
-			long patNum=_ui.Invoke(GetPatNum);
-			if(patNum==0) {
-				Note("An appointment dragged to another time","the appointment is not in the schedule");
+			//The one that was looked for, else another of the day: a view can leave out its operatory.
+			(long aptNum,long patNum)=_ui.Invoke(() => controlApptPanel.TableAppointments?.Rows.Cast<DataRow>().Where(x => PIn.Long(x["PatNum"].ToString())!=0 && x["AptStatus"].ToString()==((int)ApptStatus.Scheduled).ToString(CultureInfo.InvariantCulture))
+				.Select(x => (PIn.Long(x["AptNum"].ToString()),PIn.Long(x["PatNum"].ToString()))).OrderByDescending(x => x.Item1==_clickKeys.AptNum).FirstOrDefault()??(0,0));
+			if(aptNum==0) {
+				Note("An appointment dragged to another time","no appointment is in the schedule");
 				return;
 			}
+			_clickKeys.AptNum=aptNum;
 			_windowCrawl.ChoosePatient(patNum);
 			GoToAppointment();
 			//Early in the morning, where nobody has one, and each time another place.
@@ -274,14 +300,14 @@ namespace ApiTrialTests.Windows {
 			}
 			_windowCrawl.ChoosePatient(_clickKeys.PatNumOfProc);
 			GoToModule("Chart");
-			GridOD gridOD=(GridOD)Ui.GetField(GetModule("controlChart"),"gridProg");
-			int row=_ui.Invoke(() => Enumerable.Range(0,gridOD.ListGridRows.Count).Where(x => gridOD.ListGridRows[x].Tag is DataRow dataRow && dataRow.Table.Columns.Contains("ProcNum")
+			dynamic gridOld=Ui.GetField(GetModule("controlChart"),"gridProg");//another class than the other grids
+			int row=_ui.Invoke(() => Enumerable.Range(0,(int)gridOld.ListGridRows.Count).Where(x => (object)gridOld.ListGridRows[x].Tag is DataRow dataRow && dataRow.Table.Columns.Contains("ProcNum")
 				&& PIn.Long(dataRow["ProcNum"].ToString())==_clickKeys.ProcNum).DefaultIfEmpty(-1).First());
 			if(row<0) {
 				Note("Edit Procedure opened","the procedure is not in the progress notes");
 				return;
 			}
-			OpenAndSave(windowPulse,"Edit Procedure","textNotes",() => InProcChecks.DoubleClickRowOnThread(gridOD,row));
+			OpenAndSave(windowPulse,"Edit Procedure","textNotes",() => InProcChecks.DoubleClickRowOnThread((Control)gridOld,row));
 		}
 
 		private void DoPayment(WindowPulse windowPulse) {
@@ -289,16 +315,19 @@ namespace ApiTrialTests.Windows {
 			GoToModule("Account");
 			const string NAME="New Payment";
 			Try(NAME+" opened",() => {
-				Clickable clickable=_ui.Invoke(() => FindInMain("Payment","ControlAccount/"));
-				IntPtr hwnd=Measure(windowPulse,NAME+" opened",_hwndMain,clickable.Press,opened:nameof(FormPayment));
+				IntPtr hwndAmount=PressBefore(() => FindInMain("Payment","ControlAccount/").Press());//it asks for the amount first
+				PressBefore(() => {
+					WpfControls.UI.TextVDouble textVDouble=((System.Collections.IEnumerable)Ui.GetField(GetFrm(hwndAmount),"ListControls")).OfType<WpfControls.UI.TextVDouble>().First();
+					textVDouble.Text="5";
+				});
+				IntPtr hwnd=Measure(windowPulse,NAME+" opened",hwndAmount,() => {
+					object inputBox=GetFrm(hwndAmount);
+					Ui.Call(inputBox,"butOK_Click",inputBox,EventArgs.Empty);
+				},opened:nameof(FormPayment));
 				if(hwnd==IntPtr.Zero) {
 					return;
 				}
 				Form form=(Form)Control.FromHandle(hwnd);
-				PressBefore(() => {
-					((Control)Ui.GetField(form,"textAmount")).Text="5";
-					Ui.Call(form,"butPay_Click",form,EventArgs.Empty);//its splits
-				});
 				Measure(windowPulse,NAME+" saved",hwnd,() => Ui.Call(form,ACTION_SAVE,form,EventArgs.Empty),funcWhy:() => GetWhyOpen(form));
 			});
 		}
@@ -317,7 +346,7 @@ namespace ApiTrialTests.Windows {
 				Note(name+" opened","the claim is not in the account");
 				return;
 			}
-			OpenAndSave(windowPulse,name,"textNote",() => InProcChecks.DoubleClickRowOnThread((GridOD)Ui.GetField(controlAccount,"gridAccount"),row));
+			OpenAndSave(windowPulse,name,"textNote",() => InProcChecks.DoubleClickRowOnThread((Control)Ui.GetField(controlAccount,"gridAccount"),row));
 		}
 
 		private void DoTask(WindowPulse windowPulse) {
@@ -420,6 +449,7 @@ namespace ApiTrialTests.Windows {
 			Write(new ClickResult { Click=name,Round=_round,Why=ClickResult.BEGINS });
 			long timestampBegin=Stopwatch.GetTimestamp();
 			long timestampEnd=0;
+			(double msCompiled,long countCompiled)=(System.Runtime.JitInfo.GetCompilationTime().TotalMilliseconds,System.Runtime.JitInfo.GetCompiledMethodCount());
 			CrawlLine crawlLine=new CrawlLine();
 			IntPtr hwndOpened=_windowCrawl.Press(hwnd,name,new Clickable { Key=name,Press=() => {
 				timestampBegin=Stopwatch.GetTimestamp();
@@ -432,7 +462,8 @@ namespace ApiTrialTests.Windows {
 				}
 				_windowCrawl.WaitUntilQuiet(Stopwatch.StartNew());
 			}
-			ClickResult clickResult=new ClickResult { Click=name,Round=_round,Opened=crawlLine.Opened,Messages=crawlLine.Messages,Exceptions=crawlLine.Exceptions,Requests=_requestRecorder.GetTimes(timestampBegin) };
+			ClickResult clickResult=new ClickResult { Click=name,Round=_round,Opened=crawlLine.Opened,Messages=crawlLine.Messages,Exceptions=crawlLine.Exceptions,Requests=_requestRecorder.GetTimes(timestampBegin),
+				MsCompiled=System.Runtime.JitInfo.GetCompilationTime().TotalMilliseconds-msCompiled,CountCompiled=System.Runtime.JitInfo.GetCompiledMethodCount()-countCompiled };
 			long timestampLast=clickResult.GetOfClick().Select(x => timestampBegin+(long)(x.MsEnd*Stopwatch.Frequency/1000)).Append(timestampBegin).Append(Volatile.Read(ref timestampEnd)).Max();
 			timestampLast=windowPulse.GetEnd(timestampLast);//what came is drawn
 			clickResult.MsDone=Stopwatch.GetElapsedTime(timestampBegin,timestampLast).TotalMilliseconds;

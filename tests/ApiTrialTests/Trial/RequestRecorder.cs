@@ -34,7 +34,12 @@ namespace ApiTrialTests {
 		///<summary>The window's own thread sent it and took no click until the answer was there.</summary>
 		public bool IsWindowWaiting { get; set; }
 		///<summary>What the program asks for by itself, whatever is clicked.</summary>
-		public bool IsBackground { get; set; }
+		public bool IsByItself { get; set; }
+		///<summary>Of one that the window waits for: the program's methods that asked, the innermost first.</summary>
+		public string Way { get; set; }="";
+		///<summary>Where the service's time went (its header Server-Timing), and the size of the answer as it was sent; -1: not told.</summary>
+		public string ServerTiming { get; set; }="";
+		public long Bytes { get; set; }=-1;
 	}
 
 	public sealed class RequestRecorder:DelegatingHandler {
@@ -161,7 +166,7 @@ namespace ApiTrialTests {
 				|| SynchronizationContext.Current is System.Windows.Threading.DispatcherSynchronizationContext);
 			try {
 				HttpResponseMessage httpResponseMessage=SendRecorded(httpRequestMessage,cancellationToken);
-				sentNow.Status=(int)httpResponseMessage.StatusCode;
+				sentNow.NoteAnswer(httpResponseMessage);
 				return httpResponseMessage;
 			}
 			finally {
@@ -177,7 +182,32 @@ namespace ApiTrialTests {
 			public long TimestampStart;
 			public long TimestampEnd;
 			public bool IsWaiting;
-			public bool IsBackground;
+			public string Way="";
+			public string ServerTiming="";
+			public long Bytes=-1;
+
+			public void NoteAnswer(HttpResponseMessage httpResponseMessage) {
+				ServerTiming=GetHeader(httpResponseMessage,ApiAnswerSays.HEADER_SERVER_TIMING);
+				Bytes=httpResponseMessage.Content.Headers.ContentLength??-1;
+				Status=(int)httpResponseMessage.StatusCode;
+			}
+		}
+
+		///<summary>What the program sends at intervals or once at its start for itself.</summary>
+		private static readonly string[] _arrayOperationsByThemselves=new[] { "getProgramStatus","recordComputerHeartbeat","streamEvents" };
+		///<summary>Of the way that stands in SentTime.Way.</summary>
+		private const int FRAMES_TOLD=12;
+
+		///<summary>Without the classes that every request goes through.</summary>
+		private static string DescribeWay() {
+			return string.Join(" < ",new StackTrace(false).GetFrames().Select(x => x.GetMethod()).Where(x => x?.DeclaringType!=null).Select(x => {
+				Type type=x!.DeclaringType!;
+				while(type.DeclaringType!=null) {//a lambda: whose it is
+					type=type.DeclaringType;
+				}
+				return (type.Namespace??"")+"|"+type.Name+"."+x.Name;
+			}).Where(x => x.StartsWith("OpenPmsDental",StringComparison.Ordinal) && !x.StartsWith("OpenPmsDentalBusiness.Api|Api",StringComparison.Ordinal) && !x.Contains("|SetupListCalls.",StringComparison.Ordinal)
+				&& !x.StartsWith("OpenPmsDentalBusiness.Api.Rows|ApiRow",StringComparison.Ordinal)).Take(FRAMES_TOLD).Select(x => x.Split('|')[1]));
 		}
 
 		private readonly List<SentNow> _listSentNow=new List<SentNow>();
@@ -185,7 +215,7 @@ namespace ApiTrialTests {
 		///<param name="isWaiting">The window's own thread sends it and stands still until the answer is there.</param>
 		private SentNow NoteSent(HttpRequestMessage httpRequestMessage,bool isWaiting) {
 			SentNow sentNow=new SentNow { Method=httpRequestMessage.Method.Method,Path=httpRequestMessage.RequestUri!.AbsolutePath,TimestampStart=Stopwatch.GetTimestamp(),IsWaiting=isWaiting,
-				IsBackground=httpRequestMessage.Headers.TryGetValues(ApiTransport.HeaderBackground,out IEnumerable<string>? values) && values.Contains("true") };//else it is a reread, which a click can ask for
+				Way=isWaiting && IsTimesOnly ? DescribeWay() : "" };
 			lock(_lock) {
 				_listSentNow.Add(sentNow);
 			}
@@ -201,7 +231,7 @@ namespace ApiTrialTests {
 			return listSentNow.Select(x => {
 				string operationId=FindOperationId(x.Method,x.Path);
 				long timestampEnd=Volatile.Read(ref x.TimestampEnd);
-				return new SentTime { Operation=operationId=="" ? x.Method+" "+x.Path : operationId,Status=x.Status,IsWindowWaiting=x.IsWaiting,IsBackground=x.IsBackground,
+				return new SentTime { Operation=operationId=="" ? x.Method+" "+x.Path : operationId,Status=x.Status,IsWindowWaiting=x.IsWaiting,IsByItself=_arrayOperationsByThemselves.Contains(operationId),Way=x.Way,ServerTiming=x.ServerTiming,Bytes=x.Bytes,
 					MsStart=Stopwatch.GetElapsedTime(timestampFrom,x.TimestampStart).TotalMilliseconds,
 					MsEnd=Stopwatch.GetElapsedTime(timestampFrom,timestampEnd==0 ? Stopwatch.GetTimestamp() : timestampEnd).TotalMilliseconds };
 			}).ToList();
@@ -232,7 +262,7 @@ namespace ApiTrialTests {
 			SentNow sentNow=NoteSent(httpRequestMessage,isWaiting:false);
 			try {
 				HttpResponseMessage httpResponseMessage=await SendRecordedAsync(httpRequestMessage,cancellationToken).ConfigureAwait(false);
-				sentNow.Status=(int)httpResponseMessage.StatusCode;
+				sentNow.NoteAnswer(httpResponseMessage);
 				return httpResponseMessage;
 			}
 			finally {

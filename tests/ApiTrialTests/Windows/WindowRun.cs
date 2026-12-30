@@ -61,7 +61,7 @@ namespace ApiTrialTests.Windows {
 		///<summary>The clicks that staff do most (ClickRun) instead of every window, and the program's start.</summary>
 		public ClickTable RunClicks() {
 			WindowCrawlOrder windowCrawlOrder=Prepare();
-			windowCrawlOrder.Clicks=ClickRows.Find(_trialDatabaseAddress,windowCrawlOrder.PatNum);
+			windowCrawlOrder.Clicks=ClickRows.Find(_trialDatabaseAddress,windowCrawlOrder.PatNum,UserName);
 			string answer="";
 			for(int i=0;i<MAX_CLICK_PROCESSES && answer!=WindowCrawlHost.ANSWER_DONE && answer!=WindowCrawlHost.ANSWER_TIME;i++) {
 				answer=RunProcess(windowCrawlOrder);

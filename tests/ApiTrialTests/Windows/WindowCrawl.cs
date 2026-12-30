@@ -345,7 +345,10 @@ namespace ApiTrialTests.Windows {
 			_requestRecorder?.Clear();
 			_messageLast="";
 			Stopwatch stopwatch=Stopwatch.StartNew();
-			posted=_ui.Post(window+" "+clickable.Key,clickable.Press);
+			//As a click of the mouse: in the context of the window's thread, and not of this one. What a dialog's caller keeps for the saves made in it (ApiSaveScope) is not found else.
+			using(ExecutionContext.SuppressFlow()) {
+				posted=_ui.Post(window+" "+clickable.Key,clickable.Press);
+			}
 			IntPtr hwndOpened=IntPtr.Zero;
 			long msLast=0;
 			long msDone=-1;

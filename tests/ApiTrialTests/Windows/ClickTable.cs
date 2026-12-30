@@ -42,6 +42,8 @@ namespace ApiTrialTests.Windows {
 		public double MsMedian { get; }
 		public double MsSlowest { get; }
 		public double MsBusy { get; }
+		public double MsOutside { get; }
+		public double MsCompiled { get; }
 		///<summary>Where the measured number is another one than the counted: a find.</summary>
 		public string Differs { get; }="";
 		public List<string> Problems { get; }
@@ -76,6 +78,8 @@ namespace ApiTrialTests.Windows {
 			MsMedian=GetMedian(Done.Select(x => x.MsDone).ToList());
 			MsSlowest=Done.Max(x => x.MsDone);
 			MsBusy=GetMedian(Done.Select(x => x.MsBusy).ToList());
+			MsOutside=GetMedian(Done.Select(x => x.MsOutside).ToList());
+			MsCompiled=GetMedian(Done.Select(x => x.MsCompiled).ToList());
 		}
 
 		///<summary>Of an even number the lower one of the middle, so that it is always one that was measured.</summary>
@@ -92,11 +96,16 @@ namespace ApiTrialTests.Windows {
 			StringBuilder stringBuilder=new StringBuilder();
 			double msEnd=0;
 			foreach(SentTime sentTime in clickResult.Requests.OrderBy(x => x.MsStart)) {
-				stringBuilder.Append(stringBuilder.Length==0 ? "" : sentTime.MsStart>=msEnd ? " | " : ", ").Append(sentTime.IsBackground ? "(by itself) " : sentTime.IsWindowWaiting ? "(waits) " : "").Append(sentTime.Operation)
+				stringBuilder.Append(stringBuilder.Length==0 ? "" : sentTime.MsStart>=msEnd ? " | " : ", ").Append(sentTime.IsByItself ? "(by itself) " : sentTime.IsWindowWaiting ? "(waits) " : "").Append(sentTime.Operation)
 					.Append(' ').Append(sentTime.MsStart.ToString("0",CultureInfo.InvariantCulture)).Append('-').Append(sentTime.MsEnd.ToString("0",CultureInfo.InvariantCulture));
 				msEnd=Math.Max(msEnd,sentTime.MsEnd);
 			}
 			return stringBuilder.ToString();
+		}
+
+		///<summary>Who asked for those that the window waits for.</summary>
+		public string DescribeWays() {
+			return string.Join(" || ",Done.SelectMany(x => x.Requests).Where(x => x.IsWindowWaiting).Select(x => x.Operation+": "+x.Way).Distinct());
 		}
 	}
 
@@ -122,10 +131,10 @@ namespace ApiTrialTests.Windows {
 		public string Write(string folder,string userName) {
 			static string Field(object? value) => Regex.Replace(Convert.ToString(value,CultureInfo.InvariantCulture)??"",@"[\t\r\n]+"," ");
 			static string Ms(double ms) => ms.ToString("0",CultureInfo.InvariantCulture);
-			StringBuilder stringBuilder=new StringBuilder("Click\tRequests\tcounted\tOne after another\tcounted\tThe window waits\tcounted\tNot as counted\tms, median\tms, slowest\tms, first time\tms the window takes no click\tMeasured\tProblems\tRequests in time\r\n");
+			StringBuilder stringBuilder=new StringBuilder("Click\tRequests\tcounted\tOne after another\tcounted\tThe window waits\tcounted\tNot as counted\tms, median\tms, slowest\tms, first time\tms the window takes no click\tms outside every request\tms compiled (all threads)\tMeasured\tProblems\tRequests in time\tWho waits\r\n");
 			foreach(ClickRow clickRow in _listClickRows) {
 				stringBuilder.Append(string.Join("\t",new object?[] { clickRow.Counted.Click,clickRow.Requests,clickRow.Counted.Requests,clickRow.Chain,clickRow.Counted.Chain,clickRow.Waited,clickRow.Counted.Waited,clickRow.Differs,
-					Ms(clickRow.MsMedian),Ms(clickRow.MsSlowest),clickRow.First==null ? "" : Ms(clickRow.First.MsDone),Ms(clickRow.MsBusy),clickRow.Done.Count,string.Join(" || ",clickRow.Problems),clickRow.DescribeRequests() }
+					Ms(clickRow.MsMedian),Ms(clickRow.MsSlowest),clickRow.First==null ? "" : Ms(clickRow.First.MsDone),Ms(clickRow.MsBusy),Ms(clickRow.MsOutside),Ms(clickRow.MsCompiled),clickRow.Done.Count,string.Join(" || ",clickRow.Problems),clickRow.DescribeRequests(),clickRow.DescribeWays() }
 					.Select(Field))+"\r\n");
 			}
 			string path=Path.Combine(folder,"Clicks.tsv");
@@ -141,7 +150,8 @@ namespace ApiTrialTests.Windows {
 		///<summary>Nobody with a pop-up in the family: it would stand before the click.</summary>
 		private const string PATIENT_GOOD="patient.PatStatus=0 AND NOT EXISTS(SELECT 1 FROM popup INNER JOIN patient member ON member.PatNum=popup.PatNum WHERE member.Guarantor=patient.Guarantor)";
 
-		public static ClickKeys Find(TrialDatabaseAddress trialDatabaseAddress,long patNum) {
+		///<summary>The user begins in the clinic of the appointment: without a clinic there is no schedule. The kit's next reset undoes it.</summary>
+		public static ClickKeys Find(TrialDatabaseAddress trialDatabaseAddress,long patNum,string userName) {
 			using MySqlConnection mySqlConnection=trialDatabaseAddress.Open();
 			ClickKeys clickKeys=new ClickKeys { PatNum=patNum };
 			object?[] Read(string command) {
@@ -155,12 +165,21 @@ namespace ApiTrialTests.Windows {
 				return arrayValues;
 			}
 			static long ToNum(object? value) => value==null || value is DBNull ? 0 : Convert.ToInt64(value,CultureInfo.InvariantCulture);
+			clickKeys.LName=Read("SELECT LName FROM patient WHERE PatNum=@patNum")[0] as string??"";
 			object?[] arrayOther=Read("SELECT PatNum,LName FROM patient WHERE "+PATIENT_GOOD+" AND Guarantor<>(SELECT p.Guarantor FROM patient p WHERE p.PatNum=@patNum) AND LENGTH(LName)>2 ORDER BY "
 				+"EXISTS(SELECT 1 FROM appointment WHERE appointment.PatNum=patient.PatNum) DESC,PatNum LIMIT 1");
 			clickKeys.PatNumOther=ToNum(arrayOther[0]);
 			clickKeys.LNameOther=arrayOther[1] as string??"";
-			object?[] arrayAppointment=Read("SELECT AptNum,DATE(AptDateTime) FROM appointment INNER JOIN patient ON patient.PatNum=appointment.PatNum WHERE "+PATIENT_GOOD+" AND AptStatus=1 AND Op<>0 "
-				+"AND AptDateTime>'1900-01-01' ORDER BY appointment.PatNum=@patNum DESC,AptDateTime DESC LIMIT 1");
+			object?[] arrayAppointment=Read("SELECT AptNum,DATE(AptDateTime),operatory.ClinicNum FROM appointment INNER JOIN patient ON patient.PatNum=appointment.PatNum "
+				+"INNER JOIN operatory ON operatory.OperatoryNum=appointment.Op AND operatory.IsHidden=0 WHERE "+PATIENT_GOOD+" AND AptStatus=1 "
+				+"AND AptDateTime>'1900-01-01' ORDER BY operatory.ClinicNum<>0 DESC,appointment.PatNum=@patNum DESC,AptDateTime DESC LIMIT 1");
+			using(MySqlCommand mySqlCommandClinic=new MySqlCommand("UPDATE userod SET ClinicNum=@clinicNum WHERE UserName=@name;DELETE FROM userodpref WHERE FkeyType=1 AND UserNum IN(SELECT UserNum FROM userod WHERE UserName=@name);"
+				+"UPDATE preference SET ValueString='User' WHERE PrefName='ClinicTrackLast'",mySqlConnection))//1: the clinic last used (UserOdFkeyType.ClinicLast)
+			{
+				mySqlCommandClinic.Parameters.AddWithValue("@clinicNum",ToNum(arrayAppointment.ElementAtOrDefault(2)));
+				mySqlCommandClinic.Parameters.AddWithValue("@name",userName);
+				mySqlCommandClinic.ExecuteNonQuery();
+			}
 			clickKeys.AptNum=ToNum(arrayAppointment[0]);
 			clickKeys.AptDate=arrayAppointment[1] is DateTime dateTime ? dateTime : DateTime.MinValue;
 			//A completed one shows in the Chart and in the account, and can be paid.
