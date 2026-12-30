@@ -33,5 +33,5 @@ Images, a mount with what is shown with it	Column	result.Drawings	BetterDiagLaye
 Images, a mount with what is shown with it	Column	result.Drawings	Details	there	not known	READS-G10 D
 Images, a mount with what is shown with it	Column	result.Drawings	ImageAnnotVendor	there	not known	READS-G10 D
 Images, a mount with what is shown with it	Column	result.Drawings	PearlLayer	there	not known	READS-G10 D
-Images, a patient as the module shows them	Added	result.Images			*MountNum=7002302*	READS-G10 D
-Images to choose from for an e-mail	Added	result			*MountNum=7002302*	READS-G10 D
+Images, a patient as the module shows them	Added	result.Images		*	*MountNum=7002302*	READS-G10 D
+Images to choose from for an e-mail	Added	result		*	*MountNum=7002302*	READS-G10 D

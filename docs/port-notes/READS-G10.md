@@ -182,3 +182,7 @@ Found by ReadTrial, each allowed there by a line that names this section.
 | Select Patient, the `age` of somebody whose birth date lies in the future | staff see -2 | staff see 0; the birth date itself is the same in both |
 | The practice's own "Location ID" of XDR in the list of program link settings, for a user limited to clinics | in the list | not in it: such a user neither sees nor changes the practice's (decided 2026-12-22) |
 | Treatment Plan, a saved plan whose decline was stored without its day and without the plan chosen instead (`IsDeclined`) | declined | not declined: the answer tells a decline by these two. Only the API stores declines, and always with the day |
+| A new sheet, filled: the labels of a field for a tablet (`UiLabelMobile`, `UiLabelMobileRadioButton`) of a built-in layout | NULL | empty; no window tells them apart |
+| Images, an image or a mount: the hash of a chart letter (`ChartLetterHash`) | as it is stored | left out: the list of a patient's letters has it, for the one place that compares it |
+| Images, a drawing that no analysis service made: the columns for a finding (`BetterDiagLayer`, `Details`, `ImageAnnotVendor`, `PearlLayer`) | nothing in them | not told; a finding comes as one (`Finding`) |
+| Images, a mount without any places | not listed | listed, so that staff can open and delete it |
