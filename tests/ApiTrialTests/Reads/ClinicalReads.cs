@@ -55,6 +55,14 @@ namespace ApiTrialTests.Reads {
 					return new ReadCase("as PatNum "+patNum,() => string.Join(" | ",new[] { Patients.GetListPatNumsByNameAndBirthday(lName,fName,birthdate),Patients.GetListPatNumsByNameAndBirthday(lName.ToUpperInvariant(),fName,birthdate,isPreferredMatch:true),
 						Patients.GetListPatNumsByNameAndBirthday(lName,fName.Substring(1),birthdate,isExactMatch:false) }.Select(y => string.Join(",",y.Order()))));
 				}) };
+			//Who may not see a birth date gets none: Add Family then asks, as for a patient without one
+			yield return new ReadTrial(NAME+"the patients of a name") { Covers=new[] { "Patients.GetListByName" },Operations=new[] { ApiOperations.SearchPatients },
+				Cases=x => x.GetNums("SELECT PatNum FROM patient WHERE LName!='' AND FName!='' AND PatStatus!="+(int)PatientStatus.Deleted+" ORDER BY PatNum DESC LIMIT 5").Select(patNum => {
+					using DataTable table=new DataConnection().GetTable("SELECT LName,FName FROM patient WHERE PatNum="+patNum);//told by its number alone
+					(string lName,string fName)=(table.Rows[0][0].ToString()!,table.Rows[0][1].ToString()!);
+					return new ReadCase("as PatNum "+patNum,() => string.Join(" | ",new[] { Patients.GetListByName(lName,fName,0),Patients.GetListByName(lName.ToUpperInvariant(),fName,patNum) }
+						.Select(y => string.Join(",",y.OrderBy(z => z.PatNum).Select(z => z.PatNum+" "+z.PatStatus)))));
+				}) };
 			yield return new ReadTrial(NAME+"the members of an enrollment file") { Covers=new[] { "Patients.GetAllPatsFor834Imports" },Operations=new[] { ApiOperations.SearchPatients },
 				Cases=x => new[] { new ReadCase("ten patients and nobody",() => {
 					List<Patient> listMembers=x.GetNums("SELECT PatNum FROM patient WHERE LName!='' AND FName!='' AND Birthdate>'1880-01-01' AND PatStatus!="+(int)PatientStatus.Deleted+" ORDER BY PatNum DESC LIMIT 10").Select(patNum => {

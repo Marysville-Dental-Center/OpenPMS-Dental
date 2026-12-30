@@ -170,14 +170,24 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 			return MakeTable(patientSearchRows.Rows,patientSearchRows.HasMore);
 		}
 
+		///<summary>Names are searched for by their start, and an apostrophe can be stored as either kind. Null for a name without a start to search for.</summary>
+		private static string? ToStart(string name) {
+			string start=name.Split('\'','\u2018','\u2019')[0].TrimEnd();
+			return start=="" ? null : start.Replace("\\","\\\\").Replace("%","\\%").Replace("_","\\_");//else they stand for any text
+		}
+
+		///<summary>Behind Patients.GetListByName: every patient but the deleted ones with this last and first name, with status and, where the user may see it, birth date; the other columns stay empty.
+		///The names go in the body, not in the address. Throws ApiException.</summary>
+		public static List<Patient> FindByName(string lName,string fName) {
+			return ReadPatients(new PatientSearch { LName=ToStart(lName),FName=ToStart(fName),LNameAnywhere=false,AllClinics=true,
+				IncludeInactive=true,IncludeArchived=true/*the deceased come with them*/,IncludeMerged=true,Limit=ROWS_MANY,Offset=0 })
+				.FindAll(x => DatabaseText.IsSame(x.LName,lName) && DatabaseText.IsSame(x.FName,fName));//the search takes the preferred name, too
+		}
+
 		///<summary>READS-CLINICAL: behind Patients.GetListPatNumsByNameAndBirthday, with its rule: the whole last name, the whole first name (or a part of it), capitals, accents and the kind of apostrophe do not count; no
 		///archived or deleted patient. The names go in the body, not in the address. Throws ApiException.</summary>
 		public static List<long> FindByNameAndBirthday(string lName,string fName,DateTime birthdate,bool isPreferredMatch,bool isExactMatch,long clinicNum) {
 			static string Straighten(string? name) => (name??"").Replace('\u2018','\'').Replace('\u2019','\'');
-			static string? ToStart(string name) {//Names are searched for by their start, and an apostrophe can be stored as either kind.
-				string start=name.Split('\'')[0].TrimEnd();
-				return start=="" ? null : start.Replace("\\","\\\\").Replace("%","\\%").Replace("_","\\_");//else they stand for any text
-			}
 			if(birthdate.Year<1880) {//nobody is found by a birthday that is not known
 				return new List<long>();
 			}
@@ -204,10 +214,12 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 			email=email.TrimEnd();//blanks at the end do not count in the rule, and they do in the search
 			PatientSearch patientSearch=new PatientSearch { Email=email.Replace("\\","\\\\").Replace("%","\\%").Replace("_","\\_"),AllClinics=true,
 				IncludeInactive=true,IncludeArchived=true/*the deceased come with them*/,IncludeMerged=true,Limit=ROWS_MANY,Offset=0 };
+			return email=="" ? new List<Patient>() : ReadPatients(patientSearch);
+		}
+
+		///<summary>All that match, with what FindByEmail and FindByName say.</summary>
+		private static List<Patient> ReadPatients(PatientSearch patientSearch) {
 			List<Patient> listPatients=new List<Patient>();
-			if(email=="") {
-				return listPatients;
-			}
 			while(true) {
 				PatientSearchResult patientSearchResult=SetupListCalls.Send<PatientSearchResult>(new ApiCall(ApiOperations.SearchPatients) { Body=patientSearch }).Value!;
 				foreach(PatientSearchRow row in patientSearchResult.Items) {

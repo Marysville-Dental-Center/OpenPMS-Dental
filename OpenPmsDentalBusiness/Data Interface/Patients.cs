@@ -3811,6 +3811,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Patient>>(MethodBase.GetCurrentMethod(),lName,fName,PatNum);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Patients)) {//PLAIN-READS: the name, the status and the birth date only
+				return Api.PatientsArea.PatientSearches.FindByName(lName,fName).FindAll(x => x.PatNum!=PatNum);
+			}
 			string command=$@"SELECT * FROM patient
 				WHERE PatNum!={POut.Long(PatNum)}
 				AND PatStatus!={POut.Int((int)PatientStatus.Deleted)}

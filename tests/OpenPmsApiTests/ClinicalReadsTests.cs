@@ -442,6 +442,41 @@ namespace OpenPmsApi.Tests {
 			}
 		}
 
+		///<summary>For Add Family's question whether a patient may be there already: the whole last and first name, whatever the capitals, in every status but deleted, and not by the preferred name.</summary>
+		[TestMethod]
+		public void WhoHasTheSameName_IsTheSame_BothWays() {
+			(string lName,string fName,string preferred,PatientStatus patStatus,string birthdate)[] arrayPatients={ ("O'Sample","Ann","",PatientStatus.Patient,"1980-02-03"),("O'SAMPLE","ann","",PatientStatus.Archived,"0001-01-01"),
+				("O'Sampleton","Ann","",PatientStatus.Patient,"1980-02-03"),("O'Sample","Ann","",PatientStatus.Deleted,"1980-02-03"),("O'Sample","Annabel","Ann",PatientStatus.Patient,"1980-02-03") };
+			for(int i=0;i<arrayPatients.Length;i++) {
+				DataCore.NonQ("INSERT INTO patient (PatNum,LName,FName,Preferred,PatStatus,Birthdate,Guarantor,AddrNote,FamFinUrgNote) VALUES ("+(931+i)+",'"+POut.String(arrayPatients[i].lName)+"','"+arrayPatients[i].fName+"','"
+					+arrayPatients[i].preferred+"',"+(int)arrayPatients[i].patStatus+",'"+arrayPatients[i].birthdate+"',"+(931+i)+",'','')");
+			}
+			string Get() => string.Join(" | ",new[] { Patients.GetListByName("o'sample","Ann",0),Patients.GetListByName("O'Sample","Ann",931),Patients.GetListByName("O'Sample","Bea",0) }
+				.Select(x => string.Join(",",x.OrderBy(y => y.PatNum).Select(y => y.PatNum+" "+y.PatStatus+" "+y.Birthdate.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture)))));
+			try {
+				const string EXPECTED="931 Patient 1980-02-03,932 Archived 0001-01-01 | 932 Archived 0001-01-01 | ";
+				Assert.AreEqual(EXPECTED,Get());
+				AreaKit areaKit=MakeKit();
+				List<Patient> listPatients=Crud.PatientCrud.SelectMany("SELECT * FROM patient WHERE PatNum BETWEEN 931 AND 935 AND PatStatus!="+(int)PatientStatus.Deleted+" ORDER BY PatNum");
+				static bool IsStart(string? start,string name) => start==null || DatabaseText.StartsWith(name,start);
+				areaKit.Api.Serve(ApiOperations.SearchPatients,call => new JsonObject { ["Items"]=new JsonArray(listPatients.FindAll(x => IsStart((string?)call.Body["LName"],x.LName)
+						&& (IsStart((string?)call.Body["FName"],x.FName) || IsStart((string?)call.Body["FName"],x.Preferred)))
+					.Select(x => (JsonNode)new JsonObject { ["PatNum"]=x.PatNum,["LName"]=x.LName,["FName"]=x.FName,["Preferred"]=x.Preferred,["PatStatus"]=x.PatStatus.ToString(),
+						["Birthdate"]=x.Birthdate.Year<1880 ? null : x.Birthdate.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture),["ClinicNum"]=x.ClinicNum,["Guarantor"]=x.PatNum }).ToArray()),
+					["HasMore"]=false,["ServerDateTime"]="2026-03-04T10:00:00-08:00" });
+				ApiRouting.FuncIsReadRoutedOverride=x => true;
+				areaKit.TakeRequests();
+				using(DatabaseGuard.On()) {
+					Assert.AreEqual(EXPECTED,Get());
+				}
+				CollectionAssert.AreEqual(Enumerable.Repeat("POST /patients/Search",3).ToList(),areaKit.TakeRequests());
+			}
+			finally {
+				ApiRouting.FuncIsReadRoutedOverride=null;
+				DataCore.NonQ("DELETE FROM patient WHERE PatNum BETWEEN 931 AND 935");
+			}
+		}
+
 		///<summary>Each race with its name, and which of them is an ethnicity. While the service does not name them, that is not taken for no race.</summary>
 		[TestMethod]
 		public void RacesOfAPatient_AreTheSame_BothWays_AndAMissingNameIsRefused() {

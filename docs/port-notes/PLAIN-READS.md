@@ -302,6 +302,8 @@ The operations ask these rights, any one of which is enough. A user without them
 | The dates of the sheets after a refusal; a patient's sheets of today | `DocumentsRouteTests.TheDatesOfTheSheets_...`, `SheetRowsTests` in `tests/OpenPmsApiTests` |
 | The newest note, many notes in one question, deleted procedures, the order of each list | `tests/OpenPmsApiTests/ProcedureRowsTests.cs` |
 | An enrollment file's members: one question for a file, in parts for a long one, once more at Import, an answer without matches is refused | `tests/OpenPmsApiTests/MemberMatchesTests.cs` |
+| Who has the same name, for Add Family's question whether a patient may be there already (`searchPatients`): both ways, the questions counted. Without the right to see birth dates it asks for every patient of that name | `ClinicalReadsTests.WhoHasTheSameName_IsTheSame_BothWays` in `tests/OpenPmsApiTests` |
+| Add Family from its opening to the end of its Save, two people with insurance: no question to the database | `FamilyModuleTests.AddFamily_IsSavedWithItsInsurance_AndAsksTheDatabaseNothing` in `tests/OpenPmsApiTests` |
 | Ortho cases and their procedures: the questions counted, several procedures of several patients | `tests/OpenPmsApiTests/OrthoRowsTests.cs` |
 | `PatientData`: the questions counted, what stands on procedures in one, the history of the benefits, appointments that would be empty | `tests/OpenPmsApiTests/PatientDataTests.cs` |
 | Guardians, a super family, who was merged into whom, what stops a delete, a taken e-mail address | `tests/OpenPmsApiTests/FamilyRowsTests.cs`; the Family module's buttons `tests/OpenPmsApiTests/FamilyModuleTests.cs` |

@@ -2825,7 +2825,10 @@ namespace OpenPmsDental {
 			AddPatToList(textLName5.Text.Trim(),textFName5.Text.Trim(),textBirthdate5.Text,comboClinic5.ClinicNumSelected,listPatientsAdding);
 			for(int i=0;i<listPatientsAdding.Count;i++) {//Check all the patients that we're trying to add.
 				//get a list of all current patients that have the same name. PatNum here will be 0 which is fine.
-				List<Patient> listPatients = Patients.GetListByName(listPatientsAdding[i].LName,listPatientsAdding[i].FName,listPatientsAdding[i].PatNum);
+				List<Patient> listPatients=null;
+				if(!SetupListsL.TrySave(() => listPatients=Patients.GetListByName(listPatientsAdding[i].LName,listPatientsAdding[i].FName,listPatientsAdding[i].PatNum))) {
+					return;//nothing is saved, and why was shown
+				}
 				for(int j=0;j<listPatients.Count;j++) {
 					//If dates match or aren't entered there might be a duplicate patient.
 					if(listPatients[j].Birthdate==listPatientsAdding[i].Birthdate
@@ -3424,7 +3427,7 @@ namespace OpenPmsDental {
 			}
 			#endregion Send HL7 if Applicable
 			#region Insert HieQueue if Applicable
-			if(HieClinics.IsEnabled() && !isFamilyByApi) {
+			if(!isFamilyByApi && HieClinics.IsEnabled()) {//the API's save does it
 				for(int i=0;i<5;i++) {
 					if(patientArrayInFam[i]==null) {
 						continue;

@@ -780,6 +780,65 @@ namespace OpenPmsApi.Tests {
 		}
 		#endregion Asking and showing
 
+		#region Add Family
+		///<summary>Two people and their insurance, from the window's opening to its end: the names that are there already, the family in one save, the insurance in another. Everything is switched on, and
+		///no question goes to the database.</summary>
+		[TestMethod]
+		[Timeout(240000)]
+		public void AddFamily_IsSavedWithItsInsurance_AndAsksTheDatabaseNothing() {
+			List<string> listMessages=WindowRig.Run(() => {
+				ScratchDb.Connect(_dbName);
+				Cache.Refresh(InvalidType.AllLocal);
+				using PatientsKit patientsKit=new PatientsKit();
+				Security.CurUser=null;//the kit's is not in the database
+				Cache.Refresh(InvalidType.Security);
+				Security.CurUser=Userods.GetFirstOrDefault(x => !x.IsHidden);
+				Patient patientHead=PatientsKit.MakePatient(90);
+				Patient patientChild=PatientsKit.MakePatient(91);
+				patientHead.Guarantor=90;
+				patientChild.Guarantor=90;
+				List<JsonObject> listSearches=patientsKit.Serve(ApiOperations.SearchPatients,new JsonObject { ["Items"]=new JsonArray(new JsonObject { ["PatNum"]=17,["LName"]="Example",["FName"]="Robin",["PatStatus"]="Patient",
+					["Birthdate"]="1950-01-02",["Guarantor"]=17 }),["HasMore"]=false,["ServerDateTime"]="2026-03-04T10:00:00-08:00" });
+				List<JsonObject> listFamilies=patientsKit.Serve(ApiOperations.AddFamily,new JsonObject { ["Guarantor"]=90,["SuperFamily"]=null,
+					["Members"]=new JsonArray(PatientsKit.ToJson(patientHead),PatientsKit.ToJson(patientChild)) });
+				List<JsonObject> listCovers=patientsKit.Serve(ApiOperations.CoverPatients,JsonNode.Parse(
+					"{\"CarrierNum\":3,\"InsSubNum\":7,\"IsCarrierCreated\":true,\"IsInsSubCreated\":true,\"IsPlanCreated\":true,\"PatPlanNums\":[31,32],\"PlanNum\":5}"));
+				ApiRouting.FuncIsRoutedOverride=x => true;
+				ApiRouting.FuncIsReadRoutedOverride=x => true;
+				try {
+					using DatabaseGuard.Scope scope=DatabaseGuard.On();
+					FrmPatientAddAll frmPatientAddAll=new FrmPatientAddAll();
+					T Get<T>(string name) => (T)frmPatientAddAll.FindName(name);
+					void Type(string name,string text) => Get<WpfControls.UI.TextBox>(name).Text=text;
+					void TypeDate(string name,DateTime date) => Get<WpfControls.UI.TextVDate>(name).Text=date.ToShortDateString();
+					WpfGalleryKit.RaiseLoad(frmPatientAddAll);
+					Type("textLName1","Example");
+					Type("textFName1","Robin");
+					TypeDate("textBirthdate1",new DateTime(1986,5,6));
+					Type("textLName2","Example");
+					Type("textFName2","Kim");
+					TypeDate("textBirthdate2",new DateTime(2018,5,6));
+					Get<WpfControls.UI.ComboBox>("comboSubscriber1").SelectedIndex=1;
+					Type("textSubscriberID1","EX-555");
+					Type("textCarrier1","Example Family Plan");
+					Get<WpfControls.UI.CheckBox>("checkInsOne1").Checked=true;
+					Get<WpfControls.UI.CheckBox>("checkInsOne2").Checked=true;
+					typeof(FrmPatientAddAll).GetMethod("butSave_Click",BindingFlags.Instance|BindingFlags.NonPublic)!.Invoke(frmPatientAddAll,new object[] { frmPatientAddAll,EventArgs.Empty });
+					Assert.AreEqual("",string.Join("\n",scope.Refusals.Where(x => !x.Contains(nameof(FakeDatabaseRows),StringComparison.Ordinal))),"But for the stand-in, which makes its rows of the scratch database.");
+					Assert.AreEqual((true,90L),(frmPatientAddAll.IsDialogOK,frmPatientAddAll.PatNumSelected));
+				}
+				finally {
+					ApiRouting.FuncIsReadRoutedOverride=null;
+				}
+				Assert.AreEqual("Robin,Kim",string.Join(",",listSearches.Select(x => (string?)x["FName"])));
+				Assert.AreEqual("Robin,Kim",string.Join(",",listFamilies.Single()["Members"]!.AsArray().Select(x => (string?)x!["FName"])));
+				Assert.AreEqual((90L,2),((long)listCovers.Single()["Subscriber"]!,listCovers.Single()["Patients"]!.AsArray().Count));
+			});
+			Assert.AreEqual(1,listMessages.Count,string.Join(" | ",listMessages));
+			StringAssert.Contains(listMessages[0],"Done");
+		}
+		#endregion Add Family
+
 		#region The module's own faults (port note, part D), with the database
 		///<summary>D2: it was dropped by what was read for the patient before, so the message came when staff left the patient, and until then both were shown.</summary>
 		[TestMethod]
