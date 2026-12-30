@@ -20,7 +20,7 @@ closes itself in Load, under .NET 10. The number is kept in the list, struck.
 
 ## Release notes
 
-In [the next version's release notes](../release-notes/next.md), "Insurance and fees: copies, global updates and appointments".
+In [the next version's release notes](../release-notes/next.md), "Insurance plans and fees".
 
 ## Tests
 

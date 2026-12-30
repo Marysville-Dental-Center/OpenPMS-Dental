@@ -95,7 +95,7 @@ ReportTests 54, S3aM1Tests 68, StatementTests 15 (1 skipped), UiRefreshTests 476
 
 ## Release notes
 
-In [the next version's release notes](../release-notes/next.md), "Payments, deposits and payment plans".
+In [the next version's release notes](../release-notes/next.md), "Account, statements and card payments".
 
 ## New texts
 

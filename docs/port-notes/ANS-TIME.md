@@ -74,4 +74,4 @@ databases, and that suite's count is from the full build and run after it.
 
 ## Release notes
 
-In [the next version's release notes](../release-notes/next.md), "Time cards and accounting: who may change what".
+In [the next version's release notes](../release-notes/next.md), "Who may do what, and rules" and "Manage: time cards, supplies, reports".

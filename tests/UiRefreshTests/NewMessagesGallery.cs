@@ -1,4 +1,4 @@
-// The pictures of the questions and messages that are new with the reads and saves through the OpenPMS API (docs/release-notes/next.md, "Fixes") and stand in no other gallery, at 100% and 150%. Opt-in:
+// The pictures of the questions and messages that are new with the reads and saves through the OpenPMS API (docs/release-notes/next.md, "What changes for everybody") and stand in no other gallery, at 100% and 150%. Opt-in:
 // OPMS_NEW_MESSAGES_GALLERY names the folder. Synthetic data only. A text that its window puts together itself is written here once more; TheTexts_AreThePrograms finds each part of it in the program.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable

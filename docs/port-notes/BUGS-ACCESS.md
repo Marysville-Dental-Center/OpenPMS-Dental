@@ -117,4 +117,4 @@ Tests: `AccessProviderClinicTests` (`Clinics_...`, `RecordNames_...`, `DatabaseM
 
 ## Release notes
 
-In [the next version's release notes](../release-notes/next.md), "Signing in, users and security".
+In [the next version's release notes](../release-notes/next.md), "Who may do what, and rules" and "Setup and the program itself".

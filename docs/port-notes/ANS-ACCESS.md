@@ -122,4 +122,4 @@ user is told which procedures are not in the chart and why, in the words the pro
 
 ## Release notes
 
-In [the next version's release notes](../release-notes/next.md), "Signing in: start passwords, badges and old Audit Trail entries" and "Who may do what, and rules".
+In [the next version's release notes](../release-notes/next.md), "You sign in with your Windows account" and "Who may do what, and rules".

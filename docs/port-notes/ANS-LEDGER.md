@@ -73,7 +73,7 @@ DbGrantsTests 2 (1 skipped), FB2Tests 421 (2 skipped), ForkMigrationTests 164 (2
 
 ## Release notes
 
-In [the next version's release notes](../release-notes/next.md), "Card payments: voids, approvals and declines".
+In [the next version's release notes](../release-notes/next.md), "Account and card payments" and "The update".
 
 ## New texts
 

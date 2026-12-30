@@ -79,4 +79,4 @@ Tests that read the pages' source look for the new lines: `EditedPrefs.Update...
 
 ## Release notes
 
-In [the next version's release notes](../release-notes/next.md), "Setup, Preferences".
+In [the next version's release notes](../release-notes/next.md), "Main window and Setup" and "Setup and the program itself".
