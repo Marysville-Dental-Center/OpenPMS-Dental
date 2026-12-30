@@ -8,7 +8,7 @@ Everything comes from this checkout; there is no way to give the script a databa
 
   1. makes a scratch database of its own on the local MariaDB (synth_trial_<time>_<process>_<random>);
   2. loads db\init\new-database.sql, fills it with tools\SyntheticData (the fill command), then runs practice.sql, old-rows.sql, column-rows.sql and read-rows.sql;
-  3. with -WithHl7, switches on one HL7 interface, with its folders inside -TrialFolder;
+  3. with -WithHl7, switches on one HL7 interface, with its folders inside -TrialFolder; then runs left-out-rows.sql;
   4. checks that every outside connection is off, and stops here when one is not;
   5. writes the mark openpms_trial_start (SchemaCommit, Seed, MadeOn) and the dump;
   6. says how many rows each table has, and which tables that the program writes are empty;
@@ -170,6 +170,9 @@ INSERT INTO hl7def (HL7DefNum,Description,ModeTx,IncomingFolder,OutgoingFolder,I
 VALUES (6000001,'HL7 version 2.6',0,'$folder\\hl7\\in','$folder\\hl7\\out','','','|','^','&','~','\\',1,'HL7v2_6','26.2.0.0',1,'The trial''s own','','',3,1,1,'','','');
 "@)
 	}
+
+	Write-Host 'left-out-rows.sql'
+	Invoke-SqlFile (Join-Path $PSScriptRoot 'left-out-rows.sql')
 
 	$checks=[IO.File]::ReadAllText((Join-Path $PSScriptRoot 'outside-connections.sql'))
 	$allowed=if($WithHl7){ $TrialFolder.Replace('\','\\')+'\\hl7\\' }else{ '' }
