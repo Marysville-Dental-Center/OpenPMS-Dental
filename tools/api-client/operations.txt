@@ -1529,6 +1529,7 @@ getTreatPlanEdit
 listCareCreditMerchants
 # The credentials of one program link for one call that this computer makes itself (a card terminal, a viewer).
 showProgramLinkCredentials
+callPhoneNumber
 # The time clock's screens: every employee's state, one employee's time card, and the time cards of a pay period (docs/specs/api-accounting-time-supplies.md).
 listClockStates
 getClockEventTimecard

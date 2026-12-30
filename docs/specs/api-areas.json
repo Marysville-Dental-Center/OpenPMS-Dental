@@ -1907,6 +1907,7 @@
       "jobs": [],
       "saves": [],
       "reads": [
+        "callPhoneNumber",
         "cancelPostcardOrder",
         "cancelQuickBooksOnlineSignIn",
         "checkPostcardRecipients",

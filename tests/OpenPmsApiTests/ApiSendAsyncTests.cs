@@ -97,7 +97,7 @@ namespace OpenPmsApi.Tests {
 			outcome=AssertSameBothWays("never repeated, although the call allows it",TestOperations.CreateItemOnce,() => new[] { ScriptedAnswer.Fail(),answerItem },x => x.IsRetryAllowed=true);
 			StringAssert.Contains(outcome,"requests=1;");
 			foreach(ApiOperation apiOperation in new[] { ApiOperations.RequestPdmpReport,ApiOperations.OpenPdmpReport,ApiOperations.OpenPostcardDesign,ApiOperations.TestPostcardAccount,ApiOperations.OpenErxPage,
-				ApiOperations.RegisterErxClinic,ApiOperations.TestErxClinic,ApiOperations.CheckPostalAddress,ApiOperations.TestPostalAddressCheck })
+				ApiOperations.RegisterErxClinic,ApiOperations.TestErxClinic,ApiOperations.CheckPostalAddress,ApiOperations.TestPostalAddressCheck,ApiOperations.CallPhoneNumber })
 			{
 				Assert.IsTrue(apiOperation.IsNeverRepeated && apiOperation.TakesIdempotencyKey,apiOperation.OperationId);
 			}

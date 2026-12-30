@@ -384,7 +384,7 @@ namespace OpenPmsApi.Tests {
 			B.Program program=AddLink(B.ProgramName.DentalTekSmartOfficePhone,ProgramLinkSecrets.DescDentalTekApiToken);
 			string result="Placed";
 			List<string> listBodies=new List<string>();
-			_kit.Api.Serve(PhoneCallCalls.CallPhoneNumber,call => {
+			_kit.Api.Serve(ApiOperations.CallPhoneNumber,call => {
 				listBodies.Add(call.Body.ToJsonString());
 				return new JsonObject { ["Result"]=result };
 			});
@@ -398,7 +398,7 @@ namespace OpenPmsApi.Tests {
 				Assert.AreEqual("",dialedHere);
 				StringAssert.Contains(told,"a phone may have rung already");
 			}
-			void Refuse(int status,string code) => _kit.Api.Serve(PhoneCallCalls.CallPhoneNumber,call => throw new FakeSetupListsApi.Refusal(status,code,"In the server's words."));
+			void Refuse(int status,string code) => _kit.Api.Serve(ApiOperations.CallPhoneNumber,call => throw new FakeSetupListsApi.Refusal(status,code,"In the server's words."));
 			Refuse(409,PhoneCallCalls.CodeByWindowsUser);
 			Assert.AreEqual(("''",""),Click(program));
 			Refuse(409,PhoneCallCalls.CodeByLocalToken);
@@ -421,7 +421,7 @@ namespace OpenPmsApi.Tests {
 			AddLink(B.ProgramName.DentalTekSmartOfficePhone,ProgramLinkSecrets.DescDentalTekApiToken);
 			using System.Threading.ManualResetEventSlim manualResetEventSlim=new System.Threading.ManualResetEventSlim(false);
 			using System.Threading.CountdownEvent countdownEvent=new System.Threading.CountdownEvent(2);
-			_kit.Api.Serve(PhoneCallCalls.CallPhoneNumber,call => {
+			_kit.Api.Serve(ApiOperations.CallPhoneNumber,call => {
 				manualResetEventSlim.Wait(TimeSpan.FromSeconds(30));
 				countdownEvent.Signal();
 				return new JsonObject { ["Result"]="Placed" };

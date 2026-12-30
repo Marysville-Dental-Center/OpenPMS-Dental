@@ -63,7 +63,8 @@ LIST_CLASSES = {"ReferenceProgramSetting": ("ForkSetting", "forksetting"), "Refe
 ENUM_TEXTS = {"ClinicPref.PrefName": "PrefName"}
 # What the transport never sends a second time by itself, although it takes an Idempotency-Key: each asks somebody outside the practice, and its specification says that the same request sent
 # again is not answered from what is kept (a query that a state keeps on record, a new design at the vendor, another sign-in), or that it is sent once.
-NEVER_REPEATED = ("requestPdmpReport", "openPdmpReport", "openPostcardDesign", "testPostcardAccount", "openErxPage", "registerErxClinic", "testErxClinic", "checkPostalAddress", "testPostalAddressCheck")
+NEVER_REPEATED = ("requestPdmpReport", "openPdmpReport", "openPostcardDesign", "testPostcardAccount", "openErxPage", "registerErxClinic", "testErxClinic", "checkPostalAddress", "testPostalAddressCheck",
+                  "callPhoneNumber")
 # The numbers of an enum that is Windows' own (System.Windows.Forms.HorizontalAlignment), which the specification names only.
 ENUM_NUMBERS = {"SheetFieldDef.TextAlign": {"Left": 0, "Center": 2, "Right": 1}}
 
