@@ -557,14 +557,14 @@ INSERT INTO deposit (DepositNum,DateDeposit,BankAccountInfo,Amount,Memo,Batch,De
 				ApiOperations.GetSupplyMaterials,ApiOperations.ListSupplyProcPendingsShown,ApiOperations.ListDispSuppliesShown,ApiOperations.ListAccountChoices,
 				ApiOperations.GetAccountRegister,ApiOperations.GetNextCheckNumber,ApiOperations.GetTransactionEdit,ApiOperations.GetTransactionInvoice,ApiOperations.ListReconcilesShown,ApiOperations.GetReconcileEdit,
 				ApiOperations.GetClockEventTimecard,ApiOperations.ListTimeCardsManaged,ApiOperations.ListClockStates,ApiRowTables.Get<ClockEvent>().List!,
-				ApiRowTables.Get<EobAttach>().Get!,ApiRowTables.Get<RefAttach>().List!,ApiRowTables.Get<SigMessage>().List!,ApiOperations.ListPatientsForDemandForce,ApiOperations.ListTrophyFoldersInUse,ApiOperations.GetEmailMessage,ApiOperations.ListEmailAttaches,ApiOperations.ListCreditCards,ApiRowTables.Get<Appointment>().List!,ApiRowTables.Get<OpenPmsDentalBusiness.Recall>().List!,//MessageReadTests, AppointmentListsRestTests
+				ApiRowTables.Get<RefAttach>().List!,ApiRowTables.Get<SigMessage>().List!,ApiOperations.ListPatientsForDemandForce,ApiOperations.ListTrophyFoldersInUse,ApiOperations.GetEmailMessage,ApiOperations.ListEmailAttaches,ApiOperations.ListCreditCards,ApiRowTables.Get<Appointment>().List!,ApiRowTables.Get<OpenPmsDentalBusiness.Recall>().List!,//MessageReadTests, AppointmentListsRestTests
 				ApiOperations.GetAccountModule };//the last is only timed
 			//The reports' answers: BPROCTests, ReportsByApi*DbTests; that the windows ask the service and show its answer is tried here with Adjustments and Referred Procedure Tracking
 			string[] arrayReportsElsewhere=ReportReads.Get().Select(x => x.Name).Where(x => x!=ReportReads.ADJUSTMENTS && x!=ReportReads.REFERRED).ToArray();
 			return ReadLists.All.Where(x => !x.Operations.Intersect(arrayOperationsElsewhere).Any() && !arrayReportsElsewhere.Contains(x.Name)
 				&& !x.Name.StartsWith("Setup, ",StringComparison.Ordinal)//the answers for the setup windows and lists: SetupReadsTests and ListReadsTests
 				&& !x.Name.StartsWith("Clinical, ",StringComparison.Ordinal)//ClinicalReadsTests
-				&& !PaymentTrialReads.Get().Any(y => y.Name==x.Name)//LedgerListsTests
+				&& (x.Name==PaymentTrialReads.EOBS || !PaymentTrialReads.Get().Any(y => y.Name==x.Name))//LedgerListsTests, EobWindowTests
 				&& !AppointmentWindowReads.Get().Any(y => y.Name==x.Name)).ToList();//those for the windows of appointments: AppointmentEditTests, AppointmentListsTests and ScheduleWindowTests
 		}
 

@@ -164,7 +164,7 @@ namespace ImagingTests {
 		[TestMethod]
 		public void PreAuthEobDeleteHelper_SameChecksAndMessagesAsEditPreAuth() {
 			string helper=MethodBody(Read("OpenPmsDental","Logic","ClaimL.cs"),"public static bool TryDeletePreAuthEobs(Claim claim)");
-			Assert.IsTrue(Regex.IsMatch(helper,@"EobAttaches\.GetForClaimDelete\(claim\);\s*if\(listEobAttaches\.Count==0\) \{\s*return true;"),
+			Assert.IsTrue(Regex.IsMatch(helper,@"EobAttaches\.GetForClaimDelete\(claim\);[\s\S]{0,200}?return false;\s*\}\s*if\(listEobAttaches\.Count==0\) \{\s*return true;"),
 				"Any other claim, and a preauth with no EOBs, goes ahead at once.");
 			AssertBefore(helper,"if(listEobAttaches.Count==0) {","if(!EobAttaches.IsAuthorizedToDeleteWithPreAuth(listEobAttaches)) {");
 			AssertBefore(helper,"if(!EobAttaches.IsAuthorizedToDeleteWithPreAuth(listEobAttaches)) {","MessageBoxButtons.OKCancel)!=DialogResult.OK)");
