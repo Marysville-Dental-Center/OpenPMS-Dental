@@ -55,6 +55,12 @@ namespace OpenPmsApi.Tests {
 					+"),(902,901,1,'C2','CPT','Tobacco','2026-03-05',"+(int)InterventionCodeSet.TobaccoCessation+")",
 				"INSERT INTO encounter (EncounterNum,PatNum,ProvNum,CodeValue,CodeSystem,Note,DateEncounter) VALUES (901,901,1,'E2','CPT','Later','2026-04-05'),(902,901,1,'E1','CPT','Earlier','2026-03-04')",
 				"INSERT INTO cpt (CptCode,Description) VALUES ('C1','Name of C1'),('E1','Name of E1')",
+				"INSERT INTO vitalsign (VitalsignNum,PatNum,Height,Weight,DateTaken,Documentation,EhrNotPerformedNum,PregDiseaseNum) VALUES (901,901,64.5,150,'2026-02-01','Later',0,0),(902,901,64,149,'2026-01-01','Earlier',901,901),"
+					+"(903,902,60,140,'2026-01-01','Other patient',0,0)",
+				"INSERT INTO ehrnotperformed (EhrNotPerformedNum,PatNum,ProvNum,CodeValue,CodeSystem,CodeValueReason,CodeSystemReason,Note,DateEntry) VALUES (901,901,1,'N1','CPT','R1','SNOMEDCT','Not now','2026-01-01')",
+				"INSERT INTO ehrmeasureevent (EhrMeasureEventNum,DateTEvent,EventType,PatNum,MoreInfo,CodeValueEvent,CodeSystemEvent,CodeValueResult,CodeSystemResult) VALUES (901,'2026-02-03 10:00:00',"
+					+(int)EhrMeasureEventType.TobaccoUseAssessed+",901,'Later','','','',''),(902,'2026-01-03 10:00:00',"+(int)EhrMeasureEventType.TobaccoUseAssessed+",901,'Earlier','','','',''),(903,'2026-01-03 10:00:00',"
+					+(int)EhrMeasureEventType.CurrentMedsDocumented+",901,'Another kind','','','','')",
 				"INSERT INTO familyhealth (FamilyHealthNum,PatNum,Relationship,DiseaseDefNum,PersonName) VALUES (901,901,0,1,'Pat Sampleton')",
 				"INSERT INTO popup (PopupNum,PatNum,Description,PopupLevel,DateTimeEntry,IsArchived,PopupNumArchive,DateTimeDisabled) VALUES (901,901,'For Ann',0,'2026-03-04 10:00:00',0,0,'0001-01-01'),"
 					+"(902,902,'For the family',1,'2026-03-04 10:00:00',0,0,'0001-01-01'),(903,902,'For Ben',0,'2026-03-04 10:00:00',0,0,'0001-01-01'),(904,903,'For the other family',1,'2026-03-04 10:00:00',0,0,'0001-01-01'),"
@@ -118,6 +124,9 @@ namespace OpenPmsApi.Tests {
 			Store(Crud.RxPatCrud.SelectMany("SELECT * FROM rxpat"));
 			Store(Crud.InterventionCrud.SelectMany("SELECT * FROM intervention"),x => x.CodeValue);
 			Store(Crud.EncounterCrud.SelectMany("SELECT * FROM encounter"),x => x.CodeValue);
+			Store(Crud.VitalsignCrud.SelectMany("SELECT * FROM vitalsign"));
+			Store(Crud.EhrNotPerformedCrud.SelectMany("SELECT * FROM ehrnotperformed"));
+			Store(Crud.EhrMeasureEventCrud.SelectMany("SELECT * FROM ehrmeasureevent"));
 			Store(Crud.FamilyHealthCrud.SelectMany("SELECT * FROM familyhealth"));
 			return areaKit;
 		}
@@ -163,6 +172,14 @@ namespace OpenPmsApi.Tests {
 			("encounters",2,() => Show(Encounters.Refresh(901))),
 			("interventions with the names of their codes",2,() => string.Join("\n",CodedRows.GetInterventions(901).Select(x => x.Row.InterventionNum+" "+(x.Name??"no name")))),
 			("encounters with the names of their codes",2,() => string.Join("\n",CodedRows.GetEncounters(901).Select(x => x.Row.EncounterNum+" "+(x.Name??"no name")))),
+			("vital signs, by day",2,() => Show(Vitalsigns.Refresh(901))),
+			("one exam",1,() => Show(new List<Vitalsign> { Vitalsigns.GetOne(902) })),
+			("the exam of a reason why not",1,() => Show(new List<Vitalsign> { Vitalsigns.GetFromEhrNotPerformedNum(901) })),
+			("the exams of a pregnancy",1,() => Show(Vitalsigns.GetListFromPregDiseaseNum(901))),
+			("one reason why not",1,() => Show(new List<EhrNotPerformed> { EhrNotPerformeds.GetOne(901) })),
+			("one problem",1,() => Show(new List<Disease> { Diseases.GetOne(901) })),
+			("one prescription",1,() => Show(new List<RxPat> { RxPats.GetRx(901) })),
+			("assessments of tobacco use, by time",2,() => Show(EhrMeasureEvents.RefreshByType(901,EhrMeasureEventType.TobaccoUseAssessed))),
 			("family health",1,() => Show(FamilyHealths.GetFamilyHealthForPat(901))),
 		};
 
@@ -186,7 +203,7 @@ namespace OpenPmsApi.Tests {
 		public void AnAllergyKnownByItsUnii_IsFoundBothWays() {
 			DataCore.NonQ("INSERT INTO allergydef (Description,IsHidden,SnomedType,MedicationNum,UniiCode) VALUES ('Example peanut',0,0,0,'TESTUNII09')");
 			AllergyDef allergyDefNew=new AllergyDef { Description="Example groundnut",UniiCode="TESTUNII09",IsNew=true };
-			string Find() => AllergyDefs.GetOtherNameByUnii(allergyDefNew,new List<AllergyDef>(),new List<AllergyDef>())?.Description??"";
+			string Find() => AllergyDefs.GetOtherNameByUnii(allergyDefNew,new List<AllergyDef>(),new List<AllergyDef>(),AllergyDefs.GetAll(includeHidden:true))?.Description??"";
 			try {
 				Assert.IsFalse(ClinicalCalls.IsOn());
 				Assert.AreEqual("Example peanut",Find());

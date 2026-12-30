@@ -4,6 +4,8 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Data;
 using System.Reflection;
+using OpenPmsDentalBusiness.Api.Rows;
+using System.Linq;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -89,6 +91,9 @@ namespace OpenPmsDentalBusiness{
 		public static DateTime GetLastEditDateTimeForPopup(long popupNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<DateTime>(MethodBase.GetCurrentMethod(),popupNum);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Patients)) {//READS-CLINICAL
+				return popupNum<=0 ? DateTime.MinValue : ApiRows.List(new PopupFilter { PopupNumArchive=popupNum }).Select(x => x.DateTimeEntry).DefaultIfEmpty(DateTime.MinValue).Max();
 			}
 			string command="SELECT DateTimeEntry FROM popup"
 				+" WHERE PopupNumArchive = "+POut.Long(popupNum)

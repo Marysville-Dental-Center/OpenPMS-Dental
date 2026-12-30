@@ -92,9 +92,17 @@ namespace OpenPmsDentalBusiness{
 			if(!IsUnii(uniiCode)) {
 				return null;
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-CLINICAL
+				return FindByUnii(ApiRows.List<AllergyDef>(),uniiCode,description);
+			}
 			string command="SELECT * FROM allergydef WHERE UniiCode='"+POut.String(uniiCode)+"' ORDER BY IsHidden,AllergyDefNum";
-			List<AllergyDef> listAllergyDefs=Crud.AllergyDefCrud.SelectMany(command);
-			return listAllergyDefs.Find(x => IsSameName(x.Description,description))??listAllergyDefs.FirstOrDefault();
+			return FindByUnii(Crud.AllergyDefCrud.SelectMany(command),uniiCode,description);
+		}
+
+		private static AllergyDef FindByUnii(List<AllergyDef> listAllergyDefs,string uniiCode,string description) {
+			List<AllergyDef> listSame=!IsUnii(uniiCode) ? new List<AllergyDef>() : listAllergyDefs.Where(x => string.Equals((x.UniiCode??"").Trim(),uniiCode,StringComparison.OrdinalIgnoreCase))
+				.OrderBy(x => x.IsHidden).ThenBy(x => x.AllergyDefNum).ToList();
+			return listSame.Find(x => IsSameName(x.Description,description))??listSame.FirstOrDefault();
 		}
 
 		///<summary>The definition that an allergy of a received record goes on: that of its medication, else that of its UNII, else that of its name.  Null when one has to be made.</summary>
@@ -107,8 +115,8 @@ namespace OpenPmsDentalBusiness{
 
 		///<summary>The definition that an allergy of a received record is taken for by its UNII alone, although it has another name there: the user has to see both names, because a wrong UNII at a definition would
 		///put the allergy down as another substance.  Null when it is found in another way, or not at all.  listAllergyDefsPatient: those of the patient's allergies.  listAllergyDefsBefore: the new ones that are
-		///saved before this one.</summary>
-		public static AllergyDef GetOtherNameByUnii(AllergyDef allergyDefNew,List<AllergyDef> listAllergyDefsPatient,List<AllergyDef> listAllergyDefsBefore) {
+		///saved before this one.  listAllergyDefsAll: the practice's, the hidden ones too, which the window has: nothing is read for a row.</summary>
+		public static AllergyDef GetOtherNameByUnii(AllergyDef allergyDefNew,List<AllergyDef> listAllergyDefsPatient,List<AllergyDef> listAllergyDefsBefore,List<AllergyDef> listAllergyDefsAll) {
 			Meth.NoCheckMiddleTierRole();
 			if(!IsUnii(allergyDefNew.UniiCode)) {
 				return null;
@@ -121,15 +129,15 @@ namespace OpenPmsDentalBusiness{
 			if(allergyDef!=null) {
 				return allergyDef;
 			}
-			if(GetAllergyDefFromMedication(allergyDefNew.MedicationNum)!=null) {
+			if(allergyDefNew.MedicationNum!=0 && listAllergyDefsAll.Exists(x => x.MedicationNum==allergyDefNew.MedicationNum)) {
 				return null;
 			}
-			allergyDef=GetByUnii(allergyDefNew.UniiCode,allergyDefNew.Description);
+			allergyDef=FindByUnii(listAllergyDefsAll,allergyDefNew.UniiCode,allergyDefNew.Description);
 			if(allergyDef==null) {//One that is made with its UNII on the way, if none has its medication.
 				if(listAllergyDefsBefore.Exists(x => IsSameMedicationOrName(x,allergyDefNew))) {
 					return null;
 				}
-				allergyDef=listAllergyDefsBefore.Find(x => x.MedicationNum==0 && IsSameUnii(x,allergyDefNew) && GetForName(x.Description)==null);
+				allergyDef=listAllergyDefsBefore.Find(x => x.MedicationNum==0 && IsSameUnii(x,allergyDefNew) && !listAllergyDefsAll.Exists(y => !string.IsNullOrWhiteSpace(x.Description) && DatabaseText.IsSame(y.Description,x.Description.Trim())));
 			}
 			return allergyDef==null || IsSameName(allergyDef.Description,allergyDefNew.Description) ? null : allergyDef;
 		}

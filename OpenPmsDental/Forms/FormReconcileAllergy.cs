@@ -202,7 +202,7 @@ namespace OpenPmsDental {
 		///<summary>What the row of an incoming allergy shows: its name in the document, and the name in the practice's list too when it is found there by its UNII alone.</summary>
 		private string GetDescription(AllergyDef allergyDefNew,List<AllergyDef> listAllergyDefsBefore) {
 			string description=allergyDefNew.Description??"";
-			AllergyDef allergyDef=AllergyDefs.GetOtherNameByUnii(allergyDefNew,_listAllergyDefs,listAllergyDefsBefore);
+			AllergyDef allergyDef=AllergyDefs.GetOtherNameByUnii(allergyDefNew,_listAllergyDefs,listAllergyDefsBefore,_listAllergyDefsAll);
 			if(allergyDef!=null) {
 				description+="\r\n"+Lan.g(this,"In your list of allergies:")+" "+allergyDef.Description;
 			}

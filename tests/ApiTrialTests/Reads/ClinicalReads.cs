@@ -34,6 +34,23 @@ namespace ApiTrialTests.Reads {
 			yield return new ReadTrial(NAME+"radiology orders of the user") { Covers=new[] { "RadiologyOrderList.Get" },Operations=new[] { ApiOperations.ListRadiologyOrders },
 				Cases=_ => new[] { new ReadCase("the user's",() => ShowOrders(RadiologyOrderList.Get(Security.CurUser.ProvNum))) { Rules=new ReadRules { Keys={ [ReadResult.NAME]="ProcNum" },
 					OrderColumns={ [ReadResult.NAME]="AptDateTime" } } } } };
+			yield return MakeOfPatient<Vitalsign>("vital signs","vitalsign",new[] { "Vitalsigns.Refresh" },("all",x => Vitalsigns.Refresh(x)));
+			yield return MakeOfPatient<EhrMeasureEvent>("measure events","ehrmeasureevent",new[] { "EhrMeasureEvents.RefreshByType" },("tobacco use",x => EhrMeasureEvents.RefreshByType(x,EhrMeasureEventType.TobaccoUseAssessed)),
+				("medications documented",x => EhrMeasureEvents.RefreshByType(x,EhrMeasureEventType.CurrentMedsDocumented)));
+			yield return MakeOne<Vitalsign>("one exam of vital signs","vitalsign","VitalsignNum",new[] { "Vitalsigns.GetOne" },("",x => Vitalsigns.GetOne(x)));
+			yield return MakeOne<EhrNotPerformed>("one reason why something was not done","ehrnotperformed","EhrNotPerformedNum",new[] { "EhrNotPerformeds.GetOne" },("",x => EhrNotPerformeds.GetOne(x)));
+			yield return MakeOne<Disease>("one problem","disease","DiseaseNum",new[] { "Diseases.GetOne" },("",x => Diseases.GetOne(x)));
+			yield return MakeOne<RxPat>("one prescription","rxpat","RxNum",new[] { "RxPats.GetRx" },("",x => RxPats.GetRx(x)));
+			yield return new ReadTrial(NAME+"what an exam of vital signs belongs to") { Covers=new[] { "Vitalsigns.GetFromEhrNotPerformedNum","Vitalsigns.GetListFromPregDiseaseNum" },
+				Operations=new[] { ApiRowTables.Get<Vitalsign>().List! },Rights=new[] { EnumPermType.ChartModule },
+				Cases=x => x.GetNums("SELECT EhrNotPerformedNum FROM ehrnotperformed ORDER BY EhrNotPerformedNum LIMIT 3").Append(0)
+					.Select(y => new ReadCase("EhrNotPerformedNum "+y,() => FamilyReads.MakeRows("Exams",new[] { Vitalsigns.GetFromEhrNotPerformedNum(y) })))
+					.Concat(x.GetNums("SELECT DiseaseNum FROM disease ORDER BY DiseaseNum LIMIT 3").Select(y => new ReadCase("DiseaseNum "+y,() => FamilyReads.MakeRows("Exams",Vitalsigns.GetListFromPregDiseaseNum(y))))) };
+			yield return new ReadTrial(NAME+"when a pop-up was changed last") { Covers=new[] { "Popups.GetLastEditDateTimeForPopup" },Operations=new[] { ApiRowTables.Get<Popup>().List! },
+				Cases=x => x.GetNums("SELECT PopupNum FROM popup WHERE PopupNumArchive=0 ORDER BY PopupNum LIMIT 5").Select(y => new ReadCase("PopupNum "+y,() => ReadResult.ToText(Popups.GetLastEditDateTimeForPopup(y)))) };
+			yield return new ReadTrial(NAME+"an allergy's definition by its UNII") { Covers=new[] { "AllergyDefs.GetByUnii" },Operations=new[] { ApiRowTables.Get<AllergyDef>().List! },
+				Cases=x => x.GetNums("SELECT AllergyDefNum FROM allergydef WHERE UniiCode!='' ORDER BY AllergyDefNum LIMIT 3").Select(y => AllergyDefs.GetOne(y).UniiCode).Append("TESTUNII09").Distinct()
+					.Select(y => new ReadCase("UniiCode "+y,() => FamilyReads.MakeRows("Definitions",new[] { AllergyDefs.GetByUnii(y,"") }))) };
 			yield return MakeCoded("interventions with the names of their codes","intervention","CodedRows.GetInterventions",ApiRowTables.Get<Intervention>().List!,x => ShowCoded(CodedRows.GetInterventions(x),y => y.InterventionNum));
 			yield return MakeCoded("encounters with the names of their codes","encounter","CodedRows.GetEncounters",ApiRowTables.Get<Encounter>().List!,x => ShowCoded(CodedRows.GetEncounters(x),y => y.EncounterNum));
 			yield return new ReadTrial(NAME+"Medical, a patient as the window shows them") { Operations=new[] { ApiOperations.GetMedicalHistory },Rights=new[] { EnumPermType.ChartModule },Writes=new[] { EnumPermType.MedicalInfoViewed },
@@ -237,6 +254,15 @@ namespace ApiTrialTests.Reads {
 					.SelectMany(patNum => arrayQuestions.Select(y => new ReadCase(y.name+", PatNum "+patNum,() => y.func(patNum)) { Rules=new ReadRules { ColumnsLeftOut=apiRowTable.NotServed.Keys.ToList(),
 						TablesWithoutOrder=typeof(T)==typeof(Encounter) ? Array.Empty<string>() : new[] { ReadResult.NAME },
 						OrderColumns={ [ReadResult.NAME]=typeof(T)==typeof(Encounter) ? nameof(Encounter.DateEncounter) : "" } } })) };
+		}
+
+		///<summary>The first and the last few of the table, and a number that no row has.</summary>
+		private static ReadTrial MakeOne<T>(string name,string table,string key,string[] arrayCovers,(string name,Func<long,T?> func) question) where T:TableBase {
+			ApiRowTable apiRowTable=ApiRowTables.Get<T>();
+			return new ReadTrial(NAME+name) { Covers=arrayCovers,Operations=new[] { apiRowTable.Get! },
+				Rights=(apiRowTable.Get!.Permission??"").Split(new[] { ',','|',' ' },StringSplitOptions.RemoveEmptyEntries).Select(x => Enum.Parse<EnumPermType>(x)).ToArray(),
+				Cases=x => x.GetNums("SELECT "+key+" FROM "+table+" ORDER BY "+key+" LIMIT 3").Concat(x.GetNums("SELECT "+key+" FROM "+table+" ORDER BY "+key+" DESC LIMIT 3")).Append(999999999).Distinct()
+					.Select(y => new ReadCase(key+" "+y,() => FamilyReads.MakeRows("Row",new[] { question.func(y) }))) };
 		}
 
 		private static List<long> GetPatNumsOfPopups(ReadData readData) {

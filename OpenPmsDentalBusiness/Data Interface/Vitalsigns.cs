@@ -4,6 +4,8 @@ using System.Data;
 using System.Reflection;
 using System.Text;
 using OpenPmsDentalBusiness.Api.Clinical;
+using OpenPmsDentalBusiness.Api.Rows;
+using System.Linq;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -13,6 +15,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Vitalsign>>(MethodBase.GetCurrentMethod(),patNum);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-CLINICAL
+				return ApiRows.List(new VitalsignFilter { PatNum=patNum }).OrderBy(x => x.DateTaken).ToList();
+			}
 			string command="SELECT * FROM vitalsign WHERE PatNum = "+POut.Long(patNum)+" ORDER BY DateTaken";
 			return Crud.VitalsignCrud.SelectMany(command);
 		}
@@ -21,6 +26,9 @@ namespace OpenPmsDentalBusiness{
 		public static Vitalsign GetOne(long vitalsignNum){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT){
 				return Meth.GetObject<Vitalsign>(MethodBase.GetCurrentMethod(),vitalsignNum);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-CLINICAL
+				return ApiRows.Get<Vitalsign>(vitalsignNum);
 			}
 			return Crud.VitalsignCrud.SelectOne(vitalsignNum);
 		}
@@ -54,6 +62,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<Vitalsign>(MethodBase.GetCurrentMethod(),ehrNotPerfNum);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-CLINICAL
+				return ehrNotPerfNum<=0 ? null : ApiRows.List(new VitalsignFilter { EhrNotPerformedNum=ehrNotPerfNum }).FirstOrDefault();
+			}
 			string command="SELECT * FROM vitalsign WHERE EhrNotPerformedNum="+POut.Long(ehrNotPerfNum);
 			return Crud.VitalsignCrud.SelectOne(command);
 		}
@@ -62,6 +73,9 @@ namespace OpenPmsDentalBusiness{
 		public static List<Vitalsign> GetListFromPregDiseaseNum(long pregDiseaseNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Vitalsign>>(MethodBase.GetCurrentMethod(),pregDiseaseNum);				
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-CLINICAL
+				return pregDiseaseNum<=0 ? new List<Vitalsign>() : ApiRows.List(new VitalsignFilter { PregDiseaseNum=pregDiseaseNum });
 			}
 			string command="SELECT * FROM vitalsign WHERE vitalsign.PregDiseaseNum="+POut.Long(pregDiseaseNum);
 			return Crud.VitalsignCrud.SelectMany(command);

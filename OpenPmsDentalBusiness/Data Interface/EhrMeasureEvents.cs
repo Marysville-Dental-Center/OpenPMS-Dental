@@ -5,6 +5,7 @@ using System.Reflection;
 using System.Text;
 using OpenPmsDentalBusiness.Api.Clinical;
 using OpenPmsDentalBusiness.Api.Rows;
+using System.Linq;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -68,6 +69,9 @@ namespace OpenPmsDentalBusiness{
 		public static List<EhrMeasureEvent> RefreshByType(long patNum,params EhrMeasureEventType[] ehrMeasureEventTypes) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<EhrMeasureEvent>>(MethodBase.GetCurrentMethod(),patNum,ehrMeasureEventTypes);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-CLINICAL
+				return ApiRows.List(new EhrMeasureEventFilter { PatNum=patNum }).FindAll(x => ehrMeasureEventTypes.Contains(x.EventType)).OrderBy(x => x.DateTEvent).ToList();
 			}
 			string command="SELECT * FROM ehrmeasureevent WHERE (";
 			for(int i=0;i<ehrMeasureEventTypes.Length;i++) {
