@@ -21,3 +21,4 @@ FormOpenDental	Choose Database	goes to another database
 .*	PickDomainUser|domain user|active directory	asks the directory of Windows accounts
 FormUserPassword	.	changes the password that the next process signs in with
 .*	menu:.*> (exit|new window)$	ends the program or begins another
+FormSupplyOrderEdit	butToday	takes the order out of its list, where received ones are not shown: then its note cannot be looked at

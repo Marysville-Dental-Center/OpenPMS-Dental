@@ -394,6 +394,7 @@ namespace ApiTrialTests.Windows {
 
 		///<summary>So many of them are opened to find the record.</summary>
 		private const int NEW_ROWS=6;
+		private static readonly Regex _regexEdit=new Regex("^(.*:)?(Edit|butEdit)$",RegexOptions.CultureInvariant);
 
 		private static List<string> ReadRows(IntPtr hwnd) {
 			try {
@@ -434,6 +435,21 @@ namespace ApiTrialTests.Windows {
 				CloseBut(listKeep);
 				crawlLineAgain=new CrawlLine();
 				hwndOpened=PressChosen(hwnd,window,listNew[i],crawlLineAgain);
+			}
+			//Where a double click does something else, as choosing it for the window before: Edit.
+			for(int i=0;i<Math.Min(listNew.Count,NEW_ROWS) && (hwndOpened==IntPtr.Zero || GetTypeName(hwndOpened)!=saved) && Native.IsWindowVisible(hwnd) && !IsTimeUp;i++) {
+				Clickable? clickableEdit=FindIn(hwnd).FirstOrDefault(x => _regexEdit.IsMatch(x.Text) || _regexEdit.IsMatch(x.Key));
+				if(clickableEdit==null) {
+					break;
+				}
+				CloseBut(listKeep);
+				Clickable clickableNew=listNew[i];
+				AskTyping(crawlLineAgain,() => {
+					clickableNew.Select();
+					return true;
+				});
+				crawlLineAgain=new CrawlLine();
+				hwndOpened=PressChosen(hwnd,window,clickableEdit,crawlLineAgain);
 			}
 			crawlLine.Requests=crawlLineAgain.Requests;
 			crawlLine.Messages=crawlLineAgain.Messages;

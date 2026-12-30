@@ -29,6 +29,8 @@ namespace ApiTrialTests.Windows {
 		public string Text="";
 		public ClickKind Kind;
 		public Action Press=() => { };
+		///<summary>Of a new row: chooses it only.</summary>
+		public Action Select=() => { };
 
 		public override string ToString() {
 			return Key+(Text=="" || Key.EndsWith(Text,StringComparison.Ordinal) ? "" : " \""+Text+"\"");
@@ -374,12 +376,13 @@ namespace ApiTrialTests.Windows {
 		#region The row of a new record
 		private const int MAX_ROWS_READ=2000;
 
-		private static IEnumerable<(string row,Action press)> GetRows(Control root) {
+		///<summary>select: as one click on it.</summary>
+		private static IEnumerable<(string row,Action press,Action select)> GetRows(Control root) {
 			foreach(Control control in Ui.AllControls(root).Where(x => x.Visible).ToList()) {
 				if(control is GridOD gridOD && Ui.GetField(gridOD,"CellDoubleClick")!=null) {
 					for(int i=0;i<Math.Min(gridOD.ListGridRows.Count,MAX_ROWS_READ);i++) {
 						int row=i;
-						yield return (gridOD.Name+"|"+string.Join("|",gridOD.ListGridRows[i].Cells.Select(x => x.Text)),() => DoubleClickRow(gridOD,row));
+						yield return (gridOD.Name+"|"+string.Join("|",gridOD.ListGridRows[i].Cells.Select(x => x.Text)),() => DoubleClickRow(gridOD,row),() => SelectRow(gridOD,row));
 					}
 				}
 				else if(control is OpenPmsDental.UI.ListBox listBox && IsHandled(listBox,"s_doubleClickEvent")) {
@@ -388,7 +391,7 @@ namespace ApiTrialTests.Windows {
 						yield return (listBox.Name+"|"+listBox.Items.GetTextShowingAt(i),() => {
 							listBox.SelectedIndex=item;
 							Ui.Call(listBox,"OnDoubleClick",EventArgs.Empty);
-						});
+						},() => listBox.SelectedIndex=item);
 					}
 				}
 				else if(control is ElementHost elementHost && elementHost.Child!=null) {
@@ -400,6 +403,11 @@ namespace ApiTrialTests.Windows {
 									grid.SetSelected(row,true);
 								}
 								Raise(grid,"CellDoubleClick",new WpfControls.UI.GridClickEventArgs(0,row,System.Windows.Input.MouseButton.Left));
+							},() => {
+								if(grid.SelectionMode!=WpfControls.UI.GridSelectionMode.None) {
+									grid.SetSelected(row,true);
+								}
+								Raise(grid,"CellClick",new WpfControls.UI.GridClickEventArgs(0,row,System.Windows.Input.MouseButton.Left));
 							});
 						}
 					}
@@ -415,8 +423,8 @@ namespace ApiTrialTests.Windows {
 		///<summary>The rows that were not there before, one with the text that was typed first: a new record can change others too, as the balance beside each.</summary>
 		public static List<Clickable> FindNewRows(Control root,List<string> listRowsBefore,string text) {
 			List<string> listLeft=listRowsBefore.ToList();
-			List<(string row,Action press)> listNew=GetRows(root).Where(x => !listLeft.Remove(x.row)).ToList();
-			return listNew.OrderBy(x => text!="" && CleanText(x.row).Contains(text,StringComparison.Ordinal) ? 0 : 1).Select(x => new Clickable { Key="the new row of "+x.row.Split('|')[0],Kind=ClickKind.Row,Press=x.press }).ToList();
+			List<(string row,Action press,Action select)> listNew=GetRows(root).Where(x => !listLeft.Remove(x.row)).ToList();
+			return listNew.OrderBy(x => text!="" && CleanText(x.row).Contains(text,StringComparison.Ordinal) ? 0 : 1).Select(x => new Clickable { Key="the new row of "+x.row.Split('|')[0],Kind=ClickKind.Row,Press=x.press,Select=x.select }).ToList();
 		}
 		#endregion The row of a new record
 
@@ -575,7 +583,7 @@ namespace ApiTrialTests.Windows {
 		#endregion The text that is changed before a Save
 
 		///<summary>A double click begins with a click, and some windows note the row there.</summary>
-		private static void DoubleClickRow(GridOD gridOD,int row) {
+		private static void SelectRow(GridOD gridOD,int row) {
 			if(gridOD.SelectionMode==OpenPmsDental.UI.GridSelectionMode.OneCell) {
 				gridOD.SetSelected(new System.Drawing.Point(0,row));
 			}
@@ -584,6 +592,10 @@ namespace ApiTrialTests.Windows {
 				gridOD.SetSelected(row,true);
 			}
 			(Ui.GetField(gridOD,"CellClick") as Delegate)?.DynamicInvoke(gridOD,new ODGridClickEventArgs(0,row,MouseButtons.Left));
+		}
+
+		private static void DoubleClickRow(GridOD gridOD,int row) {
+			SelectRow(gridOD,row);
 			InProcChecks.DoubleClickRowOnThread(gridOD,row);
 		}
 
