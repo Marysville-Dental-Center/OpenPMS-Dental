@@ -16,13 +16,13 @@ namespace OpenPmsDental {
 
 		///<summary>This form does NOT take care of updating the patplan table for you. 
 		///It passes around the patPlan you passed in by reference, so you can call update on the same patplan you passed in to update.</summary>
-		public FormOrthoPat(PatPlan patPlan,InsPlan insPlan, string carrierName, string subID, double defaultFee) {
+		///<param name="patient">The coverage's patient; TryGetPatient for a window that doesn't have them.</param>
+		public FormOrthoPat(PatPlan patPlan,InsPlan insPlan, string carrierName, string subID, double defaultFee,Patient patient) {
 			InitializeComponent();
 			InitializeLayoutManager();
 			Lan.F(this);
 			_patPlan=patPlan;
 			_insPlan=insPlan;
-			Patient patient=Patients.GetLim(patPlan.PatNum);
 			textPatient.Text=patient.GetNameLF();
 			textCarrier.Text = carrierName;
 			textSubID.Text = subID;
@@ -76,9 +76,11 @@ namespace OpenPmsDental {
 				return;
 			}
 			if(textDateNextClaim.Text!="") {
-				List<long> listOrthoCodeNums=ProcedureCodes.GetOrthoBandingCodeNums();
-				List<Procedure> listOrthoProcedures=Procedures.GetProcsByStatusForPat(_patPlan.PatNum,ProcStat.C).FindAll(x => listOrthoCodeNums.Contains(x.CodeNum));
-				if(listOrthoProcedures.Count==0) {
+				bool? hasBanding=GetHasBanding();
+				if(hasBanding==null) {
+					return;
+				}
+				if(!hasBanding.Value) {
 					MsgBox.Show(this,"Cannot enter Next Claim Date until at least one Ortho Proc in Ortho Placement Procedures is complete. See Ortho Setup.");
 					return;
 				}

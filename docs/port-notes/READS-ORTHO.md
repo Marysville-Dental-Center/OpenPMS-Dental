@@ -1,7 +1,7 @@
 # READS-ORTHO: the Ortho Chart, Edit Ortho Case, hardware and automatic ortho claims, read through the API
 
 What the orthodontic windows read today, what one answer of the service has to bring in its place, and what is missing in the specification. For the package of [reading through the OpenPMS API](../specs/api-reads.md) that moves them.
-Built so far, **switched off** (`ApiRouting.AreasReadInThisBuild` is empty): the list of automatic ortho claims, Edit Ortho Case ([Part 8](#part-8-built)) and the Ortho Chart ([Part 9](#part-9-the-ortho-chart-the-design)). The rest is still read from the database only.
+Built so far, **switched off** (`ApiRouting.AreasReadInThisBuild` is empty): the list of automatic ortho claims, Edit Ortho Case ([Part 8](#part-8-built)) the Ortho Chart ([Part 9](#part-9-the-ortho-chart-the-design)), the columns of the Ortho Chart and the ortho setup of a coverage.
 
 **Compared:** the program at `a83bae2b3` with OpenPMS-Dental-API's specification at `0549752` (2026-12-28). By reading only: nothing was run or measured, and the service's code was not read.
 
@@ -163,6 +163,8 @@ How the claims are made from the list; the medical and vaccine windows ([api-rea
 | Edit Ortho Case (`FormOrthoCase`), stored | `getOrthoCaseEdit` | 1. Save, Close and Delete read nothing before: `RowETag` goes with them | Procedures |
 | Edit Ortho Case, new | none | 0: the Account says whether there is a second coverage | |
 | Ortho Chart (`FormOrthoChart`) | `getOrthoChartWindow` | 1 to 3 at the opening ([Part 9](#part-9-the-ortho-chart-the-design)); 1 for each change made elsewhere; Take Control 1 for the lock before, and 1 after the wait | Clinical |
+| Display Fields for the Ortho Chart (`FormDisplayFieldsOrthoChart`) | `listRecordUses` | 1 for each column that is taken off and stands on no other tab; without an answer it stays | Clinical |
+| Ortho setup of a coverage (`FormOrthoPat`) | `getPatient`, `listProcedures` | the patient only when Edit Insurance Plan opens it; the procedures (1, more for more than one page) only when a day for the next claim is saved | InsuranceSetup |
 | Payment plan of Edit Ortho Case | `getPayPlan` | 1 when its button is pressed for a plan that is linked, and 1 after the plan's window | |
 
 **In the code:** `Api/Claims/OrthoAutoClaimReads.cs`, `Api/Procedures/OrthoCaseReads.cs`, `Api/Clinical/OrthoChartReads.cs`, and the windows' `.Reads.cs` files. The windows fill themselves by the same code both ways.
@@ -178,7 +180,7 @@ How the claims are made from the list; the medical and vaccine windows ([api-rea
 
 **Not read through the API yet:** what a claim is made from (plans, coverages, benefits, the patient), and the banding procedures to choose from (`FormProcBandingSelect`).
 
-**Tests:** `OrthoAutoClaimWindowTests`, `OrthoCaseWindowTests` and `OrthoChartWindowTests` open each window with a scratch database and a stand-in of the API over the same rows, compare all texts, rows and buttons both ways, and count the calls.
+**Tests:** `OrthoSetupWindowTests` for the last two windows. `OrthoAutoClaimWindowTests`, `OrthoCaseWindowTests` and `OrthoChartWindowTests` open each window with a scratch database and a stand-in of the API over the same rows, compare all texts, rows and buttons both ways, and count the calls.
 
 # Part 9. The Ortho Chart: the design
 

@@ -301,7 +301,11 @@ namespace OpenPmsDental{
 					}
 				}
 				if(!isFieldInOtherTab){
-					if(OrthoCharts.IsInUse(displayField.Description)){
+					bool? isInUse=GetIsInUse(displayField.Description);
+					if(isInUse==null) {
+						return;
+					}
+					if(isInUse.Value){
 						if(!MsgBox.Show(MsgBoxButtons.OKCancel,"You should not remove this field because it's already in use by patients. Remove anyway?")){
 							return;
 						}
@@ -327,7 +331,11 @@ namespace OpenPmsDental{
 						}
 					}
 					if(!isFieldInOtherTab){
-						if(OrthoCharts.IsInUse(displayField.Description)){
+						bool? isInUse=GetIsInUse(displayField.Description);
+						if(isInUse==null) {
+							return;
+						}
+						if(isInUse.Value){
 							listStringsInUse.Add(displayField.Description);
 						}
 					}

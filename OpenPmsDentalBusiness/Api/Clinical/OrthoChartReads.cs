@@ -28,6 +28,18 @@ namespace OpenPmsDentalBusiness.Api.Clinical {
 				return null;
 			}
 		}
+
+		///<summary>As OrthoCharts.IsInUse: whether any chart has a value in this column. It waits for the answer. Throws ApiException.</summary>
+		public static bool IsFieldInUse(string fieldName) {
+			ApiOperation apiOperation=ApiOperations.ListRecordUses;
+			JsonObject jsonObject=SetupListCalls.Send<JsonObject>(new ApiCall(apiOperation) { Query=new[] { KeyValuePair.Create("Kind","OrthoChartField"),KeyValuePair.Create("FieldName",fieldName) } }).Value!;
+			try {
+				return (jsonObject.Deserialize<RecordUses>(ApiJson.Options)??throw new JsonException()).Uses.Single(x => x.Use=="Entries").Count>0;
+			}
+			catch(Exception ex) when(ex is JsonException || ex is InvalidOperationException) {
+				throw ApiRowValues.MakeInvalidAnswer(apiOperation.OperationId,"Uses");//none said is not none there
+			}
+		}
 	}
 
 	///<summary>The question for one patient's chart. Two are equal when they ask the same.</summary>

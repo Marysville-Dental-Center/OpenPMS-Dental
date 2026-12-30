@@ -756,7 +756,7 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"To view this setup window, the insurance plan must be set to have an Ortho Claim Type of Initial Plus Periodic.");
 				return;
 			}
-			using FormOrthoPat formOrthoPat=new FormOrthoPat(autoOrthoPat.PatPlan_,autoOrthoPat.InsPlan_,autoOrthoPat.CarrierName,autoOrthoPat.SubID,autoOrthoPat.DefaultFee);
+			using FormOrthoPat formOrthoPat=new FormOrthoPat(autoOrthoPat.PatPlan_,autoOrthoPat.InsPlan_,autoOrthoPat.CarrierName,autoOrthoPat.SubID,autoOrthoPat.DefaultFee,_patient);
 			formOrthoPat.ShowDialog();
 			if(formOrthoPat.DialogResult==DialogResult.OK) {
 				InsuranceL.TrySave(() => PatPlans.Update(autoOrthoPat.PatPlan_));

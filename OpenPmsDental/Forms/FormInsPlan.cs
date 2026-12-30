@@ -3095,7 +3095,10 @@ namespace OpenPmsDental {
 			if(defaultFee==0) {
 				defaultFee=_insPlan.OrthoAutoFeeBilled;
 			}
-			using FormOrthoPat formOrthoPat = new FormOrthoPat(_patPlan,_insPlan,carrierName,subID,defaultFee);
+			if(!FormOrthoPat.TryGetPatient(this,_patPlan.PatNum,out Patient patient)) {
+				return;
+			}
+			using FormOrthoPat formOrthoPat = new FormOrthoPat(_patPlan,_insPlan,carrierName,subID,defaultFee,patient);
 			formOrthoPat.ShowDialog();
 		}
 
