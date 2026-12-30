@@ -76,7 +76,7 @@ namespace OpenPmsApi.Tests {
 			List<Procedure> listProcedures=Procedures.GetManyProc(new List<long> { procNumSecond,procNumFirst,procNumFirst },includeNote:true);
 			CollectionAssert.AreEqual(new[] { procNumFirst,procNumSecond },listProcedures.Select(x => x.ProcNum).ToList());
 			Assert.AreEqual("one a b 6",listProcedures[0].Note+" "+listProcedures[0].Signature+" "+listProcedures[0].Signature2+" "+listProcedures[0].UserNum2);
-			Assert.AreEqual(0,listProcedures[1].UserNum,"an empty note is none");
+			Assert.AreEqual(5,listProcedures[1].UserNum,"An empty note has its writer: it can be signed.");
 			Assert.AreEqual(2,_kit.TakeRequests().Count);
 			Assert.AreEqual(0,Procedures.GetManyProc(new List<long>(),includeNote:true).Count);
 			Assert.AreEqual(0,_kit.TakeRequests().Count);

@@ -143,6 +143,7 @@ creditcard	CCNumberMasked	OpenPmsDentalBusiness/Data Interface/CreditCards.cs In
 creditcard	IsRecurringActive	OpenPmsDentalBusiness/Api/Ledger/CreditCardSaves.cs ToCreditCard	savedCard.IsRecurringActive??false
 creditcard	IsRecurringActive	class	1
 creditcard	Note	OpenPmsDentalBusiness/Data Interface/CreditCards.cs Insert	CardNote.WithoutCardNumbers(creditCard.Note,null)
+dashboardcell	CellType	OpenPmsDentalBusiness/Api/SetupLists/ApiSetupWholeLists.cs GetDashboardGroup	Enum.TryParse(y.CellType,out DashboardCellType dashboardCellType) ? dashboardCellType : DashboardCellType.NotDefined
 dashboardcell	CellType	class	NotDefined
 dbmlog	DateTimeEntry	insert	now
 deletedobj	DateTEntry	insert	now
@@ -444,6 +445,7 @@ signalod	FKeyType	OpenPmsDental/Main Modules/FormOpenDental.cs DataValid_BecameI
 signalod	FKeyType	OpenPmsDental/Main Modules/FormOpenDental.cs PreprocessForTasks	KeyType.Undefined
 signalod	FKeyType	OpenPmsDental/Main Modules/FormOpenDental.cs lightSignalGrid1_ButtonClick	KeyType.SigMessage
 signalod	FKeyType	OpenPmsDental/Main Modules/FormOpenDentalTasks.cs TakeTaskSignals	x.FKeyType
+signalod	FKeyType	OpenPmsDentalBusiness/Api/EventSignals.cs FromEvent	KeyType.PatNum
 signalod	FKeyType	OpenPmsDentalBusiness/Api/Tasks/TaskReads.cs MakeSignals	KeyType.Task
 signalod	FKeyType	OpenPmsDentalBusiness/Data Interface/Signalods.cs SetInvalid	KeyType.UserOd
 signalod	FKeyType	OpenPmsDentalBusiness/Data Interface/Signalods.cs SetInvalid	fKeyType
