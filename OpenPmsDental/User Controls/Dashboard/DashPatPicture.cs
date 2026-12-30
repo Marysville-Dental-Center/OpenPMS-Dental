@@ -105,7 +105,7 @@ namespace OpenPmsDental {
 					return;
 				}
 				ImageHelper.ConvertCropIfNeeded(_docPatPicture,bitmapRaw,doSave:false);
-				using Bitmap bitmap=ImageHelper.ApplyDocumentSettingsToImage(_docPatPicture,bitmapRaw,ImageSettingFlags.CROP|ImageSettingFlags.FLIP|ImageSettingFlags.ROTATE);
+				using Bitmap bitmap=ImageHelper.ApplyDocumentSettingsToImage(_docPatPicture,bitmapRaw,ImageSettingFlags.CROP|ImageSettingFlags.FLIP|ImageSettingFlags.ROTATE,(ImageAdjustSettings)null);//no colours, as before
 				SwapPatPicture(() => ImageHelper.GetBitmapSquare(bitmap,Math.Min(sheetField.Width,sheetField.Height)));
 			}
 			catch(Exception ex) when(!(ex is OutOfMemoryException)) {//"Patient Picture Unavailable"

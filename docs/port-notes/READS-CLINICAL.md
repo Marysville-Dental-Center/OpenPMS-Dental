@@ -223,6 +223,9 @@ The reminder about preauthorizations takes the coverage that the Chart has, and 
 
 Not moved yet: the histories for the window of an estimate, which that window works out amounts with.
 
+**A fee in Edit Procedure** (another code, or the status Treatment Planned) is asked for alone (`lookupFee`), and the estimates are the API's: the window reads no fee schedule, discount plan or benefit for them. Without an answer the procedure keeps its code and
+its fee, and staff are told. Whether another provider means changing payments is judged by the payments that the window shows.
+
 ## 12. The setup and lists beside them
 
 Edit Prescription Template takes its alerts from the template's own answer (`getRxDefWhole`); one that names none is refused, since the template would be saved without them. The list of automatic ortho claims asks for the chosen patients once instead of

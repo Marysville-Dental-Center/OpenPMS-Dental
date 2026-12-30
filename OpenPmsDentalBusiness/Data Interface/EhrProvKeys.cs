@@ -138,10 +138,20 @@ namespace OpenPmsDentalBusiness{
 			if(yearValue<0 || yearValue>99) {
 				return Lans.g("EhrProvKeys","Invalid year, must be two digits.");
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-CLINICAL: the providers are in memory
+				if(Providers.GetDeepCopy().Exists(x => DatabaseText.IsSame(x.LName,lName) && DatabaseText.IsSame(x.FName,fName))) {
+					return "";
+				}
+				return MakeNoProviderText(lName,fName);
+			}
 			string command="SELECT COUNT(*) FROM provider WHERE provider.LName='"+POut.String(lName)+"' AND provider.FName='"+POut.String(fName)+"'";
 			if(Db.GetCount(command)!="0") {
 				return "";
 			}
+			return MakeNoProviderText(lName,fName);
+		}
+
+		private static string MakeNoProviderText(string lName,string fName) {
 			return Lans.g("EhrProvKeys","No provider has the last name")+" '"+lName+"' "+Lans.g("EhrProvKeys","and the first name")+" '"+fName+"'. "
 				+Lans.g("EhrProvKeys","Enter the names exactly as they are in the provider's record, or add the provider first.");
 		}

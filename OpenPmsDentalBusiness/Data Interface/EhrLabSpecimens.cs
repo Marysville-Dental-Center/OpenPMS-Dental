@@ -12,6 +12,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<EhrLabSpecimen>>(MethodBase.GetCurrentMethod(),ehrLabNum);
 			}
+			if(Api.Clinical.EhrLabReads.IsOn()) {//READS-EHR: an order that came without its other rows
+				return Api.Clinical.EhrLabReads.ReadChildren(ehrLabNum,x => x.ListEhrLabSpecimens);
+			}
 			string command="SELECT * FROM ehrlabspecimen WHERE EhrLabNum = "+POut.Long(ehrLabNum);
 			return Crud.EhrLabSpecimenCrud.SelectMany(command);
 		}

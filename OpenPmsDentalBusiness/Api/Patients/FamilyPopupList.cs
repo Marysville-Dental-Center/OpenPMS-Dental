@@ -59,7 +59,7 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 			if(patNum==_patNum) {
 				return true;
 			}
-			_hashSetPatNumsFamily??=Patients.GetAllFamilyPatNums(new List<long> { _patNum }).ToHashSet();
+			_hashSetPatNumsFamily??=Patients.GetFamily(_patNum).ListPats.Select(x => x.PatNum).ToHashSet();//read through the API: else they came with the list
 			return _hashSetPatNumsFamily.Contains(patNum);
 		}
 

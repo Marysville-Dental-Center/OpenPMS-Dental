@@ -82,6 +82,7 @@ namespace ApiTrialTests.Reads {
 			["FormRecallsPat.FillGrid"]="Recalls.GetList",
 			["FormUserEdit.FormUserEdit_Load"]="Setup, Edit User, the user",
 			["Userods.GetAll"]="List Userods",//the list in memory instead of the table
+			["EhrPatients.IsReadThroughApi"]=EhrReads.PATIENT,
 			["EhrCCD.PrepareCodes"]="Setup, Snomeds",//the codes of a section at once; and Loincs and Icd10s, each by its own name
 			["TreatmentPlanModules.GetDateOfVersion17_1"]="Lists, all at once",//from the list of the updates
 		};
@@ -108,6 +109,7 @@ namespace ApiTrialTests.Reads {
 			["AppointmentL.MakeEditOfNew"]="reads nothing: hands the appointment to Edit Appointment, which stands below",
 			["BesideProgramWindows.ShowApptEdit"]="reads nothing through the API: Edit Appointment does, which stands below",
 			["FormRxEdit.SaveRx"]="reads nothing: only from the database is the saved row read again",
+			["EhrProvKeys.GetSaveError"]="reads nothing: looks for the name among the providers in memory, which are compared by themselves",
 			["FormVitalsignEdit2014.ShowInterventions"]="reads nothing: hands the patient's number to the rules, which are compared by their own name",
 			["FormEhrMeasureCalc.IsReadThroughApi"]="reads nothing: says that the calculation isn't available yet",
 			["ServerBackups.IsOn"]="the server's own backups, of which the database has nothing",

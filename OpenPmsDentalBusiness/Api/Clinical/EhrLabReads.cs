@@ -2,12 +2,15 @@
 // build (ApiRouting.AreasReadInThisBuild).
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text.Json.Nodes;
 using OpenPmsDentalBusiness.Api.Rows;
 using DbEhrLab=OpenPmsDentalBusiness.EhrLab;
+using DbEhrLabNote=OpenPmsDentalBusiness.EhrLabNote;
+using DbEhrLabResult=OpenPmsDentalBusiness.EhrLabResult;
 
 namespace OpenPmsDentalBusiness.Api.Clinical {
 	///<summary>One row of Lab Orders, whichever way it was read.</summary>
@@ -54,6 +57,19 @@ namespace OpenPmsDentalBusiness.Api.Clinical {
 				return new EhrLabShown(ClinicalCalls.ToRow<DbEhrLab>(jsonObjectRow,ApiOperations.ListEhrLabs),count);
 			}).ToList();
 		}
+
+		///<summary>What belongs to an order that was read as a row of a list. An order that a window opens is read whole (LabSaves.GetWhole) and never asks for this.</summary>
+		internal static List<T> ReadChildren<T>(long ehrLabNum,Func<DbEhrLab,List<T>> funcGet) {
+			return ehrLabNum<=0 ? new List<T>() : funcGet(LabSaves.GetWhole(ehrLabNum,out _));
+		}
+
+		internal static List<DbEhrLabNote> ReadNotesOfResult(long ehrLabResultNum) {
+			DbEhrLabResult? ehrLabResult=ApiRows.Get<DbEhrLabResult>(ehrLabResultNum);
+			return ehrLabResult==null ? new List<DbEhrLabNote>()
+				: ReadChildren(ehrLabResult.EhrLabNum,x => x.ListEhrLabResults.Find(y => y.EhrLabResultNum==ehrLabResultNum)?.ListEhrLabResultNotes??new List<DbEhrLabNote>());
+		}
+
+		internal static ApiException MakeWithoutChildren(string what) => ApiRowValues.MakeInvalidAnswer(ApiOperations.GetEhrLabWhole.OperationId,what+" without its rows");
 
 		private static ApiException MakeInvalid(string what) => ApiRowValues.MakeInvalidAnswer(ApiOperations.ListEhrLabs.OperationId,what);
 	}

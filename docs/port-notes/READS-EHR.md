@@ -167,6 +167,9 @@ an entry of the number 0, and never found.
 
 # Part 8. The plain rows
 
+What belongs to one order (notes, specimens, copies, clinical information) comes with the order (`getEhrLabWhole`), also for an order that was read as a row of a list. Who else has the number of an order (`EhrLabs.GetOther`) is asked of `listEhrLabs` by the number, and the
+patient's record for vaccines (`EhrPatients`) of `getEhrPatient`.
+
 Many of these windows, and the makers of the CCD documents, ask for the rows of one table by the patient, the appointment or the order, or for one row by its number. The API has these lists (`ApiRows`), with all columns that are used; so each such method asks there where
 the area is read through the API (`ApiRouting.IsReadRouted`, `ApiArea.Clinical`), and every caller is served by it. Nothing new is asked of the service.
 

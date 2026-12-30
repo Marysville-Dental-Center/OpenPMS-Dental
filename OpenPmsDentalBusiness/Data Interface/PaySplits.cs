@@ -551,18 +551,6 @@ namespace OpenPmsDentalBusiness{
 		#endregion
 
 		#region Misc Methods
-		///<summary>Returns true if a paysplit is attached to the associated procnum. Returns false otherwise.</summary>
-		public static bool IsPaySplitAttached(long procNum) {
-			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				return Meth.GetBool(MethodBase.GetCurrentMethod(),procNum);
-			}
-			string command="SELECT COUNT(*) FROM paysplit WHERE ProcNum="+POut.Long(procNum);
-			if(Db.GetCount(command)=="0") {
-				return false;
-			}
-			return true;
-		}
-
 		public static string GetSecurityLogMsgDelete(PaySplit paySplit,Payment payment=null) {
 			return $"Paysplit deleted for: {RecordReferenceText.Of(RecordKind.Patient,paySplit.PatNum)}, {paySplit.SplitAmt.ToStringNetFx("c")}, with payment type "
 				+$"'{Payments.GetPaymentTypeDesc(payment??Payments.GetPayment(paySplit.PayNum))}'";

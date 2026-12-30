@@ -13,6 +13,7 @@ using OpenPmsDentalBusiness.Api.Rows;
 namespace ApiTrialTests.Reads {
 	public static class EhrReads {
 		public const string LAB_ORDERS="Lab Orders, the list with the number of results";
+		public const string PATIENT="EhrPatients.GetOne";
 		///<summary>Those with the most rows.</summary>
 		private const int COUNT=10;
 
@@ -44,6 +45,7 @@ namespace ApiTrialTests.Reads {
 			yield return ByOwner<EhrLab>("EhrLabs.GetAllForPat","PatNum",x => EhrLabs.GetAllForPat(x),"");
 			yield return ByOwner<EhrLab>("EhrLabs.GetAllForPatInDateRange","PatNum",x => EhrLabs.GetAllForPatInDateRange(x,new DateTime(1900,1,1),DateTime.Today.AddDays(-10)),"");
 			yield return ByNumber<EhrLab>("EhrLabs.GetOne",x => EhrLabs.GetOne(x));
+			yield return ByNumber<EhrPatient>(PATIENT,x => EhrPatients.GetOne(x));
 			yield return GetLabOrders();
 			yield return GetLabByNumber();
 			yield return ByOwner<EhrLabImage>("EhrLabImages.Refresh","EhrLabNum",x => EhrLabImages.Refresh(x),"");

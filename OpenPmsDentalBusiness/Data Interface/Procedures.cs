@@ -1905,11 +1905,11 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),listProcNums,isCpoe);
 				return;
 			}
-			if(isCpoe && listProcNums!=null && listProcNums.Count>0 && ProceduresArea.IsRouted()) {
-				ProcedureSaves.SetCpoe(listProcNums);
+			if(listProcNums==null || listProcNums.Count < 1) {
 				return;
 			}
-			if(listProcNums==null || listProcNums.Count < 1) {
+			if(isCpoe && ProceduresArea.IsRouted()) {
+				ProcedureSaves.SetCpoe(listProcNums);
 				return;
 			}
 			string command="UPDATE procedurelog SET IsCpoe = "+POut.Bool(isCpoe)
@@ -5590,17 +5590,17 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>Returns true if provider was not changed or if the provider was changed and there are no pay splits or adustments associated to the procedure or 
-		///if user confirms pay split and/or adjustment changes. Otherwise false.</summary>
+		///if user confirms pay split and/or adjustment changes. Otherwise false. listPaySplits, listPayments: those of the procedure, from a window that has them.</summary>
 		public static bool VerifyProviderChange(Procedure procedure, Procedure procedureOld,List<Adjustment> listAdjusts,out bool hasSplitProvChanged,out bool hasAdjProvChanged,
-			string translationSource,Func<string,bool> funcYesNoPrompt,Action<string> actionNotAuthorized=null)
+			string translationSource,Func<string,bool> funcYesNoPrompt,Action<string> actionNotAuthorized=null,List<PaySplit> listPaySplits=null,List<Payment> listPayments=null)
 		{
 			hasSplitProvChanged=false;
 			hasAdjProvChanged=false;
 			if(procedure.ProvNum!=procedureOld.ProvNum) {
-				if(PaySplits.IsPaySplitAttached(procedure.ProcNum)) {
-					List<PaySplit> listPaySplit=PaySplits.GetPaySplitsFromProc(procedure.ProcNum);
+				List<PaySplit> listPaySplit=listPaySplits??(procedure.ProcNum==0 ? new List<PaySplit>() : PaySplits.GetPaySplitsFromProc(procedure.ProcNum));//one that is not stored yet has none
+				if(listPaySplit.Count>0) {
 					foreach(PaySplit paySplit in listPaySplit) {
-						if(!Security.IsAuthorized(EnumPermType.PaymentEdit,Payments.GetPayment(paySplit.PayNum).PayDate,actionNotAuthorized: actionNotAuthorized)) {
+						if(!Security.IsAuthorized(EnumPermType.PaymentEdit,(listPayments?.Find(x => x.PayNum==paySplit.PayNum)??Payments.GetPayment(paySplit.PayNum)).PayDate,actionNotAuthorized: actionNotAuthorized)) {
 							return false;
 						}
 						if(procedure.ProvNum!=paySplit.ProvNum) {

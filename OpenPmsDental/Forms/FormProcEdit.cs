@@ -121,6 +121,11 @@ namespace OpenPmsDental {
 
 		private void FillFees(){
 			_areFeesWaiting=false;
+			if(Reads_IsFeeOfApi) {//the API works out the fee and the estimates: nobody needs the fee schedules here
+				_listFeesRead=null;
+				_lookupFeesRead=null;
+				return;
+			}
 			List<ProcedureCode> listProcedureCodes=new List<ProcedureCode>(){ ProcedureCodes.GetProcCode(_procedure.CodeNum) };
 			List<Procedure> listProcedures=new List<Procedure>(){_procedure };
 			long discountPlanNum=DiscountPlanSubs.GetDiscountPlanNumForPat(_patient.PatNum,_procedure.ProcDate);
@@ -1284,7 +1289,7 @@ namespace OpenPmsDental {
 				.Where(x => x.PlanNum == insPlanChoice.PlanNum && x.Status != ClaimProcStatus.Preauth && !x.IsOverpay)
 				.FirstOrDefault();
 			ClaimProc claimProc = new ClaimProc();
-			BlueBookEstimateData blueBookEstimateData=new BlueBookEstimateData(_listInsPlans,_listInsSubs,_listPatPlans,new List<Procedure>{_procedure},_listSubstitutionLinks);
+			BlueBookEstimateData blueBookEstimateData=isServed ? null : new BlueBookEstimateData(_listInsPlans,_listInsSubs,_listPatPlans,new List<Procedure>{_procedure},_listSubstitutionLinks);
 			claimProc.IsNew=true;
 			if(isServed) {//The row the API made (or the plan's row the procedure had), as read now.
 				claimProc=_listClaimProcs.Find(x => x.ClaimProcNum==claimProcServed.ClaimProcNum)??claimProcServed;
@@ -1656,7 +1661,10 @@ namespace OpenPmsDental {
 				return;
 			}
 			_procedure.CodeNum=formProcCodes.CodeNumSelected;
-			_procedure.ProcFee=Procedures.GetProcFee(_patient,_listPatPlans,_listInsSubs,_listInsPlans,_procedure);
+			if(!Reads_TrySetProcFee(isListRead:false)) {//no answer: the procedure keeps its code and its fee
+				_procedure.CodeNum=procedureOld.CodeNum;
+				return;
+			}
 			_isTpFeeTyped=false;//The fee schedule fee replaced any typed fee.
 			switch(procedureCode.TreatArea){
 				case TreatmentArea.Quad:
@@ -1782,7 +1790,7 @@ namespace OpenPmsDental {
 			if(comboProcStatus.GetSelected<ProcStat>()==ProcStat.TP) {//fee starts out 0 if EO, EC, etc.  This updates fee if changing to TP so it won't stay 0.
 				_procedure.ProcStatus=ProcStat.TP;
 				if(_procedure.ProcFee==0) {
-					_procedure.ProcFee=Procedures.GetProcFee(_patient,_listPatPlans,_listInsSubs,_listInsPlans,_procedure,listFees:_listFees);
+					Reads_TrySetProcFee(isListRead:true);//no answer: it stays 0, as the message said
 					textProcFee.Text=_procedure.ProcFee.ToStringNetFx("f");
 					_isTpFeeTyped=false;//The fee schedule fee replaced any typed fee.
 				}
@@ -2608,7 +2616,7 @@ namespace OpenPmsDental {
 			#endregion Sync UI with object fields.
 			#region Verify security authorization for provider change and completed proc status change. Can also change a few procedure field values.
 			if(!Procedures.VerifyProviderChange(_procedure,_procedureOld,_listAdjustments.Cast<Adjustment>().ToList(),out bool hasSplitProvChanged,out bool hasAdjProvChanged,
-				translationSource,funcYesNoPrompt,actionMsgBox))
+				translationSource,funcYesNoPrompt,actionMsgBox,_windowReads==null ? null : _loadData.ListPaySplitsForProc,_windowReads==null ? null : _loadData.ListPaymentsForProc))
 			{
 				return;
 			}

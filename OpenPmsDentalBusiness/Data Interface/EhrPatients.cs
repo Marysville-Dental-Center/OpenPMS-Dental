@@ -8,16 +8,29 @@ using DataConnectionBase;
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
 	public class EhrPatients{
+		///<summary>Not where a save keeps to the database.</summary>
+		private static bool IsReadThroughApi() {
+			return !Api.PatientsArea.PatientCalls.IsKeptDirect && Api.ApiRouting.IsReadRouted(Api.ApiArea.Patients);
+		}
+
+		///<summary>For a patient who has no row yet: no text is null.</summary>
+		private static EhrPatient MakeEmpty(long patNum) {
+			return new EhrPatient { PatNum=patNum,MotherMaidenFname="",MotherMaidenLname="",MedicaidState="",SexualOrientation="",GenderIdentity="",
+				SexualOrientationNote="",GenderIdentityNote="" };
+		}
+
 		///<summary>Only call when EHR is enabled.  Creates the ehrpatient record for the patient if a record does not already exist.  Always returns a non-null EhrPatient.</summary>
 		public static EhrPatient Refresh(long patNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<EhrPatient>(MethodBase.GetCurrentMethod(),patNum);
 			}
+			if(IsReadThroughApi()) {//READS-CLINICAL
+				return Api.Rows.ApiRows.Get<EhrPatient>(patNum)??MakeEmpty(patNum);
+			}
 			string command="SELECT COUNT(*) FROM ehrpatient WHERE patnum='"+POut.Long(patNum)+"'";
 			if(Db.GetCount(command)=="0") {//A record does not exist for this patient yet.
 				if(!Api.PatientsArea.PatientCalls.IsDirect()) {
-					return new EhrPatient { PatNum=patNum,MotherMaidenFname="",MotherMaidenLname="",MedicaidState="",SexualOrientation="",GenderIdentity="",
-						SexualOrientationNote="",GenderIdentityNote="" };//MA-ROUTE-PAT: a read makes no row; the API makes it with the first save
+					return MakeEmpty(patNum);//MA-ROUTE-PAT: a read makes no row; the API makes it with the first save
 				}
 				Insert(patNum);//Create a new record.
 			}
@@ -72,6 +85,9 @@ namespace OpenPmsDentalBusiness{
 		public static EhrPatient GetOne(long patNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<EhrPatient>(MethodBase.GetCurrentMethod(),patNum);
+			}
+			if(IsReadThroughApi()) {//READS-CLINICAL
+				return Api.Rows.ApiRows.Get<EhrPatient>(patNum);
 			}
 			return Crud.EhrPatientCrud.SelectOne(patNum);
 		}

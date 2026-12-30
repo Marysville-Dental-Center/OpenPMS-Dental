@@ -171,16 +171,15 @@ namespace OpenPmsDental {
 		}
 
 		///<summary>Tells the user from whose chart an imported order was taken, by name (the security log has it by number), and how many of its images stayed there: they are that
-		///patient's documents, and a person has to look at them. patNumFrom: 0, or the order's own patient, when it was not moved. countImagesLeft: -1 to count them here.</summary>
-		internal static void ShowMoved(EhrLab ehrLab,long patNumFrom,int countImagesLeft=-1) {
+		///patient's documents, and a person has to look at them. patNumFrom: 0, or the order's own patient, when it was not moved.</summary>
+		internal static void ShowMoved(EhrLab ehrLab,long patNumFrom,int countImagesLeft) {
 			if(patNumFrom==0 || patNumFrom==ehrLab.PatNum) {
 				return;
 			}
 			string text=Lan.g("FormEhrLabOrderImport","Lab order")+" "+EhrLabs.GetNumber(ehrLab)+" "+Lan.g("FormEhrLabOrderImport","was in the chart of")+" "
 				+Patients.GetLim(patNumFrom).GetNameLF()+".\r\n"+Lan.g("FormEhrLabOrderImport","It was moved to the chart of")+" "+Patients.GetLim(ehrLab.PatNum).GetNameLF()+".";
-			int countImages=countImagesLeft<0 ? EhrLabImages.GetCountForPatient(ehrLab.EhrLabNum,patNumFrom) : countImagesLeft;
-			if(countImages>0) {
-				text+="\r\n"+Lan.g("FormEhrLabOrderImport","Images of the order that stayed in the old chart")+": "+countImages+".\r\n"
+			if(countImagesLeft>0) {
+				text+="\r\n"+Lan.g("FormEhrLabOrderImport","Images of the order that stayed in the old chart")+": "+countImagesLeft+".\r\n"
 					+Lan.g("FormEhrLabOrderImport","Look at them: move them in Images, or detach them from the order.");
 			}
 			MsgBox.Show(text);
@@ -227,7 +226,7 @@ namespace OpenPmsDental {
 					ListEhrLabs[i].IsCpoe=true;
 				}
 				ListEhrLabs[i]=EhrLabs.SaveToDB(ListEhrLabs[i]);//SAVE
-				ShowMoved(ListEhrLabs[i],tempLab?.PatNum??0);
+				ShowMoved(ListEhrLabs[i],tempLab?.PatNum??0,tempLab==null ? 0 : EhrLabImages.GetCountForPatient(ListEhrLabs[i].EhrLabNum,tempLab.PatNum));
 				ShowInterventions(ListEhrLabs[i]);
 			}
 			DialogResult=DialogResult.OK;

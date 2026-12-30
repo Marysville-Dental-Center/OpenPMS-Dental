@@ -231,6 +231,28 @@ namespace OpenPmsDental {
 			_isPatientWhole=true;
 		}
 
+		///<summary>The fee comes from the API, as the estimates do.</summary>
+		private static bool Reads_IsFeeOfApi => ProcedureReads.IsOn() && IsClaimsAreaServedNow();
+
+		///<summary>The procedure's fee, by its code, provider, clinic and status now. False, said why, when there is no answer: then it is as before.</summary>
+		private bool Reads_TrySetProcFee(bool isListRead) {
+			if(!Reads_IsFeeOfApi) {
+				_procedure.ProcFee=Procedures.GetProcFee(_patient,_listPatPlans,_listInsSubs,_listInsPlans,_procedure,listFees:isListRead ? _listFees : null);
+				return true;
+			}
+			if(_procedure.DateComplete.Year>1880 && _procedure.DateComplete<DateTime.Today && _procedure.ProcStatus==ProcStat.C) {//as GetProcFee: completed on an earlier day it keeps its fee
+				return true;
+			}
+			try {
+				_procedure.ProcFee=ProcedureFees.Lookup(_procedure);
+				return true;
+			}
+			catch(ApiException ex) {
+				ProceduresQuestionL.ShowRefusal(this,ex);
+				return false;
+			}
+		}
+
 		///<summary>Before the window of an estimate.</summary>
 		private void NeedClaimProcHists() {
 			if(FuncGetClaimProcHists==null) {

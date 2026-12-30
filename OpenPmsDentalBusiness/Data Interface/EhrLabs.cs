@@ -721,6 +721,16 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<EhrLab>(MethodBase.GetCurrentMethod(),ehrLab);
 			}
+			if(Api.Clinical.EhrLabReads.IsOn()) {//READS-EHR
+				foreach((string number,string root) in new[] { (ehrLab.PlacerOrderNum,ehrLab.PlacerOrderUniversalID),(ehrLab.FillerOrderNum,ehrLab.FillerOrderUniversalID) }) {
+					EhrLab ehrLabOther=string.IsNullOrEmpty(number) || string.IsNullOrEmpty(root) ? null
+						: Api.Rows.ApiRows.List<EhrLab>(new Api.Rows.EhrLabFilter { OrderNumber=number,OrderUniversalID=root }).Where(x => x.EhrLabNum!=ehrLab.EhrLabNum).OrderBy(x => x.EhrLabNum).FirstOrDefault();
+					if(ehrLabOther!=null) {
+						return ehrLabOther;
+					}
+				}
+				return null;
+			}
 			foreach(string[] arrayNumber in new[] { new[] { ehrLab.PlacerOrderNum,ehrLab.PlacerOrderUniversalID },new[] { ehrLab.FillerOrderNum,ehrLab.FillerOrderUniversalID } }) {
 				if(string.IsNullOrEmpty(arrayNumber[0]) || string.IsNullOrEmpty(arrayNumber[1])) {
 					continue;

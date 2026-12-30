@@ -111,7 +111,7 @@ namespace OpenPmsDental {
 				//The order's results may be older than the stored ones, and are imported all the same: the order may be unchanged while its results are updated.
 				//It would be better to check for updated results, unfortunately results have no unique identifiers.
 				long patNumFrom=0;
-				int countImagesLeft=-1;
+				int countImagesLeft=0;
 				if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: the API knows whether the user orders as a provider
 					EhrLab ehrLab=listEhrLabs[i];
 					if(!ClinicalL.TrySave(() => LabSaves.SaveMessage(ehrLab,isEvenIfOlder:true,out patNumFrom,out countImagesLeft))) {
@@ -125,6 +125,7 @@ namespace OpenPmsDental {
 					}
 					patNumFrom=EhrLabs.GetStored(listEhrLabs[i])?.PatNum??0;
 					listEhrLabs[i]=EhrLabs.SaveToDB(listEhrLabs[i]);//SAVE
+					countImagesLeft=patNumFrom==0 ? 0 : EhrLabImages.GetCountForPatient(listEhrLabs[i].EhrLabNum,patNumFrom);
 				}
 				FormEhrLabOrderImport.ShowMoved(listEhrLabs[i],patNumFrom,countImagesLeft);
 				for(int j=0;j<listEhrLabs[i].ListEhrLabResults.Count;j++) {//EHR TRIGGER

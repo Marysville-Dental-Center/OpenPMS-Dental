@@ -611,6 +611,39 @@ namespace OpenPmsApi.Tests {
 			});
 		}
 
+		///<summary>With the claims area too, the fee of another code or status comes from the API alone: no fee schedule, discount plan or benefit is read here. Without an answer it stays as it was, and that is said.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void AFee_ComesFromTheApi_AndWithoutAnAnswerItStays() {
+			List<string> listMessages=WindowRig.Run(() => {
+				using Rig rig=new Rig(isApi:true);
+				using FormProcEdit formProcEdit=rig.OpenEdit(_chartDb.ProcNumPlan);
+				ApiRouting.FuncIsRoutedOverride=x => x==ApiArea.Claims;
+				bool isAnswering=true;
+				List<string> listCodeNums=new List<string>();
+				rig.Kit!.Lists.Serve(ApiOperations.LookupFee,call => {
+					listCodeNums.Add(call.Query["CodeNum"]);
+					return isAnswering ? new JsonObject { ["CodeNum"]=long.Parse(call.Query["CodeNum"]),["Amount"]=123.45,["FeeSched"]=3 } : throw new FakeSetupListsApi.Refusal(403,"permission_required","Not allowed.");
+				});
+				rig.TakeCalls();
+				B.Procedure procedure=Get<B.Procedure>(formProcEdit,"_procedure");
+				bool TrySet() => (bool)typeof(FormProcEdit).GetMethod("Reads_TrySetProcFee",FLAGS)!.Invoke(formProcEdit,new object[] { true })!;
+				List<string> listCommands=GetCommands(() => {
+					Assert.IsTrue(TrySet());
+					Assert.IsNull(typeof(FormProcEdit).GetProperty("_listFees",FLAGS)!.GetValue(formProcEdit));
+				});
+				Assert.AreEqual("",string.Join("\n",listCommands));
+				Assert.AreEqual(123.45,procedure.ProcFee);
+				Assert.AreEqual(1,rig.TakeCalls().Count);
+				Assert.AreEqual(procedure.CodeNum.ToString(),listCodeNums.Single());
+				isAnswering=false;
+				procedure.ProcFee=50;
+				Assert.IsFalse(TrySet());
+				Assert.AreEqual(50.0,procedure.ProcFee);
+			});
+			Assert.AreEqual(1,listMessages.Count,string.Join(" | ",listMessages));
+		}
+
 		///<summary>A payment taken elsewhere shows; what is typed stays.</summary>
 		[TestMethod]
 		[Timeout(180000)]

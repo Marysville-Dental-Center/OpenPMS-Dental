@@ -556,6 +556,48 @@ namespace OpenPmsApi.Tests {
 			}
 		}
 
+		///<summary>What the vaccine windows, Lab Orders, the popups and Provider Key ask beside their lists: the same both ways. A patient without a row has empty texts, and none is made by a read through the API.</summary>
+		[TestMethod]
+		public void WhatTheEhrWindowsAskBeside_IsTheSame_BothWays() {
+			string[] arrayDeletes={ "DELETE FROM ehrpatient WHERE PatNum IN(901,902)","DELETE FROM ehrlab WHERE EhrLabNum BETWEEN 941 AND 943","DELETE FROM ehrlabnote WHERE EhrLabNum=941","DELETE FROM ehrlabresult WHERE EhrLabNum=941" };
+			try {
+				foreach(string command in new[] {
+					"INSERT INTO ehrpatient (PatNum,MotherMaidenFname,MotherMaidenLname,VacShareOk,MedicaidState,SexualOrientation,GenderIdentity,SexualOrientationNote,GenderIdentityNote) VALUES (901,'Sam','Sampleton',1,'ZZ','','','','')",
+					"INSERT INTO ehrlab (EhrLabNum,PatNum,PlacerOrderNum,PlacerOrderUniversalID,FillerOrderNum,FillerOrderUniversalID) VALUES (941,901,'P1','1.2.3','F1','1.2.4'),(942,902,'P2','1.2.3','F1','1.2.4'),(943,902,'P1','1.2.9','','')",
+				}) {
+					DataCore.NonQ(command);
+				}
+				string Describe() {
+					EhrPatient ehrPatient=EhrPatients.Refresh(901);
+					EhrPatient ehrPatientNone=EhrPatients.Refresh(902);
+					string GetOther(long ehrLabNum,string placer,string filler) => EhrLabs.GetOther(new EhrLab { EhrLabNum=ehrLabNum,PlacerOrderNum=placer,PlacerOrderUniversalID="1.2.3",FillerOrderNum=filler,FillerOrderUniversalID="1.2.4" })?.EhrLabNum.ToString()??"none";
+					Provider provider=Providers.GetDeepCopy().First(x => x.LName!="" && x.FName!="");
+					return ehrPatient.MotherMaidenFname+" "+ehrPatient.MotherMaidenLname+" "+ehrPatient.VacShareOk+" "+ehrPatient.MedicaidState+", "+ehrPatientNone.PatNum+" '"+ehrPatientNone.MotherMaidenFname+ehrPatientNone.MedicaidState+"' "
+						+ehrPatientNone.VacShareOk+", "+GetOther(941,"P1","")+" "+GetOther(941,"P1","F1")+" "+GetOther(0,"P1","")+" "+GetOther(0,"","")+", '"
+						+EhrProvKeys.GetSaveError(provider.LName.ToUpper(),provider.FName,26)+"' "+(EhrProvKeys.GetSaveError(provider.LName,"Nobodyexample",26)!="");
+				}
+				string expected=Describe();
+				StringAssert.StartsWith(expected,"Sam Sampleton Yes ZZ, 902 '' Unknown, none 942 941 none, '' True");
+				DataCore.NonQ("DELETE FROM ehrpatient WHERE PatNum=902");//the read from the database made it
+				AreaKit areaKit=MakeKit();
+				areaKit.Rows.AddStored(ApiRowTables.Get<EhrPatient>(),ClinicalKit.ToJson(Crud.EhrPatientCrud.SelectOne(901L)));
+				List<EhrLab> listEhrLabs=Crud.EhrLabCrud.SelectMany("SELECT * FROM ehrlab WHERE EhrLabNum BETWEEN 941 AND 943 ORDER BY EhrLabNum");
+				areaKit.Api.Serve(ApiOperations.ListEhrLabs,call => new JsonObject { ["Items"]=new JsonArray(listEhrLabs.Where(x => (x.PlacerOrderNum,x.PlacerOrderUniversalID)==(call.Query["OrderNumber"],call.Query["OrderUniversalID"])
+					|| (x.FillerOrderNum,x.FillerOrderUniversalID)==(call.Query["OrderNumber"],call.Query["OrderUniversalID"])).Select(x => (JsonNode)ClinicalKit.ToJson(x)).ToArray()),["Next"]=null,["ServerDateTime"]="2026-03-04T10:00:00-08:00" });
+				ApiRouting.FuncIsReadRoutedOverride=x => x!=ApiArea.ReferenceData;
+				using(DatabaseGuard.On(new[] { "ehrpatient","ehrlab","provider" })) {
+					Assert.AreEqual(expected,Describe());
+				}
+				Assert.AreEqual("0",DataCore.GetScalar("SELECT COUNT(*) FROM ehrpatient WHERE PatNum=902"));
+			}
+			finally {
+				ApiRouting.FuncIsReadRoutedOverride=null;
+				foreach(string command in arrayDeletes) {
+					DataCore.NonQ(command);
+				}
+			}
+		}
+
 		private static string GetText(GridOD gridOD) {
 			return string.Join("\n",gridOD.ListGridRows.Select(x => string.Join(" | ",x.Cells.Select(y => y.Text))));
 		}

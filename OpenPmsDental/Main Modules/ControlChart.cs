@@ -7428,7 +7428,7 @@ namespace OpenPmsDental {
 				Pd.PatNum=0;
 				return;
 			}
-			if(!isFullRefresh) {
+			if(!isFullRefresh || IsReadThroughApi) {//READS-CHART: ChartAsk reads the patient
 				return;
 			}
 			bool makeSecLog=false;

@@ -74,7 +74,8 @@ namespace OpenPmsDental {
 			bool isNew=_ehrAmendment.IsNew;
 			formImages.EhrAmendmentCur=_ehrAmendment;
 			formImages.ShowDialog();
-			_ehrAmendment=EhrAmendments.GetOne(_ehrAmendment.EhrAmendmentNum);
+			//Through the API without the scan itself, which has an operation of its own (EobAmendmentFiles).
+			_ehrAmendment=ClinicalCalls.IsPlainReadOn() ? OpenPmsDentalBusiness.Api.Rows.ApiRows.Get<EhrAmendment>(_ehrAmendment.EhrAmendmentNum)??_ehrAmendment : EhrAmendments.GetOne(_ehrAmendment.EhrAmendmentNum);
 			_ehrAmendment.IsNew=isNew;//Cancel still removes a new one, and Save still fills in its dates.
 			if(_ehrAmendment.FileName!="") {
 				labelScan.Visible=true;

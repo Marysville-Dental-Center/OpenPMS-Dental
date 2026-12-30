@@ -9,6 +9,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<EhrLabNote>>(MethodBase.GetCurrentMethod(),ehrLabNum);
 			}
+			if(Api.Clinical.EhrLabReads.IsOn()) {//READS-EHR: an order that came without its other rows
+				return Api.Clinical.EhrLabReads.ReadChildren(ehrLabNum,x => x.ListEhrLabNotes);
+			}
 			string command="SELECT * FROM ehrlabnote WHERE EhrLabNum = "+POut.Long(ehrLabNum)+" AND EhrLabResultNum=0";
 			return Crud.EhrLabNoteCrud.SelectMany(command);
 		}
@@ -20,6 +23,9 @@ namespace OpenPmsDentalBusiness{
 			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<EhrLabNote>>(MethodBase.GetCurrentMethod(),ehrLabResultNum);
+			}
+			if(Api.Clinical.EhrLabReads.IsOn()) {//READS-EHR: an order that came without its other rows
+				return Api.Clinical.EhrLabReads.ReadNotesOfResult(ehrLabResultNum);
 			}
 			string command="SELECT * FROM ehrlabnote WHERE EhrLabResultNum="+POut.Long(ehrLabResultNum);
 			return Crud.EhrLabNoteCrud.SelectMany(command);
