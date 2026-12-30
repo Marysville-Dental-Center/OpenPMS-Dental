@@ -5,6 +5,9 @@
 using System;
 using System.Collections.Generic;
 using System.Data;
+using System.Diagnostics;
+using System.Drawing;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -362,6 +365,92 @@ namespace OpenPmsApi.Tests {
 			List<string> listOnlyApi=arrayLines[1].Except(arrayLines[0]).ToList();
 			Assert.AreEqual("",string.Join("\n",listOnlyDb.Select(x => "database: "+x).Concat(listOnlyApi.Select(x => "API: "+x))));
 			Assert.IsTrue(arrayLines[0].Any(x => x.StartsWith("gridProc[")));
+		}
+
+		///<summary>As the program opens it, far off the screen. Returns the milliseconds of the constructor, until Show returns (from the database it is filled then), until the answer has filled it, and of a drawing of it.</summary>
+		private static double[] ShowAway(bool isApi,Action<FormApptEdit> actionBefore,Action<FormApptEdit> actionShown,Action<FormApptEdit> actionFilled) {
+			List<double> listTimes=new List<double>();
+			WindowRig.Run(() => {
+				Stopwatch stopwatch=Stopwatch.StartNew();
+				void Note() {
+					listTimes.Add(stopwatch.Elapsed.TotalMilliseconds);
+					stopwatch.Restart();
+				}
+				using FormApptEdit form=new FormApptEdit(_appointment.AptNum);
+				Note();
+				form.StartPosition=FormStartPosition.Manual;
+				form.Location=new Point(-6000,0);
+				form.ShowInTaskbar=false;
+				actionBefore(form);
+				stopwatch.Restart();
+				form.Show();
+				Note();
+				actionShown(form);
+				stopwatch.Restart();
+				while(isApi && !IsFilled(form)) {
+					Assert.IsTrue(stopwatch.ElapsedMilliseconds<30000,"The window was not filled.");
+					Application.DoEvents();
+				}
+				Application.DoEvents();
+				Note();
+				using(Bitmap bitmap=new Bitmap(form.Width,form.Height)) {
+					form.DrawToBitmap(bitmap,new Rectangle(Point.Empty,form.Size));
+				}
+				Note();
+				actionFilled(form);
+				form.DialogResult=DialogResult.Cancel;
+				form.Close();
+			});
+			return listTimes.ToArray();
+		}
+
+		private static IEnumerable<Control> GetAll(Control control) {
+			return control.Controls.Cast<Control>().Where(x => !(x is ScreenNoticePanel)).SelectMany(x => GetAll(x).Prepend(x));
+		}
+
+		///<summary>CLICKS: until the appointment is there everything is grey, from before the controls have handles: one that has one tells Windows, and draws itself again, each time. After that each is where it is and as it is
+		///when the window is filled from the database.</summary>
+		[TestMethod]
+		public void Everything_IsGreyBeforeItHasAHandle_AndThenAsFromTheDatabase() {
+			List<string>[] arrayLines=new List<string>[2];
+			for(int i=0;i<2;i++) {
+				using Rig rig=new Rig(isApi:i==1);
+				int countDisabledLate=0;
+				ShowAway(i==1,form => GetAll(form).ToList().ForEach(x => x.EnabledChanged+=(sender,e) => countDisabledLate+=x.IsHandleCreated && !x.Enabled && !IsFilled(form) ? 1 : 0),form => {
+					if(i==1) {
+						Assert.AreEqual("",string.Join(", ",GetAll(form.PanelClient).Where(x => x.Enabled).Select(x => x.Name)));
+						Assert.AreEqual(0,countDisabledLate,"disabled with a handle");
+					}
+				},form => arrayLines[i]=GetAll(form).Select(x => x.Parent!.Name+"/"+x.Name+" "+x.Bounds+" "+x.Visible+" "+x.Enabled).OrderBy(x => x,StringComparer.Ordinal).ToList());
+			}
+			Assert.IsTrue(arrayLines[0].Count>60,"Controls: "+arrayLines[0].Count);
+			CollectionAssert.AreEqual(arrayLines[0],arrayLines[1],string.Join(" | ",arrayLines[0].Except(arrayLines[1]).Take(4))+" => "+string.Join(" | ",arrayLines[1].Except(arrayLines[0]).Take(4)));
+		}
+
+		///<summary>How long the window takes to open, in stages, the median and the fastest of so many openings as OPMS_APPTEDIT_ROUNDS says, else of 10. OPMS_APPTEDIT_MEASURE: the file for the times; without it nothing is
+		///measured. Far off the screen Windows draws nothing by itself, so the drawing is asked for.</summary>
+		[TestMethod]
+		[Timeout(600000)]
+		public void Measure_Opening() {
+			string file=Environment.GetEnvironmentVariable("OPMS_APPTEDIT_MEASURE")??"";
+			if(file=="") {
+				return;
+			}
+			int countRounds=int.TryParse(Environment.GetEnvironmentVariable("OPMS_APPTEDIT_ROUNDS"),NumberStyles.None,CultureInfo.InvariantCulture,out int countAsked) ? countAsked : 10;
+			string[] arrayStages=new[] { "constructor","shown","filled","drawn" };
+			Dictionary<bool,List<double[]>> dictTimes=new Dictionary<bool,List<double[]>> { [true]=new List<double[]>(),[false]=new List<double[]>() };
+			for(int i=0;i<=countRounds;i++) {//in turn, so that both have the same other work beside them
+				foreach(bool isApi in new[] { true,false }) {
+					using Rig rig=new Rig(isApi);
+					dictTimes[isApi].Add(ShowAway(isApi,_ => { },_ => { },_ => { }));
+				}
+			}
+			foreach(bool isApi in new[] { true,false }) {
+				double GetOf(Func<double[],double> func,int place) => dictTimes[isApi].Skip(1).Select(func).OrderBy(x => x).ElementAt(place);
+				string ToLine(int place) => string.Join(", ",arrayStages.Select((x,index) => x+" "+GetOf(y => y[index],place).ToString("0",CultureInfo.InvariantCulture)))+", all "
+					+GetOf(x => x.Sum(),place).ToString("0",CultureInfo.InvariantCulture);
+				File.AppendAllLines(file,new[] { (isApi ? "API" : "database")+", ms","  median of "+countRounds+": "+ToLine(countRounds/2),"  fastest: "+ToLine(0) });
+			}
 		}
 
 		[TestMethod]

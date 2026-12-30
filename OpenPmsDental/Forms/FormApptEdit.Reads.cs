@@ -27,7 +27,7 @@ namespace OpenPmsDental {
 		private ScreenLoadNotice? _screenLoadNotice;
 		private ScreenNoticePanel? _screenNoticePanel;
 		///<summary>What the cover keeps from the keyboard; enabled again before the window is filled.</summary>
-		private List<Control> _listControlsCovered=new List<Control>();
+		private readonly List<Control> _listControlsCovered=new List<Control>();
 		///<summary>The newest that the window has taken. Null while the program reads from the database.</summary>
 		private AppointmentEditData? _appointmentEditData;
 		private bool _isFilling;
@@ -46,11 +46,25 @@ namespace OpenPmsDental {
 		private readonly HashSet<long> _hashSetInsSubNumsRepaired=new HashSet<long>();
 
 		#region Opening
+		///<summary>Before the controls have handles: later each one, and each one in it, tells Windows by itself that it is disabled, and draws itself again (CLICKS).</summary>
+		protected override void SetVisibleCore(bool value) {
+			if(value && !IsHandleCreated && IsReadThroughApi) {
+				Reads_Disable(this);
+			}
+			base.SetVisibleCore(value);
+		}
+
+		///<summary>Those that are enabled, until the appointment is there: or Tab and Enter would reach them under the cover.</summary>
+		private void Reads_Disable(Control controlParent) {
+			List<Control> listControls=controlParent.Controls.Cast<Control>().Where(x => x.Enabled).ToList();
+			listControls.ForEach(x => x.Enabled=false);
+			_listControlsCovered.AddRange(listControls);
+		}
+
 		private void Reads_Open() {
 			_=Handle;//BeginInvoke needs it
 			Control controlParent=butSave.Parent!;
-			_listControlsCovered=controlParent.Controls.Cast<Control>().Where(x => x.Enabled).ToList();
-			_listControlsCovered.ForEach(x => x.Enabled=false);//or Tab and Enter would reach them under the cover
+			Reads_Disable(controlParent);//what is not disabled yet
 			_screenNoticePanel=new ScreenNoticePanel(LayoutManager,_ => controlParent.ClientRectangle) { Bounds=controlParent.ClientRectangle,Anchor=AnchorStyles.Top|AnchorStyles.Bottom|AnchorStyles.Left|AnchorStyles.Right };
 			LayoutManager.Add(_screenNoticePanel,controlParent);
 			_screenNoticePanel.SetNotice(ScreenLoadNoticeKind.Loading,"");//an empty window, not one with empty boxes
@@ -132,11 +146,16 @@ namespace OpenPmsDental {
 				if(appointmentEditData.Appointment!=null) {
 					_appointment=appointmentEditData.Appointment;
 				}
-				_listControlsCovered.ForEach(x => x.Enabled=true);
-				if(!Fill()) {
-					return;
+				using(new DrawPause(butSave.Parent!)) {//each control draws itself again for each value, and when it is enabled: here all of them once
+					_listControlsCovered.ForEach(x => x.Enabled=true);
+					_listControlsCovered.Clear();
+					if(!Fill()) {
+						return;
+					}
+					_isFilled=true;
+					_screenLoadNotice!.Tell(ScreenLoadState.Shown);
+					_screenNoticePanel!.SetNotice(ScreenLoadNoticeKind.None,"");
 				}
-				_isFilled=true;
 			}
 			finally {
 				_isFilling=false;
@@ -144,8 +163,6 @@ namespace OpenPmsDental {
 					_countHeld--;
 				}
 			}
-			_screenLoadNotice!.Tell(ScreenLoadState.Shown);
-			_screenNoticePanel!.SetNotice(ScreenLoadNoticeKind.None,"");
 			textNote.Focus();
 			if(_isWatchWanted) {
 				WatchUnsavedEdits();
