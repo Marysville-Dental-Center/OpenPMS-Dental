@@ -48,7 +48,7 @@ namespace OpenPmsDentalBusiness.Api.ClaimsArea {
 	public sealed class EtransText {
 		///<summary>The caller's own to change.</summary>
 		public DbEtrans Row { get; }
-		///<summary>Whole, an X12 message with a line for each segment as EtransMessageTexts.GetMessageText gives it: a window masks what the user may not see. "" when there is none.</summary>
+		///<summary>As this user may see it, for a print whole: an X12 message with a line for each segment, as EtransMessageTexts.GetMessageText gives it. "" when there is none.</summary>
 		public string MessageText { get; }
 		public string ETag { get; }
 

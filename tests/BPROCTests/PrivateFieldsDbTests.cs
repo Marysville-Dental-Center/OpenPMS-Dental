@@ -591,6 +591,23 @@ namespace BPROCTests {
 			Assert.AreEqual("SSN xxxxx1234 x/xx/xxxx",task.Result);
 		}
 
+		///<summary>READS-RD6: a text through the OpenPMS API is shown as it came, at once, without the sign-in for the clearinghouse; the windows say so themselves.</summary>
+		[TestMethod]
+		public void AMessageOfTheApi_IsShownAsItCame() {
+			SignInWithoutTheRights();
+			const string TEXT="REF*SY*xxxxx1234~DTP*472*D8*20261103~SVC 000-45-1234";
+			foreach(bool isPage in new[] { false,true }) {
+				System.Threading.Tasks.Task<string> task=new OpenPmsDental.MessageShown(TEXT,new Etrans { PatNum=_patient.PatNum },isPage,isAsItCame:true).GetAsync();
+				Assert.IsTrue(task.IsCompleted);
+				Assert.AreEqual(TEXT,task.Result);
+			}
+			foreach((string file,int count) in new[] { ("FormEtrans835Edit.cs",1),("FormEtrans277Edit.cs",1),("FormEtrans270Edit.cs",3),("FormEtransEdit.cs",2) }) {
+				string source=File.ReadAllText(TestDb.FindRepoFile(Path.Combine("OpenPmsDental","Forms",file)));
+				Assert.AreEqual(count,Regex.Matches(source,@"new MessageShown\(").Count,file);
+				Assert.AreEqual(count,Regex.Matches(source,"isAsItCame:").Count,file);
+			}
+		}
+
 		///<summary>PID-7 and PID-19, IN1-18 and IN1-49, and the guarantor's and next of kin's fields, with the separators that MSH names.</summary>
 		[TestMethod]
 		public void AnHl7Message_IsMaskedByItsFields() {

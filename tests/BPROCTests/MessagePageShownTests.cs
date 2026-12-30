@@ -101,7 +101,7 @@ namespace BPROCTests {
 		[TestMethod]
 		public void TheWindow_ShowsItMasked_AndPrintsItWhole() {
 			string source=File.ReadAllText(TestDb.FindRepoFile(Path.Combine("OpenPmsDental","Forms","FormEtrans270Edit.cs")));
-			StringAssert.Contains(source,"_pageShown??=new MessageShown(_htmlResponse,EtransCur,isPage:true);");
+			StringAssert.Contains(source,"_pageShown??=new MessageShown(_htmlResponse,_benefitRequestData.ETag==null ? EtransCur : null,isPage:true,isAsItCame:isPageOfApi);");
 			StringAssert.Contains(source,"formWebView.FuncGetHtmlPrint=() => _htmlResponse;");
 			StringAssert.Contains(source,"formWebView.HtmlContent=page;");
 			Assert.AreEqual(1,Regex.Matches(source,"HtmlContent=").Count);

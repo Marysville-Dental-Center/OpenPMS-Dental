@@ -35,7 +35,7 @@ namespace OpenPmsDental {
 		public string Title="";
 		///<summary>HTML to show when UrlBrowseTo is blank, for example a clearinghouse's benefits page.</summary>
 		public string HtmlContent;
-		///<summary>Gives the page to print when HtmlContent shows it masked; asked at the click on Print, and kept nowhere. Null: what is shown is printed.</summary>
+		///<summary>Gives the page to print when HtmlContent shows it masked; asked at the click on Print, and kept nowhere. Null: what is shown is printed. Gives it null, it could not be had, which was said, and nothing is printed.</summary>
 		public Func<string> FuncGetHtmlPrint;
 
 		///<summary>Used when opening a new browser window via a link or to display html content.
@@ -222,7 +222,11 @@ namespace OpenPmsDental {
 				if(printDialog.ShowDialog(this)!=DialogResult.OK) {
 					return;
 				}
-				if(!await ODWebView2.PrintHtmlAsync(FuncGetHtmlPrint(),printDialog.PrinterSettings)) {
+				string html=FuncGetHtmlPrint();
+				if(html==null) {
+					return;
+				}
+				if(!await ODWebView2.PrintHtmlAsync(html,printDialog.PrinterSettings)) {
 					MsgBox.Show(this,"The printer did not take the page. Nothing was printed.");
 				}
 			}

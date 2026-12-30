@@ -15,15 +15,18 @@ namespace OpenPmsDental {
 		private readonly string? _text;
 		private readonly Etrans? _etrans;
 		private readonly bool _isPage;
+		private readonly bool _isAsItCame;
 		private readonly Func<string>? _funcReadForPrint;
 		private Task<string>? _task;
 		private bool _isOpening;
 
 		///<summary>etrans: the transaction that names the persons, null for none. funcReadForPrint: reads the message anew for a print, away from the window's thread, throws ApiException; null: text is what is printed.</summary>
-		public MessageShown(string? text,Etrans? etrans,bool isPage=false,Func<string>? funcReadForPrint=null) {
+		///<param name="isAsItCame">The text came through the OpenPMS API as this user may see it: it is shown so, and nobody is looked up.</param>
+		public MessageShown(string? text,Etrans? etrans,bool isPage=false,Func<string>? funcReadForPrint=null,bool isAsItCame=false) {
 			_text=text;
 			_etrans=etrans?.Copy();
 			_isPage=isPage;
+			_isAsItCame=isAsItCame;
 			_funcReadForPrint=funcReadForPrint;
 		}
 
@@ -43,7 +46,7 @@ namespace OpenPmsDental {
 
 		public Task<string> GetAsync() {
 			if(_task==null || _task.IsFaulted || _task.IsCanceled) {
-				_task=_isPage ? MessageTextShown.GetPageShownAsync(_text,_etrans) : MessageTextShown.GetShownAsync(_text,_etrans);
+				_task=_isAsItCame ? System.Threading.Tasks.Task.FromResult(MessageTextShown.HideSignIn(_text)) : _isPage ? MessageTextShown.GetPageShownAsync(_text,_etrans) : MessageTextShown.GetShownAsync(_text,_etrans);
 			}
 			return _task;
 		}

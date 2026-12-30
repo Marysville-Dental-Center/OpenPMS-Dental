@@ -15,7 +15,7 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 	public sealed class BenefitRequestData {
 		///<summary>From the database the caller's own row, else a row of its own.</summary>
 		public DbEtrans Request { get; private set; }=null!;
-		///<summary>Whole; a window masks what the user may not see.</summary>
+		///<summary>Whole from the database, where the window masks what the user may not see; from the API as this user may see it.</summary>
 		public string RequestText { get; private set; }="";
 		///<summary>The version of the request's row for a save of its note. Null: read from the database.</summary>
 		public string? ETag { get; private set; }
@@ -24,7 +24,7 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 		public string AnswerText { get; private set; }="";
 		///<summary>The clearinghouse's own page with the benefits. Empty: none.</summary>
 		public string Page { get; private set; }="";
-		///<summary>The dates of the coverage that the answer names, as the API reads them. Null: read from the database, or no answer that can be read; the window takes them out of the message then.</summary>
+		///<summary>The dates of the coverage that the answer names, as the API reads them; none when it could not read the answer. Null: read from the database, and the window takes them out of the message.</summary>
 		public List<DTP271>? SubscriberDates { get; private set; }
 		///<summary>Whether the answer has the plan's own group number, as the API compares them. Null: not said, so the window compares.</summary>
 		public bool? IsGroupNumMatch { get; private set; }
@@ -49,7 +49,7 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 				benefitRequestData.ETag=etransEditRead.Etrans.ETag;
 				benefitRequestData.Answer=etransEditRead.Ack?.Row;
 				benefitRequestData.AnswerText=etransEditRead.Ack?.MessageText??"";
-				benefitRequestData.SubscriberDates=etransEditRead.BenefitAnswer?.SubscriberDates.Select(ToSegment).ToList();
+				benefitRequestData.SubscriberDates=etransEditRead.BenefitAnswer?.SubscriberDates.Select(ToSegment).ToList()??new List<DTP271>();
 				benefitRequestData.IsGroupNumMatch=etransEditRead.BenefitAnswer?.IsGroupNumMatch;
 				if(benefitRequestData.HasPage()) {
 					benefitRequestData.Page=ReadPage(benefitRequestData.Answer!.AckEtransNum);

@@ -348,12 +348,12 @@ namespace OpenPmsDental {
 		}
 
 		private void butShowRequest_Click(object sender,EventArgs e) {
-			_messageShown??=new MessageShown(_msgText,EtransCur,funcReadForPrint:GetReaderForPrint(isAnswer:false));
+			_messageShown??=new MessageShown(_msgText,EtransCur,funcReadForPrint:GetReaderForPrint(isAnswer:false),isAsItCame:_benefitRequestData.ETag!=null);
 			_messageShown.Open(this);
 		}
 
 		private void butShowResponse_Click(object sender,EventArgs e) {
-			_messageShownAck??=new MessageShown(_msgTextAck,EtransCur,funcReadForPrint:GetReaderForPrint(isAnswer:true));
+			_messageShownAck??=new MessageShown(_msgTextAck,EtransCur,funcReadForPrint:GetReaderForPrint(isAnswer:true),isAsItCame:_benefitRequestData.ETag!=null);
 			_messageShownAck.Open(this);
 		}
 
@@ -428,11 +428,17 @@ namespace OpenPmsDental {
 			}
 			if(!string.IsNullOrEmpty(_htmlResponse)) {
 				//The clearinghouse's HTML benefits page: shown as a page of its own, with scripts off and links opening in the default browser.
-				_pageShown??=new MessageShown(_htmlResponse,EtransCur,isPage:true);//PII-MASK
+				//The page kept with the answer comes through the OpenPMS API as this user may see it; one that the clearinghouse gave just now is whole.
+				bool isPageOfApi=_benefitRequestData.ETag!=null && _htmlResponse==_benefitRequestData.Page;
+				_pageShown??=new MessageShown(_htmlResponse,_benefitRequestData.ETag==null ? EtransCur : null,isPage:true,isAsItCame:isPageOfApi);//PII-MASK
 				_pageShown.OpenWhenThere(this,page => {
 					FormWebView formWebView=new FormWebView();
 					formWebView.HtmlContent=page;
-					if(page!=_htmlResponse) {
+					if(isPageOfApi) {
+						long etransNumPage=_benefitRequestData.Answer.AckEtransNum;
+						formWebView.FuncGetHtmlPrint=() => MessageShown.ReadForPrint(() => EtransEditReads.ReadForPrint(etransNumPage).Etrans.MessageText);
+					}
+					else if(page!=_htmlResponse) {
 						formWebView.FuncGetHtmlPrint=() => _htmlResponse;//paper has it whole
 					}
 					formWebView.Title=Lan.g(this,"Benefits");

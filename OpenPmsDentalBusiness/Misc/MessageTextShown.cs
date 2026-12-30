@@ -73,7 +73,7 @@ namespace OpenPmsDentalBusiness {
 			if(string.IsNullOrWhiteSpace(text) || (!isBirthdateHidden && !isSsnHidden)) {
 				return HideSignIn(text);
 			}
-			return GetShown(text,isBirthdateHidden,isSsnHidden,etrans==null ? null : Etranss.GetPersons(etrans));
+			return GetShown(text,isBirthdateHidden,isSsnHidden,GetPersons(etrans));
 		}
 
 		public static string GetShown(string? text,bool isBirthdateHidden,bool isSsnHidden,List<Patient>? listPatients=null) {
@@ -108,7 +108,12 @@ namespace OpenPmsDentalBusiness {
 			if(string.IsNullOrWhiteSpace(text) || (!isBirthdateHidden && !isSsnHidden)) {
 				return System.Threading.Tasks.Task.FromResult(HideSignIn(text));
 			}
-			return System.Threading.Tasks.Task.Run(() => funcMask(text,isBirthdateHidden,isSsnHidden,etrans==null ? null : Etranss.GetPersons(etrans)));
+			return System.Threading.Tasks.Task.Run(() => funcMask(text,isBirthdateHidden,isSsnHidden,GetPersons(etrans)));
+		}
+
+		///<summary>Null: nobody is known. A text that came through the OpenPMS API is shown as it came (MessageShown), so no persons are looked up for it.</summary>
+		private static List<Patient>? GetPersons(Etrans? etrans) {
+			return etrans==null || Api.ClaimsArea.ClaimReads.IsOn() ? null : Etranss.GetPersons(etrans);
 		}
 
 		///<summary>The message that places an account with a collection agency (TsiMsgConstructor.GeneratePlacement): its fields are named by the header. Every other message to the agency has neither value.</summary>

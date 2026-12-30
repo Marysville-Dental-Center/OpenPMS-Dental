@@ -117,7 +117,9 @@ namespace OpenPmsApi.Tests {
 			ListWindowRig rig=new ListWindowRig(_dbName,ApiArea.InsuranceSetup,isApi);
 			if(isApi) {
 				ApiRouting.FuncIsReadRoutedOverride=x => x==ApiArea.InsuranceSetup || x==ApiArea.Patients;
-				rig.Kit!.Api.Documents["/etranss/"+_etransRequest.EtransNum+"/Edit"]=MakeEdit(_etransRequest,"The request",_etransAnswer,Get271());
+				JsonObject jsonObjectEdit=MakeEdit(_etransRequest,"The request",_etransAnswer,Get271());
+				jsonObjectEdit["BenefitAnswer"]=new JsonObject { ["IsGroupNumMatch"]=false,["SubscriberDates"]=new JsonArray(new JsonObject { ["Qualifier"]="346",["DateFrom"]="2026-01-01",["DateTo"]=null }) };
+				rig.Kit!.Api.Documents["/etranss/"+_etransRequest.EtransNum+"/Edit"]=jsonObjectEdit;
 				rig.Kit.Api.Documents["/etranss/"+_etransPage.EtransNum+"/Edit"]=MakeEdit(_etransPage,PAGE,null,"");
 				rig.Practice.DictLists[API+"/insplans"]=x => ListsPractice.MakePage(x,new List<JsonObject> { ApiRowValues.ToJson(ApiRowTables.Get<InsPlan>(),Crud.InsPlanCrud.SelectOne(_planNum)) });
 				rig.Practice.DictLists[API+"/insplans/"+_planNum]=x => ApiRowValues.ToJson(ApiRowTables.Get<InsPlan>(),Crud.InsPlanCrud.SelectOne(_planNum));
@@ -181,14 +183,25 @@ namespace OpenPmsApi.Tests {
 			return x271.GetListDtpSubscriber();
 		}
 
-		///<summary>What a payer sends in place of a date is shown as it stands, and goes neither into a note nor into the plan's end.</summary>
+		///<summary>What a payer sends in place of a date is shown as it stands, and goes neither into a note nor into the plan's end. Through the API the window takes no date out of the message.</summary>
 		[TestMethod]
 		public void ADateThatIsNone_StandsAsItCame_AndIsNotTakenOver() {
-			using ListWindowRig rig=MakeRig(isApi:true);
-			JsonObject jsonObjectEdit=MakeEdit(_etransRequest,"The request",_etransAnswer,Get271().Replace("DTP*346*D8*20260101~","DTP*346*D8*xxxxxxxx~DTP*347*D8*20261231~DTP*291*RD8*xxxxxxxx-20261231~DTP*307*RD8*20260101~"));
-			rig.Kit!.Api.Documents["/etranss/"+_etransRequest.EtransNum+"/Edit"]=jsonObjectEdit;
-			InWindow(MakeWindow,LOAD,form => CollectionAssert.AreEqual(new[] { "xxxxxxxx|Plan Begin",new DateTime(2026,12,31).ToShortDateString()+"|Plan End","xxxxxxxx-20261231|Plan","20260101|Eligibility" },
-				GetRows(WindowRig.Get<GridOD>(form,"gridDates"))));
+			string text=Get271().Replace("DTP*346*D8*20260101~","DTP*346*D8*xxxxxxxx~DTP*347*D8*20261231~DTP*291*RD8*xxxxxxxx-20261231~DTP*307*RD8*20260101~");
+			void Store(string message) => DataCore.NonQ("UPDATE etransmessagetext SET MessageText='"+POut.String(message)+"' WHERE EtransMessageTextNum="+_etransAnswer.EtransMessageTextNum);
+			using(ListWindowRig rigDatabase=MakeRig(isApi:false)) {
+				Store(text);
+				try {
+					InWindow(MakeWindow,LOAD,form => CollectionAssert.AreEqual(new[] { "xxxxxxxx|Plan Begin",new DateTime(2026,12,31).ToShortDateString()+"|Plan End","xxxxxxxx-20261231|Plan","20260101|Eligibility" },
+						GetRows(WindowRig.Get<GridOD>(form,"gridDates"))));
+				}
+				finally {
+					Store(Get271());
+				}
+			}
+			using(ListWindowRig rigApi=MakeRig(isApi:true)) {
+				rigApi.Kit!.Api.Documents["/etranss/"+_etransRequest.EtransNum+"/Edit"]=MakeEdit(_etransRequest,"The request",_etransAnswer,text);//it says nothing of the dates
+				InWindow(MakeWindow,LOAD,form => Assert.AreEqual(0,GetRows(WindowRig.Get<GridOD>(form,"gridDates")).Count));
+			}
 			DateTime dateToday=new DateTime(2026,12,29);
 			string end=new DateTime(2026,12,31).ToShortDateString();
 			List<DTP271> listDTP271s=MakeDates("346*D8*20260101","347*D8*20261231","346*D8*xxxxxxxx","347*D8*xxxxxxxx","348*D8*20261399");

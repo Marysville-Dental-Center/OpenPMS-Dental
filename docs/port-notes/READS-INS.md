@@ -178,8 +178,8 @@ It is **compared** by `tests/ApiTrialTests/Reads/VerifyListReads.cs`; that the w
 - **A page that the user does not get** is no page: Print prints the window's own list then, as for every other connection.
 - **A request that somebody else deleted** says so and closes. From the database it opened empty.
 - **The note** is saved with the version it was read with, and only when it was changed.
-- **The dates of the coverage, and whether the answer has the plan's own group number,** are what the API has read out of the answer (`BenefitAnswer`). Where it says neither, the window reads the message itself, as from the database.
-- **A message that is printed,** and the request that Print sends to ClaimConnect once more for its page, are read at the click (`EtransEditReads.ReadForPrint`). When they cannot be read, the window says so and nothing is printed.
+- **The dates of the coverage, and whether the answer has the plan's own group number,** are what the API has read out of the answer (`BenefitAnswer`). Where it could not read the answer, the window lists no dates; only from the database it takes them out of the message.
+- **A message that is printed,** and the request that Print sends to ClaimConnect once more for its page, are read at the click (`EtransEditReads.ReadForPrint`), and so is the clearinghouse's own page. When they cannot be read, the window says so and nothing is printed.
 
 **Corrected on the way,** both ways: a date of the payer's that is none stopped the window with an error. It is shown as it stands, and Edit Insurance Plan takes it neither into the note nor as the plan's end.
 

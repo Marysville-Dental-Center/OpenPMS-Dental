@@ -310,7 +310,8 @@ namespace OpenPmsDental {
 			}
 			long etransMessageTextNum=EtransCur.EtransMessageTextNum;
 			//The persons of its claims (Etranss.GetPersons), also of the message's other payments; the API masks their values itself.
-			_messageShown??=new MessageShown(MessageText835,IsReadThroughApi ? null : EtransCur,funcReadForPrint:IsReadThroughApi ? () => OpenPmsDentalBusiness.Api.ClaimsArea.EraReads.ReadMessageText(etransMessageTextNum,isForPrint:true) : (Func<string>)null);
+			_messageShown??=new MessageShown(MessageText835,IsReadThroughApi ? null : EtransCur,funcReadForPrint:IsReadThroughApi ? () => OpenPmsDentalBusiness.Api.ClaimsArea.EraReads.ReadMessageText(etransMessageTextNum,isForPrint:true) : (Func<string>)null,
+				isAsItCame:IsReadThroughApi);
 			_messageShown.Open(this,isModal:false);//This window is just used to display information.
 		}
 

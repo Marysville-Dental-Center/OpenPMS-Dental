@@ -41,8 +41,7 @@ namespace ApiTrialTests.Reads {
 			yield return new ReadTrial(MESSAGE) { Operations=new[] { ApiOperations.GetEtransMessageText },Rights=new[] { EnumPermType.ClaimView },
 				Cases=x => GetEtranss(x).Where(y => y.EtransMessageTextNum>0).GroupBy(y => y.EtransMessageTextNum).Select(y => y.First()).Select(y => new ReadCase("EtransNum "+y.EtransNum,
 					() => MessageTextShown.GetShown(EtransMessageTexts.GetMessageText(y.EtransMessageTextNum),y),
-					//The API masks the values of the persons itself
-					() => MessageTextShown.GetShown(EraReads.ReadMessageText(y.EtransMessageTextNum),null))) };
+					() => MessageTextShown.HideSignIn(EraReads.ReadMessageText(y.EtransMessageTextNum)))) };//shown as it comes
 			yield return new ReadTrial(REPORT) { Operations=new[] { ApiOperations.GetEraAutoProcessedReport },Rights=new[] { EnumPermType.Reports },Cases=GetReportCases };
 		}
 

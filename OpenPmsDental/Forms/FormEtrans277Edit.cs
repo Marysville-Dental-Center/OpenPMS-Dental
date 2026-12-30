@@ -172,7 +172,8 @@ namespace OpenPmsDental {
 
 		private void butRawMessage_Click(object sender,EventArgs e) {
 			long etransNum=EtransCur.EtransNum;
-			_messageShown??=new MessageShown(_msgText,EtransCur,funcReadForPrint:ClaimReads.IsOn() ? () => EtransEditReads.ReadForPrint(etransNum).Etrans.MessageText : (Func<string>)null);
+			_messageShown??=new MessageShown(_msgText,EtransCur,funcReadForPrint:ClaimReads.IsOn() ? () => EtransEditReads.ReadForPrint(etransNum).Etrans.MessageText : (Func<string>)null,
+				isAsItCame:ClaimReads.IsOn());
 			_messageShown.Open(this);
 		}
 		

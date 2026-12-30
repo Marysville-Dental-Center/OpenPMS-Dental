@@ -56,7 +56,7 @@ namespace OpenPmsDental{
 		}
 
 		private void FillWindow(string textClaim) {
-			new MessageShown(_msgText,EtransCur).Fill(textMessageText);
+			new MessageShown(_msgText,EtransCur,isAsItCame:_noteStored!=null).Fill(textMessageText);
 			textDateTimeTrans.Text=EtransCur.DateTimeTrans.ToString();
 			textClaimNum.Text=textClaim;
 			textBatchNumber.Text=EtransCur.BatchNumber.ToString();
@@ -78,7 +78,7 @@ namespace OpenPmsDental{
 			}
 			if(EtransCur.AckEtransNum>0){
 				if(_etransAck!=null){
-					new MessageShown(_msgTextAck,EtransCur).Fill(textAckMessage);
+					new MessageShown(_msgTextAck,EtransCur,isAsItCame:_noteStored!=null).Fill(textAckMessage);
 					textAckDateTime.Text=_etransAck.DateTimeTrans.ToString();
 					textAckNote.Text=_etransAck.Note;
 				}

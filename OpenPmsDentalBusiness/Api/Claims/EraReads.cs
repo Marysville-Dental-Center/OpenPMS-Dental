@@ -194,7 +194,7 @@ namespace OpenPmsDentalBusiness.Api.ClaimsArea {
 				PathValues=new Dictionary<string,long> { ["EtransNum"]=eraQuestion.EtransNum },Query=listQuery }).Value!);
 		}
 
-		///<summary>The message as the payer sent it, whole: a window masks what it shows of it.</summary>
+		///<summary>The message as this user may see it, for a print as the payer sent it.</summary>
 		public static string ReadMessageText(long etransMessageTextNum,bool isForPrint=false) {
 			return EtransMessageTexts.TidyMessageTextX12(SetupLists.SetupListCalls.Send<EtransMessageText>(new ApiCall(ApiOperations.GetEtransMessageText) {
 				PathValues=new Dictionary<string,long> { ["EtransMessageTextNum"]=etransMessageTextNum },
