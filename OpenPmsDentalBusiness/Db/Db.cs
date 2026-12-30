@@ -26,6 +26,12 @@ namespace OpenPmsDentalBusiness {
 			}
 		}
 
+		///<summary>RD-9: whether there is a practice to ask: a database, or somebody signed in at the OpenPMS API where the program runs without one. For what a control asks before it reads a setting, as also
+		///in the designer and at the start.</summary>
+		public static bool HasPractice() {
+			return HasDatabaseConnection() || (Api.StartWithoutDatabase.IsOn && Security.CurUser!=null);
+		}
+
 		///<summary>This is true if a connection to the database has been established.</summary>
 		public static bool HasDatabaseConnection() {
 			if(!string.IsNullOrEmpty(DataConnection.GetServerName())) {

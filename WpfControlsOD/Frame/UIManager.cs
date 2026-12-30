@@ -111,7 +111,7 @@ namespace OpenPmsDental{
 			if(ZoomTest!=0){
 				return _scaleMS+ZoomTest/100f;
 			}
-			if(!Db.HasDatabaseConnection()){
+			if(!Db.HasPractice()){
 				//Cannot continue because ComputerPrefs.LocalComputer will be null and then it will get set to default instead of getting the computer prefs from the database.
 				//The symptom of this would be evident as the task dock y position would not be pulled from the database, so it would start in the wrong position.
 				return _scaleMS;
@@ -145,7 +145,7 @@ namespace OpenPmsDental{
 			if(ZoomTest!=0){
 				return (ZoomTest/100f*_scaleMS);//120/100*1.5=1.8
 			}
-			if(!Db.HasDatabaseConnection()){
+			if(!Db.HasPractice()){
 				//Cannot continue because ComputerPrefs.LocalComputer will be null and then it will get set to default instead of getting the computer prefs from the database.
 				//The symptom of this would be evident as the task dock y position would not be pulled from the database, so it would start in the wrong position.
 				return 1;

@@ -95,10 +95,15 @@ It is the server's work, or there is nothing left to ask. None of it has an oper
 4. **The session,** and with it all lists in one call. Until they are here the user is a number and a name; then their whole row takes its place.
 5. **The Audit Trail's lines** that somebody logged on or off are the service's (`LogSignIn` of `createAuthSession`), so the program writes none (`AccessLog.SignInOrOut`). A new session for the same sign-in, as after 12 hours, is no log-on.
 
+6. **This computer's own settings** (`computerpref`: the zoom, the task list's place, the scanner) come from `listComputerPrefs`, asked for once by name after the sign-in (`ComputerPrefs.LocalComputer`). Until then, and while the service is away, the defaults stand in; they are never saved, so they can't replace what is stored. Lists, Computers says so when another computer's settings can't be read, and opens no window with defaults.
+7. **The zoom, the spelling and the setting for Asian input** (`ImeCompositionCompatibility`) asked `Db.HasDatabaseConnection` first, so without a database they would have stopped without a word. They ask `Db.HasPractice` now: a database, or somebody signed in at the service.
+
+Never reached without a database, so nothing is to be done for them: the forced change of a password, the check for an administrator without a password, the user's row read again and `DateTLastLogin` (`LogOnOpenDentalUser` goes its own way first, and `ShowLogOn` checks no password with Windows accounts only), and `SignInFromDatabase` (`SignInSource.Get`).
+
 **Not yet:**
 
 - A newer copy of a plug-in in the image folder is fetched after the sign-in (section 4).
 - eClinicalWorks: the name that it hands over (section 2).
 - What comes after the lists (the modules, the reminder of the backup, the command line's patient) asks the database wherever its area does.
 
-Tests: `StartWithoutDatabaseTests`, `SignInFromApiTests` (`OpenPmsApiTests`). Not tried with a real domain nor against the service itself.
+Tests: `StartWithoutDatabaseTests`, `SignInFromApiTests`, `SetupListsDefinitionTests.Settings_OfThisComputer_…` (`OpenPmsApiTests`); the comparison is "Setup, ComputerPrefs". Not tried with a real domain nor against the service itself.

@@ -255,12 +255,14 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 		}
 	}
 
-	///<summary>The filters of listComputerPrefs; one that is null is not asked for. Not made, since no index serves them: ComputerName.</summary>
+	///<summary>The filters of listComputerPrefs; one that is null is not asked for.</summary>
 	public sealed class ComputerPrefFilter:ApiRowFilter<global::OpenPmsDentalBusiness.ComputerPref> {
 		public long? ClinicNum { get; set; }
+		public string? ComputerName { get; set; }
 
 		public override void Fill(ApiRowQuery apiRowQuery) {
 			apiRowQuery.Add(nameof(ClinicNum),ClinicNum,minimum:0);
+			apiRowQuery.Add(nameof(ComputerName),ComputerName);
 		}
 	}
 

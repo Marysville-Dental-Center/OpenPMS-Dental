@@ -272,6 +272,49 @@ namespace OpenPmsApi.Tests {
 				["ScanDocQuality"]=40 });
 		}
 
+		///<summary>RD-9: the program starts before anybody is signed in, and 107 windows ask for this computer's settings. They are asked for once, when somebody is; until then the defaults stand in, and are never
+		///stored over what is there.</summary>
+		[TestMethod]
+		public void Settings_OfThisComputer_AreReadOnceAfterTheSignIn_AndTheDefaultsBeforeAreNotSaved() {
+			System.Reflection.FieldInfo[] arrayFields=new[] { "_computerPrefLocal","_computerPrefLocalOld","_computerPrefWaiting" }
+				.Select(x => typeof(B.ComputerPrefs).GetField(x,System.Reflection.BindingFlags.Static|System.Reflection.BindingFlags.NonPublic)!).ToArray();
+			object?[] arrayBefore=arrayFields.Select(x => x.GetValue(null)).ToArray();
+			B.Userod? userodWas=B.Security.CurUser;
+			Func<ApiSession>? funcSession=ApiRows.FuncGetSessionOverride;
+			try {
+				arrayFields.ToList().ForEach(x => x.SetValue(null,null));
+				ApiRouting.FuncIsReadRoutedOverride=x => x==ApiArea.SetupLists;
+				long key=_kit.Rows.Add(ApiRowTables.Get(typeof(B.ComputerPref)),new JsonObject { ["ComputerName"]=CodeBase.ODEnvironment.MachineName,["Zoom"]=120,["TaskX"]=700 });
+				_kit.Rows.Add(ApiRowTables.Get(typeof(B.ComputerPref)),new JsonObject { ["ComputerName"]="Another",["Zoom"]=90 });
+				_kit.TakeRequests();
+				B.Security.CurUser=null;
+				B.ComputerPref computerPrefBefore=B.ComputerPrefs.LocalComputer;
+				Assert.AreEqual((0L,0,900),(computerPrefBefore.ComputerPrefNum,computerPrefBefore.Zoom,computerPrefBefore.TaskX));
+				Assert.IsTrue(B.ComputerPrefs.IsLocalComputerNull(),"The windows' zoom waits for it too.");
+				computerPrefBefore.TaskX=5;
+				B.ComputerPrefs.Update(computerPrefBefore);
+				B.Security.CurUser=new B.Userod { UserNum=7 };
+				ApiRows.FuncGetSessionOverride=() => throw new ApiException("listComputerPrefs",0,"","","No answer (synthetic)");
+				Assert.AreEqual(0,B.ComputerPrefs.LocalComputer.Zoom,"The API is away: the program goes on.");
+				Assert.ThrowsExactly<ApiException>(() => B.ComputerPrefs.GetForComputer("Another"),"A window never shows defaults, which it would save over what is there.");
+				Assert.AreEqual(0,_kit.TakeRequests().Count);
+				ApiRows.FuncGetSessionOverride=funcSession;
+				Assert.AreEqual((key,120,700),(B.ComputerPrefs.LocalComputer.ComputerPrefNum,B.ComputerPrefs.LocalComputer.Zoom,B.ComputerPrefs.LocalComputer.TaskX));
+				Assert.AreSame(B.ComputerPrefs.LocalComputer,B.ComputerPrefs.LocalComputer);
+				string request=_kit.TakeRequests().Single().ToString()!;
+				StringAssert.Contains(request,"/computerprefs?ComputerName=");
+				Assert.AreEqual(90,B.ComputerPrefs.GetForComputer("Another").Zoom,"Another computer's, for Setup, Computers.");
+			}
+			finally {
+				ApiRouting.FuncIsReadRoutedOverride=null;
+				ApiRows.FuncGetSessionOverride=funcSession;
+				B.Security.CurUser=userodWas;
+				for(int i=0;i<arrayFields.Length;i++) {
+					arrayFields[i].SetValue(null,arrayBefore[i]);
+				}
+			}
+		}
+
 		[TestMethod]
 		public void Settings_InTheBackground_OnlyWhatChanged_TheLastValueWins() {
 			long key=AddSettings();

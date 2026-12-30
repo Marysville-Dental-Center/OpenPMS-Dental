@@ -720,7 +720,7 @@ Scrollable Control: For example, a panel that's set to AutoScroll=true.  These c
 			if(ZoomTest!=0){
 				return _scaleMS*ZoomTest/100f;//as the zoom setting: 1.5*1.2=1.8 (it added ZoomTest/100 here but multiplied the fonts, so a zoom test drew the fonts at a different scale than the bounds)
 			}
-			if(!Db.HasDatabaseConnection()){
+			if(!Db.HasPractice()){
 				//Cannot continue because ComputerPrefs.LocalComputer will be null and then it will get set to default instead of getting the computer prefs from the database.
 				//The symptom of this would be evident as the task dock y position would not be pulled from the database, so it would start in the wrong position.
 				return _scaleMS;
@@ -758,7 +758,7 @@ Scrollable Control: For example, a panel that's set to AutoScroll=true.  These c
 			if(ZoomTest!=0){
 				return ZoomTest/100f;//as the zoom setting: 120 gives 1.2; Windows scales the points by its dpi
 			}
-			if(!Db.HasDatabaseConnection()){
+			if(!Db.HasPractice()){
 				//Cannot continue because ComputerPrefs.LocalComputer will be null and then it will get set to default instead of getting the computer prefs from the database.
 				//The symptom of this would be evident as the task dock y position would not be pulled from the database, so it would start in the wrong position.
 				return 1;

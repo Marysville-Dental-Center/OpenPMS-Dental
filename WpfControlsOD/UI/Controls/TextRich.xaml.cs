@@ -1051,7 +1051,7 @@ How to use the TextRich control:
 				_dispatcherTimer.Stop();
 				return;
 			}
-			if(!Db.HasDatabaseConnection()){//for projects outside of OD, for example.
+			if(!Db.HasPractice()){//for projects outside of OD, for example.
 				return;
 			}
 			if(IsUsingSpellCheck()) {
@@ -1346,7 +1346,7 @@ How to use the TextRich control:
 			if(!SpellCheckIsEnabled){//for this control, as set in the designer
 				return false;
 			}
-			if(!Db.HasDatabaseConnection()){//for projects outside of OD, for example.
+			if(!Db.HasPractice()){//for projects outside of OD, for example.
 				return false;
 			}
 			return PrefC.GetBool(PrefName.SpellCheckIsEnabled);

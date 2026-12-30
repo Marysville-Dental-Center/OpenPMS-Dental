@@ -158,7 +158,7 @@ or Form.Location.
 		private static void Fix(FormODBase form,bool preserveLocation){
 			System.Windows.Forms.Screen screen=System.Windows.Forms.Screen.FromControl(form);//automatically returns screen that contains largest portion of this form
 			uint dpiMonitorX=(uint)GetScreenDpi(screen);
-			if(dpiMonitorX==form.DeviceDpi && Db.HasDatabaseConnection() && ComputerPrefs.LocalComputer.Zoom==0){
+			if(dpiMonitorX==form.DeviceDpi && Db.HasPractice() && ComputerPrefs.LocalComputer.Zoom==0){
 				//The main form will not yet have a db connection, so it will skip the code below. Since it's maximized, that's fine.
 				return;
 			}

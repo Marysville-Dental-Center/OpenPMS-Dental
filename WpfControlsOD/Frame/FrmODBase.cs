@@ -635,7 +635,7 @@ How to:
 
 		///<summary>Example 1.2. This zoom is from ComputerPrefs.LocalComputer.Zoom/100. This method is largely copied from LayoutManagerForms.ScaleMyFont. This zoom number is available to all child frms. It's not needed for WPF because that's already handled. But if there is a WinForms control inside of a WindowsFormsHost, then this zoom needs to be used to ScaleTransform the contents. Only example so far is SignatureBoxWrapper.</summary>
 		protected float GetZoom(){
-			if(!Db.HasDatabaseConnection()){
+			if(!Db.HasPractice()){
 				//Cannot continue because ComputerPrefs.LocalComputer will be null and then it will get set to default instead of getting the computer prefs from the database.
 				//The symptom of this would be evident as the task dock y position would not be pulled from the database, so it would start in the wrong position.
 				return 1;

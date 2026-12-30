@@ -21,10 +21,17 @@ namespace OpenPmsDentalBusiness {
 		///background save never changes what a window is using.</summary>
 		private static volatile Tuple<ComputerPref,ComputerPref> _tupleSaved;
 
+		///<summary>RD-9: what the program starts with while this computer's settings can't be asked for: through the OpenPMS API before anybody has signed in, or while it is away. Never saved.</summary>
+		private static ComputerPref _computerPrefWaiting;
+
 		public static ComputerPref LocalComputer{
 			get {
 				if(_computerPrefLocal==null) {
-					_computerPrefLocal=GetForLocalComputer();
+					ComputerPref computerPref=TryGetForLocalComputer();
+					if(computerPref==null) {
+						return _computerPrefWaiting??=GetDefaultComputerPref(ODEnvironment.MachineName);
+					}
+					_computerPrefLocal=computerPref;
 					_computerPrefLocalOld=_computerPrefLocal.Copy();
 				}
 				TakeSaved();
@@ -53,6 +60,25 @@ namespace OpenPmsDentalBusiness {
 			return _computerPrefLocal is null;
 		}
 
+		///<summary>RD-9: null when this computer's settings are read through the OpenPMS API and nobody is signed in yet, or it does not answer: they are asked for again next time. From the database never null.</summary>
+		private static ComputerPref TryGetForLocalComputer() {
+			Meth.NoCheckMiddleTierRole();
+			if(!Api.ApiRouting.IsReadInThisBuild(Api.ApiArea.SetupLists)) {
+				return GetForLocalComputer();
+			}
+			if(Security.CurUser==null) {
+				return null;
+			}
+			try {
+				List<ComputerPref> listComputerPrefs=GetRows(ODEnvironment.MachineName);
+				return listComputerPrefs==null ? null : MakeFrom(ODEnvironment.MachineName,listComputerPrefs);
+			}
+			catch(Api.ApiException ex) {
+				Api.ApiLog.Write("RD-9: this workstation's settings were not read: "+ex.ToLogLine());
+				return null;
+			}
+		}
+
 		///<summary>Returns the computer preferences for the computer which this instance of Open Dental is running on.</summary>
 		private static ComputerPref GetForLocalComputer(){
 			Meth.NoCheckMiddleTierRole();
@@ -62,13 +88,17 @@ namespace OpenPmsDentalBusiness {
 		///<summary>Returns the computer preferences for the computer with the passed in computer name.</summary>
 		public static ComputerPref GetForComputer(string computerName){
 			Meth.NoCheckMiddleTierRole();
+			return MakeFrom(computerName,GetRows(computerName));
+		}
+
+		private static ComputerPref MakeFrom(string computerName,List<ComputerPref> listComputerPrefs) {
+			Meth.NoCheckMiddleTierRole();
 			ComputerPref computerPref;
-			DataTable table=GetPrefsForComputer(computerName);
-			if(table==null){
+			if(listComputerPrefs==null){
 				//In case of database error, just use default graphics settings so that it is possible for the program to start.
 				return GetDefaultComputerPref(computerName);
 			}
-			if(table.Rows.Count>1){
+			if(listComputerPrefs.Count>1){
 				//Should never happen (would only happen if the primary key showed up more than once).
 				if(!_didShowError) {
 					//This shows a dialog box, which causes paint to call this again. Recursive bad stuff happens, so we essentially only want to show this once.
@@ -79,9 +109,8 @@ namespace OpenPmsDentalBusiness {
 						Logger.Severity.WARNING);
 				}
 			}
-			if(table.Rows.Count==1){
-				computerPref=Crud.ComputerPrefCrud.TableToList(table)[0];
-				return computerPref;
+			if(listComputerPrefs.Count==1){
+				return listComputerPrefs[0];
 			}
 			//Computer pref row does not yet exist for this computer.
 			//In version 21.3, we transitioned from using Dns.GetHostName() to ODEnvironment.MachineName for the ComputerPref.ComputerName.
@@ -89,14 +118,14 @@ namespace OpenPmsDentalBusiness {
 			//For example, in the old version, there would only be one entry for an app server. This will copy the computerpref of the server and use it for each client.
 			//If there exists a database entry for computerName=Dns.GetHostName(), use those preferences as a template for the new ComputerPref.
 			//Otherwise, use the default preferences from GetDefaultComputerPref();
-			table=GetPrefsForComputer(Dns.GetHostName());
-			if(table==null){
+			listComputerPrefs=GetRows(Dns.GetHostName());
+			if(listComputerPrefs==null){
 				//In case of database error, just use default graphics settings so that it is possible for the program to start.
 				return GetDefaultComputerPref(computerName);
 			}
-			if(table.Rows.Count>=1){
+			if(listComputerPrefs.Count>=1){
 				//There should not be more than 1 row in the table, but if there are then we will just use the first row as the template.
-				computerPref=Crud.ComputerPrefCrud.TableToList(table)[0];
+				computerPref=listComputerPrefs[0];
 				computerPref.ComputerName=computerName;
 			}
 			else{
@@ -176,6 +205,17 @@ namespace OpenPmsDentalBusiness {
 			return computerPref;
 		}
 
+		///<summary>The computer's settings: one row, but for an old duplicate; none when it has none yet. Null when the database could not be asked; throws ApiException when the OpenPMS API could not, so that no window
+		///shows defaults and saves them over what is there.</summary>
+		private static List<ComputerPref> GetRows(string computerName) {
+			Meth.NoCheckMiddleTierRole();
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.SetupLists)) {//RD-9
+				return Api.Rows.ApiRows.List(new Api.Rows.ComputerPrefFilter { ComputerName=computerName });
+			}
+			DataTable table=GetPrefsForComputer(computerName);
+			return table==null ? null : Crud.ComputerPrefCrud.TableToList(table);
+		}
+
 		///<summary>Gets from database. Should not be called by external classes.</summary>
 		public static DataTable GetPrefsForComputer(string computerName) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
@@ -204,6 +244,9 @@ namespace OpenPmsDentalBusiness {
 		///It will have already been changed for local use, and this saves it for next time.</summary>
 		public static void Update(ComputerPref computerPref) {
 			Meth.NoCheckMiddleTierRole();
+			if(ReferenceEquals(computerPref,_computerPrefWaiting)) {
+				return;//RD-9: what is stored is not known, and would be written over
+			}
 			if(!Api.SetupLists.SetupListCalls.IsDirect()) {//MA-ROUTE-1: in the background; a setting of this computer never stops work
 				_workstationSettingsQueue.Save(computerPref,_computerPrefLocalOld??computerPref);
 				return;
@@ -274,12 +317,7 @@ namespace OpenPmsDentalBusiness {
 		///<summary>MA-ROUTE-1: the keys of the computer's settings (one, but for an old duplicate); none when it has none yet.</summary>
 		private static List<long> GetComputerPrefNums(string computerName) {
 			Meth.NoCheckMiddleTierRole();
-			List<long> listComputerPrefNums=new List<long>();
-			DataTable table=GetPrefsForComputer(computerName);
-			for(int i=0;table!=null && i<table.Rows.Count;i++) {
-				listComputerPrefNums.Add(PIn.Long(table.Rows[i]["ComputerPrefNum"].ToString()));
-			}
-			return listComputerPrefNums;
+			return (GetRows(computerName)??new List<ComputerPref>()).ConvertAll(x => x.ComputerPrefNum);
 		}
 
 		///<summary>Sets the GraphicsSimple column to 1.  Added to fix machines (lately tablets) that are having graphics problems and cannot start OpenPmsDental.</summary>

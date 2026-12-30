@@ -37,6 +37,7 @@ namespace ApiTrialTests.Reads {
 				.Concat(Each(x,"allergydef","MedicationNum",y => AllergyDefs.GetAllergyDefFromMedication(y),"medication")));
 			yield return MakeRows<CDSPermission>("CDSPermissions",new[] { "CDSPermissions.GetAll","CDSPermissions.GetForUser" },"",x => After(() => CDSPermissions.GetAll(),Ask("all",() => CDSPermissions.GetAll()))
 				.Concat(Each(x,"cdspermission","UserNum",y => CDSPermissions.GetForUser(y))));
+			yield return MakeRows<ComputerPref>("ComputerPrefs",new[] { "ComputerPrefs.GetRows" },"",x => EachText("SELECT ComputerName FROM computerpref GROUP BY ComputerName HAVING COUNT(*)=1 ORDER BY ComputerName",y => ComputerPrefs.GetForComputer(y)));//one without a row would get it
 			yield return MakeRows<Contact>("Contacts",new[] { "Contacts.Refresh" },nameof(Contact.LName),x => Each(x,"contact","Category",y => Contacts.Refresh(y)));
 			yield return MakeRows<County>("Counties",new[] { "Counties.Refresh","Counties.GetAll","Counties.GetListNames","Counties.GetNameProblem" },nameof(County.CountyName),x => new[] { Ask("all",() => Counties.GetAll()),
 				Ask("names",() => Counties.GetListNames()),Ask("by the start, 1",() => Counties.Refresh("S")),Ask("a new name",() => Counties.GetNameProblem("Sample county that is not there",0)) }

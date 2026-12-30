@@ -45,8 +45,16 @@ namespace OpenPmsDental{
 			if(!Security.IsAuthorized(EnumPermType.GraphicsEdit)) {
 				return;
 			}
+			string computerName=listComputer.GetSelected<Computer>().CompName;
+			ComputerPref computerPref=null;
+			if(!OpenPmsDentalBusiness.Api.ApiRouting.IsReadInThisBuild(OpenPmsDentalBusiness.Api.ApiArea.SetupLists)) {
+				computerPref=ComputerPrefs.GetForComputer(computerName);
+			}
+			else if(!OpenPmsDental.UI.ApiListWindow.TryRead(this,() => computerPref=ComputerPrefs.GetForComputer(computerName))) {//RD-9
+				return;
+			}
 			using FormGraphics formGraphics=new FormGraphics();
-			formGraphics.ComputerPrefCur=ComputerPrefs.GetForComputer(listComputer.GetSelected<Computer>().CompName);
+			formGraphics.ComputerPrefCur=computerPref;
 			formGraphics.ShowDialog();
 		}
 

@@ -43,6 +43,7 @@ Cert
 AutoNote
 AutoNoteControl
 ComputerPref
+ComputerPref?ComputerName The settings of one computer: one row; the table has one for each computer, and the program's own query has no index for it either
 ComputerPref.SensorType the settings of the removed Suni sensor and the old OpenGL chart are not served, and no window changes them
 ComputerPref.SensorBinned the settings of the removed Suni sensor and the old OpenGL chart are not served, and no window changes them
 ComputerPref.SensorPort the settings of the removed Suni sensor and the old OpenGL chart are not served, and no window changes them

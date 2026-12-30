@@ -178,7 +178,7 @@ namespace OpenPmsDental {
 			//We have to try catch this just in case an ODTextBox is shown before upgrading to a version that already has this preference.
 			try {
 				if(System.ComponentModel.LicenseManager.UsageMode == System.ComponentModel.LicenseUsageMode.Designtime
-					|| this.DesignMode || !Db.HasDatabaseConnection()) 
+					|| this.DesignMode || !Db.HasPractice()) 
 				{
 					isImeComposition=false;
 				}

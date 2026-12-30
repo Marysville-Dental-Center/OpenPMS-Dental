@@ -260,7 +260,7 @@ namespace OpenPmsDentalBusiness.Api {
 						"recalculateDroppedPlanEstimates","repairRecallTriggersWithBadCode","repairRecallsWithMissingType","replaceNullTexts","runAccountingMaintenanceCheck","runAppointmentsMaintenanceCheck",
 						"runClaimsMaintenanceCheck","runClinicalMaintenanceCheck","runEmailMaintenance","runImagesMaintenanceCheck","runInsuranceMaintenanceCheck","runLedgerMaintenanceCheck",
 						"runPatientsMaintenanceCheck","runProceduresMaintenanceCheck","runProgramLinksMaintenanceCheck","runSecurityMaintenanceCheck","runSetupMaintenanceCheck",
-						"runSuppliesMaintenanceCheck","runTasksMaintenanceCheck","runTimeCardMaintenanceCheck","runTreatPlansMaintenanceCheck" };
+						"runSuppliesMaintenanceCheck","runTasksMaintenanceCheck","runTimeCardMaintenanceCheck","runTreatPlansMaintenanceCheck","listComputerPrefs" };
 					break;
 				case ApiArea.Maintenance://READS-SETUP
 					arrayOperationIds=new[] { "getMaintBoard","getMaintItemWhole" };

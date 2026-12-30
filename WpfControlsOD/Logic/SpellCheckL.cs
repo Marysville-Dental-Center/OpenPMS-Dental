@@ -99,7 +99,7 @@ namespace WpfControls {
 		///<summary>True when the office added the word to its own words (the dictcustom table, Setup | Forms and Notes | Spell Check or "Add to Dictionary"),
 		///ignoring case. Uses the DictCustoms cache; false when there is no database.</summary>
 		public static bool IsCustomWord(string word) {
-			if(string.IsNullOrEmpty(word) || !Db.HasDatabaseConnection()) {
+			if(string.IsNullOrEmpty(word) || !Db.HasPractice()) {
 				return false;
 			}
 			string wordLower=word.ToLower();
