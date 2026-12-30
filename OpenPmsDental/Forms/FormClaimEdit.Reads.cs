@@ -132,7 +132,7 @@ namespace OpenPmsDental {
 			}
 			ClaimEditData claimEditData=_claimEditScreen.Shown;
 			_isFilled=true;
-			using(new DrawPause(PanelClient)) {
+			using(Reads_IsToldWhileFilling(claimEditData.Claim) ? null : new DrawPause(PanelClient)) {
 				_listControlsWaiting.ForEach(x => x.Enabled=true);
 				_listControlsWaiting.Clear();
 				Reads_FillWith(claimEditData);
@@ -142,6 +142,12 @@ namespace OpenPmsDental {
 			}
 			Reads_ShowRows(claimEditData);
 			ShownClaim();
+		}
+
+		///<summary>Whether LoadClaim stops at the message that the user may not edit a sent claim, or no more. The window behind it is drawn meanwhile.</summary>
+		private static bool Reads_IsToldWhileFilling(Claim claim) {
+			return claim.ClaimStatus.In(ClaimStatus.Sent.GetDescription(true),ClaimStatus.Received.GetDescription(true))
+				&& !Security.IsAuthorized(claim.ClaimType=="PreAuth" ? EnumPermType.PreAuthSentEdit : EnumPermType.ClaimSentEdit,claim.DateSent,true);
 		}
 
 		private void Reads_FillWith(ClaimEditData claimEditData) {
