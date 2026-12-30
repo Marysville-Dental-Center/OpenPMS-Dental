@@ -353,7 +353,7 @@ namespace OpenPmsDental {
 				SaveAsDocument('U',"PatientForm");
 			}
 			if(DoExportCSV) {
-				Statements.SaveStatementAsCSV(StatementCur);
+				Statements.SaveStatementAsCSV(StatementCur,IsExcludeTransfers);
 			}
 			DialogResult=DialogResult.OK;
 			Close();
@@ -1583,7 +1583,7 @@ namespace OpenPmsDental {
 				rnd=new Random();
 				string csvFileName=DateTime.Now.ToString("yyyyMMdd")+"_"+DateTime.Now.TimeOfDay.Ticks.ToString()+rnd.Next(1000).ToString()+".csv";
 				string csvPathAndName=ODFileUtils.CombinePaths(attachPath,csvFileName);
-				string csvFilePath=Statements.SaveStatementAsCSV(StatementCur);
+				string csvFilePath=Statements.SaveStatementAsCSV(StatementCur,IsExcludeTransfers);
 				if(PrefC.AtoZfolderUsed==DataStorageType.InDatabase){
 					MsgBox.Show(this,"Could not create email because no AtoZ folder.");
 				}

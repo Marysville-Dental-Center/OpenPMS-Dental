@@ -75,7 +75,7 @@ namespace GoldenOutputTests {
 			string folder=Path.Combine(Path.GetTempPath(),"GoldenOutputTests_"+Guid.NewGuid().ToString("N"));
 			Directory.CreateDirectory(folder);
 			try {
-				string path=(string)methodInfo.Invoke(null,new object[] { statement,"statement.csv",folder });
+				string path=(string)methodInfo.Invoke(null,new object[] { statement,"statement.csv",folder,false });
 				return File.ReadAllBytes(path);
 			}
 			finally {

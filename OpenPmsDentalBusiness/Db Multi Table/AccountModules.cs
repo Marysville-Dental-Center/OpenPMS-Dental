@@ -264,10 +264,10 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>If intermingled=true the patnum of any family member will get entire family intermingled.  toDate should not be Max, or PayPlan amort will include too many charges.  The 10 days will not be added to toDate until creating the actual amortization schedule.</summary>
-		public static DataSet GetStatementDataSet(Statement stmt,bool isComputeAging=true,bool doIncludePatLName=false){
+		public static DataSet GetStatementDataSet(Statement stmt,bool isComputeAging=true,bool doIncludePatLName=false,bool doExcludeTxfrs=false){
 			//long patNum,bool singlePatient,DateTime fromDate,DateTime toDate,bool intermingled) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				return Meth.GetDS(MethodBase.GetCurrentMethod(),stmt,isComputeAging,doIncludePatLName); 
+				return Meth.GetDS(MethodBase.GetCurrentMethod(),stmt,isComputeAging,doIncludePatLName,doExcludeTxfrs); 
 			}
 			long patNum;
 			if(stmt.SuperFamily!=0) {//Superfamily statement
@@ -282,10 +282,10 @@ namespace OpenPmsDentalBusiness {
 			//Gets 3 tables: account(or account###,account###,etc), patient, payplan.
 			DataSet retVal;
 			if(stmt.SuperFamily!=0 || stmt.LimitedCustomFamily!=EnumLimitedCustomFamily.None) {//Superfamily statement, Intermingled and SinglePatient should always be false
-				retVal=GetSuperFamAccount(stmt,isComputeAging,doIncludePatLName,doShowHiddenPaySplits:stmt.IsReceipt);//GetSuperFamAccount will use stmt.SuperFamily as the superhead
+				retVal=GetSuperFamAccount(stmt,isComputeAging,doIncludePatLName,doShowHiddenPaySplits:stmt.IsReceipt,doExcludeTxfrs:doExcludeTxfrs);//GetSuperFamAccount will use stmt.SuperFamily as the superhead
 			}
 			else {
-				retVal=GetAccount(patNum,stmt,isComputeAging,doIncludePatLName,doShowHiddenPaySplits:stmt.IsReceipt);
+				retVal=GetAccount(patNum,stmt,isComputeAging,doIncludePatLName,doShowHiddenPaySplits:stmt.IsReceipt,doExcludeTxfrs:doExcludeTxfrs);
 			}
 			return retVal;
 		}

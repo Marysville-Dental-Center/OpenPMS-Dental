@@ -1121,8 +1121,8 @@ namespace OpenPmsDentalBusiness {
 			return tempPath;
 		}
 
-		///<summary></summary>
-		public static string SaveStatementAsCSV(Statement statement) {
+		///<summary>isExcludeTransfers: the box of the window that the document was drawn with. The file has the same rows.</summary>
+		public static string SaveStatementAsCSV(Statement statement,bool isExcludeTransfers) {
 			long statementCategory = Defs.GetImageCat(ImageCategorySpecial.S);
 			string prependCategoryNum = "";
 			if(statementCategory > 0) {
@@ -1132,17 +1132,24 @@ namespace OpenPmsDentalBusiness {
 			Patient patient=Patients.GetPat(statement.PatNum);
 			string patFolder=ImageStore.GetPatientFolder(patient,ImageStore.GetPreferredAtoZpath());
 			string fileName=prependCategoryNum+patient.LName+patient.FName+statement.DocNum.ToString()+".csv";
-			return WriteStatementToCSV(statement,fileName,patFolder);
+			return WriteStatementToCSV(statement,fileName,patFolder,isExcludeTransfers);
 		}
 
 		///<summary></summary>
-		private static string WriteStatementToCSV(Statement statement,string fileName,string filePath) {
+		private static string WriteStatementToCSV(Statement statement,string fileName,string filePath,bool isExcludeTransfers) {
 			if(statement==null) {
 				return "";
 			}
 			string path=FileAtoZ.CombinePaths(filePath,fileName); 
-			DataSet dataSet=AccountModules.GetStatementDataSet(statement,true,doIncludePatLName:false);
+			DataSet dataSet=AccountModules.GetStatementDataSet(statement,true,doIncludePatLName:false,doExcludeTxfrs:isExcludeTransfers);
 			DataTable dataTable=SheetFramework.SheetDataTableUtil.GetTable_StatementMain(dataSet,statement);
+			File.WriteAllText(path,MakeCsv(statement,dataTable));
+			return path;
+		}
+
+		///<summary>The CSV file of a statement: its totals, then the rows of its main table (SheetDataTableUtil.GetTable_StatementMain). The OpenPMS API makes the same; tests/StatementTests/Golden/csv-*.csv hold both.</summary>
+		public static string MakeCsv(Statement statement,DataTable dataTable) {
+			Meth.NoCheckMiddleTierRole();
 			StringBuilder stringBuilderExportCSV=new StringBuilder();
 			long stateNum=statement.StatementNum;
 			//Since Open Dental 25.1 an invoice's InsEst holds its adjustment total, so it is labeled as such and not subtracted from the total.
@@ -1157,11 +1164,11 @@ namespace OpenPmsDentalBusiness {
 				+"Procedure Total,"
 				+headerInsEst
 				+"Total Amount,");
-			stringBuilderExportCSV.AppendLine($"\"{stateNum}\","
-				+$"\"{statement.DateSent.ToShortDateString()}\","
-				+$"\"{statement.BalTotal.AsNetFx()}\","
-				+$"\"{statement.InsEst.AsNetFx()}\","
-				+$"\"{totalAmount.AsNetFx()}\",");
+			stringBuilderExportCSV.AppendLine(GetCsvValue(stateNum)
+				+GetCsvValue(statement.DateSent.ToShortDateString())
+				+GetCsvAmount(statement.BalTotal)
+				+GetCsvAmount(statement.InsEst)
+				+GetCsvAmount(totalAmount));
 			stringBuilderExportCSV.AppendLine("");
 			stringBuilderExportCSV.AppendLine("");
 			stringBuilderExportCSV.AppendLine("Date,"
@@ -1174,17 +1181,30 @@ namespace OpenPmsDentalBusiness {
 				+"Balance");
 			for(int i=0;i<dataTable.Rows.Count;i++) {
 				long patNum=PIn.Long(dataTable.Rows[i]["PatNum"].ToString());
-				stringBuilderExportCSV.AppendLine($"\"{dataTable.Rows[i]["date"]}\","
-					+$"\"{patNum}\"," 
-					+$"\"{Patients.GetNameFL(patNum)}\","
-					+$"\"{dataTable.Rows[i]["ProcCode"]}\","
-					+$"\"{dataTable.Rows[i]["description"]}\","
-					+$"\"{dataTable.Rows[i]["charges"].ToString()}\","
-					+$"\"{dataTable.Rows[i]["credits"].ToString()}\","
-					+$"\"{dataTable.Rows[i]["balance"].ToString()}\",");
+				stringBuilderExportCSV.AppendLine(GetCsvValue(dataTable.Rows[i]["date"])
+					+GetCsvValue(patNum) 
+					+GetCsvValue(Patients.GetNameFL(patNum))
+					+GetCsvValue(dataTable.Rows[i]["ProcCode"])
+					+GetCsvValue(dataTable.Rows[i]["description"])
+					+GetCsvValue(dataTable.Rows[i]["charges"])
+					+GetCsvValue(dataTable.Rows[i]["credits"])
+					+GetCsvValue(dataTable.Rows[i]["balance"]));
 			}
-			File.WriteAllText(path,stringBuilderExportCSV.ToString());
-			return path;
+			return stringBuilderExportCSV.ToString();
+		}
+
+		///<summary>A value in quotation marks, with a comma after it. A quotation mark within it is doubled, or the rest of the row would fall into the wrong columns.</summary>
+		private static string GetCsvValue(object value) {
+			return "\""+(value?.ToString()??"").Replace("\"","\"\"")+"\",";
+		}
+
+		///<summary>An amount to the cent: sums of amounts can leave something like -1.11E-16 over.</summary>
+		private static string GetCsvAmount(double amount) {
+			double amountRounded=Math.Round(amount,2,MidpointRounding.AwayFromZero);
+			if(amountRounded==0) {
+				amountRounded=0;//no "-0"
+			}
+			return GetCsvValue($"{amountRounded.AsNetFx()}");
 		}
 
 		///<summary>Takes the passed in patient to create a statement for the guarantor. This logic used to just exist behind the toolBarButStatement_Click in the account controller</summary>

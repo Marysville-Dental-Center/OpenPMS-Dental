@@ -1,0 +1,8 @@
+Invoice/Statement Number,Date Created,Procedure Total,Ins Estimate,Total Amount,
+"8001","6/30/2026","69.75","0","69.75",
+
+
+Date,Patient Number,Patient Name,Code,Description,Charges,Credits,Balance
+"01/10/2026","5001","Avery Larkmoor","D1110"," Procedure D1110 ","120.00","","120.00",
+"03/01/2026","5001","Avery Larkmoor","Pay","Check $50.25
+Synthetic payment","","50.25","69.75",

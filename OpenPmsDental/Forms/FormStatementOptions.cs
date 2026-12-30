@@ -483,7 +483,7 @@ namespace OpenPmsDental{
 			}
 			butPrintSheets();
 			if(checkExportCSV.Checked) {
-				Statements.SaveStatementAsCSV(StatementCur);
+				Statements.SaveStatementAsCSV(StatementCur,checkExcludeTxfr.Checked);
 			}
 			Signalods.SetInvalid(InvalidType.BillingList);
 		}
@@ -745,7 +745,7 @@ namespace OpenPmsDental{
 				rnd=new Random();
 				string csvFileName=DateTime.Now.ToString("yyyyMMdd")+"_"+DateTime.Now.TimeOfDay.Ticks.ToString()+rnd.Next(1000).ToString()+".csv";
 				string csvPathAndName=ODFileUtils.CombinePaths(attachPath,csvFileName);
-				string csvFilePath=Statements.SaveStatementAsCSV(StatementCur);
+				string csvFilePath=Statements.SaveStatementAsCSV(StatementCur,checkExcludeTxfr.Checked);
 				if(PrefC.AtoZfolderUsed==DataStorageType.InDatabase){
 					MsgBox.Show(this,"Could not create email because no AtoZ folder.");
 					return false;
@@ -1321,7 +1321,7 @@ namespace OpenPmsDental{
 				}
 			}
 			if(checkExportCSV.Checked) {
-				Statements.SaveStatementAsCSV(StatementCur);
+				Statements.SaveStatementAsCSV(StatementCur,checkExcludeTxfr.Checked);
 			}
 			Signalods.SetInvalid(InvalidType.BillingList);
 			DialogResult=DialogResult.OK;

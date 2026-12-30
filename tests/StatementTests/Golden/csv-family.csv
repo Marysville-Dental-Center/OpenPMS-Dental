@@ -1,0 +1,16 @@
+Invoice/Statement Number,Date Created,Procedure Total,Ins Estimate,Total Amount,
+"8002","6/30/2026","600","500","100",
+
+
+Date,Patient Number,Patient Name,Code,Description,Charges,Credits,Balance
+"04/03/2026","5002","Jordan Willowbank","D1110"," Procedure D1110 ","120.00","","120.00",
+"04/03/2026","5003","Riley Willowbank","D2740"," Procedure D2740 ","900.00","","1,020.00",
+"04/03/2026","5003","Riley Willowbank","Claim","Pri Claim $900.00 Example Dental Insurance
+Sent
+Estimated Payment Pending: $500.00
+Est. Patient Portion: $400.00","","","",
+"04/10/2026","5002","Jordan Willowbank","Adjust","Professional Discount
+Synthetic charge","","20.00","1,000.00",
+"04/15/2026","5002","Jordan Willowbank","PayPln","Payment Plan","","300.00","700.00",
+"05/20/2026","5002","Jordan Willowbank","Pay","Check $100.00
+Synthetic payment","","100.00","600.00",

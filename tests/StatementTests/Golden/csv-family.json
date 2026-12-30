@@ -1,0 +1,71 @@
+{
+  "Statement": {
+    "StatementNum": 8002,
+    "DateSent": "2026-06-30",
+    "BalTotal": 600,
+    "InsEst": 500,
+    "IsInvoice": false
+  },
+  "Rows": [
+    {
+      "date": "04/03/2026",
+      "PatNum": "5002",
+      "PatientName": "Jordan Willowbank",
+      "ProcCode": "D1110",
+      "description": " Procedure D1110 ",
+      "charges": "120.00",
+      "credits": "",
+      "balance": "120.00"
+    },
+    {
+      "date": "04/03/2026",
+      "PatNum": "5003",
+      "PatientName": "Riley Willowbank",
+      "ProcCode": "D2740",
+      "description": " Procedure D2740 ",
+      "charges": "900.00",
+      "credits": "",
+      "balance": "1,020.00"
+    },
+    {
+      "date": "04/03/2026",
+      "PatNum": "5003",
+      "PatientName": "Riley Willowbank",
+      "ProcCode": "Claim",
+      "description": "Pri Claim $900.00 Example Dental Insurance\r\nSent\r\nEstimated Payment Pending: $500.00\r\nEst. Patient Portion: $400.00",
+      "charges": "",
+      "credits": "",
+      "balance": ""
+    },
+    {
+      "date": "04/10/2026",
+      "PatNum": "5002",
+      "PatientName": "Jordan Willowbank",
+      "ProcCode": "Adjust",
+      "description": "Professional Discount\r\nSynthetic charge",
+      "charges": "",
+      "credits": "20.00",
+      "balance": "1,000.00"
+    },
+    {
+      "date": "04/15/2026",
+      "PatNum": "5002",
+      "PatientName": "Jordan Willowbank",
+      "ProcCode": "PayPln",
+      "description": "Payment Plan",
+      "charges": "",
+      "credits": "300.00",
+      "balance": "700.00"
+    },
+    {
+      "date": "05/20/2026",
+      "PatNum": "5002",
+      "PatientName": "Jordan Willowbank",
+      "ProcCode": "Pay",
+      "description": "Check $100.00\r\nSynthetic payment",
+      "charges": "",
+      "credits": "100.00",
+      "balance": "600.00"
+    }
+  ]
+}

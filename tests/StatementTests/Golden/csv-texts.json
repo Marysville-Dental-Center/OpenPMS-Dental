@@ -1,0 +1,31 @@
+{
+  "Statement": {
+    "StatementNum": 8003,
+    "DateSent": "2026-06-30",
+    "BalTotal": 107.5,
+    "InsEst": 0,
+    "IsInvoice": false
+  },
+  "Rows": [
+    {
+      "date": "02/02/2026",
+      "PatNum": "5004",
+      "PatientName": "Zo\u00EB \u0022Zee\u0022 O\u0027Example, Jr.",
+      "ProcCode": "D1110",
+      "description": " Procedure D1110 ",
+      "charges": "120.00",
+      "credits": "",
+      "balance": "120.00"
+    },
+    {
+      "date": "02/03/2026",
+      "PatNum": "5004",
+      "PatientName": "Zo\u00EB \u0022Zee\u0022 O\u0027Example, Jr.",
+      "ProcCode": "Adjust",
+      "description": "Professional Discount\r\nCourtesy, \u0022family\u0022 rate\r\nas agreed; caf\u00E9 gift card",
+      "charges": "",
+      "credits": "12.50",
+      "balance": "107.50"
+    }
+  ]
+}

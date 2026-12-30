@@ -1,0 +1,31 @@
+{
+  "Statement": {
+    "StatementNum": 8001,
+    "DateSent": "2026-06-30",
+    "BalTotal": 69.75,
+    "InsEst": 0,
+    "IsInvoice": false
+  },
+  "Rows": [
+    {
+      "date": "01/10/2026",
+      "PatNum": "5001",
+      "PatientName": "Avery Larkmoor",
+      "ProcCode": "D1110",
+      "description": " Procedure D1110 ",
+      "charges": "120.00",
+      "credits": "",
+      "balance": "120.00"
+    },
+    {
+      "date": "03/01/2026",
+      "PatNum": "5001",
+      "PatientName": "Avery Larkmoor",
+      "ProcCode": "Pay",
+      "description": "Check $50.25\r\nSynthetic payment",
+      "charges": "",
+      "credits": "50.25",
+      "balance": "69.75"
+    }
+  ]
+}

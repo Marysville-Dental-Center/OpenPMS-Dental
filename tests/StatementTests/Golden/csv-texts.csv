@@ -1,0 +1,9 @@
+Invoice/Statement Number,Date Created,Procedure Total,Ins Estimate,Total Amount,
+"8003","6/30/2026","107.5","0","107.5",
+
+
+Date,Patient Number,Patient Name,Code,Description,Charges,Credits,Balance
+"02/02/2026","5004","Zoë ""Zee"" O'Example, Jr.","D1110"," Procedure D1110 ","120.00","","120.00",
+"02/03/2026","5004","Zoë ""Zee"" O'Example, Jr.","Adjust","Professional Discount
+Courtesy, ""family"" rate
+as agreed; café gift card","","12.50","107.50",
