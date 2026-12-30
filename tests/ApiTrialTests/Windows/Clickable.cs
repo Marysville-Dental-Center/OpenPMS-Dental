@@ -464,6 +464,7 @@ namespace ApiTrialTests.Windows {
 			string? before=ReadText(root,name);
 			string text=value.Replace("{today}",DateTime.Today.ToShortDateString()).Replace("{yesterday}",DateTime.Today.AddDays(-1).ToShortDateString()).Replace("{nextmonth}",DateTime.Today.AddMonths(1).ToShortDateString())
 				.Replace("{word}","Trial"+DateTime.Now.ToString("HHmmss",System.Globalization.CultureInfo.InvariantCulture));
+			text=Regex.Replace(text,@"\{=(\w+)\}",x => (FindNamed(root,x.Groups[1].Value) as Control)?.Text??"");
 			Match matchCell=Regex.Match(name,@"^(\w+)\[(.+)\]$");
 			if(matchCell.Success) {
 				if(before==null) {
@@ -570,6 +571,77 @@ namespace ApiTrialTests.Windows {
 			}
 			ShowFirstTabs(root);
 			return ReadText(root,name);
+		}
+
+		private static readonly Regex _regexBesideKey=new Regex(@"(^|/)but\w*(Today|Now|None|Pick|Select|Clear)\w*$",RegexOptions.CultureInvariant);
+		private static readonly Regex _regexBesideText=new Regex(@"^(Today|Now|None|Clear|Pick|Select|\.\.\.)$",RegexOptions.CultureInvariant);
+
+		///<summary>A button that puts something into the field beside it: Today, None, or one that opens a list to choose from.</summary>
+		public static bool IsBesideField(Clickable clickable) {
+			return clickable.Kind==ClickKind.Button && (_regexBesideKey.IsMatch(clickable.Key) || _regexBesideText.IsMatch(clickable.Text));
+		}
+
+		///<summary>Whatever the window's boxes and lists show, also those in which nobody can type, by their names.</summary>
+		public static Dictionary<string,string> ReadEverything(Control root) {
+			Dictionary<string,string> dictShown=new Dictionary<string,string>(StringComparer.Ordinal);
+			foreach(Control control in Ui.AllControls(root).Where(x => x.Visible).ToList()) {
+				if(control is ElementHost elementHost && elementHost.Child!=null) {
+					foreach(System.Windows.DependencyObject dependencyObject in GetWpf(elementHost.Child).ToList()) {
+						string name=(dependencyObject as System.Windows.FrameworkElement)?.Name??"";
+						string? shown=dependencyObject switch {
+							WpfControls.UI.CheckBox checkBox => (checkBox.Checked==true).ToString(),
+							WpfControls.UI.ComboBox comboBox => comboBox.GetStringSelectedItems(),
+							WpfControls.UI.ListBox listBox => listBox.GetStringSelectedItems(),
+							_ => dependencyObject.GetType().Namespace=="WpfControls.UI" && Regex.IsMatch(dependencyObject.GetType().Name,"^Text(Box|Rich|V[A-Z])") ? dependencyObject.GetType().GetProperty("Text")?.GetValue(dependencyObject) as string : null,
+						};
+						if(name!="" && shown!=null) {
+							dictShown[name]=CleanText(shown);
+						}
+					}
+					continue;
+				}
+				string? text=control switch {
+					TextBoxBase textBoxBase => textBoxBase.Text,
+					OpenPmsDental.UI.CheckBox checkBox => checkBox.Checked.ToString(),
+					OpenPmsDental.UI.ComboBox comboBox => comboBox.GetStringSelectedItems(),
+					OpenPmsDental.UI.ListBox listBox => listBox.GetStringSelectedItems(),
+					DateTimePicker dateTimePicker => dateTimePicker.Value.ToShortDateString(),
+					_ => null,
+				};
+				if(control.Name!="" && text!=null) {
+					dictShown[control.Name]=CleanText(text);
+				}
+			}
+			return dictShown;
+		}
+
+		///<summary>In a list to choose from: a row that is not the one chosen already, the first one for a list without a choice. False when there is none.</summary>
+		public static bool ChooseOther(Control root) {
+			foreach(Control control in Ui.AllControls(root).Where(x => x.Visible && x.Enabled).ToList()) {
+				if(control is GridOD gridOD && gridOD.ListGridRows.Count>0 && gridOD.SelectionMode!=OpenPmsDental.UI.GridSelectionMode.None) {
+					SelectRow(gridOD,gridOD.GetSelectedIndex()==0 && gridOD.ListGridRows.Count>1 ? 1 : 0);
+					return true;
+				}
+				if(control is OpenPmsDental.UI.ListBox listBox && listBox.Items.Count>0) {
+					listBox.SelectedIndex=listBox.SelectedIndex==0 && listBox.Items.Count>1 ? 1 : 0;
+					return true;
+				}
+				if(control is ElementHost elementHost && elementHost.Child!=null) {
+					foreach(System.Windows.DependencyObject dependencyObject in GetWpf(elementHost.Child).ToList()) {
+						if(dependencyObject is WpfControls.UI.Grid grid && grid.ListGridRows.Count>0 && grid.SelectionMode!=WpfControls.UI.GridSelectionMode.None) {
+							int row=grid.GetSelectedIndex()==0 && grid.ListGridRows.Count>1 ? 1 : 0;
+							grid.SetSelected(row,true);
+							Raise(grid,"CellClick",new WpfControls.UI.GridClickEventArgs(0,row,System.Windows.Input.MouseButton.Left));
+							return true;
+						}
+						if(dependencyObject is WpfControls.UI.ListBox listBoxWpf && listBoxWpf.Items.Count>0) {
+							listBoxWpf.SelectedIndex=listBoxWpf.SelectedIndex==0 && listBoxWpf.Items.Count>1 ? 1 : 0;
+							return true;
+						}
+					}
+				}
+			}
+			return false;
 		}
 
 		///<summary>What stands in the window's other boxes, by which one record is told from another.</summary>

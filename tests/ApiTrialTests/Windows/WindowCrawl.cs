@@ -382,7 +382,9 @@ namespace ApiTrialTests.Windows {
 			}
 			CloseBut(listKeep);
 			if(_saveToCheck.window!="" && _saveToCheck.window==crawlLine.Opened) {
+				string saved=_saveToCheck.window;
 				CheckSave(hwnd,window,clickable,listKeep);
+				CheckBeside(hwnd,window,clickable,saved,listKeep);
 			}
 			if(_newToCheck.window!="" && _newToCheck.window==crawlLine.Opened) {
 				CheckNew(hwnd,window,listRowsBefore,listKeep);
@@ -582,6 +584,88 @@ namespace ApiTrialTests.Windows {
 				Why=shown==after ? CrawlJournal.KEPT : shown==null ? (hwndOpened==IntPtr.Zero ? "did not open again" : "opened again without the box in which it was typed") : crawlLineAgain.Requests.Any(x => x.StartsWith("getNew",StringComparison.Ordinal) || x.StartsWith("fill",StringComparison.Ordinal))
 					? "a new one opened, not the saved one" : shown==before ? (others==_othersAtSave ? "NOT KEPT, it shows what was there before" : "other fields are different too, so perhaps another record") : "another text, so perhaps another record: "+Shorten(shown) });
 			CloseBut(listKeep);
+		}
+
+		private readonly HashSet<string> _hashSetBeside=new HashSet<string>(StringComparer.Ordinal);
+
+		///<summary>For each button beside a field (Today, None, a choice from a list): the record is opened again, that button alone pressed, saved, and opened once more. A window that keeps the record as it was only when it
+		///is saved, and not when it opens, finds nothing changed then, or takes the change for somebody else's; with another change beside it that does not show.</summary>
+		private void CheckBeside(IntPtr hwnd,string window,Clickable clickable,string saved,List<IntPtr> listKeep) {
+			if(window==DirectOpen.WINDOW || !_hashSetBeside.Add(saved)) {
+				return;
+			}
+			HashSet<string> hashSetTried=_crawlJournal.Lines.Where(x => x.Kind==CrawlLineKind.SaveChecked && x.Window==saved).Select(x => x.Key).ToHashSet(StringComparer.Ordinal);
+			while(true) {
+				IntPtr hwndRecord=OpenAgain();
+				if(hwndRecord==IntPtr.Zero) {
+					CloseBut(listKeep);
+					return;
+				}
+				Clickable? clickableBeside=FindIn(hwndRecord).FirstOrDefault(x => Clickables.IsBesideField(x) && NotPressed.GetWhy(_listNotPressed,saved,x)=="" && !hashSetTried.Contains("only "+x.Key));
+				if(clickableBeside==null) {
+					CloseBut(listKeep);
+					return;
+				}
+				hashSetTried.Add("only "+clickableBeside.Key);
+				CrawlLine crawlLine=new CrawlLine { Kind=CrawlLineKind.SaveChecked,Window=saved,Key="only "+clickableBeside.Key,Way=new List<CrawlStep> { new CrawlStep { Window=window,Key=clickable.Key } } };
+				Dictionary<string,string> dictBefore=ReadEverything(hwndRecord);
+				IntPtr hwndList=PressChosen(hwndRecord,saved,clickableBeside,new CrawlLine());
+				if(hwndList!=IntPtr.Zero) {
+					string list=GetTypeName(hwndList);
+					Clickable? clickableOk=AskTyping(crawlLine,() => Control.FromHandle(hwndList) is Control control && Clickables.ChooseOther(control)) ? FindIn(hwndList).FirstOrDefault(x => x.Kind==ClickKind.Save) : null;
+					if(clickableOk!=null && Native.IsWindowVisible(hwndList)) {
+						Press(hwndList,list,clickableOk,new CrawlLine(),out _);
+					}
+					CloseBut(listKeep.Append(hwndRecord).ToList());
+				}
+				Dictionary<string,string> dictAfter=Native.IsWindowVisible(hwndRecord) ? ReadEverything(hwndRecord) : dictBefore;
+				List<string> listChanged=dictAfter.Where(x => !dictBefore.TryGetValue(x.Key,out string? before) || before!=x.Value).Select(x => x.Key).ToList();
+				Clickable? clickableSave=listChanged.Count==0 ? null : FindIn(hwndRecord).FirstOrDefault(x => x.Kind==ClickKind.Save);
+				crawlLine.Text=Shorten(string.Join(", ",listChanged.Select(x => x+": "+(dictBefore.TryGetValue(x,out string? before) ? before : "")+" -> "+dictAfter[x])));
+				if(clickableSave==null) {
+					crawlLine.Why=listChanged.Count==0 ? "that changed no field" : "no Save";
+					_crawlJournal.Add(crawlLine);
+					CloseBut(listKeep);
+					continue;
+				}
+				CrawlLine crawlLineSave=new CrawlLine { IsSave=true };
+				PressChosen(hwndRecord,saved,clickableSave,crawlLineSave);
+				crawlLine.Requests=crawlLineSave.Requests;
+				crawlLine.Messages=crawlLineSave.Messages;
+				crawlLine.Exceptions=crawlLineSave.Exceptions;
+				if(!crawlLineSave.IsClosed) {
+					crawlLine.Why="stays open: "+(crawlLineSave.Messages.LastOrDefault()??"");
+					_crawlJournal.Add(crawlLine);
+					CloseBut(listKeep);
+					continue;
+				}
+				CloseBut(listKeep);
+				IntPtr hwndAgain=OpenAgain();
+				Dictionary<string,string> dictAgain=hwndAgain==IntPtr.Zero ? new Dictionary<string,string>() : ReadEverything(hwndAgain);
+				List<string> listLost=listChanged.Where(x => !dictAgain.TryGetValue(x,out string? again) || again!=dictAfter[x]).ToList();
+				bool isSent=crawlLineSave.Requests.Any(x => !IsQuestion(x));
+				crawlLine.Why=hwndAgain==IntPtr.Zero ? "did not open again" : listLost.Count==0 ? CrawlJournal.KEPT
+					: (isSent ? "" : "nothing was sent; ")+(dictAfter.Count(x => dictAgain.TryGetValue(x.Key,out string? again) && again!=x.Value)>listLost.Count ? "other fields are different too, so perhaps another record: " : "NOT KEPT: ")
+						+Shorten(string.Join(", ",listLost.Select(x => x+" shows "+(dictAgain.TryGetValue(x,out string? again) ? again : "nothing"))));
+				_crawlJournal.Add(crawlLine);
+				CloseBut(listKeep);
+				if(IsTimeUp) {
+					return;
+				}
+			}
+
+			IntPtr OpenAgain() {
+				Clickable? clickableAgain=IsTimeUp || !Native.IsWindowVisible(hwnd) ? null : FindAgain(hwnd,window,clickable.Key);
+				if(clickableAgain==null) {
+					return IntPtr.Zero;
+				}
+				IntPtr hwndOpened=PressChosen(hwnd,window,clickableAgain,new CrawlLine());
+				return hwndOpened!=IntPtr.Zero && GetTypeName(hwndOpened)==saved ? hwndOpened : IntPtr.Zero;
+			}
+		}
+
+		private Dictionary<string,string> ReadEverything(IntPtr hwnd) {
+			return Ask(() => Control.FromHandle(hwnd) is Control control ? Clickables.ReadEverything(control) : new Dictionary<string,string>());
 		}
 
 		///<summary>An opening above this many milliseconds is done a second time: once may only say that the computer was busy.</summary>
