@@ -330,7 +330,11 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<string>>(MethodBase.GetCurrentMethod(),listRxCuis);
 			}
-			string command="SELECT RxCui FROM medicationpat WHERE RxCui IN("+string.Join(",",listRxCuis)+") "
+			List<string> listNumbers=listRxCuis.FindAll(x => long.TryParse(x,out _));//the codes are from an imported file, and medicationpat has a number
+			if(listNumbers.Count==0) {
+				return new List<string>();
+			}
+			string command="SELECT RxCui FROM medicationpat WHERE RxCui IN("+string.Join(",",listNumbers)+") "
 				+"AND "+DbHelper.DtimeToDate("DateStart")+">="+POut.Date(MiscData.GetNowDateTime().AddYears(-1))+" "
 				+"GROUP BY RxCui";
 			return Db.GetListString(command);
