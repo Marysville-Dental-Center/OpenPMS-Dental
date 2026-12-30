@@ -226,6 +226,9 @@ namespace OpenPmsDental {
 			if(IsDisposed || predetRead==null || PatientCur==null || PatientCur.PatNum!=patNum) {
 				return;
 			}
+			if(IsReadThroughApi && _treatPlanModuleData?.Question.PatNum==patNum) {
+				predetRead.DeclinedOnly=_treatPlanModuleData.GetDeclinedOnly();
+			}
 			_predetRead=predetRead;
 			PredetRefillKeepSelection();
 			PredetStartRunIfDue(predetRead);

@@ -15,8 +15,10 @@ using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.Rows;
+using OpenPmsDentalBusiness.Api.TreatPlansArea;
 using DbClaimProc=OpenPmsDentalBusiness.ClaimProc;
 using Procedure=OpenPmsDentalBusiness.Procedure;
+using TreatPlan=OpenPmsDentalBusiness.TreatPlan;
 
 namespace OpenPmsApi.Tests {
 	public partial class TreatModuleTests {
@@ -103,6 +105,37 @@ namespace OpenPmsApi.Tests {
 				Assert.AreEqual("",Compare(listBitmaps[0],listBitmaps[2]));
 				Assert.AreEqual("",Compare(listBitmaps[1],listBitmaps[3]));
 				listBitmaps.ForEach(x => x.Dispose());
+			});
+		}
+
+		///<summary>The procedures that only a declined plan holds, with the day of the decline: from the module's answer as from the database. None is named when the answer leaves out the rows of a saved plan.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void OnlyDeclined_IsTheSameFromTheModulesAnswer() {
+			WindowRig.Run(() => {
+				string where=" WHERE TreatPlanNum="+_treatDb.TreatPlanNumSigned;
+				using ModuleRig moduleRig=new ModuleRig(isApi:true);
+				ApiRouting.FuncIsReadRoutedOverride=x => false;
+				Dictionary<long,DateTime> GetByApi(Action<JsonObject> actionChange) {
+					JsonObject jsonObject=TreatDb.GetAnswer(_treatDb.Tina.PatNum,DateTime.Today)!;
+					actionChange(jsonObject);
+					return new TreatPlanModuleData(new TreatPlanModuleQuestion(_treatDb.Tina.PatNum,DateTime.Today),jsonObject).GetDeclinedOnly();
+				}
+				Assert.AreEqual(0,GetByApi(_ => { }).Count,"The signed plan holds them too.");
+				OpenPmsDentalBusiness.DataCore.NonQ("UPDATE proctp SET ProcNumOrig=-ProcNumOrig"+where);
+				try {
+					Dictionary<long,DateTime> dictByDatabase=TreatPlanDeclines.GetDeclinedOnlyForPat(_treatDb.Tina.PatNum);
+					Assert.IsTrue(dictByDatabase.Count>1);
+					CollectionAssert.AreEquivalent(dictByDatabase.ToList(),GetByApi(_ => { }).ToList());
+					Assert.AreEqual(0,GetByApi(jsonObject => {
+						JsonObject jsonObjectPlan=jsonObject["TreatPlans"]!.AsArray().Select(x => x!.AsObject()).First(x => (long)x["TreatPlanNum"]!==_treatDb.TreatPlanNumSigned);
+						jsonObjectPlan["IsRowsLeftOut"]=true;
+						jsonObjectPlan.Remove("SavedRows");
+					}).Count);
+				}
+				finally {
+					OpenPmsDentalBusiness.DataCore.NonQ("UPDATE proctp SET ProcNumOrig=-ProcNumOrig"+where);
+				}
 			});
 		}
 

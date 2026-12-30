@@ -358,6 +358,16 @@ namespace OpenPmsDentalBusiness.Api.TreatPlansArea {
 			return TreatmentPlanModules.MakeCurrentRows(listTpRowFacts,showMaxDeductions,showSubTotals,showTotals,_isCategoryPercentage);
 		}
 
+		///<summary>TreatPlanDeclines.GetDeclinedOnlyForPat, from this answer: the procedures that only declined plans hold, with the last decline. Empty when the rows of a saved plan are left out: that plan may hold them too.</summary>
+		public Dictionary<long,DateTime> GetDeclinedOnly() {
+			List<TreatPlan> listTreatPlansSaved=ModuleData.ListTreatPlans.FindAll(x => x.TPStatus==TreatPlanStatus.Saved);
+			if(DictDeclines.Count==0 || !Question.Parts.HasFlag(TreatPlanModuleParts.SavedRows) || listTreatPlansSaved.Exists(x => IsLeftOut(x.TreatPlanNum))) {
+				return new Dictionary<long,DateTime>();
+			}
+			return TreatPlanDeclines.GetDeclinedOnly(ModuleData.ListProcTPs.Where(x => x.ProcNumOrig>0).Select(x => new TreatPlanSavedProc { TreatPlanNum=x.TreatPlanNum,ProcNumOrig=x.ProcNumOrig,TPStatus=TreatPlanStatus.Saved,
+				ProcStatus=ModuleData.ListProcedures.Find(y => y.ProcNum==x.ProcNumOrig)?.ProcStatus??ProcStat.D }).ToList(),DictDeclines);//the current plans have every procedure that is planned
+		}
+
 		///<summary>The rows of a saved plan.</summary>
 		public List<TpRow> GetSavedRows(TreatPlan treatPlan,bool showSubTotals,bool showTotals) {
 			List<ProcTP> listProcTPs=ModuleData.ListProcTPs.FindAll(x => x.TreatPlanNum==treatPlan.TreatPlanNum);
