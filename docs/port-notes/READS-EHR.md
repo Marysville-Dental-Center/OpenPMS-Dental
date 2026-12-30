@@ -183,6 +183,15 @@ the area is read through the API (`ApiRouting.IsReadRouted`, `ApiArea.Clinical`)
 | `PerioExams.Refresh`, `GetOnePerioExam`; `PerioMeasures.GetForPatient`, `GetAllForExam`, `GetSkipped` | the readings from the answer of the Perio Chart (`getPerioChart`), which leaves out a row that has nothing |
 | `MedicationPats.GetOne`, `DrugUnits.GetOne`; `Medications.GetMedicationsByPat`, `AllergyDefs.GetByDescription` | the medications of the patient's rows are taken from the program's cache; the allergies are a small list, read whole |
 
+**Reminder rules: four corrections in the service** (`listReminderRulesForPatient`). They are made there alone, as its answer takes the place of this code:
+
+- An age rule isn't met by a patient without a birth date, or with one in the future; here such a patient counts as 0 years old and meets every `<` rule.
+- An age rule whose value is empty or no number isn't met, and the other rules still show; here the window shows no reminder at all.
+- A laboratory rule without a text isn't met; here every result meets it.
+- A rule that names no problem, medication or allergy isn't met; here it meets an entry that names none either.
+
+Resolved, inactive and stopped entries count, as here.
+
 The vital signs, the measure events by their kind and one row of `EhrNotPerformeds` and `Diseases` come with the Chart.
 
 The order is that of the program's question, and the row's number where that leaves it open: the database gives rows of the same day in any order. Compared by `EhrReads` in `tests/ApiTrialTests` (READS-G10).
