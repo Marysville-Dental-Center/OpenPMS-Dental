@@ -211,7 +211,7 @@ Off in this build (`InsurancePaymentReads.IsOn`), where the database is read and
 |---|---|---|
 | Electronic EOBs - ERA 835s | `getEraList` | the newest 1,000 first and the older ones by themselves after them; follows the events. The amount of an ERA is empty when it cannot be read. With `Opened` in the first question the API enters the opening of the window in the Audit Trail |
 | ERAs Automatically Processed | `getEraAutoProcessedReport`; `getEraEdit` with `Sums` for the ERA that is chosen | with no kind chosen it shows all that were posted automatically; from the database it shows every ERA then |
-| ERA | `getEraEdit` | there at once, with "Loading..."; a claim that a colleague enters is marked by itself; the note that somebody types stays. Which payment it is, when a message has several, is asked in the window |
+| ERA | `getEraEdit` | there at once, with "Loading..." over it until the answer is drawn, or why there is none; after that nothing covers it any more (`EraWindowCoverTests`); a claim that a colleague enters is marked by itself; the note that somebody types stays. Which payment it is, when a message has several, is asked in the window |
 | Find Claim Match | `getEraEdit` with `FindFor` | |
 | Raw message | `getEtransMessageText`, when somebody asks for it | masked on the screen, whole on paper |
 | Print and preview, of the ERA, a claim or a procedure | `getEraEdit` with `Print` | the numbers of the persons whole, for the paper only. An answer with `PrintEntered` true has the print in the Audit Trail already, and the program writes no line; else it writes its own, as before |
@@ -223,7 +223,7 @@ Off in this build (`InsurancePaymentReads.IsOn`), where the database is read and
 Whether the credits are larger than the fee is asked when the payment is saved or split (the question of `receiveEraClaim` and `splitEraClaim`), and no longer before a row is opened or the deductible is moved as well. The program writes the
 entry that the list was opened, as before; `Opened` is not sent.
 
-**The trial** ([READS-G10](READS-G10.md)) compares the list and the report with what the program reads, by filter and clinic, and each ERA of its data: every value that a window shows, the match and what is entered, the claims to match one with and the ERAs of a claim (`EraWindowReads.cs`). `EraEditReadTests` compares what a window shows of the message and of the answer without a service.
+**The trial** ([READS-G10](READS-G10.md)) compares the list and the report with what the program reads, by filter and clinic, and each ERA of its data: every value that a window shows, the match and what is entered, the claims to match one with and the ERAs of a claim (`EraWindowReads.cs`). `EraEditReadTests` compares what a window shows of the message and of the answer without a service; `EraWindowCoverTests` opens the ERA and the report with a stand-in of it.
 
 # Part 3. For the service
 

@@ -21,6 +21,9 @@ namespace OpenPmsDental {
 		private ApiScreen<EraQuestion,EraRead>? _apiScreenEra;
 		private ReadsNotice? _readsNotice;
 		private EraRead? _eraRead;
+		///<summary>The ERA is in the window and nothing covers it any more. Not the same as _x835, which the first drawing sets: ApiScreen draws first and tells its state afterwards.</summary>
+		private bool _isReadsShown;
+		private bool _isPrintPreviewShown;
 
 		private bool IsReadThroughApi => _apiScreenEra!=null;
 
@@ -45,16 +48,15 @@ namespace OpenPmsDental {
 		}
 
 		private void Reads_StateChanged(ScreenLoadState screenLoadState,Exception? exception) {
-			if(IsDisposed) {
-				return;
+			if(IsDisposed || _isReadsShown) {
+				return;//what is shown stays, and it is asked for again by itself
 			}
 			if(screenLoadState==ScreenLoadState.Failed && exception is ApiException apiException && apiException.Status==404) {
 				_readsNotice!.Invoke(Reads_SayGone);
 				return;
 			}
-			if(_x835==null) {//what is shown stays, and it is asked for again by itself
-				_readsNotice!.Tell(screenLoadState,exception);
-			}
+			_readsNotice!.Tell(screenLoadState,exception);
+			_isReadsShown=screenLoadState==ScreenLoadState.Shown && _x835!=null;//else somebody chooses one of several payments, which is asked for then
 		}
 
 		private void Reads_SayGone() {
@@ -103,8 +105,19 @@ namespace OpenPmsDental {
 			if(isFirst) {
 				EtransCur=eraRead.Etrans.Copy();
 				_readsNotice!.Release();
-				FillWindow();
-				FormEtrans835Edit_Shown(this,EventArgs.Empty);//the preview of one claim, which waited for the ERA
+				try {
+					FillWindow();
+				}
+				catch {//half of it is not worked with, nor saved when the window closes; the next answer begins anew
+					_x835=null;
+					_readsNotice.Hold();
+					throw;
+				}
+				_readsNotice.Invoke(() => {//after the drawing, as it asks for the ERA for paper and waits
+					if(!IsDisposed && !_isEraDeleted) {
+						FormEtrans835Edit_Shown(this,EventArgs.Empty);//the preview of one claim, which waited for the ERA
+					}
+				});
 				return;
 			}
 			if(textNote.Text==(EtransCur.Note??"")) {//else somebody types here: that stays, and is saved

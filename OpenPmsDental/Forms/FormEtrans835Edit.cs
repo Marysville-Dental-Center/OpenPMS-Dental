@@ -78,7 +78,8 @@ namespace OpenPmsDental {
 		}
 		
 		private void FormEtrans835Edit_Shown(object sender,EventArgs e) {
-			if(_hasPrintPreviewOnLoad) {
+			if(_hasPrintPreviewOnLoad && !_isPrintPreviewShown) {
+				_isPrintPreviewShown=true;
 				//This way the form will fully load visually before showing the print preview.
 				EtransL.PrintPreview835(_x835,_preLoadedPrintPreviewClaimNum);
 				OpenPmsDentalBusiness.Api.SecurityArea.AuditTrailLines.EnterOwn(() => SecurityLogs.MakeLogEntry(EnumPermType.InsPayCreate,0,"ERA EOB window opened for "+RecordReferenceText.Of(RecordKind.Era,EtransCur.EtransNum)+", Carrier: "+_x835.PayerName+", Amount: "+EraShown.PaymentForLog(_x835)+", Date: "+EtransCur.DateTimeTrans+"."));

@@ -464,6 +464,9 @@ Most reads are synchronous, on the window's thread. They get away from there in 
    patient gives up the first. Their loading is in one method each already (`AccountModules.GetAll`, `FamilyModules.GetLoadData`, `TreatmentPlanModules.GetModuleData`, `ChartModules.GetProgNotes`), so the change is there and in one method of the window.
 3. **The rest,** window by window with its area. `UiThreadReads.tsv` lists every window that still waits; a test lets the list only get shorter, as with `DirectWriters.tsv`. The database account can go before the list is empty.
 
+What covers a window until its answer is there has to go with it. `ApiScreen` draws first and tells its state afterwards, and `Leave` tells none: a window that decides by a condition whether the cover is told the state is
+named, with the reason, in `ReadsCoverTests`.
+
 Nothing uses `.Result` or `.Wait()`, and no synchronous method wraps an asynchronous one: the transport has both ways, `Send` and `SendAsync`, over one piece of code ([built](../port-notes/READS-G.md#g1-sendasync-beside-send)).
 
 ### 5.4 One long read must not stop the office

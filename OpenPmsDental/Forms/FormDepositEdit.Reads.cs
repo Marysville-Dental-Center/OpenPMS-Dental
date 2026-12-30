@@ -103,6 +103,9 @@ namespace OpenPmsDental {
 			}
 			if(listPayTypes.Count==0 && listInsPayTypes.Count==0) {//left out they would mean every type
 				_apiScreenNew.Leave();
+				_isAskedFor=false;
+				_readsNotice!.Release();
+				_readsNotice.Tell(ScreenLoadState.Shown,null);//Leave tells no state
 				Reads_TakeNew(new List<Payment>(),new List<ClaimPayment>());
 				return true;
 			}

@@ -822,6 +822,33 @@ namespace OpenPmsApi.Tests {
 			}
 		}
 
+		///<summary>With no type chosen nothing is asked for: the empty lists can be used, though the answer to the question before was still on its way.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void ANewDeposit_WithNoTypeChosenWhileItLoads_IsNotCovered() {
+			WindowRig.Run(() => {
+				using Rig rig=new Rig(isApi:true);
+				rig.ShowNew();
+				using ManualResetEventSlim holdReads=new ManualResetEventSlim();
+				rig.Practice!.HoldReads=holdReads;
+				WindowRig.Call(rig.WindowShown!,"FillGrids");
+				rig.Practice.Change();
+				WindowRig.Get<Control>(rig.WindowShown!,"textDateStart").Text="11/02/2026";
+				WindowRig.Call(rig.WindowShown!,"FillGrids");
+				rig.WaitUntil(() => rig.Notice.Visible,"another question, which covers the lists");
+				Assert.IsFalse(rig.Get("gridPat").Enabled);
+				foreach(string name in new[] { "listPayType","listInsPayType" }) {
+					WindowRig.Get<OpenPmsDental.UI.ListBox>(rig.WindowShown!,name).SetAll(false);
+				}
+				WindowRig.Call(rig.WindowShown!,"FillGrids");
+				rig.Pump(400);
+				Assert.IsFalse(rig.Notice.Visible,rig.Notice.Text);
+				Assert.IsTrue(rig.Get("gridPat").Enabled);
+				Assert.AreEqual(0,rig.Get("gridPat").ListGridRows.Count+rig.Get("gridIns").ListGridRows.Count);
+				holdReads.Set();
+			});
+		}
+
 		///<summary>The number comes with the payments, when the window opens and with Refresh, and is sent as it came. A card's number that somebody types is masked.</summary>
 		[TestMethod]
 		[Timeout(180000)]

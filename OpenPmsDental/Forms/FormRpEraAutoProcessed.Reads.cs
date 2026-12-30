@@ -50,7 +50,7 @@ namespace OpenPmsDental {
 		///<summary>etransNum: 0 when none is selected.</summary>
 		private void Reads_AskClaims(long etransNum) {
 			if(etransNum==0) {
-				_apiScreenClaims?.Leave();
+				Reads_LeaveClaims();
 				return;
 			}
 			if(_apiScreenClaims==null) {
@@ -64,6 +64,12 @@ namespace OpenPmsDental {
 			}
 			_transactionSetChosen="";
 			_apiScreenClaims.Ask(new EraQuestion(etransNum,hasSums:true),isAnew:true);
+		}
+
+		///<summary>No ERA is selected. The screen tells no state then, so what it told last (Loading, or why there is no answer) is taken away here.</summary>
+		private void Reads_LeaveClaims() {
+			_apiScreenClaims?.Leave();
+			_readsNoticeClaims?.Tell(ScreenLoadState.Shown,null);
 		}
 
 		private List<string> GetKeysClaims() {
@@ -97,7 +103,7 @@ namespace OpenPmsDental {
 			formEtrans835PickEob.ShowDialog();
 			if(string.IsNullOrEmpty(formEtrans835PickEob.TransSetIdSelected)) {
 				_eraRowDataSelected=null;
-				_apiScreenClaims.Leave();
+				Reads_LeaveClaims();
 				return;
 			}
 			_transactionSetChosen=formEtrans835PickEob.TransSetIdSelected;
