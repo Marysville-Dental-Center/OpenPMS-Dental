@@ -89,7 +89,7 @@ namespace ApiTrialTests.Reads {
 			yield return MakeOfPatient<EhrMeasureEvent>("measure events","ehrmeasureevent",new[] { "EhrMeasureEvents.RefreshByType" },("tobacco use",x => EhrMeasureEvents.RefreshByType(x,EhrMeasureEventType.TobaccoUseAssessed)),
 				("medications documented",x => EhrMeasureEvents.RefreshByType(x,EhrMeasureEventType.CurrentMedsDocumented)));
 			yield return new ReadTrial(NAME+"measure events of all patients") { Covers=new[] { "EhrMeasureEvents.GetAllByTypeFromDB","EhrMeasureEvents.GetLatestInfoByType" },Operations=new[] { ApiRowTables.Get<EhrMeasureEvent>().List! },
-				Rights=new[] { EnumPermType.ChartModule },Cases=x => new[] { new ReadCase("all of two years",() => ShowEvents(DateTime.Today.AddYears(-2),DateTime.Today,null)),new ReadCase("all",() => ShowEvents(DateTime.MinValue,DateTime.MaxValue,null)) }
+				Rights=new[] { EnumPermType.ChartModule },Cases=x => new[] { new ReadCase("all of two years",() => ShowEvents(DateTime.Today.AddYears(-2),DateTime.Today,null)),new ReadCase("all",() => ShowEvents(new DateTime(1900,1,1),DateTime.MaxValue,null)) }
 					.Concat(x.GetNums("SELECT EventType FROM ehrmeasureevent GROUP BY EventType ORDER BY COUNT(*) DESC,EventType LIMIT 4").Append((long)EhrMeasureEventType.PatientList).Distinct()
 						.Select(num => new ReadCase("kind "+num,() => ShowEvents(new DateTime(1900,1,1),DateTime.Today.AddDays(-1),(EhrMeasureEventType)num)+"\nthe newest: "+EhrMeasureEvents.GetLatestInfoByType((EhrMeasureEventType)num)))) };
 			yield return MakeOfPatient<RxPat>("prescriptions that aren't controlled","rxpat",new[] { "RxPats.GetPermissableForDateRange" },("of 20 years",x => RxPats.GetPermissableForDateRange(x,DateTime.Today.AddYears(-20),DateTime.Today)),

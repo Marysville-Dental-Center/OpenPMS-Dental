@@ -36,8 +36,8 @@ namespace ApiTrialTests.Reads {
 			//Needs a service from 01ddcee on (Parts=MessageFacts). Every field of a template that is not of the patient's own record, filled in either way.
 			yield return new ReadTrial("E-mail template, what it says of a patient") { Operations=new[] { ApiOperations.GetPatient },
 				Rights=new[] { EnumPermType.FamilyModule,EnumPermType.AppointmentsModule,EnumPermType.ChartModule,EnumPermType.AccountModule,EnumPermType.TPModule },
-				Cases=x => x.GetNums("(SELECT PatNum FROM appointment WHERE AptStatus="+(int)ApptStatus.Scheduled+" AND AptDateTime>NOW() ORDER BY AptNum DESC LIMIT "+COUNT+") UNION (SELECT PatNum FROM recall ORDER BY RecallNum DESC LIMIT "+COUNT
-					+") UNION (SELECT PatNum FROM creditcard ORDER BY CreditCardNum DESC LIMIT "+COUNT+") UNION (SELECT PatNum FROM refattach WHERE RefType="+(int)ReferralType.RefFrom+" ORDER BY RefAttachNum DESC LIMIT "+COUNT+")")
+				Cases=x => x.GetNums("SELECT PatNum FROM patient WHERE PatNum IN (SELECT PatNum FROM ((SELECT PatNum FROM appointment WHERE AptStatus="+(int)ApptStatus.Scheduled+" AND AptDateTime>NOW() ORDER BY AptNum DESC LIMIT "+COUNT+") UNION (SELECT PatNum FROM recall ORDER BY RecallNum DESC LIMIT "+COUNT
+					+") UNION (SELECT PatNum FROM creditcard ORDER BY CreditCardNum DESC LIMIT "+COUNT+") UNION (SELECT PatNum FROM refattach WHERE RefType="+(int)ReferralType.RefFrom+" ORDER BY RefAttachNum DESC LIMIT "+COUNT+")) somebody)")//who is there: nobody writes to a patient who is gone
 					.Select(y => new ReadCase("PatNum "+y,() => FillTemplate(y,null),() => FillTemplate(y,OpenPmsDentalBusiness.Api.PatientsArea.MessageFactReads.Read(y)))) };
 			yield return new ReadTrial("Monthly cards on file") { Covers=new[] { "CreditCards.GetMonthlyCardsOnFile" },Operations=new[] { ApiOperations.ListCreditCards },Rights=new[] { EnumPermType.AccountModule },
 				Cases=x => x.GetNums("SELECT DISTINCT PatNum FROM creditcard ORDER BY PatNum DESC LIMIT "+COUNT).Select(y => new ReadCase("PatNum "+y,() => CreditCards.GetMonthlyCardsOnFile(y))) };

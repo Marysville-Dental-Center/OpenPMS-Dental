@@ -37,7 +37,7 @@ namespace ApiTrialTests.Reads {
 		}
 
 		private static List<(DateTime start,DateTime stop)> GetPeriods(ReadData readData) {
-			const string WITH_DATES=" FROM payperiod WHERE DateStart>'1880-01-01' AND DateStop>'1880-01-01' ORDER BY DateStart,PayPeriodNum";//an old row without a date would shift the two lists against each other
+			const string WITH_DATES=" FROM payperiod WHERE DateStart>'1880-01-01' AND DateStop>=DateStart ORDER BY DateStart,PayPeriodNum";//an old row without a date would shift the two lists against each other, and one that ends before it begins is no period
 			return readData.GetDates("SELECT DateStart"+WITH_DATES).Zip(readData.GetDates("SELECT DateStop"+WITH_DATES),(start,stop) => (start,stop)).DistinctBy(x => x.start).ToList();
 		}
 

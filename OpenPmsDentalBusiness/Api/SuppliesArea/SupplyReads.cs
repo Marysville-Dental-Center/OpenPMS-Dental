@@ -148,6 +148,7 @@ namespace OpenPmsDentalBusiness.Api.SuppliesArea {
 			return ApiAnswer.Send(ApiOperations.ListSuppliersShown).Parts("Items").Select(x => {
 				Supplier supplier=x.Row<Supplier>();
 				supplier.UserName=x.Text("UserName");
+				supplier.SetColumnsKnown(nameof(Supplier.UserName));//also one that is empty
 				supplier.Password=x.YesNo("HasPassword") ? null : "";
 				return supplier;
 			}).ToList();

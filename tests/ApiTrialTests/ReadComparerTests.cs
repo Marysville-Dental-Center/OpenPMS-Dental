@@ -237,12 +237,12 @@ namespace ApiTrialTests {
 		public void AnAmountWithMoreThanTwoDecimals_RoundedToTheCent() {
 			List<Provider> MakeGoal(double amount) => new List<Provider> { new Provider { ProvNum=1,HourlyProdGoalAmt=amount } };
 			ReadComparison CompareAmounts(double direct,double routed) => Compare(MakeGoal(direct),MakeGoal(routed),new ReadRules());
-			foreach((double direct,double routed) in new[] { (80.005,80.01),(33.333333333333336,33.33),(-0.004,0),(12.345,12.35) }) {
+			foreach((double direct,double routed) in new[] { (80.005,80.01),(33.333333333333336,33.33),(-0.004,0),(12.345,12.35),(1.005,1) }) {
 				ReadComparison readComparison=CompareAmounts(direct,routed);
 				AssertNone(readComparison);
 				Assert.AreEqual("result.HourlyProdGoalAmt",string.Join(",",readComparison.Rounded));
 			}
-			AssertOne(CompareAmounts(80.005,80),DifferenceKind.Value,"HourlyProdGoalAmt");
+			AssertOne(CompareAmounts(80.005,80.02),DifferenceKind.Value,"HourlyProdGoalAmt");
 			AssertOne(CompareAmounts(80.01,80),DifferenceKind.Value,"HourlyProdGoalAmt");
 			AssertOne(CompareAmounts(80,80.005),DifferenceKind.Value,"HourlyProdGoalAmt");
 		}

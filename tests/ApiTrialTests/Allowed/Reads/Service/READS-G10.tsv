@@ -40,3 +40,24 @@ HouseCalls, the appointments of its file	Missing	result		*Oldrow09*	*	READS-G10 
 The ERAs of a claim	Missing	result		*EtransNum=7106601*	*	READS-G10 D
 Chart, a patient as the module shows them	Value	result.ProgNotes	CommSource		0	READS-G10 D
 Chart, a patient as the module shows them	Missing	result.Referrals		*ReferralNum=7999999*	*	READS-G10 D
+Patients.GetMultPats	Value	result	TxtMsgOk	9	Unknown	READS-G10 D
+Patients.GetMultPats	Value	result	ShortCodeOptIn	9	Unknown	READS-G10 D
+Patients.GetMultPats	Value	result	GradeLevel	99	Unknown	READS-G10 D
+Patients.GetMultPats	Value	result	Position	9	Single	READS-G10 D
+Patients.GetMultPats	Value	result	Birthdate	1850-01-01 00:00:00	0001-01-01 00:00:00	READS-G10 D
+Edit Patient, everything it opens with	Value	result.Patient	TxtMsgOk	9	Unknown	READS-G10 D
+Edit Patient, everything it opens with	Value	result.Patient	ShortCodeOptIn	9	Unknown	READS-G10 D
+Edit Patient, everything it opens with	Value	result.Members	TxtMsgOk	9	Unknown	READS-G10 D
+Edit Patient, everything it opens with	Value	result.Members	ShortCodeOptIn	9	Unknown	READS-G10 D
+Clinical, Edit Rx	Value	result.Rx	ClinicNum	-1	0	READS-G10 D
+DispSupplies.RefreshDispensary	Value	result	Descript	NULL		READS-G10 D
+Edit Treatment Plan, an active or inactive one	Value	result.Procedures	Plans	7001801,7001802,7001806	7001801,7001802	READS-G10 D
+SupplyOrders.GetList	Value	result	DatePlaced	0001-01-01 00:00:00	2300-01-01 00:00:00	READS-G10 D
+SupplyOrders.GetOne	Value	result	DatePlaced	0001-01-01 00:00:00	2300-01-01 00:00:00	READS-G10 D
+SupplyOrders.GetList	Order	result		*DatePlaced=0001-01-01*	*	READS-G10 D
+Select Procedure	Value	result	AmountLeft	100	99.99	READS-G10 D
+Select Procedure	Value	result	InsPaid	80	80.01	READS-G10 D
+Perio readings of a patient, of an exam, and its skipped teeth	Missing	result.Measures		*SkipTooth*		READS-G10 D
+Perio readings of a patient, of an exam, and its skipped teeth	Missing	result.OfExams		*SkipTooth*		READS-G10 D
+Perio Chart	Missing	result.Measures		*SkipTooth*		READS-G10 D
+Perio readings of a patient, of an exam, and its skipped teeth	Value	result.Skipped	Teeth	3,3	3	READS-G10 D

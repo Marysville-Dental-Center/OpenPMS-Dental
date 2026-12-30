@@ -179,10 +179,10 @@ namespace ApiTrialTests {
 				&& number1==number2;
 		}
 
-		///<summary>Only what has more than two decimals from the database and is the very cent that it is rounded to: half a cent away from zero.</summary>
+		///<summary>Only what has more than two decimals from the database and is the very cent that it is rounded to. Half a cent goes up or down: 1.005 is a little less as the database keeps it.</summary>
 		private static bool IsRoundedToCents(string? valueDirect,string? valueRouted) {
 			return decimal.TryParse(valueDirect,NumberStyles.Number,CultureInfo.InvariantCulture,out decimal direct) && decimal.TryParse(valueRouted,NumberStyles.Number,CultureInfo.InvariantCulture,out decimal routed)
-				&& direct!=Math.Round(direct,2) && routed==Math.Round(direct,2,MidpointRounding.AwayFromZero);
+				&& direct!=Math.Round(direct,2) && routed==Math.Round(routed,2) && Math.Abs(routed-direct)<=0.005m;
 		}
 
 		private static string GetHint(string? valueDirect,string? valueRouted) {

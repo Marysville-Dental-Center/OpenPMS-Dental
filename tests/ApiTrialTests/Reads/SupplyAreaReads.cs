@@ -120,7 +120,7 @@ namespace ApiTrialTests.Reads {
 				yield return new ReadCase(enumEquipmentDisplayMode+", all days",() => Equipments.GetList(_dateFirst,DateTime.MaxValue,enumEquipmentDisplayMode,""));
 				yield return new ReadCase(enumEquipmentDisplayMode+", three years, with a word",() => Equipments.GetList(readData.Now.Date.AddYears(-3),readData.Now.Date,enumEquipmentDisplayMode,"E"));
 			}
-			foreach(long equipmentNum in readData.GetNums("SELECT EquipmentNum FROM equipment ORDER BY EquipmentNum LIMIT 3")) {
+			foreach(long equipmentNum in readData.GetNums("SELECT EquipmentNum FROM equipment WHERE SerialNumber!='' ORDER BY EquipmentNum LIMIT 3")) {//Edit Equipment asks only for a number that is there
 				yield return new ReadCase("the serial number of EquipmentNum "+equipmentNum+" on another",() => Equipments.HasExisting(new Equipment { SerialNumber=GetSerialNumber(equipmentNum).ToLowerInvariant() }));
 				yield return new ReadCase("the serial number of EquipmentNum "+equipmentNum+" on itself",() => Equipments.HasExisting(new Equipment { EquipmentNum=equipmentNum,SerialNumber=GetSerialNumber(equipmentNum) }));
 			}

@@ -56,8 +56,8 @@ namespace ApiTrialTests.Reads {
 				Cases=x => x.GetNums("SELECT DISTINCT SuperFamily FROM patient WHERE SuperFamily>0 ORDER BY SuperFamily DESC LIMIT 3").Append(NOBODY).SelectMany(y => new[] {
 					MakeCase("SuperFamily "+y,() => Patients.GetBySuperFamily(y)),MakeCase("SuperFamily "+y+", its guarantors",() => Patients.GetSuperFamilyGuarantors(y)) }) };
 			yield return new ReadTrial("PatientLinks.GetLinks, merges") { Operations=new[] { ApiOperations.GetPatientMergedInto,ApiRowTables.Get<Patient>().List! },Rights=_arrayRightsPatient,
-				Cases=x => x.GetNums("(SELECT DISTINCT PatNumFrom FROM patientlink WHERE LinkType="+(int)PatientLinkType.Merge+" ORDER BY PatNumFrom DESC LIMIT 3) UNION (SELECT DISTINCT PatNumTo FROM patientlink WHERE LinkType="
-					+(int)PatientLinkType.Merge+" ORDER BY PatNumTo DESC LIMIT 3) UNION (SELECT MIN(PatNum) FROM patient)").Select(y => new ReadCase("PatNum "+y,() => ShowMerges(y))) };
+				Cases=x => x.GetNums("SELECT PatNum FROM patient WHERE PatNum IN (SELECT PatNumFrom FROM patientlink WHERE LinkType="+(int)PatientLinkType.Merge+") OR PatNum IN (SELECT PatNumTo FROM patientlink WHERE LinkType="
+					+(int)PatientLinkType.Merge+") OR PatNum=(SELECT MIN(PatNum) FROM patient) ORDER BY PatNum DESC LIMIT 7").Select(y => new ReadCase("PatNum "+y,() => ShowMerges(y))) };//of patients who are there: nobody opens one who is gone
 			yield return new ReadTrial("Patients.GetMultPats") { Operations=new[] { ApiRowTables.Get<Patient>().List! },Rights=_arrayRightsPatient,
 				Cases=x => MakeForMany(x,true,y => Patients.GetMultPats(y)) };
 			yield return new ReadTrial("Patients.GetGuarForPat") { Operations=new[] { ApiRowTables.Get<Patient>().Get! },Rights=_arrayRightsPatient,

@@ -178,7 +178,15 @@ Found by ReadTrial, each allowed there by a line that names this section.
 | The ERAs of a claim, one that is tied to a message which is no ERA | listed, without a date | left out |
 | Chart, a log entry without a source (`CommSource`) | no value | 0, the first kind, as everywhere in the program |
 | Chart, a referral whose referral source is no longer in the database | a row without a name | left out |
-| An amount with more than two decimals in an old row | as it is stored | rounded to the cent. The comparison tells it, and counts it as no difference |
+| An amount with more than two decimals in an old row | as it is stored | rounded to the cent, and so may what is left of a procedure be a cent less (Select Procedure, `AmountLeft` and `InsPaid`). The comparison tells the first, and counts it as no difference |
+| A choice that no version has, in an old row (`TxtMsgOk`, `ShortCodeOptIn`, `GradeLevel`, `Position`) | the number | the choice without a value: Unknown, or Single |
+| A birth date before 1880 in an old row (`Birthdate`) | as it is stored | none: the program shows none before 1880 either |
+| Edit Rx, a prescription with a clinic of -1 | -1 | 0, no clinic |
+| Perio Chart, a tooth marked as skipped by two rows (`Teeth`) | skipped twice | skipped once |
+| EHR Measure Events without a first day, an event without a date (seen, and no longer compared) | left out | listed |
+| Edit Treatment Plan, a procedure that an old row ties to a saved plan (`Plans`) | that plan is among its plans | the active and inactive ones alone; saving a plan copies its procedures |
+| Supply Orders, an order whose date was stored as zeros (`DatePlaced`) | an order without a date, before all others | not placed yet, after them |
+| Dispensed Supplies, a supply that is no longer there (`Descript`) | no description | an empty one; the list shows neither |
 | Account, a payment's row whose payment is no longer in the database (`ProcCode`) | "Pay" | "Txfr", as for every payment without a type |
 | Billing List, a statement without a date; one whose patient is no longer in the database | the first is never listed; the second under "All" clinics only, without the day of the last statement | listed; the second also as one without a clinic, and with that day |
 | Edit Statement, a statement whose document is no longer there (`DocNum`) | its number, though it can't be opened | none |
