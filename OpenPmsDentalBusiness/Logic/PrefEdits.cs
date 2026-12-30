@@ -164,7 +164,7 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		private bool SavePref(PrefName prefName,string valueNew,Func<bool> funcWrite,string label,Action? actionWritten=null) {
-			return Save(prefName.ToString(),valueNew,() => PrefC.GetRawFilled(prefName.ToString(),null),() => {
+			return Save(prefName.ToString(),valueNew,() => Prefs.IsValueKnown(prefName.ToString()) ? PrefC.GetRawFilled(prefName.ToString(),null) : "",() => {//one that was not told is empty in the window, too
 				if(!funcWrite()) {
 					return false;
 				}

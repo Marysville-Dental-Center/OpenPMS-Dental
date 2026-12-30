@@ -51,6 +51,18 @@ namespace OpenPmsDentalBusiness{
 			return _providerCache.GetDeepCopy(isShort);
 		}
 
+		///<summary>READS-SETUP: GetDeepCopy for whoever needs a provider's numbers (SSN and others), which the list in memory from the OpenPMS API is without: the same providers, each as the API has the row now.
+		///A number that this user may not see is not known in it either. Throws ApiException.</summary>
+		public static List<Provider> GetWhole(bool isShort=false) {
+			Meth.NoCheckMiddleTierRole();
+			List<Provider> listProviders=GetDeepCopy(isShort);
+			if(!ApiLists.IsOn()) {
+				return listProviders;
+			}
+			Dictionary<long,Provider> dictWhole=Api.Rows.ApiRows.List<Provider>().ToDictionary(x => x.ProvNum);
+			return listProviders.ConvertAll(x => dictWhole.TryGetValue(x.ProvNum,out Provider providerWhole) ? providerWhole : x);
+		}
+
 		public static bool GetExists(Predicate<Provider> match,bool isShort=false) {
 			return _providerCache.GetExists(match,isShort);
 		}

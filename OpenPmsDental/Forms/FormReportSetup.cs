@@ -26,12 +26,14 @@ namespace OpenPmsDental {
 		///<summary>Either the currently logged in user or the user of a group selected in the Security window.</summary>
 		private long _userGroupNum;
 		private bool _isPermissionMode;
+		private readonly NotShownBox _notShownBoxMysqlPass;
 
 		///<summary>SETTINGS-PLACES: opens on the Report Server tab, from the line in Preferences.</summary>
 		public bool IsReportServerShown { get; set; }
 
 		public FormReportSetup(long userGroupNum,bool isPermissionMode) {
 			InitializeComponent();
+			_notShownBoxMysqlPass=new NotShownBox(textMysqlPass);
 			InitializeLayoutManager();
 			Lan.F(this);
 			_userGroupNum=userGroupNum;
@@ -84,9 +86,13 @@ namespace OpenPmsDental {
 			comboDatabase.Text=PrefC.GetString(PrefName.ReportingServerDbName);
 			textMysqlUser.Text=PrefC.GetString(PrefName.ReportingServerMySqlUser);
 			textSslCaPem.Text=PrefC.GetString(PrefName.ReportingServerSslCa);
-			string decryptedPass;
-			Secrets.Decrypt(PrefC.GetString(PrefName.ReportingServerMySqlPassHash),out decryptedPass);
-			textMysqlPass.Text=decryptedPass;
+			string passHash=Prefs.GetIfKnown(PrefName.ReportingServerMySqlPassHash);
+			string decryptedPass=null;
+			if(passHash!=null) {
+				Secrets.Decrypt(passHash,out decryptedPass);
+				decryptedPass=decryptedPass??"";
+			}
+			_notShownBoxMysqlPass.Fill(decryptedPass);
 			textMysqlPass.PasswordChar='*';
 			textMiddleTierURI.Text=PrefC.GetString(PrefName.ReportingServerURI);
 			FillComboComputers();
@@ -280,6 +286,9 @@ namespace OpenPmsDental {
 					hasChanged |=Prefs.UpdateString(PrefName.ReportingServerSslCa,"");
 					hasChanged |=Prefs.UpdateString(PrefName.ReportingServerURI,textMiddleTierURI.Text);
 				}
+			}
+			if(checkUseReportServer.Checked && radioReportServerDirect.Checked ? _notShownBoxMysqlPass.IsTakenAway : hasChanged) {//READS-SETUP: without a direct connection its password goes too
+				hasChanged |=Prefs.ClearNotKnown(PrefName.ReportingServerMySqlPassHash);
 			}
 			if(hasChanged) {
 				//24.4 Audit Trail entry (backported to 24.3.35). Every changed field gets its own line, including a switch between Direct Connection and

@@ -86,9 +86,10 @@ namespace OpenPmsDental {
 			for(int i=0;i<_listSetupWizClassesItems.Count;i++) {
 				GridRow row = new GridRow();
 				row.Cells.Add("     "+_listSetupWizClassesItems[i].Name);
-				row.Cells.Add(_listSetupWizClassesItems[i].GetStatus.GetDescription());
+				ODSetupStatus odSetupStatus=_listSetupWizClassesItems[i].GetStatus;//it is worked out anew each time it is asked for
+				row.Cells.Add(odSetupStatus.GetDescription());
 				statusCellNum=row.Cells.Count-1;
-				row.Cells[statusCellNum].ColorBackG = SetupWizard.GetColor(_listSetupWizClassesItems[i].GetStatus);
+				row.Cells[statusCellNum].ColorBackG = SetupWizard.GetColor(odSetupStatus);
 				row.Cells.Add("0");
 				//row.ColorBackG=SetupWizard.GetColor(setupItem.GetStatus);
 				row.Tag=_listSetupWizClassesItems[i];

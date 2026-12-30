@@ -21,6 +21,7 @@ namespace OpenPmsDental {
 			// Required for Windows Form Designer support
 			//
 			InitializeComponent();
+			_notShownBoxSftpPassword=new NotShownBox(textSftpPassword);
 			InitializeLayoutManager();
 			_textLimits.Set<HL7Def>(textHL7Server,nameof(HL7Def.HL7Server));
 			_textLimits.Set<HL7Def>(textHL7ServiceName,nameof(HL7Def.HL7ServiceName));
@@ -43,6 +44,7 @@ namespace OpenPmsDental {
 		///when it is saved row by row.</summary>
 		private HL7DefEdit _hL7DefEdit;
 		private string _sftpPasswordLoaded;
+		private readonly NotShownBox _notShownBoxSftpPassword;
 
 		private void FormHL7DefEdit_Load(object sender,EventArgs e) {
 			FillGrid();
@@ -69,7 +71,8 @@ namespace OpenPmsDental {
 			checkLongDCodes.Checked=HL7DefCur.HasLongDCodes;
 			checkProcsAppt.Checked=HL7DefCur.IsProcApptEnforced;
 			textSftpUsername.Text=HL7DefCur.SftpUsername;
-			textSftpPassword.Text=Secrets.TryDecrypt(HL7DefCur.SftpPassword);
+			bool isPasswordTold=!OpenPmsDentalBusiness.Api.Rows.ApiLeftOut.IsNotKnown(HL7DefCur,nameof(HL7Def.SftpPassword));//READS-SETUP
+			_notShownBoxSftpPassword.Fill(isPasswordTold ? Secrets.TryDecrypt(HL7DefCur.SftpPassword)??"" : null);
 			_sftpPasswordLoaded=textSftpPassword.Text;
 			for(int i=0;i<Enum.GetNames(typeof(ModeTxHL7)).Length;i++) {
 				comboModeTx.Items.Add(Lan.g("enumModeTxHL7",Enum.GetName(typeof(ModeTxHL7),i).ToString()));
@@ -494,7 +497,7 @@ namespace OpenPmsDental {
 						MsgBox.Show(this,"The Sftp Username field is empty.");
 						return false;
 					}
-					if(textSftpPassword.Text=="") {
+					if(textSftpPassword.Text=="" && !_notShownBoxSftpPassword.IsKept) {
 						MsgBox.Show(this,"The Sftp Password field is empty.");
 						return false;
 					}
@@ -679,7 +682,11 @@ namespace OpenPmsDental {
 			HL7DefCur.IsEnabled=checkEnabled.Checked;
 			//The stored password stays unless another was typed; the ways that use none clear it.
 			string password=HL7DefCur.ModeTx==ModeTxHL7.Sftp ? textSftpPassword.Text.Trim() : "";
-			return SetupListsL.TrySave(() => _hL7DefEdit.Save(password==_sftpPasswordLoaded ? null : password),HL7DefCur,hL7DefOld);
+			bool isPasswordKept=password==_sftpPasswordLoaded;
+			if(_notShownBoxSftpPassword.IsNotShown) {
+				isPasswordKept=password=="" && !_notShownBoxSftpPassword.IsTakenAway && (HL7DefCur.ModeTx==ModeTxHL7.Sftp || hL7DefOld.ModeTx!=ModeTxHL7.Sftp);
+			}
+			return SetupListsL.TrySave(() => _hL7DefEdit.Save(isPasswordKept ? null : password),HL7DefCur,hL7DefOld);
 		}
 
 	}

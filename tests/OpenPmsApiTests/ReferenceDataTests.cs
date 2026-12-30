@@ -485,6 +485,71 @@ namespace OpenPmsApi.Tests {
 			}
 		}
 
+		///<summary>READS-SETUP: the windows that show or save what the lists come without: whole rows and the bank number by a question of their own, once; what is not told at all is no error, and stays unless
+		///somebody typed a new one or took it away.</summary>
+		[TestMethod]
+		public void WhatIsLeftOut_IsAskedByItsWindow_OrIsNotShown() {
+			SetAllRows();
+			Fill(Read());
+			FakeSetupListsApi fakeSetupListsApi=new FakeSetupListsApi();
+			_server.SetupLists=fakeSetupListsApi;
+			ApiRows.FuncGetSessionOverride=() => _apiSession;
+			List<JsonObject> listBodies=new List<JsonObject>();
+			PreferenceSave.ActionReadAgainOverride=() => { };
+			PreferenceSave.FuncAnswerOverride=x => {
+				listBodies.Add(x);
+				return new PreferencesSaved { Changed=new List<PreferencesSavedChangedItem>() };
+			};
+			try {
+				//An employee's payroll number: every row in the order of the list, in one question
+				List<B.Employee> listEmployees=B.Employees.GetDeepCopy();
+				Assert.IsTrue(listEmployees.Count>1);
+				Assert.ThrowsExactly<B.ColumnNotKnownException>(() => listEmployees[0].PayrollID);
+				fakeSetupListsApi.Serve(ApiRowTables.Get<B.Employee>().List!,call => new JsonObject { ["Items"]=new JsonArray(listEmployees.AsEnumerable().Reverse().Select(x => (JsonNode?)ApiRowValues.ToJson(ApiRowTables.Get<B.Employee>(),
+					InsuranceKit.Filled(new B.Employee { EmployeeNum=x.EmployeeNum,FName=x.FName,PayrollID="P"+x.EmployeeNum,WirelessPhone="(555)555-0101",EmailPersonal="" }))).ToArray()) });
+				_server.ClearRequests();
+				CollectionAssert.AreEqual(listEmployees.Select(x => "P"+x.EmployeeNum).ToList(),B.Employees.GetWhole().Select(x => x.PayrollID).ToList());
+				Assert.AreEqual(1,_server.GetRequests().Count);
+				//The practice's bank number, which is no credential
+				fakeSetupListsApi.Serve(PreferenceReads.ListPreferences,call => new JsonObject { ["Items"]=new JsonArray(new JsonObject { ["PrefNum"]=5,["PrefName"]=call.Query["PrefName"],["ValueString"]="000111" }) });
+				Assert.AreEqual("000111",PreferenceReads.Get(B.PrefName.PracticeBankNumber));
+				ApiRouting.FuncIsRoutedOverride=x => x==ApiArea.Preferences;
+				Assert.IsFalse(PreferenceReads.Save(B.PrefName.PracticeBankNumber,"000111","000111"),"as it was shown");
+				Assert.IsFalse(PreferenceReads.Save(B.PrefName.PracticeBankNumber,"",null),"it could not be shown");
+				Assert.AreEqual(0,listBodies.Count);
+				Assert.IsTrue(PreferenceReads.Save(B.PrefName.PracticeBankNumber,"","000111"),"somebody emptied the box");
+				Assert.AreEqual("{\"Items\":[{\"PrefName\":\"PracticeBankNumber\",\"ValueString\":\"\"}]}",listBodies.Single().ToJsonString());
+				//A page of Preferences with a key that is not told: opened and saved, and nothing is sent; taken away, it goes
+				B.PrefEdits prefEdits=new B.PrefEdits();
+				prefEdits.StartRecording("Page");
+				prefEdits.UpdateString(B.PrefName.CentralManagerSyncCode,"","Sync code");
+				prefEdits.EndRecording();
+				Assert.IsFalse(prefEdits.UpdateString(B.PrefName.CentralManagerSyncCode,"","Sync code"));
+				Assert.IsNull(B.Prefs.GetIfKnown(B.PrefName.CentralManagerSyncCode));
+				Assert.AreEqual(1,listBodies.Count);
+				Assert.IsTrue(B.Prefs.ClearNotKnown(B.PrefName.CentralManagerSyncCode));
+				Assert.AreEqual("",(string?)listBodies.Last()["Items"]![0]!["ValueString"]);
+				//The report server's password, compared for the Audit Trail, and the two values of DentalXChange
+				Assert.AreEqual("",B.ReportServerSettings.FromPrefCache().MySqlPassHash);
+				Assert.IsFalse(B.VendorDirect.DentalXChange.DxcPartnerIdentity.IsKnown());
+			}
+			finally {
+				ApiRouting.FuncIsRoutedOverride=null;
+				ApiRows.FuncGetSessionOverride=null;
+				PreferenceSave.ActionReadAgainOverride=null;
+				PreferenceSave.FuncAnswerOverride=null;
+			}
+		}
+
+		///<summary>A record that is only being added has the number 0: it has no links, and the API is not asked for them.</summary>
+		[TestMethod]
+		public void LinksOfARecordWithoutANumber_AreNotAskedFor() {
+			ApiRouting.FuncIsReadRoutedOverride=x => true;
+			_server.ClearRequests();
+			Assert.AreEqual(0,B.DefLinks.GetListByFKey(0,B.DefLinkType.RecallType).Count);
+			Assert.AreEqual(0,_server.GetRequests().Count);
+		}
+
 		///<summary>A bridge's property that holds a credential comes without its value.</summary>
 		[TestMethod]
 		public void APropertyWithoutItsValue_SaysSo() {

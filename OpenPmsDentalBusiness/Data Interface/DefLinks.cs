@@ -131,7 +131,8 @@ namespace OpenPmsDentalBusiness{
 				return new List<DefLink>();
 			}
 			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.SetupLists)) {//READS-SETUP
-				return ApiRows.List(new DefLinkFilter { FKeys=listFKeys }).Where(x => x.LinkType==defLinkType).ToList();
+				List<long> listFKeysStored=listFKeys.FindAll(x => x>0);//a record that is only being added has the number 0, and no links yet
+				return listFKeysStored.Count==0 ? new List<DefLink>() : ApiRows.List(new DefLinkFilter { FKeys=listFKeysStored }).Where(x => x.LinkType==defLinkType).ToList();
 			}
 			string command="SELECT * FROM deflink WHERE FKey IN("+string.Join(",",listFKeys.Select(x => POut.Long(x)))+")"
 				+" AND LinkType ="+POut.Int((int)defLinkType);

@@ -27,6 +27,9 @@ namespace OpenPmsDental {
 		private string _subscriptionKeyLoaded="";
 		///<summary>The NewCrop password as loaded, to tell whether the user changed it.</summary>
 		private string _newCropPasswordLoaded="";
+		///<summary>READS-SETUP: a key that the OpenPMS API doesn't tell is neither shown nor saved: it leaves the window only when somebody typed a new one, or took it away.</summary>
+		private readonly NotShownBox _notShownBoxSubscriptionKey;
+		private readonly NotShownBox _notShownBoxPassword;
 		///<summary>NPI to "enabled for NewCrop", as loaded and as edited.</summary>
 		private Dictionary<string,bool> _dictNewCropEnabledLoaded=new Dictionary<string,bool>();
 		private Dictionary<string,bool> _dictNewCropEnabled=new Dictionary<string,bool>();
@@ -45,6 +48,8 @@ namespace OpenPmsDental {
 			InitializeComponent();
 			InitializeLayoutManager();
 			Lan.F(this);
+			_notShownBoxSubscriptionKey=new NotShownBox(textSubscriptionKey);
+			_notShownBoxPassword=new NotShownBox(textPassword);
 			components=components??new System.ComponentModel.Container();
 			ToolTip toolTip=new ToolTip(components) { AutoPopDelay=20000 };
 			toolTip.SetToolTip(checkDoseSpotByServer,Lan.g(this,"On: DoseSpot's keys stay on the server, and staff without the permission Rx Create can record in Edit Patient that DoseSpot may share a patient's medication history.\r\n"
@@ -99,9 +104,10 @@ namespace OpenPmsDental {
 			comboDoseSpotEnvironment.Items.Add(Lan.g(this,"Staging"));
 			DoseSpotEnvironment doseSpotEnvironment=DoseSpotConfig.ParseEnvironment(GetListValue(Erx.PropertyDescs.Environment));
 			comboDoseSpotEnvironment.SelectedIndex=(doseSpotEnvironment==DoseSpotEnvironment.Staging) ? 1 : 0;
-			SecretReadResult secretReadResult=SecretValue.Read(GetListValue(Erx.PropertyDescs.SubscriptionKey),LegacyPolicy.AcceptPlaintext);
-			_subscriptionKeyLoaded=secretReadResult.PlainText;
-			textSubscriptionKey.Text=_subscriptionKeyLoaded;
+			SecretReadResult secretReadResult=SecretValue.ReadProperty(_listProgramProperties.FirstOrDefault(x => x.ClinicNum==0 && x.PropertyDesc==Erx.PropertyDescs.SubscriptionKey),LegacyPolicy.AcceptPlaintext);
+			bool isKeyTold=secretReadResult.Status!=SecretReadStatus.NotTold;
+			_subscriptionKeyLoaded=isKeyTold ? secretReadResult.PlainText : "";
+			_notShownBoxSubscriptionKey.Fill(isKeyTold ? _subscriptionKeyLoaded : null);
 			if(secretReadResult.Status==SecretReadStatus.Unreadable) {
 				labelSubscriptionKey.Text=Lan.g(this,"Subscription Key (re-enter)");
 			}
@@ -193,14 +199,17 @@ namespace OpenPmsDental {
 			GridRow row=new GridRow();
 			row.Cells.Add(doseSpotGridRowModel.ClinicCur.Abbr);
 			row.Cells.Add(doseSpotGridRowModel.ProgramPropertyClinicID==null ? "" : doseSpotGridRowModel.ProgramPropertyClinicID.PropertyValue);
-			row.Cells.Add(DescribeSecret(doseSpotGridRowModel.ProgramPropertyClinicKey?.PropertyValue));
+			row.Cells.Add(DescribeSecret(doseSpotGridRowModel.ProgramPropertyClinicKey));
 			row.Tag=doseSpotGridRowModel;
 			return row;
 		}
 
 		///<summary>What the grid shows for a stored key: never the key itself.</summary>
-		private string DescribeSecret(string stored) {
-			SecretReadResult secretReadResult=DoseSpotConfig.ReadClinicKey(stored);
+		private string DescribeSecret(ProgramProperty programProperty) {
+			SecretReadResult secretReadResult=DoseSpotConfig.ReadClinicKey(programProperty);
+			if(secretReadResult.Status==SecretReadStatus.NotTold) {
+				return Lan.g(this,"(not shown)");
+			}
 			if(secretReadResult.Status==SecretReadStatus.Unreadable) {
 				return Lan.g(this,"(unreadable, re-enter)");
 			}
@@ -226,22 +235,26 @@ namespace OpenPmsDental {
 				return;
 			}
 			DoseSpotGridRowModel doseSpotGridRowModel=(DoseSpotGridRowModel)gridProperties.ListGridRows[e.Row].Tag;
-			string clinicKeyPlain=DoseSpotConfig.ReadClinicKey(doseSpotGridRowModel.ProgramPropertyClinicKey.PropertyValue).PlainText;
+			SecretReadResult secretReadResult=DoseSpotConfig.ReadClinicKey(doseSpotGridRowModel.ProgramPropertyClinicKey);
+			string clinicKeyPlain=secretReadResult.Status==SecretReadStatus.NotTold ? null : secretReadResult.PlainText;
 			using FormDoseSpotPropertyEdit formDoseSpotPropertyEdit=new FormDoseSpotPropertyEdit(doseSpotGridRowModel.ClinicCur,
 				doseSpotGridRowModel.ProgramPropertyClinicID.PropertyValue,clinicKeyPlain,_listProgramProperties);
 			formDoseSpotPropertyEdit.ShowDialog();
 			if(formDoseSpotPropertyEdit.DialogResult==DialogResult.OK) {
-				string clinicKeyStored;
-				if(!SecretValue.Protect(formDoseSpotPropertyEdit.ClinicKeyVal,out clinicKeyStored)) {
+				string clinicKeyStored="";
+				bool isKeyKept=formDoseSpotPropertyEdit.ClinicKeyVal==null;//not shown, and nobody typed one
+				if(!isKeyKept && !SecretValue.Protect(formDoseSpotPropertyEdit.ClinicKeyVal,out clinicKeyStored)) {
 					MsgBox.Show(this,"The clinic key could not be encrypted, so it was not changed.");
 				}
 				else {
 					int clinicIdPos=_listProgramProperties.FindIndex(x => x.ClinicNum==doseSpotGridRowModel.ProgramPropertyClinicID.ClinicNum && x.PropertyDesc==doseSpotGridRowModel.ProgramPropertyClinicID.PropertyDesc);
 					_listProgramProperties[clinicIdPos].PropertyValue=formDoseSpotPropertyEdit.ClinicIdVal;
-					int clinicKeyPos=_listProgramProperties.FindIndex(x => x.ClinicNum==doseSpotGridRowModel.ProgramPropertyClinicKey.ClinicNum && x.PropertyDesc==doseSpotGridRowModel.ProgramPropertyClinicKey.PropertyDesc);
-					_listProgramProperties[clinicKeyPos].PropertyValue=clinicKeyStored;
-					_listProgramProperties[clinicKeyPos].IsMasked=true;
-					_listProgramProperties[clinicKeyPos].IsHighSecurity=true;
+					int clinicKeyPos=isKeyKept ? -1 : _listProgramProperties.FindIndex(x => x.ClinicNum==doseSpotGridRowModel.ProgramPropertyClinicKey.ClinicNum && x.PropertyDesc==doseSpotGridRowModel.ProgramPropertyClinicKey.PropertyDesc);
+					if(!isKeyKept) {
+						_listProgramProperties[clinicKeyPos].SetValueTyped(clinicKeyStored);
+						_listProgramProperties[clinicKeyPos].IsMasked=true;
+						_listProgramProperties[clinicKeyPos].IsHighSecurity=true;
+					}
 				}
 			}
 			FillGridDoseSpot();//Always fill grid because clinics could have been edited in FormDoseSpotPropertyEdit.
@@ -279,9 +292,10 @@ namespace OpenPmsDental {
 			UserOdPref userOdPref=DoseSpot.GetDoseSpotUserIdFromPref(Security.CurUser.UserNum,clinicNum);
 			DoseSpotCredentials doseSpotCredentials=new DoseSpotCredentials();
 			doseSpotCredentials.ApiBaseUrl=DoseSpotConfig.GetApiBaseUrl(comboDoseSpotEnvironment.SelectedIndex==1 ? DoseSpotEnvironment.Staging : DoseSpotEnvironment.Production);
-			doseSpotCredentials.SubscriptionKey=textSubscriptionKey.Text.Trim();
+			doseSpotCredentials.SubscriptionKey=GetForTest(_notShownBoxSubscriptionKey.IsKept,() => textSubscriptionKey.Text.Trim());
 			doseSpotCredentials.ClinicId=(doseSpotGridRowModel.ProgramPropertyClinicID?.PropertyValue??"").Trim();
-			doseSpotCredentials.ClinicKey=DoseSpotConfig.ReadClinicKey(doseSpotGridRowModel.ProgramPropertyClinicKey?.PropertyValue).PlainText.Trim();
+			SecretReadResult secretReadResultKey=DoseSpotConfig.ReadClinicKey(doseSpotGridRowModel.ProgramPropertyClinicKey);
+			doseSpotCredentials.ClinicKey=GetForTest(secretReadResultKey.Status==SecretReadStatus.NotTold,() => secretReadResultKey.PlainText.Trim());
 			doseSpotCredentials.UserId=(userOdPref?.ValueString??"").Trim();
 			Cursor=Cursors.WaitCursor;
 			try {
@@ -310,16 +324,26 @@ namespace OpenPmsDental {
 				+Lan.g(this,"and your DoseSpot user ID."));
 		}
 
+		///<summary>In a test, in the place of a key that is stored and not told: the same on the screen and as stored, so it is not sent (MakeTest), and the server takes its own.</summary>
+		private const string KEY_OF_SERVER="(the server's)";
+
+		///<summary>"" for a key that is not told while another environment is chosen: both keys are of the environment, so they have to be typed then.</summary>
+		private string GetForTest(bool isNotTold,Func<string> funcGet) {
+			bool isStoredEnvironment=(comboDoseSpotEnvironment.SelectedIndex==1 ? DoseSpotEnvironment.Staging : DoseSpotEnvironment.Production)==DoseSpotConfig.GetEnvironment();
+			return !isNotTold ? funcGet() : isStoredEnvironment ? KEY_OF_SERVER : "";
+		}
+
 		///<summary>What is on the screen for the clinic and differs from what is stored.</summary>
 		private TestErxClinicRequest MakeDoseSpotTest(long clinicNum,DoseSpotCredentials doseSpotCredentialsShown) {
-			string GetStored(string desc) {
+			ProgramProperty GetStored(string desc) {
 				return ProgramProperties.GetWhere(x => x.ProgramNum==_program.ProgramNum && x.ClinicNum==clinicNum && x.PropertyDesc==desc)
-					.Select(x => x.PropertyValue).FirstOrDefault(x => !string.IsNullOrWhiteSpace(x))??"";
+					.FirstOrDefault(x => !x.IsValueTold() || !string.IsNullOrWhiteSpace(x.PropertyValue));
 			}
+			SecretReadResult secretReadResultKey=DoseSpotConfig.ReadClinicKey(GetStored(Erx.PropertyDescs.ClinicKey));
 			DoseSpotCredentials doseSpotCredentialsStored=new DoseSpotCredentials();
-			doseSpotCredentialsStored.SubscriptionKey=_subscriptionKeyLoaded.Trim();
-			doseSpotCredentialsStored.ClinicId=GetStored(Erx.PropertyDescs.ClinicID).Trim();
-			doseSpotCredentialsStored.ClinicKey=DoseSpotConfig.ReadClinicKey(GetStored(Erx.PropertyDescs.ClinicKey)).PlainText.Trim();
+			doseSpotCredentialsStored.SubscriptionKey=_notShownBoxSubscriptionKey.IsNotShown ? KEY_OF_SERVER : _subscriptionKeyLoaded.Trim();
+			doseSpotCredentialsStored.ClinicId=(GetStored(Erx.PropertyDescs.ClinicID)?.PropertyValue??"").Trim();
+			doseSpotCredentialsStored.ClinicKey=secretReadResultKey.Status==SecretReadStatus.NotTold ? KEY_OF_SERVER : secretReadResultKey.PlainText.Trim();
 			return ErxServer.MakeTest(clinicNum,doseSpotCredentialsShown,comboDoseSpotEnvironment.SelectedIndex==1 ? DoseSpotEnvironment.Staging : DoseSpotEnvironment.Production,
 				doseSpotCredentialsStored,DoseSpotConfig.GetEnvironment());
 		}
@@ -334,8 +358,9 @@ namespace OpenPmsDental {
 			comboNewCropEnvironment.SelectedIndex=(newCropConfig.Environment==NewCropEnvironment.Preproduction) ? 1 : 0;
 			textPartnerName.Text=newCropConfig.PartnerName;
 			textAccountName.Text=newCropConfig.AccountName;
-			_newCropPasswordLoaded=newCropConfig.Password;
-			textPassword.Text=newCropConfig.Password;
+			bool isPasswordTold=newCropConfig.PasswordStatus!=SecretReadStatus.NotTold;
+			_newCropPasswordLoaded=isPasswordTold ? newCropConfig.Password : "";
+			_notShownBoxPassword.Fill(isPasswordTold ? _newCropPasswordLoaded : null);
 			if(newCropConfig.PasswordStatus==SecretReadStatus.Unreadable) {
 				labelPassword.Text=Lan.g(this,"Password (re-enter)");
 			}
@@ -423,6 +448,10 @@ namespace OpenPmsDental {
 		}
 
 		private void butNewCropTest_Click(object sender,EventArgs e) {
+			if(_notShownBoxPassword.IsKept) {
+				MsgBox.Show(this,"The stored password is not shown here. Type it to test the connection.");
+				return;
+			}
 			Cursor=Cursors.WaitCursor;
 			bool isOk=GetNewCropConfigFromScreen().TestConnection(out string message);
 			Cursor=Cursors.Default;
@@ -467,7 +496,7 @@ namespace OpenPmsDental {
 				programProperty=MakeProperty(desc,0,isSecret);
 				_listProgramProperties.Add(programProperty);
 			}
-			programProperty.PropertyValue=value??"";
+			programProperty.SetValueTyped(value??"");
 			if(isSecret) {
 				programProperty.IsMasked=true;
 				programProperty.IsHighSecurity=true;
@@ -488,12 +517,12 @@ namespace OpenPmsDental {
 		private void butSave_Click(object sender,EventArgs e) {
 			//Secrets first: if any can't be encrypted, nothing is saved.
 			if(_canEditSecrets) {
-				if(textSubscriptionKey.Text.Trim()!=_subscriptionKeyLoaded
+				if((textSubscriptionKey.Text.Trim()!=_subscriptionKeyLoaded || _notShownBoxSubscriptionKey.IsTakenAway)
 					&& !SetListSecret(Erx.PropertyDescs.SubscriptionKey,textSubscriptionKey.Text.Trim(),Lan.g(this,"The DoseSpot subscription key")))
 				{
 					return;
 				}
-				if(textPassword.Text!=_newCropPasswordLoaded
+				if((textPassword.Text!=_newCropPasswordLoaded || _notShownBoxPassword.IsTakenAway)
 					&& !SetListSecret(NewCropConfig.PropPassword,textPassword.Text,Lan.g(this,"The NewCrop password")))
 				{
 					return;
@@ -501,7 +530,7 @@ namespace OpenPmsDental {
 				//Clinic keys the previous program stored as plain text are encrypted now.
 				List<ProgramProperty> listProgramPropertiesKeys=_listProgramProperties.FindAll(x => x.PropertyDesc==Erx.PropertyDescs.ClinicKey);
 				for(int i=0;i<listProgramPropertiesKeys.Count;i++) {
-					SecretReadResult secretReadResult=DoseSpotConfig.ReadClinicKey(listProgramPropertiesKeys[i].PropertyValue);
+					SecretReadResult secretReadResult=DoseSpotConfig.ReadClinicKey(listProgramPropertiesKeys[i]);
 					if(!secretReadResult.NeedsReEncrypt) {
 						continue;
 					}

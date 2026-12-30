@@ -173,6 +173,27 @@ namespace OpenPmsDentalBusiness{
 			return _prefCache.DictIsNull() || !_prefCache.GetContainsKey(prefName) || !Api.Rows.ApiLeftOut.IsNotKnown(_prefCache.GetOne(prefName),nameof(Pref.ValueString));
 		}
 
+		///<summary>READS-SETUP: the value for a window that shows one, null when it was not told.</summary>
+		public static string GetIfKnown(PrefName prefName) {
+			Meth.NoCheckMiddleTierRole();
+			return IsValueKnown(prefName.ToString()) ? PrefC.GetString(prefName) : null;
+		}
+
+		///<summary>READS-SETUP: takes away a value that this computer was not told, for somebody who said so: a blank box alone keeps it (UpdateString). False for one that is known: it is saved as always.</summary>
+		public static bool ClearNotKnown(PrefName prefName) {
+			Meth.NoCheckMiddleTierRole();
+			if(IsValueKnown(prefName.ToString())) {
+				return false;
+			}
+			if(Api.PreferencesArea.PreferenceSave.IsRouted(prefName.ToString())) {
+				Api.PreferencesArea.PreferenceSave.Clear(prefName.ToString());
+				return true;
+			}
+			UpdateStringNoCache(prefName,"");
+			UpdateValueForKey(new Pref { PrefName=prefName.ToString(),ValueString="" });
+			return true;
+		}
+
 		///<summary>MA-ROUTE-PREFS: every preference this computer has read, by name, without those that came without their value. Empty when none has been read yet.</summary>
 		internal static Dictionary<string,string> GetValuesCached() {
 			if(_prefCache.DictIsNull()) {
@@ -441,8 +462,12 @@ namespace OpenPmsDentalBusiness{
 				return Api.PreferencesArea.PreferenceSave.SetText(prefName.ToString(),newValue??"");
 			}
 			//Very unusual.  Involves cache, so Meth is used further down instead of here at the top.
-			string curValue=PrefC.GetString(prefName);
-			if(curValue==newValue) {
+			if(!IsValueKnown(prefName.ToString())) {//READS-SETUP: the window showed none
+				if(string.IsNullOrEmpty(newValue)) {
+					return false;//a blank box keeps what is stored (ClearNotKnown)
+				}
+			}
+			else if(PrefC.GetString(prefName)==newValue) {
 				return false;//no change needed
 			}
 			string command = "UPDATE preference SET "

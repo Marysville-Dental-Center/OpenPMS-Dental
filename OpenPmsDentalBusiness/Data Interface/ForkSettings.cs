@@ -117,6 +117,17 @@ namespace OpenPmsDentalBusiness {
 			return TryGetCached(key,out string? value) ? value??defaultValue : defaultValue;
 		}
 
+		///<summary>READS-SETUP: false for a setting that came without its value: reading it is an error then, never an empty value.</summary>
+		public static bool IsValueKnown(string key) {
+			try {
+				TryGetCached(key,out string? _);
+				return true;
+			}
+			catch(ColumnNotKnownException) {
+				return false;
+			}
+		}
+
 		///<summary>GetCachedOrDefault for a setting whose default is not safe when the table could not be read: false then (logged by the exception's type). True with null: the key has no row, or
 		///there is no database yet. The value is the last one read: a refresh that fails leaves the cache as it was. Never throws, but for a setting that came without its value (ColumnNotKnownException).</summary>
 		public static bool TryGetCached(string key,out string? value) {
@@ -244,7 +255,7 @@ namespace OpenPmsDentalBusiness {
 				return Api.PreferencesArea.PreferenceSave.CollectProgramSettings(listNew,logPrefix);
 			}
 			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {//The API checks each setting, writes the log line and signals the other computers.
-				List<string> listKeysSaved=Api.SetupLists.ProgramSettingsSave.Save(listNew,x => GetCachedOrDefault(x,null),logPrefix);
+				List<string> listKeysSaved=Api.SetupLists.ProgramSettingsSave.Save(listNew,x => IsValueKnown(x) ? GetCachedOrDefault(x,null) : null,logPrefix);
 				UpdateCache(listNew,listKeysSaved);
 				return listKeysSaved;
 			}

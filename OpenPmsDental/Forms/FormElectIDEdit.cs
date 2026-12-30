@@ -27,15 +27,21 @@ namespace OpenPmsDental {
 			Lan.F(this);
 		}
 
+		private bool _isCommBridgeKnown;
+
 		private void FormElectIDEdit_Load(object sender,EventArgs e) {
 			textPayerID.Text=ElectIDCur.PayorID;
 			textCarrierName.Text=ElectIDCur.CarrierName;
 			textComments.Text=ElectIDCur.Comments;
 			checkIsMedicaid.Checked=ElectIDCur.IsMedicaid;
-			textPayerService.Text=ElectIDCur.CommBridge.ToString();
-			if(ElectIDCur.CommBridge!=EclaimsCommBridge.None) {
-				textPayerID.ReadOnly=true;
-				textCarrierName.ReadOnly=true;
+			//FALLBACK until listElectIDs.CommBridge: whether a clearinghouse's list brought this payer is not told, so the box and the attributes are empty, and both names can be changed.
+			_isCommBridgeKnown=!OpenPmsDentalBusiness.Api.Rows.ApiLeftOut.IsNotKnown(ElectIDCur,nameof(ElectID.CommBridge));
+			if(_isCommBridgeKnown) {
+				textPayerService.Text=ElectIDCur.CommBridge.ToString();
+				if(ElectIDCur.CommBridge!=EclaimsCommBridge.None) {
+					textPayerID.ReadOnly=true;
+					textCarrierName.ReadOnly=true;
+				}
 			}
 			gridAttributes.BeginUpdate();
 			gridAttributes.Columns.Clear();
@@ -48,6 +54,9 @@ namespace OpenPmsDental {
 		}
 
 		private void FillAttributes() {
+			if(!_isCommBridgeKnown) {
+				return;
+			}
 			GridRow row;
 			EclaimsCommBridge eclaimsCommBridge=ElectIDCur.CommBridge;
 			List<long> listAttributes=new List<long>();

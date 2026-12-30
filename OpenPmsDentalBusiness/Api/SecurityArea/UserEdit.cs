@@ -227,6 +227,12 @@ namespace OpenPmsDentalBusiness.Api.SecurityArea {
 			return ApiLeftOut.IsNotKnown(userod,nameof(Userod.Password)) || !string.IsNullOrEmpty(userod.PasswordHash);
 		}
 
+		///<summary>READS-SETUP: the same for whoever has to know it: asked where it is not known here. Throws ApiException.</summary>
+		public static bool IsPasswordStored(Userod userod) {
+			return ApiLeftOut.IsNotKnown(userod,nameof(Userod.Password))
+				? SecurityCalls.Read<UserodWhole>(ApiOperations.GetUserodWhole,SetupListCalls.Path("UserNum",userod.UserNum)).Value!.HasPassword : !Authentication.IsNoPassword(userod.Password);
+		}
+
 		///<summary>READS-SETUP: the user as Edit User opens with them, by one question: the list in memory is without the Windows account and whether the password must be changed. userodShown: from that
 		///list. The password and the number of the badge are not known; hasBadge says whether there is one.</summary>
 		public static Userod GetForWindow(Userod userodShown,out bool hasBadge) {

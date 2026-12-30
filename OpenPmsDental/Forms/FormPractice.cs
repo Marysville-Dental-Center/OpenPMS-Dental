@@ -14,6 +14,8 @@ namespace OpenPmsDental{
 	public partial class FormPractice : FormODBase {
 		///<summary>MA-ROUTE-PREFS: the settings as this window showed them.</summary>
 		private readonly PrefsShown _prefsShown=new PrefsShown();
+		///<summary>READS-SETUP: null while it was not told.</summary>
+		private string _bankNumberShown;
 
 		///<summary></summary>
 		public FormPractice(){
@@ -53,7 +55,9 @@ namespace OpenPmsDental{
 			textPayToST.Text=PrefC.GetString(PrefName.PracticePayToST);
 			textPayToZip.Text=PrefC.GetString(PrefName.PracticePayToZip);
 			textPayToPhone.Text=TelephoneNumbers.ReFormat(PrefC.GetString(PrefName.PracticePayToPhone));
-			textBankNumber.Text=PrefC.GetString(PrefName.PracticeBankNumber);
+			if(SetupListsL.TrySave(() => _bankNumberShown=PreferenceReads.Get(PrefName.PracticeBankNumber))) {//READS-SETUP: the lists are without it. Refused, it was shown, and the box is blank, which keeps it.
+				textBankNumber.Text=_bankNumberShown;
+			}
 			if(CultureInfo.CurrentCulture.Name.EndsWith("CH")) {//CH is for switzerland. eg de-CH
 				textBankRouting.Text=PrefC.GetString(PrefName.BankRouting);
 				textBankAddress.Text=PrefC.GetString(PrefName.BankAddress);
@@ -147,7 +151,7 @@ namespace OpenPmsDental{
 				isChanged|=Prefs.UpdateString(PrefName.PracticePayToST,textPayToST.Text);
 				isChanged|=Prefs.UpdateString(PrefName.PracticePayToZip,textPayToZip.Text);
 				isChanged|=Prefs.UpdateString(PrefName.PracticePayToPhone,payTophone);
-				isChanged|=Prefs.UpdateString(PrefName.PracticeBankNumber,textBankNumber.Text);
+				isChanged|=PreferenceReads.Save(PrefName.PracticeBankNumber,textBankNumber.Text,_bankNumberShown);
 				if(CultureInfo.CurrentCulture.Name.EndsWith("CH")) {//CH is for switzerland. eg de-CH
 					isChanged|=Prefs.UpdateString(PrefName.BankRouting,textBankRouting.Text);
 					isChanged|=Prefs.UpdateString(PrefName.BankAddress,textBankAddress.Text);

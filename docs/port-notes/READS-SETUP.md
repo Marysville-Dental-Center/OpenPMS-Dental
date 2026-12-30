@@ -286,6 +286,25 @@ Without the API nothing changes.
 **Not built:** Glidewell's accounts (`FormGlidewellSetup`, `FormGlidewellAcctEdit`): the service has no operation for them ([api-appointments.md](../specs/api-appointments.md) plans `listGlidewellAccounts`, `saveGlidewellAccount`, `deleteGlidewellAccount`). The published
 release key in Update Setup goes with the updater ([READS-RD9](READS-RD9.md)).
 
+## 12. Values that the lists come without
+
+A list in memory from the API is without passwords, keys and some numbers ([READS-L1](READS-L1.md#who-reads-a-left-out-column-today)). A window that shows one gets it by a read of its own when it opens, or does without it:
+
+| Window | What | How |
+|---|---|---|
+| Lists, Employees with Edit Employee; Setup Wizard, Employees | payroll number, wireless phone, own e-mail address | `listEmployees`, once at the opening and after each change (`Employees.GetWhole`) |
+| Setup Wizard, Providers | tax number | `listProviders` (`Providers.GetWhole`). One that the user may not see is "(not shown)" and doesn't count as missing |
+| Practice; the Swiss payment slip | the practice's bank number | `listPreferences`, written by hand until its rows are in the generated client (`PreferenceReads`). When it doesn't answer, the box is blank, which keeps the number |
+| Preferences, Main Window: Miscellaneous; Server Connections; Report Setup; Edit HL7 Definition; Edit Clearinghouse, DentalXChange; eRx Setup with its clinics | sync code, passwords, keys | not told at all: the box is empty and says "(not shown)" (`NotShownBox`). Blank keeps what is stored, the Delete key in the empty box (for the sync code the button Clear) takes it away, and a value leaves the window only when somebody typed it |
+| Preferences, Enterprise | whether the update password is set | the line, which nobody could change there, is not shown |
+| Payer IDs | which clearinghouse's list a payer is from | no operation tells it yet: every payer is shown, without the column and the choice |
+
+- **"(not shown)", not "(set)":** the API doesn't say whether there is one.
+- **The test of DoseSpot** takes the server's keys for those that are not shown, and asks for them when another environment is chosen. The test of NewCrop needs the password typed.
+- **The two values of DentalXChange:** `savePreferences` compares each setting with the value that was read, and this one was not told. When one is stored already, a change is refused until `ValueOld` may be left out.
+- **A report server or read-only server that is turned off,** or reached another way, loses its password with the save, as before.
+- A record that is only being added has the number 0, and is not asked for (the links of a new recall type).
+
 ## A. What the trial of the reads takes as decided
 
 The rows of `tests/ApiTrialTests/Allowed/Reads/Service/READS-SETUP.tsv`:

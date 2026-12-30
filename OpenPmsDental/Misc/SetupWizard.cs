@@ -273,7 +273,13 @@ namespace OpenPmsDental {
 
 			public ODSetupStatus GetSetupStatus(List<Provider> listProviders=null) {
 				if(listProviders==null) {
-					listProviders=Providers.GetDeepCopy(true);
+					try {
+						listProviders=Providers.GetWhole(true);//READS-SETUP: with their tax numbers
+					}
+					catch(OpenPmsDentalBusiness.Api.ApiException ex) {//the page itself says so when it is opened
+						OpenPmsDentalBusiness.Api.ApiLog.Write("Setup Wizard: the providers were not read whole: "+ex.ToLogLine());
+						listProviders=Providers.GetDeepCopy(true);
+					}
 				}
 				if(listProviders.Count == 0) {
 					return ODSetupStatus.NotStarted;
@@ -285,7 +291,7 @@ namespace OpenPmsDental {
 						|| ((isDentist || isHyg) && string.IsNullOrEmpty(prov.LName))
 						|| ((isDentist || isHyg) && string.IsNullOrEmpty(prov.FName))
 						|| ((isDentist) && string.IsNullOrEmpty(prov.Suffix))
-						|| ((isDentist) && string.IsNullOrEmpty(prov.SSN))
+						|| ((isDentist) && IsSsnMissing(prov))
 						|| ((isDentist) && string.IsNullOrEmpty(prov.NationalProvID))
 						) {
 						return ODSetupStatus.NeedsAttention;
@@ -298,6 +304,11 @@ namespace OpenPmsDental {
 				get {
 					return _ctrl;
 				}
+			}
+
+			///<summary>False for one that was not told to this user: that is no missing one.</summary>
+			public static bool IsSsnMissing(Provider prov) {
+				return !OpenPmsDentalBusiness.Api.Rows.ApiLeftOut.IsNotKnown(prov,nameof(Provider.SSN)) && string.IsNullOrEmpty(prov.SSN);
 			}
 
 			public static bool IsPrimary(Provider prov) {

@@ -52,7 +52,8 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 					hL7DefSegment.hl7DefFields?.ForEach(x => x.HL7DefFieldNum=0);
 				}
 			}
-			new HL7DefEdit(hL7Def).Save(string.IsNullOrEmpty(hL7Def.SftpPassword) ? null : Secrets.TryDecrypt(hL7Def.SftpPassword));
+			//A copy of one whose password was not told to this computer has none: it is entered again.
+			new HL7DefEdit(hL7Def).Save(Rows.ApiLeftOut.IsNotKnown(hL7Def,nameof(hL7Def.SftpPassword)) || string.IsNullOrEmpty(hL7Def.SftpPassword) ? null : Secrets.TryDecrypt(hL7Def.SftpPassword));
 			return hL7Def.HL7DefNum;
 		}
 

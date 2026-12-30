@@ -42,6 +42,27 @@ namespace OpenPmsDentalBusiness.VendorDirect.DentalXChange {
 			return new DxcPartnerIdentity(ForkSettings.GetCachedOrDefault(KEY_CLIENT,""),ForkSettings.GetCachedOrDefault(KEY_SERVICE_ID,""));
 		}
 
+		///<summary>READS-SETUP: whether this computer was told both values. The OpenPMS API leaves them out of the settings.</summary>
+		public static bool IsKnown() {
+			Meth.NoCheckMiddleTierRole();
+			return ForkSettings.IsValueKnown(KEY_CLIENT) && ForkSettings.IsValueKnown(KEY_SERVICE_ID);
+		}
+
+		///<summary>READS-SETUP: Save for a window that could not show them: null keeps what is stored, "" takes it away.</summary>
+		public static void SaveTyped(string client,string serviceID) {
+			Meth.NoCheckMiddleTierRole();
+			List<ForkSetting> listSettings=new List<ForkSetting>();
+			if(client!=null) {
+				listSettings.Add(new ForkSetting { SettingKey=KEY_CLIENT,SettingValue=client.Trim() });
+			}
+			if(serviceID!=null) {
+				listSettings.Add(new ForkSetting { SettingKey=KEY_SERVICE_ID,SettingValue=serviceID.Trim() });
+			}
+			if(listSettings.Count>0) {
+				ForkSettings.Save(listSettings,EnumPermType.Setup,"");
+			}
+		}
+
 		///<summary>The identity that came with the row's sign-in, else the one of the program's settings. clearinghouse may be null.</summary>
 		public static DxcPartnerIdentity GetFor(Clearinghouse clearinghouse) {
 			return clearinghouse?.PartnerOfSignIn??GetCur();

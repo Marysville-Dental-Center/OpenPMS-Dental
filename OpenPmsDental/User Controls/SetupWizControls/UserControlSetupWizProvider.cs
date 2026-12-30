@@ -29,7 +29,10 @@ namespace OpenPmsDental.User_Controls.SetupWizard {
 		}
 
 		private void FillGrid() {
-			List<Provider> listProvs=Providers.GetDeepCopy(true);
+			List<Provider> listProvs=null;
+			if(!SetupListsL.TrySave(() => listProvs=Providers.GetWhole(true))) {//READS-SETUP: with their tax numbers. Refused, it was shown, and what is shown stays.
+				return;
+			}
 			Color needsAttnCol = OpenPmsDental.SetupWizard.GetColor(ODSetupStatus.NeedsAttention);
 			gridMain.BeginUpdate();
 			gridMain.Columns.Clear();
@@ -81,8 +84,8 @@ namespace OpenPmsDental.User_Controls.SetupWizard {
 					row.Cells[row.Cells.Count-1].ColorBackG=needsAttnCol;
 					isAllComplete=false;
 				}
-				row.Cells.Add(prov.SSN);
-				if((isDentist) && string.IsNullOrEmpty(prov.SSN)) {
+				row.Cells.Add(OpenPmsDentalBusiness.Api.Rows.ApiLeftOut.IsNotKnown(prov,nameof(Provider.SSN)) ? Lan.g("FormSetupWizard","(not shown)") : prov.SSN);
+				if((isDentist) && OpenPmsDental.SetupWizard.ProvSetup.IsSsnMissing(prov)) {
 					row.Cells[row.Cells.Count-1].ColorBackG=needsAttnCol;
 					isAllComplete=false;
 				}

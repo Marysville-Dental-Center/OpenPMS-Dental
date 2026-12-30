@@ -35,9 +35,15 @@ namespace OpenPmsDental {
 		private static readonly PrefName[] _arrayReadOnlyServerPrefs=new[] { PrefName.ReadOnlyServerCompName,PrefName.ReadOnlyServerDbName,
 			PrefName.ReadOnlyServerMySqlUser,PrefName.ReadOnlyServerMySqlPassHash,PrefName.ReadOnlyServerURI,PrefName.ReadOnlyServerSslCa };
 
+		///<summary>In the password's place among the values of the page: what is stored, and was not shown, goes.</summary>
+		private const string PASSWORD_TAKEN_AWAY="(cleared)";
+		private const int INDEX_PASSWORD=3;
+		private readonly NotShownBox _notShownBoxMysqlPass;
+
 		#region Constructors
 		public UserControlServerConnections() {
 			InitializeComponent();
+			_notShownBoxMysqlPass=new NotShownBox(textMysqlPass);
 			Font=LayoutManagerForms.FontInitial;
 		}
 		#endregion Constructors
@@ -203,9 +209,13 @@ namespace OpenPmsDental {
 			comboServerName.Text=PrefC.GetString(PrefName.ReadOnlyServerCompName);
 			comboDatabase.Text=PrefC.GetString(PrefName.ReadOnlyServerDbName);
 			textMysqlUser.Text=PrefC.GetString(PrefName.ReadOnlyServerMySqlUser);
-			string decryptedPass;
-			Secrets.Decrypt(PrefC.GetString(PrefName.ReadOnlyServerMySqlPassHash),out decryptedPass);
-			textMysqlPass.Text=decryptedPass;
+			string passHash=Prefs.GetIfKnown(PrefName.ReadOnlyServerMySqlPassHash);
+			string decryptedPass=null;
+			if(passHash!=null) {
+				Secrets.Decrypt(passHash,out decryptedPass);
+				decryptedPass=decryptedPass??"";
+			}
+			_notShownBoxMysqlPass.Fill(decryptedPass);
 			textMysqlPass.PasswordChar='*';
 			textMiddleTierURI.Text=PrefC.GetString(PrefName.ReadOnlyServerURI);
 			textSslCaPem.Text=PrefC.GetString(PrefName.ReadOnlyServerSslCa);
@@ -231,7 +241,7 @@ namespace OpenPmsDental {
 		public void WritePrefs() {
 			string[] arrayValues=GetReadOnlyServerValues();
 			Changed|=EditedPrefs.Save("ReadOnlyServer",string.Join("\n",arrayValues),
-				() => string.Join("\n",_arrayReadOnlyServerPrefs.Select(x => PrefC.GetString(x))),() => SaveReadOnlyServer(arrayValues),checkUseReadOnlyServer.Text,
+				() => string.Join("\n",_arrayReadOnlyServerPrefs.Select(x => Prefs.GetIfKnown(x)??"")),() => SaveReadOnlyServer(arrayValues),checkUseReadOnlyServer.Text,
 				isProgramOwn:true);
 			int readDelayMs=textReplicationReadDelayMs.Value;
 			int signalLookbackMs=textReplicationSignalLookbackMs.Value;
@@ -249,13 +259,20 @@ namespace OpenPmsDental {
 				return new[] { "","","","",textMiddleTierURI.Text,"" };
 			}
 			Secrets.Encrypt(textMysqlPass.Text,out string encryptedPass);
-			return new[] { comboServerName.Text,comboDatabase.Text,textMysqlUser.Text,encryptedPass??"","",textSslCaPem.Text };
+			return new[] { comboServerName.Text,comboDatabase.Text,textMysqlUser.Text,_notShownBoxMysqlPass.IsTakenAway ? PASSWORD_TAKEN_AWAY : encryptedPass??"","",textSslCaPem.Text };
 		}
 
 		private bool SaveReadOnlyServer(string[] arrayValues) {
 			bool isChanged=false;
 			for(int i=0;i<_arrayReadOnlyServerPrefs.Length;i++) {
+				if(i==INDEX_PASSWORD && arrayValues[i]==PASSWORD_TAKEN_AWAY) {
+					isChanged|=Prefs.ClearNotKnown(_arrayReadOnlyServerPrefs[i]);
+					continue;
+				}
 				isChanged|=Prefs.UpdateString(_arrayReadOnlyServerPrefs[i],arrayValues[i]);
+			}
+			if(isChanged && arrayValues.Take(INDEX_PASSWORD).All(x => x=="")) {//no direct connection any more: its password goes too
+				Prefs.ClearNotKnown(_arrayReadOnlyServerPrefs[INDEX_PASSWORD]);
 			}
 			if(isChanged) {
 				DoClearConnectionDictionary=true;//The delays below do not change any connection.

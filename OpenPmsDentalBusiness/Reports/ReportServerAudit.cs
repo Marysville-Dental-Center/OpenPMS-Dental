@@ -46,7 +46,8 @@ namespace OpenPmsDentalBusiness {
 			reportServerSettings.ServerName=PrefC.GetStringSilent(PrefName.ReportingServerCompName);
 			reportServerSettings.Database=PrefC.GetStringSilent(PrefName.ReportingServerDbName);
 			reportServerSettings.MySqlUser=PrefC.GetStringSilent(PrefName.ReportingServerMySqlUser);
-			reportServerSettings.MySqlPassHash=PrefC.GetStringSilent(PrefName.ReportingServerMySqlPassHash);
+			//READS-SETUP: blank when it is not told to this computer. A typed one is known from its save on, and so is a change of it.
+			reportServerSettings.MySqlPassHash=Prefs.IsValueKnown(nameof(PrefName.ReportingServerMySqlPassHash)) ? PrefC.GetStringSilent(PrefName.ReportingServerMySqlPassHash) : "";
 			reportServerSettings.SslCa=PrefC.GetStringSilent(PrefName.ReportingServerSslCa);
 			reportServerSettings.URI=PrefC.GetStringSilent(PrefName.ReportingServerURI);
 			return reportServerSettings;

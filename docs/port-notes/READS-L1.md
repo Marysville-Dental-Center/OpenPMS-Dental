@@ -39,6 +39,7 @@ The API leaves credentials, some fields about staff, and fields that only a few 
 ## Who reads a left-out column today
 
 Found by the compiler (each such property marked for one build), 2026-12-27. Before the lists are switched on, each of these gets it as the last column says. "Own operation": the window asks the resource's own operation for the whole record when it opens. Code that only writes the column, and the Central Manager with its own database, is not listed.
+Two tests hold the code to this: `LeftOutReadersTests` finds every class of the compiled program that reads such a column and holds it to `tests/OpenPmsApiTests/left-out-readers.tsv`, which says of each how it gets the value and which nobody has looked at yet, and `LeftOutPreferenceTests` does it for the preferences. Both lists only get shorter where a reader would stop.
 
 | Column | Read by | It then comes from |
 |---|---|---|
@@ -49,7 +50,7 @@ Found by the compiler (each such property marked for one build), 2026-12-27. Bef
 | `Provider.HourlyProdGoalAmt` | the production goal of the day in the appointment book | the day of the schedule |
 | `Provider.Birthdate`, `DEANum`, `StateRxID`, `StateWhereLicensed`, `GlidewellAcctNum` | Edit Provider and its clinics, electronic prescriptions, the lab bridge | own operation |
 | `Provider.EcwID` | the bridge to eClinicalWorks (HL7) | the operations of HL7 messages |
-| `Clinic.BankNumber`, `Account.BankNumber`, `PracticeBankNumber` | deposit slips, the Swiss payment slip on a statement, Edit Clinic, Practice, Edit Account, Pick Account, typed notes in the background | a new deposit: `getNewDepositEdit`; the setup windows: own operation. What is typed into a deposit or an accounting entry is masked with the numbers that are there, and none is asked for. The practice as the clinic "Unassigned" (`Clinics.GetPracticeAsClinicZero`), which the lists of clinics show, is without it like every clinic |
+| `Clinic.BankNumber`, `Account.BankNumber`, `PracticeBankNumber` | deposit slips, the Swiss payment slip on a statement, Edit Clinic, Practice, Edit Account, Pick Account, typed notes in the background | a new deposit: `getNewDepositEdit`; Practice and the Swiss payment slip: `listPreferences` (`PreferenceReads`); the other setup windows: own operation. What is typed into a deposit or an accounting entry is masked with the numbers that are there, and none is asked for. The practice as the clinic "Unassigned" (`Clinics.GetPracticeAsClinicZero`), which the lists of clinics show, is without it like every clinic |
 | `Clinic.MedLabAccountNum` | Edit Clinic, Medical Labs | own operation |
 | `Employee.PayrollID`, `EmailPersonal`, `WirelessPhone` | the time card export, Select and Edit Employee, the setup wizard | own operation |
 | `Employer.Address` to `Phone` | the import of an 834 file, a referral made from an employer, the text of an employer | own operation |
@@ -57,7 +58,7 @@ Found by the compiler (each such property marked for one build), 2026-12-27. Bef
 | `Userod.Password`, `DomainUser`, `BadgeId`, `FailedAttempts`, `DateTFail`, `IsPasswordResetRequired`, `PasswordIsStrong`, `DateTLastLogin` | the sign-in, Edit User, badges | the sign-in ([section 8](../specs/api-reads.md#8-signing-in)); the setup windows: own operation |
 | `EmailAddress.EmailPassword`, `AccessToken`, `RefreshToken` | sending and receiving e-mail from this computer | the API sends and receives |
 | `Ebill.ElectUserName`, `ElectPassword` | electronic statements and their setup | the operations of statements; the setup window: own operation |
-| `ElectID.CommBridge`, `Attributes` | Electronic IDs, the payer lists of a connection, the check of claims to EDS | own operation; claims sending |
+| `ElectID.CommBridge`, `Attributes` | Electronic IDs, the payer lists of a connection, the check of claims to EDS | **open:** no operation answers with them yet (`x-excluded-fields`). Payer IDs shows every payer without the column; the check of a claim to EDS still needs them |
 | `ProcMultiVisit.PatNum` | the claims of a group of visits | the save, which the API does |
 | `ProviderErx.AccountId`, `UserId`, `IsSentToHq`, `PatNum` | electronic prescriptions (NewCrop) | their own operation |
 | `HL7Def.SftpPassword` | Edit HL7 Definition, the service that moves the files | own operation |
@@ -70,7 +71,7 @@ Found by the compiler (each such property marked for one build), 2026-12-27. Bef
 | `TerminalClosePassword` | closing the kiosk (Patient Terminal) | an operation that compares; the value never comes |
 | `RegistrationKey`, `UpdateStreamLinePassword`, `VoiceMailSMB2Password`, `CentralManager*` | the trial version, enterprise setup, the Central Manager | own operation where a window shows them |
 | `DistributorKey` | the schedule, repeating charges | the list, as `1` or `0` only: the API never sends what is stored, as an older database may hold an old text there. Neither `listPreferences` nor `savePreferences` has it |
-| `DxcPartnerClient`, `DxcPartnerServiceID` | Edit Clearinghouse, eligibility and claims through ClaimConnect | claims sending |
+| `DxcPartnerClient`, `DxcPartnerServiceID` | Edit Clearinghouse, eligibility and claims through ClaimConnect | claims sending; the window says that they are not shown, and sends one only when it was typed |
 
 A preference that only the jobs of the API write (the last day of aging, for example) is in a list of its own, `PrefsOfJobs`, and has its value. For the other preferences left out, `LeftOutPreferenceTests` holds the code to this table: a new place that reads one fails it.
 

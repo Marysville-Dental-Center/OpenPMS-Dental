@@ -104,6 +104,9 @@ namespace OpenPmsDental {
 
 		///<summary>Returns the ValueString of a pref or null if that pref is not found in the database.</summary>
 		private string GetHiddenPrefString(PrefName prefName) {
+			if(!Prefs.IsValueKnown(prefName.ToString())) {//READS-SETUP: not told to this computer, so there is nothing to show
+				return null;
+			}
 			Pref prefHidden=null;
 			try {
 				prefHidden=Prefs.GetOne(prefName);

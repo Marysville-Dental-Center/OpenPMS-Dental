@@ -198,7 +198,11 @@ namespace OpenPmsDental {
 				return;
 			}
 			string text=Lan.g(this,"Take the Windows account away from this user?")+"\r\n\r\n"+windowsAccountRow.Userod.UserName+": "+windowsAccountRow.AccountName;
-			if(!windowsAccountRow.Userod.IsHidden && Authentication.IsNoPassword(windowsAccountRow.Userod.Password)) {
+			bool isPasswordStored=true;
+			if(!SecurityAreaL.TrySave(() => isPasswordStored=UserEdit.IsPasswordStored(windowsAccountRow.Userod))) {
+				return;
+			}
+			if(!windowsAccountRow.Userod.IsHidden && !isPasswordStored) {
 				text+="\r\n\r\n"+Lan.g(this,"This user has no password either. Nobody can sign in as them then.");
 			}
 			if(!MsgBox.Show(MsgBoxButtons.YesNo,text)) {

@@ -124,6 +124,19 @@ namespace OpenPmsDentalBusiness{
 			return _employeeCache.GetDeepCopy(isShort);
 		}
 
+		///<summary>READS-SETUP: GetDeepCopy for the windows that show an employee's payroll number, wireless phone or own e-mail address, which the list in memory from the OpenPMS API is without: whole rows, in the
+		///order of the list. Throws ApiException.</summary>
+		public static List<Employee> GetWhole(bool isShort=false) {
+			Meth.NoCheckMiddleTierRole();
+			List<Employee> listEmployees=GetDeepCopy(isShort);
+			if(!Api.ApiLists.IsOn()) {
+				return listEmployees;
+			}
+			Dictionary<long,int> dictPlaces=listEmployees.Select((x,i) => (x.EmployeeNum,i)).ToDictionary(x => x.EmployeeNum,x => x.i);
+			return Api.Rows.ApiRows.List<Employee>(new Api.Rows.EmployeeFilter { IsHidden=isShort ? false : (bool?)null })
+				.OrderBy(x => dictPlaces.TryGetValue(x.EmployeeNum,out int place) ? place : int.MaxValue).ThenBy(x => x.EmployeeNum).ToList();//one that was added just now is last
+		}
+
 		public static List<Employee> GetWhere(Predicate<Employee> match,bool isShort = false) {
 			return _employeeCache.GetWhere(match,isShort);
 		}

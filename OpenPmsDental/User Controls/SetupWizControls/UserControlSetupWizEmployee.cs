@@ -33,7 +33,10 @@ namespace OpenPmsDental.User_Controls.SetupWizard {
 		}
 
 		private void FillGrid() {
-			_listEmployees=Employees.GetDeepCopy(true);
+			if(!SetupListsL.TrySave(() => _listEmployees=Employees.GetWhole(true))) {//READS-SETUP: with their payroll numbers. Refused, it was shown, and what is shown stays.
+				_listEmployees=_listEmployees??new List<Employee>();
+				return;
+			}
 			Color colorNeedsAttn = OpenPmsDental.SetupWizard.GetColor(ODSetupStatus.NeedsAttention);
 			gridMain.BeginUpdate();
 			gridMain.Columns.Clear();

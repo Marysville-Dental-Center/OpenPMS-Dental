@@ -15,16 +15,18 @@ namespace OpenPmsDental {
 	public partial class FormDoseSpotPropertyEdit:FormODBase {
 
 		public string ClinicIdVal;
-		///<summary>The plain clinic key. eRx Setup encrypts it on save.</summary>
+		///<summary>The plain clinic key. eRx Setup encrypts it on save. Null: one that the OpenPMS API doesn't tell (READS-SETUP); after Save, that it stays.</summary>
 		public string ClinicKeyVal;
 		///<summary>eRx Setup's rows, as stored (clinic keys are osd1$ values).</summary>
 		public List<ProgramProperty> ListProgramProperties;
 		private Clinic _clinic;
+		private readonly NotShownBox _notShownBoxClinicKey;
 
 		public FormDoseSpotPropertyEdit(Clinic clinic,string strClinicIdPropertyVal,string strClinicKeyVal,List<ProgramProperty> listProgramProperties) {
 			InitializeComponent();
 			InitializeLayoutManager();
 			Lan.F(this);
+			_notShownBoxClinicKey=new NotShownBox(textClinicKey);
 			_clinic=clinic;
 			ClinicIdVal=strClinicIdPropertyVal;
 			ClinicKeyVal=strClinicKeyVal;
@@ -35,8 +37,8 @@ namespace OpenPmsDental {
 			LayoutMenu();
 			textClinicAbbr.Text=_clinic.Abbr;
 			textClinicID.Text=ClinicIdVal;
-			textClinicKey.Text=ClinicKeyVal;
-			if(ClinicIdVal.Trim()!="" && ClinicKeyVal.Trim()!="") {//The clinic has values for the clinicID/clinicKey, so they are effectively registered.
+			_notShownBoxClinicKey.Fill(ClinicKeyVal);
+			if(ClinicIdVal.Trim()!="" && ClinicKeyVal?.Trim()!="") {//The clinic has values for the clinicID/clinicKey, so they are effectively registered.
 				butRegisterClinic.Enabled=false;
 			}
 			if(_clinic.ClinicNum==0) {//Clinics disabled or is HQ.
@@ -57,7 +59,11 @@ namespace OpenPmsDental {
 			for(int i=0;i<listProgramPropertiesIds.Count;i++) {
 				ProgramProperty programPropertyKey=ListProgramProperties
 					.FirstOrDefault(x => x.ClinicNum==listProgramPropertiesIds[i].ClinicNum && x.PropertyDesc==Erx.PropertyDescs.ClinicKey);
-				SecretReadResult secretReadResult=DoseSpotConfig.ReadClinicKey(programPropertyKey?.PropertyValue);
+				SecretReadResult secretReadResult=DoseSpotConfig.ReadClinicKey(programPropertyKey);
+				if(secretReadResult.Status==SecretReadStatus.NotTold) {//the server registers, with its own
+					clinicId=listProgramPropertiesIds[i].PropertyValue.Trim();
+					return true;
+				}
 				if(secretReadResult.HasValue) {
 					clinicId=listProgramPropertiesIds[i].PropertyValue.Trim();
 					clinicKey=secretReadResult.PlainText.Trim();
@@ -95,7 +101,7 @@ namespace OpenPmsDental {
 
 		private void butClear_Click(object sender,EventArgs e) {
 			textClinicID.Text="";
-			textClinicKey.Text="";
+			_notShownBoxClinicKey.Clear();
 		}
 
 		private void butRegisterClinic_Click(object sender,EventArgs e) {
@@ -119,7 +125,8 @@ namespace OpenPmsDental {
 				DoseSpotConfig.TakeStored(ListProgramProperties,_clinic.ClinicNum);//they are stored, also when this window is cancelled
 				if(ClinicalCalls.IsOn()) {
 					clinicID=GetValue(Erx.PropertyDescs.ClinicID).Trim();
-					clinicKey=DoseSpotConfig.ReadClinicKey(GetValue(Erx.PropertyDescs.ClinicKey)).PlainText.Trim();
+					SecretReadResult secretReadResult=DoseSpotConfig.ReadClinicKey(ListProgramProperties.FirstOrDefault(x => x.ClinicNum==_clinic.ClinicNum && x.PropertyDesc==Erx.PropertyDescs.ClinicKey));
+					clinicKey=secretReadResult.Status==SecretReadStatus.NotTold ? null : secretReadResult.PlainText.Trim();
 				}
 			}
 			catch(ApiException ex) {
@@ -134,7 +141,7 @@ namespace OpenPmsDental {
 				Cursor=Cursors.Default;
 			}
 			textClinicID.Text=clinicID;
-			textClinicKey.Text=clinicKey;
+			_notShownBoxClinicKey.Fill(clinicKey);
 			MsgBox.Show(this,"DoseSpot registered this clinic, and its ID and key were saved.\r\n"
 				+"If patients in this clinic are shared with other clinics, ask DoseSpot to link the clinics before using it.");
 		}
@@ -146,7 +153,7 @@ namespace OpenPmsDental {
 
 		private void butSave_Click(object sender,EventArgs e) {
 			ClinicIdVal=textClinicID.Text.Trim();
-			ClinicKeyVal=textClinicKey.Text.Trim();
+			ClinicKeyVal=_notShownBoxClinicKey.IsKept ? null : textClinicKey.Text.Trim();
 			DialogResult=DialogResult.OK;
 		}
 

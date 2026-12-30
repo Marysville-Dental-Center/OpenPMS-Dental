@@ -1114,7 +1114,7 @@ namespace OpenPmsDental{
 				MigraDocHelper.DrawString(frame,text,swfont,30,89);
 				MigraDocHelper.DrawString(frame,text,swfont,246,89);
 				//Bank account number--------------------------------------------------
-				string origBankNum=PrefC.GetString(PrefName.PracticeBankNumber);//must be exactly 9 digits. 2+6+1.
+				string origBankNum=OpenPmsDentalBusiness.Api.PreferencesArea.PreferenceReads.Get(PrefName.PracticeBankNumber);//must be exactly 9 digits. 2+6+1.
 				//the 6 digit portion might have 2 leading 0's which would not go into the dashed bank num.
 				string dashedBankNum="?";
 				//examples: 01-200027-2

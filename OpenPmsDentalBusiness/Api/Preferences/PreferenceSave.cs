@@ -175,14 +175,15 @@ namespace OpenPmsDentalBusiness.Api.PreferencesArea {
 		internal static List<string> CollectProgramSettings(List<ForkSetting> listSettings,string logPrefix) {
 			List<string> listKeys=new List<string>();
 			foreach(ForkSetting forkSetting in listSettings) {
-				string? valueOld=ForkSettings.GetCachedOrDefault(forkSetting.SettingKey,null);
+				bool isValueOldKnown=ForkSettings.IsValueKnown(forkSetting.SettingKey);
+				string? valueOld=isValueOldKnown ? ForkSettings.GetCachedOrDefault(forkSetting.SettingKey,null) : null;
 				_collected!.ListSettings.RemoveAll(x => string.Equals(x.PrefName,forkSetting.SettingKey,StringComparison.OrdinalIgnoreCase));
-				if(valueOld==forkSetting.SettingValue) {
+				if(isValueOldKnown && valueOld==forkSetting.SettingValue) {
 					continue;
 				}
 				string valueNew=forkSetting.SettingValue;
 				_collected.ListSettings.Add(new Item(forkSetting.SettingKey,valueNew,valueOld,x => x==valueNew,
-					ForkSettingKeys.Find(forkSetting.SettingKey)?.DisplayName??logPrefix+": "+forkSetting.SettingKey));
+					ForkSettingKeys.Find(forkSetting.SettingKey)?.DisplayName??logPrefix+": "+forkSetting.SettingKey) { IsValueOldKnown=isValueOldKnown });
 				listKeys.Add(forkSetting.SettingKey);
 			}
 			return listKeys;
@@ -322,7 +323,7 @@ namespace OpenPmsDentalBusiness.Api.PreferencesArea {
 			foreach(Item item in collected.ListItems.Where(x => x.IsValueOldKnown)) {
 				listConflicts.Add((collected.ListItems,item,PrefC.GetRawFilled(item.PrefName,null)));
 			}
-			foreach(Item item in collected.ListSettings) {
+			foreach(Item item in collected.ListSettings.Where(x => x.IsValueOldKnown)) {
 				listConflicts.Add((collected.ListSettings,item,ForkSettings.GetCachedOrDefault(item.PrefName,null)));
 			}
 			listConflicts.RemoveAll(x => x.valueNow==x.item.ValueOld || (x.valueNow!=null && x.item.FuncIsSame(x.valueNow)));

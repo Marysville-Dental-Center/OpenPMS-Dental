@@ -26,14 +26,26 @@ namespace OpenPmsDental{
 		}
 
 		private void FormEmployeeSelect_Load(object sender, System.EventArgs e) {
+			ReadEmployees();
 			FillGrid();
 			SetFilterControlsAndAction(() => FillGrid(),500,textSearch);
 			Height=System.Windows.Forms.Screen.FromControl(this).WorkingArea.Height-2;
 			Top=2;
 		}
 
+		///<summary>READS-SETUP: when the window opens and after each change. While the list in memory has everything, FillGrid takes it from there.</summary>
+		private void ReadEmployees() {
+			if(!OpenPmsDentalBusiness.Api.ApiLists.IsOn()) {
+				return;
+			}
+			_listEmployeesFull=_listEmployeesFull??new List<Employee>();
+			SetupListsL.TrySave(() => _listEmployeesFull=Employees.GetWhole());//refused, it was shown, and what is shown stays
+		}
+
 		private void FillGrid(){
-			_listEmployeesFull=Employees.GetDeepCopy();
+			if(!OpenPmsDentalBusiness.Api.ApiLists.IsOn()) {
+				_listEmployeesFull=Employees.GetDeepCopy();
+			}
 			_listEmployeesShowing=new List<Employee>();
 			for(int i=0;i<_listEmployeesFull.Count;i++){
 				if(textSearch.Text!=""){
@@ -141,6 +153,7 @@ namespace OpenPmsDental{
 				return;
 			}
 			Employees.RefreshCache();
+			ReadEmployees();
 			FillGrid();
 			_isChanged=true;
 		}
@@ -154,6 +167,7 @@ namespace OpenPmsDental{
 				return;
 			}
 			Employees.RefreshCache();
+			ReadEmployees();
 			FillGrid();
 			_isChanged=true;
 			for(int i=0;i<_listEmployeesShowing.Count;i++){
@@ -183,6 +197,7 @@ namespace OpenPmsDental{
 				}
 			}
 			Employees.RefreshCache();
+			ReadEmployees();
 			FillGrid();
 		}
 

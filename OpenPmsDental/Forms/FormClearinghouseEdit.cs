@@ -49,6 +49,8 @@ namespace OpenPmsDental{
 		///<summary>True once the DentalXChange partner identity boxes have been filled from the database. They hold one office-wide value, so
 		///switching clinics does not refill them.</summary>
 		private bool _isPartnerIdentityLoaded;
+		private NotShownBox _notShownBoxPartnerClient;
+		private NotShownBox _notShownBoxPartnerServiceID;
 		///<summary>CH-API: the line naming this computer's OpenPMS API connection, made on load.</summary>
 		private Label _labelApiConnection;
 
@@ -319,9 +321,11 @@ namespace OpenPmsDental{
 			label2.Text=isClaimConnect ? Lan.g(this,"API Key") : Lan.g(this,"Location ID");
 			checkEnableXConnect.Checked=ClearinghouseCur.EnableXConnect;
 			if(!_isPartnerIdentityLoaded) {
-				DxcPartnerIdentity dxcPartnerIdentity=DxcPartnerIdentity.GetCur();
-				textPartnerClient.Text=dxcPartnerIdentity.Client;
-				textPartnerServiceID.Text=dxcPartnerIdentity.ServiceID;
+				DxcPartnerIdentity dxcPartnerIdentity=DxcPartnerIdentity.IsKnown() ? DxcPartnerIdentity.GetCur() : null;//READS-SETUP: the OpenPMS API doesn't tell them
+				_notShownBoxPartnerClient=new NotShownBox(textPartnerClient);
+				_notShownBoxPartnerClient.Fill(dxcPartnerIdentity?.Client);
+				_notShownBoxPartnerServiceID=new NotShownBox(textPartnerServiceID);
+				_notShownBoxPartnerServiceID.Fill(dxcPartnerIdentity?.ServiceID);
 				_isPartnerIdentityLoaded=true;
 			}
 			textPartnerClient.ReadOnly=ClinicNum!=0;
@@ -922,7 +926,12 @@ namespace OpenPmsDental{
 				bool hasPrefChanged=Prefs.UpdateBool(PrefName.SaveDXCSOAPAsXML,checkSaveDXCSoap.Checked);//Can't do this in the if check or we risk not running the right side of the OR.
 				//The partner identity is a setting of the program's own: ForkSettings.Save writes its security-log entry (no values) and the signal.
 				if(_isPartnerIdentityLoaded) {
-					DxcPartnerIdentity.Save(textPartnerClient.Text,textPartnerServiceID.Text);
+					if(_notShownBoxPartnerClient.IsNotShown) {
+						DxcPartnerIdentity.SaveTyped(_notShownBoxPartnerClient.IsKept ? null : textPartnerClient.Text,_notShownBoxPartnerServiceID.IsKept ? null : textPartnerServiceID.Text);
+					}
+					else {
+						DxcPartnerIdentity.Save(textPartnerClient.Text,textPartnerServiceID.Text);
+					}
 				}
 				if(ClearinghouseCur.CommBridge==EclaimsCommBridge.ClaimConnect) {
 					hasPrefChanged|=Prefs.UpdateBool(PrefName.SaveDXCAttachments,checkSaveAttachments.Checked);
