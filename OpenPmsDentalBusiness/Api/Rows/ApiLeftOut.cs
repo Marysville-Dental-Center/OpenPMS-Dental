@@ -14,7 +14,7 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 	public static class ApiLeftOut {
 		private static readonly Dictionary<Type,string[]> _dictColumns=new Dictionary<Type,string[]> {
 			[typeof(Account)]=new[] { nameof(Account.BankNumber) },
-			[typeof(DbClearinghouse)]=new[] { nameof(DbClearinghouse.ISA02),nameof(DbClearinghouse.ISA04),nameof(DbClearinghouse.SenderTIN) },
+			[typeof(DbClearinghouse)]=new[] { nameof(DbClearinghouse.ISA02),nameof(DbClearinghouse.ISA04),nameof(DbClearinghouse.SenderTIN),nameof(DbClearinghouse.LocationID) },
 			[typeof(Clinic)]=new[] { nameof(Clinic.BankNumber) },
 			[typeof(EhrProvKey)]=new[] { nameof(EhrProvKey.ProvKey) },
 			[typeof(Employee)]=new[] { nameof(Employee.PayrollID),nameof(Employee.WirelessPhone),nameof(Employee.EmailPersonal) },

@@ -145,8 +145,11 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 	public static class ClearinghouseCalls {
 		public static ApiWhole Whole { get; }=new ApiWhole(ApiOperations.GetClearinghouseEdit,ApiOperations.SaveClearinghouse,ApiOperations.DeleteClearinghouse,
 			nameof(DbClearinghouse.ClearinghouseNum),"clearinghouse",typeLeftOut:typeof(DbClearinghouse));
-		///<summary>In a row of GetEdit: a password is stored, and no answer has it. Such a row is saved through the API only, where it means "as it is": nothing is sent. Never shown, never stored.</summary>
+		///<summary>In a row of GetEdit: a password is stored, and no answer has it. The same for ISA02, ISA04 and LocationID where the answer says only that there is one. Such a row is saved through the API
+		///only, where it means "as it is": nothing is sent. Never shown, never stored.</summary>
 		public const string PasswordNotTold="\u0001";
+		public const string CodeNeededAgain="secret_needed_again";
+		private const string LAN="FormClearinghouseEdit";
 		private const int ROWS_OF_PAGE=1000;
 
 		///<summary>Whether Edit Clearinghouse is read through the API: only when it is saved there too, since a row without its password must not go to the database.</summary>
@@ -199,8 +202,8 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 			clearinghouseHq.Eformat=GetEnum<ElectronicClaimFormat>(jsonObject,nameof(DbClearinghouse.Eformat),apiOperation);
 			clearinghouseHq.CommBridge=GetEnum<EclaimsCommBridge>(jsonObject,nameof(DbClearinghouse.CommBridge),apiOperation);
 			clearinghouseHq.ModemPort=(byte)GetValue<int>(jsonObject,nameof(DbClearinghouse.ModemPort),apiOperation);
-			clearinghouseHq.ISA02=GetText(jsonObject,nameof(DbClearinghouse.ISA02),apiOperation);
-			clearinghouseHq.ISA04=GetText(jsonObject,nameof(DbClearinghouse.ISA04),apiOperation);
+			clearinghouseHq.ISA02=GetTextOrMark(jsonObject,nameof(DbClearinghouse.ISA02),nameof(ClearinghouseEdit.HasISA02),apiOperation);
+			clearinghouseHq.ISA04=GetTextOrMark(jsonObject,nameof(DbClearinghouse.ISA04),nameof(ClearinghouseEdit.HasISA04),apiOperation);
 			clearinghouseHq.ISA05=GetText(jsonObject,nameof(DbClearinghouse.ISA05),apiOperation);
 			clearinghouseHq.ISA07=GetText(jsonObject,nameof(DbClearinghouse.ISA07),apiOperation);
 			clearinghouseHq.ISA08=GetText(jsonObject,nameof(DbClearinghouse.ISA08),apiOperation);
@@ -227,7 +230,7 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 				ExportPath=GetText(jsonObject,nameof(DbClearinghouse.ExportPath),apiOperation),
 				ResponsePath=GetText(jsonObject,nameof(DbClearinghouse.ResponsePath),apiOperation),
 				ClientProgram=GetText(jsonObject,nameof(DbClearinghouse.ClientProgram),apiOperation),
-				LocationID=GetText(jsonObject,nameof(DbClearinghouse.LocationID),apiOperation),
+				LocationID=GetTextOrMark(jsonObject,nameof(DbClearinghouse.LocationID),nameof(ClearinghouseEdit.HasLocationID),apiOperation),
 				SenderTIN=GetText(jsonObject,nameof(DbClearinghouse.SenderTIN),apiOperation),
 				SenderName=GetText(jsonObject,nameof(DbClearinghouse.SenderName),apiOperation),
 				SenderTelephone=GetText(jsonObject,nameof(DbClearinghouse.SenderTelephone),apiOperation),
@@ -248,16 +251,21 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 			return jsonObject.ContainsKey(name) && jsonObject[name]==null ? "" : GetValue<string>(jsonObject,name,apiOperation);//the older columns can be null
 		}
 
+		///<summary>The text, or the mark for one that is stored and not told.</summary>
+		private static string GetTextOrMark(JsonObject jsonObject,string name,string nameHas,ApiOperation apiOperation) {
+			return jsonObject.ContainsKey(name) ? GetText(jsonObject,name,apiOperation) : GetValue<bool>(jsonObject,nameHas,apiOperation) ? PasswordNotTold : "";
+		}
+
 		private static T GetEnum<T>(JsonObject jsonObject,string name,ApiOperation apiOperation) where T:struct,Enum {
 			return SetupListCalls.ToEnum<T>(GetText(jsonObject,name,apiOperation),apiOperation.OperationId,name);
 		}
 
-		///<summary>What the password box shows of a row's password: nothing for one that was not told.</summary>
+		///<summary>What the password box, or that of another value that can come without its text, shows of a row's: nothing for one that was not told.</summary>
 		public static string GetPasswordShown(string? password) {
 			return password==PasswordNotTold ? "" : password??"";
 		}
 
-		///<summary>The password of a row after Edit Clearinghouse: what was typed. A clinic's that is the practice's is blank, so that it follows the practice's later. A box left blank keeps a password that was
+		///<summary>The password of a row after Edit Clearinghouse, or its ISA02, ISA04 or LocationID: what was typed. A clinic's that is the practice's is blank, so that it follows the practice's later. A box left blank keeps a password that was
 		///not told, unless staff said that it goes (isCleared).</summary>
 		public static string GetPasswordEntered(string typed,string? passwordOfRow,string? passwordOfPractice,bool isClinic,bool isCleared) {
 			if(typed=="" && passwordOfRow==PasswordNotTold && !isCleared) {
@@ -271,6 +279,8 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 		public static void Save(DbClearinghouse clearinghouseHq,DbClearinghouse clearinghouseHqOld,List<DbClearinghouse> listClinics,List<DbClearinghouse> listClinicsOld,bool isNew) {
 			JsonObject jsonObjectOld=ToBody(clearinghouseHqOld,listClinicsOld);
 			JsonObject jsonObject=ToBody(clearinghouseHq,listClinics);
+			TakeOutMarks(jsonObjectOld);
+			TakeOutMarks(jsonObject);
 			AddPassword(jsonObject,clearinghouseHq,isNew ? null : clearinghouseHqOld);
 			foreach(JsonNode? jsonNode in jsonObject[nameof(ClearinghouseSave.Clinics)]!.AsArray()) {
 				long clinicNum=(long)jsonNode![nameof(DbClearinghouse.ClinicNum)]!;
@@ -282,6 +292,42 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 			clearinghouseHq.ClearinghouseNum=SetupListsApi.SaveWhole(Whole,clearinghouseHq,jsonObject,isNew ? null : jsonObjectOld);
 			clearinghouseHq.HqClearinghouseNum=clearinghouseHq.ClearinghouseNum;
 			listClinics.ForEach(x => x.HqClearinghouseNum=clearinghouseHq.ClearinghouseNum);
+		}
+
+		///<summary>What is stored and was not told stays as it is: it is neither sent nor compared.</summary>
+		private static void TakeOutMarks(JsonObject jsonObject) {
+			foreach(string name in new[] { nameof(ClearinghouseSave.ISA02),nameof(ClearinghouseSave.ISA04),nameof(ClearinghouseSave.LocationID) }) {
+				if(jsonObject[name] is JsonValue jsonValue && jsonValue.TryGetValue(out string? text) && text==PasswordNotTold) {
+					jsonObject.Remove(name);
+				}
+			}
+			foreach(JsonObject jsonObjectClinic in (jsonObject[nameof(ClearinghouseSave.Clinics)] as JsonArray??new JsonArray()).OfType<JsonObject>()) {
+				TakeOutMarks(jsonObjectClinic);
+			}
+		}
+
+		///<summary>What the save asks to be entered again because the clearinghouse was changed to another connection, one line for each value; "" for any other refusal. The API names the practice's
+		///by the field, a clinic's by the field and the clinic's number. funcIsClinicOpen: whether the user may work in the clinic; funcGetClinic: its name.</summary>
+		public static string GetTextNeededAgain(ApiException apiException,string locationName,Func<long,bool> funcIsClinicOpen,Func<long,string> funcGetClinic) {
+			if(apiException.Code!=CodeNeededAgain) {
+				return "";
+			}
+			List<string> listLines=new List<string>();
+			bool isOtherClinic=false;
+			foreach(ApiFieldError apiFieldError in apiException.FieldErrors) {
+				string[] arrayParts=apiFieldError.Field.Split('.');
+				string line=arrayParts[0]==nameof(ClearinghouseSave.Password) ? Lans.g(LAN,"Password") : arrayParts[0]==nameof(ClearinghouseSave.LocationID) ? locationName : arrayParts[0];
+				if(arrayParts.Length==2 && long.TryParse(arrayParts[1],NumberStyles.None,CultureInfo.InvariantCulture,out long clinicNum) && clinicNum!=0) {
+					bool isOpen=funcIsClinicOpen(clinicNum);
+					isOtherClinic|=!isOpen;
+					line+=", "+(isOpen ? funcGetClinic(clinicNum) : Lans.g(LAN,"a clinic that you can't open"));
+				}
+				if(!listLines.Contains(line)) {
+					listLines.Add(line);
+				}
+			}
+			return Lans.g(LAN,"Nothing was saved. Another connection was chosen, so what is stored for the one before is not used for it. Enter again, or clear:")+"\r\n"+string.Join("\r\n",listLines.Select(x => "- "+x))
+				+(isOtherClinic ? "\r\n\r\n"+Lans.g(LAN,"Somebody who works in all clinics has to make this change.") : "");
 		}
 
 		private static void AddPassword(JsonObject jsonObject,DbClearinghouse clearinghouse,DbClearinghouse? clearinghouseOld) {

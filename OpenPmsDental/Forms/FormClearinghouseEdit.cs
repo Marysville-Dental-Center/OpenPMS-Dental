@@ -57,6 +57,10 @@ namespace OpenPmsDental{
 		private Label _labelPasswordStored;
 		private OpenPmsDental.UI.Button _butClearPassword;
 		private bool _isPasswordCleared;
+		///<summary>READS-SETUP: the boxes of what the OpenPMS API can say only that it is stored (FormClearinghouseEdit.NotTold.cs).</summary>
+		private NotToldBox _boxISA02;
+		private NotToldBox _boxISA04;
+		private NotToldBox _boxLocationID;
 
 		///<summary></summary>
 		public FormClearinghouseEdit()
@@ -102,6 +106,7 @@ namespace OpenPmsDental{
 				comboCommBridge.Items.Add(translatedCommBridgeName,commBridge);
 			}
 			MakeLabelApiConnection();
+			MakeNotToldBoxes();
 			if(ClearinghouseCalls.IsReadOn() && !IsNew) {
 				MakePasswordStored();
 			}
@@ -180,8 +185,8 @@ namespace OpenPmsDental{
 			}
 			ClearinghouseCur=Clearinghouses.OverrideFields(ClearinghouseHq,_clearinghouseClin);
 			textDescription.Text=ClearinghouseCur.Description;
-			textISA02.Text=ClearinghouseCur.ISA02;
-			textISA04.Text=ClearinghouseCur.ISA04;
+			_boxISA02.Fill(ClearinghouseCur.ISA02,ClearinghouseHqOld.ISA02,ClearinghouseHq.ISA02);
+			_boxISA04.Fill(ClearinghouseCur.ISA04,ClearinghouseHqOld.ISA04,ClearinghouseHq.ISA04);
 			textISA05.Text=ClearinghouseCur.ISA05;
 			textISA07.Text=ClearinghouseCur.ISA07;
 			textISA08.Text=ClearinghouseCur.ISA08;
@@ -190,7 +195,7 @@ namespace OpenPmsDental{
 			textSeparatorData.Text=ClearinghouseCur.SeparatorData;
 			textISA16.Text=ClearinghouseCur.ISA16;
 			textSeparatorSegment.Text=ClearinghouseCur.SeparatorSegment;
-			textLocationID.Text=ClearinghouseCur.LocationID;
+			_boxLocationID.Fill(ClearinghouseCur.LocationID,GetRowOld()?.LocationID,GetRowShown()?.LocationID,practice:ClinicNum==0 ? null : ClearinghouseHq.LocationID);
 			textLoginID.Text=ClearinghouseCur.LoginID;
 			textPassword.Text=ClearinghouseCalls.GetPasswordShown(ClearinghouseCur.Password);
 			_isPasswordCleared=GetRowOld()?.Password==ClearinghouseCalls.PasswordNotTold && GetRowShown()?.Password=="";
@@ -463,13 +468,14 @@ namespace OpenPmsDental{
 				textResponsePath.Text="";
 				textClientProgram.Text="";
 				textLocationID.Text="";
+				_boxLocationID.IsCleared=true;
 				checkIsClaimExportAllowed.Checked=false;
 			}
 			if(ClinicNum==0) {
 				#region HQ Clearinghouse
 				ClearinghouseHq.Description=textDescription.Text;
-				ClearinghouseHq.ISA02=textISA02.Text;
-				ClearinghouseHq.ISA04=textISA04.Text;
+				ClearinghouseHq.ISA02=_boxISA02.GetEntered(ClearinghouseHqOld.ISA02);
+				ClearinghouseHq.ISA04=_boxISA04.GetEntered(ClearinghouseHqOld.ISA04);
 				ClearinghouseHq.ISA05=textISA05.Text;
 				ClearinghouseHq.SenderTIN=textSenderTIN.Text;
 				ClearinghouseHq.SenderName=textSenderName.Text;
@@ -494,7 +500,7 @@ namespace OpenPmsDental{
 				ClearinghouseHq.IsClaimExportAllowed=checkIsClaimExportAllowed.Checked;
 				ClearinghouseHq.IsEraDownloadAllowed=listBoxEraBehavior.GetSelected<EraBehaviors>();
 				ClearinghouseHq.IsAttachmentSendAllowed=checkAllowAttachSend.Checked;
-				ClearinghouseHq.LocationID=textLocationID.Text;
+				ClearinghouseHq.LocationID=_boxLocationID.GetEntered(ClearinghouseHqOld.LocationID);
 				ClearinghouseHq.EnableXConnect=checkEnableXConnect.Checked;
 				#endregion
 			}
@@ -541,12 +547,8 @@ namespace OpenPmsDental{
 				else {
 					_clearinghouseClin.LoginID=textLoginID.Text;
 				}
-				if(textLocationID.Text==ClearinghouseHq.LocationID) {
-					_clearinghouseClin.LocationID="";//The value is the same as the default.  Save blank so that default can be updated dynamically
-				}
-				else {
-					_clearinghouseClin.LocationID=textLocationID.Text;
-				}
+				//The same as the default is saved blank, so that the default can be updated dynamically
+				_clearinghouseClin.LocationID=_boxLocationID.GetEntered(GetRowOld()?.LocationID,ClearinghouseHq.LocationID,isClinic:true);
 				if(textSenderName.Text==ClearinghouseHq.SenderName) {
 					_clearinghouseClin.SenderName="";//The value is the same as the default.  Save blank so that default can be updated dynamically.
 				}
@@ -894,7 +896,20 @@ namespace OpenPmsDental{
 		///<summary>MA-ROUTE-INS: the practice's row and the clinics' in one request, with the passwords that were typed. The API stores them concealed and writes the lines
 		///about XConnect. False when it was refused, which was shown.</summary>
 		private bool SaveRouted() {
-			return InsuranceL.TrySave(() => ClearinghouseCalls.Save(ClearinghouseHq,ClearinghouseHqOld,ListClearinghousesClin,ListClearinghousesClinOld,IsNew));
+			string textNeededAgain="";
+			bool isSaved=InsuranceL.TrySave(() => {
+				try {
+					ClearinghouseCalls.Save(ClearinghouseHq,ClearinghouseHqOld,ListClearinghousesClin,ListClearinghousesClinOld,IsNew);
+				}
+				catch(ApiException ex) when(ex.Code==ClearinghouseCalls.CodeNeededAgain) {
+					textNeededAgain=ClearinghouseCalls.GetTextNeededAgain(ex,label2.Text,x => ListClinics.Exists(y => y.ClinicNum==x),x => Clinics.GetAbbr(x));
+				}
+			});
+			if(textNeededAgain!="") {
+				MsgBox.Show(textNeededAgain);
+				return false;
+			}
+			return isSaved;
 		}
 
 		///<summary>The window's settings that are no part of the clearinghouse.</summary>

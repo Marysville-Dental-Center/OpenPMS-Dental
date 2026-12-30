@@ -405,6 +405,64 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("",ClearinghouseCalls.GetPasswordEntered("",PASSWORD,null,isClinic:false,isCleared:false));
 		}
 
+		///<summary>ISA02, ISA04 and the location ID, of which the answer says only that they are stored: neither shown nor compared nor sent back; typed or cleared by the person, they go.</summary>
+		[TestMethod]
+		public void EditClearinghouse_WhatIsStoredAndNotTold_StaysUnlessThePersonChangesIt() {
+			ServeStoredClearinghouse();
+			JsonObject stored=_kit.Lists.Documents["/clearinghouses/14/Edit"];
+			foreach(string column in new[] { "ISA02","ISA04","LocationID" }) {
+				stored.Remove(column);
+			}
+			(stored["HasISA02"],stored["HasISA04"],stored["HasLocationID"])=(true,false,true);
+			JsonObject storedClinic=stored["Clinics"]![0]!.AsObject();
+			storedClinic.Remove("LocationID");
+			storedClinic["HasLocationID"]=true;
+			JsonObject storedOther=stored["Clinics"]![1]!.AsObject();
+			storedOther.Remove("LocationID");
+			storedOther["HasLocationID"]=false;
+			(Clearinghouse clearinghouse,List<Clearinghouse> listClinics)=ClearinghouseCalls.GetEdit(14);
+			const string MARK=ClearinghouseCalls.PasswordNotTold;
+			CollectionAssert.AreEqual(new[] { MARK,"",MARK,MARK,"" },new[] { clearinghouse.ISA02,clearinghouse.ISA04,clearinghouse.LocationID,listClinics[0].LocationID,listClinics[1].LocationID });
+			List<JsonObject> listBodies=ServeClearinghouse();
+			void Save(string description,(string typed,bool isCleared) isa02,(string typed,bool isCleared) location,(string typed,bool isCleared) locationClinic) {
+				(Clearinghouse clearinghouseOld,List<Clearinghouse> listClinicsOld)=ClearinghouseCalls.GetEdit(14);
+				Clearinghouse clearinghouseNew=clearinghouseOld.Copy();
+				List<Clearinghouse> listClinicsNew=listClinicsOld.ConvertAll(x => x.Copy());
+				clearinghouseNew.Description=description;
+				clearinghouseNew.ISA02=ClearinghouseCalls.GetPasswordEntered(isa02.typed,clearinghouseOld.ISA02,null,isClinic:false,isa02.isCleared);
+				clearinghouseNew.LocationID=ClearinghouseCalls.GetPasswordEntered(location.typed,clearinghouseOld.LocationID,null,isClinic:false,location.isCleared);
+				listClinicsNew[0].LocationID=ClearinghouseCalls.GetPasswordEntered(locationClinic.typed,listClinicsOld[0].LocationID,clearinghouseNew.LocationID,isClinic:true,locationClinic.isCleared);
+				ClearinghouseCalls.Save(clearinghouseNew,clearinghouseOld,listClinicsNew,listClinicsOld,isNew:false);
+			}
+			Save("Example Clearinghouse",("",false),("",false),("",false));
+			Assert.AreEqual(0,listBodies.Count,"Nothing changed, nothing sent.");
+			Save("Another name",("",false),("",false),("",false));
+			Assert.IsTrue(new[] { "ISA02","ISA04","LocationID" }.All(x => !listBodies[0].ToJsonString().Contains(x)));
+			Save("Example Clearinghouse",("SAMPLE",false),("",true),("Sample-2",false));
+			Assert.AreEqual(("SAMPLE","","Sample-2"),((string?)listBodies[1]["ISA02"],(string?)listBodies[1]["LocationID"],(string?)listBodies[1]["Clinics"]![0]!["LocationID"]));
+			Assert.IsFalse(listBodies[1].ContainsKey("ISA04") || listBodies[1]["Clinics"]![1]!.AsObject().ContainsKey("LocationID"));
+			Assert.IsTrue(listBodies.All(x => !x.ToJsonString().Contains("u0001")),"The mark is never sent.");
+			//Neither the text nor whether there is one: that is no empty value
+			stored.Remove("HasISA04");
+			Assert.Throws<ApiException>(() => ClearinghouseCalls.GetEdit(14));
+		}
+
+		///<summary>Another connection was chosen, and what is stored for the one before is not used for it.</summary>
+		[TestMethod]
+		public void EditClearinghouse_WhatHasToBeEnteredAgain_IsSaidByItsName() {
+			ServeStoredClearinghouse();
+			_kit.Lists.Serve(ApiOperations.SaveClearinghouse,call => throw new FakeSetupListsApi.Refusal(409,"secret_needed_again","Enter them again.",x => x["errors"]=new JsonArray(
+				new[] { "Password","ISA02","LocationID.1","Password.1","Password.2" }.Select(y => (JsonNode?)new JsonObject { ["field"]=y,["message"]="needed again" }).ToArray())));
+			(Clearinghouse clearinghouseOld,List<Clearinghouse> listClinicsOld)=ClearinghouseCalls.GetEdit(14);
+			Clearinghouse clearinghouse=clearinghouseOld.Copy();
+			clearinghouse.CommBridge=EclaimsCommBridge.EDS;
+			ApiException ex=Assert.Throws<ApiException>(() => ClearinghouseCalls.Save(clearinghouse,clearinghouseOld,listClinicsOld.ConvertAll(x => x.Copy()),listClinicsOld,isNew:false));
+			string text=ClearinghouseCalls.GetTextNeededAgain(ex,"Location ID",x => x==1,x => "North");
+			StringAssert.EndsWith(text,"\r\n- Password\r\n- ISA02\r\n- Location ID, North\r\n- Password, North\r\n- Password, a clinic that you can't open\r\n\r\nSomebody who works in all clinics has to make this change.");
+			Assert.IsFalse(ClearinghouseCalls.GetTextNeededAgain(ex,"Location ID",x => true,x => "North").Contains("Somebody"));
+			Assert.AreEqual("",ClearinghouseCalls.GetTextNeededAgain(new ApiException("saveClearinghouse",409,"in_use","",""),"Location ID",x => true,x => "North"));
+		}
+
 		///<summary>The list of clearinghouses: every page, only the clinics' rows; a refusal is not "no clinic has its own".</summary>
 		[TestMethod]
 		public void Clearinghouses_TheClinicsRowsAreRead_InPages() {
