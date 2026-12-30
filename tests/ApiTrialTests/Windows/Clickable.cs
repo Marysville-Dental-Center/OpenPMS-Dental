@@ -220,6 +220,27 @@ namespace ApiTrialTests.Windows {
 
 		///<summary>Adds a word to one harmless text, as somebody would who corrects a record. "" as the name when the window has none.</summary>
 		public static (string name,string before,string after) ChangeText(Control root) {
+			(string name,string before,string after) changed=ChangeTextOrAmount(root);
+			if(changed.name!="") {
+				return changed;
+			}
+			//Of a window of settings: a whole number, else the next entry of a list.
+			foreach(ValidNum validNum in Ui.AllControls(root).OfType<ValidNum>().Where(x => x.Visible && x.Enabled && !x.ReadOnly && x.Name!="")) {
+				if(!int.TryParse(validNum.Text,out int number)) {
+					continue;
+				}
+				string before=CleanText(validNum.Text);
+				validNum.Focus();
+				validNum.Text=(number+1).ToString();
+				if(validNum.IsValid()) {
+					return (validNum.Name,before,CleanText(validNum.Text));
+				}
+				validNum.Text=before;
+			}
+			return ("","","");
+		}
+
+		private static (string name,string before,string after) ChangeTextOrAmount(Control root) {
 			ShowFirstTabs(root);
 			List<(string name,Func<string> get,Action<string> set,int maxLength)> listTexts=FindTexts(root).Where(x => x.name!="" && !_regexNotText.IsMatch(x.name)).ToList();
 			foreach(Regex regex in _arrayRegexText) {
@@ -287,9 +308,13 @@ namespace ApiTrialTests.Windows {
 
 		///<summary>By the field in which Windows Forms keeps the event's key.</summary>
 		private static bool IsHandled(Control control,string field) {
+			return GetHandler(control,field)!=null;
+		}
+
+		private static Delegate? GetHandler(Control control,string field) {
 			System.Reflection.BindingFlags bindingFlags=System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.Static;
 			object? key=typeof(Control).GetField(field,bindingFlags)?.GetValue(null);
-			return key!=null && ((System.ComponentModel.EventHandlerList)typeof(System.ComponentModel.Component).GetProperty("Events",bindingFlags)!.GetValue(control)!)[key]!=null;
+			return key==null ? null : ((System.ComponentModel.EventHandlerList)typeof(System.ComponentModel.Component).GetProperty("Events",bindingFlags)!.GetValue(control)!)[key];
 		}
 
 		///<summary>Those that are shown and on.</summary>
@@ -458,6 +483,8 @@ namespace ApiTrialTests.Windows {
 		public static List<(string window,string name,string value)> Typed=new List<(string window,string name,string value)>();
 		///<summary>As a value of typed.tsv: the button is pressed, and in the list that opens the first row is chosen.</summary>
 		public const string PICK="pick";
+		///<summary>As a value of typed.tsv: the button is pressed, and what it asks answered with Yes.</summary>
+		public const string PRESS="press";
 
 		///<summary>Puts one value of typed.tsv into the control. Null when the window does not show it, or it does not take the value; else what it showed before and shows now.</summary>
 		public static (string before,string after)? Type(Control root,string name,string value) {
@@ -516,6 +543,9 @@ namespace ApiTrialTests.Windows {
 					return null;
 			}
 			(Ui.GetField(control,"SelectionChangeCommitted") as EventHandler)?.Invoke(control,EventArgs.Empty);//as the mouse does; setting it from code does not say so
+			if(control is Control controlClicked && (control is OpenPmsDental.UI.CheckBox || control is System.Windows.Forms.CheckBox || control is RadioButton)) {
+				(GetHandler(controlClicked,"s_clickEvent") as EventHandler)?.Invoke(control,EventArgs.Empty);
+			}
 			return (before??"",ReadText(root,name)??"");
 		}
 
@@ -615,33 +645,39 @@ namespace ApiTrialTests.Windows {
 			return dictShown;
 		}
 
-		///<summary>In a list to choose from: a row that is not the one chosen already, the first one for a list without a choice. False when there is none.</summary>
-		public static bool ChooseOther(Control root) {
+		///<summary>In a list to choose from: this row, the last one when it has fewer. False when there is none.</summary>
+		public static bool ChooseRow(Control root,int row) {
 			foreach(Control control in Ui.AllControls(root).Where(x => x.Visible && x.Enabled).ToList()) {
 				if(control is GridOD gridOD && gridOD.ListGridRows.Count>0 && gridOD.SelectionMode!=OpenPmsDental.UI.GridSelectionMode.None) {
-					SelectRow(gridOD,gridOD.GetSelectedIndex()==0 && gridOD.ListGridRows.Count>1 ? 1 : 0);
+					SelectRow(gridOD,Math.Min(row,gridOD.ListGridRows.Count-1));
 					return true;
 				}
 				if(control is OpenPmsDental.UI.ListBox listBox && listBox.Items.Count>0) {
-					listBox.SelectedIndex=listBox.SelectedIndex==0 && listBox.Items.Count>1 ? 1 : 0;
+					listBox.SelectedIndex=Math.Min(row,listBox.Items.Count-1);
 					return true;
 				}
 				if(control is ElementHost elementHost && elementHost.Child!=null) {
 					foreach(System.Windows.DependencyObject dependencyObject in GetWpf(elementHost.Child).ToList()) {
 						if(dependencyObject is WpfControls.UI.Grid grid && grid.ListGridRows.Count>0 && grid.SelectionMode!=WpfControls.UI.GridSelectionMode.None) {
-							int row=grid.GetSelectedIndex()==0 && grid.ListGridRows.Count>1 ? 1 : 0;
-							grid.SetSelected(row,true);
-							Raise(grid,"CellClick",new WpfControls.UI.GridClickEventArgs(0,row,System.Windows.Input.MouseButton.Left));
+							int rowWpf=Math.Min(row,grid.ListGridRows.Count-1);
+							grid.SetSelected(rowWpf,true);
+							Raise(grid,"CellClick",new WpfControls.UI.GridClickEventArgs(0,rowWpf,System.Windows.Input.MouseButton.Left));
 							return true;
 						}
 						if(dependencyObject is WpfControls.UI.ListBox listBoxWpf && listBoxWpf.Items.Count>0) {
-							listBoxWpf.SelectedIndex=listBoxWpf.SelectedIndex==0 && listBoxWpf.Items.Count>1 ? 1 : 0;
+							listBoxWpf.SelectedIndex=Math.Min(row,listBoxWpf.Items.Count-1);
 							return true;
 						}
 					}
 				}
 			}
 			return false;
+		}
+
+		///<summary>The same words, or the same number or day written in another way.</summary>
+		public static bool IsSame(string? shown,string after) {
+			return shown==after || (double.TryParse(shown,out double numberShown) && double.TryParse(after,out double number) && numberShown==number)
+				|| (DateTime.TryParse(shown,out DateTime dateShown) && DateTime.TryParse(after,out DateTime date) && dateShown==date);
 		}
 
 		///<summary>What stands in the window's other boxes, by which one record is told from another.</summary>

@@ -65,6 +65,8 @@ namespace ApiTrialTests.Windows {
 
 	public sealed class CrawlJournal {
 		public const string FILE="windows-journal.jsonl";
+		///<summary>How the error of a window begins that still says it is loading when it is judged.</summary>
+		public const string NOT_LOADED="Not loaded: ";
 		public const string KEPT="kept";
 		///<summary>Whoever puts a file of this name beside the journal ends the run after the press that is going on. The next run goes on after it.</summary>
 		public const string FILE_STOP="windows-stop";

@@ -344,11 +344,17 @@ namespace ApiTrialTests.Windows {
 			return path;
 		}
 
-		public bool IsGood => Ended=="" && Words=="" && Rows.All(x => x.Verdict==WindowVerdict.Works);
+		///<summary>The windows that still said they were loading when they were judged: what they hold was not seen.</summary>
+		public List<string> NotLoaded => Rows.Where(x => x.ErrorsOpening.Concat(x.ErrorsInside).Any(y => y.Contains(CrawlJournal.NOT_LOADED,StringComparison.Ordinal))).Select(x => x.Name).OrderBy(x => x,StringComparer.Ordinal).ToList();
+		///<summary>More of them, and it is the run that is wrong: nothing of it counts.</summary>
+		private const int MAX_NOT_LOADED=5;
+
+		public bool IsGood => Ended=="" && Words=="" && NotLoaded.Count<=MAX_NOT_LOADED && Rows.All(x => x.Verdict==WindowVerdict.Works);
 
 		public override string ToString() {
 			return "API trial, Windows: "+string.Join(", ",Rows.GroupBy(x => x.Verdict).OrderBy(x => x.Key).Select(x => x.Count().ToString(CultureInfo.InvariantCulture)+" "+x.First().VerdictText))
-				+(Ended=="" ? "" : "; ended before the end: "+Ended)+": "+(IsGood ? "GOOD" : "NOT GOOD");
+				+(Ended=="" ? "" : "; ended before the end: "+Ended)+(NotLoaded.Count==0 ? "" : "; still loading when judged: "+string.Join(", ",NotLoaded))
+				+(NotLoaded.Count<=MAX_NOT_LOADED ? "" : "; so many that THIS RUN PROVES NOTHING")+": "+(IsGood ? "GOOD" : "NOT GOOD");
 		}
 		#endregion The table
 	}

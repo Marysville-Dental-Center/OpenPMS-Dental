@@ -1,5 +1,5 @@
 # What the complete run (docs/specs/complete-run.md) puts into a window before its Save, for one that saves nothing, or only says what is missing, until it has just that: the window, the control, the value.
-# The first value that changed something is compared when the window is opened again. #n: the row of a list, from 0. other: the other mark of a box. pick: the button is pressed, and in the list that opens the first row is chosen.
+# The first value that changed something is compared when the window is opened again. #n: the row of a list, from 0. other: the other mark of a box. pick: the button is pressed, and in the list that opens the first row is chosen. press: the button is pressed.
 # name[Heading]: the cell of a grid's first row. {today}, {yesterday}, {nextmonth}: a day; {word}: a made-up word; {=name}: what another box shows.
 FormInsPlan	textSubscriberID	T{word}
 FormInsAdj	textInsUsed	12.34
@@ -37,7 +37,10 @@ FormTimeAdjustEdit	textHours	1:30
 FrmUserSetting	textLogOffAfterMinutes	33
 FormTaskOptions	checkCollapsed	other
 FormEbillSetup	checkIncludeAdjust	other
-FormPayment	textAmount	{=textSplitTotal}
+FormPayment	textNote	{word}
+FormPayment	checkPayTypeNone	off
+FormPayment	butClear	press
+FormPayment	textAmount	25.00
 FormPayment	listPayType	#0
 FormJournalEntryEdit	textDebit	12.34
 FormPayPlanDynamic	textPeriodPayment	25.00
