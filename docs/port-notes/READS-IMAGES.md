@@ -406,7 +406,7 @@ B1 to B4 are fixed in the program, each with its test. B5 to B8 end with the mov
 ## 14. Not read
 
 The service's code. Plug-ins' hooks. The bridges to other imaging programs, the scanner's and camera's vendor code. The windows that make statements, claims and treatment plans as sheets. `SheetFiller` only for what it takes, not field by field. How many questions a new sheet asks was not counted, and no size was measured.
-EOB and amendment images (`FormImages`) belong to payments and to the EHR windows.
+EOB and amendment images (`FormImages`) are read through the API as [part P9 of READS-PAYMENTS](READS-PAYMENTS.md#p9-the-eob-and-amendment-window) describes.
 
 # Part 4. The Images module, built
 

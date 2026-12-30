@@ -307,6 +307,7 @@ INSERT INTO claimproc (ClaimProcNum,ProcNum,ClaimNum,PatNum,ProvNum,FeeBilled,In
   (8000329,8000128,8000328,8000321,1,500,0,2,0,@plan,8000321,CURDATE() - INTERVAL 8 DAY,CURDATE() - INTERVAL 8 DAY,6000001,0),
   (8000330,8000129,8000329,8000322,1,46,0,0,0,@plan,8000322,CURDATE() - INTERVAL 12 DAY,CURDATE() - INTERVAL 12 DAY,6000003,0);
 INSERT INTO eobattach (EobAttachNum,ClaimPaymentNum,DateTCreated,FileName) VALUES (8000321,8000322,CURDATE(),'sample.jpg');
+INSERT INTO eobattach (EobAttachNum,ClaimNumPreAuth,DateTCreated,FileName) VALUES (8000322,8000328,CURDATE() - INTERVAL 1 DAY,'estimate.pdf'),(8000323,8000328,CURDATE() - INTERVAL 2 DAY,'first.pdf');
 INSERT INTO deposit (DepositNum,DateDeposit,BankAccountInfo,Amount,Memo,Batch,DepositAccountNum) VALUES
   (8000321,CURDATE() - INTERVAL 6 DAY,'Example Bank 555',60.2,'','A1',8000005),
   (8000322,CURDATE() - INTERVAL 3 DAY,'Example Bank 555',103,'Sample memo','B1',0),
@@ -556,7 +557,7 @@ INSERT INTO deposit (DepositNum,DateDeposit,BankAccountInfo,Amount,Memo,Batch,De
 				ApiOperations.GetSupplyMaterials,ApiOperations.ListSupplyProcPendingsShown,ApiOperations.ListDispSuppliesShown,ApiOperations.ListAccountChoices,
 				ApiOperations.GetAccountRegister,ApiOperations.GetNextCheckNumber,ApiOperations.GetTransactionEdit,ApiOperations.GetTransactionInvoice,ApiOperations.ListReconcilesShown,ApiOperations.GetReconcileEdit,
 				ApiOperations.GetClockEventTimecard,ApiOperations.ListTimeCardsManaged,ApiOperations.ListClockStates,ApiRowTables.Get<ClockEvent>().List!,
-				ApiRowTables.Get<RefAttach>().List!,ApiRowTables.Get<SigMessage>().List!,ApiOperations.ListPatientsForDemandForce,ApiOperations.ListTrophyFoldersInUse,ApiOperations.GetEmailMessage,ApiOperations.ListEmailAttaches,ApiOperations.ListCreditCards,ApiRowTables.Get<Appointment>().List!,ApiRowTables.Get<OpenPmsDentalBusiness.Recall>().List!,//MessageReadTests, AppointmentListsRestTests
+				ApiRowTables.Get<EobAttach>().Get!,ApiRowTables.Get<RefAttach>().List!,ApiRowTables.Get<SigMessage>().List!,ApiOperations.ListPatientsForDemandForce,ApiOperations.ListTrophyFoldersInUse,ApiOperations.GetEmailMessage,ApiOperations.ListEmailAttaches,ApiOperations.ListCreditCards,ApiRowTables.Get<Appointment>().List!,ApiRowTables.Get<OpenPmsDentalBusiness.Recall>().List!,//MessageReadTests, AppointmentListsRestTests
 				ApiOperations.GetAccountModule };//the last is only timed
 			//The reports' answers: BPROCTests, ReportsByApi*DbTests; that the windows ask the service and show its answer is tried here with Adjustments and Referred Procedure Tracking
 			string[] arrayReportsElsewhere=ReportReads.Get().Select(x => x.Name).Where(x => x!=ReportReads.ADJUSTMENTS && x!=ReportReads.REFERRED).ToArray();

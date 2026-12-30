@@ -869,7 +869,14 @@ namespace OpenPmsDental {
 		///ImageDelete is missing or the EOBs could not be deleted (each with a message), or the user cancelled. Same checks and messages as the Delete button of FormClaimEdit (which asks for ImageDelete before its own confirmation), translated under
 		///FormClaimEdit so they read the same everywhere.</summary>
 		public static bool TryDeletePreAuthEobs(Claim claim) {
-			List<EobAttach> listEobAttaches=EobAttaches.GetForClaimDelete(claim);
+			List<EobAttach> listEobAttaches;
+			try {
+				listEobAttaches=EobAttaches.GetForClaimDelete(claim);
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+				MessageBox.Show(ex.Message);
+				return false;
+			}
 			if(listEobAttaches.Count==0) {
 				return true;
 			}

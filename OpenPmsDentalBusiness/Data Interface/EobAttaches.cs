@@ -19,6 +19,9 @@ namespace OpenPmsDentalBusiness{
 			if(claimPaymentNum<=0) {
 				return new List<EobAttach>();
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Images)) {//READS-PAYMENTS
+				return Api.Rows.ApiRows.List(new Api.Rows.EobAttachFilter { ClaimPaymentNum=claimPaymentNum }).OrderBy(x => x.DateTCreated).ThenBy(x => x.EobAttachNum).ToList();
+			}
 			string command="SELECT * FROM eobattach WHERE ClaimPaymentNum="+POut.Long(claimPaymentNum)+" "
 				+"ORDER BY DateTCreated";
 			return Crud.EobAttachCrud.SelectMany(command);
@@ -31,6 +34,9 @@ namespace OpenPmsDentalBusiness{
 			}
 			if(claimNumPreAuth<=0) {
 				return new List<EobAttach>();
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Images)) {//READS-PAYMENTS
+				return Api.Rows.ApiRows.List(new Api.Rows.EobAttachFilter { ClaimNumPreAuth=claimNumPreAuth }).OrderBy(x => x.DateTCreated).ThenBy(x => x.EobAttachNum).ToList();
 			}
 			string command="SELECT * FROM eobattach WHERE ClaimNumPreAuth="+POut.Long(claimNumPreAuth)+" "
 				+"ORDER BY DateTCreated";
@@ -63,13 +69,25 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<EobAttach>(MethodBase.GetCurrentMethod(),eobAttachNum);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Images)) {//READS-PAYMENTS
+				return eobAttachNum==0 ? null : Api.Rows.ApiRows.Get<EobAttach>(eobAttachNum);
+			}
 			return Crud.EobAttachCrud.SelectOne(eobAttachNum);
+		}
+
+		///<summary>READS-PAYMENTS: the EOB's file from the OpenPMS API, waited for. Empty when there is none.</summary>
+		public static byte[] ReadFile(long eobAttachNum) {
+			return ImageFiles.ReadFile(Api.ApiOperations.GetEobFile,"EobAttachNum",eobAttachNum);
 		}
 
 		///<summary>Returns the filepath of the eobattach if using AtoZfolder. If storing files in DB or third party storage, saves eobattach to local temp file and returns its filepath.
 		///Empty string if not found. This is used by the API Team, please notify before modifying.</summary>
 		public static string GetPath(long eobAttachNum) {
 			EobAttach eobAttach=EobAttaches.GetOne(eobAttachNum);
+			if(ImageFiles.IsOn) {//READS-PAYMENTS: a copy, wherever the practice keeps the file
+				byte[] arrayBytesRead=eobAttach==null ? Array.Empty<byte>() : ReadFile(eobAttachNum);
+				return arrayBytesRead.Length==0 ? "" : ImageFiles.WriteCopy(arrayBytesRead,eobAttach.FileName);
+			}
 			string fileExt=Path.GetExtension(eobAttach.FileName);
 			string eobFolderPath=ImageStore.GetEobFolder();
 			string filePath;
@@ -101,6 +119,9 @@ namespace OpenPmsDentalBusiness{
 			if(claimPaymentNum<=0) {
 				return false;
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Images)) {//READS-PAYMENTS
+				return Refresh(claimPaymentNum).Count>0;
+			}
 			string command="SELECT COUNT(*) FROM eobattach WHERE ClaimPaymentNum="+POut.Long(claimPaymentNum);
 			if(Db.GetScalar(command)=="0") {
 				return false;
@@ -115,6 +136,9 @@ namespace OpenPmsDentalBusiness{
 			}
 			if(claimNumPreAuth<=0) {
 				return false;
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Images)) {//READS-PAYMENTS
+				return RefreshForPreAuth(claimNumPreAuth).Count>0;
 			}
 			string command="SELECT COUNT(*) FROM eobattach WHERE ClaimNumPreAuth="+POut.Long(claimNumPreAuth);
 			if(Db.GetScalar(command)=="0") {

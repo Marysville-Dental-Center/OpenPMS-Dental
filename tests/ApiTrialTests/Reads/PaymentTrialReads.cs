@@ -13,6 +13,7 @@ using CodeBase;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.Ledger;
+using OpenPmsDentalBusiness.Api.Rows;
 using OpenPmsDentalBusiness.Api.SetupLists;
 using DbAccountEntry=OpenPmsDentalBusiness.AccountEntry;
 using DbAdjustment=OpenPmsDentalBusiness.Adjustment;
@@ -37,10 +38,13 @@ namespace ApiTrialTests.Reads {
 		public const string PORTAL="Portal Payments";
 		public const string CARECREDIT="CareCredit Transactions";
 		public const string INVOICE="Invoice, what can be put on it";
+		public const string EOBS="EOBs of a payment or a preauthorization";
+		public const string EOB="One EOB";
 		private const string TABLE=ReadResult.NAME+".";
 		///<summary>For a patient whose row is gone no window opens.</summary>
 		private const string OF_PATIENT=" IN (SELECT PatNum FROM patient) ";
 		private static readonly EnumPermType[] _arrayRightsAccount={ EnumPermType.AccountModule };
+		private static readonly EnumPermType[] _arrayRightsEobs={ EnumPermType.ClaimView };
 		private static readonly EnumPermType[] _arrayRightsNew={ EnumPermType.AccountModule,EnumPermType.PaymentCreate,EnumPermType.PaymentEdit,EnumPermType.SplitCreatePastLockDate };
 		private static readonly EnumPermType[] _arrayRightsPayment=_arrayRightsNew.Concat(new[] { EnumPermType.ChartModule,EnumPermType.TPModule,EnumPermType.AppointmentsModule }).ToArray();
 		private static readonly EnumPermType[] _arrayRightsCharges=_arrayRightsPayment.Concat(new[] { EnumPermType.AdjustmentCreate,EnumPermType.PayPlanEdit }).ToArray();
@@ -62,7 +66,34 @@ namespace ApiTrialTests.Reads {
 			yield return new ReadTrial(CARECREDIT) { Operations=new[] { ApiOperations.ListCareCreditResponses },Rights=_arrayRightsAccount,Cases=GetCareCreditCases };
 			yield return new ReadTrial(INVOICE) { Operations=new[] { ApiOperations.ListInvoiceChoices },Rights=_arrayRightsAccount,Cases=x => x.GetNums("SELECT SuperFamily FROM patient WHERE SuperFamily!=0 AND HasSuperBilling=1"
 				+" AND PatNum=Guarantor AND PatStatus!="+(int)PatientStatus.Deleted+" GROUP BY SuperFamily ORDER BY COUNT(*) DESC,SuperFamily LIMIT 3").Select(MakeInvoiceCase) };
+			ApiRowTable apiRowTable=ApiRowTables.Get<EobAttach>();
+			yield return new ReadTrial(EOBS) { Covers=new[] { "EobAttaches.Refresh","EobAttaches.RefreshForPreAuth","EobAttaches.Exists","EobAttaches.ExistsForPreAuth" },Operations=new[] { apiRowTable.List! },
+				Rights=_arrayRightsEobs,Cases=x => x.GetNums("SELECT ClaimPaymentNum FROM eobattach WHERE ClaimPaymentNum!=0 GROUP BY ClaimPaymentNum ORDER BY COUNT(*) DESC,ClaimPaymentNum DESC LIMIT 5").Select(y => MakeEobsCase(y,0))
+					.Concat(x.GetNums("SELECT ClaimNumPreAuth FROM eobattach WHERE ClaimNumPreAuth!=0 GROUP BY ClaimNumPreAuth ORDER BY COUNT(*) DESC,ClaimNumPreAuth DESC LIMIT 3").Select(y => MakeEobsCase(0,y)))
+					.Concat(x.GetNums("SELECT ClaimPaymentNum FROM claimpayment WHERE NOT EXISTS(SELECT 1 FROM eobattach WHERE eobattach.ClaimPaymentNum=claimpayment.ClaimPaymentNum) ORDER BY ClaimPaymentNum DESC LIMIT 1")
+						.Select(y => MakeEobsCase(y,0))) };
+			yield return new ReadTrial(EOB) { Covers=new[] { "EobAttaches.GetOne" },Operations=new[] { apiRowTable.Get! },Rights=_arrayRightsEobs,
+				Cases=x => x.GetNums("SELECT EobAttachNum FROM eobattach ORDER BY EobAttachNum DESC LIMIT 5").Select(y => new ReadCase("EobAttachNum "+y,() => ShowEobs("",new[] { EobAttaches.GetOne(y) }))) };
 		}
+
+		#region EOBs
+		private static ReadCase MakeEobsCase(long claimPaymentNum,long claimNumPreAuth) {
+			return new ReadCase("ClaimPaymentNum "+claimPaymentNum+", preauthorization "+claimNumPreAuth,() => {
+				DataTable table=MakeTable("Any","Is");
+				table.Rows.Add(claimNumPreAuth>0 ? EobAttaches.ExistsForPreAuth(claimNumPreAuth) : EobAttaches.Exists(claimPaymentNum));
+				return MakeSet(ShowEobs("Files",EobAttaches.RefreshForOwner(claimPaymentNum,claimNumPreAuth)),table);
+			});
+		}
+
+		///<summary>Without the file itself, which no window takes from the row when it reads through the API.</summary>
+		private static DataTable ShowEobs(string name,IEnumerable<EobAttach> listEobAttaches) {
+			DataTable table=MakeTable(name,"EobAttachNum","ClaimPaymentNum","ClaimNumPreAuth","DateTCreated","FileName");
+			foreach(EobAttach eobAttach in listEobAttaches) {
+				table.Rows.Add(eobAttach.EobAttachNum,eobAttach.ClaimPaymentNum,eobAttach.ClaimNumPreAuth,eobAttach.DateTCreated,eobAttach.FileName);
+			}
+			return table;
+		}
+		#endregion EOBs
 
 		#region What both ways share
 		private static JsonObject Send(ApiListQuestion apiListQuestion) {

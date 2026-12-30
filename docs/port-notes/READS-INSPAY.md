@@ -53,7 +53,7 @@ Everything in these windows that is no list of their own (types, clinics, accoun
 
 - `FormClaimPayEditOld` is reached from no button; it stays as it is.
 - Edit Claim, which is opened from both lists, reads as before; it has [its own part](READS-RD6.md).
-- The EOB window (`FormImages`) reads as before.
+- The EOB window (`FormImages`) has [its own part](READS-PAYMENTS.md#p9-the-eob-and-amendment-window).
 
 ## Tests
 

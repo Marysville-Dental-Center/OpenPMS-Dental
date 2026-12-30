@@ -221,6 +221,26 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 			}
 		}
 
+		///<summary>The file of a record that is no document: an EOB, the scan of an amendment. Empty when there is none. It is not kept.</summary>
+		public static byte[] ReadFile(ApiOperation apiOperation,string pathName,long key) {
+			ApiCall apiCall=new ApiCall(apiOperation) { PathValues=ImagesCalls.Path(pathName,key),Timeout=_timeoutFile };
+			try {
+				using MemoryStream memoryStream=new MemoryStream();
+				SetupListCalls.GetSession().SendForFile(apiCall,memoryStream,_bytesInMemory);
+				return memoryStream.ToArray();
+			}
+			catch(ApiException ex) when(ex.Status==404) {
+				return Array.Empty<byte>();
+			}
+		}
+
+		///<summary>A copy of such a file on this computer, in the program's temporary folder; the ending is that of its stored name.</summary>
+		public static string WriteCopy(byte[] arrayBytes,string? fileName) {
+			string path=PrefC.GetRandomTempFile(GetExtension(fileName));
+			File.WriteAllBytes(path,arrayBytes);
+			return path;
+		}
+
 		///<summary>Of a stored name only a plain ending is used.</summary>
 		internal static string GetExtension(string? fileName) {
 			int idx=fileName?.LastIndexOf('.')??-1;

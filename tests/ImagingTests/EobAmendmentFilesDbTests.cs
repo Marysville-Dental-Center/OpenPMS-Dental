@@ -1085,7 +1085,7 @@ namespace ImagingTests {
 			StringAssert.Contains(MethodBody(source,"private bool ConfirmReplaceAmendmentFile()"),"\"This will delete your old file. Proceed?\"");
 			//Delete asks as before; Close returns OK.
 			string delete=MethodBody(source,"private void ToolBarDelete_Click(object sender,EventArgs e)");
-			AssertBefore(delete,"EobAmendmentFiles.IsAuthorizedToDeleteEob(fileEntry)","\"Delete EOB?\"");
+			AssertBefore(delete,"EobAmendmentFiles.IsAuthorizedToDeleteEob(datePayment)","\"Delete EOB?\"");
 			AssertBefore(delete,"\"Delete EOB?\"","EobAmendmentFiles.DeleteEob(fileEntry)");
 			AssertBefore(delete,"\"Delete amendment?\"","SetupListsL.TrySave(() => EobAmendmentFiles.DeleteAmendmentFile(_ehrAmendment));");
 			StringAssert.Contains(MethodBody(source,"private void ToolBarClose_Click(object sender,EventArgs e)"),"DialogResult=DialogResult.OK;");

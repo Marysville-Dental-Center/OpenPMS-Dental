@@ -11,6 +11,7 @@ using CodeBase.Controls;
 using ImagingDeviceManager;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using ApiException=OpenPmsDentalBusiness.Api.ApiException;
 
 namespace OpenPmsDental {
 	///<summary>The EOB and amendment window: the EOBs of a claim payment (Insurance Payment, and Edit Claim) or of a preauthorization (Edit Claim,
@@ -166,6 +167,9 @@ namespace OpenPmsDental {
 					return;
 				}
 				//A temp copy that a Windows program opened stays in the temp folder, as in the old window.
+				if(EobAmendmentFiles.IsReadThroughApi) {
+					File.SetAttributes(filePath,File.GetAttributes(filePath)|FileAttributes.ReadOnly);//changes made to a copy would be lost: the other program says so when somebody saves
+				}
 				ODFileUtils.ProcessStart(filePath);
 			}
 			catch(Exception ex) {
@@ -309,7 +313,17 @@ namespace OpenPmsDental {
 				return;
 			}
 			if(fileEntry.IsEob) {
-				if(!EobAmendmentFiles.IsAuthorizedToDeleteEob(fileEntry)) {
+				DateTime? datePayment=null;
+				try {
+					if(!RunWithCloudProgress(() => datePayment=EobAmendmentFiles.GetDatePayment(fileEntry),Lan.g(this,"Loading..."))) {
+						return;
+					}
+				}
+				catch(ApiException ex) {
+					MessageBox.Show(this,ex.Message);
+					return;
+				}
+				if(!EobAmendmentFiles.IsAuthorizedToDeleteEob(datePayment)) {
 					return;
 				}
 				if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Delete EOB?")) {
@@ -354,6 +368,10 @@ namespace OpenPmsDental {
 				if(!RunWithCloudProgress(() => EobAmendmentFiles.Export(fileEntry,fileName),Lan.g(this,"Downloading..."))) {
 					return;
 				}
+			}
+			catch(ApiException ex) {
+				MessageBox.Show(this,ex.Message);
+				return;
 			}
 			catch(Exception ex) {
 				MessageBox.Show(Lan.g(this,"Unable to export file, May be in use")+": "+ex.Message+": "+fileName);
@@ -796,7 +814,19 @@ namespace OpenPmsDental {
 
 		///<summary>Refills the list from the database (EOBs) or from the amendment, with nothing selected.</summary>
 		private void FillList() {
-			_listFileEntries=EobAmendmentFiles.GetFileEntries(_mode,ClaimPaymentNum,ClaimNumPreAuth,_ehrAmendment);
+			if(EobAmendmentFiles.IsReadThroughApi) {
+				List<EobAmendmentFiles.FileEntry> listFileEntries=new List<EobAmendmentFiles.FileEntry>();
+				try {
+					RunWithCloudProgress(() => listFileEntries=EobAmendmentFiles.GetFileEntries(_mode,ClaimPaymentNum,ClaimNumPreAuth,_ehrAmendment),Lan.g(this,"Loading..."));
+				}
+				catch(ApiException ex) {
+					MessageBox.Show(this,ex.Message);
+				}
+				_listFileEntries=listFileEntries;
+			}
+			else {
+				_listFileEntries=EobAmendmentFiles.GetFileEntries(_mode,ClaimPaymentNum,ClaimNumPreAuth,_ehrAmendment);
+			}
 			listFiles.Items.Clear();
 			for(int i=0;i<_listFileEntries.Count;i++) {
 				listFiles.Items.Add(_listFileEntries[i].FileName,_listFileEntries[i]);
@@ -883,6 +913,10 @@ namespace OpenPmsDental {
 					return;
 				}
 			}
+			catch(ApiException ex) {
+				MessageBox.Show(this,ex.Message);
+				return;
+			}
 			catch(Exception ex) {
 				MessageBox.Show(ImagesInDatabase.GetTextNotSaved(ex,fileEntry.FileName,Lan.g(this,"File not found")+": "+fileEntry.FileName));
 				return;
@@ -914,11 +948,11 @@ namespace OpenPmsDental {
 			}
 		}
 
-		///<summary>Runs a read (a download for the viewer, the double-click open or an export), inside a progress window with cloud storage, so it
+		///<summary>Runs a read (a download for the viewer, the double-click open or an export), inside a progress window with cloud storage or through the OpenPMS API, so it
 		///shows progress, as in the Imaging module. The user may cancel it: nothing stored changes. False if the user cancelled. Exceptions from the
 		///action are thrown here. Writes use RunWriteWithCloudProgress.</summary>
 		private bool RunWithCloudProgress(Action action,string startingMessage) {
-			if(!CloudStorage.IsCloudStorage) {
+			if(!CloudStorage.IsCloudStorage && !EobAmendmentFiles.IsReadThroughApi) {
 				action();
 				return true;
 			}

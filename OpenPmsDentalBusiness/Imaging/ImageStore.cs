@@ -2217,11 +2217,21 @@ namespace OpenPmsDentalBusiness {
 		///<summary>Whether the signed-in user may delete this EOB in the EOB window, with the usual message when not. Of an insurance payment, which stays: Insurance Payment Edit for
 		///the date of the payment (owner, 2026-12-24). A preauthorization's is not asked here.</summary>
 		public static bool IsAuthorizedToDeleteEob(FileEntry fileEntry,bool suppressMessage=false) {
+			return IsAuthorizedToDeleteEob(GetDatePayment(fileEntry),suppressMessage);
+		}
+
+		public static bool IsAuthorizedToDeleteEob(DateTime? datePayment,bool suppressMessage=false) {
+			return datePayment==null || Security.IsAuthorized(EnumPermType.InsPayEdit,datePayment.Value,suppressMessage);
+		}
+
+		///<summary>For IsAuthorizedToDeleteEob: the date of the insurance payment that the EOB is of. Null for a preauthorization's, and for one that is gone. Reads only.</summary>
+		public static DateTime? GetDatePayment(FileEntry fileEntry) {
 			EobAttach eobAttach=EobAttaches.GetOne(fileEntry.EobAttachNum);
 			if(eobAttach==null || eobAttach.ClaimPaymentNum<=0) {
-				return true;
+				return null;
 			}
-			return Security.IsAuthorized(EnumPermType.InsPayEdit,ClaimPayments.GetOne(eobAttach.ClaimPaymentNum)?.CheckDate??DateTime.MinValue,suppressMessage);
+			ClaimPayment claimPayment=IsReadThroughApi ? Api.Rows.ApiRows.Get<ClaimPayment>(eobAttach.ClaimPaymentNum) : ClaimPayments.GetOne(eobAttach.ClaimPaymentNum);
+			return claimPayment?.CheckDate??DateTime.MinValue;
 		}
 
 		///<summary>Deletes the EOB's file and its row (ImageStore.DeleteEobAttach). A preauthorization EOB logs ImageDelete, an insurance payment's InsPayEdit (owner, 2026-12-24).
@@ -2253,6 +2263,19 @@ namespace OpenPmsDentalBusiness {
 		///stored file is not held open while it shows and can be deleted or replaced. localPathCloud is the file just imported, with cloud storage,
 		///so it is not downloaded again. Throws an ApplicationException when the file is missing or cannot be read.</summary>
 		public static Bitmap OpenImage(FileEntry fileEntry,string localPathCloud="") {
+			if(IsReadThroughApi) {
+				if(!ImageStore.HasImageExtension(fileEntry.FileName)) {
+					return null;
+				}
+				byte[] arrayBytesRead=ReadFile(fileEntry);
+				try {
+					using Bitmap bitmapRead=PictureFile.Open(arrayBytesRead);
+					return new Bitmap(bitmapRead);
+				}
+				catch(Exception ex) {
+					throw new ApplicationException(Lans.g("ImageStore","File could not be opened:")+" "+fileEntry.FileName,ex);
+				}
+			}
 			Bitmap bitmap;
 			if(fileEntry.IsEob) {
 				bitmap=ImageStore.OpenImagesEob(GetEobAttach(fileEntry),localPathCloud??"")[0];
@@ -2274,6 +2297,14 @@ namespace OpenPmsDentalBusiness {
 		///ApplicationException when there is no file.</summary>
 		public static string GetLocalPath(FileEntry fileEntry,out bool isTempCopy,string localPathCloud="") {
 			isTempCopy=false;
+			if(IsReadThroughApi) {
+				if(!string.IsNullOrEmpty(localPathCloud) && File.Exists(localPathCloud)) {
+					return localPathCloud;
+				}
+				string pathRead=Api.ImagesArea.ImageFiles.WriteCopy(ReadFile(fileEntry),fileEntry.FileName);
+				isTempCopy=true;
+				return pathRead;
+			}
 			string folder;
 			string fileName;
 			string rawBase64;
@@ -2339,11 +2370,28 @@ namespace OpenPmsDentalBusiness {
 		///<summary>Saves a copy of the entry's file at saveToPath (ImageStore.ExportEobAttach or ExportAmdAttach): the stored file with an A to Z folder
 		///or cloud storage, the stored bytes with images in the database.</summary>
 		public static void Export(FileEntry fileEntry,string saveToPath) {
+			if(IsReadThroughApi) {
+				File.WriteAllBytes(saveToPath,ReadFile(fileEntry));
+				return;
+			}
 			if(fileEntry.IsEob) {
 				ImageStore.ExportEobAttach(saveToPath,GetEobAttach(fileEntry));
 				return;
 			}
 			ImageStore.ExportAmdAttach(saveToPath,GetEhrAmendment(fileEntry));
+		}
+
+		///<summary>READS-PAYMENTS: the files come from the OpenPMS API (getEobFile, getEhrAmendmentFile), wherever the practice keeps them. It is waited for, so the window reads behind a progress window.</summary>
+		public static bool IsReadThroughApi => Api.ImagesArea.ImageFiles.IsOn;
+
+		///<summary>Throws an ApplicationException when there is no file.</summary>
+		private static byte[] ReadFile(FileEntry fileEntry) {
+			byte[] arrayBytes=fileEntry.IsEob ? EobAttaches.ReadFile(fileEntry.EobAttachNum)
+				: Api.ImagesArea.ImageFiles.ReadFile(Api.ApiOperations.GetEhrAmendmentFile,"EhrAmendmentNum",fileEntry.EhrAmendmentNum);
+			if(arrayBytes.Length==0) {
+				throw new ApplicationException(Lans.g("ImageStore","File not found:")+" "+fileEntry.FileName);
+			}
+			return arrayBytes;
 		}
 
 		///<summary>The EOB's row as it is now. Throws an ApplicationException when another workstation deleted it.</summary>

@@ -4456,7 +4456,13 @@ namespace OpenPmsDental{
 			//25.2: EOBs attached to a preauth are deleted with it (files and rows), which needs ImageDelete.
 			List<EobAttach> listEobAttachesPreAuth=new List<EobAttach>();
 			if(_claim.ClaimType=="PreAuth"){
-				listEobAttachesPreAuth=EobAttaches.RefreshForPreAuth(_claim.ClaimNum);
+				try {
+					listEobAttachesPreAuth=EobAttaches.RefreshForPreAuth(_claim.ClaimNum);
+				}
+				catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+					MessageBox.Show(this,ex.Message);
+					return;
+				}
 				if(listEobAttachesPreAuth.Count>0) {
 					DateTime dateTimeOldestEob=listEobAttachesPreAuth.Min(x => x.DateTCreated);
 					if(!Security.IsAuthorized(EnumPermType.ImageDelete,dateTimeOldestEob,suppressMessage:true)) {

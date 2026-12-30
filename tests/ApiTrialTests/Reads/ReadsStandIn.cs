@@ -22,7 +22,7 @@ using OpenPmsTestsShared;
 namespace ApiTrialTests.Reads {
 	public sealed partial class ReadsStandIn:IDisposable {
 		private const string MARK="reads-stand-in";
-		private static readonly ApiRowTable[] _arrayTables=new[] { ApiRowTables.Get<PatField>(),ApiRowTables.Get<VaccinePat>(),ApiRowTables.Get<VaccineObs>(),ApiRowTables.Get<OpenPmsDentalBusiness.Procedure>(),
+		private static readonly ApiRowTable[] _arrayTables=new[] { ApiRowTables.Get<PatField>(),ApiRowTables.Get<EobAttach>(),ApiRowTables.Get<VaccinePat>(),ApiRowTables.Get<VaccineObs>(),ApiRowTables.Get<OpenPmsDentalBusiness.Procedure>(),
 			ApiRowTables.Get<OpenPmsDentalBusiness.InsPlan>(),ApiRowTables.Get<OpenPmsDentalBusiness.Benefit>(),ApiRowTables.Get<OpenPmsDentalBusiness.InsSub>(),ApiRowTables.Get<OpenPmsDentalBusiness.PatPlan>(),
 			ApiRowTables.Get<OpenPmsDentalBusiness.ClaimProc>(),ApiRowTables.Get<OpenPmsDentalBusiness.InsPending>(),
 			ApiRowTables.Get<SupplyNeeded>(),ApiRowTables.Get<SupplyProcCode>(),ApiRowTables.Get<Equipment>() };

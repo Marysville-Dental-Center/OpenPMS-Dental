@@ -170,6 +170,15 @@ Built, switched off. The design has everything: [api-card-windows.md](../specs/a
 - **A state that the program doesn't know** is in doubt. P7 read it as not done; `CardStates` is the one place for all windows now.
 - **Tests:** `CardWaitTests`, `CardPageTests`, `CardWaitWindowTests`.
 
+### P9: the EOB and amendment window
+
+Built, switched off (area `Images`), with [EobWindowTests](../../tests/OpenPmsApiTests/EobWindowTests.cs). No new operation: the list is `listEobAttaches` by its payment or preauthorization, a file is `getEobFile` or `getEhrAmendmentFile`.
+
+- **The list and each file are waited for** behind the progress window that a practice with cloud storage has today. A refusal, or no answer, is said in the server's words; a file that is missing is said as before.
+- **The files are copies**, wherever the practice keeps them: for the viewer one that is deleted with the window, for another Windows program (double-click) one that is read-only. Today that program opens the stored file itself in a practice with a document folder, and what somebody saves there changes the EOB; with the API it has to be imported as a new one.
+- **Delete** reads the EOB and the date of its payment first, for the right Insurance Payment Edit; the server checks it again.
+- **The same rows and files elsewhere:** the EOB scans of a claim's attachments, and the question before a preauthorization is deleted. Whether a payment or a claim has an EOB comes with the answer of its own window ([READS-INSPAY](READS-INSPAY.md)).
+
 ## Published since
 
 The parts below say what was needed when both were compared. This is what the specification says since (main at `915ce6c`, 2026-12-27), compared with them; where the two differ, this section holds.
