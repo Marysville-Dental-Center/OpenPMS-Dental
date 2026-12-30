@@ -7,6 +7,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json.Nodes;
+using BPROCTests;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.Rows;
@@ -372,7 +373,7 @@ namespace OpenPmsApi.Tests {
 		}
 
 		[TestMethod]
-		public void SavedPlan_SendsWhatChanged_NothingWhenNothingDid_WhichTheWindowLogs() {
+		public void SavedPlan_SendsWhatChanged_NothingWhenNothingDid() {
 			(B.TreatPlan treatPlan,B.TreatPlan treatPlanOld)=_kit.Open(B.TreatPlanStatus.Saved,x => x.DocNum=9);
 			_kit.ServePlan(ApiOperations.UpdateTreatPlan);
 			Assert.IsFalse(TreatPlanSaves.SaveSaved(treatPlan,treatPlanOld));
@@ -441,6 +442,28 @@ namespace OpenPmsApi.Tests {
 			_kit.Api.Documents.Clear();
 			Assert.IsFalse(TreatPlanSaves.DeleteRow(procTPOld),"Gone already.");
 			_kit.AssertRequests("GET /proctps/71");
+		}
+
+		///<summary>The row of a saved plan, saved as it was and deleted when it was gone already: the windows close, and the Audit Trail has no line of what they didn't do. It would go to the database.</summary>
+		[TestMethod]
+		public void SavedRow_NothingDone_LeavesNoLine() {
+			//as the boxes of a window that was not filled have it
+			B.ProcTP procTP=new B.ProcTP { ProcTPNum=71,TreatPlanNum=PLAN,PatNum=5,ProcNumOrig=41,ToothNumTP="",Surf="",ProcCode="",Descript="",Prognosis="",Dx="",ProcAbbr="",FeeAllowed=-1 };
+			WindowRig.Run(() => {
+				foreach(string button in new[] { "butSave_Click","butDelete_Click" }) {
+					using OpenPmsDental.FormProcTPEdit formProcTPEdit=new OpenPmsDental.FormProcTPEdit(procTP,DateTime.Today,false);
+					using(DataConnectionBase.DatabaseGuard.Scope scope=DataConnectionBase.DatabaseGuard.On()) {
+						WindowRig.Call(formProcTPEdit,button);
+						CollectionAssert.AreEqual(new string[0],scope.Refusals,button);
+					}
+					Assert.AreEqual(System.Windows.Forms.DialogResult.OK,formProcTPEdit.DialogResult,button);
+				}
+			});
+			_kit.AssertRequests("GET /proctps/71");//the delete looks whether it is still there
+			string source=ApiAreaTests.ReadSource("OpenPmsDental","Forms","FormTreatPlanEdit.cs");
+			int index=source.IndexOf("if(TreatPlanCalls.IsOn()) {//MA-ROUTE-TP: the API writes the log lines",StringComparison.Ordinal);
+			Assert.IsFalse(source.Substring(index,source.IndexOf("TreatPlans.Update(",index,StringComparison.Ordinal)-index).Contains("MakeLogEntry"));
+			Assert.IsFalse(ApiAreaTests.ReadSource("OpenPmsDental","Forms","FormTPsign.Routed.cs").Contains("MakeLogEntry"));
 		}
 		#endregion Saved plans
 

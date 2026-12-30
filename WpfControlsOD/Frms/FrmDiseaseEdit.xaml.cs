@@ -195,7 +195,7 @@ namespace OpenPmsDental {
 						return;
 					}
 				}
-				if(ClinicalL.TrySaveRow(_disease,diseaseOld,IsNew,EnumPermType.PatProblemListEdit,_disease.PatNum,() => DiseaseDefs.GetName(_disease.DiseaseDefNum)+" edited")) {
+				if(ClinicalL.TrySaveRow(_disease,diseaseOld,IsNew)) {
 					IsDialogOK=true;
 				}
 				return;

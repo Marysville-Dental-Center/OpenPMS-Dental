@@ -159,13 +159,14 @@ Each is a **bug** the move fixes (its number in section 9 of the [design](../spe
 | 56 | A medical lab without a status gets another provider | stays empty | the same | closed: bug 93, found by the [trial](API-TRIAL.md), fixed in the program too |
 | 57 | A vaccine, a manufacturer or a unit of the practice's lists is added, changed or deleted | the other computers are told | the same | closed: bug 127, found by the [trial](API-TRIAL.md), fixed in the program too |
 | 58 | A new prescription, in the chart or in Manage Prescriptions | two lines in the Audit Trail: "CREATED(...)", with the drug and the provider, and "Created prescription." | the first alone | BUG |
+| 59 | Save with nothing changed: an allergy, a problem, a medication, the family's health, a provider's EHR key | a line in the Audit Trail that says that it was edited | no line: nothing was done | BUG |
 
 Bugs 43, 44, 46, 47, 48, 56 and 68 to 73 put a wrong record into a patient's chart, left one out or lost one; they are fixed in the program's direct code too, so they are no difference any more.
 
 Everything else was compared and is the same: rows and their order, defaults, dates (yesterday for what is stopped), questions, permissions and date limits, the refusals' words, the log lines, what an import skips, how eRx results are
 matched, which lab message is older, the counts and texts of the value-set import. Some things are done another way for that:
 
-- **A save that changes nothing** sends nothing, and the window writes the `... edited` line it always wrote.
+- **A save that changes nothing** sends nothing, and the Audit Trail has no line of it (row 59).
 - **A lab order** is read again whole when its window opens, and its save and its delete say which state they mean. When the API does not answer then, the window opens to look at only.
 - **The value sets** are replaced in place, where the program fills a second table and exchanges the two: for a moment the old codes are there beside the new ones, never fewer. What the API says the same call finishes
   is sent once more before anything is shown.

@@ -75,8 +75,19 @@ namespace OpenPmsApi.Tests {
 			B.Allergy allergy=new B.Allergy { PatNum=5,AllergyDefNum=3 };
 			Assert.IsTrue(HealthSaves.SaveRow(allergy,allergy.Copy(),isNew:true));
 			_kit.TakeRequests();
-			Assert.IsFalse(HealthSaves.SaveRow(allergy,allergy.Copy(),isNew:false),"The window then writes the line the program always wrote.");
+			Assert.IsFalse(HealthSaves.SaveRow(allergy,allergy.Copy(),isNew:false));
 			Assert.AreEqual(0,_kit.TakeRequests().Count);
+			//The windows of an allergy, a problem, a medication and the family's health: no line of what nobody changed. It would go to the database.
+			using(DataConnectionBase.DatabaseGuard.Scope scope=DataConnectionBase.DatabaseGuard.On()) {
+				Assert.IsTrue(OpenPmsDental.ClinicalL.TrySaveRow(allergy,allergy.Copy(),isNew:false));
+				CollectionAssert.AreEqual(new string[0],scope.Refusals);
+			}
+			Assert.AreEqual(0,_kit.TakeRequests().Count);
+			string source=ApiAreaTests.ReadSource("OpenPmsDentalBusiness","Data Interface","EhrProvKeys.cs");
+			int index=source.IndexOf("if(ClinicalCalls.IsRouted()) {",StringComparison.Ordinal);
+			string routed=source.Substring(index,source.IndexOf("return \"\";",index,StringComparison.Ordinal)-index);
+			StringAssert.Contains(routed,"HealthSaves.SaveRow(ehrProvKey,");
+			Assert.IsFalse(routed.Contains("MakeLogEntry"));
 		}
 
 		[TestMethod]

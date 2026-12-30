@@ -15,7 +15,7 @@ namespace OpenPmsDentalBusiness.Api.Clinical {
 	public static class HealthSaves {
 		#region Rows
 		///<summary>Saves one row of a window: new, or what differs from the row as it was loaded. The API writes the security log's line of what it stores; false when
-		///nothing differed, so nothing was sent and the window writes the line it always wrote.</summary>
+		///nothing differed, so nothing was sent and there is no line.</summary>
 		public static bool SaveRow<T>(T row,T rowOld,bool isNew) where T:TableBase {
 			ClinicalCalls.IsRouted();//throws when the API cannot be used
 			if(isNew) {

@@ -59,3 +59,5 @@ The patient signs and the copy cannot be made	Value	patient	DateTStamp	#-#-# #:#
 Database Maintenance fixes TreatPlanOrphanedProcTps	Added	treatplan		*		TP 13
 Database Maintenance fixes TreatPlanOrphanedProcTps	Said	said	1	The window's text: Treatment Plans with orphaned proctps fixed: 3*	The window's text: Treatment Plans with orphaned proctps fixed: 2*	TP 13
 The prognosis of an old row of a saved plan is changed	Value	proctp	Discount	0.01	0.005	TP 20
+Sign TP is saved and nobody signed	Added	securitylog		PermType=#,*LogText=Sign TP,*		TP 21
+A saved plan is saved without a change	Added	securitylog		PermType=#,*LogText=Edit TP: *		TP 21

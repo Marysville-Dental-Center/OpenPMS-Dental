@@ -162,9 +162,7 @@ namespace OpenPmsDental {
 			}
 			AllergyCur.StatusIsActive=checkActive.Checked;
 			if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART
-				if(ClinicalL.TrySaveRow(AllergyCur,allergyOld,AllergyCur.IsNew,EnumPermType.PatAllergyListEdit,AllergyCur.PatNum,
-					() => AllergyDefs.GetDescription(AllergyCur.AllergyDefNum)+" edited"))
-				{
+				if(ClinicalL.TrySaveRow(AllergyCur,allergyOld,AllergyCur.IsNew)) {
 					DialogResult=DialogResult.OK;
 				}
 				return;

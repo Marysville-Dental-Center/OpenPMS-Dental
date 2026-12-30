@@ -83,6 +83,7 @@ namespace ApiTrialTests.Actions {
 				Sign(x,DRAWN);
 			},x => SignTp(x,form => Get<SignatureBoxWrapper>(form,BOX_PATIENT).ClearSignature())) { Permission=SIGN },
 			new TrialAction("Sign TP is saved and nobody signed",x => ArrangeSaved(x,0),x => SignTp(x,form => { })) { Permission=SIGN },
+			new TrialAction("A saved plan is saved without a change",x => ArrangeSaved(x,0),x => InSavedPlan(x,form => Press(form,"butSave_Click"))) { Permission=EDIT },
 			new TrialAction("The active plan cannot be signed",ArrangeActive,x => SignTp(x,form => { })) { Permission=EnumPermType.TPModule },
 			#endregion Signed at the desk
 

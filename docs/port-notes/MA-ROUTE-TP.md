@@ -74,11 +74,12 @@ The owner wants the routed area to do what the program does, unless that is a bu
 | 17 | Save TP, a lingual Class V | `L5` | as the other lingual surfaces at `b716e25c` | CLOSED (API), 4: written since, to be read |
 | 18 | Save TP on a computer whose clock is more than a day off | saved with that date | refused, with the reason | BUG 27 |
 | 20 | An amount of a saved plan's row with more than two decimals, stored by an earlier version, when something else of the row is changed | becomes the two decimals that the window shows, though nobody typed one | stays as it is stored | BUG 30, found by the [trial](API-TRIAL.md) |
+| 21 | Save in a saved plan or in one of its rows with nothing changed, Sign TP closed with Save when nobody signed, and a row deleted that is gone already | "Edit TP", "Edit proc", "Sign TP" or "Delete tp proc" in the Audit Trail all the same | no line: nothing was done | BUG |
 
 Everything else was compared and is the same: rows, order, amounts and rounding of Save TP ([field by field](../specs/api-treatment-plans.md#71-as-built-switched-off-ma-route-tp-2026-12-23)), headings, dates of signatures, permissions
 and their date limits, the refusals' words, the log lines of saved plans, their rows and signing, and the audit's result. Four things are done another way for that:
 
-- **A save that changes nothing** of a saved plan or a row, or Sign TP closed with Save and nothing done, sends nothing, and the program writes the line it always wrote ("Edit TP", "Edit proc", "Sign TP").
+- **A save that changes nothing** of a saved plan or a row, or Sign TP closed with Save and nothing done, sends nothing, and the Audit Trail has no line of it (row 21).
 - **A procedure completed or put on an appointment while Edit Treatment Plan is open** is taken off or put on before the plan is saved; the program left that to its next audit, and the API refuses such a list.
 - **"Cannot find saved copy of signed PDF, ..."** is asked before the save, since the signature and its copy are one request; the program asks after the signature is stored. The answer has the same result.
 - **Texts longer than their column** are cut before they are sent, as the database cuts what the program writes.

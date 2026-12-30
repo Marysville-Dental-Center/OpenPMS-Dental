@@ -193,3 +193,4 @@ Two payments of one family at once	Added	securitylog			PermType=16, UserNum=#, L
 Two payments of one family at once	Said	said	1	Closed with: OK; Closed with: OK; Insurance: 0; Payments: 2 of 210; Splits: 3 of 210; *	Closed with: OK; Closed with: OK; Insurance: 0; Message [OK, Cancel]: Remaining amount is negative.  Continue? -> OK; Payments: 2 of 210; Splits: 2 of 210; *	LEDGER 65
 Two payments of one family at once	Value	paysplit	SplitAmt	140	150	LEDGER 65
 A payment beside an insurance payment	Added	securitylog			PermType=16, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Paysplit created with provider DOC, clinic HARBOR, amount 150.00, PatNum=#, CompName=*	LEDGER 47
+An adjustment is saved without a change	Added	securitylog		PermType=#,*LogText=*$*		LEDGER 67

@@ -225,7 +225,7 @@ namespace OpenPmsDentalBusiness.Api.TreatPlansArea {
 		}
 
 		///<summary>Edit Treatment Plan's Save of a saved plan: what the user changed, and the signatures cleared when the user cleared them. Returns false when nothing
-		///changed: nothing is sent, and the log line of the Save, which the program writes all the same, is the caller's. Throws ApiException, with the program's message when the plan was deleted, signed or cleared since the window read it.</summary>
+		///changed: nothing is sent, and there is no line. Throws ApiException, with the program's message when the plan was deleted, signed or cleared since the window read it.</summary>
 		public static bool SaveSaved(TreatPlan treatPlan,TreatPlan treatPlanOld) {
 			ApiOperation apiOperation=ApiOperations.UpdateTreatPlan;
 			List<ApiRowField> listChanged=ApiRowTables.Get<TreatPlan>().Fields.Where(x => x.Column.Uses.HasFlag(ApiRowUse.Update)
@@ -278,7 +278,7 @@ namespace OpenPmsDentalBusiness.Api.TreatPlansArea {
 		}
 
 		///<summary>A row of a saved plan, as its window has it and as it was read. The API refuses it once the plan is signed. Returns false when nothing changed: nothing is
-		///sent, and the log line of the Save is the caller's.</summary>
+		///sent, and there is no line.</summary>
 		public static bool SaveRow(ProcTP procTP,ProcTP procTPOld) {
 			ProcTP procTPSent=procTP.Copy();
 			procTPSent.ToothNumTP=Cut(procTP.ToothNumTP,255);
@@ -290,7 +290,7 @@ namespace OpenPmsDentalBusiness.Api.TreatPlansArea {
 			return GetRowAdapter().Update(procTPSent,procTPOld);
 		}
 
-		///<summary>Returns false when it is gone already, which is no failure: the log line is then the caller's.</summary>
+		///<summary>Returns false when it is gone already, which is no failure: whoever deleted it has the line.</summary>
 		public static bool DeleteRow(ProcTP procTP) {
 			try {
 				GetRowAdapter().Delete(procTP);

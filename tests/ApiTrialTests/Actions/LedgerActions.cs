@@ -45,6 +45,7 @@ namespace ApiTrialTests.Actions {
 				x.Keys["payment"]=NewPayment(x.Keys["patient"],50);
 			},x => EditAdjustment(x,form => DataCore.NonQ("UPDATE paysplit SET AdjNum="+POut.Long(x.Keys["adjustment"])+" WHERE PayNum="+POut.Long(x.Keys["payment"])),"butDelete_Click")) {
 				Permission=EnumPermType.AdjustmentEdit,DaysAgo=2,ChangeBack=x => { } },//only the program deletes it, so only its side has a row to put back
+			new TrialAction("An adjustment is saved without a change",ArrangeAdjustment,x => EditAdjustment(x,form => { })) { Permission=EnumPermType.AdjustmentEdit,DaysAgo=2 },
 			new TrialAction("An adjustment is saved that somebody changed meanwhile",ArrangeAdjustment,x => EditAdjustment(x,form => {
 				DataCore.NonQ("UPDATE adjustment SET AdjNote='From the other desk',SecDateTEdit=NOW()+INTERVAL 1 SECOND WHERE AdjNum="+POut.Long(x.Keys["adjustment"]));
 				Type(form,"textAmount","60");

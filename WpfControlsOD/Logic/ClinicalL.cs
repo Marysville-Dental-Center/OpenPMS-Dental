@@ -13,17 +13,9 @@ namespace OpenPmsDental {
 			return SetupListsL.TrySave(actionSave,row,rowOld);
 		}
 
-		///<summary>Saves one row of a window through the API, new or changed, with the security log's line. Nothing changed: nothing is sent, and the line the program
-		///always wrote is written ("edited"). funcGetLogText: that line, from the row as it is saved.</summary>
-		public static bool TrySaveRow<T>(T row,T rowOld,bool isNew,EnumPermType enumPermType,long patNum,Func<string> funcGetLogText) where T:TableBase {
-			bool isSent=true;
-			if(!TrySave(() => isSent=HealthSaves.SaveRow(row,rowOld,isNew),row,rowOld)) {
-				return false;
-			}
-			if(!isSent) {
-				SecurityLogs.MakeLogEntry(enumPermType,patNum,funcGetLogText());
-			}
-			return true;
+		///<summary>Saves one row of a window through the API, new or changed, which writes the security log's line. Nothing changed: nothing is sent, and there is no line.</summary>
+		public static bool TrySaveRow<T>(T row,T rowOld,bool isNew) where T:TableBase {
+			return TrySave(() => HealthSaves.SaveRow(row,rowOld,isNew),row,rowOld);
 		}
 
 		///<summary>After the save of a window that closes was refused: whether it closes all the same, and its changes are lost.</summary>

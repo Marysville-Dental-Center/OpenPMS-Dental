@@ -29,8 +29,7 @@ namespace OpenPmsDental {
 			try {
 				SaveSignature();//into TreatPlanCur and the sheet, for the PDF
 				bool isPdfWanted=IsPdfWanted(treatPlanSignBoxPatient,treatPlanSignBoxPractice);
-				if(!isChanged && !isPdfWanted) {
-					SecurityLogs.MakeLogEntry(EnumPermType.TreatPlanEdit,TreatPlanCur.PatNum,"Sign TP");//as before; the API is sent nothing, so it writes none
+				if(!isChanged && !isPdfWanted) {//nobody signed: nothing is sent, and there is no line
 					DialogResult=DialogResult.OK;
 					return;
 				}

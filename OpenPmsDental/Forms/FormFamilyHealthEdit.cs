@@ -88,9 +88,7 @@ namespace OpenPmsDental {
 			FamilyHealthCur.Relationship=listRelationship.GetSelected<FamilyRelationship>();
 			FamilyHealthCur.PersonName=textName.Text;
 			if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART
-				if(ClinicalL.TrySaveRow(FamilyHealthCur,familyHealthOld,FamilyHealthCur.IsNew,EnumPermType.PatFamilyHealthEdit,FamilyHealthCur.PatNum,
-					() => FamilyHealthCur.PersonName+" "+FamilyHealthCur.Relationship+" edited"))
-				{
+				if(ClinicalL.TrySaveRow(FamilyHealthCur,familyHealthOld,FamilyHealthCur.IsNew)) {
 					DialogResult=DialogResult.OK;
 				}
 				return;

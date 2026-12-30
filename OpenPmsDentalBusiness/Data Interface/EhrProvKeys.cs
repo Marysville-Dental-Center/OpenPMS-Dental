@@ -177,9 +177,7 @@ namespace OpenPmsDentalBusiness{
 			}
 			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART: with the preference and the line; the caller reads the preferences again
 				isPrefChanged=ehrProvKey.IsNew;
-				if(!HealthSaves.SaveRow(ehrProvKey,ehrProvKeyOld??ehrProvKey,ehrProvKey.IsNew)) {//nothing changed, so nothing was sent
-					SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,GetLogText(ehrProvKeyOld??ehrProvKey,ehrProvKey,null));
-				}
+				HealthSaves.SaveRow(ehrProvKey,ehrProvKeyOld??ehrProvKey,ehrProvKey.IsNew);//nothing changed: nothing is sent, and there is no line
 				ehrProvKey.IsNew=false;
 				return "";
 			}

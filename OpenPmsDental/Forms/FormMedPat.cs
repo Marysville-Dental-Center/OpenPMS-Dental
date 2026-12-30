@@ -232,9 +232,7 @@ namespace OpenPmsDental{
 			MedicationPatCur.DateStart=PIn.Date(textDateStart.Text);
 			MedicationPatCur.DateStop=PIn.Date(textDateStop.Text);
 			if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART
-				if(ClinicalL.TrySaveRow(MedicationPatCur,_medicationPatOld,IsNew,EnumPermType.PatMedicationListEdit,MedicationPatCur.PatNum,() =>
-					(MedicationPatCur.MedicationNum==0 ? MedicationPatCur.MedDescript : Medications.GetMedicationOrDeleted(MedicationPatCur.MedicationNum).MedName)+" edited"))
-				{
+				if(ClinicalL.TrySaveRow(MedicationPatCur,_medicationPatOld,IsNew)) {
 					DialogResult=DialogResult.OK;
 				}
 				return;

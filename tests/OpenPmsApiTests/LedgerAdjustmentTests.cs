@@ -203,17 +203,19 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(-30,(double)_kit.GetStored(ADJUSTMENTS,ADJ)["AdjAmt"]!);
 		}
 
-		///<summary>The API refuses a save without a change (400), so none is sent, and Edit Adjustment writes the log line that the program writes for every Save.</summary>
+		///<summary>The API refuses a save without a change (400), so none is sent, and Edit Adjustment has no line in the Audit Trail of what nobody changed.</summary>
 		[TestMethod]
-		public void Update_WithNothingChanged_SendsNothing_AndTheWindowWritesItsLine() {
+		public void Update_WithNothingChanged_SendsNothing_AndThereIsNoLine() {
 			(B.Adjustment adjustment,B.Adjustment adjustmentOld)=Open();
 			Assert.IsFalse(AdjustmentSaves.Update(adjustment,adjustmentOld,20,new[] { AdjustmentSaves.CodeCollectionsSynched },_kit.Yes));
 			_kit.AssertRequests();
 			adjustment.AdjNote="Changed";
 			Assert.IsTrue(AdjustmentSaves.Update(adjustment,adjustmentOld,null,_arrayNone,_kit.Yes));
 			string source=ApiAreaTests.ReadSource("OpenPmsDental","Forms","FormAdjust.cs");
-			int index=source.IndexOf("if(!AdjustmentSaves.Update(",StringComparison.Ordinal);
-			StringAssert.Contains(source.Substring(index,400),"SecurityLogs.MakeLogEntry(EnumPermType.AdjustmentEdit,");
+			int index=source.IndexOf("private void SaveRouted(",StringComparison.Ordinal);
+			string method=source.Substring(index,source.IndexOf("private void ShowSame(",StringComparison.Ordinal)-index);
+			StringAssert.Contains(method,"AdjustmentSaves.Update(");
+			Assert.IsFalse(method.Contains("MakeLogEntry"),"The API writes the line of what it saves.");
 			StringAssert.Contains(ApiAreaTests.ReadSource("OpenPmsDental","Forms","FormInstallmentPlanEdit.cs"),"ApiRows.Update(InstallmentPlanCur,_installmentPlanOld);");
 		}
 

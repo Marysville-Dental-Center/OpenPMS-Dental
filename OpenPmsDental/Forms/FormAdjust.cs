@@ -524,10 +524,7 @@ namespace OpenPmsDental {
 				AdjustmentSaves.Create(_adjustment,percentOfFee,_isTsiAdj,listAnswered,LedgerL.Ask);
 				return;
 			}
-			if(!AdjustmentSaves.Update(_adjustment,_adjustmentOld,percentOfFee,listAnswered,LedgerL.Ask,_eTagShown)) {//nothing changed: only the line, as without the API
-				SecurityLogs.MakeLogEntry(EnumPermType.AdjustmentEdit,_adjustment.PatNum,RecordReferenceText.Of(RecordKind.Patient,_adjustment.PatNum)+", "+_adjustment.AdjAmt.ToStringNetFx("c")
-					+GetPercentOfFeeLogNote(),0,_adjustment.SecDateTEdit);
-			}
+			AdjustmentSaves.Update(_adjustment,_adjustmentOld,percentOfFee,listAnswered,LedgerL.Ask,_eTagShown);//nothing changed: nothing is sent, and there is no line
 		}
 
 		///<summary>The adjustment that was entered since is the same one: this window closes, and that adjustment is shown.</summary>

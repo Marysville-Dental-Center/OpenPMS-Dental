@@ -157,6 +157,7 @@ Each is a **bug** the move fixes (its number in section 9 of the [design](../spe
 | 64 | An old payment whose clinic is below 0, which means none, is saved | keeps the number | has 0 | none, CLOSED: no effect, both show none |
 | 65 | Two payments of one family at once, each window opened before the other was saved, for the same work | both saved, and the work is overpaid without a word | the later one is asked: "Remaining amount is negative.  Continue?", as when somebody types such a split | BUG, found by the trial |
 | 66 | Where the medical history export is switched on: a repeating charge is saved with a new billing day; an 834 file changes a patient or brings a new one; an eForm brings a new patient (the subscriber of its insurance, a member of its list of patients); a patient is saved outside Edit Patient (`Patients.Update`), as with the smoking status | only the patient is written | the patient is put into the export's queue (`hiequeue`) too | CLOSED (API). Two other places stay as in the program: a scheduling request that is edited, withdrawn, declined or closed queues nobody, and a stop between a change and its row in the queue loses the row until the next change |
+| 67 | Save in Edit Adjustment with nothing changed | a line in the Audit Trail that says that it was edited | no line: nothing was done | BUG |
 
 Done another way, with the same rows: a saved card's renewed number or expiration is written with the payment, not before it; cards with gaps in their order are numbered by the next save, not when the list opens; a plan's
 closing charges are worked out by the API, by the same rule; what a plan's overpayment becomes is a payment of the overpaying payment's
@@ -267,7 +268,7 @@ At `527b3abb`, 2026-12-24: `crates/api/src/routes/core/adjustments.rs`, `install
 F/FormInstallmentPlanEdit. The members of the requests, the codes of the questions and their answers, `Skipped` and its reasons, `CountCredits`, the permissions and their dates, the remaining amount of a procedure (`adjustments.rs:382`), the lines of the log and what a stopped
 save answers fit; the difference was number 18. Fixed here:
 
-- Edit Adjustment, Save without a change, sent an empty body, which the API refuses (`plain.rs:1484`). Nothing is sent now, and the program writes its line, as it does for every Save.
+- Edit Adjustment, Save without a change, sent an empty body, which the API refuses (`plain.rs:1484`). Nothing is sent now, and there is no line (row 67).
 - A save that had stopped, and that the API then can't finish because somebody changed what it wrote (`record_changed`) or closed it (`save_closed`), keeps its `Idempotency-Key`: with a new one the next Save would have made a second adjustment.
 - Edit Installment Plan wrote over what somebody else had changed since the window opened; it is refused now, with a message.
 - [Number 79](../specs/api-ledger.md#9-bugs-found), which the service does right: an adjustment of a discount plan's type on a dynamic payment plan.
