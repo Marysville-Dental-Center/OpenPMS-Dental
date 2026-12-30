@@ -114,6 +114,7 @@ namespace ApiTrialTests.Reads {
 			["FormUserQuery.AreQueriesOffered"]="reads nothing: whether the menus have queries and report files of the practice's own, which end",
 			["FormReplicationSetup.IsOffered"]="reads nothing: whether the menu has the window",
 			["PracticeFiles.IsOn"]="files, not rows: what comes and what becomes of it is tried by PracticeFilesTests, LetterFilesTests and WikiFilesTests (OpenPmsApiTests)",
+			["MaintFiles.IsOn"]="files, not rows: tried by FilesOfMailAndMaintenanceTests (OpenPmsApiTests)",
 			["PdmpCalls.IsOn"]="asks the prescription monitoring service, which the trial never calls",
 			["FormPatientMerge.MergeThroughApi"]="reads nothing: after a merge it says that the number of files is not known",
 			["FormComputers.FillList"]="the server's name; what the API says of the server is not what the program asks MariaDB (Computers.GetServiceInfo)",
