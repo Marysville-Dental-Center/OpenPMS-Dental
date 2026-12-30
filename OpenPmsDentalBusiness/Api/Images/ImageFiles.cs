@@ -381,7 +381,7 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 					return null;
 				}
 				ImageHelper.ConvertCropIfNeeded(document,bitmapWhole,doSave:false);
-				using Bitmap bitmapCropped=ImageHelper.ApplyDocumentSettingsToImage(document,bitmapWhole,ImageSettingFlags.CROP|ImageSettingFlags.FLIP|ImageSettingFlags.ROTATE);
+				using Bitmap bitmapCropped=ImageHelper.ApplyDocumentSettingsToImage(document,bitmapWhole,ImageSettingFlags.CROP|ImageSettingFlags.FLIP|ImageSettingFlags.ROTATE,imageAdjustSettings:null);//LoadBitmap applied them
 				bitmap=ImageHelper.GetBitmapSquare(bitmapCropped,_pixelsSmall);
 			}
 			catch(Exception ex) when(!(ex is ApiException)) {//a damaged file, or too large for the memory that is left

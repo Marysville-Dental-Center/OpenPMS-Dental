@@ -1466,7 +1466,7 @@ namespace OpenPmsDental {
 		///saved. Waits at most XConnect.TimeoutValidateOnSave. A failed call gives a non-modal note; problems open the Claim Validation window
 		///non-modally. Does nothing when XConnect is off for the clearinghouse.</summary>
 		public static void ValidateXConnectAfterSave(Claim claim,Clearinghouse clearinghouseClin) {
-			if(!XConnect.IsEnabled(clearinghouseClin) || !XConnectValidation.ShouldValidate(claim)) {
+			if(!XConnect.IsEnabled(clearinghouseClin) || OpenPmsApiClearinghouse.IsSendingTheApis() || !XConnectValidation.ShouldValidate(claim)) {
 				return;
 			}
 			XConnectValidationResult result=null;
@@ -1503,7 +1503,7 @@ namespace OpenPmsDental {
 		///Edit Claim in the window.</summary>
 		public static bool ValidateXConnectBeforeSend(Claim claim,Clearinghouse clearinghouseClin,out bool isEditClaimClicked) {
 			isEditClaimClicked=false;
-			if(!XConnect.IsEnabled(clearinghouseClin) || !XConnectValidation.ShouldValidate(claim)) {
+			if(!XConnect.IsEnabled(clearinghouseClin) || OpenPmsApiClearinghouse.IsSendingTheApis() || !XConnectValidation.ShouldValidate(claim)) {
 				return true;
 			}
 			XConnectValidationResult result=null;
@@ -1561,7 +1561,7 @@ namespace OpenPmsDental {
 				//suppressError: SendClaimSendQueueItems() reports a missing clearinghouse.
 				Clearinghouse clearinghouseClin=Clearinghouses.OverrideFields(ClearinghouseL.GetClearinghouseHq(claimSendQueueItem.ClearinghouseNum,true),
 					claim.ClinicNum);
-				if(XConnect.IsEnabled(clearinghouseClin)) {
+				if(XConnect.IsEnabled(clearinghouseClin) && !OpenPmsApiClearinghouse.IsSendingTheApis()) {
 					listClaimNumsToValidate.Add(claim.ClaimNum);
 				}
 			}
@@ -1676,8 +1676,12 @@ namespace OpenPmsDental {
 			if(claimType=="PreAuth") {
 				bool hasStatusChanged=false;
 				//CLAIMS-MOVE-10 (E7): with the claims area served, each row through updateClaimProc (Status Preauth), then in memory as below.
-				bool isServed=listClaimProcsForClaim.Any(x => x.Status!=ClaimProcStatus.Preauth) && OpenPmsDentalBusiness.Api.ApiClaims.IsClaimsAreaServed();
-				if(isServed) {
+				bool isToChange=listClaimProcsForClaim.Any(x => x.Status!=ClaimProcStatus.Preauth);
+				bool isServed=true;//asked only when a row is to be changed
+				if(isToChange) {
+					isServed=OpenPmsDentalBusiness.Api.ApiClaims.IsClaimsAreaServed();
+				}
+				if(isToChange && isServed) {
 					if(!ClaimsLeftoversRouted.SetPreauthStatus(listClaimProcsForClaim,out string errorText)) {
 						MessageBox.Show(errorText);
 						return ClaimIsValidState.FalseClaimProcsChanged;

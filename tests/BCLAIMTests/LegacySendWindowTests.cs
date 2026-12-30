@@ -126,6 +126,25 @@ namespace BCLAIMTests {
 			AssertOrder(GetMethod(EDIT_CLAIM,"private void butReverse_Click(","\n\t\t}\n"),"if(IsReverseRefusedServed()) {","return;","CanadianOutput.SendClaimReversal(","Claims.Update(_claim);");
 		}
 
+		///<summary>While the API sends, a connection to ClaimConnect that is still set up is not asked: its answer was written into the database past the API.</summary>
+		[TestMethod]
+		public void WhileTheApiSends_NothingIsAskedOfDentalXChange() {
+			const string CLAIM_L=@"OpenPmsDental\Logic\ClaimL.cs";
+			foreach(string method in new[] { "private void SendClaim() {","private void butSave_Click(" }) {
+				AssertOrder(GetMethod(EDIT_CLAIM,method,"\n\t\t}\n"),"isAskedByProgram=!OpenPmsApiClearinghouse.IsSendingTheApis();","if(isAskedByProgram && XConnect.IsEnabled(clearinghouseClin)) {",
+					"else if(isAskedByProgram && clearinghouseClin.IsAttachmentSendAllowed","ClaimL.ValidateClaimConnect(_claim)");
+			}
+			foreach(string method in new[] { "public static bool ValidateXConnectBeforeSend(","public static void ValidateXConnectAfterSave(","private static List<ClaimSendQueueItem> FilterQueueItemsByXConnect(" }) {
+				AssertOrder(GetMethod(CLAIM_L,method,"\n\t\t}\n"),"OpenPmsApiClearinghouse.IsSendingTheApis()","return");
+			}
+			AssertOrder(GetMethod(@"OpenPmsDental\Forms\FormClaimsSend.cs","private void ValidateClaims(List<ClaimSendQueueItem>","\n\t\t}\n"),"isAskedByProgram=!OpenPmsApiClearinghouse.IsSendingTheApis();",
+				"isAskedByProgram && XConnect.IsEnabled(clearinghouseClin)","XConnectValidation.Validate(");
+			foreach(string file in new[] { "ControlAccount.cs","ControlTreat.cs" }) {
+				StringAssert.Contains(File.ReadAllText(TestDb.FindRepoFile(@"OpenPmsDental\Main Modules\"+file)),
+					"clearingHouse.CommBridge!=EclaimsCommBridge.ClaimConnect || OpenPmsDentalBusiness.Api.ApiClaims.IsSendingTheApisKept()) {");
+			}
+		}
+
 		///<summary>Send Claims and the next insurance's claims: a person is asked before a claim that may have gone out is sent again.</summary>
 		[TestMethod]
 		public void SendClaims_AsksAndWarns() {

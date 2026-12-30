@@ -596,7 +596,7 @@ namespace OpenPmsDentalBusiness {
 			//rotation, as the module shows a DICOM image.
 			using Bitmap bitmapWindowed=ImageAdjust.WindowDicom(bitmapDicom,document.WindowingMin,document.WindowingMax,imageAdjustSettings);
 			ConvertCropIfNeeded(document,bitmapWindowed,doSaveCropConversion);
-			return ApplyDocumentSettingsToImage(document,bitmapWindowed,ImageSettingFlags.CROP | ImageSettingFlags.FLIP | ImageSettingFlags.ROTATE);
+			return ApplyDocumentSettingsToImage(document,bitmapWindowed,ImageSettingFlags.CROP | ImageSettingFlags.FLIP | ImageSettingFlags.ROTATE,imageAdjustSettings:null);//applied above
 		}
 
 		///<summary>Returns true if the given filename contains a supported file image extension.</summary>

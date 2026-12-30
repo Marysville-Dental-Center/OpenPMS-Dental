@@ -396,7 +396,7 @@ namespace OpenPmsApi.Tests {
 			Assert.IsFalse(bodyDelete.Contains("if(OpenPmsDentalBusiness.Api.ApiClaims.IsClaimsAreaServed())"),"Gap (a): no outage escapes the click.");
 			string bodySave=MethodBody(source,"private void butSave_Click(");
 			Assert.IsFalse(bodySave.Contains("ApiClaims.IsClaimsAreaServed()"),"Gap (a).");
-			AssertBefore(bodySave,"bool isServedSave=_doSaveToDb && IsClaimsAreaServedNow();",
+			AssertBefore(bodySave,"isServed=IsClaimsAreaServedNow();",
 				"if(!isServedSave && !(IsReadThroughApi && IsLogTheApis) && IsProc && ClaimL.AreCreditsGreaterThanProcFee(GetListClaimProcHypothetical())) {");
 			AssertBefore(bodySave,"ClaimsEditRouted.SaveClaimProc(_claimProc,out string errorText,ClaimsApiQuestionL.Ask,","ClaimProcs.Update(_claimProc,_claimProcOld);");
 			AssertBefore(bodySave,"if(IsLogTheApis) {","SecurityLogs.MakeLogEntry(EnumPermType.InsPayEdit,");

@@ -205,11 +205,7 @@ namespace OpenPmsDentalBusiness{
 				Api.ApiClaims.AttachEraClaim(x835.EtransSource.EtransNum,claimPaid.ClpSegmentIndex,claimNum,claimIdentifierPicked);
 				claimPaid.ClaimNum=claimNum;
 				claimPaid.IsAttachedToClaim=true;
-				if(canModifyList) {
-					listAttaches.RemoveAll(x => x.EtransNum==x835.EtransSource.EtransNum && x.ClpSegmentIndex==claimPaid.ClpSegmentIndex);
-					listAttaches.AddRange(GetForEtrans(x835.EtransSource.EtransNum).FindAll(x => x.ClpSegmentIndex==claimPaid.ClpSegmentIndex));
-				}
-				return;
+				return;//canModifyList is the program's own automatic processing, which is autoProcessEra's then; a window reads the ERA again
 			}
 			//M2-ERA (26.1): the claimprocs already entered from this ERA claim on this same claim keep their link when the row is made again below.
 			List<long> listClaimProcNumsLinked=new List<long>();

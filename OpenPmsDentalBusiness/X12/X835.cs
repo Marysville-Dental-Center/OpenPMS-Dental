@@ -278,10 +278,15 @@ namespace OpenPmsDentalBusiness {
 				listClaimNums=Claims.GetClaimFromX12(GetClaimMatches(listUnattached));
 			}
 			if(listClaimNums!=null) {
-				for(int i=0;i<listUnattached.Count;i++) {
-					listUnattached[i].ClaimNum=listClaimNums[i];
-					listUnattached[i].IsAttachedToClaim=false;
-				}
+				SetClaimNumsFound(listClaimNums,listUnattached);
+			}
+		}
+
+		///<summary>For a caller that has looked for the claims already. The lists are 1:1.</summary>
+		public static void SetClaimNumsFound(List<long> listClaimNums,List<Hx835_Claim> listUnattached) {
+			for(int i=0;i<listUnattached.Count;i++) {
+				listUnattached[i].ClaimNum=listClaimNums[i];
+				listUnattached[i].IsAttachedToClaim=false;
 			}
 		}
 

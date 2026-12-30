@@ -165,6 +165,36 @@ namespace CLAIMDCMTests {
 			}
 		}
 
+		///<summary>The saved filters of an image are on its claim copy once: an inverted X-ray would be the plain one again when they were applied twice, and when they were left out. The same picture as by the way
+		///without the flag for the colors, which reads no filters, so an image that is stored needs no database here either.</summary>
+		[TestMethod]
+		public void Render_AppliesTheSavedFiltersOnce() {
+			foreach(bool isTwelveBit in new[] { false,true }) {
+				Document document=TestSupport.SaveDocument(_patFolder,"filters.dcm",isTwelveBit ? TestSupport.Write12() : TestSupport.Write16());
+				document.DocNum=990001;
+				BitmapDicom bitmapDicom=ClaimAttachDicom.ReadDocument(document,_patFolder);
+				ImageAdjustSettings imageAdjustSettings=new ImageAdjustSettings { IsInverted=true };
+				foreach(float degrees in new[] { 0f,90f }) {
+					document.DegreesRotated=degrees;
+					using Bitmap bitmap=ClaimAttachDicom.Render(document,bitmapDicom,imageAdjustSettings);
+					using Bitmap bitmapWindowed=ImageAdjust.WindowDicom(bitmapDicom,document.WindowingMin,document.WindowingMax,imageAdjustSettings);
+					using Bitmap bitmapBefore=ImageHelper.ApplyDocumentSettingsToImage(document,bitmapWindowed,ImageSettingFlags.CROP|ImageSettingFlags.FLIP|ImageSettingFlags.ROTATE);
+					Assert.AreEqual(bitmapBefore.Size,bitmap.Size);
+					for(int y=0;y<bitmap.Height;y++) {
+						for(int x=0;x<bitmap.Width;x++) {
+							Assert.AreEqual(bitmapBefore.GetPixel(x,y).ToArgb(),bitmap.GetPixel(x,y).ToArgb(),"twelve bit "+isTwelveBit+", "+degrees+" degrees, at "+x+","+y);
+						}
+					}
+					if(degrees==0) {
+						using Bitmap bitmapPlain=ClaimAttachDicom.Render(document,bitmapDicom);
+						Color colorPlain=bitmapPlain.GetPixel(8,8);
+						Assert.IsTrue(Math.Abs(colorPlain.R-128)>20,"A grey that tells inverted from plain: "+colorPlain);
+						Assert.IsTrue(Math.Abs(255-colorPlain.R-bitmap.GetPixel(8,8).R)<=2,"Inverted once: "+colorPlain+" "+bitmap.GetPixel(8,8));
+					}
+				}
+			}
+		}
+
 		[TestMethod]
 		public void EditClaimFile_SixteenAndTwelveBit_IsAnEightBitJpegOfTheRightSizeAndValues() {
 			foreach(bool isTwelveBit in new[] { false,true }) {

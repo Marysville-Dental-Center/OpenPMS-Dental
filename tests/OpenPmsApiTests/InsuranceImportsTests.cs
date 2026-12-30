@@ -121,10 +121,36 @@ namespace OpenPmsApi.Tests {
 		public void Member_WhoIsNew_IsMadeInOneRequest() {
 			List<JsonObject> listBodies=_kit.Serve(ApiOperations.CreatePatient,PatientsKit.ToJson(PatientsKit.MakePatient(51)).ToJsonString());
 			Patient patient=new Patient { LName="Example",FName="Bea",Birthdate=new DateTime(1960,1,2),PatStatus=PatientStatus.Patient,Gender=PatientGender.Female,PriProv=4,BillingType=40 };
-			ImportCalls.CreatePatient(patient);
+			Assert.IsFalse(ImportCalls.CreatePatient(patient),"No address, none left out.");
 			Assert.AreEqual((51L,"Example"),(patient.PatNum,patient.LName));
 			Assert.AreEqual("{\"BillingType\":40,\"Birthdate\":\"1960-01-02\",\"DuplicateOk\":true,\"FName\":\"Bea\",\"Gender\":\"Female\",\"LName\":\"Example\",\"PatStatus\":\"Patient\","
 				+"\"PriProv\":4,\"Source\":\"Ins834\",\"WhenEmailTaken\":\"LeaveOut\"}",InsuranceKit.Sorted(listBodies.Single()));
+		}
+
+		///<summary>The API looks whether another patient has the address, not the program, and its answer says that it was left out.</summary>
+		[TestMethod]
+		public void Member_WithAnotherPatientsEmail_IsSavedWithoutIt_AndThatIsKnown() {
+			Patient patient=PatientsKit.MakePatient();
+			patient.Email="old@example.com";
+			Patient patientOld=patient.Copy();
+			_kit.Lists.Documents["/patients/10"]=PatientsKit.ToJson(patientOld);
+			string emailAnswered="new@example.com";
+			_kit.Lists.Serve(ApiOperations.UpdatePatient,call => {
+				JsonObject jsonObject=PatientsKit.ToJson(patientOld);
+				jsonObject["Email"]=emailAnswered;
+				return jsonObject;
+			},call => "/patients/10");
+			patient.Email="new@example.com";
+			Assert.IsFalse(ImportCalls.SavePatient(patient,patientOld));
+			Assert.AreEqual("new@example.com",patient.Email);
+			_kit.Lists.Documents["/patients/10"]=PatientsKit.ToJson(patientOld);
+			emailAnswered="old@example.com";
+			Assert.IsTrue(ImportCalls.SavePatient(patient,patientOld));
+			Assert.AreEqual("old@example.com",patient.Email);
+			Patient patientStored=PatientsKit.MakePatient(51);
+			patientStored.Email="";
+			_kit.Serve(ApiOperations.CreatePatient,PatientsKit.ToJson(patientStored).ToJsonString());
+			Assert.IsTrue(ImportCalls.CreatePatient(new Patient { LName="Example",FName="Bea",PatStatus=PatientStatus.Patient,Email="new@example.com" }));
 		}
 
 		[TestMethod]

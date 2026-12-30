@@ -668,10 +668,13 @@ namespace OpenPmsDental {
 
 		///<summary>Fills the carrier allowed amount.  Called from FillInitialAmounts and from butUpdateAllowed_Click</summary>
 		private void FillAllowed(BlueBookEstimateData blueBookEstimateData=null){
-			if(IsProc && IsReadThroughApi) {
+			if(!IsProc) {
+				textCarrierAllowed.Text="";
+			}
+			else if(IsReadThroughApi) {
 				textCarrierAllowed.Text=_claimProcEditData.Fees.CarrierAllowed?.ToString("f")??"";
 			}
-			else if(IsProc) {
+			else {
 				Appointment appointment=null;
 				if(_procedure.AptNum!=0) {
 					appointment=Appointments.GetOneApt(_procedure.AptNum);
@@ -686,9 +689,6 @@ namespace OpenPmsDental {
 				else {
 					textCarrierAllowed.Text=allowed.ToString("f");
 				}
-			}
-			else{
-				textCarrierAllowed.Text="";
 			}
 		}
 
@@ -1393,7 +1393,11 @@ namespace OpenPmsDental {
 			}
 			//CLAIMS-MOVE-7: with the claims area served, the row (and what follows its update: the supplemental transfers, the Canadian labs' status,
 			//the window's security log) through saveClaimProc; the blue book log and the procedure stay the program's.
-			bool isServedSave=_doSaveToDb && IsClaimsAreaServedNow();
+			bool isServed=true;//asked only for a save
+			if(_doSaveToDb) {
+				isServed=IsClaimsAreaServedNow();
+			}
+			bool isServedSave=_doSaveToDb && isServed;
 			//CLAIMS-MOVE-13 (e404dcf): served, saveClaimProc makes the overpaid and write-off checks (422, or the overpaid_procedures question).
 			//READS-RD6: a row that receiveClaimPayment saves is checked there, with the same question
 			if(!isServedSave && !(IsReadThroughApi && IsLogTheApis) && IsProc && ClaimL.AreCreditsGreaterThanProcFee(GetListClaimProcHypothetical())) {
@@ -1457,7 +1461,7 @@ namespace OpenPmsDental {
 				if(insBlueBookLog!=null) {
 					InsBlueBookLogs.Insert(insBlueBookLog);
 				}
-				if(!isServedSave) {//served: saveClaimProc wrote the row, the transfers' removal and the labs' status
+				if(!isServed) {//served: saveClaimProc wrote the row, the transfers' removal and the labs' status
 					ClaimProcs.Update(_claimProc,_claimProcOld);
 					if(ClaimProcCrud.UpdateComparison(_claimProc,_claimProcOld)) {
 						ClaimProcs.RemoveSupplementalTransfersForClaims(_claimProc.ClaimNum);

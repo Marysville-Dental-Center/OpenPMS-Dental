@@ -483,19 +483,37 @@ namespace OpenPmsDental{
 			}
 		}
 
+		private void ShowNotAttachable() {
+			List<string> listAllowedFormats=new List<string>() { "images" };
+			if(CanAttachTxt) {
+				listAllowedFormats.Add("text (TXT)");
+			}
+			if(CanAttachDoc) {
+				listAllowedFormats.Add("Microsoft Word (doc/docx)");
+			}
+			if(CanAttachPdf) {
+				listAllowedFormats.Add("PDF");
+			}
+			MsgBox.Show(this,"Invalid file. Only "+string.Join(", ",listAllowedFormats)+" may be attached, no other file formats.");
+		}
+
 		///<summary>Sets ClaimAttachNew to the passed in document and adds it to ListAttached (FB-4c: the caller closes the window). Will show a popup
 		///message and return if there are any errors with trying to save the passed in document.</summary>
 		private void SaveAttachment(Document document){
 			ImgTypeAttached=ClaimAttachKinds.GetKindOfDocument(document.ImgType,document.FileName);//CLAIM-ENCLOSURES-2
-			if(ClaimAttachPictureReads.IsOn && IsAttachable(document.FileName)) {//READS-RD6. What isn't attachable is refused below, in the same words.
+			if(ClaimAttachPictureReads.IsOn) {//READS-RD6
+				if(!IsAttachable(document.FileName)) {
+					ShowNotAttachable();
+					return;
+				}
 				Reads_SaveAttachment(document);
 				return;
 			}
-			if(!ClaimAttachPictureReads.IsOn && PrefC.AtoZfolderUsed==DataStorageType.InDatabase) {
+			if(PrefC.AtoZfolderUsed==DataStorageType.InDatabase) {
 				MsgBox.Show(this,"Error. Not using AtoZ images folder.");
 				return;
 			}
-			string patientfolder=ClaimAttachPictureReads.IsOn ? "" : ImageStore.GetPatientFolder(_patient,ImageStore.GetPreferredAtoZpath());
+			string patientfolder=ImageStore.GetPatientFolder(_patient,ImageStore.GetPreferredAtoZpath());
 			if(ClaimAttachDicom.IsDicomFileName(document.FileName)) {//CLAIM-DCM: an 8-bit JPEG copy is attached, never the DICOM file.
 				SaveAttachmentDicom(document,patientfolder);
 				return;
@@ -508,17 +526,7 @@ namespace OpenPmsDental{
 				else if(CanAttachPdf && Path.GetExtension(document.FileName).ToLower()==".pdf") {
 				}
 				else {
-					List<string> listAllowedFormats=new List<string>() { "images" };
-					if(CanAttachTxt) {
-						listAllowedFormats.Add("text (TXT)");
-					}
-					if(CanAttachDoc) {
-						listAllowedFormats.Add("Microsoft Word (doc/docx)");
-					}
-					if(CanAttachPdf) {
-						listAllowedFormats.Add("PDF");
-					}
-					MsgBox.Show(this,"Invalid file. Only "+string.Join(", ",listAllowedFormats)+" may be attached, no other file formats.");
+					ShowNotAttachable();
 					return;
 				}
 			}

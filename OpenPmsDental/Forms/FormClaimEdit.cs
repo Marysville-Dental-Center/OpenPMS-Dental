@@ -1273,7 +1273,7 @@ namespace OpenPmsDental{
 			gridPay.Columns.Add(new GridColumn(Lan.g("TableClaimPay","Bank/Branch"),100));
 			gridPay.Columns.Add(new GridColumn(Lan.g("TableClaimPay","Note"),180));
 			gridPay.ListGridRows.Clear();
-			if(doRefreshData) {
+			if(doRefreshData && !IsReadThroughApi) {
 				_dataTablePayments=ClaimPayments.GetForClaim(_claim.ClaimNum);
 			}
 			for(int i=0;i<_dataTablePayments.Rows.Count;i++){
@@ -3474,14 +3474,16 @@ namespace OpenPmsDental{
 				MessageBox.Show(Lan.g(this,"Cannot send claim until missing/invalid data is fixed:")+"\r\n"+claimSendQueueItemsArrayCA[0].MissingData);
 				return;
 			}
-			if(XConnect.IsEnabled(clearinghouseClin)) {
+			//While the OpenPMS API sends the claims, it checks them itself: nothing is asked with a connection of the program's that is still set up, and nothing written of the answer.
+			bool isAskedByProgram=!OpenPmsApiClearinghouse.IsSendingTheApis();
+			if(isAskedByProgram && XConnect.IsEnabled(clearinghouseClin)) {
 				//Open Dental 25.2: errors keep the claim unsent and open the Claim Validation window; warnings can be sent after confirming.
 				bool isEditClaimClicked;
 				if(!ClaimL.ValidateXConnectBeforeSend(_claim,clearinghouseClin,out isEditClaimClicked)) {
 					return;
 				}
 			}
-			else if(clearinghouseClin.IsAttachmentSendAllowed && clearinghouseClin.CommBridge==EclaimsCommBridge.ClaimConnect) {
+			else if(isAskedByProgram && clearinghouseClin.IsAttachmentSendAllowed && clearinghouseClin.CommBridge==EclaimsCommBridge.ClaimConnect) {
 				//Jordan 2024 This validation is just checking for required attachment.
 				//I suspect that the 277 is completely inadequate to convey the complexity of the missing information.
 				//So we are moving to a more modern custom validation instead of the X12 standards validation that is useless.
@@ -3532,7 +3534,7 @@ namespace OpenPmsDental{
 				return;
 			}
 			//LEGACY-SEND: Canadian claims always go through the program's own connection. The OpenPMS API logs and dates what it sends itself.
-			bool isCanadian=clearinghouseHq.Eformat==ElectronicClaimFormat.Canadian;
+			bool isCanadian=clearinghouseHq.Eformat==ElectronicClaimFormat.Canadian && !ClaimsLegacySetting.IsKeptByApi();//refused above when it does
 			bool isSentByProgram=isCanadian || !OpenPmsApiClearinghouse.IsClaimsAreaTheApis();
 			ClaimSendOutcome claimSendOutcome=ClaimSendOutcome.NotSent;
 			Cursor=Cursors.WaitCursor;
@@ -4769,11 +4771,12 @@ namespace OpenPmsDental{
 					StayOpenAfterSave();
 					return;
 				}
-				if(XConnect.IsEnabled(clearinghouseClin)) {
+				bool isAskedByProgram=!OpenPmsApiClearinghouse.IsSendingTheApis();//as in SendClaim
+				if(isAskedByProgram && XConnect.IsEnabled(clearinghouseClin)) {
 					//Open Dental 25.2: validation on save never blocks saving. A failed call gives a note; problems open the Claim Validation window.
 					ClaimL.ValidateXConnectAfterSave(_claim,clearinghouseClin);
 				}
-				else if(clearinghouseClin.IsAttachmentSendAllowed && clearinghouseClin.CommBridge==EclaimsCommBridge.ClaimConnect) {//No missing data, but can send attachments electronically
+				else if(isAskedByProgram && clearinghouseClin.IsAttachmentSendAllowed && clearinghouseClin.CommBridge==EclaimsCommBridge.ClaimConnect) {//No missing data, but can send attachments electronically
 					//Validating for attachments is currently only supported for ClaimConnect customers
 					ClaimConnect.ValidateClaimResponse validateClaimResponse=null;
 					try {

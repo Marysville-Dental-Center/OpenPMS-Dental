@@ -49,19 +49,16 @@ namespace OpenPmsDentalBusiness {
 		///knows them by and which nothing else on this computer keeps. isAtClearinghouse false: the attachments go only after this save (EDS), so when it fails nothing was sent.</summary>
 		public void Save(bool isAtClearinghouse=true) {
 			try {
-				bool isKeptByApi=ApiClaims.IsClaimsAreaServed();
+				if(!ApiClaims.IsClaimsAreaServed()) {
+					Claim claimOld=ReadStored(isAtClearinghouse,out Claim claimToSave);
+					Claims.Update(claimToSave,claimOld);
+					ClaimAttaches.SaveChanges(claimOld,claimToSave);
+					Remember();
+					return;
+				}
 				for(int i=1;;i++) {
-					string? eTag=isKeptByApi ? ApiClaims.GetClaimETag(_claim.ClaimNum) : null;//before the claim is read, so that no change in between is missed
-					Claim claimStored=(FuncReadClaimForTests!=null ? FuncReadClaimForTests(_claim.ClaimNum) : Claims.GetClaim(_claim.ClaimNum))
-						??throw new ODException(MakeText(Lans.g("ClaimAttachmentSave",TextClaimGone),isAtClearinghouse));
-					Claim claimNew=claimStored.Copy();
-					claimNew.Attachments=(claimStored.Attachments??new List<ClaimAttach>()).ToList();
-					Apply(claimNew);
-					if(!isKeptByApi) {
-						Claims.Update(claimNew,claimStored);
-						ClaimAttaches.SaveChanges(claimStored,claimNew);
-						break;
-					}
+					string? eTag=ApiClaims.GetClaimETag(_claim.ClaimNum);//before the claim is read, so that no change in between is missed
+					Claim claimStored=ReadStored(isAtClearinghouse,out Claim claimNew);
 					JsonObject? jsonObjectSave=MakeSaveJson(claimStored,claimNew);
 					if(jsonObjectSave==null) {
 						break;
@@ -81,6 +78,16 @@ namespace OpenPmsDentalBusiness {
 				throw new ODException(MakeText(ClaimsAreaRouted.GetPlainText(ex),isAtClearinghouse),ex);
 			}
 			Remember();
+		}
+
+		///<summary>The claim as it is stored now. claimNew: the same with what the window changed.</summary>
+		private Claim ReadStored(bool isAtClearinghouse,out Claim claimNew) {
+			Claim claimStored=(FuncReadClaimForTests!=null ? FuncReadClaimForTests(_claim.ClaimNum) : Claims.GetClaim(_claim.ClaimNum))
+				??throw new ODException(MakeText(Lans.g("ClaimAttachmentSave",TextClaimGone),isAtClearinghouse));
+			claimNew=claimStored.Copy();
+			claimNew.Attachments=(claimStored.Attachments??new List<ClaimAttach>()).ToList();
+			Apply(claimNew);
+			return claimStored;
 		}
 
 		private string MakeText(string reason,bool isAtClearinghouse) {

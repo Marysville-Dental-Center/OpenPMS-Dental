@@ -44,6 +44,11 @@ namespace OpenPmsDental {
 			}
 		}
 
+		///<summary>IsClaimsAreaServedShown's answer, once there is one.</summary>
+		private static bool IsServed(bool? isServedShown) {
+			return isServedShown==true;
+		}
+
 		///<summary>CLAIMS-MOVE-12 (F10): one of the window's match or detach writes (Etrans835Attaches.CreateForClaim, DetachEraClaim, routed through
 		///attachEraClaim and detachEraClaim with the area served); a failure is logged and shown in the API's words. False when it failed.</summary>
 		private bool RunEraClaimWrite(System.Action action,Hx835_Claim hx835_Claim,string what) {

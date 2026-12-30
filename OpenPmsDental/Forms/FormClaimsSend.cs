@@ -1044,9 +1044,10 @@ namespace OpenPmsDental{
 			Clearinghouse GetClearinghouse(ClaimSendQueueItem claimSendQueueItem) => dictClearinghouses[GetKeyOfClearinghouse(claimSendQueueItem,hqClearinghouseNum)];
 			List<ClaimSendQueueItem> listClaimSendQueueItemsOfApi=listClaimSendQueueItemsToValidate.FindAll(x => OpenPmsApiClaimAttachments.IsApiConnection(GetClearinghouse(x)));
 			bool isValidatedByApi=ValidateClaimsRouted(listClaimSendQueueItemsToValidate,out bool isOnlineCheckLeft);
+			bool isAskedByProgram=!OpenPmsApiClearinghouse.IsSendingTheApis();//else nothing is asked of DentalXChange with a connection of the program's that is still set up
 			//Grabs list of claims here to prevent multiple database calls. Needed to extract provnums
 			List<Claim> listClaims=new List<Claim>();
-			if(!isValidatedByApi || dictClearinghouses.Values.Any(x => XConnect.IsEnabled(x)) || (listClaimSendQueueItemsOfApi.Count>0 && !IsReadThroughApi)) {
+			if(!isValidatedByApi || (isAskedByProgram && dictClearinghouses.Values.Any(x => XConnect.IsEnabled(x))) || (listClaimSendQueueItemsOfApi.Count>0 && !IsReadThroughApi)) {
 				listClaims=Claims.GetClaimsFromClaimNums(listClaimSendQueueItemsToValidate.Select(x => x.ClaimNum).ToList());
 			}
 			for(int i=0;i<listClaimSendQueueItemsToValidate.Count && (!isValidatedByApi || isOnlineCheckLeft);i++) {
@@ -1059,7 +1060,7 @@ namespace OpenPmsDental{
 					listClaimSendQueueItemsToValidate[i]=ValidateProvidersTerms(listClaimSendQueueItemsToValidate[i],listClaims);
 				}
 				_dictXConnectMissingData.Remove(listClaimSendQueueItemsToValidate[i].ClaimNum);
-				if(listClaimSendQueueItemsToValidate[i].MissingData=="" && XConnect.IsEnabled(clearinghouseClin)) {
+				if(listClaimSendQueueItemsToValidate[i].MissingData=="" && isAskedByProgram && XConnect.IsEnabled(clearinghouseClin)) {
 					//Open Dental 25.2: errors and failed calls keep the claim unsent (Missing Info); warnings can be sent after confirming.
 					Claim claim=listClaims.FirstOrDefault(x => x.ClaimNum==listClaimSendQueueItemsToValidate[i].ClaimNum);
 					if(claim!=null) {

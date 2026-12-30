@@ -561,7 +561,7 @@ namespace OpenPmsDental {
 				listClaimNums=Claims.GetClaimFromX12(_x835.GetClaimMatches(listHx835_ClaimsDetached));
 			}
 			if(listClaimNums!=null) {
-				_x835.SetClaimNumsForUnattached(listClaimNums,listHx835_ClaimsDetached);//List are 1:1 and in same order
+				X835.SetClaimNumsFound(listClaimNums,listHx835_ClaimsDetached);//List are 1:1 and in same order
 				for(int i=0;i<listHx835_ClaimsDetached.Count;i++) {
 					Hx835_Claim hx835_ClaimDetached=listHx835_ClaimsDetached[i];
 					long claimNumMatched=listClaimNums[i];
@@ -630,7 +630,7 @@ namespace OpenPmsDental {
 			if(isServedShown==null) {
 				return;//CLAIMS-MOVE-12 (F13): the API owns the claims area and did not answer, as shown; nothing is written.
 			}
-			if(isServedShown.Value) {//CLAIMS-MOVE-6 follow-up (G19): the status check, the log and the posting are autoProcessEra's
+			if(IsServed(isServedShown)) {//CLAIMS-MOVE-6 follow-up (G19): the status check, the log and the posting are autoProcessEra's
 				AutoProcessRouted();
 				return;
 			}
@@ -684,7 +684,7 @@ namespace OpenPmsDental {
 				Cursor=Cursors.Default;
 				return;
 			}
-			bool isFinalized=isServedShown.Value ? FinalizeBatchRouted() : EtransL.FinalizeBatchPayment(_x835);
+			bool isFinalized=IsServed(isServedShown) ? FinalizeBatchRouted() : EtransL.FinalizeBatchPayment(_x835);
 			if(!isFinalized) {
 				Cursor=Cursors.Default;
 				return;

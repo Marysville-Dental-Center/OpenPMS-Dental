@@ -396,7 +396,7 @@ namespace OpenPmsDental {
 				menuItemAttachmentHistory.Enabled=false;
 			}
 			//Are attachments allowed to be sent and is the office using ClaimConnect
-			if(clearingHouse?.IsAttachmentSendAllowed!=true || clearingHouse.CommBridge!=EclaimsCommBridge.ClaimConnect) {
+			if(clearingHouse?.IsAttachmentSendAllowed!=true || clearingHouse.CommBridge!=EclaimsCommBridge.ClaimConnect || OpenPmsDentalBusiness.Api.ApiClaims.IsSendingTheApisKept()) {//the API sends its own
 				menuItemSnipAttachment.Enabled=false;
 				menuItemSelectImage.Enabled=false;
 				menuItemPasteAttachment.Enabled=false;

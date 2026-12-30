@@ -136,7 +136,7 @@ without an operation, and the operation the specification gave it (section 8). W
 | Custom tracking (`FormClaimCustomTrackingUpdate`: `Claims.Update`, `ClaimTrackings.Insert`, `Update`) | new entries: **updateClaimsCustomTracking** (built, CLAIMS-MOVE-3); an entry's edit: **updateClaimTracking** (If-Match: **getClaimTracking**), built (CLAIMS-MOVE-7), the claim's custom tracking set with it by the API (G24, built in the follow-up) |
 | Multi-visit groups (`FormMultiVisitGroup.butUngroup`, `ProcMultiVisits.CreateGroup`, `UpdateGroupForProc`: a claim between `I` and `W`) | **updateMultiVisitClaims** after the program writes `procmultivisit` (G4); built (CLAIMS-MOVE-9) |
 | Edit Claim's Print (`SetClaimSentOrPrinted`), Claim Print's two prints | **markClaimsPrinted**; built (CLAIMS-MOVE-5, in `Etranss.SetClaimSentOrPrinted`) |
-| ClaimConnect (DentalXChange) attachment windows (`FormClaimAttachment`, `FormClaimAttachPasteDXC`, `FormClaimAttachSnipDXC`, `FormImagePickerDXC`, `FormClaimAttachHistory`), `ClaimConnect.ValidateClaim` | not reached: ClaimConnect is not offered with the switch true (section 5) |
+| ClaimConnect (DentalXChange) attachment windows (`FormClaimAttachment`, `FormClaimAttachPasteDXC`, `FormClaimAttachSnipDXC`, `FormImagePickerDXC`, `FormClaimAttachHistory`), `ClaimConnect.ValidateClaim` | not reached: ClaimConnect is not offered with the switch true (section 5). A connection to it that is still set up changes nothing: while the API sends the claims, Edit Claim, Insurance Claims and the next insurance's claims ask nothing of DentalXChange (`OpenPmsApiClearinghouse.IsSendingTheApis`), and the attachment items of the right-click menus are gray |
 
 #### The claim changed meanwhile (CLAIM-SEEN, 2026-12-22)
 

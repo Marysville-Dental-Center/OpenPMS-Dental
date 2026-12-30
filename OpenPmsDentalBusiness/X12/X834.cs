@@ -1792,11 +1792,11 @@ namespace OpenPmsDentalBusiness {
 				patDb.SchoolName=Pat.SchoolName;
 			}
 			//UNIQUE-EMAIL: a family's file often repeats one address. It stays on the chart that has it, and the rest of the member is imported.
-			IsEmailLeftOut=PatientEmailRule.KeepEmailIfTaken(patDb,patDbOld.Email);
-			if(!Api.PatientsArea.PatientCalls.IsDirect()) {//MA-ROUTE-INS: with the import's own log line
-				ImportCalls.SavePatient(patDb,patDbOld);
+			if(!Api.PatientsArea.PatientCalls.IsDirect()) {//MA-ROUTE-INS: with the import's own log line; the API looks whether another patient has the address
+				IsEmailLeftOut=ImportCalls.SavePatient(patDb,patDbOld);
 				return patDb;
 			}
+			IsEmailLeftOut=PatientEmailRule.KeepEmailIfTaken(patDb,patDbOld.Email);
 			if(Crud.PatientCrud.UpdateComparison(patDb,patDbOld)) {
 				Patients.Update(patDb,patDbOld);
 				SecurityLogs.MakeLogEntry(EnumPermType.PatientEdit,patDb.PatNum,"Demographics edited from Import Ins Plans 834.",LogSources.InsPlanImport834);

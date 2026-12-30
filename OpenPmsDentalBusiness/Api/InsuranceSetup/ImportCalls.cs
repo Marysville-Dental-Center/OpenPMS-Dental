@@ -19,14 +19,23 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 		private const string LEAVE_OUT="LeaveOut";
 
 		#region 834
-		///<summary>A member of an 834 file who is a patient already: the columns the file changes, logged as the import's. Nothing is sent when none does.</summary>
-		public static void SavePatient(Patient patient,Patient patientOld) {
-			PatientCalls.SaveChanged(ApiRowTables.Get<Patient>(),patient,PatientCalls.GetChanged(ApiRowTables.Get<Patient>(),patient,patientOld),patientOld,"patient",
+		///<summary>A member of an 834 file who is a patient already: the columns the file changes, logged as the import's. Nothing is sent when none does. True when the API left out the new e-mail address,
+		///because another patient has it: the patient has the old one again.</summary>
+		public static bool SavePatient(Patient patient,Patient patientOld) {
+			JsonObject? jsonObjectAnswer=PatientCalls.SaveChanged(ApiRowTables.Get<Patient>(),patient,PatientCalls.GetChanged(ApiRowTables.Get<Patient>(),patient,patientOld),patientOld,"patient",
 				new JsonObject { ["SameForFamily"]=new JsonArray(),["Source"]=SOURCE_834,["WhenEmailTaken"]=LEAVE_OUT });
+			string emailOld=patientOld.Email??"";
+			if((patient.Email??"")==emailOld || jsonObjectAnswer?.ContainsKey(nameof(Patient.Email))!=true || ((string?)jsonObjectAnswer[nameof(Patient.Email)]??"")!=emailOld) {
+				return false;
+			}
+			patient.Email=emailOld;
+			return true;
 		}
 
-		///<summary>A member of an 834 file who is new: a patient who heads a family of their own. The answer is put into the patient.</summary>
-		public static void CreatePatient(Patient patient) {
+		///<summary>A member of an 834 file who is new: a patient who heads a family of their own. The answer is put into the patient. True when the API left out the e-mail address, because another patient has
+		///it.</summary>
+		public static bool CreatePatient(Patient patient) {
+			bool hasEmail=!string.IsNullOrEmpty(patient.Email);
 			ApiRowTable apiRowTable=ApiRowTables.Get<Patient>();
 			Patient patientEmpty=new Patient();
 			JsonObject jsonObjectBody=PatientCalls.ToBody(apiRowTable,patient,apiRowTable.Fields.Where(x => x.Column.Uses.HasFlag(ApiRowUse.Create)
@@ -39,6 +48,7 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 			Patient patientStored=PatientSaves.ToPatient(InsuranceCalls.Save<JsonObject>(patient,ApiOperations.CreatePatient,jsonObjectBody,"",isCreating:true),
 				ApiOperations.CreatePatient.OperationId);
 			SetupListRefusal.CopyColumns(patientStored,patient);
+			return hasEmail && string.IsNullOrEmpty(patient.Email);
 		}
 
 		public static InsPlanMemberImport ImportMember(ImportInsPlanMemberRequest importInsPlanMemberRequest) {

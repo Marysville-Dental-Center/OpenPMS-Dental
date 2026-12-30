@@ -90,14 +90,13 @@ namespace OpenPmsDental {
 		///<summary>A new patient as the import always made one: status Patient, the clinic's billing type, the practice's provider unless one has to be chosen.</summary>
 		private static void CreateMemberRouted(Hx834_Member hx834_Member,List<PatientFor834Import> listPatients) {
 			Patient patient=hx834_Member.Pat;
-			hx834_Member.IsEmailLeftOut=PatientEmailRule.KeepEmailIfTaken(patient,"");
 			patient.PatStatus=PatientStatus.Patient;
 			patient.BillingType=PIn.Long(ClinicPrefs.GetPrefValue(PrefName.PracticeDefaultBillType,Clinics.ClinicNum));
 			if(!PrefC.GetBool(PrefName.PriProvDefaultToSelectProv)) {
 				patient.PriProv=Providers.GetDefaultProvider().ProvNum;
 			}
 			patient.ClinicNum=Clinics.ClinicNum;
-			ImportCalls.CreatePatient(patient);
+			hx834_Member.IsEmailLeftOut=ImportCalls.CreatePatient(patient);
 			PatientFor834Import patientFor834Import=new PatientFor834Import(patient);
 			int index=listPatients.BinarySearch(patientFor834Import);//keeps the list sorted
 			listPatients.Insert(index<0 ? ~index : index,patientFor834Import);
