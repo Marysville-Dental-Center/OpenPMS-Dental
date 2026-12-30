@@ -215,7 +215,7 @@ namespace ApiTrialTests.Reads {
 				}
 				if(!readTrial.IsOnlyTimed) {
 					ReadWritten readWrittenDirect=listDirect.Count==0 ? new ReadWritten() : listDirect[i].Written[0].written;
-					listDifferences.AddRange(listReadCases[i].IsOpenedTwice ? readWrites.JudgeOpenings(readWrittenDirect,listRouted[i].Written) : readWrites.Judge(readWrittenDirect,listRouted[i].Written));
+					listDifferences.AddRange(listReadCases[i].IsOpenedTwice ? readWrites.JudgeOpenings(readWrittenDirect,listRouted[i].Written) : readWrites.Judge(readWrittenDirect,listRouted[i].Written,listRouted[i].IsRefused));
 				}
 				Note(readTrial,listReadCases[i],listDifferences,listRouted[i],allowedList,knownFaults,readAnswer);
 				readAnswer.CountRequests+=listRouted[i].Requests.Count;

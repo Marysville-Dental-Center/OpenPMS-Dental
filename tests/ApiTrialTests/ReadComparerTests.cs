@@ -352,6 +352,17 @@ namespace ApiTrialTests {
 			StringAssert.Contains(Judge(31,lineService,lineService),"(not the one line of a report)");
 			StringAssert.Contains(Judge(32,lineProgram),"(not the one line of a report)");
 			StringAssert.Contains(Judge(200),"(the API writes no such line)");
+			Assert.AreEqual("",Judge(300,new LineWritten("22","1","0","PH Raw Screening")));
+			Assert.AreEqual("",Judge(400,new LineWritten("22","1","0","PH Raw population")));
+			StringAssert.Contains(Judge(500,new LineWritten("22","1","0","PH Raw")),"(not the one line of a report)");
+		}
+
+		///<summary>A user whom the API refuses has no line, and it is none that is missing.</summary>
+		[TestMethod]
+		public void ARawReportThatIsRefused_HasNoLine() {
+			ReadWrites readWrites=new ReadWrites(new[] { "19","22" },isLineEachHour:true,isRawReport:true);
+			Assert.AreEqual(0,readWrites.Judge(new ReadWritten(),new[] { (new ReadWritten(),_dateTime) },isRefused:true).Count);
+			StringAssert.Contains(readWrites.Judge(new ReadWritten(),new[] { (MakeWritten(new LineWritten("19","1","0","Patients - Raw report run.")),_dateTime) },isRefused:true).Single().ToString(),"(not the one line of a report)");
 		}
 
 		[TestMethod]

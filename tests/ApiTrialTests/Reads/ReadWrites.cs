@@ -106,14 +106,15 @@ namespace ApiTrialTests.Reads {
 			return listRouted.SelectMany((x,index) => Judge(index==0 ? direct : readWrittenLines,new[] { x })).ToList();
 		}
 
-		///<summary>listRouted: what each call through the API wrote, in order, with its time. direct: what the program's own way wrote, which has a line each time.</summary>
-		public List<Difference> Judge(ReadWritten direct,IReadOnlyList<(ReadWritten written,DateTime dateTime)> listRouted) {
+		///<summary>listRouted: what each call through the API wrote, in order, with its time. direct: what the program's own way wrote, which has a line each time. isRefused: the API refused the user, who then
+		///has no line.</summary>
+		public List<Difference> Judge(ReadWritten direct,IReadOnlyList<(ReadWritten written,DateTime dateTime)> listRouted,bool isRefused=false) {
 			List<Difference> listDifferences=new List<Difference>();
 			listDifferences.AddRange(direct.Others.Select(x => new Difference(DifferenceKind.Wrote,x.Split(':')[0],"","","",x,"")));
 			listDifferences.AddRange(direct.Lines.Where(x => !_hashSetPermTypes.Contains(x.PermType)).Select(x => new Difference(DifferenceKind.Wrote,TABLE,"","","",x.ToString(),"","(not a line this read may write)")));
 			List<LineWritten> listLinesToFind=direct.Lines.Where(x => _hashSetPermTypes.Contains(x.PermType)).ToList();
 			if(_isRawReport) {
-				listDifferences.AddRange(JudgeRawReport(listRouted));
+				listDifferences.AddRange(JudgeRawReport(listRouted,isRefused));
 				return listDifferences;
 			}
 			if(_isLineEachTime) {
@@ -141,22 +142,27 @@ namespace ApiTrialTests.Reads {
 			return listDifferences;
 		}
 
-		///<summary>One line at most for a run, in the words of every report, and one within the hour. The program's own lines, of its query and of its window, are none of the service's.</summary>
-		private IEnumerable<Difference> JudgeRawReport(IReadOnlyList<(ReadWritten written,DateTime dateTime)> listRouted) {
+		///<summary>One line at most for a run, in the words of every report, and one within the hour. The program's own lines, of its query and of its window, are none of the service's. The two of public
+		///health have the words that the program writes when they are opened from the menu (FormReportsMore), which the trial does not do. A refused run has no line.</summary>
+		private IEnumerable<Difference> JudgeRawReport(IReadOnlyList<(ReadWritten written,DateTime dateTime)> listRouted,bool isRefused) {
 			foreach((ReadWritten written,DateTime dateTime) in listRouted) {
 				foreach(string other in written.Others) {
 					yield return new Difference(DifferenceKind.Wrote,other.Split(':')[0],"","","","",other);
 				}
 				for(int i=0;i<written.Lines.Count;i++) {
-					if(i>0 || !_hashSetPermTypes.Contains(written.Lines[i].PermType) || !written.Lines[i].LogText.EndsWith(" report run.",StringComparison.Ordinal)) {
+					if(isRefused || i>0 || !_hashSetPermTypes.Contains(written.Lines[i].PermType) || !IsLineOfReport(written.Lines[i].LogText)) {
 						yield return new Difference(DifferenceKind.Wrote,TABLE,"","","","",written.Lines[i].ToString(),"(not the one line of a report)");
 					}
 					_listLinesRouted.Add((written.Lines[i],dateTime));
 				}
-				if(!_listLinesRouted.Exists(x => dateTime-x.dateTime<_timeSpanOnce)) {
+				if(!isRefused && !_listLinesRouted.Exists(x => dateTime-x.dateTime<_timeSpanOnce)) {
 					yield return new Difference(DifferenceKind.Wrote,TABLE,"","","","... report run.","","(the API writes no such line)");
 				}
 			}
+		}
+
+		private static bool IsLineOfReport(string logText) {
+			return logText.EndsWith(" report run.",StringComparison.Ordinal) || logText=="PH Raw Screening" || logText=="PH Raw population";
 		}
 
 		private bool WasWritten(LineWritten lineWritten,DateTime dateTime) {
