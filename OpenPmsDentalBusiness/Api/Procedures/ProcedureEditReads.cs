@@ -54,6 +54,8 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 	///<summary>An answer, made into the window's lists off its thread.</summary>
 	public sealed class ProcedureEditData {
 		private static readonly string _operationId=ApiOperations.GetProcedureEditData.OperationId;
+		///<summary>Added to the answer later, and not asked for here: a service from before has them not.</summary>
+		private static readonly string[] _arrayOptional=new[] { nameof(Api.ProcedureEditData.AptDateTime),nameof(Api.ProcedureEditData.IsAptGone) };
 		private static readonly string[] _arrayNullable=new[] { nameof(Api.ProcedureEditData.Note),nameof(Api.ProcedureEditData.MultiVisit),nameof(Api.ProcedureEditData.BodySite),nameof(Api.ProcedureEditData.OrthoProcLink) };
 		public ProcedureEditQuestion Question { get; }
 		///<summary>As stored, with its newest note's text and user. The signature is not in the answer (IsNoteSigned): Signature is empty.</summary>
@@ -80,6 +82,9 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 		public ProcedureEditData(ProcedureEditQuestion procedureEditQuestion,JsonObject jsonObject) {
 			Question=procedureEditQuestion;
 			foreach(PropertyInfo propertyInfo in typeof(Api.ProcedureEditData).GetProperties(BindingFlags.Public|BindingFlags.Instance)) {//missing is not empty
+				if(_arrayOptional.Contains(propertyInfo.Name)) {
+					continue;
+				}
 				if(_arrayNullable.Contains(propertyInfo.Name) ? !jsonObject.ContainsKey(propertyInfo.Name) : jsonObject[propertyInfo.Name]==null) {
 					throw ApiRowValues.MakeInvalidAnswer(_operationId,propertyInfo.Name);
 				}

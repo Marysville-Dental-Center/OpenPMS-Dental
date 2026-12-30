@@ -138,6 +138,7 @@ ElectID
 ElectID.CommBridge set by the payer lists of a connection (upsertElectIDs)
 ElectID.Attributes set by the payer lists of a connection (upsertElectIDs)
 InsPending
+InsPending+EFormNum the eForm that the insurance was typed in, for the line of the audit trail
 InsVerify
 InsVerify.SecurityHash the hash is no longer checked; no window changes it
 ClaimFormItem
@@ -309,6 +310,8 @@ ProcNote
 ProcNote!save it is saved with its procedure
 OrthoCase
 OrthoCase!save its own window saves it
+OrthoProcLink
+OrthoProcLink!save saved with its ortho case, and with the procedure
 OrthoChart
 OrthoChart!save its own window saves it
 OrthoChartRow
@@ -394,3 +397,35 @@ EhrCode
 EhrCode!save the codes come with the program; nobody changes them
 Ucum
 Ucum!save the units come with the code sets (Code System Importer)
+# The vaccine codes, the alerts of a prescription's template, the settings of supplies, races and ethnicities, the places of a mount's images, and the documents of a patient.
+Cvx
+Cvx!save the codes come with the code sets (Code System Importer)
+Cvx?Search The code or the description contains this text
+RxAlert
+RxAlert?RxDefNum The alerts of one prescription template; the table is small, and the program's own query has no index for it either
+RxAlert!save saved with its prescription template
+SupplySetting
+SupplySetting!save saved with its supply
+Cdcrec
+Cdcrec!save the codes come with the code sets (Code System Importer)
+MountItemDef
+MountItemDef!save saved with its mount layout
+MountItemDefGuide
+MountItemDefGuide!save saved with its mount layout
+Document
+Document!save saved by the Imaging Module's own operations
+Document.RawBase64 the file itself, in a practice that keeps its images in the database: read by its own operation
+Document.Thumbnail a small picture, only in a practice that keeps its images in the database
+Document.ExternalSource the vendor that a document came from: only a question of the program compares it
+Document.ChartLetterHash of a chart letter's file, checked by the service
+# The users with their Windows accounts (Windows Accounts): the list of the sign-in comes without them. No credential is served.
+Userod
+Userod!save saved by its window as a whole (UserEdit)
+Userod.Password a credential
+Userod.UserGroupNum no longer used, the groups are usergroupattach
+Userod.UserNumCEMT the number in the central manager's own database: only that program uses it
+Userod+IsFromCentralManager whether there is such a number
+Userod.MobileWebPin a credential
+Userod.MobileWebPinFailedAttempts of the sign-in
+Userod.EClipboardClinicalPin a credential
+Userod.BadgeId a credential

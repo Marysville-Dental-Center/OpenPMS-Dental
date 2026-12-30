@@ -36,6 +36,7 @@ OUT = os.path.join(ROOT, "OpenPmsDentalBusiness", "Api", "Generated", "ApiModels
 ROWS = os.path.join(HERE, "rows.txt")
 OUT_ROWS = os.path.join(ROOT, "OpenPmsDentalBusiness", "Api", "Generated", "ApiRowTables.g.cs")
 LISTS = os.path.join(HERE, "lists.txt")
+SAVED = os.path.join(HERE, "saved.txt")
 OUT_LISTS = os.path.join(ROOT, "OpenPmsDentalBusiness", "Api", "Generated", "ApiReferenceLists.g.cs")
 OUT_FILTERS = os.path.join(ROOT, "OpenPmsDentalBusiness", "Api", "Generated", "ApiRowFilters.g.cs")
 TABLE_TYPES = os.path.join(ROOT, "OpenPmsDentalBusiness", "TableTypes")
@@ -215,6 +216,48 @@ def parse_rows(text, source="rows.txt"):
 def read_rows():
     with open(ROWS, encoding="utf-8") as f:
         return parse_rows(f.read())
+
+
+def parse_saved(text):
+    """saved.txt: "Class.Column Create,Update" for each column of a table that the program saves with a whole window while the specification has no plain save for it (any more): which columns the window's save
+    sends for a new row and for one that is changed, and compares with what somebody else changed. "Class.Column None" for one that no save sends. Returns {class: {column: [uses]}}."""
+    saved = {}
+    for number, line in enumerate(text.splitlines(), 1):
+        line = line.split("#", 1)[0].strip()
+        if not line:
+            continue
+        m = re.match(r"^([A-Za-z]\w*)\.([A-Za-z]\w*)\s+(None|Create|Update|Create,Update)$", line)
+        if not m:
+            sys.exit("saved.txt, line " + str(number) + ": not \"Class.Column\" with None, Create, Update or Create,Update: " + line)
+        columns = saved.setdefault(m.group(1), {})
+        if m.group(2) in columns:
+            sys.exit("saved.txt names a column twice: " + m.group(1) + "." + m.group(2))
+        columns[m.group(2)] = [] if m.group(3) == "None" else m.group(3).split(",")
+    return saved
+
+
+def read_saved():
+    with open(SAVED, encoding="utf-8") as f:
+        return parse_saved(f.read())
+
+
+def lost_saves(text_before, tables, saved):
+    """["Class.Column Use"] of what the client had that is written over, and this one has not: the saves of whole windows take their columns from these descriptions, so without it a window would send less and write
+    over somebody else's change, and nothing would say so (2026-12-29: 21 tables, when their plain saves left the specification)."""
+    now = {table["name"]: {column[0]: column[4] for column in table["columns"]} for table in tables}
+    lost, name = [], None
+    for line in text_before.splitlines():
+        m = re.search(r"new ApiRowTable\(typeof\(global::OpenPmsDentalBusiness\.(\w+)\)", line)
+        if m:
+            name = m.group(1)
+            continue
+        m = re.search(r'new ApiRowColumn\("(\w+)",[^,]+,((?:ApiRowUse\.\w+\|?)+)', line)
+        if not m or name not in now:
+            continue
+        for use in re.findall(r"ApiRowUse\.(\w+)", m.group(2)):
+            if use != "None" and use not in now[name].get(m.group(1), []) and m.group(1) not in saved.get(name, {}):
+                lost.append(name + "." + m.group(1) + " " + use)
+    return lost
 
 
 def read_lists():
@@ -576,13 +619,17 @@ class RowTables:
     """API-ROWS: the description of the rows of the tables of rows.txt, from the core schemas (x-table, x-key, x-color, x-money, x-references,
     x-enum-values) and the resource's operations."""
 
-    def __init__(self, generator, rows, enum_type=read_enum_type):
+    def __init__(self, generator, rows, enum_type=read_enum_type, saved=None):
         self.generator = generator
+        self.saved = saved or {}
         self.enum_type = enum_type
         self.schemas = generator.schemas
         self.paths = generator.bundle["paths"]
         self.enums = {}  # enum schema name -> [(member, value)], in the specification's order
         self.enum_columns = {}  # enum schema name -> the first (table class, column) that is one
+        for name in self.saved:
+            if name not in rows:
+                sys.exit("saved.txt: " + name + " is no table of rows.txt.")
         self.tables = [self.table(name, not_served) for name, not_served in rows.items()]
         for table in self.tables:  # once all enums are known: a filter may be by an enum of another table
             table["filters"], table["private"], table["unsaid"], table["slow"] = self.filters(table)
@@ -660,8 +707,10 @@ class RowTables:
     def table(self, name, lines):
         g = self.generator
         not_served = {column: reason for column, reason in lines.items() if column[0] not in "+?!"}
-        beside = [column[1:] for column in lines if column.startswith("+")]
         schema = self.schemas.get(name)
+        # What the API computes and a list in memory has as a member of the class (Userod+IsFromCentralManager): no column of the row, and no save sends it.
+        computed = [column[1:] for column in lines if column.startswith("+") and self.is_computed(schema, column[1:])]
+        beside = [column[1:] for column in lines if column.startswith("+") and column[1:] not in computed]
         if schema is None or not schema.get("x-table") or not schema.get("x-key"):
             sys.exit("rows.txt: the specification has no table schema " + name + " (x-table, x-key).")
         key = schema["x-key"]
@@ -706,8 +755,9 @@ class RowTables:
             if len(limits) != 1 or not limits[0].get("maximum"):
                 sys.exit("rows.txt: " + name + ": its list has no Limit with a maximum.")
             page = int(limits[0]["maximum"])
-        if "!save" not in lines and not any(ops[use] for use in ("Create", "Update", "Delete", "ReplaceAll")):
-            sys.exit("rows.txt: " + name + ": the specification has no plain save for it.")
+        saved = self.saved.get(name)
+        if "!save" not in lines and saved is None and not any(ops[use] for use in ("Create", "Update", "Delete", "ReplaceAll")):
+            sys.exit("rows.txt: " + name + ": the specification has no plain save for it. A window that saves it as a part of something needs its columns in saved.txt; else name it " + name + "!save.")
         extra, item_extra, place = [], [], ""
         if ops["GetAll"]:
             self.items_of(g.answer_schema(whole["get"]), name, ops["GetAll"]["id"])
@@ -738,9 +788,14 @@ class RowTables:
                 continue  # the API's own, no column of the table
             kind, enum_name, nullable = self.kind(column, column_schema, key, where)
             uses = [u for u in ("Create", "Update", "Replace") if column in fields[u] and column != key]
+            if saved is not None and column != key:
+                uses = self.saved_uses(saved, column, uses, ops, where)
             columns.append((column, kind, enum_name, nullable, uses))
             if kind == "Enum":
                 self.enum_columns.setdefault(enum_name, (name, column))
+        for column in saved or {}:
+            if column not in [x[0] for x in columns] or column == key:
+                sys.exit("saved.txt: " + name + "." + column + " is no column that is served; take its line out.")
         for field in beside:
             if field in props or not any(field in fields[use] for use in ("Create", "Update")):
                 sys.exit("rows.txt: " + name + "+" + field + " is no field that its create or update takes beside the columns; take its line out.")
@@ -753,7 +808,20 @@ class RowTables:
             if column in props:
                 sys.exit("rows.txt: " + name + "." + column + " is served; take its line out.")
         return {"name": name, "table": schema["x-table"], "collection": collection, "key": key, "ops": ops, "extra": extra, "item_extra": item_extra, "place": place, "columns": columns,
-                "not_served": not_served, "page": page, "asked": {column[1:]: reason for column, reason in lines.items() if column.startswith("?")}}
+                "not_served": not_served, "computed": computed, "page": page, "asked": {column[1:]: reason for column, reason in lines.items() if column.startswith("?")}}
+
+    def saved_uses(self, saved, column, uses, ops, where):
+        """The uses of a column of saved.txt. Where the specification still has the plain save, both must say the same."""
+        if column not in saved:
+            sys.exit("saved.txt: " + where + " has no line: say whether the window that saves this table sends it (None, Create, Update or Create,Update).")
+        for use in ("Create", "Update"):
+            if ops[use] and (use in uses) != (use in saved[column]):
+                sys.exit("saved.txt: " + where + ": the specification's " + ops[use]["id"] + " says otherwise about " + use + ".")
+        return [u for u in ("Create", "Update", "Replace") if u in saved[column] or u in uses]
+
+    def is_computed(self, schema, field):
+        props = self.generator.flatten(schema)[0] if schema else {}
+        return field in props and self.generator.is_marked(props[field], "x-computed")
 
     def query_parameters(self, collection):
         item = self.paths[collection]
@@ -909,7 +977,7 @@ class ReferenceLists:
             sys.exit(where + ": " + row + " has no table or no key.")
         props = self.row_tables.generator.flatten(schema)[0]
         described = [x for x in self.row_tables.tables if x["name"] == class_name]
-        not_served = dict(described[0]["not_served"] if described else lines.pop(class_name, {}))
+        not_served = dict(described[0]["not_served"], **{"+" + x: "" for x in described[0]["computed"]}) if described else dict(lines.pop(class_name, {}))
         computed = [x[1:] for x in not_served if x[0] == "+"]
         not_served = {x: y for x, y in not_served.items() if x[0] != "+"}
         left_out = item.get("Without") or [x for x in props if "Fields" in item and x not in item["Fields"]]
@@ -1207,6 +1275,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--spec", help="a local copy of the pinned dist/openapi.yaml")
     parser.add_argument("--check", action="store_true", help="compare with the committed files instead of writing them")
+    parser.add_argument("--allow-lost", action="store_true", help="write although a column is no longer saved: only when no window saves it")
     args = parser.parse_args()
     pin = read_pin()
     wanted = read_operations()
@@ -1217,7 +1286,13 @@ def main():
     # API-SESSION-END (section 3.14): refreshAuthSession's 401 is a Problem with the ended session's EndedReason.
     generator.add_class("AuthRefreshRefused", {"$ref": "#/components/schemas/AuthRefreshRefused"})
     check_names(generator.order, read_table_classes())
-    row_tables = RowTables(generator, read_rows())
+    row_tables = RowTables(generator, read_rows(), saved=read_saved())
+    if not args.check and not args.allow_lost and os.path.exists(OUT_ROWS):
+        with open(OUT_ROWS, encoding="utf-8-sig") as f:
+            lost = lost_saves(f.read(), row_tables.tables, row_tables.saved)
+        if lost:
+            sys.exit("Nothing was written. The saves of whole windows would no longer send, nor compare, " + str(len(lost)) + " columns: " + "; ".join(lost[:12]) + (" ..." if len(lost) > 12 else "")
+                     + ". Give their tables lines in saved.txt; --allow-lost when nothing saves them any more.")
     reference_lists = ReferenceLists(row_tables, read_lists())  # before the tables are written: it adds enums
     is_different = False
     for path, text in ((OUT, render(pin, generator, ops)), (OUT_ROWS, render_rows(pin, row_tables)), (OUT_FILTERS, render_filters(pin, row_tables)),

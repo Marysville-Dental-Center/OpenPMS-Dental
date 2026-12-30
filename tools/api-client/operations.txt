@@ -1650,3 +1650,7 @@ lookupFee
 # A patient's lab orders with how many results each has, and the reminder rules that apply to a patient.
 listEhrLabs
 listReminderRulesForPatient
+# The automations that a trigger runs.
+listAutomationsToRun
+# The stored months of the graph of accounts receivable, thrown away to be reckoned anew.
+resetAccountsReceivableMonths

@@ -188,6 +188,6 @@
 # To 486bbf0 with the search for an opening, the patients for Demand Force, the Trophy folders in use, the patient dashboard in one read, what a patient's appointments say beside their dates, and the dates of an answer about benefits; a message that is printed is entered by the server; and what the windows of payments still asked for.
 # Move the pin to the first tag's commit in a package of its own.
 repository=https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API
-commit=14d0e1b955755f669767005e7ed4c37866a5dd4f
+commit=01ddcee597509686a3a0dcdd5eeecf70f02d58cc
 version=1.0.0-draft
-bundle-sha256=ed1d9f5aa8c7b142f1a2c85f326f4609c0053e29cc20731e3d4df6ad57808ac4
+bundle-sha256=258b20d67d95267112a7773e2b2f11bdec44df7de9bc7078a99c16c97629472d

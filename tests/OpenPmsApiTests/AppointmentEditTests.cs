@@ -188,6 +188,7 @@ namespace OpenPmsApi.Tests {
 			if(appointment!=null) {
 				JsonObject jsonObjectAppointment=ApiRowValues.ToJson(ApiRowTables.Get<Appointment>(),appointment);
 				jsonObjectAppointment["ETag"]="\"a"+appointment.AptNum+"\"";
+				jsonObjectAppointment["IsRecallAppointment"]=null;//the preference UnscheduledListNoRecalls is off
 				jsonObject["Appointment"]=jsonObjectAppointment;
 				jsonObject["LabCases"]=ScreenPractice.ToArray(new[] { ScreenPractice.ToNode(new AppointmentEditWindowLabCasesItem { LabCaseNum=_labCase.LabCaseNum,LaboratoryNum=_labCase.LaboratoryNum,
 					Laboratory=_labCase.LaboratoryNum==_laboratory.LaboratoryNum ? _laboratory.Description : "",Instructions=_labCase.Instructions,ProvNum=_labCase.ProvNum,DateTimeSent=new DateTimeOffset(_labCase.DateTimeSent) }) });

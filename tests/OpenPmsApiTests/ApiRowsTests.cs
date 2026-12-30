@@ -123,7 +123,7 @@ namespace OpenPmsApi.Tests {
 			//Each column by itself: changed, only that column is sent; the same again, nothing is.
 			T rowOther=(T)ApiRowTableTests.MakeFull(apiRowTable,2);
 			MethodInfo methodInfoClone=typeof(object).GetMethod("MemberwiseClone",BindingFlags.NonPublic|BindingFlags.Instance)!;
-			foreach(ApiRowField apiRowField in apiRowTable.Fields.Where(x => x.Column.Uses.HasFlag(ApiRowUse.Update) && !x.IsStamp && !x.IsExcludedFromUpdate)) {
+			foreach(ApiRowField apiRowField in apiRowTable.Fields.Where(x => apiRowTable.Update!=null && x.Column.Uses.HasFlag(ApiRowUse.Update) && !x.IsStamp && !x.IsExcludedFromUpdate)) {//else its window saves it (saved.txt)
 				string what=name+"."+apiRowField.Column.Name;
 				T rowOld=(T)methodInfoClone.Invoke(row,null)!;
 				object? value=apiRowField.GetValue(rowOther);
@@ -141,8 +141,9 @@ namespace OpenPmsApi.Tests {
 			if(apiRowTable.Delete==null) {
 				CollectionAssert.Contains(new[] { typeof(B.ComputerPref),typeof(B.ProcedureCode),typeof(B.EhrPatient),typeof(B.Question),typeof(B.Popup),typeof(B.PatientNote),
 					typeof(B.Operatory),typeof(B.FeeSched),typeof(B.DiscountPlan),typeof(B.CovCat),typeof(B.ElectID),typeof(B.InsVerify),
-					typeof(B.SupplyLot),typeof(B.PaySplit),typeof(B.CDSPermission),typeof(B.OIDInternal),typeof(B.Provider) },typeof(T),
-					"A table no one deletes from.");
+					typeof(B.SupplyLot),typeof(B.PaySplit),typeof(B.CDSPermission),typeof(B.OIDInternal),typeof(B.Provider),
+					typeof(B.PayPlanCharge),typeof(B.PayPlanLink),typeof(B.VaccineObs),typeof(B.GradingScaleItem),typeof(B.EvaluationCriterionDef),typeof(B.EvaluationCriterion),typeof(B.Clinic) },typeof(T),
+					"A table no one deletes from by itself.");
 				return;
 			}
 			ApiRows.Delete(row);

@@ -52,12 +52,3 @@ UpdateHistory.Signature who accepted the license agreement: only the agreement's
 UserGroup
 UserGroup.UserGroupNumCEMT the number in the central manager's own database: only that program uses it
 UserGroup+IsFromCentralManager whether there is such a number
-Userod
-Userod.Password a credential
-Userod.UserGroupNum no longer used, the groups are usergroupattach
-Userod.UserNumCEMT the number in the central manager's own database: only that program uses it
-Userod+IsFromCentralManager whether there is such a number
-Userod.MobileWebPin a credential
-Userod.MobileWebPinFailedAttempts of the sign-in
-Userod.EClipboardClinicalPin a credential
-Userod.BadgeId a credential

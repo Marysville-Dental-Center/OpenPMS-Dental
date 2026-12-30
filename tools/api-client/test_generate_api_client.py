@@ -90,6 +90,47 @@ class RowTablesTests(unittest.TestCase):
             call()
         self.assertIn(words, str(caught.exception))
 
+    def saved_with_a_window(self, saved, plain=("get",), columns=None):
+        """The table when the specification has only these plain operations for one row, and saved.txt says what its window saves."""
+        bundle = make_bundle(columns, lists=False)
+        row = bundle["paths"]["/colorlists/{ColorListNum}"]
+        for method in [x for x in row if x not in plain]:
+            del row[method]
+        if "post" not in plain:
+            del bundle["paths"]["/colorlists"]
+        return gen.RowTables(gen.Generator(bundle), gen.parse_rows("ColorList"), lambda class_name, column: class_name + column + "Kind", saved=gen.parse_saved(saved))
+
+    def test_the_columns_of_a_window_s_save_stay_when_the_plain_save_is_gone(self):
+        # 2026-12-29: 21 tables lost them without a word, and their windows would have sent less and written over what others changed.
+        table = self.saved_with_a_window("ColorList.Name Create,Update\nColorList.ItemOrder Create").tables[0]
+        self.assertEqual({x[0]: x[4] for x in table["columns"]}, {"ColorListNum": [], "Name": ["Create", "Update"], "ItemOrder": ["Create"]})
+        self.assertEqual((table["ops"]["Create"], table["ops"]["Update"]), (None, None))  # a plain save of a row is refused by the adapter
+
+    def test_what_the_api_computes_is_no_column_of_the_row_but_a_member_for_a_list(self):
+        bundle = make_bundle({"IsOurs": {"type": "boolean", "readOnly": True, "x-computed": True}}, lists=False)
+        table = describe(bundle, "ColorList\nColorList+IsOurs whether it is one of ours").tables[0]
+        self.assertEqual((table["computed"], [x[0] for x in table["columns"]]), (["IsOurs"], ["ColorListNum", "Name", "ItemOrder"]))
+
+    def test_saved_txt_has_a_line_for_every_column_and_none_for_others(self):
+        self.assert_stops("ColorList.ItemOrder has no line", lambda: self.saved_with_a_window("ColorList.Name Update"))
+        self.assert_stops("ColorList.Gone is no column that is served", lambda: self.saved_with_a_window("ColorList.Name Update\nColorList.ItemOrder None\nColorList.Gone Update"))
+        self.assert_stops("Other is no table of rows.txt", lambda: self.saved_with_a_window("Other.Name Update"))
+        self.assert_stops("saved.txt, line 1", lambda: gen.parse_saved("ColorList.Name Delete"))
+        self.assert_stops("names a column twice", lambda: gen.parse_saved("ColorList.Name Update\nColorList.Name None"))
+
+    def test_a_plain_save_that_is_still_there_must_say_the_same_as_saved_txt(self):
+        lines = "ColorList.Name %s\nColorList.ItemOrder Update"
+        self.assertEqual(self.saved_with_a_window(lines % "Create,Update", ("get", "put")).tables[0]["columns"][1][4], ["Create", "Update"])
+        self.assert_stops("updateColorList says otherwise about Update", lambda: self.saved_with_a_window(lines % "Create", ("get", "put")))
+
+    def test_a_column_that_would_no_longer_be_saved_is_found(self):
+        before = gen.render_rows(PIN, describe(make_bundle(lists=False)))
+        self.assertEqual(gen.lost_saves(before, describe(make_bundle(lists=False)).tables, {}), [])
+        bundle = make_bundle(lists=False)
+        del bundle["paths"]["/colorlists/{ColorListNum}"]["put"]
+        self.assertEqual(gen.lost_saves(before, describe(bundle).tables, {}), ["ColorList.Name Update", "ColorList.ItemOrder Update"])
+        self.assertEqual(gen.lost_saves(before, describe(bundle).tables, {"ColorList": {"Name": [], "ItemOrder": []}}), [])  # said on purpose
+
     def test_every_kind_of_column(self):
         columns = {
             "Other": {"type": ["integer", "null"], "format": "int64", "x-references": "definition.DefNum"},
