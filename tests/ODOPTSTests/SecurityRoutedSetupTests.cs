@@ -426,6 +426,33 @@ namespace ODOPTSTests {
 			}
 		}
 
+		///<summary>Whether another clinic has the account at the medical laboratory is asked by the save (409 account_in_use): the list of clinics that comes through the API is without the accounts.</summary>
+		[TestMethod]
+		public void EditClinic_TheAccountAtTheLaboratory_IsCheckedByTheSave() {
+			using PrefsFor prefsFor=new PrefsFor((PrefName.EasyNoClinics,"0"));
+			long clinicNum=ClinicT.CreateClinic(AccessRig.NewName("Clinic ")).ClinicNum;
+			long clinicNumOther=ClinicT.CreateClinic(AccessRig.NewName("Other ")).ClinicNum;
+			DataCore.NonQ("UPDATE clinic SET MedLabAccountNum='SAMPLE1' WHERE ClinicNum="+POut.Long(clinicNumOther));
+			long hL7DefNum=OpenPmsDentalBusiness.Crud.HL7DefCrud.Insert(new HL7Def { Description="Sample laboratory",IsEnabled=true,IsInternal=true,InternalType=HL7InternalType.MedLabv2_3 });
+			HL7Defs.RefreshCache();
+			Clinics.RefreshCache();
+			SwitchOn();
+			try {
+				AccessRig.Run(() => {
+					using FormClinicEdit formClinicEdit=new FormClinicEdit(Clinics.GetClinic(clinicNum).Copy());
+					AccessRig.Call(formClinicEdit,"FormClinicEdit_Load");
+					SetText(formClinicEdit,"textClinicAbbr",AccessRig.NewName("Abbr "));
+					SetText(formClinicEdit,"textMedLabAcctNum","SAMPLE1");
+					AccessRig.Call(formClinicEdit,"butSave_Click");
+				});
+				Assert.AreEqual("SAMPLE1",_listCalls.Single(x => x.operationId=="saveClinic").body!["MedLabAccountNum"]!.GetValue<string>());
+			}
+			finally {
+				DataCore.NonQ("DELETE FROM hl7def WHERE HL7DefNum="+POut.Long(hL7DefNum));
+				HL7Defs.RefreshCache();
+			}
+		}
+
 		///<summary>What was saved is in this computer's lists afterwards, and the program sends no signal of its own.</summary>
 		[TestMethod]
 		public void AfterASave_TheListsAreReadAgain_WithoutASignal() {

@@ -361,6 +361,7 @@ namespace OpenPmsDental {
 				}
 			}
 			if(_isMedLabHL7DefEnabled //MedLab HL7 def is enabled, so textMedLabAcctNum is visible
+				&& !SecurityCalls.IsOn() //the save itself refuses an account in use, and the list in memory can be without the accounts of the others
 				&& !string.IsNullOrWhiteSpace(textMedLabAcctNum.Text) //MedLabAcctNum has been entered
 				&& Clinics.GetWhere(x => x.ClinicNum!=ClinicCur.ClinicNum)
 						.Any(x => x.MedLabAccountNum==textMedLabAcctNum.Text.Trim())) //this account num is already in use by another Clinic
