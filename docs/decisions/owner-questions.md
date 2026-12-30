@@ -3294,7 +3294,7 @@ Assumed, as routine: the two days and the week stay fixed values, not settings, 
 The claims area moves to the OpenPMS API whole (the API's design, OpenPMS-Dental-API-Service `docs/claims-move.md`; specification
 OpenPMS-Dental-API `6631242`). Asked what happens to the program's other claim connections (the clearinghouses other than the OpenPMS API,
 and Canada's), the owner answered on 2026-12-16, as relayed by the clearinghouse session: **"Can we keep these in the program, call it
-legacy Open Dental? Have a setting to switch it on or off. For our office, this is never going to be used and we'll just turn them off."**
+legacy Open Dental? Have a setting to switch it on or off."**
 That meets the rule of 2026-12-05 that an area moved to the API switches with its release, with no setting or switch. The lead asked the
 owner directly the same day whether to record this and change that rule for the claims area only; the owner answered **"Yes, claims only
 (Recommended)"**.
