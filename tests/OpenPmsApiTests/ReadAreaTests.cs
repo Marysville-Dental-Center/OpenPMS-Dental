@@ -174,7 +174,7 @@ namespace OpenPmsApi.Tests {
 			SortedSet<string> setFound=new SortedSet<string>(StringComparer.Ordinal);
 			foreach(string text in enumerableTexts) {
 				foreach(Match match in Regex.Matches(text,@"\bApiOperations\.(\w+)")) {
-					if(typeof(ApiOperations).GetField(match.Groups[1].Value)?.GetValue(null) is ApiOperation apiOperation && apiOperation.Method=="GET") {
+					if(typeof(ApiOperations).GetField(match.Groups[1].Value)?.GetValue(null) is ApiOperation apiOperation && (apiOperation.Method=="GET" || apiOperation.IsReadsOnly)) {
 						setFound.Add(apiOperation.OperationId);
 					}
 				}

@@ -1039,6 +1039,7 @@ namespace OpenPmsApi.Tests {
 				WindowRig.CallThis(form,"SetSearchArgs",_dictAppts["U1"].AptNum,new List<long> { _provNumDentist },"","8:30",_date.AddDays(-3));
 				Assert.AreNotEqual(IntPtr.Zero,form.Handle);
 				WindowRig.Call(form,"FormApptSearchAdvanced_Load");
+				WindowRig.Get<RadioButton>(form,"radioAfterAM").Checked=true;//PM is the window's own choice
 				WindowRig.Call(form,"DoSearch");
 				Assert.AreEqual(_date.ToShortDateString(),WindowRig.Get<GridOD>(form,"gridMain").ListGridRows.Single().Cells[1].Text);
 			});
