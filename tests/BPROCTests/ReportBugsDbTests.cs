@@ -809,20 +809,29 @@ namespace BPROCTests {
 				return button!=null;
 			});
 			long clearinghouseWas=PrefC.GetLong(PrefName.ClearinghouseDefaultDent);
+			bool isHiddenWas=PrefC.GetBool(PrefName.EasyHidePublicHealth);
 			Prefs.UpdateLong(PrefName.ClearinghouseDefaultDent,1);
 			try {
+				Prefs.UpdateBool(PrefName.EasyHidePublicHealth,false);
 				string messages=string.Join(" | ",Press(isAutoGroup:true));
 				Assert.AreEqual("P,S",GetClaims(0),messages);
 				Assert.AreEqual("P",GetClaims(1),messages);
 				StringAssert.Contains(messages,"Number of claims created: 2");
-				//two places of service in one group: refused
+				//two places of service in one group: refused while Public Health is shown
 				AddOfBob(PlaceOfService.Office);
 				AddOfBob(PlaceOfService.PatientsHome);
 				messages=string.Join(" | ",Press(isAutoGroup:false));
 				StringAssert.Contains(messages,arrayPatients[1].PatNum+" "+end+"Bob, Bob - ");
+				StringAssert.Contains(messages,"Clicking OK will create up to 0 claims");
 				StringAssert.Contains(messages,"Number of claims created: 0");
+				//hidden: nobody tells the places apart, so the claim is announced and made
+				Prefs.UpdateBool(PrefName.EasyHidePublicHealth,true);
+				messages=string.Join(" | ",Press(isAutoGroup:false));
+				StringAssert.Contains(messages,"Clicking OK will create up to 1 claims");
+				StringAssert.Contains(messages,"Number of claims created: 1");
 			}
 			finally {
+				Prefs.UpdateBool(PrefName.EasyHidePublicHealth,isHiddenWas);
 				Prefs.UpdateLong(PrefName.ClearinghouseDefaultDent,clearinghouseWas);
 			}
 		}

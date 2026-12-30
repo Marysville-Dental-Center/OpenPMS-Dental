@@ -72,7 +72,7 @@ namespace OpenPmsDentalBusiness {
 				while(listOfPatient.Count>0) {
 					List<ProcOfNotBilled> listOfGroup=TakeGroup(listOfPatient,isAutoGroup,isByClinic,isByPlace,procsMax);
 					listOfPatient.RemoveAll(listOfGroup.Contains);
-					listGroups.Add(MakeGroup(listOfGroup,isAutoGroup));
+					listGroups.Add(MakeGroup(listOfGroup,isAutoGroup,isByClinic,isByPlace));
 				}
 			}
 			return listGroups;
@@ -89,13 +89,13 @@ namespace OpenPmsDentalBusiness {
 			return procsMax>0 ? listOfGroup.Take(procsMax).ToList() : listOfGroup;
 		}
 
-		private static ProcsNotBilledGroup MakeGroup(List<ProcOfNotBilled> listOfGroup,bool isAutoGroup) {
+		private static ProcsNotBilledGroup MakeGroup(List<ProcOfNotBilled> listOfGroup,bool isAutoGroup,bool isByClinic,bool isByPlace) {
 			ProcOfNotBilled procFirst=listOfGroup[0];
 			ProcsNotBilledGroup group=new ProcsNotBilledGroup { PatNum=procFirst.PatNum,PatientName=procFirst.PatientName,HasPriClaim=isAutoGroup && procFirst.ClaimsMade.Contains(PRIMARY),
 				HasSecClaim=isAutoGroup && procFirst.ClaimsMade.Contains(SECONDARY),HasTertiaryClaim=isAutoGroup && procFirst.ClaimsMade.Contains(TERTIARY) };
 			group.ProcNums.AddRange(listOfGroup.Select(x => x.ProcNum));
-			if(listOfGroup.Any(x => x.PlaceService!=procFirst.PlaceService || x.ClinicNum!=procFirst.ClinicNum)) {
-				return group;//no claim has procedures of two; the request is refused with the reason
+			if(listOfGroup.Any(x => (isByPlace && x.PlaceService!=procFirst.PlaceService) || (isByClinic && x.ClinicNum!=procFirst.ClinicNum))) {
+				return group;//no claim has procedures of two, where the practice tells them apart; the request is refused with the reason
 			}
 			group.CountClaims=IsMedical(procFirst) && !procFirst.ClaimsMade.Contains(PRIMARY) ? 1
 				: new[] { PRIMARY,SECONDARY,TERTIARY }.Count(x => procFirst.Coverages.Contains(x) && !procFirst.ClaimsMade.Contains(x));

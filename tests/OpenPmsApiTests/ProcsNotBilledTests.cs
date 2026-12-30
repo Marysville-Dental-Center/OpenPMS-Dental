@@ -52,8 +52,8 @@ namespace OpenPmsApi.Tests {
 			ProcOfNotBilled[] arrayProcs={ Proc(1,clinicNum:3,place:"Office"),Proc(2,clinicNum:4,place:"Office"),Proc(3,clinicNum:3,place:"PatientsHome") };
 			string Group(bool isAutoGroup,bool isByClinic,bool isByPlace) => Show(ProcsNotBilledGroups.Make(arrayProcs,DateTime.MinValue,isAutoGroup,isByClinic,isByPlace));
 			Assert.AreEqual("1: 1,3 -> 0; 1: 2 -> 1",Group(true,true,true),"by clinic alone: two places on one claim are refused, so none is counted");
-			Assert.AreEqual("1: 1,2 -> 0; 1: 3 -> 1",Group(true,false,true));
-			Assert.AreEqual("1: 1,2,3 -> 0",Group(true,false,false));
+			Assert.AreEqual("1: 1,2 -> 1; 1: 3 -> 1",Group(true,false,true),"without clinics nobody asks for the clinic");
+			Assert.AreEqual("1: 1,2,3 -> 1",Group(true,false,false),"nor for the place while Public Health is hidden");
 			Assert.AreEqual("1: 1,2,3 -> 0",Group(false,true,true));
 		}
 

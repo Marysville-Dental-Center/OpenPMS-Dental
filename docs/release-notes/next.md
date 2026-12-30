@@ -1154,6 +1154,7 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - **Receivables Breakdown:** old payments, charges and adjustments that were stored without a date (0000-00-00) are in the balance of every day, as in the aging. They were left out.
 - **Hidden PaySplits:** two splits of one patient and day always stand in the same order.
 - **Procedures Not Billed to Insurance, New Claims:** with automatic groups, a patient who has the primary claim already gets the secondary one also when another patient of the list has none yet; that depended on the last patient.
+  "Clicking OK will create up to" also counts a claim for procedures of two places of service while Public Health is hidden, and of two clinics in a practice without clinics. Such a claim was made, but the question said 0.
   An error always names its patient.
 - **Daily Payments:** the parts of one check or payment that is split over clinics or providers always stand in the same order: by clinic, then by provider.
 - **Birthdays, Insurance Plans, Insurance Aging, Active Patients, Appointments, Claims Not Sent and Unearned Allocation:** rows that are equal by what the report sorts by always stand in the same order; birthdays of one day and

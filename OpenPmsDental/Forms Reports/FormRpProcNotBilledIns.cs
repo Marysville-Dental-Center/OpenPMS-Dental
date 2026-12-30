@@ -432,9 +432,11 @@ namespace OpenPmsDental{
 					listProcs=listProcs.Take(7).ToList();//Returns first 7 items of the list.
 				}
 				listProcs.ForEach(x => x.IsAttached=true);//This way we can not attach procedures to multiple claims thanks to the logic above.
-				if(listProcs.Any(x => listProcs[0].PlaceService!=x.PlaceService) || listProcs.Any(x => listProcs[0].ClinicNum!=x.ClinicNum)) {
+				if((!PrefC.GetBool(PrefName.EasyHidePublicHealth) && listProcs.Any(x => listProcs[0].PlaceService!=x.PlaceService))
+					|| (PrefC.HasClinicsEnabled && listProcs.Any(x => listProcs[0].ClinicNum!=x.ClinicNum)))
+				{
 					//Regardless if we are automatically grouping or not,
-					//if all procs in our list at this point do not share the same PlaceService or ClinicNum then claims will not be made.
+					//if all procs in our list at this point do not share the same PlaceService or ClinicNum then claims will not be made (AccountModules.CreateClaim, by the same two settings).
 				}
 				else {//Basic validation passed.
 					if(!listProcs[0].HasPriClaim //Medical claim.
