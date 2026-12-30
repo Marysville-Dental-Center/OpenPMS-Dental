@@ -12,5 +12,6 @@ FormReportsMore	list\w+:row	-
 .*	keyboard|calculator	starts another program
 .*	\b(log ?off|log ?out|sign ?out|lock)\b	ends the session
 FormOpenDental	Choose Database	goes to another database
+.*	PickDomainUser|domain user|active directory	asks the directory of Windows accounts
 FormUserPassword	.	changes the password that the next process signs in with
 .*	menu:.*> (exit|new window)$	ends the program or begins another

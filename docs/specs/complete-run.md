@@ -35,7 +35,7 @@ appointment and an empty time. Where every row opens another window (the list of
 - **Not pressed:** what prints, sends, calls, charges, uses a device, starts another program, takes something away, or ends the session. The words are in `notpressed.tsv`; the list of presses says each one with its reason, so nothing is passed over in silence.
 - **Message boxes** get No, else Cancel, else OK, and their words are kept. One that says that something has to be chosen first is answered as staff do: the first row of each grid and list is chosen, and the button pressed again. A file dialog is cancelled.
 - **Nothing leaves the process:** a window with a browser in it therefore can't fill it. What the program sends to the outside goes to a proxy that isn't there, and the windows stand on a desktop of their own,
-  where nobody sees them. Windows itself refuses it the clipboard, the computer's settings, and any other program.
+  where nobody sees them. The directory of Windows accounts is a stand-in that knows nobody. Windows itself refuses the process the clipboard, the computer's settings, and any other program.
 
 A window that doesn't answer within a minute, or a press that ends the program, costs one line: the process is ended, and the run goes on in a new one.
 

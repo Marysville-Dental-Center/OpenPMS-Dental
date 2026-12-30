@@ -8,6 +8,7 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
 using WindowChecksTests.InProc;
 
@@ -60,6 +61,7 @@ namespace ApiTrialTests.Windows {
 			OwnDesktop.LeaveComputerAlone();
 			OwnDesktop.Enter();
 			TrialCulture.Set();
+			DomainLogin.Directory=new NoDirectory();
 			_programDriver.PatchProcessIdentity(Path.Combine(AppContext.BaseDirectory,"OpenPmsDental.exe"));
 			if(_windowCrawlOrder.PathSettings!="") {
 				_requestRecorder=RoutedConnection.Connect(TrialSettings.ReadFile(_windowCrawlOrder.PathSettings),(ApiArea[])Enum.GetValues(typeof(ApiArea)));
