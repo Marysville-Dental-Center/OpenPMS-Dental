@@ -3,6 +3,7 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Text.Json.Nodes;
 
@@ -17,19 +18,55 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 		public string Confirm { get; }
 		///<summary>A payment on a claim, whose answer names no row: the numbers of the claim's rows before its first try, so that only a row with another number can be it. Null: not known.</summary>
 		public IReadOnlyCollection<long>? NumsBefore { get; internal set; }
+		///<summary>For something new that staff enter: how the same is known when it is entered again; null for any other save.</summary>
+		public ApiKeptEntry? Entry { get; }
 
 		///<summary>idempotencyKey: null for a save not sent before.</summary>
-		public ApiKeptSave(string signature,string eTag,JsonObject body,string? idempotencyKey=null,string confirm="") {
+		public ApiKeptSave(string signature,string eTag,JsonObject body,string? idempotencyKey=null,string confirm="",ApiKeptEntry? entry=null) {
 			IdempotencyKey=idempotencyKey??Guid.NewGuid().ToString("N");
 			Signature=signature;
 			ETag=eTag;
 			Body=ApiTexts.Clean(body);
 			Confirm=confirm;
+			Entry=entry;
 		}
 
 		///<summary>For a save that was changed after the API had written nothing of it: the API takes one key for one request.</summary>
 		internal void RenewKey() {
 			IdempotencyKey=Guid.NewGuid().ToString("N");
+		}
+	}
+
+	///<summary>What staff entered: a payment, an adjustment. Two of the same kind, for the same patient or record and of the same amount, may be the same one, entered again after no answer came. Only a person knows.
+	///Immutable.</summary>
+	public sealed class ApiKeptEntry {
+		///<summary>The kind and whose it is, "payment 5".</summary>
+		public string Key { get; }
+		///<summary>What each of them is of; several for a save that makes several.</summary>
+		public IReadOnlyList<decimal> Amounts { get; }
+		///<summary>For staff, "A payment of 100.00 for this patient"; without a name, for it is in the window. Never logged.</summary>
+		public string Text { get; }
+		public ApiOperation Operation { get; }
+		///<summary>Staff are asked before this one is saved. Not when it is surely one of its own (a card was run for it).</summary>
+		public bool IsAsked { get; }
+		///<summary>The numbers of those that were there before it, where a new one is told from them by that; empty otherwise.</summary>
+		public IReadOnlyList<long> ListNumsBefore { get; }
+
+		public ApiKeptEntry(string key,IReadOnlyList<decimal> amounts,string text,ApiOperation operation,bool isAsked=true,IReadOnlyList<long>? listNumsBefore=null) {
+			Key=key;
+			Amounts=amounts;
+			Text=text;
+			Operation=operation;
+			IsAsked=isAsked;
+			ListNumsBefore=listNumsBefore??Array.Empty<long>();
+		}
+
+		///<summary>One of the same amount; for several against one, when one of them has it.</summary>
+		public bool IsMaybeSame(ApiKeptEntry apiKeptEntry) {
+			if(Key!=apiKeptEntry.Key) {
+				return false;
+			}
+			return (Amounts.Count==1)!=(apiKeptEntry.Amounts.Count==1) ? Amounts.Intersect(apiKeptEntry.Amounts).Any() : Amounts.Sum()==apiKeptEntry.Amounts.Sum();
 		}
 	}
 
@@ -51,6 +88,12 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 		private readonly Dictionary<string,(ApiKeptSave apiKeptSave,DateTimeOffset dateTime,string record)> _dictUnsettled=new Dictionary<string,(ApiKeptSave apiKeptSave,DateTimeOffset dateTime,string record)>(StringComparer.Ordinal);
 		///<summary>The keys of those that SettleRecord ended: a window that still has one takes a new key.</summary>
 		private readonly HashSet<string> _hashSetSettled=new HashSet<string>(StringComparer.Ordinal);
+		///<summary>Of the saves of money, the entries (ApiKeptEntry), with the time of their first try: one key can have two, when the entry was changed in its window after no answer came.</summary>
+		private readonly List<(ApiKeptSave apiKeptSave,DateTimeOffset dateTime)> _listUnanswered=new List<(ApiKeptSave apiKeptSave,DateTimeOffset dateTime)>();
+		///<summary>By what a window saves: the keys of the unanswered entries that this one is not, as staff said.</summary>
+		private readonly ConditionalWeakTable<object,HashSet<string>> _conditionalWeakTableOthers=new ConditionalWeakTable<object,HashSet<string>>();
+		///<summary>The keys of saves without an answer of which staff have read since that they are there.</summary>
+		private readonly HashSet<string> _hashSetTold=new HashSet<string>(StringComparer.Ordinal);
 		///<summary>The API keeps a key 24 hours.</summary>
 		private static readonly TimeSpan _timeUnsettled=TimeSpan.FromHours(23);
 
@@ -101,12 +144,48 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 		///<summary>isSettled: the API answered it, or refused it. Else nobody knows whether it was done. record: SettleRecord; "": no later save says anything of it.</summary>
 		public void NoteMoney(ApiKeptSave apiKeptSave,bool isSettled,string record="") {
 			lock(_lock) {
+				if(apiKeptSave.Entry!=null) {
+					DateTimeOffset dateTime=_timeProvider.GetUtcNow();
+					int index=_listUnanswered.FindIndex(x => x.apiKeptSave.IdempotencyKey==apiKeptSave.IdempotencyKey);
+					if(index>=0) {
+						dateTime=_listUnanswered[index].dateTime;
+					}
+					_listUnanswered.RemoveAll(x => x.apiKeptSave.IdempotencyKey==apiKeptSave.IdempotencyKey && (isSettled || x.apiKeptSave.Signature==apiKeptSave.Signature));
+					if(!isSettled) {
+						_listUnanswered.Add((apiKeptSave,dateTime));
+					}
+					return;
+				}
 				if(isSettled) {
 					_dictUnsettled.Remove(apiKeptSave.Signature);
 				}
 				else {
 					_dictUnsettled[apiKeptSave.Signature]=(apiKeptSave,_timeProvider.GetUtcNow(),record);
 				}
+			}
+		}
+
+		///<summary>The entries without an answer that this one may be, the oldest first, with the time of their first try; without those that staff said it is not (NoteOther).</summary>
+		public List<(ApiKeptSave apiKeptSave,DateTimeOffset dateTime)> GetUnanswered(object saved,ApiKeptEntry apiKeptEntry) {
+			lock(_lock) {
+				DateTimeOffset dateTimeOldest=_timeProvider.GetUtcNow()-_timeUnsettled;
+				_listUnanswered.RemoveAll(x => x.dateTime<dateTimeOldest);
+				_conditionalWeakTableOthers.TryGetValue(saved,out HashSet<string>? hashSetOthers);
+				return _listUnanswered.Where(x => x.apiKeptSave.Entry!.IsMaybeSame(apiKeptEntry) && hashSetOthers?.Contains(x.apiKeptSave.IdempotencyKey)!=true).OrderBy(x => x.dateTime).ToList();
+			}
+		}
+
+		///<summary>Staff said that what this window saves is another one: it is not asked about again.</summary>
+		public void NoteOther(object saved,ApiKeptSave apiKeptSave) {
+			lock(_lock) {
+				_conditionalWeakTableOthers.GetOrCreateValue(saved).Add(apiKeptSave.IdempotencyKey);
+			}
+		}
+
+		///<summary>Staff have read that this save is there, though its answer never came.</summary>
+		public void NoteTold(ApiKeptSave apiKeptSave) {
+			lock(_lock) {
+				_hashSetTold.Add(apiKeptSave.IdempotencyKey);
 			}
 		}
 
@@ -121,8 +200,16 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 			return _conditionalWeakTable.TryGetValue(saved,out ApiKeptSave? apiKeptSave) ? apiKeptSave : null;
 		}
 
-		///<summary>Whether a save of this object may have been done: no answer came, or it stopped part-way. Not when its record was only busy.</summary>
+		///<summary>Whether a save of this object may have been done: no answer came, or it stopped part-way. Not when its record was only busy, nor when staff have read since that it is there.</summary>
 		public bool IsMaybeDone(object saved) {
+			ApiKeptSave? apiKeptSave=Get(saved);
+			lock(_lock) {
+				return IsUnanswered(saved) && !_hashSetTold.Contains(apiKeptSave!.IdempotencyKey);
+			}
+		}
+
+		///<summary>As IsMaybeDone, and also when staff have read since that it is there.</summary>
+		public bool IsUnanswered(object saved) {
 			ApiKeptSave? apiKeptSave=Get(saved);
 			lock(_lock) {
 				return apiKeptSave!=null && !_dictBusy.ContainsKey(apiKeptSave.IdempotencyKey);

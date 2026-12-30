@@ -49,6 +49,15 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			return apiException.IsOfSave && !apiException.IsMaybeSaved && (apiException.IsMaybeDone || apiException.Code==CodeInProgress);
 		}
 
+		///<summary>The API looked at this very save and refused it, so nothing of it is there: with its key, one that was done would have been answered. Anything else says nothing of an earlier try with the same key:
+		///it never went out, the sign-in or the right was missing, or another save had the record.</summary>
+		internal static bool IsRefused(ApiException apiException) {
+			return Array.IndexOf(_arrayStatusRefused,apiException.Status)>=0 && !apiException.IsRecordBusy && !apiException.IsMaybeSaved && !IsAnotherUnfinished(apiException.Status,apiException.Code)
+				&& apiException.Code!=CodeInProgress;
+		}
+
+		private static readonly int[] _arrayStatusRefused={ 400,404,409,412,422 };
+
 		///<summary>What staff read for it. isAskingAgain: with the question whether to try again now, which sends the same save (TryAgain); else the window's button does that.</summary>
 		public static string GetText(ApiException apiException,bool isAskingAgain=false) {
 			string text=apiException.Code==LedgerCalls.CodeSaveStopped ? G("This was saved only in part.") : apiException is ApiUnavailableException
@@ -116,7 +125,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		public static ApiException MakeChangedSince(ApiOperation apiOperation,string textNow) {
 			ApiLog.Write("What "+apiOperation.OperationId+" saved at an earlier try was changed since: nothing is sent again.");
 			return new ApiException(apiOperation.OperationId,409,CodeChangedSince,"",G("This was saved at an earlier try, whose answer did not arrive, and somebody has changed it since then. It is there. Nothing was saved now.")
-				+(textNow=="" ? "" : "\r\n"+G("It says now:")+" "+textNow)+"\r\n\r\n"+G("Close the window, and open it from the list or the claim to see it."));
+				+(textNow=="" ? "" : "\r\n"+G("It says now:")+" "+textNow)+"\r\n\r\n"+G("Close the window, and open it from the list, the claim or the account to see it."));
 		}
 
 		private static ApiException MakeNotLookedUp(ApiOperation apiOperation,Exception exception) {

@@ -46,12 +46,6 @@ namespace OpenPmsDentalBusiness.Api {
 				+claimPayment.CheckDate?.ToString("d",cultureInfo)+", "+Lans.g("FormClaimPayEdit","Check #")+" "+claimPayment.CheckNum);
 		}
 
-		///<summary>The API looked at this very save and refused it, so nothing of it is there: with its key, one that was done would have been answered. Anything else says nothing of an earlier try with the same key:
-		///it never went out, the sign-in or the right was missing, or another save had the record.</summary>
-		private static bool IsSaveRefused(ApiException apiException) {
-			return new[] { 400,404,409,412,422 }.Contains(apiException.Status) && !apiException.IsRecordBusy && !apiException.IsMaybeSaved && !Ledger.MoneySaves.IsAnotherUnfinished(apiException.Status,apiException.Code);
-		}
-
 		///<summary>Of the saves whose record shows what became of an earlier one, and whose unfinished ones keep the API from taking another: the claim, the insurance payment. "" for the rest: an ERA has many claims,
 		///and Resend comes after a save of its claim each time.</summary>
 		private static string GetRecord(ApiOperation apiOperation,Dictionary<string,long>? dictPath) {
@@ -139,7 +133,7 @@ namespace OpenPmsDentalBusiness.Api {
 						ex.IsEarlierTryLost=true;//also from a new window: this try did nothing, and the first one may be done
 					}
 					bool isMaybeUnfinished=Ledger.MoneySaves.IsMaybeUnfinishedSave(ex);
-					if(isMaybeUnfinished || IsSaveRefused(ex)) {
+					if(isMaybeUnfinished || Ledger.MoneySaves.IsRefused(ex)) {
 						apiSession.KeptSaves.NoteMoney(apiKeptSave,isSettled:!isMaybeUnfinished,record);
 					}
 					throw;

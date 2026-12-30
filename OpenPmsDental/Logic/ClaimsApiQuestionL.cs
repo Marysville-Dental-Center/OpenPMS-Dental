@@ -45,10 +45,21 @@ namespace OpenPmsDental {
 			return dialogResult==DialogResult.Yes ? ApiClaims.ChoiceYes : null;
 		}
 
+		///<summary>A question of the program's own whose choices are its buttons, with Cancel beside them, which is the default: nothing is decided by pressing Enter. Null for Cancel.</summary>
+		public static string? AskLabels(ApiQuestion apiQuestion) {
+			string[] arrayLabels={ apiQuestion.Choices[0].label,apiQuestion.Choices[1].label,Lan.g("FormUiMessageBox","Cancel") };
+			DialogResult dialogResult=FuncShowOverride!=null ? FuncShowOverride(apiQuestion.Text,MessageBoxButtons.YesNoCancel,arrayLabels,MessageBoxDefaultButton.Button3)
+				: UiMessageBox.ShowLabels(null,apiQuestion.Text,"",MessageBoxButtons.YesNoCancel,arrayLabels,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button3);
+			return dialogResult==DialogResult.Yes ? apiQuestion.Choices[0].value : dialogResult==DialogResult.No ? apiQuestion.Choices[1].value : null;
+		}
+
 		///<summary>Asks the question; returns the chosen choice's value, or null when staff cancel.</summary>
 		public static string? Ask(ApiQuestion apiQuestion) {
 			if(apiQuestion.Code==ApiClaims.CodeMayBeWithPayer) {
 				return AskMayBeWithPayer(apiQuestion);
+			}
+			if(apiQuestion.Code==OpenPmsDentalBusiness.Api.Ledger.EnteredAgain.CodeEnteredAgain) {
+				return AskLabels(apiQuestion);
 			}
 			if(ClaimsNextInsurance.IsNextInsuranceQuestion(apiQuestion)) {
 				return AskNextInsurance(apiQuestion);
