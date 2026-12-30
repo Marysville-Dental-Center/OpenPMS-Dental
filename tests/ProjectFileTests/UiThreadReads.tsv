@@ -22,6 +22,7 @@ AllocatorCollection	2
 ApiSettingsWindowData	1
 AppointmentL	27
 ApptEditCheck	1
+BackupBefore	1
 BesideProgramWindows	3
 BrokenApptGraphOptionsCtrl	1
 CameraButtonSetting	1
@@ -52,7 +53,7 @@ ControlImageDisplay	37
 ControlImageEnhance	4
 ControlImages	29
 ControlManage	7
-ControlTreat	52
+ControlTreat	53
 ControlVideoPlayer	3
 CrmHost	3
 CrmTextPictureSave	2
@@ -87,8 +88,8 @@ FormAbout	2
 FormAccountPick	1
 FormAccounting	3
 FormAccountingSetup	1
-FormAdjMulti	8
-FormAdjust	14
+FormAdjMulti	9
+FormAdjust	15
 FormAdjustSelect	1
 FormAdjustmentPicker	5
 FormAdvertisingPatientList	5
@@ -110,7 +111,7 @@ FormArManager	8
 FormAudit	2
 FormAutoNoteEdit	1
 FormAutoNotes	1
-FormBackup	8
+FormBackup	9
 FormBenefitEdit	1
 FormBenefitElectHistory	2
 FormBenefitFrequencyEdit	1
@@ -138,7 +139,7 @@ FormCdsTriggers	3
 FormCertificationEdit	2
 FormCertificationSetup	2
 FormCertifications	6
-FormChargeRun	2
+FormChargeRun	3
 FormChartView	1
 FormChooseDatabase	1
 FormClaimAttachHistory	3
@@ -288,7 +289,7 @@ FormFeeScheds	2
 FormFeesForIns	3
 FormFileMonitor	1
 FormFilePicker	1
-FormFinanceCharges	6
+FormFinanceCharges	7
 FormFormPatEdit	1
 FormGlidewellAcctEdit	3
 FormGlidewellSetup	1
@@ -344,7 +345,7 @@ FormLabCases	3
 FormLaboratories	1
 FormLaboratoryEdit	1
 FormLanguageAndRegion	2
-FormLateCharges	2
+FormLateCharges	3
 FormLetterMerges	3
 FormLimitedStatementSelect	1
 FormLogOn	7
@@ -390,17 +391,17 @@ FormPatientStatusTool	4
 FormPatienteBill	6
 FormPayConnect2	3
 FormPayConnectSetup	2
-FormPayPlan	20
+FormPayPlan	21
 FormPayPlanChargeEdit	2
 FormPayPlanChargeSelection	1
-FormPayPlanCredits	3
-FormPayPlanDynamic	24
+FormPayPlanCredits	4
+FormPayPlanDynamic	26
 FormPayPlanSelect	6
 FormPayPlanTemplates	2
 FormPaySimple	2
 FormPaySimpleSetup	1
 FormPaySplitEdit	19
-FormPayment	49
+FormPayment	50
 FormPayorTypeEdit	1
 FormPayorTypes	1
 FormPdmpClientCertificate	1
@@ -422,9 +423,9 @@ FormProcCodeEdit	3
 FormProcCodeEditMore	1
 FormProcCodes	5
 FormProcCodesOther	1
-FormProcEdit	48
+FormProcEdit	49
 FormProcEditAll	19
-FormProcGroup	8
+FormProcGroup	9
 FormProcLockTool	1
 FormProcNoteAppend	3
 FormProcSelect	10
@@ -761,7 +762,7 @@ PostcardsMenu	1
 PreAuthL	1
 PredetL	2
 PrefL	5
-ProcedureL	5
+ProcedureL	6
 ProgramEntry	1
 ProgramL	4
 QueryObject	2
