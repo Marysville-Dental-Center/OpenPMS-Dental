@@ -412,14 +412,15 @@ namespace OpenPmsDentalBusiness {
 			if(listProcNums==null || listProcNums.Count==0) {
 				return new List<Procedure>();
 			}
-			if(Api.Procs.ProcedureRows.IsOn()) {//PLAIN-READS
-				return Api.Procs.ProcedureRows.GetMany(listProcNums,includeNote);
+			if(Api.Procs.ProcedureRows.IsOn()) {//PLAIN-READS and READS-CLINICAL: with the deleted ones, which an old claim or payment still names, and the newest notes of all in one call
+				List<Procedure> listProcedures=Api.Procs.ProcedureRows.GetMany(listProcNums,hasNote:false);
+				if(includeNote) {
+					FillNewestNotesApi(listProcedures);
+				}
+				return listProcedures;
 			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Procedure>>(MethodBase.GetCurrentMethod(),listProcNums,includeNote);
-			}
-			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Procedures)) {//READS-CLINICAL. Without the deleted ones
-				return GetManyProcApi(listProcNums,includeNote);
 			}
 			string command="";
 			if(!includeNote) {
@@ -451,15 +452,6 @@ namespace OpenPmsDentalBusiness {
 				listProcs[i].Signature2=PIn.String(table.Rows[i]["NoteSignature2"].ToString());
 			}
 			return listProcs;
-		}
-
-		private static List<Procedure> GetManyProcApi(List<long> listProcNums,bool includeNote) {
-			Meth.NoCheckMiddleTierRole();
-			List<Procedure> listProcedures=ApiRows.GetMany<Procedure>(listProcNums);
-			if(includeNote) {
-				FillNewestNotesApi(listProcedures);
-			}
-			return listProcedures;
 		}
 
 		///<summary>Each with its newest note, by one call for all.</summary>
