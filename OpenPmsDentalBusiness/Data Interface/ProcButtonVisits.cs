@@ -97,10 +97,19 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<ProcButtonCodeVisit>>(MethodBase.GetCurrentMethod(),procButtonNum);
 			}
-			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.SetupLists)) {//READS-SETUP
-				return Api.SetupLists.SetupListCalls.SendOfRecord<Api.ProcButtonWhole>(new Api.ApiCall(Api.ApiOperations.GetProcButtonWhole) {
-					PathValues=Api.SetupLists.SetupListCalls.Path("ProcButtonNum",procButtonNum) },"procedure button")
-					.Codes!.ConvertAll(x => new ProcButtonCodeVisit { CodeNum=x.CodeNum??0,Visit=x.Visit??0 });
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.SetupLists)) {//READS-CLINICAL: without the items' own numbers, which nobody asks
+				Api.ProcButtonWhole procButtonWhole;
+				try {
+					procButtonWhole=Api.SetupLists.SetupListCalls.Send<Api.ProcButtonWhole>(new Api.ApiCall(Api.ApiOperations.GetProcButtonWhole) {
+						PathValues=new Dictionary<string,long> { [nameof(ProcButton.ProcButtonNum)]=procButtonNum } }).Value!;
+				}
+				catch(Api.ApiException ex) when(ex.Status==404) {
+					return new List<ProcButtonCodeVisit>();//deleted meanwhile
+				}
+				if(procButtonWhole.Codes==null) {//missing is not empty
+					throw Api.Rows.ApiRowValues.MakeInvalidAnswer(Api.ApiOperations.GetProcButtonWhole.OperationId,nameof(Api.ProcButtonWhole.Codes));
+				}
+				return procButtonWhole.Codes.FindAll(x => x.CodeNum>0).ConvertAll(x => new ProcButtonCodeVisit { CodeNum=x.CodeNum??0,Visit=x.Visit??0 });
 			}
 			string command="SELECT procbuttonitem.ProcButtonItemNum,procbuttonitem.CodeNum,COALESCE(procbuttonitemvisit.Visit,0) Visit "
 				+"FROM procbuttonitem "

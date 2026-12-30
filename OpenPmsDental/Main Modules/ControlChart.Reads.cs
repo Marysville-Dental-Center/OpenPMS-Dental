@@ -431,7 +431,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			using ApiSaveScope? apiSaveScope=SavesOfChart();
-			AuditTreatPlans(Pd.PatNum,!TreatPlanCalls.IsOn() && DiscountPlanSubs.HasDiscountPlan(Pd.PatNum) ? TreatPlanType.Discount : TreatPlanType.Insurance);//the API finds the type itself
+			AuditTreatPlans(Pd.PatNum,GetTreatPlanType(Pd.PatNum));
 			if(!TreatPlanCalls.IsOn()) {
 				ChartLook();//no answer of a save brings what was changed
 			}

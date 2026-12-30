@@ -240,6 +240,17 @@ namespace OpenPmsDentalBusiness {
 		}
 		#endregion Matching
 
+		///<summary>GetNeedsForProcNums for a patient whose coverage is here already.</summary>
+		public static List<PreAuthNeed> GetNeedsForProcNums(List<long> listProcNums,List<PatPlan> listPatPlans,List<InsSub> listInsSubs,List<InsPlan> listInsPlans,bool isPracticeListCounted) {
+			Meth.NoCheckMiddleTierRole();
+			string practiceCodes=isPracticeListCounted ? PredetSettings.GetCandidateCodes() : "";
+			if(listProcNums.IsNullOrEmpty() || listPatPlans.IsNullOrEmpty() || (!IsInUse() && string.IsNullOrWhiteSpace(practiceCodes))) {
+				return new List<PreAuthNeed>();
+			}
+			List<Procedure> listProcedures=Procedures.GetManyProc(listProcNums.Distinct().ToList(),includeNote:false).FindAll(x => x.ProcStatus==ProcStat.TP || x.ProcStatus==ProcStat.TPi);
+			return GetNeeds(listProcedures,listPatPlans,listInsSubs,listInsPlans,GetClaimProcsForNeeds(listProcedures.ConvertAll(x => x.ProcNum)),practiceCodes);
+		}
+
 		#region Database
 		///<summary>The procedures passed in (by ProcNum) that still need a preauthorization, read fresh from the database: the procedures, the
 		///patients' plans and the preauth and estimate claimprocs. Empty when no carrier has a list. isPracticeListCounted: the practice's list is
@@ -285,6 +296,10 @@ namespace OpenPmsDentalBusiness {
 			List<ClaimProc> listClaimProcs=new List<ClaimProc>();
 			if(listProcNums.IsNullOrEmpty()) {
 				return listClaimProcs;
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Claims)) {//READS-CLINICAL
+				return Api.Rows.ApiRows.List(new Api.Rows.ClaimProcFilter { ProcNums=listProcNums.Distinct().ToList(),Statuses=new[] { ClaimProcStatus.Preauth,ClaimProcStatus.Estimate } })
+					.FindAll(x => x.Status==ClaimProcStatus.Preauth || x.NoBillIns);
 			}
 			string command="SELECT ProcNum,PlanNum,InsSubNum,Status,NoBillIns FROM claimproc "
 				+"WHERE ProcNum IN("+string.Join(",",listProcNums.Distinct().Select(x => POut.Long(x)))+") "

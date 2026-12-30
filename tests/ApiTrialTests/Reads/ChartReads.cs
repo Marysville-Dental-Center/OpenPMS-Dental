@@ -45,9 +45,6 @@ namespace ApiTrialTests.Reads {
 			yield return new ReadTrial("Procedures by their numbers") { Covers=new[] { "Procedures.GetManyProc" },Operations=new[] { ApiRowTables.Get<DbProcedure>().List!,ApiRowTables.Get<ProcNote>().List! },
 				Rights=new[] { EnumPermType.ChartModule },
 				Cases=x => new[] { false,true }.Select(withNotes => new ReadCase(withNotes ? "with their notes" : "without notes",() => FamilyReads.MakeRows("Procedures",Procedures.GetManyProc(GetProcNumsThere(x),withNotes).OrderBy(y => y.ProcNum)))) };
-			yield return new ReadTrial("The newest note of a procedure") { Covers=new[] { "ProcNotes.GetNewestForProc" },Operations=new[] { ApiRowTables.Get<ProcNote>().List! },Rights=new[] { EnumPermType.ChartModule },
-				Cases=x => GetProcNumsThere(x).Take(4).Concat(GetGroupNums(x).Take(2)).Distinct().Select(procNum => new ReadCase("ProcNum "+procNum,
-					() => FamilyReads.MakeRows("Notes",new[] { ProcNotes.GetNewestForProc(procNum) }.Where(y => y!=null)))) };
 			yield return new ReadTrial("A questionnaire") { Covers=new[] { "FormPats.GetOne" },Operations=new[] { ApiRowTables.Get<FormPat>().Get!,ApiRowTables.Get<Question>().List! },
 				Rights=new[] { EnumPermType.ChartModule,EnumPermType.AccountModule },
 				Cases=x => x.GetNums("SELECT FormPatNum FROM formpat WHERE PatNum>0 ORDER BY FormPatNum DESC LIMIT 2").Select(formPatNum => new ReadCase("FormPatNum "+formPatNum,() => {
@@ -55,8 +52,17 @@ namespace ApiTrialTests.Reads {
 					return formPat.PatNum+" "+formPat.FormDateTime.ToString("yyyy-MM-dd HH:mm:ss",System.Globalization.CultureInfo.InvariantCulture)+"\n"
 						+string.Join("\n",formPat.QuestionList.Select(y => y.QuestionNum+" "+y.ItemOrder+" "+y.Description+" "+y.Answer));
 				})) };
+			yield return new ReadTrial("The visits of a procedure button's codes") { Covers=new[] { "ProcButtonItemVisits.GetCodeVisitsForButton" },Operations=new[] { ApiOperations.GetProcButtonWhole },
+				Cases=x => x.GetNums("SELECT ProcButtonNum FROM procbutton ORDER BY ProcButtonNum LIMIT 4").Select(procButtonNum => new ReadCase("ProcButtonNum "+procButtonNum,
+					() => string.Join(",",ProcButtonItemVisits.GetCodeVisitsForButton(procButtonNum).Select(y => y.CodeNum+" "+y.Visit)))) };
+			yield return new ReadTrial("What claims have of procedures that may need a preauthorization") { Covers=new[] { "CarrierPreAuths.GetClaimProcsForNeeds" },Operations=new[] { ApiRowTables.Get<DbClaimProc>().List! },
+				Rights=new[] { EnumPermType.ClaimView,EnumPermType.AccountModule,EnumPermType.TPModule },
+				Cases=x => new[] { new ReadCase("the newest",() => string.Join("\n",CarrierPreAuths.GetClaimProcsForNeeds(GetProcNumsThere(x)).Select(y => y.ProcNum+" "+y.PlanNum+" "+y.InsSubNum+" "+y.Status+" "+y.NoBillIns).Order(StringComparer.Ordinal))) } };
+			yield return new ReadTrial("The providers who are scheduled today") { Covers=new[] { "Providers.GetProvsScheduledToday" },Operations=new[] { ApiRowTables.Get<Schedule>().List! },
+				Rights=new[] { EnumPermType.AppointmentsModule,EnumPermType.Schedules },
+				Cases=x => new[] { new ReadCase("today",() => string.Join(",",Providers.GetProvsScheduledToday().Select(y => y.ProvNum))) } };
 			yield return new ReadTrial("Which are a lingual Class V") { Covers=new[] { "ProcLingualClassVs.GetProcNumsForProcs" },Operations=new[] { ApiRowTables.Get<DbProcedure>().List! },
-				Rights=new[] { EnumPermType.ChartModule },
+				Rights=new[] { EnumPermType.ChartModule,EnumPermType.TPModule,EnumPermType.AppointmentsModule,EnumPermType.AccountModule },
 				Cases=x => new[] { new ReadCase("the newest",() => string.Join(",",ProcLingualClassVs.GetProcNumsForProcs(GetProcNumsThere(x)).Order())) } };
 			yield return new ReadTrial("Teeth that will be missing") { Covers=new[] { "Procedures.WillBeMissing" },Operations=new[] { ApiRowTables.Get<ToothInitial>().List!,ApiRowTables.Get<DbProcedure>().List! },
 				Rights=new[] { EnumPermType.ChartModule },

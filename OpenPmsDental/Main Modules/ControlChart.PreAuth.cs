@@ -99,8 +99,9 @@ namespace OpenPmsDental {
 			using ApiSaveScope apiSaveScope=SavesOfChart();//READS-CHART
 			//F4 (design section 7): with an API address the practice's list gives candidates too; PredetLogic.GetNeeds keeps them only when the
 			//states are shown.
-			List<PreAuthNeed> listCandidates=CarrierPreAuths.GetNeedsForProcNums(listProcNums,
-				isPracticeListCounted:OpenPmsDentalBusiness.Api.ApiConnection.GetAddress()!=null);
+			bool isPracticeListCounted=OpenPmsDentalBusiness.Api.ApiConnection.GetAddress()!=null;
+			List<PreAuthNeed> listCandidates=IsReadThroughApi ? CarrierPreAuths.GetNeedsForProcNums(listProcNums,Pd.ListPatPlans,Pd.ListInsSubs,Pd.ListInsPlans,isPracticeListCounted)
+				: CarrierPreAuths.GetNeedsForProcNums(listProcNums,isPracticeListCounted);
 			if(listCandidates.Count==0) {
 				return;
 			}

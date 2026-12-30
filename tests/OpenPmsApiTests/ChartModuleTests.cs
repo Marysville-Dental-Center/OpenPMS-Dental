@@ -436,7 +436,7 @@ namespace OpenPmsApi.Tests {
 						foreach(long procNum in arrayProcNums) {
 							Procedure procedure=(Procedure)moduleRig.Call("GetProcedureShown",procNum)!;
 							listLines.Add(procedure.ProcStatus+" "+procedure.ToothNum+" "+procedure.ProcNumLab
-								+(Procedures.IsAttachedToClaim(procedure,(List<ClaimProc>)moduleRig.Call("GetClaimProcsOfRow",procNum)!) ? " on a claim" : "")
+								+(Procedures.IsAttachedToClaim(procedure,(List<OpenPmsDentalBusiness.ClaimProc>)moduleRig.Call("GetClaimProcsOfRow",procNum)!) ? " on a claim" : "")
 								+" clinic "+moduleRig.Call("GetClinicNumOfRow",procNum));
 							foreach((long aptNum,bool isPlanned) in new[] { (procedure.AptNum,false),(procedure.PlannedAptNum,true) }.Where(x => x.Item1>0)) {
 								listLines.Add((isPlanned ? "planned: " : "visit: ")+string.Join(",",((List<Procedure>)moduleRig.Call("GetProceduresOfAppointment",aptNum,isPlanned)!)

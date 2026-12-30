@@ -105,8 +105,10 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 					return false;
 				}
 				//With the procedures before it in this list, as the Chart has read it again after each.
-				patientData.ListClaimProcHists=ClaimProcs.GetPatientData(patientData.PatNum,patientData.ListBenefits,patientData.ListPatPlans,patientData.ListInsPlans,
-					patientData.ListInsSubs);
+				if(!Api.Procs.ProcedureSaves.IsLeftToApi(Api.ApiArea.Clinical)) {
+					patientData.ListClaimProcHists=ClaimProcs.GetPatientData(patientData.PatNum,patientData.ListBenefits,patientData.ListPatPlans,patientData.ListInsPlans,
+						patientData.ListInsSubs);
+				}
 				if(!ProcStatusChange.CanChange(patientData,ProcStat.C,procedure.ProcNum,procCode,procedure.CodeNum,date,isCheckDb:true,isSilent:false,reasonUi)) {
 					error=reasonUi.ListReasons.LastOrDefault()??Lans.g("Dictation","It could not be saved. Try again.");
 					return false;

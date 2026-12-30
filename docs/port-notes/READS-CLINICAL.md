@@ -197,9 +197,18 @@ Opening Edit Procedure, a group note and the Chart is one answer each. What thei
 | Both, and the note in the Chart's row | the newest note, before a changed note is saved over somebody else's | `listProcNotes` (`ProcNotes.GetNewestForProc`) |
 | Attaching procedures to a group note | the chosen procedures, at once instead of one by one | `Procedures.GetManyProc` |
 | Chart | whether a procedure is on a claim, the procedures of an appointment, today's appointments, which teeth will be missing, the clinic on the printed day sheet, the question about a planned appointment on leaving | the rows that it shows (`ControlChart.Reads.cs`) |
+| Chart, Edit Procedure Button | the visits of a button's codes, when it is clicked with the status Treatment Plan | `getProcButtonWhole` |
+| Chart | a questionnaire that is opened | `getFormPat`, `listQuestions` |
 | Everywhere | which procedures are a lingual Class V | `IsLingualClassV` of `listProcedures` |
 
 **Set Complete on an appointment** asks whether insurance or the patient already paid for a completed procedure with another provider; then its provider stays. `listProcedures` is to say both of each procedure (`ProcedureReads.GetWhatKeepsProvider`).
 **It is not to be switched on before the service answers them:** until then the answer counts as incomplete and is refused, never taken for "no".
 
-Not moved yet: the fees and the discount plan that the Chart reads for a new procedure, the histories for the window of an estimate, and the reminder about preauthorizations.
+**A click that enters procedures** sends what was typed or chosen, with the diagnosis and the prognosis, and reads neither coverage nor fees for it ([READS-TP](READS-TP.md#the-buttons), with its condition for switching on). One that opens in Edit Procedure first still reads its fee,
+until `lookupFee` is in the client (`FALLBACK until lookupFee`).
+
+Dictated findings and treatment are saved the same way: the chart is read again before, without the coverage and what the insurance paid.
+
+The reminder about preauthorizations takes the coverage that the Chart has, and asks for the procedures and for what the claims have of them only when a carrier's or the practice's list is in use.
+
+Not moved yet: the histories for the window of an estimate, which that window works out amounts with.

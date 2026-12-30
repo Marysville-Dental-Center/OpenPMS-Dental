@@ -344,6 +344,26 @@ namespace OpenPmsApi.Tests {
 			AssertSent(new[] { "ProvNum","ProcFee" },listProcedures[0]);
 		}
 
+		///<summary>READS-CLINICAL: what the Chart sends of a click: what was typed or chosen, and "existing, other practice" without a date.</summary>
+		[TestMethod]
+		public void ChartingAClick_SendsWhatWasTyped() {
+			_kit.ServeCreate();
+			DateTime date=new DateTime(2026,3,4);
+			List<B.Procedure> listProcedures=new[] { B.ProcStat.TP,B.ProcStat.EO }.Select(x => {
+				B.Procedure procedure=new B.Procedure { CodeNum=11,ToothNum="3",Surf="MO",DateTP=date };
+				ChartEntry.SetFieldsTyped(procedure,5,x,priorityNum:71,diagnosisNum:81,prognosisNum:91);
+				return procedure;
+			}).ToList();
+			ProcedureSaves.EnterClick(5,listProcedures,null,x => null,(x,procedure) => null,arrayColumnsTyped:ProcedureSaves.GetColumnsTyped("Dx","Prognosis"));
+			JsonArray jsonArray=_kit.GetBody()["Entries"]!.AsArray();
+			Assert.AreEqual("71 81 91 TP | 71 81 91 EO",string.Join(" | ",jsonArray.Select(x => x!["Priority"]+" "+x["Dx"]+" "+x["Prognosis"]+" "+x["ProcStatus"])));
+			Assert.AreEqual("2026-03-04",(string?)jsonArray[0]!["ProcDate"]);
+			Assert.IsNull(jsonArray[1]!["ProcDate"]);
+			foreach(string column in new[] { "ProvNum","ClinicNum","ProcFee","PlaceService","MedicalCode" }) {
+				Assert.IsFalse(jsonArray[0]!.AsObject().ContainsKey(column),column);
+			}
+		}
+
 		///<summary>LINGUAL-V: the mark that an L is a Class V goes with the procedure, and the program writes its table no longer. Left out, it stays as it is.</summary>
 		[TestMethod]
 		public void ALingualClassV_GoesWithTheProcedure() {

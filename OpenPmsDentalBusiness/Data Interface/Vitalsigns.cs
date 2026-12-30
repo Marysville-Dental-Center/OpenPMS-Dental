@@ -38,6 +38,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<Vitalsign>(MethodBase.GetCurrentMethod(),patNum);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-CLINICAL
+				return Refresh(patNum).FindAll(x => x.Height>0 && x.Weight>0).OrderByDescending(x => x.DateTaken).FirstOrDefault();
+			}
 			string command=$@"
 				SELECT *
 				FROM vitalsign

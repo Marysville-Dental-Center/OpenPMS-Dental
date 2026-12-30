@@ -21,6 +21,19 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 			}
 		}
 
+		///<summary>What somebody who charts typed or chose: everything else, as the provider and the fee, the API fills in as ChartModules.SetFieldsForEntry does (ProcedureSaves.IsLeftToApi). The code, the place in the
+		///mouth and DateTP are there already.</summary>
+		public static void SetFieldsTyped(Procedure procedure,long patNum,ProcStat procStat,long priorityNum,long diagnosisNum,long prognosisNum) {
+			procedure.PatNum=patNum;
+			procedure.ProcStatus=procStat;
+			if(procStat!=ProcStat.EO) {
+				procedure.ProcDate=procedure.DateTP;
+			}
+			procedure.Priority=priorityNum;
+			procedure.Dx=diagnosisNum;
+			procedure.Prognosis=prognosisNum;
+		}
+
 		///<summary>The groups of a multi-visit button's procedures, as places in the list: one of all when the button has an auto code (a bridge), else one per tooth
 		///without a range, then one of those with no tooth. A group has two at least. listTeethSelected: the chart's, empty for none.</summary>
 		public static List<List<int>> GetMultiVisitGroups(List<Procedure> listProcedures,bool hasAutoCodes,List<string> listTeethSelected) {

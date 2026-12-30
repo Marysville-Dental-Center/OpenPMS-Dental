@@ -1048,6 +1048,10 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Provider>>(MethodBase.GetCurrentMethod(),clinicNum);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Appointments)) {//READS-CLINICAL: of every clinic, as below, since a provider's schedule has no clinic
+				return GetMultProviders(Api.Rows.ApiRows.List(new Api.Rows.ScheduleFilter { DateStart=DateTime.Today,DateEnd=DateTime.Today }).FindAll(x => x.SchedType==ScheduleType.Provider)
+					.ConvertAll(x => x.ProvNum));
+			}
 			List<Schedule> listSchedulesForDate=Schedules.GetAllForDateAndType(DateTime.Today,ScheduleType.Provider);
 			if(PrefC.HasClinicsEnabled && clinicNum>=0) {
 				listSchedulesForDate.FindAll(x => x.ClinicNum==clinicNum);

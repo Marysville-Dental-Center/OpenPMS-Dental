@@ -98,7 +98,7 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 					dashboardFacts.DictPictures=ReadFields<DbDocument?>(PICTURES,"Picture",x => FamilyModuleData.MakePicture(x?.Deserialize<ApiDocument>(ApiJson.Options)));
 				}
 				if(parts.Contains(APPOINTMENTS)) {
-					List<DbAppointment> listAppointments=AppointmentsArea.DashboardAppointments.ReadItems(dashboardQuestion.PatNum,GetArray(APPOINTMENTS),_apiOperation.OperationId);
+					List<DbAppointment> listAppointments=AppointmentsArea.AppointmentsOfPatient.ReadItems(dashboardQuestion.PatNum,GetArray(APPOINTMENTS),_apiOperation.OperationId);
 					dashboardFacts.ListApptOthers=listAppointments.ConvertAll(x => new ApptOther(x));
 					dashboardFacts.ListPlannedAppts=listAppointments.FindAll(x => x.AptStatus==ApptStatus.Planned);
 				}

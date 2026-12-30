@@ -130,6 +130,10 @@ namespace M2CARRIERTests {
 			Procedure procedureDone=AddProc(patient.PatNum,_codeNumExam,ProcStat.C);
 			List<long> listProcNums=new List<long> { procedureExam.ProcNum,procedureCrown.ProcNum,procedureCleaning.ProcNum,procedureDone.ProcNum };
 			List<PreAuthNeed> listPreAuthNeeds=CarrierPreAuths.GetNeedsForProcNums(listProcNums);
+			List<PatPlan> listPatPlansOfPatient=PatPlans.Refresh(listPreAuthNeeds[0].PatNum);//READS-CLINICAL: the same with the coverage that the Chart has
+			List<InsSub> listInsSubsOfPatient=InsSubs.GetMany(listPatPlansOfPatient.ConvertAll(x => x.InsSubNum));
+			CollectionAssert.AreEqual(listPreAuthNeeds.Select(x => x.ProcNum+" "+x.PlanNum).ToList(),CarrierPreAuths.GetNeedsForProcNums(listProcNums,listPatPlansOfPatient,listInsSubsOfPatient,
+				InsPlans.GetPlans(listInsSubsOfPatient.ConvertAll(x => x.PlanNum)),isPracticeListCounted:false).Select(x => x.ProcNum+" "+x.PlanNum).ToList());
 			CollectionAssert.AreEquivalent(new[] { procedureExam.ProcNum,procedureCrown.ProcNum },listPreAuthNeeds.Select(x => x.ProcNum).ToList());
 			PreAuthNeed preAuthNeed=listPreAuthNeeds.Single(x => x.ProcNum==procedureCrown.ProcNum);
 			Assert.AreEqual("Z7012",preAuthNeed.ProcCode);

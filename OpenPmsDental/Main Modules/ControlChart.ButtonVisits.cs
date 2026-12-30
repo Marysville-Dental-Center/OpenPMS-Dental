@@ -29,7 +29,7 @@ namespace OpenPmsDental {
 		///button, a button without visits, or an entry status other than Treatment Plan.</summary>
 		private long[] ButtonVisits_GetPriorities(ProcButton procButton,List<long> listCodeNums) {
 			long[] arrayPriorityNums=new long[listCodeNums.Count];
-			if(procButton==null || _procStatNew!=ProcStat.TP) {
+			if(procButton==null || listCodeNums.Count==0 || _procStatNew!=ProcStat.TP) {
 				return arrayPriorityNums;
 			}
 			int[] arrayVisits=ProcButtonVisits.MatchVisits(listCodeNums,ProcButtonItemVisits.GetCodeVisitsForButton(procButton.ProcButtonNum));

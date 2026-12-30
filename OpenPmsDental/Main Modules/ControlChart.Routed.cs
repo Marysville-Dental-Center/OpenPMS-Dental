@@ -20,13 +20,14 @@ namespace OpenPmsDental {
 
 		///<summary>AddQuick: worked out now, stored at the end of the click.</summary>
 		private void ChartEntry_AddQuick(Procedure procedure,List<Fee> listFees) {
-			if(ChartEntry_SetFields(procedure,listFees,_procStatNew)) {
+			if(ChartEntry_SetFields(procedure,listFees,_procStatNew,IsEntryLeftToApi)) {
 				_listProceduresToEnter.Add(procedure);
 			}
 		}
 
 		///<summary>AddProcedure: opens Edit Procedure on it, which stores it at its Save. Cancel stores nothing.</summary>
 		private void ChartEntry_AddWithWindow(Procedure procedure,List<Fee> listFees) {
+			listFees??=ReadFeesForEntry(new List<ProcedureCode> { ProcedureCodes.GetProcCode(procedure.CodeNum) });//FALLBACK until lookupFee: Edit Procedure shows the fee before anything is stored
 			ProcStat procStat=ChartModules.IsToothSelectionValidForTxArea(procedure) || !_procStatNew.In(ProcStat.TP,ProcStat.C) ? _procStatNew : ProcStat.D;
 			if(!ChartEntry_SetFields(procedure,listFees,procStat)) {
 				return;
@@ -62,8 +63,24 @@ namespace OpenPmsDental {
 			return gridTreatPlans.GetSelectedIndex()<0 ? new List<long>() : gridTreatPlans.SelectedIndices.Select(x => _listTreatPlans[x].TreatPlanNum).ToList();
 		}
 
-		///<summary>What AddProcHelper works out before it stores the procedure. False when it may not be entered (the user has been told).</summary>
-		private bool ChartEntry_SetFields(Procedure procedure,List<Fee> listFees,ProcStat procStat) {
+		///<summary>READS-CLINICAL: a click sends what was typed, and the API fills in the rest with the fee; so neither coverage nor fees are read for it.</summary>
+		private static bool IsEntryLeftToApi => ProcedureSaves.IsLeftToApi(ApiArea.Clinical);
+
+		///<summary>For the procedures of one click. Null when the API works them out.</summary>
+		private List<Fee> GetFeesForEntry(List<ProcedureCode> listProcedureCodes) {
+			return IsEntryLeftToApi ? null : ReadFeesForEntry(listProcedureCodes);
+		}
+
+		private List<Fee> ReadFeesForEntry(List<ProcedureCode> listProcedureCodes) {
+			_listSubstitutionLinks??=SubstitutionLinks.GetAllForPlans(Pd.ListInsPlans);
+			return Fees.GetListFromObjects(listProcedureCodes,null,//no proc, so medical code won't have changed
+				null,//listProvNumsTreat: providers will instead be set from other places
+				Pd.Patient.PriProv,Pd.Patient.SecProv,Pd.Patient.FeeSched,Pd.ListInsPlans,new List<long>(){Pd.Patient.ClinicNum},Pd.ListAppointments,_listSubstitutionLinks,
+				DiscountPlanSubs.GetDiscountPlanNumForPat(Pd.PatNum));
+		}
+
+		///<summary>What AddProcHelper works out before it stores the procedure; isLeftToApi: only what was typed. False when it may not be entered (the user has been told).</summary>
+		private bool ChartEntry_SetFields(Procedure procedure,List<Fee> listFees,ProcStat procStat,bool isLeftToApi=false) {
 			Pd.FillIfNeeded(EnumPdTable.Procedure);
 			if(ProcedureCodes.AreAnyProcCodesHidden(procedure.CodeNum)) {
 				MessageBox.Show(this,Lan.g(this,"Cannot add procedure because it is in a hidden category")+$": {ProcedureCodes.GetProcCode(procedure.CodeNum).ProcCode}");
@@ -76,6 +93,11 @@ namespace OpenPmsDental {
 			}
 			long diagnosisNum=listDx.SelectedIndex==-1 ? 0 : listDx.GetSelected<Def>().DefNum;
 			long prognosisNum=comboPrognosis.SelectedIndex==0 ? 0 : comboPrognosis.GetSelectedDefNum();
+			if(isLeftToApi) {
+				ChartEntry.SetFieldsTyped(procedure,Pd.PatNum,procStat,GetPriorityNumForNew(),diagnosisNum,prognosisNum);
+				//By date and code; the API, which knows the fee, checks by the fee too.
+				return procStat!=ProcStat.C || Security.IsAuthorized(EnumPermType.ProcComplCreate,procedure.ProcDate,procedure.CodeNum,0);
+			}
 			return ChartModules.SetFieldsForEntry(procedure,listFees,Pd,procStat,GetPriorityNumForNew(),diagnosisNum,prognosisNum);
 		}
 
@@ -91,7 +113,8 @@ namespace OpenPmsDental {
 				proceduresEntered=ProcedureSaves.EnterClick(Pd.PatNum,listProcedures,ChartEntry_GetTreatPlanNums(),
 					x => procButton!=null && procButton.IsMultiVisit && _listProceduresCharted.IsNullOrEmpty() ? ChartEntry.GetMultiVisitGroups(x,hasAutoCodes,_toothChartRelay.SelectedTeeth) : null,
 					(apiQuestion,procedure) => ProceduresQuestionL.For(Pd.Patient,x => procedure)(apiQuestion),_toothChartRelay.SelectedTeeth.ToList(),
-					_listProceduresLingualClassV.ToList());//LINGUAL-V: charted as L5
+					_listProceduresLingualClassV.ToList(),//LINGUAL-V: charted as L5
+					arrayColumnsTyped:IsEntryLeftToApi ? ProcedureSaves.GetColumnsTyped(nameof(Procedure.Dx),nameof(Procedure.Prognosis)) : null);
 			}
 			catch(ApiException ex) {
 				ProceduresQuestionL.ShowRefusal(this,ex);
@@ -107,7 +130,17 @@ namespace OpenPmsDental {
 			if(textRefused!="") {
 				MessageBox.Show(this,textRefused);
 			}
-			proceduresEntered.Declined.ForEach(ChartEntry_OpenWindow);//of a code the practice requires, which the user did not take: as today, Edit Procedure opens on it
+			//Of a code the practice requires, which the user did not take: as today, Edit Procedure opens on it.
+			foreach(Procedure procedure in proceduresEntered.Declined) {
+				if(IsEntryLeftToApi) {//the window shows its provider and its fee too
+					long priorityNum=procedure.Priority;//which can be that of its visit on the button
+					if(!ChartEntry_SetFields(procedure,ReadFeesForEntry(new List<ProcedureCode> { ProcedureCodes.GetProcCode(procedure.CodeNum) }),_procStatNew)) {
+						continue;
+					}
+					procedure.Priority=priorityNum;
+				}
+				ChartEntry_OpenWindow(procedure);
+			}
 			if(procButton!=null && procButton.IsMultiVisit && !proceduresEntered.IsGrouped && !_listProceduresCharted.IsNullOrEmpty()) {
 				List<Procedure> listCharted=_listProceduresCharted.FindAll(x => x.ProcStatus!=ProcStat.D);
 				foreach(List<int> listGroup in ChartEntry.GetMultiVisitGroups(listCharted,hasAutoCodes,_toothChartRelay.SelectedTeeth)) {

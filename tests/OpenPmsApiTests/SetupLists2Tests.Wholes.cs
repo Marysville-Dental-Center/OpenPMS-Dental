@@ -203,6 +203,17 @@ namespace OpenPmsApi.Tests {
 			procButtonEdit.Save(listReversed,new List<long> { 91,90 });
 			Assert.AreEqual(5,(int)GetBodySent()["ItemOrder"]!,"Last in its new category, whatever holes it has.");
 			TakeRequests();
+			//The Chart and Edit Procedure Button ask for the codes with their visits.
+			ApiRouting.FuncIsReadRoutedOverride=x => x==ApiArea.SetupLists;
+			try {
+				Assert.AreEqual("4119 0, 2740 1",string.Join(", ",ProcButtonItemVisits.GetCodeVisitsForButton(procButton.ProcButtonNum).Select(x => x.CodeNum+" "+x.Visit)));
+				CollectionAssert.AreEqual(new[] { "GET /procbuttons/"+procButton.ProcButtonNum+"/Whole" },TakeRequests());
+				Assert.AreEqual(0,ProcButtonItemVisits.GetCodeVisitsForButton(987654).Count);
+			}
+			finally {
+				ApiRouting.FuncIsReadRoutedOverride=null;
+			}
+			TakeRequests();
 			ProcButtons.Delete(procButton);
 			CollectionAssert.AreEqual(new[] { "GET /procbuttons/"+procButton.ProcButtonNum+"/Whole","DELETE /procbuttons/"+procButton.ProcButtonNum },TakeRequests());
 		}

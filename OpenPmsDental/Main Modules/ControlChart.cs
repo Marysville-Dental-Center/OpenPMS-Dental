@@ -1937,13 +1937,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			ProcedureCode procedureCode=ProcedureCodes.GetProcCode(formProcCodes.CodeNumSelected);
-			if(_listSubstitutionLinks==null){
-				_listSubstitutionLinks=SubstitutionLinks.GetAllForPlans(Pd.ListInsPlans);
-			}
-			long discountPlanNum=DiscountPlanSubs.GetDiscountPlanNumForPat(Pd.PatNum);
-			List<Fee> listFees=Fees.GetListFromObjects(new List<ProcedureCode>(){procedureCode },null,//no proc, so medical code won't have changed
-				null,//listProvNumsTreat: providers will instead be set from other places
-				Pd.Patient.PriProv,Pd.Patient.SecProv,Pd.Patient.FeeSched,Pd.ListInsPlans,new List<long>(){Pd.Patient.ClinicNum},Pd.ListAppointments, _listSubstitutionLinks, discountPlanNum);
+			List<Fee> listFees=GetFeesForEntry(new List<ProcedureCode>(){procedureCode });
 			List<string> listProcCodes=new List<string>();
 			//broken appointment procedure codes shouldn't trigger DateFirstVisit update.
 			if(!ProceduresArea.IsOn()
@@ -7380,7 +7374,7 @@ namespace OpenPmsDental {
 				SetErxButtonNotification(erxRefreshed.Counts.RefillRequests,erxRefreshed.Counts.TransactionErrors,erxRefreshed.Counts.PendingPrescriptions,false);
 				SetErxButtonError(isRedSuppressed:!isRed);
 			}
-			List<RxPat> listRxPatsNew=ErxServer.GetNew(patNum,erxRefreshed,RxPats.GetMultRxPats);
+			List<RxPat> listRxPatsNew=ErxServer.GetNew(patNum,erxRefreshed,x => IsReadThroughApi ? RxPats.GetAllForPat(patNum).FindAll(y => x.Contains(y.RxNum)) : RxPats.GetMultRxPats(x));
 			if(listRxPatsNew.Count>0) {
 				AutomationL.Trigger(EnumAutomationTrigger.RxCreate,new List<string>(),patNum,0,listRxPatsNew);
 			}
@@ -7891,7 +7885,13 @@ namespace OpenPmsDental {
 
 		///<summary>Staff choose whom they act for, among those scheduled today at the clinic and the given one. Null when they cancelled.</summary>
 		private Provider PickPrescriber(Provider provider,long clinicNum) {
-			List<Provider> listProviders=Providers.GetProvsScheduledToday(clinicNum);
+			List<Provider> listProviders=new List<Provider>();
+			try {
+				listProviders=Providers.GetProvsScheduledToday(clinicNum);
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) when(ex.Status==403) {
+				//READS-CLINICAL: a user who may not see the schedules picks from all providers
+			}
 			if(!listProviders.Any(x => x.ProvNum==provider.ProvNum)) {
 				listProviders.Add(provider);
 			}
@@ -9166,14 +9166,8 @@ namespace OpenPmsDental {
 				return;
 			}
 			//Do not return past this point---------------------------------------------------------------------------------
-			if(_listSubstitutionLinks==null) {
-				_listSubstitutionLinks=SubstitutionLinks.GetAllForPlans(Pd.ListInsPlans);
-			}
 			ProcedureCode procedureCode=ProcedureCodes.GetProcCode(textProcCode.Text);
-			long discountPlanNum=DiscountPlanSubs.GetDiscountPlanNumForPat(Pd.PatNum);
-			List<Fee> listFees=Fees.GetListFromObjects(new List<ProcedureCode>(){ procedureCode },null,//no proc, so medical code won't have changed
-				null,//listProvNumsTreat: providers will instead be set from other places
-				Pd.Patient.PriProv,Pd.Patient.SecProv,Pd.Patient.FeeSched,Pd.ListInsPlans,new List<long>(){Pd.Patient.ClinicNum}, Pd.ListAppointments ,_listSubstitutionLinks,discountPlanNum);
+			List<Fee> listFees=GetFeesForEntry(new List<ProcedureCode>(){ procedureCode });
 			List<string> listProcCodes=new List<string>();
 			//broken appointment procedure codes shouldn't trigger DateFirstVisit update.
 			if(!ProceduresArea.IsOn() && textProcCode.Text!="D9986" && textProcCode.Text!="D9987") {
@@ -9383,13 +9377,7 @@ namespace OpenPmsDental {
 					listProcedureCodes.Add(ProcedureCodes.GetProcCode(codeNum));
 				}
 			}
-			if(_listSubstitutionLinks==null) {
-				_listSubstitutionLinks=SubstitutionLinks.GetAllForPlans(Pd.ListInsPlans);
-			}
-			long discountPlanNum=DiscountPlanSubs.GetDiscountPlanNumForPat(Pd.PatNum);
-			List<Fee> listFees=Fees.GetListFromObjects(listProcedureCodes,null,//no proc, so medical code won't have changed
-				null,//listProvNumsTreat: providers will instead be set from other places
-				Pd.Patient.PriProv,Pd.Patient.SecProv,Pd.Patient.FeeSched,Pd.ListInsPlans,new List<long>(){Pd.Patient.ClinicNum}, Pd.ListAppointments ,_listSubstitutionLinks,discountPlanNum);
+			List<Fee> listFees=GetFeesForEntry(listProcedureCodes);
 			//If there are any codes in the list that are NOT 9986s and 9987s, then set the date first visit.
 			if(!ProceduresArea.IsOn()
 				&& listCodeNums.Any(x => ProcedureCodes.GetStringProcCode(x) != "D9986" && ProcedureCodes.GetStringProcCode(x) != "D9987")) {

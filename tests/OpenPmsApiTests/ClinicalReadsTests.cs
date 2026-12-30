@@ -112,6 +112,10 @@ namespace OpenPmsApi.Tests {
 		#endregion The practice
 
 		#region The service's side
+		private static HashSet<long> GetNums(string command) {
+			return DataCore.GetTable(command).Rows.Cast<DataRow>().Select(x => PIn.Long(x[0].ToString())).ToHashSet();
+		}
+
 		private AreaKit MakeKit() {
 			AreaKit areaKit=new AreaKit(ApiArea.Clinical);
 			_areaKit=areaKit;
@@ -135,9 +139,9 @@ namespace OpenPmsApi.Tests {
 			Store(Crud.RxPatCrud.SelectMany("SELECT * FROM rxpat"));
 			Store(Crud.InterventionCrud.SelectMany("SELECT * FROM intervention"),x => x.CodeValue);
 			Store(Crud.EncounterCrud.SelectMany("SELECT * FROM encounter"),x => x.CodeValue);
-			HashSet<long> hashSetMarked=Db.GetListLong("SELECT ProcNum FROM proclingualclassv").ToHashSet();
-			HashSet<long> hashSetPaid=Db.GetListLong("SELECT ProcNum FROM paysplit").ToHashSet();
-			HashSet<long> hashSetReceived=Db.GetListLong("SELECT ProcNum FROM claimproc WHERE Status IN("+(int)ClaimProcStatus.Received+","+(int)ClaimProcStatus.Supplemental+","+(int)ClaimProcStatus.CapClaim+")").ToHashSet();
+			HashSet<long> hashSetMarked=GetNums("SELECT ProcNum FROM proclingualclassv");
+			HashSet<long> hashSetPaid=GetNums("SELECT ProcNum FROM paysplit");
+			HashSet<long> hashSetReceived=GetNums("SELECT ProcNum FROM claimproc WHERE Status IN("+(int)ClaimProcStatus.Received+","+(int)ClaimProcStatus.Supplemental+","+(int)ClaimProcStatus.CapClaim+")");
 			Store(Crud.ProcedureCrud.SelectMany("SELECT * FROM procedurelog"),actionAdd:(x,jsonObject) => {
 				jsonObject["IsLingualClassV"]=hashSetMarked.Contains(x.ProcNum);
 				if(_isAnsweringWhatKeepsProvider) {
@@ -205,6 +209,7 @@ namespace OpenPmsApi.Tests {
 			("payments to a procedure",2,() => Show(PaySplits.GetPaySplitsFromProcs(new List<long> { 901 }))),
 			("payments to a procedure, unearned",1,() => Show(PaySplits.GetPaySplitsFromProcs(new List<long> { 901 },onlyUnearned:true))),
 			("vital signs, by day",2,() => Show(Vitalsigns.Refresh(901))),
+			("the newest exam with height and weight",1,() => Show(new List<Vitalsign> { Vitalsigns.GetOneWithValidHeightAndWeight(901) })),
 			("one exam",1,() => Show(new List<Vitalsign> { Vitalsigns.GetOne(902) })),
 			("the exam of a reason why not",1,() => Show(new List<Vitalsign> { Vitalsigns.GetFromEhrNotPerformedNum(901) })),
 			("the exams of a pregnancy",1,() => Show(Vitalsigns.GetListFromPregDiseaseNum(901))),
