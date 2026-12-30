@@ -389,6 +389,7 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(DateTime.Today.AddHours(8),listRows[0].DateTimeStarted);
 			Assert.AreEqual("12/30",table.Rows[0]["ExpDate"]);
 			Assert.AreEqual("0,5",string.Join(",",table.Rows.Cast<DataRow>().Take(2).Select(x => x["ClinicNum"])),"A void goes by the row.");
+			Assert.AreEqual("XXXXXXXXXXXX2222|CC Not Saved",table.Rows[0]["MaskedAcctNum"]+"|"+table.Rows[1]["MaskedAcctNum"],"The words of the program's own list.");
 		}
 
 		///<summary>With the names of the answer nothing is looked up; a payment that the answer does not have was deleted.</summary>

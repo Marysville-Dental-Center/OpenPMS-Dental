@@ -168,7 +168,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 				("isXWeb",typeof(int)),("PayDate",typeof(DateTime)),("PayAmt",typeof(double)),("ClinicNum",typeof(long)));
 			foreach(PortalPayment portalPayment in ReadPages<PortalPaymentList,PortalPayment>(apiListQuestion,ReadFirst(apiListQuestion,apiOperation),apiOperation,x => x.Items,x => x.Count,x => x.Number*2+(x.Processor=="XWeb" ? 1 : 0))) {
 				bool isXWeb=portalPayment.Processor=="XWeb";
-				table.Rows.Add(portalPayment.PatientName.LName+", "+portalPayment.PatientName.FName,PracticeClock.FromApi(portalPayment.DateTime),portalPayment.TransactionID,portalPayment.CardNumberMasked??"",
+				table.Rows.Add(portalPayment.PatientName.LName+", "+portalPayment.PatientName.FName,PracticeClock.FromApi(portalPayment.DateTime),portalPayment.TransactionID,portalPayment.CardNumberMasked??(isXWeb ? "" : "CC Not Saved"),
 					portalPayment.CardExpiration?.ToString("MM/yy",CultureInfo.InvariantCulture)??"",(double)portalPayment.Amount,portalPayment.PayNum??0,
 					isXWeb ? ((int)GetXWebStatus(portalPayment)).ToString(CultureInfo.InvariantCulture) : portalPayment.Type=="Void" ? "VOID" : portalPayment.Type=="Return" ? "RETURN" : portalPayment.CanVoid ? "SALE" : "",
 					portalPayment.PaymentExists ? 1 : 0,portalPayment.ClinicNum>0 ? Clinics.GetAbbr(portalPayment.ClinicNum.Value) : "Unassigned",portalPayment.PatNum,portalPayment.Number,"",isXWeb ? 1 : 0,
