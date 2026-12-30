@@ -4,6 +4,7 @@ using System.Data;
 using System.Linq;
 using System.Reflection;
 using System.Text;
+using OpenPmsDentalBusiness.Api.ImagesArea;
 
 namespace OpenPmsDentalBusiness {
 	public class LetterMergesQueries {
@@ -19,6 +20,9 @@ namespace OpenPmsDentalBusiness {
 			}
 			if(letter.Fields==null) {
 				throw new ArgumentException("Invalid letter fields","letter.Fields");
+			}
+			if(ImageFiles.IsOn) {
+				return LetterMergeReads.Get(PatCur.PatNum,letter);
 			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetTable(MethodBase.GetCurrentMethod(),PatCur,letter);

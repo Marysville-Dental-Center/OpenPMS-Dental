@@ -22,6 +22,7 @@ All of it switched off (`ApiRouting.AreasReadInThisBuild` is empty): with it off
 | 3 | A patient's discount plan (`getDiscountPlanSub`). The list of the discount plans and Edit Discount Plan are of the [setup windows](READS-SETUP.md) | built, switched off |
 | 4 | Deleting the marked procedures uses the `ETag` of each row, in place of reading every procedure once more. A row without one (the service does not take it from here, or it is locked) is read as today, or its refusal is said | built, switched off |
 | 5 | The Insurance Remaining window from `getPatientInsuranceSummary` | built, switched off |
+| 6 | [Letters](#letters): what a letter merge says of a patient (`getLetterMergeData`), and a chart letter as it is stored now (`getChartLetter`). They go with the Images | built, switched off |
 
 **Deleting with the versions of the rows** (step 4): one call, and the question before it asks nothing either. When a procedure changed since the module was read, the service refuses, and the procedures are read as before: one deleted meanwhile is left out without a word; one with another status or code, or locked, refuses them all by its name,
 and the module is shown anew; any other change (a prognosis, a note) stops nothing.
@@ -38,6 +39,16 @@ and a typed estimate over a limit in `BaseEst`.
 **Reading first, saving after.** The module asks with the GET, also at a change of patient, and shows it. When the answer says that the plans or the stored estimates are behind (`IsInStep` false) and the plan is shown as of today, the program sends one `synchronizeTreatPlans` behind the open screen, and its answer
 brings the module again. 1.2 proposed the save first; the figures are the same, since the answer's rows are worked out either way, and a patient whose plans are in step costs one call that writes nothing.
 
+## Letters
+
+**What a letter says of a patient.** `LetterMergesQueries.GetLetterMergeInfo` asks `getLetterMergeData` for the letter's fields and makes the same table of it as from the database: the answer has facts (a date, a number, an enumeration by its name), and `FormQuery.MakeReadable` writes them as before. So Letter Merge and the chart letters
+do the same with either. A field that the answer lacks is a broken answer, not an empty place in the letter: somebody changed the letter's fields a moment ago. A value can be a text, a number or a yes and no, so the answer is read untyped.
+
+**A chart letter** is read again before it is edited, deleted or shown in its Properties, and when an edit is found that was never stored (`ChartLetters.GetOne`). The file comes with `getDocumentFile` ([READS-IMAGES](READS-IMAGES.md)). When a kept edit cannot be compared because the service does not answer, it stays where it is, and the next
+scan offers it.
+
+**Chart Letter Properties** shows the signature with `Signature`, `SigIsTopaz` and `Note` of `getChartLetter`: it tries the hash of the file and, for a signature made as an image's is, the hash of the file with the note after it. An answer without them cannot be used, so no box stays empty where there is a signature.
+
 ## Deviations
 
 Where the program shows something else than before, whichever way it reads.
@@ -52,6 +63,7 @@ Where the program shows something else than before, whichever way it reads.
 | The columns Declined and Chose of the plan list, and the refusal to sign a declined plan | only for the first patient shown since the program was started: what they had declined was kept for all others | for every patient | a fault. `TreatPlanPatientDbTests` |
 | The note, when no patient is selected any more | the text of the last plan stayed in the box | empty | a fault. The same test |
 | Two saved plans of the same date | in the order in which the database answered | the older plan first, always | `TreatPlanPatientDbTests` |
+| Insurance Remaining, the same limit in both coverages, read through the API | in the order in which the database answered | the first coverage first | an order that says something |
 | A saved amount with half a cent (old data), read through the API | the row shows 0.01 for 0.005, and the totals add the stored halves: two such rows make 0.01 | the service tells cents: the row shows the same 0.01, and two of them make 0.02 | the total is that of the rows shown |
 | Insurance Remaining, a limit by a number of services that nothing was used of | missing from the list when the coverage had no completed procedure in the last year | listed: of 8 units 0.00 used, 8.00 remain | a fault. `InsRemainDbTests` |
 | Insurance Remaining, a patient's own limit by service year | the window broke off | it opens; the year is that of the coverage's plan | a fault. The same test |

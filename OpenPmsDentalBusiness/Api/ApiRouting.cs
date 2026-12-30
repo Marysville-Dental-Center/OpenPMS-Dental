@@ -271,7 +271,8 @@ namespace OpenPmsDentalBusiness.Api {
 					break;
 				case ApiArea.Images://READS-IMAGES; the screenings READS-SCHOOL
 					arrayOperationIds=new[] { "getImagesModule","getDocumentView","getMountView","getImagesToChoose","getDocumentFile","getDocumentThumbnail","getMountThumbnail",
-						"saveDocumentThumbnail","saveMountThumbnail","listDocumentPairs","getScreenGroup","listScreenGroups","getScreen","listScreens","listScreenPats","getScreenGroupEdit" };
+						"saveDocumentThumbnail","saveMountThumbnail","listDocumentPairs","getScreenGroup","listScreenGroups","getScreen","listScreens","listScreenPats","getScreenGroupEdit",
+						"getLetterMergeData","getChartLetter" };//these two READS-TP
 					break;
 				case ApiArea.Accounting://RD-7
 					arrayOperationIds=new[] { "listAccountChoices","getAccountRegister","getNextCheckNumber","getTransactionEdit","getTransactionInvoice","listReconcilesShown","getReconcileEdit" };

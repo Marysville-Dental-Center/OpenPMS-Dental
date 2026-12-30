@@ -129,6 +129,15 @@ namespace OpenPmsDentalBusiness {
 			return Crud.DocumentCrud.SelectMany(command);
 		}
 
+		///<summary>The letter as it is stored now; null when it is gone. Throws ApiException when it is read through the OpenPMS API and does not come.</summary>
+		public static Document GetOne(long docNum) {
+			Meth.NoCheckMiddleTierRole();
+			if(ImageFiles.IsOn) {
+				return ChartLetterSaves.Get(docNum);
+			}
+			return Documents.GetByNum(docNum,doReturnNullIfNotFound:true);
+		}
+
 		///<summary>The raw rows behind the chart letter lines of the progress notes, without the file data. In audit mode, old versions and deleted
 		///letters are included.</summary>
 		public static DataTable GetTableForProgNotes(long patNum,bool isAuditMode) {

@@ -176,6 +176,26 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 			ImagesCalls.Save<ApiEmpty>(new object(),ApiOperations.DeleteChartLetter,null,ImagesCalls.Path(_pathName,docNum),chartLetterState.ETag,What);
 		}
 
+		///<summary>READS-TP. The letter as it is stored now, whatever its status, with its note and signature; null when there is no such letter. Throws ApiException.</summary>
+		public static Document? Get(long docNum) {
+			ChartLetterState chartLetterState;
+			try {
+				chartLetterState=ReadState(docNum);
+			}
+			catch(ApiException ex) when(ex.Status==404) {
+				return null;
+			}
+			if(!Enum.TryParse(chartLetterState.Status,out EnumChartLetterStatus _)) {
+				throw ApiRowValues.MakeInvalidAnswer(ApiOperations.GetChartLetter.OperationId,nameof(ChartLetterState.Status));//ToDocument would take it for a current one
+			}
+			Document document=ToDocument(new ChartLetter { DocNum=chartLetterState.DocNum,PatNum=chartLetterState.PatNum,DateCreated=chartLetterState.DateCreated,Description=chartLetterState.Description,
+				ProvNum=chartLetterState.ProvNum,UserNum=chartLetterState.UserNum,FileName=chartLetterState.FileName,Status=chartLetterState.Status,ChartLetterHash=chartLetterState.ChartLetterHash });
+			document.Note=chartLetterState.Note;
+			document.Signature=chartLetterState.Signature;
+			document.SigIsTopaz=chartLetterState.SigIsTopaz;
+			return document;
+		}
+
 		private static ChartLetterState ReadState(long docNum) {
 			ChartLetterState chartLetterState=ImagesCalls.Read<ChartLetterState>(ApiOperations.GetChartLetter,ImagesCalls.Path(_pathName,docNum)).Value!;
 			return chartLetterState.ETag!="" ? chartLetterState : throw ApiRowValues.MakeInvalidAnswer(ApiOperations.GetChartLetter.OperationId,"ETag");

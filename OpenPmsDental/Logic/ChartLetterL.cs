@@ -228,7 +228,9 @@ namespace OpenPmsDental {
 			if(dictReplaced.TryGetValue(docNum,out Document documentRecovered)) {
 				docNum=documentRecovered.DocNum;
 			}
-			Document documentDb=Documents.GetByNum(docNum,doReturnNullIfNotFound:true);
+			if(!TryGetLetter(docNum,out Document documentDb)) {
+				return;
+			}
 			if(documentDb==null || !ChartLetters.IsChartLetter(documentDb)) {
 				MsgBox.Show(Lan.g(LAN,"The chart letter no longer exists."));
 				return;
@@ -334,7 +336,14 @@ namespace OpenPmsDental {
 					if(_hashSetRecoveryDeclined.Contains(keyDeclined)) {
 						continue;
 					}
-					Document documentBase=Documents.GetByNum(chartLetterOrphanedEdit.BaseDocNum,doReturnNullIfNotFound:true);
+					Document documentBase;
+					try {
+						documentBase=ChartLetters.GetOne(chartLetterOrphanedEdit.BaseDocNum);
+					}
+					catch(ApiException ex) {
+						ex.DoNothing();//The edit stays where it is; the next scan tries again.
+						continue;
+					}
 					if(documentBase!=null && documentBase.PatNum!=patient.PatNum) {
 						documentBase=null;
 					}
@@ -413,7 +422,14 @@ namespace OpenPmsDental {
 				ChartLetterEditSession.DeleteFolder(chartLetterOrphanedEdit);
 				return;
 			}
-			Document document=documentMatching??Documents.GetByNum(chartLetterOrphanedEdit.BaseDocNum,doReturnNullIfNotFound:true);
+			Document document;
+			try {
+				document=documentMatching??ChartLetters.GetOne(chartLetterOrphanedEdit.BaseDocNum);
+			}
+			catch(ApiException ex) {
+				ex.DoNothing();//Looked at again by the next scan.
+				return;
+			}
 			if(document==null || document.PatNum!=patient.PatNum || ChartLetters.GetStatus(document)!=EnumChartLetterStatus.Current
 				|| !ChartLetters.HashesMatch(document.ChartLetterHash,chartLetterOrphanedEdit.WorkingHash)
 				|| !Security.IsAuthorized(ChartLetters.PERM_EDIT,document.DateCreated,suppressMessage:true))
@@ -492,7 +508,9 @@ namespace OpenPmsDental {
 		///<summary>Soft-deletes the letter after confirming. Needs the procedure note permission for the letter's date. Returns true if deleted.
 		///</summary>
 		public static bool Delete(Document document) {
-			Document documentDb=Documents.GetByNum(document.DocNum,doReturnNullIfNotFound:true);
+			if(!TryGetLetter(document.DocNum,out Document documentDb)) {
+				return false;
+			}
 			if(documentDb==null || !ChartLetters.IsChartLetter(documentDb)) {
 				MsgBox.Show(Lan.g(LAN,"The chart letter no longer exists."));
 				return false;
@@ -521,7 +539,9 @@ namespace OpenPmsDental {
 
 		///<summary>Shows the Chart Letter Properties window. Returns true if something was saved.</summary>
 		public static bool ShowProperties(Document document,Patient patient) {
-			Document documentDb=Documents.GetByNum(document.DocNum,doReturnNullIfNotFound:true);
+			if(!TryGetLetter(document.DocNum,out Document documentDb)) {
+				return false;
+			}
 			if(documentDb==null || !ChartLetters.IsChartLetter(documentDb)) {
 				MsgBox.Show(Lan.g(LAN,"The chart letter no longer exists."));
 				return false;
@@ -627,6 +647,19 @@ namespace OpenPmsDental {
 		#endregion PDF copy
 
 		#region Helpers
+		///<summary>The letter as it is stored now, null when it is gone. False, after saying why, when it cannot be read.</summary>
+		private static bool TryGetLetter(long docNum,out Document document) {
+			document=null;
+			try {
+				document=ChartLetters.GetOne(docNum);
+				return true;
+			}
+			catch(ApiException ex) {
+				MsgBox.Show(ex.Message);
+				return false;
+			}
+		}
+
 		///<summary>Warns once per letter version when the stored file no longer matches its hash, and logs it once per program run.</summary>
 		public static void WarnIfHashMismatch(Document document,byte[] arrayBytes) {
 			if(ChartLetters.GetHashMatch(document,arrayBytes)!=EnumChartLetterHashMatch.NoMatch) {
