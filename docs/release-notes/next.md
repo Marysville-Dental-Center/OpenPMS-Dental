@@ -478,10 +478,6 @@ Most of these were in Open Dental, too. What an administrator or staff should lo
 - **A mistyped amount, number or date is refused** in more places, where it counted as 0 or as no date: Billing/Finance Charges, Update in Add Multiple Adjustments, a card run from the payment window, Amount Override in a payment plan, Ortho Auto Fee in Edit Insurance Plan, Send QB in a deposit, and the ortho placement
   date in the Account.
 - Edit Payment Plan, Create Schedule: when the plan's date is in locked time, the old schedule stays in the window. It was gone after the message.
-- **Edit Multiple Repeating Charges** does nothing with an amount or a date that is mistyped. Such an amount counted as 0, so every charge of the code could become free. The question before it now says how many charges change, and from which amount to which.
-- Billing/Finance Charges does not start with a billing charge or a number of days that is mistyped. The charge counted as 0.
-- A payment plan's charge that somebody else has just deleted: Edit in the Account says so. The program ended.
-- Edit Payment Plan, Create Schedule: when the plan's date is in locked time, the old schedule stays. It was gone from the window after the message.
 - **Edit Payment asks before it saves** when more would be paid on a procedure, an adjustment or a payment plan charge than is left on it, for example since a payment for it was entered on another computer meanwhile.
 - **Money that is on no charge** pays the same open charges on every computer.
 - **A second card charge or a refund** is a payment of its own. It replaced the first one.
