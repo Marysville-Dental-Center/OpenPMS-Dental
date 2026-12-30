@@ -7,6 +7,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using System.Windows.Forms;
+using System.Text.Json.Nodes;
 using BPROCTests;
 using DataConnectionBase;
 using GroupNoteTests;
@@ -84,6 +85,14 @@ namespace OpenPmsApi.Tests {
 			Store(OpenPmsDentalBusiness.Crud.ReminderRuleCrud.SelectMany("SELECT * FROM reminderrule"));
 			Store(OpenPmsDentalBusiness.Crud.GradingScaleCrud.SelectMany("SELECT * FROM gradingscale"));
 			Store(OpenPmsDentalBusiness.Crud.GradingScaleItemCrud.SelectMany("SELECT * FROM gradingscaleitem"));
+			List<Evaluation> listEvaluations=OpenPmsDentalBusiness.Crud.EvaluationCrud.SelectMany("SELECT * FROM evaluation");
+			Store(listEvaluations);
+			foreach(Evaluation evaluation in listEvaluations) {
+				JsonObject jsonObject=ClinicalKit.ToJson(evaluation);
+				jsonObject["Criterions"]=new JsonArray(OpenPmsDentalBusiness.Crud.EvaluationCriterionCrud.SelectMany("SELECT * FROM evaluationcriterion WHERE EvaluationNum="+evaluation.EvaluationNum)
+					.Select(x => (JsonNode)ClinicalKit.ToJson(x)).ToArray());
+				areaKit.Api.Documents["/evaluations/"+evaluation.EvaluationNum+"/Whole"]=jsonObject;
+			}
 			return areaKit;
 		}
 
