@@ -110,8 +110,6 @@ namespace ApiTrialTests.Reads {
 			["SheetDataTableUtil.GetTable_StatementInvoicePayment"]="reads nothing: through the API the service makes the invoices",
 			["SheetDrawingJob.CreatePdf"]="reads nothing: through the API the account of a statement comes from who prints it",
 			["SheetPrintingJob.Print"]="reads nothing: through the API the account of a statement comes from who prints it",
-			["Patients.GetHiddenFieldNamed"]="reads nothing: by the user's rights alone (PatientRowsTests)",
-			["PatientRows.WithHiddenValues"]="reads nothing for a user who may see birth dates and Social Security numbers, as the trial's; for others PatientRowsTests (OpenPmsApiTests)",
 			["ErxServer.IsAlwaysByServer"]="reads nothing: says that the server asks DoseSpot, not this computer",
 			["FormUserQuery.AreQueriesOffered"]="reads nothing: whether the menus have queries and report files of the practice's own, which end",
 			["FormReplicationSetup.IsOffered"]="reads nothing: whether the menu has the window",
