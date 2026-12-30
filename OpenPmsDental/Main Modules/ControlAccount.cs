@@ -2017,6 +2017,14 @@ namespace OpenPmsDental {
 			ModuleSelected(_patient.PatNum);
 		}
 
+		///<summary>For the menus, which have no window whose button could be pressed again, and some of which add two: after no answer the same one is sent again when staff say so, and the first is not added a second time.</summary>
+		private bool TryAddRepeatCharge(RepeatCharge repeatCharge) {
+			return LedgerL.TrySaveClosed(this,() => {
+				repeatCharge.RepeatChargeNum=RepeatCharges.Insert(repeatCharge,LedgerL.Ask);
+				return true;
+			},Lan.g(this,"It isn't known whether this repeating charge was added. Look at the patient's repeating charges in a minute, before you use this menu again."));
+		}
+
 		private void menuItemRepeatCanada_Click(object sender,EventArgs e) {
 			using ApiSaveScope apiSaveScope=SavesOfAccount();//READS-RD6
 			if(!ProcedureCodes.GetContainsKey("001")) {
@@ -2030,7 +2038,7 @@ namespace OpenPmsDental {
 			repeatCharge.DateStart=DateTime.Today;
 			repeatCharge.DateStop=DateTime.Today.AddMonths(11);
 			repeatCharge.IsEnabled=true;
-			if(!LedgerL.TrySave(this,() => repeatCharge.RepeatChargeNum=RepeatCharges.Insert(repeatCharge))) {
+			if(!TryAddRepeatCharge(repeatCharge)) {
 				ModuleSelected(_patient.PatNum);
 				return;
 			}
@@ -2041,7 +2049,7 @@ namespace OpenPmsDental {
 			repeatCharge.ChargeAmt=119;
 			repeatCharge.DateStart=DateTime.Today.AddYears(1);
 			repeatCharge.IsEnabled=true;
-			if(!LedgerL.TrySave(this,() => repeatCharge.RepeatChargeNum=RepeatCharges.Insert(repeatCharge))) {
+			if(!TryAddRepeatCharge(repeatCharge)) {
 				ModuleSelected(_patient.PatNum);
 				return;
 			}
@@ -2061,7 +2069,7 @@ namespace OpenPmsDental {
 			repeatCharge.ChargeAmt=89;
 			repeatCharge.DateStart=DateTime.Today;
 			repeatCharge.IsEnabled=true;
-			if(!LedgerL.TrySave(this,() => repeatCharge.RepeatChargeNum=RepeatCharges.Insert(repeatCharge))) {
+			if(!TryAddRepeatCharge(repeatCharge)) {
 				ModuleSelected(_patient.PatNum);
 				return;
 			}
@@ -2082,7 +2090,7 @@ namespace OpenPmsDental {
 			repeatCharge.DateStart=DateTime.Today;
 			repeatCharge.DateStop=DateTime.Today.AddMonths(11);
 			repeatCharge.IsEnabled=true;
-			if(!LedgerL.TrySave(this,() => repeatCharge.RepeatChargeNum=RepeatCharges.Insert(repeatCharge))) {
+			if(!TryAddRepeatCharge(repeatCharge)) {
 				ModuleSelected(_patient.PatNum);
 				return;
 			}
@@ -2093,7 +2101,7 @@ namespace OpenPmsDental {
 			repeatCharge.ChargeAmt=129;
 			repeatCharge.DateStart=DateTime.Today.AddYears(1);
 			repeatCharge.IsEnabled=true;
-			if(!LedgerL.TrySave(this,() => repeatCharge.RepeatChargeNum=RepeatCharges.Insert(repeatCharge))) {
+			if(!TryAddRepeatCharge(repeatCharge)) {
 				ModuleSelected(_patient.PatNum);
 				return;
 			}

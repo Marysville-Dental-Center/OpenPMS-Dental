@@ -116,7 +116,7 @@ namespace OpenPmsApi.Tests {
 		[TestMethod]
 		public void AddNow_AndChangeAmounts_AreOneSaveEach() {
 			_kit.Api.Serve(ApiOperations.AddRepeatChargeNow,call => new JsonObject { ["ProcNum"]=41,["PayNum"]=71,["LedgerSaveNum"]=1 });
-			RepeatChargeSaves.AddNow(new object(),MakeRepeatCharge(x => x.RepeatChargeNum=REPEAT));
+			RepeatChargeSaves.AddNow(new object(),MakeRepeatCharge(x => x.RepeatChargeNum=REPEAT),null);
 			AssertJson("{'ChargeAmt':45,'Note':'Monthly','CopyNoteToProc':false,'UsePrepay':true,'UnearnedTypes':[77,78]}",_kit.GetBody());
 			_kit.AssertRequests("POST /repeatcharges/61/AddNow");
 			_kit.Api.Serve(ApiOperations.UpdateRepeatChargeAmounts,call => new JsonObject { ["Changed"]=new JsonArray(new JsonObject { ["RepeatChargeNum"]=REPEAT,["PatNum"]=5,["IsEnabled"]=true }),

@@ -49,6 +49,11 @@ namespace OpenPmsDental {
 			}
 		}
 
+		///<summary>As TrySave, for what was typed in a window that is closed by now: after no answer it asks whether to send the same save again (MoneySaves.TryAgain). textAfterNo: what staff read when they don't.</summary>
+		public static bool TrySaveClosed(IWin32Window? owner,Func<bool> funcSend,string textAfterNo) {
+			return TrySave(owner,() => MoneySaves.TryAgain(funcSend,x => ClaimL.AskSaveAgain(owner,x)),funcGetText:x => MoneySaves.IsMaybeUnfinished(x) ? textAfterNo : "");
+		}
+
 		///<summary>The windows of payments, payment plans, adjustments and cards are read through the OpenPMS API (READS-PAYMENTS). False in this build.</summary>
 		public static bool IsReadThroughApi => ApiRouting.IsReadInThisBuild(ApiArea.Ledger);
 
@@ -161,14 +166,18 @@ namespace OpenPmsDental {
 		///<summary>What Edit Payment Plan Charge left: the charge changed or deleted. False when it was refused, which is shown.</summary>
 		public static bool TrySavePayPlanCharge(IWin32Window? owner,PayPlanCharge payPlanCharge,PayPlanCharge payPlanChargeOld,bool isDeleted) {
 			int countNotDeleted=0;
-			if(!TrySave(owner,() => {
+			List<PayPlanCharge> listPayPlanChargesDeleted=new List<PayPlanCharge> { payPlanCharge };
+			bool Send() {
 				if(isDeleted) {
-					countNotDeleted=PayPlanSaves.DeleteCharges(new List<PayPlanCharge> { payPlanCharge }).Count;
+					countNotDeleted=PayPlanSaves.DeleteCharges(listPayPlanChargesDeleted).Count;
 				}
 				else {
 					PayPlanSaves.UpdateCharge(payPlanCharge,payPlanChargeOld);
 				}
-			})) {
+				return true;
+			}
+			//The charge's window is closed by now: there is no button to press again.
+			if(!TrySaveClosed(owner,Send,Lan.g("FormPayPlanChargeEdit","It isn't known whether this charge was changed or deleted. Look at the plan again in a minute, before you change it once more."))) {
 				return false;
 			}
 			if(countNotDeleted>0) {//paid since the window opened

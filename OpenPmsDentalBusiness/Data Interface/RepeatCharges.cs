@@ -73,14 +73,14 @@ namespace OpenPmsDentalBusiness {
 			Db.NonQ(command);
 		}
 
-		///<summary></summary>
-		public static long Insert(RepeatCharge charge) {
+		///<summary>funcAsk: for staff, whether it is the same as one that got no answer before (EnteredAgain); only through the OpenPMS API.</summary>
+		public static long Insert(RepeatCharge charge,Func<Api.ApiQuestion,string> funcAsk=null) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				charge.RepeatChargeNum=Meth.GetLong(MethodBase.GetCurrentMethod(),charge);
 				return charge.RepeatChargeNum;
 			}
 			if(Api.Ledger.LedgerCalls.IsRouted()) {
-				return Api.Ledger.RepeatChargeSaves.Insert(charge);//and its log line
+				return Api.Ledger.RepeatChargeSaves.Insert(charge,funcAsk);//and its log line
 			}
 			return Crud.RepeatChargeCrud.Insert(charge);
 		}

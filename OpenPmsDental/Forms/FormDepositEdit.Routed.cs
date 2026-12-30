@@ -38,6 +38,13 @@ namespace OpenPmsDental {
 				return MarkSentRouted(_quickBooksUnmarked);
 			}
 			if(!_isFinishedRouted) {
+				if(IsNew && _depositStored==null && !LedgerL.TrySave(this,() => _depositStored=DepositSaves.SettleDraft(_depositCur))) {
+					return false;
+				}
+				if(IsNew && _depositStored!=null) {
+					_depositCur.DepositNum=_depositStored.DepositNum;//what was typed since stays
+					_hasBeenSavedToDB=true;
+				}
 				DepositToSave depositToSave=new DepositToSave(_depositCur,IsNew ? _depositStored : _depositOld) { IsDraft=IsNew && isDraft };
 				if(IsNew) {
 					depositToSave.BankAccountInfoGiven=_bankAccountInfoGiven;

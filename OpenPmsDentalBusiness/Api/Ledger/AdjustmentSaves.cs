@@ -103,10 +103,11 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		}
 
 		///<summary>The Account module's Apply Sales Tax. Returns the procedures that have a sales tax adjustment already, which get none; the practice's own sales tax procedure gets none
-		///either, without a word, as in the program.</summary>
+		///either, without a word, as in the program. saved: the account as it is shown. After a try that got no answer, the same procedures are the same save, and other ones are another.</summary>
 		public static List<long> CreateSalesTax(object saved,List<long> listProcNums) {
 			AdjustmentsMade adjustmentsMade=LedgerCalls.Save<AdjustmentsMade>(saved,ApiOperations.CreateSalesTaxAdjustments,
-				new JsonObject { ["ProcNums"]=ProcedureSaves.ToArray(listProcNums) },isCreating:true,what:What).Value!;
+				new JsonObject { ["ProcNums"]=ProcedureSaves.ToArray(listProcNums.OrderBy(x => x).ToList()) },isCreating:true,what:What,isByContent:true,
+				funcIsThere:x => x.Items.Count==0 || x.Items.Any(y => y.AdjNum==null || Find(y.AdjNum.Value)!=null)).Value!;
 			return adjustmentsMade.Skipped.Where(x => x.Reason=="AlreadyTaxed").Select(x => x.ProcNum).ToList();
 		}
 

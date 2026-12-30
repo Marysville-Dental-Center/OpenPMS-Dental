@@ -103,7 +103,8 @@ have one home (`MoneySaves`):
 
 - **The same key from the same window.** A save of money is sent again with the key of the try that got no answer (`ApiKeptSaves`; `LedgerCalls.Save` for the ledger, `ApiClaims.SaveMoney` for the claims area).
 - **From a new window** the two areas differ. A payment of a claim is known by its claim and content, so the same content goes with the old key, whatever the window (`receiveClaimPayment`, `receiveEraClaim`, `splitClaim`,
-  `splitEraClaim`, `autoProcessEra`, `finalizeEraPayment`, `createClaimPayment`, `createClaimPaymentBatch`, `updateClaimPayment`, `createInsuranceAdjustment`, `resendClaim`). A payment, an adjustment or a charge that staff enter in the ledger may be the same one or another, and only they know: they are asked (next section). Until 2026-12-30 each of
+  `splitEraClaim`, `autoProcessEra`, `finalizeEraPayment`, `createClaimPayment`, `createClaimPaymentBatch`, `updateClaimPayment`, `createInsuranceAdjustment`, `resendClaim`). So does the sales tax of the same procedures; that of other
+  procedures of the account is a save of its own. A payment, an adjustment or a charge that staff enter in the ledger may be the same one or another, and only they know: they are asked (next section). Until 2026-12-30 each of
   these took a new key from a new window, so what was stored without an answer could be entered twice.
 - **What was changed since** goes with the old key too, in the window that is still open. If the first one arrived, the API refuses it, and staff read "This was saved before, but the OpenPMS API's answer did not arrive, and it was changed since. Close the window
   and open it again to see what was saved." If it never arrived, the changed one is saved.
@@ -130,18 +131,21 @@ have one home (`MoneySaves`):
   after its Add Manual). Not when nothing went out, nor once staff have read that it is there. The Income Transfer Manager doesn't ask: the account is worked out anew each time, and what was moved is not moved again.
 - **Staff's own change is not called another computer's.** When a change of a stored payment, adjustment, charge or deposit got no answer and is then changed again in the same window, staff read that the save before got no answer and was
   probably done, and nothing is written over it.
+- **What has no button any more** when it is saved asks "Try it once more now?": the income transfer after a received claim, a payment plan's charge that was changed or deleted in its own window, and the account's
+  menus that add a repeating charge.
+- **A run** (repeating charges, recurring charges, the Family Balancer) that got no answer "may be under way": the text says where to look before it is run again. Only when nothing went out is it said that it could not be run.
 - **Edit Insurance Payment** asks before it closes after a Save without an answer, and the list of insurance payments behind it is read again. `createClaimPayment` has no guard of its own against a second one, nor against a second automatic deposit.
 - **The open windows are asked for again** 75 and 150 seconds after such a save, whether or not an event told of it (`ApiSaveScope`).
 - **Resend** of a claim says after a lost answer "It may have been sent again. Look at the claim's history before you press Resend." Pressed again it is the same Resend, and staff read that the claim went once; when the claim was
   changed since and the first never arrived, it is a new one.
 - **A card that is run** has its own words ([card-transactions-window.md](card-transactions-window.md)): "press it again" is not for a card.
 
-Tests: `LedgerEnteredAgainTests` (what is entered again, Add Charge, the words), `ClaimMoneySavesTests` (each save, its answer lost or an error of the server; pressed again, changed, closed and entered again), `LedgerPaymentTests`, `UnfinishedSaveTests`.
+Tests: `LedgerEnteredAgainTests` (what is entered again, the deposit, Add Charge, the words), `ClaimMoneySavesTests` (each save, its answer lost or an error of the server; pressed again, changed, closed and entered again), `LedgerPaymentTests`, `UnfinishedSaveTests`.
 
 ## Entered again after no answer came
 
-A payment, a refund, an adjustment or several adjustments got no answer, and its window was closed. When one of the same kind and amount is saved for the same patient (a refund: of the
-same payment), staff are asked before anything is sent (`EnteredAgain`):
+A payment, a refund, an adjustment, several adjustments, a new repeating charge or a charge by Add Manual got no answer, and its window was closed. When one of the same kind and amount is saved for the same patient (a refund: of the
+same payment; Add Manual: for the same repeating charge), staff are asked before anything is sent (`EnteredAgain`):
 
 > A payment of 100.00 for this patient got no answer at 2:15 PM. Is this the same one?
 
@@ -154,7 +158,7 @@ same payment), staff are asked before anything is sent (`EnteredAgain`):
 - **Never decided silently.** With a new key the same one would be there twice; with the old key another one would not be there at all.
 - **Only while nobody knows.** Once the API has answered or refused the first one, nothing is asked. In the ordinary way there is no question and no request more. In the window that is still open the same button is the same save.
 - **Deleted since.** The API answers an old key as it did the first time, also when somebody has deleted the payment meanwhile. So after an answer to a key that was sent before, the program reads what the answer names before the window
-  closes (`MoneySaves.CheckStillThere`; also in the window that is still open, and for Add Charge). When it is gone, nothing is sent again by itself: staff read that it was deleted since, and the next press is a new save.
+  closes (`MoneySaves.CheckStillThere`; also in the window that is still open, for the deposit and for Add Charge). When it is gone, nothing is sent again by itself: staff read that it was deleted since, and the next press is a new save.
   When it is there with another amount, date, type or number, staff read that it is stored and was changed since, and what it says now; the key stays, so no press of that window makes a second one. The same for several adjustments of
   which some were deleted.
 - **Several adjustments, then one alone** (Add Multiple Adjustments, then Edit Adjustment with one of the same amount): "Is this one of them?" One of Them: the first save is settled with its key, this window closes, and what it made is
@@ -170,6 +174,11 @@ same payment), staff are asked before anything is sent (`EnteredAgain`):
 Once the charge is there, the plan's next charge is another one, so the same button must not offer it as if it were the same. After no answer, Add Charge first reads the plan (`PayPlanSaves.FindUnanswered`), compares the date, and says
 "The charge of 1/1/2027 got no answer. It is there now. Add the next one too, the charge of 2/1/2027?" or "... It is not there now. Enter it again?" The one that is entered again goes with the first one's key. While the window still
 shows the plan as it was before, it only says that the charge is there, and reads the plan again.
+
+### Print, then Save, of a deposit slip
+
+Print stores a draft. When that got no answer, Save (or Print) first sends the draft once more with its key (`DepositSaves.SettleDraft`), and then saves the slip as it is on the screen now. A draft that is refused isn't there, and the
+slip is saved as a new one.
 
 ## What the API gives
 

@@ -19,19 +19,29 @@ namespace OpenPmsApi.Tests {
 		private static readonly string[] _arrayNone=Array.Empty<string>();
 		private LedgerApiKit _kit=null!;
 		private readonly List<ApiQuestion> _listQuestions=new List<ApiQuestion>();
+		///<summary>What Add Manual has charged.</summary>
+		private int _countCharged;
 
 		[TestInitialize]
 		public void TestInitialize() {
 			_kit=new LedgerApiKit();
 			_kit.ServePayments();
+			_kit.ServeDeposits();
 			_kit.ServeCreate<B.Adjustment>(ApiOperations.CreateAdjustment,"adjustments");
+			_kit.ServeCreate<B.RepeatCharge>(ApiOperations.SaveRepeatCharge,"repeatcharges",x => x["UnearnedTypes"]="");
 			_kit.Api.Serve(ApiOperations.CreateAdjustments,call => new JsonObject { ["Items"]=new JsonArray(call.Body["Items"]!.AsArray().Select(x => (JsonNode?)_kit.Add<B.Adjustment>("adjustments",x!.AsObject())
 				.DeepClone()).ToArray()),["LedgerSaveNum"]=1 });
+			_kit.Api.Serve(ApiOperations.AddRepeatChargeNow,call => {
+				_countCharged++;
+				_kit.Api.Documents["/procedurelogs/41"]=new JsonObject { ["ProcNum"]=41,["ProcStatus"]="C" };
+				return new JsonObject { ["ProcNum"]=41,["PayNum"]=null,["LedgerSaveNum"]=1 };
+			});
 		}
 
 		[TestCleanup]
 		public void TestCleanup() {
 			_kit.Dispose();
+			MoneySaves.ActionTellEarlier=null;
 		}
 
 		#region The rig
@@ -45,6 +55,10 @@ namespace OpenPmsApi.Tests {
 
 		private static B.Adjustment MakeAdjustment(double amount=-25.5) {
 			return new B.Adjustment { AdjDate=new DateTime(2026,12,1),AdjAmt=amount,PatNum=5,AdjType=31,ProvNum=2,AdjNote="",ProcDate=new DateTime(2026,11,30),ProcNum=41,ClinicNum=3 };
+		}
+
+		private static B.RepeatCharge MakeRepeatCharge(long repeatChargeNum=0) {
+			return new B.RepeatCharge { RepeatChargeNum=repeatChargeNum,PatNum=5,ProcCode="D9999",ChargeAmt=45,DateStart=new DateTime(2026,12,1),Note="",UnearnedTypes="" };
 		}
 
 		private Func<ApiQuestion,string?> Answer(string? value) {
@@ -86,6 +100,8 @@ namespace OpenPmsApi.Tests {
 				("adjustment",x => AdjustmentSaves.Create(MakeAdjustment(),null,false,_arrayNone,x),() => CountOf("adjustments"),"An adjustment of -25.50 for this patient"),
 				("several adjustments",x => AdjustmentSaves.CreateMany(new object[1],5,new List<B.Adjustment> { MakeAdjustment(-10),MakeAdjustment(-20) },true,_arrayNone,x),() => CountOf("adjustments")/2,
 					"A save of 2 adjustments, together -30.00, for this patient"),
+				("repeating charge",x => RepeatChargeSaves.Save(MakeRepeatCharge(),null,null,_arrayNone,x),() => CountOf("repeatcharges"),"A new repeating charge of 45.00 for this patient"),
+				("Add Manual",x => RepeatChargeSaves.AddNow(new object[1],MakeRepeatCharge(61),x),() => _countCharged,"A charge of 45.00, added by Add Manual for this repeating charge,"),
 			};
 		}
 
@@ -93,6 +109,7 @@ namespace OpenPmsApi.Tests {
 			foreach(string name in GetKinds().Select(x => x.name).ToList()) {
 				TestCleanup();
 				TestInitialize();
+				_countCharged=0;
 				_listQuestions.Clear();
 				(string name,Action<Func<ApiQuestion,string?>?> actionEnter,Func<int> funcCount,string text) kind=GetKinds().Single(x => x.name==name);
 				try {
@@ -156,10 +173,13 @@ namespace OpenPmsApi.Tests {
 			}
 			B.Payment payment=MakePayment();
 			B.Adjustment adjustment=MakeAdjustment();
+			B.RepeatCharge repeatCharge=MakeRepeatCharge();
 			foreach((Action actionLost,Action actionAgain,Action actionChange,object saved,string resource) in new (Action,Action,Action,object,string)[] {
 				(() => PaymentSaves.Save(ToSave(MakePayment()),Never),() => PaymentSaves.Save(ToSave(payment),Answer(EnteredAgain.ChoiceSame)),() => SetAmount("payments","PayAmt"),payment,"payments"),
 				(() => AdjustmentSaves.Create(MakeAdjustment(),null,false,_arrayNone,Never),() => AdjustmentSaves.Create(adjustment,null,false,_arrayNone,Answer(EnteredAgain.ChoiceSame)),
-					() => SetAmount("adjustments","AdjAmt"),adjustment,"adjustments") })
+					() => SetAmount("adjustments","AdjAmt"),adjustment,"adjustments"),
+				(() => RepeatChargeSaves.Save(MakeRepeatCharge(),null,null,_arrayNone,Never),() => RepeatChargeSaves.Save(repeatCharge,null,null,_arrayNone,Answer(EnteredAgain.ChoiceSame)),
+					() => SetAmount("repeatcharges","ChargeAmt"),repeatCharge,"repeatcharges") })
 			{
 				_listQuestions.Clear();
 				Lose(actionLost);
@@ -225,7 +245,8 @@ namespace OpenPmsApi.Tests {
 			_kit.TakeRequests();
 			PaymentSaves.Save(ToSave(MakePayment()),Never);
 			AdjustmentSaves.Create(MakeAdjustment(),null,false,_arrayNone,Never);
-			CollectionAssert.AreEqual(new[] { "POST /payments/Save","POST /adjustments" },_kit.TakeRequests());
+			RepeatChargeSaves.AddNow(new object[1],MakeRepeatCharge(61),Never);
+			CollectionAssert.AreEqual(new[] { "POST /payments/Save","POST /adjustments","POST /repeatcharges/61/AddNow" },_kit.TakeRequests());
 		}
 
 		///<summary>What never arrived is stored now, with the key of the first try: should that one still arrive, there is one.</summary>
@@ -460,6 +481,72 @@ namespace OpenPmsApi.Tests {
 		}
 		#endregion Closed and entered again
 
+		#region Sales tax
+		[TestMethod]
+		public void SalesTax_OtherProcedures_AreAnotherSave_AndTheSameOnesTheSame() {
+			List<string> listTaxed=new List<string>();
+			List<string> listTold=new List<string>();
+			MoneySaves.ActionTellEarlier=x => listTold.Add(x);
+			_kit.Api.Serve(ApiOperations.CreateSalesTaxAdjustments,call => {
+				listTaxed.Add(string.Join(",",call.Body["ProcNums"]!.AsArray()));
+				return new JsonObject { ["Items"]=new JsonArray(),["Skipped"]=new JsonArray() };
+			});
+			object account=new object[1];
+			Lose(() => AdjustmentSaves.CreateSalesTax(account,new List<long> { 41,43 }));
+			AdjustmentSaves.CreateSalesTax(account,new List<long> { 42 });
+			Assert.AreEqual(0,listTold.Count);
+			AdjustmentSaves.CreateSalesTax(new object[1],new List<long> { 43,41 });//the account was read again meanwhile
+			CollectionAssert.AreEqual(new[] { "41,43","42" },listTaxed);
+			Assert.AreEqual(1,listTold.Count,"It went as the earlier one, which staff read.");
+			AdjustmentSaves.CreateSalesTax(new object[1],new List<long> { 41,43 });
+			Assert.AreEqual(3,listTaxed.Count,"Meant anew: the API leaves out what is taxed already.");
+		}
+		#endregion Sales tax
+
+		#region Deposit
+		private static DepositToSave ToSave(B.Deposit deposit,B.Deposit? depositOld,bool isDraft) {
+			return new DepositToSave(deposit,depositOld) { IsDraft=isDraft,ListPayments=new List<B.Payment> { new B.Payment { PayNum=71,PayAmt=5 } } };
+		}
+
+		///<summary>Print makes a draft, and its answer is lost; then Save.</summary>
+		[TestMethod]
+		public void Deposit_ADraftWithoutAnAnswer_IsSettledBeforeSave() {
+			foreach(bool isThere in new[] { true,false }) {
+				int countBefore=CountOf("deposits");
+				B.Deposit deposit=new B.Deposit { DateDeposit=new DateTime(2026,12,2),BankAccountInfo="",Memo="",Batch="" };
+				Assert.IsNull(DepositSaves.SettleDraft(deposit),"Nothing is sent in the ordinary way.");
+				if(isThere) {
+					Lose(() => DepositSaves.Save(ToSave(deposit,null,isDraft:true),Never));
+				}
+				else {
+					LoseBefore(() => DepositSaves.Save(ToSave(deposit,null,isDraft:true),Never));
+				}
+				deposit.Memo="Typed since";
+				B.Deposit? depositDraft=DepositSaves.SettleDraft(deposit);
+				Assert.AreEqual("Typed since",deposit.Memo);
+				deposit.DepositNum=depositDraft!.DepositNum;
+				DepositSaves.Save(ToSave(deposit,depositDraft,isDraft:false),Never);
+				Assert.AreEqual(countBefore+1,CountOf("deposits"));
+				JsonObject jsonObject=_kit.GetWhole("deposits",deposit.DepositNum);
+				Assert.IsFalse((bool)jsonObject["IsDraft"]!);
+				Assert.AreEqual("Typed since",(string?)jsonObject["Deposit"]!["Memo"]);
+				Assert.IsNull(DepositSaves.SettleDraft(deposit));
+			}
+		}
+
+		[TestMethod]
+		public void Deposit_ADraftThatWasRefused_IsNotThere_AndAFinishedOneIsNoDraft() {
+			B.Deposit deposit=new B.Deposit { DateDeposit=new DateTime(2026,12,2),BankAccountInfo="",Memo="",Batch="" };
+			LoseBefore(() => DepositSaves.Save(ToSave(deposit,null,isDraft:true),Never));
+			_kit.Api.RefusalNext=new FakeSetupListsApi.Refusal(409,DepositSaves.CodeAlreadyDeposited,"Refused");
+			Assert.IsNull(DepositSaves.SettleDraft(deposit));
+			Lose(() => DepositSaves.Save(ToSave(deposit,null,isDraft:false),Never));
+			int count=_kit.GetKeys().Count;
+			Assert.IsNull(DepositSaves.SettleDraft(deposit));
+			Assert.AreEqual(count,_kit.GetKeys().Count);
+		}
+		#endregion Deposit
+
 		#region The next charge of a dynamic plan
 		private const long PLAN=91;
 
@@ -541,6 +628,60 @@ namespace OpenPmsApi.Tests {
 			Assert.IsFalse(LedgerCalls.IsUnfinished(paymentToSave.PaymentCur));
 		}
 
+		[TestMethod]
+		public void ARunWithoutAnAnswer_MayBeUnderWay() {
+			string GetText(ApiOperation apiOperation,bool isSent) {
+				ApiUnavailableException apiUnavailableException=new ApiUnavailableException(apiOperation.OperationId,"No answer");
+				typeof(ApiUnavailableException).GetProperty(nameof(ApiUnavailableException.MayHaveReachedApi))!.SetValue(apiUnavailableException,isSent);
+				return BillingChargesClient.GetFailureMessage(apiUnavailableException,BillingChargeTool.RecurringCharges,"https://api.example.com");
+			}
+			foreach((ApiOperation apiOperation,string text) in new[] { (ApiOperations.RunRepeatingCharges,"the repeating charges may be under way. Look at the account"),
+				(ApiOperations.RunRecurringCharges,"the cards may be being charged now. Click Refresh, and look at History"),(ApiOperations.RunFamilyBalancer,"the Family Balancer may be under way. Look at the account"),
+				(ApiOperations.IssueDynamicPayPlanCharges,"the plan's charges due may be issued by now."),(ApiOperations.ResolveRecurringChargeInDoubt,"the charge in doubt may be settled by now.") }) {
+				StringAssert.Contains(GetText(apiOperation,isSent:true),text);
+				StringAssert.Contains(GetText(apiOperation,isSent:false),"is not answering, so recurring charges could not be run or read");
+			}
+			StringAssert.Contains(GetText(ApiOperations.ListDueRecurringCharges,isSent:true),"could not be run or read");
+		}
+
+		///<summary>The account's menus have no window: the same charge is sent again, and it is there once.</summary>
+		[TestMethod]
+		public void ARepeatingChargeOfAMenu_IsTriedAgainWithItsKey() {
+			B.RepeatCharge repeatCharge=MakeRepeatCharge();
+			int countAsked=0;
+			_kit.Api.CountAnswersToLose=10;
+			MoneySaves.TryAgain(() => {
+				repeatCharge.RepeatChargeNum=B.RepeatCharges.Insert(repeatCharge,Never);
+				return true;
+			},x => {
+				countAsked++;
+				_kit.Api.CountAnswersToLose=0;
+				return true;
+			});
+			Assert.AreEqual(1,countAsked);
+			Assert.AreEqual(1,CountOf("repeatcharges"));
+			Assert.AreEqual(1,_kit.GetKeys().Distinct().Count());
+			Assert.AreNotEqual(0,repeatCharge.RepeatChargeNum);
+		}
+
+		///<summary>What was typed in a window that is closed by then is sent again with the same key when staff say so.</summary>
+		[TestMethod]
+		public void ATransferOrAChargeWhoseWindowIsClosed_IsTriedAgainWithItsKey() {
+			_kit.Api.Serve(ApiOperations.CreateIncomeTransfer,call => new JsonObject { ["Payment"]=null,["Splits"]=new JsonArray(),["Warnings"]=new JsonArray(),["Errors"]=new JsonArray(),["Basis"]="" });
+			object claim=new object[1];
+			_kit.Api.CountAnswersToLose=2;
+			List<string> listAsked=new List<string>();
+			MoneySaves.TryAgain(() => {
+				PaymentSaves.TransferForClaim(claim,5,8,3);
+				return true;
+			},x => {
+				listAsked.Add(x);
+				_kit.Api.CountAnswersToLose=0;
+				return true;
+			});
+			StringAssert.Contains(listAsked.Single(),"Try it once more now?");
+			Assert.AreEqual(1,_kit.GetKeys().Distinct().Count());
+		}
 		#endregion Words
 	}
 }

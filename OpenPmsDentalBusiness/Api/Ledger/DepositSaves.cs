@@ -6,6 +6,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json.Nodes;
+using CodeBase;
 using OpenPmsDentalBusiness.Api.Rows;
 using OpenPmsDentalBusiness.Api.SetupLists;
 
@@ -53,8 +54,35 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			ApiOperation apiOperation=ApiOperations.SaveDeposit;
 			Deposit? depositOld=depositToSave.DepositOld;
 			JsonObject jsonObject=LedgerCalls.Save<JsonObject>(depositToSave.DepositCur,apiOperation,ToBody(depositToSave),funcAsk,null,
-				depositOld==null ? (Func<string>?)null : () => CheckUnchanged(apiOperation,depositToSave.DepositCur,depositOld),isCreating:depositOld==null,what:What).Value!;
+				depositOld==null ? (Func<string>?)null : () => CheckUnchanged(apiOperation,depositToSave.DepositCur,depositOld),isCreating:depositOld==null,what:What,
+				funcIsThere:depositOld==null ? x => IsThere(apiOperation,x) : (Func<JsonObject,bool>?)null).Value!;
 			LedgerCalls.TakeStored(depositToSave.DepositCur,LedgerCalls.ToRow<Deposit>(jsonObject["Deposit"],apiOperation));
+		}
+
+		///<summary>The draft that Print makes, when it got no answer: it is sent once more, as it was, before the deposit is saved, for one with other content would be refused while the draft is there. Returns the
+		///draft as it is stored; null when there is none to settle, or when it is not there (refused, or deleted since): the save that comes next says why, in the window's words. Throws ApiException when it got no
+		///answer again.</summary>
+		public static Deposit? SettleDraft(Deposit deposit) {
+			ApiKeptSave? apiKeptSave=LedgerCalls.GetSession().KeptSaves.Get(deposit);
+			ApiOperation apiOperation=ApiOperations.SaveDeposit;
+			if(apiKeptSave==null || !(apiKeptSave.Body["IsDraft"] is JsonValue jsonValue) || !jsonValue.TryGetValue(out bool isDraft) || !isDraft || apiKeptSave.Body["DepositNum"]!=null) {
+				return null;
+			}
+			try {
+				return LedgerCalls.ToRow<Deposit>(LedgerCalls.Save<JsonObject>(deposit,apiOperation,apiKeptSave.Body.DeepClone(),isCreating:true,what:What,funcIsThere:x => IsThere(apiOperation,x)).Value!["Deposit"],apiOperation);
+			}
+			catch(ApiException ex) when(MoneySaves.IsRefused(ex) && !LedgerCalls.IsPartThere(ex) && ex.Code!=MoneySaves.CodeChangedSince) {
+				ApiLog.Write("MA-ROUTE-LEDGER: the draft of a deposit that got no answer is not there: "+ex.ToLogLine());
+				return null;
+			}
+		}
+
+		private static bool IsThere(ApiOperation apiOperation,JsonObject jsonObject) {
+			Deposit deposit=LedgerCalls.ToRow<Deposit>(jsonObject["Deposit"],apiOperation);
+			ApiOperation apiOperationRead=ApiOperations.GetDepositWhole;
+			return LedgerCalls.IsThere(apiOperation,deposit,
+				() => LedgerCalls.ToRow<Deposit>(LedgerCalls.Read<JsonObject>(apiOperationRead,LedgerCalls.Path("DepositNum",deposit.DepositNum)).Value!["Deposit"],apiOperationRead),
+				x => new object?[] { x.DateDeposit.Date,PaymentSaves.ToMoney(x.Amount).ToJsonString(),x.Batch??"" },x => x.Amount.ToStringNetFx("c")+", "+x.DateDeposit.ToShortDateString());
 		}
 
 		private static JsonObject ToBody(DepositToSave depositToSave) {

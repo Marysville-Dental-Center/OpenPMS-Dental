@@ -1,5 +1,5 @@
-// MA-ROUTE-LEDGER (docs/specs/unfinished-ledger-saves.md, "Entered again after no answer came"): what staff enter in the ledger, as the question "is this the same one?" knows it (EnteredAgain): payments, refunds
-// and adjustments.
+// MA-ROUTE-LEDGER (docs/specs/unfinished-ledger-saves.md, "Entered again after no answer came"): what staff enter in the ledger, as the question "is this the same one?" knows it (EnteredAgain): payments, refunds,
+// adjustments, repeating charges and Add Manual.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -11,6 +11,7 @@ using OpenPmsDentalBusiness.Api.Rows;
 
 namespace OpenPmsDentalBusiness.Api.Ledger {
 	using Payment=OpenPmsDentalBusiness.Payment;
+	using RepeatCharge=OpenPmsDentalBusiness.RepeatCharge;
 
 	public static partial class EnteredAgain {
 		#region What is entered
@@ -31,6 +32,18 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			decimal[] arrayAmounts=listAdjustments.Select(x => ToAmount(x.AdjAmt)).ToArray();
 			return new ApiKeptEntry("adjustment "+ToText(patNum),arrayAmounts,arrayAmounts.Length==1 ? string.Format(G("An adjustment of {0} for this patient"),ToShown(arrayAmounts[0]))
 				: string.Format(G("A save of {0} adjustments, together {1}, for this patient"),arrayAmounts.Length,ToShown(arrayAmounts.Sum())),apiOperation);
+		}
+
+		public static ApiKeptEntry ForRepeatCharge(RepeatCharge repeatCharge) {
+			decimal amount=ToAmount(repeatCharge.ChargeAmt);
+			return new ApiKeptEntry("repeatcharge "+ToText(repeatCharge.PatNum),new[] { amount },string.Format(G("A new repeating charge of {0} for this patient"),ToShown(amount)),ApiOperations.SaveRepeatCharge);
+		}
+
+		///<summary>Add Manual, of the same repeating charge.</summary>
+		public static ApiKeptEntry ForChargeNow(RepeatCharge repeatCharge) {
+			decimal amount=ToAmount(repeatCharge.ChargeAmt);
+			return new ApiKeptEntry("chargenow "+ToText(repeatCharge.RepeatChargeNum),new[] { amount },string.Format(G("A charge of {0}, added by Add Manual for this repeating charge,"),ToShown(amount)),
+				ApiOperations.AddRepeatChargeNow);
 		}
 
 		private static decimal ToAmount(double amount) {

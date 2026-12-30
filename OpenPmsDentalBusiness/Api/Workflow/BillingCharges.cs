@@ -162,6 +162,9 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 			if(ex is ApiConfigurationException) {
 				return "The OpenPMS API cannot be used from this computer: "+ex.Message;
 			}
+			if(ex is ApiException apiExceptionSent && apiExceptionSent.IsMaybeDone && GetTextMaybeDone(apiExceptionSent.OperationId)!="") {
+				return apiExceptionSent.GetNoAnswerText("The OpenPMS API at "+address+" did not answer, "+GetTextMaybeDone(apiExceptionSent.OperationId));
+			}
 			if(ex is ApiUnavailableException apiUnavailableException) {
 				return apiUnavailableException.GetNoAnswerText("The OpenPMS API at "+address+" is not answering, so "+GetToolText(billingChargeTool)+" could not be run or read. Try again when it is "
 					+"back.");
@@ -191,6 +194,26 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 				return "The OpenPMS API did not run "+GetToolText(billingChargeTool)+": "+ex.Message;
 			}
 			return "The OpenPMS API did not run "+GetToolText(billingChargeTool)+": "+ex.Message;
+		}
+
+		///<summary>What was asked for went out, and no answer came: what may be going on by now, and where to look before it is asked for again. "" for a question, which leaves nothing behind.</summary>
+		private static string GetTextMaybeDone(string operationId) {
+			if(operationId==ApiOperations.RunRepeatingCharges.OperationId) {
+				return "so the repeating charges may be under way. Look at the account of a patient whose charge is due before you run them again.";
+			}
+			if(operationId==ApiOperations.RunRecurringCharges.OperationId) {
+				return "so the cards may be being charged now. Click Refresh, and look at History, before you press Send again.";
+			}
+			if(operationId==ApiOperations.RunFamilyBalancer.OperationId) {
+				return "so the Family Balancer may be under way. Look at the account of a family that it would change before you run it again.";
+			}
+			if(operationId==ApiOperations.IssueDynamicPayPlanCharges.OperationId) {
+				return "so the plan's charges due may be issued by now. Close the plan and open it again in a minute to see them.";
+			}
+			if(operationId==ApiOperations.ResolveRecurringChargeInDoubt.OperationId) {
+				return "so the charge in doubt may be settled by now. Click Refresh before you settle it again.";
+			}
+			return "";
 		}
 
 		///<summary>The problem's title of a charge in doubt that could not be settled (409 no_payment_type, card_busy), or the program's own words

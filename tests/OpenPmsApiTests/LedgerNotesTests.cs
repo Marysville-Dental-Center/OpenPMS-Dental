@@ -63,7 +63,7 @@ namespace OpenPmsApi.Tests {
 				["saveDynamicPayPlan"]=() => PayPlanSaves.SaveDynamic(new PayPlanToSave(MakePayPlan(true),null),_kit.Yes),
 				["createInstallmentPlan"]=() => B.InstallmentPlans.Insert(new B.InstallmentPlan { PatNum=5,DateAgreement=new DateTime(2026,12,1),DateFirstPayment=new DateTime(2027,1,1),MonthlyPayment=50,Note=TYPED }),
 				["saveRepeatCharge"]=() => RepeatChargeSaves.Save(MakeRepeatCharge(),null,null,Array.Empty<string>(),_kit.Yes),
-				["addRepeatChargeNow"]=() => RepeatChargeSaves.AddNow(new object(),MakeRepeatCharge()),
+				["addRepeatChargeNow"]=() => RepeatChargeSaves.AddNow(new object(),MakeRepeatCharge(),null),
 			};
 		}
 

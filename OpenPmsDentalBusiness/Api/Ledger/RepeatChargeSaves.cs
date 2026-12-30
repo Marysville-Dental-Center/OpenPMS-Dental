@@ -8,6 +8,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text.Json.Nodes;
+using CodeBase;
 using System.Text.RegularExpressions;
 
 namespace OpenPmsDentalBusiness.Api.Ledger {
@@ -57,13 +58,22 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			ApiOperation apiOperation=ApiOperations.SaveRepeatCharge;
 			JsonObject jsonObject=LedgerCalls.Save<JsonObject>(repeatCharge,apiOperation,body,funcAsk,null,repeatChargeOld==null ? (Func<string>?)null
 				: () => LedgerCalls.CheckUnchanged(apiOperation,ApiOperations.GetRepeatCharge,LedgerCalls.Path("RepeatChargeNum",repeatChargeOld.RepeatChargeNum),repeatCharge,repeatChargeOld,What),
-				isCreating:repeatChargeOld==null,what:What).Value!;
+				isCreating:repeatChargeOld==null,what:What,entry:repeatChargeOld==null ? EnteredAgain.ForRepeatCharge(repeatCharge) : null,
+				funcIsThere:repeatChargeOld==null ? x => IsThere(apiOperation,LedgerCalls.ToRow<RepeatCharge>(x,apiOperation)) : (Func<JsonObject,bool>?)null).Value!;
 			LedgerCalls.TakeStored(repeatCharge,LedgerCalls.ToRow<RepeatCharge>(jsonObject,apiOperation));
 		}
 
+		private static bool IsThere(ApiOperation apiOperation,RepeatCharge repeatCharge) {
+			ApiOperation apiOperationRead=ApiOperations.GetRepeatCharge;
+			return LedgerCalls.IsThere(apiOperation,repeatCharge,
+				() => LedgerCalls.ToRow<RepeatCharge>(LedgerCalls.Read<JsonObject>(apiOperationRead,LedgerCalls.Path("RepeatChargeNum",repeatCharge.RepeatChargeNum)).Value,apiOperationRead),
+				x => new object?[] { x.PatNum,x.ProcCode??"",PaymentSaves.ToMoney(x.ChargeAmt).ToJsonString(),x.DateStart.Date,x.DateStop.Date },
+				x => string.Join(", ",x.ProcCode??"",x.ChargeAmt.ToStringNetFx("c"),x.DateStart.ToShortDateString()+(x.DateStop.Year<1880 ? "" : " - "+x.DateStop.ToShortDateString())));
+		}
+
 		///<summary>RepeatCharges.Insert: a charge without a window.</summary>
-		public static long Insert(RepeatCharge repeatCharge) {
-			Save(repeatCharge,null,null,Array.Empty<string>(),null);
+		public static long Insert(RepeatCharge repeatCharge,Func<ApiQuestion,string?>? funcAsk=null) {
+			Save(repeatCharge,null,null,Array.Empty<string>(),funcAsk);
 			return repeatCharge.RepeatChargeNum;
 		}
 
@@ -82,10 +92,11 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 
 		///<summary>Add Manual: one completed procedure of today, with the family's prepayments moved onto it when the charge uses them. repeatCharge: the charge as the window shows it, which is not
 		///saved by this. saved: the window.</summary>
-		public static void AddNow(object saved,RepeatCharge repeatCharge) {
+		public static void AddNow(object saved,RepeatCharge repeatCharge,Func<ApiQuestion,string?>? funcAsk) {
 			LedgerCalls.Save<RepeatChargeAdded>(saved,ApiOperations.AddRepeatChargeNow,new JsonObject { ["ChargeAmt"]=PaymentSaves.ToMoney(repeatCharge.ChargeAmt),["Note"]=VendorDirect.CardNote.WithoutCardNumbers(repeatCharge.Note,null),
-				["CopyNoteToProc"]=repeatCharge.CopyNoteToProc,["UsePrepay"]=repeatCharge.UsePrepay,["UnearnedTypes"]=ToTypes(repeatCharge.UnearnedTypes) },null,
-				LedgerCalls.Path("RepeatChargeNum",repeatCharge.RepeatChargeNum),isCreating:true,what:What);
+				["CopyNoteToProc"]=repeatCharge.CopyNoteToProc,["UsePrepay"]=repeatCharge.UsePrepay,["UnearnedTypes"]=ToTypes(repeatCharge.UnearnedTypes) },funcAsk,
+				LedgerCalls.Path("RepeatChargeNum",repeatCharge.RepeatChargeNum),isCreating:true,what:What,entry:EnteredAgain.ForChargeNow(repeatCharge),
+				funcIsThere:x => (string?)LedgerCalls.Read<JsonObject>(ApiOperations.GetProcedure,LedgerCalls.Path("ProcNum",x.ProcNum)).Value!["ProcStatus"]!=nameof(ProcStat.D));
 		}
 
 		///<summary>Edit Multiple Repeating Charges: every charge of the code with the old amount gets the new one, with a commlog and a log line each. isEnabled: null for both kinds. Returns the

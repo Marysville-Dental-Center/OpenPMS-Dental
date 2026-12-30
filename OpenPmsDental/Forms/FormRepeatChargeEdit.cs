@@ -280,7 +280,7 @@ namespace OpenPmsDental{
 				return;
 			}
 			if(LedgerCalls.IsOn()) {//MA-ROUTE-LEDGER: the procedure and the prepayments moved onto it, in one save
-				if(LedgerL.TrySave(this,() => RepeatChargeSaves.AddNow(this,chargeManual))) {
+				if(LedgerL.TrySave(this,() => RepeatChargeSaves.AddNow(this,chargeManual,LedgerL.Ask))) {
 					MsgBox.Show(this,"Procedure added.");
 				}
 				return;

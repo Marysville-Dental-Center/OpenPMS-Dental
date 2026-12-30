@@ -4932,7 +4932,10 @@ namespace OpenPmsDental{
 				if(Security.IsAuthorized(EnumPermType.PaymentCreate,DateTime.Today,true)) {
 					if(OpenPmsDentalBusiness.Api.Ledger.LedgerCalls.IsOn()) {//MA-ROUTE-LEDGER: after the claim's save; what the API refuses is shown, the claim stays saved
 						if(PrefC.MakeIncomeTransferOnClaimReceived() && _listClaimProcsForClaim.Count>0) {
-							LedgerL.TrySave(this,() => OpenPmsDentalBusiness.Api.Ledger.PaymentSaves.TransferForClaim(_claim,_patient.PatNum,_claim.ClaimNum,Clinics.ClinicNum));
+							LedgerL.TrySaveClosed(this,() => {
+								OpenPmsDentalBusiness.Api.Ledger.PaymentSaves.TransferForClaim(_claim,_patient.PatNum,_claim.ClaimNum,Clinics.ClinicNum);
+								return true;
+							},Lan.g(this,"The claim is saved. It isn't known whether the money that it left over was moved. Look at the account in a minute."));
 						}
 					}
 					else {
