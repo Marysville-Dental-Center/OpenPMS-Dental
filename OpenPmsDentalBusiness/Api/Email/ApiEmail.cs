@@ -618,6 +618,9 @@ namespace OpenPmsDentalBusiness.Api.Email {
 			if(emailAddress==null || !address.Contains("@")) {
 				return "";
 			}
+			if(!GroupPermissions.HasPermission(Security.CurUser,EnumPermType.EmailSend,0) && !GroupPermissions.HasPermission(Security.CurUser,EnumPermType.Setup,0)) {//from memory
+				return "";//the API tells the name to those only; who just writes a draft sends nothing
+			}
 			List<EmailCertificate> listEmailCertificates;
 			try {
 				listEmailCertificates=GetClient().ListCertificates(emailAddress.EmailAddressNum);

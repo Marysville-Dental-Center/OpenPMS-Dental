@@ -52,6 +52,7 @@ namespace OpenPmsApi.Tests {
 		public int SignInPendingReads { get; set; }=2;
 		public int CountSignInReads { get; set; }
 		///<summary>The certificates the practice's key store holds for an address.</summary>
+		public bool IsCertificatesRefused { get; set; }
 		public List<EmailCertificate> ListCertificates { get; }=new List<EmailCertificate>();
 		///<summary>The certificate an import of any file keeps.</summary>
 		public EmailCertificate CertificateInFile { get; set; }=new EmailCertificate { Subject="frontdesk@example.com",Thumbprint="AA11",
@@ -301,6 +302,9 @@ namespace OpenPmsApi.Tests {
 						SignedInAs=isSignedIn ? "frontdesk@example.com" : null,ReadAccessGranted=isSignedIn,ExpiresAt=DateTimeOffset.UtcNow.AddMinutes(10) });
 				}
 				case "Certificates" when method=="GET": {
+					if(IsCertificatesRefused) {
+						return FakeApiServer.Problem(403,"forbidden","EmailSend or Setup is needed.");
+					}
 					EmailCertificateList emailCertificateList=new EmailCertificateList();
 					emailCertificateList.Items.AddRange(ListCertificates);
 					return FakeApiServer.Json(200,emailCertificateList);

@@ -142,6 +142,40 @@ namespace OpenPmsApi.Tests {
 			Assert.IsFalse(_emailApi.ListRequests.Any(x => x.StartsWith("PUT",StringComparison.Ordinal)));
 		}
 
+		///<summary>The name that signs is told to whoever may send, or set addresses up. For anybody else, and when the API refuses, the window opens without it and without a word.</summary>
+		[TestMethod]
+		[Timeout(300000)]
+		public void SignedBy_IsShownToWhoMaySend_AndIsEmptyWithoutAMessage() {
+			_emailApi.ListCertificates.Add(new EmailCertificate { Subject=MAILBOX,Thumbprint="AA11",Purpose="Both",Binding="Address",IsValidToday=true });
+			string Open() {
+				string text="";
+				InEditEmail(100,(form,emailPreview) => {
+					text=WindowRig.Get<Control>(emailPreview,"textSignedBy").Text;
+					Assert.AreEqual("See you soon.",emailPreview.BodyText);
+					form.Close();
+				});
+				return text;
+			}
+			int CountAsked() => _emailApi.ListRequests.Count(x => x.EndsWith("/Certificates",StringComparison.Ordinal));
+			void SetRights(params B.EnumPermType[] arrayRights) => B.GroupPermissions.FillCacheFromTable(B.Crud.GroupPermissionCrud.ListToTable(arrayRights
+				.Select((x,i) => new B.GroupPermission { GroupPermNum=i+1,UserGroupNum=3,PermType=x }).ToList(),"GroupPermission"));//TasksKit's group
+			try {
+				SetRights(B.EnumPermType.EmailSend);
+				Assert.AreEqual(MAILBOX,Open());
+				_emailApi.IsCertificatesRefused=true;
+				Assert.AreEqual("",Open());
+				int count=CountAsked();
+				Assert.IsTrue(count>0);
+				SetRights(B.EnumPermType.ManageModule);
+				Assert.AreEqual("",Open());
+				Assert.AreEqual(count,CountAsked(),"Not asked at all.");
+				Assert.AreEqual("",string.Join("|",_kit.ListShown));
+			}
+			finally {
+				B.GroupPermissions.RefreshCache();
+			}
+		}
+
 		[TestMethod]
 		[Timeout(300000)]
 		public void AfterAFailedSend_SaveStoresTheChangedText_AndCloses() {
