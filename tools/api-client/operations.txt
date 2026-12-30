@@ -1621,3 +1621,24 @@ replaceNullTexts
 getPatientInsuranceSummary
 # The connections to the clearinghouses, for the list of Setup > Clearinghouses.
 listClearinghouses
+# The clinical windows (CL1 to CL6): Medical, Edit Rx with a new prescription, its alerts, and the reminders and interventions that a change calls for; Insurance History.
+getMedicalHistory
+getRxPatEdit
+getNewRxPatEdit
+listRxAlertMatches
+matchEhrTriggers
+getProcedureInsuranceHistoryEdit
+# The dental school (docs/port-notes/READS-SCHOOL.md): requirements, evaluations and their forms, grading scales; and screenings.
+listClassRequirements
+listReqStudents
+getReqStudent
+listReqNeededs
+getAllReqNeededs
+replaceReqNeededs
+listEvaluations
+listEvaluationDefs
+listGradingScales
+listGradingScaleItems
+listScreenGroups
+listScreens
+listScreenPats
