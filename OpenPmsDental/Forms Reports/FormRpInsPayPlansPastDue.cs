@@ -117,7 +117,7 @@ namespace OpenPmsDental {
 					Carrier=x.GetText("Carrier"),
 					CarrierPhone=x.GetText("CarrierPhone"),
 					ProvNum=x.GetNum("ProvNum"),
-					ClinicNum=x.GetNum("ClinicNum")
+					ClinicNum=PrefC.HasClinicsEnabled ? x.GetNum("ClinicNum") : 0//only a practice with clinics gets the column
 				}).ToList();
 				return true;
 			}

@@ -1755,7 +1755,7 @@ too long at Save (an auto note, for example), the window names the box and stays
 
 ([port note](../port-notes/BUGS-REPORTS-2.md))
 
-- **Appointments** by the date of the visit ends with the last day; a visit at 12:00 AM of the day after was listed too.
+- **Appointments** by the date of the visit ends with the last day; a visit at 12:00 AM of the day after was listed too. In a practice that doesn't use clinics the rows are in the order of the date; appointments with a clinic from before stood apart.
 - **Raw Population Data: the exported file differs from earlier ones.** The race is what Edit Patient shows, in words (it was -1 for everybody). The date and the provider belong together: those of the
   patient's first completed procedure in the dates; for a patient who is listed only for a broken appointment, those of its adjustment. They were those of any procedure of the patient, also an old or a
   planned one.

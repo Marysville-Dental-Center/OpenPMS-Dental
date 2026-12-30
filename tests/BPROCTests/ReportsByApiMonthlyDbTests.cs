@@ -278,8 +278,8 @@ namespace BPROCTests {
 				case "CustomAging":
 					return ReportStandIn.MakeRun(report,new[] { MakeCustomAging(reportRunRequest) });
 				case "InsurancePayPlansPastDue":
-					table=new ReportStandInTable("PayPlans","","Patient:Text","DateLastPayment:Date","ChargesOverdue:Count","Amount:Money","DaysOverdue:Count","Carrier:Text","CarrierPhone:Text",
-						"ProvNum:Provider","ClinicNum:Clinic");
+					table=new ReportStandInTable("PayPlans","",new[] { "Patient:Text","DateLastPayment:Date","ChargesOverdue:Count","Amount:Money","DaysOverdue:Count","Carrier:Text","CarrierPhone:Text",
+						"ProvNum:Provider" }.Concat(PrefC.HasClinicsEnabled ? new[] { "ClinicNum:Clinic" } : new string[0]).ToArray());
 					Assert.IsNull(reportRunRequest.ProvNums);
 					Assert.IsNull(reportRunRequest.ClinicNums);
 					foreach(string[] cells in _listRowsShown) {
@@ -287,7 +287,8 @@ namespace BPROCTests {
 							+" ORDER BY ChargeDate,PayPlanChargeNum LIMIT 1").Rows[0];
 						string[] arrayCarrier=cells[5].Split(new[] { "\r\nPh: " },StringSplitOptions.None);
 						DateTime dateLast=PIn.Date(cells[1]);
-						table.Add(cells[0],dateLast.Year<1880 ? null : (object)dateLast,PIn.Long(cells[2]),PIn.Decimal(cells[3]),PIn.Long(cells[4]),arrayCarrier[0],arrayCarrier[1],PIn.Long(rowCharge[0].ToString()),PIn.Long(rowCharge[1].ToString()));
+						table.Add(new object?[] { cells[0],dateLast.Year<1880 ? null : (object)dateLast,PIn.Long(cells[2]),PIn.Decimal(cells[3]),PIn.Long(cells[4]),arrayCarrier[0],arrayCarrier[1],PIn.Long(rowCharge[0].ToString()) }
+							.Concat(PrefC.HasClinicsEnabled ? new object?[] { PIn.Long(rowCharge[1].ToString()) } : new object?[0]).ToArray());
 					}
 					return ReportStandIn.MakeRun(report,new[] { table });
 				case "BalanceSheet":
@@ -872,6 +873,26 @@ namespace BPROCTests {
 			StringAssert.Contains(listShown[0],"Person2");
 			Assert.IsFalse(listShown[0].Contains("Person1"),"Of another provider.");
 			Assert.AreEqual(1,_listAsked.Count,"So are the providers.");
+		}
+
+		///<summary>The answer has no column with the clinic then.</summary>
+		[TestMethod]
+		public void InsurancePlansPastDue_InAPracticeWithoutClinics_ShowTheSame() {
+			bool isClinicsOnWas=PrefC.HasClinicsEnabled;
+			Prefs.UpdateBool(PrefName.EasyNoClinics,true);
+			try {
+				MakePayPlan(_listPatients[0],MakePlan(""));
+				void Choose(Form form,string days) {
+					SetText(form,"textDaysPastDue",days);
+					WindowRig.Call(form,"ComboClinics_SelectionChangeCommitted");
+				}
+				FillRowsShown(() => new FormRpInsPayPlansPastDue(),"FormRpInsPayPlansPastDue_Load",form => Choose(form,"0"));
+				List<string> listShown=CompareGrids(() => new FormRpInsPayPlansPastDue(),"FormRpInsPayPlansPastDue_Load",form => Choose(form,"30"),isOnlyFirstUser:true);
+				StringAssert.Contains(listShown[0],"Person1");
+			}
+			finally {
+				Prefs.UpdateBool(PrefName.EasyNoClinics,!isClinicsOnWas);
+			}
 		}
 
 		///<summary>A user who doesn't have the plan's clinic got an empty window, as everybody did when no open plan was past due.</summary>

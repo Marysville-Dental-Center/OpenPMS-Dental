@@ -68,13 +68,14 @@ namespace OpenPmsDentalBusiness {
 				+whereProv
 				+whereClinics
 				+whereConfStatus;
+			string orderClinic=hasClinicsEnabled ? "appointment.ClinicNum," : "";//without clinics the report has no groups, and an old row's clinic would set it apart
 			if(sortBy==SortAndFilterBy.SecDateTEntry) {
 				command+=" "+DbHelper.BetweenDates("appointment.SecDateTEntry",dateStart,dateEnd)
-					+" ORDER BY appointment.ClinicNum,appointment.SecDateTEntry,PatName,appointment.AptNum";
+					+" ORDER BY "+orderClinic+"appointment.SecDateTEntry,PatName,appointment.AptNum";
 			}
 			else if(sortBy==SortAndFilterBy.AptDateTime) {
 				command+=" "+DbHelper.BetweenDates("appointment.AptDateTime",dateStart,dateEnd)
-					+" ORDER BY appointment.ClinicNum,appointment.AptDateTime,PatName,appointment.AptNum";
+					+" ORDER BY "+orderClinic+"appointment.AptDateTime,PatName,appointment.AptNum";
 			}
 			DataTable table=ReportsComplex.RunFuncOnReportServer(() => ReportsComplex.GetTable(command));
 			return table;

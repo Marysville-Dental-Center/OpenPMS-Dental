@@ -272,6 +272,26 @@ namespace BPROCTests {
 				RpAppointments.SortAndFilterBy.AptDateTime,new List<ApptStatus>(),new List<long>(),"Test");
 			Assert.AreEqual(aptNumLast.ToString(),string.Join(",",table.Select().Select(x => x["AptNum"].ToString())));
 		}
+
+		///<summary>By the date alone without clinics, although the first has a clinic from before; by clinic with them, as the report is cut into groups then.</summary>
+		[TestMethod]
+		public void Appointments_WithoutClinics_AreInTheOrderOfTheDate() {
+			long provNum=ProviderT.CreateProvider(NewName("p"));
+			Patient patient=PatientT.CreatePatient("ReportOrder");
+			long aptNumFirst=AppointmentT.CreateAppointment(patient.PatNum,_dateFrom.AddHours(9),0,provNum,clinicNum:77).AptNum;
+			long aptNumSecond=AppointmentT.CreateAppointment(patient.PatNum,_dateFrom.AddHours(10),0,provNum).AptNum;
+			foreach((long aptNum,int minute) in new[] { (aptNumFirst,0),(aptNumSecond,1) }) {
+				DataCore.NonQ("UPDATE appointment SET SecDateTEntry="+POut.DateT(_dateFrom.AddMinutes(minute))+" WHERE AptNum="+POut.Long(aptNum));
+			}
+			foreach(RpAppointments.SortAndFilterBy sortAndFilterBy in new[] { RpAppointments.SortAndFilterBy.AptDateTime,RpAppointments.SortAndFilterBy.SecDateTEntry }) {
+				string Get(bool hasClinics) {
+					return string.Join(",",RpAppointments.GetAppointmentTable(_dateFrom,_dateFrom,new List<long> { provNum },new List<long>(),hasClinics,false,false,false,false,
+						sortAndFilterBy,new List<ApptStatus>(),new List<long>(),"Test").Select().Select(x => x["AptNum"].ToString()));
+				}
+				Assert.AreEqual(aptNumFirst+","+aptNumSecond,Get(hasClinics:false),sortAndFilterBy.ToString());
+				Assert.AreEqual(aptNumSecond+","+aptNumFirst,Get(hasClinics:true),sortAndFilterBy.ToString());
+			}
+		}
 		#endregion Lists
 
 		#region Public Health
