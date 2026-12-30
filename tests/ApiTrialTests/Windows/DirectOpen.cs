@@ -27,6 +27,10 @@ namespace ApiTrialTests.Windows {
 		///<summary>Stands in the journal as the window that they were opened from.</summary>
 		public const string WINDOW="(directly)";
 		private const int ROWS=3;
+		///<summary>Of these windows, by the name of the row's class: which rows are of use to it. Others may be of another kind.</summary>
+		private static readonly Dictionary<string,(string row,string where)> _dictRowsOfWindow=new Dictionary<string,(string row,string where)> {
+			["FormEtrans835Edit"]=("Etrans","EtransMessageTextNum IN(SELECT EtransMessageTextNum FROM etransmessagetext WHERE MessageText LIKE 'ISA%ST*835%')"),
+		};
 
 		private static List<Type> GetTableTypes() {
 			return typeof(TableBase).Assembly.GetTypes().Where(x => x.IsSubclassOf(typeof(TableBase)) && !x.IsAbstract && x.GetConstructor(Type.EmptyTypes)!=null).ToList();
@@ -74,22 +78,29 @@ namespace ApiTrialTests.Windows {
 			}
 			using MySqlConnection mySqlConnection=trialDatabaseAddress.Open();
 			foreach(Type type in hashSetTypes) {
-				string table=type.GetCustomAttribute<CrudTableAttribute>()?.TableName??"";
-				table=string.IsNullOrEmpty(table) ? type.Name.ToLowerInvariant() : table;
-				using MySqlCommand mySqlCommand=new MySqlCommand("SELECT * FROM `"+table+"` "+(type.GetField("PatNum")==null ? "" : "ORDER BY PatNum=@patNum DESC ")+"LIMIT "+ROWS,mySqlConnection);
-				mySqlCommand.Parameters.AddWithValue("@patNum",patNum);
-				List<Dictionary<string,string>> listRows=new List<Dictionary<string,string>>();
-				try {
-					using MySqlDataReader mySqlDataReader=mySqlCommand.ExecuteReader();
-					while(mySqlDataReader.Read()) {
-						listRows.Add(Enumerable.Range(0,mySqlDataReader.FieldCount).ToDictionary(mySqlDataReader.GetName,x => ReadText(mySqlDataReader,x),StringComparer.OrdinalIgnoreCase));
-					}
-				}
-				catch(MySqlException ex) when(ex.ErrorCode==MySqlErrorCode.NoSuchTable) {
-				}
-				directOrder.Rows[type.Name]=listRows;
+				directOrder.Rows[type.Name]=ReadRows(mySqlConnection,type,"",patNum);
+			}
+			foreach((string window,(string row,string where)) in _dictRowsOfWindow.Where(x => directOrder.Windows.Contains(x.Key))) {
+				directOrder.Rows[window+"/"+row]=ReadRows(mySqlConnection,listTypes.First(x => x.Name==row),where,patNum);
 			}
 			return directOrder;
+		}
+
+		private static List<Dictionary<string,string>> ReadRows(MySqlConnection mySqlConnection,Type type,string where,long patNum) {
+			string table=type.GetCustomAttribute<CrudTableAttribute>()?.TableName??"";
+			table=string.IsNullOrEmpty(table) ? type.Name.ToLowerInvariant() : table;
+			using MySqlCommand mySqlCommand=new MySqlCommand("SELECT * FROM `"+table+"` "+(where=="" ? "" : "WHERE "+where+" ")+(type.GetField("PatNum")==null ? "" : "ORDER BY PatNum=@patNum DESC ")+"LIMIT "+ROWS,mySqlConnection);
+			mySqlCommand.Parameters.AddWithValue("@patNum",patNum);
+			List<Dictionary<string,string>> listRows=new List<Dictionary<string,string>>();
+			try {
+				using MySqlDataReader mySqlDataReader=mySqlCommand.ExecuteReader();
+				while(mySqlDataReader.Read()) {
+					listRows.Add(Enumerable.Range(0,mySqlDataReader.FieldCount).ToDictionary(mySqlDataReader.GetName,x => ReadText(mySqlDataReader,x),StringComparer.OrdinalIgnoreCase));
+				}
+			}
+			catch(MySqlException ex) when(ex.ErrorCode==MySqlErrorCode.NoSuchTable) {
+			}
+			return listRows;
 		}
 
 		private static string ReadText(MySqlDataReader mySqlDataReader,int column) {
@@ -143,6 +154,9 @@ namespace ApiTrialTests.Windows {
 		}
 
 		private static void Show(Type type,ConstructorInfo constructorInfo,DirectOrder directOrder,long patNum) {
+			if(_dictRowsOfWindow.TryGetValue(type.Name,out (string row,string where) rowsOfWindow) && directOrder.Rows.TryGetValue(type.Name+"/"+rowsOfWindow.row,out List<Dictionary<string,string>>? listRows)) {
+				directOrder=new DirectOrder { Windows=directOrder.Windows,Rows=new Dictionary<string,List<Dictionary<string,string>>>(directOrder.Rows) { [rowsOfWindow.row]=listRows } };
+			}
 			object window=constructorInfo.Invoke(constructorInfo.GetParameters().Select(x => x.HasDefaultValue ? x.DefaultValue : Make(x.ParameterType,x.Name??"",directOrder,patNum)).ToArray());
 			foreach((string name,Type typeMember,Func<object,object?> get,Action<object,object?> set) in GetMembers(type)) {
 				object? value=get(window);
