@@ -812,15 +812,7 @@ namespace OpenPmsDental {
 					message=ReplaceTags.ReplaceExactTag(message,"[NameFL]",_tableAddress.Rows[i]["patientNameFL"].ToString());
 				}
 				Clinic clinicCur=GetClinicOfRecall(PIn.Long(_tableAddress.Rows[i]["recallNums"].ToString().Split(',').FirstOrDefault()));
-				message=ReplaceTags.ReplaceExactTag(message,"[ClinicName]",clinicCur.Abbr);
-				message=ReplaceTags.ReplaceExactTag(message,"[ClinicPhone]",clinicCur.Phone);
-				message=ReplaceTags.ReplaceExactTag(message,"[PracticeName]",PrefC.GetString(PrefName.PracticeTitle));
-				message=ReplaceTags.ReplaceExactTag(message,"[PracticePhone]",PrefC.GetString(PrefName.PracticePhone));
-				string officePhone=clinicCur.Phone;
-				if(string.IsNullOrEmpty(officePhone)) {
-					officePhone=PrefC.GetString(PrefName.PracticePhone);
-				}
-				message=ReplaceTags.ReplaceExactTag(message,"[OfficePhone]",clinicCur.Phone);
+				message=DivvyConnect.DivvyPostcardSending.FillOffice(message,clinicCur,PrefC.GetString(PrefName.PracticeTitle),PrefC.GetString(PrefName.PracticePhone));
 				postcard.Message=ReplaceTags.Finish(message);
 				postcard.Recipient=recipient;
 				postcard.DesignID=PIn.Int(ProgramProperties.GetPropVal(ProgramName.Divvy,"DesignID for Recall Cards"));
@@ -852,13 +844,11 @@ namespace OpenPmsDental {
 			practice.Phone=TelephoneNumbers.ReFormat(phone);
 			DivvyConnect.PostcardServiceClient postcardServiceClient=new DivvyConnect.PostcardServiceClient();
 			Cursor=Cursors.WaitCursor;
-			string password=OpenPmsDentalBusiness.VendorDirect.ProgramLinks.ProgramLinkSecrets.GetDivvyPassword();
-			Guid guid=Guid.Parse(OpenPmsDentalBusiness.VendorDirect.ProgramLinks.ProgramLinkSecrets.GetDivvyApiKey());
 			string username=ProgramProperties.GetPropVal(ProgramName.Divvy,"Username");
 			//An exception or no answer comes back as a Failure answer, so nothing below records the rows as mailed (the default answer of
 			//before was CompletedSucessfully). The .NET 10 build answers Failure with the O-10 message (DivvyPostcardService.cs).
 			DivvyConnect.PostcardReturnMessage postcardReturnMessage=DivvyConnect.DivvyPostcardSending.Send(
-				() => postcardServiceClient.SendPostcards(guid,username,password,listPostcards,practice),out string messages);
+				() => postcardServiceClient.SendPostcards(DivvyConnect.DivvyPostcardSending.GetApiKey(),username,DivvyConnect.DivvyPostcardSending.GetPassword(),listPostcards,practice),out string messages);
 			messages+="MessageCode: "+postcardReturnMessage.MessageCode.ToString();//MessageCode enum. 0=CompletedSuccessfully, 1=CompletedWithErrors, 2=Failure
 			MsgBox.Show(this,"Return Messages: "+postcardReturnMessage.Message+"\r\n"+messages);
 			//Records the rows as mailed only when the answer is CompletedSucessfully.

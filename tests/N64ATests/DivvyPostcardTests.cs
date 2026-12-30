@@ -52,6 +52,16 @@ namespace N64ATests {
 			Assert.AreEqual(0,countRecorded);
 		}
 
+		///<summary>In a practice without clinics the button ended in an error, and an office without a telephone number of its own had none on the card.</summary>
+		[TestMethod]
+		public void FillOffice_WithoutAClinic_HasThePractice() {
+			const string TEXT="[ClinicName]|[ClinicPhone]|[PracticeName]|[PracticePhone]|[OfficePhone]";
+			string Fill(OpenPmsDentalBusiness.Clinic clinic) => OpenPmsDentalBusiness.ReplaceTags.Finish(DivvyPostcardSending.FillOffice(TEXT,clinic,"Synthetic Practice","2065550100"));
+			Assert.AreEqual("Synthetic Practice|2065550100|Synthetic Practice|2065550100|2065550100",Fill(null));
+			Assert.AreEqual("Main|2065550101|Synthetic Practice|2065550100|2065550101",Fill(new OpenPmsDentalBusiness.Clinic { Abbr="Main",Phone="2065550101" }));
+			Assert.AreEqual("Main||Synthetic Practice|2065550100|2065550100",Fill(new OpenPmsDentalBusiness.Clinic { Abbr="Main",Phone="" }));
+		}
+
 		///<summary>No answer is a Failure and records nothing.</summary>
 		[TestMethod]
 		public void Send_NoAnswer_AnswersFailure_RecordsNothing() {
