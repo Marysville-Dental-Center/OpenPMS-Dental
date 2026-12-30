@@ -16,6 +16,7 @@ using System.Linq;
 using DataConnectionBase;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Clinical;
 using OpenPmsDentalBusiness.ForkMigrations;
 using OpenPmsDentalBusiness.ForkMigrations.FeatureSteps;
 
@@ -450,12 +451,22 @@ namespace EhrTests {
 			Assert.AreEqual(OID_TOBACCO_NON_USER,CqmCatalog.OID_TOBACCO_NON_USER);
 			Assert.AreEqual(OID_TOBACCO_COUNSELING,CqmCatalog.OID_TOBACCO_COUNSELING);
 			Assert.AreEqual(OID_TOBACCO_PHARMACOTHERAPY,CqmCatalog.OID_TOBACCO_PHARMACOTHERAPY);
-			foreach(string path in new[] { @"OpenPmsDental\Forms\FormMedical.cs",@"OpenPmsDental\Forms\FormEhrPatientSmoking.cs" }) {
+			string sourceSmoking=TestPaths.ReadSource(@"OpenPmsDental\Forms\FormEhrPatientSmoking.cs");
+			foreach(string oid in dictExpected.Keys) {
+				StringAssert.Contains(sourceSmoking,"EhrCodes.GetForValueSetOIDs(new List<string> { CqmCatalog."+dictConstants[oid]+" },true)");
+			}
+			foreach(string path in new[] { @"OpenPmsDental\Forms\FormMedical.cs",@"OpenPmsDental\Forms\FormEhrPatientSmoking.cs",@"OpenPmsDentalBusiness\Api\Clinical\MedicalHistoryDirect.cs" }) {
 				string source=TestPaths.ReadSource(path);
 				foreach(string oid in dictExpected.Keys) {
-					StringAssert.Contains(source,"EhrCodes.GetForValueSetOIDs(new List<string> { CqmCatalog."+dictConstants[oid]+" },true)",path);
 					Assert.IsFalse(source.Contains("\""+oid+"\""),path+" names the OID itself: "+oid);
 				}
+			}
+			//The tab of Medical takes its lists from here (READS-CLINICAL); through the OpenPMS API they come with the window's answer.
+			MedicalTobacco medicalTobacco=MedicalHistoryDirect.GetTobaccoCodes();
+			foreach((string oid,List<EhrCode> listEhrCodes) in new[] { (OID_TOBACCO_SCREENING,medicalTobacco.ListCodesAssessment),(OID_TOBACCO_USER,medicalTobacco.ListCodesUser),
+				(OID_TOBACCO_NON_USER,medicalTobacco.ListCodesNonUser),(OID_TOBACCO_COUNSELING,medicalTobacco.ListCodesCounseling),(OID_TOBACCO_PHARMACOTHERAPY,medicalTobacco.ListCodesMedication) })
+			{
+				CollectionAssert.AreEquivalent(dictExpected[oid],listEhrCodes.Select(x => x.CodeValue).ToList(),dictConstants[oid]);
 			}
 		}
 
