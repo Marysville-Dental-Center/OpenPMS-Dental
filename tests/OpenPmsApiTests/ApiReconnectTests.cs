@@ -130,6 +130,34 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(UserNum+1,apiSessionSecond.UserNum);
 			Assert.AreNotSame(apiSessionFirst.KeptSaves,apiSessionSecond.KeptSaves);
 			Assert.IsFalse(apiSessionSecond.KeptSaves.IsMaybeDone(saved));
+			//The first one again: their own come back, and what the other user kept is not among them.
+			object savedOther=new object[1];
+			apiSessionSecond.KeptSaves.Keep(savedOther,new ApiKeptSave("other","",new System.Text.Json.Nodes.JsonObject()));
+			apiSignInSession.EndSignIn(out ApiEventStream? _);
+			userNum=UserNum;
+			rig.Act();
+			ApiSession apiSessionThird=apiSignInSession.GetSession(null);
+			Assert.AreEqual(UserNum,apiSessionThird.UserNum);
+			Assert.IsTrue(apiSessionThird.KeptSaves.IsMaybeDone(saved));
+			Assert.IsFalse(apiSessionThird.KeptSaves.IsMaybeDone(savedOther));
+		}
+
+		///<summary>Logging off and on is what staff do when the server does not answer, and the program does it by itself after a while: what got no answer is still known, and is not saved twice.</summary>
+		[TestMethod]
+		public void KeptSaves_AreThereAfterTheSameUserLoggedOffAndOn() {
+			using Rig rig=new Rig();
+			object saved=new object[1];
+			ApiKeptSave apiKeptSave=new ApiKeptSave("saved","",new System.Text.Json.Nodes.JsonObject(),entry:new ApiKeptEntry("payment 5",new[] { 100m },"A payment of 100.00 for this patient",ApiOperations.SavePayment));
+			ApiKeptSaves apiKeptSaves=rig.SignIn.GetSession(null).KeptSaves;
+			apiKeptSaves.Keep(saved,apiKeptSave);
+			apiKeptSaves.NoteMoney(apiKeptSave,isSettled:false);
+			for(int i=0;i<2;i++) {
+				rig.SignIn.EndSignIn(out ApiEventStream? _);
+				Assert.IsNull(rig.SignIn.GetKeptSaves(),"Nobody is signed in.");
+				ApiSession apiSession=rig.SignIn.GetSession(null);
+				Assert.IsTrue(apiSession.KeptSaves.IsMaybeDone(saved));
+				Assert.AreEqual(apiKeptSave.IdempotencyKey,apiSession.KeptSaves.GetUnanswered(new object[1],apiKeptSave.Entry!).Single().apiKeptSave.IdempotencyKey);
+			}
 		}
 
 		[TestMethod]

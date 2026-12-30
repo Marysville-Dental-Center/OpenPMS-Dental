@@ -98,9 +98,9 @@ namespace OpenPmsDentalBusiness.Api {
 			UserNum=userNum;
 		}
 
-		///<summary>MA-ROUTE-SECURITY: this session takes the place of another one of the same sign-in: a save that got no answer there is still repeated with its key.</summary>
-		internal void TakeKeptSaves(ApiSession apiSession) {
-			KeptSaves=apiSession.KeptSaves;
+		///<summary>A save of the same user that got no answer in an earlier session is still repeated with its key (ApiSignInSession.TakeOfUser).</summary>
+		internal void TakeKeptSaves(Rows.ApiKeptSaves apiKeptSaves) {
+			KeptSaves=apiKeptSaves;
 		}
 
 		public ApiTransport Transport {

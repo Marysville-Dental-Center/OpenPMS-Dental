@@ -5,6 +5,7 @@
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Threading;
 
@@ -277,9 +278,7 @@ namespace OpenPmsDentalBusiness.Api {
 			lock(_lock) {
 				if(generation==_generationSignIn && IsOfUserSignedIn(apiSessionOpened)) {
 					apiSessionFormer=_apiSession;
-					if(apiSessionFormer!=null) {
-						apiSessionOpened.TakeKeptSaves(apiSessionFormer);
-					}
+					TakeOfUser(apiSessionOpened);
 					_apiSession=apiSessionOpened;
 					_hashSetSessionNumsOpened.Add(apiSessionOpened.SessionNum);
 					_systemCapabilities=systemCapabilities;
@@ -352,9 +351,7 @@ namespace OpenPmsDentalBusiness.Api {
 				Monitor.PulseAll(_lock);
 				if(generation==_generationSignIn && IsOfUserSignedIn(apiSessionOpened)) {
 					if(_apiSession==null || !_apiSession.IsOpen) {
-						if(_apiSession!=null && _apiSession.UserNum==apiSessionOpened.UserNum) {//never another user's: the API keeps each user's keys apart
-							apiSessionOpened.TakeKeptSaves(_apiSession);//a save that got no answer before the session timed out is not entered twice after it
-						}
+						TakeOfUser(apiSessionOpened);
 						_apiSession=apiSessionOpened;
 						_hashSetSessionNumsOpened.Add(apiSessionOpened.SessionNum);
 						_systemCapabilities=systemCapabilities;
@@ -418,6 +415,20 @@ namespace OpenPmsDentalBusiness.Api {
 		public Rows.ApiKeptSaves? GetKeptSaves() {
 			lock(_lock) {
 				return _apiSession==null || !IsOfUserSignedIn(_apiSession) ? null : _apiSession.KeptSaves;
+			}
+		}
+
+		///<summary>By UserNum, in memory only and until the program closes: the saves that got no answer. The API keeps a key by its user for 24 hours, whatever the session.</summary>
+		private readonly Dictionary<long,Rows.ApiKeptSaves> _dictKeptSaves=new Dictionary<long,Rows.ApiKeptSaves>();
+
+		///<summary>Under the lock, for a session that takes its place: it goes on with what its own user's sessions before it have kept, also after a time-out and after the user logged off and on again, so that nothing is
+		///saved twice. Another user's are never given to it.</summary>
+		private void TakeOfUser(ApiSession apiSession) {
+			if(_dictKeptSaves.TryGetValue(apiSession.UserNum,out Rows.ApiKeptSaves? apiKeptSaves)) {
+				apiSession.TakeKeptSaves(apiKeptSaves);
+			}
+			else {
+				_dictKeptSaves[apiSession.UserNum]=apiSession.KeptSaves;
 			}
 		}
 
