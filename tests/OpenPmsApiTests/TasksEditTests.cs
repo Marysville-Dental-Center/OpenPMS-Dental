@@ -148,7 +148,7 @@ namespace OpenPmsApi.Tests {
 		[TestMethod]
 		public void AChange_WithTheVersionShown_IsOneRequest_AndSomebodyElsesChangeIsStillFound() {
 			B.Task taskOld=StoredTask();
-			string eTagShown=FakeSetupListsApi.ETagOf(_kit.Api.Documents["tasks/31"]);
+			string eTagShown=FakeSetupListsApi.ETagOf(_kit.Api.Documents[TasksKit.PathOf(taskOld)]);
 			B.Task task=taskOld.Copy();
 			task.Descript="Mine";
 			TaskSaves.Update(new object(),task,taskOld,new TaskChangeOptions { ETagShown=eTagShown });
