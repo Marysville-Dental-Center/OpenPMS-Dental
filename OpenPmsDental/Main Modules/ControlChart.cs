@@ -1923,6 +1923,9 @@ namespace OpenPmsDental {
 
 		#region Methods - Event Handlers - Tab EnterTx
 		private void butAddProc_Click(object sender,EventArgs e) {
+			if(!IsEntryDateValid()) {
+				return;
+			}
 			using ApiSaveScope apiSaveScope=SavesOfChart();//READS-CHART
 			if(_procStatNew==ProcStat.C) {
 				if(!PrefC.GetBool(PrefName.AllowSettingProcsComplete)) {
@@ -2443,6 +2446,9 @@ namespace OpenPmsDental {
 		}
 
 		private void listViewButtons_Click(object sender,EventArgs e) {
+			if(listViewButtons.SelectedIndices.Count>0 && !IsEntryDateValid()) {
+				return;
+			}
 			if(_procStatNew==ProcStat.C) {
 				if(!PrefC.GetBool(PrefName.AllowSettingProcsComplete)) {
 					MsgBox.Show(this,"Set the procedure complete by setting the appointment complete. "
@@ -2509,6 +2515,16 @@ namespace OpenPmsDental {
 				//There's nothing to do here, since we're not in the appt module.
 				return;
 			}
+		}
+
+		///<summary>Before procedures are entered or set complete, which take the date of the box. False when it has a date that is none: it is said and stays in the box. Before, today's date was taken for it, or the
+		///permission was looked up for 01/01/0001. An empty box is today, as always.</summary>
+		private bool IsEntryDateValid() {
+			if(string.IsNullOrWhiteSpace(textDate.Text) || textDate.IsValid()) {
+				return true;
+			}
+			MsgBox.Show(this,"Please enter a valid date.");
+			return false;
 		}
 
 		private void textDate_Leave(object sender,EventArgs e) {
@@ -7081,6 +7097,9 @@ namespace OpenPmsDental {
 
 		///<summary>Sets the selected rows to the ProcStatus passed in.</summary>
 		private void MenuItemSetSelectedProcsStatus(ProcStat procStatNew) {
+			if(!IsEntryDateValid()) {
+				return;
+			}
 			using ApiSaveScope apiSaveScope=SavesOfChart();//READS-CHART
 			List<DataRow> listDataRowsSelected=gridProg.SelectedIndices.Where(x => x>-1 && x<gridProg.ListGridRows.Count)
 				.Select(x => (DataRow)gridProg.ListGridRows[x].Tag).ToList();
@@ -9169,6 +9188,9 @@ namespace OpenPmsDental {
 		}
 
 		private void EnterTypedCode() {
+			if(!IsEntryDateValid()) {
+				return;
+			}
 			using ApiSaveScope apiSaveScope=SavesOfChart();//READS-CHART
 			if(_procStatNew==ProcStat.C) {
 				if(!PrefC.GetBool(PrefName.AllowSettingProcsComplete)) {
@@ -9343,6 +9365,9 @@ namespace OpenPmsDental {
 
 		///<summary>If quickbutton, then pass in procButtonQuick and set procButton to null.</summary>
 		private void ProcButtonClicked(ProcButton procButton,ProcButtonQuick procButtonQuick=null) {
+			if(!IsEntryDateValid()) {
+				return;
+			}
 			using ApiSaveScope apiSaveScope=SavesOfChart();//READS-CHART
 			if(_procStatNew==ProcStat.C) {
 				if(!PrefC.GetBool(PrefName.AllowSettingProcsComplete)) {

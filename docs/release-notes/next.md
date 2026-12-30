@@ -385,6 +385,7 @@ Most of these were in Open Dental, too. What an administrator or staff should lo
 - Near the annual maximum, a discount plan's discounts follow the order that the plan shows.
 - A plan opens also when its presenter, or the priority of a procedure, no longer exists.
 - Saving the active plan no longer marks a completed visit of a multi-visit procedure as inactive, which let its claim go early.
+- **With a date in the Chart's date box that is none,** nothing is entered or set complete, and the program says so. It took today's date.
 - **The fee of a new procedure** is that of the visit's clinic, of the provider entered, and of the day it was done. A missing provider is replaced by the default one, where the entry ended with an error.
 - Edit Procedure: Cancel puts back Do Not Bill to Ins, an adjustment that was there before, payments, claim dates and the first visit date.
 - Edit Procedure opens for a procedure without a code, or with an old tooth range, and a save keeps its tooth, surfaces and range.
