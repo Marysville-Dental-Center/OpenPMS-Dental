@@ -190,11 +190,8 @@ namespace OpenPmsDentalBusiness
 				return message;
 			}
 			Family fam=Patients.GetFamily(pat.PatNum);
-			if(fam==null) {
-				return message;
-			}
 			string retVal=message;
-			retVal=ReplaceTags.ReplaceExactTag(retVal,"[FamilyList]",string.Join(",",fam.ListPats
+			retVal=ReplaceTags.ReplaceExactTag(retVal,"[FamilyList]",string.Join(",",(fam?.ListPats??new Patient[0])
 				.Select(x => Patients.GetNameFirstOrPrefML(x.LName,x.FName,x.Preferred,x.MiddleI))),emailType);
 			return ReplaceTags.Finish(retVal,isLast);
 		}

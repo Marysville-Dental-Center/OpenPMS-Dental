@@ -355,32 +355,29 @@ namespace OpenPmsDentalBusiness{
 				return message;
 			}
 			List<Referral> listRefFrom=Referrals.GetIsDoctorReferralsForPat(pat.PatNum);
-			if(listRefFrom.Count==0) {
-				return message;
-			}
 			string retVal=message;
-			//The oldest referral 'From".
-			Referral refOldest=listRefFrom.FirstOrDefault();
-			retVal=ReplaceTags.ReplaceExactTag(retVal,"[ReferredFromProvInitialReferralNum]",refOldest.ReferralNum.ToString(),emailType);
-			retVal=ReplaceTags.ReplaceExactTag(retVal,"[ReferredFromProvInitialNameF]",refOldest.FName,emailType);
-			retVal=ReplaceTags.ReplaceExactTag(retVal,"[ReferredFromProvInitialNameL]",refOldest.LName,emailType);
-			retVal=ReplaceTags.ReplaceExactTag(retVal,"[ReferredFromProvInitialPhone]",refOldest.Telephone,emailType);
-			retVal=ReplaceTags.ReplaceExactTag(retVal,"[ReferredFromProvInitialAddress]",refOldest.Address,emailType);
-			retVal=ReplaceTags.ReplaceExactTag(retVal,"[ReferredFromProvInitialAddress2]",refOldest.Address2,emailType);
-			retVal=ReplaceTags.ReplaceExactTag(retVal,"[ReferredFromProvInitialCity]",refOldest.City,emailType);
-			retVal=ReplaceTags.ReplaceExactTag(retVal,"[ReferredFromProvInitialState]",refOldest.ST,emailType);
-			retVal=ReplaceTags.ReplaceExactTag(retVal,"[ReferredFromProvInitialZip]",refOldest.Zip,emailType);
+			//The oldest referral 'From". Without one nothing stands in the places of its tags: the tags themselves went to the patient.
+			Referral refOldest=listRefFrom.FirstOrDefault()??new Referral();
+			retVal=ReplaceTags.ReplaceExactTag(retVal,"[ReferredFromProvInitialReferralNum]",(refOldest.ReferralNum==0 ? "" : refOldest.ReferralNum.ToString()),emailType);
+			retVal=ReplaceTags.ReplaceExactTag(retVal,"[ReferredFromProvInitialNameF]",refOldest.FName??"",emailType);
+			retVal=ReplaceTags.ReplaceExactTag(retVal,"[ReferredFromProvInitialNameL]",refOldest.LName??"",emailType);
+			retVal=ReplaceTags.ReplaceExactTag(retVal,"[ReferredFromProvInitialPhone]",refOldest.Telephone??"",emailType);
+			retVal=ReplaceTags.ReplaceExactTag(retVal,"[ReferredFromProvInitialAddress]",refOldest.Address??"",emailType);
+			retVal=ReplaceTags.ReplaceExactTag(retVal,"[ReferredFromProvInitialAddress2]",refOldest.Address2??"",emailType);
+			retVal=ReplaceTags.ReplaceExactTag(retVal,"[ReferredFromProvInitialCity]",refOldest.City??"",emailType);
+			retVal=ReplaceTags.ReplaceExactTag(retVal,"[ReferredFromProvInitialState]",refOldest.ST??"",emailType);
+			retVal=ReplaceTags.ReplaceExactTag(retVal,"[ReferredFromProvInitialZip]",refOldest.Zip??"",emailType);
 			//The most recent referral "From".
-			Referral refNewest=listRefFrom.LastOrDefault();
-			retVal=ReplaceTags.ReplaceExactTag(retVal,"[ReferredFromProvMostRecentReferralNum]",refNewest.ReferralNum.ToString(),emailType);
-			retVal=ReplaceTags.ReplaceExactTag(retVal,"[ReferredFromProvMostRecentNameF]",refNewest.FName,emailType);
-			retVal=ReplaceTags.ReplaceExactTag(retVal,"[ReferredFromProvMostRecentNameL]",refNewest.LName,emailType);
-			retVal=ReplaceTags.ReplaceExactTag(retVal,"[ReferredFromProvMostRecentPhone]",refNewest.Telephone,emailType);
-			retVal=ReplaceTags.ReplaceExactTag(retVal,"[ReferredFromProvMostRecentAddress]",refNewest.Address,emailType);
-			retVal=ReplaceTags.ReplaceExactTag(retVal,"[ReferredFromProvMostRecentAddress2]",refNewest.Address2,emailType);
-			retVal=ReplaceTags.ReplaceExactTag(retVal,"[ReferredFromProvMostRecentCity]",refNewest.City,emailType);
-			retVal=ReplaceTags.ReplaceExactTag(retVal,"[ReferredFromProvMostRecentState]",refNewest.ST,emailType);
-			retVal=ReplaceTags.ReplaceExactTag(retVal,"[ReferredFromProvMostRecentZip]",refNewest.Zip,emailType);
+			Referral refNewest=listRefFrom.LastOrDefault()??new Referral();
+			retVal=ReplaceTags.ReplaceExactTag(retVal,"[ReferredFromProvMostRecentReferralNum]",(refNewest.ReferralNum==0 ? "" : refNewest.ReferralNum.ToString()),emailType);
+			retVal=ReplaceTags.ReplaceExactTag(retVal,"[ReferredFromProvMostRecentNameF]",refNewest.FName??"",emailType);
+			retVal=ReplaceTags.ReplaceExactTag(retVal,"[ReferredFromProvMostRecentNameL]",refNewest.LName??"",emailType);
+			retVal=ReplaceTags.ReplaceExactTag(retVal,"[ReferredFromProvMostRecentPhone]",refNewest.Telephone??"",emailType);
+			retVal=ReplaceTags.ReplaceExactTag(retVal,"[ReferredFromProvMostRecentAddress]",refNewest.Address??"",emailType);
+			retVal=ReplaceTags.ReplaceExactTag(retVal,"[ReferredFromProvMostRecentAddress2]",refNewest.Address2??"",emailType);
+			retVal=ReplaceTags.ReplaceExactTag(retVal,"[ReferredFromProvMostRecentCity]",refNewest.City??"",emailType);
+			retVal=ReplaceTags.ReplaceExactTag(retVal,"[ReferredFromProvMostRecentState]",refNewest.ST??"",emailType);
+			retVal=ReplaceTags.ReplaceExactTag(retVal,"[ReferredFromProvMostRecentZip]",refNewest.Zip??"",emailType);
 			return ReplaceTags.Finish(retVal,isLast);
 		}
 

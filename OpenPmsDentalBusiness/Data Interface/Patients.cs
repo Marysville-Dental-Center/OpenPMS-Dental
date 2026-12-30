@@ -1346,23 +1346,20 @@ namespace OpenPmsDentalBusiness {
 			if(pat==null) {
 				return message;
 			}
-			Patient guar=Patients.GetPat(pat.Guarantor);
-			if(guar==null) {
-				return message;
-			}
+			Patient guar=Patients.GetPat(pat.Guarantor)??new Patient();//gone: nothing stands in the places of its tags, not the tags themselves
 			string retVal=message;
-			retVal=ReplaceTags.ReplaceExactTag(retVal,"[GuarantorPatNum]",guar.PatNum.ToString(),emailType);
-			retVal=ReplaceTags.ReplaceExactTag(retVal,"[GuarantorTitle]",guar.Title,emailType);
-			retVal=ReplaceTags.ReplaceExactTag(retVal,"[GuarantorNameF]",guar.FName,emailType);
-			retVal=ReplaceTags.ReplaceExactTag(retVal,"[GuarantorNameL]",guar.LName,emailType);
-			retVal=ReplaceTags.ReplaceExactTag(retVal,"[GuarantorMiddleInitial]",guar.MiddleI,emailType);
-			retVal=ReplaceTags.ReplaceExactTag(retVal,"[GuarantorHmPhone]",guar.HmPhone,emailType);
-			retVal=ReplaceTags.ReplaceExactTag(retVal,"[GuarantorWkPhone]",guar.WkPhone,emailType);
-			retVal=ReplaceTags.ReplaceExactTag(retVal,"[GuarantorAddress]",guar.Address,emailType);
-			retVal=ReplaceTags.ReplaceExactTag(retVal,"[GuarantorAddress2]",guar.Address2,emailType);
-			retVal=ReplaceTags.ReplaceExactTag(retVal,"[GuarantorCity]",guar.City,emailType);
-			retVal=ReplaceTags.ReplaceExactTag(retVal,"[GuarantorState]",guar.State,emailType);
-			retVal=ReplaceTags.ReplaceExactTag(retVal,"[GuarantorZip]",guar.Zip,emailType);
+			retVal=ReplaceTags.ReplaceExactTag(retVal,"[GuarantorPatNum]",(guar.PatNum==0 ? "" : guar.PatNum.ToString()),emailType);
+			retVal=ReplaceTags.ReplaceExactTag(retVal,"[GuarantorTitle]",guar.Title??"",emailType);
+			retVal=ReplaceTags.ReplaceExactTag(retVal,"[GuarantorNameF]",guar.FName??"",emailType);
+			retVal=ReplaceTags.ReplaceExactTag(retVal,"[GuarantorNameL]",guar.LName??"",emailType);
+			retVal=ReplaceTags.ReplaceExactTag(retVal,"[GuarantorMiddleInitial]",guar.MiddleI??"",emailType);
+			retVal=ReplaceTags.ReplaceExactTag(retVal,"[GuarantorHmPhone]",guar.HmPhone??"",emailType);
+			retVal=ReplaceTags.ReplaceExactTag(retVal,"[GuarantorWkPhone]",guar.WkPhone??"",emailType);
+			retVal=ReplaceTags.ReplaceExactTag(retVal,"[GuarantorAddress]",guar.Address??"",emailType);
+			retVal=ReplaceTags.ReplaceExactTag(retVal,"[GuarantorAddress2]",guar.Address2??"",emailType);
+			retVal=ReplaceTags.ReplaceExactTag(retVal,"[GuarantorCity]",guar.City??"",emailType);
+			retVal=ReplaceTags.ReplaceExactTag(retVal,"[GuarantorState]",guar.State??"",emailType);
+			retVal=ReplaceTags.ReplaceExactTag(retVal,"[GuarantorZip]",guar.Zip??"",emailType);
 			return ReplaceTags.Finish(retVal,isLast);
 		}
 
