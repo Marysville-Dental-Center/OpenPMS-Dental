@@ -53,7 +53,7 @@ namespace OpenPmsDentalBusiness.Api.StatementsArea {
 		}
 
 		///<summary>After a cancel, which does not wait for Make: ends when it has ended, and nothing is left of what could be taken back.</summary>
-		public async Task EndAfterCancelAsync() {
+		public async System.Threading.Tasks.Task EndAfterCancelAsync() {
 			await _taskCompletionSourceEnded.Task.ConfigureAwait(false);
 			TakeBack();//only when the cancel came just after the last step
 		}
