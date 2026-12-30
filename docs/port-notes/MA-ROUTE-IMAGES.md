@@ -72,14 +72,34 @@ DI/ is `OpenPmsDentalBusiness/Data Interface/`, B/ `OpenPmsDentalBusiness/`, MM/
 
 ## Where the 16-bit slices meet this
 
-Slices 2 to 5 of [xray-16bit-originals.md](../specs/xray-16bit-originals.md) are on a branch of their own and are not built here. They meet it in three places:
+Slices 2 to 5 of [xray-16bit-originals.md](../specs/xray-16bit-originals.md) are on a branch of their own and are not built here. What the API takes, by its specification:
 
-1. **`RadiographImport.SaveOriginal`**: their step belongs into `RadiographImport.ToCapture`, which makes the one request: a pair (`Original`, `Display`) is two images of it, a DICOM alone is one.
-2. **`CaptureKey`**: for `fileCapture` theirs must be `CaptureKeys.Of`, or an image kept before and filed after would have two keys. An original that is added with `addCaptureOriginal`, after its 8-bit copy was filed,
-   needs a key of its own: the API refuses the X-ray's. It is a random one, written into the sidecar before the first try, so that it is the same after a lost answer.
-3. **`addCaptureOriginal`** (an original that is found after its 8-bit copy was filed) is not called here. Its place is `CaptureRecoveryFiler`, beside `BuildRecovery`; it belongs into `ImagesOperations` then.
+| An X-ray of more than 8 bits | Operation | Its original is kept |
+|---|---|---|
+| Taken into a slot, as an extra or as a single image; one of a batch | `fileCapture`, as a pair or as a DICOM alone (`Single`) with its window | yes, at every place |
+| Filed again: it waited, Assign, Recover, Reassign | the same, with `Recovery` | yes |
+| Its original is found after its 8-bit copy was filed | `addCaptureOriginal` | yes |
+| Imported, dropped or pasted as a file | `uploadDocumentFile`, `createDocument` | the file as it is |
+| Copied, alone or with its mount | `copyImages` | yes, linked to the copy |
+| Moved into, out of or between mounts | `dropImageIntoMount`, `placeMountImage`, `takeImageOutOfMount`, `splitMount`, `groupImagesIntoMount` | the file and its pair stay as they are |
 
-With them, `FileWaiting` can file a 16-bit X-ray beside a taken slot by itself, because the original goes along.
+Camera photos, scans and pictures from the clipboard have no more than 8 bits per colour.
+
+**Missing in the API: the earlier Test captures of a device.** A capture that is filed later is judged by the Test capture of its time (`Decide16Bit`). `getImagingDeviceSettings` with `Checks` has only the last one, so after a newer
+Test capture an X-ray taken before it would be filed as its 8-bit copy. Needed: all of them, as a part of the same answer (`Checks.Tests`, only when it is asked for), each with `SecurityLogNum` and `LogDateTime`, those made before the API
+kept them too.
+
+**To do in the program when the slices join:**
+
+1. **`RadiographImport.SaveOriginal`** writes a document and its pair directly. Routed it is `addCaptureOriginal`, beside `BuildRecovery`, and the operation belongs into `ImagesOperations`. What it asks before (the copy, its pair, its
+   file) comes from `ImageRecords`, `ImagePairReads` and `ImageFiles`.
+2. **The original's key** needs a name of its own in the sidecar. The slices call it `CaptureKey`, which is the X-ray's here (`CaptureKeys.Of`); the API refuses the X-ray's key for its original. It is a random one, written before the
+   first try, so that it is the same after a lost answer.
+3. **Export of a DICOM** leaves out the teeth it was taken for when the X-ray has others now (`DicomExportCopy`). That is done only where the file comes from the folder; `ControlImageDisplay.ExportFile` needs it for a file of the API too.
+4. **Image Info** reads why there is no 16-bit original from the security log and the file from the folder (`CaptureOriginalText.GetForDocument`). Routed: `getRecordAuditTrail` (`Document`) and `ImageFiles`, beside the window's other questions.
+5. **`Decide16Bit` and the category for originals** are written anew there: an answer that did not come must leave a waiting image waiting (`NoteIfAway`), as here.
+
+With them, `FileWaiting` files a 16-bit X-ray beside a taken slot by itself, because the original goes along.
 
 ## Not routed
 
