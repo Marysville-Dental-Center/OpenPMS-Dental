@@ -238,6 +238,23 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(0,paymentToSave.PaymentCur.PayNum);
 		}
 
+		///<summary>The question names the procedure as staff know it, not by its number. One without a reference stays as it is.</summary>
+		[TestMethod]
+		public void Save_AQuestionAboutAProcedure_NamesIt() {
+			_kit.Api.RefusalNext=ProceduresApiKit.Question("overpaid_procedure","Remaining amount is negative on procedure 48213. Continue?",
+				("references",new JsonArray(new JsonObject { ["kind"]="Procedure",["num"]=48213,["text"]="procedure 48213",["name"]="Sampleton, Fay, 12/01/2026, D0120" })));
+			List<string> listTexts=new List<string>();
+			string? Ask(ApiQuestion apiQuestion) {
+				listTexts.Add(B.ClaimsAreaRouted.GetQuestionText(apiQuestion));
+				Assert.IsFalse(apiQuestion.Text.Contains("Sampleton"),"What a log can have is without a name.");
+				return null;
+			}
+			Assert.ThrowsExactly<ApiConfirmDeclinedException>(() => PaymentSaves.Save(MakeNew(),Ask));
+			_kit.Api.RefusalNext=ProceduresApiKit.Question("overpaid_procedure","Overpaid.");
+			Assert.ThrowsExactly<ApiConfirmDeclinedException>(() => PaymentSaves.Save(MakeNew(),Ask));
+			Assert.AreEqual("Remaining amount is negative on Sampleton, Fay, 12/01/2026, D0120. Continue?|Overpaid.",string.Join("|",listTexts));
+		}
+
 		///<summary>The patient's payment, with the texts of MoneySaves: a server that isn't there says not to enter it again, and another save that is not finished says that nothing was saved.</summary>
 		[TestMethod]
 		public void Save_WhileTheServerFinishes_SaysWhatToDo() {

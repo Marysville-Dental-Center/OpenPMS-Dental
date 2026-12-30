@@ -90,7 +90,7 @@ namespace OpenPmsDental {
 			string title=apiQuestion.Code==AdjustmentSaves.CodeOverpaidProcedure || apiQuestion.Code==AdjustmentSaves.CodeOverpaidProcedures
 				? Lan.g("FormAdjust","Overpaid Procedure Warning") : "";
 			if(apiQuestion.Choices.Count==2 && apiQuestion.Choices[0].value==LedgerCalls.Yes) {//a No goes back, as Cancel
-				return MessageBox.Show(apiQuestion.Text,title,MessageBoxButtons.OKCancel)==DialogResult.OK ? LedgerCalls.Yes : null;
+				return MessageBox.Show(ClaimsAreaRouted.GetQuestionText(apiQuestion),title,MessageBoxButtons.OKCancel)==DialogResult.OK ? LedgerCalls.Yes : null;
 			}
 			return ClaimsApiQuestionL.Ask(apiQuestion);
 		}

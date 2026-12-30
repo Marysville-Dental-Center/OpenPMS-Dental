@@ -221,6 +221,8 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>MA-ROUTE-LEDGER: the question of entered_since, which the program makes itself: what was entered since, and what the window saves. Null for a question of the API's own.</summary>
 		public Ledger.EnteredSince? EnteredSince { get; internal set; }
 		public object? Saved { get; internal set; }
+		///<summary>NAMES: the records that Text names by number, for ClaimsAreaRouted.GetQuestionText. Their names are answer data: shown only, never logged.</summary>
+		public IReadOnlyList<RecordReference> References { get; internal set; }=Array.Empty<RecordReference>();
 
 		public ApiQuestion(string code,string text,IReadOnlyList<(string label,string value)> choices,IReadOnlyList<long>? claimNums=null) {
 			Code=code;

@@ -59,6 +59,12 @@ namespace OpenPmsDentalBusiness {
 				: apiException.Message+"\r\n"+apiException.UserDetail;
 		}
 
+		///<summary>A question of the API in staff's words, for a message box: the records that it names by number, by their names. Shown only, never logged.</summary>
+		public static string GetQuestionText(ApiQuestion apiQuestion) {
+			return apiQuestion.References.Count==0 ? apiQuestion.Text
+				: RecordNameText.Render(apiQuestion.Text,apiQuestion.References,RecordNameText.ReadNames(apiQuestion.References,RecordNameReader.ReadAsSeen),isShort:false).Text;
+		}
+
 		///<summary>GetUserText, with the names the OpenPMS API gave (Problem.references[].name) and the rest read through funcReadNames
 		///(RecordNameReader.ReadAsSeen; a test's own).</summary>
 		public static string GetUserText(ApiException apiException,Func<IEnumerable<(RecordKind kind,long num)>,RecordNameBook> funcReadNames) {

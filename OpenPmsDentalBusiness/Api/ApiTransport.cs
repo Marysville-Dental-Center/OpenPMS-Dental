@@ -1094,9 +1094,10 @@ namespace OpenPmsDentalBusiness.Api {
 			}
 			//G15: the claims it names, positive, each once, bounded.
 			List<long> listClaimNums=(problemQuestion.ClaimNums??new List<long>()).Where(x => x>0).Distinct().Take(ApiQuestion.ClaimNumsMax).ToList();
-			return new ApiQuestion(code,CleanLines(problemQuestion.Text,1000),listChoices,listClaimNums) {
+			string text=CleanLines(problemQuestion.Text,1000);
+			return new ApiQuestion(code,text,listChoices,listClaimNums) {
 				CodeNum=GetNum(problem!.CodeNum),Entry=GetEntry(problem),
-				ProcNoteNum=GetNum(problem!.ProcNoteNum),
+				ProcNoteNum=GetNum(problem!.ProcNoteNum),References=GetShownReferences(problem,text,""),
 			};
 		}
 
