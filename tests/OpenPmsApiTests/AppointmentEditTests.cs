@@ -427,6 +427,35 @@ namespace OpenPmsApi.Tests {
 			CollectionAssert.AreEqual(arrayLines[0],arrayLines[1],string.Join(" | ",arrayLines[0].Except(arrayLines[1]).Take(4))+" => "+string.Join(" | ",arrayLines[1].Except(arrayLines[0]).Take(4)));
 		}
 
+		///<summary>The drawing pauses while the window is filled, but not where that stops at a question: a new appointment's type. The window behind it stayed as Windows had left it.</summary>
+		[TestMethod]
+		public void TheDrawingPauses_OnlyWhereNothingIsAsked() {
+			using Rig rig=new Rig(isApi:true);
+			WindowRig.Run(() => {
+				bool IsAsked(bool isNew,long appointmentTypeNum) {
+					using FormApptEdit form=new FormApptEdit(_appointment.AptNum) { IsNew=isNew };
+					Appointment appointment=_appointment.Copy();
+					appointment.AppointmentTypeNum=appointmentTypeNum;
+					WindowRig.Set(form,"_appointment",appointment);
+					return (bool)typeof(FormApptEdit).GetMethod("Reads_IsAskedWhileFilling",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!.Invoke(form,null)!;
+				}
+				bool isPrompt=PrefC.GetBool(PrefName.AppointmentTypeShowPrompt);
+				try {
+					foreach(bool isPromptOn in new[] { false,true }) {
+						Prefs.UpdateBoolNoCache(PrefName.AppointmentTypeShowPrompt,isPromptOn);
+						Cache.Refresh(InvalidType.Prefs);
+						Assert.AreEqual(isPromptOn,IsAsked(isNew:true,0),"new");
+						Assert.IsTrue(IsAsked(isNew:true,5),"new, with a type that can bring its procedures");
+						Assert.IsFalse(IsAsked(isNew:false,5),"stored");
+					}
+				}
+				finally {
+					Prefs.UpdateBoolNoCache(PrefName.AppointmentTypeShowPrompt,isPrompt);
+					Cache.Refresh(InvalidType.Prefs);
+				}
+			});
+		}
+
 		///<summary>How long the window takes to open, in stages, the median and the fastest of so many openings as OPMS_APPTEDIT_ROUNDS says, else of 10. OPMS_APPTEDIT_MEASURE: the file for the times; without it nothing is
 		///measured. Far off the screen Windows draws nothing by itself, so the drawing is asked for.</summary>
 		[TestMethod]

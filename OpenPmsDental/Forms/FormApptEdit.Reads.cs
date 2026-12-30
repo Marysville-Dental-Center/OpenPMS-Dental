@@ -146,7 +146,8 @@ namespace OpenPmsDental {
 				if(appointmentEditData.Appointment!=null) {
 					_appointment=appointmentEditData.Appointment;
 				}
-				using(new DrawPause(butSave.Parent!)) {//each control draws itself again for each value, and when it is enabled: here all of them once
+				//each control draws itself again for each value, and when it is enabled: here all of them once
+				using(Reads_IsAskedWhileFilling() ? null : new DrawPause(butSave.Parent!)) {
 					_listControlsCovered.ForEach(x => x.Enabled=true);
 					_listControlsCovered.Clear();
 					if(!Fill()) {
@@ -170,6 +171,14 @@ namespace OpenPmsDental {
 			Reads_EndHold();
 			Reads_ReadOlderComms();
 			Reads_Repair();
+		}
+
+		///<summary>Whether Fill can stop at a window or a message: which appointment type a new one gets, or that the user may not change this one. The window behind it is drawn meanwhile.</summary>
+		private bool Reads_IsAskedWhileFilling() {
+			if(IsNew) {
+				return PrefC.GetBool(PrefName.AppointmentTypeShowPrompt) || _appointment.AppointmentTypeNum!=0;
+			}
+			return !Security.IsAuthorized(ApptPermissionRules.GetPermToEdit(_appointment.AptStatus),suppressMessage:true);
 		}
 
 		private void Reads_FillInsPlans(AppointmentEditData appointmentEditData) {
