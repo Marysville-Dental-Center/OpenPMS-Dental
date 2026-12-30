@@ -23,7 +23,7 @@ namespace ApiTrialTests.Windows {
 		}
 	}
 
-	public sealed class WindowCrawl {
+	public sealed partial class WindowCrawl {
 		public const string MAIN="FormOpenDental";
 		///<summary>Milliseconds that a press may take before the window counts as lost.</summary>
 		private const int LIMIT_PRESS=60000;
@@ -77,6 +77,9 @@ namespace ApiTrialTests.Windows {
 		public bool Run() {
 			if(_arrayWords.Contains(SomebodyElse.WORD) && !_crawlJournal.Lines.Any(x => x.Window==SomebodyElse.WORD)) {
 				RunSomebodyElse();
+			}
+			if(_arrayWords.Contains(PAYMENTS)) {
+				RunPaymentScenes();
 			}
 			foreach(CrawlLine crawlLine in _crawlJournal.GetUnfinished().Where(x => x.Window!=MAIN)) {
 				if(IsTimeUp) {
@@ -142,10 +145,11 @@ namespace ApiTrialTests.Windows {
 				_crawlJournal.Add(new CrawlLine { Kind=CrawlLineKind.SaveChecked,Window=SomebodyElse.WORD,Key=what,Text=expected,Why=found==expected ? CrawlJournal.KEPT : "NOT AS EXPECTED: "+found,
 					Messages=crawlLinePress.Messages,Requests=crawlLinePress.Requests,Exceptions=crawlLinePress.Exceptions });
 			}
+			IntPtr hwndMain=GetMain();//before: on the window's thread it would wait for itself
 			ChoosePatient();
 			PressMain("module:TreatPlan");
 			long treatPlanNum=Ask(() => {
-				ControlTreat controlTreat=Ui.AllControls(Control.FromHandle(GetMain())).OfType<ControlTreat>().First();
+				ControlTreat controlTreat=Ui.AllControls(Control.FromHandle(hwndMain)).OfType<ControlTreat>().First();
 				GridOD gridPlans=(GridOD)Ui.GetField(controlTreat,"gridPlans");
 				TextBoxBase textNote=(TextBoxBase)Ui.GetField(controlTreat,"textNote");
 				for(int i=0;i<gridPlans.ListGridRows.Count;i++) {
@@ -165,18 +169,18 @@ namespace ApiTrialTests.Windows {
 				string mine="Typed here, "+(isYes ? "Yes" : "No"),theirs="Somebody else's, "+(isYes ? "Yes" : "No");
 				CrawlLine crawlLine=new CrawlLine();
 				Ask(() => {
-					TextBoxBase textNote=(TextBoxBase)Ui.GetField(Ui.AllControls(Control.FromHandle(GetMain())).OfType<ControlTreat>().First(),"textNote");
+					TextBoxBase textNote=(TextBoxBase)Ui.GetField(Ui.AllControls(Control.FromHandle(hwndMain)).OfType<ControlTreat>().First(),"textNote");
 					textNote.Focus();
 					textNote.Text=mine;
 					return true;
 				});
 				SomebodyElse.Ask(_folder,SomebodyElse.NOTE,treatPlanNum,theirs);
 				IsAnsweredYes=isYes;
-				Press(GetMain(),MAIN,new Clickable { Key="the note is left",Press=() => Ui.AllControls(Control.FromHandle(GetMain())).OfType<ControlTreat>().First().UpdateTPNoteIfNeeded() },crawlLine,out _);
+				Press(GetMain(),MAIN,new Clickable { Key="the note is left",Press=() => Ui.AllControls(Control.FromHandle(hwndMain)).OfType<ControlTreat>().First().UpdateTPNoteIfNeeded() },crawlLine,out _);
 				IsAnsweredYes=false;
 				Note("the note of a treatment plan, answered "+(isYes ? "Yes" : "No")+": stored",isYes ? mine : theirs,SomebodyElse.Ask(_folder,SomebodyElse.NOTE_STORED,treatPlanNum),crawlLine);
 				Note("the note of a treatment plan, answered "+(isYes ? "Yes" : "No")+": shown",isYes ? mine : theirs,
-					Ask(() => ((TextBoxBase)Ui.GetField(Ui.AllControls(Control.FromHandle(GetMain())).OfType<ControlTreat>().First(),"textNote")).Text),new CrawlLine());
+					Ask(() => ((TextBoxBase)Ui.GetField(Ui.AllControls(Control.FromHandle(hwndMain)).OfType<ControlTreat>().First(),"textNote")).Text),new CrawlLine());
 				CloseAll();
 			}
 			PressMain("module:Account");
@@ -329,8 +333,8 @@ namespace ApiTrialTests.Windows {
 		}
 
 		///<summary>Of the main window, in a run that was asked for only some.</summary>
-		///<summary>They leave out rows of the Account: only after its rows.</summary>
-		private static readonly Regex _regexFewerRows=new Regex(@"^ControlAccount/but(Today|\d+days)$",RegexOptions.CultureInvariant);
+		///<summary>They leave out rows of the Account, or put another list in their place: only after its rows.</summary>
+		private static readonly Regex _regexFewerRows=new Regex(@"^ControlAccount/(but(Today|\d+days)|gridAccount:context > Service Date View)$",RegexOptions.CultureInvariant);
 
 		private bool IsWanted(string window,Clickable clickable) {
 			return window!=MAIN || _arrayWords.Length==0 || clickable.Kind==ClickKind.Tab || _arrayWords.Any(x => clickable.Key.Contains(x,StringComparison.OrdinalIgnoreCase));
@@ -461,7 +465,7 @@ namespace ApiTrialTests.Windows {
 			}
 			_crawlJournal.Add(crawlLine);
 			//Before anything else is pressed in it: the window before can keep in memory what a refused Save left in the record, and shows that as if it were stored.
-			if(hwndOpened!=IntPtr.Zero && window!=DirectOpen.WINDOW && !_regexOpensNew.IsMatch(clickable.Key)) {
+			if(hwndOpened!=IntPtr.Zero && window!=DirectOpen.WINDOW && !_regexOpensNew.IsMatch(clickable.Key) && Native.IsWindowVisible(hwnd)) {//else the way back is gone, as after a box that asked for an amount
 				string besideOf=GetTypeName(hwndOpened);
 				List<Clickable> listInside=_hashSetBeside.Contains(besideOf) || listWay.Any(x => x.Window==besideOf) ? new List<Clickable>() : FindIn(hwndOpened);
 				if(listInside.Any(x => x.Kind==ClickKind.Save) && listInside.Any(Clickables.IsBesideField)) {
@@ -1030,13 +1034,25 @@ namespace ApiTrialTests.Windows {
 					crawlLine.Why="closed by itself"+_closedBy;
 				}
 			}
+			//One that opens over it once its answer is there, as the choice of one payment of an ERA: that is what somebody has to do first.
+			IntPtr hwndOver=hwndOpened==IntPtr.Zero || Native.IsWindowEnabled(hwndOpened) ? IntPtr.Zero : GetWindows().FirstOrDefault(x => x!=hwndOpened && !listBefore.Contains(x) && Native.IsWindowEnabled(x) && !IsSaying(x)
+				&& !_arrayProgress.Contains(GetTypeName(x)));
+			if(hwndOver!=IntPtr.Zero) {
+				crawlLine.Why="over "+crawlLine.Opened;
+				hwndOpened=hwndOver;
+				crawlLine.Opened=GetTypeName(hwndOpened);
+			}
 			//What a window says while it fills itself in the background.
 			foreach(IntPtr hwndSaying in GetWindows().Where(x => x!=hwndOpened && !listBefore.Contains(x) && IsSaying(x))) {
 				crawlLine.Messages.Add(Shorten(Say(hwndSaying)));
 				Answer(hwndSaying);
 			}
 			crawlLine.IsClosed=hwnd!=GetMain() && !Native.IsWindowVisible(hwnd);
-			string loading=WaitUntilLoaded(hwndOpened!=IntPtr.Zero ? hwndOpened : hwnd);
+			IntPtr hwndUnder=crawlLine.IsClosed && hwndOpened==IntPtr.Zero && window.EndsWith("PickEob",StringComparison.Ordinal) ? GetWindows().LastOrDefault(Native.IsWindowEnabled) : IntPtr.Zero;
+			string loading=WaitUntilLoaded(hwndOpened!=IntPtr.Zero ? hwndOpened : hwndUnder!=IntPtr.Zero ? hwndUnder : hwnd);
+			if(hwndUnder!=IntPtr.Zero) {
+				crawlLine.Shown=GetTypeName(hwndUnder)+": "+string.Join("; ",ReadEverything(hwndUnder).Where(x => x.Value!="" && x.Value!="False").Select(x => x.Key+"="+x.Value));
+			}
 			crawlLine.Requests=_requestRecorder?.GetRequests()??new List<string>();
 			crawlLine.Times=(_requestRecorder?.GetTimes(timestampPress)??new List<SentTime>()).Where(x => !x.IsByItself)
 				.Select(x => FormattableString.Invariant($"{x.Operation} {x.MsStart:0}-{x.MsEnd:0}{(x.IsWindowWaiting ? " waits" : "")}")).ToList();

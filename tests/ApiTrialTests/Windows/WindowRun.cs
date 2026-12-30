@@ -112,7 +112,7 @@ namespace ApiTrialTests.Windows {
 		public void Run() {
 			WindowCrawlOrder windowCrawlOrder=Prepare();
 			Dictionary<string,HashSet<string>> dictStoredBefore=ReadStored();
-			using SomebodyElse? somebodyElse=Words.Contains(SomebodyElse.WORD,StringComparison.Ordinal) ? new SomebodyElse(_trialDatabaseAddress,_folder) : null;
+			using SomebodyElse? somebodyElse=Words.Contains(SomebodyElse.WORD,StringComparison.Ordinal) || Words.Contains(WindowCrawl.PAYMENTS,StringComparison.Ordinal) ? new SomebodyElse(_trialDatabaseAddress,_folder) : null;
 			int countNoProgress=0;
 			while(true) {
 				int countBefore=new CrawlJournal(_folder).Lines.Count(x => x.Kind!=CrawlLineKind.Process);
@@ -139,7 +139,7 @@ namespace ApiTrialTests.Windows {
 
 		///<summary>Money, appointments and prescriptions: what a Save sent is held against what the kit's own database has afterwards, where the window cannot be opened again.</summary>
 		private static readonly string[] _arrayStored=new[] { "payment","paysplit","claimpayment","claimproc","adjustment","payplan","payplancharge","installmentplan","creditcard","repeatcharge","appointment","schedule","scheduleop",
-			"reqstudent","patplan","treatplan","labcase","clockevent","timeadjust","rxpat","refattach","procedurelog","etrans","etrans835attach","deposit","discountplan","feesched" };
+			"reqstudent","patplan","treatplan","labcase","clockevent","timeadjust","rxpat","refattach","procedurelog","etrans","etrans835attach","deposit","discountplan","feesched","histappointment" };
 
 		///<summary>The rows of these tables as text; the time of the last change is left out.</summary>
 		private Dictionary<string,HashSet<string>> ReadStored() {
@@ -147,7 +147,16 @@ namespace ApiTrialTests.Windows {
 			using MySqlConnection mySqlConnection=_trialDatabaseAddress.Open();
 			foreach(string table in _arrayStored) {
 				HashSet<string> hashSetRows=new HashSet<string>(StringComparer.Ordinal);
-				using MySqlCommand mySqlCommand=new MySqlCommand("SELECT * FROM `"+table+"`",mySqlConnection);
+				//Each column as text: a day of zeros is no date for the connector.
+				List<string> listColumns=new List<string>();
+				using(MySqlCommand mySqlCommandColumns=new MySqlCommand("SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=@table ORDER BY ORDINAL_POSITION",mySqlConnection)) {
+					mySqlCommandColumns.Parameters.AddWithValue("@table",table);
+					using MySqlDataReader mySqlDataReaderColumns=mySqlCommandColumns.ExecuteReader();
+					while(mySqlDataReaderColumns.Read()) {
+						listColumns.Add(mySqlDataReaderColumns.GetString(0));
+					}
+				}
+				using MySqlCommand mySqlCommand=new MySqlCommand("SELECT "+string.Join(",",listColumns.Select(x => "CAST(`"+x+"` AS CHAR) AS `"+x+"`"))+" FROM `"+table+"`",mySqlConnection);
 				using MySqlDataReader mySqlDataReader=mySqlCommand.ExecuteReader();
 				while(mySqlDataReader.Read()) {
 					List<string> listFields=new List<string>();
@@ -157,7 +166,7 @@ namespace ApiTrialTests.Windows {
 							continue;
 						}
 						string value=Convert.ToString(mySqlDataReader.GetValue(i),CultureInfo.InvariantCulture)??"";
-						if(value!="" && value!="0") {
+						if(value!="" && value!="0" && !value.StartsWith("0001-01-01",StringComparison.Ordinal) && !value.StartsWith("0000-00-00",StringComparison.Ordinal)) {
 							listFields.Add(name+"="+Regex.Replace(value,@"\s+"," "));
 						}
 					}
@@ -168,11 +177,22 @@ namespace ApiTrialTests.Windows {
 			return dictStored;
 		}
 
-		///<summary>Windows-stored.tsv: each row that this run made or changed, as it is now. All of it is made up.</summary>
+		///<summary>Windows-stored.tsv: each row that this run made, changed (what was and what is) or took away. All of it is made up.</summary>
 		private void WriteStored(Dictionary<string,HashSet<string>> dictStoredBefore) {
 			List<string> listLines=new List<string>();
 			foreach((string table,HashSet<string> hashSetRows) in ReadStored()) {
-				listLines.AddRange(hashSetRows.Where(x => !dictStoredBefore[table].Contains(x)).Select(x => table+"\t"+x));
+				Dictionary<string,string> dictBefore=dictStoredBefore[table].GroupBy(x => x.Split(';')[0]).ToDictionary(x => x.Key,x => x.First());//by its key, the first column
+				foreach(string row in hashSetRows.Where(x => !dictStoredBefore[table].Contains(x))) {
+					if(!dictBefore.TryGetValue(row.Split(';')[0],out string? rowBefore)) {
+						listLines.Add(table+"\tnew\t"+row);
+						continue;
+					}
+					List<string> listBefore=rowBefore.Split("; ").ToList();
+					List<string> listNow=row.Split("; ").ToList();
+					listLines.Add(table+"\tchanged\t"+listNow[0]+"\twas: "+string.Join("; ",listBefore.Except(listNow))+"\tis: "+string.Join("; ",listNow.Except(listBefore)));
+				}
+				HashSet<string> hashSetKeys=hashSetRows.Select(x => x.Split(';')[0]).ToHashSet(StringComparer.Ordinal);
+				listLines.AddRange(dictBefore.Where(x => !hashSetKeys.Contains(x.Key)).Select(x => table+"\tgone\t"+x.Value));
 			}
 			File.AppendAllLines(Path.Combine(_folder,"Windows-stored.tsv"),listLines,new UTF8Encoding(false));
 		}
@@ -294,7 +314,8 @@ namespace ApiTrialTests.Windows {
 			mySqlCommandClone.Parameters.AddWithValue("@clone",(int)PatientLinkType.Clone);
 			mySqlCommandClone.ExecuteNonQuery();
 			GiveCodes(mySqlConnection);
-			using(MySqlCommand mySqlCommandOrtho=new MySqlCommand("UPDATE patplan SET OrthoAutoFeeBilledOverride=50 WHERE PatNum=@patNum",mySqlConnection)) {//a fee of the patient's own can be typed over
+			using(MySqlCommand mySqlCommandOrtho=new MySqlCommand("UPDATE patplan SET OrthoAutoFeeBilledOverride=50 WHERE PatNum=@patNum;"
+				+"UPDATE insplan INNER JOIN inssub USING(PlanNum) INNER JOIN patplan USING(InsSubNum) SET insplan.OrthoType="+(int)OrthoClaimType.InitialPlusPeriodic+" WHERE patplan.PatNum=@patNum",mySqlConnection)) {//a fee of the patient's own can be typed over
 				mySqlCommandOrtho.Parameters.AddWithValue("@patNum",patNum);
 				mySqlCommandOrtho.ExecuteNonQuery();
 			}

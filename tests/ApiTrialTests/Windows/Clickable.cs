@@ -404,7 +404,7 @@ namespace ApiTrialTests.Windows {
 		///<summary>select: as one click on it.</summary>
 		private static IEnumerable<(string row,Action press,Action select)> GetRows(Control root) {
 			foreach(Control control in Ui.AllControls(root).Where(x => x.Visible).ToList()) {
-				if(control is GridOD gridOD && Ui.GetField(gridOD,"CellDoubleClick")!=null) {
+				if(control is GridOD gridOD && IsOpenedByRow(gridOD)) {
 					for(int i=0;i<Math.Min(gridOD.ListGridRows.Count,MAX_ROWS_READ);i++) {
 						int row=i;
 						yield return (gridOD.Name+"|"+string.Join("|",gridOD.ListGridRows[i].Cells.Select(x => x.Text)),() => DoubleClickRow(gridOD,row),() => SelectRow(gridOD,row));
@@ -703,6 +703,11 @@ namespace ApiTrialTests.Windows {
 		#endregion The text that is changed before a Save
 
 		///<summary>A double click begins with a click, and some windows note the row there.</summary>
+		///<summary>Most windows are told of the cell; a few, as the list of ERAs, only of the double click.</summary>
+		private static bool IsOpenedByRow(GridOD gridOD) {
+			return Ui.GetField(gridOD,"CellDoubleClick")!=null || IsHandled(gridOD,"s_doubleClickEvent");
+		}
+
 		internal static void SelectRow(GridOD gridOD,int row) {
 			if(gridOD.SelectionMode==OpenPmsDental.UI.GridSelectionMode.OneCell) {
 				gridOD.SetSelected(new System.Drawing.Point(0,row));
@@ -714,8 +719,12 @@ namespace ApiTrialTests.Windows {
 			(Ui.GetField(gridOD,"CellClick") as Delegate)?.DynamicInvoke(gridOD,new ODGridClickEventArgs(0,row,MouseButtons.Left));
 		}
 
-		private static void DoubleClickRow(GridOD gridOD,int row) {
+		internal static void DoubleClickRow(GridOD gridOD,int row) {
 			SelectRow(gridOD,row);
+			if(Ui.GetField(gridOD,"CellDoubleClick")==null) {
+				Ui.Call(gridOD,"OnDoubleClick",EventArgs.Empty);
+				return;
+			}
 			InProcChecks.DoubleClickRowOnThread(gridOD,row);
 		}
 
@@ -740,7 +749,7 @@ namespace ApiTrialTests.Windows {
 						AddModules(moduleBar,listClickables);
 						continue;
 					case GridOD gridOD:
-						if(gridOD.Enabled && Ui.GetField(gridOD,"CellDoubleClick")!=null && IsEveryRow(Join(prefix,name))) {
+						if(gridOD.Enabled && IsOpenedByRow(gridOD) && IsEveryRow(Join(prefix,name))) {
 							for(int i=0;i<Math.Min(gridOD.ListGridRows.Count,MAX_ROWS);i++) {
 								int row=i;
 								Add(listClickables,prefix,name+":row "+Clean(gridOD.ListGridRows[i].Cells.Select(x => x.Text).FirstOrDefault(x => !string.IsNullOrWhiteSpace(x))),"",ClickKind.Row,
@@ -757,7 +766,7 @@ namespace ApiTrialTests.Windows {
 								}
 							}
 						}
-						else if(gridOD.Enabled && gridOD.ListGridRows.Count>0 && Ui.GetField(gridOD,"CellDoubleClick")!=null) {
+						else if(gridOD.Enabled && gridOD.ListGridRows.Count>0 && IsOpenedByRow(gridOD)) {
 							Add(listClickables,prefix,name+":first row","",ClickKind.Row,() => DoubleClickRow(gridOD,0));
 						}
 						continue;

@@ -17,11 +17,22 @@ namespace ApiTrialTests.Windows {
 	internal sealed class SomebodyElse:IDisposable {
 		public const string WORD="SomebodyElse";
 		public const string NOTE="TreatPlanNote",NOTE_STORED="TreatPlanNoteStored",FEE="OrthoFee",FEE_STORED="OrthoFeeStored";
+		public const string PAYMENT_BY_NOTE="PaymentByNote",PAYMENT_STORED="PaymentStored",SPLITS_STORED="SplitsStored",ADJUSTMENT_BY_NOTE="AdjustmentByNote",ADJUSTMENT_STORED="AdjustmentStored",AUDIT_NEWEST="AuditNewest",
+			AUDIT="Audit";
 		private const string FILE_ASK="somebody-else-ask.txt";
 		private const string FILE_ANSWER="somebody-else-answer.txt";
 		private static readonly Dictionary<string,string> _dictStatements=new Dictionary<string,string>(StringComparer.Ordinal) {
 			[NOTE]="UPDATE treatplan SET Note=@value WHERE TreatPlanNum=@num",
 			[NOTE_STORED]="SELECT Note FROM treatplan WHERE TreatPlanNum=@num",
+			[PAYMENT_BY_NOTE]="SELECT MAX(PayNum) FROM payment WHERE PayNote LIKE CONCAT(@value,'%')",
+			[PAYMENT_STORED]="SELECT CONCAT('amount ',PayAmt,', type ',PayType,', patient ',PatNum,', on ',PayDate,', note ',PayNote) FROM payment WHERE PayNum=@num",
+			[SPLITS_STORED]="SELECT CONCAT(COUNT(*),' splits, together ',IFNULL(ROUND(SUM(SplitAmt),2),0),IFNULL(CONCAT(': ',GROUP_CONCAT(CONCAT(SplitAmt,' of patient ',PatNum,IF(ProcNum=0,'',CONCAT(' for procedure ',ProcNum)),"
+				+"IF(AdjNum=0,'',CONCAT(' for adjustment ',AdjNum)),IF(PayPlanNum=0,'',CONCAT(' of plan ',PayPlanNum,', charge ',PayPlanChargeNum)),IF(UnearnedType=0,'',' unearned')) ORDER BY SplitNum SEPARATOR ' / ')),'')) "
+				+"FROM paysplit WHERE PayNum=@num",
+			[ADJUSTMENT_BY_NOTE]="SELECT MAX(AdjNum) FROM adjustment WHERE AdjNote=@value",
+			[ADJUSTMENT_STORED]="SELECT CONCAT('amount ',AdjAmt,', type ',AdjType,', patient ',PatNum,', provider ',ProvNum,', on ',AdjDate,', note ',AdjNote) FROM adjustment WHERE AdjNum=@num",
+			[AUDIT_NEWEST]="SELECT MAX(SecurityLogNum) FROM securitylog",
+			[AUDIT]="SELECT GROUP_CONCAT(CONCAT(PermType,' of patient ',PatNum,': ',LogText) ORDER BY SecurityLogNum SEPARATOR ' / ') FROM securitylog WHERE SecurityLogNum>@num",
 			[FEE]="UPDATE patplan SET OrthoAutoFeeBilledOverride=@value WHERE PatPlanNum=@num",
 			[FEE_STORED]="SELECT CONCAT(OrthoAutoFeeBilledOverride,' at position ',Ordinal) FROM patplan WHERE PatPlanNum=@num",
 		};

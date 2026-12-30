@@ -42,6 +42,7 @@ FormPayment	textNote	{word}
 FormPayment	listPayType	?listPayType #0
 FormPayment	textAmount	?listPayType {=textSplitTotal|25.00}
 FormJournalEntryEdit	textDebit	12.34
+FormPayPlanDynamic	butAddProd	pick
 FormPayPlanDynamic	textPeriodPayment	25.00
 FormMaintItemEdit	textName	{word}
 FormMaintItemEdit	checkMon	on
