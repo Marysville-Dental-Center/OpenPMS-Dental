@@ -149,7 +149,9 @@ namespace OpenPmsDental {
 		private void Lock_GiveBack() {
 			try {
 				if(IsReadThroughApi) {
-					ClaimEditLockCalls.GiveBack(_claim.ClaimNum);
+					long claimNum=_claim.ClaimNum;
+					//CLICKS: the window does not wait for it; the program's end does. One that fails is in the log.
+					OpenPmsDentalBusiness.Api.PatientsArea.BackgroundSaves.Shared.Run(() => ClaimEditLockCalls.GiveBack(claimNum));
 				}
 				else {
 					RecordLocks.Release(RecordLocks.TYPE_CLAIM,_claim.ClaimNum,Security.CurUser.UserNum,ODEnvironment.MachineName);

@@ -82,6 +82,11 @@ namespace OpenPmsDental {
 		}
 		#endregion What is asked
 
+		///<summary>The claim as it is stored now: what the window's last save brought, the first time after it (CLICKS); else it is read.</summary>
+		private Claim? GetClaimAfterSave() {
+			return IsReadThroughApi && _claimEditScreen!=null ? _claimEditScreen.GetNow()?.Claim.Copy() : Claims.GetClaim(_claim.ClaimNum);
+		}
+
 		#region What came
 		///<summary>The first answer fills the window, after the drawing (Reads_Fill): messages may come with it.</summary>
 		private void Reads_Draw(ClaimEditData claimEditData) {

@@ -239,7 +239,7 @@ namespace OpenPmsDental {
 				}
 			}
 			if(Visible) {
-				ModuleSelected(FormOpenDental.PatNumCur);
+				ModuleSelected(FormOpenDental.PatNumCur,isPatientBehind:isSaved && AppointmentCalls.IsOn());
 			}
 		}
 		#endregion FB-2d-3 - Windows beside the program

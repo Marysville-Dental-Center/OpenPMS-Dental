@@ -4656,7 +4656,7 @@ namespace OpenPmsDental{
 		///Returns true if claim ends up received.</summary>
 		private bool ReceiveAsNoPaymentIfNeeded() {
 			//Refresh because _claim and UI may not be updated.
-			Claim claim=Claims.GetClaim(_claim.ClaimNum);
+			Claim claim=GetClaimAfterSave();
 			//CLAIMS-MOVE-5 follow-up (G15): with the claims area served, the API's send or print in this window already received the claim as no
 			//payment (it is Received now, not Sent); Claims.ReceiveAsNoPaymentIfNeeded then says whether it did, and the window refreshes as below.
 			bool isReceivedByApi=claim!=null && claim.ClaimStatus=="R" && _claimOld.ClaimStatus!="R" && OpenPmsApiClearinghouse.IsClaimsAreaTheApis();
