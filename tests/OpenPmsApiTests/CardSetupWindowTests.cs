@@ -41,6 +41,8 @@ namespace OpenPmsApi.Tests {
 				new UserGroupAttach { UserGroupAttachNum=1,UserNum=AreaKit.UserNumMe,UserGroupNum=3 } },"UserGroupAttach"));
 			GroupPermissions.FillCacheFromTable(B.Crud.GroupPermissionCrud.ListToTable(new[] { EnumPermType.Setup,EnumPermType.ManageHighSecurityProgProperties }
 				.Select((x,i) => new GroupPermission { GroupPermNum=i+1,UserGroupNum=3,PermType=x }).ToList(),"GroupPermission"));
+			//The save compares the link's buttons too. Without a class before that left the list, it would be asked for, and no address is set here.
+			ToolButItems.FillCacheFromTable(B.Crud.ToolButItemCrud.ListToTable(new List<ToolButItem>(),"ToolButItem"));
 			_kit.Api.Serve(ApiOperations.EnsureProgramLinks,call => new JsonObject { ["Changed"]=new JsonArray() });
 		}
 
@@ -89,7 +91,7 @@ namespace OpenPmsApi.Tests {
 				WindowRig.Call(form,form.Name+"_Load");
 				actionType(form);
 				WindowRig.Call(form,"butSave_Click");
-				Assert.AreEqual(dialogResultExpected,form.DialogResult);
+				Assert.AreEqual(dialogResultExpected,form.DialogResult,"What it said: "+string.Join(" | ",_listShown));
 			});
 			return string.Join(" | ",listMessages.Concat(_listShown));
 		}
