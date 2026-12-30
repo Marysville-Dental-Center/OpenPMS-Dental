@@ -67,7 +67,7 @@ namespace OpenPmsDental{
 			//CLAIMS-MOVE-11 (G28): with the claims area served, the row through createInsuranceAdjustment (Add) or updateClaimProc (its three values);
 			//a refusal is shown in the API's words and the window stays open. The insurance edit log as for Delete.
 			bool isServed=OpenPmsDentalBusiness.Api.ApiClaims.IsClaimsAreaServed();
-			if(isServed && !ClaimsLeftoversRouted.SaveInsAdjustment(_claimProcCur,IsNew,out string errorText)) {
+			if(isServed && !ClaimsLeftoversRouted.SaveInsAdjustment(_claimProcCur,IsNew,out string errorText,IsNew ? null : _claimProcOld)) {
 				MessageBox.Show(this,errorText);
 				return;
 			}

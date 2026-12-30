@@ -336,6 +336,9 @@ namespace OpenPmsDental{
 				_isChanged|=formClaimPayEdit.ShowDialog()==DialogResult.OK;
 			}
 			_claimPayment=formClaimPayEdit.ClaimPaymentCur;
+			if(formClaimPayEdit.IsChangedElsewhere) {
+				_claimPayment=ClaimPayments.GetOne(_claimPayment.ClaimPaymentNum)??_claimPayment;
+			}
 			FillClaimPayment();
 			FillGrids();//For customer 5769, who was getting ocassional Chinese chars in the Amount boxes.
 		}

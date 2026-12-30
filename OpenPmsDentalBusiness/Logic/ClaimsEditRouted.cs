@@ -375,11 +375,29 @@ namespace OpenPmsDentalBusiness {
 		///<summary>The Claim Procedure window's save (ClaimProcs.Update and what follows it: the supplemental transfers, the Canadian labs' status, the
 		///security log) through saveClaimProc. False with errorText when refused ("" when staff cancelled a question). CLAIMS-MOVE-13 (e404dcf):
 		///funcAsk asks the API's questions (the overpaid Warn, overpaid_procedures; null: none asked, a question is a refusal); context
-		///ApiClaims.ContextProcEdit for the window opened from Edit Procedure's insurance grid.</summary>
+		///ApiClaims.ContextProcEdit for the window opened from Edit Procedure's insurance grid. claimProcRead: the row as the window was opened on it; when something of it that this save would write over was
+		///changed since, nothing is saved, and isChangedElsewhere is true (StoredRowCheck).</summary>
 		public static bool SaveClaimProc(ClaimProc claimProc,out string errorText,Func<ApiQuestion,string?>? funcAsk=null,string? context=null) {
+			return SaveClaimProc(claimProc,null,out errorText,out _,funcAsk,context);
+		}
+
+		public static bool SaveClaimProc(ClaimProc claimProc,ClaimProc? claimProcRead,out string errorText,out bool isChangedElsewhere,Func<ApiQuestion,string?>? funcAsk=null,string? context=null) {
 			errorText="";
+			isChangedElsewhere=false;
+			JsonObject jsonObjectNew=MakeClaimProcUpdateJson(claimProc);
 			try {
-				return ApiClaims.SaveClaimProc(claimProc.ClaimProcNum,MakeClaimProcUpdateJson(claimProc),funcAsk,context)!=null;
+				Api.ClaimProc? claimProcApi=ApiClaims.SaveClaimProc(claimProc.ClaimProcNum,jsonObjectNew,funcAsk,context,claimProcRead==null ? (Action<Api.ClaimProc>?)null : x => StoredRowCheck.ThrowIfChanged(
+					ApiOperations.SaveClaimProc.OperationId,"procedure of the claim",x,MakeClaimProcUpdateJson(claimProcRead),jsonObjectNew,claimProcRead.SecDateTEdit,x.SecDateTEdit));
+				if(claimProcApi?.SecDateTEdit!=null) {
+					claimProc.SecDateTEdit=PracticeClock.FromApi(claimProcApi.SecDateTEdit);//the window behind may open it again without reading it
+				}
+				return claimProcApi!=null;
+			}
+			catch(ApiPreconditionFailedException ex) when(claimProcRead!=null) {
+				ApiLog.Write("CLAIM-SEEN: claim procedure "+claimProc.ClaimProcNum.ToString(CultureInfo.InvariantCulture)+" not saved: it is not as the window read it.");
+				isChangedElsewhere=true;
+				errorText=ex.Message;
+				return false;
 			}
 			catch(ApiException ex) {
 				ApiLog.Write("CLAIMS-MOVE: saveClaimProc for claim procedure "+claimProc.ClaimProcNum.ToString(CultureInfo.InvariantCulture)+" refused: "
@@ -527,8 +545,10 @@ namespace OpenPmsDentalBusiness {
 		///<summary>The custom tracking window's edit of an existing entry (ClaimTrackings.Update) through updateClaimTracking: the note, the status, the
 		///error code and the user, set in memory on the entry as the window sets them. Throws ApiException.</summary>
 		public static void UpdateClaimTracking(ClaimTracking claimTracking,string note,long trackingDefNum,long trackingErrorDefNum,long userNum) {
+			JsonObject MakeJson(string noteOf,long trackingDefNumOf,long trackingErrorDefNumOf) => new JsonObject { ["Note"]=noteOf,["TrackingDefNum"]=trackingDefNumOf,["TrackingErrorDefNum"]=trackingErrorDefNumOf };
 			ApiClaims.UpdateClaimTracking(claimTracking.ClaimTrackingNum,new ClaimTrackingUpdate { Note=note,TrackingDefNum=trackingDefNum,
-				TrackingErrorDefNum=trackingErrorDefNum,UserNum=userNum });
+				TrackingErrorDefNum=trackingErrorDefNum,UserNum=userNum },x => StoredRowCheck.ThrowIfChanged(ApiOperations.UpdateClaimTracking.OperationId,"tracking entry",x,
+				MakeJson(claimTracking.Note??"",claimTracking.TrackingDefNum,claimTracking.TrackingErrorDefNum),MakeJson(note,trackingDefNum,trackingErrorDefNum),DateTime.MinValue,null));
 			claimTracking.Note=note;
 			claimTracking.TrackingDefNum=trackingDefNum;
 			claimTracking.TrackingErrorDefNum=trackingErrorDefNum;
@@ -565,24 +585,32 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>ClaimPayments.Update: the payment's columns with its deposit (G21); IsPartial as the API answers it. isDepNew is the program's (a new deposit's own check); the API works it out itself and checks the deposit's
 		///amount in the program's words. A CheckDate changed with claims attached moves their DateCP (SynchDateCP), and the security log is the
-		///window's (InsPayCreate on a just-made payment's first save, InsPayEdit otherwise), both the API's.</summary>
-		public static void Update(ClaimPayment claimPayment,bool isDepNew=false,ClaimPaymentAutoDeposit? autoDeposit=null,bool isWithFieldsMissing=false) {
+		///window's (InsPayCreate on a just-made payment's first save, InsPayEdit otherwise), both the API's. claimPaymentRead: the payment as the window was opened on it; when something of it that this save
+		///would write over was changed since, it is refused (StoredRowCheck).</summary>
+		public static void Update(ClaimPayment claimPayment,bool isDepNew=false,ClaimPaymentAutoDeposit? autoDeposit=null,bool isWithFieldsMissing=false,ClaimPayment? claimPaymentRead=null) {
 			if(!ApiClaims.IsClaimsAreaServed()) {
 				ClaimPayments.Update(claimPayment,isDepNew);
 				return;
 			}
 			JsonObject jsonObjectUpdate=ClaimsEditRouted.MakeClaimPaymentJson(claimPayment,isUpdate:true);
 			SetFieldsMissing(jsonObjectUpdate,isWithFieldsMissing);
+			Action<Api.ClaimPayment>? actionRead=null;
+			if(claimPaymentRead!=null) {
+				JsonObject jsonObjectNew=(JsonObject)jsonObjectUpdate.DeepClone();
+				JsonObject jsonObjectRead=ClaimsEditRouted.MakeClaimPaymentJson(claimPaymentRead,isUpdate:true);
+				jsonObjectRead["Note"]=claimPaymentRead.Note;//as it is stored
+				actionRead=x => StoredRowCheck.ThrowIfChanged(ApiOperations.UpdateClaimPayment.OperationId,"insurance payment",x,jsonObjectRead,jsonObjectNew,claimPaymentRead.SecDateTEdit,x.SecDateTEdit);
+			}
 			if(autoDeposit!=null) {
 				try {
-					CopyApiColumns(SaveWithDeposit(claimPayment,jsonObjectUpdate,autoDeposit),claimPayment);
+					CopyApiColumns(SaveWithDeposit(claimPayment,jsonObjectUpdate,autoDeposit,actionRead),claimPayment);
 				}
 				catch(ApiException ex) {
 					throw Refused("updateClaimPayment",claimPayment.ClaimPaymentNum,ex);
 				}
 				return;
 			}
-			UpdateServed(claimPayment,jsonObjectUpdate,null);
+			UpdateServed(claimPayment,jsonObjectUpdate,null,actionRead);
 		}
 
 		private static void SetFieldsMissing(JsonObject jsonObject,bool isWithFieldsMissing) {
@@ -624,13 +652,15 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>The insurance payment and its automatic deposit in one save: a payment that is refused leaves no deposit, and a save that got no answer is the same save again. The payment gets
 		///its deposit's number.</summary>
-		private static Api.ClaimPayment SaveWithDeposit(ClaimPayment claimPayment,System.Text.Json.Nodes.JsonObject body,ClaimPaymentAutoDeposit autoDeposit) {
+		private static Api.ClaimPayment SaveWithDeposit(ClaimPayment claimPayment,System.Text.Json.Nodes.JsonObject body,ClaimPaymentAutoDeposit autoDeposit,
+			Action<Api.ClaimPayment>? actionRead=null)
+		{
 			body["AutoDeposit"]=Api.Procs.ProcedureCalls.ToBody(autoDeposit);
 			if(claimPayment.DepositNum==0) {
 				body.Remove("DepositNum");//the API makes one; with a number beside it, it refuses
 			}
 			Api.ClaimPayment claimPaymentApi=claimPayment.ClaimPaymentNum==0 ? ApiClaims.CreateClaimPayment(body,claimPayment)
-				: ApiClaims.UpdateClaimPayment(claimPayment.ClaimPaymentNum,body,null,claimPayment)??new Api.ClaimPayment();
+				: ApiClaims.UpdateClaimPayment(claimPayment.ClaimPaymentNum,body,null,claimPayment,actionRead)??new Api.ClaimPayment();
 			claimPayment.DepositNum=claimPaymentApi.DepositNum??0;
 			return claimPaymentApi;
 		}
@@ -646,10 +676,10 @@ namespace OpenPmsDentalBusiness {
 			UpdateServed(claimPayment,new System.Text.Json.Nodes.JsonObject { ["DepositNum"]=claimPayment.DepositNum },ApiClaims.ContextDepositEdit);
 		}
 
-		private static void UpdateServed(ClaimPayment claimPayment,System.Text.Json.Nodes.JsonObject jsonObjectUpdate,string? context) {
+		private static void UpdateServed(ClaimPayment claimPayment,System.Text.Json.Nodes.JsonObject jsonObjectUpdate,string? context,Action<Api.ClaimPayment>? actionRead=null) {
 			Api.ClaimPayment? claimPaymentApi;
 			try {
-				claimPaymentApi=ApiClaims.UpdateClaimPayment(claimPayment.ClaimPaymentNum,jsonObjectUpdate,context,claimPayment);
+				claimPaymentApi=ApiClaims.UpdateClaimPayment(claimPayment.ClaimPaymentNum,jsonObjectUpdate,context,claimPayment,actionRead);
 			}
 			catch(ApiException ex) {
 				throw Refused("updateClaimPayment",claimPayment.ClaimPaymentNum,ex);
@@ -732,6 +762,9 @@ namespace OpenPmsDentalBusiness {
 			}
 			if(claimPaymentApi.SecDateEntry!=null) {
 				claimPayment.SecDateEntry=claimPaymentApi.SecDateEntry.Value.ToDateTime(TimeOnly.MinValue);
+			}
+			if(claimPaymentApi.SecDateTEdit!=null) {//the window behind may open it again without reading it
+				claimPayment.SecDateTEdit=PracticeClock.FromApi(claimPaymentApi.SecDateTEdit);
 			}
 		}
 

@@ -78,7 +78,7 @@ namespace OpenPmsApi.Tests {
 			}
 			string bodyDoubleClick=MethodBody(source,"private void gridIns_CellDoubleClick(");
 			StringAssert.Contains(bodyDoubleClick,"IsClaimProcWindowSaved(claimProc)","F15: a preview's row edited in memory.");
-			AssertBefore(bodyDoubleClick,"if(!IsEstimateSavedWhileOpen()) {","FillIns(false);");
+			AssertBefore(bodyDoubleClick,"if(!IsEstimateSavedWhileOpen() && !formClaimProc.IsChangedElsewhere) {","FillIns(false);");
 			string sourceMove=ReadSource("OpenPmsDental","Forms","FormProcEdit.ClaimsMove.cs");
 			StringAssert.Contains(MethodBody(sourceMove,"private static bool IsClaimProcWindowSaved("),
 				"return !IsClaimsAreaServedNow() || claimProc.ClaimProcNum!=0;");

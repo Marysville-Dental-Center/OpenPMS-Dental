@@ -3,6 +3,7 @@
 // payment (setPendingSupplementalClaimProc). Each write on a row sends the row's ETag, read with its get operation just before.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
+using System;
 using System.Collections.Generic;
 
 namespace OpenPmsDentalBusiness.Api {
@@ -11,10 +12,11 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>updateClaimProc with the row's ETag read now (getClaimProc): only the fields set in claimProcUpdate change. context (CLAIMS-MOVE-11):
 		///the caller's case when the program checks other permissions in it (ContextPreauthClaimCheck); null for the update as published. Throws
 		///ApiException (403 without the permission, 422 for a row the operation does not change). isInsEditLog (MA-ROUTE-INS): the API writes the coverage's edit log too,
-		///for an insurance adjustment without a context alone. With ContextMarkAllReceived a row that is not waiting any more, for example because its payment arrived, is left as it is.</summary>
-		public static ClaimProc? UpdateClaimProc(long claimProcNum,ClaimProcUpdate claimProcUpdate,string? context=null,bool isInsEditLog=false) {
+		///for an insurance adjustment without a context alone. With ContextMarkAllReceived a row that is not waiting any more, for example because its payment arrived, is left as it is. actionRead: SaveClaimProc.</summary>
+		public static ClaimProc? UpdateClaimProc(long claimProcNum,ClaimProcUpdate claimProcUpdate,string? context=null,bool isInsEditLog=false,Action<ClaimProc>? actionRead=null) {
 			Dictionary<string,long> dictPath=PathClaimProc(claimProcNum);
 			ApiResponse<ClaimProc> apiResponseRead=Send<ClaimProc>(new ApiCall(ApiOperations.GetClaimProc) { PathValues=dictPath });
+			actionRead?.Invoke(apiResponseRead.Value??new ClaimProc());
 			if(context==ContextMarkAllReceived && !string.IsNullOrEmpty(apiResponseRead.Value?.Status) && apiResponseRead.Value!.Status!=nameof(ClaimProcStatus.NotReceived)) {
 				return apiResponseRead.Value;
 			}

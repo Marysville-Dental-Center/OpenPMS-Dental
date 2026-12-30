@@ -1230,7 +1230,7 @@ namespace OpenPmsDental {
 			}
 			formClaimProc.IsOpenedFromProcEdit=true;//CLAIMS-MOVE-13 (e404dcf): served, Context and Opener ProcEdit
 			formClaimProc.ShowDialog();
-			if(!IsEstimateSavedWhileOpen()) {//CLAIMS-MOVE-12 (F15): served, the window's list keeps the preview's rows
+			if(!IsEstimateSavedWhileOpen() && !formClaimProc.IsChangedElsewhere) {//CLAIMS-MOVE-12 (F15): served, the window's list keeps the preview's rows
 				if(claimProc.DoDelete) {
 					_listClaimProcs.Remove(claimProc);
 				}

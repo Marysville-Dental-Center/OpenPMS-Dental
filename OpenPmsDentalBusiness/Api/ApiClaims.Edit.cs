@@ -66,10 +66,12 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>saveClaimProc with the row's ETag read now (getClaimProc): jsonObjectUpdate is a ClaimProcUpdate (as JSON: a blank date is null).
 		///CLAIMS-MOVE-13 (e404dcf): the API's questions (the overpaid Warn, overpaid_procedures) asked through funcAsk and the request sent again with
 		///the Answers (null when staff cancelled a question); context ContextProcEdit for the window opened from Edit Procedure's insurance grid.
-		///Throws ApiException (422 for the overpaid Block, 403 for ProcEdit's NoPermissionProc).</summary>
-		public static ClaimProc? SaveClaimProc(long claimProcNum,JsonObject jsonObjectUpdate,Func<ApiQuestion,string?>? funcAsk=null,string? context=null) {
+		///Throws ApiException (422 for the overpaid Block, 403 for ProcEdit's NoPermissionProc). actionRead gets the row as it is stored, read with its ETag, and throws when it is not to be written over.</summary>
+		public static ClaimProc? SaveClaimProc(long claimProcNum,JsonObject jsonObjectUpdate,Func<ApiQuestion,string?>? funcAsk=null,string? context=null,Action<ClaimProc>? actionRead=null) {
 			Dictionary<string,long> dictPath=PathClaimProc(claimProcNum);
-			string eTag=Send<ClaimProc>(new ApiCall(ApiOperations.GetClaimProc) { PathValues=dictPath }).ETag;
+			ApiResponse<ClaimProc> apiResponseRead=Send<ClaimProc>(new ApiCall(ApiOperations.GetClaimProc) { PathValues=dictPath });
+			actionRead?.Invoke(apiResponseRead.Value??new ClaimProc());
+			string eTag=apiResponseRead.ETag;
 			Func<Dictionary<string,string>?,ClaimProc> funcSend=dictAnswers => {
 				JsonObject jsonObjectBody=(JsonObject)jsonObjectUpdate.DeepClone();
 				if(dictAnswers!=null) {
@@ -105,8 +107,11 @@ namespace OpenPmsDentalBusiness.Api {
 			return new Dictionary<string,long> { { "ClaimPaymentNum",claimPaymentNum } };
 		}
 
-		internal static string GetClaimPaymentETag(long claimPaymentNum) {
-			return Send<ClaimPayment>(new ApiCall(ApiOperations.GetClaimPayment) { PathValues=PathClaimPayment(claimPaymentNum) }).ETag;
+		///<summary>actionRead: SaveClaimProc.</summary>
+		internal static string GetClaimPaymentETag(long claimPaymentNum,Action<ClaimPayment>? actionRead=null) {
+			ApiResponse<ClaimPayment> apiResponseRead=Send<ClaimPayment>(new ApiCall(ApiOperations.GetClaimPayment) { PathValues=PathClaimPayment(claimPaymentNum) });
+			actionRead?.Invoke(apiResponseRead.Value??new ClaimPayment());
+			return apiResponseRead.ETag;
 		}
 
 		///<summary>createClaimPayment: a payment with nothing attached (partial), as the program's insert. jsonObjectCreate is a ClaimPaymentToCreate.
@@ -117,9 +122,9 @@ namespace OpenPmsDentalBusiness.Api {
 
 		///<summary>updateClaimPayment with the payment's ETag read now: jsonObjectUpdate is a ClaimPaymentToUpdate. context (CLAIMS-MOVE-13, S8):
 		///ContextDepositEdit for Edit Deposit's save, delete and detach (DepositNum alone, DepositSlips only); null for the update as published. With AutoDeposit it may make a deposit (SaveMoney, isNew).
-		///Throws ApiException.</summary>
-		public static ClaimPayment? UpdateClaimPayment(long claimPaymentNum,JsonObject jsonObjectUpdate,string? context=null,object? saved=null) {
-			return SaveMoney<ClaimPayment>(saved??new object(),ApiOperations.UpdateClaimPayment,PathClaimPayment(claimPaymentNum),jsonObjectUpdate,funcReadETag:() => GetClaimPaymentETag(claimPaymentNum),
+		///Throws ApiException. actionRead: SaveClaimProc.</summary>
+		public static ClaimPayment? UpdateClaimPayment(long claimPaymentNum,JsonObject jsonObjectUpdate,string? context=null,object? saved=null,Action<ClaimPayment>? actionRead=null) {
+			return SaveMoney<ClaimPayment>(saved??new object(),ApiOperations.UpdateClaimPayment,PathClaimPayment(claimPaymentNum),jsonObjectUpdate,funcReadETag:() => GetClaimPaymentETag(claimPaymentNum,actionRead),
 				isNew:jsonObjectUpdate.ContainsKey("AutoDeposit"),listQuery:QueryContext(context))!.Value;
 		}
 
@@ -174,11 +179,12 @@ namespace OpenPmsDentalBusiness.Api {
 		#endregion Insurance payments
 
 		#region Claim tracking
-		///<summary>updateClaimTracking with the entry's ETag read now (getClaimTracking). Throws ApiException.</summary>
-		public static ClaimTracking? UpdateClaimTracking(long claimTrackingNum,ClaimTrackingUpdate claimTrackingUpdate) {
+		///<summary>updateClaimTracking with the entry's ETag read now (getClaimTracking). Throws ApiException. actionRead: SaveClaimProc.</summary>
+		public static ClaimTracking? UpdateClaimTracking(long claimTrackingNum,ClaimTrackingUpdate claimTrackingUpdate,Action<ClaimTracking>? actionRead=null) {
 			Dictionary<string,long> dictPath=new Dictionary<string,long> { { "ClaimTrackingNum",claimTrackingNum } };
-			string eTag=Send<ClaimTracking>(new ApiCall(ApiOperations.GetClaimTracking) { PathValues=dictPath }).ETag;
-			return Send<ClaimTracking>(new ApiCall(ApiOperations.UpdateClaimTracking) { PathValues=dictPath,IfMatch=eTag,Body=claimTrackingUpdate }).Value;
+			ApiResponse<ClaimTracking> apiResponseRead=Send<ClaimTracking>(new ApiCall(ApiOperations.GetClaimTracking) { PathValues=dictPath });
+			actionRead?.Invoke(apiResponseRead.Value??new ClaimTracking());
+			return Send<ClaimTracking>(new ApiCall(ApiOperations.UpdateClaimTracking) { PathValues=dictPath,IfMatch=apiResponseRead.ETag,Body=claimTrackingUpdate }).Value;
 		}
 		#endregion Claim tracking
 	}

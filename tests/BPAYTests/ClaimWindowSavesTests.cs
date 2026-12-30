@@ -47,8 +47,11 @@ namespace BPAYTests {
 			Api.ApiClaims.FuncGetSessionOverride=() => apiSession;
 			Api.ApiRouting.FuncIsRoutedOverride=x => x==Api.ApiArea.Claims;
 			Claims.Answer("getClaim",call => FakeClaimsApi.Json(200,new Api.Claim { ClaimNum=_claimNum },GetVersion()));
-			Claims.Answer("getClaimProc",call => FakeClaimsApi.Json(200,new Api.ClaimProc { ClaimProcNum=NumIn(call.Path),
-				Status=((ClaimProcStatus)PIn.Int(DataCore.GetScalar("SELECT Status FROM claimproc WHERE ClaimProcNum="+NumIn(call.Path)))).ToString() },"\"1\""));
+			Claims.Answer("getClaimProc",call => FakeClaimsApi.Json(200,ReadRow(NumIn(call.Path)),"\"1\""));
+			Claims.Answer("saveClaimProc",call => {
+				WriteRow(NumIn(call.Path),call.BodyJson!);
+				return FakeClaimsApi.Json(200,ReadRow(NumIn(call.Path)));
+			});
 			Claims.Answer("updateClaimProc",call => {
 				WriteRow(NumIn(call.Path),call.BodyJson!);
 				return FakeClaimsApi.Json(200,new Api.ClaimProc { ClaimProcNum=NumIn(call.Path) });
@@ -72,6 +75,14 @@ namespace BPAYTests {
 		public List<FakeClaimsApi.Call> CallsOf(string operationId) => Claims.Calls.Where(x => x.OperationId==operationId).ToList();
 
 		private static long NumIn(string path) => path.Split('/').Select(x => long.TryParse(x,out long num) ? num : 0).First(x => x>0);
+
+		private static JsonObject ReadRow(long claimProcNum) {
+			ClaimProc claimProc=ClaimProcs.GetOneClaimProc(claimProcNum);
+			JsonObject jsonObject=ClaimsEditRouted.MakeClaimProcUpdateJson(claimProc);
+			jsonObject["ClaimProcNum"]=claimProcNum;
+			jsonObject["SecDateTEdit"]=JsonValue.Create(Api.PracticeClock.ToApiOrByThisComputer(claimProc.SecDateTEdit));
+			return jsonObject;
+		}
 
 		private string GetVersion() {
 			return "\""+DataCore.GetScalar("SELECT CONCAT(ClaimStatus,(SELECT CONCAT('-',COUNT(*),'-',CAST(SUM(InsPayAmt)*100 AS SIGNED)) FROM claimproc WHERE ClaimNum=claim.ClaimNum)) FROM claim WHERE ClaimNum="+POut.Long(_claimNum))+"\"";
@@ -373,6 +384,40 @@ namespace BPAYTests {
 			Assert.AreEqual(countBefore+1,_claimServer.CallsOf("saveClaimEdit").Count,messages);
 			Assert.AreEqual((int)ClaimProcStatus.Received,PIn.Int(DataCore.GetScalar("SELECT Status FROM claimproc WHERE ClaimProcNum="+POut.Long(_claimProcNumCrown))),messages);
 			Assert.AreEqual(step.StartsWith("By",StringComparison.Ordinal) || step=="Supplemental" ? 800d : 300d,PaidInAll(),messages);
+		}
+
+		///<summary>Edit Claim Procedure opened on the row that waits, and its payment arrives: OK wrote the whole row back. Opened again it goes.</summary>
+		[TestMethod]
+		public void EditClaimProcedure_APaymentArrivedMeanwhile_IsNotWrittenOver() {
+			int countOpened=0;
+			string remarks="";
+			List<string> listMessages=Rig.Run(() => {
+				FormClaimEdit formClaimEdit=Open();
+				Rig.WithOpen(formClaimEdit,() => {
+					for(int i=0;i<2;i++) {
+						Rig.Call(formClaimEdit,"gridProc_CellDoubleClick",null,new ODGridClickEventArgs(0,1,MouseButtons.Left));
+					}
+					Assert.AreEqual("300 500",GetPaidShown(formClaimEdit));
+				});
+			},text => text.Contains("If you are trying to enter payment information",StringComparison.Ordinal) ? DialogResult.OK : (DialogResult?)null,form => {
+				if(!(form is FormClaimProc)) {
+					return false;
+				}
+				if(countOpened++==0) {
+					ClaimServer.PayElsewhere(_claimProcNumCrown,500);
+				}
+				Rig.Get<Control>(form,"textRemarks").Text="Typed";
+				Rig.Call(form,"butSave_Click");
+				remarks=Rig.Get<Control>(form,"textRemarks").Text;
+				return form.DialogResult==DialogResult.OK;
+			});
+			string messages=string.Join(" | ",listMessages);
+			StringAssert.Contains(messages,"This procedure of the claim was changed after this window read it, so nothing was saved.");
+			StringAssert.Contains(messages,"Insurance Paid: now 500, in this window 0");
+			Assert.AreEqual("Typed",remarks);
+			Assert.AreEqual(2,countOpened,messages);
+			Assert.AreEqual(1,_claimServer.CallsOf("saveClaimProc").Count,messages);
+			Assert.AreEqual(500d,PaidOf(_claimProcNumCrown),messages);
 		}
 
 		///<summary>The question after a payment marks each row at once: a row that somebody else paid meanwhile keeps its payment.</summary>

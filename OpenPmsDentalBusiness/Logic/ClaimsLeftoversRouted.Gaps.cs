@@ -7,6 +7,7 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using OpenPmsDentalBusiness.Api;
 
@@ -65,8 +66,8 @@ namespace OpenPmsDentalBusiness {
 		///(ClaimProcs.Insert of the row CreateInsPlanAdjustment made) through createInsuranceAdjustment, its number then on claimProc as Insert sets
 		///it; an existing row (ClaimProcs.Update) through updateClaimProc with only ProcDate, InsPayAmt and DedApplied (its ETag from getClaimProc).
 		///No permission, as the window checks none. False with errorText when refused (nothing saved). CLAIMS-MOVE-13 (S22): a blank date is sent
-		///as 0001-01-01 ("no date"), so Add and an edit store no date, as the program's MinValue.</summary>
-		public static bool SaveInsAdjustment(ClaimProc claimProc,bool isNew,out string errorText) {
+		///as 0001-01-01 ("no date"), so Add and an edit store no date, as the program's MinValue. claimProcRead: a stored one as the window was opened on it (StoredRowCheck).</summary>
+		public static bool SaveInsAdjustment(ClaimProc claimProc,bool isNew,out string errorText,ClaimProc? claimProcRead=null) {
 			errorText="";
 			DateOnly dateProc=claimProc.ProcDate.Year<1880 ? DateOnly.MinValue : DateOnly.FromDateTime(claimProc.ProcDate);
 			decimal insPayAmt=(decimal)Math.Round(claimProc.InsPayAmt,2);
@@ -86,12 +87,18 @@ namespace OpenPmsDentalBusiness {
 			}
 			try {
 				ApiClaims.UpdateClaimProc(claimProc.ClaimProcNum,new ClaimProcUpdate { ProcDate=dateProc,InsPayAmt=insPayAmt,DedApplied=dedApplied },
-					isInsEditLog:IsInsAdjustmentLogged());
+					isInsEditLog:IsInsAdjustmentLogged(),actionRead:claimProcRead==null ? (Action<Api.ClaimProc>?)null : x => StoredRowCheck.ThrowIfChanged(ApiOperations.UpdateClaimProc.OperationId,"insurance adjustment",x,
+						MakeInsAdjustmentJson(claimProcRead),MakeInsAdjustmentJson(claimProc),claimProcRead.SecDateTEdit,x.SecDateTEdit));
 				return true;
 			}
 			catch(ApiException ex) {
 				return Refused("updateClaimProc","claim procedure "+Num(claimProc.ClaimProcNum),ex,out errorText);
 			}
+		}
+
+		private static System.Text.Json.Nodes.JsonObject MakeInsAdjustmentJson(ClaimProc claimProc) {
+			return new System.Text.Json.Nodes.JsonObject { ["ProcDate"]=DateOnly.FromDateTime(claimProc.ProcDate).ToString("yyyy-MM-dd",CultureInfo.InvariantCulture),
+				["InsPayAmt"]=(decimal)Math.Round(claimProc.InsPayAmt,2),["DedApplied"]=(decimal)Math.Round(claimProc.DedApplied,2) };
 		}
 		#endregion Edit Insurance Adjustment (G28)
 

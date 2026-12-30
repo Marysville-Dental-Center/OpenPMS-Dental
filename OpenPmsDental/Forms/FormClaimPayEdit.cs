@@ -43,6 +43,8 @@ namespace OpenPmsDental{
 		private ClaimPayment _claimPaymentOld;
 		///<summary>A new payment that was sent to the OpenPMS API without an answer: it may be saved, though this window was closed without it.</summary>
 		public bool IsMaybeSaved { get; private set; }
+		///<summary>Save was refused since the payment was changed after this window read it: whoever opened the window reads it again.</summary>
+		public bool IsChangedElsewhere { get; private set; }
 		/// <summary>Set to true to not check Insurance Payment Edit permission when finalizing a payment.</summary>
 		public bool IsFinalizePayment;
 
@@ -819,9 +821,10 @@ namespace OpenPmsDental{
 				}
 			else {
 				try {
-					ClaimPaymentsRouted.Update(ClaimPaymentCur,autoDeposit:autoDeposit,isWithFieldsMissing:isMissingToldToApi);//error thrown if trying to change amount and already attached to a deposit.
+					ClaimPaymentsRouted.Update(ClaimPaymentCur,autoDeposit:autoDeposit,isWithFieldsMissing:isMissingToldToApi,claimPaymentRead:_claimPaymentOld);//error thrown if trying to change amount and already attached to a deposit.
 				}
 				catch(ApplicationException ex) {
+					IsChangedElsewhere|=ex.InnerException is OpenPmsDentalBusiness.Api.ApiPreconditionFailedException;
 					MessageBox.Show(ex.Message);
 					return;
 				}

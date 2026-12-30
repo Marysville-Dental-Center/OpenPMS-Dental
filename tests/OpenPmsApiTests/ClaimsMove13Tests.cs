@@ -398,7 +398,7 @@ namespace OpenPmsApi.Tests {
 			Assert.IsFalse(bodySave.Contains("ApiClaims.IsClaimsAreaServed()"),"Gap (a).");
 			AssertBefore(bodySave,"isServed=IsClaimsAreaServedNow();",
 				"if(!isServedSave && !(IsReadThroughApi && IsLogTheApis) && IsProc && ClaimL.AreCreditsGreaterThanProcFee(GetListClaimProcHypothetical())) {");
-			AssertBefore(bodySave,"ClaimsEditRouted.SaveClaimProc(_claimProc,out string errorText,ClaimsApiQuestionL.Ask,","ClaimProcs.Update(_claimProc,_claimProcOld);");
+			AssertBefore(bodySave,"ClaimsEditRouted.SaveClaimProc(_claimProc,_claimProcOld,out string errorText,out isChangedElsewhere,ClaimsApiQuestionL.Ask,","ClaimProcs.Update(_claimProc,_claimProcOld);");
 			AssertBefore(bodySave,"if(IsLogTheApis) {","SecurityLogs.MakeLogEntry(EnumPermType.InsPayEdit,");
 			AssertBefore(bodySave,"if(IsLogTheApis) {","MakeAuditTrailEntries();");
 			AssertBefore(bodySave,"if(IsLogTheApis) {","ClaimProcs.CreateAuditTrailEntryForOverrides(_claimProc,_claimProcOld);");

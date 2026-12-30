@@ -1653,6 +1653,10 @@ namespace OpenPmsDental{
 				return false;
 			}
 			else if(formClaimProc.DialogResult!=DialogResult.OK) {
+				if(formClaimProc.IsChangedElsewhere) {
+					RefreshRows();
+					FillGrids();
+				}
 				return false;
 			}
 			if(claimProc.DoDelete) {

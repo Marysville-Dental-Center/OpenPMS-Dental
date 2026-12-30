@@ -62,6 +62,8 @@ namespace OpenPmsDental {
 		///<summary>CLAIMS-MOVE-13 (e404dcf): set when opened from Edit Procedure's insurance grid: with the claims area served, the save sends
 		///Context ProcEdit and the delete Opener ProcEdit, so the API checks the procedure as NoPermissionProc does.</summary>
 		public bool IsOpenedFromProcEdit;
+		///<summary>Save was refused since the row was changed after this window read it: whoever opened the window reads it again.</summary>
+		public bool IsChangedElsewhere { get; private set; }
 		///<summary>Set when opened from an ERA's payment: with the claims area served, the delete sends Opener EraClaimPay.</summary>
 		public bool IsOpenedFromEraClaimPay;
 		///<summary>Set when opened from Edit Claim or one of its payment windows: read through the API, the plans and subscriptions are those of the claim and of the patient. Else they are all of the family's.</summary>
@@ -1451,9 +1453,11 @@ namespace OpenPmsDental {
 						_claimProc.Status=ClaimProcStatus.Preauth;//change the status to preauth.
 						MsgBox.Show(this,"Status of procedure was changed back to preauth to match status of claim.");
 				}
-				if(isServedSave && !ClaimsEditRouted.SaveClaimProc(_claimProc,out string errorText,ClaimsApiQuestionL.Ask,
+				bool isChangedElsewhere=false;
+				if(isServedSave && !ClaimsEditRouted.SaveClaimProc(_claimProc,_claimProcOld,out string errorText,out isChangedElsewhere,ClaimsApiQuestionL.Ask,
 					IsOpenedFromProcEdit ? OpenPmsDentalBusiness.Api.ApiClaims.ContextProcEdit : null))
 				{
+					IsChangedElsewhere|=isChangedElsewhere;
 					if(errorText!="") {//"" when staff answered No to the overpaid question: nothing was written
 						MessageBox.Show(errorText);
 					}
