@@ -71,6 +71,21 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 			Patient=Family.GetPatient(imagesModuleQuestion.PatNum)??throw ApiRowValues.MakeInvalidAnswer(_operationId,"the patient");
 			TableImages=ImagesTable.Make(imagesModule.Images??throw ApiRowValues.MakeInvalidAnswer(_operationId,nameof(ImagesModule.Images)),PrefC.GetBool(PrefName.ImagingOrderDescending));
 		}
+
+		///<summary>The newest document of a category, for the patient's picture where no answer has it already (Picture of getFamilyModule, PictureDocNum of the schedule): with its numbers and its file's name alone. Null when there is
+		///none, when the user has no right to the images or when there is no answer: there is no picture then.</summary>
+		public static OpenPmsDentalBusiness.Document? TryGetNewest(long patNum,long docCategory) {
+			try {
+				JsonObject jsonObject=SetupLists.SetupListCalls.Send<JsonObject>(new ImagesModuleQuestion(patNum).MakeCall()).Value!;
+				ImagesModuleRow? row=(jsonObject.Deserialize<ImagesModule>(ApiJson.Options)?.Images??new List<ImagesModuleRow>()).Where(x => x.DocNum>0 && x.DocCategory==docCategory)
+					.OrderByDescending(x => x.DateCreated).ThenByDescending(x => x.DocNum).FirstOrDefault();
+				return row==null ? null : new OpenPmsDentalBusiness.Document { DocNum=row.DocNum!.Value,PatNum=patNum,DocCategory=docCategory,FileName=row.FileName??"" };
+			}
+			catch(Exception ex) when(ex is ApiException || ex is JsonException) {
+				ApiLog.Write("Images: the patient's picture was not found: "+((ex as ApiException)?.ToLogLine()??ex.GetType().Name));
+				return null;
+			}
+		}
 	}
 
 	///<summary>The rows of a list of images as the lists on the screen take them: the columns of Documents.GetTreeListTableForPatient, and what the API says of an image besides.</summary>

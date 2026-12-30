@@ -357,6 +357,9 @@ namespace OpenPmsDentalBusiness {
 			if(defNumPicts==0){//no category set for picts
 				return null;
 			}
+			if(Api.ImagesArea.ImageFiles.IsOn) {//READS-IMAGES
+				return Api.ImagesArea.ImagesModuleData.TryGetNewest(patNum,defNumPicts);
+			}
 			//then find, limit 1 to get the most recent
 			string command="SELECT * FROM document "
 				+"WHERE document.PatNum="+POut.Long(patNum)
@@ -440,6 +443,9 @@ namespace OpenPmsDentalBusiness {
 		///<summary>Gets the thumbnail image for the given document. The thumbnail for every document is in a subfolder named 'Thumbnails' within each patient's images folder.  Always 100x100.</summary>
 		public static Bitmap GetThumbnail(Document document,string patFolder){
 			Meth.NoCheckMiddleTierRole();
+			if(Api.ImagesArea.ImageFiles.IsOn) {//READS-IMAGES: only its number, its patient and its file's name are needed
+				return document.DocNum==0 ? NoAvailablePhoto() : Api.ImagesArea.ImageFiles.GetSmallPicture(document.DocNum,0,document.PatNum,document.FileName??"","","");
+			}
 			string fileName=document.FileName;
 			//If no file name associated with the document, then there cannot be a thumbnail,
 			//because thumbnails have the same name as the original image document.

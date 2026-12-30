@@ -505,6 +505,38 @@ namespace OpenPmsApi.Tests {
 			});
 		}
 
+		///<summary>The patient's picture, as Family, the bubble of an appointment, the printed Chart and a capture session show it: the newest of the category for them. Without a folder of images through the API.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void ThePatientsPicture_IsTheNewestOfItsCategory_BothWays() {
+			ScratchDb.Connect(_dbName);
+			DataCore.NonQ("UPDATE definition SET ItemOrder=-1 WHERE DefNum="+_imagesDb.DefPhotos.DefNum);//the first category for them counts
+			try {
+				long[] arrayDocNums=new long[2];
+				for(int i=0;i<2;i++) {
+					using ReadingRig readingRig=new ReadingRig(this,isApi:i==1);
+					Cache.Refresh(InvalidType.Defs);
+					Document document=Documents.GetPatPictFromDb(_imagesDb.Ben.PatNum);
+					arrayDocNums[i]=document.DocNum;
+					Assert.AreEqual((_imagesDb.Ben.PatNum,_imagesDb.OfBen.FileName),(document.PatNum,document.FileName));
+					Assert.IsNull(Documents.GetPatPictFromDb(-5));
+					if(i==0) {
+						continue;
+					}
+					using Bitmap bitmap=Documents.GetPatPict(_imagesDb.Ben.PatNum,"");
+					Assert.AreEqual((100,Color.Teal.ToArgb()),(bitmap.Width,bitmap.GetPixel(50,20).ToArgb()),"The small picture of the service.");
+					readingRig.Practice!.IsDown=true;
+					Assert.IsNull(Documents.GetPatPict(_imagesDb.Ben.PatNum,""),"Without an answer there is none, and nothing stops.");
+				}
+				Assert.AreEqual(arrayDocNums[0],arrayDocNums[1]);
+				Assert.AreEqual(_imagesDb.OfBen.DocNum,arrayDocNums[1]);
+			}
+			finally {
+				DataCore.NonQ("UPDATE definition SET ItemOrder=500 WHERE DefNum="+_imagesDb.DefPhotos.DefNum);
+				Cache.Refresh(InvalidType.Defs);
+			}
+		}
+
 		[TestMethod]
 		[Timeout(180000)]
 		public void WhatTheServiceSays_ComesAfterASentenceOfTheProgram() {
