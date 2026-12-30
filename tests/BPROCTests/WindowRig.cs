@@ -57,10 +57,22 @@ namespace BPROCTests {
 			thread.IsBackground=true;
 			thread.Start();
 			if(!thread.Join(TimeSpan.FromMinutes(2))) {//it is a background thread: it ends with the test host
-				Assert.Fail("A window stayed open: "+string.Join(" | ",listMessages));
+				Assert.Fail("The window's thread did not end in two minutes, and it goes on beside the tests after this one, which can fail by it. A window stayed open: "+string.Join(" | ",listMessages)
+					+"\r\n"+GetWhatTheDatabaseDoes());
 			}
 			exceptionDispatchInfo?.Throw();
 			return listMessages;
+		}
+
+		///<summary>A lock of another suite's test on the whole server stops every other one: what each connection waits for, by its state alone.</summary>
+		private static string GetWhatTheDatabaseDoes() {
+			try {
+				return "The connections that are not idle: "+string.Join(", ",OpenPmsDentalBusiness.DataCore.GetTable("SELECT DB,COMMAND,STATE,TIME FROM information_schema.PROCESSLIST WHERE COMMAND!='Sleep' ORDER BY TIME DESC").Rows
+					.Cast<System.Data.DataRow>().Select(x => x["DB"]+" "+x["COMMAND"]+" ("+x["STATE"]+") "+x["TIME"]+" s"));
+			}
+			catch(Exception ex) {
+				return "The database could not be asked: "+ex.GetType().Name;
+			}
 		}
 
 		///<summary>True for a progress window (ProgressWin) whose action still runs. One that shows its history waits for the user when it is done:
