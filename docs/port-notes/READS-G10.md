@@ -166,7 +166,7 @@ Found by ReadTrial, each allowed there by a line that names this section.
 |---|---|---|
 | An appointment whose patient is gone: how to reach them (`contactMethods`) | "None" three times | empty: nobody is there to have a wish |
 | The same appointment's guarantor (`GuarNum`) | no value | 0; both open nobody |
-| A clinic of -1 in an old row (`ClinicNum`), of an appointment or a patient | -1 | 0, no clinic; there is no clinic -1 |
+| A clinic of -1 in an old row (`ClinicNum`, `guarClinicNum`), of an appointment, a patient or a guarantor | -1 | 0, no clinic; there is no clinic -1 |
 | General Ledger, an account whose only entry has no date | its opening row, and one without a day | the opening row alone: it has the entry |
 | Such a row in "Unassigned" of the reports Active Patients, Appointments and Payment Plans | before the rows without a clinic | among them, in the report's order |
 | Select Patient, the `age` of somebody whose birth date lies in the future | staff see -2 | staff see 0; the birth date itself is the same in both |

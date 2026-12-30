@@ -11,3 +11,5 @@ Report, Active Patients	Order	result.Unassigned		*NegativeClinic*	*	READS-G10 D
 Report, Appointments	Order	result.Unassigned		*NegativeClinic*	*	READS-G10 D
 Report, Payment Plans	Order	result.Unassigned		*ClinicNegative*	*	READS-G10 D
 Report, General Ledger	Missing	result.Old Rows Inactive		*7 Balance=0.00*	*	READS-G10 D
+Confirmation List	Value	result	ClinicNum	-1	0	READS-G10 D
+Confirmation List	Value	result	guarClinicNum	-1	0	READS-G10 D

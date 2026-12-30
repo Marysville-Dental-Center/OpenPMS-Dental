@@ -465,27 +465,45 @@ namespace ApiTrialTests.Reads {
 			}
 		}
 
+		///<summary>The points as the picture shows them (DashboardCacheBase.Run): of all days where the program does not limit the query, without those before 1880, and what is below 0 for a clinic is none. The
+		///amounts and counts of one day, provider and clinic are added up: the picture does so, and the program has a point for each patient where the service has one for all of them.</summary>
 		private static DataTable MakePoints(object cache,DashboardFilter dashboardFilter) {
-			IList listPoints;
+			dashboardFilter.UseDateFilter&=(bool)Invoke(cache,"AllowQueryDateFilter")!;
+			IList listPoints=(IList)Invoke(cache,"GetCache",dashboardFilter)!;
+			Invoke(cache,"RemoveBadData",listPoints);
+			DataTable table=new DataTable("Points");
+			FieldInfo[] arrayFields=listPoints.Count==0 ? Array.Empty<FieldInfo>() : listPoints[0]!.GetType().GetFields().Where(x => x.Name!="DashboardARNum").OrderBy(x => x.Name,StringComparer.Ordinal).ToArray();
+			AddColumns(table,arrayFields.Select(x => x.Name));
+			List<object[]> listRows=listPoints.Cast<object>().Select(x => arrayFields.Select(y => y.Name=="ClinicNum" ? Math.Max(0,(long)y.GetValue(x)!) : y.GetValue(x)!).ToArray()).ToList();
+			int indexVal=Array.FindIndex(arrayFields,x => x.Name=="Val");
+			int indexCount=Array.FindIndex(arrayFields,x => x.Name=="Count");
+			if(indexVal>=0 && indexCount>=0) {//the months of Accounts Receivable are no points
+				listRows=listRows.GroupBy(x => string.Join("|",x.Where((y,index) => index!=indexVal && index!=indexCount).Select(ToPointText)),StringComparer.Ordinal).Select(x => {
+					object[] arrayValues=x.First();
+					arrayValues[indexVal]=x.Sum(y => (double)y[indexVal]);
+					arrayValues[indexCount]=x.Sum(y => (long)y[indexCount]);
+					return arrayValues;
+				}).ToList();
+			}
+			foreach(object[] arrayTexts in listRows.Select(x => x.Select(y => (object)ToPointText(y)).ToArray()).OrderBy(x => string.Join("|",x),StringComparer.Ordinal)) {
+				table.Rows.Add(arrayTexts);
+			}
+			return table;
+		}
+
+		private static object? Invoke(object cache,string method,params object[] arrayArguments) {
 			try {
-				listPoints=(IList)cache.GetType().GetMethod("GetCache",BindingFlags.Instance|BindingFlags.NonPublic|BindingFlags.Public)!.Invoke(cache,new object[] { dashboardFilter })!;
+				return cache.GetType().GetMethod(method,BindingFlags.Instance|BindingFlags.NonPublic|BindingFlags.Public)!.Invoke(cache,arrayArguments);
 			}
 			catch(TargetInvocationException ex) when(ex.InnerException!=null) {
 				ExceptionDispatchInfo.Capture(ex.InnerException).Throw();
 				throw;
 			}
-			DataTable table=new DataTable("Points");
-			FieldInfo[] arrayFields=listPoints.Count==0 ? Array.Empty<FieldInfo>() : listPoints[0]!.GetType().GetFields().Where(x => x.Name!="DashboardARNum").OrderBy(x => x.Name,StringComparer.Ordinal).ToArray();
-			AddColumns(table,arrayFields.Select(x => x.Name));
-			foreach(object[] arrayValues in listPoints.Cast<object>().Select(x => arrayFields.Select(y => (object)ToPointText(y.GetValue(x))).ToArray()).OrderBy(x => string.Join("|",x),StringComparer.Ordinal)) {
-				table.Rows.Add(arrayValues);
-			}
-			return table;
 		}
 
 		private static string ToPointText(object? value) {
 			return value switch {
-				double number => number.ToString("f2",CultureInfo.InvariantCulture),
+				double number => number.ToStringNetFx("f2",CultureInfo.InvariantCulture),
 				DateTime date => date.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture),
 				_ => Convert.ToString(value,CultureInfo.InvariantCulture)??"",
 			};
