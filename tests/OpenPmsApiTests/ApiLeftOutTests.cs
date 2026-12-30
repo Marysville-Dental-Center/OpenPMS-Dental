@@ -209,7 +209,8 @@ namespace OpenPmsApi.Tests {
 		public void APatientWithoutABirthDate_SaysSo_AndATypedOneIsAChange() {
 			ApiRowTable apiRowTable=ApiRowTables.Get<B.Patient>();
 			B.Patient patient=PatientSaves.ToPatient(LeaveOut(ApiRowValues.ToJson(apiRowTable,ApiRowTableTests.MakeFull(apiRowTable,1)),new[] { "Birthdate" }),"createPatient");
-			Assert.AreEqual(DateTime.MinValue,patient.Birthdate);
+			Assert.IsFalse(patient.IsBirthdateTold);
+			Assert.ThrowsExactly<B.ColumnNotKnownException>(() => patient.Birthdate,"it is never read as no birth date");
 			B.Patient patientNew=patient.Copy();
 			Assert.AreEqual(0,PatientCalls.GetChanged(apiRowTable,patientNew,patient).Count);
 			patientNew.Birthdate=new DateTime(2015,5,6);

@@ -276,10 +276,11 @@ namespace OpenPmsApi.Tests {
 			Assert.IsTrue(loadData.IsBirthdateLeftOut(loadData.Pat));
 			Assert.AreEqual(41,loadData.Pat.Age);
 			Assert.AreEqual("41",loadData.GetAgeText(loadData.Pat));
-			Assert.AreEqual(DateTime.MinValue,loadData.Pat.Birthdate);
+			Assert.IsFalse(loadData.Pat.IsBirthdateTold);
+			Assert.ThrowsExactly<B.ColumnNotKnownException>(() => loadData.Pat.Birthdate,"it is never read as no birth date");
 			Assert.IsTrue((bool)typeof(B.TableBase).GetMethod("IsColumnNotKnown",BindingFlags.Instance|BindingFlags.NonPublic)!.Invoke(loadData.Pat,new object[] { "Birthdate" })!,
 				"Saving the row does not empty the stored date.");
-			Assert.AreEqual("xxxxx6789",loadData.Pat.SSN);
+			Assert.AreEqual("xxxxx6789",loadData.Pat.SsnShown);
 			//Nobody without a birth date has one that is hidden
 			Assert.IsFalse(loadData.IsBirthdateLeftOut(loadData.Fam.ListPats[1]));
 			Assert.AreEqual("",loadData.GetAgeText(loadData.Fam.ListPats[1]));

@@ -136,7 +136,7 @@ namespace OpenPmsDental {
 				payment=ApiRows.Get<Payment>(payNum);
 				patient=payment==null ? null : ApiRows.Get<Patient>(payment.PatNum);
 				if(patient!=null) {
-					family=new Family(ApiRows.List(new PatientFilter { Guarantor=patient.Guarantor }).OrderBy(x => x.PatNum!=x.Guarantor).ThenBy(x => x.Birthdate).ToList());
+					family=new Family(ApiRows.List(new PatientFilter { Guarantor=patient.Guarantor }).OrderBy(x => x.PatNum!=x.Guarantor).ThenBy(x => x.IsBirthdateTold ? x.Birthdate : DateTime.MinValue).ToList());
 				}
 			}
 			if(!IsReadThroughApi) {
