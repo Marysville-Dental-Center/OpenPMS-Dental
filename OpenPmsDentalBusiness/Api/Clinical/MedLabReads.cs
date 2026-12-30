@@ -10,6 +10,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using OpenPmsDentalBusiness.Api.Rows;
 using OpenPmsDentalBusiness.Api.SetupLists;
+using DbMedLab=OpenPmsDentalBusiness.MedLab;
 
 namespace OpenPmsDentalBusiness.Api.Clinical {
 	///<summary>One row of Medical Labs, whichever way it was read.</summary>
@@ -62,6 +63,23 @@ namespace OpenPmsDentalBusiness.Api.Clinical {
 		public static int CountWithoutPatient() {
 			JsonObject jsonObject=SetupListCalls.Send<JsonObject>(new ApiCall(ApiOperations.ListMedLabOrders) { Query=new[] { KeyValuePair.Create("Unmatched","Only"),KeyValuePair.Create("Limit","0") } }).Value!;
 			return jsonObject["Count"] is JsonValue jsonValue && jsonValue.TryGetValue(out int count) ? count : throw MakeInvalid("Count");
+		}
+
+		///<summary>The orders of one specimen, newest report first, for who has no number of one of them: found in the patient's list, and then read as a report. It waits for the answers. Throws ApiException.</summary>
+		public static List<DbMedLab> ReadOfSpecimen(long patNum,string specimenID,string specimenIDFiller) {
+			const int COUNT_PAGE=1000;
+			for(int offset=0;;offset+=COUNT_PAGE) {
+				JsonObject jsonObject=SetupListCalls.Send<JsonObject>(new ApiCall(ApiOperations.ListMedLabOrders) { Query=new[] {
+					patNum==0 ? KeyValuePair.Create("Unmatched","Only") : KeyValuePair.Create("PatNum",patNum.ToString(CultureInfo.InvariantCulture)),
+					KeyValuePair.Create("Limit",COUNT_PAGE.ToString(CultureInfo.InvariantCulture)),KeyValuePair.Create("Offset",offset.ToString(CultureInfo.InvariantCulture)) } }).Value!;
+				MedLabOrderShown? medLabOrderShown=ReadOrders(jsonObject).Find(x => x.SpecimenID==specimenID && x.SpecimenIDFiller==specimenIDFiller);
+				if(medLabOrderShown!=null) {
+					return MedLabReportData.Read(medLabOrderShown.MedLabNum)?.MedLabs??new List<DbMedLab>();
+				}
+				if(jsonObject["Next"]==null) {
+					return new List<DbMedLab>();
+				}
+			}
 		}
 
 		private static MedLabOrderShown ToShown(MedLabOrder medLabOrder) {

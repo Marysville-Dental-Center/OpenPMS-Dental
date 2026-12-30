@@ -77,6 +77,19 @@ namespace OpenPmsDentalBusiness.Api.Clinical {
 			}
 		}
 
+		///<summary>For the printed report: the orders of the specimen and the results shown of them, from whichever this build reads. None when the lab is gone. Throws ApiException.</summary>
+		public static List<DbMedLab> ReadToPrint(DbMedLab medLab,out List<DbMedLabResult> listMedLabResults) {
+			if(!ApiRouting.IsReadRouted(ApiArea.Clinical)) {
+				List<DbMedLab> listMedLabs=OpenPmsDentalBusiness.MedLabs.GetForPatAndSpecimen(medLab.PatNum,medLab.SpecimenID,medLab.SpecimenIDFiller);//should always be at least one MedLab
+				MedLabFacilities.GetFacilityList(listMedLabs,out listMedLabResults);
+				return listMedLabs;
+			}
+			listMedLabResults=new List<DbMedLabResult>();
+			MedLabReportData? medLabReportData=Read(medLab.MedLabNum);
+			medLabReportData?.GetFacilityList(out listMedLabResults);
+			return medLabReportData?.MedLabs??new List<DbMedLab>();
+		}
+
 		///<summary>As MedLabFacilities.GetFacilityList from the database.</summary>
 		public List<DbMedLabFacility> GetFacilityList(out List<DbMedLabResult> listMedLabResults) {
 			listMedLabResults=MedLabFacilities.GetResultsShown(MedLabs);

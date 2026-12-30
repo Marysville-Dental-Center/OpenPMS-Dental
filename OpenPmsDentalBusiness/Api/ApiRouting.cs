@@ -252,7 +252,7 @@ namespace OpenPmsDentalBusiness.Api {
 						"getReqStudent","listReqStudents","listRecordUses","listMedicationsInUse","countCodeSystemCodes","listCodeSystems","listSnomeds","listLoincs",
 						"listRxNorms","listIcd10s","listCpts","listHcpcses","listMedicationPats","listClassRequirements","getEvaluation","listEvaluations","getEvaluationWhole","getGradingScaleWhole",
 						"listAllergies","listRxPats","listInterventions","listEncounters","listFamilyHealths","listRadiologyOrders","getMedicalHistory","listRxAlertMatches","matchEhrTriggers",
-						"getRxPatEdit","getNewRxPatEdit",
+						"listMedLabOrders","getMedLabReport","getMedLabMessage","listVaccinePats","listVaccineObses","listEhrNotPerformeds","listEhrAmendments","listEhrCarePlans","listEhrAptObses","getMedicalOrder","listMedicalOrders","getLabPanel","listLabPanels","listLabResults","listEhrSummaryCcds","getMedicationPat","getDrugUnit","getPerioExam","listPerioExams","getEhrLab","listEhrLabs","getEhrLabWhole","listEhrLabImages","listEhrLabResults","listEhrCodes","listUcums","listReminderRulesForPatient","getRxPatEdit","getNewRxPatEdit",
 						"getFormPat","listQuestions","listToothInitials","listOrthoCharts","listOrthoChartRows","listOrthoHardwares","listVitalsigns","getVitalsign","getEhrNotPerformed","getDisease","getRxPat","listEhrMeasureEvents","listCvxs" };
 					break;
 				case ApiArea.Procedures://READS-CHART

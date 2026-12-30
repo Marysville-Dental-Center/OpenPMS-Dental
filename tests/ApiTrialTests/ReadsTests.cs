@@ -444,6 +444,15 @@ INSERT INTO medicationpat (MedicationPatNum,PatNum,MedicationNum,PatNote,DateSta
 INSERT INTO drugunit (DrugUnitNum,UnitIdentifier,UnitText) VALUES (8000401,'mL','milliliter');
 INSERT INTO allergydef (AllergyDefNum,Description) VALUES (8000401,'Sample allergy');
 UPDATE preference SET ValueString='D8080.t' WHERE PrefName='OrthoBandingCodes';
+INSERT INTO ehrlab (EhrLabNum,PatNum,PlacerOrderNum,PlacerOrderUniversalID,FillerOrderNum,FillerOrderUniversalID,UsiID,UsiText,ObservationDateTimeStart,ResultDateTime,ResultStatus) VALUES
+  (8000401,8000401,'P-1','2.16.840.1.99.1','F-1','2.16.840.1.99.2','24331-1','Sample panel','201606210930-0500','201606221000-0500','F'),(8000402,8000401,'P-2','2.16.840.1.99.1','','','','Another','2099','',''),
+  (8000403,8000402,'P-1','2.16.840.1.99.3','F-1','2.16.840.1.99.4','','Of another laboratory','20160621','','P');
+INSERT INTO ehrlabresult (EhrLabResultNum,EhrLabNum,SetIdOBX,ValueType,ObservationIdentifierID,ObservationIdentifierText,ObservationValueNumeric,UnitsID,referenceRange,AbnormalFlags,ObservationResultStatus,ObservationDateTime) VALUES
+  (8000401,8000401,1,'NM','14647-2','Sample test',162.5,'mg/dL','<200','H','F','201606210930-0500'),(8000402,8000401,2,'ST','','Another',0,'','','','F',''),(8000403,8000403,1,'','','No kind of value',0,'','','','','');
+INSERT INTO ehrlabimage (EhrLabImageNum,EhrLabNum,DocNum) VALUES (8000401,8000401,8000001),(8000402,8000401,-1),(8000403,8000402,8000002);
+INSERT INTO ehrcode (EhrCodeNum,MeasureIds,ValueSetName,ValueSetOID,QDMCategory,CodeValue,Description,CodeSystem,CodeSystemOID) VALUES (8000402,'138v15','Sample set','2.16.840.1.99.5','Encounter','99201','Sample','CPT',''),
+  (8000401,'138v15,165v15','Sample set','2.16.840.1.99.5','Encounter','12345','Another','SNOMEDCT','');
+INSERT INTO ucum (UcumNum,UcumCode,Description,IsInUse) VALUES (8000401,'a','year [time]',1),(8000402,'A','Ampere [electric current]',0),(8000403,'mo','month [time]',1);
 INSERT INTO procedurelog (ProcNum,PatNum,ProcDate,ProcStatus,ProcFee,UnitQty,ProvNum,CodeNum,ClinicNum) VALUES
   (8000491,8000402,CURDATE(),1,900,1,1,8000401,0),(8000492,8000402,CURDATE(),1,20,1,1,(SELECT MIN(CodeNum) FROM (SELECT CodeNum FROM procedurecode) AS codes),0);";
 		private const string EVENT_EDUCATION="0";
@@ -589,7 +598,7 @@ INSERT INTO deposit (DepositNum,DateDeposit,BankAccountInfo,Amount,Memo,Batch,De
 				ApiOperations.GetSupplyMaterials,ApiOperations.ListSupplyProcPendingsShown,ApiOperations.ListDispSuppliesShown,ApiOperations.ListAccountChoices,
 				ApiOperations.GetAccountRegister,ApiOperations.GetNextCheckNumber,ApiOperations.GetTransactionEdit,ApiOperations.GetTransactionInvoice,ApiOperations.ListReconcilesShown,ApiOperations.GetReconcileEdit,
 				ApiOperations.GetClockEventTimecard,ApiOperations.ListTimeCardsManaged,ApiOperations.ListClockStates,ApiRowTables.Get<ClockEvent>().List!,
-				ApiRowTables.Get<Payment>().Get!,ApiRowTables.Get<Deposit>().Get!,ApiRowTables.Get<Commlog>().Get!,ApiOperations.GetTaskEdit,ApiRowTables.Get<RefAttach>().List!,ApiRowTables.Get<SigMessage>().List!,ApiOperations.ListPatientsForDemandForce,ApiOperations.ListTrophyFoldersInUse,ApiOperations.GetEmailMessage,ApiOperations.ListEmailAttaches,ApiOperations.ListCreditCards,ApiRowTables.Get<Appointment>().List!,ApiRowTables.Get<OpenPmsDentalBusiness.Recall>().List!,//MessageReadTests, AppointmentListsRestTests
+				ApiOperations.GetMedLabReport,ApiOperations.ListReminderRulesForPatient,ApiRowTables.Get<Payment>().Get!,ApiRowTables.Get<Deposit>().Get!,ApiRowTables.Get<Commlog>().Get!,ApiOperations.GetTaskEdit,ApiRowTables.Get<RefAttach>().List!,ApiRowTables.Get<SigMessage>().List!,ApiOperations.ListPatientsForDemandForce,ApiOperations.ListTrophyFoldersInUse,ApiOperations.GetEmailMessage,ApiOperations.ListEmailAttaches,ApiOperations.ListCreditCards,ApiRowTables.Get<Appointment>().List!,ApiRowTables.Get<OpenPmsDentalBusiness.Recall>().List!,//MessageReadTests, AppointmentListsRestTests
 				ApiOperations.GetAccountModule };//the last is only timed
 			//The reports' answers: BPROCTests, ReportsByApi*DbTests; that the windows ask the service and show its answer is tried here with Adjustments and Referred Procedure Tracking
 			string[] arrayReportsElsewhere=ReportReads.Get().Select(x => x.Name).Where(x => x!=ReportReads.ADJUSTMENTS && x!=ReportReads.REFERRED).ToArray();

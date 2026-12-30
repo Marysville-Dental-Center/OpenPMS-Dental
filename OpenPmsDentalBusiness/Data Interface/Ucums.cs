@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Data;
 using System.Reflection;
 using System.Text;
@@ -110,6 +111,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Ucum>>(MethodBase.GetCurrentMethod());
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-EHR, part 8
+				return Api.Rows.ApiRows.List<Ucum>().OrderBy(x => x.UcumCode,StringComparer.OrdinalIgnoreCase).ThenBy(x => x.UcumNum).ToList();
+			}
 			string command="SELECT * FROM ucum ORDER BY UcumCode";
 			return Crud.UcumCrud.SelectMany(command);
 		}
@@ -127,6 +131,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<string>>(MethodBase.GetCurrentMethod());
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-EHR, part 8
+				return Api.Rows.ApiRows.List<Ucum>().Select(x => x.UcumCode).ToList();
+			}
 			List<string> listUcumCodes=new List<string>();
 			string command="SELECT UcumCode FROM ucum";
 			DataTable table=Db.GetTable(command);
@@ -139,6 +146,12 @@ namespace OpenPmsDentalBusiness{
 		public static Ucum GetByCode(string ucumCode) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<Ucum>(MethodBase.GetCurrentMethod(),ucumCode);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-EHR, part 8
+				if(string.IsNullOrEmpty(ucumCode)) {
+					return null;
+				}
+				return Api.Rows.ApiRows.List<Ucum>(new Api.Rows.UcumFilter { UcumCode=ucumCode }).Find(x => x.UcumCode==ucumCode);//"a" is a year, "A" an ampere
 			}
 			string command;
 			if(DataConnection.DBtype==DatabaseType.Oracle) {
@@ -155,6 +168,10 @@ namespace OpenPmsDentalBusiness{
 		public static List<Ucum> GetBySearchText(string searchText) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Ucum>>(MethodBase.GetCurrentMethod(),searchText);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-EHR, part 8
+				string[] arrayTokens=searchText.Split(' ');
+				return Api.Rows.ApiRows.List<Ucum>().Where(x => arrayTokens.All(y => x.UcumCode.Contains(y,StringComparison.OrdinalIgnoreCase) || x.Description.Contains(y,StringComparison.OrdinalIgnoreCase))).ToList();
 			}
 			string[] stringArraySearchTokens=searchText.Split(' ');
 			string command=@"SELECT * FROM ucum ";

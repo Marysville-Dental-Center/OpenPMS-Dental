@@ -23,6 +23,7 @@ namespace ApiTrialTests.Reads {
 	public sealed partial class ReadsStandIn:IDisposable {
 		private const string MARK="reads-stand-in";
 		private static readonly ApiRowTable[] _arrayTables=new[] { ApiRowTables.Get<PatField>(),ApiRowTables.Get<EobAttach>(),ApiRowTables.Get<VaccinePat>(),ApiRowTables.Get<VaccineObs>(),ApiRowTables.Get<OpenPmsDentalBusiness.Procedure>(),
+			ApiRowTables.Get<EhrMeasureEvent>(),ApiRowTables.Get<EhrNotPerformed>(),ApiRowTables.Get<EhrAmendment>(),ApiRowTables.Get<EhrCarePlan>(),ApiRowTables.Get<EhrAptObs>(),ApiRowTables.Get<MedicalOrder>(),ApiRowTables.Get<LabPanel>(),ApiRowTables.Get<LabResult>(),ApiRowTables.Get<EhrSummaryCcd>(),ApiRowTables.Get<MedicationPat>(),ApiRowTables.Get<EhrLab>(),ApiRowTables.Get<EhrLabImage>(),ApiRowTables.Get<EhrLabResult>(),ApiRowTables.Get<EhrCode>(),ApiRowTables.Get<Ucum>(),ApiRowTables.Get<OpenPmsDentalBusiness.PerioExam>(),ApiRowTables.Get<DrugUnit>(),ApiRowTables.Get<OpenPmsDentalBusiness.AllergyDef>(),
 			ApiRowTables.Get<OpenPmsDentalBusiness.InsPlan>(),ApiRowTables.Get<OpenPmsDentalBusiness.Benefit>(),ApiRowTables.Get<OpenPmsDentalBusiness.InsSub>(),ApiRowTables.Get<OpenPmsDentalBusiness.PatPlan>(),
 			ApiRowTables.Get<OpenPmsDentalBusiness.ClaimProc>(),ApiRowTables.Get<OpenPmsDentalBusiness.InsPending>(),
 			ApiRowTables.Get<SupplyNeeded>(),ApiRowTables.Get<SupplyProcCode>(),ApiRowTables.Get<Equipment>() };
@@ -152,7 +153,7 @@ namespace ApiTrialTests.Reads {
 						: apiOperation==ApiOperations.CountUnusedInsPlans ? new JsonObject { ["Count"]=GetNums(mySqlConnection,"SELECT COUNT(*) FROM insplan LEFT JOIN inssub ON inssub.PlanNum=insplan.PlanNum "
 							+"WHERE inssub.InsSubNum IS NULL AND insplan.IsHidden=0")[0] }
 						: apiOperation==ApiOperations.ListUserodApptViews ? MakeUserViews(mySqlConnection,dictQuery)
-						: AnswerInsPayments(mySqlConnection,apiOperation,path,dictQuery)??AnswerAccountPayments(mySqlConnection,apiOperation,path,dictQuery)??AnswerPayPlans(mySqlConnection,apiOperation,path,dictQuery)??AnswerOrtho(mySqlConnection,apiOperation,path,dictQuery)??AnswerPlain(mySqlConnection,apiOperation,path,dictQuery)??MakePage(mySqlConnection,_arrayTables.Single(x => x.List!.OperationId==apiOperation.OperationId),dictQuery);
+						: AnswerInsPayments(mySqlConnection,apiOperation,path,dictQuery)??AnswerAccountPayments(mySqlConnection,apiOperation,path,dictQuery)??AnswerPayPlans(mySqlConnection,apiOperation,path,dictQuery)??AnswerOrtho(mySqlConnection,apiOperation,path,dictQuery)??AnswerEhr(mySqlConnection,apiOperation,dictQuery)??AnswerPlain(mySqlConnection,apiOperation,path,dictQuery)??MakePage(mySqlConnection,_arrayTables.Single(x => x.List!.OperationId==apiOperation.OperationId),dictQuery);
 					if(jsonObject["code"]!=null) {
 						return MakeAnswer((int)jsonObject["status"]!,jsonObject,"application/problem+json");
 					}
@@ -399,7 +400,11 @@ namespace ApiTrialTests.Reads {
 			return new[] { filter,filter.Substring(0,filter.Length-1),filter.Substring(0,filter.Length-2) }.First(x => apiRowTable.Columns.Any(y => y.Name==x));
 		}
 
-		///<summary>A number, or a choice by its name (Status=Received).</summary>
+		///<summary>A text, a number, or a choice by its name (Status=Received), as it stands in a question.</summary>
+		private static string ToSql(ApiRowTable apiRowTable,string filter,string value) {
+			return TableColumns.GetField(apiRowTable.TypeRow,GetColumn(apiRowTable,filter))!.FieldType==typeof(string) ? "'"+MySqlConnector.MySqlHelper.EscapeString(value)+"'" : ToNumber(apiRowTable,filter,value).ToString(CultureInfo.InvariantCulture);
+		}
+
 		private static long ToNumber(ApiRowTable apiRowTable,string filter,string value) {
 			if(long.TryParse(value,NumberStyles.AllowLeadingSign,CultureInfo.InvariantCulture,out long number)) {
 				return number;
@@ -420,7 +425,7 @@ namespace ApiTrialTests.Reads {
 
 		private static JsonObject MakePage(MySqlConnection mySqlConnection,ApiRowTable apiRowTable,Dictionary<string,string> dictQuery) {
 			string where=string.Concat(dictQuery.Where(x => x.Key!="Limit" && x.Key!="Offset").Select(x => " AND "+GetColumn(apiRowTable,x.Key)
-				+" IN ("+string.Join(",",x.Value.Split(',').Select(y => ToNumber(apiRowTable,x.Key,y)))+")"));
+				+" IN ("+string.Join(",",x.Value.Split(',').Select(y => ToSql(apiRowTable,x.Key,y)))+")"));
 			int limit=dictQuery.TryGetValue("Limit",out string? textLimit) ? int.Parse(textLimit,CultureInfo.InvariantCulture) : 1000;
 			int offset=dictQuery.TryGetValue("Offset",out string? textOffset) ? int.Parse(textOffset,CultureInfo.InvariantCulture) : 0;
 			List<TableBase> listRows=GetRows(mySqlConnection,apiRowTable.TypeRow,"SELECT * FROM "+apiRowTable.TableName+" WHERE TRUE"+where+" ORDER BY "+apiRowTable.Key+" LIMIT "+(limit+1)+" OFFSET "+offset);

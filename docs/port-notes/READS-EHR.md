@@ -61,6 +61,8 @@ The history of a result is `getMedLabResultHistory`, the message `getMedLabMessa
 
 ## 3. The list and one order
 
+**Built:** the list (`EhrLabReads`, `FormEhrLabOrders.Reads.cs`, `EhrLabWindowTests`), the order that another is a part of (`EhrLabs.GetParent`, whole), the images of an order, and the search for an imported order by its numbers.
+
 FLO lists a patient's orders and counts the results of each: `EhrLab.ListEhrLabResults` is read for every row, only for `Count`.
 
 - **L2, CLOSE (API):** `ResultCount` in the rows of `listEhrLabs`. Everything else the list shows is in the row.
@@ -113,7 +115,7 @@ The older windows of lab panels (`FormEhrLabPanels`, `FormEhrLabPanelEdit`, `For
 
 Compared again at `1f9aeda8b`, whose client has `listMedLabOrders`, `getMedLabReport` and `getMedLabMessage`. Switched off (`ApiArea.Clinical`), as every read; the direct way stays as it is but for MD3 and MD5.
 
-**Built:** the list (`FormMedLabs`, `MedLabReads`, `MedLabWindowTests`), and Medical Lab Edit with its history, its messages and the choice of the patient (`MedLabReportData`, `FormMedLabEdit.Reads.cs`, `MedLabReportTests`), also from an alert.
+**Built:** the list (`FormMedLabs`, `MedLabReads`, `MedLabWindowTests`), and Medical Lab Edit with its history, its messages and the choice of the patient (`MedLabReportData`, `FormMedLabEdit.Reads.cs`, `MedLabReportTests`), also from an alert; the grid of the printed report too (`MedLabReportData.ReadToPrint`).
 
 | Window | Calls | |
 |---|---|---|
@@ -168,6 +170,9 @@ the area is read through the API (`ApiRouting.IsReadRouted`, `ApiArea.Clinical`)
 | `EhrNotPerformeds.Refresh` | |
 | `VaccinePats.Refresh`, `VaccineObses.GetForVaccine` | |
 | `EhrMeasureEvents.Refresh` | |
+| `EhrLabs.GetOne`, `GetByGUID`, `GetAllForPat`, `GetAllForPatInDateRange`; `EhrLabResults.GetForLab`, `GetAllForPatient`; `EhrLabImages.Refresh`, `IsWaitingForImages` | the days of a range are compared here, as the database compares the text |
+| `EhrCodes.GetAllFromDb`; `Ucums.GetAll`, `GetAllCodes`, `GetByCode`, `GetBySearchText` | read whole; the EHR codes are then kept in memory, as before |
+| `ReminderRules.GetRemindersForPatient` | `listReminderRulesForPatient`: the service applies the rules, in place of five lists |
 | `EhrAmendments.Refresh`, `EhrCarePlans.Refresh`, `EhrSummaryCcds.Refresh`, `EhrAptObses.Refresh` | `EhrAmendments.GetOne` not: it is asked for the scan of a practice that keeps images in the database, which the row does not have |
 | `MedicalOrders.GetOne`, `GetOrderTable`, `GetLabsByDate`, `LabPanels.Refresh`, `GetOne`, `GetPanelsForOrder`, `LabResults.GetForPanel`, `GetAllForPatient`; `Procedures.GetProcsForFormProcBandingSelect` | |
 | `PerioExams.Refresh`, `GetOnePerioExam`; `PerioMeasures.GetForPatient`, `GetAllForExam`, `GetSkipped` | the readings from the answer of the Perio Chart (`getPerioChart`), which leaves out a row that has nothing |
@@ -177,4 +182,5 @@ The vital signs, the measure events by their kind and one row of `EhrNotPerforme
 
 The order is that of the program's question, and the row's number where that leaves it open: the database gives rows of the same day in any order. Compared by `EhrReads` in `tests/ApiTrialTests` (READS-G10).
 
-**Still open before the access to the database ends:** the measures (Measure Calc, and the grid of the EHR window): their calculation moves as a whole, later; nothing of it is given up.
+**Still open before the access to the database ends:** the vaccine codes (`Cvxs`) and the alerts of a prescription's definition (`RxAlerts.Refresh`), whose lists the program's client doesn't have yet; the patient's documents in the window of an order's images
+(`Documents.GetAllWithPat`), which belong with the Images module; and the measures (Measure Calc, and the grid of the EHR window): their calculation moves as a whole, later; nothing of it is given up.

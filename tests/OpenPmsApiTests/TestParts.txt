@@ -41,6 +41,7 @@
 1 OpenPmsApi.Tests.OrthoSetupWindowTests
 1 OpenPmsApi.Tests.EhrWindowTests
 1 OpenPmsApi.Tests.MedLabWindowTests
+1 OpenPmsApi.Tests.EhrLabWindowTests
 1 OpenPmsApi.Tests.MedLabReportTests
 1 OpenPmsApi.Tests.MedicalWindowTests
 1 OpenPmsApi.Tests.PatientFormsReadTests

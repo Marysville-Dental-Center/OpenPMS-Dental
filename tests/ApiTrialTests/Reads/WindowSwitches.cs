@@ -22,6 +22,7 @@ namespace ApiTrialTests.Reads {
 			["FormTreatPlanEdit.IsReadThroughApi"]=TreatPlanReads.SAVED,
 			["FormTreatPlanCurEdit.IsReadThroughApi"]=TreatPlanReads.CURRENT,
 			["FormDiscountPlanSubEdit.IsReadThroughApi"]=TreatPlanReads.DISCOUNT_PLAN,
+			["EhrLabReads.IsOn"]=EhrReads.LAB_ORDERS,
 			["OrthoAutoClaimReads.IsOn"]=OrthoReads.CLAIMS,
 			["OrthoCaseReads.IsOn"]=OrthoReads.CASE,
 			["OrthoChartReads.IsOn"]=OrthoReads.CHART,

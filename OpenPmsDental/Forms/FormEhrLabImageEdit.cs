@@ -31,10 +31,15 @@ namespace OpenPmsDental {
 		private void FormEhrLabeImageEdit_Load(object sender,EventArgs e) {
 			Height=System.Windows.Forms.Screen.GetWorkingArea(this).Height;
 			this.SetDesktopLocation(DesktopLocation.X,0);			
-			checkWaitingForImages.Checked=EhrLabImages.IsWaitingForImages(_ehrLabNum);
 			_listPatientDocuments=new List<Document>(Documents.GetAllWithPat(_patNum));
 			_patFolder=ImageStore.GetPatientFolder(Patients.GetPat(_patNum),ImageStore.GetPreferredAtoZpath());//This is where the pat folder gets created if it does not yet exist.			
-			_listAttached=EhrLabImages.Refresh(_ehrLabNum);
+			if(!ApiListWindow.TryRead(this,() => {
+				checkWaitingForImages.Checked=EhrLabImages.IsWaitingForImages(_ehrLabNum);
+				_listAttached=EhrLabImages.Refresh(_ehrLabNum);
+			})) {
+				DialogResult=DialogResult.Cancel;//OK would take the images from the order
+				return;
+			}
 			FillGrid();
 		}
 

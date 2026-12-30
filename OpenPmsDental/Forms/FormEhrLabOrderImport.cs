@@ -29,13 +29,7 @@ namespace OpenPmsDental {
 			FillPatientPicker();
 			FillPatientInfo();
 			FillGrid();
-			for(int i=0;i<ListEhrLabs.Count;i++){//check for existing labs in DB.
-				if(EhrLabs.GetByGUID(ListEhrLabs[i].PlacerOrderUniversalID,ListEhrLabs[i].PlacerOrderNum)!=null
-					|| EhrLabs.GetByGUID(ListEhrLabs[i].FillerOrderUniversalID,ListEhrLabs[i].FillerOrderNum)!=null) {
-					labelExistingLab.Visible=true;
-					break;
-				}
-			}
+			ApiListWindow.TryRead(this,() => labelExistingLab.Visible=ListEhrLabs.Exists(x => EhrLabs.GetStored(x)!=null));//check for existing labs in DB.
 		}
 
 		private void AttachPatientHelper() {
@@ -215,11 +209,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			for(int i=0;i<ListEhrLabs.Count;i++) {
-				EhrLab tempLab=null;//lab from DB if it exists.
-				tempLab=EhrLabs.GetByGUID(ListEhrLabs[i].PlacerOrderUniversalID,ListEhrLabs[i].PlacerOrderNum);
-				if(tempLab==null){
-					tempLab=EhrLabs.GetByGUID(ListEhrLabs[i].FillerOrderUniversalID,ListEhrLabs[i].FillerOrderNum);
-				}
+				EhrLab tempLab=EhrLabs.GetStored(ListEhrLabs[i]);//lab from DB if it exists.
 				if(tempLab!=null) {
 					//validate Date of Lab and attached patient.
 					//Date

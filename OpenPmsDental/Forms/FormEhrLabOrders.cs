@@ -20,7 +20,7 @@ namespace OpenPmsDental {
 			FillGrid();
 		}
 
-		private void FillGrid() {
+		private void ShowOrders(List<EhrLabShown> listEhrLabsShown) {
 			gridMain.BeginUpdate();
 			gridMain.Columns.Clear();
 			GridColumn col;
@@ -35,7 +35,7 @@ namespace OpenPmsDental {
 			gridMain.Columns.Add(col);
 			col=new GridColumn("Results In",80,HorizontalAlignment.Center);//Or date of latest result? or both?
 			gridMain.Columns.Add(col);
-			ListEhrLabs = EhrLabs.GetAllForPat(PatCur.PatNum);
+			ListEhrLabs=listEhrLabsShown.ConvertAll(x => x.EhrLab);
 			gridMain.ListGridRows.Clear();
 			GridRow row;
 			for(int i=0;i<ListEhrLabs.Count;i++) {
@@ -46,18 +46,29 @@ namespace OpenPmsDental {
 				row.Cells.Add(ListEhrLabs[i].PlacerOrderNum);
 				row.Cells.Add(ListEhrLabs[i].FillerOrderNum);
 				row.Cells.Add(ListEhrLabs[i].UsiText);
-				row.Cells.Add(ListEhrLabs[i].ListEhrLabResults.Count.ToString());
+				row.Cells.Add(listEhrLabsShown[i].CountResults.ToString());
+				row.Tag=ListEhrLabs[i];
 				gridMain.ListGridRows.Add(row);
 			}
 			gridMain.EndUpdate();
 		}
 
 		private void butImport_Click(object sender,EventArgs e) {
+			using(Reads_BeginSaves()) {
+				if(!Import()) {
+					return;
+				}
+			}
+			FillGrid();
+		}
+
+		///<summary>False when nothing was imported.</summary>
+		private bool Import() {
 			using MsgBoxCopyPaste MBCP = new MsgBoxCopyPaste("Paste HL7 Lab Message Text Here.");
 			MBCP.textMain.SelectAll();
 			MBCP.ShowDialog();
 			if(MBCP.DialogResult!=DialogResult.OK) {
-				return;
+				return false;
 			}
 			List<EhrLab> listEhrLabs;
 			try {
@@ -70,8 +81,7 @@ namespace OpenPmsDental {
 					FormLOI.PatCur=PatCur;
 					FormLOI.Hl7LabMessage=MBCP.textMain.Text;
 					FormLOI.ShowDialog();
-					FillGrid();
-					return;
+					return true;
 				}
 				//else if(listEhrLabs[0].PatNum==0) {
 				//	if(MessageBox.Show("Lab patient does not match current patient. Lab patient name is "
@@ -96,9 +106,10 @@ namespace OpenPmsDental {
 			}
 			catch (Exception Ex){
 				MessageBox.Show(this,"Unable to import lab.\r\n"+Ex.Message);
-				return;
+				return false;
 			}
 			ImportLabs(listEhrLabs);
+			return true;
 		}
 
 		private void ImportLabs(List<EhrLab> listEhrLabs) {
@@ -130,17 +141,26 @@ namespace OpenPmsDental {
 					}
 				}
 			}
-			FillGrid();
 		}
 
 		private void butAdd_Click(object sender,EventArgs e) {
+			using(Reads_BeginSaves()) {
+				if(!Add()) {
+					return;
+				}
+			}
+			FillGrid();
+		}
+
+		///<summary>False when the new order was cancelled.</summary>
+		private bool Add() {
 			using FormEhrLabOrderEdit2014 FormLOE=new FormEhrLabOrderEdit2014();
 			FormLOE.EhrLabCur=new EhrLab();
 			FormLOE.EhrLabCur.PatNum=PatCur.PatNum;
 			FormLOE.IsNew=true;
 			FormLOE.ShowDialog();
 			if(FormLOE.DialogResult!=DialogResult.OK) {
-				return;
+				return false;
 			}
 			if(!ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: else the API counted the order with its save
 				EhrMeasureEvent newMeasureEvent=new EhrMeasureEvent();
@@ -163,13 +183,15 @@ namespace OpenPmsDental {
 					FormCDSI.ShowIfRequired();
 				}
 			}
-			FillGrid();
+			return true;
 		}
 
 		private void gridMain_CellDoubleClick(object sender,ODGridClickEventArgs e) {
 			using FormEhrLabOrderEdit2014 FormLOE=new FormEhrLabOrderEdit2014();
 			FormLOE.EhrLabCur=ListEhrLabs[e.Row];
-			FormLOE.ShowDialog();
+			using(Reads_BeginSaves()) {
+				FormLOE.ShowDialog();
+			}
 			if(FormLOE.DialogResult!=DialogResult.OK) {
 				return;
 			}

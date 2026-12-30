@@ -64,6 +64,10 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<ReminderRule>>(MethodBase.GetCurrentMethod(),PatCur);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-EHR, part 8: the API applies the rules, in place of five lists for them here
+				System.Text.Json.Nodes.JsonObject jsonObject=Api.Clinical.ClinicalCalls.Read<System.Text.Json.Nodes.JsonObject>(Api.ApiOperations.ListReminderRulesForPatient,null,("PatNum",PatCur.PatNum.ToString())).Value;
+				return Api.Clinical.ClinicalCalls.ToRows<ReminderRule>(jsonObject["Items"],Api.ApiOperations.ListReminderRulesForPatient);
+			}
 			//Problem,Medication,Allergy,Age,Gender,LabResult
 			List<ReminderRule> fullListReminders = SelectAll();
 			List<ReminderRule> retVal = new List<ReminderRule>();

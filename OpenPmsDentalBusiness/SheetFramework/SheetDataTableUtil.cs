@@ -403,8 +403,7 @@ namespace OpenPmsDentalBusiness.SheetFramework {
 			retval.Columns.Add(new DataColumn("obsUnits"));
 			retval.Columns.Add(new DataColumn("obsRefRange"));
 			retval.Columns.Add(new DataColumn("facilityID"));
-			List<MedLab> listMedLabs=MedLabs.GetForPatAndSpecimen(medLab.PatNum,medLab.SpecimenID,medLab.SpecimenIDFiller);//should always be at least one MedLab
-			MedLabFacilities.GetFacilityList(listMedLabs,out _listResults);//refreshes and sorts the classwide _listResults variable
+			List<MedLab> listMedLabs=Api.Clinical.MedLabReportData.ReadToPrint(medLab,out _listResults);//refreshes and sorts the classwide _listResults variable
 			string obsDescriptPrev="";
 			long medLabNumPrev=0;//of the last result that is shown
 			for(int i = 0;i<_listResults.Count;i++) {

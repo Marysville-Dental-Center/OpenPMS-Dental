@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 
 namespace OpenPmsDentalBusiness{
@@ -32,6 +33,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<EhrLabResult>>(MethodBase.GetCurrentMethod(),patNum);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-EHR, part 8
+				return Api.Rows.ApiRows.List<EhrLabResult>(new Api.Rows.EhrLabResultFilter { PatNum=patNum }).OrderBy(x => x.EhrLabResultNum).ToList();
+			}
 			string command="SELECT * FROM ehrlabresult WHERE EhrLabNum IN (SELECT EhrLabNum FROM ehrlab WHERE PatNum="+POut.Long(patNum)+")";
 			return Crud.EhrLabResultCrud.SelectMany(command);
 		}
@@ -40,6 +44,9 @@ namespace OpenPmsDentalBusiness{
 		public static List<EhrLabResult> GetForLab(long ehrLabNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<EhrLabResult>>(MethodBase.GetCurrentMethod(),ehrLabNum);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-EHR, part 8
+				return Api.Rows.ApiRows.List<EhrLabResult>(new Api.Rows.EhrLabResultFilter { EhrLabNum=ehrLabNum }).OrderBy(x => x.EhrLabResultNum).ToList();
 			}
 			string command="SELECT * FROM ehrlabresult WHERE EhrLabNum = "+POut.Long(ehrLabNum);
 			return Crud.EhrLabResultCrud.SelectMany(command);

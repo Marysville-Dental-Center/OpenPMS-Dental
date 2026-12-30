@@ -7,10 +7,12 @@ using System.Linq;
 using CodeBase;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.Clinical;
 using OpenPmsDentalBusiness.Api.Rows;
 
 namespace ApiTrialTests.Reads {
 	public static class EhrReads {
+		public const string LAB_ORDERS="Lab Orders, the list with the number of results";
 		///<summary>Those with the most rows.</summary>
 		private const int COUNT=10;
 
@@ -32,7 +34,31 @@ namespace ApiTrialTests.Reads {
 			yield return ByNumber<DrugUnit>("DrugUnits.GetOne",x => DrugUnits.GetOne(x));
 			yield return ByOwner<PerioExam>("PerioExams.Refresh","PatNum",x => PerioExams.Refresh(x),nameof(PerioExam.ExamDate));
 			yield return ByNumber<PerioExam>("PerioExams.GetOnePerioExam",x => PerioExams.GetOnePerioExam(x));
+			yield return new ReadTrial("The printed report of a laboratory") { Covers=new[] { "MedLabReportData.ReadToPrint" },Operations=new[] { ApiOperations.GetMedLabReport },Rights=new[] { EnumPermType.ChartModule },
+				Cases=x => x.GetNums("SELECT MedLabNum FROM medlab WHERE PatNum!=0 ORDER BY MedLabNum DESC LIMIT "+COUNT).Select(medLabNum => OpenPmsDentalBusiness.Crud.MedLabCrud.SelectOne(medLabNum)).ToList().Select(medLab =>
+					new ReadCase("MedLabNum "+medLab.MedLabNum,() => OpenPmsDentalBusiness.SheetFramework.SheetDataTableUtil.GetDataTableForGridType(null,null,"MedLabResults",null,medLab))) };
+			yield return new ReadTrial("Medical labs, one and those of a specimen") { Covers=new[] { "MedLabs.GetOne","MedLabs.GetForPatAndSpecimen" },Operations=new[] { ApiOperations.GetMedLabReport,ApiOperations.ListMedLabOrders },
+				Rights=new[] { EnumPermType.ChartModule },Cases=x => x.GetNums("SELECT MedLabNum FROM medlab WHERE PatNum!=0 ORDER BY MedLabNum DESC LIMIT "+COUNT).Select(medLabNum => OpenPmsDentalBusiness.Crud.MedLabCrud.SelectOne(medLabNum)).ToList()
+					.Select(medLab => new ReadCase("MedLabNum "+medLab.MedLabNum,() => ShowMedLabs(new[] { MedLabs.GetOne(medLab.MedLabNum) }.Concat(MedLabs.GetForPatAndSpecimen(medLab.PatNum,medLab.SpecimenID,medLab.SpecimenIDFiller))))) };
 			yield return GetOrderTable();
+			yield return ByOwner<EhrLab>("EhrLabs.GetAllForPat","PatNum",x => EhrLabs.GetAllForPat(x),"");
+			yield return ByOwner<EhrLab>("EhrLabs.GetAllForPatInDateRange","PatNum",x => EhrLabs.GetAllForPatInDateRange(x,new DateTime(1900,1,1),DateTime.Today.AddDays(-10)),"");
+			yield return ByNumber<EhrLab>("EhrLabs.GetOne",x => EhrLabs.GetOne(x));
+			yield return GetLabOrders();
+			yield return GetLabByNumber();
+			yield return ByOwner<EhrLabImage>("EhrLabImages.Refresh","EhrLabNum",x => EhrLabImages.Refresh(x),"");
+			yield return ByOwner<EhrLabImage>("EhrLabImages.IsWaitingForImages","EhrLabNum",x => EhrLabImages.IsWaitingForImages(x) ? "waiting" : "not waiting","");
+			yield return ByOwner<EhrLabResult>("EhrLabResults.GetForLab","EhrLabNum",x => EhrLabResults.GetForLab(x),"");
+			yield return new ReadTrial("EhrLabResults.GetAllForPatient") { Covers=new[] { "EhrLabResults.GetAllForPatient" },Rights=new[] { EnumPermType.ChartModule },Operations=new[] { ApiRowTables.Get<EhrLabResult>().List! },
+				Cases=x => x.GetNums("SELECT PatNum FROM ehrlab WHERE PatNum!=0 GROUP BY PatNum ORDER BY COUNT(*) DESC,PatNum LIMIT "+COUNT).Append(999999999)
+					.Select(patNum => new ReadCase("PatNum "+patNum,() => EhrLabResults.GetAllForPatient(patNum)) { Rules=new ReadRules { TablesWithoutOrder=new[] { ReadResult.NAME } } }) };
+			yield return Whole<EhrCode>("EhrCodes.GetAllFromDb",("all",() => EhrCodes.GetAllFromDb()));
+			yield return Whole<Ucum>("Ucums, all, by code and by search",("all",() => Ucums.GetAll()),("the codes",() => Ucums.GetAllCodes().OrderBy(x => x,StringComparer.Ordinal).ToList()),("a",() => Rows(Ucums.GetByCode("a"))),
+				("A",() => Rows(Ucums.GetByCode("A"))),("none",() => Rows(Ucums.GetByCode("no such unit"))),("searched",() => Ucums.GetBySearchText("YEAR")),("searched by two words",() => Ucums.GetBySearchText("a time")));
+			yield return new ReadTrial("ReminderRules.GetRemindersForPatient") { Covers=new[] { "ReminderRules.GetRemindersForPatient" },Rights=new[] { EnumPermType.ChartModule },
+				Operations=new[] { ApiOperations.ListReminderRulesForPatient },
+				Cases=x => x.GetNums("SELECT PatNum FROM patient WHERE PatStatus=0 ORDER BY (SELECT COUNT(*) FROM disease WHERE disease.PatNum=patient.PatNum)+(SELECT COUNT(*) FROM medicationpat WHERE medicationpat.PatNum=patient.PatNum) DESC,"
+					+"PatNum LIMIT "+COUNT).Select(patNum => new ReadCase("PatNum "+patNum,() => ReminderRules.GetRemindersForPatient(Patients.GetPat(patNum))) { Rules=new ReadRules { TablesWithoutOrder=new[] { ReadResult.NAME } } }) };
 			yield return ByOwner<MedicalOrder>("MedicalOrders.GetLabsByDate","PatNum",x => MedicalOrders.GetLabsByDate(x,DateTime.Today.AddYears(-20),DateTime.Today),"");
 			yield return GetMedicationsByPat();
 			yield return new ReadTrial("LabResults.GetAllForPatient") { Covers=new[] { "LabResults.GetAllForPatient" },Rights=new[] { EnumPermType.ChartModule },
@@ -70,6 +96,39 @@ namespace ApiTrialTests.Reads {
 				Cases=x => x.GetNums("SELECT MIN(AllergyDefNum) FROM allergydef GROUP BY Description ORDER BY MIN(AllergyDefNum) LIMIT "+COUNT).Append(999999999)
 					.Select(num => new ReadCase("the name of AllergyDefNum "+num,() => Rows(AllergyDefs.GetByDescription((OpenPmsDentalBusiness.Crud.AllergyDefCrud.SelectOne(num)?.Description??"No such allergy").ToUpperInvariant()))) {
 						Rules=new ReadRules { ColumnsLeftOut=ApiRowTables.Get<AllergyDef>().NotServed.Keys.ToList() } }) };
+		}
+
+		private static ReadTrial GetLabOrders() {
+			return new ReadTrial(LAB_ORDERS) { Operations=new[] { ApiOperations.ListEhrLabs },Rights=new[] { EnumPermType.ChartModule },
+				Cases=x => x.GetNums("SELECT PatNum FROM ehrlab WHERE PatNum!=0 GROUP BY PatNum ORDER BY COUNT(*) DESC,PatNum LIMIT "+COUNT).Append(999999999).Select(patNum => new ReadCase("PatNum "+patNum,
+					() => ShowOrders(EhrLabs.GetAllForPat(patNum).Select(y => new EhrLabShown(y,y.ListEhrLabResults.Count))),
+					() => ShowOrders(EhrLabReads.ReadOrders(ClinicalCalls.Read<System.Text.Json.Nodes.JsonObject>(ApiOperations.ListEhrLabs,null,("PatNum",patNum.ToString())).Value!)))) };
+		}
+
+		///<summary>What the windows show of them; the report leaves out what they don't use (the message's own text).</summary>
+		private static List<string> ShowMedLabs(IEnumerable<OpenPmsDentalBusiness.MedLab> enumerableMedLabs) {
+			return enumerableMedLabs.Select(x => string.Join("|",x.MedLabNum,x.PatNum,x.ProvNum,x.SpecimenID,x.SpecimenIDFiller,x.ObsTestID,x.ObsTestDescript,x.ResultStatus,x.ActionCode,x.PatAccountNum,x.FileName,x.NotePat,x.NoteLab)).ToList();
+		}
+
+		private static List<string> ShowOrders(IEnumerable<EhrLabShown> enumerableOrders) {
+			return enumerableOrders.Select(x => string.Join("|",x.EhrLab.EhrLabNum,x.EhrLab.ResultDateTime,x.EhrLab.PlacerOrderNum,x.EhrLab.FillerOrderNum,x.EhrLab.UsiText,x.CountResults)).OrderBy(x => x,StringComparer.Ordinal).ToList();
+		}
+
+		///<summary>By the placer's number, by the filler's, by a number whose universal ID is another's, and without one.</summary>
+		private static ReadTrial GetLabByNumber() {
+			return new ReadTrial("EhrLabs.GetByGUID") { Covers=new[] { "EhrLabs.GetByGUID" },Operations=new[] { ApiOperations.ListEhrLabs },Rights=new[] { EnumPermType.ChartModule },
+				Cases=x => x.GetNums("SELECT EhrLabNum FROM ehrlab ORDER BY EhrLabNum DESC LIMIT "+COUNT).SelectMany(num => {
+					EhrLab ehrLab=OpenPmsDentalBusiness.Crud.EhrLabCrud.SelectOne(num);
+					return new[] { ("placer",ehrLab.PlacerOrderUniversalID,ehrLab.PlacerOrderNum),("filler",ehrLab.FillerOrderUniversalID,ehrLab.FillerOrderNum),("another's",ehrLab.PlacerOrderUniversalID+".9",ehrLab.PlacerOrderNum),
+						("no universal ID","",ehrLab.PlacerOrderNum) }.Select(y => new ReadCase("EhrLabNum "+num+", "+y.Item1,() => Rows(EhrLabs.GetByGUID(y.Item2,y.Item3))));
+				}) };
+		}
+
+		///<summary>A small table, whole.</summary>
+		private static ReadTrial Whole<T>(string name,params (string name,Func<object?> func)[] arrayCases) where T:TableBase {
+			ReadRules readRules=new ReadRules { TablesWithoutOrder=new[] { ReadResult.NAME },ColumnsLeftOut=ApiRowTables.Get<T>().NotServed.Keys.ToList() };
+			return new ReadTrial(name) { Covers=typeof(T)==typeof(Ucum) ? new[] { "Ucums.GetAll","Ucums.GetAllCodes","Ucums.GetByCode","Ucums.GetBySearchText" } : new[] { name },Operations=new[] { ApiRowTables.Get<T>().List! },
+				Cases=_ => arrayCases.Select(x => new ReadCase(x.name,x.func) { Rules=readRules }) };
 		}
 
 		private static List<T> Rows<T>(T? row) where T:TableBase {

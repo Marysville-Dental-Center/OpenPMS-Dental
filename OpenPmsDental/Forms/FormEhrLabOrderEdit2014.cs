@@ -465,11 +465,7 @@ namespace OpenPmsDental {
 
 		private void butViewParent_Click(object sender,EventArgs e) {
 			EhrLab ehrLabParent=null;
-			ehrLabParent=EhrLabs.GetByGUID(EhrLabCur.ParentPlacerOrderUniversalID,EhrLabCur.ParentPlacerOrderNum);
-			if(ehrLabParent==null) {
-				ehrLabParent=EhrLabs.GetByGUID(EhrLabCur.ParentFillerOrderUniversalID,EhrLabCur.ParentFillerOrderNum);
-			}
-			if(ehrLabParent==null) {
+			if(!ApiListWindow.TryRead(this,() => ehrLabParent=EhrLabs.GetParent(EhrLabCur)) || ehrLabParent==null) {
 				return;
 			}
 			using FormEhrLabOrderEdit2014 FormELOE=new FormEhrLabOrderEdit2014();

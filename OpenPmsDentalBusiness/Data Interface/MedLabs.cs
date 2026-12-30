@@ -16,6 +16,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<MedLab>(MethodBase.GetCurrentMethod(),medLabNum);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-EHR, part 6
+				return Api.Clinical.MedLabReportData.Read(medLabNum)?.MedLabs.Find(x => x.MedLabNum==medLabNum);
+			}
 			return Crud.MedLabCrud.SelectOne(medLabNum);
 		}
 
@@ -118,6 +121,9 @@ namespace OpenPmsDentalBusiness{
 		public static List<MedLab> GetForPatAndSpecimen(long patNum,string specimenID,string specimenIDFiller) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<MedLab>>(MethodBase.GetCurrentMethod(),patNum,specimenID,specimenIDFiller);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-EHR, part 6
+				return Api.Clinical.MedLabReads.ReadOfSpecimen(patNum,specimenID,specimenIDFiller);
 			}
 			string command="SELECT * FROM medlab WHERE PatNum="+POut.Long(patNum)+" "
 				+"AND SpecimenID='"+POut.String(specimenID)+"' "

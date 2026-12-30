@@ -831,6 +831,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<EhrLab>(MethodBase.GetCurrentMethod(),ehrLabNum);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-EHR, part 8
+				return Api.Rows.ApiRows.Get<EhrLab>(ehrLabNum);
+			}
 			return Crud.EhrLabCrud.SelectOne(ehrLabNum);
 		}
 
@@ -901,6 +904,12 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<EhrLab>(MethodBase.GetCurrentMethod(),root, extension);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-EHR, part 8
+				if(string.IsNullOrEmpty(root) || string.IsNullOrEmpty(extension)) {
+					return null;
+				}
+				return Api.Rows.ApiRows.List<EhrLab>(new Api.Rows.EhrLabFilter { OrderNumber=extension,OrderUniversalID=root }).OrderBy(x => x.EhrLabNum).FirstOrDefault();
+			}
 			//Both come from the lab's message.
 			string command="SELECT * FROM ehrlab WHERE (PlacerOrderNum='"+POut.String(extension)+"' AND PlacerOrderUniversalID='"+POut.String(root)+"' AND PlacerOrderNum!='' AND PlacerOrderUniversalID!='') "
 			+"OR (FillerOrderNum='"+POut.String(extension)+"' AND FillerOrderUniversalID='"+POut.String(root)+"' AND FillerOrderNum!='' AND FillerOrderUniversalID!='')";
@@ -911,6 +920,9 @@ namespace OpenPmsDentalBusiness{
 		public static List<EhrLab> GetAllForPat(long patNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<EhrLab>>(MethodBase.GetCurrentMethod(),patNum);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-EHR, part 8
+				return Api.Rows.ApiRows.List<EhrLab>(new Api.Rows.EhrLabFilter { PatNum=patNum }).OrderBy(x => x.EhrLabNum).ToList();
 			}
 			string command="SELECT * FROM ehrlab WHERE PatNum = "+POut.Long(patNum);
 			List<EhrLab> retVal=Crud.EhrLabCrud.SelectMany(command);
@@ -924,12 +936,27 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<EhrLab>>(MethodBase.GetCurrentMethod(),patNum,dateStart,dateEnd);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-EHR, part 8
+				string from=dateStart.ToString("yyyyMMdd",CultureInfo.InvariantCulture);
+				string to=dateEnd.ToString("yyyyMMdd",CultureInfo.InvariantCulture);
+				return GetAllForPat(patNum).FindAll(x => {
+					string date=x.ObservationDateTimeStart.Length>8 ? x.ObservationDateTimeStart.Substring(0,8) : x.ObservationDateTimeStart;
+					return string.CompareOrdinal(date,from)>=0 && string.CompareOrdinal(date,to)<=0;
+				});
+			}
 			string command="SELECT * FROM ehrlab WHERE PatNum = "+POut.Long(patNum)
 				+" AND LEFT(ObservationDateTimeStart,8) BETWEEN '"+POut.String(dateStart.ToString("yyyyMMdd",CultureInfo.InvariantCulture))+"'"
 				+" AND '"+POut.String(dateEnd.ToString("yyyyMMdd",CultureInfo.InvariantCulture))+"'";
 			List<EhrLab> retVal=Crud.EhrLabCrud.SelectMany(command);
 
 			return retVal;
+		}
+
+		///<summary>The order that this one is a part of, with every row it has; null when none is named or stored. Throws ApiException where it is read through the API.</summary>
+		public static EhrLab GetParent(EhrLab ehrLab) {
+			Meth.NoCheckMiddleTierRole();
+			EhrLab ehrLabParent=GetByGUID(ehrLab.ParentPlacerOrderUniversalID,ehrLab.ParentPlacerOrderNum)??GetByGUID(ehrLab.ParentFillerOrderUniversalID,ehrLab.ParentFillerOrderNum);
+			return ehrLabParent!=null && Api.Clinical.EhrLabReads.IsOn() ? Api.Clinical.LabSaves.GetWhole(ehrLabParent.EhrLabNum,out _) : ehrLabParent;
 		}
 
 		///<summary>Helper function to return a list of descriptions for the HL70203 enumeration.  First item in the list is blank.</summary>

@@ -193,6 +193,41 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("labelMessagePatient= hidden",listApi.Find(x => x.StartsWith("labelMessagePatient",StringComparison.Ordinal)));
 		}
 
+		///<summary>For who has only the patient and the specimen: the patient's list says which report it is.</summary>
+		[TestMethod]
+		public void OneOrder_AndTheOrdersOfASpecimen_AreTheSame() {
+			string ShowOrders(IEnumerable<MedLab> enumerableMedLabs) => string.Join(", ",enumerableMedLabs.Select(x => x.MedLabNum+" "+x.ObsTestDescript+" "+x.ListMedLabResults.Count));
+			string direct;
+			using(Rig rigDirect=new Rig(isApi:false)) {
+				direct=ShowOrders(MedLabs.GetForPatAndSpecimen(_patient.PatNum,"S1","F1"));
+				Assert.IsTrue(MedLabs.GetForPatAndSpecimen(_patient.PatNum,"S1","F1").Count>1);
+			}
+			using Rig rig=new Rig(isApi:true);
+			rig.Practice.DictLists[PathReport]=x => MakeReport();
+			rig.Practice.DictLists["/api/v1/medlabs/Orders"]=x => ListsPractice.MakePage(x,new List<JsonObject> { ScreenPractice.ToNode(new MedLabOrder { MedLabNum=_medLabNumFirst,PatNum=_patient.PatNum,SpecimenID="S1",SpecimenIDFiller="F1",
+				DateTimeReported=PracticeClock.ToApi(_dateTime),DateTimeEntered=PracticeClock.ToApi(_dateTime) }) });
+			Assert.AreEqual(direct,ShowOrders(MedLabs.GetForPatAndSpecimen(_patient.PatNum,"S1","F1")));
+			Assert.AreEqual("/medlabs/Orders?PatNum="+_patient.PatNum+"&Limit=1000&Offset=0\n/medlabs/"+_medLabNumFirst+"/Report",rig.TakeAsked());
+			Assert.AreEqual(0,MedLabs.GetForPatAndSpecimen(_patient.PatNum,"S1","another").Count);
+			Assert.AreEqual(_medLabNumFirst,MedLabs.GetOne(_medLabNumFirst).MedLabNum);
+		}
+
+		[TestMethod]
+		public void ThePrintedGrid_IsTheSame_FromOneQuestion() {
+			MedLab medLab=Crud.MedLabCrud.SelectOne(_medLabNumFirst);
+			List<string> Print() => OpenPmsDentalBusiness.SheetFramework.SheetDataTableUtil.GetDataTableForGridType(null,null,"MedLabResults",null,medLab).Rows.Cast<System.Data.DataRow>().Select(x => string.Join("|",x.ItemArray)).ToList();
+			List<string> listDirect;
+			using(Rig rigDirect=new Rig(isApi:false)) {
+				listDirect=Print();
+			}
+			Assert.IsTrue(listDirect.Count>1,string.Join("\n",listDirect));
+			using Rig rig=new Rig(isApi:true);
+			rig.Practice.DictLists[PathReport]=x => MakeReport();
+			List<string> listApi=Print();
+			CollectionAssert.AreEqual(listDirect,listApi,"Database:\n"+string.Join("\n",listDirect)+"\nAPI:\n"+string.Join("\n",listApi));
+			Assert.AreEqual("/medlabs/"+_medLabNumFirst+"/Report",rig.TakeAsked());
+		}
+
 		///<summary>The words are the window's own; whether something differs is the service's word: it knows the merged charts, and compares what this user is not shown.</summary>
 		[TestMethod]
 		public void WhoseTheMessageIs_IsTheServicesWord() {

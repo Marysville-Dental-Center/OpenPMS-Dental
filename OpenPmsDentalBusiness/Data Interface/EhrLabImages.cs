@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Data;
 using System.Reflection;
 using System.Text;
@@ -12,6 +13,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<EhrLabImage>>(MethodBase.GetCurrentMethod(),ehrLabNum);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-EHR, part 8
+				return Api.Rows.ApiRows.List<EhrLabImage>(new Api.Rows.EhrLabImageFilter { EhrLabNum=ehrLabNum }).Where(x => x.DocNum>0).OrderBy(x => x.EhrLabImageNum).ToList();
+			}
 			string command="SELECT * FROM ehrlabimage WHERE EhrLabNum = "+POut.Long(ehrLabNum)+" AND DocNum > 0";
 			return Crud.EhrLabImageCrud.SelectMany(command);
 		}
@@ -20,6 +24,9 @@ namespace OpenPmsDentalBusiness{
 		public static bool IsWaitingForImages(long ehrLabNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),ehrLabNum);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-EHR, part 8
+				return Api.Rows.ApiRows.List<EhrLabImage>(new Api.Rows.EhrLabImageFilter { EhrLabNum=ehrLabNum }).Any(x => x.DocNum==-1);
 			}
 			string command="SELECT * FROM ehrlabimage WHERE EhrLabNum = "+POut.Long(ehrLabNum)+" AND DocNum = -1";
 			return Crud.EhrLabImageCrud.SelectOne(command)!=null;
