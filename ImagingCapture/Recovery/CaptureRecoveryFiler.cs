@@ -12,6 +12,7 @@ using ImagingCapture.Settings;
 using ImagingDeviceManager.Capture;
 using ImagingDeviceManager.Config;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.ImagesArea;
 
 namespace ImagingCapture.Recovery {
@@ -123,6 +124,8 @@ namespace ImagingCapture.Recovery {
 	public sealed class CaptureRecoveryFiler {
 		private readonly CaptureRecoveryServices _services;
 		private readonly RadiographImport _radiographImport;
+		///<summary>A question that the filing of a waiting image depends on got no answer, because the OpenPMS API could not be reached: the image waits on (FileWaiting).</summary>
+		private bool _isApiAway;
 
 		public CaptureRecoveryFiler(CaptureRecoveryServices services) {
 			_services=services??throw new ArgumentNullException(nameof(services));
@@ -288,8 +291,18 @@ namespace ImagingCapture.Recovery {
 		///the image that was put there meanwhile. IsStillWaiting when the API cannot be reached yet. Any other refusal needs a person, and so does a 16-bit image that could
 		///only be filed as its 8-bit copy, which somebody has to see first. May run on any thread.</summary>
 		public CaptureFilingResult FileWaiting(CaptureFileEntry entry) {
+			_isApiAway=false;
+			CaptureFilingResult resultWaiting=FileWaitingNow(entry);
+			resultWaiting.IsStillWaiting|=_isApiAway && !resultWaiting.IsDone;
+			return resultWaiting;
+		}
+
+		private CaptureFilingResult FileWaitingNow(CaptureFileEntry entry) {
 			string error;
 			CaptureAssignPlan plan=PlanAssign(entry,0,out error);
+			if(_isApiAway) {//also when only the category for originals could not be read: it would be filed without its display image
+				return CaptureFilingResult.Refused(CaptureRecoveryAction.Assign,entry,error);
+			}
 			if(plan!=null && plan.Is8BitCopy) {
 				//Its slot is taken: perhaps by itself, when the answer to its save was lost.
 				Document document;
@@ -315,7 +328,7 @@ namespace ImagingCapture.Recovery {
 			}
 			string error;
 			CaptureAssignPlan plan=PlanAssign(entry,patNumSession,out error);
-			if(plan==null) {
+			if(plan==null || (isWaiting && _isApiAway)) {
 				return CaptureFilingResult.Refused(action,entry,error);
 			}
 			if(planConfirmed!=null && !IsSamePlan(plan,planConfirmed)) {
@@ -570,6 +583,7 @@ namespace ImagingCapture.Recovery {
 				return true;
 			}
 			catch(Exception ex) {
+				NoteIfAway(ex);
 				error="The patient's documents could not be read, so it cannot be checked that this capture was not filed already: "+ex.Message;
 				return false;
 			}
@@ -649,6 +663,7 @@ namespace ImagingCapture.Recovery {
 				});
 			}
 			catch(Exception ex) {
+				NoteIfAway(ex);
 				error="Whether this capture may be stored at its depth could not be checked, so nothing was planned: "+ex.Message;
 				Log(error+" File: "+entry.ImagePath);
 				return false;
@@ -685,9 +700,14 @@ namespace ImagingCapture.Recovery {
 				return rawCategory>0 && Store.IsCategoryValid(rawCategory) ? rawCategory : 0;
 			}
 			catch(Exception ex) {
+				NoteIfAway(ex);
 				Log("The category for 16-bit originals could not be read: "+ex.Message);
 				return 0;
 			}
+		}
+
+		private void NoteIfAway(Exception ex) {
+			_isApiAway|=ex is ApiException apiException && CaptureSaves.IsToWait(apiException);
 		}
 
 		///<summary>IMG-DISP-2 (design 4.6 "Recovery"): the display image read back beside the copy is untrusted again (the folder is writable by every

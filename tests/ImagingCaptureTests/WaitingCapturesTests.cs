@@ -429,6 +429,26 @@ namespace ImagingCapture.Tests {
 			}
 		}
 
+		///<summary>Whether a 16-bit image may be filed as it is, is asked of the API too. No answer to that is no refusal: it waits on, and is not left for staff.</summary>
+		[TestMethod]
+		public void A16BitImage_WhoseTestCaptureCannotBeRead_WaitsOn() {
+			FilingStore filingStore=new FilingStore();
+			using(RecoveryHarness harness=Kept(filingStore)) {
+				Dictionary<string,string> dictFields=RecoveryFiles.SessionFieldsWithDriver();
+				dictFields["EnableId"]="1";
+				dictFields[CaptureSidecarKeys.TakenByUserNum]=_userNum.ToString();
+				dictFields[CaptureSidecarKeys.Waiting]="1";
+				harness.Files.Quarantine16(dictFields,new DateTime(2026,10,31,10,0,1));
+				harness.Store.ExceptionSetupLogs=new ApiUnavailableException("getImagingDeviceSettings","The OpenPMS API cannot be reached.");
+				Assert.AreEqual(0,Send(harness).Count);
+				Assert.IsTrue(harness.Files.Store.ListQuarantine().Single().IsWaiting);
+				harness.Store.ExceptionSetupLogs=new InvalidOperationException("Another failure.");
+				Assert.IsFalse(Send(harness).Single().IsFiled,"Anything else needs a person.");
+				Assert.IsFalse(harness.Files.Store.ListQuarantine().Single().IsWaiting);
+				Assert.AreEqual(0,filingStore.ListKeysSent.Count);
+			}
+		}
+
 		///<summary>A redelivered image that nobody confirmed can go to the patient its old notes name, with Reassign: its patient was not known until then, so it comes from nobody,
 		///and the API does not take it for a move to the same patient.</summary>
 		[TestMethod]

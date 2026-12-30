@@ -101,7 +101,13 @@ namespace ImagingCapture.Tests {
 		///<summary>The Setup entries GetSetupLogEntries returns for their FKey: Capture settings saves and Test capture records.</summary>
 		public readonly List<SecurityLog> ListSetupLogs=new List<SecurityLog>();
 
+		///<summary>Not null: what GetSetupLogEntries throws.</summary>
+		public Exception ExceptionSetupLogs;
+
 		public List<SecurityLog> GetSetupLogEntries(long imagingDeviceNum) {
+			if(ExceptionSetupLogs!=null) {
+				throw ExceptionSetupLogs;
+			}
 			return ListSetupLogs.Where(x => x.FKey==imagingDeviceNum).ToList();
 		}
 
