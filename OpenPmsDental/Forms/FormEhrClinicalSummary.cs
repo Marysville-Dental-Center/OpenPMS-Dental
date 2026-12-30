@@ -201,7 +201,7 @@ namespace OpenPmsDental {
 				MessageBox.Show(ex.Message);
 				return;
 			}
-			using MsgBoxCopyPaste msgbox=new MsgBoxCopyPaste(ccd);
+			using MsgBoxCopyPaste msgbox=FormEhrSummaryOfCare.MakeXmlBox(ccd);
 			msgbox.ShowDialog();
 		}
 

@@ -186,6 +186,12 @@ namespace OpenPmsDentalBusiness.VendorDirect.Glidewell {
 		#endregion Request
 
 		#region Send and status
+		///<summary>The laboratory needs the birth date, also when whoever sends the lab case may not see it here. Null when there is no such patient.</summary>
+		public static Patient GetPatientToSend(long patNum) {
+			Meth.NoCheckMiddleTierRole();
+			return Api.PatientsArea.PatientRows.WithHiddenValues(Patients.GetPat(patNum),Api.PatientsArea.HiddenValuesFor.LabOrder);
+		}
+
 		///<summary>Sends the lab case to Glidewell with the chosen account, for the chosen scanner. Saves nothing unless Glidewell accepts it; then
 		///inserts the lab case's glidewellmsg row (request, response, status, VendorRxId, account, scanner). The lab case and its products must be
 		///saved first. glidewellClient null uses GlidewellClients.Current.</summary>
@@ -193,7 +199,7 @@ namespace OpenPmsDentalBusiness.VendorDirect.Glidewell {
 			Meth.NoCheckMiddleTierRole();
 			glidewellClient=glidewellClient??GlidewellClients.Current;
 			LabCase labCase=LabCases.GetOne(labCaseNum);
-			Patient patient=(labCase==null) ? null : Patients.GetPat(labCase.PatNum);
+			Patient patient=(labCase==null) ? null : GetPatientToSend(labCase.PatNum);
 			GlidewellAcct glidewellAcct=GlidewellAccts.GetOne(glidewellAcctNum);
 			GlidewellMsg glidewellMsgExisting=GlidewellMsgs.GetForLabCase(labCaseNum);
 			List<string> listProblems=GetSendProblems(labCase,patient,glidewellAcct,glidewellMsgExisting,glidewellClient);

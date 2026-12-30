@@ -29,7 +29,7 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 		Immunizations,
 		///<summary>A visit for an authority's observation of syndromes (ADT): both.</summary>
 		Visits,
-		///<summary>A laboratory order or result (ORU): the birth date.</summary>
+		///<summary>A laboratory order or result (ORU), and a lab case sent to a dental laboratory: the birth date.</summary>
 		LabOrder,
 		///<summary>Electronic prescriptions, by the program link of the service: the birth date.</summary>
 		Prescription,

@@ -201,6 +201,12 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(2015,patientLab.Birthdate.Year);
 			Assert.ThrowsExactly<ColumnNotKnownException>(() => patientLab.SSN,"a laboratory order has none");
 			Assert.IsFalse(patient.IsBirthdateTold,"the row itself is as it was");
+			//A lab case for a dental laboratory: whoever sends it may not see the birth date, and the laboratory gets it.
+			OpenPmsDentalBusiness.LabCase labCase=new OpenPmsDentalBusiness.LabCase { LabCaseNum=4,PatNum=_patNumChild,Instructions="" };
+			OpenPmsDentalBusiness.VendorDirect.Glidewell.GlidewellRegisterRequest glidewellRegisterRequest=OpenPmsDentalBusiness.VendorDirect.Glidewell.GlidewellLabCases.BuildRegisterRequest(labCase,
+				OpenPmsDentalBusiness.VendorDirect.Glidewell.GlidewellLabCases.GetPatientToSend(_patNumChild),new OpenPmsDentalBusiness.Provider { StateLicense="LIC1" },OpenPmsDentalBusiness.VendorDirect.Glidewell.GlidewellScanner.ITero,
+				new List<OpenPmsDentalBusiness.LabCaseProduct>());
+			Assert.AreEqual("2015-03-02",glidewellRegisterRequest.PatientDateOfBirth);
 			status=422;
 			Assert.AreEqual(422,Assert.Throws<ApiException>(() => PatientRows.WithHiddenValues(patient,HiddenValuesFor.Visits)).Status);
 		}

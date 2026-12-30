@@ -442,6 +442,11 @@ namespace OpenPmsDental {
 			}		
 		}
 
+		///<summary>PII-MASK: the box of Show XML has the document without what this user may not see; its Print has it whole.</summary>
+		public static MsgBoxCopyPaste MakeXmlBox(string ccd) {
+			return new MsgBoxCopyPaste(HealthRecordShown.GetXmlShown(ccd)) { TextPrint=ccd };
+		}
+
 		private void butShowXml_Click(object sender,EventArgs e) {
 			string ccd="";
 			try {
@@ -456,7 +461,7 @@ namespace OpenPmsDental {
 				MessageBox.Show(ex.Message);
 				return;
 			}
-			using MsgBoxCopyPaste msgbox=new MsgBoxCopyPaste(ccd);
+			using MsgBoxCopyPaste msgbox=FormEhrSummaryOfCare.MakeXmlBox(ccd);
 			msgbox.ShowDialog();
 		}
 

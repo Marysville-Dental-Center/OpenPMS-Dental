@@ -85,6 +85,26 @@ namespace OpenPmsDentalBusiness {
 			return xmlDocument.OuterXml;
 		}
 
+		///<summary>PII-MASK: a document's XML for a box of text, by the same rule as its window: in its own places and wherever the values stand. The same text for a user with both rights.</summary>
+		public static string GetXmlShown(string xml) {
+			return GetXmlShown(xml,IsBirthdateHidden(),IsSsnHidden());
+		}
+
+		public static string GetXmlShown(string xml,bool isBirthdateHidden,bool isSsnHidden) {
+			if(string.IsNullOrEmpty(xml) || (!isBirthdateHidden && !isSsnHidden)) {
+				return xml;
+			}
+			if(EhrStylesheetStarter.GetLimitError(xml)!=null) {
+				return GetTextShown(xml,isBirthdateHidden,isSsnHidden);
+			}
+			try {
+				return GetShown(xml,isBirthdateHidden,isSsnHidden);
+			}
+			catch(XmlException) {
+				return GetTextShown(xml,isBirthdateHidden,isSsnHidden);
+			}
+		}
+
 		///<summary>A document that is shown as its text alone, because it is too large, too deep or not well-formed: by pattern.</summary>
 		public static string GetTextShown(string text) {
 			return GetTextShown(text,IsBirthdateHidden(),IsSsnHidden());

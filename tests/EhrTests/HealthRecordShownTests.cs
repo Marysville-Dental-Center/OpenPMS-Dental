@@ -56,6 +56,33 @@ namespace EhrTests {
 			}
 		}
 
+		///<summary>Show XML in the three windows that make a document (it had both whole): the box goes by the same rule as the document's window, and none of them fills one itself.</summary>
+		[TestMethod]
+		public void ShowXml_HasNeither_InEveryWindowThatMakesADocument() {
+			foreach(string text in new[] { CDA,CCR,CDA.Replace("</ClinicalDocument>","") }) {
+				string shown=HealthRecordShown.GetXmlShown(text,isBirthdateHidden:true,isSsnHidden:true);
+				foreach(string value in new[] { "198403170000","1984-03-17","000451234" }) {
+					Assert.IsFalse(shown.Contains(value),value+" in "+shown);
+				}
+				Assert.AreSame(text,HealthRecordShown.GetXmlShown(text,isBirthdateHidden:false,isSsnHidden:false));
+			}
+			Assert.IsFalse(HealthRecordShown.GetXmlShown(CDA,isBirthdateHidden:true,isSsnHidden:true).Contains("19840317"),"Also where the date stands again: when the care began.");
+			string folder=System.IO.Path.Combine(FindRepoRoot(),"OpenPmsDental","Forms");
+			foreach(string file in new[] { "FormEhrClinicalSummary.cs","FormEhrElectronicCopy.cs","FormEhrSummaryOfCare.cs" }) {
+				string source=System.IO.File.ReadAllText(System.IO.Path.Combine(folder,file));
+				StringAssert.Contains(source,"FormEhrSummaryOfCare.MakeXmlBox(ccd)",file);
+				Assert.IsFalse(source.Contains("new MsgBoxCopyPaste(ccd)"),file);
+			}
+		}
+
+		private static string FindRepoRoot() {
+			string folder=System.AppContext.BaseDirectory;
+			while(!System.IO.File.Exists(System.IO.Path.Combine(folder,"CLAUDE.md"))) {
+				folder=System.IO.Path.GetDirectoryName(folder)??throw new AssertFailedException("The repository was not found.");
+			}
+			return folder;
+		}
+
 		///<summary>The page that the program's stylesheet makes of the recorded example: the patient's own date and number are nowhere in it.</summary>
 		[TestMethod]
 		public void ThePageOfACcd_HasNeither() {

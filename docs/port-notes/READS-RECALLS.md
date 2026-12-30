@@ -294,7 +294,7 @@ FAR is `Forms/FormArManager.cs`, FPS `Forms/FormPatientStatusTool.cs`, FPL `Form
 
 | | Today | With the answer |
 |---|---|---|
-| Birth date and address | in the row, only to say whether they will do | `IsAdult` and `HasAddress`; the names of the missing parts are not shown today either |
+| Birth date and address | in the row, only to say whether they will do | `IsAdult` and `HasAddress`; the names of the missing parts are not shown today either. The window asks the account itself (`PatAging.IsAdult`, `PatAging.HasAddress`), never the date or the address, which the list does not have |
 | Entries of the collection agency | all of an account's | the last one, the last that changed the status, the last suspension and the service of the last placement: all that the window uses |
 | Order | the database's | last name, first name, number |
 | "There are outstanding claims" before Send | every family and every claim is read, one question for each member (FAR, Send) | `HasUnreceivedClaim`, capitation claims included, as Send asks today. `HasInsPending` leaves them out and is for the filter |

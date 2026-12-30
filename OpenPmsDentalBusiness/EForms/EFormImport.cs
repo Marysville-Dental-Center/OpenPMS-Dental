@@ -327,7 +327,11 @@ namespace OpenPmsDentalBusiness {
 						if(dateBirth.Year<1880) {
 							break;//not a usable date
 						}
-						if(patient.Birthdate.Date!=dateBirth.Date) {
+						if(!patient.IsBirthdateTold) {//a user who may not see it: the OpenPMS API compares, and the stored date sent again is no change
+							listChanges.Add(dbLink+" taken from the form");
+							patient.Birthdate=dateBirth.Date;
+						}
+						else if(patient.Birthdate.Date!=dateBirth.Date) {
 							listChanges.Add(dbLink+" changed from '"+patient.Birthdate.ToShortDateString()+"' to '"+dateBirth.ToShortDateString()+"'");
 							patient.Birthdate=dateBirth.Date;
 						}
@@ -385,15 +389,15 @@ namespace OpenPmsDentalBusiness {
 						SetString(listChanges,dbLink,patient.Preferred,value,x => patient.Preferred=x);
 						break;
 					case "SSN":
-						if(Patients.IsSSNMasked(value,patient.SSN)) {
+						if(Patients.IsSSNMasked(value,patient.SsnShown)) {
 							break;//not answered: the form shows the number as a mask
 						}
 						string ssn=value;
 						if(CultureInfo.CurrentCulture.Name=="en-US") {
 							ssn=ssn.Replace("-","");//stored without dashes
 						}
-						if(patient.SSN!=ssn) {
-							listChanges.Add("SSN changed");//the number itself is not written to the audit trail
+						if(patient.IsSsnMasked || patient.SSN!=ssn) {//a masked one is compared by the OpenPMS API
+							listChanges.Add(patient.IsSsnMasked ? dbLink+" taken from the form" : "SSN changed");//the number itself is not written to the audit trail
 							patient.SSN=ssn;
 						}
 						break;

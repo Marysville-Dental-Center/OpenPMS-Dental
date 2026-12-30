@@ -162,5 +162,44 @@ namespace OpenPmsApi.Tests {
 			CollectionAssert.AreEqual(new long[] { 5,6,7 },PatientListCalls.GetReceivableAccounts(0).Select(x => x.PatNum).ToList());
 			Assert.AreEqual("/accountmodules/Receivables\n/accountmodules/Receivables?Offset=2",rig.TakeAsked());//without clinics no clinic is named
 		}
+
+		///<summary>The whole list as the window works with it: the API tells neither birth dates nor addresses, but whether they are good. The window looked for the date and the address, so that every account was
+		///marked as invalid and none could be sent.</summary>
+		[TestMethod]
+		public void Accounts_AreMarkedAndLeftOut_ByWhatTheApiSaysOfThem() {
+			using Rig rig=new Rig(isApi:true);
+			JsonObject MakeAccount(long patNum,bool isAdult,bool hasAddress) => new JsonObject { ["PatNum"]=patNum,["LName"]="Sample"+patNum,["FName"]="Bo",["MiddleI"]="",["Preferred"]="",["ClinicNum"]=null,["PriProv"]=_provNum,
+				["BillingType"]=_listPatients[0].BillingType,["Bal_0_30"]=10m,["Bal_31_60"]=20m,["Bal_61_90"]=30m,["BalOver90"]=40m,["BalTotal"]=100m,["InsEst"]=25.5m,["PayPlanDue"]=5m,["DateLastPay"]=null,["DateLastProc"]=null,
+				["DateBalBegan"]=null,["HasInsPending"]=false,["HasUnreceivedClaim"]=false,["HasUnsentProcs"]=false,["HasAddress"]=hasAddress,["IsAdult"]=isAdult,["LastTransType"]=null,["LastTransDateTime"]=null,
+				["LastStatusType"]=null,["LastStatusDateTime"]=null,["DateTimeSuspended"]=null,["ServiceType"]=null };
+			rig.Practice.DictLists[ACCOUNTS]=x => ListsPractice.MakePage(x,new List<JsonObject> { MakeAccount(5,true,true),MakeAccount(6,false,true),MakeAccount(7,true,false),MakeAccount(8,false,false),MakeAccount(9,true,true) },2);
+			InWindow(() => new FormArManager(),"SetFormText",form => {
+				WindowRig.Set(form,"_listClinics",new List<OpenPmsDentalBusiness.Clinic> { Clinics.GetPracticeAsClinicZero("Unassigned") });
+				WindowRig.Set(form,"_listProviders",Providers.GetDeepCopy(true));
+				foreach(string name in new[] { "comboProvsUnsent","comboBillTypes" }) {
+					OpenPmsDental.UI.ComboBox combo=WindowRig.Get<OpenPmsDental.UI.ComboBox>(form,name);
+					combo.IncludeAll=true;
+					combo.IsAllSelected=true;
+				}
+				WindowRig.Call(form,"RefreshAll");
+				OpenPmsDental.UI.ComboBox comboAge=WindowRig.Get<OpenPmsDental.UI.ComboBox>(form,"comboUnsentAccountAge");
+				comboAge.Items.Add("Any Balance");
+				comboAge.SelectedIndex=0;
+				WindowRig.CallThis(form,"FillGridUnsent",false);
+				List<PatAging> listPatAgings=WindowRig.Get<List<PatAging>>(form,"_listPatAgingUnsentAll");
+				List<GridRow> listGridRows=WindowRig.Get<GridOD>(form,"gridUnsent").ListGridRows.ToList();
+				Assert.AreEqual(5,listGridRows.Count);
+				System.Drawing.Color colorInvalid=System.Drawing.Color.FromArgb(255,255,230,234);
+				CollectionAssert.AreEqual(new long[] { 6,7,8 },listGridRows.Where(x => x.Cells.Any(y => y.ColorBackG==colorInvalid)).Select(x => listPatAgings[(int)x.Tag!].PatNum).ToList(),"Only these are marked.");
+				List<long> listPatNumsLeftOut=new List<long>();
+				CollectionAssert.AreEqual(new[] { "Invalid birthdate or under the age of 18","Bad address" },FormArManager.LeaveOutNotSendable(listPatAgings,listPatNumsLeftOut));
+				CollectionAssert.AreEqual(new long[] { 5,9 },listPatAgings.Select(x => x.PatNum).Except(listPatNumsLeftOut).ToList(),"These are sent.");
+				WindowRig.Get<OpenPmsDental.UI.CheckBox>(form,"checkExcludeBadAddress").Checked=true;
+				WindowRig.CallThis(form,"FillGridUnsent",false);
+				CollectionAssert.AreEqual(new long[] { 5,6,9 },WindowRig.Get<GridOD>(form,"gridUnsent").ListGridRows.Select(x => listPatAgings[(int)x.Tag!].PatNum).ToList(),"The box leaves out the bad addresses alone.");
+			});
+			string source=File.ReadAllText(Path.Combine(ApiAreaTests.FindRepoRoot(),"OpenPmsDental","Forms","FormArManager.cs"));
+			Assert.IsFalse(System.Text.RegularExpressions.Regex.IsMatch(source,@"\.(Birthdate|Address|Zip)\b"),"The account says it itself (IsAdult, HasAddress).");
+		}
 	}
 }

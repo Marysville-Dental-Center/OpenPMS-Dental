@@ -1016,9 +1016,7 @@ namespace OpenPmsDental {
 							continue;//skip any columns not defined here, as we did above when adding the columns
 					}
 				}
-				if(patAgeCur.Birthdate.Year<1880//invalid bday
-					|| patAgeCur.Birthdate>DateTime.Today.AddYears(-18)//under 18 years old
-					|| new[] { patAgeCur.Address,patAgeCur.City,patAgeCur.State,patAgeCur.Zip }.Any(x => string.IsNullOrWhiteSpace(x)))//missing address information
+				if(!patAgeCur.IsAdult() || !patAgeCur.HasAddress())//invalid bday, under 18 years old or missing address information
 				{
 					//color row light red/pink, using cell color so selecting row still shows color
 					row.Cells.OfType<GridCell>().ToList().ForEach(x => x.ColorBackG=Color.FromArgb(255,255,230,234));
@@ -1080,7 +1078,7 @@ namespace OpenPmsDental {
 					&& (dtLastPay.Date>=DateTime.Today.Date || pAge.DateLastPay.Date<dtLastPay.Date)
 					&& (listBillTypes.Count==0 || listBillTypes.Contains(pAge.BillingType))
 					&& (listProvNums.Count==0 || listProvNums.Contains(pAge.PriProv))
-					&& (!checkExcludeBadAddress.Checked || new[] { pAge.Address,pAge.City,pAge.State,pAge.Zip }.All(y => !string.IsNullOrWhiteSpace(y)))
+					&& (!checkExcludeBadAddress.Checked || pAge.HasAddress())
 					&& (!checkExcludeIfProcs.Checked || !pAge.HasUnsentProcs)
 					&& (!checkExcludeInsPending.Checked || !pAge.HasInsPending)
 					&& ( ((int)accountAge < 4 && pAge.BalOver90 > 0.005)//if Any, Over30, Over60 or Over90 are selected, check BalOver90
@@ -1142,10 +1140,10 @@ namespace OpenPmsDental {
 				}
 				PatAging pAgeCur=_listPatAgingUnsentAll[(int)pAgeIndex];
 				List<string> listErrors=new List<string>();
-				if(pAgeCur.Birthdate.Year<1880 || pAgeCur.Birthdate>DateTime.Today.AddYears(-18)) {
+				if(!pAgeCur.IsAdult()) {
 					listErrors.Add(Lan.g(this,"Birthdate"));
 				}
-				if(new[] { pAgeCur.Address,pAgeCur.City,pAgeCur.State,pAgeCur.Zip }.Any(x => string.IsNullOrWhiteSpace(x))) {
+				if(!pAgeCur.HasAddress()) {
 					listErrors.Add(Lan.g(this,"Address"));
 				}
 				if(listErrors.Count==0) {
@@ -1313,6 +1311,23 @@ namespace OpenPmsDental {
 			FillGrids();
 		}
 
+		///<summary>The accounts that the agency does not take, by the birth date and the address, go into listPatNumsLeftOut. Returns what is wrong, in words. Both are asked of the account itself (PatAging): the list that
+		///comes through the OpenPMS API has neither the date nor the address, and says whether they are good.</summary>
+		public static List<string> LeaveOutNotSendable(List<PatAging> listPatAging,List<long> listPatNumsLeftOut) {
+			List<string> listErrorMsgs=new List<string>();
+			List<long> listPatNumsBadBday=listPatAging.FindAll(x => !listPatNumsLeftOut.Contains(x.PatNum) && !x.IsAdult()).Select(x => x.PatNum).ToList();
+			if(listPatNumsBadBday.Count>0) {
+				listErrorMsgs.Add(Lan.g("FormArManager","Invalid birthdate or under the age of 18"));
+				listPatNumsLeftOut.AddRange(listPatNumsBadBday);
+			}
+			List<long> listPatNumsBadAddress=listPatAging.FindAll(x => !listPatNumsLeftOut.Contains(x.PatNum) && !x.HasAddress()).Select(x => x.PatNum).ToList();
+			if(listPatNumsBadAddress.Count>0) {
+				listErrorMsgs.Add(Lan.g("FormArManager","Bad address"));
+				listPatNumsLeftOut.AddRange(listPatNumsBadAddress);
+			}
+			return listErrorMsgs;
+		}
+
 		private void butSend_Click(object sender,EventArgs e) {
 			#region Get and Validate Data
 			if(!Security.IsAuthorized(EnumPermType.Billing)) {
@@ -1408,22 +1423,7 @@ namespace OpenPmsDental {
 			}
 			#endregion Validate Selected Pats and Service Type
 			#region Validate Birthdate and Address
-			List<string> listErrorMsgs=new List<string>();
-			List<long> listPatNumsBadBday=listPatAging
-				.FindAll(x => !listPatNumsToReselect.Contains(x.PatNum) && (x.Birthdate.Year<1880 || x.Birthdate>DateTime.Today.AddYears(-18)))
-				.Select(x => x.PatNum).ToList();
-			if(listPatNumsBadBday.Count>0) {
-				listErrorMsgs.Add(Lan.g(this,"Invalid birthdate or under the age of 18"));
-				listPatNumsToReselect.AddRange(listPatNumsBadBday);
-			}
-			List<long> listPatNumsBadAddress=listPatAging
-				.FindAll(x => !listPatNumsToReselect.Contains(x.PatNum)
-					&& new[] { x.Address,x.City,x.State,x.Zip }.Any(y => string.IsNullOrEmpty(y)))
-				.Select(x => x.PatNum).ToList();
-			if(listPatNumsBadAddress.Count>0) {
-				listErrorMsgs.Add(Lan.g(this,"Bad address"));
-				listPatNumsToReselect.AddRange(listPatNumsBadAddress);
-			}
+			List<string> listErrorMsgs=LeaveOutNotSendable(listPatAging,listPatNumsToReselect);
 			if(listErrorMsgs.Count>0) {
 				Cursor=Cursors.Default;
 				msgTxt=Lan.g(this,"One or more of the selected guarantors has the following error(s) and will not be sent to TSI")+":\r\n\r\n"
@@ -2072,9 +2072,7 @@ namespace OpenPmsDental {
 							continue;//skip any columns not defined here, as we did above when adding the columns
 					}
 				}
-				if(patAgeCur.Birthdate.Year<1880//invalid bday
-					|| patAgeCur.Birthdate>DateTime.Today.AddYears(-18)//under 18 years old
-					|| new[] { patAgeCur.Address,patAgeCur.City,patAgeCur.State,patAgeCur.Zip }.Any(x => string.IsNullOrWhiteSpace(x)))//missing address information
+				if(!patAgeCur.IsAdult() || !patAgeCur.HasAddress())//invalid bday, under 18 years old or missing address information
 				{
 					//color row light red/pink, using cell color so selecting row still shows color
 					row.Cells.OfType<GridCell>().ToList().ForEach(x => x.ColorBackG=Color.FromArgb(255,255,230,234));
@@ -2131,7 +2129,7 @@ namespace OpenPmsDental {
 				if(Math.Round(pAge.AmountDue,3) >= minBalance
 					&& (dtLastPay.Date>=DateTime.Today.Date || pAge.DateLastPay.Date<dtLastPay.Date)
 					&& (listProvNums.Count==0 || listProvNums.Contains(pAge.PriProv))
-					&& (!checkExcludedExcludeBadAddress.Checked || new[] { pAge.Address,pAge.City,pAge.State,pAge.Zip }.All(y => !string.IsNullOrWhiteSpace(y)))
+					&& (!checkExcludedExcludeBadAddress.Checked || pAge.HasAddress())
 					&& (!checkExcludedExcludeIfProcs.Checked || !pAge.HasUnsentProcs)
 					&& (!checkExcludedExcludeInsPending.Checked || !pAge.HasInsPending)
 					&& ( ((int)accountAge < 4 && pAge.BalOver90 > 0.005)//if Any, Over30, Over60 or Over90 are selected, check BalOver90

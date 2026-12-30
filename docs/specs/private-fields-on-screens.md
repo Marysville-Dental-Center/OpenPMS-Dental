@@ -47,7 +47,7 @@ Raw Message, Send Claims' history, eligibility, the HL7 windows and a collection
 
 ## 2b. A clinical document
 
-A CCD or CCR opens in a window of its own (`FormEhrSummaryOfCare.DisplayCCD`, for a document that was received and for one that the program makes). For a user without the right it is shown without the birth date or the Social Security number (`HealthRecordShown`): in the places that the document has for them, where the page says "Masked", and wherever the same values stand in its texts and in Show XML. One that is too large or not well-formed is shown as text and masked by pattern.
+A CCD or CCR opens in a window of its own (`FormEhrSummaryOfCare.DisplayCCD`, for a document that was received and for one that the program makes). For a user without the right it is shown without the birth date or the Social Security number (`HealthRecordShown`): in the places that the document has for them, where the page says "Masked", and wherever the same values stand in its texts and in Show XML, there and in the three windows that make a document (`FormEhrSummaryOfCare.MakeXmlBox`). One that is too large or not well-formed is shown as text and masked by pattern.
 **Print** (and Ctrl+P) prints the whole page, from a browser that no window shows. What is stored, e-mailed or saved as a file is whole, and the reconcile buttons read the document itself.
 
 ## 2c. The texts on a mount and on an image

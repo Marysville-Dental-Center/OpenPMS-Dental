@@ -288,6 +288,39 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("EFormAuto",(string?)_kit.GetBody()["Source"]);
 		}
 
+		///<summary>Whoever saves the form may not see the birth date and the Social Security number, so the patient comes without them. The program ended with an error after the form was saved, and nothing of it was
+		///ever imported. The form's own two go to the API, which compares them; a mask on the form says nothing.</summary>
+		[TestMethod]
+		[DataRow(false)]
+		[DataRow(true)]
+		public void AutoImport_ByAUserWhoMayNotSeeTheTwo_SendsWhatTheFormHas(bool isMaskOnForm) {
+			List<JsonObject> listBodies=_kit.Serve(ApiOperations.ImportPatientForm,Imported());
+			_kit.Lists.Documents["/patients/10"].Remove(nameof(Patient.Birthdate));
+			_kit.Lists.Documents["/patients/10"][nameof(Patient.SSN)]="xxxxx1234";
+			ApiRouting.FuncIsReadRoutedOverride=x => x==ApiArea.Patients;
+			try {
+				Patient patientOld=Patients.GetPat(10);
+				Assert.IsTrue(!patientOld.IsBirthdateTold && patientOld.IsSsnMasked);
+				Patient patient=patientOld.Copy();
+				EFormField MakeField(string dbLink,string value,EnumEFormFieldType enumEFormFieldType=EnumEFormFieldType.TextField) => new EFormField { FieldType=enumEFormFieldType,DbLink=dbLink,ValueString=value,AutoImport=true };
+				List<string> listChanges=EFormImport.ApplyPatientFields(new List<EFormField> { MakeField("Birthdate",isMaskOnForm ? "xx/xx/xxxx" : "10/12/1984",EnumEFormFieldType.DateField),
+					MakeField("SSN",isMaskOnForm ? "xxx-xx-1234" : "000-45-1234"),MakeField("WirelessPhone","(555)555-0177") },patient,_patientNote);
+				Assert.IsFalse(string.Join("\n",listChanges).Contains("1984") || string.Join("\n",listChanges).Contains("1234"),"Neither is written into a line.");
+				List<string> listNotImported=new List<string>();
+				EFormImport.ImportPatientRouted(new EForm { EFormNum=31 },patient,patientOld,_patientNote,_patientNoteOld,listChanges,null,listNotImported);
+				Assert.AreEqual("",string.Join("\n",listNotImported));
+				JsonObject jsonObjectPatient=listBodies.Single()["Patient"]!.AsObject();
+				Assert.AreEqual("(555)555-0177",(string?)jsonObjectPatient["WirelessPhone"]);
+				Assert.AreEqual(isMaskOnForm ? "WirelessPhone" : "Birthdate,SSN,WirelessPhone",string.Join(",",jsonObjectPatient.Select(x => x.Key).OrderBy(x => x,StringComparer.Ordinal)));
+				if(!isMaskOnForm) {
+					Assert.AreEqual("1984-10-12 000451234",(string?)jsonObjectPatient["Birthdate"]+" "+(string?)jsonObjectPatient["SSN"]);
+				}
+			}
+			finally {
+				ApiRouting.FuncIsReadRoutedOverride=null;
+			}
+		}
+
 		[TestMethod]
 		public void AutoImport_ARefusal_IsALineOfWhatWasNotImported() {
 			_kit.Serve(ApiOperations.ImportPatientForm,Imported());

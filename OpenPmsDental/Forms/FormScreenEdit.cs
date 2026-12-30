@@ -71,7 +71,10 @@ namespace OpenPmsDental{
 			SetCheckState(checkExistingSealants,ScreenCur.ExistingSealants);
 			SetCheckState(checkMissingAllTeeth,ScreenCur.MissingAllTeeth);
 			if(ScreenPatCur!=null) {
-				_patientFieldBoxBirthdate.Set(PatientFieldShown.Birthdate(ScreenPatCur.PatNum,ScreenCur.Birthdate,OpenPmsDentalBusiness.Api.PatientsArea.PatientImports.FieldViewPlace.ScreeningEdit));
+				//One that the OpenPMS API left out is there, and shows as its mask: an empty box would take another date in its place.
+				_patientFieldBoxBirthdate.Set(OpenPmsDentalBusiness.Api.Rows.ApiLeftOut.IsNotKnown(ScreenCur,nameof(ScreenCur.Birthdate))
+					? PatientFieldShown.BirthdateLeftOut(ScreenPatCur.PatNum,OpenPmsDentalBusiness.Api.PatientsArea.PatientImports.FieldViewPlace.ScreeningEdit)
+					: PatientFieldShown.Birthdate(ScreenPatCur.PatNum,ScreenCur.Birthdate,OpenPmsDentalBusiness.Api.PatientsArea.PatientImports.FieldViewPlace.ScreeningEdit));
 			}
 			else if(ScreenCur.Birthdate.Year<1880) {
 				textBirthdate.Text="";

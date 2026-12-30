@@ -226,6 +226,24 @@ namespace BPROCTests {
 			Assert.AreEqual(Patients.DateToAge(_patient.Birthdate),screenSaved.Age,"The age is still made from the date.");
 		}
 
+		///<summary>The OpenPMS API can leave the birth date out: the box has the mask, not nothing, so that no other date is typed in its place, and Save changes nothing of it.</summary>
+		[TestMethod]
+		public void EditScreening_WithoutTheBirthDate_ShowsAMask() {
+			SignInWithoutTheRights();
+			ScreenGroup screenGroup=new ScreenGroup { Description="Sample school 2",SGDate=DateTime.Today,ProvName="",County="",GradeSchool="" };
+			ScreenGroups.Insert(screenGroup);
+			OpenPmsDentalBusiness.Screen screen=new OpenPmsDentalBusiness.Screen { ScreenGroupNum=screenGroup.ScreenGroupNum,ScreenGroupOrder=1,Comments="" };
+			typeof(TableBase).GetMethod("SetColumnsNotKnown",FLAGS)!.Invoke(screen,new object[] { new[] { nameof(screen.Birthdate) } });
+			WindowRig.Run(() => {
+				using FormScreenEdit formScreenEdit=new FormScreenEdit { ScreenGroupCur=screenGroup,ScreenCur=screen,ScreenPatCur=new ScreenPat { PatNum=_patient.PatNum } };
+				Assert.AreNotEqual(IntPtr.Zero,formScreenEdit.Handle);
+				WindowRig.Call(formScreenEdit,"FormScreenEdit_Load");
+				TextBoxBase textBirthdate=WindowRig.Get<TextBoxBase>(formScreenEdit,"textBirthdate");
+				Assert.AreEqual(Patients.GetBirthdateMask(),textBirthdate.Text);
+				Assert.IsTrue(textBirthdate.ReadOnly);
+			});
+		}
+
 		///<summary>The window reads its box back into the patient it was given.</summary>
 		[TestMethod]
 		public void Infobutton_WithAMask_KeepsThePatientsBirthDate() {
@@ -721,6 +739,19 @@ namespace BPROCTests {
 			}
 		}
 		#endregion The payer's messages (ERA)
+
+		///<summary>Show XML of a document that the program makes: the box without the two, its Print with them.</summary>
+		[TestMethod]
+		public void ShowXml_OfAMadeDocument_HidesBoth_AndPrintsThem() {
+			SignInWithoutTheRights();
+			const string XML="<ClinicalDocument xmlns=\"urn:hl7-org:v3\"><recordTarget><patientRole><id extension=\"000451234\" root=\"2.16.840.1.113883.4.1\"/><patient><birthTime value=\"19840317\"/></patient></patientRole></recordTarget></ClinicalDocument>";
+			WindowRig.Run(() => {
+				using CodeBase.MsgBoxCopyPaste msgBoxCopyPaste=FormEhrSummaryOfCare.MakeXmlBox(XML);
+				Assert.IsFalse(msgBoxCopyPaste.textMain.Text.Contains("000451234") || msgBoxCopyPaste.textMain.Text.Contains("19840317"),msgBoxCopyPaste.textMain.Text);
+				StringAssert.Contains(msgBoxCopyPaste.textMain.Text,"nullFlavor=\"MSK\"");
+				Assert.AreEqual(XML,msgBoxCopyPaste.TextPrint);
+			});
+		}
 
 		#region Audit Trail
 		///<summary>Each wording the program and the OpenPMS API write.</summary>
