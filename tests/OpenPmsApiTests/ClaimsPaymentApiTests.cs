@@ -692,6 +692,29 @@ namespace OpenPmsApi.Tests {
 			Assert.IsNull(GetSent(listOneUnknown,systemCapabilitiesNew),"A list without one of the rows would look as if somebody else had added it.");
 		}
 
+		///<summary>Batch and This Claim Only with the claim's rows, the answer lost, and Yes to "Try it once more now?": the rows go again too, in the same request with the same key. It ended in an error of the program.</summary>
+		[TestMethod]
+		public void AnswerLost_TheBatchWithItsRows_GoesOnceMore() {
+			for(int i=0;i<2;i++) {
+				Fake.Answer("createClaimPaymentBatch",call => new FakeAnswer { IsAbort=true });
+			}
+			Fake.AnswerJson("createClaimPaymentBatch",new ClaimPayment { ClaimPaymentNum=90,CheckAmt=600 });
+			int countAsked=0;
+			B.ClaimPayment? claimPayment=B.ClaimsPaymentRouted.CreateFinalizePayment(81,true,null,x => new B.ClaimPayment { ClaimPaymentNum=x },out string errorText,listClaimProcsShown:MakeClaimProcsRead(),
+				funcGetCapabilities:() => MakeCapabilities("/claimpayments","BatchClaimProcs"),funcAskAgain:x => {
+					countAsked++;
+					return true;
+				});
+			Assert.AreEqual("",errorText);
+			Assert.AreEqual(1,countAsked);
+			Assert.AreEqual(90L,claimPayment!.ClaimPaymentNum);
+			Assert.AreEqual(600d,claimPayment.CheckAmt);
+			List<FakeClaimsApi.Call> listCalls=Fake.Calls.Where(x => x.OperationId=="createClaimPaymentBatch").ToList();
+			Assert.AreEqual(3,listCalls.Count);
+			Assert.AreEqual(1,listCalls.Select(x => x.IdempotencyKey+x.Body).Distinct().Count());
+			Assert.IsTrue(listCalls[0].BodyJson!["ClaimProcs"]!.AsArray().Count>0);
+		}
+
 		[TestMethod]
 		public void AChangeOnAnotherComputer_TheReasonIsShown_ADetailForTheProgramIsNot() {
 			const string reason="There are no insurance payments to attach.";

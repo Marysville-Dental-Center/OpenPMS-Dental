@@ -48,6 +48,9 @@ namespace BPAYTests {
 			_transport=ApiTestKit.CreateTransport(_server.Address,new List<string>());
 			Api.ApiSession apiSession=Api.ApiSession.Open(_transport,TimeProvider.System,Security.CurUser.UserNum,Api.ApiAuthMethod.Password,"WORKSTATION-1",null);
 			Api.ApiClaims.FuncGetSessionOverride=() => apiSession;
+			//Batch sends the claim's rows with it, as in the program
+			ClaimsPaymentRouted.FuncGetCapabilitiesOverride=() => new Api.SystemCapabilities { Parts=new List<Api.SystemPart> { new Api.SystemPart { Enabled=true,
+				Resources=new List<Api.SystemPartResourcesItem> { new Api.SystemPartResourcesItem { Path="/claimpayments",Features=new List<string> { "BatchClaimProcs" } } } } } };
 			Api.ApiRouting.FuncIsRoutedOverride=x => x==Api.ApiArea.Claims;
 			Claims.Answer("getClaim",call => FakeClaimsApi.Json(200,new Api.Claim { ClaimNum=_claimNum },GetVersion()));
 			Claims.Answer("getClaimProc",call => FakeClaimsApi.Json(200,ReadRow(NumIn(call.Path)),"\"1\""));
@@ -176,6 +179,7 @@ namespace BPAYTests {
 		public void Dispose() {
 			Api.ApiRouting.FuncIsRoutedOverride=_funcRoutedWas;
 			Api.ApiClaims.FuncGetSessionOverride=null;
+			ClaimsPaymentRouted.FuncGetCapabilitiesOverride=null;
 			_transport.Dispose();
 			_server.Dispose();
 			ApiTestKit.AssemblyCleanup();
@@ -466,6 +470,8 @@ namespace BPAYTests {
 			_claimServer.OperationToLose="createClaimPaymentBatch";//the claim is saved before it
 			long claimPaymentNumOpened=0;
 			int countChecksListed=0;
+			string amountOpened="";
+			bool canBeSaved=false;
 			List<string> listMessages=Rig.Run(() => {
 				FormClaimEdit formClaimEdit=Open();
 				Rig.WithOpen(formClaimEdit,() => {
@@ -475,12 +481,19 @@ namespace BPAYTests {
 			},text => text.Contains(ASKED,StringComparison.Ordinal) ? isTryAgain ? DialogResult.Yes : DialogResult.No : text.Contains("Some of the items",StringComparison.Ordinal) ? DialogResult.OK : (DialogResult?)null,form => {
 				if(form is FormClaimPayEdit formClaimPayEdit) {
 					claimPaymentNumOpened=formClaimPayEdit.ClaimPaymentCur.ClaimPaymentNum;
+					amountOpened=Rig.Get<Control>(form,"textAmount").Text;
+					canBeSaved=Rig.Get<Control>(form,"butSave").Enabled && Rig.Get<Control>(form,"textCheckNum").Enabled && Rig.Get<Control>(form,"comboPayType").Enabled;
 				}
 				return false;
 			});
 			string messages=string.Join(" | ",listMessages);
 			Assert.AreEqual(1,_claimServer.CallsOf("createClaimPaymentBatch").Select(x => x.IdempotencyKey).Distinct().Count(),messages);
 			Assert.AreEqual(isTryAgain,claimPaymentNumOpened>0,messages);
+			Assert.IsTrue(_claimServer.CallsOf("createClaimPaymentBatch").All(x => x.BodyJson!["ClaimProcs"]?.AsArray().Count==2),"With the claim's rows, as the program sends it.");
+			if(isTryAgain) {
+				Assert.AreEqual("300.00",amountOpened,"The check's window opens as after an ordinary answer.");
+				Assert.IsTrue(canBeSaved);
+			}
 			Assert.AreEqual(!isTryAgain,messages.Contains("may be there already, marked as partial",StringComparison.Ordinal),messages);
 			if(!isTryAgain) {
 				Assert.AreEqual(1,countChecksListed,"It is in the claim's list of payments: "+messages);

@@ -168,7 +168,7 @@ namespace OpenPmsDentalBusiness.Api {
 				FinalizeClaimNum=finalizeClaimNum,ThisClaimOnly=isThisClaimOnly ? true : (bool?)null,ClinicNum=clinicNum,
 				Source=string.IsNullOrEmpty(source) ? null : source },ApiJson.Options)!;
 			if(jsonArrayClaimProcs!=null) {
-				body["ClaimProcs"]=jsonArrayClaimProcs;
+				body["ClaimProcs"]=jsonArrayClaimProcs.DeepClone();//sent again after a lost answer, it is put into a body once more
 			}
 			return SaveMoney<ClaimPayment>(saved??new object(),ApiOperations.CreateClaimPaymentBatch,null,body,funcIsThere:x => IsClaimPaymentThere(x.ClaimPaymentNum))!.Value ?? new ClaimPayment();
 		}

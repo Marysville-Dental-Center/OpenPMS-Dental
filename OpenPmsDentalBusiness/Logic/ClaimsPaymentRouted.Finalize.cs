@@ -22,6 +22,9 @@ namespace OpenPmsDentalBusiness {
 			return systemCapabilities!=null && ApiRouting.IsFeatureServed(systemCapabilities,"/claimpayments",FEATURE_BATCH_CLAIM_PROCS);
 		}
 
+		///<summary>Tests only: what the API offers, in place of the sign-in's session.</summary>
+		public static Func<SystemCapabilities?>? FuncGetCapabilitiesOverride { get; set; }
+
 		///<summary>createClaimPaymentBatch's ClaimProcs: every row with the time the window knows it by. Null when there is none, or when the window does not know one of them (ClaimProcsSeen): a list
 		///that lacks a row would look as if somebody else had added it.</summary>
 		private static JsonArray? MakeBatchClaimProcs(IReadOnlyList<ClaimProc>? listClaimProcsShown) {
@@ -48,7 +51,7 @@ namespace OpenPmsDentalBusiness {
 			Api.ClaimPayment claimPaymentApi;
 			try {
 				JsonArray? jsonArrayClaimProcs=MakeBatchClaimProcs(listClaimProcsShown);
-				if(jsonArrayClaimProcs!=null && !IsBatchClaimProcsServed((funcGetCapabilities??ApiConnection.GetCapabilities)())) {
+				if(jsonArrayClaimProcs!=null && !IsBatchClaimProcsServed((funcGetCapabilities??FuncGetCapabilitiesOverride??ApiConnection.GetCapabilities)())) {
 					jsonArrayClaimProcs=null;
 				}
 				object saved=new object();
