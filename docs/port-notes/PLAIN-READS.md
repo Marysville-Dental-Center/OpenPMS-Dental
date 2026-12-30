@@ -90,6 +90,7 @@ The API's list has no deleted patients unless they are asked for. Whoever is mis
 | `Patients.GetGuarantorsForPatNums` | `listPatients` by numbers | each guarantor once, for aging after an insurance payment |
 | `ClaimProcs.GetClaimWriteOffTotal` | `listClaimProcs` of the claim | received and supplemental rows of the procedure; for a payment that is typed the claim's rows are read once (`ClaimPayEntry.GetRowsError`) |
 | `ClaimProcs.Refresh`, `GetPatientData`, `GetForProcs`, `RefreshForProcs`, `RefreshForClaims` | `listClaimProcs` by patients, by procedures and statuses, by claims | a patient's by the claim's lines, the others by number |
+| `OrthoProcLinks`: every reader but `GetAll`; `OrthoCases.GetManyForPats`, `GetActiveForPat`, `GetActiveForPats` | `listOrthoProcLinks` by cases or by one procedure, `listOrthoCases` by patients | several procedures are found by their patients' cases: three questions at most |
 | `Appointments.GetOneApt`, `GetMultApts`, `GetForPat`, `GetPatientData` | `getAppointment`, `listAppointments` | a patient's by time, without one on the unscheduled list that never had a time |
 | `Appointments.GetAppointmentsForPat`, `GetFutureSchedApts`, `GetTodaysApptsForPat`, `GetUnschedApptsForPat`, `GetAppointmentsForProcs`, `HasOutstandingAppts` | `listAppointments` by patients, status and days, or by numbers | by time; now and today are the server's |
 | `Procedures.AreAnyComplete` | `listProcedures` by patient | a broken or canceled visit does not count |
@@ -153,6 +154,7 @@ The number 0 is what a row has that belongs to none. It is never asked for.
 | `Patients.GetPatientSpecialtyDef` | `listDefLinks` by the patient | |
 | `Procedures.GetProcsByStatusForPat` | `listProcedures` by patient | those of the statuses, by date |
 | `Counties.DoesExist` | the list in memory | |
+| `Cdcrecs.GetAll`, for Edit Race and Ethnicity | `listCdcrecs` | sorted by the window |
 | `PayorTypes.GetPatientData`, `GetCurrentType` | `listPayorTypes` by patient | by their first day |
 | `PatRestrictions.GetAllForPat`, `GetPatientData`, `IsRestricted` | `listPatRestrictions` by patient | |
 | `PatFields.GetPatField` | `getPatField` | |
@@ -260,7 +262,8 @@ The operations ask these rights, any one of which is enough. A user without them
 | `listInsPendings` | Family module |
 | `listAllergies`, `listDiseases`, `listMedicationPats` | Chart or Family module |
 | `listToothInitials`, `listOrthoCharts`, `listOrthoChartRows`, `listOrthoHardwares`, `getChartModule` | Chart module |
-| `listOrthoCases` | Account or Chart module |
+| `listOrthoCases`, `listOrthoProcLinks` | Account or Chart module |
+| `listCdcrecs` | none |
 | `listPatFields` | Family, Appointments or Chart module |
 
 ## Tests
@@ -279,5 +282,6 @@ The operations ask these rights, any one of which is enough. A user without them
 | The dates of the sheets after a refusal; a patient's sheets of today | `DocumentsRouteTests.TheDatesOfTheSheets_...`, `SheetRowsTests` in `tests/OpenPmsApiTests` |
 | The newest note, many notes in one question, deleted procedures, the order of each list | `tests/OpenPmsApiTests/ProcedureRowsTests.cs` |
 | An enrollment file's members: one question for a file, in parts for a long one, once more at Import, an answer without matches is refused | `tests/OpenPmsApiTests/MemberMatchesTests.cs` |
+| Ortho cases and their procedures: the questions counted, several procedures of several patients | `tests/OpenPmsApiTests/OrthoRowsTests.cs` |
 | `PatientData`: the questions counted, what stands on procedures in one, the history of the benefits, appointments that would be empty | `tests/OpenPmsApiTests/PatientDataTests.cs` |
 | Guardians, a super family, who was merged into whom, what stops a delete, a taken e-mail address | `tests/OpenPmsApiTests/FamilyRowsTests.cs`; the Family module's buttons `tests/OpenPmsApiTests/FamilyModuleTests.cs` |

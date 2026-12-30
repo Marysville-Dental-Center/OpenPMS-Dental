@@ -109,6 +109,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Cdcrec>>(MethodBase.GetCurrentMethod());
 			}
+			if(Api.PatientsArea.FamilyRows.IsOn()) {//PLAIN-READS
+				return Api.Rows.ApiRows.List(new Api.Rows.CdcrecFilter());
+			}
 			string command="SELECT * FROM cdcrec";
 			return Crud.CdcrecCrud.SelectMany(command);
 		}

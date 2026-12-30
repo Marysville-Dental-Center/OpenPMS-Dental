@@ -183,6 +183,10 @@ namespace ApiTrialTests.Reads {
 			yield return MakeByPatient("OrthoChartRows.GetPatientData","OrthoChartRowNum",new[] { ApiRowTables.Get<OpenPmsDentalBusiness.OrthoChartRow>().List! },new[] { EnumPermType.ChartModule },OrthoChartRows.GetPatientData);
 			yield return MakeByPatient("OrthoHardwares.GetPatientData","OrthoHardwareNum",new[] { ApiRowTables.Get<OpenPmsDentalBusiness.OrthoHardware>().List! },new[] { EnumPermType.ChartModule },OrthoHardwares.GetPatientData);
 			yield return MakeByPatient("OrthoCases.Refresh","OrthoCaseNum",new[] { ApiRowTables.Get<OpenPmsDentalBusiness.OrthoCase>().List! },new[] { EnumPermType.AccountModule,EnumPermType.ChartModule },OrthoCases.Refresh);
+			yield return MakeByPatient("OrthoCases.GetManyForPats","OrthoCaseNum",new[] { ApiRowTables.Get<OpenPmsDentalBusiness.OrthoCase>().List! },new[] { EnumPermType.AccountModule,EnumPermType.ChartModule },
+				x => OrthoCases.GetManyForPats(new List<long> { x }),"OrthoRows.IsOn");
+			yield return MakeByPatient("OrthoProcLinks.GetPatientData","OrthoProcLinkNum",new[] { ApiRowTables.Get<OpenPmsDentalBusiness.OrthoCase>().List!,ApiRowTables.Get<OpenPmsDentalBusiness.OrthoProcLink>().List! },
+				new[] { EnumPermType.AccountModule,EnumPermType.ChartModule },x => OrthoProcLinks.GetPatientData(OrthoCases.Refresh(x)));
 			yield return MakeByPatient("PatFields.GetPatientData","PatFieldNum",new[] { ApiRowTables.Get<OpenPmsDentalBusiness.PatField>().List! },new[] { EnumPermType.FamilyModule,EnumPermType.AppointmentsModule,EnumPermType.ChartModule },PatFields.GetPatientData);
 			yield return MakeByPatient("RefAttaches.GetPatientData","RefAttachNum",new[] { ApiRowTables.Get<RefAttach>().List! },new[] { EnumPermType.ChartModule,EnumPermType.FamilyModule },RefAttaches.GetPatientData);
 			yield return new ReadTrial("Procedures.GetProcsMultApts") { Operations=new[] { ApiRowTables.Get<Procedure>().List! },Rights=_arrayRightsProcedure,Cases=x => new[] { MakeRowsCase("several, planned ones too","ProcNum",() => Procedures.GetProcsMultApts(

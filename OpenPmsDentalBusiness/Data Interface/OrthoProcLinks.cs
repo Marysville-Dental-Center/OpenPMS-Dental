@@ -23,6 +23,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<OrthoProcLink>>(MethodBase.GetCurrentMethod(),orthoCaseNum);
 			}
+			if(Api.Procs.OrthoRows.IsOn()) {//PLAIN-READS
+				return Api.Procs.OrthoRows.GetLinksOfCases(new[] { orthoCaseNum });
+			}
 			string command="SELECT * FROM orthoproclink WHERE orthoproclink.OrthoCaseNum = "+POut.Long(orthoCaseNum);
 			return Crud.OrthoProcLinkCrud.SelectMany(command);
 		}
@@ -32,6 +35,9 @@ namespace OpenPmsDentalBusiness{
 		public static OrthoProcLink GetByType(long orthoCaseNum,OrthoProcType linkType) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<OrthoProcLink>(MethodBase.GetCurrentMethod(),orthoCaseNum,linkType);
+			}
+			if(Api.Procs.OrthoRows.IsOn()) {//PLAIN-READS
+				return Api.Procs.OrthoRows.GetLinksOfCases(new[] { orthoCaseNum }).Find(x => x.ProcLinkType==linkType);
 			}
 			string command=$@"SELECT * FROM orthoproclink WHERE orthoproclink.OrthoCaseNum={POut.Long(orthoCaseNum)}
 				AND orthoproclink.ProcLinkType={POut.Int((int)linkType)}";
@@ -51,6 +57,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<OrthoProcLink>>(MethodBase.GetCurrentMethod(),listOrthoCaseNums);
 			}
+			if(Api.Procs.OrthoRows.IsOn()) {//PLAIN-READS
+				return Api.Procs.OrthoRows.GetLinksOfCases(listOrthoCaseNums);
+			}
 			string command=$"SELECT * FROM orthoproclink WHERE orthoproclink.OrthoCaseNum IN({string.Join(",",listOrthoCaseNums)})";
 			return Crud.OrthoProcLinkCrud.SelectMany(command);
 		}
@@ -63,6 +72,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<OrthoProcLink>>(MethodBase.GetCurrentMethod(),listProcNums);
 			}
+			if(Api.Procs.OrthoRows.IsOn()) {//PLAIN-READS
+				return Api.Procs.OrthoRows.GetLinksOfProcedures(listProcNums);
+			}
 			string command=$@"SELECT * FROM orthoproclink
 				WHERE orthoproclink.ProcNum IN({string.Join(",",listProcNums)})";
 			return Crud.OrthoProcLinkCrud.SelectMany(command);
@@ -73,6 +85,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<OrthoProcLink>(MethodBase.GetCurrentMethod(),procNum);
 			}
+			if(Api.Procs.OrthoRows.IsOn()) {//PLAIN-READS
+				return Api.Procs.OrthoRows.GetLinksOfProcedure(procNum).FirstOrDefault();
+			}
 			string command="SELECT * FROM orthoproclink WHERE ProcNum="+POut.Long(procNum);
 			return Crud.OrthoProcLinkCrud.SelectOne(command);
 		}
@@ -81,6 +96,9 @@ namespace OpenPmsDentalBusiness{
 		public static List<OrthoProcLink> GetVisitLinksForOrthoCase(long orthoCaseNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<OrthoProcLink>>(MethodBase.GetCurrentMethod(),orthoCaseNum);
+			}
+			if(Api.Procs.OrthoRows.IsOn()) {//PLAIN-READS
+				return Api.Procs.OrthoRows.GetLinksOfCases(new[] { orthoCaseNum }).FindAll(x => x.ProcLinkType==OrthoProcType.Visit);
 			}
 			string command=$@"SELECT * FROM orthoproclink WHERE orthoproclink.OrthoCaseNum={POut.Long(orthoCaseNum)}
 			AND orthoproclink.ProcLinkType={POut.Int((int)OrthoProcType.Visit)}";
@@ -154,6 +172,9 @@ namespace OpenPmsDentalBusiness{
 		public static bool IsProcLinked(long procNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),procNum);
+			}
+			if(Api.Procs.OrthoRows.IsOn()) {//PLAIN-READS
+				return Api.Procs.OrthoRows.GetLinksOfProcedure(procNum).Count>0;
 			}
 			string command="SELECT * FROM orthoproclink WHERE orthoproclink.ProcNum="+POut.Long(procNum);
 			return Crud.OrthoProcLinkCrud.SelectMany(command).Count>0;

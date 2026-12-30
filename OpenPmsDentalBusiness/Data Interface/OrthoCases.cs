@@ -54,6 +54,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<OrthoCase>>(MethodBase.GetCurrentMethod(),listPatNums);
 			}
+			if(Api.Procs.OrthoRows.IsOn()) {//PLAIN-READS
+				return Api.Procs.OrthoRows.GetCasesOf(listPatNums);
+			}
 			string command=$"SELECT * FROM orthocase WHERE orthocase.PatNum IN({string.Join(",",listPatNums)})";
 			return Crud.OrthoCaseCrud.SelectMany(command);
 		}
@@ -62,6 +65,9 @@ namespace OpenPmsDentalBusiness{
 		public static OrthoCase GetActiveForPat(long patNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<OrthoCase>(MethodBase.GetCurrentMethod(),patNum);
+			}
+			if(Api.Procs.OrthoRows.IsOn()) {//PLAIN-READS
+				return Api.Procs.OrthoRows.GetCasesOf(new[] { patNum }).Find(x => x.IsActive);
 			}
 			string command=$"SELECT * FROM orthocase WHERE orthocase.PatNum={POut.Long(patNum)} AND orthocase.IsActive={POut.Bool(true)}";
 			return Crud.OrthoCaseCrud.SelectOne(command);
@@ -74,6 +80,9 @@ namespace OpenPmsDentalBusiness{
 			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<OrthoCase>>(MethodBase.GetCurrentMethod(),listPatNums);
+			}
+			if(Api.Procs.OrthoRows.IsOn()) {//PLAIN-READS
+				return Api.Procs.OrthoRows.GetCasesOf(listPatNums).FindAll(x => x.IsActive);
 			}
 			string command=$"SELECT * FROM orthocase WHERE orthocase.IsActive={POut.Bool(true)} AND orthocase.PatNum IN({string.Join(",",listPatNums)})";
 			return Crud.OrthoCaseCrud.SelectMany(command);
