@@ -68,7 +68,7 @@ namespace ApiTrialTests.Reads {
 				["Patients"]=ToArray(GetTable(mySqlConnection,"SELECT PatNum,LName,FName,MiddleI,Preferred,Guarantor,PriProv,ClinicNum,PatStatus FROM patient WHERE PatNum IN ("+others+") OR (Guarantor="+guarantor+" AND PatStatus!="
 					+(int)PatientStatus.Deleted+") ORDER BY PatNum").Select().Select(x => new JsonObject { ["PatNum"]=ToNum(x["PatNum"]),["LName"]=x["LName"] as string??"",["FName"]=x["FName"] as string??"",["MiddleI"]=x["MiddleI"] as string??"",
 						["Preferred"]=x["Preferred"] as string??"",["Guarantor"]=ToNum(x["Guarantor"]),["PriProv"]=ToKey(ToNum(x["PriProv"])),["ClinicNum"]=ToClinic(ToNum(x["ClinicNum"])),
-						["PatStatus"]=((PatientStatus)ToNum(x["PatStatus"])).ToString(),["IsInFamily"]=ToNum(x["Guarantor"])==guarantor,["IsMerged"]=false })),
+						["PatStatus"]=((PatientStatus)ToNum(x["PatStatus"])).ToString(),["IsInFamily"]=ToNum(x["Guarantor"])==guarantor,["IsInSuperFamily"]=false,["IsMerged"]=false })),
 				["Covers"]=MakePatNums(new[] { patNum }) };
 		}
 
@@ -146,7 +146,7 @@ namespace ApiTrialTests.Reads {
 					["OnPlans"]=ToArray(arrayPlans.Select(x => new JsonObject { ["PayPlanNum"]=ToNum(x["PayPlanNum"]),["Principal"]=Convert.ToDecimal(x["Principal"],CultureInfo.InvariantCulture) })),
 					["Procedure"]=new JsonObject { ["ProcStatus"]=jsonObjectProcedure["ProcStatus"]!.DeepClone(),["CodeNum"]=jsonObjectProcedure["CodeNum"]!.DeepClone(),["ToothNum"]=jsonObjectProcedure["ToothNum"]!.DeepClone(),
 						["Surf"]=jsonObjectProcedure["Surf"]!.DeepClone(),["Descript"]="",["Fee"]=jsonObjectProcedure["Fee"]!.DeepClone(),["Tax"]=0,["WriteOff"]=0,["WriteOffEst"]=0,["InsPaid"]=0,["InsEst"]=0,
-						["Adjusted"]=0,["PatientPaid"]=0 } });
+						["Adjusted"]=0,["PatientPaid"]=0,["IsOrthoLinked"]=false } });
 			}
 			foreach(DataRow dataRow in GetTable(mySqlConnection,"SELECT PatNum,ProvNum,ClinicNum,SplitAmt AS Amount FROM paysplit WHERE ProcNum=0 AND AdjNum=0 AND PayPlanNum=0 AND "+ofFamily
 				+" UNION ALL SELECT PatNum,ProvNum,ClinicNum,-AdjAmt FROM adjustment WHERE ProcNum=0 AND AdjAmt<0 AND "+ofFamily).Select())
@@ -160,7 +160,7 @@ namespace ApiTrialTests.Reads {
 					amount-=paid;
 				}
 			}
-			return new JsonObject { ["PatNum"]=patNum,["Scope"]="Family",["IsTransfer"]=isUnattached,["Charges"]=isUnattached ? MakeUnattached(mySqlConnection,patNum,listCharges) : ToArray(listCharges),["SettledLeftOut"]=0,["Credits"]=new JsonArray(),["Unearned"]=new JsonArray(),
+			return new JsonObject { ["PatNum"]=patNum,["Scope"]="Family",["IsTransfer"]=isUnattached,["Charges"]=isUnattached ? MakeUnattached(mySqlConnection,patNum,listCharges) : ToArray(listCharges),["SettledLeftOut"]=0,["Credits"]=new JsonArray(),["Unearned"]=new JsonArray(),["ClaimPaysAsTotal"]=new JsonArray(),
 				["Problems"]=new JsonArray(),["CanTransfer"]=null,["CanTransferFifo"]=null,["Patients"]=new JsonArray(),["Covers"]=MakePatNums(new[] { patNum }) };
 		}
 	}

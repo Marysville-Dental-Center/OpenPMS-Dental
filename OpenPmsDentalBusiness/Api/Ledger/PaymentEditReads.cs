@@ -144,7 +144,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 				loadData.Transaction=new Transaction { TransactionNum=Answer.Accounting.TransactionNum };
 			}
 			PaymentOnlineTransaction? paymentOnlineTransaction=Answer.OnlineTransaction;
-			DateTime dateTimeEntry=paymentOnlineTransaction?.DateTimeEntry?.LocalDateTime??DateTime.MinValue;
+			DateTime dateTimeEntry=PracticeClock.FromApi(paymentOnlineTransaction?.DateTimeEntry);
 			switch(paymentOnlineTransaction?.Processor) {//what the window shows of it; before a void or a refund its whole row is read
 				case "XWeb":
 					loadData.XWebResponse=new XWebResponse { XWebResponseNum=paymentOnlineTransaction.Number,PaymentNum=payment.PayNum,Amount=(double)paymentOnlineTransaction.Amount,DateTEntry=dateTimeEntry,

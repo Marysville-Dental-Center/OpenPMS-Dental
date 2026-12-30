@@ -211,7 +211,7 @@ The parts below say what was needed when both were compared. This is what the sp
 | Section 15, X-Charge's own report | `importXChargeTransactions`, then `listXChargeDifferences` for the comparison with the payments | five reports of one window, each asked for in `Parts` |
 | New: CareCredit Transactions, and an invoice for a super family | `listCareCreditResponses`; `listInvoiceChoices` | they were not in this note |
 | When an open list is out of date | the events `recurringcharge.*` and `creditcard.*`; an open list compares its rows alone | whoever opens or refreshes a list asks the server, and so does Send |
-| Y4 and Y13, screens of the saves | transfers name `getAccountCharges`, the saves of a plan `getPayPlanEdit`, cards `listCreditCards`, one adjustment `getAccountModule`, settling a charge in doubt the three lists | `runRecurringCharges` names none: the lists follow its events. `setCreditCardOrder` names none either: Up and Down in Credit Card Manage are two calls, the save and the list |
+| Y4 and Y13, screens of the saves | transfers name `getAccountCharges`, the saves of a plan `getPayPlanEdit`, cards `listCreditCards`, one adjustment `getAccountModule`, settling a charge in doubt the three lists | `runRecurringCharges` names none: the lists follow its events. `setCreditCardOrder` names `listCreditCards`: Up and Down in Credit Card Manage are one call |
 
 **Still open:** only the shorter answer without settled charges (Y1). It keeps no window from being built.
 

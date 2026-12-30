@@ -129,7 +129,7 @@ namespace OpenPmsApi.Tests {
 					ClaimPaymentNum=Convert.ToInt64(x["ClaimPaymentNum"]),DateCP=ToDay((DateTime)x["DateCP"]),ProvNum=Convert.ToInt64(x["ProvNum"]),InsPayAmt=Convert.ToDecimal(x["InsPayAmt"]),
 					PayType=Convert.ToInt64(x["PayType"]),CheckNum=x["CheckNum"].ToString(),CheckAmt=Convert.ToDecimal(x["CheckAmt"]) }).ToList(),
 				InsurancePlan=insPlan==null ? null : new PayPlanEditWindowInsurancePlan { PlanNum=insPlan.PlanNum,InsSubNum=payPlan!.InsSubNum,CarrierNum=insPlan.CarrierNum,CarrierName=Carriers.GetName(insPlan.CarrierNum),
-					Subscriber=patient.PatNum },
+					Subscriber=patient.PatNum,IsOfFamily=true },
 				Patients=new List<AccountPerson> { ToPerson(patient) },Covers=new Covers { PatNums=new List<long> { patient.PatNum } } });
 			jsonObject["Splits"]=ScreenPractice.ToArray(listPaySplits.Select(x => ApiRowValues.ToJson(ApiRowTables.Get<PaySplit>(),x)));
 			if(payPlan!=null) {

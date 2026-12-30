@@ -217,7 +217,7 @@ namespace OpenPmsApi.Tests {
 					if(isProcedure) {
 						B.Procedure procedure=(B.Procedure)accountEntry.Tag;
 						jsonObject["Procedure"]=new JsonObject { ["ProcStatus"]=procedure.ProcStatus.ToString(),["CodeNum"]=procedure.CodeNum,["ToothNum"]=procedure.ToothNum,["Surf"]=procedure.Surf,
-							["Descript"]="Sample",["Fee"]=(decimal)procedure.ProcFeeTotal,["Tax"]=0,["WriteOff"]=0,["WriteOffEst"]=0,["InsPaid"]=0,["InsEst"]=0,["Adjusted"]=0,["PatientPaid"]=0 };
+							["Descript"]="Sample",["Fee"]=(decimal)procedure.ProcFeeTotal,["Tax"]=0,["WriteOff"]=0,["WriteOffEst"]=0,["InsPaid"]=0,["InsEst"]=0,["Adjusted"]=0,["PatientPaid"]=0,["IsOrthoLinked"]=false };
 					}
 					listCharges.Add(jsonObject);
 				}
@@ -226,7 +226,7 @@ namespace OpenPmsApi.Tests {
 
 			private JsonObject MakeAccountCharges(long patNum,bool isUnattached) {
 				JsonObject jsonObject=new JsonObject { ["PatNum"]=patNum,["Scope"]="Family",["IsTransfer"]=isUnattached,["Charges"]=(isUnattached ? _jsonArrayUnattached : _jsonArrayCharges).DeepClone(),["SettledLeftOut"]=0,["Credits"]=new JsonArray(),
-					["Unearned"]=new JsonArray(),["Problems"]=new JsonArray(),["CanTransfer"]=null,["CanTransferFifo"]=null,["Patients"]=new JsonArray(),["Covers"]=new JsonObject { ["PatNums"]=new JsonArray(patNum) } };
+					["Unearned"]=new JsonArray(),["ClaimPaysAsTotal"]=new JsonArray(),["Problems"]=new JsonArray(),["CanTransfer"]=null,["CanTransferFifo"]=null,["Patients"]=new JsonArray(),["Covers"]=new JsonObject { ["PatNums"]=new JsonArray(patNum) } };
 				if(PartMissing!="") {
 					jsonObject.Remove(PartMissing);
 				}
@@ -305,12 +305,12 @@ namespace OpenPmsApi.Tests {
 						["InsurancePayments"]=ToArray(_listClaimProcs.Where(x => x.PayPlanNum==payPlanNumAsked && x.Status!=B.ClaimProcStatus.NotReceived).GroupBy(x => (x.ClaimNum,x.DateCP,x.ClaimPaymentNum,x.ProvNum))
 							.OrderBy(x => x.Key.DateCP).Select(x => MakeInsurancePayment(x.Key.ClaimNum,x.Key.DateCP,x.Key.ClaimPaymentNum,x.Key.ProvNum,x.Sum(y => (decimal)y.InsPayAmt)))),
 						["InsurancePlan"]=insSub==null ? null : new JsonObject { ["PlanNum"]=insSub.PlanNum,["InsSubNum"]=insSub.InsSubNum,["Subscriber"]=insSub.Subscriber,["CarrierNum"]=1,
-							["CarrierName"]="Sample Dental Insurance of Nowhere" },
+							["CarrierName"]="Sample Dental Insurance of Nowhere",["IsOfFamily"]=_listPatients.Exists(x => x.PatNum==insSub.Subscriber && x.Guarantor==patient.Guarantor) },
 						["Production"]=new JsonArray(),["Projected"]=new JsonArray(),["ChargesDue"]=false,["OrthoCaseNum"]=null,["Signature"]=null,["ProvNum"]=ToKey(listCharges.FirstOrDefault()?.ProvNum??patient.PriProv),
 						["ClinicNum"]=null,["IsGuarantorInCollections"]=false,
 						["Patients"]=ToArray(_listPatients.Where(x => x.Guarantor==patient.Guarantor || hashSetPatNums.Contains(x.PatNum)).Select(x => new JsonObject { ["PatNum"]=x.PatNum,["LName"]=x.LName,["FName"]=x.FName,
 							["MiddleI"]=x.MiddleI,["Preferred"]=x.Preferred,["Guarantor"]=x.Guarantor,["PriProv"]=x.PriProv,["ClinicNum"]=null,["PatStatus"]=x.PatStatus.ToString(),
-							["IsInFamily"]=x.Guarantor==patient.Guarantor,["IsMerged"]=false })),
+							["IsInFamily"]=x.Guarantor==patient.Guarantor,["IsInSuperFamily"]=false,["IsMerged"]=false })),
 						["Covers"]=new JsonObject { ["PatNums"]=new JsonArray(patient.PatNum) } };
 				}
 				if(jsonObject["PayPlan"] is JsonObject jsonObjectPlan && _dictDynamic.TryGetValue((long)jsonObjectPlan["PayPlanNum"]!,out JsonObject? jsonObjectParts)) {

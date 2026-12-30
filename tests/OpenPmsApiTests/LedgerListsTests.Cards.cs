@@ -156,7 +156,7 @@ namespace OpenPmsApi.Tests {
 			Assert.IsFalse(arrayRows[1][2].Split('|').Skip(1).SkipLast(1).Contains("X"),"No token: "+arrayRows[1][2]);//the last column: Recurring Active
 		}
 
-		///<summary>One save with every card, the portal's after the others; then the list, since this save's answer cannot bring it, with the same card selected.</summary>
+		///<summary>One save with every card, the portal's after the others; its answer brings the list, with the same card selected.</summary>
 		[TestMethod]
 		public void CreditCardManage_Down_IsOneCall_AndKeepsTheCard() {
 			using Cards cards=new Cards();
@@ -178,7 +178,7 @@ namespace OpenPmsApi.Tests {
 				CollectionAssert.AreEqual(new[] { 1,0,2,3 }.Select(x => cards.ListCreditCards[x].CreditCardNum).ToArray(),
 					rig.Kit.GetBody()["CreditCardNums"]!.AsArray().Select(x => (long)x!).ToArray());
 				StringAssert.StartsWith(GetRows(grid)[1],"XXXXXXXXXXXX1111");
-				Assert.AreEqual("POST /creditcards/Order\n"+AskedForCards(),rig.TakeAsked());
+				Assert.AreEqual("POST /creditcards/Order",rig.TakeAsked());
 			});
 		}
 

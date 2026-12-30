@@ -85,7 +85,7 @@ namespace OpenPmsApi.Tests {
 						["PatNum"]=x.PatNum,["ProvNum"]=ToKey(x.ProvNum),["ClinicNum"]=null,["AmountOriginal"]=x.AmountOriginal,["AmountAvailable"]=x.AmountAvailable,["LeftAttached"]=x.AmountEnd,["Left"]=null,
 						["Splits"]=new JsonArray(),["OnPlans"]=new JsonArray(),["Procedure"]=procedure==null ? null : new JsonObject { ["ProcStatus"]=procedure.ProcStatus.ToString(),["CodeNum"]=procedure.CodeNum,
 							["ToothNum"]=procedure.ToothNum,["Surf"]=procedure.Surf,["Descript"]="",["Fee"]=(decimal)procedure.ProcFeeTotal,["Tax"]=0,["WriteOff"]=0,["WriteOffEst"]=0,["InsPaid"]=0,["InsEst"]=0,["Adjusted"]=0,
-							["PatientPaid"]=0 } };
+							["PatientPaid"]=0,["IsOrthoLinked"]=false } };
 				}));
 			}
 
