@@ -814,6 +814,7 @@ An old database can hold an empty date in another form than Open PMS writes toda
   A payment or Batch refused for that reason says that the claim was changed on another computer, and then why it was refused. This needs an API that compares the claim's procedures; with an older one only the reason is shown.
 - **A claim whose patient no longer exists**, as imports or other programs may leave one: opening, previewing or printing it (Claims to Send, the ERA windows, alerts) ended in an error. A message says so now;
   Database Maintenance can give the claim back to the patient of its procedures.
+- **Edit Insurance Payment** saved with required fields missing: the line in the Audit Trail names the payment and is entered once the payment is saved.
 - **Edit Insurance Payment** whose payment type no longer exists: Save asks for another type; it ended in an error.
 - **A claim that somebody else deleted while Edit Claim was open,** on a computer that works without the OpenPMS API: Save says so and closes the window, as it does with the API. It ended in an error.
 - **A printed claim that can't be marked as sent** (its record was being saved elsewhere, or the OpenPMS API did not answer): the message didn't say that it was printed nor which claim it was, and

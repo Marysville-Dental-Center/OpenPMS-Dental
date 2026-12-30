@@ -245,6 +245,38 @@ namespace BPAYTests {
 		}
 		#endregion When the automatic deposit is stored (60)
 
+		#region Saved with required fields missing
+		///<summary>The Audit Trail's line belongs to the payment: its number stood in the place of a patient's, so the line was in the Audit Trail of whoever has that number. And it is only for a save that went
+		///through.</summary>
+		[TestMethod]
+		public void SavedWithRequiredFieldsMissing_TheLineIsThePaymentsAndNoPatients() {
+			void SaveWithFieldsMissing(FormClaimPayEdit formClaimPayEdit) {
+				//the practice wants the check number, and there is none
+				LedgerWindowRig.Set(formClaimPayEdit,"_listRequiredFields",new List<RequiredField> { new RequiredField { FieldType=RequiredFieldType.InsPayEdit,FieldName=RequiredFieldName.CheckNumber,
+					ListRequiredFieldConditions=new List<RequiredFieldCondition>() } });
+				LedgerWindowRig.Get<Control>(formClaimPayEdit,"textCheckNum").Text="";
+				LedgerWindowRig.Call(formClaimPayEdit,"butSave_Click");
+			}
+			Func<string,DialogResult?> Answer(DialogResult dialogResultMismatch) => text => text.Contains("Required fields are missing") ? DialogResult.OK
+				: text.Contains("does not match Total Payments attached") ? dialogResultMismatch : (DialogResult?)null;
+			string GetLines(long logNumBefore) => string.Join("|",DataCore.GetTable("SELECT PatNum,FKey,LogText FROM securitylog WHERE PermType="+POut.Int((int)EnumPermType.RequiredFields)
+				+" AND SecurityLogNum>"+POut.Long(logNumBefore)).Select().Select(x => x["PatNum"]+","+x["FKey"]+","+x["LogText"]));
+			ClaimPayment claimPayment=NewCheck(100);
+			long logNumBefore=LastLogNum();
+			string messages=string.Join("\n",Edit(claimPayment,false,SaveWithFieldsMissing,Answer(DialogResult.Cancel)));
+			StringAssert.Contains(messages,"Required fields are missing");
+			Assert.AreEqual("",GetLines(logNumBefore),"Nothing was saved. "+messages);
+			messages=string.Join("\n",Edit(ClaimPayments.GetOne(claimPayment.ClaimPaymentNum),false,SaveWithFieldsMissing,Answer(DialogResult.OK)));
+			Assert.AreEqual("0,"+claimPayment.ClaimPaymentNum+",Saved claim payment with required fields missing.",GetLines(logNumBefore),messages);
+			//a new one has its number only once it is saved
+			ClaimPayment claimPaymentNew=new ClaimPayment { CheckDate=DateTime.Today,CheckAmt=40,CarrierName="Example Insurance",CheckNum="1002",BankBranch="",Note="",PayType=_payTypeIns };
+			logNumBefore=LastLogNum();
+			messages=string.Join("\n",Edit(claimPaymentNew,true,SaveWithFieldsMissing,Answer(DialogResult.OK)));
+			Assert.AreNotEqual(0,claimPaymentNew.ClaimPaymentNum,messages);
+			Assert.AreEqual("0,"+claimPaymentNew.ClaimPaymentNum+",Saved claim payment with required fields missing.",GetLines(logNumBefore),messages);
+		}
+		#endregion Saved with required fields missing
+
 		#region A check on a slip with several payments of both kinds (61)
 		[TestMethod]
 		public void Update_AddsUpEachKindOfPaymentOnce() {

@@ -667,14 +667,14 @@ namespace OpenPmsDental{
 				textAmount.Text="0.00";
 				return;
 			}
-			if(_isMissingRequiredFields) {
+			bool isSavedWithFieldsMissing=_isMissingRequiredFields;
+			if(isSavedWithFieldsMissing) {
 				if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Required fields are missing or incorrect.  Click OK to save anyway or Cancel to return and "
 						+"finish payment information.")) {
 					_isValidating=true;
 					SetRequiredFields();
 					return;
 				}
-				SecurityLogs.MakeLogEntry(EnumPermType.RequiredFields,ClaimPaymentCur.ClaimPaymentNum,"Saved claim payment with required fields missing.");
 			}
 			//Purposefully get the selected DefNum which could be a PK for a hidden def.
 			long defNumPaymentType=comboPayType.GetSelectedDefNum();
@@ -842,6 +842,9 @@ namespace OpenPmsDental{
 			}
 			if(!isLogTheApis) {
 				ClaimProcs.SynchDateCP(ClaimPaymentCur.ClaimPaymentNum,ClaimPaymentCur.CheckDate);
+			}
+			if(isSavedWithFieldsMissing) {//Only for a save that went through; it belongs to the payment and to no patient, as the lines above.
+				SecurityLogs.MakeLogEntry(EnumPermType.RequiredFields,0,"Saved claim payment with required fields missing.",ClaimPaymentCur.ClaimPaymentNum,DateTime.MinValue);
 			}
 			DialogResult=DialogResult.OK;
 		}
