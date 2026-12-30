@@ -470,6 +470,11 @@ An operation that takes a changed file for a document that is there is not neede
 Tests: `OpenPmsApiTests/ImagesModuleTests` (the module itself both ways: the list with the hidden category, each kind of image, toolbars and note, to the pixel; every row column by column; no question to the database; calls; what works while
 an answer is on the way; no answer; changes and saves; Image Info, the pickers, a sheet's image, Reconcile Medications), `ImageFilesTests` (files, copies, small pictures, access), and three screens of `ReadBudgets.tsv` in `ImagesScreens`.
 
+**By number alone.** Outside the module many places ask for one image or mount by its number: a camera session, a capture and its recovery, statements, chart letters, sheets on paper. Their readers go through the same two
+answers (`getDocumentView`, `getMountView`): `Documents.GetByNum` and `GetDocumentsForMountItems`, `Mounts.GetByNum`, `MountItems.GetItemsForMount`, `ImageHelper.GetBitmapOfDocumentFromDb`,
+`MountHelper.GetBitmapOfMountFromDb`. The patient's picture (`Documents.GetPatPict`) is the small one of the service, the newest of its category from `getImagesModule` where no answer names it. Two readers wait for a
+client that has their lists (`FALLBACK until listMountItemDefs`, `listDocuments`): which mount layouts are for photos, and all documents of a patient for the recovery of captures.
+
 ## 16. The measure
 
 What [api-reads.md, 15.4](../specs/api-reads.md#154-the-measure) asks for, as [for the day of the schedule](READS-S2.md#g-the-measure) and with the same limits: the stand-in answers at once, and drawing is not in the times.

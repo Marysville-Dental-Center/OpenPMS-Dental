@@ -94,7 +94,7 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<Mount>(MethodBase.GetCurrentMethod(),mountNum);
 			}
-			Mount mount= Crud.MountCrud.SelectOne(mountNum);
+			Mount mount=Api.ImagesArea.ImageFiles.IsOn ? Api.ImagesArea.ImageRecords.GetMount(mountNum,0) : Crud.MountCrud.SelectOne(mountNum);//READS-IMAGES: getMountView
 			if(mount==null){
 				return new Mount();
 			}

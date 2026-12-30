@@ -206,7 +206,7 @@ namespace ImagingCapture.Photo {
 			if(listMountDefs.Count==0) {
 				return listMountDefs;
 			}
-			List<MountItemDef> listMountItemDefs=MountItemDefs.GetAll();
+			List<MountItemDef> listMountItemDefs=MountItemDefs.GetAll();//FALLBACK until listMountItemDefs and listMountItemDefGuides: in the specification, and not in this client
 			List<MountItemDefGuide> listGuides=MountItemDefGuides.GetForMountItemDefs(listMountItemDefs.Select(x => x.MountItemDefNum).ToList());
 			HashSet<long> hashSetPhotoItemDefs=new HashSet<long>(listGuides.Where(x => x.SlotKind!=MountSlotKind.Radiograph).Select(x => x.MountItemDefNum));
 			HashSet<long> hashSetPhotoDefs=new HashSet<long>(listMountItemDefs.Where(x => hashSetPhotoItemDefs.Contains(x.MountItemDefNum)).Select(x => x.MountDefNum));
@@ -224,6 +224,14 @@ namespace ImagingCapture.Photo {
 		}
 
 		public PhotoMountState GetMountState(long mountNum) {
+			if(ImageFiles.IsOn) {//READS-IMAGES: one question for all of it
+				ImageViewData imageViewData=mountNum<=0 ? null : ImageViewReads.Get(0,mountNum,0);
+				if(imageViewData==null) {
+					return null;
+				}
+				List<MountItem> listItems=imageViewData.ListMountItems.ToList();
+				return new PhotoMountState { Mount=imageViewData.Mount,ListSlots=PhotoSessionModel.BuildSlots(listItems,imageViewData.ListGuides.ToList(),imageViewData.GetDocumentsOfItems(listItems)) };
+			}
 			Mount mount=Mounts.GetByNum(mountNum);
 			if(mount==null || mount.MountNum==0) {//GetByNum gives an empty mount when there is none
 				return null;

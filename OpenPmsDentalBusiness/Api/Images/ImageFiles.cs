@@ -289,14 +289,14 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 			}
 		}
 
-		///<summary>MountHelper.GetBitmapOfMountFromDb. Null when it is gone. patient: whose name the mount's texts can have, null for the mount's own, who is asked for. listDocumentsDicomUnreadable: as there, for a mount that is sent with a claim.</summary>
+		///<summary>MountHelper.GetBitmapOfMountFromDb. Null when it is gone. patient: whose name the mount's texts can have; null: asked for when there is such a text. listDocumentsDicomUnreadable: as there, for a mount that is sent with a claim.</summary>
 		public static Bitmap? GetBitmapOfMount(long mountNum,OpenPmsDentalBusiness.Patient? patient,List<DbDocument>? listDocumentsDicomUnreadable=null) {
 			ImageViewData? imageViewData=ImageViewReads.Get(0,mountNum,patient?.PatNum??0);
 			if(imageViewData==null) {
 				return null;
 			}
-			patient??=Patients.GetPat(imageViewData.Mount!.PatNum);
 			List<DbMountItem> listMountItems=imageViewData.ListMountItems.ToList();
+			patient??=listMountItems.Exists(x => (x.TextShowing??"").Contains('[')) ? Patients.GetPat(imageViewData.Mount!.PatNum) : new OpenPmsDentalBusiness.Patient { PatNum=imageViewData.Mount!.PatNum };
 			List<DbDocument?> listDocuments=imageViewData.GetDocumentsOfItems(listMountItems).ToList();
 			if(listDocumentsDicomUnreadable!=null) {
 				foreach(DbDocument? document in listDocuments) {

@@ -32,7 +32,7 @@ namespace OpenPmsDentalBusiness {
 		#endregion
 
 		///<summary></summary>
-		public static Document[] GetAllWithPat(long patNum) {
+		public static Document[] GetAllWithPat(long patNum) {//FALLBACK until listDocuments: in the specification, and not in this client
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<Document[]>(MethodBase.GetCurrentMethod(),patNum);
 			}
@@ -582,10 +582,15 @@ namespace OpenPmsDentalBusiness {
 			if(listMountItems==null || listMountItems.Count<1){
 				return new Document[0];
 			}
-			string strMountItemNums=string.Join(",",listMountItems.Select(x=>POut.Long(x.MountItemNum)));
-			string command="SELECT * FROM document WHERE MountItemNum IN("+strMountItemNums+") ORDER BY DocNum";
-			DataTable table=Db.GetTable(command);
-			List<Document> listDocuments=Crud.DocumentCrud.TableToList(table);
+			List<Document> listDocuments;
+			if(Api.ImagesArea.ImageFiles.IsOn) {//READS-IMAGES: getMountView, once for each mount of these items
+				listDocuments=listMountItems.Select(x => x.MountNum).Where(x => x>0).Distinct().SelectMany(x => Api.ImagesArea.ImageRecords.GetDocumentsInMount(x,0)).OrderBy(x => x.DocNum).ToList();
+			}
+			else {
+				string strMountItemNums=string.Join(",",listMountItems.Select(x=>POut.Long(x.MountItemNum)));
+				string command="SELECT * FROM document WHERE MountItemNum IN("+strMountItemNums+") ORDER BY DocNum";
+				listDocuments=Crud.DocumentCrud.TableToList(Db.GetTable(command));
+			}
 			Document[] documentArray=new Document[listMountItems.Count];
 			for(int i=0;i<listMountItems.Count;i++){
 				documentArray[i]=listDocuments.Find(x=>x.MountItemNum==listMountItems[i].MountItemNum);//frequently null

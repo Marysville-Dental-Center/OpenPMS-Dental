@@ -12,7 +12,7 @@ using DbMount=OpenPmsDentalBusiness.Mount;
 using DbMountItem=OpenPmsDentalBusiness.MountItem;
 
 namespace OpenPmsDentalBusiness.Api.ImagesArea {
-	///<summary>patNum: the patient whose images are shown. Each throws ApiException when there is no answer.</summary>
+	///<summary>patNum: the patient whose images are shown, 0 where that is not known; the answer is the same. Each throws ApiException when there is no answer.</summary>
 	public static class ImageRecords {
 		///<summary>Whether two rows say the same, but for when they were last saved.</summary>
 		public static bool IsSame<T>(T row1,T row2) where T:TableBase {
@@ -34,7 +34,7 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 			if(!ImageFiles.IsOn) {
 				return Documents.GetByNum(docNum,doReturnNullIfNotFound:true);
 			}
-			return docNum==0 ? null : ImageViewReads.Get(docNum,0,patNum)?.Document;
+			return docNum<=0 ? null : ImageViewReads.Get(docNum,0,patNum)?.Document;
 		}
 
 		///<summary>Null when it was deleted.</summary>
@@ -43,14 +43,14 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 				DbMount mount=Mounts.GetByNum(mountNum);
 				return mount.MountNum==0 ? null : mount;
 			}
-			return mountNum==0 ? null : ImageViewReads.Get(0,mountNum,patNum)?.Mount;
+			return mountNum<=0 ? null : ImageViewReads.Get(0,mountNum,patNum)?.Mount;
 		}
 
 		public static List<DbMountItem> GetMountItems(long mountNum,long patNum) {
 			if(!ImageFiles.IsOn) {
 				return MountItems.GetItemsForMount(mountNum);
 			}
-			return ImageViewReads.Get(0,mountNum,patNum)?.ListMountItems.ToList()??new List<DbMountItem>();
+			return mountNum<=0 ? new List<DbMountItem>() : ImageViewReads.Get(0,mountNum,patNum)?.ListMountItems.ToList()??new List<DbMountItem>();
 		}
 
 		///<summary>All images in the mount.</summary>

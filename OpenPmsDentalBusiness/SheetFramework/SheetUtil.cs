@@ -53,7 +53,7 @@ namespace OpenPmsDentalBusiness{
 								filePathAndName="";
 								break;
 							}
-							if(field.FieldValue.StartsWith("MountNum:")){
+							if(field.FieldValue.StartsWith("MountNum:") || Api.ImagesArea.ImageFiles.IsOn){//its height does not depend on it: an empty place stays (below)
 								isMount=true;
 							}
 							else{

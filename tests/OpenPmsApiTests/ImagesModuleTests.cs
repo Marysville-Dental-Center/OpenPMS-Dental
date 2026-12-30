@@ -505,6 +505,29 @@ namespace OpenPmsApi.Tests {
 			});
 		}
 
+		///<summary>A mount, its places and its images by their numbers alone, as a camera session, a capture and other areas ask for them, and the whole picture as a sheet has it.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void AMountByItsNumber_IsTheSame_BothWays() {
+			string[] arrayTexts=new string[2];
+			for(int i=0;i<2;i++) {
+				using ReadingRig readingRig=new ReadingRig(this,isApi:i==1);
+				List<MountItem> listMountItems=MountItems.GetItemsForMount(_imagesDb.Mount.MountNum);
+				ImagingCapture.Photo.PhotoMountState photoMountState=new ImagingCapture.Photo.OdPhotoStore().GetMountState(_imagesDb.Mount.MountNum);
+				using Bitmap bitmap=OpenPmsDentalBusiness.MountHelper.GetBitmapOfMountFromDb(_imagesDb.Mount.MountNum);
+				arrayTexts[i]=Mounts.GetByNum(_imagesDb.Mount.MountNum).Description+"\n"+string.Join("\n",listMountItems.Select(x => x.MountItemNum+" "+x.ItemOrder+" "+x.TextShowing))+"\n"
+					+string.Join(",",Documents.GetDocumentsForMountItems(listMountItems).Select(x => x?.DocNum??0))+"\n"+string.Join("\n",photoMountState.ListSlots.Select(x => x.MountItemNum+" "+x.GuideLabel))
+					+"\n"+bitmap.Width+"x"+bitmap.Height;
+				Assert.AreEqual(0L,Mounts.GetByNum(-5).MountNum);
+				Assert.AreEqual(0,MountItems.GetItemsForMount(-5).Count);
+				Assert.IsNull(OpenPmsDentalBusiness.MountHelper.GetBitmapOfMountFromDb(-5));
+				Assert.IsNull(new ImagingCapture.Photo.OdPhotoStore().GetMountState(-5));
+			}
+			Assert.AreEqual(arrayTexts[0],arrayTexts[1]);
+			StringAssert.StartsWith(arrayTexts[1],"Two bitewings");
+			StringAssert.Contains(arrayTexts[1],"Right side");
+		}
+
 		///<summary>The patient's picture, as Family, the bubble of an appointment, the printed Chart and a capture session show it: the newest of the category for them. Without a folder of images through the API.</summary>
 		[TestMethod]
 		[Timeout(180000)]

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Data;
 using System.Reflection;
 using System.Text;
@@ -77,6 +78,9 @@ namespace OpenPmsDentalBusiness {
 			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List <MountItem>>(MethodBase.GetCurrentMethod(),mountNum);
+			}
+			if(Api.ImagesArea.ImageFiles.IsOn) {//READS-IMAGES: getMountView
+				return Api.ImagesArea.ImageRecords.GetMountItems(mountNum,0).OrderBy(x => x.ItemOrder).ThenBy(x => x.MountItemNum).ToList();
 			}
 			string command="SELECT * FROM mountitem WHERE MountNum='"+POut.Long(mountNum)+"' ORDER BY ItemOrder,MountItemNum";
 			return Crud.MountItemCrud.SelectMany(command);
