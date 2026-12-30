@@ -1539,11 +1539,16 @@ namespace OpenPmsDental{
 		#endregion Methods - Public
 
 		#region Methods - Private
-		///<summary>The appointment for a procedure that is added now: a copy with the clinic that the window shows, which Save gives to every procedure of the appointment (Procedures.ChangeProcInAppointment). So the fee
-		///and the place of service of a new one are that clinic's from the start; Save changes neither for another clinic.</summary>
+		///<summary>The appointment for a procedure that is added now: a copy with the clinic, the provider and the hygienist that the window shows, which Save gives to every procedure of the appointment (Procedures.ChangeProcInAppointment). So the
+		///fee and the place of service of a new one are right from the start: for another clinic Save changes neither, and for another provider the fee only as ProcFeeUpdatePrompt says.</summary>
 		private Appointment GetAppointmentForNewProcs() {
 			Appointment appointment=_appointment.Copy();
 			appointment.ClinicNum=comboClinic.GetClinicNumToStore(0);//nothing chosen, on an old row with a number below 0: no clinic
+			long provNum=comboProv.GetSelectedProvNum();
+			if(provNum!=0) {
+				appointment.ProvNum=provNum;
+			}
+			appointment.ProvHyg=comboProvHyg.GetSelectedProvNum();//0 is none
 			return appointment;
 		}
 

@@ -1,4 +1,4 @@
-// Edit Appointment: a procedure that is added after another clinic was chosen in the window has that clinic and its fee, also before Save, and Save gives the clinic to the procedures that were there. Through the OpenPMS API:
+// Edit Appointment: a procedure that is added after another clinic, provider or hygienist was chosen in the window has these and their fee, also before Save, and Save gives the clinic to the procedures that were there. Through the OpenPMS API:
 // OpenPmsApiTests.AppointmentEditTests. Synthetic data only.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
@@ -82,6 +82,46 @@ namespace BPAYTests {
 			Assert.AreEqual(CODE_THERE+" before 110 attached, "+CODE_QUICK+" shown 130, "+CODE_TYPE+" shown 130",storedAfterAdding);
 			//The provider is the same, so Save asks about no fee: what was there keeps its own.
 			Assert.AreEqual(CODE_THERE+" shown 110 attached, "+CODE_QUICK+" shown 130 attached, "+CODE_TYPE+" shown 130 attached",GetStored(patient.PatNum,clinicNumBefore,clinicNumShown));
+		}
+
+		///<summary>The appointment type took the provider that the appointment had when the window opened. A hygiene code takes the hygienist, and the provider when none is chosen. Add takes them from the same copy of the
+		///appointment (FormApptEdit.GetAppointmentForNewProcs).</summary>
+		[TestMethod]
+		public void ProceduresOfTheAppointmentType_HaveTheProviderAndTheHygienistThatTheWindowShows() {
+			const string codeHygiene="BPCL4";
+			const string codeOther="BPCL5";
+			ProcedureCodeT.CreateProcCode(codeHygiene,isHygiene:true);
+			ProcedureCodeT.CreateProcCode(codeOther);
+			Cache.Refresh(InvalidType.ProcCodes);
+			long MakeProvider(string abbr,double fee) {
+				long feeSchedNum=FeeSchedT.CreateFeeSched(FeeScheduleType.Normal,"ProviderOfAppointmentProcs"+abbr);
+				FeeT.CreateFee(feeSchedNum,ProcedureCodes.GetCodeNum(codeHygiene),fee);
+				FeeT.CreateFee(feeSchedNum,ProcedureCodes.GetCodeNum(codeOther),fee);
+				return ProviderT.CreateProvider(abbr,feeSchedNum:feeSchedNum);
+			}
+			long provNumBefore=MakeProvider("BPP1",100);
+			long provNumShown=MakeProvider("BPP2",120);
+			long provHygBefore=MakeProvider("BPP3",50);
+			long provHygShown=MakeProvider("BPP4",60);
+			AppointmentType appointmentType=AppointmentTypeT.CreateAppointmentType("Example hygiene visit",codeStr:codeHygiene+","+codeOther);
+			Operatory operatory=OperatoryT.CreateOperatory("BPPR","Example");
+			string GetAdded(long provHygChosen,int day) {
+				Patient patient=PatientT.CreatePatient("ProviderOfProcs"+day,priProvNum:provNumBefore,lName:"Bpay",fName:"SyntheticProviderOfProcs"+day);
+				Appointment appointment=AppointmentT.CreateAppointment(patient.PatNum,DateTime.Today.AddDays(day).AddHours(9),operatory.OperatoryNum,provNumBefore,provHygBefore);
+				LedgerWindowRig.Run(() => {
+					FormApptEdit form=new FormApptEdit(appointment.AptNum);
+					LedgerWindowRig.WithOpen(form,() => {
+						LedgerWindowRig.Get<OpenPmsDental.UI.ComboBox>(form,"comboProv").SetSelectedProvNum(provNumShown);
+						LedgerWindowRig.Get<OpenPmsDental.UI.ComboBox>(form,"comboProvHyg").SetSelectedProvNum(provHygChosen);
+						LedgerWindowRig.Get<OpenPmsDental.UI.ComboBox>(form,"comboApptType").SetSelectedKey<AppointmentType>(appointmentType.AppointmentTypeNum,x => x.AppointmentTypeNum,x => "");
+						LedgerWindowRig.Call(form,"comboApptType_SelectionChangeCommitted");
+					});
+				});
+				return string.Join(", ",Procedures.Refresh(patient.PatNum).OrderBy(x => ProcedureCodes.GetStringProcCode(x.CodeNum),StringComparer.Ordinal)
+					.Select(x => ProcedureCodes.GetStringProcCode(x.CodeNum)+" "+Providers.GetAbbr(x.ProvNum)+" "+x.ProcFee.ToString("0")));
+			}
+			Assert.AreEqual(codeHygiene+" BPP4 60, "+codeOther+" BPP2 120",GetAdded(provHygShown,3));
+			Assert.AreEqual(codeHygiene+" BPP2 120, "+codeOther+" BPP2 120",GetAdded(0,4),"No hygienist chosen.");
 		}
 	}
 }

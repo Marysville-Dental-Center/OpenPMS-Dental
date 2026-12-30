@@ -557,8 +557,8 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - The appointment bubble colors the insurance by the plan's own carrier: with two carriers of one name, or in another language, it could be the wrong color or none.
 - Edit Appointment closed with Cancel after its procedures were changed: the schedule, here and on the other computers, shows the procedures the appointment has now.
 - Of two notes of a procedure saved in the same second, Edit Appointment shows the later one, as Edit Procedure does.
-- **Edit Appointment, another clinic chosen before Save:** a procedure that is then added (Quick Add, Add, the appointment type) gets the clinic that the window shows, with that clinic's fee and place of service.
-  It got the fee of the clinic before. Procedures that were on the appointment already get the new clinic with Save and keep their fee, as before.
+- **Edit Appointment, another clinic, provider or hygienist chosen before Save:** a procedure that is then added (Quick Add, Add, the appointment type) gets the clinic, the provider and the hygienist that the window
+  shows, with their fee and the clinic's place of service. It got the fee of the clinic before and, with Add and the appointment type, of the provider before. Procedures that were on the appointment already get the new clinic with Save and keep their fee, as before.
 - **Edit Appointment** ([port note](../port-notes/READS-APPT.md#v-faults-of-edit-appointment-fixed-in-both-ways-to-read)):
   - "Est. Patient Portion" follows one rule, that of the schedule. After a click on a procedure it left out discounts, a discount plan and Canadian lab fees, so the amount jumped. Attach All works it out too.
   - Communications of one day are in the order of their time, e-mails among them.
