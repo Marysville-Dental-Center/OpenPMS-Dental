@@ -1142,6 +1142,8 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - **Export as CSV and the CSV file of a statement's e-mail:** a quotation mark in a description or a name, such as 14", is doubled, as spreadsheets expect. Before, the rest of its row could fall into the wrong
   columns. Amounts are to the cent; a
   total that comes to nothing could be written as "-1.11E-16". And a statement without income transfers has none in its file either.
+- **Each export of a statement as CSV is an entry of its own in Images,** at once, when statements are read through the OpenPMS API: two exports show two entries. The second wrote over the first before, and the entry
+  came when somebody opened Images. An export that fails is said ([port note](../port-notes/READS-BILLING.md)).
 - **Setup, Electronic Billing:** Clear, beside the user name, takes a stored sign-in away with Save; the clinic then uses the one of the default. Blank boxes keep it, as before.
 - **Dunning messages of "All" clinics are on the statements again:** in a practice with clinics, Create List with "All" clinics left out the dunning messages set up for "All" clinics, since statements are made through the
   OpenPMS API (0.4). Messages set up for one clinic were not affected. A user who is limited to some clinics gets the messages for "All" clinics on their statements when the OpenPMS API has the feature `DunningAllClinics`;

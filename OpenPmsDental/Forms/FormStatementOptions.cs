@@ -483,7 +483,7 @@ namespace OpenPmsDental{
 			}
 			butPrintSheets();
 			if(checkExportCSV.Checked) {
-				Statements.SaveStatementAsCSV(StatementCur,checkExcludeTxfr.Checked);
+				ExportCsv();
 			}
 			Signalods.SetInvalid(InvalidType.BillingList);
 		}
@@ -742,7 +742,11 @@ namespace OpenPmsDental{
 
 		///<summary>The e-mail with the statement attached, which is in the folder of attachments already. True when it was sent.</summary>
 		private bool ShowEmailMessage(Patient patient,string attachPath,string fileName) {
-			EmailMessage emailMessage=Statements.GetEmailMessageForStatement(StatementCur,patient,isExcludeTransfers:checkExcludeTxfr.Checked);
+			EmailMessage emailMessage=IsReadThroughApi ? ReadEmailMessage()
+				: Statements.GetEmailMessageForStatement(StatementCur,patient,isExcludeTransfers:checkExcludeTxfr.Checked);
+			if(emailMessage==null) {
+				return false;
+			}
 			EmailAttach emailAttach=new EmailAttach();
 			emailAttach.DisplayedFileName=Statements.GetEmailPdfDisplayName(patient);//25.3: "Statement_LastName.pdf"
 			emailAttach.ActualFileName=fileName;
@@ -751,13 +755,21 @@ namespace OpenPmsDental{
 				Random rnd=new Random();
 				string csvFileName=DateTime.Now.ToString("yyyyMMdd")+"_"+DateTime.Now.TimeOfDay.Ticks.ToString()+rnd.Next(1000).ToString()+".csv";
 				string csvPathAndName=ODFileUtils.CombinePaths(attachPath,csvFileName);
-				string csvFilePath=Statements.SaveStatementAsCSV(StatementCur,checkExcludeTxfr.Checked);
-				if(PrefC.AtoZfolderUsed==DataStorageType.InDatabase){
-					MsgBox.Show(this,"Could not create email because no AtoZ folder.");
-					return false;
+				if(IsReadThroughApi) {
+					byte[] csv=ExportCsvThroughApi();
+					if(csv==null || !StoreAttachment(attachPath,csvFileName,csv)) {
+						return false;
+					}
 				}
-				if(PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ) {
-					File.Copy(csvFilePath,csvPathAndName);
+				else {
+					string csvFilePath=Statements.SaveStatementAsCSV(StatementCur,checkExcludeTxfr.Checked);
+					if(PrefC.AtoZfolderUsed==DataStorageType.InDatabase){
+						MsgBox.Show(this,"Could not create email because no AtoZ folder.");
+						return false;
+					}
+					if(PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ) {
+						File.Copy(csvFilePath,csvPathAndName);
+					}
 				}
 				EmailAttach emailAttachCSV=new EmailAttach();
 				emailAttachCSV.DisplayedFileName="Statement.csv";
@@ -1326,7 +1338,7 @@ namespace OpenPmsDental{
 				}
 			}
 			if(checkExportCSV.Checked) {
-				Statements.SaveStatementAsCSV(StatementCur,checkExcludeTxfr.Checked);
+				ExportCsv();
 			}
 			Signalods.SetInvalid(InvalidType.BillingList);
 			DialogResult=DialogResult.OK;

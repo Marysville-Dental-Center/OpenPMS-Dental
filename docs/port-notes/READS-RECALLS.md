@@ -290,7 +290,7 @@ FAR is `Forms/FormArManager.cs`, FPS `Forms/FormPatientStatusTool.cs`, FPL `Form
 | Birth date and address | in the row, only to say whether they will do | `IsAdult` and `HasAddress`; the names of the missing parts are not shown today either |
 | Entries of the collection agency | all of an account's | the last one, the last that changed the status, the last suspension and the service of the last placement: all that the window uses |
 | Order | the database's | last name, first name, number |
-| "There are outstanding claims" before Send | every family and every claim is read, one question for each member (FAR, Send) | `HasInsPending`. It leaves out capitation claims, for which Send asks today |
+| "There are outstanding claims" before Send | every family and every claim is read, one question for each member (FAR, Send) | `HasUnreceivedClaim`, capitation claims included, as Send asks today. `HasInsPending` leaves them out and is for the filter |
 | Restricting appointments after Send | | `restrictFamilySchedules` takes the guarantors; the family is not read |
 | Another computer's change | not noticed until Refresh | the same: no event names the list |
 

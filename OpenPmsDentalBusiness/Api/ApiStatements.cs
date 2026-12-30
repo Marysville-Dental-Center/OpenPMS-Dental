@@ -31,6 +31,7 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>Among the ClinicNums of createBillingStatements: the dunning messages of "All" clinics are taken too (their own ClinicNum).</summary>
 		public const long DunningAllClinics=-2;
 		public const string MediaPdf="application/pdf";
+		public const string MediaCsv="text/csv";
 		public const string MediaXml="application/xml";
 		///<summary>The most statements, guarantors or items one call takes (the specification's maxItems).</summary>
 		public const int MaxStatementsPerDelete=1000;
@@ -351,6 +352,18 @@ namespace OpenPmsDentalBusiness.Api {
 				Timeout=TimeSpan.FromSeconds(120),
 			};
 			return ReadMedia(apiCall,MediaPdf);
+		}
+
+		///<summary>getStatementCsv: the statement as a CSV file, as Statements.MakeCsv makes it. isExcludeTransfers: as its document was drawn, so that both have the same rows. Nothing is filed.</summary>
+		public static byte[] GetCsv(long statementNum,bool isExcludeTransfers) {
+			return ReadMedia(new ApiCall(ApiOperations.GetStatementCsv) { PathValues=PathStatement(statementNum),Query=new[] { QueryBool("ExcludeTransfers",isExcludeTransfers) },
+				Timeout=TimeSpan.FromSeconds(120) },MediaCsv);
+		}
+
+		///<summary>previewStatementEmail: the e-mail of a statement. isIncludeAutograph: false for a window that adds the sender's autograph itself. Nothing is saved or sent.</summary>
+		public static StatementEmailPreview GetEmailPreview(long statementNum,bool isExcludeTransfers,bool isIncludeAutograph) {
+			return Send<StatementEmailPreview>(new ApiCall(ApiOperations.PreviewStatementEmail) { PathValues=PathStatement(statementNum),
+				Query=new[] { QueryBool("ExcludeTransfers",isExcludeTransfers),QueryBool("IncludeAutograph",isIncludeAutograph) } }).Value!;
 		}
 		#endregion Statements
 

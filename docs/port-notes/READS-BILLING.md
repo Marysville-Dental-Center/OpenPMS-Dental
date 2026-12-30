@@ -12,6 +12,9 @@ These windows are read through [the OpenPMS API](../specs/api-reads.md) once the
 | Statement (`FormStatementOptions`), stored | `getStatementEdit`: who heads the family and the super family, and the patient for the e-mail | 1 |
 | Statement, not stored yet | the family is the Account's; the head of the super family is read when it is somebody of another family (`getPatient`) | 0 or 1 |
 | Statement: Print, Preview, E-mail | `getStatementPdf`. The document is no longer looked for in the images folder, and the e-mail attaches what the API gives | 1 |
+| Statement: the text of the e-mail | `previewStatementEmail`, with `ExcludeTransfers` as the document was drawn and without the autograph, which the e-mail window adds | 1 |
+| Statement: Export CSV | `getStatementCsv`, with `ExcludeTransfers` as the document was drawn; then `uploadDocumentFile` and `createDocument` (`Origin` `StatementCsv`). The e-mail attaches the same bytes | 3 |
+| Accounts for collection (`FormArManager`): the question about outstanding claims before accounts are sent | `HasUnreceivedClaim` of `listReceivableAccounts`: every claim that is not received but pre-authorizations, so capitation claims too, as from the database. The filter boxes keep `HasInsPending`, which leaves them out | none |
 | Statement: "since the balance was zero" | `IsSinceBalZero` with the save: the API works out the first day | none more |
 | Finance Charges (`FormFinanceCharges`), Billing Defaults (`FormBillingDefaults`) | nothing to do: the runs are the API's, and the settings are lists in memory | none |
 
@@ -19,19 +22,13 @@ These windows are read through [the OpenPMS API](../specs/api-reads.md) once the
 
 **In the code:** `FormRepeatChargeEdit.Reads.cs`, `FormStatementOptions.Reads.cs`, `ControlAccount.Reads.cs` (`SetReads`), and `ApiStatements.Create` and `Update`.
 
-## Not read through the API
+## What is different
 
-- **The text of a statement's e-mail.** `previewStatementEmail` has it, but with the autograph of the statements that are sent together, and without the choice to leave out transfers. Until it takes both, the program
-  fills in the text; only the balance and the insurance estimate in it are asked of the database.
-- **The statement as a CSV file** (Export CSV): there is no operation for it.
-
-## To come
-
-- **Outstanding claims in the list of accounts for collection** (`FormArManager`). Before accounts are sent, the program asks when one of them has claims that are not received. From the database it counts every such
-  claim but pre-authorizations, so capitation claims too. Through the API it goes by `HasInsPending`, which is what the filter needs and leaves capitation claims out. The question will use `HasUnreceivedClaim` of
-  `listReceivableAccounts` once the client has it, and `HasInsPending` with a server that does not send it. The filter boxes keep `HasInsPending`.
+- **The CSV file is a document from the start.** It has the name, the category and the rows it always had. Until now the program wrote it into the patient's folder, and it became a document when somebody opened Images;
+  an export of the same document wrote over the one before. Through the API each export is a document of its own.
+- **An export that fails is said:** "The CSV file was not saved." The statement stays saved.
 
 ## Tests
 
 `BillingWindowReadTests` opens the windows with a scratch database and with a stand-in of the API over the same rows: the same texts and picture, the calls counted, nothing asked of the database.
-`StatementsApiTests` holds what goes with "since the balance was zero".
+`StatementsApiTests` holds what goes with "since the balance was zero", `StatementFilesTests` the CSV file and the e-mail, and `PatientListReadTests` the outstanding claims.

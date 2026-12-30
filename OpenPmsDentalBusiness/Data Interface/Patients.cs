@@ -5769,6 +5769,8 @@ namespace OpenPmsDentalBusiness {
 		public bool? IsAdultSaid;
 		///<summary>As IsAdultSaid, of the address.</summary>
 		public bool? HasAddressSaid;
+		///<summary>As IsAdultSaid, of claims that are not received: as Claims.GetGuarantorsWithOutstanding finds them, so with capitation claims, which HasInsPending leaves out.</summary>
+		public bool? HasUnreceivedClaimSaid;
 
 		///<summary>The birth date is known and the guarantor is 18 or older, as the collection agency needs it.</summary>
 		public bool IsAdult() {

@@ -29,5 +29,7 @@ namespace OpenPmsDentalBusiness {
 		///<summary>A file that a document's note names; only with the upload.</summary>
 		NoteFile,
 		TigerView,
+		///<summary>A statement as a CSV file.</summary>
+		StatementCsv,
 	}
 }

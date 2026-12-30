@@ -18,7 +18,7 @@ namespace OpenPmsDental {
 		///<summary>Set by the Account when it is read through the API: the family of its patient, for a statement that is not stored yet.</summary>
 		public Family? FamilyOfAccount;
 
-		///<summary>With the statements read through the API nothing in this window asks the database, but for the text of the e-mail and the CSV file (docs/port-notes/READS-BILLING.md).</summary>
+		///<summary>With the statements read through the API nothing in this window asks the database, (docs/port-notes/READS-BILLING.md).</summary>
 		private static bool IsReadThroughApi => ApiRouting.IsReadInThisBuild(ApiArea.Statements) && StatementRunL.IsApiWay();
 
 		///<summary>What the API has beside the stored statement. It waits for the answer. Null, having said why, when there is none.</summary>
@@ -80,22 +80,61 @@ namespace OpenPmsDental {
 				return false;
 			}
 			byte[]? pdf=GetPdfThroughApi(isFresh:false);
-			if(pdf==null) {
+			if(pdf==null || !StoreAttachment(attachPath,fileName,pdf)) {
 				return false;
 			}
+			return ShowEmailMessage(patient,attachPath,fileName);
+		}
+
+		///<summary>Puts a file into the folder of attachments. False when the upload was cancelled.</summary>
+		private static bool StoreAttachment(string attachPath,string fileName,byte[] arrayBytes) {
 			if(PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ) {
-				System.IO.File.WriteAllBytes(CodeBase.ODFileUtils.CombinePaths(attachPath,fileName),pdf);
+				System.IO.File.WriteAllBytes(CodeBase.ODFileUtils.CombinePaths(attachPath,fileName),arrayBytes);
+				return true;
+			}
+			UI.ProgressWin progressWin=new UI.ProgressWin();
+			progressWin.StartingMessage="Uploading patient email...";
+			progressWin.ActionMain=() => CloudStorage.Upload(attachPath,fileName,arrayBytes);
+			progressWin.ShowDialog();
+			return !progressWin.IsCancelled;
+		}
+
+		///<summary>The e-mail's text, by the statement as it was saved. Null, having said why, when there is no answer.</summary>
+		private OpenPmsDentalBusiness.EmailMessage? ReadEmailMessage() {
+			try {
+				return BillingReads.GetEmail(StatementCur.StatementNum,checkExcludeTxfr.Checked);
+			}
+			catch(ApiException ex) {
+				Cursor=Cursors.Default;
+				MessageBox.Show(this,ex.Message);
+				return null;
+			}
+		}
+
+		///<summary>Export CSV: the file goes into the patient's images, with the rows of the document.</summary>
+		private void ExportCsv() {
+			if(IsReadThroughApi) {
+				ExportCsvThroughApi();
 			}
 			else {
-				UI.ProgressWin progressWin=new UI.ProgressWin();
-				progressWin.StartingMessage="Uploading patient email...";
-				progressWin.ActionMain=() => CloudStorage.Upload(attachPath,fileName,pdf);
-				progressWin.ShowDialog();
-				if(progressWin.IsCancelled) {
-					return false;
-				}
+				Statements.SaveStatementAsCSV(StatementCur,checkExcludeTxfr.Checked);
 			}
-			return ShowEmailMessage(patient,attachPath,fileName);
+		}
+
+		///<summary>The file that was filed. Null, having said why, when it could not be made or filed.</summary>
+		private byte[]? ExportCsvThroughApi() {
+			OpenPmsDentalBusiness.Patient? patient=ReadStatementEdit()?.Patient;//for the file's name
+			if(patient==null) {
+				return null;
+			}
+			try {
+				return BillingReads.FileCsv(StatementCur,patient,checkExcludeTxfr.Checked);
+			}
+			catch(ApiException ex) {
+				Cursor=Cursors.Default;
+				MessageBox.Show(this,Lan.g(this,"The CSV file was not saved.")+"\r\n"+ex.Message);
+				return null;
+			}
 		}
 
 		///<summary>What was chosen for all; what differs between the statements, and was left so, is not in it.</summary>

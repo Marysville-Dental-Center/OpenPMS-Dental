@@ -12,6 +12,8 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using CodeBase;
 using OpenPmsDentalBusiness.Api.Rows;
+using DbDocument=OpenPmsDentalBusiness.Document;
+using DbEmailMessage=OpenPmsDentalBusiness.EmailMessage;
 using DbPatient=OpenPmsDentalBusiness.Patient;
 using DbStatement=OpenPmsDentalBusiness.Statement;
 
@@ -111,6 +113,29 @@ namespace OpenPmsDentalBusiness.Api.StatementsArea {
 			catch(ApiException ex) when(ex.Status==404) {
 				return null;
 			}
+		}
+
+		///<summary>The e-mail of a statement as Statements.GetEmailMessageForStatement makes it, without the attachment. isExcludeTransfers: the document attached was drawn without income transfers.
+		///It waits for the answer. Throws ApiException.</summary>
+		public static DbEmailMessage GetEmail(long statementNum,bool isExcludeTransfers) {
+			StatementEmailPreview statementEmailPreview=ApiStatements.GetEmailPreview(statementNum,isExcludeTransfers,isIncludeAutograph:false);//the e-mail window adds it
+			DbEmailMessage emailMessage=new DbEmailMessage { PatNum=statementEmailPreview.PatNum,ToAddress=statementEmailPreview.ToAddress,FromAddress=statementEmailPreview.FromAddress,
+				Subject=statementEmailPreview.Subject,BodyText=statementEmailPreview.BodyText,MsgType=EmailMessageSource.Statement };
+			BillingEmailHtml.ApplyEmailType(emailMessage,ApiStatements.ParseEnum(statementEmailPreview.HtmlType,EmailType.Regular));
+			return emailMessage;
+		}
+
+		///<summary>The statement as a CSV file, filed in the patient's images under the name it has always had. Returns the file. It waits for the answers. Throws ApiException, also when the file was made
+		///and cannot be filed.</summary>
+		public static byte[] FileCsv(DbStatement statement,DbPatient patient,bool isExcludeTransfers) {
+			byte[] csv=ApiStatements.GetCsv(statement.StatementNum,isExcludeTransfers);
+			long category=Defs.GetImageCat(ImageCategorySpecial.S);
+			if(category==0) {
+				category=Defs.GetFirstForCategory(DefCat.ImageCats,true).DefNum;//where the Images module puts a file without a category
+			}
+			ImagesArea.DocumentSaves.Create(new DbDocument { PatNum=statement.PatNum,DocCategory=category,ImgType=ImageType.Document,FileName=".csv",DateCreated=DateTime.Now,
+				Description=patient.LName+patient.FName+statement.DocNum+".csv" },ImagesArea.ImageFile.Of(csv),documentOrigin:DocumentOrigin.StatementCsv);
+			return csv;
 		}
 
 		///<summary>updateStatements: the changes into each statement. Returns how many are gone or were refused; the others are changed. Throws ApiException.</summary>

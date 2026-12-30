@@ -62,6 +62,19 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(0,patAging.ListTsiLogs.Count);
 		}
 
+		///<summary>The question before Send counts capitation claims, which the filter for pending insurance leaves out.</summary>
+		[TestMethod]
+		[DataRow(false,true,"9")]
+		[DataRow(true,false,"")]
+		public void OutstandingClaims_AreThoseNotReceived_NotThePendingOnesOfTheFilter(bool hasInsPending,bool hasUnreceivedClaim,string guarNums) {
+			JsonObject account=MakeAccount();
+			account["HasInsPending"]=hasInsPending;
+			account["HasUnreceivedClaim"]=hasUnreceivedClaim;
+			List<B.PatAging> listPatAging=ReceivableReads.ReadAccounts(MakeAnswer(account));
+			Assert.AreEqual(hasInsPending,listPatAging.Single().HasInsPending);
+			Assert.AreEqual(guarNums,string.Join(",",OpenPmsDental.FormArManager.GetGuarantorsSaidOutstanding(listPatAging)));
+		}
+
 		///<summary>An account from the database says it by its birth date and address.</summary>
 		[TestMethod]
 		public void AnAccountFromTheDatabase_SaysItItself() {

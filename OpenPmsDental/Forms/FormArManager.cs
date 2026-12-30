@@ -438,6 +438,11 @@ namespace OpenPmsDental {
 			}
 		}
 
+		///<summary>As Claims.GetGuarantorsWithOutstanding, of accounts read through the API: the list says it itself. HasInsPending is for the filter and leaves capitation claims out.</summary>
+		public static List<long> GetGuarantorsSaidOutstanding(List<PatAging> listPatAging) {
+			return listPatAging.FindAll(x => x.HasUnreceivedClaimSaid==true).Select(x => x.PatNum).ToList();
+		}
+
 		///<summary>READS-RECALLS, section 8.</summary>
 		private static bool IsReadThroughApi => OpenPmsDentalBusiness.Api.ApiRouting.IsReadInThisBuild(OpenPmsDentalBusiness.Api.ApiArea.Patients);
 		
@@ -1340,9 +1345,7 @@ namespace OpenPmsDental {
 			}
 			//Warn of any outstanding claims
 			//Every selected account that has them, not only the first (docs/port-notes/READS-RECALLS.md, section 8): each is restricted below when staff say so.
-			//Through the API the list says it itself; it leaves capitation claims out.
-			List<long> listGuarNumsOutstanding=IsReadThroughApi ? listPatAging.FindAll(x => x.HasInsPending).Select(x => x.PatNum).ToList()
-				: Claims.GetGuarantorsWithOutstanding(listPatAging.Select(x => x.PatNum).ToList());
+			List<long> listGuarNumsOutstanding=IsReadThroughApi ? GetGuarantorsSaidOutstanding(listPatAging) : Claims.GetGuarantorsWithOutstanding(listPatAging.Select(x => x.PatNum).ToList());
 			List<Family> listFamiliesOutstanding=listGuarNumsOutstanding.Count==0 || IsReadThroughApi ? new List<Family>() : Patients.GetFamilies(listGuarNumsOutstanding);
 			bool outstandingFound=listGuarNumsOutstanding.Count>0;
 			if(outstandingFound) {

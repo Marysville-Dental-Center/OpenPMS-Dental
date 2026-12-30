@@ -14,6 +14,7 @@ using GroupNoteTests;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDental;
 using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.ImagesArea;
 using OpenPmsDentalBusiness.Api.Rows;
 using B=OpenPmsDentalBusiness;
 using Crud=OpenPmsDentalBusiness.Crud;
@@ -126,6 +127,10 @@ namespace OpenPmsApi.Tests {
 				if(arrayParts[4]!=_statement.StatementNum.ToString()) {
 					return null;
 				}
+				if(arrayParts[5]=="EmailPreview") {
+					return new JsonObject { ["StatementNum"]=_statement.StatementNum,["PatNum"]=_statement.PatNum,["AttachmentName"]="Statement_Sampleton.pdf",["BodyText"]="Sample text",["EmailAddressNum"]=null,
+						["FromAddress"]="frontdesk@example.com",["HtmlType"]="Regular",["IsSenderReady"]=true,["Subject"]="Your statement",["ToAddress"]="anna@example.com" };
+				}
 				B.Patient patientStatement=_listPatients.Find(x => x.PatNum==_statement.PatNum)!;
 				B.Patient patientGuarantor=_listPatients.Find(x => x.PatNum==patientStatement.Guarantor)!;
 				JsonObject? toHead(B.Patient? patient) => patient==null ? null : new JsonObject { ["PatNum"]=patient.PatNum,["SuperFamily"]=patient.SuperFamily,["HasSuperBilling"]=patient.HasSuperBilling };
@@ -214,6 +219,64 @@ namespace OpenPmsApi.Tests {
 					FamilyOfAccount=isApi ? familyOfHead : null },"new, of the head",new string[0]);
 			});
 			Assert.AreEqual("",string.Join(" | ",listMessages));
+		}
+
+		///<summary>Neither the text of the e-mail nor the CSV file asks the database anything. Without an answer it is said, and there is no file and no e-mail.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void TheEmailAndTheCsvFile_ComeFromTheApi() {
+			string pathCsv="/api/v1/workflow/statements/"+_statement.StatementNum+"/csv?ExcludeTransfers=true";
+			List<string> listMessages=WindowRig.Run(() => {
+				using Rig rig=new Rig(isApi:true);
+				List<string> listFiled=new List<string>();
+				Func<RecordedRequest,FakeRawAnswer?> funcRaw=rig.Kit!.Server.FuncRaw!;
+				bool isRefused=false;
+				rig.Kit.Server.FuncRaw=recordedRequest => {
+					switch(recordedRequest.Method+" "+recordedRequest.PathAndQuery.Split('?')[0]) {
+						case "GET /api/v1/documents/Store":
+							return Json(new JsonObject { ["Kind"]="Folder",["AcceptsFiles"]=true,["MaxFileBytes"]=10000 });
+						case "POST /api/v1/documents/Files":
+							listFiled.Add("file");
+							return Json(new JsonObject { ["PatNum"]=_statement.PatNum,["Folder"]="S/Sample",["FileName"]="File_1.csv",["Path"]="S/Sample/File_1.csv",["FileKey"]=Guid.NewGuid().ToString(),["Size"]=3,
+								["Sha256"]=new string('0',64) });
+						case "POST /api/v1/documents":
+							listFiled.Add((string)JsonNode.Parse(recordedRequest.Body)!["Description"]!);
+							return Json(ApiRowValues.ToJson(FormTables.Get<B.Document>(),new B.Document { DocNum=81,PatNum=_statement.PatNum }));
+					}
+					if(recordedRequest.PathAndQuery==pathCsv && !isRefused) {
+						return new FakeRawAnswer { ContentType="text/csv",Body=new byte[] { 65,66,67 } };
+					}
+					return isRefused ? new FakeRawAnswer { Status=503,ContentType="application/problem+json",Body=System.Text.Encoding.UTF8.GetBytes("{\"title\":\"Not now.\",\"status\":503}") } : funcRaw(recordedRequest);
+				};
+				using FormStatementOptions formStatementOptions=new FormStatementOptions { StatementCur=_statement.Copy() };
+				rig.Show(formStatementOptions);
+				WindowRig.Get<OpenPmsDental.UI.CheckBox>(formStatementOptions,"checkExcludeTxfr").Checked=true;
+				B.EmailMessage? emailMessage=null;
+				byte[]? csv=null;
+				List<string> listAsked=ClaimWindowRig.Listen(() => {
+					emailMessage=(B.EmailMessage?)Call(formStatementOptions,"ReadEmailMessage");
+					csv=(byte[]?)Call(formStatementOptions,"ExportCsvThroughApi");
+				});
+				Assert.AreEqual("",string.Join("\n",listAsked));
+				Assert.AreEqual("Your statement Sample text",emailMessage!.Subject+" "+emailMessage.BodyText);
+				CollectionAssert.AreEqual(new byte[] { 65,66,67 },csv);
+				Assert.AreEqual("file, SampletonAnna0.csv",string.Join(", ",listFiled));
+				isRefused=true;
+				listFiled.Clear();
+				Assert.IsNull(Call(formStatementOptions,"ReadEmailMessage"));
+				Assert.IsNull(Call(formStatementOptions,"ExportCsvThroughApi"));
+				Assert.AreEqual(0,listFiled.Count);
+			});
+			Assert.AreEqual(2,listMessages.Count,string.Join(" | ",listMessages));
+			StringAssert.Contains(listMessages[1],"The CSV file was not saved.");
+		}
+
+		private static FakeRawAnswer Json(JsonObject jsonObject) {
+			return new FakeRawAnswer { Body=System.Text.Encoding.UTF8.GetBytes(jsonObject.ToJsonString()) };
+		}
+
+		private static object? Call(Form form,string method) {
+			return form.GetType().GetMethod(method,System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!.Invoke(form,null);
 		}
 	}
 }

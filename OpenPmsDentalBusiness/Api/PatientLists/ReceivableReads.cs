@@ -22,7 +22,7 @@ namespace OpenPmsDentalBusiness.Api.PatientLists {
 				PatNum=x.PatNum,Guarantor=x.PatNum,PatName=Patients.GetNameLF(x.LName,x.FName,x.Preferred,x.MiddleI),ClinicNum=x.ClinicNum??0,PriProv=x.PriProv??0,BillingType=x.BillingType??0,
 				Bal_0_30=(double)x.Bal030,Bal_31_60=(double)x.Bal3160,Bal_61_90=(double)x.Bal6190,BalOver90=(double)x.BalOver90,BalTotal=(double)x.BalTotal,InsEst=(double)x.InsEst,
 				AmountDue=(double)(x.BalTotal-x.InsEst),PayPlanDue=(double)x.PayPlanDue,DateLastPay=ListAnswers.ToDate(x.DateLastPay),DateLastProc=ListAnswers.ToDate(x.DateLastProc),
-				DateBalBegan=ListAnswers.ToDate(x.DateBalBegan),HasInsPending=x.HasInsPending,HasUnsentProcs=x.HasUnsentProcs,IsAdultSaid=x.IsAdult,HasAddressSaid=x.HasAddress,ListTsiLogs=MakeLogs(x) }).ToList();
+				DateBalBegan=ListAnswers.ToDate(x.DateBalBegan),HasInsPending=x.HasInsPending,HasUnreceivedClaimSaid=x.HasUnreceivedClaim,HasUnsentProcs=x.HasUnsentProcs,IsAdultSaid=x.IsAdult,HasAddressSaid=x.HasAddress,ListTsiLogs=MakeLogs(x) }).ToList();
 		}
 
 		///<summary>The messages that the window looks for, the newest first: the last one, the last that changed the status, the last suspension, and the last placement with its service.</summary>
