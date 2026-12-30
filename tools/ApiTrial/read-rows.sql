@@ -58,7 +58,7 @@ INSERT INTO document (DocNum,Description,DateCreated,DocCategory,PatNum,FileName
   (8000005,'Sample chart letter',@month,0,8000021,'sample5.docx',0,0,'',0,'',0,0,0,0,0,0,0,'','','','None',1,0,'',0,2,1,'00112233445566778899AABBCCDDEEFF'),
   (8000006,'Sample chart letter',@month,0,8000021,'sample6.docx',0,0,'Sample note',0,'',0,0,0,0,0,0,0,'','','','None',0,0,'',0,1,1,'FFEEDDCCBBAA99887766554433221100');
 /* Money that came over the web, for Online Payments, Portal Payments, CareCredit Transactions and what an invoice can have: a family and its super family that no action uses. Nothing is pending at a card company,
-so nobody asks one. The tokens are words, the card numbers have their last four digits only. */
+so nobody asks one. The tokens are words, the card numbers have their last four digits only; there is no stored card, since the start may have none that could be charged. */
 SET @readday=DATE(COALESCE(@trial_day,CURDATE()));
 SET @paytype=(SELECT MIN(DefNum) FROM definition WHERE Category=10 AND IsHidden=0);
 SET @adjplus=(SELECT MIN(DefNum) FROM definition WHERE Category=1 AND IsHidden=0 AND ItemValue='+');
@@ -78,7 +78,6 @@ INSERT INTO payplancharge (PayPlanChargeNum,PayPlanNum,Guarantor,PatNum,ChargeDa
 INSERT INTO payment (PayNum,PayType,PayDate,DateEntry,PayAmt,PatNum,ClinicNum,PayNote,PaymentSource,ProcessStatus) VALUES (8000081,@paytype,@readday-INTERVAL 5 DAY,@readday-INTERVAL 5 DAY,25,8000081,6000001,'Sample portal payment',5,2),
   (8000082,@paytype,@readday-INTERVAL 6 DAY,@readday-INTERVAL 6 DAY,30.75,8000083,6000002,'',9,2),(8000083,@paytype,@readday-INTERVAL 80 DAY,@readday-INTERVAL 80 DAY,10,8000082,0,'Sample old one',8,1),
   (8000084,@paytype,@readday-INTERVAL 7 DAY,@readday-INTERVAL 7 DAY,50,8000081,6000001,'',10,1),(8000085,@paytype,@readday-INTERVAL 8 DAY,@readday-INTERVAL 8 DAY,15,8000084,6000002,'Taken in the office',0,0);
-INSERT INTO creditcard (CreditCardNum,PatNum,CCNumberMasked,CCExpiration,PayConnectToken,CCSource,ClinicNum,ItemOrder) VALUES (8000081,8000083,'XXXXXXXXXXXX0004','2030-05-01','sample-token-1',8,6000002,1);
 INSERT INTO xwebresponse (XWebResponseNum,PatNum,ProvNum,ClinicNum,PaymentNum,DateTEntry,DateTUpdate,TransactionStatus,ResponseCode,XWebResponseCode,TransactionID,MaskedAcctNum,ExpDate,AccountExpirationDate,Amount,CCSource) VALUES
   (8000081,8000081,1,6000001,8000081,@readday-INTERVAL 5 DAY,@readday-INTERVAL 5 DAY+INTERVAL 630 MINUTE,3,0,'Approval','sample-1','XXXXXXXXXXXX0001','0530','2030-05-31',25,5),
   (8000082,8000083,1,6000002,7999999,@readday-INTERVAL 4 DAY,@readday-INTERVAL 4 DAY+INTERVAL 640 MINUTE,13,0,'Approval','sample-2','XXXXXXXXXXXX0002','0631','2031-06-30',12.5,12),
