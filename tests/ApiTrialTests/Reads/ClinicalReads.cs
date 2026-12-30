@@ -37,7 +37,7 @@ namespace ApiTrialTests.Reads {
 			yield return MakeCoded("interventions with the names of their codes","intervention","CodedRows.GetInterventions",ApiRowTables.Get<Intervention>().List!,x => ShowCoded(CodedRows.GetInterventions(x),y => y.InterventionNum));
 			yield return MakeCoded("encounters with the names of their codes","encounter","CodedRows.GetEncounters",ApiRowTables.Get<Encounter>().List!,x => ShowCoded(CodedRows.GetEncounters(x),y => y.EncounterNum));
 			yield return new ReadTrial(NAME+"Medical, a patient as the window shows them") { Operations=new[] { ApiOperations.GetMedicalHistory },Rights=new[] { EnumPermType.ChartModule },Writes=new[] { EnumPermType.MedicalInfoViewed },
-				IsLineEachTime=true,IsReread=true,Cases=x => GetPatNumsMedical(x).Select(patNum => new ReadCase("PatNum "+patNum,() => ShowMedicalDirect(patNum),() => ShowMedicalRouted(patNum)) { Rules=new ReadRules {
+				IsLineEachTime=true,IsReread=true,Cases=x => WithNotes(GetPatNumsMedical(x)).Select(patNum => new ReadCase("PatNum "+patNum,() => ShowMedicalDirect(patNum),() => ShowMedicalRouted(patNum)) { Rules=new ReadRules {
 					Keys={ [TABLE+"Medications"]="MedicationPatNum",[TABLE+"Problems"]="DiseaseNum",[TABLE+"Allergies"]="AllergyNum",[TABLE+"AllergyNames"]="AllergyNum",[TABLE+"Vitalsigns"]="VitalsignNum",
 						[TABLE+"FamilyHealths"]="FamilyHealthNum",[TABLE+"Assessments"]="EhrMeasureEventNum",[TABLE+"Interventions"]="InterventionNum",[TABLE+"CodedNames"]="Kind,RowNum",[TABLE+"Codes"]="Kind,Code",
 						[TABLE+"Facts"]="Fact" },
@@ -89,6 +89,12 @@ namespace ApiTrialTests.Reads {
 			HashSet<long> hashSetThere=readData.GetNums("SELECT PatNum FROM patient WHERE PatStatus!="+(int)PatientStatus.Deleted
 				+(Security.IsAuthorized(EnumPermType.ArchivedPatientSelect,true) ? "" : " AND PatStatus!="+(int)PatientStatus.Archived)).ToHashSet();
 			return listPatNums.FindAll(hashSetThere.Contains);
+		}
+
+		///<summary>The program makes the row for the notes of a patient who has none while it reads. Reading through the API writes nothing, so it is done before.</summary>
+		private static List<long> WithNotes(List<long> listPatNums) {
+			listPatNums.ForEach(x => PatientNotes.Refresh(x,Patients.GetPat(x).Guarantor));
+			return listPatNums;
 		}
 
 		private static DataSet ShowMedicalDirect(long patNum) {

@@ -480,6 +480,7 @@ namespace OpenPmsApi.Tests {
 						B.Userod userod=B.Security.CurUser;
 						B.RxPat rxPat=isNew ? new B.RxPat { PatNum=PATNUM,RxDate=new DateTime(2026,3,5),Drug="Sample new" } : isApi ? new B.RxPat { RxNum=901,PatNum=PATNUM } : B.RxPats.GetRx(901);
 						B.Patient patient=B.Patients.GetPat(PATNUM);
+						PracticeClock.FuncGetPracticeTimeOverride=() => new ApiPracticeTime(TimeZoneInfo.Local,true);
 						JsonObject jsonObject=MakeRx(isNew);
 						ApiRouting.FuncIsRoutedOverride=x => false;//the kit of the way before took its own away
 						using PatientsKit? patientsKit=isApi ? new PatientsKit() : null;
@@ -492,7 +493,6 @@ namespace OpenPmsApi.Tests {
 								ApiRouting.FuncIsRoutedOverride=x => x==ApiArea.Clinical;
 								apiEventStream.History.NotePosition(new ApiEventPosition("s1",rxPractice.Num,DateTimeOffset.Now),out _);
 								ApiScreenSurroundings.FuncGetStreamOverride=_ => System.Threading.Tasks.Task.FromResult(apiEventStream);
-								PracticeClock.FuncGetPracticeTimeOverride=() => new ApiPracticeTime(TimeZoneInfo.Local,true);
 								ApiRouting.FuncIsReadRoutedOverride=x => x==ApiArea.Clinical;
 								B.Security.CurUser=userod;
 							}
