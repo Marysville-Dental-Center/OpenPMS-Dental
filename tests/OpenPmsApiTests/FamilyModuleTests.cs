@@ -638,6 +638,37 @@ namespace OpenPmsApi.Tests {
 			});
 		}
 
+		///<summary>Set Guarantor stopped with an error when it was pressed right after a patient was chosen: a click that began before ends on the module though it is covered.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void ACommandWhileAPatientIsOnTheWay_DoesNothing() {
+			List<string> listMessages=WindowRig.Run(() => {
+				using ModuleRig moduleRig=new ModuleRig(isApi:true);
+				moduleRig.Show(_familyDb.Anna);
+				using ManualResetEventSlim holdReads=new ManualResetEventSlim();
+				moduleRig.Practice!.HoldReads=holdReads;
+				moduleRig.Module.ModuleSelected(_familyDb.Ben.PatNum);
+				Assert.IsNull(moduleRig.Shown);
+				moduleRig.TakeCalls();
+				List<ODToolBarButton> listButtons=WindowRig.Get<ToolBarOD>(moduleRig.Module,"toolBarMain").Buttons.Cast<ODToolBarButton>().Where(x => x.Tag!=null).ToList();
+				Assert.IsTrue(listButtons.Exists(x => x.Tag.ToString()=="Guarantor"));
+				listButtons.ForEach(x => WindowRig.CallWith(moduleRig.Module,"ToolBarMain_ButtonClick",new ODToolBarButtonClickEventArgs(x)));
+				foreach(string grid in new[] { "gridPat","gridFamily","gridIns" }) {
+					Assert.IsTrue(moduleRig.Grid(grid).ListGridRows.Count>0,grid);
+					WindowRig.CallWith(moduleRig.Module,grid+"_CellDoubleClick",new ODGridClickEventArgs(1,0,MouseButtons.Left));
+				}
+				foreach(string menuItem in new[] { "MenuItemUnmaskDOB","MenuItemUnmaskSSN","menuItemRemoveDiscount","menuPlansForFam" }) {
+					WindowRig.Call(moduleRig.Module,menuItem+"_Click");
+				}
+				Assert.IsNull(moduleRig.Shown);
+				Assert.AreEqual("",string.Join(", ",moduleRig.TakeCalls().Where(x => x!="GET /familymodules/"+_familyDb.Ben.PatNum)));
+				holdReads.Set();
+				moduleRig.WaitShown();
+				Assert.AreEqual(_familyDb.Ben.PatNum,moduleRig.Shown!.PatNum);
+			});
+			Assert.AreEqual("",string.Join(" | ",listMessages));
+		}
+
 		///<summary>A row of the super family or of the clones is no whole patient: the main window gets the loaded one, once.</summary>
 		[TestMethod]
 		[Timeout(180000)]

@@ -39,6 +39,9 @@ namespace OpenPmsDental {
 
 		private static bool IsReadThroughApi => ApiRouting.IsReadInThisBuild(ApiArea.Patients);
 
+		///<summary>Somebody was chosen, and the answer is on its way: there is nobody yet to work on. What lies over the module takes each click then, but not the end of one that began before.</summary>
+		private bool IsPatientOnTheWay => IsReadThroughApi && _patient==null && _apiScreenFamily?.Question!=null;
+
 		///<summary>Around what a handler saves: the answer of a save brings the module. Null, which does nothing, while the module is read from the database.</summary>
 		private ApiSaveScope? SavesOfFamily() {
 			return ApiSaveScope.For(_apiScreenFamily?.Saved);

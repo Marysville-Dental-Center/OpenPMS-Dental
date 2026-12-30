@@ -107,7 +107,7 @@ Switched off (`ApiRouting.IsReadRouted`): until it is on, the module reads the d
 
 How it behaves:
 
-- **A patient is one call,** with the parts that the practice's display fields and preferences show. The window goes on at once, and no command has the patient before any more. What was drawn stays for 0.15 seconds and takes no click;
+- **A patient is one call,** with the parts that the practice's display fields and preferences show. The window goes on at once, and no command has the patient before any more. What was drawn stays for 0.15 seconds and takes no click (a click that began before the patient was chosen, or a menu that was open, does nothing);
   then the toolbar is off and "Loading..." stands in place of the content. The module asks the database nothing.
 - **Shown again without a change** costs no call. Coming back from another module is an opening, with its line in the audit trail; reading once more (Refresh, an event) is none.
 - **Somebody chosen in one of its lists** is loaded first, and the main window is told then: a row of the super family or of the clones is no whole patient.
